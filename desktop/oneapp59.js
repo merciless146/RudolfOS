@@ -60,7 +60,10 @@ if(ONEAPP&&typeof BroadcastChannel=='function'){const FSB=new BroadcastChannel('
   const sys=await kvGet('fs:system');
   if(sys&&isDir(sys['C:'])){const C=fs['C:'],S=sys['C:'];for(const k of Object.keys(C))if(k!='USERS'&&!(k in S))delete C[k];for(const k in S)if(k!='USERS')C[k]=S[k];
    for(const k of Object.keys(fs))if(k!='C:'&&!(k in sys))delete fs[k];for(const k in sys)if(k!='C:')fs[k]=sys[k]}
-  if(USER.r!='guest'&&HOME&&!HOMELOCKED){const rec=await kvGet('home:'+uid());let o=null;
+  /* (1.6.3 Part 8, item 4) an account whose files are on the disk (home56.js): read again from the disk, where the other page wrote them;
+     the browser's storage holds only its copy from before the move (kept 7 days), which put the old files back in every window */
+  const hd=typeof hdOn=='function'&&hdOn();if(hd)try{await HD.chain;await hdRefresh()}catch(e){}
+  if(!hd&&USER.r!='guest'&&HOME&&!HOMELOCKED){const rec=await kvGet('home:'+uid());let o=null;
    if(rec&&rec.ct&&KEY)o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:rec.iv},rec.k=='f'?KEY:(PKEY||KEY),rec.ct)));else if(rec&&rec.plain)o=JSON.parse(rec.plain);
    if(o&&isDir(o)){for(const k of Object.keys(HOME))delete HOME[k];Object.assign(HOME,o)}}
   OA_FSIN=1;try{EXPL.forEach(f=>{try{f()}catch(x){}})}finally{OA_FSIN=0}}catch(e){console.warn('one-app: the files again',e)}}
@@ -174,6 +177,38 @@ let OA_UPD=null;if(ONEAPP&&typeof updNotice=='function'){OA_UPD=updNotice;updNot
 /* (1.6.2, docs/plan-1.6.2.md Part 39) the native Task Manager's Hardware › Check this computer…: the page's own check (hwcheck30.js), in a
    page of its own (#app=do-hwcheck: its dialog over the screen, as Report a problem… is); only in an app window's page, so nothing changes elsewhere */
 if(ONEAPP&&typeof A=='object')A.hwcheck=()=>{if(typeof hwCheck=='function')hwCheck()};
+/* (1.6.3 Part 3) the native Settings › Apps: the page's own dialogs and windows it opens (#app=do-wineold, do-debpasswd, do-blzknows, do-blzdev) */
+if(ONEAPP&&typeof A=='object'){A.wineold=()=>{if(typeof woOffer=='function')woOffer('settings')};A.debpasswd=()=>{if(typeof debPasswd=='function')debPasswd(null)};A.blzknows=()=>{if(typeof blzkSeeWin=='function')blzkSeeWin()};A.blzdev=()=>{if(typeof blzDevApp=='function')blzDevApp()}}
+/* (1.6.3 Part 3, PR 7b) the native Settings' Storage and backup: its figures (#app=do-stor, unseen: storDo) and what it opens in a page of
+   one action (#app=do-storgo&w=...: the home folder, Downloads, duplicates, a backup, a restore, the App Store's Linux apps, Steam, Emu, the
+   Trash, a download kept on the disk, a backup to a plugged-in drive) */
+if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||'',q.get('p')||'').catch(e=>console.warn(e)).finally(async()=>{try{if(window.__rudolfLsFlush)await window.__rudolfLsFlush()}catch(e){}oaFin({})})};
+ A.storgo=()=>{const q=ONEAPP.q,w=q.get('w')||'',p=q.get('p')||'';
+  if(w=='home')return explorer(homePath());if(w=='dl')return explorer(downloadsPath());if(w=='dups'&&typeof dupWindow=='function')return dupWindow(homePath());if(w=='trash')return trash();
+  if(w=='backup')return backupAll();if(w=='restore'){const f=document.createElement('input');f.type='file';f.accept='.zip';f.onchange=async()=>{const x=f.files[0];if(!x)return;try{await restoreAll(x)}catch(e){notify('Restore failed',e.message,{kind:'error'})}};f.click();return}
+  if(w=='keep'&&typeof kfMake=='function')return kfMake(null,()=>{});
+  if(w=='applinux'){const W=appStore();const b=W&&W.body.querySelector(".tmtabs button[data-t='linux']");b&&b.click();return}
+  if(w=='steam'||w=='emu'){const k=w=='steam'?Object.keys(APPS).find(x=>/^lx:.*valvesoftware\.Steam/i.test(x)):Object.keys(APPS).find(x=>APPS[x].name=='Emu');return k&&launch(k)}
+  if(w=='dlopen'&&p){const path=downloadsPath().concat(p.split('\\'));if(!path.slice(downloadsPath().length).some(x=>!x||x=='..'))return dlOpen(path)}
+  /* (Settings › Security: the page's own dialogs, #app=do-storgo&w=...) */
+  const sec={vsetup:()=>vSetup(()=>{}),vrecover:()=>vRecoverDlg(()=>{}),vmove:()=>vMoveDlg(()=>{}),restart:()=>sbRestart(),sbprepare:()=>sbPrepare(null,()=>{}),bootfiles:()=>bootFilesDlg(()=>{}),
+   devmon:()=>devmOn(()=>{}),devmoff:()=>devmOff(()=>{}),devmreturn:()=>devmReturn(()=>{}),devllog:()=>devlLog(),dodinstall:()=>scDodInstall(null,()=>{}),
+   /* (System health: Report a problem…, Blitzen's "What's wrong", the self-test, Last starts, an event's "Why?" (its place in the health log)) */
+   report:()=>sysReportDialog(),bzall:()=>bzWhy("What's wrong with this computer?",{all:1}),selftest:()=>selftestShow(),starts:()=>startsShow(),
+   /* (1.6.3 Part 3, PR 8) User Settings: the account's own security keys and fingerprints, with the page's dialogs (fido61.js's
+      fidoAdd, fidoRemove, fidoRequire; fprint63.js's fpEnroll, fpRemove, fpOther); p is the key's number, "1"/"0", an account's id
+      or a finger. Native Settings asks these ("storgo fidoadd" and the others), as Security's */
+   fidoadd:async()=>{try{const st=await fidoReq('desktop/keys?acct='+encodeURIComponent((USER&&USER.id)||''));if(!st||!st.ok||!Array.isArray(st.keys))return notify('Security key','Needs the installed Rudolf OS.',{kind:'error'});await fidoAdd(st)}catch(e){notify('Security key',e.message,{kind:'error'})}},
+   fidorm:async()=>{try{const st=await fidoReq('desktop/keys?acct='+encodeURIComponent((USER&&USER.id)||''));const k=((st&&st.keys)||[])[+p];if(k)await fidoRemove(k)}catch(e){}},
+   fidoreq:async()=>{try{await fidoRequire(p=='1')}catch(e){}},
+   fpadd:async()=>{const o=((typeof ACCTS!='undefined'&&ACCTS)||[]).find(a=>String(a.id)===String(p))||USER;if(o)await fpEnroll(o,()=>{})},
+   fprm:async()=>{if(USER)await fpRemove(USER,p||null)},
+   fpother:async()=>{const o=((typeof ACCTS!='undefined'&&ACCTS)||[]).find(a=>String(a.id)===String(p));if(o)fpOther(o)},
+   hlwhy:async()=>{const h=await hlGet(500),e=h&&h.events[+p];if(!e)return;const k=HL_KIND[e.k]||['•',e.k];bzWhy((k[1]+': '+e.m).slice(0,300),{detail:k[1]+': '+e.m,when:e.t*1000})}};
+  if(sec[w]){try{return sec[w]()}catch(e){console.warn('storgo '+w,e)}return}
+  if(w=='stkbak'&&p)return (async()=>{let part=null;try{const d=(await rd('disks')).disks||[],i=await rd('info');stkBackupParts(d,i).forEach(x=>{if(x.part.name==p)part=x.part})}catch(e){}
+   if(!part)return notify('Backup','That drive is not plugged in.',{kind:'error'});notify('Backup','Making the backup…');
+   try{const n=await stkBackupTo(part);notify('Backup saved',`${part.label||part.name}: ${STK.BDIR}/${n}`)}catch(x){notify('Backup','The backup could not be saved: '+x.message,{kind:'error'})}})()}}
 if(ONEAPP)idleWoke=()=>true;
 if(ONEAPP)window.__oaFs=on=>{if(oaChromium())oaPost({op:'fs',on:on?1:0})};
 /* (1.6.0 Part 12, test finding N1) the same in the native desktop's WebKit windows: the shell's stand-in (an element made full screen fills
@@ -391,10 +426,10 @@ function oaOpen(){if(OA.opened||!ONEAPP)return;OA.opened=1;
        reads, the catalogue given; only the page stays) */
     const fin=m=>{(async()=>{try{if(OA_QST)await OA_QST}catch(e){}try{fsFlush()}catch(e){}
      try{if(typeof HD!='undefined'&&HD.chain)await Promise.race([HD.chain,new Promise(r=>setTimeout(r,8000))])}catch(e){}
-     try{if(window.__rudolfLsFlush)await window.__rudolfLsFlush()}catch(e){}try{await oaCatalog()}catch(e){}oaPost(Object.assign({op:'done'},m||{}))})()};
+     try{if(window.__rudolfLsFlush)await window.__rudolfLsFlush()}catch(e){}try{await oaCatSoon()}catch(e){}oaPost(Object.assign({op:'done'},m||{}))})()};
     /* (what it took, for the tests: OA.doLog) */
     const took=()=>{(OA.doLog||(OA.doLog=[])).push(da);return 1};
-    try{if(da=='nc'&&q.get('op')=='why')return 0;if(da=='desk'){oaDesk(q,fin);return took()}if(da=='fs'&&/^(drop|rename|xdrop)$/.test(q.get('op')||'')){oaFs(q,String(file||''),fin);return took()}if(oaAct(da,q,fin,1))return took()}
+    try{if(da=='nc'&&q.get('op')=='why')return 0;if(da=='desk'){oaDesk(q,fin);return took()}if(da=='stor'&&typeof storDo=='function'){storDo(q.get('op')||'',q.get('p')||'').catch(e=>console.warn(e)).finally(()=>fin({}));return took()}if(da=='fs'&&/^(drop|rename|xdrop)$/.test(q.get('op')||'')){oaFs(q,String(file||''),fin);return took()}if(oaAct(da,q,fin,1))return took()}
     catch(e){console.warn('one-app: '+da,e);fin({err:String(e&&e.message||e)});return 1}return 0};
    if(ONEAPP.q.get('start')=='1')oaStartRun();oaSrchRun();oaPortalRun();oaSvcRun();return}
  if(da0=='portalapp'){OA.want=1;const id=ONEAPP.q.get('req')||'';(async()=>{await oaAppsReady();let j=null;try{j=await lxApi('portal/poll')}catch(e){}
@@ -456,7 +491,8 @@ html.oavk #vkb{display:block!important;visibility:visible!important;position:fix
  OA.want=1;
  /* (1.5.9, 12.3c) Oracle without Rudolf's Chromium on the native desktop (none, or it would not start): said once */
  if(ONEAPP.k=='browser'&&ONEAPP.q.get('nochrome')=='1')setTimeout(()=>{try{notify('Oracle','Websites will work better on the Chromium desktop: Oracle is running without Rudolf\u2019s Chromium here, so some sites cannot open in its tabs.')}catch(e){}},1500);
- try{if(act)act();else if(ONEAPP.file&&ONEAPP.k=='explorer'&&typeof explorer=='function'){const p=resolve(ONEAPP.file,['C:']);(async()=>{for(let i=0;i<60&&!isDir(node(p));i++)await new Promise(r=>setTimeout(r,100));explorer(isDir(node(p))?p:p.slice(0,-1))})()}   /* (1.6.0: a folder: tm26.js srOpenFolder; the account's home read first) */
+ try{if(act)act();else if(ONEAPP.k=='explorer'&&/^[a-z0-9]{1,15}$/.test(ONEAPP.q.get('drive')||'')&&typeof devOpenDrive=='function'){const dv=ONEAPP.q.get('drive');(async()=>{let d=null;try{d=await rd('devices')}catch(e){}const v=d&&(d.drives||[]).find(x=>x.dev==dv);v?devOpenDrive(v):explorer()})()}   /* (1.6.3 Part 3: Settings › Devices' Open on the native desktop, "open explorer-drive DEV": the drive in File Explorer, as devOpenDrive) */
+  else if(ONEAPP.file&&ONEAPP.k=='explorer'&&typeof explorer=='function'){const p=resolve(ONEAPP.file,['C:']);(async()=>{for(let i=0;i<60&&!isDir(node(p));i++)await new Promise(r=>setTimeout(r,100));explorer(isDir(node(p))?p:p.slice(0,-1))})()}   /* (1.6.0: a folder: tm26.js srOpenFolder; the account's home read first) */
   else if(ONEAPP.file&&app.openFile)launchWith(ONEAPP.k,resolve(ONEAPP.file,['C:']));
   else if(ONEAPP.k=='taskmgr'&&ONEAPP.q.get('urgent')=='1'&&typeof tmUrgent=='function')tmUrgent();   /* (1.6.0: Ctrl+Alt+Del's, tmtop57.js) */
   else{const r=launch(ONEAPP.k);
@@ -485,15 +521,15 @@ function oaSvcRun(){
    /* (the owner's Vivobook, 2026-11-16) the desktop's New folder and New text document, done here at once: this page is signed in already,
       where a page opened for it (#app=do-desk) had to load and sign in first, seconds on the Vivobook. As Standard's deskNew: the file, the
       icon, then its Rename, which the shell draws (op "done" with ask "rename", as oaDesk reports it) */
-   window.__oaDeskNew=dir=>{let asked=null;const _rd=renameDlg;renameDlg=p=>{asked=p};
+   window.__oaDeskNew=dir=>{let asked=null;const _rd=renameDlg;renameDlg=p=>{asked=p};   /* (1.6.3: asked as a new item: isnew, as shell25.js renameDlg's create) */
     try{deskNew(dir?1:0)}catch(e){console.warn('svc: new',e)}
-    setTimeout(async()=>{renameDlg=_rd;try{fsFlush()}catch(e){}try{await oaCatalog()}catch(e){}
-     oaPost(Object.assign({op:'done'},asked&&asked.length?{ask:'rename',file:asked.join('\\'),name:String(asked[asked.length-1])}:{}))},80);return 1};
+    setTimeout(async()=>{renameDlg=_rd;try{fsFlush()}catch(e){}try{await oaCatSoon()}catch(e){}
+     oaPost(Object.assign({op:'done'},asked&&asked.length?{ask:'rename',file:asked.join('\\'),name:String(asked[asked.length-1]),isnew:dir?'folder':'file'}:{}))},80);return 1};
    /* (and the shell's Rename dialog's answer, as oaFs's rename: renameDlg's checks and messages) */
    window.__oaRename=(f,to)=>{let r={ok:1};try{const p=resolve(String(f||''),['C:']),nv=String(to||'').trim().toUpperCase(),d=dirOf(p);
      if(!d||!(p.at(-1) in d))r={err:'The file is not there any more.'};else if(!validName(nv))r={err:'That name is not allowed.'};else if(nv!=p.at(-1)&&nv in d)r={err:'That name is already used.'};
-     else{const v=d[p.at(-1)];delete d[p.at(-1)];d[nv]=v;fsSave();EXPL.forEach(f=>f())}}catch(e){r={err:String(e&&e.message||e)}}
-    (async()=>{try{fsFlush()}catch(e){}try{await oaCatalog()}catch(e){}oaPost(Object.assign({op:'done'},r))})();return 1};
+     else{const v=d[p.at(-1)];delete d[p.at(-1)];d[nv]=v;fsSave();EXPL.forEach(f=>f());}}catch(e){r={err:String(e&&e.message||e)}}
+    (async()=>{try{fsFlush()}catch(e){}try{await oaCatSoon()}catch(e){}oaPost(Object.assign({op:'done'},r))})();return 1};
    oaPost({op:'svc',ready:'1'});}
 /* (the portal's page's part: #app=do-portal, or the hidden page's) */
 function oaPortalRun(){const opens=r=>r.kind=='openfile'||r.kind=='folder'||(r.kind=='url'&&/^(mailto|file):/i.test(String(r.uri||'')));
@@ -518,7 +554,7 @@ function oaAct(da,q,fin,bg){if(!/^(pin|qs|short|nc|mute)$/.test(da))return false
 function oaAct1(da,q,fin,bg){
   if(da=='pin'){try{pinSet(q.get('k')||'',q.get('on')=='1')}catch(e){}fin({});return true}
   /* (1.6.0 Part 12, item 3) quick settings' switches and the notifications' centre as the native shell draws them: the page's own
-     panels made unseen and the same button pressed (#app=do-qs&item=WORDS; #app=do-nc&op=clear|dnd&on=0|1|dismiss&i=N|why&i=N) */
+     panels made unseen and the same button pressed (#app=do-qs&item=WORDS; #app=do-nc&op=clear|dnd&on=0|1|mute&on=0|1|dismiss&i=N|why&i=N) */
   /* (1.6.0) on=0|1: the switch as the shell shows it now, so a page that had not heard of a change yet does not undo it; the screen
      reader's "Screen reader on" said before the page closes (srSpeak: the voices', or rudolfd's say) */
   if(da=='qs'){let sr=0;try{qsToggle();const it=q.get('item'),on=q.get('on'),b=[...document.querySelectorAll('#qsp .qst')].find(x=>(x.querySelector('span')||{}).textContent==it);
@@ -536,14 +572,18 @@ function oaAct1(da,q,fin,bg){
   if(da=='nc'){const op=q.get('op')||'';try{NC=ld(NCK(),[]);ncToggle(true);const p=document.getElementById('ncp');
     if(op=='clear')p.querySelector('.clr').click();
     else if(op=='dnd'){const c=p.querySelector('.dnd');if(c.checked!=(q.get('on')=='1')){c.checked=q.get('on')=='1';c.dispatchEvent(new Event('change'))}}
+    else if(op=='mute'){const c=p.querySelector('.nmute');if(c&&c.checked!=(q.get('on')=='1')){c.checked=q.get('on')=='1';c.dispatchEvent(new Event('change'))}}
     else if(op=='dismiss'||op=='why'){const it=p.querySelectorAll('.nitem')[+q.get('i')||0],b=it&&it.querySelector(op=='why'?'.bzwhy':'.nx');if(op=='why')OA.want=1;if(b)b.click()}
     p.remove()}catch(e){console.warn(e)}
-   if(op=='why'){setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}if(op=='dnd')oaQsTold();fin({});return true}
+   if(op=='why'){setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}if(op=='dnd'||op=='mute')oaQsTold();fin({});return true}
   if(da=='mute'){try{const m=S.snd&&S.snd.master;if(m){m.on=!m.on;trayVol()}}catch(e){}setTimeout(()=>fin({}),400);return}}
 /* (1.6.0 Part 12, item 1's second part) the native desktop's menus do what the page's do: #app=do-desk&on=ICON&item=WORDS
    gives the page's own menu for that desktop icon (its name, or a file's name; none: the desktop's) and chooses the item
    with those words, as a click would. What opens a window is that window; what has none is done unseen and the page
    closes; the page's own dialogs that the shell draws itself (Rename, Open with) are reported to it instead. */
+/* (the hidden page's actions: told done once the catalogue is given; deskquick63.js tells it done once the desktop's icons are, the
+   catalogue following) */
+function oaCatSoon(){return oaCatalog()}
 function oaFin(m){(async()=>{try{if(OA_QST)await OA_QST}catch(e){}try{fsFlush()}catch(e){}try{await oaCatalog()}catch(e){}oaPost(Object.assign({op:'done'},m||{}));oaDone()})()}
 function oaDesk(q=ONEAPP.q,fin=oaFin){const on=q.get('on')||'',item=(q.get('item')||'').trim(),D=document.getElementById('desk');
  const el=on?[...D.querySelectorAll(':scope > .ic')].find(e=>(e.dataset.fn||((e.querySelector('span')||{}).textContent||'').trim())==on):null;
@@ -660,7 +700,7 @@ async function oaCatalog(){if(typeof RD=='undefined'||!RD||!USER)return;
   await Promise.all(apps.filter(a=>APPS[a.k]&&typeof APPS[a.k].img=='function').map(async a=>{const ik=await own(a.k);if(ik)a.ic=ik}));
   /* (1.6.0 Part 12, item 1) the desktop's icons as this account sees them (the shortcuts, not the files yet), their
      places (bd95cells:ID) and the icon size, for the native shell's desktop */
-  const desk=[];try{const D=document.getElementById('desk');if(D&&typeof icTarget=='function')for(const d of D.querySelectorAll(':scope > .ic')){
+  const desk=[],dt=Date.now();try{const D=document.getElementById('desk');if(D&&typeof icTarget=='function')for(const d of D.querySelectorAll(':scope > .ic')){
    if(d.style.display=='none')continue;
    /* (1.6.0 Part 12, item 1's second part) the files and folders in the Desktop folder: their names, pictures, places */
    if(d.classList.contains('fic')){const im=d.querySelector('img.ico'),e=im?im.dataset.emo||'':((d.querySelector('b')||{}).textContent||'').trim(),fn=d.dataset.fn,v=(deskFiles()||{})[fn];
@@ -692,7 +732,7 @@ async function oaCatalog(){if(typeof RD=='undefined'||!RD||!USER)return;
   const sndp={};try{if(typeof SNDS=='object'&&typeof PAT=='object')for(const [k] of SNDS)sndp[k]=(typeof SPRE=='object'&&SPRE[k]?SPRE[k].map(x=>x[1]||PAT[k]):[PAT[k]]).map(p=>(p||[]).map(oaTone))}catch(e){}
   /* (1.6.1 Part 28) the places of icons just dropped or pasted (bd95place), which the shell takes over its own */
   const place=typeof dkPlaceFresh=='function'?dkPlaceFresh():null;
-  await rdPost('desktop/apps',JSON.stringify({apps,bg,fx,hide,icons,desk,cells,place,menu,jumps,sndp,is:+S.is||100,ver:typeof RVER!='undefined'?String(RVER):'',acct:uid()}));OA_CSIG=sig
+  await rdPost('desktop/apps',JSON.stringify({apps,bg,fx,hide,icons,desk,dt,cells,place,menu,jumps,sndp,is:+S.is||100,ver:typeof RVER!='undefined'?String(RVER):'',acct:uid()}));OA_CSIG=sig
   /* (2026-11-17, the owner's Vivobook: icons minutes late on Native) the native log says when giving the catalogue took long on this computer */
   {const ms=Math.round(performance.now()-t0);if(ms>3000)console.warn('desktop/apps given after '+ms+' ms')}}catch(e){console.warn('desktop/apps',e)}}
 /* (N12) the statue changes with the accent colour, its glow's rule and light or dark: given again, and the native shell told */

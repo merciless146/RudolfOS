@@ -337,26 +337,30 @@ static gboolean check_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	if (c->on) { cairo_set_source_rgb(cr, 0, 117 / 255.0, 1); rrect(cr, bx, by, s, s, 2); cairo_fill(cr);
 		cairo_set_source_rgb(cr, 1, 1, 1); cairo_set_line_width(cr, 1.8); cairo_set_line_cap(cr, CAIRO_LINE_CAP_SQUARE); cairo_set_line_join(cr, CAIRO_LINE_JOIN_MITER);
 		cairo_move_to(cr, bx + 3.2, by + 6.8); cairo_line_to(cr, bx + 5.4, by + 9.2); cairo_line_to(cr, bx + 9.9, by + 3.9); cairo_stroke(cr); }
-	else { cairo_set_source_rgb(cr, RUI.dark ? .23 : 1, RUI.dark ? .23 : 1, RUI.dark ? .23 : 1); rrect(cr, bx + .5, by + .5, s - 1, s - 1, 2); cairo_fill_preserve(cr); cairo_set_source_rgb(cr, .46, .46, .46); cairo_set_line_width(cr, 1); cairo_stroke(cr); }
+	else { double al = gtk_widget_is_sensitive(w) ? 1 : .3;   /* (a disabled one, as Chromium draws it: faded) */
+		cairo_set_source_rgb(cr, RUI.dark ? .23 : 1, RUI.dark ? .23 : 1, RUI.dark ? .23 : 1); rrect(cr, bx + .5, by + .5, s - 1, s - 1, 2); cairo_fill_preserve(cr); cairo_set_source_rgba(cr, .46, .46, .46, al); cairo_set_line_width(cr, 1); cairo_stroke(cr); }
 	cairo_restore(cr);
 	/* the words: 8 px after the box (gap 8 px, the box's own 3 px margins) */
 	GtkStyleContext *sc = gtk_widget_get_style_context(w); GdkRGBA fg; gtk_style_context_get_color(sc, gtk_style_context_get_state(sc), &fg); gdk_cairo_set_source_rgba(cr, &fg);
+	int wt0 = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "rui-ck-wt")); double tx0 = g_object_get_data(G_OBJECT(w), "rui-ck-inl") ? bx + s + 3 + RUI.fs * .2769 : bx + s + 3 + 8;
 	if (c->ww > 0) {   /* (its words wrapped, each line in the label's line box: Settings' long check boxes) */
-		PangoLayout *l = rui_layout(cr, c->label, RUI.fs, 400); pango_layout_set_width(l, (int)((c->ww - (bx + s + 3 + 8)) * RUI.z * PANGO_SCALE)); pango_layout_set_wrap(l, PANGO_WRAP_WORD_CHAR);
+		PangoLayout *l = rui_layout(cr, c->label, RUI.fs, wt0 ? wt0 : 400); pango_layout_set_width(l, (int)((c->ww - tx0) * RUI.z * PANGO_SCALE)); pango_layout_set_wrap(l, PANGO_WRAP_WORD_CHAR);
 		PangoFontMetrics *m = pango_context_get_metrics(pango_layout_get_context(l), pango_layout_get_font_description(l), NULL);
 		double a = round(pango_font_metrics_get_ascent(m) / (double)PANGO_SCALE), de = round(pango_font_metrics_get_descent(m) / (double)PANGO_SCALE); pango_font_metrics_unref(m);
 		PangoLayoutIter *it = pango_layout_get_iter(l); int i = 0;
-		do { cairo_move_to(cr, round((bx + s + 3 + 8) * RUI.z), round(i * lh * RUI.z + (lh * RUI.z - a - de) / 2 + a)); pango_cairo_show_layout_line(cr, pango_layout_iter_get_line_readonly(it)); i++; } while (pango_layout_iter_next_line(it));
+		do { cairo_move_to(cr, round(tx0 * RUI.z), round(i * lh * RUI.z + (lh * RUI.z - a - de) / 2 + a)); pango_cairo_show_layout_line(cr, pango_layout_iter_get_line_readonly(it)); i++; } while (pango_layout_iter_next_line(it));
 		pango_layout_iter_free(it); g_object_unref(l); return TRUE; }
-	text_in(cr, c->label, bx + s + 3 + 8, 0, 2000, lh, RUI.fs, 400, 0);   /* (the gap: 8 px after the box's own margin) */
+	{ int wt = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "rui-ck-wt")); double tx = g_object_get_data(G_OBJECT(w), "rui-ck-inl") ? bx + s + 3 + RUI.fs * .2769 : bx + s + 3 + 8;   /* (1.6.3: a bold one; one in a plain <label>: its words a space after the box) */
+	  text_in(cr, c->label, tx, 0, 2000, lh, RUI.fs, wt ? wt : 400, 0); }   /* (the gap: 8 px after the box's own margin) */
 	return TRUE;
 }
 static gboolean check_press(GtkWidget *w, GdkEventButton *e, gpointer d) { Check *c = d; if (e->button != 1 || e->type != GDK_BUTTON_RELEASE) return e->button == 1;   /* (on release, as a button is clicked) */ c->on = !c->on; gtk_widget_queue_draw(w); if (c->cb) c->cb(c->on, c->d); return TRUE; }
 static void check_free(gpointer d) { Check *c = d; g_free(c->label); g_free(c); }
 static void check_size(GtkWidget *w) { Check *c = g_object_get_data(G_OBJECT(w), "rui-ck"); cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_A8, 1, 1); cairo_t *cr = cairo_create(s);
-	int tw = (int)lround(rui_px(4 + 13 + 3 + 8 + text_w(cr, c->label, RUI.fs, 400) + 1)); cairo_destroy(cr); cairo_surface_destroy(s);
+	int wt = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "rui-ck-wt")); int tw = (int)lround(rui_px(4 + 13 + 3 + 8 + text_w(cr, c->label, RUI.fs, wt ? wt : 400) + 1)); cairo_destroy(cr); cairo_surface_destroy(s);
 	if (c->ww > 0) { gtk_widget_set_size_request(w, (int)lround(rui_px(c->ww)), (int)lround(rui_px(c->wh))); return; }
 	gtk_widget_set_size_request(w, tw, (int)lround(rui_px(fmax(19, RUI.fs * 1.35)))); }
+void rui_check_style(GtkWidget *w, int weight, int inl) { g_object_set_data(G_OBJECT(w), "rui-ck-wt", GINT_TO_POINTER(weight)); g_object_set_data(G_OBJECT(w), "rui-ck-inl", GINT_TO_POINTER(inl)); check_size(w); gtk_widget_queue_draw(w); }
 void rui_check_wrap(GtkWidget *w, double css_w, double css_h) { Check *c = g_object_get_data(G_OBJECT(w), "rui-ck"); if (!c) return; c->ww = css_w; c->wh = css_h; check_size(w); gtk_widget_queue_draw(w); }
 static void check_re(void *d) { check_size(d); }
 GtkWidget *rui_check(const char *label, int on, void (*cb)(int, void *), void *d)
@@ -706,11 +710,13 @@ void rui_menu(GtkWidget *rel, double x, double y, const char *title, const RuiMe
 GtkWidget *rui_menu_window(void) { return MENU ? MENU->win : NULL; }
 
 /* ------------------------------------------------------------------ dialogs over the window's body (the page's sdlg, .dlg) */
-typedef struct { GtkWidget *dim, *box; RuiWin *w; void (*cb)(int, void *); void *d; int n; GtkWidget *entry; GtkWidget *who; GtkWidget *err; char *reason; void (*cred)(const char *, const char *, void *); } Dlg;   /* (cred: rui_elevate_cred's) */
+typedef struct { GtkWidget *dim, *box; RuiWin *w; void (*cb)(int, void *); void *d; int n; GtkWidget *entry; GtkWidget *who; GtkWidget *err; char *reason; void (*cred)(const char *, const char *, void *);
+	GtkWidget *fpline; char fpacct[80]; char *fpname; } Dlg;   /* (cred: rui_elevate_cred's; fp*: the finger, 1.6.3) */
 static Dlg *DLG;
+static void fp_stop(void);
 static void dlg_end(int i)
 {
-	if (!DLG) return; Dlg *g = DLG; DLG = NULL; gtk_widget_destroy(g->dim); void (*cb)(int, void *) = g->cb; void *d = g->d; void (*cr)(const char *, const char *, void *) = g->cred; g_free(g->reason); g_free(g); if (cb) cb(i, d); else if (cr && i != 1) cr(NULL, NULL, d);
+	if (!DLG) return; Dlg *g = DLG; DLG = NULL; fp_stop(); gtk_widget_destroy(g->dim); void (*cb)(int, void *) = g->cb; void *d = g->d; void (*cr)(const char *, const char *, void *) = g->cred; g_free(g->reason); g_free(g->fpname); g_free(g); if (cb) cb(i, d); else if (cr && i != 1) cr(NULL, NULL, d);
 }
 static void on_dlg_esc(void) { dlg_end(-1); }
 static void dlg_btn(GtkButton *b, gpointer d) { (void)d; dlg_end(GPOINTER_TO_INT(g_object_get_data(G_OBJECT(b), "rui-i"))); }
@@ -755,6 +761,178 @@ void rui_confirm(RuiWin *w, const char *title, const char *text, const char *con
 	if (last) { gtk_window_set_focus_visible(GTK_WINDOW(w->win), TRUE); gtk_widget_grab_focus(last); }   /* (the page focuses its last button: its ring shown) */
 }
 GtkWidget *rui_dialog_box(void) { return DLG ? DLG->box : NULL; }
+/* (the page's dialog() with fields: its rows of a label and its input. The values are read while the dialog still stands
+   -- dlg_end destroys it before it calls back -- so a press takes them first; Escape ends it with none taken, which is a
+   Cancel, and the fields keep what they were given.) */
+typedef struct { RuiField *f; int n; GtkWidget **wd; void (*cb)(int, const RuiField *, void *); void *d; } Form;
+/* (a field's own words: an entry's, a choice's, or a check's "1"/"0") */
+static char *form_get(GtkWidget *w)
+{
+	if (!w) return g_strdup("");
+	if (GTK_IS_ENTRY(w)) return g_strdup(gtk_entry_get_text(GTK_ENTRY(w)));
+	if (GTK_IS_COMBO_BOX(w)) { const char *id = gtk_combo_box_get_active_id(GTK_COMBO_BOX(w)); return g_strdup(id ? id : ""); }
+	return g_strdup(rui_check_get(w) ? "1" : "0");
+}
+static void form_take(Form *g)
+{
+	for (int i = 0; i < g->n; i++) { char *v = form_get(g->wd[i]); g_free((gpointer)g->f[i].value); g->f[i].value = v; }
+}
+static void form_done(int i, void *d)
+{
+	Form *g = d;
+	if (g->cb) g->cb(i, g->f, g->d);
+	for (int k = 0; k < g->n; k++) { g_free((gpointer)g->f[k].value); g_free((gpointer)g->f[k].label); }
+	g_free(g->f); g_free(g->wd); g_free(g);
+}
+static void form_click(GtkButton *b, gpointer d)
+{
+	Form *g = d; form_take(g);   /* (the fields are read while they still stand: the dialog goes below them) */
+	dlg_end(GPOINTER_TO_INT(g_object_get_data(G_OBJECT(b), "rui-i")));
+}
+/* (the page's file input: the path in its entry, and the button that chooses one) */
+static void form_choose(GtkButton *b, gpointer d)
+{
+	(void)b; GtkWidget *e = d;
+	GtkWidget *f = gtk_file_chooser_dialog_new(rui_tr("Choose a file"), DLG ? GTK_WINDOW(DLG->w->win) : NULL,
+		GTK_FILE_CHOOSER_ACTION_OPEN, rui_tr("Cancel"), GTK_RESPONSE_CANCEL, rui_tr("Choose"), GTK_RESPONSE_ACCEPT, NULL);
+	if (gtk_dialog_run(GTK_DIALOG(f)) == GTK_RESPONSE_ACCEPT) {
+		char *p = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(f));
+		if (p) { gtk_entry_set_text(GTK_ENTRY(e), p); g_free(p); }
+	}
+	gtk_widget_destroy(f);
+}
+GtkWidget *rui_form_field(GtkWidget *box, int i)
+{
+	Form *g = box ? g_object_get_data(G_OBJECT(box), "rui-form") : NULL;
+	return g && i >= 0 && i < g->n ? g->wd[i] : NULL;
+}
+void rui_form_value(GtkWidget *w, const char *v)
+{
+	if (!w) return;
+	if (GTK_IS_ENTRY(w)) { gtk_entry_set_text(GTK_ENTRY(w), v ? v : ""); return; }
+	if (GTK_IS_COMBO_BOX(w)) {   /* (a choice's own words, as the form was given them: its ids, not its translated labels) */
+		GtkTreeModel *m = gtk_combo_box_get_model(GTK_COMBO_BOX(w)); GtkTreeIter it; gboolean ok;
+		for (ok = gtk_tree_model_get_iter_first(m, &it); ok; ok = gtk_tree_model_iter_next(m, &it)) {
+			char *id = NULL; gtk_tree_model_get(m, &it, 1, &id, -1);
+			int hit = id && v && !strcmp(id, v); g_free(id);
+			if (hit) { gtk_combo_box_set_active_iter(GTK_COMBO_BOX(w), &it); return; }
+		}
+		gtk_combo_box_set_active(GTK_COMBO_BOX(w), 0); return;
+	}
+	rui_check_set(w, v && *v && strcmp(v, "0"));
+}
+void rui_form(RuiWin *w, const char *title, const char *text, const RuiField *f, int n, const char *const *buttons, int nb,
+	int pri, void (*cb)(int i, const RuiField *f, void *d), void *d)
+{
+	Dlg *g = dlg_new(w, title, text, 380); g->n = nb;
+	Form *fm = g_new0(Form, 1); fm->n = n; fm->cb = cb; fm->d = d;
+	fm->f = g_new0(RuiField, n > 0 ? (gsize)n : 1);
+	fm->wd = g_new0(GtkWidget *, n > 0 ? (gsize)n : 1);
+	g->cb = form_done; g->d = fm;
+	/* (the form's own fields: its caller's array is a dialog's arguments, and may be a frame the call that opened the dialog
+	   does not keep -- the press on a button comes long after it returned) */
+	for (int i = 0; i < n; i++) {
+		fm->f[i].label = g_strdup(f[i].label ? f[i].label : "");
+		fm->f[i].kind = f[i].kind;
+		fm->f[i].value = g_strdup(f[i].value ? f[i].value : "");
+		fm->f[i].opts = f[i].opts; fm->f[i].n = f[i].n;   /* (a choice's own list: its caller's, standing as long as the dialog does) */
+	}
+	g_object_set_data(G_OBJECT(g->box), "rui-form", fm);   /* (rui_form_field's, and the check's way into a field) */
+	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, (int)lround(rui_px(8)));
+	for (int i = 0; i < n; i++) {
+		GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, (int)lround(rui_px(8)));
+		GtkWidget *lab = gtk_label_new(rui_tr(fm->f[i].label)); exact(lab); cls(lab, "rui-m");
+		gtk_label_set_xalign(GTK_LABEL(lab), 0); gtk_widget_set_size_request(lab, (int)lround(rui_px(110)), -1);
+		gtk_box_pack_start(GTK_BOX(row), lab, FALSE, FALSE, 0);
+		GtkWidget *wd = NULL, *pack = NULL;
+		if (fm->f[i].kind == RUI_F_CHECK) { wd = rui_check("", fm->f[i].value[0] == '1', NULL, NULL); pack = wd; }
+		else if (fm->f[i].kind == RUI_F_SEL) {
+			wd = gtk_combo_box_text_new();
+			for (int k = 0; k < fm->f[i].n; k++) gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(wd), fm->f[i].opts[k], rui_tr(fm->f[i].opts[k]));
+			gtk_combo_box_set_active(GTK_COMBO_BOX(wd), 0); rui_form_value(wd, fm->f[i].value); pack = wd;
+		} else if (fm->f[i].kind == RUI_F_FILE) {
+			GtkWidget *h = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, (int)lround(rui_px(6)));
+			wd = rui_entry(NULL); if (*fm->f[i].value) gtk_entry_set_text(GTK_ENTRY(wd), fm->f[i].value);
+			gtk_widget_set_hexpand(wd, TRUE); gtk_box_pack_start(GTK_BOX(h), wd, TRUE, TRUE, 0);
+			GtkWidget *b = rui_button("Choose...", 0); g_signal_connect(b, "clicked", G_CALLBACK(form_choose), wd);
+			gtk_box_pack_start(GTK_BOX(h), b, FALSE, FALSE, 0); pack = h;
+		} else {
+			wd = rui_entry(NULL);
+			if (fm->f[i].kind == RUI_F_NUM) gtk_entry_set_input_purpose(GTK_ENTRY(wd), GTK_INPUT_PURPOSE_NUMBER);
+			if (*fm->f[i].value) gtk_entry_set_text(GTK_ENTRY(wd), fm->f[i].value);
+			pack = wd;
+		}
+		gtk_widget_set_hexpand(pack, TRUE); gtk_box_pack_start(GTK_BOX(row), pack, TRUE, TRUE, 0);
+		fm->wd[i] = wd; gtk_box_pack_start(GTK_BOX(box), row, FALSE, FALSE, 0);
+	}
+	gtk_box_pack_start(GTK_BOX(g->box), box, FALSE, FALSE, 0);
+	GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, (int)lround(rui_px(6))); gtk_widget_set_halign(row, GTK_ALIGN_END);
+	GtkWidget *last = NULL;
+	for (int i = 0; i < nb; i++) {
+		GtkWidget *b = rui_button(buttons[i], 0); if (pri && i == nb - 1) cls(b, "pri");
+		g_object_set_data(G_OBJECT(b), "rui-i", GINT_TO_POINTER(i)); g_signal_connect(b, "clicked", G_CALLBACK(form_click), fm);
+		gtk_box_pack_start(GTK_BOX(row), b, FALSE, FALSE, 0); last = b;
+	}
+	dlg_show(g, row);
+	if (last) { gtk_window_set_focus_visible(GTK_WINDOW(w->win), TRUE); gtk_widget_grab_focus(last); }
+}
+
+/* (the page's dialog of small buttons: its Special characters -- a grid where a press gives the cell it chose and leaves
+   the dialog standing, as a click on the page's dialog body does, until one of the dialog's own buttons ends it) */
+typedef struct { void (*cb)(int button, const char *cell, void *d); void *d; } Pick;
+static void pick_done(int i, void *d)
+{
+	Pick *g = d; if (g->cb) g->cb(i, NULL, g->d); g_free(g);
+}
+static void pick_cell(GtkButton *b, gpointer d)
+{
+	Pick *g = d; if (g->cb) g->cb(-1, g_object_get_data(G_OBJECT(b), "rui-cell"), g->d);
+}
+void rui_pick(RuiWin *w, const char *title, const char *const *cells, int n, int cols, const char *const *buttons, int nb,
+	int pri, void (*cb)(int button, const char *cell, void *d), void *d)
+{
+	Dlg *g = dlg_new(w, title, NULL, 420); g->n = nb;
+	Pick *pk = g_new0(Pick, 1); pk->cb = cb; pk->d = d; g->cb = pick_done; g->d = pk;
+	if (cols < 1) cols = 1;
+	GtkWidget *grid = gtk_grid_new();
+	gtk_grid_set_column_homogeneous(GTK_GRID(grid), TRUE); gtk_grid_set_row_homogeneous(GTK_GRID(grid), TRUE);
+	gtk_grid_set_column_spacing(GTK_GRID(grid), (guint)lround(rui_px(2))); gtk_grid_set_row_spacing(GTK_GRID(grid), (guint)lround(rui_px(2)));
+	for (int i = 0; i < n; i++) {
+		GtkWidget *b = rui_button(cells[i], 0);   /* (its own character is what the button says) */
+		gtk_widget_set_size_request(b, (int)lround(rui_px(28)), (int)lround(rui_px(24)));
+		g_object_set_data(G_OBJECT(b), "rui-cell", (gpointer)cells[i]);
+		g_signal_connect(b, "clicked", G_CALLBACK(pick_cell), pk);
+		gtk_grid_attach(GTK_GRID(grid), b, i % cols, i / cols, 1, 1);
+	}
+	gtk_widget_set_halign(grid, GTK_ALIGN_CENTER); gtk_box_pack_start(GTK_BOX(g->box), grid, FALSE, FALSE, 0);
+	GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, (int)lround(rui_px(6))); gtk_widget_set_halign(row, GTK_ALIGN_END);
+	GtkWidget *last = NULL;
+	for (int i = 0; i < nb; i++) {
+		GtkWidget *b = rui_button(buttons[i], 0); if (pri && i == nb - 1) cls(b, "pri");
+		g_object_set_data(G_OBJECT(b), "rui-i", GINT_TO_POINTER(i)); g_signal_connect(b, "clicked", G_CALLBACK(dlg_btn), NULL);
+		gtk_box_pack_start(GTK_BOX(row), b, FALSE, FALSE, 0); last = b;
+	}
+	dlg_show(g, row);
+	if (last) { gtk_window_set_focus_visible(GTK_WINDOW(w->win), TRUE); gtk_widget_grab_focus(last); }
+}
+int rui_pick_click(GtkWidget *box, const char *cell)
+{
+	if (!box || !cell) return 0;
+	GtkWidget *hit = NULL; GList *ch = gtk_container_get_children(GTK_CONTAINER(box));
+	for (GList *k = ch; k && !hit; k = k->next) {   /* (the grid is a child of the dialog's box, its cells the grid's) */
+		if (!GTK_IS_CONTAINER(k->data)) continue;
+		GList *in = gtk_container_get_children(GTK_CONTAINER(k->data));
+		for (GList *m = in; m && !hit; m = m->next) {
+			const char *c = g_object_get_data(G_OBJECT(m->data), "rui-cell");
+			if (c && !strcmp(c, cell) && GTK_IS_BUTTON(m->data)) hit = m->data;
+		}
+		g_list_free(in);
+	}
+	g_list_free(ch);
+	if (!hit) return 0;
+	gtk_button_clicked(GTK_BUTTON(hit));
+	return 1;
+}
 
 /* the administrator's permission (core25.js elevate): the account (an administrator), its password, Allow; rudolfd checks it
    (desktop/admin) as it checks a sign-in, so no app ever holds a password hash; refused attempts are counted there */
@@ -776,6 +954,70 @@ static void el_allow(GtkWidget *b, gpointer d)
 	gtk_label_set_text(GTK_LABEL(g->err), c == 429 ? err : rui_tr("Wrong password.")); gtk_entry_set_text(GTK_ENTRY(g->entry), "");
 }
 static void el_cancel(GtkWidget *b, gpointer d) { (void)b; (void)d; dlg_end(0); }
+
+/* ---- 1.6.3 (docs/plan-1.6.3.md Part 2's last step): the administrator's prompt takes a finger, as the page's prompt does
+   (core25.js elevate's __elevOpened, fprint63.js's fpLoop): the account signed in, an administrator whose sign-in needs no
+   security key, and rudolfd saying a finger is taken now (fp/status's ready) -- "Or NAME puts a finger on the reader"
+   while the password works as ever. A match answers the prompt: the finger's one-time answer goes where the password goes
+   ("fp:" and fp/verify's "t"), which rudolfd takes once, in that account's name (fp_admin_pass, so desk_admin_check and
+   desktop/admin accept it). The wait ends with the dialog (fp/cancel), as the page's does; a wrong password leaves it
+   waiting, as the page leaves it. */
+typedef struct { guint gen; char acct[80]; int code, left; char ticket[64], err[200]; } FpAsk;
+static guint FPGEN; static int FPWAIT;
+static void fp_say(Dlg *g)
+{
+	if (!g || !g->fpline || !g->who || !g->fpname) return;
+	char *a = gtk_combo_box_text_get_active_text(GTK_COMBO_BOX_TEXT(g->who)), m[300];
+	if (a && !strcmp(a, g->fpname)) snprintf(m, sizeof m, "\xe2\x98\x9d\xef\xb8\x8f Or %s puts a finger on the reader.", g->fpname);
+	else snprintf(m, sizeof m, "\xe2\x98\x9d\xef\xb8\x8f A finger answers for the account signed in only: type the password.");
+	g_free(a); gtk_label_set_text(GTK_LABEL(g->fpline), m);
+}
+static gpointer fp_cancel_thread(gpointer p) { (void)p; static const char B[] = "{}"; char *o = NULL; size_t on = 0; rui_http("POST", "/api/fp/cancel", B, sizeof B - 1, &o, &on); g_free(o); return NULL; }
+/* (the dialog went, or the password answered it: rudolfd gives the reader up, as the page tells it) */
+static void fp_stop(void) { FPGEN++; if (FPWAIT > 0) { FPWAIT = 0; g_thread_unref(g_thread_new("fpcancel", fp_cancel_thread, NULL)); } }
+static gboolean fp_done(gpointer p);
+static gpointer fp_thread(gpointer p)
+{
+	FpAsk *j = p; GString *b = g_string_new("{\"acct\":\"");
+	for (const char *s = j->acct; *s; s++) { unsigned char c = *s; if (c == '"' || c == '\\') g_string_append_printf(b, "\\%c", c); else if (c >= 32) g_string_append_c(b, c); }
+	g_string_append(b, "\",\"for\":\"admin\"}");
+	char *o = NULL; j->code = rui_http("POST", "/api/fp/verify", b->str, b->len, &o, NULL); g_string_free(b, TRUE);
+	RuiJ *v = o ? rui_jparse(o) : NULL;
+	if (v) { const char *t = rui_jstr(v, "t"), *e = rui_jstr(v, "error");
+		if (t) snprintf(j->ticket, sizeof j->ticket, "%s", t);
+		if (e) snprintf(j->err, sizeof j->err, "%s", e);
+		j->left = (int)rui_jnum(v, "left", 0); rui_jfree(v); }
+	g_free(o); g_idle_add(fp_done, j); return NULL;
+}
+static void fp_start(void)
+{
+	Dlg *g = DLG; if (!g || !g->fpacct[0]) return;
+	FpAsk *j = g_new0(FpAsk, 1); j->gen = FPGEN; snprintf(j->acct, sizeof j->acct, "%s", g->fpacct); FPWAIT++;
+	g_thread_unref(g_thread_new("fpask", fp_thread, j));
+}
+static gboolean fp_again(gpointer p) { if (GPOINTER_TO_UINT(p) == FPGEN && DLG && DLG->fpline) fp_start(); return G_SOURCE_REMOVE; }
+static gboolean fp_begin(gpointer p) { (void)p; if (DLG && DLG->fpline) { fp_say(DLG); fp_start(); } return G_SOURCE_REMOVE; }
+static void fp_changed(GtkWidget *w, gpointer d) { (void)w; fp_say((Dlg *)d); }
+static gboolean fp_done(gpointer p)
+{
+	FpAsk *j = p; Dlg *g = DLG;
+	if (FPWAIT > 0) FPWAIT--;
+	if (!g || j->gen != FPGEN || !g->fpline) { g_free(j); return G_SOURCE_REMOVE; }
+	if (j->code == 200 && j->ticket[0]) {   /* (the finger answered: the prompt's Allow, the one-time answer where a password goes) */
+		char *pp = g_strdup_printf("fp:%s", j->ticket);
+		if (g->cred) { void (*cr)(const char *, const char *, void *) = g->cred; void *d = g->d; char *nm = g_strdup(g->fpname ? g->fpname : "");
+			g->cb = NULL; dlg_end(1); cr(nm, pp, d); explicit_bzero(pp, strlen(pp)); g_free(pp); g_free(nm); }
+		else { dlg_end(1); g_free(pp); }
+		g_free(j); return G_SOURCE_REMOVE;
+	}
+	if (j->code == 403 && j->left > 0) { char m[300];
+		snprintf(m, sizeof m, "\xe2\x98\x9d\xef\xb8\x8f That finger was not recognised: try again (%d %s left), or type the password.", j->left, j->left == 1 ? "try" : "tries");
+		gtk_label_set_text(GTK_LABEL(g->fpline), m); g_timeout_add(100, fp_again, GUINT_TO_POINTER(j->gen)); }
+	else if (j->code == 408 || j->code == 409 || j->code == 0) g_timeout_add(j->code == 409 ? 1000 : 100, fp_again, GUINT_TO_POINTER(j->gen));
+	else { char m[320]; snprintf(m, sizeof m, "\xe2\x98\x9d\xef\xb8\x8f %s", j->err[0] ? j->err : "The fingerprint reader is not available: type the password.");
+		gtk_label_set_text(GTK_LABEL(g->fpline), m); }
+	g_free(j); return G_SOURCE_REMOVE;
+}
 void rui_elevate(RuiWin *w, const char *reason, void (*cb)(int, void *), void *d)
 {
 	char t[120]; snprintf(t, sizeof t, "🛡️ %s", rui_tr("Administrator permission"));
@@ -786,16 +1028,30 @@ void rui_elevate(RuiWin *w, const char *reason, void (*cb)(int, void *), void *d
 	RuiJ *acc = rui_get("/api/desktop/accounts"), *l = rui_jprop(acc, "accounts"); RuiJ *se = rui_get("/api/desktop/session"); const char *me = rui_jstr(se, "n");
 	int at = 0, k = 0; for (int i = 0; i < rui_jlen(l); i++) { RuiJ *a = rui_jat(l, i); const char *r = rui_jstr(a, "r"), *n = rui_jstr(a, "n"); if (!r || strcmp(r, "admin") || !n) continue;
 		gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(g->who), n); if (me && !strcmp(me, n)) at = k; k++; }
-	gtk_combo_box_set_active(GTK_COMBO_BOX(g->who), at); rui_jfree(acc); rui_jfree(se);
+	gtk_combo_box_set_active(GTK_COMBO_BOX(g->who), at);
+	/* 1.6.3 Part 2: the finger, when rudolfd says one is taken now and the account signed in is an administrator whose
+	   sign-in needs no security key (the page's __elevOpened) */
+	int fpok = 0; char *fpname = NULL;
+	if (me && se) { const char *id = rui_jstr(se, "id"), *ro = rui_jstr(se, "r"); RuiJ *fd = rui_jprop(se, "fido");
+		if (id && id[0] && ro && !strcmp(ro, "admin") && !(fd && rui_jstr(fd, "n"))) {
+			char p[200]; snprintf(p, sizeof p, "/api/fp/status?acct=%s", id);   /* (the account's own id: hex) */
+			RuiJ *fs = rui_get(p); fpok = fs && rui_jbool(fs, "ready"); if (fs) rui_jfree(fs);
+			if (fpok) { fpname = g_strdup(me); snprintf(g->fpacct, sizeof g->fpacct, "%s", id); } } }
+	rui_jfree(acc); rui_jfree(se);
 	gtk_grid_attach(GTK_GRID(grid), rui_label("Account"), 0, 0, 1, 1); gtk_grid_attach(GTK_GRID(grid), g->who, 1, 0, 1, 1);
 	gtk_grid_attach(GTK_GRID(grid), rui_label("Password"), 0, 1, 1, 1); gtk_grid_attach(GTK_GRID(grid), g->entry, 1, 1, 1, 1); gtk_widget_set_hexpand(g->entry, TRUE);
 	gtk_box_pack_start(GTK_BOX(g->box), grid, FALSE, FALSE, 0);
+	if (fpok) { g->fpname = fpname; g->fpline = rui_label(""); gtk_label_set_xalign(GTK_LABEL(g->fpline), 0);
+		gtk_widget_set_margin_top(g->fpline, (int)lround(rui_px(6))); gtk_widget_set_margin_bottom(g->fpline, (int)lround(rui_px(6)));
+		gtk_box_pack_start(GTK_BOX(g->box), g->fpline, FALSE, FALSE, 0); g_signal_connect(g->who, "changed", G_CALLBACK(fp_changed), g); }
+	else g_free(fpname);
 	g->err = gtk_label_new(""); cls(g->err, "rui-msg"); gtk_label_set_xalign(GTK_LABEL(g->err), 0); gtk_box_pack_start(GTK_BOX(g->box), g->err, FALSE, FALSE, 0);
 	GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, (int)lround(rui_px(8))); gtk_widget_set_halign(row, GTK_ALIGN_END);
 	GtkWidget *c = rui_button("Cancel", 0), *a = rui_button("Allow", 1); g_signal_connect(c, "clicked", G_CALLBACK(el_cancel), NULL); g_signal_connect(a, "clicked", G_CALLBACK(el_allow), NULL);
 	g_signal_connect(g->entry, "activate", G_CALLBACK(el_allow), NULL);
 	gtk_box_pack_start(GTK_BOX(row), c, FALSE, FALSE, 0); gtk_box_pack_start(GTK_BOX(row), a, FALSE, FALSE, 0);
 	dlg_show(g, row); gtk_widget_grab_focus(g->entry);
+	if (g->fpline) g_timeout_add(80, fp_begin, NULL);   /* (after rui_elevate_cred has given the dialog its cred) */
 }
 /* (the page's elevate(reason, {cred:true}): cred(n, p) once an administrator's password is right, the request then sent with them;
    NULL, NULL when cancelled) */

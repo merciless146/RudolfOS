@@ -20,7 +20,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 900) : '')) };
 fs.mkdirSync(OUT, {recursive: true});
 const only = k => !ONLY || ONLY.split(',').includes(k);
-const PAGES = (process.env.SET_PAGES || 'sys,kbd,mouse,upd,about').split(',');
+const PAGES = (process.env.SET_PAGES || 'sys,kbd,mouse,upd,about,vol,mm,acc,disp,bt,remote,mob,net,web,notif,devs,apps,stor,priv,sec,health,usr').split(',');
 const calls = () => { try { return fs.readFileSync(path.join(D, 'calls'), 'utf8') } catch (e) { return '' } };
 const env0 = () => { const e = Object.assign({}, process.env, {DISPLAY: DSP, RUI_BASE: BASE, LC_ALL: 'C.UTF-8', NO_AT_BRIDGE: '1', TZ: 'UTC'}); for (const k of ['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY']) delete e[k]; return e };
 const sh = c => cp.execSync(c, {env: env0()}).toString();
@@ -41,8 +41,10 @@ async function signin(mode) {
   for (let i = 0; i < 12; i++) { await p.clock.runFor(500); await wait(100) }
   return {ctx, p};
 }
+let SECLOG = null;
 async function pageShots(mode, pages) {
   const {ctx, p} = await signin(mode); const out = {};
+  try { const l = await p.evaluate(() => localStorage.getItem('bd95seclog')); SECLOG = l ? JSON.parse(l) : null } catch (e) {}
   for (const k of pages) {
     await p.evaluate(k => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings(k); SW.el.style.left = '120px'; SW.el.style.top = '60px' }, k);
     for (let i = 0; i < 6; i++) { await p.clock.runFor(500); await wait(200) }
@@ -64,13 +66,13 @@ const line = k => (nst().split('\n').find(x => x.startsWith(k + ' ')) || '').sli
 const lines = k => nst().split('\n').filter(x => x.startsWith(k + ' ')).map(x => x.slice(k.length + 1));
 const rect = n => { const l = line('rect ' + n); return l ? l.split(' ').map(Number) : null };
 async function until(f, ms) { const t = Date.now(); while (Date.now() - t < (ms || 15000)) { if (await f()) return true; await wait(100) } return false }
-function natStart(page, extra) { try { fs.unlinkSync(SF) } catch (e) {} const e = Object.assign(env0(), {RUDOLF_SET_STATE: SF, RUDOLF_SET_NOW: NOWS, RUDOLF_SET_GPU: GPU}, extra || {});
+function natStart(page, extra) { try { fs.unlinkSync(SF) } catch (e) {} const e = Object.assign(env0(), {RUDOLF_SET_STATE: SF, RUDOLF_SET_NOW: NOWS, RUDOLF_SET_GPU: GPU, RUDOLF_SET_WWW: path.join(__dirname, '../../www')}, extra || {});
   const q = NP = cp.spawn(BIN, page ? [page] : [], {env: e, stdio: ['ignore', 'pipe', 'pipe']}); q.log = ''; q.stdout.on('data', d => q.log += d); q.stderr.on('data', d => q.log += d) }
 function natStop() { if (NP) { NP.kill(); NP = null } }
 const xdo = a => sh('xdotool ' + a);
 const click = (r, btn) => { xdo(`mousemove ${Math.round(r[0] + r[2] / 2)} ${Math.round(r[1] + r[3] / 2)} click ${btn || 1}`) };
 async function natShots(mode, pages) {
-  ST.state(D, Object.assign({restore: false}, MODES[mode]), MORE); const out = {};
+  ST.state(D, Object.assign({restore: false}, MODES[mode]), Object.assign({}, MORE, SECLOG ? {bd95seclog: SECLOG} : {})); const out = {};   // (the security log as the page's own sign-in left it)
   for (const k of pages) {
     natStart(k); await until(() => rect('body') && line('page') == k, 20000); await wait(1500); xdo('mousemove 5 5'); await wait(400);
     for (const at of ['top', 'end']) {
@@ -80,12 +82,17 @@ async function natShots(mode, pages) {
     /* (a view in the middle of a long page: the native one scrolled a few steps, the page then at the same place: pageMid) */
     { const bd = rect('body'); xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300}`); for (let i = 0; i < 60; i++) xdo('click 4'); for (let i = 0; i < 6; i++) xdo('click 5'); xdo('mousemove 5 5'); await wait(800);
       const f = path.join(OUT, `${mode}-${k}-mid.nat.png`); sh(`import -window root ${f}`); out[k + '-mid'] = {f, b: rect('body'), y: +line('scroll')} }
+    /* (1.6.3: a long page, Display's ~3,500 px, seen at more places on its way down: 5 steps of the wheel each) */
+    for (const at of MIDS[k] || []) { const bd = rect('body'); xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300}`); for (let i = 0; i < 5; i++) xdo('click 5'); xdo('mousemove 5 5'); await wait(800);
+      const f = path.join(OUT, `${mode}-${k}-${at}.nat.png`); sh(`import -window root ${f}`); out[k + '-' + at] = {f, b: rect('body'), y: +line('scroll')} }
+    try { fs.copyFileSync(SF, path.join(OUT, `${mode}-${k}.state`)) } catch (e) {}   /* (what the native page showed: its parts' places, for comparing) */
     out[k + '-harv'] = lines('harv').filter(x => x.startsWith(k + '|')).map(x => x.split('|').slice(1, 3).join('|') + (x.endsWith('|1') ? '|1' : ''));
     natStop(); await wait(300);
   }
   return out;
 }
 // ---- Search in Settings: the same results for the same words (the page's ssMatch over its pages, with System and About harvested as shown)
+const MIDS = {disp: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6', 'mid7'], mob: ['mid2', 'mid3'], net: ['mid2', 'mid3', 'mid4', 'mid5'], web: ['mid2', 'mid3'], devs: ['mid2'], apps: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6', 'mid7'], stor: ['mid2', 'mid3', 'mid4', 'mid5'], priv: ['mid2'], sec: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6'], health: ['mid2', 'mid3', 'mid4'], usr: ['mid2']};
 const QUERIES = ['time zone', 'sound', 'date', 'wifi', 'dark', 'idle', 'about', 'desktop page', 'lang', 'xyzzy'];
 async function pageSearch() {
   const {ctx, p} = await signin('light');
@@ -127,7 +134,7 @@ async function checklist(P) {
     ok('5. ...Enter opens the result: System, its Time zone row lit and its control focused', line('page') == 'sys' && line('hit') == 'Time zone' && line('focus') == 'tz', [line('page'), line('hit'), line('focus')]) }
   { click(rect('search')); xdo("type --delay 15 'x'"); await until(() => +line('res') >= 0, 3000); xdo('key Escape'); await until(() => line('res') == '-1', 3000); const a = line('res') == '-1'; xdo('key Escape'); await until(() => line('q') == '', 3000);
     ok('6. ...Escape closes the list, then empties the box', a && line('q') == '') }
-  { click(rect('side-sys')); await until(() => line('page') == 'sys', 4000); await wait(500); focusWin(); xdo('key Up Up Return'); await until(() => line('page') == 'bt', 4000); ok('3. the keyboard: Up, Up and Enter in the sidebar show Bluetooth (not native yet: it says so)', line('page') == 'bt' && line('native') == '0', [line('page'), line('focus'), line('sidefoc'), nst().split('\n').filter(x => /^act/.test(x)).join(' / '), NP && NP.log.slice(-300)]) }
+  { click(rect('side-sys')); await until(() => line('page') == 'sys', 4000); await wait(500); focusWin(); xdo('key Up Up Return'); await until(() => line('page') == 'bt', 4000); ok('3. the keyboard: Up, Up and Enter in the sidebar show Bluetooth (native since 1.6.3 PR 6)', line('page') == 'bt' && line('native') == '1', [line('page'), line('focus'), line('sidefoc'), nst().split('\n').filter(x => /^act/.test(x)).join(' / '), NP && NP.log.slice(-300)]) }
   click(rect('side-sys')); await until(() => line('page') == 'sys', 4000); await wait(800);
   /* System: the working copy, Apply, Revert, Reset */
   mark = c0();
@@ -223,7 +230,7 @@ async function checkUpd() {
       [c.slice(-600), l.bd95seclog, l['bd95bring:uAnnA1b2'], nst().split('\n').filter(x => /^act/.test(x)).slice(-6)]) }
   /* Before an installation (bringStep): Windows found on the disk, Ann's Documents kept on a USB drive, then the installation goes on */
   { const T = JSON.parse(JSON.stringify(SETD)); T['bring/result'] = {ok: true, found: true, total: 1048576, systems: [{name: 'Windows 11', part: 'nvme0n1p3', state: 'hibernated', people: [{id: 'p1', name: 'Ann', bytes: 1048576, folders: [{k: 'Documents', bytes: 1048576, files: 3}]}]}], locked: []};
-    T.disks.disks.push({name: 'sdb', model: 'USB DISK', bytes: 32e9, removable: true, partitions: [{name: 'sdb1', fs: 'exfat', label: 'KEEP', mount: '', bytes: 32e9}]}); T.job = {ok: true, running: false, status: 0, log: 'PROGRESS 3 3 1048576 1048576\nCopied 3 files.\n'};
+    T.disks.disks = T.disks.disks.filter(k => k.name != 'sdb'); T.disks.disks.push({name: 'sdb', model: 'USB DISK', bytes: 32e9, removable: true, partitions: [{name: 'sdb1', fs: 'exfat', label: 'KEEP', mount: '', bytes: 32e9}]}); T.job = {ok: true, running: false, status: 0, log: 'PROGRESS 3 3 1048576 1048576\nCopied 3 files.\n'};
     fs.writeFileSync(path.join(D, 'tm'), JSON.stringify(T)); mark = c0(); await wait(800);
     await scrollTo('install0'); click(rect('install0')); await until(() => rect('dialog'), 3000); pw(); await until(() => rect('bsgo') && /bringstep .* has another system/.test(nst()), 6000); await wait(500);
     sh(`import -window root ${path.join(OUT, 'bringstep.png')}`); const g = rect('bsgo'); const keep = !!rect('bskeep') && !!rect('bsf0') && !!rect('bsto'); xdo(`mousemove ${g[0] + 10} ${g[1] + 8} click 1`); await until(() => /Copied and checked/.test(nst()), 6000); await wait(400);
@@ -246,7 +253,7 @@ async function checkKbdMouse() {
   natStart('kbd'); await until(() => rect('body') && line('page') == 'kbd', 20000); await wait(1500);
   { await pick('kbla', 2, 16); click(rect('kbadd')); await until(() => /"de"/.test(LS()['bd95kbl:uAnnA1b2'] || ''), 4000);
     ok('K1. Add a layout: Deutsch chosen, Add: the account\'s layouts ["us","de"] (bd95kbl:ACCT)', LS()['bd95kbl:uAnnA1b2'] == '["us","de"]', LS()['bd95kbl:uAnnA1b2']) }
-  { await until(() => rect('kbup1'), 3000); click(rect('kbup1')); await until(() => LS()['bd95kbl:uAnnA1b2'] == '["de","us"]', 4000); const a = LS()['bd95kbl:uAnnA1b2'];
+  { await until(() => rect('kbup1'), 3000); await wait(500); /* (the page built again after Add: its buttons placed) */ click(rect('kbup1')); await until(() => LS()['bd95kbl:uAnnA1b2'] == '["de","us"]', 4000); const a = LS()['bd95kbl:uAnnA1b2'];
     await until(() => rect('kbrm1'), 3000); await wait(300); click(rect('kbrm0')); await until(() => LS()['bd95kbl:uAnnA1b2'] == '["us"]', 4000);
     ok('K2. ▲ moves Deutsch first (["de","us"]), Remove takes it away (["us"])', a == '["de","us"]' && LS()['bd95kbl:uAnnA1b2'] == '["us"]', [a, LS()['bd95kbl:uAnnA1b2']]) }
   { await wait(500); await pick('kbime', 1, 4); await until(() => SET().ime == 'ja', 4000); await scrollTo('kbch'); click(rect('kbch')); await until(() => SET().cliphist === false, 4000);
@@ -273,25 +280,421 @@ async function checkKbdMouse() {
     ok('M6. Restore defaults: ptr {speed 1, accel 1, tap, no natural, typing}, msens 5, mhand right, mdbl 450, mscroll 5, msingle false; sent to rudolfd', JSON.stringify(st.ptr) == '{"speed":1,"accel":1,"tap":true,"natural":false,"typing":true}' && st.msens == 5 && st.mdbl == 450 && st.mscroll == 5 && /POST pointer\?speed=1&accel=1&tap=1&natural=0&typing=1/.test(since()), st) }
   natStop();
 }
+
+// ---- 1.6.3 Part 3: Volume Controls, Accessibility, Multimedia Settings (their checklists: V, A, MM), each step checked by what the native one
+// shows, asks of rudolfd and saves, as the page's code does it (base_v24.html volPanelS/secReset, osd31.js, sndrs60.js, settings25.js,
+// mictest59.js, call59.js; accPanelS and its modules, tts25.js; mmPanelS)
+async function checkVolAccMm() {
+  ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark);
+  const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 80; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(350) } await wait(300) };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  const confirm = async b => { click(rect(b)); await until(() => rect('dialog'), 3000); xdo('key Return'); await wait(900) };
+  const notes = re => nst().split('\n').filter(x => re.test(x));
+  natStart('vol', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'vol', 20000); await wait(1500);
+  { await scrollTo('sndv-startup'); { const r = rect('sndv-startup'); xdo(`mousemove ${Math.round(r[0] + 8 + .7 * (r[2] - 16))} ${Math.round(r[1] + r[3] / 2)} click 1`) } await wait(300); xdo('key Left'); xdo('key Left'); await until(() => line('dirty') == '1', 3000); await wait(400);
+    const sf = notes(/^act sfx startup/); ok('V1. Startup chime\'s slider, two steps left: 68%, unapplied; let go, the sound tried at the working copy\'s volume (the shell: sfx startup 0.4760 0)', line('dirty') == '1' && sf.length && /sfx startup 0\.4760 0$/.test(sf[sf.length - 1]), sf) }
+  { await pick('sndp-error', 2, 6); await until(() => /snd error p 2/.test(nst()), 3000); click(rect('sndt-click'));  await wait(400);
+    ok('V2. Errors: Triple beep (p 2), heard at once even if off (forced); ▶ on Button clicks plays it (sfx click 0.2800 0)', /act sfx error 0\.4900 2/.test(nst()) && /act sfx click 0\.2800 0/.test(nst()), notes(/^act sfx/)) }
+  { mark = c0(); await scrollTo('sysmute'); const r = rect('sysmute'); xdo(`mousemove ${r[0] + 10} ${r[1] + r[3] / 2} click 1`); await until(() => /volume\?muted=1/.test(since()), 3000);
+    click(rect('sysvol')); xdo('key Right'); await until(() => /volume\?set=/.test(since()), 3000);
+    ok('V3. System volume: Mute (volume?muted=1), then the slider (volume?set=N), at once, as osd31.js', /POST volume\?muted=1/.test(since()) && /POST volume\?set=\d+/.test(since()), since().slice(-300)) }
+  { await scrollTo('rsall'); await pick('rsall', 3, 6); await until(() => /snd scheme Retro/.test(nst()), 3000);
+    ok('V4. Use one style everywhere: Retro: "Retro for 18 of 18 categories. Press Apply to keep it." and the startup chime tried', /snd scheme Retro 18/.test(nst()) && /act sfx startup .* 3$/.test(notes(/^act sfx startup/).slice(-1)[0] || ''), notes(/scheme|sfx startup/)) }
+  { await confirm('apply'); await until(() => SET().snd && SET().snd.startup, 4000); const s = SET().snd;
+    ok('V5. Apply: snd saved as the page saves it (startup 68 % Retro boot, error Triple beep… p 2 by Retro: the scheme\'s Triple beep, click Typewriter)', s && s.startup.vol == 68 && s.startup.p == 3 && s.error.p == 2 && s.click.p == 2 && s.master.vol == 70 && s.logout.p == 1, s) }
+  { await confirm('reset'); await until(() => SET().snd && SET().snd.startup.vol == 70, 4000); const s = SET().snd;
+    ok('V6. Reset to defaults: every category on, its own volume, Classic (p 0), the master volume kept; saved at once', s.startup.vol == 70 && s.startup.p == 0 && s.click.vol == 40 && s.error.p == 0 && s.master.on === true && line('dirty') == '0', s) }
+  { mark = c0(); await scrollTo('card'); await pick('card', 1, 2); await until(() => /POST audio\?card=1/.test(since()), 3000);
+    await scrollTo('mtsel'); await pick('mtsel', 1, 2); await until(() => /audio\/mic\?name=/.test(since()), 3000);
+    await scrollTo('echo'); click(rect('echo')); await until(() => /sound\/echo\?on=1/.test(since()), 3000);
+    ok('V7. Sound card 1 (audio?card=1), the headset microphone (audio/mic?name=…HiFi__Headset__source), echo cancelling on (sound/echo?on=1)', /POST audio\?card=1/.test(since()) && /POST audio\/mic\?name=alsa_input\.pci-0000_04_00\.6\.HiFi__Headset__source/.test(since()) && /POST sound\/echo\?on=1/.test(since()) && /Chosen: Headset Microphone \(for every app\)/.test(nst()), since()) }
+  { await scrollTo('mix-system'); click(rect('mix-system')); xdo('key Home'); await until(() => /"system":0/.test(LS()['bd95mix:uAnnA1b2'] || ''), 3000);
+    ok('V8. App volume: system at 0 %: bd95mix:ACCT {"system":0}, at once (mixSet)', LS()['bd95mix:uAnnA1b2'] == '{"system":0}', LS()['bd95mix:uAnnA1b2']) }
+  natStop();
+  natStart('acc', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'acc', 20000); await wait(1500);
+  { await pick('csize', 3, 6); await scrollTo('rmotion'); click(rect('rmotion')); await scrollTo('slowk'); await pick('slowk', 2, 5); await until(() => line('dirty') == '1', 3000);
+    await confirm('apply'); await until(() => SET().slowk == 500, 4000); const s = SET();
+    ok('A1. Cursor size Large, Reduce motion, Slow keys 500 ms, Apply: csize 48, rmotion true, slowk 500 (bd95set:ACCT), "Settings applied."', s.csize === 48 && s.rmotion === true && s.slowk === 500 && /Settings applied/.test(line('foot')), s) }
+  { mark = c0(); await scrollTo('atp'); click(rect('atp')); await until(() => /say\?/.test(since()), 3000); await scrollTo('tts-ja'); click(rect('tts-ja')); await until(() => (since().match(/say\?/g) || []).length > 1, 3000);
+    const u8 = decodeURIComponent(since()); ok('A2. Speak a sample (say?lang=en-us&text=Hello!…), Japanese\'s ▶ (say?lang=ja, its sample in kana)', /POST say\?lang=en-us&text=Hello!/.test(u8) && /POST say\?lang=ja&text=こんにちは。これはおんせいよみあげのこえです。/.test(u8), u8.slice(-400)) }
+  { await confirm('reset'); await until(() => SET().slowk === 0, 4000); const s = SET();
+    ok('A3. Reset to defaults: DEFS.acc kept at once (csize "system", rmotion false, slowk 0, lang "en"), "Defaults restored."', s.csize == 'system' && s.rmotion === false && s.slowk === 0 && s.lang == 'en' && /Defaults restored/.test(line('foot')), s) }
+  { const r = rect('mvgo'); await scrollTo('mvgo'); const m = rect('mvgo'); xdo(`mousemove ${m[0] + 160} ${m[1] + m[3] - 6} click 1`); await until(() => line('page') == 'mouse', 3000);
+    ok('A4. The link "Mouse and touchpad" opens that page', line('page') == 'mouse', nst().split('\n').filter(x => /^page|open mouse/.test(x))) }
+  natStop();
+  natStart('mm', {RUDOLF_SET_NOSOUND: '1', RUDOLF_SET_RUFFLE: 'ok'}); await until(() => rect('body') && line('page') == 'mm', 20000); await wait(1500);
+  { click(rect('inst-ruffle')); await until(() => line('dirty') == '1', 3000); await confirm('apply'); await until(() => /"ruffle":\{"inst":true/.test(LS().bd95mm || ''), 4000);
+    const m = JSON.parse(LS().bd95mm || '{}'), lg = JSON.parse(LS().bd95seclog || '{}');
+    ok('MM1. Ruffle Installed (and so enabled), Apply: bd95mm {plug:{ruffle:{inst:true,en:true}…}, set:{…}}, the security log "Ann installed plugin ruffle"', m.plug && m.plug.ruffle.inst && m.plug.ruffle.en && !m.plug.gb.inst && m.set.rufQ == 'high' && lg.sys && lg.sys.some(e => e.m == 'Ann installed plugin ruffle'), [m, lg.sys]) }
+  { await scrollTo('rufUrl'); click(rect('rufUrl')); xdo("type --delay 20 'http://example.com'"); await until(() => line('dirty') == '1', 3000); await confirm('apply');
+    ok('MM2. A runtime address that is not https://: refused ("must start with https://"), nothing saved', /mmm The runtime address must start with https:\/\//.test(nst()) && JSON.parse(LS().bd95mm).set.rufUrl == '', notes(/mmm/)) }
+  { await confirm('revert'); await scrollTo('mmchk'); click(rect('mmchk')); await until(() => /mmm Ruffle downloaded and ready/.test(nst()), 4000);
+    ok('MM3. Revert ("Changes reverted."), then Check Ruffle download: "Ruffle downloaded and ready."', /mmm Ruffle downloaded and ready/.test(nst()) && /footer Changes reverted/.test(nst()), notes(/mmm|footer/)) }
+  { await scrollTo('gbPal'); await pick('gbPal', 3, 4); await until(() => line('dirty') == '1', 3000); await confirm('reset'); await wait(300);
+    ok('MM4. Palette Amber, then Reset to defaults: the preferences back, unapplied until Apply ("Preferences reset. Apply to keep them."), nothing saved', /footer Preferences reset/.test(nst()) && line('dirty') == '0' && JSON.parse(LS().bd95mm).set.gbPal == 'green', notes(/footer|mm gbPal/)) }
+  { mark = c0(); await scrollTo('mmf1'); click(rect('mmf1')); click(rect('mmp1')); await wait(400);
+    ok('MM5. INSTALLERS folder and Emu: asked of the native shell (open explorer C:\\PROGRAMS\\INSTALLERS, open gameboy)', /act open explorer C:\\PROGRAMS\\INSTALLERS/.test(nst()) && /act open gameboy/.test(nst()), notes(/act open/)) }
+  natStop();
+}
+
+// ---- 1.6.3 Part 3, PR 5: Display Properties' checklist (D): what the native one saves and asks, as dispPanelS and its modules do
+async function checkDisp() {
+  ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark);
+  const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}'), SYS = () => JSON.parse(LS().bd95sys || '{}');
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 120; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(250) } await wait(300) };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  const confirm = async b => { click(rect(b)); await until(() => rect('dialog'), 3000); xdo('key Return'); await wait(900) };
+  cp.execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nImage.new("RGB", (3000, 1500), (200, 80, 40)).save(sys.argv[1])', path.join(D, 'wall.png')]);
+  natStart('disp', {RUDOLF_SET_NOSOUND: '1', RUDOLF_SET_PICK: path.join(D, 'wall.png')}); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+  { click(rect('dyn-stag')); await until(() => line('dirty') == '1', 3000); await scrollTo('acsw'); const a = rect('acsw'); xdo(`mousemove ${Math.round(a[0] + 5 * 24.7 + 10)} ${Math.round(a[1] + 10)} click 1`); await wait(400);
+    await confirm('apply'); await until(() => SET().dyn == 'stag', 4000); const st = SET();
+    ok('D1. Moonlit Stag chosen and Green from the swatches, Apply: dyn "stag", accent "#16a34a" (bd95set:ACCT), as the page saves them', st.dyn == 'stag' && st.accent == '#16a34a', st) }
+  { await scrollTo('lkck'); await pick('lkck', 1, 3); await until(() => (SYS().lk || {}).clock == 'small', 3000);
+    ok('D2. Lock and sign-in screen\'s Clock: Small, kept at once for everyone (bd95sys.lk.clock), the rest of bd95sys kept', (SYS().lk || {}).clock == 'small' && SYS().lk.dim === 30, SYS()) }
+  { await scrollTo('ssmin'); await pick('ssmin', 0, 10); await until(() => SYS().ssmin === 1, 3000);
+    ok('D3. Screen saver\'s Start after: 1 minute, kept at once (bd95sys.ssmin 1)', SYS().ssmin === 1, SYS()) }
+  { await scrollTo('dtab'); await pick('dtab', 1, 3); await until(() => SET().tablet == 'on', 3000);
+    ok('D4. Tablet mode On: kept at once (persistS: tablet "on"), not left to Apply', SET().tablet == 'on' && line('dirty') == '0', [SET().tablet, line('dirty')]) }
+  { mark = c0(); await scrollTo('dres'); await pick('dres', 2, 5); await scrollTo('dsap'); click(rect('dsap')); await until(() => rect('dialog'), 3000); xdo('key Return'); await until(() => /POST screen\?/.test(since()), 4000);
+    ok('D5. Resolution 1366×768, Apply, Change (confirmed): screen?res=1366x768&fps=60', /POST screen\?res=1366x768&fps=60/.test(since()), since()) }
+  { mark = c0();
+    await scrollTo('wpc'); click(rect('wpc')); await until(() => /POST idbm\/put/.test(since()), 6000); await wait(500); await confirm('apply'); await until(() => SET().wpimg, 4000); const st = SET();
+    ok('D7. Picture, From this computer…: kept as the page keeps it (idbm/put of rudolfos/kv "wp:ID"), then Apply: wpimg ID, wpname "wall.png", dyn ""; bd95wpids:ACCT', /POST idbm\/put\?f=[0-9a-f]{16}/.test(since()) && st.wpimg && st.wpname == 'wall.png' && st.dyn === '' && (LS()['bd95wpids:uAnnA1b2'] || '').includes(st.wpimg), [st.wpimg, st.wpname, st.dyn, nst().split('\n').filter(x => /wpm|idbm|play|POST/.test(x)), since().slice(-300)]) }
+  { mark = c0(); await scrollTo('dgp'); await pick('dgp', 1, 3); await until(() => /POST display\?mode=full/.test(since()), 4000);
+    ok('D6. Graphics card: Use it for games and the desktop (display?mode=full)', /POST display\?mode=full/.test(since()), since()) }
+  natStop();
+}
+// ---- Bluetooth (bt51.js btPanel; the stand-in's bt/* keep the status in DIR/bt.json): each device's buttons, Search, found, the pairing question, Off
+async function checkBt() {
+  ST.state(D, MODES.light, MORE); for (const f of ['bt.json', 'btask']) try { fs.unlinkSync(path.join(D, f)) } catch (e) {}
+  const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const acts = () => lines('act').join('\n');
+  const press = async (n, re) => { mark = c0(); await until(() => rect(n), 4000); click(rect(n)); await until(() => re.test(since()), 6000); await wait(900) };
+  natStart('bt'); await until(() => rect('body') && line('page') == 'bt', 20000); await wait(1500);
+  await press('btm1.0', /POST bt\/connect\?mac=AA:BB:CC:DD:EE:02/); await until(() => /btmsg Headphones "Pro" is connected\./.test(acts()), 3000);
+  ok('B1. Headphones "Pro": Connect (bt/connect?mac=), "… is connected.", its row then offers Disconnect', /POST bt\/connect\?mac=AA:BB:CC:DD:EE:02/.test(since()) && /btmsg Headphones "Pro" is connected\./.test(acts()) && /bt adapter 2 2/.test(acts()), since());
+  await press('btm0.1', /POST bt\/remove\?mac=AA:BB:CC:DD:EE:01/); await until(() => /bt adapter 1 2/.test(lines('act').pop() || ''), 3000);
+  ok('B2. Game controller: Forget (bt/remove?mac=), "… is forgotten. Pair it again to use it.", one device left paired', /btmsg Game controller is forgotten\. Pair it again to use it\./.test(acts()) && /bt adapter 1 2/.test(acts()), since());
+  await press('btn0.0', /POST bt\/pair\?mac=AA:BB:CC:DD:EE:04/); await until(() => /btmsg Keyboard K3 is paired and connected\./.test(acts()), 3000);
+  ok('B3. Keyboard K3 (the nearest first): Pair (bt/pair?mac=), "Pairing with …" then "… is paired and connected."', /btmsg Pairing with Keyboard K3… keep it in pairing mode/.test(acts()) && /btmsg Keyboard K3 is paired and connected\./.test(acts()), since());
+  await press('btf', /POST bt\/scan\?s=15/);
+  ok('B4. Search for devices: bt/scan?s=15', /POST bt\/scan\?s=15/.test(since()), since());
+  await press('btv', /POST bt\/visible/);
+  ok('B5. Let this computer be found: bt/visible', /POST bt\/visible/.test(since()), since());
+  mark = c0(); fs.writeFileSync(path.join(D, 'btask'), JSON.stringify({t: 1764063600, kind: 'confirm', name: 'Phone', code: '482913'}));
+  await until(() => rect('dialog'), 5000); const asked = /ask bt confirm 482913/.test(acts()); xdo('key Return'); await until(() => /POST bt\/answer/.test(since()), 4000);
+  ok('B6. A phone\'s pairing question (bt/ask) asked with its code; Yes, pair: bt/answer?ok=1', asked && /POST bt\/answer\?ok=1/.test(since()), [asked, since()]);
+  await wait(500); await press('bto', /POST bt\/power\?on=0/);
+  ok('B7. Bluetooth Off: bt/power?on=0', /POST bt\/power\?on=0/.test(since()), since());
+  natStop(); for (const f of ['bt.json', 'btask']) try { fs.unlinkSync(path.join(D, f)) } catch (e) {}
+}
+// ---- Remote access (remote50.js remotePanel; the stand-in keeps the state in DIR/remote.json, rudolf-remote's accounts in DIR/remote-accounts)
+async function checkRemote() {
+  ST.state(D, MODES.light, MORE); for (const f of ['remote.json', 'remote-accounts', 'health']) try { fs.unlinkSync(path.join(D, f)) } catch (e) {}
+  const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const rdf = f => { try { return fs.readFileSync(path.join(D, f), 'utf8') } catch (e) { return '' } };
+  const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data;
+  const pw = () => { const d = rect('dialog'); if (d) xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo(`type --delay 30 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return') };
+  const bottom = async () => { const bd = rect('body'); xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300}`); for (let i = 0; i < 30; i++) xdo('click 5'); xdo('mousemove 5 5'); await wait(600) };
+  natStart('remote'); await until(() => rect('body') && line('page') == 'remote', 20000); await wait(1500);
+  { await bottom(); mark = c0(); click(rect('rmu1')); await until(() => rect('dialog'), 3000); pw(); await until(() => /POST health/.test(since()), 5000); await wait(500);
+    const u = JSON.parse(LS().bd95user || '{}'), bob = (u.accts || []).find(a => a.n == 'Bob') || {}, ra = rdf('remote-accounts');
+    ok('R1. Bob\'s unattended access, with the administrator\'s permission: bd95user\'s Bob.ru true (the rest kept), rudolf-remote\'s accounts "Bob\\tHASH\\tuser\\t1", a note in System health', bob.ru === true && bob.h && /^Bob\t[^\t]+\tuser\t1$/m.test(ra) && /^Ann\t[^\t]+\tadmin\t0$/m.test(ra) && /unattended access turned on for an account/.test(rdf('health')), {bob: Object.keys(bob), ra: ra.replace(/\t[^\t]{20,}\t/g, '\tHASH\t'), h: rdf('health')}) }
+  { mark = c0(); await until(() => rect('rme'), 3000); click(rect('rme')); await until(() => /POST remote\/end/.test(since()), 3000); await until(() => !rect('rme'), 4000);
+    ok('R2. End the session: remote/end, then "Nobody."', /POST remote\/end/.test(since()) && !rect('rme'), since()) }
+  { mark = c0(); const bd = rect('body'); xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300}`); for (let i = 0; i < 30; i++) xdo('click 4'); await wait(600); click(rect('rmo')); await until(() => rect('dialog'), 3000); pw(); await until(() => /POST remote\?on=0/.test(since()), 5000); await wait(600);
+    const log = (JSON.parse(LS().bd95seclog || '{}').sys || []).map(e => e.m);
+    ok('R3. Remote access off, with the administrator\'s permission: remote?on=0, "Remote access off" in the security log', /POST remote\?on=0/.test(since()) && log.includes('Remote access off') && /remote off/.test(lines('act').join('\n')), [since(), log.slice(-2)]) }
+  natStop(); for (const f of ['remote.json', 'remote-accounts', 'health']) try { fs.unlinkSync(path.join(D, f)) } catch (e) {}
+}
+// ---- Mobile network (mobile60.js mobPanelS; the stand-in's modems: 0 connected with its SIM's settings, 1 locked with its PIN)
+async function checkMob() {
+  ST.state(D, MODES.light, MORE); try { fs.unlinkSync(path.join(D, 'mobpin')) } catch (e) {}
+  const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const acts = () => lines('act').join('\n');
+  const pw = () => { const d = rect('dialog'); if (d) xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo(`type --delay 30 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return') };
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 60; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(250) } await wait(300) };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  const set = re => until(() => re.test(since()), 4000);
+  natStart('mob'); await until(() => rect('body') && line('page') == 'mob', 20000); await wait(1500);
+  { mark = c0(); await scrollTo('mobroam0'); click(rect('mobroam0')); await set(/POST mobile\/settings\?id=0&k=roaming&v=1/);
+    ok('M1. Use mobile data when roaming: mobile/settings?id=0&k=roaming&v=1', /POST mobile\/settings\?id=0&k=roaming&v=1/.test(since()), since()) }
+  { mark = c0(); await scrollTo('moblim0'); click(rect('moblim0')); xdo('key ctrl+a'); xdo('type 2000'); xdo('key Return'); await set(/k=limit&v=2000/);
+    /* (28 days: the menu is not all on the screen; the select's own Down key, as Chromium's, picks the next) */
+    await scrollTo('mobsd0'); click(rect('mobsd0')); await until(() => line('menu'), 3000); xdo('key Escape'); await until(() => !line('menu'), 3000); xdo('key Down'); await set(/k=startday&v=2/);
+    ok('M2. Monthly limit 2000 (Enter) and the month starting on day 2: k=limit&v=2000, k=startday&v=2', /POST mobile\/settings\?id=0&k=limit&v=2000/.test(since()) && /k=startday&v=2/.test(since()), since()) }
+  { mark = c0(); await scrollTo('mobmode0'); await pick('mobmode0', 2, 4); await set(/k=mode&v=4g/);
+    ok('M3. Network type 4G (LTE) only: k=mode&v=4g', /POST mobile\/settings\?id=0&k=mode&v=4g/.test(since()), since()) }
+  { mark = c0(); await scrollTo('mobcust0'); click(rect('mobcust0')); await until(() => rect('mobapn0'), 3000); click(rect('mobapn0')); xdo('type Inet.Example'); await scrollTo('mobsave0'); click(rect('mobsave0')); await set(/k=apnuser/);
+    ok('M4. Typed in: the APN Inet.Example (its capitals kept), Save: k=apn&v=Inet.Example, then k=apnuser', /POST mobile\/settings\?id=0&k=apn&v=Inet\.Example/.test(since()) && /k=apnuser&v=/.test(since()), since()) }
+  { mark = c0(); await scrollTo('mobauto0'); click(rect('mobauto0')); await set(/k=apn&v=(&|$)/m);
+    ok('M5. Automatic again: k=apn&v= (empty)', /POST mobile\/settings\?id=0&k=apn&v=( |$)/m.test(since()), since()) }
+  { mark = c0(); await scrollTo('mobpin1'); click(rect('mobpin1')); xdo('type 123'); click(rect('mobpinb1')); await until(() => /mobmsg A PIN is 4 to 8 digits\./.test(acts()), 3000);
+    const short = /mobmsg A PIN is 4 to 8 digits\./.test(acts()) && !/mobile\/pin/.test(since());
+    click(rect('mobpin1')); xdo('key ctrl+a'); xdo('type 1234'); click(rect('mobpinb1')); await until(() => rect('dialog'), 3000); pw(); await set(/POST mobile\/pin\?id=1/); await wait(500);
+    let b = {}; try { b = JSON.parse(fs.readFileSync(path.join(D, 'mobpin'), 'utf8')) } catch (e) {}
+    ok('M6. The SIM\'s PIN: 123 refused ("A PIN is 4 to 8 digits."), 1234 with the administrator\'s name and password: mobile/pin?id=1 {n, p, pin}', short && /POST mobile\/pin\?id=1/.test(since()) && b.n == 'Ann' && b.p == PW && b.pin == '1234', [short, since(), Object.keys(b)]) }
+  { mark = c0(); await scrollTo('mobcb0'); click(rect('mobcb0')); await set(/POST mobile\/connect\?id=0&on=0/);
+    ok('M7. Disconnect: mobile/connect?id=0&on=0', /POST mobile\/connect\?id=0&on=0/.test(since()), since()) }
+  natStop(); try { fs.unlinkSync(path.join(D, 'mobpin')) } catch (e) {} try { fs.unlinkSync(path.join(D, 'mobile')) } catch (e) {}
+}
+// ---- Network Settings (settings25.js, wifi26.js, settings31.js, mobile58.js, hotspot59.js, vpn62.js; the stand-in keeps each body in DIR/body-NAME)
+async function checkNet() {
+  ST.state(D, MODES.light, MORE); const B = n => { try { return fs.readFileSync(path.join(D, 'body-' + n), 'utf8') } catch (e) { return null } };
+  for (const f of fs.readdirSync(D)) if (/^body-|^wifijob$/.test(f)) fs.unlinkSync(path.join(D, f));
+  const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const acts = () => lines('act').join('\n'); const dbg = () => lines('act').slice(-12);
+  const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data;
+  const pw = () => { const d = rect('dialog'); if (d) xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo(`type --delay 30 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return') };
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 90; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 500) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 500 ? 5 : 4}`); await wait(200) } await wait(300) };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  let FOC = []; const typeIn = async (n, t) => { await scrollTo(n); click(rect(n)); await wait(300); FOC.push(n + ':' + line('focus') + ':' + JSON.stringify(rect(n))); xdo('key ctrl+a'); xdo(`type --delay 20 '${t}'`); await wait(200) };
+  natStart('net'); await until(() => rect('body') && line('page') == 'net', 20000); await wait(2000);
+  { mark = c0(); await scrollTo('wfc1'); click(rect('wfc1')); await until(() => B('wifi_connect') != null, 4000); await until(() => /POST \/api\/job|GET job/.test(since()) && !/wifijob/.test(''), 3000); await wait(1500);
+    ok('N1. Cafe Guest (open, saved): Connect: wifi/connect "Cafe Guest\\n\\nsaved", then rudolfd\'s job followed', B('wifi_connect') == 'Cafe Guest\n\nsaved' && /GET job/.test(since()), [B('wifi_connect'), since().slice(-300)]) }
+  { mark = c0(); await scrollTo('wfc2'); click(rect('wfc2')); await until(() => rect('wfp'), 3000); click(rect('wfp')); xdo('type abc'); FOC.push('wfgo:' + JSON.stringify(rect('wfgo')) + JSON.stringify(rect('wfp'))); click(rect('wfgo')); await until(() => /wfe A Wi-Fi password has 8 to 63 characters\./.test(acts()), 3000);
+    const short = /wfe A Wi-Fi password has 8 to 63 characters\./.test(acts()); click(rect('wfp')); xdo('key ctrl+a'); xdo('type longpassword1'); xdo('key Return'); await until(() => B('wifi_connect') && B('wifi_connect').startsWith('Neighbour'), 4000); await wait(1500);
+    ok('N2. Neighbour 5G (WPA2/WPA3, not saved): its password asked; "abc" refused (8 to 63 characters); then wifi/connect "Neighbour 5G\\nlongpassword1\\npsk"', short && B('wifi_connect') == 'Neighbour 5G\nlongpassword1\npsk', [[short, B('wifi_connect')], FOC]) }
+  { await scrollTo('wfmt0'); click(rect('wfmt0')); await until(() => (LS().bd95metered || '').includes('Home'), 3000);
+    ok('N3. Saved network Home: Metered: bd95metered ["Home"], as appSetMetered keeps it', LS().bd95metered == '["Home"]', [LS().bd95metered, dbg()]) }
+  { await scrollTo('wff1'); click(rect('wff1')); await wait(400); click(rect('wff1')); await until(() => B('wifi_forget') != null, 3000);
+    ok('N4. Cafe Guest: Forget, tapped twice ("Tap again to forget"): wifi/forget "Cafe Guest"', B('wifi_forget') == 'Cafe Guest' && /forget sure Cafe Guest/.test(acts()), [[B('wifi_forget')], dbg()]) }
+  { mark = c0(); await typeIn('nad', '192.168.1.50/24'); await typeIn('ngw', '192.168.1.1'); await typeIn('ndn', '1.1.1.1'); await scrollTo('nst'); click(rect('nst')); await until(() => /net\/static/.test(since()), 3000);
+    ok('N5. Manual address 192.168.1.50/24, gateway, DNS, Apply: net/static?if=wlan0&addr=192.168.1.50%2F24&gw=192.168.1.1&dns=1.1.1.1', /POST net\/static\?if=wlan0&addr=192\.168\.1\.50%2F24&gw=192\.168\.1\.1&dns=1\.1\.1\.1/.test(since()), [since(), dbg()]) }
+  { mark = c0(); await typeIn('npx', 'proxy.example:3128'); click(rect('npa')); await until(() => /POST proxy/.test(since()), 3000);
+    ok('N6. Proxy proxy.example:3128, Save proxy: proxy?server=proxy.example%3A3128', /POST proxy\?server=proxy\.example%3A3128/.test(since()), [since(), FOC, rect('body')]) }
+  { await scrollTo('prov'); await pick('prov', 1, 3); await scrollTo('n'); await pick('n', 2, 3); click(rect('apply')); await until(() => rect('dialog'), 3000); xdo('key Return'); await until(() => /"prov":"ddg"/.test(LS().bd95net || ''), 3000);
+    const nc = JSON.parse(LS().bd95net || '{}'), log = (JSON.parse(LS().bd95seclog || '{}').sys || []).map(e => e.m);
+    ok('N7. Web search DuckDuckGo, 20 results, Apply (the footer): bd95net.search {prov ddg, n 20}, the rest as it was; "Ann changed network settings" in the security log', nc.search && nc.search.prov == 'ddg' && nc.search.n === 20 && nc.dl && nc.dl.max === 4096 && Array.isArray(nc.conns) && log.includes('Ann changed network settings'), [[nc, log.slice(-2)], dbg()]) }
+  { mark = c0(); await scrollTo('mtrsel'); await pick('mtrsel', 1, 3); await until(() => /net\/metered\?/.test(since()), 3000);
+    ok('N8. This network: Metered: net/metered?if=wlan0&v=on', /POST net\/metered\?if=wlan0&v=on/.test(since()), [since(), dbg()]) }
+  { mark = c0(); await scrollTo('hst'); click(rect('hst')); await until(() => rect('dialog'), 3000); pw(); await until(() => B('net_hotspot') != null, 4000);
+    ok('N9. Share this connection, Turn on, with the administrator\'s permission: net/hotspot "Rudolf-Home\\n\\n2.4" (the saved password kept)', B('net_hotspot') == 'Rudolf-Home\n\n2.4', B('net_hotspot')) }
+  { mark = c0(); await scrollTo('vpnb0'); click(rect('vpnb0')); await until(() => /vpn\/on/.test(since()), 3000);
+    await scrollTo('vpnk0'); const k = rect('vpnk0'); xdo(`mousemove ${k[0] + 10} ${k[1] + 9} click 1`); await until(() => rect('dialog'), 3000); pw(); await until(() => B('vpn_set') != null, 4000); let b = {}; try { b = JSON.parse(B('vpn_set')) || {} } catch (e) {}
+    ok('N10. VPN Home router: Connect (anyone may): vpn/on?id=v1; its kill switch with the administrator\'s name and password: vpn/set {n, p, id v1, kill true}', /POST vpn\/on\?id=v1/.test(since()) && b.n == 'Ann' && b.p == PW && b.id == 'v1' && b.kill === true, [since(), Object.keys(b), JSON.stringify(rect('vpnk0')), dbg()]) }
+  natStop(); for (const f of fs.readdirSync(D)) if (/^body-|^wifijob$/.test(f)) fs.unlinkSync(path.join(D, f));
+}
+// ---- Oracle (signin26.js signinPanel, settings31.js, orasleep63.js)
+async function checkWeb() {
+  ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const acts = () => lines('act').join('\n');
+  const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 60; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 480) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 480 ? 5 : 4}`); await wait(200) } await wait(300) };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  const typeIn = async (n, t) => { await scrollTo(n); click(rect(n)); await wait(200); xdo('key ctrl+a'); xdo(`type --delay 20 '${t}'`); await wait(200) };
+  natStart('web'); await until(() => rect('body') && line('page') == 'web', 20000); await wait(1500);
+  { mark = c0(); click(rect('sishell')); await until(() => /POST shell\?on=1/.test(since()), 3000); await wait(300);
+    ok('O1. Open websites as real browser tabs (unticked, as the page shows it while the shell has not said): ticked, shell?on=1', /POST shell\?on=1/.test(since()), since()) }
+  { click(rect('siask')); await until(() => SET().siAsk === false, 3000);
+    ok('O2. When a page asks for a password: Ask first off, kept at once (siAsk false)', SET().siAsk === false, SET().siAsk) }
+  { await typeIn('sin', 'not a site'); xdo('key Return'); await until(() => /sim bad/.test(acts()), 3000); const bad = /sim bad/.test(acts());
+    await typeIn('sin', 'https://Mail.Example.co.uk/login'); xdo('key Return'); await until(() => (SET().webSites || []).length, 3000);
+    ok('O3. Your sign-in sites: "not a site" refused; https://Mail.Example.co.uk/login added as example.co.uk (siDomain)', bad && JSON.stringify(SET().webSites) == '["example.co.uk"]', [bad, SET().webSites]) }
+  { await until(() => rect('sirm0'), 3000); click(rect('sirm0')); await until(() => (SET().webSites || ['x']).length == 0, 3000);
+    ok('O4. ...its Remove: webSites []', JSON.stringify(SET().webSites) == '[]', SET().webSites) }
+  { mark = c0(); await scrollTo('oprov'); await pick('oprov', 2, 3); await typeIn('ourl', 'http://search.example/?q={q}'); await scrollTo('apply'); click(rect('apply')); await until(() => rect('dialog'), 3000); xdo('key Return');
+    await until(() => /nsm The custom search address/.test(acts()), 3000); const bad = /nsm The custom search address must start with https:\/\/ and contain \{q\}\./.test(acts());
+    await typeIn('ourl', 'https://search.example/?q={q}'); click(rect('apply')); await until(() => rect('dialog'), 3000); xdo('key Return'); await until(() => /"prov":"custom"/.test(LS().bd95net || ''), 3000);
+    const nc = JSON.parse(LS().bd95net || '{}');
+    ok('O5. Web search: Custom with http:// refused at Apply; https://search.example/?q={q} applied: bd95net.search {prov custom, url}', bad && nc.search && nc.search.prov == 'custom' && nc.search.url == 'https://search.example/?q={q}', [bad, nc.search]) }
+  { await scrollTo('ofreesel'); await pick('ofreesel', 2, 5); await until(() => SET().oraFree === 60, 3000); const log = (JSON.parse(LS().bd95seclog || '{}').sys || []).map(e => e.m);
+    ok('O6. Memory: Free tabs after 1 hour, kept at once (oraFree 60), "Ann set Oracle to free tabs not looked at for 1 hour" in the security log', SET().oraFree === 60 && log.includes('Ann set Oracle to free tabs not looked at for 1 hour'), [SET().oraFree, log.slice(-2)]) }
+  natStop();
+}
+// ---- Notifications (settings25.js notifPanel)
+async function checkNotif() {
+  ST.state(D, MODES.light, MORE); const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  natStart('notif'); await until(() => rect('body') && line('page') == 'notif', 20000); await wait(1200);
+  click(rect('ndn')); click(rect('nsd')); await until(() => SET().dnd === true && SET().nsnd === false, 3000); await pick('ntm', 3, 4); await until(() => SET().ntime === 12, 3000);
+  ok('T1. Do not disturb on, Sounds off, pop-ups for 12 seconds: kept at once (dnd true, nsnd false, ntime 12), as persistS keeps them', SET().dnd === true && SET().nsnd === false && SET().ntime === 12, [SET().dnd, SET().nsnd, SET().ntime]);
+  { click(rect('nt')); await until(() => /notify This is a test \| Notifications look like this\./.test(lines('act').join('\n')), 3000);
+    ok('T2. Send a test notification: "This is a test", "Notifications look like this." (the desktop\'s notifications, as every native app\'s)', /notify This is a test \| Notifications look like this\./.test(lines('act').join('\n')), lines('act').slice(-3)) }
+  { click(rect('nc')); await until(() => LS()['bd95notif:uAnnA1b2'] == '[]', 3000);
+    ok('T3. Clear history: bd95notif:ACCT [] (svj)', LS()['bd95notif:uAnnA1b2'] == '[]', LS()['bd95notif:uAnnA1b2']) }
+  natStop();
+}
+// ---- Devices (devices26.js devPanel, printq61.js, scan62.js)
+async function checkDevs() {
+  ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const acts = () => lines('act').join('\n');
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 40; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(200) } await wait(300) };
+  natStart('devs'); await until(() => rect('body') && line('page') == 'devs', 20000); await wait(1500);
+  { mark = c0(); click(rect('dveject0')); await until(() => /POST eject/.test(since()), 3000);
+    ok('Dv1. The USB stick\'s ⏏ Eject: eject?dev=sdb (its disk, devDisk)', /POST eject\?dev=sdb(\s|$)/m.test(since()), since()) }
+  { click(rect('dvopen0')); await until(() => /open explorer-drive sdb1/.test(acts()), 3000);
+    ok('Dv2. Open: the drive opened in File Explorer (the shell asked: open explorer-drive sdb1)', /open explorer-drive sdb1/.test(acts()), lines('act').slice(-3)) }
+  { mark = c0(); await scrollTo('pqx0'); click(rect('pqx0')); await until(() => /POST print\/cancel/.test(since()), 3000);
+    ok('Dv3. The print queue: Letter.pdf\'s Cancel: print/cancel?id=12', /POST print\/cancel\?id=12/.test(since()), since()) }
+  { await scrollTo('dvscan'); click(rect('dvscan')); await until(() => /open scan/.test(acts()), 3000);
+    ok('Dv4. 📠 Open Scan: the Scan app asked of the shell', /open scan/.test(acts()), lines('act').slice(-3)) }
+  { const bd = rect('body'); xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300}`); for (let i = 0; i < 30; i++) xdo('click 4'); await wait(500); await scrollTo('dvmouse1'); click(rect('dvmouse1')); await until(() => line('page') == 'mouse', 3000);
+    ok('Dv5. The touchpad\'s Settings: Mouse and touchpad', line('page') == 'mouse', line('page')) }
+  natStop();
+}
 // ---- the memory at idle with a page open (System: Display is not native yet), against the web one's
 const rss = pid => { const t = fs.readFileSync(`/proc/${pid}/status`, 'utf8'); const g = k => +((t.match(new RegExp('^' + k + ':\\s+(\\d+)', 'm')) || [])[1] || 0) / 1024; let pss = null;
   try { pss = +((fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8').match(/^Pss:\s+(\d+)/m) || [])[1]) / 1024 } catch (e) {} return {anon: g('RssAnon'), pss} };
 async function memory() {
   ST.state(D, MODES.light, MORE);
   natStart('sys'); await until(() => rect('body') && line('page') == 'sys', 20000); await wait(12000); const n = rss(NP.pid); natStop();
+  natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(12000); const nd = rss(NP.pid); natStop();
   const br = await chromium.launch({args: ['--font-render-hinting=none']}); const ctx = await br.newContext({viewport: {width: 860, height: 640}}); const p = await ctx.newPage();
   await p.goto(BASE + '/#app=settings&page=sys'); await wait(25000);
   const pids = cp.execSync(`pgrep -f -- '--type=renderer' || true`).toString().trim().split('\n').filter(Boolean).map(Number);
   let w = null; for (const id of pids) { try { const m = rss(id); if (!w || m.anon > w.anon) w = Object.assign(m, {pid: id}) } catch (e) {} }
   await br.close();
-  const f = x => x == null ? 'n/a' : x.toFixed(1); const res = `native ${f(n.anon)} MB RssAnon, ${f(n.pss)} MB PSS; web (Chromium's renderer, #app=settings, System) ${w ? f(w.anon) : 'n/a'} MB RssAnon, ${w ? f(w.pss) : 'n/a'} MB PSS`;
+  const f = x => x == null ? 'n/a' : x.toFixed(1); const res = `native ${f(n.anon)} MB RssAnon, ${f(n.pss)} MB PSS (with Display open: ${f(nd.anon)} MB RssAnon, ${f(nd.pss)} MB PSS); web (Chromium's renderer, #app=settings, System) ${w ? f(w.anon) : 'n/a'} MB RssAnon, ${w ? f(w.pss) : 'n/a'} MB PSS`;
   fs.writeFileSync(path.join(OUT, 'memory.txt'), res + '\n'); console.log('memory: ' + res);
   ok('24. the memory at idle with System open: the native one under the web one\'s', w && n.anon < w.anon, res);
+}
+// (1.6.3 Part 3, PR 7) Apps: what each part saves or asks, as the page does
+async function checkApps() {
+  ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const acts = () => lines('act').join('\n');
+  const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, J = k => { try { return JSON.parse(LS()[k]) } catch (e) { return undefined } };
+  const body = n => { try { return fs.readFileSync(path.join(D, 'body-' + n), 'utf8') } catch (e) { return null } };
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 60; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(150) } await wait(400) };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  natStart('apps'); await until(() => rect('body') && line('page') == 'apps', 20000); await wait(1500);
+  { await pick('da_png', 1, 4); await until(() => (J('bd95defapps:uAnnA1b2') || {}).PNG == 'paint', 3000); const d = J('bd95defapps:uAnnA1b2') || {};
+    ok('Ap1. .png › Paint: bd95defapps:ACCT PNG "paint", the others kept (MD, DOC)', d.PNG == 'paint' && d.MD == 'code' && d.DOC == 'lx:deb-libreoffice-writer', d) }
+  { await scrollTo('lk_zoommtg'); await pick('lk_zoommtg', 1, 2); await until(() => (J('bd95links:uAnnA1b2') || {}).zoommtg == 'none', 3000);
+    ok('Ap2. Links › zoommtg: Don’t open them: bd95links:ACCT zoommtg "none"', (J('bd95links:uAnnA1b2') || {}).zoommtg == 'none', J('bd95links:uAnnA1b2')) }
+  { await scrollTo('dau'); click(rect('dau')); await until(() => J('bd95debauto') === false, 3000);
+    ok('Ap3. Install Debian\'s updates automatically, off: bd95debauto false', J('bd95debauto') === false, J('bd95debauto')) }
+  { mark = c0(); await scrollTo('dck'); click(rect('dck')); await until(() => /POST debian\/check/.test(since()), 3000); await wait(800);
+    ok('Ap4. Check: debian/check asked (its lines shown under it)', /POST debian\/check/.test(since()), since()) }
+  { await scrollTo('wo62'); click(rect('wo62')); await until(() => /open do-wineold/.test(acts()), 3000);
+    ok('Ap5. Wine\'s Bring them in…: the page\'s own dialog asked of the shell (open do-wineold)', /open do-wineold/.test(acts()), lines('act').slice(-3)) }
+  { mark = c0(); await scrollTo('bun'); click(rect('bun')); await until(() => /POST ai\/unload/.test(since()), 3000);
+    ok('Ap6. Blitzen\'s Unload now: ai/unload', /POST ai\/unload/.test(since()), since()) }
+  { await scrollTo('dvt'); click(rect('dvt')); await until(() => J('bd95devtools') === true, 3000);
+    ok('Ap7. Show developer tools in the Start menu: bd95devtools true', J('bd95devtools') === true, J('bd95devtools')) }
+  { await scrollTo('bkx0'); click(rect('bkx0')); await until(() => body('ai_know_notes') != null, 3000);
+    ok('Ap8. A note\'s ✕: ai/know/notes?set=1 with the other note alone', body('ai_know_notes') == 'My printer is the one in the study.\n', body('ai_know_notes')) }
+  { await scrollTo('bdt'); click(rect('bdt')); xdo('type --delay 20 test-not-a-token'); await wait(300); await scrollTo('bdsave'); mark = c0(); click(rect('bdsave'));
+    await until(() => /POST ai\/dev\/token/.test(since()), 3000); await wait(500);
+    ok('Ap9. Blitzen › Developer Save: ai/dev/settings?repo=ann%2FRudolfOS&base=main&devlink=, the token typed to ai/dev/token?key=github, then "Saved."', /POST ai\/dev\/settings\?repo=ann%2FRudolfOS&base=main&devlink=(\s|$)/m.test(since()) && body('ai_dev_token') == 'test-not-a-token' && /msg Saved\./.test(acts()), since()) }
+  { await scrollTo('ph0'); click(rect('ph0')); await until(() => /browser https:\/\/voice\.google\.com\//.test(acts()), 3000);
+    ok('Ap10. Google Voice\'s Open in Oracle: the shell asked (browser https://voice.google.com/)', /browser https:\/\/voice\.google\.com\//.test(acts()), lines('act').slice(-3)) }
+  natStop();
+}
+// (1.6.3 Part 3, PR 7b) Storage and backup: what each part asks of the shell or rudolfd, or saves, as the page does
+async function checkStor() {
+  ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const acts = () => lines('act').join('\n');
+  const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data;
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 60; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(150) } await wait(400) };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  natStart('stor'); await until(() => rect('body') && line('page') == 'stor', 20000); await wait(1500);
+  ok('S0. Opened: the page\'s own figures asked again of the hidden page (stor measure)', /stor measure/.test(acts()), lines('act').slice(0, 3));
+  { click(rect('et')); await until(() => /stor emptytrash/.test(acts()), 3000);
+    ok('S1. Empty the Trash: done by the hidden page (stor emptytrash)', /stor emptytrash/.test(acts()), lines('act').slice(-2)) }
+  { click(rect('ex')); await until(() => /storgo home/.test(acts()), 3000);
+    ok('S2. Open File Explorer: the home folder in File Explorer (storgo home)', /storgo home/.test(acts()), lines('act').slice(-2)) }
+  { mark = c0(); await scrollTo('sda'); click(rect('sda')); await until(() => /POST storage\/measure/.test(since()), 3000);
+    ok('S3. Measure again: storage/measure', /POST storage\/measure/.test(since()), since()) }
+  { await scrollTo('sda_flatpak'); click(rect('sda_flatpak')); await until(() => /storgo applinux/.test(acts()), 3000);
+    ok('S4. Linux apps\' Manage: the App Store\'s Linux apps (storgo applinux)', /storgo applinux/.test(acts()), lines('act').slice(-2)) }
+  { await scrollTo('trad'); await pick('trad', 2, 5); await until(() => LS()['bd95trauto:uAnnA1b2'] == '14' && /stor trauto/.test(acts()), 3000);
+    ok('S5. Trash: 14 days: bd95trauto:ACCT 14, the old items deleted by the hidden page (stor trauto)', LS()['bd95trauto:uAnnA1b2'] == '14' && /stor trauto/.test(acts()), [LS()['bd95trauto:uAnnA1b2'], lines('act').slice(-2)]) }
+  { await scrollTo('stkb0'); click(rect('stkb0')); await until(() => /storgo stkbak sdb1/.test(acts()), 3000);
+    ok('S6. Back up here: the backup written to STICK (storgo stkbak sdb1)', /storgo stkbak sdb1/.test(acts()), lines('act').slice(-2)) }
+  { await scrollTo('stks'); await pick('stks', 1, 2); await wait(600); await scrollTo('stkm0'); click(rect('stkm0')); await until(() => /elevate Make a Rudolf OS USB stick on sdb/.test(acts()), 3000);
+    ok('S7. This Rudolf OS, Make the stick…: the administrator\'s prompt first (nothing asked of rudolfd yet)', /elevate Make a Rudolf OS USB stick on sdb/.test(acts()) && !/mkstick/.test(calls()), lines('act').slice(-2));
+    xdo('key Escape'); await wait(400) }
+  natStop();
+}
+// (1.6.3 Part 3, PR 8) Privacy: what each part asks or saves, as the page does
+async function checkPriv() {
+  ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const acts = () => lines('act').join('\n');
+  const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, J = k => { try { return JSON.parse(LS()[k]) } catch (e) { return undefined } }, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 60; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(150) } await wait(400) };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  natStart('priv'); await until(() => rect('body') && line('page') == 'priv', 20000); await wait(1500);
+  { const r = rect('pl'); xdo(`mousemove ${Math.round(r[0] + r[2] * .65)} ${r[1] + r[3] - 7} click 1`); await until(() => /open help privacy/.test(acts()), 3000);
+    ok('P1. Read the privacy statement: Help\'s privacy page asked of the shell', /open help privacy/.test(acts()), lines('act').slice(-2)) }
+  { click(rect('pcs')); await until(() => /elevate Switch the camera off/.test(acts()), 3000);
+    ok('P2. Camera off: the administrator\'s prompt first, nothing asked of rudolfd yet', /elevate Switch the camera off/.test(acts()) && !/camera\?on/.test(calls()), lines('act').slice(-2)); xdo('key Escape'); await wait(500) }
+  { await scrollTo('pkr1'); click(rect('pkr1')); await until(() => /ask Remove "Signal database key"/.test(acts()), 3000); await wait(400); xdo('key Return'); await wait(300);
+    const d = rect('dialog'); if (d) { xdo('key Escape') } await wait(400);
+    ok('P3. A saved password\'s Remove: asked first (Remove "Signal database key"? …)', /ask Remove "Signal database key"\? org\.signal\.Signal \(Flatpak app\) will be signed out/.test(acts()), lines('act').slice(-3)) }
+  { await scrollTo('ppm1'); await pick('ppm1', 0, 3); await until(() => (J('bd95perm:uAnnA1b2') || {})['Beat Box|microphone'] == 'allow', 3000);
+    ok('P4. Beat Box › use the microphone: Allow (bd95perm:ACCT)', (J('bd95perm:uAnnA1b2') || {})['Beat Box|microphone'] == 'allow', J('bd95perm:uAnnA1b2')) }
+  { await scrollTo('cc'); click(rect('cc')); await until(() => /stor clipclear/.test(acts()), 3000);
+    ok('P5. Clear clipboard history: the hidden page\'s cleared (stor clipclear)', /stor clipclear/.test(acts()), lines('act').slice(-2)) }
+  { await scrollTo('obin'); click(rect('obin')); xdo('type --delay 20 https://Ads.Example.com/x'); click(rect('obadd')); await until(() => ((SET().oblock || {}).mine || []).includes('ads.example.com'), 3000);
+    ok('P6. Sites you block too: ads.example.com kept in S.oblock.mine (bd95set:ACCT), blocking still on', ((SET().oblock || {}).mine || []).includes('ads.example.com') && SET().oblock.on === true, SET().oblock) }
+  natStop();
+}
+// (1.6.3 Part 3, PR 8) Security Settings: the administrator's prompts and password where the page has them, what is saved and asked
+async function checkSec() {
+  ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const acts = () => lines('act').join('\n');
+  const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, J = k => { try { return JSON.parse(LS()[k]) } catch (e) { return undefined } };
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 80; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 500) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 500 ? 5 : 4}`); await wait(150) } await wait(400) };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  natStart('sec'); await until(() => rect('body') && line('page') == 'sec', 20000); await wait(1500);
+  { click(rect('fwn')); await until(() => /elevate Turn off the firewall/.test(acts()), 3000);
+    ok('S1. Firewall off: the administrator\'s prompt first, nothing asked of rudolfd yet', /elevate Turn off the firewall/.test(acts()) && !/firewall\?on/.test(calls()), lines('act').slice(-2)); xdo('key Escape'); await wait(500) }
+  { await scrollTo('fwbi'); click(rect('fwbi')); xdo('type --delay 20 https://www.Bad-Site.example/x'); click(rect('fwba')); await wait(600); await scrollTo('ps'); click(rect('ps')); await wait(300);
+    await scrollTo('sp'); click(rect('sp')); xdo('type --delay 20 wrong-password'); await wait(200); click(rect('apply')); await until(() => rect('dialog'), 3000); xdo('key Return'); await until(() => /say Enter your admin password/.test(acts()), 4000);
+    const s0 = J('bd95sec'); ok('S2. Apply with a wrong password: refused ("Enter your admin password…"), nothing saved', /say Enter your admin password to apply/.test(acts()) && (!s0 || !((s0.fw || {}).block || []).length), [s0, lines('act').slice(-3)]) }
+  { await scrollTo('sp'); click(rect('sp')); xdo('key ctrl+a'); xdo(`type --delay 30 '${PW.replace(/'/g, "'\\''")}'`); await wait(200); click(rect('apply')); await until(() => rect('dialog'), 3000); xdo('key Return'); await until(() => /Security settings applied/.test(acts()), 4000); const s = J('bd95sec') || {};
+    ok('S3. Apply with the password: bd95sec saved (bad-site.example blocked, scripts on), "Security settings applied.", logged', ((s.fw || {}).block || []).includes('bad-site.example') && (s.pol || {}).scripts === true && /Security settings applied/.test(acts()) && /changed security settings/.test(LS().bd95seclog || ''), [s, lines('act').slice(-5)]) }
+  { await scrollTo('scn'); click(rect('scn')); await until(() => /stor avscan/.test(acts()), 3000);
+    ok('S4. Scan now: the hidden page scans the files (stor avscan)', /stor avscan/.test(acts()), lines('act').slice(-2)) }
+  { await scrollTo('dvb'); click(rect('dvb')); await until(() => /storgo devmon/.test(acts()), 3000);
+    ok('S5. Turn on Developer mode…: the page\'s own dialog (storgo devmon)', /storgo devmon/.test(acts()), lines('act').slice(-2)) }
+  { await scrollTo('dlon'); click(rect('dlon')); await until(() => /dlerr Write the repository/.test(acts()), 3000);
+    ok('S6. Development link\'s Switch on… with no repository: "Write the repository as owner/name." and nothing asked', /dlerr Write the repository as owner\/name\./.test(acts()) && !/devlink\/on/.test(calls()), lines('act').slice(-2)) }
+  { await scrollTo('dlr'); click(rect('dlr')); xdo('type --delay 20 ann/devlink-test'); click(rect('dlk')); xdo('type --delay 20 test-not-a-token'); await wait(200); await scrollTo('dlon'); click(rect('dlon')); await until(() => /elevate cred Switch the development link on/.test(acts()), 3000);
+    ok('S7. Switch on… with a repository and a token: the administrator\'s name and password asked first (sent with the request)', /elevate cred Switch the development link on: commands from the GitHub repository ann\/devlink-test can look at this computer for 2 hour\(s\)\./.test(acts()) && !/devlink\/on/.test(calls()), lines('act').slice(-2)); xdo('key Escape'); await wait(400) }
+  { await scrollTo('otpq'); await pick('otpq', 1, 3); await until(() => /elevate Change who must use two-step sign-in/.test(acts()), 3000);
+    ok('S8. Two-step sign-in required for administrators: the administrator\'s prompt first', /elevate Change who must use two-step sign-in/.test(acts()) && (J('bd95sys') || {}).mfa === undefined, lines('act').slice(-2)); xdo('key Escape'); await wait(400) }
+  natStop();
+}
+// (1.6.3 Part 3, PR 8) System health: power/set at once, memory's settings after the administrator's prompt, game mode, the page's windows
+async function checkHealth() {
+  ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const acts = () => lines('act').join('\n');
+  const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 80; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 500) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 500 ? 5 : 4}`); await wait(150) } await wait(400) };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  natStart('health'); await until(() => rect('body') && line('page') == 'health', 20000); await wait(1500);
+  { mark = c0(); await scrollTo('pw_sleep_bat'); await pick('pw_sleep_bat', 4, 6); await until(() => /POST power\/set/.test(since()), 3000);
+    ok('H1. Sleep after, on battery: 30 minutes: power/set?sleep_bat=30 at once', /POST power\/set\?sleep_bat=30(\s|$)/m.test(since()), since()) }
+  { mark = c0(); await scrollTo('mca'); click(rect('mca')); await until(() => /elevate Change the memory settings/.test(acts()), 3000);
+    ok('H2. Close apps with no window open: the administrator\'s prompt first, nothing asked of rudolfd yet', /elevate Change the memory settings/.test(acts()) && !/memory\/settings\?/.test(since()), lines('act').slice(-2)); xdo('key Escape'); await wait(500) }
+  { mark = c0(); await scrollTo('gm61ck'); click(rect('gm61ck')); await until(() => SET().gamemode === false && /POST game\/set\?enabled=0/.test(since()), 3000);
+    ok('H3. Game mode off: S.gamemode false (bd95set:ACCT) and game/set?enabled=0', SET().gamemode === false && /POST game\/set\?enabled=0/.test(since()), [SET().gamemode, since()]) }
+  { await scrollTo('hst'); click(rect('hst')); await until(() => /storgo selftest/.test(acts()), 3000);
+    ok('H4. Run the self-test: the page\'s own window (storgo selftest)', /storgo selftest/.test(acts()), lines('act').slice(-2)) }
+  { await scrollTo('why2'); click(rect('why2')); await until(() => /storgo hlwhy 2/.test(acts()), 3000);
+    ok('H5. The memory event\'s "⚡ Why?": Blitzen asked about that event (storgo hlwhy 2)', /storgo hlwhy 2/.test(acts()), lines('act').slice(-2)) }
+  natStop();
 }
 const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')));
 (async () => {
   fs.writeFileSync(path.join(D, 'tm'), JSON.stringify(SETD));
   BR = await chromium.launch({ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--font-render-hinting=none']});
+  // (Storage and backup: the page's own figures, as the native desktop's hidden page works them out (storSnap) and keeps them in bd95stor:ACCT)
+  if ((PAGES.includes('stor') || PAGES.includes('sec')) && (!ONLY || ONLY.split(',').some(x => ['stor', 'sec'].includes(x.split('-')[0]) || MODES[x] || x == 'checklist'))) { const {ctx, p} = await signin('light'); MORE['bd95stor:' + ST.ACCT] = await p.evaluate(() => storSnap()); await ctx.close() }
   const rows = [];
   for (const mode of Object.keys(MODES)) {
     if (!only(mode) && !(ONLY || '').split(',').some(x => PAGES.includes(x))) continue;
@@ -301,10 +704,11 @@ const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')
     { const {ctx, p} = await signin(mode); for (const k of pages) { if (!N[k + '-mid']) continue;
         await p.evaluate(k => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings(k); SW.el.style.left = '120px'; SW.el.style.top = '60px' }, k);
         for (let i = 0; i < 6; i++) { await p.clock.runFor(500); await wait(200) } await p.mouse.move(5, 5);
-        await p.evaluate(y => { SW.body.querySelector('.sc').scrollTop = y }, N[k + '-mid'].y); await wait(400);
-        const b = await p.evaluate(() => { const r = SW.body.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] });
-        const f = path.join(OUT, `${mode}-${k}-mid.page.png`); await p.screenshot({path: f}); P[k + '-mid'] = {f, b} } await ctx.close() }
-    for (const k of pages) for (const at of ['top', 'mid', 'end']) { const key = k + '-' + at;
+        for (const at of ['mid'].concat(MIDS[k] || [])) { if (!N[k + '-' + at]) continue;
+          await p.evaluate(y => { SW.body.querySelector('.sc').scrollTop = y }, N[k + '-' + at].y); await wait(400);
+          const b = await p.evaluate(() => { const r = SW.body.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] });
+          const f = path.join(OUT, `${mode}-${k}-${at}.page.png`); await p.screenshot({path: f}); P[k + '-' + at] = {f, b} } } await ctx.close() }
+    for (const k of pages) for (const at of ['top', 'mid'].concat(MIDS[k] || [], ['end'])) { const key = k + '-' + at;
       if (!P[key] || !N[key] || !N[key].b) { ok(`${mode} ${key}: drawn by both`, false); continue }
       const d = px(P[key].f, N[key].f, P[key].b, N[key].b, path.join(OUT, `${mode}-${key}`)); rows.push([mode, key, d.pct]);
       ok(`${mode} ${k} (${at}): ${d.pct}% of the window's pixels differ (page ${P[key].b.slice(2).join('x')}, native ${N[key].b.slice(2).join('x')})`, d.pct < LIMIT, {box: d.box, map: d.map}) }
@@ -314,6 +718,20 @@ const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')
   if (only('checklist') || only('search')) { const P = await pageSearch(); await checklist(P) }
   if (only('checklist') || only('upd-checklist')) await checkUpd();
   if (only('checklist') || only('km-checklist')) await checkKbdMouse();
+  if (only('checklist') || only('vam-checklist')) await checkVolAccMm();
+  if (only('checklist') || only('disp-checklist')) await checkDisp();
+  if (only('checklist') || only('bt-checklist')) await checkBt();
+  if (only('checklist') || only('remote-checklist')) await checkRemote();
+  if (only('checklist') || only('mob-checklist')) await checkMob();
+  if (only('checklist') || only('net-checklist')) await checkNet();
+  if (only('checklist') || only('web-checklist')) await checkWeb();
+  if (only('checklist') || only('notif-checklist')) await checkNotif();
+  if (only('checklist') || only('devs-checklist')) await checkDevs();
+  if (only('checklist') || only('apps-checklist')) await checkApps();
+  if (only('checklist') || only('stor-checklist')) await checkStor();
+  if (only('checklist') || only('priv-checklist')) await checkPriv();
+  if (only('checklist') || only('sec-checklist')) await checkSec();
+  if (only('checklist') || only('health-checklist')) await checkHealth();
   if (only('memory')) await memory();
   await BR.close();
   fs.writeFileSync(path.join(OUT, 'summary.tsv'), rows.map(r => r.join('\t')).join('\n') + '\n');

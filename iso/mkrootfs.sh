@@ -130,6 +130,11 @@ mkdir -p usr/lib/rudolf/root && chmod 755 usr/lib/rudolf/root
 for h in drives updates accounts power network devices procs logs screen sound vpn; do gcc -O2 $HARD -o usr/lib/rudolf/root/$h "$SYS/rudolf-$h.c" -Wl,-Bstatic -lz -Wl,-Bdynamic && chmod 700 usr/lib/rudolf/root/$h; done   # (root's: mklayers.sh makes the layer with -all-root; zlib for the ones built from rudolfd.c)
 # (1.6.1 drives part 2: the accounts' folders and sessions, rudolfd's own functions run by the drives helper only)
 gcc -O2 $HARD -o usr/lib/rudolf/root/drives-home "$SYS/rudolf-drives-home.c" -Wl,-Bstatic -lz -Wl,-Bdynamic && chmod 700 usr/lib/rudolf/root/drives-home
+# 1.6.3 (docs/plan-1.6.3.md Part 2): fingerprint readers: libfprint and its list of readers it does not support
+# (systools/mkfprint.sh), and the fprint helper built against it
+sh "$HERE/systools/mkfprint.sh" "$OUT" >/dev/null   # (libfprint-2-dev installed on the build machine when missing)
+gcc -O2 $HARD -o usr/lib/rudolf/root/fprint "$SYS/rudolf-fprint.c" $(pkg-config --cflags --libs libfprint-2) && chmod 700 usr/lib/rudolf/root/fprint
+copy_deps usr/lib/rudolf/root/fprint
 gcc -O2 $HARD -o usr/bin/rpk "$SYS/rpk.c" -lcrypto
 gcc -O2 $HARD -o usr/bin/rudolf-update "$SYS/rudolf-update.c" -lcrypto -ldl
 gcc -O2 $HARD -o usr/bin/rudolf-print "$SYS/rudolf-print.c" -ldl
@@ -178,7 +183,7 @@ if pkg-config --exists webkit2gtk-4.1 gtk+-3.0 2>/dev/null; then
 	# (1.5.9, plan Part 12: and rudolf-native, the native desktop engine's prototype)
 	gcc -O2 $HARD -Wno-deprecated-declarations -o /tmp/rudolf-webkit.$$ "$SYS/rudolf-webkit.c" $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) &&
 	gcc -O2 $HARD -Wno-deprecated-declarations -o /tmp/rudolf-native.$$ "$SYS/rudolf-native.c" $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm &&
-	"$HERE/systools/addwebkit.sh" "$OUT" /tmp/rudolf-webkit.$$ /tmp/rudolf-native.$$; rm -f /tmp/rudolf-webkit.$$ /tmp/rudolf-native.$$
+	{ "$HERE/systools/addwebkit.sh" "$OUT" /tmp/rudolf-webkit.$$ /tmp/rudolf-native.$$ || exit 1; }; rm -f /tmp/rudolf-webkit.$$ /tmp/rudolf-native.$$
 	# (1.6.2, docs/plan-1.6.2.md Part 39: the native apps, with librudolf-ui: GTK 3, which WebKitGTK brought)
 	for a in "$SYS"/apps/*.c; do n=$(basename "$a" .c); case "$n" in *_*) continue;; esac; sh "$SYS/ui/build.sh" /tmp/rui.$$ usr/bin/rudolf-$n $n $HARD || exit 1; done; rm -rf /tmp/rui.$$
 else echo "mkrootfs: no WebKitGTK here (libwebkit2gtk-4.1-dev): this build has no Lite desktop engine"; fi
@@ -262,6 +267,11 @@ if [ -x "$SNS/usr/bin/pulseaudio" ]; then
 	copy_deps usr/bin/pulseaudio usr/bin/pactl usr/lib/$MA/pulseaudio/*.so usr/lib/$MA/pulseaudio/modules/*.so
 fi
 [ -d /usr/share/alsa ] && [ ! -d usr/share/alsa/ucm2 ] && cp -a /usr/share/alsa/. usr/share/alsa/ 2>/dev/null || true
+# ---------- 1.6.3 Part 9: PipeWire and WirePlumber, beside PulseAudio (WebKitGTK 2.52 captures the camera and the
+# microphone's WebAudio path only through PipeWire). WirePlumber's ALSA monitor is off (systools/pwconf), so the sound
+# cards stay PulseAudio's: see docs/plan-1.6.3.md Part 9
+PWV=$(sh "$HERE/systools/mkpipewire.sh" "$OUT" 2>&1) || { echo "mkrootfs: $PWV"; exit 1; }
+echo "pipewire: $PWV"
 
 # ---------- configuration
 cat > etc/passwd <<'E'

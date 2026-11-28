@@ -81,6 +81,10 @@ int set_ls_set(const char *k, const char *json)
 	GString *b = g_string_new("{\"part\":1,\"set\":{\""); jesc(b, k); g_string_append(b, "\":\""); jesc(b, json); g_string_append(b, "\"}}");
 	int c = rui_post("/api/lsync", b->str, NULL, 0); g_string_free(b, TRUE); return c;
 }
+int set_ls_del(const char *k)   /* (1.6.3) the page's localStorage.removeItem(k) */
+{
+	GString *b = g_string_new("{\"part\":1,\"set\":{},\"del\":[\""); jesc(b, k); g_string_append(b, "\"]}"); int c = rui_post("/api/lsync", b->str, NULL, 0); g_string_free(b, TRUE); return c;
+}
 int set_store(const char *const *keys, const char *const *vals, int n)
 {
 	/* (persistS: the whole settings object, the keys changed, under bd95set and bd95set:ACCT, as one part of rudolfd's copy) */
@@ -213,14 +217,16 @@ void set_notify(const char *title, const char *body, int error) { rui_notify(tit
 /* ================================================================== the page: blocks laid out as the page's CSS lays them out */
 enum { I_H3, I_H4, I_SGRP, I_MSG, I_R2, I_BTNS, I_BLOCK, I_SPACE, I_CUSTOM, I_CHECK };
 typedef struct { int k; GtkWidget *w; double gap, dy, mt, mb; int full; char *text; int grey, weight; double x, y, wd, h; GtkWidget *bt[8]; int nb; } CItem;   /* k: 0 a control, 1 a line break, 2 .msg, 3 writing, 4 label.ck, 5 .rmrow, 6 pre */
-struct Cell { char *label; GPtrArray *items; int more; double lx, ly, lw, lh, y, h; };
-typedef struct { int k; char *text; int grey; double mt, mb, x, y, w, h; GtkWidget *wg; Cell *cell; GtkWidget *btn[8]; int nb; double minh; double (*lay)(void *d, double x, double y, double w); void *ld; } Item;
+struct Cell { char *label; GPtrArray *items; int more; double lx, ly, lw, lh, y, h, ltop; };   /* (ltop > 0: the label at the row's top, ltop - 1 px down: align-self start) */
+typedef struct { int k; char *text; int grey; double mt, mb, x, y, w, h; GtkWidget *wg; Cell *cell; GtkWidget *btn[8]; int nb; double minh; double (*lay)(void *d, double x, double y, double w); void *ld; GPtrArray *more; } Item;
 static GPtrArray *ITEMS; static GtkWidget *FX, *SCR, *FOOT, *FOOTST, *FOOTB[3], *AREA, *OUTER, *SIDE, *SBAR, *SQ, *DD; static int (*FDIRTY)(void); static SetFoot FACT; static double FX_W = 587;
+static int FOOT_FLOW; static double FOOT_FY, FOOT_CT;   /* (1.6.3) a footer sticky in its own box (position: sticky; bottom: 0), its place in the page */
 static char CUR[16];
-static void item_free(gpointer p) { Item *i = p; g_free(i->text); if (i->cell) { g_free(i->cell->label); for (guint k = 0; k < i->cell->items->len; k++) g_free(((CItem *)g_ptr_array_index(i->cell->items, k))->text); g_ptr_array_unref(i->cell->items); g_free(i->cell); } g_free(i); }
+static void item_free(gpointer p) { Item *i = p; g_free(i->text); if (i->more) g_ptr_array_unref(i->more); if (i->cell) { g_free(i->cell->label); for (guint k = 0; k < i->cell->items->len; k++) g_free(((CItem *)g_ptr_array_index(i->cell->items, k))->text); g_ptr_array_unref(i->cell->items); g_free(i->cell); } g_free(i); }
 static Item *add_item(int k, const char *t, double mt, double mb) { Item *i = g_new0(Item, 1); i->k = k; i->text = g_strdup(t ? rui_tr(t) : NULL); i->mt = mt; i->mb = mb; g_ptr_array_add(ITEMS, i); return i; }
 void p_h3(const char *t) { add_item(I_H3, t, LK->h3_m[0], LK->h3_m[2]); }
 void p_h4(const char *t) { add_item(I_H4, t, 16, 8); }   /* (its words as the page has them; drawn in capitals: text-transform) */
+void p_h4_px(const char *t, double px, double mt) { p_h4(t); Item *i = g_ptr_array_index(ITEMS, ITEMS->len - 1); i->minh = px; i->mt = mt; }   /* (1.6.3: an .sh4 of its own size: <h4 class='sh4 sgrp' style='font-size:15px;margin-top:18px'>) */
 void p_sgrp(const char *t) { add_item(I_SGRP, t, SGRP_MT, 8); }
 static GtkWidget *placeholder(void) { GtkWidget *w = gtk_drawing_area_new(); gtk_widget_set_size_request(w, 1, 1); return w; }
 GtkWidget *p_msg(const char *t, int grey) { Item *i = add_item(I_MSG, t, LK->msg_mt[0], 0); i->grey = grey; i->wg = placeholder(); gtk_fixed_put(GTK_FIXED(FX), i->wg, 0, 0); g_object_set_data(G_OBJECT(i->wg), "set-item", i); return i->wg; }
@@ -256,12 +262,15 @@ GtkWidget *p_buttons(const char *const *labels, int n, GCallback *cbs, void *d)
 }
 void p_block(GtkWidget *w, double mt, double mb) { Item *i = add_item(I_BLOCK, NULL, mt, mb); i->wg = w; gtk_fixed_put(GTK_FIXED(FX), w, 0, 0); }
 void p_space(double mt) { add_item(I_SPACE, NULL, mt, 0); }
+void p_last_margins(double mt, double mb) { Item *i = ITEMS && ITEMS->len ? g_ptr_array_index(ITEMS, ITEMS->len - 1) : NULL; if (i) { i->mt = mt; i->mb = mb; } }
 GtkWidget *p_msg_m(const char *t, int grey, double mt, double mb) { GtkWidget *w = p_msg(t, grey); Item *i = g_object_get_data(G_OBJECT(w), "set-item"); i->mt = mt; i->mb = mb; return w; }
 GtkWidget *p_check(const char *t, int on, void (*cb)(int, void *), void *d) { Item *i = add_item(I_CHECK, t, 0, 0); i->wg = rui_check(t, on, cb, d); gtk_fixed_put(GTK_FIXED(FX), i->wg, 0, 0); return i->wg; }
 GtkWidget *p_buttons_h(const char *const *labels, int n, GCallback *cbs, void *d, double minh) { GtkWidget *b = p_buttons(labels, n, cbs, d); Item *i = g_ptr_array_index(ITEMS, ITEMS->len - 1); i->minh = minh; return b; }
 void p_custom(double (*lay)(void *d, double x, double y, double w), void *d, double mt, double mb) { Item *i = add_item(I_CUSTOM, NULL, mt, mb); i->lay = lay; i->ld = d; }
 /* (the last custom block found by Search in Settings: its label, or (h4) a section's heading that the rows after it are in) */
 void p_custom_find(const char *t, int h4) { Item *i = ITEMS && ITEMS->len ? g_ptr_array_index(ITEMS, ITEMS->len - 1) : NULL; if (!i || i->k != I_CUSTOM) return; g_free(i->text); i->text = g_strdup(rui_tr(t)); i->grey = h4; }
+/* (1.6.3) more rows of the last custom block that Search in Settings finds (its labels inside: User Settings' parental controls) */
+void p_custom_more(const char *t) { Item *i = ITEMS && ITEMS->len ? g_ptr_array_index(ITEMS, ITEMS->len - 1) : NULL; if (!i || i->k != I_CUSTOM || !t) return; if (!i->more) i->more = g_ptr_array_new_with_free_func(g_free); g_ptr_array_add(i->more, g_strdup(rui_tr(t))); }
 void p_put(GtkWidget *w) { gtk_fixed_put(GTK_FIXED(FX), w, 0, 0); gtk_widget_show_all(w); }
 void p_place(GtkWidget *w, double x, double y, double wd, double h) { if (wd > 0 || h > 0) gtk_widget_set_size_request(w, wd > 0 ? R(wd) : -1, h > 0 ? R(h) : -1); gtk_fixed_move(GTK_FIXED(FX), w, R(x), R(y)); }
 double p_nat_w(GtkWidget *w);
@@ -287,6 +296,7 @@ static double cell_lay(Cell *c, double x, double y, double w)
 			if (!inl) { cy += pmb; pmb = 0; lt = cy; lx = 0; lhh = 0; inl = 1; }
 			double ww, hh;
 			if (it->k == 3) { double tw; text_lines(it->text, RUI.fs, it->weight == 700 ? 700 : 400, 0, 0, &tw); ww = tw; hh = lh_of(RUI.fs, 400); it->wd = ww; it->h = hh; gtk_widget_set_size_request(it->w, R(ww), R(hh)); }
+			else if (it->full == 2) { double rest = 0; for (guint j = k + 1; j < c->items->len; j++) { CItem *n = g_ptr_array_index(c->items, j); if (n->k != 0) break; rest += n->gap + nat_w(n->w); } ww = w - lx - rest; hh = nat_h(it->w, ww); }   /* (1.6.3: flex 1, the rest of its line after it) */
 			else { ww = it->full ? w : nat_w(it->w); hh = nat_h(it->w, ww); }
 			it->x = x + lx + it->gap; it->y = lt + it->dy; place(it->w, it->x, it->y, it->full ? ww : 0, 0); lx += it->gap + ww; lhh = fmax(lhh, it->dy + hh); cy = lt + lhh;
 			first = 0; continue; }
@@ -294,7 +304,7 @@ static double cell_lay(Cell *c, double x, double y, double w)
 		/* a block */
 		if (inl) { cy = lt + lhh; inl = 0; }
 		cy += first ? it->mt : fmax(pmb, it->mt); first = 0; it->x = x; it->y = cy; it->wd = w;
-		if (it->k == 2) { double lh = lh_of(LK->msg_fs[0], 400); int n = text_lines(it->text, LK->msg_fs[0], 400, w, 0, NULL); it->h = fmax(LK->msg_mh[0], n * lh); place(it->w, x, cy, w, it->h); }
+		if (it->k == 2) { double fs = it->grey >= 2 && it->grey != 5 ? 12 : LK->msg_fs[0], lh = lh_of(fs, 400); int n = text_lines(it->text, fs, 400, w, 0, NULL); it->h = it->grey >= 3 ? n * lh : fmax(LK->msg_mh[0], n * lh); place(it->w, x, cy, w, it->h); }   /* (grey 3, .dmi: no .msg's min-height; grey 4, a span of 12px #6b7280; grey 5, a block of the page's own writing, 13 px, its colour) */
 		else if (it->k == 4) { double lh, h = ck_lines(it->text, w, &lh); it->h = fmax(19, h); rui_check_wrap(it->w, w, it->h); place(it->w, x, cy, 0, 0); }
 		else if (it->k == 6) { PangoLayout *l = lay(pctx(), it->text, 11, 400, w, 0); PangoFontDescription *f = pango_font_description_from_string("monospace"); pango_font_description_set_absolute_size(f, 11 * Z() * PANGO_SCALE); pango_layout_set_font_description(l, f); pango_font_description_free(f);
 			int n = pango_layout_get_line_count(l); g_object_unref(l); it->h = fmin(160, n * pre_lh()); place(it->w, x, cy, w, it->h); }
@@ -307,6 +317,17 @@ static double cell_lay(Cell *c, double x, double y, double w)
 	if (inl) cy = lt + lhh;
 	return cy - y;
 }
+/* (1.6.3 Part 3) a footer sticky at the bottom of its own box (Oracle's: settings31.js puts Network Settings' footer in the page's Web
+   search part, where position: sticky keeps it within that part): at the window's bottom while its place in the page is under it, at
+   its place once the page is scrolled past it, never above its box's top */
+static GtkAdjustment *fx_adj(void);
+static void foot_place(void)
+{
+	if (!FOOT || !FOOT_FLOW || !AREA) return; double z = Z(), sb = gtk_adjustment_get_value(fx_adj()) / z, vh = gtk_widget_get_allocated_height(AREA) / z, h = nat_h(FOOT, -1);
+	double want = fmin(FOOT_FY - sb, fmax(FOOT_CT - sb, vh - h)), m = vh - h - want; gtk_widget_set_margin_bottom(FOOT, m > 0 ? R(m) : 0);
+}
+static double fbox_lay(void *d, double x, double y, double w) { (void)d; (void)x; (void)w; FOOT_CT = y; return 0; }
+static double fhere_lay(void *d, double x, double y, double w) { (void)d; (void)x; (void)w; FOOT_FY = y; return FOOT ? nat_h(FOOT, -1) + LK->sfoot_m[2] : 0; }
 static void lay_all(void)
 {
 	if (!ITEMS || !FX) return;
@@ -315,13 +336,14 @@ static void lay_all(void)
 		y += first ? i->mt : fmax(pmb, i->mt); first = 0; i->x = x0; i->y = y; i->w = W;
 		switch (i->k) {
 		case I_H3: i->h = lh_of(LK->h3_fs[0], 700); break;
-		case I_H4: i->h = lh_of(13, 700); break;
+		case I_H4: i->h = lh_of(i->minh > 0 ? i->minh : 13, 700); break;
 		case I_SGRP: i->h = lh_of(SGRP_FS, 700); break;
-		case I_MSG: { int n = text_lines(i->text, LK->msg_fs[0], 400, W, 0, NULL); i->h = fmax(LK->msg_mh[0], n * lh_of(LK->msg_fs[0], 400)); place(i->wg, x0, y, W, i->h); break; }
+		case I_MSG: { double fs = i->grey == 2 ? 12 : LK->msg_fs[0]; int n = text_lines(i->text, fs, 400, W, 0, NULL); i->h = fmax(LK->msg_mh[0], n * lh_of(fs, 400)); place(i->wg, x0, y, W, i->h); break; }
 		case I_R2: { Cell *c = i->cell; double gap = LK->r2_gap[0], lw = 130; int n = text_lines(c->label, RUI.fs, 400, lw, 0, NULL); c->lh = n * lh_of(RUI.fs, 400);
 			double ch = cell_lay(c, x0 + lw + gap, y, W - lw - gap); double h = fmax(c->lh, ch);
 			if (ch < h) { /* (align-items: center: the cell in the middle of a taller label) */ double dy = (h - ch) / 2; for (guint q = 0; q < c->items->len; q++) { CItem *it = g_ptr_array_index(c->items, q); if (it->w && it->k != 1) { it->y += dy; gtk_fixed_move(GTK_FIXED(FX), it->w, R(it->x), R(it->y)); } } }
-			c->lx = x0; c->ly = y + (h - c->lh) / 2; c->lw = lw; c->y = y; c->h = h; i->h = h; i->mb = c->more ? gap : LK->r2_mb[0]; break; }
+			if (c->ltop > 0) { h = fmax(h, c->ltop - 1 + c->lh); }
+			c->lx = x0; c->ly = c->ltop > 0 ? y + c->ltop - 1 : y + (h - c->lh) / 2; c->lw = lw; c->y = y; c->h = h; i->h = h; i->mb = c->more ? gap : LK->r2_mb[0]; break; }
 		case I_BTNS: { double bx = x0, bh = 0; for (int b = 0; b < i->nb; b++) { double bw = nat_w(i->btn[b]), h = fmax(i->minh, nat_h(i->btn[b], bw)); if (i->minh > 0) { int ow, oh; gtk_widget_get_size_request(i->btn[b], &ow, &oh); gtk_widget_set_size_request(i->btn[b], ow, R(h)); } place(i->btn[b], bx, y, 0, 0); bx += bw + LK->rmrow_gap[0]; bh = fmax(bh, h); } i->h = bh; break; }
 		case I_BLOCK: { double h = nat_h(i->wg, W); place(i->wg, x0, y, W, 0); i->h = h; break; }
 		case I_CUSTOM: i->h = i->lay(i->ld, x0, y, W); break;
@@ -331,9 +353,9 @@ static void lay_all(void)
 		y += i->h; pmb = i->mb;
 	}
 	double total;
-	if (FOOT) { y += fmax(pmb, LK->sfoot_m[0]); total = y + nat_h(FOOT, -1) + LK->sfoot_m[2] + LK->sc_pad[2]; }
+	if (FOOT && !FOOT_FLOW) { y += fmax(pmb, LK->sfoot_m[0]); total = y + nat_h(FOOT, -1) + LK->sfoot_m[2] + LK->sc_pad[2]; }
 	else total = y + pmb + LK->sc_pad[2];
-	gtk_widget_set_size_request(FX, -1, R(total)); gtk_widget_queue_draw(FX); set_state_soon();
+	gtk_widget_set_size_request(FX, -1, R(total)); gtk_widget_queue_draw(FX); foot_place(); set_state_soon();
 }
 static guint RELAY;
 static gboolean relay_go(gpointer d) { (void)d; RELAY = 0; lay_all(); return G_SOURCE_REMOVE; }
@@ -355,14 +377,15 @@ static gboolean fx_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 		switch (i->k) {
 		case I_H3: fgc(cr, 1); text_draw(cr, i->text, i->x, i->y, LK->h3_fs[0], 700, 0, 0, i->h); break;
 		case I_H4: if (RUI.dark) rui_color(cr, "mut", 1); else cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0);
-			if (RUI.dark) setc(cr, LK->msg_dark, 1); { char *u = g_utf8_strup(i->text, -1); text_draw(cr, u, i->x, i->y, 13, 700, 0, .04, i->h); g_free(u); } break;
+			if (RUI.dark) setc(cr, LK->msg_dark, 1); { char *u = g_utf8_strup(i->text, -1); text_draw(cr, u, i->x, i->y, i->minh > 0 ? i->minh : 13, 700, 0, .04, i->h); g_free(u); } break;
 		case I_SGRP: fgc(cr, 1); { char *u = g_utf8_strup(i->text, -1); text_draw(cr, u, i->x, i->y, SGRP_FS, 700, 0, .04, i->h); g_free(u); } break;
-		case I_MSG: if (RUI.dark) setc(cr, LK->msg_dark, 1); else if (i->grey) cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0); else fgc(cr, 1);
-			text_draw(cr, i->text, i->x, i->y, LK->msg_fs[0], 400, i->w, 0, lh_of(LK->msg_fs[0], 400)); break;
+		case I_MSG: if (g_object_get_data(G_OBJECT(i->wg), "set-color")) { GdkRGBA c; gdk_rgba_parse(&c, g_object_get_data(G_OBJECT(i->wg), "set-color")); cairo_set_source_rgb(cr, c.red, c.green, c.blue); }   /* (1.6.3: a .msg of its own colour: .ok, .bad, an error) */
+			else if (i->grey == 2) rui_color(cr, "mut", 1); else if (RUI.dark) setc(cr, LK->msg_dark, 1); else if (i->grey) cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0); else fgc(cr, 1);
+			{ double fs = i->grey == 2 ? 12 : LK->msg_fs[0]; text_draw(cr, i->text, i->x, i->y, fs, 400, i->w, 0, lh_of(fs, 400)); } break;
 		case I_R2: { Cell *c = i->cell; fgc(cr, 1); text_draw(cr, c->label, c->lx, c->ly, RUI.fs, 400, c->lw, 0, lh_of(RUI.fs, 400));
 			for (guint q = 0; q < c->items->len; q++) { CItem *it = g_ptr_array_index(c->items, q);
-				if (it->k == 2) { if (RUI.dark) setc(cr, LK->msg_dark, 1); else if (it->grey) cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0); else fgc(cr, 1);
-					text_draw(cr, it->text, it->x, it->y, LK->msg_fs[0], 400, it->wd, 0, lh_of(LK->msg_fs[0], 400)); }
+				if (it->k == 2) { if (it->grey == 5) fgc(cr, 1); else if (it->grey == 3 && !RUI.dark) cairo_set_source_rgb(cr, 0x4b / 255.0, 0x55 / 255.0, 0x63 / 255.0); else if (it->grey == 4) s_col(cr, "grey", 1); else if (it->grey >= 2) rui_color(cr, "mut", 1); else if (RUI.dark) setc(cr, LK->msg_dark, 1); else if (it->grey) cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0); else fgc(cr, 1);
+					{ double fs = it->grey >= 2 && it->grey != 5 ? 12 : LK->msg_fs[0]; text_draw(cr, it->text, it->x, it->y, fs, 400, it->wd, 0, lh_of(fs, 400)); } }
 				if (it->k == 3) { fgc(cr, 1); text_draw(cr, it->text, it->x, it->y, RUI.fs, it->weight == 700 ? 700 : 400, 0, 0, it->h); }
 				if (it->k == 6) { fgc(cr, 1); PangoLayout *l = lay(pctx(), it->text, 11, 400, it->wd, 0); PangoFontDescription *f = pango_font_description_from_string("monospace"); pango_font_description_set_absolute_size(f, 11 * Z() * PANGO_SCALE); pango_layout_set_font_description(l, f); pango_font_description_free(f);
 					PangoFontMetrics *m = pango_context_get_metrics(pctx(), pango_layout_get_font_description(l), NULL); double a = round(pango_font_metrics_get_ascent(m) / (double)PANGO_SCALE); pango_font_metrics_unref(m);
@@ -391,6 +414,9 @@ void p_footer(int (*dirty)(void), SetFoot act)
 }
 static guint FNOTE;
 static gboolean fnote_end(gpointer d) { (void)d; FNOTE = 0; p_footer_update(); return G_SOURCE_REMOVE; }
+void p_footer_noreset(void) { if (FOOTB[2]) { gtk_widget_destroy(FOOTB[2]); FOOTB[2] = NULL; } }   /* (1.6.3: secFooter's noReset) */
+void p_footer_box(void) { p_custom(fbox_lay, NULL, 0, 0); }
+void p_footer_here(void) { FOOT_FLOW = 1; p_custom(fhere_lay, NULL, LK->sfoot_m[0], 0); }
 void p_footer_update(void)
 {
 	if (!FOOT || FNOTE) return; int d = FDIRTY && FDIRTY();
@@ -481,7 +507,7 @@ void s_select_width(GtkWidget *w, double cw) { Sel *s = g_object_get_data(G_OBJE
 
 /* ================================================================== the slider (input type=range as Chromium draws it on Linux: an 8px track,
    #efefef with a #b2b2b2 edge, the part before the thumb #0075ff, a 16px round thumb; the value stepped as the page's step) */
-typedef struct { double min, max, step, v; void (*cb)(double, void *); void *d; int drag; } Rng;
+typedef struct { double min, max, step, v; void (*cb)(double, void *); void *d; int drag; double v0; void (*chg)(double, void *); } Rng;   /* (chg: the page's change event; v0 the value when a drag began) */
 static gboolean rng_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	Rng *r = d; double z = RUI.z, W = gtk_widget_get_allocated_width(w) / z, f = r->max > r->min ? (r->v - r->min) / (r->max - r->min) : 0, cx = 8 + fmax(0, fmin(1, f)) * (W - 16);
@@ -498,13 +524,17 @@ static gboolean rng_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 static double rng_snap(Rng *r, double v) { if (r->step > 0) v = r->min + round((v - r->min) / r->step) * r->step; v = fmax(r->min, fmin(r->max, v)); return round(v * 1e9) / 1e9; }
 static void rng_to(GtkWidget *w, Rng *r, double v) { v = rng_snap(r, v); if (v == r->v) return; r->v = v; gtk_widget_queue_draw(w); if (r->cb) r->cb(v, r->d); set_state_soon(); }
 static void rng_at(GtkWidget *w, Rng *r, double px) { double W = gtk_widget_get_allocated_width(w) / RUI.z, f = (px / RUI.z - 8) / fmax(1, W - 16); rng_to(w, r, r->min + fmax(0, fmin(1, f)) * (r->max - r->min)); }
-static gboolean rng_press(GtkWidget *w, GdkEventButton *e, gpointer d) { Rng *r = d; if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return FALSE; gtk_widget_grab_focus(w); r->drag = 1; rng_at(w, r, e->x); return TRUE; }
+static gboolean rng_press(GtkWidget *w, GdkEventButton *e, gpointer d) { Rng *r = d; if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return FALSE; gtk_widget_grab_focus(w); r->drag = 1; r->v0 = r->v; rng_at(w, r, e->x); return TRUE; }
 static gboolean rng_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { Rng *r = d; if (r->drag) rng_at(w, r, e->x); return r->drag; }
-static gboolean rng_release(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)w; (void)e; Rng *r = d; r->drag = 0; return TRUE; }
+static gboolean rng_release(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)w; (void)e; Rng *r = d; if (r->drag && r->v != r->v0 && r->chg) r->chg(r->v, r->d); r->drag = 0; return TRUE; }
+static gboolean rng_key1(GtkWidget *w, Rng *r, guint kv, double st);
 static gboolean rng_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 {
-	Rng *r = d; double st = r->step > 0 ? r->step : (r->max - r->min) / 100;
-	switch (e->keyval) { case GDK_KEY_Left: case GDK_KEY_Down: rng_to(w, r, r->v - st); return TRUE; case GDK_KEY_Right: case GDK_KEY_Up: rng_to(w, r, r->v + st); return TRUE;
+	Rng *r = d; double st = r->step > 0 ? r->step : (r->max - r->min) / 100, was = r->v; gboolean k = rng_key1(w, r, e->keyval, st); if (k && r->v != was && r->chg) r->chg(r->v, r->d); return k;
+}
+static gboolean rng_key1(GtkWidget *w, Rng *r, guint kv, double st)
+{
+	switch (kv) { case GDK_KEY_Left: case GDK_KEY_Down: rng_to(w, r, r->v - st); return TRUE; case GDK_KEY_Right: case GDK_KEY_Up: rng_to(w, r, r->v + st); return TRUE;
 		case GDK_KEY_Home: rng_to(w, r, r->min); return TRUE; case GDK_KEY_End: rng_to(w, r, r->max); return TRUE; case GDK_KEY_Page_Up: rng_to(w, r, r->v + (r->max - r->min) / 10); return TRUE; case GDK_KEY_Page_Down: rng_to(w, r, r->v - (r->max - r->min) / 10); return TRUE; }
 	return FALSE;
 }
@@ -517,6 +547,7 @@ GtkWidget *s_range(double min, double max, double step, double v, void (*cb)(dou
 	gtk_widget_set_size_request(w, R(220), R(16)); return w;
 }
 double s_range_get(GtkWidget *w) { Rng *r = g_object_get_data(G_OBJECT(w), "set-rng"); return r ? r->v : 0; }
+void s_range_on_change(GtkWidget *w, void (*cb)(double v, void *d)) { Rng *r = g_object_get_data(G_OBJECT(w), "set-rng"); if (r) r->chg = cb; }
 void s_range_set(GtkWidget *w, double v) { Rng *r = g_object_get_data(G_OBJECT(w), "set-rng"); if (!r) return; r->v = rng_snap(r, v); gtk_widget_queue_draw(w); }
 
 /* ================================================================== the date field (input type=date as Chromium draws it: mm/dd/yyyy) */
@@ -580,7 +611,7 @@ void s_date_set(GtkWidget *w, int y, int m, int d) { Dt *t = g_object_get_data(G
 
 /* ================================================================== the pages, the sidebar (.sn) */
 typedef void (*PageFn)(void);
-static const struct { const char *k; PageFn fn; } NATIVE_PAGES[] = { { "sys", page_sys }, { "kbd", page_kbd }, { "mouse", page_mouse }, { "upd", page_upd }, { "about", page_about } };
+static const struct { const char *k; PageFn fn; } NATIVE_PAGES[] = { { "disp", page_disp }, { "bt", page_bt }, { "devs", page_devs }, { "apps", page_apps }, { "stor", page_stor }, { "priv", page_priv }, { "sec", page_sec }, { "health", page_health }, { "usr", page_usr }, { "notif", page_notif }, { "web", page_web }, { "net", page_net }, { "mob", page_mob }, { "remote", page_remote }, { "vol", page_vol }, { "mm", page_mm }, { "sys", page_sys }, { "kbd", page_kbd }, { "mouse", page_mouse }, { "acc", page_acc }, { "upd", page_upd }, { "about", page_about } };
 static PageFn page_fn(const char *k) { for (guint i = 0; i < G_N_ELEMENTS(NATIVE_PAGES); i++) if (!strcmp(NATIVE_PAGES[i].k, k)) return NATIVE_PAGES[i].fn; return NULL; }
 static int page_i(const char *k) { for (int i = 0; i < NPAGES; i++) if (!strcmp(PAGES[i].k, k)) return i; return -1; }
 static int SIDE_HOV = -1, SIDE_FOC = -1;
@@ -785,11 +816,12 @@ static void own_css(void)
 		"entry.set-ssq selection { background-color: alpha(%s, 0.3); }\n"
 		".set-foot { background-color: %s; border-top: %.2fpx solid %s; padding: %.2fpx %.2fpx %.2fpx %.2fpx; }\n"
 		".set-sst { font-size: %.2fpx; color: %s; }\n.set-sst.ok { color: %s; }\n"
-		".set-foot button.rui:disabled { opacity: %g; }\n",
+		".set-foot button.rui:disabled { opacity: %g; }\n"
+		"button.rui.set-small { font-size: %.2fpx; padding: %.2fpx %.2fpx; min-height: 0; min-width: 0; }\n",
 		bb, LK->ssbar_bd_w[0] * z, bd, LK->ssbar_pad[0] * z, LK->ssbar_pad[1] * z, LK->ssbar_pad[2] * z, LK->ssbar_pad[3] * z,
 		qb, fg, LK->ssq_bd_w[0] * z, qd, LK->ssq_r[0] * z, LK->ssq_pad[0] * z, LK->ssq_pad[1] * z, fmax(0, LK->ssq_pad[2] - lhd) * z, LK->ssq_pad[3] * z, RUI.fs * z, fg,
 		LK->ssq_focus_w[0] * z, RUI.accent, LK->ssq_focus_off[0] * z, (LK->ssq_r[0] + LK->ssq_focus_off[0]) * z, RUI.accent,
-		fb, LK->sfoot_bd_w[0] * z, fd, LK->sfoot_pad[0] * z, LK->sfoot_pad[1] * z, LK->sfoot_pad[2] * z, LK->sfoot_pad[3] * z, LK->sfoot_sst_fs[0] * z, st, ok, LK->sfoot_dis[0]);
+		fb, LK->sfoot_bd_w[0] * z, fd, LK->sfoot_pad[0] * z, LK->sfoot_pad[1] * z, LK->sfoot_pad[2] * z, LK->sfoot_pad[3] * z, LK->sfoot_sst_fs[0] * z, st, ok, LK->sfoot_dis[0], 12 * z, 1 * z, 8 * z);
 	if (!CSS) { CSS = gtk_css_provider_new(); gtk_style_context_add_provider_for_screen(gdk_screen_get_default(), GTK_STYLE_PROVIDER(CSS), GTK_STYLE_PROVIDER_PRIORITY_USER + 1); }
 	GError *e = NULL; if (!gtk_css_provider_load_from_data(CSS, c, -1, &e)) { g_printerr("rudolf-settings: its CSS: %s\n", e ? e->message : "?"); g_clear_error(&e); }
 	g_free(c); g_free(bb); g_free(bd); g_free(qb); g_free(qd); g_free(fb); g_free(fd); g_free(st); g_free(ok);
@@ -821,11 +853,34 @@ static void harvest(void)
 		if (i->k == I_H4 || i->k == I_SGRP) { const char *orig = g_object_get_data(G_OBJECT(FX), "x") ? NULL : NULL; (void)orig; char *o2 = harv_clean(i->text ? i->text : ""); g_free(sec); sec = o2; if (!*sec) continue; harv_add(o, seen, i->text, "", 1); }
 		if (i->k == I_CHECK) harv_add(o, seen, i->text, sec, 0);
 		if (i->k == I_CUSTOM && i->text) { if (i->grey) { g_free(sec); sec = harv_clean(i->text); harv_add(o, seen, i->text, "", 1); } else harv_add(o, seen, i->text, sec, 0); }
+		if (i->k == I_CUSTOM && i->more) for (guint q = 0; q < i->more->len; q++) harv_add(o, seen, g_ptr_array_index(i->more, q), sec, 0);
 		if (i->k == I_R2) { harv_add(o, seen, i->cell->label, sec, 0); for (guint q = 0; q < i->cell->items->len; q++) { CItem *it = g_ptr_array_index(i->cell->items, q); if (it->k == 4 || (it->k == 3 && it->weight == 1)) harv_add(o, seen, it->text, sec, 0); else if (it->k == 0 && g_object_get_data(G_OBJECT(it->w), "set-label")) harv_add(o, seen, g_object_get_data(G_OBJECT(it->w), "set-label"), sec, 0); } } }
 	g_free(sec); g_hash_table_unref(seen); if (LIVE[pi]) g_ptr_array_unref(LIVE[pi]); LIVE[pi] = o; set_state_soon();
 }
 /* (a label of the cell that Search in Settings finds, as the page's <label>: "After") */
 GtkWidget *c_label(Cell *c, const char *t, double dy);
+void c_dy(GtkWidget *w, double dy) { CItem *x = g_object_get_data(G_OBJECT(w), "set-citem"); if (x) x->dy = dy; }
+void p_r2_top(Cell *c, double mt) { c->ltop = mt + 1; }
+void p_r2_mt(Cell *c, double mt) { for (guint k = 0; k < ITEMS->len; k++) { Item *i = g_ptr_array_index(ITEMS, k); if (i->k == I_R2 && i->cell == c) i->mt = mt; } }
+/* (1.6.3 Part 3) an HTTPS GET of this program's own (Oracle's Test search): the status, the body (free it); RUDOLF_SET_HTTPS for the tests
+   ("STATUS FILE": that answer, no network) */
+int set_https_get(const char *url, char **body, char *err, size_t en)
+{
+	*body = NULL; if (err && en) *err = 0;
+	const char *tt = getenv("RUDOLF_SET_HTTPS"); if (tt) { int st = atoi(tt); const char *f = strchr(tt, ' '); gsize n = 0; if (f && g_file_get_contents(f + 1, body, &n, NULL)) return st; return st; }
+	if (g_ascii_strncasecmp(url, "https://", 8)) { snprintf(err, en, "The address must start with https://."); return 0; }
+	const char *h = url + 8, *sl = strchr(h, '/'); char *host = sl ? g_strndup(h, sl - h) : g_strdup(h), *path = g_strdup(sl ? sl : "/"); int port = 443; char *co = strchr(host, ':'); if (co) { *co = 0; port = atoi(co + 1); }
+	GSocketClient *sc = g_socket_client_new(); g_socket_client_set_tls(sc, TRUE); g_socket_client_set_timeout(sc, 20); GError *e = NULL; int st = 0;
+	GSocketConnection *cn = g_socket_client_connect_to_host(sc, host, port, NULL, &e);
+	if (cn) { char *rq = g_strdup_printf("GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: Rudolf OS Settings\r\nAccept: application/json\r\nConnection: close\r\n\r\n", path, host);
+		GOutputStream *os = g_io_stream_get_output_stream(G_IO_STREAM(cn)); GInputStream *is = g_io_stream_get_input_stream(G_IO_STREAM(cn)); GByteArray *all = g_byte_array_new(); char b[16384]; gssize n;
+		if (g_output_stream_write_all(os, rq, strlen(rq), NULL, NULL, &e)) while ((n = g_input_stream_read(is, b, sizeof b, NULL, NULL)) > 0 && all->len < 4 * 1024 * 1024) g_byte_array_append(all, (guint8 *)b, n);
+		g_byte_array_append(all, (guint8 *)"", 1); char *r = (char *)all->data; if (!strncmp(r, "HTTP/", 5)) { const char *sp = strchr(r, ' '); st = sp ? atoi(sp + 1) : 0; char *bd = strstr(r, "\r\n\r\n"); if (bd) *body = g_strdup(bd + 4); }
+		g_byte_array_free(all, TRUE); g_free(rq); g_object_unref(cn); }
+	if (e) { if (err) snprintf(err, en, "%s", e->message); g_error_free(e); }
+	g_object_unref(sc); g_free(host); g_free(path); return st;
+}
+void c_gap(GtkWidget *w, double gap) { CItem *x = g_object_get_data(G_OBJECT(w), "set-citem"); if (x) x->gap = gap; }
 GtkWidget *c_label(Cell *c, const char *t, double dy) { GtkWidget *w = c_text(c, rui_tr(t), 1); CItem *x = g_object_get_data(G_OBJECT(w), "set-citem"); x->dy = dy; return w; }
 static GtkAdjustment *fx_adj(void) { GList *c = gtk_container_get_children(GTK_CONTAINER(SCR)); GtkAdjustment *a = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(c->data)); g_list_free(c); return a; }
 static void scroll_to(double y, double h)
@@ -839,6 +894,9 @@ static void show_now(const char *k)
 	snprintf(CUR, sizeof CUR, "%s", k); page_build(); if (SIDE) gtk_widget_queue_draw(SIDE); set_note("show %s", k);
 }
 void set_show(const char *k) { show_now(k); }
+/* (1.6.3 Part 3) the page built again where it is (the page's draw(): its parts replaced, the page not scrolled) */
+void set_show_keep(const char *k) { double v = gtk_adjustment_get_value(fx_adj()); show_now(k); gtk_adjustment_set_value(fx_adj(), v); }
+const char *set_page(void) { return CUR; }   /* (1.6.3 Part 3, PR 8: the page showing, for the Users page's redraw after a dialog's window closes) */
 /* (the page's W.guard: unapplied changes asked about first) */
 static char NEXT[16];
 static void guard_do(int i, void *d)
@@ -860,6 +918,7 @@ static void ss_open(SE *e)
 	for (guint k = 0; k < ITEMS->len && !hit; k++) { Item *i = g_ptr_array_index(ITEMS, k);
 		if (i->k == I_H4 || i->k == I_SGRP) { g_free(sec); sec = harv_clean(i->text); char *t = harv_clean(i->text); if (e->h && !strcmp(t, e->t)) hit = i; g_free(t); continue; }
 		if (i->k == I_CUSTOM && i->text && i->grey) { g_free(sec); sec = harv_clean(i->text); char *t = harv_clean(i->text); if (e->h && !strcmp(t, e->t)) hit = i; g_free(t); continue; }
+		if (i->k == I_CUSTOM && i->more && !e->h) { int ok = !e->s || !*e->s || !strcmp(sec, e->s); for (guint q = 0; ok && !hit && q < i->more->len; q++) { char *t = harv_clean(g_ptr_array_index(i->more, q)); if (!strcmp(t, e->t)) hit = i; g_free(t); } if (hit) continue; }
 		if (i->k == I_CUSTOM && i->text && !e->h) { int ok = !e->s || !*e->s || !strcmp(sec, e->s); char *t = harv_clean(i->text); if (ok && !strcmp(t, e->t)) hit = i; g_free(t); continue; }
 		if (i->k != I_R2 || e->h) continue; int secok = !e->s || !*e->s || !strcmp(sec, e->s);
 		char *t = harv_clean(i->cell->label); if (secok && !strcmp(t, e->t)) hit = i; g_free(t);
@@ -879,7 +938,7 @@ static void page_todo(void)
 }
 static void page_build(void)
 {
-	HIT = NULL; HITC = NULL; if (FOOT) { gtk_widget_destroy(FOOT); FOOT = NULL; } FDIRTY = NULL; FACT = NULL; if (NAMED) g_hash_table_remove_all(NAMED);
+	HIT = NULL; HITC = NULL; FOOT_FLOW = 0; if (FOOT) { gtk_widget_destroy(FOOT); FOOT = NULL; } FOOTST = NULL; memset(FOOTB, 0, sizeof FOOTB);   /* (its label and buttons went with it: never read again) */ FDIRTY = NULL; FACT = NULL; if (NAMED) g_hash_table_remove_all(NAMED);
 	if (FX) { GList *c = gtk_container_get_children(GTK_CONTAINER(FX)); for (GList *l = c; l; l = l->next) gtk_widget_destroy(l->data); g_list_free(c); }
 	if (ITEMS) g_ptr_array_unref(ITEMS); ITEMS = g_ptr_array_new_with_free_func(item_free);
 	PageFn f = page_fn(CUR); if (f) f(); else page_todo();
@@ -910,7 +969,7 @@ static gboolean win_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 static void state_more(GString *s)
 {
 	g_string_append_printf(s, "page %s\nnative %d\ndirty %d\nscroll %.0f\n", CUR, page_fn(CUR) != NULL, FDIRTY && FDIRTY(), FX ? gtk_adjustment_get_value(fx_adj()) / Z() : 0);
-	if (FOOTST) g_string_append_printf(s, "foot %s\n", gtk_label_get_text(GTK_LABEL(FOOTST)));
+	if (FOOT && FOOTST) g_string_append_printf(s, "foot %s\n", gtk_label_get_text(GTK_LABEL(FOOTST)));
 	if (FOOT) g_string_append_printf(s, "footen %d %d\n", gtk_widget_is_sensitive(FOOTB[0]), gtk_widget_is_sensitive(FOOTB[1]));
 	rect_line(s, "body", SW->body); rect_line(s, "search", SQ); rect_line(s, "side", SIDE); rect_line(s, "page", FX); if (DD && gtk_widget_get_visible(DD)) rect_line(s, "dd", DD);
 	g_string_append_printf(s, "q %s\nres %d\nrcur %d\n", gtk_entry_get_text(GTK_ENTRY(SQ)), RES && dd_open() ? (int)RES->len : -1, RCUR);
@@ -954,7 +1013,7 @@ int main(int argc, char **argv)
 	{ GList *c = gtk_container_get_children(GTK_CONTAINER(OUTER)); g_signal_connect(c->data, "size-allocate", G_CALLBACK(outer_alloc), NULL); gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(c->data), GTK_POLICY_EXTERNAL, GTK_POLICY_EXTERNAL); g_list_free(c); }
 	/* (the page as wide as its view: what it holds laid out in that width, never making the window wider: CSS's block width) */
 	{ GList *c = gtk_container_get_children(GTK_CONTAINER(SCR)); gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(c->data), GTK_POLICY_EXTERNAL, GTK_POLICY_EXTERNAL); g_list_free(c); }
-	g_signal_connect_swapped(fx_adj(), "value-changed", G_CALLBACK(set_state_soon), NULL);
+	g_signal_connect_swapped(fx_adj(), "value-changed", G_CALLBACK(set_state_soon), NULL); g_signal_connect_swapped(fx_adj(), "value-changed", G_CALLBACK(foot_place), NULL);
 	/* the search's drop-down (.ssdd), over the window's body */
 	DD = gtk_event_box_new(); gtk_widget_set_halign(DD, GTK_ALIGN_START); gtk_widget_set_valign(DD, GTK_ALIGN_START); gtk_widget_set_app_paintable(DD, TRUE); g_signal_connect(DD, "draw", G_CALLBACK(dd_frame), NULL);
 	DDA = gtk_drawing_area_new(); gtk_widget_add_events(DDA, GDK_BUTTON_PRESS_MASK | GDK_POINTER_MOTION_MASK); g_signal_connect(DDA, "draw", G_CALLBACK(dd_draw), NULL);
@@ -1054,7 +1113,42 @@ void s_col(cairo_t *cr, const char *w, double a)
 	if (!strcmp(w, "fg")) fgc(cr, a); else if (!strcmp(w, "msg")) { if (RUI.dark) setc(cr, LK->msg_dark, a); else fgc(cr, a); }
 	else if (!strcmp(w, "grey")) { if (RUI.dark) setc(cr, LK->msg_dark, a); else cairo_set_source_rgba(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0, a); }
 	else if (!strcmp(w, "acr")) { if (RUI.dark) rui_color(cr, "bd", a); else cairo_set_source_rgba(cr, 0xee / 255.0, 0xf0 / 255.0, 0xf3 / 255.0, a); }
+	else if (!strcmp(w, "td")) setc(cr, LK->td_bd, a);   /* (.tmt td's line under it) */
 	else if (!strcmp(w, "th")) { if (RUI.dark) cairo_set_source_rgba(cr, 0x1e / 255.0, 0x29 / 255.0, 0x3b / 255.0, a); else rui_color(cr, "bg2", a); }
 	else rui_color(cr, w, a);
 }
+/* (1.6.3 Part 3) any JSON value written again as it was: a number as JavaScript writes it (the shortest that reads back the same) */
+void set_jw(GString *b, RuiJ *v)
+{
+	int t = rui_jtype(v);
+	if (t == 1) g_string_append(b, rui_jval(v) ? "true" : "false");
+	else if (t == 2) { double x = rui_jval(v); char nb[40]; if (!isfinite(x)) g_string_append(b, "null"); else if (x == floor(x) && fabs(x) < 1e21) g_string_append_printf(b, "%.0f", x == 0 ? 0.0 : x); else { for (int p = 1; p <= 17; p++) { char f[8]; snprintf(f, sizeof f, "%%.%dg", p); g_ascii_formatd(nb, sizeof nb, f, x); if (g_ascii_strtod(nb, NULL) == x) break; } g_string_append(b, nb); } }
+	else if (t == 3) { char *e = set_jesc(rui_jsval(v)); g_string_append_printf(b, "\"%s\"", e); g_free(e); }
+	else if (t == 4) { g_string_append_c(b, '['); for (int i = 0; i < rui_jlen(v); i++) { if (i) g_string_append_c(b, ','); set_jw(b, rui_jat(v, i)); } g_string_append_c(b, ']'); }
+	else if (t == 5) { g_string_append_c(b, '{'); for (int i = 0; rui_jkey(v, i); i++) { const char *k = rui_jkey(v, i); char *e = set_jesc(k); if (i) g_string_append_c(b, ','); g_string_append_printf(b, "\"%s\":", e); g_free(e); set_jw(b, rui_jprop(v, k)); } g_string_append_c(b, '}'); }
+	else g_string_append(b, "null");
+}
 double s_z(void) { return RUI.z; }
+/* (1.6.3 Part 3) a text laid out as the page's (its font, wrapped at w CSS px; 0: one line), for a page that draws its lines itself */
+PangoLayout *s_layout(const char *t, double px, int wt, double w) { return lay(pctx(), t, px, wt, w, 0); }
+double s_asc(double px, int wt, double *desc) { return asc_of(px, wt, desc); }
+/* Chromium's check box (13 px; its blue when on, greyed when disabled), its top left corner at (x, y) CSS px */
+/* (1.6.3 Part 3) Chromium's radio button at (x, y) CSS px (13 px) */
+void s_radio(cairo_t *cr, double x, double y, int on, int sens)
+{
+	double c = 6.5, cx = x + c, cy = y + c, a = sens ? 1 : .5; cairo_save(cr); cairo_scale(cr, RUI.z, RUI.z); cairo_new_path(cr);
+	if (on) { cairo_set_source_rgba(cr, 0, 117 / 255.0, 1, a); cairo_arc(cr, cx, cy, c, 0, 2 * G_PI); cairo_fill(cr);
+		double g = RUI.dark ? .23 : 1; cairo_set_source_rgba(cr, g, g, g, 1); cairo_arc(cr, cx, cy, c - 1.6, 0, 2 * G_PI); cairo_fill(cr);
+		cairo_set_source_rgba(cr, 0, 117 / 255.0, 1, a); cairo_arc(cr, cx, cy, c - 3.4, 0, 2 * G_PI); cairo_fill(cr); }
+	else { double g = RUI.dark ? .23 : 1; cairo_set_source_rgba(cr, g, g, g, a); cairo_arc(cr, cx, cy, c - .5, 0, 2 * G_PI); cairo_fill_preserve(cr); cairo_set_source_rgba(cr, .46, .46, .46, a); cairo_set_line_width(cr, 1); cairo_stroke(cr); }
+	cairo_restore(cr);
+}
+void s_ckbox(cairo_t *cr, double x, double y, int on, int sens)
+{
+	double s = 13; cairo_save(cr); cairo_scale(cr, RUI.z, RUI.z);
+	if (on) { if (sens) cairo_set_source_rgb(cr, 0, 117 / 255.0, 1); else cairo_set_source_rgba(cr, 0, 117 / 255.0, 1, .5); rrect(cr, x, y, s, s, 2); cairo_fill(cr);
+		cairo_set_source_rgb(cr, 1, 1, 1); cairo_set_line_width(cr, 1.8); cairo_set_line_cap(cr, CAIRO_LINE_CAP_SQUARE); cairo_set_line_join(cr, CAIRO_LINE_JOIN_MITER);
+		cairo_move_to(cr, x + 3.2, y + 6.8); cairo_line_to(cr, x + 5.4, y + 9.2); cairo_line_to(cr, x + 9.9, y + 3.9); cairo_stroke(cr); }
+	else { double g = RUI.dark ? .23 : 1; cairo_set_source_rgba(cr, g, g, g, sens ? 1 : .5); rrect(cr, x + .5, y + .5, s - 1, s - 1, 2); cairo_fill_preserve(cr); cairo_set_source_rgba(cr, .46, .46, .46, sens ? 1 : .5); cairo_set_line_width(cr, 1); cairo_stroke(cr); }
+	cairo_restore(cr);
+}

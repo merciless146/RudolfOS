@@ -73,6 +73,7 @@ typedef struct {
 	char tbpcol[16];   /* (1.6.1 Part 25: the progress fill's colour on a minimized window's taskbar button, tbprog61.js S.tbpcol) */
 	int tbac, tbbac, h24, wpimg, wallpaper, notes, npins, scale, darkui; double lat, doff, gen; char pins[24][KN];
 	int nl, dnd, sr, mag, hc, vk, touch;   /* (quick settings' switches: item 3) */
+	int nmute;   /* (1.6.3: the notifications' Mute, shell25.js S.nmute: no pop-up or sound at all, an error's included) */
 	int nlv, nlsched; double magz;   /* (1.6.0: Night light's strength and hours, the magnifier's zoom: the shell does them for the whole screen) */
 	int aur, rmotion; char aurm[12], lnm[12];   /* (the dynamic backgrounds' moving parts: test findings N11, N12) */
 	int fs; char tx[16], cb[12];   /* (the title bars: the Font size, the Window text colour, the colour vision filter) */
@@ -286,7 +287,7 @@ static Mon MON[3]; static int NMON = 1, MONK_CUR, HOV_BAR, PRS_BAR, MON_DRAWK, W
 static void mon_walls_queue(void); static void mon_bars_queue(void);
 static void state_write(void); static void kb_sync(void);
 typedef struct JV JV; static void di_layout(void); static void di_load(JV *cat); static int di_shown(void); static int di_n(void);
-static gint64 ICONS_SINCE;   /* (when the account signed in, until its desktop's icons are there: the log's line) */   /* (the desktop's icons, below) */
+static gint64 ICONS_SINCE; static double DI_T; static void desk_quick(JSCValue *v);   /* (when the account signed in, until its desktop's icons are there: the log's line) */   /* (the desktop's icons, below) */
 static gint64 UNLOCK_T; static void sys_load(JV *v); static void sc_load(JV *v); static void wg_paint(cairo_t *cr); static void wg_load(JV *v); static void jumps_load(JV *v); static void wg_dirty_kind(const char *t); static void wg_picker(void);   /* (the widgets, below) */
 static int wg_shown(void); static int NWG_ALL_DIRTY;
 static gboolean wg_press(GdkEventButton *e); static gboolean wg_motion(GdkEventMotion *e); static gboolean wg_release(GdkEventButton *e); static gboolean note_key(GdkEventKey *e); static int NF;
@@ -456,6 +457,7 @@ static void pt_msg(AppWin *a, JSCValue *v); static void pt_reset(void);   /* (1.
 static void svc_msg(AppWin *a, JSCValue *v); static void svc_reset(void); static AppWin *svc_page(void); static gint64 SVC_SIGNIN;   /* (1.6.0 Part 12, item 12: the desktop's service page, below; when the account signed in, ms) */
 static void snd_page(const char *k, double v, const char *pj); static void snd_click(void);
 static int fl_outside(void); static void seat_grab(GtkWidget *w, int owner); static void qs_keep(void);
+static int cm_outside(unsigned long xw); static int cm_xkey(XKeyEvent *e); static gboolean cm_key(GtkWidget *w, GdkEventKey *e, gpointer d);   /* (1.6.3 Part 8, item 6: a right-click menu closed as the page's) */
 static int oracle_open(const char *file, const char *extra);   /* (1.5.9, 12.3c: Oracle in Rudolf's Chromium) */
 static void page_done(JSCValue *v);
 static void frame_redraw_app(AppWin *a);
@@ -660,6 +662,7 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 	else if (!strcmp(op, "ready")) { if (!a->rest) appwin_reveal(a); }   /* (its page has drawn the app at its window's size: shown; 1.6.1: not the resting page's) */
 	else if (!strcmp(op, "login")) appwin_reveal(a);   /* (no native session: the page's own sign-in screen, which this window does need) */
 	else if (!strcmp(op, "srch")) srch_ready(a);   /* (2026-11-16: the start menu's search, Standard's: its page is ready) */
+	else if (!strcmp(op, "desk")) desk_quick(v);   /* (1.6.3 Part 8, item 4: the desktop's icons at once, before the whole catalogue) */
 	else if (!strcmp(op, "cat")) g_idle_add(apps_reload, NULL);   /* (a page gave its catalogue again: the statue's picture, N12; read at once, as the page gave it before it said so: the owner's Vivobook, 2026-11-16) */
 	else if (!strcmp(op, "wins")) wins_ask(a);   /* (Task Manager: every window, as Standard's one page has them) */
 	else if (!strcmp(op, "winop")) { jsstr(v, "id", x, sizeof x); jsstr(v, "do", f, sizeof f); win_op(x, f); }
@@ -828,7 +831,7 @@ typedef struct Client { Window w, frame, rz[4]; int x, y, cw, ch, min, max, full
 	int csd, gl, gr, gt, gb, nodeco, tbcut;
 	int pg; double pgf, pgt; gint64 pgb0, pgch, pgend; char nk[24]; } Client;   /* (nk: 1.6.2 Part 39, a native app's window: its app, as the page's k) */   /* (1.6.1 Part 25: its page's progress, for its minimized taskbar button: pg 0 none, 1 a percentage (pgt; drawn from pgf, changed at pgch), 2 busy since pgb0, 3 ended at pgend) */   /* (1.6.1 Part 15: csd, the app draws its own title bar (_MOTIF_WM_HINTS, no decorations): Rudolf's frame keeps only its edge; gl..gb, GTK's
 	   invisible margins around it (_GTK_FRAME_EXTENTS), cut away by the clip window as Oracle's own bar is) */   /* (ws: its workspace, 1 to NWS; off: not shown, another workspace's: item 4) */   /* (ak: the app another program's window is, as Oracle's Chromium; clip and the insets: its own title bar and edges hidden) */
-static void wopen_start(Client *c);
+static void wopen_start(Client *c); static void wopen_pre(Client *c);
 static void tbp_set(Client *c, const char *v); static int oracle_at(Client *c, int x, int y, int w, int h);   /* (1.6.1 Part 25, below) */
 static int mon_k(Client *c), mon_ox(Client *c), mon_oy(Client *c), mon_of_ws(int n); static void mon_go(int n), mon_move(Client *c, int n), mon_show(int k, int n, int focus), mon_keep(void), mon_drop(Client *c);
 static void csd_extents(Client *c); static void csd_read(Client *c, XWindowAttributes *wa); static void tb_cut_apply(Client *c); static void csd_update(Client *c); static void net_state_sync(Client *c); static void csd_max_first(Client *c); static void csd_frame_draw(Client *c);   /* (1.6.1 Part 15, below) */
@@ -956,11 +959,11 @@ static void wm_focus(Client *c)
 	if (c && !c->ws) c = NULL;   /* (a window going, in no workspace: 12.3c) */
 	if (c && NMON > 1 && ws_of(c) != WSC) { if (c->off) mon_show(MAX(0, mon_of_ws(WSC)), ws_of(c), 0); else { WSC = ws_of(c); bar_redraw(); } }   /* (1.6.1 Part 1: shown on another monitor: that one is in use) */
 	else if (c && c->off && ws_of(c) != WSC) { WSC = ws_of(c); ws_apply(); bar_redraw(); g_timeout_add(80, ws_said, GINT_TO_POINTER(WSC)); }   /* (W.focus: wsGo(W.ws) first) */
-	Client *old = FOCUS; FOCUS = c;
+	Client *old = FOCUS; FOCUS = c; if (c != old) cm_outside(0);   /* (1.6.3 Part 8, item 6: switching windows closes a menu, as the page's blur) */
 	if (c && c->app && c->app->rest) appwin_wake(c->app);   /* (1.6.1 Part 23 C: its page loaded again, back where it was) */
 	if (c) {
 		c->used = g_get_monotonic_time();   /* (the page's MRU: item 5) */
-		if (c->min) { c->min = 0; if (!c->off) XMapWindow(DPY, c->frame); set_wm_state(c, NormalState); net_state_sync(c); lp_unmin(c); }   /* (Part 17: the drop backward) */
+		if (c->min) { c->min = 0; lp_unmin(c); if (!c->off) XMapWindow(DPY, c->frame); set_wm_state(c, NormalState); net_state_sync(c); }   /* (Part 17: the drop backward; its first moment set before the window is shown, so it never shows whole first: 1.6.3 Part 8, item 2) */
 		XRaiseWindow(DPY, c->frame);
 		/* its dialogs stay above it */
 		for (GList *l = CLIENTS; l; l = l->next) { Client *d = l->data; if (d->trans == c->w && !d->min) XRaiseWindow(DPY, d->frame); }
@@ -998,7 +1001,7 @@ static void ws_apply(void)
 	if (FOCUS && FOCUS->off) FOCUS = NULL;
 }
 /* ("Workspace N", once the taskbar shows it: the pop-up's window keeps a copy of what is behind it when it comes) */
-static gboolean ws_said(gpointer d) { char t[32]; snprintf(t, sizeof t, "Workspace %d", GPOINTER_TO_INT(d)); if (!S.dnd) toast_text(t, "", 1200); return G_SOURCE_REMOVE; }
+static gboolean ws_said(gpointer d) { char t[32]; snprintf(t, sizeof t, "Workspace %d", GPOINTER_TO_INT(d)); if (!S.dnd && !S.nmute) toast_text(t, "", 1200); return G_SOURCE_REMOVE; }
 static void ws_go(int n)
 {
 	if (NMON > 1) { mon_go(n); return; }   /* (1.6.1 Part 1) */
@@ -1834,6 +1837,7 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
 	switch (e->type) {
 	case KeyPress:   /* (the page's global shortcuts: item 5, sc_key) */
 		if (DRAG.c && DRAG.kbd) { drag_key(&e->xkey); return GDK_FILTER_REMOVE; }   /* (1.6.1 Part 15: an app's own Move or Size) */
+		if (cm_xkey(&e->xkey)) return GDK_FILTER_REMOVE;   /* (1.6.3 Part 8, item 6: a menu's keys, wherever the focus is) */
 		if ((c = client_of(e->xkey.window)) && c->ak[0] && e->xkey.window == c->w && oracle_key(&e->xkey)) return GDK_FILTER_REMOVE;   /* (Oracle's keys, as on Standard: 12.3c) */
 		if (sc_key(&e->xkey)) return GDK_FILTER_REMOVE;
 		break;
@@ -1882,6 +1886,7 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
 		if ((c = client_of(e->xexpose.window)) && c->frame == e->xexpose.window) { if (!e->xexpose.count) frame_draw(c); return GDK_FILTER_REMOVE; }
 		return GDK_FILTER_CONTINUE;
 	case ButtonPress:
+		cm_outside(e->xbutton.window);   /* (1.6.3 Part 8, item 6: a press on the desktop, the taskbar or a frame closes a menu, and goes on, as the page's pointerdown) */
 		if (DRAG.c && DRAG.kbd) { drag_end(e->xbutton.time, 0); return GDK_FILTER_REMOVE; }   /* (a click ends the keyboard's move: 1.6.1 Part 15) */
 		if ((c = client_of(e->xbutton.window))) { fl_outside();
 			int ri = rz_of(c, e->xbutton.window); if (ri >= 0) { XButtonEvent b = e->xbutton; rz_to_frame(c, ri, &b.x, &b.y); frame_press(c, &b); return GDK_FILTER_REMOVE; }
@@ -2008,7 +2013,7 @@ static void appwin_reveal(AppWin *a)
 	if (!c || !c->wait) return; int was = c->wait; c->wait = 0;
 	if (was == 2) { cover_gone(c); state_write(); return; }   /* (shown already, covered: its page now) */
 	/* (the page's picture is drawn into its window as X shows it: until then the app's colour there, not what was on the screen before) */
-	if (c->hidden && !a->hidden && !LOCKED && a->modal != 2) { XSetWindowBackground(DPY, c->w, app_bg_pixel()); c->hidden = 0; if (!c->off && !c->min) { XMapWindow(DPY, c->frame); XSync(DPY, False); frame_draw(c); } wm_focus(c); }
+	if (c->hidden && !a->hidden && !LOCKED && a->modal != 2) { XSetWindowBackground(DPY, c->w, app_bg_pixel()); c->hidden = 0; if (!c->off && !c->min) { wopen_pre(c); XMapWindow(DPY, c->frame); XSync(DPY, False); frame_draw(c); } wm_focus(c); }
 	if (a->view) gtk_widget_queue_draw(a->view);
 	bar_redraw(); state_write();
 	if (!c->opened && !c->hidden) wopen_start(c);
@@ -2555,7 +2560,7 @@ static void bar_paint(cairo_t *cr, double W, double H, int top)
 		double a2, d2; a2 = css_ascent(cr, UIFAM, 400, 13 * .85, &d2);
 		css_text(cr, CLOCK_D, UIFAM, 400, 13 * .85, tx + t1 + 8, base - a2 - (0), a2 + d2, (RGBA){b.fg.r, b.fg.g, b.fg.b, .78}, 0);
 		rx -= 4; ri++; }
-	static const char *const QK[2] = {"notes", "qs"}; const char *QT[2] = {S.dnd ? "🔕" : "🔔", "☰"};   /* (do not disturb: 🔕, shell25.js ncBadge) */
+	static const char *const QK[2] = {"notes", "qs"}; const char *QT[2] = {S.dnd || S.nmute ? "🔕" : "🔔", "☰"};   /* (do not disturb: 🔕, shell25.js ncBadge) */
 	for (int q = 0; q < 2 && !MONK_CUR; q++, ri++) {
 		double qh = S.touch ? 40 : 30;   /* (touch mode: at least 40 px) */
 		Box b = tb_box(TB_QSB, HV(QK[q], ""), PR(QK[q], "")); double tw = css_width(cr, QT[q], UIFAM, 400, 15), w = fmax(30, 12 + tw + 2 * b.bw), y = mid - qh / 2;
@@ -2669,7 +2674,7 @@ static void bar_paint_v(cairo_t *cr, double W, double H)
 	{ Box b = tb_box(TB_TRAY, HV("clock", ""), 0); clock_text(); double h = 2 * b.bw + 32; by -= h;
 		box_paint(cr, x, by, cw, h, &b); hit_add(x, by, cw, h, "clock", NULL); CLKD[0] = CLKD[1] = -1; CLKBB[0] = x; CLKBB[1] = by; CLKBB[2] = cw; CLKBB[3] = h;
 		css_text(cr, CLOCK_T, UIFAM, 400, 13, x + b.bw + 10, by + b.bw + 3, 26, b.fg, cw - 2 * b.bw - 20); by -= 4; }
-	static const char *const QK[2] = {"notes", "qs"}; const char *QT[2] = {S.dnd ? "🔕" : "🔔", "☰"};
+	static const char *const QK[2] = {"notes", "qs"}; const char *QT[2] = {S.dnd || S.nmute ? "🔕" : "🔔", "☰"};
 	for (int q = 0; q < 2 && !MONK_CUR; q++) {
 		Box b = tb_box(TB_QSB, HV(QK[q], ""), PR(QK[q], "")); double tw = css_width(cr, QT[q], UIFAM, 400, 15); by -= 30;
 		box_paint(cr, x, by, cw, 30, &b); hit_add(x, by, cw, 30, QK[q], NULL); css_text(cr, QT[q], UIFAM, 400, 15, x + (cw - tw) / 2, by + b.bw, 30 - 2 * b.bw, b.fg, 0);
@@ -2847,9 +2852,26 @@ static void btn_rects(Client *c, int r[3][4])
 	for (int i = 2; i >= 0; i--) { r[i][0] = (int)lround(x * Z); r[i][1] = (int)lround((eb + g.by) * Z); r[i][2] = (int)lround(g.bw * Z); r[i][3] = (int)lround(g.bh * Z); x -= g.bw + 3 + (candy ? 2 : 0); }
 }
 /* the frame's outline: round corners (X's shape: no compositor needed) */
+/* 1.6.3 Part 8, item 2 ("Transitions on Native are rough/blocky"): GDK does not shape a window it did not make (a foreign one, as the frames
+   are: gdk_window_shape_combine_region set nothing on them, measured with xwininfo -shape), so no transition showed only its part of the
+   window (a window opening showed whole at once, the light drawn around it). X's own SHAPE request, from libXext,
+   which GTK has loaded (taken as libXcomposite is, without a new library to link); GDK's call kept where it is not there */
+typedef int (*XShRects)(Display *, Window, int, int, int, XRectangle *, int, int, int);
+static XShRects xshape_fn(void)
+{
+	static XShRects f; static int tried; if (tried) return f; tried = 1;
+	void *h = dlopen("libXext.so.6", RTLD_NOW | RTLD_LOCAL); if (h) f = (XShRects)dlsym(h, "XShapeCombineRectangles"); return f;
+}
+static int xshape_set(Window w, cairo_region_t *rg)
+{
+	XShRects f = xshape_fn(); if (!f || !DPY) return 0;
+	int n = cairo_region_num_rectangles(rg); XRectangle *r = g_new0(XRectangle, n ? n : 1);
+	for (int i = 0; i < n; i++) { cairo_rectangle_int_t rc; cairo_region_get_rectangle(rg, i, &rc); r[i].x = rc.x; r[i].y = rc.y; r[i].width = rc.width; r[i].height = rc.height; }
+	f(DPY, w, 0 /* ShapeBounding */, 0, 0, r, n, 0 /* ShapeSet */, 3 /* YXBanded */); g_free(r); return 1;
+}
 static void frame_shape(Client *c)
 {
-	GdkWindow *g = gdk_x11_window_foreign_new_for_display(gdk_display_get_default(), c->frame); if (!g) return;
+	GdkWindow *g = xshape_fn() ? NULL : gdk_x11_window_foreign_new_for_display(gdk_display_get_default(), c->frame); if (!g && !xshape_fn()) return;
 	int fw = fw_of(c), fh = fh_of(c); double r = c->full ? 0 : tw_rad() * Z;
 	cairo_region_t *rg = cairo_region_create();
 	for (int y = 0; y < fh; y++) { double dy = y < r ? r - y - .5 : y >= fh - r ? y - (fh - r) + .5 : 0, in = dy > 0 ? r - sqrt(fmax(0, r * r - dy * dy)) : 0;
@@ -2857,7 +2879,10 @@ static void frame_shape(Client *c)
 	/* (1.6.0 Part 17: during a window transition only the part of it the scene shows: X's shape again, no compositor) */
 	if (c->lpclip) { int x0 = (int)floor(c->lpcr.x - c->x), y0 = (int)floor(c->lpcr.y - c->y), x1 = (int)ceil(c->lpcr.x + c->lpcr.w - c->x), y1 = (int)ceil(c->lpcr.y + c->lpcr.h - c->y), none = c->lpcr.w < .5 || c->lpcr.h < .5;
 		cairo_rectangle_int_t rc = { x0, y0, none ? 0 : x1 - x0, none ? 0 : y1 - y0 }; cairo_region_intersect_rectangle(rg, &rc); }
-	gdk_window_shape_combine_region(g, rg, 0, 0); cairo_region_destroy(rg); g_object_unref(g);
+	/* (at rest the frame stays whole, as it was in fact: the rounded corners cut by X's shape would also cut its corners' resize grips,
+	   which the page's and native59_t.sh's corner drag take 2 px from the corner; only a transition's part of the window is shaped) */
+	if (!c->lpclip) { cairo_region_destroy(rg); cairo_rectangle_int_t all = { 0, 0, fw, fh }; rg = cairo_region_create_rectangle(&all); }
+	if (!xshape_set(c->frame, rg) && g) gdk_window_shape_combine_region(g, rg, 0, 0); cairo_region_destroy(rg); if (g) g_object_unref(g);
 }
 /* (the owner's photo) Settings › Accessibility › Color vision, which the page puts on the whole screen (base_v24.html applyCB: html's
    filter): grayscale(1), contrast(1.35) saturate(1.2) for High contrast, or the colour-blindness correction's matrix (cbValues), in
@@ -2972,7 +2997,7 @@ static void csd_frame_draw(Client *c)
 static void frames_shadow(cairo_t *cr)
 {
 	if (!WM_OK || LOCKED) return;
-	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->min || c->full || c->hidden || c->trans) continue;   /* (a maximised window's too, as the page's .win.max) */
+	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->min || c->full || c->hidden || c->trans || c->lpclip) continue;   /* (a maximised window's too, as the page's .win.max; none while a transition shows part of it, as the page's clip-path cuts its box-shadow: 1.6.3 Part 8, item 2) */
 		if (NMON > 1 && (c->off || mon_k(c) != MON_DRAWK)) continue;   /* (1.6.1 Part 1: each monitor's own windows) */
 		double x = c->x / Z, y = c->y / Z, w = fw_of(c) / Z, h = fh_of(c) / Z; int pad = 40;
 		cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_A8, (int)ceil((w + 2 * pad) * Z), (int)ceil((h + 2 * pad) * Z)); cairo_t *mc = cairo_create(m);
@@ -3443,7 +3468,11 @@ static char SN_NAME[128], SN_PASS[256], SN_MSG[300];
    here for the second request, the field taking the code, as the page's code box after the password */
 static int SN_CODE; static char SN_PW1[256];
 static int SN_KEY;   /* 1.6.1 (plan-1.6.1 Part 18): a security key asked for after the password (rudolfd-fido.inc) */
-static void sn_code_off(void) { SN_CODE = 0; SN_KEY = 0; explicit_bzero(SN_PW1, sizeof SN_PW1); }
+/* 1.6.3 (docs/plan-1.6.3.md Part 2): a finger at the lock screen: FP_ON while rudolfd waits for one, FP_MSG its line,
+   SN_FT rudolfd's one-time answer after a finger when the authenticator code is still to come (fp_*, below) */
+static int FP_ON, FP_FLY; static guint FP_GEN; static char FP_MSG[200], SN_FT[40];
+static void fp_lock_start(void); static void fp_lock_stop(void); static void fp_state_write(GString *s);
+static void sn_code_off(void) { SN_CODE = 0; SN_KEY = 0; explicit_bzero(SN_PW1, sizeof SN_PW1); explicit_bzero(SN_FT, sizeof SN_FT); }
 static double SRECT[5][4];   /* each focusable part's place (the page's units) */
 static void settings_load(void);
 static void apps_load(void);
@@ -3529,7 +3558,8 @@ static gboolean signin_area_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 		tw = css_width(cr, USER_N, F, 400, 20); css_text(cr, USER_N, F, 400, 20, ix + (iw - tw) / 2, by + 91, 24, ink, iw);
 		SRECT[1][0] = ix; SRECT[1][1] = by + 123; SRECT[1][2] = iw; SRECT[1][3] = 23; SRECT[0][2] = 0;
 		sign_input(cr, ix, by + 123, iw, 23, 4, 1, cx("#d1d5db", 1), F, 40 / 3.0, 6, st, SN_CODE ? "Code from your authenticator app" : "Password", SFOC == 1, ca(accent(), 1));
-		if (SN_MSG[0]) css_text(cr, SN_MSG, F, 400, 13, ix, by + 152, 15.59, cx("#fca5a5", 1), iw);
+		{ int fl = (FP_ON || FP_MSG[0]) && !SN_CODE; if (fl) css_text(cr, FP_MSG[0] ? FP_MSG : "☝️ Or put your finger on the reader.", F, 400, 13, ix, by + 150, 15.59, cx("#ffffff", .9), iw);   /* (1.6.3: as the page's .lkfp) */
+		  if (SN_MSG[0]) css_text(cr, SN_MSG, F, 400, 13, ix, by + (fl ? 166 : 152), 15.59, cx("#fca5a5", 1), iw); }
 		double uw = css_width(cr, "Unlock", F, 400, 13) + 22, sw = css_width(cr, "Switch user", F, 400, 13) + 22;
 		double *r = SRECT[2]; r[0] = ix + iw - uw; r[1] = by + 181.6; r[2] = uw; r[3] = 23; sign_button(cr, r, "Unlock", F, 13, cx("#2563eb", 1), cx("#ffffff", 1), 1, cx("#2563eb", 1), 4, SFOC == 2, SHOV == 2);
 		r = SRECT[3]; r[0] = SRECT[2][0] - 8 - sw; r[1] = by + 181.6; r[2] = sw; r[3] = 23; sign_button(cr, r, "Switch user", F, 13, cx(SHOV == 3 ? "#eaf0ff" : "#ffffff", 1), cx("#000000", 1), 1, cx(SHOV == 3 ? "#a9bff5" : "#d1d5db", 1), 4, SFOC == 3, 0);
@@ -3561,8 +3591,9 @@ static gboolean signin_done(gpointer p)
 		snd_play("login");   /* (as the page's sign-in and unlock: report 2) */
 		if (!SIGN_LOCK) { jstr(v, "id", USER_ID, sizeof USER_ID); jstr(v, "n", USER_N, sizeof USER_N); jstr(v, "r", USER_R, sizeof USER_R); WEB_DIR[0] = 0; jstr(v, "web", WEB_DIR, sizeof WEB_DIR); }
 		if (SIGN_LOCK && LOCKED) UNLOCK_T = g_get_monotonic_time();   /* (UNLOCKED_AT: no saver or lock for a minute: item 6) */
+		fp_lock_stop();   /* (1.6.3: the reader given up) */
 		LOCKED = 0; gtk_widget_hide(SIGN); explicit_bzero(SN_PASS, sizeof SN_PASS); sn_code_off(); SN_MSG[0] = 0; if (SCARET_T) { g_source_remove(SCARET_T); SCARET_T = 0; }
-		if (!SIGN_LOCK) ICONS_SINCE = g_get_monotonic_time();
+		if (!SIGN_LOCK) { ICONS_SINCE = g_get_monotonic_time(); DI_T = 0; }
 		settings_load(); apps_load(); if (BAR) gtk_widget_show_all(BAR); wm_restack();
 		if (!SIGN_LOCK) { svc_reset(); SVC_SIGNIN = g_get_real_time() / 1000; start_page(); }   /* (1.6.1: the time first: the hidden page's since=) */
 		if (WM_OK) wm_hide_all(0); else for (GList *l = WINS; l; l = l->next) gtk_widget_show(((AppWin *)l->data)->win);
@@ -3571,6 +3602,7 @@ static gboolean signin_done(gpointer p)
 		snprintf(SN_MSG, sizeof SN_MSG, "%s", m[0] ? m : j->code ? "The sign-in did not work." : "Rudolf OS's system service did not answer.");
 		/* (1.6.0: the code is asked for: the password kept for the second request, the field cleared for the code) */
 		if (!strcmp(nd, "key") && j->code != 429) sn_key_step(j->code == 401);
+		else if (!strcmp(nd, "code") && j->code != 429 && SN_FT[0]) { char ft[40] = ""; jstr(v, "ft", ft, sizeof ft); snprintf(SN_FT, sizeof SN_FT, "%s", ft); if (!ft[0]) { sn_code_off(); fp_lock_start(); } }   /* (1.6.3: a wrong code after a finger: rudolfd's new answer; none: the finger again) */
 		else if (!strcmp(nd, "code") && j->code != 429) { if (!SN_CODE) { SN_CODE = 1; snprintf(SN_PW1, sizeof SN_PW1, "%s", SN_PASS); } }
 		else sn_code_off();
 		explicit_bzero(SN_PASS, sizeof SN_PASS); SFOC = 1; sign_caret();
@@ -3598,11 +3630,59 @@ static void signin_go(int guest)
 	if (guest) g_string_append(b, "\"guest\":true");
 	else { if (!SIGN_LOCK) { g_string_append(b, "\"n\":"); json_esc(b, SN_NAME); g_string_append_c(b, ','); }
 		if (SN_KEY) { g_string_append(b, "\"p\":"); json_esc(b, SN_PW1); g_string_append(b, ",\"k\":true"); }   /* (1.6.1: waits for the touch) */
+		else if (SN_CODE && SN_FT[0] && SIGN_LOCK) { g_string_append(b, "\"ft\":"); json_esc(b, SN_FT); g_string_append(b, ",\"c\":"); json_esc(b, SN_PASS); }   /* (1.6.3: the code after a finger) */
 		else if (SN_CODE) { g_string_append(b, "\"p\":"); json_esc(b, SN_PW1); g_string_append(b, ",\"c\":"); json_esc(b, SN_PASS); }
 		else { g_string_append(b, "\"p\":"); json_esc(b, SN_PASS); } }
 	g_string_append_c(b, '}'); j->body = g_string_free(b, FALSE); j->path = g_strdup(SIGN_LOCK ? "/api/desktop/unlock" : "/api/desktop/login");
 	g_thread_unref(g_thread_new("signin", signin_thread, j));
 }
+/* ---- 1.6.3 (docs/plan-1.6.3.md Part 2): a finger at the lock screen, as the page's lock screen takes one (fprint63.js).
+   While rudolfd says a finger is taken now (fp/status: signed in with the password since the start, fewer than five
+   not recognised; none for an account with security keys, whose key needs the password), "Or put your finger on the
+   reader" under the password, and desktop/unlock {"f":true} waits for it, again and again: a match unlocks; an account
+   with an authenticator app is asked its code (rudolfd's one-time answer kept in SN_FT, the field taking the code);
+   a finger not recognised says so; rudolfd needing the password (five tries) ends it. The password always works:
+   unlocking gives the reader up (fp/cancel). */
+typedef struct { guint gen; int code, ready; char *reply; } FpJob;
+static gboolean fp_lock_done(gpointer p);
+static gpointer fp_lock_thread(gpointer p)
+{
+	FpJob *j = p; GByteArray *b = NULL;
+	if (j->ready < 0) { char path[200]; snprintf(path, sizeof path, "/api/fp/status?acct=%s", USER_ID); JV *v = jget(path); j->ready = v && jbool(v, "ready"); if (v) jfree(v);
+		if (!j->ready) { j->code = -1; g_idle_add(fp_lock_done, j); return NULL; } }
+	j->code = http("POST", "/api/desktop/unlock", "{\"f\":true}", 10, &b); j->reply = b ? (char *)g_byte_array_free(b, FALSE) : NULL;
+	g_idle_add(fp_lock_done, j); return NULL;
+}
+static void fp_lock_go(int first) { FP_FLY = 1; FpJob *j = g_new0(FpJob, 1); j->gen = FP_GEN; j->ready = first ? -1 : 1; g_thread_unref(g_thread_new("fprint", fp_lock_thread, j)); }
+static gboolean fp_again(gpointer p) { guint g = GPOINTER_TO_UINT(p); if (g == FP_GEN && FP_ON && LOCKED && SIGN_LOCK) fp_lock_go(0); return G_SOURCE_REMOVE; }
+static void fp_lock_start(void) { FP_GEN++; FP_ON = 0; FP_MSG[0] = 0; if (USER_ID[0]) fp_lock_go(1); }
+static gpointer fp_cancel_thread(gpointer p) { (void)p; GByteArray *b = NULL; http("POST", "/api/fp/cancel", "{}", 2, &b); if (b) g_byte_array_free(b, TRUE); return NULL; }
+static void fp_lock_stop(void) { int was = FP_ON || FP_FLY; FP_FLY = 0; FP_GEN++; FP_ON = 0; FP_MSG[0] = 0; if (was) g_thread_unref(g_thread_new("fpcancel", fp_cancel_thread, NULL)); }
+static gboolean fp_lock_done(gpointer p)
+{
+	FpJob *j = p; JV *v = j->reply ? jparse(j->reply) : NULL;
+	if (j->gen != FP_GEN || !LOCKED || !SIGN_LOCK) goto out;
+	FP_FLY = 0;
+	if (j->code == -1) { FP_ON = 0; goto draw; }
+	FP_ON = 1;
+	if (j->code == 200) {   /* (unlocked by rudolfd: as a right password's answer) */
+		FP_ON = 0; Job *u = g_new0(Job, 1); u->code = 200; u->reply = g_strdup("{\"ok\":true}"); u->path = g_strdup(""); signin_done(u); goto out;
+	}
+	char m[200] = "", nd[16] = "", ft[40] = ""; if (v) { jstr(v, "error", m, sizeof m); jstr(v, "need", nd, sizeof nd); jstr(v, "ft", ft, sizeof ft); }
+	if (j->code == 401 && !strcmp(nd, "code") && ft[0]) {   /* (the finger matched; the code still to come) */
+		FP_ON = 0; FP_MSG[0] = 0; SN_CODE = 1; SN_KEY = 0; explicit_bzero(SN_PW1, sizeof SN_PW1); snprintf(SN_FT, sizeof SN_FT, "%s", ft);
+		explicit_bzero(SN_PASS, sizeof SN_PASS); snprintf(SN_MSG, sizeof SN_MSG, "%s", m[0] ? m : "Enter the 6-digit code from your authenticator app."); SFOC = 1; sign_caret(); goto draw;
+	}
+	if (j->code == 403) { int left = v ? (int)jnum(v, "left", 0) : 0; snprintf(FP_MSG, sizeof FP_MSG, "☝️ That finger was not recognised: try again (%d %s left), or type the password.", left, left == 1 ? "try" : "tries"); snd_play("error"); fp_lock_go(0); goto draw; }
+	if (j->code == 408) { fp_lock_go(0); goto out; }
+	if (j->code == 409 || j->code == 0) { g_timeout_add(1000, fp_again, GUINT_TO_POINTER(FP_GEN)); goto out; }
+	FP_ON = 0; snprintf(FP_MSG, sizeof FP_MSG, "☝️ %s", m[0] ? m : "The fingerprint reader is not available: type the password.");
+draw:
+	if (SAREA) gtk_widget_queue_draw(SAREA); state_write();
+out:
+	if (v) jfree(v); g_free(j->reply); g_free(j); return G_SOURCE_REMOVE;
+}
+static void fp_state_write(GString *s) { g_string_append_printf(s, "signfp %d %s\n", FP_ON, FP_MSG[0] ? FP_MSG : SN_FT[0] ? "code" : "-"); }
 static int sign_at(double x, double y) { x /= Z; y = (y - TOPRES) / Z; for (int i = 0; i < 5; i++) { double *r = SRECT[i]; if (r[2] > 0 && x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]) return i; } return -1; }
 static void sign_act(int i)
 {
@@ -3671,6 +3751,7 @@ static void signin_show(int lock)
 	snprintf(SN_NAME, sizeof SN_NAME, "%s", lock ? USER_N : pre); explicit_bzero(SN_PASS, sizeof SN_PASS);
 	snprintf(SN_MSG, sizeof SN_MSG, "%s", SETUP || lock ? "" : "Rudolf OS is not set up yet: start it once with the Chromium desktop engine.");
 	SFOC = 1; SHOV = -1;
+	if (!(lock && FP_FLY)) { fp_lock_stop(); if (lock && strcmp(USER_R, "guest")) fp_lock_start(); }   /* (1.6.3 Part 2; shown again while one waits: that one goes on) */
 	gtk_widget_show_all(SIGN); gtk_window_move(GTK_WINDOW(SIGN), 0, 0); gtk_window_present(GTK_WINDOW(SIGN));
 	GdkWindow *gw = gtk_widget_get_window(SIGN); if (gw) gdk_window_focus(gw, GDK_CURRENT_TIME);
 	gtk_widget_grab_focus(SAREA); sign_caret();
@@ -3692,7 +3773,7 @@ static void settings_load(void)
 	jstr(s, "icons", n.icons, sizeof n.icons); n.scale = (int)jnum(s, "scale", 100); if (n.scale < 75 || n.scale > 250) n.scale = 100;
 	n.lpac = jbool(s, "lpac"); jstr(s, "lpacm", n.lpacm, sizeof n.lpacm); n.lpbr = (int)jnum(s, "lpbr", 100);   /* (DEFS.disp lpac false, lpacm normal, lpbr 100) */
 	n.nlv = (int)jnum(s, "nlv", 40); n.nlsched = jbool(s, "nlsched"); n.magz = jnum(s, "magz", 2);
-	n.nl = jbool(s, "nl"); n.dnd = jbool(s, "dnd"); n.sr = jbool(s, "sr"); n.mag = jbool(s, "mag"); n.vk = jbool(s, "vk"); n.touch = jbool(s, "touch"); { char cb[16] = ""; jstr(s, "cb", cb, sizeof cb); n.hc = !strcmp(cb, "contrast"); }
+	n.nl = jbool(s, "nl"); n.dnd = jbool(s, "dnd"); n.nmute = jbool(s, "nmute"); n.sr = jbool(s, "sr"); n.mag = jbool(s, "mag"); n.vk = jbool(s, "vk"); n.touch = jbool(s, "touch"); { char cb[16] = ""; jstr(s, "cb", cb, sizeof cb); n.hc = !strcmp(cb, "contrast"); }
 	{ JV *dk = jprop(s, "darkui"); n.darkui = !(dk && dk->t == 1 && !dk->n); }   /* (S.darkui!==false) */
 	{ JV *au = jprop(s, "aur"); n.aur = !(au && au->t == 1 && !au->n); } n.rmotion = jbool(s, "rmotion"); jstr(s, "aurm", n.aurm, sizeof n.aurm); jstr(s, "lnm", n.lnm, sizeof n.lnm);   /* (DEFS.disp aur:true) */
 	n.tbac = jbool(s, "tbac"); n.tbbac = jbool(s, "tbbac"); n.h24 = jbool(s, "h24"); n.doff = jnum(s, "doff", 0); n.lat = jnum(s, "lat", NAN);
@@ -3756,7 +3837,8 @@ static void apps_load(void)
 		GdkPixbuf *px = pix_from_bytes(b); g_byte_array_free(b, TRUE); if (px) g_hash_table_insert(ICONS, g_strdup(ics->k[i]), px);
 	}
 	VER[0] = 0; jstr(v, "ver", VER, sizeof VER);
-	di_load(v); menu_rows_load(v); jumps_load(v); if (DESKAREA) desk_dirty();
+	{ double cdt = jnum(v, "dt", 0); if (!cdt || cdt >= DI_T) { if (cdt) DI_T = cdt; di_load(v); } }   /* (1.6.3 Part 8, item 4: not over newer icons a page gave at once) */
+	menu_rows_load(v); jumps_load(v); if (DESKAREA) desk_dirty();
 	/* (2026-11-17, the owner's Vivobook: "the desktop still takes several minutes to add icons") the log says when they came, for the
 	   owner's checks: the first catalogue with the account's icons after each sign-in */
 	if (ICONS_SINCE && di_shown()) { fprintf(stderr, "rudolf-native: the desktop's icons shown %.1f s after the sign-in (%d icons)\n", (g_get_monotonic_time() - ICONS_SINCE) / 1e6, di_n()); ICONS_SINCE = 0; }
@@ -3882,6 +3964,54 @@ static int cm_at(double px, double py)
 	return -1;
 }
 static void cm_close(void) { if (CMWIN && gtk_widget_get_visible(CMWIN)) { gdk_seat_ungrab(gdk_display_get_default_seat(gdk_display_get_default())); gtk_widget_hide(CMWIN); pop_gone(CMBG, CMWX, CMWY); } if (CMBG) { g_object_unref(CMBG); CMBG = NULL; } CMHOV = -1; state_write(); }
+/* (1.6.3 Part 8, item 6, "the desktop right-click menu does not disappear if clicked outside of while open on Native") the menu's grab
+   leaves the desktop's own windows their presses (owner events, so a right-click elsewhere opens the next menu at once), and so a press on
+   the desktop, the taskbar or a window's frame never came to cm_press: closed here, from the X filter, for a press on any window but the
+   menu's (and from wm_focus with 0: another window chosen), the press then going on as the page's pointerdown does; Esc and Tab close it
+   wherever the keyboard's focus is (the desktop's own window holds it, so its keys did not come to cm_key), and Alt+Tab closes it and
+   switches, as the page's blur */
+static int cm_outside(unsigned long xw)
+{
+	if (!CMWIN || !gtk_widget_get_visible(CMWIN)) return 0; GdkWindow *g = gtk_widget_get_window(CMWIN);
+	if (xw && g && GDK_WINDOW_XID(g) == xw) return 0;
+	cm_close(); return 1;
+}
+/* (the desktop's own windows, the taskbar and the apps' pages are GTK's, their presses and keys coming by XInput 2, not to the X filter:
+   any widget's press closes the menu first, and the keys, wherever GTK sends them, are the menu's while it is open) */
+static void at_key(int back); static guint32 CM_T0;
+static gboolean cm_hook_press(GSignalInvocationHint *h, guint n, const GValue *v, gpointer d)
+{
+	(void)h; (void)d; GtkWidget *w = n ? g_value_get_object(&v[0]) : NULL; GdkEventButton *e = n > 1 ? g_value_get_boxed(&v[1]) : NULL;
+	if (w && e && e->type == GDK_BUTTON_PRESS && CMWIN && gtk_widget_get_toplevel(w) != CMWIN && e->time != CM_T0) cm_outside(0);   /* (not the press that opened it, going on to a parent) */
+	return TRUE;
+}
+static gint cm_snoop(GtkWidget *w, GdkEventKey *e, gpointer d)
+{
+	(void)d; if (e->type != GDK_KEY_PRESS || !CMWIN || !gtk_widget_get_visible(CMWIN)) return FALSE;
+	unsigned st = e->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK | GDK_SUPER_MASK);
+	if (st) { int tab = e->keyval == GDK_KEY_Tab || e->keyval == GDK_KEY_ISO_Left_Tab; cm_close();   /* (a shortcut: the menu closes and it goes on; Alt+Tab switches, as the page's blur) */
+		if (tab && (st & GDK_MOD1_MASK) && !(st & GDK_CONTROL_MASK) && USER_ID[0] && !LOCKED) { at_key((e->state & GDK_SHIFT_MASK) != 0); return TRUE; } return FALSE; }
+	if (e->keyval == GDK_KEY_Escape || e->keyval == GDK_KEY_Tab || e->keyval == GDK_KEY_ISO_Left_Tab) { cm_close(); return TRUE; }
+	if (w && gtk_widget_get_toplevel(w) == CMWIN) return FALSE;
+	cm_key(CMAREA, e, NULL); return TRUE;
+}
+static void cm_hooks(void)
+{
+	static int done; if (done) return; done = 1;
+	g_signal_add_emission_hook(g_signal_lookup("button-press-event", GTK_TYPE_WIDGET), 0, cm_hook_press, NULL, NULL);
+	gtk_key_snooper_install(cm_snoop, NULL);
+}
+static int cm_xkey(XKeyEvent *e)
+{
+	if (!CMWIN || !gtk_widget_get_visible(CMWIN) || e->type != KeyPress) return 0;
+	KeySym ks = XkbKeycodeToKeysym(DPY, e->keycode, 0, 0); unsigned st = e->state & (ControlMask | Mod1Mask | Mod4Mask);
+	if (st) { cm_close(); return 0; }   /* (a shortcut: Alt+Tab, the Rudolf key's: the menu closes and it goes on) */
+	if (ks == XK_Escape || ks == XK_Tab || ks == XK_ISO_Left_Tab) { cm_close(); return 1; }
+	GdkEventKey k; memset(&k, 0, sizeof k); k.type = GDK_KEY_PRESS;
+	k.keyval = ks == XK_Down ? GDK_KEY_Down : ks == XK_Up ? GDK_KEY_Up : ks == XK_Return ? GDK_KEY_Return : ks == XK_KP_Enter ? GDK_KEY_KP_Enter : 0;
+	if (k.keyval) cm_key(CMAREA, &k, NULL);
+	return 1;   /* (the menu has the keys while it is open, as the page's .ctx its focus) */
+}
 static void cm_choose(int i) { if (i < 0 || i >= NCMI || CMIT[i].sep || CMIT[i].dis) return; char a[96]; snprintf(a, sizeof a, "%s", CMIT[i].act); void (*cb)(const char *) = CM_CB; cm_close(); if (cb) cb(a); }
 static gboolean cm_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { (void)w; (void)d; int h = cm_at(e->x, e->y); if (h != CMHOV) { CMHOV = h; gtk_widget_queue_draw(CMAREA); } return TRUE; }
 static gboolean cm_press(GtkWidget *w, GdkEventButton *e, gpointer d)
@@ -3911,6 +4041,7 @@ static void cm_open(double px, double py, const char *title, const CMI *items, i
 	double ph = CMBH - CM_LATE * 25; CM_LATE = 0;   /* (a window's menu: placed by the page before its Print row was added, apps25b.js) */
 	ph = round(ph); CMX = fmax(2, fmin(CMX, vw - round(CMBW) - 4)); CMY = fmax(2, CMY + ph > vh - 4 ? CMY - ph : CMY);
 	if (tb_side() == 1 && CMX < BARW / Z + 4) CMX = BARW / Z + 4; else if (tb_side() == 2 && CMX + round(CMBW) > vw - BARW / Z - 4) CMX = fmax(2, vw - BARW / Z - 4 - round(CMBW));   /* (1.6.2, tbside62.js: off a taskbar at the left or the right) */   /* (offsetWidth and offsetHeight: whole pixels) */   /* (the page's cmenu: kept on the screen, above the pointer when it would not fit below) */
+	cm_hooks(); CM_T0 = gtk_get_current_event_time();
 	if (!CMWIN) { CMWIN = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(CMWIN), "Menu"); CMAREA = gtk_drawing_area_new(); gtk_widget_set_can_focus(CMAREA, TRUE);
 		gtk_widget_add_events(CMAREA, GDK_BUTTON_PRESS_MASK | GDK_POINTER_MOTION_MASK | GDK_KEY_PRESS_MASK); gtk_container_add(GTK_CONTAINER(CMWIN), CMAREA);
 		g_signal_connect(CMAREA, "draw", G_CALLBACK(cm_draw), NULL); g_signal_connect(CMAREA, "motion-notify-event", G_CALLBACK(cm_motion), NULL);
@@ -3929,6 +4060,8 @@ static void cm_open(double px, double py, const char *title, const CMI *items, i
 
 /* the page's dialogs (.rmodal .rmbox): Rename (renameDlg) and Open with (files25.js openWith) */
 enum { DLG_NONE, DLG_RENAME, DLG_OPENWITH };
+/* (1.6.3: a new file or folder from the desktop's menu, isnew "file"/"folder": "Name your new file" and Create, as shell25.js renameDlg's create) */
+static char DGNEW[8];
 static GtkWidget *DGWIN, *DGAREA; static GdkPixbuf *DGBG; static GtkIMContext *DGIM;
 static int DGK, DGHOV = -1, DGFOC, DGSEL, DGCARET, DGALW, DGBUSY; static guint DGCARET_T;
 static char DGFILE[512], DGNAME[128], DGVAL[128], DGMSG[200], DGEXT[16];
@@ -3962,7 +4095,8 @@ static gboolean dg_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
 	Box b; memset(&b, 0, sizeof b); b.bg = cx("#ffffff", 1); b.rad = 12; shd_add(&b, 0, 20, 50, cx("#000000", .4), 0); box_paint(cr, DGX, DGY, DGW, DGH, &b);
 	RGBA ink = cx("#111827", 1); double x = DGX + 20, y = DGY + 18;
 	if (DGK == DLG_RENAME) {
-		css_text(cr, "Rename", UIFAM, 700, 15.21, x, y, 18, ink, 0); y += 28;
+		const char *ttl = !strcmp(DGNEW, "file") ? "Name your new file" : !strcmp(DGNEW, "folder") ? "Name your new folder" : "Rename", *okw = DGNEW[0] ? "Create" : "Rename";
+		css_text(cr, ttl, UIFAM, 700, 15.21, x, y, 18, ink, 0); y += 28;
 		/* the field: 100 % wide plus its padding and border (334 px: the page's), focused, its words chosen at first */
 		{ double fx = x - 4, fy = y - 4, fw = 334 + 8, fh = 23 + 8; snap(&fx, &fy, &fw, &fh); rrect(cr, fx, fy, fw, fh, 8); rrect(cr, fx + 2, fy + 2, fw - 4, fh - 4, 6);   /* (outline 2 px at offset 2) */
 			cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); srca(cr, cx("#2563eb", 1)); cairo_fill(cr); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_WINDING); }
@@ -3974,9 +4108,9 @@ static gboolean dg_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
 		if (!DGSEL && DGCARET) { double cx0 = round(x + 7 + tw), cy0 = y + 4; cairo_rectangle(cr, cx0, cy0, 1, 15); srca(cr, cx("#111111", 1)); cairo_fill(cr); }
 		cairo_restore(cr); y += 23 + 6;
 		css_text(cr, DGMSG, UIFAM, 400, 13, x, y, 15.6, cx("#b91c1c", 1), 320); y += 15.6 + 14;
-		double cw = css_width(cr, "Cancel", UIFAM, 400, 13) + 22, rw = css_width(cr, "Rename", UIFAM, 400, 13) + 22;
+		double cw = css_width(cr, "Cancel", UIFAM, 400, 13) + 22, rw = css_width(cr, okw, UIFAM, 400, 13) + 22;
 		DGB[0] = (DRect){ x + 320 - rw - 8 - cw, y, cw, 23 }; DGB[1] = (DRect){ x + 320 - rw, y, rw, 23 }; NDGB = 2;
-		dg_button(cr, "Cancel", DGB[0], 0, DGHOV == 0, 0, 0); dg_button(cr, "Rename", DGB[1], 1, DGHOV == 1, 0, 0);
+		dg_button(cr, "Cancel", DGB[0], 0, DGHOV == 0, 0, 0); dg_button(cr, okw, DGB[1], 1, DGHOV == 1, 0, 0);
 	} else {
 		char h[300]; snprintf(h, sizeof h, "Open “%s” with", DGNAME); css_text(cr, h, UIFAM, 700, 15.21, x, y, 18, ink, 320); y += 28;
 		for (int i = 0; i < NDGAPPS; i++) { char t[160]; snprintf(t, sizeof t, "%s %s", DGAPPS[i].icon, DGAPPS[i].name); DGB[i] = (DRect){ x, y, 320, 33 };
@@ -4002,6 +4136,10 @@ static char *qesc(const char *v) { return g_uri_escape_string(v, NULL, FALSE); }
 static void dg_ok(void)
 {
 	if (DGK != DLG_RENAME || DGBUSY) return; DGBUSY = 1; DGMSG[0] = 0;
+	/* (1.6.3: a new text file's name typed without its ending gets .TXT, as shell25.js newName) */
+	if (!strcmp(DGNEW, "file") && g_str_has_suffix(DGNAME, ".TXT")) { const char *dot = strrchr(DGVAL, '.'); int ext = 0;
+		if (dot && dot[1]) { ext = 1; for (const char *c = dot + 1; *c; c++) if (!g_ascii_isalnum(*c)) ext = 0; if (strlen(dot + 1) > 4) ext = 0; }
+		char t[sizeof DGVAL]; snprintf(t, sizeof t, "%s", DGVAL); g_strstrip(t); if (t[0] && !ext && strlen(t) + 4 < sizeof DGVAL) snprintf(DGVAL, sizeof DGVAL, "%s.TXT", t); }
 	/* (the owner's Vivobook, 2026-11-16) by the desktop's service page, signed in already, at once (else a page opened for it) */
 	{ AppWin *sv = svc_page(); if (sv && sv->sready && sv->view && !sv->closing) { GString *js = g_string_new("window.__oaRename&&__oaRename("); json_esc(js, DGFILE); g_string_append_c(js, ','); json_esc(js, DGVAL); g_string_append(js, ")");
 		webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(sv->view), js->str, -1, NULL, NULL, NULL, NULL, NULL); g_string_free(js, TRUE); gtk_widget_queue_draw(DGAREA); return; } }
@@ -4123,7 +4261,7 @@ static void dg_open(int kind)
 	seat_grab(DGWIN, TRUE);
 	gtk_widget_grab_focus(DGAREA); gtk_im_context_focus_in(DGIM); if (DGCARET_T) g_source_remove(DGCARET_T); DGCARET_T = g_timeout_add(500, dg_blink, NULL); state_write();
 }
-static void rename_ask(const char *file, const char *name) { snprintf(DGFILE, sizeof DGFILE, "%s", file); snprintf(DGNAME, sizeof DGNAME, "%s", name); snprintf(DGVAL, sizeof DGVAL, "%s", name); DGSEL = 1; dg_open(DLG_RENAME); }
+static void rename_ask(const char *file, const char *name, const char *isnew) { snprintf(DGNEW, sizeof DGNEW, "%s", isnew ? isnew : ""); snprintf(DGFILE, sizeof DGFILE, "%s", file); snprintf(DGNAME, sizeof DGNAME, "%s", name); snprintf(DGVAL, sizeof DGVAL, "%s", name); DGSEL = 1; dg_open(DLG_RENAME); }
 static void openwith_ask(const char *file, const char *ext, const char *apps_json)
 {
 	snprintf(DGFILE, sizeof DGFILE, "%s", file); const char *b = strrchr(file, '\\'); snprintf(DGNAME, sizeof DGNAME, "%s", b ? b + 1 : file); snprintf(DGEXT, sizeof DGEXT, "%s", ext);
@@ -4137,13 +4275,14 @@ static gboolean apps_reload(gpointer d) { (void)d; apps_load(); return G_SOURCE_
 static void xd_done(JSCValue *v);   /* (1.6.1 Part 13: a drop's page finished, below) */
 static void page_done(JSCValue *v)
 {
-	char err[300] = "", ask[24] = "", file[512] = "", name[128] = "", ext[16] = "", ok[8] = ""; char *apps = NULL;
+	char err[300] = "", ask[24] = "", file[512] = "", name[128] = "", ext[16] = "", ok[8] = "", isnew[8] = ""; char *apps = NULL;
+	jsstr(v, "isnew", isnew, sizeof isnew);
 	jsstr(v, "err", err, sizeof err); jsstr(v, "ask", ask, sizeof ask); jsstr(v, "file", file, sizeof file); jsstr(v, "name", name, sizeof name); jsstr(v, "ext", ext, sizeof ext); jsstr(v, "ok", ok, sizeof ok);
 	JSCValue *ap = jsc_value_object_get_property(v, "apps"); if (ap && jsc_value_is_string(ap)) apps = jsc_value_to_string(ap); if (ap) g_object_unref(ap);
 	apps_load();   /* (the page gave its catalogue again: the desktop's files as they are now) */
 	{ char xd[4] = ""; jsstr(v, "xd", xd, sizeof xd); if (xd[0]) xd_done(v); }
 	if (DGK == DLG_RENAME && DGBUSY) { DGBUSY = 0; if (err[0]) { snprintf(DGMSG, sizeof DGMSG, "%s", err); gtk_widget_queue_draw(DGAREA); } else dg_close(); }
-	if (!strcmp(ask, "rename")) rename_ask(file, name);
+	if (!strcmp(ask, "rename")) rename_ask(file, name, isnew);
 	else if (!strcmp(ask, "openwith")) openwith_ask(file, ext, apps);
 	g_free(apps); g_timeout_add(1500, apps_reload, NULL); state_write();
 }
@@ -4339,6 +4478,24 @@ static void di_load(JV *cat)
 		for (int j = 0; j < k; j++) { int fc, fr; di_free(c0, r0, idx[j], &fc, &fr); DI[idx[j]].c = fc; DI[idx[j]].r = fr; }
 		if (k) di_save();
 	}
+}
+/* 1.6.3 Part 8, item 4 ("Desktop icon removal/changes still take several minutes on Native"): the desktop's icons came only with the
+   whole catalogue (desktop/apps: every app's picture drawn again, the start menu, the sounds, the statue), which a busy computer's page
+   took minutes to give (the owner's Vivobook, 2026-11-22: 192 s while Steam started), and which this shell then read from rudolfd.
+   A page whose desktop's icons changed gives just them at once (op "desk", deskquick63.js: their names, kinds, pictures' keys, places,
+   the icon size, and when the page read them, "dt"), drawn now; the catalogue that follows is drawn over them only when it is as new
+   (its own "dt"), so a slow one never puts older icons back. The signed-in account's only. */
+static void desk_quick(JSCValue *v)
+{
+	if (!USER_ID[0] || LOCKED) return;
+	JSCValue *jv = jsc_value_object_get_property(v, "j"); char *js = jv && jsc_value_is_string(jv) ? jsc_value_to_string(jv) : NULL; if (jv) g_object_unref(jv);
+	if (!js || strlen(js) > (256u << 10)) { g_free(js); return; }
+	JV *cat = jparse(js); g_free(js); if (!cat) return;
+	char acct[80] = ""; jstr(cat, "acct", acct, sizeof acct); double dt = jnum(cat, "dt", 0);
+	if (strcmp(acct, USER_ID) || dt < DI_T || !jprop(cat, "desk")) { jfree(cat); return; }
+	DI_T = dt; di_load(cat); jfree(cat); if (DESKAREA) desk_dirty();
+	if (ICONS_SINCE && di_shown()) { fprintf(stderr, "rudolf-native: the desktop's icons shown %.1f s after the sign-in (%d icons, at once)\n", (g_get_monotonic_time() - ICONS_SINCE) / 1e6, di_n()); ICONS_SINCE = 0; }
+	state_write();
 }
 /* the desktop's icons as the page draws them (base_v24.html .ic, styles25.css): 76 px wide (the icon size's share),
    the picture 40 px in a line of the 34 px font (vertical-align: middle) with its drop shadow, the name below in the
@@ -4680,7 +4837,7 @@ static void on_di_act(const char *a)
 	else if (!strncmp(a, "app:", 4)) app_open(a + 4, NULL);
 	else if (!strcmp(a, "wgpick")) wg_picker();
 	else if (!strcmp(a, "open") && d) di_open(i);
-	else if (!strcmp(a, "rename") && d && d->fp[0]) rename_ask(d->fp, d->n);
+	else if (!strcmp(a, "rename") && d && d->fp[0]) rename_ask(d->fp, d->n, NULL);
 	else if (!strncmp(a, "page:", 5)) di_page(NULL, a + 5, 0);
 	/* (1.6.1 Part 28: Paste, at the menu's cell; it and Paste into folder by the shell's hidden page, as New folder (its files reach the other
 	   windows at once; a page of its own that closes again did not pass them on); a long one from a drive ends with a
@@ -4778,7 +4935,7 @@ static gboolean desk_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 	if (ctl && kv == GDK_KEY_v && USER_ID[0] && !LOCKED) { if (FC_N > 0) di_page_at(NULL, "Paste", 1, "-"); return TRUE; }
 	int i = di_sel(); if (i < 0) return FALSE; DIcon *di = &DI[i];
 	if (ctl && (kv == GDK_KEY_c || kv == GDK_KEY_x) && di->fp[0]) { di_page(di->n, kv == GDK_KEY_x ? "Cut" : "Copy", 1); return TRUE; }
-	if (e->keyval == GDK_KEY_F2 && di->fp[0]) { rename_ask(di->fp, di->n); return TRUE; }
+	if (e->keyval == GDK_KEY_F2 && di->fp[0]) { rename_ask(di->fp, di->n, NULL); return TRUE; }
 	if (e->keyval == GDK_KEY_Delete) { if (di->fp[0]) di_page(di->n, "Move to Trash", 1); else if (strcmp(di->kind, "trash")) di_page(di->n, "Remove from desktop", 1); return TRUE; }
 	return FALSE;
 }
@@ -5489,7 +5646,8 @@ static void win_op(const char *id, const char *what)
    property _RUDOLF_ASK (one line): "wins" (Task Manager's Apps: the windows as the page's Task Manager is given them, written back
    into the window's property _RUDOLF_WINS), "winop FRAME focus|end" (Switch to, End task), "open APP" (an app opened as the start
    menu opens it); nothing else, and only from a native app's window. */
-static const char *const NATIVE_APPS[] = { "taskmgr", NULL };
+static const char *const NATIVE_APPS[] = { "taskmgr", "settings", NULL };   /* (1.6.3 Part 3: the switch: the native desktop opens
+   rudolf-settings, at the page asked for, from every place that opens Settings) */
 static Atom A_RASK, A_RWINS;
 static void native_atoms(void) { if (!A_RASK) { A_RASK = XInternAtom(DPY, "_RUDOLF_ASK", False); A_RWINS = XInternAtom(DPY, "_RUDOLF_WINS", False); } }
 static int native_has(const char *k, char *bin, size_t n)
@@ -5514,7 +5672,9 @@ static int native_app_open(const char *k, const char *extra)
 	if (c) { if (c->min) { c->min = 0; XMapWindow(DPY, c->frame); set_wm_state(c, NormalState); } wm_focus(c); wm_restack(); return 1; }   /* (one window, as the page's) */
 	char base[96]; snprintf(base, sizeof base, "RUI_BASE=http://%s:%d", HOST, PORT);
 	gchar **env = g_environ_setenv(g_get_environ(), "RUI_BASE", base + 9, TRUE);
-	const char *av[3] = { bin, extra && strstr(extra, "urgent=1") ? "--urgent" : NULL, NULL };
+	char page[20] = "";   /* (1.6.3 Part 3: the page asked for (&page=usr, &page=disp...): rudolf-settings' own argument) */
+	if (!strcmp(k, "settings") && extra) { const char *q = strstr(extra, "page="), *v = q ? q + 5 : NULL; size_t n = v ? strspn(v, "abcdefghijklmnopqrstuvwxyz0123456789") : 0; if (n > 0 && n < sizeof page) { memcpy(page, v, n); page[n] = 0; } }
+	const char *av[3] = { bin, page[0] ? page : (extra && strstr(extra, "urgent=1") ? "--urgent" : NULL), NULL };
 	GError *er = NULL; int ok = g_spawn_async(NULL, (gchar **)av, env, G_SPAWN_DEFAULT, NULL, NULL, NULL, &er); g_strfreev(env);
 	if (!ok) { fprintf(stderr, "rudolf-native: %s did not start (%s): its page instead\n", bin, er ? er->message : "?"); g_clear_error(&er); return 0; }
 	fprintf(stderr, "rudolf-native: %s started (the native %s)\n", bin, k); return 1;
@@ -5537,8 +5697,33 @@ static void native_wins_out(Window w, const char *json)
    only Help, and a page named as the page names its topics) */
 static int native_open_page(const char *q)
 {
+	/* (1.6.3 Part 3: Multimedia Settings' folders, "explorer C:\\PROGRAMS\\INSTALLERS": File Explorer at a folder of the page's drive C:) */
+	if (!strncmp(q, "explorer C:\\", 12) && strlen(q) < 120 && strspn(q + 9, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:\\_-") == strlen(q + 9) && !strstr(q, "..")) { app_open("explorer", q + 9); return 1; }
+	/* (Settings › Storage and backup, 1.6.3 PR 7b) "stor OP [ARG]": the page's own figures worked out again by the hidden page (do-stor:
+	   storDo, kept in bd95stor:ACCT), after Empty the Trash, the old items' rule or a download's Delete; "storgo W [ARG]": what the page
+	   opens, in a page of one action (do-storgo). OP and W only those named; ARG (a download's place in Downloads, a drive's partition)
+	   escaped into the address, at most 150 bytes, no control characters */
+	{ int st = !strncmp(q, "stor ", 5), go = !strncmp(q, "storgo ", 7);
+	  if (st || go) { char w[16] = ""; const char *a = q + (go ? 7 : 5); size_t n = strcspn(a, " "); if (n == 0 || n >= sizeof w) return 1; memcpy(w, a, n); a += n; if (*a == ' ') a++;
+		static const char *const OPS[] = { "measure", "emptytrash", "trauto", "dldel", "clipclear", "avscan", "avquar", "qrestore", NULL }, *const WS[] = { "home", "dl", "dups", "trash", "backup", "restore", "applinux", "steam", "emu", "dlopen", "stkbak", "keep", "vsetup", "vrecover", "vmove", "restart", "sbprepare", "bootfiles", "devmon", "devmoff", "devmreturn", "devllog", "dodinstall", "report", "bzall", "selftest", "starts", "hlwhy", "fidoadd", "fidorm", "fidoreq", "fpadd", "fprm", "fpother", NULL };   /* (the last six: 1.6.3 Part 3, PR 8, User Settings) */
+		int ok = 0; for (const char *const *o = go ? WS : OPS; *o; o++) if (!strcmp(*o, w)) ok = 1; if (!ok || strlen(a) > 150) return 1;
+		for (const char *p = a; *p; p++) if ((unsigned char)*p < ' ' || *p == 127) return 1;
+		char *e = g_uri_escape_string(a, NULL, FALSE), *ex = g_strdup_printf(go ? "&w=%s&p=%s" : "&op=%s&p=%s", w, e); app_open_ex(go ? "do-storgo" : "do-stor", NULL, ex, go ? 0 : 1); g_free(e); g_free(ex); return 1; } }
+	/* (Settings › Apps' Calls to phones: "browser https://…", the address in Oracle, as the page's webOpen) */
+	if (!strncmp(q, "browser https://", 16) && strlen(q) < 190) { const char *u = q + 8; for (const char *p = u; *p; p++) if ((unsigned char)*p <= ' ' || *p == 127 || *p == '"' || *p == '<' || *p == '>' || *p == '\\') return 1;
+		char *e = g_uri_escape_string(u, NULL, FALSE), *ex = g_strdup_printf("&url=%s", e); app_open_ex("browser", NULL, ex, 0); g_free(e); g_free(ex); return 1; }
+	/* (Settings › Devices' Open: "explorer-drive DEV", the drive rudolfd lists as DEV in File Explorer, as the page's devOpenDrive) */
+	if (!strncmp(q, "explorer-drive ", 15) && strlen(q + 15) > 0 && strlen(q + 15) < 16 && strspn(q + 15, "abcdefghijklmnopqrstuvwxyz0123456789") == strlen(q + 15)) { char ex[40]; snprintf(ex, sizeof ex, "&drive=%s", q + 15); app_open_ex("explorer", NULL, ex, 0); return 1; }
 	char k[KN], pg[40]; if (sscanf(q, "%31s %39s", k, pg) != 2 || strcmp(k, "help") || strspn(pg, "abcdefghijklmnopqrstuvwxyz0123456789-") != strlen(pg)) return 0;
 	char ex[64]; snprintf(ex, sizeof ex, "&page=%s", pg); app_open_ex("help", NULL, ex, 0); return 1;
+}
+/* (1.6.3 Part 3: Settings › Volume Controls' ▶, a style chosen, a volume let go) "sfx K V P": the sound K at volume V (0-1, the page's
+   master x the category's, from Settings' own working copy) in its style P, as the page's sfx() plays it on Standard */
+static void native_sfx(const char *a)
+{
+	char k[16] = ""; double v = 0; int p = 0; if (sscanf(a, "%15s %lf %d", k, &v, &p) != 3 || !(v > 0) || v > 1) return;
+	int i = snd_i(k); if (i < 0) return; if (p < 0 || p >= SNDPC[i] || !SNDPN[i][p]) p = 0;
+	snd_out(i, v, SNDP[i][p], SNDPN[i][p], &SNDR[i][p]);
 }
 static int native_ask(Client *c, XClientMessageEvent *m)
 {
@@ -5548,9 +5733,11 @@ static int native_ask(Client *c, XClientMessageEvent *m)
 	if (XGetWindowProperty(DPY, c->w, A_RASK, 0, 50, True, AnyPropertyType, &type, &fmt, &n, &after, &d) == Success && d) { snprintf(q, sizeof q, "%.*s", (int)MIN(n, sizeof q - 1), (char *)d); XFree(d); }
 	if (!strcmp(q, "wins")) { WINS_NTO = c->w; wins_ask(NULL); return 1; }
 	if (!strncmp(q, "winop ", 6)) { char id[24] = "", op[12] = ""; if (sscanf(q + 6, "%23s %11s", id, op) == 2 && (!strcmp(op, "focus") || !strcmp(op, "end"))) win_op(id, op); return 1; }
-	if (!strcmp(q, "kbcap 1") || !strcmp(q, "kbcap 0")) { native_kbcap(c, q[6] == '1'); return 1; }   /* (Settings' Press keys…: every key its own for a moment) */
+	if (!strcmp(q, "kbcap 1") || !strcmp(q, "kbcap 0")) { native_kbcap(c, q[6] == '1'); return 1; }
+	if (!strncmp(q, "sfx ", 4)) { native_sfx(q + 4); return 1; }   /* (Settings' Volume Controls: a sound tried) */   /* (Settings' Press keys…: every key its own for a moment) */
 	if (!strncmp(q, "open ", 5) && native_open_page(q + 5)) return 1;
-	if (!strncmp(q, "open ", 5)) { const char *k = q + 5; if (key_ok(k) && (app_find(k) || !strcmp(k, "do-hwcheck"))) app_open(k, NULL); return 1; }   /* (do-hwcheck: the page's hardware check, Task Manager's Hardware) */
+	if (!strncmp(q, "open ", 5)) { const char *k = q + 5; if (key_ok(k) && (app_find(k) || !strcmp(k, "do-hwcheck") || !strcmp(k, "do-wineold") || !strcmp(k, "do-debpasswd") || !strcmp(k, "do-blzknows") || !strcmp(k, "do-blzdev"))) app_open(k, NULL); return 1; }   /* (do-hwcheck: the page's hardware check, Task Manager's Hardware; Settings › Apps' do-wineold,
+	   do-debpasswd, do-blzknows and do-blzdev: the page's own dialog or window for it, in a page of one action) */
 	return 1;
 }
 static int tb_win(Client *c) { return c && !c->hidden && !c->trans && (!c->app || (!c->app->hidden && c->app->modal != 2 && strcmp(c->app->k, "do-saver"))); }   /* (not the screen saver: item 6) */   /* (the page's wins: the taskbar's windows) */
@@ -5861,6 +6048,14 @@ static void qs_layout(cairo_t *cr, int draw, int dark, double vw, double vh, int
 	for (int i = 0; i < 3; i++) { double bx = x + i * (cw + 6); fl_button(cr, QB[i], bx, y, cw, bh, FLHOV >= 0 && !strcmp(FLBK[FLHOV], QBK[i]), dark); fl_btn(QBK[i], bx, y, cw, bh); }
 }
 static double FLSCROLL;   /* (the notifications' centre scrolled: the page's flyout is at most 70 % of the screen's height) */
+/* a checkbox and its words in the centre's heading, right-aligned 6 px left of R (#ncp .fh's gap): its left edge back */
+static double nc_check(cairo_t *cr, const char *t, int on, const char *key, double R, double y, double bh, double l13, RGBA fg)
+{
+	double tw = css_width(cr, t, UIFAM, 400, 13), lw = 20 + 4 + tw, lx = R - 6 - lw, cby = y + (bh - 13) / 2;
+	Box c; memset(&c, 0, sizeof c); c.bg = cx(on ? "#0075ff" : "#ffffff", 1); c.bw = 1; c.bc = cx(on ? "#0075ff" : "#767676", 1); c.rad = 2; box_paint(cr, lx + 4, cby, 13, 13, &c);
+	if (on) { cairo_move_to(cr, lx + 7, cby + 6.5); cairo_line_to(cr, lx + 9.5, cby + 9); cairo_line_to(cr, lx + 14, cby + 4); cairo_set_source_rgb(cr, 1, 1, 1); cairo_set_line_width(cr, 1.8); cairo_stroke(cr); }
+	css_text(cr, t, UIFAM, 400, 13, lx + 24, y + (bh - l13) / 2, l13, fg, 0); fl_btn(key, lx, y + (bh - 19) / 2, lw, 19); return lx;
+}
 static void nc_layout(cairo_t *cr, int draw, int dark, double vw, double vh, int top)
 {
 	RGBA fg = cx(dark ? "#e2e8f0" : "#111827", 1), mut = cx(dark ? "#94a3b8" : "#6b7280", 1), bd = cx(dark ? "#334155" : "#d1d5db", 1); double W = 340;
@@ -5878,10 +6073,7 @@ static void nc_layout(cairo_t *cr, int draw, int dark, double vw, double vh, int
 	/* Notifications · Do not disturb · Clear all */
 	css_text(cr, "Notifications", UIFAM, 700, 13, x, y + (bh - lb) / 2, lb, fg, 0);
 	double cw = css_width(cr, "Clear all", UIFAM, 400, 13) + 22, cx0 = x + W - cw; fl_button(cr, "Clear all", cx0, y, cw, bh, FLHOV >= 0 && !strcmp(FLBK[FLHOV], "clear"), dark); fl_btn("clear", cx0, y, cw, bh);
-	{ double tw = css_width(cr, " Do not disturb", UIFAM, 400, 13), lw = 20 + 4 + tw, lx = cx0 - 6 - lw, cby = y + (bh - 13) / 2;
-		Box c; memset(&c, 0, sizeof c); c.bg = cx(S.dnd ? "#0075ff" : "#ffffff", 1); c.bw = 1; c.bc = cx(S.dnd ? "#0075ff" : "#767676", 1); c.rad = 2; box_paint(cr, lx + 4, cby, 13, 13, &c);
-		if (S.dnd) { cairo_move_to(cr, lx + 7, cby + 6.5); cairo_line_to(cr, lx + 9.5, cby + 9); cairo_line_to(cr, lx + 14, cby + 4); cairo_set_source_rgb(cr, 1, 1, 1); cairo_set_line_width(cr, 1.8); cairo_stroke(cr); }
-		css_text(cr, " Do not disturb", UIFAM, 400, 13, lx + 24, y + (bh - l13) / 2, l13, fg, 0); fl_btn("dnd", lx, y + (bh - 19) / 2, lw, 19); }
+	{ double lx = nc_check(cr, " Do not disturb", S.dnd, "dnd", cx0, y, bh, l13, fg); nc_check(cr, " Mute", S.nmute, "nmute", lx, y, bh, l13, fg); }   /* (1.6.3: Mute, left of Do not disturb as in #ncp) */
 	y += bh + 8;
 	if (!NNT) { double tw = css_width(cr, "No new notifications", UIFAM, 400, 13); css_text(cr, "No new notifications", UIFAM, 400, 13, x + (W - tw) / 2, y + 14, l13, (RGBA){ fg.r, fg.g, fg.b, .65 }, 0); }
 	for (int i = 0; i < NNT; i++) { Note *n = &NT[i]; int err = !strcmp(n->k, "error"); double h = ih[i];
@@ -6200,10 +6392,12 @@ static void fl_range(double px) { double x = (px + FLWX) / Z; int v = FLVOL;
    saved settings have it too (the page doing it saves it a moment later: settings read in between, another window's save, are older) */
 static struct { int on; gint64 t; } QSP[8];
 static void qs_pending(int i, int on) { if (i >= 0 && i < 8) { QSP[i].on = on; QSP[i].t = g_get_monotonic_time(); } }
+static struct { int on; gint64 t; } NMP;   /* (Mute, shown at once and kept until rudolfd's settings have it: as QSP) */
 static void qs_keep(void)
 {
 	gint64 now = g_get_monotonic_time();
 	for (int i = 0; i < 8; i++) if (QSP[i].t) { if (now - QSP[i].t > 20 * G_USEC_PER_SEC || qs_get(i) == QSP[i].on) QSP[i].t = 0; else qs_set(i, QSP[i].on); }
+	if (NMP.t) { if (now - NMP.t > 20 * G_USEC_PER_SEC || S.nmute == NMP.on) NMP.t = 0; else S.nmute = NMP.on; }
 }
 /* (a JSON value written again as the page's JSON.stringify writes it: numbers as short as they read back the same) */
 static void jv_dump(GString *o, const JV *v)
@@ -6221,13 +6415,20 @@ static void jv_dump(GString *o, const JV *v)
    saved where every window and the shell read it, at once, by the shell: the account's settings in rudolfd's copy of the pages' storage
    (bd95set:ID, as the page's tile saves it: dm, nl, dnd, sr, mag, cb, vk, touch), then the shell and every window told (settings_changed:
    the windows take it from that copy). The page doing the rest (#app=do-qs: the screen reader's words) finds it already so. */
+static void set_save(const char *key, const char *sv, int on);
 static void qs_save(int i, int on)
 {
-	static const char *const K[8] = { "dm", "nl", "dnd", "sr", "mag", "cb", "vk", "touch" }; if (i < 0 || i > 7 || !USER_ID[0] || !id_ok(USER_ID)) return;
+	static const char *const K[8] = { "dm", "nl", "dnd", "sr", "mag", "cb", "vk", "touch" }; if (i < 0 || i > 7) return;
+	set_save(K[i], i == 0 ? (on ? "dark" : "light") : i == 5 ? (on ? "contrast" : "none") : NULL, on);
+}
+/* one of the account's settings (bd95set:ACCT) saved as the page's persistS would: a string (sv) or a true/false (on) */
+static void set_save(const char *key, const char *sv, int on)
+{
+	if (!USER_ID[0] || !id_ok(USER_ID)) return;
 	char p[160]; snprintf(p, sizeof p, "/api/lsync?key=bd95set%%3A%s", USER_ID); JV *r = jget(p); JV *vv = jprop(r, "v"); JV *set = vv && vv->t == 3 && vv->s[0] == '{' ? jparse(vv->s) : NULL;
 	if (!set) { jfree(r); return; }
-	JV *x = jprop(set, K[i]); if (!x) { set->k = g_renew(char *, set->k, set->len + 1); set->v = g_renew(JV *, set->v, set->len + 1); set->k[set->len] = g_strdup(K[i]); x = set->v[set->len++] = g_new0(JV, 1); }
-	g_free(x->s); x->s = NULL; if (i == 0 || i == 5) { x->t = 3; x->s = g_strdup(i == 0 ? (on ? "dark" : "light") : (on ? "contrast" : "none")); } else { x->t = 1; x->n = on; }
+	JV *x = jprop(set, key); if (!x) { set->k = g_renew(char *, set->k, set->len + 1); set->v = g_renew(JV *, set->v, set->len + 1); set->k[set->len] = g_strdup(key); x = set->v[set->len++] = g_new0(JV, 1); }
+	g_free(x->s); x->s = NULL; if (sv) { x->t = 3; x->s = g_strdup(sv); } else { x->t = 1; x->n = on; }
 	GString *js = g_string_new(NULL); jv_dump(js, set); GString *b = g_string_new("{\"gen\":0,\"part\":1,\"set\":{"); char k[100]; snprintf(k, sizeof k, "bd95set:%s", USER_ID); json_esc(b, k); g_string_append_c(b, ':'); json_esc(b, js->str); g_string_append(b, "},\"del\":[]}");
 	int c = http("POST", "/api/lsync", b->str, b->len, NULL); g_string_free(js, TRUE); g_string_free(b, TRUE); jfree(set); jfree(r);
 	if (c == 200) settings_changed(USER_ID, NULL);
@@ -6257,6 +6458,7 @@ static void fl_act(const char *k, int dbl)
 	else if (!strcmp(k, "power")) { fl_close(); power_dialog(); return; }
 	else if (!strcmp(k, "clear")) { NT_CLR = 0; for (int i = 0; i < NNT; i++) NT_CLR = fmax(NT_CLR, NT[i].at); NT_CLRT = g_get_monotonic_time(); NNT = 0; NNTP = 0; app_open_ex("do-nc", NULL, "&op=clear", 1); bar_redraw(); }
 	else if (!strcmp(k, "dnd")) { S.dnd = !S.dnd; qs_pending(2, S.dnd); qs_save(2, S.dnd); char ex[40]; snprintf(ex, sizeof ex, "&op=dnd&on=%d", S.dnd); app_open_ex("do-nc", NULL, ex, 1); bar_redraw(); }
+	else if (!strcmp(k, "nmute")) { S.nmute = !S.nmute; NMP.on = S.nmute; NMP.t = g_get_monotonic_time(); set_save("nmute", NULL, S.nmute); char ex[40]; snprintf(ex, sizeof ex, "&op=mute&on=%d", S.nmute); app_open_ex("do-nc", NULL, ex, 1); bar_redraw(); }
 	else if (!strncmp(k, "nx:", 3)) { int i = atoi(k + 3); if (i < 0 || i >= NNT) return; char ex[40]; snprintf(ex, sizeof ex, "&op=dismiss&i=%d", i);
 		if (NNTX == 16) { memmove(&NTX[0], &NTX[1], 15 * sizeof NTX[0]); NNTX--; } NTX[NNTX].at = NT[i].at; snprintf(NTX[NNTX].t, sizeof NTX[0].t, "%s", NT[i].t); NTX[NNTX++].when = g_get_monotonic_time();
 		for (int j = 0; j < NNTP; j++) if (NTP[j].at == NT[i].at && !strcmp(NTP[j].t, NT[i].t)) { memmove(&NTP[j], &NTP[j + 1], (NNTP - j - 1) * sizeof NTP[0]); memmove(&NTPT[j], &NTPT[j + 1], (NNTP - j - 1) * sizeof NTPT[0]); NNTP--; break; }
@@ -6303,7 +6505,7 @@ static gboolean fl_release(GtkWidget *w, GdkEventButton *e, gpointer d)
 static gboolean fl_motion(GtkWidget *w, GdkEventMotion *e, gpointer d)
 {
 	(void)w; (void)d; if (FLDRAG) { fl_range(e->x); return TRUE; }
-	int h = fl_at(e->x, e->y); if (h >= 0 && (!strcmp(FLBK[h], "range") || !strncmp(FLBK[h], "qs:", 3) || !strcmp(FLBK[h], "dnd") || !strncmp(FLBK[h], "nx:", 3) || (FLBK[h][0] >= '0' && FLBK[h][0] <= '9'))) h = -1;
+	int h = fl_at(e->x, e->y); if (h >= 0 && (!strcmp(FLBK[h], "range") || !strncmp(FLBK[h], "qs:", 3) || !strcmp(FLBK[h], "dnd") || !strcmp(FLBK[h], "nmute") || !strncmp(FLBK[h], "nx:", 3) || (FLBK[h][0] >= '0' && FLBK[h][0] <= '9'))) h = -1;
 	if (h != FLHOV) { FLHOV = h; gtk_widget_queue_draw(FLAREA); }
 	GdkWindow *g = gtk_widget_get_window(FLWIN); if (g) { static GdkCursor *ptr; if (!ptr) ptr = gdk_cursor_new_from_name(gdk_display_get_default(), "pointer"); int k = fl_at(e->x, e->y); gdk_window_set_cursor(g, k >= 0 && !strcmp(FLBK[k], "sounds") ? ptr : NULL); }
 	return TRUE;
@@ -6533,7 +6735,7 @@ static void toast_place(void)
    smaller (no see-through without a compositor); at 0 there is no light, and the windows still fill, clear and drop on time.
    None with Reduce motion, on the lock screen, for a full-screen window and the shell's own unseen pages (do-*). This replaces
    test finding N15's fade (a window of the shell's over the new one, drawn from the windows' pictures). */
-typedef struct { int on, kind, back, sw, max_on; Client *c; gint64 t0; LPGeo g; GtkWidget *pw; int wx, wy, pclip; LPRect pcr; } LPRun;   /* (sw: its new size given; max_on: maximized after; pw: a menu of the shell's own, its window at wx wy: Part 17b) */
+typedef struct { int on, kind, back, sw, max_on; Client *c; gint64 t0; LPGeo g; GtkWidget *pw; int wx, wy, pclip; LPRect pcr; int nf; gint64 tl, gmax, work; } LPRun;   /* (nf, tl, gmax, work: its frames, the last one's time, the longest gap and the time drawing took, 1.6.3 Part 8 item 2) */   /* (sw: its new size given; max_on: maximized after; pw: a menu of the shell's own, its window at wx wy: Part 17b) */
 #define LP_RUNS 8
 #define LP_PL (LP_NL * 2)
 #define LP_PP (LP_NP * 2)
@@ -6613,10 +6815,20 @@ static void lp_draw_clip(cairo_t *cr, GtkWidget *pw, int wx, int wy)
 	for (int r = 0; r < LP_RUNS; r++) if (LPR[r].on && LPR[r].pw == pw && LPR[r].pclip) { const LPRect *c = &LPR[r].pcr;
 		cairo_rectangle(cr, c->x - wx, c->y - wy, c->w < .5 || c->h < .5 ? 0 : c->w, c->w < .5 || c->h < .5 ? 0 : c->h); cairo_clip(cr); return; }
 }
+/* (1.6.3 Part 8, item 2, "Transitions on Native are rough/blocky": each transition's frames measured, as the page's are with
+   requestAnimationFrame: how many, the longest gap between two and the time the shell took drawing them; the last 16 in the state
+   file, "lpstat KIND FRAMES MS GAP-MS WORK-MS", and the native log) */
+static char LPSTAT[16][64]; static int NLPSTAT;
+static void lp_stat(LPRun *R)
+{
+	gint64 now = g_get_monotonic_time(); char *l = LPSTAT[NLPSTAT++ % 16];
+	snprintf(l, sizeof LPSTAT[0], "%s%s %d %d %d %d", LP_NAME[R->kind], R->back ? "<" : "", R->nf, (int)((now - R->t0) / 1000), (int)(R->gmax / 1000), (int)(R->work / 1000));
+	if (getenv("RUDOLF_LP_LOG")) fprintf(stderr, "rudolf-native: litepoint %s\n", l);
+}
 static void lp_finish(LPRun *R)
 {
-	if (!R->on) return; if (R->pw) { lp_pw_shape(R, NULL); R->pw = NULL; } R->on = 0; LP_DONE++; Client *c = R->c; if (!c || !g_list_find(CLIENTS, c)) return;
-	lp_switch(R); c->lpclip = 0;
+	if (!R->on) return; lp_stat(R); if (R->pw) { lp_pw_shape(R, NULL); R->pw = NULL; } R->on = 0; LP_DONE++; Client *c = R->c; if (!c || !g_list_find(CLIENTS, c)) return;
+	lp_switch(R); c->lpclip = 0; desk_shadows();
 	if (R->kind == LP_MIN && !R->back && c->min) XUnmapWindow(DPY, c->frame);   /* (minimized: gone once it has dropped into its button) */
 	frame_shape(c); state_write();
 }
@@ -6628,10 +6840,12 @@ static void lp_state(GString *s)
 	for (int r = 0; r < LP_RUNS; r++) if (LPR[r].on) { double t = fmin(1, (now - LPR[r].t0) / (LP_MS[LPR[r].kind] * 1000.0));
 		g_string_append_printf(s, "lp %s%s %lx %.2f\n", LP_NAME[LPR[r].kind], LPR[r].back ? "<" : "", LPR[r].c ? (unsigned long)LPR[r].c->w : 0UL, LPR[r].back ? 1 - t : t); }
 	g_string_append_printf(s, "lpdone %d\nlplit %lx %.2f\n", LP_DONE, (unsigned long)LP_LITW, LP_LITA);
+	for (int i = NLPSTAT > 16 ? NLPSTAT - 16 : 0; i < NLPSTAT; i++) g_string_append_printf(s, "lpstat %s\n", LPSTAT[i % 16]);
 }
 static gboolean lp_tick(gpointer d)
 {
 	(void)d; gint64 now = g_get_monotonic_time(); RGB glow, core; lp_cols(&glow, &core); LP_CORE = core; double br = lp_br();
+	for (int r = 0; r < LP_RUNS; r++) if (LPR[r].on) { LPRun *R = &LPR[r]; if (R->tl && now - R->tl > R->gmax) R->gmax = now - R->tl; R->tl = now; R->nf++; }
 	static double L[LP_PL][5], P[LP_PP][4]; int nl = 0, np = 0, any = 0; Window litw = 0; double lita = 0;
 	for (int r = 0; r < LP_RUNS; r++) { LPRun *R = &LPR[r]; if (!R->on) continue;
 		if (R->c && !g_list_find(CLIENTS, R->c)) { R->on = 0; continue; }
@@ -6650,6 +6864,7 @@ static gboolean lp_tick(gpointer d)
 	for (int i = 0; i < LP_PP; i++) { if (i < np) lp_point_put(i, P[i], glow, br); else if (LPPM[i]) { XUnmapWindow(DPY, LPPW[i]); LPPM[i] = 0; } }
 	lita *= br; if (litw != LP_LITW || fabs(lita - LP_LITA) > .01) { LP_LITW = litw; LP_LITA = lita; bar_redraw(); }
 	XFlush(DPY);
+	{ gint64 w = g_get_monotonic_time() - now; for (int r = 0; r < LP_RUNS; r++) if (LPR[r].on) LPR[r].work += w; }
 	if (!any) { LP_TICK = 0; lp_unmap(LPLW, LPLM, LP_PL); lp_unmap(LPPW, LPPM, LP_PP); if (LP_LITW) { LP_LITW = 0; LP_LITA = 0; bar_redraw(); } state_write(); return G_SOURCE_REMOVE; }
 	return G_SOURCE_CONTINUE;
 }
@@ -6660,7 +6875,7 @@ static int lp_start(Client *c, int kind, int back, const LPGeo *g, int max_on)
 	if (c) lp_stop(c);
 	LPRun *R = NULL; for (int r = 0; r < LP_RUNS; r++) if (!LPR[r].on) { R = &LPR[r]; break; } if (!R) return 0;
 	memset(R, 0, sizeof *R); R->on = 1; R->kind = kind; R->back = back; R->c = c; R->g = *g; R->max_on = max_on; R->t0 = g_get_monotonic_time(); LP_LAST = R;
-	if (c) { LPScene sc; lp_scene(kind, back ? 1 : 0, g, &sc); c->lpclip = sc.clip; c->lpcr = sc.cr; frame_shape(c); }   /* (its first moment at once) */
+	if (c) { LPScene sc; lp_scene(kind, back ? 1 : 0, g, &sc); c->lpclip = sc.clip; c->lpcr = sc.cr; frame_shape(c); desk_shadows(); }   /* (its first moment at once; its shadow with it) */
 	if (!LP_TICK) LP_TICK = g_timeout_add(16, lp_tick, NULL);
 	state_write(); return 1;
 }
@@ -6680,8 +6895,15 @@ static void lp_button(Client *c, const LPRect *f, double *x, double *y)
 static void wopen_start(Client *c)
 {
 	if (!c || c->opened) return; c->opened = 1;
-	LPGeo g; memset(&g, 0, sizeof g); if (lp_off(c) || c->min || !lp_viewable(c, &g.f)) return;
-	lp_start(c, c->trans || (c->app && c->app->s2s) ? LP_S2S : LP_C2C, 0, &g, 0);
+	LPGeo g; memset(&g, 0, sizeof g);
+	if (lp_off(c) || c->min || !lp_viewable(c, &g.f) || !lp_start(c, c->trans || (c->app && c->app->s2s) ? LP_S2S : LP_C2C, 0, &g, 0)) { if (c->lpclip) { c->lpclip = 0; frame_shape(c); } }   /* (no transition: whole, as before) */
+}
+/* (1.6.3 Part 8, item 2) an app's window about to be shown for the first time: nothing of it shown until its transition starts (wopen_start, at
+   once after: its first moment then; whole again if there is none), so it does not show whole for a moment first */
+static void wopen_pre(Client *c)
+{
+	if (!c || c->opened || lp_off(c) || c->min) return;
+	c->lpclip = 1; memset(&c->lpcr, 0, sizeof c->lpcr); frame_shape(c);
 }
 /* minimizing: the window stays mapped (minimized for everything else at once) until the point has dropped into its button */
 static int lp_min(Client *c)
@@ -6951,7 +7173,7 @@ static void bg_tick(void)
 /* a single action for the hidden page: K, the rest of its address and its file as its own page (#app=K) would have had them, run there
    (oneapp59.js __oaDo, which tells the shell when it is done, op "done", as that page did); a page of its own when the hidden page is
    not ready yet or did not take it */
-static const char *const BG_DO[] = {"do-qs", "do-nc", "do-pin", "do-mute", "do-desk", "do-fs", "do-short", NULL};
+static const char *const BG_DO[] = {"do-qs", "do-nc", "do-pin", "do-mute", "do-desk", "do-fs", "do-short", "do-stor", NULL};
 typedef struct { char k[KN]; char *file, *extra; } BgJob;
 static int BG_NOROUTE;
 static void bg_done(GObject *src, GAsyncResult *res, gpointer d)
@@ -7877,7 +8099,7 @@ static void toast_addf(AppWin *from, const char *sid, FGet g, void *v)
 	if (STATEF) { TLOG_N++; snprintf(TLOG[TLOG_N % 32], sizeof TLOG[0], "%s|%s", from ? from->k : "-", t->t); }   /* (the tests count them, item 12: only with RUDOLF_NATIVE_STATE) */
 	/* (1.6.0) Do not disturb: no pop-up, from any window or the shell, but an error's (shell25.js __notifCentre.add: !S.dnd||n.k=='error'), as on
 	   Standard where one page decides; a window whose page had not heard of the switch yet no longer shows one */
-	if (S.dnd && strcmp(t->k, "error")) { NTST--; return; }
+	if (S.nmute || (S.dnd && strcmp(t->k, "error"))) { NTST--; return; }   /* (1.6.3: Mute holds back every pop-up, an error's too) */
 	if (gm61_hold(t->k)) { NTST--; return; }   /* (1.6.1 Part 19: game mode) */
 	toast_place(); if (!g_signal_handler_find(TWIN, G_SIGNAL_MATCH_FUNC, 0, 0, NULL, toast_press, NULL)) { g_signal_connect(TWIN, "button-press-event", G_CALLBACK(toast_press), NULL); g_signal_connect(TWIN, "motion-notify-event", G_CALLBACK(toast_motion), NULL); }
 	toast_anim();
@@ -8238,7 +8460,7 @@ static void state_write(void)
 	g_string_append_printf(s, "signtop %d\nbright %d %d\nflgrab %d\n", x_on_top(SIGN), BRI_HAS, BRI, FL_GRAB);
 	if (VKW && gtk_widget_get_visible(VKW)) { char *k = g_strdup(VKKEYS); for (char *t = strtok(k, "|"); t; t = strtok(NULL, "|")) { char ch[32]; int kx, ky; if (sscanf(t, "%31s %d %d", ch, &kx, &ky) == 3) { char *u = g_uri_unescape_string(ch, NULL); g_string_append_printf(s, "vkkey %s %d %d\n", u ? u : ch, VKX + kx, VKY + ky); g_free(u); } } g_free(k); }
 	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->ontop) g_string_append_printf(s, "ontop %s\n", c->app ? c->app->k : c->ak[0] ? c->ak : "-"); }
-	g_string_append_printf(s, "notes %d %d %d\nmic %d %d\n", S.dnd, nt_unread(), NNT, MIC_N, MIC_MUTED);   /* (the bell: do not disturb, its count, the list's length) */   /* (item 3: the call's 🎙️; the notifications' pop-ups) */
+	g_string_append_printf(s, "notes %d %d %d\nmic %d %d\nnmute %d\n", S.dnd, nt_unread(), NNT, MIC_N, MIC_MUTED, S.nmute);   /* (the bell: do not disturb, its count, the list's length) */   /* (item 3: the call's 🎙️; the notifications' pop-ups) */
 	for (int i = 0; i < NTST; i++) g_string_append_printf(s, "toast %d %d %d %d %d|%s\n", TST[i].why, (int)lround(TSX[i] * Z), (int)lround(TSY[i] * Z), (int)lround(349 * Z), (int)lround(TST[i].h * Z), TST[i].t);
 	for (int i = 0; i < NHITS; i++) g_string_append_printf(s, "hit %s %s %d %d %d %d\n", HITS[i].kind, HITS[i].arg[0] ? HITS[i].arg : "-", HITS[i].x + bx, HITS[i].y + by, HITS[i].w, HITS[i].h);
 	/* the start menu's rows on the screen (mrow ACTION x y w h) */
@@ -8249,6 +8471,7 @@ static void state_write(void)
 	for (int i = 0; i < NAPPS; i++) if (APPS[i].x || strchr(APPS[i].k, ':')) g_string_append_printf(s, "catapp %s %d %s %d\n", APPS[i].k, APPS[i].x, APPS[i].ic[0] ? APPS[i].ic : "-", APPS[i].ic[0] && ICONS && g_hash_table_lookup(ICONS, APPS[i].ic) ? 1 : 0);
 	for (int i = 0; i < NMR; i++) if (strchr(MR[i].v, ':')) g_string_append_printf(s, "mric %s %s %d\n", MR[i].v, MR[i].ic[0] ? MR[i].ic : "-", MR[i].ic[0] && ICONS && g_hash_table_lookup(ICONS, MR[i].ic) ? 1 : 0);
 	if (SIGN) g_string_append_printf(s, "signmsg %s\nsignfields %s|%ld|%d\n", SN_MSG, SN_NAME, g_utf8_strlen(SN_PASS, -1), SFOC);   /* (the password's length only) */
+	if (SIGN) fp_state_write(s);   /* (1.6.3 Part 2: the lock screen's fingerprint line) */
 	for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; GdkWindow *g = a->win ? gtk_widget_get_window(a->win) : NULL;
 		Client *c = WM_OK ? client_of_app(a) : NULL;
 		if (a->hidden) { g_string_append_printf(s, "page %s\n", a->k); continue; }   /* (2026-11-16: a page doing something unseen is no window: page KEY) */
@@ -8279,7 +8502,7 @@ static void state_write(void)
 	if (CMWIN && gtk_widget_get_visible(CMWIN)) { g_string_append_printf(s, "cmenu %d %d %d %d %s\n", (int)lround(CMX * Z), (int)lround(CMY * Z), (int)lround(CMBW * Z), (int)lround(CMBH * Z), CMTITLE[0] ? CMTITLE : "-");
 		double ry = CMY + 5 + (CMTITLE[0] ? 22 : 0); for (int i = 0, k = 0; i < NCMI; i++) { if (!CMIT[i].sep && CMIT[i].icon[0]) g_string_append_printf(s, "cmicon %d %s\n", k, CMIT[i].icon); if (!CMIT[i].sep) k++; }
 		for (int i = 0; i < NCMI; i++) { if (!CMIT[i].sep) g_string_append_printf(s, "cmitem %d %d %d %s|%s\n", (int)lround((CMX + 5 + 50) * Z), (int)lround((ry + 12) * Z), CMIT[i].dis, CMIT[i].act, CMIT[i].label); ry += cm_row_h(&CMIT[i]); } }
-	g_string_append_printf(s, "dialog %s %s|%s\n", DGK == DLG_RENAME ? "rename" : DGK == DLG_OPENWITH ? "openwith" : "-", DGK ? DGNAME : "-", DGMSG);
+	g_string_append_printf(s, "dialog %s %s|%s\n", DGK == DLG_RENAME ? "rename" : DGK == DLG_OPENWITH ? "openwith" : "-", DGK ? DGNAME : "-", DGMSG); g_string_append_printf(s, "dialognew %s\ndialogval %s|%d\n", DGK == DLG_RENAME && DGNEW[0] ? DGNEW : "-", DGK == DLG_RENAME ? DGVAL : "-", DGBUSY);
 	for (int i = 0; DGK && i < NDGB; i++) g_string_append_printf(s, "dgbtn %d %d %d\n", i, (int)lround((DGB[i].x + DGB[i].w / 2) * Z), (int)lround((DGB[i].y + DGB[i].h / 2) * Z));
 	if (MENU && gtk_widget_get_visible(MENU)) g_string_append_printf(s, "mbox %d %d %d %d\n", (int)lround(MBX * Z), (int)lround(MBY * Z), (int)lround(MBW * Z), (int)lround(MBH * Z));   /* (the start menu's box, for the tests) */
 	if (FLK) { g_string_append_printf(s, "fly %s %d %d %d %d %d-%02d %d %d\n", FLK == FL_CAL ? "cal" : FLK == FL_VOL ? "vol" : FLK == FL_NET ? "net" : FLK == FL_QS ? "qs" : FLK == FL_BRI ? "bri" : "nc", (int)lround(FLX * Z), (int)lround(FLY * Z), (int)lround(FLW * Z), (int)lround(FLH * Z), FL_Y, FL_M, FLVOL, FLMUTE);

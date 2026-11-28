@@ -21,7 +21,9 @@
   ],
   "recovery": 0,
   "updateInstalled": false,
-  "bootSecure": 1
+  "bootSecure": 1,
+  "persistFree": 201863462912,
+  "persistTotal": 255550554112
  },
  "sys/status": {
   "ok": true,
@@ -150,6 +152,21 @@
       "mount": "/persist"
      }
     ]
+   },
+   {
+    "name": "sdb",
+    "model": "SanDisk Ultra Fit",
+    "bytes": 30752636928,
+    "removable": true,
+    "partitions": [
+     {
+      "name": "sdb1",
+      "fs": "vfat",
+      "label": "STICK",
+      "mount": "/media/sdb1",
+      "bytes": 30748442624
+     }
+    ]
    }
   ]
  },
@@ -182,5 +199,921 @@
  "bring/result": {
   "ok": true,
   "found": false
+ },
+ "audio": {
+  "ok": true,
+  "cards": " 0 [Generic        ]: HDA-Intel - HD-Audio Generic\n                      HD-Audio Generic at 0xd04c8000 irq 69\n 1 [Generic_1      ]: HDA-Intel - HD-Audio Generic\n                      HD-Audio Generic at 0xd04c0000 irq 70\n 2 [acp6x          ]: acp6x - acp6x\n                      ASUSTeK COMPUTER INC.-Vivobook Go\n",
+  "pcm": "00-03: HDMI 0 : HDMI 0 : playback 1\n01-00: ALC256 Analog : ALC256 Analog : playback 1 : capture 1\n02-00: acp6x-dmic-capture dmic-hifi-0 :  : capture 1\n"
+ },
+ "audio/mics": {
+  "ok": true,
+  "mics": [
+   {
+    "name": "alsa_input.pci-0000_04_00.6.analog-stereo",
+    "desc": "Digital Microphone",
+    "default": true
+   },
+   {
+    "name": "alsa_input.pci-0000_04_00.6.HiFi__Headset__source",
+    "desc": "Headset Microphone",
+    "default": false
+   }
+  ]
+ },
+ "sound/echo": {
+  "ok": true,
+  "on": false,
+  "active": false
+ },
+ "screen": {
+  "ok": true,
+  "res": "auto",
+  "fps": 60,
+  "actual": {
+   "w": 1920,
+   "h": 1080,
+   "hz": 60,
+   "kind": "native",
+   "panel": "1920x1080"
+  },
+  "display": "soft",
+  "modes": null,
+  "pending": false,
+  "previous": "",
+  "persistent": true,
+  "monitors": []
+ },
+ "display": {
+  "ok": true,
+  "setting": "games",
+  "active": "soft",
+  "gpu": "amdgpu",
+  "xorg": true,
+  "reason": ""
+ },
+ "bt": {
+  "ok": true,
+  "adapter": "hci0",
+  "running": true,
+  "powered": true,
+  "discovering": false,
+  "name": "Rudolf OS",
+  "devices": [
+   {
+    "mac": "AA:BB:CC:DD:EE:01",
+    "name": "Game controller",
+    "icon": "input-gaming",
+    "paired": true,
+    "trusted": true,
+    "connected": true,
+    "audio": false,
+    "battery": 12,
+    "rssi": null
+   },
+   {
+    "mac": "AA:BB:CC:DD:EE:02",
+    "name": "Headphones \"Pro\"",
+    "icon": "audio-headset",
+    "paired": true,
+    "trusted": true,
+    "connected": false,
+    "audio": true,
+    "battery": null,
+    "rssi": null
+   },
+   {
+    "mac": "AA:BB:CC:DD:EE:03",
+    "name": "AA-BB-CC-DD-EE-03",
+    "icon": "",
+    "paired": false,
+    "trusted": false,
+    "connected": false,
+    "audio": false,
+    "battery": null,
+    "rssi": -80
+   },
+   {
+    "mac": "AA:BB:CC:DD:EE:04",
+    "name": "Keyboard K3",
+    "icon": "input-keyboard",
+    "paired": false,
+    "trusted": false,
+    "connected": false,
+    "audio": false,
+    "battery": null,
+    "rssi": -60
+   }
+  ]
+ },
+ "remote": {
+  "ok": true,
+  "on": true,
+  "running": true,
+  "port": 8443,
+  "live": false,
+  "code": "483 192",
+  "fingerprint": "9F:3A:61:0C:D2:7B:44:E8:15:A9:C0:3E:72:B6:58:01:EE:4D:90:2F:A3:6C:17:B8:5D:E2:09:C4:31:7F:86:AB",
+  "addresses": [
+   "192.168.1.5",
+   "10.8.0.2"
+  ],
+  "session": {
+   "user": "Ann",
+   "from": "192.168.1.23",
+   "since": 1794648960,
+   "unattended": false
+  },
+  "pending": null,
+  "devices": 2
+ },
+ "mobile/status": {
+  "ok": true,
+  "running": true,
+  "route": "wlan0",
+  "cellular": false,
+  "notes": [],
+  "modems": [
+   {
+    "id": 0,
+    "maker": "Quectel",
+    "model": "EG25-G",
+    "state": "connected",
+    "failed": "",
+    "locked": "",
+    "sim": true,
+    "iface": "wwan0",
+    "simName": "Example Mobile",
+    "simOp": "26299",
+    "operator": "Example Mobile",
+    "opcode": "26299",
+    "reg": "home",
+    "signal": "72",
+    "tech": "lte",
+    "imei": "",
+    "power": "on",
+    "fcc": "",
+    "fccId": ""
+   },
+   {
+    "id": 1,
+    "maker": "Sierra Wireless",
+    "model": "EM7455",
+    "state": "locked",
+    "failed": "",
+    "locked": "sim-pin",
+    "sim": true,
+    "iface": "",
+    "simName": "",
+    "simOp": "",
+    "operator": "",
+    "opcode": "",
+    "reg": "",
+    "signal": "0",
+    "tech": "",
+    "retries": {
+     "pin": 2,
+     "puk": 10
+    },
+    "imei": "",
+    "power": "on",
+    "fcc": "",
+    "fccId": ""
+   }
+  ]
+ },
+ "mobile/settings": {
+  "ok": true,
+  "sim": true,
+  "simOp": "26299",
+  "simName": "Example Mobile",
+  "auto": {
+   "name": "Example Mobile",
+   "apn": "internet.example",
+   "user": "",
+   "source": "db"
+  },
+  "usage": {
+   "key": "26299",
+   "used": 2345678901,
+   "start": "Nov 1",
+   "next": "Dec 1",
+   "limit": 5000,
+   "startday": 1,
+   "dataoff": false,
+   "pct": 47,
+   "off": false
+  },
+  "autoconnect": true,
+  "off": false,
+  "apn": "",
+  "apnuser": "",
+  "apnpass": false,
+  "roaming": false,
+  "mode": "auto",
+  "modes": [
+   "auto",
+   "5g",
+   "4g",
+   "3g"
+  ]
+ },
+ "mobile/signal": {
+  "ok": true,
+  "rate": 5,
+  "lte": {
+   "rsrp": -87,
+   "rsrq": -11.5,
+   "sinr": 14.2,
+   "rssi": -61
+  },
+  "nr5g": {
+   "rsrp": null,
+   "rsrq": null,
+   "sinr": null
+  },
+  "umts": {
+   "rscp": null,
+   "ecio": null,
+   "rssi": null
+  }
+ },
+ "net": {
+  "ok": true,
+  "gateway": "192.168.1.1",
+  "dns": "192.168.1.1",
+  "wifiTools": true,
+  "interfaces": [
+   {
+    "name": "wlan0",
+    "ip": "192.168.1.5/24",
+    "state": "up",
+    "wireless": true,
+    "virtual": false,
+    "default": true,
+    "ssid": "Home",
+    "rssi": -55,
+    "rx": 1873456789,
+    "tx": 234567890,
+    "internet": true
+   },
+   {
+    "name": "enp2s0",
+    "ip": "",
+    "state": "down",
+    "wireless": false,
+    "virtual": false,
+    "default": false,
+    "rx": 0,
+    "tx": 0
+   }
+  ]
+ },
+ "wifi/status": {
+  "ok": true,
+  "raw": "wpa_state=COMPLETED\nssid=Home\nip_address=192.168.1.5\nRSSI=-55\nLINKSPEED=433\ncountry=DE\nadapter=wlan0\nsaved=0\tHome\tany\t[CURRENT]\nsaved=1\tCafe Guest\tany\t\nwlan=wlan0\t3c:a9:f4:00:11:22\tpci\tiwlwifi\tIntel Wi-Fi 6 AX201"
+ },
+ "wifi/scan": {
+  "ok": true,
+  "raw": "bssid / frequency / signal level / flags / ssid\n3c:a9:f4:aa:00:01\t5180\t-55\t[WPA2-PSK-CCMP][ESS]\tHome\n3c:a9:f4:aa:00:02\t2437\t-62\t[WPA2-PSK-CCMP][ESS]\tHome\n10:20:30:40:50:60\t2412\t-71\t[ESS]\tCafe Guest\n10:20:30:40:50:61\t5500\t-80\t[WPA2-PSK+SAE-CCMP][ESS]\tNeighbour 5G\n10:20:30:40:50:62\t2462\t-84\t[WPA2-EAP-CCMP][ESS]\tOffice"
+ },
+ "net/hotspot": {
+  "ok": true,
+  "on": false,
+  "why": "",
+  "name": "Rudolf-Home",
+  "band": "2.4",
+  "saved": true,
+  "devices": 0,
+  "uplink": ""
+ },
+ "vpn": {
+  "ok": true,
+  "wireguard": true,
+  "active": "",
+  "me": {
+   "name": "Ann",
+   "admin": true,
+   "child": false
+  },
+  "vpns": [
+   {
+    "id": "v1",
+    "name": "Home router",
+    "type": "wireguard",
+    "policy": "everyone",
+    "kill": false,
+    "server": "203.0.113.7:51820",
+    "addresses": [
+     "10.8.0.2/24"
+    ],
+    "dns": [
+     "10.8.0.1"
+    ],
+    "on": false,
+    "state": "",
+    "by": "",
+    "mayOn": true,
+    "mayOff": true,
+    "why": ""
+   }
+  ]
+ },
+ "net/metered": {
+  "ok": true,
+  "connected": true,
+  "if": "wlan0",
+  "kind": "wifi",
+  "key": "wifi:Home",
+  "name": "Home",
+  "metered": false,
+  "manual": false,
+  "used": 0
+ },
+ "devices": {
+  "ok": true,
+  "usb": [
+   {
+    "t": "usb",
+    "kind": "USB drive",
+    "name": "SanDisk Ultra",
+    "id": "0781:5581",
+    "driver": 1,
+    "speed": 480,
+    "port": 3
+   },
+   {
+    "t": "usb",
+    "kind": "Mouse",
+    "name": "Wireless Mouse",
+    "id": "046d:c52b",
+    "driver": 1,
+    "speed": 12,
+    "port": 2
+   },
+   {
+    "t": "usb",
+    "kind": "Camera",
+    "name": "USB2.0 HD UVC WebCam",
+    "id": "13d3:56cb",
+    "driver": 1,
+    "speed": 480,
+    "port": 0
+   },
+   {
+    "t": "usb",
+    "kind": "Fingerprint reader",
+    "name": "Fingerprint Sensor",
+    "id": "06cb:00fc",
+    "driver": 0,
+    "speed": 12,
+    "port": 0
+   }
+  ],
+  "drives": [
+   {
+    "t": "drive",
+    "dev": "sdb1",
+    "label": "PHOTOS",
+    "bytes": 31914983424,
+    "fs": "exfat",
+    "path": "/media/sdb1",
+    "model": "SanDisk Ultra",
+    "readonly": false
+   }
+  ],
+  "inputs": [
+   {
+    "kind": "keyboard",
+    "name": "AT Translated Set 2 keyboard"
+   },
+   {
+    "kind": "touchpad",
+    "name": "ASUE1409:00 04F3:3240 Touchpad"
+   },
+   {
+    "kind": "mouse",
+    "name": "Wireless Mouse"
+   }
+  ]
+ },
+ "devices/unsupported": {
+  "ok": true,
+  "devices": [
+   {
+    "bus": "usb",
+    "id": "06cb:00fc",
+    "kind": "Fingerprint reader",
+    "name": "Fingerprint Sensor"
+   }
+  ]
+ },
+ "tb": {
+  "ok": true,
+  "present": false,
+  "devices": [],
+  "kept": [],
+  "dma": false
+ },
+ "print/usb": {
+  "ok": true,
+  "printers": [
+   {
+    "name": "Laser Printer 110",
+    "model": "Laser Printer 110 (IPP)",
+    "usb": "ipp",
+    "ready": true
+   }
+  ]
+ },
+ "print/jobs": {
+  "ok": true,
+  "queue": true,
+  "jobs": [
+   {
+    "id": "12",
+    "name": "Letter.pdf",
+    "printer": "Laser Printer 110",
+    "state": "printing",
+    "mine": true,
+    "made": 1794649140,
+    "cancel": true
+   },
+   {
+    "id": "11",
+    "name": "",
+    "printer": "Laser Printer 110",
+    "state": "sent",
+    "mine": false,
+    "made": 1794648360,
+    "done": 1794648420,
+    "cancel": false
+   }
+  ]
+ },
+ "debian/status": {
+  "ok": true,
+  "installed": true,
+  "running": false,
+  "version": "13.2",
+  "size": 3418357760,
+  "free": 41231686041,
+  "wine": true
+ },
+ "debian/apps": {
+  "ok": true,
+  "apps": [
+   {
+    "id": "gimp",
+    "name": "GIMP",
+    "icon": "/usr/share/icons/hicolor/48x48/apps/gimp.png",
+    "mime": "image/png;image/jpeg;image/gif;image/x-xcf;",
+    "wmclass": "gimp",
+    "categories": "Graphics;",
+    "menu": true
+   },
+   {
+    "id": "zoom",
+    "name": "Zoom",
+    "icon": "/usr/share/pixmaps/Zoom.png",
+    "mime": "x-scheme-handler/zoommtg;x-scheme-handler/zoomus;x-scheme-handler/tel;",
+    "wmclass": "zoom",
+    "categories": "Network;",
+    "menu": true
+   },
+   {
+    "id": "libreoffice-writer",
+    "name": "LibreOffice Writer",
+    "icon": "libreoffice-writer",
+    "mime": "application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document;text/plain;",
+    "wmclass": "libreoffice-writer",
+    "categories": "Office;",
+    "menu": true
+   },
+   {
+    "id": "starport-ge",
+    "name": "Starport GE",
+    "icon": "/usr/share/pixmaps/starport-ge.png",
+    "mime": "",
+    "wmclass": "starport.exe",
+    "categories": "Game;",
+    "menu": true
+   }
+  ]
+ },
+ "wine/old": {
+  "ok": true,
+  "on": true,
+  "offer": true,
+  "pending": false,
+  "running": false,
+  "count": 3,
+  "several": true,
+  "bytes": 1288490188,
+  "inOld": false
+ },
+ "ai/status": {
+  "ok": true,
+  "installed": true,
+  "model": "Blitzen 3B (Q4_K_M)",
+  "size": 2019558400,
+  "licence": "Apache-2.0",
+  "loaded": true,
+  "mem": 6442450944,
+  "need": 3221225472,
+  "python": true,
+  "cpp": false,
+  "debian": true
+ },
+ "ai/know/learn": {
+  "ok": true,
+  "learn": true
+ },
+ "ai/know/notes": {
+  "ok": true,
+  "items": [
+   "I prefer metric units.",
+   "My printer is the one in the study."
+  ]
+ },
+ "ai/dev/settings": {
+  "ok": true,
+  "repo": "ann/RudolfOS",
+  "base": "main",
+  "devlink": "",
+  "github": true,
+  "devlinkToken": false,
+  "keyring": true,
+  "official": false
+ },
+ "_ls": {
+  "bd95debapps": [
+   {
+    "id": "gimp",
+    "name": "GIMP",
+    "icon": "/usr/share/icons/hicolor/48x48/apps/gimp.png",
+    "mime": "image/png;image/jpeg;image/gif;image/x-xcf;",
+    "wmclass": "gimp",
+    "categories": "Graphics;",
+    "menu": true
+   },
+   {
+    "id": "zoom",
+    "name": "Zoom",
+    "icon": "/usr/share/pixmaps/Zoom.png",
+    "mime": "x-scheme-handler/zoommtg;x-scheme-handler/zoomus;x-scheme-handler/tel;",
+    "wmclass": "zoom",
+    "categories": "Network;",
+    "menu": true
+   },
+   {
+    "id": "libreoffice-writer",
+    "name": "LibreOffice Writer",
+    "icon": "libreoffice-writer",
+    "mime": "application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document;text/plain;",
+    "wmclass": "libreoffice-writer",
+    "categories": "Office;",
+    "menu": true
+   },
+   {
+    "id": "starport-ge",
+    "name": "Starport GE",
+    "icon": "/usr/share/pixmaps/starport-ge.png",
+    "mime": "",
+    "wmclass": "starport.exe",
+    "categories": "Game;",
+    "menu": true
+   }
+  ],
+  "bd95defapps:uAnnA1b2": {
+   "PNG": "viewer",
+   "MD": "code",
+   "DOC": "lx:deb-libreoffice-writer"
+  },
+  "bd95links:uAnnA1b2": {},
+  "bd95rapps": {
+   "tide": {
+    "id": "tide",
+    "icon": "🌊",
+    "name": "Tide Tables",
+    "version": "1.2.0",
+    "permissions": [
+     "network",
+     "location"
+    ]
+   },
+   "beats": {
+    "id": "beats",
+    "icon": "🥁",
+    "name": "Beat Box",
+    "version": "0.9",
+    "permissions": []
+   }
+  },
+  "bd95debauto": true,
+  "bd95blzkeep": true,
+  "bd95blzspeed": {
+   "tps": 7.4
+  },
+  "bd95devtools": false,
+  "bd95perm:uAnnA1b2": {
+   "Tide Tables|location": "allow",
+   "Beat Box|microphone": "deny"
+  },
+  "bd95permlog:uAnnA1b2": [
+   {
+    "at": 1794646800000,
+    "app": "Tide Tables",
+    "perm": "location",
+    "ok": true
+   },
+   {
+    "at": 1794643200000,
+    "app": "Beat Box",
+    "perm": "microphone",
+    "ok": false
+   }
+  ]
+ },
+ "debian/check": {
+  "ok": true,
+  "persist": "mounted",
+  "persist_fs": "ext4",
+  "persist_kind": "partition",
+  "tmpfile_persist": "ok",
+  "userns": "ok",
+  "max_user_namespaces": "15000 (expected 200000)",
+  "debian": "ok"
+ },
+ "storage": {
+  "ok": true,
+  "measuring": false,
+  "result": {
+   "time": 1794649200,
+   "disk": {
+    "used": 53687091200,
+    "total": 255550554112,
+    "free": 201863462912
+   },
+   "items": {
+    "downloads": 2576980377,
+    "flatpak": 7301444403,
+    "steam": 19542101196,
+    "debian": 3435973836,
+    "games": 322122547,
+    "ai": 2040109465,
+    "updates": 10307921510,
+    "rest": 1181116006
+   },
+   "accounts": [
+    {
+     "id": "uAnnA1b2",
+     "files": 4402341478,
+     "trash": 214748364,
+     "downloads": 2576980377
+    },
+    {
+     "id": "uBobB2c3",
+     "files": 1395864371,
+     "trash": 0,
+     "downloads": 107374182
+    }
+   ]
+  }
+ },
+ "keepfiles": {
+  "ok": true,
+  "possible": false,
+  "pending": false,
+  "reason": "this computer already keeps your files on its disk"
+ },
+ "camera": {
+  "ok": true,
+  "on": true,
+  "devices": 1
+ },
+ "keyring/list": {
+  "ok": true,
+  "signedIn": true,
+  "keyring": true,
+  "items": [
+   {
+    "id": "k1",
+    "app": "Visual Studio Code",
+    "label": "vscode github.auth",
+    "kind": "secret"
+   },
+   {
+    "id": "k2",
+    "kind": "flatpak",
+    "app": "org.signal.Signal",
+    "label": "Signal database key"
+   },
+   {
+    "id": "k3",
+    "schema": "chrome_libsecret_os_crypt_password_v2",
+    "label": "Chromium Safe Storage"
+   }
+  ]
+ },
+ "firewall": {
+  "ok": true,
+  "on": true,
+  "blocked": 12,
+  "remote": false
+ },
+ "vault": {
+  "ok": true,
+  "state": "on",
+  "moved": {
+   "debian": true,
+   "flatpak": true,
+   "downloads": true
+  },
+  "data": {
+   "accts": {
+    "uAnnA1b2": 1
+   }
+  }
+ },
+ "secureboot/status": {
+  "ok": true,
+  "efi": true,
+  "on": true,
+  "enrolled": true,
+  "pending": false,
+  "lockdown": "none [integrity] confidentiality",
+  "unverified": ""
+ },
+ "devlink": {
+  "ok": true,
+  "available": true,
+  "on": false,
+  "persistent": true,
+  "hasToken": false,
+  "allowed": true,
+  "home": false,
+  "repo": ""
+ },
+ "sc/status": {
+  "ok": true,
+  "pcscd": true,
+  "readers": [
+   {
+    "name": "Identiv uTrust 2700 R",
+    "card": false
+   }
+  ]
+ },
+ "sc/dod/list": {
+  "ok": true,
+  "certs": []
+ },
+ "health": {
+  "ok": true,
+  "now": 1794649260,
+  "uptime": 3400,
+  "events": [
+   {
+    "t": 1794645960,
+    "k": "ready",
+    "m": "the desktop was ready 21.4 s after start-up"
+   },
+   {
+    "t": 1794645930,
+    "k": "start",
+    "m": "started (slot a, release 1.6.2)"
+   },
+   {
+    "t": 1794559260,
+    "k": "memory",
+    "m": "memory ran out: Oracle tab closed (1.2 GB)"
+   },
+   {
+    "t": 1794559200,
+    "k": "signin",
+    "m": "a wrong password for Ann"
+   },
+   {
+    "t": 1794476460,
+    "k": "update",
+    "m": "1.6.2 installed in slot a"
+   },
+   {
+    "t": 1794472860,
+    "k": "start",
+    "m": "started (slot b, release 1.6.1)"
+   },
+   {
+    "t": 1794469260,
+    "k": "firewall",
+    "m": "the firewall is on"
+   }
+  ]
+ },
+ "memory/settings": {
+  "ok": true,
+  "total": 16473538560,
+  "available": 9663676416,
+  "compressed": {
+   "on": true,
+   "size": 8589934592,
+   "stored": 1288490188,
+   "used": 402653184
+  },
+  "zram": "auto",
+  "persistent": true,
+  "closeApps": false,
+  "videoLog": false
+ },
+ "accounts/users": {
+  "ok": true,
+  "on": true,
+  "users": [
+   {
+    "id": "uAnnA1b2"
+   },
+   {
+    "id": "uBobB2c3"
+   }
+  ]
+ },
+ "game/status": {
+  "ok": true,
+  "enabled": true,
+  "on": false,
+  "throttled": false,
+  "games": []
+ },
+ "power/status": {
+  "ok": true,
+  "ac": false,
+  "battery": {
+   "name": "BAT0",
+   "capacity": 81,
+   "status": "Discharging",
+   "energy_now": 40500000,
+   "energy_full": 50000000,
+   "energy_full_design": 57000000,
+   "power_now": 9000000,
+   "cycle_count": 212
+  },
+  "set": {
+   "mode_bat": "balanced",
+   "mode_ac": "performance",
+   "cpu": "std",
+   "saver_now": false,
+   "saver_at": 20,
+   "screen_bat": 5,
+   "screen_ac": 10,
+   "sleep_bat": 15,
+   "sleep_ac": 0,
+   "lid_bat": "sleep",
+   "lid_ac": "sleep",
+   "button": "ask",
+   "care": 80
+  },
+  "can": {
+   "profile": true,
+   "epp": true,
+   "cpu": {
+    "tunable": false,
+    "driver": "intel_pstate"
+   },
+   "lid": true,
+   "care": true,
+   "wifiSave": true
+  },
+  "now": {
+   "saver": false,
+   "profile": "balanced",
+   "epp": "balance_performance",
+   "care": 80
+  }
+ },
+ "desktop/keys": {
+  "ok": true,
+  "lib": true,
+  "bad": false,
+  "req": false,
+  "keys": []
+ },
+ "fp/status": {
+  "ok": true,
+  "helper": true,
+  "readers": [
+   {
+    "name": "Goodix fingerprint reader (27c6:538d)",
+    "usb": "27c6:538d"
+   }
+  ],
+  "unsupported": [],
+  "disk": true,
+  "open": true,
+  "ready": true,
+  "why": "",
+  "fingers": [
+   "right-index",
+   "left-index"
+  ]
  }
 }

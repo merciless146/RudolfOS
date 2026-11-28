@@ -31,6 +31,59 @@ def session():
 def sget(data, k):
     try: return json.loads(data[k]) if k in data else None
     except ValueError: return None
+# (1.6.3 Part 8, item 4, deskicons163_t.js) the accounts' homes on the disk, as rudolfd's home/* keeps them (rudolfd-home.inc), in
+# DIR/dh/ACCOUNT: the folder, its tree with each file's version, reading, writing, folders, deleting, renaming and copying; the key
+# is not checked (the test's), nothing is encrypted
+def disk_home(h, m, w, q, b):
+    import urllib.parse, shutil
+    a = urllib.parse.parse_qs(q); acct = re.sub(r'[^A-Za-z0-9_-]', '', (a.get('acct') or [''])[0]); root = os.path.join(D, 'dh', acct)
+    def at(k):
+        rel = (a.get(k) or [''])[0]; f = os.path.normpath(os.path.join(root, rel))
+        return f if acct and rel and (f + os.sep).startswith(root + os.sep) and f != root else None
+    ver = lambda f: '%d-%d' % (os.stat(f).st_mtime_ns, os.path.getsize(f))
+    if w == 'home': return h.j({'ok': True, 'supported': True})
+    if not acct: return h.err(400, 'no account')
+    if w == 'home/unlock' and m == 'POST':
+        made = not os.path.isdir(root); os.makedirs(root, exist_ok=True); return h.j({'ok': True, 'message': 'made' if made else 'opened'})
+    if w in ('home/lock', 'home/forget', 'home/restore') and m == 'POST': return h.j({'ok': True, 'message': w})
+    if w == 'home/recovered': return h.j({'ok': True, 'items': []})
+    if w == 'home/tree':
+        items = []
+        for d, ds, fs in os.walk(root):
+            for n in ds: f = os.path.join(d, n); items.append({'p': os.path.relpath(f, root), 'd': 1})
+            for n in fs: f = os.path.join(d, n); items.append({'p': os.path.relpath(f, root), 's': os.path.getsize(f), 'v': ver(f)})
+        return h.j({'ok': True, 'items': items})
+    if w == 'home/read':
+        f = at('path')
+        if not f or not os.path.isfile(f): return h.err(404, 'no such file')
+        return h.send(200, open(f, 'rb').read(), 'application/octet-stream')
+    if w == 'home/write' and m == 'POST':
+        f = at('path')
+        if not f: return h.err(400, 'bad path')
+        os.makedirs(os.path.dirname(f), exist_ok=True); open(f + '.t', 'wb').write(b or b''); os.replace(f + '.t', f); return h.j({'ok': True, 'v': ver(f)})
+    if w == 'home/append' and m == 'POST':
+        f = at('path')
+        if not f: return h.err(400, 'bad path')
+        os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'ab').write(b or b''); return h.j({'ok': True, 'v': ver(f)})
+    if w == 'home/mkdir' and m == 'POST':
+        f = at('path')
+        if not f: return h.err(400, 'bad path')
+        os.makedirs(f, exist_ok=True); return h.j({'ok': True})
+    if w == 'home/delete' and m == 'POST':
+        f = at('path')
+        if f and os.path.isdir(f): shutil.rmtree(f)
+        elif f and os.path.exists(f): os.unlink(f)
+        return h.j({'ok': True, 'message': 'deleted'})
+    if w in ('home/rename', 'home/copy') and m == 'POST':
+        f, t = at('from'), at('to')
+        if not f or not t or not os.path.exists(f): return h.err(404, 'no such file')
+        os.makedirs(os.path.dirname(t), exist_ok=True)
+        if w == 'home/rename': os.replace(f, t)
+        elif os.path.isdir(f): shutil.copytree(f, t, dirs_exist_ok=True)
+        else: shutil.copyfile(f, t)
+        return h.j({'ok': True, 'v': ver(t) if os.path.isfile(t) else ''})
+    if w in ('home/list', 'home/hash', 'home/link', 'home/adopt'): return h.j({'ok': True, 'items': []})
+    return False
 class H(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.0'
     def log_message(self, *a): pass
@@ -77,6 +130,9 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send(404, 'not found', 'text/plain')
     def api(self, m, w, q, b):
         L = ls(); data = L['data']; s = session()
+        if (w == 'home' or w.startswith('home/')) and rd('diskhome') is not None:   # (1.6.3 Part 8, item 4: DIR/diskhome: the accounts' homes on the disk)
+            r = disk_home(self, m, w, q, b)
+            if r is not False: return r
         if w in ('events/wait', 'events') and rd('wm-native') is not None and 'shell=1' not in q:   # (1.6.0: rudolfd's on the native desktop: the shell's only)
             time.sleep(2); return self.j({'ok': True, 'events': '', 'native': True})
         if w in ('events/wait', 'events') and 'shell=1' in q and rd('std-on') is not None:   # (Standard's case: the native shell, left running from the case before, is not this machine's desktop now and takes none of its events)
@@ -98,7 +154,7 @@ class H(http.server.BaseHTTPRequestHandler):
                     for k in o.get('del') or []: d.pop(k, None)
                     d.update({k: v for k, v in (o.get('set') or {}).items() if isinstance(v, str)}); o = {'gen': g, 'data': d}
                 o['gen'] = g
-                p = os.path.join(D, 'ls.json'); open(p + '.t', 'w').write(json.dumps(o)); os.replace(p + '.t', p)
+                p = os.path.join(D, 'ls.json'); open(p + '.rd.t', 'w').write(json.dumps(o)); os.replace(p + '.rd.t', p)   # (a name of its own: the test's same_state.js writes ls.json too)
                 return self.j({'ok': True, 'message': 'saved', 'gen': g})
             if q.startswith('key='):   # (one key of the copy, as rudolfd's api_lsync_get)
                 import urllib.parse; v = (L.get('data') or {}).get(urllib.parse.unquote(q[4:]))
@@ -108,7 +164,12 @@ class H(http.server.BaseHTTPRequestHandler):
         # same for the page's Task Manager and the native one); the actions taken answered as rudolfd answers them (and noted in DIR/calls)
         if rd('tm') is not None:
             T = json.loads(rd('tm'))
-            if w in T and (m == 'GET' or w in ('apps/running',)): return self.j(T[w])
+            if w == 'storage/measure' and m == 'POST' and 'storage' in T: return self.j(T['storage'])   # (Storage and backup's Measure again: measured at once)
+            # (Settings › Apps, settings_t.js Ap-checklist: Blitzen's changes answered ok, each body kept in DIR/body-NAME)
+            if m == 'POST' and (w in ('ai/unload', 'ai/remove', 'ai/know/forget', 'ai/dev/token') or (w == 'ai/know/notes' and 'set=1' in q) or (w == 'ai/dev/settings' and 'repo=' in q) or (w == 'ai/know/learn' and 'on=' in q)):
+                open(os.path.join(D, 'body-' + w.replace('/', '_')), 'wb').write(b)
+                return self.j({'ok': True, 'learn': 'on=1' in q} if w == 'ai/know/learn' else {'ok': True})
+            if w in T and w not in ('bt', 'remote') and not (w == 'job' and rd('wifijob')) and (m == 'GET' or w in ('apps/running', 'wifi/scan', 'print/jobs', 'debian/status', 'debian/apps', 'ai/status', 'ai/know/learn', 'ai/know/notes', 'ai/dev/settings', 'debian/check')): return self.j(T[w])
             if w == 'proc/end' and m == 'POST': return self.j({'ok': True, 'message': 'proc', 'ended': 3, 'kept': 0} if 'tree=1' in q else {'ok': True, 'message': 'proc'})
             if w in ('service/restart', 'apps/end', 'apps/kill', 'shell/switch') and m == 'POST': return self.j({'ok': True, 'message': w})
             if w == 'memory/dropcache' and m == 'POST': return self.j({'ok': True, 'freed': 104857600})
@@ -116,6 +177,59 @@ class H(http.server.BaseHTTPRequestHandler):
             # (Settings › Bring in files, settings_t.js U14-U15: rudolfd's bring/* answered ok; the account's files from DIR/home, a Range read as
             # rudolfd's api_home_read answers it, home/delete removing one)
             if w.startswith('bring/') and m == 'POST': return self.j({'ok': True, 'message': w})
+            # (Settings › Volume Controls, settings_t.js V-checklist: the sound card, the microphone, the echo canceller, as rudolfd answers them)
+            if w in ('audio', 'audio/mic') and m == 'POST': return self.j({'ok': True, 'message': 'sound card set' if w == 'audio' else 'microphone chosen'})
+            if w == 'sound/echo' and m == 'POST': return self.j({'ok': True, 'on': 'on=1' in q, 'active': 'on=1' in q})
+            # (Settings › Network, settings_t.js N-checklist: rudolfd's wifi/*, net/static, net/dhcp, proxy, net/metered, net/hotspot and vpn/* answered as rudolfd does,
+            # each body kept in DIR/body-NAME; a Wi-Fi connection's job finished at once)
+            if m == 'POST' and 'net' in T and (w.startswith('wifi/') or w.startswith('vpn/') or w in ('net/static', 'net/dhcp', 'proxy', 'net/metered', 'net/hotspot')):
+                open(os.path.join(D, 'body-' + w.replace('/', '_')), 'wb').write(b)
+                if w == 'wifi/connect': open(os.path.join(D, 'wifijob'), 'w').write(b.decode().split('\n')[0])
+                if w.startswith('vpn/') and w != 'vpn/on' and w != 'vpn/off':
+                    o = json.loads(b or b'{}'); k = KEYS.get('Ann')
+                    if not k or o.get('n') != 'Ann' or o.get('p') != k['pw']: return self.err(403, 'Wrong password.')
+                return self.j({'ok': True, 'message': {'wifi/forget': 'Forgotten.', 'net/static': 'Manual address set.', 'net/dhcp': 'Automatic address.', 'proxy': 'Proxy saved.', 'net/hotspot': 'Sharing.'}.get(w, 'Done.')})
+            if w == 'job' and m == 'GET' and rd('wifijob'):
+                n = rd('wifijob').decode(); os.unlink(os.path.join(D, 'wifijob')); return self.j({'ok': True, 'running': False, 'name': 'wifi', 'status': 0, 'log': 'Connected to ' + n})
+            # (Settings › Oracle, settings_t.js O-checklist: rudolfd's shell?on= and shell/switch)
+            if m == 'POST' and w in ('shell', 'shell/switch') and 'net' in T and not rd('engine'): return self.j({'ok': True, 'on': 'on=1' in q, 'message': 'saved'})
+            # (Settings › Mobile network, settings_t.js M-checklist: rudolfd's mobile/settings, mobile/pin, mobile/puk as rudolfd answers them; the PIN's body kept in DIR/mobpin)
+            if w in ('mobile/settings', 'mobile/pin', 'mobile/puk') and m == 'POST' and 'mobile/settings' in T:
+                if w == 'mobile/settings': return self.j({'ok': True, 'message': 'saved'})
+                open(os.path.join(D, 'mobpin'), 'wb').write(b); o = json.loads(b or b'{}'); k = KEYS.get('Ann')
+                if not k or o.get('n') != 'Ann' or o.get('p') != k['pw']: return self.err(403, 'Wrong password.')
+                return self.j({'ok': True, 'message': 'PIN accepted: the SIM is unlocked.'}) if o.get('pin') == '1234' else self.err(409, 'Wrong PIN. 1 tries left before the SIM asks for its PUK.')
+            # (Settings › Remote access, settings_t.js R-checklist: rudolfd's remote, remote?on=, remote/end, remote/accounts (kept in DIR/remote-accounts) and health)
+            if (w == 'remote' or w.startswith('remote/')) and 'remote' in T:
+                rp = os.path.join(D, 'remote.json'); S = json.loads(rd('remote.json') or json.dumps(T['remote']))
+                if m == 'GET': return self.j(S)
+                if w == 'remote/accounts': open(os.path.join(D, 'remote-accounts'), 'wb').write(b); return self.j({'ok': True, 'message': 'stored'})
+                if w == 'remote/end': S['session'] = None; open(rp, 'w').write(json.dumps(S)); return self.j({'ok': True, 'message': 'ending'})
+                if w == 'remote':
+                    S['on'] = 'on=1' in q; S['running'] = S['on']; open(rp, 'w').write(json.dumps(S)); return self.j({'ok': True, 'message': 'ok'})
+            if w == 'health' and m == 'POST' and 'remote' in T: open(os.path.join(D, 'health'), 'ab').write(b + b'\n'); return self.j({'ok': True})
+            # (Settings › Bluetooth, settings_t.js B-checklist: rudolfd's bt/* as rudolf-devices answers them, the status kept in DIR/bt.json from settings_rd.json's)
+            if w.startswith('bt') and 'bt' in T:
+                bp = os.path.join(D, 'bt.json'); S = json.loads(rd('bt.json') or json.dumps(T['bt']))
+                def bsave(): open(bp, 'w').write(json.dumps(S))
+                import urllib.parse; Q = dict(urllib.parse.parse_qsl(q)); dv = next((x for x in S['devices'] if x['mac'] == Q.get('mac')), None)
+                if w == 'bt': return self.j(S)
+                if w == 'bt/ask': return self.j({'ok': True, 'ask': json.loads(rd('btask')) if rd('btask') else None})
+                if m != 'POST': return self.err(404, 'unknown Bluetooth request')
+                if w == 'bt/answer':
+                    try: os.unlink(os.path.join(D, 'btask'))
+                    except OSError: pass
+                    return self.j({'ok': True})
+                if w == 'bt/power': S['powered'] = Q.get('on') == '1'; bsave(); return self.j(S)
+                if w == 'bt/visible': S['visible'] = True; bsave(); return self.j(S)
+                if w == 'bt/scan': time.sleep(.5); bsave(); return self.j(S)
+                if w in ('bt/pair', 'bt/connect', 'bt/disconnect', 'bt/remove'):
+                    if not dv: return self.j({'ok': False, 'message': '', 'error': 'it did not work', 'status': S}, 409)
+                    if w == 'bt/pair': dv['paired'] = dv['connected'] = True
+                    elif w == 'bt/connect': dv['connected'] = True
+                    elif w == 'bt/disconnect': dv['connected'] = False
+                    else: S['devices'].remove(dv)
+                    bsave(); return self.j({'ok': True, 'message': '', 'error': '', 'status': S})
             if w in ('home/read', 'home/delete'):
                 import urllib.parse; rel = urllib.parse.parse_qs(q).get('path', [''])[0]; f = os.path.normpath(os.path.join(D, 'home', rel))
                 if not f.startswith(os.path.join(D, 'home') + os.sep) or not os.path.isfile(f): return self.err(404, 'no such file')

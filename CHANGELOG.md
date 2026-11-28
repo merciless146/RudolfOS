@@ -4,10 +4,190 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 "What's new" and the notification after an update show. The newest version comes first.
 
 ## 1.6.3 (in progress)
+
+- **PipeWire and WirePlumber, beside PulseAudio** (Part 9, begun): the camera and the microphone's capture need
+  PipeWire under WebKitGTK 2.52, so it now starts with the session beside PulseAudio, which keeps the sound cards
+  (WirePlumber's ALSA monitor is off). No `pipewire-pulse`; nothing listens.
+- Fixed: **the box a Windows program that ended at once is shown in** no longer shows Wine's Bluetooth and USB driver
+  setup (`winebth`, `wineusb`, and the `scmdatabase_autostart_services` line after them) — a failure on every launch that
+  harms nothing — but the first real error in the log, then the last lines; a real error is any of Wine's error lines
+  (`err:`, `err:winediag:`, its Direct3D ones), its own `wine: ` words of a failure (an unhandled exception, a file it
+  cannot find), and Direct3D's remaining lines, where a game's renderer gives up; a log of nothing else says so (the
+  owner's Asus desktop, Starport: GE and Dead Frontier, 2026-11-28).
+- New: **when a Windows program ends at once, what it runs with is read and shown** (every Windows program, from 1.6.3
+  on): Wine's version, its 64- and 32-bit GL and Vulkan packages and which of them is not installed cleanly, the OpenGL
+  renderer, Vulkan's device, `/dev/dri`, the room left, and this account's newest logs — kept beside the program's log as
+  `…/ID.diag.txt`. The box is shown before them and they fill it in (a second request of their own, `…-diag`, carrying
+  only the readings and the box it fills), so it   never waits for `glxinfo` or `vulkaninfo`; the newest logs are this
+  account's only. They always come: a check that cannot start, or that prints nothing, is said in the box in its own words
+  (and in `…/ID.diag.txt`) rather than leaving the box without them — two of the six test runs in #762's CI had written no
+  readings request at all and nothing said so. A game that ends at once is nearly always one of these; before, nothing said
+  which.
 Summary: In progress.
 - New: Oracle's safety and your data (about:safety), in Oracle's bookmarks as "Safety": what Oracle sends (nothing), blocks,
   keeps and for whom, private and Tor windows, updates, why extensions never run as part of the desktop, Guest, and what
   Oracle cannot do for you. A link to one of its entries scrolls to it and highlights it.
+- **Archive Manager, a ZIP anywhere** (Part 10, begun): the Archive Manager opens and unpacks a ZIP kept anywhere your account
+  may read — another folder in your home, a USB drive, `/tmp` — not only one in Downloads. A listing is the same answer
+  wherever the ZIP is; Extract here unpacks it into a new folder beside it, named after it (`game`, `game (2)`), with the ZIP's
+  own folders and names, and the antivirus checks every file there by its own path, quarantining or blocking a bad one as it
+  does in Downloads. Nothing is moved into Downloads, so an extraction from a path leaves your downloads as they are. That
+  check only ever touches the folder the extraction made: no other file may be read, quarantined or deleted by path, and a
+  hidden folder (where each account's unencrypted downloads and the quarantine are kept) is never one a path may name.
+- Security: an account's folder of large downloads is the signed-in account's own. Since 1.5.5 a request named an account
+  and a file in it and was answered for any account whose name was of the right shape, so a window of the desktop could
+  list, read, unpack and write in another account's downloads (they are not under a key; they belong to the desktop's
+  user). The account is now checked against the one signed in, the guest's and shared stores stay open to nobody's own,
+  and nothing is refused with nobody signed in (the sign-in screen's own housekeeping, and the checks).
+- Developers: `docs/gap-analysis-1.6.3.md` ranks what Rudolf OS still lacks beside other operating systems — the
+  hardware it does not reach, the system software only this project can add, and the files it cannot yet manage — each
+  gap with the first pull request it needs.
+- Changed: the release key's replacement (plan 1.6.3 Part 0): `iso/systools/keyswitch.py` says where the replacement
+  stands, checks the key list the tools and recovery.efi read (run by `deadcheck.py` before every pull request, and by
+  CI for every change of `iso/systools/**`), and makes the switch itself when the owner says the moment has come; the
+  gate names no key, so a later rotation passes it unchanged. Nothing is switched yet: the new key still waits behind
+  the old one, and docs/secure-boot.md now says what the switch's day is.
+- Developers: `docs/plan-1.6.4.md` is the plan for 1.6.4: the account's own folders, a system extension installed from a
+  file, device firmware seen but not touched, installing beside Windows, the Archive Manager's items 2 to 8, File
+  Explorer as a native program (gaps 1, 2, 4, 6, 7 and 8 of `docs/gap-analysis-1.6.3.md`; gaps 3, 5 and 9 are 2.0's),
+  and the last pieces of the fingerprint readers, moved from 1.6.3.
+- New: on the native desktop, Settings is the native Settings app: Privacy, Security, System health and Users join the
+  pages built before it, so every page of Settings is native there (Chromium mode and Lite keep the web Settings, as the
+  owner's rule says). The Users page's security keys and fingerprints are added, removed and required through the page's own
+  dialogs.
+- **WordPro, native** (Part 1, begun): its window, its menu bar (the page's eight menus with the page's items and
+  shortcuts, the ones the editor can already do acting and the rest drawn unavailable), its toolbar (the page's styles
+  and fonts read from the page at build time, bold and italic and underline, the colours, the alignments, the lists, the
+  spacing, undo and Find) and its editing page are now a program of its own, `rudolf-wordpro`, so WordPro is no longer
+  only a web app. Its documents are the page's own `.DOC` files: Open, Save and Save As write and read that HTML, so a
+  file written natively opens unchanged in the web WordPro, and back.- **SpreadsheetPro, native** (Part 1, begun): its window, its toolbar (the fonts and sizes read from the page at build
+  time, bold, italic, underline, strikethrough, the two colours, the three alignments, undo and redo), its name box
+  and formula bar, its grid with values and formulas, its sheet tab and its status line are now a program of its own,
+  `rudolf-sheetpro`, so SpreadsheetPro is no longer only a web app.
+- **PresentPro, native** (Part 1, begun): its window, its toolbar (the page's layouts, its themes, fonts and sizes read
+  from the page at build time, bold, italic, underline, strikethrough, the colour, the three alignments, bullets and
+  numbering, undo and redo), its list of slides, its stage with the page's eight layouts and its notes are now a program
+  of its own, `rudolf-presentpro`, so PresentPro is no longer only a web app.
+- Fixed: the Command Prompt and the Linux terminal are one Terminal again, and the way between them cannot be lost. A
+  window kept the answer it was born with: at sign-in the encrypted folder may not be open yet, its one check of Debian
+  failed then, and from that the tab bar's ＋ (Ctrl+Shift+T) gave another Command Prompt tab for the window's whole life —
+  nothing said, and no way to the Linux terminal — while on a Rudolf OS without Debian there was nothing to choose at all.
+  The answer is now asked whenever the ＋ opens its menu (a failed status call asked again once), and without Debian the
+  menu offers "Set up Linux (Debian)…" and opens that page. The Terminal is also one window: Ctrl+Alt+T, the Start menu's
+  Terminal, the taskbar, prompt() (a .BAT, a Lua program, rpk) and the desktop's Command Prompt come to the Terminal that
+  is open and add their tab there, instead of opening a second one whose tabs are somewhere else.
+- New: a fingerprint answers the native apps' administrator prompts too, as it answers the page's: the account signed in
+  puts a finger on the reader instead of typing its password (the password always still works), the one-time answer goes
+  where the password goes, and the reader is given up when the prompt closes.- Better: addwebkit.sh names GStreamer's pipewire plug-in in its copy list, for the camera's PipeWire capture, and says so
+  out loud when libgstpipewire.so is not on the build host: the loop used to skip a missing plug-in without a word, which
+  is how the camera went a release without a capture source; it now names every plug-in it cannot find.
+- Better: addwebkit.sh also copies the interleave plug-in: AudioSourceProviderGStreamer needs its `deinterleave` for a
+  microphone capture, and without it a capture's WebAudio path ends "not-linked" (findings N35).
+- Better: addwebkit.sh also copies the `transcode` plug-in, whose `uritranscodebin` is what MediaRecorder builds its
+  pipeline with: without it `rec.start()` throws and the Recorder's button stays dead, in the Voice Recorder and in the
+  Camera's video too (findings N35). The build now stops instead of warning when it or the interleave plug-in is missing:
+  a host without their packages would ship a silent microphone and a Recorder that never starts.
+- Better: the self-test has a capture line: it fails when the image lacks the interleave or transcode plug-in (the
+  microphone's level meters and the Recorder), and, with PipeWire in the image, when the pipewire plug-in or the daemon
+  is missing, naming which: then the camera cannot capture (findings N35).
+- Fixed: switching the camera off in Settings still works with the new PipeWire: WirePlumber's camera monitor keeps the
+device open, so the switch stops it before unloading the camera's driver and starts it again when the camera comes
+  back (before, the driver could not be unloaded and the switch answered "the camera is in use").
+- Better: the Lite engine check now installs PipeWire and GStreamer's pipewire plug-in and holds the layer it builds to
+  the three capture plug-ins, so a build without a camera path is refused here instead of shipping.
+- Better: a base layer is checked as it is packed, not as its build tree was: the daemon, WirePlumber, the camera's v4l2
+  plug-in and the setting that keeps WirePlumber off the sound cards must be in the layer itself, and pipewire-pulse must
+  not, in the ARM64 build and in a release's layer alike (`systools/layercheck.sh`).
+- Fixed: Voice Recorder's Record now says what went wrong (the error's name and message, in a notification) instead of
+  playing the click sound and staying silent, with no clock and no recording; on the Native desktop the start block could
+  throw where nothing caught it. It also cleans up the microphone if it fails, so Record can be tried again (checklist V1).
+- Fixed: the Camera's "Video saved" notification opens the video it just saved, as the photo's notification opens the
+  photo (checklist V3).
+- Better: naming a new text document or folder on the desktop says "Name your new file" (or folder) and Create, not
+  Rename; a name typed without .TXT gets it, so the file opens in Notepad (FreeBuff's test). The same on the native desktop.
+- Developers: `cd desktop && python3 build19.py` writes the page where the disc keeps it (iso/www/index.html), with no
+  edit first; iso/BUILD.TXT brought up to date; docs/README.md says what is in docs/ (FreeBuff's developer test).
+- Fixed: shutting down, restarting and signing out ask about unsaved work first (Keep open stops them); before, open
+  windows were closed without asking. ⏻ Power in the ☰ menu gives a choice in the browser edition, and the Shut down
+  dialog has Sign out (FreeBuff's test).
+- Developers: the repository's rules are in AGENTS.md, for any coding agent (CLAUDE.md imports it), and the custom
+  builds guide says what to install first (Python's cryptography package) (FreeBuff's developer test).
+- Fixed: Paint's Save opens the same Save dialog as Notepad, in your Pictures folder, with Cancel; before, it saved
+  to C:\ itself (FreeBuff's test).
+- Better: the Command Prompt's HELP explains the commands in groups with examples; HELP ALL lists every one, HELP DIR
+  (or any name) explains one. CD \ now goes to the top of C:, and EDIT of a new file opens it in Notepad (FreeBuff's test).
+- Fixed: the setup wizard now speaks the language you choose on its first page, every step (from FreeBuff's user test);
+  a red error in it goes away once you correct the mistake.
+- New: Mute in the notification centre (🔔 on the taskbar): while it is on, no notification pops up or makes a sound, errors
+  included; they are still kept in the centre. Do not disturb stays as it was. The same on the native desktop.
+- New (native desktop, not switched on yet): the native Settings has Notifications, Devices (drives, USB devices, Thunderbolt, keyboards,
+  printers, the print queue, scanners) and Apps (default apps, links, installed apps, Linux and Wine, Blitzen, developer tools, calls to
+  phones), each as the web one shows it and saving what it saves.
+- New (native desktop, not switched on yet): the native Settings has Storage and backup (the home folder, Downloads kept on the disk,
+  what fills the disk, the Trash, backups, Make a Rudolf OS USB stick), as the web one shows it.
+- New (native desktop, not switched on yet): the native Settings has Network Settings (Wi-Fi, the hardware, a manual address, the
+  proxy, metered connections, cellular modems, sharing the connection, VPNs), Mobile network (the SIM's PIN, the operator's
+  settings, this month's data, roaming), Bluetooth, Oracle and Remote access, each as the web Settings has it, with the
+  administrator's password where the web Settings asks for it (plan 1.6.3 Part 3).
+- New (native desktop, not switched on yet): the native Settings has Display Properties, every section as the web
+  Settings has it, from the backgrounds and your own picture to the lock screen, the screen saver, the resolution and the
+  graphics card (plan 1.6.3 Part 3).
+- Changed: the plan (docs/plan-1.6.3.md Part 7, step 2): measured that a Chromium policy blocking extensions also stops the
+  desktop's own Ruffle extension (Chromium does not start); the ways to keep every other extension out are set out for the owner.
+- Fixed: on Native, the desktop's icons show a change within a second (an icon removed or put back, a file or folder made,
+  renamed or deleted, the icon size), even while the computer is busy; with your files on the disk, a window no longer takes
+  away the icons another window made.
+- Changed: Make a Rudolf OS USB stick is in Settings › Storage and backup's Backup part (Update and recovery links to it):
+  it says in plain words what each choice puts on the stick, refuses a stick too small for the chosen image before
+  anything is written, shows the step and the time left, and at the end what was checked and that the stick can be removed.
+- New: Oracle has its own password manager. After you sign in to a site, Oracle's bar asks "Save your password for
+  example.com?"; on that site's sign-in form "🔑 Fill" fills it, only after your click, only on that exact site and never in
+  a frame of another one or on an http: page; "Use a strong password" for new accounts. The passwords are kept in your
+  account's keyring and locked when you sign out; Guest, private and Tor windows never keep any. ☰ › Passwords shows them
+  (Show and Copy after your password), changes and removes them. The same on Chromium, Native and Lite (plan 1.6.3 Part 7).
+- Fixed: on Native, opening, minimizing and restoring a window draw it filling out and clearing as in Chromium mode; before, a
+  window appeared or vanished whole at once with the light drawn around it.
+- New: each of Oracle's tabs says in its tooltip how much memory it uses (its process's, as Task Manager counts it, with the
+  frames of other sites it holds said apart; "shares a process with 2 other tabs" when it does; none for a freed tab 💤),
+  measured when the tooltip opens and while it shows; the same on Chromium and Native, and Lite says what WebKit lets it know
+  (plan 1.6.3 Part 4).
+- Changed: the plan (docs/plan-1.6.3.md Part 7), as the owner chose ("Option C"): Oracle's own password manager in its tabs,
+  and extensions only in a Chromium window opened from Oracle, never in the desktop's own Chromium.
+- Fixed: on Native, a right-click menu (the desktop's, the taskbar's, a window's) closes when you click anywhere outside it,
+  press Esc or Tab, or switch windows, as in Chromium mode; it closed only when a row was chosen.
+- Fixed: Paint asks "Save changes to …?" (Save, Don't save, Cancel) before closing its window or starting a new picture
+  when the picture has changed; New starts an untitled picture instead of keeping the old file's name.
+- Fixed: Xbox Cloud Gaming and GeForce NOW (and the Library's games) open from the Start menu in Chromium mode; a click on
+  their rows did nothing. With the Lite desktop they open in Chromium's window, which can play them, and it says so.
+- Changed: the plan (docs/plan-1.6.3.md Part 8): six fixes from the owner's use: Paint asks to save, Native's transitions,
+  Xbox Cloud Gaming and GeForce NOW opening, desktop icons on Native, Make a stick in Backup, Native's menus closing.
+- New: Oracle frees the memory of tabs you have not looked at for 30 minutes (Settings › Oracle › Memory: 15 minutes to
+  2 hours, or Never), and at once when memory runs low: each freed tab keeps its address and scroll (💤) and loads again
+  when chosen; tabs playing sound or holding typed text stay. About 80-95 MB saved a background tab with real websites
+  (plan 1.6.3 Part 4).
+- New: fingerprint readers, the system's side (plan 1.6.3 Part 2, step 1): libfprint in the system, asked only by rudolfd
+  through a root helper of its own (no service, nothing that listens). An account's fingerprints are kept encrypted
+  with its files' key, so a finger is never the first sign-in after a restart, and they are removed with the account;
+  five fingers not recognised, then the password. Settings and the lock screen use it in the next steps.
+- New: Settings › User Settings › Sign-in options › Fingerprints (plan 1.6.3 Part 2, step 2): add a fingerprint (your
+  password, then the reader's scans shown as they come) and remove one; an administrator adds or removes another
+  account's (with the administrator's permission; adding while that account's files are open). A reader Rudolf OS
+  cannot use is named, and so is a missing one.
+- New: a fingerprint unlocks the lock screen and answers administrator prompts, on the Chromium, Lite and native
+  desktops alike (plan 1.6.3 Part 2, step 3). The password always works too. After a restart or signing out the password
+  is asked first, an authenticator app's code is still asked after a finger, and after five fingers not recognised only
+  the password works.
+- Changed: the plan (docs/plan-1.6.3.md Part 7): Chromium's own password manager and extensions do not work in Oracle's tabs,
+  which are Controlled Frames in Oracle's own Chromium too (measured with Chromium 158); the ways on are set out for the
+  owner, and a check notices if a Chromium release changes this.
+- New (native desktop, not switched on yet): the native Settings has Volume Controls (the system volume, each desktop
+  sound's style, switch and volume with its ▶, "Use one style everywhere", App volume, the output, the sound card, the
+  microphone and its test, echo cancelling for calls), Multimedia Settings and Accessibility, as the web Settings has them
+  (plan 1.6.3 Part 3). Native's shell plays a sound Settings tries.
+- Changed: the plan (docs/plan-1.6.3.md Part 6): installing Rudolf OS beside Windows on the same drive, in free space
+  made in Windows, with a start-up menu for both.
+- Changed: the plan (docs/plan-1.6.3.md Part 7): Oracle's extensions (a vetted list, never in the desktop's Chromium or a
+  Tor window), with Chromium's built-in password manager first.
 - Changed: Rudolf OS trusts a second release key, made offline by the owner (IcNJiy4z…cVg=), beside the current one, so the
   signing key can be replaced; Recovery mode's start-up file carries both. Only the first key in the list signs releases
   until the switch (plan 1.6.3 Part 0).
