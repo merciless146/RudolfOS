@@ -2,8 +2,9 @@
 // "Save changes to NAME?" (Save, Don't save, Cancel) before New or closing its window when the picture has changed since it
 // was opened or saved, as WordPro and Notepad do; nothing is asked when nothing changed.
 //   Chromium mode (Playwright): close unchanged (no question), drawn then ✕ (asked; Cancel keeps it; Don't save closes it),
-//     drawn then ✕ › Save (the Save As name, the file written, the window closed), New (asked; Cancel keeps the drawing,
-//     Don't save clears it), a saved picture opened again (unchanged: no question; changed: asked with its name).
+//     drawn then ✕ › Save (the file dialog 1.6.3's #708 gave Paint -- the shared one, in the account's Pictures -- the file
+//     written there, the window closed), New (asked; Cancel keeps the drawing, Don't save clears it), a saved picture opened
+//     again (unchanged: no question; changed: asked with its name).
 //   Native: the same window's frame ✕ unchanged (closed), changed (asked in the page; Cancel keeps the window; Don't save
 //     closes it), New (asked).
 // Run by same_t.sh with SAME_SCRIPT=paintsave163_t.js:
@@ -35,6 +36,7 @@ async function chromiumMode() {
   const answer = b => p.click('.pask .' + {save: 'y', discard: 'n', cancel: 'c'}[b]);
   const inked = () => p.evaluate(() => { const W = wins[wins.length - 1], c = W.el.querySelector('canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i] < 200) return true; return false });
   const nwin = () => p.evaluate(() => wins.length);
+  const PIC = await p.evaluate(() => homePath('PICTURES'));   /* where #708's Save dialog starts */
   // 1. unchanged: closed at once
   await open(); let g = await pw(); let n0 = await nwin(); await p.mouse.click(g.x[0], g.x[1]); await wait(500);
   ok('Chromium mode: 1. Paint unchanged closes without a question', !(await asked()) && (await nwin()) == n0 - 1, {asked: await asked()});
@@ -47,9 +49,16 @@ async function chromiumMode() {
   ok('Chromium mode: 4. ...✕ again › Don\'t save closes it', (await nwin()) == n0 - 1);
   // 3. drawn: Save writes the file and closes
   await open(); await draw(); g = await pw(); n0 = await nwin(); await p.mouse.click(g.x[0], g.x[1]); await wait(500); if (await asked()) { await answer('save'); await wait(500) }
-  const nd = await p.evaluate(() => { const W = wins.find(w => /Save As/.test(w.el.textContent.slice(0, 60))); if (!W) return false; W.body.querySelector('input').value = 'PAINT163.PNG'; W.body.querySelector('button').click(); return true }); await wait(800);
-  const saved = await p.evaluate(() => { const v = node(['C:', 'PAINT163.PNG']); return typeof v == 'string' && v.startsWith('data:image/png') });
-  ok('Chromium mode: 5. drawn, ✕ › Save asks the name, writes the picture and closes the window', nd && saved && (await nwin()) == n0 - 1, {nd, saved, n: await nwin(), n0});
+  // #708 gave Save the file dialog Notepad and WordPro use (filedlg59.js: ".fdlg"), in the account's Pictures; this used to
+  // look for the old "Save As" name box, which nothing opens any more -- and for the file at C:\, where nothing writes it now
+  const fd = await p.evaluate(() => { const o = document.querySelector('.fdlg'); if (!o) return null;
+    return {title: (o.querySelector('.fdt') || {}).textContent || '', dir: (o.querySelector('.fdpath') || {}).value || '',
+            name: (o.querySelector('.fdname') || {}).value || '', ok: (o.querySelector('.fdok') || {}).textContent || ''} });
+  if (fd) { await p.fill('.fdlg .fdname', 'PAINT163.PNG'); await p.click('.fdlg .fdok'); await wait(900) }
+  const saved = await p.evaluate(() => { const v = node(homePath('PICTURES').concat('PAINT163.PNG')); return typeof v == 'string' && v.startsWith('data:image/png') });
+  ok('Chromium mode: 5. drawn, ✕ › Save asks the name (in Pictures), writes the picture and closes the window',
+     !!fd && fd.title == 'Save picture' && /PICTURES$/.test(fd.dir) && fd.ok == 'Save' && saved && (await nwin()) == n0 - 1,
+     {fd, saved, n: await nwin(), n0});
   // 4. New: asked; Cancel keeps the drawing; Don't save clears it
   await open(); await draw(); g = await pw(); await p.mouse.click(g.nw[0], g.nw[1]); await wait(400); const q4 = await asked();
   if (q4) { await answer('cancel'); await wait(300) }
@@ -59,9 +68,9 @@ async function chromiumMode() {
   g = await pw(); n0 = await nwin(); await p.mouse.click(g.x[0], g.x[1]); await wait(500);
   ok('Chromium mode: 8. ...a new picture unchanged closes without a question', !(await asked()) && (await nwin()) == n0 - 1, {asked: await asked()});
   // 5. a saved picture: unchanged, no question; changed, asked with its name
-  await open(['C:', 'PAINT163.PNG']); await wait(600); g = await pw(); n0 = await nwin(); await p.mouse.click(g.x[0], g.x[1]); await wait(500);
+  await open(PIC.concat('PAINT163.PNG')); await wait(600); g = await pw(); n0 = await nwin(); await p.mouse.click(g.x[0], g.x[1]); await wait(500);
   ok('Chromium mode: 9. a saved picture opened and closed unchanged: no question', !(await asked()) && (await nwin()) == n0 - 1, {asked: await asked()});
-  await open(['C:', 'PAINT163.PNG']); await wait(600); await draw(); g = await pw(); await p.mouse.click(g.x[0], g.x[1]); await wait(500); const q5 = await asked();
+  await open(PIC.concat('PAINT163.PNG')); await wait(600); await draw(); g = await pw(); await p.mouse.click(g.x[0], g.x[1]); await wait(500); const q5 = await asked();
   ok('Chromium mode: 10. ...changed: "Save changes to PAINT163.PNG?"', q5 == 'Save changes to PAINT163.PNG?', {q5});
   if (q5) await answer('discard');
   ok('Chromium mode: no errors', !errs.length, errs);

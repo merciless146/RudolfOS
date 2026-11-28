@@ -1354,6 +1354,13 @@ unless the item is Native's own (then Native is made to match Chromium, never th
    Closing Paint's window, opening another picture or New with unsaved changes asks "Save changes to NAME?" (Save, Don't
    save, Cancel), as Notepad and WordPro do; signing out or shutting down with Paint changed lists it like the other
    apps' unsaved work.
+   - **Status (2026-11-28, session): the check made to match #708's Save dialog.** The red `paintsave163_t.js` was
+     measured: it looked for a window titled "Save As" and for the file at `C:\PAINT163.PNG`, and #708 had deliberately
+     replaced that name box with the shared file dialog (`filedlg59.js`, "Save picture", in the account's Pictures) -- its
+     own check, `paintsavedlg63_t.js`, drives that one and passes. Reproduced both ways on the page: choosing Save in the
+     question opens the dialog, filling the name writes the picture in Pictures, and the window closes. The check now drives
+     that dialog and looks for the file where it is written; all ten Chromium steps pass again (the four that were red were
+     the cascade of the one modal left open).
    - **Status (2026-11-25, scheduled task): asked at close and New** (PR "Paint asks to save"). Paint now knows when its
      picture changed (a stroke, a shape, a fill, Undo, Redo, Resize) since it was opened, saved or started: its window's ✕
      (and the taskbar's Close, the native frame's ✕) and New ask "Save changes to NAME?" (Save: the name asked when it has
