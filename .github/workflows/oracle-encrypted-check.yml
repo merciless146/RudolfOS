@@ -4,7 +4,7 @@
 name: Oracle encrypted check
 on:
   push:
-    paths: ['iso/sys/rudolfd-home.inc', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd.c', 'desktop/oneapp59.js', 'iso/qt/host/homeapi_t.sh', 'iso/qt/host/fixtures/homeapi.c', 'desktop/oraenc60.js', 'iso/qt/shell2/oraacct60_t.js', '.github/workflows/oracle-encrypted-check.yml']
+    paths: ['iso/sys/rudolfd-home.inc', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd.c', 'desktop/oneapp59.js', 'iso/qt/host/homeapi_t.sh', 'iso/qt/host/fixtures/homeapi.c', 'desktop/oraenc60.js', 'iso/qt/shell2/oraacct60_t.js', 'iso/qt/native/oraencpart63_t.js', 'iso/shell/shell.js', '.github/workflows/oracle-encrypted-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
@@ -21,3 +21,20 @@ jobs:
         run: |
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           node iso/qt/shell2/oraacct60_t.js
+  # 1.6.3 (docs/plan-1.6.3.md Part 5): where an account's websites are when Oracle's tabs are Controlled Frames -- one folder
+  # an account, its name computable, nothing of it in the profile's shared files, no password store of its own (oraencpart63_t.js).
+  partitions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Playwright, and the module mkiwa.py signs the test app with
+        run: |
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo apt-get install -y -qq python3-cryptography >/dev/null
+      - name: Where an account's websites are (Playwright's Chromium)
+        run: xvfb-run -a node iso/qt/native/oraencpart63_t.js
+      - name: Where an account's websites are (the Chromium snap, the releases' Chromium)
+        run: |
+          sudo snap install chromium >/dev/null && snap list chromium
+          CHROME=/snap/bin/chromium xvfb-run -a node iso/qt/native/oraencpart63_t.js
