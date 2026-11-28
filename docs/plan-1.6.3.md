@@ -1477,6 +1477,22 @@ unless the item is Native's own (then Native is made to match Chromium, never th
      the name is typed, a restart back at the account step with the name, the passwords empty, the password step's restart
      back at the account step (not step 1 and never the last one), Back kept, Finish making the account (`Ann`) and
      clearing the place, and no wizard on the next start.
+#### Status (2026-11-28, session): the section reviewed against `main` -- all twelve items are in, with their checks
+- **Found in `main`, each with the test its own status names:** 1 `paintsave163_t.js` (Paint's "Save changes to"); 2
+  `trans163_t.js` (X's SHAPE request in `rudolf-native.c`); 3 `cloudgames163_t.js` (a Start-menu row without an action opens
+  through `launch`); 4 `deskicons163_t.js` (`op 'desk'`, `desk_quick`); 5 `stick163_t.js` ("Make a stick" in Backup);
+  6 `cmclose163_t.js` (Native's menus); 7 `notifmute-check.yml` with `iso/qt/native/qsbeh_t.js` (`S.nmute`); 8 `oobe63_t.js`
+  (the wizard's translated rows); 9 `termhelp63_t.js`; 10 `paintsavedlg63_t.js`, `newfile63_t.js`, `power63_t.js`; 11
+  `termtabs63_t.js` (`TERMS`, `termOpen`, `newTab`'s menu); 12 `setuprun63_t.js` with `setupnative63_t.sh` and
+  `setupkeep63_t.js` (`bd95setup`, `bd95oobe`).
+- **What is still open is what each status already says is its own step, and none of it is claimed done:** the list of
+  unsaved work at sign-out and shut-down (item 1's last paragraph); the Start menu's and menus' transitions under
+  acceleration, and the rounded corners (item 2); Native Settings' Storage page carrying "Make a stick" (Part 3's, noted in
+  item 5); the wizard's own remaining FreeBuff findings -- the sign-in date's language, "Guest", Spanish desktop labels
+  running together, windows opening in one place, Emu's first prompt (item 8); and item 10's four: Guest's line at sign-in
+  and notice on the first save, a picture opened in a viewer rather than Paint, the unconfirmed wrong-user-name message at
+  sign-in, and a battery shown on a computer that has none (browser edition).
+
 **The owner's checklist:** each item on the Vivobook (Native and Chromium).
 
 ### Part 9. Native's camera and microphone: PipeWire capture (found on the Vivobook, 2026-11-27)
@@ -1566,6 +1582,16 @@ which `iso/systools/addwebkit.sh` names in its copy list since 2026-11-27.
 
 **Not this Part:** Oracle's WebRTC, which Native's WebKit does not have at all (docs/plan-1.5.9.md 7.1), and the camera in
 Linux apps, which use the Debian container's own stack.
+
+#### Status (2026-11-28, session): all of its code is in `main`; only the Vivobook's readings are left
+- **Verified in `main`:** `systools/layercheck.sh`, called by `ci_release.sh` for a release's packed base layer, by
+  `arm64-check.yml` for the one `mkrootfs.sh` makes, and by `pipewire-check.yml` (which also runs its own nine host cases,
+  `layercheck163_t.sh`, and packs a layer from `mkpipewire.sh`'s tree); `mkpipewire.sh` run by `mkrootfs.sh` and
+  `ci_release.sh`; `pipewire` in `addwebkit.sh`'s `FATAL` list with its own reason; the self-test's `capture` line and its
+  cases 12a-12f (the camera's plug-in and the daemon each named when missing); `camwp_t.sh` for Settings' camera switch and
+  WirePlumber. **Nothing of Part 9 is left to code here.**
+- **Left, and it needs the Vivobook:** checklist V1-V3 (the camera's preview, a photo, a 5 s clip, then with PipeWire
+  stopped) and V42 (the idle memory, before and after) -- the owner's, on the laptop, as the part says.
 
 ### Part 10. Archive Manager: unpacking and installing made easier (the owner's question, 2026-11-28; item 1 in the PRs
 below, items 2 to 8 moved to `docs/plan-1.6.4.md`, Part 5)
@@ -1686,6 +1712,15 @@ the quarantine or the deletion — then says where the folder is. Checks: `dlzip
 reading and quarantining by path, nothing added to the page's own folders). What is left of item 1: the window's *in-memory*
 path (a ZIP in the account's own files that was never on the disk) still reads it the old way, and choosing a destination is
 item 2.
+
+#### Status (2026-11-28, session): what is left of item 1, and why it is a step of its own
+- **The one thing left of item 1 is the ZIP that was never on the disk.** To give it the disk path (the 20,000-entry list,
+  the progress window, Cancel, the antivirus, no size limit) its bytes must first be written to a temporary file, and
+  **no request of rudolfd's writes a path today** (`docs/api.md`: `dl/zip`, `dl/unzip`, `dl/unzipped`, `dl/read`, `dl/file`
+  read, extract to a folder of their own, and move or delete inside it; none takes bytes from the page and writes them to a
+  path). So it needs a new narrow request (a ZIP's bytes to a `/tmp` file of rudolfd's own making, as `dlzip.sh` takes its
+  paths in a root-only file), `confinepure.py` and `winapi.py` regenerated, and its own tests: a page's half and a host's.
+  **Not built here, and not claimed.** Items 2 to 8 are 1.6.4's (moved 2026-11-28).
 
 ## Steps
 - Part 0: first.
