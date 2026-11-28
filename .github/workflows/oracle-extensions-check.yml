@@ -79,11 +79,11 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb >/dev/null
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           sudo snap install chromium >/dev/null && snap list chromium
-      - name: Chromium for Testing (Playwright's): both install, a stand-in cannot
+      - name: Chromium for Testing (Playwright's) -- both install, a stand-in cannot
         run: |
           sudo mkdir -p /etc/opt/chrome_for_testing/policies/managed && sudo chmod 777 /etc/opt/chrome_for_testing/policies/managed
           CHROME=$(node -e "console.log(require('playwright').chromium.executablePath())") POLICY_DIR=/etc/opt/chrome_for_testing/policies/managed xvfb-run -a -s "-screen 0 1280x800x24" sh iso/qt/host/extpol63_t.sh
-      - name: The Chromium snap (the releases'): the same policy, read from where it reads them
+      - name: The Chromium snap (the releases') -- the same policy, read from where it reads them
         run: |
           for d in /etc/chromium/policies/managed /etc/chromium-browser/policies/managed; do sudo mkdir -p $d && sudo chmod 777 $d; done
           for d in /etc/chromium/policies/managed /etc/chromium-browser/policies/managed; do CHROME=/snap/bin/chromium POLICY_DIR=$d WAIT=30 xvfb-run -a -s "-screen 0 1280x800x24" sh iso/qt/host/extpol63_t.sh; done
