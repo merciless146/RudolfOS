@@ -1282,6 +1282,13 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
   `force_installed` with the address's `update_url`, `ExtensionInstallSources` for it), the plain forcelist, and the ones that
   must install nothing (no policy, another ID, only `"*"` blocked) -- and watches for the update request, the CRX fetch and the
   extension's own script running.
+- **What CI found (2026-11-28, Chromium for Testing 153)**: **Chromium installs our CRX3 from `http://127.0.0.1:8731`-style
+  loopback http** -- it asks for `update.xml`, fetches the CRX, installs it and the extension's script runs -- under the
+  plain forcelist, under `ExtensionSettings` `force_installed`, **and with no `ExtensionInstallSources` at all** (so the desktop's
+  policy needs none; it stays in the test as the form to fall back on). A forcelist entry naming another ID **does** fetch
+  `update.xml` and then refuses the CRX (its ID is the key's), and with no policy, or only `"*"` blocked, nothing is fetched
+  and nothing runs. So the address rudolfd must serve is plain http on loopback, two files, and the desktop's Chromium can keep
+  its two extensions while refusing every other -- the design holds.
 - **Still to come:** rudolfd's listener (a second, unauthenticated loopback port serving only those files: Chromium cannot send
   rudolfd's token), then step 2's policy in the desktop's start. Neither is done, and the page says so.
 - **The page's extensions entry reworded** (same day, the owner's instruction): it no longer claims the refusal as something the

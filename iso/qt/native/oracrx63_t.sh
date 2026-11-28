@@ -71,14 +71,15 @@ for c in none forcelist settings settings-nosources wrongid blocked; do
 	$CH --user-data-dir=$T/prof-$c --no-first-run --no-default-browser-check $NOSB about:blank >$T/err-$c 2>&1 & C=$!
 	timeout ${WAIT:-20} tail -f /dev/null
 	kill $C 2>/dev/null; timeout 3 tail -f /dev/null; kill -9 $C 2>/dev/null
+	u1=$(grep -c '^/ext/update.xml' $T/log 2>/dev/null); x1=$(grep -c '^/ext/stand-in.crx' $T/log 2>/dev/null)
 	rm -f $T/log
 	$CH --user-data-dir=$T/prof-$c --no-first-run --no-default-browser-check $NOSB http://127.0.0.1:8723/page >$T/err2-$c 2>&1 & C=$!
 	timeout ${WAIT:-20} tail -f /dev/null
 	kill $C 2>/dev/null; timeout 3 tail -f /dev/null; kill -9 $C 2>/dev/null
 	grep -i 'crx\|extension.*install\|install.*extension' $T/err-$c 2>/dev/null | head -3
-	p=$(grep -c '^/page' $T/log 2>/dev/null); r=$(grep -c '^/ran' $T/log 2>/dev/null); u=$(grep -c '^/ext/update.xml' $T/log 2>/dev/null); x=$(grep -c '^/ext/stand-in.crx' $T/log 2>/dev/null)
-	p=${p:-0}; r=${r:-0}; u=${u:-0}; x=${x:-0}
-	echo "FOUND $c: page $p, fetched the CRX $x, the extension's script ran $r"
+	p=$(grep -c '^/page' $T/log 2>/dev/null); r=$(grep -c '^/ran' $T/log 2>/dev/null)
+	p=${p:-0}; r=${r:-0}; u=${u1:-0}; x=${x1:-0}
+	echo "FOUND $c: asked for update.xml $u, fetched the CRX $x (at its install), then the page loaded $p and the extension's script ran $r"
 	g=0; [ $x -ge 1 ] && [ $r -ge 1 ] && g=1                         # installed: it fetched it, and then it ran
 	[ $x = 0 ] && [ $r = 0 ] && g=0                                   # nothing installed: it fetched nothing, nothing ran
 	R="$R $c=$g"
