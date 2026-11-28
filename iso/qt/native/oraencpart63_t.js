@@ -29,7 +29,9 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 const {execFileSync} = require('child_process');
 const {chromium} = require('playwright');
 const REPO = path.resolve(__dirname, '../../..'), CHROME = process.env.CHROME || '';
-const T = fs.mkdtempSync(path.join(os.tmpdir(), 'oraencpart63-')), PROF = path.join(T, 'profile');
+/* (a snap has a private /tmp: the releases' Chromium could not see the app or its profile there, so it gets the home
+   folder, as oramem63_t.js does) */
+const T = fs.mkdtempSync(path.join(/\/snap\//.test(CHROME) ? os.homedir() : os.tmpdir(), 'oraencpart63-')), PROF = path.join(T, 'profile');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++ };
 const FOUND = m => console.log('FOUND ' + m);
