@@ -194,6 +194,10 @@ rm -rf $EXT; cp -a /usr/lib/rudolf/frames $EXT; chown -R rudolf:rudolf $EXT
 # Ruffle for Oracle: plays Flash content on websites in Oracle's tabs
 RUF=/run/rudolf/ruffle-ext
 rm -rf $RUF; cp -a /usr/lib/rudolf/ruffle-ext $RUF; chown -R rudolf:rudolf $RUF
+# 1.6.3 (plan Part 7, step 2): with the extension policy in place both are empty -- a policy that blocks extensions refuses
+# every --load-extension one, and stops Chromium's start -- because Chromium installs Ruffle and the web frames extension
+# itself from the update address (see extpolicy, in the loop below)
+RFLAG="--load-extension=$RUF"; EXTFLAG="--load-extension=$EXT,$RUF"
 # ---- the shell (Rudolf OS 1.2): an Isolated Web App around the desktop that gives Oracle real browser tabs.
 # Chromium installs it from its file (/usr/share/rudolf/www/iwa, in the desktop layer; see SHELLINST). The session
 # starts it instead of the desktop page once it is installed and the desktop has handed its data over
@@ -332,7 +336,7 @@ oracle_chrome() {
 		--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel$FEDCM_OFF --disable-vulkan-surface \
 		$GLFLAGS --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
 		--auto-select-desktop-capture-source=Entire --enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT $SHELLINST \
-		--load-extension=$RUF --disable-gpu-watchdog --disk-cache-size=67108864 $PROXY $EXTRA; do echo "$a"; done; } > /run/rudolf/oracle-chrome.t &&
+		$RFLAG --disable-gpu-watchdog --disk-cache-size=67108864 $PROXY $EXTRA; do echo "$a"; done; } > /run/rudolf/oracle-chrome.t &&
 		chmod 644 /run/rudolf/oracle-chrome.t && mv /run/rudolf/oracle-chrome.t /run/rudolf/oracle-chrome
 }
 # 1.6.0 (the owner's photo of 2026-11-15): Oracle's and its Tor windows' Chromium belong to the native desktop that started them
@@ -362,7 +366,7 @@ tor_chrome() {
 		--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel,FedCm --disable-vulkan-surface \
 		$GLFLAGS --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
 		--enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT $SHELLINST \
-		--load-extension=$RUF --disable-gpu-watchdog --disk-cache-size=33554432 \
+		$RFLAG --disable-gpu-watchdog --disk-cache-size=33554432 \
 		--proxy-server=socks5://127.0.0.1:9050 --force-webrtc-ip-handling-policy=disable_non_proxied_udp; do echo "$a"; done
 	  echo "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"; } > /run/rudolf/tor-chrome.t &&
 		chmod 644 /run/rudolf/tor-chrome.t && mv /run/rudolf/tor-chrome.t /run/rudolf/tor-chrome
@@ -453,6 +457,15 @@ while :; do
 	# the web frames extension lets websites load inside the desktop page's frames (it removes their frame protections)
 	# and spots sign-in pages; with the shell, Oracle's tabs are real pages and it is left out
 	EXTS=$EXT,$RUF; [ $SHELLON = 1 ] && EXTS=$RUF
+	# 1.6.3 (plan Part 7, step 2): Ruffle for Oracle and the web frames extension are force-installed by Chromium's own policy
+	# from the update address rudolfd serves (http://127.0.0.1:8731/ext/update.xml), and every other extension is refused by
+	# that same file. The policy is written when the CRXs are packed -- that is, once the owner's two signing keys were made
+	# (iso/systools/mkcrx-ext.sh); until then extpolicy removes it, says why, and this keeps the two unpacked copies, as 1.6.2
+	# did. With it in place neither flag is passed.
+	EXTPOL=0
+	if [ $SHELLON = 1 ]; then /usr/lib/rudolf/extpolicy shell && EXTPOL=1; else /usr/lib/rudolf/extpolicy desktop && EXTPOL=1; fi
+	RFLAG="--load-extension=$RUF"; EXTFLAG="--load-extension=$EXTS"
+	[ $EXTPOL = 1 ] && { RFLAG=""; EXTFLAG=""; }
 	# 1.5.8 (plan 9.6): FedCM ("Sign in with Google" buttons) off unless chosen in Oracle's menu (/persist/etc/rudolf-browser.conf)
 	FEDCM_OFF=,FedCm; grep -qx 'fedcm=1' /persist/etc/rudolf-browser.conf 2>/dev/null && FEDCM_OFF=
 	# 1.5.6: the browser starts in the desktop's memory group (see memory); this loop goes back out right after
@@ -496,7 +509,7 @@ while :; do
 		$GLFLAGS \
 		--autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
 		--auto-select-desktop-capture-source=Entire --enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT $SHELLINST \
-		--load-extension=$EXTS --disable-gpu-watchdog --disk-cache-size=67108864 $PROXY $DBG $EXTRA \
+		$EXTFLAG --disable-gpu-watchdog --disk-cache-size=67108864 $PROXY $DBG $EXTRA \
 		$START" &
 	fi
 	B=$!

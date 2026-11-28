@@ -2,13 +2,18 @@
 # (--load-extension: Ruffle, the web frames extension), with Chromium for Testing and the Chromium snap (the releases' Chromium,
 # sandboxed): iso/qt/native/oraextpol63_t.sh. And the CRX packing those two now use instead (iso/systools/mkcrx.py): the
 # packer's own test (iso/qt/host/mkcrx63_t.sh) and the proof that a real Chromium installs a CRX3 from the loopback update
-# address under the policy the desktop is meant to carry (iso/qt/native/oracrx63_t.sh). Nothing published.
+# address under the policy the desktop is meant to carry (iso/qt/native/oracrx63_t.sh). And, now that the desktop's start carries
+# that policy (Part 7, step 2): the release step that packs the two with the owner's keys and writes it
+# (iso/systools/mkcrx-ext.sh), the device half that installs it (iso/sys/root/usr/lib/rudolf/extpolicy, called by the session),
+# and a real Chromium installing both from the address while a stand-in extension cannot be installed (iso/qt/host/extpol63_t.sh).
+# Nothing published.
 name: Oracle extensions check
 on:
   push:
-    paths: ['iso/qt/native/oraextpol63_t.sh', 'iso/qt/native/oracrx63_t.sh', 'iso/qt/host/mkcrx63_t.sh', 'iso/systools/mkcrx.py',
-           'iso/sys/root/usr/lib/rudolf/ruffle-ext/**', 'iso/sys/root/usr/lib/rudolf/frames/**',
-           '.github/workflows/oracle-extensions-check.yml']
+    paths: ['iso/qt/native/oraextpol63_t.sh', 'iso/qt/native/oracrx63_t.sh', 'iso/qt/host/mkcrx63_t.sh', 'iso/qt/host/extpol63_t.sh',
+           'iso/systools/mkcrx.py', 'iso/systools/mkcrx-ext.sh', 'iso/sys/root/usr/lib/rudolf/extpolicy',
+           'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/ruffle-ext/**',
+           'iso/sys/root/usr/lib/rudolf/frames/**', '.github/workflows/oracle-extensions-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
@@ -59,3 +64,26 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with: {name: oraextpol-shots, path: shots, if-no-files-found: ignore}
+  policy:
+    # 1.6.3 Part 7, step 2: the desktop's Chromium's own policy. The build's half and the device's half need nothing but
+    # python3 and openssl (and no key of the owner's: two throw-away ones stand in, as in the packer's own test); the last two
+    # steps need a writable policy folder, which is root's, so they run it on the runner's Chromium.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: The policy, the release step, and the session that carries it
+        run: sh iso/qt/host/extpol63_t.sh
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo snap install chromium >/dev/null && snap list chromium
+      - name: Chromium for Testing (Playwright's): both install, a stand-in cannot
+        run: |
+          sudo mkdir -p /etc/opt/chrome_for_testing/policies/managed && sudo chmod 777 /etc/opt/chrome_for_testing/policies/managed
+          CHROME=$(node -e "console.log(require('playwright').chromium.executablePath())") POLICY_DIR=/etc/opt/chrome_for_testing/policies/managed xvfb-run -a -s "-screen 0 1280x800x24" sh iso/qt/host/extpol63_t.sh
+      - name: The Chromium snap (the releases'): the same policy, read from where it reads them
+        run: |
+          for d in /etc/chromium/policies/managed /etc/chromium-browser/policies/managed; do sudo mkdir -p $d && sudo chmod 777 $d; done
+          for d in /etc/chromium/policies/managed /etc/chromium-browser/policies/managed; do CHROME=/snap/bin/chromium POLICY_DIR=$d WAIT=30 xvfb-run -a -s "-screen 0 1280x800x24" sh iso/qt/host/extpol63_t.sh; done

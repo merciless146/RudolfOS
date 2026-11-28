@@ -44,6 +44,13 @@ jobs:
           test -n "$KEY" || { echo "::error title=Missing secret::Add RUDOLF_SB_KEY (the whole rudolf-sb.key made by iso/systools/mksbkey.sh) under Settings > Secrets and variables > Actions > Repository secrets"; exit 1; }
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/sb.key" && chmod 600 "$RUNNER_TEMP/sb.key"
           python3 iso/systools/sbkeycheck.py "$RUNNER_TEMP/sb.key" iso/boot/sb/rudolf-sb.crt
+      - name: The desktop's extensions (1.6.3 Part 7, step 2: the owner's two CRX keys)
+        if: inputs.promote == ''
+        # Without CRX_KEY_RUFFLE and CRX_KEY_FRAMES nothing is packed (the script says so and exits 0): no CRX, no policy, and
+        # the desktop keeps loading its two unpacked copies until the keys exist. They are made offline by the owner --
+        # one key an extension, since an extension's ID is its key's -- and never by a session or by this workflow.
+        env: {CRX_KEY_RUFFLE: '${{ secrets.CRX_KEY_RUFFLE }}', CRX_KEY_FRAMES: '${{ secrets.CRX_KEY_FRAMES }}'}
+        run: sh iso/systools/mkcrx-ext.sh
       - name: Debian 13 base for the Linux terminal (rebuilt every 4 weeks)
         if: inputs.promote == ''
         env: {GH_TOKEN: '${{ github.token }}', KEYFILE: '${{ runner.temp }}/rpk.key'}
