@@ -1244,9 +1244,11 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
   what makes way 1 work at all: `oraextpol63_t.sh` measured that a blocking policy refuses every `--load-extension` extension,
   its own ID allowed or not. **And the vetted list as the plan has it**: Bitwarden, 1Password, KeePassXC-Browser, Proton Pass,
   uBlock Origin Lite, Privacy Badger, Dark Reader, **with KeePassXC-Browser's native messaging to KeePassXC from Flathub**.
-- **The owner's, and only theirs:** one new Ed25519 signing key for the two CRX files, made offline and kept in the "release"
-  environment's secret (the extensions' IDs come from it, so it must never be lost or replaced casually). No session handles
-  it; its public half is the only thing that lands in the build.
+- **The owner's, and only theirs:** **one new signing key per extension -- two** (RSA, since a CRX3 is signed with RSA: `CRX_KEY_RUFFLE`,
+  `CRX_KEY_FRAMES`), made offline and kept in the "release" environment's secrets. **One key an extension, not one key the two**: the
+  extension's ID *is* the key's (the first 16 bytes of SHA-256 of its public half), so two extensions packed with one key would claim one
+  ID and Chromium would take them for the same extension -- `mkcrx63_t.sh` shows it. The IDs come from the keys, so they must never be
+  lost or replaced casually. No session handles them; their public halves are the only thing that lands in the build.
 - **Then, in this order, each its own PR:** 1. the CRX packing of the two extensions with that key, and the local update
   address rudolfd serves (one directory, an update manifest, nothing else); 2. the desktop Chromium's policy: the two forced,
   `"*"` blocked, `--load-extension` gone from the desktop's start; 3. the Chromium window opened from Oracle: its own policy
@@ -1261,6 +1263,30 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
   Chromium and each way of trying shows the reminder; in the window, an extension that tries 127.0.0.1, rudolfd's port and
   the desktop page is refused; a Tor window offers no Chromium window; a forged vetted list refused; Bitwarden's and uBlock
   Origin Lite's real extensions install from the policy and work on the runner.
+
+#### Step 1 built (2026-11-28): the packer, and the address's contract
+- **`iso/systools/mkcrx.py`** -- nothing else in Rudolf OS made a CRX, and Chromium will not install one it cannot verify. `key` (a
+  throw-away for tests), `id`, `pack` (the folder as a CRX3: `Cr24`, version 3, the header, the ZIP; the RSA signature with
+  `openssl dgst` over `"CRX3 SignedData\0"` + the header's length + `SignedData` + the ZIP, which is exactly what
+  `crx_verifier.cc` checks; the ID from the key's public half, a-p; a deterministic ZIP so the same tree packs to the same bytes)
+  and `update` (`update.xml` in Omaha's form, each extension's `appid`, `codebase` and version, plus the
+  `ExtensionInstallForcelist` entry to paste into the policy).
+- **`iso/qt/host/mkcrx63_t.sh` 19/19 here**: a key and its ID (a-p, 32 letters); a stand-in packed; the CRX3 header read back;
+  the ID inside is the key's; the signature verifies with openssl; the archive holds the extension's own files; the same tree
+  twice is the same bytes; one changed byte in the archive is refused; Ruffle for Oracle and the web frames extension pack as
+  they are (1.0, 1.1) with their own keys and IDs; `update.xml` names both and prints the forcelist lines; another key on the
+  same extension is another extension; a file that is not CRX3 is refused with a reason.
+- **The address's contract, pinned** -- what rudolfd must serve, and nothing else: `<dir>/update.xml` and `<dir>/<name>.crx`,
+  over http on loopback. `iso/qt/native/oracrx63_t.sh` puts the policy of each form through a real Chromium (Chromium for
+  Testing and the snap, on CI: a writable policy folder is needed) -- the intended one (`ExtensionSettings` `"*"` blocked, ours
+  `force_installed` with the address's `update_url`, `ExtensionInstallSources` for it), the plain forcelist, and the ones that
+  must install nothing (no policy, another ID, only `"*"` blocked) -- and watches for the update request, the CRX fetch and the
+  extension's own script running.
+- **Still to come:** rudolfd's listener (a second, unauthenticated loopback port serving only those files: Chromium cannot send
+  rudolfd's token), then step 2's policy in the desktop's start. Neither is done, and the page says so.
+- **The page's extensions entry reworded** (same day, the owner's instruction): it no longer claims the refusal as something the
+  build does -- "Rudolf OS is finishing a rule for this version ... every extension it is given **will** be refused ... a reminder
+  **will** say why" -- and `orasafe63_t.js` now checks the tense as well as the words: **10/10** here.
 
 #### Status (2026-11-28, session): about:safety comes into 1.6.3, its words true of the build
 - **Merged with `main` and in its own PR:** what was built on `oracle-safety-page` -- `desktop/orasafe63.js` (nine entries),
