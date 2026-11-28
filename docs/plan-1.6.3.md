@@ -968,8 +968,10 @@ sign-out), as a separate window (1.6.2 Part 29 frames it). Turning the setting o
   an Isolated Web App holding `<controlledframe partition="persist:web-a1">` (as `shell.js`'s `partName` makes Oracle's tabs),
   three stand-in sites on 127.0.0.1 writing a cookie, a localStorage key, an IndexedDB record, a service worker and a cached
   resource, then every file of the profile read and each marker looked for in it, every cookie store read with sqlite3 (the
-  values are encrypted), and the profile closed and opened again. **19/19** here, on Playwright's Chromium
-  153.0.8010.12. (The headless browser has no Isolated Web Apps at all: the test needs a display, as Oracle's other ones do.)
+  values are encrypted), and the profile closed and opened again. **19/19** here and on the runner, with Playwright's Chromium
+  153.0.8010.12 **and with the Chromium snap's 158.0.8127.36, the releases' Chromium**: the same folders, the same names. (The
+  headless browser has no Isolated Web Apps at all, so the test needs a display, as Oracle's other ones do; and a snap has a
+  private `/tmp`, so the test's folder moves to the home folder when `CHROME` is a snap, as `oramem63_t.js` already did.)
 - **Found 1: one folder an account, and its name can be computed.** All six kinds -- cookies, localStorage, IndexedDB, service
   workers, cache and session storage (and WebStorage) -- are under ONE folder:
   `<the profile>/Default/Storage/ext/<the shell's storage key>/<bucket>`, where `<bucket>` is **sha256 of the partition's name
