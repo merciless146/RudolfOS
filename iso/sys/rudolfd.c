@@ -68,6 +68,12 @@
 #define PERSIST  "/persist"   /* (the host tests may give another: deskapi59_t.sh) */
 #endif
 #define RUN      "/run/rudolf"
+/* 1.6.3 (docs/plan-1.6.3.md Part 7, step 2): the extensions' update address. Chromium's force-install fetches a manifest and
+   then a CRX file from an http address, and sends no token (it cannot), so it cannot use the API's port. This is a second
+   listener, loopback only, whose whole vocabulary is the three names below in EXTDIR -- nothing else on the computer is
+   reachable through it, it writes nothing, and it never touches /api/. */
+#define EXTDIR   "/usr/lib/rudolf/ext"
+#define EXTPORT  8731
 #define MAXBODY  (512u << 20)
 
 static char token[33];
@@ -5747,6 +5753,55 @@ static int req_head(char *hdr, struct req *r, size_t *clen)
 	return 0;
 }
 
+/* 1.6.3 (Part 7, step 2): which file a request to the update address asks for, or NULL. Exact names only: no "..", no
+   slashes inside, no listing, no query, no other method, and nothing of the API. (Host test: iso/qt/host/crxaddr63_t.sh,
+   which compiles this on its own and asks it everything a request must not be able to reach.) */
+static const char *ext_file_for(const char *method, const char *path)
+{
+	if (strcmp(method, "GET")) return NULL;
+	if (!strcmp(path, "/ext/update.xml")) return "update.xml";
+	if (!strcmp(path, "/ext/ruffle.crx")) return "ruffle.crx";
+	if (!strcmp(path, "/ext/frames.crx")) return "frames.crx";
+	return NULL;
+}
+
+/* One request to the update address, in this connection's own process (main() forks it): the head is read, the name
+   decided, and the file sent whole -- a few kilobytes each, and read without following a link. Everything else is the
+   same "not here". */
+static void serve_ext(int fd)
+{
+	struct req r; memset(&r, 0, sizeof r); r.fd = fd;
+	char hdr[4096]; size_t n = 0; char *end = NULL;
+	struct pollfd pf = { fd, POLLIN, 0 };
+	while (n < sizeof hdr - 1) {
+		if (poll(&pf, 1, 10000) <= 0) return;
+		ssize_t k = read(fd, hdr + n, sizeof hdr - 1 - n);
+		if (k <= 0) return;
+		n += k; hdr[n] = 0;
+		if ((end = strstr(hdr, "\r\n\r\n"))) break;
+	}
+	if (!end) return;
+	*end = 0;
+	size_t clen = 0;
+	static const char no[] = "not here\n";
+	if (req_head(hdr, &r, &clen)) { reply(fd, 400, "text/plain", "bad request\n", 12, NULL); return; }
+	const char *name = ext_file_for(r.method, r.path);
+	if (!name) { reply(fd, 404, "text/plain", no, sizeof no - 1, NULL); return; }
+	char p[256]; snprintf(p, sizeof p, EXTDIR "/%s", name);
+	int f = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+	struct stat st;
+	if (f < 0 || fstat(f, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > (8 << 20)) {
+		if (f >= 0) close(f);
+		reply(fd, 404, "text/plain", no, sizeof no - 1, NULL); return;
+	}
+	size_t len = (size_t)st.st_size; char *b = malloc(len);
+	ssize_t got = b ? read(f, b, len) : -1;
+	close(f);
+	if (!b || got != (ssize_t)len) { free(b); reply(fd, 404, "text/plain", no, sizeof no - 1, NULL); return; }
+	reply(fd, 200, strcmp(name, "update.xml") ? "application/x-chrome-extension" : "text/xml", b, len, NULL);
+	free(b);
+}
+
 static void handle(int fd)
 {
 	dl_store_state();   /* 1.5.6: this process's view of the downloads store */
@@ -5907,8 +5962,19 @@ int main(int argc, char **argv)
 	struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(8080), .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
 	if (bind(s, (struct sockaddr *)&a, sizeof a) || listen(s, 64)) { perror("rudolfd: bind 127.0.0.1:8080"); return 1; }
 	fprintf(stderr, "rudolfd: serving Rudolf OS on http://127.0.0.1:8080/ (%s, %s)\n", live ? "live" : "persistent", boot_mode);
+	/* 1.6.3 (Part 7, step 2): and the extensions' update address, on a port of its own, loopback only. It has no token, so
+	   it is never the API: serve_ext() knows three names and answers "not here" to all else. When it cannot be bound the
+	   desktop still starts; the extensions then simply are not installed. */
+	int sx = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+	if (sx < 0) perror("rudolfd: the extensions' update address");
+	else {
+		setsockopt(sx, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+		struct sockaddr_in ax = { .sin_family = AF_INET, .sin_port = htons(EXTPORT), .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+		if (bind(sx, (struct sockaddr *)&ax, sizeof ax) || listen(sx, 8)) { perror("rudolfd: bind 127.0.0.1:8731"); close(sx); sx = -1; }
+		else fprintf(stderr, "rudolfd: the extensions' update address on http://127.0.0.1:%d/ext/update.xml\n", EXTPORT);
+	}
 	for (;;) {
-		struct pollfd pf = { s, POLLIN, 0 };
+		struct pollfd pf[2] = { { s, POLLIN, 0 }, { sx, POLLIN, 0 } };
 		reap();
 		time_tick();
 		health_tick();
@@ -5916,7 +5982,18 @@ int main(int argc, char **argv)
 		know_tick();
 		confine_tick();   /* 1.6.1 (plan Part 20) */
 		vpn_tick();   /* 1.6.2 (plan-1.6.2 Part 33) */
-		if (poll(&pf, 1, 1000) <= 0) continue;
+		if (poll(pf, sx >= 0 ? 2 : 1, 1000) <= 0) continue;
+		if (sx >= 0 && pf[1].revents) {
+			int c2 = accept4(sx, NULL, NULL, SOCK_CLOEXEC);
+			if (c2 >= 0) {
+				setsockopt(c2, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+				pid_t p2 = fork();
+				if (p2 == 0) { close(s); close(sx); serve_ext(c2); shutdown(c2, SHUT_WR); close(c2); _exit(0); }
+				close(c2);
+			}
+			if (!pf[0].revents) continue;
+		}
+		if (!pf[0].revents) continue;
 		int c = accept4(s, NULL, NULL, SOCK_CLOEXEC);
 		if (c < 0) continue;
 		setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);

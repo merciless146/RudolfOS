@@ -1276,6 +1276,23 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
 - The Chromium window opened from Oracle (its own policy folder, the account's own profile, the vetted list) and the reminder
   with about:safety follow the choice; about:safety's text (oracle-safety-page) is made true of it then.
 
+#### Status (2026-11-28, session): step 2's first piece in rudolfd -- the extensions' update address
+- **What it is:** Chromium's force-install fetches a manifest and then a CRX file from an http address, and sends no token
+  (it cannot), so it can never use rudolfd's API port. `rudolfd.c` now has a **second listener, `127.0.0.1:8731`, loopback
+  only and unauthenticated by necessity**, whose whole vocabulary is `GET /ext/update.xml`, `GET /ext/ruffle.crx` and
+  `GET /ext/frames.crx` -- three exact names in `/usr/lib/rudolf/ext` (the first three bytes of a request decide by exact
+  string, so no `../`, no other file, no listing, no query, no other method), each read whole with `O_NOFOLLOW` and sent with
+  its own content type. Everything else is one and the same `404 not here`. It writes nothing, starts nothing, runs nothing
+  as root, and never dispatches to the API. If the port cannot be bound the desktop still starts; the extensions then simply
+  are not installed. **What is deliberately not here:** the policy that points the desktop's Chromium at it, and the two
+  CRX files themselves -- the first is step 2's next piece, the second is `mkcrx.py` (its own PR, with the owner's keys).
+- **Its check:** `iso/qt/host/crxaddr63_t.sh` -- **10/10 here** (the route compiled against twenty other requests needs
+  `gcc`, so CI runs that and the full `rudolfd.c` build: `crxaddr-check.yml`), plus the static facts that matter: loopback
+  only on a port of its own, no writes, no root calls, no `api()` reachable from it, the file served is the route's answer
+  and never the request's text. **Not proved: a running rudolfd on its port** -- that needs root and a booted OS; the route's
+  decisions are compiled and run, the port itself is exercised by step 2's Chromium policy when that lands, and by
+  `oracrx63_t.sh`, which already proves a real Chromium installs a CRX3 from exactly such an address.
+
 #### Status (2026-11-28, session): about:safety comes into 1.6.3, its words true of the build
 - **Merged with `main` and in its own PR:** what was built on `oracle-safety-page` -- `desktop/orasafe63.js` (nine entries),
   `desktop/base_v24.html` ("Safety" in Oracle's default bookmarks, and added once to bookmarks kept from before, just before
