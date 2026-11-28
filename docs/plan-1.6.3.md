@@ -963,6 +963,45 @@ sign-out), as a separate window (1.6.2 Part 29 frames it). Turning the setting o
   profile), the build on Chromium, the QEMU test (sign in, a site's cookie kept, sign out, the drive read from outside),
   and the owner's checklist on the Vivobook.
 
+#### Status (2026-11-28, session): the first proof done -- where an account's websites are, and what the mount must be
+- **Built:** `iso/qt/native/oraencpart63_t.js` (`oracle-encrypted-check.yml`'s "partitions" job), in `oramem63_t.js`'s shape:
+  an Isolated Web App holding `<controlledframe partition="persist:web-a1">` (as `shell.js`'s `partName` makes Oracle's tabs),
+  three stand-in sites on 127.0.0.1 writing a cookie, a localStorage key, an IndexedDB record, a service worker and a cached
+  resource, then every file of the profile read and each marker looked for in it, every cookie store read with sqlite3 (the
+  values are encrypted), and the profile closed and opened again. **19/19** here and on the runner, with Playwright's Chromium
+  153.0.8010.12 **and with the Chromium snap's 158.0.8127.36, the releases' Chromium**: the same folders, the same names. (The
+  headless browser has no Isolated Web Apps at all, so the test needs a display, as Oracle's other ones do; and a snap has a
+  private `/tmp`, so the test's folder moves to the home folder when `CHROME` is a snap, as `oramem63_t.js` already did.)
+- **Found 1: one folder an account, and its name can be computed.** All six kinds -- cookies, localStorage, IndexedDB, service
+  workers, cache and session storage (and WebStorage) -- are under ONE folder:
+  `<the profile>/Default/Storage/ext/<the shell's storage key>/<bucket>`, where `<bucket>` is **sha256 of the partition's name
+  without "persist:"**, its first 6 bytes as upper-case hex. Measured: `persist:web-a1` -> `FB032D4B2A06`,
+  `persist:web-a2` -> `6A728CBE2721`, and a second site of the first account on a second origin landed in the **same** folder
+  as its first. So a bind mount of `/persist/oracle/ID` over that one folder covers every website of an account, and rudolfd
+  can compute the name instead of guessing it. The part before it (the shell's own storage key, a base64 hash) cannot be
+  computed but can be found: it is the only `Storage/ext/...` tree with a `def` bucket, and it is there as soon as the shell
+  starts (Chromium also shards that path with nought to two short folders of its own, so the test finds the bucket rather
+  than assuming a depth).
+- **Found 2: nothing of it in the profile's shared files.** The profile's own store (`Default/Cookies`) holds neither
+  account's host -- each account's cookies are in its own folder's `Cookies` -- and `Default/Login Data`, `Preferences`,
+  `History` and the profile's LevelDB were unchanged; every marker was inside an account's folder, and none outside.
+- **Found 3: passwords cannot follow the account's key.** There is no password store per partition: the profile has one
+  (`Default/Login Data`) and no `Login Data` exists under any account's folder, so a saved site password would be written
+  where the mount cannot reach. It cannot happen from Oracle's tabs, though: Chromium's own password manager never sees a
+  Controlled Frame (2026-11-25's finding, #684), so nothing is saved there, and Oracle's own manager (Part 7, step 1) keeps
+  passwords in the account's keyring, locked with the account. What a Chromium window opened from Oracle (Part 7, step 2)
+  saves is the profile's -- and with the setting on, that profile is the account's own encrypted folder, so it is still
+  encrypted at rest.
+- **Also found:** an account's folder is made only when its first tab opens (not at the profile's start), so rudolfd can
+  make and mount it before that tab; and the website's data was still there after the profile was closed and opened again,
+  inside the folder (the kept side of a mount).
+- **What this settles:** the mount is one per account, at
+  `<the profile>/Default/Storage/ext/<the shell's storage key>/<sha256("web-<the account's part>")'s first 6 bytes>`; and the
+  setting's promise covers everything but a password Chromium itself would save, which it saves from no Oracle tab.
+- **Next:** proof 2 -- the mount at sign-in and its removal at sign-out, with Chromium forced to let go of the partition's
+  stores and a crash in between (on a fake profile) -- then the build on Chromium, the QEMU test and the owner's checklist.
+  **Nothing of the mount is built, and nothing of the setting's behaviour is changed yet.**
+
 **The way to have both** (to be proven first): while the account is signed in, rudolfd mounts the account's encrypted Oracle
 folder over that account's partition's storage folder inside the desktop's Chromium profile (bind mount, as Documents are
 mounted over /home/rudolf for Linux apps); at sign-out the partition's tabs are closed, Chromium is made to let go of the
