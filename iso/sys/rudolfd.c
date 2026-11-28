@@ -5770,34 +5770,38 @@ static const char *ext_file_for(const char *method, const char *path)
    same "not here". */
 static void serve_ext(int fd)
 {
-	struct req r; memset(&r, 0, sizeof r); r.fd = fd;
+	/* The port's whole vocabulary: a file, or this one sentence -- a malformed request, a method it does not answer, a
+	   body, a name that is not one of the three, a file that is not there: all of them the same "not here", so a prober
+	   learns nothing from the difference. (req_head() has already cut any "?x=..." off the path, which is also what lets
+	   Chromium's own "?x=<id>%3D<version>%26uc" reach the same file rather than a different one.) */
+	static const char no[] = "not here\n";
+	struct req r; memset(&r, 0, sizeof r);
 	char hdr[4096]; size_t n = 0; char *end = NULL;
 	struct pollfd pf = { fd, POLLIN, 0 };
 	while (n < sizeof hdr - 1) {
-		if (poll(&pf, 1, 10000) <= 0) return;
+		if (poll(&pf, 1, 10000) <= 0) return;                 /* nothing arrived: there is no request to answer */
 		ssize_t k = read(fd, hdr + n, sizeof hdr - 1 - n);
 		if (k <= 0) return;
 		n += k; hdr[n] = 0;
 		if ((end = strstr(hdr, "\r\n\r\n"))) break;
 	}
-	if (!end) return;
+	if (!end) { reply(fd, 404, "text/plain", no, sizeof no - 1, NULL); return; }   /* a head too long to be one */
 	*end = 0;
 	size_t clen = 0;
-	static const char no[] = "not here\n";
-	if (req_head(hdr, &r, &clen)) { reply(fd, 400, "text/plain", "bad request\n", 12, NULL); return; }
+	if (req_head(hdr, &r, &clen) || clen) { reply(fd, 404, "text/plain", no, sizeof no - 1, NULL); return; }
 	const char *name = ext_file_for(r.method, r.path);
 	if (!name) { reply(fd, 404, "text/plain", no, sizeof no - 1, NULL); return; }
-	char p[256]; snprintf(p, sizeof p, EXTDIR "/%s", name);
-	int f = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+	char pth[256]; snprintf(pth, sizeof pth, EXTDIR "/%s", name);
+	int f = open(pth, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
 	struct stat st;
 	if (f < 0 || fstat(f, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > (8 << 20)) {
 		if (f >= 0) close(f);
 		reply(fd, 404, "text/plain", no, sizeof no - 1, NULL); return;
 	}
-	size_t len = (size_t)st.st_size; char *b = malloc(len);
-	ssize_t got = b ? read(f, b, len) : -1;
+	size_t len = (size_t)st.st_size, got = 0; char *b = malloc(len);
+	while (b && got < len) { ssize_t k = read(f, b + got, len - got); if (k <= 0) break; got += (size_t)k; }   /* a signal can cut one read short */
 	close(f);
-	if (!b || got != (ssize_t)len) { free(b); reply(fd, 404, "text/plain", no, sizeof no - 1, NULL); return; }
+	if (!b || got != len) { free(b); reply(fd, 404, "text/plain", no, sizeof no - 1, NULL); return; }
 	reply(fd, 200, strcmp(name, "update.xml") ? "application/x-chrome-extension" : "text/xml", b, len, NULL);
 	free(b);
 }
@@ -5970,7 +5974,7 @@ int main(int argc, char **argv)
 	else {
 		setsockopt(sx, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
 		struct sockaddr_in ax = { .sin_family = AF_INET, .sin_port = htons(EXTPORT), .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
-		if (bind(sx, (struct sockaddr *)&ax, sizeof ax) || listen(sx, 8)) { perror("rudolfd: bind 127.0.0.1:8731"); close(sx); sx = -1; }
+		if (bind(sx, (struct sockaddr *)&ax, sizeof ax) || listen(sx, 8)) { int e = errno; fprintf(stderr, "rudolfd: the extensions' update address: cannot listen on 127.0.0.1:%d (%s)\n", EXTPORT, strerror(e)); close(sx); sx = -1; }
 		else fprintf(stderr, "rudolfd: the extensions' update address on http://127.0.0.1:%d/ext/update.xml\n", EXTPORT);
 	}
 	for (;;) {

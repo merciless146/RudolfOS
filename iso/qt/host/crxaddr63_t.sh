@@ -20,6 +20,10 @@ sed -n '/^static void serve_ext(int fd)$/,/^static void handle(int fd)$/p' "$SRC
 ! grep -Eq '\b(write|unlink|rename|mkdir|open)\([^)]*O_WRONLY|O_CREAT|O_TRUNC' $W/serve.c; ok "6. it writes nothing (no file is created, changed or removed)" $?
 grep -q 'O_RDONLY | O_CLOEXEC | O_NOFOLLOW' $W/serve.c && grep -q 'S_ISREG' $W/serve.c; ok "7. it reads a regular file, without following a link" $?
 ! grep -q '\bapi(\|api_\w*(' $W/serve.c; ok "8. it never dispatches to the API" $?
+# ...and it has exactly two answers: a file, or the same "not here". No other status, no explanation of what went wrong,
+# so a prober cannot learn which of its guesses was closer (and a head too long to be a request gets that same answer).
+! grep -Eq 'reply\(fd, (400|403|405|409|413|500|503)' $W/serve.c && [ "$(grep -c 'reply(fd, 404, "text/plain", no' $W/serve.c)" -ge 4 ]; ok "8b. every non-answer is the same 404 \"not here\" (no 400, no 403, nothing else)" $?
+! grep -q 'r\.fd = fd' $W/serve.c; ok "8c. nothing unused is carried into it (no request fields it never reads)" $?
 awk '/^static const char \*ext_file_for\(const char \*method, const char \*path\)$/{f=1} f{print} f&&/^}$/{exit}' "$SRC" > $W/route.h
 [ -s $W/route.h ] && grep -q 'strcmp(method, "GET")' $W/route.h; ok "9. only GET is answered (the route refuses every other method)" $?
 
@@ -60,7 +64,9 @@ int main(void)
 	ck("GET", "/ext/..%2fupdate.xml", NULL);
 	ck("GET", "/ext//update.xml", NULL);
 	ck("GET", "/ext/update.xml/", NULL);
-	ck("GET", "/ext/update.xml?x=1", NULL);
+	ck("GET", "/ext/update.xml?x=1", NULL);   /* defence in depth: req_head strips the query first (Chromium appends "?x=<id>%3D<ver>%26uc") */
+	ck("GET", "/ext/../../usr/lib/rudolf/ext/update.xml", NULL);
+	ck("GET", "/ext/update.xml.", NULL);
 	ck("GET", "/ext/UPDATE.XML", NULL);
 	ck("GET", "/ext/other.crx", NULL);
 	ck("GET", "/ext/ruffle.crx.json", NULL);
@@ -71,7 +77,7 @@ int main(void)
 C
 	( cd $W && gcc -O1 -o t t.c -I. 2>$W/gcc.err ) && $W/t > $W/route.out 2>&1; R=$?
 	[ $R = 0 ] || cat $W/route.out $W/gcc.err
-	ok "11. the route answers its three names and refuses 20 other requests (../, the API, a listing, other methods, other files)" $R
+	ok "11. the route answers its three names and refuses 20 other requests (../, the API, a listing, other methods, other files; a query is cut off before the route by req_head, so '?x=...' reaches the same file and can never choose another)" $R
 else
 	echo "SKIP 11 (no gcc here; CI has it)"
 fi
