@@ -1276,6 +1276,19 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
 - The Chromium window opened from Oracle (its own policy folder, the account's own profile, the vetted list) and the reminder
   with about:safety follow the choice; about:safety's text (oracle-safety-page) is made true of it then.
 
+#### Status (2026-11-28, session): about:safety comes into 1.6.3, its words true of the build
+- **Merged with `main` and in its own PR:** what was built on `oracle-safety-page` -- `desktop/orasafe63.js` (nine entries),
+  `desktop/base_v24.html` ("Safety" in Oracle's default bookmarks, and added once to bookmarks kept from before, just before
+  About; `about:safety#ENTRY` scrolls to that entry and highlights it, which is where the extensions reminder's "Learn more"
+  goes), `iso/qt/shell2/orasafe63_t.js` and `oracle-safety-check.yml`. **9/9 here** (Playwright's Chromium 153); the workflow
+  runs it with `oracleart60_t.js` and `oracle58_t.js`.
+- **Its text is made true of the build, as this step asked.** The extensions entry no longer says `Settings › Oracle ›
+  Extensions` exists (step 2 is not built) and no longer claims Chromium already refuses every extension: it says the desktop
+  loads none of yours there, that the rule 1.6.3 finishes has Chromium itself refuse every extension it is given, and that
+  extensions will run only in a **Chromium window opened from Oracle** -- ending "Until that window is built, no extension of
+  yours runs in Oracle at all." **Those two sentences change with step 2's mechanism, once the owner chooses one of the three
+  below**, so the page never promises a rule the build does not have.
+
 ### Part 8. Fixes from the owner's use (the owner, 2026-11-24 22:51 CST)
 "Some items to add to 1.6.3:" each fixed with a test that fails before the fix, the same on Native, Chromium and Lite
 unless the item is Native's own (then Native is made to match Chromium, never the other way: the owner's rule).

@@ -24,6 +24,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   readings request at all and nothing said so. A game that ends at once is nearly always one of these; before, nothing said
   which.
 Summary: In progress.
+- New: Oracle's safety and your data (about:safety), in Oracle's bookmarks as "Safety": what Oracle sends (nothing), blocks,
+  keeps and for whom, private and Tor windows, updates, why extensions never run as part of the desktop, Guest, and what
+  Oracle cannot do for you. A link to one of its entries scrolls to it and highlights it.
 - **Archive Manager, a ZIP anywhere** (Part 10, begun): the Archive Manager opens and unpacks a ZIP kept anywhere your account
   may read — another folder in your home, a USB drive, `/tmp` — not only one in Downloads. A listing is the same answer
   wherever the ZIP is; Extract here unpacks it into a new folder beside it, named after it (`game`, `game (2)`), with the ZIP's
