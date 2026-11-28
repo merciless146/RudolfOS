@@ -1237,6 +1237,31 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
 - The Chromium window opened from Oracle (its own policy folder, the account's own profile, the vetted list) and the reminder
   with about:safety follow the choice; about:safety's text (oracle-safety-page) is made true of it then.
 
+#### The owner's choice (2026-11-28): the desktop's own extensions packaged, and the plan's vetted list
+- **Chosen: way 1** -- Ruffle and the web frames extension as **signed CRX files, force-installed**
+  (`ExtensionInstallForcelist` from a local update address rudolfd serves), and **every other extension refused by Chromium
+  itself** (`ExtensionSettings` `"*"`: blocked) on the desktop's Chromium -- with `--load-extension` dropped for them, which is
+  what makes way 1 work at all: `oraextpol63_t.sh` measured that a blocking policy refuses every `--load-extension` extension,
+  its own ID allowed or not. **And the vetted list as the plan has it**: Bitwarden, 1Password, KeePassXC-Browser, Proton Pass,
+  uBlock Origin Lite, Privacy Badger, Dark Reader, **with KeePassXC-Browser's native messaging to KeePassXC from Flathub**.
+- **The owner's, and only theirs:** one new Ed25519 signing key for the two CRX files, made offline and kept in the "release"
+  environment's secret (the extensions' IDs come from it, so it must never be lost or replaced casually). No session handles
+  it; its public half is the only thing that lands in the build.
+- **Then, in this order, each its own PR:** 1. the CRX packing of the two extensions with that key, and the local update
+  address rudolfd serves (one directory, an update manifest, nothing else); 2. the desktop Chromium's policy: the two forced,
+  `"*"` blocked, `--load-extension` gone from the desktop's start; 3. the Chromium window opened from Oracle: its own policy
+  folder (a mount namespace of its own, started by rudolfd before it becomes the account's user), the account's own profile,
+  the vetted list signed by the release key (a forged one refused), `runtime_blocked_hosts` for localhost, 127.0.0.1, [::1]
+  and Rudolf OS's own pages, native messaging for KeePassXC only, per account, Guest none, no Tor; 4. the reminder at every
+  way of trying it in the desktop's Chromium (`☰ › Extensions`, an extension's Web Store page, Settings › Oracle ›
+  Extensions), with "Open in a Chromium window" and "Learn more" → `about:safety#extensions-desktop` (**now landed**, above);
+  5. Settings › Oracle › Extensions: the list, add and remove, each one's permissions in plain words, memory, the
+  administrator's switch; 6. the page's entry rewritten to the rule as built (its last two sentences, which say the window is
+  not built yet). **Its tests** as the plan sets them out: a stand-in extension cannot be installed or run in the desktop's
+  Chromium and each way of trying shows the reminder; in the window, an extension that tries 127.0.0.1, rudolfd's port and
+  the desktop page is refused; a Tor window offers no Chromium window; a forged vetted list refused; Bitwarden's and uBlock
+  Origin Lite's real extensions install from the policy and work on the runner.
+
 #### Status (2026-11-28, session): about:safety comes into 1.6.3, its words true of the build
 - **Merged with `main` and in its own PR:** what was built on `oracle-safety-page` -- `desktop/orasafe63.js` (nine entries),
   `desktop/base_v24.html` ("Safety" in Oracle's default bookmarks, and added once to bookmarks kept from before, just before
