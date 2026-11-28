@@ -2,7 +2,7 @@
 # 1.6.3 (docs/plan-1.6.3.md Part 7, step 2's first piece): Rudolf OS's own extensions packed as CRX3 -- what Chromium's own
 # force-install policy needs, and what it verifies before it installs one.   sh mkcrx63_t.sh
 # The key here is a throw-away made by the test: the released CRX files are signed by the owner's key, offline.
-HERE=$(cd "$(dirname "$0")" && pwd); MK=$HERE/../../systools/mkcrx.py; EXT=$HERE/../../sys/root/usr/lib/rudolf
+HERE=$(cd "$(dirname "$0")" && pwd); MK=${MK:-$HERE/../../systools/mkcrx.py}; export MK; EXT=$HERE/../../sys/root/usr/lib/rudolf
 PY=${PY:-python3}; W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; P=0; F=0
 ok() { if [ "$2" = 0 ]; then P=$((P+1)); echo "PASS $1"; else F=$((F+1)); echo "FAIL $1${3:+ - $3}"; fi; }
 command -v openssl >/dev/null || { echo "SKIP (no openssl)"; exit 0; }

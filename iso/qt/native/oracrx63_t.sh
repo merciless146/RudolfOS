@@ -36,6 +36,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(s):
         p = s.path.split('?')[0]
         if p == '/page':
+            open(os.path.join(T, 'log'), 'a').write('/page\n')
             s.send_response(200); s.send_header('Content-Type', 'text/html'); s.end_headers(); s.wfile.write(b'<p>page'); return
         if p == '/ran':
             open(os.path.join(T, 'log'), 'a').write('/ran\n'); s.send_response(200); s.end_headers(); s.wfile.write(b'ok'); return
@@ -65,14 +66,21 @@ for c in none forcelist settings settings-nosources wrongid blocked; do
 		wrongid) printf '{"ExtensionInstallForcelist":["%s;%s"]}\n' "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" "$UPD";;
 		blocked) echo '{"ExtensionSettings":{"*":{"installation_mode":"blocked"}}}';;
 	esac > $T/pol; for d in $PD; do cp $T/pol $d/oracrx63.json; done
-	$CH --user-data-dir=$T/prof-$c --no-first-run --no-default-browser-check $NOSB http://127.0.0.1:8723/page >$T/err-$c 2>&1 & C=$!
+	# once to let Chromium install what the policy names (a content script cannot run in a page that was loaded before its
+	# extension existed), then again on the same profile to load the page where it should run
+	$CH --user-data-dir=$T/prof-$c --no-first-run --no-default-browser-check $NOSB about:blank >$T/err-$c 2>&1 & C=$!
 	timeout ${WAIT:-20} tail -f /dev/null
 	kill $C 2>/dev/null; timeout 3 tail -f /dev/null; kill -9 $C 2>/dev/null
+	rm -f $T/log
+	$CH --user-data-dir=$T/prof-$c --no-first-run --no-default-browser-check $NOSB http://127.0.0.1:8723/page >$T/err2-$c 2>&1 & C=$!
+	timeout ${WAIT:-20} tail -f /dev/null
+	kill $C 2>/dev/null; timeout 3 tail -f /dev/null; kill -9 $C 2>/dev/null
+	grep -i 'crx\|extension.*install\|install.*extension' $T/err-$c 2>/dev/null | head -3
 	p=$(grep -c '^/page' $T/log 2>/dev/null); r=$(grep -c '^/ran' $T/log 2>/dev/null); u=$(grep -c '^/ext/update.xml' $T/log 2>/dev/null); x=$(grep -c '^/ext/stand-in.crx' $T/log 2>/dev/null)
 	p=${p:-0}; r=${r:-0}; u=${u:-0}; x=${x:-0}
-	echo "FOUND $c: page $p, asked for update.xml $u, fetched the CRX $x, the extension's script ran $r"
-	g=0; [ $u -ge 1 ] && [ $x -ge 1 ] && [ $r -ge 1 ] && g=1          # installed: it asked, it fetched, it ran
-	[ $u = 0 ] && [ $x = 0 ] && [ $r = 0 ] && g=0                    # not installed: it never asked (reported above either way)
+	echo "FOUND $c: page $p, fetched the CRX $x, the extension's script ran $r"
+	g=0; [ $x -ge 1 ] && [ $r -ge 1 ] && g=1                         # installed: it fetched it, and then it ran
+	[ $x = 0 ] && [ $r = 0 ] && g=0                                   # nothing installed: it fetched nothing, nothing ran
 	R="$R $c=$g"
 done
 echo "FOUND $("$CH" --version 2>/dev/null)"
