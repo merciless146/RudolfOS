@@ -1328,8 +1328,8 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
   `update.xml` and then refuses the CRX (its ID is the key's), and with no policy, or only `"*"` blocked, nothing is fetched
   and nothing runs. So the address rudolfd must serve is plain http on loopback, two files, and the desktop's Chromium can keep
   its two extensions while refusing every other -- the design holds.
-- **Still to come:** rudolfd's listener (a second, unauthenticated loopback port serving only those files: Chromium cannot send
-  rudolfd's token), then step 2's policy in the desktop's start. Neither is done, and the page says so.
+- **Still to come:** step 2's policy in the desktop's start. The listener that serves those files is this branch's next commit
+  (PR #771): a second loopback port in rudolfd with no token, which Chromium can use and the API cannot.
 - **The page's extensions entry reworded** (same day, the owner's instruction): it no longer claims the refusal as something the
   build does -- "Rudolf OS is finishing a rule for this version ... every extension it is given **will** be refused ... a reminder
   **will** say why" -- and `orasafe63_t.js` now checks the tense as well as the words: **10/10** here.
@@ -1346,6 +1346,27 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
   extensions will run only in a **Chromium window opened from Oracle** -- ending "Until that window is built, no extension of
   yours runs in Oracle at all." **Those two sentences change with step 2's mechanism, once the owner chooses one of the three
   below**, so the page never promises a rule the build does not have.
+
+#### Status (2026-11-28, session): step 2's first piece in rudolfd -- the extensions' update address
+- **What it is:** Chromium's force-install fetches a manifest and then a CRX file from an http address, and sends no token
+  (it cannot), so it can never use rudolfd's API port. `rudolfd.c` now has a **second listener, `127.0.0.1:8731`, loopback
+  only and unauthenticated by necessity**, whose whole vocabulary is `GET /ext/update.xml`, `GET /ext/ruffle.crx` and
+  `GET /ext/frames.crx` -- three exact names in `/usr/lib/rudolf/ext` (the first three bytes of a request decide by exact
+  string, so no `../`, no other file, no listing, no query, no other method), each read whole with `O_NOFOLLOW` and sent with
+  its own content type. Everything else is one and the same `404 not here`. It writes nothing, starts nothing, runs nothing
+  as root, and never dispatches to the API. If the port cannot be bound the desktop still starts; the extensions then simply
+  are not installed. **What is deliberately not here:** the policy that points the desktop's Chromium at it, and the two
+  CRX files themselves -- the first is step 2's next piece, the second is `mkcrx.py`, now in `main` (PR #770; the two keys it signs with are still the owner's to make).
+- **Its check:** `iso/qt/host/crxaddr63_t.sh` -- **12/12 here, 14/14 on CI** (the route compiled against twenty-two other
+  requests needs `gcc`, so CI runs that and the full `rudolfd.c` build: `crxaddr-check.yml`), plus the static facts that
+  matter: loopback
+  only on a port of its own, no writes, no root calls, no `api()` reachable from it, the file served is the route's answer
+  and never the request's text, and **exactly two answers** -- a file, or the same 404 "not here" (a malformed request, an
+  unknown method, a body, a missing file: one sentence), so nothing about a prober's guess can be learned from the reply.
+  A review pass found and fixed three things: a request carrying a body was answered instead of refused, a `read()` cut
+  short by a signal turned a good file into a 404, and a malformed head got no reply at all. **Not proved: a running rudolfd on its port** -- that needs root and a booted OS; the route's
+  decisions are compiled and run, the port itself is exercised by step 2's Chromium policy when that lands, and by
+  `oracrx63_t.sh`, which already proves a real Chromium installs a CRX3 from exactly such an address.
 
 ### Part 8. Fixes from the owner's use (the owner, 2026-11-24 22:51 CST)
 "Some items to add to 1.6.3:" each fixed with a test that fails before the fix, the same on Native, Chromium and Lite
