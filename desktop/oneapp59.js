@@ -476,9 +476,11 @@ html.oavk #vkb{display:block!important;visibility:visible!important;position:fix
    setTimeout(tell,50);setTimeout(tell,800);return}
   /* (1.6.0) the power dialog's "Restart into Windows" (boot30.js): the administrator's password, the firmware asked to start Windows once,
      then the shell restarts the computer */
-  if(da0=='pwr'&&q.get('op')=='windows'){OA.want=1;(async()=>{const n=q.get('n')||'',t=q.get('t')||'Windows';
-    try{if(await elevate('Restart into Windows: the computer starts '+t+' once.')){await rdPost('bootmenu/windows?n='+encodeURIComponent(n));try{fsFlush()}catch(e){}try{await oaDrained()}catch(e){}oaPost({op:'pwr',a:'reboot'})}}
-    catch(e){try{notify('Restart into Windows',e.message,{kind:'error'})}catch(x){}}oaFin({})})();return}
+  if(da0=='pwr'&&(q.get('op')=='windows'||q.get('op')=='next')){OA.want=1;(async()=>{const n=q.get('n')||'',t=q.get('t')||'Windows',wn=q.get('op')=='windows';
+    /* (1.6.3 Part 12: any other system too, through bootmenu/next, with the page's own words: boot30.js bootName) */
+    const nm=wn&&/^Windows Boot Manager$/i.test(t)?'Windows':typeof bootName=='function'?bootName({kind:wn?'windows':'other',title:t}):t;
+    try{if(await elevate('Restart into '+nm+': the computer starts '+t+' once.')){await rdPost((wn?'bootmenu/windows?n=':'bootmenu/next?n=')+encodeURIComponent(n));try{fsFlush()}catch(e){}try{await oaDrained()}catch(e){}oaPost({op:'pwr',a:'reboot'})}}
+    catch(e){try{notify('Restart into '+nm,e.message,{kind:'error'})}catch(x){}}oaFin({})})();return}
   }
  /* (1.6.0 Part 12, item 3) a day double-clicked in the calendar under the native shell's clock: the Calendar at that day */
  {const cd=ONEAPP.q.get('day');if(ONEAPP.k=='calendar'&&cd&&/^\d{4}-\d\d-\d\d$/.test(cd))setTimeout(()=>{try{window.__calGo&&__calGo(cd)}catch(e){}},800)}
