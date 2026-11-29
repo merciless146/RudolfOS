@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<script>/* (1.6.1, docs/plan-1.6.1.md Part 23 B, stage 2) the native desktop's apps' page for an app's window: oapage61.py */(()=>{try{if(window.__OAPAGE||/[?&]oa=/.test(location.search))return;const q=new URLSearchParams(String(location.hash||'').replace(/^#/,'')),k=q.get('app')||'';if(!k||/^do-|:/.test(k)||["gameboy", "wordpro", "sheet", "deck", "settings", "store", "blitzen", "blocklua", "weather", "taskmgr", "browser"].includes(k)||q.get('full')=='1'||!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.rudolfNative))return;const x=new XMLHttpRequest();x.open('HEAD','a/fe6ae69fde68b0c6.html',false);x.send();if(x.status!=200)return;window.stop();location.replace('/?oa=fe6ae69fde68b0c6'+location.hash)}catch(e){}})()</script>
+<script>/* (1.6.1, docs/plan-1.6.1.md Part 23 B, stage 2) the native desktop's apps' page for an app's window: oapage61.py */(()=>{try{if(window.__OAPAGE||/[?&]oa=/.test(location.search))return;const q=new URLSearchParams(String(location.hash||'').replace(/^#/,'')),k=q.get('app')||'';if(!k||/^do-|:/.test(k)||["gameboy", "wordpro", "sheet", "deck", "settings", "store", "blitzen", "blocklua", "weather", "taskmgr", "browser"].includes(k)||q.get('full')=='1'||!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.rudolfNative))return;const x=new XMLHttpRequest();x.open('HEAD','a/dd280527192ba379.html',false);x.send();if(x.status!=200)return;window.stop();location.replace('/?oa=dd280527192ba379'+location.hash)}catch(e){}})()</script>
 <!-- 1.6.2 (docs/plan-1.6.2.md Part 14): no script from another site runs in this page or its own frames (it holds rudolfd's token); rudolfd sends the same policy (serve_index) -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:">
 <script>/* (1.6.0, the owner's Vivobook report 1) an app's own window (#app=NAME: oneapp59.js, the native desktop's windows): from its first paint
@@ -13753,13 +13753,16 @@ function hwcBatHealth(b){const wh=(e,c)=>e!=null?e/1e6:c!=null&&b.voltage_min_de
    and the computer was asleep (CLOCK_BOOTTIME ahead of CLOCK_MONOTONIC) for most of the 10 seconds asked */
 function hwcSlept(L){return !!(L&&L.ok&&L.success!==0&&L.slept_ms>=Math.max(3000,(L.asked||10)*1000*0.6))}
 function hwcSleepWhy(L,slept){if(slept)return'';if(!L)return'no answer after waking';if(!L.ok)return'the kernel refused: '+(L.error||'error');if(L.success===0)return'the kernel counted no sleep';return'it was asleep '+(L.slept_ms/1000).toFixed(1)+' s of '+(L.asked||10)}
+/* (1.6.3, fault N34) on the native desktop, each step, each request of the Network step and how it ended, and the check's closing, in
+   native-desktop.log (oneapp59.js oaLog): only what the result keeps (no names or addresses) */
+function hwcLog(t){try{if(typeof ONEAPP!='undefined'&&ONEAPP&&typeof oaLog=='function')oaLog('hwcheck: '+t)}catch(e){}}
 function hwCheck(){const o=document.createElement('div');o.className='natdlg hwc';const R={};let i=0;
  o.innerHTML=`<div class='natbox' role='dialog' aria-modal='true' aria-labelledby='hwct' style='max-width:520px;width:90vw'><div class='msg hwcn'></div><h3 id='hwct'></h3><div class='hwcb'></div><div class='stbtn hwcbt' style='justify-content:flex-end'></div></div>`;
  document.body.appendChild(o);const T=o.querySelector('h3'),B=o.querySelector('.hwcb'),BT=o.querySelector('.hwcbt'),N=o.querySelector('.hwcn');
  const btn=(l,f,pri)=>{const b=document.createElement('button');b.textContent=l;if(pri)b.className='pri';b.onclick=f;BT.appendChild(b);return b};
  let cleanup=null,keysMode=false;const tidy=()=>{if(cleanup){try{cleanup()}catch(e){}cleanup=null}keysMode=false};
- const set=(k,s,d)=>{R[k]={s,d:d||''}};const next=()=>{tidy();i++;show()};const close=()=>{tidy();o.remove()};
- o.onkeydown=e=>{e.stopPropagation();if(e.key=='Escape'&&!keysMode)close()};
+ const set=(k,s,d)=>{R[k]={s,d:d||''};hwcLog(k+': '+s+(d?' ('+d+')':''))};const next=()=>{tidy();i++;show()};const close=why=>{hwcLog('closed at step '+(i+1)+(typeof why=='string'?' ('+why+')':''));tidy();o.remove()};
+ o.onkeydown=e=>{e.stopPropagation();if(e.key=='Escape'&&!keysMode)close('Esc')};addEventListener('pagehide',()=>{if(o.isConnected)hwcLog('the page is going, at step '+(i+1))});
  const steps={
   async sound(){B.innerHTML=`<p>Turn the volume up. Rudolf OS plays two tones on the speakers or headphones in use now.</p><p class='msg hws'></p>`;let s=null;try{s=await rd('system')}catch(e){}
    const cards=s?tmLines(s.audio).filter(l=>/^\s*\d/.test(l)).length:0;B.querySelector('.hws').textContent=cards?`${cards} sound card${cards>1?'s':''}. Another output (HDMI, headphones) can be chosen in Settings › Sound, then checked again.`:'No sound card was found.';
@@ -13771,13 +13774,13 @@ function hwCheck(){const o=document.createElement('div');o.className='natdlg hwc
    if(r.err){set('mic','fail',r.err);M.textContent='The microphone could not be used: '+r.err+'.';btn('Next',next,1);return}
    const heard=r.db>-45;M.textContent=heard?`Heard you (loudest ${r.db.toFixed(0)} dB).`:`Hardly anything was heard (loudest ${r.db.toFixed(0)} dB). Is the microphone muted or turned down?`;
    if(heard){set('mic','pass',r.db.toFixed(0)+' dB');btn('Next',next,1)}else{btn('Try again',()=>{BT.innerHTML='';steps.mic()});btn('Next',()=>{set('mic','fail','no level ('+r.db.toFixed(0)+' dB)');next()},1)}},
-  async net(){B.innerHTML=`<p class='hwnl'>Checking the network…</p><ul class='hwnu'></ul>`;const U=B.querySelector('.hwnu'),li=t=>{const l=document.createElement('li');l.textContent=t;U.appendChild(l)};let s=null,bad=[],notes=[];try{s=await rd('system')}catch(e){}
-   const nets=s?tmLines(s.net).map(l=>l.split(' ')):[];const wired=nets.filter(n=>n[5]!='wifi'),wifi=nets.filter(n=>n[5]=='wifi');
+  async net(){B.innerHTML=`<p class='hwnl'>Checking the network…</p><ul class='hwnu'></ul>`;const U=B.querySelector('.hwnu'),li=t=>{const l=document.createElement('li');l.textContent=t;U.appendChild(l)};let s=null,bad=[],notes=[];hwcLog('net: asking system');try{s=await rd('system')}catch(e){hwcLog('net: system failed: '+e.message)}
+   const nets=s?tmLines(s.net).map(l=>l.split(' ')):[];const wired=nets.filter(n=>n[5]!='wifi'),wifi=nets.filter(n=>n[5]=='wifi');hwcLog(`net: ${wired.length} wired, ${wifi.length} Wi-Fi`);
    wired.forEach(([n,st,sp,,, kind,drv])=>{const up=st=='up';li(`Wired ${n}: ${up?'connected'+(+sp>0?', '+sp+' Mb/s':''):'no cable'}`);if(up&&tmSlow(kind,st,sp,drv)){li('…slower than this chip can go: try another cable or router port.');notes.push('wired '+sp+' Mb/s, slow')}else if(up)notes.push('wired '+sp+' Mb/s')});
-   if(wifi.length){try{const r=await rdPost('wifi/scan');const k=(r.raw||'').split('\n').slice(1).filter(l=>l.split('\t').length>=5).length;li(`Wi-Fi: ${k} network${k==1?'':'s'} in range`);notes.push('wifi '+k+' networks');if(!k)bad.push('no Wi-Fi networks')}catch(e){li('Wi-Fi: '+e.message);bad.push('wifi scan failed')}}
+   if(wifi.length){const t0=Date.now();hwcLog('net: asking wifi/scan');try{const r=await rdPost('wifi/scan');const k=(r.raw||'').split('\n').slice(1).filter(l=>l.split('\t').length>=5).length;hwcLog(`net: wifi/scan: ${k} in ${Date.now()-t0} ms`);li(`Wi-Fi: ${k} network${k==1?'':'s'} in range`);notes.push('wifi '+k+' networks');if(!k)bad.push('no Wi-Fi networks')}catch(e){hwcLog(`net: wifi/scan failed in ${Date.now()-t0} ms: ${e.message}`);li('Wi-Fi: '+e.message);bad.push('wifi scan failed')}}
    else if(!wired.length){li('No network adapter was found.');bad.push('no adapter')}
    B.querySelector('.hwnl').textContent='Downloading from the Rudolf OS update server…';
-   try{const r=await rd('speedtest');const mbps=r.bytes*8/1e6/(Math.max(r.ms,1)/1000);li(`Download: ${mbps.toFixed(mbps<10?1:0)} Mb/s (${fmtB(r.bytes)} in ${(r.ms/1000).toFixed(1)} s)`);notes.push(mbps.toFixed(0)+' Mb/s down')}catch(e){li('Download: '+e.message);bad.push('no download')}
+   const t1=Date.now();hwcLog('net: asking speedtest');try{const r=await rd('speedtest');hwcLog(`net: speedtest: ${r.bytes} bytes in ${r.ms} ms (${Date.now()-t1} ms asked)`);const mbps=r.bytes*8/1e6/(Math.max(r.ms,1)/1000);li(`Download: ${mbps.toFixed(mbps<10?1:0)} Mb/s (${fmtB(r.bytes)} in ${(r.ms/1000).toFixed(1)} s)`);notes.push(mbps.toFixed(0)+' Mb/s down')}catch(e){hwcLog(`net: speedtest failed in ${Date.now()-t1} ms: ${e.message}`);li('Download: '+e.message);bad.push('no download')}
    B.querySelector('.hwnl').textContent=bad.length?'Something is not working:':'The network works.';set('net',bad.length?'fail':'pass',(bad.length?bad.join(', ')+'; ':'')+notes.join(', '));btn('Next',next,1)},
   async usb(){let before=[];try{before=((await rd('disks')).disks||[]).map(d=>d.name)}catch(e){}
    B.innerHTML=`<p>Plug a USB stick (or any USB drive) into a USB port now.</p><p class='msg hwum'>Waiting for it… (30 seconds)</p>`;let done=false,t0=Date.now();
@@ -13848,8 +13851,8 @@ function hwCheck(){const o=document.createElement('div');o.className='natdlg hwc
     set('sleep',slept&&sv.sound!==false?'pass':'fail',slept?'woke after '+(L.slept_ms/1000).toFixed(0)+' s'+(L.mode?', '+L.mode:''):'did not sleep'+(why?': '+why:''));btn('Next',next,1)},bat)},
   done(){T.textContent='Results';N.textContent='';const rec={at:Date.now(),results:R};svj(HWC_K,rec);
    B.innerHTML=`<table class='tmt'><tbody>${HWC_STEPS.map(([k,n])=>R[k]?`<tr><td>${n}</td><td><b class='hwr ${R[k].s}'>${{pass:'✓ works',fail:'✗ problem',skip:'– skipped'}[R[k].s]}</b></td><td class='msg'>${lxEsc(R[k].d)}</td></tr>`:'').join('')}</tbody></table><p class='msg'>The result is added to the system report. Nothing personal is in it.</p>`;
-   if(Object.values(R).some(x=>x.s=='fail')&&typeof sysReportDialog=='function')btn('Report a problem…',()=>{close();sysReportDialog()});btn('Done',close,1)}};
- const show=()=>{BT.innerHTML='';if(i>=HWC_STEPS.length)return steps.done();const [k,n]=HWC_STEPS[i];N.textContent=`Step ${i+1} of ${HWC_STEPS.length}`;T.textContent=n;BT.appendChild(Object.assign(document.createElement('button'),{textContent:'Stop',onclick:close}));steps[k]()};
+   if(Object.values(R).some(x=>x.s=='fail')&&typeof sysReportDialog=='function')btn('Report a problem…',()=>{close('Report a problem');sysReportDialog()});btn('Done',()=>close('Done'),1)}};
+ const show=()=>{BT.innerHTML='';if(i>=HWC_STEPS.length)return steps.done();const [k,n]=HWC_STEPS[i];hwcLog('step '+(i+1)+': '+k);N.textContent=`Step ${i+1} of ${HWC_STEPS.length}`;T.textContent=n;BT.appendChild(Object.assign(document.createElement('button'),{textContent:'Stop',onclick:()=>close('Stop')}));steps[k]()};
  show();return o}
 
 __svcMod("devlink40.js");
@@ -21417,7 +21420,18 @@ html.oavk #vkb{display:block!important;visibility:visible!important;position:fix
    if(oaExt(ONEAPP.k)){const ms=Math.round(performance.now());if(ms>3000)console.warn('oa: '+ONEAPP.k+' asked of rudolfd '+ms+' ms after its page began');   /* (2026-11-17: the native log says how long the unseen page took on this computer before the program was asked for) */
     Promise.resolve(r).catch(e=>console.warn(e)).then(()=>{if(OA_XGO)OA_XGO.go()}).then(()=>setTimeout(()=>{if(!OA.main&&!OA.done)oaDone()},2500));return}}}catch(e){console.warn(e)}
  /* an app that opens no window (or not yet: a large app loads its files first) */
- setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed(app.name+' did not open a window.');oaPost({op:'close'})}},15000)}
+ oaNoWin(app.name)}
+/* (1.6.3, fault N34, the owner's Vivobook: Check this computer's window went by itself during its Network step) a page whose action is a
+   dialog of the page's own (#app=do-hwcheck: hwcheck30.js's .natdlg; Settings › Apps' do-debpasswd) makes no window, so 15 s after it
+   opened it was taken for an app that did not open one and closed, the check half done; Standard has no such deadline. Its dialog open,
+   the page stays until it is gone (two looks a second apart: one dialog can follow another), then closes as an app's window does */
+const OA_DLG='body>.rmodal,body>.natdlg';
+function oaNoWin(name){setTimeout(()=>{if(OA.main||OA.done)return;
+  if(!document.querySelector(OA_DLG)){oaClosed(name+' did not open a window.');oaPost({op:'close',why:'no window 15 s after it opened'});return}
+  oaLog(name+': no window, its dialog open: kept until the dialog closes');let gone=0;
+  const chk=()=>{if(OA.main||OA.done)return;if(document.querySelector(OA_DLG))gone=0;else if(++gone>=2)return oaDone('its dialog closed');setTimeout(chk,1000)};setTimeout(chk,1000)},15000)}
+/* (N34) a line in native-desktop.log, from the native shell (WebKit's console lines go to its stdout, which a file keeps in a buffer) */
+function oaLog(t){try{if(oaNative())oaPost({op:'log',t:String(t).slice(0,240)});else console.warn('oa: '+t)}catch(e){}}
 /* (the start-up page's part: #app=do-start, or the hidden page's with &start=1) */
 function oaStartRun(){try{whatsNew=()=>oaPost({op:'open',app:'help',page:'new'});
    /* (the release seen is kept: devices26.js sets S.seenRel, but persistS writes the saved settings, SC, which it left out, so every
@@ -21578,11 +21592,11 @@ function oaMain(W){OA.main=W;OA.want=0;
  const mo=new MutationObserver(()=>{if(!W.el.isConnected){mo.disconnect();oaDone()}});mo.observe(document.body,{childList:true,subtree:true});
  setTimeout(()=>{try{W.focus()}catch(e){}},0)}
 /* the app has closed: its files and settings are written, then the page closes */
-async function oaDone(){if(OA.done)return;OA.done=1;
+async function oaDone(why){if(OA.done)return;OA.done=1;
  try{fsFlush()}catch(e){}
  try{if(typeof HD!='undefined'&&HD.chain)await Promise.race([HD.chain,new Promise(r=>setTimeout(r,8000))])}catch(e){}
  try{if(window.__rudolfLsFlush)await window.__rudolfLsFlush()}catch(e){}
- oaPost({op:'close'});
+ oaPost({op:'close',why:typeof why=='string'&&why?why:'its window closed'});
  try{window.close()}catch(e){}
  setTimeout(()=>oaClosed(''),300)}
 function oaClosed(why){if(document.getElementById('oaclosed'))return;const d=document.createElement('div');d.id='oaclosed';d.setAttribute('role','status');

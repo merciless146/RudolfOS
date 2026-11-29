@@ -899,7 +899,7 @@ window.__svcList=()=>{return SVC.held.map(h=>({mod:h.mod,t:h.t,ms:h.ms,run:h.rea
 
 /* (1.6.1, the native desktop's apps' page: a module left out of it, read and run the first time anything of it is used; its functions'
    stubs then call its own, and a wrapper another module put over a stub stays the one the page calls) */
-const __OAM={"wp25.js":{"u":"a/97bd25f9f175b25c.js","f":["wpWmCss","wpCsv","wpToMd","wpReadability","wpExtend"],"v":[]},"mail25.js":{"u":"a/f1c752315892f36f.js","f":["mlText","emailCompose"],"v":["mlEsc","ML_WEB","ML_MAX"]},"wifi26.js":{"u":"a/e39628847cc7b999.js","f":["wfDecode","wfBars","wfKind","wfStatus","wfAdapterName","wifiPanel"],"v":[]},"emusnes26.js":{"u":"a/63f5c8abe99e9dcb.js","f":[],"v":["EMU_SNES_URL"]},"dlrm61.js":{"u":"a/75093b10ef54eb44.js","f":["dlFmtB","dlLeft","dlBarHtml","dlSpeed","dlRemove","dlWhere","dlFindAsk"],"v":[]},"luau30.js":{"u":"a/461125e61c1ca012.js","f":["luauWorker","luauFetch","luauModule","luauDialect","luauRun","luauDefs","luauDropChecker","luauSend","luauIdle","luauChecker","luauWarm","luauKind","luauCheck","luauBlitzen"],"v":["LUAU","LUAU_LIB","LUAU_WORKER","LUAU_ROBLOX_GAME"]},"drivecopy60.js":{"u":"a/3c0158bdcf121cbe.js","f":["dcTargets","driveCopyDlg"],"v":["DC_LAST","dcEsc","dcB"]},"hwcheck30.js":{"u":"a/4fa71b5ea3fb4fb7.js","f":["hwcLast","hwcSummary","hwcTone","hwcToneEnd","hwcMicPeak","hwcFps","hwcKeyLabels","hwcBatHealth","hwcSlept","hwcSleepWhy","hwCheck"],"v":["HWC_K","HWC_STEPS","HWC_AC","HWC_KROWS","HWC_KNAMES","HWC_KWIDE"]},"notey45.js":{"u":"a/23c18532c1469ee4.js","f":["offNotey"],"v":[]},"weather47.js":{"u":"a/6879a36d61c8e6ec.js","f":["wxTz","wxTzCity","wxSearch","weatherLoc","wxF","wxT","wxSet"],"v":[]},"setsearch59.js":{"u":"a/34f09ec9aa5bc511.js","f":["ssClean","ssHarvest","ssAll","ssMatch","ssMark","ssOpen","ssAttach"],"v":["SS_KEYS","SSLIVE","ssWords"]}},__OAS={},__OAR={},__OAD={};for(const m in __OAM)for(const n of __OAM[m].f)__OAS[n]=globalThis[n];
+const __OAM={"wp25.js":{"u":"a/97bd25f9f175b25c.js","f":["wpWmCss","wpCsv","wpToMd","wpReadability","wpExtend"],"v":[]},"mail25.js":{"u":"a/f1c752315892f36f.js","f":["mlText","emailCompose"],"v":["mlEsc","ML_WEB","ML_MAX"]},"wifi26.js":{"u":"a/e39628847cc7b999.js","f":["wfDecode","wfBars","wfKind","wfStatus","wfAdapterName","wifiPanel"],"v":[]},"emusnes26.js":{"u":"a/63f5c8abe99e9dcb.js","f":[],"v":["EMU_SNES_URL"]},"dlrm61.js":{"u":"a/75093b10ef54eb44.js","f":["dlFmtB","dlLeft","dlBarHtml","dlSpeed","dlRemove","dlWhere","dlFindAsk"],"v":[]},"luau30.js":{"u":"a/461125e61c1ca012.js","f":["luauWorker","luauFetch","luauModule","luauDialect","luauRun","luauDefs","luauDropChecker","luauSend","luauIdle","luauChecker","luauWarm","luauKind","luauCheck","luauBlitzen"],"v":["LUAU","LUAU_LIB","LUAU_WORKER","LUAU_ROBLOX_GAME"]},"drivecopy60.js":{"u":"a/3c0158bdcf121cbe.js","f":["dcTargets","driveCopyDlg"],"v":["DC_LAST","dcEsc","dcB"]},"hwcheck30.js":{"u":"a/c8bbb32225dfff30.js","f":["hwcLast","hwcSummary","hwcTone","hwcToneEnd","hwcMicPeak","hwcFps","hwcKeyLabels","hwcBatHealth","hwcSlept","hwcSleepWhy","hwcLog","hwCheck"],"v":["HWC_K","HWC_STEPS","HWC_AC","HWC_KROWS","HWC_KNAMES","HWC_KWIDE"]},"notey45.js":{"u":"a/23c18532c1469ee4.js","f":["offNotey"],"v":[]},"weather47.js":{"u":"a/6879a36d61c8e6ec.js","f":["wxTz","wxTzCity","wxSearch","weatherLoc","wxF","wxT","wxSet"],"v":[]},"setsearch59.js":{"u":"a/34f09ec9aa5bc511.js","f":["ssClean","ssHarvest","ssAll","ssMatch","ssMark","ssOpen","ssAttach"],"v":["SS_KEYS","SSLIVE","ssWords"]}},__OAS={},__OAR={},__OAD={};for(const m in __OAM)for(const n of __OAM[m].f)__OAS[n]=globalThis[n];
 function __oam(m,n,t,a,nt){if(!__OAD[m]){__OAD[m]=1;(window.__oaLazy=window.__oaLazy||[]).push(m+(n?' ('+n+')':''));console.warn('apps page: '+m+' read'+(n?' for '+n:''));
  const x=new XMLHttpRequest();x.open('GET',__OAM[m].u,false);x.send();if(x.status!=200){__OAD[m]=0;throw new Error(m+' could not be read ('+__OAM[m].u+')')}
  const cur={};for(const k of __OAM[m].f)cur[k]=globalThis[k];for(const k of __OAM[m].v)delete globalThis[k];
@@ -13259,6 +13259,7 @@ function hwcKeyLabels(){return __oam("hwcheck30.js","hwcKeyLabels",this,argument
 function hwcBatHealth(){return __oam("hwcheck30.js","hwcBatHealth",this,arguments,new.target)}
 function hwcSlept(){return __oam("hwcheck30.js","hwcSlept",this,arguments,new.target)}
 function hwcSleepWhy(){return __oam("hwcheck30.js","hwcSleepWhy",this,arguments,new.target)}
+function hwcLog(){return __oam("hwcheck30.js","hwcLog",this,arguments,new.target)}
 function hwCheck(){return __oam("hwcheck30.js","hwCheck",this,arguments,new.target)}
 Object.defineProperty(globalThis,"HWC_K",{configurable:true,get(){__oam("hwcheck30.js");return (0,eval)("HWC_K")}});
 Object.defineProperty(globalThis,"HWC_STEPS",{configurable:true,get(){__oam("hwcheck30.js");return (0,eval)("HWC_STEPS")}});
@@ -20688,7 +20689,18 @@ html.oavk #vkb{display:block!important;visibility:visible!important;position:fix
    if(oaExt(ONEAPP.k)){const ms=Math.round(performance.now());if(ms>3000)console.warn('oa: '+ONEAPP.k+' asked of rudolfd '+ms+' ms after its page began');   /* (2026-11-17: the native log says how long the unseen page took on this computer before the program was asked for) */
     Promise.resolve(r).catch(e=>console.warn(e)).then(()=>{if(OA_XGO)OA_XGO.go()}).then(()=>setTimeout(()=>{if(!OA.main&&!OA.done)oaDone()},2500));return}}}catch(e){console.warn(e)}
  /* an app that opens no window (or not yet: a large app loads its files first) */
- setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed(app.name+' did not open a window.');oaPost({op:'close'})}},15000)}
+ oaNoWin(app.name)}
+/* (1.6.3, fault N34, the owner's Vivobook: Check this computer's window went by itself during its Network step) a page whose action is a
+   dialog of the page's own (#app=do-hwcheck: hwcheck30.js's .natdlg; Settings › Apps' do-debpasswd) makes no window, so 15 s after it
+   opened it was taken for an app that did not open one and closed, the check half done; Standard has no such deadline. Its dialog open,
+   the page stays until it is gone (two looks a second apart: one dialog can follow another), then closes as an app's window does */
+const OA_DLG='body>.rmodal,body>.natdlg';
+function oaNoWin(name){setTimeout(()=>{if(OA.main||OA.done)return;
+  if(!document.querySelector(OA_DLG)){oaClosed(name+' did not open a window.');oaPost({op:'close',why:'no window 15 s after it opened'});return}
+  oaLog(name+': no window, its dialog open: kept until the dialog closes');let gone=0;
+  const chk=()=>{if(OA.main||OA.done)return;if(document.querySelector(OA_DLG))gone=0;else if(++gone>=2)return oaDone('its dialog closed');setTimeout(chk,1000)};setTimeout(chk,1000)},15000)}
+/* (N34) a line in native-desktop.log, from the native shell (WebKit's console lines go to its stdout, which a file keeps in a buffer) */
+function oaLog(t){try{if(oaNative())oaPost({op:'log',t:String(t).slice(0,240)});else console.warn('oa: '+t)}catch(e){}}
 /* (the start-up page's part: #app=do-start, or the hidden page's with &start=1) */
 function oaStartRun(){try{whatsNew=()=>oaPost({op:'open',app:'help',page:'new'});
    /* (the release seen is kept: devices26.js sets S.seenRel, but persistS writes the saved settings, SC, which it left out, so every
@@ -20849,11 +20861,11 @@ function oaMain(W){OA.main=W;OA.want=0;
  const mo=new MutationObserver(()=>{if(!W.el.isConnected){mo.disconnect();oaDone()}});mo.observe(document.body,{childList:true,subtree:true});
  setTimeout(()=>{try{W.focus()}catch(e){}},0)}
 /* the app has closed: its files and settings are written, then the page closes */
-async function oaDone(){if(OA.done)return;OA.done=1;
+async function oaDone(why){if(OA.done)return;OA.done=1;
  try{fsFlush()}catch(e){}
  try{if(typeof HD!='undefined'&&HD.chain)await Promise.race([HD.chain,new Promise(r=>setTimeout(r,8000))])}catch(e){}
  try{if(window.__rudolfLsFlush)await window.__rudolfLsFlush()}catch(e){}
- oaPost({op:'close'});
+ oaPost({op:'close',why:typeof why=='string'&&why?why:'its window closed'});
  try{window.close()}catch(e){}
  setTimeout(()=>oaClosed(''),300)}
 function oaClosed(why){if(document.getElementById('oaclosed'))return;const d=document.createElement('div');d.id='oaclosed';d.setAttribute('role','status');

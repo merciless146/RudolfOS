@@ -1,0 +1,35 @@
+name: Check this computer stays open on Native (1.6.3, fault N34)
+# Task Manager's Check this computer on the native desktop (#app=do-hwcheck: a dialog in a window of its own) must stay open through its
+# steps (it closed 15 s after it opened, during its Network step) and say each step and request, and its window's close, in the log:
+# the page in Chromium with the native shell's message handler (iso/qt/shell2/hwcheckna163_t.js), then rudolf-native itself
+# (iso/qt/native/hwcheckna163n_t.js); oneapp59_t.js (the one-app page) unchanged.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/hwcheck30.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/hwcheckna163_t.js',
+      'iso/qt/native/hwcheckna163n_t.js', '.github/workflows/hwcheckna163-check.yml']
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page and rudolf-native
+        run: |
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm
+      - name: "hwcheckna163_t.js: the page, in Chromium"
+        run: cd iso/qt/shell2 && NODE_PATH=$GITHUB_WORKSPACE/node_modules HWCNA_PORT=8631 node hwcheckna163_t.js
+      - name: "oneapp59_t.js: the one-app page, unchanged"
+        run: cd iso/qt/shell2 && NODE_PATH=$GITHUB_WORKSPACE/node_modules ONEAPP59_PORT=8632 node oneapp59_t.js
+      - name: "hwcheckna163n_t.js: in rudolf-native"
+        run: mkdir -p out/n && NODE_PATH=$PWD/node_modules SAME_SCRIPT=hwcheckna163n_t.js SAME_PORT=8640 SAME_DSP=:93 sh iso/qt/native/same_t.sh $PWD/out/n "" $RUNNER_TEMP/rudolf-native
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: hwcheckna163, retention-days: 7, path: out}
