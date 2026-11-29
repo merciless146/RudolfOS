@@ -126,4 +126,34 @@ rm -f /run/rudolf/home-session
 o=$(t 'POST home/guest?end=1' 'GET home?acct=u-bob')
 ok "39. ...live: the guest's sign-out ends it, and the sign-in screen is as before" "$(echo "$o" | sed -n 1p | grep -q '^HTTP/1.1 200.*ended' && echo "$o" | sed -n 2p | grep -q '^HTTP/1.1 200' && [ ! -e /run/rudolf/guest-session ] && echo 1)" "$o"
 ok "40. an account's sign-in removes the guest's marker (home_bind)" "$(grep -q 'home_unbind(); unlink(GUEST_SESSION);' $HERE/../../sys/rudolfd-home.inc && echo 1)"
+# (1.6.3, the security review, later on 2026-11-29: Downloads' own requests by name -- keep, quarantine, release, copy,
+# rename, delete, read, the lists, dl/link, clear -- built a path under Downloads and used it as root. Every folder there is
+# the desktop user's, so a program of theirs could make .accounts/ACCT, .quarantine or .incoming a link to any folder (no race
+# needed): root then deleted, moved, read or gave away that folder's files, and chown() gave the linked folder itself to the
+# desktop user. Now each folder is reached with no link on the way and each file is never a link.)
+rm -f /run/rudolf/guest-session; echo u-ann > /run/rudolf/home-session
+L=$T/dl2; X2=$T/rootfiles; rm -rf $L $X2; mkdir -p $L/.accounts $L/.incoming $X2; chown -R 1000:1000 $L
+for f in victim keepme copyme readme listed; do echo ROOT-$f > $X2/$f; done; chown -R 0:0 $X2; chmod 755 $X2
+t2() { $T/t $L $T/dlzip.sh "$@"; }
+ln -s $X2 $L/.accounts/u-ann
+o=$(t2 'POST file?name=victim&acct=u-ann&from=home&to=del' 'POST file?name=keepme&acct=u-ann&from=home&to=quar' 'POST file?name=copyme&acct=u-ann&from=home&to=copy' 'POST file?name=keepme&acct=u-ann&from=home&to=rename&as=x' 'GET read?name=readme&acct=u-ann&from=home' 'GET home?acct=u-ann' "GET link?path=$L/.accounts/u-ann/readme")
+ok "41. an account's folder made a link to root's: delete, quarantine, copy, rename, read, its list and a link to a file all refused" "$([ -z "$(echo "$o" | grep '^HTTP/1.1 200' | grep -v '"items":\[\]')" ] && ! echo "$o" | grep -q 'ROOT-\|"listed"' && [ "$(ls $X2 | wc -l)" = 5 ] && [ -z "$(find $X2 ! -user 0)" ] && echo 1)" "$o $(ls -ln $X2)"
+o=$(t2 'POST clear?acct=u-ann')
+ok "42. ...and clearing that account's folder removes the link, never root's files behind it" "$([ "$(ls $X2 | wc -l)" = 5 ] && [ ! -e $L/.accounts/u-ann ] && echo 1)" "$o $(ls -ln $X2 $L/.accounts)"
+mkdir $L/.accounts/u-ann; echo mine > $L/.accounts/u-ann/mine.txt; chown -R 1000:1000 $L/.accounts/u-ann
+ln -s $X2 $L/.quarantine
+o=$(t2 'POST file?name=mine.txt&acct=u-ann&from=home&to=quar' 'GET quarantine' 'POST file?name=listed&acct=u-ann&from=quarantine&to=del' 'POST file?name=listed&to=release&acct=u-ann')
+ok "43. the quarantine made a link to root's folder: that folder is never given to the desktop user, nothing moved in or out of it" "$([ "$(stat -c %u $X2)" = 0 ] && [ "$(ls $X2 | wc -l)" = 5 ] && [ -f $L/.accounts/u-ann/mine.txt ] && ! echo "$o" | grep -q '"listed"' && [ -z "$(echo "$o" | grep '^HTTP/1.1 200' | grep -v '"items":\[\]')" ] && echo 1)" "$o $(ls -lnd $X2)"
+rm $L/.quarantine; rm -rf $L/.incoming; ln -s $X2 $L/.incoming
+o=$(t2 'GET incoming' 'POST file?name=keepme&to=keep&acct=u-ann' 'GET read?name=readme&acct=u-ann')
+ok "44. ...the incoming folder made a link: not listed, kept from, nor read" "$(! echo "$o" | grep -q 'ROOT-\|"keepme"' && [ -f $X2/keepme ] && [ ! -e $L/.accounts/u-ann/keepme ] && echo 1)" "$o"
+rm $L/.incoming; mkdir $L/.incoming; ln -s $X2/readme $L/.accounts/u-ann/evil.txt; chown -h 1000:1000 $L/.accounts/u-ann/evil.txt
+o=$(t2 "GET link?path=$L/.accounts/u-ann/evil.txt" 'GET read?name=evil.txt&acct=u-ann&from=home' 'POST file?name=evil.txt&acct=u-ann&from=home&to=copy')
+ok "45. a file that is a link to root's file: no link to it, not read, not copied" "$(! echo "$o" | grep -q 'ROOT-' && [ -z "$(echo "$o" | grep '^HTTP/1.1 200')" ] && echo 1)" "$o"
+rm $L/.accounts/u-ann/evil.txt; echo dl > $L/.incoming/new.bin; chown 1000:1000 $L/.incoming/new.bin
+o=$(t2 'POST file?name=new.bin&to=keep&acct=u-ann' 'POST file?name=new.bin&acct=u-ann&from=home&to=copy' 'POST file?name=new.bin&acct=u-ann&from=home&to=rename&as=named.bin' 'POST file?name=named.bin&acct=u-ann&from=home&to=rename&as=new (2).bin' 'POST file?name=mine.txt&acct=u-ann&from=home&to=quar' 'POST file?name=mine.txt&to=release&acct=u-ann' "GET link?path=$L/.accounts/u-ann/named.bin" 'GET home?acct=u-ann' 'GET read?name=named.bin&acct=u-ann&from=home' 'POST file?name=named.bin&acct=u-ann&from=home&to=del')
+ok "46. ...while every request works as before on the folders as they should be (keep, copy, rename, a name taken, quarantine, release, a link, the list, read, delete)" "$(echo "$o" | sed -n 1p | grep -q '^HTTP/1.1 200' && echo "$o" | sed -n 2p | grep -q '"name":"new (2).bin"' && echo "$o" | sed -n 3p | grep -q '^HTTP/1.1 200' && echo "$o" | sed -n 4p | grep -q '^HTTP/1.1 409' && echo "$o" | sed -n 5p | grep -q '^HTTP/1.1 200' && echo "$o" | sed -n 6p | grep -q '"name":"mine.txt"' && echo "$o" | sed -n 7p | grep -q '"url":"/dlf/' && echo "$o" | sed -n 8p | grep -q '"named.bin"' && echo "$o" | sed -n 9p | grep -q '^HTTP/1.1 200.*dl' && echo "$o" | sed -n 10p | grep -q 'deleted' && [ "$(stat -c %u "$L/.accounts/u-ann/new (2).bin")" = 1000 ] && [ "$(stat -c %u $L/.quarantine)" = 1000 ] && [ ! -e $L/.accounts/u-ann/named.bin ] && echo 1)" "$o"
+o=$(t2 "GET link?path=$L/.accounts/u-bob/x")
+ok "47. dl/link to another account's file: refused (the account check this request had missed)" "$(echo "$o" | grep -q '^HTTP/1.1 403' && echo 1)" "$o"
+rm -f /run/rudolf/home-session
 echo "$((N-F))/$N passed"; [ $F = 0 ]
