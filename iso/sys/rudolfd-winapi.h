@@ -181,6 +181,7 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"home/copy",
 	"home/delete",
 	"home/forget",
+	"home/guest",
 	"home/hash",
 	"home/link",
 	"home/list",

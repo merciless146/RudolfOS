@@ -25,10 +25,18 @@ static char DLZIP_SH[200] = "/usr/lib/rudolf/dlzip.sh", DLZIP_OUT[200] = RUN "/d
    name of the right shape, which any page of the desktop may say. The guest's store and the shared one are nobody's (the
    guest is a shared sandbox by design). With no account signed in nothing is refused here and there is no desktop to ask:
    the sign-in screen's own housekeeping (and the checks, which run so) go on as before. */
+/* 1.6.3 (the security review of 2026-11-29): Guest binds no folder, so it made no session, and while Guest was signed in nothing
+   was refused -- the guest's windows could name any account's Downloads and desktop. Guest's sign-in now says so (home/guest,
+   rudolfd-home.inc), and this marker stands for the session until an account signs in (home_bind removes it). It can only
+   narrow what is allowed, never widen it: it is never written while an account is signed in, and on an installed system it is
+   not taken back by a request (any window could send one), only by the next sign-in or a restart (RUN is in memory). */
+#define GUEST_SESSION RUN "/guest-session"
 static void dlz_sess(char *o, size_t n)
 {
 	/* rudolfd-home.inc's HOME_SESSION, written by home_bind and removed at sign-out (this include comes before it) */
-	o[0] = 0; char *c = slurp(RUN "/home-session", NULL); if (!c) return; trim(c); snprintf(o, n, "%s", c); free(c);
+	o[0] = 0; char *c = slurp(RUN "/home-session", NULL);
+	if (!c) { if (!access(GUEST_SESSION, F_OK)) snprintf(o, n, "guest"); return; }
+	trim(c); snprintf(o, n, "%s", c); free(c);
 }
 /* the rule itself, apart from where the session is kept (1.6.3 Part 10, item 1: the account a request names must be the one
    signed in -- never only a name of the right shape, which any page of the desktop may say). Nothing signed in is the sign-in
@@ -128,7 +136,7 @@ static int dlzip_at_path(struct req *r, const char *p, char *zp, size_t zn, char
    page still has its result (15 minutes, as dlzip_pending counts). A path may only name a file inside it: the antivirus
    reads there, and its quarantine or deletion moves and removes there -- never another file of the computer, another
    account's included, which is what naming any path the account may read would have allowed. */
-static int dlz_in_dest(const char *real)
+static int dlz_in_dest(const char *real, char *dest, size_t dn)
 {
 	struct stat st;
 	if (stat(DLZIP_DEST, &st) || time(NULL) - st.st_mtime >= 900) return 0;
@@ -146,19 +154,46 @@ static int dlz_in_dest(const char *real)
 		char want[PATH_MAX + 2]; snprintf(want, sizeof want, "%s/", path);
 		size_t l = strlen(path) ? strlen(want) : 0;
 		ok = l && *path == '/' && !strncmp(real, want, l) && real[l];
+		if (ok && dest) ok = (size_t)snprintf(dest, dn, "%s", path) < dn;
 	}
 	free(d); return ok;
 }
+/* 1.6.3 (the security review of 2026-11-29): the file is reached through the folder, never again through its path. A path
+   checked with realpath() and then used by name gives a program of the desktop user's (who owns the unpacked folder and the
+   quarantine) the moment between the two to swap a folder on the way for a link -- and rudolfd, which is root, would then read,
+   delete or move whatever the link names, and chown() would give it to that user. So: the extraction's folder is opened with
+   no link anywhere in its path (RESOLVE_NO_SYMLINKS), the file and its folder inside it with no link and nothing above it
+   (RESOLVE_BENEATH), and every step after is by descriptor (unlinkat, renameat2 with RENAME_NOREPLACE, fchownat with
+   AT_SYMLINK_NOFOLLOW). A link anywhere is refused, as the unpacking already removed every link it made. */
+#include <linux/openat2.h>
+static int dlz_openat2(int dfd, const char *p, int flags, unsigned long long res)
+{
+	struct open_how h; memset(&h, 0, sizeof h); h.flags = (unsigned long long)(flags | O_CLOEXEC); h.resolve = res;
+	return (int)syscall(SYS_openat2, dfd, p, &h, sizeof h);
+}
+/* the folder (dirfd, O_PATH) a relative name's file is in, under the extraction's folder, and the file's own name (base) */
+static int dlz_parent(int dest, const char *rel, char *base, size_t bn)
+{
+	const char *sl = strrchr(rel, '/'); const char *b = sl ? sl + 1 : rel;
+	if (!*b || !strcmp(b, ".") || !strcmp(b, "..") || (size_t)snprintf(base, bn, "%s", b) >= bn) return -1;
+	if (!sl) return dlz_openat2(dest, ".", O_PATH | O_DIRECTORY, RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS);
+	char d[PATH_MAX]; size_t l = (size_t)(sl - rel); if (!l || l >= sizeof d) return -1;
+	memcpy(d, rel, l); d[l] = 0;
+	return dlz_openat2(dest, d, O_PATH | O_DIRECTORY, RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS);
+}
 static void api_dl_path(struct req *r, const char *what, int post)
 {
-	char fp[PATH_MAX]; struct stat st;
+	char fp[PATH_MAX], dest[PATH_MAX]; struct stat st;
 	if (!dlzip_real(r, qparam(r->query, "path"), fp, sizeof fp, &st)) return;
-	if (!dlz_in_dest(fp)) { reply_err(r->fd, 403, "only a file inside the folder the extraction made"); return; }
+	if (!dlz_in_dest(fp, dest, sizeof dest)) { reply_err(r->fd, 403, "only a file inside the folder the extraction made"); return; }
+	const char *rel = fp + strlen(dest) + 1;   /* (dlz_in_dest: fp is dest, a slash, and at least one more character) */
+	int dd = dlz_openat2(AT_FDCWD, dest, O_PATH | O_DIRECTORY, RESOLVE_NO_SYMLINKS);
+	if (dd < 0) { reply_err(r->fd, 404, "the file is not there any more"); return; }
 	if (!strcmp(what, "read")) {
+		int f = dlz_openat2(dd, rel, O_RDONLY | O_NOFOLLOW | O_NONBLOCK, RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS); close(dd);
+		if (f < 0 || fstat(f, &st) || !S_ISREG(st.st_mode)) { if (f >= 0) close(f); reply_err(r->fd, 404, "the file is not there any more"); return; }
 		const char *os = qparam(r->query, "off"), *ls = qparam(r->query, "len");
 		long long off = os ? atoll(os) : 0, len = ls ? atoll(ls) : 8 << 20;
-		int f = open(fp, O_RDONLY | O_NOFOLLOW);
-		if (f < 0) { reply_err(r->fd, 404, "the file is not there any more"); return; }
 		if (len < 0 || len > 8 << 20) len = 8 << 20;
 		if (off < 0) off = st.st_size + off < 0 ? 0 : st.st_size + off;
 		if (off > st.st_size) off = st.st_size;
@@ -169,17 +204,23 @@ static void api_dl_path(struct req *r, const char *what, int post)
 		if (!b) { reply_err(r->fd, 500, "no memory"); return; }
 		reply(r->fd, 200, "application/octet-stream", b, got, NULL); free(b); return;
 	}
-	if (!post) { reply_err(r->fd, 400, "use POST"); return; }
+	if (!post) { close(dd); reply_err(r->fd, 400, "use POST"); return; }
 	const char *to = qparam(r->query, "to");
-	if (!to || (strcmp(to, "quar") && strcmp(to, "del"))) { reply_err(r->fd, 400, "to=quar or del"); return; }
-	if (!strcmp(to, "del")) { if (unlink(fp)) { reply_err(r->fd, 500, strerror(errno)); return; } reply_ok(r->fd, "deleted"); return; }
-	char b[300]; snprintf(b, sizeof b, "%s", strrchr(fp, '/') + 1);
-	mkdir(QUARANTINE, 0700); if (chown(QUARANTINE, 1000, 1000)) {}
-	char dst[700]; dl_unique(QUARANTINE, b, dst, sizeof dst);
-	if (rename(fp, dst)) { reply_err(r->fd, 500, strerror(errno)); return; }
-	if (chown(dst, 1000, 1000)) {}
+	if (!to || (strcmp(to, "quar") && strcmp(to, "del"))) { close(dd); reply_err(r->fd, 400, "to=quar or del"); return; }
+	char b[NAME_MAX + 1]; int pd = dlz_parent(dd, rel, b, sizeof b); close(dd);
+	if (pd < 0 || fstatat(pd, b, &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode)) { if (pd >= 0) close(pd); reply_err(r->fd, 404, "the file is not there any more"); return; }
+	if (!strcmp(to, "del")) { int e = unlinkat(pd, b, 0) ? errno : 0; close(pd); if (e) { reply_err(r->fd, 500, strerror(e)); return; } reply_ok(r->fd, "deleted"); return; }
+	mkdir(QUARANTINE, 0700);
+	int qd = dlz_openat2(AT_FDCWD, QUARANTINE, O_PATH | O_DIRECTORY, RESOLVE_NO_SYMLINKS);
+	if (qd < 0) { close(pd); reply_err(r->fd, 500, "the quarantine cannot be opened"); return; }
+	if (fchownat(qd, "", 1000, 1000, AT_EMPTY_PATH)) {}
+	char dst[700]; dl_unique(QUARANTINE, b, dst, sizeof dst); const char *db = strrchr(dst, '/') + 1;
+	int e = renameat2(pd, b, qd, db, RENAME_NOREPLACE) ? errno : 0; close(pd);
+	if (e) { close(qd); reply_err(r->fd, 500, strerror(e)); return; }
+	if (fchownat(qd, db, 1000, 1000, AT_SYMLINK_NOFOLLOW)) {}
+	close(qd);
 	char ob[760]; str s = {0}; sadd(&s, "{\"ok\":true,\"path\":"); sjson(&s, dl_out(dst, ob, sizeof ob));
-	sadd(&s, ",\"name\":"); sjson(&s, strrchr(dst, '/') + 1); sadd(&s, ",\"size\":%lld}", (long long)st.st_size);
+	sadd(&s, ",\"name\":"); sjson(&s, db); sadd(&s, ",\"size\":%lld}", (long long)st.st_size);
 	reply_json(r->fd, &s); return;
 }
 /* a path inside the folder an extraction made: relative, nothing of it above that folder, no control characters */
