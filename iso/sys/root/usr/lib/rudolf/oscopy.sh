@@ -8,6 +8,26 @@
 
 # 1 when the drive Rudolf OS runs from has a boot image (RUDOLF_MEDIA: tests)
 os_running_bootonly() { [ -e "${RUDOLF_MEDIA:-/live/media}/rudolf/bootonly" ] && echo 1 || echo 0; }
+# 1.6.3 (the owner, 2026-11-29: a Dell installed from a stick came up with the old desktop, whose setup wizard was restarted
+# under the person): the drive Rudolf OS runs from has updates installed on it (a system update in os/system, or a desktop
+# update in os/current), so the system it runs is newer than its disc image. Install here then copies them too, or the new
+# installation would run the older image, with whatever that image had not fixed yet.
+os_sys_good() { _g=$(sed -n 's/^good=//p' "$1/system/state" 2>/dev/null || true); case "$_g" in a|b) [ -e "$1/system/$_g/complete" ];; *) false;; esac; }
+os_running_updated() { _o=${RUDOLF_OSD:-/persist/os}; os_sys_good "$_o" || [ -e "$_o/current/index.html" ]; }
+# os_carry DEST SRCOS: the system update (os/system, when it has a good, complete slot: checked after with os_check) and the
+# desktop update (os/current), and nothing else of SRCOS (not its Linux box, apps or Blitzen's model, which os_copy takes)
+os_carry() {
+	_d=$1; _s=$2; _w=
+	os_sys_good "$_s" && _w="$_w system"; [ -e "$_s/current/index.html" ] && _w="$_w current"
+	[ -n "$_w" ] || return 0
+	_need=0; for _e in $_w; do _need=$((_need + $(du -sk "$_s/$_e" | cut -f1))); done; _free=$(df -k "$_d" | awk 'NR==2 {print $4}')
+	[ "$_need" -lt $((_free - 262144)) ] || { echo "Not enough room for this Rudolf OS's updates ($((_need / 1024)) MiB). Use a bigger drive."; return 11; }
+	echo "Copying this Rudolf OS's installed updates ($((_need / 1024)) MiB) ..."; mkdir -p "$_d/os"
+	for _e in $_w; do cp -a "$_s/$_e" "$_d/os/" || { echo "This Rudolf OS's updates could not be copied: the drive may be failing or was unplugged."; return 13; }; done
+	case "$_w" in *system*) echo "Checking the installed system ..."; os_check "$_d" 1 "$_s" || return $?;; esac
+	case "$_w" in *current*) cmp -s "$_s/current/index.html" "$_d/os/current/index.html" || { echo "The desktop update copied does not match this one."; return 13; };; esac
+	return 0
+}
 
 # os_copy DEST SRCOS: the installed system (SRCOS: /persist/os) into DEST's os folder; 11 when it does not fit
 os_copy() {
