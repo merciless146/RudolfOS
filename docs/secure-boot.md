@@ -64,7 +64,13 @@ yet.
 **The switch, in this order:**
 
 1. Wait until a stable release that ships both keys has been out for a while — the owner decides, and a few weeks is
-   what lets computers that update rarely catch up.
+   what lets computers that update rarely catch up. **The tools check the first half** (2026-11-29): `keyswitch.py`
+   reads the stable channel's manifest (the `gh-pages` branch) and the list its release's tag shipped, and `--switch`
+   refuses while that release does not trust the new key — every computer on stable, and Recovery mode (which starts the
+   newest official stable release), would refuse whatever it signs, and no update could reach them to fix it.
+   `keyswitch-check.yml` runs `--signer-check` on every change of the list, so a switch merged too early fails its own
+   pull request. On 2026-11-29 the stable release was 2026112400 (1.6.2.261124), built hours before the new key was
+   added: **1.6.3 has to be promoted to stable first.** How long it then stays out stays the owner's call.
 2. In this repository: `python3 iso/systools/keyswitch.py --status` (where it stands), then
    `python3 iso/systools/keyswitch.py --switch --yes` (the new key first, the old one after it), then the pull request.
 3. In GitHub, at the same time: Settings › Environments › `release` › `RPK_SIGNING_KEY` = **the new key**, and the
