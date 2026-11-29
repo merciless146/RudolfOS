@@ -2,9 +2,24 @@
 
 **Rudolf** stands for **Ru**ntime **D**river **O**pen **L**inux **F**ramework.
 
-A small desktop operating system for x86-64 PCs that starts from a CD or USB stick, built around one browser
-engine. Version 1.1 is the first public release. Download the disc image from
-[Releases](../../releases) (tag `disc-1.1`); `iso/README.TXT` explains how to start and install it.
+A small desktop operating system for 64-bit PCs (Intel or AMD), started from a USB stick and installed from it.
+
+## Install it
+
+1. **Download** `rudolf-os-VERSION.iso` from the [latest release](../../releases/latest) (with its `.sha256` file, to check it).
+2. **Make a USB stick** of 2 GB or more with [Rufus](https://rufus.ie) in **DD Image mode** (Windows) or balenaEtcher
+   (any system). Everything on the stick is erased.
+3. **Start the computer from the stick** with its boot menu key (F12, F8 on ASUS, F11, F10 or Esc). With Secure Boot on,
+   the first start asks once to enroll Rudolf OS's key (INSTALL.TXT shows how).
+4. **Try it.** After you sign in, Rudolf OS asks whether to install it on this computer or keep your files on the stick.
+5. **Install:** "Install on this computer…" (or Settings › Update and recovery › Install here…), then choose the
+   computer's disk. That whole disk is erased.
+
+Each release's **INSTALL.TXT** has these steps in full, and **README.TXT** everything else (Secure Boot, problems,
+making more sticks). A running Rudolf OS makes more sticks itself: Settings › Storage and backup › Make a Rudolf OS USB
+stick.
+
+## The repository
 
 | Folder | What is in it |
 | --- | --- |

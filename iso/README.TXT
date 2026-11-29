@@ -115,6 +115,8 @@ Rudolf OS).
 
 INSTALLING
 ----------
+When Rudolf OS runs live, it asks once after you sign in whether to
+install it on this computer or keep your files on the stick.
 Settings > Update and recovery > "Install here..." copies Rudolf OS to
 another disk (an internal disk or a second USB stick) and adds a data
 partition, so your files and settings are kept there. THE WHOLE TARGET DISK
@@ -132,7 +134,8 @@ on that drive, see KEEPING YOUR FILES above.
 
 Updates of the desktop can be installed from Settings > Update and recovery;
 the previous version is kept and "Roll back" restores it. "Recovery mode" in
-the boot menu always starts the version on the disc.
+the boot menu always starts the newest official stable release of Rudolf OS
+(never a beta), with safe settings.
 
 
 GOOD TO KNOW
@@ -275,7 +278,8 @@ once a day for a newer signed release with Chromium and Linux security fixes.
   running system is not touched. "Restart to finish" switches to it.
 * If the new version fails to start twice, Rudolf OS goes back to the
   previous one by itself. Settings > Update and recovery > Roll back system
-  does the same by hand. "Recovery mode" always starts the disc's system.
+  does the same by hand. "Recovery mode" always starts the newest official
+  stable release.
 * Settings > Update and recovery shows the versions and the update address,
   and turns automatic downloads on or off.
 * This disc gets updates from https://merciless146.github.io/RudolfOS/stable
