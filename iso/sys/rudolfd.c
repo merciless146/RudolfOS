@@ -3253,7 +3253,10 @@ static int dl_base(int flags)
 	int f = open(DLHOME, flags | O_DIRECTORY | O_CLOEXEC); struct stat st;
 	if (f < 0) return -1;
 	if (fstat(f, &st) || !S_ISDIR(st.st_mode)) { close(f); errno = ENOTDIR; return -1; }
-	if (st.st_uid == 1000) return f;
+	/* the desktop user's (1000), or -- since 1.5.9's per-account Linux users -- the signed-in account's own user's (acct1001 and on:
+	   the owner's laptop, 2026-11-29, where the store is acct1001's and every Downloads request was refused): a person's
+	   folder, never the system's. Root's only where no link leads to it, below. */
+	if (st.st_uid >= 1000 && st.st_uid < 60000) return f;
 	if (st.st_uid == 0) {
 		int g = dl_openat2(AT_FDCWD, DLHOME, O_PATH | O_DIRECTORY, RESOLVE_NO_SYMLINKS); struct stat s2;
 		int same = g >= 0 && !fstat(g, &s2) && s2.st_dev == st.st_dev && s2.st_ino == st.st_ino; if (g >= 0) close(g);
