@@ -140,7 +140,7 @@ static int home_bind(const char *acct, char *err, size_t en)
 	if (root_home_fwd()) return root_home_bind(acct, home_uid, err, en);   /* (1.6.1 Part 11) */
 	/* 1.5.9 (15.3): the account already signed in (rudolfd started again): its own Linux user's programs go on */
 	{ char *was = slurp(HOME_SESSION, NULL); if (was) trim(was); au_keep = was && !strcmp(was, acct); free(was); }
-	home_unbind();
+	home_unbind(); unlink(GUEST_SESSION);   /* (1.6.3 review: an account's sign-in ends a guest's session) */
 	if (home_nobind) { write_str(HOME_SESSION, acct); return 0; }
 	dl_store_bind();   /* before Downloads is covered by the account's */
 	for (int i = 0; HOME_BIND[i]; i++) {
@@ -473,6 +473,17 @@ static void api_home(struct req *r, const char *what, int post)
 		/* 1.5.6: Downloads is among the session's binds (the downloads store has its own, dl_store_bind) */
 		sadd(&s, ",\"downloadsBound\":%s}", cur && *cur && dl_store_bound && !home_nobind ? "true" : "false"); free(cur);
 		reply_json(r->fd, &s); return;
+	}
+	/* 1.6.3 (the security review): Guest is signed in -- rudolfd-dlzip.inc's GUEST_SESSION. POST only; refused while an account is
+	   signed in. end=1 (the guest's sign-out) takes it back only on the live system, whose accounts are in memory: on an
+	   installed one any window could send it, so there only an account's sign-in (home_bind) or a restart ends it. */
+	if (!strcmp(what, "guest")) {
+		if (!post) { reply_err(r->fd, 400, "use POST"); return; }
+		const char *e = qparam(r->query, "end");
+		if (e && !strcmp(e, "1")) { if (live) unlink(GUEST_SESSION); reply_ok(r->fd, live ? "ended" : "kept until an account signs in"); return; }
+		if (!access(HOME_SESSION, F_OK)) { reply_err(r->fd, 409, "an account is signed in"); return; }
+		if (write_str(GUEST_SESSION, "guest")) { reply_err(r->fd, 500, "the guest's session could not be kept"); return; }
+		chmod(GUEST_SESSION, 0600); reply_ok(r->fd, "guest"); return;
 	}
 	char acct[80]; { const char *a = qparam(r->query, "acct"); snprintf(acct, sizeof acct, "%s", a ? a : ""); }
 	if (!home_acct_ok(acct)) { reply_err(r->fd, 400, "bad account"); return; }

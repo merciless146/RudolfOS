@@ -151,6 +151,7 @@ function trSave(){if(USER&&IDB&&IDB.db&&USER.r!='guest')kvPutNow('trash:'+uid(),
 /* ---------- sign-in / sign-out ---------- */
 let SESSION=null;
 async function userLogin(a,pw,keys){await FSREADY;   /* (1.5.9, plan Part 12: keys {pk,fk} in place of the password: the native session's, oneapp59.js) */
+ if(a.r=='guest'&&typeof RD!='undefined'&&RD){try{await rdPost('home/guest')}catch(e){}}   /* (1.6.3 security review: rudolfd knows Guest is signed in, so no other account's files can be named) */
  if(!a.id){a.id='u'+b64e(crypto.getRandomValues(new Uint8Array(6))).replace(/[^a-z0-9]/gi,'');saveUser()}
  if(a.r!='guest'){if(!a.ks){a.ks=b64e(crypto.getRandomValues(new Uint8Array(16)));saveUser()}PKEY=keys&&keys.pk?await crypto.subtle.importKey('raw',keys.pk,{name:'AES-GCM'},false,['encrypt','decrypt']):keys&&keys.fk?null:await deriveKey(pw,a.ks);KEY=PKEY;FKRAW=null;
   /* 1.5.0 (acct50.js): the home folder's own file key, unlocked with the password */
@@ -178,6 +179,7 @@ function userLogout(){if(!USER)return;try{sfx('logout')}catch(e){}   /* (1.6.0: 
  try{window.__sessionSave&&__sessionSave()}catch(e){}
  fsFlush();homeUnload();parentalStop();
  try{window.__oraSave&&__oraSave()}catch(e){}   /* (1.6.0 Part 21: Oracle's tabs, for "the tabs from last time") */
+ if(USER.r=='guest'&&typeof RD!='undefined'&&RD)rdPost('home/guest?end=1').catch(()=>{});   /* (live only; installed: until an account signs in) */
  if(USER.r=='guest'){if(window.__rtGuest){try{rtClear('priv-g'+window.__rtGuest)}catch(e){}window.__rtGuest=null}   /* (1.6.0 Part 21: Guest's websites gone at sign-out) */
   try{localStorage.removeItem('bd95set:guest');localStorage.removeItem('bd95cells:guest')}catch(e){}TR=[];
   for(const k in fs['C:'].USERS)if(k=='GUEST')delete fs['C:'].USERS[k];fsSave()}

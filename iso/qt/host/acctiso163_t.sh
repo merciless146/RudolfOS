@@ -34,6 +34,7 @@ int main(void)
 	ck("anna", "", 1); ck("anna", NULL, 1);                                  /* the sign-in screen: no session yet */
 	ck(NULL, "anna", 1); ck("", "anna", 1);                                  /* a request that names none */
 	ck("guest", "bob", 1); ck("shared", "bob", 1);                           /* nobody's, as before */
+	ck("anna", "guest", 0); ck("guest", "guest", 1); ck("shared", "guest", 1); /* Guest signed in (1.6.3 review): nobody else's */
 	return bad;
 }
 C
