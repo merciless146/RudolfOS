@@ -11,7 +11,7 @@ T = {'esp': 'C12A7328-F81F-11D2-BA4B-00A0C93EC93B', 'msr': 'E3C9E316-0B5C-4DB8-8
      'windows': 'EBD0A0A2-B9E5-4433-87C0-68B6B72699C7', 'bitlocker': 'EBD0A0A2-B9E5-4433-87C0-68B6B72699C7',
      'fat': 'EBD0A0A2-B9E5-4433-87C0-68B6B72699C7', 'data': 'EBD0A0A2-B9E5-4433-87C0-68B6B72699C7',
      'winrecovery': 'DE94BBA4-06D1-4D40-A16A-BFD50179D6AC', 'rudolfdata': '0FC63DAF-8483-4772-8E79-3D69D8477DE4',
-     'linux': '0FC63DAF-8483-4772-8E79-3D69D8477DE4', 'swap': '0657FD6D-A4AB-4C9C-8B00-B7D34B3C4D06'}
+     'linux': '0FC63DAF-8483-4772-8E79-3D69D8477DE4', 'swap': '0657FD6D-A4AB-43C4-84E5-0933C84B4F4F'}
 out, size = sys.argv[1], int(sys.argv[2]); flags = [a for a in sys.argv[3:] if a.startswith('--')]; parts = [a for a in sys.argv[3:] if not a.startswith('--')]
 S = 4096 if '--sector4k' in flags else 512; M = 1048576 // S; n = size * M
 f = open(out, 'wb'); f.truncate(n * S)

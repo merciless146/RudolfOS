@@ -77,7 +77,7 @@ static const char *kind(const char *t, uint64_t first)
 	if (is(t, "C12A7328-F81F-11D2-BA4B-00A0C93EC93B")) return "esp";
 	if (is(t, "E3C9E316-0B5C-4DB8-817D-F92DF00215AE")) return "msr";
 	if (is(t, "DE94BBA4-06D1-4D40-A16A-BFD50179D6AC")) return "winrecovery";
-	if (is(t, "0657FD6D-A4AB-4C9C-8B00-B7D34B3C4D06")) return "swap";
+	if (is(t, "0657FD6D-A4AB-43C4-84E5-0933C84B4F4F")) return "swap";
 	unsigned char b[2048];
 	int ok = first < nsec && !rd(first * ss, b, 512) && !rd(first * ss + 1024, b + 1024, 1024);
 	if (is(t, "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7")) {   /* Microsoft basic data: Windows, a data drive, or FAT */

@@ -60,6 +60,10 @@ if [ $TOOLS = 1 ]; then
 	o=$($G list "$W/s.img" 1); s=$(sgdisk -p "$W/s.img"); ours=$(echo "$o" | awk '/^part/{print $2, $3, $4}' | tr '\n' ' '); theirs=$(echo "$s" | awk '$1 ~ /^[0-9]+$/{print $1, $2, $3}' | tr '\n' ' ')
 	big=$(sgdisk -v "$W/s.img" | sed -n 's/.*the largest of which is \([0-9]*\).*/\1/p')
 	ok "12. sgdisk's own table: every partition where sgdisk says, its free area the largest sgdisk names (to a MiB), the Linux one said as Linux, the empty basic data one as data" "$([ "$ours" = "$theirs" ] && echo "$o" | awk -v b="$big" '/^free/{m=$4*2048; if (m<=b && b-m<2048) f=1} END{exit !f}' && echo "$o" | grep -q '^part 4 .* linux ubuntu$' && echo "$o" | grep -q '^part 3 .* data Basic_data_partition$' && echo 1)" "$o / $ours / $theirs / $big"
+	# every partition type sgdisk knows by code that the reader names, so each GUID is checked against a table not its own
+	truncate -s 256M "$W/k.img"; a=; i=1; for c in ef00 0c01 0700 2700 8300 8200 8304 8305 8302 8306 8e00 8309 fd00 ea00 a503; do a="$a -n $i:0:+8M -t $i:$c"; i=$((i+1)); done
+	sgdisk $a "$W/k.img" >/dev/null 2>&1; o=$($G list "$W/k.img" 1 | awk '/^part/{printf "%s ", $5}')
+	ok "12b. each kind by its type, as sgdisk writes it: EFI, Microsoft reserved, basic data, Windows RE, Linux (file system, swap, both roots, /home, /srv, LVM, LUKS, RAID, XBOOTLDR), a BSD's as another" "$([ "$o" = 'esp msr data winrecovery linux swap linux linux linux linux linux linux linux linux other ' ] && echo 1)" "$o"
 	# an EFI system partition as Windows leaves it, made by mkfs.vfat and mtools, in partition 1 of drive a
 	head -c 1500000 /dev/urandom > "$W/bm.efi"
 	mkfs.vfat -C -F 32 -n SYSTEM "$W/esp.img" 102400 >/dev/null && mmd -i "$W/esp.img" ::/EFI ::/EFI/Microsoft ::/EFI/Microsoft/Boot ::/EFI/Boot ::/EFI/ubuntu "::/EFI/A long folder name" && mcopy -i "$W/esp.img" "$W/bm.efi" ::/EFI/Microsoft/Boot/bootmgfw.efi
