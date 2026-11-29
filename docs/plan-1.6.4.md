@@ -161,6 +161,36 @@ what a person notices next; each item its own PR, as `docs/plan-1.6.3.md` writes
   antivirus, the sandbox and the administrator prompts stay exactly as they are and are used, never widened; item 1's
   guard (`dlz_in_dest`, the `acct=` check) is what every item here builds on.
 
+#### Decision (2026-11-29): the path mode does not reach an account's Linux home
+
+An account's Linux user is `acct<uid>`, and `/home/acct<uid>` is its home; the path mode's roots are the desktop user's
+places (`docs/api.md`'s `dl/zip?path=`, and the gap analysis). The open question was whether a signed-in account should be
+able to open a ZIP kept in its own Linux home through `dl/zip?path=`. **It should not, and it cannot without undoing the
+split:**
+
+- **That home is its user's own, and only its user's.** `accounts` makes it with `mkdir`, `chown <uid>`, `chmod 0700`
+  (`iso/sys/rudolfd-users.inc`), and `dl/zip?path=` reads as the desktop user: the request would stop at `EACCES` before
+  the root list mattered. Making it readable would mean loosening the mode on every account's home — the one thing the
+  per-account Linux user exists to prevent.
+- **The person's files are not there.** Each account's folders are `/persist/accounts/<id>`, and `Documents`, `Pictures`,
+  `Music`, `Videos` and `Downloads` are bound from there into `/home/rudolf` (`HOME_BIND`, `iso/sys/rudolfd-home.inc`). A
+  ZIP the Archive Manager shows is under a root already, and a file a Linux app saves lands in the bound `Downloads`.
+- **What is left there is the Linux user's own**: dot-files, caches, the keyring. Every path with a hidden part is refused
+  anyway, so the reachable part of that home is empty by the same rule.
+- **A root cannot depend on who signed in.** `DLZIP_ROOTS` is the process's environment, set by root at start and by the
+  checks in their own runs; it is not something a page can widen. A per-account root would make the answer depend on the
+  session as well as the path, which is the shape 1.6.3 took out of the API.
+
+**If an account ever needs a file only its Linux user can see**, that file belongs in one of the bound folders, or in a bind
+of its own: the path mode keeps its rule — the desktop user's places, nothing hidden — and does not learn a second one.
+
+**The test it needs:** `iso/qt/host/dlzip164_t.sh` (new; root, on `fixtures/dlzipapi.c` as `dlzip161api_t.sh` uses it), with
+the account's home made and 0700 in the fixture: `dl/zip?path=/home/acct1001/x.zip`, and a path under a second made-up
+account's home, are 403; a link under a root pointing into `/home/acct1001` is 403 (the `realpath()` is what is tested); the
+same ZIP under `/home/rudolf/Documents` is 200; with `DLZIP_ROOTS` naming a temporary folder a ZIP there is 200 and one
+outside it is 403; and `/home/acct1001` is asserted 0700 owned by its uid, so a change to the account helper's mode fails
+this case too.
+
 ### Part 6. File Explorer as a native program, step 1 (gap 8; taken from 2.0's wave 2)
 On the native desktop File Explorer is a page of the whole desktop in a WebKit window: about 100 MB for a window that
 should cost 15 to 40 MB — it is the desktop's most-used window, which is why this one step comes forward out of 2.0's
