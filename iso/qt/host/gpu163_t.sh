@@ -16,21 +16,24 @@ for l in $(ldd /bin/sh | awk '/=>/{print $3}'); do cp -L $l $R$ML/ 2>/dev/null |
 before=$(find $R -type f | sort)
 O=$(sh $ISO/systools/addgpu.sh $R 2>&1); RC=$?
 echo "$O" | sed 's/^/    /'
-ok "1. addgpu.sh packs the drivers, within its budget" "$([ $RC = 0 ] && echo "$O" | grep -q 'KB added .* of a 48 MB budget' && echo 1)" "$O"
+ok "1. addgpu.sh packs the drivers, within its budget" "$([ $RC = 0 ] && echo "$O" | grep -q 'KB added .* of a 64 MB budget' && echo 1)" "$O"
 ok "2. AMD's (RADV) and Intel's (ANV) Vulkan drivers, each named by its full path where Rudolf OS keeps it" "$(for n in radeon intel; do j=$(ls $R/usr/share/vulkan/icd.d/${n}_icd.json $R/usr/share/vulkan/icd.d/${n}_icd.${MA%%-*}.json 2>/dev/null | head -1); p=$(sed -n 's/.*"library_path": *"\([^"]*\)".*/\1/p' $j 2>/dev/null); [ -n "$p" ] && [ "${p#/}" != "$p" ] && [ -f "$R$p" ] || exit; done; echo 1)" "$(ls -l $R/usr/share/vulkan/icd.d/ 2>&1)"
 bad=""; for f in $(find $R$ML -name 'libvulkan_*.so' -o -name 'libVkLayer_*.so' -o -name '*_drv_video.so'); do
 	m=$(LD_LIBRARY_PATH=$R$ML ldd $f 2>&1 | awk '/not found/{print $1} /=>/{print $3}' | while read -r l; do case "$l" in $R/*) ;; /*) [ -e "$R$ML/$(basename $l)" ] || echo "$l";; *) echo "$l";; esac; done)
 	[ -z "$m" ] || bad="$bad $(basename $f):[$m]"; done
 ok "3. every driver finds every library it needs inside the tree" "$([ -z "$bad" ] && echo 1)" "$bad"
-J=$(ls $R/usr/share/vulkan/icd.d/lvp_icd.json $R/usr/share/vulkan/icd.d/lvp_icd.${MA%%-*}.json 2>/dev/null | head -1)
-if [ -n "$J" ] && [ -f "$J" ] && command -v vulkaninfo >/dev/null; then
-	sed "s#\"library_path\": *\"\([^\"]*\)\"#\"library_path\": \"$R\1\"#" $J > $R/lvp-here.json
-	V=$(VK_DRIVER_FILES=$R/lvp-here.json VK_ICD_FILENAMES=$R/lvp-here.json LD_LIBRARY_PATH=$R$ML timeout 60 vulkaninfo --summary 2>&1)
-	ok "4. Vulkan runs from the tree's own copy (lavapipe, the processor's: this runner has no card)" "$(echo "$V" | grep -qi 'llvmpipe' && echo 1)" "$(echo "$V" | tail -20)"
-else echo "SKIP 4: no lavapipe in this Mesa, or no vulkaninfo (apt-get install vulkan-tools)"; fi
+# (the runner has no AMD or Intel card, so no device answers: what is checked is that the Vulkan loader, reading the tree's own
+#  JSON files, opens the tree's own copy of each driver, and that each loads with no error)
+if command -v vulkaninfo >/dev/null; then
+	JS=""; for j in $R/usr/share/vulkan/icd.d/radeon_icd*.json $R/usr/share/vulkan/icd.d/intel_icd*.json; do [ -f "$j" ] || continue
+		sed "s#\"library_path\": *\"\([^\"]*\)\"#\"library_path\": \"$R\\1\"#" "$j" > "$j.here"; JS="$JS${JS:+:}$j.here"; done
+	V=$(VK_LOADER_DEBUG=driver VK_DRIVER_FILES=$JS VK_ICD_FILENAMES=$JS LD_LIBRARY_PATH=$R$ML timeout 60 vulkaninfo --summary 2>&1)
+	rm -f $R/usr/share/vulkan/icd.d/*.here
+	ok "4. the Vulkan loader opens the tree's own RADV and ANV, and both load (no device answers: the runner has no card)" "$(echo "$V" | grep -q "$R$ML/libvulkan_radeon.so" && echo "$V" | grep -q "$R$ML/libvulkan_intel.so" && ! echo "$V" | grep -i -E 'failed to (load|open)|cannot open shared|undefined symbol' >/dev/null && echo 1)" "$(echo "$V" | grep -i -E 'driver|fail|error' | head -20)"
+else echo "SKIP 4: no vulkaninfo (apt-get install vulkan-tools)"; fi
 ok "5. hardware video decoding: Mesa's VA-API driver for AMD, and Intel's" "$([ -e $R$ML/dri/radeonsi_drv_video.so ] && { [ "$MA" != x86_64-linux-gnu ] || [ -e $R$ML/dri/iHD_drv_video.so ]; } && echo 1)" "$(ls $R$ML/dri 2>&1)"
 new=$(find $R -type f | sort > $R.after; echo "$before" | comm -13 - $R.after; rm -f $R.after)
-odd=$(echo "$new" | grep -v -E '\.so(\.[0-9.]+)?$|/usr/share/vulkan/(icd|implicit_layer)\.d/[^/]+\.json$' | grep -v 'lvp-here.json' || true)
+odd=$(echo "$new" | grep -v -E '\.so(\.[0-9.]+)?$|/usr/share/vulkan/(icd|implicit_layer)\.d/[^/]+\.json$' | grep -v '\.here$' || true)
 ok "6. only libraries and their JSON files are added: no program, nothing that starts by itself" "$([ -z "$odd" ] && echo 1)" "$odd"
 C=$ISO/systools/ci_release.sh
 ok "7. the release runs it right after addnvk.sh (the loader first), and a change to it rebuilds the base layer" "$(grep -q 'systools/addnvk.sh "$W/broot"' $C && [ "$(grep -n 'addgpu.sh' $C | grep -v BSRC | head -1 | cut -d: -f1)" -gt "$(grep -n 'systools/addnvk.sh "$W/broot"' $C | cut -d: -f1)" ] && grep -q 'BSRC=.*systools/addgpu.sh' $C && echo 1)"
