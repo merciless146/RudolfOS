@@ -103,6 +103,13 @@ if [ -z "$MKSTICK" ] && [ -z "$2" ] && [ "$(os_running_bootonly)" = 1 ]; then
 	[ $R = 0 ] && { echo "Checking the installed system ..."; os_check /mnt/newdata 1 /persist/os || R=$?; }
 	[ $R = 0 ] || { umount /mnt/newdata; echo "Rudolf OS could not be installed on $DEV: see above. The drive Rudolf OS is running from was not changed."; exit $R; }
 fi
+# 1.6.3 (the owner, 2026-11-29): from a drive whose disc image is whole but which has updates installed (a stick made by Make
+# a USB stick, or one updated in Settings), its updates come too: the new installation runs the system this one runs, not
+# its older disc image (os_running_updated, os_carry)
+if [ -z "$MKSTICK" ] && [ -z "$2" ] && [ "$(os_running_bootonly)" = 0 ] && os_running_updated; then
+	R=0; os_carry /mnt/newdata ${RUDOLF_OSD:-/persist/os} || R=$?
+	[ $R = 0 ] || { umount /mnt/newdata; echo "Rudolf OS could not be installed on $DEV with this drive's updates: see above. The drive Rudolf OS is running from was not changed."; exit $R; }
+fi
 echo "installed $(date)" > /mnt/newdata/etc/installed
 umount /mnt/newdata
 sync

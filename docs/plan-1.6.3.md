@@ -1786,6 +1786,25 @@ unless the item is Native's own (then Native is made to match Chromium, never th
      the name is typed, a restart back at the account step with the name, the passwords empty, the password step's restart
      back at the account step (not step 1 and never the last one), Back kept, Finish making the account (`Ann`) and
      clearing the place, and no wizard on the next start.
+#### 2026-11-29: item 12 again, on a Dell installed new (the owner: "the HIGHEST priority bug to fix and prevent from EVER happening")
+The owner, 17:32 CST, with a photo of the sign-in screen: the setup wizard, then the alert for real Oracle browser pages
+("Real browser tabs are ready"), then the sign-in screen. Item 12's guard (shell26.js, 2026-11-28) is in every 1.6.3 beta
+but **not in 1.6.2**, the only disc image and the stable channel; and **Install here copied only the stick's disc image**,
+not the updates the stick ran, so even a stick from Make a USB stick on a 1.6.3 computer installed the older desktop.
+- **The session's own guard** (`shell_switch_setup_ok`): a request to start the browser again for the shell before
+  "bd95setup" is dropped, logged and put in System health, whoever made it, so no desktop page, old or new, can restart over
+  the wizard.
+- **Install here carries the running drive's updates** (`oscopy.sh` `os_running_updated`, `os_carry`; `install.sh`): a
+  system update with a good, complete slot (checked with `os_check`) and the desktop update; nothing else of `/persist/os`
+  (not the Linux box, apps or Blitzen's model).
+- **Checks:** `iso/qt/host/setupguard163_t.sh` 13/13 (setuprun63-check.yml); 9 of its 13 fail on the code before this.
+  `setupnative63_t.sh` 6/6, `mkstick_t.sh` 39/39, `layout_t.sh` 7/7.
+- **Confirmed by the owner (17:36 CST, a photo of Settings › About on the Dell):** the stick was made with Make a USB stick,
+  and the installed Dell runs **Rudolf OS 1.6.2** (released 2026-11-24): the stick's disc image, without the updates the
+  stick carried. Exactly the second hole above.
+- **What still reaches a new user until a release:** the disc image and stable are 1.6.2, without either guard. Only a
+  1.6.3 release promoted to stable, with its disc image, closes that (the owner's call).
+
 #### Status (2026-11-28, session): the section reviewed against `main` -- all twelve items are in, with their checks
 - **Found in `main`, each with the test its own status names:** 1 `paintsave163_t.js` (Paint's "Save changes to"); 2
   `trans163_t.js` (X's SHAPE request in `rudolf-native.c`); 3 `cloudgames163_t.js` (a Start-menu row without an action opens
