@@ -421,7 +421,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# NVK and the Vulkan loader: OpenGL on GeForce 20 series and newer (Zink on NVK) (1.2.3)
 	systools/addnvk.sh "$W/broot"
 	# 1.6.3 (docs/plan-1.6.3.md Part 11, item 1): AMD's and Intel's Vulkan drivers, Vulkan on the processor, Mesa's choice of
-	# card, and hardware video decoding (systools/addgpu.sh: after addnvk.sh, which puts the Vulkan loader in; a 48 MB budget)
+	# card, and hardware video decoding (systools/addgpu.sh: after addnvk.sh, which puts the Vulkan loader in; a 96 MB budget, 18 MB packed)
 	GPO=$(sudo sh systools/addgpu.sh "$W/broot") || { echo "$GPO"; exit 1; }
 	echo "$GPO" | sed 's/^/  /'; echo "::notice title=Graphics drivers::$(echo "$GPO" | tail -1)"
 	# 1.5.7 (plan Part 4): the Lite desktop engine, WebKitGTK, with what it needs (systools/addwebkit.sh)

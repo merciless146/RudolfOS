@@ -1950,21 +1950,36 @@ then: "Add it as 1.6.3's next step and begin the necessary work to implement it.
 **Items:**
 1. **The drivers in the base layer** (`systools/addgpu.sh`, run by `ci_release.sh` right after `addnvk.sh`; **built**,
    checked by `gpu-check.yml`):
-   - **Vulkan:** RADV (AMD, GCN and newer: the Vivobook Go's Radeon 610M), ANV (Intel Skylake and newer, Arc), HASVK
-     (Intel 2012-2015) and lavapipe (Vulkan on the processor, for virtual machines) where this Mesa builds them, and Mesa's
+   - **Vulkan:** RADV (AMD, GCN and newer: the Vivobook Go's Radeon 610M), ANV (Intel Skylake and newer, Arc), and Mesa's
      device select layer (the right card first on a computer with two);
-   - **VA-API:** Mesa's `radeonsi`, `r600`, `nouveau` and `virtio_gpu` (`mesa-va-drivers`), and Intel's `iHD`
-     (`intel-media-va-driver`, MIT), in `usr/lib/MA/dri/`.
+   - **VA-API:** Mesa's one video driver, under the names `radeonsi` (AMD GCN and newer), `r600` (Radeon HD 2000-6000),
+     `nouveau` and `virtio_gpu`, all hard links to the one file; and Intel's `iHD` (`intel-media-va-driver`, MIT),
+     in `usr/lib/MA/dri/`.
 
-   From Ubuntu 24.04's packages, installed on demand as `mkpipewire.sh` does. Each JSON file names its library by full path,
-   and every library a driver needs that the base layer lacks is copied with it.
-   - **A budget of 48 MB**, uncompressed, counting what they bring: the build fails, named, above it.
-   - **The estimate** (2026-11-29, from Ubuntu's Mesa 25.2): about 60-90 MB on disk if everything went in, about 20-30 MB
-     compressed.
-   - **The release's log now prints each piece's size**, so the first beta that carries it gives the real numbers. Write them
-     here.
+   They come from Ubuntu 24.04's packages, installed on demand as `mkpipewire.sh` does. Each JSON file names its library
+   by full path, and every library a driver needs that the base layer lacks is copied with it.
+   - **Measured on GitHub's runner (2026-11-29, Mesa 25.2; `gpu-check.yml`, 8/8):**
+
+     | Piece | Size |
+     | :- | -: |
+     | RADV | 14.9 MB |
+     | ANV | 20.7 MB |
+     | The device select layer | 0.1 MB |
+     | Mesa's video driver | 42.5 MB |
+     | Intel's iHD, with `libigdgmm` | 13.9 MB |
+     | **In all (89 MB of files)** | **92 MB** |
+     | **Packed with xz (what the image and an update grow by)** | **18 MB** |
+
+     The budget is **96 MB** uncompressed, and the build fails, named, above it. The release's log prints each piece.
+   - **Left out (measured):**
+     - HASVK, 16.8 MB: Intel 2012-2015, which has OpenGL already.
+     - lavapipe, 11.6 MB: Vulkan on the processor.
+     - Mesa's `d3d12` video driver: WSL only.
+
+     Each could come back with a line in `addgpu.sh` if a computer needs it.
    - **Memory:** nothing at idle. A driver for hardware that is not there is never loaded. A Vulkan driver is loaded only by
-     a program that asks for Vulkan, and then only the card's own, about 10-20 MB.
+     a program that asks for Vulkan, and only the card's own, about 10-20 MB. The video driver is loaded only by a player
+     that asks for hardware decoding.
 2. **Chromium uses the hardware decoder** (not started). VA-API on X11 needs Chromium's features turned on in the session's
    command line (and Oracle's), checked on both engines. Native's WebKit decodes through GStreamer, whose `va` plug-in is
    then its own question. Measured: the processor's load and the battery's watts while a 1080p video plays, with and
