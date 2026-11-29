@@ -1230,23 +1230,49 @@ static void exec_quote(const char *file, char *q, size_t n)
 {
 	size_t o = 0; q[o++] = '"'; for (const char *c = file; *c && o < n - 3; c++) { if (*c == '"' || *c == '\\' || *c == '`' || *c == '$') q[o++] = '\\'; q[o++] = *c; } q[o++] = '"'; q[o] = 0;
 }
+/* 1.6.3 (the owner's laptop, 2026-11-29: "Freebuff did not start" -- its AppImage had gone from Downloads, and the Start menu's
+   launcher named it there): a kept program is the person's own copy, kept with their apps, not a file the Start menu reaches
+   in Downloads -- which is cleaned, quarantined, moved into the account's folder and emptied from the Trash. Keeping it puts it
+   in ~/.local/share/rudolf-apps/<a number of its path>/ (a hard link when it is on the same drive, so it costs no room; a
+   copy otherwise), made runnable, and the launcher names that copy. The file in Downloads may then be removed. */
+#define KEPTAPPS "/home/rudolf/.local/share/rudolf-apps"   /* (inside Debian) */
+static int keep_copy(const char *from, const char *to)
+{
+	if (!link(from, to)) return 0;
+	if (errno == EEXIST) { if (unlink(to)) return -1; if (!link(from, to)) return 0; }
+	if (errno != EXDEV && errno != EPERM && errno != EMLINK) return -1;
+	char tmp[1000]; snprintf(tmp, sizeof tmp, "%s.part", to);
+	int in = open(from, O_RDONLY | O_CLOEXEC), out = in < 0 ? -1 : open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0755);
+	if (in < 0 || out < 0) { if (in >= 0) close(in); return -1; }
+	static char buf[1 << 20]; ssize_t n; int e = 0;
+	while ((n = read(in, buf, sizeof buf)) > 0) if (write(out, buf, n) != n) { e = 1; break; }
+	if (n < 0) e = 1;
+	if (fsync(out)) e = 1;
+	close(in); if (close(out)) e = 1;
+	if (e || rename(tmp, to)) { unlink(tmp); return -1; }
+	return 0;
+}
 static int cmd_keepfile(const char *file, const char *name)
 {
 	if (!file_ok(file)) die("Linux cannot reach this file: move it into your Downloads or Documents");
 	char nm[120]; size_t o = 0; for (const char *c = name ? name : ""; *c && o < sizeof nm - 1; c++) if ((unsigned char)*c >= 32 && *c != '\\') nm[o++] = *c; nm[o] = 0;
 	if (!*nm) die("no name");
 	const char *bn = strrchr(file, '/') + 1; size_t bl = strlen(bn); int appimage = bl > 9 && !strcasecmp(bn + bl - 9, ".AppImage");
-	/* Exec: the path in double quotes, with " and \\ escaped (the launcher's own rules) */
-	char q[2000]; exec_quote(file, q, sizeof q);
-	char body[3000]; snprintf(body, sizeof body, "[Desktop Entry]\nType=Application\nName=%s\nExec=%s%s\nTerminal=false\nCategories=Utility;\nComment=Kept by Rudolf OS from %s\n", nm, appimage ? "env APPIMAGE_EXTRACT_AND_RUN=1 NO_CLEANUP=1 " : "", q, bn);
+	unsigned h = 5381; for (const char *x = file; *x; x++) h = h * 33 + (unsigned char)*x;
 	pid_t c = enter(0, "/home/rudolf");
 	if (!c) {
-		struct stat st; if (!stat(file, &st) && !(st.st_mode & S_IXUSR)) if (chmod(file, st.st_mode | S_IXUSR)) {}
+		struct stat st; if (stat(file, &st) || !S_ISREG(st.st_mode)) { fprintf(stderr, "rudolf-debian: %s is not there\n", file); _exit(1); }
+		char kd[300], kf[1000]; snprintf(kd, sizeof kd, KEPTAPPS "/%08x", h); snprintf(kf, sizeof kf, "%s/%s", kd, bn);
+		mkdirs(kd, 0755);
+		if (keep_copy(file, kf)) { fprintf(stderr, "rudolf-debian: the program could not be kept with your apps (%s)\n", strerror(errno)); _exit(1); }
+		if (chmod(kf, 0755)) {}
+		/* Exec: the kept copy's path in double quotes, with " and \\ escaped (the launcher's own rules) */
+		char q[2000]; exec_quote(kf, q, sizeof q);
+		char body[3000]; snprintf(body, sizeof body, "[Desktop Entry]\nType=Application\nName=%s\nExec=%s%s\nTerminal=false\nCategories=Utility;\nComment=Kept by Rudolf OS from %s\n", nm, appimage ? "env APPIMAGE_EXTRACT_AND_RUN=1 NO_CLEANUP=1 " : "", q, file);
 		mkdirs(UAPPS "/rudolf-kept", 0755);
-		char lp[400]; unsigned h = 5381; for (const char *x = file; *x; x++) h = h * 33 + (unsigned char)*x;
-		snprintf(lp, sizeof lp, UAPPS "/rudolf-kept/%08x.desktop", h);
+		char lp[400]; snprintf(lp, sizeof lp, UAPPS "/rudolf-kept/%08x.desktop", h);
 		if (write_str(lp, body)) { fprintf(stderr, "rudolf-debian: the launcher could not be written\n"); _exit(1); }
-		printf("kept\n"); _exit(0);
+		printf("kept %s\n", kf); _exit(0);
 	}
 	int st; waitpid(c, &st, 0); return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
 }

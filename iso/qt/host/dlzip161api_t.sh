@@ -175,4 +175,12 @@ rm $L3/.accounts/u-ann; mv $L3/.accounts/u-ann.real $L3/.accounts/u-ann; ln -s $
 o=$(p3 $T/body.zip 'POST put?acct=u-ann&name=link.zip')
 ok "52. ...nor over a link there: a link where the name would be gets a new name beside it, its target untouched" "$(echo "$o" | grep -q '"name":"link (2).zip"' && [ "$(cat $X3/keep.txt)" = ROOT ] && echo 1)" "$o"
 rm -f /run/rudolf/home-session
+# (the owner's laptop, 2026-11-29: Downloads belongs to the signed-in account's own Linux user, acct1001, not to 1000 -- every
+# request by name was refused there, since #788 asked for 1000 only)
+echo u-ann > /run/rudolf/home-session; L4=$T/dl4; rm -rf $L4; mkdir -p $L4/.incoming; echo dl > $L4/.incoming/n.bin; chown -R 1001:1001 $L4
+o=$($T/t $L4 $T/dlzip.sh 'GET incoming' 'POST file?name=n.bin&to=keep&acct=u-ann')
+ok "53. a Downloads that is a per-account Linux user's (1001): listed and kept from, as the desktop user's is" "$(echo "$o" | sed -n 1p | grep -q '"name":"n.bin"' && echo "$o" | sed -n 2p | grep -q '^HTTP/1.1 200' && echo 1)" "$o"
+chown 0:0 $L4; ln -s /etc $T/etclink; o=$(DLZIPAPI_X=1 $T/t $T/etclink $T/dlzip.sh 'GET incoming')
+ok "54. ...while a system folder reached through a link is still refused" "$(! echo "$o" | grep -q '"name":' && echo 1)" "$o"
+rm -f /run/rudolf/home-session
 echo "$((N-F))/$N passed"; [ $F = 0 ]
