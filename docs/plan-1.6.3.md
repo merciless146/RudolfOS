@@ -1077,6 +1077,29 @@ sign-out), as a separate window (1.6.2 Part 29 frames it). Turning the setting o
   signed in again, it is there again.
 - **Next:** step 3, the page's half.
 
+#### Status (2026-11-29, scheduled session): step 3 built -- the setting on keeps Oracle's tabs in the page on Standard
+- **Built (`desktop/oraenc60.js`):** on Standard with the shell (Oracle's real tabs), an account with the setting on asks rudolfd for
+  the mount (`POST oracle/inpage`, step 1) right after signing in. **When it worked,** every Oracle window opens in the page,
+  as with the setting off: no window of its own, the same tabs, with the websites in the account's encrypted folder. **When it
+  did not** (the reason is rudolfd's, also in System health), Oracle opens in its own window (orawin), as in 1.6.1-1.6.2, and
+  Settings › Oracle says why. While the mount is being asked, an Oracle window waits for the answer (it opens a moment later),
+  so no tab of the account ever opens before its folder is in place. Turning the setting on later in a session asks then;
+  rudolfd refuses if the account's websites were already opened in the clear this start, and Oracle uses its own window until the
+  next sign-in. Signing out forgets the answer; rudolfd takes the mount away at `home/lock`. Without the shell (the desktop page
+  alone) nothing is asked and the window is used, as before. Settings' text: "Oracle's tabs stay in the desktop; signing out takes
+  a few seconds longer while the desktop lets go of your websites."
+- **Native and Lite are unchanged,** and the native rule holds: Native's Oracle is already Rudolf's Chromium of its own whose
+  profile is the encrypted folder, drawn as Oracle's windows like the page's, and Lite's tabs already use the encrypted folder
+  (rudolf-webkit's `webdir`).
+- **Tests:** `oraacct60_t.js` **42/42** (cases 35-41 new): the window waits for the mount and its first tab comes after it;
+  mounted, Oracle opens in the page with nothing of orawin; not mounted, orawin as before and Settings says why; sign-out forgets;
+  no shell, nothing asked; rudolfd's checks in its source. `winapi.h` regenerated (the page now asks `oracle/inpage`).
+- **Left: the owner's checklist on the Vivobook** (Chromium mode, the setting on): two accounts in turn, each sees only its own
+  signed-in sites in the page's tabs; sign out (the browser starts again once) and the data is unreadable (`ls /persist/oracle/ID`
+  as root shows scrambled names, a cookie's value is in no file of `/home/rudolf/.rudolf-browser`); sign in again, still signed
+  in. Then the QEMU test the plan names (sign in, a site's cookie kept, sign out, the drive read from outside) can be added to
+  the release checks.
+
 **The way to have both** (to be proven first): while the account is signed in, rudolfd mounts the account's encrypted Oracle
 folder over that account's partition's storage folder inside the desktop's Chromium profile (bind mount, as Documents are
 mounted over /home/rudolf for Linux apps); at sign-out the partition's tabs are closed, Chromium is made to let go of the
