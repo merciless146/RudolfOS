@@ -2223,6 +2223,76 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
      strace show nothing opened for writing and no writing tool started; the start-up image made by `mkimage.py fat` from
      the real menu files; also passed under busybox's shell and tools), in `gpt-check.yml`. A Windows 100 MB EFI system
      partition usually has 60-70 MB free, so today's files fit with an update's room; a fuller one is refused.
+   - **Step 3, where Rudolf OS's menu keeps its configuration on a shared drive (a design: the owner's choice, nothing built).**
+     - **What is so today** (read in the repository, 2026-11-29). The firmware starts shim; Ubuntu's shim (15.8, pinned in
+       `iso/boot/sb/parts.txt`) starts `grubx64.efi` from **its own folder**, which is Rudolf OS's systemd-boot signed with
+       the Rudolf key (`mkefi.sh`). systemd-boot 255 (the pinned one) reads its settings only from the root of the partition
+       it was started from: `\loader\loader.conf`, `\loader\entries\*.conf` (and `\EFI\Linux\*.efi`). No setting moves them.
+       The stick, the whole-disk install (partition 2) and every update (`bootfiles.sh` writes NAME.new beside each file,
+       then renames it) use one layout, `efi/efiboot.img` (about 27 MiB: shim, MokManager, the menu, `\EFI\rudolf\rudolf.efi`
+       and `recovery.efi`, the certificate, `\loader\`). Rudolf OS's `loader.conf` has `auto-entries yes`, so on a partition
+       that holds `\EFI\Microsoft\Boot\bootmgfw.efi` its menu offers Windows by itself.
+     - **The problem.** In an EFI system partition shared with another system, `\loader\` is not Rudolf OS's: another Linux's
+       systemd-boot (Arch, Fedora's sd-boot, Pop!_OS, `bootctl install`, kernel-install's `<machine-id>-*.conf`) keeps its
+       own `loader.conf` and entries there, and both menus would read the same files: one `default`, one `timeout`, each
+       menu listing the other's kernels, and either system's updates rewriting what the other reads. Writing there is writing
+       in another system's folder, which item 3 never does.
+     - **Option A: share `\loader\`** (Rudolf OS's entries as `rudolf-*.conf`, its `loader.conf` only when none is there).
+       Rejected: it writes in a folder another system owns, and the two menus still mix.
+     - **Option B: a small EFI system partition of Rudolf OS's own, inside the free area** (256 MiB from the area's start,
+       then RUDOLFDATA in the rest; GPT type EFI system partition, label RUDOLFBOOT). The release's start-up image goes into
+       it unchanged, so `\loader\` is at the root of a partition that is Rudolf OS's alone, exactly as on the stick and the
+       whole-disk install, and `bootfiles.sh`, `espcheck`, Recovery and updates keep working with only the partition's number
+       found differently. The firmware entry "Rudolf OS" names that partition (`HD(N,GPT,<its GUID>,...)/\EFI\BOOT\BOOTX64.EFI`,
+       as the whole-disk install's names partition 2 today).
+       - For: **not one byte of the other system's EFI system partition is written** (a test can checksum it whole before and
+         after); no shared folder, no "too small" refusal (Windows' 100 MB one is often nearly full); removing Rudolf OS is
+         deleting its two partitions and its entry; the stick's and the whole-disk install's start-up are not changed at all.
+       - Against: two EFI system partitions on one drive. The UEFI specification allows it, and Windows writes only to the one
+         it started from, but Microsoft's own setups make one per drive, so a Windows feature update and the firmware's
+         fallback (`\EFI\BOOT\BOOTX64.EFI` when every entry is lost: it is expected to find Windows' partition first) are
+         what the QEMU and Asus checks must watch. Rudolf OS's menu no longer finds Windows by itself (systemd-boot looks only
+         on its own partition): the choice of another system is item 1's Restart into (Settings, the Power dialog) and the
+         firmware's own boot menu (ASUS F8), and later, if wanted, a menu entry per system made by a small Rudolf-signed
+         program that sets `BootNext` and restarts (not built; it would take nothing of the other system's).
+       - The dry run (step 2) would then plan two partitions and read the shared EFI system partition only to list its
+         folders; the two-EFI-partitions refusal stays for drives that had two before.
+     - **Option C: Rudolf OS's own systemd-boot reads its settings from beside itself** (`\EFI\rudolf\loader\` when it was
+       started from `\EFI\rudolf\`, `\loader\` when from `\EFI\BOOT\`, so one binary serves the stick, the whole-disk install
+       and the shared partition, never falling back to the other's `\loader\`). One new partition (RUDOLFDATA), the files in
+       `\EFI\rudolf\` of the shared EFI system partition, and Windows found by the menu itself.
+       - Against: systemd-boot built from source with a patch of Rudolf OS's own instead of Ubuntu's pinned package, kept in
+         step with every systemd release and signed with the Rudolf key (a security-critical program the project then
+         maintains); the files need the shared partition's room (about 39 MiB with an update's, refused when there is not);
+         and writing in another system's EFI system partition at all, even in a folder of its own.
+     - **Option D: no menu on a shared drive** (the firmware entry starts shim with `rudolf.efi` as its second stage, and a
+       second entry "Rudolf OS Recovery" for `recovery.efi`). Rejected: it loses the menu's Recovery, Check and Start from
+       memory entries and the timed choice, and two firmware entries are two to keep right.
+     - **Not used:** the XBOOTLDR partition (systemd-boot still reads `loader.conf` only from the EFI system partition, and the
+       Boot Loader Specification makes XBOOTLDR shared by every system on the drive, the same problem as A) and `\EFI\Linux\`
+       (shared the same way).
+     - **Recommendation: option B.** It is the only one in which no step can write to another system's start-up files: the
+       promise of this item is checkable byte for byte, and nothing of the stick's or the whole-disk install's start-up
+       changes. C is the fallback if the owner wants a single new partition, at the price of maintaining a patched
+       systemd-boot. **The owner decides** (B, C, or another) before the writing step is built.
+   - **What the writing step needs** (after the owner's choice; Claude's, as it is Secure Boot and start-up):
+     - the plan re-read at write time and compared with the dry run's (the table's both CRC32s, the free area, the EFI system
+       partition's folders): anything different stops it, nothing written;
+     - a GPT writer that adds one entry (two with B) to both copies and changes nothing else (a test compares every other
+       byte of the table, and of every other partition, before and after), then RUDOLFDATA as the installed system's slots
+       (the boot-files-only layout of 1.5.3 and 1.6.0 Part 16) and the start-up files (B: the image into Rudolf OS's own
+       partition; C: `\EFI\rudolf\` file by file, each checked, as `bootfiles.sh` does);
+     - the firmware entry through rudolfd's `boot_entry` (`HD(N,GPT,...)` for a GPT drive), kept first by item 2;
+     - "Remove Rudolf OS from this drive" (its partitions, its entry; the space left unallocated);
+     - Settings' page on both engines, through a narrow rudolfd request (then `confinepure.py` and `winapi.py --update`);
+     - **a QEMU check with two systems on one drive:** OVMF with Secure Boot on and Microsoft's keys (`OVMF_VARS_4M.ms.fd`,
+       in sb-parts), a drive laid out as Windows lays one out with a stand-in `bootmgfw.efi` that prints a mark (no Windows
+       files), or a Linux with its own systemd-boot: install beside, then every other partition's checksum unchanged (with B,
+       the shared EFI system partition's too), Rudolf OS starts, updates, rolls back and starts Recovery, the other system
+       still starts from the firmware's entry, and removal leaves the drive as before;
+     - **the owner's check on the Asus desktop**: back up and note the BitLocker key; Shrink Volume; the dry run; the install;
+       Rudolf OS and **Windows still starting** (from the menu or Restart into, and from F8); a Windows update, then Rudolf OS's
+       next start; removal and Extend Volume back.
 4. **Secure Boot stays on for every system,** Rudolf OS through Microsoft-signed shim, as now. Rudolf OS never touches the
    firmware's own keys, so Windows keeps Secure Boot (which some games' anti-cheat requires) and so does any other system.
 
@@ -2260,8 +2330,9 @@ What a 1.6.3 beta built from `main` today does not have, so that its limits are 
 - **Part 10:** items 2 to 8 moved to 1.6.4 (item 1, the ZIP that was never on the disk included, is done).
 - **Part 11:** Chromium decodes on the card only with Settings' "full" (the default "games" keeps SwiftShader, which VA-API
   cannot draw into: the owner's decision, measured on the Vivobook first), and Native's WebKit has no VA-API plug-in yet.
-- **Part 12:** item 3 (installing beside another system on the same drive) is not built; item 1 (Restart into any other
-  system, on any drive) is.
+- **Part 12:** item 3 (installing beside another system on the same drive) installs nothing yet: its read-only drive reader
+  and its plan as a dry run (`install.sh beside --dry-run`) are in, and the writing step waits for the owner's choice of where
+  the menu keeps its settings (step 3). Item 1 (Restart into any other system, on any drive) is built.
 - **Security, low and known:** the security keys' list shows another account's key names, on purpose, because an administrator's reset reads
   it. Accounts without a disk folder, and the live system's accounts, have no session for the account check yet (1.6.4,
   Part 1).
