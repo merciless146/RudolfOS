@@ -243,8 +243,14 @@ for c in "$SYS"/class/drm/card[0-9]; do
 	if [ -n "$vk" ]; then ls "$VKD/${vk}_icd"*.json >/dev/null 2>&1 && gok="$gok $kd:Vulkan" || gbad="$gbad no Vulkan driver for $kd (${vk}_icd)"; fi
 	[ -e "$ML/dri/${va}_drv_video.so" ] && gok="$gok $kd:video" || gbad="$gbad no video decoder for $kd (${va}_drv_video.so)"
 done
-gfull=""; [ "$(rd1 "$RUN/display-mode")" = gpu ] && [ -n "$(rd1 "$RUN/vafeat")" ] && gfull=" (Chromium decodes video on it)"
-[ -n "$gfull" ] || gfull=" (Chromium decodes video on the processor: Settings' graphics setting is not \"full\", or the display is in software)"
+# (Part 11's last piece: and whether the Native and Lite desktops' WebKit does too -- the session's vagst names the folder of
+# GStreamer's va plug-in it gave them, by the same rule; empty where Chromium decodes on the processor)
+gfull=""; vg=$(rd1 "$RUN/vagst")
+if [ "$(rd1 "$RUN/display-mode")" = gpu ] && [ -n "$(rd1 "$RUN/vafeat")" ]; then
+	if [ -n "$vg" ] && [ -e "$vg/libgstva.so" ]; then gfull=" (Chromium and the Native desktop's WebKit decode video on it)"
+	else gfull=" (Chromium decodes video on it; the Native desktop's WebKit on the processor: no va plug-in in this image)"; fi
+fi
+[ -n "$gfull" ] || gfull=" (Chromium and the Native desktop's WebKit decode video on the processor: Settings' graphics setting is not \"full\", or the display is in software)"
 if [ -z "$gpus" ]; then skip gpu "no graphics card driver is loaded"
 elif [ -n "$gbad" ]; then fail gpu "card:$gpus;$gbad"
 elif [ -z "$gok" ]; then skip gpu "card:$gpus (a driver this check does not know: no Vulkan or video decoder looked for)"

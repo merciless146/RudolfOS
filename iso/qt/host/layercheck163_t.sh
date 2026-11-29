@@ -31,6 +31,7 @@ drwxr-xr-x root/root         0 2026-11-27 12:00 squashfs-root/
 -rw-r--r-- root/root     30000 2026-11-29 12:00 squashfs-root/usr/lib/x86_64-linux-gnu/gstreamer-1.0/libgstaudiorate.so
 -rw-r--r-- root/root     30000 2026-11-29 12:00 squashfs-root/usr/lib/x86_64-linux-gnu/gstreamer-1.0/libgstvoaacenc.so
 -rw-r--r-- root/root     60000 2026-11-29 12:00 squashfs-root/usr/lib/x86_64-linux-gnu/gstreamer-1.0/libgstx264.so
+-rw-r--r-- root/root    473328 2026-11-29 12:00 squashfs-root/usr/lib/x86_64-linux-gnu/gstreamer-1.0-va/libgstva.so
 EOS
 }
 run() { OUT=$(sh "$S" "$1" 2>&1); RC=$?; }
@@ -56,6 +57,10 @@ n=12; for p in video4linux2 pulseaudio encoding audiorate voaacenc x264; do
 	L; grep -v "libgst$p\.so\$" "$W/list" > "$W/l2"; mv "$W/l2" "$W/list"; run "$W/base.sfs"
 	ok "$n. no libgst$p.so (WebKit's capture or recording): named" "$([ $RC = 1 ] && echo "$OUT" | grep -q "libgst$p.so (" && echo 1)" "$RC $OUT"; n=$((n+1))
 done
+L; grep -v 'gstreamer-1.0-va/libgstva\.so$' "$W/list" > "$W/l2"; mv "$W/l2" "$W/list"; run "$W/base.sfs"
+ok "19. no va plug-in (1.6.3 Part 11: Native's hardware video decoding): named" "$([ $RC = 1 ] && echo "$OUT" | grep -q "gstreamer-1.0-va/libgstva.so (Native's hardware video decoding" && echo 1)" "$RC $OUT"
+L; sed 's#gstreamer-1.0-va/libgstva#gstreamer-1.0/libgstva#' "$W/list" > "$W/l2"; mv "$W/l2" "$W/list"; run "$W/base.sfs"
+ok "20. the va plug-in in GStreamer's own folder (every WebKit would decode on the card, whatever Settings say): refused" "$([ $RC = 1 ] && echo "$OUT" | grep -q 'gstreamer-1.0/libgstva.so out of the plug-in folder' && echo 1)" "$RC $OUT"
 L; grep -v 'WebKitWebProcess$\|libgstx264' "$W/list" > "$W/l2"; mv "$W/l2" "$W/list"; run "$W/base.sfs"
 ok "18. a layer without WebKit (pipewire-check.yml's): its plug-ins are not asked, and it says so" "$([ $RC = 0 ] && echo "$OUT" | grep -q 'no WebKit in this layer' && echo 1)" "$RC $OUT"
 run "$W/bad.sfs"

@@ -15,6 +15,9 @@
 #   gstreamer-1.0/libgstpulseaudio.so                 the microphone (pulsedeviceprovider, pulsesrc)
 #   gstreamer-1.0/libgst{encoding,audiorate,voaacenc,x264}.so   MediaRecorder: encodebin2, and the only container
 #                                                     this WebKit records (MP4) with its AAC and H.264 encoders
+#   gstreamer-1.0-va/libgstva.so                      hardware video decoding (1.6.3 Part 11): GStreamer's va plug-in, in a
+#                                                     folder of its own that the session adds only on Settings' "full",
+#                                                     and never in gstreamer-1.0/, where every WebKit would load it
 #   and no usr/bin/pipewire-pulse                     PulseAudio stays the sound server (the owner's choice, 2026-11-27)
 #   sh layercheck.sh BASE.SFS
 # Prints PASS with the sizes, or FAIL naming what is missing; exits 1 then, 2 when the image cannot be read.
@@ -41,6 +44,8 @@ if [ -n "$WK" ]; then
 		voaacenc:"MediaRecorder's AAC (the Recorder)" x264:"MediaRecorder's H.264 (the Camera's videos)"; do
 		any "/usr/lib/[^/]+/gstreamer-1\.0/libgst${p%%:*}\.so" "libgst${p%%:*}.so (${p#*:})"
 	done
+	any '/usr/lib/[^/]+/gstreamer-1\.0-va/libgstva\.so' "gstreamer-1.0-va/libgstva.so (Native's hardware video decoding, docs/plan-1.6.3.md Part 11)"
+	grep -qE ' squashfs-root/usr/lib/[^/]+/gstreamer-1\.0/libgstva\.so$' "$L" && bad="$bad gstreamer-1.0/libgstva.so out of the plug-in folder (there every WebKit decodes on the card, whatever Settings say)"
 fi
 if grep -qE ' squashfs-root/usr/bin/pipewire-pulse$' "$L"; then bad="$bad pipewire-pulse (PulseAudio must stay the sound server)"; fi
 if [ -n "$bad" ]; then
@@ -50,5 +55,5 @@ if [ -n "$bad" ]; then
 	exit 1
 fi
 echo "PASS $(basename "$S") carries PipeWire's daemon, WirePlumber, the camera's v4l2 SPA plug-in, the 51-no-alsa"
-if [ -n "$WK" ]; then echo "     and 51-no-bluez drop-ins, WirePlumber's Lua, WebKit's capture and recording plug-ins, and no pipewire-pulse"
+if [ -n "$WK" ]; then echo "     and 51-no-bluez drop-ins, WirePlumber's Lua, WebKit's capture and recording plug-ins, its va plug-in kept apart, and no pipewire-pulse"
 else echo "     and 51-no-bluez drop-ins, WirePlumber's Lua, and no pipewire-pulse (no WebKit in this layer: its plug-ins not asked)"; fi
