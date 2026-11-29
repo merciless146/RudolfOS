@@ -1072,7 +1072,24 @@ static void start_job(const char *name, const char *cmd)
 	fclose(f);
 	run("setsid sh " RUN "/job.sh </dev/null >/dev/null 2>&1 &");
 }
-static void reap(void) { while (waitpid(-1, NULL, WNOHANG) > 0) {} }
+/* 1.6.3 (Part 7, step 2): the update address's own children. The port has no token, so every local process can send it
+   bytes, and the process that reads them must hold nothing: after accept, the child closes every descriptor the daemon has
+   but the connection and drops to an unprivileged user (the three files it serves are world-readable), and no more than
+   EXT_KIDS_MAX are alive at once, so a local program cannot make the daemon fork without limit. A fault in that reading is
+   then a fault of an unprivileged process holding one socket. (Host test: iso/qt/host/crxaddr63_t.sh.) */
+#define EXT_KIDS_MAX 8
+static pid_t ext_kids[EXT_KIDS_MAX];
+static int ext_kids_live(void) { int n = 0; for (int i = 0; i < EXT_KIDS_MAX; i++) if (ext_kids[i] > 0) n++; return n; }
+static void ext_kids_add(pid_t p) { for (int i = 0; i < EXT_KIDS_MAX; i++) if (!ext_kids[i]) { ext_kids[i] = p; return; } }
+static void ext_kids_gone(pid_t p) { for (int i = 0; i < EXT_KIDS_MAX; i++) if (ext_kids[i] == p) ext_kids[i] = 0; }
+static void ext_drop(int keep)
+{
+	for (int fd = 3; fd < 1024; fd++) if (fd != keep) close(fd);
+	struct passwd *nw = getpwnam("nobody");
+	uid_t u = nw ? nw->pw_uid : 65534; gid_t g = nw ? nw->pw_gid : 65534;
+	if (setgroups(0, NULL) || setgid(g) || setuid(u)) _exit(126);   /* cannot drop: serve nothing at all */
+}
+static void reap(void) { pid_t p; while ((p = waitpid(-1, NULL, WNOHANG)) > 0) ext_kids_gone(p); }
 /* 1.4.4: the clock from the internet by itself (BusyBox ntpd, which needs no certificates: a clock that went back to
    2016 breaks every HTTPS connection), then into the hardware clock. Result in RUN/time-sync: "ok EPOCH" or
    "fail EPOCH". */
@@ -4911,7 +4928,12 @@ static void api(struct req *r)
 		/* disc images downloaded to the Downloads folder, for Install from a newer image (1.2.4); 1.5.5: and in the
 		   account's own folder of large downloads (acct=) */
 		str s = {0}; sadd(&s, "{\"ok\":true,\"images\":["); int n = 0;
-		char ad[300] = ""; const char *aq = qparam(r->query, "acct"); if (aq && *aq && dl_acct_ok(aq)) snprintf(ad, sizeof ad, "%s/%s", DLACCTS, aq);
+		char ad[300] = ""; const char *aq = qparam(r->query, "acct");
+		if (aq && *aq) {
+			/* (1.6.3 Part 10, item 1's rule, here too: the account named is the one signed in) */
+			if (!dl_acct_ok(aq) || !acct_mine(aq)) { reply_err(r->fd, 403, "another account's Downloads is not yours"); return; }
+			snprintf(ad, sizeof ad, "%s/%s", DLACCTS, aq);
+		}
 		for (int pass = 0; pass < (ad[0] ? 2 : 1); pass++) {
 		const char *DLD = pass ? ad : DLPUB;   /* 1.5.6: the account's own Downloads while it is signed in */
 		DIR *dd = opendir(DLD); struct dirent *e;
@@ -5992,10 +6014,12 @@ int main(int argc, char **argv)
 		if (poll(pf, sx >= 0 ? 2 : 1, 1000) <= 0) continue;
 		if (sx >= 0 && pf[1].revents) {
 			int c2 = accept4(sx, NULL, NULL, SOCK_CLOEXEC);
-			if (c2 >= 0) {
+			if (c2 >= 0 && ext_kids_live() >= EXT_KIDS_MAX) close(c2);   /* at the cap: refused, as an address not there would be */
+			else if (c2 >= 0) {
 				setsockopt(c2, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
 				pid_t p2 = fork();
-				if (p2 == 0) { close(s); close(sx); serve_ext(c2); shutdown(c2, SHUT_WR); close(c2); _exit(0); }
+				if (p2 == 0) { close(s); close(sx); ext_drop(c2); serve_ext(c2); shutdown(c2, SHUT_WR); close(c2); _exit(0); }
+				if (p2 > 0) ext_kids_add(p2);
 				close(c2);
 			}
 			if (!pf[0].revents) continue;

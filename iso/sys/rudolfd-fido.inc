@@ -392,6 +392,7 @@ static void api_keys(struct req *r, const char *w, int post)
 	if (!*w) {
 		if (post) { reply_err(r->fd, 405, "GET"); return; }
 		const char *acct = qparam(r->query, "acct"); if (!home_acct_ok(acct) || !strcmp(acct, "guest")) { reply_err(r->fd, 400, "acct?"); return; }
+		if (!acct_mine(acct)) { reply_err(r->fd, 403, "another account's security keys are not yours"); return; }   /* (1.6.3 Part 10, item 1's rule) */
 		dfrec R; int bad = dfido_read(acct, &R); int lib = dfx_load(); char paths[8][256]; int nd = lib ? dfx_devs(paths, 8) : 0;
 		str o = {0}; sadd(&o, "{\"ok\":true,\"bad\":%s,\"req\":%s,\"lib\":%s,\"devs\":%d,\"keys\":[", bad ? "true" : "false", R.req ? "true" : "false", lib ? "true" : "false", nd);
 		for (int i = 0; i < R.n; i++) { sadd(&o, "%s{\"i\":%d,\"name\":", i ? "," : "", i); sjson(&o, R.k[i].name); sadd(&o, ",\"added\":%lld,\"last\":%lld}", R.k[i].added, R.k[i].last); }

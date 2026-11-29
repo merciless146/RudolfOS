@@ -14,6 +14,19 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   mounted over the machine's in a namespace of that start alone. No window loads the unpacked copies once the policy is in place.
   **Nothing is installed yet**: the two signing keys are the release's, made offline, and until they exist the current behaviour
   stays exactly as it is, and the build says so.
+- Fixed: **the desktop can no longer be left with Ruffle alone and frames that do not load** (Part 7, step 2). The start
+  probes the mount namespace before the extension policy goes in: if this start cannot make one, no policy is written at all
+  and the page keeps both of its own copies, exactly as before 1.6.3, rather than be given the machine's Ruffle-only one.
+- Fixed: **the address the extensions come from no longer reads a stranger's bytes as root** (Part 7, step 2). The port has
+  no token, so any program on the computer can connect to it; the process that answers now drops to an unprivileged user,
+  closes every descriptor the system service had but the connection, and no more than eight run at once, so nothing there can
+  be made to fork without limit or to read as root.
+- Fixed: **an account's own things stay its own** (Part 10, item 1's rule, where it belongs). Requests name an account for its
+  websites' setting, its desktop's catalogue, icons, widgets and wallpaper, its security keys, the files brought in for it and
+  its downloaded disc images; each was checked only for the name being a name, and each now refuses any account but the one
+  signed in (the sign-in screen names none yet, and keeps working). Not where the request carries that account's own secret
+  instead: its folder's files are opened only by its 256-bit key, and a finger only with its own password or an administrator's
+  -- so a second account on the same computer, and an administrator adding a finger for someone else, keep working.
 - **PipeWire and WirePlumber, beside PulseAudio** (Part 9, begun): the camera and the microphone's capture need
   PipeWire under WebKitGTK 2.52, so it now starts with the session beside PulseAudio, which keeps the sound cards
   (WirePlumber's ALSA monitor is off). No `pipewire-pulse`; nothing listens.

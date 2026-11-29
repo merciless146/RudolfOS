@@ -7,7 +7,8 @@ on:
   push:
     paths: ['iso/sys/root/usr/lib/rudolf/dlzip.sh', 'iso/sys/rudolfd-dlzip.inc', 'iso/sys/rudolfd.c', 'desktop/dlzip61.js', 'desktop/dl27.js',
       'desktop/files25.js', 'iso/www/index.html', 'iso/qt/host/dlzip161_t.sh', 'iso/qt/host/dlzip161api_t.sh', 'iso/qt/host/fixtures/dlzipapi.c',
-      'iso/qt/shell2/dlzip61_t.js', '.github/workflows/dlzip-check.yml']
+      'iso/qt/shell2/dlzip61_t.js', 'iso/qt/host/acctiso163_t.sh', 'iso/sys/rudolfd-home.inc', 'iso/sys/rudolfd-desktop.inc',
+      'iso/sys/rudolfd-fido.inc', 'iso/sys/rudolfd-fprint.inc', 'iso/sys/rudolfd-bring.inc', '.github/workflows/dlzip-check.yml']
 permissions: {contents: read}
 jobs:
   script:
@@ -37,6 +38,8 @@ jobs:
         run: sudo env CI=1 sh iso/qt/host/dlzip161api_t.sh
       - name: rudolfd's Downloads paths (as before)
         run: sh iso/qt/host/dlpath_t.sh
+      - name: The account a request names is the one signed in (everywhere)
+        run: sh iso/qt/host/acctiso163_t.sh
   page:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

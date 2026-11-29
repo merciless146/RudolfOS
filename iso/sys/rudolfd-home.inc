@@ -476,6 +476,11 @@ static void api_home(struct req *r, const char *what, int post)
 	}
 	char acct[80]; { const char *a = qparam(r->query, "acct"); snprintf(acct, sizeof acct, "%s", a ? a : ""); }
 	if (!home_acct_ok(acct)) { reply_err(r->fd, 400, "bad account"); return; }
+	/* 1.6.3 (Part 10, item 1's rule) does not apply here, and must not: this folder has a secret of its own. "unlock" opens it
+	   with the account's 256-bit key, which the page has only for the account that is signing in or signed in (the sign-in
+	   screen names it before a session exists), and every request after it asks home_unlocked(acct) -- so a folder that was
+	   never opened with its own key stays shut whatever a page names, and a second account on the same computer (an
+	   administrator's, or another one of the family's) can be opened by whoever holds its key, as it always could. */
 	/* 1.5.9 (15.3): what is made in the account's folder belongs to its own Linux user (each request is a process) */
 	{ unsigned u = au_uid(acct); if (u) home_uid = (int)u; }
 	if (!strcmp(what, "unlock")) {
