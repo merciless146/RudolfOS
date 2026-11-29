@@ -31,4 +31,9 @@ o2=$(api "GET keyring/forget?id=x"); ok "...keyring/forget as a GET: at most the
 ok "...and nothing was run for them" "$([ ! -s $T/ran.log ] && echo 1)" "$(cat $T/ran.log)"
 # what api() keeps for POST only stays so
 o=$(api "GET proc/end?pid=1"); ok "8. a request only POST may make is still refused as a GET (400 \"use POST\")" "$(has "$o" '400' 'use POST')" "$o"
+# (the follow-up: the reads below api()'s line that the page also asks with a GET -- the hardware session's list)
+for q in accounts/users sys/stable print/usb orawin/session torwin/session web/fedcm audio audio/mics ai/facts; do
+	o=$(api "GET $q"); ok "9. GET $q reaches its own code (whatever it answers, not 400 \"use POST\")" "$(echo "$o" | grep -q 'use POST' || echo 1)" "$o"; done
+o=$(api "GET audio?card=1" "GET audio/mic?name=x" "GET sys/check" "GET sys/tostable" "GET accounts/userx")
+ok "10. ...while the actions beside them stay POST only: choosing a sound card or a microphone, an update check, going back to stable" "$([ "$(echo "$o" | grep -c '^HTTP/1.1 400 .*|.*use POST')" = 5 ] && echo 1)" "$o"
 echo "$((N-F))/$N passed"; [ $F = 0 ]
