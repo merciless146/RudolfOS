@@ -1932,6 +1932,54 @@ Check: `iso/qt/host/acctiso163_t.sh` -- the rule compiled and asked twelve sessi
 its own asking it, after it has read the name; and the three that have one being left out of it, with what authorises them
 asserted in its place.
 
+### Part 11. Graphics cards: Vulkan on AMD and Intel, and hardware video decoding (the owner, 2026-11-29 07:41 CST)
+The owner asked whether Rudolf's graphics card support could be extended, and what it would cost in disk space and memory,
+then: "Add it as 1.6.3's next step and begin the necessary work to implement it."
+
+**What Rudolf had:**
+- **The kernel:** its drivers already cover the cards: `i915` and `xe` (Intel), `amdgpu` with SI and CIK, and `radeon`
+  (AMD), `nouveau` (NVIDIA), and the virtual machines' (iso/kconfig.sh). Each is loaded only for the hardware that is
+  there, and their firmware is in the image (mkrootfs.sh).
+- **OpenGL:** every Mesa driver is in, in `libgallium`.
+- **Vulkan:** only NVIDIA's NVK (systools/addnvk.sh). The build machine installs `mesa-vulkan-drivers`, but only
+  `libvulkan_nouveau.so` was taken from it.
+- **Hardware video decoding:** none. `libva` is in the base layer, but no VA-API driver is, so every video in Chromium and
+  the Media Player is decoded by the processor.
+- **NVIDIA's own driver:** a signed system extension (1.6.1, `nvidia-driver`).
+
+**Items:**
+1. **The drivers in the base layer** (`systools/addgpu.sh`, run by `ci_release.sh` right after `addnvk.sh`; **built**,
+   checked by `gpu-check.yml`):
+   - **Vulkan:** RADV (AMD, GCN and newer: the Vivobook Go's Radeon 610M), ANV (Intel Skylake and newer, Arc), HASVK
+     (Intel 2012-2015) and lavapipe (Vulkan on the processor, for virtual machines) where this Mesa builds them, and Mesa's
+     device select layer (the right card first on a computer with two);
+   - **VA-API:** Mesa's `radeonsi`, `r600`, `nouveau` and `virtio_gpu` (`mesa-va-drivers`), and Intel's `iHD`
+     (`intel-media-va-driver`, MIT), in `usr/lib/MA/dri/`.
+
+   From Ubuntu 24.04's packages, installed on demand as `mkpipewire.sh` does. Each JSON file names its library by full path,
+   and every library a driver needs that the base layer lacks is copied with it.
+   - **A budget of 48 MB**, uncompressed, counting what they bring: the build fails, named, above it.
+   - **The estimate** (2026-11-29, from Ubuntu's Mesa 25.2): about 60-90 MB on disk if everything went in, about 20-30 MB
+     compressed.
+   - **The release's log now prints each piece's size**, so the first beta that carries it gives the real numbers. Write them
+     here.
+   - **Memory:** nothing at idle. A driver for hardware that is not there is never loaded. A Vulkan driver is loaded only by
+     a program that asks for Vulkan, and then only the card's own, about 10-20 MB.
+2. **Chromium uses the hardware decoder** (not started). VA-API on X11 needs Chromium's features turned on in the session's
+   command line (and Oracle's), checked on both engines. Native's WebKit decodes through GStreamer, whose `va` plug-in is
+   then its own question. Measured: the processor's load and the battery's watts while a 1080p video plays, with and
+   without it, on the Vivobook (the hardware session).
+3. **The self-test says what the computer has** (not started). A `gpu` line in `usr/lib/rudolf/selftest`: the card, its
+   kernel driver, whether a Vulkan driver answers for it (`vulkaninfo`'s summary, or the loader's own), and whether VA-API
+   has a driver for it.
+4. **System health shows it** (not started). The card, its driver, Vulkan yes/no and hardware video yes/no, beside what
+   the hardware check already measures (its frames per second).
+5. **WendigOS:** the same script in its builds (docs/plan-2.0.md). Vulkan matters most there, for games outside Flatpak
+   and for Wine.
+
+**Not in this part:** cards newer than 6.18's drivers know (WendigOS's newer kernel is for those), and NVIDIA's proprietary
+driver, which is already the `nvidia-driver` extension.
+
 ## Steps
 - Part 0: first.
 - Part 3: first, after 1.6.2 is stable.
@@ -1965,6 +2013,8 @@ What a 1.6.3 beta built from `main` today does not have, so that its limits are 
   the Vivobook yet: this beta is the first build to carry them.
 - **Part 10:** item 1's ZIP that was never on the disk still opens in the page's own way (it needs a new narrow rudolfd
   request); items 2 to 8 moved to 1.6.4.
+- **Part 11:** item 1 (Vulkan on AMD and Intel, hardware video drivers in the base layer) only; Chromium does not use the
+  hardware decoder yet (item 2), and the self-test and System health do not say what the card has (items 3 and 4).
 - **Security, low and known:** the disc images' list (`install/images`) still lists an account's `*.iso` names through a
   path. The security keys' list shows another account's key names, on purpose, because an administrator's reset reads
   it. Accounts without a disk folder, and the live system's accounts, have no session for the account check yet (1.6.4,
