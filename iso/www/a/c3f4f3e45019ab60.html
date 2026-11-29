@@ -21622,12 +21622,18 @@ async function woFail(id,r){try{await lxAnswer(id,{})}catch(e){}
 <pre class='wo62fd' hidden style='white-space:pre-wrap;word-break:break-word;max-height:12em;overflow:auto;font-size:11px;background:rgba(128,128,128,.12);padding:6px;border-radius:4px;margin-top:6px'></pre>
 <p class='wo62fo'></p><p class='wo62fg' style='font-size:12px;opacity:.75'></p><div class='rmrow'><button class='wo62fc'>Close</button><button class='wo62fb pri' hidden>Bring them in…</button></div></div>`;
  const q=c=>o.querySelector(c);q('h3').textContent=name+' did not start';
- q('.wo62fa').textContent='It ended '+(secs<1?'at once':'after '+Math.round(secs)+' s')+' ('+how+') without opening a window. The last lines of its log:';
- const L=(r.lines||[]).map(String).filter(Boolean);q('.wo62fl').textContent=L.length?L.join('\n'):'(its log is empty)';
+ /* (only what the launcher measured: how it ended, and how long it ran. Whether a window opened is not in its report -- a
+    program that opens one and closes it at once is not measured here -- so the box never says either way.) */
+ const L=(r.lines||[]).map(String).filter(Boolean);let fromDiag=0;
+ const said=()=>{q('.wo62fa').textContent='It ended '+(secs<1?'at once':'after '+Math.round(secs)+' s')+' ('+how+'). '
+  +(L.length?'The last lines of its log:':fromDiag?'Its log is empty; what it runs with, from its diag file:':'Its log is empty.')};
+ said();q('.wo62fl').textContent=L.length?L.join('\n'):'(its log is empty)';
  q('.wo62fg').textContent=r.log?'Its whole log: '+r.log:'';
  const fill=r2=>{   /* (what it runs with, in a request of its own: the rest the box says already) */
   const D=(r2.diag||[]).map(String).filter(Boolean);
-  if(D.length){const d=q('.wo62fd');d.hidden=false;d.textContent='What it runs with (Wine, its 32- and 64-bit GL and Vulkan, the renderer, the GPU, room):\n'+D.join('\n')}
+  if(!L.length&&D.length){   /* (a log of nothing at all: its diag file is what this box has to say, so it goes where the log would be) */
+   fromDiag=1;q('.wo62fl').textContent='(-- this program wrote nothing to its log; this is what its diag file says it ran with --)\n'+D.join('\n');said();}
+  else if(D.length){const d=q('.wo62fd');d.hidden=false;d.textContent='What it runs with (Wine, its 32- and 64-bit GL and Vulkan, the renderer, the GPU, room):\n'+D.join('\n')}
   if(r2.diaglog)q('.wo62fg').textContent+=' · its whole check: '+r2.diaglog};
  WO62.fill[id]=fill;
  if(offer){const f=String(r.dir||'').split('/').filter(Boolean).pop();

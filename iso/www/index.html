@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<script>/* (1.6.1, docs/plan-1.6.1.md Part 23 B, stage 2) the native desktop's apps' page for an app's window: oapage61.py */(()=>{try{if(window.__OAPAGE||/[?&]oa=/.test(location.search))return;const q=new URLSearchParams(String(location.hash||'').replace(/^#/,'')),k=q.get('app')||'';if(!k||/^do-|:/.test(k)||["gameboy", "wordpro", "sheet", "deck", "settings", "store", "blitzen", "blocklua", "weather", "taskmgr", "browser"].includes(k)||q.get('full')=='1'||!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.rudolfNative))return;const x=new XMLHttpRequest();x.open('HEAD','a/a3f0afae85597e63.html',false);x.send();if(x.status!=200)return;window.stop();location.replace('/?oa=a3f0afae85597e63'+location.hash)}catch(e){}})()</script>
+<script>/* (1.6.1, docs/plan-1.6.1.md Part 23 B, stage 2) the native desktop's apps' page for an app's window: oapage61.py */(()=>{try{if(window.__OAPAGE||/[?&]oa=/.test(location.search))return;const q=new URLSearchParams(String(location.hash||'').replace(/^#/,'')),k=q.get('app')||'';if(!k||/^do-|:/.test(k)||["gameboy", "wordpro", "sheet", "deck", "settings", "store", "blitzen", "blocklua", "weather", "taskmgr", "browser"].includes(k)||q.get('full')=='1'||!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.rudolfNative))return;const x=new XMLHttpRequest();x.open('HEAD','a/c3f4f3e45019ab60.html',false);x.send();if(x.status!=200)return;window.stop();location.replace('/?oa=c3f4f3e45019ab60'+location.hash)}catch(e){}})()</script>
 <!-- 1.6.2 (docs/plan-1.6.2.md Part 14): no script from another site runs in this page or its own frames (it holds rudolfd's token); rudolfd sends the same policy (serve_index) -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:">
 <script>/* (1.6.0, the owner's Vivobook report 1) an app's own window (#app=NAME: oneapp59.js, the native desktop's windows): from its first paint
@@ -22351,12 +22351,18 @@ async function woFail(id,r){try{await lxAnswer(id,{})}catch(e){}
 <pre class='wo62fd' hidden style='white-space:pre-wrap;word-break:break-word;max-height:12em;overflow:auto;font-size:11px;background:rgba(128,128,128,.12);padding:6px;border-radius:4px;margin-top:6px'></pre>
 <p class='wo62fo'></p><p class='wo62fg' style='font-size:12px;opacity:.75'></p><div class='rmrow'><button class='wo62fc'>Close</button><button class='wo62fb pri' hidden>Bring them in…</button></div></div>`;
  const q=c=>o.querySelector(c);q('h3').textContent=name+' did not start';
- q('.wo62fa').textContent='It ended '+(secs<1?'at once':'after '+Math.round(secs)+' s')+' ('+how+') without opening a window. The last lines of its log:';
- const L=(r.lines||[]).map(String).filter(Boolean);q('.wo62fl').textContent=L.length?L.join('\n'):'(its log is empty)';
+ /* (only what the launcher measured: how it ended, and how long it ran. Whether a window opened is not in its report -- a
+    program that opens one and closes it at once is not measured here -- so the box never says either way.) */
+ const L=(r.lines||[]).map(String).filter(Boolean);let fromDiag=0;
+ const said=()=>{q('.wo62fa').textContent='It ended '+(secs<1?'at once':'after '+Math.round(secs)+' s')+' ('+how+'). '
+  +(L.length?'The last lines of its log:':fromDiag?'Its log is empty; what it runs with, from its diag file:':'Its log is empty.')};
+ said();q('.wo62fl').textContent=L.length?L.join('\n'):'(its log is empty)';
  q('.wo62fg').textContent=r.log?'Its whole log: '+r.log:'';
  const fill=r2=>{   /* (what it runs with, in a request of its own: the rest the box says already) */
   const D=(r2.diag||[]).map(String).filter(Boolean);
-  if(D.length){const d=q('.wo62fd');d.hidden=false;d.textContent='What it runs with (Wine, its 32- and 64-bit GL and Vulkan, the renderer, the GPU, room):\n'+D.join('\n')}
+  if(!L.length&&D.length){   /* (a log of nothing at all: its diag file is what this box has to say, so it goes where the log would be) */
+   fromDiag=1;q('.wo62fl').textContent='(-- this program wrote nothing to its log; this is what its diag file says it ran with --)\n'+D.join('\n');said();}
+  else if(D.length){const d=q('.wo62fd');d.hidden=false;d.textContent='What it runs with (Wine, its 32- and 64-bit GL and Vulkan, the renderer, the GPU, room):\n'+D.join('\n')}
   if(r2.diaglog)q('.wo62fg').textContent+=' · its whole check: '+r2.diaglog};
  WO62.fill[id]=fill;
  if(offer){const f=String(r.dir||'').split('/').filter(Boolean).pop();
