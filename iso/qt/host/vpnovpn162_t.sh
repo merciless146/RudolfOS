@@ -129,7 +129,9 @@ ok "O3. added with Ann's password, root's 0600; listed as OpenVPN with its serve
 O_RSS0=$(pgrep -x openvpn | while read p; do [ "$p" = "$(cat $T/server.pid)" ] || echo $p; done)
 ok "O4. off: no OpenVPN of this computer's running" "$([ -z "$O_RSS0" ] && echo 1)" "$O_RSS0"
 # ---- connected
-tcpdump -i wlan0 -n -U -w $T/cap.pcap > $T/tcpdump.log 2>&1 & TD=$!; PIDS="$PIDS $TD"; w8 "grep -q listening $T/tcpdump.log" 50
+# (a copy of tcpdump, as root throughout: as vpn162_t.sh's, outside Ubuntu's AppArmor profile for /usr/bin/tcpdump)
+cp "$(command -v tcpdump)" $T/tcpdump; TCPD="$T/tcpdump -Z root"
+$TCPD -i wlan0 -n -U -w $T/cap.pcap > $T/tcpdump.log 2>&1 & TD=$!; PIDS="$PIDS $TD"; w8 "grep -q listening $T/tcpdump.log" 50
 : > $T/dns-isp; : > $T/dns-vpn
 o=$(api POST "/api/vpn/on?id=$ID")
 OP=$(cat /run/rudolf/vpn/ovpn.pid 2>/dev/null); U=$(awk '/^Uid:/{print $2" "$3}' /proc/$OP/status 2>/dev/null); RSS=$(awk '/^VmRSS:/{print $2}' /proc/$OP/status 2>/dev/null)
@@ -141,7 +143,7 @@ ok "O7. name lookups through the VPN's name server (pushed by the server), the n
 W6=$(who '[2001:db8::5]:8631' 2)
 ok "O8. IPv6 does not go round it (the server gives none): unreachable while it is on" "$([ "$W6" = none ] && echo 1)" "$W6 $(ip -6 route)"
 kill $TD 2>/dev/null; wait $TD 2>/dev/null
-CAP=$(tcpdump -n -r $T/cap.pcap 2>/dev/null | grep -v -i 'ARP\|ICMP6\|IP6 fe80')
+CAP=$($TCPD -n -r $T/cap.pcap 2>/dev/null | grep -v -i 'ARP\|ICMP6\|IP6 fe80')
 OUT=$(echo "$CAP" | grep -v '192.168.77.1.[0-9]* > 192.168.77.2.1194: UDP\|192.168.77.2.1194 > 192.168.77.1.[0-9]*: UDP\|192.168.77.1.[0-9]* > 192.168.77.2.53: \|192.168.77.2.53 > 192.168.77.1.[0-9]*: ' | grep -v '^$')
 ok "O9. a capture on wlan0 while it was on: only the tunnel's packets (and the server's name looked up first)" "$([ "$(echo "$CAP" | grep -c '1194: UDP')" -ge 4 ] && [ -z "$OUT" ] && ! echo "$CAP" | grep -q '203.0.113.5\|who.test' && echo 1)" "other: $OUT / $(echo "$CAP" | head -5) / $(echo "$CAP" | grep -c "1194: UDP")"
 o=$(api GET /api/vpn); L=$(cat $T/rd.log /run/rudolf/health.log /run/rudolf/events 2>/dev/null)
