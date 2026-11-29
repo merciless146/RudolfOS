@@ -2158,6 +2158,23 @@ then: "Add it as 1.6.3's next step and begin the necessary work to implement it.
      display, Chromium draws with SwiftShader, and VA-API's decoded frames cannot reach SwiftShader. So hardware decoding is
      used only on "full". Making "full" the default where the card and its drivers are sound is the owner's call. The
      Vivobook's watts and processor load on each setting (a 1080p video for 5 minutes) are what to decide it by.
+   - **Built (2026-11-29, session; the owner, 14:30 CST: "begin work on ... the 'full' graphics default"):** the default
+     with nothing chosen is now **"auto"**, a fourth value beside soft, games and full. The session's `gfx_auto` makes it
+     "full" only where Xorg came up on the card with nothing wrong (glamor on, no reason given) and the card is AMD's
+     (`amdgpu`) or Intel's (`i915`, `xe`), the cards whose Vulkan and VA-API drivers are now in the image. Everywhere else
+     (NVIDIA's, virtual machines', the software display, Recovery and safe graphics) it is "games", as before.
+     - **On trial, like a new desktop engine:** an installed start that draws on the card leaves
+       `/persist/etc/rudolf-display-auto.trying` until the desktop answers. If the next start finds it still there, it
+       marks `.failed`, and auto stays "games" from then on and says why. A choice made in Settings clears both (rudolfd
+       and the root helper `rudolf-screen`).
+     - **Settings, on both engines:** a new first option, "Automatic: the desktop too, where the card can (recommended)".
+       The status line says what Automatic chose and why (rudolfd's `display` gains `auto` and `autoWhy`). A computer
+       whose owner chose "games" before keeps it: only an empty setting is automatic.
+     - **Tests:** `gfxauto163_t.sh` 16/16 (gpu-check.yml); `gpudec163_t.sh` 16/16; the native Settings test picks
+       "full" as the third of four options now.
+     - **Still the hardware session's, before 1.6.3 goes stable:** the Vivobook on Automatic (it should choose full: a
+       Radeon 610M on amdgpu), a 1080p video for 5 minutes, and the watts and processor load against "games". If full
+       costs more than it saves there, the rule's card list is the one line to change.
    - **Native's and Lite's WebKit** (**built**, 2026-11-29; the measurements are the hardware session's) decode through
      GStreamer, now on the card by the same rule as Chromium.
      - **What WebKitGTK 2.52 asks for** (read in its source, `GStreamerCommon.cpp`, `GStreamerRegistryScanner.cpp`,

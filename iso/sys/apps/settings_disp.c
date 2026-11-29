@@ -579,10 +579,12 @@ static void on_dgp(const char *v, void *d)
 static void sec_graphics(void)
 {
 	p_h4("Graphics"); RuiJ *r = rui_get("/api/display");
-	Cell *c = p_r2("Graphics card"); GtkWidget *s = dsel_cb("dgp", r ? set_jstr(r, "setting", "games") : "games", on_dgp); c_add(c, s, 0, 0, 0);
+	Cell *c = p_r2("Graphics card"); GtkWidget *s = dsel_cb("dgp", r ? set_jstr(r, "setting", "auto") : "auto", on_dgp); c_add(c, s, 0, 0, 0);
 	char *t; if (!r) t = g_strdup("Checking…"); else if (!rui_jbool(r, "xorg")) t = g_strdup("This Rudolf OS build has no Xorg; the software display is used.");
 	else { const char *ac = set_jstr(r, "active", ""), *nm = !strcmp(ac, "gpu") ? "graphics card (Xorg)" : !strcmp(ac, "soft") ? "software display" : ac; const char *gp = rui_jstr(r, "gpu"), *re = rui_jstr(r, "reason");
-		t = g_strdup_printf("Now using: %s%s%s%s%s", nm, gp && *gp ? " · driver " : "", gp && *gp ? gp : "", re && *re ? " · " : "", re && *re ? re : ""); }
+		const char *au = set_jstr(r, "auto", ""), *aw = set_jstr(r, "autoWhy", ""); int isauto = !strcmp(set_jstr(r, "setting", "auto"), "auto") && *au;   /* (1.6.3: native25.js's "Automatic chose") */
+		t = g_strdup_printf("Now using: %s%s%s%s%s%s%s%s%s", nm, gp && *gp ? " · driver " : "", gp && *gp ? gp : "", re && *re ? " · " : "", re && *re ? re : "",
+			isauto ? " · Automatic chose " : "", isauto ? (!strcmp(au, "full") ? "games and the desktop" : "games and Linux apps") : "", isauto && *aw ? ": " : "", isauto && *aw ? aw : ""); }
 	DGS = c_msg(c, t, 2); g_free(t); c_msg(c, "Changes take effect when Rudolf OS restarts. If the graphics card cannot be used, Rudolf OS falls back to the software display by itself.", 2); rui_jfree(r);
 }
 

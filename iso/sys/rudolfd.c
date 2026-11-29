@@ -5363,30 +5363,35 @@ static void api(struct req *r)
 	}
 	if (!strcmp(p, "display")) {
 		/* graphics path: "soft" (software display), "games" (Xorg on the graphics card; the desktop
-		   still renders in software) or "full" (Xorg, and the desktop also uses the graphics card).
-		   Takes effect when Rudolf OS restarts. */
+		   still renders in software) or "full" (Xorg, and the desktop also uses the graphics card); and since 1.6.3
+		   "auto", the default with nothing chosen: "full" on AMD and Intel cards that came up sound, else "games" (the
+		   session decides it and writes RUN/display-auto: "full|games WHY"). Takes effect when Rudolf OS restarts. */
 		char *m = qparam(r->query, "mode");
 		if (m) {
 			if (!post) { reply_err(r->fd, 400, "use POST"); return; }
-			if (strcmp(m, "soft") && strcmp(m, "games") && strcmp(m, "full")) { reply_err(r->fd, 400, "bad mode"); return; }
+			if (strcmp(m, "auto") && strcmp(m, "soft") && strcmp(m, "games") && strcmp(m, "full")) { reply_err(r->fd, 400, "bad mode"); return; }
 			char b[16]; snprintf(b, sizeof b, "%s\n", m);
 			const char *av[] = { "screen", "mode", m, NULL };   /* (1.6.1 Part 11: rudolfd-rootscreen.inc) */
 			if (root_ui_run(av, 0, NULL) == -2) {
 			write_str("/etc/rudolf-display", b);
 			if (!live) { mkdir(PERSIST "/etc", 0755); write_str(PERSIST "/etc/rudolf-display", b); }
+			unlink(PERSIST "/etc/rudolf-display-auto.trying"); unlink(PERSIST "/etc/rudolf-display-auto.failed");   /* (1.6.3: as rudolf-screen's mode) */
 			}
 			reply_ok(r->fd, live ? "saved until Rudolf OS restarts (not installed, so it is not kept)" : "saved; restart Rudolf OS to use it"); return;
 		}
 		str s = {0};
-		char *want = slurp("/etc/rudolf-display", NULL), *cur = slurp(RUN "/display-mode", NULL), *why = slurp(RUN "/display-reason", NULL), *gpu = slurp(RUN "/gpu", NULL);
-		char *strip[] = { want, cur, gpu };
-		for (int i = 0; i < 3; i++) if (strip[i]) { char *nl = strchr(strip[i], '\n'); if (nl) *nl = 0; }
-		sadd(&s, "{\"ok\":true,\"setting\":"); sjson(&s, want && *want ? want : "games");
+		char *want = slurp("/etc/rudolf-display", NULL), *cur = slurp(RUN "/display-mode", NULL), *why = slurp(RUN "/display-reason", NULL), *gpu = slurp(RUN "/gpu", NULL), *au = slurp(RUN "/display-auto", NULL);
+		char *strip[] = { want, cur, gpu, au };
+		for (int i = 0; i < 4; i++) if (strip[i]) { char *nl = strchr(strip[i], '\n'); if (nl) *nl = 0; }
+		sadd(&s, "{\"ok\":true,\"setting\":"); sjson(&s, want && *want ? want : "auto");
+		/* what auto chose at this start, and why (the session's RUN/display-auto); empty when a setting was chosen */
+		{ char *sp = au ? strchr(au, ' ') : NULL; if (sp) *sp = 0; sadd(&s, ",\"auto\":"); sjson(&s, au && (!strcmp(au, "full") || !strcmp(au, "games")) ? au : "");
+		  sadd(&s, ",\"autoWhy\":"); sjson(&s, sp ? sp + 1 : ""); }
 		sadd(&s, ",\"active\":"); sjson(&s, cur ? cur : "soft");
 		sadd(&s, ",\"reason\":"); sjson(&s, why ? why : "");
 		sadd(&s, ",\"gpu\":"); sjson(&s, gpu ? gpu : "");
 		sadd(&s, ",\"xorg\":%s}", access("/usr/bin/Xorg", X_OK) ? "false" : "true");
-		free(want); free(cur); free(why); free(gpu);
+		free(want); free(cur); free(why); free(gpu); free(au);
 		reply_json(r->fd, &s); return;
 	}
 	if (!strncmp(p, "screen", 6)) {
