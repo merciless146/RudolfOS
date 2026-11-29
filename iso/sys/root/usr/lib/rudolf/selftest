@@ -224,6 +224,32 @@ else gs=$ML/gstreamer-1.0; bad=""; for p in interleave transcode; do [ -e "$gs/l
 	else pass capture "the microphone's level meters, the Recorder and the camera have what they build (interleave, transcode, PipeWire)"; fi
 fi
 
+# ---- 1.6.3 (docs/plan-1.6.3.md Part 11, item 3): what the graphics card has -- its kernel driver, and for it a Vulkan driver
+# and a hardware video decoder (VA-API) in the image (systools/addgpu.sh, addnvk.sh). Only reads: each card's driver from
+# sysfs, then whether the image holds the files that card's Vulkan and video use. Chromium decodes with it only while its own
+# drawing is on the card (Settings' "full"), which the line says too.
+VKD=${ST_VKD:-/usr/share/vulkan/icd.d}; gpus=""; gbad=""; gok=""
+for c in "$SYS"/class/drm/card[0-9]; do
+	[ -e "$c/device/driver" ] || continue
+	kd=$(basename "$(readlink "$c/device/driver")"); vk=""; va=""
+	case "$kd" in
+		amdgpu) vk=radeon; va=radeonsi ;;
+		radeon) vk=""; va=r600 ;;
+		i915|xe) vk=intel; va=iHD ;;
+		nouveau) vk=nouveau; va=nouveau ;;
+		*) gpus="$gpus $kd"; continue ;;
+	esac
+	gpus="$gpus $kd"
+	if [ -n "$vk" ]; then ls "$VKD/${vk}_icd"*.json >/dev/null 2>&1 && gok="$gok $kd:Vulkan" || gbad="$gbad no Vulkan driver for $kd (${vk}_icd)"; fi
+	[ -e "$ML/dri/${va}_drv_video.so" ] && gok="$gok $kd:video" || gbad="$gbad no video decoder for $kd (${va}_drv_video.so)"
+done
+gfull=""; [ "$(rd1 "$RUN/display-mode")" = gpu ] && [ -n "$(rd1 "$RUN/vafeat")" ] && gfull=" (Chromium decodes video on it)"
+[ -n "$gfull" ] || gfull=" (Chromium decodes video on the processor: Settings' graphics setting is not \"full\", or the display is in software)"
+if [ -z "$gpus" ]; then skip gpu "no graphics card driver is loaded"
+elif [ -n "$gbad" ]; then fail gpu "card:$gpus;$gbad"
+elif [ -z "$gok" ]; then skip gpu "card:$gpus (a driver this check does not know: no Vulkan or video decoder looked for)"
+else pass gpu "card:$gpus; has$(echo "$gok" | sed 's/ [a-z0-9]*:/ /g' | tr ' ' '\n' | sort -u | tr '\n' ' ' | sed 's/ $//')$gfull"; fi
+
 # ---- 1.6.0: OpenGL for Linux apps and games (GLX): the X server on the graphics card loads Mesa's driver for it. 1.5.9's
 # looked in "/usr/lib/$MA/dri" (a build mistake), found none and offered no OpenGL to any program: Unvanquished showed
 # "Couldn't load a renderer.", SuperTuxKart did not start (the desktop itself, drawn through EGL, was fine)

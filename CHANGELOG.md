@@ -8,6 +8,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New: **Chromium decodes video on the graphics card** (VA-API) when Settings' graphics setting is "full" and a decoder for the card is in the image (plan Part 11, item 2), and the self-test's new `gpu` line says which card the computer has, whether its Vulkan driver and video decoder are there, and whether Chromium is using it (item 3; System health › Self-test).
 - New: **Vulkan on AMD and Intel graphics, and the drivers for hardware video decoding** are in the base layer (plan Part 11, item 1): AMD's RADV, Intel's ANV (and HASVK for 2012-2015 chips), Vulkan on the processor for virtual machines, and VA-API's drivers for AMD, older NVIDIA and Intel. Until now only NVIDIA's NVK was there. They are loaded only for the card a computer has, and only when a program asks; Chromium's use of the hardware decoder follows.
 - Fixed: **Check this computer stays open on the native desktop through all its steps** (fault N34, found on the owner's
   laptop on 2026-11-29: it closed by itself a few seconds into its Network step). Its window, which holds only the check's
