@@ -225,6 +225,10 @@ device open, so the switch stops it before unloading the camera's driver and sta
   and the guide says where your own disc image comes from.
 - Fixed: Oracle's status line stays one line: a long "Goes To:" address is cut with … instead of wrapping onto a second
   line, which made the page above it jump.
+- Fixed: **the box for a program that did not start no longer claims a window it never watched**: it said "without
+  opening a window" for every failure, though the launcher reports only the name, how it ended, how long it ran and the
+  log's own lines; and when the program's log is empty, that place is filled from its diag file -- what it runs with --
+  instead of leaving "(its log is empty)" with the readings in a second block (the owner's Asus desktop, Dead Frontier).
 
 ## 1.6.2 (in progress)
 Summary: In progress.
