@@ -84,3 +84,27 @@ Deployment branches are `main` only — read from GitHub on 2026-11-28. A later 
 
 **Not done by a session:** the environment's secret, the repository secret's deletion, and the moment of the switch.
 They are the owner's, and the sequence above is the whole of them.
+
+## The extensions' two keys (1.6.3 Part 7)
+
+The desktop's Chromium installs exactly two extensions, Ruffle for Oracle and the web frames extension, and refuses every
+other (`docs/plan-1.6.3.md` Part 7). Chromium installs only a CRX it can verify, so each is signed with a key of its own:
+an extension's ID is the first 16 bytes of its key's public half, hashed, so **one key an extension** and never the same key
+twice. They are the owner's, made offline like the release key, and no session ever sees them. Until both are in place the
+releases carry no CRX and no policy, and the desktop keeps its two unpacked copies as in 1.6.2.
+
+**Making them, once, offline** (the Vivobook's Terminal, as on 2026-11-24, or any computer with openssl):
+
+1. `openssl genrsa -out crx-ruffle.pem 2048` and `openssl genrsa -out crx-frames.pem 2048`.
+2. Keep both files offline, beside the release key's backup, in two places. **They are not replaceable casually**: a new
+   key is a new extension ID, so every computer would drop the old extension and install the new one, and its settings in
+   it (Ruffle's) would start again.
+3. In GitHub: Settings › Environments › `release` › Add environment secret: `CRX_KEY_RUFFLE` = the whole of
+   `crx-ruffle.pem` (from `-----BEGIN` to `-----END`, both lines included), and `CRX_KEY_FRAMES` = the whole of
+   `crx-frames.pem`. Environment secrets only, never repository secrets (Part 0: only `main` may reach them).
+4. Actions › **Extension keys check** › Run workflow (on `main`). It says whether each key is there and sound, that the
+   two differ, and prints the two extension IDs. The IDs are public: tell a session them, and they go into this file and
+   the plan as the keys' record. The keys themselves never go anywhere else.
+5. The next release (Rudolf Release) packs both, and its build log says so (`mkcrx-ext.sh`); a computer that updates to
+   it gets the policy at its next start. The owner's check on the Vivobook: Chromium mode's `chrome://policy` lists
+   `ExtensionSettings` with the two IDs force-installed and `*` blocked, and Flash in Oracle still plays.
