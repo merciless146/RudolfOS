@@ -1,6 +1,7 @@
 #!/bin/bash
 # 1.5.9 (plan 8.4): the official recovery system, slot r. rudolf-update makes it from the running slot when that one
-# proved itself (boot-ok), only from a release signed by the official key, only a newer one, by hard links; a layer the
+# proved itself (boot-ok), only from a release signed by the official key, only a published stable one (1.6.3, fault
+# N36), only a newer one (or in place of a beta), by hard links; a layer the
 # slot takes from this drive's disc comes from there; never in recovery mode. Throwaway keys made here, never kept.
 #   bash recovery59_t.sh
 set -u; cd "$(dirname "$0")"; I=$(cd ../.. && pwd); T=$(mktemp -d); P=0; F=0; trap 'rm -rf "$T"' EXIT
@@ -47,4 +48,21 @@ ok "8. in recovery mode: never refreshed (boot-ok, nor by hand)" "$(grep -q 'rel
 : > $T/cmd; rm $T/sys/a/desktop.sfs; o=$(run recovery)
 ok "9. a slot with a file missing: the recovery system kept as it was, said so" "$(grep -q 'release 2026111303' $T/sys/r/official && [ ! -e $T/sys/r.new ] && echo "$o" | grep -q 'could not be refreshed' && echo 0)" "$o"
 ok "10. updates never write slot r (the spare slot is a or b only)" "$(grep -q 'const char \*T = strcmp(bs, "a") && strcmp(kv(&st, "good"), "a") ? "a" : strcmp(bs, "b") && strcmp(kv(&st, "good"), "b") ? "b" : NULL;' $I/sys/rudolf-update.c && echo 0)"
+# 1.6.3 (fault N36): only a published stable release refreshes r, by the official stable list kept on this computer
+# (stable.txt, as stable_fetch keeps it); a beta signed by the official key too never does
+: > $T/cmd; rm -rf $T/sys/r; slot b 2026112000 official; cp $T/sys/b/manifest.txt $T/sys/stable.txt; cp $T/sys/b/manifest.sig $T/sys/stable.sig
+slot a 2026112100 official; printf 'good=b\nprev=\nnext=a\ntries=1\n' > $T/sys/state; echo a > $T/slot
+o=$(run boot-ok)
+ok "11. an official beta (not the kept stable list's release) proves itself: kept as the system, never the recovery system" "$(echo "$o" | grep -q 'Keeping the updated system (slot a)' && echo "$o" | grep -q 'not the official stable release' && [ ! -e $T/sys/r ] && echo 0)" "$o"
+mv $T/sys/stable.txt $T/sys/st.k; mv $T/sys/stable.sig $T/sys/sg.k; echo 'url=https://example.org/RudolfOS/beta' > $T/conf; o=$(run recovery)
+ok "12. ...no stable list kept yet, on the beta channel: not either" "$([ ! -e $T/sys/r ] && echo "$o" | grep -q 'not the official stable release' && echo 0)" "$o"
+: > $T/conf; run recovery >/dev/null; mv $T/sys/st.k $T/sys/stable.txt; mv $T/sys/sg.k $T/sys/stable.sig
+ok "13. ...no stable list, not on beta (a computer that never checked): one is made, so there is always one" "$(grep -q 'serial 2026112100' $T/sys/r/RELEASE && [ -e $T/sys/r/complete ] && echo 0)"
+printf 'good=a\nprev=\nnext=b\ntries=1\n' > $T/sys/state; echo b > $T/slot; o=$(run boot-ok)
+ok "14. r holds a beta (the lists say so): the stable slot that proves itself replaces it, though its number is lower" "$(grep -q 'serial 2026112000' $T/sys/r/RELEASE && grep -q 'release 2026112000, from slot b' $T/sys/r/official && [ -e $T/sys/r/complete ] && [ ! -e $T/sys/r.new ] && echo "$o" | grep -q 'release 2026112100, which is not an official stable release' && echo 0)" "$o"
+printf 'good=b\nprev=\nnext=a\ntries=1\n' > $T/sys/state; echo a > $T/slot; run boot-ok >/dev/null
+ok "15. ...and the beta started again does not take it back" "$(grep -q 'serial 2026112000' $T/sys/r/RELEASE && echo 0)"
+slot b 2026112200 official; cp $T/sys/b/manifest.txt $T/sys/stable.txt; cp $T/sys/b/manifest.sig $T/sys/stable.sig
+printf 'good=a\nprev=\nnext=b\ntries=1\n' > $T/sys/state; echo b > $T/slot; o=$(run boot-ok)
+ok "16. a newer stable release (the kept list's) proves itself: the recovery system follows it" "$(grep -q 'serial 2026112200' $T/sys/r/RELEASE && echo "$o" | grep -q 'Recovery system: Rudolf OS release 2026112200' && echo 0)" "$o"
 echo "$P/$((P+F)) passed"; [ $F = 0 ]

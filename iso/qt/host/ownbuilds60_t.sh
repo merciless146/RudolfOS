@@ -75,4 +75,16 @@ ok "18. a new stick (no recovery system copied): the official one, from this com
 mkdir -p $W/stk2/os/system/a; cp $W/st1/os/system/a/* $W/stk2/os/system/a/; echo good=a > $W/stk2/os/system/state
 o=$(RU_OFFICIAL_URL=$U/nothing/stable RUDOLF_SYSD=$W/none RUDOLF_UPDATE=$W/ru os_rescue $W/stk2)
 ok "19. no official recovery system to be had: a rescue copy, with a warning" "$([ -e $W/stk2/os/system/r/rescue ] && echo "$o" | grep -q 'Warning: the official recovery system could not be had' && echo 0)" "$o"
+# 1.6.3 (fault N36): a recovery system an older version made from a beta (newer than the stable release) is put back
+# to the official stable one by recovery-fetch, by the official stable list kept here; never in recovery mode, and the
+# beta stays until the stable one is complete
+RU_SYSD=$W/sys2 RU_OFFICIAL_URL=$U/off/beta $W/ru recovery-fetch >/dev/null 2>&1; rm -rf $W/sys/r; cp -a $W/sys2/r $W/sys/r
+cp $W/srv/off/stable/manifest.txt $W/sys/stable.txt; cp $W/srv/off/stable/manifest.sig $W/sys/stable.sig
+echo 'quiet rudolf.recovery=1' > $W/cmd; o=$($W/ru recovery-fetch); : > $W/cmd
+ok "20. r holding a beta: never changed in recovery mode" "$(grep -qx 'serial 2026120700' $W/sys/r/RELEASE && echo "$o" | grep -q 'Not while in recovery mode' && echo 0)" "$o"
+o=$(RU_OFFICIAL_URL=$U/nothing/stable $W/ru recovery-fetch)
+ok "21. ...the official address not answering: the beta kept (never no recovery system)" "$(grep -qx 'serial 2026120700' $W/sys/r/RELEASE && [ -e $W/sys/r/complete ] && [ ! -e $W/sys/r.new ] && echo 0)" "$o"
+o=$($W/ru recovery-fetch)
+ok "22. ...otherwise replaced by the official stable release, though its number is lower" "$(grep -qx 'serial 2026120600' $W/sys/r/RELEASE && [ -e $W/sys/r/complete ] && [ -e $W/sys/r/official ] && [ ! -e $W/sys/r.new ] && echo "$o" | grep -q 'release 2026120700, which is not an official stable release' && echo 0)" "$o"
+o=$($W/ru recovery-fetch); ok "23. ...and then left (the newest stable)" "$(grep -qx 'serial 2026120600' $W/sys/r/RELEASE && echo "$o" | grep -q 'is the newest official stable release (2026120600)' && echo 0)" "$o"
 echo "$P/$((P+F)) passed"; [ $F = 0 ]
