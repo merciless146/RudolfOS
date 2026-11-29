@@ -45,7 +45,8 @@
   "checked": 1794645000,
   "state": {
    "good": "a",
-   "prev": "b"
+   "prev": "b",
+   "failed": ""
   },
   "slots": {
    "a": {
