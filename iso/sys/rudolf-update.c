@@ -705,13 +705,38 @@ static int cmd_download(void)
 	say("Ready: Rudolf OS %s starts the next time the computer restarts (%lld KB downloaded).", m.version, (total + 1023) / 1024);
 	return 0;
 }
-/* 1.5.9 (docs/plan-1.5.9.md 8.4): the official recovery system, slot r: the newest official release that started
-   successfully on this computer. Refreshed from the running slot after it proved itself (boot-ok), only when that
+/* 1.5.9 (docs/plan-1.5.9.md 8.4): the official recovery system, slot r: the newest official stable release that
+   started successfully on this computer. Refreshed from the running slot after it proved itself (boot-ok), only when that
    slot's release list is signed by the official key (KEYF, the system image's own list: never a key added later),
    and only by a newer release. Hard links (no extra room while the slot keeps the same files); a layer the slot
    takes from the disc on this drive is linked or copied from there. Recovery mode starts slot r first (initramfs).
-   Updates never write it (they go to a or b). */
+   Updates never write it (they go to a or b).
+   1.6.3 (fault N36: a 1.6.3 beta that started became the recovery system, a beta being signed by the official key
+   too; AGENTS.md: "Recovery Mode always boots the official build's most recent stable version"): only a slot whose
+   release is a published stable one refreshes r. Which releases are stable is said by the official stable channel's
+   own signed lists, kept on this computer (stable.txt: the latest stable release, stable-history.txt: the ones before
+   it; stable_fetch() and recovery-fetch keep them, from the official stable address, never the update address, checked
+   with the official keys only, never an older list than one seen): serial_stable(). So it works offline, and neither
+   the update address nor Get beta versions decides it. A slot those lists say is not stable (a beta, a test build) is
+   never copied to r. Only while no stable list has been kept yet (a computer that never checked for updates) is a
+   slot taken as stable when the computer is not on the beta channel, so a new computer still gets a recovery system;
+   recovery-fetch puts the official stable one in its place once the lists say otherwise. And an r that the lists say
+   is not stable (one made by an older version from a beta) is replaced by a stable slot even when that slot's release
+   is older. r itself is only ever replaced by renaming a complete r.new over it, so a computer is never left without
+   one. */
 static int official_slot_(const char *s);
+static int stable_load(man_t *m);
+static char *hist_load(void);
+static int hist_has(const char *t, long long serial);
+/* 1 release SERIAL is a published stable release (the kept official stable list's, or in its history), 0 it is not,
+   -1 not known (no stable list kept yet) */
+static int serial_stable(long long serial)
+{
+	man_t st; int have = !stable_load(&st);
+	if (have && st.serial == serial) return 1;
+	char *h = hist_load(); int in = h && hist_has(h, serial); free(h);
+	return in ? 1 : have ? 0 : -1;
+}
 static int recovery_refresh(const char *bs)
 {
 	if (strcmp(bs, "a") && strcmp(bs, "b")) return 0;
@@ -721,9 +746,12 @@ static int recovery_refresh(const char *bs)
 	int off = mt && sg && sl == 64 && official(verify((unsigned char *)mt, ml, (unsigned char *)sg));
 	man_t m; char *cp = mt ? strdup(mt) : NULL; if (off && parse_manifest(cp, &m)) off = 0;
 	free(sg); if (!off) { free(mt); free(cp); say("Slot %s is not an official release: the recovery system is kept as it is.", bs); return 1; }
+	{ int ss = serial_stable(m.serial); kv_t cf; kv_read(CONFP, &cf, '=');
+	  if (!ss || (ss < 0 && on_beta(&cf))) { free(mt); free(cp); say("Slot %s holds Rudolf OS %s, not the official stable release: the recovery system is kept as it is.", bs, m.version); return 1; } }
 	char rp[300], rr[400]; snprintf(rp, sizeof rp, "%s/r", SYSD); snprintf(rr, sizeof rr, "%s/RELEASE", rp);
-	kv_t r0; kv_read(rr, &r0, ' '); char ck[400]; snprintf(ck, sizeof ck, "%s/complete", rp);
-	if (!access(ck, F_OK) && atoll(kv(&r0, "serial")) >= m.serial) { free(mt); free(cp); return 0; }
+	kv_t r0; kv_read(rr, &r0, ' '); char ck[400]; snprintf(ck, sizeof ck, "%s/complete", rp); long long rser = atoll(kv(&r0, "serial"));
+	if (!access(ck, F_OK) && rser >= m.serial && serial_stable(rser)) { free(mt); free(cp); return 0; }
+	if (!access(ck, F_OK) && rser > m.serial) say("The recovery system holds release %lld, which is not an official stable release: it is replaced by this official stable one.", rser);
 	char tn[310]; snprintf(tn, sizeof tn, "%s.new", rp); { char *a[] = {"rm", "-rf", tn, NULL}; spawn(a); } mkdirs(tn);
 	int bad = 0;
 	for (int i = 0; i < NL && !bad; i++) {
@@ -804,14 +832,24 @@ static int cmd_recovery_fetch(void)
 	snprintf(mu, sizeof mu, "%s/manifest.txt", url); snprintf(su, sizeof su, "%s/manifest.sig", url);
 	snprintf(mp, sizeof mp, "%s/manifest.txt", tn); snprintf(sp, sizeof sp, "%s/manifest.sig", tn);
 	say("Downloading the official recovery system from %s", url);
-	if (http_to_file(mu, mp) || http_to_file(su, sp)) { say("Could not reach the official update address."); return 3; }
+	if (http_to_file(mu, mp) || http_to_file(su, sp)) { { char *a[] = {"rm", "-rf", tn, NULL}; spawn(a); } say("Could not reach the official update address."); return 3; }
 	size_t ml, sl; char *mt = slurp(mp, &ml), *sg = slurp(sp, &sl);
 	int ok = mt && sg && sl == 64 && official(verify((unsigned char *)mt, ml, (unsigned char *)sg)); free(sg);
 	man_t m; char *cp = mt ? strdup(mt) : NULL; if (ok && parse_manifest(cp, &m)) ok = 0;
 	if (!ok) { free(mt); free(cp); { char *a[] = {"rm", "-rf", tn, NULL}; spawn(a); } say("Refused: the release list there is not signed by the official Rudolf OS key."); return 4; }
-	if (have && m.serial <= rser) { free(mt); free(cp); { char *a[] = {"rm", "-rf", tn, NULL}; spawn(a); } say("The official recovery system is the newest official stable release (%lld).", rser); return 0; }
+	/* 1.6.3 (fault N36): this list kept as the latest stable one (stable.txt) unless it is older than one this computer
+	   has seen, so the lists recovery_refresh() goes by know it. An r that is not a stable release by the kept lists (a
+	   beta an older version put there) is replaced by the stable one, even though its number is lower; the r there now
+	   stays until the new one is complete. */
+	{ man_t ks; if (stable_load(&ks) || m.serial >= ks.serial) {
+	  char a1[320], a2[320], t1[340], t2[340]; snprintf(a1, sizeof a1, "%s/stable.txt", SYSD); snprintf(a2, sizeof a2, "%s/stable.sig", SYSD);
+	  snprintf(t1, sizeof t1, "%s.rf", a1); snprintf(t2, sizeof t2, "%s.rf", a2);
+	  { char *c1[] = {"cp", mp, t1, NULL}, *c2[] = {"cp", sp, t2, NULL}; if (!spawn(c1) && !spawn(c2)) { rename(t1, a1); rename(t2, a2); } } unlink(t1); unlink(t2); } }
+	int rbeta = have && !serial_stable(rser);
+	if (have && m.serial <= rser && !rbeta) { free(mt); free(cp); { char *a[] = {"rm", "-rf", tn, NULL}; spawn(a); } say("The official recovery system is the newest official stable release (%lld).", rser); return 0; }
 	{ char why[600]; if (!sq_list_ok(&m, why, sizeof why)) { free(mt); free(cp); { char *a[] = {"rm", "-rf", tn, NULL}; spawn(a); } say("%s", why); return 4; } }   /* (1.6.2, Part 31) */
-	if (have) say("A newer official stable release (%lld) than the recovery system's (%lld): it is downloaded beside it, and replaces it when complete.", m.serial, rser);
+	if (rbeta) say("The recovery system holds release %lld, which is not an official stable release: the official stable release %lld (%s) is downloaded beside it, and replaces it when complete.", rser, m.serial, m.version);
+	else if (have) say("A newer official stable release (%lld) than the recovery system's (%lld): it is downloaded beside it, and replaces it when complete.", m.serial, rser);
 	long long need = 0; for (int i = 0; i < m.nl; i++) need += m.L[i].size;
 	struct statvfs v; if (!statvfs(SYSD, &v) && (long long)v.f_bavail * v.f_frsize < need) { free(mt); free(cp); { char *a[] = {"rm", "-rf", tn, NULL}; spawn(a); } die("not enough free space on RUDOLFDATA (about %lld MB needed)", need / 1048576); }
 	for (int i = 0; i < NL; i++) {
