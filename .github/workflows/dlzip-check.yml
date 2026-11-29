@@ -40,7 +40,7 @@ jobs:
         run: sh iso/qt/host/dlpath_t.sh
       - name: The account a request names is the one signed in (everywhere)
         run: sh iso/qt/host/acctiso163_t.sh
-      - name: The path mode's roots: an account's Linux home is not one of them (1.6.4)
+      - name: The path mode's roots, and an account's Linux home is not one of them (1.6.4)
         run: sudo env CI=1 sh iso/qt/host/dlzip164_t.sh
   page:
     runs-on: ubuntu-24.04
