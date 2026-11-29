@@ -109,15 +109,13 @@ NID=$(grep '^client .* app=notepad' $D/state | head -1 | cut -d' ' -f2); drag $(
 ok "67. an app's page is its window's size (GDK keeps its own events: not the size GTK asked for first)" "$([ "$(vw $NID)" = "$(cv $NID 6) $(cv $NID 7)" ] && echo 1)" "$(vw $NID) / $(cl $NID)"
 drag $(dc DRAG.TXT) $(( $(cv $NID 4) + 200 )) $(( $(cv $NID 5) + 200 )); w8 'grep -q "^app notepad .* DRAG.TXT - Notepad$" $D/state' 80
 ok "68. a desktop file dragged onto an app's window: opened in that app, in a window of its own; the icon stays" "$(grep -q '^app notepad .* DRAG.TXT - Notepad$' $D/state && [ -n "$(di DRAG.TXT)" ] && echo 1)" "$(grep '^app\|DRAG' $D/state)"
-# (every Notepad window but the one case 67 moved: case 68's, opened by its drop, sits over the desktop's icons -- a press there
-#  reaches that window, not the icon, and the file is never dragged)
-for w in $(grep '^client .* app=notepad ' $D/state | cut -d' ' -f2); do [ "$w" = "$NID" ] && continue; [ -n "$(cl $w)" ] || continue
-  xdotool windowclose 0x$w 2>/dev/null; w8 "[ -z \"\$(cl $w)\" ]" 40 || { closew $w; w8 "[ -z \"\$(cl $w)\" ]" 40; }; done
+# (case 68's own window, opened by its drop, sits over the desktop's icons: a press there reaches it, not the icon, and the file
+#  would never be dragged -- closed as a person would, by WM_DELETE_WINDOW, which is case 45's path)
+for w in $(grep '^client .* app=notepad ' $D/state | cut -d' ' -f2); do [ "$w" != "$NID" ] && [ -n "$(cl $w)" ] && xdotool windowclose 0x$w 2>/dev/null; done
 w8 '[ "$(grep -c "^client .* app=notepad " $D/state)" = 1 ]' 40
-w8 '[ -n "$(dc Trash)" ]' 40
-DP=$(dc DRAG.TXT); TP=$(dc Trash); W0=$(grep '^client ' $D/state | sed -n 's/^client \([^ ]*\) .* app=\([^ ]*\).*/\1=\2/p' | tr '\n' ' '); drag $DP $TP; w8 '[ -z "$(di DRAG.TXT)" ]' 80
-# (the two points and the windows' frames say what a failure was: a drop on a window opens the file, as case 68's, instead of moving it)
-ok "69. ...onto the Trash: moved to the Trash" "$([ -z "$(di DRAG.TXT)" ] && echo 1)" "$DP -> $TP; before: $W0; after: $(grep '^client ' $D/state | sed -n 's/^client \([^ ]*\) .* app=\([^ ]*\).*/\1=\2/p' | tr '\n' ' '); the Trash: $(di Trash); DRAG.TXT now: $(di DRAG.TXT)"
+DP=$(dc DRAG.TXT); TP=$(dc Trash); drag $DP $TP; w8 '[ -z "$(di DRAG.TXT)" ]' 80
+# (the two points and the windows' apps say what a failure was: a drop on a window opens the file, as case 68's, instead of moving it)
+ok "69. ...onto the Trash: moved to the Trash" "$([ -z "$(di DRAG.TXT)" ] && echo 1)" "$DP -> $TP; windows: $(grep '^client ' $D/state | sed -n 's/^client \([^ ]*\) .* app=\([^ ]*\).*/\1=\2/p' | tr '\n' ' ')"
 xdotool mousemove 1100 120 click 3; w8 '[ -n "$(cmi "Open File Explorer")" ]' 20; click $(cmi "Open File Explorer"); w8 'grep -q "^client .* app=explorer " $D/state' 80; timeout 2 tail -f /dev/null
 EID=$(grep '^client .* app=explorer' $D/state | head -1 | cut -d' ' -f2)
 # (Explorer at the account's home: its first row is the DESKTOP folder, at this test's font size; 262 px down in Standard's size of the
