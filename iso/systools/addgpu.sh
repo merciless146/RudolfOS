@@ -7,11 +7,11 @@
 #     usr/lib/MA/libVkLayer_MESA_device_select.so and its layer file: the right card first on a computer with two
 #     usr/share/vulkan/icd.d/*.json, usr/share/vulkan/implicit_layer.d/*.json (each naming its library by full path)
 #   Hardware video decoding (VA-API; libva itself is already in the base layer, mkrootfs.sh)
-#     usr/lib/MA/dri/radeonsi_drv_video.so (mesa-va-drivers: AMD, GCN and newer)
+#     usr/lib/MA/dri/radeonsi_drv_video.so and r600_, nouveau_, virtio_gpu_ (mesa-va-drivers: one driver, hard-linked)
 #     usr/lib/MA/dri/iHD_drv_video.so      (intel-media-va-driver: Intel Broadwell and newer; MIT)
 # Nothing here is loaded until a program asks for Vulkan or for a video decoder, and then only the driver for the card the
 # computer has: a driver for hardware that is not there is never used. Prints what it added, piece by piece and in all;
-# fails, named, when a piece is missing or the whole is over its budget (64 MB).
+# fails, named, when a piece is missing or the whole is over its budget (96 MB; about 30 MB compressed in the image).
 #   sh addgpu.sh ROOT     (as root: ROOT is the base layer's tree)
 # RUDOLF_NO_NVK (local test builds without Ubuntu's packages, never set in the workflow) skips it, as it skips addnvk.sh.
 # GPL-2.0-or-later.
@@ -20,7 +20,7 @@ set -e
 ROOT=$1; [ -d "$ROOT" ] || { echo "usage: addgpu.sh ROOT"; exit 2; }
 MA=$(gcc -print-multiarch 2>/dev/null || true); [ -n "$MA" ] || MA=x86_64-linux-gnu
 ML=/usr/lib/$MA
-BUDGET=$((64 * 1024 * 1024))
+BUDGET=$((96 * 1024 * 1024))
 PKGS="mesa-vulkan-drivers mesa-va-drivers"
 [ "$MA" = x86_64-linux-gnu ] && PKGS="$PKGS intel-media-va-driver"
 have() { dpkg -s "$1" >/dev/null 2>&1; }
@@ -55,7 +55,7 @@ ARCH=${MA%%-*}
 # a driver's JSON file by its name (Mesa names them NAME_icd.ARCH.json or, since 25, NAME_icd.json; the package's own list says)
 ICDS=$(dpkg -L mesa-vulkan-drivers 2>/dev/null | grep '/icd\.d/.*\.json$' || true)
 icd() { echo "$ICDS" | grep -E "/$1_icd(\.$ARCH)?\.json$" | head -1; }
-# Which ones (measured on 2026-11-29, Mesa 25.2 on Ubuntu 24.04): RADV 14.9 MB and ANV 20.7 MB go in. HASVK (16.8 MB, Intel
+# Which ones (measured on 2026-11-29, Mesa 25.2 on Ubuntu 24.04; docs/plan-1.6.3.md Part 11 has the numbers): RADV 14.9 MB and ANV 20.7 MB go in. HASVK (16.8 MB, Intel
 # 2012-2015, which have OpenGL already) and lavapipe (11.6 MB, Vulkan on the processor) stay out: 28 MB for few computers.
 for d in radeon:RADV,AMD intel:ANV,Intel; do
 	n=${d%%:*}; w=${d#*:}
@@ -66,15 +66,24 @@ done
 for j in /usr/share/vulkan/implicit_layer.d/VkLayer_MESA_device_select*.json; do
 	[ -f "$j" ] && add_json "$j" /usr/share/vulkan/implicit_layer.d "Vulkan's choice of card (Mesa's device select layer)"
 done
-# VA-API drivers: AMD's (radeonsi: GCN and newer) and Intel's (iHD: Broadwell and newer). Left out (Mesa 25.2 builds each as
-# a whole driver of its own, about 9 MB apiece): d3d12 (Windows' WSL only), virtio_gpu (virtual machines), r600 (Radeon HD
-# 2000-6000) and nouveau's (NVIDIA's decoder through nouveau, which few cards can run)
-VB=0
-for n in radeonsi iHD; do
+# VA-API drivers. Mesa 25.2 builds ONE video driver (42.5 MB, measured) and names it per card with hard links, so AMD's
+# (radeonsi, GCN and newer; r600, Radeon HD 2000-6000), older NVIDIA's (nouveau) and the virtual machines' (virtio_gpu) are
+# one file in the tree too: the first is copied, the others linked to it, and squashfs keeps a hard link once. d3d12 (Windows'
+# WSL only) is left out. Intel's iHD (13.9 MB with its libigdgmm) is a driver of its own.
+VB=0; VAF=$(dpkg -L $(echo "$PKGS" | tr ' ' '\n' | grep -- '-va-driver') 2>/dev/null | grep '_drv_video\.so$' | sort -u)
+first=""; fino=""
+for n in radeonsi r600 nouveau virtio_gpu iHD; do
 	[ "$n" = iHD ] && [ "$MA" != x86_64-linux-gnu ] && continue
-	f=$(dpkg -L $(echo "$PKGS" | tr ' ' '\n' | grep -- '-va-driver') 2>/dev/null | grep "/${n}_drv_video\.so$" | head -1)
-	[ -n "$f" ] && [ -e "$f" ] || { echo "addgpu: ${n}_drv_video.so is in neither $(echo "$PKGS" | tr ' ' '\n' | grep -- '-va-driver' | tr '\n' ' ')"; exit 1; }
+	f=$(echo "$VAF" | grep "/${n}_drv_video\.so$" | head -1)
+	[ -n "$f" ] && [ -e "$f" ] || { [ "$n" = radeonsi ] || [ "$n" = iHD ] || { echo "addgpu: video decoding: ${n}_drv_video.so is not in this Mesa, left out"; continue; }
+		echo "addgpu: ${n}_drv_video.so is in neither $(echo "$PKGS" | tr ' ' '\n' | grep -- '-va-driver' | tr '\n' ' ')"; exit 1; }
+	ino=$(stat -L -c %i "$f")
+	if [ -n "$first" ] && [ "$ino" = "$fino" ]; then
+		ln -f "$ROOT$ML/dri/$(basename "$first")" "$ROOT$ML/dri/$(basename "$f")"
+		echo "addgpu: video decoding: ${n}_drv_video.so, the same driver as $(basename "$first") (a hard link: 0 KB)"; continue
+	fi
 	r=$(add_lib "$f" "$ML/dri/"); VB=$((VB + r))
+	[ "$n" = radeonsi ] && { first=$f; fino=$ino; }
 	echo "addgpu: video decoding: ${n}_drv_video.so, $((r / 1024)) KB"
 done
 TOTAL=$((TOTAL + VB)); echo "addgpu: video decoding: $((VB / 1024)) KB in all"
