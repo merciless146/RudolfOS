@@ -54,13 +54,16 @@ function hwcBatHealth(b){const wh=(e,c)=>e!=null?e/1e6:c!=null&&b.voltage_min_de
    and the computer was asleep (CLOCK_BOOTTIME ahead of CLOCK_MONOTONIC) for most of the 10 seconds asked */
 function hwcSlept(L){return !!(L&&L.ok&&L.success!==0&&L.slept_ms>=Math.max(3000,(L.asked||10)*1000*0.6))}
 function hwcSleepWhy(L,slept){if(slept)return'';if(!L)return'no answer after waking';if(!L.ok)return'the kernel refused: '+(L.error||'error');if(L.success===0)return'the kernel counted no sleep';return'it was asleep '+(L.slept_ms/1000).toFixed(1)+' s of '+(L.asked||10)}
+/* (1.6.3, fault N34) on the native desktop, each step, each request of the Network step and how it ended, and the check's closing, in
+   native-desktop.log (oneapp59.js oaLog): only what the result keeps (no names or addresses) */
+function hwcLog(t){try{if(typeof ONEAPP!='undefined'&&ONEAPP&&typeof oaLog=='function')oaLog('hwcheck: '+t)}catch(e){}}
 function hwCheck(){const o=document.createElement('div');o.className='natdlg hwc';const R={};let i=0;
  o.innerHTML=`<div class='natbox' role='dialog' aria-modal='true' aria-labelledby='hwct' style='max-width:520px;width:90vw'><div class='msg hwcn'></div><h3 id='hwct'></h3><div class='hwcb'></div><div class='stbtn hwcbt' style='justify-content:flex-end'></div></div>`;
  document.body.appendChild(o);const T=o.querySelector('h3'),B=o.querySelector('.hwcb'),BT=o.querySelector('.hwcbt'),N=o.querySelector('.hwcn');
  const btn=(l,f,pri)=>{const b=document.createElement('button');b.textContent=l;if(pri)b.className='pri';b.onclick=f;BT.appendChild(b);return b};
  let cleanup=null,keysMode=false;const tidy=()=>{if(cleanup){try{cleanup()}catch(e){}cleanup=null}keysMode=false};
- const set=(k,s,d)=>{R[k]={s,d:d||''}};const next=()=>{tidy();i++;show()};const close=()=>{tidy();o.remove()};
- o.onkeydown=e=>{e.stopPropagation();if(e.key=='Escape'&&!keysMode)close()};
+ const set=(k,s,d)=>{R[k]={s,d:d||''};hwcLog(k+': '+s+(d?' ('+d+')':''))};const next=()=>{tidy();i++;show()};const close=why=>{hwcLog('closed at step '+(i+1)+(typeof why=='string'?' ('+why+')':''));tidy();o.remove()};
+ o.onkeydown=e=>{e.stopPropagation();if(e.key=='Escape'&&!keysMode)close('Esc')};addEventListener('pagehide',()=>{if(o.isConnected)hwcLog('the page is going, at step '+(i+1))});
  const steps={
   async sound(){B.innerHTML=`<p>Turn the volume up. Rudolf OS plays two tones on the speakers or headphones in use now.</p><p class='msg hws'></p>`;let s=null;try{s=await rd('system')}catch(e){}
    const cards=s?tmLines(s.audio).filter(l=>/^\s*\d/.test(l)).length:0;B.querySelector('.hws').textContent=cards?`${cards} sound card${cards>1?'s':''}. Another output (HDMI, headphones) can be chosen in Settings › Sound, then checked again.`:'No sound card was found.';
@@ -72,13 +75,13 @@ function hwCheck(){const o=document.createElement('div');o.className='natdlg hwc
    if(r.err){set('mic','fail',r.err);M.textContent='The microphone could not be used: '+r.err+'.';btn('Next',next,1);return}
    const heard=r.db>-45;M.textContent=heard?`Heard you (loudest ${r.db.toFixed(0)} dB).`:`Hardly anything was heard (loudest ${r.db.toFixed(0)} dB). Is the microphone muted or turned down?`;
    if(heard){set('mic','pass',r.db.toFixed(0)+' dB');btn('Next',next,1)}else{btn('Try again',()=>{BT.innerHTML='';steps.mic()});btn('Next',()=>{set('mic','fail','no level ('+r.db.toFixed(0)+' dB)');next()},1)}},
-  async net(){B.innerHTML=`<p class='hwnl'>Checking the network…</p><ul class='hwnu'></ul>`;const U=B.querySelector('.hwnu'),li=t=>{const l=document.createElement('li');l.textContent=t;U.appendChild(l)};let s=null,bad=[],notes=[];try{s=await rd('system')}catch(e){}
-   const nets=s?tmLines(s.net).map(l=>l.split(' ')):[];const wired=nets.filter(n=>n[5]!='wifi'),wifi=nets.filter(n=>n[5]=='wifi');
+  async net(){B.innerHTML=`<p class='hwnl'>Checking the network…</p><ul class='hwnu'></ul>`;const U=B.querySelector('.hwnu'),li=t=>{const l=document.createElement('li');l.textContent=t;U.appendChild(l)};let s=null,bad=[],notes=[];hwcLog('net: asking system');try{s=await rd('system')}catch(e){hwcLog('net: system failed: '+e.message)}
+   const nets=s?tmLines(s.net).map(l=>l.split(' ')):[];const wired=nets.filter(n=>n[5]!='wifi'),wifi=nets.filter(n=>n[5]=='wifi');hwcLog(`net: ${wired.length} wired, ${wifi.length} Wi-Fi`);
    wired.forEach(([n,st,sp,,, kind,drv])=>{const up=st=='up';li(`Wired ${n}: ${up?'connected'+(+sp>0?', '+sp+' Mb/s':''):'no cable'}`);if(up&&tmSlow(kind,st,sp,drv)){li('…slower than this chip can go: try another cable or router port.');notes.push('wired '+sp+' Mb/s, slow')}else if(up)notes.push('wired '+sp+' Mb/s')});
-   if(wifi.length){try{const r=await rdPost('wifi/scan');const k=(r.raw||'').split('\n').slice(1).filter(l=>l.split('\t').length>=5).length;li(`Wi-Fi: ${k} network${k==1?'':'s'} in range`);notes.push('wifi '+k+' networks');if(!k)bad.push('no Wi-Fi networks')}catch(e){li('Wi-Fi: '+e.message);bad.push('wifi scan failed')}}
+   if(wifi.length){const t0=Date.now();hwcLog('net: asking wifi/scan');try{const r=await rdPost('wifi/scan');const k=(r.raw||'').split('\n').slice(1).filter(l=>l.split('\t').length>=5).length;hwcLog(`net: wifi/scan: ${k} in ${Date.now()-t0} ms`);li(`Wi-Fi: ${k} network${k==1?'':'s'} in range`);notes.push('wifi '+k+' networks');if(!k)bad.push('no Wi-Fi networks')}catch(e){hwcLog(`net: wifi/scan failed in ${Date.now()-t0} ms: ${e.message}`);li('Wi-Fi: '+e.message);bad.push('wifi scan failed')}}
    else if(!wired.length){li('No network adapter was found.');bad.push('no adapter')}
    B.querySelector('.hwnl').textContent='Downloading from the Rudolf OS update server…';
-   try{const r=await rd('speedtest');const mbps=r.bytes*8/1e6/(Math.max(r.ms,1)/1000);li(`Download: ${mbps.toFixed(mbps<10?1:0)} Mb/s (${fmtB(r.bytes)} in ${(r.ms/1000).toFixed(1)} s)`);notes.push(mbps.toFixed(0)+' Mb/s down')}catch(e){li('Download: '+e.message);bad.push('no download')}
+   const t1=Date.now();hwcLog('net: asking speedtest');try{const r=await rd('speedtest');hwcLog(`net: speedtest: ${r.bytes} bytes in ${r.ms} ms (${Date.now()-t1} ms asked)`);const mbps=r.bytes*8/1e6/(Math.max(r.ms,1)/1000);li(`Download: ${mbps.toFixed(mbps<10?1:0)} Mb/s (${fmtB(r.bytes)} in ${(r.ms/1000).toFixed(1)} s)`);notes.push(mbps.toFixed(0)+' Mb/s down')}catch(e){hwcLog(`net: speedtest failed in ${Date.now()-t1} ms: ${e.message}`);li('Download: '+e.message);bad.push('no download')}
    B.querySelector('.hwnl').textContent=bad.length?'Something is not working:':'The network works.';set('net',bad.length?'fail':'pass',(bad.length?bad.join(', ')+'; ':'')+notes.join(', '));btn('Next',next,1)},
   async usb(){let before=[];try{before=((await rd('disks')).disks||[]).map(d=>d.name)}catch(e){}
    B.innerHTML=`<p>Plug a USB stick (or any USB drive) into a USB port now.</p><p class='msg hwum'>Waiting for it… (30 seconds)</p>`;let done=false,t0=Date.now();
@@ -149,7 +152,7 @@ function hwCheck(){const o=document.createElement('div');o.className='natdlg hwc
     set('sleep',slept&&sv.sound!==false?'pass':'fail',slept?'woke after '+(L.slept_ms/1000).toFixed(0)+' s'+(L.mode?', '+L.mode:''):'did not sleep'+(why?': '+why:''));btn('Next',next,1)},bat)},
   done(){T.textContent='Results';N.textContent='';const rec={at:Date.now(),results:R};svj(HWC_K,rec);
    B.innerHTML=`<table class='tmt'><tbody>${HWC_STEPS.map(([k,n])=>R[k]?`<tr><td>${n}</td><td><b class='hwr ${R[k].s}'>${{pass:'✓ works',fail:'✗ problem',skip:'– skipped'}[R[k].s]}</b></td><td class='msg'>${lxEsc(R[k].d)}</td></tr>`:'').join('')}</tbody></table><p class='msg'>The result is added to the system report. Nothing personal is in it.</p>`;
-   if(Object.values(R).some(x=>x.s=='fail')&&typeof sysReportDialog=='function')btn('Report a problem…',()=>{close();sysReportDialog()});btn('Done',close,1)}};
- const show=()=>{BT.innerHTML='';if(i>=HWC_STEPS.length)return steps.done();const [k,n]=HWC_STEPS[i];N.textContent=`Step ${i+1} of ${HWC_STEPS.length}`;T.textContent=n;BT.appendChild(Object.assign(document.createElement('button'),{textContent:'Stop',onclick:close}));steps[k]()};
+   if(Object.values(R).some(x=>x.s=='fail')&&typeof sysReportDialog=='function')btn('Report a problem…',()=>{close('Report a problem');sysReportDialog()});btn('Done',()=>close('Done'),1)}};
+ const show=()=>{BT.innerHTML='';if(i>=HWC_STEPS.length)return steps.done();const [k,n]=HWC_STEPS[i];hwcLog('step '+(i+1)+': '+k);N.textContent=`Step ${i+1} of ${HWC_STEPS.length}`;T.textContent=n;BT.appendChild(Object.assign(document.createElement('button'),{textContent:'Stop',onclick:()=>close('Stop')}));steps[k]()};
  show();return o}
 

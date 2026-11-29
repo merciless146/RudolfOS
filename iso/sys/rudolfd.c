@@ -1744,11 +1744,15 @@ static void api_web(struct req *r, const char *what)
 		const char *u = qparam(r->query, "url"); if (!web_url_ok(u)) { reply_err(r->fd, 400, "that address cannot be opened"); return; }
 		char *gl = slurp(RUN "/glflags", NULL), *px = slurp(RUN "/proxy", NULL);
 		if (gl) gl[strcspn(gl, "\n'")] = 0; if (px) px[strcspn(px, "\n' ")] = 0;
+		/* 1.6.3 (plan Part 11, item 2): the session's hardware video decoding features (RUN/vafeat), letters, digits and
+		   commas only: this window has no --enable-features of its own, so they are its one */
+		char vaf[400] = ""; { char *v = slurp(RUN "/vafeat", NULL); if (v) { size_t k = strspn(v, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789,");
+			if (k && k < 300) { snprintf(vaf, sizeof vaf, " --enable-features=%.*s", (int)k, v); } free(v); } }
 		/* starting it again while it runs just opens the address as a new tab in the running window */
 		snprintf(cmd, sizeof cmd, "mkdir -p " WEBPROFILE "; chown rudolf:rudolf /home/rudolf/.config " WEBPROFILE " 2>/dev/null; "
 			"setsid su -s /bin/sh rudolf -c 'set -a; . " RUN "/session.env; set +a; FONTCONFIG_FILE=/etc/fonts/fonts.conf GOOGLE_API_KEY=no GOOGLE_DEFAULT_CLIENT_ID=no GOOGLE_DEFAULT_CLIENT_SECRET=no; export FONTCONFIG_FILE GOOGLE_API_KEY GOOGLE_DEFAULT_CLIENT_ID GOOGLE_DEFAULT_CLIENT_SECRET; "
 			"exec /opt/chromium/chrome --class=RudolfWeb --user-data-dir=" WEBPROFILE " --no-first-run --no-default-browser-check "
-			"--password-store=basic --disable-session-crashed-bubble --disable-features=Translate,MediaRouter,Vulkan%s --disable-vulkan-surface "
+			"--password-store=basic --disable-session-crashed-bubble --disable-features=Translate,MediaRouter,Vulkan%s --disable-vulkan-surface%s "
 			/* 1.5.7: FedCm off: "Sign in with Google" (claude.ai and others) went through Chromium's FedCM and stopped on a
 			   blank accounts.google.com/gsi/transform window on the Vivobook; without it Google's sign-in uses its usual
 			   pop-up window, as in Firefox, where it worked */
@@ -1757,7 +1761,7 @@ static void api_web(struct req *r, const char *what)
 			   /run/rudolf/extpol) Ruffle comes from Chromium's own policy and every other extension is refused, so this window
 			   passes no --load-extension at all: a policy that blocks extensions stops the start of a Chromium given one. */
 			"%s %s %s%s \"%s\"' "
-			"</dev/null >>" RUN "/web.log 2>&1 &", access(RUN "/extpol", F_OK) ? "" : "--load-extension=" RUN "/ruffle-ext", web_fedcm() ? "" : ",FedCm", gl ? gl : "", px && *px ? "--proxy-server=" : "", px && *px ? px : "", u);
+			"</dev/null >>" RUN "/web.log 2>&1 &", access(RUN "/extpol", F_OK) ? "" : "--load-extension=" RUN "/ruffle-ext", web_fedcm() ? "" : ",FedCm", vaf, gl ? gl : "", px && *px ? "--proxy-server=" : "", px && *px ? px : "", u);
 		free(gl); free(px);
 		write_str(RUN "/wm", "web"); run(cmd);
 		reply_ok(r->fd, "opened"); return;
@@ -5447,6 +5451,13 @@ static void api(struct req *r)
 	}
 	if (!strncmp(p, "duel/", 5)) { api_duel(r, p + 5, post); return; }   /* 1.6.2 (plan-1.6.2 Part 30: GET status and find too) */
 	if (!strncmp(p, "scan/", 5)) { api_scan(r, p + 5, post); return; }   /* 1.6.2 (plan-1.6.2 Part 34: GET find, caps and page too) */
+	/* (1.6.3, N39) these answer GETs too (keyring/list, oracle/pw/list, sysext/status, gpu/driver and its licence, game/status),
+	   each refusing its actions without POST itself: after the line below, every GET of theirs was answered 400 "use POST" */
+	if (!strncmp(p, "keyring/", 8)) { api_keyring(r, p + 8, post); return; }   /* 1.6.0 (plan Part 14) */
+	if (!strncmp(p, "oracle/pw/", 10)) { api_webpw(r, p + 10, post); return; }   /* 1.6.3 (plan-1.6.3 Part 7): Oracle's passwords */
+	if (!strncmp(p, "sysext/", 7)) { api_sysext(r, p + 7, post); return; }   /* 1.6.0 (plan Part 13) */
+	if (!strcmp(p, "gpu/driver") || !strncmp(p, "gpu/driver/", 11)) { api_gpudriver(r, p[10] ? p + 11 : "", post); return; }   /* 1.6.1 (plan-1.6.1 Part 19) */
+	if (!strncmp(p, "game/", 5)) { api_game(r, p + 5, post); return; }   /* 1.6.1 (plan-1.6.1 Part 19) */
 	if (!post) { reply_err(r->fd, 400, "use POST"); return; }
 	/* ---- actions ---- */
 	if (!strcmp(p, "proc/end")) { api_proc_end(r); return; }
@@ -5499,14 +5510,9 @@ static void api(struct req *r)
 	if (!strncmp(p, "native/", 7)) { api_native(r, p + 7); return; }
 	if (!strncmp(p, "pkg/", 4)) { api_pkg(r, p + 4); return; }
 	if (!strncmp(p, "print/", 6)) { api_print(r, p + 6); return; }
-	if (!strncmp(p, "keyring/", 8)) { api_keyring(r, p + 8, post); return; }   /* 1.6.0 (plan Part 14) */
-	if (!strncmp(p, "oracle/pw/", 10)) { api_webpw(r, p + 10, post); return; }   /* 1.6.3 (plan-1.6.3 Part 7): Oracle's passwords */
-	if (!strncmp(p, "sysext/", 7)) { api_sysext(r, p + 7, post); return; }   /* 1.6.0 (plan Part 13) */
-	if (!strcmp(p, "gpu/driver") || !strncmp(p, "gpu/driver/", 11)) { api_gpudriver(r, p[10] ? p + 11 : "", post); return; }   /* 1.6.1 (plan-1.6.1 Part 19) */
 	if (!strncmp(p, "apps/", 5)) { api_apps(r, p + 5); return; }
 	if (!strncmp(p, "debian/", 7)) { api_debian(r, p + 7); return; }
 	if (!strncmp(p, "ai/", 3)) { api_ai(r, p + 3); return; }
-	if (!strncmp(p, "game/", 5)) { api_game(r, p + 5, post); return; }   /* 1.6.1 (plan-1.6.1 Part 19) */
 	if (!strncmp(p, "games/", 6)) { api_games(r, p + 6); return; }
 	if (!strncmp(p, "term/", 5)) { api_term(r, p + 5); return; }
 	if (!strncmp(p, "portal/", 7)) { api_portal(r, p + 7); return; }
