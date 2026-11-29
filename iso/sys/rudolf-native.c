@@ -448,6 +448,12 @@ static void ev_flush(AppWin *a);   /* (1.6.0: rudolfd's events that waited for a
 static GList *WINS;   /* AppWin*, oldest first */
 static AppWin *ACTIVE;
 static WebKitWebContext *CTX; static WebKitUserContentManager *UCM; static int NEXTID;
+/* (1.6.3, the owner's hardware session N37: Media Player's YouTube embed refused, "an app window does not leave the desktop") WebKit's
+   navigation policy cannot tell a frame inside the page from the window's own page (no frame in its UI-side request), so the window's
+   own page is kept on the desktop by a content blocker: an http(s) page in the top frame other than the desktop's own, blocked before
+   its request is sent (load-context top-frame); the frames inside Media Player's page load as in Chromium's mode. NULL (not
+   compiled): Media Player's frames are refused as before (on_decide) */
+static WebKitUserContentFilter *TOPF;
 static void bar_redraw(void);
 static void app_open(const char *k, const char *file);
 static void app_open_ex(const char *k, const char *file, const char *extra, int hidden);
@@ -475,6 +481,14 @@ static int native_app_open(const char *k, const char *extra);
 static int native_tm_urgent(void); static void native_wins_out(Window w, const char *json); static Window WINS_NTO;   /* (1.6.2 Part 39: the native apps, below) */
 static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpointer d);
 static char *gpu_script(void);
+static void json_esc(GString *s, const char *v);
+static void topf_saved(GObject *o, GAsyncResult *res, gpointer d)
+{
+	(void)d; GError *e = NULL; WebKitUserContentFilter *f = webkit_user_content_filter_store_save_finish(WEBKIT_USER_CONTENT_FILTER_STORE(o), res, &e);
+	if (f) { webkit_user_content_manager_add_filter(UCM, f); TOPF = f; }   /* (every app window's page, those open too) */
+	else fprintf(stderr, "rudolf-native: the app windows' content blocker did not compile (%s): frames of other sites stay refused\n", e ? e->message : "?");
+	if (e) g_error_free(e); g_object_unref(o);
+}
 static void ctx_make(void)
 {
 	if (CTX) return;
@@ -509,6 +523,16 @@ static void ctx_make(void)
 	{ char *g = shell_script(); webkit_user_content_manager_add_script(UCM, webkit_user_script_new(g, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL)); g_free(g); }   /* (1.6.0) */
 	/* 1.6.3.261129 (capfix.h): every frame's getUserMedia that asks for sound gets a sample rate, so MediaRecorder records it */
 	webkit_user_content_manager_add_script(UCM, webkit_user_script_new(CAPFIX_JS, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL));
+	{ GString *re = g_string_new("^http://");   /* (the desktop's own address, as local_url: a regular expression's characters escaped) */
+	  for (const char *c = HOST; *c; c++) { if (!g_ascii_isalnum(*c)) g_string_append_c(re, '\\'); g_string_append_c(re, *c); }
+	  g_string_append_printf(re, ":%d/", PORT);
+	  GString *j = g_string_new("[{\"trigger\":{\"url-filter\":\"^https?:\",\"resource-type\":[\"document\"],\"load-context\":[\"top-frame\"]},\"action\":{\"type\":\"block\"}},"
+		"{\"trigger\":{\"url-filter\":"); json_esc(j, re->str); g_string_append(j, ",\"resource-type\":[\"document\"],\"load-context\":[\"top-frame\"]},\"action\":{\"type\":\"ignore-previous-rules\"}}]");
+	  char *dir = g_build_filename(g_get_home_dir(), ".rudolf-native", "filters", NULL);
+	  WebKitUserContentFilterStore *fs = webkit_user_content_filter_store_new(dir); gsize jn = j->len; GBytes *b = g_bytes_new_take(g_string_free(j, FALSE), jn);
+	  webkit_user_content_filter_store_save(fs, "app-top-frame", b, NULL, topf_saved, NULL);   /* (a few ms, at the session's first page;
+	     until then TOPF is NULL and Media Player's frames are refused, as before) */
+	  g_bytes_unref(b); g_free(dir); g_string_free(re, TRUE); }
 	if (SOFT) webkit_user_content_manager_add_style_sheet(UCM, webkit_user_style_sheet_new(
 		"*,*::before,*::after{box-shadow:none!important;text-shadow:none!important;backdrop-filter:none!important}", WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_STYLE_LEVEL_USER, NULL, NULL));
 }
@@ -571,10 +595,19 @@ static int local_url(const char *u)
 }
 static gboolean on_decide(WebKitWebView *v, WebKitPolicyDecision *dec, WebKitPolicyDecisionType type, gpointer d)
 {
-	(void)v; (void)d; if (type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION) return FALSE;
+	(void)v; AppWin *a = d; if (type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION) return FALSE;
 	const char *u = webkit_uri_request_get_uri(webkit_navigation_action_get_request(webkit_navigation_policy_decision_get_navigation_action(WEBKIT_NAVIGATION_POLICY_DECISION(dec))));
+	/* (N37) Media Player's page: a frame of another site in it (its YouTube or Vimeo player) loads, as in Chromium's mode; its window's
+	   own page leaving the desktop is blocked by TOPF (on_load_failed says so) */
+	if (!local_url(u) && TOPF && a && !strcmp(a->k, "media")) return FALSE;
 	if (!local_url(u)) { fprintf(stderr, "rudolf-native: an app window does not leave the desktop for %s\n", u); webkit_policy_decision_ignore(dec); return TRUE; }
 	return FALSE;
+}
+/* (N37) the window's own page refused by TOPF: the page it has stays, no error page in its place */
+static gboolean on_load_failed(WebKitWebView *v, WebKitLoadEvent ev, char *u, GError *e, gpointer d)
+{
+	(void)v; (void)ev; (void)d; if (local_url(u) || !e || e->domain != WEBKIT_POLICY_ERROR) return FALSE;
+	fprintf(stderr, "rudolf-native: an app window does not leave the desktop for %s\n", u); return TRUE;
 }
 static gboolean on_perm(WebKitWebView *v, WebKitPermissionRequest *r, gpointer d) { (void)v; (void)d; webkit_permission_request_allow(r); return TRUE; }
 /* (the page says it closed in two ways, its message and window.close(): the second finds the window gone) */
@@ -594,7 +627,14 @@ static void drop_in(const char *file, const char *k)
 static guint VALLOC_T;
 static gboolean view_alloc_late(gpointer d) { (void)d; VALLOC_T = 0; state_write(); return G_SOURCE_REMOVE; }
 static void on_view_alloc(GtkWidget *w, GdkRectangle *r, gpointer d) { (void)w; (void)r; (void)d; if (!VALLOC_T) VALLOC_T = g_timeout_add(200, view_alloc_late, NULL); }
-static void on_view_close(WebKitWebView *v, gpointer d) { (void)v; appwin_close_now(d); }
+/* (1.6.3, fault N34: Check this computer's window went with no line in the log) a page's window closed, and why, in native-desktop.log;
+   a page's own line (op "log"), printable characters only. On stderr: WebKit's console lines go to stdout, kept in a buffer when it is a file */
+static void page_say(AppWin *a, const char *what, const char *t)
+{
+	char c[256]; size_t i = 0; for (; t && t[i] && i < sizeof c - 1; i++) c[i] = (unsigned char)t[i] < 0x20 || t[i] == 0x7f ? ' ' : t[i]; c[i] = 0;
+	fprintf(stderr, "rudolf-native: %s's page (window %d) %s: %s\n", a->k, a->id, what, c[0] ? c : "no reason given");
+}
+static void on_view_close(WebKitWebView *v, gpointer d) { (void)v; if (g_list_find(WINS, d)) page_say(d, "closed its window", "window.close()"); appwin_close_now(d); }
 /* (a message's fields, from WebKit's message handler (JSCValue) or Oracle's Chromium (JV, 12.3c): the same ops) */
 typedef void (*FGet)(void *v, const char *k, char *o, size_t n);
 static void fget_js(void *v, const char *k, char *o, size_t n);
@@ -628,7 +668,8 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 	char op[16] = "", x[256] = "", f[1024] = ""; jsstr(v, "op", op, sizeof op);
 	/* (a program's page, opened unseen (app_open_ex: reveal), that makes a window of the page's after all, or one of its dialogs: shown now) */
 	if (a->hidden && a->reveal && (!strcmp(op, "size") || !strcmp(op, "modal"))) { a->hidden = 0; a->reveal = 0; appwin_show(a); }
-	if (!strcmp(op, "close")) appwin_close_now(a);
+	if (!strcmp(op, "close")) { jsstr(v, "why", x, sizeof x); page_say(a, "closed its window", x); appwin_close_now(a); }
+	else if (!strcmp(op, "log")) { jsstr(v, "t", x, sizeof x); page_say(a, "says", x); }
 	else if (!strcmp(op, "done")) page_done(v);
 	else if (!strcmp(op, "title")) { jsstr(v, "icon", x, sizeof x); if (x[0]) snprintf(a->icon, sizeof a->icon, "%s", x);
 		/* (test finding N14) the window's own picture when it is not its app's (the page's icSvg of W.icon): its title bar and taskbar button */
@@ -727,7 +768,8 @@ static GtkWidget *view_make(AppWin *a, WebKitWebView *rel)
 		if (!strcmp(id, "StorageAPI") || !strcmp(id, "StorageAPIEstimate")) webkit_settings_set_feature_enabled(st, ft, TRUE); }
 	  webkit_feature_list_unref(fl); }
 #endif
-	g_signal_connect(view, "decide-policy", G_CALLBACK(on_decide), NULL);
+	g_signal_connect(view, "decide-policy", G_CALLBACK(on_decide), a);
+	g_signal_connect(view, "load-failed", G_CALLBACK(on_load_failed), a);
 	g_signal_connect(view, "permission-request", G_CALLBACK(on_perm), NULL);
 	g_signal_connect(view, "notify::title", G_CALLBACK(on_title), a);
 	g_signal_connect(view, "close", G_CALLBACK(on_view_close), a);
@@ -3386,15 +3428,22 @@ static void menu_toggle(void)
    focus, Enter or a click chooses. Shut down and Restart end the session first, Sleep locks the screen. */
 /* (1.6.0) and, as boot30.js adds it, "⊞ Restart into Windows" after Restart when the firmware has a Windows entry (the Vivobook):
    the page's own steps (#app=do-pwr: the administrator's password, the firmware asked to start Windows once), then the restart */
-static GtkWidget *PWRA; static GdkPixbuf *PWRBG; static int PWRF, PWRH = -1, NPWR = 4; static double PWRB[5][4]; static char PWRWN[16], PWRWT[128];
+static GtkWidget *PWRA; static GdkPixbuf *PWRBG; static int PWRF, PWRH = -1, NPWR = 4; static double PWRB[5][4]; static char PWRWN[16], PWRWT[128], PWRWL[180]; static int PWRWK = 1;
 static const char *PWRT[5] = {"⏻ Shut down", "↻ Restart", "☾ Sleep", "Cancel"}, *PWRK[5] = {"poweroff", "reboot", "suspend", "x"};
 static void pwr_rows(void)
 {
 	static const char *const T4[4] = {"⏻ Shut down", "↻ Restart", "☾ Sleep", "Cancel"}, *const K4[4] = {"poweroff", "reboot", "suspend", "x"};
-	PWRWN[0] = 0; JV *m = jget("/api/bootmenu"), *w = jbool(m, "uefi") ? jprop(m, "windows") : NULL, *w0 = w && w->t == 4 ? jat(w, 0) : NULL;
-	if (w0) { jstr(w0, "n", PWRWN, sizeof PWRWN); jstr(w0, "title", PWRWT, sizeof PWRWT); if (strspn(PWRWN, "0123456789ABCDEFabcdef") != strlen(PWRWN)) PWRWN[0] = 0; }
+	/* 1.6.3 (Part 12): the first other system in the firmware's order ("systems"; "windows" from a rudolfd before it), labelled
+	   as boot30.js bootNextLabel labels it: "⊞ Restart into Windows", or "↻ Restart into <its title, first letter upper case>" */
+	PWRWN[0] = 0; PWRWK = 1; JV *m = jget("/api/bootmenu"), *w = jbool(m, "uefi") ? jprop(m, "systems") : NULL; int sys = w && w->t == 4;
+	if (!sys) w = jbool(m, "uefi") ? jprop(m, "windows") : NULL;
+	JV *w0 = w && w->t == 4 ? jat(w, 0) : NULL;
+	if (w0) { char kd[16] = "windows"; jstr(w0, "n", PWRWN, sizeof PWRWN); jstr(w0, "title", PWRWT, sizeof PWRWT); if (sys) jstr(w0, "kind", kd, sizeof kd);
+		PWRWK = !strcmp(kd, "windows"); if (strspn(PWRWN, "0123456789ABCDEFabcdef") != strlen(PWRWN) || strlen(PWRWN) != 4) PWRWN[0] = 0; }
 	jfree(m); NPWR = 0;
-	for (int i = 0; i < 4; i++) { PWRT[NPWR] = T4[i]; PWRK[NPWR++] = K4[i]; if (i == 1 && PWRWN[0]) { PWRT[NPWR] = "⊞ Restart into Windows"; PWRK[NPWR++] = "windows"; } }
+	if (PWRWN[0]) { if (PWRWK && !strcasecmp(PWRWT, "Windows Boot Manager")) snprintf(PWRWL, sizeof PWRWL, "⊞ Restart into Windows");
+		else { char nm[128]; snprintf(nm, sizeof nm, "%s", PWRWT); if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] -= 32; snprintf(PWRWL, sizeof PWRWL, "%s Restart into %s", PWRWK ? "⊞" : "↻", nm); } }
+	for (int i = 0; i < 4; i++) { PWRT[NPWR] = T4[i]; PWRK[NPWR++] = K4[i]; if (i == 1 && PWRWN[0]) { PWRT[NPWR] = PWRWL; PWRK[NPWR++] = "windows"; } }
 }
 static void pwr_geom(cairo_t *cr, double *bx, double *by, double *bw, double *bh)
 {
@@ -3426,7 +3475,7 @@ static void pwr_do(int i)
 {
 	if (i < 0) return; pwr_close(); const char *a = PWRK[i];
 	if (!strcmp(a, "x")) return;
-	if (!strcmp(a, "windows")) { char *t = g_uri_escape_string(PWRWT, NULL, FALSE), ex[300]; snprintf(ex, sizeof ex, "&op=windows&n=%s&t=%s", PWRWN, t); g_free(t); app_open_ex("do-pwr", NULL, ex, 0); return; }
+	if (!strcmp(a, "windows")) { char *t = g_uri_escape_string(PWRWT, NULL, FALSE), ex[300]; snprintf(ex, sizeof ex, "&op=%s&n=%s&t=%s", PWRWK ? "windows" : "next", PWRWN, t); g_free(t); app_open_ex("do-pwr", NULL, ex, 0); return; }
 	if (!strcmp(a, "suspend")) { power("lock"); char p[80]; snprintf(p, sizeof p, "/api/power?action=suspend"); http("POST", p, NULL, 0, NULL); return; }
 	power(a);
 }

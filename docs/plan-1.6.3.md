@@ -1923,6 +1923,26 @@ item 2.
   paths in a root-only file), `confinepure.py` and `winapi.py` regenerated, and its own tests: a page's half and a host's.
   **Not built here, and not claimed.** Items 2 to 8 are 1.6.4's (moved 2026-11-28).
 
+#### Status (2026-11-29, session): item 1's last step -- the ZIP that was never on the disk
+- **Built:** rudolfd's `POST dl/put?acct=&name=` (`docs/api.md`) is the one request that writes bytes the page sends, and it
+  is narrow:
+  - POST only, into the signed-in account's own Downloads folder only (item 1's rule);
+  - a ZIP only: the name ends `.zip`, and the bytes start as a ZIP's do;
+  - a **new** file only, at a free name beside one of the same name, made by descriptor with no link anywhere on the way
+    and never over a file (`O_CREAT | O_EXCL | O_NOFOLLOW`), the desktop user's;
+  - only when the drive keeps 64 MB free after it.
+- **The page's half** (`dlzip61.js` `dlzToDisk`; `files25.js`'s Extract here): a ZIP in the account's own files larger than
+  1.5 MB (the size above which a download is kept on the disk) is written there first, and its node becomes a reference to
+  it, as a large download's is, so the page's storage is freed. Then Archive Manager lists and extracts it on the disk:
+  20,000 entries, the progress window, Cancel, the antivirus, no size limit. A smaller one stays the page's, read as before,
+  and so does any one when rudolfd is not there or refuses.
+- **Checks:**
+  - `dlzip161api_t.sh` 48-52: the new file and its free name; listed and extracted afterwards; GET, another account,
+    `shared`, a name not `.zip`, a slash and bytes that are not a ZIP's refused; nothing written through a linked folder or
+    over a link;
+  - `dlzip61_t.js` 28-30: a 2 MB ZIP in Documents goes to the disk and opens in the disk window; a small one does not.
+- `confinepure.py` and `winapi.py` regenerated. **Item 1 is done.**
+
 #### Status (2026-11-29, session): item 1's rule, everywhere a request names an account
 Item 1 checked the account a *Downloads* request names against the one signed in. The owner's question about account
 isolation turned up the same shape across the rest of the API: an account's websites' setting (`desktop/owenc`), its desktop's
@@ -1999,20 +2019,90 @@ then: "Add it as 1.6.3's next step and begin the necessary work to implement it.
    - **Memory:** nothing at idle. A driver for hardware that is not there is never loaded. A Vulkan driver is loaded only by
      a program that asks for Vulkan, and only the card's own, about 10-20 MB. The video driver is loaded only by a player
      that asks for hardware decoding.
-2. **Chromium uses the hardware decoder** (not started). VA-API on X11 needs Chromium's features turned on in the session's
+2. **Chromium uses the hardware decoder** (**built**, the session's half; the measurements are the hardware session's). VA-API on X11 needs Chromium's features turned on in the session's
    command line (and Oracle's), checked on both engines. Native's WebKit decodes through GStreamer, whose `va` plug-in is
    then its own question. Measured: the processor's load and the battery's watts while a 1080p video plays, with and
    without it, on the Vivobook (the hardware session).
-3. **The self-test says what the computer has** (not started). A `gpu` line in `usr/lib/rudolf/selftest`: the card, its
+   - **Built (2026-11-29):** the session turns on Chromium's VA-API features (`AcceleratedVideoDecodeLinuxGL`,
+     `AcceleratedVideoDecodeLinuxZeroCopyGL`, `AcceleratedVideoEncoder`, and their `Vaapi*` names from before 124) only when
+     all of these hold:
+     - the display is on the card;
+     - Settings' graphics setting is "full" (ANGLE on EGL);
+     - a VA-API driver is in the image.
+
+     They go into the one `--enable-features` of each of the session's three windows, because a second one would replace
+     the first. rudolfd's sign-in window takes them from `/run/rudolf/vafeat`, letters, digits and commas only. When Xorg
+     stops and SwiftShader takes over, they go too. Checked by `iso/qt/host/gpudec163_t.sh` (8/8; `gpu-check.yml`).
+   - **What this means, and the owner's decision it raises:** with the default setting ("games") and the software
+     display, Chromium draws with SwiftShader, and VA-API's decoded frames cannot reach SwiftShader. So hardware decoding is
+     used only on "full". Making "full" the default where the card and its drivers are sound is the owner's call. The
+     Vivobook's watts and processor load on each setting (a 1080p video for 5 minutes) are what to decide it by.
+   - **Native's WebKit** decodes through GStreamer. Its `va` plug-in (`gstreamer1.0-plugins-bad`'s `libgstva.so`) is not in
+     the image yet. It is a step of its own, measured the same way.
+3. **The self-test says what the computer has** (**built**). A `gpu` line in `usr/lib/rudolf/selftest`: the card, its
    kernel driver, whether a Vulkan driver answers for it (`vulkaninfo`'s summary, or the loader's own), and whether VA-API
    has a driver for it.
-4. **System health shows it** (not started). The card, its driver, Vulkan yes/no and hardware video yes/no, beside what
+   - **Built:** the `gpu` line (`usr/lib/rudolf/selftest`) reads each card's kernel driver from sysfs. It fails, naming
+     the card, when the image lacks that card's Vulkan driver or video decoder (amdgpu: `radeon_icd` and `radeonsi`;
+     i915/xe: `intel_icd` and `iHD`; nouveau: NVK and `nouveau`; radeon: `r600`). It says whether Chromium decodes on the
+     card or on the processor, and skips with no card. Checked by `iso/qt/host/selftest_t.sh` 24-28.
+4. **System health shows it** (**done through item 3**). The card, its driver, Vulkan yes/no and hardware video yes/no, beside what
    the hardware check already measures (its frames per second).
-5. **WendigOS:** the same script in its builds (docs/plan-2.0.md). Vulkan matters most there, for games outside Flatpak
+   - System health's Self-test window shows every line of the self-test, failures first (`desktop/sec50.js`), so the `gpu`
+     line is there with no change to the page. A row of its own in System health's summary, beside the hardware check's
+     frames per second, is left for when that page next changes.
+5. **WendigOS:** the same script in its builds (docs/plan-2.0.md). `addgpu.sh` is in `ci_release.sh`, so a WendigOS release
+   built from `main` carries it with nothing more; the `kryptonite` branch gets it when `main` is next merged into it. Vulkan matters most there, for games outside Flatpak
    and for Wine.
 
 **Not in this part:** cards newer than 6.18's drivers know (WendigOS's newer kernel is for those), and NVIDIA's proprietary
 driver, which is already the `nvidia-driver` extension.
+
+### Part 12. Choosing the system at start-up, and installing beside other systems (the owner, 2026-11-29 09:59 CST; 1.6.4's Part 4, brought back and widened)
+The owner, after the question about kernel anti-cheat (Windows games whose anti-cheat runs in Windows' own kernel cannot run on
+any Linux; the honest way to play them is Windows, started beside Rudolf OS): "If number 3 can be done for Rudolf in 1.6.3, and
+made to cover dual/multi-boot for whatever other operating systems are on the computer (not just Windows), please implement it."
+
+**Items:**
+1. **Restart into any other system** (**built**, 2026-11-29). rudolfd's `bootmenu` lists **every** other operating system
+   the firmware can start, in the firmware's own order, whichever drive it is on: Windows, a Linux (a shim, GRUB,
+   systemd-boot or a kernel) or another (Haiku, a BSD...). `bootmenu/next?n=` makes one start once at the next restart
+   (`BootNext`), as 1.2.5's "Restart into Windows" did for Windows alone.
+   - **Left out:** this system's own entry (`BootCurrent`), Rudolf OS's, the generic `\EFI\BOOT\BOOTX64.EFI` (USB
+     sticks, discs, Rudolf OS's own drive), entries with no file (the network, removable drives), and the firmware's own
+     tools (setup, a shell, diagnostics, firmware updates).
+   - **Where it shows:** Settings › Update and recovery › Boot menu lists them under "Other systems on this computer", each
+     with its own Restart into button. The Power dialog offers the first one, on both engines (`boot30.js`,
+     `rudolf-native.c` `pwr_rows`, `oneapp59.js` `do-pwr`).
+   - **Secure Boot stays as it is:** the firmware checks what it starts, and nothing is enrolled for anyone.
+   - **Checks:** `iso/qt/host/multiboot163_t.sh` (7/7; rudolfd compiled with its EFI variables in a folder of the test's own,
+     `fixtures/bootapi.c`) and `iso/qt/shell2/boot_t.js` (13/13).
+2. **Rudolf OS stays first, and says so** (already there since 1.4.1, kept). At every start, rudolfd puts the installed
+   drive's "Rudolf OS" entry first again when another system's update has moved its own ahead (`boot_entry`, System health
+   says what changed). With item 1, choosing another system is a choice made in Rudolf OS each time, never a change of the
+   order.
+3. **Installing beside other systems on the same drive** (not built; the design of 1.6.4's Part 4, widened to any system):
+   - **Room is made in the other system first.** Windows' Disk Management, or the other Linux's own tools. Rudolf OS never
+     resizes or writes to another system's partition.
+   - **The installer works with a GPT drive's free space,** shown by name, size and kind (EFI system partition, Microsoft
+     reserved, Windows, Linux, swap, recovery, free). It offers only a free area of at least 16 GB, and writes one new
+     partition there (RUDOLFDATA).
+   - **Start-up files go into the drive's existing EFI system partition,** in a folder of its own (`\EFI\rudolf\`: its shim,
+     MokManager and systemd-boot). It never touches `\EFI\Microsoft\`, `\EFI\BOOT\` or another system's folder. The
+     firmware gets an entry of its own ("Rudolf OS", `\EFI\rudolf\shimx64.efi`). It stops, saying so, when the partition
+     is too small.
+   - **Why this is a step of its own:**
+     - **The installer is new.** Today's `install.sh` writes the release's whole hybrid image over the drive (whole-disk
+       only).
+     - **systemd-boot's configuration** lives at the EFI system partition's root (`\loader\`), where another Linux's
+       systemd-boot keeps its own. Rudolf OS's must move to a place of its own (its entries in the bundle, or a
+       configuration read from `\EFI\rudolf\`) without breaking the stick's and the whole-disk install's.
+     - **It needs a QEMU check with two systems on one drive** (one of them Windows' evaluation image, or a Linux), and the
+       owner's check on the Asus desktop with Windows still starting afterwards.
+   - **Not in this item:** resizing anything, a BIOS/MBR drive, repairing a system that does not start, and another
+     system's files from Rudolf OS.
+4. **Secure Boot stays on for every system,** Rudolf OS through Microsoft-signed shim, as now. Rudolf OS never touches the
+   firmware's own keys, so Windows keeps Secure Boot (which some games' anti-cheat requires) and so does any other system.
 
 ## Steps
 - Part 0: first.
@@ -2045,10 +2135,11 @@ What a 1.6.3 beta built from `main` today does not have, so that its limits are 
   `--load-extension` as before. The announcement says so.
 - **Part 9:** PipeWire beside PulseAudio is in. The camera and microphone on Native (checklist V1 to V3) are not checked on
   the Vivobook yet: this beta is the first build to carry them.
-- **Part 10:** item 1's ZIP that was never on the disk still opens in the page's own way (it needs a new narrow rudolfd
-  request); items 2 to 8 moved to 1.6.4.
-- **Part 11:** item 1 (Vulkan on AMD and Intel, hardware video drivers in the base layer) only; Chromium does not use the
-  hardware decoder yet (item 2), and the self-test and System health do not say what the card has (items 3 and 4).
+- **Part 10:** items 2 to 8 moved to 1.6.4 (item 1, the ZIP that was never on the disk included, is done).
+- **Part 11:** Chromium decodes on the card only with Settings' "full" (the default "games" keeps SwiftShader, which VA-API
+  cannot draw into: the owner's decision, measured on the Vivobook first), and Native's WebKit has no VA-API plug-in yet.
+- **Part 12:** item 3 (installing beside another system on the same drive) is not built; item 1 (Restart into any other
+  system, on any drive) is.
 - **Security, low and known:** the disc images' list (`install/images`) still lists an account's `*.iso` names through a
   path. The security keys' list shows another account's key names, on purpose, because an administrator's reset reads
   it. Accounts without a disk folder, and the live system's accounts, have no session for the account check yet (1.6.4,

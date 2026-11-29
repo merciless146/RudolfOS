@@ -239,6 +239,8 @@ function wire(pn,el,r){const k=pkey(r.p);
  async function doUnzip(p){const pn=P();if(!await needWrite(pn.path))return;
   /* 1.6.1: a ZIP kept on the disk (larger than 1.5 MB, in Downloads): unpacked there, with a progress window (dlzip61.js) */
   if(typeof dlZipExtract=='function'&&isDlRef(node(p)))return dlZipExtract(p);
+  /* 1.6.3 (plan Part 10, item 1): a ZIP in the page larger than 1.5 MB goes to the disk first, then the same (dlzip61.js dlzToDisk) */
+  if(typeof dlzToDisk=='function'&&await dlzToDisk(p))return dlZipExtract(p);
   say('Extracting…');try{const d=node(p.slice(0,-1));const nm=uniq(d,p.at(-1).replace(/\.ZIP$/i,''));d[nm]={};const n=await zipToVfs(node(p),d[nm]);undo.push({t:'create',items:[{to:[...p.slice(0,-1),nm]}]});EXPL.forEach(f=>f());say(`Extracted ${n} file(s) to ${nm}.`)}catch(e){say('This ZIP file could not be read.',true)}}
  async function doDown(){const s=selPaths();if(!s.length)return say('Select a file to download.',true);if(s.length==1&&!isDir(node(s[0])))return saveOut(s[0].at(-1),node(s[0]));const b=await vfsToZip(s);saveOut((s.length==1?s[0].at(-1):'files')+'.zip',b)}
  async function doShare(){const s=selPaths().filter(p=>!isDir(node(p)));if(!s.length)return say('Select a file to share.',true);const files=s.map(p=>new File([dataToBlob(node(p))],p.at(-1).toLowerCase()));

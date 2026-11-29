@@ -23,7 +23,11 @@ const J = {job: null, pending: '', result: null, zip: ZIP, stopReq: 0, slow: 4};
 function unpack(acct, upto) { const files = [], d = dirOf('home', acct); for (const [p, c] of J.zip.slice(0, upto)) { const to = uniq(d, p.split('/').pop()); DISK.set(to, c); files.push({path: p, disk: to.split('/').pop(), size: c.length}) } return files }
 // a ZIP at a path (1.6.3 Part 10, item 1): unpacked beside itself, the ZIP's own names, as dlzip.sh does with "beside"
 function unpackB(dest) { const files = []; for (const [p, c] of J.zip) { DISK.set(dest + '/' + p, c); files.push({path: p, disk: p, size: c.length}) } return files }
-const api = (a, q, post) => { const p = new URLSearchParams(q || ''); CALLS.push((post ? 'POST ' : '') + a + '?' + (q || ''));
+const api = (a, q, post, body) => { const p = new URLSearchParams(q || ''); CALLS.push((post ? 'POST ' : '') + a + '?' + (q || ''));
+  // 1.6.3 Part 10, item 1: a ZIP in the page written into the account's Downloads folder (rudolfd's dl/put: a new file, a ZIP only)
+  if (a == 'dl/put') { if (!post) return {ok: false, error: 'use POST', _code: 400}; const n = p.get('name') || ''; if (!/\.zip$/i.test(n) || n.includes('/')) return {ok: false, error: 'only a .zip file', _code: 400};
+    if (!body || body.length < 22 || body.toString('latin1', 0, 2) != 'PK') return {ok: false, error: 'this is not a ZIP archive', _code: 422};
+    const to = uniq(dirOf('home', p.get('acct')), n); DISK.set(to, body.toString('latin1')); return {ok: true, path: to, name: to.split('/').pop(), size: body.length} }
   if (a == 'dl/incoming' || a == 'dl/quarantine') return {ok: true, items: []};
   if (a == 'dl/home') { const r = {ok: true, items: ls(dirOf('home', p.get('acct')))}; if (J.pending && J.pending == p.get('acct')) r.unzip = true; return r }
   if (a == 'dl/zip') { if (!DISK.has(p.get('path') || dirOf('home', p.get('acct')) + '/' + p.get('name'))) return {ok: false, error: 'the file is not there any more', _code: 404};
@@ -59,12 +63,12 @@ const api = (a, q, post) => { const p = new URLSearchParams(q || ''); CALLS.push
   if (a == 'dl/clear') return {ok: true};
   return {ok: true} };
 const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); const u = decodeURIComponent(u0);
-  q.on('data', () => {}); q.on('end', () => {
+  const ch = []; q.on('data', c => ch.push(c)); q.on('end', () => {
     if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html'});
       return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
     if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200); s.end('{"ok":true,"events":""}') }, 20000);
     if (u == '/api/dl/read') { CALLS.push('dl/read?' + qs); const p = new URLSearchParams(qs), b = Buffer.from(DISK.get(p.get('path') || dirOf(p.get('from'), p.get('acct')) + '/' + p.get('name')) || ''); s.writeHead(200, {'content-type': 'application/octet-stream'}); return s.end(b) }
-    if (u.startsWith('/api/')) { const j = api(u.slice(5), qs, q.method == 'POST'); s.writeHead(j._code || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(j)) }
+    if (u.startsWith('/api/')) { const j = api(u.slice(5), qs, q.method == 'POST', Buffer.concat(ch)); s.writeHead(j._code || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(j)) }
     s.writeHead(404); s.end() }) }).listen(8600, '127.0.0.1');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
@@ -162,6 +166,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('26. ...said so, with where the folder is; nothing added to the page\'s Documents or Downloads', nt3.some(x => /^Extracted: 2 file\(s\) from GAME2\.ZIP are in \/home\/rudolf\/Documents\/game2\. The antivirus quarantined 1: bad\.com\.$/.test(x)) && !(await q("Object.keys(node(homePath('DOCUMENTS'))).some(k=>/^GAME2$/.test(k))")) && !(await q("Object.keys(node(downloadsPath())).some(k=>/^GAME2$/.test(k))")), nt3.slice(-1));
   const qf = await q("(()=>{const e=QUAR.filter(x=>x.n=='bad.com').at(-1);return e?{from:e.from,src:e.src,th:e.th,p:dlRefInfo(e.data).p}:null})()");
   ok('27. ...the quarantine entry names the folder the ZIP is in, and its file in the quarantine', qf && qf.src == 'download' && qf.th.join() == 'EICAR-Test-File' && qf.p == DL + '/.quarantine/bad.com' && JSON.stringify(qf.from) == JSON.stringify(await q("homePath('DOCUMENTS')")), qf);
+  // 28-30 (1.6.3 Part 10, item 1's last step): a ZIP in the account's own files, never on the disk
+  CALLS.length = 0;
+  await q(`(()=>{const d=node(['C:','USERS',uname(),'DOCUMENTS']);const big='PK\\x03\\x04'+'z'.repeat(2*1048576);d['BIG.ZIP']='data:application/zip;base64,'+btoa(big);d['SMALL.ZIP']='data:application/zip;base64,'+btoa('PK\\x03\\x04'+'s'.repeat(1000));fsSave();return 1})()`);
+  await q("archiveApp(['C:','USERS',uname(),'DOCUMENTS','BIG.ZIP'])"); await wait(1500);
+  const bigN = await q("(()=>{const v=node(['C:','USERS',uname(),'DOCUMENTS','BIG.ZIP']);return isDlRef(v)?dlRefInfo(v):String(v).slice(0,30)})()");
+  ok('28. a ZIP in the page larger than 1.5 MB, opened in Archive Manager: written into the account\'s Downloads (dl/put), its node now a reference', CALLS.includes(`POST dl/put?acct=${acct}&name=big.zip`) && bigN && bigN.p == AD + 'big.zip' && DISK.get(AD + 'big.zip').length == 2 * 1048576 + 4, {bigN, calls: CALLS.slice(0, 6)});
+  ok('29. ...and listed on the disk like any other (dl/zip by its name), in Archive Manager\'s disk window', CALLS.includes(`dl/zip?name=big.zip&acct=${acct}`) && await q("wins.some(w=>/Archive Manager - BIG.ZIP/.test(w.title||w.el.textContent))"), CALLS);
+  CALLS.length = 0; await q("archiveApp(['C:','USERS',uname(),'DOCUMENTS','SMALL.ZIP'])"); await wait(800);
+  ok('30. a small one stays the page\'s, read as before (no dl/put)', !CALLS.some(c => c.includes('dl/put')) && await q("String(node(['C:','USERS',uname(),'DOCUMENTS','SMALL.ZIP'])).startsWith('data:')"), CALLS);
   ok('22. no page error', !errs.length, errs);
   await b.close(); srv.close(); const n = R.filter(Boolean).length; console.log(`${n}/${R.length} passed`); process.exit(n == R.length ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1) });

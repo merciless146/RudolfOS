@@ -127,6 +127,15 @@ display_up() {
 	GLFLAGS="--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist --disable-gpu-compositing"
 	[ $MODE = gpu ] && [ "$SETTING" = full ] && GLFLAGS="--use-gl=angle --use-angle=gl-egl --enable-unsafe-swiftshader --ignore-gpu-blocklist"
 	echo "$GLFLAGS" > /run/rudolf/glflags   # the browser window for sign-in sites (rudolfd web/open) uses the same
+	# 1.6.3 (docs/plan-1.6.3.md Part 11, item 2): hardware video decoding. Chromium decodes through VA-API only when its own
+	# drawing is on the graphics card (Settings' "full": ANGLE on EGL), and only where a VA-API driver is in the image
+	# (systools/addgpu.sh); with SwiftShader every video stays the processor's, as before. The features' names are Chromium's
+	# since 124 (AcceleratedVideo*) and before it (Vaapi*); a name a Chromium does not know is ignored. Appended to the one
+	# --enable-features each window has (a second one would replace the first), and kept for rudolfd's sign-in window.
+	VAFEAT=""
+	[ $MODE = gpu ] && [ "$SETTING" = full ] && ls /usr/lib/*/dri/*_drv_video.so >/dev/null 2>&1 &&
+		VAFEAT=",AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder,VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,VaapiVideoEncoder"
+	echo "${VAFEAT#,}" > /run/rudolf/vafeat
 }
 # a new resolution or frame rate from Settings: the display starts again (the desktop page reloads)
 display_restart() {
@@ -335,7 +344,7 @@ oracle_chrome() {
 		--disable-session-crashed-bubble --disable-translate --password-store=$PWSTORE \
 		--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel$FEDCM_OFF --disable-vulkan-surface \
 		$GLFLAGS --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
-		--auto-select-desktop-capture-source=Entire --enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT $SHELLINST \
+		--auto-select-desktop-capture-source=Entire --enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT$VAFEAT $SHELLINST \
 		$RFLAG --disable-gpu-watchdog --disk-cache-size=67108864 $PROXY $EXTRA; do echo "$a"; done; } > /run/rudolf/oracle-chrome.t &&
 		chmod 644 /run/rudolf/oracle-chrome.t && mv /run/rudolf/oracle-chrome.t /run/rudolf/oracle-chrome
 }
@@ -365,7 +374,7 @@ tor_chrome() {
 		--disable-session-crashed-bubble --disable-translate --password-store=basic \
 		--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel,FedCm --disable-vulkan-surface \
 		$GLFLAGS --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
-		--enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT $SHELLINST \
+		--enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT$VAFEAT $SHELLINST \
 		$RFLAG --disable-gpu-watchdog --disk-cache-size=33554432 \
 		--proxy-server=socks5://127.0.0.1:9050 --force-webrtc-ip-handling-policy=disable_non_proxied_udp; do echo "$a"; done
 	  echo "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"; } > /run/rudolf/tor-chrome.t &&
@@ -536,7 +545,7 @@ while :; do
 		--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel$FEDCM_OFF --disable-vulkan-surface \
 		$GLFLAGS \
 		--autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
-		--auto-select-desktop-capture-source=Entire --enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT $SHELLINST \
+		--auto-select-desktop-capture-source=Entire --enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT$VAFEAT $SHELLINST \
 		$EXTFLAG --disable-gpu-watchdog --disk-cache-size=67108864 $PROXY $DBG $EXTRA \
 		$START" &
 	fi
@@ -616,6 +625,7 @@ while :; do
 			pkill -f '[-]-rudolf-kiosk'; start_soft
 			echo soft > /run/rudolf/display-mode; echo "$REASON" > /run/rudolf/display-reason
 			GLFLAGS="--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist --disable-gpu-compositing"
+			VAFEAT=""; : > /run/rudolf/vafeat   # (Part 11: no hardware decoding without the graphics card's drawing)
 			rudolf-display $DISPARGS & DISP=$!
 		fi
 		kill -0 $DISP 2>/dev/null || { rudolf-display $DISPARGS & DISP=$!; }
