@@ -165,12 +165,7 @@ static int dlz_in_dest(const char *real, char *dest, size_t dn)
    no link anywhere in its path (RESOLVE_NO_SYMLINKS), the file and its folder inside it with no link and nothing above it
    (RESOLVE_BENEATH), and every step after is by descriptor (unlinkat, renameat2 with RENAME_NOREPLACE, fchownat with
    AT_SYMLINK_NOFOLLOW). A link anywhere is refused, as the unpacking already removed every link it made. */
-#include <linux/openat2.h>
-static int dlz_openat2(int dfd, const char *p, int flags, unsigned long long res)
-{
-	struct open_how h; memset(&h, 0, sizeof h); h.flags = (unsigned long long)(flags | O_CLOEXEC); h.resolve = res;
-	return (int)syscall(SYS_openat2, dfd, p, &h, sizeof h);
-}
+#define dlz_openat2 dl_openat2   /* (rudolfd.c: the downloads folder's own, 1.6.3) */
 /* the folder (dirfd, O_PATH) a relative name's file is in, under the extraction's folder, and the file's own name (base) */
 static int dlz_parent(int dest, const char *rel, char *base, size_t bn)
 {
@@ -210,12 +205,11 @@ static void api_dl_path(struct req *r, const char *what, int post)
 	char b[NAME_MAX + 1]; int pd = dlz_parent(dd, rel, b, sizeof b); close(dd);
 	if (pd < 0 || fstatat(pd, b, &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode)) { if (pd >= 0) close(pd); reply_err(r->fd, 404, "the file is not there any more"); return; }
 	if (!strcmp(to, "del")) { int e = unlinkat(pd, b, 0) ? errno : 0; close(pd); if (e) { reply_err(r->fd, 500, strerror(e)); return; } reply_ok(r->fd, "deleted"); return; }
-	mkdir(QUARANTINE, 0700);
-	int qd = dlz_openat2(AT_FDCWD, QUARANTINE, O_PATH | O_DIRECTORY, RESOLVE_NO_SYMLINKS);
+	dl_mkdir_own(QUARANTINE, 0700);
+	int qd = dl_open_dir(QUARANTINE, O_PATH);
 	if (qd < 0) { close(pd); reply_err(r->fd, 500, "the quarantine cannot be opened"); return; }
-	if (fchownat(qd, "", 1000, 1000, AT_EMPTY_PATH)) {}
 	char dst[700]; dl_unique(QUARANTINE, b, dst, sizeof dst); const char *db = strrchr(dst, '/') + 1;
-	int e = renameat2(pd, b, qd, db, RENAME_NOREPLACE) ? errno : 0; close(pd);
+	int e = dl_renameat(pd, b, qd, db) ? errno : 0; close(pd);
 	if (e) { close(qd); reply_err(r->fd, 500, strerror(e)); return; }
 	if (fchownat(qd, db, 1000, 1000, AT_SYMLINK_NOFOLLOW)) {}
 	close(qd);

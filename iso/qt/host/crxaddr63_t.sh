@@ -131,4 +131,34 @@ else
 	echo "SKIP 18 (no gcc here; CI has it)"
 fi
 
+
+# 19-20. (1.6.3, the security review) one deadline for the whole request: a byte every 0.4 s used to keep a child for as long
+# as the bytes came (10 s for each read), so 8 slow connections held the port. serve_ext itself, compiled from rudolfd.c with
+# the deadline at 1.5 s (EXT_HEAD_MS, 5 s in the release), on one end of a socket pair.
+if command -v gcc >/dev/null; then
+	cat > $W/dl.c <<'C'
+#define main rudolfd_main
+#include "RDSRC"
+#undef main
+#include <sys/socket.h>
+static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
+int main(int argc, char **argv)
+{
+	int sv[2]; if (socketpair(AF_UNIX, SOCK_STREAM, 0, sv)) return 2;
+	pid_t p = fork();
+	if (p == 0) { close(sv[0]); const char *m = argv[1][0] == 's' ? "GET /update.xml HTTP/1.1\r\nHost: x\r\nX: " : "";
+		if (*m && write(sv[1], m, strlen(m))) {} for (int i = 0; i < 40; i++) { if (write(sv[1], "a", 1) != 1) break; usleep(400000); } _exit(0); }
+	close(sv[1]); double t0 = now(); serve_ext(sv[0]); double t = now() - t0; kill(p, SIGKILL); waitpid(p, NULL, 0);
+	printf("%.2f\n", t); return 0;
+}
+C
+	sed -i "s|RDSRC|$SRC|" $W/dl.c
+	gcc -O1 -w -DEXT_HEAD_MS=1500 -o $W/dl $W/dl.c -lz > $W/dlcc 2>&1; R=$?
+	[ $R = 0 ] || tail -5 $W/dlcc
+	t=$($W/dl slow 2>/dev/null); awk -v t="$t" 'BEGIN{exit !(t != "" && t >= 1.3 && t < 3)}'
+	ok "19. a request that trickles in a byte at a time: let go at the deadline, though the bytes keep coming" $? "$t s"
+	grep -q 'SO_SNDTIMEO' $W/serve.c; ok "20. ...and the answer has a deadline of its own (a peer that never reads it does not hold the child)" $?
+else
+	echo "SKIP 19-20 (no gcc here; CI has it)"
+fi
 echo "$P/$((P+F)) passed"; [ $F = 0 ]

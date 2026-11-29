@@ -76,6 +76,6 @@ asks $HERE/../../$S/rudolfd-bring.inc 'const char *a = qparam(r->query, "acct")'
 ok "9. the files brought in from an old computer, into an account" $?
 grep -q '!dl_acct_ok(aq) || !acct_mine(aq)' "$SRC" && grep -q 'acct_mine(aq)' "$SRC"
 ok "10. the disc images listed for an account's Downloads (install/images: another account's names are not even listed)" $?
-grep -c "another account's Downloads is not yours" "$SRC" | grep -Eq '^(4|5)$'
-ok "11. and Downloads itself, every request there (the four of Part 10, item 1, and the images' list)" $?
+grep -c "another account's Downloads is not yours" "$SRC" | grep -Eq '^6$'
+ok "11. and Downloads itself, every request there (the four of Part 10, item 1, the images' list, and dl/link since the 1.6.3 review)" $?
 echo "$(( N - F ))/$N passed"; [ $F = 0 ] || { echo "FAILED $F"; exit 1; }

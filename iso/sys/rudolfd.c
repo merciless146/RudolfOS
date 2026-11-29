@@ -837,6 +837,27 @@ static int fs_copy_file(const char *from, const char *to, long long *size, char 
 	if (shared_path(to)) { if (chown(to, 1000, 1000)) {} }
 	*size = tot; return 0;
 }
+/* 1.6.3 (the security review): fs_copy_file's copy, by descriptor -- from a file in sd that is no link, to a new name in dd
+   (made new, never through a link, and only then given its name, never over a file that is there) */
+static int dl_renameat(int sd, const char *sn, int dd, const char *dn);
+static int dl_copy_at(int sd, const char *sn, int dd, const char *dn, long long *size, char *err, size_t en)
+{
+	int in = openat(sd, sn, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC); struct stat st;
+	if (in < 0 || fstat(in, &st) || !S_ISREG(st.st_mode)) { if (in >= 0) close(in); snprintf(err, en, "only a file is copied at a time"); return 400; }
+	char tmp[NAME_MAX + 20]; snprintf(tmp, sizeof tmp, ".%.200s.rudolf-tmp", dn);
+	int out = openat(dd, tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
+	if (out < 0 && errno == EEXIST) { unlinkat(dd, tmp, 0); out = openat(dd, tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644); }
+	if (out < 0) { close(in); snprintf(err, en, "cannot write here (read-only drive?)"); return 500; }
+	static char buf[1 << 20]; ssize_t n; int e = 0; long long tot = 0;
+	while ((n = read(in, buf, sizeof buf)) > 0) { if (write(out, buf, n) != n) { e = errno ? errno : EIO; break; } tot += n; }
+	if (n < 0) e = errno;
+	if (!e && fsync(out)) e = errno;
+	struct timespec ts[2] = { st.st_atim, st.st_mtim }; futimens(out, ts);
+	close(in); if (close(out) && !e) e = errno;
+	if (e || tot != (long long)st.st_size || dl_renameat(dd, tmp, dd, dn)) { int re = errno; unlinkat(dd, tmp, 0); if (!e && re == EEXIST) { snprintf(err, en, "a file with that name is already there"); return 409; }
+		snprintf(err, en, "%s", e == ENOSPC ? "the drive is full" : e ? strerror(e) : "the copy is not whole"); return e == ENOSPC ? 507 : 500; }
+	*size = tot; return 0;
+}
 static void api_fs(struct req *r, const char *op)
 {
 	/* 1.6.1: POST fs/copy?from=A&to=B (a file), POST fs/move?from=A&to=B (a file or folder, renamed: on the same drive only;
@@ -3208,12 +3229,93 @@ static void dl_store_state(void)
 	if (dl_store_mounted()) { dl_store_bound = 1; dl_store_paths(DLSTORE); }
 	else { dl_store_bound = 0; dl_store_paths(DLPUB); }
 }
+/* ---- 1.6.3 (the security review of 2026-11-29): the downloads folder, reached by descriptor
+   Everything in Downloads belongs to the desktop user (uid 1000): Downloads itself, .incoming, .quarantine, .accounts and
+   each account's folder in it. rudolfd is root, so a path it builds there and then uses by name gives a program of that
+   user's the chance to put a link anywhere on the way -- .accounts/ACCT made a link to /etc, and "delete NAME from that
+   account's folder" deleted /etc/NAME; .quarantine made a link, and the chown() that gives the quarantine to the desktop
+   user gave it the linked folder instead. So Downloads is opened once (dl_base: the desktop user's own folder, wherever
+   the session's link leads), every folder below it with no link anywhere (RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS), every
+   file in it with O_NOFOLLOW, and each step after is by descriptor: fstatat, unlinkat, renameat2, fchown. */
+#include <linux/openat2.h>
+static int dl_openat2(int dfd, const char *p, int flags, unsigned long long res)
+{
+	struct open_how h; memset(&h, 0, sizeof h); h.flags = (unsigned long long)(flags | O_CLOEXEC); h.resolve = res;
+	return (int)syscall(SYS_openat2, dfd, p, &h, sizeof h);
+}
+/* Downloads itself: the desktop user's folder, or root's only where no link leads to it (the store's own bind) */
+static int dl_base(int flags)
+{
+	int f = open(DLHOME, flags | O_DIRECTORY | O_CLOEXEC); struct stat st;
+	if (f < 0) return -1;
+	if (fstat(f, &st) || !S_ISDIR(st.st_mode)) { close(f); errno = ENOTDIR; return -1; }
+	if (st.st_uid == 1000) return f;
+	if (st.st_uid == 0) {
+		int g = dl_openat2(AT_FDCWD, DLHOME, O_PATH | O_DIRECTORY, RESOLVE_NO_SYMLINKS); struct stat s2;
+		int same = g >= 0 && !fstat(g, &s2) && s2.st_dev == st.st_dev && s2.st_ino == st.st_ino; if (g >= 0) close(g);
+		if (same) return f;
+	}
+	close(f); errno = EPERM; return -1;
+}
+/* a folder that is Downloads or under it (a full path that starts with DLHOME), with no link anywhere below Downloads */
+static int dl_open_dir(const char *dir, int flags)
+{
+	size_t l = strlen(DLHOME);
+	if (!strcmp(dir, DLHOME)) return dl_base(flags);
+	if (strncmp(dir, DLHOME, l) || dir[l] != '/' || !dir[l + 1]) { errno = EPERM; return -1; }
+	int b = dl_base(O_PATH); if (b < 0) return -1;
+	int f = dl_openat2(b, dir + l + 1, flags | O_DIRECTORY, RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS); int e = errno;
+	close(b); errno = e; return f;
+}
+/* a file in such a folder, itself no link */
+static int dl_open_file(const char *path, int flags)
+{
+	const char *sl = path ? strrchr(path, '/') : NULL; char d[PATH_MAX];
+	if (!sl || !sl[1] || (size_t)(sl - path) >= sizeof d) { errno = EPERM; return -1; }
+	memcpy(d, path, sl - path); d[sl - path] = 0;
+	int dd = dl_open_dir(d, O_PATH); if (dd < 0) return -1;
+	int f = dl_openat2(dd, sl + 1, flags | O_NOFOLLOW, RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS); int e = errno;
+	close(dd); errno = e; return f;
+}
+/* a folder of the desktop user's made in Downloads (and given to the user, and its mode, by descriptor) */
+static void dl_mkdir_own(const char *dir, mode_t mode)
+{
+	const char *sl = strrchr(dir, '/'); char par[PATH_MAX]; if (!sl || !sl[1] || (size_t)(sl - dir) >= sizeof par) return;
+	memcpy(par, dir, sl - dir); par[sl - dir] = 0;
+	int pd = dl_open_dir(par, O_PATH); if (pd < 0) return;
+	mkdirat(pd, sl + 1, mode);
+	int f = dl_openat2(pd, sl + 1, O_RDONLY | O_DIRECTORY | O_NOFOLLOW, RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS);
+	if (f >= 0) { if (fchown(f, 1000, 1000)) {} if (fchmod(f, mode)) {} close(f); }
+	close(pd);
+}
+/* rename by descriptor, never over a file that is there (RENAME_NOREPLACE; where the drive cannot, a look first) */
+static int dl_renameat(int sd, const char *sn, int dd, const char *dn)
+{
+	if (!renameat2(sd, sn, dd, dn, RENAME_NOREPLACE)) return 0;
+	if (errno != EINVAL && errno != ENOSYS) return -1;
+	struct stat x; if (!fstatat(dd, dn, &x, AT_SYMLINK_NOFOLLOW)) { errno = EEXIST; return -1; }
+	return renameat(sd, sn, dd, dn);
+}
+/* a folder and everything in it, never through a link (an account's folder of large downloads cleared) */
+static void dl_rmtree_at(int pd, const char *name, int depth)
+{
+	struct stat st; if (depth > 64 || fstatat(pd, name, &st, AT_SYMLINK_NOFOLLOW)) return;
+	if (!S_ISDIR(st.st_mode)) { unlinkat(pd, name, 0); return; }
+	for (int pass = 0; pass < 4; pass++) {
+		int f = openat(pd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); if (f < 0) return;
+		DIR *d = fdopendir(f); if (!d) { close(f); return; }
+		struct dirent *e; int any = 0;
+		while ((e = readdir(d))) { if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue; any = 1; dl_rmtree_at(dirfd(d), e->d_name, depth + 1); }
+		closedir(d);
+		if (!any) break;
+	}
+	unlinkat(pd, name, AT_REMOVEDIR);
+}
 /* the folders the session makes; also when the encrypted folder is unlocked (1.5.1) */
 static void dl_store_dirs(void)
 {
 	struct stat st; if (stat(DLHOME, &st) || !S_ISDIR(st.st_mode)) return;
-	mkdir(INCOMING, 0755); if (chown(INCOMING, 1000, 1000)) {}
-	mkdir(QUARANTINE, 0700); if (chown(QUARANTINE, 1000, 1000)) {} chmod(QUARANTINE, 0700);
+	dl_mkdir_own(INCOMING, 0755); dl_mkdir_own(QUARANTINE, 0700);   /* (1.6.3 review: never chown() through a link) */
 }
 /* bind the store at RUN/dl. Only while /home/rudolf/Downloads is not an account's bind (at start, and in home_bind
    after home_unbind), so that the real folder is found: a directory in /home/rudolf, or the link into the encrypted
@@ -3264,9 +3366,10 @@ static int dl_acct_dir(const char *acct, char *out, size_t n)
 {
 	if (!acct || !*acct) { snprintf(out, n, "%s", DLHOME); return 1; }
 	if (!dl_acct_ok(acct)) return 0;
-	/* (1.6.1: lchown: an account's folder that is a link is never followed, its target never given to the desktop user) */
-	mkdir(DLACCTS, 0700); if (lchown(DLACCTS, 1000, 1000)) {}
-	snprintf(out, n, "%s/%s", DLACCTS, acct); mkdir(out, 0700); if (lchown(out, 1000, 1000)) {}
+	/* (1.6.1: an account's folder that is a link is never followed, its target never given to the desktop user; 1.6.3:
+	   by descriptor, so a link on the way to it is not followed either) */
+	dl_mkdir_own(DLACCTS, 0700);
+	snprintf(out, n, "%s/%s", DLACCTS, acct); dl_mkdir_own(out, 0700);
 	return 1;
 }
 /* a file in Downloads itself or in one account's folder: DLHOME/NAME or DLACCTS/ACCT/NAME, nothing hidden, no ".." */
@@ -3294,12 +3397,13 @@ static void dl_unique(const char *dir, const char *name, char *out, size_t n)
 static void health_add(const char *kind, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 static int dl_old_partials(const char *dir)
 {
-	DIR *d = opendir(dir); struct dirent *e; int n = 0; time_t now = time(NULL);
+	int df = dl_open_dir(dir, O_RDONLY); DIR *d = df >= 0 ? fdopendir(df) : NULL; if (!d && df >= 0) close(df);
+	struct dirent *e; int n = 0; time_t now = time(NULL);
 	while (d && (e = readdir(d))) {
 		size_t l = strlen(e->d_name); if (l <= 11 || strcmp(e->d_name + l - 11, ".crdownload")) continue;
-		char fp[600]; struct stat st; snprintf(fp, sizeof fp, "%s/%s", dir, e->d_name);
-		if (lstat(fp, &st) || !S_ISREG(st.st_mode) || now - st.st_mtime < 86400) continue;
-		if (!unlink(fp)) { n++; health_add("disk", "an unfinished download left for over a day was removed: %.200s (%lld MB)", e->d_name, (long long)(st.st_size >> 20)); }
+		struct stat st;
+		if (fstatat(dirfd(d), e->d_name, &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode) || now - st.st_mtime < 86400) continue;
+		if (!unlinkat(dirfd(d), e->d_name, 0)) { n++; health_add("disk", "an unfinished download left for over a day was removed: %.200s (%lld MB)", e->d_name, (long long)(st.st_size >> 20)); }
 	}
 	if (d) closedir(d);
 	return n;
@@ -3323,12 +3427,13 @@ static void api_dl(struct req *r, const char *what, int post)
 		if (!strcmp(what, "home") && !dlz_acct_mine(qparam(r->query, "acct"))) { reply_err(r->fd, 403, "another account's Downloads is not yours"); return; }
 		const char *dir = !strcmp(what, "incoming") ? INCOMING : !strcmp(what, "home") ? hd : QUARANTINE;
 		if (!strcmp(what, "incoming")) dl_old_partials(dir);
-		DIR *d = opendir(dir); str s = {0}; sadd(&s, "{\"ok\":true,\"items\":["); int first = 1;
+		int df = dl_open_dir(dir, O_RDONLY); DIR *d = df >= 0 ? fdopendir(df) : NULL; if (!d && df >= 0) close(df);
+		str s = {0}; sadd(&s, "{\"ok\":true,\"items\":["); int first = 1;
 		struct dirent *e;
 		while (d && (e = readdir(d))) {
 			if (e->d_name[0] == '.') continue;
-			char fp[600]; struct stat st; snprintf(fp, sizeof fp, "%s/%s", dir, e->d_name);
-			if (lstat(fp, &st) || !S_ISREG(st.st_mode)) continue;
+			struct stat st;
+			if (fstatat(dirfd(d), e->d_name, &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode)) continue;
 			size_t l = strlen(e->d_name); int part = l > 11 && !strcmp(e->d_name + l - 11, ".crdownload");
 			sadd(&s, "%s{\"name\":", first ? "" : ","); sjson(&s, e->d_name);
 			sadd(&s, ",\"size\":%lld,\"mtime\":%lld,\"partial\":%s}", (long long)st.st_size, (long long)st.st_mtim.tv_sec * 1000 + st.st_mtim.tv_nsec / 1000000, part ? "true" : "false");
@@ -3347,7 +3452,13 @@ static void api_dl(struct req *r, const char *what, int post)
 		/* a link to a file in Downloads that the page can use in <video>, <img> or the PDF viewer */
 		char pb[700]; const char *p = dl_in(qparam(r->query, "path"), pb, sizeof pb);
 		if (!dl_path_ok(p)) { reply_err(r->fd, 403, "only files in Downloads"); return; }
-		struct stat st; if (stat(p, &st) || !S_ISREG(st.st_mode)) { reply_err(r->fd, 404, "the file is not there any more"); return; }
+		/* (1.6.3 review: an account's file is that account's -- Part 10, item 1's rule, which this request had missed) */
+		{ size_t la = strlen(DLACCTS); if (!strncmp(p, DLACCTS, la) && p[la] == '/') { char ac[80]; const char *a = p + la + 1, *sl = strchr(a, '/');
+			snprintf(ac, sizeof ac, "%.*s", sl ? (int)(sl - a) : 0, a); if (!acct_mine(ac)) { reply_err(r->fd, 403, "another account's Downloads is not yours"); return; } } }
+		/* (1.6.3 review: never through a link, and never a link: rudolfd serves it as root) */
+		struct stat st; int lf0 = dl_open_file(p, O_RDONLY | O_NONBLOCK);
+		if (lf0 < 0 || fstat(lf0, &st) || !S_ISREG(st.st_mode)) { if (lf0 >= 0) close(lf0); reply_err(r->fd, 404, "the file is not there any more"); return; }
+		close(lf0);
 		unsigned char rb[16]; char id[33]; int rf = open("/dev/urandom", O_RDONLY);
 		if (rf < 0 || read(rf, rb, 16) != 16) { if (rf >= 0) close(rf); reply_err(r->fd, 500, "no randomness"); return; }
 		close(rf); for (int i = 0; i < 16; i++) sprintf(id + i * 2, "%02x", rb[i]);
@@ -3363,7 +3474,7 @@ static void api_dl(struct req *r, const char *what, int post)
 		if (!dlz_acct_mine(qparam(r->query, "acct"))) { reply_err(r->fd, 403, "another account's Downloads is not yours"); return; }
 		const char *dir = from && !strcmp(from, "quarantine") ? QUARANTINE : from && !strcmp(from, "home") ? hd : INCOMING;
 		char fp[600]; snprintf(fp, sizeof fp, "%s/%s", dir, name);
-		int f = open(fp, O_RDONLY | O_NOFOLLOW); struct stat st;
+		int f = dl_open_file(fp, O_RDONLY | O_NONBLOCK); struct stat st;   /* (1.6.3 review: no link on the way, nor the file one) */
 		if (f < 0 || fstat(f, &st) || !S_ISREG(st.st_mode)) { if (f >= 0) close(f); reply_err(r->fd, 404, "the file is not there any more"); return; }
 		long long off = os ? atoll(os) : 0, len = ls ? atoll(ls) : 8 << 20;
 		if (len < 0 || len > 8 << 20) len = 8 << 20;
@@ -3394,30 +3505,38 @@ static void api_dl(struct req *r, const char *what, int post)
 		   (or after it: "name (2).ext") */
 		if (!strcmp(to, "copy") && (!from || strcmp(from, "home") || !strcmp(hd, DLHOME))) { reply_err(r->fd, 400, "only an account's own files are copied"); return; }
 		if (!strcmp(to, "acct") && (!from || strcmp(from, "root") || !strcmp(hd, DLHOME))) { reply_err(r->fd, 400, "to which account?"); return; }
-		char src[600]; snprintf(src, sizeof src, "%s/%s", src_dir, name);
-		struct stat st; if (lstat(src, &st) || !S_ISREG(st.st_mode)) { reply_err(r->fd, 404, "the file is not there any more"); return; }
-		char dst[700] = "";
-		if (!strcmp(to, "del")) { if (unlink(src)) { reply_err(r->fd, 500, strerror(errno)); return; } reply_ok(r->fd, "deleted"); return; }
+		/* (1.6.3 review: by descriptor -- the folder it is in (sd) and the one it goes to (dd), each with no link on the way;
+		   the file itself never a link; nothing replaced where it goes) */
+		int sd = dl_open_dir(src_dir, O_PATH); struct stat st;
+		if (sd < 0 || fstatat(sd, name, &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode)) { if (sd >= 0) close(sd); reply_err(r->fd, 404, "the file is not there any more"); return; }
+		char dst[700] = ""; const char *ddir = NULL;
+		if (!strcmp(to, "del")) { int e = unlinkat(sd, name, 0) ? errno : 0; close(sd); if (e) { reply_err(r->fd, 500, strerror(e)); return; } reply_ok(r->fd, "deleted"); return; }
 		if (!strcmp(to, "rename")) {
-			if (!fromhome || !dl_name_ok(as)) { reply_err(r->fd, 400, "which name?"); return; }
-			snprintf(dst, sizeof dst, "%s/%s", src_dir, as);
-			if (!access(dst, F_OK)) { reply_err(r->fd, 409, "a file with that name is already there"); return; }
+			if (!fromhome || !dl_name_ok(as)) { close(sd); reply_err(r->fd, 400, "which name?"); return; }
+			snprintf(dst, sizeof dst, "%s/%s", src_dir, as); ddir = src_dir;
 		}
-		else if (!strcmp(to, "keep") || !strcmp(to, "release")) dl_unique(hd, dl_name_ok(as) ? as : name, dst, sizeof dst);
-		else if (!strcmp(to, "acct")) dl_unique(hd, name, dst, sizeof dst);
-		else if (!strcmp(to, "quar")) { mkdir(QUARANTINE, 0700); if (chown(QUARANTINE, 1000, 1000)) {} dl_unique(QUARANTINE, name, dst, sizeof dst); }
+		else if (!strcmp(to, "keep") || !strcmp(to, "release")) { dl_unique(hd, dl_name_ok(as) ? as : name, dst, sizeof dst); ddir = hd; }
+		else if (!strcmp(to, "acct")) { dl_unique(hd, name, dst, sizeof dst); ddir = hd; }
+		else if (!strcmp(to, "quar")) { dl_mkdir_own(QUARANTINE, 0700); dl_unique(QUARANTINE, name, dst, sizeof dst); ddir = QUARANTINE; }
 		else if (!strcmp(to, "copy")) {
-			if (as && !dl_name_ok(as)) { reply_err(r->fd, 400, "which name?"); return; }
+			if (as && !dl_name_ok(as)) { close(sd); reply_err(r->fd, 400, "which name?"); return; }
 			dl_unique(hd, as ? as : name, dst, sizeof dst);
-			char err[200]; long long sz = 0; int rc = fs_copy_file(src, dst, &sz, err, sizeof err);
-			if (rc) { reply_err(r->fd, rc, err); return; }
-			if (lchown(dst, 1000, 1000)) {}   /* (1.6.3 review: a link put where the file went is never followed) */
-			char ob[760]; str s = {0}; sadd(&s, "{\"ok\":true,\"path\":"); sjson(&s, dl_out(dst, ob, sizeof ob)); sadd(&s, ",\"name\":"); sjson(&s, strrchr(dst, '/') + 1); sadd(&s, ",\"size\":%lld}", sz);
+			int dd = dl_open_dir(hd, O_PATH); const char *db = strrchr(dst, '/') + 1;
+			char err[200]; long long sz = 0; int rc = dd < 0 ? 404 : dl_copy_at(sd, name, dd, db, &sz, err, sizeof err);
+			if (dd < 0) snprintf(err, sizeof err, "the account's folder is not there");
+			close(sd);
+			if (rc) { if (dd >= 0) close(dd); reply_err(r->fd, rc, err); return; }
+			if (fchownat(dd, db, 1000, 1000, AT_SYMLINK_NOFOLLOW)) {}   /* (a link put where the file went is never followed) */
+			close(dd);
+			char ob[760]; str s = {0}; sadd(&s, "{\"ok\":true,\"path\":"); sjson(&s, dl_out(dst, ob, sizeof ob)); sadd(&s, ",\"name\":"); sjson(&s, db); sadd(&s, ",\"size\":%lld}", sz);
 			reply_json(r->fd, &s); return;
 		}
-		else { reply_err(r->fd, 400, "to?"); return; }
-		if (rename(src, dst)) { reply_err(r->fd, 500, strerror(errno)); return; }
-		char ob[760]; str s = {0}; sadd(&s, "{\"ok\":true,\"path\":"); sjson(&s, dl_out(dst, ob, sizeof ob)); sadd(&s, ",\"name\":"); sjson(&s, strrchr(dst, '/') + 1); sadd(&s, ",\"size\":%lld}", (long long)st.st_size);
+		else { close(sd); reply_err(r->fd, 400, "to?"); return; }
+		int dd = dl_open_dir(ddir, O_PATH); const char *db = strrchr(dst, '/') + 1;
+		int e = dd < 0 ? ENOENT : dl_renameat(sd, name, dd, db) ? errno : 0; close(sd); if (dd >= 0) close(dd);
+		if (e == EEXIST) { reply_err(r->fd, 409, "a file with that name is already there"); return; }
+		if (e) { reply_err(r->fd, 500, strerror(e)); return; }
+		char ob[760]; str s = {0}; sadd(&s, "{\"ok\":true,\"path\":"); sjson(&s, dl_out(dst, ob, sizeof ob)); sadd(&s, ",\"name\":"); sjson(&s, db); sadd(&s, ",\"size\":%lld}", (long long)st.st_size);
 		reply_json(r->fd, &s); return;
 	}
 	if (!strcmp(what, "clear") && post) {
@@ -3425,7 +3544,9 @@ static void api_dl(struct req *r, const char *what, int post)
 		char *a = qparam(r->query, "acct");
 		if (!dl_acct_ok(a) || !strcmp(a, "shared")) { reply_err(r->fd, 400, "which account?"); return; }
 		if (!dlz_acct_mine(a)) { reply_err(r->fd, 403, "another account's Downloads is not yours"); return; }
-		char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s/%s'", DLACCTS, a); run(cmd); reply_ok(r->fd, "cleared"); return;
+		/* (1.6.3 review: by descriptor, never through a link -- no longer rm -rf of a path a link could lead elsewhere) */
+		int ad = dl_open_dir(DLACCTS, O_PATH); if (ad >= 0) { dl_rmtree_at(ad, a, 0); close(ad); }
+		reply_ok(r->fd, "cleared"); return;
 	}
 	reply_err(r->fd, 404, "unknown download action");
 }
@@ -5793,6 +5914,10 @@ static const char *ext_file_for(const char *method, const char *path)
 /* One request to the update address, in this connection's own process (main() forks it): the head is read, the name
    decided, and the file sent whole -- a few kilobytes each, and read without following a link. Everything else is the
    same "not here". */
+#ifndef EXT_HEAD_MS
+#define EXT_HEAD_MS 5000   /* the whole request's head, from the connection (1.6.3 review) */
+#endif
+#define EXT_SEND_S 5
 static void serve_ext(int fd)
 {
 	/* The port's whole vocabulary: a file, or this one sentence -- a malformed request, a method it does not answer, a
@@ -5803,8 +5928,15 @@ static void serve_ext(int fd)
 	struct req r; memset(&r, 0, sizeof r);
 	char hdr[4096]; size_t n = 0; char *end = NULL;
 	struct pollfd pf = { fd, POLLIN, 0 };
+	/* 1.6.3 (the security review): one deadline for the whole request, not 10 s for each read -- a byte every 9 s used to hold
+	   one of the port's 8 children for hours, and 8 such connections held the port, so the extensions' updates stopped. And
+	   the answer is sent within its own 5 s (a peer that never reads it no longer holds the child either). */
+	struct timespec t0; clock_gettime(CLOCK_MONOTONIC, &t0);
+	struct timeval sto = {EXT_SEND_S, 0}; setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &sto, sizeof sto);
 	while (n < sizeof hdr - 1) {
-		if (poll(&pf, 1, 10000) <= 0) return;                 /* nothing arrived: there is no request to answer */
+		struct timespec t1; clock_gettime(CLOCK_MONOTONIC, &t1);
+		long left = EXT_HEAD_MS - ((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000);
+		if (left <= 0 || poll(&pf, 1, (int)left) <= 0) return;   /* nothing arrived in time: there is no request to answer */
 		ssize_t k = read(fd, hdr + n, sizeof hdr - 1 - n);
 		if (k <= 0) return;
 		n += k; hdr[n] = 0;
@@ -5882,7 +6014,7 @@ static void handle(int fd)
 		snprintf(lf, sizeof lf, RUN "/dlf/%s", id);
 		char *p = slurp(lf, NULL); if (!p) { reply_err(fd, 404, "not found"); goto out; }
 		trim(p);
-		if (!strncmp(p, "home:", 5)) home_serve_link(&r, p + 5); else serve_file_as(&r, p, 1);
+		if (!strncmp(p, "home:", 5)) home_serve_link(&r, p + 5); else serve_fd_as(&r, dl_open_file(p, O_RDONLY), p, 1);   /* (1.6.3 review: dl/link's, opened again as it was checked) */
 		free(p); goto out;
 	}
 	char root[256];
