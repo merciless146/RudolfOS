@@ -1257,6 +1257,12 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
   loads). So the policy written above ("ExtensionInstallBlocklist '*', no allowlist" on the desktop's profile) would stop the
   desktop itself. A policy unrelated to extensions, or ExtensionInstallSources empty + BlockExternalExtensions + the Web Store's
   addresses blocked, leaves it running.
+- **And the leg cannot lose the start-up race** (2026-11-29): an unpacked `--load-extension` is registered while Chromium is
+  already committing its first page, so on a busy runner that page can miss the content script -- it did once, and the leg
+  reported 10 of 11. The page now reloads itself (up to 60 times, 0.4 s apart) until the script answers or the case's
+  deadline passes, and a case records **whether the page loaded at all** and **whether the script ever ran** (1 or 0, not a
+  count): the same finding as before, with nothing weakened -- a policy that stops Chromium's start still loads no page,
+  and a policy that served the page without the extension still fails.
 - **Also:** Chromium's managed policy is one folder for the whole computer (/etc/chromium/policies/managed), read by every Chromium
   Rudolf OS starts (the desktop's, Oracle's own, Tor windows', the browser window), so the Chromium window opened from Oracle needs
   its own policy folder (a mount namespace of its own, by rudolfd, before it becomes the account's user).
