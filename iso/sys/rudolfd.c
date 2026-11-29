@@ -5161,18 +5161,22 @@ static void api(struct req *r)
 		}
 		for (int pass = 0; pass < (ad[0] ? 2 : 1); pass++) {
 		const char *DLD = pass ? ad : DLPUB;   /* 1.5.6: the account's own Downloads while it is signed in */
-		DIR *dd = opendir(DLD); struct dirent *e;
+		/* (1.6.3 review: the account's folder reached with no link on the way -- rudolfd-dlzip.inc's rule, dl_open_dir -- and
+		   an image that is itself a link not listed: install.sh reads what it names as root) */
+		int ddf = pass ? dl_open_dir(DLD, O_RDONLY) : open(DLD, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+		DIR *dd = ddf >= 0 ? fdopendir(ddf) : NULL; struct dirent *e; if (!dd && ddf >= 0) close(ddf);
 		while (dd && (e = readdir(dd))) {
 			size_t l = strlen(e->d_name);
 			if (l < 5 || strcasecmp(e->d_name + l - 4, ".iso") || e->d_name[0] == '.') continue;
 			char fp[600]; snprintf(fp, sizeof fp, "%s/%s", DLD, e->d_name); struct stat st;
-			if (stat(fp, &st) || !S_ISREG(st.st_mode)) continue;
+			if (fstatat(dirfd(dd), e->d_name, &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode)) continue;
 			sadd(&s, "%s{\"path\":", n++ ? "," : ""); sjson(&s, fp); sadd(&s, ",\"name\":"); sjson(&s, e->d_name); sadd(&s, ",\"bytes\":%lld,\"boot\":%s}", (long long)st.st_size, l > 9 && !strcasecmp(e->d_name + l - 9, "-boot.iso") ? "true" : "false");
 		}
 		if (dd) closedir(dd);
 		/* 1.2.7: an image downloaded in parts (NAME.iso.part00, part01, ... with no gaps), not joined yet; install.sh
 		   joins it (joinparts.sh) when it is chosen. path is the image it becomes. */
-		dd = opendir(DLD);
+		ddf = pass ? dl_open_dir(DLD, O_RDONLY) : open(DLD, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+		dd = ddf >= 0 ? fdopendir(ddf) : NULL; if (!dd && ddf >= 0) close(ddf);
 		char seen[64][200]; int ns = 0;
 		while (dd && (e = readdir(dd))) {
 			size_t l = strlen(e->d_name);
@@ -5183,12 +5187,12 @@ static void api(struct req *r)
 			if (dup || ns >= 64) continue;
 			snprintf(seen[ns++], 200, "%s", base);
 			char fp[600]; struct stat st; snprintf(fp, sizeof fp, "%s/%s", DLD, base);
-			if (!stat(fp, &st)) continue;   /* already joined: listed above */
+			if (!fstatat(dirfd(dd), base, &st, AT_SYMLINK_NOFOLLOW)) continue;   /* already joined: listed above */
 			/* count part00, part01, ... until one is missing (either case for "part") */
 			int np = 0; long long tot = 0;
 			for (;; np++) {
 				char pp[640]; struct stat ps; int found = 0;
-				for (int c = 0; c < 2 && !found; c++) { snprintf(pp, sizeof pp, "%s/%s.%s%02d", DLD, base, c ? "PART" : "part", np); if (!stat(pp, &ps) && S_ISREG(ps.st_mode)) found = 1; }
+				for (int c = 0; c < 2 && !found; c++) { snprintf(pp, sizeof pp, "%s.%s%02d", base, c ? "PART" : "part", np); if (!fstatat(dirfd(dd), pp, &ps, AT_SYMLINK_NOFOLLOW) && S_ISREG(ps.st_mode)) found = 1; }
 				if (!found) break;
 				tot += ps.st_size;
 			}
