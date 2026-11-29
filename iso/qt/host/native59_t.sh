@@ -109,7 +109,10 @@ NID=$(grep '^client .* app=notepad' $D/state | head -1 | cut -d' ' -f2); drag $(
 ok "67. an app's page is its window's size (GDK keeps its own events: not the size GTK asked for first)" "$([ "$(vw $NID)" = "$(cv $NID 6) $(cv $NID 7)" ] && echo 1)" "$(vw $NID) / $(cl $NID)"
 drag $(dc DRAG.TXT) $(( $(cv $NID 4) + 200 )) $(( $(cv $NID 5) + 200 )); w8 'grep -q "^app notepad .* DRAG.TXT - Notepad$" $D/state' 80
 ok "68. a desktop file dragged onto an app's window: opened in that app, in a window of its own; the icon stays" "$(grep -q '^app notepad .* DRAG.TXT - Notepad$' $D/state && [ -n "$(di DRAG.TXT)" ] && echo 1)" "$(grep '^app\|DRAG' $D/state)"
-DID2=$(grep '^client .* app=notepad .*DRAG.TXT' $D/state | head -1 | cut -d' ' -f2); [ -n "$DID2" ] && closew $DID2
+# (every Notepad window but the one case 67 moved: case 68's, opened by its drop, sits over the desktop's icons -- a press there
+#  reaches that window, not the icon, and the file is never dragged)
+for w in $(grep '^client .* app=notepad ' $D/state | cut -d' ' -f2); do [ "$w" = "$NID" ] && continue; [ -n "$(cl $w)" ] || continue; closew $w; w8 "[ -z \"\$(cl $w)\" ]" 40; done
+w8 '[ "$(grep -c "^client .* app=notepad " $D/state)" = 1 ]' 40
 w8 '[ -n "$(dc Trash)" ]' 40
 DP=$(dc DRAG.TXT); TP=$(dc Trash); W0=$(grep '^client ' $D/state | cut -d' ' -f2,4-7 | tr '\n' ' '); drag $DP $TP; w8 '[ -z "$(di DRAG.TXT)" ]' 80
 # (the two points and the windows' frames say what a failure was: a drop on a window opens the file, as case 68's, instead of moving it)

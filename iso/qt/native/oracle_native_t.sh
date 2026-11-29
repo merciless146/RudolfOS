@@ -112,7 +112,7 @@ targets() { node -e 'fetch("http://127.0.0.1:9335/json/list").then(r=>r.json()).
 chromes() { n=0; for p in $(pgrep -f -- "--user-data-dir=$T/prof"); do c=$( { tr '\0' ' ' < /proc/$p/cmdline; } 2>/dev/null); case "$c" in *--type=*|*rudolf-launch*|'') ;; *) n=$((n+1));; esac; done; echo $n; }
 w8 '[ "$(st signin)" = 1 ]' 120
 PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)"); waitpw; LC_ALL=C.UTF-8 xdotool type --delay 30 "$PW"; xdotool key Return
-w8 '[ "$(st user)" = Ann ] && grep -q "^hit pin browser" $D/state' 120 || { echo "FAIL signing in"; tail $T/native.log; exit 1; }
+w8 '[ "$(st user)" = Ann ] && grep -q "^hit pin browser" $D/state' 120 || { echo "FAIL signing in: signin=[$(st signin)] signmsg=[$(st signmsg)] signfields=[$(st signfields)] user=[$(st user)] pins=[$(grep -c "^hit pin" $D/state)]"; head -12 $D/state; tail -20 $T/native.log; exit 1; }
 # ---- Oracle from its pin
 xdotool mousemove $(hit pin browser) click 1
 w8 'grep -q "^client .* app=browser" $D/state' 120
