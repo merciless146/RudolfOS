@@ -249,6 +249,7 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"net/hotspot",
 	"net/metered",
 	"net/static",
+	"oracle/inpage",
 	"oracle/pw/del",
 	"oracle/pw/get",
 	"oracle/pw/list",
