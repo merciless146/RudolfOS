@@ -4,7 +4,7 @@
 name: Oracle encrypted check
 on:
   push:
-    paths: ['iso/sys/rudolfd-home.inc', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd.c', 'desktop/oneapp59.js', 'iso/qt/host/homeapi_t.sh', 'iso/qt/host/fixtures/homeapi.c', 'desktop/oraenc60.js', 'iso/qt/shell2/oraacct60_t.js', 'iso/qt/native/oraencpart63_t.js', 'iso/shell/shell.js', '.github/workflows/oracle-encrypted-check.yml']
+    paths: ['iso/sys/rudolfd-home.inc', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd.c', 'desktop/oneapp59.js', 'iso/qt/host/homeapi_t.sh', 'iso/qt/host/fixtures/homeapi.c', 'desktop/oraenc60.js', 'iso/qt/shell2/oraacct60_t.js', 'iso/qt/native/oraencpart63_t.js', 'iso/shell/shell.js', 'iso/sys/rudolfd-webmount.inc', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-drives-home.c', 'iso/qt/host/webmount163_t.sh', 'iso/qt/host/fixtures/webmount163.c', 'iso/qt/native/oraencmount63_t.sh', '.github/workflows/oracle-encrypted-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
@@ -16,7 +16,8 @@ jobs:
       - name: rudolfd's folders on an encrypted drive, and its desktop API
         run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq zlib1g-dev >/dev/null
-          for t in homeapi_t.sh deskapi59_t.sh; do echo "== $t"; sudo sh iso/qt/host/$t || exit 1; done
+          for t in homeapi_t.sh deskapi59_t.sh webmount163_t.sh; do echo "== $t"; sudo sh iso/qt/host/$t || exit 1; done
+          echo "== webmount163_t.sh through the drives helper (1.6.3 Part 5)"; sudo env WM_VIA=helper sh iso/qt/host/webmount163_t.sh
       - name: The page's side
         run: |
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
@@ -38,3 +39,17 @@ jobs:
         run: |
           sudo snap install chromium >/dev/null && snap list chromium
           CHROME=/snap/bin/chromium xvfb-run -a node iso/qt/native/oraencpart63_t.js
+  # 1.6.3 (docs/plan-1.6.3.md Part 5, proof 2): the same Chromium with rudolfd's mount -- the account's encrypted folder (an ext4
+  # drive with the encrypt feature) mounted over its partition's folder while Chromium runs, the sign-out (sealed, Chromium told
+  # to start again, the key wiped once it lets go) and the sign-in again. As root, in a private mount namespace (oraencmount63_t.sh).
+  mount:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Playwright, and the module mkiwa.py signs the test app with
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq zlib1g-dev python3-cryptography >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: An account's websites in its encrypted folder (Playwright's Chromium)
+        run: sudo env "PATH=$PATH" PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" NODE_PATH="$PWD/node_modules" sh iso/qt/native/oraencmount63_t.sh

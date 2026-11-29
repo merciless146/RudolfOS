@@ -7,7 +7,7 @@
 name: Lite engine check
 on:
   push:
-    paths: ['iso/sys/rudolf-webkit.c', 'iso/qt/webkit/links60_ci.py', 'iso/qt/webkit/files61_ci.py', 'iso/sys/rudolf-portal.c', 'desktop/linux26.js', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/qt/host/native59_t.sh', 'iso/qt/host/bgpage161_t.sh', 'iso/qt/host/chunks161_t.sh', 'iso/qt/host/rest161_t.sh', 'desktop/rest61.js', 'iso/qt/host/lean161_t.sh', 'desktop/lean61.js', 'iso/qt/host/apppage161_t.sh', 'desktop/oapage61.py', 'desktop/build19.py', 'desktop/svc60.js', 'iso/qt/host/hwcnative160_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/xwmclient.c', 'iso/qt/host/csd161_t.sh', 'iso/sys/rudolf-display.c', 'desktop/oneapp59.js', 'iso/qt/webkit/webrtc59_ci.py', 'iso/systools/addwebkit.sh', '.github/workflows/webkit-check.yml', 'iso/qt/webkit/**', 'iso/sys/capfix.h', 'iso/systools/mkpipewire.sh', 'iso/systools/pwconf/**', 'iso/sys/root/usr/lib/rudolf/sound', 'iso/sys/root/usr/lib/rudolf/camera']
+    paths: ['iso/sys/rudolf-webkit.c', 'iso/qt/webkit/links60_ci.py', 'iso/qt/webkit/files61_ci.py', 'iso/sys/rudolf-portal.c', 'desktop/linux26.js', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/qt/host/native59_t.sh', 'iso/qt/host/bgpage161_t.sh', 'iso/qt/host/chunks161_t.sh', 'iso/qt/host/rest161_t.sh', 'desktop/rest61.js', 'iso/qt/host/lean161_t.sh', 'desktop/lean61.js', 'iso/qt/host/apppage161_t.sh', 'desktop/oapage61.py', 'desktop/build19.py', 'desktop/svc60.js', 'iso/qt/host/hwcnative160_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/xwmclient.c', 'iso/qt/host/csd161_t.sh', 'iso/sys/rudolf-display.c', 'desktop/oneapp59.js', 'iso/qt/webkit/webrtc59_ci.py', 'iso/systools/addwebkit.sh', 'iso/qt/host/vagst163_t.sh', '.github/workflows/webkit-check.yml', 'iso/qt/webkit/**', 'iso/sys/capfix.h', 'iso/systools/mkpipewire.sh', 'iso/systools/pwconf/**', 'iso/sys/root/usr/lib/rudolf/sound', 'iso/sys/root/usr/lib/rudolf/camera']
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Packages (as the release workflow installs them)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xdotool libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-pulseaudio gstreamer1.0-libav gstreamer1.0-nice gstreamer1.0-pipewire pipewire wireplumber libpipewire-0.3-0t64 libspa-0.2-modules glib-networking xvfb imagemagick >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xdotool libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-pulseaudio gstreamer1.0-libav gstreamer1.0-nice gstreamer1.0-pipewire pipewire wireplumber libpipewire-0.3-0t64 libspa-0.2-modules glib-networking gstreamer1.0-tools xvfb imagemagick >/dev/null
       - name: Build rudolf-webkit
         run: gcc -O2 -Wall -Wno-deprecated-declarations -o rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
       - name: Build rudolf-native (1.5.9, plan Part 12)
@@ -39,6 +39,12 @@ jobs:
           if [ -n "$bad" ]; then echo "::error title=Capture plug-ins::the layer has no$bad (apt-get install gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-pulseaudio)"; exit 1; fi
           ldd "$GS/libgstpipewire.so" | grep -q 'libpipewire-0.3.so.0 =>' || { echo "::error title=Capture plug-ins::libgstpipewire.so does not reach libpipewire-0.3.so.0"; exit 1; }
           echo "::notice title=Capture plug-ins::pipewire, interleave, transcode, video4linux2, pulseaudio, encoding, audiorate, voaacenc and x264 in the layer; libgstpipewire reaches libpipewire"
+      - name: Native's hardware video decoding, GStreamer's va plug-in in its own folder (1.6.3, plan Part 11)
+        run: |
+          # loaded from the tree itself (a chroot): absent without the session's GST_PLUGIN_PATH, there with it, every library
+          # it needs in the tree; the runner has no graphics card, so it loads with no decoders (they are per VA-API device)
+          R=$RUNNER_TEMP/root; sudo sh iso/qt/host/vagst163_t.sh $R | tee vagst.txt; r=${PIPESTATUS[0]}
+          echo "::notice title=The va plug-in (empty tree)::$(tail -1 vagst.txt) — $(grep 'va plug-in' add.txt | tail -1 | sed 's/::/: /g')"; exit $r
       - name: What it adds to the latest release's base layer (the real size)
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
@@ -51,6 +57,8 @@ jobs:
           sudo mksquashfs $B $RUNNER_TEMP/new.sfs -comp xz -Xbcj x86 -b 1M -noappend -all-root -quiet -no-progress >/dev/null
           S1=$(stat -c %s $RUNNER_TEMP/new.sfs)
           echo "::notice title=The base layer of $T::$((S0/1048576)) MB now, $((S1/1048576)) MB with WebKit (+$(((S1-S0)/1048576)) MB compressed); $(tail -1 add2.txt)"
+          sudo sh iso/qt/host/vagst163_t.sh $B | tee vagst2.txt; r=${PIPESTATUS[0]}
+          echo "::notice title=The va plug-in in the base layer of $T::$(tail -1 vagst2.txt) — $(grep 'va plug-in' add2.txt | tail -1 | sed 's/::/: /g')"; exit $r
       - name: The desktop page in rudolf-webkit, on a virtual screen
         run: |
           cd iso/www && (python3 -m http.server 8080 --bind 127.0.0.1 >/dev/null 2>&1 &) && cd ../..

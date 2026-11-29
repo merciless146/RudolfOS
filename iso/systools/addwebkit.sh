@@ -8,6 +8,7 @@
 # desktop's media need (sound, Ogg, WebM, MP4 containers, WAV; no H.264 or AAC: Chromium plays those, the Lite engine
 # not yet) and its plug-in scanner, GLib's TLS module (https for the desktop's own requests, such as the weather),
 # GTK's settings schemas (compiled) and the image loaders; then every library any of them needs that ROOT lacks.
+# (1.6.3, Part 11: and GStreamer's "va" plug-in, hardware video decoding, in a folder of its own: see the end.)
 # Prints the size added. Fails when WebKitGTK is not installed here. GPL-2.0-or-later.
 set -e
 MA=${MA:-$(gcc -print-multiarch)}; [ -n "$MA" ] || MA=x86_64-linux-gnu   # (1.5.9: the build machine's library folder; aarch64-linux-gnu on ARM64)
@@ -126,5 +127,30 @@ while [ -s "$LIST.more" ]; do mv "$LIST.more" "$LIST.now"; while read -r f; do
 	for l in $(ldd "$f" 2>/dev/null | awk '/=>/{print $3}'); do
 		[ -e "$R$l" ] || [ -e "$R/usr$l" ] || [ -e "$R$ML/${l##*/}" ] || { $SUDO cp -L "$l" "$R$ML/"; n=$((n+1)); echo "$R$ML/${l##*/}" >> "$LIST.more"; }
 	done; done < "$LIST.now"; rm -f "$LIST.now"; done
-rm -f "$LIST" "$LIST.more"
+# 1.6.3 (docs/plan-1.6.3.md Part 11, its last piece): hardware video decoding for Native's and Lite's WebKit. WebKitGTK 2.52
+# decodes through GStreamer's decodebin3, which takes the highest-ranked decoder for a stream; GStreamer 1.24's "va"
+# plug-in (gst-plugins-bad's libgstva.so, the stateless VA-API decoders: vah264dec, vah265dec, vavp8dec, vavp9dec, vaav1dec,
+# vampeg2dec) registers them at PRIMARY+1, above FFmpeg's avdec_* (PRIMARY), and only for a VA-API driver it can open on a
+# render node (/dev/dri/renderD*, through libva-drm and libgudev; the drivers are addgpu.sh's, in usr/lib/MA/dri, the
+# folder libva was built to look in). WebKit's GL video sink takes their DMABuf frames as they are (WebKit removes only the
+# old "vaapi" plug-in, gstreamer-vaapi, which is not in the image). It goes into a folder of its own, NOT the plug-in folder,
+# so GStreamer never sees it unless the session adds that folder (GST_PLUGIN_PATH) -- which it does only where Chromium
+# decodes on the card too (the session's VAFEAT: the card drawing, Settings' "full", a VA-API driver in the image). The
+# plug-in and every library it needs that ROOT lacks are counted, and the build fails above its budget.
+VA=$ML/gstreamer-1.0-va; VABUDGET=$((2 * 1024 * 1024))
+if [ ! -f "$GS/libgstva.so" ]; then
+	echo "addwebkit: no libgstva.so: the Native desktop would decode every video on the processor, even where Chromium decodes on the card (apt-get install gstreamer1.0-plugins-bad)" >&2; exit 1
+fi
+$SUDO mkdir -p "$R$VA"; $SUDO cp -L "$GS/libgstva.so" "$R$VA/libgstva.so"
+vab=$(stat -L -c %s "$GS/libgstva.so"); echo "$GS/libgstva.so" > "$LIST.va"
+while [ -s "$LIST.va" ]; do mv "$LIST.va" "$LIST.now"; while read -r f; do
+	for l in $(ldd "$f" 2>/dev/null | awk '/=>/{print $3}'); do
+		[ -e "$R$l" ] || [ -e "$R/usr$l" ] || [ -e "$R$ML/${l##*/}" ] || { $SUDO cp -L "$l" "$R$ML/"; n=$((n+1)); vab=$((vab + $(stat -L -c %s "$l")))
+			echo "addwebkit:   the va plug-in needs ${l##*/}"; echo "$R$ML/${l##*/}" >> "$LIST.va"; }
+	done; done < "$LIST.now"; rm -f "$LIST.now"; done
+miss=$(ldd "$GS/libgstva.so" | awk '/not found/{print $1}' | tr '\n' ' ')
+[ -z "$miss" ] || { echo "addwebkit: libgstva.so needs libraries the build machine lacks: $miss" >&2; exit 1; }
+[ $vab -le $VABUDGET ] || { echo "addwebkit: the va plug-in adds $((vab / 1024)) KB to the base layer: over its $((VABUDGET / 1048576)) MB budget (docs/plan-1.6.3.md Part 11)" >&2; exit 1; }
+echo "addwebkit: hardware video decoding for WebKit: the va plug-in (GStreamer $(pkg-config --modversion gstreamer-1.0 2>/dev/null || dpkg-query -W -f '${Version}' gstreamer1.0-plugins-bad 2>/dev/null)) in usr/lib/$MA/${VA##*/}, $((vab / 1024)) KB with the libraries it needed, of a $((VABUDGET / 1048576)) MB budget"
+rm -f "$LIST" "$LIST.more" "$LIST.va"
 echo "addwebkit: WebKitGTK $(pkg-config --modversion webkit2gtk-4.1 2>/dev/null) added, with $n libraries; $(( ($(du -sk "$R" | cut -f1) - B0) / 1024 )) MB"

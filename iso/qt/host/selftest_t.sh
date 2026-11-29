@@ -118,9 +118,12 @@ OUT=$(ST_LIBDIR=$G/lib ST_VKD=$G/icd sh $S); ok "24. no graphics card driver: th
 ln -s $G/drv/amdgpu $ST_SYS/class/drm/card0/device/driver
 OUT=$(ST_LIBDIR=$G/lib ST_VKD=$G/icd sh $S); ok "25. an AMD card (amdgpu) with neither: both named" "$(has 'FAIL gpu - card: amdgpu; no Vulkan driver for amdgpu (radeon_icd) no video decoder for amdgpu (radeonsi_drv_video.so)' && echo 1)" "$OUT"
 : > $G/icd/radeon_icd.json; : > $G/lib/dri/radeonsi_drv_video.so; echo gpu > $ST_RUN/display-mode
-OUT=$(ST_LIBDIR=$G/lib ST_VKD=$G/icd sh $S); ok "26. ...with both, the display on the card but not \"full\": Chromium decodes on the processor, said so" "$(has 'PASS gpu - card: amdgpu; has Vulkan video (Chromium decodes video on the processor' && echo 1)" "$OUT"
+OUT=$(ST_LIBDIR=$G/lib ST_VKD=$G/icd sh $S); ok "26. ...with both, the display on the card but not \"full\": Chromium and Native decode on the processor, said so" "$(has 'PASS gpu - card: amdgpu; has Vulkan video (Chromium and the Native desktop.s WebKit decode video on the processor' && echo 1)" "$OUT"
 echo AcceleratedVideoDecodeLinuxGL > $ST_RUN/vafeat
-OUT=$(ST_LIBDIR=$G/lib ST_VKD=$G/icd sh $S); ok "27. ...and with Chromium's decoding on (the session's vafeat): said so" "$(has 'PASS gpu - card: amdgpu; has Vulkan video (Chromium decodes video on it)' && echo 1)" "$OUT"
+OUT=$(ST_LIBDIR=$G/lib ST_VKD=$G/icd sh $S); ok "27. ...and with Chromium's decoding on (the session's vafeat) but no va plug-in: Native's on the processor, said so" "$(has 'PASS gpu - card: amdgpu; has Vulkan video (Chromium decodes video on it; the Native desktop.s WebKit on the processor: no va plug-in in this image)' && echo 1)" "$OUT"
+mkdir -p $G/vagst; : > $G/vagst/libgstva.so; echo $G/vagst > $ST_RUN/vagst
+OUT=$(ST_LIBDIR=$G/lib ST_VKD=$G/icd sh $S); ok "27b. ...with the session's vagst naming the plug-in's folder: both decode on the card, said so" "$(has 'PASS gpu - card: amdgpu; has Vulkan video (Chromium and the Native desktop.s WebKit decode video on it)' && echo 1)" "$OUT"
+rm -f $ST_RUN/vagst
 mkdir -p $ST_SYS/class/drm/card1/device; ln -s $G/drv/i915 $ST_SYS/class/drm/card1/device/driver
 OUT=$(ST_LIBDIR=$G/lib ST_VKD=$G/icd sh $S); ok "28. a second card (Intel, i915) without its drivers: the failure names that card" "$(has 'FAIL gpu - card: amdgpu i915; no Vulkan driver for i915 (intel_icd) no video decoder for i915 (iHD_drv_video.so)' && echo 1)" "$OUT"
 rm -rf $ST_SYS/class/drm $ST_RUN/vafeat; echo soft > $ST_RUN/display-mode

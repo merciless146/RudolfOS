@@ -1001,6 +1001,105 @@ sign-out), as a separate window (1.6.2 Part 29 frames it). Turning the setting o
   stores and a crash in between (on a fake profile) -- then the build on Chromium, the QEMU test and the owner's checklist.
   **Nothing of the mount is built, and nothing of the setting's behaviour is changed yet.**
 
+#### Status (2026-11-29, scheduled session): proof 2 done -- the mount, its removal at sign-out, and a real Chromium writing into it
+- **Built (step 1 of the owner's three; branch `oracle-inpage-mount`):** `iso/sys/rudolfd-webmount.inc` and one narrow request,
+  `POST oracle/inpage?acct=ID` (`GET` says `{"mounted","sealed","why"}`), done as root by the drives helper (`drives web-mount ACCT`,
+  then drives-home's `owm_mount`, rudolfd's own code as for the home folders). It mounts the account's encrypted Oracle folder's
+  `inpage` (`/persist/oracle/ID/inpage`, the home folder's key, checked to carry the same key as the home folder) over that
+  account's websites' folder in the desktop's browser, `/home/rudolf/.rudolf-browser/Default/Storage/ext/<the shell's key>/<bucket>`.
+  Refused unless ID is the account signed in now (its own session, stricter than `acct_mine`: nobody signed in is refused too),
+  never Guest, only with the setting on and the folder open. Every folder on the way is opened by descriptor one name at a time
+  (`openat2`: no link, no other mount crossed, each the browser user's), and the mount is made onto that descriptor (`open_tree`,
+  `move_mount`), nosuid, nodev, noexec. The shell's key is found, not guessed: the one 45-character `i...=` path under
+  `Storage/ext` with a `def` folder (its `/` characters are folders), and with none or two nothing is mounted. (Its formula is not
+  sha256 of the shell's origin, its bundle id or its app id in any form tried; finding it is enough, since where in the profile
+  the mount lands cannot widen what is readable: the browser already reads the signed-in account's folder, and no other account's
+  is ever mounted.) A second account's sign-in while another's mount is still there takes that one away first: never both.
+- **Measured (a real Chromium, 153.0.8010.12): Chromium never lets go of a partition's files while it runs.** A minute after the
+  last frame of a partition was gone, 17 of its files were still open (Cookies, Trust Tokens, Shared Dictionary, Local Storage
+  and Session Storage's LevelDB, the caches). So proof 2 answers the plan's second question this way:
+  - **At the mount:** a clear folder Chromium already holds (a POSIX lock on any of its files: SQLite's, LevelDB's) is refused
+    -- the account's websites would be split between two places -- and the reason is kept for the page and System health.
+    This happens only when the setting was off earlier in the same start of the browser.
+  - **At sign-out** (rudolfd's `home_lock`, before the key is taken out, on every path that signs out): an empty, read-only
+    seal is put *beneath* the mount (`MOVE_MOUNT_BENEATH`) and the mount is then taken away, so there is no moment in which a file
+    Chromium makes there by name lands in the clear profile. With any file still held, **the desktop's browser is started again**
+    (`shell-switch`, the Chromium desktop only; said in System health): that lets go of them all, and the second key removal
+    `home_lock` already does then wipes the key. The seal stays until the account's next sign-in: the mount replaces it (beneath
+    it, then the seal is taken away), or, with the setting off by then, the sign-in takes it away so the partition is the clear
+    profile's again.
+  - **A crash or power loss** in between: the mounts are in memory and gone; on the drive the account's websites were only ever
+    written into its encrypted folder (the clear folder under the mount is never written while it is mounted, and the seal is
+    read-only), and the next sign-in mounts again before the first tab.
+- **Tests:** `iso/qt/host/webmount163_t.sh` (a made-up profile laid out as Chromium lays it out, a real ext4 drive with the encrypt
+  feature, a private mount namespace; rudolfd's own sign-in and sign-out): **38/38**, and **41/41** with `WM_VIA=helper` (through
+  the drives helper and drives-home) -- the setting off, another account, Guest and nobody signed in refused; the mount over
+  exactly the account's folder, nosuid/nodev/noexec, its folder the browser user's inside the encrypted folder; what is written
+  lands encrypted; sign-out takes it away and seals it, nothing of it under the seal or on the drive, also to root; a file held
+  at sign-out starts the browser again and the key is wiped once it is let go; signed in again the websites are back; the
+  setting off unseals; a clear folder in use is refused with why; a second account's sign-in takes the first one's away; links
+  at the profile, `Storage/ext`, the key's folders and the account's folder, another mount on the way, something already mounted
+  there, two shells' storages, a folder not the browser user's and no shell storage yet are all refused; a record folder the
+  browser's user made is not trusted (nothing mounted), and a link put where the restart's file goes is not followed by root. Both run in
+  `oracle-encrypted-check.yml`'s host job. **`iso/qt/native/oraencmount63_t.sh`** (the job "mount": as root in a private mount
+  namespace) runs `oraencpart63_t.js` with the mount: Chromium running, the account signs in and is mounted before its first
+  tab, then every check of proof 1 holds **and** all of the account's sites' files are in its encrypted folder (none of the
+  other account's); at sign-out the mount is gone and sealed, Chromium still holds files (so it is told to start again),
+  nothing of the sites is in the profile, and once Chromium has closed the key is wiped (the names unreadable, no marker on the
+  drive); signed in again, the site is still signed in. **PASS** here (Playwright's Chromium 153.0.8010.12).
+- **Not changed yet:** the page does not ask for the mount, so with the setting on Oracle still opens in its own window (step 3).
+  Nothing of Native or Lite changes: their Oracle is a Chromium of its own whose profile is the encrypted folder already.
+- **For the owner to decide:** the browser started again at sign-out (a few seconds before the sign-in screen is back) is what
+  keeps the promise "locked at sign-out"; the other choice is to leave the files Chromium holds readable to it until its next
+  start, as Standard's own window does for the seconds it takes to close. Built as the first; one line to change.
+- **Next:** step 2 (the passwords: where Oracle's own manager keeps them with the setting on), then step 3 (the page asks for
+  the mount before an account's first tab and keeps the tabs in the page when it succeeded; the window, and System health's
+  why, when it did not).
+
+#### Status (2026-11-29, scheduled session): step 2 (proof 3) done -- the passwords are already only in the account's encrypted folder
+- **Where they are:** Oracle's own password manager (Part 7, step 1: rudolfd's `oracle/pw/*`, `rudolf-portal --webpw`) keeps them
+  in the account's **login keyring**, which `/usr/lib/rudolf/keyring` keeps in the account's home folder
+  (`~/.local/share/keyrings`). That home folder is `/persist/accounts/ID`, encrypted with the **same key** as
+  `/persist/oracle/ID`, and bound as the home of the account's own Linux user (0700). So, with the setting on or off, the
+  passwords live only in the account's encrypted folder, are locked at sign-out, and nothing of them reaches the desktop's
+  browser, its profile or the in-page mount of step 1. Chromium's own password manager saves nothing from Oracle's tabs: it
+  never sees a Controlled Frame (#684, and proof 1 found no partition with a `Login Data` of its own).
+- **Nothing is moved, and on purpose:** putting them in `/persist/oracle/ID` would make them readable to the desktop's browser user
+  while the account is signed in. Where they are now, only the account's own Linux user can read them.
+- **Found, for the record:** the keyring has no password of its own (gnome-keyring's text format, as the keyring script says),
+  so what keeps it is the home folder's encryption and its user's permissions alone: unreadable to anyone, root included, once
+  signed out. The test confirms it.
+- **Test:** `iso/qt/host/webpwenc163_t.sh` (`keyring-check.yml`; the real gnome-keyring-daemon, dbus and rudolf-portal, as the
+  account's user, on an ext4 drive with the encrypt feature, rudolfd's own sign-in and sign-out, step 1's mount in place):
+  **10/10**. A password kept with the setting on is in the keyring in the encrypted home (0700) and nowhere else on the drive
+  (not in the Oracle folder, not in its mount, not in the browser's profile); with the setting off, the same place; signed out
+  (the keyring stopped with the account's programs, then the key taken out) no password is readable anywhere, also to root;
+  signed in again, it is there again.
+- **Next:** step 3, the page's half.
+
+#### Status (2026-11-29, scheduled session): step 3 built -- the setting on keeps Oracle's tabs in the page on Standard
+- **Built (`desktop/oraenc60.js`):** on Standard with the shell (Oracle's real tabs), an account with the setting on asks rudolfd for
+  the mount (`POST oracle/inpage`, step 1) right after signing in. **When it worked,** every Oracle window opens in the page,
+  as with the setting off: no window of its own, the same tabs, with the websites in the account's encrypted folder. **When it
+  did not** (the reason is rudolfd's, also in System health), Oracle opens in its own window (orawin), as in 1.6.1-1.6.2, and
+  Settings › Oracle says why. While the mount is being asked, an Oracle window waits for the answer (it opens a moment later),
+  so no tab of the account ever opens before its folder is in place. Turning the setting on later in a session asks then;
+  rudolfd refuses if the account's websites were already opened in the clear this start, and Oracle uses its own window until the
+  next sign-in. Signing out forgets the answer; rudolfd takes the mount away at `home/lock`. Without the shell (the desktop page
+  alone) nothing is asked and the window is used, as before. Settings' text: "Oracle's tabs stay in the desktop; signing out takes
+  a few seconds longer while the desktop lets go of your websites."
+- **Native and Lite are unchanged,** and the native rule holds: Native's Oracle is already Rudolf's Chromium of its own whose
+  profile is the encrypted folder, drawn as Oracle's windows like the page's, and Lite's tabs already use the encrypted folder
+  (rudolf-webkit's `webdir`).
+- **Tests:** `oraacct60_t.js` **42/42** (cases 35-41 new): the window waits for the mount and its first tab comes after it;
+  mounted, Oracle opens in the page with nothing of orawin; not mounted, orawin as before and Settings says why; sign-out forgets;
+  no shell, nothing asked; rudolfd's checks in its source. `winapi.h` regenerated (the page now asks `oracle/inpage`).
+- **Left: the owner's checklist on the Vivobook** (Chromium mode, the setting on): two accounts in turn, each sees only its own
+  signed-in sites in the page's tabs; sign out (the browser starts again once) and the data is unreadable (`ls /persist/oracle/ID`
+  as root shows scrambled names, a cookie's value is in no file of `/home/rudolf/.rudolf-browser`); sign in again, still signed
+  in. Then the QEMU test the plan names (sign in, a site's cookie kept, sign out, the drive read from outside) can be added to
+  the release checks.
+
 **The way to have both** (to be proven first): while the account is signed in, rudolfd mounts the account's encrypted Oracle
 folder over that account's partition's storage folder inside the desktop's Chromium profile (bind mount, as Documents are
 mounted over /home/rudolf for Linux apps); at sign-out the partition's tabs are closed, Chromium is made to let go of the
@@ -2036,8 +2135,51 @@ then: "Add it as 1.6.3's next step and begin the necessary work to implement it.
      display, Chromium draws with SwiftShader, and VA-API's decoded frames cannot reach SwiftShader. So hardware decoding is
      used only on "full". Making "full" the default where the card and its drivers are sound is the owner's call. The
      Vivobook's watts and processor load on each setting (a 1080p video for 5 minutes) are what to decide it by.
-   - **Native's WebKit** decodes through GStreamer. Its `va` plug-in (`gstreamer1.0-plugins-bad`'s `libgstva.so`) is not in
-     the image yet. It is a step of its own, measured the same way.
+   - **Native's and Lite's WebKit** (**built**, 2026-11-29; the measurements are the hardware session's) decode through
+     GStreamer, now on the card by the same rule as Chromium.
+     - **What WebKitGTK 2.52 asks for** (read in its source, `GStreamerCommon.cpp`, `GStreamerRegistryScanner.cpp`,
+       `GLVideoSinkGStreamer.cpp`, and in the library Ubuntu ships, 2.52.6): playbin3 with decodebin3, which takes the
+       highest-ranked decoder for each stream. It names no decoder itself. It removes only the old `vaapi` plug-in
+       (gstreamer-vaapi), unless `WEBKIT_GST_ENABLE_LEGACY_VAAPI` is set. Its GL video sink takes `memory:DMABuf` frames as
+       they are when a GBM render device is there, so the card's frames reach the screen with no copy; its fallback sink
+       takes plain frames, which the decoder then copies out.
+     - **What the `va` plug-in is** (GStreamer 1.24.2, `gstreamer1.0-plugins-bad`'s `libgstva.so`, read in its
+       `sys/va/plugin.c`): stateless VA-API decoders, `vah264dec`, `vah265dec`, `vavp8dec`, `vavp9dec`, `vaav1dec` and
+       `vampeg2dec`, registered at rank PRIMARY+1, above FFmpeg's `avdec_*` (PRIMARY), so decodebin3 takes them first. It
+       registers them per VA-API device it can open on a render node (`/dev/dri/renderD*`, found through libgudev, opened
+       through libva-drm), and only for Mesa's and Intel's drivers unless `GST_VA_ALL_DRIVERS` is set. libva looks for
+       drivers in `/usr/lib/MA/dri`, where addgpu.sh puts them. Its encoders, its post-processor and its JPEG decoder are
+       registered at rank NONE, so nothing picks them by itself (WebKit's own video encoder may name the H.264 and AV1 ones
+       for the Recorder: a check for the owner).
+     - **In the image:** `systools/addwebkit.sh` copies the plug-in to a folder of its own, `usr/lib/MA/gstreamer-1.0-va`,
+       not GStreamer's plug-in folder, with the libraries it needs that the layer lacks (`libgstva-1.0`, `libgstcodecs`).
+       **Measured: 744 KB** (into an empty tree after WebKit's own libraries; libva, libva-drm and libgudev were already
+       there). The budget is **2 MB**, and the build fails, named, above it, or when the plug-in or one of its libraries is
+       missing. `layercheck.sh` asks the release's packed layer for the plug-in in that folder, and refuses it in
+       GStreamer's own folder.
+     - **Turned on:** `display_up` sets `VAGST` to that folder only when it has set Chromium's `VAFEAT` (the card drawing,
+       Settings' "full", a VA-API driver in the image) and the plug-in is there, and writes it to `/run/rudolf/vagst`. The
+       Native and Lite desktops start with `GST_PLUGIN_PATH` set to it; on every other setting GStreamer never sees the
+       plug-in and decodes in software (FFmpeg's decoders, as before). When Xorg stops, it goes with `VAFEAT`, and the
+       desktop starts again without it. **Why the path and not ranks:** with `GST_PLUGIN_FEATURE_RANK` every WebKit would
+       still load the plug-in on every setting, and its start-up opens the card's VA-API driver (42 MB) in the plug-in
+       scanner; and the decoders are named per card (`vah264dec` on the first, `varenderD129h264dec` on a second), so a
+       list of names misses some. Kept out of the path, it is not read at all. GStreamer drops a plug-in from its
+       registry when its folder leaves the path (checked: the next start without the folder has no `va`).
+     - **Checks:** `iso/qt/host/vagst163_t.sh` runs GStreamer inside the layer's tree (a chroot, in `webkit-check.yml`, on
+       an empty tree and on the latest release's base layer): no `va` without the folder, the plug-in loaded from it with
+       it, gone again without it, every library it needs in the tree, and libva's driver folder the one addgpu.sh fills
+       (7/7 here). The runner has no graphics card, so the plug-in loads with no decoders there. `gpudec163_t.sh` 9-16 checks
+       the session's rule (16/16), `selftest_t.sh` 26-27b the self-test's words (37/37), `layercheck163_t.sh` 19-20 (20/20).
+     - **The self-test's `gpu` line** says "Chromium and the Native desktop's WebKit decode video on it", or that Chromium
+       does and Native's WebKit does not (no plug-in in the image), or that both decode on the processor.
+     - **For the owner (the hardware session):** on the Vivobook's Radeon 610M, on "full", a 1080p video (YouTube, VP9 or
+       AV1, and an H.264 MP4) on Native for 5 minutes: the processor's load and the battery's watts, with the plug-in (as
+       built) and without it (Settings' "games"), compared with Chromium's on the same video; that the picture is right
+       (no green frames, no tearing) and seeking works; System health › Self-test's `gpu` line; and a Camera video
+       recorded on "full" (the Recorder may then use the card's encoder).
+     - **If the card's decoder misbehaves on a computer:** Settings' "games" turns it off for both engines; nothing else
+       changes.
 3. **The self-test says what the computer has** (**built**). A `gpu` line in `usr/lib/rudolf/selftest`: the card, its
    kernel driver, whether a Vulkan driver answers for it (`vulkaninfo`'s summary, or the loader's own), and whether VA-API
    has a driver for it.
@@ -2100,6 +2242,100 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
        owner's check on the Asus desktop with Windows still starting afterwards.
    - **Not in this item:** resizing anything, a BIOS/MBR drive, repairing a system that does not start, and another
      system's files from Rudolf OS.
+   - **Step 1, the reader (built, 2026-11-29):** `rudolf-gpt` (iso/sys/rudolf-gpt.c, read only, nothing mounted): `list DISK
+     [MIN_MIB]` (the partitions by kind, the free areas from a whole MiB), `esp DISK N` (an EFI system partition's free
+     clusters and the folders in its `\EFI\`) and `fat FILE` (a FAT image's files: the release's `efi/efiboot.img`). The GPT
+     is believed only when both headers and both copies of the entries check and agree; a damaged table, a FAT that does not
+     add up, or a loop in a folder's clusters is said (`bad WHY`) and offers nothing. `iso/qt/host/gpt163_t.sh` (18 cases,
+     about 3 s: made-up drives, and tables and file systems made by sgdisk, mkfs.vfat and mtools; strace shows every file
+     opened read-only), workflow `gpt-check.yml`. Found first on branch `gpt-reader-found` (no session that wrote it could be
+     reached), reviewed and reworked here: the backup table was not checked, a header's first usable sector was not bounded,
+     and its test summed a 256 GB image.
+   - **Step 2, the plan as a dry run (built, 2026-11-29):** `install.sh beside --dry-run DISK` (`beside.sh`; `install.sh beside`
+     goes there before anything of the whole-disk install runs, and without `--dry-run` it refuses: not built). From
+     rudolf-gpt alone (nothing mounted): every partition by kind, left as it is; the largest free area of 16 GB or more;
+     the one EFI system partition, its free room and folders; this Rudolf OS's start-up files measured from its own
+     `efiboot.img` (shim, MokManager, the menu, `rudolf.efi`, `recovery.efi`, the certificate, the menu's files, in the target's
+     clusters, plus the largest file once more, as an update writes each new file beside the old one: about 39 MiB with
+     today's two 13 MB kernels); then what would be written (partition N, RUDOLFDATA, in the free area; the one new entry in
+     both copies of the table; `\EFI\rudolf\`; a firmware entry "Rudolf OS" first) and what never is. Refusals, each in plain
+     words with its own exit code (20-31): not UEFI, MBR, empty, damaged, hybrid MBR, no or two EFI system partitions, no
+     room (BitLocker named), the EFI system partition unreadable or too small, Rudolf OS already there (RUDOLFDATA or
+     `\EFI\rudolf\`), the drive it runs from, a start-up image lacking a file. `iso/qt/host/beside163_t.sh` (19 cases:
+     Windows' layout, a Linux made by sgdisk with Ubuntu's and another systemd-boot's folders, every refusal; checksums and
+     strace show nothing opened for writing and no writing tool started; the start-up image made by `mkimage.py fat` from
+     the real menu files; also passed under busybox's shell and tools), in `gpt-check.yml`. A Windows 100 MB EFI system
+     partition usually has 60-70 MB free, so today's files fit with an update's room; a fuller one is refused.
+   - **Step 3, where Rudolf OS's menu keeps its configuration on a shared drive (a design: the owner's choice, nothing built).**
+     - **What is so today** (read in the repository, 2026-11-29). The firmware starts shim; Ubuntu's shim (15.8, pinned in
+       `iso/boot/sb/parts.txt`) starts `grubx64.efi` from **its own folder**, which is Rudolf OS's systemd-boot signed with
+       the Rudolf key (`mkefi.sh`). systemd-boot 255 (the pinned one) reads its settings only from the root of the partition
+       it was started from: `\loader\loader.conf`, `\loader\entries\*.conf` (and `\EFI\Linux\*.efi`). No setting moves them.
+       The stick, the whole-disk install (partition 2) and every update (`bootfiles.sh` writes NAME.new beside each file,
+       then renames it) use one layout, `efi/efiboot.img` (about 27 MiB: shim, MokManager, the menu, `\EFI\rudolf\rudolf.efi`
+       and `recovery.efi`, the certificate, `\loader\`). Rudolf OS's `loader.conf` has `auto-entries yes`, so on a partition
+       that holds `\EFI\Microsoft\Boot\bootmgfw.efi` its menu offers Windows by itself.
+     - **The problem.** In an EFI system partition shared with another system, `\loader\` is not Rudolf OS's: another Linux's
+       systemd-boot (Arch, Fedora's sd-boot, Pop!_OS, `bootctl install`, kernel-install's `<machine-id>-*.conf`) keeps its
+       own `loader.conf` and entries there, and both menus would read the same files: one `default`, one `timeout`, each
+       menu listing the other's kernels, and either system's updates rewriting what the other reads. Writing there is writing
+       in another system's folder, which item 3 never does.
+     - **Option A: share `\loader\`** (Rudolf OS's entries as `rudolf-*.conf`, its `loader.conf` only when none is there).
+       Rejected: it writes in a folder another system owns, and the two menus still mix.
+     - **Option B: a small EFI system partition of Rudolf OS's own, inside the free area** (256 MiB from the area's start,
+       then RUDOLFDATA in the rest; GPT type EFI system partition, label RUDOLFBOOT). The release's start-up image goes into
+       it unchanged, so `\loader\` is at the root of a partition that is Rudolf OS's alone, exactly as on the stick and the
+       whole-disk install, and `bootfiles.sh`, `espcheck`, Recovery and updates keep working with only the partition's number
+       found differently. The firmware entry "Rudolf OS" names that partition (`HD(N,GPT,<its GUID>,...)/\EFI\BOOT\BOOTX64.EFI`,
+       as the whole-disk install's names partition 2 today).
+       - For: **not one byte of the other system's EFI system partition is written** (a test can checksum it whole before and
+         after); no shared folder, no "too small" refusal (Windows' 100 MB one is often nearly full); removing Rudolf OS is
+         deleting its two partitions and its entry; the stick's and the whole-disk install's start-up are not changed at all.
+       - Against: two EFI system partitions on one drive. The UEFI specification allows it, and Windows writes only to the one
+         it started from, but Microsoft's own setups make one per drive, so a Windows feature update and the firmware's
+         fallback (`\EFI\BOOT\BOOTX64.EFI` when every entry is lost: it is expected to find Windows' partition first) are
+         what the QEMU and Asus checks must watch. Rudolf OS's menu no longer finds Windows by itself (systemd-boot looks only
+         on its own partition): the choice of another system is item 1's Restart into (Settings, the Power dialog) and the
+         firmware's own boot menu (ASUS F8), and later, if wanted, a menu entry per system made by a small Rudolf-signed
+         program that sets `BootNext` and restarts (not built; it would take nothing of the other system's).
+       - The dry run (step 2) would then plan two partitions and read the shared EFI system partition only to list its
+         folders; the two-EFI-partitions refusal stays for drives that had two before.
+     - **Option C: Rudolf OS's own systemd-boot reads its settings from beside itself** (`\EFI\rudolf\loader\` when it was
+       started from `\EFI\rudolf\`, `\loader\` when from `\EFI\BOOT\`, so one binary serves the stick, the whole-disk install
+       and the shared partition, never falling back to the other's `\loader\`). One new partition (RUDOLFDATA), the files in
+       `\EFI\rudolf\` of the shared EFI system partition, and Windows found by the menu itself.
+       - Against: systemd-boot built from source with a patch of Rudolf OS's own instead of Ubuntu's pinned package, kept in
+         step with every systemd release and signed with the Rudolf key (a security-critical program the project then
+         maintains); the files need the shared partition's room (about 39 MiB with an update's, refused when there is not);
+         and writing in another system's EFI system partition at all, even in a folder of its own.
+     - **Option D: no menu on a shared drive** (the firmware entry starts shim with `rudolf.efi` as its second stage, and a
+       second entry "Rudolf OS Recovery" for `recovery.efi`). Rejected: it loses the menu's Recovery, Check and Start from
+       memory entries and the timed choice, and two firmware entries are two to keep right.
+     - **Not used:** the XBOOTLDR partition (systemd-boot still reads `loader.conf` only from the EFI system partition, and the
+       Boot Loader Specification makes XBOOTLDR shared by every system on the drive, the same problem as A) and `\EFI\Linux\`
+       (shared the same way).
+     - **Recommendation: option B.** It is the only one in which no step can write to another system's start-up files: the
+       promise of this item is checkable byte for byte, and nothing of the stick's or the whole-disk install's start-up
+       changes. C is the fallback if the owner wants a single new partition, at the price of maintaining a patched
+       systemd-boot. **The owner decides** (B, C, or another) before the writing step is built.
+   - **What the writing step needs** (after the owner's choice; Claude's, as it is Secure Boot and start-up):
+     - the plan re-read at write time and compared with the dry run's (the table's both CRC32s, the free area, the EFI system
+       partition's folders): anything different stops it, nothing written;
+     - a GPT writer that adds one entry (two with B) to both copies and changes nothing else (a test compares every other
+       byte of the table, and of every other partition, before and after), then RUDOLFDATA as the installed system's slots
+       (the boot-files-only layout of 1.5.3 and 1.6.0 Part 16) and the start-up files (B: the image into Rudolf OS's own
+       partition; C: `\EFI\rudolf\` file by file, each checked, as `bootfiles.sh` does);
+     - the firmware entry through rudolfd's `boot_entry` (`HD(N,GPT,...)` for a GPT drive), kept first by item 2;
+     - "Remove Rudolf OS from this drive" (its partitions, its entry; the space left unallocated);
+     - Settings' page on both engines, through a narrow rudolfd request (then `confinepure.py` and `winapi.py --update`);
+     - **a QEMU check with two systems on one drive:** OVMF with Secure Boot on and Microsoft's keys (`OVMF_VARS_4M.ms.fd`,
+       in sb-parts), a drive laid out as Windows lays one out with a stand-in `bootmgfw.efi` that prints a mark (no Windows
+       files), or a Linux with its own systemd-boot: install beside, then every other partition's checksum unchanged (with B,
+       the shared EFI system partition's too), Rudolf OS starts, updates, rolls back and starts Recovery, the other system
+       still starts from the firmware's entry, and removal leaves the drive as before;
+     - **the owner's check on the Asus desktop**: back up and note the BitLocker key; Shrink Volume; the dry run; the install;
+       Rudolf OS and **Windows still starting** (from the menu or Restart into, and from F8); a Windows update, then Rudolf OS's
+       next start; removal and Extend Volume back.
 4. **Secure Boot stays on for every system,** Rudolf OS through Microsoft-signed shim, as now. Rudolf OS never touches the
    firmware's own keys, so Windows keeps Secure Boot (which some games' anti-cheat requires) and so does any other system.
 
@@ -2137,8 +2373,9 @@ What a 1.6.3 beta built from `main` today does not have, so that its limits are 
 - **Part 10:** items 2 to 8 moved to 1.6.4 (item 1, the ZIP that was never on the disk included, is done).
 - **Part 11:** Chromium decodes on the card only with Settings' "full" (the default "games" keeps SwiftShader, which VA-API
   cannot draw into: the owner's decision, measured on the Vivobook first), and Native's WebKit has no VA-API plug-in yet.
-- **Part 12:** item 3 (installing beside another system on the same drive) is not built; item 1 (Restart into any other
-  system, on any drive) is.
+- **Part 12:** item 3 (installing beside another system on the same drive) installs nothing yet: its read-only drive reader
+  and its plan as a dry run (`install.sh beside --dry-run`) are in, and the writing step waits for the owner's choice of where
+  the menu keeps its settings (step 3). Item 1 (Restart into any other system, on any drive) is built.
 - **Security, low and known:** the security keys' list shows another account's key names, on purpose, because an administrator's reset reads
   it. Accounts without a disk folder, and the live system's accounts, have no session for the account check yet (1.6.4,
   Part 1).

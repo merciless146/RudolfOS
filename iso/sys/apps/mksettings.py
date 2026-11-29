@@ -175,7 +175,7 @@ while True:
 if len(sigs) < 3: die('the antivirus signatures could not be read (%d)' % len(sigs))
 av = base[base.find('function avScan('):]
 dm = re.search(r"if\(/(\\\.\(TXT[^/]*)/\.test\(nm\)\)hits\.push\('Trojan\.DoubleExtension'\)", av)
-br = rd('bring62.js'); em = re.search(r"if\(/(\^\(MZ\|\\x7fELF\))/\.test\(parts\[0\]\)\)hits\.push\('Win\.Executable\.Header'\)", br)
+br = rd('bring62.js'); em = re.search(r"if\(/(\^\(MZ\|\\x7fELF\))/\.test\(parts\[0\]\)\)hits\.push\((?:'Win\.Executable\.Header'|avExecName\(parts\[0\]\))\)", br)   # (1.6.3, #806: named by avExecName)
 ei = re.search(r"if\(/(EICAR-STANDARD-ANTIVIRUS-TEST-FILE)/\.test\(s\)\)hits\.push\('EICAR-Test-File'\)", br)
 pt = re.search(r"DL_AVPART=(\d+)\*(\d+)", rd('dl27.js'))
 if not (dm and em and ei and pt): die("Bring in files' antivirus check (bring62.js brScan, avScan's double extension, dl27.js DL_AVPART) has changed: read it anew")
