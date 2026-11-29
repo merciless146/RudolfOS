@@ -55,6 +55,9 @@ start
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused -- RUDOLF_NATIVE_STATE's signfields NAME|LENGTH|FOCUS -- typed into only once it is)
+pwfield() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 hit() { grep "^hit $1 $2 " $D/state | head -1 | awk '{print $4+int($6/2), $5+int($7/2)}'; }
 # a page's answer (RUDOLF_NATIVE_TEST_EVAL: "KEY JS" in, "KEY RESULT" out)
 ev() { n0=$(cat $D/ev.out 2>/dev/null | wc -l); printf '%s %s\n' "$1" "$2" > $D/ev; w8 "[ \$(cat $D/ev.out 2>/dev/null | wc -l) -gt $n0 ]" 40; tail -n +$((n0+1)) $D/ev.out | head -1 | cut -d' ' -f2-; }
@@ -66,7 +69,7 @@ TL=$T/toasts; : > $TL; watch_toasts() { while :; do grep '^toast ' $D/state 2>/d
 watch_toasts & WP=$!; trap 'kill $WP $NP $RDP $XV 2>/dev/null; [ -n "$PA" ] && pactl exit 2>/dev/null; pkill -f "$T/" 2>/dev/null; rm -rf $T' EXIT
 pops() { awk -v p="$1" 'index($0,p){t=$1; if(!l||t-l>20)n++; l=t} END{print n+0}' $TL; }
 w8 '[ "$(st signin)" = 1 ]' 120
-rec login; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+rec login; waitpw; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 w8 '[ "$(st user)" = Ann ] && [ "$(st signin)" = 0 ]' 120
 ok "0. signed in" "$([ "$(st user)" = Ann ] && echo 1)" "$(head -5 $D/state)"
 ok "2a. the shell's own sounds as the page's: the start-up chime at the sign-in screen, the sign-in sound" "$(st sounds | grep -q 'startup:1 login:1 ' && echo 1)" "$(st sounds)"

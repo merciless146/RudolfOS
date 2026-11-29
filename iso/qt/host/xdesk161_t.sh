@@ -29,6 +29,9 @@ exec 7<>$T/ev
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused -- RUDOLF_NATIVE_STATE's signfields NAME|LENGTH|FOCUS -- typed into only once it is)
+pwfield() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 click() { xdotool mousemove $1 $2 click 1; }
 ev() { : > $T/ev.out; printf '%s %s\n' "$1" "$2" >&7; w8 "grep -q '^$1 ' $T/ev.out 2>/dev/null" ${3:-40}; grep "^$1 " $T/ev.out | tail -1 | cut -d' ' -f2-; : > $T/ev.out; }
 di() { grep "^dicon .*|$1$" $D/state | head -1; }
@@ -53,7 +56,7 @@ drag() { xdotool mousemove $1 $2; timeout 0.3 tail -f /dev/null; xdotool mousedo
 	xdotool mousemove $((x1 + 1)) $((y1 + 1)); timeout 0.3 tail -f /dev/null; xdotool mouseup 1; timeout 0.2 tail -f /dev/null; [ "$5" = ctrl ] && xdotool keyup ctrl; }
 dn() { st deskxfer | cut -d' ' -f2; }
 # ---- signed in; an Explorer window at the screen's right, showing Downloads
-w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+waitpw; w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 w8 '[ "$(st user)" = Ann ] && [ -n "$(di Trash)" ]' 200; timeout 2 tail -f /dev/null
 # (the desktop folder and the Trash where the window leaves them uncovered: the shell's own places, as if moved there)
 printf '%s' '{"file:BOX":[13,6],"Trash":[14,7]}' > $D/cells.json

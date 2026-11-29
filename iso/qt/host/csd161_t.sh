@@ -39,6 +39,9 @@ printf '# test\ncsdapp\tcut\t30\n' > $T/titlebars
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused -- RUDOLF_NATIVE_STATE's signfields NAME|LENGTH|FOCUS -- typed into only once it is)
+pwfield() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 shot() { import -window root $T/s.png 2>/dev/null; }
 px() { convert $T/s.png -format "%[fx:int(255*p{$1,$2}.r)] %[fx:int(255*p{$1,$2}.g)] %[fx:int(255*p{$1,$2}.b)]" info:; }
 close() { echo "$1|$2" | awk -F'|' -v t=${3:-8} '{split($1,x," ");split($2,y," ");for(i=1;i<=3;i++){d=x[i]-y[i];if(d<0)d=-d;if(d>t)exit 1}}'; }
@@ -58,7 +61,7 @@ lpw() { : > $T/lpw; i=0; while [ $i -lt 120 ]; do { grep "^lp " $D/state; grep "
 # a drag with the pointer from X Y by DX DY, in five steps (the app asks _NET_WM_MOVERESIZE on the press, direction DIR)
 pdrag() { echo $5 > $T/dir; xdotool mousemove $1 $2 mousedown 1; timeout 0.3 tail -f /dev/null; k=1; while [ $k -le 5 ]; do xdotool mousemove $(($1+$3*k/5)) $(($2+$4*k/5)); timeout 0.08 tail -f /dev/null; k=$((k+1)); done; xdotool mouseup 1; timeout 0.4 tail -f /dev/null; }
 # ---- signed in
-w8 '[ "$(st signin)" = 1 ]' 120; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+waitpw; w8 '[ "$(st signin)" = 1 ]' 120; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 w8 '[ "$(st user)" = Ann ] && [ "$(st signin)" = 0 ]' 120; w8 'grep -q "^hit pin calc" $D/state'; timeout 1 tail -f /dev/null
 SUP=$($XC supported | tr '\n' ' ')
 ok "1. _NET_SUPPORTED says what such apps need: _NET_WM_MOVERESIZE, MAXIMIZED_VERT and _HORZ, _NET_FRAME_EXTENTS (and its request), _GTK_FRAME_EXTENTS, _GTK_SHOW_WINDOW_MENU" "$(for a in _NET_WM_MOVERESIZE _NET_WM_STATE_MAXIMIZED_VERT _NET_WM_STATE_MAXIMIZED_HORZ _NET_FRAME_EXTENTS _NET_REQUEST_FRAME_EXTENTS _GTK_FRAME_EXTENTS _GTK_SHOW_WINDOW_MENU _NET_WM_STATE_FULLSCREEN _NET_WM_STATE_HIDDEN; do echo " $SUP" | grep -q " $a " || echo no; done | grep -q no || echo 1)" "$SUP"

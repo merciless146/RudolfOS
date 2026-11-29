@@ -26,10 +26,13 @@ w8 'curl -s http://127.0.0.1:8080/api/ping >/dev/null 2>&1' 40
 mkdir -p $T/h; (cd $T/h && HOME=$T/h RUDOLF_NATIVE_STATE=$T/state exec $T/rudolf-native --rudolf-kiosk --size=1280x800 --draw=soft > $T/native.log 2>&1) & NP=$!
 N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 600)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $T/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused -- RUDOLF_NATIVE_STATE's signfields NAME|LENGTH|FOCUS -- typed into only once it is)
+pwfield() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 w8 '[ "$(st signin)" = 1 ]' 120; ok "1. rudolf-native got rudolfd's token and shows the sign-in screen" "$([ "$(st signin)" = 1 ] && echo 1)" "$(tail -5 $T/native.log)"
 w8 '[ -e /run/rudolf/heartbeat ]' 60; ok "2. ...and its heartbeat reached rudolfd (the session's trial ends)" "$([ -e /run/rudolf/heartbeat ] && echo 1)"
 # (the last account used, Bob, is filled in: Ann typed over it)
-xdotool key shift+Tab ctrl+a; xdotool type --delay 20 Ann; xdotool key Tab; LC_ALL=C.UTF-8 xdotool type --delay 30 "$PW"; xdotool key Return
+xdotool key shift+Tab ctrl+a; xdotool type --delay 20 Ann; xdotool key Tab; waitpw; LC_ALL=C.UTF-8 xdotool type --delay 30 "$PW"; xdotool key Return
 w8 '[ "$(st user)" = Ann ]' 120; ok "3. signed in with Ann's password, checked by rudolfd (PBKDF2 in C)" "$([ "$(st user)" = Ann ] && [ -s /run/rudolf/native-session ] && echo 1)" "$(head -6 $T/state; st signmsg)"
 ok "4. ...the taskbar has her pins and her settings (desktop/settings)" "$(grep '^hit pin' $T/state | awk '{printf "%s ", $3}' | grep -q '^notepad calc $' && [ "$(st bar | cut -d' ' -f3)" = 0 ] && echo 1)" "$(grep '^hit pin\|^bar' $T/state)"
 P=$(grep '^hit pin calc ' $T/state | awk '{print $4+int($6/2), $5+int($7/2)}'); xdotool mousemove $P click 1

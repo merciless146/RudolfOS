@@ -32,6 +32,9 @@ exec 7<>$T/ev
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused -- RUDOLF_NATIVE_STATE's signfields NAME|LENGTH|FOCUS -- typed into only once it is)
+pwfield() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 click() { xdotool mousemove $1 $2 click 1; }
 hit() { grep "^hit $1 $2 " $D/state | head -1 | awk '{print $4+int($6/2), $5+int($7/2)}'; }
 cmact() { grep "^cmitem [0-9]* [0-9]* 0 $1|" $D/state | head -1 | awk '{print $2, $3}'; }
@@ -48,7 +51,7 @@ cid() { grep "^client .* app=$1 " $D/state | head -1 | cut -d' ' -f2; }
 rs() { grep "^rest $1 " $D/state | head -1 | cut -d' ' -f3-; }   # RESTING IDLE WHY
 mini() { I=$(cid $1); click $(( $(cv $I 4) + $(cv $I 6) + 2 - 75 )) $(( $(cv $I 5) + 18 )); w8 "cl $I | grep -q ' min=1 '" 20; }
 openp() { click $(hit pin $1); w8 "grep -q '^client .* app=$1 ' \$D/state" 120; w8 "[ \"\$(ev $1 'String(!!(OA.main&&OA.main.el))')\" = true ]" 60; timeout 1 tail -f /dev/null; }
-w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+waitpw; w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 w8 '[ "$(st user)" = Ann ]' 120; w8 '[ "$(st svc | cut -d" " -f1)" = ready ]' 240
 # ---- 1. Notepad
 openp notepad; NI=$(cid notepad); G0="$(cv $NI 4) $(cv $NI 5) $(cv $NI 6) $(cv $NI 7)"

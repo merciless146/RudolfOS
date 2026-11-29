@@ -155,8 +155,11 @@ if [ -z "$LXP_NO_NATIVE" ] && command -v Xvfb >/dev/null && command -v xdotool >
 	export DISPLAY=$DSP LIBGL_ALWAYS_SOFTWARE=1; w8 'xdotool getmouselocation >/dev/null 2>&1' 80
 	(cd $D && HOME=$D RUDOLF_NATIVE_STATE=$D/state exec $NB --size=1280x800 --draw=soft --base=http://127.0.0.1:$PORT > $T/native.log 2>&1) & echo $! > $T/kill.np
 	st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+	# (the password field, empty and focused -- RUDOLF_NATIVE_STATE's signfields NAME|LENGTH|FOCUS -- typed into only once it is)
+	pwfield() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1; }
+	waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 	w8 '[ "$(st signin)" = 1 ]' 600 || { echo "FAIL the native sign-in screen did not come: $(tail $T/native.log)"; exit 1; }
-	LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st user)" = Ann ]' 600
+	waitpw; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st user)" = Ann ]' 600
 	ok "18. the native desktop signed in" "$([ "$(st user)" = Ann ] && echo 1)" "$(head -3 $D/state)"
 	$T/bin/lxwin Fetch fetch "Fetch - downloads" > $T/w1.out & echo $! > $T/kill.w1; $T/bin/lxwin Other other "Another app" > $T/w3.out & echo $! > $T/kill.w3
 	w8 "grep -q '^id' $T/w1.out && grep -q '^id' $T/w3.out" 50; W1=$(sed -n 's/^id 0x//p' $T/w1.out); W3=$(sed -n 's/^id 0x//p' $T/w3.out)

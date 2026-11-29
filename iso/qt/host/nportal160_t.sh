@@ -31,6 +31,9 @@ w8 'xdpyinfo >/dev/null 2>&1 || xdotool getmouselocation >/dev/null 2>&1' 40
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused -- RUDOLF_NATIVE_STATE's signfields NAME|LENGTH|FOCUS -- typed into only once it is)
+pwfield() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 hit() { grep "^hit $1 $2 " $D/state | head -1 | awk '{print $4+int($6/2), $5+int($7/2)}'; }
 # (a page's answer: "KEY JS" into the shell's test channel, its answer from teval.out)
 ev() { : > $T/teval.out; printf '%s %s\n' "$1" "$2" > $T/teval; w8 "[ -s $T/teval.out ]" 40; sed -n "s/^$1 //p" $T/teval.out | tail -1; }
@@ -41,7 +44,7 @@ polls() { cat $D/calls 2>/dev/null | grep -c 'portal/poll'; }
 # ---- sign in
 w8 '[ "$(st signin)" = 1 ]' 160 || { echo "FAIL no sign-in screen: $(tail -5 $T/native.log)"; exit 1; }
 # (the sign-in screen may take its keys a moment after it shows, on a slower computer: typed again until signed in)
-for a in 1 2 3 4; do timeout 3 tail -f /dev/null; xdotool key ctrl+a BackSpace; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+for a in 1 2 3 4; do timeout 3 tail -f /dev/null; waitpw; xdotool key ctrl+a BackSpace; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 	w8 '[ "$(st user)" = Ann ] && [ "$(st signin)" = 0 ]' 120 && break; echo "(not signed in yet: $(st signmsg))"; done
 w8 '[ "$(st portal | cut -d" " -f1)" = ready ]' 400
 ok "1. after signing in the shell's portal page is ready, unseen, with no request yet" "$([ "$(st portal | cut -d' ' -f1)" = ready ] && grep -q '^page do-bg$' $D/state && ! grep -q 'app=do-bg' $D/state && echo 1)" "$(st portal) $(head -5 $D/state) $(st signmsg) $(grep -E '^(page|app|client) ' $D/state) $(tail -5 $T/native.log) $(tail -5 $D/calls)"

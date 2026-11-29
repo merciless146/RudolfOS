@@ -39,6 +39,9 @@ if pkg-config --exists webkit2gtk-4.1 gtk+-3.0 && gcc -O2 -w -o $T/rudolf-native
 	export DISPLAY=:93 LIBGL_ALWAYS_SOFTWARE=1 XWM_DIR=$T/dir; w8 'xdotool getmouselocation >/dev/null 2>&1' 40
 	(cd $D && HOME=$D RUDOLF_NATIVE_STATE=$D/state exec $T/rudolf-native --size=1280x800 --draw=soft --base=http://127.0.0.1:8605 > $T/native.log 2>&1) & NP=$!
 	st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+	# (the password field, empty and focused -- RUDOLF_NATIVE_STATE's signfields NAME|LENGTH|FOCUS -- typed into only once it is)
+	pwfield() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1; }
+	waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 	cl() { grep "^client $1 " $D/state | head -1; }
 	flag() { cl $1 | grep -o "$2=[0-9]" | cut -d= -f2; }
 	hit() { grep "^hit $1 $2 " $D/state | head -1 | awk '{print $4+int($6/2), $5+int($7/2)}'; }
@@ -46,7 +49,7 @@ if pkg-config --exists webkit2gtk-4.1 gtk+-3.0 && gcc -O2 -w -o $T/rudolf-native
 	dl() { echo "$1 $2" | awk '{print $5-$1, $6-$2, $7-$3, $8-$4}'; }
 	nst() { $XC props 0x$1 | sed -n 's/^state //p'; }
 	pdrag() { echo $5 > $T/dir; xdotool mousemove $1 $2 mousedown 1; timeout 0.3 tail -f /dev/null; k=1; while [ $k -le 5 ]; do xdotool mousemove $(($1+$3*k/5)) $(($2+$4*k/5)); timeout 0.08 tail -f /dev/null; k=$((k+1)); done; xdotool mouseup 1; timeout 0.4 tail -f /dev/null; }
-	w8 '[ "$(st signin)" = 1 ]' 120; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+	waitpw; w8 '[ "$(st signin)" = 1 ]' 120; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 	w8 '[ "$(st user)" = Ann ] && [ "$(st signin)" = 0 ]' 120; timeout 1 tail -f /dev/null
 	echo 8 > $T/dir; $XC csd 500 360 > $T/a1.log & A1=$!; w8 "grep -q '^id' $T/a1.log" 40; ID=$(sed -n 's/^id 0x//p' $T/a1.log | head -1); w8 '[ -n "$(cl $ID)" ]' 40
 	$XC deco 0x$ID 1; timeout 1 tail -f /dev/null   # (Rudolf's title bar on it: the frame the page draws on Chromium)

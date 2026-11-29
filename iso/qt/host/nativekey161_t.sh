@@ -32,7 +32,7 @@ st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
 # what the stand-in was asked: nothing at all until its first request makes the file (so reading it is silent before that)
 calls() { [ -f "$D/fidocalls" ] && tr '\n' ' ' < "$D/fidocalls"; }
 # the password field is the one drawn focused, and it is empty (signfields NAME|LENGTH|FOCUS)
-pf() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1 ]; }
+pwfield() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1 ]; }
 # need TITLE CONDITION "WHAT IT WAITS FOR" [TRIES]: a step's precondition, waited for; if it never comes, one message with
 # everything needed to say why, and the cases after it are not run (each would only repeat it)
 need() {
@@ -49,7 +49,7 @@ need() {
 }
 need "0. the sign-in screen" '[ "$(st signin)" = 1 ]' "the sign-in screen" 160
 ok "0. the sign-in screen" 1
-need "0b. the password field, ready to type into" 'pf' "the password field, empty and focused (signfields NAME|0|1)" 80
+need "0b. the password field, ready to type into" 'pwfield' "the password field, empty and focused (signfields NAME|0|1)" 80
 LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 need "1. the key asked with the password kept" 'calls | grep -q "k"' "the key step (the stand-in asked with k)" 120
 need "1. the wrong key's reason" 'st signmsg | grep -q "not one of this account"' "the wrong key's reason shown" 80
@@ -61,7 +61,7 @@ ok "2. Enter: asked again with the key (not the password typed again): the right
 xdotool key super+l
 need "3. the lock screen" '[ "$(st locked)" = 1 ]' "the lock screen" 40
 : > $D/fidocalls
-need "3. its password field, ready" 'pf' "the lock screen's password field, empty and focused" 60
+need "3. its password field, ready" 'pwfield' "the lock screen's password field, empty and focused" 60
 LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 need "3. unlocked" '[ "$(st locked)" = 0 ]' "the lock screen to unlock" 60
 ok "3. the lock screen: the password, then the key (asked at once): unlocked" "$([ "$(st locked)" = 0 ] && [ "$(calls)" = "p k " ] && echo 1)" "$(calls) | locked $(st locked) | $(st signmsg)"
