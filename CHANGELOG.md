@@ -12,6 +12,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - New: **Restart into any other system on the computer**, not only Windows (plan Part 12, item 1): Settings › Update and recovery › Boot menu lists every operating system the computer's firmware can start, on any drive (Windows, a Linux, another), each with its own Restart into button, and the Power dialog offers the first. The next start goes there once; Secure Boot stays as it is.
 - New: **Chromium decodes video on the graphics card** (VA-API) when Settings' graphics setting is "full" and a decoder for the card is in the image (plan Part 11, item 2), and the self-test's new `gpu` line says which card the computer has, whether its Vulkan driver and video decoder are there, and whether Chromium is using it (item 3; System health › Self-test).
 - New: **Vulkan on AMD and Intel graphics, and the drivers for hardware video decoding** are in the base layer (plan Part 11, item 1): AMD's RADV, Intel's ANV (and HASVK for 2012-2015 chips), Vulkan on the processor for virtual machines, and VA-API's drivers for AMD, older NVIDIA and Intel. Until now only NVIDIA's NVK was there. They are loaded only for the card a computer has, and only when a program asks; Chromium's use of the hardware decoder follows.
+- Fixed: **Media Player plays YouTube and Vimeo addresses on the native desktop** (fault N37, found on the owner's laptop
+  on 2026-11-29: the title was listed and nothing played; Native's log said "an app window does not leave the desktop" for
+  the player). Native refused every page of another site in an app window, the player's frame inside Media Player's page
+  too, which Chromium's mode loads. Media Player's frames now load as in Chromium's mode; an app window's own page is still
+  kept on the desktop (blocked before its request is sent), and other apps' windows refuse frames of other sites as before.
 - Fixed: **Check this computer stays open on the native desktop through all its steps** (fault N34, found on the owner's
   laptop on 2026-11-29: it closed by itself a few seconds into its Network step). Its window, which holds only the check's
   dialog, was taken for an app that had not opened a window and closed 15 seconds after it opened. A page whose dialog is

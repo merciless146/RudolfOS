@@ -447,6 +447,12 @@ static void ev_flush(AppWin *a);   /* (1.6.0: rudolfd's events that waited for a
 static GList *WINS;   /* AppWin*, oldest first */
 static AppWin *ACTIVE;
 static WebKitWebContext *CTX; static WebKitUserContentManager *UCM; static int NEXTID;
+/* (1.6.3, the owner's hardware session N37: Media Player's YouTube embed refused, "an app window does not leave the desktop") WebKit's
+   navigation policy cannot tell a frame inside the page from the window's own page (no frame in its UI-side request), so the window's
+   own page is kept on the desktop by a content blocker: an http(s) page in the top frame other than the desktop's own, blocked before
+   its request is sent (load-context top-frame); the frames inside Media Player's page load as in Chromium's mode. NULL (not
+   compiled): Media Player's frames are refused as before (on_decide) */
+static WebKitUserContentFilter *TOPF;
 static void bar_redraw(void);
 static void app_open(const char *k, const char *file);
 static void app_open_ex(const char *k, const char *file, const char *extra, int hidden);
@@ -474,6 +480,14 @@ static int native_app_open(const char *k, const char *extra);
 static int native_tm_urgent(void); static void native_wins_out(Window w, const char *json); static Window WINS_NTO;   /* (1.6.2 Part 39: the native apps, below) */
 static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpointer d);
 static char *gpu_script(void);
+static void json_esc(GString *s, const char *v);
+static void topf_saved(GObject *o, GAsyncResult *res, gpointer d)
+{
+	(void)d; GError *e = NULL; WebKitUserContentFilter *f = webkit_user_content_filter_store_save_finish(WEBKIT_USER_CONTENT_FILTER_STORE(o), res, &e);
+	if (f) { webkit_user_content_manager_add_filter(UCM, f); TOPF = f; }   /* (every app window's page, those open too) */
+	else fprintf(stderr, "rudolf-native: the app windows' content blocker did not compile (%s): frames of other sites stay refused\n", e ? e->message : "?");
+	if (e) g_error_free(e); g_object_unref(o);
+}
 static void ctx_make(void)
 {
 	if (CTX) return;
@@ -506,6 +520,16 @@ static void ctx_make(void)
 	g_signal_connect(UCM, "script-message-received::rudolfNative", G_CALLBACK(on_msg), NULL);
 	{ char *g = gpu_script(); if (g) { webkit_user_content_manager_add_script(UCM, webkit_user_script_new(g, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL)); g_free(g); } }
 	{ char *g = shell_script(); webkit_user_content_manager_add_script(UCM, webkit_user_script_new(g, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL)); g_free(g); }   /* (1.6.0) */
+	{ GString *re = g_string_new("^http://");   /* (the desktop's own address, as local_url: a regular expression's characters escaped) */
+	  for (const char *c = HOST; *c; c++) { if (!g_ascii_isalnum(*c)) g_string_append_c(re, '\\'); g_string_append_c(re, *c); }
+	  g_string_append_printf(re, ":%d/", PORT);
+	  GString *j = g_string_new("[{\"trigger\":{\"url-filter\":\"^https?:\",\"resource-type\":[\"document\"],\"load-context\":[\"top-frame\"]},\"action\":{\"type\":\"block\"}},"
+		"{\"trigger\":{\"url-filter\":"); json_esc(j, re->str); g_string_append(j, ",\"resource-type\":[\"document\"],\"load-context\":[\"top-frame\"]},\"action\":{\"type\":\"ignore-previous-rules\"}}]");
+	  char *dir = g_build_filename(g_get_home_dir(), ".rudolf-native", "filters", NULL);
+	  WebKitUserContentFilterStore *fs = webkit_user_content_filter_store_new(dir); gsize jn = j->len; GBytes *b = g_bytes_new_take(g_string_free(j, FALSE), jn);
+	  webkit_user_content_filter_store_save(fs, "app-top-frame", b, NULL, topf_saved, NULL);   /* (a few ms, at the session's first page;
+	     until then TOPF is NULL and Media Player's frames are refused, as before) */
+	  g_bytes_unref(b); g_free(dir); g_string_free(re, TRUE); }
 	if (SOFT) webkit_user_content_manager_add_style_sheet(UCM, webkit_user_style_sheet_new(
 		"*,*::before,*::after{box-shadow:none!important;text-shadow:none!important;backdrop-filter:none!important}", WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_STYLE_LEVEL_USER, NULL, NULL));
 }
@@ -568,10 +592,19 @@ static int local_url(const char *u)
 }
 static gboolean on_decide(WebKitWebView *v, WebKitPolicyDecision *dec, WebKitPolicyDecisionType type, gpointer d)
 {
-	(void)v; (void)d; if (type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION) return FALSE;
+	(void)v; AppWin *a = d; if (type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION) return FALSE;
 	const char *u = webkit_uri_request_get_uri(webkit_navigation_action_get_request(webkit_navigation_policy_decision_get_navigation_action(WEBKIT_NAVIGATION_POLICY_DECISION(dec))));
+	/* (N37) Media Player's page: a frame of another site in it (its YouTube or Vimeo player) loads, as in Chromium's mode; its window's
+	   own page leaving the desktop is blocked by TOPF (on_load_failed says so) */
+	if (!local_url(u) && TOPF && a && !strcmp(a->k, "media")) return FALSE;
 	if (!local_url(u)) { fprintf(stderr, "rudolf-native: an app window does not leave the desktop for %s\n", u); webkit_policy_decision_ignore(dec); return TRUE; }
 	return FALSE;
+}
+/* (N37) the window's own page refused by TOPF: the page it has stays, no error page in its place */
+static gboolean on_load_failed(WebKitWebView *v, WebKitLoadEvent ev, char *u, GError *e, gpointer d)
+{
+	(void)v; (void)ev; (void)d; if (local_url(u) || !e || e->domain != WEBKIT_POLICY_ERROR) return FALSE;
+	fprintf(stderr, "rudolf-native: an app window does not leave the desktop for %s\n", u); return TRUE;
 }
 static gboolean on_perm(WebKitWebView *v, WebKitPermissionRequest *r, gpointer d) { (void)v; (void)d; webkit_permission_request_allow(r); return TRUE; }
 /* (the page says it closed in two ways, its message and window.close(): the second finds the window gone) */
@@ -732,7 +765,8 @@ static GtkWidget *view_make(AppWin *a, WebKitWebView *rel)
 		if (!strcmp(id, "StorageAPI") || !strcmp(id, "StorageAPIEstimate")) webkit_settings_set_feature_enabled(st, ft, TRUE); }
 	  webkit_feature_list_unref(fl); }
 #endif
-	g_signal_connect(view, "decide-policy", G_CALLBACK(on_decide), NULL);
+	g_signal_connect(view, "decide-policy", G_CALLBACK(on_decide), a);
+	g_signal_connect(view, "load-failed", G_CALLBACK(on_load_failed), a);
 	g_signal_connect(view, "permission-request", G_CALLBACK(on_perm), NULL);
 	g_signal_connect(view, "notify::title", G_CALLBACK(on_title), a);
 	g_signal_connect(view, "close", G_CALLBACK(on_view_close), a);
