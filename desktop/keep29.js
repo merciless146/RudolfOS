@@ -18,22 +18,31 @@ async function kfMake(W,done){
   if(!j.running){o.querySelector('.c').disabled=false;if(j.status==0){o.querySelector('.rs').disabled=false;o.querySelector('.rs').focus();
     notify('Your files will be kept','Restart Rudolf OS to finish: everything you made in this session moves onto the drive.',{action:kfRestart})}
    done&&done();return}}}
-function kfOffer(s){
- const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Keep your files' style='max-width:520px'><h3>💾 Keep your files on this USB stick?</h3>
+/* (1.6.3) the one question a live start asks: install Rudolf OS on this computer, keep the files on the stick, or not now.
+   Either choice is offered only when it can be done (the computer has a disk of its own; the stick has free space). */
+function kfOffer(s,inst){
+ const keep=!!(s&&s.possible),o=document.createElement('div');o.className='rmodal';
+ o.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Rudolf OS is running from this drive' style='max-width:520px'><h3>${inst?'💽 Rudolf OS is running from a USB stick':'💾 Keep your files on this USB stick?'}</h3>
 <p>Rudolf OS is running <b>live</b>: your files, settings and apps are lost when you shut down.</p>
-<p>This drive has <b></b> of free space after Rudolf OS. Use it to keep everything, and to install apps such as Roblox (Sober)? Rudolf OS itself is not changed; nothing else is on that free space.</p>
-<p class='msg'>You can also do this later in Settings › Storage and backup.</p>
-<div class='rmrow'><button class='c'>Not now</button><button class='pri ok'>Keep my files…</button></div></div>`;
-o.querySelectorAll('p b')[1].textContent=fmtB(s.freeBytes);
+${inst?"<p><b>Install it on this computer</b> to use it every day without the stick (the computer's disk is erased first; Settings › Update and recovery says which disk and asks again).</p>":''}
+${keep?"<p class='kfk'><b>Keep my files on this stick</b>: the <b></b> of free space after Rudolf OS keeps everything, and lets you install apps such as Roblox (Sober). Rudolf OS itself is not changed.</p>":''}
+<p class='msg'>You can also do this later in Settings › ${inst?'Update and recovery, or ':''}Storage and backup.</p>
+<div class='rmrow'><button class='c'>Not now</button>${keep?"<button class='"+(inst?'':'pri ')+"ok'>Keep my files…</button>":''}${inst?"<button class='pri in'>Install on this computer…</button>":''}</div></div>`;
+ if(keep)o.querySelector('.kfk b+b').textContent=fmtB(s.freeBytes);
  o.querySelector('.c').onclick=()=>{o.remove();try{localStorage.setItem('rudolf.kfAsked','1')}catch(e){}};
- o.querySelector('.ok').onclick=()=>{o.remove();kfMake(null)};
- document.body.appendChild(o);o.querySelector('.ok').focus()}
-/* once per start, after signing in, when the drive can keep files and nobody said "Not now" */
+ if(keep)o.querySelector('.ok').onclick=()=>{o.remove();kfMake(null)};
+ if(inst)o.querySelector('.in').onclick=()=>{o.remove();kfInstall()};
+ document.body.appendChild(o);o.querySelector(inst?'.in':'.ok').focus()}
+/* Settings › Update and recovery, scrolled to Install Rudolf OS on this computer */
+function kfInstall(){settings('upd');let n=0;const go=()=>{const h=[...document.querySelectorAll('.updx h4')].find(x=>/^Install Rudolf OS/.test(x.textContent));if(h){h.scrollIntoView({block:'start'});return}if(++n<40)setTimeout(go,150)};setTimeout(go,150)}
+/* a live start (not an installed one) on a computer with a disk of its own (4 GB or more, not the drive it started from) */
+async function kfCanInstall(){if(!RD)return false;try{const i=await rd('info');if(!i.live||i.recovery)return false;const sd=typeof instStartDisk=='function'?instStartDisk(i):'';
+ const d=await rd('disks');return (d.disks||[]).some(k=>!k.removable&&k.bytes>4e9&&k.name!=sd)}catch(e){return false}}
+/* once per start, after signing in, when the drive can keep files or Rudolf OS can be installed, and nobody said "Not now" */
 (function kfTick(){if(!RD)return;if(typeof USER=='undefined'||!USER||window.LOCKED){setTimeout(kfTick,4000);return}
  let asked=false;try{asked=!!localStorage.getItem('rudolf.kfAsked')}catch(e){}
  if(asked||!isAdmin())return;
- setTimeout(async()=>{const s=await kfStatus();if(s&&s.possible)kfOffer(s)},6000)})();
+ setTimeout(async()=>{const s=await kfStatus(),inst=await kfCanInstall();if(s&&s.possible||inst)kfOffer(s,inst)},6000)})();
 async function kfSection(c){
  if(!RD)return;const box=document.createElement('div');box.className='kf29';c.appendChild(box);
  const draw=async()=>{const s=await kfStatus();if(!box.isConnected||!s)return;
