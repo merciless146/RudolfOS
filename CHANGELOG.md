@@ -21,10 +21,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   no token, so any program on the computer can connect to it; the process that answers now drops to an unprivileged user,
   closes every descriptor the system service had but the connection, and no more than eight run at once, so nothing there can
   be made to fork without limit or to read as root.
-- Fixed: **an account's own things stay its own** (Part 10, item 1's rule, now everywhere). Requests name an account for the
-  files of its encrypted folder, its websites' setting, its desktop's icons, widgets and wallpaper, its fingerprints and
-  security keys, the files brought in for it and its downloaded disc images; each of them was checked only for the name being
-  a name, and each now refuses any account but the one signed in (the sign-in screen names none yet, and keeps working).
+- Fixed: **an account's own things stay its own** (Part 10, item 1's rule, where it belongs). Requests name an account for its
+  websites' setting, its desktop's catalogue, icons, widgets and wallpaper, its security keys, the files brought in for it and
+  its downloaded disc images; each was checked only for the name being a name, and each now refuses any account but the one
+  signed in (the sign-in screen names none yet, and keeps working). Not where the request carries that account's own secret
+  instead: its folder's files are opened only by its 256-bit key, and a finger only with its own password or an administrator's
+  -- so a second account on the same computer, and an administrator adding a finger for someone else, keep working.
 - **PipeWire and WirePlumber, beside PulseAudio** (Part 9, begun): the camera and the microphone's capture need
   PipeWire under WebKitGTK 2.52, so it now starts with the session beside PulseAudio, which keeps the sound cards
   (WirePlumber's ALSA monitor is off). No `pipewire-pulse`; nothing listens.

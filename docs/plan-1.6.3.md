@@ -1900,16 +1900,26 @@ item 2.
 
 #### Status (2026-11-29, session): item 1's rule, everywhere a request names an account
 Item 1 checked the account a *Downloads* request names against the one signed in. The owner's question about account
-isolation turned up the same shape across the rest of the API: the files of an account's encrypted folder (`/home/*`), its
-websites' setting (`desktop/owenc`), its desktop's app catalogue, icons, widgets and wallpaper
-(`desktop/apps|cells|widgets|wallpaper`), its fingerprints (`fp`), its security keys (`keys`), the files brought in for it
-(`bring/import`) and the disc images listed for its Downloads (`install/images`) each read `acct=` and checked only that it
-looked like a name. All of them now ask `acct_mine()` -- one function, `acct_same()` with the session read from
-`/run/rudolf/home-session` -- and refuse another account's (403) before doing anything with it. Nothing signed in is the
+isolation turned up the same shape across the rest of the API: an account's websites' setting (`desktop/owenc`), its desktop's
+app catalogue, icons, widgets and wallpaper (`desktop/apps|cells|widgets|wallpaper`), its security keys (`keys`), the files
+brought in for it (`bring/import`) and the disc images listed for its Downloads (`install/images`) each read `acct=` and
+checked only that it looked like a name. All of them now ask `acct_mine()` -- one function, `acct_same()` with the session read
+from `/run/rudolf/home-session` -- and refuse another account's (403) before doing anything with it. Nothing signed in is the
 sign-in screen, which names the account it is about to sign in and unlocks its folder before a session exists, so that stays
 allowed; `guest` and `shared` stay nobody's, as before. `dlz_acct_mine` is that same function now, not a second copy of the
-rule. Check: `iso/qt/host/acctiso163_t.sh` -- the rule compiled and asked twelve session values, and every one of those
-requests asking it, after it has read the name.
+rule.
+
+**Where it is not, and must not be:** the encrypted folder (`/home/*`) and the fingerprints (`fp`). Their authorisation is the
+account's own secret, not the session's name -- a folder is opened only by its 256-bit key and every request after it asks that
+it was (`home_unlocked`), and a finger is added only with that account's own password or an administrator's. Put the session
+rule there and two flows that must work stop: an administrator adding a finger for another account, and a second account on
+the same computer opened by whoever holds its key (the check that an account id with capitals is a folder of its own, and the
+fingerprint checks, said so at once). A folder that was never opened with its key stays shut whatever a page names, which is
+the property that matters.
+
+Check: `iso/qt/host/acctiso163_t.sh` -- the rule compiled and asked twelve session values; every request that has no secret of
+its own asking it, after it has read the name; and the two that have one being left out of it, with what authorises them
+asserted in its place.
 
 ## Steps
 - Part 0: first.

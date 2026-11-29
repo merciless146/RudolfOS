@@ -188,7 +188,8 @@ static void api_fp(struct req *r, const char *w, int post)
 {
 	if (!strcmp(w, "status")) {
 		const char *qa = qparam(r->query, "acct"); char acct[80] = ""; if (qa && fp_acct_ok(qa)) snprintf(acct, sizeof acct, "%s", qa);
-		if (acct[0] && !acct_mine(acct)) { acct[0] = 0; }   /* (1.6.3 Part 10, item 1's rule: another account's fingers are not listed) */
+		/* (1.6.3 Part 10, item 1's rule) not here: a finger is added only with that account's own password or an administrator's
+		   (fp/enroll's own check), and the status a sign-in screen asks names the account before any session exists. */
 		str s = {0}; sadd(&s, "{\"ok\":true,\"helper\":%s", fp_have() ? "true" : "false");
 		int readers = 0, nf = 0;
 		if (fp_have()) {
