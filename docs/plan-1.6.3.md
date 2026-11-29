@@ -79,6 +79,22 @@ Library's publish still sign on main; a computer on the new release trusts both 
 - **Left:** the switch's day and item 3e (the old half leaving the list); item 4, two-factor with a hardware key on
   the owner's GitHub account, which only the owner can do.
 
+#### Status (2026-11-29, session): the switch waits for 1.6.3 on stable, and the tools now say so
+The owner, 14:30 CST: "begin work on ... the release-key switch". Read first: the stable channel's release is
+**2026112400** (1.6.2.261124), tagged at `3bbe4575`, which is *before* `c185d541` (2026-11-24 09:59 CST, the new key
+trusted). So no computer on stable trusts the new key yet, nor does Recovery mode, which starts the newest official stable
+release: a switch today would cut every stable computer off from updates for good. The beta channel's releases since
+2026-11-24 trust both.
+- **Built:** `keyswitch.py` reads the stable channel itself (`origin/gh-pages:stable/manifest.txt`, then
+  `rSERIAL:iso/trusted-keys.txt`). `--status` says whether it trusts the new key and how old that release is;
+  `--switch` refuses while it does not, or when that cannot be read ("not known" is not "yes"); `--signer-check` fails
+  when the list's first key is not trusted by it, and `keyswitch-check.yml` runs it on every change of the list, after
+  fetching gh-pages and that tag. `keyswitch_t.sh` 23/23 (cases 18-21 new; the switch's own cases now give the stable
+  channel as files).
+- **The order from here:** (1) a 1.6.3 release promoted to stable (the owner asks); (2) it stays out as long as the owner
+  wants (the plan's "a few weeks"); (3) the switch's day as before: `--switch --yes`, the environment's secret, the merge.
+  Nothing of it handles a key.
+
 ### Fixes
 - **A Windows program's failure box says the real error** (the owner, 2026-11-28, with three photos: Starport: GE and
   Dead Frontier, started through Wine from a USB stick, both end at once (exit 3) and the box showed only Wine's
