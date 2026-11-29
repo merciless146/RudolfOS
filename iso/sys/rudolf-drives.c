@@ -18,6 +18,10 @@
  *                                     folder unreadable again)
  *   drives home-bind ACCT UID         rudolfd started again while ACCT is signed in: its binds and session again
  *   drives home-store                 rudolfd's start with nobody signed in: the downloads' store bound
+ *   drives web-mount ACCT             1.6.3 (docs/plan-1.6.3.md Part 5): the signed-in account's encrypted Oracle folder mounted
+ *                                     over its own websites' folder in the desktop's browser (drives-home: rudolfd-webmount.inc,
+ *                                     which checks again that ACCT is the account signed in and keeps its websites encrypted);
+ *                                     the mount is taken away by home-lock
  *   drives vault-unlock               1.5.0's encrypted folder (/persist/vault) opened: its key on standard input
  *   drives vault-feature              whether the drive that keeps the files has ext4's encrypt feature
  *   drives vault-prepare              that feature added (Settings' encryption set up: tune2fs -O encrypt)
@@ -348,7 +352,7 @@ static int share_action(const char *op, char **a, int n)
 
 int main(int argc, char **argv)
 {
-	if (argc < 2) { fprintf(stderr, "usage: drives mount|umount|eject|info|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|bring-* ...\n"); return 2; }
+	if (argc < 2) { fprintf(stderr, "usage: drives mount|umount|eject|info|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|web-mount|bring-* ...\n"); return 2; }
 	const char *op = argv[1];
 	/* --sha=HEX, wherever it is; the other arguments in order */
 	const char *sha = NULL; char *a[9]; int n = 0;
@@ -371,6 +375,17 @@ int main(int argc, char **argv)
 			unlink(j); return 0;
 		}
 		char *s[] = { (char *)op, a[0], NULL }; return run_script("devplug", s, NULL);
+	}
+	if (!strcmp(op, "web-mount")) {   /* (1.6.3 Part 5) */
+		if (sha) return refuse("a checksum for an account's websites", op);
+		if (n != 1) return refuse("the wrong arguments for an account's websites", op);
+		if (!strcmp(a[0], "guest") || !strcmp(a[0], "shared")) { printf("bad account\n"); return 100; }
+		if (!acct_ok(a[0])) return refuse("an account name that is not one", a[0]);
+		int ret = 0; unsigned au = acct_uid(a[0], &ret); if (ret && !au) return refuse("a removed account", a[0]);
+		char path[PATH_MAX]; snprintf(path, sizeof path, "%s/drives-home", ROOTDIR);
+		char *argv[] = { "drives-home", "web-mount", a[0], NULL }, *env[] = { RR_PATH, NULL };
+		execve(path, argv, env); fprintf(stderr, "drives-home could not be started: %s\n", strerror(errno));
+		printf("the account's websites could not be mounted (drives-home did not start)\n"); return 200;
 	}
 	if (!strncmp(op, "home-", 5) && (!strcmp(op, "home-unlock") || !strcmp(op, "home-lock") || !strcmp(op, "home-bind") || !strcmp(op, "home-store"))) { if (sha) return refuse("a checksum for an account's folder", op); return home_action(op, a, n); }
 	if (!strcmp(op, "vault-unlock") || !strcmp(op, "vault-feature") || !strcmp(op, "vault-prepare")) {
