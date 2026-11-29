@@ -23,8 +23,8 @@ A part's numbered bullet points are its **items**: a reference reads "Part 5, it
 
 ### Part 1. The account's own folders (gap 1; the first part of 1.6.4)
 `dl/*`'s `acct=` was compared with the signed-in account in the Archive Manager's PRs (#754, #755, #757): the list, the
-bytes, the ZIP, the extraction, the quarantine and the clear all belong to the account that signed in, with the guest's
-and the shared store open to nobody's own. `home/*` was not, and there is no administrator's way to open another
+bytes, the ZIP, the extraction, the quarantine and the clear all belong to the account that signed in (with nobody signed
+in nothing is refused, the sign-in screen's moment), with the guest's and the shared store open to nobody's own. `home/*` was not, and there is no administrator's way to open another
 account's folder on purpose.
 - **1. `home/*`'s account is the session's.** `home/list`, `home/read`, `home/tree`, `home/write`, `home/delete`,
   `home/copy` and every other request that takes `acct=` compare it with the session (`/run/rudolf/home-session`), as

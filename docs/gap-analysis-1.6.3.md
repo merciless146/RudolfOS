@@ -34,14 +34,17 @@ The vault is good and unchanged: each account's files are real files on the disk
 and unreadable while it is signed out. What was wrong was what the API trusted, and 1.6.3 closed it in two parts.
 
 **The paths (Part 10, item 1; merged 2026-11-28, #754 and #755).** The Archive Manager's path mode let it touch "a ZIP
-anywhere the account may read" — and `/home` holds every account's Linux home, the Downloads store and the shared
+anywhere the account may read" — and `/home` holds every account's Linux user's home, the Downloads store and the shared
 quarantine. A path may now only touch a file inside the folder the extraction just made beside the ZIP (recorded when
 `dl/unzipped` says where it is), and the record is the session's: a folder another account unpacked is not this one's to
 read, quarantine or delete, and the record lapses after fifteen minutes. A path with a hidden part is refused, and a ZIP
-may be opened only from the desktop user's places — `/home/rudolf`, the mounted drives, `/tmp`, `/var/tmp` and `/srv` —
-never from another account's Linux home under `/home/<id>`, nor from `Downloads/.accounts/<id>` or the shared quarantine.
-What the file's own permissions then allow is the desktop user's business, since the reading is done as that user. The
-quarantine keeps its one use: a file the antivirus took out of that extraction.
+may be opened only from the desktop user's places — `/home/rudolf`, the mounted drives, `/tmp`, `/var/tmp` and `/srv`.
+
+An account's own Linux user is `acct<uid>`, whose home is `/home/acct<uid>`; the account's files themselves are the
+folder its key unlocks, under `/persist/accounts/<id>` and bound into `/home/rudolf`. `/home/acct<uid>` is not one of the
+path mode's places, nor is any hidden part of a path a root: `Downloads/.accounts/<id>` and the shared quarantine are
+refused. What a file's own permissions then allow is the desktop user's business, since the reading is done as that user.
+The quarantine keeps its one use: a file the antivirus took out of that extraction.
 
 **The account rule (Part 10, item 1; #776).** While someone is signed in, a request that names an account refuses any
 account but the one signed in, read from `/run/rudolf/home-session` rather than from the name's shape (an account is

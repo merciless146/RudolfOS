@@ -1881,7 +1881,7 @@ native desktop's window is a page of its own and shows the same dialogs.
 
 #### Status (2026-11-28, session): item 1 built (PRs "a ZIP at any path" and "asking by path")
 rudolfd's half (PR #754): `GET dl/zip?path=` and `POST dl/unzip?path=` take an absolute path instead of `name=` and `acct=` —
-`realpath()`ed, a plain file, under the home, a mounted drive, `/tmp`, `/var/tmp` or `/srv` (`DLZIP_ROOTS` adds more, for the
+`realpath()`ed, a plain file, under `/home/rudolf`, a mounted drive, `/tmp`, `/var/tmp` or `/srv` (`DLZIP_ROOTS` adds more, for the
 checks), so a link cannot lead out; the listing is the same answer everywhere. An extraction from a path unpacks as it always
 did (free space first, progress, `..` and absolute entries refused, links removed, as the desktop user) and then moves the whole
 unpacked folder, in one `mv` inside the ZIP's folder, into a free folder beside it named after it (`game`, `game (2)`), keeping
@@ -1929,7 +1929,7 @@ it, which is the only shape in which it can work; a folder that was never opened
 names, which is the property that matters until then.
 
 Check: `iso/qt/host/acctiso163_t.sh` -- the rule compiled and asked twelve session values; every request that has no secret of
-its own asking it, after it has read the name; and the two that have one being left out of it, with what authorises them
+its own asking it, after it has read the name; and the three that have one being left out of it, with what authorises them
 asserted in its place.
 
 ## Steps
