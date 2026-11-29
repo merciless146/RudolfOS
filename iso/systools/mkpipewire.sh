@@ -9,7 +9,9 @@
 #   usr/lib/MA/wireplumber-*/ , usr/share/pipewire/, usr/share/wireplumber/
 #                                WirePlumber's modules and both packages' own configuration
 #   etc/wireplumber/             the drop-in that keeps WirePlumber off the sound cards (51-no-alsa.lua, 0.4's Lua;
-#                                wireplumber.conf.d/51-no-alsa.conf, 0.5's) and etc/wireplumber/wireplumber.conf.d
+#                                wireplumber.conf.d/51-no-alsa.conf, 0.5's) and etc/wireplumber/wireplumber.conf.d,
+#                                and its Bluetooth monitor off (51-no-bluez: it needs systemd-logind; 1.6.3.261129)
+#   and every library the modules and plug-ins load (WirePlumber's Lua among them; 1.6.3.261129)
 # No pipewire-pulse: PulseAudio stays the sound server (the owner's choice, 2026-11-27). Nothing here listens.
 # Prints what it added ("N KB"); fails, named, when a piece is missing or over the budget (12 MB).
 #   sh mkpipewire.sh ROOT     (as root: ROOT is the base layer's tree)
@@ -65,6 +67,14 @@ for d in /usr/lib/$MA/wireplumber-* ; do
 	[ -d "$d" ] || continue
 	(cd "$d" && find . -type f) | while read -r f; do copy "$d/$f"; done
 done
+# 1.6.3.261129: and the libraries the modules and plug-ins themselves load, which ldd of the two programs never sees.
+# Without WirePlumber's (liblua5.4.so.0, for its Lua scripting module) it quit at once on every computer. The modules
+# this system never loads keep their libraries out (ROC streaming, the PulseAudio server, AirPlay, AVB, JACK, zeroconf,
+# WebRTC echo cancelling): their files stay, as the packages have them, and fail only if something asked for them.
+for f in $(find "$ROOT/usr/lib/$MA/pipewire-0.3" "$ROOT/usr/lib/$MA/spa-0.2" "$ROOT"/usr/lib/$MA/wireplumber-* -name '*.so' 2>/dev/null); do
+	case "$f" in *roc-*|*protocol-pulse*|*raop-*|*-avb*|*jack*|*zeroconf*|*aec-webrtc*) continue;; esac
+	for lib in $(ldd "$f" 2>/dev/null | awk '/=>/{print $3}'); do copy "$lib"; done
+done
 # (the copy() above runs in a subshell in the pipes: sum the sizes again rather than lose them)
 B=$(find "$ROOT/usr/lib/$MA/pipewire-0.3" "$ROOT/usr/lib/$MA/spa-0.2" "$ROOT/usr/share/pipewire" "$ROOT/usr/share/wireplumber" "$ROOT/usr/bin/pipewire" "$ROOT/usr/bin/wireplumber" -type f 2>/dev/null -printf '%s\n' | awk '{s+=$1} END{print s+0}')
 for d in "$ROOT"/usr/lib/$MA/wireplumber-*; do if [ -d "$d" ]; then B=$((B + $(find "$d" -type f -printf '%s\n' | awk '{s+=$1} END{print s+0}'))); fi; done
@@ -75,5 +85,13 @@ done
 mkdir -p "$ROOT/etc/wireplumber/main.lua.d" "$ROOT/etc/wireplumber/wireplumber.conf.d"
 cp -L "$HERE/pwconf/51-no-alsa.lua" "$ROOT/etc/wireplumber/main.lua.d/51-no-alsa.lua"
 cp -L "$HERE/pwconf/51-no-alsa.conf" "$ROOT/etc/wireplumber/wireplumber.conf.d/51-no-alsa.conf"
+# 1.6.3.261129: and the drop-in that keeps WirePlumber's Bluetooth monitor off (it needs systemd-logind: without it
+# WirePlumber 0.4 quits a moment after it starts)
+mkdir -p "$ROOT/etc/wireplumber/bluetooth.lua.d"
+cp -L "$HERE/pwconf/51-no-bluez.lua" "$ROOT/etc/wireplumber/bluetooth.lua.d/51-no-bluez.lua"
+cp -L "$HERE/pwconf/51-no-bluez.conf" "$ROOT/etc/wireplumber/wireplumber.conf.d/51-no-bluez.conf"
+# WirePlumber's Lua scripting module must reach its Lua (the fault above): said here, not on a computer
+LUA=$(ldd "$ROOT"/usr/lib/$MA/wireplumber-*/libwireplumber-module-lua-scripting.so 2>/dev/null | awk '/liblua/{print $1}' | head -1)
+if [ -n "$LUA" ] && [ ! -e "$ROOT/usr/lib/$MA/$LUA" ]; then echo "mkpipewire: $LUA (WirePlumber's Lua) was not copied: WirePlumber would quit at once"; exit 1; fi
 [ $B -lt 12582912 ] || { echo "mkpipewire: PipeWire and WirePlumber add $((B / 1024)) KB to the base layer: over its 12 MB budget (docs/plan-1.6.3.md Part 9)"; exit 1; }
 echo "$((B / 1024)) KB"

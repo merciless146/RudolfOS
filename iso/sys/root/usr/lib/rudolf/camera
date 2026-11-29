@@ -29,7 +29,10 @@ wp_start() { [ -f "$WPMARK" ] || return 0; rm -f "$WPMARK"
 	command -v wireplumber >/dev/null 2>&1 || return 0; wp_run && return 0
 	[ -e "$PWSOCK" ] || return 0
 	# as the desktop user, as the session started it (usr/lib/rudolf/sound)
-	su -s /bin/sh rudolf -c "XDG_RUNTIME_DIR=/run/user/1000 nohup wireplumber >>$RUN/pipewire.log 2>&1 &" >/dev/null 2>&1 || true; }
+	# (1.6.3.261129: the log is the desktop user's -- /run/rudolf is root's, so the shell would run nothing -- and the
+	# session bus is named, without which WirePlumber 0.4 quits at once; this runs from rudolfd, which has neither)
+	[ -e $RUN/pipewire.log ] || : > $RUN/pipewire.log; chown rudolf $RUN/pipewire.log 2>/dev/null
+	su -s /bin/sh rudolf -c "XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus nohup wireplumber >>$RUN/pipewire.log 2>&1 &" >/dev/null 2>&1 || true; }
 case "$1" in
 off)
 	wp_stop

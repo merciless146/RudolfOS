@@ -54,6 +54,7 @@
 #include <unistd.h>
 #include "litepoint.h"   /* (1.6.0 Part 17: the window transitions' scenes, the page's litepoint60.js in C) */
 #include "rsynth.h"     /* (1.6.0: the Rudolf sounds' renderer, the page's sndrs60.js rsRender in C) */
+#include "capfix.h"     /* (1.6.3.261129: a sample rate for the microphone, without which MediaRecorder records nothing) */
 
 /* ------------------------------------------------------------------ state */
 static char HOST[64] = "127.0.0.1", TOKEN[64];
@@ -506,6 +507,8 @@ static void ctx_make(void)
 	g_signal_connect(UCM, "script-message-received::rudolfNative", G_CALLBACK(on_msg), NULL);
 	{ char *g = gpu_script(); if (g) { webkit_user_content_manager_add_script(UCM, webkit_user_script_new(g, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL)); g_free(g); } }
 	{ char *g = shell_script(); webkit_user_content_manager_add_script(UCM, webkit_user_script_new(g, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL)); g_free(g); }   /* (1.6.0) */
+	/* 1.6.3.261129 (capfix.h): every frame's getUserMedia that asks for sound gets a sample rate, so MediaRecorder records it */
+	webkit_user_content_manager_add_script(UCM, webkit_user_script_new(CAPFIX_JS, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL));
 	if (SOFT) webkit_user_content_manager_add_style_sheet(UCM, webkit_user_style_sheet_new(
 		"*,*::before,*::after{box-shadow:none!important;text-shadow:none!important;backdrop-filter:none!important}", WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_STYLE_LEVEL_USER, NULL, NULL));
 }

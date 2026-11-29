@@ -8,6 +8,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **the Native desktop's microphone, Voice Recorder and camera** (checklist V1-V3, found on the owner's laptop on
+  2026-11-29 on 1.6.3.261129). PipeWire never started: the session opened its log as the desktop user in a folder only
+  the system may write, so neither PipeWire nor WirePlumber ran; and WirePlumber, once started, quit at once without its
+  Lua library, without the session bus and with its Bluetooth monitor, which needs a login manager Rudolf OS does not
+  have. All four are fixed. More important, Native's WebKit does not capture through PipeWire at all (it uses it only
+  through a desktop portal Rudolf OS does not run): its camera comes from GStreamer's V4L2 plug-in, now in the system
+  again, and its microphone from PulseAudio. It records only MP4, which needs AAC and H.264 encoders the system lacked,
+  so every recording failed to start; they are added, with the encoder pieces they need, and Native asks the microphone
+  for a sample rate, without which its recordings were empty. Native's recordings are saved as .M4A and .MP4. A check
+  now runs the session's start-up and the system's own WebKit and fails if any of this is missing.
 - New: **Vulkan on AMD and Intel graphics, and the drivers for hardware video decoding** are in the base layer (plan Part 11, item 1): AMD's RADV, Intel's ANV (and HASVK for 2012-2015 chips), Vulkan on the processor for virtual machines, and VA-API's drivers for AMD, older NVIDIA and Intel. Until now only NVIDIA's NVK was there. They are loaded only for the card a computer has, and only when a program asks; Chromium's use of the hardware decoder follows.
 - Fixed: **Recovery mode starts the newest official stable release again, never a beta** (fault N36, found on the
   owner's laptop on 2026-11-29: a 1.6.3 beta that started became the recovery system, a beta being signed by the

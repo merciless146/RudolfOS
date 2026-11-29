@@ -139,12 +139,20 @@ start)
 	# 1.6.3 (docs/plan-1.6.3.md Part 9): PipeWire beside PulseAudio, for the camera and the microphone: WebKitGTK 2.52
 	# captures only through PipeWire. WirePlumber's ALSA monitor is off (systools/pwconf), so the sound cards stay
 	# PulseAudio's; the daemon, its session manager and the camera's monitors are all that runs (no pipewire-pulse).
+	# (1.6.3.261129, checklist V1-V3: no PipeWire ran on the Vivobook. Its log was opened by the desktop user's shell in
+	# /run/rudolf, which only root may write: "can't create /run/rudolf/pipewire.log: Permission denied", so the shell
+	# ran neither program and su still said 0. The log is made the desktop user's first, as pulse.log is above. And
+	# WirePlumber 0.4 quits at once without the session bus (its portal plug-in), so the bus is handed to it by name.)
 	if command -v pipewire >/dev/null 2>&1; then
 		PWL=${RUDOLF_SOUND_RUN:-/run/rudolf}/pipewire.log
-		asuser "nohup pipewire >>$PWL 2>&1 &" >/dev/null 2>&1 || echo "pipewire failed to start" >> $PWL
+		: > $PWL; chown rudolf $PWL
+		PWBUS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}
+		asuser "DBUS_SESSION_BUS_ADDRESS=$PWBUS nohup pipewire >>$PWL 2>&1 &" >/dev/null 2>&1 || echo "pipewire failed to start" >> $PWL
 		for i in $(seq 30); do [ -S $XDG_RUNTIME_DIR/pipewire-0 ] && break; sleep 0.1; done
-		if command -v wireplumber >/dev/null 2>&1; then asuser "nohup wireplumber >>$PWL 2>&1 &" >/dev/null 2>&1 || echo "wireplumber failed to start" >> $PWL; fi
+		if command -v wireplumber >/dev/null 2>&1; then asuser "DBUS_SESSION_BUS_ADDRESS=$PWBUS nohup wireplumber >>$PWL 2>&1 &" >/dev/null 2>&1 || echo "wireplumber failed to start" >> $PWL; fi
 		[ -S $XDG_RUNTIME_DIR/pipewire-0 ] || echo "pipewire: no socket at $XDG_RUNTIME_DIR/pipewire-0: the camera and the microphone wait on it" >> $PWL
+		# (said in the log, which the system report includes, rather than found out from a camera that never comes)
+		sleep 1; for p in pipewire wireplumber; do command -v $p >/dev/null 2>&1 && ! pgrep -u rudolf -x $p >/dev/null 2>&1 && echo "$p: not running a second after it was started (see above)" >> $PWL; done
 	fi
 	open_outputs
 	for n in $(cards); do add_card "$n"; done

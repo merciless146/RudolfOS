@@ -68,6 +68,10 @@ jobs:
           sudo mkdir -p /etc/wireplumber/main.lua.d /etc/wireplumber/wireplumber.conf.d
           sudo cp /tmp/root/etc/wireplumber/main.lua.d/51-no-alsa.lua /etc/wireplumber/main.lua.d/
           sudo cp /tmp/root/etc/wireplumber/wireplumber.conf.d/51-no-alsa.conf /etc/wireplumber/wireplumber.conf.d/
+          # (1.6.3.261129: and WirePlumber's Bluetooth monitor off: on Rudolf OS, which has no systemd-logind, it made
+          # WirePlumber quit; this runner has logind, so only the image's own chroot check, webkit-check.yml, shows that)
+          sudo mkdir -p /etc/wireplumber/bluetooth.lua.d
+          sudo cp /tmp/root/etc/wireplumber/bluetooth.lua.d/51-no-bluez.lua /etc/wireplumber/bluetooth.lua.d/
           # the session's order (usr/lib/rudolf/sound start): the daemon first, its session manager once its socket is there
           pipewire --version
           nohup pipewire > /tmp/pipewire.log 2>&1 &

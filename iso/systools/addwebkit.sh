@@ -1,7 +1,7 @@
 #!/bin/bash
 # Add WebKitGTK (the desktop's Lite engine, System Settings › Desktop engine; 1.5.7, plan Part 4) to a base layer
 # tree, from this Ubuntu 24.04 (apt-get install libwebkit2gtk-4.1-dev gstreamer1.0-plugins-base
-# gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav glib-networking):   addwebkit.sh ROOT BINARY [NATIVE]
+# gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav glib-networking):   addwebkit.sh ROOT BINARY [NATIVE]
 # BINARY is rudolf-webkit, built here against libwebkit2gtk-4.1 (1.5.9: and NATIVE, rudolf-native, the native desktop
 # engine's prototype, plan Part 12, built against the same; it opens WebKit's libwebp itself, which WebKit brings). Copied into ROOT: the binary (usr/bin), WebKit's
 # helper processes and injected bundle (usr/lib/MULTIARCH/webkit2gtk-4.1), the GStreamer plug-ins the
@@ -51,7 +51,18 @@ $SUDO mkdir -p "$R$WK"; $SUDO cp -a "$WK/." "$R$WK/"; find "$WK" -type f >> "$LI
 # build -- the warning alone is what let a release go out with no capture path at all. "pipewire" joined this list with
 # the image's own PipeWire and WirePlumber (plan Part 9): its plug-in has a server to reach now, and the Lite engine
 # check installs gstreamer1.0-pipewire with the rest so the layer it makes is the layer a release gets.
-FATAL=" interleave transcode pipewire "; fatal=
+# 1.6.3.261129 (checklist V1-V3, devlink 000665-000669; the shipped layer taken apart and its own WebKit run in a chroot):
+# the reading above was half right. This WebKitGTK names PipeWire, but it sets pipewiredeviceprovider's rank to 0 when
+# it starts (so GStreamer's device monitor never uses it) and opens PipeWire only through the xdg Camera portal
+# ("Checking with Camera portal", "Portal not present or has no camera"), which Rudolf OS does not run. Its camera and
+# microphone therefore come from GStreamer's own device monitor: "video4linux2" (v4l2deviceprovider, v4l2src) is the
+# camera's only way in -- taken out on 2026-11-27, which is why Camera found nothing -- and "pulseaudio"
+# (pulsedeviceprovider) is the microphone's. And MediaRecorder: this WebKit records only into MP4 (its WebM switch,
+# MediaRecorderEnabledWebM, changes nothing) and offers MP4 only with an AAC encoder; FFmpeg's plug-in here decodes
+# only, so isTypeSupported() said false for everything and the Recorder's start threw NotSupportedError. "voaacenc"
+# (AAC, gst-plugins-bad), "x264" (H.264 for the Camera's videos, gst-plugins-ugly) and encodebin2's "encoding" and
+# "audiorate" (gst-plugins-base) make it record, as the chroot showed (82 KB of sound, 95 KB of video in 4 s).
+FATAL=" interleave transcode pipewire video4linux2 pulseaudio encoding audiorate voaacenc x264 "; fatal=
 GS=$ML/gstreamer-1.0; $SUDO mkdir -p "$R$GS" "$R$ML/gstreamer1.0/gstreamer-1.0"
 for s in $ML/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner; do [ -x "$s" ] && $SUDO cp -L "$s" "$R$s" && echo "$s" >> "$LIST"; done
 # One loop copies what it finds and says what is lost for what it does not: a plug-in named here and missing on the
@@ -59,20 +70,26 @@ for s in $ML/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner; do [ -x "$s" ] && $S
 for p in coreelements app audioconvert audioresample audiotestsrc volume playback typefindfunctions videoconvertscale videoscale videoconvert \
 	ogg vorbis opus theora vpx matroska isomp4 wavparse audioparsers autodetect pulseaudio alsa pipewire id3demux gio rawparse videorate videofilter \
 	audiomixer compositor opengl gdkpixbuf jpeg png webrtcdsp \
-	opusparse videoparsersbad audiofx debugutilsbad subenc libav deinterlace inter interleave transcode; do
+	opusparse videoparsersbad audiofx debugutilsbad subenc libav deinterlace inter interleave transcode \
+	video4linux2 encoding audiorate voaacenc x264; do
 	f=$GS/libgst$p.so
 	if [ -f "$f" ]; then $SUDO cp -L "$f" "$R$f"; echo "$f" >> "$LIST"; continue; fi
 	case $p in
 	pipewire) why="the Native desktop cannot capture from the camera (apt-get install gstreamer1.0-pipewire)";;
 	interleave) why="the Native desktop's level meters get no microphone audio (apt-get install gstreamer1.0-plugins-good)";;
 	transcode) why="the Native desktop's Recorder cannot start, because MediaRecorder builds uritranscodebin (apt-get install gstreamer1.0-plugins-bad)";;
+	video4linux2) why="the Native desktop's Camera finds no camera: it is WebKit's only camera source here (apt-get install gstreamer1.0-plugins-good)";;
+	pulseaudio) why="the Native desktop finds no microphone: it is WebKit's only microphone source here (apt-get install gstreamer1.0-pulseaudio)";;
+	encoding|audiorate) why="the Native desktop's MediaRecorder cannot build its encodebin2 (apt-get install gstreamer1.0-plugins-base)";;
+	voaacenc) why="the Native desktop's Recorder cannot start: MediaRecorder offers MP4 only with an AAC encoder (apt-get install gstreamer1.0-plugins-bad)";;
+	x264) why="the Native desktop's Camera cannot record a video: MP4 video needs an H.264 encoder (apt-get install gstreamer1.0-plugins-ugly)";;
 	*) why="the desktop's media may lack it";;
 	esac
 	echo "addwebkit: no libgst$p.so: $why"
 	case $FATAL in *" $p "*) fatal=1;; esac
 done
 [ -z "$fatal" ] || { echo "addwebkit: stopping: a plug-in the desktop cannot do without is missing (see above; apt-get install" \
-	"gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-pipewire). A build without it would ship the desktop" \
+	"gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-pulseaudio gstreamer1.0-pipewire). A build without it would ship the desktop" \
 	"with a silent microphone, a Recorder that never starts or a Camera that finds nothing, so this build is refused" \
 	"rather than made and posted." >&2; exit 1; }
 # (1.5.9, plan 7.1: no WebRTC plug-ins: Ubuntu's WebKitGTK 2.52 has no WebRTC, so Lite opens call sites in Chromium's
