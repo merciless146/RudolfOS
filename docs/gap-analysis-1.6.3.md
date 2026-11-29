@@ -36,21 +36,39 @@ and unreadable while it is signed out. What was wrong was what the API trusted, 
 **The paths (Part 10, item 1; merged 2026-11-28, #754 and #755).** The Archive Manager's path mode let it touch "a ZIP
 anywhere the account may read" — and `/home` holds every account's Linux home, the Downloads store and the shared
 quarantine. A path may now only touch a file inside the folder the extraction just made beside the ZIP (recorded when
-`dl/unzipped` says where it is), a path with a hidden folder in it is refused, and a ZIP is only taken from the
-signed-in account's own places. The quarantine keeps its one use: a file the antivirus took out of that extraction.
+`dl/unzipped` says where it is), and the record is the session's: a folder another account unpacked is not this one's to
+read, quarantine or delete, and the record lapses after fifteen minutes. A path with a hidden part is refused, and a ZIP
+may be opened only from the desktop user's places — `/home/rudolf`, the mounted drives, `/tmp`, `/var/tmp` and `/srv` —
+never from another account's Linux home under `/home/<id>`, nor from `Downloads/.accounts/<id>` or the shared quarantine.
+What the file's own permissions then allow is the desktop user's business, since the reading is done as that user. The
+quarantine keeps its one use: a file the antivirus took out of that extraction.
 
-**The account rule (Part 10, item 1; #776).** Every request that names an account refuses any account but the one
-signed in, read from `/run/rudolf/home-session` rather than from the name's shape: the archives above and their
+**The account rule (Part 10, item 1; #776).** While someone is signed in, a request that names an account refuses any
+account but the one signed in, read from `/run/rudolf/home-session` rather than from the name's shape (an account is
+itself in any case: the page sends the id in lower case, the session's line may not): the archives above and their
 Downloads (`dl/home`, `dl/read`, `dl/zip`, `dl/unzip`), the websites' setting, the desktop's catalogue, icons, widgets
-and wallpaper, `bring/*` (the files brought in for an account) and `install/images` (its downloaded disc images). The
-guest and shared stores keep working, and the sign-in screen, which names no account yet, keeps working.
+and wallpaper, `bring/*` (the files brought in for an account) and `install/images` (its downloaded disc images).
 
-Three requests stay out of the rule on purpose, because they carry their own secret:
+Two carve-outs are worth naming rather than leaving implied:
 
-- `/home/*?acct=` is opened only by that account's 256-bit key (`home_unlocked`): the key decides, not the session.
-- `fp` asks for its own password, or an administrator's, in the request itself.
-- `keys?acct=` is what an administrator's password reset reads for another account before removing the keys the old
-  password sealed; refused there, that reset would skip the removal and leave the keys behind.
+- **Nobody signed in.** With `/run/rudolf/home-session` empty the check refuses nothing — that is the sign-in screen's
+  moment, since it names the account it is about to sign in and unlocks that folder before a session exists. The host
+  test asks this case by name ("nothing signed in is the sign-in screen"); what it also means is that before sign-in the
+  rule is not what stands in the way, the sign-in screen being the only page then.
+- **`guest` and `shared`.** Both pass by name, whoever is signed in, and the comparison here is exact (`strcmp`, lower case only):
+  the guest's store is a shared sandbox by design, not an account's.
+
+Three requests stay out of the rule too, because each carries its own secret:
+
+- `/home/*?acct=` is opened only by that account's 256-bit key (`home_unlocked` checks the folder's fscrypt policy and
+  its key): the key decides, not the session, and a folder never opened with it answers 423 whatever a page names.
+- `fp` asks, in the request, for the account's own password, or an administrator's (`fp/enroll`, `fp/remove`), or waits
+  for a finger on the reader (`fp/verify`) — and a finger is only taken for an account that signed in with its password
+  since the start (`fp_signed_in`, ended by signing out).
+- `keys?acct=` is the list of that account's security keys alone — names and dates, never a secret — and is what an
+  administrator's password reset reads before removing the keys the old password sealed (`fido61.js`'s `acReset`); the
+  removal itself asks the administrator's password and a touch. Refused there, that reset would skip the removal and
+  leave the keys behind.
 
 **What is left is the folder's own sign-in (1.6.4 Part 1).** While an account's folder is unlocked, any signed-in
 account can still read it through `home/*`, and an administrator has no one-time way in beside it. Part 1 puts the
