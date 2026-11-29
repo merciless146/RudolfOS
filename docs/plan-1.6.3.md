@@ -2139,7 +2139,6 @@ What a 1.6.3 beta built from `main` today does not have, so that its limits are 
   cannot draw into: the owner's decision, measured on the Vivobook first), and Native's WebKit has no VA-API plug-in yet.
 - **Part 12:** item 3 (installing beside another system on the same drive) is not built; item 1 (Restart into any other
   system, on any drive) is.
-- **Security, low and known:** the disc images' list (`install/images`) still lists an account's `*.iso` names through a
-  path. The security keys' list shows another account's key names, on purpose, because an administrator's reset reads
+- **Security, low and known:** the security keys' list shows another account's key names, on purpose, because an administrator's reset reads
   it. Accounts without a disk folder, and the live system's accounts, have no session for the account check yet (1.6.4,
   Part 1).
