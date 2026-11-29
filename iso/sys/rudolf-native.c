@@ -6295,7 +6295,8 @@ static void fl_net(cairo_t *cr, int draw, int dark, int top)
 		css_text(cr, ic, UIFAM, 400, 12, x + 6, y + 5, l12, c1, 0);
 		double bx = x + 6 + iw + 8, bw = 330 - 12 - iw - 8 - 8 - sw; css_text(cr, nm2, UIFAM, 600, 12, bx, y + 5, l12, c1, bw);
 		css_text(cr, st, UIFAM, 400, 11, x + 330 - 6 - sw, y + 5 + (l12 - l11) / 2, l11, c2, 0); fl_btn(key, x, y, 330, rh); y += rh; }
-	if (nm) { y += 10; for (int i = 0; i < nm; i++) css_text(cr, ml[i], UIFAM, 400, 13, x, y + i * l13, l13, ink, 0); y += mh; }
+	if (nm) { RGBA mc = dark ? cx("#94a3b8", 1) : ink;   /* (the page's .msg: html.dark .msg's grey, else the pop-up's own ink) */
+		y += 10; for (int i = 0; i < nm; i++) css_text(cr, ml[i], UIFAM, 400, 13, x, y + i * l13, l13, mc, 0); y += mh; }
 	y += 8; { double tw = css_width(cr, "Network Settings…", UIFAM, 400, 12) + 22; fl_button_px(cr, "Network Settings…", 12, x + 330 - tw, y, tw, bh, fl_hov("npo"), 0); fl_btn("npo", x + 330 - tw, y, tw, bh); }
 }
 /* the CSS border of a notification: 1 px, the left one 4 px red for an error (the corners split between the sides) */

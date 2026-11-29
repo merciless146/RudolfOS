@@ -120,8 +120,10 @@ o=$(api GET /api/vpn)
 ok "6. listed: its name as given, the server, the address, the DNS server, the whole computer's, off, Everyone; Bob may turn it on" "$([ "$(js "$o" 'j.vpns[0].name+"|"+j.vpns[0].server+"|"+j.vpns[0].addresses[0]+"|"+j.vpns[0].dns[0]+"|"+j.vpns[0].whole+"|"+j.vpns[0].on+"|"+j.vpns[0].policy+"|"+j.vpns[0].mayOn')" = "Home <VPN>|vpn.test:51820|10.66.0.2/32|10.66.0.1|true|false|everyone|true" ] && ! echo "$o" | grep -q '<VPN>' && echo 1)" "$o"
 
 # ---- connected
-tcpdump -i wlan0 -n -U -w $T/cap.pcap > $T/tcpdump.log 2>&1 & TD=$!; PIDS="$PIDS $TD"; w8 "grep -q listening $T/tcpdump.log" 50
-cp /usr/bin/tcpdump $T/tdcopy; $T/tdcopy -Z root -i wlan0 -n -U -w $T/cap2.pcap > $T/td2.log 2>&1 & TD2=$!; PIDS="$PIDS $TD2"; w8 "grep -q listening $T/td2.log" 50   # DIAG
+# (the capture by a copy of tcpdump in the test's own folder, as root throughout (-Z root): on GitHub's Ubuntu runner /usr/bin/tcpdump runs
+#  under AppArmor's profile for it and drops to its own user before it writes, and its capture there came back empty on every run)
+cp "$(command -v tcpdump)" $T/tcpdump; TCPD="$T/tcpdump -Z root"
+$TCPD -i wlan0 -n -U -w $T/cap.pcap > $T/tcpdump.log 2>&1 & TD=$!; PIDS="$PIDS $TD"; w8 "grep -q listening $T/tcpdump.log" 50
 : > $T/dns-isp; : > $T/dns-vpn
 o=$(api POST "/api/vpn/on?id=$ID")
 ok "7. Bob turns it on (Everyone: no password): connected, a handshake with the server (its name looked up first)" "$([ "$(code "$o")" = 200 ] && [ "$(js "$o" j.state)" = connected ] && B wg show wg0 latest-handshakes | cut -f2 | grep -qv '^0$' && grep -q '^vpn.test 1 ' $T/dns-isp && echo 1)" "$o $(B wg show wg0) $(tail -3 $T/rd.log)"
@@ -133,14 +135,11 @@ ok "10. name lookups through the VPN's name server (10.66.0.1, in the tunnel), t
 ok "11. the local network still reached directly (192.168.77.2 from 192.168.77.1)" "$([ "$(who 192.168.77.2:8632)" = 192.168.77.1 ] && echo 1)" "$(who 192.168.77.2:8632)"
 W6=$(who '[2001:db8::5]:8631' 2); R6=$(ip -6 route 2>&1)
 ok "12. IPv6 does not go round the tunnel (the file has no IPv6): the internet's IPv6 address unreachable, the local network's still there" "$([ "$W6" = none ] && echo "$R6" | grep -q '^unreachable ::/1' && echo "$R6" | grep -q '^unreachable 8000::/1' && ping -6 -c1 -W2 fd77::2 >/dev/null 2>&1 && echo 1)" "$W6 / $R6"
-kill $TD $TD2 2>/dev/null; wait $TD 2>/dev/null; wait $TD2 2>/dev/null
-echo "DIAG td: $(cat $T/tcpdump.log | tr '\n' '|') ls: $(ls -ln $T/cap.pcap $T/cap2.pcap 2>&1 | tr '\n' '|') r: $(tcpdump -n -r $T/cap.pcap 2>&1 | head -3 | tr '\n' '|') n=$(tcpdump -n -r $T/cap.pcap 2>/dev/null | wc -l)"
-echo "DIAG copy: $(cat $T/td2.log | tr '\n' '|') n=$(tcpdump -n -r $T/cap2.pcap 2>/dev/null | wc -l) wg=$(tcpdump -n -r $T/cap2.pcap 2>/dev/null | grep -c 51820) first: $(tcpdump -n -r $T/cap2.pcap 2>/dev/null | head -4 | tr '\n' '|')"
-echo "DIAG aa: $(dmesg 2>/dev/null | grep -i 'apparmor.*tcpdump' | tail -4 | tr '\n' '|') $(cat /sys/kernel/security/apparmor/profiles 2>/dev/null | grep tcpdump)"
-CAP=$(tcpdump -n -r $T/cap.pcap 2>/dev/null | grep -v -i 'ARP\|ICMP6\|IP6 fe80' )
+kill $TD 2>/dev/null; wait $TD 2>/dev/null
+CAP=$($TCPD -n -r $T/cap.pcap 2>/dev/null | grep -v -i 'ARP\|ICMP6\|IP6 fe80' )
 OUT=$(echo "$CAP" | grep -v '192.168.77.1.[0-9]* > 192.168.77.2.51820: UDP\|192.168.77.2.51820 > 192.168.77.1.[0-9]*: UDP\|192.168.77.1.[0-9]* > 192.168.77.2.53: \|192.168.77.2.53 > 192.168.77.1.[0-9]*: \|192.168.77.1.[0-9]* > 192.168.77.2.8632\|192.168.77.2.8632 > 192.168.77.1\|fd77::1 > fd77::2: ICMP6\|fd77::2 > fd77::1: ICMP6' | grep -v '^$')
 NWG=$(echo "$CAP" | grep -c '51820: UDP')
-ok "13. a capture on wlan0 (outside the tunnel) while it was on: only the tunnel's packets, the server's name looked up before, and the local network's own requests; never 203.0.113.5 or a name lookup in the clear" "$([ "$NWG" -ge 4 ] && [ -z "$OUT" ] && ! echo "$CAP" | grep -q '203.0.113.5\|who.test' && [ "$(echo "$CAP" | grep -c '> 192.168.77.2.53:')" -le 4 ] && echo 1)" "wg=$NWG other: $OUT"
+ok "13. a capture on wlan0 (outside the tunnel) while it was on: only the tunnel's packets, the server's name looked up before, and the local network's own requests; never 203.0.113.5 or a name lookup in the clear" "$([ "$NWG" -ge 4 ] && [ -z "$OUT" ] && ! echo "$CAP" | grep -q '203.0.113.5\|who.test' && [ "$(echo "$CAP" | grep -c '> 192.168.77.2.53:')" -le 4 ] && echo 1)" "wg=$NWG other: $OUT / tcpdump: $(tr '\n' ' ' < $T/tcpdump.log) / $($TCPD -n -r $T/cap.pcap 2>&1 | wc -l) lines read"
 o=$(api GET /api/vpn); L=$(cat $T/rd.log /persist/var/log/health.log /run/rudolf/health.log /run/rudolf/events 2>/dev/null)
 ok "14. GET vpn: on, connected, turned on by Bob; Bob may turn it off" "$([ "$(js "$o" 'j.vpns[0].on+" "+j.vpns[0].state+" "+j.vpns[0].by+" "+j.vpns[0].mayOff+" "+j.active')" = "true connected Bob true $ID" ] && echo 1)" "$o"
 ok "15. the private and preshared keys in no answer, log or page: not in GET vpn, rudolfd's log, the health log, /run/rudolf, the events" "$(for k in "$CK" "$PSK" "$(echo "$CK" | cut -c1-20)"; do echo "$o$L" | grep -qF "$k" && exit; grep -rqF "$k" /run/rudolf 2>/dev/null && exit; done; [ ! -e /tmp/pwned ] && echo 1)" "a key was found"
