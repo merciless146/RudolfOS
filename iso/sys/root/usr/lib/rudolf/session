@@ -136,6 +136,14 @@ display_up() {
 	[ $MODE = gpu ] && [ "$SETTING" = full ] && ls /usr/lib/*/dri/*_drv_video.so >/dev/null 2>&1 &&
 		VAFEAT=",AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder,VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,VaapiVideoEncoder"
 	echo "${VAFEAT#,}" > /run/rudolf/vafeat
+	# 1.6.3 (Part 11, its last piece): and the Native and Lite desktops' WebKit, which decodes through GStreamer, by the same
+	# rule. Its "va" plug-in is in a folder GStreamer does not look in (systools/addwebkit.sh), so it is added here
+	# (GST_PLUGIN_PATH, in the WebKit desktop's environment) only when Chromium decodes on the card too. Not by ranks
+	# (GST_PLUGIN_FEATURE_RANK): the plug-in names its decoders per card (vah264dec, varenderD129h264dec...), and every
+	# WebKit would still load it and open the card's VA-API driver on every setting; out of the path, it is not even read.
+	# GStreamer drops a plug-in from its registry when its folder leaves the path, so the next desktop has none.
+	VAGST=""; [ -n "$VAFEAT" ] && for d in /usr/lib/*/gstreamer-1.0-va; do [ -e "$d/libgstva.so" ] && VAGST=$d; done
+	echo "$VAGST" > /run/rudolf/vagst
 }
 # a new resolution or frame rate from Settings: the display starts again (the desktop page reloads)
 display_restart() {
@@ -510,6 +518,8 @@ while :; do
 	# 1.5.8: how WebKit draws (see rudolf-webkit.c): the graphics card for everything only when Settings say "full";
 	# by default the processor draws and the graphics card puts the layers together; no graphics card: software
 	WKSOFT=--draw=soft; [ $MODE = gpu ] && WKSOFT=--draw=mixed; [ $MODE = gpu ] && [ "$SETTING" = full ] && WKSOFT=--draw=gpu
+	# 1.6.3 (Part 11): the WebKit desktop decodes video on the card only where display_up found Chromium does (VAGST)
+	WKVA=; [ -n "$VAGST" ] && WKVA="GST_PLUGIN_PATH=$VAGST"
 	# 1.5.9 (plan Part 12): rudolf-native is the window manager: rudolf-display only feeds input and shows the screen while
 	# /run/rudolf/wm-native exists (made here: rudolf-native runs as the desktop user, who cannot write /run/rudolf)
 	if [ $ENGINE = native ]; then touch /run/rudolf/wm-native; else rm -f /run/rudolf/wm-native; fi
@@ -529,9 +539,9 @@ while :; do
 	fi
 	if [ $ENGINE = native ]; then
 		EXTRA0=$EXTRA; [ -n "$ORVL" ] && EXTRA="$EXTRA $ORVL"; oracle_chrome; EXTRA=$EXTRA0
-		su -s /bin/sh rudolf -c "exec env $VLOG /usr/bin/rudolf-native --rudolf-kiosk --size=${SCW}x$SCH $WKSOFT --base=http://127.0.0.1:8080" >>/run/rudolf/native-desktop.log 2>&1 &
+		su -s /bin/sh rudolf -c "exec env $VLOG $WKVA /usr/bin/rudolf-native --rudolf-kiosk --size=${SCW}x$SCH $WKSOFT --base=http://127.0.0.1:8080" >>/run/rudolf/native-desktop.log 2>&1 &
 	elif [ $ENGINE = webkit ]; then
-		su -s /bin/sh rudolf -c "exec env $VLOG /usr/bin/rudolf-webkit --rudolf-kiosk --size=${SCW}x$SCH $WKSOFT $START" >>/run/rudolf/webkit-desktop.log 2>&1 &
+		su -s /bin/sh rudolf -c "exec env $VLOG $WKVA /usr/bin/rudolf-webkit --rudolf-kiosk --size=${SCW}x$SCH $WKSOFT $START" >>/run/rudolf/webkit-desktop.log 2>&1 &
 	else
 	webkey_start; shell_fix
 	# 1.6.1 (the owner's photo of 2026-11-21: "Oracle could not open: Oracle needs Rudolf's Chromium with its shell"): Standard's
@@ -626,6 +636,7 @@ while :; do
 			echo soft > /run/rudolf/display-mode; echo "$REASON" > /run/rudolf/display-reason
 			GLFLAGS="--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist --disable-gpu-compositing"
 			VAFEAT=""; : > /run/rudolf/vafeat   # (Part 11: no hardware decoding without the graphics card's drawing)
+			VAGST=""; : > /run/rudolf/vagst     # (nor in the WebKit desktop, which this restart starts again without it)
 			rudolf-display $DISPARGS & DISP=$!
 		fi
 		kill -0 $DISP 2>/dev/null || { rudolf-display $DISPARGS & DISP=$!; }

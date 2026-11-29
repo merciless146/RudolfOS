@@ -2036,8 +2036,51 @@ then: "Add it as 1.6.3's next step and begin the necessary work to implement it.
      display, Chromium draws with SwiftShader, and VA-API's decoded frames cannot reach SwiftShader. So hardware decoding is
      used only on "full". Making "full" the default where the card and its drivers are sound is the owner's call. The
      Vivobook's watts and processor load on each setting (a 1080p video for 5 minutes) are what to decide it by.
-   - **Native's WebKit** decodes through GStreamer. Its `va` plug-in (`gstreamer1.0-plugins-bad`'s `libgstva.so`) is not in
-     the image yet. It is a step of its own, measured the same way.
+   - **Native's and Lite's WebKit** (**built**, 2026-11-29; the measurements are the hardware session's) decode through
+     GStreamer, now on the card by the same rule as Chromium.
+     - **What WebKitGTK 2.52 asks for** (read in its source, `GStreamerCommon.cpp`, `GStreamerRegistryScanner.cpp`,
+       `GLVideoSinkGStreamer.cpp`, and in the library Ubuntu ships, 2.52.6): playbin3 with decodebin3, which takes the
+       highest-ranked decoder for each stream. It names no decoder itself. It removes only the old `vaapi` plug-in
+       (gstreamer-vaapi), unless `WEBKIT_GST_ENABLE_LEGACY_VAAPI` is set. Its GL video sink takes `memory:DMABuf` frames as
+       they are when a GBM render device is there, so the card's frames reach the screen with no copy; its fallback sink
+       takes plain frames, which the decoder then copies out.
+     - **What the `va` plug-in is** (GStreamer 1.24.2, `gstreamer1.0-plugins-bad`'s `libgstva.so`, read in its
+       `sys/va/plugin.c`): stateless VA-API decoders, `vah264dec`, `vah265dec`, `vavp8dec`, `vavp9dec`, `vaav1dec` and
+       `vampeg2dec`, registered at rank PRIMARY+1, above FFmpeg's `avdec_*` (PRIMARY), so decodebin3 takes them first. It
+       registers them per VA-API device it can open on a render node (`/dev/dri/renderD*`, found through libgudev, opened
+       through libva-drm), and only for Mesa's and Intel's drivers unless `GST_VA_ALL_DRIVERS` is set. libva looks for
+       drivers in `/usr/lib/MA/dri`, where addgpu.sh puts them. Its encoders, its post-processor and its JPEG decoder are
+       registered at rank NONE, so nothing picks them by itself (WebKit's own video encoder may name the H.264 and AV1 ones
+       for the Recorder: a check for the owner).
+     - **In the image:** `systools/addwebkit.sh` copies the plug-in to a folder of its own, `usr/lib/MA/gstreamer-1.0-va`,
+       not GStreamer's plug-in folder, with the libraries it needs that the layer lacks (`libgstva-1.0`, `libgstcodecs`).
+       **Measured: 744 KB** (into an empty tree after WebKit's own libraries; libva, libva-drm and libgudev were already
+       there). The budget is **2 MB**, and the build fails, named, above it, or when the plug-in or one of its libraries is
+       missing. `layercheck.sh` asks the release's packed layer for the plug-in in that folder, and refuses it in
+       GStreamer's own folder.
+     - **Turned on:** `display_up` sets `VAGST` to that folder only when it has set Chromium's `VAFEAT` (the card drawing,
+       Settings' "full", a VA-API driver in the image) and the plug-in is there, and writes it to `/run/rudolf/vagst`. The
+       Native and Lite desktops start with `GST_PLUGIN_PATH` set to it; on every other setting GStreamer never sees the
+       plug-in and decodes in software (FFmpeg's decoders, as before). When Xorg stops, it goes with `VAFEAT`, and the
+       desktop starts again without it. **Why the path and not ranks:** with `GST_PLUGIN_FEATURE_RANK` every WebKit would
+       still load the plug-in on every setting, and its start-up opens the card's VA-API driver (42 MB) in the plug-in
+       scanner; and the decoders are named per card (`vah264dec` on the first, `varenderD129h264dec` on a second), so a
+       list of names misses some. Kept out of the path, it is not read at all. GStreamer drops a plug-in from its
+       registry when its folder leaves the path (checked: the next start without the folder has no `va`).
+     - **Checks:** `iso/qt/host/vagst163_t.sh` runs GStreamer inside the layer's tree (a chroot, in `webkit-check.yml`, on
+       an empty tree and on the latest release's base layer): no `va` without the folder, the plug-in loaded from it with
+       it, gone again without it, every library it needs in the tree, and libva's driver folder the one addgpu.sh fills
+       (7/7 here). The runner has no graphics card, so the plug-in loads with no decoders there. `gpudec163_t.sh` 9-16 checks
+       the session's rule (16/16), `selftest_t.sh` 26-27b the self-test's words (37/37), `layercheck163_t.sh` 19-20 (20/20).
+     - **The self-test's `gpu` line** says "Chromium and the Native desktop's WebKit decode video on it", or that Chromium
+       does and Native's WebKit does not (no plug-in in the image), or that both decode on the processor.
+     - **For the owner (the hardware session):** on the Vivobook's Radeon 610M, on "full", a 1080p video (YouTube, VP9 or
+       AV1, and an H.264 MP4) on Native for 5 minutes: the processor's load and the battery's watts, with the plug-in (as
+       built) and without it (Settings' "games"), compared with Chromium's on the same video; that the picture is right
+       (no green frames, no tearing) and seeking works; System health › Self-test's `gpu` line; and a Camera video
+       recorded on "full" (the Recorder may then use the card's encoder).
+     - **If the card's decoder misbehaves on a computer:** Settings' "games" turns it off for both engines; nothing else
+       changes.
 3. **The self-test says what the computer has** (**built**). A `gpu` line in `usr/lib/rudolf/selftest`: the card, its
    kernel driver, whether a Vulkan driver answers for it (`vulkaninfo`'s summary, or the loader's own), and whether VA-API
    has a driver for it.
