@@ -99,7 +99,8 @@ awk '/^#define EXT_KIDS_MAX 8$/{f=1} /^static void reap/{f=0} f{print}' "$SRC" >
 grep -q 'getpwnam("nobody")' $W/kids.h && grep -q 'setgroups(0, NULL) || setgid(g) || setuid(u)' $W/kids.h && grep -q '_exit(126)' $W/kids.h
 ok "14. in the child, an unprivileged user -- and nothing served at all if it cannot drop" $?
 grep -q 'for (int fd = 3; fd < 1024; fd++) if (fd != keep) close(fd);' $W/kids.h; ok "15. and every descriptor the daemon had is closed but the connection" $?
-grep -q 'close(s); close(sx); ext_drop(c2); serve_ext(c2);' "$SRC"; ok "16. the drop is in the child and comes before a byte is read (serve_ext)" $?
+grep -q 'ext_drop(c2); serve_ext(c2);' "$SRC" && ! grep -q 'close(s); close(sx);' "$SRC"
+ok "16. the drop is in the child and comes before a byte is read (serve_ext), and it is the one close: nothing closes s or sx by hand beside it" $?
 grep -q 'ext_kids_live() >= EXT_KIDS_MAX' "$SRC" && grep -q 'if (p2 > 0) ext_kids_add(p2);' "$SRC" && grep -q 'waitpid(-1, NULL, WNOHANG)) > 0) ext_kids_gone(p);' "$SRC"
 ok "17. at the cap a connection is closed unserved, each child is counted, and reaping frees its place" $?
 if command -v gcc >/dev/null; then

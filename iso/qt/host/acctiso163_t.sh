@@ -1,9 +1,9 @@
 #!/bin/sh
 # 1.6.3 (docs/plan-1.6.3.md Part 10, item 1, made the rule everywhere): a request that names an account and then acts on that
-# account's things -- its Downloads, its websites' setting, its desktop's icons, widgets and wallpaper, its security keys, the
-# files brought in for it, the disc images it downloaded -- must name the account that is signed in, never merely a name of the
-# right shape, which any page of the desktop may say. Where a request carries that account's own secret instead (the vault's
-# key, a finger's own or an administrator's password), the secret is the authorisation, and the rule must not be there.
+# account's things -- its Downloads, its websites' setting, its desktop's icons, widgets and wallpaper, the files brought in
+# for it, the disc images it downloaded -- must name the account that is signed in, never merely a name of the right shape,
+# which any page of the desktop may say. Where a request carries that account's own secret instead (the vault's key, a
+# finger's or a key's own or an administrator's password), the secret is the authorisation, and the rule is not there.
 # Two halves: the rule itself, compiled and asked the session values a start can have; and every one of those requests asking
 # it, after it has read the name (a guard that ran too late would have acted already).
 #   sh acctiso163_t.sh
@@ -57,15 +57,18 @@ asks() {
 # it asks that the folder was opened with that key, so the key is the authorisation (an administrator's second account, and
 # the sign-in screen, must keep working; a locked account's folder stays shut whatever a page names)
 ! grep -q 'acct_mine' $HERE/../../$S/rudolfd-home.inc && grep -q 'home_unlocked(acct)' $HERE/../../$S/rudolfd-home.inc
-ok "4. an account's encrypted folder is its key's, not the session's: opened only by its own key, and asking that it was (so the rule is not, and must not be, there)" $?
+ok "4. an account's encrypted folder is its key's, not the session's: opened only by its own key, and asking that it was (so the rule is not there; 1.6.4 Part 1 adds it together with the administrator's way in)" $?
 asks $HERE/../../$S/rudolfd-desktop.inc 'if (!home_acct_ok(acct) || !strcmp(acct, "guest"))' "another account's websites' setting is not yours"
 ok "5. an account's websites kept encrypted with it (read, and the password to turn it off)" $?
 asks $HERE/../../$S/rudolfd-desktop.inc 'const char *a = qparam(r->query, "acct")' "another account's desktop is not yours"
 ok "6. the desktop's own state: its app catalogue, its icons, its widgets, its wallpaper" $?
 grep -c "another account's desktop is not yours" $HERE/../../$S/rudolfd-desktop.inc | grep -qx 5
 ok "6b. all five of them, read and written (the catalogue, the icons, the widgets, the wallpaper)" $?
-asks $HERE/../../$S/rudolfd-fido.inc 'const char *acct = qparam(r->query, "acct")' "another account's security keys are not yours"
-ok "7. the security keys that open an account's files" $?
+# ...and the security keys' list is left out for the same reason as fp/status: an administrator's password reset reads it for
+# another account before removing the keys the old password sealed, and the requests that change anything ask a password
+# (keys/enroll the account's own, keys/reset an administrator's and a touch: dfido_pw)
+! grep -q 'acct_mine' $HERE/../../$S/rudolfd-fido.inc && grep -q 'dfido_pw' $HERE/../../$S/rudolfd-fido.inc
+ok "7. the security keys that open an account's files: the list is the administrator's reset's to read, so the rule is not there, and the changes ask the passwords" $?
 ! grep -q 'acct_mine' $HERE/../../$S/rudolfd-fprint.inc && grep -q 'Only the account itself or an administrator' $HERE/../../$S/rudolfd-fprint.inc
 ok "8. a finger is added only with that account's own password or an administrator's, which is its authorisation (the rule is not there)" $?
 asks $HERE/../../$S/rudolfd-bring.inc 'const char *a = qparam(r->query, "acct")' "another account's files are not yours to bring in"

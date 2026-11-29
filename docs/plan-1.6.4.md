@@ -1,4 +1,4 @@
-# Rudolf OS 1.6.4: the account's own folders, an extension from a file, firmware seen, installing beside Windows, the Archive Manager's rest, and File Explorer made native
+# Rudolf OS 1.6.4: the account's own folders, an extension from a file, firmware seen, installing beside Windows, the Archive Manager's rest, File Explorer made native, and optional full-disk encryption
 
 1.6.4 follows 1.6.3. The owner, 2026-11-28: **"Add gaps 1, 2, 4, 6, 7, and 8 from the list above to the plan for 1.6.4.
 Gap numbers 3, 5, and 9 will be addressed as part of the 2.0 WendigOS project."** The list is
@@ -10,7 +10,11 @@ nothing of was built (gap 6 is 1.6.3's Part 6, gap 7 is 1.6.3's Part 10, items 2
 wave 2 pulled forward because it is the desktop's most-used window (gap 8, File Explorer, step 1). **A seventh part has
 no gap of its own:** the fingerprint readers (1.6.3's Part 2) are built, its last code step (#750) merged the day the
 owner moved them here; what is left is the owner's checklist with a real reader, and it is Part 7 so that whatever that
-checklist finds is fixed in one place. This plan is the
+checklist finds is fixed in one place. **An eighth part has no gap either:** optional full-disk encryption -- the owner's
+question of 2026-11-29, answered in 1.6.3's PR #776 -- is a choice at install time, off by default, and it is Part 8 so
+that the boot, the update, Recovery Mode and the installer's half of it are decided and tested together rather than one at
+a time.
+This plan is the
 whole of them: the parts below are their items, and 1.6.3's plan keeps what was written there with a line saying where
 it went, as `plan-1.6.3.md` does for the parts it took from 1.6.2.
 
@@ -207,6 +211,43 @@ images. What is left is the owner's own hardware, and it is this part's one item
   opens it: the TPM, a part of its own if ever), a finger instead of two-step sign-in's code, and Android's own
   fingerprint use.
 
+### Part 8. Full-disk encryption, optional (no gap of the nine; the owner's question, 2026-11-29)
+1.6.3 encrypts what matters most per account -- each home is fscrypt, opened only by its key, and a locked one cannot be read
+at all -- and leaves the rest of the disk as it is: `/persist`, the logs, the caches, swap, temporary files, and the metadata
+of who used the computer and when. Whole-disk encryption closes that, and it costs an unlock at every start and a key that
+the installer, the update and Recovery Mode all have to know about -- the most fragile part of the product, where a bug bricks
+a computer. **The decision (2026-11-29): worth having as a choice at install time, off by default, and only with its own
+tests; a part of 1.6.4, not a step of 1.6.3.**
+- **1. The choice, in the installer, off by default.** *Encrypt the whole disk* in the installer's list of what it will do,
+  beside the language and the disk, with what it protects and what it costs written under it: a passphrase at every start,
+  and a lost passphrase and recovery key mean the data is gone. A computer that does not choose it keeps exactly today's
+  layout, so no existing machine changes and nothing of this part runs on one.
+- **2. LUKS2 under the base layer, unlocked once, before the image set is mounted.** The installer makes the volume and the
+  image set lives inside it; the boot's own step asks once, before the base layer is mounted, so the session, the update and
+  Recovery Mode find an ordinary disk. Each account's fscrypt home stays exactly as it is inside it (two layers, neither
+  weakened), `/persist` is inside the volume, and so are swap and the temporary folders.
+- **3. A recovery key, printed once and tried once.** A long key made at install, shown once and told to be kept off the
+  computer, in a second LUKS keyslot, accepted by the same prompt as the passphrase; the installer's last page asks for it
+  once to prove it works. A passphrase change keeps it, so a forgotten passphrase is not a lost computer.
+- **4. The update, the installer and Recovery Mode.** An update reboots into the new layer with the volume already unlocked
+  (no second prompt, and an interrupted update leaves a volume that still opens); the USB installer can install to an
+  encrypted disk; `recovery.efi` asks for the passphrase before its own tools start and boots the official build's most
+  recent stable version from the encrypted volume as it does now from a plain one.
+- **5. The TPM, only if the owner wants the passphrase skipped.** Bound to Secure Boot's measurements after the machine is
+  set up, with the passphrase always accepted as well, and a firmware or Secure Boot update that changes the measurements
+  falling back to the passphrase with a line saying why rather than refusing to boot. Not in this part's first step.
+- **The tests:** a host test of the installer's plan (the choice off makes today's layout; on makes the volume, the image
+  set inside it, and the recovery key's keyslot, with the key opening it); the update's handover and Recovery Mode's prompt;
+  a QEMU boot with a passphrase typed at the boot prompt and the desktop coming up, and with a wrong one refused and nothing
+  mounted; and a measurement on the Vivobook of the first install and the first boot (AES-NI makes the day-to-day cost
+  small; the first write of the image set is what an encrypted install pays).
+- **Never weakened:** each account's files stay under its own fscrypt key and are unreadable while it is signed out, root
+  included; the guest's files stay in memory only; Secure Boot, lockdown, module signing and the signature checks are
+  untouched; and a computer that does not choose encryption is exactly the computer of today.
+- **Not here:** a passphrase step on 2.0's Wayland path before that path exists, a TPM-sealed key per account (today each
+  account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
+  themselves -- they are signed, not secret.
+
 ## The order
 The owner's list is the gap analysis' ranking, and this plan keeps that numbering: Part 1 is a security gap, Part 5
 continues code that is in review today, Part 6 is the one part a person feels every day, and Parts 2, 3 and 4 are the
@@ -219,6 +260,8 @@ longest (Part 4 needs a Windows computer to test on).
 6. **Part 4** — installing beside Windows.
 7. **Part 7** — fingerprints' last two pieces, the prompt first and the owner's checklist with a reader when one is
    here (nothing else waits on it).
+8. **Part 8** — full-disk encryption, optional, when the owner wants it: nothing changes for a computer that does not choose
+   it, and its measurement waits on the Vivobook.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
@@ -235,9 +278,10 @@ per-part figures the plans already record:
 | 5. The Archive Manager, items 2 to 8 | 0–2 MB (7z only if a Linux app is there; TAR.GZ uses what ships) | 0 |
 | 6. File Explorer, native | +1–3 MB (one program; native Settings is 587 KB stripped) | 0 at idle; **about −80 MB** with a window open (15–40 MB instead of ~100 MB) |
 | 7. Fingerprints, finished | 0 (the 972 KB layer shipped in 1.6.3) | 0 |
+| 8. Full-disk encryption, optional | 0 (cryptsetup is in the base; a LUKS2 header is a few MB of the volume) | 0 |
 
 So **1.6.4 lands the images at roughly 590–600 MB** (from 578), and an update still wants about 1 GB free while the new
-image set downloads. Idle memory does not move: nothing in these six parts runs at idle, and the one saving is a window
+image set downloads. Idle memory does not move: nothing in these parts runs at idle, and the one saving is a window
 that is open (Part 6). 2.0's under-700 MB target stays 2.0's, with its trimming work.
 
 ## Not in 1.6.4

@@ -473,18 +473,23 @@ while :; do
 	# inside its frames, which is worse than no policy. With the shell nothing is mounted, so only the machine's policy is
 	# wanted and there is nothing to probe.
 	EXTPOL=0; POLNS=""
-	if [ -x /usr/lib/rudolf/extpolicy ] && [ -x /usr/lib/rudolf/extns ]; then
-		if [ $SHELLON = 1 ] || /usr/lib/rudolf/extns --probe; then
-			/usr/lib/rudolf/extpolicy; EPS=$?
-			case $EPS in
-				0) EXTPOL=1; [ $SHELLON = 0 ] && POLNS="/usr/lib/rudolf/extns /run/rudolf/extdesk" ;;
-				3) if [ $SHELLON = 1 ]; then EXTPOL=1
-				   else /usr/lib/rudolf/extpolicy off; echo "extensions: the desktop page's own policy folder could not be made, so no policy is put in place and the desktop keeps loading its own two copies"; fi ;;
-			esac
-		else
-			/usr/lib/rudolf/extpolicy off
-			echo "extensions: this start cannot mount a policy folder of its own, so no policy is put in place and the desktop keeps loading its own two copies"
-		fi
+	# Every way this can fail ends with no policy at all: kept, the machine's folder would leave the page with Ruffle alone,
+	# which is the page whose frames no longer load. extpolicy takes it away where it is there, and this file's own hand
+	# where it is not (an image whose update did not finish).
+	extpol_off() {
+		if [ -x /usr/lib/rudolf/extpolicy ]; then /usr/lib/rudolf/extpolicy off
+		else rm -f /etc/chromium/policies/managed/rudolf-ext.json /etc/chromium-browser/policies/managed/rudolf-ext.json; fi
+	}
+	if [ -x /usr/lib/rudolf/extpolicy ] && { [ $SHELLON = 1 ] || { [ -x /usr/lib/rudolf/extns ] && /usr/lib/rudolf/extns --probe; }; }; then
+		/usr/lib/rudolf/extpolicy; EPS=$?
+		case $EPS in
+			0) EXTPOL=1; [ $SHELLON = 0 ] && POLNS="/usr/lib/rudolf/extns /run/rudolf/extdesk" ;;
+			3) if [ $SHELLON = 1 ]; then EXTPOL=1
+			   else extpol_off; echo "extensions: the desktop page's own policy folder could not be made, so no policy is put in place and the desktop keeps loading its own two copies"; fi ;;
+		esac
+	else
+		extpol_off
+		echo "extensions: this start cannot mount a policy folder of its own, so no policy is put in place and the desktop keeps loading its own two copies"
 	fi
 	if [ $EXTPOL = 1 ]; then : > /run/rudolf/extpol; else rm -f /run/rudolf/extpol; fi
 	RFLAG="--load-extension=$RUF"; EXTFLAG="--load-extension=$EXTS"

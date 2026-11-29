@@ -6018,7 +6018,7 @@ int main(int argc, char **argv)
 			else if (c2 >= 0) {
 				setsockopt(c2, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
 				pid_t p2 = fork();
-				if (p2 == 0) { close(s); close(sx); ext_drop(c2); serve_ext(c2); shutdown(c2, SHUT_WR); close(c2); _exit(0); }
+				if (p2 == 0) { ext_drop(c2); serve_ext(c2); shutdown(c2, SHUT_WR); close(c2); _exit(0); }   /* (ext_drop closes s and sx too: one place closes everything but the connection) */
 				if (p2 > 0) ext_kids_add(p2);
 				close(c2);
 			}

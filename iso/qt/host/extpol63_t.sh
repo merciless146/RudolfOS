@@ -109,8 +109,10 @@ EXTPOL_SRC=$T/dest EXTPOL_DIR=$T/mad EXTPOL_DESK=$T/desk sh "$EP" off > $T/e5.tx
 [ $r = 1 ] && [ ! -e $T/mad/rudolf-ext.json ] && [ ! -e $T/desk/rudolf-ext.json ]
 ok "19c. extpolicy off takes both away, which is what such a start asks for (and then the two --load-extension copies are passed again)" $?
 P1=$(grep -n 'extns --probe' "$SES" | head -1 | cut -d: -f1); P2=$(grep -n 'extpolicy; EPS' "$SES" | head -1 | cut -d: -f1)
-[ -n "$P1" ] && [ -n "$P2" ] && [ "$P1" -lt "$P2" ] && [ "$(grep -c 'extpolicy off' "$SES")" -ge 2 ]
+[ -n "$P1" ] && [ -n "$P2" ] && [ "$P1" -lt "$P2" ] && [ "$(grep -c 'extpol_off' "$SES")" -ge 3 ] && grep -q 'extpolicy off' "$SES"
 ok "19d. the session probes first, and both ways it can fail end with the policy taken away and no --load-extension emptied" $?
+grep -q 'rm -f /etc/chromium/policies/managed/rudolf-ext.json' "$SES" && ! grep -q 'if \[ -x /usr/lib/rudolf/extpolicy \] && \[ -x /usr/lib/rudolf/extns \]' "$SES"
+ok "19f. and an image whose update did not finish (no extpolicy, or no extns) still has the machine's policy taken away, by the session's own hand (a static check: the folder is root's)" $?
 if [ "$(id -u)" = 0 ] || { command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; }; then
 	SU=""; [ "$(id -u)" != 0 ] && SU="sudo -n"; mkdir -p $T/mad
 	$SU env EXTNS_MAD=$T/mad sh "$NS" --probe; ok "19e. and yes when it can -- the runner's own kernel, as root (a booted image has it too)" $?

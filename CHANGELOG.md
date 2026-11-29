@@ -22,11 +22,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closes every descriptor the system service had but the connection, and no more than eight run at once, so nothing there can
   be made to fork without limit or to read as root.
 - Fixed: **an account's own things stay its own** (Part 10, item 1's rule, where it belongs). Requests name an account for its
-  websites' setting, its desktop's catalogue, icons, widgets and wallpaper, its security keys, the files brought in for it and
-  its downloaded disc images; each was checked only for the name being a name, and each now refuses any account but the one
-  signed in (the sign-in screen names none yet, and keeps working). Not where the request carries that account's own secret
-  instead: its folder's files are opened only by its 256-bit key, and a finger only with its own password or an administrator's
-  -- so a second account on the same computer, and an administrator adding a finger for someone else, keep working.
+  websites' setting, its desktop's catalogue, icons, widgets and wallpaper, the files brought in for it and its downloaded disc
+  images; each was checked only for the name being a name, and each now refuses any account but the one signed in (the sign-in
+  screen names none yet, and keeps working). Not where the request carries that account's own secret instead: a folder is
+  opened only by its 256-bit key (a locked one cannot be opened at all), a finger or a key only with its own password or an
+  administrator's -- and the list of an account's keys is what an administrator's password reset reads before removing the keys
+  the old password sealed, so that reset keeps working too. (The folder's own sign-in check is 1.6.4 Part 1's, with the
+  administrator's way in beside it.)
 - **PipeWire and WirePlumber, beside PulseAudio** (Part 9, begun): the camera and the microphone's capture need
   PipeWire under WebKitGTK 2.52, so it now starts with the session beside PulseAudio, which keeps the sound cards
   (WirePlumber's ALSA monitor is off). No `pipewire-pulse`; nothing listens.
