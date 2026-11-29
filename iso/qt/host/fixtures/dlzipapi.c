@@ -31,6 +31,10 @@ static void one(const char *spec)
 	const char *w = sp + 1, *q = strchr(w, '?');
 	if (q) { snprintf(r.path, sizeof r.path, "%.*s", (int)(q - w), w); snprintf(r.query, sizeof r.query, "%s", q + 1); } else snprintf(r.path, sizeof r.path, "%s", w);
 	char tf[] = "/tmp/dlzipapi-XXXXXX"; r.fd = mkstemp(tf); unlink(tf);
+	/* (1.6.3 Part 10: DLZIPAPI_BODY=FILE is the request's body, for dl/put) */
+	static char *bodyb; const char *bf = getenv("DLZIPAPI_BODY");
+	if (bf && *bf) { FILE *bfp = fopen(bf, "rb"); if (bfp) { fseek(bfp, 0, SEEK_END); long bl = ftell(bfp); rewind(bfp); free(bodyb); bodyb = malloc(bl + 1);
+		if (bodyb && fread(bodyb, 1, bl, bfp) == (size_t)bl) { r.body = bodyb; r.blen = (size_t)bl; } fclose(bfp); } }
 	/* (1.6.3 review: "POST home/guest" reaches api_home, the guest's sign-in; DLZIPAPI_INSTALLED=1 is an installed system) */
 	if (!strncmp(r.path, "home/", 5)) api_home(&r, r.path + 5, !strcmp(r.method, "POST")); else api_dl(&r, r.path, !strcmp(r.method, "POST"));
 	lseek(r.fd, 0, SEEK_SET); char b[1 << 16]; ssize_t n; size_t tot = 0; char *all = NULL;
