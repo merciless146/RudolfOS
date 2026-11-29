@@ -9,7 +9,9 @@ in Rudolf OS makes a CRX, and Chromium will not install one it cannot verify.
                                        released CRX files are signed with is made offline by the owner and kept in the
                                        "release" environment's secret, never in this tree and never by a session.
   mkcrx.py id KEY.pem                  the extension ID that key gives (a-p, as Chrome names an extension)
-  mkcrx.py pack DIR OUT.crx KEY.pem    the directory as a CRX3 file, signed; writes OUT.crx.json (its id, version, size).
+  mkcrx.py pack DIR OUT.crx KEY.pem [--shell-excluded]
+                                       the directory as a CRX3 file, signed; writes OUT.crx.json (its id, version, size, and
+                                       what the policy for the shell does with it -- "included" unless --shell-excluded).
                                        **One key an extension**: the ID is the key's, so two extensions packed with one key
                                        would claim one ID and Chromium would take them for the same extension. Ruffle for
                                        Oracle and the web frames extension each get their own key.
@@ -17,7 +19,9 @@ in Rudolf OS makes a CRX, and Chromium will not install one it cannot verify.
                                        packed extension by id, its version and BASE_URI/<name>.crx -- and, beside it,
                                        OUTDIR/policy.json and OUTDIR/policy-shell.json: the managed policy the desktop's
                                        Chromium reads (Part 7, step 2), which forces these extensions in from BASE_URI/
-                                       update.xml and refuses every other. Written here so their ids and their address are
+                                       update.xml and refuses every other. The shell's policy is the same minus every
+                                       extension whose JSON says "shell": "excluded" -- that field, never a file name, is
+                                       what leaves an extension out with the shell; a JSON without it stops the build. Written here so their ids and their address are
                                        update.xml's own. **They exist only when this command ran -- that is, only once the
                                        owner's two signing keys were made** (see iso/systools/mkcrx-ext.sh): without them the
                                        build has no CRX and no policy, and /usr/lib/rudolf/extpolicy leaves the desktop's
@@ -145,8 +149,8 @@ class _Growing:                        # zipfile wants a file; this one only gro
         return self.b
 
 
-def pack(source, out, key):
-    """(the CRX's bytes, its id, the manifest's version)"""
+def pack(source, out, key, shell='included'):
+    """(the CRX's bytes, its id, the manifest's version), with what the shell's policy does with it"""
     if not os.path.isdir(source):
         sys.exit('mkcrx: %s is not a folder' % source)
     man = os.path.join(source, 'manifest.json')
@@ -203,7 +207,10 @@ def update(outdir, base, jsons):
             shutil.copyfile(src, os.path.join(outdir, name))
         apps.append("  <app appid='%s'>\n    <updatecheck codebase='%s/%s' version='%s'/>\n  </app>"
                     % (m['id'], base.rstrip('/'), name, m['version']))
-        exts.append((m['id'], name))
+        if m.get('shell') not in ('included', 'excluded'):
+            sys.exit('mkcrx: %s does not say what the shell does with it ("shell": "included" or "excluded"): a policy is '
+                     'not guessed from a file name' % j)
+        exts.append((m['id'], name, m['shell']))
     xml = ("<?xml version='1.0' encoding='UTF-8'?>\n"
            "<gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>\n" + '\n'.join(apps) + '\n</gupdate>\n')
     out = os.path.join(outdir, 'update.xml')
@@ -214,11 +221,13 @@ def update(outdir, base, jsons):
         print('  forcelist: ' + a.split("appid='")[1].split("'")[0] + ';' + base.rstrip('/') + '/update.xml')
     # Part 7, step 2: the two policy files. "*" blocked is what refuses every other extension -- by Chromium itself, not by
     # Rudolf OS around it; each of ours is force_installed from the address above. With the shell (1.2+) Oracle's tabs are real
-    # pages and the web frames extension is left out, as it has been since 1.5.x, so the shell's policy names Ruffle only.
+    # pages and the web frames extension is left out, as it has been since 1.5.x, so the shell's policy names Ruffle only. Which
+    # extension that is comes from its own metadata ("shell": "excluded"), not from what its CRX file happens to be called: a
+    # rename must not be able to put a frame-protection-stripping extension on the owner's real tabs.
     url = base.rstrip('/') + '/update.xml'
-    for fname, keep in (('policy.json', exts), ('policy-shell.json', [e for e in exts if e[1] != 'frames.crx'])):
+    for fname, keep in (('policy.json', exts), ('policy-shell.json', [e for e in exts if e[2] != 'excluded'])):
         settings = {'*': {'installation_mode': 'blocked'}}
-        for eid, _name in keep:
+        for eid, _name, _shell in keep:
             settings[eid] = {'installation_mode': 'force_installed', 'update_url': url}
         with open(os.path.join(outdir, fname), 'w') as f:
             json.dump({'ExtensionSettings': settings}, f, indent=1, sort_keys=True)
@@ -237,9 +246,10 @@ def main(a):
         print(a[2])
     elif cmd == 'id' and len(a) == 3:
         print(extension_id(hashlib.sha256(pubkey_der(a[2])).digest()[:16]))
-    elif cmd == 'pack' and len(a) == 5:
-        crx, eid, version = pack(a[2], a[3], a[4])
-        meta = {'id': eid, 'version': version, 'crx': os.path.basename(a[3]), 'bytes': len(crx)}
+    elif cmd == 'pack' and a[2:5] and a[5:] in ([], ['--shell-excluded']):
+        shell = 'excluded' if a[5:] else 'included'
+        crx, eid, version = pack(a[2], a[3], a[4], shell)
+        meta = {'id': eid, 'version': version, 'crx': os.path.basename(a[3]), 'bytes': len(crx), 'shell': shell}
         with open(a[3] + '.json', 'w') as f:
             json.dump(meta, f, indent=1, sort_keys=True)
             f.write('\n')

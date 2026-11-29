@@ -22,5 +22,7 @@ trap 'rm -rf "$W"' EXIT INT TERM
 printf '%s\n' "$CRX_KEY_RUFFLE" > $W/ruffle.pem; printf '%s\n' "$CRX_KEY_FRAMES" > $W/frames.pem; chmod 600 $W/ruffle.pem $W/frames.pem
 mkdir -p "$DEST" || exit 1
 python3 "$HERE/mkcrx.py" pack "$SRC/ruffle-ext" "$DEST/ruffle.crx" $W/ruffle.pem || exit 1
-python3 "$HERE/mkcrx.py" pack "$SRC/frames" "$DEST/frames.crx" $W/frames.pem || exit 1
+# the web frames extension is left out when the shell is on (Oracle's tabs are real pages then, and an extension that strips
+# frame protections has no business on them): said here, in its metadata, because that is what the policy reads
+python3 "$HERE/mkcrx.py" pack "$SRC/frames" "$DEST/frames.crx" $W/frames.pem --shell-excluded || exit 1
 python3 "$HERE/mkcrx.py" update "$DEST" "$URL" "$DEST/ruffle.crx.json" "$DEST/frames.crx.json" || exit 1

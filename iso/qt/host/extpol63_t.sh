@@ -48,6 +48,34 @@ assert p['*']['installation_mode'] == 'blocked'
 assert sys.argv[2] in p and sys.argv[3] not in p, sorted(p)
 P
 
+# a rename cannot move an extension in or out of the shell's policy: what decides it is the extension's own metadata
+cp -a $T/dest $T/rn; mv $T/rn/frames.crx $T/rn/webframes.crx
+python3 - $T/rn/frames.crx.json <<'P'
+import json, sys
+j = json.load(open(sys.argv[1])); j['crx'] = 'webframes.crx'
+json.dump(j, open(sys.argv[1], 'w'), indent=1, sort_keys=True)
+P
+python3 $MK update $T/rn http://127.0.0.1:8731/ext $T/rn/ruffle.crx.json $T/rn/frames.crx.json >/dev/null 2>&1
+python3 - $T/rn/policy.json $T/rn/policy-shell.json "$RID" "$FID" <<'P' > $T/rn.txt 2>&1
+import json, sys
+both = json.load(open(sys.argv[1]))['ExtensionSettings']
+shell = json.load(open(sys.argv[2]))['ExtensionSettings']
+assert sys.argv[3] in both and sys.argv[4] in both, sorted(both)
+assert sys.argv[3] in shell, sorted(shell)
+assert sys.argv[4] not in shell, sorted(shell)
+P
+ok "6b. renaming the CRX changes nothing: the frames extension is still out of the shell's policy (its metadata says so)" $?
+# and a JSON that does not say stops the build, rather than being guessed either way
+python3 - $T/rn/frames.crx.json <<'P'
+import json, sys
+j = json.load(open(sys.argv[1])); j.pop('shell', None)
+json.dump(j, open(sys.argv[1], 'w'), indent=1, sort_keys=True)
+P
+rm -f $T/rn/policy.json $T/rn/policy-shell.json
+python3 $MK update $T/rn http://127.0.0.1:8731/ext $T/rn/ruffle.crx.json $T/rn/frames.crx.json > $T/rn2.txt 2>&1; r=$?
+[ $r != 0 ] && has 'does not say what the shell does' $T/rn2.txt
+ok "6c. a CRX whose metadata does not say what the shell does is refused, never guessed" $?
+
 # ---- the start's half: extpolicy, and the session that calls it
 EXTPOL_SRC=$T/dest EXTPOL_DIR=$T/mad sh "$EP" desktop > $T/e1.txt 2>&1; ok "7. extpolicy puts the policy where Chromium reads it" $?
 cmp -s $T/dest/policy.json $T/mad/rudolf-ext.json; ok "8. byte for byte what the build wrote (no rewriting on the device)" $?
@@ -73,6 +101,18 @@ ok "20. all three (the desktop's, Oracle's, the Tor windows') take the flag that
 mkdir -p $T/nokey; sh "$MX" $T/nokey > $T/mx2.txt 2>&1; r=$?
 [ $r = 0 ] && [ -z "$(ls $T/nokey)" ] && has "not packed" $T/mx2.txt && has "CRX_KEY_RUFFLE" $T/mx2.txt
 ok "21. without the owner's keys the release packs nothing, says so, writes nothing, and does not fail" $?
+
+# ---- the release's half: what the release step writes reaches the image layer the release builds
+# ci_release.sh's base branch copies the whole tree once (its own "cp -a sys/root/." line), and base-remove.txt does not take
+# any of this back out -- so the same copy, done here on a copy of the tree, is what the CRXs travel by.
+CR=$HERE/../../systools/ci_release.sh
+has 'cp -a sys/root/.' "$CR"; ok "21b. the base layer is the whole sys/root tree, copied over (not a list of files)" $?
+grep -q '^usr/lib/rudolf/ext' $HERE/../../systools/base-remove.txt && B=1 || B=0
+cp -a $HERE/../../sys/root $T/root && CRX_KEY_RUFFLE=$(cat $T/r.pem) CRX_KEY_FRAMES=$(cat $T/f.pem) sh "$MX" $T/root/usr/lib/rudolf/ext > $T/mx3.txt 2>&1
+cp -a $T/root/. $T/broot/ 2>/dev/null
+[ $B = 0 ] && for f in ruffle.crx frames.crx update.xml policy.json policy-shell.json; do [ -s $T/broot/usr/lib/rudolf/ext/$f ] || { echo "   missing from the base layer: $f"; B=1; }; done
+[ $B = 0 ] && EXTPOL_SRC=$T/broot/usr/lib/rudolf/ext EXTPOL_DIR=$T/mad3 sh "$EP" desktop >/dev/null 2>&1 && [ -s $T/mad3/rudolf-ext.json ]
+ok "21c. what the release step writes is in the base layer's tree, and the desktop's policy comes out of it" $?
 
 # ---- Chromium's half (CI: needs a writable policy folder and Xvfb)
 CH=${CHROME:-$(ls -d /opt/pw-browsers/chromium-*/chrome-linux*/chrome 2>/dev/null | tail -1)}
