@@ -1001,6 +1001,105 @@ sign-out), as a separate window (1.6.2 Part 29 frames it). Turning the setting o
   stores and a crash in between (on a fake profile) -- then the build on Chromium, the QEMU test and the owner's checklist.
   **Nothing of the mount is built, and nothing of the setting's behaviour is changed yet.**
 
+#### Status (2026-11-29, scheduled session): proof 2 done -- the mount, its removal at sign-out, and a real Chromium writing into it
+- **Built (step 1 of the owner's three; branch `oracle-inpage-mount`):** `iso/sys/rudolfd-webmount.inc` and one narrow request,
+  `POST oracle/inpage?acct=ID` (`GET` says `{"mounted","sealed","why"}`), done as root by the drives helper (`drives web-mount ACCT`,
+  then drives-home's `owm_mount`, rudolfd's own code as for the home folders). It mounts the account's encrypted Oracle folder's
+  `inpage` (`/persist/oracle/ID/inpage`, the home folder's key, checked to carry the same key as the home folder) over that
+  account's websites' folder in the desktop's browser, `/home/rudolf/.rudolf-browser/Default/Storage/ext/<the shell's key>/<bucket>`.
+  Refused unless ID is the account signed in now (its own session, stricter than `acct_mine`: nobody signed in is refused too),
+  never Guest, only with the setting on and the folder open. Every folder on the way is opened by descriptor one name at a time
+  (`openat2`: no link, no other mount crossed, each the browser user's), and the mount is made onto that descriptor (`open_tree`,
+  `move_mount`), nosuid, nodev, noexec. The shell's key is found, not guessed: the one 45-character `i...=` path under
+  `Storage/ext` with a `def` folder (its `/` characters are folders), and with none or two nothing is mounted. (Its formula is not
+  sha256 of the shell's origin, its bundle id or its app id in any form tried; finding it is enough, since where in the profile
+  the mount lands cannot widen what is readable: the browser already reads the signed-in account's folder, and no other account's
+  is ever mounted.) A second account's sign-in while another's mount is still there takes that one away first: never both.
+- **Measured (a real Chromium, 153.0.8010.12): Chromium never lets go of a partition's files while it runs.** A minute after the
+  last frame of a partition was gone, 17 of its files were still open (Cookies, Trust Tokens, Shared Dictionary, Local Storage
+  and Session Storage's LevelDB, the caches). So proof 2 answers the plan's second question this way:
+  - **At the mount:** a clear folder Chromium already holds (a POSIX lock on any of its files: SQLite's, LevelDB's) is refused
+    -- the account's websites would be split between two places -- and the reason is kept for the page and System health.
+    This happens only when the setting was off earlier in the same start of the browser.
+  - **At sign-out** (rudolfd's `home_lock`, before the key is taken out, on every path that signs out): an empty, read-only
+    seal is put *beneath* the mount (`MOVE_MOUNT_BENEATH`) and the mount is then taken away, so there is no moment in which a file
+    Chromium makes there by name lands in the clear profile. With any file still held, **the desktop's browser is started again**
+    (`shell-switch`, the Chromium desktop only; said in System health): that lets go of them all, and the second key removal
+    `home_lock` already does then wipes the key. The seal stays until the account's next sign-in: the mount replaces it (beneath
+    it, then the seal is taken away), or, with the setting off by then, the sign-in takes it away so the partition is the clear
+    profile's again.
+  - **A crash or power loss** in between: the mounts are in memory and gone; on the drive the account's websites were only ever
+    written into its encrypted folder (the clear folder under the mount is never written while it is mounted, and the seal is
+    read-only), and the next sign-in mounts again before the first tab.
+- **Tests:** `iso/qt/host/webmount163_t.sh` (a made-up profile laid out as Chromium lays it out, a real ext4 drive with the encrypt
+  feature, a private mount namespace; rudolfd's own sign-in and sign-out): **38/38**, and **41/41** with `WM_VIA=helper` (through
+  the drives helper and drives-home) -- the setting off, another account, Guest and nobody signed in refused; the mount over
+  exactly the account's folder, nosuid/nodev/noexec, its folder the browser user's inside the encrypted folder; what is written
+  lands encrypted; sign-out takes it away and seals it, nothing of it under the seal or on the drive, also to root; a file held
+  at sign-out starts the browser again and the key is wiped once it is let go; signed in again the websites are back; the
+  setting off unseals; a clear folder in use is refused with why; a second account's sign-in takes the first one's away; links
+  at the profile, `Storage/ext`, the key's folders and the account's folder, another mount on the way, something already mounted
+  there, two shells' storages, a folder not the browser user's and no shell storage yet are all refused; a record folder the
+  browser's user made is not trusted (nothing mounted), and a link put where the restart's file goes is not followed by root. Both run in
+  `oracle-encrypted-check.yml`'s host job. **`iso/qt/native/oraencmount63_t.sh`** (the job "mount": as root in a private mount
+  namespace) runs `oraencpart63_t.js` with the mount: Chromium running, the account signs in and is mounted before its first
+  tab, then every check of proof 1 holds **and** all of the account's sites' files are in its encrypted folder (none of the
+  other account's); at sign-out the mount is gone and sealed, Chromium still holds files (so it is told to start again),
+  nothing of the sites is in the profile, and once Chromium has closed the key is wiped (the names unreadable, no marker on the
+  drive); signed in again, the site is still signed in. **PASS** here (Playwright's Chromium 153.0.8010.12).
+- **Not changed yet:** the page does not ask for the mount, so with the setting on Oracle still opens in its own window (step 3).
+  Nothing of Native or Lite changes: their Oracle is a Chromium of its own whose profile is the encrypted folder already.
+- **For the owner to decide:** the browser started again at sign-out (a few seconds before the sign-in screen is back) is what
+  keeps the promise "locked at sign-out"; the other choice is to leave the files Chromium holds readable to it until its next
+  start, as Standard's own window does for the seconds it takes to close. Built as the first; one line to change.
+- **Next:** step 2 (the passwords: where Oracle's own manager keeps them with the setting on), then step 3 (the page asks for
+  the mount before an account's first tab and keeps the tabs in the page when it succeeded; the window, and System health's
+  why, when it did not).
+
+#### Status (2026-11-29, scheduled session): step 2 (proof 3) done -- the passwords are already only in the account's encrypted folder
+- **Where they are:** Oracle's own password manager (Part 7, step 1: rudolfd's `oracle/pw/*`, `rudolf-portal --webpw`) keeps them
+  in the account's **login keyring**, which `/usr/lib/rudolf/keyring` keeps in the account's home folder
+  (`~/.local/share/keyrings`). That home folder is `/persist/accounts/ID`, encrypted with the **same key** as
+  `/persist/oracle/ID`, and bound as the home of the account's own Linux user (0700). So, with the setting on or off, the
+  passwords live only in the account's encrypted folder, are locked at sign-out, and nothing of them reaches the desktop's
+  browser, its profile or the in-page mount of step 1. Chromium's own password manager saves nothing from Oracle's tabs: it
+  never sees a Controlled Frame (#684, and proof 1 found no partition with a `Login Data` of its own).
+- **Nothing is moved, and on purpose:** putting them in `/persist/oracle/ID` would make them readable to the desktop's browser user
+  while the account is signed in. Where they are now, only the account's own Linux user can read them.
+- **Found, for the record:** the keyring has no password of its own (gnome-keyring's text format, as the keyring script says),
+  so what keeps it is the home folder's encryption and its user's permissions alone: unreadable to anyone, root included, once
+  signed out. The test confirms it.
+- **Test:** `iso/qt/host/webpwenc163_t.sh` (`keyring-check.yml`; the real gnome-keyring-daemon, dbus and rudolf-portal, as the
+  account's user, on an ext4 drive with the encrypt feature, rudolfd's own sign-in and sign-out, step 1's mount in place):
+  **10/10**. A password kept with the setting on is in the keyring in the encrypted home (0700) and nowhere else on the drive
+  (not in the Oracle folder, not in its mount, not in the browser's profile); with the setting off, the same place; signed out
+  (the keyring stopped with the account's programs, then the key taken out) no password is readable anywhere, also to root;
+  signed in again, it is there again.
+- **Next:** step 3, the page's half.
+
+#### Status (2026-11-29, scheduled session): step 3 built -- the setting on keeps Oracle's tabs in the page on Standard
+- **Built (`desktop/oraenc60.js`):** on Standard with the shell (Oracle's real tabs), an account with the setting on asks rudolfd for
+  the mount (`POST oracle/inpage`, step 1) right after signing in. **When it worked,** every Oracle window opens in the page,
+  as with the setting off: no window of its own, the same tabs, with the websites in the account's encrypted folder. **When it
+  did not** (the reason is rudolfd's, also in System health), Oracle opens in its own window (orawin), as in 1.6.1-1.6.2, and
+  Settings › Oracle says why. While the mount is being asked, an Oracle window waits for the answer (it opens a moment later),
+  so no tab of the account ever opens before its folder is in place. Turning the setting on later in a session asks then;
+  rudolfd refuses if the account's websites were already opened in the clear this start, and Oracle uses its own window until the
+  next sign-in. Signing out forgets the answer; rudolfd takes the mount away at `home/lock`. Without the shell (the desktop page
+  alone) nothing is asked and the window is used, as before. Settings' text: "Oracle's tabs stay in the desktop; signing out takes
+  a few seconds longer while the desktop lets go of your websites."
+- **Native and Lite are unchanged,** and the native rule holds: Native's Oracle is already Rudolf's Chromium of its own whose
+  profile is the encrypted folder, drawn as Oracle's windows like the page's, and Lite's tabs already use the encrypted folder
+  (rudolf-webkit's `webdir`).
+- **Tests:** `oraacct60_t.js` **42/42** (cases 35-41 new): the window waits for the mount and its first tab comes after it;
+  mounted, Oracle opens in the page with nothing of orawin; not mounted, orawin as before and Settings says why; sign-out forgets;
+  no shell, nothing asked; rudolfd's checks in its source. `winapi.h` regenerated (the page now asks `oracle/inpage`).
+- **Left: the owner's checklist on the Vivobook** (Chromium mode, the setting on): two accounts in turn, each sees only its own
+  signed-in sites in the page's tabs; sign out (the browser starts again once) and the data is unreadable (`ls /persist/oracle/ID`
+  as root shows scrambled names, a cookie's value is in no file of `/home/rudolf/.rudolf-browser`); sign in again, still signed
+  in. Then the QEMU test the plan names (sign in, a site's cookie kept, sign out, the drive read from outside) can be added to
+  the release checks.
+
 **The way to have both** (to be proven first): while the account is signed in, rudolfd mounts the account's encrypted Oracle
 folder over that account's partition's storage folder inside the desktop's Chromium profile (bind mount, as Documents are
 mounted over /home/rudolf for Linux apps); at sign-out the partition's tabs are closed, Chromium is made to let go of the

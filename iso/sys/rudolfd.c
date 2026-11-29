@@ -4877,6 +4877,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-guard.inc"     /* 1.6.1: Blitzen hardened against giving away secrets (plan-1.6.1 Part 26) */
 #include "rudolfd-dev.inc"       /* 1.6.0: Blitzen as a developer's agent (plan Part 19) */
 #include "rudolfd-webpw.inc"     /* 1.6.3: Oracle's own password manager, its passwords in the account's keyring (plan-1.6.3 Part 7) */
+#include "rudolfd-webmount.inc"  /* 1.6.3: an account's websites in its encrypted folder in the page's own tabs (plan-1.6.3 Part 5) */
 #include "rudolfd-game.inc"      /* 1.6.1: game mode (plan-1.6.1 Part 19) */
 #include "rudolfd-lxprog.inc"    /* 1.6.2: Linux apps' progress on their taskbar buttons (plan-1.6.2 Part 25b) */
 #include "rudolfd-gpu.inc"       /* 1.6.1: Settings › Display › Graphics driver (plan-1.6.1 Part 19) */
@@ -5562,6 +5563,7 @@ static void api(struct req *r)
 	   each refusing its actions without POST itself: after the line below, every GET of theirs was answered 400 "use POST" */
 	if (!strncmp(p, "keyring/", 8)) { api_keyring(r, p + 8, post); return; }   /* 1.6.0 (plan Part 14) */
 	if (!strncmp(p, "oracle/pw/", 10)) { api_webpw(r, p + 10, post); return; }   /* 1.6.3 (plan-1.6.3 Part 7): Oracle's passwords */
+	if (!strcmp(p, "oracle/inpage")) { api_owm(r, post); return; }   /* 1.6.3 (plan-1.6.3 Part 5): its websites' mount (GET: its state) */
 	if (!strncmp(p, "sysext/", 7)) { api_sysext(r, p + 7, post); return; }   /* 1.6.0 (plan Part 13) */
 	if (!strcmp(p, "gpu/driver") || !strncmp(p, "gpu/driver/", 11)) { api_gpudriver(r, p[10] ? p + 11 : "", post); return; }   /* 1.6.1 (plan-1.6.1 Part 19) */
 	if (!strncmp(p, "game/", 5)) { api_game(r, p + 5, post); return; }   /* 1.6.1 (plan-1.6.1 Part 19) */
