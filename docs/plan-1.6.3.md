@@ -1056,6 +1056,27 @@ sign-out), as a separate window (1.6.2 Part 29 frames it). Turning the setting o
   the mount before an account's first tab and keeps the tabs in the page when it succeeded; the window, and System health's
   why, when it did not).
 
+#### Status (2026-11-29, scheduled session): step 2 (proof 3) done -- the passwords are already only in the account's encrypted folder
+- **Where they are:** Oracle's own password manager (Part 7, step 1: rudolfd's `oracle/pw/*`, `rudolf-portal --webpw`) keeps them
+  in the account's **login keyring**, which `/usr/lib/rudolf/keyring` keeps in the account's home folder
+  (`~/.local/share/keyrings`). That home folder is `/persist/accounts/ID`, encrypted with the **same key** as
+  `/persist/oracle/ID`, and bound as the home of the account's own Linux user (0700). So, with the setting on or off, the
+  passwords live only in the account's encrypted folder, are locked at sign-out, and nothing of them reaches the desktop's
+  browser, its profile or the in-page mount of step 1. Chromium's own password manager saves nothing from Oracle's tabs: it
+  never sees a Controlled Frame (#684, and proof 1 found no partition with a `Login Data` of its own).
+- **Nothing is moved, and on purpose:** putting them in `/persist/oracle/ID` would make them readable to the desktop's browser user
+  while the account is signed in. Where they are now, only the account's own Linux user can read them.
+- **Found, for the record:** the keyring has no password of its own (gnome-keyring's text format, as the keyring script says),
+  so what keeps it is the home folder's encryption and its user's permissions alone: unreadable to anyone, root included, once
+  signed out. The test confirms it.
+- **Test:** `iso/qt/host/webpwenc163_t.sh` (`keyring-check.yml`; the real gnome-keyring-daemon, dbus and rudolf-portal, as the
+  account's user, on an ext4 drive with the encrypt feature, rudolfd's own sign-in and sign-out, step 1's mount in place):
+  **10/10**. A password kept with the setting on is in the keyring in the encrypted home (0700) and nowhere else on the drive
+  (not in the Oracle folder, not in its mount, not in the browser's profile); with the setting off, the same place; signed out
+  (the keyring stopped with the account's programs, then the key taken out) no password is readable anywhere, also to root;
+  signed in again, it is there again.
+- **Next:** step 3, the page's half.
+
 **The way to have both** (to be proven first): while the account is signed in, rudolfd mounts the account's encrypted Oracle
 folder over that account's partition's storage folder inside the desktop's Chromium profile (bind mount, as Documents are
 mounted over /home/rudolf for Linux apps); at sign-out the partition's tabs are closed, Chromium is made to let go of the
