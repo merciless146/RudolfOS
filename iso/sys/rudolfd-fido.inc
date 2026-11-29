@@ -392,7 +392,11 @@ static void api_keys(struct req *r, const char *w, int post)
 	if (!*w) {
 		if (post) { reply_err(r->fd, 405, "GET"); return; }
 		const char *acct = qparam(r->query, "acct"); if (!home_acct_ok(acct) || !strcmp(acct, "guest")) { reply_err(r->fd, 400, "acct?"); return; }
-		if (!acct_mine(acct)) { reply_err(r->fd, 403, "another account's security keys are not yours"); return; }   /* (1.6.3 Part 10, item 1's rule) */
+		/* (1.6.3 Part 10, item 1's rule) not here, and it must not be: this is the list an administrator's own password
+		   reset reads for the account whose password it is changing (desktop/fido61.js acReset, which removes the keys the old
+		   password sealed before the new one is made), and the requests that change anything ask the account's own password
+		   (keys/enroll) or an administrator's and a touch (keys/reset, dfido_pw). Refused here, that reset would skip the
+		   removal and leave the account's keys behind, sealed under a password that no longer exists. */
 		dfrec R; int bad = dfido_read(acct, &R); int lib = dfx_load(); char paths[8][256]; int nd = lib ? dfx_devs(paths, 8) : 0;
 		str o = {0}; sadd(&o, "{\"ok\":true,\"bad\":%s,\"req\":%s,\"lib\":%s,\"devs\":%d,\"keys\":[", bad ? "true" : "false", R.req ? "true" : "false", lib ? "true" : "false", nd);
 		for (int i = 0; i < R.n; i++) { sadd(&o, "%s{\"i\":%d,\"name\":", i ? "," : "", i); sjson(&o, R.k[i].name); sadd(&o, ",\"added\":%lld,\"last\":%lld}", R.k[i].added, R.k[i].last); }

@@ -5,6 +5,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.3 (in progress)
 
+Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
+  unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
+  account's data kept to its own.
 - New: **the desktop's Chromium installs only Rudolf OS's own two extensions and refuses every other one itself** (Part 7,
   step 2): Ruffle for Oracle and the web frames extension are signed CRX files, forced in from an address on the computer's own
   loopback, and a policy file blocks every other extension. Two policies, because the folder is one for the whole computer:
@@ -22,11 +25,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closes every descriptor the system service had but the connection, and no more than eight run at once, so nothing there can
   be made to fork without limit or to read as root.
 - Fixed: **an account's own things stay its own** (Part 10, item 1's rule, where it belongs). Requests name an account for its
-  websites' setting, its desktop's catalogue, icons, widgets and wallpaper, its security keys, the files brought in for it and
-  its downloaded disc images; each was checked only for the name being a name, and each now refuses any account but the one
-  signed in (the sign-in screen names none yet, and keeps working). Not where the request carries that account's own secret
-  instead: its folder's files are opened only by its 256-bit key, and a finger only with its own password or an administrator's
-  -- so a second account on the same computer, and an administrator adding a finger for someone else, keep working.
+  websites' setting, its desktop's catalogue, icons, widgets and wallpaper, the files brought in for it and its downloaded disc
+  images; each was checked only for the name being a name, and each now refuses any account but the one signed in -- with nobody
+  signed in nothing is refused, which is the sign-in screen's moment, and the guest's and the shared stores stay nobody's. Not
+  where the request carries that account's own secret instead: a folder is opened only by its 256-bit key (a locked one cannot
+  be opened at all), a finger or a key only with its own password or an administrator's -- and the list of an account's keys is
+  what an administrator's password reset reads before removing the keys the old password sealed, so that reset keeps working
+  too. (The folder's own sign-in check is 1.6.4 Part 1's, with the administrator's way in beside it.)
 - **PipeWire and WirePlumber, beside PulseAudio** (Part 9, begun): the camera and the microphone's capture need
   PipeWire under WebKitGTK 2.52, so it now starts with the session beside PulseAudio, which keeps the sound cards
   (WirePlumber's ALSA monitor is off). No `pipewire-pulse`; nothing listens.
@@ -45,7 +50,6 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   (and in `…/ID.diag.txt`) rather than leaving the box without them — two of the six test runs in #762's CI had written no
   readings request at all and nothing said so. A game that ends at once is nearly always one of these; before, nothing said
   which.
-Summary: In progress.
 - New: Oracle's safety and your data (about:safety), in Oracle's bookmarks as "Safety": what Oracle sends (nothing), blocks,
   keeps and for whom, private and Tor windows, updates, why extensions never run as part of the desktop, Guest, and what
   Oracle cannot do for you. A link to one of its entries scrolls to it and highlights it.
@@ -82,7 +86,8 @@ Summary: In progress.
   and fonts read from the page at build time, bold and italic and underline, the colours, the alignments, the lists, the
   spacing, undo and Find) and its editing page are now a program of its own, `rudolf-wordpro`, so WordPro is no longer
   only a web app. Its documents are the page's own `.DOC` files: Open, Save and Save As write and read that HTML, so a
-  file written natively opens unchanged in the web WordPro, and back.- **SpreadsheetPro, native** (Part 1, begun): its window, its toolbar (the fonts and sizes read from the page at build
+  file written natively opens unchanged in the web WordPro, and back.
+- **SpreadsheetPro, native** (Part 1, begun): its window, its toolbar (the fonts and sizes read from the page at build
   time, bold, italic, underline, strikethrough, the two colours, the three alignments, undo and redo), its name box
   and formula bar, its grid with values and formulas, its sheet tab and its status line are now a program of its own,
   `rudolf-sheetpro`, so SpreadsheetPro is no longer only a web app.
@@ -100,7 +105,8 @@ Summary: In progress.
   is open and add their tab there, instead of opening a second one whose tabs are somewhere else.
 - New: a fingerprint answers the native apps' administrator prompts too, as it answers the page's: the account signed in
   puts a finger on the reader instead of typing its password (the password always still works), the one-time answer goes
-  where the password goes, and the reader is given up when the prompt closes.- Better: addwebkit.sh names GStreamer's pipewire plug-in in its copy list, for the camera's PipeWire capture, and says so
+  where the password goes, and the reader is given up when the prompt closes.
+- Better: addwebkit.sh names GStreamer's pipewire plug-in in its copy list, for the camera's PipeWire capture, and says so
   out loud when libgstpipewire.so is not on the build host: the loop used to skip a missing plug-in without a word, which
   is how the camera went a release without a capture source; it now names every plug-in it cannot find.
 - Better: addwebkit.sh also copies the interleave plug-in: AudioSourceProviderGStreamer needs its `deinterleave` for a

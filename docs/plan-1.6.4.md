@@ -1,4 +1,4 @@
-# Rudolf OS 1.6.4: the account's own folders, an extension from a file, firmware seen, installing beside Windows, the Archive Manager's rest, and File Explorer made native
+# Rudolf OS 1.6.4: the account's own folders, an extension from a file, firmware seen, installing beside Windows, the Archive Manager's rest, File Explorer made native, and optional full-disk encryption
 
 1.6.4 follows 1.6.3. The owner, 2026-11-28: **"Add gaps 1, 2, 4, 6, 7, and 8 from the list above to the plan for 1.6.4.
 Gap numbers 3, 5, and 9 will be addressed as part of the 2.0 WendigOS project."** The list is
@@ -10,7 +10,11 @@ nothing of was built (gap 6 is 1.6.3's Part 6, gap 7 is 1.6.3's Part 10, items 2
 wave 2 pulled forward because it is the desktop's most-used window (gap 8, File Explorer, step 1). **A seventh part has
 no gap of its own:** the fingerprint readers (1.6.3's Part 2) are built, its last code step (#750) merged the day the
 owner moved them here; what is left is the owner's checklist with a real reader, and it is Part 7 so that whatever that
-checklist finds is fixed in one place. This plan is the
+checklist finds is fixed in one place. **An eighth part has no gap either:** optional full-disk encryption -- the owner's
+question of 2026-11-29, answered in 1.6.3's PR #776 -- is a choice at install time, off by default, and it is Part 8 so
+that the boot, the update, Recovery Mode and the installer's half of it are decided and tested together rather than one at
+a time.
+This plan is the
 whole of them: the parts below are their items, and 1.6.3's plan keeps what was written there with a line saying where
 it went, as `plan-1.6.3.md` does for the parts it took from 1.6.2.
 
@@ -19,8 +23,8 @@ A part's numbered bullet points are its **items**: a reference reads "Part 5, it
 
 ### Part 1. The account's own folders (gap 1; the first part of 1.6.4)
 `dl/*`'s `acct=` was compared with the signed-in account in the Archive Manager's PRs (#754, #755, #757): the list, the
-bytes, the ZIP, the extraction, the quarantine and the clear all belong to the account that signed in, with the guest's
-and the shared store open to nobody's own. `home/*` was not, and there is no administrator's way to open another
+bytes, the ZIP, the extraction, the quarantine and the clear all belong to the account that signed in (with nobody signed
+in nothing is refused, the sign-in screen's moment), with the guest's and the shared store open to nobody's own. `home/*` was not, and there is no administrator's way to open another
 account's folder on purpose.
 - **1. `home/*`'s account is the session's.** `home/list`, `home/read`, `home/tree`, `home/write`, `home/delete`,
   `home/copy` and every other request that takes `acct=` compare it with the session (`/run/rudolf/home-session`), as
@@ -157,6 +161,36 @@ what a person notices next; each item its own PR, as `docs/plan-1.6.3.md` writes
   antivirus, the sandbox and the administrator prompts stay exactly as they are and are used, never widened; item 1's
   guard (`dlz_in_dest`, the `acct=` check) is what every item here builds on.
 
+#### Decision (2026-11-29): the path mode does not reach an account's Linux home
+
+An account's Linux user is `acct<uid>`, and `/home/acct<uid>` is its home; the path mode's roots are the desktop user's
+places (`docs/api.md`'s `dl/zip?path=`, and the gap analysis). The open question was whether a signed-in account should be
+able to open a ZIP kept in its own Linux home through `dl/zip?path=`. **It should not, and it cannot without undoing the
+split:**
+
+- **That home is its user's own, and only its user's.** `accounts` makes it with `mkdir`, `chown <uid>`, `chmod 0700`
+  (`iso/sys/rudolfd-users.inc`), and `dl/zip?path=` reads as the desktop user: the request would stop at `EACCES` before
+  the root list mattered. Making it readable would mean loosening the mode on every account's home — the one thing the
+  per-account Linux user exists to prevent.
+- **The person's files are not there.** Each account's folders are `/persist/accounts/<id>`, and `Documents`, `Pictures`,
+  `Music`, `Videos` and `Downloads` are bound from there into `/home/rudolf` (`HOME_BIND`, `iso/sys/rudolfd-home.inc`). A
+  ZIP the Archive Manager shows is under a root already, and a file a Linux app saves lands in the bound `Downloads`.
+- **What is left there is the Linux user's own**: dot-files, caches, the keyring. Every path with a hidden part is refused
+  anyway, so the reachable part of that home is empty by the same rule.
+- **A root cannot depend on who signed in.** `DLZIP_ROOTS` is the process's environment, set by root at start and by the
+  checks in their own runs; it is not something a page can widen. A per-account root would make the answer depend on the
+  session as well as the path, which is the shape 1.6.3 took out of the API.
+
+**If an account ever needs a file only its Linux user can see**, that file belongs in one of the bound folders, or in a bind
+of its own: the path mode keeps its rule — the desktop user's places, nothing hidden — and does not learn a second one.
+
+**The test it needs:** `iso/qt/host/dlzip164_t.sh` (new; root, on `fixtures/dlzipapi.c` as `dlzip161api_t.sh` uses it), with
+the account's home made and 0700 in the fixture: `dl/zip?path=/home/acct1001/x.zip`, and a path under a second made-up
+account's home, are 403; a link under a root pointing into `/home/acct1001` is 403 (the `realpath()` is what is tested); the
+same ZIP under `/home/rudolf/Documents` is 200; with `DLZIP_ROOTS` naming a temporary folder a ZIP there is 200 and one
+outside it is 403; and `/home/acct1001` is asserted 0700 owned by its uid, so a change to the account helper's mode fails
+this case too.
+
 ### Part 6. File Explorer as a native program, step 1 (gap 8; taken from 2.0's wave 2)
 On the native desktop File Explorer is a page of the whole desktop in a WebKit window: about 100 MB for a window that
 should cost 15 to 40 MB — it is the desktop's most-used window, which is why this one step comes forward out of 2.0's
@@ -207,6 +241,43 @@ images. What is left is the owner's own hardware, and it is this part's one item
   opens it: the TPM, a part of its own if ever), a finger instead of two-step sign-in's code, and Android's own
   fingerprint use.
 
+### Part 8. Full-disk encryption, optional (no gap of the nine; the owner's question, 2026-11-29)
+1.6.3 encrypts what matters most per account -- each home is fscrypt, opened only by its key, and a locked one cannot be read
+at all -- and leaves the rest of the disk as it is: `/persist`, the logs, the caches, swap, temporary files, and the metadata
+of who used the computer and when. Whole-disk encryption closes that, and it costs an unlock at every start and a key that
+the installer, the update and Recovery Mode all have to know about -- the most fragile part of the product, where a bug bricks
+a computer. **The decision (2026-11-29): worth having as a choice at install time, off by default, and only with its own
+tests; a part of 1.6.4, not a step of 1.6.3.**
+- **1. The choice, in the installer, off by default.** *Encrypt the whole disk* in the installer's list of what it will do,
+  beside the language and the disk, with what it protects and what it costs written under it: a passphrase at every start,
+  and a lost passphrase and recovery key mean the data is gone. A computer that does not choose it keeps exactly today's
+  layout, so no existing machine changes and nothing of this part runs on one.
+- **2. LUKS2 under the base layer, unlocked once, before the image set is mounted.** The installer makes the volume and the
+  image set lives inside it; the boot's own step asks once, before the base layer is mounted, so the session, the update and
+  Recovery Mode find an ordinary disk. Each account's fscrypt home stays exactly as it is inside it (two layers, neither
+  weakened), `/persist` is inside the volume, and so are swap and the temporary folders.
+- **3. A recovery key, printed once and tried once.** A long key made at install, shown once and told to be kept off the
+  computer, in a second LUKS keyslot, accepted by the same prompt as the passphrase; the installer's last page asks for it
+  once to prove it works. A passphrase change keeps it, so a forgotten passphrase is not a lost computer.
+- **4. The update, the installer and Recovery Mode.** An update reboots into the new layer with the volume already unlocked
+  (no second prompt, and an interrupted update leaves a volume that still opens); the USB installer can install to an
+  encrypted disk; `recovery.efi` asks for the passphrase before its own tools start and boots the official build's most
+  recent stable version from the encrypted volume as it does now from a plain one.
+- **5. The TPM, only if the owner wants the passphrase skipped.** Bound to Secure Boot's measurements after the machine is
+  set up, with the passphrase always accepted as well, and a firmware or Secure Boot update that changes the measurements
+  falling back to the passphrase with a line saying why rather than refusing to boot. Not in this part's first step.
+- **The tests:** a host test of the installer's plan (the choice off makes today's layout; on makes the volume, the image
+  set inside it, and the recovery key's keyslot, with the key opening it); the update's handover and Recovery Mode's prompt;
+  a QEMU boot with a passphrase typed at the boot prompt and the desktop coming up, and with a wrong one refused and nothing
+  mounted; and a measurement on the Vivobook of the first install and the first boot (AES-NI makes the day-to-day cost
+  small; the first write of the image set is what an encrypted install pays).
+- **Never weakened:** each account's files stay under its own fscrypt key and are unreadable while it is signed out, root
+  included; the guest's files stay in memory only; Secure Boot, lockdown, module signing and the signature checks are
+  untouched; and a computer that does not choose encryption is exactly the computer of today.
+- **Not here:** a passphrase step on 2.0's Wayland path before that path exists, a TPM-sealed key per account (today each
+  account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
+  themselves -- they are signed, not secret.
+
 ## The order
 The owner's list is the gap analysis' ranking, and this plan keeps that numbering: Part 1 is a security gap, Part 5
 continues code that is in review today, Part 6 is the one part a person feels every day, and Parts 2, 3 and 4 are the
@@ -219,6 +290,8 @@ longest (Part 4 needs a Windows computer to test on).
 6. **Part 4** — installing beside Windows.
 7. **Part 7** — fingerprints' last two pieces, the prompt first and the owner's checklist with a reader when one is
    here (nothing else waits on it).
+8. **Part 8** — full-disk encryption, optional, when the owner wants it: nothing changes for a computer that does not choose
+   it, and its measurement waits on the Vivobook.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
@@ -235,9 +308,10 @@ per-part figures the plans already record:
 | 5. The Archive Manager, items 2 to 8 | 0–2 MB (7z only if a Linux app is there; TAR.GZ uses what ships) | 0 |
 | 6. File Explorer, native | +1–3 MB (one program; native Settings is 587 KB stripped) | 0 at idle; **about −80 MB** with a window open (15–40 MB instead of ~100 MB) |
 | 7. Fingerprints, finished | 0 (the 972 KB layer shipped in 1.6.3) | 0 |
+| 8. Full-disk encryption, optional | 0 (cryptsetup is in the base; a LUKS2 header is a few MB of the volume) | 0 |
 
 So **1.6.4 lands the images at roughly 590–600 MB** (from 578), and an update still wants about 1 GB free while the new
-image set downloads. Idle memory does not move: nothing in these six parts runs at idle, and the one saving is a window
+image set downloads. Idle memory does not move: nothing in these parts runs at idle, and the one saving is a window
 that is open (Part 6). 2.0's under-700 MB target stays 2.0's, with its trimming work.
 
 ## Not in 1.6.4
