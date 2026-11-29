@@ -2100,6 +2100,15 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
        owner's check on the Asus desktop with Windows still starting afterwards.
    - **Not in this item:** resizing anything, a BIOS/MBR drive, repairing a system that does not start, and another
      system's files from Rudolf OS.
+   - **Step 1, the reader (built, 2026-11-29):** `rudolf-gpt` (iso/sys/rudolf-gpt.c, read only, nothing mounted): `list DISK
+     [MIN_MIB]` (the partitions by kind, the free areas from a whole MiB), `esp DISK N` (an EFI system partition's free
+     clusters and the folders in its `\EFI\`) and `fat FILE` (a FAT image's files: the release's `efi/efiboot.img`). The GPT
+     is believed only when both headers and both copies of the entries check and agree; a damaged table, a FAT that does not
+     add up, or a loop in a folder's clusters is said (`bad WHY`) and offers nothing. `iso/qt/host/gpt163_t.sh` (17 cases,
+     about 3 s: made-up drives, and tables and file systems made by sgdisk, mkfs.vfat and mtools; strace shows every file
+     opened read-only), workflow `gpt-check.yml`. Found first on branch `gpt-reader-found` (no session that wrote it could be
+     reached), reviewed and reworked here: the backup table was not checked, a header's first usable sector was not bounded,
+     and its test summed a 256 GB image.
 4. **Secure Boot stays on for every system,** Rudolf OS through Microsoft-signed shim, as now. Rudolf OS never touches the
    firmware's own keys, so Windows keeps Secure Boot (which some games' anti-cheat requires) and so does any other system.
 
