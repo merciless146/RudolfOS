@@ -466,14 +466,25 @@ while :; do
 	# every Chromium on the computer reads: the shell (Oracle's real tabs), Oracle's own window, the Tor windows of both
 	# desktops. The desktop page is the only window that also has the web frames extension (it is what loads sites inside its
 	# frames), in the folder the build wrote it beside, and this start -- the session is root -- mounts that folder over the
-	# machine's in a mount namespace of its own (extns): no other window can see the frames extension. With the shell, or
-	# without the policy (the owner's keys are not made), nothing is mounted and nothing is passed.
+	# machine's in a mount namespace of its own (extns): no other window can see the frames extension.
+	# **The namespace is probed before the policy goes in** (extns --probe, which mounts the machine's folder over itself): if
+	# this start cannot make it, no policy is written at all (extpolicy off) and the desktop page keeps its two
+	# --load-extension copies, exactly as before 1.6.3 -- a page left with Ruffle alone would have no extension to load sites
+	# inside its frames, which is worse than no policy. With the shell nothing is mounted, so only the machine's policy is
+	# wanted and there is nothing to probe.
 	EXTPOL=0; POLNS=""
-	if [ -x /usr/lib/rudolf/extpolicy ]; then
-		/usr/lib/rudolf/extpolicy; EPS=$?
-		case $EPS in [03]) EXTPOL=1 ;; esac
-		[ $EPS = 0 ] && [ $SHELLON = 0 ] && [ -x /usr/lib/rudolf/extns ] && POLNS="/usr/lib/rudolf/extns /run/rudolf/extdesk"
-		[ -n "$POLNS" ] && ! command -v unshare >/dev/null 2>&1 && { POLNS=""; echo "extensions: unshare is not there, so the desktop page reads the machine's policy: its frames have no extension"; }
+	if [ -x /usr/lib/rudolf/extpolicy ] && [ -x /usr/lib/rudolf/extns ]; then
+		if [ $SHELLON = 1 ] || /usr/lib/rudolf/extns --probe; then
+			/usr/lib/rudolf/extpolicy; EPS=$?
+			case $EPS in
+				0) EXTPOL=1; [ $SHELLON = 0 ] && POLNS="/usr/lib/rudolf/extns /run/rudolf/extdesk" ;;
+				3) if [ $SHELLON = 1 ]; then EXTPOL=1
+				   else /usr/lib/rudolf/extpolicy off; echo "extensions: the desktop page's own policy folder could not be made, so no policy is put in place and the desktop keeps loading its own two copies"; fi ;;
+			esac
+		else
+			/usr/lib/rudolf/extpolicy off
+			echo "extensions: this start cannot mount a policy folder of its own, so no policy is put in place and the desktop keeps loading its own two copies"
+		fi
 	fi
 	if [ $EXTPOL = 1 ]; then : > /run/rudolf/extpol; else rm -f /run/rudolf/extpol; fi
 	RFLAG="--load-extension=$RUF"; EXTFLAG="--load-extension=$EXTS"

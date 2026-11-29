@@ -82,6 +82,7 @@ static void api_bring(struct req *r, const char *what, int post)
 		char acct[80]; { const char *a = qparam(r->query, "acct"); snprintf(acct, sizeof acct, "%s", a ? a : ""); }
 		char *dir = qparam(r->query, "dir"), *pe = qparam(r->query, "person");
 		if (!home_acct_ok(acct) || !dir || strncmp(dir, "/media/", 7) || !pe || !*pe || strchr(pe, '/')) { reply_err(r->fd, 400, "which copy, and whose files?"); return; }
+		if (!acct_mine(acct)) { reply_err(r->fd, 403, "another account's files are not yours to bring in"); return; }   /* (1.6.3 Part 10, item 1's rule) */
 		if (job_running()) { reply_err(r->fd, 409, "busy: another job is running, try again when it ends"); return; }
 		const char *av[] = { "drives", "bring-import", acct, dir, pe, NULL }; root_job("bring-import", av); reply_ok(r->fd, "bringing in"); return;
 	}

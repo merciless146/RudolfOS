@@ -1362,6 +1362,18 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
   mounts over the machine's with `iso/sys/root/usr/lib/rudolf/extns` in a **mount namespace of that one start's own** -- the
   session is root, the mount is made before `su` becomes the desktop's user, and it is gone with that start. Nothing else moves:
   with the shell, or without the owner's keys, nothing is mounted. Tor and the extension system stay apart, as this plan asked.
+- **The start fails safe** (the owner's instruction, 2026-11-29): the session asks `extns --probe` **before** the policy goes
+  in -- a mount namespace with a bind mount of the machine's folder over itself, which needs exactly what the real start needs
+  and touches nothing. If the probe fails (no namespace, no mount), `extpolicy off` takes both policies away and the page is
+  started with its two `--load-extension` copies, as before 1.6.3; the same if the desktop page's own folder cannot be made.
+  The page is therefore never left with Ruffle alone, which would be a page whose frames no longer load -- the one way the
+  correction above could have broken it.
+- **The update address's child holds nothing** (the owner's instruction, same day): after accept it drops to `nobody`
+  (`setuid`/`setgid`/`setgroups`, and serves nothing at all if it cannot drop), closes every descriptor the daemon has but the
+  connection, and no more than eight are alive at once (`ext_kids`, freed as they are reaped), so a local program cannot make
+  the daemon fork without limit from loopback. The three files are world-readable, so nothing is lost by the drop, and a fault
+  in the request reading is now an unprivileged process with one socket instead of the system service. Checks:
+  `iso/qt/host/crxaddr63_t.sh` 13-18, whose 12th still compiles rudolfd whole.
 - **Nothing can be installed until the owner's two keys are made** (`CRX_KEY_RUFFLE`, `CRX_KEY_FRAMES`), and the build and the
   device each say so in one sentence when they find them missing: the release step packs nothing, writes nothing and does not
   fail; `extpolicy` removes any older policy, names both keys, and the desktop keeps the two unpacked copies -- the 1.6.2
@@ -1885,6 +1897,19 @@ item 2.
   path). So it needs a new narrow request (a ZIP's bytes to a `/tmp` file of rudolfd's own making, as `dlzip.sh` takes its
   paths in a root-only file), `confinepure.py` and `winapi.py` regenerated, and its own tests: a page's half and a host's.
   **Not built here, and not claimed.** Items 2 to 8 are 1.6.4's (moved 2026-11-28).
+
+#### Status (2026-11-29, session): item 1's rule, everywhere a request names an account
+Item 1 checked the account a *Downloads* request names against the one signed in. The owner's question about account
+isolation turned up the same shape across the rest of the API: the files of an account's encrypted folder (`/home/*`), its
+websites' setting (`desktop/owenc`), its desktop's app catalogue, icons, widgets and wallpaper
+(`desktop/apps|cells|widgets|wallpaper`), its fingerprints (`fp`), its security keys (`keys`), the files brought in for it
+(`bring/import`) and the disc images listed for its Downloads (`install/images`) each read `acct=` and checked only that it
+looked like a name. All of them now ask `acct_mine()` -- one function, `acct_same()` with the session read from
+`/run/rudolf/home-session` -- and refuse another account's (403) before doing anything with it. Nothing signed in is the
+sign-in screen, which names the account it is about to sign in and unlocks its folder before a session exists, so that stays
+allowed; `guest` and `shared` stay nobody's, as before. `dlz_acct_mine` is that same function now, not a second copy of the
+rule. Check: `iso/qt/host/acctiso163_t.sh` -- the rule compiled and asked twelve session values, and every one of those
+requests asking it, after it has read the name.
 
 ## Steps
 - Part 0: first.

@@ -30,17 +30,25 @@ static void dlz_sess(char *o, size_t n)
 	/* rudolfd-home.inc's HOME_SESSION, written by home_bind and removed at sign-out (this include comes before it) */
 	o[0] = 0; char *c = slurp(RUN "/home-session", NULL); if (!c) return; trim(c); snprintf(o, n, "%s", c); free(c);
 }
-static int dlz_acct_mine(const char *acct)
+/* the rule itself, apart from where the session is kept (1.6.3 Part 10, item 1: the account a request names must be the one
+   signed in -- never only a name of the right shape, which any page of the desktop may say). Nothing signed in is the sign-in
+   screen, which paints the account it is about to sign in and unlocks its folder before a session exists; the guest's store and
+   the shared one are nobody's. Lower case either way: the page sends the account's id in lower case (dlAcct). */
+static int acct_same(const char *acct, const char *sess)
 {
 	if (!acct || !*acct) return 1;
-	char s[80]; dlz_sess(s, sizeof s);
-	if (!*s || !strcmp(acct, "guest") || !strcmp(acct, "shared")) return 1;
-	/* the page sends the account's id in lower case (dlAcct); the session holds it as it was made */
-	for (const char *a = acct, *b = s;; a++, b++) {
+	if (!sess || !*sess || !strcmp(acct, "guest") || !strcmp(acct, "shared")) return 1;
+	for (const char *a = acct, *b = sess;; a++, b++) {
 		if (!*a && !*b) return 1;
 		if (!*a || !*b || tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
 	}
 }
+static int acct_mine(const char *acct)
+{
+	char s[80]; dlz_sess(s, sizeof s);
+	return acct_same(acct, s);
+}
+static int dlz_acct_mine(const char *acct) { return acct_mine(acct); }
 /* the account's folder (hd) and the ZIP in it (zp) for the request's name and acct: an account's own folder only, a plain
    file there (not a link), the folders on the way none either; 0 after a reply */
 static int dlzip_file(struct req *r, char *zp, size_t zn, char *hd, size_t hn, char *acct, size_t an)

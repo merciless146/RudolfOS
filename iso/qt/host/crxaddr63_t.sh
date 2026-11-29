@@ -91,4 +91,43 @@ else
 	echo "SKIP 12 (no gcc here; CI has it)"
 fi
 
+# 13-17. the process that reads a stranger's bytes holds nothing. The port has no token, so any local process can connect:
+# after accept the child is an unprivileged user with no descriptor of the daemon's but the connection, and no more than
+# EXT_KIDS_MAX of them run at once (a local program cannot make the daemon fork without limit).
+awk '/^#define EXT_KIDS_MAX 8$/{f=1} /^static void reap/{f=0} f{print}' "$SRC" > $W/kids.h
+[ -s $W/kids.h ] && grep -q 'ext_kids_live' $W/kids.h; ok "13. the update address's children are counted, with a cap of their own (EXT_KIDS_MAX)" $?
+grep -q 'getpwnam("nobody")' $W/kids.h && grep -q 'setgroups(0, NULL) || setgid(g) || setuid(u)' $W/kids.h && grep -q '_exit(126)' $W/kids.h
+ok "14. in the child, an unprivileged user -- and nothing served at all if it cannot drop" $?
+grep -q 'for (int fd = 3; fd < 1024; fd++) if (fd != keep) close(fd);' $W/kids.h; ok "15. and every descriptor the daemon had is closed but the connection" $?
+grep -q 'close(s); close(sx); ext_drop(c2); serve_ext(c2);' "$SRC"; ok "16. the drop is in the child and comes before a byte is read (serve_ext)" $?
+grep -q 'ext_kids_live() >= EXT_KIDS_MAX' "$SRC" && grep -q 'if (p2 > 0) ext_kids_add(p2);' "$SRC" && grep -q 'waitpid(-1, NULL, WNOHANG)) > 0) ext_kids_gone(p);' "$SRC"
+ok "17. at the cap a connection is closed unserved, each child is counted, and reaping frees its place" $?
+if command -v gcc >/dev/null; then
+	cat > $W/k.c <<'C'
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <pwd.h>
+#include <grp.h>
+#include "kids.h"
+int main(void)
+{
+	ext_kids_add(11); ext_kids_add(12); if (ext_kids_live() != 2) return 1;
+	ext_kids_gone(12); if (ext_kids_live() != 1) return 2;
+	ext_kids_gone(99); if (ext_kids_live() != 1) return 3;
+	for (int i = 0; i < EXT_KIDS_MAX + 4; i++) ext_kids_add(100 + i);
+	if (ext_kids_live() != EXT_KIDS_MAX) return 4;
+	ext_kids_gone(100); ext_kids_add(200); if (ext_kids_live() != EXT_KIDS_MAX) return 5;
+	return 0;
+}
+C
+	gcc -O1 -w -I$W -o $W/k $W/k.c > $W/kcc 2>&1 && $W/k; R=$?
+	[ $R = 0 ] || cat $W/kcc
+	ok "18. eight at once and no ninth place, and a reaped child's place is free again (the counting, compiled)" $R
+else
+	echo "SKIP 18 (no gcc here; CI has it)"
+fi
+
 echo "$P/$((P+F)) passed"; [ $F = 0 ]

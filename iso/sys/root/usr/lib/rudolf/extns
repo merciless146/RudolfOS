@@ -8,13 +8,21 @@
 # starts and by nothing else, and it is gone when that start is. The session runs it as root, before su becomes the desktop's
 # user; nothing here reads a key or trusts anything off the disk.
 #   extns DIR CMD [ARG...]          EXTNS_MAD, EXTNS_UNSHARE: the target folder and the program the check uses instead
-# Exit: CMD's own; 125 if the folder or the mount could not be made, or unshare's own status when the kernel refuses the
-# namespace. In every one of those CMD is not started at all -- starting the desktop page with Ruffle alone would leave sites'
-# frames without the extension that loads them, which is worse than not starting it and saying so.
-DIR=${1:?extns: no folder}
-shift
+#   extns --probe                   can this start make a namespace and a mount at all?
+# **--probe is asked before the policy goes in.** If it fails, the session writes no policy at all and the desktop page keeps
+# its two --load-extension copies, exactly as before 1.6.3: a page that had only Ruffle would have no extension to load sites
+# inside its frames, and that is worse than no policy. (The probe mounts the machine's folder over itself, which needs what the
+# real start needs and touches nothing.)
+# Exit: CMD's own; 125 if the folder or the mount could not be made; 1 from --probe; unshare's own status when the kernel
+# refuses the namespace. In every one of those the command is not started.
 MAD=${EXTNS_MAD:-/etc/chromium/policies/managed}
 UN=${EXTNS_UNSHARE:-unshare}
+if [ "${1:-}" = "--probe" ]; then
+	[ -d "$MAD" ] || exit 1
+	exec "$UN" --mount --propagation private /bin/sh -c 'mount --bind "$1" "$1" || exit 1' sh "$MAD"
+fi
+DIR=${1:?extns: no folder}
+shift
 [ -d "$DIR" ] || { echo "extns: $DIR is not there" >&2; exit 125; }
 [ -d "$MAD" ] || { echo "extns: $MAD is not there" >&2; exit 125; }
 exec "$UN" --mount --propagation private /bin/sh -c 'mount --bind "$1" "$2" || { echo "extns: $1 cannot be mounted over $2" >&2; exit 125; }; shift 2; exec "$@"' sh "$DIR" "$MAD" "$@"

@@ -100,6 +100,21 @@ ok "16. and says why, naming the two keys" $?
 sh "$EP" sideways >/dev/null 2>&1; [ $? = 2 ]; ok "17. an argument it does not take is refused" $?
 [ -x "$EP" ] && [ -x "$NS" ]; ok "18. extpolicy and extns are executable in the image" $?
 has "/etc/chromium/policies/managed" "$EP"; ok "19. it writes into the folder Chromium reads (the same one rudolf.json and rudolf-shell.json are in)" $?
+# 19a-19d. the fail-safe order: the namespace is probed before the policy goes in, so the desktop page cannot be left with
+# Ruffle alone (and frames that do not load) when this start cannot mount its own folder
+grep -q 'extns --probe' "$NS" && grep -q '\[ -d "$MAD" \] || exit 1' "$NS"; ok "19a. extns --probe: can this start make a namespace and a mount at all" $?
+mkdir -p $T/nsbad; printf '#!/bin/sh\nexit 1\n' > $T/nsbad/unshare; chmod +x $T/nsbad/unshare
+EXTNS_UNSHARE=$T/nsbad/unshare EXTNS_MAD=$T/mad sh "$NS" --probe; r=$?; [ $r != 0 ]; ok "19b. it says no when the namespace cannot be made" $?
+EXTPOL_SRC=$T/dest EXTPOL_DIR=$T/mad EXTPOL_DESK=$T/desk sh "$EP" off > $T/e5.txt 2>&1; r=$?
+[ $r = 1 ] && [ ! -e $T/mad/rudolf-ext.json ] && [ ! -e $T/desk/rudolf-ext.json ]
+ok "19c. extpolicy off takes both away, which is what such a start asks for (and then the two --load-extension copies are passed again)" $?
+P1=$(grep -n 'extns --probe' "$SES" | head -1 | cut -d: -f1); P2=$(grep -n 'extpolicy; EPS' "$SES" | head -1 | cut -d: -f1)
+[ -n "$P1" ] && [ -n "$P2" ] && [ "$P1" -lt "$P2" ] && [ "$(grep -c 'extpolicy off' "$SES")" -ge 2 ]
+ok "19d. the session probes first, and both ways it can fail end with the policy taken away and no --load-extension emptied" $?
+if [ "$(id -u)" = 0 ] || { command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; }; then
+	SU=""; [ "$(id -u)" != 0 ] && SU="sudo -n"; mkdir -p $T/mad
+	$SU env EXTNS_MAD=$T/mad sh "$NS" --probe; ok "19e. and yes when it can -- the runner's own kernel, as root (a booted image has it too)" $?
+else echo "SKIP 19e: no root here, so the real namespace cannot be made (CI runs it as root)"; fi
 # the session: the policy on every start, the desktop page's folder for that one start alone, and no --load-extension
 has "/usr/lib/rudolf/extpolicy" "$SES"; ok "20. the session asks for the policy at every start" $?
 grep -q '\[ $SHELLON = 0 \]' "$SES" && grep -q 'POLNS="/usr/lib/rudolf/extns /run/rudolf/extdesk"' "$SES" && grep -q '\$POLNS su -s /bin/sh rudolf -c' "$SES"

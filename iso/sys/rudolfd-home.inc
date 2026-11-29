@@ -476,6 +476,10 @@ static void api_home(struct req *r, const char *what, int post)
 	}
 	char acct[80]; { const char *a = qparam(r->query, "acct"); snprintf(acct, sizeof acct, "%s", a ? a : ""); }
 	if (!home_acct_ok(acct)) { reply_err(r->fd, 400, "bad account"); return; }
+	/* 1.6.3 (Part 10, item 1's rule): the folder a request names is the signed-in account's. The sign-in screen names the one
+	   it is about to sign in (no session yet) and unlocks it before the session exists, which is why "nothing signed in" is
+	   allowed; after that, another account's folder is not this one's to open, lock or read. */
+	if (!acct_mine(acct)) { reply_err(r->fd, 403, "another account's folder is not yours"); return; }
 	/* 1.5.9 (15.3): what is made in the account's folder belongs to its own Linux user (each request is a process) */
 	{ unsigned u = au_uid(acct); if (u) home_uid = (int)u; }
 	if (!strcmp(what, "unlock")) {

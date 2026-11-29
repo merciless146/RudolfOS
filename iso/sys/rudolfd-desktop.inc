@@ -834,6 +834,7 @@ static int api_desktop(struct req *r, const char *w, int post)
 		char acct[80] = ""; if (!post) { const char *a = qparam(r->query, "acct"); snprintf(acct, sizeof acct, "%s", a ? a : ""); }
 		else { char *a = dbody_field(r, "acct"); snprintf(acct, sizeof acct, "%s", a ? a : ""); free(a); }
 		if (!home_acct_ok(acct) || !strcmp(acct, "guest")) { reply_err(r->fd, 400, "acct?"); return 1; }
+		if (!acct_mine(acct)) { reply_err(r->fd, 403, "another account's websites' setting is not yours"); return 1; }   /* (1.6.3 Part 10, item 1's rule) */
 		char wp[400] = ""; int open = home_unlocked(acct) && oweb_ready(acct, wp, sizeof wp);
 		if (!post) { int v = open ? owenc_get(acct) : -1; str o = {0}; sadd(&o, "{\"ok\":true,\"on\":%s,\"open\":%s", v < 0 ? "null" : v ? "true" : "false", open ? "true" : "false");
 			if (open) { sadd(&o, ",\"web\":"); sjson(&o, wp); } sadd(&o, "}"); reply_json(r->fd, &o); return 1; }
@@ -858,11 +859,14 @@ static int api_desktop(struct req *r, const char *w, int post)
 		   catalogue kept too (.rudolf-apps/ID.json, the page's "acct"): desktop/apps?acct=ID gives that account's, else the last one */
 		char p[300], d[300], pa[400] = ""; snprintf(p, sizeof p, "%s/.rudolf-apps.json", desk_dir); snprintf(d, sizeof d, "%s/.rudolf-apps", desk_dir);
 		if (!post) { const char *a = qparam(r->query, "acct"); size_t n; char *b = NULL;
+			if (a && *a && !acct_mine(a)) { reply_err(r->fd, 403, "another account's desktop is not yours"); return 1; }
 			if (a && home_acct_ok(a)) { snprintf(pa, sizeof pa, "%s/%s.json", d, a); b = slurp(pa, &n); }
 			if (!b) b = slurp(p, &n);
 			if (!b) { static const char E[] = "{\"ok\":true,\"apps\":[],\"bg\":{}}"; reply(r->fd, 200, "application/json", E, sizeof E - 1, NULL); return 1; } reply(r->fd, 200, "application/json", b, n, NULL); free(b); return 1; }
 		if (!r->body || r->blen > (1u << 20) || *dj_ws(r->body) != '{' || !dj_end(r->body, 0) || *dj_ws(dj_end(r->body, 0))) { reply_err(r->fd, 400, "a JSON object, at most 1 MB"); return 1; }
-		char *a = dj_str(dj_get(r->body, "acct")); int bad = dput(p, r->body, r->blen);
+		char *a = dj_str(dj_get(r->body, "acct"));
+		if (a && *a && !acct_mine(a)) { free(a); reply_err(r->fd, 403, "another account's desktop is not yours"); return 1; }
+		int bad = dput(p, r->body, r->blen);
 		if (!bad && a && home_acct_ok(a)) { if (mkdir(d, 0755) == 0 && chown(d, desk_uid, desk_uid)) {} snprintf(pa, sizeof pa, "%s/%s.json", d, a); bad = dput(pa, r->body, r->blen); }
 		free(a); if (bad) reply_err(r->fd, 500, "could not save"); else reply_ok(r->fd, "saved");
 		return 1;
@@ -872,6 +876,7 @@ static int api_desktop(struct req *r, const char *w, int post)
 	if (!strcmp(w, "cells")) {
 		const char *a = qparam(r->query, "acct"); char d[300], p[400];
 		if (!home_acct_ok(a)) { reply_err(r->fd, 400, "bad account"); return 1; }
+		if (!acct_mine(a)) { reply_err(r->fd, 403, "another account's desktop is not yours"); return 1; }
 		snprintf(d, sizeof d, "%s/.rudolf-cells", desk_dir); snprintf(p, sizeof p, "%s/%s.json", d, a);
 		if (!post) { size_t n; char *b = slurp(p, &n); if (!b) { static const char E[] = "{}"; reply(r->fd, 200, "application/json", E, 2, NULL); return 1; } reply(r->fd, 200, "application/json", b, n, NULL); free(b); return 1; }
 		if (!r->body || r->blen > (64u << 10) || *dj_ws(r->body) != '{' || !dj_end(r->body, 0) || *dj_ws(dj_end(r->body, 0))) { reply_err(r->fd, 400, "a JSON object, at most 64 KB"); return 1; }
@@ -883,6 +888,7 @@ static int api_desktop(struct req *r, const char *w, int post)
 	if (!strcmp(w, "widgets")) {
 		const char *a = qparam(r->query, "acct"); char d[300], p[400];
 		if (!home_acct_ok(a)) { reply_err(r->fd, 400, "bad account"); return 1; }
+		if (!acct_mine(a)) { reply_err(r->fd, 403, "another account's desktop is not yours"); return 1; }
 		snprintf(d, sizeof d, "%s/.rudolf-widgets", desk_dir); snprintf(p, sizeof p, "%s/%s.json", d, a);
 		if (!post) { size_t n; char *b = slurp(p, &n); if (!b) { reply_err(r->fd, 404, "none"); return 1; } reply(r->fd, 200, "application/json", b, n, NULL); free(b); return 1; }
 		if (!r->body || r->blen > (256u << 10) || *dj_ws(r->body) != '[' || !dj_end(r->body, 0) || *dj_ws(dj_end(r->body, 0))) { reply_err(r->fd, 400, "a JSON array, at most 256 KB"); return 1; }
@@ -895,6 +901,7 @@ static int api_desktop(struct req *r, const char *w, int post)
 	if (!strcmp(w, "wallpaper")) {
 		const char *a = qparam(r->query, "acct"); char d[300], p[400];
 		if (!home_acct_ok(a)) { reply_err(r->fd, 400, "bad account"); return 1; }
+		if (!acct_mine(a)) { reply_err(r->fd, 403, "another account's desktop is not yours"); return 1; }
 		snprintf(d, sizeof d, "%s/.rudolf-wallpaper", desk_dir); snprintf(p, sizeof p, "%s/%s.jpg", d, a);
 		char ip[400]; snprintf(ip, sizeof ip, "%s/%s.img", d, a);
 		if (!post) {

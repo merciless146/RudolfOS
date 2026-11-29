@@ -15,6 +15,7 @@
 # extension, in the "release" environment's secret). Without them the build packs no CRX and writes no policy, this removes any
 # older copy and says so, and the desktop keeps loading its two unpacked copies with --load-extension, exactly as before 1.6.3.
 # No key is read here: a key's only trace in the image is the extension id in the policy it wrote.
+#   extpolicy                  both folders;  extpolicy off   both taken away
 #   EXTPOL_SRC, EXTPOL_DIR, EXTPOL_DESK   the folders the check uses instead (iso/qt/host/extpol63_t.sh)
 # Exit 0: both folders are in place -- the caller must then pass no --load-extension at all, because a policy that blocks
 # extensions refuses every one of them and stops Chromium's start (Part 7's measurement, oraextpol63_t.sh). 1: there is no
@@ -26,7 +27,15 @@ MAD=${EXTPOL_DIR:-/etc/chromium/policies/managed}
 DESK=${EXTPOL_DESK:-/run/rudolf/extdesk}
 OUT=$MAD/rudolf-ext.json
 say() { echo "extensions: $1"; }
-[ $# = 0 ] || { echo "extpolicy: takes no argument (${1:-})" >&2; exit 2; }
+# off: take both away -- the session asks for it when this start cannot mount the desktop page's own folder, and then no
+# policy goes in at all (the desktop page keeps its two --load-extension copies rather than be left with Ruffle alone)
+case "$#:${1:-}" in
+	"0:") ;;
+	"1:off") rm -f "$OUT" "$OUT.new"; rm -rf "$DESK"
+		say "the policy is taken away: every Chromium reads the machine's folder as it is, and the desktop keeps loading its own two copies"
+		exit 1 ;;
+	*) echo "extpolicy: takes no argument, or off" >&2; exit 2 ;;
+esac
 for f in policy-ruffle.json policy.json; do
 	if [ ! -s "$SRC/$f" ] || ! grep -q '"force_installed"' "$SRC/$f"; then
 		rm -f "$OUT" "$OUT.new"; rm -rf "$DESK"
