@@ -1915,13 +1915,18 @@ sign-in screen, which names the account it is about to sign in and unlocks its f
 allowed; `guest` and `shared` stay nobody's, as before. `dlz_acct_mine` is that same function now, not a second copy of the
 rule.
 
-**Where it is not, and must not be:** the encrypted folder (`/home/*`) and the fingerprints (`fp`). Their authorisation is the
-account's own secret, not the session's name -- a folder is opened only by its 256-bit key and every request after it asks that
-it was (`home_unlocked`), and a finger is added only with that account's own password or an administrator's. Put the session
-rule there and two flows that must work stop: an administrator adding a finger for another account, and a second account on
-the same computer opened by whoever holds its key (the check that an account id with capitals is a folder of its own, and the
-fingerprint checks, said so at once). A folder that was never opened with its key stays shut whatever a page names, which is
-the property that matters.
+**Where it is not, and why:** the encrypted folder (`/home/*`), the fingerprints (`fp`) and the security keys' list
+(`keys?acct=`). Their authorisation is the account's own secret, not the session's name -- a folder is opened only by its
+256-bit key (and a locked one cannot be opened at all: fscrypt has no key to read it with), a finger is added only with that
+account's own password or an administrator's (`fp_cred`), and a key with the same two (`dfido_pw`), while the *list* of an
+account's keys is what an administrator's password reset reads for another account before it removes the keys the old password
+sealed. Put the session rule there without anything beside it and three flows that must work stop: an administrator adding a
+finger for another account, an administrator resetting a password (which would skip the key removal and leave that account's
+keys behind, sealed under a password that no longer exists), and a second account on the same computer opened by whoever holds
+its key. The first version of this work did put it there, and the fingerprint and encrypted-folder checks said so at once.
+**The folder's session check is 1.6.4 Part 1, item 1's**, and it arrives with item 2's administrator's one-time answer beside
+it, which is the only shape in which it can work; a folder that was never opened with its key stays shut whatever a page
+names, which is the property that matters until then.
 
 Check: `iso/qt/host/acctiso163_t.sh` -- the rule compiled and asked twelve session values; every request that has no secret of
 its own asking it, after it has read the name; and the two that have one being left out of it, with what authorises them
