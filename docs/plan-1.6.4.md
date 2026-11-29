@@ -104,7 +104,9 @@ Asus desktop — have firmware that occasionally needs it, and today it is a man
   The screenshots against the web Settings under 2 %, light and dark.
 
 ### Part 4. Installing beside Windows on the same drive (gap 6; 1.6.3's Part 6, moved here whole)
-Nothing of it is built. Written in `docs/plan-1.6.3.md` under "Part 6", kept there as written; the substance, with its
+**Moved back to 1.6.3 on 2026-11-29, widened to every other system** (the owner: "made to cover dual/multi-boot for
+whatever other operating systems are on the computer"): `docs/plan-1.6.3.md` Part 12. What follows is kept as written.
+Nothing of it was built. Written in `docs/plan-1.6.3.md` under "Part 6", kept there as written; the substance, with its
 own numbering here:
 - **1. Room, made in Windows first.** The person shrinks Windows' partition in Windows' own Disk Management, which knows
   NTFS, BitLocker, the page file and hibernation; Rudolf OS uses only unallocated space and never resizes or writes to a
