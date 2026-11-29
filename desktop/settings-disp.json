@@ -695,8 +695,12 @@
   ],
   "dgp": [
    [
+    "auto",
+    "Automatic: the desktop too, where the card can (recommended)"
+   ],
+   [
     "games",
-    "Use it for games and Linux apps (recommended)"
+    "Use it for games and Linux apps"
    ],
    [
     "full",
