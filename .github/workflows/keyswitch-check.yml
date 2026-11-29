@@ -19,8 +19,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+      - name: The stable channel's manifest and its release's tag (for the stable gate)
+        run: |
+          git fetch -q --depth=1 origin gh-pages:refs/remotes/origin/gh-pages
+          S=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^serial //p'); echo "stable serial: $S"
+          git fetch -q --depth=1 origin tag "r$S" --no-tags
       - name: Where the replacement stands
         run: python3 iso/systools/keyswitch.py --status
+      - name: The key that signs is trusted by the stable channel's release (a switch merged too early fails here)
+        run: python3 iso/systools/keyswitch.py --signer-check
       - name: The list is one the tools read
         run: python3 iso/systools/keyswitch.py --check
       - name: keyswitch_t.sh
