@@ -1355,9 +1355,13 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
   `policy-shell.json` naming Ruffle only, `extpolicy` copying it byte for byte, leaving it alone the second time, writing the
   shell's on a shell start, taking an older one away when there are no CRXs and naming both keys, refusing a mode it does not
   have, and the session's three starts carrying a flag the policy empties and no `--load-extension` of their own; and the release
-  step with no keys writing nothing and succeeding. **The Chromium half runs on CI** (a writable policy folder is root's, and this
-  host is not): the same generated policy through Chromium for Testing and the snap, both extensions installed from the address
-  and running, and a stand-in extension passed to `--load-extension` refused -- installed no, run no.
+  step with no keys writing nothing and succeeding. **The Chromium half is 24/24 on CI, on both of the releases' browsers**
+  (Chromium for Testing 153 and the snap's 158.0.8127.36): with the generated policy Chromium asked the address for `update.xml`
+  once, fetched both CRXs, and **both extensions ran** in the page; it asked for nothing else there; and a stand-in passed with
+  `--load-extension` was refused -- not installed, not run, and its page never even loaded. Three things CI taught, all fixed
+  before this: Chromium as root needs `--no-sandbox` (it was launched without it and exited at once), the snap has a `/tmp` of
+  its own so its profile and unpacked extension must live under `$HOME`, and it reads `/etc/chromium-browser/policies/managed`
+  while the device symlinks that to `/etc/chromium/policies`.
 - **What it does not prove:** that a booted image with a real rudolfd on 8731 installs them (the owner's keys, and a boot), and
   that a real profile comes up with the policy in place -- the session's part is checked as written, not run. Both are in the PR
   as limits, not claims.
