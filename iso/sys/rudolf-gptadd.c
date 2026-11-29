@@ -1,0 +1,188 @@
+/* rudolf-gptadd: add partitions to a GPT drive's free space, changing nothing else -- Rudolf OS 1.6.3 (docs/plan-1.6.3.md
+ * Part 12, item 3, the writing step; the owner's option B, 2026-11-29: a start-up partition of Rudolf OS's own and
+ * RUDOLFDATA, both in the free area, so that no byte of another system's partitions or start-up files is written).
+ * GPL-2.0-or-later.
+ *
+ *   rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]
+ *
+ * HDR_CRC:ENTRIES_CRC is the table as the plan read it (rudolf-gpt list's "table" line): if the drive's table is not that
+ * table now, byte for byte as far as its checksums tell, nothing is written. KIND is esp (an EFI system partition) or linux
+ * (a Linux file system: RUDOLFDATA), the only two Rudolf OS adds; NAME is printable ASCII, at most 36 characters. One or two
+ * partitions. Each must lie whole inside the usable area, start and end on whole MiB, and overlap no partition and no other
+ * one added. Each goes into the lowest empty entry.
+ *
+ * The table is believed only as rudolf-gpt believes it (both headers and both copies of the entries checked and agreeing,
+ * the backup at the drive's last sector, no partition outside the usable area or over another). What changes, and nothing
+ * else: the new entries (type, a new unique GUID, first and last sector, name), the entries' CRC32 in both headers, and the
+ * two headers' own CRC32. The protective MBR, every other entry, every other byte of the headers and every sector outside
+ * the two tables are not written. The backup copy is written first and flushed, then the primary; then both are read back
+ * and checked whole, and every byte compared with what was meant. A block device is opened O_EXCL, so a drive whose
+ * partitions are mounted is refused by the kernel itself. The kernel is not told of the new partitions here (the caller
+ * runs partx -a for exactly them).
+ *
+ * Prints, for each partition added: added N FIRST LAST KIND PARTGUID   (or with --dry-run: would-add ..., nothing written).
+ * Exit: 0 done; 2 usage; 3 the table cannot be trusted or is not the one expected; 4 a partition that cannot go there;
+ * 5 writing failed (said what was and was not written).
+ */
+#define _GNU_SOURCE
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <errno.h>
+#include <sys/stat.h>
+#include <sys/ioctl.h>
+#include <sys/random.h>
+#include <linux/fs.h>
+
+static uint32_t crc_tab[256];
+static void crc_init(void) { for (uint32_t i = 0; i < 256; i++) { uint32_t c = i; for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1; crc_tab[i] = c; } }
+static uint32_t crc32(const unsigned char *p, size_t n) { uint32_t c = 0xFFFFFFFFu; while (n--) c = crc_tab[(c ^ *p++) & 255] ^ (c >> 8); return c ^ 0xFFFFFFFFu; }
+static uint32_t le16(const unsigned char *p) { return p[0] | p[1] << 8; }
+static uint32_t le32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+static uint64_t le64(const unsigned char *p) { return le32(p) | (uint64_t)le32(p + 4) << 32; }
+static void put32(unsigned char *p, uint32_t v) { for (int i = 0; i < 4; i++) p[i] = v >> (8 * i); }
+static void put64(unsigned char *p, uint64_t v) { for (int i = 0; i < 8; i++) p[i] = v >> (8 * i); }
+
+static int fd = -1; static uint32_t ss = 512; static uint64_t nsec;
+static int rd(uint64_t off, void *b, size_t n) { return pread(fd, b, n, (off_t)off) == (ssize_t)n ? 0 : -1; }
+static int wr(uint64_t off, const void *b, size_t n) { return pwrite(fd, b, n, (off_t)off) == (ssize_t)n ? 0 : -1; }
+static int no(int rc, const char *why) { printf("refused %s\nNothing was written.\n", why); return rc; }
+
+/* the GUIDs, in the on-disk (mixed-endian) layout */
+static const unsigned char T_ESP[16] = { 0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11, 0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B };
+static const unsigned char T_LINUX[16] = { 0xAF, 0x3D, 0xC6, 0x0F, 0x83, 0x84, 0x72, 0x47, 0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4 };
+
+struct tab { unsigned char h[4096], b[4096]; unsigned char *e, *e2; uint64_t pe, pe2, alt, fu, lu; uint32_t np, es, pc; size_t tn; };
+
+static int header(uint64_t lba, unsigned char *h)
+{
+	if (lba >= nsec || rd(lba * ss, h, ss) || memcmp(h, "EFI PART", 8)) return -1;
+	uint32_t hs = le32(h + 12); if (hs < 92 || hs > ss) return -1;
+	unsigned char hb[4096]; memcpy(hb, h, hs); memset(hb + 16, 0, 4);
+	return crc32(hb, hs) == le32(h + 16) ? 0 : -1;
+}
+/* the table, checked whole as rudolf-gpt checks it; NULL and WHY when it cannot be trusted */
+static const char *load(struct tab *t)
+{
+	unsigned char mbr[512];
+	if (nsec < 64 || rd(0, mbr, 512)) return "the drive is too small or cannot be read";
+	if (mbr[510] != 0x55 || mbr[511] != 0xAA) return "the drive has no protective MBR";
+	int pm = 0, other = 0; for (int i = 0; i < 4; i++) { unsigned k = mbr[446 + 16 * i + 4]; if (k == 0xEE) pm = 1; else if (k) other = 1; }
+	if (!pm || other) return "the drive's MBR is not a GPT's protective one alone (an MBR or a hybrid MBR)";
+	if (header(1, t->h)) return "the primary GPT header is missing or damaged";
+	t->alt = le64(t->h + 32); t->fu = le64(t->h + 40); t->lu = le64(t->h + 48); t->pe = le64(t->h + 72);
+	t->np = le32(t->h + 80); t->es = le32(t->h + 84); t->pc = le32(t->h + 88);
+	if (le64(t->h + 24) != 1 || t->es < 128 || t->es > 1024 || t->es % 8 || !t->np || t->np > 1024 || t->fu > t->lu || t->pe < 2) return "the GPT header's numbers are not possible";
+	t->tn = (size_t)t->np * t->es; uint64_t tsec = (t->tn + ss - 1) / ss;
+	if (t->pe + tsec > t->fu) return "the partition entries lie inside the drive's usable space";
+	if (t->alt != nsec - 1) return "the backup GPT is not at the drive's end";
+	if (!(t->e = calloc(1, tsec * ss)) || !(t->e2 = calloc(1, tsec * ss)) || rd(t->pe * ss, t->e, t->tn)) return "the partition entries cannot be read";
+	if (crc32(t->e, t->tn) != t->pc) return "the partition entries' checksum does not match";
+	if (header(t->alt, t->b)) return "the backup GPT header is missing or damaged";
+	t->pe2 = le64(t->b + 72);
+	if (le64(t->b + 24) != t->alt || le64(t->b + 32) != 1 || le64(t->b + 40) != t->fu || le64(t->b + 48) != t->lu || memcmp(t->b + 56, t->h + 56, 16) ||
+	    le32(t->b + 80) != t->np || le32(t->b + 84) != t->es || le32(t->b + 88) != t->pc) return "the backup GPT does not match the primary one";
+	if (t->pe2 <= t->lu || t->pe2 + tsec > t->alt) return "the backup partition entries lie inside the drive's usable space";
+	if (rd(t->pe2 * ss, t->e2, t->tn) || memcmp(t->e, t->e2, t->tn)) return "the backup partition entries differ from the primary ones";
+	static const unsigned char z[16];
+	for (uint32_t i = 0; i < t->np; i++) {
+		const unsigned char *e = t->e + (size_t)i * t->es; if (!memcmp(e, z, 16)) continue;
+		uint64_t a = le64(e + 32), b = le64(e + 40);
+		if (a < t->fu || b > t->lu || a > b) return "a partition lies outside the drive's usable space";
+		for (uint32_t j = 0; j < i; j++) { const unsigned char *f = t->e + (size_t)j * t->es; if (!memcmp(f, z, 16)) continue;
+			if (a <= le64(f + 40) && le64(f + 32) <= b) return "two partitions overlap"; }
+	}
+	return NULL;
+}
+static void hdr_seal(unsigned char *h) { uint32_t hs = le32(h + 12); put32(h + 16, 0); put32(h + 16, crc32(h, hs)); }
+
+struct add { uint64_t a, b; const unsigned char *type; const char *kind; char name[37]; uint32_t slot; unsigned char guid[16]; };
+
+int main(int argc, char **argv)
+{
+	const char *dev = NULL, *expect = NULL; struct add ad[2]; int na = 0, dry = 0;
+	for (int i = 1; i < argc; i++) {
+		if (!strcmp(argv[i], "--expect") && i + 1 < argc) expect = argv[++i];
+		else if (!strcmp(argv[i], "--dry-run")) dry = 1;
+		else if (!strcmp(argv[i], "--add") && i + 1 < argc) {
+			if (na == 2) return no(2, "at most two partitions are added");
+			struct add *x = &ad[na++]; char k[16], n[64]; unsigned long long a, b; int used = 0;
+			if (sscanf(argv[++i], "%llu:%llu:%15[a-z]:%n", &a, &b, k, &used) != 3 || !used) return no(2, "--add FIRST:LAST:KIND:NAME");
+			snprintf(n, sizeof n, "%s", argv[i] + used); x->a = a; x->b = b;
+			if (!strcmp(k, "esp")) { x->type = T_ESP; x->kind = "esp"; } else if (!strcmp(k, "linux")) { x->type = T_LINUX; x->kind = "linux"; }
+			else return no(2, "a partition's kind is esp or linux");
+			size_t l = strlen(n); if (!l || l > 36) return no(2, "a partition's name is 1 to 36 characters");
+			for (size_t c = 0; c < l; c++) if (n[c] < 32 || n[c] > 126) return no(2, "a partition's name is printable ASCII");
+			memcpy(x->name, n, l + 1);
+		} else if (!dev && argv[i][0] != '-') dev = argv[i];
+		else return no(2, "usage: rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]");
+	}
+	unsigned eh = 0, ee = 0;
+	if (!dev || !na || !expect || sscanf(expect, "%8x:%8x", &eh, &ee) != 2) return no(2, "usage: rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]");
+
+	struct stat st; if (stat(dev, &st)) { printf("refused %s: %s\nNothing was written.\n", dev, strerror(errno)); return 2; }
+	if (!S_ISBLK(st.st_mode) && !S_ISREG(st.st_mode)) return no(2, "not a drive or a drive's image");
+	fd = open(dev, (dry ? O_RDONLY : O_RDWR) | O_CLOEXEC | (S_ISBLK(st.st_mode) && !dry ? O_EXCL : 0));
+	if (fd < 0) { printf("refused %s: %s%s\nNothing was written.\n", dev, strerror(errno), errno == EBUSY ? " (a partition on it is in use)" : ""); return 3; }
+	uint64_t bytes = 0;
+	if (S_ISBLK(st.st_mode)) { int s = 0; if (!ioctl(fd, BLKSSZGET, &s) && s >= 512 && s <= 4096) ss = (uint32_t)s; if (ioctl(fd, BLKGETSIZE64, &bytes)) bytes = 0; }
+	else bytes = (uint64_t)st.st_size;
+	nsec = bytes / ss; crc_init();
+
+	struct tab t = {0}; const char *why = load(&t); char w[200];
+	if (why) { snprintf(w, sizeof w, "the drive's partition table cannot be trusted: %s", why); return no(3, w); }
+	if (le32(t.h + 16) != eh || t.pc != ee) { snprintf(w, sizeof w, "the partition table is not the one the plan read (it was %08x:%08x, it is %08x:%08x now): read the drive again", eh, ee, le32(t.h + 16), t.pc); return no(3, w); }
+
+	/* where each goes: whole MiB, inside the usable area, over nothing, into the lowest empty entries */
+	uint64_t al = 1048576 / ss; static const unsigned char z[16]; uint32_t next = 0;
+	for (int i = 0; i < na; i++) {
+		struct add *x = &ad[i];
+		if (x->a > x->b || x->a % al || (x->b + 1) % al) { snprintf(w, sizeof w, "partition %d (%llu-%llu) does not start and end on whole MiB", i + 1, (unsigned long long)x->a, (unsigned long long)x->b); return no(4, w); }
+		if (x->a < t.fu || x->b > t.lu) { snprintf(w, sizeof w, "partition %d (%llu-%llu) lies outside the drive's usable space (%llu-%llu)", i + 1, (unsigned long long)x->a, (unsigned long long)x->b, (unsigned long long)t.fu, (unsigned long long)t.lu); return no(4, w); }
+		for (uint32_t j = 0; j < t.np; j++) { const unsigned char *e = t.e + (size_t)j * t.es; if (!memcmp(e, z, 16)) continue;
+			if (x->a <= le64(e + 40) && le64(e + 32) <= x->b) { snprintf(w, sizeof w, "partition %d (%llu-%llu) lies over partition %u", i + 1, (unsigned long long)x->a, (unsigned long long)x->b, j + 1); return no(4, w); } }
+		for (int k = 0; k < i; k++) if (x->a <= ad[k].b && ad[k].a <= x->b) return no(4, "the partitions to add lie over each other");
+		while (next < t.np && memcmp(t.e + (size_t)next * t.es, z, 16)) next++;
+		if (next >= t.np) return no(4, "the partition table has no empty entry left");
+		x->slot = next++;
+		if (getrandom(x->guid, 16, 0) != 16) return no(5, "no random numbers for the new partition's GUID");
+		x->guid[7] = (x->guid[7] & 0x0F) | 0x40; x->guid[8] = (x->guid[8] & 0x3F) | 0x80;   /* a version 4 GUID, in GPT's byte order */
+	}
+	for (int i = 0; i < na; i++) {
+		struct add *x = &ad[i]; char g[40];
+		snprintf(g, sizeof g, "%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X", le32(x->guid), le16(x->guid + 4), le16(x->guid + 6), x->guid[8], x->guid[9], x->guid[10], x->guid[11], x->guid[12], x->guid[13], x->guid[14], x->guid[15]);
+		printf("%s %u %llu %llu %s %s\n", dry ? "would-add" : "planned", x->slot + 1, (unsigned long long)x->a, (unsigned long long)x->b, x->kind, g);
+	}
+	if (dry) { puts("Nothing was written (--dry-run)."); return 0; }
+
+	/* the new entries, both headers' entries CRC, both headers sealed; nothing else */
+	size_t tsec = (t.tn + ss - 1) / ss; unsigned char *ne = malloc(tsec * ss); if (!ne) return no(5, "out of memory");
+	memcpy(ne, t.e, tsec * ss);   /* (past tn: the sector's tail, read back as it was) */
+	if (rd(t.pe * ss, ne, tsec * ss)) return no(5, "the partition entries' sectors cannot be read whole");
+	for (int i = 0; i < na; i++) {
+		unsigned char *e = ne + (size_t)ad[i].slot * t.es; memset(e, 0, t.es);
+		memcpy(e, ad[i].type, 16); memcpy(e + 16, ad[i].guid, 16); put64(e + 32, ad[i].a); put64(e + 40, ad[i].b);
+		for (size_t c = 0; ad[i].name[c]; c++) { e[56 + 2 * c] = (unsigned char)ad[i].name[c]; e[57 + 2 * c] = 0; }
+	}
+	uint32_t npc = crc32(ne, t.tn);
+	unsigned char nh[4096], nb[4096]; memcpy(nh, t.h, ss); memcpy(nb, t.b, ss); put32(nh + 88, npc); put32(nb + 88, npc); hdr_seal(nh); hdr_seal(nb);
+	unsigned char *ne2 = malloc(tsec * ss); if (!ne2 || rd(t.pe2 * ss, ne2, tsec * ss)) return no(5, "the backup entries' sectors cannot be read whole");
+	memcpy(ne2, ne, t.tn);
+	/* the backup first, flushed, then the primary: a stop between them leaves a primary that still checks */
+	if (wr(t.pe2 * ss, ne2, tsec * ss) || wr(t.alt * ss, nb, ss) || fsync(fd)) { printf("failed writing the backup table: %s. The primary table was not written; the other system's own tools can repair the backup from it.\n", strerror(errno)); return 5; }
+	if (wr(t.pe * ss, ne, tsec * ss) || wr(1ull * ss, nh, ss) || fsync(fd)) { printf("failed writing the primary table: %s. The backup table holds the new partitions; repair the primary from it (gdisk) before using the drive.\n", strerror(errno)); return 5; }
+	if (S_ISBLK(st.st_mode)) ioctl(fd, BLKFLSBUF, 0);
+	/* read back: the table checks whole, it is exactly what was meant, and its checksums are the new ones */
+	struct tab u = {0}; why = load(&u);
+	if (why || memcmp(u.e, ne, t.tn) || memcmp(u.h, nh, ss) || memcmp(u.b, nb, ss)) { printf("failed: the table read back is not what was written (%s). Do not use the drive until it is checked (gdisk's verify).\n", why ? why : "a byte differs"); return 5; }
+	for (int i = 0; i < na; i++) {
+		char g[40]; struct add *x = &ad[i];
+		snprintf(g, sizeof g, "%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X", le32(x->guid), le16(x->guid + 4), le16(x->guid + 6), x->guid[8], x->guid[9], x->guid[10], x->guid[11], x->guid[12], x->guid[13], x->guid[14], x->guid[15]);
+		printf("added %u %llu %llu %s %s\n", x->slot + 1, (unsigned long long)x->a, (unsigned long long)x->b, x->kind, g);
+	}
+	printf("table %08x %08x\n", le32(nh + 16), npc);
+	close(fd); return 0;
+}
