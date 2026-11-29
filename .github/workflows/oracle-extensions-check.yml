@@ -12,6 +12,7 @@ on:
   push:
     paths: ['iso/qt/native/oraextpol63_t.sh', 'iso/qt/native/oracrx63_t.sh', 'iso/qt/host/mkcrx63_t.sh', 'iso/qt/host/extpol63_t.sh',
            'iso/systools/mkcrx.py', 'iso/systools/mkcrx-ext.sh', 'iso/sys/root/usr/lib/rudolf/extpolicy',
+           'iso/sys/root/usr/lib/rudolf/extns',
            'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/ruffle-ext/**',
            'iso/sys/root/usr/lib/rudolf/frames/**', '.github/workflows/oracle-extensions-check.yml']
   workflow_dispatch:

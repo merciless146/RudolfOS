@@ -9,8 +9,8 @@
 # unpacked copies with --load-extension, exactly as before 1.6.3.
 #   CRX_KEY_RUFFLE=... CRX_KEY_FRAMES=... sh mkcrx-ext.sh [DEST]
 #     DEST (default iso/sys/root/usr/lib/rudolf/ext): rudolfd serves update.xml and the CRXs from /usr/lib/rudolf/ext (Part 7,
-#     step 1), and extpolicy copies policy.json (or policy-shell.json) from there to /etc/chromium/policies/managed, which is
-#     where Chromium reads it.
+#     step 1), and extpolicy copies policy-ruffle.json from there to /etc/chromium/policies/managed, where every Chromium on the
+#     computer reads it, and builds the desktop page's own folder out of policy.json (the two extensions, for that one window).
 HERE=$(cd "$(dirname "$0")" && pwd); DEST=${1:-$HERE/../sys/root/usr/lib/rudolf/ext}; SRC=$HERE/../sys/root/usr/lib/rudolf
 URL=http://127.0.0.1:8731/ext
 if [ -z "$CRX_KEY_RUFFLE" ] || [ -z "$CRX_KEY_FRAMES" ]; then

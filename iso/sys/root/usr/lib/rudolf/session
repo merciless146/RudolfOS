@@ -462,8 +462,20 @@ while :; do
 	# that same file. The policy is written when the CRXs are packed -- that is, once the owner's two signing keys were made
 	# (iso/systools/mkcrx-ext.sh); until then extpolicy removes it, says why, and this keeps the two unpacked copies, as 1.6.2
 	# did. With it in place neither flag is passed.
-	EXTPOL=0
-	if [ $SHELLON = 1 ]; then /usr/lib/rudolf/extpolicy shell && EXTPOL=1; else /usr/lib/rudolf/extpolicy desktop && EXTPOL=1; fi
+	# 1.6.3 (plan Part 7, step 2): the policy in place is the machine's -- Ruffle only, every other extension refused -- which
+	# every Chromium on the computer reads: the shell (Oracle's real tabs), Oracle's own window, the Tor windows of both
+	# desktops. The desktop page is the only window that also has the web frames extension (it is what loads sites inside its
+	# frames), in the folder the build wrote it beside, and this start -- the session is root -- mounts that folder over the
+	# machine's in a mount namespace of its own (extns): no other window can see the frames extension. With the shell, or
+	# without the policy (the owner's keys are not made), nothing is mounted and nothing is passed.
+	EXTPOL=0; POLNS=""
+	if [ -x /usr/lib/rudolf/extpolicy ]; then
+		/usr/lib/rudolf/extpolicy; EPS=$?
+		case $EPS in [03]) EXTPOL=1 ;; esac
+		[ $EPS = 0 ] && [ $SHELLON = 0 ] && [ -x /usr/lib/rudolf/extns ] && POLNS="/usr/lib/rudolf/extns /run/rudolf/extdesk"
+		[ -n "$POLNS" ] && ! command -v unshare >/dev/null 2>&1 && { POLNS=""; echo "extensions: unshare is not there, so the desktop page reads the machine's policy: its frames have no extension"; }
+	fi
+	if [ $EXTPOL = 1 ]; then : > /run/rudolf/extpol; else rm -f /run/rudolf/extpol; fi
 	RFLAG="--load-extension=$RUF"; EXTFLAG="--load-extension=$EXTS"
 	[ $EXTPOL = 1 ] && { RFLAG=""; EXTFLAG=""; }
 	# 1.5.8 (plan 9.6): FedCM ("Sign in with Google" buttons) off unless chosen in Oracle's menu (/persist/etc/rudolf-browser.conf)
@@ -501,7 +513,7 @@ while :; do
 	# encrypted Oracle (rudolfd's orawin, "Keep my websites encrypted with my account" on, 1.6.0 Part 22) starts from
 	# oracle-chrome too, which was written on Native only. Its key store and shell fix are the ones just done (once a start).
 	oracle_chrome
-	su -s /bin/sh rudolf -c "exec $LAUNCH /opt/chromium/chrome --rudolf-kiosk --class=RudolfDesktop --kiosk --start-fullscreen \
+	$POLNS su -s /bin/sh rudolf -c "exec $LAUNCH /opt/chromium/chrome --rudolf-kiosk --class=RudolfDesktop --kiosk --start-fullscreen \
 		--window-position=0,0 --window-size=$W,$H --user-data-dir=$PROFILE \
 		--no-first-run --no-default-browser-check --noerrdialogs --disable-infobars \
 		--disable-session-crashed-bubble --disable-translate --password-store=$PWSTORE \

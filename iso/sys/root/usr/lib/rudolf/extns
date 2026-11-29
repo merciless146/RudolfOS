@@ -1,0 +1,20 @@
+#!/bin/sh
+# 1.6.3 (docs/plan-1.6.3.md Part 7, step 2): one Chromium start with an extension policy folder of its own. The machine's
+# folder (/etc/chromium/policies/managed) names Ruffle only, so every other window on the computer -- Oracle's, the Tor
+# windows of both desktops, the shell, a Chromium from a terminal -- has Ruffle and no other extension. The desktop page is
+# the one window that also has the web frames extension (it is what lets sites load inside its frames), and its folder is
+# the one the build wrote beside the CRXs (/run/rudolf/extdesk, see extpolicy).
+# This mounts that folder over the machine's in a mount namespace of this start's own: the mount is seen by the command it
+# starts and by nothing else, and it is gone when that start is. The session runs it as root, before su becomes the desktop's
+# user; nothing here reads a key or trusts anything off the disk.
+#   extns DIR CMD [ARG...]          EXTNS_MAD, EXTNS_UNSHARE: the target folder and the program the check uses instead
+# Exit: CMD's own; 125 if the folder or the mount could not be made, or unshare's own status when the kernel refuses the
+# namespace. In every one of those CMD is not started at all -- starting the desktop page with Ruffle alone would leave sites'
+# frames without the extension that loads them, which is worse than not starting it and saying so.
+DIR=${1:?extns: no folder}
+shift
+MAD=${EXTNS_MAD:-/etc/chromium/policies/managed}
+UN=${EXTNS_UNSHARE:-unshare}
+[ -d "$DIR" ] || { echo "extns: $DIR is not there" >&2; exit 125; }
+[ -d "$MAD" ] || { echo "extns: $MAD is not there" >&2; exit 125; }
+exec "$UN" --mount --propagation private /bin/sh -c 'mount --bind "$1" "$2" || { echo "extns: $1 cannot be mounted over $2" >&2; exit 125; }; shift 2; exec "$@"' sh "$DIR" "$MAD" "$@"

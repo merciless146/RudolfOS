@@ -16,12 +16,15 @@ in Rudolf OS makes a CRX, and Chromium will not install one it cannot verify.
                                        would claim one ID and Chromium would take them for the same extension. Ruffle for
                                        Oracle and the web frames extension each get their own key.
   mkcrx.py update OUTDIR BASE_URI JSON...   OUTDIR/update.xml, the address Chromium's force-install reads, naming each
-                                       packed extension by id, its version and BASE_URI/<name>.crx -- and, beside it,
-                                       OUTDIR/policy.json and OUTDIR/policy-shell.json: the managed policy the desktop's
-                                       Chromium reads (Part 7, step 2), which forces these extensions in from BASE_URI/
-                                       update.xml and refuses every other. The shell's policy is the same minus every
-                                       extension whose JSON says "shell": "excluded" -- that field, never a file name, is
-                                       what leaves an extension out with the shell; a JSON without it stops the build. Written here so their ids and their address are
+                                       packed extension by id, its version and BASE_URI/<name>.crx -- and, beside it, the two
+                                       policies of Part 7, step 2, which force these extensions in from BASE_URI/update.xml and
+                                       refuse every other. OUTDIR/policy-ruffle.json names Ruffle only: it is the machine's,
+                                       read by every Chromium on the computer -- the shell (whose Oracle tabs are real pages),
+                                       Oracle's own window, the Tor windows of both desktops. OUTDIR/policy.json adds the web
+                                       frames extension and belongs to the desktop page's Chromium alone, which the session
+                                       mounts it for in a namespace of that start's own. Which extension the machine's policy
+                                       leaves out comes from its JSON saying "shell": "excluded" -- that field, never a file
+                                       name; a JSON without it stops the build. Written here so their ids and their address are
                                        update.xml's own. **They exist only when this command ran -- that is, only once the
                                        owner's two signing keys were made** (see iso/systools/mkcrx-ext.sh): without them the
                                        build has no CRX and no policy, and /usr/lib/rudolf/extpolicy leaves the desktop's
@@ -220,12 +223,15 @@ def update(outdir, base, jsons):
     for a in apps:
         print('  forcelist: ' + a.split("appid='")[1].split("'")[0] + ';' + base.rstrip('/') + '/update.xml')
     # Part 7, step 2: the two policy files. "*" blocked is what refuses every other extension -- by Chromium itself, not by
-    # Rudolf OS around it; each of ours is force_installed from the address above. With the shell (1.2+) Oracle's tabs are real
-    # pages and the web frames extension is left out, as it has been since 1.5.x, so the shell's policy names Ruffle only. Which
-    # extension that is comes from its own metadata ("shell": "excluded"), not from what its CRX file happens to be called: a
-    # rename must not be able to put a frame-protection-stripping extension on the owner's real tabs.
+    # Rudolf OS around it; each of ours is force_installed from the address above. The machine's (policy-ruffle.json) is what
+    # every Chromium on the computer reads: the shell (Oracle's tabs are real pages), Oracle's own window, the Tor windows of
+    # both desktops, a Chromium started from a terminal. With the shell (1.2+) Oracle's tabs are real pages and the web frames
+    # extension is left out, as it has been since 1.5.x, so that policy names Ruffle only. Which extension that is comes from
+    # its own metadata ("shell": "excluded"), not from what its CRX file happens to be called: a rename must not be able to put
+    # a frame-protection-stripping extension on the owner's real tabs. policy.json is the desktop page's own folder
+    # (extpolicy puts it there, the session mounts it over the machine's for that one start).
     url = base.rstrip('/') + '/update.xml'
-    for fname, keep in (('policy.json', exts), ('policy-shell.json', [e for e in exts if e[2] != 'excluded'])):
+    for fname, keep in (('policy-ruffle.json', [e for e in exts if e[2] != 'excluded']), ('policy.json', exts)):
         settings = {'*': {'installation_mode': 'blocked'}}
         for eid, _name, _shell in keep:
             settings[eid] = {'installation_mode': 'force_installed', 'update_url': url}
