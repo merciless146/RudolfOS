@@ -32,8 +32,8 @@ w8 'xdpyinfo >/dev/null 2>&1 || xdotool getmouselocation >/dev/null 2>&1' 40
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 700)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
-# (the password field, empty and focused -- RUDOLF_NATIVE_STATE's signfields NAME|LENGTH|FOCUS -- typed into only once it is)
-pwfield() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1; }
+# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
+pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
 waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 shot() { import -window root $T/s.png 2>/dev/null; }
 px() { convert $T/s.png -format "%[fx:int(255*p{$1,$2}.r)] %[fx:int(255*p{$1,$2}.g)] %[fx:int(255*p{$1,$2}.b)]" info:; }

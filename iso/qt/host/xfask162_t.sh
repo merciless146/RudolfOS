@@ -39,8 +39,8 @@ if pkg-config --exists webkit2gtk-4.1 gtk+-3.0 && gcc -O2 -w -o $T/rudolf-native
 	export DISPLAY=:93 LIBGL_ALWAYS_SOFTWARE=1 XWM_DIR=$T/dir; w8 'xdotool getmouselocation >/dev/null 2>&1' 40
 	(cd $D && HOME=$D RUDOLF_NATIVE_STATE=$D/state exec $T/rudolf-native --size=1280x800 --draw=soft --base=http://127.0.0.1:8605 > $T/native.log 2>&1) & NP=$!
 	st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
-	# (the password field, empty and focused -- RUDOLF_NATIVE_STATE's signfields NAME|LENGTH|FOCUS -- typed into only once it is)
-	pwfield() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1; }
+	# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
+	pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
 	waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 	cl() { grep "^client $1 " $D/state | head -1; }
 	flag() { cl $1 | grep -o "$2=[0-9]" | cut -d= -f2; }

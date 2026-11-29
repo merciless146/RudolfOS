@@ -155,8 +155,8 @@ if [ -z "$LXP_NO_NATIVE" ] && command -v Xvfb >/dev/null && command -v xdotool >
 	export DISPLAY=$DSP LIBGL_ALWAYS_SOFTWARE=1; w8 'xdotool getmouselocation >/dev/null 2>&1' 80
 	(cd $D && HOME=$D RUDOLF_NATIVE_STATE=$D/state exec $NB --size=1280x800 --draw=soft --base=http://127.0.0.1:$PORT > $T/native.log 2>&1) & echo $! > $T/kill.np
 	st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
-	# (the password field, empty and focused -- RUDOLF_NATIVE_STATE's signfields NAME|LENGTH|FOCUS -- typed into only once it is)
-	pwfield() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1; }
+	# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
+	pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
 	waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 	w8 '[ "$(st signin)" = 1 ]' 600 || { echo "FAIL the native sign-in screen did not come: $(tail $T/native.log)"; exit 1; }
 	waitpw; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st user)" = Ann ]' 600

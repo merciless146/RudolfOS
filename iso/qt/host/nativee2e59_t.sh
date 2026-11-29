@@ -26,8 +26,8 @@ w8 'curl -s http://127.0.0.1:8080/api/ping >/dev/null 2>&1' 40
 mkdir -p $T/h; (cd $T/h && HOME=$T/h RUDOLF_NATIVE_STATE=$T/state exec $T/rudolf-native --rudolf-kiosk --size=1280x800 --draw=soft > $T/native.log 2>&1) & NP=$!
 N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 600)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $T/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
-# (the password field, empty and focused -- RUDOLF_NATIVE_STATE's signfields NAME|LENGTH|FOCUS -- typed into only once it is)
-pwfield() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1; }
+# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
+pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
 waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 w8 '[ "$(st signin)" = 1 ]' 120; ok "1. rudolf-native got rudolfd's token and shows the sign-in screen" "$([ "$(st signin)" = 1 ] && echo 1)" "$(tail -5 $T/native.log)"
 w8 '[ -e /run/rudolf/heartbeat ]' 60; ok "2. ...and its heartbeat reached rudolfd (the session's trial ends)" "$([ -e /run/rudolf/heartbeat ] && echo 1)"
