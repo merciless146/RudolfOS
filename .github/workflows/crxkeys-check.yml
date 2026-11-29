@@ -1,0 +1,34 @@
+# 1.6.3 Part 7: the extensions' two signing keys (CRX_KEY_RUFFLE, CRX_KEY_FRAMES), made offline by the owner and kept only
+# in the "release" environment's secrets (docs/secure-boot.md, "The extensions' two keys"). Run by hand once they are added:
+# it says whether each is there, whether it is an RSA key of 2048 bits or more that openssl accepts, that the two are
+# different keys (an extension's ID is its key's), and prints the two extension IDs -- public, derived from the public
+# halves, and what the release's policy will name. It never prints, writes or uploads a key: each one goes from the secret
+# into a file of this job's own (mode 600) that the runner throws away, and only openssl and mkcrx.py's `id` read it.
+name: Extension keys check
+on:
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  keys:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: release
+    steps:
+      - uses: actions/checkout@v5
+      - name: The two keys
+        env: {CRX_KEY_RUFFLE: '${{ secrets.CRX_KEY_RUFFLE }}', CRX_KEY_FRAMES: '${{ secrets.CRX_KEY_FRAMES }}'}
+        run: |
+          umask 077; W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; bad=0; ids=""
+          for n in RUFFLE FRAMES; do
+            eval v=\$CRX_KEY_$n
+            if [ -z "$v" ]; then echo "::error title=CRX_KEY_$n::not in the release environment's secrets (Settings > Environments > release)"; bad=1; continue; fi
+            printf '%s\n' "$v" > "$W/$n.pem"
+            if ! openssl rsa -in "$W/$n.pem" -noout -check >/dev/null 2>&1; then echo "::error title=CRX_KEY_$n::not an RSA private key openssl accepts (paste the whole file, from -----BEGIN to -----END)"; bad=1; continue; fi
+            b=$(openssl rsa -in "$W/$n.pem" -noout -text 2>/dev/null | sed -n 's/.*Private-Key: (\([0-9]*\) bit.*/\1/p')
+            [ "${b:-0}" -ge 2048 ] || { echo "::error title=CRX_KEY_$n::$b bits; 2048 or more"; bad=1; continue; }
+            id=$(python3 iso/systools/mkcrx.py id "$W/$n.pem"); echo "CRX_KEY_$n: RSA $b bits, extension ID $id"; ids="$ids $id"
+          done
+          set -- $ids; [ $# -eq 2 ] && [ "$1" = "$2" ] && { echo "::error title=Extension keys::both secrets hold the same key: one key an extension (its ID is the key's)"; bad=1; }
+          [ $bad = 0 ] && echo "both keys are in place: the next release packs the two extensions and their policy"
+          exit $bad

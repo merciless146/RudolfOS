@@ -1499,6 +1499,13 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
   fail; `extpolicy` removes any older policy, names both keys, and the desktop keeps the two unpacked copies -- the 1.6.2
   behaviour, unchanged. A key is never read, printed or written by anything but that one step, and only its public half reaches
   the image (the extension ids).
+- **The owner's steps, written (2026-11-29, session; the owner: "begin work on ... the extensions"):** everything of steps 1
+  and 2 is in `main`, and the one thing left is the two keys, which only the owner makes. `docs/secure-boot.md`, "The
+  extensions' two keys", has the steps: two `openssl genrsa 2048` keys offline, kept beside the release key's backup, added
+  as the `release` environment's secrets, then **Extension keys check** (`crxkeys-check.yml`, by hand on `main`), which says
+  whether each is there and sound and that they differ, and prints the two IDs (public; recorded once known). It prints,
+  writes and uploads no key. Steps 3 to 6 (the Chromium window from Oracle, the reminder's last places, Settings ›
+  Oracle › Extensions, the page's entry) follow once the keys exist and a release has carried the policy.
 - **Where they land.** The base layer is built by `systools/ci_release.sh`, whose base branch copies the whole tree over the
   previous layer (`cp -a sys/root/.`), and `systools/base-remove.txt` takes nothing under `usr/lib/rudolf/ext` back out; the
   base layer's own hash covers every file under `sys/root`, so the CRXs and the policy change it and the layer is rebuilt
