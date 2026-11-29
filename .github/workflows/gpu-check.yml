@@ -7,9 +7,9 @@ name: Graphics drivers check
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/systools/addgpu.sh', 'iso/systools/addnvk.sh', 'iso/qt/host/gpu163_t.sh', '.github/workflows/gpu-check.yml']
+    paths: ['iso/systools/addgpu.sh', 'iso/systools/addnvk.sh', 'iso/qt/host/gpu163_t.sh', 'iso/qt/host/gpudec163_t.sh', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/selftest', 'iso/qt/host/selftest_t.sh', '.github/workflows/gpu-check.yml']
   pull_request:
-    paths: ['iso/systools/addgpu.sh', 'iso/systools/addnvk.sh', 'iso/qt/host/gpu163_t.sh', '.github/workflows/gpu-check.yml']
+    paths: ['iso/systools/addgpu.sh', 'iso/systools/addnvk.sh', 'iso/qt/host/gpu163_t.sh', 'iso/qt/host/gpudec163_t.sh', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/selftest', 'iso/qt/host/selftest_t.sh', '.github/workflows/gpu-check.yml']
 permissions: {contents: read}
 jobs:
   drivers:
@@ -21,3 +21,12 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libgl1-mesa-dri libvulkan1 vulkan-tools >/dev/null
       - name: addgpu.sh into a seeded base layer tree
         run: sudo sh iso/qt/host/gpu163_t.sh
+  decoding:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Chromium's hardware decoding, only where the card draws (item 2)
+        run: sh iso/qt/host/gpudec163_t.sh
+      - name: The self-test's gpu line (item 3)
+        run: sudo sh iso/qt/host/selftest_t.sh
