@@ -5,6 +5,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.3 (in progress)
 
+Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
+  unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
+  account's data kept to its own.
 - New: **the desktop's Chromium installs only Rudolf OS's own two extensions and refuses every other one itself** (Part 7,
   step 2): Ruffle for Oracle and the web frames extension are signed CRX files, forced in from an address on the computer's own
   loopback, and a policy file blocks every other extension. Two policies, because the folder is one for the whole computer:
@@ -47,7 +50,6 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   (and in `…/ID.diag.txt`) rather than leaving the box without them — two of the six test runs in #762's CI had written no
   readings request at all and nothing said so. A game that ends at once is nearly always one of these; before, nothing said
   which.
-Summary: In progress.
 - New: Oracle's safety and your data (about:safety), in Oracle's bookmarks as "Safety": what Oracle sends (nothing), blocks,
   keeps and for whom, private and Tor windows, updates, why extensions never run as part of the desktop, Guest, and what
   Oracle cannot do for you. A link to one of its entries scrolls to it and highlights it.
@@ -84,7 +86,8 @@ Summary: In progress.
   and fonts read from the page at build time, bold and italic and underline, the colours, the alignments, the lists, the
   spacing, undo and Find) and its editing page are now a program of its own, `rudolf-wordpro`, so WordPro is no longer
   only a web app. Its documents are the page's own `.DOC` files: Open, Save and Save As write and read that HTML, so a
-  file written natively opens unchanged in the web WordPro, and back.- **SpreadsheetPro, native** (Part 1, begun): its window, its toolbar (the fonts and sizes read from the page at build
+  file written natively opens unchanged in the web WordPro, and back.
+- **SpreadsheetPro, native** (Part 1, begun): its window, its toolbar (the fonts and sizes read from the page at build
   time, bold, italic, underline, strikethrough, the two colours, the three alignments, undo and redo), its name box
   and formula bar, its grid with values and formulas, its sheet tab and its status line are now a program of its own,
   `rudolf-sheetpro`, so SpreadsheetPro is no longer only a web app.
@@ -102,7 +105,8 @@ Summary: In progress.
   is open and add their tab there, instead of opening a second one whose tabs are somewhere else.
 - New: a fingerprint answers the native apps' administrator prompts too, as it answers the page's: the account signed in
   puts a finger on the reader instead of typing its password (the password always still works), the one-time answer goes
-  where the password goes, and the reader is given up when the prompt closes.- Better: addwebkit.sh names GStreamer's pipewire plug-in in its copy list, for the camera's PipeWire capture, and says so
+  where the password goes, and the reader is given up when the prompt closes.
+- Better: addwebkit.sh names GStreamer's pipewire plug-in in its copy list, for the camera's PipeWire capture, and says so
   out loud when libgstpipewire.so is not on the build host: the loop used to skip a missing plug-in without a word, which
   is how the camera went a release without a capture source; it now names every plug-in it cannot find.
 - Better: addwebkit.sh also copies the interleave plug-in: AudioSourceProviderGStreamer needs its `deinterleave` for a
