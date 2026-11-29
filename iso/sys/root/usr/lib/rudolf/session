@@ -449,6 +449,19 @@ desk_up_mark() { [ -e /run/rudolf/heartbeat ] || return 0; D=$(cat /run/rudolf/s
 webkit_trial_ok() { [ $ENGINE = webkit ] && [ -e /run/rudolf/heartbeat ] && [ -e /persist/etc/rudolf-desktop-engine.trying ] && rm -f /persist/etc/rudolf-desktop-engine.trying; return 0; }
 # 1.5.7: a desktop asking for the shell again and again (a USB stick's older desktop on this computer's newer files
 # did, every few seconds): after 3 times in 5 minutes the request is ignored and the shell given up until the next start
+# 1.6.3 (the owner, 2026-11-29, a Dell installed new: "the setup wizard and then the alert for real Oracle browser pages
+# before restarting to the sign-in screen ... the HIGHEST priority bug"): the browser is never started again for the shell
+# while Rudolf OS is not set up, whoever asks. The page's own guard (shell26.js shellOffer) is one place; this is the
+# session's, which holds even for a desktop page that lacks it (an older one, or one installed from a stick's older image):
+# the request is dropped, said in the log and in System health, and the move waits for a start after setup. The setup
+# wizard's last step is "bd95setup" (native_setup_done); a restart over the wizard leaves the person at a sign-in screen
+# whose only account is the placeholder nobody chose a password for.
+shell_switch_setup_ok() {
+	native_setup_done && return 0
+	echo "$(date) the browser was asked to start again (shell) before Rudolf OS was set up: not done, the setup wizard stays"
+	rudolfd --health browser "the browser was asked to start again for Oracle's real tabs before setup was finished; it waits for a start after setup" >/dev/null 2>&1
+	return 1
+}
 shell_switch_limit() {
 	[ -e /run/rudolf/shell-switch ] || return 0
 	W2=$(date +%s); [ $((W2 - SW_T)) -gt 300 ] && { SW_T=$W2; SW_N=0; }; SW_N=$((SW_N + 1))
@@ -598,7 +611,9 @@ while :; do
 		W=$(date +%s); if [ $((W - LASTW)) -gt 40 ]; then echo "$(date) woke after $((W - LASTW)) s - the desktop has 90 s to answer"; GRACE=$((W + 90)); fi; LASTW=$W
 		if [ -e /run/rudolf/screen-restart ]; then rm -f /run/rudolf/screen-restart; display_restart; break; fi
 		webkit_trial_ok; native_trial_ok; desk_up_mark; sysext_ok; gpu_ok; gfx_auto_ok; shell_switch_limit
-		# the desktop has handed its data over (or Settings changed): start the browser again, with the shell if it can
+		# the desktop has handed its data over (or Settings changed): start the browser again, with the shell if it can.
+		# Never before Rudolf OS is set up (shell_switch_setup_ok): the setup wizard is where the first account is made
+		if [ -e /run/rudolf/shell-switch ] && ! shell_switch_setup_ok; then rm -f /run/rudolf/shell-switch; fi
 		if [ -e /run/rudolf/shell-switch ]; then rm -f /run/rudolf/shell-switch; echo "$(date) starting the browser again (shell)"
 			pkill -f '[-]-rudolf-kiosk'; for i in 1 2 3 4 5 6; do kill -0 $B 2>/dev/null || break; sleep 1; done; pkill -9 -f '[-]-rudolf-kiosk'; break; fi
 		NOW=$(cut -d. -f1 /proc/uptime)

@@ -1,14 +1,14 @@
 name: First-run setup (1.6.3)
 # The owner, 2026-11-28: a new installation from a stick made in Update and recovery › Make a USB stick booted, its setup
 # wizard (the first account's, an administrator's) came up, and it was restarted at once: the person was at the sign-in screen
-# with no account of their own. Two causes, one check each: the desktop's one-time move to the shell (iso/qt/shell2/
+# with no account of their own (and again on a Dell installed new, 2026-11-29: setupguard163_t.sh). Two causes, one check each: the desktop's one-time move to the shell (iso/qt/shell2/
 # setuprun63_t.js) and the session's "set up" rule for the Native desktop (iso/qt/host/setupnative63_t.sh).
 on:
   workflow_dispatch:
   push:
     branches: ['setup-first-run']
   pull_request:
-    paths: ['desktop/shell26.js', 'desktop/a11y25.js', 'desktop/base_v24.html', 'iso/sys/root/usr/lib/rudolf/session', 'iso/qt/shell2/setuprun63_t.js', 'iso/qt/shell2/setupkeep63_t.js', 'iso/qt/host/setupnative63_t.sh', '.github/workflows/setuprun63-check.yml']
+    paths: ['desktop/shell26.js', 'desktop/a11y25.js', 'desktop/base_v24.html', 'iso/sys/root/usr/lib/rudolf/session', 'iso/qt/shell2/setuprun63_t.js', 'iso/qt/shell2/setupkeep63_t.js', 'iso/qt/host/setupnative63_t.sh', 'iso/qt/host/setupguard163_t.sh', 'iso/sys/root/usr/lib/rudolf/oscopy.sh', 'iso/sys/root/usr/lib/rudolf/install.sh', '.github/workflows/setuprun63-check.yml']
 permissions: {contents: read}
 jobs:
   wizard:
@@ -31,3 +31,5 @@ jobs:
       - uses: actions/checkout@v5
       - name: setupnative63_t.sh
         run: sh iso/qt/host/setupnative63_t.sh
+      - name: setupguard163_t.sh (the session never restarts the browser over setup; Install here carries the stick's updates)
+        run: sh iso/qt/host/setupguard163_t.sh
