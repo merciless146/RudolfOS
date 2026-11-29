@@ -1032,14 +1032,15 @@ sign-out), as a separate window (1.6.2 Part 29 frames it). Turning the setting o
     written into its encrypted folder (the clear folder under the mount is never written while it is mounted, and the seal is
     read-only), and the next sign-in mounts again before the first tab.
 - **Tests:** `iso/qt/host/webmount163_t.sh` (a made-up profile laid out as Chromium lays it out, a real ext4 drive with the encrypt
-  feature, a private mount namespace; rudolfd's own sign-in and sign-out): **36/36**, and **39/39** with `WM_VIA=helper` (through
+  feature, a private mount namespace; rudolfd's own sign-in and sign-out): **38/38**, and **41/41** with `WM_VIA=helper` (through
   the drives helper and drives-home) -- the setting off, another account, Guest and nobody signed in refused; the mount over
   exactly the account's folder, nosuid/nodev/noexec, its folder the browser user's inside the encrypted folder; what is written
   lands encrypted; sign-out takes it away and seals it, nothing of it under the seal or on the drive, also to root; a file held
   at sign-out starts the browser again and the key is wiped once it is let go; signed in again the websites are back; the
   setting off unseals; a clear folder in use is refused with why; a second account's sign-in takes the first one's away; links
   at the profile, `Storage/ext`, the key's folders and the account's folder, another mount on the way, something already mounted
-  there, two shells' storages, a folder not the browser user's and no shell storage yet are all refused. Both run in
+  there, two shells' storages, a folder not the browser user's and no shell storage yet are all refused; a record folder the
+  browser's user made is not trusted (nothing mounted), and a link put where the restart's file goes is not followed by root. Both run in
   `oracle-encrypted-check.yml`'s host job. **`iso/qt/native/oraencmount63_t.sh`** (the job "mount": as root in a private mount
   namespace) runs `oraencpart63_t.js` with the mount: Chromium running, the account signs in and is mounted before its first
   tab, then every check of proof 1 holds **and** all of the account's sites' files are in its encrypted folder (none of the

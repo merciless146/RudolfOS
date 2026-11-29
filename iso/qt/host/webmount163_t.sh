@@ -110,6 +110,16 @@ mv "$EXT/$KEY/def" "$EXT/$KEY/nodef"; o=$(t "POST oracle/inpage?acct=$BOSS" "GET
 ok "28. the shell has no storage yet: refused, and why is said" "$([ "$(has "$o" 'no storage of its own')" = 1 ] && [ "$(has "$o" '"why":"the shell has made no storage')" = 1 ] && echo 1)" "$o"
 o=$(t "POST oracle/inpage?acct=$BOSS"); ok "29. (all put back: it mounts)" "$([ "$(has "$o" ' 200 ')" = 1 ] && echo 1)" "$o"
 t "LOCK $BOSS" >/dev/null
+# rudolfd's record and the restart's file, where the desktop's user might have put its own: never trusted, never followed
+t "UNLOCK $BOSS $T/k1" >/dev/null; mv /run/rudolf/webmount /run/rudolf/webmount.real; mkdir /run/rudolf/webmount; chown 1000 /run/rudolf/webmount
+o=$(t "POST oracle/inpage?acct=$BOSS"); rmdir /run/rudolf/webmount; mv /run/rudolf/webmount.real /run/rudolf/webmount
+ok "29a. a record folder that is not root's: refused before anything is mounted" "$([ "$(has "$o" ' 500 ')" = 1 ] && ! grep -F " $BB " /proc/self/mountinfo | grep -q ' - ext4 ' && echo 1)" "$o"
+o=$(t "POST oracle/inpage?acct=$BOSS"); echo chromium > /run/rudolf/desktop-engine; echo keep > $T/victim; ln -sf $T/victim /run/rudolf/shell-switch
+python3 -c 'import fcntl,sys,time; f=open(sys.argv[1],"r+"); fcntl.lockf(f, fcntl.LOCK_EX); open(sys.argv[2],"w").write("1"); time.sleep(20)' "$BB/Cookies" $T/locked3 & LP=$!
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -e $T/locked3 ] && break; timeout 0.3 tail -f /dev/null; done
+o=$(t "LOCK $BOSS"); kill $LP 2>/dev/null; wait $LP 2>/dev/null; rm -f /run/rudolf/shell-switch /run/rudolf/desktop-engine
+ok "29b. a link put where the restart's file goes is not followed (root writes nothing through it), and it is said" "$([ "$(cat $T/victim)" = keep ] && grep -q 'could not be told to start again' /run/rudolf/health.log && echo 1)" "$o $(cat $T/victim)"
+timeout 4 tail -f /dev/null
 o=$(t "POST oracle/inpage?acct=$BOSS"); ok "30. nobody signed in: refused (not even the sign-in screen may)" "$([ "$(has "$o" ' 403 ')" = 1 ] && echo 1)" "$o"
 if [ "$WM_VIA" = helper ]; then
 	mkdir -p $T/root; CF="-O1 -w -DRR_TEST -DRR_TEST_CONF=\"$T/rr.conf\""

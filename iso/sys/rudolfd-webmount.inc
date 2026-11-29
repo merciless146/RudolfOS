@@ -179,6 +179,13 @@ static int owm_target(const char *acct, char *why, size_t wn, int mk)
 	if (owm_mnt(t, &id, &root) || (!root && (fstat(t, &st2) || (int)st2.st_uid != owm_uid()))) { close(t); snprintf(why, wn, "the account's websites' folder is not the browser's own"); return -1; }
 	return t;
 }
+/* a small file written as root where the desktop's user might have put a link: never followed, a plain file only */
+static int owm_put(const char *path, const char *v)
+{
+	int f = open(path, O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0644); struct stat st;
+	if (f < 0 || fstat(f, &st) || !S_ISREG(st.st_mode) || ftruncate(f, 0)) { if (f >= 0) close(f); return -1; }
+	int ok = write(f, v, strlen(v)) == (ssize_t)strlen(v); close(f); return ok ? 0 : -1;
+}
 static int owm_mkdir_state(void) { mkdir(owm_dir, 0755); struct stat st; return !lstat(owm_dir, &st) && S_ISDIR(st.st_mode) && st.st_uid == geteuid() ? 0 : -1; }
 static int owm_state_path(char *o, size_t n, const char *acct, const char *ext) { return (size_t)snprintf(o, n, "%s/%s%s", owm_dir, acct, ext) < n && home_acct_ok(acct); }
 /* the state kept: mount id, device and inode of its folder */
@@ -216,6 +223,16 @@ static int owm_find(uint64_t mnt, uint64_t dev, uint64_t ino)
 	}
 	free(l); fclose(f); return fd;
 }
+/* 1: mount MNT is still in this process's mount table; its mount point in mp */
+static int owm_listed(uint64_t mnt, char *mp, size_t mn)
+{
+	FILE *f = fopen("/proc/self/mountinfo", "re"); if (!f) return 0;
+	char *l = NULL; size_t ln = 0; int yes = 0;
+	while (!yes && getline(&l, &ln, f) > 0) { unsigned long long id; char m[4096]; if (sscanf(l, "%llu %*u %*s %*s %4095s", &id, m) == 2 && id == mnt) { yes = 1;
+		size_t k = 0; for (const char *c = m; *c && k < mn - 1; c++) { if (c[0] == '\\' && c[1] >= '0' && c[1] <= '3' && c[2] >= '0' && c[2] <= '7' && c[3] >= '0' && c[3] <= '7') { mp[k++] = (char)((c[1] - '0') * 64 + (c[2] - '0') * 8 + (c[3] - '0')); c += 3; } else mp[k++] = *c; }
+		mp[k] = 0; } }
+	free(l); fclose(f); return yes;
+}
 /* the mount whose root FD is, taken away (lazily: what is still open stays open, nothing new reaches it by name) */
 static int owm_detach(int fd) { char p[64]; snprintf(p, sizeof p, "/proc/self/fd/%d", fd); return umount2(p, MNT_DETACH); }
 /* a copy of folder SRC (by descriptor), its mount's options set, ready to be put somewhere: -1 with errno */
@@ -241,7 +258,14 @@ static int owm_umount(const char *acct, int *held)
 	uint64_t mnt, dev, ino; if (held) *held = 0;
 	if (!home_acct_ok(acct) || owm_state_read(acct, "", &mnt, &dev, &ino)) return 0;
 	int fd = owm_find(mnt, dev, ino);
-	if (fd < 0) { owm_state_rm(acct, ""); return 0; }   /* (not there any more) */
+	if (fd < 0) {
+		char mp[4096];
+		if (!owm_listed(mnt, mp, sizeof mp)) { owm_state_rm(acct, ""); return 0; }   /* (not there any more) */
+		/* (still mounted, but its place cannot be opened again by descriptor -- a link put on the way since: taken away by its
+		   path as the kernel gives it now, never following a link at its end, and checked to be gone) */
+		if (umount2(mp, MNT_DETACH | UMOUNT_NOFOLLOW) || owm_listed(mnt, mp, sizeof mp)) { health_add("security", "the websites of %.80s could not be taken out of the desktop's browser at sign-out (their folder was moved behind a link)", acct); return -1; }
+		owm_state_rm(acct, ""); if (held) *held = 1; return 0;   /* (unsealed: the browser is started again all the same) */
+	}
 	int budget = 20000, h = owm_locked(fd, 0, &budget); if (held) *held = h;
 	/* the seal under it, then it taken away: from that moment a name made there is refused, never written to the clear profile */
 	int s = owm_seal_tree(), sealed = s >= 0 && !syscall(SYS_move_mount, s, "", fd, "", MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH | MOVE_MOUNT_BENEATH);
@@ -295,6 +319,7 @@ static int owm_mount(const char *acct, char *why, size_t wn)
 	  while (d && (e = readdir(d)) && no < 80) { size_t L = strlen(e->d_name); if (L && !strchr(e->d_name, '.') && strcmp(e->d_name, id) && home_acct_ok(e->d_name)) snprintf(other[no++], 80, "%s", e->d_name); }
 	  if (d) closedir(d);
 	  for (int i = 0; i < no; i++) { int h = 0; if (owm_umount(other[i], &h)) { close(src); snprintf(why, wn, "another account's websites are still in the desktop's browser"); return 409; } } }
+	if (owm_mkdir_state()) { close(src); snprintf(why, wn, "rudolfd's record of the mounts could not be kept"); return 500; }
 	char w2[200]; int t = owm_target(id, w2, sizeof w2, 1);
 	if (t < 0) { close(src); snprintf(why, wn, "%s", w2); return 409; }
 	uint64_t mnt, m0, d0, i0; int isroot;
@@ -327,7 +352,7 @@ static int owm_mount(const char *acct, char *why, size_t wn)
 	/* the mount, found again from the profile: its root must be the account's folder itself */
 	t = owm_target(id, w2, sizeof w2, 0); struct stat a, b; uint64_t top; int r2 = 0;
 	ok = t >= 0 && !owm_mnt(t, &top, &r2) && r2 && !fstat(t, &a) && !fstat(src, &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino;
-	if (ok) ok = !owm_state_write(id, "", t);
+	if (ok && owm_state_write(id, "", t)) { ok = 0; owm_detach(t); }   /* (never a mount left that the sign-out would not find) */
 	if (t >= 0) close(t); close(src);
 	if (!ok) { snprintf(why, wn, "the mount could not be checked"); return 500; }
 	return 0;
@@ -336,7 +361,7 @@ static int owm_mount(const char *acct, char *why, size_t wn)
 static int owm_mount_rec(const char *acct, char *why, size_t wn)
 {
 	int st = owm_mount(acct, why, wn); char id[80], p[400];
-	if (owm_session(acct, id, sizeof id) && !owm_mkdir_state() && owm_state_path(p, sizeof p, id, ".why")) { if (st) write_str(p, why); else unlink(p); }
+	if (owm_session(acct, id, sizeof id) && !owm_mkdir_state() && owm_state_path(p, sizeof p, id, ".why")) { if (st) owm_put(p, why); else unlink(p); }
 	return st;
 }
 /* sign-out with some of the account's files still open in the desktop's browser: it is started again, which lets go of them all
@@ -346,7 +371,7 @@ static void owm_restart(const char *acct)
 {
 	char *e = slurp(owm_engine, NULL); int chromium = e && !strncmp(e, "chromium", 8); free(e);
 	if (!chromium) return;
-	write_str(owm_switch, "1\n");
+	if (owm_put(owm_switch, "1\n")) { health_add("security", "%.80s signed out while the desktop's browser still had some of its websites' files open, and the browser could not be told to start again", acct); return; }
 	health_add("browser", "%.80s signed out while the desktop's browser still had some of its websites' files open, so the browser was started again to let go of them", acct);
 }
 /* GET and POST oracle/inpage?acct=ID */
