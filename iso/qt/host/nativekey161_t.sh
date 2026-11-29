@@ -31,8 +31,8 @@ ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
 # what the stand-in was asked: nothing at all until its first request makes the file (so reading it is silent before that)
 calls() { [ -f "$D/fidocalls" ] && tr '\n' ' ' < "$D/fidocalls"; }
-# the password field is the one drawn focused, and it is empty (signfields NAME|LENGTH|FOCUS)
-pwfield() { f=$(st signfields); [ -n "$f" ] && [ "$(printf %s "$f" | cut -d'|' -f2)" = 0 ] && [ "$(printf %s "$f" | cut -d'|' -f3)" = 1 ]; }
+# the password field: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so an empty, focused one ends in |0|1
+pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
 # need TITLE CONDITION "WHAT IT WAITS FOR" [TRIES]: a step's precondition, waited for; if it never comes, one message with
 # everything needed to say why, and the cases after it are not run (each would only repeat it)
 need() {
