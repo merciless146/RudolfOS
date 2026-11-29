@@ -612,6 +612,8 @@ async function checkStor() {
     ok('S5. Trash: 14 days: bd95trauto:ACCT 14, the old items deleted by the hidden page (stor trauto)', LS()['bd95trauto:uAnnA1b2'] == '14' && /stor trauto/.test(acts()), [LS()['bd95trauto:uAnnA1b2'], lines('act').slice(-2)]) }
   { await scrollTo('stkb0'); click(rect('stkb0')); await until(() => /storgo stkbak sdb1/.test(acts()), 3000);
     ok('S6. Back up here: the backup written to STICK (storgo stkbak sdb1)', /storgo stkbak sdb1/.test(acts()), lines('act').slice(-2)) }
+  // (1.6.3, the owner, 2026-11-29) Make a Rudolf OS USB stick is in Update and recovery alone now
+  natStop(); natStart('upd'); await until(() => rect('body') && line('page') == 'upd', 20000); await wait(1500);
   { await scrollTo('stks'); await pick('stks', 1, 2); await wait(600); await scrollTo('stkm0'); click(rect('stkm0')); await until(() => /elevate Make a Rudolf OS USB stick on sdb/.test(acts()), 3000);
     ok('S7. This Rudolf OS, Make the stick…: the administrator\'s prompt first (nothing asked of rudolfd yet)', /elevate Make a Rudolf OS USB stick on sdb/.test(acts()) && !/mkstick/.test(calls()), lines('act').slice(-2));
     xdo('key Escape'); await wait(400) }

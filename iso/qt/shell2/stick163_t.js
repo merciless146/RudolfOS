@@ -1,9 +1,9 @@
 // 1.6.3 Part 8, item 5 ("'Make a stick' needs further refinement and to be moved from update/recovery to backup settings"):
 // the page's Settings (Chromium mode and Lite; Native's own Settings pages are Part 3's), with rudolfd's answers for two
 // plugged-in sticks (a 16 GB SanDisk, a 2 GB one) and a 3.2 GB disc image in Downloads given by the test:
-//  1. Storage and backup: Make a Rudolf OS USB stick is in its Backup part (after Backup's ways, before the next section);
-//  2. Update and recovery keeps a link there, which opens Storage and backup at Make a stick;
-//  3. Search in Settings finds Make a Rudolf OS USB stick in Storage and backup;
+//  1. Update and recovery: Make a Rudolf OS USB stick, after Install and before Recovery, and not in Storage and backup too;
+//  2. Backup's "A Rudolf OS stick with your files" leads to Update and recovery at Make a stick;
+//  3. Search in Settings finds Make a Rudolf OS USB stick in Update and recovery;
 //  4. each stick shown with its name, model and size;
 //  5. each choice (this Rudolf OS, a disc image) said in plain words;
 //  6. a stick too small for the chosen image refused before anything is written (its button off, why said, no mkstick);
@@ -43,11 +43,13 @@ const LOG = ['Step 1/5: copying Rudolf OS (3000 MiB) to /dev/sdb ...', 'Step 2/5
   await p.waitForFunction(() => USER && getComputedStyle(document.getElementById('login')).display == 'none', null, {timeout: 60000}); await wait(2000);
   await p.evaluate(() => { elevate = async () => true });   /* (the administrator's prompt is not what is tested here) */
   const admin = await p.evaluate(() => isAdmin());
-  // 1. where it is
-  await p.evaluate(() => settings('stor')); await p.waitForFunction(() => document.querySelector('.stk30 h4'), null, {timeout: 15000}).catch(() => {}); await wait(800);
-  const order = await p.evaluate(() => { const W = SW, hs = [...W.el.querySelectorAll('h4')].map(h => h.textContent.trim()); return hs });
-  const ib = order.indexOf('Backup'), im = order.indexOf('Make a Rudolf OS USB stick'), ik = order.findIndex((h, i) => i > ib && !/^(Back up|A Rudolf OS stick|Make a Rudolf OS USB stick)/.test(h) && h != 'Backup');
-  ok('1. Storage and backup: Make a Rudolf OS USB stick is in its Backup part', ib >= 0 && im > ib && (ik < 0 || im < ik), order);
+  // 1. where it is (1.6.3, the owner, 2026-11-29: in Update and recovery alone, after Install and before Recovery; Backup keeps Back up to a USB stick)
+  await p.evaluate(() => settings('stor')); await p.waitForFunction(() => document.querySelector('.stkbg'), null, {timeout: 15000}).catch(() => {}); await wait(800);
+  const sto = await p.evaluate(() => ({make: !!document.querySelector('.stk30'), back: !!document.querySelector('.stkbg .stkb'), go: (document.querySelector('.stkbg .stkgo') || {}).textContent || ''}));
+  await p.evaluate(() => settings('upd')); await p.waitForFunction(() => document.querySelector('.stk30 h4'), null, {timeout: 15000}).catch(() => {}); await wait(800);
+  const order = await p.evaluate(() => [...SW.el.querySelectorAll('h4')].map(h => h.textContent.trim()));
+  const ii = order.findIndex(h => /^Install Rudolf OS/.test(h)), im = order.indexOf('Make a Rudolf OS USB stick'), ir = order.findIndex(h => /^Recovery/.test(h));
+  ok('1. Update and recovery: Make a Rudolf OS USB stick after Install and before Recovery; Storage and backup has Back up to a USB stick and no second Make a stick', ii >= 0 && im > ii && ir > im && !sto.make && sto.back && !order.includes('Backup'), {order, sto});
   // 4. the sticks
   const rows = await p.evaluate(() => [...document.querySelectorAll('.stk30 .stkl .acr')].map(r => r.firstChild.textContent));
   ok('4. each stick with its name, model and size', rows.some(t => /sdb — SanDisk Ultra — 16\.0 GB/.test(t)) && rows.some(t => /sdc — Tiny Stick — 2\.0 GB/.test(t)) && !rows.some(t => /sda/.test(t)), rows);
@@ -77,15 +79,14 @@ const LOG = ['Step 1/5: copying Rudolf OS (3000 MiB) to /dev/sdb ...', 'Step 2/5
   const left = await p.evaluate(() => { if (typeof stkProgress != 'function') return ''; const d = document.createElement('div'); d.innerHTML = "<div class='stkp' hidden><progress max='100'></progress><div class='stkpt'></div></div><p class='stkok'></p>"; document.body.appendChild(d);
     const P = stkProgress(d.querySelector('.stkp'), d.querySelector('.stkok')); const n = Date.now; const t = n(); Date.now = () => t + 60000; P.line('Step 2/5: checking the copy ...'); Date.now = n; const s = d.querySelector('.stkpt').textContent; P.end({status: 0}); d.remove(); return s });
   ok('7b. ...and the time left', /about \d+ minutes? left/.test(left), {left});
-  // 2. Update and recovery's link
-  await p.evaluate(() => settings('upd')); await wait(2500);
-  const link = await p.evaluate(() => { const a = document.querySelector('.stkmoved a'); return a ? a.textContent : '' });
-  if (link) { await p.click('.stkmoved a'); await wait(3500) }
-  const there = await p.evaluate(() => SW && SW.sec == 'stor' && !!document.querySelector('.stk30 h4') && (() => { const h = document.querySelector('.stk30 h4').getBoundingClientRect(); return h.top >= 0 && h.top < innerHeight })());
-  ok('2. Update and recovery: a link to its new place, which opens Storage and backup at Make a stick', link == 'Storage and backup › Backup' && there, {link, there});
+  // 2. Backup's line leads to it
+  await p.evaluate(() => settings('stor')); await p.waitForFunction(() => document.querySelector('.stkbg .stkgo'), null, {timeout: 15000}).catch(() => {});
+  await p.click('.stkbg .stkgo').catch(() => {}); await wait(3500);
+  const there = await p.evaluate(() => SW && SW.sec == 'upd' && !!document.querySelector('.stk30 h4') && (() => { const h = document.querySelector('.stk30 h4').getBoundingClientRect(); return h.top >= 0 && h.top < innerHeight })());
+  ok('2. Backup\'s "A Rudolf OS stick with your files" leads to Update and recovery at Make a stick', sto.go == 'Update and recovery › Make a Rudolf OS USB stick' && there, {go: sto.go, there});
   // 3. Search in Settings
   const found = await p.evaluate(async () => { if (typeof SETIDX == 'undefined') return 'no search'; try { const idx = SETIDX; return JSON.stringify(Object.entries(idx || {}).filter(([k, v]) => JSON.stringify(v).includes('Make a Rudolf OS USB stick')).map(([k]) => k)) } catch (e) { return String(e) } });
-  ok('3. Search in Settings finds Make a Rudolf OS USB stick in Storage and backup', /"stor"/.test(found) && !/"upd"/.test(found), {found});
+  ok('3. Search in Settings finds Make a Rudolf OS USB stick in Update and recovery', /"upd"/.test(found) && !/"stor"/.test(found), {found});
   ok('no errors in the page', !errs.length, errs);
   await br.close(); RD.kill(); fs.rmSync(D, {recursive: true, force: true});
   console.log(R.filter(x => x).length + '/' + R.length + ' passed'); process.exit(R.every(x => x) ? 0 : 1);

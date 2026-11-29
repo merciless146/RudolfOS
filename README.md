@@ -16,8 +16,8 @@ A small desktop operating system for 64-bit PCs (Intel or AMD), started from a U
    computer's disk. That whole disk is erased.
 
 Each release's **INSTALL.TXT** has these steps in full, and **README.TXT** everything else (Secure Boot, problems,
-making more sticks). A running Rudolf OS makes more sticks itself: Settings › Storage and backup › Make a Rudolf OS USB
-stick.
+making more sticks). A running Rudolf OS makes more sticks itself: Settings › Update and recovery › Make a Rudolf OS
+USB stick.
 
 ## The repository
 

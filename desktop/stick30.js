@@ -1,5 +1,5 @@
 /* ===================== USB sticks: make one, back up to one, restore from one (1.2.5) =====================
-   Settings › Storage and backup:
+   Settings › Update and recovery (Make a stick; 1.6.3) and Storage and backup (Back up to a USB stick):
    - Make a Rudolf OS USB stick: rudolfd's mkstick (mkstick.sh) writes this Rudolf OS (or a downloaded image) to
      a USB stick or memory card, reads it back to check it, adds RUDOLFDATA, and copies the installed updates and,
      if asked, this session's files and settings. An administrator confirms by typing the stick's size.
@@ -40,16 +40,21 @@ function imgSha(path){const b=String(path||'').split('/').pop();if(!b)return'';c
 const isDlRefSafe=v=>typeof isDlRef=='function'&&isDlRef(v);
 /* 1.2.7: the drive Rudolf OS started from has boot files from before Secure Boot (rudolfd info.bootSecure 0) */
 const STK_BOOTOLD='This computer started from a disc made before Rudolf OS supported Secure Boot (1.2.2). A stick made from it will not start with Secure Boot on: choose a downloaded image instead.';
-async function stkSection(c){if(!RD)return;const box=document.createElement('div');box.className='stk30';c.appendChild(box);
+/* (1.6.3, the owner, 2026-11-29: "the function's presence in backup settings is redundant and should just be combined with its
+   section that already exists in update and recovery settings") MODE 'make': Make a Rudolf OS USB stick, in Update and recovery,
+   before Recovery; MODE 'backup': Back up to a USB stick alone, in Storage and backup › Backup */
+async function stkSection(c,mode){if(!RD)return;const box=document.createElement('div');box.className='stk30';c.appendChild(box);
  let info={},disks=[],imgs=[],ust={};try{info=await rd('info');disks=(await rd('disks')).disks||[]}catch(e){}try{ust=await rd('sys/status')}catch(e){}   /* (1.6.0, Part 16: the update address) */try{imgs=((await rd('install/images'+(typeof dlAcct=='function'&&USER?'?acct='+encodeURIComponent(dlAcct()):''))).images||[]).filter(x=>!x.boot)}catch(e){}
  const adm=isAdmin(),tg=stkTargets(disks,info),bp=stkBackupParts(disks,info);
  box.innerHTML=`<h4 class='sh4'>Make a Rudolf OS USB stick</h4><p class='msg'>Puts Rudolf OS on a USB stick or memory card (1.8 GB or more) that starts on any computer and keeps its files. Everything on that drive is erased.</p><p class='msg'>It is also a <b>rescue stick</b> for this computer: start from it and choose <b>Recovery mode</b> in its menu to start this computer's own Rudolf OS with safe settings (the Chromium desktop engine, no shell, safe graphics); a normal start runs the stick's own Rudolf OS. The stick gets the boot files of this Rudolf OS, downloaded when this drive's are older (Help › Starting from a USB stick).</p><p class='msg'>Each stick is a <b>full rescue stick</b>: this computer's system is copied onto it and kept a second time as its <b>rescue system</b>, which the stick's own updates never change, so it can always start. The stick's size is checked before anything is erased, and a stick that could not be finished is cleared, never left half-made.</p>
  <div class='r2'><label>Rudolf OS to put on it</label><select class='stks'>${ust&&ust.url&&info.persistent!==false?`<option value='@address'>The latest from the update address (${lxEsc(String(ust.url).replace(/^https:\/\//,''))})</option>`:''}<option value=''>This Rudolf OS ${lxEsc(RVER)}${info.updateInstalled?' (with its updates)':''}</option>${imgs.map(x=>`<option value='${lxEsc(x.path)}'>${lxEsc(imgLabel(x))} (Downloads)</option>`).join('')}</select></div><p class='msg stkw'></p><p class='msg stkbo' hidden></p>
  <label class='ck'><input type='checkbox' class='stkf'> Also copy my files and settings (Linux apps are not copied)</label><div class='stkl'></div><div class='stkp' hidden><progress max='100' value='0' style='width:100%'></progress><div class='msg stkpt'></div></div><p class='msg stkok' hidden></p><pre class='jl stkj' hidden></pre>
  <div class='stkbg'><p class='msg'><b>Back up to a USB stick</b>: the same backup, written straight to a plugged-in drive (in its ${STK.BDIR} folder, with a checksum). Use it before reinstalling or when moving to a new computer: a new Rudolf OS finds it and offers to restore it when it first starts.</p><div class='stkb'></div><div class='msg stkbm'></div>
- <p class='msg'><b>A Rudolf OS stick with your files</b>: “Make a Rudolf OS USB stick” below, with “Also copy my files and settings”. Use it to take Rudolf OS itself, with your files, to another computer.</p></div>`;
+ <p class='msg'><b>A Rudolf OS stick with your files</b>: <a href='#' class='lnk stkgo'>Update and recovery › Make a Rudolf OS USB stick</a>, with “Also copy my files and settings”. Use it to take Rudolf OS itself, with your files, to another computer.</p></div>`;
  /* 1.4.4: the backup ways together in Storage › Backup */
- {const g=box.querySelector('.stkbg'),a=c.querySelector('.sti3');if(g&&a){a.after(g);g.after(box)}}   /* (1.6.3 Part 8, item 5: and Make a stick with them, in Backup) */
+ {const g=box.querySelector('.stkbg'),a=c.querySelector('.sti3');
+  if(mode=='backup'){if(g&&a)a.after(g);box.remove();const k=g&&g.querySelector('.stkgo');if(k)k.onclick=e=>{e.preventDefault();stkOpenMake()}}
+  else{if(g)g.remove();const r=[...c.querySelectorAll('h4')].find(x=>/^Recovery/.test(x.textContent.trim()));if(r)r.before(box)}}
  const q=s=>box.querySelector(s)||c.querySelector('.stkbg '+s),L=q('.stkl'),pre=q('.stkj');
  const bo=()=>{const e=q('.stkbo');e.hidden=!(info.bootSecure===0&&!q('.stks').value);e.textContent=STK_BOOTOLD};q('.stks').addEventListener('change',bo);bo();
  /* (1.6.3 Part 8, item 5: what each choice puts on the stick, in plain words; a stick too small for it refused before anything is written) */
@@ -75,8 +80,8 @@ async function stkSection(c){if(!RD)return;const box=document.createElement('div
    notify(ok?'The Rudolf OS USB stick is ready':'The stick could not be made',ok?`${k.name} can be removed. Start a computer from it with its boot menu (Esc or F8 on ASUS, often F12); Recovery mode on it starts this computer's Rudolf OS with safe settings.${/Warning: the stick gets this drive/.test(j.log||'')?' (Its boot files are older than this system: connect to the internet and make it again for Recovery mode.)':''}`:((j.log||'').trim().split('\n').pop()||'See Settings › Storage and backup.'),{kind:ok?'info':'error'});
    if(ok)r.firstChild.textContent+=' — ready';L.querySelectorAll('button').forEach(x=>x.disabled=!adm);fit()};L.appendChild(r);r.after(rows[rows.length-1].m)});fit();
  if(!adm&&tg.length)L.insertAdjacentHTML('beforeend',"<p class='msg'>An administrator can make a stick.</p>");
- const B=q('.stkb');if(!bp.length)B.innerHTML="<p class='msg'>Plug in a USB stick or drive to back up to.</p>";
- bp.forEach(({disk,part})=>{const r=document.createElement('div');r.className='acr';r.innerHTML=`<span style='flex:1'></span><button>Back up here</button>`;
+ const B=q('.stkb');if(B&&!bp.length)B.innerHTML="<p class='msg'>Plug in a USB stick or drive to back up to.</p>";
+ if(B)bp.forEach(({disk,part})=>{const r=document.createElement('div');r.className='acr';r.innerHTML=`<span style='flex:1'></span><button>Back up here</button>`;
   r.firstChild.textContent=`🔌 ${part.label||part.name} — ${disk.model||'USB drive'} — ${stkGB(part.bytes)} (${part.fs})`;r.lastChild.onclick=async e=>{e.target.disabled=true;const m=q('.stkbm');m.textContent='Making the backup…';
    try{const n=await stkBackupTo(part,t=>m.textContent=t);m.textContent=`Backed up to ${part.label||part.name}: ${STK.BDIR}/${n}. You can remove the drive.`;notify('Backup saved',`${part.label||part.name}: ${STK.BDIR}/${n}`)}catch(x){m.textContent='The backup could not be saved: '+x.message}e.target.disabled=false};B.appendChild(r)})}
 /* (1.6.3 Part 8, item 5) what a choice puts on the stick, in plain words */
@@ -96,12 +101,9 @@ function stkProgress(box,okEl){const bar=box.querySelector('progress'),t=box.que
  return{line:l=>{for(const[re,v,w]of STK_STEPS)if(re.test(l)&&v>=p){p=v;lab=w;if(v==70)chk=true}show()},
   end:j=>{clearInterval(iv);const ok=j&&j.status==0;if(ok){p=100;lab='Done';show()}okEl.hidden=false;
    okEl.textContent=ok?`✅ ${chk?'Checked: what is on the stick matches. ':''}It is safe to remove the stick now.`:'❌ The stick could not be made (see the messages below). A stick that was being written is cleared, so it is never left half-made.'}}}
-/* (1.6.3 Part 8, item 5, the owner: "moved from update/recovery to backup settings") Update and recovery keeps a link to its new place while
-   people learn it */
-function stkOpenBackup(){settings('stor');let n=0;const go=()=>{const h=document.querySelector('.stk30 h4');if(h){h.scrollIntoView({block:'start'});return}if(++n<40)setTimeout(go,150)};setTimeout(go,150)}
-if(typeof updPanel=='function'){updPanel=__after(updPanel,function(c){try{if(!RD)return;const p=document.createElement('p');p.className='msg stkmoved';
- p.innerHTML="💾 <b>Make a Rudolf OS USB stick</b> (a rescue stick) is now in <a href='#' class='lnk'>Storage and backup › Backup</a>.";p.querySelector('a').onclick=e=>{e.preventDefault();stkOpenBackup()};
- const h=[...c.querySelectorAll('h4')].find(x=>/^Recovery/.test(x.textContent.trim()));if(h)h.after(p);else c.appendChild(p)}catch(e){}},"stick30.js");}
+/* Update and recovery, scrolled to Make a Rudolf OS USB stick (from Backup's line, and Secure Boot's "Make a USB stick…") */
+function stkOpenMake(){settings('upd');let n=0;const go=()=>{const h=document.querySelector('.stk30 h4');if(h){h.scrollIntoView({block:'start'});return}if(++n<40)setTimeout(go,150)};setTimeout(go,150)}
+if(typeof updPanel=='function'){updPanel=__after(updPanel,function(c){try{stkSection(c,'make')}catch(e){}},"stick30.js");}
 /* mount (unless already mounted), write the backup and its checksum, unmount again if we mounted it */
 async function stkMount(part){if(part.mount)return{path:part.mount,mine:false};await rdPost('mount?dev='+part.name);return{path:'/media/'+part.name,mine:true}}
 async function stkUnmount(part,m){if(m&&m.mine)try{await rdPost('umount?dev='+part.name)}catch(e){}}
@@ -133,7 +135,7 @@ function stkRestoreDlg(){return new Promise(async res=>{const o=document.createE
    r.lastChild.onclick=async()=>{L.querySelectorAll('button').forEach(x=>x.disabled=true);M.textContent='Checking the backup…';
     try{const blob=await stkReadBackup(b);M.textContent='Restoring…';await restoreAll(blob,true);close(true)}catch(e){M.textContent='This backup cannot be restored: '+e.message;L.querySelectorAll('button').forEach(x=>x.disabled=false)}};L.appendChild(r)})};
  draw()})}
-if(typeof storPanel=='function'){storPanel=__after(storPanel,function(c){try{stkSection(c)}catch(e){}},"stick30.js");}
+if(typeof storPanel=='function'){storPanel=__after(storPanel,function(c){try{stkSection(c,'backup')}catch(e){}},"stick30.js");}
 {const _fr=firstRun;firstRun=function(){const r=_fr.apply(this,arguments);const o=document.getElementById('oobe');if(o&&RD&&!o.querySelector('.oorest')){const b=document.createElement('button');b.className='oorest';b.textContent='Restore from a backup on a USB stick…';
  b.style.cssText='position:absolute;left:50%;bottom:18px;transform:translateX(-50%)';b.onclick=()=>stkRestoreDlg();o.appendChild(b)}return r}}
 /* ===== 1.2.8: new boot files, keeping the drive's files =====

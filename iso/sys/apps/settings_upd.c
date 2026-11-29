@@ -467,6 +467,7 @@ static void sec_install(void)
 		p_custom(disk_lay, d, 0, 0); }
 	if (!any) p_msg_m(DISKS ? "No suitable internal disk (at least 4 GB) was found." : "", 0, 0, 0);
 	JLI = NULL; if (ILOG && ILOG->len) { JLI = p_msg_m(ILOG->str, 0, 0, 0); }
+	stick_sec_upd();   /* (1.6.3: Make a Rudolf OS USB stick, here alone and before Recovery, as stick30.js puts it on the page) */
 	p_h4("Recovery");
 	p_msg_m("\x03" "Choose <i>Recovery mode</i> in the boot menu to start the installed system with safe settings (the Chromium desktop engine, no shell, safe graphics); updates wait until a normal start. Recovery mode needs boot files from 1.5.7 or later (Update and recovery › boot files): older ones start the drive's own system, which most installed computers do not have. <i>Check this disc</i> verifies every file.", 0, 10, 13);
 	RuiJ *ck = rui_get("/api/check"); const char *res = rui_jstr(ck, "result"); char *t = res && *res ? g_strdup_printf("Last media check: %s", res) : g_strdup(""); p_msg_m(t, 0, 10, 0); g_free(t); rui_jfree(ck);

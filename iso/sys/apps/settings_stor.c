@@ -264,6 +264,8 @@ static void trash_sec(void)
 
 /* ================================================================== Backup (storPanel's, with stick30.js's Back up to a USB stick) */
 static RuiJ *INFO, *DISKS, *UST, *IMGS;
+/* the disc images in the signed-in account's Downloads (install/images): Make a stick's choices */
+static RuiJ *stk_imgs(void) { char p[160]; char *e = g_uri_escape_string(ACCT, NULL, FALSE); snprintf(p, sizeof p, "install/images%s%s", ACCT[0] ? "?acct=" : "", ACCT[0] ? e : ""); g_free(e); return get(p); }
 static const char *own_disk(char *b, size_t n)   /* (stkDisk(info.mediaDev)) */
 {
 	const char *m = set_jstr(INFO, "mediaDev", ""); if (!strncmp(m, "/dev/", 5)) m += 5; snprintf(b, n, "%s", m);
@@ -288,10 +290,12 @@ static void backup_sec(void)
 			snprintf(nm, sizeof nm, "stkb%d", nb++); acr_row(a, t, "Back up here", G_CALLBACK(on_stkbak), g_strdup(set_jstr(p, "name", "")), nm); g_free(g); g_free(t); } }
 	if (a) p_custom(acr_lay, a, 0, 0); else p_msg_m("Plug in a USB stick or drive to back up to.", 0, 10, 13);
 	p_msg("", 0);
-	p_msg_m("\x03<b>A Rudolf OS stick with your files</b>: “Make a Rudolf OS USB stick” below, with “Also copy my files and settings”. Use it to take Rudolf OS itself, with your files, to another computer.", 0, 10, 13);
+	p_msg_m("\x03<b>A Rudolf OS stick with your files</b>: Update and recovery › Make a Rudolf OS USB stick, with “Also copy my files and settings”. Use it to take Rudolf OS itself, with your files, to another computer.", 0, 10, 13);
 }
 
-/* ================================================================== Make a Rudolf OS USB stick (stick30.js stkSection) */
+/* ================================================================== Make a Rudolf OS USB stick (stick30.js stkSection 'make')
+   (1.6.3, the owner, 2026-11-29: in Update and recovery alone, not in Backup too: page_upd calls stick_sec_upd) */
+static void stk_redraw(void) { set_show_keep("upd"); }
 static const char *const BOOTOLD = "This computer started from a disc made before Rudolf OS supported Secure Boot (1.2.2). A stick made from it will not start with Secure Boot on: choose a downloaded image instead.";
 static char *SKV;          /* (the choice: "@address", "" this Rudolf OS, or an image's path) */
 static int SKF, SKBUSY;    /* (Also copy my files; a stick being made) */
@@ -308,7 +312,7 @@ static char *stk_what(const char *v)
 }
 static char *too_small(RuiJ *k) { double b = jnum(k, "bytes"); RuiJ *im = img_of(SKV); if (b < 1.8e9) return g_strdup("Too small: Rudolf OS needs a stick of at least 1.8 GB. Nothing is written.");
 	double ib = im ? jnum(im, "bytes") : NAN; if (ib == ib && ib && b < ib + 256e6) { char *g = gb(ib + 256e6), *t = g_strdup_printf("Too small for %s: it needs about %s. Nothing is written.", set_jstr(im, "name", ""), g); g_free(g); return t; } return NULL; }
-static void on_stks(const char *v, void *d) { (void)d; g_free(SKV); SKV = g_strdup(v); redraw(); }
+static void on_stks(const char *v, void *d) { (void)d; g_free(SKV); SKV = g_strdup(v); stk_redraw(); }
 static void on_stkf(int on, void *d) { (void)d; SKF = on; }
 /* (STK_STEPS: the job's lines as the bar's steps) */
 static const struct { const char *re; int v; const char *w; } STEPS[] = { { "^Getting the latest", 2, "Downloading the latest Rudolf OS" }, { "^Step 1/5", 5, "Writing Rudolf OS to the stick" }, { "^Step 2/5", 45, "Checking what was written" },
@@ -328,14 +332,14 @@ static gboolean stk_tick(gpointer d)
 		char *ll = g_strstrip(g_strdup(log)), *p = strrchr(ll, '\n');
 		if (ok) { char *b = g_strdup_printf("%s can be removed. Start a computer from it with its boot menu (Esc or F8 on ASUS, often F12); Recovery mode on it starts this computer's Rudolf OS with safe settings.%s", SKDISK, strstr(log, "Warning: the stick gets this drive") ? " (Its boot files are older than this system: connect to the internet and make it again for Recovery mode.)" : ""); set_notify("The Rudolf OS USB stick is ready", b, 0); g_free(b); }
 		else set_notify("The stick could not be made", *ll ? (p ? p + 1 : ll) : "See Settings › Storage and backup.", 1);
-		g_free(ll); SKBUSY = 0; rui_jfree(j); redraw(); return G_SOURCE_REMOVE; }
-	rui_jfree(j); redraw(); return G_SOURCE_CONTINUE;
+		g_free(ll); SKBUSY = 0; rui_jfree(j); stk_redraw(); return G_SOURCE_REMOVE; }
+	rui_jfree(j); stk_redraw(); return G_SOURCE_CONTINUE;
 }
 static void stk_go(RuiJ *k)
 {
 	char *e = g_uri_escape_string(SKV, NULL, FALSE), *p = g_strdup_printf("mkstick?disk=%s&confirm=%s&image=%s&files=%d", set_jstr(k, "name", ""), set_jstr(k, "name", ""), e, SKF ? 1 : 0), er[400]; g_free(e);
 	SKBUSY = 1; g_free(SKJ); SKJ = g_strdup(""); g_free(SKOK); SKOK = NULL; SKP = 0; g_free(SKLAB); SKLAB = NULL; SKCHK = 0; SKSEEN = 0; SKT0 = set_now(); snprintf(SKDISK, sizeof SKDISK, "%s", set_jstr(k, "name", "")); stk_show();
-	RuiJ *j = post(p, er, sizeof er); g_free(p); if (!j) { SKBUSY = 0; SKP = -1; g_free(SKJ); SKJ = g_strdup(er); redraw(); return; } rui_jfree(j); redraw(); g_timeout_add(900, stk_tick, NULL);
+	RuiJ *j = post(p, er, sizeof er); g_free(p); if (!j) { SKBUSY = 0; SKP = -1; g_free(SKJ); SKJ = g_strdup(er); stk_redraw(); return; } rui_jfree(j); stk_redraw(); g_timeout_add(900, stk_tick, NULL);
 }
 /* (stkConfirm: the administrator types the size shown) */
 static void cf_changed(GtkEditable *e, gpointer d) { char *v = g_strstrip(g_ascii_strup(gtk_entry_get_text(GTK_ENTRY(e)), -1)), *w = g_ascii_strup(d, -1); GRegex *re = g_regex_new("\\s+", 0, 0, NULL); char *v2 = g_regex_replace_literal(re, v, -1, 0, " ", 0, NULL); g_regex_unref(re);
@@ -363,12 +367,12 @@ static void on_stkmake(GtkButton *b, gpointer d)
 	(void)b; RuiJ *dl = rui_jprop(DISKS, "disks"), *k = NULL; for (int i = 0; dl && i < rui_jlen(dl); i++) if (!strcmp(set_jstr(rui_jat(dl, i), "name", ""), d)) k = rui_jat(dl, i); if (!k) return; char *ts = too_small(k); if (ts) { g_free(ts); return; }
 	if (strcmp(SKV, "@address")) { stk_make(k); return; }
 	/* (the update address's release checked first, as Settings' Check this address; another person's build said so before anything is erased) */
-	const char *url = set_jstr(UST, "url", ""); char *e = g_uri_escape_string(url, NULL, FALSE), *p = g_strdup_printf("sys/urlcheck?url=%s", e), er[400]; g_free(e); g_free(SKJ); SKJ = g_strdup_printf("Checking %s …", url); redraw();
-	RuiJ *ck = post(p, er, sizeof er); g_free(p); if (!ck) { g_free(SKJ); SKJ = g_strdup(er); redraw(); return; }
+	const char *url = set_jstr(UST, "url", ""); char *e = g_uri_escape_string(url, NULL, FALSE), *p = g_strdup_printf("sys/urlcheck?url=%s", e), er[400]; g_free(e); g_free(SKJ); SKJ = g_strdup_printf("Checking %s …", url); stk_redraw();
+	RuiJ *ck = post(p, er, sizeof er); g_free(p); if (!ck) { g_free(SKJ); SKJ = g_strdup(er); stk_redraw(); return; }
 	GString *L = g_string_new(NULL); RuiJ *ln = rui_jprop(ck, "lines"); int noboot = 0;
 	for (int i = 0; ln && i < rui_jlen(ln); i++) { RuiJ *x = rui_jat(ln, i); const char *lv = rui_jsval(rui_jat(x, 0)) ? rui_jsval(rui_jat(x, 0)) : "", *t = rui_jsval(rui_jat(x, 1)) ? rui_jsval(rui_jat(x, 1)) : "";
 		g_string_append_printf(L, "%s%s%s", i ? "\n" : "", !strcmp(lv, "ok") ? "✅ " : !strcmp(lv, "warn") ? "⚠️ " : "❌ ", t); if (strstr(t, "no boot image")) noboot = 1; }
-	g_free(SKJ); SKJ = g_string_free(L, FALSE); redraw(); const char *key = set_jstr(ck, "key", "");
+	g_free(SKJ); SKJ = g_string_free(L, FALSE); stk_redraw(); const char *key = set_jstr(ck, "key", "");
 	if (!jb(ck, "good") && strcmp(key, "other")) { set_notify("Make a stick", "The update address is not set up properly (see the lines above), so no stick is made from it.", 1); rui_jfree(ck); return; }
 	if (noboot) { set_notify("Make a stick", "That release has no boot image, so a stick cannot be made from it.", 1); rui_jfree(ck); return; }
 	if (!strcmp(key, "other")) { SKK = k; char *r = g_strdup_printf("This is another build of Rudolf OS (Rudolf OS %s, key %s), from %s. The stick will get its updates from there, not from this computer's. With Secure Boot on it starts only where its maker's Secure Boot key is trusted. Its Recovery mode is the official Rudolf OS. Make the stick with it?", set_jstr(ck, "version", ""), set_jstr(ck, "fpr", ""), url);
@@ -385,6 +389,12 @@ static char *stk_info_text(RuiJ *j)
 	if (sys) return g_strdup_printf("On it: %s, without a rescue system (made before 1.5.8). Make it again to add one.", v[1]);
 	if (res) return g_strdup_printf("On it: only its rescue system (%s) can start. Make it again.", v[2]);
 	return g_strdup_printf("On it: boot files only (%s), with no system: it cannot start on its own. Make it again.", v[0]);
+}
+static void stick_sec(void);
+void stick_sec_upd(void)
+{
+	rui_jfree(INFO); INFO = get("info"); rui_jfree(DISKS); DISKS = get("disks"); rui_jfree(UST); UST = get("sys/status"); rui_jfree(IMGS); IMGS = stk_imgs();
+	stick_sec();
 }
 static void stick_sec(void)
 {
@@ -434,6 +444,6 @@ void page_stor(void)
 {
 	snap_load(); SNAP_T = jnum(SNAP, "t"); if (SNAP_T != SNAP_T) SNAP_T = 0;
 	if (set_now() - ASKED_T > 30) snap_ask("measure", NULL);   /* (the figures worked out again when the page opens) */
-	rui_jfree(INFO); INFO = get("info"); rui_jfree(DISKS); DISKS = get("disks"); rui_jfree(UST); UST = get("sys/status"); rui_jfree(IMGS); { char p[160]; char *e = g_uri_escape_string(ACCT, NULL, FALSE); snprintf(p, sizeof p, "install/images%s%s", ACCT[0] ? "?acct=" : "", ACCT[0] ? e : ""); g_free(e); IMGS = get(p); }
-	p_h3("Storage and backup"); top_sec(); dl_sec(); disk_sec(); trash_sec(); backup_sec(); stick_sec(); keep_sec();
+	rui_jfree(INFO); INFO = get("info"); rui_jfree(DISKS); DISKS = get("disks"); rui_jfree(UST); UST = get("sys/status"); rui_jfree(IMGS); IMGS = stk_imgs();
+	p_h3("Storage and backup"); top_sec(); dl_sec(); disk_sec(); trash_sec(); backup_sec(); keep_sec();
 }

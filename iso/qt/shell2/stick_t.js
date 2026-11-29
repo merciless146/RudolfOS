@@ -45,7 +45,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await p.goto('http://127.0.0.1:8094/'); await p.waitForFunction(() => typeof stkSection == 'function' && FSLOADED && fs['C:'] && fs['C:'].USERS, null, {timeout: 30000});
   await q("(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});wins.slice().forEach(w=>w.close());USER=USER||ACCTS[0];USER.r='admin';if(!HOME){HOME={DOWNLOADS:{}};fs['C:'].USERS[uname()]=HOME}window.elevate=async()=>true;localStorage.setItem('bd95marker','from-the-backup');return 1})()");
   ok('drive picking', await q("JSON.stringify([stkDisk('/dev/sda1'),stkDisk('/dev/nvme0n1p1'),stkDisk('/dev/mmcblk0p1'),stkDisk('/dev/sr0')])") == '["sda","nvme0n1","mmcblk0","sr0"]');
-  await q("settings('stor')"); await p.waitForFunction(() => !!document.querySelector('.stk30 .stkl'), null, {timeout: 15000}).catch(() => 0);
+  await q("settings('upd')"); await p.waitForFunction(() => !!document.querySelector('.stk30 .stkl'), null, {timeout: 15000}).catch(() => 0);   // (1.6.3: in Update and recovery alone)
   const rows = await q("[...document.querySelectorAll('.stk30 .stkl .acr')].map(r=>r.firstChild.textContent)");
   ok('...the minimum is 1.8 GB (the owner, 2026-11-19): a "2 GB" stick of 1,992,294,400 bytes (the Vivobook\'s) is offered, one of 1.5 GB is not',
     JSON.stringify(await q("stkTargets([{name:'sde',bytes:1992294400,removable:true},{name:'sdf',bytes:1.5e9,removable:true},{name:'sdg',bytes:1.8e9,removable:true}],{mediaDev:'/dev/sda1'}).map(k=>k.name)")) == '["sde","sdg"]');
@@ -60,7 +60,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("(()=>{const i=document.querySelector('.natdlg .stki');i.value='32.0 gb';i.dispatchEvent(new Event('input'));document.querySelector('.natdlg .g').click();return 1})()"); await wait(2500);
   ok('...then the stick is made: the drive, this Rudolf OS, with the files', M.mk && M.mk.disk == 'sdb' && M.mk.confirm == 'sdb' && M.mk.image == '' && M.mk.files == '1', M.mk);
   ok('...and the log and the result are shown', await q("/stick is ready/.test(document.querySelector('.stk30 .stkj').textContent)&&/— ready$/.test(document.querySelector('.stk30 .stkl .acr').firstChild.textContent)"));
-  // back up to the stick
+  // back up to the stick (Storage and backup › Backup)
+  await q("(()=>{wins.slice().forEach(w=>w.close());settings('stor');return 1})()"); await p.waitForFunction(() => !!document.querySelector('.stkbg .stkb'), null, {timeout: 15000}).catch(() => 0);
   const bk = await q("[...document.querySelectorAll('.stkbg .stkb .acr')].map(r=>r.firstChild.textContent)");
   ok('Back up lists the drives to back up to (not Rudolf OS\'s own, not internal disks)', JSON.stringify(bk) == JSON.stringify(['🔌 BACKUPS — SanDisk Ultra — 32.0 GB (vfat)']), bk);
   M.calls = []; await q("document.querySelector('.stkbg .stkb button').click()");
@@ -86,7 +87,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   M.parts = true; M.bs = 0; M.mk = null;
   await q("(()=>{['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});USER=USER||ACCTS[0];USER.r='admin';if(!HOME){HOME={DOWNLOADS:{}};fs['C:'].USERS[uname()]=HOME}window.elevate=async()=>true;return 1})()");   // the restore above reloaded the page
   const H = 'ab'.repeat(32);
-  await q(`(()=>{const D=node(downloadsPath());D['RUDOLF-OS-1.2.6.ISO.SHA256']='data:application/octet-stream;base64,'+btoa('${H}  rudolf-os-1.2.6.iso\\n');wins.slice().forEach(w=>w.close());settings('stor');return 1})()`);
+  await q(`(()=>{const D=node(downloadsPath());D['RUDOLF-OS-1.2.6.ISO.SHA256']='data:application/octet-stream;base64,'+btoa('${H}  rudolf-os-1.2.6.iso\\n');wins.slice().forEach(w=>w.close());settings('upd');return 1})()`);
   await p.waitForFunction(() => !!document.querySelector('.stk30 .stkl .acr'), null, {timeout: 15000}).catch(() => 0);
   const opts = await q("[...document.querySelectorAll('.stk30 .stks option')].map(o=>o.textContent).join('|')");
   ok('1.2.7: an image still in parts is offered as such', /rudolf-os-1\.2\.6\.iso \(18 parts, not joined yet\) \(Downloads\)/.test(opts), opts);
@@ -101,7 +102,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await p.waitForFunction(() => !!document.querySelector('.sb28 .sbt') && document.querySelector('.sb28 .sbt').textContent.length > 10, null, {timeout: 15000}).catch(() => 0);
   const sb = await q("(()=>{const b=document.querySelector('.sb28');return b?b.querySelector('.sbt').textContent+' | '+[...b.querySelectorAll('button')].map(x=>x.textContent).join(','):''})()");
   ok('...and Security says why Secure Boot cannot work from these boot files, offering a stick instead of Prepare', /made before Rudolf OS supported Secure Boot/.test(sb) && /Make a USB stick/.test(sb) && !/Prepare Secure Boot…/.test(sb), sb);
-  M.bs = 1; await q("(()=>{wins.slice().forEach(w=>w.close());settings('stor');return 1})()");
+  M.bs = 1; await q("(()=>{wins.slice().forEach(w=>w.close());settings('upd');return 1})()");
   await p.waitForFunction(() => !!document.querySelector('.stk30 .stks'), null, {timeout: 15000}).catch(() => 0); await wait(500);
   ok('...with boot files that support it, no note', await note() == '');
   await b.close(); srv.close();
