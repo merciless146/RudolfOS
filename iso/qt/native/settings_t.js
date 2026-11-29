@@ -185,6 +185,7 @@ async function checkUpd() {
   const after = async (n, dx) => { await scrollTo(n); const r = rect(n); xdo(`mousemove ${Math.round(r[0] + r[2] + (dx || 0))} ${Math.round(r[1] + r[3] / 2)} click 1`) };
   natStart('upd'); await until(() => rect('body') && line('page') == 'upd', 20000); await wait(1500);
   ok('U1. Update and recovery: what rudolfd says (sys/status, sysext/status, info, disks, check, bootmenu)', ['GET sys/status', 'GET sysext/status', 'GET info', 'GET disks', 'GET check', 'GET bootmenu'].every(x => since().includes(x)), since().slice(0, 400));
+  ok('U1b. (N38) no "The update in slot … did not start" for state.failed "" (rudolf-update\'s none), as sysupd25.js tests it', /^act upd card warn=none$/m.test(nst()), nst().split('\n').filter(x => /^act upd/.test(x)));
   { mark = c0(); await wait(800); await scrollTo('bmd');
     /* (the menu closed with Escape over it, then the drop-down, focused, takes the arrow keys as the page's select does) */
     const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;

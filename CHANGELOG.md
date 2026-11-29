@@ -15,6 +15,14 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   kept on the computer, say is stable (offline, whatever the update address or Get beta versions), and one an earlier
   version made from a beta is replaced by the official stable release at the next start of a stable system or the next
   daily look at the official address, the old one kept until the new one is complete.
+- Fixed: **Settings › Update and recovery shows the system extensions again** (fault N39, found on the owner's laptop
+  on 2026-11-29: "The system extensions could not be read."). rudolfd turned away every request to read them, and to
+  read the saved passwords for apps, Oracle's passwords, the graphics driver choice and its licence, and game mode's
+  state, saying "use POST", before that request's own code saw it; on Chromium and Native alike. Their changes still
+  need POST and are still refused otherwise.
+- Fixed: **Native Settings no longer warns that "The update in slot  did not start"** when no update failed (fault
+  N38, the same day): an empty answer counts as none, as on Chromium, and the same for the other values the page shows
+  only when present.
 - Security review, later on 2026-11-29: Downloads' own requests (keep, quarantine, release, copy, rename, delete, read, the lists, a file's link, clearing an account's folder) reach every folder and file by descriptor. Every folder in Downloads is the desktop user's, so a link put in place of an account's folder, the quarantine or the incoming folder used to turn root's delete, move, read or chown onto any folder of the system. A file's link (dl/link) now also checks the account. The extensions' update address lets a connection go after 5 s in all, not 10 s for each read, so slow connections can no longer hold it.
 - Developers: docs/hardware-session.md is the brief for the session that does the checks on the owner's own computers: its rules, how it waits, and the order of the checks.
 - Security review of FreeBuff's work (2026-11-29): rudolfd now reaches a file in an extracted folder by descriptor, never again by path. The antivirus's read, quarantine and delete can no longer be turned onto root's files by swapping a folder for a link between the check and the use. A file copied into Downloads is given to the desktop user with lchown. While Guest is signed in, rudolfd refuses every other account's Downloads and desktop; before, nothing was refused while no account's folder was open (home/guest).

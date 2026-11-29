@@ -19,6 +19,8 @@
 
 static RuiJ *ST, *SX, *INFO, *DISKS, *BOOT, *IMAGES; static int BUSY, ADM, ADV_OPEN;
 static GtkWidget *UURL, *JL;
+/* (1.6.3, N38) a string as the page tests one (`st.failed?…`): NULL when missing or "" (rudolf-update gives "" for none) */
+static const char *jtrue(RuiJ *o, const char *k) { const char *v = rui_jstr(o, k); return v && *v ? v : NULL; }
 static GString *JLOG;
 static char *esc(const char *s) { return g_markup_escape_text(s ? s : "", -1); }
 static char *fmtb(double b) { if (b < 1024) return g_strdup_printf("%.0f B", b); if (b < 1048576) return g_strdup_printf("%.1f KB", b / 1024); if (b < 1073741824) return g_strdup_printf("%.2f MB", b / 1048576); return g_strdup_printf("%.1f GB", b / 1073741824); }
@@ -174,7 +176,7 @@ static void uck(const char *v)
 	char *e = g_uri_escape_string(v, NULL, TRUE), p[1200]; snprintf(p, sizeof p, "/api/sys/urlcheck?url=%s", e); g_free(e);
 	char *out = NULL; int c = rui_http("POST", p, NULL, 0, &out, NULL); rui_jfree(UCKR); UCKR = c == 200 && out ? rui_jparse(out) : NULL; GString *t = g_string_new(NULL);
 	if (UCKR) { RuiJ *l = rui_jprop(UCKR, "lines"); for (int i = 0; i < rui_jlen(l); i++) { RuiJ *x = rui_jat(l, i); const char *lv = rui_jsval(rui_jat(x, 0)), *s = rui_jsval(rui_jat(x, 1)); g_string_append_printf(t, "%s%s%s", t->len ? "\n" : "", !g_strcmp0(lv, "ok") ? "✅ " : !g_strcmp0(lv, "warn") ? "⚠️ " : "❌ ", s ? s : ""); }
-		const char *f = rui_jstr(UCKR, "fpr"), *k = rui_jstr(UCKR, "key"); if (f) g_string_append_printf(t, "%sKey: %s%s", t->len ? "\n" : "", f, !g_strcmp0(k, "official") ? " (the official Rudolf OS key)" : !g_strcmp0(k, "developer") ? " (Developer mode)" : " (another build)"); }
+		const char *f = jtrue(UCKR, "fpr"), *k = rui_jstr(UCKR, "key"); if (f) g_string_append_printf(t, "%sKey: %s%s", t->len ? "\n" : "", f, !g_strcmp0(k, "official") ? " (the official Rudolf OS key)" : !g_strcmp0(k, "developer") ? " (Developer mode)" : " (another build)"); }
 	else { RuiJ *j = out ? rui_jparse(out) : NULL; g_string_append_printf(t, "❌ %s", set_jstr(j, "error", "rudolfd did not answer")); rui_jfree(j); }
 	if (UCK) p_text_set(UCK, t->str); set_note("urlcheck %d", c); g_string_free(t, TRUE); g_free(out);
 }
@@ -222,9 +224,9 @@ static void sec_updates(void)
 {
 	p_h4("Security updates");
 	if (!ST || (!rui_jprop(ST, "current") && !rui_jprop(ST, "persistent"))) { p_msg_m("This Rudolf OS has no automatic updates. Use a newer disc image.", 0, 10, 13); return; }
-	RuiJ *cur = rui_jprop(ST, "current"), *st = rui_jprop(ST, "state"), *av = rui_jprop(ST, "available"), *slots = rui_jprop(ST, "slots"); const char *nk = rui_jstr(st, "next"); RuiJ *nx = nk ? rui_jprop(slots, nk) : NULL; if (nx && !rui_jbool(nx, "complete")) nx = NULL;
+	RuiJ *cur = rui_jprop(ST, "current"), *st = rui_jprop(ST, "state"), *av = rui_jprop(ST, "available"), *slots = rui_jprop(ST, "slots"); const char *nk = jtrue(st, "next"); RuiJ *nx = nk ? rui_jprop(slots, nk) : NULL; if (nx && !rui_jbool(nx, "complete")) nx = NULL;
 	if (rui_jtype(av) != 5) av = NULL;
-	const char *ver = set_jstr(cur, "version", rui_version()), *booted = set_jstr(ST, "booted", "disc"), *good = rui_jstr(st, "good");
+	const char *ver = set_jstr(cur, "version", rui_version()), *booted = set_jstr(ST, "booted", "disc"), *good = jtrue(st, "good");
 	Card *c = g_new0(Card, 1); char *ev = esc(ver);
 	if (!rui_jbool(ST, "persistent")) { c->line = g_strdup("Security updates need Rudolf OS installed on this computer, or a USB drive with a RUDOLFDATA partition (see Install below)."); c->cls = 2; }
 	else if (rui_jprop(ST, "canUpdate") && !rui_jbool(ST, "canUpdate")) { c->line = g_strdup(rui_jbool(ST, "recovery") ? "Recovery mode: updates are paused. Restart normally to update Rudolf OS." : "Rudolf OS is running from a USB drive or disc: start it from this computer's own drive to update it."); c->cls = 2; }
@@ -238,17 +240,17 @@ static void sec_updates(void)
 	else if (!rui_jstr(ST, "url") || !*rui_jstr(ST, "url")) c->line = g_strdup("No update address is set yet.");
 	else c->line = g_strdup("Rudolf OS is up to date.");
 	char *w = when(rui_jnum(ST, "checked", 0)), *bu = upper(booted);
-	c->msg = g_strdup_printf("Rudolf OS %s%s%s%s%s · checked %s%s%s", ver, rui_jstr(cur, "chromium") ? " · Chromium " : "", set_jstr(cur, "chromium", ""), rui_jstr(cur, "kernel") ? " · Linux " : "", set_jstr(cur, "kernel", ""), w,
+	c->msg = g_strdup_printf("Rudolf OS %s%s%s%s%s · checked %s%s%s", ver, jtrue(cur, "chromium") ? " · Chromium " : "", set_jstr(cur, "chromium", ""), jtrue(cur, "kernel") ? " · Linux " : "", set_jstr(cur, "kernel", ""), w,
 		!strcmp(booted, "r") ? " · the rescue system" : strcmp(booted, "disc") ? " · system slot " : "", !strcmp(booted, "r") || !strcmp(booted, "disc") ? "" : bu);
-	if (rui_jstr(st, "failed")) { char *f = upper(rui_jstr(st, "failed")); char *x = g_strdup_printf("The update in slot %s did not start, so Rudolf OS went back to the previous version. It will try the next release.", f); g_free(f); if (c->warn) { char *y = g_strdup_printf("%s\n%s", c->warn, x); g_free(c->warn); g_free(x); c->warn = y; } else c->warn = x; }
-	g_free(w); g_free(bu); g_free(ev);
+	if (jtrue(st, "failed")) { char *f = upper(jtrue(st, "failed")); char *x = g_strdup_printf("The update in slot %s did not start, so Rudolf OS went back to the previous version. It will try the next release.", f); g_free(f); if (c->warn) { char *y = g_strdup_printf("%s\n%s", c->warn, x); g_free(c->warn); g_free(x); c->warn = y; } else c->warn = x; }
+	g_free(w); g_free(bu); g_free(ev); set_note("upd card warn=%s", c->warn ? c->warn : "none");   /* (the tests: N38) */
 	c->w = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(c->w), "set-card", c, card_free); g_signal_connect(c->w, "draw", G_CALLBACK(card_draw), c); p_put(c->w); p_custom(card_lay, c, 4, 8);
 	/* the buttons, as the page shows them */
 	const char *L[5]; GCallback C[5]; int n = 0; char *dl = NULL; int pers = rui_jbool(ST, "persistent"), can = !(rui_jprop(ST, "canUpdate") && !rui_jbool(ST, "canUpdate"));
 	L[n] = "Check now"; C[n++] = G_CALLBACK(on_check);
 	if (av && !nx && pers && can) { dl = dl_label(av); L[n] = dl; C[n++] = G_CALLBACK(on_download); }
 	if (nx) { L[n] = "Restart now"; C[n++] = G_CALLBACK(on_restart); }
-	if ((good && strcmp(good, "disc")) || rui_jstr(st, "prev")) { L[n] = "Roll back system…"; C[n++] = G_CALLBACK(on_rollback); }
+	if ((good && strcmp(good, "disc")) || jtrue(st, "prev")) { L[n] = "Roll back system…"; C[n++] = G_CALLBACK(on_rollback); }
 	int stable = pers && can && rui_jprop(ST, "runningStable") && (rui_jbool(ST, "beta") || (rui_jtype(rui_jprop(ST, "runningStable")) == 1 && !rui_jbool(ST, "runningStable")));
 	if (stable) { L[n] = "Roll back to last stable version…"; C[n++] = G_CALLBACK(on_tostable); }
 	GtkWidget *b0 = p_buttons(L, n, C, NULL); p_label_named("ucheck", b0);
@@ -259,7 +261,7 @@ static void sec_updates(void)
 	GtkWidget *ub = p_check("Get beta versions", rui_jbool(ST, "beta"), on_beta, NULL); gtk_widget_set_sensitive(ub, ADM && !rui_jbool(ST, "developer") && !BUSY); p_label_named("ubeta", ub);
 	p_msg_m(rui_jbool(ST, "beta") ? "This computer gets beta versions: early releases for testing, which can have problems. Turn this off to go back to the latest stable release at the next update."
 		: rui_jbool(ST, "toStable") ? "Beta versions are off: the next update brings the latest stable release." : "Beta versions are early releases for testing. Turning them on needs an administrator's name and password.", 0, 10, 13);
-	if (rui_jstr(ST, "recoveryVersion")) { char d2[40] = ""; double ra = rui_jnum(ST, "recoveryAt", 0); if (ra) { GDateTime *t = g_date_time_new_from_unix_utc((gint64)ra); snprintf(d2, sizeof d2, " (%d/%d/%d)", g_date_time_get_month(t), g_date_time_get_day_of_month(t), g_date_time_get_year(t)); g_date_time_unref(t); }
+	if (jtrue(ST, "recoveryVersion")) { char d2[40] = ""; double ra = rui_jnum(ST, "recoveryAt", 0); if (ra) { GDateTime *t = g_date_time_new_from_unix_utc((gint64)ra); snprintf(d2, sizeof d2, " (%d/%d/%d)", g_date_time_get_month(t), g_date_time_get_day_of_month(t), g_date_time_get_year(t)); g_date_time_unref(t); }
 		char *t = g_strdup_printf("Recovery mode (in the start-up menu) starts the official Rudolf OS %s, the newest official stable release when it was last renewed%s. It is kept up to date from the official address, whatever the update address.", rui_jstr(ST, "recoveryVersion"), d2); p_msg_m(t, 0, 10, 13); g_free(t); }
 	GtkWidget *sm = gtk_drawing_area_new(); gtk_widget_add_events(sm, GDK_BUTTON_PRESS_MASK); g_signal_connect(sm, "draw", G_CALLBACK(sum_draw), NULL); g_signal_connect(sm, "button-press-event", G_CALLBACK(sum_click), NULL); p_put(sm); p_custom(sum_lay, sm, 6, 0); p_label_named("uadv", sm);
 	if (ADV_OPEN) { URow *u = g_new0(URow, 1); u->e = rui_entry("https://…/stable"); gtk_entry_set_text(GTK_ENTRY(u->e), set_jstr(ST, "url", "")); gtk_widget_set_sensitive(u->e, ADM); UURL = u->e;
@@ -363,7 +365,7 @@ static void sec_sysext(void)
 {
 	p_h4("System extensions");
 	p_msg_m("Signed parts added to Rudolf OS without a new release (printer support, a driver, firmware). They are laid over the system at each start and never change it; one that would replace a part of Rudolf OS, or keeps Rudolf OS from starting, is left out.", 0, 10, 13);
-	const char *started = rui_jstr(SX, "started"); char *sxs = started && strcmp(started, "with extensions") && strcmp(started, "none installed") && strcmp(started, "not yet") ? g_strdup_printf("This start: %s.", started) : g_strdup(rui_jbool(SX, "skipOnce") ? "The next start is without system extensions." : "");
+	const char *started = jtrue(SX, "started"); char *sxs = started && strcmp(started, "with extensions") && strcmp(started, "none installed") && strcmp(started, "not yet") ? g_strdup_printf("This start: %s.", started) : g_strdup(rui_jbool(SX, "skipOnce") ? "The next start is without system extensions." : "");
 	p_msg_m(sxs, 0, 10, 13); g_free(sxs);
 	SxT *t = g_new0(SxT, 1); t->rows = g_ptr_array_new_with_free_func((GDestroyNotify)g_strfreev); t->area = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(t->area), "sx", t, sx_free); g_signal_connect(t->area, "draw", G_CALLBACK(sx_draw), t); p_put(t->area);
 	int adm = set_admin(), off = 0, pend = 0; RuiJ *inst = rui_jprop(SX, "installed");
@@ -373,7 +375,7 @@ static void sec_sysext(void)
 	for (int i = 0; SX && rui_jbool(SX, "persistent") && i < rui_jlen(inst) && i < 16; i++) { RuiJ *e = rui_jat(inst, i); const char *title = set_jstr(e, "title", set_jstr(e, "name", "")), *sum = rui_jstr(e, "summary");
 		char **row = g_new0(char *, 7); row[0] = sum && *sum ? g_strdup_printf("%s\n%s", title, sum) : g_strdup(title); row[1] = g_strdup(set_jstr(e, "version", "")); row[2] = rui_jnum(e, "size", 0) ? sxsize(rui_jnum(e, "size", 0)) : g_strdup("");
 		/* (sxState) */
-		const char *o = rui_jstr(e, "off"), *s = set_jstr(e, "state", ""), *pr = rui_jstr(e, "problem"); int warn = 1;
+		const char *o = jtrue(e, "off"), *s = set_jstr(e, "state", ""), *pr = jtrue(e, "problem"); int warn = 1;
 		if (o) row[3] = g_strdup_printf("Left out: %s", o); else if (!strcmp(s, "in-use")) { row[3] = pr ? g_strdup_printf("In use now; left out at the next start: %s", pr) : g_strdup("In use"); warn = pr != NULL; }
 		else if (!strcmp(s, "left-out")) row[3] = g_strdup_printf("Left out: %s", set_jstr(e, "why", "see System health")); else if (pr) row[3] = g_strdup_printf("Cannot be used: %s", pr); else { row[3] = g_strdup("In use after a restart"); warn = 0; }
 		row[4] = g_strdup(""); row[5] = g_strdup(warn ? "warn" : ""); if (!strcmp(s, "next")) pend = 1; g_ptr_array_add(t->rows, row);
@@ -523,7 +525,7 @@ static void sec_boot(void)
 	{ /* (.rmrow: Save and the .msg beside it, whose 10px and 18px make the row 28 tall: the button stretched to it) */
 	  GtkWidget *b = rui_button("Save", 0); g_signal_connect(b, "clicked", G_CALLBACK(bm_save), NULL); gtk_widget_set_sensitive(b, ADM); p_put(b); p_label_named("bms", b);
 	  BMM = gtk_drawing_area_new(); g_signal_connect(BMM, "draw", G_CALLBACK(bmm_draw), NULL); p_put(BMM); GtkWidget **pr = g_new0(GtkWidget *, 2); pr[0] = b; pr[1] = BMM; p_custom(save_lay, pr, 14, 0); }
-	char *t = g_strdup_printf("These choices are kept in this computer's firmware, not on the disc or stick. They apply to every Rudolf OS disc or stick started on this computer. %s%s%s", rui_jstr(BOOT, "selected") ? "This time Rudolf OS started with “" : "", rui_jstr(BOOT, "selected") ? boot_title(rui_jstr(BOOT, "selected")) : "", rui_jstr(BOOT, "selected") ? "”." : "");
+	char *t = g_strdup_printf("These choices are kept in this computer's firmware, not on the disc or stick. They apply to every Rudolf OS disc or stick started on this computer. %s%s%s", jtrue(BOOT, "selected") ? "This time Rudolf OS started with “" : "", jtrue(BOOT, "selected") ? boot_title(jtrue(BOOT, "selected")) : "", jtrue(BOOT, "selected") ? "”." : "");
 	p_msg_m(t, 0, 10, 13); g_free(t);
 	RuiJ *wl = rui_jprop(BOOT, "windows");
 	if (rui_jlen(wl)) { p_h4("Windows"); p_msg_m("Windows is on this computer. Restart into it once; the next start after that comes back to this menu.", 0, 10, 13);
