@@ -78,7 +78,7 @@ const dlLatin=u8=>new TextDecoder('latin1').decode(u8);
 async function dlScanBig(name,from,size,NM,prog){const hits=[];const h=await dlRead(name,from,0,DL_AVPART*2>=size?size:DL_AVPART);const parts=[dlLatin(h)];
  if(size>DL_AVPART*2)parts.push(dlLatin(await dlRead(name,from,-DL_AVPART,DL_AVPART)));
  try{avScan(NM,'',true).forEach(x=>hits.push(x))}catch(e){}
- if(!prog&&/^(MZ|\x7fELF)/.test(parts[0]))hits.push('Win.Executable.Header');
+ if(!prog&&/^(MZ|\x7fELF)/.test(parts[0]))hits.push(avExecName(parts[0]));
  for(const s of parts){if(/EICAR-STANDARD-ANTIVIRUS-TEST-FILE/.test(s))hits.push('EICAR-Test-File');try{SIGS.forEach(([n,r])=>{if(r.test(s))hits.push(n)})}catch(e){}}
  return[...new Set(hits)]}
 function dlUniq(d,nm){let n2=nm;if(n2 in d){const m=/^(.*?)(\.[^.]*)?$/.exec(nm);for(let i=2;;i++){n2=m[1]+' ('+i+')'+(m[2]||'');if(!(n2 in d))break}}return n2}

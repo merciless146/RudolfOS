@@ -126,7 +126,7 @@ async function brReadPart(rel,off,len){const r=await fetch('/api/home/read?acct=
 async function brScan(rels,onN){const bad=[];if(typeof SECC=='undefined'||!SECC.av.on)return bad;let n=0;const P=typeof DL_AVPART=='number'?DL_AVPART:4*1048576;
  for(const rel of rels){n++;if(onN&&n%10==1)onN(n);const nm=rel.split('/').pop().toUpperCase();let hits=[];
   try{const h=await brReadPart(rel,0,P*2);const parts=[new TextDecoder('latin1').decode(h)];if(h.length>=P*2)parts.push(new TextDecoder('latin1').decode(await brReadPart(rel,-P,P)));
-   try{avScan(nm,'',true).forEach(x=>hits.push(x))}catch(e){}if(/^(MZ|\x7fELF)/.test(parts[0]))hits.push('Win.Executable.Header');
+   try{avScan(nm,'',true).forEach(x=>hits.push(x))}catch(e){}if(/^(MZ|\x7fELF)/.test(parts[0]))hits.push(avExecName(parts[0]));
    for(const s of parts){if(/EICAR-STANDARD-ANTIVIRUS-TEST-FILE/.test(s))hits.push('EICAR-Test-File');try{SIGS.forEach(([k,r])=>{if(r.test(s))hits.push(k)})}catch(e){}}}catch(e){continue}
   hits=[...new Set(hits)];if(!hits.length)continue;
   try{await rdPost('home/delete?acct='+encodeURIComponent(HD.acct)+'&path='+encodeURIComponent(rel));logEvt('av',`Blocked ${nm} (brought in from the old computer): ${hits.join(', ')}`);bad.push(rel)}catch(e){}}

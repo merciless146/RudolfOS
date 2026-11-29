@@ -2490,6 +2490,11 @@ const SIGS=[['EICAR-Test-File',/X5O!P%@AP\[4\\PZX54\(P\^\)7CC\)7\}\$EICAR-STANDA
  ['Lua.Hang.Loop',/while\s+true\s+do\s*end|repeat\s+until\s+false|goto\s+\w+\s*::\s*\w+\s*::/i],['Lua.Shell.Exec',/os\.execute|io\.popen|loadstring\s*\(\s*["']https?:/i],
  ['Bat.Destructive',/\bformat\s+[a-z]:|\bdel\s+\/[sq]\b|\bdeltree\b|\brd\s+\/s\b/i]];
 const ACTIVE=/<script[\s>]|javascript:|\son\w+\s*=|<object[\s>]|<embed[\s>]/i;
+/* 1.6.3 (the owner, 2026-11-29: "Ensure that Linux programs are relabelled correctly"): what a program's first bytes say it is, named
+   for what it is -- a Windows program (MZ), a Linux program (ELF: an AppImage, a .bin, a .run's program) or a script (#!). The
+   finding is the same as before (a program is held for the person to decide); only its name was wrong: every one was
+   "Win.Executable.Header". settings_bring.c's av_exec_name says the same on Native. */
+function avExecName(h){h=String(h||'');return h.startsWith('MZ')?'Win.Executable.Header':h.startsWith('\x7fELF')?'Linux.Executable.Header':'Script.Header'}
 function avScan(name,data,strict){const nm=String(name).toUpperCase(),e=ext(nm),hits=[];let s=typeof data=='string'?data:'';
  if(/\.(TXT|DOC|HTM|HTML|PNG|JPG|JPEG|GIF|MP3|MP4|CSV|MD|WAV)\.(EXE|COM|SCR|BAT|CMD|VBS|LUA|JS|PIF|LNK)$/.test(nm))hits.push('Trojan.DoubleExtension');
  if(s.startsWith('data:')){const m=/^data:([^;,]*)(;base64)?,/.exec(s)||[],mt=m[1]||'',body=s.slice(m[0]?m[0].length:0);
@@ -2497,7 +2502,7 @@ function avScan(name,data,strict){const nm=String(name).toUpperCase(),e=ext(nm),
   if(/^(MP3|WAV|OGG|M4A|MP4|WEBM)$/.test(e)&&!/^(audio|video)\//.test(mt))hits.push('Heur.ExtensionMismatch');
   if(m[2]&&/^TVq[QpoA]/.test(body))hits.push('Win.Executable.Disguised');
   if(mt=='image/svg+xml'||e=='SVG'){try{s=m[2]?atob(body):decodeURIComponent(body)}catch(x){s=''}if(strict&&ACTIVE.test(s))hits.push('Svg.ActiveContent')}else s=''}
- else{const h=s.slice(0,300000);if(/^(MZ|\x7fELF)/.test(h)||(/^#!\s*\//.test(h)&&e!='LUA'))hits.push('Win.Executable.Header');SIGS.forEach(([n,r])=>{if(r.test(h))hits.push(n)});if(strict&&/^(HTM|HTML|SVG)$/.test(e)&&ACTIVE.test(h))hits.push('Html.ActiveContent')}
+ else{const h=s.slice(0,300000);if(/^(MZ|\x7fELF)/.test(h)||(/^#!\s*\//.test(h)&&e!='LUA'))hits.push(avExecName(h));SIGS.forEach(([n,r])=>{if(r.test(h))hits.push(n)});if(strict&&/^(HTM|HTML|SVG)$/.test(e)&&ACTIVE.test(h))hits.push('Html.ActiveContent')}
  return[...new Set(hits)]}
 function secIngress(name,data,src){const nm=String(name).toUpperCase(),tg=typeGate(nm);if(tg){logEvt('av',`Blocked ${nm} (${src}): ${tg}`);return{ok:false,msg:`${nm}: ${tg}`}}
  if(SECC.av.on){const th=avScan(nm,data,true);if(th.length){const q=SECC.av.act=='quarantine';if(q){QUAR.push({id:Date.now()+Math.random(),n:nm,from:['C:'],th,t:Date.now(),data:typeof data=='string'?data:'',src});saveQ()}logEvt('av',`${q?'Quarantined':'Blocked'} ${nm} (${src}): ${th.join(', ')}`);return{ok:false,q,msg:`Antivirus ${q?'quarantined':'blocked'} ${nm}: ${th.join(', ')}.`}}}
@@ -4828,7 +4833,7 @@ function qWriteBack(path,u){/* /quake/<game>/<sub...>/<file> -> C:\PROGRAMS\QUAK
   await qStoreFile(d,parts.at(-1),u);if(!fsSave())qMsg('Not enough storage space to save '+parts.at(-1).toUpperCase()+'.');EXPL.forEach(f=>f())}).catch(()=>{})}
 function qMsg(t){const W=QAPP.W;if(W&&W.say)W.say(t,true)}
 function qAvBlock(name,u){const e=ext(String(name).toUpperCase());if(HIGHRISK.has(e))return'program files are not allowed';
- if(u.length>=2&&u[0]==77&&u[1]==90)return'Win.Executable.Disguised';if(u.length>=4&&u[0]==0x7f&&u[1]==69&&u[2]==76&&u[3]==70)return'Win.Executable.Disguised';return''}
+ if(u.length>=2&&u[0]==77&&u[1]==90)return'Win.Executable.Disguised';if(u.length>=4&&u[0]==0x7f&&u[1]==69&&u[2]==76&&u[3]==70)return'Linux.Executable.Disguised';return''}   /* (1.6.3: a Linux program named as one) */
 async function qAddFiles(files,game,say){const root=qDir();const gk=Object.keys(root).find(k=>k.toLowerCase()==game)||game.toUpperCase();if(!isDir(root[gk]))root[gk]={};let ok=0;
  for(const f of files){const nm=f.name.toUpperCase();if(f.size>256*1048576){say(nm+' is too large.',true);continue}
   const u=new Uint8Array(await f.arrayBuffer()),bad=qAvBlock(nm,u);if(bad){logEvt('av','Blocked '+nm+' (Quake data): '+bad);say('Blocked '+nm+': '+bad+'.',true);continue}

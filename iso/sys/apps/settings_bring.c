@@ -92,7 +92,9 @@ static int av_scan(const char *rel)
 	GPtrArray *parts = g_ptr_array_new_with_free_func(g_free); g_ptr_array_add(parts, latin1(h, n0));
 	if ((long)n0 >= AV_PART * 2) { size_t n1 = 0; char *t = read_part(rel, -AV_PART, AV_PART, &n1); if (t) { g_ptr_array_add(parts, latin1(t, n1)); g_free(t); } }
 	if (rx(AV_DOUBLE, 0, nm)) g_ptr_array_add(hits, "Trojan.DoubleExtension");
-	if (n0 >= 2 && (!memcmp(h, "MZ", 2) || (n0 >= 4 && !memcmp(h, "\x7f" "ELF", 4)))) g_ptr_array_add(hits, "Win.Executable.Header");   /* (AV_EXEC, on the bytes) */
+	/* (AV_EXEC, on the bytes; 1.6.3: named for what it is, as the page's avExecName names it -- a Windows program, a Linux one) */
+	if (n0 >= 2 && !memcmp(h, "MZ", 2)) g_ptr_array_add(hits, "Win.Executable.Header");
+	else if (n0 >= 4 && !memcmp(h, "\x7f" "ELF", 4)) g_ptr_array_add(hits, "Linux.Executable.Header");
 	for (guint i = 0; i < parts->len; i++) { const char *s = g_ptr_array_index(parts, i); if (rx(AV_EICAR, 0, s)) g_ptr_array_add(hits, "EICAR-Test-File");
 		for (guint k = 0; k < G_N_ELEMENTS(AVSIGS); k++) if (rx(AVSIGS[k].re, AVSIGS[k].ci, s)) g_ptr_array_add(hits, (gpointer)AVSIGS[k].name); }
 	g_free(h); g_ptr_array_unref(parts); int bad = 0;
