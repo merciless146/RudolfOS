@@ -33,6 +33,9 @@ exec 7<>$T/ev
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
+pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 click() { xdotool mousemove $1 $2 click 1; }
 hit() { grep "^hit $1 $2 " $D/state | head -1 | awk '{print $4+int($6/2), $5+int($7/2)}'; }
 cmact() { grep "^cmitem [0-9]* [0-9]* 0 $1|" $D/state | head -1 | awk '{print $2, $3}'; }
@@ -45,7 +48,7 @@ opened() { grep -c "the shell's hidden page is opened" $T/native.log; }
 others() { grep -c "is opened\|a page of its own" $T/native.log | head -1; }
 dolog() { ev do-bg "JSON.stringify(OA.doLog||[])"; }
 # ---- 1. signed in: one hidden page
-w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+waitpw; w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 w8 '[ "$(st user)" = Ann ]' 120; w8 '[ "$(st svc | cut -d" " -f1)" = ready ] && [ "$(st portal | cut -d" " -f1)" = ready ]' 240; timeout 6 tail -f /dev/null
 ok "1. signed in: one hidden page (do-bg), ready as the service page and the portal's, opened once" "$([ "$(pages)" = "do-bg " ] && [ "$(st svc)" = "ready 1" ] && [ "$(st portal | cut -d' ' -f1)" = ready ] && [ "$(opened)" = 1 ] && echo 1)" "pages: $(pages); $(st svc); $(st portal); $(grep 'is opened' $T/native.log)"
 ok "1b. ...no do-svc, do-portal or do-start page, no app window" "$(! grep -qE '^(page|app) do-(svc|portal|start) ' $D/state && ! grep -q '^client .* app=' $D/state && echo 1)" "$(grep -E '^(page|app|client) ' $D/state)"
@@ -94,6 +97,6 @@ click $(hit start -); w8 '[ "$(st menu)" = 1 ]' 20; M=$(grep '^mrow ' $D/state |
 L=$(grep '^mrow logoff ' $D/state | awk '{print $3+int($5/2), $4+int($6/2)}'); click $L
 w8 '[ "$(st signin)" = 1 ] && [ "$(st user)" = - ]' 60; timeout 4 tail -f /dev/null
 ok "4. signing out closes the hidden page" "$([ -z "$(pages)" ] && [ "$(st svc | cut -d' ' -f1)" = - ] && echo 1)" "$(pages) $(st svc)"
-LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st user)" = Ann ]' 120; w8 '[ "$(st svc | cut -d" " -f1)" = ready ] && [ "$(st portal | cut -d" " -f1)" = ready ]' 240
+waitpw; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st user)" = Ann ]' 120; w8 '[ "$(st svc | cut -d" " -f1)" = ready ] && [ "$(st portal | cut -d" " -f1)" = ready ]' 240
 ok "4b. signing in again: the one hidden page again" "$([ "$(pages)" = "do-bg " ] && echo 1)" "$(pages) $(st svc)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

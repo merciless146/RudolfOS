@@ -28,6 +28,9 @@ w8 'xdotool getmouselocation >/dev/null 2>&1' 40
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
+pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 click() { xdotool mousemove $1 $2 click 1; }
 hit() { grep "^hit $1 $2 " $D/state | head -1 | awk '{print $4+int($6/2), $5+int($7/2)}'; }
 # the toasts shown with this title: how many, and from which pages ("-" the shell's own)
@@ -37,7 +40,7 @@ seed() { printf '%s\n' "$1" > $D/plan.json.t; mv $D/plan.json.t $D/plan.json; }
 hm() { date -d "+$1 sec" +%H:%M; }; ymd() { date -d "+$1 sec" +%Y-%m-%d; }
 list() { grep "test/list?k=$1" $D/calls >/dev/null; }
 # ---- signed in: the service page, unseen
-w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+waitpw; w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 w8 '[ "$(st user)" = Ann ]' 120; w8 '[ "$(st svc | cut -d" " -f1)" = ready ]' 240
 ok "1. signed in: the desktop's service page is opened once and signs in (no app window open)" "$([ "$(st svc)" = "ready 1" ] && ! grep -q '^client .* app=' $D/state && echo 1)" "$(st svc) $(grep -E '^(client|app) ' $D/state) $(tail -5 $T/native.log)"
 ok "2. ...not on the taskbar (no window's button) and not a window of the screen" "$(! grep -q '^hit win ' $D/state && ! grep -q 'app=do-bg' $D/state && echo 1)" "$(grep -E '^hit win|do-bg' $D/state)"
@@ -98,11 +101,11 @@ else ok "19. the pages' process stopped (killed): the service page is loaded aga
 # ---- signing out ends it
 xdotool key super+l 2>/dev/null; w8 '[ "$(st locked)" = 1 ]' 40
 ok "20. locked: the service page stays (alarms still ring while locked, as on Standard)" "$([ "$(st svc | cut -d' ' -f1)" = ready ] && echo 1)" "$(st locked) $(st svc)"
-LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st locked)" = 0 ]' 60
+waitpw; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st locked)" = 0 ]' 60
 click $(hit start -); w8 '[ "$(st menu)" = 1 ]' 20; M=$(grep '^mrow ' $D/state | head -1 | awk '{print $3+60, $4+40}'); i=0; while [ $i -lt 30 ] && ! grep -q "^mrow logoff " $D/state; do xdotool mousemove $M click 5; timeout 0.15 tail -f /dev/null; i=$((i+1)); done
 L=$(grep '^mrow logoff ' $D/state | awk '{print $3+int($5/2), $4+int($6/2)}'); click $L
 w8 '[ "$(st signin)" = 1 ] && [ "$(st user)" = - ]' 60; timeout 6 tail -f /dev/null
 ok "21. signing out ends the service page (and it is not opened again until the next sign-in)" "$([ "$(st svc | cut -d' ' -f1)" = - ] && echo 1)" "$(st svc) $(st user)"
-LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st user)" = Ann ]' 120; w8 '[ "$(st svc | cut -d" " -f1)" = ready ]' 240
+waitpw; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st user)" = Ann ]' 120; w8 '[ "$(st svc | cut -d" " -f1)" = ready ]' 240
 ok "22. signed in again (a user switch is a sign-out and a sign-in): the account's service page again" "$([ "$(st svc | cut -d' ' -f1)" = ready ] && echo 1)" "$(st svc)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

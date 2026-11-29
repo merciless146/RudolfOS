@@ -27,8 +27,11 @@ w8 'xdotool getmouselocation >/dev/null 2>&1' 40
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 700)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
+pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 calls() { tr '\n' ' ' < $D/fpcalls 2>/dev/null; }
-w8 '[ "$(st signin)" = 1 ]' 120; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+waitpw; w8 '[ "$(st signin)" = 1 ]' 120; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 w8 '[ "$(st user)" = Ann ] && [ "$(st signin)" = 0 ]' 60
 ok "0. signed in with the password (no finger at the sign-in screen)" "$([ "$(st user)" = Ann ] && [ ! -s $D/fpcalls ] && echo 1)" "$(calls) | $(head -4 $D/state)"
 xdotool key super+l; w8 '[ "$(st locked)" = 1 ] && [ "$(st signfp | cut -c1)" = 1 ]' 40
@@ -48,12 +51,12 @@ ok "6. the right code: unlocked" "$([ "$(st locked)" = 0 ] && calls | grep -q "^
 w8 'st signfp | grep -q "Too many"' 40
 c7=$(calls); timeout 2 tail -f /dev/null
 ok "7. five tries: rudolfd's reason shown, the reader not asked again" "$(st signfp | grep -q '^0 .*Too many fingers' && [ "$(calls)" = "$c7" ] && echo 1)" "$(st signfp) | $(calls)"
-LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st locked)" = 0 ]' 40
+waitpw; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st locked)" = 0 ]' 40
 ok "8. the password still unlocks" "$([ "$(st locked)" = 0 ] && echo 1)" "$(st locked) $(st signmsg)"
 : > $D/fpcalls; rm -f $D/fpready; xdotool key super+l; w8 '[ "$(st locked)" = 1 ]' 40; timeout 2 tail -f /dev/null
 ok "9. rudolfd says no finger is taken now (after a restart): none offered, the reader not asked" "$([ "$(st signfp)" = "0 -" ] && [ ! -s $D/fpcalls ] && echo 1)" "$(st signfp) | $(calls)"
-touch $D/fpready; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st locked)" = 0 ]' 40
+waitpw; touch $D/fpready; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st locked)" = 0 ]' 40
 : > $D/fpcalls; xdotool key super+l; w8 'calls | grep -q "^f "' 40
-LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st locked)" = 0 ]' 40; w8 'grep -q cancel $D/fpcalls' 20
+waitpw; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st locked)" = 0 ]' 40; w8 'grep -q cancel $D/fpcalls' 20
 ok "10. the password while a finger is awaited: unlocked, and the reader given up (fp/cancel)" "$([ "$(st locked)" = 0 ] && grep -q cancel $D/fpcalls && echo 1)" "$(calls)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

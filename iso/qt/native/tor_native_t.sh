@@ -60,6 +60,9 @@ mkdir -p $T/run; chmod 700 $T/run
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
+pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 hit() { grep "^hit $1 $2 " $D/state | head -1 | awk '{print $4+int($6/2), $5+int($7/2)}'; }
 # (DevTools of either Chromium: PORT PREFIX JS [one])
 evp() { node -e '
@@ -77,7 +80,7 @@ procs() { cpids "$1" | wc -l | tr -d ' '; }
 # (the X window names of the clients, for a failure's details)
 xnames() { for w in $(grep '^client ' $D/state | awk '{print $2}'); do printf '%s: %s; ' $w "$(xdotool getwindowname 0x$w 2>&1)"; done; grep -i "title" $T/native.log | tail -5; }
 w8 '[ "$(st signin)" = 1 ]' 120
-PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)"); LC_ALL=C.UTF-8 xdotool type --delay 30 "$PW"; xdotool key Return
+PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)"); waitpw; LC_ALL=C.UTF-8 xdotool type --delay 30 "$PW"; xdotool key Return
 w8 '[ "$(st user)" = Ann ] && grep -q "^hit pin browser" $D/state' 120 || { echo "FAIL signing in"; tail $T/native.log; exit 1; }
 # ---- an Oracle window with two tabs: a site by its name (site59.test: no name is looked up here) and the local one
 xdotool mousemove $(hit pin browser) click 1

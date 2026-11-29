@@ -41,6 +41,9 @@ PA=; if command -v pulseaudio >/dev/null && command -v parec >/dev/null; then ex
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
+pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 ev() { n0=$(cat $D/ev.out 2>/dev/null | wc -l); printf '%s %s\n' "$1" "$2" > $D/ev; w8 "[ \$(cat $D/ev.out 2>/dev/null | wc -l) -gt $n0 ]" 60; tail -n +$((n0+1)) $D/ev.out | head -1 | cut -d' ' -f2-; }
 napps() { grep -c "^app $1 " $D/state 2>/dev/null; }
 rec() { [ -n "$PA" ] || return; parec -d h160.monitor --format=s16le --rate=44100 --channels=1 > $T/rec.$1 & echo $! > $T/rec.pid; }
@@ -50,7 +53,7 @@ w8 '[ "$(st signin)" = 1 ]' 120
 w8 'grep -q "ready" $D/health.log 2>/dev/null' 40
 h=$(cat $D/health.log 2>/dev/null)
 ok "7. the health log's start-up line is the shell's, at its sign-in screen, with when the shell started" "$(echo "$h" | grep -q '"k":"ready","m":"the desktop was ready [0-9]* s after start-up (Native: the sign-in screen shown; the desktop program started at [0-9-]* s' && echo 1)" "$h"
-LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+waitpw; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 w8 '[ "$(st user)" = Ann ] && [ "$(st signin)" = 0 ]' 120
 ok "0. signed in" "$([ "$(st user)" = Ann ] && echo 1)" "$(head -5 $D/state)"
 timeout 6 tail -f /dev/null

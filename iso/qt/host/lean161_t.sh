@@ -37,6 +37,9 @@ exec 7<>$T/ev
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
+pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 click() { xdotool mousemove $1 $2 click 1; }
 # (a page's answer: KEY JS, read back from the FIFO's .out; the hidden page by its name)
 ev() { : > $T/ev.out; printf '%s %s\n' "$1" "$2" >&7; w8 "grep -q '^$1 ' $T/ev.out 2>/dev/null" ${3:-40}; grep "^$1 " $T/ev.out | tail -1 | cut -d' ' -f2-; : > $T/ev.out; }
@@ -54,7 +57,7 @@ catj() { python3 -c "import json,sys;c=json.load(open('$D/apps.json'));print($1)
 HID="[...document.querySelectorAll('#menu img.ico,#desk>.ic img.ico,#pins img,#tasks img.ico')].length+'|'+document.querySelectorAll('#pins .pin').length"
 # (asked only once the window's page has its window: with stage 2 its first page sends it on to the apps' page)
 openw() { ev do-bg "oaPost({op:'open',app:'$1'});1" >/dev/null; w8 "grep -q '^client .* app=$1 ' \$D/state" ${2:-120} && w8 "[ \"\$(ev $1 '(()=>{try{return String(!!(OA.main&&OA.main.el&&document.title))}catch(e){return String(false)}})()')\" = true ]" ${3:-80}; }
-w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+waitpw; w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 w8 '[ "$(st user)" = Ann ]' 120; w8 '[ "$(st svc | cut -d" " -f1)" = ready ]' 240; w8 '[ "$(cats)" -ge 1 ]' 80; timeout 3 tail -f /dev/null
 B=$(ev do-bg "JSON.stringify([__oaLean().on,[...document.querySelectorAll('#menu img.ico')].length])")
 ok "1. the hidden page: not lean, the start menu's pictures made, its catalogue given (the menu's pictures, the statue)" "$([ "$(echo "$B" | cut -c1-7)" = '[false,' ] && ! echo "$B" | grep -q ',0]' && [ "$(catj "sum(1 for r in c['menu'] if r.get('ic'))>10 and bool(c.get('fx',{}).get('statue'))")" = True ] && echo 1)" "$B; $(catj "[sum(1 for r in c['menu'] if r.get('ic')),list(c.get('fx',{}))]")"

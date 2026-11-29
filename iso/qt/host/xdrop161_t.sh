@@ -44,6 +44,9 @@ mkfifo $T/ev; exec 7<>$T/ev
 N=0; FL=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; FL=$((FL+1)); fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
+pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 click() { xdotool mousemove $1 $2 click 1; }
 di() { grep "^dicon .*|$1$" $D/state | head -1; }
 dc() { di "$1" | awk '{print $4+42, $5+24}'; }
@@ -56,7 +59,7 @@ LISTJS="JSON.stringify(Object.fromEntries(Object.keys(deskFiles()).sort().map(n=
 drag() { x=$1; y=$2; shift 2; n0=$(xn); o=$($T/xdndsrc $x $y "$@" 2>&1); case "$o" in *"status 1"*) w8 "[ \"\$(xn)\" != \"$n0\" ]" 160;; esac; timeout 1.5 tail -f /dev/null; echo "$o"; }
 U=file://$T/home/acct1001
 # ---- signed in, a folder on the desktop (New folder, as a person makes it)
-w8 '[ "$(st signin)" = 1 ]' 120; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+waitpw; w8 '[ "$(st signin)" = 1 ]' 120; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 w8 '[ "$(st user)" = Ann ] && [ -n "$(di Trash)" ]' 160; timeout 1 tail -f /dev/null
 xdotool mousemove 900 500 click 3; w8 '[ -n "$(cmi "New folder")" ]' 20; click $(cmi "New folder"); w8 '[ "$(st dialog | cut -d" " -f1)" = rename ]' 80
 xdotool key Return; w8 '[ -n "$(di "NEW FOLDER")" ]' 80

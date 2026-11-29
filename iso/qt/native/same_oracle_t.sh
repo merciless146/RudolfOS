@@ -79,7 +79,7 @@ start() {
 		# (the password typed again when a slow start missed it)
 		while ! { [ "$(st user)" = Ann ] && grep -q "^hit pin browser" $D/state; } && [ $k -lt 3 ]; do k=$((k + 1)); timeout 2 tail -f /dev/null
 			[ $k -gt 1 ] && { xdotool key ctrl+a BackSpace; }
-			LC_ALL=C.UTF-8 xdotool type --delay 30 "$PW"; xdotool key Return
+			waitpw; LC_ALL=C.UTF-8 xdotool type --delay 30 "$PW"; xdotool key Return
 			w8 '[ "$(st user)" = Ann ] && grep -q "^hit pin browser" $D/state' 120; done
 		[ "$(st user)" = Ann ] || { echo "FAIL signing in (Native): $(st signin) $(st user)"; tail $T/native.log; exit 1; }
 		xdotool mousemove $(hit pin browser) click 1
@@ -103,6 +103,9 @@ start() {
 	fi
 }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
+pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 hit() { grep "^hit $1 $2 " $D/state | head -1 | awk '{print $4+int($6/2), $5+int($7/2)}'; }
 stop() { kill $NP $CP $RDP 2>/dev/null; pkill -f "$T/prof" 2>/dev/null; pkill -f "$T/rudolf-native" 2>/dev/null; timeout 1.5 tail -f /dev/null; pkill -9 -f "$T/prof" 2>/dev/null; kill $XV 2>/dev/null; timeout 1 tail -f /dev/null; NP=; CP=; }
 

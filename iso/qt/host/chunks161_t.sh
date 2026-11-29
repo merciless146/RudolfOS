@@ -30,6 +30,9 @@ exec 7<>$T/ev
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
 st() { grep "^$1 " $D/state 2>/dev/null | head -1 | cut -d' ' -f2-; }
+# (the password field, empty and focused: RUDOLF_NATIVE_STATE's signfields is NAME|LENGTH|FOCUS, so it ends in |0|1)
+pwfield() { f=$(st signfields); case $f in ?*'|0|1') return 0;; esac; return 1; }
+waitpw() { w8 pwfield 80 || { echo "FAIL the password field never came ready (signfields: $(st signfields)); nothing was typed"; exit 1; }; }
 click() { xdotool mousemove $1 $2 click 1; }
 hit() { grep "^hit $1 $2 " $D/state | head -1 | awk '{print $4+int($6/2), $5+int($7/2)}'; }
 cmact() { grep "^cmitem [0-9]* [0-9]* 0 $1|" $D/state | head -1 | awk '{print $2, $3}'; }
@@ -46,7 +49,7 @@ res() { ev "$1" "performance.getEntriesByType('resource').map(e=>e.name).filter(
 errs() { grep -c "ReferenceError\|TypeError\|SyntaxError" $T/native.log; }
 P=$HERE/../../www/index.html; QF=$(grep -o "const QWASM_URL='a/[0-9a-f]*\.wasm'" $P | cut -d"'" -f2); GF=$(grep -o "const GM_UNI_URL='a/[0-9a-f]*\.gz'" $P | cut -d"'" -f2)
 ok "1. the page has neither payload inline; both are files beside it" "$(! grep -q 'QWASM_B64\|GM_UNI=' $P && [ -s "$HERE/../../www/$QF" ] && [ -s "$HERE/../../www/$GF" ] && echo 1)" "$QF $GF"
-w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+waitpw; w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
 w8 '[ "$(st user)" = Ann ]' 120; w8 '[ "$(st svc | cut -d" " -f1)" = ready ]' 240; E0=$(errs)
 click $(hit pin notepad); w8 'grep -q "^client .* app=notepad " $D/state' 120; timeout 2 tail -f /dev/null; xdotool type --delay 30 'chunks'; timeout 1 tail -f /dev/null
 ok "2. Notepad's window: opens and works (typed), neither file asked for by any page" "$([ "$(ev notepad "document.querySelector('.oamain textarea').value")" = chunks ] && [ "$(res notepad)" = - ] && [ "$(res do-bg)" = - ] && echo 1)" "$(ev notepad "document.querySelector('.oamain textarea')&&document.querySelector('.oamain textarea').value"); notepad: $(res notepad); hidden: $(res do-bg)"
