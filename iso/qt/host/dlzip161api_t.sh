@@ -156,4 +156,23 @@ ok "46. ...while every request works as before on the folders as they should be 
 o=$(t2 "GET link?path=$L/.accounts/u-bob/x")
 ok "47. dl/link to another account's file: refused (the account check this request had missed)" "$(echo "$o" | grep -q '^HTTP/1.1 403' && echo 1)" "$o"
 rm -f /run/rudolf/home-session
+# (1.6.3 Part 10, item 1's last step: a ZIP in the account's own files -- in the page, never on the disk -- written into that
+# account's Downloads folder by dl/put, so it is listed and extracted on the disk like any other)
+echo u-ann > /run/rudolf/home-session; L3=$T/dl3; rm -rf $L3; mkdir -p $L3/.accounts; chown -R 1000:1000 $L3
+cp $A/game.zip $T/body.zip; printf 'not a zip at all, but long enough' > $T/notzip.bin
+p3() { DLZIPAPI_BODY=$1 $T/t $L3 $T/dlzip.sh "$2"; }
+o=$(p3 $T/body.zip 'POST put?acct=u-ann&name=game.zip'); o2=$(p3 $T/body.zip 'POST put?acct=u-ann&name=game.zip')
+ok "48. dl/put: the ZIP's bytes become a new file in the account's own Downloads, the desktop user's; a second time, the next free name" "$(echo "$o" | grep -q '^HTTP/1.1 200.*"name":"game.zip"' && echo "$o2" | grep -q '"name":"game (2).zip"' && cmp -s $T/body.zip $L3/.accounts/u-ann/game.zip && [ "$(stat -c %u $L3/.accounts/u-ann/game.zip)" = 1000 ] && echo 1)" "$o $o2"
+o=$(DLZIPAPI_BODY=$T/body.zip $T/t $L3 $T/dlzip.sh 'GET zip?name=game.zip&acct=u-ann' 'POST unzip?name=game.zip&acct=u-ann' wait 'GET unzipped')
+ok "49. ...and it is then listed and extracted on the disk like any download" "$(echo "$o" | sed -n 1p | grep -q '"total":4' && echo "$o" | sed -n 4p | grep -q '"end":"done 3 4010"' && echo 1)" "$o"
+$T/t $L3 $T/dlzip.sh 'POST unzipped' >/dev/null
+o=$(p3 $T/body.zip 'GET put?acct=u-ann&name=x.zip'; p3 $T/body.zip 'POST put?acct=u-bob&name=x.zip'; p3 $T/body.zip 'POST put?acct=shared&name=x.zip'; p3 $T/body.zip 'POST put?acct=u-ann&name=x.exe'; p3 $T/body.zip 'POST put?acct=u-ann&name=../x.zip'; p3 $T/notzip.bin 'POST put?acct=u-ann&name=x.zip')
+ok "50. refused: GET, another account, the shared folder, a name not .zip or with a slash, bytes that are not a ZIP's" "$(echo "$o" | sed -n 1p | grep -q '^HTTP/1.1 400' && echo "$o" | sed -n 2p | grep -q '^HTTP/1.1 403' && echo "$o" | sed -n 3p | grep -q '^HTTP/1.1 400' && echo "$o" | sed -n 4p | grep -q '^HTTP/1.1 400' && echo "$o" | sed -n 5p | grep -q '^HTTP/1.1 400' && echo "$o" | sed -n 6p | grep -q '^HTTP/1.1 422' && [ ! -e $L3/.accounts/u-ann/x.zip ] && [ ! -e $L3/.accounts/u-bob ] && echo 1)" "$o"
+X3=$T/root3; mkdir -p $X3; echo ROOT > $X3/keep.txt; chown -R 0:0 $X3; mv $L3/.accounts/u-ann $L3/.accounts/u-ann.real; ln -s $X3 $L3/.accounts/u-ann
+o=$(p3 $T/body.zip 'POST put?acct=u-ann&name=evil.zip')
+ok "51. ...and never through a link: the account's folder made a link to root's, nothing written there" "$(echo "$o" | grep -q '^HTTP/1.1 500' && [ ! -e $X3/evil.zip ] && [ "$(ls $X3)" = keep.txt ] && echo 1)" "$o $(ls -ln $X3)"
+rm $L3/.accounts/u-ann; mv $L3/.accounts/u-ann.real $L3/.accounts/u-ann; ln -s $X3/keep.txt $L3/.accounts/u-ann/link.zip
+o=$(p3 $T/body.zip 'POST put?acct=u-ann&name=link.zip')
+ok "52. ...nor over a link there: a link where the name would be gets a new name beside it, its target untouched" "$(echo "$o" | grep -q '"name":"link (2).zip"' && [ "$(cat $X3/keep.txt)" = ROOT ] && echo 1)" "$o"
+rm -f /run/rudolf/home-session
 echo "$((N-F))/$N passed"; [ $F = 0 ]
