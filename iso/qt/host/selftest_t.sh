@@ -112,4 +112,16 @@ st '{"ok":true,"signer":"custom","signerKey":"kRBDN3Ys6i49gblu504quUt7NZHGZj/kex
 OUT=$(ST_UPDATE=$U sh $S); ok "22. ...a custom build: said with its key, not a failure" "$(has 'PASS build - Custom build, signed by key kRBDN3Ys… in Developer mode; Recovery mode starts the official Rudolf OS' && echo 1)" "$OUT"
 st '{"ok":true,"signer":"unknown","signerKey":null,"developer":false,"recoveryOfficial":false}'
 OUT=$(ST_UPDATE=$U sh $S); ok "23. ...not from a signed release: skipped" "$(has 'SKIP build - not started from a signed release' && echo 1)" "$OUT"
+# 1.6.3 (plan Part 11, item 3): the graphics card's line -- its kernel driver, and for it a Vulkan driver and a video decoder
+G=$W/gpu; mkdir -p $G/lib/dri $G/icd $G/drv/amdgpu $G/drv/i915 $ST_SYS/class/drm/card0/device
+OUT=$(ST_LIBDIR=$G/lib ST_VKD=$G/icd sh $S); ok "24. no graphics card driver: the gpu line is skipped" "$(has 'SKIP gpu - no graphics card driver is loaded' && echo 1)" "$OUT"
+ln -s $G/drv/amdgpu $ST_SYS/class/drm/card0/device/driver
+OUT=$(ST_LIBDIR=$G/lib ST_VKD=$G/icd sh $S); ok "25. an AMD card (amdgpu) with neither: both named" "$(has 'FAIL gpu - card: amdgpu; no Vulkan driver for amdgpu (radeon_icd) no video decoder for amdgpu (radeonsi_drv_video.so)' && echo 1)" "$OUT"
+: > $G/icd/radeon_icd.json; : > $G/lib/dri/radeonsi_drv_video.so; echo gpu > $ST_RUN/display-mode
+OUT=$(ST_LIBDIR=$G/lib ST_VKD=$G/icd sh $S); ok "26. ...with both, the display on the card but not \"full\": Chromium decodes on the processor, said so" "$(has 'PASS gpu - card: amdgpu; has Vulkan video (Chromium decodes video on the processor' && echo 1)" "$OUT"
+echo AcceleratedVideoDecodeLinuxGL > $ST_RUN/vafeat
+OUT=$(ST_LIBDIR=$G/lib ST_VKD=$G/icd sh $S); ok "27. ...and with Chromium's decoding on (the session's vafeat): said so" "$(has 'PASS gpu - card: amdgpu; has Vulkan video (Chromium decodes video on it)' && echo 1)" "$OUT"
+mkdir -p $ST_SYS/class/drm/card1/device; ln -s $G/drv/i915 $ST_SYS/class/drm/card1/device/driver
+OUT=$(ST_LIBDIR=$G/lib ST_VKD=$G/icd sh $S); ok "28. a second card (Intel, i915) without its drivers: the failure names that card" "$(has 'FAIL gpu - card: amdgpu i915; no Vulkan driver for i915 (intel_icd) no video decoder for i915 (iHD_drv_video.so)' && echo 1)" "$OUT"
+rm -rf $ST_SYS/class/drm $ST_RUN/vafeat; echo soft > $ST_RUN/display-mode
 echo "$NP/$((NP+NF)) passed"; [ $NF = 0 ]

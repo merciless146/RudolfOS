@@ -1999,16 +1999,40 @@ then: "Add it as 1.6.3's next step and begin the necessary work to implement it.
    - **Memory:** nothing at idle. A driver for hardware that is not there is never loaded. A Vulkan driver is loaded only by
      a program that asks for Vulkan, and only the card's own, about 10-20 MB. The video driver is loaded only by a player
      that asks for hardware decoding.
-2. **Chromium uses the hardware decoder** (not started). VA-API on X11 needs Chromium's features turned on in the session's
+2. **Chromium uses the hardware decoder** (**built**, the session's half; the measurements are the hardware session's). VA-API on X11 needs Chromium's features turned on in the session's
    command line (and Oracle's), checked on both engines. Native's WebKit decodes through GStreamer, whose `va` plug-in is
    then its own question. Measured: the processor's load and the battery's watts while a 1080p video plays, with and
    without it, on the Vivobook (the hardware session).
-3. **The self-test says what the computer has** (not started). A `gpu` line in `usr/lib/rudolf/selftest`: the card, its
+   - **Built (2026-11-29):** the session turns on Chromium's VA-API features (`AcceleratedVideoDecodeLinuxGL`,
+     `AcceleratedVideoDecodeLinuxZeroCopyGL`, `AcceleratedVideoEncoder`, and their `Vaapi*` names from before 124) only when
+     all of these hold:
+     - the display is on the card;
+     - Settings' graphics setting is "full" (ANGLE on EGL);
+     - a VA-API driver is in the image.
+
+     They go into the one `--enable-features` of each of the session's three windows, because a second one would replace
+     the first. rudolfd's sign-in window takes them from `/run/rudolf/vafeat`, letters, digits and commas only. When Xorg
+     stops and SwiftShader takes over, they go too. Checked by `iso/qt/host/gpudec163_t.sh` (8/8; `gpu-check.yml`).
+   - **What this means, and the owner's decision it raises:** with the default setting ("games") and the software
+     display, Chromium draws with SwiftShader, and VA-API's decoded frames cannot reach SwiftShader. So hardware decoding is
+     used only on "full". Making "full" the default where the card and its drivers are sound is the owner's call. The
+     Vivobook's watts and processor load on each setting (a 1080p video for 5 minutes) are what to decide it by.
+   - **Native's WebKit** decodes through GStreamer. Its `va` plug-in (`gstreamer1.0-plugins-bad`'s `libgstva.so`) is not in
+     the image yet. It is a step of its own, measured the same way.
+3. **The self-test says what the computer has** (**built**). A `gpu` line in `usr/lib/rudolf/selftest`: the card, its
    kernel driver, whether a Vulkan driver answers for it (`vulkaninfo`'s summary, or the loader's own), and whether VA-API
    has a driver for it.
-4. **System health shows it** (not started). The card, its driver, Vulkan yes/no and hardware video yes/no, beside what
+   - **Built:** the `gpu` line (`usr/lib/rudolf/selftest`) reads each card's kernel driver from sysfs. It fails, naming
+     the card, when the image lacks that card's Vulkan driver or video decoder (amdgpu: `radeon_icd` and `radeonsi`;
+     i915/xe: `intel_icd` and `iHD`; nouveau: NVK and `nouveau`; radeon: `r600`). It says whether Chromium decodes on the
+     card or on the processor, and skips with no card. Checked by `iso/qt/host/selftest_t.sh` 24-28.
+4. **System health shows it** (**done through item 3**). The card, its driver, Vulkan yes/no and hardware video yes/no, beside what
    the hardware check already measures (its frames per second).
-5. **WendigOS:** the same script in its builds (docs/plan-2.0.md). Vulkan matters most there, for games outside Flatpak
+   - System health's Self-test window shows every line of the self-test, failures first (`desktop/sec50.js`), so the `gpu`
+     line is there with no change to the page. A row of its own in System health's summary, beside the hardware check's
+     frames per second, is left for when that page next changes.
+5. **WendigOS:** the same script in its builds (docs/plan-2.0.md). `addgpu.sh` is in `ci_release.sh`, so a WendigOS release
+   built from `main` carries it with nothing more; the `kryptonite` branch gets it when `main` is next merged into it. Vulkan matters most there, for games outside Flatpak
    and for Wine.
 
 **Not in this part:** cards newer than 6.18's drivers know (WendigOS's newer kernel is for those), and NVIDIA's proprietary
@@ -2047,8 +2071,8 @@ What a 1.6.3 beta built from `main` today does not have, so that its limits are 
   the Vivobook yet: this beta is the first build to carry them.
 - **Part 10:** item 1's ZIP that was never on the disk still opens in the page's own way (it needs a new narrow rudolfd
   request); items 2 to 8 moved to 1.6.4.
-- **Part 11:** item 1 (Vulkan on AMD and Intel, hardware video drivers in the base layer) only; Chromium does not use the
-  hardware decoder yet (item 2), and the self-test and System health do not say what the card has (items 3 and 4).
+- **Part 11:** Chromium decodes on the card only with Settings' "full" (the default "games" keeps SwiftShader, which VA-API
+  cannot draw into: the owner's decision, measured on the Vivobook first), and Native's WebKit has no VA-API plug-in yet.
 - **Security, low and known:** the disc images' list (`install/images`) still lists an account's `*.iso` names through a
   path. The security keys' list shows another account's key names, on purpose, because an administrator's reset reads
   it. Accounts without a disk folder, and the live system's accounts, have no session for the account check yet (1.6.4,
