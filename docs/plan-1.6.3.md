@@ -364,7 +364,6 @@ The native document is the page's document, not a text buffer that happens to lo
   insert dialogs (rows, columns, header row, borders; a picture's size and text) come with the dialogs step, so the menu
   inserts the page's default table and asks for a picture's file through GTK's own chooser.
 
-### Part 2. Fingerprint readers (from the owner's question of 2026-11-23)
 #### Status (2026-11-28, session): SpreadsheetPro's functions check -- a changed book is not thrown away
 - **The fault a person hits:** File ▸ Close threw the book away without a word (a bare `gtk_widget_destroy`, no
   `delete-event`), and New and Open replaced the cells outright. All four ways out now ask first -- the window's own X,
