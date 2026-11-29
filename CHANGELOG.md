@@ -9,6 +9,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
 - New: **Vulkan on AMD and Intel graphics, and the drivers for hardware video decoding** are in the base layer (plan Part 11, item 1): AMD's RADV, Intel's ANV (and HASVK for 2012-2015 chips), Vulkan on the processor for virtual machines, and VA-API's drivers for AMD, older NVIDIA and Intel. Until now only NVIDIA's NVK was there. They are loaded only for the card a computer has, and only when a program asks; Chromium's use of the hardware decoder follows.
+- Fixed: **Media Player plays YouTube and Vimeo addresses on the native desktop** (fault N37, found on the owner's laptop
+  on 2026-11-29: the title was listed and nothing played; Native's log said "an app window does not leave the desktop" for
+  the player). Native refused every page of another site in an app window, the player's frame inside Media Player's page
+  too, which Chromium's mode loads. Media Player's frames now load as in Chromium's mode; an app window's own page is still
+  kept on the desktop (blocked before its request is sent), and other apps' windows refuse frames of other sites as before.
 - Fixed: **Recovery mode starts the newest official stable release again, never a beta** (fault N36, found on the
   owner's laptop on 2026-11-29: a 1.6.3 beta that started became the recovery system, a beta being signed by the
   official key too). The recovery system is refreshed only from a release the official stable channel's signed lists,
