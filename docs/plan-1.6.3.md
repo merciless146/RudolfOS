@@ -1336,19 +1336,32 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
 
 #### Step 2 built (2026-11-28, session): the desktop's Chromium's policy -- the two forced, every other extension refused
 - **What it does.** `iso/systools/mkcrx-ext.sh` packs Ruffle for Oracle and the web frames extension with the owner's two keys and
-  writes, beside them, the update address's `update.xml` and **the policy the desktop's Chromium reads**: `ExtensionSettings`
-  with `"*": blocked` (Chromium itself refuses every extension not named there) and each of the two `force_installed` from
-  `http://127.0.0.1:8731/ext/update.xml`, the address rudolfd serves (step 1). `iso/sys/root/usr/lib/rudolf/extpolicy` copies it
-  into `/etc/chromium/policies/managed` at every start, and the session calls it before anything Chromium is started and then
-  **passes no `--load-extension` at all** -- not to the desktop's start, not to Oracle's window, not to the Tor windows', because
-  the policy's own refusal stops any Chromium given one (the measurement above). The generation is in the packer, not on the
-  device, so the ids in the policy are the keys' and its address is `update.xml`'s, and neither can drift by hand.
-- **With the shell**, Oracle's tabs are real pages and the web frames extension has been left out since 1.5.x, so the packer
-  writes a second file, `policy-shell.json`, naming Ruffle only: the same rule, one extension fewer, the 1.5.x decision kept.
+  writes, beside them, the update address's `update.xml` and **the policies Chromium reads**: `ExtensionSettings` with
+  `"*": blocked` (Chromium itself refuses every extension not named there) and the named ones `force_installed` from
+  `http://127.0.0.1:8731/ext/update.xml`, the address rudolfd serves (step 1). Two files, because the machine's folder is read by
+  every Chromium on the computer: `policy-ruffle.json` names Ruffle only and is copied into `/etc/chromium/policies/managed` at
+  every start, and `policy.json` names both and is the desktop page's own folder (the correction below). The session calls
+  `iso/sys/root/usr/lib/rudolf/extpolicy` before anything Chromium is started and then **passes no `--load-extension` at all** --
+  not to the desktop's start, not to Oracle's window, not to the Tor windows' -- because the policy's own refusal stops any
+  Chromium given one (the measurement above). The generation is in the packer, not on the device, so the ids in the policy are
+  the keys' and its address is `update.xml`'s, and neither can drift by hand.
+- **Ruffle only, for everything but the desktop page** (the 1.5.x decision kept, and now the Tor windows' too): the machine's
+  `policy-ruffle.json` names Ruffle and no other extension, so the shell (whose Oracle tabs are real pages), Oracle's own window,
+  the Tor windows of both desktops and a Chromium started from a terminal get one extension and no other. `policy.json`, with the
+  web frames extension added, is the desktop page's alone -- the only window whose frames need it to load sites at all.
   **What decides that is the extension's own metadata, never its file name** -- the release step packs the web frames extension
   with `--shell-excluded`, which writes `"shell": "excluded"` beside its id and version -- so renaming `frames.crx` to anything
   else changes neither policy, and a metadata file that does not say what the shell does **stops the build** instead of being
   guessed either way.
+- **Corrected the same day** (the owner's question: could Oracle's Tor routing be combined with the extension system?): the
+  machine's policy folder is read by **every** Chromium, so the policy as first written would have installed the web frames
+  extension into Oracle's own window and into the Tor windows of both desktops as well -- real pages, behind `--proxy-server`,
+  carrying an extension that removes sites' frame protections and watches for sign-in pages. It does not: the machine's policy is
+  `policy-ruffle.json`, and the desktop page's Chromium reads `policy.json` from a folder of its own
+  (`/run/rudolf/extdesk`, made at every start from the machine's folder with the frames extension put back), which the session
+  mounts over the machine's with `iso/sys/root/usr/lib/rudolf/extns` in a **mount namespace of that one start's own** -- the
+  session is root, the mount is made before `su` becomes the desktop's user, and it is gone with that start. Nothing else moves:
+  with the shell, or without the owner's keys, nothing is mounted. Tor and the extension system stay apart, as this plan asked.
 - **Nothing can be installed until the owner's two keys are made** (`CRX_KEY_RUFFLE`, `CRX_KEY_FRAMES`), and the build and the
   device each say so in one sentence when they find them missing: the release step packs nothing, writes nothing and does not
   fail; `extpolicy` removes any older policy, names both keys, and the desktop keeps the two unpacked copies -- the 1.6.2
@@ -1362,12 +1375,14 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
   the managed folder. **What cannot be checked without the keys** is the last metre -- an actual release producing an image, and
   a booted machine installing from it: with no `CRX_KEY_RUFFLE`/`CRX_KEY_FRAMES` the release step writes nothing, so there is
   nothing in a built image to look for. That stays on the owner's list, not claimed here.
-- **The checks** (`iso/qt/host/extpol63_t.sh`): **25/25 here** (28 with the Chromium half) -- both CRXs and their metadata written with two throw-away keys,
-  `update.xml` naming each under 127.0.0.1:8731, `policy.json` blocking `"*"` and forcing exactly the two from the same address,
-  `policy-shell.json` naming Ruffle only, `extpolicy` copying it byte for byte, leaving it alone the second time, writing the
-  shell's on a shell start, taking an older one away when there are no CRXs and naming both keys, refusing a mode it does not
-  have, and the session's three starts carrying a flag the policy empties and no `--load-extension` of their own; and the release
-  step with no keys writing nothing and succeeding. Since the review: **a renamed CRX cannot move an extension in or out of the
+- **The checks** (`iso/qt/host/extpol63_t.sh`): **29/29 here** (plus the Chromium and namespace halves on CI) -- both CRXs and
+  their metadata written with two throw-away keys, `update.xml` naming each under 127.0.0.1:8731, `policy.json` blocking `"*"`
+  and forcing exactly the two from the same address, `policy-ruffle.json` naming Ruffle only, `extpolicy` copying the machine's
+  byte for byte and building the desktop page's folder (the machine's other policies -- downloads, the shell -- kept, the frames
+  extension added), leaving them alone the second time, **no frames id in the machine's folder at all**, taking both away when
+  there are no CRXs and naming both keys, refusing an argument it does not take, and the session's three starts carrying a flag
+  the policy empties and no `--load-extension` of their own, with the desktop page's start alone carrying the namespace and the
+  shell's not; and the release step with no keys writing nothing and succeeding. Since the review: **a renamed CRX cannot move an extension in or out of the
   shell's policy** (the metadata decides), **a CRX whose metadata does not say is refused**, and **the base layer's tree carries
   what the release wrote** (that same copy, simulated). **The Chromium half is 24/24 on CI, on both of the releases' browsers**
   (Chromium for Testing 153 and the snap's 158.0.8127.36): with the generated policy Chromium asked the address for `update.xml`
@@ -1375,7 +1390,11 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
   `--load-extension` was refused -- not installed, not run, and its page never even loaded. Three things CI taught, all fixed
   before this: Chromium as root needs `--no-sandbox` (it was launched without it and exited at once), the snap has a `/tmp` of
   its own so its profile and unpacked extension must live under `$HOME`, and it reads `/etc/chromium-browser/policies/managed`
-  while the device symlinks that to `/etc/chromium/policies`.
+  while the device symlinks that to `/etc/chromium/policies`. **For the correction**, two more: a Chromium given the machine's
+  policy alone installs Ruffle, runs it, and **never asks the address for the frames CRX at all** -- the desktop's second
+  extension cannot reach a window that is not the desktop page's -- and `extns` is run **for real**, as root, on the runner's own
+  kernel: inside its namespace the folder names both extensions, outside it the machine's names only Ruffle, and the machine's
+  file is unchanged after the mount (as root; skipped where the test has no root).
 - **What it does not prove:** that a booted image with a real rudolfd on 8731 installs them (the owner's keys, and a boot), and
   that a real profile comes up with the policy in place -- the session's part is checked as written, not run. Both are in the PR
   as limits, not claims.

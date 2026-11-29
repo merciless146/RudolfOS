@@ -7,9 +7,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 - New: **the desktop's Chromium installs only Rudolf OS's own two extensions and refuses every other one itself** (Part 7,
   step 2): Ruffle for Oracle and the web frames extension are signed CRX files, forced in from an address on the computer's own
-  loopback, and one policy file blocks every other extension -- on the desktop page, in Oracle's window and in the Tor windows,
-  which no longer load the unpacked copies. **Nothing is installed yet**: the two signing keys are the release's, made offline,
-  and until they exist the current behaviour stays exactly as it is, and the build says so.
+  loopback, and a policy file blocks every other extension. Two policies, because the folder is one for the whole computer:
+  the machine's names Ruffle only, which is what the shell, Oracle's own window and the Tor windows of both desktops get -- the
+  frames extension, which removes sites' frame protections and spots sign-in pages, is left off real tabs and off anything routed
+  through Tor -- and the desktop page, the one window whose frames need it, is started by the session with a folder of its own
+  mounted over the machine's in a namespace of that start alone. No window loads the unpacked copies once the policy is in place.
+  **Nothing is installed yet**: the two signing keys are the release's, made offline, and until they exist the current behaviour
+  stays exactly as it is, and the build says so.
 - **PipeWire and WirePlumber, beside PulseAudio** (Part 9, begun): the camera and the microphone's capture need
   PipeWire under WebKitGTK 2.52, so it now starts with the session beside PulseAudio, which keeps the sound cards
   (WirePlumber's ALSA monitor is off). No `pipewire-pulse`; nothing listens.

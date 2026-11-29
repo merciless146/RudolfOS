@@ -1,39 +1,57 @@
 #!/bin/sh
-# 1.6.3 (docs/plan-1.6.3.md Part 7, step 2): the desktop's Chromium's extension policy -- Ruffle for Oracle and the web frames
-# extension installed by Chromium itself from the update address rudolfd serves http://127.0.0.1:8731/ext/update.xml
-# (Part 7, step 1), and every other extension refused by the same file.
-# The policy is written by the build (iso/systools/mkcrx.py update), beside the CRX files it names, so the ids in it are the
-# signing keys' and its address is update.xml's; this puts it where Chromium reads it, or takes it away.
+# 1.6.3 (docs/plan-1.6.3.md Part 7, step 2): Chromium's own extension policy -- Ruffle for Oracle and the web frames extension
+# installed by Chromium itself from the update address rudolfd serves http://127.0.0.1:8731/ext/update.xml (Part 7, step 1),
+# and every other extension refused by Chromium itself. Two folders, because the desktop page is not the only window:
+#   /etc/chromium/policies/managed  what every Chromium on the computer reads: Ruffle only, every other extension refused.
+#                                   The shell (which gives Oracle real tabs), Oracle's own window, the Tor windows of both
+#                                   desktops and a Chromium started from a terminal get exactly that, and never the web frames
+#                                   extension -- it removes sites' frame protections and has been kept off the shell since 1.5.x.
+#   /run/rudolf/extdesk             the desktop page's own Chromium, and no other: that same folder with the web frames
+#                                   extension added. The session mounts it over the machine's in a mount namespace of that one
+#                                   start's own (iso/sys/root/usr/lib/rudolf/extns), so no other window can see it.
+# Both files are written by the build (iso/systools/mkcrx.py update), beside the CRX files they name, so the ids in them are the
+# signing keys' and their address is update.xml's; this puts them where Chromium reads them, or takes them away.
 # **Nothing can be installed until the owner's two signing keys are made** (CRX_KEY_RUFFLE, CRX_KEY_FRAMES: offline, one an
 # extension, in the "release" environment's secret). Without them the build packs no CRX and writes no policy, this removes any
 # older copy and says so, and the desktop keeps loading its two unpacked copies with --load-extension, exactly as before 1.6.3.
 # No key is read here: a key's only trace in the image is the extension id in the policy it wrote.
-#   extpolicy desktop|shell   desktop: both extensions (the desktop page's Chromium); shell: Ruffle only (with the shell,
-#                             which gives Oracle real tabs, the web frames extension is left out, as it has been since 1.5.x)
-#   EXTPOL_SRC, EXTPOL_DIR    the folders the check uses instead (iso/qt/host/extpol63_t.sh)
-# Exit 0: the policy is in place -- the caller must then pass no --load-extension at all, because a policy that blocks
-# extensions refuses every one of them and stops Chromium's start (Part 7's measurement, oraextpol63_t.sh). 1: there is none
-# (or it could not be written). 2: a bad argument.
+#   EXTPOL_SRC, EXTPOL_DIR, EXTPOL_DESK   the folders the check uses instead (iso/qt/host/extpol63_t.sh)
+# Exit 0: both folders are in place -- the caller must then pass no --load-extension at all, because a policy that blocks
+# extensions refuses every one of them and stops Chromium's start (Part 7's measurement, oraextpol63_t.sh). 1: there is no
+# policy (or the machine's could not be written; nothing installed then). 2: an argument, which it does not take. 3: the
+# machine's policy is in place but the desktop page's folder could not be made -- the caller still passes no --load-extension,
+# and the desktop page reads the machine's (Ruffle only).
 SRC=${EXTPOL_SRC:-/usr/lib/rudolf/ext}
 MAD=${EXTPOL_DIR:-/etc/chromium/policies/managed}
+DESK=${EXTPOL_DESK:-/run/rudolf/extdesk}
 OUT=$MAD/rudolf-ext.json
-case ${1:-desktop} in
-	desktop) F=$SRC/policy.json ;;
-	shell) F=$SRC/policy-shell.json ;;
-	*) echo "extpolicy: ? ${1:-}" >&2; exit 2 ;;
-esac
 say() { echo "extensions: $1"; }
-if [ -s "$F" ] && grep -q '"force_installed"' "$F"; then
-	N=$(grep -c '"force_installed"' "$F")
-	if ! mkdir -p "$MAD" 2>/dev/null; then say "$MAD cannot be made"; exit 1; fi
-	if cmp -s "$F" "$OUT"; then say "$N forced from the update address, every other extension refused (unchanged)"; exit 0; fi
-	if cp "$F" "$OUT.new" 2>/dev/null && chmod 644 "$OUT.new" && mv "$OUT.new" "$OUT"; then
-		say "$N forced from the update address, every other extension refused"; exit 0
+[ $# = 0 ] || { echo "extpolicy: takes no argument (${1:-})" >&2; exit 2; }
+for f in policy-ruffle.json policy.json; do
+	if [ ! -s "$SRC/$f" ] || ! grep -q '"force_installed"' "$SRC/$f"; then
+		rm -f "$OUT" "$OUT.new"; rm -rf "$DESK"
+		say "no CRX and no policy: CRX_KEY_RUFFLE and CRX_KEY_FRAMES are not made yet, so nothing can be installed; the desktop keeps loading its own two copies with --load-extension"
+		exit 1
 	fi
+done
+N=$(grep -c '"force_installed"' "$SRC/policy-ruffle.json")
+M=$(grep -c '"force_installed"' "$SRC/policy.json")
+if ! mkdir -p "$MAD" 2>/dev/null; then say "$MAD cannot be made"; exit 1; fi
+R=written
+if cmp -s "$SRC/policy-ruffle.json" "$OUT"; then R=unchanged
+elif ! { cp "$SRC/policy-ruffle.json" "$OUT.new" 2>/dev/null && chmod 644 "$OUT.new" && mv "$OUT.new" "$OUT"; }; then
 	rm -f "$OUT.new"
 	say "$OUT cannot be written; the desktop keeps loading its own copies"
 	exit 1
 fi
-rm -f "$OUT" "$OUT.new"
-say "no CRX and no policy: CRX_KEY_RUFFLE and CRX_KEY_FRAMES are not made yet, so nothing can be installed; the desktop keeps loading its own two copies with --load-extension"
-exit 1
+# the desktop page's folder: the machine's own (rudolf.json's downloads, the shell, anything else) with the frames extension
+# put back in -- made again at every start, so it cannot drift from what the machine's folder says
+if mkdir -p "$DESK" 2>/dev/null && cp -a "$MAD/." "$DESK/" 2>/dev/null &&
+   cp "$SRC/policy.json" "$DESK/rudolf-ext.json.new" 2>/dev/null && chmod 644 "$DESK/rudolf-ext.json.new" &&
+   mv "$DESK/rudolf-ext.json.new" "$DESK/rudolf-ext.json" && chmod -R a+rX "$DESK" 2>/dev/null; then
+	say "$N forced for every window from the update address, every other extension refused ($R); the desktop page's own folder, $DESK, carries the web frames extension too ($M forced)"
+	exit 0
+fi
+rm -f "$DESK/rudolf-ext.json.new"
+say "$N forced for every window, every other extension refused ($R), but $DESK cannot be made: the desktop page reads the machine's policy, without the web frames extension"
+exit 3

@@ -1714,9 +1714,12 @@ static void api_web(struct req *r, const char *what)
 			/* 1.5.7: FedCm off: "Sign in with Google" (claude.ai and others) went through Chromium's FedCM and stopped on a
 			   blank accounts.google.com/gsi/transform window on the Vivobook; without it Google's sign-in uses its usual
 			   pop-up window, as in Firefox, where it worked */
-			/* Ruffle plays Flash here too; the web frames extension is not loaded, so sites keep their protections */
-			"--load-extension=" RUN "/ruffle-ext %s %s%s \"%s\"' "
-			"</dev/null >>" RUN "/web.log 2>&1 &", web_fedcm() ? "" : ",FedCm", gl ? gl : "", px && *px ? "--proxy-server=" : "", px && *px ? px : "", u);
+			/* Ruffle plays Flash here too; the web frames extension is not loaded, so sites keep their protections.
+			   1.6.3 (plan Part 7, step 2): with the machine's extension policy in place (the session marks it in
+			   /run/rudolf/extpol) Ruffle comes from Chromium's own policy and every other extension is refused, so this window
+			   passes no --load-extension at all: a policy that blocks extensions stops the start of a Chromium given one. */
+			"%s %s %s%s \"%s\"' "
+			"</dev/null >>" RUN "/web.log 2>&1 &", access(RUN "/extpol", F_OK) ? "" : "--load-extension=" RUN "/ruffle-ext", web_fedcm() ? "" : ",FedCm", gl ? gl : "", px && *px ? "--proxy-server=" : "", px && *px ? px : "", u);
 		free(gl); free(px);
 		write_str(RUN "/wm", "web"); run(cmd);
 		reply_ok(r->fd, "opened"); return;
