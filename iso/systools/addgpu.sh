@@ -54,11 +54,16 @@ add_json() {   # $1: the JSON file; $2: the folder it goes in (under ROOT); $3: 
 	TOTAL=$((TOTAL + b)); echo "addgpu: $3: $(basename "$lib"), $((b / 1024)) KB"
 }
 ARCH=${MA%%-*}
+# a driver's JSON file by its name (Mesa names them NAME_icd.ARCH.json or, since 25, NAME_icd.json; the package's own list says)
+ICDS=$(dpkg -L mesa-vulkan-drivers 2>/dev/null | grep '/icd\.d/.*\.json$' || true)
+icd() { echo "$ICDS" | grep -E "/$1_icd(\.$ARCH)?\.json$" | head -1; }
 # (RADV and ANV must be there; HASVK and lavapipe are said to be missing when this Mesa no longer builds them)
 for d in radeon:RADV,AMD:1 intel:ANV,Intel:1 intel_hasvk:HASVK,older-Intel:0 lvp:lavapipe,the-processor:0; do
 	n=${d%%:*}; w=${d#*:}; must=${w##*:}; w=${w%:*}
-	[ $must = 1 ] || [ -f "/usr/share/vulkan/icd.d/${n}_icd.$ARCH.json" ] || { echo "addgpu: Vulkan ($(echo "$w" | tr ',-' '  ')): not in this Mesa, left out"; continue; }
-	add_json "/usr/share/vulkan/icd.d/${n}_icd.$ARCH.json" /usr/share/vulkan/icd.d "Vulkan ($(echo "$w" | tr ',-' '  '))"
+	j=$(icd "$n")
+	[ -n "$j" ] || [ $must = 0 ] || { echo "addgpu: no ${n}_icd JSON in mesa-vulkan-drivers, whose Vulkan files are: $(echo "$ICDS" | tr '\n' ' ')"; exit 1; }
+	[ -n "$j" ] || { echo "addgpu: Vulkan ($(echo "$w" | tr ',-' '  ')): not in this Mesa, left out"; continue; }
+	add_json "$j" /usr/share/vulkan/icd.d "Vulkan ($(echo "$w" | tr ',-' '  '))"
 done
 for j in /usr/share/vulkan/implicit_layer.d/VkLayer_MESA_device_select*.json; do
 	[ -f "$j" ] && add_json "$j" /usr/share/vulkan/implicit_layer.d "Vulkan's choice of card (Mesa's device select layer)"

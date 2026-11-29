@@ -17,13 +17,13 @@ before=$(find $R -type f | sort)
 O=$(sh $ISO/systools/addgpu.sh $R 2>&1); RC=$?
 echo "$O" | sed 's/^/    /'
 ok "1. addgpu.sh packs the drivers, within its budget" "$([ $RC = 0 ] && echo "$O" | grep -q 'KB added .* of a 48 MB budget' && echo 1)" "$O"
-ok "2. AMD's (RADV) and Intel's (ANV) Vulkan drivers, each named by its full path where Rudolf OS keeps it" "$(for n in radeon intel; do j=$R/usr/share/vulkan/icd.d/${n}_icd.${MA%%-*}.json; p=$(sed -n 's/.*"library_path": *"\([^"]*\)".*/\1/p' $j 2>/dev/null); [ -n "$p" ] && [ "${p#/}" != "$p" ] && [ -f "$R$p" ] || exit; done; echo 1)" "$(ls -l $R/usr/share/vulkan/icd.d/ 2>&1)"
+ok "2. AMD's (RADV) and Intel's (ANV) Vulkan drivers, each named by its full path where Rudolf OS keeps it" "$(for n in radeon intel; do j=$(ls $R/usr/share/vulkan/icd.d/${n}_icd.json $R/usr/share/vulkan/icd.d/${n}_icd.${MA%%-*}.json 2>/dev/null | head -1); p=$(sed -n 's/.*"library_path": *"\([^"]*\)".*/\1/p' $j 2>/dev/null); [ -n "$p" ] && [ "${p#/}" != "$p" ] && [ -f "$R$p" ] || exit; done; echo 1)" "$(ls -l $R/usr/share/vulkan/icd.d/ 2>&1)"
 bad=""; for f in $(find $R$ML -name 'libvulkan_*.so' -o -name 'libVkLayer_*.so' -o -name '*_drv_video.so'); do
 	m=$(LD_LIBRARY_PATH=$R$ML ldd $f 2>&1 | awk '/not found/{print $1} /=>/{print $3}' | while read -r l; do case "$l" in $R/*) ;; /*) [ -e "$R$ML/$(basename $l)" ] || echo "$l";; *) echo "$l";; esac; done)
 	[ -z "$m" ] || bad="$bad $(basename $f):[$m]"; done
 ok "3. every driver finds every library it needs inside the tree" "$([ -z "$bad" ] && echo 1)" "$bad"
-J=$R/usr/share/vulkan/icd.d/lvp_icd.${MA%%-*}.json
-if [ -f $J ] && command -v vulkaninfo >/dev/null; then
+J=$(ls $R/usr/share/vulkan/icd.d/lvp_icd.json $R/usr/share/vulkan/icd.d/lvp_icd.${MA%%-*}.json 2>/dev/null | head -1)
+if [ -n "$J" ] && [ -f "$J" ] && command -v vulkaninfo >/dev/null; then
 	sed "s#\"library_path\": *\"\([^\"]*\)\"#\"library_path\": \"$R\1\"#" $J > $R/lvp-here.json
 	V=$(VK_DRIVER_FILES=$R/lvp-here.json VK_ICD_FILENAMES=$R/lvp-here.json LD_LIBRARY_PATH=$R$ML timeout 60 vulkaninfo --summary 2>&1)
 	ok "4. Vulkan runs from the tree's own copy (lavapipe, the processor's: this runner has no card)" "$(echo "$V" | grep -qi 'llvmpipe' && echo 1)" "$(echo "$V" | tail -20)"
