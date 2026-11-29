@@ -2208,6 +2208,21 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
      opened read-only), workflow `gpt-check.yml`. Found first on branch `gpt-reader-found` (no session that wrote it could be
      reached), reviewed and reworked here: the backup table was not checked, a header's first usable sector was not bounded,
      and its test summed a 256 GB image.
+   - **Step 2, the plan as a dry run (built, 2026-11-29):** `install.sh beside --dry-run DISK` (`beside.sh`; `install.sh beside`
+     goes there before anything of the whole-disk install runs, and without `--dry-run` it refuses: not built). From
+     rudolf-gpt alone (nothing mounted): every partition by kind, left as it is; the largest free area of 16 GB or more;
+     the one EFI system partition, its free room and folders; this Rudolf OS's start-up files measured from its own
+     `efiboot.img` (shim, MokManager, the menu, `rudolf.efi`, `recovery.efi`, the certificate, the menu's files, in the target's
+     clusters, plus the largest file once more, as an update writes each new file beside the old one: about 39 MiB with
+     today's two 13 MB kernels); then what would be written (partition N, RUDOLFDATA, in the free area; the one new entry in
+     both copies of the table; `\EFI\rudolf\`; a firmware entry "Rudolf OS" first) and what never is. Refusals, each in plain
+     words with its own exit code (20-31): not UEFI, MBR, empty, damaged, hybrid MBR, no or two EFI system partitions, no
+     room (BitLocker named), the EFI system partition unreadable or too small, Rudolf OS already there (RUDOLFDATA or
+     `\EFI\rudolf\`), the drive it runs from, a start-up image lacking a file. `iso/qt/host/beside163_t.sh` (19 cases:
+     Windows' layout, a Linux made by sgdisk with Ubuntu's and another systemd-boot's folders, every refusal; checksums and
+     strace show nothing opened for writing and no writing tool started; the start-up image made by `mkimage.py fat` from
+     the real menu files; also passed under busybox's shell and tools), in `gpt-check.yml`. A Windows 100 MB EFI system
+     partition usually has 60-70 MB free, so today's files fit with an update's room; a fuller one is refused.
 4. **Secure Boot stays on for every system,** Rudolf OS through Microsoft-signed shim, as now. Rudolf OS never touches the
    firmware's own keys, so Windows keeps Secure Boot (which some games' anti-cheat requires) and so does any other system.
 

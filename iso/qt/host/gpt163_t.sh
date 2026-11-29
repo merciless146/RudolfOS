@@ -8,7 +8,7 @@
 HERE=$(cd "$(dirname "$0")" && pwd); SRC=$HERE/../../sys/rudolf-gpt.c
 command -v gcc >/dev/null && command -v python3 >/dev/null || { echo "SKIP: needs gcc and python3"; exit 0; }
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; N=0; F=0
-ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1${3:+ - $3}"; F=$((F+1)); fi; }
+ok() { N=$((N+1)); if [ "$2" = 1 ]; then printf "PASS %s\n" "$1"; else printf "FAIL %s%s\n" "$1" "${3:+ - $3}"; F=$((F+1)); fi; }
 . "$HERE/../../systools/hardflags.sh"
 gcc -O2 -Wall -Wextra -Werror $HARD -o "$W/g" "$SRC" 2>"$W/cc" || { cat "$W/cc"; echo "FAIL build"; exit 1; }
 mk() { python3 -I "$HERE/fixtures/mkgpt.py" "$@"; }

@@ -2,6 +2,9 @@
 # Install Rudolf OS onto a whole disk. Everything on that disk is erased.
 # Layout: the Rudolf OS image (boots on BIOS and UEFI) followed by an ext4
 # partition labelled RUDOLFDATA that keeps your files, settings and updates.
+# 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): install.sh beside --dry-run DISK, the plan of an install beside the drive's
+# other systems (beside.sh): it writes nothing, and the whole-disk install below is not reached
+[ "$1" = beside ] && { shift; exec ${RUDOLF_LIB:-/usr/lib/rudolf}/beside.sh "$@"; }
 set -e
 . ${RUDOLF_LIB:-/usr/lib/rudolf}/oscopy.sh
 #   install.sh DISK [IMAGE]   IMAGE (1.2.4): a downloaded rudolf-os-*.iso to install instead of the running
