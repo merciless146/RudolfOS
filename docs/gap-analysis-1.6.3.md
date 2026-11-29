@@ -7,11 +7,12 @@ request each gap would need — the smallest change that moves it, not the whole
 record: `CHANGELOG.md` (what shipped, 1.4.9 to 1.6.3) and the plans (`docs/plan-1.6.0.md` to `docs/plan-2.0.md`).
 
 **How to read a rank.** 1 is a hole that can be used against a person today; 2 to 4 are the things that most often
-make someone keep another operating system on a second machine; 5 and on are capability gaps with a known route.
+make someone keep another operating system on a second machine; 5 and on are capability gaps with a known route. A gap
+that closes keeps its number and says what closed it and what is left of it (gap 1), so the list stays the same list.
 
 | # | Gap | Why it matters | The first pull request it needs |
 |---|---|---|---|
-| 1 | One account can reach another account's files through the desktop's own API | A signed-in account is not separated from the others in `dl/*` and `home/*`; the vault (fscrypt) is the only wall, and Downloads is outside it | The guard in the Archive Manager's PRs (a path may only touch the folder the extraction made) and, after it, the session check on every `acct=` request |
+| 1 | One account can reach another account's files through the desktop's own API | **Closed in 1.6.3** for every request that names an account and for the Archive Manager's own paths. What is left: a folder that account's key has unlocked is readable by any signed-in account, and an administrator has no way in beside it | 1.6.4 Part 1: the folder's own sign-in (the session and the account's password), with the administrator's one-time answer beside it |
 | 2 | No way for anyone but this project to add a driver or a system part | A printer, GPU or device vendor cannot ship support here; it takes a project-built signed extension or a release | Signed system extensions installed from a file (Settings › Update and recovery › System extensions), with the same checks the published ones get |
 | 3 | New hardware waits for a kernel release | 6.18 long-term is steady but lags new chipsets; the fix (7.x) is 2.0's and lives on `kryptonite` | The kernel-track switch: a "next" channel built from `main` with the newer kernel, X11 unchanged, 1.6.x untouched |
 | 4 | Device firmware cannot be seen or updated | Most firmware is a manual, out-of-band job; a mainstream OS lists versions and updates them | `fwupd` read-only: the devices, their firmware versions and what can be updated, in Settings › Devices and the system report; no flashing |
@@ -21,35 +22,44 @@ make someone keep another operating system on a second machine; 5 and on are cap
 | 8 | The big apps are still web pages on the native desktop | File Explorer and the Archive Manager cost about 100 MB a window instead of 15 to 40 MB | 2.0 wave 2: File Explorer as a native program, step 1 (the window, the folders, the drives) |
 | 9 | No Android apps, and Windows only as far as Wine goes | A phone's apps do not run here; a program Wine cannot run is out of reach | Waydroid measured on the Vivobook with Lite, before it is offered (the plan's own gate) |
 
-**Where each lands (the owner, 2026-11-28).** Gaps **1, 2, 4, 6, 7 and 8 are 1.6.4's**, in this order, in
-`docs/plan-1.6.4.md`; so is **1.6.3's Part 2, the fingerprint readers**, whose last piece, the owner's checklist with a real reader, is that plan's Part 7 (no gap of the
+**Where each lands (the owner, 2026-11-28).** Gap **1's remainder** and gaps **2, 4, 6, 7 and 8 are 1.6.4's**, in this order, in
+`docs/plan-1.6.4.md` (gap 1 is its Part 1); so is **1.6.3's Part 2, the fingerprint readers**, whose last piece, the owner's checklist with a real reader, is that plan's Part 7 (no gap of the
 nine). Gaps **3, 5 and 9 are the 2.0 WendigOS project's** (`docs/plan-2.0.md`: the newest kernel and the
 "next" channel; Wayland; Waydroid with the phone build). The two plans' text is what is built; this list is what is
 missing, and it is not changed as parts of it ship.
 
-## 1. Another account's files through the desktop's API
+## 1. Another account's files through the desktop's API (closed in 1.6.3; the folder's own check is 1.6.4's)
 
-The vault is good: each account's files are real files on the disk, encrypted with its own fscrypt key, and unreadable
-while it is signed out. What is not good is what the API trusts:
+The vault is good and unchanged: each account's files are real files on the disk, encrypted with its own fscrypt key,
+and unreadable while it is signed out. What was wrong was what the API trusted, and 1.6.3 closed it in two parts.
 
-- `GET dl/home?acct=`, `GET dl/read?acct=`, `GET dl/zip?acct=` and `POST dl/unzip?acct=` take an account name and only
-  check its shape (`dl_acct_ok`), never that it is the account signed in. Downloads is kept unencrypted at
-  `/home/rudolf/Downloads/.accounts/<id>` and owned by the desktop's user, so one account's page can list, read,
-  extract from and write into another's (and Guest's) store.
-- `GET home/*?acct=` takes an account name too, and only the vault stands in the way: any account whose folder is open
-  is readable, whoever is signed in.
-- The Archive Manager's new path mode (Part 10, item 1) added `dl/read?path=`, `POST dl/file?path=&to=quar|del` and
-  `dl/zip?path=`/`dl/unzip?path=` for "a ZIP anywhere the account may read" — every real path under `/home`, `/tmp`,
-  `/srv` and the mounted drives. `/home` holds each account's Linux home (`/home/<account>`), the downloads store above,
-  and the shared quarantine; so the same requests read, quarantine (take) and delete another account's files, without
-  an administrator's permission.
+**The paths (Part 10, item 1; merged 2026-11-28, #754 and #755).** The Archive Manager's path mode let it touch "a ZIP
+anywhere the account may read" — and `/home` holds every account's Linux home, the Downloads store and the shared
+quarantine. A path may now only touch a file inside the folder the extraction just made beside the ZIP (recorded when
+`dl/unzipped` says where it is), a path with a hidden folder in it is refused, and a ZIP is only taken from the
+signed-in account's own places. The quarantine keeps its one use: a file the antivirus took out of that extraction.
 
-**The first PR:** the path guard, in the same PRs that added the path mode: `dl/read?path=` and `dl/file?path=` may
-only touch a file inside the folder the extraction just made beside the ZIP (recorded when `dl/unzipped` says where it
-is), a path with a hidden folder in it is refused, and a ZIP is only taken from the signed-in account's own places.
-**Then** the session check on `acct=` in `dl/*` and `home/*`: the account signed in, or the guest and shared stores,
-nothing else. **The test:** a host case for each refusal, and a page case that the antivirus still reads, quarantines
-and deletes inside its own extraction.
+**The account rule (Part 10, item 1; #776).** Every request that names an account refuses any account but the one
+signed in, read from `/run/rudolf/home-session` rather than from the name's shape: the archives above and their
+Downloads (`dl/home`, `dl/read`, `dl/zip`, `dl/unzip`), the websites' setting, the desktop's catalogue, icons, widgets
+and wallpaper, `bring/*` (the files brought in for an account) and `install/images` (its downloaded disc images). The
+guest and shared stores keep working, and the sign-in screen, which names no account yet, keeps working.
+
+Three requests stay out of the rule on purpose, because they carry their own secret:
+
+- `/home/*?acct=` is opened only by that account's 256-bit key (`home_unlocked`): the key decides, not the session.
+- `fp` asks for its own password, or an administrator's, in the request itself.
+- `keys?acct=` is what an administrator's password reset reads for another account before removing the keys the old
+  password sealed; refused there, that reset would skip the removal and leave the keys behind.
+
+**What is left is the folder's own sign-in (1.6.4 Part 1).** While an account's folder is unlocked, any signed-in
+account can still read it through `home/*`, and an administrator has no one-time way in beside it. Part 1 puts the
+session and the account's own password in front of every `/home/*` read, with the administrator's one-time answer
+beside it, so the key alone is never the whole answer — the check the vault already asks for itself.
+
+**The tests:** `iso/qt/host/acctiso163_t.sh` (11 cases: every request that names an account, and the three that are
+exempt), `iso/qt/host/crxaddr63_t.sh` and `iso/qt/host/extpol63_t.sh`, with the Archive Manager's own host and page
+cases for the path guard.
 
 ## 2. A way to add a driver or a system part without a new release
 
@@ -109,7 +119,7 @@ writes Rudolf OS there and adds its start-up entry beside Windows', with the che
 
 ## 7. The Archive Manager, items 2 to 8
 
-Item 1 (one path for every archive, on the disk) is the PRs of 2026-11-28. What is left is everything a person notices
+Item 1 (one path for every archive, on the disk) merged on 2026-11-28 (#754, #755). What is left is everything a person notices
 next: no `Extract to…` and no merging (a second extraction makes "Game (2)"), names silently upper-cased and cut at 60
 characters, no per-file extraction or preview from a 200 MB ZIP, no `Install…` for an archive holding a `.RAPP` or a
 `setup.exe`, no TAR.GZ or 7z, no password for an encrypted ZIP, a damaged ZIP answered with one flat sentence after it
