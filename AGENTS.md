@@ -35,6 +35,8 @@ Agents' time costs money, Claude's especially; waiting must not spend it.
   Claude is kept for the security-critical parts (keys and signing, Secure Boot and Recovery, rudolfd's requests and
   confinement, accounts and their files, administrator and two-step prompts), for reviewing other agents' pull requests
   that touch them before the owner merges, and for plans and hard diagnosis.
+  **The hardware checks** that wait on the owner's computers go to one Claude Code session of their own, in a
+  conversation with the owner (the owner, 2026-11-29): its brief is [docs/hardware-session.md](docs/hardware-session.md).
 - Every pull request's base is `main` (or `kryptonite` for WendigOS's held work), never another work branch: merging a
   PR into a work branch puts nothing in `main`.
 
