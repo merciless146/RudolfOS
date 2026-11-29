@@ -1,0 +1,31 @@
+# 1.5.9 (docs/plan-1.5.9.md 12.3c): Oracle on the native desktop, in Rudolf's own Chromium with the shell's real tabs, as on
+# Standard (iso/qt/native/oracle_native_t.sh): the native desktop under Xvfb with a stand-in rudolfd, the page and the shell
+# built with a test key, Oracle opened from its pin through rudolf-launch, a local site in a real tab, a private window, a
+# WebKit window when no Chromium is named, Oracle's keys, the clipboard, the screenshot, a download and its notification, the
+# file dialog without and with Rudolf OS's policy, a new window from a website, files between Oracle's page and a WebKit
+# window, the volume keys' indicator, and words kept on the clipboard after Chromium has gone. Nothing is published.
+name: Oracle on the native desktop
+on:
+  workflow_dispatch:
+  push:
+    paths: ['iso/qt/native/oracle_native_t.sh', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-launch.c', 'iso/sys/rudolf-display.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/shell/**', 'iso/www/index.html', 'iso/sys/root/etc/chromium/policies/**', 'iso/qt/host/fixtures/**', '.github/workflows/oracle-native-check.yml']
+  pull_request:
+    paths: ['iso/qt/native/oracle_native_t.sh', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-launch.c', 'iso/sys/rudolf-display.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/shell/**', '.github/workflows/oracle-native-check.yml']
+permissions: {contents: read}
+jobs:
+  oracle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools, headers and Playwright's Chromium
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xdotool imagemagick xclip iproute2 gcc pkg-config nodejs python3 fonts-dejavu-core \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libxtst-dev libxrandr-dev libxfixes-dev pulseaudio pulseaudio-utils >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && PLAYWRIGHT_BROWSERS_PATH=$PWD/pw npx playwright install chromium >/dev/null
+          echo "PW_CHROME=$(ls -d $PWD/pw/chromium-*/chrome-linux*/chrome | tail -1)" >> $GITHUB_ENV
+          $PW_CHROME --version
+      # (the test needs root: a network and mount namespace of its own; it says SKIP when a tool is missing)
+      - name: Oracle from its pin, on the native desktop
+        run: sudo -E env CHROME=$PW_CHROME sh iso/qt/native/oracle_native_t.sh
