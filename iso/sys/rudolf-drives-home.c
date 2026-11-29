@@ -10,6 +10,8 @@
  *   drives-home vault-unlock          1.5.0's encrypted folder opened (vault_add_key): its key on standard input
  *   drives-home vault-feature         1 or 0: the drive that keeps the files has ext4's encrypt feature (vault_feature)
  *   drives-home vault-prepare         the feature added (vault/setup), what tune2fs says in RUN/vault.err as before
+ *   drives-home web-mount ACCT        1.6.3 (Part 5): the signed-in account's websites mounted in the desktop's browser
+ *                                     (owm_mount, rudolfd-webmount.inc: ACCT must be RUN/home-session's account, its setting on)
  *
  * These are rudolfd's own functions (home_unlock, home_lock, home_bind, dl_store_bind and what they call: the
  * fscrypt key and policy, the Oracle folder of 1.6.0 Part 22, the binds, the downloads' store, the account's Linux
@@ -61,6 +63,7 @@ int main(int argc, char **argv)
 	snprintf(au_map, sizeof au_map, "%s", rr_env("RR_TEST_AUMAP", AU_MAP_DEF)); snprintf(au_homes, sizeof au_homes, "%s", rr_env("RR_TEST_AUHOMES", "/home"));
 	snprintf(au_runuser, sizeof au_runuser, "%s", rr_env("RR_TEST_RUNUSER", "/run/user")); snprintf(au_etc, sizeof au_etc, "%s", rr_env("RR_TEST_ETC", "/etc"));
 	snprintf(au_display, sizeof au_display, "%s", rr_env("RR_TEST_DISPLAY", "/usr/bin/rudolf-display")); au_on = !strcmp(rr_env("RR_TEST_AUON", "1"), "1");
+	snprintf(owm_prof, sizeof owm_prof, "%s", rr_env("RR_TEST_WEBPROF", owm_prof)); owm_uid_v = atoi(rr_env("RR_TEST_WEBUID", "-1"));
 #endif
 	/* the answer on its own descriptor; standard output for what the programs started print: standard error */
 	{ int d = fcntl(1, F_DUPFD_CLOEXEC, 3); if (d < 0 || dup2(2, 1) < 0) return answer(500, "the helper could not start"); res_fd = d; }
@@ -97,6 +100,10 @@ int main(int argc, char **argv)
 		snprintf(c, sizeof c, "tune2fs -O encrypt '%s' >" RUN "/vault.err 2>&1", dev);
 		return run(c) ? answer(500, "") : 0;
 	}
-	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | vault-unlock | vault-feature | vault-prepare\n");
+	if (!strcmp(op, "web-mount") && argc == 3) {   /* (1.6.3 Part 5) */
+		char why[300] = ""; int st = owm_mount_rec(argv[2], why, sizeof why);
+		return answer(st, st ? why : "");
+	}
+	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | vault-unlock | vault-feature | vault-prepare | web-mount ACCT\n");
 	return answer(400, "unknown action");
 }
