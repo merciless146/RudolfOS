@@ -501,7 +501,18 @@ html.oavk #vkb{display:block!important;visibility:visible!important;position:fix
    if(oaExt(ONEAPP.k)){const ms=Math.round(performance.now());if(ms>3000)console.warn('oa: '+ONEAPP.k+' asked of rudolfd '+ms+' ms after its page began');   /* (2026-11-17: the native log says how long the unseen page took on this computer before the program was asked for) */
     Promise.resolve(r).catch(e=>console.warn(e)).then(()=>{if(OA_XGO)OA_XGO.go()}).then(()=>setTimeout(()=>{if(!OA.main&&!OA.done)oaDone()},2500));return}}}catch(e){console.warn(e)}
  /* an app that opens no window (or not yet: a large app loads its files first) */
- setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed(app.name+' did not open a window.');oaPost({op:'close'})}},15000)}
+ oaNoWin(app.name)}
+/* (1.6.3, fault N34, the owner's Vivobook: Check this computer's window went by itself during its Network step) a page whose action is a
+   dialog of the page's own (#app=do-hwcheck: hwcheck30.js's .natdlg; Settings › Apps' do-debpasswd) makes no window, so 15 s after it
+   opened it was taken for an app that did not open one and closed, the check half done; Standard has no such deadline. Its dialog open,
+   the page stays until it is gone (two looks a second apart: one dialog can follow another), then closes as an app's window does */
+const OA_DLG='body>.rmodal,body>.natdlg';
+function oaNoWin(name){setTimeout(()=>{if(OA.main||OA.done)return;
+  if(!document.querySelector(OA_DLG)){oaClosed(name+' did not open a window.');oaPost({op:'close',why:'no window 15 s after it opened'});return}
+  oaLog(name+': no window, its dialog open: kept until the dialog closes');let gone=0;
+  const chk=()=>{if(OA.main||OA.done)return;if(document.querySelector(OA_DLG))gone=0;else if(++gone>=2)return oaDone('its dialog closed');setTimeout(chk,1000)};setTimeout(chk,1000)},15000)}
+/* (N34) a line in native-desktop.log, from the native shell (WebKit's console lines go to its stdout, which a file keeps in a buffer) */
+function oaLog(t){try{if(oaNative())oaPost({op:'log',t:String(t).slice(0,240)});else console.warn('oa: '+t)}catch(e){}}
 /* (the start-up page's part: #app=do-start, or the hidden page's with &start=1) */
 function oaStartRun(){try{whatsNew=()=>oaPost({op:'open',app:'help',page:'new'});
    /* (the release seen is kept: devices26.js sets S.seenRel, but persistS writes the saved settings, SC, which it left out, so every
@@ -662,11 +673,11 @@ function oaMain(W){OA.main=W;OA.want=0;
  const mo=new MutationObserver(()=>{if(!W.el.isConnected){mo.disconnect();oaDone()}});mo.observe(document.body,{childList:true,subtree:true});
  setTimeout(()=>{try{W.focus()}catch(e){}},0)}
 /* the app has closed: its files and settings are written, then the page closes */
-async function oaDone(){if(OA.done)return;OA.done=1;
+async function oaDone(why){if(OA.done)return;OA.done=1;
  try{fsFlush()}catch(e){}
  try{if(typeof HD!='undefined'&&HD.chain)await Promise.race([HD.chain,new Promise(r=>setTimeout(r,8000))])}catch(e){}
  try{if(window.__rudolfLsFlush)await window.__rudolfLsFlush()}catch(e){}
- oaPost({op:'close'});
+ oaPost({op:'close',why:typeof why=='string'&&why?why:'its window closed'});
  try{window.close()}catch(e){}
  setTimeout(()=>oaClosed(''),300)}
 function oaClosed(why){if(document.getElementById('oaclosed'))return;const d=document.createElement('div');d.id='oaclosed';d.setAttribute('role','status');

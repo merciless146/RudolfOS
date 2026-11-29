@@ -591,7 +591,14 @@ static void drop_in(const char *file, const char *k)
 static guint VALLOC_T;
 static gboolean view_alloc_late(gpointer d) { (void)d; VALLOC_T = 0; state_write(); return G_SOURCE_REMOVE; }
 static void on_view_alloc(GtkWidget *w, GdkRectangle *r, gpointer d) { (void)w; (void)r; (void)d; if (!VALLOC_T) VALLOC_T = g_timeout_add(200, view_alloc_late, NULL); }
-static void on_view_close(WebKitWebView *v, gpointer d) { (void)v; appwin_close_now(d); }
+/* (1.6.3, fault N34: Check this computer's window went with no line in the log) a page's window closed, and why, in native-desktop.log;
+   a page's own line (op "log"), printable characters only. On stderr: WebKit's console lines go to stdout, kept in a buffer when it is a file */
+static void page_say(AppWin *a, const char *what, const char *t)
+{
+	char c[256]; size_t i = 0; for (; t && t[i] && i < sizeof c - 1; i++) c[i] = (unsigned char)t[i] < 0x20 || t[i] == 0x7f ? ' ' : t[i]; c[i] = 0;
+	fprintf(stderr, "rudolf-native: %s's page (window %d) %s: %s\n", a->k, a->id, what, c[0] ? c : "no reason given");
+}
+static void on_view_close(WebKitWebView *v, gpointer d) { (void)v; if (g_list_find(WINS, d)) page_say(d, "closed its window", "window.close()"); appwin_close_now(d); }
 /* (a message's fields, from WebKit's message handler (JSCValue) or Oracle's Chromium (JV, 12.3c): the same ops) */
 typedef void (*FGet)(void *v, const char *k, char *o, size_t n);
 static void fget_js(void *v, const char *k, char *o, size_t n);
@@ -625,7 +632,8 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 	char op[16] = "", x[256] = "", f[1024] = ""; jsstr(v, "op", op, sizeof op);
 	/* (a program's page, opened unseen (app_open_ex: reveal), that makes a window of the page's after all, or one of its dialogs: shown now) */
 	if (a->hidden && a->reveal && (!strcmp(op, "size") || !strcmp(op, "modal"))) { a->hidden = 0; a->reveal = 0; appwin_show(a); }
-	if (!strcmp(op, "close")) appwin_close_now(a);
+	if (!strcmp(op, "close")) { jsstr(v, "why", x, sizeof x); page_say(a, "closed its window", x); appwin_close_now(a); }
+	else if (!strcmp(op, "log")) { jsstr(v, "t", x, sizeof x); page_say(a, "says", x); }
 	else if (!strcmp(op, "done")) page_done(v);
 	else if (!strcmp(op, "title")) { jsstr(v, "icon", x, sizeof x); if (x[0]) snprintf(a->icon, sizeof a->icon, "%s", x);
 		/* (test finding N14) the window's own picture when it is not its app's (the page's icSvg of W.icon): its title bar and taskbar button */
