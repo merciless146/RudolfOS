@@ -57,11 +57,13 @@ computer's drive is changed yet.
 
 4. INSTALL
 ----------
-Settings > Update and recovery > Install here...
-Choose the computer's drive (more than 4 GB; or another stick), check its
-name and size, and confirm. THE WHOLE DRIVE IS ERASED. Rudolf OS is copied
-onto it and checked, with a data partition (RUDOLFDATA) for your files,
-settings and apps.
+After you make your account, Rudolf OS asks what to do: press "Install on
+this computer...". (Or later: Settings > Update and recovery > Install
+here....) The computer's own disks are listed first; the stick you started
+from is marked "Started from this drive". Choose the computer's drive (more
+than 4 GB; or another stick), check its name and size, and confirm. THE
+WHOLE DRIVE IS ERASED. Rudolf OS is copied onto it and checked, with a data
+partition (RUDOLFDATA) for your files, settings and apps.
 
 When it says it is done: shut down, take the stick out, and switch the
 computer on. It starts Rudolf OS from its own drive. If it does not, open

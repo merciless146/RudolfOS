@@ -433,6 +433,14 @@ static void on_bootonly(GtkButton *b, gpointer d) { (void)b; Disk *k = d; IDISK 
 static void fr_go(int i, void *d) { (void)d; if (i != 1) return; char m[300]; int c = post("/api/factory-reset", NULL, m, sizeof m); set_notify(c == 200 ? "Factory reset scheduled" : "Factory reset failed", m, c != 200); }
 static void fr_elev(int ok, void *d) { (void)d; if (ok != 1) return; const char *B[2] = { "Cancel", "Erase at restart" }; dlg("Factory reset", "All accounts, files, settings and updates on this computer will be erased at the next start.", B, 2, fr_go, NULL); }
 static void on_factory(GtkButton *b, gpointer d) { (void)b; (void)d; rui_elevate(SW, "Erase all saved data on this computer (factory reset)", fr_elev, NULL); set_note("ask factory reset"); }
+/* settings25.js's instStartDisk: the whole drive a live Rudolf OS started from, by info's mediaDev ("/dev/sdb1" -> "sdb") */
+static void inst_start_disk(char *o, size_t n)
+{
+	*o = 0; if (!rui_jbool(INFO, "live")) return; const char *m = set_jstr(INFO, "mediaDev", ""); if (!strncmp(m, "/dev/", 5)) m += 5;
+	snprintf(o, n, "%s", m); size_t l = strlen(o);
+	if ((!strncmp(o, "nvme", 4) || !strncmp(o, "mmcblk", 6)) && g_regex_match_simple("^(nvme\\d+n\\d+|mmcblk\\d+)p\\d+$", o, 0, 0)) { char *p = strrchr(o, 'p'); if (p) *p = 0; }
+	else if (g_regex_match_simple("^(sd|vd)[a-z]+\\d+$", o, 0, 0)) { while (l && g_ascii_isdigit(o[l - 1])) o[--l] = 0; }
+}
 static void sec_install(void)
 {
 	/* (the line about how this system started: its status, read from info) */
@@ -442,8 +450,10 @@ static void sec_install(void)
 	p_msg_m(INFO ? ui : "Loading…", 0, 10, 0); g_free(ui); g_free(bt);
 	p_h4("Install Rudolf OS on this computer");
 	p_msg_m("\x03" "Copies Rudolf OS to an internal disk and adds a RUDOLFDATA partition for your files. <b>Everything on the chosen disk is erased.</b>", 0, 10, 13);
-	RuiJ *dl = rui_jprop(DISKS, "disks"); int any = 0;
-	for (int i = 0; i < rui_jlen(dl); i++) { RuiJ *k = rui_jat(dl, i); if (rui_jnum(k, "bytes", 0) <= 4e9) continue; any = 1; RuiJ *pa = rui_jprop(k, "partitions"); int own = 0, keep = 0, mounted = 0;
+	RuiJ *dl = rui_jprop(DISKS, "disks"); int any = 0, first = 1; char sd[64]; inst_start_disk(sd, sizeof sd);
+	/* the computer's own disks first, then the removable ones (settings25.js's sort) */
+	for (int pass = 0; pass < 2; pass++)
+	for (int i = 0; i < rui_jlen(dl); i++) { RuiJ *k = rui_jat(dl, i); if (rui_jnum(k, "bytes", 0) <= 4e9 || (rui_jbool(k, "removable") ? 1 : 0) != pass) continue; any = 1; RuiJ *pa = rui_jprop(k, "partitions"); int own = 0, keep = 0, mounted = 0;
 		for (int p = 0; p < rui_jlen(pa); p++) { RuiJ *x = rui_jat(pa, p); const char *fs = set_jstr(x, "fs", ""), *lb = set_jstr(x, "label", ""), *mt = set_jstr(x, "mount", ""); if (!strcmp(fs, "iso9660") || (!strcmp(lb, "RUDOLFDATA") && rui_jprop(INFO, "live") && !rui_jbool(INFO, "live"))) own = 1;
 			if (!strcmp(lb, "RUDOLFDATA")) keep = 1; if (!strcmp(mt, "/live/media") || !strcmp(mt, "/persist")) mounted = 1; }
 		keep = keep && !mounted;
@@ -451,7 +461,9 @@ static void sec_install(void)
 		snprintf(d->label, sizeof d->label, "%s %s — %s — %s — %d partition(s)%s", rui_jbool(k, "removable") ? "🔌" : "💽", d->name, *d->model ? d->model : "disk", bb, rui_jlen(pa), own ? " (Rudolf OS)" : ""); g_free(bb);
 		d->span = gtk_drawing_area_new(); g_signal_connect(d->span, "draw", G_CALLBACK(disk_draw), d); g_object_set_data_full(G_OBJECT(d->span), "disk", d, g_free); p_put(d->span);
 		if (keep) { d->b1 = rui_button("Replace the boot files only…", 0); g_signal_connect(d->b1, "clicked", G_CALLBACK(on_bootonly), d); p_put(d->b1); }
-		d->b2 = rui_button("Install here…", 0); g_signal_connect(d->b2, "clicked", G_CALLBACK(on_install), d); p_put(d->b2); if (!any || i == 0) p_label_named("install0", d->b2);
+		int start = *sd && !strcmp(d->name, sd);
+		d->b2 = rui_button(start ? "Started from this drive" : "Install here…", 0); g_signal_connect(d->b2, "clicked", G_CALLBACK(on_install), d); p_put(d->b2); if (first) p_label_named("install0", d->b2); first = 0;
+		if (start) { gtk_widget_set_sensitive(d->b2, FALSE); gtk_widget_set_tooltip_text(d->b2, "Rudolf OS is running from this drive, so it cannot be installed onto it: choose the computer's own disk."); }
 		p_custom(disk_lay, d, 0, 0); }
 	if (!any) p_msg_m(DISKS ? "No suitable internal disk (at least 4 GB) was found." : "", 0, 0, 0);
 	JLI = NULL; if (ILOG && ILOG->len) { JLI = p_msg_m(ILOG->str, 0, 0, 0); }
