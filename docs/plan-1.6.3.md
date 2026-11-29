@@ -1945,3 +1945,27 @@ asserted in its place.
 - Part 8: alongside the others; each item its own PR.
 - Part 10: any time after 1.6.2 is stable, when the owner wants it; item 1 first, then 5 (install from an archive) if that is the
   one that matters most; each item its own PR.
+
+## Not in 1.6.3 (written for the beta, 2026-11-29)
+What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
+"Before a beta", item 5). Each is still on its part's branch or waiting on the owner. None of them makes the beta wrong.
+- **Part 0:** the release key's switch is not made. The beta is signed by the old key, and both keys are trusted. The
+  switch's day is the owner's, then item 3e and item 4 (two-step sign-in with a hardware key on GitHub).
+- **Part 1:** the native Office apps are being built (WordPro, SpreadsheetPro, PresentPro, each partway through its steps).
+  None is in `NATIVE_APPS[]`, so Native still opens the page's own versions, as Chromium and Lite do.
+- **Part 2:** fingerprint readers moved to 1.6.4 (Part 7 there); its code is in, and only the owner's check with a real
+  reader is left.
+- **Part 5:** Oracle's encrypted websites in the page. Only the first proof is done (where an account's websites are);
+  the mount and the password store are not built.
+- **Part 6:** installing beside Windows moved to 1.6.4 (Part 4 there).
+- **Part 7, step 2:** the extensions' policy is in, but `CRX_KEY_RUFFLE` and `CRX_KEY_FRAMES` are not made yet. Without
+  them the build packs no CRX, no policy is put in place, and the desktop loads its own two copies with
+  `--load-extension` as before. The announcement says so.
+- **Part 9:** PipeWire beside PulseAudio is in. The camera and microphone on Native (checklist V1 to V3) are not checked on
+  the Vivobook yet: this beta is the first build to carry them.
+- **Part 10:** item 1's ZIP that was never on the disk still opens in the page's own way (it needs a new narrow rudolfd
+  request); items 2 to 8 moved to 1.6.4.
+- **Security, low and known:** the disc images' list (`install/images`) still lists an account's `*.iso` names through a
+  path. The security keys' list shows another account's key names, on purpose, because an administrator's reset reads
+  it. Accounts without a disk folder, and the live system's accounts, have no session for the account check yet (1.6.4,
+  Part 1).
