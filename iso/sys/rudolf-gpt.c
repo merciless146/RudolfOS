@@ -12,6 +12,8 @@
  *   disk SECTORS SECTOR_SIZE gpt|mbr|none
  *   part N FIRST LAST KIND NAME   KIND: esp msr windows bitlocker winrecovery rudolfdata linux swap fat ntfs data other
  *   free FIRST LAST MIB           each unallocated area of MIN_MIB or more, from its first whole MiB, whole MiB only
+ *   table HDR_CRC ENTRIES_CRC     (list) the primary header's CRC32 and the partition entries', in hex: the table as read,
+ *                                 which rudolf-gptadd --expect compares before it writes (Part 12 item 3, the writing step)
  *   note hybrid-mbr               the MBR names partitions of its own beside the GPT's (Boot Camp, an old tool's)
  *   fat FAT12|FAT16|FAT32 CLUSTER_BYTES CLUSTERS FREE_CLUSTERS
  *   efi NAME                      a folder in \EFI\ (esp), by its long name
@@ -106,7 +108,7 @@ static void name_txt(const unsigned char *u, int units, char *o, int spaces)   /
 }
 
 struct pt { uint64_t a, b; uint32_t n; char kind[16]; };
-static struct pt parts[1024]; static int nparts; static uint64_t g_fu, g_lu;
+static struct pt parts[1024]; static int nparts; static uint64_t g_fu, g_lu; static uint32_t g_hc, g_pc;
 static int cmp(const void *x, const void *y) { const struct pt *p = x, *q = y; return p->a < q->a ? -1 : p->a > q->a; }
 
 /* one GPT header at LBA: read, its CRC checked. 0: good */
@@ -152,7 +154,7 @@ static int gpt_read(int print)
 	    le32(b + 80) != np || le32(b + 84) != es || le32(b + 88) != pc) { bad("the backup GPT does not match the primary one"); return -1; }
 	if (pe2 <= lu || pe2 + tsec > alt) { bad("the backup partition entries lie inside the drive's usable space"); return -1; }
 	if (rd(pe2 * ss, t2, tn) || crc32(t2, tn) != pc) { bad("the backup partition entries' checksum does not match"); return -1; }
-	nparts = 0; g_fu = fu; g_lu = lu;
+	nparts = 0; g_fu = fu; g_lu = lu; g_hc = le32(h + 16); g_pc = pc;
 	char lines[1024][128]; int nl = 0;
 	for (uint32_t i = 0; i < np; i++) {
 		const unsigned char *e = t + (size_t)i * es; static const unsigned char z[16];
@@ -173,6 +175,7 @@ static int gpt_read(int print)
 static int cmd_list(uint64_t min_mib)
 {
 	int r = gpt_read(1); if (r) return r < 0;
+	printf("table %08x %08x\n", g_hc, g_pc);   /* the primary header's and the entries' CRC32: what rudolf-gptadd --expect checks */
 	struct pt s[1024]; memcpy(s, parts, sizeof(struct pt) * nparts); qsort(s, nparts, sizeof s[0], cmp);
 	/* the unallocated areas, each from its first whole MiB to the last whole MiB before the next partition */
 	uint64_t al = 1048576 / ss, at = g_fu;

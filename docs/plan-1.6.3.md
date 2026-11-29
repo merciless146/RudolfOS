@@ -2318,6 +2318,50 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
        promise of this item is checkable byte for byte, and nothing of the stick's or the whole-disk install's start-up
        changes. C is the fallback if the owner wants a single new partition, at the price of maintaining a patched
        systemd-boot. **The owner decides** (B, C, or another) before the writing step is built.
+     - **The owner's choice (2026-11-29 14:3x CST): option B**, a start-up partition of Rudolf OS's own (asked as "B: a
+       small 256 MB start-up partition of Rudolf OS's own ... so nothing in the other system's EFI partition is ever
+       written", answered "B: own partition").
+   - **Step 4, begun (2026-11-29, session): the table writer, and the dry run planning option B.**
+     - **`rudolf-gptadd`** (iso/sys/rudolf-gptadd.c), a program of its own, so the reader keeps its promise that nothing in
+       it writes: `rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:esp|linux:NAME [--add ...] [--dry-run]`.
+       - It writes only if the table is exactly the plan's: the two checksums the dry run printed, which `rudolf-gpt list`
+         now prints as its `table` line.
+       - It checks the table whole, as the reader does, and the backup's entries byte for byte against the primary's.
+       - It adds one or two partitions, each on whole MiB, inside the usable area, over nothing, into the lowest empty
+         entries, each with a new version 4 GUID. It changes only those entries, both headers' entries checksum and the
+         headers' own checksums. It writes the backup copy first and flushes it, then the primary, then reads both back
+         and compares every byte with what was meant.
+       - A block device is opened O_EXCL, so a drive with a partition in use is refused by the kernel itself.
+       - **Not in the image yet:** no part of Rudolf OS calls it until the install step does, so it is built and checked by
+         `gpt-check.yml` only (hardened: PIE, RELRO, stack protector, FORTIFY, CET).
+     - **`iso/qt/host/gptadd163_t.sh`, 20 cases:**
+       - Windows' layout gets its two partitions, and only the four sectors holding the headers and the new entries change.
+       - libblkid (`partx`) and `rudolf-gpt` read the new table, and `sgdisk -v` verifies it on CI.
+       - Every refusal leaves the drive byte for byte as it was: a table other than the plan's, each kind of damage, an MBR,
+         a hybrid MBR, a partition over Windows' by one MiB, off whole MiB, outside the usable area, the two over each
+         other, no empty entry of 128, a kind or name it does not take, a third partition.
+       - `--dry-run` opens the drive read-only (strace).
+       - 4096-byte sectors, on a loop device (root).
+       - A table made by sgdisk (another Linux's), on CI.
+     - **The dry run plans B** (`beside.sh`):
+       - **What it plans:** RUDOLFBOOT (256 MiB, an EFI system partition, this Rudolf OS's start-up image whole, as on the
+         stick) at the free area's start, and RUDOLFDATA in the rest. The firmware entry "Rudolf OS" is for
+         `\EFI\BOOT\BOOTX64.EFI` on RUDOLFBOOT.
+       - **The other system's EFI system partition** is only read, for its folders and for a `\EFI\rudolf\` already
+         there. Its room no longer matters, so Windows' nearly full 100 MB one is no longer refused.
+       - **New refusal:** a start-up image larger than RUDOLFBOOT.
+       - **Its last line before the verdict** is the table it read (`table HDR:ENTRIES`), which the writing step will
+         pass to `--expect`.
+       - **Tests:** `beside163_t.sh` follows (cases 1-4 and 12 rewritten; it runs on CI, which has sgdisk, mkfs.vfat and
+         mtools); `gpt163_t.sh` 12/12 here, with the reader's new line counted.
+     - **Left of the writing step, in order:**
+       1. `install.sh beside DISK` itself: the dry run again, `rudolf-gptadd`, `partx -a` for exactly the two, the start-up
+          image into RUDOLFBOOT, RUDOLFDATA made and the system written into its slots, then the firmware entry (rudolfd's
+          `boot_entry`, `HD(N,GPT,...)`), each step checked;
+       2. "Remove Rudolf OS from this drive";
+       3. Settings' page on both engines through a narrow rudolfd request;
+       4. the QEMU check with two systems;
+       5. the owner's check on the Asus desktop.
    - **What the writing step needs** (after the owner's choice; Claude's, as it is Secure Boot and start-up):
      - the plan re-read at write time and compared with the dry run's (the table's both CRC32s, the free area, the EFI system
        partition's folders): anything different stops it, nothing written;

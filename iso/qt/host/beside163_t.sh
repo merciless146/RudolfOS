@@ -1,8 +1,8 @@
 #!/bin/sh
 # 1.6.3 (docs/plan-1.6.3.md Part 12, item 3, step 2): the plan of installing beside other systems on the same drive, as a dry
 # run (install.sh beside --dry-run DISK, beside.sh), on made-up drives: Windows' own layout, a Linux made by sgdisk, and every
-# refusal (not UEFI, MBR, empty, damaged, hybrid, no or two EFI system partitions, no room with and without BitLocker, a full
-# or unreadable EFI system partition, Rudolf OS already there, the running drive, a start-up image lacking a file). And it
+# refusal (not UEFI, MBR, empty, damaged, hybrid, no or two EFI system partitions, no room with and without BitLocker, an unreadable
+# EFI system partition, a start-up image too large for RUDOLFBOOT, Rudolf OS already there, the running drive, a start-up image lacking a file). And it
 # writes nothing: every drive the same afterwards, strace showing no file opened for writing and no tool that writes started.
 # The start-up image is made by the release's own writer (iso/mkimage.py fat) from the real menu files.
 #   sh beside163_t.sh   (needs gcc, python3, sgdisk, mkfs.vfat and mtools; strace for case 19; about 5 s)
@@ -27,23 +27,23 @@ mkboot() { out=$1; rec=${2-13000000}; for f in shim:1000000 mm:850000 grub:12000
 	python3 -I "$ISO/mkimage.py" fat "$out" $a >/dev/null; }
 mkboot "$W/boot.img"; mkboot "$W/boot-norec.img" ""
 mkdir -p "$W/efi/efivars"; printf '\006\000\000\000\001' > "$W/efi/efivars/SecureBoot-8be4df61-93ca-11d0-aa0d-00e098032b8c"
-export BESIDE_GPT="$W/g" BESIDE_EFI="$W/efi" BESIDE_BOOTIMG="$W/boot.img" BESIDE_MEDIA=/dev/sdz BESIDE_MIN_MIB=256
+export BESIDE_GPT="$W/g" BESIDE_EFI="$W/efi" BESIDE_BOOTIMG="$W/boot.img" BESIDE_MEDIA=/dev/sdz BESIDE_MIN_MIB=256 BESIDE_BOOT_MIB=64
 B() { sh "$LIB/beside.sh" --dry-run "$@" 2>&1; echo "rc=$?"; }
 
 # Windows as it comes, made small (the 16 GB minimum is 256 MiB here; case 3 keeps the real one): room made in Disk Management
 mk "$W/win.img" 1024 esp:1:100:EFI_system_partition msr:101:16:Microsoft_reserved_partition windows:117:300:Basic_data_partition winrecovery:900:100:Recovery
 esp "$W/win.img" 100 Microsoft/Boot/bootmgfw.efi=1500000 Microsoft/Recovery Boot/bootx64.efi=1500000
 o=$(B "$W/win.img")
-ok "1. Windows' drive: every partition said and left as it is, the free area between Windows and its recovery, partition 5 there and nothing outside it" "$(e "$o" | grep -q '^rc=0$' && e "$o" | grep -q '^  1\. EFI system partition, 100 MiB, "EFI system partition"' && e "$o" | grep -q '^  3\. Windows (NTFS), ' && e "$o" | grep -q '^  4\. Windows recovery' && e "$o" | grep -q '^Free area to use: .*(sectors 854016-1843199)' && e "$o" | grep -q '^  1\. A new partition 5, "RUDOLFDATA" .*sectors 854016-1843199' && echo 1)" "$o"
-ok "2. ...the EFI system partition's room, its folders left as they are, \\EFI\\rudolf\\ with shim, MokManager, the menu and both kernel bundles, the firmware entry, Secure Boot kept" "$(e "$o" | grep -q '^EFI system partition: partition 1, FAT32, 100 MiB, .* free\. Its folders in \\EFI\\ (each left as it is): Microsoft, Boot\.$' && e "$o" | grep -q 'shimx64.efi (.*), mmx64.efi (.*), grubx64.efi (.*), rudolf.efi (12.4 MiB), recovery.efi (12.4 MiB), rudolf.cer' && e "$o" | grep -q 'Never written: any other partition, \\EFI\\Microsoft\\, \\EFI\\Boot\\, and the firmware.s Secure Boot keys' && e "$o" | grep -q 'boot entry "Rudolf OS" for \\EFI\\rudolf\\shimx64.efi on partition 1' && e "$o" | grep -q '^Secure Boot is on, and stays on' && e "$o" | tail -1 | grep -q '^rc=0' && e "$o" | grep -q '^The plan can be done. Nothing was written.$' && echo 1)" "$o"
+ok "1. Windows' drive: every partition said and left as it is, the free area between Windows and its recovery, RUDOLFBOOT (5) and RUDOLFDATA (6) there and nothing outside it" "$(e "$o" | grep -q '^rc=0$' && e "$o" | grep -q '^  1\. EFI system partition, 100 MiB, "EFI system partition"' && e "$o" | grep -q '^  3\. Windows (NTFS), ' && e "$o" | grep -q '^  4\. Windows recovery' && e "$o" | grep -q '^Free area to use: .*(sectors 854016-1843199)' && e "$o" | grep -q '^  1\. A new partition 5, "RUDOLFBOOT" (EFI system partition, FAT, 64 MiB), sectors 854016-985087' && e "$o" | grep -q '^  2\. A new partition 6, "RUDOLFDATA" .*sectors 985088-1843199' && e "$o" | grep -q '^table [0-9a-f]\{8\}:[0-9a-f]\{8\}$' && echo 1)" "$o"
+ok "2. ...the other system's EFI system partition read only, its folders named; RUDOLFBOOT with shim, MokManager, the menu and both kernel bundles; the firmware entry on RUDOLFBOOT; Secure Boot kept" "$(e "$o" | grep -q "^The other system's EFI system partition: partition 1, FAT32, 100 MiB\. Its folders in \\\\EFI\\\\: Microsoft, Boot\. Read only: Rudolf OS writes nothing in it\.$" && e "$o" | grep -q 'shimx64.efi (.*), mmx64.efi (.*), grubx64.efi (.*), rudolf.efi (12.4 MiB), recovery.efi (12.4 MiB), rudolf.cer' && e "$o" | grep -q 'Never written: any other partition, the EFI system partition 1 included (\\EFI\\Microsoft\\, \\EFI\\Boot\\), and the firmware.s Secure Boot keys' && e "$o" | grep -q 'boot entry "Rudolf OS" for \\EFI\\BOOT\\BOOTX64.EFI on partition 5' && e "$o" | grep -q '^Rudolf OS.s menu lists Rudolf OS only' && e "$o" | grep -q '^Secure Boot is on, and stays on' && e "$o" | tail -1 | grep -q '^rc=0' && e "$o" | grep -q '^The plan can be done. Nothing was written.$' && echo 1)" "$o"
 mk "$W/big.img" 40960 esp:1:100 msr:101:16 windows:117:20000 winrecovery:40000:900; esp "$W/big.img" 100 Microsoft/Boot/bootmgfw.efi=1500000
 o=$(BESIDE_MIN_MIB= B "$W/big.img"); o2=$(BESIDE_MIN_MIB= B "$W/win.img")
-ok "3. the real minimum, 16 GB: a 40 GB drive with 19 GB made free is planned; the 483 MiB area above is refused" "$(e "$o" | grep -q '^rc=0$' && e "$o" | grep -q 'sectors 41199616-81919999' && e "$o2" | grep -q '^rc=27$' && e "$o2" | grep -q 'no free (unallocated) area of 16 GB or more on this drive: the largest is 483 MiB' && echo 1)" "$o / $o2"
+ok "3. the real minimum, 16 GB: a 40 GB drive with 19 GB made free is planned; the 483 MiB area above is refused" "$(e "$o" | grep -q '^rc=0$' && e "$o" | grep -q 'sectors 41330688-81919999' && e "$o2" | grep -q '^rc=27$' && e "$o2" | grep -q 'no free (unallocated) area of 16 GB or more on this drive: the largest is 483 MiB' && echo 1)" "$o / $o2"
 # another Linux beside, its table made by sgdisk (not by this test's own writer)
 truncate -s 1G "$W/lx.img"; sgdisk -n 1:1M:+100M -t 1:EF00 -c 1:EFI -n 2:0:+300M -t 2:8300 -c 2:root -n 3:0:+100M -t 3:8200 -c 3:swap "$W/lx.img" >/dev/null 2>&1
 esp "$W/lx.img" 100 ubuntu/shimx64.efi=950000 ubuntu/grubx64.efi=2500000 BOOT/BOOTX64.EFI=950000 systemd/systemd-bootx64.efi=120000
 o=$(B "$W/lx.img")
-ok "4. a Linux (Ubuntu's folders, another systemd-boot's) beside, its table made by sgdisk: planned, its partitions and folders never written" "$(e "$o" | grep -q '^rc=0$' && e "$o" | grep -q '^  2\. Linux, ' && e "$o" | grep -q '^  3\. Linux swap' && e "$o" | grep -q 'new partition 4,' && e "$o" | grep -q 'Never written: any other partition, \\EFI\\ubuntu\\, \\EFI\\BOOT\\, \\EFI\\systemd\\, and' && echo 1)" "$o"
+ok "4. a Linux (Ubuntu's folders, another systemd-boot's) beside, its table made by sgdisk: planned, its partitions and folders never written" "$(e "$o" | grep -q '^rc=0$' && e "$o" | grep -q '^  2\. Linux, ' && e "$o" | grep -q '^  3\. Linux swap' && e "$o" | grep -q 'new partition 4, "RUDOLFBOOT"' && e "$o" | grep -q 'new partition 5, "RUDOLFDATA"' && e "$o" | grep -q 'Never written: any other partition, the EFI system partition 1 included (\\EFI\\ubuntu\\, \\EFI\\BOOT\\, \\EFI\\systemd\\), and' && echo 1)" "$o"
 o=$(BESIDE_EFI=$W/none B "$W/win.img")
 ok "5. a computer started the old way (no UEFI): refused" "$(e "$o" | grep -q '^rc=20$' && e "$o" | grep -q 'started Rudolf OS the old way' && echo 1)" "$o"
 mk "$W/mbr.img" 64 --mbr; truncate -s 64M "$W/empty.img"
@@ -65,7 +65,8 @@ o=$(B "$W/blroom.img")
 ok "11. BitLocker with room made: planned, with the recovery key's warning" "$(e "$o" | grep -q '^rc=0$' && e "$o" | grep -q '^  3\. Windows, encrypted with BitLocker' && e "$o" | grep -q '^BitLocker: Windows may ask for its recovery key once' && echo 1)" "$o"
 mk "$W/tight.img" 1024 esp:1:100 msr:101:16 windows:117:300; esp "$W/tight.img" 100 Microsoft/Boot/bootmgfw.efi=1500000 Microsoft/Boot/big.bin=65000000
 o=$(B "$W/tight.img")
-ok "12. too little room in the EFI system partition (Windows' 100 MB, mostly used): refused, nothing removed and no resizing" "$(e "$o" | grep -q '^rc=26$' && e "$o" | grep -q 'not enough room in the EFI system partition: it has .* free, and Rudolf OS.s start-up files need .* with room for an update' && e "$o" | grep -q 'never resizes it' && echo 1)" "$o"
+o2=$(BESIDE_BOOT_MIB=16 B "$W/win.img")
+ok "12. Windows' 100 MB EFI system partition nearly full is no obstacle (nothing goes into it); a start-up image larger than RUDOLFBOOT is refused" "$(e "$o" | grep -q '^rc=0$' && ! e "$o" | grep -q 'not enough room' && e "$o2" | grep -q '^rc=30$' && e "$o2" | grep -q 'is larger than RUDOLFBOOT (16 MiB)' && echo 1)" "$o / $o2"
 mk "$W/nofat.img" 1024 esp:1:100 windows:117:300; o=$(B "$W/nofat.img")
 ok "13. an EFI system partition with no FAT in it: refused" "$(e "$o" | grep -q '^rc=26$' && e "$o" | grep -q 'cannot be read: the EFI system partition holds no FAT file system' && echo 1)" "$o"
 mk "$W/rd.img" 1024 esp:1:100 windows:117:300 rudolfdata:500:300; esp "$W/rd.img" 100 Microsoft

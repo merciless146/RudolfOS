@@ -52,7 +52,7 @@ f.seek(446); f.write(struct.pack('<B3sB3sII', 0, b'\0\0\0', 0xEE, b'\0\0\0', 1, 
 f.seek(512); f.write(h(1, n - 1, 2)); f.seek(1024); f.write(bytes(e)); f.seek((n - 33) * 512); f.write(bytes(e)); f.write(h(n - 1, 1, n - 33))
 P
 o=$($G list "$W/n.img")
-ok "11. a partition's name is one line of plain text, whatever it holds (a new line, an escape)" "$(echo "$o" | grep -q '^part 1 2048 4095 data Name?with?\[31m_escape$' && [ "$(echo "$o" | wc -l)" = 2 ] && echo 1)" "$o"
+ok "11. a partition's name is one line of plain text, whatever it holds (a new line, an escape)" "$(echo "$o" | grep -q '^part 1 2048 4095 data Name?with?\[31m_escape$' && [ "$(echo "$o" | wc -l)" = 3 ] && echo 1)" "$o"
 
 if [ $TOOLS = 1 ]; then
 	# a table made by sgdisk, not by this test: read as sgdisk reads it

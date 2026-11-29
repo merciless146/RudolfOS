@@ -2,20 +2,26 @@
 # Rudolf OS 1.6.3 (docs/plan-1.6.3.md Part 12, item 3, step 2): the plan of installing beside other systems on the same drive,
 # as a dry run that writes nothing. GPL-2.0-or-later.
 #   install.sh beside --dry-run DISK      (or beside.sh --dry-run DISK)
-# DISK: a drive (or a drive's image). It says what is on the drive (every partition by kind, left as it is), the free area it
-# would use (16 GB or more: never a partition touched, moved or resized), the EFI system partition and whether there is room
-# in it for \EFI\rudolf\ (shim, MokManager, the menu, the kernel bundle, Recovery's), what would be written and where, and
-# what never is; or it refuses, in plain words: not a UEFI computer, an MBR or empty drive, a damaged or hybrid table, no
-# EFI system partition (or more than one), no free area (BitLocker said by name), too little room in the EFI system
-# partition, Rudolf OS already on the drive, the drive Rudolf OS runs from.
+# DISK: a drive (or a drive's image). The owner's option B (2026-11-29): Rudolf OS gets two partitions of its own in the
+# free area, RUDOLFBOOT (an EFI system partition of 256 MiB holding this Rudolf OS's start-up image, as on the USB stick)
+# and RUDOLFDATA (the rest), so not one byte of the other system's partitions, its EFI system partition included, is ever
+# written. It says what is on the drive (every partition by kind, left as it is), the free area it would use (16 GB or more
+# after RUDOLFBOOT: never a partition touched, moved or resized), the other system's EFI system partition (read, never
+# written: its folders named), what would be written and where, and what never is; or it refuses, in plain words: not a
+# UEFI computer, an MBR or empty drive, a damaged or hybrid table, no EFI system partition (or more than one), no free area
+# (BitLocker said by name), an unreadable EFI system partition, Rudolf OS already on the drive, the drive Rudolf OS runs
+# from, a start-up image lacking a file or too large for RUDOLFBOOT.
 # Everything it learns comes from rudolf-gpt, which opens the drive read-only and mounts nothing; this script has no command
 # that writes, formats, mounts or changes a boot entry, and without --dry-run it refuses (the writing step is not built).
+# Its last lines name the table it read ("table HDR_CRC:ENTRIES_CRC"): the writing step (rudolf-gptadd --expect) writes only
+# if the drive still has exactly that table.
 # Exit: 0 the plan can be done; 2 usage or not built; 20-31 a refusal (each below).
 # For tests: BESIDE_GPT (rudolf-gpt), BESIDE_EFI (/sys/firmware/efi), BESIDE_BOOTIMG (this Rudolf OS's start-up files:
-# /live/media/efi/efiboot.img), BESIDE_MEDIA (the drive Rudolf OS runs from: /etc/rudolf/media), BESIDE_MIN_MIB (16384).
+# /live/media/efi/efiboot.img), BESIDE_MEDIA (the drive Rudolf OS runs from: /etc/rudolf/media), BESIDE_MIN_MIB (16384),
+# BESIDE_BOOT_MIB (RUDOLFBOOT's size, 256).
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 GPT=${BESIDE_GPT:-/usr/bin/rudolf-gpt}; EFI=${BESIDE_EFI:-/sys/firmware/efi}; BOOTIMG=${BESIDE_BOOTIMG:-/live/media/efi/efiboot.img}
-MIN=${BESIDE_MIN_MIB:-16384}; MINW=$([ "$MIN" -ge 1024 ] && echo "$((MIN / 1024)) GB" || echo "$MIN MiB")
+MIN=${BESIDE_MIN_MIB:-16384}; BOOTM=${BESIDE_BOOT_MIB:-256}; MINW=$([ "$MIN" -ge 1024 ] && echo "$((MIN / 1024)) GB" || echo "$MIN MiB")
 # (printf, never echo: a shell's echo turns \r in \EFI\rudolf\, or a backslash in a partition's name, into something else)
 say() { printf '%s\n' "$*"; }
 no() { say "$2"; say "Nothing was written."; exit "$1"; }
@@ -61,52 +67,53 @@ NE=$(say "$T" | awk '$1=="part" && $5=="esp"' | wc -l)
 [ "$NE" = 1 ] || no 25 "This drive has $NE EFI system partitions. Installing beside is made for a drive with one, so as not to guess which the firmware uses."
 EP=$(say "$T" | awk '$1=="part" && $5=="esp"{print $2}'); ESZ=$(say "$T" | awk '$1=="part" && $5=="esp"{print $4 - $3 + 1}')
 
-# the free area: the largest of MIN MiB or more
-FREE=$(say "$T" | awk -v m="$MIN" '$1=="free" && $4>=m' | sort -k4,4nr -k2,2n | head -1)
+# the free area: the largest with room for RUDOLFBOOT and MIN MiB of RUDOLFDATA
+NEEDM=$((MIN + BOOTM)); NEEDW=$([ "$NEEDM" -ge 1024 ] && echo "$((NEEDM / 1024)) GB" || echo "$NEEDM MiB")
+FREE=$(say "$T" | awk -v m="$NEEDM" '$1=="free" && $4>=m' | sort -k4,4nr -k2,2n | head -1)
 if [ -z "$FREE" ]; then
 	BIG=$(say "$T" | awk '$1=="free"' | sort -k4,4nr | head -1 | awk '{print $4}')
-	HAVE="There is no free (unallocated) area of $MINW or more on this drive${BIG:+: the largest is $BIG MiB}. Rudolf OS never shrinks, moves or resizes a partition."
+	HAVE="There is no free (unallocated) area of $NEEDW or more on this drive${BIG:+: the largest is $BIG MiB}. Rudolf OS never shrinks, moves or resizes a partition."
 	if [ -n "$BL" ]; then no 27 "$HAVE Windows' partition ($BL) is encrypted with BitLocker: note its recovery key first (aka.ms/myrecoverykey), then make room in Windows (Disk Management > the Windows partition > Shrink Volume, which works with BitLocker on), and run this again."
 	else no 27 "$HAVE Make room with the other system's own tools first (Windows: Disk Management > Shrink Volume; another Linux: its partition editor), and run this again."; fi
 fi
 set -- $FREE; FA=$2; FB=$3; FM=$4
-say "Free area to use: $(words $((FB - FA + 1)) "$SS") (sectors $FA-$FB), the largest of $MINW or more$( [ "$(say "$T" | awk -v m="$MIN" '$1=="free" && $4>=m' | wc -l)" -gt 1 ] && say '; the others are left free')."
+say "Free area to use: $(words $((FB - FA + 1)) "$SS") (sectors $FA-$FB), the largest of $NEEDW or more$( [ "$(say "$T" | awk -v m="$NEEDM" '$1=="free" && $4>=m' | wc -l)" -gt 1 ] && say '; the others are left free')."
 
-# the EFI system partition's room, read without mounting it
+# the other system's EFI system partition: read (never written) for its folders, and for a Rudolf OS already in it
 E=$("$GPT" esp "$DEV" "$EP" 2>&1) || no 26 "The EFI system partition (partition $EP) cannot be read: $(say "$E" | sed -n 's/^bad //p' | head -1). Nothing is changed."
 set -- $(say "$E" | awk '$1=="fat"{print $2, $3, $4, $5}'); FT=$1; CB=$2; FC=$4
 [ -n "$FC" ] || no 26 "The EFI system partition (partition $EP) cannot be read."
 DIRS=$(say "$E" | sed -n 's/^efi //p')
 say "$DIRS" | grep -qix rudolf && no 28 "The EFI system partition already has a folder \\EFI\\rudolf\\ (an earlier Rudolf OS, or another system's). It is left as it is; nothing is put beside it."
-# this Rudolf OS's start-up files, from its own start-up image (read like the drive: rudolf-gpt, nothing mounted)
+say "The other system's EFI system partition: partition $EP, $FT, $(words "$ESZ" "$SS"). $( [ -n "$DIRS" ] && printf 'Its folders in \\EFI\\: %s. ' "$(say "$DIRS" | tr '\n' ',' | sed 's/,$//; s/,/, /g')")Read only: Rudolf OS writes nothing in it."
+# this Rudolf OS's start-up files, from its own start-up image (read like the drive: rudolf-gpt, nothing mounted), which goes
+# into RUDOLFBOOT whole
 B=$("$GPT" fat "$BOOTIMG" 2>&1) || no 30 "This Rudolf OS's own start-up files cannot be read ($BOOTIMG)."
 sz() { say "$B" | awk -v p="$1" '$1=="file" && tolower($3)==tolower(p){print $2; f=1} END{if(!f) print ""}'; }
-NEED=0; BIGF=0; LIST=; MISS=
+LIST=; MISS=
 for m in EFI/BOOT/BOOTX64.EFI:shimx64.efi EFI/BOOT/mmx64.efi:mmx64.efi EFI/BOOT/grubx64.efi:grubx64.efi EFI/rudolf/rudolf.efi:rudolf.efi EFI/rudolf/recovery.efi:recovery.efi EFI/rudolf/rudolf.cer:rudolf.cer; do
 	s=$(sz "${m%%:*}"); [ -n "$s" ] || { MISS="$MISS ${m%%:*}"; continue; }
-	NEED=$((NEED + (s + CB - 1) / CB)); [ "$s" -gt "$BIGF" ] && BIGF=$s; LIST="$LIST${LIST:+, }${m#*:} ($(mib "$s"))"
+	LIST="$LIST${LIST:+, }${m#*:} ($(mib "$s"))"
 done
 [ -z "$MISS" ] || no 30 "This Rudolf OS's start-up image lacks$MISS."
-# the menu's own files (where they go is Part 12's step 3: in Rudolf OS's own folder either way), each a cluster or more
-CONF=0; for s in $(say "$B" | awk '$1=="file" && tolower($3) ~ /^loader\//{print $2}'); do CONF=$((CONF + (s + CB - 1) / CB)); done
-# + the folders (\EFI\rudolf\ and the menu's two), + room for the largest file once more: an update writes each new file
-# beside the old one before it replaces it (bootfiles.sh)
-NEED=$((NEED + CONF + 3)); UPD=$(( (BIGF + CB - 1) / CB ))
-say "EFI system partition: partition $EP, $FT, $(words "$ESZ" "$SS"), $(mib $((FC * CB))) free. $( [ -n "$DIRS" ] && printf 'Its folders in \\EFI\\ (each left as it is): %s.' "$(say "$DIRS" | tr '\n' ',' | sed 's/,$//; s/,/, /g')" || printf 'It has no folders in \\EFI\\ yet.')"
-say "Rudolf OS's start-up files need $(mib $((NEED * CB))), and $(mib $(((NEED + UPD) * CB))) with room for an update."
-[ "$FC" -ge $((NEED + UPD)) ] || no 26 "There is not enough room in the EFI system partition: it has $(mib $((FC * CB))) free, and Rudolf OS's start-up files need $(mib $(((NEED + UPD) * CB))) with room for an update. Rudolf OS never resizes it or removes another system's files from it."
+IMGB=$(wc -c < "$BOOTIMG" | tr -d ' ')
+[ "$IMGB" -le $((BOOTM * 1048576)) ] || no 30 "This Rudolf OS's start-up image ($(mib "$IMGB")) is larger than RUDOLFBOOT ($BOOTM MiB)."
+say "Rudolf OS's start-up image: $(mib "$IMGB"), into RUDOLFBOOT ($BOOTM MiB) whole, as on the USB stick."
 
-PN=$(say "$T" | awk '$1=="part"{u[$2]=1} END{for (i=1; i<=128; i++) if (!u[i]) {print i; exit}}')
-[ -n "$PN" ] || no 31 "The partition table has no free entry for a new partition (all 128 are used)."
+PN=$(say "$T" | awk '$1=="part"{u[$2]=1} END{n=0; for (i=1; i<=128; i++) if (!u[i]) {printf "%s%d", n ? " " : "", i; if (++n == 2) exit}}')
+set -- $PN; [ $# = 2 ] || no 31 "The partition table has fewer than two free entries for Rudolf OS's partitions (all 128 but $# are used)."
+P1=$1; P2=$2; AL=$((1048576 / SS)); BA=$FA; BB=$((FA + BOOTM * AL - 1)); DA=$((BB + 1)); DB=$FB
 NEVER=$(say "$DIRS" | sed '/^$/d; s/.*/\\EFI\\&\\/' | tr '\n' ',' | sed 's/,$//; s/,/, /g')
 say "What would be written (and nothing else):"
-say "  1. A new partition $PN, \"RUDOLFDATA\" (Linux file system, ext4), sectors $FA-$FB ($(words $((FB - FA + 1)) "$SS")): inside the free area, nothing outside it. Rudolf OS's system, its updates and your files go there."
-say "  2. The partition table: that one new entry, in both of its copies (the drive's start and end). Every other entry stays exactly as it is."
-say "  3. A new folder \\EFI\\rudolf\\ in the EFI system partition (partition $EP): $LIST, and the menu's own settings."
-say "  4. A firmware boot entry \"Rudolf OS\" for \\EFI\\rudolf\\shimx64.efi on partition $EP, first in the start-up order; every other system's entry is kept, and each can still be chosen at start-up and from the firmware's boot menu."
-say "Never written: any other partition, ${NEVER:-every other system's folder in \\EFI\\}, and the firmware's Secure Boot keys (nothing is enrolled for another system)."
+say "  1. A new partition $P1, \"RUDOLFBOOT\" (EFI system partition, FAT, $BOOTM MiB), sectors $BA-$BB: this Rudolf OS's start-up image, as on the USB stick ($LIST, and the menu's own settings)."
+say "  2. A new partition $P2, \"RUDOLFDATA\" (Linux file system, ext4), sectors $DA-$DB ($(words $((DB - DA + 1)) "$SS")): Rudolf OS's system, its updates and your files. Both inside the free area, nothing outside it."
+say "  3. The partition table: those two new entries, in both of its copies (the drive's start and end). Every other entry stays exactly as it is."
+say "  4. A firmware boot entry \"Rudolf OS\" for \\EFI\\BOOT\\BOOTX64.EFI on partition $P1, first in the start-up order; every other system's entry is kept, and each can still be chosen at start-up and from the firmware's boot menu."
+say "Never written: any other partition, the EFI system partition $EP included${NEVER:+ ($NEVER)}, and the firmware's Secure Boot keys (nothing is enrolled for another system)."
+say "Rudolf OS's menu lists Rudolf OS only: the other system is started from Settings > Restart into, the Power dialog's list, or the firmware's boot menu."
 case "$SB" in 1) say "Secure Boot is on, and stays on for every system: Rudolf OS starts through shim, as from the USB stick.";; 0) say "Secure Boot is off; installing beside changes nothing about it.";; esac
 [ -z "$BL" ] || say "BitLocker: Windows may ask for its recovery key once after the start-up order changes. Note it before a real install (aka.ms/myrecoverykey)."
 say "Before a real install: back up the other system, and in Windows turn off Fast Startup (Control Panel > Power Options > Choose what the power buttons do)."
+say "table $(say "$T" | awk '$1=="table"{print $2 ":" $3; exit}')"
 say "The plan can be done. Nothing was written."
 exit 0
