@@ -118,6 +118,26 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('32. ...turned on: the desktop gives rudolfd the account (orawin/session, its file key) and asks for an Oracle window of its own with the site, private kept', rp.length == 2 && rp[0][0] == 'orawin/session' && rp[0][1].id && /^[0-9a-f]{64}$/.test(rp[0][1].fk || '') && /^orawin\/open\?url=https%3A%2F%2Fexample\.org%2Fa&priv=1$/.test(rp[1][0]) && (await q('wins.length')) == (await q('__nW')), rp);
   await q("RDP.length=0;HD.chain=Promise.resolve();try{homeUnload()}catch(e){};1"); await wait(400);
   ok('33. ...signing out: orawin/close before the folders are locked', (await q("RDP.map(x=>x[0])")).includes('orawin/close'), await q('RDP'));
+  // 1.6.3 (plan-1.6.3 Part 5, step 3): with the shell, turned on keeps Oracle's tabs in the page once rudolfd has mounted the
+  // account's encrypted folder over its partition (oracle/inpage), asked before any tab of the account; its own window otherwise
+  await q(`(()=>{window.MNT={answer:'ok',delay:300,at:0};const r1=rd;rd=async(p,o)=>{if(p.startsWith('oracle/inpage')){RDP.push([p,null]);await new Promise(r=>setTimeout(r,MNT.delay));MNT.at=M.length;
+      if(MNT.answer!='ok')throw new Error(MNT.answer);return{ok:true,message:'mounted'}}return r1(p,o)};
+    OWE_IN=null;OWE_WHY='';RDP.length=0;M.length=0;window.__nW=wins.length;oweAsk({ok:true,open:true,on:true});browser('https://example.org/b');return 1})()`);
+  const early = await q("({w:wins.length-__nW,open:M.filter(m=>m.op=='open').length,rdp:RDP.map(x=>x[0])})"); await wait(700);
+  const late = await q("({w:wins.length-__nW,opens:M.map((m,i)=>[m.op,i]).filter(x=>x[0]=='open').map(x=>x[1]),at:MNT.at,rdp:RDP.map(x=>x[0]),inp:OWE_IN})");
+  ok('35. Standard with the shell, turned on: an Oracle window waits while rudolfd mounts the account\'s folder (no tab of it before)', early.w == 0 && early.open == 0 && early.rdp.length == 1 && /^oracle\/inpage\?acct=/.test(early.rdp[0]), early);
+  ok('36. ...mounted: Oracle opens in the page, as with it off (no window of its own), its first tab after the mount', late.inp === true && late.w == 1 && late.opens.length > 0 && late.opens.every(i => i >= late.at) && !late.rdp.some(x => /^orawin\//.test(x)), late);
+  ok('37. ...and Settings says its tabs stay in the desktop', /tabs stay in the desktop/.test(await q('oweStdText()')), await q('oweStdText()'));
+  await q("try{wins[wins.length-1].close()}catch(e){};MNT.answer='the desktop\\'s browser already has this account\\'s websites open from before';MNT.delay=50;OWE_IN=null;RDP.length=0;M.length=0;window.__nW=wins.length;oweAsk({ok:true,open:true,on:true}).then(()=>browser('https://example.org/c'));1"); await wait(500);
+  const fb = await q("({w:wins.length-__nW,rdp:RDP.map(x=>x[0]),inp:OWE_IN,why:OWE_WHY,txt:oweStdText()})");
+  ok('38. ...not mounted: Oracle opens in its own window as before (orawin), and Settings says why', fb.inp === false && fb.w == 0 && fb.rdp.includes('orawin/session') && fb.rdp.some(x => /^orawin\/open/.test(x)) && /window of its own/.test(fb.txt) && /already has this account/.test(fb.txt), fb);
+  await q("OWE_ST={ok:true,open:true,on:true};OWE_IN=true;HD.chain=Promise.resolve();try{homeUnload()}catch(e){};1");
+  ok('39. ...signing out forgets it (the next sign-in asks again; rudolfd takes the mount away at home/lock)', (await q('OWE_IN')) === null && (await q('OWE_ST')) === null);
+  await q("OWE_ST={ok:true,open:true,on:true};window.__s0=SHELL_CAPS;SHELL_CAPS=[];OWE_IN=null;RDP.length=0;oweAsk(OWE_ST);1"); await wait(200);
+  ok('40. ...without the shell (the desktop page alone): nothing asked, its own window as before', (await q('OWE_IN')) === false && !(await q("RDP.some(x=>/^oracle\\/inpage/.test(x[0]))")), await q('RDP'));
+  await q("SHELL_CAPS=__s0;OWE_IN=null;1");
+  const srcWM = fs.readFileSync(path.join(__dirname, '../../sys/rudolfd-webmount.inc'), 'utf8');
+  ok('41. rudolfd: the mount only for the account signed in now with the setting on, and taken away at sign-out before the key', /if \(!owm_session\(acct, id, sizeof id\)\)/.test(srcWM) && /owenc_get\(id\) != 1/.test(srcWM) && /owm_umount\(acct, &held\); if \(held\) owm_restart\(acct\)/.test(fs.readFileSync(path.join(__dirname, '../../sys/rudolfd-home.inc'), 'utf8')));
   await q("try{FKRAW=__FK0}catch(e){};OWE_ST=null;1");
   const srcO = fs.readFileSync(path.join(__dirname, '../../../desktop/oneapp59.js'), 'utf8'), srcDI = fs.readFileSync(path.join(__dirname, '../../sys/rudolfd-desktop.inc'), 'utf8');
   ok('34. its page signs in from orawin/session (#enc=1); rudolfd starts it only for an account that turned it on (not the default), its profile in the encrypted folder', /ONEAPP\.q\.get\('enc'\)=='1'\)\{try\{s=await rd\('orawin\/session'\)/.test(srcO) && /owenc_get\(acct\) != 1\) return -2/.test(srcDI) && /"%s\/chromium", wp/.test(srcDI) && /orawin_tell\("logout\\n"\)/.test(srcDI));

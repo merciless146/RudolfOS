@@ -228,6 +228,11 @@ static int owenc_set(const char *acct, int on)
 	ok = ok && !renameat(rd2, "oracle-websites.t", rd2, "oracle-websites"); close(rd2); return ok ? 0 : -1;
 }
 
+/* 1.6.3 (Part 5, proof 2: rudolfd-webmount.inc) the account's websites in the desktop's browser: their seal taken away at a sign-in
+   with the setting off, their mount taken away at sign-out */
+static int owm_umount(const char *acct, int *held);
+static int owm_unseal(const char *acct);
+static void owm_restart(const char *acct);
 /* 0 ok; otherwise an HTTP status and err */
 static int home_unlock(const char *acct, const unsigned char *key, int session, char *err, size_t en, int *made)
 {
@@ -277,6 +282,7 @@ static int home_unlock(const char *acct, const unsigned char *key, int session, 
 	char f[300], hx[2 * FSCRYPT_KEY_IDENTIFIER_SIZE + 2]; for (size_t i = 0; i < sizeof id; i++) sprintf(hx + 2 * i, "%02x", id[i]); strcat(hx, "\n");
 	snprintf(f, sizeof f, HOME_KEYS "/%s", acct); write_str(f, hx);
 	if (session && home_bind(acct, err, en)) return 500;
+	if (session && owenc_get(acct) != 1) owm_unseal(acct);   /* (1.6.3 Part 5: the setting off, its partition is the clear profile's again) */
 	return 0;
 }
 static int home_lock(const char *acct, int *busy)
@@ -288,6 +294,9 @@ static int home_lock(const char *acct, int *busy)
 	int d = home_root_fd(acct); if (d < 0) return 404;
 	unsigned char id[FSCRYPT_KEY_IDENTIFIER_SIZE]; int p = home_policy_id(d, id); close(d);
 	if (p != 1) return 404;
+	/* (1.6.3 Part 5) its websites taken out of the desktop's browser (sealed first) before the key is: with some still open there,
+	   the browser is started again, which lets go of them, and the second removal below then wipes the key */
+	{ int held = 0; owm_umount(acct, &held); if (held) owm_restart(acct); }
 	sync();
 	int b = 0, r = home_key_remove(id, &b); if (busy) *busy = b;
 	/* (1.6.0 Part 22) files still open (Oracle's Chromium closing): they stay readable until closed, and the key is wiped once a
