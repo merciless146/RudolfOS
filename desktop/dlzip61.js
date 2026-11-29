@@ -121,4 +121,24 @@ const dlzIs=path=>Array.isArray(path)&&isDlRef(node(path))&&ext(path.at(-1))=='Z
 {const _of=openersFor;openersFor=function(path){const l=_of.apply(this,arguments);if(!dlzIs(path))return l;const k=l.findIndex(o=>o&&o[0]=='disk');
  l.splice(k+1,0,['archive','Archive Manager','📦',()=>true,p=>launchWith('archive',p)]);return l}}
 /* Archive Manager given such a ZIP (dl27.js dlOpen, Open with, a default app, another window's request) */
-{const _aa=archiveApp;archiveApp=function(path){if(dlzIs(path))return dlZipWin(path);return _aa.apply(this,arguments)}}
+/* 1.6.3 (docs/plan-1.6.3.md Part 10, item 1, its last step): a ZIP in the account's own files -- in the page, never on the disk --
+   larger than a download kept in the page may be (DL_SMALL, 1.5 MB) goes to the disk first: rudolfd's dl/put writes it as a new file
+   in the account's Downloads folder, its node becomes a reference to that file (as a large download's is) and the page's storage is
+   freed; then it is listed and extracted on the disk like any other (20,000 entries, the progress window, Cancel, the antivirus, no
+   size limit). A smaller one stays the page's, read as before; so does any one when rudolfd is not there or refuses. Says true when
+   the ZIP is now on the disk. */
+async function dlzToDisk(path){
+ if(!Array.isArray(path)||ext(path.at(-1))!='ZIP'||typeof RD=='undefined'||!RD||!USER)return false;
+ const par=path.slice(0,-1),d=node(par),nm=path.at(-1),v=d&&d[nm];
+ if(!isDir(d)||typeof v!='string'||!v.startsWith('data:')||!fsCanWrite(par))return false;
+ let b;try{b=dataToBlob(v)}catch(e){return false}
+ if(b.size<=DL_SMALL)return false;
+ let r;try{r=await rdPost('dl/put?acct='+encodeURIComponent(dlAcct())+'&name='+encodeURIComponent(nm.toLowerCase()),b)}catch(e){console.warn('dl/put',e);return false}
+ if(!r||typeof r.path!='string')return false;
+ if(node(par)!==d||d[nm]!==v)return false;   /* (changed meanwhile: the disk's copy is left for dlAdopt, the page's stays) */
+ d[nm]=dlMkRef(r.path,r.size,'full');dlRefsAdd(r.path);fsSave();if(typeof EXPL!='undefined')EXPL.forEach(f=>{try{f()}catch(e){}});
+ return true}
+{const _aa=archiveApp;archiveApp=function(path){if(dlzIs(path))return dlZipWin(path);
+ if(Array.isArray(path)&&ext(path.at(-1))=='ZIP'&&typeof RD!='undefined'&&RD){const a=arguments,me=this;
+  return dlzToDisk(path).then(ok=>ok?dlZipWin(path):_aa.apply(me,a))}
+ return _aa.apply(this,arguments)}}
