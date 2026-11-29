@@ -17,7 +17,7 @@ command -v openssl >/dev/null || { echo "SKIP: no openssl"; exit 0; }
 command -v python3 >/dev/null || { echo "SKIP: no python3"; exit 0; }
 for f in "$MK" "$MX" "$EP" "$SES"; do [ -s "$f" ] || { echo "SKIP: ${f##*/} is not there"; exit 0; }; done
 T=$(mktemp -d /tmp/extpol63.XXXXXX) || exit 1; F=0; N=0
-trap 'rm -rf "$T"; [ -n "$S" ] && kill $S 2>/dev/null; for d in $PD; do rm -f $d/extpol63.json; done' EXIT INT TERM
+trap 'rm -rf "$T"; [ -n "$P" ] && [ "$P" != "$T" ] && rm -rf "$P"; [ -n "$S" ] && kill $S 2>/dev/null; for d in $PD; do rm -f $d/extpol63.json; done' EXIT INT TERM
 ok() { N=$((N+1)); if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1"; F=$((F+1)); fi; }
 has() { grep -q -- "$1" "$2"; }
 
@@ -128,14 +128,19 @@ http.server.HTTPServer(('127.0.0.1', 8724), H).serve_forever()
 P
 S=$!; timeout 2 tail -f /dev/null
 # as root Chromium refuses its sandbox and exits at once (the snap wraps its own): everywhere else --no-sandbox, as the other
-# Chromium checks here do
-case "$CH" in /snap/*) NOSB=;; *) NOSB=--no-sandbox;; esac
+# Chromium checks here do. The snap has a /tmp of its own, so a profile (and an unpacked extension) it must read live under
+# $HOME, not in this script's /tmp: everything it touches goes through $P.
+case "$CH" in
+	/snap/*) NOSB=""; [ "$(id -u)" = 0 ] && NOSB=--no-sandbox
+		P=$(mktemp -d "$HOME/extpol63.XXXXXX") || P=$T; chmod 755 "$P"; cp -r $T/standin "$P/" 2>/dev/null ;;
+	*) NOSB=--no-sandbox; P=$T ;;
+esac
 run() { for d in $PD; do cp "$1" $d/extpol63.json; done; rm -f $T/log
-	$CH --user-data-dir=$T/prof$2 --no-first-run --no-default-browser-check $NOSB $3 about:blank >$T/err$2 2>&1 & C=$!
+	$CH --user-data-dir=$P/prof$2 --no-first-run --no-default-browser-check $NOSB $3 about:blank >$T/err$2 2>&1 & C=$!
 	timeout ${WAIT:-20} tail -f /dev/null; kill $C 2>/dev/null; timeout 3 tail -f /dev/null; kill -9 $C 2>/dev/null
 	cp -f $T/log $T/install$2.log 2>/dev/null      # what the install pass asked the address for
 	rm -f $T/log                                   # then the page, where an installed extension runs
-	$CH --user-data-dir=$T/prof$2 --no-first-run --no-default-browser-check $NOSB $3 http://127.0.0.1:8724/page >$T/err2$2 2>&1 & C=$!
+	$CH --user-data-dir=$P/prof$2 --no-first-run --no-default-browser-check $NOSB $3 http://127.0.0.1:8724/page >$T/err2$2 2>&1 & C=$!
 	timeout ${WAIT:-20} tail -f /dev/null; kill $C 2>/dev/null; timeout 3 tail -f /dev/null; kill -9 $C 2>/dev/null; }
 run $T/pol.json -ours ""
 r=$(grep -c '^/ran-ruffle' $T/log 2>/dev/null); f=$(grep -c '^/ran-frames' $T/log 2>/dev/null)
@@ -146,7 +151,7 @@ echo "FOUND the policy alone: asked for update.xml $u, fetched $x CRX, Ruffle ra
 other=$(grep '^/ext/' $T/install-ours.log 2>/dev/null | grep -v 'update\.xml$' | grep -v '\.crx$' | wc -l)
 [ "${other:-0}" = 0 ] && [ "${u:-0}" -ge 1 ]
 ok "23. and asks the address only for update.xml and the two CRXs, nothing else" $?
-run $T/pol.json "-standin" "--load-extension=$T/standin"
+run $T/pol.json "-standin" "--load-extension=$P/standin"
 st=$(grep -c '^/ran-standin' $T/log 2>/dev/null); pg=$(grep -c '^/page' $T/log 2>/dev/null)
 echo "FOUND with a stand-in passed to --load-extension: the page loaded $pg, the stand-in ran $st"
 [ "${st:-0}" = 0 ]; ok "24. a stand-in extension cannot be installed or run: the policy refuses it" $?
