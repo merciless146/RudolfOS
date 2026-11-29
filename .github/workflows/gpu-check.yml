@@ -7,9 +7,9 @@ name: Graphics drivers check
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/systools/addgpu.sh', 'iso/systools/addnvk.sh', 'iso/qt/host/gpu163_t.sh', 'iso/qt/host/gpudec163_t.sh', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/selftest', 'iso/qt/host/selftest_t.sh', '.github/workflows/gpu-check.yml']
+    paths: ['iso/systools/addgpu.sh', 'iso/systools/addnvk.sh', 'iso/qt/host/gpu163_t.sh', 'iso/qt/host/gpudec163_t.sh', 'iso/qt/host/gfxauto163_t.sh', 'iso/sys/rudolf-screen.c', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/selftest', 'iso/qt/host/selftest_t.sh', '.github/workflows/gpu-check.yml']
   pull_request:
-    paths: ['iso/systools/addgpu.sh', 'iso/systools/addnvk.sh', 'iso/qt/host/gpu163_t.sh', 'iso/qt/host/gpudec163_t.sh', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/selftest', 'iso/qt/host/selftest_t.sh', '.github/workflows/gpu-check.yml']
+    paths: ['iso/systools/addgpu.sh', 'iso/systools/addnvk.sh', 'iso/qt/host/gpu163_t.sh', 'iso/qt/host/gpudec163_t.sh', 'iso/qt/host/gfxauto163_t.sh', 'iso/sys/rudolf-screen.c', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/selftest', 'iso/qt/host/selftest_t.sh', '.github/workflows/gpu-check.yml']
 permissions: {contents: read}
 jobs:
   drivers:
@@ -28,5 +28,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Chromium's hardware decoding, only where the card draws (item 2)
         run: sh iso/qt/host/gpudec163_t.sh
+      - name: The graphics setting's default, automatic (1.6.3)
+        run: sh iso/qt/host/gfxauto163_t.sh
       - name: The self-test's gpu line (item 3)
         run: sudo sh iso/qt/host/selftest_t.sh

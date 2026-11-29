@@ -107,8 +107,32 @@ start_gpu() {
 	return 1
 }
 st() { echo "$(cut -d' ' -f1 /proc/uptime) $*" >> /run/rudolf/startup-times; }   # (1.6.1, plan Part 12: the start-up's steps, see rudolf-init)
+# 1.6.3 (docs/plan-1.6.3.md Part 11; the owner, 2026-11-29: "the full graphics default"): with nothing chosen in Settings
+# the setting is "auto". It is "full" (the desktop drawn on the card too: ANGLE on EGL, and VA-API's video decoding) where
+# Xorg came up on the card with nothing wrong (glamor on, no REASON) and the card is AMD's (amdgpu) or Intel's (i915, xe),
+# the cards whose Vulkan and video drivers 1.6.3 puts in the image; everywhere else "games", as before 1.6.3. On trial,
+# like a new desktop engine: a start that draws on the card leaves GFXA.trying until the desktop answers; one that never
+# answered is "failed" at the next start, and from then on auto stays "games" and says why, until the person chooses in
+# Settings (rudolfd's display?mode= clears both). Recovery and safe graphics never reach the card, so never "full".
+GFXA=/persist/etc/rudolf-display-auto
+gfx_auto() {
+	AUTOWHY=""; [ "$SETTING" = auto ] || return 0
+	SETTING=games
+	if [ "$MODE" != gpu ] || [ -n "$REASON" ]; then AUTOWHY="the graphics card is not drawing the screen"
+	elif [ -e $GFXA.failed ]; then AUTOWHY="the desktop did not answer the last time it drew on the card ($(cut -c1-20 $GFXA.failed)): choose in Settings to try again"
+	elif [ "$FIRST" = 1 ] && [ -e $GFXA.trying ]; then
+		date -u +%FT%TZ > $GFXA.failed; rm -f $GFXA.trying; sync
+		AUTOWHY="the desktop did not answer the last time it drew on the card, so it is drawn in software from now on"
+	else case "$(cat /run/rudolf/gpu 2>/dev/null)" in
+		amdgpu*|i915*|xe*) SETTING=full; AUTOWHY="an AMD or Intel graphics card, with its drivers";;
+		*) AUTOWHY="the desktop is drawn on AMD and Intel cards only; this card ($(cat /run/rudolf/gpu 2>/dev/null)) is used for games and Linux apps";;
+	esac; fi
+	[ "$SETTING" = full ] && [ -e /run/rudolf/persistent ] && [ ! -e $GFXA.trying ] && date -u +%FT%TZ > $GFXA.trying
+	echo "$SETTING $AUTOWHY" > /run/rudolf/display-auto
+}
+gfx_auto_ok() { [ -e /run/rudolf/heartbeat ] && [ -e $GFXA.trying ] && rm -f $GFXA.trying; return 0; }
 display_up() {
-	SETTING=$(cat /etc/rudolf-display 2>/dev/null); SETTING=${SETTING:-games}
+	SETTING=$(cat /etc/rudolf-display 2>/dev/null); SETTING=${SETTING:-auto}; rm -f /run/rudolf/display-auto
 	MODE=soft; REASON=""; XPID=""
 	read_screen; rm -f /run/rudolf/screen-actual
 	if grep -qE 'rudolf.recovery=1|rudolf.nogpu=1|nomodeset|rudolf.softdisplay=1' $RCMD; then REASON="started in recovery or safe graphics mode"
@@ -117,6 +141,7 @@ display_up() {
 	elif [ ! -s /run/rudolf/gpu ]; then REASON="no graphics card driver is loaded"
 	else start_gpu; fi
 	[ $MODE = gpu ] || start_soft
+	gfx_auto
 	echo $MODE > /run/rudolf/display-mode; echo "$REASON" > /run/rudolf/display-reason
 	echo "$(date) display: $MODE ${W}x${H} $RES $FPS fps $REASON"
 	echo "$W $H" > /run/rudolf/screen
@@ -572,7 +597,7 @@ while :; do
 		for i in 1 2 3 4 5; do sleep 2; [ -e /run/rudolf/screen-restart ] || [ -e /run/rudolf/shell-switch ] && break; done
 		W=$(date +%s); if [ $((W - LASTW)) -gt 40 ]; then echo "$(date) woke after $((W - LASTW)) s - the desktop has 90 s to answer"; GRACE=$((W + 90)); fi; LASTW=$W
 		if [ -e /run/rudolf/screen-restart ]; then rm -f /run/rudolf/screen-restart; display_restart; break; fi
-		webkit_trial_ok; native_trial_ok; desk_up_mark; sysext_ok; gpu_ok; shell_switch_limit
+		webkit_trial_ok; native_trial_ok; desk_up_mark; sysext_ok; gpu_ok; gfx_auto_ok; shell_switch_limit
 		# the desktop has handed its data over (or Settings changed): start the browser again, with the shell if it can
 		if [ -e /run/rudolf/shell-switch ]; then rm -f /run/rudolf/shell-switch; echo "$(date) starting the browser again (shell)"
 			pkill -f '[-]-rudolf-kiosk'; for i in 1 2 3 4 5 6; do kill -0 $B 2>/dev/null || break; sleep 1; done; pkill -9 -f '[-]-rudolf-kiosk'; break; fi
