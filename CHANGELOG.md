@@ -8,6 +8,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **Roll back to last stable, USB printers, the accounts' Linux users, the sound cards and microphones list, Oracle's and Tor's encrypted windows' sessions, the Google sign-in setting and Blitzen's facts answer again**: rudolfd refused each of their reads (a GET) before its own code saw it, as it did the system extensions' (#794).
 - Fixed: **the Native desktop's microphone, Voice Recorder and camera** (checklist V1-V3, found on the owner's laptop on
   2026-11-29 on 1.6.3.261129). PipeWire never started: the session opened its log as the desktop user in a folder only
   the system may write, so neither PipeWire nor WirePlumber ran; and WirePlumber, once started, quit at once without its

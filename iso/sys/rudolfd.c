@@ -5558,7 +5558,18 @@ static void api(struct req *r)
 	if (!strncmp(p, "sysext/", 7)) { api_sysext(r, p + 7, post); return; }   /* 1.6.0 (plan Part 13) */
 	if (!strcmp(p, "gpu/driver") || !strncmp(p, "gpu/driver/", 11)) { api_gpudriver(r, p[10] ? p + 11 : "", post); return; }   /* 1.6.1 (plan-1.6.1 Part 19) */
 	if (!strncmp(p, "game/", 5)) { api_game(r, p + 5, post); return; }   /* 1.6.1 (plan-1.6.1 Part 19) */
-	if (!post) { reply_err(r->fd, 400, "use POST"); return; }
+	/* 1.6.3 (the hardware session's follow-up to N39): the reads that live below this line, each one exact, pass it as GETs, so
+	   their own code answers them as it always meant to -- the page asks each of them with a GET (sec50.js accounts/users,
+	   sysupd25.js sys/stable, usbprint60.js print/usb, oneapp59.js orawin/session and torwin/session, oracle58.js web/fedcm,
+	   settings25.js audio, mictest59.js audio/mics, blitzdiag57.js ai/facts), and each was answered 400 "use POST" here. Only
+	   these names, and "audio" only without card= (which chooses the sound card): every action stays POST only. */
+	if (!post) {
+		static const char *const reads[] = { "accounts/users", "sys/stable", "print/usb", "orawin/session", "torwin/session", "web/fedcm", "audio/mics", "ai/facts", NULL };
+		int rd_ok = 0;
+		for (int i = 0; reads[i]; i++) if (!strcmp(p, reads[i])) rd_ok = 1;
+		if (!strcmp(p, "audio") && !qparam(r->query, "card")) rd_ok = 1;
+		if (!rd_ok) { reply_err(r->fd, 400, "use POST"); return; }
+	}
 	/* ---- actions ---- */
 	if (!strcmp(p, "proc/end")) { api_proc_end(r); return; }
 	if (!strcmp(p, "service/restart")) { api_service(r); return; }
