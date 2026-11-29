@@ -8,6 +8,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Developers: docs/hardware-session.md is the brief for the session that does the checks on the owner's own computers: its rules, how it waits, and the order of the checks.
 - Security review of FreeBuff's work (2026-11-29): rudolfd now reaches a file in an extracted folder by descriptor, never again by path. The antivirus's read, quarantine and delete can no longer be turned onto root's files by swapping a folder for a link between the check and the use. A file copied into Downloads is given to the desktop user with lchown. While Guest is signed in, rudolfd refuses every other account's Downloads and desktop; before, nothing was refused while no account's folder was open (home/guest).
 - Developers: AGENTS.md says how agents wait (no timed check-ins on the owner), which work goes to which agent, and that
   every pull request is based on main.
