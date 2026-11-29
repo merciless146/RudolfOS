@@ -1664,6 +1664,12 @@ unless the item is Native's own (then Native is made to match Chromium, never th
    full image or boot files only explained in plain words, a stick too small refused before anything is written, the
    progress and the time left, a check of what was written, the stick safe to remove at the end; the native Settings'
    pages carry it in its new place.
+   - **Changed back, 2026-11-29 (the owner: "the function's presence in backup settings is redundant and should just be
+     combined with its section that already exists in update and recovery settings"):** Make a Rudolf OS USB stick is in
+     Update and recovery alone, after Install and before Recovery (stick30.js `stkSection(c,'make')`; native
+     `stick_sec_upd`); Storage and backup keeps Back up to a USB stick, whose line links to it; Security's "Make a USB
+     stick…" opens it there. stick163_t.js 10/10, stick_t.js 23/23 (both now open Update and recovery); the native test's S7
+     opens Update and recovery.
    - **Status (2026-11-25, scheduled task): done for the page's Settings** (PR "Make a stick in Backup"; Chromium mode and
      Lite, desktop/stick30.js). Found: on the page it was at the end of Storage and backup, after "Keep files on this drive",
      its words about the rescue stick and Recovery mode being why it read as Update and recovery's. Now in Backup's part,

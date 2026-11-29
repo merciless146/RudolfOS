@@ -135,6 +135,7 @@ void page_notif(void); /* settings_notif.c (1.6.3 PR 7) */
 void page_devs(void);  /* settings_devs.c (1.6.3 PR 7) */
 void page_apps(void);  /* settings_apps.c (1.6.3 PR 7) */
 void page_stor(void);  /* settings_stor.c (1.6.3 PR 7b) */
+void stick_sec_upd(void);   /* settings_stor.c: Make a Rudolf OS USB stick, drawn in Update and recovery (1.6.3) */
 void page_priv(void);  /* settings_priv.c (1.6.3 PR 8) */
 void page_sec(void);   /* settings_sec.c (1.6.3 PR 8) */
 void page_health(void); /* settings_health.c (1.6.3 PR 8) */
