@@ -6,6 +6,11 @@
 #   none, neutral (a policy unrelated to extensions), block (ExtensionInstallBlocklist "*"), settings (ExtensionSettings "*" blocked),
 #   allow ("*" blocked, its ID allowed), allowset (ExtensionSettings: "*" blocked, its ID allowed), sources (ExtensionInstallSources empty,
 #   BlockExternalExtensions, the Web Store's addresses blocked).
+# **The page reloads itself** (up to 60 times, 0.4 s apart) until the extension's script answers: an unpacked --load-extension is
+# registered while the first page is already committing, so that one load can miss the content script on a busy machine -- the
+# race that once made this leg report 10 of 11 -- and a reload after registration gives it every time. What a case records is
+# then whether the page loaded **at all** and whether the script **ever** ran (1 or 0, not a count), which is the same finding
+# the plan records and cannot be lost to timing; a policy that stops Chromium's start still loads no page at all.
 # Prints FOUND lines and a screenshot's text when a dialog stops Chromium; PASS when the findings are as recorded in the plan (the day a
 # Chromium release changes them, this fails with what changed). A writable policy folder, Xvfb (xvfb-run), python3, openssl, ImageMagick's import optional.
 #   CHROME=... POLICY_DIR="DIR..." [WAIT=SECONDS] [SHOTS=DIR] sh oraextpol63_t.sh     (Chromium for Testing: /etc/opt/chrome_for_testing/policies/managed; the snap and
@@ -24,7 +29,10 @@ python3 - $T/log <<'P' &
 import http.server, sys
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(s):
-        open(sys.argv[1], 'a').write(s.path + '\n'); s.send_response(200); s.end_headers(); s.wfile.write(b'<p>x')
+        open(sys.argv[1], 'a').write(s.path + '\n'); s.send_response(200); s.end_headers()
+        # the page reloads itself so a load that missed the extension's registration is followed by one that has it (the
+        # extension's own fetch of /ran is the only thing that says it ran; this script says nothing to the server)
+        s.wfile.write(b'<p>x<script>let n=0;function a(){if(++n<60)setTimeout(()=>location.reload(),400)}a()</script>')
     def log_message(*a): pass
 http.server.HTTPServer(('127.0.0.1', 8722), H).serve_forever()
 P
@@ -42,11 +50,17 @@ for c in none neutral block settings allow allowset sources; do
 		*) echo '';;
 	esac > $T/pol; [ -s $T/pol ] && for d in $PD; do cp $T/pol $d/oraextpol63.json; done
 	$CH --user-data-dir=$T/prof-$c --no-first-run --no-default-browser-check $NOSB --load-extension=$T/ext http://127.0.0.1:8722/page >$T/err-$c 2>&1 & C=$!
-	timeout ${WAIT:-12} tail -f /dev/null
+	# to the answer or the deadline (WAIT, in fifths of a second); the page's own reload is what closes the startup race
+	n=0; lim=$(( ${WAIT:-12} * 5 ))
+	while [ $n -lt $lim ]; do
+		r=$(grep -c '^/ran' $T/log 2>/dev/null); [ "${r:-0}" -gt 0 ] && break
+		n=$((n+1)); timeout 0.2 tail -f /dev/null
+	done
 	command -v import >/dev/null && import -window root ${SHOTS:-$T}/shot-$c.png 2>/dev/null
 	kill $C 2>/dev/null; timeout 3 tail -f /dev/null; kill -9 $C 2>/dev/null
-	p=$(grep -c '^/page' $T/log 2>/dev/null); r=$(grep -c '^/ran' $T/log 2>/dev/null); p=${p:-0}; r=${r:-0}
-	echo "FOUND $c: the page loaded $p, the --load-extension's script ran $r"; R="$R $c=$p$r"
+	pn=$(grep -c '^/page' $T/log 2>/dev/null); rn=$(grep -c '^/ran' $T/log 2>/dev/null); pn=${pn:-0}; rn=${rn:-0}
+	p=0; r=0; [ "$pn" -gt 0 ] && p=1; [ "$rn" -gt 0 ] && r=1
+	echo "FOUND $c: the page loaded $pn time(s), the --load-extension's script ran $rn time(s)"; R="$R $c=$p$r"
 done
 echo "FOUND $("$CH" --version 2>/dev/null)"
 # as recorded (docs/plan-1.6.3.md Part 7, step 2): any policy that blocks extensions ("*", by either policy, even with the extension's own
