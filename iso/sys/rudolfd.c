@@ -3543,6 +3543,39 @@ static void api_dl(struct req *r, const char *what, int post)
 		char ob[760]; str s = {0}; sadd(&s, "{\"ok\":true,\"path\":"); sjson(&s, dl_out(dst, ob, sizeof ob)); sadd(&s, ",\"name\":"); sjson(&s, db); sadd(&s, ",\"size\":%lld}", (long long)st.st_size);
 		reply_json(r->fd, &s); return;
 	}
+	if (!strcmp(what, "put")) {
+		/* 1.6.3 (docs/plan-1.6.3.md Part 10, item 1, its last step): a ZIP in the account's own files -- in the page, never on the
+		   disk -- written into that account's Downloads folder, so Archive Manager lists and extracts it on the disk like any
+		   other (20,000 entries, the progress window, Cancel, the antivirus, no size limit) and the page's storage is freed. The
+		   one request of rudolfd's that writes bytes the page sends, and it is narrow: POST only; the signed-in account's own
+		   folder only (Part 10, item 1's rule); a ZIP only (its name ends .zip, its bytes start as a ZIP's do); a NEW file only,
+		   at a free name beside any of the same name (dl_unique), made by descriptor with no link anywhere on the way and never
+		   over a file (O_CREAT | O_EXCL | O_NOFOLLOW), the desktop user's; and only when the drive keeps 64 MB free after it. */
+		if (!post) { reply_err(r->fd, 400, "use POST"); return; }
+		char *name = qparam(r->query, "name"), *acct = qparam(r->query, "acct");
+		if (!acct || !*acct || !strcmp(acct, "shared") || !dl_acct_ok(acct)) { reply_err(r->fd, 400, "which account?"); return; }
+		if (!dlz_acct_mine(acct)) { reply_err(r->fd, 403, "another account's Downloads is not yours"); return; }
+		size_t nl = name ? strlen(name) : 0;
+		if (!dl_name_ok(name) || nl < 5 || strcasecmp(name + nl - 4, ".zip")) { reply_err(r->fd, 400, "only a .zip file"); return; }
+		if (r->blen < 22 || memcmp(r->body, "PK", 2) || !((r->body[2] == 3 && r->body[3] == 4) || (r->body[2] == 5 && r->body[3] == 6))) { reply_err(r->fd, 422, "this is not a ZIP archive"); return; }
+		char hd[300]; if (!dl_acct_dir(acct, hd, sizeof hd)) { reply_err(r->fd, 400, "which account?"); return; }
+		int dd = dl_open_dir(hd, O_PATH); if (dd < 0) { reply_err(r->fd, 500, "the account's Downloads folder cannot be opened"); return; }
+		{ int df = dl_open_dir(hd, O_RDONLY); struct statvfs v; int roomy = df >= 0 && !fstatvfs(df, &v) && (unsigned long long)v.f_bavail * v.f_frsize >= (unsigned long long)r->blen + (64ull << 20);
+		  if (df >= 0) { close(df); }
+		  if (!roomy) { close(dd); reply_err(r->fd, 507, "the drive is too full for it"); return; } }
+		char dst[700]; dl_unique(hd, name, dst, sizeof dst); const char *db = strrchr(dst, '/') + 1;
+		int f = openat(dd, db, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
+		if (f < 0) { int e = errno; close(dd); reply_err(r->fd, e == EEXIST ? 409 : 500, e == EEXIST ? "a file with that name is already there" : strerror(e)); return; }
+		size_t got = 0; int e = 0;
+		while (got < r->blen) { ssize_t k = write(f, r->body + got, r->blen - got); if (k <= 0) { e = k < 0 ? errno : EIO; break; } got += (size_t)k; }
+		if (!e && fsync(f)) e = errno;
+		if (fchown(f, 1000, 1000)) {}
+		if (close(f) && !e) e = errno;
+		if (e) { unlinkat(dd, db, 0); close(dd); reply_err(r->fd, e == ENOSPC ? 507 : 500, e == ENOSPC ? "the drive is full" : strerror(e)); return; }
+		close(dd);
+		char ob[760]; str s = {0}; sadd(&s, "{\"ok\":true,\"path\":"); sjson(&s, dl_out(dst, ob, sizeof ob)); sadd(&s, ",\"name\":"); sjson(&s, db); sadd(&s, ",\"size\":%lld}", (long long)r->blen);
+		reply_json(r->fd, &s); return;
+	}
 	if (!strcmp(what, "clear") && post) {
 		/* 1.5.5: an account's folder of large downloads, deleted (the guest's after sign-out; an account that is removed) */
 		char *a = qparam(r->query, "acct");

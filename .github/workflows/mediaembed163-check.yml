@@ -1,0 +1,26 @@
+name: Media Player's player on Native (N37)
+# Media Player's player (a frame of another site, its YouTube or Vimeo embed) loads in its window on the native desktop as in
+# Chromium's mode, while an app window's own page never leaves the desktop and other apps' windows still refuse frames of other
+# sites (iso/qt/native/mediaembed163_t.js). Publishes nothing, no secrets.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/sys/rudolf-native.c', 'iso/qt/native/mediaembed163_t.js', '.github/workflows/mediaembed163-check.yml']
+permissions: {contents: read}
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "mediaembed163_t.js: Native"
+        run: mkdir -p out && SAME_SCRIPT=mediaembed163_t.js SAME_PORT=8751 SAME_DSP=:97 sh iso/qt/native/same_t.sh $PWD/out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: mediaembed163, retention-days: 7, path: out}

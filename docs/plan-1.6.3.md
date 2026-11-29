@@ -1923,6 +1923,26 @@ item 2.
   paths in a root-only file), `confinepure.py` and `winapi.py` regenerated, and its own tests: a page's half and a host's.
   **Not built here, and not claimed.** Items 2 to 8 are 1.6.4's (moved 2026-11-28).
 
+#### Status (2026-11-29, session): item 1's last step -- the ZIP that was never on the disk
+- **Built:** rudolfd's `POST dl/put?acct=&name=` (`docs/api.md`) is the one request that writes bytes the page sends, and it
+  is narrow:
+  - POST only, into the signed-in account's own Downloads folder only (item 1's rule);
+  - a ZIP only: the name ends `.zip`, and the bytes start as a ZIP's do;
+  - a **new** file only, at a free name beside one of the same name, made by descriptor with no link anywhere on the way
+    and never over a file (`O_CREAT | O_EXCL | O_NOFOLLOW`), the desktop user's;
+  - only when the drive keeps 64 MB free after it.
+- **The page's half** (`dlzip61.js` `dlzToDisk`; `files25.js`'s Extract here): a ZIP in the account's own files larger than
+  1.5 MB (the size above which a download is kept on the disk) is written there first, and its node becomes a reference to
+  it, as a large download's is, so the page's storage is freed. Then Archive Manager lists and extracts it on the disk:
+  20,000 entries, the progress window, Cancel, the antivirus, no size limit. A smaller one stays the page's, read as before,
+  and so does any one when rudolfd is not there or refuses.
+- **Checks:**
+  - `dlzip161api_t.sh` 48-52: the new file and its free name; listed and extracted afterwards; GET, another account,
+    `shared`, a name not `.zip`, a slash and bytes that are not a ZIP's refused; nothing written through a linked folder or
+    over a link;
+  - `dlzip61_t.js` 28-30: a 2 MB ZIP in Documents goes to the disk and opens in the disk window; a small one does not.
+- `confinepure.py` and `winapi.py` regenerated. **Item 1 is done.**
+
 #### Status (2026-11-29, session): item 1's rule, everywhere a request names an account
 Item 1 checked the account a *Downloads* request names against the one signed in. The owner's question about account
 isolation turned up the same shape across the rest of the API: an account's websites' setting (`desktop/owenc`), its desktop's
@@ -2115,8 +2135,7 @@ What a 1.6.3 beta built from `main` today does not have, so that its limits are 
   `--load-extension` as before. The announcement says so.
 - **Part 9:** PipeWire beside PulseAudio is in. The camera and microphone on Native (checklist V1 to V3) are not checked on
   the Vivobook yet: this beta is the first build to carry them.
-- **Part 10:** item 1's ZIP that was never on the disk still opens in the page's own way (it needs a new narrow rudolfd
-  request); items 2 to 8 moved to 1.6.4.
+- **Part 10:** items 2 to 8 moved to 1.6.4 (item 1, the ZIP that was never on the disk included, is done).
 - **Part 11:** Chromium decodes on the card only with Settings' "full" (the default "games" keeps SwiftShader, which VA-API
   cannot draw into: the owner's decision, measured on the Vivobook first), and Native's WebKit has no VA-API plug-in yet.
 - **Part 12:** item 3 (installing beside another system on the same drive) is not built; item 1 (Restart into any other
