@@ -55,6 +55,7 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"audio/mics",
 	"bootfiles",
 	"bootmenu",
+	"bootmenu/next",
 	"bootmenu/set",
 	"bootmenu/windows",
 	"brightness",

@@ -3593,7 +3593,12 @@ static void api_dl(struct req *r, const char *what, int post)
    certificate at the next start (what mokutil --import does, with the simple password hash): MokNew holds the
    certificate as an EFI signature list, MokAuth the SHA-256 of that list followed by the one-time password in
    UCS-2. MokManager asks for the password before it enrolls anything. */
+#ifndef EFIV
 #define EFIV "/sys/firmware/efi/efivars"
+#endif
+#ifndef EFIDIR
+#define EFIDIR "/sys/firmware/efi"   /* (both a stand-in's in iso/qt/host/fixtures/bootapi.c) */
+#endif
 #define SHIMG "605dab50-e046-4300-abb6-3dd810dd8b23"
 #define SBCERT "/usr/share/rudolf/rudolf-sb.crt"
 static unsigned char *sb_cert(size_t *n)
@@ -3694,7 +3699,7 @@ static int efivar_del(const char *name, const char *what)
 }
 static int efivar_write(const char *name, const unsigned char *d, size_t n)
 {
-	const char *w = !strncmp(name, "BootNext-", 9) ? "the computer is to start this entry once, at the next start (Restart into Windows)"
+	const char *w = !strncmp(name, "BootNext-", 9) ? "the computer is to start this entry once, at the next start (Restart into another system)"
 		: !strncmp(name, "LoaderEntryDefault-", 19) ? "the boot menu's default entry was chosen in Settings"
 		: !strncmp(name, "LoaderConfigTimeout-", 20) ? "the boot menu's wait was chosen in Settings"
 		: !strncmp(name, "Mok", 3) ? "Prepare Secure Boot: a request to MokManager to enroll the Rudolf OS key at the next start" : "a firmware setting was changed";
@@ -4036,9 +4041,46 @@ static int boot_entry_run(int mode, str *rep)
 #undef REP
 }
 static void boot_entry_ensure(void) { boot_entry_run(0, NULL); }
+/* 1.6.3 (docs/plan-1.6.3.md Part 12, item 1): every other operating system the firmware can start, not only Windows -- the
+   person's choice of system at each start, whatever is on the computer and on whichever drive. An entry of the firmware's
+   start-up list (Boot####) counts when it names a start-up file (\EFI\...\*.efi) and is not:
+   - this system's own entry (BootCurrent) or one of Rudolf OS's (its title);
+   - the generic \EFI\BOOT\BOOTX64.EFI (USB sticks, discs, and Rudolf OS's own installed drive all use it);
+   - a USB stick, a disc or the network (no file at all);
+   - the firmware's own tools (setup, a shell, diagnostics, firmware updates).
+   Its kind: 1 Windows (bootmgfw.efi), 2 Linux (a shim, GRUB, systemd-boot, or a kernel), 3 another system. Secure Boot is
+   the firmware's own as always: the firmware checks what it starts, and nothing is enrolled for anyone. */
+static int boot_system(unsigned n, char *title, size_t tl)
+{
+	char v[80]; snprintf(v, sizeof v, "Boot%04X-" GLOBALG, n); size_t l = 0; unsigned char *d = efivar(v, &l);
+	if (!d || l < 8) { free(d); return 0; }
+	u16s(d + 6, l - 6, title, tl);
+	size_t i = 6; while (i + 1 < l && (d[i] || d[i + 1])) i += 2; i += 2;
+	uint16_t pl; memcpy(&pl, d + 4, 2);
+	if (i > l) { free(d); return 0; }
+	if (pl > l - i) pl = (uint16_t)(l - i);
+	char f[300] = ""; const unsigned char *p = d + i;
+	for (size_t k = 0; k + 4 <= pl;) { unsigned t = p[k], st = p[k + 1], L = p[k + 2] | p[k + 3] << 8; if (L < 4 || k + L > pl || (t == 0x7f && st == 0xff)) break;
+		if (t == 4 && st == 4) { u16s(p + k + 4, L - 4, f, sizeof f); } k += L; }
+	free(d);
+	char lo[300], lt[200]; size_t k;
+	for (k = 0; f[k] && k + 1 < sizeof lo; k++) { lo[k] = (char)tolower((unsigned char)(f[k] == '/' ? '\\' : f[k])); }
+	lo[k] = 0;
+	for (k = 0; title[k] && k + 1 < sizeof lt; k++) { lt[k] = (char)tolower((unsigned char)title[k]); }
+	lt[k] = 0;
+	size_t fl = strlen(lo);
+	if (!fl || fl < 5 || strcmp(lo + fl - 4, ".efi") || !strcmp(lo, "\\efi\\boot\\bootx64.efi") || !strcmp(lo, "\\efi\\boot\\bootaa64.efi")) return 0;
+	if (strstr(lt, "rudolf")) return 0;
+	{ size_t cl = 0; unsigned char *c = efivar("BootCurrent-" GLOBALG, &cl); int cur = c && cl >= 2 && (unsigned)(c[0] | c[1] << 8) == n; free(c); if (cur) return 0; }
+	const char *tool[] = { "setup", "shell", "diag", "firmware", "bios", "update", "memtest", "recovery", "uefi:", NULL };
+	for (int t = 0; tool[t]; t++) if (strstr(lt, tool[t]) || strstr(lo, tool[t])) return strstr(lo, "bootmgfw.efi") ? 1 : 0;
+	if (strstr(lo, "bootmgfw.efi")) return 1;
+	if (strstr(lo, "shim") || strstr(lo, "grub") || strstr(lo, "systemd-boot") || strstr(lo, "vmlinuz") || strstr(lo, "\\linux\\")) return 2;
+	return 3;
+}
 static void api_bootmenu(struct req *r, const char *what, int post)
 {
-	int efi = !access("/sys/firmware/efi", F_OK);
+	int efi = !access(EFIDIR, F_OK);
 	if (!strcmp(what, "") && !post) {
 		str s = {0}; sadd(&s, "{\"ok\":true,\"uefi\":%s", efi ? "true" : "false");
 		if (efi) {
@@ -4061,6 +4103,23 @@ static void api_bootmenu(struct req *r, const char *what, int post)
 				sadd(&s, "%s{\"n\":\"%04X\",\"title\":", first ? "" : ",", n); sjson(&s, t); sadd(&s, "}"); first = 0;
 			}
 			if (dd) closedir(dd);
+			sadd(&s, "]");
+			/* 1.6.3 (Part 12): every other system, Windows among them, in the firmware's start-up order, then the rest */
+			sadd(&s, ",\"systems\":["); first = 1;
+			{ size_t ol = 0; unsigned char *o = efivar("BootOrder-" GLOBALG, &ol); unsigned list[512]; int nl = 0, no = 0;
+			  for (size_t oi = 0; o && oi + 1 < ol && nl < 256; oi += 2) list[nl++] = o[oi] | o[oi + 1] << 8;
+			  free(o); no = nl;
+			  DIR *d2 = opendir(EFIV); struct dirent *de2;   /* (the entries BootOrder does not name, by number) */
+			  while (d2 && (de2 = readdir(d2)) && nl < 512) { unsigned n; if (strlen(de2->d_name) == 45 && sscanf(de2->d_name, "Boot%4X-", &n) == 1 && !strcmp(de2->d_name + 9, GLOBALG)) list[nl++] = n; }
+			  if (d2) closedir(d2);
+			  for (int a = no; a < nl; a++) for (int b = a + 1; b < nl; b++) if (list[b] < list[a]) { unsigned x = list[a]; list[a] = list[b]; list[b] = x; }
+			  for (int a = 0; a < nl; a++) {
+				int dup = 0;
+				for (int q = 0; q < a; q++) { if (list[q] == list[a]) dup = 1; }
+				if (dup) continue;
+				char t[200]; int kd = boot_system(list[a], t, sizeof t); if (!kd) continue;
+				sadd(&s, "%s{\"n\":\"%04X\",\"kind\":\"%s\",\"title\":", first ? "" : ",", list[a], kd == 1 ? "windows" : kd == 2 ? "linux" : "other"); sjson(&s, t); sadd(&s, "}"); first = 0;
+			  } }
 			sadd(&s, "]");
 		}
 		sadd(&s, "}"); reply_json(r->fd, &s); return;
@@ -4099,6 +4158,14 @@ static void api_bootmenu(struct req *r, const char *what, int post)
 		unsigned char b[2] = { v & 255, v >> 8 };
 		if (efivar_write("BootNext-" GLOBALG, b, 2)) { reply_err(r->fd, 500, "the firmware did not store it"); return; }
 		reply_ok(r->fd, "Windows starts at the next restart"); return;
+	}
+	if (!strcmp(what, "next")) {
+		/* 1.6.3 (Part 12): any other system the list above names, the next start only, as "windows" does for Windows */
+		char *n = qparam(r->query, "n"), t[200]; unsigned v;
+		if (!n || strlen(n) != 4 || sscanf(n, "%4X", &v) != 1 || !boot_system(v, t, sizeof t)) { reply_err(r->fd, 400, "that is not another system of this computer"); return; }
+		unsigned char b[2] = { v & 255, v >> 8 };
+		if (efivar_write("BootNext-" GLOBALG, b, 2)) { reply_err(r->fd, 500, "the firmware did not store it"); return; }
+		str s2 = {0}; sadd(&s2, "{\"ok\":true,\"message\":"); char m[260]; snprintf(m, sizeof m, "%s starts at the next restart", t); sjson(&s2, m); sadd(&s2, "}"); reply_json(r->fd, &s2); return;
 	}
 	reply_err(r->fd, 404, "unknown boot menu action");
 }

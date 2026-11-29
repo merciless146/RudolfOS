@@ -2039,6 +2039,52 @@ then: "Add it as 1.6.3's next step and begin the necessary work to implement it.
 **Not in this part:** cards newer than 6.18's drivers know (WendigOS's newer kernel is for those), and NVIDIA's proprietary
 driver, which is already the `nvidia-driver` extension.
 
+### Part 12. Choosing the system at start-up, and installing beside other systems (the owner, 2026-11-29 09:59 CST; 1.6.4's Part 4, brought back and widened)
+The owner, after the question about kernel anti-cheat (Windows games whose anti-cheat runs in Windows' own kernel cannot run on
+any Linux; the honest way to play them is Windows, started beside Rudolf OS): "If number 3 can be done for Rudolf in 1.6.3, and
+made to cover dual/multi-boot for whatever other operating systems are on the computer (not just Windows), please implement it."
+
+**Items:**
+1. **Restart into any other system** (**built**, 2026-11-29). rudolfd's `bootmenu` lists **every** other operating system
+   the firmware can start, in the firmware's own order, whichever drive it is on: Windows, a Linux (a shim, GRUB,
+   systemd-boot or a kernel) or another (Haiku, a BSD...). `bootmenu/next?n=` makes one start once at the next restart
+   (`BootNext`), as 1.2.5's "Restart into Windows" did for Windows alone.
+   - **Left out:** this system's own entry (`BootCurrent`), Rudolf OS's, the generic `\EFI\BOOT\BOOTX64.EFI` (USB
+     sticks, discs, Rudolf OS's own drive), entries with no file (the network, removable drives), and the firmware's own
+     tools (setup, a shell, diagnostics, firmware updates).
+   - **Where it shows:** Settings › Update and recovery › Boot menu lists them under "Other systems on this computer", each
+     with its own Restart into button. The Power dialog offers the first one, on both engines (`boot30.js`,
+     `rudolf-native.c` `pwr_rows`, `oneapp59.js` `do-pwr`).
+   - **Secure Boot stays as it is:** the firmware checks what it starts, and nothing is enrolled for anyone.
+   - **Checks:** `iso/qt/host/multiboot163_t.sh` (7/7; rudolfd compiled with its EFI variables in a folder of the test's own,
+     `fixtures/bootapi.c`) and `iso/qt/shell2/boot_t.js` (13/13).
+2. **Rudolf OS stays first, and says so** (already there since 1.4.1, kept). At every start, rudolfd puts the installed
+   drive's "Rudolf OS" entry first again when another system's update has moved its own ahead (`boot_entry`, System health
+   says what changed). With item 1, choosing another system is a choice made in Rudolf OS each time, never a change of the
+   order.
+3. **Installing beside other systems on the same drive** (not built; the design of 1.6.4's Part 4, widened to any system):
+   - **Room is made in the other system first.** Windows' Disk Management, or the other Linux's own tools. Rudolf OS never
+     resizes or writes to another system's partition.
+   - **The installer works with a GPT drive's free space,** shown by name, size and kind (EFI system partition, Microsoft
+     reserved, Windows, Linux, swap, recovery, free). It offers only a free area of at least 16 GB, and writes one new
+     partition there (RUDOLFDATA).
+   - **Start-up files go into the drive's existing EFI system partition,** in a folder of its own (`\EFI\rudolf\`: its shim,
+     MokManager and systemd-boot). It never touches `\EFI\Microsoft\`, `\EFI\BOOT\` or another system's folder. The
+     firmware gets an entry of its own ("Rudolf OS", `\EFI\rudolf\shimx64.efi`). It stops, saying so, when the partition
+     is too small.
+   - **Why this is a step of its own:**
+     - **The installer is new.** Today's `install.sh` writes the release's whole hybrid image over the drive (whole-disk
+       only).
+     - **systemd-boot's configuration** lives at the EFI system partition's root (`\loader\`), where another Linux's
+       systemd-boot keeps its own. Rudolf OS's must move to a place of its own (its entries in the bundle, or a
+       configuration read from `\EFI\rudolf\`) without breaking the stick's and the whole-disk install's.
+     - **It needs a QEMU check with two systems on one drive** (one of them Windows' evaluation image, or a Linux), and the
+       owner's check on the Asus desktop with Windows still starting afterwards.
+   - **Not in this item:** resizing anything, a BIOS/MBR drive, repairing a system that does not start, and another
+     system's files from Rudolf OS.
+4. **Secure Boot stays on for every system,** Rudolf OS through Microsoft-signed shim, as now. Rudolf OS never touches the
+   firmware's own keys, so Windows keeps Secure Boot (which some games' anti-cheat requires) and so does any other system.
+
 ## Steps
 - Part 0: first.
 - Part 3: first, after 1.6.2 is stable.
@@ -2073,6 +2119,8 @@ What a 1.6.3 beta built from `main` today does not have, so that its limits are 
 - **Part 10:** items 2 to 8 moved to 1.6.4 (item 1, the ZIP that was never on the disk included, is done).
 - **Part 11:** Chromium decodes on the card only with Settings' "full" (the default "games" keeps SwiftShader, which VA-API
   cannot draw into: the owner's decision, measured on the Vivobook first), and Native's WebKit has no VA-API plug-in yet.
+- **Part 12:** item 3 (installing beside another system on the same drive) is not built; item 1 (Restart into any other
+  system, on any drive) is.
 - **Security, low and known:** the disc images' list (`install/images`) still lists an account's `*.iso` names through a
   path. The security keys' list shows another account's key names, on purpose, because an administrator's reset reads
   it. Accounts without a disk folder, and the live system's accounts, have no session for the account check yet (1.6.4,
