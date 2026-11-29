@@ -3411,7 +3411,7 @@ static void api_dl(struct req *r, const char *what, int post)
 			dl_unique(hd, as ? as : name, dst, sizeof dst);
 			char err[200]; long long sz = 0; int rc = fs_copy_file(src, dst, &sz, err, sizeof err);
 			if (rc) { reply_err(r->fd, rc, err); return; }
-			if (chown(dst, 1000, 1000)) {}
+			if (lchown(dst, 1000, 1000)) {}   /* (1.6.3 review: a link put where the file went is never followed) */
 			char ob[760]; str s = {0}; sadd(&s, "{\"ok\":true,\"path\":"); sjson(&s, dl_out(dst, ob, sizeof ob)); sadd(&s, ",\"name\":"); sjson(&s, strrchr(dst, '/') + 1); sadd(&s, ",\"size\":%lld}", sz);
 			reply_json(r->fd, &s); return;
 		}

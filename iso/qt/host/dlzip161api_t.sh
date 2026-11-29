@@ -91,4 +91,39 @@ ok "29. ...and another account's extraction is not this one's, though the record
 rm -f /run/rudolf/home-session
 o=$(t "GET read?path=$O/game (2)/Made Up Game/data/level.dat")
 ok "30. ...while the same session that unpacked it (here: nobody) still reads it" "$(echo "$o" | grep -q '^HTTP/1.1 200' && echo 1)" "$o"
+# (1.6.3, the security review of 2026-11-29: rudolfd is root, and the folder the extraction made is the desktop user's. Between
+# rudolfd's check of a path and its use, a program of the desktop user's could swap a folder on the way for a link -- and rudolfd
+# would read, delete or move, and give to the desktop user, whatever the link names. Now each file is reached by descriptor and
+# a link anywhere on the way is refused. DLZIPAPI_SWAP (fixtures/dlzipapi.c) makes that swap right after the check, every time.)
+X=/tmp/dlz-outside-$$; mkdir -p $X; chmod 700 $X; trap 'rm -rf $T /tmp/dlz-elsewhere-$$ $X' EXIT
+D="$O/game (2)/Made Up Game/data"
+put() { for f in level.dat victim.dat; do echo ROOTS-OWN-SECRET > $X/$f; chown 0:0 $X/$f; echo inside > "$D/$f"; chown 1000:1000 "$D/$f"; done; }
+back() { [ -L "$D" ] && rm -f "$D"; [ -d "$D.real" ] && mv "$D.real" "$D"; }
+sw() { DLZIPAPI_SWAP="$D|$X" $T/t $S $T/dlzip.sh "$@"; r=$?; back; return $r; }
+put; o=$(sw "GET read?path=$D/level.dat")
+ok "31. a folder swapped for a link to root's files between the check and the read: refused, root's file not read" "$(! echo "$o" | grep -q ROOTS-OWN && echo "$o" | grep -q '^HTTP/1.1 404' && echo 1)" "$o"
+put; o=$(sw "POST file?path=$D/victim.dat&to=quar")
+ok "32. ...before it is quarantined: refused, root's file not moved nor given to the desktop user" "$(echo "$o" | grep -q '^HTTP/1.1 404' && [ -f $X/victim.dat ] && [ "$(stat -c %u $X/victim.dat)" = 0 ] && ! grep -rqs ROOTS-OWN $S/.quarantine && echo 1)" "$o $(ls -ln $X)"
+put; o=$(sw "POST file?path=$D/victim.dat&to=del")
+ok "33. ...before it is deleted: refused, root's file still there" "$(echo "$o" | grep -q '^HTTP/1.1 404' && [ -f $X/victim.dat ] && echo 1)" "$o $(ls -ln $X)"
+put; o=$(t "GET read?path=$D/level.dat" "POST file?path=$D/victim.dat&to=quar")
+q=$(echo "$o" | sed -n 2p | sed 's/.*"name":"\([^"]*\)".*/\1/')
+ok "34. ...while with nothing swapped the same requests work, and the quarantined file is the desktop user's" "$(echo "$o" | sed -n 1p | grep -q '^HTTP/1.1 200.*inside' && echo "$o" | sed -n 2p | grep -q '^HTTP/1.1 200' && [ "$(stat -c %u "$S/.quarantine/$q")" = 1000 ] && [ ! -L "$S/.quarantine/$q" ] && echo 1)" "$o"
+ln -s $X/level.dat "$D/lnk.dat"
+o=$(t "GET read?path=$D/lnk.dat")
+ok "35. a link inside the folder (to root's file) is never followed" "$(! echo "$o" | grep -q ROOTS-OWN && echo "$o" | grep -q '^HTTP/1.1 40[34]' && echo 1)" "$o"
+# (1.6.3, the security review: Guest binds no folder, so it made no session, and while Guest was signed in every account's
+# Downloads and desktop could be named. Its sign-in now says so: home/guest, and RUN/guest-session until an account signs in.)
+rm -f /run/rudolf/home-session /run/rudolf/guest-session
+o=$(t 'GET home/guest' 'POST home/guest' 'GET home?acct=u-bob' 'GET home?acct=u-ann' 'GET home?acct=guest' 'GET home?acct=shared' 'GET zip?name=game.zip&acct=u-bob')
+ok "36. Guest signs in: every account's Downloads (its list, its ZIP) refused; the guest's and the shared one's still reachable" "$(echo "$o" | sed -n 1p | grep -q '^HTTP/1.1 400' && echo "$o" | sed -n 2p | grep -q '^HTTP/1.1 200' && echo "$o" | sed -n 3p | grep -q '^HTTP/1.1 403' && echo "$o" | sed -n 4p | grep -q '^HTTP/1.1 403' && echo "$o" | sed -n 5p | grep -q '^HTTP/1.1 200' && echo "$o" | sed -n 6p | grep -q '^HTTP/1.1 200' && echo "$o" | sed -n 7p | grep -q '^HTTP/1.1 403' && [ "$(stat -c %a /run/rudolf/guest-session)" = 600 ] && echo 1)" "$o"
+o=$(DLZIPAPI_INSTALLED=1 $T/t $S $T/dlzip.sh 'POST home/guest?end=1' 'GET home?acct=u-bob')
+ok "37. ...installed: a request cannot take it back (any window could send one)" "$(echo "$o" | sed -n 1p | grep -q 'kept until an account signs in' && echo "$o" | sed -n 2p | grep -q '^HTTP/1.1 403' && [ -f /run/rudolf/guest-session ] && echo 1)" "$o"
+echo u-ann > /run/rudolf/home-session
+o=$(t 'GET home?acct=u-ann' 'GET home?acct=u-bob' 'POST home/guest')
+ok "38. ...an account signed in is that account, not the guest; and Guest cannot be claimed over it" "$(echo "$o" | sed -n 1p | grep -q '^HTTP/1.1 200' && echo "$o" | sed -n 2p | grep -q '^HTTP/1.1 403' && echo "$o" | sed -n 3p | grep -q '^HTTP/1.1 409' && echo 1)" "$o"
+rm -f /run/rudolf/home-session
+o=$(t 'POST home/guest?end=1' 'GET home?acct=u-bob')
+ok "39. ...live: the guest's sign-out ends it, and the sign-in screen is as before" "$(echo "$o" | sed -n 1p | grep -q '^HTTP/1.1 200.*ended' && echo "$o" | sed -n 2p | grep -q '^HTTP/1.1 200' && [ ! -e /run/rudolf/guest-session ] && echo 1)" "$o"
+ok "40. an account's sign-in removes the guest's marker (home_bind)" "$(grep -q 'home_unbind(); unlink(GUEST_SESSION);' $HERE/../../sys/rudolfd-home.inc && echo 1)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]
