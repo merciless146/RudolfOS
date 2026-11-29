@@ -129,3 +129,34 @@ the same steps on the Vivobook's own screen and speed.
 | V72 | Save a file to the Desktop in Notepad; delete one from the Desktop in File Explorer | The desktop at once | How long until the desktop shows the change |
 | V73 | Settings › Display Properties: choose backgrounds one after another (a drawn one, a static one, a picture of your own, a colour), then Revert; again, then close Settings and Discard | The whole desktop shows each choice at once, before Apply; back on Revert or Discard | Whether each shows at once, full size; whether it goes back |
 | V74 | Display Properties: the accent colour, dark mode, the title bars' style; the screen saver's Preview | The taskbar, menus and title bars change at once; the saver full screen | The same at once, before Apply; the saver over the whole screen, ending on a key without locking |
+
+## Results, 2026-11-29 (the hardware session; 1.6.3.261129, serial 2026112912)
+The hardware session ran in the Vivobook's Debian box (no git), so this section is written from its notes in the
+development link's handoff. The build: 1.6.3.261129 (slot a, Official, kernel 6.18.65-rudolf, Native), desktop ready 16 s
+after start-up (28 s from power-on). devlink commands 000665-000669, all read-only.
+
+| # | Result | What was seen | Fixed by |
+|---|---|---|---|
+| V61 | pass (by the log) | Boot0006 first, the previous entry removed; the photo is still the owner's | |
+| V62 | **pass** | "All is right: the computer can start from this drive" (screenshot) | |
+| V42 | not measured | the Claude app and Claude Code running took about 1.5 GB of 3.3 GB | |
+| V1, V5 | **fail** on Native | "microphone cannot be started": the hardware is there (card 2 acp6x "DMIC capture"), but no PipeWire daemon ran | #798 |
+| V2, V3 | **fail** on Native | "no camera is available or access is blocked": the webcam exists (/dev/video0, 3277:0034, uvcvideo) | #798 |
+| V6, V7, V8 | **fail** on Native | Media Player lists the URL but does not play: its YouTube frame was refused (N37) | #795 |
+| V9 | blocked | no Bluetooth headphones to hand | |
+| V4, V53 | the owner's | calls | |
+
+**Faults found:**
+- **N34:** "Check this computer" closed itself at the Network step, because a one-app page with no window of its own was
+  closed after 15 s. Fixed by #793.
+- **N36:** Recovery held the beta: Recovery's slot was refreshed from any officially signed newer slot, not only from a
+  stable one. Fixed by #790; the Vivobook's slot r reads 1.6.2.261124 once a build with it has run a day online.
+- **N37:** Media Player's embedded player was refused on Native. Fixed by #795.
+- **N38:** an empty-slot warning in Update and recovery. Fixed by #794.
+- **N39:** "The system extensions could not be read". rudolfd refused the GET. Fixed by #794; the same fault in nine other
+  reads, by #802.
+
+**The health log** has "memory ran out" once, and 90 °C reached several times. No self-test file was found.
+
+**To retry on the next beta:** V1-V3 and V5, V6-V8, N34 (the check through every step), N38 and N39, and Recovery reading
+the stable release. Then sitting 2 (power) when the owner is ready.
