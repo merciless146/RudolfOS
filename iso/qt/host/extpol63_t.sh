@@ -156,7 +156,11 @@ for e in ruffle frames; do mkdir -p $T/$e-dir; echo "fetch(\"/ran-$e\")" > $T/$e
 	printf '{"manifest_version":3,"name":"%s","version":"1.0","content_scripts":[{"matches":["http://127.0.0.1/*"],"js":["c.js"],"run_at":"document_start"}]}\n' "$e" > $T/$e-dir/manifest.json
 	done
 mkdir -p $T/pub; openssl genrsa -out $T/ruffle.pem 2048 2>/dev/null; openssl genrsa -out $T/frames.pem 2048 2>/dev/null
-for e in ruffle frames; do python3 $MK pack $T/$e-dir $T/pub/$e.crx $T/$e.pem >/dev/null || { echo "FAIL: the packer did not run"; exit 1; }; done
+# the release step packs the frames extension with --shell-excluded, and the machine's policy is the one that follows that
+# metadata: without it here, the machine's policy would name both extensions and test 25 would be measuring the fixture, not
+# the policy
+for e in ruffle frames; do X=""; [ $e = frames ] && X=--shell-excluded
+	python3 $MK pack $T/$e-dir $T/pub/$e.crx $T/$e.pem $X >/dev/null || { echo "FAIL: the packer did not run"; exit 1; }; done
 python3 $MK update $T/pub http://127.0.0.1:8724/ext $T/pub/ruffle.crx.json $T/pub/frames.crx.json >/dev/null
 python3 - "$T/pub/policy.json" "$T/pol.json" "$UPD" <<'P'
 import json, sys
