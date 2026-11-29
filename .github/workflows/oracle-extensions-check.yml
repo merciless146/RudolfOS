@@ -83,7 +83,9 @@ jobs:
         run: |
           sudo mkdir -p /etc/opt/chrome_for_testing/policies/managed && sudo chmod 777 /etc/opt/chrome_for_testing/policies/managed
           CHROME=$(node -e "console.log(require('playwright').chromium.executablePath())") POLICY_DIR=/etc/opt/chrome_for_testing/policies/managed xvfb-run -a -s "-screen 0 1280x800x24" sh iso/qt/host/extpol63_t.sh
-      - name: The Chromium snap (the releases') -- the same policy, read from where it reads them
+      - name: The Chromium snap (the releases') -- where the snap reads its policies
+        # The snap reads /etc/chromium-browser/policies/managed, not /etc/chromium/policies/managed; on the device the session
+        # symlinks the second to the first, so the policy lives in one place and both readers see it.
         run: |
-          for d in /etc/chromium/policies/managed /etc/chromium-browser/policies/managed; do sudo mkdir -p $d && sudo chmod 777 $d; done
-          for d in /etc/chromium/policies/managed /etc/chromium-browser/policies/managed; do CHROME=/snap/bin/chromium POLICY_DIR=$d WAIT=30 xvfb-run -a -s "-screen 0 1280x800x24" sh iso/qt/host/extpol63_t.sh; done
+          sudo mkdir -p /etc/chromium-browser/policies/managed && sudo chmod 777 /etc/chromium-browser/policies/managed
+          CHROME=/snap/bin/chromium POLICY_DIR=/etc/chromium-browser/policies/managed WAIT=30 xvfb-run -a -s "-screen 0 1280x800x24" sh iso/qt/host/extpol63_t.sh
