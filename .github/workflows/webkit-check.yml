@@ -7,7 +7,7 @@
 name: Lite engine check
 on:
   push:
-    paths: ['iso/sys/rudolf-webkit.c', 'iso/qt/webkit/links60_ci.py', 'iso/qt/webkit/files61_ci.py', 'iso/sys/rudolf-portal.c', 'desktop/linux26.js', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/qt/host/native59_t.sh', 'iso/qt/host/bgpage161_t.sh', 'iso/qt/host/chunks161_t.sh', 'iso/qt/host/rest161_t.sh', 'desktop/rest61.js', 'iso/qt/host/lean161_t.sh', 'desktop/lean61.js', 'iso/qt/host/apppage161_t.sh', 'desktop/oapage61.py', 'desktop/build19.py', 'desktop/svc60.js', 'iso/qt/host/hwcnative160_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/xwmclient.c', 'iso/qt/host/csd161_t.sh', 'iso/sys/rudolf-display.c', 'desktop/oneapp59.js', 'iso/qt/webkit/webrtc59_ci.py', 'iso/systools/addwebkit.sh', '.github/workflows/webkit-check.yml', 'iso/qt/webkit/**']
+    paths: ['iso/sys/rudolf-webkit.c', 'iso/qt/webkit/links60_ci.py', 'iso/qt/webkit/files61_ci.py', 'iso/sys/rudolf-portal.c', 'desktop/linux26.js', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/qt/host/native59_t.sh', 'iso/qt/host/bgpage161_t.sh', 'iso/qt/host/chunks161_t.sh', 'iso/qt/host/rest161_t.sh', 'desktop/rest61.js', 'iso/qt/host/lean161_t.sh', 'desktop/lean61.js', 'iso/qt/host/apppage161_t.sh', 'desktop/oapage61.py', 'desktop/build19.py', 'desktop/svc60.js', 'iso/qt/host/hwcnative160_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/xwmclient.c', 'iso/qt/host/csd161_t.sh', 'iso/sys/rudolf-display.c', 'desktop/oneapp59.js', 'iso/qt/webkit/webrtc59_ci.py', 'iso/systools/addwebkit.sh', '.github/workflows/webkit-check.yml', 'iso/qt/webkit/**', 'iso/sys/capfix.h', 'iso/systools/mkpipewire.sh', 'iso/systools/pwconf/**', 'iso/sys/root/usr/lib/rudolf/sound', 'iso/sys/root/usr/lib/rudolf/camera']
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Packages (as the release workflow installs them)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xdotool libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-nice gstreamer1.0-pipewire pipewire wireplumber libpipewire-0.3-0t64 libspa-0.2-modules glib-networking xvfb imagemagick >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xdotool libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-pulseaudio gstreamer1.0-libav gstreamer1.0-nice gstreamer1.0-pipewire pipewire wireplumber libpipewire-0.3-0t64 libspa-0.2-modules glib-networking xvfb imagemagick >/dev/null
       - name: Build rudolf-webkit
         run: gcc -O2 -Wall -Wno-deprecated-declarations -o rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
       - name: Build rudolf-native (1.5.9, plan Part 12)
@@ -35,10 +35,10 @@ jobs:
           set -e
           R=$RUNNER_TEMP/root; MA=$(gcc -print-multiarch); GS=$R/usr/lib/$MA/gstreamer-1.0
           bad=
-          for p in pipewire interleave transcode; do [ -e "$GS/libgst$p.so" ] || bad="$bad $p"; done
-          if [ -n "$bad" ]; then echo "::error title=Capture plug-ins::the layer has no$bad (apt-get install gstreamer1.0-pipewire gstreamer1.0-plugins-good gstreamer1.0-plugins-bad)"; exit 1; fi
+          for p in pipewire interleave transcode video4linux2 pulseaudio encoding audiorate voaacenc x264; do [ -e "$GS/libgst$p.so" ] || bad="$bad $p"; done
+          if [ -n "$bad" ]; then echo "::error title=Capture plug-ins::the layer has no$bad (apt-get install gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-pulseaudio)"; exit 1; fi
           ldd "$GS/libgstpipewire.so" | grep -q 'libpipewire-0.3.so.0 =>' || { echo "::error title=Capture plug-ins::libgstpipewire.so does not reach libpipewire-0.3.so.0"; exit 1; }
-          echo "::notice title=Capture plug-ins::pipewire, interleave and transcode in the layer; libgstpipewire reaches libpipewire"
+          echo "::notice title=Capture plug-ins::pipewire, interleave, transcode, video4linux2, pulseaudio, encoding, audiorate, voaacenc and x264 in the layer; libgstpipewire reaches libpipewire"
       - name: What it adds to the latest release's base layer (the real size)
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
@@ -180,6 +180,16 @@ jobs:
           (sudo timeout 20 chroot $B /usr/bin/env -i DISPLAY=:99 HOME=/root/h LIBGL_ALWAYS_SOFTWARE=1 PATH=/usr/bin:/bin /usr/bin/rudolf-webkit --size=800x600 http://127.0.0.1:8081/mse58.html > mse.txt 2>&1) || true
           r=$(grep -o 'RUDOLF-MSE.*' mse.txt | head -1); echo "::notice title=Lite video formats::${r:-no answer}"
           echo "$r" | grep -q 'vp9=true' && echo "$r" | grep -q 'opus=true' && echo "$r" | grep -q 'h264=true' && echo "$r" | grep -q 'aac=true' || { echo "::error title=Lite video::YouTube's VP9 with Opus, or H.264 with AAC, is not offered (${r:-no answer})"; grep -i gst mse.txt | head -5; exit 1; }
+      - name: Native's microphone, Voice Recorder and camera path on the base layer itself (1.6.3.261129, checklist V1-V3)
+        if: always()
+        run: |
+          # the session's sound start (PipeWire and WirePlumber as the desktop user), then the layer's WebKit with a test
+          # microphone: getUserMedia, its level, MediaRecorder's sound and video, the camera's v4l2 provider (chroot)
+          gcc -O2 -Wall -o capprobe163 iso/qt/webkit/capprobe163.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
+          pgrep Xvfb >/dev/null || { Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 & sleep 1; }
+          sh iso/qt/webkit/capture163_ci.sh $RUNNER_TEMP/base ./capprobe163 :99 | tee capture-result.txt; r=${PIPESTATUS[0]}
+          echo "::notice title=Native capture on the base layer::$(tail -1 capture-result.txt) — $(grep -E '^FAIL|^capture|^NOTE' capture-result.txt | cut -c1-220 | tr '\n' '|' | sed 's/::/: /g')"
+          exit $r
       - name: The three ways the Lite desktop draws (1.5.8, --draw=gpu, mixed, soft)
         run: |
           export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1

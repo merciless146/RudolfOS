@@ -1775,6 +1775,25 @@ Linux apps, which use the Debian container's own stack.
 - **Left, and it needs the Vivobook:** checklist V1-V3 (the camera's preview, a photo, a 5 s clip, then with PipeWire
   stopped) and V42 (the idle memory, before and after) -- the owner's, on the laptop, as the part says.
 
+#### 1.6.3.261129 on the Vivobook: V1-V3 still failed, and why (session, 2026-11-29)
+The hardware session found no `pipewire` or `wireplumber` process (devlink 000665-000669). The shipped `base.sfs`
+(r2026112912), taken apart and run in a chroot, showed four faults in this part's start-up and a wrong premise:
+- `sound start` ran `su rudolf -c "nohup pipewire >>/run/rudolf/pipewire.log ..."`: `/run/rudolf` is root's, so the
+  desktop user's shell could not open the log and ran nothing ("Permission denied"; su still returned 0). WirePlumber then
+  quit at once three ways: `liblua5.4.so.0` was never copied (`mkpipewire.sh` copied the programs' libraries, not the
+  modules'), it needs the session bus (its portal plug-in), and its Bluetooth monitor needs systemd-logind. All fixed
+  (the log made the desktop user's, the bus named, the modules' libraries copied, `pwconf/51-no-bluez`).
+- **The premise was wrong:** WebKitGTK 2.52 sets `pipewiredeviceprovider`'s rank to 0 when it starts and reaches PipeWire
+  only through the xdg Camera portal, which Rudolf OS does not run. Its camera and microphone come from GStreamer's own
+  device monitor: `video4linux2` (V4L2) for the camera, `pulseaudio` for the microphone. So PipeWire, now running, is not
+  what makes Native capture; it stays for what else may use it (Flatpak apps), and the owner may decide to drop it.
+- MediaRecorder in this WebKit records only MP4 and offers it only with an AAC encoder; the image had none (its FFmpeg
+  decodes only), so the Recorder threw NotSupportedError. `voaacenc`, `x264`, `encoding` and `audiorate` are added
+  (`addwebkit.sh`, fatal when missing), and rudolf-native gives the microphone a sample rate (`sys/capfix.h`), without
+  which WebKit's recordings were 0 bytes. `qt/webkit/capture163_ci.sh` (webkit-check.yml) runs the session's start-up and
+  the layer's own WebKit and fails on any of this; `layercheck.sh` names each missing piece.
+- Left for the owner, in the next beta: V1, V2, V3 and V5 on Native.
+
 ### Part 10. Archive Manager: unpacking and installing made easier (the owner's question, 2026-11-28; item 1 in the PRs
 below, items 2 to 8 moved to `docs/plan-1.6.4.md`, Part 5)
 

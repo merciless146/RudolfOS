@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Rudolf OS 1.6.3.261129 (checklist V1-V3): what the Native desktop's Voice Recorder and Camera do, asked of the
+     image's own WebKit by capprobe163 (capture163_ci.sh): the microphone as the Recorder opens it (audio: true), its
+     level as the Recorder's meter reads it (an analyser, connected to nothing), a recording as the Recorder makes it
+     (MediaRecorder with no type), and a video as the Camera records one (a picture's track with the microphone's).
+     The title ends "DONE key=value | ...". GPL-2.0-or-later. -->
+<meta charset="utf-8"><title>capture</title><canvas width="320" height="240"></canvas>
+<script>
+const o = [], wait = ms => new Promise(r => setTimeout(r, ms));
+async function record(s) {
+	const r = new MediaRecorder(s); let n = 0; r.ondataavailable = e => { n += e.data.size; };
+	r.start(250); await wait(3000);
+	await new Promise(x => { r.onstop = x; r.stop(); setTimeout(x, 8000); }); await wait(300);
+	return n + ' ' + (r.mimeType || '-').replace(/ /g, '');
+}
+(async () => {
+	let mic = null;
+	try { mic = await navigator.mediaDevices.getUserMedia({audio: true}); o.push('mic=ok'); }
+	catch (e) { o.push('mic=ERR ' + e.name + ': ' + e.message); }
+	if (mic) {
+		try {
+			const ac = new AudioContext(), an = ac.createAnalyser(); ac.createMediaStreamSource(mic).connect(an);
+			const b = new Uint8Array(an.fftSize); let mx = 0;
+			for (let i = 0; i < 30; i++) { await wait(100); an.getByteTimeDomainData(b); mx = Math.max(mx, Math.max(...b) - Math.min(...b)); }
+			o.push('level=' + mx); ac.close();
+		} catch (e) { o.push('level=ERR ' + e.name); }
+		try { o.push('rec=' + await record(mic)); } catch (e) { o.push('rec=ERR ' + e.name + ': ' + e.message); }
+		try {
+			const c = document.querySelector('canvas'), g = c.getContext('2d'); let f = 0;
+			const iv = setInterval(() => { g.fillStyle = 'hsl(' + (f++ * 7 % 360) + ',80%,50%)'; g.fillRect(0, 0, 320, 240); }, 33);
+			const s = new MediaStream([...c.captureStream(30).getVideoTracks(), ...mic.getAudioTracks()]);
+			o.push('video=' + await record(s)); clearInterval(iv);
+		} catch (e) { o.push('video=ERR ' + e.name + ': ' + e.message); }
+		mic.getTracks().forEach(t => t.stop());
+	}
+	try { o.push('devices=' + (await navigator.mediaDevices.enumerateDevices()).map(d => d.kind).join(',')); } catch (e) { o.push('devices=ERR'); }
+	document.title = 'DONE ' + o.join(' | ');
+})();
+</script>

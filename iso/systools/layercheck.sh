@@ -2,10 +2,19 @@
 # Rudolf OS 1.6.3 (docs/plan-1.6.3.md Part 9): what a base layer itself must carry for the Native desktop to capture --
 # not what the tree it was made from had, and not that mkrootfs.sh ran mkpipewire.sh. Asked of the packed layer, so a
 # build that copied the files and then lost them in mklayers.sh (or repacked the wrong tree) is caught here.
-#   usr/bin/pipewire                                  the daemon (WebKitGTK 2.52 captures only through PipeWire)
+#   usr/bin/pipewire                                  the daemon
 #   usr/bin/wireplumber                               its session manager (the camera's monitor lives in it)
 #   usr/lib/MA/spa-0.2/v4l2/libspa-v4l2.so            the camera's SPA plug-in
 #   etc/wireplumber/.../51-no-alsa.{lua,conf}         the drop-in that keeps WirePlumber off the sound cards
+#   etc/wireplumber/.../51-no-bluez.{lua,conf}        and off Bluetooth (it needs systemd-logind; 1.6.3.261129)
+#   usr/lib/MA/liblua5.4.so.0                         WirePlumber's Lua: without it WirePlumber quits at once (261129)
+# and, in a layer that carries WebKit, the GStreamer plug-ins Native's WebKit captures and records with (1.6.3.261129, devlink 000665-000669: WebKitGTK
+# 2.52 puts PipeWire's device provider out of use and reaches PipeWire only through the xdg Camera portal, which Rudolf
+# OS does not run, so its camera and microphone come from GStreamer's own device providers):
+#   gstreamer-1.0/libgstvideo4linux2.so               the camera (v4l2deviceprovider, v4l2src)
+#   gstreamer-1.0/libgstpulseaudio.so                 the microphone (pulsedeviceprovider, pulsesrc)
+#   gstreamer-1.0/libgst{encoding,audiorate,voaacenc,x264}.so   MediaRecorder: encodebin2, and the only container
+#                                                     this WebKit records (MP4) with its AAC and H.264 encoders
 #   and no usr/bin/pipewire-pulse                     PulseAudio stays the sound server (the owner's choice, 2026-11-27)
 #   sh layercheck.sh BASE.SFS
 # Prints PASS with the sizes, or FAIL naming what is missing; exits 1 then, 2 when the image cannot be read.
@@ -23,6 +32,16 @@ exe /usr/bin/pipewire "pipewire (the daemon)"
 exe /usr/bin/wireplumber "wireplumber (the session manager)"
 any '/usr/lib/[^/]+/spa-0\.2/v4l2/libspa-v4l2\.so' "the v4l2 SPA plug-in (libspa-v4l2.so)"
 any '/etc/wireplumber/.*/51-no-alsa\.(lua|conf)' "the 51-no-alsa drop-in (WirePlumber must not take the sound cards)"
+any '/etc/wireplumber/.*/51-no-bluez\.(lua|conf)' "the 51-no-bluez drop-in (WirePlumber quits without systemd-logind)"
+any '/usr/lib/[^/]+/liblua5\.4\.so\.0' "liblua5.4.so.0 (WirePlumber's Lua scripting: it quits without it)"
+# (asked of a layer that carries WebKit -- a release's always does; pipewire-check.yml packs PipeWire's tree alone)
+WK=; grep -qE ' squashfs-root/usr/lib/[^/]+/webkit2gtk-4\.1/WebKitWebProcess$' "$L" && WK=1
+if [ -n "$WK" ]; then
+	for p in video4linux2:"the camera" pulseaudio:"the microphone" encoding:"MediaRecorder's encodebin2" audiorate:"MediaRecorder's audio" \
+		voaacenc:"MediaRecorder's AAC (the Recorder)" x264:"MediaRecorder's H.264 (the Camera's videos)"; do
+		any "/usr/lib/[^/]+/gstreamer-1\.0/libgst${p%%:*}\.so" "libgst${p%%:*}.so (${p#*:})"
+	done
+fi
 if grep -qE ' squashfs-root/usr/bin/pipewire-pulse$' "$L"; then bad="$bad pipewire-pulse (PulseAudio must stay the sound server)"; fi
 if [ -n "$bad" ]; then
 	echo "layercheck: $S does not carry:$bad"
@@ -30,5 +49,6 @@ if [ -n "$bad" ]; then
 	echo "layercheck: them in mkrootfs.sh and ci_release.sh; a layer made another way must add them too."
 	exit 1
 fi
-echo "PASS $(basename "$S") carries PipeWire's daemon, WirePlumber, the camera's v4l2 SPA plug-in and the 51-no-alsa"
-echo "     drop-in, and no pipewire-pulse"
+echo "PASS $(basename "$S") carries PipeWire's daemon, WirePlumber, the camera's v4l2 SPA plug-in, the 51-no-alsa"
+if [ -n "$WK" ]; then echo "     and 51-no-bluez drop-ins, WirePlumber's Lua, WebKit's capture and recording plug-ins, and no pipewire-pulse"
+else echo "     and 51-no-bluez drop-ins, WirePlumber's Lua, and no pipewire-pulse (no WebKit in this layer: its plug-ins not asked)"; fi

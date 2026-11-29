@@ -8,6 +8,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **the Native desktop's microphone, Voice Recorder and camera** (checklist V1-V3, found on the owner's laptop on
+  2026-11-29 on 1.6.3.261129). PipeWire never started: the session opened its log as the desktop user in a folder only
+  the system may write, so neither PipeWire nor WirePlumber ran; and WirePlumber, once started, quit at once without its
+  Lua library, without the session bus and with its Bluetooth monitor, which needs a login manager Rudolf OS does not
+  have. All four are fixed. More important, Native's WebKit does not capture through PipeWire at all (it uses it only
+  through a desktop portal Rudolf OS does not run): its camera comes from GStreamer's V4L2 plug-in, now in the system
+  again, and its microphone from PulseAudio. It records only MP4, which needs AAC and H.264 encoders the system lacked,
+  so every recording failed to start; they are added, with the encoder pieces they need, and Native asks the microphone
+  for a sample rate, without which its recordings were empty. Native's recordings are saved as .M4A and .MP4. A check
+  now runs the session's start-up and the system's own WebKit and fails if any of this is missing.
 - New: **a large ZIP in your own files opens and extracts on the disk** (plan Part 10, item 1, its last step): Archive Manager and File Explorer's Extract here write a ZIP larger than 1.5 MB that was never on the disk into your Downloads folder first (rudolfd's new, narrow `dl/put`), so it gets the full list, the progress window, Cancel, the antivirus and no size limit, and the page's storage is freed.
 - New: **Restart into any other system on the computer**, not only Windows (plan Part 12, item 1): Settings › Update and recovery › Boot menu lists every operating system the computer's firmware can start, on any drive (Windows, a Linux, another), each with its own Restart into button, and the Power dialog offers the first. The next start goes there once; Secure Boot stays as it is.
 - New: **Chromium decodes video on the graphics card** (VA-API) when Settings' graphics setting is "full" and a decoder for the card is in the image (plan Part 11, item 2), and the self-test's new `gpu` line says which card the computer has, whether its Vulkan driver and video decoder are there, and whether Chromium is using it (item 3; System health › Self-test).
