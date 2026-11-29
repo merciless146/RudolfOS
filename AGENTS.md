@@ -22,6 +22,22 @@ finishing, it updates that file. Neither this file nor the handoff ever holds a 
 A fork without that repository keeps `HANDOFF.md` in the fork itself: read it first, update it before finishing, and
 skip the private one.
 
+## Waiting, and who does what
+Agents' time costs money, Claude's especially; waiting must not spend it.
+- **Waiting on the owner** (a merge, a choice, a hardware check, a key): stop. Write what is waited for in `HANDOFF.md`,
+  send the owner one notification, and end the session. No timed check-ins, no re-arming reminders, no loops: the owner's
+  next message, or a GitHub event on a subscribed pull request, starts the work again.
+- **Waiting on GitHub's checks:** at most one timed re-check per pull request, then report what is known and stop.
+- A long piece of work may schedule its own continuation only while it has work it can do without the owner, and says
+  in the handoff where it stopped.
+- **Who does what** (the owner, 2026-11-29): long, well-defined building with a model to follow (the native apps from
+  the page's own), audits and write-ups, conflicts, follow-up PRs and test repairs go to a free agent (Freebuff).
+  Claude is kept for the security-critical parts (keys and signing, Secure Boot and Recovery, rudolfd's requests and
+  confinement, accounts and their files, administrator and two-step prompts), for reviewing other agents' pull requests
+  that touch them before the owner merges, and for plans and hard diagnosis.
+- Every pull request's base is `main` (or `kryptonite` for WendigOS's held work), never another work branch: merging a
+  PR into a work branch puts nothing in `main`.
+
 ## Keys and secrets
 - **Never share, upload, commit or handle a private key.** No session, Claude's or another agent's, ever handles one.
 - The release key `rudolf-signing.pem` lives only in the GitHub secret `RPK_SIGNING_KEY`. Only its public key may appear

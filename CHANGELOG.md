@@ -8,6 +8,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Developers: AGENTS.md says how agents wait (no timed check-ins on the owner), which work goes to which agent, and that
+  every pull request is based on main.
 - New: **the desktop's Chromium installs only Rudolf OS's own two extensions and refuses every other one itself** (Part 7,
   step 2): Ruffle for Oracle and the web frames extension are signed CRX files, forced in from an address on the computer's own
   loopback, and a policy file blocks every other extension. Two policies, because the folder is one for the whole computer:
