@@ -3391,15 +3391,22 @@ static void menu_toggle(void)
    focus, Enter or a click chooses. Shut down and Restart end the session first, Sleep locks the screen. */
 /* (1.6.0) and, as boot30.js adds it, "⊞ Restart into Windows" after Restart when the firmware has a Windows entry (the Vivobook):
    the page's own steps (#app=do-pwr: the administrator's password, the firmware asked to start Windows once), then the restart */
-static GtkWidget *PWRA; static GdkPixbuf *PWRBG; static int PWRF, PWRH = -1, NPWR = 4; static double PWRB[5][4]; static char PWRWN[16], PWRWT[128];
+static GtkWidget *PWRA; static GdkPixbuf *PWRBG; static int PWRF, PWRH = -1, NPWR = 4; static double PWRB[5][4]; static char PWRWN[16], PWRWT[128], PWRWL[180]; static int PWRWK = 1;
 static const char *PWRT[5] = {"⏻ Shut down", "↻ Restart", "☾ Sleep", "Cancel"}, *PWRK[5] = {"poweroff", "reboot", "suspend", "x"};
 static void pwr_rows(void)
 {
 	static const char *const T4[4] = {"⏻ Shut down", "↻ Restart", "☾ Sleep", "Cancel"}, *const K4[4] = {"poweroff", "reboot", "suspend", "x"};
-	PWRWN[0] = 0; JV *m = jget("/api/bootmenu"), *w = jbool(m, "uefi") ? jprop(m, "windows") : NULL, *w0 = w && w->t == 4 ? jat(w, 0) : NULL;
-	if (w0) { jstr(w0, "n", PWRWN, sizeof PWRWN); jstr(w0, "title", PWRWT, sizeof PWRWT); if (strspn(PWRWN, "0123456789ABCDEFabcdef") != strlen(PWRWN)) PWRWN[0] = 0; }
+	/* 1.6.3 (Part 12): the first other system in the firmware's order ("systems"; "windows" from a rudolfd before it), labelled
+	   as boot30.js bootNextLabel labels it: "⊞ Restart into Windows", or "↻ Restart into <its title, first letter upper case>" */
+	PWRWN[0] = 0; PWRWK = 1; JV *m = jget("/api/bootmenu"), *w = jbool(m, "uefi") ? jprop(m, "systems") : NULL; int sys = w && w->t == 4;
+	if (!sys) w = jbool(m, "uefi") ? jprop(m, "windows") : NULL;
+	JV *w0 = w && w->t == 4 ? jat(w, 0) : NULL;
+	if (w0) { char kd[16] = "windows"; jstr(w0, "n", PWRWN, sizeof PWRWN); jstr(w0, "title", PWRWT, sizeof PWRWT); if (sys) jstr(w0, "kind", kd, sizeof kd);
+		PWRWK = !strcmp(kd, "windows"); if (strspn(PWRWN, "0123456789ABCDEFabcdef") != strlen(PWRWN) || strlen(PWRWN) != 4) PWRWN[0] = 0; }
 	jfree(m); NPWR = 0;
-	for (int i = 0; i < 4; i++) { PWRT[NPWR] = T4[i]; PWRK[NPWR++] = K4[i]; if (i == 1 && PWRWN[0]) { PWRT[NPWR] = "⊞ Restart into Windows"; PWRK[NPWR++] = "windows"; } }
+	if (PWRWN[0]) { if (PWRWK && !strcasecmp(PWRWT, "Windows Boot Manager")) snprintf(PWRWL, sizeof PWRWL, "⊞ Restart into Windows");
+		else { char nm[128]; snprintf(nm, sizeof nm, "%s", PWRWT); if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] -= 32; snprintf(PWRWL, sizeof PWRWL, "%s Restart into %s", PWRWK ? "⊞" : "↻", nm); } }
+	for (int i = 0; i < 4; i++) { PWRT[NPWR] = T4[i]; PWRK[NPWR++] = K4[i]; if (i == 1 && PWRWN[0]) { PWRT[NPWR] = PWRWL; PWRK[NPWR++] = "windows"; } }
 }
 static void pwr_geom(cairo_t *cr, double *bx, double *by, double *bw, double *bh)
 {
@@ -3431,7 +3438,7 @@ static void pwr_do(int i)
 {
 	if (i < 0) return; pwr_close(); const char *a = PWRK[i];
 	if (!strcmp(a, "x")) return;
-	if (!strcmp(a, "windows")) { char *t = g_uri_escape_string(PWRWT, NULL, FALSE), ex[300]; snprintf(ex, sizeof ex, "&op=windows&n=%s&t=%s", PWRWN, t); g_free(t); app_open_ex("do-pwr", NULL, ex, 0); return; }
+	if (!strcmp(a, "windows")) { char *t = g_uri_escape_string(PWRWT, NULL, FALSE), ex[300]; snprintf(ex, sizeof ex, "&op=%s&n=%s&t=%s", PWRWK ? "windows" : "next", PWRWN, t); g_free(t); app_open_ex("do-pwr", NULL, ex, 0); return; }
 	if (!strcmp(a, "suspend")) { power("lock"); char p[80]; snprintf(p, sizeof p, "/api/power?action=suspend"); http("POST", p, NULL, 0, NULL); return; }
 	power(a);
 }

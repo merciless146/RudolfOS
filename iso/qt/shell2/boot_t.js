@@ -9,9 +9,10 @@ const T = {'.wasm': 'application/wasm', '.js': 'text/javascript', '.mjs': 'text/
 const M = {uefi: true, loader: true, def: '', to: '', windows: [{n: '0003', title: 'Windows Boot Manager'}], calls: []};
 const api = (a, q) => {
   M.calls.push(a + (q ? '?' + q : ''));
-  if (a == 'bootmenu') return {ok: true, uefi: M.uefi, loader: M.loader, entries: ['rudolf-start.conf', 'rudolf-recovery.conf', 'rudolf-check.conf', 'rudolf-ram.conf', 'rudolf-debug.conf', 'auto-reboot-to-firmware-setup'], selected: 'rudolf-start.conf', default: M.def, timeout: M.to, windows: M.windows};
+  if (a == 'bootmenu') return {ok: true, uefi: M.uefi, loader: M.loader, entries: ['rudolf-start.conf', 'rudolf-recovery.conf', 'rudolf-check.conf', 'rudolf-ram.conf', 'rudolf-debug.conf', 'auto-reboot-to-firmware-setup'], selected: 'rudolf-start.conf', default: M.def, timeout: M.to, windows: M.windows, ...(M.systems ? {systems: M.systems} : {})};
   if (a == 'bootmenu/set') { const p = new URLSearchParams(q); M.def = p.get('default'); M.to = p.get('timeout'); return {ok: true, message: 'saved'} }
   if (a == 'bootmenu/windows') return {ok: true, message: 'Windows starts at the next restart'};
+  if (a == 'bootmenu/next') return {ok: true, message: 'ubuntu starts at the next restart'};
   return {ok: true};
 };
 const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); const u = decodeURIComponent(u0);
@@ -45,8 +46,18 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   M.calls = []; await q("shutdownDlg();1");
   ok('the Power dialog has Restart into Windows', await p.waitForFunction(() => !!document.querySelector('.rmodal .bmwin'), null, {timeout: 8000}).then(() => true, () => false));
   await q("document.querySelector('.rmodal .bmwin').click()"); await wait(2500);
-  ok('...which sets the next start and restarts the normal way', M.calls.includes('bootmenu/windows?n=0003') && M.calls.some(c => c == 'power?action=reboot'), M.calls);
+  ok('...which sets the next start and restarts the normal way', M.calls.includes('bootmenu/windows?n=0003') && M.calls.some(c => /^power\?action=reboot(&|$)/.test(c)), M.calls);   // (the restart now says what it waited for: &t=)
   await q("document.querySelectorAll('.rmodal').forEach(o=>o.remove())");
+  // 1.6.3 (plan Part 12): every other system the firmware can start, whatever it is
+  M.systems = [{n: '0002', kind: 'linux', title: 'ubuntu'}, {n: '0003', kind: 'windows', title: 'Windows Boot Manager'}, {n: '0007', kind: 'other', title: 'Haiku'}]; M.calls = [];
+  await q("document.querySelectorAll('.rmodal').forEach(x=>x.remove());wins.slice().forEach(w=>w.close());settings('upd')"); await p.waitForFunction(() => document.querySelectorAll('.boot30 .bmw button').length > 0, null, {timeout: 15000}).catch(() => 0);
+  const labs = await q("[...document.querySelectorAll('.boot30 .bmw button')].map(b=>b.textContent)");
+  ok('Part 12: Settings lists every other system, Linux and others too, in the firmware\'s order', JSON.stringify(labs) == JSON.stringify(['Restart into Ubuntu', 'Restart into Windows', 'Restart into Haiku']), labs);
+  await q("[...document.querySelectorAll('.boot30 .bmw button')].find(b=>b.textContent=='Restart into Ubuntu').click()"); await wait(2500);
+  ok('...and Restart into Ubuntu sets that system for the next start (bootmenu/next), then restarts', M.calls.includes('bootmenu/next?n=0002') && M.calls.includes('power?action=reboot'), M.calls);
+  M.calls = []; await q("document.querySelectorAll('.rmodal').forEach(x=>x.remove());shutdownDlg();1"); await wait(1500);
+  ok('...the Power dialog offers the first one, as the firmware orders them', await q("(document.querySelector('.rmodal .bmwin')||{}).textContent") == '↻ Restart into Ubuntu');
+  M.systems = null; await q("document.querySelectorAll('.rmodal').forEach(x=>x.remove());1");
   // no Windows: no button; BIOS: the hint
   M.windows = []; await q("shutdownDlg();1"); await wait(1500);
   ok('without Windows the Power dialog has no such button', !(await q("!!document.querySelector('.rmodal .bmwin')")));

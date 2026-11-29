@@ -633,3 +633,20 @@ reaches it by itself; this section is where each trimming part is checked for wh
   line fails there until it does, by design.
 - **Waiting to carry to the `kryptonite` branch:** 1.6.2 Part 35's SMB client (CIFS as a signed module, the legacy dialects
   and SMB server off), in main's kconfig.sh since #636.
+
+## Anti-cheat: which games will run, said before they are installed (added on 2026-11-29)
+**WendigOS's work** (the gaming edition; the owner, 2026-11-29 09:59 CST: "Number 2 can be part of WendigOS").
+A game whose anti-cheat runs in Windows' own kernel (Riot's Vanguard, FACEIT, EA's Javelin, Call of Duty's Ricochet, and
+BattlEye or Easy Anti-Cheat in their kernel modes) cannot run on any Linux. Wine and Proton run Windows programs, not Windows
+drivers, and faking that layer is what the anti-cheats ban accounts for. So WendigOS says which games will work instead of
+leaving them to fail:
+- **The source:** the community's list of every anti-cheat game and its status on Linux (areweanticheatyet.com: supported,
+  running, planned, broken, denied), fetched by the App Store and cached, with its date shown.
+- **Where it shows:**
+  - the App Store's and Steam's cards for a game: "Works: its anti-cheat supports Linux", "Does not work on Linux: its
+    anti-cheat needs Windows", or "Unknown";
+  - for a game that needs Windows, a line that says how: Restart into Windows (1.6.3 Part 12), if Windows is on the computer.
+- **What already works stays as it is:** Easy Anti-Cheat's and BattlEye's Proton runtimes, which Steam installs by itself
+  for a game whose developer turned Linux support on.
+- **Never:** anything that hides Linux, a virtual machine or a changed kernel from an anti-cheat.
+
