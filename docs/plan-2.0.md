@@ -650,3 +650,27 @@ leaving them to fail:
   for a game whose developer turned Linux support on.
 - **Never:** anything that hides Linux, a virtual machine or a changed kernel from an anti-cheat.
 
+
+## Shelved beyond 2.0: Windows beside WendigOS, offered at first boot (added on 2026-11-29)
+**WendigOS's work, not in 2.0** (the owner, 2026-11-29 13:40 CST: "Shelve this as a possibility beyond 2.0's release.
+Research on it will continue after licensing and copyright can be confirmed to be a non-issue. If I can get confirmation,
+we will go ahead with the side-by-side as an optional install/implementation at WendigOS's first boot setup wizard.").
+- **Why:** no small or rebuilt Windows kernel satisfies kernel anti-cheat. It checks for Microsoft's own signed kernel, a
+  real Windows boot recorded by the TPM, and no virtual machine. So the one sound route is a genuine, licensed Windows on
+  its own partition, beside WendigOS, started with 1.6.3 Part 12's Restart into Windows. Windows hosting WendigOS (WSL2) and
+  Windows in a virtual machine were ruled out.
+- **What it would be:**
+  - an optional step in WendigOS's first-boot setup that makes the Windows partition and installs Windows (Windows 11 IoT
+    Enterprise LTSC, the leanest legitimate edition, was named as the candidate);
+  - Windows' partition at about 150-250 GB for games (about 20-25 GB used by Windows itself); WendigOS's own size and memory
+    are unchanged, since only one system runs at a time;
+  - one Steam library on Windows' partition, shared with WendigOS's Proton through the kernel's NTFS driver. WendigOS writes
+    there only when Windows' Fast Startup and hibernation are off, and opens a BitLocker-locked partition only with its
+    recovery key;
+  - never Windows' drivers, fonts or other system files used in WendigOS, and never the same Windows partition booted in a
+    virtual machine.
+- **The gate, before any research or work resumes:** the owner's confirmation that licensing and copyright are not an issue.
+  That covers Windows' licence for installing it from WendigOS's setup (whose copy, which edition, and whether WendigOS may
+  fetch or carry the installer), Microsoft's terms for a non-Microsoft installer, and the anti-cheat vendors' terms for a
+  dual-boot computer.
+- **Until then:** nothing is built, and nothing is fetched or redistributed from Microsoft.
