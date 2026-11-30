@@ -2614,6 +2614,73 @@ among the best supported chips there are), so no choice may be one a computer ca
      an update's restart shows "putting in the start-up file", restarts once, and reaches sign-in; System health › Last
      starts shows "start-up file of a put in" and then slot a started in its own kernel. A second restart starts directly.
 
+### Part 14. The desktop gives way to the app in front (the owner, 2026-11-30 15:34 CST; Chromium and Lite)
+The owner's notes, with the changes Claude suggested and the owner took ("Write it into the 1.6.3 plan with your suggestions
+included", 15:36 CST):
+
+> Applications that open over the Chromium/Lite desktops: the desktop underneath should sleep or otherwise compress to free as
+> much memory as possible. Notifications should mute and processing power should give priority to the program running over
+> the desktop. Native should not alert users when applications are opened "over the desktop" since this is redundant and
+> untrue; non-Rudolf applications behave as they would normally on any other OS in Native. Rudolf records the state of the
+> computer and applications running on it in a "snapshot" which includes the system logs. This information is compressed and
+> given a minimal reserve of memory use that persists until the user exits or force-quits the application running "over top".
+> Rudolf re-establishes the desktop environment using the snapshot and runs checks to ensure re-established functionality.
+
+**What is there already** (1.5.1 to 1.6.1): game mode (`usr/lib/rudolf/gamemode`, `desktop/game51.js`, `gamesleep59.js`,
+`gamemode61.js`) does most of this, but only while something is **full screen** (or a game asks through GameMode). While it is
+on, the desktop's group gets a processor weight of 20 instead of 100; notifications wait in the notification centre, with one
+summary afterwards; Oracle's other tabs sleep. The memory guard (`rudolf-memguard`) ends the largest page or idle app when
+memory runs out, and zram gives the system compressed memory. On Chromium and Lite a Linux app's window always lies above the
+desktop page (rudolf-display), so in this Part "in front" means such a window has the focus, full screen or not.
+
+**Changed from the notes, and why:**
+- **The desktop is never frozen or closed.** On Chromium and Lite the desktop page is also the taskbar, the clock, the lock
+  screen and the way back. A frozen page could not lock the computer when its person walks away, and Rudolf OS promises that
+  (two-step sign-in, the administrator's prompts). It is slowed and its memory compressed instead: nearly all of the gain.
+- **No snapshot of the running desktop.** Chromium cannot be saved to a file and brought back (its graphics process, its
+  connections and its windows do not survive that), so "re-establish from a snapshot" would be a restart of the desktop:
+  seconds on the way back, and nothing guarding the screen meanwhile. Compressing its memory where it stands frees most of
+  what closing it would. What the note's snapshot is for is kept: **what is open is saved before the app takes over**, so a
+  desktop that does have to give way (the memory guard, the session's watchdog) comes back as it was, not empty; the logs are
+  already on the drive.
+
+**Items:**
+1. **"In front" seen** (rudolf-display; Chromium and Lite): a window that is not the desktop's (a Linux or Flatpak app, the
+   browser window for sign-in sites, Oracle's own window) has the focus for 5 s or more. A new game mode source, `display`
+   (`gamemode on display app PID`), said every 2 s while it lasts and ended when the desktop (or its taskbar) has the focus
+   again, as `page` and `native` are; a crash of rudolf-display ends it within 6 s, as for the others. Not on Native (its
+   windows are its own, item 7). Rudolf OS's own windows that are part of the desktop (Task Manager on Ctrl+Alt+Del, the
+   lock screen, an administrator's prompt) never count.
+2. **The processor to the app in front**: game mode's lowered weight (20) for the desktop group while an app is in front,
+   full screen or not; Task Manager's raise (desktop-priority, Ctrl+Alt+Del) still wins over it. The processor's energy
+   preference stays as it is (that is for games: full screen or GameMode).
+3. **The desktop's memory compressed while it waits**: after 30 s in front, the desktop group's idle memory is pushed into zram
+   (`memory.reclaim` on its cgroup), down to a floor it keeps (the page's working set: 300 MiB on Chromium, 150 on Lite; less
+   than that is never asked), again every 60 s while the app stays in front, and never while memory is plentiful (over 40 %
+   free) or zram is nearly full. Nothing is closed; the pages come back as the desktop is used again (a short lag the first
+   time). Oracle's other tabs sleep as in game mode (gamesleep59.js), with its rules (a tab playing sound or holding typed text
+   stays awake). System health says how much was freed.
+4. **Notifications held**: as in game mode, they wait in the notification centre and one summary comes on the way back;
+   these still show at once: low battery, a security alert (an administrator's or two-step prompt, a failed sign-in), an
+   incoming call, an alarm or timer, and the lock screen itself.
+5. **What is open saved before the app takes over** (the useful part of the snapshot): when item 1 starts, the page saves
+   its open windows and their places, Oracle's tabs (with the closed-tabs list it keeps), and drafts its apps already keep
+   (Notepad, WordPro); the session's restart after the memory guard or the watchdog puts them back and says so. What the page
+   already saves is checked first; only what is missing is added.
+6. **Settings › System health › Memory**: "Give the app in front the computer's attention" (on by default), beside game mode's
+   switch; off, the desktop is left as it is (game mode still works for full screen).
+7. **Native: no "It opens above the desktop" notice** (`linux26.js` `lxRun.told`, `term26.js` `toldDeb`, `install56.js`'s
+   step): on Native, apps are ordinary windows, so it is redundant and untrue there. It is said on Chromium and Lite only.
+   The owner's decision makes this a true difference of behaviour, not a look to match (the native rule).
+8. **Checks**: a host test of the source and the timings (gamemode's own test, `gamemode161_t.sh`, widened), a page test (the
+   held notifications and the urgent ones, the setting, the save), and the QEMU check (t160-style) of a Linux app in front on
+   Standard and Lite: the weight, the memory freed, the desktop answering on the way back.
+- **Who builds it** (AGENTS.md): items 1 to 3 are rudolf-display's and root's (gamemode, cgroups): Claude. Items 4 to 7 are
+  the page's and Settings' on both engines: Freebuff, with Claude reviewing.
+- **For the owner (hardware), on the Dell:** a Linux app (or a game) in front on Chromium, then Lite: Task Manager shows the
+  desktop's memory going down after about 30 s, notifications waiting, the app smoother; back on the desktop it answers
+  within a second or two, and nothing is lost. On Native: no "opens above the desktop" notice.
+
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
 "Before a beta", item 5). Each is still on its part's branch or waiting on the owner. None of them makes the beta wrong.
