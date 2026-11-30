@@ -1593,7 +1593,7 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
   start-up checks block by block against the release list the release key signs, and rudolfd reads it from there only, so a
   forged list (on the drive, anywhere else) is never read. A list that can change between releases would need a signing step
   of its own in the release workflow; this one changes with a release.
-- **Step 4, the reminder** (`desktop/extwin63.js`): Oracle's ☰ › Extensions…, and an extension's page on the Chrome Web Store
+- **Step 4, the reminder** (`desktop/extwin63.js`): Oracle's ☰ › Chrome Web Store extensions…, and an extension's page on the Chrome Web Store
   opened in an Oracle tab: "Extensions only run in a Chromium window opened from Oracle…", with Open in a Chromium window and
   Learn more (about:safety#extensions-desktop). ☰ › Open in a Chromium window (incognito from a private window; not in a Tor
   window or for Guest). On Lite it takes the place of "Open in Chromium" (the sites WebKit cannot play still open in the browser

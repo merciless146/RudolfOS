@@ -41,7 +41,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const set = await q("T.calls.filter(c=>c[0].startsWith('sys/set'))");
   ok('4. ...then saved with an administrator\'s name and password', set.length == 1 && /k=url&v=https%3A%2F%2Falex\.github\.io%2FRudolfOS%2Fstable/.test(set[0][0]) && JSON.parse(set[0][1]).n == 'boss', set);
   // Make a stick
-  await q("settings('stor')"); await wait(1500);
+  await q("settings('upd')"); await wait(1500);   // (1.6.3: Make a stick is in Update and recovery alone, #823)
   const opts = await q("[...document.querySelectorAll('.stks option')].map(o=>[o.value,o.textContent])");
   ok('5. Make a stick: the update address\'s latest release offered first', opts.length >= 2 && opts[0][0] == '@address' && /alex\.github\.io\/RudolfOS\/stable/.test(opts[0][1]), opts);
   await q("EL.length=0;document.querySelector('.stks').value='@address';[...document.querySelectorAll('.acr button')].find(b=>/Make the stick/.test(b.textContent)).click()"); await wait(800);
