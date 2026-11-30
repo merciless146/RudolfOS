@@ -2537,7 +2537,8 @@ among the best supported chips there are), so no choice may be one a computer ca
      `recefi60_t.sh` 12/12, `ownbuilds60_t.sh` 23/23, `roothelpers161_t.sh` 90/90 (`esprepair60_t.sh` 23/24 as on main).
    - **For the owner (hardware):** the Dell, installed again from the stick (online): it starts without the stick, and
      System health › Last starts says "starting slot ... in this kernel". If it does not: Recovery mode or the stick, then the
-     Last starts' lines. On the Vivobook, an update's restart still works (its handover, or none).
+     Last starts' lines. Not on the Vivobook (the control machine, the owner, 2026-11-30): an update's restart on a
+     computer whose handovers work is checked in QEMU (`iso/qt/sb`), and on the Dell.
 - **Checks:** `iso/qt/host/startsafe163_t.sh` 25/25 (cases 18-25: the profile, the Lite choice by memory and threads, a virtual machine, the person's engine kept without the new installation's mark, once only, nothing live, install.sh's mark, the checked list) (the session's own functions: the card given up, kept, caught after a cut-off
   start, ended by an answer; the rescue to Native or Lite, set up or not, with Native or Lite failed too; the loop's calls and
   their order; Recovery not excluded; Settings clearing; Automatic and video decoding off Intel); `gfxauto163_t.sh` 16/16
