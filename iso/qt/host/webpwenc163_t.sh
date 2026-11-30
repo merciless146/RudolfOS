@@ -14,6 +14,10 @@
 command -v gnome-keyring-daemon >/dev/null && command -v dbus-daemon >/dev/null && command -v setpriv >/dev/null || { echo "SKIP: gnome-keyring-daemon, dbus-daemon or setpriv is not here (CI installs them)"; exit 0; }
 [ -z "$WPE_INNER" ] && exec env WPE_INNER=1 unshare -m --propagation private sh "$0" "$@"
 HERE=$(cd "$(dirname "$0")" && pwd); KR=$HERE/../../sys/root/usr/lib/rudolf/keyring; T=$(mktemp -d /tmp/webpwenc.XXXXXX); chmod 755 $T
+# (2026-11-30: the account's user, 1000, runs the keyring script, and on GitHub's runner image of 2026-11-22 it can no longer
+# read the checkout under /home/runner, mode 750: "cannot open .../keyring: Permission denied". A copy in this test's own
+# folder (755) is what it runs; the script itself is unchanged.)
+cp $KR $T/keyring && chmod 755 $T/keyring && KR=$T/keyring
 PIDS=; stop() { for p in $PIDS; do kill $p 2>/dev/null; done; PIDS=; timeout 1 tail -f /dev/null; }
 trap 'stop; grep -F " $T/" /proc/self/mountinfo | cut -d" " -f5 | sort -r | while read -r M; do umount -l "$(printf "$M")" 2>/dev/null; done; umount -l $T/m 2>/dev/null; rm -rf $T' EXIT
 mkdir -p /run/rudolf && mount -t tmpfs none /run/rudolf || { echo "FAIL: no tmpfs for /run/rudolf"; exit 1; }
