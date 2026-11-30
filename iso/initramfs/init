@@ -233,6 +233,52 @@ if ! has rudolf.nopersist=1; then
 	fi
 fi
 
+# ---- 1.6.3 (docs/plan-1.6.3.md Part 13, item 6; the owner, 2026-11-30: a Dell Latitude 5400, Intel graphics). An installed
+# update was started by handing over (kexec) from the drive's own start-up files to the update's kernel, at every start.
+# On the Dell that handover never arrived: the logo stayed, at every restart after an update, in Recovery mode, and on a
+# fresh install whose drive was given the stick's updates; nothing counted it, so it never gave up. Now:
+#  - no handover when the update's kernel is the very kernel already running (its own build, as the firmware started it
+#    from the drive's start-up files): its system starts here, in this kernel (start_here). The start-up files are made
+#    the installed system's own (Install here, Settings > Update and recovery > Put back the official start-up files), so
+#    an installed system normally starts with no handover at all;
+#  - each handover leaves a mark (os/system/handover); at the next start, one whose system never got as far as writing its
+#    start (var/log/shutdown.log, written by rudolf-init at every start since 1.4.5, or a start-up decision) is counted
+#    (os/system/handover-fails). After 2 in a row this computer starts without handovers (NOHO, os/system/no-handover):
+#    an update whose kernel is not the running one waits, not tried and not counted; the system that starts is one of
+#    this kernel's own build, else the drive's own system when its image is this kernel's, and only when neither can
+#    start, a handover still (the last resort, as before). System health says so, and what to do.
+KB=$(uname -v 2>/dev/null); KR=$(uname -r 2>/dev/null)
+# own_build FILE: FILE (a slot's kernel, or the image's) is the kernel running: its build string, in the kernel file's
+# uncompressed header, is this kernel's (as slot_here above). A kernel is rebuilt only when its sources change, and a
+# kernel kept from one release to the next is the same file, byte for byte (systools/ci_release.sh, KSRC).
+own_build() { [ -n "$KB" ] && [ -s "$1" ] && head -c 65536 "$1" 2>/dev/null | grep -qF "$KB" && head -c 65536 "$1" 2>/dev/null | grep -qF "$KR"; }
+HO=/mnt/persist/os/system/handover; HOF=/mnt/persist/os/system/handover-fails; NOHOF=/mnt/persist/os/system/no-handover; NOHO=""
+if [ -n "$PERSIST" ] && [ -d /mnt/persist/os/system ]; then
+	if [ -n "$SLOT" ]; then
+		# (a slot's kernel: the handover arrived)
+		[ -e $HO ] && { rm -f $HO $NOHOF; echo 0 > $HOF; sync; }
+	elif [ -e $HO ]; then
+		HT=$(sed -n 's/^slot=//p' $HO)
+		if [ /mnt/persist/var/log/shutdown.log -nt $HO ] || [ /mnt/persist/var/log/boot-decisions.log -nt $HO ]; then rm -f $NOHOF; echo 0 > $HOF
+		else n=$(cat $HOF 2>/dev/null); case "$n" in ''|*[!0-9]*) n=0;; esac; n=$((n + 1)); echo $n > $HOF
+			note "the handover to slot $HT at the last start never reached its system ($n in a row; kernel $KR, $(sed -n 's/^from=//p' $HO))"; fi
+		rm -f $HO; sync
+	fi
+	n=$(cat $HOF 2>/dev/null); case "$n" in ''|*[!0-9]*) n=0;; esac
+	if [ -z "$SLOT" ] && [ "$n" -ge 2 ]; then NOHO=1
+		[ -e $NOHOF ] || { echo "since=$(date -u '+%F %T' 2>/dev/null) kernel=$KR build=$KB"; } > $NOHOF
+	fi
+fi
+# ho_mark T: the mark left before a handover to slot T (after its keeplog, so that line is not taken for its arrival)
+ho_mark() { [ -d /mnt/persist/os/system ] && { echo "slot=$1"; echo "from=$KB"; } > $HO && sync; }
+# start_here T OPTIONS: slot T's system started in this kernel (its own build), with the options its kernel would have had
+start_here() {
+	SLOT=$1; CMD=$(echo "$2" | awk '{o=""; for(i=1;i<=NF;i++) if(!s[$i]++) o=o (o==""?"":" ") $i; print o}')
+	keeplog "starting slot $1 in this kernel, its own build (no handover)"
+}
+# the drive's own system can start in this kernel: its image has a whole system, and its kernel is this one
+disc_own() { [ -n "$MEDIA" ] && [ ! -e /mnt/media/rudolf/bootonly ] && own_build /mnt/media/boot/vmlinuz; }
+
 # ---- new boot files staged on RUDOLFDATA (1.2.8 to 1.6.0's 2026111620: Get new boot files, the automatic repair of #433)
 # 1.6.0 ("Before stable" 15): they are no longer written over the area in front of RUDOLFDATA. That write gave the drive
 # a new start-up image whose EFI image sits elsewhere (and a new disk signature), so every firmware entry for the drive
@@ -353,25 +399,33 @@ official_check() {
 if [ -n "$OFFREC" ] && [ -z "$SLOT" ]; then
 	if [ -n "$PERSIST" ] && [ -e $SYSD/r ]; then
 		if slot_ok r && official_check $SYSD/r; then
-			cp $SYSD/r/vmlinuz /tmp/vmlinuz
 			NC="$CMD rudolf.slot=r rudolf.official=1"; [ $SB = 1 ] && NC="$NC rudolf.sb=1 lockdown=integrity"
 			if whole "$MEDIA"; then NC="$NC rudolf.mediadisk=$MEDIA"; elif [ -n "$MEDIA" ]; then NC="$NC rudolf.mediadev=$MEDIA"; fi; PU=$(blkid "$PERSIST" 2>/dev/null | sed -n 's/.* UUID="\([^"]*\)".*/\1/p'); [ -n "$PU" ] && NC="$NC rudolf.persist=$PU"
 			say "Rudolf OS: recovery mode - starting the official recovery system (release $(sed -n 's/^serial //p' $SYSD/r/manifest.txt), checked)."
-			note "official recovery: system/r checked -> slot r"; keeplog "handing over to slot r (official recovery)"
-			cd /; umount /mnt/persist; umount_media; sync
-			# (an empty initramfs of its own for the new kernel: this one came from recovery.efi's .initrd, whose firmware
-			# table the new kernel would otherwise take for its own; rudolf-kexec.c)
-			rudolf-kexec /tmp/vmlinuz "$NC" $([ -s /etc/rudolf-kexec-initrd ] && echo /etc/rudolf-kexec-initrd)
-			say "Rudolf OS: the official recovery system could not be started (kexec failed)."; keeplog "official recovery: kexec failed"; fail
+			note "official recovery: system/r checked -> slot r"
+			# (1.6.3, Part 13 item 6: its kernel is this one: started here, with no handover; its layers are checked with the
+			#  official key alone below, as its own kernel would)
+			if own_build $SYSD/r/vmlinuz; then start_here r "$NC"
+			else
+				cp $SYSD/r/vmlinuz /tmp/vmlinuz
+				keeplog "handing over to slot r (official recovery)"; ho_mark r
+				cd /; umount /mnt/persist; umount_media; sync
+				# (an empty initramfs of its own for the new kernel: this one came from recovery.efi's .initrd, whose firmware
+				# table the new kernel would otherwise take for its own; rudolf-kexec.c)
+				rudolf-kexec /tmp/vmlinuz "$NC" $([ -s /etc/rudolf-kexec-initrd ] && echo /etc/rudolf-kexec-initrd)
+				say "Rudolf OS: the official recovery system could not be started (kexec failed)."; keeplog "official recovery: kexec failed"; fail
+			fi
+		else
+			[ -z "$RWHY" ] && RWHY="it is incomplete"
+			say "Rudolf OS: Recovery mode refused the recovery system on this computer (system/r): $RWHY."
+			say "Nothing else is started in its place. Start from a rescue stick made from an official Rudolf OS"
+			say "(Make a stick, or the official image from GitHub) and choose Recovery mode there."
+			keeplog "official recovery refused: $RWHY"; fail
 		fi
-		[ -z "$RWHY" ] && RWHY="it is incomplete"
-		say "Rudolf OS: Recovery mode refused the recovery system on this computer (system/r): $RWHY."
-		say "Nothing else is started in its place. Start from a rescue stick made from an official Rudolf OS"
-		say "(Make a stick, or the official image from GitHub) and choose Recovery mode there."
-		keeplog "official recovery refused: $RWHY"; fail
+	else
+		say "Rudolf OS: no recovery system on this computer's drive: starting the system on this drive, if it is the official one."
+		note "official recovery: no system/r -> the drive's own system, official key only"
 	fi
-	say "Rudolf OS: no recovery system on this computer's drive: starting the system on this drive, if it is the official one."
-	note "official recovery: no system/r -> the drive's own system, official key only"
 fi
 if [ -z "$SLOT" ] && [ -n "$PERSIST" ] && [ -f $SYSD/state ] && [ -n "$REC" ] && [ -z "$OFFREC" ]; then
 	GOOD=$(st_get good); PREV=$(st_get prev); T=""; FIRST=""
@@ -380,22 +434,39 @@ if [ -z "$SLOT" ] && [ -n "$PERSIST" ] && [ -f $SYSD/state ] && [ -n "$REC" ] &&
 	# whatever the normal start runs; its layers are checked against its own signed list as any slot's are
 	[ -e $SYSD/r/official ] && FIRST=r
 	for c in $FIRST "$GOOD" "$PREV" r; do case "$c" in a|b|r) slot_ok "$c" && { T=$c; break; };; esac; done
+	# (1.6.3, Part 13 item 6: on a computer whose handovers do not arrive, the first of them that is this kernel's own build,
+	#  else the drive's own system when it is this kernel's, else the handover still)
+	if [ -n "$NOHO" ] && [ -n "$T" ] && ! own_build $SYSD/$T/vmlinuz; then
+		for c in $FIRST "$GOOD" "$PREV" r; do case "$c" in a|b|r) slot_ok "$c" && own_build $SYSD/$c/vmlinuz && { T=$c; break; };; esac; done
+		if ! own_build $SYSD/$T/vmlinuz && disc_own; then
+			say "Rudolf OS: recovery mode - this computer does not start installed systems by handing over: starting the system on this drive."
+			keeplog "recovery: no handover on this computer (good=$GOOD prev=$PREV) -> the drive's own system"; T=""; fi
+	fi
 	if [ -n "$T" ]; then
-		cp $SYSD/$T/vmlinuz /tmp/vmlinuz
 		NC="$CMD rudolf.slot=$T"; [ $SB = 1 ] && NC="$NC rudolf.sb=1 lockdown=integrity"
 		if whole "$MEDIA"; then NC="$NC rudolf.mediadisk=$MEDIA"; elif [ -n "$MEDIA" ]; then NC="$NC rudolf.mediadev=$MEDIA"; fi; PU=$(blkid "$PERSIST" 2>/dev/null | sed -n 's/.* UUID="\([^"]*\)".*/\1/p'); [ -n "$PU" ] && NC="$NC rudolf.persist=$PU"
 		say "Rudolf OS: recovery mode - starting the installed system with safe settings."
-		note "recovery: good=$GOOD prev=$PREV -> slot $T"; keeplog "handing over to slot $T (recovery)"
-		cd /; umount /mnt/persist; umount_media; sync
-		rudolf-kexec /tmp/vmlinuz "$NC"
-		mount -t ext4 -o rw,noatime "$PERSIST" /mnt/persist; [ -n "$MEDIA" ] && mount_media "$MEDIA"
-		say "Rudolf OS: could not start the installed system; starting the one on this drive."
+		note "recovery: good=$GOOD prev=$PREV -> slot $T"
+		if own_build $SYSD/$T/vmlinuz; then start_here $T "$NC"
+		else
+			cp $SYSD/$T/vmlinuz /tmp/vmlinuz
+			keeplog "handing over to slot $T (recovery)"; ho_mark $T
+			cd /; umount /mnt/persist; umount_media; sync
+			rudolf-kexec /tmp/vmlinuz "$NC"
+			mount -t ext4 -o rw,noatime "$PERSIST" /mnt/persist; [ -n "$MEDIA" ] && mount_media "$MEDIA"; rm -f $HO
+			say "Rudolf OS: could not start the installed system; starting the one on this drive."
+		fi
 	fi
 fi
 if [ -z "$SLOT" ] && [ -n "$PERSIST" ] && [ -f $SYSD/state ] && [ -z "$REC" ]; then
 	GOOD=$(st_get good); PREV=$(st_get prev); NEXT=$(st_get next); TRIES=$(st_get tries); FAILED=$(st_get failed)
 	T=""; TRY=""
-	if [ -n "$NEXT" ] && slot_ok "$NEXT" && [ "${TRIES:-0}" -gt 0 ]; then
+	if [ -n "$NOHO" ] && [ -n "$NEXT" ] && slot_ok "$NEXT" && [ "${TRIES:-0}" -gt 0 ] && ! own_build $SYSD/$NEXT/vmlinuz; then
+		# (1.6.3, Part 13 item 6: no handover on this computer: an update whose kernel is not this one waits, neither tried nor
+		#  counted, until the drive's start-up files are its own; Settings > Update and recovery > Put back the official
+		#  start-up files, which then gives the drive the update's)
+		note "update in slot $NEXT waiting: its kernel is not this one, and this computer does not start by handing over"; T=$GOOD
+	elif [ -n "$NEXT" ] && slot_ok "$NEXT" && [ "${TRIES:-0}" -gt 0 ]; then
 		TRIES=$((TRIES - 1)); T=$NEXT; TRY=1; st_write
 	elif [ -n "$NEXT" ]; then
 		FAILED=$NEXT; NEXT=""; TRIES=0; st_write; T=$GOOD
@@ -407,21 +478,38 @@ if [ -z "$SLOT" ] && [ -n "$PERSIST" ] && [ -f $SYSD/state ] && [ -z "$REC" ]; t
 	# change): that one, rather than the drive's own boot files with nothing to start
 	if { [ -z "$T" ] || ! slot_ok "$T"; } && slot_ok r && [ -e /mnt/media/rudolf/bootonly ]; then
 		say "Rudolf OS: no installed system on this drive can start; starting its rescue system."; T=r; TRY=""; fi
+	# (1.6.3: no handover on this computer, and the system chosen is not this kernel's: the previous one or the rescue
+	#  system if either is, else the drive's own system if its image is this kernel's, else the handover still)
+	if [ -n "$NOHO" ] && [ -n "$T" ] && slot_ok "$T" && ! own_build $SYSD/$T/vmlinuz; then
+		WAS=$T
+		for c in "$PREV" r; do case "$c" in a|b|r) [ "$c" != "$T" ] && slot_ok "$c" && own_build $SYSD/$c/vmlinuz && { T=$c; break; };; esac; done
+		if [ "$T" != "$WAS" ]; then
+			say "Rudolf OS: this computer does not start installed systems by handing over: starting slot $T, whose kernel is this one."
+		elif disc_own; then
+			T=""
+			say "Rudolf OS: this computer does not start installed systems by handing over: starting the system on this drive."
+			keeplog "no handover on this computer: slot $WAS's kernel is not this one -> the drive's own system"
+		else say "Rudolf OS: the last starts' handovers never arrived, and nothing else here can start: handing over again."; fi
+	fi
 	if [ -n "$T" ] && slot_ok "$T"; then
-		cp $SYSD/$T/vmlinuz /tmp/vmlinuz
 		NC="$CMD rudolf.slot=$T"; [ -n "$TRY" ] && NC="$NC rudolf.trying=1"; [ $SB = 1 ] && NC="$NC rudolf.sb=1 lockdown=integrity"
-		# 1.6.1 (plan-1.6.1.md Part 12): how long this kernel and start-up image took, which the slot's kernel cannot count (its
-		# uptime starts at 0): rudolf-init writes it at the top of the start-up's steps
-		NC="$NC rudolf.t0=$(cut -d' ' -f1 /proc/uptime)"
 		note "start: good=$GOOD prev=$PREV next=$NEXT tries=$TRIES failed=$FAILED -> slot $T${TRY:+ (trying an update)}"
 		# 1.3.0: the same drive and data partition for the slot's kernel
 		if whole "$MEDIA"; then NC="$NC rudolf.mediadisk=$MEDIA"; elif [ -n "$MEDIA" ]; then NC="$NC rudolf.mediadev=$MEDIA"; fi; PU=$(blkid "$PERSIST" 2>/dev/null | sed -n 's/.* UUID="\([^"]*\)".*/\1/p'); [ -n "$PU" ] && NC="$NC rudolf.persist=$PU"
-		keeplog "handing over to slot $T"; cd /; umount /mnt/persist; umount_media; sync
-		rudolf-kexec /tmp/vmlinuz "$NC"
-		# kexec failed: count it as a failed start and carry on with the disc's own system
-		mount -t ext4 -o rw,noatime "$PERSIST" /mnt/persist; [ -n "$MEDIA" ] && mount_media "$MEDIA"
-		say "Rudolf OS: could not start the updated system; starting the one on the disc."
-		[ -n "$TRY" ] && { FAILED=$T; NEXT=""; TRIES=0; st_write; }
+		# (1.6.3, Part 13 item 6: the slot's kernel is this one: its system starts here, with no handover)
+		if own_build $SYSD/$T/vmlinuz; then start_here $T "$NC"
+		else
+			cp $SYSD/$T/vmlinuz /tmp/vmlinuz
+			# 1.6.1 (plan-1.6.1.md Part 12): how long this kernel and start-up image took, which the slot's kernel cannot count
+			# (its uptime starts at 0): rudolf-init writes it at the top of the start-up's steps
+			NC="$NC rudolf.t0=$(cut -d' ' -f1 /proc/uptime)"
+			keeplog "handing over to slot $T"; ho_mark $T; cd /; umount /mnt/persist; umount_media; sync
+			rudolf-kexec /tmp/vmlinuz "$NC"
+			# kexec failed: count it as a failed start and carry on with the disc's own system
+			mount -t ext4 -o rw,noatime "$PERSIST" /mnt/persist; [ -n "$MEDIA" ] && mount_media "$MEDIA"; rm -f $HO
+			say "Rudolf OS: could not start the updated system; starting the one on the disc."
+			[ -n "$TRY" ] && { FAILED=$T; NEXT=""; TRIES=0; st_write; }
+		fi
 	fi
 fi
 

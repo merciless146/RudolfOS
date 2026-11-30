@@ -2506,6 +2506,38 @@ among the best supported chips there are), so no choice may be one a computer ca
      the drive); install.sh checks the partition it makes, so the next one seen goes to the hardware session with its log.
    - Checks: `iso/qt/host/samedrive163_t.sh` 13/13 (setuprun63-check.yml); `startfall57_t.sh`, `startfall58_t.sh`,
      `startlogs58_t.sh` 13/13 each, `recoveryefi59_t.sh` 15/15.
+7. **No handover the start-up can do without, and a handover that never arrives counted** (**built**, 2026-11-30, PR
+   "start-no-handover"; the owner, 2026-11-30: "Even after ... wiping the data and doing a fresh install the way the
+   instructions say, it's hanging on the boot without the USB"). An installed update always started by a handover (kexec)
+   from the drive's start-up files to its own kernel. On the Dell the logo stayed at every restart after an update, in
+   Recovery mode, and on a fresh install from a stick with updates (Install here copies them, since "setup-never-restarted"):
+   every one of those starts hands over; the drive's own system, which never does, started. Nothing counted a handover that
+   hung (an installed system's start has no tries), so it never gave up. Whether the Dell's kexec itself or the newer
+   kernel stops is not known yet (its Last starts will say: "handing over to slot ..." with no start after it).
+   - **No handover when there is no need** (`initramfs/init` `own_build`, `start_here`): a slot whose kernel is the very one
+     running (its build string in the kernel file's header, as `slot_here` has compared since 1.4.2; a kernel kept from one
+     release to the next is the same file) starts in this kernel, with the options its own would have had. Normal starts,
+     Recovery mode and the official recovery start-up file alike; the layers are checked as before (the official key alone
+     for the official recovery).
+   - **The installed system's own start-up files on a new drive** (`oscopy.sh os_bootfor`, from `install.sh`): Install here
+     gives the new drive the start-up files of the system it copies onto it (its release's boot image, `os_bootimg`, as Make a
+     stick has since 1.5.7: the same disc ID, its kernel byte for byte the system's), file by file (`bootfiles.sh files`). The
+     new drive then starts its system with no handover. Offline: said, and it hands over as before.
+   - **A handover that never arrives is counted** (`os/system/handover`, `handover-fails`): the mark left before each one is
+     cleared when its system writes its start (`var/log/shutdown.log`, rudolf-init's since 1.4.5, so older systems count too)
+     or by a slot's own start-up. After 2 in a row the computer starts without handovers (`os/system/no-handover`): an update
+     of another kernel waits, neither tried nor counted; the system that starts is one of this kernel's (the installed one,
+     the previous one, the rescue system), else the drive's own when its image is this kernel's; only with none of those, the
+     handover still (the last resort). System health says it at each start, with what to do.
+   - **The way out** (rudolfd `sys/startup-files`, `bootfiles.sh stage`): with no handovers, Settings > Update and recovery >
+     Put back the official start-up files gives the drive those of the update waiting (else the installed system), from
+     whichever system is running; the next start runs it in its own kernel. Never automatic (2026-11-16).
+   - Checks: `iso/qt/host/handover163_t.sh` 24/24 (setuprun63-check.yml); `samedrive163_t.sh` 13/13, `startsafe163_t.sh`
+     25/25, `setupguard163_t.sh` 13/13, `mkstick_t.sh` 39/39, `bootfiles_t.sh` 12/12, `recoveryefi59_t.sh` 15/15,
+     `recefi60_t.sh` 12/12, `ownbuilds60_t.sh` 23/23, `roothelpers161_t.sh` 90/90 (`esprepair60_t.sh` 23/24 as on main).
+   - **For the owner (hardware):** the Dell, installed again from the stick (online): it starts without the stick, and
+     System health › Last starts says "starting slot ... in this kernel". If it does not: Recovery mode or the stick, then the
+     Last starts' lines. On the Vivobook, an update's restart still works (its handover, or none).
 - **Checks:** `iso/qt/host/startsafe163_t.sh` 25/25 (cases 18-25: the profile, the Lite choice by memory and threads, a virtual machine, the person's engine kept without the new installation's mark, once only, nothing live, install.sh's mark, the checked list) (the session's own functions: the card given up, kept, caught after a cut-off
   start, ended by an answer; the rescue to Native or Lite, set up or not, with Native or Lite failed too; the loop's calls and
   their order; Recovery not excluded; Settings clearing; Automatic and video decoding off Intel); `gfxauto163_t.sh` 16/16

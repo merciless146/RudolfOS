@@ -114,6 +114,9 @@ if [ -z "$MKSTICK" ] && [ -z "$2" ] && [ "$(os_running_bootonly)" = 0 ] && os_ru
 	[ $R = 0 ] || { umount /mnt/newdata; echo "Rudolf OS could not be installed on $DEV with this drive's updates: see above. The drive Rudolf OS is running from was not changed."; exit $R; }
 fi
 echo "installed $(date)" > /mnt/newdata/etc/installed
+# 1.6.3 (docs/plan-1.6.3.md Part 13, item 6): a system copied onto the new drive (either case above) starts there with no
+# handover: the drive gets that system's own start-up files (oscopy.sh os_bootfor; Make a stick gives a stick them itself)
+[ -n "$MKSTICK" ] || [ -n "$2" ] || os_bootfor "$DEV" /mnt/newdata
 umount /mnt/newdata
 sync
 [ -n "$MKSTICK" ] || echo "Rudolf OS is installed on $DEV. Remove the disc or USB drive and restart."

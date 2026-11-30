@@ -151,11 +151,14 @@ os_check() {
 # the same disc ID, its kernel byte for byte the installed system's (whose release list is signed), and Recovery mode.
 # Prints its path. 1: the drive's own boot files are current; 2: none could be had (offline, an older release), with
 # why on stderr. RUDOLF_ETC, RUDOLF_FETCH and RUDOLF_ISODIR (an unpacked image instead of mounting one): for the tests.
+# 1.6.3 (Part 13, item 6): os_bootimg SRCOS MEDIA DIR SLOT: those of SLOT (Install here: the system the new drive will
+# start), whenever MEDIA's kernel is not SLOT's, so the new drive starts it with no handover (initramfs/init, own_build).
 os_bootimg() {
-	_s=$1; _m=$2; _o=$3; _sl=$(cat "${RUDOLF_ETC:-/etc/rudolf}/slot" 2>/dev/null)
+	_s=$1; _m=$2; _o=$3; _sl=${4:-$(cat "${RUDOLF_ETC:-/etc/rudolf}/slot" 2>/dev/null)}
 	case "$_sl" in a|b|r) ;; *) return 1;; esac
 	_ser=$(sed -n 's/^serial //p' "$_s/system/$_sl/RELEASE" 2>/dev/null); _ms=$(sed -n 's/^serial //p' "$_m/rudolf/release" 2>/dev/null)
-	if grep -qx recovery-installed "$_m/rudolf/features" 2>/dev/null && [ "${_ms:-0}" -ge "${_ser:-0}" ] 2>/dev/null; then return 1; fi
+	if [ -n "$4" ]; then cmp -s "$_m/boot/vmlinuz" "$_s/system/$_sl/vmlinuz" && return 1
+	elif grep -qx recovery-installed "$_m/rudolf/features" 2>/dev/null && [ "${_ms:-0}" -ge "${_ser:-0}" ] 2>/dev/null; then return 1; fi
 	_u=$(awk -F'\t' '$1=="L" && $2=="vmlinuz" {print $5}' "$_s/system/$_sl/manifest.txt" 2>/dev/null)
 	case "$_u" in https://github.com/*/vmlinuz) _u=${_u%vmlinuz}boot.iso;; *) echo "this system's release list does not say where its boot files are" >&2; return 2;; esac
 	mkdir -p "$_o"; _f=$_o/boot-$_ser.iso
@@ -172,6 +175,25 @@ os_bootimg() {
 	[ -z "$RUDOLF_ISODIR" ] && umount $_t 2>/dev/null
 	[ -z "$_bad" ] || { rm -rf "$_f"; echo "the downloaded boot files were refused: $_bad" >&2; return 2; }
 	echo "$_f"
+}
+
+# 1.6.3 (docs/plan-1.6.3.md Part 13, item 6; the owner, 2026-11-30: a Dell installed from a stick with updates, which then
+# stopped at the logo at every start): os_bootfor DISK DEST: DISK, just installed, gets the start-up files of the system
+# copied onto it (DEST, its RUDOLFDATA, mounted), so that system starts with no handover (kexec) from the image's older
+# kernel; the Dell's handovers never arrived. They are that system's release's boot image (os_bootimg: downloaded,
+# checked: the same disc ID, its kernel byte for byte the system's), put into DISK's EFI system partition file by file
+# (bootfiles.sh files). Never fatal: without them (offline) the drive hands over, as before, and says so.
+# RUDOLF_BOOTFILES: the command (tests).
+os_bootfor() {
+	_k=$1; _d=$2; _g=$(sed -n 's/^good=//p' "$_d/os/system/state" 2>/dev/null || true)
+	case "$_g" in a|b) ;; *) return 0;; esac
+	_r=0; _b=$(set +e; os_bootimg "$_d/os" "${RUDOLF_MEDIA:-/live/media}" "${RUDOLF_BOOTIMG:-/persist/os/bootimg}" "$_g" 2>/tmp/os_bootfor.err) || _r=$?   # (set -e)
+	[ $_r = 1 ] && return 0
+	if [ $_r != 0 ]; then echo "Warning: the start-up files of the system copied could not be had ($(tail -1 /tmp/os_bootfor.err 2>/dev/null)): the new drive starts it by handing over from its older start-up files, as before. Once it runs, Settings > Update and recovery > Put back the official start-up files gives it its own."; return 0; fi
+	echo "Giving the new drive the start-up files of the system copied onto it (release $(sed -n 's/^serial //p' "$_d/os/system/$_g/RELEASE" 2>/dev/null)), so it starts with no handover ..."
+	_t=$(mktemp -d); if BF_NOHEALTH=1 BF_KEEP=$_t/keep ${RUDOLF_BOOTFILES:-/usr/lib/rudolf/bootfiles.sh files} "$_b" "$_k" > $_t/log 2>&1; then echo "Its start-up files are the system's own."
+	else echo "Warning: the new drive's start-up files could not be made the system's own ($(tail -1 $_t/log)): it starts it by handing over, as before."; fi
+	rm -rf "$_t"; return 0
 }
 
 # 1.5.8: os_info IMAGEDIR DATADIR: what a Rudolf OS drive holds, as JSON (Settings > Storage lists plugged-in sticks):

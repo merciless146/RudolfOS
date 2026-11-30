@@ -4591,6 +4591,10 @@ static void health_boot(void)
 		if (fv[0] && (!seen || strcmp(seen, fv))) { health_add("fallback", "the update in slot %s did not start, so the computer went back to the previous system", fv); char b[40]; snprintf(b, sizeof b, "%s\n", fv); write_str(PERSIST "/var/log/health.fallback", b); }
 		free(seen); free(stt);
 	}
+	/* 1.6.3 (docs/plan-1.6.3.md Part 13, item 6): this computer's handovers to an installed system never arrived (the
+	   start-up counts them, initramfs/init), so it starts without them: said at each start, with what to do */
+	char *nh = slurp(PERSIST "/os/system/no-handover", NULL);
+	if (nh) { trim(nh); health_add("start", "the last starts' handovers to the installed system never arrived (%.120s), so this computer now starts without them, and an installed update waits until the drive's start-up files are its own: Settings > Update and recovery > Put back the official start-up files, then restart", nh); free(nh); }
 	free(sl); free(ver);
 }
 /* ------------------------------------------------------------- 1.5.9 (docs/plan-1.5.9.md 16.1): Tor, for Oracle's Tor windows
@@ -5682,6 +5686,16 @@ static void api(struct req *r)
 				str s = {0}; sadd(&s, "{\"ok\":true,\"report\":"); sjson(&s, o ? o : ""); sadd(&s, "}"); free(o); reply_json(r->fd, &s); return;
 			}
 			char *sl = slurp("/etc/rudolf/slot", NULL); if (sl) trim(sl);
+			/* 1.6.3 (docs/plan-1.6.3.md Part 13, item 6; the Dell Latitude 5400): on a computer whose handovers to an installed
+			   system never arrive (os/system/no-handover, written by the start-up), the start-up files are made those of the
+			   system that is to start: the update waiting, else the installed one, so that it starts with no handover */
+			if (!access(PERSIST "/os/system/no-handover", F_OK)) {
+				char *stt = slurp(PERSIST "/os/system/state", NULL), nx[8] = "", gd[8] = "", *f;
+				if (stt && (f = strstr(stt, "next="))) sscanf(f + 5, "%7[a-z]", nx);
+				if (stt && (f = strstr(stt, "good="))) sscanf(f + 5, "%7[a-z]", gd);
+				free(stt); const char *w = (!strcmp(nx, "a") || !strcmp(nx, "b")) ? nx : gd;
+				if (!strcmp(w, "a") || !strcmp(w, "b")) { free(sl); sl = strdup(w); }
+			}
 			if (!sl || (strcmp(sl, "a") && strcmp(sl, "b") && strcmp(sl, "r"))) { free(sl); free(an); reply_err(r->fd, 409, "this system is not an installed release (a slot): its start-up files come from its release"); return; }
 			health_add("boot", "the official start-up files put back, asked by %.80s", an); free(an);
 			char c2[200]; snprintf(c2, sizeof c2, "ESP_TRIES=2 ESP_WAIT=10 /usr/lib/rudolf/espcheck repair %s", sl); free(sl);

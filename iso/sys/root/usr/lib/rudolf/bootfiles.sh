@@ -46,8 +46,9 @@ check_image() {
 		SRC=$(cat /etc/rudolf/media); M=/live/media
 		[ -b "$SRC" ] && mountpoint -q $M || die "This Rudolf OS's own image cannot be read." 7
 	else
-		# (1.6.0: or espcheck's download of the official boot image, /persist/os/esp-repair/boot.iso)
-		case "$SRC" in *..*) die "Bad file name." 7;; /home/rudolf/*.iso|/home/rudolf/*.ISO|/persist/os/esp-repair/boot.iso) ;; *) die "The image must be a .iso file in your home folder." 7;; esac
+		# (1.6.0: or espcheck's download of the official boot image, /persist/os/esp-repair/boot.iso; 1.6.3: or Install here's
+		#  of the system it copied, /persist/os/bootimg/boot-SERIAL.iso, oscopy.sh os_bootfor)
+		case "$SRC" in *..*) die "Bad file name." 7;; /home/rudolf/*.iso|/home/rudolf/*.ISO|/persist/os/esp-repair/boot.iso|/persist/os/bootimg/boot-[0-9]*.iso) ;; *) die "The image must be a .iso file in your home folder." 7;; esac
 		[ -f "$SRC" ] || /usr/lib/rudolf/joinparts.sh "$SRC" || exit 7
 		[ -f "$SRC" ] || die "No such file: $SRC" 7
 		if [ -n "$RUDOLF_IMG_SHA" ]; then
@@ -318,8 +319,13 @@ stage)
 	[ -n "$PER" ] && mountpoint -q /persist || die "Rudolf OS is not keeping files on this drive (running live)." 3
 	DISK=$(disk_of "$PER")
 	[ "$(disk_of "$MED")" = "$DISK" ] && [ "$PER" = "$(part3 "$DISK")" ] || die "Rudolf OS did not start from the drive it is installed on (a USB stick?). To give that drive new boot files, use Install here > Replace the boot files only." 3
+	# (1.6.3, docs/plan-1.6.3.md Part 13 item 6: on a computer whose handovers never arrive, os/system/no-handover, the system
+	#  that runs may be the drive's own or the previous one: the start-up files are then those of the installed system that is
+	#  to start, which espcheck repair chose, and they are what lets it start)
+	if [ ! -e /persist/os/system/no-handover ]; then
 	case "$SLOT" in a|b) ;; *) die "Rudolf OS is running the system on the drive's own image, not an installed update. Install the latest update (Settings > Update and recovery), restart, and try again." 3;; esac
 	[ "$(sed -n 's/^good=//p' /persist/os/system/state)" = "$SLOT" ] || die "The update that is running has not been kept yet: restart once more, then try again." 3
+	fi
 	B=/persist/os/bootimg; [ -e $B/pending ] && { rm -f $B/pending $B/boot.iso; echo "(new boot files kept from before for the start-up are no longer written: removed)"; }
 	cmd_files "$2" "$DISK"
 	;;
