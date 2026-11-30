@@ -13,10 +13,10 @@ ok "1. the session decides it in one place (gfx_auto, before display-mode is wri
 # run MODE REASON GPU FIRST [persistent]: prints the setting it chose, then what it wrote
 run() { echo "$3" > $W/run/rudolf/gpu; rm -f $W/run/rudolf/persistent; [ -n "$5" ] && : > $W/run/rudolf/persistent
 	SETTING=auto MODE=$1 REASON=$2 FIRST=$4 sh -c ". $W/ga.sh; gfx_auto; echo \"\$SETTING\""; }
-ok "2. AMD's card (amdgpu) on the card with nothing wrong: full" "$([ "$(run gpu '' amdgpudrmfb 1)" = full ] && grep -q '^full an AMD or Intel' $W/run/rudolf/display-auto && echo 1)" "$(cat $W/run/rudolf/display-auto)"
-ok "3. Intel's (i915, xe): full" "$([ "$(run gpu '' i915drmfb 1)" = full ] && [ "$(run gpu '' xedrmfb 1)" = full ] && echo 1)"
+ok "2. AMD's card (amdgpu) on the card with nothing wrong: full" "$([ "$(run gpu '' amdgpudrmfb 1)" = full ] && grep -q '^full an AMD graphics card' $W/run/rudolf/display-auto && echo 1)" "$(cat $W/run/rudolf/display-auto)"
+ok "3. Intel's (i915, xe): games until checked on real hardware (Part 13: a Dell's UHD 620)" "$([ "$(run gpu '' i915drmfb 1)" = games ] && [ "$(run gpu '' xedrmfb 1)" = games ] && echo 1)"
 ok "4. NVIDIA's (nouveau, nvidia), a virtual machine's (virtio_gpu, qxl): games, and why" \
-  "$([ "$(run gpu '' nouveaudrmfb 1)" = games ] && [ "$(run gpu '' nvidia 1)" = games ] && [ "$(run gpu '' virtio_gpudrmfb 1)" = games ] && [ "$(run gpu '' qxldrmfb 1)" = games ] && grep -q 'AMD and Intel cards only' $W/run/rudolf/display-auto && echo 1)" "$(cat $W/run/rudolf/display-auto)"
+  "$([ "$(run gpu '' nouveaudrmfb 1)" = games ] && [ "$(run gpu '' nvidia 1)" = games ] && [ "$(run gpu '' virtio_gpudrmfb 1)" = games ] && [ "$(run gpu '' qxldrmfb 1)" = games ] && grep -q 'checked on real hardware' $W/run/rudolf/display-auto && echo 1)" "$(cat $W/run/rudolf/display-auto)"
 ok "5. the software display (Xorg did not start, recovery, safe graphics): games" "$([ "$(run soft 'started in recovery or safe graphics mode' amdgpudrmfb 1)" = games ] && grep -q 'not drawing the screen' $W/run/rudolf/display-auto && echo 1)"
 ok "6. Xorg on the card but without glamor (a REASON): games" "$([ "$(run gpu 'Xorg is running but without glamor acceleration (see Xorg.log)' amdgpudrmfb 1)" = games ] && echo 1)"
 ok "7. a choice made in Settings is left alone (games, full, soft), and nothing is written" \
@@ -32,7 +32,7 @@ ok "11. a desktop started again in the same start (FIRST=0) with the trial still
 ok "12. the next start finds the trial still open (the desktop never answered): games, and marked failed" \
   "$([ "$(run gpu '' amdgpudrmfb 1 p)" = games ] && [ -e $W/persist/etc/rudolf-display-auto.failed ] && [ ! -e $W/persist/etc/rudolf-display-auto.trying ] && grep -q 'did not answer' $W/run/rudolf/display-auto && echo 1)" "$(cat $W/run/rudolf/display-auto)"
 ok "13. ...and from then on games, saying why, with no new trial" "$([ "$(run gpu '' amdgpudrmfb 1 p)" = games ] && [ ! -e $W/persist/etc/rudolf-display-auto.trying ] && grep -q 'choose in Settings to try again' $W/run/rudolf/display-auto && echo 1)" "$(cat $W/run/rudolf/display-auto)"
-ok "14. the desktop's loop ends the trial when it answers" "$(grep -q 'gpu_ok; gfx_auto_ok; shell_switch_limit' "$SE" && echo 1)"
+ok "14. the desktop's loop ends the trial when it answers" "$(grep -q 'gpu_ok; gfx_auto_ok; chrome_card_ok; shell_switch_limit' "$SE" && echo 1)"
 # rudolfd and the root helper
 ok "15. rudolfd: auto is a mode Settings may choose, the default it reports, with what it chose and why" \
   "$(grep -q 'strcmp(m, "auto") && strcmp(m, "soft") && strcmp(m, "games") && strcmp(m, "full")' "$RD" && grep -q 'sjson(&s, want && \*want ? want : "auto")' "$RD" && grep -q 'sadd(&s, ",\\"autoWhy\\":")' "$RD" && echo 1)"

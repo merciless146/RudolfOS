@@ -81,7 +81,9 @@ int main(int argc, char **argv)
 		if (n != 1 || (strcmp(a[0], "auto") && strcmp(a[0], "soft") && strcmp(a[0], "games") && strcmp(a[0], "full"))) return refuse("a graphics path that is not auto, soft, games or full", n ? a[0] : "");
 		/* (1.6.3) a choice made in Settings ends auto's trial (the session's rudolf-display-auto.trying/.failed): choosing
 		   "auto" again tries the card again */
-		{ char t[PATH_MAX]; snprintf(t, sizeof t, "%s/etc/rudolf-display-auto.trying", PERSIST); unlink(t); snprintf(t, sizeof t, "%s/etc/rudolf-display-auto.failed", PERSIST); unlink(t); }
+		{ char t[PATH_MAX]; snprintf(t, sizeof t, "%s/etc/rudolf-display-auto.trying", PERSIST); unlink(t); snprintf(t, sizeof t, "%s/etc/rudolf-display-auto.failed", PERSIST); unlink(t);
+		  /* (Part 13: and Chromium's own trial of the card, so choosing again tries the card again) */
+		  snprintf(t, sizeof t, "%s/etc/rudolf-chromium-card.trying", PERSIST); unlink(t); snprintf(t, sizeof t, "%s/etc/rudolf-chromium-card.failed", PERSIST); unlink(t); }
 		char v[16]; snprintf(v, sizeof v, "%s\n", a[0]); return setting("rudolf-display", v);
 	}
 	if (!strcmp(op, "shell")) {
