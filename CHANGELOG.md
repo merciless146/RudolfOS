@@ -8,6 +8,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **an installed system starts without a handover** (the owner, 2026-11-30: a Dell Latitude 5400 that stopped at the
+  logo after updates, in Recovery mode, and after a fresh install from a stick): the start-up no longer hands over (kexec)
+  to an installed system whose kernel is the one already running; it starts it in that kernel. Install here gives the new drive the start-up files of the system it copies, so a new installation never
+  needs a handover; a handover that never arrives is counted, and after two the computer starts without them, says so in
+  System health, and Put back the official start-up files gives the drive the waiting update's.
 - Fixed: **a stick and the drive installed from it no longer get mixed up at start-up** (the owner, 2026-11-29, the Dell): with two drives carrying the same Rudolf OS image, the one with its own files is taken; and System health says when Rudolf OS runs one drive's image with another drive's files (plan Part 13).
 - New: **the first start knows the computer**: a new installation notes its processor, threads, memory and graphics card in System health, and picks the Lite desktop on 4 GB of memory or less or two threads, Native otherwise (any engine can be chosen later, as before). The graphics cards Automatic draws the desktop on are a list that grows as each family is checked on real hardware (AMD's today) (plan Part 13).
 - Fixed: **a start always reaches a desktop** (the owner, 2026-11-29: a Dell whose Chromium desktop never came up drawing on its Intel card, with Recovery mode no way back). Chromium drawing on the card with no answer in 90 s draws in software from then on, until the graphics setting is chosen again; Chromium that never answers gives way to Native (or Lite before setup) for that start, in Recovery mode too; each said in System health. Automatic draws on AMD's cards only, and Intel's cards get no video decoding, until checked on real hardware (plan Part 13).
