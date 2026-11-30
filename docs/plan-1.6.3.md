@@ -2586,6 +2586,34 @@ among the best supported chips there are), so no choice may be one a computer ca
 - **For the owner (hardware):** the Dell: a start on Chromium with "games and the desktop" comes up within about two minutes in
   software, and System health says why; Recovery mode reaches a desktop.
 
+8. **No handover at all where the drive can do without one** (**built**, 2026-11-30, PR "start-no-kexec"; the owner, 2026-11-30:
+   "Go ahead and write the fix and pull request so it can be tested", answering whether every update should write its own
+   start-up files, which **reverses the 2026-11-16 rule that start-up files are never changed by themselves**). In QEMU on
+   the published releases (iso/qt/sb/t163h_t.py, #834) the handover and 1.6.3's own system both work on SATA and NVMe; the
+   Dell's hang is the Dell's own (its storage controller or its graphics after kexec, not yet known). So an installed system
+   is started by the firmware with its own kernel, as the drive's own system always is:
+   - **Each system's start-up file kept beside it** (`usr/lib/rudolf/slotefi`): `os/system/SLOT/rudolf.efi` (its release's
+     kernel bundle from its boot image, `os_bootimg`: the same disc ID, its kernel byte for byte the slot's; the bundle
+     signed by Rudolf OS, `sbverify`; carrying the slot's kernel; its sha256 kept), and `os/system/disc.efi` for the drive's
+     own system. rudolf-update keeps an update's before "Ready"; the session keeps any missing one in the background at each
+     start (10 tries a minute apart). Nothing is written to the EFI system partition there.
+   - **The start-up switches instead of handing over** (`initramfs/init` `fw_switch`): when the system it will choose (the
+     update while it has tries, else the installed one, else the drive's own) is not this kernel's and its file is whole and
+     carries its kernel, the file in place (`EFI/rudolf/rudolf.efi`) is copied to RUDOLFDATA (`os/system/esp-was.efi`, read
+     back), taken out, the new one written and read back (the partition has room for one bundle, not two), and the computer
+     restarts through the firmware; on any failure the old one is put back. Secure Boot checks the new kernel as it checks
+     every start. An update's try is counted when its own kernel starts it, not before. The next start: its kernel is the
+     one put in, the mark and the kept old file go; it is not, no switch that start (the handover, as before). Only through
+     the menu's first entry, from the drive holding this RUDOLFDATA; never in Recovery mode (its own file, `recovery.efi`,
+     is never touched); at most 2 in a row. A missing or wrong file, or no room: as before (in this kernel when it is the
+     system's own, else the handover, which item 6 counts).
+   - **What is left to a handover:** Recovery mode when the recovery system's kernel is not `recovery.efi`'s; a system whose
+     file could not be had (offline since its download). Both are counted by item 6.
+   - Checks: `iso/qt/host/fwswitch163_t.sh` 26/26 (setuprun63-check.yml); `handover163_t.sh` 24/24.
+   - **For the owner (hardware), on the Dell:** after this is in a beta and the Dell runs it (installed from the full image):
+     an update's restart shows "putting in the start-up file", restarts once, and reaches sign-in; System health › Last
+     starts shows "start-up file of a put in" and then slot a started in its own kernel. A second restart starts directly.
+
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
 "Before a beta", item 5). Each is still on its part's branch or waiting on the owner. None of them makes the beta wrong.

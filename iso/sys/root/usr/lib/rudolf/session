@@ -584,6 +584,15 @@ persist_where() {
 	return 0
 }
 persist_where
+# 1.6.3 (docs/plan-1.6.3.md Part 13, item 8): each installed system's own start-up file kept beside it, and the drive's own
+# system's (usr/lib/rudolf/slotefi all), so the start-up starts any of them through the firmware rather than by a handover.
+# In the background, once the network is up (a missing file comes from its release's boot image): up to 10 tries a minute
+# apart, then until the next start. Nothing is written to the EFI system partition here.
+slotefi_bg() {
+	[ -x /usr/lib/rudolf/slotefi ] && [ -s /persist/os/system/state ] && mountpoint -q /persist 2>/dev/null || return 0
+	( i=0; while [ $i -lt 10 ]; do i=$((i + 1)); /usr/lib/rudolf/slotefi all >> /run/rudolf/slotefi.log 2>&1; r=$?; [ $r = 2 ] || break; sleep 60; done ) </dev/null >/dev/null 2>&1 &
+}
+slotefi_bg
 FAST=0; FIRST=1; CFIRST=1; SW_T=0; SW_N=0
 while :; do
 	[ -e /run/rudolf/power ] && sleep 30
