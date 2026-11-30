@@ -702,6 +702,14 @@ static int cmd_download(void)
 	kv_read(stp, &st, '='); kv_set(&st, "next", T); kv_set(&st, "tries", "2"); kv_set(&st, "failed", "");
 	if (!*kv(&st, "good")) kv_set(&st, "good", strcmp(bs, "disc") ? bs : "disc");
 	kv_write(stp, &st, '='); sync();
+	/* 1.6.3 (docs/plan-1.6.3.md Part 13, item 8): the update's own start-up file kept beside it (slotefi: its release's boot
+	   image, checked), so the start-up starts it through the firmware rather than by a handover; never fatal (without it,
+	   the handover, as before). Not for a test address's release or a custom build's (slotefi refuses what it cannot check). */
+	if (!access("/usr/lib/rudolf/slotefi", X_OK) && !getenv("RU_NOSLOTEFI")) {
+		say("Getting its start-up file, so it starts without a handover ...");
+		char *a[] = {"/usr/lib/rudolf/slotefi", (char *)T, NULL};
+		if (spawn(a)) say("Its start-up file could not be had: it starts by a handover from the drive's start-up files.");
+	}
 	say("Ready: Rudolf OS %s starts the next time the computer restarts (%lld KB downloaded).", m.version, (total + 1023) / 1024);
 	return 0;
 }

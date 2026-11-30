@@ -8,6 +8,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **an installed update is started by the firmware with its own kernel, not handed over to** (the Dell Latitude 5400
+  that stopped at the logo after updates): each installed system keeps its own start-up file, and the start-up puts it in the
+  drive's EFI system partition and restarts once when the system it starts is not the running kernel's (the old file kept
+  and put back on any failure; never in Recovery mode).
 - New: **extensions, in a Chromium window opened from Oracle** (☰ › Open in a Chromium window): a Chromium of your account's own,
   where Chromium's password manager and the extensions in Settings › Oracle › Extensions work as in Chrome (Bitwarden, 1Password,
   KeePassXC-Browser, Proton Pass, uBlock Origin Lite, Privacy Badger, Dark Reader; an administrator can allow any other). None of

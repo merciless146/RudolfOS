@@ -8,7 +8,7 @@ on:
   push:
     branches: ['setup-first-run']
   pull_request:
-    paths: ['desktop/shell26.js', 'desktop/a11y25.js', 'desktop/base_v24.html', 'iso/sys/root/usr/lib/rudolf/session', 'iso/qt/shell2/setuprun63_t.js', 'iso/qt/shell2/setupkeep63_t.js', 'iso/qt/host/setupnative63_t.sh', 'iso/qt/host/setupguard163_t.sh', 'iso/qt/host/samedrive163_t.sh', 'iso/qt/host/handover163_t.sh', 'iso/sys/root/usr/lib/rudolf/bootfiles.sh', 'iso/sys/rudolfd.c', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/oscopy.sh', 'iso/sys/root/usr/lib/rudolf/install.sh', '.github/workflows/setuprun63-check.yml']
+    paths: ['desktop/shell26.js', 'desktop/a11y25.js', 'desktop/base_v24.html', 'iso/sys/root/usr/lib/rudolf/session', 'iso/qt/shell2/setuprun63_t.js', 'iso/qt/shell2/setupkeep63_t.js', 'iso/qt/host/setupnative63_t.sh', 'iso/qt/host/setupguard163_t.sh', 'iso/qt/host/samedrive163_t.sh', 'iso/qt/host/handover163_t.sh', 'iso/qt/host/fwswitch163_t.sh', 'iso/sys/root/usr/lib/rudolf/slotefi', 'iso/sys/rudolf-update.c', 'iso/sys/root/usr/lib/rudolf/bootfiles.sh', 'iso/sys/rudolfd.c', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/oscopy.sh', 'iso/sys/root/usr/lib/rudolf/install.sh', '.github/workflows/setuprun63-check.yml']
 permissions: {contents: read}
 jobs:
   wizard:
@@ -37,3 +37,5 @@ jobs:
         run: sh iso/qt/host/samedrive163_t.sh
       - name: "handover163_t.sh (no handover the start-up can do without; one that never arrives counted, then none)"
         run: sh iso/qt/host/handover163_t.sh
+      - name: "fwswitch163_t.sh (an installed system started through its own start-up file and the firmware, never handed over)"
+        run: sh iso/qt/host/fwswitch163_t.sh

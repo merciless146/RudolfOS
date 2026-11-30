@@ -279,6 +279,71 @@ start_here() {
 # the drive's own system can start in this kernel: its image has a whole system, and its kernel is this one
 disc_own() { [ -n "$MEDIA" ] && [ ! -e /mnt/media/rudolf/bootonly ] && own_build /mnt/media/boot/vmlinuz; }
 
+# ---- 1.6.3 (docs/plan-1.6.3.md Part 13, item 8; the owner, 2026-11-30: "Go ahead and write the fix"): no handover at all
+# where the drive can do without one. Each installed system keeps its release's own start-up file beside it (os/system/SLOT/
+# rudolf.efi, and os/system/disc.efi for the drive's own system; usr/lib/rudolf/slotefi: from its boot image, its signature
+# checked as Rudolf OS's, its sha256 kept). When the system chosen is not this kernel's and its file is there and right, the
+# start-up puts that file in the drive's EFI system partition in place of EFI/rudolf/rudolf.efi (the old one kept on
+# RUDOLFDATA first, the new one read back, the old one put back on any failure) and restarts through the firmware, which
+# starts that system's own kernel: Secure Boot checks it as it checks every start, and nothing is handed over. Only for a
+# start through the menu's first entry (rudolf-start.conf, which starts rudolf.efi), from the drive that holds this
+# RUDOLFDATA; never in Recovery mode. An update being tried is not counted until its own kernel starts it.
+# The next start: its kernel is the one put in -> done (fw-switch and esp-was.efi removed); it is not (the firmware
+# started something else) -> no switch this start (NOFW), as before. At most 2 switches in a row (fw-count).
+# Where a file is missing or wrong, or the partition has no room, the start goes on as before (in this kernel when it is
+# the system's own, else the handover, which Part 13 item 6 counts).
+FWM=/mnt/persist/os/system/fw-switch; FWC=/mnt/persist/os/system/fw-count; NOFW=""
+kver() { _o=$(od -An -tu2 -j526 -N2 "$1" 2>/dev/null | tr -d ' '); [ -n "$_o" ] && [ "$_o" -gt 0 ] 2>/dev/null || return 1
+	dd if="$1" bs=1 skip=$((_o + 512)) count=200 2>/dev/null | tr '\000' '\n' | head -1; }
+fw_file() { case "$1" in a|b) echo /mnt/persist/os/system/$1/rudolf.efi;; disc) echo /mnt/persist/os/system/disc.efi;; esac; }
+fw_kern() { case "$1" in a|b) echo /mnt/persist/os/system/$1/vmlinuz;; disc) echo /mnt/media/boot/vmlinuz;; esac; }
+fw_own() { case "$1" in a|b|disc) own_build "$(fw_kern $1)";; *) return 1;; esac; }
+# the kept file is whole (its sha256) and carries that system's kernel
+fw_ok() { _f=$(fw_file "$1"); _k=$(fw_kern "$1"); [ -n "$_f" ] && [ -s "$_f" ] && [ -s "$_f.sha256" ] && [ "$(sha256sum "$_f" | cut -c1-64)" = "$(cut -c1-64 "$_f.sha256")" ] \
+	&& _v=$(kver "$_k") && [ -n "$_v" ] && grep -qaF "$_v" "$_f"; }
+fw_esp() { case "$PERSIST" in /dev/nvme*p3|/dev/mmcblk*p3) echo "${PERSIST%p3}p2";; /dev/[sv]d[a-z]3) echo "${PERSIST%3}2";; esac; }
+fw_switch() {
+	[ -z "$NOFW" ] && [ -z "$REC" ] && [ -d /sys/firmware/efi ] && [ "$ENTRY" = rudolf-start.conf ] || return 1
+	[ "$1" = disc ] && { [ -n "$MEDIA" ] && [ ! -e /mnt/media/rudolf/bootonly ] || return 1; }
+	fw_ok "$1" || return 1
+	_bp=$(fw_esp); [ -n "$_bp" ] && [ -b "$_bp" ] && [ -n "$MEDIA" ] && [ "$(med_disk "$MEDIA")" = "$(med_disk "$_bp")" ] || return 1
+	_e=/tmp/fwe; mkdir -p $_e; mount -t vfat -o rw,flush "$_bp" $_e 2>/dev/null || return 1
+	_r=$_e/EFI/rudolf/rudolf.efi; _f=$(fw_file "$1")
+	if [ ! -s $_r ] || ! grep -q '^efi /EFI/rudolf/rudolf.efi' $_e/loader/entries/rudolf-start.conf 2>/dev/null; then umount $_e; return 1; fi
+	# (room: the partition has a few MiB beside its files, not a second kernel bundle. The one in place is copied to RUDOLFDATA
+	#  first (os/system/esp-was.efi, read back), then taken out, the new one written beside where it was and read back, then
+	#  given its name; on any failure the old one is put back. The menu's Recovery mode entry is never touched.)
+	_bk=/mnt/persist/os/system/esp-was.efi
+	rm -f $_r.new; _n=$(stat -c %s "$_f"); _o=$(stat -c %s $_r); _fr=$(($(df -k $_e | awk 'NR==2 {print $4}') * 1024))
+	if [ $((_fr + _o)) -lt $((_n + 65536)) ]; then umount $_e; note "fw-switch: no room for it ($((_fr / 1048576)) MiB free)"; return 1; fi
+	cp $_r $_bk.new && sync && cmp -s $_r $_bk.new && mv -f $_bk.new $_bk && sync || { rm -f $_bk.new; umount $_e; keeplog "fw-switch to $1: the start-up file in place could not be kept first; nothing changed"; return 1; }
+	say "Rudolf OS: putting in the start-up file of the installed system it starts ($1), then restarting. Do not switch the computer off."
+	rm -f $_r; sync
+	if cp "$_f" $_r.new && sync && umount $_e && echo 3 > /proc/sys/vm/drop_caches && mount -t vfat -o rw,flush "$_bp" $_e 2>/dev/null && cmp -s "$_f" $_r.new && mv -f $_r.new $_r && sync && cmp -s "$_f" $_r; then :
+	else
+		mount -t vfat -o rw,flush "$_bp" $_e 2>/dev/null; rm -f $_r.new; cp $_bk $_r; sync
+		if cmp -s $_bk $_r; then keeplog "fw-switch to $1: the new file did not write or read back; the old one put back"
+		else keeplog "fw-switch to $1: the new file did not write, and the old one could not be put back (kept in os/system/esp-was.efi)"; fi
+		umount $_e 2>/dev/null; return 1
+	fi
+	umount $_e
+	_c=$(cat $FWC 2>/dev/null); case "$_c" in ''|*[!0-9]*) _c=0;; esac; echo $((_c + 1)) > $FWC
+	{ echo "slot=$1"; echo "from=$KB"; } > $FWM
+	keeplog "start-up file of $1 put in (no handover): restarting through the firmware"; cd /; umount /mnt/persist; umount_media; sync
+	reboot -f; sleep 30
+}
+if [ -z "$SLOT" ] && [ -n "$PERSIST" ] && [ -d /mnt/persist/os/system ]; then
+	if [ -e $FWM ]; then
+		_fs=$(sed -n 's/^slot=//p' $FWM)
+		if fw_own "$_fs"; then
+			note "fw-switch: slot $_fs's own start-up file started"
+			rm -f /mnt/persist/os/system/esp-was.efi
+		else NOFW=1; keeplog "the start-up file put in for $_fs did not start (the firmware started another): no switch this start"; fi
+		rm -f $FWM; sync
+	fi
+	_c=$(cat $FWC 2>/dev/null); case "$_c" in ''|*[!0-9]*) _c=0;; esac; [ "$_c" -ge 2 ] && { NOFW=1; note "fw-switch: 2 in a row, none this start"; }
+fi
+
 # ---- new boot files staged on RUDOLFDATA (1.2.8 to 1.6.0's 2026111620: Get new boot files, the automatic repair of #433)
 # 1.6.0 ("Before stable" 15): they are no longer written over the area in front of RUDOLFDATA. That write gave the drive
 # a new start-up image whose EFI image sits elsewhere (and a new disk signature), so every firmware entry for the drive
@@ -461,6 +526,11 @@ fi
 if [ -z "$SLOT" ] && [ -n "$PERSIST" ] && [ -f $SYSD/state ] && [ -z "$REC" ]; then
 	GOOD=$(st_get good); PREV=$(st_get prev); NEXT=$(st_get next); TRIES=$(st_get tries); FAILED=$(st_get failed)
 	T=""; TRY=""
+	# (1.6.3, Part 13 item 8: the system that will be chosen -- the update while it has tries, else the installed one, else the
+	#  drive's own -- through its own start-up file and the firmware when its kernel is not this one; its try not yet counted)
+	if [ -n "$NEXT" ] && slot_ok "$NEXT" && [ "${TRIES:-0}" -gt 0 ]; then FWT=$NEXT; else case "$GOOD" in a|b) FWT=$GOOD;; *) FWT=disc;; esac; fi
+	case "$FWT" in a|b) slot_ok "$FWT" || FWT="";; esac
+	if [ -n "$FWT" ] && ! fw_own "$FWT"; then fw_switch "$FWT"; else rm -f $FWC; fi
 	if [ -n "$NOHO" ] && [ -n "$NEXT" ] && slot_ok "$NEXT" && [ "${TRIES:-0}" -gt 0 ] && ! own_build $SYSD/$NEXT/vmlinuz; then
 		# (1.6.3, Part 13 item 6: no handover on this computer: an update whose kernel is not this one waits, neither tried nor
 		#  counted, until the drive's start-up files are its own; Settings > Update and recovery > Put back the official
