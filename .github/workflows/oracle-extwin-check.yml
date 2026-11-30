@@ -1,0 +1,38 @@
+# 1.6.3 (docs/plan-1.6.3.md Part 7, steps 3 to 6): the Chromium window opened from Oracle, where extensions run. rudolfd's own
+# code for it (rudolfd-extwin.inc, compiled from rudolfd.c: the vetted list, the window's policy and its folder, the addresses,
+# the requests' refusals; the start, the sign-out and the drives helper as written): iso/qt/host/extwin163_t.sh. The page's parts
+# (Oracle's ☰, the reminder, Settings › Oracle › Extensions) and the tests of the files it changes: extwin63_t.js, orasafe63_t.js,
+# oracle58_t.js (Lite's menu). rudolfd, the drives helpers and native Settings built as the release builds them. Nothing published.
+name: Oracle Chromium window check
+on:
+  push:
+    branches: ['oracle-chromium-window']
+  pull_request:
+    paths: ['desktop/extwin63.js', 'desktop/orasafe63.js', 'iso/sys/rudolfd-extwin.inc', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-drives-home.c', 'iso/sys/rudolfd-home.inc', 'iso/sys/apps/settings_web.c', 'iso/sys/root/usr/share/rudolf/ext-vetted.txt', 'iso/qt/host/extwin163_t.sh', 'iso/qt/host/fixtures/extwin163.c', 'iso/qt/shell2/extwin63_t.js', '.github/workflows/oracle-extwin-check.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  rudolfd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: extwin163_t.sh
+        run: sh iso/qt/host/extwin163_t.sh
+      - name: rudolfd and the drives helpers build
+        run: |
+          cd iso/sys && gcc -O2 -Wall -o /tmp/rudolfd rudolfd.c -lz && gcc -O2 -Wall -o /tmp/drives rudolf-drives.c && gcc -O2 -Wall -o /tmp/drives-home rudolf-drives-home.c -lz
+      - name: native Settings builds
+        run: |
+          sudo apt-get install -y -q libgtk-3-dev libfontconfig1-dev libx11-dev >/dev/null
+          RUI_WERROR=1 sh iso/sys/ui/build.sh /tmp/rui /tmp/rudolf-settings settings
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: The page
+        run: |
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
+          for t in extwin63_t.js orasafe63_t.js oracle58_t.js; do echo "== $t"; node iso/qt/shell2/$t || exit 1; done

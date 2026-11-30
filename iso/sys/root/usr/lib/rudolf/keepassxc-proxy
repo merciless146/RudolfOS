@@ -1,0 +1,6 @@
+#!/bin/sh
+# 1.6.3 (docs/plan-1.6.3.md Part 7, step 3): the one native messaging host a Chromium window opened from Oracle may use --
+# KeePassXC-Browser's, to KeePassXC from Flathub, whose own proxy passes the extension's messages to the running app.
+# Chromium starts this (rudolfd-extwin.inc writes the host's manifest into the account's profile when KeePassXC is
+# installed, and the window's policy allows that host and no other). Nothing here reads the messages.
+exec flatpak run --command=keepassxc-proxy org.keepassxc.KeePassXC "$@"

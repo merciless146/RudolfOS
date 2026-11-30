@@ -12,6 +12,9 @@
  *   drives-home vault-prepare         the feature added (vault/setup), what tune2fs says in RUN/vault.err as before
  *   drives-home web-mount ACCT        1.6.3 (Part 5): the signed-in account's websites mounted in the desktop's browser
  *                                     (owm_mount, rudolfd-webmount.inc: ACCT must be RUN/home-session's account, its setting on)
+ *   drives-home ext-window ACCT 0|1 URL   1.6.3 (Part 7 step 3): the signed-in account's Chromium window, where extensions run
+ *                                     (exw_open, rudolfd-extwin.inc: its policy mounted for it alone, Chromium as the desktop's
+ *                                     user; ACCT must be RUN/home-session's account, never Guest; 1: incognito)
  *
  * These are rudolfd's own functions (home_unlock, home_lock, home_bind, dl_store_bind and what they call: the
  * fscrypt key and policy, the Oracle folder of 1.6.0 Part 22, the binds, the downloads' store, the account's Linux
@@ -104,6 +107,10 @@ int main(int argc, char **argv)
 		char why[300] = ""; int st = owm_mount_rec(argv[2], why, sizeof why);
 		return answer(st, st ? why : "");
 	}
-	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | vault-unlock | vault-feature | vault-prepare | web-mount ACCT\n");
+	if (!strcmp(op, "ext-window") && argc == 5 && (!strcmp(argv[3], "0") || !strcmp(argv[3], "1"))) {   /* (1.6.3 Part 7 step 3) */
+		char why[300] = ""; int st = exw_open(argv[2], argv[3][0] == '1', argv[4], why, sizeof why);
+		return answer(st, st ? why : "");
+	}
+	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | vault-unlock | vault-feature | vault-prepare | web-mount ACCT | ext-window ACCT 0|1 URL\n");
 	return answer(400, "unknown action");
 }

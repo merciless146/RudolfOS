@@ -109,6 +109,8 @@ static const char *const CONFINE_START[] = {
 	"net/hotspot",
 	"net/metered",
 	"net/static",
+	"oracle/ext",
+	"oracle/extwin",
 	"oracle/inpage",
 	"oracle/pw/*",
 	"orawin/*",

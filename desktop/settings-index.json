@@ -167,7 +167,10 @@
 ["Program files","Downloads"],
 ["Largest download","Downloads"],
 ["Memory","",1],
-["Free tabs you have not looked at for","Memory"]],"sys":
+["Free tabs you have not looked at for","Memory"],
+["Extensions","",1],
+["Any extension","Extensions"],
+["Allow any extension from the Chrome Web Store","Extensions"]],"sys":
 [["Date, time and language","",1],
 ["Clock","",1],
 ["24-hour","Clock"],

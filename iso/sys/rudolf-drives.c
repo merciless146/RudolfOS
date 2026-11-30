@@ -18,6 +18,9 @@
  *                                     folder unreadable again)
  *   drives home-bind ACCT UID         rudolfd started again while ACCT is signed in: its binds and session again
  *   drives home-store                 rudolfd's start with nobody signed in: the downloads' store bound
+ *   drives ext-window ACCT 0|1 URL    1.6.3 (docs/plan-1.6.3.md Part 7 step 3): the signed-in account's Chromium window, where
+ *                                     extensions run, with a policy of its own mounted for it alone (drives-home:
+ *                                     rudolfd-extwin.inc, which checks again that ACCT is the account signed in); 1: incognito
  *   drives web-mount ACCT             1.6.3 (docs/plan-1.6.3.md Part 5): the signed-in account's encrypted Oracle folder mounted
  *                                     over its own websites' folder in the desktop's browser (drives-home: rudolfd-webmount.inc,
  *                                     which checks again that ACCT is the account signed in and keeps its websites encrypted);
@@ -375,6 +378,20 @@ int main(int argc, char **argv)
 			unlink(j); return 0;
 		}
 		char *s[] = { (char *)op, a[0], NULL }; return run_script("devplug", s, NULL);
+	}
+	if (!strcmp(op, "ext-window")) {   /* (1.6.3 Part 7 step 3) */
+		if (sha) return refuse("a checksum for a Chromium window", op);
+		if (n != 3 || (strcmp(a[1], "0") && strcmp(a[1], "1"))) return refuse("the wrong arguments for a Chromium window", op);
+		if (!strcmp(a[0], "guest") || !strcmp(a[0], "shared")) { printf("Guest has no Chromium window: extensions are for accounts\n"); return 103; }
+		if (!acct_ok(a[0])) return refuse("an account name that is not one", a[0]);
+		int ret = 0; unsigned au = acct_uid(a[0], &ret); if (ret && !au) return refuse("a removed account", a[0]);
+		/* (the address: printable, no quote, no shell's characters, at most 2000; exw_open checks it again, as rudolfd did) */
+		size_t L = strlen(a[2]); if (!L || L > 2000) return refuse("an address that is not one", op);
+		for (const unsigned char *c = (const unsigned char *)a[2]; *c; c++) if (*c <= 0x20 || *c >= 0x7f || strchr("'\"\\`$", *c)) return refuse("an address that is not one", op);
+		char path[PATH_MAX]; snprintf(path, sizeof path, "%s/drives-home", ROOTDIR);
+		char *argv2[] = { "drives-home", "ext-window", a[0], a[1], a[2], NULL }, *env[] = { RR_PATH, NULL };
+		execve(path, argv2, env); fprintf(stderr, "drives-home could not be started: %s\n", strerror(errno));
+		printf("the Chromium window could not be started (drives-home did not start)\n"); return 200;
 	}
 	if (!strcmp(op, "web-mount")) {   /* (1.6.3 Part 5) */
 		if (sha) return refuse("a checksum for an account's websites", op);

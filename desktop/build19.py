@@ -62,6 +62,7 @@ mods.append('orablock61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 10): Oracle's ad
 mods.append('orasleep63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 4): Oracle frees tabs not looked at for a while (after gamesleep59.js, oraenc60.js: Settings › Oracle)
 mods.append('oratip63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 4): each of Oracle's tabs says its memory in its tooltip (after orasleep63.js: 💤)
 mods.append('orapw63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 7, step 1): Oracle's own password manager (after oracle58.js and the other __oracleMenu ones)
+mods.append('extwin63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 7, steps 3 to 6): the Chromium window opened from Oracle, where extensions run (after oracle58.js, oraclosed61.js and orapw63.js: it adds to __oracleMenu and takes Lite's "Open in Chromium"; Settings › Oracle › Extensions)
 mods.append('termhelp63.js')   # 1.6.3: the Command Prompt's HELP, HELP ALL and HELP <name> (FreeBuff's user test)
 mods.append('power63.js')   # 1.6.3: Shut down, Restart and Sign out ask about unsaved work; ⏻ Power gives a choice in the browser edition (after core25.js)
 mods.append('blzbox61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 27): Blitzen's code runs, links and actions sandboxed (after blitzen26.js, blitzknow60.js, blzdev60.js)

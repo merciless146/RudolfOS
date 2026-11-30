@@ -1,6 +1,7 @@
 // 1.5.8 (plan Part 9): Oracle's tabs on the Lite desktop are real WebKit pages made by rudolf-webkit, which answers as
 // the shell does (hello, tab ops, tabev events); Widevine sites go to Chromium's window by themselves; Oracle's menu
-// has Open in Chromium and Sign-in with FedCM (rudolfd web/fedcm); without rudolf-webkit's tabs, Lite sends every
+// has Open in a Chromium window (1.6.3, plan-1.6.3 Part 7 step 3: Lite's "Open in Chromium" is the Chromium window opened from
+// Oracle, rudolfd oracle/extwin) and Sign-in with FedCM (rudolfd web/fedcm); without rudolf-webkit's tabs, Lite sends every
 // website to Chromium's window as in 1.5.7. rudolf-webkit and rudolfd stood in.
 // node oracle58_t.js [CHROME]   (build iso/www/index.html first)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
@@ -49,9 +50,9 @@ const prep = "(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=
   await q("wins.slice().forEach(w=>w.close());browser('https://example.com/')"); await p.waitForTimeout(500);
   await p.click('.win.act .body .mn'); await p.waitForTimeout(200);
   const items = await q("[...document.querySelectorAll('.win.act .odd div')].map(d=>d.textContent)");
-  ok('5. Oracle\'s menu: Open in Chromium and Sign-in with FedCM', items.includes('Open in Chromium') && items.includes('Sign-in with FedCM'), items);
-  M.posts = []; await q("[...document.querySelectorAll('.win.act .odd div')].find(d=>d.textContent=='Open in Chromium').click()"); await p.waitForTimeout(500);
-  ok('...Open in Chromium: the page in Chromium\'s window', M.posts.some(x => /^web\/open\?url=https%3A%2F%2Fexample\.com/.test(x)), M.posts);
+  ok('5. Oracle\'s menu: Open in a Chromium window (no more "Open in Chromium") and Sign-in with FedCM', items.includes('Open in a Chromium window') && !items.includes('Open in Chromium') && items.includes('Sign-in with FedCM'), items);
+  M.posts = []; await q("[...document.querySelectorAll('.win.act .odd div')].find(d=>d.textContent=='Open in a Chromium window').click()"); await p.waitForTimeout(500);
+  ok('...Open in a Chromium window: the page in the account\'s Chromium window (rudolfd oracle/extwin)', M.posts.some(x => /^oracle\/extwin\?acct=[^&]+&url=https%3A%2F%2Fexample\.com/.test(x)), M.posts);
   await p.click('.win.act .body .mn'); await p.waitForTimeout(200); M.posts = [];
   await q("[...document.querySelectorAll('.win.act .odd div')].find(d=>/Sign-in with FedCM/.test(d.textContent)).click()"); await p.waitForTimeout(800);
   ok('6. Sign-in with FedCM: turned on (rudolfd web/fedcm?on=1)', M.posts.includes('web/fedcm?on=1') && M.fedcm, M.posts);

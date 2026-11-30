@@ -107,3 +107,10 @@ extension `nvidia-driver`.
 | `POST gpu/driver/set?to=open\|nvidia` | The choice for the next start; the body `{"n":ADMIN,"p":PASSWORD}` (rudolfd checks it). `nvidia` is refused (`{"ok":false,"error"}`) for a card that is not offered. |
 | `POST gpu/driver/ack` | The switch back was shown (the desktop's notification): its note is forgotten. |
 | `GET gpu/driver/licence` | NVIDIA's licence (text), from the installed extension; 404 without it. |
+
+## Oracle's Chromium window, where extensions run (1.6.3, docs/plan-1.6.3.md Part 7 step 3; rudolfd-extwin.inc)
+| Request | What it does |
+|---|---|
+| `GET oracle/ext?acct=ID` | The extensions a Chromium window opened from Oracle allows: `{"ok","guest","any","running","keepassxc","encrypted","vetted":[{"id","name","kind","mb","what","installed"}]}` (the vetted list from the system, `/usr/share/rudolf/ext-vetted.txt`; `installed`: in this account's window). The account signed in now only (403 otherwise; Guest gets the list, nothing installed). |
+| `POST oracle/ext?acct=ID&any=0\|1` | The administrator's switch, any extension from the Chrome Web Store; the body `{"n":ADMIN,"p":PASSWORD}`. Said in System health. |
+| `POST oracle/extwin?acct=ID&url=U[&private=1]` | The account's Chromium window (or a new tab in it) at U: http(s) (never .onion), `chrome://extensions/` or `chrome://extensions/?id=ID`. The account signed in now only, never Guest; 409 while another account's window is open. Started as root (the drives helper's `ext-window`): its policy mounted for it alone, Chromium as the desktop's user. `private=1`: incognito. Closed at sign-out. |
