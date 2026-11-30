@@ -233,6 +233,7 @@ static int owenc_set(const char *acct, int on)
 static int owm_umount(const char *acct, int *held);
 static int owm_unseal(const char *acct);
 static void owm_restart(const char *acct);
+static void exw_close(const char *acct);   /* 1.6.3 (Part 7 step 3, rudolfd-extwin.inc): its Chromium window closed at sign-out */
 /* 0 ok; otherwise an HTTP status and err */
 static int home_unlock(const char *acct, const unsigned char *key, int session, char *err, size_t en, int *made)
 {
@@ -296,6 +297,7 @@ static int home_lock(const char *acct, int *busy)
 	if (p != 1) return 404;
 	/* (1.6.3 Part 5) its websites taken out of the desktop's browser (sealed first) before the key is: with some still open there,
 	   the browser is started again, which lets go of them, and the second removal below then wipes the key */
+	exw_close(acct);   /* (1.6.3 Part 7 step 3: its Chromium window, whose profile may be in the folder about to be locked) */
 	{ int held = 0; owm_umount(acct, &held); if (held) owm_restart(acct); }
 	sync();
 	int b = 0, r = home_key_remove(id, &b); if (busy) *busy = b;

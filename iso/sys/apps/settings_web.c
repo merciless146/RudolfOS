@@ -4,7 +4,8 @@
  * shell?on=, shell/switch), When a page asks for a password (siAsk), Your sign-in sites (webSites, siAdd and siRemove), the built-in
  * sites (web25.js's WEB_SITES, SI_BANKS), the Web search and Downloads rows and their footer (settings_net.c's, one working copy with
  * Network Settings), Keep my websites encrypted with my account (desktop/owenc, its password asked to turn it off), and Free tabs you
- * have not looked at for (oraFree). All of them kept as the page keeps them (persistS, bd95net, rudolfd). GPL-2.0-or-later.
+ * have not looked at for (oraFree), and Extensions (extwin63.js: the Chromium window opened from Oracle, rudolfd oracle/ext and
+ * oracle/extwin). All of them kept as the page keeps them (persistS, bd95net, rudolfd). GPL-2.0-or-later.
  */
 #define _GNU_SOURCE
 #include <math.h>
@@ -176,6 +177,60 @@ static void on_free(const char *v, void *d)
 	const char *t = v; for (guint i = 0; i < G_N_ELEMENTS(L); i++) if (!strcmp(L[i][0], v)) t = L[i][1]; char *l = g_strdup_printf("%s set Oracle to free tabs not looked at for %s", *ME ? ME : "Someone", t); set_log_evt("sys", l); g_free(l); (void)n;
 }
 
+/* ---- Extensions (extwin63.js exwSection; docs/plan-1.6.3.md Part 7, steps 3 and 5): rudolfd oracle/ext and oracle/extwin */
+#define EXW_STORE "https://chromewebstore.google.com/category/extensions"
+#define EXW_WORDS "Extensions only run in a Chromium window opened from Oracle (☰ › Open in a Chromium window), never in Oracle's tabs or the desktop's own Chromium."
+static RuiJ *EXW;
+static void exw_open(const char *url)
+{
+	char *a = g_uri_escape_string(ACCT, NULL, FALSE), *u = g_uri_escape_string(url, NULL, FALSE), *p = g_strdup_printf("/api/oracle/extwin?acct=%s&url=%s", a, u), *out = NULL;
+	int c = rui_http("POST", p, NULL, 0, &out, NULL); RuiJ *j = out ? rui_jparse(out) : NULL; set_note("POST /api/oracle/extwin %d", c);
+	if (c != 200) set_notify("The Chromium window could not open", set_jstr(j, "error", "rudolfd did not answer"), 1);
+	rui_jfree(j); g_free(out); g_free(p); g_free(u); g_free(a);
+}
+static void on_exw_get(GtkButton *b, gpointer d)
+{
+	(void)b; RuiJ *v = rui_jat(rui_jprop(EXW, "vetted"), GPOINTER_TO_INT(d)); if (!v) return; const char *id = set_jstr(v, "id", "");
+	char *u = rui_jbool(v, "installed") ? g_strdup_printf("chrome://extensions/?id=%s", id) : g_strdup_printf("https://chromewebstore.google.com/detail/%s", id); exw_open(u); g_free(u);
+}
+static void on_exw_open(GtkButton *b, gpointer d) { (void)b; (void)d; exw_open(EXW_STORE); }
+static void exw_any_cred(const char *n, const char *p, void *d)
+{
+	int on = GPOINTER_TO_INT(d); if (!n) { set_show_keep("web"); return; }
+	char *jn = set_jesc(n), *jp = set_jesc(p), *b = g_strdup_printf("{\"n\":\"%s\",\"p\":\"%s\"}", jn, jp), *a = g_uri_escape_string(ACCT, NULL, FALSE), *path = g_strdup_printf("/api/oracle/ext?acct=%s&any=%d", a, on), *out = NULL;
+	explicit_bzero(jp, strlen(jp)); int c = rui_http("POST", path, b, strlen(b), &out, NULL); explicit_bzero(b, strlen(b)); RuiJ *j = out ? rui_jparse(out) : NULL; set_note("POST /api/oracle/ext any=%d %d", on, c);
+	if (c != 200) set_notify("Extensions", set_jstr(j, "error", "rudolfd did not answer"), 1);
+	else { char *l = g_strdup_printf("%s %s any extension from the Chrome Web Store in Chromium windows", n, on ? "allowed" : "stopped allowing"); set_log_evt("sys", l); g_free(l); }
+	rui_jfree(j); g_free(out); g_free(path); g_free(a); g_free(b); g_free(jn); g_free(jp); set_show_keep("web");
+}
+static void on_exw_any(int on, void *d)
+{
+	(void)d; rui_elevate_cred(SW, on ? "Allow any extension from the Chrome Web Store in Chromium windows opened from Oracle" : "Allow only the listed extensions in Chromium windows opened from Oracle", exw_any_cred, GINT_TO_POINTER(on));
+	set_note("ask exw any %d", on);
+}
+static void exw_part(void)
+{
+	if (!*ACCT) return;
+	p_h4("Extensions");
+	p_msg_m(EXW_WORDS " There they never reach this computer's own services or the desktop's pages, never run in Tor windows, and run in incognito windows only if you allow them there (about:safety says why).", 0, 0, 13);
+	if (!strcmp(ROLE, "guest")) { p_msg_m("Guest has no Chromium window: extensions are for accounts.", 0, 0, 13); return; }
+	rui_jfree(EXW); char *ea = g_uri_escape_string(ACCT, NULL, FALSE), *pa = g_strdup_printf("/api/oracle/ext?acct=%s", ea); EXW = rui_get(pa); g_free(ea); g_free(pa);
+	if (!EXW || !rui_jbool(EXW, "ok")) { char *m = g_strdup_printf("The extensions could not be read: %s", set_jstr(EXW, "error", "rudolfd did not answer")); p_msg_m(m, 0, 0, 13); g_free(m); return; }
+	RuiJ *vs = rui_jprop(EXW, "vetted"); int kpx = rui_jbool(EXW, "keepassxc");
+	for (int i = 0; i < rui_jlen(vs); i++) {
+		RuiJ *v = rui_jat(vs, i); int inst = rui_jbool(v, "installed"); Cell *c = p_r2(set_jstr(v, "name", ""));
+		const char *L[1] = { inst ? "Manage" : "Get" }; GCallback C[1] = { G_CALLBACK(on_exw_get) }; GtkWidget *row = c_buttons(c, L, 1, C, GINT_TO_POINTER(i));
+		char nm[16]; snprintf(nm, sizeof nm, "exwg%d", i); p_label_named(nm, row);
+		const char *k = !strcmp(set_jstr(v, "id", ""), "oboonakemofpalcgghocfoadofidjkkk") ? (kpx ? " KeePassXC is installed: they talk directly." : " It needs the KeePassXC app (Apps › Flathub).") : "";
+		char *m = g_strdup_printf("%s%s. %s About %s MB of memory while it runs.%s", set_jstr(v, "kind", ""), inst ? ", in your Chromium window" : "", set_jstr(v, "what", ""), set_jstr(v, "mb", "?"), k);
+		c_msg(c, m, 0); g_free(m);
+	}
+	{ int any = rui_jbool(EXW, "any"), adm = set_admin(); Cell *c = p_r2("Any extension"); GtkWidget *ck = c_check(c, "Allow any extension from the Chrome Web Store", any, on_exw_any, NULL); p_label_named("exwany", ck); if (!adm) gtk_widget_set_sensitive(ck, FALSE);
+		char *m = g_strdup_printf("%s%s", any ? "On: any extension can be added in a Chromium window opened from Oracle, on every account of this computer; each still never reaches this computer's own services." : "Off: only the extensions above can be added.", adm ? "" : " Only an administrator can change this.");
+		c_msg(c, m, 0); g_free(m); }
+	{ const char *L[1] = { "Open a Chromium window" }; GCallback C[1] = { G_CALLBACK(on_exw_open) }; GtkWidget *r = p_buttons(L, 1, C, NULL); p_label_named("exwo", r); }
+}
+
 void page_web(void)
 {
 	rui_jfree(SH); SH = rui_get("/api/shell"); RuiJ *st = set_stored();
@@ -211,5 +266,6 @@ void page_web(void)
 		const char *vv[5] = { "15", "30", "60", "120", "0" }, *ll[5] = { "15 minutes", "30 minutes", "1 hour", "2 hours", "Never" };
 		Cell *c = p_r2("Free tabs you have not looked at for"); GtkWidget *s = s_select(vv, ll, 5, cur, on_free, NULL); c_add(c, s, 0, 0, 0); p_label_named("ofreesel", s);
 		c_msg(c, "A tab that is not the one shown in its window closes its page after that time and keeps its address (💤 on the tab); choosing it loads it again where it was. Tabs playing sound or video, or holding text you have typed and not sent, are never freed. When memory runs low, the tabs you are not looking at are freed at once (unless this is Never).", 0); }
+	exw_part();   /* (1.6.3 Part 7: Extensions, the page's last section, as extwin63.js adds it after Memory) */
 	rui_jfree(st); set_note("web %s", SH ? set_jstr(SH, "id", "") : "none");
 }

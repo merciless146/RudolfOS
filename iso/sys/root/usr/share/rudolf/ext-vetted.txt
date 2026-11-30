@@ -1,0 +1,12 @@
+# Rudolf OS 1.6.3 (docs/plan-1.6.3.md Part 7, step 3): the extensions a Chromium window opened from Oracle allows by default.
+# One a line, tab-separated: the Chrome Web Store id, the name, the kind, about how much memory it takes while running (MB),
+# and what it can do, in plain words. rudolfd reads this file only from the system (the base layer, which the start-up checks
+# against the release list signed by the release key, so a list changed on the drive or written anywhere else is never read).
+# An administrator can allow any other extension from the Chrome Web Store (Settings > Oracle > Extensions).
+nngceckbapebfimnlniiiahkandclblb	Bitwarden	Password manager	40	Reads and changes the pages you visit to fill in your saved passwords, and talks to Bitwarden's servers to keep your vault in step.
+aeblfdkhhhdcdjpifhhbdiojplfjncoa	1Password	Password manager	60	Reads and changes the pages you visit to fill in your saved passwords, and talks to 1Password's servers to keep your vault in step.
+oboonakemofpalcgghocfoadofidjkkk	KeePassXC-Browser	Password manager	25	Reads and changes the pages you visit to fill in passwords kept by the KeePassXC app on this computer (from Flathub), which it talks to directly; nothing goes to a server.
+ghmbeldphafepmbegfdlkpapadhbakde	Proton Pass	Password manager	50	Reads and changes the pages you visit to fill in your saved passwords, and talks to Proton's servers to keep your vault in step.
+ddkjiahejlhfcafbddmgiahcphecmpfh	uBlock Origin Lite	Content blocker	20	Blocks ads and trackers by lists Chromium applies for it: it does not read the pages you visit.
+pkehgijcmpdhfbdbbnkijodmdjhbjlgp	Privacy Badger	Tracker blocker	35	Watches which sites follow you from page to page and blocks them; it sees the addresses of the pages you visit, and sends nothing anywhere.
+eimadpbcbfnmbkopoojfekhnkhdbieeh	Dark Reader	Dark pages	45	Reads and changes how the pages you visit look, to make them dark; it sends nothing anywhere.

@@ -1572,6 +1572,46 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
   decisions are compiled and run, the port itself is exercised by step 2's Chromium policy when that lands, and by
   `oracrx63_t.sh`, which already proves a real Chromium installs a CRX3 from exactly such an address.
 
+#### Steps 3 to 6 built (2026-11-30, session; the owner: "Start work on all parts of item 1"): the Chromium window opened from Oracle
+- **Step 3, the window** (`iso/sys/rudolfd-extwin.inc`; `POST oracle/extwin?acct=ID&url=U[&private=1]`, through the drives
+  helper's `ext-window` while rudolfd's root work is the helpers', `drives-home` running rudolfd's own `exw_open`): a Chromium
+  of the account's own (`--class=RudolfExt`), only for the account signed in now (its session, stricter than `acct_mine`), never
+  Guest, never beside another account's window, never an `.onion` address. Its profile is in the account's encrypted Oracle
+  folder (`/persist/oracle/ID/extwin`, the home folder's key, checked as `inpage` is) when the account keeps its websites
+  encrypted, else its own clear folder (`~rudolf/.config/rudolf-extwin/ID`); it is closed at sign-out before the key is taken out
+  (`home_lock`). Its policy folder (`RUN/extwin-pol`, root's, made again at each opening: the machine's other policies, and its
+  own `rudolf-ext.json`) is bound read-only over `/etc/chromium/policies/managed` in a mount namespace of that start's own, as
+  `extns` does for the desktop page; Chromium then runs as the desktop's user, in its memory group. The policy:
+  `ExtensionSettings` `"*"` blocked (allowed with the administrator's switch), the vetted list allowed, Ruffle forced when its
+  CRX is built, `runtime_blocked_hosts` localhost, `*.localhost`, 127.0.0.1, [::1] and 0.0.0.0 on every one;
+  `ExtensionAllowedTypes` extension, `BlockExternalExtensions`, developer mode off; native messaging blocked but
+  `org.keepassxc.keepassxc_browser` when KeePassXC is installed from Flathub (its manifest in the profile, pointing at
+  `/usr/lib/rudolf/keepassxc-proxy`: Flathub's own proxy). A private Oracle window opens it `--incognito`.
+- **The vetted list** (`/usr/share/rudolf/ext-vetted.txt`): Bitwarden, 1Password, KeePassXC-Browser, Proton Pass, uBlock Origin
+  Lite, Privacy Badger, Dark Reader, each its Web Store id, kind, memory while running and what it can do in plain words. **A
+  change from the plan, for the owner:** it is not a separate file signed by the release key; it is in the base layer, which the
+  start-up checks block by block against the release list the release key signs, and rudolfd reads it from there only, so a
+  forged list (on the drive, anywhere else) is never read. A list that can change between releases would need a signing step
+  of its own in the release workflow; this one changes with a release.
+- **Step 4, the reminder** (`desktop/extwin63.js`): Oracle's ☰ › Extensions…, and an extension's page on the Chrome Web Store
+  opened in an Oracle tab: "Extensions only run in a Chromium window opened from Oracle…", with Open in a Chromium window and
+  Learn more (about:safety#extensions-desktop). ☰ › Open in a Chromium window (incognito from a private window; not in a Tor
+  window or for Guest). On Lite it takes the place of "Open in Chromium" (the sites WebKit cannot play still open in the browser
+  window by themselves).
+- **Step 5, Settings › Oracle › Extensions** on both engines (`extwin63.js`, `iso/sys/apps/settings_web.c`; `GET oracle/ext`):
+  the list (Get: its Web Store page in the window; Manage: Chromium's page of it there, when installed), the administrator's
+  switch "Allow any extension from the Chrome Web Store" (`POST oracle/ext?any=`, an administrator's name and password, in
+  System health), Open a Chromium window.
+- **Step 6:** about:safety's entry rewritten to the window as built (and an entry taller than the window now scrolls to its
+  heading).
+- **Checks:** `iso/qt/host/extwin163_t.sh` 25/25 (rudolfd's own code), `iso/qt/shell2/extwin63_t.js` 12/12 (the page),
+  `orasafe63_t.js` 10/10, `oracle58_t.js` 14/14 (Lite's menu), `orafind61_t.js`, `oraclosed61_t.js`, `orapw63_t.js`,
+  `orareader61_t.js`, `oraacct60_t.js` as before; `oracle-extwin-check.yml` (with rudolfd, the drives helpers and native
+  Settings built).
+- **Not proved here** (the owner's, on the Dell): the window on a booted system (the mount, the profile, the policy read by
+  Chromium: `chrome://policy`), Bitwarden or the owner's manager filling a sign-in, uBlock Origin Lite on a busy site, a Tor
+  window without it, sign-out closing it.
+
 ### Part 8. Fixes from the owner's use (the owner, 2026-11-24 22:51 CST)
 "Some items to add to 1.6.3:" each fixed with a test that fails before the fix, the same on Native, Chromium and Lite
 unless the item is Native's own (then Native is made to match Chromium, never the other way: the owner's rule).

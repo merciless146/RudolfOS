@@ -8,6 +8,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New: **extensions, in a Chromium window opened from Oracle** (☰ › Open in a Chromium window): a Chromium of your account's own,
+  where Chromium's password manager and the extensions in Settings › Oracle › Extensions work as in Chrome (Bitwarden, 1Password,
+  KeePassXC-Browser, Proton Pass, uBlock Origin Lite, Privacy Badger, Dark Reader; an administrator can allow any other). None of
+  them can reach this computer's own services; Guest and Tor windows have none. Oracle's ☰ › Extensions… says why they never run
+  in Oracle's tabs.
 - Fixed: **an installed system starts without a handover** (the owner, 2026-11-30: a Dell Latitude 5400 that stopped at the
   logo after updates, in Recovery mode, and after a fresh install from a stick): the start-up no longer hands over (kexec)
   to an installed system whose kernel is the one already running; it starts it in that kernel. Install here gives the new drive the start-up files of the system it copies, so a new installation never
