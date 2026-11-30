@@ -1,0 +1,62 @@
+# 1.6.3 (docs/plan-1.6.3.md Part 13; the owner, 2026-11-30: the Dell Latitude 5400 stops at the logo after an update, in
+# Recovery mode, and after a fresh install from a stick with updates). In QEMU on the published releases (iso/qt/sb/t163h_t.py):
+# an installed drive started by the firmware, each start read back from the drive afterwards: A. the 1.6.3 disc image alone
+# (no handover: 1.6.3's start-up checks and setup fixes); B. 1.6.2 with the update waiting; C. 1.6.2's image with the update
+# installed (Install here from a stick with updates); D. C on NVMe. Nothing is published, no key is used: the releases are
+# the published ones.
+name: Start hang (QEMU)
+on:
+  workflow_dispatch:
+    inputs:
+      old: {description: 'The older disc release (its tag)', required: false, default: 'disc-1.6.2'}
+      new: {description: 'The newer disc release (its tag)', required: false, default: 'disc-1.6.3b'}
+      serial: {description: 'The update put in slot a (its serial); empty: the newest beta', required: false, default: ''}
+      which: {description: 'The cases', required: false, default: 'A,B,C,D'}
+  push:
+    branches: ['start-hang-qemu']
+    paths: ['iso/qt/sb/t163h_t.py', '.github/workflows/start-hang-qemu.yml']
+permissions: {contents: read}
+concurrency: {group: 'start-hang-qemu-${{ github.ref }}', cancel-in-progress: true}
+jobs:
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs bzip2 >/dev/null
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
+          Q=$PWD/qemu-tree; mkdir -p $Q/build $Q/pc-bios; ln -s /usr/bin/qemu-system-x86_64 $Q/build/qemu-system-x86_64
+          for f in /usr/share/qemu/*; do ln -sf "$(readlink -f "$f")" "$Q/pc-bios/$(basename "$f")"; done
+          bzip2 -c /usr/share/OVMF/OVMF_CODE_4M.fd > $Q/pc-bios/edk2-x86_64-code.fd.bz2
+          echo "QEMU=$Q" >> $GITHUB_ENV
+          mkdir -p parts && cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd parts/ && echo "SB_PARTS=$PWD/parts" >> $GITHUB_ENV
+          df -h . | tail -1
+      - name: The releases
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          O='${{ inputs.old }}'; N='${{ inputs.new }}'; S='${{ inputs.serial }}'
+          [ -n "$O" ] || O=disc-1.6.2; [ -n "$N" ] || N=disc-1.6.3b
+          git fetch -q origin gh-pages; P=origin/gh-pages
+          [ -n "$S" ] || S=$(git show $P:beta/manifest.txt | sed -n 's/^serial //p')
+          mkdir -p old new slot
+          gh release download "$O" -D old -p 'rudolf-os-*.iso' -p '*.iso.sha256'; rm -f old/*-boot.iso*
+          gh release download "$N" -D new -p 'rudolf-os-*.iso' -p '*.iso.sha256'; rm -f new/*-boot.iso*
+          (cd old && sha256sum -c *.sha256) && (cd new && sha256sum -c *.sha256)
+          for c in $(git log --format=%H $P -- beta/manifest.txt stable/manifest.txt); do
+            for ch in beta stable; do if [ "$(git show $c:$ch/manifest.txt 2>/dev/null | sed -n 's/^serial //p')" = "$S" ]; then git show $c:$ch/manifest.txt > slot/manifest.txt; git show $c:$ch/manifest.sig > slot/manifest.sig; break 2; fi; done; done
+          [ -s slot/manifest.txt ] || { echo "::error::no release list for $S"; exit 1; }
+          gh release download "r$S" -D slot -p vmlinuz -p '*.sfs'
+          ls -la old new slot; df -h . | tail -1
+          echo "::notice title=Start hang::old $(ls old/*.iso) / new $(ls new/*.iso) / update $S ($(sed -n 's/^version //p' slot/manifest.txt))"
+      - name: t163h (an installed drive's starts, read back)
+        run: |
+          W='${{ inputs.which }}'; [ -n "$W" ] || W=A,B,C,D
+          mkdir -p run && cd run && sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 ../iso/qt/sb/t163h_t.py $(ls ../old/*.iso) $(ls ../new/*.iso) ../slot "$W"
+      - if: always()
+        run: sudo chown -R $(id -u) run 2>/dev/null; true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: t163h, retention-days: 14, path: "run/t163h.txt\nrun/t163h*/*.png\nrun/t163h*/qemu.log\nrun/t163h*.logs"}
