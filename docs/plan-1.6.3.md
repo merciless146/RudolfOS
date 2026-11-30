@@ -2397,8 +2397,10 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
          headers' own checksums. It writes the backup copy first and flushes it, then the primary, then reads both back
          and compares every byte with what was meant.
        - A block device is opened O_EXCL, so a drive with a partition in use is refused by the kernel itself.
-       - **Not in the image yet:** no part of Rudolf OS calls it until the install step does, so it is built and checked by
-         `gpt-check.yml` only (hardened: PIE, RELRO, stack protector, FORTIFY, CET).
+       - **In the image, called by nothing yet** (2026-11-29: the release's own check builds every `sys/*.c`, so that updates
+         carry each program, and stopped the 1.6.3b build without it): built hardened in `ci_release.sh`, `mkrootfs.sh` and
+         the ARM64 check, like `rudolf-gpt`. It needs root and a drive's write access; no request of rudolfd's reaches it
+         until the install step is built.
      - **`iso/qt/host/gptadd163_t.sh`, 20 cases:**
        - Windows' layout gets its two partitions, and only the four sectors holding the headers and the new entries change.
        - libblkid (`partx`) and `rudolf-gpt` read the new table, and `sgdisk -v` verifies it on CI.
