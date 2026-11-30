@@ -8,7 +8,7 @@ on:
   push:
     branches: ['setup-first-run']
   pull_request:
-    paths: ['desktop/shell26.js', 'desktop/a11y25.js', 'desktop/base_v24.html', 'iso/sys/root/usr/lib/rudolf/session', 'iso/qt/shell2/setuprun63_t.js', 'iso/qt/shell2/setupkeep63_t.js', 'iso/qt/host/setupnative63_t.sh', 'iso/qt/host/setupguard163_t.sh', 'iso/sys/root/usr/lib/rudolf/oscopy.sh', 'iso/sys/root/usr/lib/rudolf/install.sh', '.github/workflows/setuprun63-check.yml']
+    paths: ['desktop/shell26.js', 'desktop/a11y25.js', 'desktop/base_v24.html', 'iso/sys/root/usr/lib/rudolf/session', 'iso/qt/shell2/setuprun63_t.js', 'iso/qt/shell2/setupkeep63_t.js', 'iso/qt/host/setupnative63_t.sh', 'iso/qt/host/setupguard163_t.sh', 'iso/qt/host/samedrive163_t.sh', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/oscopy.sh', 'iso/sys/root/usr/lib/rudolf/install.sh', '.github/workflows/setuprun63-check.yml']
 permissions: {contents: read}
 jobs:
   wizard:
@@ -33,3 +33,5 @@ jobs:
         run: sh iso/qt/host/setupnative63_t.sh
       - name: setupguard163_t.sh (the session never restarts the browser over setup; Install here carries the stick's updates)
         run: sh iso/qt/host/setupguard163_t.sh
+      - name: "samedrive163_t.sh (two drives with the same image, the one with its own files; files on another drive said)"
+        run: sh iso/qt/host/samedrive163_t.sh

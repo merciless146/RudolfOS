@@ -571,6 +571,19 @@ hw_profile() {
 	return 0
 }
 hw_profile
+# 1.6.3 (Part 13; the owner, 2026-11-29: a Dell that ran its internal drive's image with a USB stick's files): Rudolf OS's
+# image and its files (RUDOLFDATA) on two different drives is said in System health at every such start. Recovery mode from
+# a stick is meant to (this computer's own files), and a disc has no files of its own.
+persist_where() {
+	M=$(cat ${RW_ETC:-/etc/rudolf}/media 2>/dev/null); P=$(cat ${RW_ETC:-/etc/rudolf}/persist 2>/dev/null); [ -n "$M" ] && [ -n "$P" ] || return 0
+	case "$M" in /dev/sr*) return 0;; esac; grep -q 'rudolf.recovery=1' $RCMD && return 0
+	dk() { case "$1" in /dev/nvme*p[0-9]*|/dev/mmcblk*p[0-9]*) echo "${1%p[0-9]*}";; /dev/[sv]d[a-z][0-9]*) echo "${1%%[0-9]*}";; *) echo "$1";; esac; }
+	[ "$(dk "$M")" = "$(dk "$P")" ] && return 0
+	echo "$(date) Rudolf OS started from $(dk "$M") and keeps its files on $(dk "$P")"
+	rudolfd --health start "Rudolf OS started from the drive $(dk "$M"), but its files, settings and updates are on another drive ($(dk "$P")). Start with only one Rudolf OS drive plugged in, or install on this computer from Settings › Update and recovery" >/dev/null 2>&1
+	return 0
+}
+persist_where
 FAST=0; FIRST=1; CFIRST=1; SW_T=0; SW_N=0
 while :; do
 	[ -e /run/rudolf/power ] && sleep 30

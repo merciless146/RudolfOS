@@ -92,15 +92,37 @@ mount_media() {
 	mount -t iso9660 -o ro "$1" /mnt/media 2>/dev/null
 }
 umount_media() { umount /mnt/media 2>/dev/null; [ -n "$MLOOP" ] && losetup -d "$MLOOP" 2>/dev/null; MLOOP=""; }
+# 1.6.3 (plan Part 13; the owner, 2026-11-29: a Dell installed from a stick made by Make a USB stick): two drives can carry
+# the same Rudolf OS image -- a stick and the drive installed from it -- and the firmware's boot entry does not always say
+# which kind of drive it started from (Dell's "UEFI: USB" did not). The first found was taken, the internal drive, whose
+# install had no RUDOLFDATA: the stick's files were used with the drive's image, the drive was "a disk Rudolf OS is using"
+# (Install here refused it), and without the stick it stopped at the logo. Now every drive with this image is found, and
+# the one taken is the first whose drive also has its own RUDOLFDATA (partition 3) -- the drive Rudolf OS can actually run
+# from -- else the first, as before. With only drives without their own RUDOLFDATA found, a few seconds more are given for
+# a USB stick to appear (a stick written by Rufus has none, so that start waits up to 2.5 s more).
+med_blk() { [ -b "$1" ]; }
+med_disk() { case "$1" in /dev/nvme*p[0-9]*|/dev/mmcblk*p[0-9]*) echo "${1%p[0-9]*}";; /dev/[sv]d[a-z][0-9]*) echo "${1%%[0-9]*}";; *) echo "$1";; esac; }
+med_data() { case "$1" in /dev/sr*) return 1;; esac; D=$(med_disk "$1"); case "$D" in *[0-9]) P3=${D}p3;; *) P3=${D}3;; esac
+	[ -b "$P3" ] && [ "$(blkid "$P3" 2>/dev/null | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p')" = RUDOLFDATA ]; }
 find_media() {
 	# partitions before whole disks
-	for d in /dev/sr* /dev/sd?1 /dev/nvme?n?p1 /dev/vd?1 /dev/mmcblk?p1 /dev/sd? /dev/nvme?n? /dev/vd? /dev/mmcblk?; do
-		[ -b "$d" ] || continue
+	FOUND=""
+	for d in ${MEDIA_DEVS:-/dev/sr* /dev/sd?1 /dev/nvme?n?p1 /dev/vd?1 /dev/mmcblk?p1 /dev/sd? /dev/nvme?n? /dev/vd? /dev/mmcblk?}; do
+		med_blk "$d" || continue
 		wrong_kind "$d" && continue
 		mount_media "$d" || continue
-		if [ "$(cat /mnt/media/rudolf/id 2>/dev/null)" = "$ID" ]; then MEDIA=$d; return 0; fi
+		if [ "$(cat /mnt/media/rudolf/id 2>/dev/null)" = "$ID" ]; then
+			# (a disc, or the first with its own RUDOLFDATA: taken at once, mounted)
+			case "$d" in /dev/sr*) MEDIA=$d; return 0;; esac
+			med_data "$d" && { MEDIA=$d; return 0; }
+			FOUND="$FOUND $d"
+		fi
 		umount_media
 	done
+	[ -n "$FOUND" ] || return 1
+	# only drives without their own RUDOLFDATA: a few seconds for a stick that has one to appear, then the first
+	[ "${i:-0}" -lt 5 ] && return 1
+	for d in $FOUND; do mount_media "$d" && [ "$(cat /mnt/media/rudolf/id 2>/dev/null)" = "$ID" ] && { MEDIA=$d; return 0; }; umount_media; done
 	return 1
 }
 SLOT=$(sed -n 's/.*rudolf\.slot=\([abr]\).*/\1/p' /proc/cmdline)
