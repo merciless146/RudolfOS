@@ -4,7 +4,7 @@
      with its own policy: the vetted list, this computer's addresses out of every extension's reach, KeePassXC's host only),
      Chromium's incognito window from a private Oracle window; never from a Tor window or Guest. On Lite it replaces "Open in
      Chromium" (the plan: Lite's "Open in Chromium" is this window; sites WebKit cannot play still open in the browser window).
-   - the reminder at every way of trying an extension in Oracle (☰ › Extensions, an extension's page on the Chrome Web Store
+   - the reminder at every way of trying an extension in Oracle (☰ › Chrome Web Store extensions…, an extension's page on the Chrome Web Store
      opened in an Oracle tab, Settings › Oracle › Extensions), with "Open in a Chromium window" and "Learn more", which opens
      about:safety#extensions-desktop (the owner, 2026-11-24 12:55 CST);
    - Settings › Oracle › Extensions: the list (each one's kind, what it can do in plain words, its memory while running, whether
@@ -44,13 +44,14 @@ async function exwRemind(o) {
   if (v == 'open') extwinOpen(o.url || EXW_STORE, {priv: o.priv});
   else if (v == 'learn' && typeof browser == 'function') browser('about:safety#extensions-desktop');
 }
-/* Oracle's ☰: Open in a Chromium window, Extensions…  (Lite's "Open in Chromium" becomes the first) */
+/* Oracle's ☰: Open in a Chromium window, Chrome Web Store extensions… (Oracle's own "Extensions" item is its built-in ones, about:extensions)
+   (Lite's "Open in Chromium" becomes the first) */
 { const o = window.__oracleMenu; window.__oracleMenu = x => {
   let r = o ? o(x) : []; if (typeof RD == 'undefined' || !RD) return r;
   r = r.filter(e => e[0] != 'Open in Chromium'); const u = x && x.url || '', k = exwKind(x && x.tab);
   const add = [];
   if (/^https?:/i.test(u) && !k.tor && typeof USER != 'undefined' && USER && USER.r != 'guest') add.push([k.priv ? 'Open in a Chromium window (incognito)' : 'Open in a Chromium window', () => extwinOpen(u, {priv: k.priv})]);
-  add.push(['Extensions…', () => exwRemind({url: /^https?:/i.test(u) ? u : '', priv: k.priv, tor: k.tor})]);
+  add.push(['Chrome Web Store extensions…', () => exwRemind({url: /^https?:/i.test(u) ? u : '', priv: k.priv, tor: k.tor})]);
   return add.concat(r) } }
 /* an extension's page on the Chrome Web Store, opened in an Oracle tab: the reminder, once a page */
 (function () { let last = ''; addEventListener('message', e => { const m = e.data; if (!m || m.rudolfShell != 'tabev' || m.ev != 'nav') return;

@@ -11,7 +11,7 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - New: **extensions, in a Chromium window opened from Oracle** (☰ › Open in a Chromium window): a Chromium of your account's own,
   where Chromium's password manager and the extensions in Settings › Oracle › Extensions work as in Chrome (Bitwarden, 1Password,
   KeePassXC-Browser, Proton Pass, uBlock Origin Lite, Privacy Badger, Dark Reader; an administrator can allow any other). None of
-  them can reach this computer's own services; Guest and Tor windows have none. Oracle's ☰ › Extensions… says why they never run
+  them can reach this computer's own services; Guest and Tor windows have none. Oracle's ☰ › Chrome Web Store extensions… says why they never run
   in Oracle's tabs.
 - Fixed: **an installed system starts without a handover** (the owner, 2026-11-30: a Dell Latitude 5400 that stopped at the
   logo after updates, in Recovery mode, and after a fresh install from a stick): the start-up no longer hands over (kexec)

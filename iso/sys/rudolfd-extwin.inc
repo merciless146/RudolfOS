@@ -233,7 +233,9 @@ static void api_exw_open(struct req *r, int post)
 	const char *pv = qparam(r->query, "private"); int priv = pv && !strcmp(pv, "1");
 	if (!strcmp(acct, "guest")) { reply_err(r->fd, 403, "Guest has no Chromium window: extensions are for accounts"); return; }
 	if (!home_acct_ok(acct) || !strcmp(acct, "shared")) { reply_err(r->fd, 400, "acct?"); return; }
-	if (!acct_mine(acct)) { reply_err(r->fd, 403, "only the account signed in now"); return; }
+	/* (the account signed in now, checked here too -- stricter than acct_mine, which lets the sign-in screen through -- before the
+	   drives helper is asked, which checks it again) */
+	char sid[80]; if (!acct_mine(acct) || !owm_session(acct, sid, sizeof sid)) { reply_err(r->fd, 403, "only the account signed in now"); return; }
 	if (!exw_url_ok(url)) { reply_err(r->fd, 400, "that address cannot be opened in a Chromium window"); return; }
 	char why[300] = ""; int st;
 	if (root_have("drives-home")) {

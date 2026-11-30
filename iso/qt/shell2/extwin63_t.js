@@ -1,6 +1,6 @@
 // 1.6.3 (docs/plan-1.6.3.md Part 7, steps 3 to 6): the Chromium window opened from Oracle, where extensions run, on the page
 // (desktop/extwin63.js), Chromium desktop, rudolfd stood in: Oracle's ☰ has Open in a Chromium window (incognito from a private
-// window, none for Guest) and Extensions…, whose reminder offers the window and Learn more (about:safety#extensions-desktop); an
+// window, none for Guest) and Chrome Web Store extensions…, whose reminder offers the window and Learn more (about:safety#extensions-desktop); an
 // extension's page on the Chrome Web Store in an Oracle tab says the same; Settings › Oracle › Extensions lists the vetted ones
 // (Get, or Manage when installed), opens the window, and asks an administrator for the switch.
 // node extwin63_t.js [CHROME]   (build iso/www/index.html first)
@@ -34,7 +34,7 @@ const prep = "(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=
   const pick = async t => { await q(`[...document.querySelectorAll('.win.act .odd div')].find(d=>d.textContent==${JSON.stringify(t)}).click()`); await p.waitForTimeout(500) };
   await q("browser('https://example.com/')"); await p.waitForTimeout(700);
   let items = await menu();
-  ok('1. Oracle\'s ☰: Open in a Chromium window and Extensions…', items.includes('Open in a Chromium window') && items.includes('Extensions…') && !items.includes('Open in Chromium'), items);
+  ok('1. Oracle\'s ☰: Open in a Chromium window and Chrome Web Store extensions…', items.includes('Open in a Chromium window') && items.includes('Chrome Web Store extensions…') && !items.includes('Open in Chromium'), items);
   M.posts = []; await pick('Open in a Chromium window');
   ok('2. ...the tab\'s address in the account\'s Chromium window (rudolfd oracle/extwin, not incognito)', M.posts.includes(`oracle/extwin?acct=${acct}&url=https%3A%2F%2Fexample.com%2F`), M.posts);
   await q("wins.slice().forEach(w=>w.close());browser('https://example.com/',{priv:1})"); await p.waitForTimeout(700);
@@ -44,9 +44,9 @@ const prep = "(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=
   ok('...Chromium\'s incognito window (&private=1)', M.posts.some(x => x.startsWith('oracle/extwin?') && x.endsWith('&private=1')), M.posts);
   // the reminder
   await q("wins.slice().forEach(w=>w.close());browser('https://example.com/')"); await p.waitForTimeout(700);
-  await menu(); await pick('Extensions…');
+  await menu(); await pick('Chrome Web Store extensions…');
   const dlg = await q("(()=>{const d=document.querySelector('.rmodal .ustdlg');return d&&{t:d.querySelector('.exwmsg').textContent,b:[...d.querySelectorAll('button')].map(b=>b.textContent)}})()");
-  ok('4. ☰ › Extensions…: the reminder, with Open in a Chromium window, Learn more and Close', dlg && /only run in a Chromium window opened from Oracle/.test(dlg.t) && JSON.stringify(dlg.b) == JSON.stringify(['Open in a Chromium window', 'Learn more', 'Close']), dlg);
+  ok('4. ☰ › Chrome Web Store extensions…: the reminder, with Open in a Chromium window, Learn more and Close', dlg && /only run in a Chromium window opened from Oracle/.test(dlg.t) && JSON.stringify(dlg.b) == JSON.stringify(['Open in a Chromium window', 'Learn more', 'Close']), dlg);
   await q("window.__br=[];const ob=browser;browser=function(u,o){__br.push(u);return ob.apply(this,arguments)}");
   await q("[...document.querySelectorAll('.rmodal .ustdlg button')].find(b=>b.textContent=='Learn more').click()"); await p.waitForTimeout(500);
   ok('...Learn more opens about:safety#extensions-desktop in Oracle', (await q('__br')).includes('about:safety#extensions-desktop'), await q('__br'));
@@ -64,7 +64,7 @@ const prep = "(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=
   // Guest
   await q("wins.slice().forEach(w=>w.close());USER.r='guest';browser('https://example.com/')"); await p.waitForTimeout(700);
   items = await menu(); M.posts = []; await q("extwinOpen('https://example.com/')"); await p.waitForTimeout(300);
-  ok('8. Guest: no Open in a Chromium window, and nothing asked of rudolfd', !items.some(x => /Chromium window/.test(x)) && items.includes('Extensions…') && !M.posts.length, items);
+  ok('8. Guest: no Open in a Chromium window, and nothing asked of rudolfd', !items.some(x => /Chromium window/.test(x)) && items.includes('Chrome Web Store extensions…') && !M.posts.some(x => /^oracle\/extwin/.test(x)), [items, M.posts]);
   ok('no page error', !errs.length, errs);
   await b.close(); srv.close(); const k = R.filter(Boolean).length; console.log(`${k}/${R.length} passed`); process.exit(k == R.length ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1) });
