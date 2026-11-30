@@ -56,5 +56,29 @@ ok "13. the engine's rescue runs after the trial marks (a rescue engine is not p
 ok "14. the watchdog: the card given up after 90 s (300 s while busy), then Chromium itself, each only without the shell (the shell's own rule comes first)" "$(grep -q 'if \[ \$ENGINE = chromium \] && \[ \$SHELLON = 0 \] && chrome_card_on && \[ \$((NOW - START_T)) -gt 90 \]' "$SE" && grep -q 'if \[ \$ENGINE = chromium \] && \[ \$SHELLON = 0 \] && ! chrome_card_on && \[ ! -e /run/rudolf/chromium-failed \] && \[ \$((NOW - START_T)) -gt 90 \]' "$SE" && echo 1)"
 ok "15. Recovery mode keeps the rescue (chrome_rescue does not look at rudolf.recovery=1; Native's and Lite's own choice does)" "$(! awk '/^chrome_rescue\(\) \{/{f=1} f{print} f&&/^}/{exit}' "$SE" | grep -q recovery && echo 1)"
 ok "16. a choice in Settings ends the card's trial and its failure (rudolfd and the root helper)" "$(grep -q 'unlink(PERSIST "/etc/rudolf-chromium-card.failed")' $ISO/sys/rudolfd.c && grep -q 'rudolf-chromium-card.failed", PERSIST); unlink(t)' $ISO/sys/rudolf-screen.c && echo 1)"
-ok "17. Automatic draws on AMD's cards only, and Intel's get no video decoding, until checked" "$(grep -q '^		amdgpu\*) SETTING=full;' "$SE" && ! grep -q 'i915\*|xe\*) SETTING=full' "$SE" && grep -q 'i915\*|xe\*) GPUVA=0;;' "$SE" && echo 1)"
+ok "17. Intel's cards get no video decoding until checked" "$(grep -q 'i915\*|xe\*) GPUVA=0;;' "$SE" && echo 1)"
+
+# ---- Part 13, points 1, 2 and 5: the hardware profile at the first start, and the checked cards
+{ sed -n '/^native_setup_done() {/p' "$SE"; awk '/^HWP=/{f=1} f{print} f&&/^}/{exit}' "$SE"; } |
+	sed "s#/persist/etc#$W/persist/etc#g; s#/run/rudolf/#$W/run/rudolf/#g" > $W/h.sh
+mkp() { mkdir -p $W/proc $W/sys/class/drm/card0/device; printf 'processor : 0\nmodel name : Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz\n' > $W/proc/cpuinfo
+	i=1; while [ $i -lt $1 ]; do printf 'processor : %s\n' $i >> $W/proc/cpuinfo; i=$((i+1)); done; [ "$3" = vm ] && echo 'flags : fpu hypervisor' >> $W/proc/cpuinfo
+	echo "MemTotal: $2 kB" > $W/proc/meminfo; echo 0x8086 > $W/sys/class/drm/card0/device/vendor; echo 0x3ea0 > $W/sys/class/drm/card0/device/device; echo i915drmfb > $W/run/rudolf/gpu; }
+hp() { rm -f $W/health; PATH=$W/bin:$PATH HW_PROC=$W/proc HW_SYS=$W/sys HW_WEBKIT=$W/bin/rudolf-webkit sh -c ". $W/h.sh; hw_profile"; }
+reset; : > $W/run/rudolf/persistent; mkp 8 12058624; echo native > $W/persist/etc/rudolf-desktop-engine; : > $W/persist/etc/rudolf-engine-default; hp
+P=$W/persist/etc/rudolf-hw-profile
+ok "18. a new installation's first start: the profile kept (processor, threads, memory, card, PCI ID), said in System health; 11.5 GB and 8 threads keep Native" \
+  "$(grep -q '^cpu=Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz$' $P && grep -q '^threads=8$' $P && grep -q '^memory_kb=12058624$' $P && grep -q '^gpu=i915drmfb$' $P && grep -q '^pci=8086:3ea0$' $P && grep -q '^vm=0$' $P && grep -q '^engine=kept$' $P && [ "$(cat $W/persist/etc/rudolf-desktop-engine)" = native ] && [ ! -e $W/persist/etc/rudolf-engine-default ] && grep -q '^--health hardware This computer: Intel(R) Core(TM) i5-8365U CPU @ 1.60GHz (8 threads), 11776 MB of memory, graphics i915drmfb (8086:3ea0)$' $W/health && echo 1)" "$(cat $P $W/health 2>&1)"
+reset; : > $W/run/rudolf/persistent; mkp 4 3800000; echo native > $W/persist/etc/rudolf-desktop-engine; : > $W/persist/etc/rudolf-engine-default; hp
+ok "19. a 4 GB computer (3.8 GB reported): Lite chosen for it, this start included, and said" "$([ "$(cat $W/persist/etc/rudolf-desktop-engine)" = webkit ] && [ "$(cat $W/run/rudolf/engine-choice)" = webkit ] && grep -q '^engine=webkit$' $P && grep -q 'the Lite desktop chosen for it (3710 MB of memory)' $W/health && echo 1)" "$(cat $W/health 2>&1)"
+reset; : > $W/run/rudolf/persistent; mkp 2 8000000 vm; echo native > $W/persist/etc/rudolf-desktop-engine; : > $W/persist/etc/rudolf-engine-default; hp
+ok "20. two threads: Lite too; a virtual machine said as one" "$([ "$(cat $W/persist/etc/rudolf-desktop-engine)" = webkit ] && grep -q '^vm=1$' $P && grep -q 'a virtual machine; the Lite desktop chosen for it (2 processor threads)' $W/health && echo 1)" "$(cat $W/health 2>&1)"
+reset; : > $W/run/rudolf/persistent; mkp 2 2000000; echo chromium > $W/persist/etc/rudolf-desktop-engine; hp
+ok "21. no new installation's mark (set up, or updated from an earlier Rudolf OS): the person's engine kept, the profile still written once" "$([ "$(cat $W/persist/etc/rudolf-desktop-engine)" = chromium ] && grep -q '^engine=kept$' $P && echo 1)"
+echo x > $W/persist/etc/rudolf-desktop-engine; : > $W/persist/etc/rudolf-engine-default; hp
+ok "22. once only: a profile already kept is not taken again" "$([ "$(cat $W/persist/etc/rudolf-desktop-engine)" = x ] && [ ! -e $W/health ] && echo 1)"
+reset; mkp 2 2000000; : > $W/persist/etc/rudolf-engine-default; hp
+ok "23. live (nothing kept): no profile, nothing chosen" "$([ ! -e $P ] && [ -e $W/persist/etc/rudolf-engine-default ] && echo 1)"
+ok "24. install.sh marks its engine as the installation's default; the session takes the profile before its loop" "$(grep -q '^echo 1 > /mnt/newdata/etc/rudolf-engine-default$' $ISO/sys/root/usr/lib/rudolf/install.sh && grep -B1 '^FAST=0; FIRST=1; CFIRST=1' "$SE" | grep -q '^hw_profile$' && echo 1)"
+ok "25. the checked cards are a list of their own (gfx-checked: AMD's), which Automatic reads" "$(grep -qx amdgpu $ISO/sys/root/usr/lib/rudolf/gfx-checked && ! grep -qx i915 $ISO/sys/root/usr/lib/rudolf/gfx-checked && grep -q 'elif gfx_checked "\$(cat /run/rudolf/gpu' "$SE" && echo 1)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

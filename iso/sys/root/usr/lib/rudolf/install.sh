@@ -94,6 +94,9 @@ chown 1000:1000 /mnt/newdata/home/rudolf
 # still have the option to change between Chromium and Lite."
 NATIVE_DEFAULT=1
 [ "$NATIVE_DEFAULT" = 1 ] && [ -x /usr/bin/rudolf-native ] && [ -x /opt/chromium/chrome ] && { echo native > /mnt/newdata/etc/rudolf-desktop-engine; echo 1 > /mnt/newdata/etc/rudolf-native-offered; }
+# 1.6.3 (plan Part 13): the engine above is the installation's default, not the person's: the first start's hardware profile
+# (session hw_profile) may choose Lite instead on little memory or few threads, once
+echo 1 > /mnt/newdata/etc/rudolf-engine-default
 # 1.5.3: Install here from a Rudolf OS whose drive has boot files only (an installed Rudolf OS, or a stick made from
 # one): the image just written has no system, so the running system is copied into the new RUDOLFDATA and checked
 # (oscopy.sh). Before, the HP's drive got boot files and an empty os folder, and stopped at "boot files only".
