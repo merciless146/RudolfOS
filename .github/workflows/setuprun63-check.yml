@@ -33,5 +33,5 @@ jobs:
         run: sh iso/qt/host/setupnative63_t.sh
       - name: setupguard163_t.sh (the session never restarts the browser over setup; Install here carries the stick's updates)
         run: sh iso/qt/host/setupguard163_t.sh
-      - name: samedrive163_t.sh (two drives with the same image: the one with its own files; files on another drive said)
+      - name: "samedrive163_t.sh (two drives with the same image, the one with its own files; files on another drive said)"
         run: sh iso/qt/host/samedrive163_t.sh
