@@ -11,9 +11,10 @@ awk '/^GFXA=/{f=1} f{print} f&&/^gfx_auto_ok\(\)/{exit}' "$SE" | sed "s#/persist
 ok "1. the session decides it in one place (gfx_auto, before display-mode is written), and the default with nothing chosen is auto" \
   "$([ -s $W/ga.sh ] && grep -q 'SETTING=${SETTING:-auto}' "$SE" && grep -B1 'echo $MODE > /run/rudolf/display-mode; echo "$REASON"' "$SE" | head -1 | grep -q '^	gfx_auto$' && echo 1)"
 # run MODE REASON GPU FIRST [persistent]: prints the setting it chose, then what it wrote
+export GFX_CHECKED=$HERE/../../sys/root/usr/lib/rudolf/gfx-checked
 run() { echo "$3" > $W/run/rudolf/gpu; rm -f $W/run/rudolf/persistent; [ -n "$5" ] && : > $W/run/rudolf/persistent
 	SETTING=auto MODE=$1 REASON=$2 FIRST=$4 sh -c ". $W/ga.sh; gfx_auto; echo \"\$SETTING\""; }
-ok "2. AMD's card (amdgpu) on the card with nothing wrong: full" "$([ "$(run gpu '' amdgpudrmfb 1)" = full ] && grep -q '^full an AMD graphics card' $W/run/rudolf/display-auto && echo 1)" "$(cat $W/run/rudolf/display-auto)"
+ok "2. AMD's card (amdgpu) on the card with nothing wrong: full" "$([ "$(run gpu '' amdgpudrmfb 1)" = full ] && grep -q '^full a graphics card checked on real hardware (amdgpudrmfb)' $W/run/rudolf/display-auto && echo 1)" "$(cat $W/run/rudolf/display-auto)"
 ok "3. Intel's (i915, xe): games until checked on real hardware (Part 13: a Dell's UHD 620)" "$([ "$(run gpu '' i915drmfb 1)" = games ] && [ "$(run gpu '' xedrmfb 1)" = games ] && echo 1)"
 ok "4. NVIDIA's (nouveau, nvidia), a virtual machine's (virtio_gpu, qxl): games, and why" \
   "$([ "$(run gpu '' nouveaudrmfb 1)" = games ] && [ "$(run gpu '' nvidia 1)" = games ] && [ "$(run gpu '' virtio_gpudrmfb 1)" = games ] && [ "$(run gpu '' qxldrmfb 1)" = games ] && grep -q 'checked on real hardware' $W/run/rudolf/display-auto && echo 1)" "$(cat $W/run/rudolf/display-auto)"

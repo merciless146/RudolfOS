@@ -1,0 +1,5 @@
+# 1.6.3 (docs/plan-1.6.3.md Part 13, point 5): the graphics card families checked on real hardware, drawing the desktop on the
+# card (Settings: Automatic chooses "games and the desktop" for these only). One kernel framebuffer name prefix per line, as
+# /run/rudolf/gpu says it (amdgpu, i915, xe, nouveau...). A family is added once a hardware session has checked it on both
+# engines (the Vivobook: AMD Radeon 610M, 2026-11). Lines starting with # are notes.
+amdgpu

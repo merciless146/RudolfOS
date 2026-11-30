@@ -116,6 +116,8 @@ st() { echo "$(cut -d' ' -f1 /proc/uptime) $*" >> /run/rudolf/startup-times; }  
 # answered is "failed" at the next start, and from then on auto stays "games" and says why, until the person chooses in
 # Settings (rudolfd's display?mode= clears both). Recovery and safe graphics never reach the card, so never "full".
 GFXA=/persist/etc/rudolf-display-auto
+# (Part 13, point 5) the card families checked on real hardware: usr/lib/rudolf/gfx-checked, one framebuffer name prefix a line
+gfx_checked() { [ -n "$1" ] || return 1; while read -r f; do case "$f" in ""|"#"*) continue;; esac; case "$1" in "$f"*) return 0;; esac; done < ${GFX_CHECKED:-/usr/lib/rudolf/gfx-checked}; return 1; } 2>/dev/null
 gfx_auto() {
 	AUTOWHY=""; [ "$SETTING" = auto ] || return 0
 	SETTING=games
@@ -124,10 +126,8 @@ gfx_auto() {
 	elif [ "$FIRST" = 1 ] && [ -e $GFXA.trying ]; then
 		date -u +%FT%TZ > $GFXA.failed; rm -f $GFXA.trying; sync
 		AUTOWHY="the desktop did not answer the last time it drew on the card, so it is drawn in software from now on"
-	else case "$(cat /run/rudolf/gpu 2>/dev/null)" in
-		amdgpu*) SETTING=full; AUTOWHY="an AMD graphics card, with its drivers";;
-		*) AUTOWHY="the desktop is drawn on the card only on cards checked on real hardware (AMD's so far); this card ($(cat /run/rudolf/gpu 2>/dev/null)) is used for games and Linux apps";;
-	esac; fi
+	elif gfx_checked "$(cat /run/rudolf/gpu 2>/dev/null)"; then SETTING=full; AUTOWHY="a graphics card checked on real hardware ($(cat /run/rudolf/gpu 2>/dev/null)), with its drivers"
+	else AUTOWHY="the desktop is drawn on the card only on cards checked on real hardware (AMD's so far); this card ($(cat /run/rudolf/gpu 2>/dev/null)) is used for games and Linux apps"; fi
 	[ "$SETTING" = full ] && [ -e /run/rudolf/persistent ] && [ ! -e $GFXA.trying ] && date -u +%FT%TZ > $GFXA.trying
 	echo "$SETTING $AUTOWHY" > /run/rudolf/display-auto
 }
@@ -543,6 +543,34 @@ chrome_rescue() {
 	echo "$(date) the desktop engine for this start: $ENGINE (Chromium did not come up)"
 	return 0
 }
+# 1.6.3 (Part 13, points 1 and 2): the hardware profile, once, at a computer's first start (installed: nothing is kept live):
+# the processor and its threads, memory, the graphics card's driver and PCI ID, a virtual machine or not -- the facts About
+# shows, read the same way (no fastfetch). Kept in /persist/etc/rudolf-hw-profile and said in System health. For a new
+# installation only (install.sh leaves rudolf-engine-default beside the engine it wrote), it picks the engine the hardware
+# suits: Lite with little memory (under 3.8 GB, as a 4 GB computer reports it) or two threads or fewer, otherwise the
+# installation's own (Native). Any engine can be chosen afterwards in Settings, as before; a computer already set up, or one
+# updated from an earlier Rudolf OS, keeps its own.
+HWP=/persist/etc/rudolf-hw-profile
+hw_profile() {
+	[ -e /run/rudolf/persistent ] && [ ! -e $HWP ] || return 0
+	cpu=$(sed -n 's/^model name[[:space:]]*: *//p' ${HW_PROC:-/proc}/cpuinfo | head -1 | tr -cd ' -~' | cut -c1-80)
+	th=$(grep -c '^processor' ${HW_PROC:-/proc}/cpuinfo); memk=$(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' ${HW_PROC:-/proc}/meminfo)
+	gpu=$(tr -cd 'a-zA-Z0-9_-' < /run/rudolf/gpu 2>/dev/null | cut -c1-40); pci=
+	for d in ${HW_SYS:-/sys}/class/drm/card*/device; do [ -r $d/vendor ] || continue; pci=$(cat $d/vendor $d/device 2>/dev/null | tr -d '\n' | sed 's/0x/:/g; s/^://'); break; done
+	vm=0; grep -qw hypervisor ${HW_PROC:-/proc}/cpuinfo && vm=1
+	ENG=""; WHY=""
+	if [ -e /persist/etc/rudolf-engine-default ]; then
+		if [ -x ${HW_WEBKIT:-/usr/bin/rudolf-webkit} ] && { [ "${memk:-0}" -lt 3900000 ] || [ "${th:-0}" -le 2 ]; }; then
+			ENG=webkit; WHY=$([ "${memk:-0}" -lt 3900000 ] && echo "$((memk / 1024)) MB of memory" || echo "$th processor threads")
+			echo webkit > /persist/etc/rudolf-desktop-engine; echo webkit > /run/rudolf/engine-choice
+		fi
+		rm -f /persist/etc/rudolf-engine-default
+	fi
+	{ echo "cpu=$cpu"; echo "threads=$th"; echo "memory_kb=$memk"; echo "gpu=$gpu"; echo "pci=$pci"; echo "vm=$vm"; echo "engine=${ENG:-kept}"; echo "time=$(date -u +%FT%TZ)"; } > $HWP.t && mv $HWP.t $HWP
+	rudolfd --health hardware "This computer: ${cpu:-a processor} ($th threads), $((${memk:-0} / 1024)) MB of memory, graphics ${gpu:-none}${pci:+ ($pci)}$([ $vm = 1 ] && echo ', a virtual machine')$([ -n "$ENG" ] && echo "; the Lite desktop chosen for it ($WHY): Settings › System Settings can change it")" >/dev/null 2>&1
+	return 0
+}
+hw_profile
 FAST=0; FIRST=1; CFIRST=1; SW_T=0; SW_N=0
 while :; do
 	[ -e /run/rudolf/power ] && sleep 30

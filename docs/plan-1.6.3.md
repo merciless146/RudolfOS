@@ -2473,10 +2473,10 @@ applied by default to the stable recovery mode." Answered with the plan below; t
 The principle: the hardware's facts choose where a computer starts; a short trial on the computer itself confirms each risky
 choice, and gives way within the same start when it fails. No list of hardware can promise a choice works (the UHD 620 is
 among the best supported chips there are), so no choice may be one a computer cannot get out of.
-1. **A hardware profile at the first start** (not built yet): the processor and its threads, memory, the graphics card (vendor,
+1. **A hardware profile at the first start** (**built**, 2026-11-29, PR "start-hw-profile": session `hw_profile`, `/persist/etc/rudolf-hw-profile`, a System health line): the processor and its threads, memory, the graphics card (vendor,
    PCI ID, driver), Vulkan and video decoding (the self-test's `gpu` line), a virtual machine or not; kept once on the data
    partition and shown in System health. From rudolfd's `info` and the self-test, which About already reads: no fastfetch.
-2. **The defaults it picks** (not built yet), each changeable as now: Native where the card and memory allow it, **Lite** on
+2. **The defaults it picks** (**built**, same PR: for a new installation only, marked by install.sh's `rudolf-engine-default`; Lite under 3.8 GB of memory or at two threads or fewer, otherwise the installation's Native), each changeable as now: Native where the card and memory allow it, **Lite** on
    little memory (under about 4 GB) or an old processor, Chromium only where needed; drawing on the card only for card
    families on the **checked list** (AMD's so far, from the Vivobook), every other "games and Linux apps" until checked.
 3. **Every risky choice on trial, with its fallback in the same start** (**built**, 2026-11-29, PR "start-never-stuck"). Chromium's
@@ -2492,9 +2492,9 @@ among the best supported chips there are), so no choice may be one a computer ca
 4. **Recovery mode on the safest settings, and a way out of its own engine** (**built**, same PR): it already ignores every saved
    choice (software drawing, no shell, no Lite or Native as its engine); now, if its Chromium does not answer, the same rescue
    gives it Native (or Lite) for that start.
-5. **The checked list grows** (not built yet): each hardware session's result adds a card family, so the defaults improve
+5. **The checked list grows** (**built**, same PR: `usr/lib/rudolf/gfx-checked`, one framebuffer name prefix a line, `amdgpu` today; Automatic reads it): each hardware session's result adds a card family, so the defaults improve
    without guessing.
-- **Checks:** `iso/qt/host/startsafe163_t.sh` 17/17 (the session's own functions: the card given up, kept, caught after a cut-off
+- **Checks:** `iso/qt/host/startsafe163_t.sh` 25/25 (cases 18-25: the profile, the Lite choice by memory and threads, a virtual machine, the person's engine kept without the new installation's mark, once only, nothing live, install.sh's mark, the checked list) (the session's own functions: the card given up, kept, caught after a cut-off
   start, ended by an answer; the rescue to Native or Lite, set up or not, with Native or Lite failed too; the loop's calls and
   their order; Recovery not excluded; Settings clearing; Automatic and video decoding off Intel); `gfxauto163_t.sh` 16/16
   (Intel now games), `gpudec163_t.sh` 16/16, `setupguard163_t.sh` 13/13.
