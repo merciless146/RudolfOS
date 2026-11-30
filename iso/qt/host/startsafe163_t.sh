@@ -79,6 +79,6 @@ echo x > $W/persist/etc/rudolf-desktop-engine; : > $W/persist/etc/rudolf-engine-
 ok "22. once only: a profile already kept is not taken again" "$([ "$(cat $W/persist/etc/rudolf-desktop-engine)" = x ] && [ ! -e $W/health ] && echo 1)"
 reset; mkp 2 2000000; : > $W/persist/etc/rudolf-engine-default; hp
 ok "23. live (nothing kept): no profile, nothing chosen" "$([ ! -e $P ] && [ -e $W/persist/etc/rudolf-engine-default ] && echo 1)"
-ok "24. install.sh marks its engine as the installation's default; the session takes the profile before its loop" "$(grep -q '^echo 1 > /mnt/newdata/etc/rudolf-engine-default$' $ISO/sys/root/usr/lib/rudolf/install.sh && grep -B1 '^FAST=0; FIRST=1; CFIRST=1' "$SE" | grep -q '^hw_profile$' && echo 1)"
+ok "24. install.sh marks its engine as the installation's default; the session takes the profile before its loop" "$(grep -q '^echo 1 > /mnt/newdata/etc/rudolf-engine-default$' $ISO/sys/root/usr/lib/rudolf/install.sh && grep -B20 '^FAST=0; FIRST=1; CFIRST=1' "$SE" | grep -q '^hw_profile$' && echo 1)"
 ok "25. the checked cards are a list of their own (gfx-checked: AMD's), which Automatic reads" "$(grep -qx amdgpu $ISO/sys/root/usr/lib/rudolf/gfx-checked && ! grep -qx i915 $ISO/sys/root/usr/lib/rudolf/gfx-checked && grep -q 'elif gfx_checked "\$(cat /run/rudolf/gpu' "$SE" && echo 1)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

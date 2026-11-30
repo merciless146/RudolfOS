@@ -2494,6 +2494,18 @@ among the best supported chips there are), so no choice may be one a computer ca
    gives it Native (or Lite) for that start.
 5. **The checked list grows** (**built**, same PR: `usr/lib/rudolf/gfx-checked`, one framebuffer name prefix a line, `amdgpu` today; Automatic reads it): each hardware session's result adds a card family, so the defaults improve
    without guessing.
+6. **The faults the Dell found, at the start-up** (**built**, 2026-11-30, PR "start-same-image"):
+   - **Two drives with the same image** (a stick and the drive installed from it, the firmware's entry not saying which kind
+     it started from): the start-up (`initramfs/init` `find_media`) now finds every drive with this image and takes the first
+     whose drive has its own RUDOLFDATA, else the first after 2.5 s more for a stick to appear. The Dell's internal drive (its
+     install without RUDOLFDATA) was taken first, so the stick's files ran with the drive's image and Install here refused
+     the drive as in use.
+   - **The image and the files on two drives** is said in System health at every such start (session `persist_where`), with
+     what to do; not for a disc, nor Recovery mode from a stick (meant to use this computer's own files).
+   - **Not yet understood:** how the Dell's first Install here left its drive without RUDOLFDATA (its logs were wiped with
+     the drive); install.sh checks the partition it makes, so the next one seen goes to the hardware session with its log.
+   - Checks: `iso/qt/host/samedrive163_t.sh` 13/13 (setuprun63-check.yml); `startfall57_t.sh`, `startfall58_t.sh`,
+     `startlogs58_t.sh` 13/13 each, `recoveryefi59_t.sh` 15/15.
 - **Checks:** `iso/qt/host/startsafe163_t.sh` 25/25 (cases 18-25: the profile, the Lite choice by memory and threads, a virtual machine, the person's engine kept without the new installation's mark, once only, nothing live, install.sh's mark, the checked list) (the session's own functions: the card given up, kept, caught after a cut-off
   start, ended by an answer; the rescue to Native or Lite, set up or not, with Native or Lite failed too; the loop's calls and
   their order; Recovery not excluded; Settings clearing; Automatic and video decoding off Intel); `gfxauto163_t.sh` 16/16
