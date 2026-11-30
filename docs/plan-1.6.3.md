@@ -2464,6 +2464,43 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
 - Part 10: any time after 1.6.2 is stable, when the owner wants it; item 1 first, then 5 (install from an archive) if that is the
   one that matters most; each item its own PR.
 
+### Part 13. A start that always reaches a desktop, and defaults chosen from the hardware (the owner, 2026-11-29 20:38 CST)
+The owner, after a Dell Latitude 5400 (Intel UHD 620) on 1.6.3b never brought its Chromium desktop up, with "games and the
+desktop" chosen for the graphics card, and Recovery mode (Chromium too) no way back: "It may be possible to implement a check
+at first-time startup for the values that would normally appear in the "about" page ... This would allow the OS to determine
+which desktop engine is most appropriate for startup (can be changed later by the user like normal), and which should be
+applied by default to the stable recovery mode." Answered with the plan below; the owner: "Yes".
+The principle: the hardware's facts choose where a computer starts; a short trial on the computer itself confirms each risky
+choice, and gives way within the same start when it fails. No list of hardware can promise a choice works (the UHD 620 is
+among the best supported chips there are), so no choice may be one a computer cannot get out of.
+1. **A hardware profile at the first start** (not built yet): the processor and its threads, memory, the graphics card (vendor,
+   PCI ID, driver), Vulkan and video decoding (the self-test's `gpu` line), a virtual machine or not; kept once on the data
+   partition and shown in System health. From rudolfd's `info` and the self-test, which About already reads: no fastfetch.
+2. **The defaults it picks** (not built yet), each changeable as now: Native where the card and memory allow it, **Lite** on
+   little memory (under about 4 GB) or an old processor, Chromium only where needed; drawing on the card only for card
+   families on the **checked list** (AMD's so far, from the Vivobook), every other "games and Linux apps" until checked.
+3. **Every risky choice on trial, with its fallback in the same start** (**built**, 2026-11-29, PR "start-never-stuck"). Chromium's
+   own GPU watchdog is off (`--disable-gpu-watchdog`), so a hung GPU process is never noticed by Chromium; the session does:
+   - Chromium drawing on the card with no answer in 90 s (300 s while busy starting): software drawing for this start and the
+     next ones (`/persist/etc/rudolf-chromium-card.failed`), video decoding off with it; a start cut off at the logo is caught
+     at the next one (`.trying`, as Lite's trial); a choice in Settings (rudolfd's `display?mode=`, the root helper) clears both.
+   - Chromium in software with no answer in 90 s (the shell's own rule first): another engine **for this start**, the person's
+     choice kept: Native once set up, else Lite (the same page, its setup wizard included); nothing left, Chromium again.
+   - Each said in System health.
+   - **Automatic draws on AMD's cards only**, and **Intel's get no Chromium/WebKit video decoding**, until checked on real
+     hardware (`gfx_auto`, `GPUVA`).
+4. **Recovery mode on the safest settings, and a way out of its own engine** (**built**, same PR): it already ignores every saved
+   choice (software drawing, no shell, no Lite or Native as its engine); now, if its Chromium does not answer, the same rescue
+   gives it Native (or Lite) for that start.
+5. **The checked list grows** (not built yet): each hardware session's result adds a card family, so the defaults improve
+   without guessing.
+- **Checks:** `iso/qt/host/startsafe163_t.sh` 17/17 (the session's own functions: the card given up, kept, caught after a cut-off
+  start, ended by an answer; the rescue to Native or Lite, set up or not, with Native or Lite failed too; the loop's calls and
+  their order; Recovery not excluded; Settings clearing; Automatic and video decoding off Intel); `gfxauto163_t.sh` 16/16
+  (Intel now games), `gpudec163_t.sh` 16/16, `setupguard163_t.sh` 13/13.
+- **For the owner (hardware):** the Dell: a start on Chromium with "games and the desktop" comes up within about two minutes in
+  software, and System health says why; Recovery mode reaches a desktop.
+
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
 "Before a beta", item 5). Each is still on its part's branch or waiting on the owner. None of them makes the beta wrong.

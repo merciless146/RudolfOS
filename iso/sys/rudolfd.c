@@ -5376,6 +5376,7 @@ static void api(struct req *r)
 			write_str("/etc/rudolf-display", b);
 			if (!live) { mkdir(PERSIST "/etc", 0755); write_str(PERSIST "/etc/rudolf-display", b); }
 			unlink(PERSIST "/etc/rudolf-display-auto.trying"); unlink(PERSIST "/etc/rudolf-display-auto.failed");   /* (1.6.3: as rudolf-screen's mode) */
+			unlink(PERSIST "/etc/rudolf-chromium-card.trying"); unlink(PERSIST "/etc/rudolf-chromium-card.failed");   /* (Part 13) */
 			}
 			reply_ok(r->fd, live ? "saved until Rudolf OS restarts (not installed, so it is not kept)" : "saved; restart Rudolf OS to use it"); return;
 		}

@@ -109,8 +109,9 @@ start_gpu() {
 st() { echo "$(cut -d' ' -f1 /proc/uptime) $*" >> /run/rudolf/startup-times; }   # (1.6.1, plan Part 12: the start-up's steps, see rudolf-init)
 # 1.6.3 (docs/plan-1.6.3.md Part 11; the owner, 2026-11-29: "the full graphics default"): with nothing chosen in Settings
 # the setting is "auto". It is "full" (the desktop drawn on the card too: ANGLE on EGL, and VA-API's video decoding) where
-# Xorg came up on the card with nothing wrong (glamor on, no REASON) and the card is AMD's (amdgpu) or Intel's (i915, xe),
-# the cards whose Vulkan and video drivers 1.6.3 puts in the image; everywhere else "games", as before 1.6.3. On trial,
+# Xorg came up on the card with nothing wrong (glamor on, no REASON) and the card is AMD's (amdgpu), the cards checked on
+# real hardware; everywhere else "games", as before 1.6.3. (Part 13, 2026-11-29: Intel's were on this list until a Dell's UHD
+# 620 never brought the Chromium desktop up drawing on the card; they come back once checked.) On trial,
 # like a new desktop engine: a start that draws on the card leaves GFXA.trying until the desktop answers; one that never
 # answered is "failed" at the next start, and from then on auto stays "games" and says why, until the person chooses in
 # Settings (rudolfd's display?mode= clears both). Recovery and safe graphics never reach the card, so never "full".
@@ -124,8 +125,8 @@ gfx_auto() {
 		date -u +%FT%TZ > $GFXA.failed; rm -f $GFXA.trying; sync
 		AUTOWHY="the desktop did not answer the last time it drew on the card, so it is drawn in software from now on"
 	else case "$(cat /run/rudolf/gpu 2>/dev/null)" in
-		amdgpu*|i915*|xe*) SETTING=full; AUTOWHY="an AMD or Intel graphics card, with its drivers";;
-		*) AUTOWHY="the desktop is drawn on AMD and Intel cards only; this card ($(cat /run/rudolf/gpu 2>/dev/null)) is used for games and Linux apps";;
+		amdgpu*) SETTING=full; AUTOWHY="an AMD graphics card, with its drivers";;
+		*) AUTOWHY="the desktop is drawn on the card only on cards checked on real hardware (AMD's so far); this card ($(cat /run/rudolf/gpu 2>/dev/null)) is used for games and Linux apps";;
 	esac; fi
 	[ "$SETTING" = full ] && [ -e /run/rudolf/persistent ] && [ ! -e $GFXA.trying ] && date -u +%FT%TZ > $GFXA.trying
 	echo "$SETTING $AUTOWHY" > /run/rudolf/display-auto
@@ -158,7 +159,9 @@ display_up() {
 	# since 124 (AcceleratedVideo*) and before it (Vaapi*); a name a Chromium does not know is ignored. Appended to the one
 	# --enable-features each window has (a second one would replace the first), and kept for rudolfd's sign-in window.
 	VAFEAT=""
-	[ $MODE = gpu ] && [ "$SETTING" = full ] && ls /usr/lib/*/dri/*_drv_video.so >/dev/null 2>&1 &&
+	# (Part 13: not on Intel's cards until checked on real hardware: a Dell's UHD 620 never brought the Chromium desktop up)
+	case "$(cat /run/rudolf/gpu 2>/dev/null)" in i915*|xe*) GPUVA=0;; *) GPUVA=1;; esac
+	[ $MODE = gpu ] && [ "$SETTING" = full ] && [ $GPUVA = 1 ] && ls /usr/lib/*/dri/*_drv_video.so >/dev/null 2>&1 &&
 		VAFEAT=",AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder,VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,VaapiVideoEncoder"
 	echo "${VAFEAT#,}" > /run/rudolf/vafeat
 	# 1.6.3 (Part 11, its last piece): and the Native and Lite desktops' WebKit, which decodes through GStreamer, by the same
@@ -488,7 +491,59 @@ desk_cpu() { sed -n 's/^usage_usec //p' /sys/fs/cgroup/desktop/cpu.stat 2>/dev/n
 desk_faults() { t=0; for p in $(cat /run/rudolf/desktop-renderer 2>/dev/null) $(pgrep -o -f '[-]-rudolf-kiosk'); do
 	f=$(sed 's/.*) //' /proc/$p/stat 2>/dev/null | cut -d' ' -f10); t=$((t + ${f:-0})); done; echo $t; }
 # 1.5.7: starts that ended within a minute without the desktop answering, in a row; quick shell restarts
-FAST=0; FIRST=1; SW_T=0; SW_N=0
+# 1.6.3 (docs/plan-1.6.3.md Part 13; the owner, 2026-11-29: a Dell whose Chromium desktop, drawing on its Intel card, never
+# came up, and with Recovery mode no way back): no choice may leave a computer without a desktop. Chromium's own GPU
+# watchdog is off (--disable-gpu-watchdog), so a GPU process that hangs is never noticed by Chromium itself; the session does.
+#  1. Chromium drawing on the card (GLFLAGS gl-egl) with no answer in 90 s (300 s while busy starting): this start goes on
+#     drawing in software, and so do the next ones until a choice in Settings (rudolfd's display?mode= clears it). A start
+#     that never got as far as giving up (switched off at the logo) is caught at the next start: the trial file, as Lite's.
+#  2. Chromium in software with no answer in 90 s (300 s while busy), the shell already given up: another engine for this
+#     start, the setting kept -- Native once set up (it has no setup wizard), else Lite (the same page, wizard included) --
+#     in Recovery mode too, whose Chromium is otherwise its only desktop. Said in System health each time.
+CCF=/persist/etc/rudolf-chromium-card
+chrome_card_on() { case "$GLFLAGS" in *gl-egl*) return 0;; esac; return 1; }
+# before Chromium starts: software drawing if the card failed it (this start, or at the last start that never answered)
+chrome_card_check() {
+	[ "$ENGINE" = chromium ] && chrome_card_on || return 0
+	if [ "$CFIRST" = 1 ] && [ -e $CCF.trying ]; then
+		rm -f $CCF.trying; date -u +%FT%TZ > $CCF.failed; sync
+		rudolfd --health browser "the Chromium desktop did not come up drawing on the graphics card at the last start, so it draws in software from now on (Settings › Display › Graphics card: choose again to try the card)" >/dev/null 2>&1
+	fi
+	CFIRST=0
+	if [ -e /run/rudolf/chromium-card-failed ] || [ -e $CCF.failed ]; then
+		GLFLAGS="--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist --disable-gpu-compositing"
+		VAFEAT=""; echo "$GLFLAGS" > /run/rudolf/glflags; : > /run/rudolf/vafeat
+		echo "the Chromium desktop draws in software: drawing on the graphics card did not bring it up" > /run/rudolf/display-reason
+		return 0
+	fi
+	[ -e /run/rudolf/persistent ] && [ ! -e $CCF.trying ] && date -u +%FT%TZ > $CCF.trying
+	return 0
+}
+chrome_card_ok() { [ -e /run/rudolf/heartbeat ] && [ -e $CCF.trying ] && rm -f $CCF.trying; return 0; }
+chrome_card_give_up() {
+	echo "$(date) the Chromium desktop did not come up drawing on the graphics card ($1) - drawing in software"
+	touch /run/rudolf/chromium-card-failed; rm -f $CCF.trying
+	[ -e /run/rudolf/persistent ] && { date -u +%FT%TZ > $CCF.failed; sync; }
+	rudolfd --health browser "the Chromium desktop did not come up drawing on the graphics card ($1), so it draws in software from now on (Settings › Display › Graphics card: choose again to try the card)" >/dev/null 2>&1
+	return 0
+}
+chrome_give_up() {
+	echo "$(date) the Chromium desktop did not come up ($1) - another engine for this start"
+	touch /run/rudolf/chromium-failed
+	rudolfd --health browser "the Chromium desktop did not come up ($1), so another desktop engine is used for this start" >/dev/null 2>&1
+	return 0
+}
+# the engine when Chromium failed this start: Native once set up, else Lite; nothing else left, Chromium again (said)
+chrome_rescue() {
+	[ "$ENGINE" = chromium ] && [ -e /run/rudolf/chromium-failed ] || return 0
+	if native_setup_done && [ -x /usr/bin/rudolf-native ] && [ ! -e /run/rudolf/native-failed ]; then ENGINE=native
+	elif [ -x /usr/bin/rudolf-webkit ] && [ ! -e /run/rudolf/webkit-failed ]; then ENGINE=webkit
+	else echo "$(date) no other desktop engine can be used: Chromium again"; return 0; fi
+	START=http://127.0.0.1:8080/; SHELLON=0; LAUNCH=""; echo "$START" > /run/rudolf/desktop-url
+	echo "$(date) the desktop engine for this start: $ENGINE (Chromium did not come up)"
+	return 0
+}
+FAST=0; FIRST=1; CFIRST=1; SW_T=0; SW_N=0
 while :; do
 	[ -e /run/rudolf/power ] && sleep 30
 	PROXY=""
@@ -508,7 +563,9 @@ while :; do
 	ENGINE=chromium; webkit_usable && { ENGINE=webkit; START=http://127.0.0.1:8080/; SHELLON=0; LAUNCH=""; echo "$START" > /run/rudolf/desktop-url; }
 	native_usable && { ENGINE=native; START=http://127.0.0.1:8080/; SHELLON=0; LAUNCH=""; echo "$START" > /run/rudolf/desktop-url; }
 	webkit_trial_mark; native_trial_mark
+	chrome_rescue   # (after the trial marks: a rescue engine is not the person's choice, so it is not put on trial)
 	echo $ENGINE > /run/rudolf/desktop-engine
+	chrome_card_check
 	# the web frames extension lets websites load inside the desktop page's frames (it removes their frame protections)
 	# and spots sign-in pages; with the shell, Oracle's tabs are real pages and it is left out
 	EXTS=$EXT,$RUF; [ $SHELLON = 1 ] && EXTS=$RUF
@@ -610,7 +667,7 @@ while :; do
 		for i in 1 2 3 4 5; do sleep 2; [ -e /run/rudolf/screen-restart ] || [ -e /run/rudolf/shell-switch ] && break; done
 		W=$(date +%s); if [ $((W - LASTW)) -gt 40 ]; then echo "$(date) woke after $((W - LASTW)) s - the desktop has 90 s to answer"; GRACE=$((W + 90)); fi; LASTW=$W
 		if [ -e /run/rudolf/screen-restart ]; then rm -f /run/rudolf/screen-restart; display_restart; break; fi
-		webkit_trial_ok; native_trial_ok; desk_up_mark; sysext_ok; gpu_ok; gfx_auto_ok; shell_switch_limit
+		webkit_trial_ok; native_trial_ok; desk_up_mark; sysext_ok; gpu_ok; gfx_auto_ok; chrome_card_ok; shell_switch_limit
 		# the desktop has handed its data over (or Settings changed): start the browser again, with the shell if it can.
 		# Never before Rudolf OS is set up (shell_switch_setup_ok): the setup wizard is where the first account is made
 		if [ -e /run/rudolf/shell-switch ] && ! shell_switch_setup_ok; then rm -f /run/rudolf/shell-switch; fi
@@ -633,6 +690,16 @@ while :; do
 		# 1.5.9: the Native desktop, likewise
 		if [ $ENGINE = native ] && [ $((NOW - START_T)) -gt 90 ] && [ ! -e /run/rudolf/heartbeat ] && { [ $DBUSY = 0 ] || [ $((NOW - START_T)) -gt 300 ]; }; then
 			native_give_up "no answer from it in $([ $DBUSY = 1 ] && echo '300 s, still busy starting' || echo '90 s')"
+			kill $B 2>/dev/null; pkill -f '[-]-rudolf-kiosk'; sleep 3; pkill -9 -f '[-]-rudolf-kiosk'; break
+		fi
+		# 1.6.3 (Part 13): Chromium drawing on the card, no answer: in software (this start and the next ones)
+		if [ $ENGINE = chromium ] && [ $SHELLON = 0 ] && chrome_card_on && [ $((NOW - START_T)) -gt 90 ] && [ ! -e /run/rudolf/heartbeat ] && { [ $DBUSY = 0 ] || [ $((NOW - START_T)) -gt 300 ]; }; then
+			chrome_card_give_up "no answer from it in $([ $DBUSY = 1 ] && echo '300 s, still busy starting' || echo '90 s')"
+			kill $B 2>/dev/null; pkill -f '[-]-rudolf-kiosk'; sleep 3; pkill -9 -f '[-]-rudolf-kiosk'; break
+		fi
+		# 1.6.3 (Part 13): Chromium in software, no answer either: another engine for this start
+		if [ $ENGINE = chromium ] && [ $SHELLON = 0 ] && ! chrome_card_on && [ ! -e /run/rudolf/chromium-failed ] && [ $((NOW - START_T)) -gt 90 ] && [ ! -e /run/rudolf/heartbeat ] && { [ $DBUSY = 0 ] || [ $((NOW - START_T)) -gt 300 ]; }; then
+			chrome_give_up "no answer from it in $([ $DBUSY = 1 ] && echo '300 s, still busy starting' || echo '90 s')"
 			kill $B 2>/dev/null; pkill -f '[-]-rudolf-kiosk'; sleep 3; pkill -9 -f '[-]-rudolf-kiosk'; break
 		fi
 		# the shell did not bring the desktop up: use the desktop page by itself from now on (until restart)
