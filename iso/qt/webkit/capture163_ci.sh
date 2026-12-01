@@ -39,7 +39,9 @@ $SUDO mkdir -p "$R/tmp/noasound"   # (no sound cards: the test microphone below 
 $SUDO install -m 0755 "$P" "$R/tmp/capprobe163"
 # the session, as rudolf/session starts it: the session bus, then the sound server (which starts PipeWire)
 $SUDO chroot "$R" /bin/su -s /bin/sh rudolf -c "dbus-daemon --session --fork --nopidfile --address=unix:path=/run/user/1000/bus" >/dev/null 2>&1
-SOUT=$($SUDO chroot "$R" /bin/sh -c "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus RUDOLF_TEST_ASOUND=/tmp/noasound /usr/lib/rudolf/sound start" 2>&1); SRC=$?
+SOUT=$($SUDO chroot "$R" /bin/sh -c "HOME=/root DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus RUDOLF_TEST_ASOUND=/tmp/noasound /usr/lib/rudolf/sound start" 2>&1); SRC=$?
+# (1.6.3: HOME as the session has it, rudolf-init's /root; without it the runner's /home/runner reached PulseAudio, which
+#  could not make /home/runner/.config/pulse in the layer: "Daemon startup failed", and nothing after it ran)
 timeout 3 tail -f /dev/null 2>/dev/null || sleep 3
 mine() { for p in $(pgrep -u 1000 -x "$1" 2>/dev/null); do [ "$($SUDO readlink /proc/$p/root)" = "$R" ] && echo $p; done; }
 PWLOG=$($SUDO cat "$R/run/rudolf/pipewire.log" 2>/dev/null | grep -v -i 'bus\|rtkit\|realtime' | head -5 | tr '\n' '|')
