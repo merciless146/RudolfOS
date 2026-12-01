@@ -2767,6 +2767,45 @@ read as near-duplicates, and a developer makes a key on one page to paste it int
   Developer mode on with "Use my own publisher key" and off again, and the development link's switch all work from it; User
   Settings lists one row per way to sign in; Native matches Chromium.
 
+### Part 17. The Dell's start that hung: a drive always gets the start-up of the system it runs (the owner, 2026-11-30 evening; both editions)
+"Take all of the information from tonight's diagnostic and fix procedures and implement the proper measures to prevent such a
+failure from ever happening again." (Numbered 17: Part 16, formatting USB sticks, is in its own pull request.)
+
+**What happened.** The Dell (Latitude 5400, SATA, RAID On) was installed with Install here from a stick made earlier. The
+stick's system had been updated (6.18.66) but its start-up files were still the stick's image's (6.18.63). Install here copied
+the newer system and wrote the older start-up, so every start handed over (kexec) from the older start-up to the system, and
+that handover hangs from the Dell's internal drive (from a USB stick it works). The fix that should have followed (Install here
+fetching the system's own `boot.iso` and writing its files, `os_bootfor`) never ran its course: the battery check (the laptop
+unplugged, under 50 %) and the ESP too small for the new files each stopped it, and both were reported only in System health,
+while Install here said "Rudolf OS is installed". The night's fix by hand: Replace the boot files from the newest `boot.iso`.
+
+**The measures (built):**
+1. **Install here writes the copied system's own, verified boot image** (`oscopy.sh os_ownimg`, `install.sh`): when the system
+   it copies has another kernel than the stick's start-up, it fetches that release's `boot.iso` first, checks its signatures
+   (`bootfiles.sh verify`: the image's own check, then every `.efi` on its ESP), and writes that image to the drive instead of
+   the stick's. The installed system's official recovery slot is copied with it.
+2. **The power check comes before anything is erased** (`install.sh power_ok`): unplugged and at 50 % or less, Install here
+   stops with "Connect the computer to power first… Nothing was changed.", never halfway.
+3. **No silent half-success:** when the start-up cannot be replaced (offline, no room, refused), Install here ends with a plain
+   warning, "Installed, but not ready to start everywhere", saying why and what to do before restarting (Chromium, Lite and
+   Native: `STARTUP-WARNING`), never "Rudolf OS is installed". `os_bootfor`'s failures are no longer returned as success.
+4. **Replace the boot files when the ESP is too small** rebuilds the whole start-up area (`bootfiles.sh area_into`), keeping the
+   old area to put back if the new one does not check out (`check rescue`).
+5. **Make a stick:** its status no longer says "could not be made" when only a final unmount failed (`mkstick.sh cleanup`),
+   and its progress names the copying of the installed system and of the official recovery (it stood at 78 %).
+6. Downloads accept a release's `boot.iso.sha256` (`dl27.js`); Native's System health no longer says "Lite was turned off
+   because ." on a computer that never chose Lite.
+
+**Checks:** `ownimg163_t.sh` 15/15, `startupwarn163_t.js` 4/4, `handover163_t.sh` 24/24, `setupguard163_t.sh`, `mkstick_t.sh`,
+`bootfiles_t.sh`, `stick163_t.js`, `install163_t.js`.
+
+**For the owner (hardware), on the Dell, never the Vivobook:**
+1. From a stick made before this build whose system was updated since: Install here, online, says it writes the start-up
+   files of the system it will run; the Dell then starts without the stick, with no handover (Settings › Update and recovery ›
+   Last starts).
+2. Unplugged under 50 %: Install here refuses before erasing anything.
+3. Offline, from that stick: it installs and shows the warning, and Replace the boot files puts it right.
+
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
 "Before a beta", item 5). Each is still on its part's branch or waiting on the owner. None of them makes the beta wrong.

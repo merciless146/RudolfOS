@@ -153,7 +153,7 @@ static void eng_draw(void)
 	if (strcmp(choice, now)) g_string_append_printf(m, " %s is used after the computer restarts.", nm(choice));
 	g_string_append(m, !adm ? " Only administrators can change it." : !pers ? " Kept only on an installed Rudolf OS." : "");
 	const char *gu = rui_jstr(e, "gaveUp");
-	if (gu) { char when[64] = "", why[300]; const char *sp = strchr(gu, ' '); snprintf(why, sizeof why, "%s", sp ? sp + 1 : gu); int nat = g_str_has_suffix(why, " (Native)"); if (nat) why[strlen(why) - 9] = 0;
+	if (gu && *gu) { char when[64] = "", why[300];   /* (1.6.3, the Dell: an empty one is none, as the page has it: "Lite was turned off because ." on a computer that never chose Lite) */ const char *sp = strchr(gu, ' '); snprintf(why, sizeof why, "%s", sp ? sp + 1 : gu); int nat = g_str_has_suffix(why, " (Native)"); if (nat) why[strlen(why) - 9] = 0;
 		if (sp) { char iso[40]; snprintf(iso, sizeof iso, "%.*s", (int)MIN(sp - gu, 39), gu); GDateTime *d = g_date_time_new_from_iso8601(iso, NULL); if (d) { GDateTime *l = g_date_time_to_local(d); char *f = g_date_time_format(l, "%m/%d/%Y, %l:%M:%S %p"); snprintf(when, sizeof when, "%s", g_strstrip(f)); g_free(f); g_date_time_unref(l); g_date_time_unref(d); } }
 		g_string_append_printf(m, " %s was turned off%s%s because %s. Choose it again to try once more.", nat ? "Native" : "Lite", when[0] ? " on " : "", when, why); }
 	p_text_set(ENGNOW, m->str); g_string_free(m, TRUE); rui_jfree(e);

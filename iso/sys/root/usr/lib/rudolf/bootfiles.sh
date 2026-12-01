@@ -204,8 +204,8 @@ files_into() {
 	# every new file in place of the old
 	big=0; tot=0; while read -r f; do s=$(stat -c %s "$NEW/$f"); o=0; [ -f "$E/$f" ] && o=$(stat -c %s "$E/$f"); [ $s -gt $big ] && big=$s; tot=$((tot + s - o)); done < "$BT/todo"
 	if [ $((big + 65536)) -gt $((free + spare)) ] || [ $((tot + 65536)) -gt $free ]; then umount "$E"
-		health "the start-up files were not replaced: the EFI system partition on $D ($size MiB, made by an older Rudolf OS) has no room for them ($(( (big > tot ? big : tot) / 1048576)) MiB needed, $((free / 1048576)) MiB free). Nothing was changed; the computer starts as before."
-		exit 10; fi
+		echo "The EFI system partition on $D ($size MiB, made by an older Rudolf OS) has no room for the new start-up files ($(( (big > tot ? big : tot) / 1048576)) MiB needed, $((free / 1048576)) MiB free): the start-up area is rebuilt from the image instead."
+		return 10; fi
 	# (recovery.efi taken out for room is always written again, last, even when it was the image's already)
 	if [ $((big + 65536)) -gt $free ] && [ $spare -gt 0 ] && ! grep -qx "$RC" "$BT/todo"; then echo "$RC" >> "$BT/todo"; fi
 	# the old ones kept first
@@ -252,8 +252,13 @@ cmd_files() {
 	mkdir -p "$BT/i" "$BT/n"; trap 'umount "$BT/n" "$BT/i" "$BT/esp" 2>/dev/null; rm -rf "${BT:?}"; [ -n "$BUSY" ] && rm -f "$BUSY"' EXIT
 	if [ -z "$1" ]; then mount -t vfat -o ro,loop /live/media/efi/efiboot.img "$BT/n" || die "This Rudolf OS's own start-up files cannot be read." 7
 	else { mount -t iso9660 -o ro,loop "$SRC" "$BT/i" && mount -t vfat -o ro,loop "$BT/i/efi/efiboot.img" "$BT/n"; } || die "The image's start-up files cannot be read." 7; fi
-	files_into "$D" "$BT/n"
+	# (1.6.3, the Dell: a 26 MiB EFI system partition made by an older image had no room, and the start-up files stayed
+	#  older than the system for good. Now the area in front of RUDOLFDATA is rebuilt from the image, which brings its own
+	#  EFI system partition: checked, and the old area put back if the new one does not check)
+	_fr=0; files_into "$D" "$BT/n" || _fr=$?
 	umount "$BT/n" "$BT/i" 2>/dev/null
+	if [ $_fr = 10 ]; then area_into "$D"; return 0; fi
+	[ $_fr = 0 ] || exit $_fr
 	# the firmware's entry for the drive: checked (and put right) before any restart
 	if [ "$D" = "$(sys_disk)" ] && [ -d /sys/firmware/efi/efivars ]; then
 		rudolfd --boot-entry fix || { echo "The firmware's entry for this drive is not right yet (above): do not restart before it is (Settings > Update and recovery > Check this drive's start-up)."; exit 12; }
@@ -262,7 +267,7 @@ cmd_files() {
 }
 # check|rescue
 cmd_check() {
-	MODE=$1; D=$(sys_disk); [ -n "$D" ] || die "Rudolf OS is not installed on a drive here (it keeps no files on a drive)." 3
+	MODE=$1; D=${2:-$(sys_disk)}; [ -n "$D" ] || die "Rudolf OS is not installed on a drive here (it keeps no files on a drive)." 3
 	echo "The drive: $D"; BAD=
 	t=$(inst_table "$D")
 	if [ -z "$t" ]; then echo "Its partition table is not as Install here makes it (1 empty, 2 the EFI system partition, 3 RUDOLFDATA)."; BAD=1
@@ -282,7 +287,8 @@ cmd_check() {
 		o=$(cd "$BT/esp" && find . -name '*.old' | sed 's|^\./||' | tr '\n' ' '); [ -n "$o" ] && echo "  kept from the last change: $o"
 		umount "$BT/esp"
 	else echo "Its EFI system partition (partition 2) cannot be opened."; BAD=1; fi
-	if [ -d /sys/firmware/efi/efivars ]; then echo "The firmware's entry for it:"; rudolfd --boot-entry "$([ "$MODE" = rescue ] && echo fix || echo check)"; [ $? = 2 ] && BAD=1
+	if [ "$D" != "$(sys_disk)" ]; then echo "(its firmware entry is checked, and put right, when it starts)"
+	elif [ -d /sys/firmware/efi/efivars ]; then echo "The firmware's entry for it:"; rudolfd --boot-entry "$([ "$MODE" = rescue ] && echo fix || echo check)"; [ $? = 2 ] && BAD=1
 	else echo "This computer started without UEFI: there is no firmware entry."; fi
 	if [ -z "$BAD" ]; then echo "All is right: the computer can start from this drive."; else echo "Not all is right (above)."; fi
 	[ -z "$BAD" ]
@@ -292,20 +298,39 @@ cmd_check() {
 cmd_area() {
 	power_ok || die "Connect the computer to power first (or charge it above 50 %)." 11
 	check_image "$1"; D=$2; [ -n "$D" ] || D=$(sys_disk); [ -n "$D" ] || die "Rudolf OS is not installed on a drive here." 3
-	[ "$D" = "$(sys_disk)" ] || die "Only the drive Rudolf OS keeps its files on can have its start-up area rebuilt (its firmware entry is checked)." 3
-	check_fit "$D"
-	S=/persist/os/bootimg; mkdir -p $S; echo "Keeping the old start-up area on RUDOLFDATA ..."
-	dd if="$D" of=$S/area.old bs=512 count="$START" 2>/dev/null && sync || die "The old start-up area could not be kept: nothing was changed." 6
+	[ "$D" = "$(sys_disk)" ] || die "Only the drive Rudolf OS keeps its files on can have its start-up area rebuilt this way (its firmware entry is checked); for another drive, Replace the boot files rebuilds it when it must." 3
+	area_into "$D"
+}
+# area_into DISK (SRC, BLOCKS, BYTES, IVER from check_image): the image over DISK's area in front of RUDOLFDATA, the disk
+# signature and RUDOLFDATA's entry kept; the old area kept first (on this Rudolf OS's RUDOLFDATA, else in memory) and put
+# back unless the new one checks (its table, El Torito entry and signed start-up files; and for the drive Rudolf OS runs
+# from, its firmware entry)
+area_into() {
+	D=$1; check_fit "$D"
+	S=/persist/os/bootimg; mountpoint -q /persist 2>/dev/null || S=$BT; mkdir -p $S; K=$S/area-$(basename "$D").old
+	echo "Keeping the old start-up area ..."
+	dd if="$D" of="$K" bs=512 count="$START" 2>/dev/null && sync || die "The old start-up area could not be kept: nothing was changed." 6
 	SIG=$(dd if="$D" bs=1 skip=440 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n'); P3=$(dd if="$D" bs=1 skip=478 count=16 2>/dev/null | od -An -tx1 | tr -d ' \n')
 	echo "Writing the new start-up area ($((BYTES / 1048576)) MiB) ..."
 	dd if="$SRC" of="$D" bs=2048 count="$BLOCKS" conv=fsync 2>/dev/null
 	{ hex2bin "$SIG" | dd of="$D" bs=1 seek=440 conv=notrunc,fsync; dd if=/dev/zero of="$D" bs=1 seek=446 count=16 conv=notrunc,fsync; hex2bin "$P3" | dd of="$D" bs=1 seek=478 conv=notrunc,fsync; } 2>/dev/null
-	sync; blockdev --flushbufs "$D" 2>/dev/null; echo 3 > /proc/sys/vm/drop_caches
-	if cmd_check rescue; then rm -f $S/area.old; health "the start-up area of $D was rebuilt from Rudolf OS $IVER's image (the disk signature and RUDOLFDATA's entry kept), checked, the firmware's entry right"; return 0; fi
+	sync; blockdev --flushbufs "$D" 2>/dev/null; blockdev --rereadpt "$D" 2>/dev/null; echo 3 > /proc/sys/vm/drop_caches
+	if (cmd_check rescue "$D"); then rm -f "$K"; health "the start-up area of $D was rebuilt from Rudolf OS $IVER's image (the disk signature and RUDOLFDATA's entry kept), checked$([ "$D" = "$(sys_disk)" ] && echo ', the firmware'"'"'s entry right')"; return 0; fi
 	echo "The new start-up area did not check: putting the old one back ..."
-	dd if=$S/area.old of="$D" bs=512 conv=fsync,notrunc 2>/dev/null; sync; blockdev --flushbufs "$D" 2>/dev/null; echo 3 > /proc/sys/vm/drop_caches
-	rudolfd --boot-entry fix >/dev/null 2>&1
-	health "the start-up area of $D did not check after it was rebuilt, so the old one was put back"; exit 9
+	dd if="$K" of="$D" bs=512 conv=fsync,notrunc 2>/dev/null; sync; blockdev --flushbufs "$D" 2>/dev/null; blockdev --rereadpt "$D" 2>/dev/null; echo 3 > /proc/sys/vm/drop_caches
+	[ "$D" = "$(sys_disk)" ] && rudolfd --boot-entry fix >/dev/null 2>&1
+	rm -f "$K"; health "the start-up area of $D did not check after it was rebuilt, so the old one was put back"; exit 9
+}
+
+# verify IMAGE (1.6.3, install.sh): a boot image as this script would write it: signed by Rudolf OS (its release list), Secure
+# Boot ready, and every start-up file in it signed as it should be (rudolf.efi, recovery.efi and the boot menu by Rudolf OS).
+# Nothing is written.
+cmd_verify() {
+	check_image "$1" >/dev/null; mkdir -p "$BT/i" "$BT/n"; trap 'umount "$BT/n" "$BT/i" 2>/dev/null; rm -rf "${BT:?}"' EXIT
+	{ mount -t iso9660 -o ro,loop "$SRC" "$BT/i" && mount -t vfat -o ro,loop "$BT/i/efi/efiboot.img" "$BT/n"; } 2>/dev/null || die "The image's start-up files cannot be read." 7
+	for f in EFI/BOOT/BOOTX64.EFI EFI/rudolf/rudolf.efi; do [ -s "$BT/n/$f" ] || die "The image has no $f." 7; done
+	for f in $(cd "$BT/n" && find . -type f \( -iname '*.efi' \) | sed 's|^\./||'); do sig_ok "$BT/n/$f" || die "$f in the image is not signed as it should be." 7; done
+	echo "The image is Rudolf OS $IVER's, signed, its start-up files signed."
 }
 
 # (tests: BF_LIB=1 . bootfiles.sh gives the functions only)
@@ -332,6 +357,7 @@ stage)
 files) cmd_files "$2" "$3";;
 check|rescue) cmd_check "$1";;
 area) cmd_area "$2" "$3";;
+verify) cmd_verify "$2";;
 write)
 	# (1.6.0: from a USB stick, into DISK's EFI system partition, never over its area; its RUDOLFDATA is not opened)
 	DEV=$2; [ -b "$DEV" ] || die "No such disk: $DEV" 2
@@ -344,5 +370,5 @@ write)
 	cmd_files "$3" "$DEV"; rm -f "$BUSY"
 	echo "Done: $DEV has the new boot files (Rudolf OS $IVER), and its files are as they were. Turn on Secure Boot in its firmware settings if you want it."
 	;;
-*) echo "usage: bootfiles.sh stage IMAGE | write DISK [IMAGE] | files IMAGE [DISK] | check | rescue | area IMAGE [DISK]"; exit 2;;
+*) echo "usage: bootfiles.sh stage IMAGE | write DISK [IMAGE] | files IMAGE [DISK] | check | rescue | area IMAGE [DISK] | verify IMAGE"; exit 2;;
 esac

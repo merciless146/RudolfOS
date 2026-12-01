@@ -177,6 +177,23 @@ os_bootimg() {
 	echo "$_f"
 }
 
+# 1.6.3 (the owner, 2026-11-30, after the Dell: "prevent such a failure from ever happening again"): os_ownimg OSD MEDIA DIR:
+# the boot image Install here writes in place of MEDIA's own when the system the new drive will run (OSD's good slot, or a
+# boot-files-only drive's system) has another kernel than MEDIA's start-up: that release's boot.iso (os_bootimg: the same
+# disc ID, its kernel byte for byte the system's, Recovery mode), then checked as bootfiles.sh writes one (its signed release
+# list, Secure Boot ready, every start-up file signed). Prints its path. 1: MEDIA's own start-up starts it already (or there
+# is no system to copy); 2: it could not be had or was refused, why on stderr (Install here then warns plainly).
+# RUDOLF_BOOTFILES_SH: bootfiles.sh (tests).
+os_ownimg() {
+	_osd=$1; [ "$(os_running_bootonly)" = 1 ] || os_sys_good "$_osd" || return 1
+	_g=$(sed -n 's/^good=//p' "$_osd/system/state" 2>/dev/null || true)
+	_r=0; _b=$(set +e; os_bootimg "$_osd" "$2" "$3" "$_g" 2>/tmp/os_ownimg.err) || _r=$?
+	[ $_r = 1 ] && return 1
+	[ $_r = 0 ] && [ -s "$_b" ] || { echo "the start-up files of the system copied could not be had ($(tail -1 /tmp/os_ownimg.err 2>/dev/null))" >&2; return 2; }
+	_why=$(${RUDOLF_BOOTFILES_SH:-/usr/lib/rudolf/bootfiles.sh} verify "$_b" 2>&1) || { echo "the start-up files of the system copied were refused ($(echo "$_why" | tail -1))" >&2; return 2; }
+	echo "$_b"
+}
+
 # 1.6.3 (docs/plan-1.6.3.md Part 13, item 6; the owner, 2026-11-30: a Dell installed from a stick with updates, which then
 # stopped at the logo at every start): os_bootfor DISK DEST: DISK, just installed, gets the start-up files of the system
 # copied onto it (DEST, its RUDOLFDATA, mounted), so that system starts with no handover (kexec) from the image's older
@@ -189,10 +206,10 @@ os_bootfor() {
 	case "$_g" in a|b) ;; *) return 0;; esac
 	_r=0; _b=$(set +e; os_bootimg "$_d/os" "${RUDOLF_MEDIA:-/live/media}" "${RUDOLF_BOOTIMG:-/persist/os/bootimg}" "$_g" 2>/tmp/os_bootfor.err) || _r=$?   # (set -e)
 	[ $_r = 1 ] && return 0
-	if [ $_r != 0 ]; then echo "Warning: the start-up files of the system copied could not be had ($(tail -1 /tmp/os_bootfor.err 2>/dev/null)): the new drive starts it by handing over from its older start-up files, as before. Once it runs, Settings > Update and recovery > Put back the official start-up files gives it its own."; return 0; fi
+	if [ $_r != 0 ]; then echo "Warning: the start-up files of the system copied could not be had ($(tail -1 /tmp/os_bootfor.err 2>/dev/null)): the new drive starts it by handing over from its older start-up files, as before. Once it runs, Settings > Update and recovery > Put back the official start-up files gives it its own."; return 3; fi
 	echo "Giving the new drive the start-up files of the system copied onto it (release $(sed -n 's/^serial //p' "$_d/os/system/$_g/RELEASE" 2>/dev/null)), so it starts with no handover ..."
 	_t=$(mktemp -d); if BF_NOHEALTH=1 BF_KEEP=$_t/keep ${RUDOLF_BOOTFILES:-/usr/lib/rudolf/bootfiles.sh files} "$_b" "$_k" > $_t/log 2>&1; then echo "Its start-up files are the system's own."
-	else echo "Warning: the new drive's start-up files could not be made the system's own ($(tail -1 $_t/log)): it starts it by handing over, as before."; fi
+	else echo "Warning: the new drive's start-up files could not be made the system's own ($(tail -1 $_t/log)): it starts it by handing over, as before."; rm -rf "$_t"; return 3; fi
 	rm -rf "$_t"; return 0
 }
 

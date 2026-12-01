@@ -87,7 +87,9 @@ function dlUniq(d,nm){let n2=nm;if(n2 in d){const m=/^(.*?)(\.[^.]*)?$/.exec(nm)
    file-type rules (which block .partNN and .sha256 as unknown and .iso as a program type); the antivirus still scans
    them, and Make a stick / Install from accept only images whose release list Rudolf OS's key signed. */
 const DL_REPO_ID='1414456577',DL_REPO='/merciless146/RudolfOS/releases/download/';
-function dlRelFile(name,u){if(!/^rudolf-os-\d+\.\d+\.\d+(-boot)?\.iso(\.part\d{2}|\.sha256)?$/i.test(String(name||'')))return false;
+/* (1.6.3, the Dell, 2026-11-30: each system release publishes its boot image as boot.iso with boot.iso.sha256, which the rule
+   below did not know, so the .sha256 was blocked as an unknown type: they pass too, from this project's releases only) */
+function dlRelFile(name,u){if(!/^(rudolf-os-\d+\.\d+\.\d+(-boot)?\.iso|boot\.iso)(\.part\d{2}|\.sha256)?$/i.test(String(name||'')))return false;
  let x;try{x=new URL(String(u||''))}catch(e){return false}if(x.protocol!='https:')return false;
  const h=x.hostname.toLowerCase(),p=decodeURIComponent(x.pathname);
  const ids=[DL_REPO_ID,ORIGIN.repo_id],reps=[DL_REPO,'/'+ORIGIN.repo+'/releases/download/'];   /* (1.6.0: and this build's own repository, origin60.js) */

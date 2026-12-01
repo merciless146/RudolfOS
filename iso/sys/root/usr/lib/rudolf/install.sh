@@ -38,6 +38,36 @@ if [ -n "$2" ]; then
 	[ $OK = 1 ] || { echo "That file is not a Rudolf OS disc image signed by Rudolf OS ($V)."; exit 7; }
 	echo "Installing from $(basename "$SRC"): $(echo "$V" | sed -n 's/^version //p')"
 fi
+# 1.6.3 (the owner, 2026-11-30, after the Dell: "implement the proper measures to prevent such a failure from ever happening
+# again"). The Dell's drive got, at every Install here, the start-up files of the stick's own disc image (Linux 6.18.63)
+# while the system copied onto it was the beta (6.18.66): so every start handed over (kexec), and from its internal SATA
+# drive the handover never arrived. os_bootfor was to replace them afterwards, but was refused twice: on battery below
+# 50 %, then because the image's EFI system partition (26 MiB) had no room beside the old files. Now, from an older image
+# with a newer system installed on it:
+#  - the new drive is given that system's own boot image (os_bootimg: its release's boot.iso, the same disc ID, its kernel
+#    byte for byte the system's, checked here against its signed release list and its Secure Boot signatures) INSTEAD of
+#    the older image, before anything is written: its start-up files and its EFI system partition are that release's, so
+#    the system starts with no handover, and no room is needed beside older files;
+#  - the official recovery system the running drive keeps (os/system/r) comes too, so Recovery mode has its system at once;
+#  - an internal drive is installed only on mains power or a battery above 50 % (said before anything is erased);
+#  - when the system's own boot image cannot be had (offline), the drive is installed as before and the last line says
+#    plainly that it starts by handing over and what to do (the page shows it as a warning, not as "installed").
+power_ok() { [ -n "$BF_FORCE_POWER" ] && return 0; _bat=0
+	for _p in ${RUDOLF_PSU:-/sys/class/power_supply}/*; do [ -e "$_p/type" ] || continue
+		case "$(cat "$_p/type")" in Mains|USB|USB_C|USB_PD) [ "$(cat "$_p/online" 2>/dev/null)" = 1 ] && return 0;;
+		Battery) _bat=1; [ "$(cat "$_p/capacity" 2>/dev/null || echo 0)" -gt 50 ] && return 0;; esac; done
+	[ $_bat = 0 ]; }
+OWNIMG=; WARN=
+if [ -z "$MKSTICK" ]; then
+	power_ok || { echo "Connect the computer to power first (or charge it above 50 %): installing takes several minutes, and its start-up files must not be cut off half written. Nothing was changed."; exit 14; }
+fi
+if [ -z "$MKSTICK" ] && [ -z "$2" ]; then
+	_r=0; _b=$(os_ownimg "${RUDOLF_OSD:-/persist/os}" "${RUDOLF_MEDIA:-/live/media}" "${RUDOLF_BOOTIMG:-/persist/os/bootimg}" 2>/tmp/install-ownimg.err) || _r=$?
+	case $_r in
+	0) SRC=$_b; OWNIMG=1; echo "The new drive gets the start-up files of the system it will run (its own boot image, $(basename "$_b")), in place of this drive's older ones.";;
+	2) WARN=$(tail -1 /tmp/install-ownimg.err 2>/dev/null);;
+	esac
+fi
 N=${DEV##*/}
 # a USB drive Rudolf OS mounted by itself (under /media) is unmounted first, and nothing on it is mounted while it is
 # written (1.2.6: a stick formatted in the shop was refused as "in use")
@@ -113,10 +143,25 @@ if [ -z "$MKSTICK" ] && [ -z "$2" ] && [ "$(os_running_bootonly)" = 0 ] && os_ru
 	R=0; os_carry /mnt/newdata ${RUDOLF_OSD:-/persist/os} || R=$?
 	[ $R = 0 ] || { umount /mnt/newdata; echo "Rudolf OS could not be installed on $DEV with this drive's updates: see above. The drive Rudolf OS is running from was not changed."; exit $R; }
 fi
+# (1.6.3: a drive given its system's own boot image has no system on its image: the official recovery system kept here comes
+#  too, checked as the start-up checks it, so Recovery mode can start at once)
+if [ -n "$OWNIMG" ] && [ "$(os_running_bootonly)" = 0 ] && [ -e "${RUDOLF_OSD:-/persist/os}/system/r/complete" ] && [ ! -e /mnt/newdata/os/system/r ]; then
+	echo "Copying the official recovery system ..."
+	cp -a "${RUDOLF_OSD:-/persist/os}/system/r" /mnt/newdata/os/system/ || { umount /mnt/newdata; echo "The recovery system could not be copied: the drive may be failing or was unplugged."; exit 13; }
+	os_check /mnt/newdata 1 ${RUDOLF_OSD:-/persist/os} || { R=$?; umount /mnt/newdata; exit $R; }
+fi
 echo "installed $(date)" > /mnt/newdata/etc/installed
 # 1.6.3 (docs/plan-1.6.3.md Part 13, item 6): a system copied onto the new drive (either case above) starts there with no
 # handover: the drive gets that system's own start-up files (oscopy.sh os_bootfor; Make a stick gives a stick them itself)
-[ -n "$MKSTICK" ] || [ -n "$2" ] || os_bootfor "$DEV" /mnt/newdata
+# (1.6.3: not when it was given them already, above; power was checked before anything was written)
+if [ -z "$MKSTICK" ] && [ -z "$2" ] && [ -z "$OWNIMG" ]; then
+	_bf=0; BF_FORCE_POWER=1 os_bootfor "$DEV" /mnt/newdata || _bf=$?
+	[ $_bf = 3 ] && [ -z "$WARN" ] && WARN="its start-up files could not be made those of the system copied (above)"
+fi
 umount /mnt/newdata
 sync
+if [ -z "$MKSTICK" ] && [ -n "$WARN" ] && [ -z "$OWNIMG" ] && os_running_updated && ! cmp -s "${RUDOLF_MEDIA:-/live/media}/boot/vmlinuz" "${RUDOLF_OSD:-/persist/os}/system/$(sed -n 's/^good=//p' "${RUDOLF_OSD:-/persist/os}/system/state" 2>/dev/null)/vmlinuz" 2>/dev/null; then
+	echo "STARTUP-WARNING: Rudolf OS is installed on $DEV, but $WARN, so it starts its system by handing over from older start-up files, which does not work on every computer. Before restarting: connect to the internet and press Install here again, or after starting it, Settings > Update and recovery > Replace the boot files with the newest release's boot.iso."
+	exit 0
+fi
 [ -n "$MKSTICK" ] || echo "Rudolf OS is installed on $DEV. Remove the disc or USB drive and restart."

@@ -408,6 +408,11 @@ static gboolean inst_tick(gpointer d)
 {
 	Disk *k = d; RuiJ *j = rui_get("/api/job"); if (!j) return G_SOURCE_CONTINUE; if (!ILOG) ILOG = g_string_new(NULL); g_string_assign(ILOG, set_jstr(j, "log", "")); if (JLI) p_text_set(JLI, ILOG->str);
 	int run = rui_jbool(j, "running"), st = (int)rui_jnum(j, "status", -1); rui_jfree(j); if (run || st < 0) return G_SOURCE_CONTINUE;
+	/* 1.6.3 (the Dell): installed, but with older start-up files than its system (install.sh STARTUP-WARNING): a warning */
+	const char *sw = ILOG ? strstr(ILOG->str, "STARTUP-WARNING: ") : NULL;
+	if (st == 0 && sw && (sw == ILOG->str || sw[-1] == '\n')) { char *m = g_strndup(sw + 17, strcspn(sw + 17, "\n"));
+		set_notify("Rudolf OS is installed, with a warning", "Its start-up files are older than its system: see Update and recovery.", 1);
+		const char *B[1] = { "Close" }; dlg("Installed, but not ready to start everywhere", m, B, 1, NULL, NULL); g_free(m); return G_SOURCE_REMOVE; }
 	set_notify(st == 0 ? "Rudolf OS is installed" : "Installation failed", st == 0 ? "Remove the disc or USB drive, then restart." : "See the log in Settings.", st != 0);
 	if (st == 0) { char *t = g_strdup_printf("Remove the disc or USB drive, then restart the computer to start Rudolf OS from %s.", k->name); const char *B[2] = { "Later", "Restart now" }; dlg("Rudolf OS is installed", t, B, 2, reboot_do, NULL); g_free(t); }
 	return G_SOURCE_REMOVE;
