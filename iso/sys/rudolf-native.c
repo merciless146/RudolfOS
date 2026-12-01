@@ -5757,7 +5757,7 @@ static int native_open_page(const char *q)
 	   escaped into the address, at most 150 bytes, no control characters */
 	{ int st = !strncmp(q, "stor ", 5), go = !strncmp(q, "storgo ", 7);
 	  if (st || go) { char w[16] = ""; const char *a = q + (go ? 7 : 5); size_t n = strcspn(a, " "); if (n == 0 || n >= sizeof w) return 1; memcpy(w, a, n); a += n; if (*a == ' ') a++;
-		static const char *const OPS[] = { "measure", "emptytrash", "trauto", "dldel", "clipclear", "avscan", "avquar", "qrestore", NULL }, *const WS[] = { "home", "dl", "dups", "trash", "backup", "restore", "applinux", "steam", "emu", "dlopen", "stkbak", "keep", "vsetup", "vrecover", "vmove", "restart", "sbprepare", "bootfiles", "devmon", "devmoff", "devmreturn", "devllog", "pkgkey", "dodinstall", "report", "bzall", "selftest", "starts", "hlwhy", "fidoadd", "fidorm", "fidoreq", "fpadd", "fprm", "fpother", NULL };   /* (the last six: 1.6.3 Part 3, PR 8, User Settings) */
+		static const char *const OPS[] = { "measure", "emptytrash", "trauto", "dldel", "clipclear", "avscan", "avquar", "qrestore", NULL }, *const WS[] = { "home", "dl", "dups", "trash", "backup", "restore", "applinux", "steam", "emu", "dlopen", "stkbak", "keep", "vsetup", "vrecover", "vmove", "restart", "sbprepare", "bootfiles", "devmon", "devmoff", "devmreturn", "devllog", "pkgkey", "dodinstall", "report", "bzall", "selftest", "starts", "hlwhy", "fidoadd", "fidorm", "fidoreq", "fpadd", "fprm", "fpother", "otpsetup", "usrreset", "usraa", "usrapply", "dkmake", "dkuse", "dkshow", NULL };   /* (fidoadd to fpother: 1.6.3 Part 3, PR 8, User Settings; otpsetup to dkshow: User Settings' and Developer's, which no list had: 1.6.3, the Dell) */
 		int ok = 0; for (const char *const *o = go ? WS : OPS; *o; o++) if (!strcmp(*o, w)) ok = 1; if (!ok || strlen(a) > 150) return 1;
 		for (const char *p = a; *p; p++) if ((unsigned char)*p < ' ' || *p == 127) return 1;
 		char *e = g_uri_escape_string(a, NULL, FALSE), *ex = g_strdup_printf(go ? "&w=%s&p=%s" : "&op=%s&p=%s", w, e); app_open_ex(go ? "do-storgo" : "do-stor", NULL, ex, go ? 0 : 1); g_free(e); g_free(ex); return 1; } }
@@ -5787,6 +5787,10 @@ static int native_ask(Client *c, XClientMessageEvent *m)
 	if (!strncmp(q, "winop ", 6)) { char id[24] = "", op[12] = ""; if (sscanf(q + 6, "%23s %11s", id, op) == 2 && (!strcmp(op, "focus") || !strcmp(op, "end"))) win_op(id, op); return 1; }
 	if (!strcmp(q, "kbcap 1") || !strcmp(q, "kbcap 0")) { native_kbcap(c, q[6] == '1'); return 1; }
 	if (!strncmp(q, "sfx ", 4)) { native_sfx(q + 4); return 1; }   /* (Settings' Volume Controls: a sound tried) */   /* (Settings' Press keys…: every key its own for a moment) */
+	/* (1.6.3, the native Settings' buttons on the Dell: Storage and backup, Security, Privacy, System health, User Settings and
+	   Developer ask "stor OP ARG" and "storgo W ARG" as such, never after "open ": only "open ..." was read, so every one of those
+	   buttons did nothing. native_open_page checks OP and W against its lists, as it does after "open ") */
+	if (!strncmp(q, "stor ", 5) || !strncmp(q, "storgo ", 7)) { native_open_page(q); return 1; }
 	if (!strncmp(q, "open ", 5) && native_open_page(q + 5)) return 1;
 	if (!strncmp(q, "open ", 5)) { const char *k = q + 5; if (key_ok(k) && (app_find(k) || !strcmp(k, "do-hwcheck") || !strcmp(k, "do-wineold") || !strcmp(k, "do-debpasswd") || !strcmp(k, "do-blzknows") || !strcmp(k, "do-blzdev"))) app_open(k, NULL); return 1; }   /* (do-hwcheck: the page's hardware check, Task Manager's Hardware; Settings › Apps' do-wineold,
 	   do-debpasswd, do-blzknows and do-blzdev: the page's own dialog or window for it, in a page of one action) */

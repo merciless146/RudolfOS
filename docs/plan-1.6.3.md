@@ -850,6 +850,39 @@ a USB reader): a touchscreen or touchpad senses at a few millimetres, far too co
   left in (911 KB without them) because a crash trace or a debugger reads them.
 - **Its check:** native-apps-check.yml's settings job — the size notice, then `settings_t.sh`'s pages against the web ones.
 
+#### Status (2026-12-01, scheduled task): Native Settings' buttons that did nothing (the owner at the Dell, 2026-11-30)
+The audit (every request and every shell ask of `iso/sys/apps/settings*.c`, against rudolfd's `WINAPI_APPS`, rudolf-native's
+`native_ask`/`native_open_page` lists and the page of one action, `oneapp59.js` A.storgo):
+
+| Page | Buttons | What they ask | Answered before? | Page (Chromium) | Native before | Native now |
+|---|---|---|---|---|---|---|
+| Storage and backup | Open File Explorer, Find duplicates, Back up everything, Restore, Manage (Linux apps, Steam, Emu), Open (a download), Back up here, Keep my files on this drive | `storgo W` (12) | no: native_ask read only `open ...` | works | nothing | the page's own |
+| Security | Encrypt my data, Unlock with the recovery key, Show progress, Restart now, Prepare Secure Boot, Get new boot files, Developer mode on/off/return, the link's Log, Install the DoD's certificates | `storgo W` (11) | no (as above) | works | nothing | works |
+| Security, Privacy, Storage | Scan now, Quarantine all, Restore (a quarantined file), Clear clipboard history, Empty the Trash, Trash's rule | `stor OP` | no (as above) | works | nothing | works |
+| System health | Report a problem, What's wrong, Run the self-test, **Last starts**, Why? | `storgo W` (5) | no (as above) | works | nothing | works |
+| User Settings | Security keys (add, remove, require), fingerprints (add, remove, another's) | `storgo W` (6) | no (as above); and the page of one action could not save the account (saveUser: "only Settings writes the accounts") | works | nothing | works |
+| User Settings | Authenticator app Set up, Reset password, Administrators can open my files, **Apply** (password, name, new account, roles, removal) | `storgo W` (4) | no: in no list, no page action | works | nothing | works (Apply: finished in the page's own User Settings, which opens) |
+| Developer | Make, Use, Show the private key (publisher key); Trust a package key | `storgo W` (4) | no | works | nothing | works (administrators) |
+| Security, Privacy, Storage, Health, Apps, Users | every request through the page's own helper (40 names: sc/status, vault/move, camera, keyring/*, power/*, game/*, memory/settings, storage*, mkstick, debian/*, ai/*, devlink/*, desktop/keys, fp/status...) | rudolfd | not in WINAPI_APPS (winapi.py read only `"/api/..."`): answered only because the confinement is off by default; refused with it on | works | works (confinement off) | listed |
+| Update and recovery | Install from; Replace the boot files' messages; a boot image's refusal | install/images, job | yes | works (the refusal only in the log) | missing / none / log only | works; said at once (both) |
+| Network | every button (Wi-Fi, Manual address, Proxy, Metered, Hotspot, VPN, modems) | 30 requests, all `"/api/..."` written out | yes, every one | works | **owner: "almost all" fail** | not found from the code |
+
+- **Fixed (PR, branch `native-settings-buttons`):** rudolf-native reads `stor`/`storgo` asks as the apps send them (OP and W still checked
+  against its lists); User Settings' and Developer's seven actions added to the shell's list and to the page's (otpSetup, acResetDlg,
+  acSetAllowed with the page's own administrator prompt, dkMakeUI/dkImportUI/dkShowPrivate for administrators, the page's User Settings
+  for Apply); the page of one action for an account's change may save it; winapi.py reads the helpers (40 requests added to
+  WINAPI_APPS, each read from a button's or a section's code, nothing else); Update and recovery's Install from, job messages, boot-image
+  refusal and failure reason. Tests: `qt/host/nativeasks163_t.sh` (fails on main: 5 of 16), `qt/shell2/storgo163_t.js` (fails on
+  main: 6 of 10); `qt/native/settings_t.sh` upd and net (checklists and the light pictures) 38/38 locally.
+- **Not found from the code: the Network page.** Every request its buttons send is in rudolfd's list and answered the same as the
+  page's; the stand-in's checklist passes. What differs on a real computer: the native page asks rudolfd in the window's own thread
+  (each build of the page runs a Wi-Fi scan, 2 to 15 s; each redraw asks net/metered, mobile/status, net/hotspot, vpn), so a slow
+  answer freezes the window and clicks seem lost. Needs the owner's reading (System health's lines, which buttons) on the Dell.
+- **Left:** the header's "1.6.3 (2026-11-29)" is core25.js's RVERDATE, the same in both engines (a beta shows the version's
+  planned date): showing the build number is the owner's choice. Install from on Native sends no `sha` for an image still in parts
+  (the page reads it from the .sha256 in Downloads; Make a stick's native copy has the same limit). Apply's changes are typed twice on
+  Native until a way to hand them to the page is designed (no password through the shell).
+
 ### Part 4. Oracle's Chromium, its memory (moved from 1.6.2 Part 38, item 5)
 On Native, Oracle runs in Rudolf's own Chromium; each tab keeps its own process and memory, also when it has not been
 looked at for an hour (estimated, before measuring: ~100-150 MB with one tab, ~450-700 MB with six). Measured with one,

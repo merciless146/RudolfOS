@@ -8,8 +8,10 @@
 #   - the native shell (iso/sys/rudolf-native.c, the program itself, not its pages): every "/api/..." in its source, a
 #     printf-style %s or %d where it goes on making it a prefix;
 #   - (1.6.2, docs/plan-1.6.2.md Part 39) the native apps (iso/sys/apps/NAME.c, /usr/bin/rudolf-NAME, each with librudolf-ui,
-#     iso/sys/ui): every "/api/..." in their sources and the library's, read the same way; the programs' names listed too
-#     (WINAPI_APPS_EXE), so rudolfd knows one by its program as it knows the native shell.
+#     iso/sys/ui): every "/api/..." in their sources and the library's, read the same way; (1.6.3) and every request made through
+#     a helper of the app's own that puts "/api/" in front of its path (app_helper_paths: get("sc/status"), "camera?on=%d"),
+#     which the list had missed (the native Settings' Security, Privacy, Storage, System health, Apps and User Settings pages);
+#     the programs' names listed too (WINAPI_APPS_EXE), so rudolfd knows one by its program as it knows the native shell.
 # rudolfd (rudolfd-confine.inc) finds out which it is from the process that holds the connection (the peer check of
 # 1.5.9 already finds it: rudolfd-peer.inc), never from anything the request says, and refuses (or, in "log" mode,
 # only notes) a request that its window never makes.
@@ -70,14 +72,58 @@ def shell_paths():
         if p: found.setdefault(p, 'iso/sys/rudolf-native.c')
     return found
 
+def api_names():
+    """rudolfd's own request names (confinepure.py reads them from api()): exact ones, and the prefixes' stems"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import confinepure
+    names = {n for n, _ in confinepure.classify()[0]}
+    return {n for n in names if not n.endswith('*')}, [n[:-1] for n in names if n.endswith('*')]
+
+def app_helper_paths(s, exact, pre):
+    """(1.6.3, the native Settings' buttons on the Dell) the requests a native app makes through a helper of its own that puts
+    "/api/" in front of its path (settings_sec.c's get("sc/status"), post_body("vault/move"), settings_apps.c's api(...)): the
+    helper's literal first argument, and a path it is given that was made with snprintf or g_strdup_printf ("camera?on=%d"),
+    when the made path is one of rudolfd's own requests. Each up to its query, never a prefix: only what the app asks."""
+    out = []
+    helpers = set()
+    for m in re.finditer(r'"/api/%s"', s):
+        h = [x for x in re.finditer(r'\b(\w+)\s*\(\s*const char \*path\b', s[:m.start()])]
+        if h: helpers.add(h[-1].group(1))
+    if not helpers: return out
+    lit = r'"((?:\\.|[^"\\])*)"'
+    for name in helpers:
+        for m in re.finditer(r'(?<![\w.>])' + name + r'\s*\(', s):
+            # the first argument, up to its comma or the call's end (a ternary's two literals both counted)
+            i, depth = m.end(), 0
+            while i < len(s):
+                c = s[i]
+                if c == '"':
+                    j = i + 1
+                    while j < len(s) and s[j] != '"': j += 2 if s[j] == '\\' else 1
+                    i = j + 1; continue
+                if c == '(': depth += 1
+                elif c == ')':
+                    if depth == 0: break
+                    depth -= 1
+                elif c == ',' and depth == 0: break
+                i += 1
+            for a in re.finditer(lit, s[m.end():i]):
+                p = re.split(r'[?%]', a.group(1))[0].strip()
+                if p and not p.startswith('/') and re.fullmatch(r'[a-z][a-z0-9_/.-]*', p): out.append(p)
+    for m in re.finditer(r'(?:snprintf\(\s*\w+\s*,\s*sizeof\s*\(?\w+\)?\s*,|g_strdup_printf\()\s*' + lit, s):
+        p = re.split(r'[?%]', m.group(1))[0].strip()
+        if p and (p in exact or any(p.startswith(x) for x in pre)): out.append(p)
+    return out
+
 def apps_paths():
     found = {}; files = sorted(glob.glob(os.path.join(TOP, 'iso', 'sys', 'ui', '*.c')) + glob.glob(os.path.join(TOP, 'iso', 'sys', 'apps', '*.c')))
+    exact, pre = api_names()
     for f in files:
         if f.endswith('ui-sample.c'): continue   # (the test's sample window: not shipped)
         s = open(f).read()
         for m in re.finditer(r'"/api/([^"]*)"', s):
             p = norm(m.group(1), False)
             if p: found.setdefault(p, os.path.relpath(f, TOP))
+        for p in app_helper_paths(s, exact, pre): found.setdefault(p, os.path.relpath(f, TOP) + ' (through its helper)')
     return found
 
 def apps_exe():
