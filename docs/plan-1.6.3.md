@@ -2747,6 +2747,10 @@ read as near-duplicates, and a developer makes a key on one page to paste it int
    turning beta versions off does. Today only the desktop reaches rudolfd (its token and the peer check) and the Developer
    Console runs code for administrators only, so no standard account is known to reach these requests; this closes the gap
    rather than a known hole. Claude's; `confinepure.py --update`, `winapi.py --update`, and host tests for both requests.
+   **Built first, on its own** (the owner, 2026-11-30 18:58 CST: "Do item 7 on its own first, then start part 15"):
+   `rudolfd.c` (Developer mode's handler now `api_sysdev`; `pkg/key` in `api_pkg`; both POST only), `devmode59.js` and
+   `pkg25.js` send the administrator's name and password from `elevate({cred:true})`; `admincheck163_t.sh` 14/14
+   (fixtures/admincheckapi.c), `devmode59_t.js` 18/18, `devlink59_t.sh` 38/38; `.github/workflows/admincheck-check.yml`.
 8. **Checks**: the page tests of each section, run against the Developer tab (devkey59, devmode59, devlink40, tools56,
    blzdev60, pkg25's keys), a new one for the tab itself (its order, every account sees it, an administrator can use it and a standard account's controls are all disabled, rudolfd refusing too (item 7), the "Use my own publisher key"
    button, the old places' links), Native Settings' tests and the screenshots comparing Native with Chromium, and Settings search.
