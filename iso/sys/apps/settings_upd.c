@@ -404,36 +404,48 @@ static gboolean disk_draw(GtkWidget *w, cairo_t *cr, gpointer d) { Disk *k = d; 
 	cairo_save(cr); cairo_scale(cr, s_z(), s_z()); s_col(cr, "acr", 1); cairo_rectangle(cr, 0, H - 1, W, 1); cairo_fill(cr); cairo_restore(cr); return TRUE; }   /* (.acr: its line under the row) */
 /* (the row's line under it: .acr's border-bottom, drawn by the page's own block under the row) */
 static GtkWidget *JLI; static GString *ILOG;
+static char ISRC[220];   /* (Install from: "" the Rudolf OS on this drive, or an image's path in Downloads) */
+static int isrc_boot(void) { RuiJ *l = rui_jprop(IMAGES, "images"); for (int i = 0; *ISRC && i < rui_jlen(l); i++) { RuiJ *x = rui_jat(l, i); if (!strcmp(set_jstr(x, "path", ""), ISRC)) return rui_jbool(x, "boot"); } return 0; }
+static void on_isrc(const char *v, void *d) { (void)d; snprintf(ISRC, sizeof ISRC, "%s", v ? v : ""); set_note("isrc %s", ISRC); }
+/* (1.6.3, the Dell: settings25.js instLast) why it failed: the job's last line, else where to read it; a boot image's refusal at once */
+static char *inst_last(const char *log) { char *l = g_strstrip(g_strdup(log ? log : "")), *n = strrchr(l, '\n'); char *r = g_strdup(g_strstrip(n ? n + 1 : l)); g_free(l); if (!*r || strlen(r) >= 400) { g_free(r); r = g_strdup("See the log in Settings."); } return r; }
+#define INST_BOOTIMG "That is a boot image (boot files only, no system). To install Rudolf OS choose a whole disc image; a boot image is for Replace the boot files only."
+static Disk *IDISK; static int BOOTONLY;
 static gboolean inst_tick(gpointer d)
 {
-	Disk *k = d; RuiJ *j = rui_get("/api/job"); if (!j) return G_SOURCE_CONTINUE; if (!ILOG) ILOG = g_string_new(NULL); g_string_assign(ILOG, set_jstr(j, "log", "")); if (JLI) p_text_set(JLI, ILOG->str);
+	const char *kn = d;   /* (the disk's name, its own copy: the page and its rows may be drawn again meanwhile) */ RuiJ *j = rui_get("/api/job"); if (!j) return G_SOURCE_CONTINUE; if (!ILOG) ILOG = g_string_new(NULL); g_string_assign(ILOG, set_jstr(j, "log", "")); if (JLI) p_text_set(JLI, ILOG->str);
 	int run = rui_jbool(j, "running"), st = (int)rui_jnum(j, "status", -1); rui_jfree(j); if (run || st < 0) return G_SOURCE_CONTINUE;
 	/* 1.6.3 (the Dell): installed, but with older start-up files than its system (install.sh STARTUP-WARNING): a warning */
 	const char *sw = ILOG ? strstr(ILOG->str, "STARTUP-WARNING: ") : NULL;
 	if (st == 0 && sw && (sw == ILOG->str || sw[-1] == '\n')) { char *m = g_strndup(sw + 17, strcspn(sw + 17, "\n"));
 		set_notify("Rudolf OS is installed, with a warning", "Its start-up files are older than its system: see Update and recovery.", 1);
 		const char *B[1] = { "Close" }; dlg("Installed, but not ready to start everywhere", m, B, 1, NULL, NULL); g_free(m); return G_SOURCE_REMOVE; }
-	set_notify(st == 0 ? "Rudolf OS is installed" : "Installation failed", st == 0 ? "Remove the disc or USB drive, then restart." : "See the log in Settings.", st != 0);
-	if (st == 0) { char *t = g_strdup_printf("Remove the disc or USB drive, then restart the computer to start Rudolf OS from %s.", k->name); const char *B[2] = { "Later", "Restart now" }; dlg("Rudolf OS is installed", t, B, 2, reboot_do, NULL); g_free(t); }
+	if (BOOTONLY) {   /* (settings25.js's Replace the boot files only: bfJob, then its own words) */
+		char *t = st == 0 ? g_strdup_printf("%s keeps its files. Start it without the stick.", kn) : g_strdup("See the messages in Update and recovery.");
+		set_notify(st == 0 ? "New boot files written" : "The boot files were not replaced", t, st != 0); g_free(t); return G_SOURCE_REMOVE; }
+	{ char *why = inst_last(ILOG ? ILOG->str : ""); set_notify(st == 0 ? "Rudolf OS is installed" : "Installation failed", st == 0 ? "Remove the disc or USB drive, then restart." : why, st != 0); g_free(why); }
+	if (st == 0) { char *t = g_strdup_printf("Remove the disc or USB drive, then restart the computer to start Rudolf OS from %s.", kn); const char *B[2] = { "Later", "Restart now" }; dlg("Rudolf OS is installed", t, B, 2, reboot_do, NULL); g_free(t); }
 	return G_SOURCE_REMOVE;
 }
-static Disk *IDISK; static int BOOTONLY;
 static void inst_go(int i, void *d)
 {
-	(void)d; Disk *k = IDISK; if (i != 1 || !k) return; char p[300]; snprintf(p, sizeof p, "/api/install?disk=%s&confirm=%s%s", k->name, k->name, BOOTONLY ? "&bootonly=1" : ""); char m[300]; int c = post(p, NULL, m, sizeof m);
+	(void)d; Disk *k = IDISK; if (i != 1 || !k) return; char *ie = g_uri_escape_string(ISRC, NULL, FALSE), p[600]; snprintf(p, sizeof p, "/api/install?disk=%s&confirm=%s%s%s%s", k->name, k->name, BOOTONLY ? "&bootonly=1" : "", *ISRC ? "&image=" : "", *ISRC ? ie : ""); g_free(ie);
+	char m[300]; int c = post(p, NULL, m, sizeof m);
 	if (c != 200) { set_notify(BOOTONLY ? "The boot files were not replaced" : "Installation failed", m, 1); return; }
-	if (!ILOG) ILOG = g_string_new(NULL); g_string_assign(ILOG, " "); p_relayout(); g_timeout_add(1000, inst_tick, k);
+	/* (1.6.3, the Dell: the job's messages under the disks at once, as the page's .jl: the page is drawn again so they have their place,
+	   kept where it was scrolled; Replace the boot files showed none) */
+	if (!ILOG) ILOG = g_string_new(NULL); g_string_assign(ILOG, " "); char *kn = g_strdup(k->name); IDISK = NULL; set_show_keep("upd"); g_timeout_add_full(G_PRIORITY_DEFAULT, 1000, inst_tick, kn, g_free);
 }
 static void inst_confirm(int ok, void *d)
 {
 	(void)d; Disk *k = IDISK; if (ok != 1 || !k) return; char *bb = fmtb(k->bytes); const char *B[2] = { "Cancel", BOOTONLY ? "Replace the boot files" : "Erase and install" };
-	if (BOOTONLY) { char *t = g_strdup_printf("The area in front of %s's files is written with this Rudolf OS. Its files, settings and installed system are kept. Do not unplug it or switch the computer off while it is written.", k->name), *tt = g_strdup_printf("Replace the boot files on %s?", k->name); dlg(tt, t, B, 2, inst_go, NULL); g_free(t); g_free(tt); }
+	if (BOOTONLY) { const char *ib = *ISRC ? strrchr(ISRC, '/') : NULL; char *t = g_strdup_printf("The area in front of %s's files is written with %s. Its files, settings and installed system are kept. Do not unplug it or switch the computer off while it is written.", k->name, ib ? ib + 1 : "this Rudolf OS"), *tt = g_strdup_printf("Replace the boot files on %s?", k->name); dlg(tt, t, B, 2, inst_go, NULL); g_free(t); g_free(tt); }
 	else { char *t = g_strdup_printf("All partitions and files on %s (%s) will be destroyed and replaced by Rudolf OS.", k->name, bb), *tt = g_strdup_printf("Erase %s?", k->name); dlg(tt, t, B, 2, inst_go, NULL); g_free(t); g_free(tt); }
 	g_free(bb);
 }
 /* bring62.js's bringStep: before the disk is erased, an offer to keep the old computer's files (Part 39, PR 2b) */
 static void inst_elev(int ok, void *d) { if (ok != 1 || !IDISK) return; if (BOOTONLY) inst_confirm(1, d); else bring_step(IDISK->name, inst_confirm, d); }
-static void on_install(GtkButton *b, gpointer d) { (void)b; Disk *k = d; IDISK = k; BOOTONLY = 0; char *bb = fmtb(k->bytes), *r = g_strdup_printf("Install Rudolf OS on %s (%s, %s). EVERYTHING on this disk will be erased.", k->name, k->model, bb); rui_elevate(SW, r, inst_elev, NULL); set_note("ask install %s", k->name); g_free(r); g_free(bb); }
+static void on_install(GtkButton *b, gpointer d) { (void)b; Disk *k = d; if (isrc_boot()) { set_notify("Install here", INST_BOOTIMG, 1); return; } IDISK = k; BOOTONLY = 0; char *bb = fmtb(k->bytes), *r = g_strdup_printf("Install Rudolf OS on %s (%s, %s). EVERYTHING on this disk will be erased.", k->name, k->model, bb); rui_elevate(SW, r, inst_elev, NULL); set_note("ask install %s", k->name); g_free(r); g_free(bb); }
 static void on_bootonly(GtkButton *b, gpointer d) { (void)b; Disk *k = d; IDISK = k; BOOTONLY = 1; char *r = g_strdup_printf("Replace the boot files on %s (%s). Its files are kept.", k->name, k->model); rui_elevate(SW, r, inst_elev, NULL); set_note("ask bootonly %s", k->name); g_free(r); }
 static void fr_go(int i, void *d) { (void)d; if (i != 1) return; char m[300]; int c = post("/api/factory-reset", NULL, m, sizeof m); set_notify(c == 200 ? "Factory reset scheduled" : "Factory reset failed", m, c != 200); }
 static void fr_elev(int ok, void *d) { (void)d; if (ok != 1) return; const char *B[2] = { "Cancel", "Erase at restart" }; dlg("Factory reset", "All accounts, files, settings and updates on this computer will be erased at the next start.", B, 2, fr_go, NULL); }
@@ -455,6 +467,15 @@ static void sec_install(void)
 	p_msg_m(INFO ? ui : "Loading…", 0, 10, 0); g_free(ui); g_free(bt);
 	p_h4("Install Rudolf OS on this computer");
 	p_msg_m("\x03" "Copies Rudolf OS to an internal disk and adds a RUDOLFDATA partition for your files. <b>Everything on the chosen disk is erased.</b>", 0, 10, 13);
+	{ /* (1.6.3, the Dell: settings25.js's Install from, shown when Downloads has a disc or boot image; the choice kept while the page is drawn again) */
+	  RuiJ *l = rui_jprop(IMAGES, "images"); int n = 0, has = 0; const char *v[24], *lb[24]; char *own[24];
+	  if (rui_jlen(l)) { v[n] = ""; lb[n] = "The Rudolf OS on this drive"; own[n++] = NULL;
+		for (int i = 0; i < rui_jlen(l) && n < 24; i++) { RuiJ *x = rui_jat(l, i); double pa = rui_jnum(x, "parts", 0); char *bb = fmtb(rui_jnum(x, "bytes", 0)), *nm = pa > 0 ? g_strdup_printf("%s (%.0f parts, not joined yet)", set_jstr(x, "name", ""), pa) : g_strdup(set_jstr(x, "name", ""));
+			v[n] = set_jstr(x, "path", ""); own[n] = g_strdup_printf("%s%s (Downloads, %s)", nm, rui_jbool(x, "boot") ? " — boot files only" : "", bb); lb[n] = own[n]; if (!strcmp(v[n], ISRC)) has = 1; n++; g_free(bb); g_free(nm); }
+		if (!has) ISRC[0] = 0;
+		Cell *c = p_r2("Install from"); GtkWidget *s = s_select(v, lb, n, ISRC, on_isrc, NULL); c_add(c, s, 0, 0, 0); p_label_named("isrc", s);
+		for (int i = 0; i < n; i++) g_free(own[i]); }
+	  else ISRC[0] = 0; }
 	RuiJ *dl = rui_jprop(DISKS, "disks"); int any = 0, first = 1; char sd[64]; inst_start_disk(sd, sizeof sd);
 	/* the computer's own disks first, then the removable ones (settings25.js's sort) */
 	for (int pass = 0; pass < 2; pass++)
@@ -557,7 +578,9 @@ void page_upd(void)
 {
 	ADM = set_admin();
 	if (!BUSY) { rui_jfree(ST); ST = rui_get("/api/sys/status"); if (!SX || !g_object_get_data(G_OBJECT(SW->win), "sx-keep")) { rui_jfree(SX); SX = rui_get("/api/sysext/status"); } }
-	rui_jfree(INFO); INFO = rui_get("/api/info"); rui_jfree(DISKS); DISKS = rui_get("/api/disks"); rui_jfree(BOOT); BOOT = rui_get("/api/bootmenu"); rui_jfree(IMAGES); IMAGES = NULL;
+	rui_jfree(INFO); INFO = rui_get("/api/info"); rui_jfree(DISKS); DISKS = rui_get("/api/disks"); rui_jfree(BOOT); BOOT = rui_get("/api/bootmenu"); rui_jfree(IMAGES);
+	{ /* (settings25.js's Install from: the disc and boot images in the account's Downloads, install/images?acct=ID) */
+	  char *e = g_uri_escape_string(ACCT, NULL, FALSE), p[200]; if (ACCT[0]) snprintf(p, sizeof p, "/api/install/images?acct=%s", e); else snprintf(p, sizeof p, "/api/install/images"); g_free(e); IMAGES = rui_get(p); }
 	p_h3("Update and recovery");
 	{ Ver *v = g_new0(Ver, 1); GtkWidget *a = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(a), "ver", v, g_free); gtk_widget_add_events(a, GDK_BUTTON_PRESS_MASK); g_signal_connect(a, "draw", G_CALLBACK(ver_draw), v); g_signal_connect(a, "button-press-event", G_CALLBACK(ver_click), v); p_put(a); p_custom(ver_lay, a, 13, 13); p_label_named("wnl", a); }
 	sec_updates(); sec_sysext(); sec_install(); sec_bring(); sec_startup(); sec_boot();

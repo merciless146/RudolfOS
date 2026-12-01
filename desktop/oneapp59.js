@@ -204,6 +204,16 @@ if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||
    fpadd:async()=>{const o=((typeof ACCTS!='undefined'&&ACCTS)||[]).find(a=>String(a.id)===String(p))||USER;if(o)await fpEnroll(o,()=>{})},
    fprm:async()=>{if(USER)await fpRemove(USER,p||null)},
    fpother:async()=>{const o=((typeof ACCTS!='undefined'&&ACCTS)||[]).find(a=>String(a.id)===String(p));if(o)fpOther(o)},
+   /* (1.6.3, the Dell: User Settings' and Developer's own, which no page of one action had) the authenticator app (otp60.js otpSetup),
+      another account's password reset (acct50.js acResetDlg; p its id), administrators allowed to open your own files (acSetAllowed:
+      the administrator's prompt is here, as the page's check box asks it), the publisher key (devkey59.js), and Apply's password and
+      account changes, made with the page's own cryptography in the page's own User Settings (the native form holds them only to check) */
+   otpsetup:async()=>{if(USER&&USER.r!='guest'&&typeof otpSetup=='function')await otpSetup(USER)},
+   usrreset:()=>{const o=((typeof ACCTS!='undefined'&&ACCTS)||[]).find(a=>String(a.id)===String(p));if(o&&o!==USER&&isAdmin()&&typeof acResetDlg=='function')acResetDlg(o,()=>{})},
+   usraa:async()=>{if(!USER||!isAdmin()||typeof acSetAllowed!='function')return;if(!await elevate('Let administrators open the files of '+USER.n))return;await acSetAllowed(USER,true);
+    logEvt('sys',`${USER.n} turned on administrator access to ${USER.n}'s files`);typeof hlNote=='function'&&hlNote('account','administrator access to an account\'s files turned on')},
+   /* (Developer: an administrator's, as dev63.js makes the page) */dkmake:()=>isAdmin()&&typeof dkMakeUI=='function'&&dkMakeUI(()=>{}),dkuse:()=>isAdmin()&&typeof dkImportUI=='function'&&dkImportUI(()=>{}),dkshow:()=>isAdmin()&&typeof dkShowPrivate=='function'&&dkShowPrivate(),
+   usrapply:()=>{if(typeof settings=='function')settings('usr')},
    hlwhy:async()=>{const h=await hlGet(500),e=h&&h.events[+p];if(!e)return;const k=HL_KIND[e.k]||['•',e.k];bzWhy((k[1]+': '+e.m).slice(0,300),{detail:k[1]+': '+e.m,when:e.t*1000})}};
   if(sec[w]){try{return sec[w]()}catch(e){console.warn('storgo '+w,e)}return}
   if(w=='stkbak'&&p)return (async()=>{let part=null;try{const d=(await rd('disks')).disks||[],i=await rd('info');stkBackupParts(d,i).forEach(x=>{if(x.part.name==p)part=x.part})}catch(e){}
@@ -354,7 +364,11 @@ html.oamwait .rmodal,html.oamwait .natdlg,html.oamwait #oamodalbg{opacity:0!impo
  /* the windows of the last session stay closed; the notifications' list is still read (the count) */
  window.__sessionRestore=()=>{try{NC=ld(NCK(),[]);ncUnread=0;ncBadge()}catch(e){}};
  /* only Settings writes the accounts */
- if(ONEAPP.k!='settings'){const _su=saveUser;saveUser=function(){if(OA.opened)return;return _su.apply(this,arguments)}}
+ /* (1.6.3, the Dell: and the page of one action that does an account's change for the native Settings, "storgo W" of User Settings:
+    the authenticator app, a security key, a finger, a password reset, administrators' access, Apply's changes; it reads the accounts
+    as it opens and writes them once, for the native Settings, which draws them again when it closes) */
+ const OA_ACCTW=ONEAPP.k=='do-storgo'&&['otpsetup','usrreset','usraa','usrapply','fidoadd','fidorm','fidoreq','fpadd','fprm','fpother'].includes(ONEAPP.q.get('w')||'');
+ if(ONEAPP.k!='settings'){const _su=saveUser;saveUser=function(){if(OA.opened&&!OA_ACCTW)return;return _su.apply(this,arguments)}}
  /* the first window made for the app is its main window: it fills the page and gives the page its title */
  {const _w=win;win=function(...a){const W=_w.apply(this,a);if(OA.want&&!OA.main&&W&&W.el){W.__oaReq=[a[2],a[3]];oaMain(W)}return W}}
  /* another app: a window of its own when the native shell is there */

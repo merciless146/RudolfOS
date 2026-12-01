@@ -151,7 +151,9 @@ static void foot(int what)
 		int dup = *nn && !g_ascii_strcasecmp(nn, cn); for (int i = 0; i < NACC; i++) if (!g_ascii_strcasecmp(an(i), cn)) dup = 1; if (dup) { say("Another account already uses that name.", 0); redraw(); return; } }
 	int adm = 0; for (int i = 0; i < NACC; i++) if (!PDEL[i] && !strcmp(PR[i] ? PR[i] : set_jstr(ac_at(i), "r", "user"), "admin")) adm = 1; if (wc && !strcmp(s_select_get(CR), "admin")) adm = 1;
 	if (!adm) { say("At least one administrator account must remain.", 0); redraw(); return; }
-	ask("storgo usrapply"); clear_all(); redraw();
+	/* (1.6.3, the Dell: the change itself is made in the page's own User Settings, which opens in a window of its own: the page's
+	   cryptography and stores make a password, an account or a removal; this form's words are checked here and never sent) */
+	ask("storgo usrapply"); clear_all(); say("Finish in the User Settings window that opened: enter the change there and choose Apply.", 1); redraw();
 }
 static void account_secs(int adm)
 {
@@ -360,13 +362,16 @@ static int AAI, AAON;
 static void aa_go(int ok, void *d)
 {
 	(void)d; if (!ok) { redraw(); return; } int i = AAI, on = AAON;
-	if (on && i == MEI) { ask("storgo usraa"); redraw(); return; }   /* (its own copies for the administrators: made by the page, which holds the file key) */
 	acct_set(i, "aa", on ? "true" : "false"); if (!on) acct_set(i, "ak", NULL);
 	char *l = g_strdup_printf("%s turned %s administrator access to %s's files", ME, on ? "on" : "off", an(i)); set_log_evt("sys", l); g_free(l); redraw();
 }
 static void on_aa(int on, void *d)
 {
-	AAI = GPOINTER_TO_INT(d); AAON = on; char *r = g_strdup_printf("%s%s", on ? "Let administrators open the files of " : "Stop administrators from opening the files of ", an(AAI)); set_note("elevate %s", r); rui_elevate(SW, r, aa_go, NULL); g_free(r);
+	AAI = GPOINTER_TO_INT(d); AAON = on;
+	/* (your own files opened to the administrators: their copies of your file key are made by the page, which holds it, and the
+	   page's own prompt asks for the administrator there, once, as the page's check box does: 1.6.3, the Dell) */
+	if (on && AAI == MEI) { set_note("elevate (the page's) usraa"); ask("storgo usraa"); redraw(); return; }
+	char *r = g_strdup_printf("%s%s", on ? "Let administrators open the files of " : "Stop administrators from opening the files of ", an(AAI)); set_note("elevate %s", r); rui_elevate(SW, r, aa_go, NULL); g_free(r);
 }
 static void on_rp(GtkButton *b, gpointer d) { (void)b; char a[120]; snprintf(a, sizeof a, "storgo usrreset %s", set_jstr(ac_at(GPOINTER_TO_INT(d)), "id", "")); ask(a); }   /* (acResetDlg: the page's, with its keys) */
 static void files_sec(int adm)

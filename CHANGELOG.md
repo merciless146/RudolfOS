@@ -8,6 +8,17 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **many of Native Settings' buttons did nothing** (the Dell). Every button that opens one of the page's own dialogs or
+  windows (Storage and backup's Open File Explorer, Back up, Restore; Security's encryption, Secure Boot, Developer mode and
+  development link buttons; Privacy's Clear clipboard history; System health's Report a problem, What's wrong, Run the self-test,
+  Last starts and Why?; User Settings' security keys, fingerprints, authenticator app, password reset, administrators' access and
+  Apply; Developer's publisher key) was never handed to the page: the native desktop read only "open" requests from its apps.
+  User Settings' seven had no page action at all, and an account's change made there could not be saved. Apply's password and
+  account changes are finished in the page's own User Settings, which opens for it. Six pages' requests through their own
+  helpers were missing from rudolfd's list of what the native apps may ask (it would have refused them with the confinement on).
+  Update and recovery on Native: Install from (a downloaded disc or boot image), the job's messages while Replace the boot files
+  runs, and its own words when it ends. Install here with a boot image chosen says at once that a boot image only replaces boot
+  files, and a failed installation says why (Chromium and Native).
 - Fixed: **a drive installed from an older stick could hang at every start** (the Dell, plan Part 17). Install here now
   gives the drive the start-up files of the system it copies, fetched and their signatures checked, instead of the stick's
   older ones; checks the power before anything is erased; and, when the start-up cannot be replaced, says so plainly
