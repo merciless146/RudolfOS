@@ -120,7 +120,9 @@ for n in sorted(os.listdir(d)):
     b = open(f'{d}/{n}', 'rb').read()[4:]; k = n.split('-')[0]
     if k == 'BootOrder': out.append(k + '=' + ','.join('%04X' % x for x in struct.unpack('<%dH' % (len(b) // 2), b)))
     elif k.startswith('Boot') and k != 'BootCurrent':
-        t = b[6:].decode('utf-16-le').split('\0')[0]; i = 6 + 2 * (len(t) + 1); pl = struct.unpack('<H', b[4:6])[0]; p = b[i:i + pl]
+        j = 6
+        while j + 1 < len(b) and (b[j] or b[j + 1]): j += 2
+        t = b[6:j].decode('utf-16-le'); i = j + 2; pl = struct.unpack('<H', b[4:6])[0]; p = b[i:i + pl]
         out.append(f'{k} "{t}" {p.hex()}')
 print('\n'.join(out))
 X
