@@ -2681,6 +2681,20 @@ playing sound or holding typed text stays awake). The memory guard (`rudolf-memg
   going down after about 30 s, notifications waiting (a low battery still shown), the game smoother; back on the desktop it
   answers within a second or two, and nothing is lost. An ordinary app in front, not full screen: nothing changes. On Native:
   no "opens above the desktop" notice.
+- **CI's Native sign-in failing since #837 (2026-12-01, Claude, scheduled):** not this part's, and not Native's sign-in. The
+  test accounts' password is `pw-ann ü` (deskls.js); Xvfb's US keymap has no `ü`, so `xdotool type` binds it to a spare key
+  for that one keypress and takes the key away at once. On a busy runner GTK reads the keypress after that and drops the `ü`:
+  7 characters typed, "The user name or password is incorrect", and the desktop never comes (`gamemode161_native_t`,
+  `trans163_t`; any Native test that types Ann's password could hit it). Reproduced here under load: 3 of 26 sign-ins lost the
+  `ü`, none of 16 with an ASCII password. Nothing merged between the last green and the first red changed the sign-in; the
+  same code passed again on later runs. Fixed in the tests: `fixtures/xkeys.py` gives `ü` a key of its own on the test
+  screen, as a keyboard that has it (held for the screen's life: Xvfb puts its keymap back whenever its last program leaves),
+  used by `same_t.sh` (every `SAME_SCRIPT` test), `gamemode161_native_t.sh` and `native59_t.sh`: 24 of 24 under the same
+  load. The other shell tests that start their own Xvfb and type the password (`nativekey161_t`, `nativefp163_t`,
+  `lean161_t`, `chunks161_t`, `rest161_t`, `native160_t`, `hwcnative160_t`, the `iso/qt/native/*_t.sh` Oracle and Office
+  ones, and more) want the same one line: follow-up work for Freebuff. The password keeps its `ü` (a non-ASCII password
+  through Native's sign-in stays tested). Separately, the Lite engine check (`webkit-check.yml`) has been red on main since #814 (Part 9's
+  `capture163_ci.sh`: `sound start` makes no PulseAudio socket in the chroot); its failure now prints PulseAudio's own log.
 
 ### Part 15. Developer: one tab in Settings, and the keys' sections made plain (the owner, 2026-11-30 18:32 CST; both editions)
 The owner: "Is it possible to simplify the menu navigation for the development tools, particularly the ones that cover key

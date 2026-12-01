@@ -27,5 +27,6 @@ python3 $HERE/same_rd.py $PORT $D > $T/rd.log 2>&1 & RDP=$!
 Xvfb $DSP -screen 0 ${SAME_W:-1920}x${SAME_H:-1080}x24 -nolisten tcp >/dev/null 2>&1 & XV=$!
 trap 'kill $RDP $XV 2>/dev/null; pkill -f "$T/" 2>/dev/null; rm -rf $T/d $T/rudolf-native $T/cc' EXIT
 i=0; while [ $i -lt 40 ] && ! DISPLAY=$DSP xdotool getmouselocation >/dev/null 2>&1; do timeout 0.25 tail -f /dev/null; i=$((i+1)); done
+python3 $HERE/../host/fixtures/xkeys.py --hold $DSP   # (1.6.3: the test password's "ü" a key of its own, as on a keyboard that has it: xdotool then never rebinds a key mid-typing; fixtures/xkeys.py)
 SAME_FAKETIME=$FT node $HERE/${SAME_SCRIPT:-same_t.js} $BIN $D $OUT $PORT $DSP $ONLY; r=$?
 echo "pictures: $OUT"; exit $r
