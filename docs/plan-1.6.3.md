@@ -2724,9 +2724,9 @@ read as near-duplicates, and a developer makes a key on one page to paste it int
    them"). For a standard account the tab is in Settings' list and search with everything in it shown as it stands (the
    publisher key's fingerprint, Developer mode on or off and whose key, the development link's state, the tools' switches),
    but every button, switch and field is disabled, with one line at the top: "Only an administrator can change these." The
-   page is not the only guard: rudolfd already refuses Developer mode, the development link and package keys to anyone but an
-   administrator, and the publisher key's buttons (made in the page, kept per account) are refused in the page for a standard
-   account, in Native as in Chromium. What follows for a standard account (to be said in the change's notes): it can no
+   page must not be the only guard (item 7): the development link is already refused by rudolfd without an administrator's
+   name and password; Developer mode and trusting a package key are not yet, and will be. The publisher key's buttons (made in
+   the page, kept per account) are refused in the page for a standard account, in Native as in Chromium. What follows for a standard account (to be said in the change's notes): it can no
    longer make, import or forget a publisher key, or show its private half, or switch the Developer Console into its Start
    menu. A key it already has is kept and shown (its public half and the backup file untouched), and an administrator's
    Developer mode can still trust it; the Developer Console stays in Task Manager and search, as since 1.5.6.
@@ -2738,8 +2738,17 @@ read as near-duplicates, and a developer makes a key on one page to paste it int
    `settings_dev.c` from the pieces of `settings_usr.c`, `settings_sec.c`, `settings_apps.c` and `settings_about.c`), Settings
    search rebuilt (`node iso/qt/shell2/setsearch59_t.js --write`), and links from the old places for a release so a person
    looking where it was is sent to the new tab.
-6. **Checks**: the page tests of each section, run against the Developer tab (devkey59, devmode59, devlink40, tools56,
-   blzdev60, pkg25's keys), a new one for the tab itself (its order, every account sees it, an administrator can use it and a standard account's controls are all disabled with rudolfd refusing too, the "Use my own publisher key"
+7. **rudolfd asks for the administrator itself** (found while writing item 3, 2026-11-30): `sys/developer?on=1` (Developer mode:
+   one more trusted key and update address, so a build of that developer's installs like an update) and `pkg/key` (trust a
+   package signing key) are refused today only by the page (its administrator prompt, `elevate`); rudolfd checks nothing
+   itself, unlike `updates/beta` and `devlink/on`, which take the administrator's name and password in the body and check them
+   (`desk_admin_check`, with its lockout). Both get the same: the page sends what its prompt already asks, and rudolfd refuses
+   without it (403; 429 after too many tries). Turning Developer mode off, and removing a key, stay without a password, as
+   turning beta versions off does. Today only the desktop reaches rudolfd (its token and the peer check) and the Developer
+   Console runs code for administrators only, so no standard account is known to reach these requests; this closes the gap
+   rather than a known hole. Claude's; `confinepure.py --update`, `winapi.py --update`, and host tests for both requests.
+8. **Checks**: the page tests of each section, run against the Developer tab (devkey59, devmode59, devlink40, tools56,
+   blzdev60, pkg25's keys), a new one for the tab itself (its order, every account sees it, an administrator can use it and a standard account's controls are all disabled, rudolfd refusing too (item 7), the "Use my own publisher key"
    button, the old places' links), Native Settings' tests and the screenshots comparing Native with Chromium, and Settings search.
 - **Who builds it** (AGENTS.md): the publisher key, Developer mode and the development link are keys, signing and the
   administrator's prompts: Claude. Moving the tools, Blitzen's and About's sections and Native's matching page may go to
