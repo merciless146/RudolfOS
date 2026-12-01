@@ -10,12 +10,19 @@ the tools it uses (`iso/qt/host/custombuild_t.sh`), so they stay correct.
 1. Fork `merciless146/RudolfOS` on GitHub.
 2. Turn on GitHub Pages for your fork (Settings › Pages › Deploy from a branch › `gh-pages`). Your update addresses
    are then `https://YOU.github.io/RudolfOS/beta` and `https://YOU.github.io/RudolfOS/stable`.
-3. Add the two secrets from section 2 (Settings › Secrets and variables › Actions › New repository secret).
+3. Make a GitHub environment named **release** (Settings › Environments › New environment) with **Deployment branches:
+   Selected branches: `main`**, and add the two secrets from section 2 to it (the environment's *Add environment
+   secret*), not as repository secrets. The release workflow's signing job runs in that environment (1.6.3), so only a
+   run from `main` can read the keys; a repository secret could be read by a workflow pushed to any branch.
 4. Run the workflow **Rudolf OS release** (Actions › Rudolf OS release › Run workflow). It builds a beta from your
    fork's `main` and publishes it to your `beta/` channel. With `promote` set to a beta's serial, it copies that beta
    to `stable/`. It also runs by itself every 6 hours (only when something changed).
 5. Promoting a release (`promote`) also publishes its install release: the disc image, the boot image, their
    checksums, README.TXT and INSTALL.TXT (`disc-X.Y.Z`).
+6. Every release also has a boot image (`boot.iso`, with `boot.iso.sha256`) beside it. Keep them: since 1.6.3, Install
+   here and Make a stick fetch the boot image of the system they copy when the stick's own start-up is older, check it,
+   and write it to the new drive. Without it, a drive installed from an older stick says "Installed, but not ready to
+   start everywhere" instead.
 
 Your build knows where it comes from: the workflow writes your repository into `/etc/rudolf/origin`
 (`iso/systools/origin.sh`, from GitHub's own `GITHUB_REPOSITORY`). From it, your computers take:
@@ -44,6 +51,10 @@ python3 iso/pkgtools/rpk-tool.py keygen "$KEYS"
 ```
 
 This writes `rpk-signing.key` (private) and `rpk-signing.pub` (public) into `$KEYS`.
+
+(Or make it in Rudolf OS: **Settings › Developer › Your publisher key** makes an Ed25519 key for your account, keeps its
+private half only in a backup file protected by a passphrase, and shows that private half, after the passphrase, to paste
+into the secret. Its public half is the 44 characters it shows.)
 - Replace the line in `iso/trusted-keys.txt` with the public key (the `.pub` file's line), so your builds trust your
   releases and not the official ones.
 - Put the **whole private key file** into the secret `RPK_SIGNING_KEY`. The workflow checks it matches
@@ -66,30 +77,43 @@ start your build once the key is enrolled:
 **Keeping them safe:**
 - Keep both private keys offline with a backup (a USB stick in a drawer, a password manager's file storage).
 - Never commit them. `keys/`, `*.pem` and `*.key` are in `.gitignore`; check before every commit with `git status`.
-- **If a key leaks:** make a new one and put its public half in the repository. Release once with **both** public
-  keys in `trusted-keys.txt` (so computers accept the release that brings the new key), then remove the old one.
+- **If a key leaks, or you replace it:** computers that have not updated trust only the keys they shipped with, and the
+  workflow signs only with the **first** key in `trusted-keys.txt` (`keycheck.py` refuses any other). So:
+  1. Add the new public key as the *second* line, keep signing with the old key, and release.
+  2. Promote that release to stable and let your computers update to it.
+  3. `python3 iso/systools/keyswitch.py --status` says whether your stable channel trusts the new key yet.
+     `python3 iso/systools/keyswitch.py --switch --yes --to NEWKEY` moves the new key first. It refuses while stable
+     does not trust the new key, so no computer is cut off.
+  4. In the same change, put the new private key into the **release** environment's `RPK_SIGNING_KEY`.
+  5. Remove the old key from the list after a release or two.
+
+  (The replacement of the official key in 1.6.3 follows these steps: docs/plan-1.6.3.md Part 0.)
 
 ## 3. Your own Library
 
 The Rudolf OS Library (`merciless146/rudolfos-library`) works the same way:
-- Fork it and make its key with `rpk-tool.py keygen`. The private key goes in the secret `RPK_LIBRARY_KEY`.
+- Fork it and make its key with `rpk-tool.py keygen`. The private key goes in the secret `RPK_LIBRARY_KEY`, in that
+  repository's own **release** environment (Deployment branches: `main`), as in section 1.
 - Packages are built and the index signed by its workflow:
 
 ```sh ci
 python3 iso/pkgtools/rpk-tool.py build --key "$KEYS/rpk-signing.key" "$PKG" "$OUT"
 ```
 
-- A computer uses another Library when an administrator adds it to `/persist/pkg/sources`, and its key in Developer
-  mode (section 4).
+- A computer uses another Library when an administrator adds it to `/persist/pkg/sources` and trusts its key in
+  **Settings › Developer › Trusted package keys** (*Trust this key…*). The administrator's name and password are sent with
+  the key, and rudolfd checks them itself.
 
 ## 4. Installing a custom build
 
 - **On your own computer, from your disc:** start your disc image. With Secure Boot on, enroll your certificate first
   (MokManager, see `docs/secure-boot.md`), or turn Secure Boot off.
-- **On an official Rudolf OS, by update:** Settings › Security › Developer mode › Turn on. Give your release
-  key's public half (the 44 characters in `rpk-signing.pub`) and your update address (`https://YOU.github.io/RudolfOS/beta`).
-  An administrator confirms with a typed sentence and their password. Rudolf OS then also installs releases signed by
-  your key:
+- **On an official Rudolf OS, by update:** **Settings › Developer › Developer mode › Turn on** (until 1.6.3 it was
+  under Settings › Security). Give your release key's public half (the 44 characters in `rpk-signing.pub`; *Use my own
+  publisher key* fills in your account's, if that is your release key) and your update address
+  (`https://YOU.github.io/RudolfOS/beta`). An administrator confirms with a typed sentence and their password, and
+  rudolfd checks the administrator itself. Every account sees Settings › Developer, but only an administrator can change
+  anything on it. Rudolf OS then also installs releases signed by your key:
 
 ```sh ci
 "$RU" developer on "$(cat "$KEYS/rpk-signing.pub")" https://YOU.github.io/RudolfOS/beta
@@ -98,7 +122,9 @@ python3 iso/pkgtools/rpk-tool.py build --key "$KEYS/rpk-signing.key" "$PKG" "$OU
 
 What changes:
 - Settings › About says **Custom build (signed by key …)** instead of Official Rudolf OS.
-- The official recovery system stays official: Recovery mode in the boot menu always starts the official Rudolf OS.
+- The official recovery system stays official: Recovery mode in the boot menu always starts the official Rudolf OS's
+  most recent stable release.
+- Settings › Security keeps one line saying whether Developer mode is on, with a link to Settings › Developer.
 
 ## 5. Going back
 
@@ -126,7 +152,7 @@ computer through a private repository of your own.
    - Not your fork: the fork is public.
    - Not the official one: `merciless146/rudolfos-devlink` belongs to the project.
 2. Make a **fine-grained token** for that repository alone, with Contents: Read and write and nothing else.
-3. On the test computer: Settings › Security › Development link. Tick *Allow the development link on this computer*,
+3. On the test computer: **Settings › Developer › Development link** (Settings › Security until 1.6.3). Tick *Allow the development link on this computer*,
    give the repository and the token, and Turn on. Leave **Ask first** on unless you are at another computer and the
    test computer is your own.
 4. From your computer, or the agent's:
@@ -140,7 +166,8 @@ computer through a private repository of your own.
 Keep the link's token apart from your release keys: neither ever goes into the fork, the devlink repository or a
 chat.
 
-**Blitzen as your agent** (Developer mode on): Settings › Apps › Blitzen › Developer takes your fork's name with a
+**Blitzen as your agent** (Developer mode on): **Settings › Developer › Blitzen › Developer** (Settings › Apps › Blitzen › Developer
+until 1.6.3) takes your fork's name with a
 fine-grained token for it (Contents, Pull requests and Actions: read and write), and your devlink's. Its tokens are
 kept in the account's keyring. Then Blitzen Developer (the chat's *Developer…*):
 - **Runs**: your workflows' runs, a failed job's log, and "Ask Blitzen why it failed";
