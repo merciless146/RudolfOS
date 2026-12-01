@@ -2674,6 +2674,65 @@ playing sound or holding typed text stays awake). The memory guard (`rudolf-memg
   answers within a second or two, and nothing is lost. An ordinary app in front, not full screen: nothing changes. On Native:
   no "opens above the desktop" notice.
 
+### Part 15. Developer: one tab in Settings, and the keys' sections made plain (the owner, 2026-11-30 18:32 CST; both editions)
+The owner: "Is it possible to simplify the menu navigation for the development tools, particularly the ones that cover key
+creation? Also, do the settings really need so many sections to generate keys if they all end up doing the same thing? If
+Developer tools can get their own tab in the settings to reduce the clutter, that would be ideal." Then, after Claude's answer
+and suggestions: "Write it into the 1.6.3 plan" (18:35 CST).
+
+**Where things are today** (Chromium, Lite and Native's Settings alike):
+
+| Where | What it is |
+|---|---|
+| User Settings › Developer: publisher key (`devkey59.js`, `settings_usr.c`) | the only place that **makes** a key: Ed25519, its private half only in a passphrase-protected backup file |
+| Security › Developer mode (`devmode59.js`, `settings_sec.c`) | **trusts** a developer's publisher key and their update address; the public key is pasted in by hand |
+| Security › Development link (`devlink40.js`, `settings_sec.c`) | the devlink's switch and log |
+| Apps › For developers (`tools56.js`, `settings_apps.c`) | the Developer Console in the Start menu |
+| Apps › Blitzen › Developer (`blzdev60.js`, `settings_apps.c`) | Blitzen's developer settings |
+| About › For developers (`settings25.js`, `settings_about.c`) | the desktop page from a file and its roll-back; the shutdowns' timings |
+| Packages › Trust another signing key (`pkg25.js`) | **trusts** a package publisher's key |
+
+And in User Settings › Sign-in options, a 1.4 leftover row "Security key" that now only says "Security keys are under Security
+keys below", beside Security keys (hardware keys), the Authenticator app and Fingerprints.
+
+So the sections do not all do the same thing: one makes a key, two trust someone else's, the rest are ways to sign in. But they
+read as near-duplicates, and a developer makes a key on one page to paste it into another.
+
+**Items:**
+1. **A Developer tab in Settings** (its own entry in Settings' list and in Settings search), in this order:
+   a. **Your publisher key**: made, used from a backup, its private half shown, forgotten: as now, moved from User Settings.
+   b. **Developer mode**: as now (administrators; the administrator's password and the typed confirmation every time), with one
+      addition, **"Use my own publisher key"**, which fills in this account's public key instead of a copy and paste.
+   c. **Trusted package keys**: the list Packages trusts, and its "Trust another signing key" (an administrator), moved beside
+      the other keys; Packages keeps a link here.
+   d. **Development link**: as now, moved from Security.
+   e. **Tools**: the Developer Console in the Start menu (from Apps), Blitzen's developer settings (from Apps), the desktop page
+      from a file and the shutdowns' timings (from About).
+   Security keeps one line, "This build: Official Rudolf OS / Custom build (signed by …)", with a link to the Developer tab.
+2. **Sign-in options without the duplicate**: the old "Security key" row merges into Security keys (an account that still has the
+   1.4 passkey sees it listed there, with Remove), so each way to sign in appears once.
+3. **Who sees the Developer tab** (the owner's choice, still to make; Claude's suggestion first): only when "Show developer
+   tools" is on, that switch moving to System Settings so it is easy to find / administrators only / everyone. Off, the tab is
+   gone from the list and from search; nothing it holds is turned off by hiding it (Developer mode and the development link
+   stay as they are, and Security's line still says when Developer mode is on).
+4. **Nothing about the keys themselves changes**: how they are made and kept (the backup's passphrase, PBKDF2 600 000 rounds,
+   AES-GCM), what rudolfd checks, the administrator prompts, Developer mode's warning and typed confirmation, and the development
+   link's rules (AGENTS.md: read-only unless the owner asks; never on a scheduled task). Moved screens only, plus the one
+   button in 1b.
+5. **Both editions, exactly alike**: the page's Settings (Chromium and Lite) and Native's (`settings.c`'s list, a new
+   `settings_dev.c` from the pieces of `settings_usr.c`, `settings_sec.c`, `settings_apps.c` and `settings_about.c`), Settings
+   search rebuilt (`node iso/qt/shell2/setsearch59_t.js --write`), and links from the old places for a release so a person
+   looking where it was is sent to the new tab.
+6. **Checks**: the page tests of each section, run against the Developer tab (devkey59, devmode59, devlink40, tools56,
+   blzdev60, pkg25's keys), a new one for the tab itself (its order, its visibility per item 3, the "Use my own publisher key"
+   button, the old places' links), Native Settings' tests and the screenshots comparing Native with Chromium, and Settings search.
+- **Who builds it** (AGENTS.md): the publisher key, Developer mode and the development link are keys, signing and the
+  administrator's prompts: Claude. Moving the tools, Blitzen's and About's sections and Native's matching page may go to
+  Freebuff, with Claude reviewing.
+- **For the owner (hardware), on the Dell:** Settings shows a Developer tab as chosen in item 3; making a publisher key, turning
+  Developer mode on with "Use my own publisher key" and off again, and the development link's switch all work from it; User
+  Settings lists one row per way to sign in; Native matches Chromium.
+
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
 "Before a beta", item 5). Each is still on its part's branch or waiting on the owner. None of them makes the beta wrong.
