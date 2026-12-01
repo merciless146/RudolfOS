@@ -2610,7 +2610,7 @@ among the best supported chips there are), so no choice may be one a computer ca
      `recefi60_t.sh` 12/12, `ownbuilds60_t.sh` 23/23, `roothelpers161_t.sh` 90/90 (`esprepair60_t.sh` 23/24 as on main).
    - **For the owner (hardware):** the Dell, installed again from the stick (online): it starts without the stick, and
      System health › Last starts says "starting slot ... in this kernel". If it does not: Recovery mode or the stick, then the
-     Last starts' lines. Not on the Vivobook (the control machine, the owner, 2026-11-30): an update's restart on a
+     Last starts' lines. Not on the Vivobook (the control machine, the owner, 2026-11-30; that rule was lifted on 2026-12-01): an update's restart on a
      computer whose handovers work is checked in QEMU (`iso/qt/sb`), and on the Dell.
 - **Checks:** `iso/qt/host/startsafe163_t.sh` 25/25 (cases 18-25: the profile, the Lite choice by memory and threads, a virtual machine, the person's engine kept without the new installation's mark, once only, nothing live, install.sh's mark, the checked list) (the session's own functions: the card given up, kept, caught after a cut-off
   start, ended by an answer; the rescue to Native or Lite, set up or not, with Native or Lite failed too; the loop's calls and
@@ -2898,7 +2898,7 @@ while Install here said "Rudolf OS is installed". The night's fix by hand: Repla
 **Checks:** `ownimg163_t.sh` 15/15, `startupwarn163_t.js` 4/4, `handover163_t.sh` 24/24, `setupguard163_t.sh`, `mkstick_t.sh`,
 `bootfiles_t.sh`, `stick163_t.js`, `install163_t.js`.
 
-**For the owner (hardware), on the Dell, never the Vivobook:**
+**For the owner (hardware), on the Dell (or, since 2026-12-01, the Vivobook):**
 1. From a stick made before this build whose system was updated since: Install here, online, says it writes the start-up
    files of the system it will run; the Dell then starts without the stick, with no handover (Settings › Update and recovery ›
    Last starts).
