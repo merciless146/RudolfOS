@@ -280,6 +280,92 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
   account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
   themselves -- they are signed, not secret.
 
+### Part 9. Rudolf OS's own partition: grown, shrunk, and encrypted beside another system (the owner, 2026-12-01 16:19 CST)
+"Is it possible to set it up so that the user can select the amount of disk space they want to partition and encrypt for
+Rudolf? If so, can this value be changed later?", then "Write them in with your recommendations from above", and "be sure
+to take account of Rudolf's existing disk encryption tools and if it simplifies things to just integrate them as one function
+without creating any potential security concerns, do so." The size is chosen when Rudolf OS is installed beside another system
+(1.6.3 Part 12, item 3). This part changes it later and adds the encryption. **Rudolf OS changes only its own partition:**
+never another system's, never Windows' recovery partition, and it never moves a partition's start.
+- **1. Grow, from Settings, while Rudolf OS runs.** Settings › Storage shows Rudolf OS's partition and any free space
+  **directly after it**. *Make Rudolf OS larger…* (an administrator) grows it into some or all of that space:
+  - the GPT entry's end in both copies, as `rudolf-gptadd` writes (the table checked against what was read, the backup
+    first);
+  - with encryption, the volume (`cryptsetup resize`);
+  - then the file system, online (`resize2fs`);
+  - each step checked.
+
+  An interruption leaves a partition larger than its file system, which the next start finishes. Free space anywhere else
+  on the drive (space freed later in Windows lands before Rudolf OS's partition) is shown with why it cannot be used:
+  moving a partition's start is not done.
+- **2. Shrink, later, from Recovery or the USB stick only.** ext4 cannot shrink while it is in use, so *Make Rudolf OS
+  smaller* is offered in Recovery's tools, never in the running system. A backup warning comes first. Then:
+  1. the file system is checked (`e2fsck -f`) and shrunk to the size asked: at least 16 GB, and at least what the files
+     need plus 2 GB, refused otherwise;
+  2. with encryption, the volume after it;
+  3. then the GPT entry's end.
+
+  The space freed lands after Rudolf OS's partition. As in 1.6.3 Part 12, Windows' Extend Volume reaches it only when
+  nothing lies between, which is rarely so. **Not this part's first step:** growing and encryption come first, and shrinking
+  follows once they have had a release.
+- **3. Encryption when installed beside another system** (Part 8's choice, extended). Part 8 is written for a whole-disk
+  install. Beside another system, *Encrypt Rudolf OS's partition* encrypts RUDOLFDATA only, with LUKS2 and the same
+  passphrase prompt and recovery key as Part 8. RUDOLFBOOT (the 256 MiB start-up partition) stays unencrypted, as it must:
+  the firmware reads it before anything is unlocked. It holds only signed files and the public certificate, never a key.
+  Each account's fscrypt folder stays inside, two layers. The other system's partitions are never read to do it.
+- **4. Rudolf OS's existing encryption tools, made one where it is safe** (the owner's 16:20 message). What exists:
+  - **fscrypt v2**, for each account's folder, Oracle's websites and 1.5.0's encrypted folder (`rudolfd-home.inc`, run as
+    root by `drives-home`), each key the account's own, from its password;
+  - **cryptsetup with dm-crypt**, today only for opening an old disk's BitLocker partition **read-only** (Bring your files,
+    `bringfiles.sh unlock`): the key on standard input, checked by cryptsetup before any mapping is made, the udev wait
+    avoided, a wrong password and a wrong recovery key told apart.
+
+  **Made one (it simplifies, and it is safer):** every operation on a volume goes through **one** root helper, a new mode
+  set of `drives-home` (`crypt-open`, `crypt-make`, `crypt-resize`, `crypt-passphrase`, `crypt-test-recovery`), built from
+  Bring your files' unlock code rather than a second copy. Its own rules, enforced in the helper and not in the page:
+  - a key only on standard input: never in arguments, the environment, a file or a log;
+  - **only RUDOLFDATA may be made, resized or have its passphrase changed**, matched by the GPT partition GUID recorded at
+    install, never by a name or a number;
+  - **any other volume (BitLocker, another LUKS, another system's) opens read-only and nothing else**, as Bring your files
+    does today, and its mapping and mount are removed when it is done;
+  - one audited code path, one host test suite, one entry in rudolfd's confinement lists.
+
+  Bring your files moves onto it with no change to what it does. The page gets one place, **Settings › Security ›
+  Encryption**, saying what is encrypted and with what: each account's folder (always, its own key); Rudolf OS's partition
+  (on or off, *Change the passphrase*, *Check the recovery key*); 1.5.0's encrypted folder. The passphrase prompt at start
+  and Bring your files' BitLocker dialog share one way of asking (a password or a recovery key, the same wording for
+  wrong ones).
+
+  **Kept apart, because joining them would weaken something:**
+  - **The partition's key and the accounts' keys stay separate.** Deriving the accounts' fscrypt keys from the partition's
+    passphrase, or opening the partition with an account's password, would let one secret open every account. It would also
+    lose "a locked account cannot be read, root included", the thing fscrypt gives that LUKS does not. The partition opens
+    before anyone signs in, for every account at once. Each account's folder opens only with its own password.
+  - **fscrypt does not replace LUKS2.** It cannot cover swap, the logs and caches before sign-in, or the names, sizes and
+    times of files (metadata): the reason Part 8 exists.
+  - **The boot-time unlock is its own small static program in the initramfs** (it runs before rudolfd and the base layer
+    exist). It shares the helper's rules and the prompt's wording, not its code.
+  - **The recovery key is never kept on the computer:** not in the security-key list (which is on the encrypted disk), not
+    in an account's folder.
+- **5. The tests:**
+  - **the table:** a host test of the entry's end moved in both copies and nothing else changed (every other byte,
+    checksummed);
+  - **grow:** online on a loop device, plain and LUKS2, with an interruption between the steps;
+  - **shrink:** offline, with files that fit and files that do not (refused, nothing changed);
+  - **the dry run:** its size choice and its refusals;
+  - **the helper's rules:** RUDOLFDATA by GUID only; read-only for every other volume; a key never in arguments or logs
+    (strace); Bring your files' suite unchanged on the new helper;
+  - **QEMU:** 1.6.3 Part 12's check repeated with a chosen size, a grow, and an encrypted install beside a stand-in Windows
+    layout.
+- **6. Who builds it:** Claude (disks, start-up and encryption are security-critical: AGENTS.md). Settings' pages, once
+  the requests exist, can be Freebuff's.
+- **For the owner (hardware), on the Asus desktop or the Dell with Windows:**
+  1. install beside at a chosen size, leaving some free space after it;
+  2. grow into it from Settings;
+  3. with encryption: the passphrase at start, and the recovery key checked once;
+  4. Bring your files still opening a BitLocker disk;
+  5. Windows still starting throughout.
+
 ## The order
 The owner's list is the gap analysis' ranking, and this plan keeps that numbering: Part 1 is a security gap, Part 5
 continues code that is in review today, Part 6 is the one part a person feels every day, and Parts 2, 3 and 4 are the
@@ -293,7 +379,9 @@ longest (Part 4 needs a Windows computer to test on).
 7. **Part 7** — fingerprints' last two pieces, the prompt first and the owner's checklist with a reader when one is
    here (nothing else waits on it).
 8. **Part 8** — full-disk encryption, optional, when the owner wants it: nothing changes for a computer that does not choose
-   it, and its measurement waits on the Vivobook.
+   it, and its measurement waits on the Vivobook. Built on Part 9's one helper (item 4), so the two go together.
+9. **Part 9** — Rudolf OS's own partition: the one encryption helper first (Bring your files moved onto it), then growing,
+   then encryption beside another system (with Part 8), shrinking last (from Recovery); after 1.6.3 Part 12's install beside.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
@@ -310,9 +398,10 @@ per-part figures the plans already record:
 | 5. The Archive Manager, items 2 to 8 | 0–2 MB (7z only if a Linux app is there; TAR.GZ uses what ships) | 0 |
 | 6. File Explorer, native | +1–3 MB (one program; native Settings is 587 KB stripped) | 0 at idle; **about −80 MB** with a window open (15–40 MB instead of ~100 MB) |
 | 7. Fingerprints, finished | 0 (the 972 KB layer shipped in 1.6.3) | 0 |
-| 8. Full-disk encryption, optional | 0 (cryptsetup is in the base; a LUKS2 header is a few MB of the volume) | 0 |
+| 8. Full-disk encryption, optional | +1.5–3 MB packed (corrected 2026-12-01: cryptsetup is in the base, but the unlock is "before the base layer is mounted", so a static unlock program goes into the initramfs, which is built into both start-up programs, `rudolf.efi` and `recovery.efi`); a LUKS2 header is 16 MiB of the volume, only when chosen | 0 (dm-crypt with AES-NI: a few MB of kernel memory) |
+| 9. Rudolf OS's partition grown, shrunk, encrypted beside; one encryption helper | +0.3–0.5 MB (`resize2fs` 72 KB, `e2fsck` 368 KB; `libext2fs` and `cryptsetup` are in the base already; the helper's new modes a few KB) | 0 |
 
-So **1.6.4 lands the images at roughly 590–600 MB** (from 578), and an update still wants about 1 GB free while the new
+So **1.6.4 lands the images at roughly 590–605 MB** (from 578), and an update still wants about 1 GB free while the new
 image set downloads. Idle memory does not move: nothing in these parts runs at idle, and the one saving is a window
 that is open (Part 6). 2.0's under-700 MB target stays 2.0's, with its trimming work.
 
