@@ -2366,6 +2366,16 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
    - **The installer works with a GPT drive's free space,** shown by name, size and kind (EFI system partition, Microsoft
      reserved, Windows, Linux, swap, recovery, free). It offers only a free area of at least 16 GB, and writes one new
      partition there (RUDOLFDATA).
+   - **The size is the person's to choose** (the owner, 2026-12-01 16:19 CST: "Is it possible to set it up so that the user
+     can select the amount of disk space they want to partition and encrypt for Rudolf? If so, can this value be changed
+     later?" then "Write them in with your recommendations"). The installer asks how much of the free area Rudolf OS takes:
+     at least 16 GB, at most the whole area, in whole GB, the whole area offered first. RUDOLFDATA ends there and the rest of
+     the area stays unallocated, **right after Rudolf OS's partition**, so it can grow into it later (1.6.4 Part 9). Under
+     the choice, one line: "Make all the room you want in Windows first. Rudolf OS can grow later only into free space left
+     right after it; space you free in Windows later lands before it and cannot be used." The dry run takes the size
+     (`install.sh beside --dry-run DISK [--size GB]`), prints the two partitions' exact ends, and refuses a size under 16 GB
+     or over the area (a new exit code). Encrypting the partition at install is 1.6.4's (Parts 8 and 9); 1.6.3 installs it
+     unencrypted, each account's files under their own fscrypt key as everywhere.
    - **Start-up files go into the drive's existing EFI system partition,** in a folder of its own (`\EFI\rudolf\`: its shim,
      MokManager and systemd-boot). It never touches `\EFI\Microsoft\`, `\EFI\BOOT\` or another system's folder. The
      firmware gets an entry of its own ("Rudolf OS", `\EFI\rudolf\shimx64.efi`). It stops, saying so, when the partition
@@ -2495,7 +2505,7 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
        - **Tests:** `beside163_t.sh` follows (cases 1-4 and 12 rewritten; it runs on CI, which has sgdisk, mkfs.vfat and
          mtools); `gpt163_t.sh` 12/12 here, with the reader's new line counted.
      - **Left of the writing step, in order:**
-       1. `install.sh beside DISK` itself: the dry run again, `rudolf-gptadd`, `partx -a` for exactly the two, the start-up
+       1. `install.sh beside DISK [--size GB]` itself: the dry run again (with the chosen size), `rudolf-gptadd`, `partx -a` for exactly the two, the start-up
           image into RUDOLFBOOT, RUDOLFDATA made and the system written into its slots, then the firmware entry (rudolfd's
           `boot_entry`, `HD(N,GPT,...)`), each step checked;
        2. "Remove Rudolf OS from this drive";
@@ -2519,7 +2529,11 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
        still starts from the firmware's entry, and removal leaves the drive as before;
      - **the owner's check on the Asus desktop**: back up and note the BitLocker key; Shrink Volume; the dry run; the install;
        Rudolf OS and **Windows still starting** (from the menu or Restart into, and from F8); a Windows update, then Rudolf OS's
-       next start; removal and Extend Volume back.
+       next start; removal and Extend Volume back. **Extend Volume may be greyed out** (2026-12-01): Windows extends only
+       into space directly after its own partition, and most Windows 10 and 11 computers have Windows' recovery partition
+       there, between Windows' and Rudolf OS's partitions. Removal still leaves the space unallocated; the check notes
+       whether Extend Volume worked, and "Remove Rudolf OS from this drive" says so in plain words rather than promising
+       it. Rudolf OS never moves or deletes Windows' recovery partition.
 4. **Secure Boot stays on for every system,** Rudolf OS through Microsoft-signed shim, as now. Rudolf OS never touches the
    firmware's own keys, so Windows keeps Secure Boot (which some games' anti-cheat requires) and so does any other system.
 
