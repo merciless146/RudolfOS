@@ -388,6 +388,9 @@ printf 'RR_TEST_HOMEROOT=/persist/accounts\nRR_TEST_NOBIND=0\nRR_TEST_AUON=1\nRR
 mkdir -p /persist/etc/rudolf; printf 'uABCdef12 47103 moved\nuOTHER999 47105 moved\n-uGONE1234 47107\n' > /persist/etc/rudolf/account-users
 : > /run/rudolf/persistent; mkdir -p /home/rudolf/Downloads /home/rudolf/Documents; echo iso > /home/rudolf/Downloads/r.iso; echo before > /home/rudolf/Documents/before.txt; chown -R 1000:1000 /home/rudolf
 api() { m=$1; p=$2; curl -s -X $m -H "X-Rudolf-Token: $TOK" "http://127.0.0.1:8080/api/$p"; echo; }
+apib() { m=$1; p=$2; curl -s -X $m -H "X-Rudolf-Token: $TOK" --data-binary @"$3" "http://127.0.0.1:8080/api/$p"; echo; }
+node $HERE/fixtures/deskls.js $T/adm-ls.json $T/adm-keys.json || { echo "FAIL node (fixtures/deskls.js)"; exit 1; }
+node -e "const k=require('$T/adm-keys.json');process.stdout.write(JSON.stringify({n:'Ann',p:k.Ann.pw}))" > $T/adm-body
 jobwait() { w8 'curl -s -H "X-Rudolf-Token: $TOK" http://127.0.0.1:8080/api/job | grep -q "\"running\":false"' 40; api GET job | sed 's/"log":"[^"]*"/"log":LOG/'; }
 probe() {
 	api POST heartbeat >/dev/null; w8 '[ -e /run/rudolf/bootok ]' 20; timeout 1 tail -f /dev/null; rm -f /run/rudolf/bootok /run/rudolf/update.log
@@ -398,7 +401,11 @@ probe() {
 	api POST 'mkstick?disk=sdb&confirm=sdb&files=1'; jobwait
 	api POST 'keepfiles'; jobwait
 	api GET sys/status; api GET sys/stable; api POST sys/check; jobwait; api POST sys/rollback; api POST 'sys/set?k=url&v=https%3A%2F%2Fexample.org%2Fr'
-	api POST 'sys/set?k=auto&v=bad'; api POST 'sys/developer?on=1&key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA%3D&url=https%3A%2F%2Fdev.example'; api POST 'sys/developer?on=0'
+	# (1.6.3 Part 15, item 7: Developer mode on takes an administrator's name and password, checked by rudolfd itself: the
+	#  accounts as the page makes them, fixtures/deskls.js, in the desktop's storage for this request only)
+	cp $T/adm-ls.json /home/rudolf/.rudolf-ls.json
+	api POST 'sys/set?k=auto&v=bad'; apib POST 'sys/developer?on=1&key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA%3D&url=https%3A%2F%2Fdev.example' $T/adm-body; api POST 'sys/developer?on=0'
+	rm -f /home/rudolf/.rudolf-ls.json /home/rudolf/.rudolf-ls.json.lock
 	api POST 'sys/return?erase=0'; jobwait; api GET speedtest; api POST sys/beta?on=0
 	{ printf '<html>'; head -c 120000 /dev/zero | tr '\0' x; } > $T/page.html; curl -s -X POST -H "X-Rudolf-Token: $TOK" --data-binary @$T/page.html http://127.0.0.1:8080/api/update; echo
 	api POST rollback; ls /persist/os 2>&1 | tr '\n' ' '; echo
