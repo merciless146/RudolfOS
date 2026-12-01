@@ -282,13 +282,13 @@
 ["Quarantine","",1],
 ["Activity log","",1],
 ["Secure Boot","",1],
-["Development link","",1],
 ["Smart cards","",1],
 ["DoD certificates","Smart cards"],
 ["Card taken out","Smart cards"],
 ["Lock the screen when my card is taken out","Smart cards"],
 ["Two-step sign-in","",1],
-["Required","Two-step sign-in"]],"health":
+["Required","Two-step sign-in"],
+["Developer mode","",1]],"health":
 [["Power and battery","",1],
 ["Memory","",1],
 ["In use now","Memory"],
@@ -314,7 +314,6 @@
 ["Confirm password","Create new account"],
 ["Permissions","Create new account"],
 ["Sign-in options","",1],
-["Security key","Sign-in options"],
 ["Guest account","Sign-in options"],
 ["Show a Guest button on the sign-in screen","Sign-in options"],
 ["Screen saver","Sign-in options"],
@@ -326,8 +325,7 @@
 ["Require a security key (protects your files)","Family and parental controls"],
 ["Fingerprints","Family and parental controls"],
 ["Files and administrators","",1],
-["Administrators can open this account's files","Files and administrators"],
-["Developer: publisher key","",1]],"remote":
+["Administrators can open this account's files","Files and administrators"]],"remote":
 [["Remote access",""],
 ["Allow remote access to this computer",""]],"stor":
 [["Your home folder","",1],
@@ -344,16 +342,8 @@
 ["Blitzen (assistant)","",1],
 ["Keep chats in Documents › Blitzen","Blitzen (assistant)"],
 ["Turn Blitzen off for all accounts","Blitzen (assistant)"],
-["For developers","",1],
-["Show developer tools in the Start menu (Developer Console)","For developers"],
 ["Blitzen: what it knows","",1],
 ["Learn from what I do on this computer","Blitzen: what it knows"],
-["Blitzen › Developer","",1],
-["Your repository","Blitzen › Developer"],
-["Its main branch","Blitzen › Developer"],
-["GitHub token","Blitzen › Developer"],
-["Development link","Blitzen › Developer"],
-["Its token","Blitzen › Developer"],
 ["Calls to phones","",1]],"notif":
 [["Do not disturb",""],
 ["Hide pop-ups and sounds (errors still show)",""],
@@ -368,7 +358,20 @@
 ["Recovery","",1],
 ["Bring in files from the old computer","",1],
 ["Start-up of this drive","",1],
-["Boot menu","",1]],"about":
-[["For developers","",1],
-["Desktop page","For developers"],
-["Shutting down","For developers"]]}
+["Boot menu","",1]],"dev":
+[["The desktop page","",1],
+["Desktop page","The desktop page"],
+["Shutting down","The desktop page"],
+["Development link","",1],
+["Developer tools","",1],
+["Show developer tools in the Start menu (Developer Console)","Developer tools"],
+["Blitzen › Developer","",1],
+["Your repository","Blitzen › Developer"],
+["Its main branch","Blitzen › Developer"],
+["GitHub token","Blitzen › Developer"],
+["Development link","Blitzen › Developer"],
+["Its token","Blitzen › Developer"],
+["Your publisher key","",1],
+["Trusted package keys","",1],
+["Trust another key","Trusted package keys"]],"about":
+[]}

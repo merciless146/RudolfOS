@@ -16,8 +16,10 @@ async function devmOn(after){if(!isAdmin())return notify('Developer mode','Only 
  o.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Developer mode' style='max-width:540px'><h3>⚠️ Turn on Developer mode</h3>
 <p>Rudolf OS will also install system updates signed by <b>a developer's key</b>, from <b>their address</b>. A build from someone else can do anything on this computer: read every account's files, watch what you type, or stop working. Only do this for your own builds, or a developer you trust completely.</p>
 <p class='msg'>The official Rudolf OS key stays, and Recovery mode always starts the official Rudolf OS, so you can go back.</p>
-<div class='r2'><label>Publisher key</label><input class='dk' maxlength='44' placeholder='44 characters, from the developer' autocomplete='off' spellcheck='false'><label>Update address</label><input class='du' placeholder='https://…/beta' autocomplete='off' spellcheck='false'><label>Type ${DEVM_CONFIRM}</label><input class='dc' autocomplete='off' spellcheck='false'></div><div class='rmmsg'></div><div class='rmrow'><button class='n'>Cancel</button><button class='y pri' style='background:#b91c1c;border-color:#b91c1c'>Turn on</button></div></div>`;
+<div class='r2'><label>Publisher key</label><div><input class='dk' maxlength='44' placeholder='44 characters, from the developer' autocomplete='off' spellcheck='false' style='width:100%'>${typeof dkGet=='function'&&dkGet()?"<button class='dkown' style='margin-top:4px'>Use my own publisher key</button>":''}</div><label>Update address</label><input class='du' placeholder='https://…/beta' autocomplete='off' spellcheck='false'><label>Type ${DEVM_CONFIRM}</label><input class='dc' autocomplete='off' spellcheck='false'></div><div class='rmmsg'></div><div class='rmrow'><button class='n'>Cancel</button><button class='y pri' style='background:#b91c1c;border-color:#b91c1c'>Turn on</button></div></div>`;
  document.body.appendChild(o);o.querySelector('.dk').focus();const m=o.querySelector('.rmmsg');
+ /* 1.6.3 (plan Part 15, item 1b): this account's own key (Settings › Developer › Your publisher key), without a copy and paste */
+ const own=o.querySelector('.dkown');if(own)own.onclick=()=>{const k=dkGet();if(k&&k.pub){o.querySelector('.dk').value=k.pub;m.textContent='Your publisher key, '+k.fp+'.'}};
  o.querySelector('.n').onclick=()=>o.remove();
  o.querySelector('.y').onclick=async()=>{const k=o.querySelector('.dk').value.trim(),u=o.querySelector('.du').value.trim(),c=o.querySelector('.dc').value.trim();
   if(!/^[A-Za-z0-9+/]{43}=$/.test(k))return m.textContent='The publisher key is 44 characters ending in "=".';
@@ -47,7 +49,8 @@ function devmReturn(after){if(!isAdmin())return notify('Return to official Rudol
 /* in Recovery mode, when this computer normally runs a custom build: the way back, at once */
 if(RD&&window.RUDOLFD&&RUDOLFD.recovery)setTimeout(async()=>{try{const s=await rd('sys/status');if(s&&s.developer)notify('This computer runs a custom build','Recovery mode is the official Rudolf OS. To go back to it for good, use Return to official Rudolf OS.',{kind:'warning',action:()=>devmReturn()})}catch(e){}},8000);
 /* Settings › Security: the section, just above the development link (2026-11-14; it was in Update and recovery) */
-{const _sp=secPanelS;secPanelS=function(c){const r=_sp.apply(this,arguments);if(!RD)return r;
+/* (Settings › Developer since 1.6.3, Part 15: Security until then; Security keeps one line, dev63.js) */
+{const _sp=developerPanel;developerPanel=function(c){const r=_sp.apply(this,arguments);if(!RD)return r;
  const box=document.createElement('div');box.className='devm';const dl=c.querySelector('.dl40');if(dl)dl.before(box);else c.appendChild(box);
  const draw=async()=>{let s=null;try{s=await rd('sys/status')}catch(e){}if(!box.isConnected||!s||!('developer' in s)){box.innerHTML='';return}
   const adm=isAdmin(),b=devmBuild(s);

@@ -1,5 +1,5 @@
 /* ===== Rudolf OS 1.5.9 (docs/plan-1.5.9.md 8.1): the publisher key =====
-   User Settings › Developer: a person's own publisher key (Ed25519), which signs their games or builds (rpk-tool.py
+   Settings › Developer (User Settings › Developer until 1.6.3): a person's own publisher key (Ed25519), which signs their games or builds (rpk-tool.py
    build --key, Developer mode, a developer certificate from the Library). Not tied to this computer: the private half is
    kept only in a backup file protected by a passphrase (PBKDF2-SHA-256, 600 000 rounds, AES-GCM), which the person
    copies somewhere safe (a USB stick); the desktop keeps the public half and its fingerprint for the account. A lost
@@ -45,9 +45,10 @@ async function dkShowPrivate(){const p=await pickVfsFile('Choose the publisher k
  o.querySelector('.pk').value=raw;raw='';document.body.appendChild(o);const close=()=>o.remove();o.querySelector('.y').onclick=close;setTimeout(close,60000);
  o.querySelector('.c').onclick=()=>navigator.clipboard.writeText(o.querySelector('.pk').value).then(()=>notify('Copied','Paste it into the GitHub secret, then copy something else.',{quiet:true})).catch(()=>{})}
 /* User Settings › Developer */
-if(typeof usrPanelS=='function'){const _u=usrPanelS;usrPanelS=function(c,W){const r=_u.apply(this,arguments);try{if(!USER||USER.r=='guest')return r;
+/* (Settings › Developer since 1.6.3, Part 15: User Settings until then) */
+if(typeof developerPanel=='function'){const _u=developerPanel;developerPanel=function(c,W){const r=_u.apply(this,arguments);try{if(!USER||USER.r=='guest')return r;
  const d=document.createElement('div');d.className='dk59';c.appendChild(d);
- const draw=()=>{const k=dkGet();d.innerHTML=`<h4 class='sh4'>Developer: publisher key</h4>${k?`<div class='r2'><label>Public key</label><div><input class='dkp' readonly style='width:100%;font-family:monospace'><div class='msg'>Fingerprint ${pkgEsc(k.fp)} · made ${pkgEsc(k.made||'')}</div></div></div>`:"<p class='msg'>A publisher key signs the games and Rudolf OS builds you make (see docs/custom-builds.md). Its public half goes in Developer mode or in a Library developer certificate.</p>"}
+ const draw=()=>{const k=dkGet();d.innerHTML=`<h4 class='sh4'>Your publisher key</h4>${k?`<div class='r2'><label>Public key</label><div><input class='dkp' readonly style='width:100%;font-family:monospace'><div class='msg'>Fingerprint ${pkgEsc(k.fp)} · made ${pkgEsc(k.made||'')}</div></div></div>`:"<p class='msg'>A publisher key signs the games and Rudolf OS builds you make (see docs/custom-builds.md). Its public half goes in Developer mode or in a Library developer certificate.</p>"}
 <div class='rmrow' style='justify-content:flex-start'>${k?"<button class='dkc'>Copy the public key</button><button class='dks'>Show the private key…</button><button class='dkf'>Forget it here</button>":"<button class='dkm pri'>Make a publisher key…</button><button class='dki'>Use a backup…</button>"}</div>`;
   const q=x=>d.querySelector(x);if(k)q('.dkp').value=k.pub;
   q('.dkm')&&(q('.dkm').onclick=()=>dkMakeUI(draw));q('.dki')&&(q('.dki').onclick=()=>dkImportUI(draw));

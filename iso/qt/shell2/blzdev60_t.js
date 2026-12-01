@@ -62,7 +62,7 @@ const scripted = []; const allow = async yes => { await until("!!document.queryS
   ok('...its window does not open', await q("!document.querySelector('.blzdw')"));
   // on
   M.dev = true; await q("wins.slice().forEach(w=>w.close())");
-  await q("(()=>{settings('apps');return 1})()"); await until("!!document.querySelector('.bdset .bdr')");
+  await q("(()=>{settings('dev');return 1})()"); await until("!!document.querySelector('.bdset .bdr')");
   ok('2. Developer mode on: Settings › Apps › Blitzen › Developer', await q("/Blitzen › Developer/.test(document.querySelector('.bdset').textContent)"));
   await q(`(()=>{const b=document.querySelector('.bdset');b.querySelector('.bdr').value='dev/RudolfOS';b.querySelector('.bdl').value='dev/rudolfos-devlink';b.querySelector('.bdt').value='github_pat_SECRETgithub0123456789';b.querySelector('.bdlt').value='github_pat_SECRETdevlink0123456';b.querySelector('.bdsave').click();return 1})()`);
   await until("/Saved/.test(document.querySelector('.bdset .bdm').textContent)");

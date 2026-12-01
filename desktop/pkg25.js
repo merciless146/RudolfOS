@@ -78,6 +78,12 @@ function pkgFromFile(W){const i=document.createElement('input');i.type='file';i.
  try{await rdPost('pkg/installfile',new Uint8Array(await f.arrayBuffer()))}catch(e){L.textContent+=e.message+'\n';return}
  let seen=0;for(;;){await new Promise(r=>setTimeout(r,600));const j=await rd('job');const ls=(j.log||'').split('\n');for(;seen<ls.length-1;seen++)L.textContent+=ls[seen]+'\n';if(!j.running){L.textContent+=ls[seen]||'';break}}
  await pkgStatus(true);W.body.querySelector('.pkq').dispatchEvent(new Event('input'))};i.click()}
+/* trusting a package signing key (here and in Settings › Developer, dev63.js): an administrator's name and password, which
+   rudolfd checks itself (1.6.3 Part 15, item 7) */
+async function pkgTrustKey(v){if(!/^[A-Za-z0-9+/]{43}=$/.test(v)){notify('Packages','A key is 44 characters of base64, ending in =.',{kind:'error'});return false}
+ if(!isAdmin()){notify('Packages','Only an administrator can trust a signing key.',{kind:'error'});return false}
+ const cr=await elevate('Trust a signing key',{cred:true});if(!cr)return false;
+ try{await rd('pkg/key?v='+encodeURIComponent(v),{method:'POST',body:JSON.stringify({n:cr.n,p:cr.p})});notify('Packages','Key added.');return true}catch(e){notify('Packages',e.message,{kind:'error'});return false}}
 async function pkgSources(after){const s=await pkgStatus(true);const W=win('Package sources','📥',520,400);W.body.classList.add('pkw');
  const draw=async()=>{const s=await pkgStatus(true);W.body.innerHTML=`<p class='pkmeta' style='margin:0 0 8px'>Packages come from these places. Every package list and package must be signed by a trusted key (${s.keys} trusted).</p><div class='pksrc'></div>
 <div class='pkadd'><input class='pku' placeholder='https://example.org/rudolf-packages' aria-label='New source address'><button class='pka'>Add source</button></div>
@@ -89,9 +95,7 @@ async function pkgSources(after){const s=await pkgStatus(true);const W=win('Pack
   W.body.querySelector('.pka').onclick=async()=>{const v=W.body.querySelector('.pku').value.trim();if(!/^(https?:\/\/|\/)/.test(v))return notify('Packages','An address starts with https://, http:// or /.',{kind:'error'});
    if(!(await pkgAdmin('Add a package source')))return;try{await rdPost('pkg/source?op=add&v='+encodeURIComponent(v));await pkgJob('pkg/refresh')}catch(e){notify('Packages',e.message,{kind:'error'})}draw();after&&after()};
   W.body.querySelector('.pkka').onclick=async()=>{const v=W.body.querySelector('.pkk').value.trim();if(!/^[A-Za-z0-9+/]{43}=$/.test(v))return notify('Packages','A key is 44 characters of base64, ending in =.',{kind:'error'});
-   /* (1.6.3 Part 15, item 7: the administrator's name and password go to rudolfd, which checks them itself) */
-   if(!isAdmin()){notify('Packages','Only an administrator can trust a signing key.',{kind:'error'});return}
-   const cr=await elevate('Trust a signing key',{cred:true});if(!cr)return;try{await rd('pkg/key?v='+encodeURIComponent(v),{method:'POST',body:JSON.stringify({n:cr.n,p:cr.p})});notify('Packages','Key added.')}catch(e){notify('Packages',e.message,{kind:'error'})}draw()}};
+   await pkgTrustKey(v);draw()}};
  draw();return W}
 regApp('packages',{name:'Packages',icon:'📥',kw:'package manager rpk install software apps tools apt',open:()=>pkgApp(),re:/^Packages$|^Package sources$/});
 

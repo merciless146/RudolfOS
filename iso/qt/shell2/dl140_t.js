@@ -37,9 +37,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch({executablePath: process.argv[2] || undefined}); const p = await b.newPage(); p.on('pageerror', e => /toUpperCase/.test(e.message) || console.log('page error:', e.message));
   const q = s => p.evaluate(s);
-  await p.goto('http://127.0.0.1:8321/'); await p.waitForFunction(() => typeof devlSection == 'function' && typeof secPanelS == 'function', null, {timeout: 30000});
+  await p.goto('http://127.0.0.1:8321/'); await p.waitForFunction(() => typeof devlSection == 'function' && typeof developerPanel == 'function', null, {timeout: 30000});
   await q("(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});wins.slice().forEach(w=>w.close());USER=USER||ACCTS[0];USER.r='admin';window.ELEV=[];window.elevate=async (r,o)=>{ELEV.push([r,window.__elevTrust,o]);return o&&o.cred?{n:'Ann',p:'pw-ann'}:true};return 1})()");
-  const open = async () => { await q("(()=>{wins.slice().forEach(w=>w.close());settings('sec');return 1})()"); await p.waitForSelector('.dl40 .dls', {timeout: 8000}).catch(() => 0); await wait(800) };
+  const open = async () => { await q("(()=>{wins.slice().forEach(w=>w.close());settings('dev');return 1})()"); await p.waitForSelector('.dl40 .dls', {timeout: 8000}).catch(() => 0); await wait(800) };
   await open();
   const t0 = await q("document.querySelector('.dl40 .dls').textContent");
   ok('Settings › Security has the Development link, off, saying what it allows and "test computer only"', /^Off\./.test(t0) && /read-only unless you allow changes/.test(t0) && /test computer only/.test(t0), t0);
@@ -107,13 +107,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const nt = await q("__NT.filter(x=>/Development link/.test(x))");
   ok('15.4: when it ended itself after 4 hours without a command, a notification says so, once', nt.length == 1 && /4 hours went by without a command/.test(nt[0]), nt);
   // 1.5.9 (plan 15.7): read-only unless "Allow changes to this computer"
-  await q("(()=>{wins.slice().forEach(w=>w.close());settings('sec');return 1})()"); await wait(1500);
+  await q("(()=>{wins.slice().forEach(w=>w.close());settings('dev');return 1})()"); await wait(1500);
   ok('15.7: the switch-on form has "Allow changes to this computer", unticked', await q("(()=>{const c=document.querySelector('.dl40 .dlch');return !!c&&!c.checked})()"));
   await q(`(()=>{document.querySelector('.dl40 .dlr').value='owner/rudolfos-devlink';document.querySelector('.dl40 .dlk').value='${TOKEN}';${sw};return 1})()`); await wait(1500);
   ok('15.7: switched on without it: read-only (change=0 asked for)', M.on && !M.change && M.calls.some(c => /^devlink\/on\?.*&change=0/.test(c)), M.calls.slice(-3));
   await wait(4500);
   ok('...the banner says read-only', /can look at this computer \(read-only\)/.test(await q("(()=>{const b=document.getElementById('devlinkBanner');return b?b.textContent:''})()")));
-  await q("(()=>{wins.slice().forEach(w=>w.close());settings('sec');return 1})()"); await wait(1500);
+  await q("(()=>{wins.slice().forEach(w=>w.close());settings('dev');return 1})()"); await wait(1500);
   const cb0 = await q("(()=>{const c=document.querySelector('.dl40 .dlc');return c?[c.checked,c.disabled]:null})()");
   ok('15.7: while on, Settings shows the box, unticked and enabled for an administrator', cb0 && !cb0[0] && !cb0[1], cb0);
   await q("(()=>{window.ELEV=[];const c=document.querySelector('.dl40 .dlc');c.checked=true;c.onchange();return 1})()"); await wait(1500);
