@@ -2767,6 +2767,56 @@ read as near-duplicates, and a developer makes a key on one page to paste it int
   Developer mode on with "Use my own publisher key" and off again, and the development link's switch all work from it; User
   Settings lists one row per way to sign in; Native matches Chromium.
 
+### Part 16. Format a USB stick (the owner, 2026-11-30 21:19 CST; both editions)
+The owner, at the Dell, needing a second stick to make a new Rudolf OS stick: "Add the ability to format USB sticks to the 1.6.3
+plan". Today Rudolf OS can erase a stick only by making a Rudolf OS stick on it (Make a USB stick) or installing on it: there
+is no way to make a stick an ordinary empty drive again (one partition, readable by any computer), nor to clear one that
+Rufus or an older Rudolf OS left in odd shapes (an ISO area, several partitions, a small EFI partition).
+
+**Items:**
+1. **Where:**
+   - File Explorer: right-click a USB stick or memory card in the sidebar › **Format…**;
+   - Settings › Storage and backup › Drives: **Format…** beside each removable drive;
+   - Update and recovery's drive list: **Format…** beside a stick that holds a Rudolf OS ("Make it an ordinary stick again").
+2. **The dialog:**
+   - what is on it now (size, partitions, their names, "a Rudolf OS stick" or "a disc image written by another program"), so
+     the person can tell it is the right one;
+   - **Kind:** FAT32 (the default up to 32 GB: every computer, camera and TV reads it; no file over 4 GB), exFAT (the default
+     above 32 GB: large files; Windows, macOS and most TVs), NTFS (Windows), ext4 (Linux only); each with one line of what it
+     is for;
+   - **Name:** the stick's label (up to 11 characters for FAT32, as FAT allows), "USB STICK" by default;
+   - **Quick** (the default: a new partition table and an empty file system) or **Erase every byte** (zeros over the whole
+     stick, for one being given away: slow, with its time estimated and a progress bar);
+   - the stick's name typed (or chosen from a list) to confirm; then **Format**.
+3. **The result:** one partition over the whole stick (an MBR table for FAT32 and exFAT, the way every device expects; GPT
+   above 2 TB), the file system made, the stick mounted again and opened in File Explorer, "USB STICK (D:) is ready" said.
+4. **Safety:**
+   - only **removable** drives (USB, SD and memory cards): never an internal drive, never the drive Rudolf OS runs from, never
+     a drive holding this computer's RUDOLFDATA, its EFI system partition or Recovery, checked by rudolfd and by its helper,
+     not only by the page;
+   - files open on the stick are closed first (Explorer's windows, a copy in progress): it refuses while a copy is running and
+     says which;
+   - a stick that holds a Rudolf OS (a rescue stick: the computer's way back) asks "This stick can start this computer when
+     its own drive cannot (Recovery mode). Format it anyway?";
+   - who may format (the owner's choice, still to make; Claude's suggestion first): **any account** a stick that is not a
+     Rudolf OS stick (as on Windows and macOS: it is the person's own drive), and **an administrator** for a Rudolf OS stick /
+     administrators only / any account.
+5. **How:** a request `drives/format?dev=&fs=&label=&mode=quick|zero` (POST; the device and the name checked as Make a stick's
+   are) run by the drives helper (root, confined: `confinepure.py --update`, `winapi.py --update`): wipefs, the partition
+   table (sfdisk), then `mkfs.fat -F 32`, `mkfs.exfat`, `mkfs.ntfs -Q` or `mke2fs -t ext4`, each with the label; a job with its
+   progress, as Make a stick's. The tools (dosfstools, exfatprogs, ntfs-3g's mkntfs) added to the base layer if they are not
+   there, their size said in the PR.
+6. **Both editions alike:** the page (File Explorer, Settings) and Native (its File Explorer's menu and Native Settings'
+   Storage page), Settings search rebuilt.
+7. **Checks:** a host test on loop devices standing in for sticks (each kind made and read back, the label, the refusals: an
+   internal disk, the running drive, RUDOLFDATA, a bad name, a mounted stick with a copy running); a page test (the dialog,
+   the confirmation, the Rudolf OS stick's question, the stick opened after); a QEMU check with a USB stick device (formatted,
+   then read by the system as a plain drive).
+- **Who builds it** (AGENTS.md): the request and the drives helper's part are root and confinement: Claude. The dialogs and
+  menus on both editions may go to Freebuff, with Claude reviewing.
+- **For the owner (hardware), on the Dell:** a stick made by Rufus (or an old Rudolf OS stick) formatted as FAT32, then read on
+  another computer or a phone; one formatted as exFAT with a file over 4 GB copied on; the internal Kingston drive not offered.
+
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
 "Before a beta", item 5). Each is still on its part's branch or waiting on the owner. None of them makes the beta wrong.
