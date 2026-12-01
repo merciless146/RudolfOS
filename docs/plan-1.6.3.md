@@ -2556,11 +2556,24 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
      FAT and ISO 9660, the whole install, Windows' partitions unchanged, and the start-up's helpers finding the three);
      `beside163_t.sh` (the size, three partitions), `gptadd163_t.sh` (three; `--remove` and its refusals),
      `besidelayout163_t.sh` (`--boot-entry beside`).
+   - **Step 7, built (2026-12-01): "Remove Rudolf OS from this drive"**, `install.sh beside --remove DISK --yes`
+     (`besiderm.sh`), from a USB stick (a drive's Rudolf OS cannot take itself out while it runs from it):
+     1. the drive: GPT, its table trusted, Rudolf OS's three partitions found by their table entries' **name and kind**
+        (a partition merely named RUDOLFDATA, of another kind, is not taken for one); nothing on them in use;
+     2. the firmware's entries for its RUDOLFBOOT taken out (`rudolfd --boot-entry unbeside DISK`: only entries titled
+        "Rudolf OS ..." whose path names that partition's GUID; every other entry kept, the order kept without them);
+     3. the start of each of the three cleared (their file systems no longer seen there; the accounts' folders were
+        encrypted and stay unreadable);
+     4. their entries out of the table (`rudolf-gptadd --remove`, only those three), the kernel told of them only.
+     The table is then exactly the one before Rudolf OS was installed, and the other systems' partitions byte for byte as
+     they were. It says the space is unallocated and that Windows' Extend Volume reaches it only when nothing lies between,
+     never promising it. **Checks:** `besiderm163_t.sh` (9 cases: every refusal changing nothing, the removal, the table and
+     Windows' partitions as before); `besidelayout163_t.sh` 13b (`--boot-entry unbeside`).
      - **Left of the writing step, in order:**
        1. ~~`install.sh beside DISK [--size GB]` itself~~ (step 6, built): the dry run again (with the chosen size), `rudolf-gptadd`, `partx -a` for exactly the two, the start-up
           image into RUDOLFBOOT, RUDOLFDATA made and the system written into its slots, then the firmware entry (rudolfd's
           `boot_entry`, `HD(N,GPT,...)`), each step checked;
-       2. "Remove Rudolf OS from this drive";
+       2. ~~"Remove Rudolf OS from this drive"~~ (step 7, built);
        3. Settings' page on both engines through a narrow rudolfd request;
        4. the QEMU check with two systems;
        5. the owner's check on the Asus desktop.
