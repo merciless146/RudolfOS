@@ -12,6 +12,9 @@
  *   drives-home vault-prepare         the feature added (vault/setup), what tune2fs says in RUN/vault.err as before
  *   drives-home web-mount ACCT        1.6.3 (Part 5): the signed-in account's websites mounted in the desktop's browser
  *                                     (owm_mount, rudolfd-webmount.inc: ACCT must be RUN/home-session's account, its setting on)
+ *   drives-home crypt-open PART       1.6.4 (Part 9, item 4): another system's volume (BitLocker, a LUKS volume not Rudolf OS's
+ *                                     own) opened read-only as /dev/mapper/rbl-PART, the key on standard input; crypt-close PART
+ *                                     removes that mapping (rudolfd-crypt.inc: the one encryption helper; Bring your files' unlock)
  *   drives-home ext-window ACCT 0|1 URL   1.6.3 (Part 7 step 3): the signed-in account's Chromium window, where extensions run
  *                                     (exw_open, rudolfd-extwin.inc: its policy mounted for it alone, Chromium as the desktop's
  *                                     user; ACCT must be RUN/home-session's account, never Guest; 1: incognito)
@@ -45,6 +48,7 @@ static int uid_arg(const char *acct, const char *s)
 	if (u == 1000) return 1000;
 	unsigned a = au_uid(acct); return a && u == (long)a ? (int)u : -1;
 }
+#include "rudolfd-crypt.inc"   /* (1.6.4 Part 9, item 4: the one encryption helper) */
 /* 128 hex digits (and a newline at most) from standard input into key; 0 when it was one. Standard input is /dev/null after. */
 static int read_key(unsigned char key[64])
 {
@@ -103,6 +107,8 @@ int main(int argc, char **argv)
 		snprintf(c, sizeof c, "tune2fs -O encrypt '%s' >" RUN "/vault.err 2>&1", dev);
 		return run(c) ? answer(500, "") : 0;
 	}
+	if (!strcmp(op, "crypt-open") && argc == 3) { cr_init(); return crypt_open(argv[2]); }   /* (1.6.4 Part 9, item 4) */
+	if (!strcmp(op, "crypt-close") && argc == 3) { cr_init(); return crypt_close(argv[2]); }
 	if (!strcmp(op, "web-mount") && argc == 3) {   /* (1.6.3 Part 5) */
 		char why[300] = ""; int st = owm_mount_rec(argv[2], why, sizeof why);
 		return answer(st, st ? why : "");
@@ -111,6 +117,6 @@ int main(int argc, char **argv)
 		char why[300] = ""; int st = exw_open(argv[2], argv[3][0] == '1', argv[4], why, sizeof why);
 		return answer(st, st ? why : "");
 	}
-	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | vault-unlock | vault-feature | vault-prepare | web-mount ACCT | ext-window ACCT 0|1 URL\n");
+	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | vault-unlock | vault-feature | vault-prepare | web-mount ACCT | ext-window ACCT 0|1 URL | crypt-open PART | crypt-close PART\n");
 	return answer(400, "unknown action");
 }

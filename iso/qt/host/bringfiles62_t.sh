@@ -150,6 +150,11 @@ ok "23. nothing on the old disks changed (their images' SHA-256 as before)" "$SA
 # ---- 5. BitLocker (cryptsetup's own test image: its recovery key and password)
 if command -v cryptsetup >/dev/null && [ -n "${BITLK_IMAGES:-}" ] && [ -f "$BITLK_IMAGES/bitlk-aes-xts-128.img" ]; then
 	disk blk0 "$BITLK_IMAGES/bitlk-aes-xts-128.img"; BFX scan blk0 > $T/s7 2>&1
+	# (1.6.4 Part 9, item 4: the unlock is the one encryption helper's, drives-home crypt-open, built here for the host: the key
+	#  checked by cryptsetup, no mapping made, as RUDOLF_BRING_TESTKEY did before; the same answers and statuses)
+	printf 'RR_TEST_DEV=%s\nRR_TEST_SYS=%s\nRR_TEST_CRYPT_CHECKONLY=1\n' $T/dev $T/sys > $T/cr.conf
+	gcc -O2 -Wno-format-truncation -DRR_TEST -DRR_TEST_CONF="\"$T/cr.conf\"" -o $T/drives-home $R/iso/sys/rudolf-drives-home.c -lz 2>/dev/null || echo "FAIL drives-home could not be built"
+	export RUDOLF_CRYPT=$T/drives-home
 	ok "24. BitLocker: found as locked" "$( [ "$(J $T/s7 "d['locked'][0]['kind']+'/'+d['locked'][0]['part']")" = bitlocker/blk0p1 ] && echo 1)" "$(tail -2 $T/s7)"
 	echo 111111-222222 | RUDOLF_BRING_TESTKEY=1 BFX unlock blk0p1 > $T/u1 2>&1; r1=$?
 	echo '235818 357951 253979 013365 241120 245575 342914 591910' | RUDOLF_BRING_TESTKEY=1 BFX unlock blk0p1 > $T/u2 2>&1; r2=$?
