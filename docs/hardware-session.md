@@ -53,14 +53,13 @@ Agents' time costs money; waiting must not spend it (AGENTS.md, "Waiting, and wh
 - **Short reports:** a line per check (pass, fail and what differs, or blocked and why) into the results file, not
   narration in the chat.
 
-## The Vivobook is the control machine (the owner, 2026-11-30)
-"Continuing to use it as experimental instead of a control group is too risky and could endanger the project": it is the
-only computer that can run the development link, and it holds the owner's keys. So it runs **stable releases only**, and
-the link stays read-only there: no betas or test builds, no Recovery or start-up file experiments, nothing written to its
-drive for a test. What it still gives: how a stable release behaves (the control), read-only. Checks of a beta or a fix go
-to **the Dell (Latitude 5400)**, in a conversation with the owner, or to **QEMU** (`iso/qt/sb`, `iso/qt/host`). The sittings
-below that name the Vivobook for a beta's checks move to the Dell; those only the Vivobook could do (its camera,
-microphone, AMD graphics) wait for a stable release that carries the fix, and are said so.
+## The Vivobook and the Dell are both test machines (the owner, 2026-12-01)
+The 2026-11-30 rule that kept the Vivobook on stable releases only (the control machine) is lifted: "The amount of issues
+discovered on the Dell uncovered just how much of Native still needs to be worked on, and if the issues are able to hit the
+Vivobook then there's no point in trying to declare it a control group." Betas and checks may go to the Vivobook, the
+Dell (Latitude 5400) or QEMU (`iso/qt/sb`, `iso/qt/host`). The Vivobook still runs the development link and holds the
+owner's keys: changed only when the owner asks, never restarted while the owner may be using it, the link read-only unless
+the owner asks for a change (AGENTS.md).
 
 ## Where things stand (2026-11-29)
 - **The Vivobook:**
@@ -69,7 +68,7 @@ microphone, AMD graphics) wait for a stable release that carries the fix, and ar
   - **it predates everything since #715**: PipeWire (#727), the camera and recorder fixes, native Settings (#726), and
     1.6.3's work (#705–#712, #785).
 - **The first question:** a check of code that isn't on the machine can't pass. So the first question to the owner is
-  whether to build a beta from `main` and install it on the Dell (never the Vivobook, above), and on which channel. The session asks it once, in its first
+  whether to build a beta from `main` and install it on the Dell or the Vivobook, and on which channel. The session asks it once, in its first
   message, and doesn't dispatch the build itself unless the owner says so.
 - **docs/native-vivobook-checklist.md:**
   - V58 passes;

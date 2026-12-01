@@ -122,18 +122,19 @@ Claude.
   of its own, only when the owner asks: do not draw one otherwise.
 
 ## The owner's computers and phones
-- **The Vivobook is the control machine, never a test machine** (the owner, 2026-11-30: it is the only computer that can run
-  the development link, and it holds the owner's keys). It runs stable releases only: no betas, test or experimental
-  builds, no Recovery or start-up file experiments, and no Install here, Make a stick or other writes to its drive for a
-  test. The development link stays read-only there. Checks that need real hardware go to the Dell (Latitude 5400) or to
-  QEMU; a check only the Vivobook could do waits, and is said so in the owner's checklist.
+- **The Vivobook and the Dell (Latitude 5400) are both test machines** (the owner, 2026-12-01: "The rule about the
+  Vivobook being the control group can be removed. The amount of issues discovered on the Dell uncovered just how much of
+  Native still needs to be worked on, and if the issues are able to hit the Vivobook then there's no point in trying to
+  declare it a control group"; it replaced the 2026-11-30 rule that kept the Vivobook on stable releases only). Betas and
+  checks may go to either, or to QEMU. The Vivobook still runs the development link and holds the owner's keys, so the
+  rules below for it stand.
 - Change the owner's laptop (the Vivobook) only when the owner asks, and never restart it while they may be using it.
 - Don't read files in the owner's home folder without permission.
 - The development link to the laptop (the private `rudolfos-devlink` repository, whose own README describes it) is used
   only in a conversation with the owner, never by a scheduled task. Another session may be using it: take the next free
   command number. Read-only commands unless the owner asked for a change.
 - Secure Boot on the Vivobook: never the firmware's Key Management, F9, or clearing keys.
-- Recovery (`recovery.efi`) is tested only with the owner present, and not on the Vivobook (above). The owner does the calls testing.
+- Recovery (`recovery.efi`) is tested only with the owner present. The owner does the calls testing.
 - Nothing on a phone is flashed or unlocked without the owner's decision; the LG phone's diagnostic-port attempt is not
   resumed.
 - Anything that needs real hardware goes into the owner's checklist in the PR (`docs/plan-1.6.2.md` gathers what waits on
