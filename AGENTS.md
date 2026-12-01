@@ -105,6 +105,11 @@ Claude.
 ## Rudolf OS's own rules
 - **The native desktop:** "Rudolf OS on the native desktop should appear and function exactly as it does in Chromium
   mode." Every difference is fixed in Native; Chromium is never changed to match.
+- **Chromium is the baseline for every visual comparison among the three engines** (Chromium, Lite and Native; the owner,
+  2026-12-01: "Chromium is the baseline for visual comparison among all 3 desktops/engines. That will be the case until
+  Native is completely finished"). Lite and Native are compared against Chromium's pictures; a difference is fixed in the
+  engine that differs, never by changing Chromium, loosening a comparison's limit or re-taking its reference from Lite or
+  Native. Only the owner ends this, when Native is finished.
 - Keep the security already built: Secure Boot, kernel lockdown, module signing and the signature checks are never
   weakened; the display authorization, the per-account Linux users, the fscrypt homes and Oracle's encrypted folders,
   rudolfd's token, peer check and confinement, programs other than the desktop refused the system API, administrator
