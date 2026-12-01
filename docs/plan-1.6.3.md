@@ -2926,26 +2926,27 @@ drew it from Composite pictures.
    2026-11-19 stay for every suite). `lpScene(kind, t)` becomes `trScene(suite, kind, t)`: what is shown at a moment (the
    window's box, its visible part, its opacity, what is drawn over it), so the page and Native draw from the same answer and
    `litepoint60_t.js`'s comparison of the two covers every suite. LitePoint's own code moves into the first suite unchanged.
-2. **The suites (the owner chooses the list, item 7):**
+2. **The suites (the owner, 07:0x CST: LitePoint, Fade, Zoom, Reveal and None; Slide dropped):**
    - **LitePoint** (today's, the default; its accent and brightness settings shown only while it is chosen);
    - **Fade**: 1.6.0b's brought back and made whole: opening fades in and grows from 96 %, closing the reverse, minimizing
      fades and shrinks toward the window's taskbar button (restoring backward), maximizing and restoring cross-fade the
      window's old and new box, the start menu, the pop-ups and the right-click menus fade in place;
    - **Zoom**: the window grows from where it was opened (the start menu's item, the pin, the file, the parent window) and
      shrinks back to its taskbar button; menus grow from their button;
-   - **Slide**: windows and menus slide in from the taskbar's side and out toward it; maximize and restore move the box;
    - **Reveal**: the window is uncovered from its middle outward (a widening clip) and covered back inward, no fading: the
      cheapest on Native;
    - **None**: no transition, but separate from Reduce motion (which still means none whatever the suite).
-3. **Display Properties › Colours and theme** (the page's and Native's `settings_disp.c`): "Window transitions" with a choice
-   of suite, a short preview of each (a small window opening, minimizing and closing in the panel, as the owner's demo of
-   2026-11-17), and LitePoint's own rows below it while LitePoint is chosen. The key: `trs` (`'lp'|'fade'|'zoom'|'slide'|
-   'reveal'|'none'`), in `DEFS.disp` and `DKEYS`, kept per account; Search in Settings finds "transitions", "animation",
+3. **Display Properties › Colours and theme** (the page's and Native's `settings_disp.c`): two choices, as the owner chose
+   (item 7): **"Window transitions"** (opening, closing, minimizing, maximizing and restoring windows: `c2c`, `s2s`, `max`,
+   `min`, `res`, `cls`) and **"Menu transitions"** (the start menu, the taskbar's pop-ups, right-click menus and the taskbar's
+   buttons: `smo`, `smc`, `pop`, `ctx`, `tbb`), each with a choice of suite, a short preview of each (a small window opening, minimizing and closing in the panel, as the owner's demo of
+   2026-11-17), and LitePoint's own rows below it while LitePoint is chosen. The keys: `trs` (windows) and `trm` (menus), each
+   `'lp'|'fade'|'zoom'|'reveal'|'none'`, in `DEFS.disp` and `DKEYS`, kept per account; Search in Settings finds "transitions", "animation",
    "fade", "LitePoint" and each suite's name (`setsearch59_t.js --write`).
 4. **Chromium and Lite (the page, `shell25.js`):** opacity and transforms animated by the shared clock on the window and the
    menus, the clip for Reveal, LitePoint's canvas layer as today. No transition for a window being dragged or resized.
 5. **Native (`rudolf-native.c`, no compositor):** the hard part, and the reason each suite is checked for what it costs:
-   - Reveal and Slide: the X shape extension and moving the real window, as LitePoint's fill does: no pictures held;
+   - Reveal: the X shape extension, as LitePoint's fill does: no pictures held;
    - Fade and Zoom: a window cannot be made see-through or drawn smaller without a compositor, so these draw from a picture of
      the window over a copy of what is behind it (the N15 way, which held 4–12 MB of pictures and repainted each frame),
      shown for the transition only and released at its end; maximize and restore resize the real window once, at the end
@@ -2953,17 +2954,19 @@ drew it from Composite pictures.
    - measured on the Vivobook and the Dell (frames, the memory held at the peak, the time to the window answering);
      if a suite cannot be drawn on Native as Chromium draws it, it is not offered until it can (never a Native-only
      version: the owner's rule, and Chromium is the visual baseline, AGENTS.md).
+   - **The owner, item 7: "Not at first".** Native first offers only the suites that hold no pictures (LitePoint, Reveal and
+     None); Fade and Zoom are built and measured on the Dell (frames and the pictures' memory at the peak), and offered on
+     Native only once the owner has seen those numbers and says so. Until then Native's choice lists them as "not on the
+     native desktop yet", and an account that chose them on Chromium or Lite gets LitePoint on Native.
 6. **Tests:** `trans163_t.js` and `litepoint60_t.js` run for every suite (frames recorded on Chromium and on Native and
    compared, Chromium the reference; N1–N5 for each); Lite's frames against Chromium's as well; a page test for the setting,
    its search rows and Reduce motion; Native's peak memory per suite in the PR.
-7. **The owner's choices, before building:**
-   - which suites besides LitePoint and Fade ("a few other options": Zoom, Slide, Reveal and None are proposed here);
-   - whether Fade on Native may hold window pictures for the length of a transition (item 5), or only the suites that
-     need none are offered on Native at first;
-   - whether a suite may mix (say, Fade for menus with LitePoint for windows), or a suite is always all of one kind (this
-     plan: all of one kind).
+7. **The owner's choices (2026-12-01, answered):**
+   - the suites besides LitePoint and Fade: **Zoom, Reveal and None** (Slide not);
+   - Fade and Zoom on Native, holding window pictures: **"Not at first"** (item 5);
+   - mixing: **windows and menus apart**, two choices (item 3).
 - **Who builds it:** long, well-defined building with a model to follow (LitePoint itself): Freebuff, one PR per item or per
-  suite, LitePoint's move into the table first. No security-critical part.
+  suite, LitePoint's move into the table first, Fade's and Zoom's Native drawing last (behind the owner's word, item 5). No security-critical part.
 - **For the owner (hardware), on the Vivobook and the Dell:** each suite on Chromium, Lite and Native: open from the start
   menu and a pin, a dialog, minimize and restore, maximize and restore, close, the start menu, a pop-up and a right-click
   menu; the speed the same as LitePoint's; Reduce motion turns every suite off.
