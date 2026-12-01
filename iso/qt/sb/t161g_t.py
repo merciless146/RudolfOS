@@ -27,7 +27,7 @@ def ok(n, c, d=''):
     R.append(bool(c)); out(('PASS ' if c else 'FAIL ') + n + (' - ' + str(d)[-1500:] if d != '' and not c else ''))
 man = open(f'{REL}/manifest.txt').read(); mv = lambda k: re.search(rf'^{k} (.*)$', man, re.M).group(1)
 DMB = 3400; DRV = os.path.abspath('int161g.img'); MEM = int(os.environ.get('MEM', '3072')); W = os.path.abspath('w161g')
-TOOL = f'{ISO}/pkgtools/rpk-tool.py'; KV = mv('kernel')
+TOOL = f'{ISO}/pkgtools/rpk-tool.py'; KV = mv('kernel'); SQ = (re.search(r'^squashfs (.*)$', man, re.M) or [None, ''])[1]
 shutil.rmtree(W, ignore_errors=True); os.makedirs(W)
 def run_(a, **k): return subprocess.run(a, check=True, **k)
 for k in ('dev', 'sys'): run_([sys.executable, TOOL, 'keygen', f'{W}/{k}'], stdout=subprocess.DEVNULL)
@@ -51,7 +51,10 @@ def build():
     run_([sys.executable, f'{ISO}/systools/verity.py', 'add', f'{L}/desktop.sfs', 'desktop'], stdout=subprocess.DEVNULL)
     shutil.rmtree(d)
     run_([sys.executable, f'{ISO}/systools/make_release.py', '--layers', L, '--kernel', f'{REL}/vmlinuz', '--out', f'{W}/o', '--key', f'{W}/dev/rpk-signing.key',
-          '--serial', str(SER + 1), '--version', mv('version') + '-gm', '--chromium', mv('chromium'), '--kernel-version', KV], stdout=subprocess.DEVNULL)
+          '--serial', str(SER + 1), '--version', mv('version') + '-gm', '--chromium', mv('chromium'), '--kernel-version', KV]
+         # (1.6.2 Part 31: the compressions its kernel reads, carried from the release: without them make_release takes it to
+         #  read xz and zlib only, and refuses 1.6.2's zstd layers; found when #837's run stopped there)
+         + (['--squashfs', SQ] if SQ else []), stdout=subprocess.DEVNULL)
     return L, f'{W}/o/channel', SER + 1
 B = build()
 def make_drive(path):
