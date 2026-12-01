@@ -13,17 +13,33 @@
 # for it and off again after): Standard's page, its tabs and the native desktop's windows wait behind the game. The desktop
 # itself holds its notifications and its background jobs (game51.js, gamesleep59.js, gamemode61.js). A D-Bus request gets
 # the processor's preference only: it cannot hold notifications, slow the desktop or reach any other process.
+# 1.6.3 (docs/plan-1.6.3.md Part 14, item 1; the owner, 2026-11-30: "Let's make that idea I mentioned earlier part of Game
+# Mode"): while the desktop is slowed for a full screen, on Chromium and Lite, its memory is compressed too. After 30 s of
+# it, and again every 60 s while it lasts, the desktop group's idle memory is pushed into the compressed swap (zram:
+# memory.reclaim on its group, in steps of 64 MiB, each step only while it is still slowed), down to a floor it keeps (300 MiB
+# on Chromium, 150 on Lite); never while memory is plentiful (over 40 % available), without a swap, or with the swap nearly
+# full (under 15 % free). Nothing is closed: the pages come back as they are used. Not on Native (its apps are ordinary
+# windows; the desktop does not give way to them), never for a GameMode request alone (it does not slow the desktop), and
+# not with "In game mode, free memory for the game" off (Settings › System health › Memory: reclaim=0). When game mode
+# ends, System health says how much was freed, and the session's watchdog gives the desktop 5 minutes to come back
+# (/run/rudolf/game-reclaimed: the last step's time).
 # Everything is put back as it was when the last source ends: by the next "on", "off" or "status", and by a watcher started
 # with game mode that checks every 2 s, so a crash of the game, the page or rudolfd leaves nothing behind.
 #   gamemode on SRC KIND [PID]   (KIND: page, linux or oracle: what is full screen; PID: its process, when known)
-#   gamemode off SRC | status | set enabled=0|1 | sync | watch
-# The setting (Settings › System health › Memory › Game mode, on by default): /persist/etc/gamemode.
-# Test overrides: GM_RUN, GM_REQ, GM_CONF, GM_CG (the cgroup root), GM_POWER (the power command), GM_PROC, GM_NOW. GPL-2.0-or-later.
+#   gamemode off SRC | status | set enabled=0|1 | set reclaim=0|1 | sync | watch | reclaim
+# The settings (Settings › System health › Memory › Game mode, and "In game mode, free memory for the game"; both on by
+# default): /persist/etc/gamemode (enabled=, reclaim=).
+# Test overrides: GM_RUN, GM_REQ, GM_CONF, GM_CG (the cgroup root), GM_POWER (the power command), GM_PROC, GM_NOW, GM_MEMINFO,
+# GM_ENGINE (the engine-choice file), GM_HEALTH (the health command), GM_RECLAIM (a command in place of the write to
+# memory.reclaim). GPL-2.0-or-later.
 RUN=${GM_RUN:-/run/rudolf}; D=$RUN/game; REQ=${GM_REQ:-/run/rudolf/game-req}; CG=${GM_CG:-/sys/fs/cgroup}; PROC=${GM_PROC:-/proc}
 if [ -n "$GM_CONF" ]; then CONF=$GM_CONF; elif [ -d /persist/etc ]; then CONF=/persist/etc/gamemode; else CONF=$RUN/gamemode.conf; fi
 POWER=${GM_POWER:-/usr/lib/rudolf/power}; WEIGHT=20
+MEMINFO=${GM_MEMINFO:-/proc/meminfo}; ENGINEF=${GM_ENGINE:-/run/rudolf/engine-choice}; HEALTH=${GM_HEALTH:-rudolfd --health}
+MIB=1048576; STEP=$((64 * MIB))
 now() { [ -n "$GM_NOW" ] && cat "$GM_NOW" 2>/dev/null || date +%s; }
-enabled() { [ "$(sed -n 's/^enabled=//p' "$CONF" 2>/dev/null | tail -1)" != 0 ]; }
+setting() { sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tail -1; }
+enabled() { [ "$(setting enabled)" != 0 ]; }
 ev() { echo "$*" >> "$RUN/events" 2>/dev/null; }
 js() { printf '"%s"' "$(printf '%s' "$1" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
 alive() { [ -n "$1" ] && [ -d "$PROC/$1" ] && [ "$(awk '$1=="State:"{print $2; exit}' "$PROC/$1/status" 2>/dev/null)" != Z ]; }   # (a zombie: ended)
@@ -43,11 +59,49 @@ dbus_games() { [ -d "$REQ" ] || return 0; for f in "$REQ"/*; do [ -f "$f" ] || c
 	echo "$gp $u"; done; }
 throttle_on() { [ -d "$CG/desktop" ] || return 0; [ -e "$D/cpu-was" ] || { grep -qw cpu "$CG/cgroup.subtree_control" 2>/dev/null && echo on || echo off; } > "$D/cpu-was"
 	grep -qw cpu "$CG/cgroup.subtree_control" 2>/dev/null || echo +cpu > "$CG/cgroup.subtree_control" 2>/dev/null
-	[ -e "$CG/desktop/cpu.weight" ] || return 0; [ -e "$D/weight-was" ] || cat "$CG/desktop/cpu.weight" > "$D/weight-was"; echo $WEIGHT > "$CG/desktop/cpu.weight" 2>/dev/null; : > "$D/throttled"; }
+	[ -e "$CG/desktop/cpu.weight" ] || return 0; [ -e "$D/weight-was" ] || cat "$CG/desktop/cpu.weight" > "$D/weight-was"; echo $WEIGHT > "$CG/desktop/cpu.weight" 2>/dev/null; : > "$D/throttled"
+	[ -e "$D/thr-since" ] || now > "$D/thr-since"; }
 throttle_off() { [ -e "$D/throttled" ] || [ -e "$D/cpu-was" ] || return 0
 	[ -e "$D/weight-was" ] && [ -e "$CG/desktop/cpu.weight" ] && cat "$D/weight-was" > "$CG/desktop/cpu.weight" 2>/dev/null
 	[ "$(cat "$D/cpu-was" 2>/dev/null)" = off ] && echo -cpu > "$CG/cgroup.subtree_control" 2>/dev/null
-	rm -f "$D/throttled" "$D/weight-was" "$D/cpu-was"; }
+	rm -f "$D/throttled" "$D/weight-was" "$D/cpu-was" "$D/thr-since"; }
+# Part 14, item 1: the desktop's memory compressed while it is slowed
+mem() { awk -v k="$1:" '$1==k{print $2 * 1024; exit}' "$MEMINFO" 2>/dev/null; }
+floor() { case "$(cat "$ENGINEF" 2>/dev/null)" in webkit) echo $((150 * MIB));; *) echo $((300 * MIB));; esac; }
+# why not now ("" when it may): printed for the test and the status
+reclaim_why() {
+	[ -e "$D/throttled" ] || { echo "the desktop is not slowed"; return; }
+	[ "$(setting reclaim)" = 0 ] && { echo "off in Settings"; return; }
+	[ "$(cat "$ENGINEF" 2>/dev/null)" = native ] && { echo "Native"; return; }
+	[ -e "$CG/desktop/memory.reclaim" ] && [ -e "$CG/desktop/memory.current" ] || { echo "no memory group"; return; }
+	t=$(now); s=$(cat "$D/thr-since" 2>/dev/null); [ -n "$s" ] && [ $((t - s)) -ge 30 ] || { echo "not 30 s yet"; return; }
+	l=$(cat "$D/reclaim-at" 2>/dev/null); [ -n "$l" ] && [ $((t - l)) -lt 60 ] && { echo "less than 60 s since the last"; return; }
+	tot=$(mem MemTotal); av=$(mem MemAvailable); swt=$(mem SwapTotal); swf=$(mem SwapFree)
+	[ -n "$tot" ] && [ "$tot" -gt 0 ] || { echo "no meminfo"; return; }
+	[ $((av * 100 / tot)) -gt 40 ] && { echo "memory is plentiful"; return; }
+	[ -n "$swt" ] && [ "$swt" -gt 0 ] || { echo "no swap"; return; }
+	[ $((swf * 100 / swt)) -lt 15 ] && { echo "the swap is nearly full"; return; }
+	cur=$(cat "$CG/desktop/memory.current" 2>/dev/null); [ -n "$cur" ] && [ "$cur" -gt "$(floor)" ] || { echo "at its floor"; return; }
+}
+rwrite() { if [ -n "$GM_RECLAIM" ]; then $GM_RECLAIM "$1"; else echo "$1" 2>/dev/null > "$CG/desktop/memory.reclaim"; fi; }
+reclaim_() {
+	[ -z "$(reclaim_why)" ] || return 0
+	mkdir "$D/reclaiming" 2>/dev/null || return 0   # (one at a time)
+	now > "$D/reclaim-at"; f=$(floor); before=$(cat "$CG/desktop/memory.current" 2>/dev/null)
+	# in steps, each only while game mode still slows the desktop: it stops at once when the game ends
+	i=0; while [ $i -lt 32 ] && [ -e "$D/throttled" ] && [ -e "$D/on" ]; do i=$((i + 1))   # (2 GiB at most a round)
+		cur=$(cat "$CG/desktop/memory.current" 2>/dev/null); [ -n "$cur" ] && [ $((cur - f)) -gt $((4 * MIB)) ] || break
+		n=$((cur - f)); [ $n -gt $STEP ] && n=$STEP
+		rwrite $n || break   # (EAGAIN: nothing more it can take now)
+	done
+	after=$(cat "$CG/desktop/memory.current" 2>/dev/null)
+	if [ -n "$before" ] && [ -n "$after" ] && [ "$before" -gt "$after" ]; then
+		echo $(( $(cat "$D/freed" 2>/dev/null || echo 0) + before - after )) > "$D/freed"; now > "$RUN/game-reclaimed"
+		ev "game reclaim $((before - after))"; fi
+	rmdir "$D/reclaiming" 2>/dev/null; return 0
+}
+reclaim_end() { fr=$(cat "$D/freed" 2>/dev/null); rm -f "$D/freed" "$D/reclaim-at"; rmdir "$D/reclaiming" 2>/dev/null
+	[ -n "$fr" ] && [ "$fr" -ge $MIB ] && $HEALTH memory "game mode compressed $((fr / MIB)) MiB of the desktop's memory for the game; it comes back as the desktop is used" >/dev/null 2>&1; return 0; }
 sync_() {
 	mkdir -p "$D"; S=$(fs_sources); G=$(dbus_games); on=0; thr=0
 	if enabled; then [ -n "$S$G" ] && on=1
@@ -58,12 +112,12 @@ sync_() {
 		[ -e "$D/on" ] || { : > "$D/on"; $POWER set game=1 >/dev/null 2>&1; ev "game on"; }
 		[ $thr = 1 ] && [ ! -e "$D/throttled" ] && throttle_on
 		[ $thr = 0 ] && throttle_off
-	elif [ -e "$D/on" ]; then throttle_off; $POWER set game=0 >/dev/null 2>&1; rm -f "$D/on"; ev "game off"; fi
+	elif [ -e "$D/on" ]; then throttle_off; $POWER set game=0 >/dev/null 2>&1; rm -f "$D/on"; reclaim_end; ev "game off"; fi
 	return 0
 }
 # the watcher: one at a time (its folder is the lock), until game mode is over and no source is left
 watch_() { mkdir "$D/watch" 2>/dev/null || { p=$(cat "$D/watch/pid" 2>/dev/null); alive "$p" && return 0; rm -rf "$D/watch"; mkdir "$D/watch" || return 0; }
-	echo $$ > "$D/watch/pid"; while :; do sync_; [ -e "$D/on" ] || [ -n "$(ls "$D"/src.* 2>/dev/null)" ] || break; sleep ${GM_TICK:-2}; done; rm -rf "$D/watch"; }
+	echo $$ > "$D/watch/pid"; while :; do sync_; reclaim_; [ -e "$D/on" ] || [ -n "$(ls "$D"/src.* 2>/dev/null)" ] || break; sleep ${GM_TICK:-2}; done; rm -rf "$D/watch"; }
 # (a process of its own, in a session of its own: a subshell would keep the caller's $$ as its pid, and could go with the
 #  caller's session; the QEMU check found nothing putting things back after a game crashed)
 watcher() { [ -n "$GM_NOWATCH" ] && return 0; p=$(cat "$D/watch/pid" 2>/dev/null); alive "$p" && return 0
@@ -72,7 +126,8 @@ status() {
 	sync_; printf '{"ok":true,"enabled":%s,"on":%s,"throttled":%s,"sources":[' "$(enabled && echo true || echo false)" "$( [ -e "$D/on" ] && echo true || echo false)" "$( [ -e "$D/throttled" ] && echo true || echo false)"
 	s=; fs_sources | while read -r a k p; do printf '%s{"src":%s,"kind":%s,"pid":%s}' "$s" "$(js "$a")" "$(js "$k")" "$( [ "$p" = - ] && echo null || echo "$p")"; s=,; done
 	printf '],"games":['; s=; dbus_games | while read -r p u; do printf '%s{"pid":%s,"name":%s}' "$s" "$p" "$(js "$(cat $PROC/$p/comm 2>/dev/null)")"; s=,; done
-	printf '],"cpu":%s}\n' "$(js "$(sed -n 's/^game=//p' "$RUN/power-now" 2>/dev/null)")"
+	printf '],"cpu":%s,"reclaim":%s,"freed":%s,"notFreeing":%s}\n' "$(js "$(sed -n 's/^game=//p' "$RUN/power-now" 2>/dev/null)")" \
+		"$( [ "$(setting reclaim)" = 0 ] && echo false || echo true)" "$(cat "$D/freed" 2>/dev/null || echo 0)" "$(js "$(reclaim_why)")"
 }
 word() { case "$1" in ''|*[!a-z]*) return 1;; esac; [ ${#1} -le 12 ]; }
 case "$1" in
@@ -83,7 +138,9 @@ off) word "$2" || exit 2; rm -f "$D/src.$2"; sync_; status ;;
 status) status ;;
 sync) sync_; [ -e "$D/on" ] && watcher; exit 0 ;;
 watch) watch_ ;;
-set) case "$2" in enabled=0|enabled=1) ;; *) echo '{"ok":false,"error":"enabled=0 or enabled=1"}'; exit 2;; esac
-	mkdir -p "${CONF%/*}"; echo "$2" > "$CONF.t" && mv "$CONF.t" "$CONF"; sync_; status ;;
-*) echo "usage: gamemode on SRC KIND [PID] | off SRC | status | set enabled=0|1 | sync | watch"; exit 2 ;;
+reclaim) sync_; reclaim_; status ;;   # (one step now: the watcher's, for the test)
+set) case "$2" in enabled=0|enabled=1|reclaim=0|reclaim=1) ;; *) echo '{"ok":false,"error":"enabled=0|1 or reclaim=0|1"}'; exit 2;; esac
+	# (both settings kept: the one not named as it was)
+	mkdir -p "${CONF%/*}"; k=${2%%=*}; { for o in enabled reclaim; do [ $o = $k ] && continue; v=$(setting $o); [ -n "$v" ] && echo "$o=$v"; done; echo "$2"; } > "$CONF.t" && mv "$CONF.t" "$CONF"; sync_; status ;;
+*) echo "usage: gamemode on SRC KIND [PID] | off SRC | status | set enabled=0|1 | set reclaim=0|1 | sync | watch | reclaim"; exit 2 ;;
 esac

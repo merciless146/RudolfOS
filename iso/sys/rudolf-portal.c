@@ -691,7 +691,11 @@ static void portal_method(GDBusConnection *c, const char *sender, const char *pa
 	} else if (!strcmp(iface, "org.freedesktop.portal.Notification")) {
 		if (!strcmp(method, "AddNotification")) {
 			const char *id; GVariant *n; g_variant_get(p, "(&s@a{sv})", &id, &n);
-			g_string_append(j, ",\"kind\":\"notify\",\"title\":"); jstr(j, opt_s(n, "title")); g_string_append(j, ",\"body\":"); jstr(j, opt_s(n, "body")); g_string_append(j, "}");
+			g_string_append(j, ",\"kind\":\"notify\",\"title\":"); jstr(j, opt_s(n, "title")); g_string_append(j, ",\"body\":"); jstr(j, opt_s(n, "body"));
+			/* 1.6.3 (plan Part 14, item 2): an urgent one (a call coming in, an alarm ringing) is shown at once in game mode */
+			const char *pri = opt_s(n, "priority"), *cat = opt_s(n, "category");
+			if ((pri && !strcmp(pri, "urgent")) || (cat && (!strcmp(cat, "call.incoming") || !strcmp(cat, "alarm.ringing")))) g_string_append(j, ",\"urgent\":true");
+			g_string_append(j, "}");
 			char rid[48]; snprintf(rid, sizeof rid, "n%ld-%u", (long)getpid(), ++SEQ); write_request(rid, j); g_variant_unref(n);
 		}
 		g_dbus_method_invocation_return_value(inv, NULL);
@@ -753,7 +757,12 @@ static void notif_method(GDBusConnection *c, const char *sender, const char *pat
 		const char *appn, *icon, *sum, *body; guint32 rep; GVariant *acts, *hints; gint32 tmo;
 		g_variant_get(p, "(&su&s&s&s@as@a{sv}i)", &appn, &rep, &icon, &sum, &body, &acts, &hints, &tmo);
 		GString *j = g_string_new("{\"app\":"); char *app = caller_app(sender); jstr(j, *app ? app : appn); g_free(app);
-		g_string_append(j, ",\"kind\":\"notify\",\"title\":"); jstr(j, sum); g_string_append(j, ",\"body\":"); jstr(j, body); g_string_append(j, "}");
+		g_string_append(j, ",\"kind\":\"notify\",\"title\":"); jstr(j, sum); g_string_append(j, ",\"body\":"); jstr(j, body);
+		/* 1.6.3 (plan Part 14, item 2): critical (urgency 2), or a call coming in: shown at once in game mode */
+		guchar urg = 1; const char *cat = NULL;
+		if (hints) { g_variant_lookup(hints, "urgency", "y", &urg); g_variant_lookup(hints, "category", "&s", &cat); }
+		if (urg >= 2 || (cat && (!strncmp(cat, "call.incoming", 13) || !strncmp(cat, "alarm", 5)))) g_string_append(j, ",\"urgent\":true");
+		g_string_append(j, "}");
 		char rid[48]; guint32 nid = ++SEQ; snprintf(rid, sizeof rid, "n%ld-%u", (long)getpid(), nid); write_request(rid, j); g_string_free(j, TRUE);
 		g_variant_unref(acts); g_variant_unref(hints);
 		g_dbus_method_invocation_return_value(inv, g_variant_new("(u)", rep ? rep : nid));

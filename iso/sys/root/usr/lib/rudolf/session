@@ -771,6 +771,9 @@ while :; do
 				# 1.5.6: and 5 minutes while it is busy getting its memory back (see above): on the Vivobook closing Steam
 				# left the desktop white while it did, and it was restarted after 62 s (memory never reached critical)
 				[ $((W - BUSY_T)) -lt 30 ] && [ $LIM -lt 300 ] && LIM=300
+				# 1.6.3 (Part 14, item 1): and 5 minutes after game mode compressed the desktop's memory for a game: its pages
+				# come back from the compressed swap as it is used (the 1.5.6 white desktop, on purpose this time)
+				GR=$(cat /run/rudolf/game-reclaimed 2>/dev/null); [ -n "$GR" ] && [ $(( $(date +%s) - GR )) -lt 300 ] 2>/dev/null && LIM=300
 				[ $W -lt $GRACE ] && [ $((W - MT)) -gt $LIM ] && AGE=0   # just woke: not yet
 				# 1.5.6: behind a game, the desktop's page is hidden, and Chromium slows or freezes a hidden page's timers
 				# (more so when memory is short), so its heartbeat stops. On the Vivobook, memory ran short with a Steam

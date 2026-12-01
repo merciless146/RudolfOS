@@ -6,6 +6,8 @@
  *   GET  game/status                                              on, why (the sources, the games that asked through
  *                                                                 GameMode's D-Bus API), the desktop slowed, the setting
  *   POST game/set?enabled=0|1                                     Settings › System health › Memory › Game mode
+ *   POST game/set?reclaim=0|1                                     1.6.3 (Part 14): "In game mode, free memory for the game":
+ *                                                                 the desktop's memory compressed while a full screen is in front
  * Only the desktop reaches these (the peer check); a game reaches game mode only through rudolf-portal's GameMode API. */
 #ifndef GM_SH
 #define GM_SH "/usr/lib/rudolf/gamemode"
@@ -23,8 +25,10 @@ static void api_game(struct req *r, const char *what, int post)
 		if (!gm_word(src, SRC) || !gm_word(kind, KIND)) { reply_err(r->fd, 400, "src=page|native and kind=page|linux|oracle"); return; }
 		if (p > 1) snprintf(cmd, sizeof cmd, GM_SH " on %s %s %ld 2>/dev/null", src, kind, p); else snprintf(cmd, sizeof cmd, GM_SH " on %s %s 2>/dev/null", src, kind);
 	} else if (!strcmp(what, "off")) { if (!gm_word(src, SRC)) { reply_err(r->fd, 400, "src=page|native"); return; } snprintf(cmd, sizeof cmd, GM_SH " off %s 2>/dev/null", src); }
-	else if (!strcmp(what, "set")) { char *e = qparam(r->query, "enabled"); if (!e || (strcmp(e, "0") && strcmp(e, "1"))) { reply_err(r->fd, 400, "enabled=0|1"); return; }
-		snprintf(cmd, sizeof cmd, GM_SH " set enabled=%s 2>/dev/null", e); }
+	else if (!strcmp(what, "set")) { char *e = qparam(r->query, "enabled"), *rc = qparam(r->query, "reclaim");   /* (1.6.3 Part 14: reclaim=) */
+		const char *k = e ? "enabled" : "reclaim", *v = e ? e : rc;
+		if (!v || (e && rc) || (strcmp(v, "0") && strcmp(v, "1"))) { reply_err(r->fd, 400, "enabled=0|1 or reclaim=0|1"); return; }
+		snprintf(cmd, sizeof cmd, GM_SH " set %s=%s 2>/dev/null", k, v); }
 	else { reply_err(r->fd, 404, "unknown game mode action"); return; }
 	char *o = run_out(cmd); if (!o || o[0] != '{') { free(o); reply_err(r->fd, 500, "gamemode failed"); return; }
 	reply(r->fd, 200, "application/json", o, strlen(o), NULL); free(o);

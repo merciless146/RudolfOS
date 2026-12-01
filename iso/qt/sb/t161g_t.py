@@ -10,6 +10,8 @@
 #   4   not said again for 6 s: everything back by itself, as it was before
 #   5-6 a stand-in game (a process) full screen on the native desktop's word, then killed: off within seconds, as before
 #   7   the desktop came up, and still answers after
+#   8-10 (1.6.3, Part 14, FIX=1) the desktop's memory compressed into zram on the real kernel (memory.reclaim), not below its
+#        floor, System health told, the desktop answering after
 #   python3 t161g_t.py REL-DIR      (REL-DIR with the release's boot.iso; SB_PARTS and QEMU as for t160; root; QEMU_ACCEL=kvm; FIX=1)
 import os, sys, time, re, subprocess, shutil, struct, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE); ISO = os.path.dirname(QT)
@@ -132,6 +134,23 @@ try:
         ok('6. ...the game crashes (killed): off within seconds, everything as before', kv(b2, 'W') == w0 and kv(b2, 'CTL') == ctl0 and kv(b2, 'GAME') == '0', o)
         o = run(g, "rm -f /run/rudolf/heartbeat; sleep 20; ls /run/rudolf/heartbeat && echo STILL-UP", 60)
         ok('7. the desktop still answers after', 'STILL-UP' in o, o)
+        # 1.6.3 (docs/plan-1.6.3.md Part 14, item 1): the desktop's memory compressed on the real kernel (memory.reclaim on its
+        # group into the release's zram). Time and memory are stood in (GM_NOW: 40 s later; GM_MEMINFO: memory short, the swap
+        # free; GM_ENGINE: Lite's floor of 150 MiB), so the kernel's own part is what is checked: memory.current going down, the
+        # pages going to zram, the desktop answering afterwards and nothing closed.
+        if FIX:
+            P8 = ("N=/tmp/gmnow; date +%s > $N; export GM_NOW=$N GM_NOWATCH=1 GM_MEMINFO=/tmp/gmmi GM_ENGINE=/tmp/gmeng; echo webkit > /tmp/gmeng; "
+                  "printf 'MemTotal: 3000000 kB\\nMemAvailable: 600000 kB\\nSwapTotal: 3000000 kB\\nSwapFree: 2900000 kB\\n' > /tmp/gmmi; "
+                  "pgrep -c -f -- --rudolf-kiosk; echo B=$(cat /sys/fs/cgroup/desktop/memory.current); echo ZB=$(awk '/zram/{print $4}' /proc/swaps | head -1); "
+                  f"{GM} on page linux >/dev/null; echo $(( $(cat $N) + 40 )) > $N; {GM} on page linux >/dev/null; {GM} reclaim; echo; "
+                  "echo A=$(cat /sys/fs/cgroup/desktop/memory.current); echo ZA=$(awk '/zram/{print $4}' /proc/swaps | head -1); "
+                  f"{GM} off page; echo; cat /run/rudolf/game-reclaimed; tail -3 /persist/var/log/health.log /run/rudolf/health.log 2>/dev/null; pgrep -c -f -- --rudolf-kiosk")
+            o = run(g, P8, 180)
+            B8, A8 = int(kv(o, 'B') or 0), int(kv(o, 'A') or 0); M_ = 1048576
+            ok('8. the real kernel: the desktop\'s group gave back its idle memory (memory.reclaim), not below its floor', B8 > A8 > 0 and A8 >= 150 * M_ - 8 * M_ and '"freed":' in o and '"freed":0' not in o.split('"on":false')[0], f'before {B8 // M_} MiB, after {A8 // M_} MiB\n{o}')
+            ok('9. ...into the compressed swap (zram\'s use went up), and System health says how much', int(kv(o, 'ZA') or 0) > int(kv(o, 'ZB') or 0) and 'game mode compressed' in o, o)
+            o = run(g, "rm -f /run/rudolf/heartbeat; sleep 25; ls /run/rudolf/heartbeat && echo STILL-UP; pgrep -c -f -- --rudolf-kiosk", 90)
+            ok('10. ...the desktop answers afterwards, nothing of it closed', 'STILL-UP' in o, o)
         stop(vm, g); vm = None
   except SystemExit: out('stopped early')
 finally:

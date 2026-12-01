@@ -65,6 +65,7 @@ mods.append('orapw63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 7, step 1): Oracle'
 mods.append('extwin63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 7, steps 3 to 6): the Chromium window opened from Oracle, where extensions run (after oracle58.js, oraclosed61.js and orapw63.js: it adds to __oracleMenu and takes Lite's "Open in Chromium"; Settings › Oracle › Extensions)
 mods.append('termhelp63.js')   # 1.6.3: the Command Prompt's HELP, HELP ALL and HELP <name> (FreeBuff's user test)
 mods.append('power63.js')   # 1.6.3: Shut down, Restart and Sign out ask about unsaved work; ⏻ Power gives a choice in the browser edition (after core25.js)
+mods.append('gamemode63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 14): game mode frees the computer for the game (after game51.js, gamesleep59.js, gamemode61.js, office45.js)
 mods.append('blzbox61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 27): Blitzen's code runs, links and actions sandboxed (after blitzen26.js, blitzknow60.js, blzdev60.js)
 changes=open(os.path.join(here,'../CHANGELOG.md')).read()   # "What's new" and the notice after an update
 # 1.5.9: Search in Settings: the pages' sections and settings (made by iso/qt/shell2/setsearch59_t.js --write)

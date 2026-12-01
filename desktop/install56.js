@@ -152,7 +152,7 @@ async function wzLinuxFile(path,k){const nm=path.at(-1),ai=k=='appimage';const W
   <p>${ai?'An AppImage holds the program and what it needs in one file: nothing is installed. It opens in its own window (the first start takes a moment while it unpacks).':'This is a Linux program, or an installer that asks its own questions. It runs in its own window.'}</p>
   <p class='wznote'>Linux programs run with your account's rights inside Linux. Run programs only from sources you trust.</p><p class='wzstep'></p>`);
  const step=t=>{const e=W.body.querySelector('.wzstep');if(e)e.textContent=t};
- const run=async()=>{try{await lxApi('debian/runfile?kind='+k+'&file='+encodeURIComponent(file));logEvt('sys',`Ran ${nm} in Linux`);step('Starting '+nm+'… It opens above the desktop in a moment.');setTimeout(()=>W.el.isConnected&&W.close(),4000)}catch(e){step(e.message)}};
+ const run=async()=>{try{await lxApi('debian/runfile?kind='+k+'&file='+encodeURIComponent(file));logEvt('sys',`Ran ${nm} in Linux`);step('Starting '+nm+'…'+(typeof lxAbove!='function'||lxAbove()?' It opens above the desktop in a moment.':''));setTimeout(()=>W.el.isConnected&&W.close(),4000)}catch(e){step(e.message)}};
  const keep=async()=>{try{await lxApi('debian/keepfile?file='+encodeURIComponent(file)+'&name='+encodeURIComponent(title));logEvt('sys',`Put ${nm} in the Start menu`);
    DEB.appsAt=0;await debApps().catch(()=>{});try{lxRegister()}catch(e){}step(title+' is in the Start menu now. A copy is kept with your apps, so the file in Downloads can be moved or removed.')}catch(e){step(e.message)}};
  wzFoot(W,[['Run',run,1],['Keep it in the Start menu',keep],['Cancel',()=>W.close()]]);return W}

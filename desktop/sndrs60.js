@@ -181,5 +181,5 @@ if (typeof document=='object') new MutationObserver(ms=>{ for (const r of ms) fo
 let RS_BATLOW=false;
 if (typeof batDraw=='function') { const _b=batDraw; batDraw=function(){ const r=_b.apply(this,arguments); try{ const b=PWR&&PWR.battery; if (!b) return r;
  const lv=b.capacity, ch=b.status=='Charging'||(PWR.ac&&b.status!='Discharging');
- if (!ch&&lv<=10&&!RS_BATLOW) { RS_BATLOW=true; notify('🪫 Battery low',`${lv}% left. Plug in the charger soon.`,{app:'Power',kind:'warn',snd:'battery'}) }
+ if (!ch&&lv<=10&&!RS_BATLOW) { RS_BATLOW=true; notify('🪫 Battery low',`${lv}% left. Plug in the charger soon.`,{app:'Power',kind:'warn',snd:'battery',urgent:true}) }
  else if (ch||lv>15) RS_BATLOW=false }catch(e){} return r } }

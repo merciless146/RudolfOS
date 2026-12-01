@@ -8,6 +8,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New: **game mode frees the computer for the game** (plan Part 14; Chromium and Lite): behind a Linux game full screen,
+  after 30 s the desktop's own memory is compressed into zram (down to 300 MiB on Chromium, 150 on Lite; again every minute;
+  never with memory plentiful, without swap or with it nearly full; not on Native, nor for a GameMode request alone; nothing
+  closed), System health says how much, and the watchdog gives the desktop 5 minutes to come back. The low battery, a Linux
+  app's call or alarm, and errors still pop up while other notifications wait. The open windows are kept while a game runs,
+  and offered back after a restart during it. "It opens above the desktop" is no longer said on Native.
 - Fixed: **an installed update is started by the firmware with its own kernel, not handed over to** (the Dell Latitude 5400
   that stopped at the logo after updates): each installed system keeps its own start-up file, and the start-up puts it in the
   drive's EFI system partition and restarts once when the system it starts is not the running kernel's (the old file kept
