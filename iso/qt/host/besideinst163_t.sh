@@ -83,7 +83,7 @@ ok "6. besideinst.sh: rudolf-gptadd --expect the plan's table, three partitions 
 if [ -n "$FULL" ]; then
 	o=$(I $L)
 	P=$($W/gpt list $L 1 | awk '$1=="part"{print $2, $5, $6}' | tr '\n' ';')
-	ok "7. installed: Windows' four partitions as they were, then RUDOLFBOOT (5, an EFI system partition), RUDOLFMEDIA (6) and RUDOLFDATA (7)" "$(e "$o" | grep -q '^rc=0$' && e "$o" | grep -q 'Rudolf OS is installed beside the other systems' && [ "$P" = "1 esp EFI_system_partition;2 msr Microsoft_reserved_partition;3 windows Basic_data_partition;4 winrecovery Recovery;5 esp RUDOLFBOOT;6 linux RUDOLFMEDIA;7 linux RUDOLFDATA;" ] && [ "$(sums)" = "$S0" ] && echo 1)" "$o / $P"
+	ok "7. installed: Windows' four partitions as they were, then RUDOLFBOOT (5, an EFI system partition), RUDOLFMEDIA (6) and RUDOLFDATA (7)" "$(e "$o" | grep -q '^rc=0$' && e "$o" | grep -q 'Rudolf OS is installed beside the other systems' && [ "$P" = "1 esp EFI_system_partition;2 msr Microsoft_reserved_partition;3 data Basic_data_partition;4 winrecovery Recovery;5 esp RUDOLFBOOT;6 linux RUDOLFMEDIA;7 rudolfdata RUDOLFDATA;" ] && [ "$(sums)" = "$S0" ] && echo 1)" "$o / $P"
 	mkdir -p $W/m/b $W/m/n $W/m/d $W/m/i
 	mount -t vfat -o ro ${L}p5 $W/m/b && mount -t iso9660 -o ro,loop $W/rel/boot.iso $W/m/i && mount -t vfat -o ro,loop $W/m/i/efi/efiboot.img $W/m/n
 	ok "8. RUDOLFBOOT: a FAT labelled RUDOLFBOOT holding exactly the boot image's start-up files (shim, the menu, rudolf.efi, recovery.efi, the menu's entries)" "$(blkid ${L}p5 | grep -q 'LABEL="RUDOLFBOOT"' && diff -r $W/m/n $W/m/b >/dev/null && [ -s $W/m/b/EFI/BOOT/BOOTX64.EFI ] && echo 1)" "$(blkid ${L}p5; diff -r $W/m/n $W/m/b | head -5)"
