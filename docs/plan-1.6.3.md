@@ -2532,8 +2532,32 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
      - **Checks:** `iso/qt/host/besidelayout163_t.sh` (12 cases, real loop drives made with partx: a Windows layout with Rudolf
        OS's three partitions beside it, and Install here's; rudolfd in a private mount namespace with a stand-in `/sys` and EFI
        variables); `fwswitch163_t.sh` and `ownimg163_t.sh` follow; the start-up's other tests unchanged.
+   - **Step 6, built (2026-12-01): the install itself, `install.sh beside DISK [--size GB]`** (`besideinst.sh`):
+     1. the plan again, now (every refusal of the dry run stands), the size taken; the power checked;
+     2. the release: the newest at this computer's update address, downloaded and checked as Make a USB stick does
+        (`rudolf-update stick-fetch`: its signed list, its layers, its own `boot.iso`), the official recovery system beside it,
+        its boot image's start-up files signed as they must be (`bootfiles.sh verify`). So the new drive's start-up files and
+        its system are one release's, and it starts with no handover. Nothing of the drive is written before this is all right;
+     3. the drive: nothing on it in use;
+     4. the table: `rudolf-gptadd --expect` the plan's table, three partitions (RUDOLFBOOT, RUDOLFMEDIA, RUDOLFDATA); the
+        kernel told of those three only;
+     5. RUDOLFBOOT: FAT, the boot image's start-up files copied in and read back;
+     6. RUDOLFMEDIA: the boot image whole, read back;
+     7. RUDOLFDATA: ext4 ready for encryption, the release's system copied and checked (`os_check`);
+     8. the firmware entry for RUDOLFBOOT, first (`rudolfd --boot-entry beside PART`).
+
+     A step after 4 that fails takes the three out again (`rudolf-gptadd --remove`, which takes out **only** an entry named
+     RUDOLFBOOT, RUDOLFMEDIA or RUDOLFDATA of Rudolf OS's kinds, so no other system's partition can be taken out this way),
+     leaving the drive byte for byte as it was. `rudolf-gptadd` adds up to three now. **The size:** the dry run's
+     `--size GB` (whole GB of 1024 MiB, as Windows' Disk Management counts them): from 16 GB to the free area after
+     RUDOLFBOOT and RUDOLFMEDIA, the rest left free right after RUDOLFDATA.
+     **Checks:** `besideinst163_t.sh` (a real loop drive laid out as Windows lays one out, the release stood in for: the
+     refusals before anything is written; a failed step putting the drive back byte for byte; on GitHub's runner, which has
+     FAT and ISO 9660, the whole install, Windows' partitions unchanged, and the start-up's helpers finding the three);
+     `beside163_t.sh` (the size, three partitions), `gptadd163_t.sh` (three; `--remove` and its refusals),
+     `besidelayout163_t.sh` (`--boot-entry beside`).
      - **Left of the writing step, in order:**
-       1. `install.sh beside DISK [--size GB]` itself: the dry run again (with the chosen size), `rudolf-gptadd`, `partx -a` for exactly the two, the start-up
+       1. ~~`install.sh beside DISK [--size GB]` itself~~ (step 6, built): the dry run again (with the chosen size), `rudolf-gptadd`, `partx -a` for exactly the two, the start-up
           image into RUDOLFBOOT, RUDOLFDATA made and the system written into its slots, then the firmware entry (rudolfd's
           `boot_entry`, `HD(N,GPT,...)`), each step checked;
        2. "Remove Rudolf OS from this drive";

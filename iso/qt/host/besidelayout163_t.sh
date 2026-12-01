@@ -137,4 +137,11 @@ o=$(RD $W/rudolfd --boot-entry check); v2=$(dump)
 ok "11. ...checked again: right, nothing changed" "$(e "$o" | grep -q '"Rudolf OS" is right' && [ "$v" = "$v2" ] && echo 1)" "$o"
 cp $W/inst.img $W/disk; rm -f $W/sys/class/block/nvme0n1p7; mkdir -p $W/sys/class/block/nvme0n1p3; o=$(RD sh -c "echo /dev/nvme0n1p3 > /etc/rudolf/persist; $W/rudolfd --boot-entry check")
 ok "12. Install here's drive is still taken as before (partition 3, its MBR layout), not as beside another system" "$(! e "$o" | grep -q 'beside another system' && e "$o" | grep -q 'The drive: /dev/nvme0n1' && echo 1)" "$o"
+# install.sh beside makes the entry for the drive it has just installed, from the USB stick: rudolfd --boot-entry beside PART
+cp $W/bes.img $W/disk; rm -rf $W/sys/class/block/nvme0n1p3; ln -s ../../devices/pci0000:00/0000:00:02.2/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p7 $W/sys/class/block/nvme0n1p7
+rm -f $W/vars/Boot0001-* $W/vars/Boot0002-*; python3 -I -c "import struct,sys; open(sys.argv[1]+'/BootOrder-8be4df61-93ca-11d2-aa0d-00e098032b8c','wb').write(struct.pack('<IH',7,0))" $W/vars
+o=$(RD sh -c "rm -f /run/rudolf/persistent; echo /dev/sdz3 > /etc/rudolf/persist; $W/rudolfd --boot-entry beside /dev/nvme0n1p7; echo rc=\$?"); v=$(dump)
+ok "13. rudolfd --boot-entry beside RUDOLFDATA (from the stick, the new drive's): its entry made for RUDOLFBOOT and first, whatever the running system's own files are" "$(e "$o" | grep -q '^rc=0$' && e "$v" | grep -q "^Boot0001 \"Rudolf OS\" $WANT$" && e "$v" | grep -q '^BootOrder=0001,0000$' && echo 1)" "$o / $v"
+cp $W/inst.img $W/disk; o=$(RD sh -c "$W/rudolfd --boot-entry beside /dev/nvme0n1p7; echo rc=\$?")
+ok "14. ...and refused for a drive without Rudolf OS beside another system (no RUDOLFBOOT), nothing written" "$(e "$o" | grep -q '^rc=2$' && e "$o" | grep -q 'is not RUDOLFDATA beside another system' && [ "$(dump)" = "$v" ] && echo 1)" "$o"
 e "$((N-F))/$N passed"; [ $F = 0 ]
