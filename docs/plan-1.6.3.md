@@ -867,7 +867,7 @@ The audit (every request and every shell ask of `iso/sys/apps/settings*.c`, agai
 | Update and recovery | Install from; Replace the boot files' messages; a boot image's refusal | install/images, job | yes | works (the refusal only in the log) | missing / none / log only | works; said at once (both) |
 | Network | every button (Wi-Fi, Manual address, Proxy, Metered, Hotspot, VPN, modems) | 30 requests, all `"/api/..."` written out | yes, every one | works | **owner: "almost all" fail** | not found from the code |
 
-- **Fixed (PR, branch `native-settings-buttons`):** rudolf-native reads `stor`/`storgo` asks as the apps send them (OP and W still checked
+- **Fixed (#846, branch `native-settings-buttons`):** rudolf-native reads `stor`/`storgo` asks as the apps send them (OP and W still checked
   against its lists); User Settings' and Developer's seven actions added to the shell's list and to the page's (otpSetup, acResetDlg,
   acSetAllowed with the page's own administrator prompt, dkMakeUI/dkImportUI/dkShowPrivate for administrators, the page's User Settings
   for Apply); the page of one action for an account's change may save it; winapi.py reads the helpers (40 requests added to
