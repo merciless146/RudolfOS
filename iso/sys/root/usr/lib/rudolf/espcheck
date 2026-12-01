@@ -20,7 +20,14 @@
 # ESP_FETCH, ESP_STAGE (commands), ESP_HEALTH (a command: health KIND MESSAGE), ESP_PATH (stand-ins first in PATH),
 # ESP_TRIES and ESP_WAIT (the download's attempts and the seconds between them, while the network comes up).
 export PATH=${ESP_PATH:+$ESP_PATH:}/usr/sbin:/usr/bin:/sbin:/bin
-IMG=${ESP_IMG:-/live/media/efi/efiboot.img}; SBV=${SBVERIFY:-sbverify}; CERT=${SB_CERT:-/usr/share/rudolf/rudolf-sb.crt}
+IMG=${ESP_IMG:-/live/media/efi/efiboot.img}
+# 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): beside another system the start-up files are in RUDOLFBOOT, a partition of
+# their own, not in the boot image's EFI image (as on Install here's layout, where they are one): that partition is checked
+lbl_of() { blkid "$1" 2>/dev/null | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p'; }
+rbt_of() { _n=${1##*/}; for _s in /sys/class/block/$_n/$_n*; do [ -e "$_s/partition" ] || continue; [ "$(lbl_of "/dev/${_s##*/}")" = RUDOLFBOOT ] && { echo "/dev/${_s##*/}"; return 0; }; done; return 1; }
+disk_of() { case "$1" in /dev/nvme*p[0-9]*|/dev/mmcblk*p[0-9]*|/dev/loop*p[0-9]*) echo "${1%p[0-9]*}";; /dev/[sv]d[a-z][0-9]*) echo "${1%%[0-9]*}";; *) echo "$1";; esac; }
+[ -z "$ESP_IMG" ] && _per=$(cat /etc/rudolf/persist 2>/dev/null) && [ -n "$_per" ] && _rb=$(rbt_of "$(disk_of "$_per")") && IMG=$_rb
+SBV=${SBVERIFY:-sbverify}; CERT=${SB_CERT:-/usr/share/rudolf/rudolf-sb.crt}
 SYSD=${ESP_SYSD:-/persist/os/system}; DL=${ESP_DL:-/persist/os/esp-repair}
 FETCH=${ESP_FETCH:-rudolf-update fetch}; STAGE=${ESP_STAGE:-/usr/lib/rudolf/bootfiles.sh stage}
 health() { if [ -n "$ESP_HEALTH" ]; then $ESP_HEALTH "$1" "$2"; else rudolfd --health "$1" "$2" 2>/dev/null; fi; echo "$2"; }
@@ -38,8 +45,10 @@ housekeep() {
 	if [ -e "$B/pending" ]; then rm -f "$B/pending" "$B/boot.iso"
 		health boot "new boot files left by an older Rudolf OS for the start-up to write over the drive's whole start-up area were removed unwritten (they are put into its EFI system partition instead: Settings > Update and recovery)"; fi
 	PER=$(cat /etc/rudolf/persist 2>/dev/null); MED=$(cat /etc/rudolf/media 2>/dev/null)
-	case "$PER" in /dev/nvme*p3|/dev/mmcblk*p3) D=${PER%p3}; P=${D}p2;; /dev/[sv]d[a-z]3) D=${PER%3}; P=${D}2;; *) return 0;; esac
-	[ "$MED" = "$D" ] && [ -b "$P" ] || return 0
+	case "$PER" in /dev/nvme*p3|/dev/mmcblk*p3) D=${PER%p3}; P=${D}p2;; /dev/[sv]d[a-z]3) D=${PER%3}; P=${D}2;; *) D=; P=;; esac
+	# (beside another system: its RUDOLFBOOT, when the image it started from is on the same drive)
+	if [ -n "$PER" ] && _rb=$(rbt_of "$(disk_of "$PER")"); then D=$(disk_of "$PER"); P=$_rb; [ "$(disk_of "$MED")" = "$D" ] && MED=$D; fi
+	[ -n "$D" ] && [ "$MED" = "$D" ] && [ -b "$P" ] || return 0
 	mkdir -p $T/o; mount -t vfat -o rw "$P" $T/o 2>/dev/null || return 0
 	o=$(cd $T/o && find . -name '*.old' | sed 's|^\./||'); [ -n "$o" ] && { (cd $T/o && find . -name '*.old' -exec rm -f {} +); sync; }
 	umount $T/o

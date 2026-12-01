@@ -100,14 +100,31 @@ umount_media() { umount /mnt/media 2>/dev/null; [ -n "$MLOOP" ] && losetup -d "$
 # the one taken is the first whose drive also has its own RUDOLFDATA (partition 3) -- the drive Rudolf OS can actually run
 # from -- else the first, as before. With only drives without their own RUDOLFDATA found, a few seconds more are given for
 # a USB stick to appear (a stick written by Rufus has none, so that start waits up to 2.5 s more).
+# 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): Rudolf OS installed beside another system on the same drive has three
+# partitions of its own where the drive's free area was, numbered after the other system's (5, 6 and 7 on a Windows drive):
+# RUDOLFBOOT (its own EFI system partition, FAT), RUDOLFMEDIA (its boot image, ISO 9660, as a stick's partition 1) and
+# RUDOLFDATA. So each is found by what it is, on the drive in question, never by its number alone; Install here's layout
+# (2 the EFI system partition, 3 RUDOLFDATA, the image at the drive's start) is looked for first, exactly as before.
+lbl() { blkid "$1" 2>/dev/null | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p'; }
+typ() { blkid "$1" 2>/dev/null | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p'; }
+parts_of() { _n=${1##*/}; for _s in /sys/class/block/$_n/$_n*; do [ -e "$_s/partition" ] && echo "/dev/${_s##*/}"; done; }
+# DISK's partition labelled L: partition N first (Install here's), then any other of the drive's
+part_lbl() { if [ -n "$3" ]; then case "$1" in *[0-9]) _q=${1}p$3;; *) _q=${1}$3;; esac; [ -b "$_q" ] && [ "$(lbl "$_q")" = "$2" ] && { echo "$_q"; return 0; }; fi
+	for _q in $(parts_of "$1"); do [ -b "$_q" ] && [ "$(lbl "$_q")" = "$2" ] && { echo "$_q"; return 0; }; done; return 1; }
+# a boot image in a partition other than a drive's first (RUDOLFMEDIA): ISO 9660, on DISK, or on any drive
+iso_on() { for _q in $(parts_of "$1"); do case "$_q" in *[a-z]1|*p1) continue;; esac; [ -b "$_q" ] && [ "$(typ "$_q")" = iso9660 ] && { echo "$_q"; return 0; }; done; return 1; }
+iso_parts() { for _s in /sys/class/block/*/partition; do _q=${_s%/partition}; _q=/dev/${_q##*/}; case "$_q" in *[a-z]1|*p1) continue;; esac; [ -b "$_q" ] && [ "$(typ "$_q")" = iso9660 ] && echo "$_q"; done; }
+# RUDOLFDATA partitions other than a drive's third (beside another system)
+more_data() { for _s in /sys/class/block/*/partition; do _q=${_s%/partition}; _q=/dev/${_q##*/}; case "$_q" in *[a-z]3|*p3) continue;; esac; [ -b "$_q" ] && [ "$(lbl "$_q")" = RUDOLFDATA ] && echo "$_q"; done; }
 med_blk() { [ -b "$1" ]; }
-med_disk() { case "$1" in /dev/nvme*p[0-9]*|/dev/mmcblk*p[0-9]*) echo "${1%p[0-9]*}";; /dev/[sv]d[a-z][0-9]*) echo "${1%%[0-9]*}";; *) echo "$1";; esac; }
+med_disk() { case "$1" in /dev/nvme*p[0-9]*|/dev/mmcblk*p[0-9]*|/dev/loop*p[0-9]*) echo "${1%p[0-9]*}";; /dev/[sv]d[a-z][0-9]*) echo "${1%%[0-9]*}";; *) echo "$1";; esac; }
 med_data() { case "$1" in /dev/sr*) return 1;; esac; D=$(med_disk "$1"); case "$D" in *[0-9]) P3=${D}p3;; *) P3=${D}3;; esac
-	[ -b "$P3" ] && [ "$(blkid "$P3" 2>/dev/null | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p')" = RUDOLFDATA ]; }
+	[ -b "$P3" ] && [ "$(blkid "$P3" 2>/dev/null | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p')" = RUDOLFDATA ] && return 0
+	part_lbl "$D" RUDOLFDATA >/dev/null; }   # (1.6.3 Part 12: beside another system, RUDOLFDATA has another number)
 find_media() {
 	# partitions before whole disks
 	FOUND=""
-	for d in ${MEDIA_DEVS:-/dev/sr* /dev/sd?1 /dev/nvme?n?p1 /dev/vd?1 /dev/mmcblk?p1 /dev/sd? /dev/nvme?n? /dev/vd? /dev/mmcblk?}; do
+	for d in ${MEDIA_DEVS:-/dev/sr* /dev/sd?1 /dev/nvme?n?p1 /dev/vd?1 /dev/mmcblk?p1 $(iso_parts) /dev/sd? /dev/nvme?n? /dev/vd? /dev/mmcblk?}; do
 		med_blk "$d" || continue
 		wrong_kind "$d" && continue
 		mount_media "$d" || continue
@@ -130,7 +147,7 @@ SLOT=$(sed -n 's/.*rudolf\.slot=\([abr]\).*/\1/p' /proc/cmdline)
 [ -n "$SLOT" ] && ID=any
 # (1.4.1: and whole drives with the installed layout, partition 3 and no partition 1, after the partitions)
 inst_layout() { whole "$1" && case "$1" in *[0-9]) [ ! -b "${1}p1" ] && [ -b "${1}p3" ];; *) [ ! -b "${1}1" ] && [ -b "${1}3" ];; esac; }
-find_media_any() { [ "$ID" = any ] || return 1; for d in /dev/sr* /dev/sd?1 /dev/nvme?n?p1 /dev/vd?1 /dev/mmcblk?p1 /dev/sd? /dev/nvme?n? /dev/vd? /dev/mmcblk?; do [ -b "$d" ] || continue; whole "$d" && ! inst_layout "$d" && continue; [ -n "$MDEV" ] && [ "$d" != "$MDEV" ] && [ "${i:-0}" -lt 16 ] && continue; wrong_kind "$d" && continue; mount_media "$d" || continue; [ -e /mnt/media/rudolf/id ] && { MEDIA=$d; return 0; }; umount_media; done; return 1; }
+find_media_any() { [ "$ID" = any ] || return 1; for d in /dev/sr* /dev/sd?1 /dev/nvme?n?p1 /dev/vd?1 /dev/mmcblk?p1 $(iso_parts) /dev/sd? /dev/nvme?n? /dev/vd? /dev/mmcblk?; do [ -b "$d" ] || continue; whole "$d" && ! inst_layout "$d" && continue; [ -n "$MDEV" ] && [ "$d" != "$MDEV" ] && [ "${i:-0}" -lt 16 ] && continue; wrong_kind "$d" && continue; mount_media "$d" || continue; [ -e /mnt/media/rudolf/id ] && { MEDIA=$d; return 0; }; umount_media; done; return 1; }
 # 1.3.0: a slot's kernel first tries the drive the disc's kernel started from (rudolf.mediadev=, passed on at the
 # handover): with another Rudolf OS stick plugged in, "any Rudolf OS disc" could otherwise be that stick
 # (1.4.1: a whole drive is passed on as rudolf.mediadisk=: a slot's kernel from before 1.4.1 would mount it directly
@@ -164,14 +181,15 @@ done
 #    make it), when it has one;
 #  - otherwise as before: the first one found (a stick written by Rufus has none: running it live would take an
 #    installed computer's files away whenever one is plugged in). Which drive is the start drive: see BOOTVIA above.
-disk_of() { case "$1" in /dev/nvme*p[0-9]*|/dev/mmcblk*p[0-9]*) echo "${1%p[0-9]*}";; /dev/[sv]d[a-z][0-9]*) echo "${1%%[0-9]*}";; *) echo "$1";; esac; }
+disk_of() { case "$1" in /dev/nvme*p[0-9]*|/dev/mmcblk*p[0-9]*|/dev/loop*p[0-9]*) echo "${1%p[0-9]*}";; /dev/[sv]d[a-z][0-9]*) echo "${1%%[0-9]*}";; *) echo "$1";; esac; }
 part3() { case "$1" in *[0-9]) echo "${1}p3";; *) echo "${1}3";; esac; }
 is_data() { [ -b "$1" ] && [ "$(blkid "$1" 2>/dev/null | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p')" = RUDOLFDATA ]; }
 choose_persist() {
 	U=$(echo " $CMD " | sed -n 's/.* rudolf\.persist=\([^ ]*\) .*/\1/p')
 	if [ -n "$SLOT" ] && [ -n "$U" ]; then findfs "UUID=$U" 2>/dev/null && return; fi
 	if [ -n "$SLOT" ]; then findfs LABEL=RUDOLFDATA 2>/dev/null; return; fi
-	case "$MEDIA" in /dev/sr*|"") ;; *) D=$(disk_of "$MEDIA"); is_data "$(part3 "$D")" && { part3 "$D"; return; };; esac
+	case "$MEDIA" in /dev/sr*|"") ;; *) D=$(disk_of "$MEDIA"); is_data "$(part3 "$D")" && { part3 "$D"; return; }
+		part_lbl "$D" RUDOLFDATA && return;; esac   # (1.6.3 Part 12: beside another system)
 	findfs LABEL=RUDOLFDATA 2>/dev/null
 }
 PERSIST=""
@@ -194,7 +212,7 @@ if ! has rudolf.nopersist=1; then
 	HINT=$(echo " $CMD " | sed -n 's/.* rudolf\.persist=\([^ ]*\) .*/\1/p')
 	if [ -n "$SLOT" ] && { [ -z "$HINT" ] || ! slot_here; }; then
 		[ -n "$PERSIST" ] && umount /mnt/persist; PERSIST=""; BEST=""; BS=-1
-		for P in /dev/nvme?n?p3 /dev/mmcblk?p3 /dev/vd?3 /dev/sd?3; do
+		for P in /dev/nvme?n?p3 /dev/mmcblk?p3 /dev/vd?3 /dev/sd?3 $(more_data); do
 			is_data "$P" || continue
 			mount -t ext4 -o rw,noatime "$P" /mnt/persist 2>/dev/null || continue
 			if slot_here; then
@@ -204,7 +222,7 @@ if ! has rudolf.nopersist=1; then
 			umount /mnt/persist
 		done
 		[ -n "$BEST" ] && mount -t ext4 -o rw,noatime "$BEST" /mnt/persist 2>/dev/null && PERSIST=$BEST
-		[ -z "$PERSIST" ] && for P in /dev/nvme?n?p3 /dev/mmcblk?p3 /dev/vd?3 /dev/sd?3; do
+		[ -z "$PERSIST" ] && for P in /dev/nvme?n?p3 /dev/mmcblk?p3 /dev/vd?3 /dev/sd?3 $(more_data); do
 			is_data "$P" || continue
 			mount -t ext4 -o rw,noatime "$P" /mnt/persist 2>/dev/null || continue
 			[ -e /mnt/persist/os/system/$SLOT/complete ] && { PERSIST=$P; break; }
@@ -217,6 +235,7 @@ if ! has rudolf.nopersist=1; then
 	if [ -n "$SLOT" ] && [ -z "$MDEV" ] && [ -n "$PERSIST" ]; then
 		D=$(disk_of "$PERSIST"); case "$D" in *[0-9]) PM=${D}p1;; *) PM=${D}1;; esac
 		[ -b "$PM" ] || { inst_layout "$D" && PM=$D; }
+		_im=$(iso_on "$D") && PM=$_im   # (1.6.3 Part 12: beside another system, its RUDOLFMEDIA; partition 1 is the other's)
 		if [ "$PM" != "$MEDIA" ] && [ -b "$PM" ]; then
 			[ -n "$MEDIA" ] && umount_media
 			if mount_media "$PM" && [ -e /mnt/media/rudolf/id ]; then MEDIA=$PM
@@ -301,7 +320,8 @@ fw_own() { case "$1" in a|b|disc) own_build "$(fw_kern $1)";; *) return 1;; esac
 # the kept file is whole (its sha256) and carries that system's kernel
 fw_ok() { _f=$(fw_file "$1"); _k=$(fw_kern "$1"); [ -n "$_f" ] && [ -s "$_f" ] && [ -s "$_f.sha256" ] && [ "$(sha256sum "$_f" | cut -c1-64)" = "$(cut -c1-64 "$_f.sha256")" ] \
 	&& _v=$(kver "$_k") && [ -n "$_v" ] && grep -qaF "$_v" "$_f"; }
-fw_esp() { case "$PERSIST" in /dev/nvme*p3|/dev/mmcblk*p3) echo "${PERSIST%p3}p2";; /dev/[sv]d[a-z]3) echo "${PERSIST%3}2";; esac; }
+fw_esp() { [ -n "$PERSIST" ] && part_lbl "$(disk_of "$PERSIST")" RUDOLFBOOT && return   # (1.6.3 Part 12: beside another system)
+	case "$PERSIST" in /dev/nvme*p3|/dev/mmcblk*p3) echo "${PERSIST%p3}p2";; /dev/[sv]d[a-z]3) echo "${PERSIST%3}2";; esac; }
 fw_switch() {
 	[ -z "$NOFW" ] && [ -z "$REC" ] && [ -d /sys/firmware/efi ] && [ "$ENTRY" = rudolf-start.conf ] || return 1
 	[ "$1" = disc ] && { [ -n "$MEDIA" ] && [ ! -e /mnt/media/rudolf/bootonly ] || return 1; }
@@ -357,6 +377,7 @@ BI=/mnt/persist/os/bootimg
 if [ -n "$PERSIST" ] && [ -s $BI/pending ] && [ -s $BI/boot.iso ] && ! has rudolf.recovery=1; then
 	bgv() { sed -n "s/^$1=//p" $BI/pending; }
 	case "$PERSIST" in /dev/nvme*p3|/dev/mmcblk*p3) BD=${PERSIST%p3}; BP=${BD}p2;; /dev/[sv]d[a-z]3) BD=${PERSIST%3}; BP=${BD}2;; *) BD=""; BP="";; esac
+	_rb=$(part_lbl "$(disk_of "$PERSIST")" RUDOLFBOOT) && { BD=$(disk_of "$PERSIST"); BP=$_rb; }   # (1.6.3 Part 12: beside another system)
 	WHY=""; [ -n "$BD" ] && [ -b "$BP" ] || WHY="the drive's EFI system partition could not be found"
 	[ -z "$WHY" ] && [ "$(sha256sum $BI/boot.iso | cut -c1-64)" != "$(bgv sha)" ] && WHY="the kept copy is damaged"
 	NI=/tmp/bfi; NE=/tmp/bfn; OE=/tmp/bfo; mkdir -p $NI $NE $OE
@@ -419,7 +440,7 @@ REC=""; has rudolf.recovery=1 && REC=1
 # starts the stick's own). On the Vivobook a Lite engine that closed as it started was cured just by starting its
 # system without it; with no such internal system, the stick's own is used as before.
 if [ -n "$REC" ] && [ -z "$SLOT" ] && [ -n "$MEDIA" ] && is_usb "$(disk_of "$MEDIA")"; then
-	for P in /dev/nvme?n?p3 /dev/mmcblk?p3 /dev/sd?3 /dev/vd?3; do
+	for P in /dev/nvme?n?p3 /dev/mmcblk?p3 /dev/sd?3 /dev/vd?3 $(more_data); do
 		is_data "$P" || continue; is_usb "$(disk_of "$P")" && continue; [ "$P" = "$PERSIST" ] && break
 		[ -n "$PERSIST" ] && umount /mnt/persist
 		if mount -t ext4 -o rw,noatime "$P" /mnt/persist 2>/dev/null; then

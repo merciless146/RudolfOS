@@ -3884,6 +3884,40 @@ static size_t dp_fix(const unsigned char *path, size_t len, const unsigned char 
 	else memcpy(o + k, path + i, L);
 	k += L; i += L; memcpy(o + k, path + i, len - i); return k + len - i;
 }
+/* 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): Rudolf OS installed beside another system on a GPT drive keeps its start-up
+ * files in a partition of its own, RUDOLFBOOT (an EFI system partition, named so in the table), among the other system's.
+ * The drive alone cannot name it (the firmware would take the drive's first EFI system partition, the other system's), so the
+ * entry names the partition, HD(N,GPT,<its unique GUID>,start,size)/\EFI\BOOT\BOOTX64.EFI, as any partition's entry is
+ * named. PART: RUDOLFDATA's partition; DISK gets its drive. Returns 1 with HD (42 bytes) filled when that drive has one. */
+static int part_disk(const char *part, char *disk, size_t dn)
+{
+	char sp[160], rp[4096]; if (strncmp(part, "/dev/", 5) || strchr(part + 5, '/')) return 0;
+	snprintf(sp, sizeof sp, "/sys/class/block/%s/partition", part + 5); if (access(sp, F_OK)) return 0;
+	snprintf(sp, sizeof sp, "/sys/class/block/%s", part + 5); if (!realpath(sp, rp)) return 0;
+	char *e = strrchr(rp, '/'); if (!e) return 0; *e = 0; e = strrchr(rp, '/'); if (!e || !e[1]) return 0;
+	snprintf(disk, dn, "/dev/%s", e + 1); return 1;
+}
+static int beside_hd(const char *disk, unsigned char *hd)
+{
+	char f[160]; snprintf(f, sizeof f, "/sys/block/%s/queue/logical_block_size", disk + 5); long long bs = read_ll(f, 512);
+	if (bs != 512 && bs != 4096) return 0;
+	int fd = open(disk, O_RDONLY | O_CLOEXEC); if (fd < 0) return 0;
+	unsigned char h[92], e[1024]; uint64_t el = 0; uint32_t ne = 0, es = 0;
+	int ok = pread(fd, h, 92, (off_t)bs) == 92 && !memcmp(h, "EFI PART", 8);
+	if (ok) { memcpy(&el, h + 72, 8); memcpy(&ne, h + 80, 4); memcpy(&es, h + 84, 4); ok = el >= 2 && ne && ne <= 1024 && es >= 128 && es <= sizeof e && !(es % 8); }
+	static const unsigned char espg[16] = {0x28, 0x73, 0x2a, 0xc1, 0x1f, 0xf8, 0xd2, 0x11, 0xba, 0x4b, 0x00, 0xa0, 0xc9, 0x3e, 0xc9, 0x3b};
+	int found = 0;
+	for (uint32_t i = 0; ok && i < ne && !found; i++) {
+		if (pread(fd, e, es, (off_t)el * bs + (off_t)i * es) != (ssize_t)es) break;
+		if (memcmp(e, espg, 16)) continue;
+		char nm[40]; u16s(e + 56, 72, nm, sizeof nm); if (strcmp(nm, "RUDOLFBOOT")) continue;
+		uint64_t a, b; memcpy(&a, e + 32, 8); memcpy(&b, e + 40, 8); if (b < a || !a) break;
+		uint32_t n = i + 1; uint64_t sz = b - a + 1;
+		hd[0] = 4; hd[1] = 1; hd[2] = 42; hd[3] = 0; memcpy(hd + 4, &n, 4); memcpy(hd + 8, &a, 8); memcpy(hd + 16, &sz, 8);
+		memcpy(hd + 24, e + 16, 16); hd[40] = 2; hd[41] = 2; found = 1;   /* (the GPT's own GUID bytes, format GPT, signature a GUID) */
+	}
+	close(fd); return found;
+}
 /* a load option: attributes (active), the path's length, TITLE, the path */
 static size_t load_option(const char *title, const unsigned char *p, size_t pl, unsigned char *o, size_t on)
 {
@@ -3915,23 +3949,32 @@ static int boot_entry_run(int mode, str *rep)
 	if (access(RUN "/persistent", F_OK)) { REP("Rudolf OS is not installed on a drive here (no RUDOLFDATA in use).\n"); return 1; }
 	char *p = slurp("/etc/rudolf/persist", NULL); if (!p) { REP("The drive with your files is not known.\n"); return 1; } trim(p);
 	char disk[64] = ""; size_t pl = strlen(p);
-	if (!strncmp(p, "/dev/nvme", 9) || !strncmp(p, "/dev/mmcblk", 11)) { if (pl > 2 && !strcmp(p + pl - 2, "p3")) snprintf(disk, sizeof disk, "%.*s", (int)(pl - 2), p); }
+	/* (beside another system first: its RUDOLFDATA may have any number, 3 included) */
+	int beside = 0; unsigned char bhd[42];
+	{ char d2[64]; if (part_disk(p, d2, sizeof d2) && beside_hd(d2, bhd)) { snprintf(disk, sizeof disk, "%s", d2); beside = 1; } }
+	if (beside) ;
+	else if (!strncmp(p, "/dev/nvme", 9) || !strncmp(p, "/dev/mmcblk", 11)) { if (pl > 2 && !strcmp(p + pl - 2, "p3")) snprintf(disk, sizeof disk, "%.*s", (int)(pl - 2), p); }
 	else if (pl > 1 && p[pl - 1] == '3') snprintf(disk, sizeof disk, "%.*s", (int)(pl - 1), p);
-	free(p); if (!*disk) { REP("RUDOLFDATA is not partition 3 of a drive, as Install here makes it.\n"); return 1; }
+	free(p); if (!*disk) { REP("RUDOLFDATA is not partition 3 of a drive, as Install here makes it, nor beside another system with its own RUDOLFBOOT.\n"); return 1; }
 	char sp[128], rp[4096]; snprintf(sp, sizeof sp, "/sys/block/%s", disk + 5);
 	if (!realpath(sp, rp) || strstr(rp, "/usb") || strstr(rp, "/mmc")) { REP("%s is a USB stick or an SD card: the firmware starts it by itself.\n", disk); return 1; }
 	snprintf(sp, sizeof sp, "/sys/block/%s/removable", disk + 5); if (read_ll(sp, 0) == 1) { REP("%s is a removable drive.\n", disk); return 1; }
+	unsigned char hd[42] = {4, 1, 42, 0, 2, 0, 0, 0};
+	if (beside) { memcpy(hd, bhd, 42); { uint32_t pn; memcpy(&pn, hd + 4, 4); REP("Rudolf OS is beside another system on %s: its start-up files are in partition %u (RUDOLFBOOT).\n", disk, pn); } }
+	else {
 	unsigned char m[512]; int f = open(disk, O_RDONLY | O_CLOEXEC); if (f < 0) { REP("%s cannot be read.\n", disk); return 2; }
 	ssize_t got = pread(f, m, 512, 0); close(f); if (got != 512 || m[510] != 0x55 || m[511] != 0xaa) { REP("%s has no partition table.\n", disk); return 2; }
 	static const unsigned char zero[16];
 	if (memcmp(m + 446, zero, 16) || m[446 + 16 + 4] != 0xef || m[446 + 32 + 4] != 0x83 || !memcmp(m + 440, zero, 4)) { REP("%s does not have the installed layout (partition 2 the EFI system partition, 3 RUDOLFDATA, a disk signature).\n", disk); return 1; }
 	uint32_t st, sz; memcpy(&st, m + 446 + 16 + 8, 4); memcpy(&sz, m + 446 + 16 + 12, 4);
-	unsigned char hd[42] = {4, 1, 42, 0, 2, 0, 0, 0}; uint64_t st64 = st, sz64 = sz;
+	uint64_t st64 = st, sz64 = sz;
 	memcpy(hd + 8, &st64, 8); memcpy(hd + 16, &sz64, 8); memcpy(hd + 24, m + 440, 4); hd[40] = 1; hd[41] = 1;
+	}
 	unsigned char fp[64]; size_t fl = su16("\\EFI\\BOOT\\BOOTX64.EFI", fp);
-	unsigned char cd[24]; int hascd = cd_node(disk, cd);
+	unsigned char cd[24]; int hascd = beside ? 0 : cd_node(disk, cd);
 	/* the default path: the drive itself, or for a controller not named in disk_devpath the partition and the file */
-	unsigned char dp[400]; size_t dl = disk_devpath(rp, disk, dp, sizeof dp), whole = dl > 0;
+	/* (beside another system never the drive alone: the firmware would start the drive's first EFI system partition) */
+	unsigned char dp[400]; size_t dl = beside ? 0 : disk_devpath(rp, disk, dp, sizeof dp), whole = dl > 0;
 	if (!dl) {
 		memcpy(dp, hd, 42); dl = 42;
 		dp[dl] = 4; dp[dl + 1] = 4; dp[dl + 2] = (unsigned char)(4 + fl); dp[dl + 3] = 0; memcpy(dp + dl + 4, fp, fl); dl += 4 + fl;
