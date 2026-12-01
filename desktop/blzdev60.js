@@ -131,7 +131,8 @@ function blzDevDraw(el){if(!BLZD||!BLZD.devlink||!BLZD.devlinkToken||!el)return;
 {const _ui=blzChatUI;blzChatUI=function(W){const R=_ui(W);blzdSettings(true).then(S=>{if(!S)return;const bar=W.body.querySelector('.blzbar');if(!bar||bar.querySelector('.bddev'))return;
   const b=document.createElement('button');b.className='bddev';b.title='Your Rudolf OS repository and test computer (Developer mode)';b.textContent='Developer…';b.onclick=()=>blzDevApp();bar.appendChild(b)});return R}}
 /* ---------- Settings › Apps › Blitzen › Developer ---------- */
-{appsPanel=__after(appsPanel,function(c,W){if(!RD)return;const d=sp(c,`<div class='bdset'></div>`),b=d.querySelector('.bdset');
+/* (Settings › Developer since 1.6.3, Part 15: Apps until then) */
+{developerPanel=__after(developerPanel,function(c,W){if(!RD)return;const d=sp(c,`<div class='bdset'></div>`),b=d.querySelector('.bdset');
  const draw=async(said)=>{const S=await blzdSettings(true);if(!S){b.innerHTML='';return}
   b.innerHTML=`<h4 class='sh4'>Blitzen › Developer</h4>
    <div class='msg'>Blitzen can work on your own Rudolf OS repository (a fork: docs/custom-builds.md) and drive a test computer through your development link (docs/DEVLINK.md). It reads freely; it changes nothing without your Allow, each time: a new branch and a pull request (never your default branch, never merged), a workflow started, a command sent. Tokens are kept in this account's keyring${S.keyring?'':' (this computer has no account keyring: for the system alone)'}.</div>

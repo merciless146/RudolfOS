@@ -90,6 +90,16 @@ void s_radio(cairo_t *cr, double x, double y, int on, int sens);   /* (1.6.3) Ch
 
 /* ---- the pages: each a function that builds its blocks (settings_PAGE.c) */
 void page_about(void);
+void page_dev(void);                                  /* (1.6.3 Part 15) Settings › Developer: settings_dev.c */
+void p_all_insensitive(void);                         /* (1.6.3 Part 15) every control on the page shown but not usable */
+void usr_dev_sec(void);                               /* (1.6.3 Part 15) the sections Developer shows, from their files */
+void sec_devm_sec(void);
+void sec_devl_sec(void);
+void apps_devtools_sec(void);
+void apps_blzdev_sec(void);
+void about_dev_sec(void);
+void usr_moved(const char *what);                     /* (1.6.3 Part 15) "WHAT Settings › Developer." with its link */
+void dev_line(void);                                  /* (1.6.3 Part 15) Security's one line: Developer mode, and the link */
 void page_sys(void);
 typedef int (*SetDirty)(void);
 /* the page's state for the tests (RUDOLF_SET_STATE) */

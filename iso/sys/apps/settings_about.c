@@ -113,7 +113,12 @@ void page_about(void)
 	p_block(s_logo_block(t, s, mark, warn), 0, 0); g_free(t); g_free(s); g_free(mark);
 	TAB = s_table2(); p_block(TAB, 0, 0); rows();
 	{ static const char *const L[3] = { "Licences", "Help", "Copy details" }; GCallback C[3] = { G_CALLBACK(lic), G_CALLBACK(help), G_CALLBACK(copy) }; GtkWidget *b = p_buttons(L, 3, C, NULL); p_label_named("licences", b); }
-	p_h4("For developers");
+	usr_moved("The desktop page from a file and the shutdown timings are now in");
+}
+/* (Settings › Developer › The desktop page since 1.6.3, Part 15: About › For developers until then; settings_dev.c calls it) */
+void about_dev_sec(void)
+{
+	p_h4("The desktop page");
 	{ Cell *c = p_r2("Desktop page"); c_msg_m(c, "Install a newer Rudolf OS desktop page (index.html) from a file, for testing. The previous page is kept so you can roll back to it. This is not a system update.", 0, 0, 13);
 	  static const char *const L[3] = { "Update the page from a file…", "Roll back to the previous page", "Restart the desktop" }; GCallback C[3] = { G_CALLBACK(upd_file), G_CALLBACK(rollback), G_CALLBACK(restart) };
 	  GtkWidget *b = c_buttons(c, L, 3, C, NULL); p_label_named("updfile", b); }

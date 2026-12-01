@@ -98,8 +98,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('...and the brightness (part 2)', await vis('osd') || await q("!!document.querySelector('.briv')"));
   t = await page('upd');
   ok('...Update and recovery: no "Update from a file"', !/Update from a file|Update the page/i.test(t));
-  t = await page('about');
-  ok('...About › For developers: the desktop page from a file, and (1.4.5) no Cyberdeck test', /For developers/i.test(t) && /Update the page from a file/i.test(t) && !/Cyberdeck/i.test(t), t.slice(-500));
+  t = await page('dev');
+  ok('...Developer › The desktop page (About › For developers until 1.6.3): the page from a file, and (1.4.5) no Cyberdeck test', /The desktop page/i.test(t) && /Update the page from a file/i.test(t) && !/Cyberdeck/i.test(t), t.slice(-500));
   // 26
   t = await page('stor');
   ok('26. Storage: one Backup group, with when to use it', (t.match(/Backup/gi) || []).length >= 1 && /Back up everything/i.test(t));

@@ -131,5 +131,10 @@ async function fidoRequire(on){
  notify('Security key',on?'Your files now need your password and one of your keys.':'Your files open with your password alone again.',{app:'Settings'})}
 if(typeof usrPanelS=='function'){const _uf=usrPanelS;usrPanelS=function(c,W){const r=_uf.apply(this,arguments);try{if(USER&&USER.r!='guest'&&RD){
  const pk=c.querySelector('.pka'),row=pk&&pk.closest('.r2');
- if(row){/* (the old page-only key: no new ones; Remove stays for one that is there) */pk.style.display='none';const m=row.querySelector('.msg');if(m&&!USER.pk)m.textContent='Security keys are under Security keys below.'}
+ if(row){/* (the old page-only key: no new ones; Remove stays for one that is there) */pk.style.display='none';
+  /* 1.6.3 (plan Part 15, item 2): each way to sign in once: without an old key, its row is gone (Security keys below is
+     the one); with one, it is called what it is, with its Remove */
+  const cell=pk.parentElement,lab=cell&&cell.previousElementSibling;
+  if(!USER.pk){if(cell)cell.style.display='none';if(lab&&lab.tagName=='LABEL')lab.style.display='none'}
+  else{if(lab&&lab.tagName=='LABEL')lab.textContent='Older security key';const m=row.querySelector('.msg');if(m)m.textContent='Set up before 1.6.1, on this desktop only. New keys are added under Security keys below.'}}
  fidoRow(row?row.parentElement:c)}}catch(e){console.warn('fido61',e)}return r}}

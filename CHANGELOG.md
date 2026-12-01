@@ -8,6 +8,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New: **Settings › Developer** (plan Part 15): your publisher key, Developer mode (with "Use my own publisher key"), the
+  trusted package keys, the development link, the developer tools, Blitzen's developer settings and the desktop page, on one
+  page instead of five. Every account sees it; only an administrator can use or change anything on it. Security keeps one
+  line about Developer mode; User Settings lists the old "Security key" only for an account that still has one. Chromium,
+  Lite and Native alike.
 - Security: **rudolfd checks the administrator itself before Developer mode is turned on or a package signing key is
   trusted** (plan Part 15, item 7), as it already did for beta versions and the development link: the administrator's name
   and password are sent with the request and checked there (with the same lockout), not only by the desktop's prompt. Both

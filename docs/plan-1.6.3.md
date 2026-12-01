@@ -2754,6 +2754,12 @@ read as near-duplicates, and a developer makes a key on one page to paste it int
 8. **Checks**: the page tests of each section, run against the Developer tab (devkey59, devmode59, devlink40, tools56,
    blzdev60, pkg25's keys), a new one for the tab itself (its order, every account sees it, an administrator can use it and a standard account's controls are all disabled, rudolfd refusing too (item 7), the "Use my own publisher key"
    button, the old places' links), Native Settings' tests and the screenshots comparing Native with Chromium, and Settings search.
+- **Status (2026-11-30):** built by Claude, after item 7 (#841), on `settings-developer-tab`: the page (`settings25.js`
+  developerPanel, `dev63.js`, each module's section moved; `fido61.js` item 2; `pkg25.js` pkgTrustKey) and Native
+  (`settings_dev.c`; the sections made callable from `settings_usr.c`, `settings_sec.c`, `settings_apps.c`,
+  `settings_about.c`; `p_all_insensitive`; "storgo pkgkey"). Tests: `dev63_t.js` 17/17, the moved sections' own tests
+  pointed at the new page (devkey59, devmode59, dl140, blzdev60, settings144), Settings search rebuilt, Native's settings_t
+  with 23 pages (CI: native-apps-check; not built here, no GTK in this workspace).
 - **Who builds it** (AGENTS.md): the publisher key, Developer mode and the development link are keys, signing and the
   administrator's prompts: Claude. Moving the tools, Blitzen's and About's sections and Native's matching page may go to
   Freebuff, with Claude reviewing.
