@@ -36,7 +36,7 @@ static char *fmt_b(double b)
 }
 static double tw(const char *t, double px, int wt) { double w = 0; s_lines(t ? t : "", px, wt, 0, &w); return w; }
 static double sp_w(void) { double sp, a1; s_lines("a a", 13, 400, 0, &sp); s_lines("aa", 13, 400, 0, &a1); return sp - a1; }
-static void redraw(void) { set_show_keep("apps"); }
+static void redraw(void) { char k[16]; snprintf(k, sizeof k, "%s", set_page()); set_show_keep(k); }   /* (the page showing: Developer has sections of this file since 1.6.3) */
 static gboolean redraw_later(gpointer d) { (void)d; redraw(); return G_SOURCE_REMOVE; }
 static void ask(const char *a) { rui_shell(SW, a); set_note("%s", a); }
 
@@ -424,7 +424,7 @@ static void blitzen_sec(void)
 
 /* ================================================================== For developers: tools56.js's (a <label>, not label.chk; .msg 13 px) */
 static void on_dvt(int on, void *d) { (void)d; svj_bool("bd95devtools", on); }
-static void devtools_sec(void)
+void apps_devtools_sec(void)   /* (Settings › Developer since 1.6.3, Part 15: settings_dev.c calls it) */
 {
 	p_h4("For developers"); CRow *c = g_new0(CRow, 1); ccheck(c, "Show developer tools in the Start menu (Developer Console)", ld_bool("bd95devtools", 0), on_dvt, NULL, "dvt"); crow_done(c, 0);
 	p_msg_m("The Developer Console shows the desktop's log, its windows and storage, and the app API. It is always in Task Manager and in search.", 0, 10, 13);
@@ -514,7 +514,7 @@ static void on_bdsave(GtkButton *b, gpointer d)
 static void on_bdx(GtkButton *b, gpointer d) { (void)b; char q[60], er[300]; snprintf(q, sizeof q, "ai/dev/token?key=%s&clear=1", (const char *)d); RuiJ *j = api(q, NULL, er, sizeof er); say(&BDM, j ? "Removed." : er); rui_jfree(j); }
 static void on_bdopen(GtkButton *b, gpointer d) { (void)b; (void)d; ask("open do-blzdev"); }
 static GtkWidget *tok(const char *ph, const char *name) { GtkWidget *e = rui_entry(ph); gtk_entry_set_visibility(GTK_ENTRY(e), FALSE); gtk_entry_set_input_purpose(GTK_ENTRY(e), GTK_INPUT_PURPOSE_PASSWORD); p_label_named(name, e); return e; }
-static void blzdev_sec(void)
+void apps_blzdev_sec(void)   /* (Settings › Developer since 1.6.3, Part 15) */
 {
 	char er[300]; RuiJ *S = api("ai/dev/settings", NULL, er, sizeof er); if (!S) return;
 	p_h4("Blitzen › Developer");
@@ -567,5 +567,5 @@ static void phones_sec(void)
 
 void page_apps(void)
 {
-	lx_load(); p_h3("Apps"); defapps(); links(); installed(); linux_sec(); blitzen_sec(); devtools_sec(); knows_sec(); blzdev_sec(); phones_sec();
+	lx_load(); p_h3("Apps"); defapps(); links(); installed(); linux_sec(); blitzen_sec(); knows_sec(); phones_sec(); usr_moved("The Developer Console in the Start menu and Blitzen’s developer settings are now in");
 }

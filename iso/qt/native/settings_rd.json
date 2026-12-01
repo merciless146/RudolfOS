@@ -25,6 +25,7 @@
   "persistFree": 201863462912,
   "persistTotal": 255550554112
  },
+ "pkg/status": {"ok": true, "keys": 2, "sources": [], "installed": []},
  "sys/status": {
   "ok": true,
   "signer": "official",

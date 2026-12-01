@@ -26,7 +26,7 @@
 #pragma GCC diagnostic pop
 
 static double tw(const char *t, double px, int wt) { double w = 0; s_lines(t ? t : "", px, wt, 0, &w); return w; }
-static void redraw(void) { set_show_keep("usr"); }
+static void redraw(void) { char k[16]; snprintf(k, sizeof k, "%s", set_page()); set_show_keep(k); }   /* (the page showing: Developer has sections of this file since 1.6.3) */
 static int USR_ASKED;   /* (1.6.3 PR 8: a dialog's window is out; the page draws again once, when it closes) */
 static void ask(const char *a) { USR_ASKED = 1; rui_shell(SW, a); set_note("%s", a); }
 static int jb(RuiJ *o, const char *k) { RuiJ *v = o ? rui_jprop(o, k) : NULL; return v && ((rui_jtype(v) == 1 && rui_jval(v)) || (rui_jtype(v) == 2 && rui_jval(v)) || (rui_jtype(v) == 3 && *rui_jsval(v))); }
@@ -189,10 +189,12 @@ static const char *sel_cur(RuiJ *sys, const char *k, const char *const *v, int n
 static void signin_sec(int adm)
 {
 	p_h4("Sign-in options"); RuiJ *so = set_ls_get("bd95sys"), *sys = X(so); RuiJ *me = ac_at(MEI); int old = me && rui_jprop(me, "pk");
-	Cell *c = p_r2("Security key"); c_text(c, old ? "A key is set up." : "No key.", 400);
-	if (old) { GtkWidget *b = rui_button("Remove", 0); g_signal_connect(b, "clicked", G_CALLBACK(on_pkr), NULL); c_add(c, b, 4, -4, 0); p_label_named("pkr", b); }
-	c_line(c, 0); c_msg(c, old ? "When a key is added, signing in needs your password and the key." : "Security keys are under Security keys below.", 2);
-	if (adm) { p_r2_more(c);
+	/* (1.6.3 Part 15, item 2, fido61.js: each way to sign in once: the old page-only key's row only for an account that has one) */
+	Cell *c = NULL;
+	if (old) { c = p_r2("Older security key"); c_text(c, "A key is set up.", 400);
+		GtkWidget *b = rui_button("Remove", 0); g_signal_connect(b, "clicked", G_CALLBACK(on_pkr), NULL); c_add(c, b, 4, -4, 0); p_label_named("pkr", b);
+		c_line(c, 0); c_msg(c, "Set up before 1.6.1, on this desktop only. New keys are added under Security keys below.", 2); }
+	if (adm) { if (c) p_r2_more(c);
 		c = p_r2("Guest account"); GtkWidget *g = c_check(c, "Show a Guest button on the sign-in screen", jb(sys, "guest"), on_guest, NULL); p_label_named("ugs", g); p_r2_more(c);
 		c = p_r2("Screen saver"); c_mlink(c, "In ", "Display Properties › Screen saver", ".", "disp"); p_r2_more(c);
 		static const char *const LV[6] = { "0", "5", "10", "15", "30", "60" }, *const LL[6] = { "No idle lock", "Lock after 5 minutes idle", "Lock after 10 minutes idle", "Lock after 15 minutes idle", "Lock after 30 minutes idle", "Lock after 60 minutes idle" };
@@ -388,9 +390,12 @@ static void on_dkc(GtkButton *b, gpointer d) { (void)d; gtk_clipboard_set_text(g
 static char *uname_(void);
 static void on_dkf(GtkButton *b, gpointer d) { (void)b; (void)d; char *u = uname_(), k[120]; snprintf(k, sizeof k, "pubkey:%s", u); g_free(u); set_ls_del(k); set_note("svj %s (removed)", k); redraw(); }
 static char *uname_(void) { char *u = g_utf8_strup(ME, -1); for (char *p = u; *p; p++) if (strchr("\\/:*?\"<>|", *p)) *p = '_'; if (g_utf8_strlen(u, -1) > 40) *g_utf8_offset_to_pointer(u, 40) = 0; return u; }
-static void dev_sec(void)
+/* (Settings › Developer since 1.6.3, Part 15: settings_dev.c calls it) */
+static void usr_watch_focus(void);
+void usr_dev_sec(void)
 {
-	p_h4("Developer: publisher key"); char *u = uname_(), k[120]; snprintf(k, sizeof k, "pubkey:%s", u); RuiJ *o = set_ls_get(k), *v = X(o); int has = v && rui_jtype(v) == 5;
+	usr_watch_focus();
+	p_h4("Your publisher key"); char *u = uname_(), k[120]; snprintf(k, sizeof k, "pubkey:%s", u); RuiJ *o = set_ls_get(k), *v = X(o); int has = v && rui_jtype(v) == 5;
 	if (has) { Cell *c = p_r2("Public key"); GtkWidget *e = rui_entry(NULL); gtk_entry_set_text(GTK_ENTRY(e), set_jstr(v, "pub", "")); gtk_editable_set_editable(GTK_EDITABLE(e), FALSE); c_add(c, e, 0, 0, 1); p_label_named("dkp", e);
 		char *m = g_strdup_printf("Fingerprint %s · made %s", set_jstr(v, "fp", ""), set_jstr(v, "made", "")); c_msg(c, m, 2); g_free(m);
 		static const char *const L[3] = { "Copy the public key", "Show the private key…", "Forget it here" }; GCallback cb[3] = { G_CALLBACK(on_dkc), G_CALLBACK(on_dks), G_CALLBACK(on_dkf) }; GtkWidget *row = p_buttons(L, 3, cb, NULL); g_object_set_data_full(G_OBJECT(row), "pub", g_strdup(set_jstr(v, "pub", "")), g_free); p_label_named("dkc", row); }
@@ -402,7 +407,7 @@ static void dev_sec(void)
 /* (1.6.3 PR 8: the dialog's window closed and this one has the focus again: the page draws again, once. Never on every
    focus: a redraw inside a window that keeps its focus would go round for ever.) */
 static gboolean usr_focus(GtkWidget *w, GdkEventFocus *e, gpointer d)
-{ (void)w; (void)e; (void)d; if (USR_ASKED && !strcmp(set_page(), "usr")) { USR_ASKED = 0; redraw(); } return FALSE; }
+{ (void)w; (void)e; (void)d; if (USR_ASKED && (!strcmp(set_page(), "usr") || !strcmp(set_page(), "dev"))) { USR_ASKED = 0; redraw(); } return FALSE; }
 static void usr_watch_focus(void) { static int on; if (on || !SW) return; on = 1; g_signal_connect(SW->win, "focus-in-event", G_CALLBACK(usr_focus), NULL); }
 
 void page_usr(void)
@@ -410,7 +415,7 @@ void page_usr(void)
 	accts_load(); usr_watch_focus(); p_h3("User Settings");
 	if (!strcmp(ROLE, "guest")) { p_msg_m("\x03You are using a <b>guest session</b>. Nothing you do is kept after you sign out. Ask an administrator for an account to keep your files.", 5, 0, 0); return; }
 	int adm = set_admin(); Who *w = g_new0(Who, 1); w->a = gtk_drawing_area_new(); g_signal_connect(w->a, "draw", G_CALLBACK(who_draw), w); p_put(w->a); p_custom(who_lay, w, 0, 6);
-	account_secs(adm); signin_sec(adm); if (adm) family_sec(); otp_row(); fido_row(); fp_row(adm); files_sec(adm); dev_sec();
+	account_secs(adm); signin_sec(adm); if (adm) family_sec(); otp_row(); fido_row(); fp_row(adm); files_sec(adm); usr_moved("Your publisher key is now in");
 	p_footer(usr_dirty, foot); p_footer_noreset();
 }
 

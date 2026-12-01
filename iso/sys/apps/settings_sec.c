@@ -21,7 +21,7 @@
 #include "settings.h"
 
 static double tw(const char *t, double px, int wt) { double w = 0; s_lines(t ? t : "", px, wt, 0, &w); return w; }
-static void redraw(void) { set_show_keep("sec"); }
+static void redraw(void) { char k[16]; snprintf(k, sizeof k, "%s", set_page()); set_show_keep(k); }   /* (the page showing: Developer has sections of this file since 1.6.3) */
 static void ask(const char *a) { rui_shell(SW, a); set_note("%s", a); }
 static void go(const char *w) { char a[80]; snprintf(a, sizeof a, "storgo %s", w); ask(a); }
 static int jb(RuiJ *o, const char *k) { RuiJ *v = o ? rui_jprop(o, k) : NULL; return v && ((rui_jtype(v) == 1 && rui_jval(v)) || (rui_jtype(v) == 2 && rui_jval(v)) || (rui_jtype(v) == 3 && *rui_jsval(v))); }
@@ -352,7 +352,7 @@ static gboolean card_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	s_col(cr, "fg", 1); PangoLayout *l = s_layout("", 13, 400, W - 25); pango_layout_set_markup(l, c->b, -1); double z = s_z(); cairo_save(cr); cairo_scale(cr, 1 / z, 1 / z); cairo_move_to(cr, 14 * z, (9 + (15 - s_lh(13, 400)) / 2) * z); pango_cairo_show_layout(cr, l); cairo_restore(cr); g_object_unref(l);
 	s_text(cr, c->m, 14, 9 + 15 + 4, 13, 400, W - 25, 15); return FALSE;
 }
-static void devm_sec(void)
+void sec_devm_sec(void)   /* (Settings › Developer since 1.6.3, Part 15: settings_dev.c calls it) */
 {
 	RuiJ *s = get("sys/status"); if (!s || !rui_jprop(s, "developer")) { rui_jfree(s); return; } int dev = jb(s, "developer"), adm = set_admin(); const char *sg = set_jstr(s, "signer", "");
 	p_h4("Developer mode"); Card *c = g_new0(Card, 1); c->warn = dev; char *bl = !strcmp(sg, "official") ? g_strdup("Official Rudolf OS") : !strcmp(sg, "custom") ? g_strdup_printf("Custom build (signed by key %.16s)", set_jstr(s, "signerKey", "")) : g_strdup("");
@@ -425,7 +425,7 @@ static double form_lay(void *d, double x, double y, double w)
 static gboolean form_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)w; Form *f = d; double cy = 0; s_col(cr, "fg", 1); for (int i = 0; i < f->n; i++) { double h = f->h[i]; s_text(cr, f->l[i], 0, cy + (h - 15) / 2, 13, 400, 0, 15); cy += h + 6; } return FALSE; }
 static void form(Form *f) { f->a = gtk_drawing_area_new(); g_signal_connect(f->a, "draw", G_CALLBACK(form_draw), f); p_put(f->a); for (int i = 0; i < f->n; i++) p_put(f->w[i]); p_custom(form_lay, f, 6, 6); p_custom_find(f->l[0], 0); for (int i = 1; i < f->n; i++) { p_custom(none_lay, NULL, 0, 0); p_custom_find(f->l[i], 0); } }
 static char *left(double s) { int m = (int)fmax(0, round((s == s ? s : 0) / 60)); return m >= 60 ? g_strdup_printf("%d h %d min", m / 60, m % 60) : g_strdup_printf("%d min", m); }
-static void devl_sec(void)
+void sec_devl_sec(void)   /* (Settings › Developer since 1.6.3, Part 15) */
 {
 	rui_jfree(DL); DL = get("devlink"); p_h4("Development link"); int adm = set_admin();
 	if (!DL || !jb(DL, "available")) { p_msg_m("This Rudolf OS has no development link.", 0, 10, 13); return; }
@@ -500,6 +500,6 @@ void page_sec(void)
 {
 	if (!SEC_LOADED || !sec_dirty()) { sec_load(&SECC); if (!SEC_LOADED || !sec_dirty()) sec_copy(&SECW, &SECC); SEC_LOADED = 1; }
 	rui_jfree(QUARO); QUARO = set_ls_get("bd95quar"); QN = X(QUARO) && rui_jtype(X(QUARO)) == 4 ? rui_jlen(X(QUARO)) : 0; rui_jfree(SLOGO); SLOGO = set_ls_get("bd95seclog");
-	p_h3("Security Settings"); top_sec(); fw_sec(); vault_sec(); web_sec(); av_sec(); quar_log_sec(); sb_sec(); devm_sec(); devl_sec(); sc_sec(); otp_sec();
+	p_h3("Security Settings"); top_sec(); fw_sec(); vault_sec(); web_sec(); av_sec(); quar_log_sec(); sb_sec(); sc_sec(); otp_sec(); dev_line();
 	if (set_admin()) p_footer(sec_dirty, foot);
 }

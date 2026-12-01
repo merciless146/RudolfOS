@@ -272,6 +272,14 @@ void p_custom_find(const char *t, int h4) { Item *i = ITEMS && ITEMS->len ? g_pt
 /* (1.6.3) more rows of the last custom block that Search in Settings finds (its labels inside: User Settings' parental controls) */
 void p_custom_more(const char *t) { Item *i = ITEMS && ITEMS->len ? g_ptr_array_index(ITEMS, ITEMS->len - 1) : NULL; if (!i || i->k != I_CUSTOM || !t) return; if (!i->more) i->more = g_ptr_array_new_with_free_func(g_free); g_ptr_array_add(i->more, g_strdup(rui_tr(t))); }
 void p_put(GtkWidget *w) { gtk_fixed_put(GTK_FIXED(FX), w, 0, 0); gtk_widget_show_all(w); }
+/* (1.6.3 Part 15: Developer for a standard account, dev63.js's: every button, field, check box and list on the page
+   insensitive: shown, never used) */
+static void insens_one(GtkWidget *w, gpointer d)
+{
+	(void)d; if (GTK_IS_BUTTON(w) || GTK_IS_ENTRY(w) || GTK_IS_TEXT_VIEW(w) || (GTK_IS_DRAWING_AREA(w) && gtk_widget_get_can_focus(w))) gtk_widget_set_sensitive(w, FALSE);
+	if (GTK_IS_CONTAINER(w)) gtk_container_foreach(GTK_CONTAINER(w), insens_one, NULL);
+}
+void p_all_insensitive(void) { if (FX) gtk_container_foreach(GTK_CONTAINER(FX), insens_one, NULL); }
 void p_place(GtkWidget *w, double x, double y, double wd, double h) { if (wd > 0 || h > 0) gtk_widget_set_size_request(w, wd > 0 ? R(wd) : -1, h > 0 ? R(h) : -1); gtk_fixed_move(GTK_FIXED(FX), w, R(x), R(y)); }
 double p_nat_w(GtkWidget *w);
 double p_nat_h(GtkWidget *w);
@@ -611,7 +619,7 @@ void s_date_set(GtkWidget *w, int y, int m, int d) { Dt *t = g_object_get_data(G
 
 /* ================================================================== the pages, the sidebar (.sn) */
 typedef void (*PageFn)(void);
-static const struct { const char *k; PageFn fn; } NATIVE_PAGES[] = { { "disp", page_disp }, { "bt", page_bt }, { "devs", page_devs }, { "apps", page_apps }, { "stor", page_stor }, { "priv", page_priv }, { "sec", page_sec }, { "health", page_health }, { "usr", page_usr }, { "notif", page_notif }, { "web", page_web }, { "net", page_net }, { "mob", page_mob }, { "remote", page_remote }, { "vol", page_vol }, { "mm", page_mm }, { "sys", page_sys }, { "kbd", page_kbd }, { "mouse", page_mouse }, { "acc", page_acc }, { "upd", page_upd }, { "about", page_about } };
+static const struct { const char *k; PageFn fn; } NATIVE_PAGES[] = { { "disp", page_disp }, { "bt", page_bt }, { "devs", page_devs }, { "apps", page_apps }, { "stor", page_stor }, { "priv", page_priv }, { "sec", page_sec }, { "health", page_health }, { "usr", page_usr }, { "notif", page_notif }, { "web", page_web }, { "net", page_net }, { "mob", page_mob }, { "remote", page_remote }, { "vol", page_vol }, { "mm", page_mm }, { "sys", page_sys }, { "kbd", page_kbd }, { "mouse", page_mouse }, { "acc", page_acc }, { "upd", page_upd }, { "dev", page_dev }, { "about", page_about } };
 static PageFn page_fn(const char *k) { for (guint i = 0; i < G_N_ELEMENTS(NATIVE_PAGES); i++) if (!strcmp(NATIVE_PAGES[i].k, k)) return NATIVE_PAGES[i].fn; return NULL; }
 static int page_i(const char *k) { for (int i = 0; i < NPAGES; i++) if (!strcmp(PAGES[i].k, k)) return i; return -1; }
 static int SIDE_HOV = -1, SIDE_FOC = -1;

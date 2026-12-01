@@ -551,6 +551,7 @@ static const char *const WINAPI_APPS[] = {   /* (1.6.2 Part 39) the native apps 
 	"oracle/extwin",
 	"origin",
 	"pkg/refresh",
+	"pkg/status",
 	"pointer",
 	"power",
 	"print/cancel",

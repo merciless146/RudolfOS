@@ -192,7 +192,7 @@ if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||
   if(w=='dlopen'&&p){const path=downloadsPath().concat(p.split('\\'));if(!path.slice(downloadsPath().length).some(x=>!x||x=='..'))return dlOpen(path)}
   /* (Settings › Security: the page's own dialogs, #app=do-storgo&w=...) */
   const sec={vsetup:()=>vSetup(()=>{}),vrecover:()=>vRecoverDlg(()=>{}),vmove:()=>vMoveDlg(()=>{}),restart:()=>sbRestart(),sbprepare:()=>sbPrepare(null,()=>{}),bootfiles:()=>bootFilesDlg(()=>{}),
-   devmon:()=>devmOn(()=>{}),devmoff:()=>devmOff(()=>{}),devmreturn:()=>devmReturn(()=>{}),devllog:()=>devlLog(),dodinstall:()=>scDodInstall(null,()=>{}),
+   /* (1.6.3 Part 15: Developer › Trusted package keys, the key in p; the administrator's prompt is pkgTrustKey's) */pkgkey:()=>typeof pkgTrustKey=='function'&&pkgTrustKey(p),devmon:()=>devmOn(()=>{}),devmoff:()=>devmOff(()=>{}),devmreturn:()=>devmReturn(()=>{}),devllog:()=>devlLog(),dodinstall:()=>scDodInstall(null,()=>{}),
    /* (System health: Report a problem…, Blitzen's "What's wrong", the self-test, Last starts, an event's "Why?" (its place in the health log)) */
    report:()=>sysReportDialog(),bzall:()=>bzWhy("What's wrong with this computer?",{all:1}),selftest:()=>selftestShow(),starts:()=>startsShow(),
    /* (1.6.3 Part 3, PR 8) User Settings: the account's own security keys and fingerprints, with the page's dialogs (fido61.js's
