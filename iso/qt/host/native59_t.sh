@@ -28,6 +28,7 @@ export DISPLAY=$DSP LIBGL_ALWAYS_SOFTWARE=1
 trap 'kill $NP $RDP $XV $XP $IP 2>/dev/null; pkill -f "$T/" 2>/dev/null; rm -rf $T' EXIT
 w8() { i=0; while [ $i -lt ${2:-80} ]; do eval "$1" && return 0; timeout 0.25 tail -f /dev/null; i=$((i+1)); done; return 1; }
 w8 'xdpyinfo >/dev/null 2>&1 || xdotool getmouselocation >/dev/null 2>&1' 40
+python3 $HERE/fixtures/xkeys.py --hold $DSP   # (1.6.3: the test password's "ü" a key of its own, as on a keyboard that has it: xdotool then never rebinds a key mid-typing; fixtures/xkeys.py)
 (cd $D && HOME=$D RUDOLF_NATIVE_STATE=$D/state exec $BIN --size=1280x800 --draw=soft --base=http://127.0.0.1:$PORT > $T/native.log 2>&1) & NP=$!
 N=0; F=0
 ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 700)"; F=$((F+1)); fi; }

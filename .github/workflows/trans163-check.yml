@@ -6,7 +6,7 @@ on:
   push:
     branches: ['fixes163-transitions']
   pull_request:
-    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/native59_t.sh', 'iso/sys/litepoint.h', 'iso/qt/native/trans163_t.js', 'iso/qt/native/trans163_an.py', '.github/workflows/trans163-check.yml']
+    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/native59_t.sh', 'iso/sys/litepoint.h', 'iso/qt/native/trans163_t.js', 'iso/qt/native/trans163_an.py', 'iso/qt/native/same_t.sh', 'iso/qt/host/fixtures/xkeys.py', '.github/workflows/trans163-check.yml']
 permissions: {contents: read}
 jobs:
   native:

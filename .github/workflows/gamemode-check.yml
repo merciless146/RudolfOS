@@ -13,7 +13,7 @@ on:
     branches: ['game-mode*']
     paths: ['iso/sys/root/usr/lib/rudolf/gamemode', 'iso/sys/root/usr/lib/rudolf/power', 'iso/sys/rudolfd-game.inc', 'iso/sys/rudolf-portal.c', 'iso/sys/rudolf-native.c',
       'desktop/gamemode61.js', 'desktop/gamemode63.js', 'desktop/sndrs60.js', 'desktop/linux26.js', 'desktop/office45.js', 'iso/sys/root/usr/lib/rudolf/session', 'desktop/game51.js', 'desktop/gamesleep59.js', 'desktop/power31.js', 'iso/qt/host/gamemode161*', 'iso/qt/host/gamemodeportal161_t.sh',
-      'iso/qt/host/fixtures/gmclient.c', 'iso/qt/host/fixtures/fsgame.c', 'iso/qt/shell2/gamemode61_t.js', 'iso/qt/shell2/gamemode63_t.js', 'iso/qt/host/notifurgent163_t.sh', 'iso/qt/sb/t161g_t.py', '.github/workflows/gamemode-check.yml']
+      'iso/qt/host/fixtures/gmclient.c', 'iso/qt/host/fixtures/fsgame.c', 'iso/qt/shell2/gamemode61_t.js', 'iso/qt/shell2/gamemode63_t.js', 'iso/qt/host/notifurgent163_t.sh', 'iso/qt/sb/t161g_t.py', 'iso/qt/host/fixtures/xkeys.py', '.github/workflows/gamemode-check.yml']
 permissions: {contents: read}
 jobs:
   host:

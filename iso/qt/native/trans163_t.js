@@ -53,7 +53,7 @@ async function native() {
   const env = Object.assign({}, env0, {HOME: D, RUDOLF_NATIVE_STATE: path.join(D, 'state'), LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'});
   const lg = fs.openSync(path.join(OUT, 'native.log'), 'a'); NP = cp.spawn(BIN, ['--size=' + W + 'x' + H, '--draw=soft', '--base=' + BASE], {env, stdio: ['ignore', lg, lg], cwd: D});
   await until(() => nst('signin') == '1', 40000); await wait(2000); xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return');
-  await until(() => nst('user') == 'Ann' && nst('signin') == '0', 30000); await wait(4000);
+  if (!await until(() => nst('user') == 'Ann' && nst('signin') == '0', 30000)) throw new Error('Native: not signed in (signmsg: ' + nst('signmsg') + '; signfields: ' + nst('signfields') + ')'); await wait(4000);
   const ph = nhit('pin notepad'), click = () => xdo('mousemove ' + ph.map(Math.round).join(' ') + ' click 1');
   for (const [k, secs] of [['open', 3], ['min', 1.2], ['res', 1.2]]) {
     const r = rec('nat-' + k, secs); await wait(350); click(); if (k == 'open') await until(() => client(), 30000); await r.done; await wait(800);
