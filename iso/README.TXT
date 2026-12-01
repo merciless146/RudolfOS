@@ -363,13 +363,14 @@ release with your own signing keys. The full guide is "Making your own
 Rudolf OS", online at
 github.com/merciless146/RudolfOS/blob/main/docs/custom-builds.md. In short:
 1. Fork the project on GitHub, make your two keys (a release key and a
-   Secure Boot key) and add their private halves as your fork's secrets.
-   Only the public halves ever go into the repository.
+   Secure Boot key) and add their private halves as secrets of a GitHub
+   environment named "release" that only main may use. Only the public
+   halves ever go into the repository.
 2. Run your fork's "Rudolf OS release" workflow: it builds your release
    and publishes it to your own update address. Run it again with
    "promote" set to that release's serial to make it stable; that also
    publishes your own disc image and boot image with this guide.
-3. On a Rudolf OS computer: Settings > Security Settings > Developer mode >
+3. On a Rudolf OS computer: Settings > Developer > Developer mode >
    Turn on. Give your release key's public half (44 characters) and your
    update address. An administrator confirms with a typed sentence and
    their password. The computer then also installs releases signed by
@@ -377,9 +378,9 @@ github.com/merciless146/RudolfOS/blob/main/docs/custom-builds.md. In short:
 4. Optional: the development link (docs/DEVLINK.md, beside the guide)
    lets you, or any coding agent you choose, run commands on a test
    computer through a private repository of your own. With Developer
-   mode on, Settings > Apps > Blitzen > Developer makes Blitzen that agent
-   (your fork's runs, changes as pull requests, and the test computer,
-   each step asked first).
+   mode on, Settings > Developer > Blitzen > Developer makes Blitzen that
+   agent (your fork's runs, changes as pull requests, and the test
+   computer, each step asked first).
 Going back: Settings > Update and recovery > Return to official Rudolf OS.
 Recovery mode in the start-up menu always starts the official Rudolf OS.
 A custom build must not call itself the official Rudolf OS: give it a name

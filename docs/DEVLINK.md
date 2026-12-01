@@ -23,7 +23,7 @@ The program on the computer is `iso/sys/rudolf-devlink.c`. Its first plan is doc
 
    The computer and the developer can share one token, or each have its own.
 
-**The computer** (Settings › Security › Development link). Only an administrator can do this, and the computer checks their password.
+**The computer** (Settings › Developer › Development link; Settings › Security until 1.6.3). Only an administrator can do this, and the computer checks their password.
 1. Tick **Allow the development link on this computer**.
 2. Give the repository (`you/rudolfos-devlink`) and the token. The computer checks that the repository is private and that the token can write to it. The token is kept for root alone, and is never shown again, logged or sent.
 3. Choose:
@@ -114,7 +114,7 @@ Examples:
   - with `end`;
   - with **End now** on the computer.
 
-  The computer says why in Settings › Security › Development link and in System health.
+  The computer says why in Settings › Developer › Development link and in System health.
 
 ## 6. Good practice for agents
 
@@ -159,4 +159,4 @@ The client retries when GitHub fails for a moment, never prints the token, and t
 
 A fork of Rudolf OS (docs/custom-builds.md, section 7) has the same link, with your own devlink repository; `put --url` takes your build's own releases too.
 
-Blitzen is a developer's agent through this protocol too, once Developer mode is on (Settings › Apps › Blitzen › Developer; Blitzen Developer's *Test computer*). It sends a command only after you Allow that one command, shown word for word, and the test computer's own Ask first still applies. Its tokens are kept in the account's keyring.
+Blitzen is a developer's agent through this protocol too, once Developer mode is on (Settings › Developer › Blitzen › Developer; Blitzen Developer's *Test computer*). It sends a command only after you Allow that one command, shown word for word, and the test computer's own Ask first still applies. Its tokens are kept in the account's keyring.
