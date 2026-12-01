@@ -8,6 +8,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Security: **rudolfd checks the administrator itself before Developer mode is turned on or a package signing key is
+  trusted** (plan Part 15, item 7), as it already did for beta versions and the development link: the administrator's name
+  and password are sent with the request and checked there (with the same lockout), not only by the desktop's prompt. Both
+  are said in System health. Turning Developer mode off, and adding a package source, are as before.
 - New: **game mode frees the computer for the game** (plan Part 14; Chromium and Lite): behind a Linux game full screen,
   after 30 s the desktop's own memory is compressed into zram (down to 300 MiB on Chromium, 150 on Lite; again every minute;
   never with memory plentiful, without swap or with it nearly full; not on Native, nor for a GameMode request alone; nothing

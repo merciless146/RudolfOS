@@ -23,8 +23,9 @@ async function devmOn(after){if(!isAdmin())return notify('Developer mode','Only 
   if(!/^[A-Za-z0-9+/]{43}=$/.test(k))return m.textContent='The publisher key is 44 characters ending in "=".';
   if(!/^https:\/\/[^\s'"]+$/.test(u))return m.textContent='The update address starts with https://';
   if(c.toUpperCase()!=DEVM_CONFIRM)return m.textContent=`Type ${DEVM_CONFIRM} to confirm.`;
-  o.remove();window.__elevTrust=0;if(!await elevate('Turn on Developer mode: install system updates signed by key '+devmFp(k)+' from '+u))return;
-  try{const r=await rdPost('sys/developer?on=1&key='+encodeURIComponent(k)+'&url='+encodeURIComponent(u));notify('Developer mode',r.message);typeof logEvt=='function'&&logEvt('sys',`${USER?USER.n:'?'} turned on Developer mode (key ${devmFp(k)}, ${u})`)}catch(e){notify('Developer mode',e.message,{kind:'error'})}
+  /* (1.6.3 Part 15, item 7: the administrator's name and password go to rudolfd too, which checks them itself) */
+  o.remove();window.__elevTrust=0;const cr=await elevate('Turn on Developer mode: install system updates signed by key '+devmFp(k)+' from '+u,{cred:true});if(!cr)return;
+  try{const r=await rd('sys/developer?on=1&key='+encodeURIComponent(k)+'&url='+encodeURIComponent(u),{method:'POST',body:JSON.stringify({n:cr.n,p:cr.p})});notify('Developer mode',r.message);typeof logEvt=='function'&&logEvt('sys',`${USER?USER.n:'?'} turned on Developer mode (key ${devmFp(k)}, ${u})`)}catch(e){notify('Developer mode',e.message,{kind:'error'})}
   after&&after()}}
 async function devmOff(after){if(!isAdmin())return notify('Developer mode','Only an administrator can turn off Developer mode.',{kind:'error'});
  window.__elevTrust=0;if(!await elevate('Turn off Developer mode: only official Rudolf OS releases are installed again'))return;

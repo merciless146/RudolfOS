@@ -2688,9 +2688,16 @@ static void api_pkg_exec(struct req *r)
 	free(ob); free(eb);
 	reply_json(r->fd, &s);
 }
+static int desk_admin_check(const char *n, const char *pw, char *why, size_t wn);   /* rudolfd-desktop.inc */
+static char *dbody_field(struct req *r, const char *k);
+static void dfree_secret(char *p);
+static void health_add(const char *kind, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+#ifndef RPK_BIN
+#define RPK_BIN "/usr/bin/rpk"   /* (pkg/key and pkg/source; the host test qt/host/admincheck163_t.sh gives a stand-in) */
+#endif
 static void api_pkg(struct req *r, const char *what)
 {
-	if (access("/usr/bin/rpk", X_OK)) { reply_err(r->fd, 404, "this Rudolf OS has no package manager"); return; }
+	if (access(RPK_BIN, X_OK)) { reply_err(r->fd, 404, "this Rudolf OS has no package manager"); return; }
 	char cmd[1200], *q;
 	if (!strcmp(what, "exec")) { api_pkg_exec(r); return; }
 	if (!strcmp(what, "run")) {
@@ -2707,7 +2714,18 @@ static void api_pkg(struct req *r, const char *what)
 		if (!q || !*q || strlen(q) > 400) { reply_err(r->fd, 400, "missing address"); return; }
 		for (const char *c = q; *c; c++) if (!isalnum((unsigned char)*c) && !strchr(!strcmp(what, "key") ? "+/=" : "/:._-~%+", *c)) { reply_err(r->fd, 400, "that has characters rpk does not accept"); return; }
 		if (!strcmp(what, "source") && strcmp(o, "add") && strcmp(o, "remove")) { reply_err(r->fd, 400, "op is add or remove"); return; }
-		snprintf(cmd, sizeof cmd, "/usr/bin/rpk %s %s '%s' 2>&1", what, !strcmp(what, "key") ? "add" : o, q);
+		/* 1.6.3 (docs/plan-1.6.3.md Part 15, item 7): trusting a signing key (packages it signs can run here) needs an
+		   administrator's name and password, checked here, not only by the desktop's prompt */
+		if (!strcmp(what, "key")) {
+			if (strcmp(r->method, "POST")) { reply_err(r->fd, 405, "use POST"); return; }
+			char *an = NULL, *ap = NULL, why[200] = "";
+			if (r->body && r->blen && r->body[0] == '{') { an = dbody_field(r, "n"); ap = dbody_field(r, "p"); }
+			int adm = an && ap ? desk_admin_check(an, ap, why, sizeof why) : -1;
+			dfree_secret(ap);
+			if (adm) { free(an); reply_err(r->fd, adm == 429 ? 429 : 403, why[0] ? why : "an administrator's name and password are needed"); return; }
+			health_add("security", "a package signing key was trusted by %.80s (%.12s...)", an, q); free(an);
+		}
+		snprintf(cmd, sizeof cmd, RPK_BIN " %s %s '%s' 2>&1", what, !strcmp(what, "key") ? "add" : o, q);
 		char *out = run_out(cmd); reply_ok(r->fd, out); free(out); return;
 	}
 	if (job_running()) { reply_err(r->fd, 409, "another task is still running"); return; }
@@ -5064,6 +5082,34 @@ static void api_bt(struct req *r, const char *what, int post)
 	}
 	reply_err(r->fd, 404, "unknown Bluetooth request");
 }
+/* 1.5.9 (plan 8.3): POST sys/developer?on=1&key=K&url=U (a body {"n","p"}: an administrator's, checked here since 1.6.3,
+   docs/plan-1.6.3.md Part 15 item 7) or ?on=0: Developer mode on (key, address) or off. The desktop asks the administrator's
+   password and a typed confirmation first; rudolfd checks the password itself too. (Its own function since 1.6.3, for the
+   host test qt/host/admincheck163_t.sh.) */
+static void api_sysdev(struct req *r)
+{
+	const char *on = qparam(r->query, "on"), *k = qparam(r->query, "key"), *u = qparam(r->query, "url");
+	const char *av[6] = { "updates", "developer", "off", NULL, NULL, NULL };
+	if (on && !strcmp(on, "0")) {}
+	else {
+		if (!k || strlen(k) != 44 || strspn(k, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=") != 44) { reply_err(r->fd, 400, "the key is 44 characters of base64"); return; }
+		if (!u || strlen(u) > 300) { reply_err(r->fd, 400, "an update address is needed"); return; }
+		for (const char *c = u; *c; c++) if (!isalnum((unsigned char)*c) && !strchr("/:._-~%+", *c)) { reply_err(r->fd, 400, "bad character in the address"); return; }
+		/* 1.6.3 (docs/plan-1.6.3.md Part 15, item 7): on needs an administrator's name and password, checked here
+		   (as for beta versions and the development link), not only by the desktop's prompt; off needs nothing */
+		if (strcmp(r->method, "POST")) { reply_err(r->fd, 405, "use POST"); return; }
+		char *an = NULL, *ap = NULL, why[200] = "";
+		if (r->body && r->blen && r->body[0] == '{') { an = dbody_field(r, "n"); ap = dbody_field(r, "p"); }
+		int adm = an && ap ? desk_admin_check(an, ap, why, sizeof why) : -1;
+		dfree_secret(ap);
+		if (adm) { free(an); reply_err(r->fd, adm == 429 ? 429 : 403, why[0] ? why : "an administrator's name and password are needed"); return; }
+		health_add("security", "Developer mode was turned on by %.80s (key %.8s...)", an, k); free(an);
+		av[2] = "on"; av[3] = k; av[4] = u;
+	}
+	char *o = root_out(av, 1); trim(o);
+	if (o && !strncmp(o, "Developer mode is ", 18)) reply_ok(r->fd, o); else reply_err(r->fd, 400, o && *o ? o : "could not change Developer mode");
+	free(o);
+}
 static void api(struct req *r)
 {
 	const char *p = r->path + 5;   /* after /api/ */
@@ -5769,22 +5815,7 @@ static void api(struct req *r)
 			health_add("security", "beta versions were turned off: the next update brings the latest stable release");
 			reply_ok(r->fd, o && *o ? o : "beta versions are off"); free(o); return;
 		}
-		/* 1.5.9 (plan 8.3): Developer mode on (key, address) or off; the desktop asks an administrator's password and a
-		   typed confirmation first */
-		if (!strcmp(w, "developer")) {
-			const char *on = qparam(r->query, "on"), *k = qparam(r->query, "key"), *u = qparam(r->query, "url");
-			const char *av[6] = { "updates", "developer", "off", NULL, NULL, NULL };
-			if (on && !strcmp(on, "0")) {}
-			else {
-				if (!k || strlen(k) != 44 || strspn(k, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=") != 44) { reply_err(r->fd, 400, "the key is 44 characters of base64"); return; }
-				if (!u || strlen(u) > 300) { reply_err(r->fd, 400, "an update address is needed"); return; }
-				for (const char *c = u; *c; c++) if (!isalnum((unsigned char)*c) && !strchr("/:._-~%+", *c)) { reply_err(r->fd, 400, "bad character in the address"); return; }
-				av[2] = "on"; av[3] = k; av[4] = u;
-			}
-			char *o = root_out(av, 1); trim(o);
-			if (o && !strncmp(o, "Developer mode is ", 18)) reply_ok(r->fd, o); else reply_err(r->fd, 400, o && *o ? o : "could not change Developer mode");
-			free(o); return;
-		}
+		if (!strcmp(w, "developer")) { api_sysdev(r); return; }
 		reply_err(r->fd, 404, "unknown update action"); return;
 	}
 	if (!strcmp(p, "accounts/users")) { api_account_users(r); return; }   /* 1.5.9 (15.3) */

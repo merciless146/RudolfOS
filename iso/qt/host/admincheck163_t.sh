@@ -1,0 +1,53 @@
+#!/bin/sh
+# 1.6.3 (docs/plan-1.6.3.md Part 15, item 7): rudolfd checks the administrator itself for Developer mode (sys/developer?on=1)
+# and for trusting a package signing key (pkg/key), as for beta versions and the development link: the administrator's name
+# and password in the request's body (desk_admin_check, with its lockout), not only the desktop's prompt. rudolfd's own code
+# (fixtures/admincheckapi.c), its root helper and rpk stood in, accounts made as the page makes them (fixtures/deskls.js).
+# Needs root (a private mount namespace for /run and /persist) and node.   sh admincheck163_t.sh
+[ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
+[ -z "$AC163_INNER" ] && exec env AC163_INNER=1 unshare -m sh "$0" "$@"
+HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/admincheck163.XXXXXX)
+mount -t tmpfs none /run; mkdir -p /run/rudolf /persist; mount -t tmpfs none /persist; touch /run/rudolf/persistent
+trap 'umount /persist 2>/dev/null; rm -rf $T' EXIT
+mkdir -p $T/root
+printf '#!/bin/sh\necho "$*" >> %s/updates.log\n[ "$1 $2" = "developer on" ] && echo "Developer mode is on." || echo "Developer mode is off."\n' $T > $T/root/updates
+printf '#!/bin/sh\necho "$*" >> %s/rpk.log\necho "key added"\n' $T > $T/rpk; chmod 755 $T/root/updates $T/rpk
+gcc -O2 -w -DRD_ROOT_DIR="\"$T/root\"" -DRPK_BIN="\"$T/rpk\"" -o $T/t $HERE/fixtures/admincheckapi.c -lz 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
+node $HERE/fixtures/deskls.js $T/ls.json $T/keys.json || { echo "FAIL node"; exit 1; }
+APW=$(node -e "console.log(require('$T/keys.json').Ann.pw)"); BPW=$(node -e "console.log(require('$T/keys.json').Bob.pw)")
+N=0; F=0
+ok() { N=$((N+1)); case "$2" in *[!1]*|'') r=0;; *) r=1;; esac; if [ $r = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 600)"; F=$((F+1)); fi; }
+has() { case "$1" in *"$2"*) echo 1;; *) echo 0;; esac; }
+t() { $T/t $T/ls.json "$@"; }
+body() { node -e "process.stdout.write(JSON.stringify({n:process.argv[1],p:process.argv[2]}))" "$1" "$2" > $T/b; }
+H=/persist/var/log/health.log
+K=UqTqXIW8vtITjwoMix+MkFVZ0GAee9+kOS1WBIs/3mo=; KQ=$(node -e "console.log(encodeURIComponent('$K'))")
+ON="POST sys/developer?on=1&key=$KQ&url=https://dev.example/rudolf"
+: > $T/b; o=$(t "$ON <$T/b")
+ok "1. Developer mode on with no administrator's password: refused (403), nothing asked of root" "$(has "$o" '403')$([ ! -e $T/updates.log ] && echo 1)" "$o"
+body Bob "$BPW"; o=$(t "$ON <$T/b")
+ok "2. ...a standard account with its own right password: refused" "$(has "$o" '403')$([ ! -e $T/updates.log ] && echo 1)" "$o"
+body Ann wrong; o=$(t "$ON <$T/b")
+ok "3. ...an administrator with a wrong password: refused" "$(has "$o" '403')$([ ! -e $T/updates.log ] && echo 1)" "$o"
+o=$(t "GET sys/developer?on=1&key=$KQ&url=https://dev.example/rudolf")
+ok "4. ...asked with GET: refused (405)" "$(has "$o" '405')$([ ! -e $T/updates.log ] && echo 1)" "$o"
+body Ann "$APW"; o=$(t "$ON <$T/b")
+ok "5. ...an administrator with the password: on (root asked: developer on KEY URL), said in the health log" "$(has "$o" '200')$(grep -qx "developer on $K https://dev.example/rudolf" $T/updates.log && echo 1)$(grep -q 'Developer mode was turned on by Ann' $H && echo 1)" "$o $(cat $T/updates.log)"
+grep -q "$APW" $H 2>/dev/null; ok "...the password is not in the health log" "$([ $? != 0 ] && echo 1)"
+: > $T/b; o=$(t "POST sys/developer?on=0 <$T/b")
+ok "6. off needs nothing (as beta versions off)" "$(has "$o" '200')$(grep -qx 'developer off' $T/updates.log && echo 1)" "$o"
+body Ann "$APW"; o=$(t "POST sys/developer?on=1&key=short&url=https://dev.example/x <$T/b")
+ok "7. a bad key is refused before the password is looked at" "$(has "$o" '400')" "$o"
+# pkg/key
+KEYQ="POST pkg/key?v=$KQ"
+: > $T/b; o=$(t "$KEYQ <$T/b"); ok "8. trusting a package key with no password: refused, rpk not run" "$(has "$o" '403')$([ ! -e $T/rpk.log ] && echo 1)" "$o"
+body Bob "$BPW"; o=$(t "$KEYQ <$T/b"); ok "9. ...a standard account: refused" "$(has "$o" '403')$([ ! -e $T/rpk.log ] && echo 1)" "$o"
+o=$(t "GET pkg/key?v=$KQ"); ok "10. ...asked with GET: refused (405)" "$(has "$o" '405')$([ ! -e $T/rpk.log ] && echo 1)" "$o"
+body Ann "$APW"; o=$(t "$KEYQ <$T/b")
+ok "11. ...an administrator with the password: rpk key add KEY, said in the health log" "$(has "$o" '200')$(grep -qx "key add $K" $T/rpk.log && echo 1)$(grep -q 'package signing key was trusted by Ann' $H && echo 1)" "$o $(cat $T/rpk.log 2>/dev/null)"
+: > $T/b; o=$(t "POST pkg/source?op=add&v=https://pkgs.example/r <$T/b")
+ok "12. a package source (its packages still need a trusted key) as before: no password asked" "$(has "$o" '200')$(grep -q 'source add https://pkgs.example/r' $T/rpk.log && echo 1)" "$o"
+# the lockout: too many wrong passwords
+body Ann wrong; for i in 1 2 3 4 5 6 7 8 9 10; do o=$(t "$KEYQ <$T/b"); done
+ok "13. many wrong passwords: the administrator check's lockout (429)" "$(has "$o" '429')" "$o"
+echo "$((N-F))/$N passed"; [ $F = 0 ]
