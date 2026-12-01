@@ -97,11 +97,11 @@ echo "serial 2026113008" > $W/i/os/system/a/RELEASE; echo "rudolf-1.1" > $W/i/me
 # the "download": a boot image (a folder: RUDOLF_ISODIR) with the system's kernel
 printf '#!/bin/sh\nmkdir -p "$2/rudolf" "$2/boot"; : > "$2/rudolf/bootonly"; echo rudolf-1.1 > "$2/rudolf/id"; echo recovery-installed > "$2/rudolf/features"; cp %s "$2/boot/vmlinuz"\n' "$W/i/os/system/a/vmlinuz" > $W/i/fetch; chmod +x $W/i/fetch
 printf '#!/bin/sh\necho "$*" > %s/bf.args; echo done\n' "$W/i" > $W/i/bf; chmod +x $W/i/bf
-bf() { rm -f $W/i/bf.args; RUDOLF_MEDIA=$W/i/media RUDOLF_BOOTIMG=$W/i/bi RUDOLF_FETCH=$1 RUDOLF_ISODIR=1 RUDOLF_BOOTFILES=$W/i/bf sh -c "set -e; . $LIB/oscopy.sh; os_bootfor /dev/sdz $W/i; echo rc=\$?"; }
+bf() { rm -f $W/i/bf.args; RUDOLF_MEDIA=$W/i/media RUDOLF_BOOTIMG=$W/i/bi RUDOLF_FETCH=$1 RUDOLF_ISODIR=1 RUDOLF_BOOTFILES=$W/i/bf sh -c "set -e; . $LIB/oscopy.sh; os_bootfor /dev/sdz $W/i && echo rc=0 || echo rc=\$?"; }
 o=$(bf $W/i/fetch)
 ok "19. Install here: the image's kernel is not the copied system's: its boot image fetched, checked, its files put on the new drive" "$(grep -q "boot-2026113008.iso /dev/sdz" $W/i/bf.args && echo "$o" | grep -q "the system's own" && echo "$o" | grep -q rc=0 && echo 1)" "$o"
 rm -rf $W/i/bi/*; o=$(bf /bin/false)
-ok "20. offline: said, never fatal (set -e), nothing written" "$([ ! -e $W/i/bf.args ] && echo "$o" | grep -q 'could not be had' && echo "$o" | grep -q rc=0 && echo 1)" "$o"
+ok "20. offline: said, never fatal (set -e), nothing written; 3 for Install here to warn plainly (1.6.3)" "$([ ! -e $W/i/bf.args ] && echo "$o" | grep -q 'could not be had' && echo "$o" | grep -q rc=3 && echo 1)" "$o"
 cp $W/i/os/system/a/vmlinuz $W/i/media/boot/vmlinuz; o=$(bf $W/i/fetch)
 ok "21. the image's kernel is already the system's: nothing fetched or written" "$([ ! -e $W/i/bf.args ] && [ -z "$(echo "$o" | grep -v rc=0)" ] && echo 1)" "$o"
 ok "22. Install here calls it after copying (not for Make a stick or another image), and bootfiles.sh takes its image" "$(grep -q 'os_bootfor "\$DEV" /mnt/newdata' $LIB/install.sh && grep -q '/persist/os/bootimg/boot-\[0-9\]\*.iso) ;;' $LIB/bootfiles.sh && echo 1)"

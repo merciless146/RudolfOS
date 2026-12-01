@@ -8,6 +8,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **a drive installed from an older stick could hang at every start** (the Dell, plan Part 17). Install here now
+  gives the drive the start-up files of the system it copies, fetched and their signatures checked, instead of the stick's
+  older ones; checks the power before anything is erased; and, when the start-up cannot be replaced, says so plainly
+  ("Installed, but not ready to start everywhere") with what to do before restarting. Replace the boot files rebuilds the
+  start-up area when the old one has no room. Make a stick no longer reports a finished stick as failed.
 - New: **Settings › Developer** (plan Part 15): your publisher key, Developer mode (with "Use my own publisher key"), the
   trusted package keys, the development link, the developer tools, Blitzen's developer settings and the desktop page, on one
   page instead of five. Every account sees it; only an administrator can use or change anything on it. Security keeps one

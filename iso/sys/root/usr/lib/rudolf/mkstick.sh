@@ -77,6 +77,10 @@ kb() { if [ -e "$1" ]; then du -sk "$1" | cut -f1; else echo 0; fi; }
 # from here on the stick is being written: anything that stops the script clears its start area again
 DONE=0; H0=$(dd if="$DEV" bs=65536 count=1 2>/dev/null | sha256sum | cut -c1-64)
 cleanup() {
+	# (1.6.3, the Dell, 2026-11-30: a stick made whole said "could not be made". With set -e, the umount of what the finished
+	#  stick had unmounted already failed inside this trap and ended the script with 1 after "Done:". The status the script
+	#  ended with is kept, whatever the clean-up's own commands return)
+	_st=$?; set +e
 	umount /mnt/newstick 2>/dev/null; umount /mnt/stickimg 2>/dev/null
 	# (only when something was written: a stick refused before that, as in use, is left as it was)
 	if [ "$DONE" != 1 ] && [ "$(dd if="$DEV" bs=65536 count=1 2>/dev/null | sha256sum | cut -c1-64)" != "$H0" ]; then
@@ -84,6 +88,7 @@ cleanup() {
 		echo "The stick could not be made, so it was cleared: it will not start as a half-made Rudolf OS stick. Make it again, or try another stick."
 	fi
 	rm -f $BUSY
+	exit $_st
 }
 trap cleanup EXIT
 MKSTICK=1 /usr/lib/rudolf/install.sh "$DEV" $IMG

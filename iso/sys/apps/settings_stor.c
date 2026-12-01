@@ -316,7 +316,9 @@ static void on_stks(const char *v, void *d) { (void)d; g_free(SKV); SKV = g_strd
 static void on_stkf(int on, void *d) { (void)d; SKF = on; }
 /* (STK_STEPS: the job's lines as the bar's steps) */
 static const struct { const char *re; int v; const char *w; } STEPS[] = { { "^Getting the latest", 2, "Downloading the latest Rudolf OS" }, { "^Step 1/5", 5, "Writing Rudolf OS to the stick" }, { "^Step 2/5", 45, "Checking what was written" },
-	{ "^The copy matches", 70, "Checked: the copy matches" }, { "^Step 3/5", 72, "Making its partitions" }, { "^Step [45]/5", 78, "Making its partitions" }, { "^Checking the installed system", 84, "Checking its system" },
+	{ "^The copy matches", 70, "Checked: the copy matches" }, { "^Step 3/5", 72, "Making its partitions" }, { "^Step [45]/5", 78, "Making its partitions" },
+	/* (1.6.3, the Dell: stick30.js's, the system's copy said) */ { "^Copying the installed system|^Copying this Rudolf OS's installed updates", 80, "Copying its system: the longest step (several minutes on a slow stick)" },
+	{ "^Checking the installed system", 84, "Checking its system" }, { "^Copying the official recovery system|^The stick's Recovery mode", 86, "Adding the official recovery system" },
 	{ "^Checking the new stick", 88, "Checking the new stick" }, { "^Copying your files", 92, "Copying your files and settings" }, { "^Done:", 100, "Done" } };
 static char *SKLAB; static int SKCHK; static double SKT0; static char SKDISK[32];
 static void stk_show(void) { double s = set_now() - SKT0; char left[64] = ""; if (SKP >= 5 && SKP < 100 && s >= 10) { int r = (int)fmax(1, round(s * (100 - SKP) / SKP / 60)); snprintf(left, sizeof left, " · about %d minute%s left", r, r == 1 ? "" : "s"); }
