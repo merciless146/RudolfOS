@@ -339,8 +339,8 @@ never another system's, never Windows' recovery partition, and it never moves a 
   cryptsetup gets the key through a pipe, with PATH, DM_DISABLE_UDEV and LC_ALL as its only environment. Tests:
   `iso/qt/host/crypthelper164_t.sh` (strace: the key in no execve), and `bringfiles62_t.sh` unchanged on the new helper.
   **Next:** the writing modes, each for RUDOLFDATA alone by the GPT partition GUID recorded at install. `crypt-resize` comes
-  with growing (item 1), after 1.6.3 Part 12's install-beside PRs are merged, because the GUID is recorded by the install
-  those add. `crypt-make`, `crypt-passphrase` and `crypt-test-recovery` come with Part 8. The page gets one place, **Settings › Security ›
+  with growing (item 1), after 1.6.3 Part 12's install-beside PRs are merged. That step also adds the GUID's
+  record to both installs (beside, and Install here). `crypt-make`, `crypt-passphrase` and `crypt-test-recovery` come with Part 8. The page gets one place, **Settings › Security ›
   Encryption**, saying what is encrypted and with what: each account's folder (always, its own key); Rudolf OS's partition
   (on or off, *Change the passphrase*, *Check the recovery key*); 1.5.0's encrypted folder. The passphrase prompt at start
   and Bring your files' BitLocker dialog share one way of asking (a password or a recovery key, the same wording for
