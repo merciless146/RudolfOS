@@ -2719,10 +2719,14 @@ read as near-duplicates, and a developer makes a key on one page to paste it int
    Security keeps one line, "This build: Official Rudolf OS / Custom build (signed by …)", with a link to the Developer tab.
 2. **Sign-in options without the duplicate**: the old "Security key" row merges into Security keys (an account that still has the
    1.4 passkey sees it listed there, with Remove), so each way to sign in appears once.
-3. **Who sees the Developer tab** (the owner's choice, still to make; Claude's suggestion first): only when "Show developer
-   tools" is on, that switch moving to System Settings so it is easy to find / administrators only / everyone. Off, the tab is
-   gone from the list and from search; nothing it holds is turned off by hiding it (Developer mode and the development link
-   stay as they are, and Security's line still says when Developer mode is on).
+3. **Who sees the Developer tab: administrators only** (the owner, 2026-11-30 18:48 CST: "Only administrators can see the
+   developer tab"). For a standard account, the tab is not in Settings' list or in its search, and opening it by its address
+   (`settings('dev')`, Native's page name) shows Settings' first page instead. Hiding it turns nothing off: Developer mode and
+   the development link stay as they are, and Security's line still says when Developer mode is on, for everyone.
+   What follows for a standard account (to be said in the change's notes): it can no longer make or manage a publisher key, or
+   show the Developer Console in its Start menu. A publisher key it already has is kept (its public half and the backup file
+   are untouched), and an administrator's Developer mode can still trust it; the Developer Console stays in Task Manager and
+   search, as since 1.5.6.
 4. **Nothing about the keys themselves changes**: how they are made and kept (the backup's passphrase, PBKDF2 600 000 rounds,
    AES-GCM), what rudolfd checks, the administrator prompts, Developer mode's warning and typed confirmation, and the development
    link's rules (AGENTS.md: read-only unless the owner asks; never on a scheduled task). Moved screens only, plus the one
@@ -2732,12 +2736,12 @@ read as near-duplicates, and a developer makes a key on one page to paste it int
    search rebuilt (`node iso/qt/shell2/setsearch59_t.js --write`), and links from the old places for a release so a person
    looking where it was is sent to the new tab.
 6. **Checks**: the page tests of each section, run against the Developer tab (devkey59, devmode59, devlink40, tools56,
-   blzdev60, pkg25's keys), a new one for the tab itself (its order, its visibility per item 3, the "Use my own publisher key"
+   blzdev60, pkg25's keys), a new one for the tab itself (its order, an administrator sees it and a standard account does not, the "Use my own publisher key"
    button, the old places' links), Native Settings' tests and the screenshots comparing Native with Chromium, and Settings search.
 - **Who builds it** (AGENTS.md): the publisher key, Developer mode and the development link are keys, signing and the
   administrator's prompts: Claude. Moving the tools, Blitzen's and About's sections and Native's matching page may go to
   Freebuff, with Claude reviewing.
-- **For the owner (hardware), on the Dell:** Settings shows a Developer tab as chosen in item 3; making a publisher key, turning
+- **For the owner (hardware), on the Dell:** Settings shows a Developer tab to an administrator, and none to a standard account; making a publisher key, turning
   Developer mode on with "Use my own publisher key" and off again, and the development link's switch all work from it; User
   Settings lists one row per way to sign in; Native matches Chromium.
 
