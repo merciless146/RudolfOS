@@ -1,4 +1,4 @@
-/* 1.6.3 (docs/plan-1.6.3.md Part 15, item 7): rudolfd's sys/developer and pkg/key, compiled from rudolfd.c itself (main
+/* 1.6.3 (docs/plan-1.6.3.md Part 15, item 7): rudolfd's sys/developer and pkg/key (and Part 12, item 3: install/beside*), compiled from rudolfd.c itself (main
    renamed), as devlinkapi.c. Built with -DRPK_BIN='"FAKE"' (a stand-in rpk).
    admincheckapi LSFILE "METHOD what?query[ <body-file]"... : each request's status line and body, one per line */
 #define main rudolfd_main
@@ -17,6 +17,7 @@ static void one(const char *spec)
 	char tf[] = "/tmp/admincheckapi-XXXXXX"; r.fd = mkstemp(tf); unlink(tf);
 	if (!strcmp(r.path, "sys/developer")) api_sysdev(&r);
 	else if (!strncmp(r.path, "pkg/", 4)) api_pkg(&r, r.path + 4);
+	else if (!strncmp(r.path, "install/beside", 14)) api_beside(&r, r.path, !strcmp(r.method, "POST"));   /* (1.6.3 Part 12, item 3) */
 	lseek(r.fd, 0, SEEK_SET); char b[1 << 16]; ssize_t n; size_t tot = 0; char *all = NULL;
 	while ((n = read(r.fd, b, sizeof b)) > 0) { all = realloc(all, tot + n + 1); memcpy(all + tot, b, n); tot += n; }
 	close(r.fd); if (all) all[tot] = 0;

@@ -8,6 +8,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New: **install Rudolf OS beside Windows (or another system) on the same drive** (plan Part 12, item 3). Settings › Update and
+  recovery › Install beside… shows the plan first (a dry run that writes nothing), lets you choose how much of the free space
+  Rudolf OS takes (from 16 GB; the rest stays free right after it to grow into later), then installs the newest release into
+  partitions of its own: the other system's partitions, its start-up files and Secure Boot keys are never written, and a step
+  that fails puts the drive back as it was. Remove Rudolf OS from this drive… takes it out again. Rudolf OS starts first;
+  the other system stays in the firmware's boot menu and in Restart into.
 - Fixed: **many of Native Settings' buttons did nothing** (the Dell). Every button that opens one of the page's own dialogs or
   windows (Storage and backup's Open File Explorer, Back up, Restore; Security's encryption, Secure Boot, Developer mode and
   development link buttons; Privacy's Clear clipboard history; System health's Report a problem, What's wrong, Run the self-test,

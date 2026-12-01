@@ -2574,7 +2574,18 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
           image into RUDOLFBOOT, RUDOLFDATA made and the system written into its slots, then the firmware entry (rudolfd's
           `boot_entry`, `HD(N,GPT,...)`), each step checked;
        2. ~~"Remove Rudolf OS from this drive"~~ (step 7, built);
-       3. Settings' page on both engines through a narrow rudolfd request;
+       3. ~~Settings' page on both engines through a narrow rudolfd request~~ (step 8, built, 2026-12-01): Update and
+          recovery's **Install beside…** on the computer's own drives with other systems (never the stick it runs from, a
+          removable drive or a drive without other systems) and **Remove Rudolf OS from this drive…** on one with Rudolf OS
+          beside others (`desktop/beside63.js`). The plan shown whole (without install.sh's lines), the size chosen from its
+          range and the plan read again with it, the install and removal confirmed and run as a job with their messages.
+          rudolfd: `install/beside-plan` (a GET, read only), `install/beside` and `install/beside-remove` (POST, the disk's
+          name twice, and **an administrator's name and password checked by rudolfd itself**, when there are accounts: a
+          stick before its setup has none, as for Install here), `api_beside`; the drives helper's `beside-plan`,
+          `beside-install`, `beside-remove` (the disk and the size checked again). Native: its drive rows have both buttons
+          and open the page's own windows in a page of one action (`storgo beside DISK`, `storgo besiderm DISK`, allowed by
+          the shell), so they look and work the same. **Checks:** `beside63_t.js` 10/10, `admincheck163_t.sh` 20/20 (cases
+          14-19), `besidehelper163_t.sh` 4/4; `confinepure.py`, `winapi.py` updated.
        4. the QEMU check with two systems;
        5. the owner's check on the Asus desktop.
    - **What the writing step needs** (after the owner's choice; Claude's, as it is Secure Boot and start-up):
