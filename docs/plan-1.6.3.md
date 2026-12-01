@@ -2694,7 +2694,9 @@ playing sound or holding typed text stays awake). The memory guard (`rudolf-memg
   `lean161_t`, `chunks161_t`, `rest161_t`, `native160_t`, `hwcnative160_t`, the `iso/qt/native/*_t.sh` Oracle and Office
   ones, and more) want the same one line: follow-up work for Freebuff. The password keeps its `ü` (a non-ASCII password
   through Native's sign-in stays tested). Separately, the Lite engine check (`webkit-check.yml`) has been red on main since #814 (Part 9's
-  `capture163_ci.sh`: `sound start` makes no PulseAudio socket in the chroot); its failure now prints PulseAudio's own log.
+  `capture163_ci.sh`: `sound start` made no PulseAudio socket in the chroot). Its log, now printed, said why: the
+  check ran it with the runner's `HOME` (`/home/runner/.config/pulse` could not be made); it now has the session's
+  (`/root`, as `rudolf-init` sets).
 
 ### Part 15. Developer: one tab in Settings, and the keys' sections made plain (the owner, 2026-11-30 18:32 CST; both editions)
 The owner: "Is it possible to simplify the menu navigation for the development tools, particularly the ones that cover key
