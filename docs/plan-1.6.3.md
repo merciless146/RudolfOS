@@ -2669,6 +2669,14 @@ playing sound or holding typed text stays awake). The memory guard (`rudolf-memg
    full-screen Linux game on Standard and Lite: the memory freed, the desktop answering on the way back.
 - **Who builds it** (AGENTS.md): item 1 is root's (gamemode, cgroups): Claude. Items 2 to 5 are the page's and Settings' on
   both engines: Freebuff, with Claude reviewing.
+- **Status (2026-11-30):** built by Claude, all items, at the owner's word ("Build part 14"), on `game-mode-frees-memory`.
+  Item 1: `gamemode` (reclaim, `set reclaim=`, the status's `reclaim`, `freed`, `notFreeing`), rudolfd's `game/set?reclaim=`,
+  the session's watchdog (5 minutes after a reclaim). Item 2: `game51.js` lets `urgent` through; `sndrs60.js`'s low battery is
+  urgent; rudolf-portal marks a Linux app's critical notification, a call coming in and an alarm ringing. Item 3: Oracle's tabs
+  and the Office apps' recovery copies were already kept (orasession61.js, office45.js: the copy is now also taken at once);
+  new, the open windows (`gamemode63.js`). Item 4: the setting. Item 5: `lxAbove()`. Item 6: `gamemode161_t.sh` 44/44,
+  `gamemode63_t.js`, `notifurgent163_t.sh`, t161g 8 to 10 (the real kernel's reclaim). Not done: the lock screen is not a
+  notification (nothing changed for it); a failed sign-in or two-step prompt is a dialog of the desktop, not held either.
 - **For the owner (hardware), on the Dell:** a full-screen game on Chromium, then Lite: Task Manager shows the desktop's memory
   going down after about 30 s, notifications waiting (a low battery still shown), the game smoother; back on the desktop it
   answers within a second or two, and nothing is lost. An ordinary app in front, not full screen: nothing changes. On Native:

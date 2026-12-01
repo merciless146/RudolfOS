@@ -96,6 +96,7 @@ while any source is on, and the desktop's group slowed (`cpu.weight` 20) behind 
 | `POST game/off?src=page\|native` | That source's full screen is over. |
 | `GET game/status` | `{"ok","enabled","on","throttled","sources":[{"src","kind","pid"}],"games":[{"pid","name"}],"cpu"}`: `games` asked through GameMode's D-Bus API (rudolf-portal's request files in /run/rudolf/game-req), `throttled` the desktop slowed. |
 | `POST game/set?enabled=0\|1` | Settings › System health › Memory › Game mode (kept in /persist/etc/gamemode). |
+| `POST game/set?reclaim=0\|1` | 1.6.3: "In game mode, free memory for the game": the desktop's memory compressed into zram while a full screen is in front (Chromium and Lite; same file). `game/status` says `reclaim`, `freed` (bytes this game) and `notFreeing` (why not now). |
 
 ## Graphics driver (1.6.1; rudolfd-gpu.inc, /usr/lib/rudolf/gpudriver)
 Settings › Display › Graphics driver (docs/plan-1.6.1.md Part 19): the open driver (nouveau, NVK) or NVIDIA's, from the system

@@ -39,8 +39,8 @@ function offShell(W,o){
 const offRecKey=()=>'offrec:'+(typeof uid=='function'?uid():'x');
 function offAutosave(app,W,get){const id=app+':'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);let last='';
  const tick=async()=>{try{const s=get();if(!s||!s.dirty){return}const data=s.data();if(data===last)return;last=data;const idx=(await kvGet(offRecKey()))||{};idx[id]={app,name:s.name,t:Date.now()};await kvSet(offRecKey()+':'+id,data);await kvSet(offRecKey(),idx)}catch(e){console.warn('autosave',e)}};
- OFF_LIVE.add(id);const iv=setInterval(tick,60000);const clear=async()=>{last='';try{const idx=(await kvGet(offRecKey()))||{};if(idx[id]){delete idx[id];await kvSet(offRecKey(),idx);await kvDel(offRecKey()+':'+id)}}catch(e){}};
- const oc=W.onclose;W.onclose=()=>{if(oc&&oc()===false)return false;clearInterval(iv);OFF_LIVE.delete(id);clear()};return{tick,clear,id}}
+ OFF_LIVE.add(id);(window.__offTicks=window.__offTicks||new Set()).add(tick);const iv=setInterval(tick,60000);const clear=async()=>{last='';try{const idx=(await kvGet(offRecKey()))||{};if(idx[id]){delete idx[id];await kvSet(offRecKey(),idx);await kvDel(offRecKey()+':'+id)}}catch(e){}};
+ const oc=W.onclose;W.onclose=()=>{if(oc&&oc()===false)return false;clearInterval(iv);OFF_LIVE.delete(id);window.__offTicks.delete(tick);clear()};return{tick,clear,id}}
 async function offRecover(app,X,open){try{const idx=(await kvGet(offRecKey()))||{};const mine=Object.entries(idx).filter(([k,v])=>v.app==app&&!OFF_LIVE.has(k));if(!mine.length)return;
  const[k,v]=mine.sort((a,b)=>b[1].t-a[1].t)[0];const data=await kvGet(offRecKey()+':'+k);const drop=async()=>{delete idx[k];await kvSet(offRecKey(),idx);await kvDel(offRecKey()+':'+k)};
  if(!data){await drop();return}

@@ -4,7 +4,10 @@
 # that crashes, the desktop slowed only behind a Linux game (not a page's own full screen, not a game in the desktop's own
 # group), the state before and after (cpu.weight and the cpu controller as they were), GameMode's D-Bus requests (counted
 # while the game and its portal run and are the request's owner's; never slowing the desktop), Game mode off, the watcher
-# putting everything back by itself, and the power settings asked for game=1 and game=0. No root needed.
+# putting everything back by itself, and the power settings asked for game=1 and game=0. 1.6.3 (docs/plan-1.6.3.md Part 14,
+# item 1): the desktop's memory compressed (memory.reclaim stood in): after 30 s, every 60 s, its floor on Chromium and Lite,
+# never on Native, for a page's own full screen or a GameMode request alone, with memory plentiful, without swap or with it
+# nearly full, or with the setting off; System health told at the end. No root needed.
 #   sh gamemode161_t.sh
 HERE=$(cd "$(dirname "$0")" && pwd); G=$HERE/../../sys/root/usr/lib/rudolf/gamemode
 T=$(mktemp -d /tmp/gamemode161.XXXXXX); trap 'rm -rf $T' EXIT
@@ -59,4 +62,43 @@ echo $(( $(date +%s) + 7 )) > $T/now; i=0; while [ $i -lt 50 ] && [ -e $T/run/ga
 ok "24. ...and puts everything back by itself when the source stops (a crash of the page or rudolfd: no one asks again)" $( [ ! -e $T/run/game/on ] && [ "$(w)" = 100 ] && [ "$(pw)" = "set game=0" ] && echo 1) "$(ls $T/run/game) $(w) $(pw)"
 i=0; while [ $i -lt 40 ] && [ -e $T/run/game/watch ]; do i=$((i+1)); timeout 0.1 tail -f /dev/null; done
 ok "25. ...then it ends" $( [ ! -e $T/run/game/watch ] && echo 1)
+# 1.6.3 (docs/plan-1.6.3.md Part 14, item 1): the desktop's memory compressed while it is slowed
+export GM_NOWATCH=1 GM_MEMINFO=$T/meminfo GM_ENGINE=$T/engine GM_HEALTH=$T/health GM_RECLAIM=$T/reclaimw; unset GM_TICK
+M=1048576
+printf '#!/bin/sh\necho "$*" >> %s/health.log\n' $T > $T/health; chmod +x $T/health
+# (the kernel's part: each write takes that much from memory.current, unless told it can take nothing more)
+printf '#!/bin/sh\n[ -e %s/eagain ] && exit 1\nc=$(cat %s/cg/desktop/memory.current); echo $((c - $1)) > %s/cg/desktop/memory.current; echo $1 >> %s/reclaim.log\n' $T $T $T $T > $T/reclaimw; chmod +x $T/reclaimw
+mi() { printf 'MemTotal: 4000000 kB\nMemAvailable: %s kB\nSwapTotal: %s kB\nSwapFree: %s kB\n' "${1:-800000}" "${2:-2000000}" "${3:-1800000}" > $T/meminfo; }
+rreset() { reset; rm -f $T/reclaim.log $T/health.log $T/eagain; mi; echo chromium > $T/engine; echo $((1000 * M)) > $T/cg/desktop/memory.current; : > $T/cg/desktop/memory.reclaim; }
+at() { echo $(( T0 + $1 )) > $T/now; }
+cur() { echo $(( $(cat $T/cg/desktop/memory.current) / M )); }
+rreset; T0=$(date +%s); at 0; sh $G on page linux >/dev/null; at 5; S=$(sh $G reclaim)
+ok "26. a Linux game full screen, 5 s in: nothing compressed yet" $( [ "$(cur)" = 1000 ]$(has "$S" '"notFreeing":"not 30 s yet"') && echo 1) "$S $(cur)"
+at 31; sh $G on page linux >/dev/null; S=$(sh $G reclaim)
+ok "27. ...after 30 s: the desktop's memory down to its floor (300 MiB on Chromium), in steps of 64 MiB at most" $( [ "$(cur)" = 300 ] && [ "$(sort -n $T/reclaim.log | tail -1)" -le $((64 * M)) ] && echo 1) "$(cur) $(cat $T/reclaim.log | tr '\n' ' ')"
+ok "28. ...the status says how much was freed (700 MiB)" $(has "$S" "\"freed\":$((700 * M))") "$S"
+echo $((900 * M)) > $T/cg/desktop/memory.current; at 61; sh $G on page linux >/dev/null; S=$(sh $G reclaim)
+ok "29. ...again within 60 s: not yet" $( [ "$(cur)" = 900 ]$(has "$S" 'less than 60 s') && echo 1) "$S"
+at 92; sh $G on page linux >/dev/null; sh $G reclaim >/dev/null; ok "30. ...after 60 s: again" $( [ "$(cur)" = 300 ] && echo 1) "$(cur)"
+ok "31. ...the session's watchdog told (game-reclaimed)" $( [ "$(cat $T/run/game-reclaimed 2>/dev/null)" = $((T0 + 92)) ] && echo 1) "$(cat $T/run/game-reclaimed 2>/dev/null)"
+S=$(sh $G off page); ok "32. game mode ends: System health says how much (1300 MiB), the count cleared" $( [ "$(has "$(cat $T/health.log 2>/dev/null)" 'memory game mode compressed 1300 MiB')$(has "$S" '"freed":0')" = 11 ] && echo 1) "$(cat $T/health.log 2>/dev/null) / $S"
+rreset; T0=$(date +%s); at 0; sh $G on page linux >/dev/null; at 40; echo webkit > $T/engine; sh $G on page linux >/dev/null; sh $G reclaim >/dev/null
+ok "33. Lite: down to 150 MiB" $( [ "$(cur)" = 150 ] && echo 1) "$(cur)"
+rreset; T0=$(date +%s); echo native > $T/engine; at 0; sh $G on native linux >/dev/null; at 40; sh $G on native linux >/dev/null; S=$(sh $G reclaim)
+ok "34. Native: left alone (its apps are ordinary windows)" $( [ "$(cur)" = 1000 ]$(has "$S" '"notFreeing":"Native"') && echo 1) "$S"
+rreset; T0=$(date +%s); at 0; sh $G on page page >/dev/null; at 40; sh $G on page page >/dev/null; S=$(sh $G reclaim)
+ok "35. a page's own full screen (a game in an Oracle tab): left alone (not slowed)" $( [ "$(cur)" = 1000 ]$(has "$S" 'not slowed') && echo 1) "$S"
+rreset; T0=$(date +%s); proc 700 rudolf-portal; proc 701 supertux2; : > $T/req/$ME-700-701; at 0; sh $G status >/dev/null; at 40; S=$(sh $G reclaim)
+ok "36. a GameMode request alone: left alone" $( [ "$(cur)" = 1000 ]$(has "$S" '"on":true') && echo 1) "$S"
+rreset; T0=$(date +%s); mi 2000000; at 0; sh $G on page linux >/dev/null; at 40; sh $G on page linux >/dev/null; S=$(sh $G reclaim)
+ok "37. memory plentiful (50 % available): left alone" $( [ "$(cur)" = 1000 ]$(has "$S" 'plentiful') && echo 1) "$S"
+mi 800000 2000000 200000; S=$(sh $G reclaim); ok "38. the swap nearly full (10 % free): left alone" $( [ "$(cur)" = 1000 ]$(has "$S" 'nearly full') && echo 1) "$S"
+mi 800000 0 0; S=$(sh $G reclaim); ok "39. no swap: left alone" $( [ "$(cur)" = 1000 ]$(has "$S" 'no swap') && echo 1) "$S"
+mi; S=$(sh $G set reclaim=0); S=$(sh $G reclaim)
+ok "40. Settings' \"free memory for the game\" off: left alone, game mode itself still on" $( [ "$(cur)" = 1000 ]$(has "$S" '"reclaim":false')$(has "$S" '"throttled":true') && echo 1) "$S"
+ok "41. ...both settings kept in the file" $( [ "$(sh $G set enabled=1 >/dev/null; cat $T/gamemode.conf | sort | tr '\n' ' ')" = "enabled=1 reclaim=0 " ] && echo 1) "$(cat $T/gamemode.conf)"
+sh $G set reclaim=1 >/dev/null; : > $T/eagain; S=$(sh $G reclaim); ok "42. the kernel can take nothing more: one try, no loop, nothing counted" $( [ "$(cur)" = 1000 ] && [ ! -e $T/reclaim.log ]$(has "$S" '"freed":0') && echo 1) "$S"
+rm -f $T/eagain; rm -f $T/run/game/reclaim-at; sh $G off page >/dev/null; S=$(sh $G reclaim)
+ok "43. game mode over: nothing more taken" $( [ "$(cur)" = 1000 ] && echo 1) "$S $(cur)"
+R=$(sh $G set reclaim=2; echo rc=$?); ok "44. a bad setting refused" $(has "$R" 'rc=2') "$R"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

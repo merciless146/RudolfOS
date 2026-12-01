@@ -48,8 +48,11 @@ async function lxUninstall(x){const a=(LX.inst||[]).find(i=>i.id==x.app);const n
  try{await lxApi('apps/uninstall?id='+encodeURIComponent(x.app))}catch(e){notify(n,e.message,{kind:'error'});return}
  notify('Uninstalling '+n+'…','It goes from the Start menu when it is done.');const j=await lxJobWait();await lxInstalled(true);
  notify(n,j.status==0?n+' was uninstalled.':'Uninstalling did not finish: the App Store\'s Installed list says more.',j.status==0?{}:{kind:'error'})}
+/* 1.6.3 (docs/plan-1.6.3.md Part 14, item 5; the owner, 2026-11-30): "It opens above the desktop" is said on Chromium and Lite only.
+   On Native an app's window is an ordinary window beside the desktop's own, so the notice would be redundant and untrue there. */
+function lxAbove(){return !(typeof RD!='undefined'&&RD&&RD.engine=='native')}
 async function lxRun(x,file){if(!RD)return;try{await lxApi('apps/run?id='+encodeURIComponent(x.app)+'&desktop='+encodeURIComponent(x.desktop)+(file?'&file='+encodeURIComponent(file):''));
- if(!lxRun.told){lxRun.told=1;notify('Starting '+x.name+'…','It opens above the desktop in a moment. Click the desktop part of the taskbar (or press Super+Esc) to come back; its taskbar button brings it back.')}}catch(e){notify(x.name,e.message,{kind:'error'})}}
+ if(!lxRun.told&&lxAbove()){lxRun.told=1;notify('Starting '+x.name+'…','It opens above the desktop in a moment. Click the desktop part of the taskbar (or press Super+Esc) to come back; its taskbar button brings it back.')}}catch(e){notify(x.name,e.message,{kind:'error'})}}
 {const _sma=startMenuApps;startMenuApps=function(){_sma();const ul=$('#menu ul');if(!ul)return;ul.querySelectorAll('li.lxv').forEach(x=>x.remove());
  const ls=lxLaunchers().filter(x=>x.menu!==false).sort((a,b)=>a.name.localeCompare(b.name));if(!ls.length)return;const before=ul.querySelector('li[data-a=settings]')||ul.querySelector('li[data-a=run]');
  ls.forEach(x=>{const li=document.createElement('li');li.className='lxv';li.dataset.v25='lx:'+x.desktop;li.tabIndex=0;   /* 1.5.6: data-v25: its right-click menu (apps25a) */li.title=x.comment||x.name;li.innerHTML=`<span class='lxmi'>🐧</span> ${lxEsc(x.name)}`;lxImg(li.querySelector('.lxmi'),x.app,x.icon);
@@ -139,7 +142,7 @@ async function lxPortalPoll(){if(typeof ONEAPP!='undefined'&&ONEAPP)return;let j
 function lxAppName(id){const a=(LX.inst||[]).find(x=>x.id==id);return a?a.name:(id?id.split('.').pop():'A Linux app')}
 async function lxAnswer(id,obj,back){await lxApi('portal/answer?id='+encodeURIComponent(id)+(back?'&back='+back:''),JSON.stringify(obj)).catch(()=>{})}
 async function lxPortal(id,r){const name=lxAppName(r.app),back=LX.shown;
- if(r.kind=='notify'){notify(r.title||name,r.body||'');await lxAnswer(id,{});return}
+ if(r.kind=='notify'){notify(r.title||name,r.body||'',r.urgent?{urgent:true}:{});await lxAnswer(id,{});return}
  if(r.kind=='url'){await lxAnswer(id,{response:0});const u=String(r.uri||'');
   if(/^mailto:/i.test(u)){await lxApi('apps/desktop');emailCompose({to:decodeURIComponent(u.slice(7).split('?')[0])})}
   else if(/^https?:/i.test(u)){if(webWants(u))webOpen(u);else{await lxApi('apps/desktop');browser(u)}}

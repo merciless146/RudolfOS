@@ -5,15 +5,15 @@
 #   page:   game mode in the page (gamemode61.js), and 1.5.x's game mode and its memory and background checks as before
 #   native: rudolf-native under Xvfb with a stand-in full-screen game (fixtures/fsgame.c): said, ended, crashed
 #   qemu:   the newest beta in QEMU (iso/qt/sb/t161g_t.py): the cpu controller and weight on a real kernel, the power
-#           settings, the watcher after a stand-in game crashes
+#           settings, the watcher after a stand-in game crashes; 1.6.3 (Part 14): the desktop's memory compressed into zram
 name: Game mode check
 on:
   workflow_dispatch:
   push:
     branches: ['game-mode*']
     paths: ['iso/sys/root/usr/lib/rudolf/gamemode', 'iso/sys/root/usr/lib/rudolf/power', 'iso/sys/rudolfd-game.inc', 'iso/sys/rudolf-portal.c', 'iso/sys/rudolf-native.c',
-      'desktop/gamemode61.js', 'desktop/game51.js', 'desktop/gamesleep59.js', 'desktop/power31.js', 'iso/qt/host/gamemode161*', 'iso/qt/host/gamemodeportal161_t.sh',
-      'iso/qt/host/fixtures/gmclient.c', 'iso/qt/host/fixtures/fsgame.c', 'iso/qt/shell2/gamemode61_t.js', 'iso/qt/sb/t161g_t.py', '.github/workflows/gamemode-check.yml']
+      'desktop/gamemode61.js', 'desktop/gamemode63.js', 'desktop/sndrs60.js', 'desktop/linux26.js', 'desktop/office45.js', 'iso/sys/root/usr/lib/rudolf/session', 'desktop/game51.js', 'desktop/gamesleep59.js', 'desktop/power31.js', 'iso/qt/host/gamemode161*', 'iso/qt/host/gamemodeportal161_t.sh',
+      'iso/qt/host/fixtures/gmclient.c', 'iso/qt/host/fixtures/fsgame.c', 'iso/qt/shell2/gamemode61_t.js', 'iso/qt/shell2/gamemode63_t.js', 'iso/qt/host/notifurgent163_t.sh', 'iso/qt/sb/t161g_t.py', '.github/workflows/gamemode-check.yml']
 permissions: {contents: read}
 jobs:
   host:
@@ -27,6 +27,8 @@ jobs:
         run: sh iso/qt/host/gamemode161_t.sh
       - name: GameMode's D-Bus API (rudolf-portal, as a normal user)
         run: sh iso/qt/host/gamemodeportal161_t.sh
+      - name: Urgent notifications from Linux apps (rudolf-portal; 1.6.3 Part 14)
+        run: sudo sh iso/qt/host/notifurgent163_t.sh
       - name: The power settings
         run: sh iso/qt/host/power_t.sh
       - name: rudolfd and rudolf-portal build (the release's flags)
@@ -45,6 +47,8 @@ jobs:
         run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
       - name: Game mode in the page
         run: node iso/qt/shell2/gamemode61_t.js
+      - name: Game mode frees the computer for the game (1.6.3 Part 14)
+        run: node iso/qt/shell2/gamemode63_t.js
       - name: Game mode as before (notifications, memory, background work, dynamic backgrounds)
         run: |
           node iso/qt/shell2/game51_t.js

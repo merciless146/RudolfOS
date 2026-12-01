@@ -31,6 +31,6 @@ function gameModeTick(){const on=gameMode();if(GAME_WAS&&!on&&GAME_HELD){const n
  GAME_WAS=on}
 document.addEventListener('fullscreenchange',gameModeTick);document.addEventListener('pointerlockchange',gameModeTick);
 (function(){const nc=window.__notifCentre;if(!nc||nc.__g51)return;const add=nc.add.bind(nc);
- nc.add=function(t,b,o){o=o||{};if(!gameMode()||o.kind=='error')return add(t,b,o);
+ nc.add=function(t,b,o){o=o||{};if(!gameMode()||o.kind=='error'||o.urgent)return add(t,b,o);   /* (1.6.3 Part 14: and urgent ones: low battery, a call, an alarm) */
   /* kept in the centre, without the pop-up and the sound */
   GAME_HELD++;GAME_WAS=true;const d=S.dnd;S.dnd=true;try{return add(t,b,Object.assign({},o,{sound:false}))}finally{S.dnd=d}};nc.__g51=1})();
