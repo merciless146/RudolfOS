@@ -19,6 +19,10 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   asks for an administrator, then downloads, installs and chooses it as one task with its progress; **Use the open driver
   again** removes it once a start without it has worked, and says how much space that freed. Offline, the open driver
   stays and it says so. A computer whose first start finds an eligible NVIDIA card is offered it once.
+- NVIDIA's driver is **built with every release** (Part 19, item 1): the release that is made builds the system extension
+  `nvidia-driver` for its own base and kernel in the same run, its kernel modules signed with the Secure Boot key and the
+  package with the release key, and publishes it before the release reaches anyone (`ext-ABI16-KVER`). A release whose
+  extension did not build says so in its notes and is not promoted to stable while computers on stable use it.
 - Fixed: **a minimized Terminal showed nothing while a Linux command ran** (npm installing, on the Dell). Its taskbar button
   now shows the loading fill while a command runs in any of its Linux tabs, and stops when the shell is back at its prompt.
   A command sent to the background (&) does not count.

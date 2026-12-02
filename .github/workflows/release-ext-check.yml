@@ -1,0 +1,76 @@
+# 1.6.3 (docs/plan-1.6.3.md Part 19, item 1): the system extensions built with every release, checked on a branch without
+# publishing anything and without any Rudolf OS key. iso/systools/ci_exts.sh, as rudolf-release.yml runs it, builds
+# nvidia-driver for the stable release's own base and kernel, signed with a throw-away package key made here and its
+# kernel modules with a throw-away certificate made here (no Rudolf OS computer trusts either); then rpk (built from
+# sys/rpk.c) checks the package as a computer does, with the throw-away key standing in for the release key: its
+# signature, the signed list, the base and kernel, what it may hold. The sizes (files, download) are said. Host tests:
+# qt/host/extrel163_t.sh (sysext-source's %k line, the promotion guard) and sysext60_t.sh. Nothing is uploaded but the
+# run's own artifact (the list and the log); no secret is read.
+name: Extensions with every release check
+on:
+  workflow_dispatch:
+  push:
+    branches: ['p19-*']
+    paths: ['iso/systools/ci_exts.sh', 'iso/systools/extpromote.sh', 'iso/systools/mkext.sh', 'iso/ext/**', 'iso/sys/rpk.c',
+      'iso/qt/host/extrel163_t.sh', '.github/workflows/release-ext-check.yml', '.github/workflows/rudolf-release.yml', '.github/workflows/extensions.yml']
+permissions: {contents: read}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools python3-cryptography libssl-dev zlib1g-dev pkg-config libglib2.0-dev >/dev/null
+      - name: deadcheck.py (this machine has no pkg-config)
+        run: python3 iso/systools/deadcheck.py
+      - name: extrel163_t.sh
+        run: sudo sh iso/qt/host/extrel163_t.sh
+      - name: sysext60_t.sh
+        run: sudo sh iso/qt/host/sysext60_t.sh
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools python3-cryptography binutils bc flex bison libelf-dev libssl-dev kmod >/dev/null
+      - name: The stable release's layers
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          S=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^serial //p'); echo "S=$S" >> $GITHUB_ENV
+          mkdir -p rel && gh release download "r$S" -D rel -p base.sfs -p modules.sfs
+      - name: Throw-away keys (never a Rudolf OS key)
+        run: |
+          mkdir -p "$RUNNER_TEMP/k" && python3 iso/pkgtools/rpk-tool.py keygen "$RUNNER_TEMP/k" >/dev/null
+          openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 2 -subj "/CN=Throw-away module key (release-ext-check)/" \
+            -keyout "$RUNNER_TEMP/k/mod.key" -out "$RUNNER_TEMP/k/mod.crt" 2>/dev/null
+      - name: "ci_exts.sh, as the release runs it (no REPO: nothing published is read, everything built)"
+        env: {KEYFILE: '${{ runner.temp }}/k/rpk-signing.key', MODSIGN_KEY: '${{ runner.temp }}/k/mod.key', MODSIGN_CERT: '${{ runner.temp }}/k/mod.crt', SERIAL: '1'}
+        run: |
+          set -o pipefail; t=$(date +%s); bash iso/systools/ci_exts.sh rel ext 2>&1 | tee build.log; echo "built in $(( $(date +%s) - t )) s"
+          ! grep -q '^failed' ext/extensions.txt || { echo "::error::an extension did not build"; exit 1; }
+      - name: Checked as a computer checks it (rpk, the throw-away key in the release key's place)
+        run: |
+          set -e; gcc -O2 -o rpk iso/sys/rpk.c -lcrypto; K=$(sed -n 's/^kernel //p' ext/extensions.txt)
+          mkdir -p chk && sudo unsquashfs -q -d chk/base rel/base.sfs usr/share/rudolf/base-abi >/dev/null
+          sudo env RPK_ROOT=$PWD/chk/root RPK_MNT=$PWD/chk/mnt RPK_DISC=/nonexistent RPK_KEYS=$RUNNER_TEMP/k/rpk-signing.pub RPK_LIBRARY_KEYS=/nonexistent \
+            RPK_SOURCES=/nonexistent RPK_SYSEXT_SOURCE=/nonexistent RPK_BASE_ABI=$PWD/chk/base/usr/share/rudolf/base-abi RPK_KERNEL=$K RPK_HEALTH=/bin/true \
+            ./rpk install-file --system ext/nvidia-driver.rpk
+          python3 - "$RUNNER_TEMP/k/rpk-signing.pub" <<'PY'
+          import base64, sys
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+          k = Ed25519PublicKey.from_public_bytes(base64.b64decode(open(sys.argv[1]).read().split()[0]))
+          k.verify(open('ext/index.sig', 'rb').read(), open('ext/index.txt', 'rb').read()); print('the signed list: its signature checks')
+          PY
+          mkdir -p tree && python3 -c "d=open('ext/nvidia-driver.rpk','rb').read();open('nv.sfs','wb').write(d[:-72])" && sudo unsquashfs -q -d tree nv.sfs >/dev/null
+          for f in tree/lib/modules/*/extra/nvidia/*.ko; do s=$(modinfo -F signer "$f"); echo "$(basename $f): $(modinfo -F vermagic $f); signer: $s"; [ "$s" = "Throw-away module key (release-ext-check)" ] || { echo "::error::$f is not signed with the module key"; exit 1; }; done
+          echo "::notice title=nvidia-driver::$(sudo du -sm tree | cut -f1) MB of files, $(( $(stat -c %s ext/nvidia-driver.rpk) / 1048576 )) MB to download, for $K (release r$S); $(grep -c '^10de:' tree/usr/share/nvidia/rudolf-gpus.txt) cards offered"
+          cat ext/extensions.txt ext/index.txt
+      - name: Forget the throw-away keys
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/k"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: release-ext, retention-days: 7, path: "ext/extensions.txt\next/index.txt\nbuild.log"}
