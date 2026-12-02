@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **the Chromium desktop stayed on Chromium's grey "sad face" page** when its page crashed behind an app's window (the
+  Dell and the Vivobook). The desktop's own page process is now watched: when it has ended, the browser is started again at
+  once, whatever window is in front, and System health says so.
+- Fixed: **two app windows saving at once could lose a file** (Chromium, Lite and Native): C:\ and the account's folder are
+  merged with what is stored, under a lock for each, so each window's new file is kept (and a folder made in one window with a
+  file added in another), a window's own change still waiting for its save is no longer wiped by another window's news, and a
+  window closed with its home folder's change still waiting hands it to the windows still open, which save it.
 - **Settings › Display › Drivers** (Part 19, item 3; was Graphics driver): one place to get NVIDIA's driver. The system
   asks for an administrator, then downloads, installs and chooses it as one task with its progress; **Use the open driver
   again** removes it once a start without it has worked, and says how much space that freed. Offline, the open driver
