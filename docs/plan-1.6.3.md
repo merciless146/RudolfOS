@@ -2504,6 +2504,34 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
          pass to `--expect`.
        - **Tests:** `beside163_t.sh` follows (cases 1-4 and 12 rewritten; it runs on CI, which has sgdisk, mkfs.vfat and
          mtools); `gpt163_t.sh` 12/12 here, with the reader's new line counted.
+   - **Step 5, built (2026-12-01): the start-up finds Rudolf OS's partitions beside another system, and a third partition.**
+     - **What the plan missed** (found reading the start-up, 2026-12-01). The start-up (`initramfs/init`) looks for its boot
+       image (`rudolf/id`, the boot-files-only marker, the release list) at a drive's **first partition or the whole drive**,
+       and for RUDOLFDATA at **partition 3**; Replace the boot files, the start-up file switch (Part 13, item 8), espcheck and
+       rudolfd's firmware entry take the EFI system partition to be **partition 2** of an **MBR** drive. Beside Windows,
+       Rudolf OS's partitions are numbered after Windows' four (5, 6, 7), on a **GPT** drive: none of them would be found.
+     - **The third partition, RUDOLFMEDIA** (128 MiB, between RUDOLFBOOT and RUDOLFDATA): the release's boot image
+       (`boot.iso`, boot files only, about 44 MB) written into it whole, ISO 9660, exactly as a stick's partition 1 holds one.
+       The start-up then finds a boot-files-only image as on every installed drive and behaves exactly as it does there (the
+       system from RUDOLFDATA's slots; a factory reset keeps the installed system). The boot image cannot live as a file in
+       RUDOLFBOOT: the start-up would have to keep RUDOLFBOOT mounted for it, while Replace the boot files and the start-up
+       file switch write into that same partition. It is still option B: nothing is written in the other system's
+       partitions, its EFI system partition included.
+     - **Found by what they are, on the drive in question** (never by number), Install here's layout looked for first exactly
+       as before:
+       - **the start-up:** boot images in partitions other than a drive's first (ISO 9660) are looked at after the first
+         partitions and before whole drives; RUDOLFDATA on the image's own drive by its label, whatever its number; every scan
+         of RUDOLFDATA partitions takes these too; the EFI system partition the start-up file switch and staged boot files
+         write into is the drive's RUDOLFBOOT when it has one;
+       - **Replace the boot files** (`bootfiles.sh`): the files go into RUDOLFBOOT; the area at the drive's start is the
+         other system's and is **never rebuilt** (refused before anything, and never as the "no room" fallback);
+       - **espcheck:** checks the start-up files in RUDOLFBOOT itself (Install here's layout keeps them inside the image);
+       - **rudolfd's firmware entry:** `HD(N,GPT,<RUDOLFBOOT's GUID>,start,size)/\EFI\BOOT\BOOTX64.EFI`, the partition and
+         never the drive alone (the firmware would start the drive's first EFI system partition, the other system's); first
+         in the order, the other system's entries kept.
+     - **Checks:** `iso/qt/host/besidelayout163_t.sh` (12 cases, real loop drives made with partx: a Windows layout with Rudolf
+       OS's three partitions beside it, and Install here's; rudolfd in a private mount namespace with a stand-in `/sys` and EFI
+       variables); `fwswitch163_t.sh` and `ownimg163_t.sh` follow; the start-up's other tests unchanged.
      - **Left of the writing step, in order:**
        1. `install.sh beside DISK [--size GB]` itself: the dry run again (with the chosen size), `rudolf-gptadd`, `partx -a` for exactly the two, the start-up
           image into RUDOLFBOOT, RUDOLFDATA made and the system written into its slots, then the firmware entry (rudolfd's

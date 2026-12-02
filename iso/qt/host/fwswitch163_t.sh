@@ -33,6 +33,7 @@ keeplog() { mkdir -p $W/p/var/log; echo "== $1" >> $W/p/var/log/boot-decisions.l
 fail() { echo "FAIL" >> $W/out; exit 1; }; reboot() { echo "REBOOT" >> $W/out; echo "SLOT=$SLOT"; exit 0; }; sync() { :; }; sleep() { :; }
 mount() { :; }; umount() { :; }; mount_media() { :; }; umount_media() { :; }; whole() { return 1; }; is_usb() { return 1; }
 blkid() { echo "$1: UUID=\"u-1\" TYPE=\"ext4\""; }; disk_of() { echo "${1%[0-9]}"; }
+part_lbl() { return 1; }   # (1.6.3 Part 12: no RUDOLFBOOT on these drives, Install here's layout; besidelayout163_t.sh has the other)
 df() { echo "Filesystem 1K-blocks Used Available"; echo "esp 60000 1 ${FREEK:-40000}"; }
 rudolf_kexec() { echo "KEXEC $*" >> $W/out; echo "SLOT=$SLOT"; exit 0; }
 EOS
