@@ -3501,6 +3501,40 @@ in `iso/systools/htmlsinks.json`.
 - **Who builds it:** Claude (the page's security: the sanitizer, the policy and rudolfd's report request).
 - **For the owner (hardware):** on Chromium, Lite and Native: open a Word file, a web page saved to C:, and a mail with pictures;
   the desktop looks as before, pictures from the internet wait for "Show them", and nothing else changed.
+- **Status (2026-12-02), item 6** (branch `p20-6-rapp-net`): **built.**
+  - **The frame:** `www/lib/rapp-frame.html` is closed by itself (its `<meta>`: `default-src 'none'`, scripts inline and eval only,
+    pictures, media and fonts from `data:` and `blob:`, `connect-src 'none'`, `frame-src 'none'`, `form-action 'none'`), and rudolfd
+    serves it with the same policy in its header (`RAPP_CSP_OFF`, `rudolfd-rappnet.inc`). The app runs in a frame inside that one
+    (srcdoc, sandboxed again, its own origin, with the frame's policy): the outer frame's `frame-src 'none'` is what stops the app
+    navigating its own frame away (found while testing: a policy of the app's own cannot stop that) and opening a copy of the frame
+    with an allowed app's key. A refused navigation or form leaves the app's frame on an error page (Chromium's own behaviour).
+  - **The choice:** rudolfd's, per account (the signed-in one, `HOME_SESSION`, never one the request names; nobody signed in and
+    the guest have none) and per app, in `/persist/etc/appnet/ACCOUNT` (root's, 0600). An app's key is the SHA-256 of its id and its
+    page (`rappKey`): a `.RAPP` has no signature, so there is no signed name to use yet, and a changed app asks again. The desktop
+    asks for the frame as `lib/rapp-frame.html?k=KEY`; rudolfd reads its record and, only for an allowed app, serves it with
+    `RAPP_CSP_NET` and without the file's closed `<meta>`: `https:` and `wss:` only (requests, pictures, media, fonts, scripts,
+    styles), so rudolfd (`http://127.0.0.1:8080`), its extensions' port and the desktop's page, all plain http, stay out of reach;
+    frames and forms stay closed.
+  - **The question:** the app's first refused try (the frame's `securitypolicyviolation` for an http(s)/ws(s) address) sends one
+    `net` call; the desktop asks "APP wants to use the internet. [Not now] [Allow]" only when rudolfd has no answer for that app and
+    account, keeps either answer (`rapp/net/allow`, `rapp/net/revoke`: asked once per app), and on Allow starts the app again.
+    A preview (the Code Editor's) is never asked and has no internet.
+  - **Requests:** `GET rapp/net` (the signed-in account's list: key, name, allowed, when), `POST rapp/net/allow?key=K&name=N`,
+    `POST rapp/net/revoke?key=K[&name=N]` (409 with nobody signed in). Narrow confinement (it writes `/persist/etc` only);
+    `confinepure.py` and `winapi.py` updated (the page, and the native Settings).
+  - **Settings › Privacy › Apps and the internet** (`desktop/appnet63.js`; native: `settings_priv.c` `appnet_sec`): each app, Allowed or
+    Not allowed, and Take back or Allow (the change applies the next time the app opens). The native page compared with the web
+    one (`settings_t.sh priv`): 9/9, 0.38–0.52 % of the pixels differ.
+  - **Tests:** `qt/host/rappnet163_t.sh` 14/14 (rudolfd's code: nobody signed in and the guest refused, bad keys, allow, list, the
+    frame closed or open by the account's choice, taken back, another account's choice never used, a name cannot add a line, 0600);
+    `qt/shell2/rappnet163_t.js` 18/18 (Chromium, the desktop's enforced policy, the frame and `rapp/net` served by rudolfd's code
+    through `fixtures/rappnetapi.c`): not allowed, fetch, XHR, WebSocket, a picture, a form, its frame navigated and a frame of its own
+    with an allowed app's key reach nothing, asked once; allowed, it reaches an https site but still never rudolfd's API, page or
+    other port, plain `ws:` or `http:`; taken back in Settings, refused and not asked again; another account (bob) is asked and ann's
+    choice is not used. `csp163c_t.js` 18/18 (the app now one frame deeper).
+  - **Left:** WebRTC (`RTCPeerConnection`) is not governed by Content-Security-Policy in Chromium or WebKit, so an app not allowed could
+    still reach a STUN/TURN server it names; closing that needs the engine (a policy for the app's frames) and is a 1.6.4 item.
+    Lite and Native (WebKit) not run here: the frame, its nesting and its policy are standard and the same on both.
 - **Status (2026-12-02), item 3d** (branch `p20-3d-enforce`): **enforced.**
   - rudolfd's page reply sends `Content-Security-Policy` (no longer Report-Only): `CSP_SCRIPT` with the page's own hashes and
     `CSP_REST`, reports still to `csp/report`. The page's own copy (its `<meta http-equiv>`) is written by `build19.py`

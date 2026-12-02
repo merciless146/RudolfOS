@@ -8,6 +8,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New: **.RAPP apps ask before using the internet** (docs/plan-1.6.3.md Part 20, item 6; the owner: "Ask once per app"). An app
+  installed from a .RAPP file reaches nothing outside its window (no requests, pictures, media or fonts from anywhere, no forms,
+  no leaving its window) until you allow it: the first time it tries, "APP wants to use the internet. [Allow] [Not now]", asked
+  once per app and per account, and a changed app asks again. Allowed, it reaches secure websites (https) but never Rudolf OS's
+  own services or the desktop. Settings › Privacy › Apps and the internet lists the apps that asked, each one can be taken back
+  or allowed. The choice is kept by the system service for the signed-in account only, never by the app.
 - Fixed: **Blitzen's guard could let half of one of this computer's own tokens through** (rudolf-secrets.h): a token asked for in
   two parts whose second part happened to be letters alone (about one GitHub token in twenty) had that part come out whole; such a
   part (three capitals and three small letters at least) is now one of the token's pieces, hidden as the others are. Found by

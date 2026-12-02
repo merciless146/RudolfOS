@@ -2,7 +2,7 @@
  * rudolf-settings: Privacy (settings25.js privPanel, with keyring60.js's Saved passwords for apps and orablock61.js's Ads and trackers in
  * Oracle). 1.6.3, docs/plan-1.6.3.md Part 3 (PR 8). As the page: the camera's own switch (camera?on=, the administrator's prompt), the
  * keyring's list (keyring/list, keyring/forget: names only, never a secret; each Remove asked first), the apps' permissions
- * (bd95perm:ACCT) and their log (bd95permlog:ACCT), Clear recent files (bd95recent:ACCT), notification history (bd95notif:ACCT) and the
+ * (bd95perm:ACCT) and their log, (1.6.3 Part 20, item 6) which .RAPP apps may use the internet (rapp/net, rapp/net/allow and revoke) (bd95permlog:ACCT), Clear recent files (bd95recent:ACCT), notification history (bd95notif:ACCT) and the
  * clipboard history (the hidden page's, "stor clipclear"), Oracle's blocking (S.oblock, kept at once as persistS). GPL-2.0-or-later.
  */
 #define _GNU_SOURCE
@@ -196,6 +196,33 @@ static void keyring_sec(void)
 	p_label_named("pkm", p_msg_m(KRSAID ? KRSAID : "", 0, 10, 13));
 }
 
+/* ================================================================== Apps and the internet (appnet63.js appNetSection; 1.6.3, docs/plan-1.6.3.md
+   Part 20, item 6): the .RAPP apps that asked, and the signed-in account's answer to each (rudolfd's rapp/net), each one taken back or
+   allowed (rapp/net/revoke, rapp/net/allow) */
+static char *ANSAID; static RuiJ *ANL;
+static void on_an(GtkButton *b, gpointer d)
+{
+	(void)b; RuiJ *it = rui_jat(rui_jprop(ANL, "items"), GPOINTER_TO_INT(d)); int al = jb(it, "allow"); char p[400], er[300];
+	char *k = g_uri_escape_string(set_jstr(it, "key", ""), NULL, FALSE), *n = g_uri_escape_string(set_jstr(it, "name", ""), NULL, FALSE);
+	snprintf(p, sizeof p, "rapp/net/%s?key=%s&name=%s", al ? "revoke" : "allow", k, n); g_free(k); g_free(n);
+	RuiJ *j = post(p, er, sizeof er); g_free(ANSAID); ANSAID = j ? g_strdup(al ? "Taken back." : "Allowed.") : g_strdup_printf("Not changed: %s", er); rui_jfree(j); redraw();
+}
+static void appnet_sec(void)
+{
+	p_h4("Apps and the internet");
+	p_msg_m("Apps you install from .RAPP files reach nothing on the internet until you allow them. Each app asks once; a changed app asks again.", 0, 10, 13);
+	rui_jfree(ANL); ANL = get("rapp/net"); NTab *t = ntab(3); t->hdr = 1; t->th[0] = "App"; t->th[1] = "Internet"; t->th[2] = ""; RuiJ *items = rui_jprop(ANL, "items"); int n = items ? rui_jlen(items) : 0;
+	const char *one = !ANL ? "The choices could not be read: rudolfd did not answer" : !jb(ANL, "signedIn") ? "Sign in to an account to see its apps’ choices." : !n ? "No app has asked yet." : NULL;
+	if (one) { TRow *r = nrow(t); r->span = 1; ctext(&r->c[0], one); }
+	else for (int i = 0; i < n && i < 60; i++) { RuiJ *it = rui_jat(items, i); TRow *r = nrow(t); const char *nm = set_jstr(it, "name", ""); int al = jb(it, "allow");
+		ctext(&r->c[0], *nm ? nm : "An app"); ctext(&r->c[1], al ? "Allowed" : "Not allowed");
+		r->c[2].k = C_BTN; r->c[2].w = rui_button(al ? "Take back" : "Allow", 0); gtk_widget_set_tooltip_text(r->c[2].w, al ? "It reaches nothing on the internet the next time it opens" : "It may use the internet the next time it opens");
+		g_object_set_data(G_OBJECT(r->c[2].w), "bh", GINT_TO_POINTER(27)); g_object_set_data(G_OBJECT(r->c[2].w), "bw", GINT_TO_POINTER(-4));   /* (.pkr: padding 5px 8px) */
+		g_signal_connect(r->c[2].w, "clicked", G_CALLBACK(on_an), GINT_TO_POINTER(i)); p_put(r->c[2].w); char nb[16]; snprintf(nb, sizeof nb, "anb%d", i); p_label_named(nb, r->c[2].w); }
+	p_custom(ntab_lay, t, 0, 0);
+	p_label_named("anm", p_msg_m(ANSAID ? ANSAID : "", 0, 10, 13));
+}
+
 /* ================================================================== App permissions, Recent activity, Other data */
 static void perm_key(char *k, size_t n, const char *w) { snprintf(k, n, "bd95%s:%s", w, ACCT); }
 static void on_perm(const char *v, void *d)
@@ -298,5 +325,5 @@ static void oblock_sec(void)
 void page_priv(void)
 {
 	p_h3("Privacy"); p_link("Rudolf OS keeps your data on this device. Apps must ask before using the camera, microphone, location, clipboard or your files. ", "Read the privacy statement", 10, 13, "pl");
-	camera_sec(); if (ACCT[0]) keyring_sec(); perms_sec(); oblock_sec();
+	camera_sec(); if (ACCT[0]) { keyring_sec(); appnet_sec(); } perms_sec(); oblock_sec();
 }

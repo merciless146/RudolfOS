@@ -16,7 +16,7 @@ const page = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8');
 const oaf = fs.readdirSync(path.join(WWW, 'a')).filter(f => /\.html$/.test(f) && /window\.__OAPAGE=1/.test(fs.readFileSync(path.join(WWW, 'a', f), 'utf8')))[0];
 const oapage = oaf ? fs.readFileSync(path.join(WWW, 'a', oaf), 'utf8') : '';
 // (rudolfd.c serve_fd_as: the frames that run others' code served with the sandbox)
-const SBX = {'/lib/blzbox-run.html': 'sandbox allow-scripts', '/lib/blzbox-page.html': 'sandbox allow-scripts', '/lib/rapp-frame.html': 'sandbox allow-scripts allow-forms allow-modals'};
+const SBX = {'/lib/blzbox-run.html': 'sandbox allow-scripts', '/lib/blzbox-page.html': 'sandbox allow-scripts', '/lib/rapp-frame.html': 'sandbox allow-scripts allow-forms allow-modals'};   // (rapp-frame.html: its closed policy is its own <meta>, item 6)
 const reps = [], leaks = [];
 const srv = http.createServer((q, s) => { const [u, qs] = q.url.split('?'); let b = '';
   q.on('data', d => b += d); q.on('end', () => {
@@ -67,7 +67,8 @@ const rp = () => reps.splice(0).map(r => [r['effective-directive'], r['blocked-u
   // ---- a .RAPP app (a preview: rappRunCode with no app)
   await p.evaluate(() => rappRunCode('Test app', `<b id=o>0</b><button id=k onclick="rudolf.user().then(u=>document.getElementById('o').textContent='u:'+u.name)">k</button><script>document.getElementById('o').textContent='1';window.EV=(0,eval)('2+2')<\/script>`, null));
   await p.waitForTimeout(1500);
-  const af = p.frames().find(f => /rapp-frame\.html/.test(f.url()));
+  // (1.6.3 item 6: the app runs in a frame inside the served one, srcdoc, so that the frame's frame-src 'none' holds it)
+  const af0 = p.frames().find(f => /rapp-frame\.html/.test(f.url())), af = af0 && af0.childFrames()[0];
   const a1 = af ? await af.evaluate(() => [document.getElementById('o').textContent, window.EV, origin, (() => { try { return parent.document ? 'reached' : 'no' } catch (e) { return 'no' } })()]).catch(e => String(e)) : null;
   ok('6. a .RAPP app runs in its own frame: its inline script and eval, under its own policy; no origin; not the desktop', a1 && a1[0] == '1' && a1[1] == 4 && a1[2] == 'null' && a1[3] == 'no', a1);
   if (af) await af.evaluate(() => document.getElementById('k').click()).catch(() => 0); await p.waitForTimeout(800);

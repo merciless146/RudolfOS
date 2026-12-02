@@ -5,7 +5,9 @@
 #   webkit:   the WebKit page tests (Lite's rudolf-webkit, Native's rudolf-native) the same way (qt/csp/py/sitecustomize.py
 #             for their Python servers)
 #   wall:     (1.6.3, item 3d) the policy's own tests: csp163_t, csp163b_t, csp163c_t, csp163d_t (the second wall: safeHtml weakened in the
-#             test, nothing of a document runs) and sanitize59_t (the first wall alone)
+#             test, nothing of a document runs) and sanitize59_t (the first wall alone); (item 6) rappnet163_t: .RAPP apps and the
+#             internet, the app's frame and rapp/net served by rudolfd's own code (host/fixtures/rappnetapi.c)
+#   host:     (item 6) rappnet163_t.sh: rudolfd's record of the apps allowed, per account, and the frame's policy from it
 # Since item 3d the policy is ENFORCED (rudolfd's Content-Security-Policy and the page's own <meta http-equiv>), and the long runs
 # enforce it too (CSP_ENFORCE=1: the harness sends Content-Security-Policy, still reported), so a test that passes there passes
 # under the real policy; "enforce: false" reports only, as item 3a did.
@@ -20,7 +22,7 @@ on:
     branches: ['p20-*']
     paths: ['iso/qt/csp/**', '.github/workflows/csp-check.yml']
   pull_request:
-    paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-csp.inc', 'desktop/csphash.py', 'desktop/base_v24.html', 'desktop/sanitize59.js', 'desktop/build19.py', 'iso/qt/shell2/csp163*', 'iso/qt/shell2/sanitize59_t.js', 'iso/qt/host/cspreport163_t.sh', 'iso/qt/host/fixtures/cspapi.c', 'iso/qt/csp/**', '.github/workflows/csp-check.yml']
+    paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-csp.inc', 'desktop/csphash.py', 'desktop/base_v24.html', 'desktop/sanitize59.js', 'desktop/build19.py', 'iso/qt/shell2/csp163*', 'iso/qt/shell2/sanitize59_t.js', 'iso/qt/host/cspreport163_t.sh', 'iso/qt/host/fixtures/cspapi.c', 'iso/sys/rudolfd-rappnet.inc', 'iso/www/lib/rapp-frame.html', 'desktop/apps25a.js', 'desktop/appnet63.js', 'iso/qt/shell2/rappnet163_t.js', 'iso/qt/host/rappnet163_t.sh', 'iso/qt/host/fixtures/rappnetapi.c', 'iso/qt/csp/**', '.github/workflows/csp-check.yml']
 permissions: {contents: read}
 env:
   CSP_ENFORCE: ${{ (github.event_name != 'workflow_dispatch' || inputs.enforce) && '1' || '0' }}
@@ -33,10 +35,11 @@ jobs:
       - name: Chromium (Playwright's) and the page
         run: |
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo apt-get install -y -qq zlib1g-dev >/dev/null
           cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
-      - name: The policy's tests (the second wall, and the first alone)
+      - name: The policy's tests (the second wall, and the first alone; .RAPP apps and the internet)
         run: |
-          r=0; for t in csp163_t.js csp163b_t.js csp163c_t.js csp163d_t.js sanitize59_t.js; do
+          r=0; for t in csp163_t.js csp163b_t.js csp163c_t.js csp163d_t.js sanitize59_t.js rappnet163_t.js; do
             NODE_PATH=$PWD/node_modules timeout 600 node iso/qt/shell2/$t > $t.log 2>&1 || r=1; echo "$t: $(tail -1 $t.log)"; grep '^FAIL' $t.log || true; done; exit $r
   host:
     runs-on: ubuntu-24.04
@@ -46,6 +49,8 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev >/dev/null
       - name: cspreport163_t.sh
         run: sudo sh iso/qt/host/cspreport163_t.sh
+      - name: rappnet163_t.sh
+        run: sudo sh iso/qt/host/rappnet163_t.sh
   chromium:
     if: (github.event_name == 'workflow_dispatch' && inputs.full) || github.event_name == 'push'
     runs-on: ubuntu-24.04
