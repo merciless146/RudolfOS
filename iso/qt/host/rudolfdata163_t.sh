@@ -118,7 +118,9 @@ release
 o=$(inst $W/install.sh); R=$(echo "$o" | grep -c '^rc=0$'); restart
 ok "6. ...closed, Install here again: installed, checked on the drive itself; the start-up finds RUDOLFDATA as partition 3" "$([ $R = 1 ] && echo "$o" | grep -q '^Checked: .*is RUDOLFDATA, where the partition table puts it' && echo "$o" | grep -q 'Rudolf OS is installed on' && [ "$(lbl ${L}p3)" = RUDOLFDATA ] && [ "$(startup_data)" = yes ] && echo 1)" "$o"
 ok "7. ...and nothing was made where the old partition 3 was" "$(S=$(sb $L $OLDC); [ -z "$S" ] && echo 1)" "$(sb $L $OLDC)"
-fresh; : > $W/silent
+# (on a real kernel the old view only stays while a partition is held: udev re-reads a drive's table itself whenever a writer
+#  closes it, so there the "silent" re-read is played with a partition held open, as the Dell's was)
+fresh; : > $W/silent; [ -n "$REAL" ] && exec 7<${L}p1
 o=$(inst $W/install.sh); restart
 ok "8. a re-read that reports success but keeps the old partitions: not installed (rc 6), why said, mke2fs never run on the old partition 3" "$(echo "$o" | grep -q '^rc=6$' && echo "$o" | grep -q 'was NOT installed on .*the kernel still has the old partition' && ! echo "$o" | grep -q 'Step 4/5' && [ -z "$(sb $L $OLDC)" ] && echo 1)" "$o"
 ok "9. ...the drive's start cleared: no Rudolf OS image, no table on it, so no start takes it for an installed Rudolf OS" "$([ "$(dd if=$L bs=1M count=1 2>/dev/null | tr -d '\000' | wc -c)" = 0 ] && ! blkid -p $L 2>/dev/null | grep -q iso9660 && echo 1)" "$(blkid -p $L)"
