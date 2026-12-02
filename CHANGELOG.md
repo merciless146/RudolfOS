@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **Install here could say "installed" and leave the drive without RUDOLFDATA** (the Dell's first install, docs/plan-1.6.3.md
+  Part 13, item 6): while an old partition of the drive was still open, the kernel kept the drive's old partitions, and the
+  files partition was made in the old third partition (where Windows' C: had been) instead of the new one. Install here now
+  refuses before erasing anything while a partition is held ("Nothing was changed"), checks that the kernel's partition 3 is the
+  one it just wrote, and reads the result back from the drive before saying "installed"; anything else ends with "Rudolf OS was
+  NOT installed" and the drive's start cleared, so a half-made drive is never started or taken for an installed Rudolf OS.
+  Keep files on this drive no longer lets a failed format pass unsaid.
 - Fixed: **Make Rudolf OS larger stopped half way on every computer**: the partition grew in the table, but the system never
   told the running kernel (it asked a tool the system does not have), so the space only arrived after a restart.
   It is told directly now, and the files' space grows at once (found by the new QEMU check of installing beside Windows).
