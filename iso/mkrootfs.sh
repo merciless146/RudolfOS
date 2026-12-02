@@ -119,7 +119,11 @@ for x in $(for p in bluez bluez-alsa-utils libasound2-plugin-bluez; do dpkg -L $
 cp -a /etc/mke2fs.conf etc/ 2>/dev/null || true
 # 1.6.3 (docs/plan-1.6.3.md Part 16, Format a USB stick; format.sh): sfdisk, wipefs, partx, mkfs.fat, mkfs.exfat, mkntfs (as
 # systools/ci_release.sh adds them; apt-get install fdisk dosfstools exfatprogs ntfs-3g on the build machine)
-for b in sfdisk wipefs partx mkfs.fat mkfs.exfat mkntfs; do x=$(command -v $b || ls /usr/sbin/$b 2>/dev/null); [ -n "$x" ] && cp -L "$x" usr/sbin/ && copy_deps "$x" || echo "mkrootfs: $b is missing: Format a USB stick will lack it"; done
+# (a tool missing is said and left out, never the end of the build: this script runs with set -e)
+for b in sfdisk wipefs partx mkfs.fat mkfs.exfat mkntfs; do
+	x=$(command -v $b 2>/dev/null || true); [ -n "$x" ] || { [ -x /usr/sbin/$b ] && x=/usr/sbin/$b; } || true
+	if [ -n "$x" ]; then cp -L "$x" usr/sbin/; copy_deps "$x"; else echo "mkrootfs: $b is missing: Format a USB stick will lack it"; fi
+done
 
 # ---------- Rudolf OS system programs and scripts
 gcc -O2 $HARD -o usr/bin/rudolf-display "$SYS/rudolf-display.c" -lX11 /usr/lib/$MA/libXtst.so.6 /usr/lib/$MA/libXfixes.so.3 /usr/lib/$MA/libXrandr.so.2 -lm
