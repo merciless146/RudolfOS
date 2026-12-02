@@ -508,7 +508,7 @@ static int install_file(const char *path, const char *want_name, const char *wan
 	/* (1.5.9) an outside developer's package: only names under the prefix its certificate gives */
 	if (!bad && !refuse && cls == 3 && strncmp(iget(&in, "name"), CERT.prefix, strlen(CERT.prefix))) refuse = "its name is not one its developer certificate allows";
 	if (!bad && lib && !sx && strcmp(kd, "addon") && strcmp(kd, "webapp")) refuse = "a Rudolf OS Library package can only hold files for the desktop";
-	if (!bad && !refuse && lib && has_kmod(tmpd, 0)) refuse = "a Rudolf OS Library package can never hold kernel modules";
+	if (!bad && !refuse && lib && !sx && has_kmod(tmpd, 0)) refuse = "a Rudolf OS Library package can never hold kernel modules";
 	/* (1.6.0) a system extension: signed by the release key (a key in /etc/rudolf/rpk-keys itself, never one added with
 	   "rpk key add"), for this base and kernel, holding only what an extension may; nor may it replace an app's package */
 	if (!bad && !refuse && sx) {
