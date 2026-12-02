@@ -13,7 +13,7 @@ set -e
 #                             drive's own image, so an older stick can install a newer, Secure Boot ready system
 DEV="$1"
 [ -b "$DEV" ] || { echo "No such disk: $DEV"; exit 2; }
-MEDIA=$(cat /etc/rudolf/media 2>/dev/null)
+MEDIA=$(cat ${RUDOLF_ETC:-/etc/rudolf}/media 2>/dev/null)
 case "$MEDIA" in "$DEV"|"$DEV"[0-9]*|"$DEV"p[0-9]*) echo "That is the drive Rudolf OS is running from. Choose another disk (or use Settings > Storage and backup > Keep files on this drive)."; exit 3;; esac
 SRC=$MEDIA
 if [ -n "$2" ]; then
@@ -75,7 +75,7 @@ N=${DEV##*/}
 # written (1.2.6: a stick formatted in the shop was refused as "in use")
 BUSY=/run/rudolf/busy/$N
 if [ ! -e $BUSY ]; then mkdir -p /run/rudolf/busy; : > $BUSY; trap "rm -f $BUSY" EXIT; fi
-/usr/lib/rudolf/devplug release $N 2>/dev/null || { echo "$DEV is in use: a file on it is still open. Close File Explorer and any app using the drive, then try again."; exit 4; }
+${RUDOLF_LIB:-/usr/lib/rudolf}/devplug release $N 2>/dev/null || { echo "$DEV is in use: a file on it is still open. Close File Explorer and any app using the drive, then try again."; exit 4; }
 # 1.6.2 (docs/plan-1.6.2.md Part 27, Bring your files): a disk that holds another system's personal files is written only
 # once they were copied onto a USB drive and checked, or the person chose to erase them (bringfiles.sh guard: it then
 # closes what it opened of the old disk, read-only until now). Not for Make a stick (MKSTICK).
@@ -83,6 +83,11 @@ if [ -z "$MKSTICK" ]; then ${RUDOLF_LIB:-/usr/lib/rudolf}/bringfiles.sh guard "$
 # 1.6.1: Settings' own look at an older Rudolf OS stick (mkstick.sh --info, read-only) left behind by 1.6.0's: unmounted
 for _m in $(awk -v p="/run/rudolf/stkinfo-$N/" 'index($2,p)==1{print $2}' /proc/mounts | sort -r); do umount "$_m" 2>/dev/null || true; done
 grep -qE "^${DEV}p?[0-9]* " /proc/mounts && { echo "$DEV is in use (mounted at $(grep -E "^${DEV}p?[0-9]* " /proc/mounts | awk '{print $2}' | head -1)). Unmount it first."; exit 4; }
+# 1.6.3 (docs/plan-1.6.3.md Part 13, item 6, the Dell's first Install here): the new partition table must be one the kernel
+# can take into use. While an old partition of the drive is open, it cannot (layout.sh layout_free): said before anything is
+# erased, never found out after the image is written. (Before, the old partition 3 was then formatted as RUDOLFDATA.)
+. ${RUDOLF_LIB:-/usr/lib/rudolf}/layout.sh
+layout_free "$DEV" || { _f=$(set +e; layout_diag "$DEV" "in use: $LAYOUT_WHY"); echo "$DEV is in use: $LAYOUT_WHY. Close File Explorer and any app using the drive, or restart the computer from the USB stick, then try again. Nothing was changed. (What the computer saw is kept in $_f.)"; exit 4; }
 SECTORS=$(cat /sys/block/$N/size)
 # size of the Rudolf OS image: ISO9660 volume space size (2048-byte blocks)
 BLOCKS=$(dd if="$SRC" bs=2048 skip=16 count=1 2>/dev/null | dd bs=1 skip=80 count=4 2>/dev/null | od -An -tu4 | tr -d ' ')
@@ -106,16 +111,19 @@ le32() { printf "\\$(printf %03o $(($1 & 255)))\\$(printf %03o $((($1 >> 8) & 25
 { printf '\000\376\377\377\203\376\377\377'; le32 $START; le32 $SIZE; } | dd of="$DEV" bs=1 seek=$((446 + 32)) conv=notrunc 2>/dev/null
 sync
 # 1.4.1: an internal drive gets the installed layout (firmware can start it), a stick keeps the image's table
-. /usr/lib/rudolf/layout.sh
 if [ -n "$MKSTICK" ]; then layout_stick "$DEV" "$BLOCKS"; else layout_apply "$DEV" "$BLOCKS"; fi
-blockdev --rereadpt "$DEV" 2>/dev/null || true
-sleep 2; mdev -s
-case "$N" in *[0-9]) P="${DEV}p3";; *) P="${DEV}3";; esac
-[ -b "$P" ] || { echo "The new data partition did not appear ($P)."; exit 6; }
+# 1.6.3 (Part 13, item 6): the kernel's partition 3 must be the one just written (its start and size), not an old one kept
+# because the table could not be re-read ("|| true" let that through, and RUDOLFDATA was made in the old partition 3)
+# (any failure from here on: the drive's start is cleared, so a half-made drive is never taken for an installed Rudolf OS)
+not_installed() { _f=$(set +e; layout_diag "$DEV" "$2"); layout_spoil "$DEV" "$1"; echo "Rudolf OS was NOT installed on $DEV: $2. The start of $DEV was cleared, so it does not start and is never taken for an installed Rudolf OS. Restart the computer from the USB stick and press Install here again. (What the computer saw is kept in $_f and named in System health.)"; exit "$3"; }
+layout_reread "$DEV" "$START" "$SIZE" || not_installed "" "its new partition table could not be taken into use ($LAYOUT_WHY)" 6
+P=$LAYOUT_P
 echo "Step 4/5: creating the RUDOLFDATA partition ($((SIZE / 2048)) MiB) ..."
-mke2fs -q -F -t ext4 -O encrypt -L RUDOLFDATA -m 1 "$P"   # 1.5.0: -O encrypt: ready for data encryption
+mke2fs -q -F -t ext4 -O encrypt -L RUDOLFDATA -m 1 "$P" || not_installed "$P" "the RUDOLFDATA file system could not be made on $P" 6   # 1.5.0: -O encrypt: ready for data encryption
 echo "Step 5/5: finishing ..."
-mkdir -p /mnt/newdata && mount "$P" /mnt/newdata
+mkdir -p /mnt/newdata && mount "$P" /mnt/newdata || not_installed "$P" "the new RUDOLFDATA partition ($P) could not be opened" 6
+# (1.6.3: the file system filled from here on, known by its UUID, is the one the final check finds where partition 3 is)
+UUID=$(layout_sb "$P" 0); UUID=${UUID#* }
 mkdir -p /mnt/newdata/home/rudolf /mnt/newdata/os /mnt/newdata/etc
 chown 1000:1000 /mnt/newdata/home/rudolf
 # 1.6.0 (plan Part 12, "Becoming the default"): with NATIVE_DEFAULT=1 a new installation starts with the native desktop
@@ -134,25 +142,31 @@ echo 1 > /mnt/newdata/etc/rudolf-engine-default
 # (oscopy.sh). Before, the HP's drive got boot files and an empty os folder, and stopped at "boot files only".
 # (Make a USB stick does this itself, after install.sh.)
 if [ -z "$MKSTICK" ] && [ -z "$2" ] && [ "$(os_running_bootonly)" = 1 ]; then
-	R=0; os_copy /mnt/newdata /persist/os || R=$?
-	[ $R = 0 ] && { echo "Checking the installed system ..."; os_check /mnt/newdata 1 /persist/os || R=$?; }
-	[ $R = 0 ] || { umount /mnt/newdata; echo "Rudolf OS could not be installed on $DEV: see above. The drive Rudolf OS is running from was not changed."; exit $R; }
+	R=0; os_copy /mnt/newdata ${RUDOLF_OSD:-/persist/os} || R=$?
+	[ $R = 0 ] && { echo "Checking the installed system ..."; os_check /mnt/newdata 1 ${RUDOLF_OSD:-/persist/os} || R=$?; }
+	[ $R = 0 ] || { umount /mnt/newdata; layout_spoil "$DEV" "$P"; echo "Rudolf OS could not be installed on $DEV: see above. The drive Rudolf OS is running from was not changed; the start of $DEV was cleared, so it is never taken for an installed Rudolf OS."; exit $R; }
 fi
 # 1.6.3 (the owner, 2026-11-29): from a drive whose disc image is whole but which has updates installed (a stick made by Make
 # a USB stick, or one updated in Settings), its updates come too: the new installation runs the system this one runs, not
 # its older disc image (os_running_updated, os_carry)
 if [ -z "$MKSTICK" ] && [ -z "$2" ] && [ "$(os_running_bootonly)" = 0 ] && os_running_updated; then
 	R=0; os_carry /mnt/newdata ${RUDOLF_OSD:-/persist/os} || R=$?
-	[ $R = 0 ] || { umount /mnt/newdata; echo "Rudolf OS could not be installed on $DEV with this drive's updates: see above. The drive Rudolf OS is running from was not changed."; exit $R; }
+	[ $R = 0 ] || { umount /mnt/newdata; layout_spoil "$DEV" "$P"; echo "Rudolf OS could not be installed on $DEV with this drive's updates: see above. The drive Rudolf OS is running from was not changed; the start of $DEV was cleared, so it is never taken for an installed Rudolf OS."; exit $R; }
 fi
 # (1.6.3: a drive given its system's own boot image has no system on its image: the official recovery system kept here comes
 #  too, checked as the start-up checks it, so Recovery mode can start at once)
 if [ -n "$OWNIMG" ] && [ "$(os_running_bootonly)" = 0 ] && [ -e "${RUDOLF_OSD:-/persist/os}/system/r/complete" ] && [ ! -e /mnt/newdata/os/system/r ]; then
 	echo "Copying the official recovery system ..."
-	cp -a "${RUDOLF_OSD:-/persist/os}/system/r" /mnt/newdata/os/system/ || { umount /mnt/newdata; echo "The recovery system could not be copied: the drive may be failing or was unplugged."; exit 13; }
-	os_check /mnt/newdata 1 ${RUDOLF_OSD:-/persist/os} || { R=$?; umount /mnt/newdata; exit $R; }
+	cp -a "${RUDOLF_OSD:-/persist/os}/system/r" /mnt/newdata/os/system/ || { umount /mnt/newdata; not_installed "$P" "the recovery system could not be copied (the drive may be failing or was unplugged)" 13; }
+	os_check /mnt/newdata 1 ${RUDOLF_OSD:-/persist/os} || { R=$?; umount /mnt/newdata; layout_spoil "$DEV" "$P"; echo "Rudolf OS could not be installed on $DEV: see above; the start of $DEV was cleared."; exit $R; }
 fi
 echo "installed $(date)" > /mnt/newdata/etc/installed
+# 1.6.3 (Part 13, item 6): what the start-up will look for on this drive is there. A system copied onto RUDOLFDATA (from a drive
+# with boot files only, or with updates, or given its system's own boot image) is the one the start-up will choose: its slot is
+# whole. (A full disc image carries its system itself, compared byte for byte at step 2.)
+if [ -z "$MKSTICK" ] && [ -z "$2" ] && { [ "$(os_running_bootonly)" = 1 ] || [ -n "$OWNIMG" ]; }; then
+	os_sys_good /mnt/newdata/os || { umount /mnt/newdata; not_installed "$P" "the system copied onto RUDOLFDATA is not whole" 10; }
+fi
 # 1.6.3 (docs/plan-1.6.3.md Part 13, item 6): a system copied onto the new drive (either case above) starts there with no
 # handover: the drive gets that system's own start-up files (oscopy.sh os_bootfor; Make a stick gives a stick them itself)
 # (1.6.3: not when it was given them already, above; power was checked before anything was written)
@@ -162,6 +176,10 @@ if [ -z "$MKSTICK" ] && [ -z "$2" ] && [ -z "$OWNIMG" ]; then
 fi
 umount /mnt/newdata
 sync
+# 1.6.3 (Part 13, item 6): read back from the drive itself, as its next start will see it: the table's partition 3 is RUDOLFDATA,
+# and the file system there is the one just filled (layout.sh layout_verify); else not "installed", and said why
+layout_verify "$DEV" "$START" "$SIZE" "$UUID" || not_installed "$P" "the check after the copy found $LAYOUT_WHY" 10
+echo "Checked: $P is RUDOLFDATA, where the partition table puts it, with the system and settings just written."
 if [ -z "$MKSTICK" ] && [ -n "$WARN" ] && [ -z "$OWNIMG" ] && os_running_updated && ! cmp -s "${RUDOLF_MEDIA:-/live/media}/boot/vmlinuz" "${RUDOLF_OSD:-/persist/os}/system/$(sed -n 's/^good=//p' "${RUDOLF_OSD:-/persist/os}/system/state" 2>/dev/null)/vmlinuz" 2>/dev/null; then
 	echo "STARTUP-WARNING: Rudolf OS is installed on $DEV, but $WARN, so it starts its system by handing over from older start-up files, which does not work on every computer. Before restarting: connect to the internet and press Install here again, or after starting it, Settings > Update and recovery > Replace the boot files with the newest release's boot.iso."
 	exit 0
