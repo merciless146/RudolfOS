@@ -3513,6 +3513,15 @@ in `iso/systools/htmlsinks.json`.
   60 a minute and 2000 a start at most; `GET csp/report` gives numbers only. The page tests run with the same policy reported
   through `iso/qt/csp/` (cspwatch.js for Chromium's tests, py/sitecustomize.py for the WebKit ones, cspcollect.js,
   cspsum.py, cspall.sh) and `csp-check.yml`; the list is in the PR. Tests: `qt/host/cspreport163_t.sh`.
+- **Status (2026-12-02), item 3c, first** (branch `p20-3-noinline`): the one `eval`/`Function` the plan named is JSZip's
+  (bundled in base_v24.html), in its `setImmediate` fallback: `new Function(""+e)` for a callback given as a string, which
+  JSZip never does, so the desktop never reached it; it is now an empty function. Three more were found: the first
+  Calculator's `Function` (dead code: the v2 Calculator's later definition had replaced it; removed), the Start menu's quick
+  sum (now the v2 Calculator's `calcEval`) and the developer console's JavaScript (`Function`, for administrators: it now
+  says why it no longer runs, and still runs Lua). Luau keeps `'wasm-unsafe-eval'` only. Still to do for 3c: Blitzen's
+  sandbox (`blzbox61.js`) runs its code with `Function` in a blob: worker made by the page, so it has the page's policy:
+  it needs a frame of its own with its own policy, as Ruffle's. (Done since: item 3c's rest, above.) Tests: `qt/shell2/csp163_t.js` (no eval in the built page
+  and its files; the quick sum and the Calculator; under a policy that forbids eval, none tried).
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,

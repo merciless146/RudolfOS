@@ -45,6 +45,9 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - Security: **the desktop's stricter protection is tried out first** (Part 20, item 3a). The desktop page now also carries its
   strict security policy in "report only" form: nothing is blocked yet, and what it would block is counted and logged, so that
   it can be cleared before the policy is enforced.
+- Changed: **the developer console no longer runs JavaScript** in the desktop's page (Part 20, item 3c: the page's stricter
+  security policy will allow no code made from text). It says so, and still runs Lua (lua: …). The Calculator and the Start
+  menu's quick sums work as before, with a parser of their own.
 - Internal: **the window transitions are now a table of suites** (Part 18, step 1): LitePoint is its first and only entry, read
   through `trScene` on the page and `tr_scene` in Native; nothing looks or times differently.
 - New: **Extract to…** in a large ZIP's window (Archive Manager, a ZIP kept on the disk), beside Extract here: the folder is

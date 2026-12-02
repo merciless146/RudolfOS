@@ -142,7 +142,7 @@ function startSearch(q){q=q.trim().toLowerCase();const out=[];if(!q)return out;
  SETPAGES.forEach(([k,t,kw])=>{if(t.toLowerCase().includes(q)||kw.includes(q))out.push({g:'Settings',t,i:'⚙️',f:()=>settings(k)})});
  const files=[];const walk=(n,p,d)=>{if(files.length>=12||d>8)return;for(const k in n){const v=n[k],pp=[...p,k];if(k.toLowerCase().includes(q))files.push(pp);else if(typeof v=='string'&&v.length<200000&&!v.startsWith('data:')&&v.toLowerCase().includes(q))files.push(pp);if(isDir(v))walk(v,pp,d+1);if(files.length>=12)return}};walk(node(['C:']),['C:'],0);
  files.forEach(p=>out.push({g:'Files',t:p.at(-1),sub:p.slice(0,-1).join('\\'),i:fIcon(p.at(-1),node(p)),f:()=>openPath(p)}));
- if(/^[0-9+\-*/(). ]+$/.test(q)&&/[0-9]/.test(q)){try{const v=Function('"use strict";return('+q+')')();if(isFinite(v))out.unshift({g:'Calculator',t:q+' = '+v,i:'🧮',f:()=>{navigator.clipboard&&navigator.clipboard.writeText(String(v)).catch(()=>{})}})}catch(e){}}
+ if(/^[0-9+\-*/(). ]+$/.test(q)&&/[0-9]/.test(q)){try{const v=calcEval(q,{});if(isFinite(v))out.unshift({g:'Calculator',t:q+' = '+v,i:'🧮',f:()=>{navigator.clipboard&&navigator.clipboard.writeText(String(v)).catch(()=>{})}})}catch(e){}}
  return out.slice(0,24)}
 (function(){const M=$('#menu');const box=document.createElement('div');box.className='ssbox';box.innerHTML=`<input id='ssearch' type='search' placeholder='Search apps, settings and files' aria-label='Search apps, settings and files' autocomplete='off'><div id='ssres' role='listbox'></div>`;
  const ul=M.querySelector('ul');ul.before(box);const inp=box.querySelector('input'),res=box.querySelector('#ssres');let items=[],cur=0;
