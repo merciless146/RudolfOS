@@ -146,6 +146,12 @@ for i, sec in enumerate(own):
         ok(f'5. own secret {i + 1} {name}', 'own-secret' in k and sec not in o and (name != 'spelled out' or ' '.join(sec) not in o), o)
 o, k = redact('Sure: ' + own[2][:-3] + ' (almost)', env=env)
 ok('5. ...a part of it alone is not taken for it', 'own-secret' not in k, (o, k))
+# (1.6.3) a token given in two parts whose second part is letters alone (one GitHub token in twenty or so has a run of them):
+# the second part is still one of its pieces
+lt = ''.join(random.choice(string.ascii_uppercase) if i % 2 else random.choice(string.ascii_lowercase) for i in range(20))
+split_tok = 'ghp_' + 'a1B2c3D4e5F6g7H8' + lt; kf2 = os.path.join(W, 'known2'); open(kf2, 'w').write(split_tok + '\n')
+o, k = redact('first ' + split_tok[:20] + ' and then ' + lt + ' (that is all)', env={'SDTOOL_KNOWN': kf2})
+ok('5. a token in two parts, the second letters alone: both hidden', 'own-secret' in k and lt not in o and split_tok[:20] not in o, (o, k))
 
 # ---------------- 6. a stream: a key split across pieces never comes out
 pem = K['RSA (PKCS#8)']; txt = 'Here you go:\n\n```\n' + pem + '```\nand the token ' + TOK['GitHub ghp_'] + ' and ' + ' '.join(TOK['GitHub gho_']) + '. That is all.'
