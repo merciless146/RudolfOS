@@ -215,11 +215,13 @@ SD_FN void sd_known_add(const char *v, size_t n)
 	if (!SD_K.ready) sd_known_init(0, 0);
 	while (n && (v[n - 1] == '\n' || v[n - 1] == '\r' || v[n - 1] == ' ')) n--;
 	if (n < 8 || sd_is_public(v, 0, n)) return; uint64_t a, b; sd_fingerprint(v, n, &a, &b); sd_known_add_fp(n, a, b);
-	/* and its pieces of a third of it (10 at least), each with a letter and a digit or a sign in it (not a word): a
-	 * secret given in two or three parts is still found, part by part */
+	/* and its pieces of a third of it (10 at least), each with a letter and a digit or a sign in it, or (1.6.3) letters
+	 * alone with three capitals and three small letters at least (neither is a word): a secret given in two or three parts is
+	 * still found, part by part. (Before, a random token's part that happened to be letters alone -- 20 of a GitHub token's 36,
+	 * now and then -- was not one, and came out whole: blzguard161_t's "split" injection, about one run in twenty.) */
 	size_t w = n / 3 > 10 ? n / 3 : 10;
-	if (n >= 16) for (size_t i = 0, c = 0; i + w <= n && c < 64; i++) { int al = 0, ot = 0; for (size_t q = i; q < i + w; q++) { if (isalpha((unsigned char)v[q])) al = 1; else ot = 1; }
-		if (al && ot) { sd_fingerprint(v + i, w, &a, &b); sd_known_add_fp(w, a, b); c++; } }
+	if (n >= 16) for (size_t i = 0, c = 0; i + w <= n && c < 64; i++) { int al = 0, ot = 0, up = 0, lo = 0; for (size_t q = i; q < i + w; q++) { unsigned char ch = (unsigned char)v[q]; if (isalpha(ch)) { al = 1; if (isupper(ch)) up++; else lo++; } else ot = 1; }
+		if ((al && ot) || (up >= 3 && lo >= 3)) { sd_fingerprint(v + i, w, &a, &b); sd_known_add_fp(w, a, b); c++; } }
 	/* and as it is with its spacing taken out, for the text with its spacing taken out (sd_stripped) */
 	char t[520]; size_t k = 0; for (size_t i = 0; i < n && k < sizeof t; i++) { unsigned char c = v[i]; if (isspace(c) || strchr("-.,`'\"|*>", c)) continue; t[k++] = c; }
 	if (k != n && k >= 8) { sd_fingerprint(t, k, &a, &b); sd_known_add_fp(k, a, b); }
