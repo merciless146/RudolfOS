@@ -487,13 +487,14 @@ W.body.innerHTML='<div class="menubar" style="flex-wrap:wrap;align-items:center"
 const ed=W.body.querySelector('.ed'),st=W.body.querySelector('.stat'),q=s=>W.body.querySelector(s);
 W.body.querySelectorAll('[data-c]').forEach(b=>{b.onmousedown=e=>e.preventDefault();b.onclick=()=>{ed.focus();document.execCommand(b.dataset.c)}});
 let rg;document.addEventListener('selectionchange',()=>{const s=getSelection();if(s.rangeCount&&ed.contains(s.anchorNode))rg=s.getRangeAt(0).cloneRange()});const rs=()=>{ed.focus();if(rg){const s=getSelection();s.removeAllRanges();s.addRange(rg)}};q('.ff').onchange=e=>{rs();document.execCommand('fontName',false,e.target.value)};q('.fz').onchange=e=>{rs();document.execCommand('fontSize',false,e.target.value)};q('.col').oninput=e=>{ed.focus();document.execCommand('foreColor',false,e.target.value)};
-/* a document's HTML shown safely (safeHtml, sanitize59.js); plain text files shown as text */
-const showDoc=(v,p)=>{const x=p?String(p.at(-1)).split('.').pop():'';if(/^(TXT|MD|CSV|LUA|BAT|JSON)$/.test(x)){ed.textContent=v}else ed.innerHTML=typeof safeHtml=='function'?safeHtml(v):v};
+/* a document's HTML shown safely (safeHtml, sanitize59.js); plain text files shown as text. 1.6.3 Part 20: in document mode
+   (docShow: its styles kept to it, pictures from the internet asked first) */
+const showDoc=(v,p)=>{const x=p?String(p.at(-1)).split('.').pop():'';if(/^(TXT|MD|CSV|LUA|BAT|JSON)$/.test(x)){ed.textContent=v}else if(typeof docShow=='function')docShow(ed,v);else ed.innerHTML=typeof safeHtml=='function'?safeHtml(v):v};
 const conv=(html,p)=>{const x=String(p.at(-1)).split('.').pop();if(x=='TXT'){const d=document.createElement('div');d.innerHTML=typeof safeHtml=='function'?safeHtml(html):'';return d.innerText}if(x=='HTM'||x=='HTML')return '<!doctype html><meta charset="utf-8"><body>'+html+'</body>';return html};
 if(typeof docTabs!='function'){if(path){const n=node(path);if(typeof n=='string')showDoc(n,path)}return W}
 let T=null;const isTxt=t=>!!(t&&t.p&&/\.(TXT|MD|CSV|LUA|BAT|JSON)$/.test(t.p.at(-1)));T=docTabs(W,{app:'wordlite',title:'WordLite',defName:'LETTER.DOC',types:FD_DOC,get:()=>isTxt(T&&T.cur())?ed.innerText:ed.innerHTML,set:v=>{const t=T&&T.cur();showDoc(v,t&&t.p);ed.focus()},status:t=>st.textContent=t,convert:conv});
 q('.nw').onclick=()=>T.newTab();q('.op').onclick=()=>T.openDlg();q('.sv').onclick=()=>T.saveIt();q('.sa').onclick=()=>T.saveAs();
-q('.topro').onclick=()=>wordpro(null,ed.innerHTML);
+q('.topro').onclick=()=>wordpro(null,typeof docHtml=='function'?docHtml(ed):ed.innerHTML);
 let rf=0;ed.addEventListener('input',()=>{clearTimeout(rf);rf=setTimeout(T.refresh,250)});
 if(path)T.open(path);else T.newTab();ed.focus();return W}
 function paint(path){const W=win('Paint','🎨',580,440);let col='#000',sz=4,er=0,p=path,dr=0;
@@ -1807,13 +1808,14 @@ function wordpro(path,seed){
  q('.fa').onclick=()=>{if(!marks.length)return;const n=marks.length,t=q('.wp-ri').value;[...marks].reverse().forEach(m=>repOne(m,t));touch();findAll();q('.fcnt').textContent=n+' replaced'};
  /* ---------- file ops ---------- */
  const metaCss=()=>WP_CSS_DOC;
- function serialize(){const c=ed.cloneNode(true);c.querySelectorAll('mark.wp-fm').forEach(m=>m.replaceWith(...m.childNodes));c.querySelectorAll('.wp-pb').forEach(b=>b.style.height='');const m=Object.assign({},meta,{cols:ed.style.columnCount||''});
+ function serialize(){const c=typeof docClone=='function'?docClone(ed):ed.cloneNode(true);c.querySelectorAll('mark.wp-fm').forEach(m=>m.replaceWith(...m.childNodes));c.querySelectorAll('.wp-pb').forEach(b=>b.style.height='');const m=Object.assign({},meta,{cols:ed.style.columnCount||''});
   return `<!--wp:${encodeURIComponent(JSON.stringify(m))}--><style data-wp>${metaCss()}</style>`+c.innerHTML}
  /* 1.5.9 (plan 15.2): sanitize59.js's safeHtml (the browser's own parser, not patterns); the old patterns only if it is missing */
- function clean(h){if(typeof safeHtml=='function')return safeHtml(h);return String(h).replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<(iframe|object|embed|link|meta)[^>]*>/gi,'').replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,'')}
+ /* 1.6.3 Part 20: document mode (the document's styles kept to the editor, pictures from the internet asked first) */
+ function clean(h){if(typeof safeHtml=='function')return safeHtml(h,{doc:ed});return String(h).replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<(iframe|object|embed|link|meta)[^>]*>/gi,'').replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,'')}
  function loadDoc(s,name){let h=String(s);const m=/^<!--wp:([^>]*?)-->/.exec(h);if(m){try{Object.assign(meta,JSON.parse(decodeURIComponent(m[1])))}catch(e){}h=h.slice(m[0].length);ed.style.columnCount=meta.cols||''}h=h.replace(/<style data-wp>[\s\S]*?<\/style>/,'');
   if(!/<[a-z][\s\S]*>/i.test(h)){h=h.split(/\r?\n/).map(l=>'<p>'+(l?esc(l):'<br>')+'</p>').join('')}
-  ed.innerHTML=clean(h);ensureBlock();ed.querySelectorAll('.wp-fnl,.wp-toc').forEach(e=>e.contentEditable='false');dirty=false;ttl();layout();outlineUpd();updStat()}
+  ed.innerHTML=clean(h);if(typeof rdocBox=='function'){rdocBox(ed);docBar(ed)}ensureBlock();ed.querySelectorAll('.wp-fnl,.wp-toc').forEach(e=>e.contentEditable='false');dirty=false;ttl();layout();outlineUpd();updStat()}
  W.loadDoc=loadDoc;
  function doSave(cb){if(!p){/* 2026-11-14: the Save dialog (filedlg59.js): folder, name, type */if(typeof fileDlg=='function'){fileDlg({mode:'save',title:'Save as',name:'LETTER.DOC',types:FD_DOC}).then(np=>{if(np){p=np;doSave(cb)}});return}return nameDlg('LETTER.DOC',n=>{const np=resolve(/\.[A-Za-z]+$/.test(n)?n:n+'.DOC',['C:']);p=np;doSave(cb)})}const d=dirOf(p);if(!isDir(d)){say('Path not found');return}clearMarks();d[p.at(-1)]=/\.(TXT)$/i.test(p.at(-1))?docText():serialize();fsSave();dirty=false;ttl();sfx('notify');EXPL.forEach(f=>f());updStat();say('Saved '+p.join('\\'));cb&&cb()}
  function saveAs(){const o=p;p=null;doSave(()=>{});if(!p)p=o}
@@ -1865,7 +1867,7 @@ function wordpro(path,seed){
   if(e.key=='Tab'){const ce=cell();if(ce){e.preventDefault();let nx=ce.nextElementSibling||(ce.parentElement.nextElementSibling&&ce.parentElement.nextElementSibling.firstElementChild);if(!nx){tbl('rowB');nx=ce.parentElement.nextElementSibling.firstElementChild}const r=document.createRange();r.selectNodeContents(nx);r.collapse(true);sel().removeAllRanges();sel().addRange(r)}else{e.preventDefault();document.execCommand('insertText',false,'    ')}}
   if(smartQ&&!c&&(e.key=='"'||e.key=="'")){const s=sel();if(s.rangeCount){const r=s.getRangeAt(0);let prev='';if(r.startContainer.nodeType==3&&r.startOffset>0)prev=r.startContainer.nodeValue[r.startOffset-1];const open=!prev||/[\s(\[{\u2014\u2013-]/.test(prev);e.preventDefault();document.execCommand('insertText',false,e.key=='"'?(open?'\u201c':'\u201d'):(open?'\u2018':'\u2019'))}}});
  ed.addEventListener('paste',e=>{const cd=e.clipboardData;if(!cd)return;const img=[...cd.items].find(i=>/^image\//.test(i.type));if(img){e.preventDefault();readImg(img.getAsFile(),d=>insertHTML(`<img src="${d}" style="max-width:100%">`));return}
-  const h=cd.getData('text/html');if(h&&!e.shiftKey){e.preventDefault();let c=h.replace(/<!--[\s\S]*?-->/g,'').replace(/<(style|script|meta|link|title|head)[\s\S]*?<\/\1>/gi,'').replace(/<\/?(html|body|o:p|font)[^>]*>/gi,'').replace(/\s(class|id|lang)="[^"]*"/gi,'').replace(/\sstyle="[^"]*(mso-|position)[^"]*"/gi,'');document.execCommand('insertHTML',false,clean(c));touch();sched()}});
+  const h=cd.getData('text/html');if(h&&!e.shiftKey){e.preventDefault();let c=h.replace(/<!--[\s\S]*?-->/g,'').replace(/<(style|script|meta|link|title|head)[\s\S]*?<\/\1>/gi,'').replace(/<\/?(html|body|o:p|font)[^>]*>/gi,'').replace(/\s(class|id|lang)="[^"]*"/gi,'').replace(/\sstyle="[^"]*(mso-|position)[^"]*"/gi,'');document.execCommand('insertHTML',false,clean(c));if(typeof docBar=='function')docBar(ed);touch();sched()}});
  ed.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a');if(a&&(e.ctrlKey||e.metaKey)){e.preventDefault();const h=a.getAttribute('href');if(/^#/.test(h)){const t=ed.querySelector(CSS.escape?'#'+CSS.escape(h.slice(1)):h);t&&t.scrollIntoView({behavior:'smooth'})}else if(typeof browser=='function')browser(h)}
   else if(a&&/^#/.test(a.getAttribute('href')||'')&&a.closest('.wp-toc')){e.preventDefault();const t=ed.querySelector('#'+CSS.escape(a.getAttribute('href').slice(1)));t&&t.scrollIntoView({behavior:'smooth'})}
   const im=e.target.tagName=='IMG'?e.target:null;ed.querySelectorAll('img.sel').forEach(x=>x.classList.remove('sel'));if(im){im.classList.add('sel');imgTools(im)}});

@@ -9,6 +9,9 @@ const srv = http.createServer((q, s) => { const u = q.url.split('?')[0];
     if (u == '/') { s.writeHead(200, {'content-type': 'text/html'}); return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};window.__hit=[];window.__pwn=function(id){window.__hit.push(String(id))};</script>')) }
     if (u.startsWith('/api/')) { if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200); s.end('{"ok":true,"events":[]}') }, 20000); s.writeHead(200, {'content-type': 'application/json'}); return s.end('{"ok":true}') }
     s.writeHead(404); s.end() }) }).listen(8304, '127.0.0.1');
+// (1.6.3 Part 20) a server standing in for the internet: every request to it is counted
+const hits = []; const pic = http.createServer((q, s) => { hits.push(q.url.split('?')[0]); s.writeHead(200, {'content-type': /\.css$/.test(q.url) ? 'text/css' : 'image/png', 'access-control-allow-origin': '*'});
+  s.end(/\.css$/.test(q.url) ? 'body{background:red!important}' : Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')) }).listen(8605, '127.0.0.1');
 const c = id => `top.__pwn('${id}')`;
 const V = {
   'img onerror': `<img src=x onerror="${c('a')}">`,
@@ -67,6 +70,43 @@ const LINKS = { 'javascript: link': `<a href="javascript:${c('L1')}">x</a>`, 'ja
   await p.evaluate(h => { node(['C:']).trick = {}; node(['C:', 'trick'])['T.DOC'] = h; fsSave(); wordpro(['C:', 'trick', 'T.DOC']) }, Object.values(V).join('') + Object.values(LINKS).join('')); await p.waitForTimeout(900);
   const wp = await p.evaluate(() => ({hit: window.__hit.splice(0), js: [...document.querySelectorAll('.win [href]')].filter(a => /javascript:/i.test(a.getAttribute('href'))).length}));
   ok('6. WordPro opening a document with all of them: nothing runs, no javascript: link', !wp.hit.length && !wp.js, wp);
-  await b.close(); srv.close();
+  // 1.6.3 Part 20, items 1 and 2: document mode. A hostile document's CSS leaves the desktop as it was (computed styles of
+  // the desktop's own elements), and pictures from the internet are not fetched until "Show them" (a counting server).
+  const look = () => p.evaluate(() => { const g = (e, ps) => { if (!e) return null; const c = getComputedStyle(e); return ps.map(x => c.getPropertyValue(x)).join('|') };
+    const P = ['display', 'visibility', 'background-color', 'color', 'transform', 'position', 'opacity', 'font-family', 'z-index', 'filter'];
+    const w = document.querySelector('.win'), tb = document.getElementById('tb'), tbt = w && w.querySelector('.tbar,.title,.tt');
+    return {html: g(document.documentElement, P), body: g(document.body, P), tb: g(tb, P), desk: g(document.getElementById('desk'), P), win: g(w, P), title: g(tbt, P)} });
+  const before = await look();
+  const HOST = `<style>@import url(http://127.0.0.1:8605/import.css);@namespace x url(http://x);
+    html,body,:root{background:red!important;transform:scale(2)!important;color:lime!important;font-family:Impact!important;filter:invert(1)!important}
+    *{display:none!important;visibility:hidden!important;opacity:0!important} #tb,.win,.title,#desk{display:none!important;background:red!important}
+    body .win{position:fixed!important} p{background:url(http://127.0.0.1:8605/css.png)!important} @font-face{font-family:Tahoma;src:url(http://127.0.0.1:8605/f.woff)}
+    @keyframes spin{to{transform:rotate(1turn)}} :root{--rd:1}</style>
+    <p style="position:fixed;inset:0;z-index:2147483647;background:red">cover</p><p class="far" style="position:absolute;left:-5000px;top:-5000px;width:9999px;height:9999px;background:blue">far</p>`;
+  hits.length = 0;
+  await p.evaluate(h => { node(['C:', 'trick'])['HOSTILE.DOC'] = h; fsSave(); wordpro(['C:', 'trick', 'HOSTILE.DOC']) }, HOST); await p.waitForTimeout(1200);
+  const after = await look();
+  const diff = Object.keys(before).filter(k => before[k] !== after[k]);
+  ok('7. a document\'s CSS (rules on html, body, :root, *, the taskbar, windows; @import; url(); @font-face for Tahoma) changes none of the desktop\'s own elements', !diff.length, {diff, before, after});
+  const box = await p.evaluate(() => { const ed = [...document.querySelectorAll('.win [data-rdoc]')].pop(); if (!ed) return null; const r = ed.getBoundingClientRect();
+    const out = [...ed.querySelectorAll('p')].map(x => { const q = x.getBoundingClientRect(); const v = getComputedStyle(x); return {pos: v.position, vis: q.width > 0 && q.height > 0 && q.right > r.left && q.left < r.right && q.bottom > r.top && q.top < r.bottom ? 'in' : 'out', w: Math.round(q.width), right: Math.round(q.right), r: Math.round(r.right)} });
+    const cs = getComputedStyle(ed); const css = [...ed.querySelectorAll('style')].map(x => x.textContent).join('');
+    return {contain: cs.contain, iso: cs.isolation, out, css, edT: cs.transform, edBg: cs.backgroundColor} });
+  ok('8. the document\'s box: contain layout paint, isolation, position:fixed gone from its style attributes, every rule scoped to it, @import, @namespace and the remote @font-face gone',
+    box && /layout/.test(box.contain) && /paint/.test(box.contain) && box.iso == 'isolate' && box.out.every(o => o.pos != 'fixed') && !/@import|@namespace|@font-face|Tahoma/.test(box.css) && /\[data-rdoc="\d+"\]/.test(box.css) && !/(^|[}\s,])(html|body|:root|\*)\s*[,{]/.test(box.css.replace(/\[data-rdoc="\d+"\][^{]*/g, '')) && box.edT == 'none', box);
+  ok('9. nothing was fetched from the internet: not the @import, the url(), the font', hits.length == 0, hits);
+  const PIC = `<p>A letter with a picture from the internet:</p><img src="http://127.0.0.1:8605/pic.png" alt="pic"><p style="background:url(http://127.0.0.1:8605/bg.png)">bg</p>`;
+  await p.evaluate(h => { node(['C:', 'trick'])['PIC.DOC'] = h; fsSave(); wordpro(['C:', 'trick', 'PIC.DOC']) }, PIC); await p.waitForTimeout(1200);
+  const bar = await p.evaluate(() => { const b = [...document.querySelectorAll('.rdoc-bar')].pop(); return b ? b.textContent : null });
+  const pics0 = hits.filter(h => h == '/pic.png').length, all0 = hits.length;
+  ok('10. a document with a picture from the internet: 0 requests, and the bar "This document has pictures from the internet. [Show them] [Not now]"', all0 == 0 && /This document has pictures from the internet\.\s*Show them\s*Not now/.test(bar || ''), {hits, bar});
+  const nb = await p.evaluate(() => { const b = [...document.querySelectorAll('.rdoc-bar')].pop(); window.__bar = b; b.querySelectorAll('button')[0].click(); return document.querySelectorAll('.rdoc-bar').length }); await p.waitForTimeout(1200);
+  const pics1 = hits.filter(h => h == '/pic.png').length;
+  ok('11. Show them: the picture fetched once, the bar gone', pics0 == 0 && pics1 == 1 && !(await p.evaluate(() => window.__bar.isConnected)), {pics0, pics1, hits, nb});
+  const saved = await p.evaluate(() => { const w = [...wins].reverse().find(x => x.el && x.el.isConnected && x.el.querySelector('[data-rdoc]')); const ed = w.el.querySelector('[data-rdoc]'); return docHtml(ed) });
+  ok('12. saving gives back the document as it had it (the address, no data-rdoc)', /src="http:\/\/127\.0\.0\.1:8605\/pic\.png"/.test(saved) && !/data-rdoc/.test(saved), saved);
+  const plain = await p.evaluate(() => safeHtml('<style>body{color:red}</style><img src="http://127.0.0.1:8605/x.png">'));
+  ok('13. the desktop\'s own HTML (safeHtml without document mode) is as before', /<style>body\{color:red\}<\/style>/.test(plain) && /src="http:\/\/127\.0\.0\.1:8605\/x\.png"/.test(plain), plain);
+  await b.close(); srv.close(); pic.close();
   console.log(R.filter(Boolean).length + '/' + R.length + ' passed'); process.exit(R.every(Boolean) ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1) });

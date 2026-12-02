@@ -3316,6 +3316,23 @@ in `iso/systools/htmlsinks.json`.
 - **Who builds it:** Claude (the page's security: the sanitizer, the policy and rudolfd's report request).
 - **For the owner (hardware):** on Chromium, Lite and Native: open a Word file, a web page saved to C:, and a mail with pictures;
   the desktop looks as before, pictures from the internet wait for "Show them", and nothing else changed.
+- **Status (2026-12-02), items 1 and 2** (branch `p20-1-docmode`): document mode in `desktop/sanitize59.js`, as
+  `safeHtml(html, {doc: BOX})`, with `docShow(BOX, html)`, `docBar(BOX)`, `docHtml(BOX)` and `docClone(BOX)`.
+  - **Styles:** a document's styles are read by a constructable `CSSStyleSheet`, never applied while parsing, and written
+    again with every selector scoped to `[data-rdoc="N"]`. `html`, `body` and `:root` become the box, and a rule reaching the
+    box itself keeps only how text and colour look (no position, size, margin, transform or z-index). `@import`,
+    `@namespace` and the other at-rules are dropped. `@font-face` stays only with a data: font, renamed for the document,
+    and `@keyframes` are renamed too. `url()` stays only for data: pictures. `position: fixed` and `sticky` leave style
+    attributes. The box gets `contain: layout paint` and `isolation: isolate`.
+  - **Pictures from the internet:** remote `src`, `srcset`, `poster`, `background`, `lowsrc`, `dynsrc`, the `href` of
+    SVG's image and use, and CSS `url()` are kept in `data-rdoc-…` attributes and never fetched until Show them.
+  - **Saving:** gives back the document's own CSS and addresses (`docClone`).
+  - **Callers:** WordLite's `showDoc`, WordPro's `clean()` and `loadDoc` (opening and pasting). The Word readers (Part 1)
+    give their HTML to WordPro's `loadDoc`, so they get all of it.
+  - **Not yet:** Oracle's view of a file on C: (a sandboxed document of its own, so styles cannot reach the desktop; its
+    remote pictures still load) waits for #881, which changes the same lines. Oracle's reader already strips a page's
+    styles. A received mail is never shown here (Mail only sends).
+  - **Tests:** `sanitize59_t.js` 7 to 13.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
