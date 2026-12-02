@@ -16,6 +16,12 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - Tests: installing beside Windows booted for real in QEMU with Secure Boot on, built from this tree (beside-qemu-check.yml):
   install from a stick, start from the drive, Windows still starting from its own entry, Make Rudolf OS larger, removal leaving
   the partition table byte for byte as before; Windows' partitions never written.
+- Changed: **WordPro saves its documents as .RDOC** (Part 1, Files: Word compatibility, item 1): the same document as
+  before under an honest name, as SpreadsheetPro has .RSHEET and PresentPro .RDECK. A .DOC WordPro saved before still opens,
+  and is saved as .RDOC from then on (said once; the .DOC is left as it was). What a file is comes from its contents, not its
+  name: a Word .DOCX or an old Word .DOC says clearly that WordPro cannot read it yet, instead of opening as a wrong-looking
+  page. The Save dialog offers WordPro document (.RDOC), Word document (.DOCX, coming in a later update), Web page and Text;
+  File Explorer and Settings › Default apps open .RDOC, .DOC and .DOCX with WordPro.
 - Internal: **the window transitions are now a table of suites** (Part 18, step 1): LitePoint is its first and only entry, read
   through `trScene` on the page and `tr_scene` in Native; nothing looks or times differently.
 - New: **Extract to…** in a large ZIP's window (Archive Manager, a ZIP kept on the disk), beside Extract here: the folder is

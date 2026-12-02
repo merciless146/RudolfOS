@@ -3,7 +3,7 @@
 const OPENERS=[ /* key, label, icon, test(ext,value), open(path) */
  ['notepad','Notepad','🗒️',(e,v)=>typeof v=='string'&&!v.startsWith('data:'),p=>notepad(p)],
  ['code','Code Editor','🧑‍💻',(e,v)=>typeof v=='string'&&!v.startsWith('data:'),p=>launchWith('code',p)],
- ['wordpro','WordPro','📝',e=>e=='DOC'||e=='TXT'||e=='RTF',p=>wordpro(p)],
+ ['wordpro','WordPro','📝',e=>e=='RDOC'||e=='DOC'||e=='DOCX'||e=='TXT'||e=='RTF',p=>wordpro(p)],   /* (1.6.3 Part 1: .RDOC and .DOCX too; WordPro tells what it opens by its bytes) */
  ['paint','Paint','🎨',(e,v)=>/^data:image\/(png|jpe?g|gif|webp|bmp)/.test(v),p=>paint(p)],
  ['viewer','Image Viewer','🖼️',(e,v)=>/^data:image\//.test(v),p=>launchWith('viewer',p)],
  ['pdf','PDF Viewer','📕',(e,v)=>e=='PDF'||/^data:application\/pdf/.test(v),p=>launchWith('pdf',p)],
@@ -25,7 +25,7 @@ function openWith(path,always){const list=openersFor(path);const o=document.crea
  if(always)o.querySelector('.alw').checked=true;o.querySelector('.c').onclick=()=>o.remove();document.body.appendChild(o);l.querySelector('button').focus()}
 let openPathDefault=openPath;
 (function(){const o=openPath;openPathDefault=o;openPath=function(path){const v=node(path);if(v!=null&&!isDir(v)){const e=ext(path.at(-1));const d=ld(defK(),{})[e];const op=d&&OPENERS.find(x=>x[0]==d);if(op&&op[4]){try{recentAdd(path)}catch(x){}return op[4](path)}
-  if(e=='PDF'||/^data:application\/pdf/.test(v))return launchWith('pdf',path);if(/^data:image\/(gif|jpe?g|webp|svg|bmp)/.test(v)&&APPS.viewer)return launchWith('viewer',path);if(e=='ZIP')return launchWith('archive',path);if(e=='CSV'||e=='RSHEET'||e=='XLSX'||e=='XLSM'||e=='TSV')return launchWith('sheet',path);if(e=='RDECK'||e=='PPTX')return launchWith('deck',path);if(e=='WASM')return window.wasiRun&&wasiRun(path);if(e=='RAPP')return window.rappInstall&&rappInstall(path)}
+  if(e=='PDF'||/^data:application\/pdf/.test(v))return launchWith('pdf',path);if(/^data:image\/(gif|jpe?g|webp|svg|bmp)/.test(v)&&APPS.viewer)return launchWith('viewer',path);if(e=='ZIP')return launchWith('archive',path);if(e=='CSV'||e=='RSHEET'||e=='XLSX'||e=='XLSM'||e=='TSV')return launchWith('sheet',path);if(e=='RDECK'||e=='PPTX')return launchWith('deck',path);if(e=='RDOC'||e=='DOC'||e=='DOCX')return wordpro(path);if(e=='WASM')return window.wasiRun&&wasiRun(path);if(e=='RAPP')return window.rappInstall&&rappInstall(path)}
  return o.apply(this,arguments)}})();
 /* ---------- properties ---------- */
 function folderStats(v){let files=0,dirs=0,bytes=0;const w=n=>{for(const k in n){if(isDir(n[k])){dirs++;w(n[k])}else{files++;bytes+=Math.max(0,sizeOf(n[k]))}}};w(v);return{files,dirs,bytes}}
