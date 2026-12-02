@@ -5,9 +5,14 @@
 // themselves are unchanged: what the policy would stop is reported, nothing is stopped.
 const http = require('http'), fs = require('fs'), path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '../../sys/rudolfd.c'), 'utf8');
-const m = /#define CSP_STRICT ((?:"[^"]*"\s*\\?\s*)+)/.exec(src);
-const STRICT = m ? [...m[1].matchAll(/"([^"]*)"/g)].map(x => x[1]).join('') : '';
-if (!STRICT) throw new Error('cspwatch: CSP_STRICT not found in rudolfd.c');
+const def = n => { const m = new RegExp('#define ' + n + ' ((?:"[^"]*"\\s*\\\\?\\s*)+)').exec(src); return m ? [...m[1].matchAll(/"([^"]*)"/g)].map(x => x[1]).join('') : '' };
+// (1.6.3 Part 20, item 3b: the page's own inline scripts by hash, as rudolfd adds them: from the pages the tests serve)
+const WWW = path.join(__dirname, '../../www'); let HS = '';
+try { const pages = [path.join(WWW, 'index.html'), ...fs.readdirSync(path.join(WWW, 'a')).filter(f => f.endsWith('.html')).map(f => path.join(WWW, 'a', f))];
+  const set = new Set(); for (const f of pages) { const m = /<meta name="rudolf-script-hashes" content="([^"]*)">/.exec(fs.readFileSync(f, 'utf8').slice(0, 65536)); if (m) m[1].split(' ').filter(Boolean).forEach(x => set.add(x)) }
+  HS = [...set].join(' ') } catch (e) {}
+const STRICT = def('CSP_SCRIPT') && def('CSP_REST') ? def('CSP_SCRIPT') + (HS ? ' ' + HS : '') + '; ' + def('CSP_REST') : '';
+if (!STRICT) throw new Error('cspwatch: CSP_SCRIPT and CSP_REST not found in rudolfd.c');
 const PORT = +process.env.CSPWATCH_PORT || 8699, TEST = path.basename(process.argv[1] || '?');
 const URI = `http://127.0.0.1:${PORT}/r?t=${encodeURIComponent(TEST)}`;
 const wh = http.ServerResponse.prototype.writeHead;

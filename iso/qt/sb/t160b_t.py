@@ -181,7 +181,7 @@ def dump(g, what): return show(vars_of(run(g, DUMP, 60, False)), what)
 def put_var(g, name, guid, data):
     p = f'{W}/{name}.var'; open(p, 'wb').write(struct.pack('<I', 7) + data); g.put(p, f'/tmp/{name}.var', '644')
     return run(g, f"V=/sys/firmware/efi/efivars; f=$V/{name}-{guid}; [ -e $f ] && chattr -i $f 2>/dev/null; cat /tmp/{name}.var > $f; echo rc=$?", 30, False)
-TOK = "T=$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token:\"[0-9a-f]*' | cut -d'\"' -f2)"
+TOK = "T=$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token\"*:\"[0-9a-f]*' | grep -o '[0-9a-f]*$\')"
 def api(g, path, t=60): return run(g, f"{TOK}; busybox wget -q -O- --header \"X-Rudolf-Token: $T\" --post-data '' 'http://127.0.0.1:8080/api/{path}' 2>&1; echo", t)
 HEALTH = "grep -h '\"k\":\"boot\"' /persist/var/log/health.log | tail -20; echo; grep -h 'memory group\\|system API' /persist/var/log/health.log | tail -5"
 FIXSH = ("FX=$(blkid | grep 'LABEL=\"B160FIX\"' | cut -d: -f1 | head -1); mkdir -p /tmp/fx; mountpoint -q /tmp/fx || mount -o ro $FX /tmp/fx; X=/run/b160x; mkdir -p $X; "

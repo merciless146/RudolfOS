@@ -48,4 +48,4 @@ if(RD){
 function webNote(u){const h=mlEsc(webHost(u));return`<!doctype html><meta charset='utf-8'><body style='font:14px system-ui,sans-serif;margin:40px;color:#1f2937'><h2 style='margin-top:0'>🌐 ${h} opened in a browser window</h2>
 <p>Sites with a sign-in (Google, Microsoft, Yahoo, banks…) only work in a real browser window, so Rudolf OS opened <b>${h}</b> there.</p>
 <p>Switch between it and the desktop with the 🌐 button in the taskbar, or press <b>Super+Esc</b> to come back to the desktop.</p>
-<p><button id='again' style='font:inherit;padding:6px 14px'>Show it again</button></p><script>document.getElementById('again').onclick=()=>parent.postMessage({act:'ext',v:${JSON.stringify(u).replace(/</g,'\\u003c')}},'*')<\/script></body>`}
+<p><button id='again' style='font:inherit;padding:6px 14px'>Show it again</button></p>${frameData('again-u',u)}${frameJs('web-again')}</body>`}

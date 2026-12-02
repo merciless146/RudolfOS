@@ -36,7 +36,7 @@ export RPQ_PRINT=$T/rudolf-print RPQ_USER=-   # (its spool and printers' file wh
 qstart() { $T/rudolf-printq serve > $T/q.log 2>&1 & QP=$!; PIDS="$PIDS $QP"; w8 '[ -S /run/cups/cups.sock ]' 40; }
 qstart
 $T/rudolfd > $T/rd.log 2>&1 & PIDS="$PIDS $!"; w8 'curl -s http://127.0.0.1:8080/favicon.png -o /dev/null' 60
-TOK=$(curl -s http://127.0.0.1:8080/ | sed -n 's/.*RUDOLFD={token:"\([0-9a-f]*\)".*/\1/p' | head -1)
+TOK=$(curl -s http://127.0.0.1:8080/ | sed -n 's/.*token"*:"\([0-9a-f]*\)".*/\1/p' | head -1)
 ok "0. rudolfd and the queue run" "$([ ${#TOK} = 32 ] && echo 1)$([ -S /run/cups/cups.sock ] && echo 1)" "$TOK $(tail -3 $T/rd.log)"
 api() { m=$1; p=$2; shift 2; curl -s -X $m -H "X-Rudolf-Token: $TOK" "$@" "http://127.0.0.1:8080/api/$p"; }
 printf '%%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >> endobj\ntrailer << /Root 1 0 R >>\n%%%%EOF\n' > $T/doc.pdf

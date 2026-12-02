@@ -70,7 +70,7 @@ run() { rm -f $T/pid.$1 $T/go.$1; python3 $T/cl.py $1 $2 "$3" $T > $T/out.$1 2>&
 code() { echo "$1" | head -1 | cut -d' ' -f1; }
 env RUDOLFD_DESKTOP_CG=$T/cg RUDOLFD_DESKTOP_UID=65534 $T/rudolfd > $T/rd.log 2>&1 & RDP=$!
 w8 'python3 -c "import socket; socket.create_connection((\"127.0.0.1\", 8080), 1)" 2>/dev/null' 80 || { echo "FAIL: rudolfd did not start: $(tail -5 $T/rd.log)"; exit 1; }
-o=$(run d0 GET / desk); echo "$o" | sed -n 's/.*RUDOLFD={token:"\([0-9a-f]*\)".*/\1/p' | head -1 > $T/tok; chmod 644 $T/tok
+o=$(run d0 GET / desk); echo "$o" | sed -n 's/.*token"*:"\([0-9a-f]*\)".*/\1/p' | head -1 > $T/tok; chmod 644 $T/tok
 mv $T/tok $T/tok.k; o=$(run x1 POST "/api/duel/host?ver=0.5.2&game=ember-reach" desk); mv $T/tok.k $T/tok
 o2=$(run x2 POST "/api/duel/host?ver=0.5.2&game=ember-reach" no)
 ok "4. duel/host refused without the token (the desktop's own process), and to another program even with it" "$([ "$(code "$o")" = 403 ] && [ "$(code "$o2")" = 403 ] && [ ! -e /run/rudolf/duel/pid ] && ! nft list chain inet rudolf duel | grep -q accept && echo 1)" "$o / $o2"

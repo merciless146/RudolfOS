@@ -140,7 +140,7 @@ def wait_for(js, expr, secs, every=2):
         if r is True: return True
         time.sleep(every)
     return r
-TOK = "$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token:\"[0-9a-f]*' | cut -d'\"' -f2)"
+TOK = "$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token\"*:\"[0-9a-f]*' | grep -o '[0-9a-f]*$\')"
 def api(sh, p, body=None):
     if body is not None:
         f = os.path.join(W, 'body.json'); open(f, 'w').write(json.dumps(body))

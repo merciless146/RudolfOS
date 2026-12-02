@@ -36,7 +36,7 @@ if mount -t overlay overlay -o lowerdir=/usr/bin,upperdir=$T/up,workdir=$T/wk /u
 	printf '#!/bin/sh\nexit 0\n' > /usr/bin/flatpak; chmod 755 /usr/bin/flatpak   # (this namespace's /usr/bin only: rudolfd's apps/* need Flatpak there)
 	mount --bind $HERE/../../www /usr/share/rudolf/www; mount -t tmpfs none /home/rudolf; mount -t tmpfs none /persist; mkdir -p /persist/etc /persist/var/log
 	$T/rudolfd > $T/rd.log 2>&1 & RDP=$!; w8 'curl -s http://127.0.0.1:8080/favicon.png -o /dev/null' 60
-	TOK=$(curl -s http://127.0.0.1:8080/ | sed -n 's/.*RUDOLFD={token:"\([0-9a-f]*\)".*/\1/p' | head -1)
+	TOK=$(curl -s http://127.0.0.1:8080/ | sed -n 's/.*token"*:"\([0-9a-f]*\)".*/\1/p' | head -1)
 	api() { curl -s -o $T/body -w '%{http_code}' -X POST -H "X-Rudolf-Token: $TOK" "http://127.0.0.1:8080/api/$1"; }
 	c=$(api 'apps/show?win=1e00007&x=3&y=33&w=1270&h=700'); ok "R1. rudolfd: apps/show with a place writes \"win HEX X Y W H\" for rudolf-display" "$([ "$c" = 200 ] && [ "$(cat /run/rudolf/wm)" = "win 1e00007 3 33 1270 700" ] && echo 1)" "$c $(cat /run/rudolf/wm)"
 	c=$(api 'apps/show?win=1e00007&x=-200&y=40&w=600&h=400'); ok "R2. ...a place partly off the screen's left (a window dragged there)" "$([ "$c" = 200 ] && [ "$(cat /run/rudolf/wm)" = "win 1e00007 -200 40 600 400" ] && echo 1)" "$c $(cat /run/rudolf/wm)"

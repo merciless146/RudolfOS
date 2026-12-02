@@ -7,8 +7,15 @@ def _strict():
     here = os.path.dirname(os.path.abspath(__file__))
     try: src = open(os.path.join(here, '../../../sys/rudolfd.c')).read()
     except Exception: return ''
-    m = re.search(r'#define CSP_STRICT ((?:"[^"]*"\s*\\?\s*)+)', src)
-    return ''.join(re.findall(r'"([^"]*)"', m.group(1))) if m else ''
+    d = lambda n: (lambda m: ''.join(re.findall(r'"([^"]*)"', m.group(1))) if m else '')(re.search(r'#define ' + n + r' ((?:"[^"]*"\s*\\?\s*)+)', src))
+    hs = []   # (1.6.3 Part 20, item 3b: the page's own inline scripts by hash, as rudolfd adds them)
+    www = os.path.join(here, '../../../www')
+    for f in [os.path.join(www, 'index.html')] + [os.path.join(www, 'a', n) for n in (os.listdir(os.path.join(www, 'a')) if os.path.isdir(os.path.join(www, 'a')) else []) if n.endswith('.html')]:
+        try:
+            m = re.search(r'<meta name="rudolf-script-hashes" content="([^"]*)">', open(f, encoding='utf-8').read(65536))
+            if m: hs += [x for x in m.group(1).split() if x not in hs]
+        except Exception: pass
+    return (d('CSP_SCRIPT') + (' ' + ' '.join(hs) if hs else '') + '; ' + d('CSP_REST')) if d('CSP_SCRIPT') else ''
 _S = _strict().replace("script-src 'self'", "script-src 'report-sample' 'self'")
 _T = os.path.basename(sys.argv[0] if sys.argv and sys.argv[0] else '?')
 _U = 'http://127.0.0.1:%s/r?t=%s' % (os.environ.get('CSPWATCH_PORT', '8699'), _T)

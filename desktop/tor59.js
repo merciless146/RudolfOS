@@ -80,7 +80,7 @@ function torHome(doc,esc){return doc('Browsing through Tor',`<div style='max-wid
  <h2 style='text-align:center;margin:.3em 0 .6em'>This window goes through Tor</h2>
  <p><b>What it does:</b> the websites you visit here do not see this computer's internet address, and your network (at school or work, its administrator) and your internet provider do not see which sites you visit. Every tab is private: nothing is kept when the window closes.</p>
  <p><b>What it does not do:</b> this is not Tor Browser's anonymity. Websites can still recognise this browser by its fingerprint, and what you sign in to knows it is you. Many sites are slower over Tor or ask for a captcha, and Google's sign-in often refuses it.</p>
- <p>For real anonymity, use <a href='#' data-u='https://flathub.org/apps/org.torproject.torbrowser-launcher' style='color:#2563eb' onclick='go(this.dataset.u);return false'>Tor Browser</a> (Flathub, in Apps).</p>
+ <p>For real anonymity, use <a href='#' data-u='https://flathub.org/apps/org.torproject.torbrowser-launcher' style='color:#2563eb'>Tor Browser</a> (Flathub, in Apps).</p>
  <p style='color:#6b7280'>Type an address or search in the box above. Press the onion at the right of the bookmarks bar to take this window's tabs back to a normal window.</p></div>`)}
 if(torWin()){
  /* asking for Tor while the window is open (every 20 s), and saying when it closes */

@@ -89,7 +89,7 @@ code() { echo "$1" | head -1 | cut -d' ' -f1; }
 js() { echo "$1" | cut -d' ' -f2- | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(String($2))" 2>/dev/null; }
 start_rd() { env RUDOLFD_DESKTOP_CG=$T/cg RUDOLFD_DESKTOP_UID=65534 $T/rudolfd >> $T/rd.log 2>&1 & RDP=$!
   w8 'python3 -c "import socket; socket.create_connection((\"127.0.0.1\", 8080), 1)" 2>/dev/null' 80 || { echo "FAIL: rudolfd did not start: $(tail -5 $T/rd.log)"; exit 1; }
-  o=$(api GET /); echo "$o" | sed -n 's/.*RUDOLFD={token:"\([0-9a-f]*\)".*/\1/p' | head -1 > $T/tok; chmod 644 $T/tok; }
+  o=$(api GET /); echo "$o" | sed -n 's/.*token"*:"\([0-9a-f]*\)".*/\1/p' | head -1 > $T/tok; chmod 644 $T/tok; }
 start_rd
 as uBobC3d4
 conf() { printf '[Interface]\nPrivateKey = %s\nAddress = 10.66.0.2/32\nDNS = 10.66.0.1\n\n[Peer]\nPublicKey = %s\nPresharedKey = %s\nAllowedIPs = 0.0.0.0/0\nEndpoint = %s\n' "$CK" "$SP" "$PSK" "${1:-192.168.77.2:51820}"; }

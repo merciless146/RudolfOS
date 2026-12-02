@@ -8,6 +8,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Security: **no inline code the desktop did not write** (Part 20, item 3b). The desktop page and the pages Oracle draws itself
+  (its start page, bookmarks, history, search, safety, downloads, the reader, the media and Flash pages) now run only scripts
+  the page lists by fingerprint, and their links and buttons no longer carry code. rudolfd hands the page its values as data,
+  not as a script. A web page saved to C: that carries its own scripts no longer runs them when opened in Oracle.
 - Changed: **WordPro saves its documents as .RDOC** (Part 1, Files: Word compatibility, item 1): the same document as
   before under an honest name, as SpreadsheetPro has .RSHEET and PresentPro .RDECK. A .DOC WordPro saved before still opens,
   and is saved as .RDOC from then on (said once; the .DOC is left as it was). What a file is comes from its contents, not its

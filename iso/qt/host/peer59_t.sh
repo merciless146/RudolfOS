@@ -34,17 +34,17 @@ run() { rm -f $T/pid.$1 $T/go.$1; python3 $T/cl.py $1 "$2" $T > $T/out.$1 2>&1 &
 code() { echo "$1" | head -1 | cut -d' ' -f1; }
 start "RUDOLFD_DESKTOP_CG=$T/cg RUDOLFD_DESKTOP_UID=65534"   # (the clients run as nobody: here the desktop's user)
 o=$(run d1 / desk)
-ok "1. the desktop (a process of its memory group) gets the page, with the token" "$([ "$(code "$o")" = 200 ] && echo "$o" | grep -q 'RUDOLFD={token:"' && echo 1)" "$(echo "$o" | head -c 300)"
-echo "$o" | sed -n 's/.*RUDOLFD={token:"\([0-9a-f]*\)".*/\1/p' | head -1 > $T/tok; chmod 644 $T/tok; TOK=$(cat $T/tok)
+ok "1. the desktop (a process of its memory group) gets the page, with the token" "$([ "$(code "$o")" = 200 ] && echo "$o" | grep -q 'token"*:"' && echo 1)" "$(echo "$o" | head -c 300)"
+echo "$o" | sed -n 's/.*token"*:"\([0-9a-f]*\)".*/\1/p' | head -1 > $T/tok; chmod 644 $T/tok; TOK=$(cat $T/tok)
 ok "...a token of 32 hex digits" "$([ ${#TOK} = 32 ] && echo 1)" "$TOK"
 o=$(run d2 /api/ping desk)
 ok "2. ...and the API with it" "$([ "$(code "$o")" = 200 ] && echo 1)" "$o"
 # (1.6.1 Part 23 B, stage 2) the native desktop's apps' page (/?oa=ID: a/ID.html), served as the page: to the desktop, with the token
 OA=$(grep -o "a/[0-9a-f]\{16\}\.html" $HERE/../../www/index.html | head -1 | cut -c3-18)
 o=$(run d4 "/?oa=$OA" desk)
-ok "2b. the desktop gets the native desktop's apps' page for /?oa=ID, with the token and the storage" "$([ -n "$OA" ] && [ "$(code "$o")" = 200 ] && echo "$o" | grep -q 'RUDOLFD={token:"' && echo "$o" | grep -q '<script>window.__OAPAGE=1;' && echo 1)" "$OA $(echo "$o" | head -c 200)"
+ok "2b. the desktop gets the native desktop's apps' page for /?oa=ID, with the token and the storage" "$([ -n "$OA" ] && [ "$(code "$o")" = 200 ] && echo "$o" | grep -q 'token"*:"' && echo "$o" | grep -q '<script>window.__OAPAGE=1;' && echo 1)" "$OA $(echo "$o" | head -c 200)"
 o=$(run d5 "/?oa=0000000000000000" desk); o2=$(run d6 "/?oa=../index" desk)
-ok "...an ID that is not one: the page itself" "$([ "$(code "$o")" = 200 ] && ! echo "$o" | grep -q '__OAPAGE=1;' && echo "$o" | grep -q 'RUDOLFD={token:"' && [ "$(code "$o2")" = 200 ] && ! echo "$o2" | grep -q '__OAPAGE=1;' && echo 1)" "$(echo "$o" | head -c 200)"
+ok "...an ID that is not one: the page itself" "$([ "$(code "$o")" = 200 ] && ! echo "$o" | grep -q '__OAPAGE=1;' && echo "$o" | grep -q 'token"*:"' && [ "$(code "$o2")" = 200 ] && ! echo "$o2" | grep -q '__OAPAGE=1;' && echo 1)" "$(echo "$o" | head -c 200)"
 rm -f $T/tok; o=$(run x7 "/?oa=$OA" no)
 ok "...and another program is refused it, as the page" "$([ "$(code "$o")" = 403 ] && ! echo "$o" | grep -q "RUDOLFD" && echo 1)" "$(echo "$o" | head -c 200)"
 echo "$TOK" > $T/tok; chmod 644 $T/tok

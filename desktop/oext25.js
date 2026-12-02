@@ -33,25 +33,16 @@ function oextHtml(){const c=oextCfg(),src=rufSources(),ext=OEXT.ruffle;
 <label style='display:flex;gap:8px;align-items:flex-start;margin-top:10px'><input type='checkbox' data-v='click'${c.click?' checked':''}${c.on?'':' disabled'}> <span>Click to play<div style='color:#6b7280;font-size:12px'>Show a play button instead of starting Flash content by itself.</div></span></label>
 <p style='margin:12px 0 0'><button data-v='mm' style='padding:5px 12px'>Ruffle settings…</button></p></div>
 <p style='color:#6b7280;font-size:12px;max-width:620px'>Quality, scaling, the right-click menu and the address Ruffle is loaded from are set in Settings → Multimedia. Ruffle runs Flash content in a sandbox; it cannot reach your files.</p>`}
-const OEXTPAGE=`var N=${JSON.stringify(OEXTN)};function ask(v){parent.postMessage({act:'oext',v:v,n:N},'*')}
-addEventListener('message',function(e){if(e.data&&typeof e.data.oexthtml=='string')document.getElementById('ox').innerHTML=e.data.oexthtml});
-document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-v]');if(b)ask(b.dataset.v)});
-document.addEventListener('change',function(e){if(e.target.dataset&&e.target.dataset.v=='click')ask(e.target.checked?'click1':'click0')});ask('state')`;
+/* (1.6.3 Part 20, item 3b: the page's script is desktop/frames63/oext-page.js, its number as data) */
+const OEXTPAGE_X=()=>frameData('oext-n',OEXTN)+frameJs('oext-page');
 /* 1.6.2 (docs/plan-1.6.2.md Part 14): Oracle's own Flash pages are drawn in this page's frames and so have its Content-Security-Policy (no
    script from another site): Ruffle plays in a frame of its own inside them, lib/ruffle-frame.html in a sandbox, given the file (base_v24.html, rufFrame) */
-const RUF_MOUNT_JS="var RUF_FRAME="+JSON.stringify(RUF_FRAME())+";\nfunction rufMount(host,o,err){var fr=document.createElement('iframe');fr.setAttribute('sandbox','allow-scripts');fr.setAttribute('allow','autoplay; fullscreen');fr.title='Flash content (Ruffle)';fr.style.cssText='width:100%;height:100%;border:0;display:block';"
- +"addEventListener('message',function(e){if(e.source!==fr.contentWindow||!e.data||typeof e.data!='object')return;var d=e.data;"
- +"if(d.ruf=='ready'){try{fr.contentWindow.postMessage({ruf:'play',src:o.src,cfg:o.cfg,name:o.swfFileName||o.name||'',url:o.url||null,data:o.data||null},'*',o.data?[o.data]:[])}catch(x){err(String(x))}}else if(d.ruf=='err'){fr.remove();err(String(d.msg||''))}});"
- +"fr.src=RUF_FRAME;host.appendChild(fr)}";
+/* (1.6.3 Part 20, item 3b: rufMount is desktop/frames63/ruffle-mount.js, RUF_FRAME's address as data) */
+const RUF_MOUNT_X=()=>frameData('ruf-frame',RUF_FRAME())+frameJs('ruffle-mount');
 /* a Ruffle player page Oracle makes for one Flash file: bytes from this computer (path) or a web address (url) */
 function rufPage(title,o){const cfg=Object.assign(rufConfig(),{autoplay:oextCfg().click?'off':'auto',unmuteOverlay:'visible'});
  return{title,html:`<!doctype html><meta charset='utf-8'><title>${oesc(title)}</title><style>html,body{margin:0;height:100%;background:#111;color:#e5e7eb;font:14px system-ui,sans-serif}#p{position:absolute;inset:0}#m{position:absolute;left:0;right:0;bottom:0;padding:10px 14px;background:#1f2937;display:none}#m button{margin-left:8px}</style>
-<div id='p'></div><div id='m'></div><script>var SRC=${JSON.stringify(rufSources())},CFG=${JSON.stringify(cfg)},O=${JSON.stringify(o)};
-function say(t,dl){var m=document.getElementById('m');m.textContent=t;m.style.display='block';if(dl){var b=document.createElement('button');b.textContent='Download it';b.onclick=function(){parent.postMessage({act:'dlreq',v:O.url},'*')};m.appendChild(b)}}
-${RUF_MOUNT_JS}
-function play(opt){rufMount(document.getElementById('p'),Object.assign({src:SRC,cfg:CFG},opt),function(m){say(m||(O.url?'This site does not let other pages load its Flash file.':'This Flash file could not be played.'),!!O.url)})}
-if(O.url)play({url:O.url});else{addEventListener('message',function(e){var d=e.data;if(!d||!d.oextswf)return;if(d.err)return say(d.err);play({data:d.oextswf,swfFileName:O.name})});parent.postMessage({act:'oextswf',v:O.path},'*')}
-</`+`script>`}}
+<div id='p'></div><div id='m'></div>${frameData('ruf-page',{src:rufSources(),cfg,o})}${RUF_MOUNT_X()}${frameJs('ruffle-page')}`}}
 /* a saved web page with Flash content: each local SWF becomes a Ruffle player */
 function rufLocalHtml(p,html){if(!/\.swf|shockwave|futuresplash|d27cdb6e/i.test(html))return null;
  const D=new DOMParser().parseFromString(html,'text/html'),dir=p.slice(0,-1);let n=0;
@@ -62,15 +53,12 @@ function rufLocalHtml(p,html){if(!/\.swf|shockwave|futuresplash|d27cdb6e/i.test(
   const d=D.createElement('div');d.className='rudolf-swf';d.dataset.p=lp.join('/');const w=el.getAttribute('width')||'550',h=el.getAttribute('height')||'400';
   d.style.cssText=`display:inline-block;position:relative;background:#111;width:${/%$/.test(w)?w:parseInt(w)+'px'};height:${/%$/.test(h)?h:parseInt(h)+'px'}`;el.replaceWith(d);n++});
  if(!n)return null;const cfg=Object.assign(rufConfig(),{autoplay:oextCfg().click?'off':'auto',unmuteOverlay:'visible'});
- const s=D.createElement('script');s.textContent=`(function(){var SRC=${JSON.stringify(rufSources())},CFG=${JSON.stringify(cfg)},box=[].slice.call(document.querySelectorAll('.rudolf-swf'));
-${RUF_MOUNT_JS}
-addEventListener('message',function(e){var d=e.data;if(!d||!d.oextswf)return;var b=box.filter(function(x){return x.dataset.p==d.path&&!x.firstChild})[0];if(!b)return;if(d.err){b.textContent=d.err;b.style.color='#fff';return}
- rufMount(b,{src:SRC,cfg:CFG,data:d.oextswf,name:d.path.split('/').pop()},function(m){b.textContent=m||'This Flash file could not be played.';b.style.color='#fff'})});
-box.forEach(function(b){parent.postMessage({act:'oextswf',v:b.dataset.p},'*')})})()`;
- (D.body||D.documentElement).appendChild(s);const t=D.querySelector('title');return{title:t?t.textContent:p.at(-1),html:'<!doctype html>'+D.documentElement.outerHTML}}
+  /* (1.6.3 Part 20, item 3b: the page's script is desktop/frames63/ruffle-local.js, after rufMount; what it plays as data) */
+ const X=new DOMParser().parseFromString('<body>'+frameData('ruf-local',{src:rufSources(),cfg})+RUF_MOUNT_X()+frameJs('ruffle-local'),'text/html').body;
+ [...X.childNodes].forEach(n=>(D.body||D.documentElement).appendChild(D.importNode(n,true)));const t=D.querySelector('title');return{title:t?t.textContent:p.at(-1),html:'<!doctype html>'+D.documentElement.outerHTML}}
 /* Oracle asks secPage first for every address */
 {const _sp=secPage;secPage=function(u,doc,lk,esc){
- try{if(u=='about:extensions')return doc('Extensions',`<h2 style='margin:0 0 4px'>Extensions</h2><p style='color:#4b5563;margin:0 0 14px'>Extensions add features to Oracle. These come with Rudolf OS.</p><div id='ox'>${oextHtml()}</div>`,OEXTPAGE);
+ try{if(u=='about:extensions')return doc('Extensions',`<h2 style='margin:0 0 4px'>Extensions</h2><p style='color:#4b5563;margin:0 0 14px'>Extensions add features to Oracle. These come with Rudolf OS.</p><div id='ox'>${oextHtml()}</div>`,OEXTPAGE_X());
   const c=oextCfg();
   if(c.on&&u.startsWith('file:///')){const p=resolve(decodeURIComponent(u.slice(8)).split('/').join('\\'),['C:']),v=node(p),e=ext(p.at(-1));
    if(typeof v=='string'&&e=='SWF')return rufPage(p.at(-1)+' - Flash',{path:p.join('/'),name:p.at(-1)});

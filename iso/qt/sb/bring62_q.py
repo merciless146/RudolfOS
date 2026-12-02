@@ -109,7 +109,7 @@ def run(g, c, t=60, show=True):
     o = g.sh('sh /tmp/c62.sh 2>&1', t)
     if show: out('$', c[:160].replace('\n', ' ; ')); out(o.rstrip()[-2500:])
     return o
-TOK = "$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token:\"[0-9a-f]*' | cut -d'\"' -f2)"
+TOK = "$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token\"*:\"[0-9a-f]*' | grep -o '[0-9a-f]*$\')"
 def api(sh, p, post=False, body=None, t=60):
     if body is not None:
         f = os.path.join(W, 'body'); open(f, 'w').write(body); g.put(f, '/tmp/b62.body', '644')

@@ -14,7 +14,7 @@ function memNote(u,title){const h=mlEsc(webHost(u)||u),ti=mlEsc(title||webHost(u
  `<p style='margin:0 0 6px;color:#374151'><b>${ti}</b> <span style='color:#6b7280'>(${h})</span> used so much of the computer's memory that the desktop was about to stop responding, so Rudolf OS closed it.</p>`+
  `<p style='margin:0 0 18px;color:#6b7280'>Closing other tabs and programs first gives it more room. Games and large pages may need more memory than this computer has.</p>`+
  `<button id='r' style='font:inherit;padding:8px 18px;border-radius:8px;border:0;background:#2563eb;color:#fff;cursor:pointer'>Reload</button>`+
- `</div><script>document.getElementById('r').onclick=()=>parent.postMessage({__rudolfMemReload:1},'*');addEventListener('keydown',e=>{if(e.key=='F5'||(e.ctrlKey&&e.key=='r')){e.preventDefault();parent.postMessage({__rudolfMemReload:1},'*')}})<\/script>`}
+ `</div>`+frameJs('mem-reload')}
 async function memWasGuard(why){
  if(why=='oom')return true;
  if(!/^(killed|crashed|abnormal)$/.test(why)||typeof RD=='undefined'||!RD)return false;

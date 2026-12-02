@@ -3348,6 +3348,24 @@ in `iso/systools/htmlsinks.json`.
 - **Who builds it:** Claude (the page's security: the sanitizer, the policy and rudolfd's report request).
 - **For the owner (hardware):** on Chromium, Lite and Native: open a Word file, a web page saved to C:, and a mail with pictures;
   the desktop looks as before, pictures from the internet wait for "Show them", and nothing else changed.
+- **Status (2026-12-02), item 3b** (branch `p20-3b-inline`, built on item 3a's):
+  - rudolfd injects no script: its values come as `<script type="application/json" id="rudolfd-boot">`, read by the page's first
+    script, which also starts the error reporter and the storage copy (LSJS, from rudolfd.c).
+  - `build19.py` lists every inline script of the page (and of the native apps' page) by SHA-256 in
+    `<meta name="rudolf-script-hashes">` (`desktop/csphash.py`); rudolfd adds them to the policy's `script-src`.
+  - The frames the page draws itself have the page's policy: their scripts are fixed texts in `desktop/frames63/` (`FRAMEJS`,
+    hashed too, put in with `frameJs`), what they need comes as data (`frameData`), and links and buttons carry `data-u`,
+    `data-act` and `data-arg` (`frames63/oracle-go.js` follows them). Done: Oracle's wrapper and all its own pages (start,
+    bookmarks, history, search, safety, downloads, files, media, web search, Wikipedia, the map, find in page, hover, tel:),
+    the reader, Memory's reload, the blocked-site page, the extensions page and Ruffle's pages. The first Oracle (dead code,
+    replaced by its v2) is gone. The reader resolves its article's addresses itself (no `<base>`).
+  - Host and QEMU tests read the token as `"token":"…"` too (both forms).
+  - Measured: under an enforced policy of hashes only, the page and Oracle's pages report nothing (`qt/shell2/csp163b_t.js`);
+    over the Oracle tests with the policy reported, only the tests' own injected scripts and the reader test's deliberate attack.
+  - **Left:** Blitzen's sandbox (`blzbox61.js`) and the `.RAPP` apps and previews (`apps25a.js`) run code that is not the page's:
+    they need a frame served with its own policy (item 3c); the native apps' page reads its lazy names with `(0,eval)`
+    (`oapage61.py`, item 3c); the page tests' own injected scripts and string predicates (item 3d). Saved web pages' own scripts
+    no longer run in Oracle (they would need the same frame of their own).
 - **Status (2026-12-02), item 3a** (branch `p20-2-csp-report`): rudolfd's page reply carries `CSP_STRICT` (item 3d's policy)
   as `Content-Security-Policy-Report-Only`, its reports to `POST /api/csp/report` (`iso/sys/rudolfd-csp.inc`): the one
   request taken without the token (a browser's report cannot carry it), from the desktop only (the peer check); counted and

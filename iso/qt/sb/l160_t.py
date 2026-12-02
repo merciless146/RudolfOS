@@ -259,7 +259,7 @@ try:
                 if sv(s, 'user') == 'john': break
         if sv(s, 'user') != 'john':
             out('typing at the sign-in screen did not sign in:', s[:600])
-            sh("T=$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token:\"[0-9a-f]*' | cut -d'\"' -f2); busybox wget -q -O- --header \"X-Rudolf-Token: $T\" --post-data '{\"n\":\"john\",\"p\":\"j1\"}' http://127.0.0.1:8080/api/desktop/login; echo; pkill -f /run/l160x/rn.real; sleep 10", 60)
+            sh("T=$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token\"*:\"[0-9a-f]*' | grep -o '[0-9a-f]*$\'); busybox wget -q -O- --header \"X-Rudolf-Token: $T\" --post-data '{\"n\":\"john\",\"p\":\"j1\"}' http://127.0.0.1:8080/api/desktop/login; echo; pkill -f /run/l160x/rn.real; sleep 10", 60)
             for _ in range(20):
                 time.sleep(3); s = st()
                 if sv(s, 'user') == 'john': break
@@ -271,7 +271,7 @@ try:
         time.sleep(20)
         def launch_n():
             # (the desktop's API, as the Start menu's launcher calls it: debian/launch)
-            out('launch:', sh("T=$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token:\"[0-9a-f]*' | cut -d'\"' -f2); busybox wget -q -O- --header \"X-Rudolf-Token: $T\" --post-data '' 'http://127.0.0.1:8080/api/debian/launch?id=teststand'; echo", 60, False))
+            out('launch:', sh("T=$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token\"*:\"[0-9a-f]*' | grep -o '[0-9a-f]*$\'); busybox wget -q -O- --header \"X-Rudolf-Token: $T\" --post-data '' 'http://127.0.0.1:8080/api/debian/launch?id=teststand'; echo", 60, False))
         flow('N', vm, g, js, sh, launch_n)
         out(sh("tail -n 30 /run/rudolf/native-desktop.log 2>/dev/null", 60, False))
 finally:

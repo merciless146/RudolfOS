@@ -5,6 +5,7 @@
 # whole page (index.html) is still every other page's: Standard's, Lite's, the shell's do- pages', and a window's when the apps' page is
 # not there (a page installed by hand: its file names are its own, so the release's files are not taken for it).
 import json, re
+CSPMETA = lambda page: page   # (set by build19.py: csphash.meta)
 
 # the modules left out (each checked by top(): declarations and regApp lines only, none of whose names the page reads as it starts;
 # iso/qt/host/apppage161_t.sh opens every app with the apps' page and fails on any of them read)
@@ -136,6 +137,7 @@ def build(s, L, out):
     page = page[:k] + '\n' + LOADER % json.dumps(M, separators=(',', ':')) + page[k:]
     page = page.replace('<script>/* (1.6.0, the owner\'s Vivobook report 1)', '<script>window.__OAPAGE=1;/* (1.6.0, the owner\'s Vivobook report 1)', 1)
     assert 'window.__OAPAGE=1;' in page
+    page = CSPMETA(page)   # (1.6.3 Part 20, item 3b: its own inline scripts by hash, csphash.py)
     h = out('data:text/html;base64,' + base64.b64encode(page.encode()).decode())
     hid = re.match(r'a/([0-9a-f]{16})\.html$', h).group(1)
     # the whole page: an app's window of the native desktop (WebKit's handler there), of an app not in OA_NOT, goes to the apps' page if

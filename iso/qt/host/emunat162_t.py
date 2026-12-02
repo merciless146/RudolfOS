@@ -80,7 +80,7 @@ def page():
     except Exception: return ''
 pg = wait(page, 20) or ''
 import re
-m = re.search(r'RUDOLFD=\{token:"([0-9a-f]+)"', pg); TOK = m.group(1) if m else ''
+m = re.search(r'(?:RUDOLFD=\{token:|"token":)"([0-9a-f]+)"', pg); TOK = m.group(1) if m else ''
 ok('rudolfd serves the page with its token', bool(TOK), open(T + '/rudolfd.log').read()[-500:])
 def api(path, body=None, method=None):
     q = urllib.request.Request('http://127.0.0.1:8080/api/' + path, data=body.encode() if isinstance(body, str) else body, method=method or ('POST' if body is not None else 'GET'), headers={'X-Rudolf-Token': TOK})
