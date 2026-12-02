@@ -7,8 +7,12 @@ const WWW = path.join(__dirname, '../../../iso/www');
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 700) : '')) };
 const srv = http.createServer((q, s) => { const [u0] = q.url.split('?'); const u = decodeURIComponent(u0);
   q.on('data', () => {}); q.on('end', () => {
-    if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html'});
-      return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};window.__hit=[];window.__pwn=function(id){window.__hit.push(String(id))};</script>')) }
+    // (1.6.3 Part 20, item 3d: the FIRST wall alone, as sanitize59_t: the canaries are inline handlers and scripts, which the page's
+    // enforced policy, the second wall, would stop whatever the apps let through; so the page is served here without its policy, its
+    // <meta http-equiv> taken out and a header of the test's own that keeps only object-src, which the harness, iso/qt/csp, leaves as it is.
+    // The second wall alone is csp163d_t.js.)
+    if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html', 'content-security-policy': "object-src 'none'"});
+      return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace(/<meta http-equiv="Content-Security-Policy" content="[^"]*">/, '').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};window.__hit=[];window.__pwn=function(id){window.__hit.push(String(id))};</script>')) }
     if (u.startsWith('/a/') || u.startsWith('/lib/')) { const f = path.join(WWW, path.normalize(u)); if (f.startsWith(WWW) && fs.existsSync(f) && !fs.statSync(f).isDirectory()) { s.writeHead(200); return s.end(fs.readFileSync(f)) } }
     if (u.startsWith('/api/')) { if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200); s.end('{"ok":true,"events":[]}') }, 20000);
       s.writeHead(200, {'content-type': 'application/json'}); return s.end('{"ok":true}') }
