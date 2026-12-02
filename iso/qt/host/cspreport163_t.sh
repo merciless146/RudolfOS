@@ -5,7 +5,7 @@
 # path, the file's name, line and column, 40 characters of the sample), made printable (a report carrying HTML, quotes,
 # backslashes and new lines cannot add a line or markup); at most 60 a minute (the rest only counted); GET gives numbers only;
 # and, read in rudolfd.c: the only request taken without the token is POST /api/csp/report, still from the desktop only (the
-# peer check), and the page's reply carries the strict policy as Report-Only with its report address.
+# peer check), and the page's reply carries the strict policy, enforced since item 3d, with its report address.
 # Needs root (a mount namespace) and zlib's headers.   sudo sh cspreport163_t.sh
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
 [ -z "$CSP_INNER" ] && exec env CSP_INNER=1 unshare -m sh "$0" "$@"
@@ -29,5 +29,6 @@ n=$(wc -l < $L); o=$($T/api get)
 ok "4. at most 60 logged in a minute; the rest counted as dropped" "$([ "$n" -le 61 ] && echo 1)$(has "$o" '"dropped":')$(echo "$o" | grep -q '"dropped":[1-9]' && echo 1)" "$n lines; $o"
 ok "5. GET csp/report: numbers only" "$(echo "$o" | grep -q '200 OK|{"ok":true,"count":[0-9]*,"dropped":[0-9]*}$' && echo 1)" "$o"
 ok "6. rudolfd.c: the only request without the token is POST /api/csp/report, and it is checked as the desktop's (peer check)" "$(awk '/strcmp\(r.path, "\/api\/csp\/report"\) && !strcmp\(r.method, "POST"\)/{f=NR} f && NR<=f+2 && /peer_desktop\(fd\)/{p=1} END{print p?1:0}' $D)"
-ok "7. the page's reply: the strict policy as Content-Security-Policy-Report-Only (with the page's own scripts' hashes), its reports to /api/csp/report" "$(grep -q '"Content-Security-Policy-Report-Only: " CSP_SCRIPT "%s; " CSP_REST "; report-uri /api/csp/report; report-to rudolf-csp' $D && grep -q "#define CSP_SCRIPT \"script-src 'self' 'wasm-unsafe-eval' blob:\"" $D && grep -q "#define CSP_REST \"object-src 'none'; base-uri 'self'; frame-ancestors 'none'; \"" $D && echo 1)"
+ok "7. the page's reply (1.6.3 item 3d): the strict policy ENFORCED as Content-Security-Policy (with the page's own scripts' hashes), its reports to /api/csp/report" "$(grep -q '"Content-Security-Policy: " CSP_SCRIPT "%s; " CSP_REST "; report-uri /api/csp/report; report-to rudolf-csp' $D && grep -q "#define CSP_SCRIPT \"script-src 'self' 'wasm-unsafe-eval' blob:\"" $D && grep -q "#define CSP_REST \"object-src 'none'; base-uri 'self'; frame-ancestors 'none'; \"" $D && echo 1)"
+ok "8. ...and no 'unsafe-inline' or 'unsafe-eval' left in rudolfd.c, no Report-Only policy beside it" "$(grep -q "'unsafe-inline'\|'unsafe-eval'\|Content-Security-Policy-Report-Only" $D || echo 1)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

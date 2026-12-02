@@ -155,8 +155,12 @@ static char *http_text(const char *path, int *code)
 static int get_token(void)
 {
 	char *p = http_text("/", NULL); if (!p) return 0;
-	char *t = strstr(p, "token:\""); int ok = 0;
-	if (t) { t += 7; size_t n = strcspn(t, "\""); if (n > 0 && n < sizeof TOKEN) { memcpy(TOKEN, t, n); TOKEN[n] = 0; ok = 1; } }
+	/* (1.6.3 Part 20, item 3b: rudolfd gives the page its values as JSON, "token":"…", in <script type="application/json"
+	   id="rudolfd-boot">; before, as a script, token:"…". Either is read) */
+	static const char K[] = "id=\"rudolfd-boot\">{\"token\":\"";   /* (anchored: the storage copy before it has every < escaped, so it cannot hold this) */
+	char *t = strstr(p, K); int ok = 0; size_t kl = sizeof K - 1;
+	if (!t) { t = strstr(p, "token:\""); kl = 7; }
+	if (t) { t += kl; size_t n = strcspn(t, "\""); if (n > 0 && n < sizeof TOKEN) { memcpy(TOKEN, t, n); TOKEN[n] = 0; ok = 1; } }
 	/* (1.6.0 Part 12) the page's own pictures of the logo: the start button's and the sign-in screen's */
 	static const char *const AT[2] = { "<button id=\"start\" title=\"Start\"><img class=\"rlogo\" alt=\"Start\" src=\"data:image/png;base64,", "<div class=\"lav\"><img class=\"rlogo\" alt=\"\" src=\"data:image/png;base64," };
 	for (int i = 0; i < 2 && ok; i++) { char *q = strstr(p, AT[i]); if (!q) continue; q += strlen(AT[i]); size_t n = strcspn(q, "\""); char c = q[n]; q[n] = 0;

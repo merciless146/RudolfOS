@@ -58,6 +58,8 @@ def check(path, text, bad, page=False):
                 bad.append(f'{rel}: its Content-Security-Policy has no script-src')
             elif any(v in ('*', 'https:', 'http:', 'data:') or re.match(r'(https?:)?//|[a-z0-9-]+\.[a-z]', v) for v in ss):
                 bad.append(f'{rel}: its Content-Security-Policy lets scripts of another site in: {" ".join(ss)}')
+            elif "'unsafe-inline'" in ss or "'unsafe-eval'" in ss:   # (1.6.3 Part 20, item 3d: the page's policy is strict)
+                bad.append(f'{rel}: its Content-Security-Policy runs inline scripts or eval again: {" ".join(ss)}')
 
 def main():
     bad = []

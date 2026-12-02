@@ -6,7 +6,11 @@ const WWW = path.join(__dirname, '../../../iso/www');
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 900) : '')) };
 const srv = http.createServer((q, s) => { const u = q.url.split('?')[0];
   q.on('data', () => {}); q.on('end', () => {
-    if (u == '/') { s.writeHead(200, {'content-type': 'text/html'}); return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};window.__hit=[];window.__pwn=function(id){window.__hit.push(String(id))};</script>')) }
+    // (1.6.3 Part 20, item 3d: the FIRST wall alone. This test is safeHtml's, and its canaries are inline handlers and scripts, which the
+    // page's enforced policy, the second wall, would stop whatever safeHtml let through: so the page is served here without its policy
+    // (its <meta http-equiv> taken out, a header of the test's own that keeps only object-src, so the harness, iso/qt/csp, adds none).
+    // The second wall alone, with safeHtml weakened, is csp163d_t.js.)
+    if (u == '/') { s.writeHead(200, {'content-type': 'text/html', 'content-security-policy': "object-src 'none'"}); return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace(/<meta http-equiv="Content-Security-Policy" content="[^"]*">/, '').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};window.__hit=[];window.__pwn=function(id){window.__hit.push(String(id))};</script>')) }
     if (u.startsWith('/api/')) { if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200); s.end('{"ok":true,"events":[]}') }, 20000); s.writeHead(200, {'content-type': 'application/json'}); return s.end('{"ok":true}') }
     s.writeHead(404); s.end() }) }).listen(8304, '127.0.0.1');
 // (1.6.3 Part 20) a server standing in for the internet: every request to it is counted

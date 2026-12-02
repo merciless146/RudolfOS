@@ -7,7 +7,11 @@ const {chromium} = require('playwright'); const http = require('http'), fs = req
 const WWW = path.join(__dirname, '../../../iso/www'), PORT = +(process.argv[3] || 8621), BASE = 'http://127.0.0.1:' + PORT;
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + JSON.stringify(d).slice(0, 600) : '')) };
 const T = {'.wasm': 'application/wasm', '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain'};
-const CSP = "object-src 'none'; base-uri 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:";   // (rudolfd's, serve_index)
+// (rudolfd's, serve_index: 1.6.3 Part 20 item 3d, the strict policy enforced, CSP_SCRIPT with the page's own hashes and CSP_REST, read from rudolfd.c)
+const RDC = fs.readFileSync(path.join(__dirname, '../../sys/rudolfd.c'), 'utf8');
+const def = n => { const m = new RegExp('#define ' + n + ' ((?:"[^"]*"\\s*\\\\?\\s*)+)').exec(RDC); return m ? [...m[1].matchAll(/"([^"]*)"/g)].map(x => x[1]).join('') : '' };
+const hashes = f => (/<meta name="rudolf-script-hashes" content="([^"]*)">/.exec(fs.readFileSync(path.join(WWW, f), 'utf8').slice(0, 65536)) || [, ''])[1];
+const CSP = def('CSP_SCRIPT') + ' ' + hashes('index.html') + '; ' + def('CSP_REST');
 // a stand-in for a copy of Ruffle on this computer (as host.sh's): a player that says what it was given
 const RUFFLE = "window.RufflePlayer={newest(){return{createPlayer(){const d=document.createElement('div');d.className='ruf';d.load=o=>{d.textContent='played '+(o.data?o.data.byteLength+' bytes':o.url);return Promise.resolve()};return d}}}};";
 const got = [];
@@ -21,7 +25,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const nr = cp.spawnSync('python3', [path.join(__dirname, '../../systools/noremote.py')], {encoding: 'utf8'});
   ok('1. noremote.py: no script of another site in the sources or the built pages (index.html, a/*.html, a/*.js)', nr.status == 0, nr.stdout.slice(-600));
   const pages = ['index.html', ...fs.readdirSync(path.join(WWW, 'a')).filter(f => f.endsWith('.html')).map(f => 'a/' + f)];
-  ok('2. every built page has the policy (' + pages.length + ' pages)', pages.every(f => fs.readFileSync(path.join(WWW, f), 'utf8').slice(0, 20000).includes('<meta http-equiv="Content-Security-Policy" content="' + CSP + '">')), pages);
+  const metaOf = f => (/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(fs.readFileSync(path.join(WWW, f), 'utf8').slice(0, 20000)) || [, ''])[1];
+  ok('2. every built page has the policy, strict (rudolfd\'s, with its own hashes; no \'unsafe-inline\' or \'unsafe-eval\') (' + pages.length + ' pages)', def('CSP_SCRIPT') && pages.every(f => { const m = metaOf(f);
+    return m.startsWith(def('CSP_SCRIPT') + ' ' + hashes(f) + ';') && !/'unsafe-inline'|'unsafe-eval'/.test(m) && /object-src 'none'/.test(m) && /base-uri 'self'/.test(m) }), pages.map(metaOf).map(m => m.slice(0, 80)));
   ok('3. Fengari ships with its licence (MIT)', fs.existsSync(path.join(WWW, 'lib/fengari-web.js')) && /MIT|Permission is hereby granted/.test(fs.readFileSync(path.join(WWW, 'lib/fengari-LICENSE.txt'), 'utf8')));
   const b = await chromium.launch({executablePath: process.argv[2] || undefined}); const ctx = await b.newContext({viewport: {width: 1366, height: 768}});
   const outside = [], viol = [];

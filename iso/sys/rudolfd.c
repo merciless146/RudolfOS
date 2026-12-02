@@ -196,13 +196,19 @@ static char *run_out(const char *cmd)
 #include "rudolf-secrets.h"   /* 1.6.1 (plan-1.6.1 Part 26): the secret detector of Blitzen's guards (rudolfd-guard.inc) */
 #include "rudolfd-root.inc"   /* 1.6.1 (plan Part 11): what needs root, through the root helpers */
 #include "rudolfd-boottime.inc"  /* 1.6.1: the time before the kernel (firmware, boot loader) (plan-1.6.1 Part 12) */
-/* 1.6.3 (docs/plan-1.6.3.md Part 20, item 3d): the desktop page's strict policy: scripts only from this address (and blob:
-   workers, and WebAssembly for Luau), never inline or from eval; no plug-ins, no <base> elsewhere, never framed, forms only
-   here, pictures, media and fonts only from here, data: and blob:. Reported only (Content-Security-Policy-Report-Only)
-   until every page test runs clean with it (Part 20, items 3b and 3c) */
+/* 1.6.3 (docs/plan-1.6.3.md Part 20, item 3d): the desktop page's strict policy, ENFORCED (Content-Security-Policy; its reports
+   still go to csp/report): scripts only from this address (and blob: workers, and WebAssembly for Luau) and the page's own
+   inline scripts listed by hash (csp_hashes, below), never another inline script, an on...= handler or eval; no plug-ins, no
+   <base> elsewhere, never framed, forms only here. Pictures and media also from the internet (https: and http:), each for
+   a feature of the desktop's own: Oracle's own pages show pictures and play media from the web (Wikipedia's pictures, the
+   map's tiles, the search results', Flathub's app icons, a picture, song or film opened by its address, mediaDoc), and a
+   document's internet pictures load once the person chose "Show them" (Part 20 item 2: the choice, not the policy, keeps
+   them from loading before that; a picture or a film runs no code). Fonts only from here, data: and blob: (no feature
+   needs another). desktop/csphash.py reads these two lines for the page's own copy (<meta http-equiv>), so both say the
+   same; the page tests enforce the same (iso/qt/csp, CSP_ENFORCE=1) */
 #define CSP_SCRIPT "script-src 'self' 'wasm-unsafe-eval' blob:"
 #define CSP_REST "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; " \
-	"form-action 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:"
+	"form-action 'self'; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data: blob:; worker-src 'self' blob:"
 #define CSP_STRICT CSP_SCRIPT "; " CSP_REST
 /* 1.6.3 (Part 20, item 3b): the page's own inline scripts, by hash: build19.py lists them in the page itself
    (<meta name="rudolf-script-hashes" content="'sha256-…' …">, desktop/csphash.py); the page served is read for them, each checked
@@ -346,10 +352,17 @@ static void send_all(int fd, const void *b, size_t n)
 
 static void reply(int fd, int code, const char *ctype, const void *body, size_t n, const char *extra)
 {
-	char h[512];
+	/* 1.6.3 (docs/plan-1.6.3.md Part 20): the header sized for what it carries. It was a fixed 512 bytes, and the length
+	   snprintf would have written (not what it did) was sent: the page's reply, whose extra headers grew past it with its
+	   Content-Security-Policy (item 3a, 3b's hashes), went out cut, without its blank line, followed by whatever lay after the
+	   buffer on the stack. Now the buffer is as long as the header, and only what was written is sent. */
 	const char *msg = code == 200 ? "OK" : code == 206 ? "Partial Content" : code == 400 ? "Bad Request" : code == 403 ? "Forbidden" : code == 404 ? "Not Found" : code == 413 ? "Too Large" : "Error";
-	int l = snprintf(h, sizeof h, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n%s\r\n", code, msg, ctype, n, extra ? extra : "");
+	size_t hn = 512 + strlen(ctype ? ctype : "") + (extra ? strlen(extra) : 0); char hs[1024], *h = hn <= sizeof hs ? hs : malloc(hn);
+	if (!h) return;
+	int l = snprintf(h, hn, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n%s\r\n", code, msg, ctype, n, extra ? extra : "");
+	if (l < 0 || (size_t)l >= hn) { if (h != hs) free(h); return; }   /* (never: hn has room for all of it) */
 	send_all(fd, h, l);
+	if (h != hs) free(h);
 	if (n) send_all(fd, body, n);
 }
 static void reply_json(int fd, str *s) { reply(fd, 200, "application/json", s->b, s->n, NULL); free(s->b); }
@@ -476,6 +489,7 @@ static void serve_fd_as(struct req *r, int f, const char *path, int dl)
 		l = snprintf(h, sizeof h, "HTTP/1.1 206 Partial Content\r\nContent-Type: %s\r\nContent-Length: %lld\r\nAccept-Ranges: bytes\r\nContent-Range: bytes %lld-%lld/%lld\r\n%sConnection: close\r\n\r\n",
 			mt, (long long)(end - start + 1), (long long)start, (long long)end, (long long)st.st_size, cors);
 	}
+	if (l < 0 || (size_t)l >= sizeof h) { close(f); reply_err(r->fd, 500, "header too long"); return; }   /* (1.6.3: only what was written is sent) */
 	send_all(r->fd, h, l);
 	if (!strcmp(r->method, "HEAD")) { close(f); return; }
 	lseek(f, start, SEEK_SET);
@@ -565,17 +579,14 @@ static void serve_index(struct req *r, const char *root)
 	   so a list would stop only plain http; the protection is that nothing a file holds runs here: safeHtml and the
 	   sandboxed frames.)
 	   1.6.2 (docs/plan-1.6.2.md Part 14): and no script from another site: this page holds the token, and the frames it draws itself
-	   (srcdoc: Oracle's own pages) have its policy too. Scripts come only from this address (www/lib, www/a, the
-	   Library's /pkg/), the page's own code and blob: workers; Ruffle plays in its own sandboxed frame (www/lib/ruffle-frame.html),
+	   (srcdoc: Oracle's own pages) have its policy too. Ruffle plays in its own sandboxed frame (www/lib/ruffle-frame.html),
 	   and (1.6.3, Part 20, item 3c) Blitzen's sandbox and .RAPP apps in theirs (www/lib/blzbox-run.html, blzbox-page.html, rapp-frame.html).
-	   'unsafe-inline' and 'unsafe-eval' stay for now: the page's inline handlers, Oracle's own pages' scripts and Blitzen's sandbox
-	   use them; the page's own copy says the same (base_v24.html), so the page has it on every engine and on the web too. */
-	/* 1.6.3 (docs/plan-1.6.3.md Part 20, item 3a): the strict policy (item 3d) reported first, not enforced: what it would
-	   stop is sent to csp/report (below), counted and logged, while the policy above still decides */
+	   1.6.3 (docs/plan-1.6.3.md Part 20, item 3d): the strict policy (CSP_SCRIPT, the page's own hashes, CSP_REST) enforced, no
+	   more unsafe-inline or unsafe-eval (reported first, item 3a; the page made to need neither, items 3b and 3c). What it
+	   still stops is reported to csp/report (rudolfd-csp.inc). The page's own copy (base_v24.html's meta, made by csphash.py)
+	   says the same, so the page has it on every engine and on the web too. */
 	{ char hs[8192], hd[9216]; csp_hashes(html, n, hs, sizeof hs);
-	  snprintf(hd, sizeof hd, "Content-Security-Policy: object-src 'none'; base-uri 'self'; "
-		"script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:\r\n"
-		"Content-Security-Policy-Report-Only: " CSP_SCRIPT "%s; " CSP_REST "; report-uri /api/csp/report; report-to rudolf-csp\r\n"
+	  snprintf(hd, sizeof hd, "Content-Security-Policy: " CSP_SCRIPT "%s; " CSP_REST "; report-uri /api/csp/report; report-to rudolf-csp\r\n"
 		"Reporting-Endpoints: rudolf-csp=\"/api/csp/report\"\r\n", hs);
 	  reply(r->fd, 200, "text/html; charset=utf-8", out, n + il, hd); }
 	free(out); free(html); free(inj);

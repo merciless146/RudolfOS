@@ -320,7 +320,7 @@ async function stdCase(c) {
     /* (the VPN cases: the page's network poll run once more, as its 10 s timer does, before the pop-up is opened. Its first poll, at
        the page's start, runs before vpn62.js joins the VPNs to it, so until the second the page knows no VPN and places its pop-up
        without their rows, adding them after; Native, like the page from 10 s after its start, knows them before it places the pop-up) */
-    if (c.fly == 'net' && c.rd && c.rd.vpn) { await p.evaluate(() => net31Poll()); await p.waitForFunction('typeof VPN62 == "object" && !!VPN62.s && !!VPN62.s.vpns', null, {timeout: 10000}) }
+    if (c.fly == 'net' && c.rd && c.rd.vpn) { await p.evaluate(() => net31Poll()); await p.waitForFunction(() => typeof VPN62 == 'object' && !!VPN62.s && !!VPN62.s.vpns, null, {timeout: 10000}) }
     if (c.fly) { await p.click({clock: '#tray', vol: '#vol', net: '#net', qs: '#qsb', notes: '#ncb'}[c.fly]); await p.clock.runFor(400); await wait(300);
       if (c.next) { await p.click('#calp .cn'); await p.clock.runFor(300); await wait(200) } await p.mouse.move(300, 300) }
   }
