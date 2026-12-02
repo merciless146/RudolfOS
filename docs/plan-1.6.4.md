@@ -136,6 +136,21 @@ what a person notices next; each item its own PR, as `docs/plan-1.6.3.md` writes
 - **1. Choose where it goes, and merge when asked.** `Extract here`, `Extract to…` (a folder picker over the account's
   files and the drives) and "Extract into this folder" with the question when a name is already there (Replace, Keep
   both, Cancel for all); `dlzip.sh` takes the destination as a line of its request file.
+
+  **Done, step 1 (2026-12-02), Freebuff's:** the disk ZIP's window has *Extract to…* beside *Extract here*. The folder is
+  chosen in the account's own files (for a ZIP of its Downloads) or on a drive (the drives from `disks`, their folders through
+  `fs/list`, as File Explorer reads them); when a name is already there the window asks once — *Replace*, *Keep both* or
+  *Cancel*, which extracts nothing. `dl/unzip` takes `dest=` and `same=replace|keep`, and rudolfd allows a destination only
+  where a ZIP may be read from (the desktop user's own places, a drive, /tmp; no hidden part of a path, never a link).
+  `dlzip.sh extract`'s request has the destination on line 4 and the answer on line 5: the script moves each of the ZIP's own
+  top-level names into it, one rename each, so a second extraction into the same folder updates it instead of making
+  "Game (2)", and says what it put there with `top NAME` — the page's antivirus may read, quarantine or delete only inside
+  one of those names, never another file of a folder the person chose. A folder of the account's own files takes the ZIP's
+  folder there, updated in place. Tests: `iso/qt/shell2/dlzip61_t.js` 40/40 (cases 31–38: the picker, the drive, the
+  question's three answers, and a second extraction into one folder), and the new `into` cases of `dlzip161_t.sh` (the
+  names, the keep and replace answers, a folder that is not there) on Info-ZIP's unzip and on BusyBox's.
+  **Next:** File Explorer's own *Extract here* still makes a new folder in the account's own files (the in-memory path), and
+  item 2's summary should name these extractions' changed names too.
 - **2. Say what was changed.** A summary line after extraction ("12 names were changed"), names kept as they are
   otherwise (no upper-casing, no 60-character cut), cut only what the filesystem refuses.
 - **3. One file, and the ones you ticked, from a big archive.** `dl/zip` gains entry contents (one entry, a range of
