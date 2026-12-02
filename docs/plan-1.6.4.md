@@ -299,7 +299,7 @@ never another system's, never Windows' recovery partition, and it never moves a 
   on the drive (space freed later in Windows lands before Rudolf OS's partition) is shown with why it cannot be used:
   moving a partition's start is not done.
 
-  **Done, step 2 (2026-12-01), its requests (the page is next):**
+  **Done, step 2 (2026-12-01), its requests:**
   - **The table:** `rudolf-gptadd --grow N:LAST --guid GUID` moves only the end of the entry named RUDOLFDATA whose
     unique GUID is the one recorded at install. It grows only into free space right after the partition. It is used
     alone, and opens the drive without O_EXCL, because RUDOLFDATA is mounted.
@@ -319,9 +319,14 @@ never another system's, never Windows' recovery partition, and it never moves a 
     words without its lines for the page, a whole number of GB from 1 to all the free space right after it (all of it by
     default, sent as `size=max`), the note about space freed in Windows later, and then the job's messages: the new size at
     its end, and for exit 8 or 9 that the next start finishes it, never "failed". Native's page has the same row and opens
-    the page's own window (`storgo grow`). Tests: `iso/qt/shell2/grow64_t.js` (11/11), `beside63_t.js` 10/10 and
-    `storgo163_t.js` 11/11 on the same tree.
-  - **Next:** item 2, shrinking (Recovery's), and the encryption's `crypt-resize`, with Part 8.
+    the page's own window (`storgo grow`); that window's job is followed too, so the row behind it shows the partition's new
+    size when the grow ends, and Native's own prompt in front of the buttons is gone, so the administrator is asked once, at
+    the window's own question, as in Chromium — the same removal for Install beside… and Remove Rudolf OS from this drive…,
+    which #862's review left (#861, #863). Tests: `iso/qt/shell2/grow64_t.js` (12/12, the row read again after a grow being
+    case 11), `beside63_t.js` 10/10 and `storgo163_t.js` 11/11 on the same tree.
+  - **Next:** the encryption's `crypt-resize`, with Part 8: 1.6.3 Part 12's install-beside PRs are merged (2026-12-02), so
+    nothing waits on it now. Item 2, shrinking (Recovery's), follows once growing and encryption have had a release, as its
+    own item says.
 - **2. Shrink, later, from Recovery or the USB stick only.** ext4 cannot shrink while it is in use, so *Make Rudolf OS
   smaller* is offered in Recovery's tools, never in the running system. A backup warning comes first. Then:
   1. the file system is checked (`e2fsck -f`) and shrunk to the size asked: at least 16 GB, and at least what the files
@@ -363,8 +368,8 @@ never another system's, never Windows' recovery partition, and it never moves a 
   cryptsetup gets the key through a pipe, with PATH, DM_DISABLE_UDEV and LC_ALL as its only environment. Tests:
   `iso/qt/host/crypthelper164_t.sh` (strace: the key in no execve), and `bringfiles62_t.sh` unchanged on the new helper.
   **Next:** the writing modes, each for RUDOLFDATA alone by the GPT partition GUID recorded at install. `crypt-resize` comes
-  with growing (item 1), after 1.6.3 Part 12's install-beside PRs are merged. That step also adds the GUID's
-  record to both installs (beside, and Install here). `crypt-make`, `crypt-passphrase` and `crypt-test-recovery` come with Part 8. The page gets one place, **Settings › Security ›
+  with growing (item 1) and is unblocked now: 1.6.3 Part 12's install-beside PRs are merged (2026-12-02). That step also adds
+  the GUID's record to both installs (beside, and Install here). `crypt-make`, `crypt-passphrase` and `crypt-test-recovery` come with Part 8. The page gets one place, **Settings › Security ›
   Encryption**, saying what is encrypted and with what: each account's folder (always, its own key); Rudolf OS's partition
   (on or off, *Change the passphrase*, *Check the recovery key*); 1.5.0's encrypted folder. The passphrase prompt at start
   and Bring your files' BitLocker dialog share one way of asking (a password or a recovery key, the same wording for
