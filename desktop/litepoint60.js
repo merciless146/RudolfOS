@@ -25,6 +25,11 @@ const LP_MS={c2c:240,s2s:240,max:200,min:240,res:200,cls:240,smo:200,smc:160,pop
 /* each transition's steps, as shares of its time */
 const LP_W={c2c:[.07,.29,.29,.35],s2s:[.06,.2,.22,.2,.32],max:[.07,.3,.3,.33],min:[.3,.22,.18,.3],res:[.3,.36,.34],cls:[.32,.3,.38],
  smo:[.15,.22,.24,.14,.25],smc:[.3,.22,.18,.3],pop:[.26,.28,.16,.3],ctx:[.07,.29,.29,.35],tbb:[.3,.3,.4]};
+/* (1.6.3 Part 18) the suites' table; later steps append entries, and the index order is the C enum's */
+const TR_LP=0;
+const TR_SUITES=['lp'];
+const TR_SCENE=[lpSceneRaw];
+function trScene(suite,kind,t,G){return TR_SCENE[suite](kind,t,G)}
 const lpE=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;   /* in-out cubic */
 const lpL=(a,b,t)=>a+(b-a)*t,lpC=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),lpP=(A,B,t)=>[lpL(A[0],B[0],t),lpL(A[1],B[1],t)];
 const lpR=(A,B,t)=>({x:lpL(A.x,B.x,t),y:lpL(A.y,B.y,t),w:lpL(A.w,B.w,t),h:lpL(A.h,B.h,t)});
@@ -43,7 +48,7 @@ function lpNR(R,dir,a0,a1,b0,b1){const[x0,y0]=lpNP(R,dir,a0,b0),[x1,y1]=lpNP(R,d
    b the button's middle it comes from or goes to, dir the taskbar's side, corner a right-click menu's corner at the pointer (0
    top-left, 1 top-right, 2 bottom-right, 3 bottom-left). L: lines [x1,y1,x2,y2,alpha]; P: points [x,y,size,red]; geo: the window's geometry, 'from'
    (as it was) or 'to' (as it is after); clip: the part of it shown (null: all of it); lit: the taskbar button lit (0..1) */
-function lpScene(kind,t,G){
+function lpSceneRaw(kind,t,G){
  const o={L:[],P:[],geo:'to',clip:null,lit:0},line=(A,B,a=1)=>{if(a>0)o.L.push([A[0],A[1],B[0],B[1],Math.min(1,a)])},light=(A,k=1,r=0)=>o.P.push([A[0],A[1],k,lpC(r)]);
  const rect=(R,a=1)=>{const A=[R.x,R.y],B=[R.x+R.w,R.y],C=[R.x+R.w,R.y+R.h],D=[R.x,R.y+R.h];line(A,B,a);line(B,C,a);line(C,D,a);line(D,A,a)};
  const Z=R=>({x:R.x,y:R.y,w:0,h:0});
@@ -106,6 +111,7 @@ function lpScene(kind,t,G){
   if(p3<.7){line(A,B);light(A);light(B)}else{const k=1-lpC((q(2)-.75)/.25);light(C,lpL(.3,1.9,k),Math.min(1,(p3-.7)/.1))}
   return o}
  return o}
+function lpScene(kind,t,G){return trScene(TR_LP,kind,t,G)}   /* the dump harness and litepoint60_t.js */
 /* ---------- the colours: white, or the accent colour (lifted to glow on a dark desktop) ---------- */
 function lpCols(){if(!S.lpac||typeof acVariant!='function')return{glow:[205,228,255],core:'#f2f7ff'};
  const hex=acVariant(S.accent||'#2563eb',S.lpacm||'normal'),[h,s,l]=icRgb2hsl(...icHex2rgb(hex)),g=icHex2rgb(icHsl2hex(h,s,Math.max(l,58)));
@@ -132,8 +138,8 @@ function lpClip(el,R){if(!R){el.style.clipPath='';return}const x=el.offsetLeft,y
  el.style.clipPath=R.w<=.5||R.h<=.5?'inset(50% 50% 50% 50%)':`inset(${t}px ${r}px ${b}px ${l}px)`}
 function lpFrame(now){LPT.raf=0;const c=lpCanvas(),col=lpCols(),br=lpBr();c.clearRect(0,0,LPT.cv.width,LPT.cv.height);
  const mc=[...LPT.runs].some(R=>R.page)?lpPageCanvas():null;if(mc)mc.clearRect(0,0,LPT.pv.width,LPT.pv.height);
- for(const R of[...LPT.runs]){if(R.page){let t=lpC((now-R.t0)/LP_MS[R.kind]);const sc=lpScene(R.kind,t,R.G);if(t>=1){lpEnd(R);continue}
-   if(R.el)lpClipBox(R.el,R.G.f,sc.clip);lpPaint(mc,sc,col,br);continue}let t=lpC((now-R.t0)/LP_MS[R.kind]);if(R.back)t=1-t;const sc=lpScene(R.kind,t,R.G),end=R.back?t<=0:t>=1;
+ for(const R of[...LPT.runs]){if(R.page){let t=lpC((now-R.t0)/LP_MS[R.kind]);const sc=trScene(TR_LP,R.kind,t,R.G);if(t>=1){lpEnd(R);continue}
+   if(R.el)lpClipBox(R.el,R.G.f,sc.clip);lpPaint(mc,sc,col,br);continue}let t=lpC((now-R.t0)/LP_MS[R.kind]);if(R.back)t=1-t;const sc=trScene(TR_LP,R.kind,t,R.G),end=R.back?t<=0:t>=1;
   if(R.css&&sc.geo!=R.geo){R.geo=sc.geo;R.el.style.cssText=R.css[sc.geo]+';clip-path:inset(50% 50% 50% 50%)'}
   if(end){lpEnd(R);continue}
   if(R.el)lpClip(R.el,sc.clip);lpPaint(c,sc,col,br);
@@ -147,7 +153,7 @@ function lpStop(el){if(el)for(const R of[...LPT.runs])if(R.el===el)lpEnd(R)}
 function lpRun(kind,el,G,o={}){lpStop(el);if(lpOff()){o.done&&o.done();return null}
  const R=Object.assign({kind,el,G,t0:performance.now(),geo:'to'},o);if(R.css){R.geo='from';el.style.cssText=R.css.from}
  if(R.still){R.pe=el.style.pointerEvents;el.style.pointerEvents='none'}
- const sc=lpScene(kind,R.back?1:0,G);if(el)lpClip(el,sc.clip);LPT.runs.add(R);if(!LPT.raf)LPT.raf=requestAnimationFrame(lpFrame);return R}
+ const sc=trScene(TR_LP,kind,R.back?1:0,G);if(el)lpClip(el,sc.clip);LPT.runs.add(R);if(!LPT.raf)LPT.raf=requestAnimationFrame(lpFrame);return R}
 /* where things are, in #desk's pixels */
 const lpBox=el=>({x:el.offsetLeft,y:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight});
 function lpButton(W,f){const D=$('#desk'),b=W.tb&&W.tb.offsetParent?W.tb:document.querySelector('#bar #pins .pin[data-k="'+W.app+'"]');
@@ -212,7 +218,7 @@ function lpClipBox(el,B,R){if(!R){el.style.clipPath='';return}if(R.w<=.5||R.h<=.
 const lpDir=()=>{const b=document.body.classList;return b.contains('top')?1:b.contains('left')?2:b.contains('right')?3:0};
 function lpPageRun(kind,el,G,o={}){if(lpOff())return null;const R=Object.assign({kind,el,G,t0:performance.now(),page:1},o);
  for(const x of[...LPT.runs])if(x.page&&(el?x.el===el:x.kind==kind))lpEnd(x);
- if(el){const sc=lpScene(kind,0,G);lpClipBox(el,G.f,sc.clip)}LPT.runs.add(R);if(!LPT.raf)LPT.raf=requestAnimationFrame(lpFrame);return R}
+ if(el){const sc=trScene(TR_LP,kind,0,G);lpClipBox(el,G.f,sc.clip)}LPT.runs.add(R);if(!LPT.raf)LPT.raf=requestAnimationFrame(lpFrame);return R}
 const lpMid=el=>{const b=lpPageBox(el);return[b.x+b.w/2,b.y+b.h/2]};
 /* where the pointer last went down (a pop-up comes from above the button clicked; a right-click menu from its corner there) */
 const LPPTR={x:-1,y:-1,t:0,bar:0};
