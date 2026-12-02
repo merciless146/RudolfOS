@@ -25,8 +25,9 @@ async function debApps(){if(!RD)return[];if(!DEB.st)await debStatus();if(!DEB.st
  LX.icons.get(k).then(u=>{if(u&&el.isConnected){el.textContent='';const i=new Image();i.className='lxapp';i.src=u;i.alt='';el.appendChild(i)}})}}
 /* ---------- one terminal session ---------- */
 function debB64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+let debBusyN=0;   /* (each Linux tab reports under its own name: the window's fill runs while any tab's command does) */
 class DebSession{
- constructor(host,opts){this.host=host;this.alive=true;this.off=0;this.q=[];this.sending=false;this.ctrl=false;this.onexit=opts.onexit;this.ontitle=opts.ontitle;
+ constructor(host,opts){this.host=host;this.alive=true;this.off=0;this.q=[];this.sending=false;this.ctrl=false;this.onexit=opts.onexit;this.ontitle=opts.ontitle;this.onbusy=opts.onbusy;
   this.t=new Terminal({fontSize:ld('bd95termfs',15),fontFamily:"'DejaVu Sans Mono','Liberation Mono',monospace",cursorBlink:true,scrollback:5000,allowProposedApi:true,
    theme:{background:'#0b1020',foreground:'#e2e8f0',cursor:'#93c5fd',selectionBackground:'#334155'}});
   this.fit=new FitAddon();this.t.loadAddon(this.fit);this.t.open(host);
@@ -39,14 +40,18 @@ class DebSession{
  async start(){try{const j=await lxApi('term/open');this.id=j.id}catch(e){this.t.write('\r\n\x1b[31m'+e.message+'\x1b[0m\r\n');this.alive=false;return}
   this.resize();this.loop()}
  async loop(){while(this.alive){let j;try{j=await lxApi(`term/read?id=${this.id}&off=${this.off}`)}catch(e){await new Promise(r=>setTimeout(r,1500));if(!this.host.isConnected)break;continue}
-   if(j.gone||j.exit!=null){this.alive=false;this.t.write('\r\n\x1b[2m[The shell has ended. Close this tab or open a new one.]\x1b[0m\r\n');this.onexit&&this.onexit();break}
-   if(j.data)this.t.write(debB64(j.data));this.off=j.off}}
+   if(!this.alive)break;   /* (closed while the read waited: its answer is not this tab's any more) */
+   if(j.gone||j.exit!=null){this.setBusy(false);this.alive=false;this.t.write('\r\n\x1b[2m[The shell has ended. Close this tab or open a new one.]\x1b[0m\r\n');this.onexit&&this.onexit();break}
+   if(j.data)this.t.write(debB64(j.data));this.off=j.off;if(typeof j.busy=='boolean')this.setBusy(j.busy)}}
+ /* (1.6.4, the owner on the Dell: npm installing in a minimized Terminal showed nothing on its taskbar button) a command running in
+    the shell, as rudolf-debian sees it (the terminal's foreground process group is not the shell's): the window's creeping fill */
+ setBusy(b){b=!!b;if(b===!!this.busy)return;this.busy=b;try{this.onbusy&&this.onbusy(b)}catch(e){}}
  send(d){if(!this.id||!this.alive)return;this.q.push(d);this.flush()}
  paste(t){if(t)this.send(t.replace(/\r?\n/g,'\r'))}
  async flush(){if(this.sending)return;this.sending=true;try{while(this.q.length){const d=this.q.join('');this.q=[];await lxApi('term/write?id='+this.id,new TextEncoder().encode(d))}}catch(e){}this.sending=false}
  resize(){try{this.fit.fit()}catch(e){return}if(this.id&&this.alive)lxApi(`term/resize?id=${this.id}&rows=${this.t.rows}&cols=${this.t.cols}`).catch(()=>{})}
  font(n){this.t.options.fontSize=n;this.resize()}
- close(){if(this.id&&this.alive)lxApi('term/close?id='+this.id).catch(()=>{});this.alive=false;try{this.t.dispose()}catch(e){}}
+ close(){this.setBusy(false);if(this.id&&this.alive)lxApi('term/close?id='+this.id).catch(()=>{});this.alive=false;try{this.t.dispose()}catch(e){}}
 }
 /* ---------- the Terminal app ----------
    1.5.6: one Terminal (with the Command Prompt's icon) for the Command Prompt (drive C:, everywhere, also in a web
@@ -105,7 +110,7 @@ function termUI(W){
  const add=(kind,startCmd)=>{const box=document.createElement('div');box.className='dtbox';area.appendChild(box);const btn=document.createElement('button');btn.className='dttab';btn.setAttribute('role','tab');
   btn.innerHTML=`<span>${kind=='linux'?'Debian':'C:'}</span><b title='Close tab'>✕</b>`;tabsEl.appendChild(btn);
   const t={box,btn,title:'',kind};
-  if(kind=='linux'){linuxTabs++;if(linuxTabs==1)DEB.open++;t.s=new DebSession(box,{onexit:()=>{btn.classList.add('ended')},ontitle:x=>{t.title=x;btn.firstChild.textContent=x.replace(/^rudolf@rudolf: ?/,'')||'Debian';if(cur==t)W.setTitle(x)},onctrl:v=>ctrlBtn.classList.toggle('on',v)})}
+  if(kind=='linux'){linuxTabs++;if(linuxTabs==1)DEB.open++;t.s=new DebSession(box,{onexit:()=>{btn.classList.add('ended')},ontitle:x=>{t.title=x;btn.firstChild.textContent=x.replace(/^rudolf@rudolf: ?/,'')||'Debian';if(cur==t)W.setTitle(x)},onctrl:v=>ctrlBtn.classList.toggle('on',v),onbusy:b=>{if(typeof winProgress=='function')winProgress(W,b?'busy':null,t.bsrc||(t.bsrc='term'+(++debBusyN)))}})}
   else{t.s=new CmdSession(box,startCmd,()=>closeTab(t));t.P=t.s.P;t.title='Command Prompt'}
   btn.onclick=e=>{if(e.target.tagName=='B'){closeTab(t);return}show(t)};tabs.push(t);show(t);return t};
  ui.add=add;

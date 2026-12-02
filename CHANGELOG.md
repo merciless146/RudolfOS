@@ -8,6 +8,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **a minimized Terminal showed nothing while a Linux command ran** (npm installing, on the Dell). Its taskbar button
+  now shows the loading fill while a command runs in any of its Linux tabs, and stops when the shell is back at its prompt.
+  A command sent to the background (&) does not count.
 - Changed: **one encryption helper.** Opening another system's encrypted volume (Bring your files' BitLocker) goes through
   one root helper, the start of 1.6.4's encryption work: the key reaches it only on standard input and is never held by a
   script, Rudolf OS's own partitions and anything mounted or in use are refused, and every other volume opens read-only. What
