@@ -1,0 +1,4 @@
+var P=JSON.parse(document.getElementById('ruf-page').textContent),SRC=P.src,CFG=P.cfg,O=P.o;
+function say(t,dl){var m=document.getElementById('m');m.textContent=t;m.style.display='block';if(dl){var b=document.createElement('button');b.textContent='Download it';b.onclick=function(){parent.postMessage({act:'dlreq',v:O.url},'*')};m.appendChild(b)}}
+function play(opt){rufMount(document.getElementById('p'),Object.assign({src:SRC,cfg:CFG},opt),function(m){say(m||(O.url?'This site does not let other pages load its Flash file.':'This Flash file could not be played.'),!!O.url)})}
+if(O.url)play({url:O.url});else{addEventListener('message',function(e){var d=e.data;if(!d||!d.oextswf)return;if(d.err)return say(d.err);play({data:d.oextswf,swfFileName:O.name})});parent.postMessage({act:'oextswf',v:O.path},'*')}

@@ -3408,6 +3408,47 @@ in `iso/systools/htmlsinks.json`.
     remote pictures still load) waits for #881, which changes the same lines. Oracle's reader already strips a page's
     styles. A received mail is never shown here (Mail only sends).
   - **Tests:** `sanitize59_t.js` 7 to 13.
+- **Status (2026-12-02), item 3c's rest** (branch `p20-3c-runner`, built on item 3b's):
+  - Blitzen's sandbox, its pages' preview and `.RAPP` apps run in files served with their own policy, always sandboxed:
+    `www/lib/blzbox-run.html` (a run: its worker started from what the desktop sends; `default-src 'none'`, eval in the worker
+    only), `www/lib/blzbox-page.html` (a preview: the page Blitzen wrote in a srcdoc frame inside it, both policies; pictures
+    and media only from `data:` and `blob:`, which the old outer frame's `default-src 'none'` had blocked) and
+    `www/lib/rapp-frame.html` (the app's HTML becomes the frame's document with the `window.rudolf` bridge; the policy the apps
+    had in the desktop's page). rudolfd serves the three with `Content-Security-Policy: sandbox …`, so they have no origin
+    also when opened some other way. Nothing of theirs is in the desktop page's policy any more.
+  - The native apps' page (`oapage61.py`): a late module's `let`/`const`/`class` names are read through closures the module
+    leaves (`__OAG`), not `(0,eval)`; each late module, run as a script element, is listed by hash in that page's meta.
+  - Measured (`qt/shell2/csp163c_t.js`, 18/18, Chromium, the strict policy enforced): Blitzen's JavaScript and Lua, a
+    preview, a `.RAPP` app with its inline handler and the bridge, and a late name of the apps' page run, reach nothing and
+    report nothing; against item 3b's page the same test gives 6/18. `blzbox161_t.sh` Standard 55/55.
+  - **Left:** the `.RAPP` frame's policy keeps the apps' network as it was (no `connect-src`): whether apps may reach the
+    network at all is the owner's call (there is no network permission). Saved web pages' own scripts (the same kind of
+    frame, the owner's call). Item 3d: the page tests' own injected scripts and string predicates, then enforcing.
+- **Status (2026-12-02), item 3b** (branch `p20-3b-inline`, built on item 3a's):
+  - rudolfd injects no script: its values come as `<script type="application/json" id="rudolfd-boot">`, read by the page's first
+    script, which also starts the error reporter and the storage copy (LSJS, from rudolfd.c).
+  - `build19.py` lists every inline script of the page (and of the native apps' page) by SHA-256 in
+    `<meta name="rudolf-script-hashes">` (`desktop/csphash.py`); rudolfd adds them to the policy's `script-src`.
+  - The frames the page draws itself have the page's policy: their scripts are fixed texts in `desktop/frames63/` (`FRAMEJS`,
+    hashed too, put in with `frameJs`), what they need comes as data (`frameData`), and links and buttons carry `data-u`,
+    `data-act` and `data-arg` (`frames63/oracle-go.js` follows them). Done: Oracle's wrapper and all its own pages (start,
+    bookmarks, history, search, safety, downloads, files, media, web search, Wikipedia, the map, find in page, hover, tel:),
+    the reader, Memory's reload, the blocked-site page, the extensions page and Ruffle's pages. The first Oracle (dead code,
+    replaced by its v2) is gone. The reader resolves its article's addresses itself (no `<base>`).
+  - Host and QEMU tests read the token as `"token":"…"` too (both forms).
+  - Measured: under an enforced policy of hashes only, the page and Oracle's pages report nothing (`qt/shell2/csp163b_t.js`);
+    over the Oracle tests with the policy reported, only the tests' own injected scripts and the reader test's deliberate attack.
+  - **Left:** Blitzen's sandbox (`blzbox61.js`) and the `.RAPP` apps and previews (`apps25a.js`) run code that is not the page's:
+    they need a frame served with its own policy (item 3c); the native apps' page reads its lazy names with `(0,eval)`
+    (`oapage61.py`, item 3c); the page tests' own injected scripts and string predicates (item 3d). Saved web pages' own scripts
+    no longer run in Oracle (they would need the same frame of their own).
+- **Status (2026-12-02), item 3a** (branch `p20-2-csp-report`): rudolfd's page reply carries `CSP_STRICT` (item 3d's policy)
+  as `Content-Security-Policy-Report-Only`, its reports to `POST /api/csp/report` (`iso/sys/rudolfd-csp.inc`): the one
+  request taken without the token (a browser's report cannot carry it), from the desktop only (the peer check); counted and
+  logged as plain fields (the directive, an address's origin only, the file's name and line, 40 characters of the sample),
+  60 a minute and 2000 a start at most; `GET csp/report` gives numbers only. The page tests run with the same policy reported
+  through `iso/qt/csp/` (cspwatch.js for Chromium's tests, py/sitecustomize.py for the WebKit ones, cspcollect.js,
+  cspsum.py, cspall.sh) and `csp-check.yml`; the list is in the PR. Tests: `qt/host/cspreport163_t.sh`.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,

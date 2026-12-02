@@ -71,7 +71,7 @@ def run(g, c, t=60, show=True):
     o = g.sh('sh /tmp/c161.sh 2>&1', t)
     if show: out('$', c[:160].replace('\n', ' ; ')); out(o.rstrip()[-2500:])
     return o
-TOK = "$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token:\"[0-9a-f]*' | cut -d'\"' -f2)"
+TOK = "$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token\"*:\"[0-9a-f]*' | grep -o '[0-9a-f]*$\')"
 # (every answer with its body and its status, " HTTP409": busybox wget prints neither the body nor the code of a
 # refusal, and the release has no curl, so without curl the request goes through busybox nc as HTTP/1.0; a refusal
 # also gets its status line, as wget printed it)

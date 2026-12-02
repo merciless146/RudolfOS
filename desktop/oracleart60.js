@@ -19,7 +19,7 @@ EMO2IC[ORACLE_EMO]='oracle';
 function oracleDark(){return (typeof WEB_DARK!='undefined'&&WEB_DARK)||document.documentElement.classList.contains('dark')}
 const ORACLE_HOME_MARK="<html data-oracle-home='";
 /* the start page; lk(u,t) is Oracle's link, esc its escaping. The mode is set by webDarkHtml when the page is shown. */
-function oracleHome(lk,esc){const L=(u,t)=>`<a href='#' data-u='${esc(u)}' onclick='go(this.dataset.u);return false'>${esc(t)}</a>`;
+function oracleHome(lk,esc){const L=(u,t)=>`<a href='#' data-u='${esc(u)}'>${esc(t)}</a>`;   /* (1.6.3 Part 20: frames63/oracle-go.js follows data-u) */
  return {title:'Oracle',html:`<!doctype html>${ORACLE_HOME_MARK}auto'><meta charset='utf-8'><title>Oracle</title><style>
 :root{--bg:#fff;--fg:${ORACLE_NAVY};--mut:#475569;--lk:#1d4ed8;--fbg:#fff;--fbd:#cbd5e1;--btn:${ORACLE_NAVY};--btf:#fff}
 html[data-oracle-home=dark]{--bg:${ORACLE_NAVY};--fg:#fff;--mut:#b6c2d4;--lk:#9cc3ff;--fbg:#1b283b;--fbd:#3b4b63;--btn:#fff;--btf:${ORACLE_NAVY}}
@@ -35,7 +35,7 @@ a{color:var(--lk);text-decoration:none}a:hover{text-decoration:underline}
 <p style='margin-top:20px'><input id='s' placeholder='Search your files, or type a web address'> <button id='b'>Go</button></p>
 <p style='margin-top:22px'>${L('https://en.wikipedia.org/','Wikipedia')} · ${L('https://archive.org/','Internet Archive')} · ${L('https://www.openstreetmap.org/','OpenStreetMap')} · ${L('https://flathub.org/','Flathub')}</p>
 <p style='margin-top:14px'>${L('file:///C:/README.TXT','README')} · ${L('file:///C:/WELCOME.HTM','Welcome page')} · ${L('about:files?p=C:','Browse C:')} · ${L('about:bookmarks','Bookmarks')} · ${L('about:history','History')}</p>
-<script>function go(u){parent.postMessage({go:u},'*')}var i=document.getElementById('s');function f(){go(i.value)}document.getElementById('b').onclick=f;i.onkeydown=function(e){if(e.key=='Enter')f()};i.focus()`+'</'+'script></body></html>'}}
+`+frameJs('oracle-go')+frameJs('oracle-home')+'</body></html>'}}
 /* Oracle's Dark pages: the start page picks its own colours instead of being inverted */
 {const o=webDarkHtml;webDarkHtml=function(h){if(typeof h=='string'&&h.includes(ORACLE_HOME_MARK))return h.replace(ORACLE_HOME_MARK+"auto'",ORACLE_HOME_MARK+(oracleDark()?'dark':'light')+"'");return o.apply(this,arguments)}}
 /* Rudolf's dark theme turned on or off (Settings, or the dynamic theme at dusk and dawn: themeApply): each open start page is

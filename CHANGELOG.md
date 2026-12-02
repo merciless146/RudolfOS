@@ -16,6 +16,14 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - Tests: installing beside Windows booted for real in QEMU with Secure Boot on, built from this tree (beside-qemu-check.yml):
   install from a stick, start from the drive, Windows still starting from its own entry, Make Rudolf OS larger, removal leaving
   the partition table byte for byte as before; Windows' partitions never written.
+- Security: **code the desktop did not write runs in frames of its own** (Part 20, item 3c). Programs Blitzen writes, the
+  preview of a page Blitzen writes, and .RAPP apps each run in a frame with its own protection, with no access to the
+  desktop, rather than borrowing the desktop's. The desktop page itself no longer needs to run code made at run time (eval),
+  the native apps' page included. Blitzen's page previews now show their own pictures (data: pictures were blocked before).
+- Security: **no inline code the desktop did not write** (Part 20, item 3b). The desktop page and the pages Oracle draws itself
+  (its start page, bookmarks, history, search, safety, downloads, the reader, the media and Flash pages) now run only scripts
+  the page lists by fingerprint, and their links and buttons no longer carry code. rudolfd hands the page its values as data,
+  not as a script. A web page saved to C: that carries its own scripts no longer runs them when opened in Oracle.
 - Changed: **WordPro saves its documents as .RDOC** (Part 1, Files: Word compatibility, item 1): the same document as
   before under an honest name, as SpreadsheetPro has .RSHEET and PresentPro .RDECK. A .DOC WordPro saved before still opens,
   and is saved as .RDOC from then on (said once; the .DOC is left as it was). What a file is comes from its contents, not its
@@ -27,6 +35,9 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   only inside the document, and nothing in it is drawn outside its page. Pictures it would fetch from the internet (which can
   tell the sender it was opened) are not loaded until you choose **Show them** in the bar above it; saving keeps them as they
   were.
+- Security: **the desktop's stricter protection is tried out first** (Part 20, item 3a). The desktop page now also carries its
+  strict security policy in "report only" form: nothing is blocked yet, and what it would block is counted and logged, so that
+  it can be cleared before the policy is enforced.
 - Internal: **the window transitions are now a table of suites** (Part 18, step 1): LitePoint is its first and only entry, read
   through `trScene` on the page and `tr_scene` in Native; nothing looks or times differently.
 - New: **Extract to…** in a large ZIP's window (Archive Manager, a ZIP kept on the disk), beside Extract here: the folder is

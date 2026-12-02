@@ -166,7 +166,7 @@ def on_disk(js, secs=300):
         time.sleep(5)
     return False
 def signout(js): return js("(async()=>{try{fsFlush()}catch(e){}try{await homeChain}catch(e){}if(USER)userLogout();await new Promise(r=>setTimeout(r,4000));return 'out'})()", 180)
-TOK = "$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token:\"[0-9a-f]*' | cut -d'\"' -f2)"
+TOK = "$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token\"*:\"[0-9a-f]*' | grep -o '[0-9a-f]*$\')"
 def api(g, p, post=False, body=None, t=90):
     """the API as the page asks it (an HTTP request of its own through busybox nc: the status and the answer's JSON)"""
     f = os.path.join(W, 'body'); open(f, 'w').write(body or ''); g.put(f, '/tmp/s62.body', '600'); os.remove(f)

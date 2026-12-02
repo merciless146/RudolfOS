@@ -69,3 +69,5 @@ function ssAttach(W){if(!W||!W.SEC||W.body.querySelector('.ssbar'))return;
  if(typeof trTree=='function')try{trTree(bar)}catch(e){}}
 /* (settings25.js's settings() calls ssAttach when it opens the window, and ssHarvest each time it shows a page) */
 
+
+__OAG["setsearch59.js"]={"SS_KEYS":()=>SS_KEYS,"SSLIVE":()=>SSLIVE,"ssWords":()=>ssWords};

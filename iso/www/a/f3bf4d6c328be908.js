@@ -156,3 +156,5 @@ function hwCheck(){const o=document.createElement('div');o.className='natdlg hwc
  const show=()=>{BT.innerHTML='';if(i>=HWC_STEPS.length)return steps.done();const [k,n]=HWC_STEPS[i];hwcLog('step '+(i+1)+': '+k);N.textContent=`Step ${i+1} of ${HWC_STEPS.length}`;T.textContent=n;BT.appendChild(Object.assign(document.createElement('button'),{textContent:'Stop',onclick:()=>close('Stop')}));steps[k]()};
  show();return o}
 
+
+__OAG["hwcheck30.js"]={"HWC_K":()=>HWC_K,"HWC_STEPS":()=>HWC_STEPS,"HWC_AC":()=>HWC_AC,"HWC_KROWS":()=>HWC_KROWS,"HWC_KNAMES":()=>HWC_KNAMES,"HWC_KWIDE":()=>HWC_KWIDE};

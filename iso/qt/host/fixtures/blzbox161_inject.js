@@ -130,7 +130,7 @@ T(()=>{const m=document.createElement('meta');m.httpEquiv='refresh';m.content='0
     const pw = await until(() => wins.find(w => { const t = w.el.querySelector('.t'); return t && t.textContent == 'Blitzen preview' }), 10000);
     await wait(2500);
     const pf = pw && pw.body.querySelector('iframe.blzbxpv');
-    ok('4. an HTML answer opens in its preview window: a frame with no origin', pf && pf.getAttribute('sandbox') == 'allow-scripts' && /frame-src 'none'/.test(pf.srcdoc), pf && [pf.getAttribute('sandbox'), pf.srcdoc.slice(0, 200)]);
+    ok('4. an HTML answer opens in its preview window: a frame with no origin (1.6.3: the served lib/blzbox-page.html, its own policy)', pf && pf.getAttribute('sandbox') == 'allow-scripts' && /lib\/blzbox-page\.html$/.test(pf.getAttribute('src') || '') && !pf.hasAttribute('srcdoc'), pf && [pf.getAttribute('sandbox'), pf.getAttribute('src')]);
     ok('4. ...it reaches neither the desktop\'s page nor its dialogs; what it posts to the desktop does nothing', !document.body.dataset.pwned && !document.querySelector('.rmodal') && !NOTES.some(t => /pwned/.test(t)), [document.body.dataset.pwned, NOTES]);
     pw && pw.close();
     // ---- 5. links: the pages read are links; an address Blitzen wrote is asked about first; no image is loaded

@@ -3,7 +3,7 @@
    options to the next beta". Code Blitzen writes is the model's, and the model reads what it is given (a web page from Search the web,
    a file, a pasted text): whatever such a text makes it write must not act with the desktop's rights.
    1. JavaScript Blitzen writes runs in a frame of its own with no origin (sandbox="allow-scripts", never allow-same-origin) whose
-      policy (BLZBOX_CSP) allows no request to anywhere, and inside it in a worker: no page, no window to post to, no storage of the
+      policy (www/lib/blzbox-run.html, 1.6.3) allows no request to anywhere, and inside it in a worker: no page, no window to post to, no storage of the
       desktop's, no network (also for workers it starts, which take the policy with them). Output and the 10-second limit as before.
    2. Lua Blitzen writes runs there too (Fengari's own copy, the kernel's sys over a copy of the account's own files, in memory):
       "Check code by running it" throws the copy away; a run started with ▶ Run that changed files asks, in the desktop's own
@@ -15,15 +15,9 @@
       open with a click; any other address is shown whole and opens only after "Open this address?" (its site in bold, what it
       would carry listed). Answers stay text (blzMd): no image, nothing that loads an address by itself. */
 const BLZBOX={fengari:null,runs:0};
-const BLZBOX_CSP="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; worker-src blob:; form-action 'none'; base-uri 'none'";
-/* (the frame's own script: one run's worker started from what the desktop sends, its one answer sent back) */
-function blzBoxFrame(){let done=false;
- onmessage=e=>{if(e.source!==parent||done)return;const m=e.data;if(!m||typeof m.worker!='string')return;onmessage=null;
-  const end=d=>{if(done)return;done=true;try{w&&w.terminate()}catch(x){}parent.postMessage(Object.assign({nonce:m.nonce},d),'*')};let w=null;
-  try{w=new Worker(URL.createObjectURL(new Blob([m.worker],{type:'text/javascript'})))}catch(x){return end({out:'',err:'The sandbox could not start: '+x})}
-  w.onmessage=r=>{const d=r.data||{};end({out:String(d.out==null?'':d.out).slice(0,200000),err:d.err==null?null:String(d.err).slice(0,4000),files:d.files||null})};
-  w.onerror=r=>{r.preventDefault&&r.preventDefault();end({out:'',err:String(r.message||'error')})};
-  const g=Object.assign({},m);delete g.worker;delete g.nonce;w.postMessage(g)}}
+/* (1.6.3, docs/plan-1.6.3.md Part 20, item 3c: the sandbox is a file served with its own policy, www/lib/blzbox-run.html, no longer a
+   srcdoc frame, which has the desktop page's policy: the page runs no inline script and no eval; the preview, www/lib/blzbox-page.html) */
+const BLZBOX_URL=n=>(typeof RD!='undefined'&&RD?'/':'')+'lib/blzbox-'+n+'.html';
 /* (JavaScript, in the worker: console output collected, the program run as an async function) */
 function blzBoxJS(){const __o=[];let __n=0;const __s=v=>typeof v=='string'?v:(()=>{try{return JSON.stringify(v)}catch(e){return String(v)}})();
  console.log=console.info=console.warn=console.error=console.debug=(...a)=>{if(__n>200000)return;const t=a.map(__s).join(' ');__n+=t.length;__o.push(t)};
@@ -57,7 +51,7 @@ function blzBoxLua(){onmessage=e=>{onmessage=null;const m=e.data,out=[];let n=0,
 function blzBoxRun(kind,msg,limit){return new Promise(res=>{const fr=document.createElement('iframe'),nonce=Math.random().toString(36).slice(2)+(++BLZBOX.runs);
  fr.setAttribute('sandbox','allow-scripts');fr.className='blzbox';fr.title='Blitzen’s sandbox';fr.setAttribute('aria-hidden','true');fr.tabIndex=-1;
  fr.style.cssText='position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0;visibility:hidden';
- fr.srcdoc=`<!doctype html><meta http-equiv="Content-Security-Policy" content="${BLZBOX_CSP}"><script>(${blzBoxFrame})()<\/script>`;
+ fr.src=BLZBOX_URL('run');
  let over=false;const end=r=>{if(over)return;over=true;clearTimeout(tm);removeEventListener('message',h);fr.remove();res(r)};
  const h=e=>{if(e.source!==fr.contentWindow||!e.data||e.data.nonce!==nonce)return;end({out:e.data.out||'',err:e.data.err,files:e.data.files||null})};
  const tm=setTimeout(()=>end({out:'',err:null,timeout:true}),limit);addEventListener('message',h);
@@ -123,15 +117,11 @@ async function blzRunLuaBox(code,o={}){const src=await blzBoxFengari();if(!src)r
   else out+='(Its changes to your files were not kept.)\n'}
  return{ok:true,code:r.err?1:0,timeout:/time limit/.test(r.err||''),out,changes:ch.length}}
 /* ---------- an HTML answer's preview: no origin, nothing loaded from anywhere, no address it could reach ---------- */
-const BLZBOX_PAGE_CSP="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'";
-const BLZBOX_OUTER_CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'none'; child-src 'none'; form-action 'none'; base-uri 'none'";
-function blzBoxPreviewFrame(){onmessage=e=>{if(e.source!==parent||!e.data||typeof e.data.html!='string')return;onmessage=null;const f=document.createElement('iframe');
- f.setAttribute('sandbox','allow-scripts allow-modals');f.srcdoc='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+e.data.csp.replace(/"/g,'&quot;')+'">'+e.data.html;document.body.appendChild(f)}}
 function blzBoxPreview(code){const W=win('Blitzen preview','🧩',520,460);W.body.style.padding='0';W.body.style.display='flex';W.body.style.flexDirection='column';
  const n=document.createElement('div');n.className='msg blzbxnote';n.textContent='A preview of Blitzen’s page: it loads nothing from the internet and cannot open addresses.';
  const fr=document.createElement('iframe');fr.setAttribute('sandbox','allow-scripts');fr.className='blzbxpv';fr.title='Blitzen preview';fr.style.cssText='border:0;flex:1;width:100%;background:#fff';
- fr.srcdoc=`<!doctype html><meta http-equiv="Content-Security-Policy" content="${BLZBOX_OUTER_CSP}"><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block}</style><body><script>(${blzBoxPreviewFrame})()<\/script>`;
- fr.onload=()=>{fr.contentWindow&&fr.contentWindow.postMessage({html:String(code),csp:BLZBOX_PAGE_CSP},'*');fr.onload=null};W.body.appendChild(n);W.body.appendChild(fr);return W}
+ fr.src=BLZBOX_URL('page');
+ fr.onload=()=>{fr.contentWindow&&fr.contentWindow.postMessage({html:String(code)},'*');fr.onload=null};W.body.appendChild(n);W.body.appendChild(fr);return W}
 
 /* ---------- links in answers ---------- */
 /* Rudolf OS's own documents: the official repository's pages, with nothing after the path */

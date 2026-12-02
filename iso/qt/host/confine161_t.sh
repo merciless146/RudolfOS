@@ -43,7 +43,7 @@ mkdir -p $T/rh; chmod 755 $T/rh
 printf '#!/bin/sh\ngrep -E "^(Cap|Seccomp|NoNewPrivs)" /proc/self/status > %s/helper.status\necho "{\\"ok\\":true,\\"slot\\":\\"a\\"}"\n' $T > $T/rh/updates; chmod 700 $T/rh/updates
 mkdir -p $T/cg; : > $T/cg/cgroup.procs
 start() { : > $T/rd.log; rm -f /persist/var/log/health.log /run/rudolf/health.log /run/rudolf/winapi-refused /persist/var/log/confine.log /run/rudolf/confine.log; env $1 RUDOLFD_DESKTOP_CG=$T/cg RUDOLFD_DESKTOP_UID=65534 RR_TEST_DIR=$T/rh $2 > $T/rd.log 2>&1 & RDP=$!
-	w8 'curl -s http://127.0.0.1:8080/favicon.png -o /dev/null' 60; TOK=$(curl -s http://127.0.0.1:8080/ | sed -n 's/.*RUDOLFD={token:"\([0-9a-f]*\)".*/\1/p' | head -1); }
+	w8 'curl -s http://127.0.0.1:8080/favicon.png -o /dev/null' 60; TOK=$(curl -s http://127.0.0.1:8080/ | sed -n 's/.*token"*:"\([0-9a-f]*\)".*/\1/p' | head -1); }
 stop() { kill $RDP 2>/dev/null; wait $RDP 2>/dev/null; RDP=; w8 '! curl -s -o /dev/null http://127.0.0.1:8080/favicon.png' 40; }
 health() { cat /persist/var/log/health.log /run/rudolf/health.log 2>/dev/null; }
 api() { curl -s -o $T/body -w '%{http_code}' -H "X-Rudolf-Token: $TOK" "http://127.0.0.1:8080/api/$1"; }
@@ -82,7 +82,7 @@ held; s=$(st $C Seccomp_filters); nn=$(st $C NoNewPrivs); ce=$(st $C CapEff); cb
 w8 '! kill -0 $HP 2>/dev/null' 140; wait $HP 2>/dev/null
 ok "10. a request that starts nothing (events/wait): two filters (layer 1 and the narrow one), no_new_privs, its capabilities only" "$([ "$s" = 2 ] && [ "$nn" = 1 ] && [ $(( 0x$ce & ~0x$(printf %x $(( (1<<0)|(1<<1)|(1<<2)|(1<<3)|(1<<4)|(1<<6)|(1<<7)|(1<<19)|(1<<24) )) ) )) = 0 ] && [ $(( 0x$cb & (1 << 21) )) = 0 ] && echo 1)" "filters=$s nnp=$nn eff=$ce bnd=$cb"
 c=$(api ping); c2=$(api health); c3=$(api origin); c4=$(curl -s -o $T/p -w '%{http_code}' http://127.0.0.1:8080/); c5=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/favicon.png)
-ok "11. ...and they answer as before: ping, health, origin, the page (with its token) and its files" "$([ "$c$c2$c3$c4$c5" = 200200200200200 ] && grep -q 'RUDOLFD={token:"' $T/p && echo 1)" "$c $c2 $c3 $c4 $c5"
+ok "11. ...and they answer as before: ping, health, origin, the page (with its token) and its files" "$([ "$c$c2$c3$c4$c5" = 200200200200200 ] && grep -q 'token"*:"' $T/p && echo 1)" "$c $c2 $c3 $c4 $c5"
 c=$(api stats); c2=$(api memory/settings)
 ok "12. a request that starts programs (stats runs a command) answers as before too (layer 1 only)" "$([ "$c" = 200 ] && [ "$c2" = 200 ] && echo 1)" "$c $c2 $(cat $T/body | head -c 200)"
 c=$(curl -s -o $T/body -w '%{http_code}' -X POST -H "X-Rudolf-Token: $TOK" --data 'cf161 written from a narrow request' "http://127.0.0.1:8080/api/clientlog")

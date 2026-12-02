@@ -98,7 +98,7 @@ if mount -t overlay overlay -o lowerdir=/usr/bin,upperdir=$T/up,workdir=$T/wk /u
 	printf '#!/bin/sh\nexit 0\n' > /usr/bin/flatpak; chmod 755 /usr/bin/flatpak
 	mount --bind $HERE/../../www /usr/share/rudolf/www; mount -t tmpfs none /home/rudolf; mount -t tmpfs none /persist; mkdir -p /persist/etc /persist/var/log
 	$T/rudolfd > $T/rd.log 2>&1 & RDD=$!; w8 'curl -s http://127.0.0.1:8080/favicon.png -o /dev/null' 60
-	TOK=$(curl -s http://127.0.0.1:8080/ | sed -n 's/.*RUDOLFD={token:"\([0-9a-f]*\)".*/\1/p' | head -1)
+	TOK=$(curl -s http://127.0.0.1:8080/ | sed -n 's/.*token"*:"\([0-9a-f]*\)".*/\1/p' | head -1)
 	api() { curl -s -o $T/body -w '%{http_code}' -X POST -H "X-Rudolf-Token: $TOK" "http://127.0.0.1:8080/api/$1"; }
 	c=$(api 'apps/show?win=1e00007&x=3&y=33&w=1270&h=700&max=1'); c2=$(cat /run/rudolf/wm); api 'apps/show?win=1e00007&x=3&y=33&w=1270&h=700&max=yes' >/dev/null; c3=$(cat /run/rudolf/wm)
 	ok "R6. rudolfd: apps/show's max=1 (the page's frame maximized) adds \" max\"; any other value nothing" "$([ "$c" = 200 ] && [ "$c2" = "win 1e00007 3 33 1270 700 max" ] && [ "$c3" = "win 1e00007 3 33 1270 700" ] && echo 1)" "$c [$c2] [$c3]"

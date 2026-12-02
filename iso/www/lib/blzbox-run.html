@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Rudolf OS 1.6.3 (docs/plan-1.6.3.md Part 20, item 3c): Blitzen's sandbox, one run (desktop/blzbox61.js blzBoxRun). It was a srcdoc
+     frame, which has the desktop page's policy; the page runs no inline script and no eval any more, so the sandbox is this file, served
+     with its own policy. Always opened sandboxed (allow-scripts only: no origin, so no storage, no token, no access to the page that
+     opened it; rudolfd also serves it with "Content-Security-Policy: sandbox allow-scripts", so it has no origin however it is opened).
+     Its policy allows no request to anywhere; the program runs in a worker started from what the desktop sends (blob:, which takes this
+     policy with it): no page, no window to post to, no network. One run: {worker, nonce, ...}; one answer: {nonce, out, err, files}. -->
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; worker-src blob:; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer"><title>Blitzen’s sandbox</title>
+<script>
+(function(){var done=false;
+ onmessage=function(e){if(e.source!==parent||done)return;var m=e.data;if(!m||typeof m.worker!='string')return;onmessage=null;var w=null;
+  var end=function(d){if(done)return;done=true;try{w&&w.terminate()}catch(x){}parent.postMessage(Object.assign({nonce:m.nonce},d),'*')};
+  try{w=new Worker(URL.createObjectURL(new Blob([m.worker],{type:'text/javascript'})))}catch(x){return end({out:'',err:'The sandbox could not start: '+x})}
+  w.onmessage=function(r){var d=r.data||{};end({out:String(d.out==null?'':d.out).slice(0,200000),err:d.err==null?null:String(d.err).slice(0,4000),files:d.files||null})};
+  w.onerror=function(r){r.preventDefault&&r.preventDefault();end({out:'',err:String(r.message||'error')})};
+  var g=Object.assign({},m);delete g.worker;delete g.nonce;w.postMessage(g)};
+})();
+</script>

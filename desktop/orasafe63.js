@@ -33,12 +33,13 @@ const ORA_SAFE=[
 function oraSafetyPage(u,doc,lk,esc){
  const m=String(u).match(/^about:safety(?:#([a-z-]+))?$/);if(!m)return null;
  const want=m[1]&&ORA_SAFE.some(e=>e[0]==m[1])?m[1]:'';
- const toc=ORA_SAFE.map(e=>`<li><a href='#${e[0]}' onclick='show("${e[0]}");return false'>${e[1]}</a></li>`).join('');
+ const toc=ORA_SAFE.map(e=>`<li><a href='#${e[0]}' data-show='${e[0]}'>${e[1]}</a></li>`).join('');
  const body=`<style>.os-e{border:1px solid #d1d5db;border-radius:6px;padding:4px 14px;margin:12px 0;transition:background .4s,box-shadow .4s}
   .os-e h3{margin:10px 0 4px;font-size:15px}.os-e p{line-height:1.5}
   .os-e.hl{background:#fff7cc;border-color:#d4a400;box-shadow:0 0 0 3px #f5d35b}
   @media (prefers-color-scheme:dark){.os-e.hl{background:#3a3000;border-color:#d4a400}}</style>
   <p>How Oracle keeps you safe and what happens to your data.</p>
   <ul id='os-toc'>${toc}</ul>`+ORA_SAFE.map(e=>`<div class='os-e' id='${e[0]}'><h3>${e[1]}</h3>${e[2]}</div>`).join('');
- const x=`function show(id){document.querySelectorAll('.os-e.hl').forEach(e=>e.classList.remove('hl'));const e=document.getElementById(id);if(!e)return;e.classList.add('hl');e.scrollIntoView({block:e.offsetHeight>innerHeight*.8?'start':'center'})}${want?`addEventListener('load',()=>setTimeout(()=>show('${want}'),60))`:''}`;
+ /* (1.6.3 Part 20, item 3b: its script is desktop/frames63/oracle-safety.js, the section to show as data) */
+ const x=frameData('os-want',want)+frameJs('oracle-safety');
  return doc("Oracle's safety and your data",body,x)}

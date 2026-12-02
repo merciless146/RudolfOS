@@ -1,0 +1,1 @@
+var m=document.querySelector('video,audio,img');m.onerror=function(){document.getElementById('e').textContent='This media could not be loaded (missing file, unsupported format, or blocked by the site).'}
