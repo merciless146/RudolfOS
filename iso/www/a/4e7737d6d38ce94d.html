@@ -20458,6 +20458,18 @@ function oaCopy(v){if(v===null||typeof v!='object')return v;
  if(Array.isArray(v)){const a=new Array(v.length);for(let i=0;i<v.length;i++)a[i]=oaCopy(v[i]);return a}
  const p=Object.getPrototypeOf(v);if(p!==Object.prototype&&p!==null)return structuredClone(v);
  const o={};for(const k of Object.keys(v))o[k]=oaCopy(v[k]);return o}
+/* the paths whose value differs between the base and now: [path, value], and [path, null] for a file that is gone (a folder's
+   gone files one by one, so a file another window put inside it is not lost). Only what changed is in it: a page closing with a
+   20 MB home hands over the few bytes it changed, not the folder */
+function oaDiff(base,now,path,out){out=out||[];const isO=x=>x&&typeof x=='object'&&!Array.isArray(x);
+ if(isO(base)&&now===undefined){for(const k of Object.keys(base))oaDiff(base[k],undefined,path.concat(k),out);return out}
+ if(!isO(base)||!isO(now)){if(!oaEq(base,now))out.push([path,now===undefined?null:now]);return out}
+ for(const k of new Set([...Object.keys(base),...Object.keys(now)])){const p=path.concat(k),b=base[k];
+  if(b===undefined)out.push([p,now[k]]);else oaDiff(b,now[k],p,out)}
+ return out}
+function oaAt(root,path){let o=root;for(const k of path){if(!o||typeof o!='object'||!(k in o))return undefined;o=o[k]}return o}
+function oaSet(root,path,v){let o=root;for(let i=0;i<path.length-1;i++){const k=path[i];if(!o[k]||typeof o[k]!='object')o[k]={};o=o[k]}o[path[path.length-1]]=v}
+function oaDel(root,path){let o=root;for(let i=0;i<path.length-1;i++){o=o&&o[path[i]];if(!o||typeof o!='object')return}delete o[path[path.length-1]]}
 /* a value made to equal another in place (the open apps keep their references to C:'s folders) */
 function oaInto(dst,src){for(const k of Object.keys(dst))if(!(k in src))delete dst[k];
  for(const k of Object.keys(src)){const v=src[k];if(v&&typeof v=='object'&&dst[k]&&typeof dst[k]=='object'&&!Array.isArray(v))oaInto(dst[k],v);else dst[k]=v&&typeof v=='object'?oaCopy(v):v}}
@@ -20494,9 +20506,11 @@ if(ONEAPP){let FSB=null;const ME=Math.random().toString(36).slice(2);
  addEventListener('pagehide',()=>{try{
   if(OA_PEND>0){OA_PEND=0;const now=oaStub(fs);if(!oaEq(now,OAFS.base))_kp('fs:system',now)}
   /* the home is encrypted, and encrypting it cannot finish once the page is being torn down: the other windows hold the key
-     and are still running, so they take this page's home, merge it with theirs and save it (a page that is the only window
-     cannot: nothing else is there to save it) */
-  if(OA_PENH>0&&FSB&&USER&&HOME&&USER.r!='guest'&&!HOMELOCKED){OA_PENH=0;FSB.postMessage({from:ME,id:uid(),home:HOME,closing:1})}
+     and are still running, so they take what this page changed, merge it with theirs and save it (a page that is the only
+     window cannot: nothing else is there to save it). Only the paths that differ from this page's base are sent: a 20 MB home
+     is a few hundred bytes here, not a second copy of itself handed over while the page dies */
+  if(OA_PENH>0&&FSB&&USER&&HOME&&USER.r!='guest'&&!HOMELOCKED){OA_PENH=0;
+   const patch=oaDiff(OAH.base||{},HOME,[]);if(patch.length)FSB.postMessage({from:ME,id:uid(),home:patch,closing:1})}
  }catch(e){}});
  /* the account's home: the same, the stored one decrypted inside the lock, in homeChain's order */
  async function oaHomeNow(id){if(!HOME||HOMELOCKED)return;const key=KEY,fk=!!FKRAW;
@@ -20514,10 +20528,14 @@ if(ONEAPP){let FSB=null;const ME=Math.random().toString(36).slice(2);
   const U=fs['C:'].USERS;if(U[uname()]!==HOME){for(const k in U)if(U[k]===HOME)delete U[k];U[uname()]=HOME}
   const id=uid();OA_PENH++;
   homeChain=homeChain.then(()=>oaLock('rudolf-fs:home:'+id,()=>oaHomeNow(id))).then(()=>{OA_PENH--},e=>{OA_PENH--;console.warn('home save',e)})};
- /* a window that closed with its home save still waiting: its home comes in as a stored record would, and is merged with this
-    page's, then saved (this page can encrypt, the one that closed could not) */
- function oaHomeIn(incoming){if(!USER||!HOME||HOMELOCKED||!isDir(incoming))return;
-  const merged=oaMerge3(OAH.base||incoming,oaCopy(HOME),incoming);oaInto(HOME,merged);homeSave()}
+ /* a window that closed with its home save still waiting: what it changed comes in as the stored record's changes would, and is
+    taken where this page has not changed the same path itself, then saved (this page can encrypt, the one that closed could not) */
+ function oaHomeIn(patch){if(!USER||!HOME||HOMELOCKED||!Array.isArray(patch))return;let n=0;
+  for(const e of patch){const p=e&&e[0],v=e&&e[1];if(!Array.isArray(p)||!p.length)continue;
+   const b=oaAt(OAH.base||{},p),m=oaAt(HOME,p);
+   if(v==null){if(m!==undefined&&oaEq(m,b)){oaDel(HOME,p);n++}}          /* deleted there, unchanged or deleted here: gone */
+   else if(m===undefined||oaEq(m,b)){oaSet(HOME,p,v);n++}}              /* new or changed there, untouched here: taken */
+  if(n)homeSave()}
  const tell=()=>{try{Promise.all([OAFS.chain,homeChain]).then(()=>FSB&&FSB.postMessage({from:ME,id:typeof uid=='function'&&USER?uid():''}))}catch(e){}
   /* (1.5.9, 12.3c) and the other engine's windows: Oracle's page is in Chromium, the apps' in WebKit, each with storage of its own;
      once rudolfd's mirror has the files, the native desktop tells the others, which take them from there (__oaMirrorIn) */

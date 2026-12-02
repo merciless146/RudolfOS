@@ -3154,6 +3154,12 @@ files, **205 MB to download**; nothing in the images.
   promotion that would take an extension away from computers on stable. `extensions.yml` stays for building by hand (its
   kernel extensions to the same per-kernel releases). Checked by `release-ext-check.yml` (throw-away keys, nothing
   published) and `qt/host/extrel163_t.sh`. Items 2 to 4 follow in their own PRs; item 5 after they are merged.
+- **Status (2026-12-02), item 3, the requests** (branch `p19-3-drivers`): rudolfd's `gpu/driver` (GET: also `offer`, `offerOnce`,
+  `removing`, `removed`), `POST gpu/driver/install` (a job, `job.name` nvidia-driver, its steps in `GET job`), `POST
+  gpu/driver/use-open`, `POST gpu/driver/offered`; install and use-open only for an administrator whose password rudolfd
+  checks; `gpudriver install|use-open|offered`, `good` removing the extension after a start on the open driver; `rpk
+  sysext-offer`. Tested by `qt/host/gpudrv163_t.sh`. **The page** (Chromium, then Native the same) is Freebuff's, from the PR's
+  description of the requests and states.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,

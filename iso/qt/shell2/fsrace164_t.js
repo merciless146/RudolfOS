@@ -130,6 +130,9 @@ const URL0 = 'http://127.0.0.1:' + PORT + '/';
   // torn down, so the other windows (which hold the key) take it, merge it and save it
   const C2 = await open('#app=notepad');
   await C2.evaluate(`vfsWrite(${JSON.stringify(['C:', 'USERS', 'ANN', 'DOCUMENTS', 'CLOSED_H.TXT'])},'h')`);
+  /* what it hands over is the change, not the folder: one path here (a 20 MB home would still be one path, not a copy) */
+  const hp = await C2.evaluate(`oaDiff(OAH.base||{},HOME,[]).length`);
+  ok('11b. ...and only what changed is handed over, not the home', hp === 1, {paths: hp});
   await C2.close(); await wait(3500);
   const h1 = await storedH('DOCUMENTS', 'CLOSED_H.TXT'), h2 = await view(A, H('CLOSED_H.TXT')), h3 = await view(B, H('CLOSED_H.TXT')), h4 = await fresh(H('CLOSED_H.TXT'));
   ok('11b. a page closed with a home change still pending: the change is kept', h1 && h2 && h3 && h4, {stored: h1, a: h2, b: h3, fresh: h4});
