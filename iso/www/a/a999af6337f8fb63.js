@@ -53,3 +53,5 @@ async function driveCopyDlg(remote,items){
     if(t.removable){const b=document.createElement('button');b.textContent='⏏ Safely remove '+(t.label.split(' (')[0]);b.onclick=async()=>{try{await rdPost('umount?dev='+t.dev);b.disabled=true;b.textContent='It can be unplugged now'}catch(e){q('.dcm').textContent=e.message}};q('.dcr').prepend(b)}
     break}}}}
 
+
+__OAG["drivecopy60.js"]={"DC_LAST":()=>DC_LAST,"dcEsc":()=>dcEsc,"dcB":()=>dcB};

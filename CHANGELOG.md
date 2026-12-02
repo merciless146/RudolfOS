@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **Install here could say "installed" and leave the drive without RUDOLFDATA** (the Dell's first install, docs/plan-1.6.3.md
+  Part 13, item 6): while an old partition of the drive was still open, the kernel kept the drive's old partitions, and the
+  files partition was made in the old third partition (where Windows' C: had been) instead of the new one. Install here now
+  refuses before erasing anything while a partition is held ("Nothing was changed"), checks that the kernel's partition 3 is the
+  one it just wrote, and reads the result back from the drive before saying "installed"; anything else ends with "Rudolf OS was
+  NOT installed" and the drive's start cleared, so a half-made drive is never started or taken for an installed Rudolf OS.
+  Keep files on this drive no longer lets a failed format pass unsaid.
 - Fixed: **Make Rudolf OS larger stopped half way on every computer**: the partition grew in the table, but the system never
   told the running kernel (it asked a tool the system does not have), so the space only arrived after a restart.
   It is told directly now, and the files' space grows at once (found by the new QEMU check of installing beside Windows).
@@ -16,6 +23,14 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - Tests: installing beside Windows booted for real in QEMU with Secure Boot on, built from this tree (beside-qemu-check.yml):
   install from a stick, start from the drive, Windows still starting from its own entry, Make Rudolf OS larger, removal leaving
   the partition table byte for byte as before; Windows' partitions never written.
+- Security: **code the desktop did not write runs in frames of its own** (Part 20, item 3c). Programs Blitzen writes, the
+  preview of a page Blitzen writes, and .RAPP apps each run in a frame with its own protection, with no access to the
+  desktop, rather than borrowing the desktop's. The desktop page itself no longer needs to run code made at run time (eval),
+  the native apps' page included. Blitzen's page previews now show their own pictures (data: pictures were blocked before).
+- Security: **no inline code the desktop did not write** (Part 20, item 3b). The desktop page and the pages Oracle draws itself
+  (its start page, bookmarks, history, search, safety, downloads, the reader, the media and Flash pages) now run only scripts
+  the page lists by fingerprint, and their links and buttons no longer carry code. rudolfd hands the page its values as data,
+  not as a script. A web page saved to C: that carries its own scripts no longer runs them when opened in Oracle.
 - Changed: **WordPro saves its documents as .RDOC** (Part 1, Files: Word compatibility, item 1): the same document as
   before under an honest name, as SpreadsheetPro has .RSHEET and PresentPro .RDECK. A .DOC WordPro saved before still opens,
   and is saved as .RDOC from then on (said once; the .DOC is left as it was). What a file is comes from its contents, not its
@@ -27,6 +42,9 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   only inside the document, and nothing in it is drawn outside its page. Pictures it would fetch from the internet (which can
   tell the sender it was opened) are not loaded until you choose **Show them** in the bar above it; saving keeps them as they
   were.
+- Security: **the desktop's stricter protection is tried out first** (Part 20, item 3a). The desktop page now also carries its
+  strict security policy in "report only" form: nothing is blocked yet, and what it would block is counted and logged, so that
+  it can be cleared before the policy is enforced.
 - Changed: **the developer console no longer runs JavaScript** in the desktop's page (Part 20, item 3c: the page's stricter
   security policy will allow no code made from text). It says so, and still runs Lua (lua: …). The Calculator and the Start
   menu's quick sums work as before, with a parser of their own.

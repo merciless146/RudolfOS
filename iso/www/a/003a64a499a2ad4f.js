@@ -154,3 +154,5 @@ const WP_NOREAD={docx:n=>`${n} is a Word document (.DOCX). WordPro cannot read W
  zip:n=>`${n} is a ZIP archive, not a document. Nothing was opened.`,other:n=>`${n} is not a document WordPro can open. Nothing was opened.`};
 async function wpNoRead(v,k,name){if(k=='zip')k=await wpZipKind(v);return(WP_NOREAD[k]||WP_NOREAD.other)(name||'This file')}
 
+
+__OAG["wp25.js"]={"WP_OLE":()=>WP_OLE,"WP_ZIP":()=>WP_ZIP,"WP_NOREAD":()=>WP_NOREAD};

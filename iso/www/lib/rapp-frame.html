@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- Rudolf OS 1.6.3 (docs/plan-1.6.3.md Part 20, item 3c): a .RAPP app's window, and an app's preview (desktop/apps25a.js rappRunCode).
+     It was a srcdoc frame, which has the desktop page's policy; the page runs no inline script and no eval any more, and an app is
+     its own HTML with its own scripts and handlers, so it runs here: this file, served with its own policy, opened sandboxed
+     (allow-scripts allow-forms allow-modals: no origin, so no storage, no token, no access to the page that opened it; rudolfd also serves
+     it with that sandbox in its Content-Security-Policy, so it has no origin however it is opened). The policy is the one the apps had
+     in the desktop's page (scripts inline and eval, no plug-ins); what an app may use of the desktop still goes through window.rudolf,
+     the desktop asking for each permission. The desktop sends {rapp: the app's HTML}, once: it becomes this document, with the bridge. -->
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+<meta name="referrer" content="no-referrer"><title>App</title>
+<script>
+(function(){var BRIDGE="<script>(()=>{let n=0;const W=new Map();addEventListener('message',e=>{const d=e.data;if(e.source===parent&&d&&d.__rr&&W.has(d.id)){const [ok,no]=W.get(d.id);W.delete(d.id);d.err?no(new Error(d.err)):ok(d.res)}});"
+ +"const call=(m,...a)=>new Promise((ok,no)=>{const id=++n;W.set(id,[ok,no]);parent.postMessage({__rapp:1,id,m,a},'*')});"
+ +"window.rudolf={notify:(t,b)=>call('notify',t,b),setTitle:t=>call('title',t),storage:{get:k=>call('sget',k),set:(k,v)=>call('sset',k,v)},files:{open:()=>call('fopen'),save:(name,text)=>call('fsave',name,text)},clipboard:{read:()=>call('cread'),write:t=>call('cwrite',t)},user:()=>call('user'),theme:()=>call('theme')};})();<\/script>";
+ onmessage=function(e){if(e.source!==parent||!e.data||typeof e.data.rapp!='string')return;onmessage=null;var h=e.data.rapp;
+  document.open();document.write('<!doctype html><html><head><meta charset=utf-8>'+BRIDGE+'</head><body>'+h+'</body></html>');document.close()};
+})();
+</script>

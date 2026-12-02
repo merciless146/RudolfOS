@@ -34,7 +34,7 @@ echo outside > /home/rudolf/elsewhere.z64
 env RUDOLFD_DESKTOP_CG=$T/none $T/rudolfd > $T/rd.log 2>&1 & RDP=$!
 trap 'kill $RDP 2>/dev/null; pkill -f "^sleep 300$" -U rudolf 2>/dev/null; umount /usr/bin /usr/share/rudolf/www /usr/lib/rudolf /home/rudolf /persist /run/rudolf 2>/dev/null; rm -rf $T' EXIT
 w8 'curl -s http://127.0.0.1:8080/favicon.png -o /dev/null' 40
-TOK=$(curl -s http://127.0.0.1:8080/ | sed -n 's/.*RUDOLFD={token:"\([0-9a-f]*\)".*/\1/p' | head -1)
+TOK=$(curl -s http://127.0.0.1:8080/ | sed -n 's/.*token"*:"\([0-9a-f]*\)".*/\1/p' | head -1)
 api() { curl -s -H "X-Rudolf-Token: $TOK" ${2:+-X POST -d ''} "http://127.0.0.1:8080/api/$1"; }
 enc() { python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$1"; }
 o=$(api "native/run?id=com.github.Rosalie241.RMG&file=$(enc "$G/N64/Made Up (USA).z64")" post)

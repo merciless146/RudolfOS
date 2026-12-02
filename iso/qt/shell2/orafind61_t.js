@@ -27,8 +27,8 @@ const prep = "(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=
   const ctx = await b.newContext({viewport: {width: 1280, height: 800}});
   // A. the walker
   {const src = fs.readFileSync(path.join(ROOT, 'iso/shell/shell.js'), 'utf8'), mine = fs.readFileSync(path.join(ROOT, 'desktop/orafind61.js'), 'utf8');
-   const m = /^const FIND_FN = (function \(o\) \{\n[\s\S]*?\n\});\n/m.exec(src), m2 = /^function oraFindFn(\(o\) \{\n[\s\S]*?\n\})\n/m.exec(mine);
-   ok('A0. shell.js FIND_FN is orafind61.js oraFindFn (one walker for real tabs without the frame\'s own find and for Oracle\'s pages)', !!m && !!m2 && m[1] == 'function ' + m2[1]);
+   const m = /^const FIND_FN = (function \(o\) \{\n[\s\S]*?\n\});\n/m.exec(src), m2 = /^\(function\(\)\{var F=function oraFindFn(\(o\) \{\n[\s\S]*?\n\});/m.exec(fs.readFileSync(path.join(__dirname, '../../../desktop/frames63/oracle-find.js'), 'utf8'));   /* (1.6.3 Part 20: the frame's script, a file of its own) */
+   ok('A0. shell.js FIND_FN is oraFindFn (desktop/frames63/oracle-find.js since 1.6.3) (one walker for real tabs without the frame\'s own find and for Oracle\'s pages)', !!m && !!m2 && m[1] == 'function ' + m2[1]);
    ok('A0b. shell.js: the tab ops find, findstop, findsel; the frame\'s own find first; its answers as tabev find', /find: \(m, t\) => tabFind\(t, m\)/.test(src) && /typeof t\.f\.find == 'function'/.test(src) && /toTab\(t\.tid, 'find'/.test(src) && /findupdate/.test(src));
    const p = await ctx.newPage(); await p.goto('http://127.0.0.1:8612/find'); const F = o => p.evaluate(`(${m ? m[1] : 'null'})(${JSON.stringify(o)})`);
    const nm = r => r && [r.n, r.i];

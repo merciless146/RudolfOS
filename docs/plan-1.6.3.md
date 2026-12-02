@@ -2817,8 +2817,72 @@ among the best supported chips there are), so no choice may be one a computer ca
      the drive as in use.
    - **The image and the files on two drives** is said in System health at every such start (session `persist_where`), with
      what to do; not for a disc, nor Recovery mode from a stick (meant to use this computer's own files).
-   - **Not yet understood:** how the Dell's first Install here left its drive without RUDOLFDATA (its logs were wiped with
-     the drive); install.sh checks the partition it makes, so the next one seen goes to the hardware session with its log.
+   - **Install here without RUDOLFDATA: the cause found from the code** (**built**, 2026-12-02, PR "install-rudolfdata-checked";
+     a scheduled session, without the Dell). install.sh wrote the new table, then `blockdev --rereadpt DISK 2>/dev/null || true`,
+     `sleep 2; mdev -s`, and only `[ -b DISK3 ]`. While **any old partition of the drive is open**, the kernel refuses to re-read
+     the table (EBUSY: `disk_scan_partitions`, any open partition) and keeps the drive's OLD partitions; the error was thrown
+     away, the old partition 3 (on a drive Windows laid out, its C:, about 117 MiB in) passed `[ -b ]`, and mke2fs, the
+     system's copy and its byte-for-byte checks all went into it; Install here said "Rudolf OS is installed". At the next start
+     the kernel read the new table: partition 3, right after the image, had no RUDOLFDATA. **Reproduced** with 1.6.2's own
+     install.sh (`iso/qt/host/fixtures/install-1.6.2.sh`; 1.6.3's lines were the same) on a loop drive laid out as Windows
+     lays one out (`iso/qt/host/rudolfdata163_t.sh` cases 1-4): rc 0 and "installed"; at the next start no RUDOLFDATA as
+     partition 3, the start-up's own `med_data` finds none, and RUDOLFDATA's superblock sits where Windows' C: began; the same
+     install with nothing held is right. It fits everything seen on the Dell: "installed"; a drive without RUDOLFDATA that,
+     with the stick in, ran its own image with the stick's files (the 1.6.2 start-up then took `findfs LABEL=RUDOLFDATA`,
+     item 6's first fault); and the second install, after Dell Data Wipe left no partitions to hold, was right.
+     **Not known:** what held the Dell's partition open. Candidates in the code: Bring your files (`bringfiles.sh close`, which
+     the guard calls, ignores a failed `umount` and a failed BitLocker close, and a BitLocker volume's mapping
+     (`/dev/mapper/rbl-*`) is not a `/dev/sda*` line in /proc/mounts, so install.sh's own "in use" check did not see it), a
+     program with a partition open (File Explorer, a copy), swap. Whether the Kingston held Windows (BitLocker on) before the
+     first install is the owner's to say.
+     **Ruled out, with the evidence:**
+     - *The kernel not seeing partition 3 yet when mke2fs runs:* never silent: with no node install.sh stopped with "The new
+       data partition did not appear" (exit 6); with an old node it is the cause above.
+     - *NVMe versus SATA names:* install.sh's partition 3, Replace the boot files' and the start-up's (`part3`, `med_data`) are
+       the same for sda, nvme0n1, mmcblk0, loop and vd drives (case 13); the Dell's Kingston is SATA (sda).
+     - *An interrupted step reported as success:* the page reads the job's exit status; every step after the image is under
+       `set -e` or checked; a job cut off (power, a crash) never writes 0. Step 1's `dd | tail -1` hides dd's status, but
+       step 2 compares the copy byte for byte from the drive.
+     - *Errors swallowed:* the re-read's `|| true` is the cause's enabler (gone). Found besides: keepfiles.sh's mke2fs check
+       had slipped into a comment (Keep files on this drive, not Install here; fixed), and `bringfiles.sh close` ignores
+       its failures (now caught by the check below).
+     - *A later start, a handover, Replace the boot files, espcheck or Recovery writing over or relabelling it:* none can.
+       The only writers of a drive's table after Install here (bootfiles.sh `write_area`/`area_into`, `layout_apply`) keep
+       entry 3; the start-up's staged files (since 1.6.0), espcheck (through `bootfiles.sh stage`/`files`) and item 8's
+       `fw_switch` write files into the EFI system partition only; Recovery writes nothing; nothing but install.sh,
+       keepfiles.sh and besideinst.sh runs mke2fs, and nothing runs tune2fs or e2label. (Two drives with one image and
+       another drive's RUDOLFDATA used were consequences, fixed in item 6's first two points.)
+     **The fix (install.sh, layout.sh):** before anything is erased, the kernel must be able to re-read the drive's table
+     (`layout_free`: no holder such as a BitLocker mapping, no swap, a re-read not refused as busy, three tries): else "DISK is
+     in use: … Nothing was changed." (exit 4). After the table is written, the kernel's partition 3 must start and end where
+     the table puts it, with its device node (`layout_reread`, eight tries a second apart), before mke2fs runs; a failed
+     mke2fs or mount is said. After the copy, read back from the drive itself (cache dropped), as its next start will see it
+     (`layout_verify`): table entry 2 the EFI system partition, entry 3 RUDOLFDATA's, and at entry 3's start the ext4 file
+     system RUDOLFDATA whose UUID is the one just filled; a system copied onto it whole (its good slot complete). Only then
+     "Checked: … is RUDOLFDATA, where the partition table puts it" and "installed". Every failure after the image is written
+     ends with "Rudolf OS was NOT installed on DISK: why" and the drive's start cleared (`layout_spoil`: its table and the
+     image's identity, and the new file system's start), so a half-made drive never starts and is never taken for an
+     installed Rudolf OS; os_copy's and os_carry's failures clear it too. Each refusal or failure keeps what the kernel saw
+     (`layout_diag`: the drive's partitions as the kernel has them with their holders, the table on the drive, mounts, swap,
+     loop devices, the kernel's messages) in `var/log/install-DISK.txt` on the running drive's RUDOLFDATA, named in the
+     message and in System health. Make a stick goes through the same checks.
+   - Checks: `iso/qt/host/rudolfdata163_t.sh` 17/17 (gpt-check.yml, as root; where the kernel reads MBR and GPT tables itself,
+     as on GitHub's runner, a partition is held open for real; elsewhere partx plays the re-read); `layout_t.sh` 7/7,
+     `mkstick_t.sh` 39/39, `ownimg163_t.sh` 15/15, `setupguard163_t.sh` 13/13, `startsafe163_t.sh` 25/25,
+     `handover163_t.sh` 24/24, `nativedefault60_t.sh` 13/13, `roothelpers161_t.sh` 90/90, `besideinst163_t.sh`,
+     `besidelayout163_t.sh` as before.
+   - **For the owner (hardware), when a drive with old partitions is next installed** (the Dell or the Vivobook):
+     1. A drive holding Windows (or any old partitions): Install here either installs and its last lines say "Checked: … is
+        RUDOLFDATA, where the partition table puts it", or refuses at once with "… is in use … Nothing was changed". After
+        the first start without the stick, Settings › Update and recovery › Check this drive's start-up says all is right.
+     2. If it refuses: what the computer saw is in `var/log/install-sda.txt` on the stick's RUDOLFDATA (Settings › System
+        health names it); its "holders:" and "mounts" lines say what held the drive. Then restart from the stick and press
+        Install here again.
+     3. **If a drive is ever found without RUDOLFDATA again, before anything is wiped:** keep the stick's
+        `var/log/install-*.txt` and `var/log/health.log` (its RUDOLFDATA), a photo of Install here's messages, and from the
+        stick's Terminal (as administrator) the output of `cat /proc/partitions`, `ls /sys/block/sda/sda*/holders`,
+        `grep -E 'sda|mapper' /proc/mounts`, `cat /proc/swaps`, `dmesg | grep -iE 'sda|partition'` and
+        `dd if=/dev/sda bs=512 count=1 | od -Ax -tx1`; and whether Bring your files found Windows (or BitLocker) on it.
    - Checks: `iso/qt/host/samedrive163_t.sh` 13/13 (setuprun63-check.yml); `startfall57_t.sh`, `startfall58_t.sh`,
      `startlogs58_t.sh` 13/13 each, `recoveryefi59_t.sh` 15/15.
 7. **No handover the start-up can do without, and a handover that never arrives counted** (**built**, 2026-11-30, PR
@@ -3408,6 +3472,47 @@ in `iso/systools/htmlsinks.json`.
     remote pictures still load) waits for #881, which changes the same lines. Oracle's reader already strips a page's
     styles. A received mail is never shown here (Mail only sends).
   - **Tests:** `sanitize59_t.js` 7 to 13.
+- **Status (2026-12-02), item 3c's rest** (branch `p20-3c-runner`, built on item 3b's):
+  - Blitzen's sandbox, its pages' preview and `.RAPP` apps run in files served with their own policy, always sandboxed:
+    `www/lib/blzbox-run.html` (a run: its worker started from what the desktop sends; `default-src 'none'`, eval in the worker
+    only), `www/lib/blzbox-page.html` (a preview: the page Blitzen wrote in a srcdoc frame inside it, both policies; pictures
+    and media only from `data:` and `blob:`, which the old outer frame's `default-src 'none'` had blocked) and
+    `www/lib/rapp-frame.html` (the app's HTML becomes the frame's document with the `window.rudolf` bridge; the policy the apps
+    had in the desktop's page). rudolfd serves the three with `Content-Security-Policy: sandbox …`, so they have no origin
+    also when opened some other way. Nothing of theirs is in the desktop page's policy any more.
+  - The native apps' page (`oapage61.py`): a late module's `let`/`const`/`class` names are read through closures the module
+    leaves (`__OAG`), not `(0,eval)`; each late module, run as a script element, is listed by hash in that page's meta.
+  - Measured (`qt/shell2/csp163c_t.js`, 18/18, Chromium, the strict policy enforced): Blitzen's JavaScript and Lua, a
+    preview, a `.RAPP` app with its inline handler and the bridge, and a late name of the apps' page run, reach nothing and
+    report nothing; against item 3b's page the same test gives 6/18. `blzbox161_t.sh` Standard 55/55.
+  - **Left:** the `.RAPP` frame's policy keeps the apps' network as it was (no `connect-src`): whether apps may reach the
+    network at all is the owner's call (there is no network permission). Saved web pages' own scripts (the same kind of
+    frame, the owner's call). Item 3d: the page tests' own injected scripts and string predicates, then enforcing.
+- **Status (2026-12-02), item 3b** (branch `p20-3b-inline`, built on item 3a's):
+  - rudolfd injects no script: its values come as `<script type="application/json" id="rudolfd-boot">`, read by the page's first
+    script, which also starts the error reporter and the storage copy (LSJS, from rudolfd.c).
+  - `build19.py` lists every inline script of the page (and of the native apps' page) by SHA-256 in
+    `<meta name="rudolf-script-hashes">` (`desktop/csphash.py`); rudolfd adds them to the policy's `script-src`.
+  - The frames the page draws itself have the page's policy: their scripts are fixed texts in `desktop/frames63/` (`FRAMEJS`,
+    hashed too, put in with `frameJs`), what they need comes as data (`frameData`), and links and buttons carry `data-u`,
+    `data-act` and `data-arg` (`frames63/oracle-go.js` follows them). Done: Oracle's wrapper and all its own pages (start,
+    bookmarks, history, search, safety, downloads, files, media, web search, Wikipedia, the map, find in page, hover, tel:),
+    the reader, Memory's reload, the blocked-site page, the extensions page and Ruffle's pages. The first Oracle (dead code,
+    replaced by its v2) is gone. The reader resolves its article's addresses itself (no `<base>`).
+  - Host and QEMU tests read the token as `"token":"…"` too (both forms).
+  - Measured: under an enforced policy of hashes only, the page and Oracle's pages report nothing (`qt/shell2/csp163b_t.js`);
+    over the Oracle tests with the policy reported, only the tests' own injected scripts and the reader test's deliberate attack.
+  - **Left:** Blitzen's sandbox (`blzbox61.js`) and the `.RAPP` apps and previews (`apps25a.js`) run code that is not the page's:
+    they need a frame served with its own policy (item 3c); the native apps' page reads its lazy names with `(0,eval)`
+    (`oapage61.py`, item 3c); the page tests' own injected scripts and string predicates (item 3d). Saved web pages' own scripts
+    no longer run in Oracle (they would need the same frame of their own).
+- **Status (2026-12-02), item 3a** (branch `p20-2-csp-report`): rudolfd's page reply carries `CSP_STRICT` (item 3d's policy)
+  as `Content-Security-Policy-Report-Only`, its reports to `POST /api/csp/report` (`iso/sys/rudolfd-csp.inc`): the one
+  request taken without the token (a browser's report cannot carry it), from the desktop only (the peer check); counted and
+  logged as plain fields (the directive, an address's origin only, the file's name and line, 40 characters of the sample),
+  60 a minute and 2000 a start at most; `GET csp/report` gives numbers only. The page tests run with the same policy reported
+  through `iso/qt/csp/` (cspwatch.js for Chromium's tests, py/sitecustomize.py for the WebKit ones, cspcollect.js,
+  cspsum.py, cspall.sh) and `csp-check.yml`; the list is in the PR. Tests: `qt/host/cspreport163_t.sh`.
 - **Status (2026-12-02), item 3c, first** (branch `p20-3-noinline`): the one `eval`/`Function` the plan named is JSZip's
   (bundled in base_v24.html), in its `setImmediate` fallback: `new Function(""+e)` for a callback given as a string, which
   JSZip never does, so the desktop never reached it; it is now an empty function. Three more were found: the first
@@ -3415,7 +3520,7 @@ in `iso/systools/htmlsinks.json`.
   sum (now the v2 Calculator's `calcEval`) and the developer console's JavaScript (`Function`, for administrators: it now
   says why it no longer runs, and still runs Lua). Luau keeps `'wasm-unsafe-eval'` only. Still to do for 3c: Blitzen's
   sandbox (`blzbox61.js`) runs its code with `Function` in a blob: worker made by the page, so it has the page's policy:
-  it needs a frame of its own with its own policy, as Ruffle's. Tests: `qt/shell2/csp163_t.js` (no eval in the built page
+  it needs a frame of its own with its own policy, as Ruffle's. (Done since: item 3c's rest, above.) Tests: `qt/shell2/csp163_t.js` (no eval in the built page
   and its files; the quick sum and the Calculator; under a policy that forbids eval, none tried).
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)

@@ -39,3 +39,5 @@ ${files.length?`<div class='mlatt'><b>Attachments:</b> ${files.map(f=>`<span cla
  q('.mcopy').onclick=async()=>{const[t,s,b]=val();try{await navigator.clipboard.writeText((s?s+'\n\n':'')+b);notify('Copied','The message is on the clipboard.')}catch(e){q('.mbo').select();document.execCommand('copy')}};
  return ov}
 
+
+__OAG["mail25.js"]={"mlEsc":()=>mlEsc,"ML_WEB":()=>ML_WEB,"ML_MAX":()=>ML_MAX};

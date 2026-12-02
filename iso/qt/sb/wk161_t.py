@@ -142,7 +142,7 @@ def chrome(store, page):
             f"--password-store={store} --no-first-run --no-default-browser-check --dump-dom 'http://127.0.0.1:8625/{page}'\" 2>/dev/null | grep -o 'cookie=\\[[^]]*\\]\\|set'; "
             "/run/wk161/rudolf-webkey count /home/rudolf/.wk161-prof")
 def api_webkey():
-    return "T=$(busybox wget -q -O - http://127.0.0.1:8080/ | sed -n 's/.*RUDOLFD={token:\"\\([0-9a-f]*\\)\".*/\\1/p' | head -1); busybox wget -q -O - --header \"X-Rudolf-Token: $T\" http://127.0.0.1:8080/api/webkey; echo"
+    return "T=$(busybox wget -q -O - http://127.0.0.1:8080/ | sed -n 's/.*token\"*:\"\\([0-9a-f]*\\)\".*/\\1/p' | head -1); busybox wget -q -O - --header \"X-Rudolf-Token: $T\" http://127.0.0.1:8080/api/webkey; echo"
 
 vm = None
 try:

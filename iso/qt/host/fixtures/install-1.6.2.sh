@@ -1,0 +1,106 @@
+#!/bin/sh
+# Install Rudolf OS onto a whole disk. Everything on that disk is erased.
+# Layout: the Rudolf OS image (boots on BIOS and UEFI) followed by an ext4
+# partition labelled RUDOLFDATA that keeps your files, settings and updates.
+set -e
+. ${RUDOLF_LIB:-/usr/lib/rudolf}/oscopy.sh
+#   install.sh DISK [IMAGE]   IMAGE (1.2.4): a downloaded rudolf-os-*.iso to install instead of the running
+#                             drive's own image, so an older stick can install a newer, Secure Boot ready system
+DEV="$1"
+[ -b "$DEV" ] || { echo "No such disk: $DEV"; exit 2; }
+MEDIA=$(cat /etc/rudolf/media 2>/dev/null)
+case "$MEDIA" in "$DEV"|"$DEV"[0-9]*|"$DEV"p[0-9]*) echo "That is the drive Rudolf OS is running from. Choose another disk (or use Settings > Storage and backup > Keep files on this drive)."; exit 3;; esac
+SRC=$MEDIA
+if [ -n "$2" ]; then
+	SRC=$2
+	# (1.5.7: or, for Make a stick, the installed system's own boot image it downloaded and checked: os_bootimg)
+	STICKBOOT=0; case "$SRC" in /persist/os/bootimg/boot-[0-9]*.iso) [ "$MKSTICK" = 1 ] && STICKBOOT=1;; esac
+	# (1.6.0, Part 16: the update address's release, downloaded and checked by rudolf-update stick-fetch: its boot image is
+	#  checked with the keys of its own system, which may be another build's)
+	VKEYS=; case "$SRC" in /persist/os/stickdl/boot.iso) [ "$MKSTICK" = 1 ] && [ -s /persist/os/stickdl/keys ] && { STICKBOOT=1; VKEYS=/persist/os/stickdl/keys; };; esac
+	case "$SRC" in *..*) echo "Bad file name."; exit 7;; /home/rudolf/*.iso|/home/rudolf/*.ISO) ;; *) [ $STICKBOOT = 1 ] || { echo "The image must be a .iso file in your home folder."; exit 7; };; esac
+	# a disc image downloaded in parts (1.2.7): joined first, into the same name (joinparts.sh)
+	[ -f "$SRC" ] || /usr/lib/rudolf/joinparts.sh "$SRC" || exit 7
+	[ -f "$SRC" ] || { echo "No such file: $SRC"; exit 7; }
+	# only a Rudolf OS disc image whose release list is signed with a key this Rudolf OS trusts
+	# (1.2.7: "|| true": with set -e, umount of a folder with nothing mounted ended the install without a word)
+	mkdir -p /mnt/instsrc; umount /mnt/instsrc 2>/dev/null || true
+	mount -t iso9660 -o ro,loop "$SRC" /mnt/instsrc || { echo "That file is not a disc image."; exit 7; }
+	OK=1; [ -e /mnt/instsrc/rudolf/id ] || OK=0
+	# 1.2.8: a boot image has no system of its own: it only replaces the boot files of an installed drive
+	[ -e /mnt/instsrc/rudolf/bootonly ] && [ $STICKBOOT = 0 ] && { umount /mnt/instsrc; echo "That is a boot image (boot files only, no system). To install Rudolf OS choose a whole disc image; a boot image is for Replace the boot files only."; exit 7; }
+	if [ -n "$VKEYS" ]; then V=$(RU_KEYS=$VKEYS rudolf-update verify-manifest /mnt/instsrc/rudolf/manifest.txt /mnt/instsrc/rudolf/manifest.sig 2>&1) || OK=0
+	else V=$(rudolf-update verify-manifest /mnt/instsrc/rudolf/manifest.txt /mnt/instsrc/rudolf/manifest.sig 2>&1) || OK=0; fi
+	umount /mnt/instsrc
+	[ $OK = 1 ] || { echo "That file is not a Rudolf OS disc image signed by Rudolf OS ($V)."; exit 7; }
+	echo "Installing from $(basename "$SRC"): $(echo "$V" | sed -n 's/^version //p')"
+fi
+N=${DEV##*/}
+# a USB drive Rudolf OS mounted by itself (under /media) is unmounted first, and nothing on it is mounted while it is
+# written (1.2.6: a stick formatted in the shop was refused as "in use")
+BUSY=/run/rudolf/busy/$N
+if [ ! -e $BUSY ]; then mkdir -p /run/rudolf/busy; : > $BUSY; trap "rm -f $BUSY" EXIT; fi
+/usr/lib/rudolf/devplug release $N 2>/dev/null || { echo "$DEV is in use: a file on it is still open. Close File Explorer and any app using the drive, then try again."; exit 4; }
+# 1.6.2 (docs/plan-1.6.2.md Part 27, Bring your files): a disk that holds another system's personal files is written only
+# once they were copied onto a USB drive and checked, or the person chose to erase them (bringfiles.sh guard: it then
+# closes what it opened of the old disk, read-only until now). Not for Make a stick (MKSTICK).
+if [ -z "$MKSTICK" ]; then ${RUDOLF_LIB:-/usr/lib/rudolf}/bringfiles.sh guard "$DEV" || exit 12; fi
+# 1.6.1: Settings' own look at an older Rudolf OS stick (mkstick.sh --info, read-only) left behind by 1.6.0's: unmounted
+for _m in $(awk -v p="/run/rudolf/stkinfo-$N/" 'index($2,p)==1{print $2}' /proc/mounts | sort -r); do umount "$_m" 2>/dev/null || true; done
+grep -qE "^${DEV}p?[0-9]* " /proc/mounts && { echo "$DEV is in use (mounted at $(grep -E "^${DEV}p?[0-9]* " /proc/mounts | awk '{print $2}' | head -1)). Unmount it first."; exit 4; }
+SECTORS=$(cat /sys/block/$N/size)
+# size of the Rudolf OS image: ISO9660 volume space size (2048-byte blocks)
+BLOCKS=$(dd if="$SRC" bs=2048 skip=16 count=1 2>/dev/null | dd bs=1 skip=80 count=4 2>/dev/null | od -An -tu4 | tr -d ' ')
+IMG=$((BLOCKS * 4))
+NEED=$((IMG + 1024 * 2048))
+[ "$SECTORS" -gt "$NEED" ] || { echo "The disk is too small (needs at least $((NEED / 2048)) MiB)."; exit 5; }
+echo "Step 1/5: copying Rudolf OS ($((IMG / 2048)) MiB) to $DEV ..."
+dd if="$SRC" of="$DEV" bs=2048 count="$BLOCKS" conv=fsync 2>&1 | tail -1
+# read the copy back from the drive itself (not from memory) and compare it with the source (1.2.5)
+echo "Step 2/5: checking the copy ..."
+sync; blockdev --flushbufs "$DEV" 2>/dev/null; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
+A=$(dd if="$SRC" bs=2048 count="$BLOCKS" 2>/dev/null | sha256sum | cut -c1-64)
+B=$(dd if="$DEV" bs=2048 count="$BLOCKS" 2>/dev/null | sha256sum | cut -c1-64)
+[ "$A" = "$B" ] || { echo "The copy on $DEV does not match Rudolf OS: the drive may be failing or was unplugged. Try another drive."; exit 9; }
+echo "The copy matches (SHA-256 ${A%${A#????????????????}})."
+echo "Step 3/5: removing old partition tables ..."
+dd if=/dev/zero of="$DEV" bs=512 seek=$((SECTORS - 2048)) count=2048 conv=fsync 2>/dev/null
+START=$(( (IMG + 2047) / 2048 * 2048 ))
+SIZE=$((SECTORS - START - 2048))
+le32() { printf "\\$(printf %03o $(($1 & 255)))\\$(printf %03o $((($1 >> 8) & 255)))\\$(printf %03o $((($1 >> 16) & 255)))\\$(printf %03o $((($1 >> 24) & 255)))"; }
+{ printf '\000\376\377\377\203\376\377\377'; le32 $START; le32 $SIZE; } | dd of="$DEV" bs=1 seek=$((446 + 32)) conv=notrunc 2>/dev/null
+sync
+# 1.4.1: an internal drive gets the installed layout (firmware can start it), a stick keeps the image's table
+. /usr/lib/rudolf/layout.sh
+if [ -n "$MKSTICK" ]; then layout_stick "$DEV" "$BLOCKS"; else layout_apply "$DEV" "$BLOCKS"; fi
+blockdev --rereadpt "$DEV" 2>/dev/null || true
+sleep 2; mdev -s
+case "$N" in *[0-9]) P="${DEV}p3";; *) P="${DEV}3";; esac
+[ -b "$P" ] || { echo "The new data partition did not appear ($P)."; exit 6; }
+echo "Step 4/5: creating the RUDOLFDATA partition ($((SIZE / 2048)) MiB) ..."
+mke2fs -q -F -t ext4 -O encrypt -L RUDOLFDATA -m 1 "$P"   # 1.5.0: -O encrypt: ready for data encryption
+echo "Step 5/5: finishing ..."
+mkdir -p /mnt/newdata && mount "$P" /mnt/newdata
+mkdir -p /mnt/newdata/home/rudolf /mnt/newdata/os /mnt/newdata/etc
+chown 1000:1000 /mnt/newdata/home/rudolf
+# 1.6.0 (plan Part 12, "Becoming the default"): with NATIVE_DEFAULT=1 a new installation starts with the native desktop
+# (on trial: the session goes back to Standard if it does not start); an update keeps the engine the computer had.
+# The owner, 2026-11-17: "Make Standard the default in 1.6.0 with the transition to Native default in 1.6.1" (Discord and
+# Steam on Native on the Vivobook not fixed yet): 0 in 1.6.0 and 1.6.1, so a new installation started on Chromium.
+# 1.6.2 (plan Part 14): 1. The owner, 2026-11-22: "Yes, native will be the default desktop for new installs and users will
+# still have the option to change between Chromium and Lite."
+NATIVE_DEFAULT=1
+[ "$NATIVE_DEFAULT" = 1 ] && [ -x /usr/bin/rudolf-native ] && [ -x /opt/chromium/chrome ] && { echo native > /mnt/newdata/etc/rudolf-desktop-engine; echo 1 > /mnt/newdata/etc/rudolf-native-offered; }
+# 1.5.3: Install here from a Rudolf OS whose drive has boot files only (an installed Rudolf OS, or a stick made from
+# one): the image just written has no system, so the running system is copied into the new RUDOLFDATA and checked
+# (oscopy.sh). Before, the HP's drive got boot files and an empty os folder, and stopped at "boot files only".
+# (Make a USB stick does this itself, after install.sh.)
+if [ -z "$MKSTICK" ] && [ -z "$2" ] && [ "$(os_running_bootonly)" = 1 ]; then
+	R=0; os_copy /mnt/newdata /persist/os || R=$?
+	[ $R = 0 ] && { echo "Checking the installed system ..."; os_check /mnt/newdata 1 /persist/os || R=$?; }
+	[ $R = 0 ] || { umount /mnt/newdata; echo "Rudolf OS could not be installed on $DEV: see above. The drive Rudolf OS is running from was not changed."; exit $R; }
+fi
+echo "installed $(date)" > /mnt/newdata/etc/installed
+umount /mnt/newdata
+sync
+[ -n "$MKSTICK" ] || echo "Rudolf OS is installed on $DEV. Remove the disc or USB drive and restart."

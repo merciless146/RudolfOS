@@ -209,7 +209,7 @@ try:
             if st_get(st, 'user') == 'boss': break
     if st_get(st, 'user') != 'boss':
         out('typing at the sign-in screen did not sign in:', st[:800]); shot('signin')
-        sh("T=$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token:\"[0-9a-f]*' | cut -d'\"' -f2); busybox wget -q -O- --header \"X-Rudolf-Token: $T\" --post-data '{\"n\":\"boss\",\"p\":\"b1\"}' http://127.0.0.1:8080/api/desktop/login; echo; pkill -f /run/n160x/rn.real; sleep 10", 60)
+        sh("T=$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token\"*:\"[0-9a-f]*' | grep -o '[0-9a-f]*$\'); busybox wget -q -O- --header \"X-Rudolf-Token: $T\" --post-data '{\"n\":\"boss\",\"p\":\"b1\"}' http://127.0.0.1:8080/api/desktop/login; echo; pkill -f /run/n160x/rn.real; sleep 10", 60)
         for _ in range(20):
             time.sleep(3); st = state()
             if st_get(st, 'user') == 'boss': break
@@ -263,7 +263,7 @@ try:
     def mon_text():
         # the system monitor's values as the shell draws them: read from its picture is not possible here, so from
         # what it reads (rudolfd's stats with the shell's own token: the same request, wg_mon) and the test view
-        return sh("busybox wget -q -O- --header \"X-Rudolf-Token: $(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token:\"[0-9a-f]*' | cut -d'\"' -f2)\" http://127.0.0.1:8080/api/stats | head -c 300", 30, False)
+        return sh("busybox wget -q -O- --header \"X-Rudolf-Token: $(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token\"*:\"[0-9a-f]*' | grep -o '[0-9a-f]*$\')\" http://127.0.0.1:8080/api/stats | head -c 300", 30, False)
     idle(60)
     shot = lambda tag: vm.shot(tag)
     shot('signed-in')
@@ -319,7 +319,7 @@ try:
                 r = tev('notepad', f"JSON.stringify(S[{json.dumps(k)}])", 10)
                 if r == json.dumps(v): seen_np = round(time.time() - t1, 1)
             if seen_rd is None:
-                o = sh(f"busybox wget -q -O- --header \"X-Rudolf-Token: $(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token:\"[0-9a-f]*' | cut -d'\"' -f2)\" http://127.0.0.1:8080/api/desktop/settings | grep -o '\"{k}\":[^,}}]*'", 20, False)
+                o = sh(f"busybox wget -q -O- --header \"X-Rudolf-Token: $(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token\"*:\"[0-9a-f]*' | grep -o '[0-9a-f]*$\')\" http://127.0.0.1:8080/api/desktop/settings | grep -o '\"{k}\":[^,}}]*'", 20, False)
                 if f'"{k}":{json.dumps(v)}' in o: seen_rd = round(time.time() - t1, 1)
             if seen_rd is not None and seen_np is not None: break
         res3[k] = (seen_rd, seen_np)
@@ -354,7 +354,7 @@ try:
         if rnd % 2 == 0: shot(f'round{rnd}')
         out('widgets now:', st_get(sample(), 'weather'), mon_text()[:200])
     st = sample(); shot('end')
-    o = sh(f"busybox wget -q -O- --header \"X-Rudolf-Token: $(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token:\"[0-9a-f]*' | cut -d'\"' -f2)\" http://127.0.0.1:8080/api/desktop/settings | head -c 1500", 30)
+    o = sh(f"busybox wget -q -O- --header \"X-Rudolf-Token: $(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token\"*:\"[0-9a-f]*' | grep -o '[0-9a-f]*$\')\" http://127.0.0.1:8080/api/desktop/settings | head -c 1500", 30)
     kept = {k: f'"{k}":{json.dumps(v)}' in o for k, v in CH}
     ok('3c. after the run (apps opened and closed, Oracle, a restart) every changed setting is still there: nothing put the old ones back', all(kept.values()), kept)
     # ---- 4. the widgets
@@ -374,7 +374,7 @@ try:
     rep = {x: ts for x, ts in c.items() if len(ts) > 1}
     ok('5a. no notice popped up twice', not rep, rep)
     ok('5b. no "Real browser tabs are ready" on Native', not any('Real browser tabs' in x for x in c), c)
-    o = sh(f"busybox wget -q -O- --header \"X-Rudolf-Token: $(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token:\"[0-9a-f]*' | cut -d'\"' -f2)\" http://127.0.0.1:8080/api/desktop/settings | grep -o '\"notif\":\\[.*' | head -c 3000", 30)
+    o = sh(f"busybox wget -q -O- --header \"X-Rudolf-Token: $(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token\"*:\"[0-9a-f]*' | grep -o '[0-9a-f]*$\')\" http://127.0.0.1:8080/api/desktop/settings | grep -o '\"notif\":\\[.*' | head -c 3000", 30)
     titles = re.findall(r'"t":"([^"]*)"', o); dup = {t for t in titles if titles.count(t) > 1}
     out('the notifications\' list:', titles)
     ok('5c. the notifications\' list holds each event once', not dup, titles)

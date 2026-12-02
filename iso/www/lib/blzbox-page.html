@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Rudolf OS 1.6.3 (docs/plan-1.6.3.md Part 20, item 3c): the preview of an HTML page Blitzen wrote (desktop/blzbox61.js blzBoxPreview).
+     It was a srcdoc frame, which has the desktop page's policy; now this file, served with its own policy, opened sandboxed (allow-scripts
+     only: no origin; rudolfd also serves it with "Content-Security-Policy: sandbox allow-scripts"). The page Blitzen wrote goes into a
+     frame inside it (srcdoc: it has this file's policy and its own, both): no address it could reach (nothing loaded from anywhere,
+     no form, no frame, no link that goes anywhere: frame-src 'none'), pictures and media only from data: and blob:.
+     The desktop sends {html}, once. -->
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-src 'none'; child-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer"><title>Blitzen preview</title>
+<style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block}</style>
+<body>
+<script>
+(function(){var CSP="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'";
+ onmessage=function(e){if(e.source!==parent||!e.data||typeof e.data.html!='string')return;onmessage=null;var f=document.createElement('iframe');
+  f.setAttribute('sandbox','allow-scripts allow-modals');f.srcdoc='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP.replace(/"/g,'&quot;')+'">'+e.data.html;document.body.appendChild(f)};
+})();
+</script>

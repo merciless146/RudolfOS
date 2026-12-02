@@ -1,0 +1,1 @@
+document.getElementById('r').onclick=()=>parent.postMessage({__rudolfMemReload:1},'*');addEventListener('keydown',e=>{if(e.key=='F5'||(e.ctrlKey&&e.key=='r')){e.preventDefault();parent.postMessage({__rudolfMemReload:1},'*')}})

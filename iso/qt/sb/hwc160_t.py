@@ -103,7 +103,7 @@ def wav_loud(path, a, b):
             m = max(m, max(d), -min(d))
         return m
     except Exception as e: return f'ERR {e}'
-TOK = "$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token:\"[0-9a-f]*' | cut -d'\"' -f2)"
+TOK = "$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token\"*:\"[0-9a-f]*' | grep -o '[0-9a-f]*$\')"
 def api(sh, p, post=False):
     return sh(f"busybox wget -q -O- --header \"X-Rudolf-Token: {TOK}\" {'--post-data= ' if post else ''}http://127.0.0.1:8080/api/{p}", 30, False)
 # every key of the check (HWC_KROWS) as QEMU's key names

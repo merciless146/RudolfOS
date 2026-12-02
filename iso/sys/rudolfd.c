@@ -196,6 +196,33 @@ static char *run_out(const char *cmd)
 #include "rudolf-secrets.h"   /* 1.6.1 (plan-1.6.1 Part 26): the secret detector of Blitzen's guards (rudolfd-guard.inc) */
 #include "rudolfd-root.inc"   /* 1.6.1 (plan Part 11): what needs root, through the root helpers */
 #include "rudolfd-boottime.inc"  /* 1.6.1: the time before the kernel (firmware, boot loader) (plan-1.6.1 Part 12) */
+/* 1.6.3 (docs/plan-1.6.3.md Part 20, item 3d): the desktop page's strict policy: scripts only from this address (and blob:
+   workers, and WebAssembly for Luau), never inline or from eval; no plug-ins, no <base> elsewhere, never framed, forms only
+   here, pictures, media and fonts only from here, data: and blob:. Reported only (Content-Security-Policy-Report-Only)
+   until every page test runs clean with it (Part 20, items 3b and 3c) */
+#define CSP_SCRIPT "script-src 'self' 'wasm-unsafe-eval' blob:"
+#define CSP_REST "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; " \
+	"form-action 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:"
+#define CSP_STRICT CSP_SCRIPT "; " CSP_REST
+/* 1.6.3 (Part 20, item 3b): the page's own inline scripts, by hash: build19.py lists them in the page itself
+   (<meta name="rudolf-script-hashes" content="'sha256-…' …">, desktop/csphash.py); the page served is read for them, each checked
+   to be a sha256 source (base64 between quotes) and the list kept to 8 KB, and they are added to the policy's script-src */
+static void csp_hashes(const char *html, size_t n, char *out, size_t on)
+{
+	out[0] = 0; const char *k = "<meta name=\"rudolf-script-hashes\" content=\"";
+	const char *m = memmem(html, n < 65536 ? n : 65536, k, strlen(k)); if (!m) return;
+	const char *p = m + strlen(k), *e = memchr(p, '"', html + n - p); if (!e) return;
+	size_t o = 0;
+	while (p < e) {
+		while (p < e && *p == ' ') p++;
+		const char *t = p; while (t < e && *t != ' ') t++;
+		size_t l = t - p;
+		int ok = l > 10 && l < 64 && !strncmp(p, "'sha256-", 8) && p[l - 1] == '\'';
+		for (size_t i = 8; ok && i < l - 1; i++) if (!isalnum((unsigned char)p[i]) && p[i] != '+' && p[i] != '/' && p[i] != '=') ok = 0;
+		if (ok && o + l + 2 < on) { out[o++] = ' '; memcpy(out + o, p, l); o += l; out[o] = 0; }
+		p = t;
+	}
+}
 #ifndef RU_BIN
 #define RU_BIN "/usr/bin/rudolf-update"   /* (only looked for here: the updates helper runs it; host tests give another) */
 #endif
@@ -430,6 +457,16 @@ static void serve_fd_as(struct req *r, int f, const char *path, int dl)
 	   typed in Oracle). Their files the desktop itself reads (Quake's data, Emu's players) are not pages: unchanged. */
 	if (!dl && !strncmp(path, "/pkg/", 5) && !strncmp(mt, "text/html", 9))
 		cors = "Access-Control-Allow-Origin: *\r\nContent-Security-Policy: sandbox allow-scripts allow-forms allow-modals allow-downloads allow-pointer-lock\r\nX-Content-Type-Options: nosniff\r\n";
+	/* 1.6.3 (docs/plan-1.6.3.md Part 20, item 3c): the frames that run code the desktop did not write (Blitzen's sandbox and its
+	   pages' preview, a .RAPP app) have their own policy in them and are always opened sandboxed; served with the sandbox too, so they
+	   have no origin (no storage, no token, no rudolfd) also when opened some other way */
+	size_t pl = strlen(path);
+#define PATH_ENDS(x) (pl >= sizeof x - 1 && !strcmp(path + pl - (sizeof x - 1), x))
+	if (!dl && (PATH_ENDS("/lib/blzbox-run.html") || PATH_ENDS("/lib/blzbox-page.html")))
+		cors = "Access-Control-Allow-Origin: *\r\nContent-Security-Policy: sandbox allow-scripts\r\nX-Content-Type-Options: nosniff\r\n";
+	if (!dl && PATH_ENDS("/lib/rapp-frame.html"))
+		cors = "Access-Control-Allow-Origin: *\r\nContent-Security-Policy: sandbox allow-scripts allow-forms allow-modals\r\nX-Content-Type-Options: nosniff\r\n";
+#undef PATH_ENDS
 	if (dl && (!strncmp(mt, "text/html", 9) || !strcmp(mt, "text/javascript") || (strstr(mt, "xml") && strcmp(mt, "image/svg+xml")))) mt = "text/plain; charset=utf-8";
 	int l = snprintf(h, sizeof h, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %lld\r\nAccept-Ranges: bytes\r\n%s%s%sCache-Control: no-cache\r\nConnection: close\r\n\r\n",
 		partial ? 206 : 200, partial ? "Partial Content" : "OK", mt, (long long)(end - start + 1),
@@ -466,23 +503,8 @@ static int lsync_part(const char *body); static void lsync_merge(struct req *r);
    keys it changed (part), rudolfd puts them into the copy, and the copy's number (gen) is rudolfd's, so a page started later
    takes the copy only when another page changed it since. Standard and Lite: one page, all of it, as before.
    __rudolfLsQuiet: a value another page saved, taken into this page's storage without sending it back (oneapp59.js __oaSetIn). */
-static const char LSJS[] =
-	"(function(){var G='__rudolf_ls_gen',S=localStorage,P=Storage.prototype,si=P.setItem,ri=P.removeItem,cl=P.clear,t=0,"
-	"NAT=window.RUDOLFD&&RUDOLFD.engine=='native',dk={},dall=0;"
-	"try{var e=document.getElementById('rudolf-ls'),L=e&&JSON.parse(e.textContent);"
-	"if(L&&L.data&&L.gen>(+S.getItem(G)||0)){var ks=[];for(var i=0;i<S.length;i++)ks.push(S.key(i));"
-	"ks.forEach(function(k){if(k!=G&&!(k in L.data))ri.call(S,k)});for(var k in L.data)si.call(S,k,L.data[k]);si.call(S,G,String(L.gen))}}catch(x){}"
-	"function push(){t=0;try{var g=(+S.getItem(G)||0)+1;si.call(S,G,String(g));"
-	"if(NAT&&!dall){var st={},dl=[];for(var k in dk){var v=S.getItem(k);if(v===null)dl.push(k);else st[k]=v}dk={};"
-	"return fetch('/api/lsync',{method:'POST',headers:{'X-Rudolf-Token':RUDOLFD.token},body:JSON.stringify({gen:g,part:1,set:st,del:dl})}).then(function(r){return r.json()})"
-	".then(function(j){if(j&&j.gen>(+S.getItem(G)||0))si.call(S,G,String(j.gen))}).catch(function(){})}"
-	"var d={};for(var i=0;i<S.length;i++){var k=S.key(i);if(k!=G)d[k]=S.getItem(k)}dk={};dall=0;"
-	"return fetch('/api/lsync',{method:'POST',headers:{'X-Rudolf-Token':RUDOLFD.token},body:JSON.stringify({gen:g,data:d})}).catch(function(){})}catch(x){return Promise.resolve()}}"
-	"function sch(o){if(o===S&&!t)t=setTimeout(push,1500)}"
-	"P.setItem=function(k,v){si.call(this,k,v);if(k!=G&&this===S){dk[k]=1;sch(this)}};P.removeItem=function(k){ri.call(this,k);if(this===S){dk[k]=1;sch(this)}};P.clear=function(){cl.call(this);if(this===S){dall=1;sch(this)}};"
-	"window.__rudolfLsFlush=function(){if(t)clearTimeout(t);return push()};"
-	"window.__rudolfLsQuiet=function(k,v){si.call(S,k,v)};"
-	"addEventListener('pagehide',function(){if(t){clearTimeout(t);push()}})})();";
+/* (1.6.3 Part 20, item 3b: the storage copy's code, LSJS, is the page's own now, in its first script (desktop/base_v24.html):
+   rudolfd sends no script into the page, only data) */
 
 /* 1.6.1 (docs/plan-1.6.1.md Part 23 B, stage 2): the native desktop's apps' page, asked for by the page itself in an app's window
    (/?oa=ID: a/ID.html, made by build19.py with the page, named by its contents, the release's when the page's folder has none): served
@@ -514,7 +536,7 @@ static void serve_index(struct req *r, const char *root)
 	size_t lsn = 0;
 	char *ls = slurp(LSFILE, &lsn);
 	if (ls && (lsn < 2 || ls[0] != '{')) { free(ls); ls = NULL; lsn = 0; }
-	size_t cap = 4096 + sizeof LSJS + lsn * 6;
+	size_t cap = 4096 + lsn * 6;
 	char *inj = malloc(cap), *q = inj;
 	/* the error reporter sends uncaught page errors to /api/clientlog so they can be read from the console */
 	q += snprintf(q, cap, "<script type=\"application/json\" id=\"rudolf-ls\">");
@@ -523,12 +545,15 @@ static void serve_index(struct req *r, const char *root)
 	}
 	/* 1.5.7: which engine shows the desktop (the session writes it): with WebKit, websites open in Chromium's window */
 	char eng[16] = "chromium"; { char *e = slurp(RUN "/desktop-engine", NULL); if (e) { trim(e); if (!strcmp(e, "webkit") || !strcmp(e, "native")) snprintf(eng, sizeof eng, "%s", e); free(e); } }
-	q += sprintf(q, "</script><script>window.RUDOLFD={token:\"%s\",base:\"\",boot:\"%s\",media:\"%s\",live:%d,recovery:%d,engine:\"%s\"};"
-		"(function(){var n=0;function s(m){if(++n>200)return;try{fetch('/api/clientlog',{method:'POST',headers:{'X-Rudolf-Token':RUDOLFD.token},body:new Date().toISOString()+' '+String(m).slice(0,3000)})}catch(e){}}"
-		"addEventListener('error',function(e){s('error: '+e.message+' @'+(e.filename||'').split('/').pop()+':'+e.lineno+':'+e.colno)});"
-		"addEventListener('unhandledrejection',function(e){var r=e.reason;s('promise: '+(r&&r.stack||r))});window.__rdlog=s})();%s</script>",
-		token, boot_mode, media_mode, live, recovery, eng, LSJS);
-	if (mobile_build()) q += sprintf(q, "<script>window.RUDOLFD.mobile=1;</script>");   /* (1.6.1 Part 2: the mobile build's panels) */
+	/* 1.6.3 (docs/plan-1.6.3.md Part 20, item 3b): the page's values as data, never as a script (the page's policy runs no inline
+	   script but its own, listed by hash): the page's first script reads them (window.RUDOLFD), then starts the error reporter
+	   and the storage copy. The token is hex, the engine one of three words, boot and media rudolfd's own words: still kept to
+	   letters, digits and - here, so the JSON is always well formed */
+	char bm[24], mm[24]; snprintf(bm, sizeof bm, "%s", boot_mode); snprintf(mm, sizeof mm, "%s", media_mode);
+	for (char *c = bm; *c; c++) if (!isalnum((unsigned char)*c) && *c != '-') *c = '-';
+	for (char *c = mm; *c; c++) if (!isalnum((unsigned char)*c) && *c != '-') *c = '-';
+	q += sprintf(q, "</script><script type=\"application/json\" id=\"rudolfd-boot\">{\"token\":\"%s\",\"base\":\"\",\"boot\":\"%s\",\"media\":\"%s\",\"live\":%d,\"recovery\":%d,\"engine\":\"%s\"%s}</script>",
+		token, bm, mm, live ? 1 : 0, recovery ? 1 : 0, eng, mobile_build() ? ",\"mobile\":1" : "");   /* (mobile: 1.6.1 Part 2, the mobile build's panels) */
 	size_t il = q - inj;
 	free(ls);
 	char *h = strstr(html, "<head>");
@@ -540,12 +565,19 @@ static void serve_index(struct req *r, const char *root)
 	   so a list would stop only plain http; the protection is that nothing a file holds runs here: safeHtml and the
 	   sandboxed frames.)
 	   1.6.2 (docs/plan-1.6.2.md Part 14): and no script from another site: this page holds the token, and the frames it draws itself
-	   (srcdoc: Oracle's own pages, Blitzen's sandbox) have its policy too. Scripts come only from this address (www/lib, www/a, the
-	   Library's /pkg/), the page's own code and blob: workers; Ruffle plays in its own sandboxed frame (www/lib/ruffle-frame.html).
+	   (srcdoc: Oracle's own pages) have its policy too. Scripts come only from this address (www/lib, www/a, the
+	   Library's /pkg/), the page's own code and blob: workers; Ruffle plays in its own sandboxed frame (www/lib/ruffle-frame.html),
+	   and (1.6.3, Part 20, item 3c) Blitzen's sandbox and .RAPP apps in theirs (www/lib/blzbox-run.html, blzbox-page.html, rapp-frame.html).
 	   'unsafe-inline' and 'unsafe-eval' stay for now: the page's inline handlers, Oracle's own pages' scripts and Blitzen's sandbox
 	   use them; the page's own copy says the same (base_v24.html), so the page has it on every engine and on the web too. */
-	reply(r->fd, 200, "text/html; charset=utf-8", out, n + il, "Content-Security-Policy: object-src 'none'; base-uri 'self'; "
-		"script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:\r\n");
+	/* 1.6.3 (docs/plan-1.6.3.md Part 20, item 3a): the strict policy (item 3d) reported first, not enforced: what it would
+	   stop is sent to csp/report (below), counted and logged, while the policy above still decides */
+	{ char hs[8192], hd[9216]; csp_hashes(html, n, hs, sizeof hs);
+	  snprintf(hd, sizeof hd, "Content-Security-Policy: object-src 'none'; base-uri 'self'; "
+		"script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:\r\n"
+		"Content-Security-Policy-Report-Only: " CSP_SCRIPT "%s; " CSP_REST "; report-uri /api/csp/report; report-to rudolf-csp\r\n"
+		"Reporting-Endpoints: rudolf-csp=\"/api/csp/report\"\r\n", hs);
+	  reply(r->fd, 200, "text/html; charset=utf-8", out, n + il, hd); }
 	free(out); free(html); free(inj);
 }
 
@@ -4981,6 +5013,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-game.inc"      /* 1.6.1: game mode (plan-1.6.1 Part 19) */
 #include "rudolfd-lxprog.inc"    /* 1.6.2: Linux apps' progress on their taskbar buttons (plan-1.6.2 Part 25b) */
 #include "rudolfd-gpu.inc"       /* 1.6.1: Settings › Display › Graphics driver (plan-1.6.1 Part 19) */
+#include "rudolfd-csp.inc"       /* 1.6.3: the desktop page's Content-Security-Policy reports (plan-1.6.3 Part 20) */
 #include "rudolfd-duel.inc"      /* 1.6.2: the LAN game relay for two-player Library games (plan-1.6.2 Part 30) */
 #include "rudolfd-vpn.inc"       /* 1.6.2: a VPN for the whole computer (plan-1.6.2 Part 33) */
 #include "rudolfd-scan.inc"      /* 1.6.2: scanning, the Scan app's requests (plan-1.6.2 Part 34) */
@@ -5242,6 +5275,7 @@ static void api(struct req *r)
 	const char *p = r->path + 5;   /* after /api/ */
 	int post = !strcmp(r->method, "POST");
 	if (!strcmp(p, "ping")) { reply_ok(r->fd, "rudolfd"); return; }
+	if (!strcmp(p, "csp/report") && !post) { api_csp_counts(r); return; }   /* 1.6.3 Part 20: the counts only (the reports: before the token) */
 	if (!strcmp(p, "info")) { api_info(r); return; }
 	if (!strcmp(p, "webkey")) { api_webkey(r); return; }   /* (1.6.1 Part 20: rudolfd-webkey.inc) */
 	if (!strcmp(p, "sleep")) { api_sleep(r); return; }   /* (1.6.0: what the last sleep did, the hardware check) */
@@ -6319,6 +6353,12 @@ static void handle(int fd)
 		r.body[r.blen] = 0;
 	}
 	if (strstr(r.path, "..")) { reply_err(fd, 400, "bad path"); goto out; }
+	/* 1.6.3 (Part 20, item 3a): the browser sends a policy's reports itself, without the token: that one request is taken
+	   without it, from the desktop only (the peer check), and only counted and logged (csp_report) */
+	if (!strcmp(r.path, "/api/csp/report") && !strcmp(r.method, "POST")) {
+		int pd = peer_desktop(fd); if (!pd) { peer_refused(fd, r.path); goto out; }
+		csp_report(&r); goto out;
+	}
 	if (!strncmp(r.path, "/api/", 5)) {
 		if (strcmp(r.tok, token)) { reply_err(fd, 403, "missing token"); goto out; }
 		{ int pd = peer_desktop(fd); if (!pd) { peer_refused(fd, r.path); goto out; } if (pd < 0) peer_unchecked_note(); }   /* (plan 15.1) */

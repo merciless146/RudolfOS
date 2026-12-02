@@ -27,7 +27,10 @@ function oraRdbLoad() {
 async function oraArticle(html, u) {
   await oraRdbLoad();
   const d = new DOMParser().parseFromString(String(html || ''), 'text/html');
-  try { d.querySelectorAll('base').forEach(b => b.remove()); const b = d.createElement('base'); b.href = /^(https?|file):/i.test(u) ? u : 'about:blank'; (d.head || d.documentElement).prepend(b) } catch (e) {}
+  /* (1.6.3 Part 20: its addresses made whole here, from the page's own address, rather than by a <base>, which the desktop page's
+     policy (base-uri 'self') does not allow even in a parsed copy) */
+  try { d.querySelectorAll('base').forEach(b => b.remove()); if (/^(https?|file):/i.test(u)) d.querySelectorAll('[href],[src]').forEach(x => { for (const k of ['href', 'src']) { const v = x.getAttribute(k);
+    if (v != null && !/^(#|[a-z][a-z0-9+.-]*:)/i.test(v.trim())) try { x.setAttribute(k, new URL(v, u).href) } catch (e) {} } }) } catch (e) {}
   let a = null; try { a = new Readability(d, {charThreshold: 300, keepClasses: false}).parse() } catch (e) { a = null }
   if (!a || !a.content || (a.length || 0) < 200) return null;
   /* made safe, then what a reader has no use for left out: forms and their fields, styles, media that would play */
@@ -66,22 +69,7 @@ pre,code{font-family:"DejaVu Sans Mono",monospace;font-size:.85em}pre{overflow:a
 table{border-collapse:collapse;max-width:100%}td,th{border:1px solid var(--bd);padding:4px 8px}::highlight(rd-say){background-color:var(--hl);color:inherit}
 @media print{#bar{display:none}body{background:#fff;color:#000}}`;
   const ff = font ? `@font-face{font-family:'OpenDyslexic';src:url(${font}) format('woff2')}` : '';
-  const js = `(function(){var P=${JSON.stringify(p).replace(/</g, '\\u003c')},R=document.documentElement,$=function(i){return document.getElementById(i)},say=function(m){parent.postMessage(m,'*')};
-function ap(){R.dataset.th=P.th;R.dataset.ff=P.ff;R.style.setProperty('--sz',P.sz+'px');R.style.setProperty('--w',{n:'560px',m:'680px',w:'880px'}[P.w]||'680px');$('th').value=P.th;$('ff').value=P.ff;$('w').value=P.w}
-function set(k,v){P[k]=v;ap();say({rdr:'prefs',p:P})}ap();
-$('sm').onclick=function(){set('sz',Math.max(14,P.sz-2))};$('lg').onclick=function(){set('sz',Math.min(32,P.sz+2))};
-$('th').onchange=function(){set('th',this.value)};$('ff').onchange=function(){set('ff',this.value)};$('w').onchange=function(){set('w',this.value)};
-$('x').onclick=function(){say({rdr:'exit'})};$('pr').onclick=function(){say({rdr:'print'})};
-var S=[],B=[].slice.call(document.querySelectorAll('main h1,main h2,main h3,main h4,main h5,main h6,main p,main li,main blockquote,main figcaption,main pre'));
-B=B.filter(function(b){return !B.some(function(o){return o!==b&&o.contains(b)})});
-B.forEach(function(b,bi){var t=b.textContent||'',re=/[^.!?\\u3002]+[.!?\\u3002]*\\s*/g,m;while((m=re.exec(t))){if(!m[0].trim())continue;S.push([bi,m.index,m.index+m[0].length,m[0].trim()])}});
-function rng(s){var b=B[s[0]],w=document.createTreeWalker(b,NodeFilter.SHOW_TEXT),n,o=0,r=document.createRange(),st=0;while((n=w.nextNode())){var l=n.data.length;if(!st&&o+l>=s[1]){r.setStart(n,s[1]-o);st=1}if(st&&o+l>=s[2]){r.setEnd(n,s[2]-o);return r}o+=l}return null}
-$('rd').onclick=function(){say(this.getAttribute('aria-pressed')=='true'?{rdr:'stop'}:{rdr:'read',s:S.map(function(x){return x[3]})})};
-addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d)return;
- if(typeof d.rdhl=='number'){try{if(CSS.highlights){CSS.highlights.delete('rd-say');var s=S[d.rdhl],r=s&&rng(s);if(r){CSS.highlights.set('rd-say',new Highlight(r));var q=r.getBoundingClientRect();if(q.top<50||q.bottom>innerHeight)B[s[0]].scrollIntoView({block:'center'})}}}catch(x){}}
- if(typeof d.rdreading=='boolean'){$('rd').setAttribute('aria-pressed',String(d.rdreading));$('rd').textContent=d.rdreading?'⏹ Stop reading':'🔊 Read aloud'}});
-document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('main a[href]');if(!a)return;e.preventDefault();var h=a.href;if(/^https?:/i.test(h))say({go:h})});
-addEventListener('keydown',function(e){if(e.key=='F9'){e.preventDefault();say({rdr:'exit'})}else if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.code=='KeyF'){e.preventDefault();say({rfkey:'cf'})}})})()`;
+  /* (1.6.3 Part 20, item 3b: the reader's script is desktop/frames63/oracle-reader.js, its settings as data) */
   return `<!doctype html><html lang="${oraRdEsc(a.lang || 'en')}" dir="${a.dir}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">`
     + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${n}'; style-src 'unsafe-inline'; img-src https: http: data:; font-src data:; base-uri 'none'; form-action 'none'">`
     + `<title>${oraRdEsc(a.title || 'Reader')}</title><style>${ff}${css}</style><body><div id="bar" role="toolbar" aria-label="Reader"><button id="sm" title="Smaller text">A−</button><button id="lg" title="Larger text">A+</button>`
@@ -89,7 +77,7 @@ addEventListener('keydown',function(e){if(e.key=='F9'){e.preventDefault();say({r
     + `<select id="ff" title="Font"><option value="serif">Serif</option><option value="sans">Sans</option>${font ? '<option value="dys">OpenDyslexic</option>' : ''}</select>`
     + `<select id="th" title="Colours"><option value="light">Light</option><option value="sepia">Sepia</option><option value="dark">Dark</option></select>`
     + `<button id="rd" aria-pressed="false" title="Read the article aloud">🔊 Read aloud</button><button id="pr" title="Print the article">🖨 Print</button><span class="sp"></span><button id="x" title="Back to the page (F9)">✕ Exit reader</button></div>`
-    + `<main><h1 id="t">${oraRdEsc(a.title || '')}</h1>${meta ? `<div id="m">${meta}</div>` : ''}<article>${a.html}</article></main><script nonce="${n}">${js}</scr` + `ipt></body></html>`;
+    + `<main><h1 id="t">${oraRdEsc(a.title || '')}</h1>${meta ? `<div id="m">${meta}</div>` : ''}<article>${a.html}</article></main>${frameData('rd-p', p)}${frameJs('oracle-reader').replace('<scr' + 'ipt>', '<scr' + 'ipt nonce="' + n + '">')}</body></html>`;
 }
 const ORA_RD_TABS = new WeakMap();
 let ORA_RD_FONT = null;

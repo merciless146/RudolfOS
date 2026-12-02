@@ -11,6 +11,7 @@ static const char *const CONFINE_PURE[] = {
 	"apps/update",
 	"check",
 	"clientlog",
+	"csp/report",
 	"desktop/dropped",
 	"desktop/engine",
 	"download/*",

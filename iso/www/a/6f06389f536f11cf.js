@@ -101,3 +101,5 @@ async function luauBlitzen(code,lang){let notChecked='';const kind=luauKind(code
  else if(kind=='roblox')return{ok:false,error:'A Roblox game script runs only in Roblox.'};
  const r=await luauRun(code,{pilot:kind=='pilot'});if(r.ok)r.out=notChecked+(kind=='pilot'?'(simulated: Waste of Space is not running; the parts below are stand-ins)\n':'')+r.out;return r}
 
+
+__OAG["luau30.js"]={"LUAU":()=>LUAU,"LUAU_LIB":()=>LUAU_LIB,"LUAU_WORKER":()=>LUAU_WORKER,"LUAU_ROBLOX_GAME":()=>LUAU_ROBLOX_GAME};
