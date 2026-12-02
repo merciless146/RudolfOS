@@ -574,7 +574,7 @@ static void serve_index(struct req *r, const char *root)
 	   (srcdoc: Oracle's own pages) have its policy too. Ruffle plays in its own sandboxed frame (www/lib/ruffle-frame.html),
 	   and (1.6.3, Part 20, item 3c) Blitzen's sandbox and .RAPP apps in theirs (www/lib/blzbox-run.html, blzbox-page.html, rapp-frame.html).
 	   1.6.3 (docs/plan-1.6.3.md Part 20, item 3d): the strict policy (CSP_SCRIPT, the page's own hashes, CSP_REST) enforced, no
-	   more 'unsafe-inline' or 'unsafe-eval' (reported first, item 3a; the page made to need neither, items 3b and 3c). What it
+	   more unsafe-inline or unsafe-eval (reported first, item 3a; the page made to need neither, items 3b and 3c). What it
 	   still stops is reported to csp/report (rudolfd-csp.inc). The page's own copy (base_v24.html's meta, made by csphash.py)
 	   says the same, so the page has it on every engine and on the web too. */
 	{ char hs[8192], hd[9216]; csp_hashes(html, n, hs, sizeof hs);
