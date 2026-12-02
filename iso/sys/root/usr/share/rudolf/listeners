@@ -6,6 +6,7 @@
 # (1.6.3, docs/plan-1.6.3.md Part 2: fingerprint readers listen on nothing: the fprint root helper talks to libfprint for
 # rudolfd only, started for each request; there is no fprintd, no D-Bus name and no socket for the reader.)
 tcp	127.0.0.1:8080	rudolfd	always	the desktop's processes (its memory group) and root; /lib/ /pkg/ /dlf/ and the page's files: every program on the computer	the page and /api/ only for the desktop's memory group (15.1) or root, /api/ with the per-boot token too; loopback only
+tcp	127.0.0.1:8731	rudolfd	always (1.6.3 Part 7: the extensions' update address; found missing here by the install-beside QEMU check, 2026-12-02)	the desktop's Chromium (its extension updater); any program on this computer could	loopback only; no token and never the API: serve_ext() answers the update list and the two signed extensions by name, and the same "not here" to everything else, one deadline for the whole request
 tcp	127.0.0.1:8099	llama-server	while Blitzen's model is loaded (rudolf-ai)	rudolfd	runs as the "ai" user; answers only requests with the random key in /run/rudolf/ai/key (root only), which rudolfd adds; loopback only
 tcp	0.0.0.0:8443	rudolf-remote	only while remote access is on (Settings › Remote access)	people on the network with the pairing code, then a Rudolf OS account	TLS (the computer's own certificate); the 6-digit pairing code once per browser, an account's password (PBKDF2), five wrong tries lock it a minute; the person at the computer approves unless the account may connect unattended; the firewall
 tcp6	:::8443	rudolf-remote	only while remote access is on	as above	as above
@@ -20,6 +21,8 @@ unix	/tmp/.X11-unix/X0	Xorg	always (the display)	as above	as above (Xvfb on the 
 unix	/run/dbus/system_bus_socket	dbus-daemon	while Bluetooth or the modem service runs	every program on the computer	D-Bus's own policy (/etc/rudolf/dbus-system.conf): BlueZ, bluealsa and ModemManager only, method calls checked by the bus
 unix	/run/user/*/bus	dbus-daemon	the session (signed in)	the desktop user's programs	the socket is the user's (0700 runtime folder); D-Bus checks the user (EXTERNAL)
 unix	/run/user/*/pulse/native	pulseaudio	the session	the desktop user's programs	the runtime folder is the user's (0700); auth-anonymous inside it
+unix	/run/user/*/pipewire-0	pipewire	the session (1.6.3 Part 9: PipeWire beside PulseAudio, for the camera and capture; found missing here by the install-beside QEMU check)	the desktop user's programs	the runtime folder is the user's (0700); PipeWire's own access module
+unix	/run/user/*/pipewire-0-manager	pipewire	the session (as above: the session manager's socket, WirePlumber's)	the desktop user's programs	as above
 unix	/run/user/*/keyring/*	gnome-keyring-daemon	the signed-in account's session (1.6.0 Part 14: its keyring, the Secret Service)	that account's programs	the runtime folder is the account's user's (0700); the Secret Service itself is on the account's session bus
 unix	/run/rudolf/pulse/native	pulseaudio	the session (15.3)	the accounts' own Linux users (the audio group)	the folder is rudolf:audio 0750; auth-anonymous inside it
 unix	/run/user/*/.flatpak-helper/*	flatpak	while a Flatpak app runs	that app's sandbox	Flatpak's own
