@@ -8,6 +8,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **Blitzen's guard could let half of one of this computer's own tokens through** (rudolf-secrets.h): a token asked for in
+  two parts whose second part happened to be letters alone (about one GitHub token in twenty) had that part come out whole; such a
+  part (three capitals and three small letters at least) is now one of the token's pieces, hidden as the others are. Found by
+  blzguard161_t.py failing now and then; secrets161_t.py has the case.
 - Added: **Format a USB stick, its request and its root helper** (docs/plan-1.6.3.md Part 16): `drives/format` and
   `drives/format-info`: FAT32, exFAT, NTFS or ext4 with a name, quick or with every byte erased (with progress); one partition (MBR
   for FAT32 and exFAT, as Windows does); any signed-in account, no administrator's password, never the Guest session; only USB
