@@ -25,6 +25,7 @@ static const char *const CONFINE_PURE[] = {
 	"memory/iam",
 	"memory/settings",
 	"native/run",
+	"oracle/saved/*",
 	"origin",
 	"ping",
 	"pointer",

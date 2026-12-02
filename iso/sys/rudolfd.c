@@ -449,7 +449,10 @@ static void serve_fd_as(struct req *r, int f, const char *path, int dl);
 static void rapp_frame_serve(struct req *r, int f, const char *path);   /* rudolfd-rappnet.inc (1.6.3, plan-1.6.3 Part 20, item 6) */
 static void serve_file_as(struct req *r, const char *path, int dl) { serve_fd_as(r, open(path, O_RDONLY | O_CLOEXEC), path, dl); }
 /* 1.5.6: an open file (home/read opens it inside the account's folder; path gives its type) */
-static void serve_fd_as(struct req *r, int f, const char *path, int dl)
+/* (1.6.3, Part 20 item 7: FORCE, when given, is the whole of the extra headers: a saved web page's folder, rudolfd-saved.inc) */
+static void serve_fd_x(struct req *r, int f, const char *path, int dl, const char *force);
+static void serve_fd_as(struct req *r, int f, const char *path, int dl) { serve_fd_x(r, f, path, dl, NULL); }
+static void serve_fd_x(struct req *r, int f, const char *path, int dl, const char *force)
 {
 	struct stat st;
 	if (f < 0 || fstat(f, &st) || S_ISDIR(st.st_mode)) { if (f >= 0) close(f); reply_err(r->fd, 404, "not found"); return; }
@@ -482,8 +485,9 @@ static void serve_fd_as(struct req *r, int f, const char *path, int dl)
 		cors = "Access-Control-Allow-Origin: *\r\nContent-Security-Policy: sandbox allow-scripts\r\nX-Content-Type-Options: nosniff\r\n";
 	/* (1.6.3, Part 20, item 6: a .RAPP app's frame has the internet only when the signed-in account allowed that app:
 	   rudolfd-rappnet.inc serves it with the policy that choice gives) */
-	if (!dl && PATH_ENDS("/lib/rapp-frame.html")) { rapp_frame_serve(r, f, path); return; }
+	if (!dl && !force && PATH_ENDS("/lib/rapp-frame.html")) { rapp_frame_serve(r, f, path); return; }
 #undef PATH_ENDS
+	if (force) cors = force;
 	if (dl && (!strncmp(mt, "text/html", 9) || !strcmp(mt, "text/javascript") || (strstr(mt, "xml") && strcmp(mt, "image/svg+xml")))) mt = "text/plain; charset=utf-8";
 	int l = snprintf(h, sizeof h, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %lld\r\nAccept-Ranges: bytes\r\n%s%s%sCache-Control: no-cache\r\nConnection: close\r\n\r\n",
 		partial ? 206 : 200, partial ? "Partial Content" : "OK", mt, (long long)(end - start + 1),
@@ -5021,6 +5025,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-drop.inc"      /* 1.6.1: files dropped from outside onto the native desktop (plan-1.6.1 Part 13) */
 #include "rudolfd-know.inc"      /* 1.6.0: Blitzen knows the system (plan Part 18) */
 #include "rudolfd-rappnet.inc"   /* 1.6.3: .RAPP apps and the internet, asked once per app (plan-1.6.3 Part 20, item 6) */
+#include "rudolfd-saved.inc"     /* 1.6.3: web pages saved to C:, their scripts run sandboxed (plan-1.6.3 Part 20, item 7) */
 #include "rudolfd-guard.inc"     /* 1.6.1: Blitzen hardened against giving away secrets (plan-1.6.1 Part 26) */
 #include "rudolfd-dev.inc"       /* 1.6.0: Blitzen as a developer's agent (plan Part 19) */
 #include "rudolfd-webpw.inc"     /* 1.6.3: Oracle's own password manager, its passwords in the account's keyring (plan-1.6.3 Part 7) */
@@ -5796,6 +5801,7 @@ static void api(struct req *r)
 	/* (1.6.3, N39) these answer GETs too (keyring/list, oracle/pw/list, sysext/status, gpu/driver and its licence, game/status),
 	   each refusing its actions without POST itself: after the line below, every GET of theirs was answered 400 "use POST" */
 	if (!strncmp(p, "keyring/", 8)) { api_keyring(r, p + 8, post); return; }   /* 1.6.0 (plan Part 14) */
+	if (!strncmp(p, "oracle/saved/", 13)) { api_saved(r, p + 13, post); return; }   /* 1.6.3 (plan-1.6.3 Part 20, item 7) */
 	if (!strcmp(p, "rapp/net") || !strncmp(p, "rapp/net/", 9)) { api_rappnet(r, p[8] ? p + 9 : "", post); return; }   /* 1.6.3 (plan-1.6.3 Part 20, item 6) */
 	if (!strncmp(p, "oracle/pw/", 10)) { api_webpw(r, p + 10, post); return; }   /* 1.6.3 (plan-1.6.3 Part 7): Oracle's passwords */
 	if (!strcmp(p, "oracle/inpage")) { api_owm(r, post); return; }   /* 1.6.3 (plan-1.6.3 Part 5): its websites' mount (GET: its state) */
@@ -6392,6 +6398,8 @@ static void handle(int fd)
 		if (!strncmp(p, "home:", 5)) home_serve_link(&r, p + 5); else serve_fd_as(&r, dl_open_file(p, O_RDONLY), p, 1);   /* (1.6.3 review: dl/link's, opened again as it was checked) */
 		free(p); goto out;
 	}
+	/* 1.6.3 (Part 20, item 7): a web page saved to C:, from its own folder (rudolfd-saved.inc); to the desktop only, as the page */
+	if (!strncmp(r.path, "/sp/", 4)) { int pd = peer_desktop(fd); if (!pd) { peer_refused(fd, r.path); goto out; } sp_serve(&r); goto out; }
 	char root[256];
 	www_root(root, sizeof root);
 	if (!strcmp(r.path, "/") || !strcmp(r.path, "/index.html")) {
