@@ -137,6 +137,83 @@ accent colours), its memory at idle against the web version, built in the releas
   three open together free roughly 200-350 MB.
 - **The owner's checklist:** each app on the Vivobook against Chromium mode's (every menu and toolbar button, a real
   document, spreadsheet and presentation of the owner's, printing), light and dark; the memory in Task Manager.
+#### Files: Word compatibility (the owner, 2026-12-02)
+SpreadsheetPro and PresentPro already read and write real Office files (`sprof45.js`'s `spToXlsx`/`spFromXlsx`,
+`pprof45.js`'s `ppToPptx`/`ppFromPptx`, on the JSZip 3.10.1 the page already ships, MIT, in `base_v24.html`). WordPro does
+not: its ".DOC" is the page's HTML behind a `<!--wp:` header, so Word and LibreOffice see a mislabelled web page, and
+WordPro opens no Word file at all -- neither .DOCX nor the old binary .DOC. This section closes that gap, in this order,
+one PR per item, each based on `main`; item 6 only once items 1-5 are merged. The rules for every item: Chromium is the
+baseline and the page is never changed to make a native comparison pass; .RSHEET, .RDECK, .XLSX and .PPTX do not shift;
+no new library unless one is truly needed (then MIT, BSD or Apache only, its exact version pinned and its licence beside
+it); each app stays inside Part 1's 1 MB budget and out of `NATIVE_APPS[]`; no binary fixture is committed; and each
+item adds its checks beside the existing ones and its own Status note under WordPro here, in the earlier notes' shape.
+What the tree holds today (read 2026-12-02, `main` 28f9a943): `FD_DOC` (`filedlg59.js`) is `Rich document (.DOC)`,
+`Web page (.HTM, .HTML)`, `Text (no formatting) (.TXT)`, and **WordLite** (`base_v24.html`, `defName:'LETTER.DOC'`)
+uses the same list; `files25.js` opens `DOC`, `TXT` and `RTF` with WordPro; Settings' Default apps (`settings25.js`'s
+`exts`) lists `DOC` and neither `RDOC` nor `DOCX`; `OFFICE_APPS` (`office45.js`) describes WordPro as "Documents (.DOC,
+.TXT)"; the only lines that tell a person about .DOC are WordPro's own Notey's (its `KB` entry "saves to the C: drive as
+a .DOC file" and its first `TIPS` line) -- Help's menu has none; `offEsc`, `offX`, `offXml` and `offDataUrl` are in
+`office45.js` under those names; the page's Office test is `iso/qt/shell2/office_t.js`, the native one
+`iso/qt/native/wordpro_t.sh` (`wordpro-check.yml`), and the native `wordpro.c` writes `LETTER.DOC` too.
+1. **WordPro's own format, renamed honestly: .RDOC.** The same bytes -- the page's HTML with its `<!--wp:` header and
+   `<style data-wp>`, everything WordPro keeps -- under the name SpreadsheetPro's .RSHEET and PresentPro's .RDECK already
+   give their own formats. New documents save as .RDOC by default (`LETTER.RDOC`), and the Save
+   dialog's types (`FD_DOC`) become, in this order: "WordPro document (.RDOC)", "Word document (.DOCX)", "Web page
+   (.HTM)", "Text (.TXT)". **WordLite keeps today's three types** under a list of its own, since it writes HTML only and
+   must not offer a .DOCX it cannot make (whether WordLite's own .DOC is renamed as well is the owner's to decide; this
+   item does not touch it). **Opening is by content, never by the name alone:** a zip holding `word/document.xml` is
+   .DOCX; an OLE compound file (`D0 CF 11 E0 A1 B1 1A E1`) is the old Word .DOC; text that starts with `<!--wp:`, or is
+   HTML, is WordPro's own. So every .DOC WordPro saved before still opens, and is saved as .RDOC from then on -- said once,
+   when that first save renames it, not on every save. `files25.js` opens .RDOC, .DOC and .DOCX with WordPro; Settings'
+   Default apps gain .RDOC and .DOCX (Settings' search unaffected, its index regenerated only if a label changes);
+   `OFFICE_APPS`' line names .RDOC and .DOCX; Notey's two lines say .RDOC. Until items 2 and 3 land, a .DOCX or an old
+   .DOC answers with a clear "not readable yet", never a document that looks wrong.
+   *Its checks:* an old .DOC opens; .RDOC round trips byte for byte; a zip and an OLE file are recognised after being
+   renamed to something misleading (`.TXT`, `.RDOC`); the four dialog types in order; WordLite's list unchanged.
+2. **.DOCX, read and written** -- a new `desktop/wpdocx64.js` in the style of `sprof45.js` and `pprof45.js`: one mapping
+   table between the page's HTML and WordprocessingML, and the page's own JSZip.
+   - **Written:** paragraphs and the heading styles (Heading 1-6, Title); bold, italic, underline, strikethrough,
+     superscript and subscript; font, size, colour and highlight; alignment, indents and spacing; bulleted and numbered
+     lists (`numbering.xml`); tables with merged cells, borders and shading; pictures (`word/media`); hyperlinks; page
+     breaks; page size and margins (`sectPr`); headers and footers with page numbers; footnotes; comments
+     (`comments.xml`); and the table of contents as fields. What has no Word form (text boxes, the checklist's boxes, the
+     watermark unless it can be a header's shape) is **said once on save**, by name, never dropped silently.
+   - **Read:** the same set back into WordPro's HTML, rebuilt through a fixed list of elements and styles and escaped with
+     `offEsc` -- the file's own XML or HTML is never inserted. External links and images are never fetched (a linked
+     picture opens as its description, saying so).
+   - **Limits:** a zip over 50 MB, over 200 MB unpacked, or over 20,000 paragraphs is refused with a clear message saying
+     which limit, before anything is unpacked past it.
+   - *Its checks:* page -> .DOCX -> page for each feature of the written list; a hand-written .DOCX read; each limit's
+     refusal; a zip bomb; an external image left unfetched; markup in the file's text coming out escaped.
+3. **The old binary Word .DOC (Word 97-2003), read only.** The OLE compound file, the `WordDocument` stream's piece table
+   (CLX) for the text, paragraphs and tables as text, and bold, italic, underline and font size where the character runs
+   (CHPX) can be read. On opening, once: "Opened from an older Word format: some formatting may be missing. Save it as
+   .DOCX or .RDOC." Nothing is ever saved back to .DOC. An encrypted file, a Word 6 file and a damaged one each get a
+   message that says which, never a crash. The same limits and escaping as item 2.
+   *Its checks:* a small .DOC built inside the test or made on the runner (nothing binary committed); its text and
+   paragraph breaks; a bold word; an encrypted file's message; a truncated file's message.
+4. **Checked against LibreOffice, in CI** -- a check workflow that installs LibreOffice on the runner only, never in
+   Rudolf OS. Its fixtures are made fresh there: a known document written as HTML, converted by `soffice --headless
+   --convert-to docx` and `--convert-to doc`, each opened by WordPro with its text, headings, list, table and bold words
+   matching. WordPro's own .DOCX goes back through LibreOffice to text and to PDF: it opens, the text matches, the page
+   count is right; and WordPro -> .DOCX -> WordPro keeps the whole of item 2's set. The same for SpreadsheetPro's .XLSX
+   (values, formulas, sheet names, merged cells) and PresentPro's .PPTX (slide count, titles, text, pictures): opened
+   without repair, converted to PDF. The Word-only features that are not kept are listed in the PR **from those runs**,
+   never from memory; a check that cannot run is reported as not run, never as passed.
+5. **Native: the same files.** When the native WordPro's files step comes (today it writes the page's .DOC, `wordpro.c`'s
+   `LETTER.DOC`), it uses exactly these formats and this mapping: .RDOC by default, .DOCX through the same table, the old
+   .DOC read only, the same sniffing and limits. A test that a file saved by the page opens the same in the native app is
+   written now and **skips cleanly, saying so, while the native app has no files step** -- a skip that cannot be mistaken
+   for a pass. The page is never changed to match Native.
+6. **Optional, and last: OpenDocument** -- only once items 1-5 are done and merged: .ODT read and written in WordPro,
+   .ODS and .ODP read in SpreadsheetPro and PresentPro, checked against LibreOffice as in item 4. If it needs a new
+   library, the owner is asked first.
+- **Every item:** each new place that makes HTML from a file's data is reviewed, then `python3 iso/systools/htmlsinks.py
+  --update` is run from `iso/` and `iso/systools/htmlsinks.json` included; the PR says how far WordPro is, that it is
+  still out of `NATIVE_APPS[]`, and its size against the 1 MB budget.
+- **The owner's checklist:** a real Word .DOCX and an old .DOC from Word opened in WordPro; WordPro's .DOCX opened in Word
+  (or Word Online) and in LibreOffice; an .XLSX and a .PPTX from SpreadsheetPro and PresentPro opened in Excel and
+  PowerPoint.
 #### Status (2026-11-28, session): WordPro's menu bar -- the page's eight menus, and what they hold today
 - **The app had no menus at all** (its step 1 ended at the toolbar, and the plan's step 2 begins with the menu bar), so
   nothing the page puts behind a menu existed: Undo, Find, the zooms, the alignments, About. `wordpro.c` now has the
