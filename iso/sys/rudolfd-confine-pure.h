@@ -82,6 +82,8 @@ static const char *const CONFINE_START[] = {
 	"display",
 	"dl/*",
 	"downloads",
+	"drives/format",
+	"drives/format-info",
 	"duel/*",
 	"factory-reset",
 	"firewall",
