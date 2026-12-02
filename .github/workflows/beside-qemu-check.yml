@@ -11,7 +11,7 @@ name: Install beside QEMU check
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/beside63-run.txt', '.github/workflows/beside-qemu-check.yml', 'iso/qt/sb/beside63_q.py', 'iso/qt/sb/sbparts_pinned.sh']
+    paths: ['.github/beside63-run.txt', '.github/workflows/beside-qemu-check.yml', 'iso/qt/sb/beside63_q.py', 'iso/qt/sb/sbparts_pinned.sh', 'iso/sys/rudolf-gptadd.c', 'iso/sys/root/usr/lib/rudolf/grow.sh']
 permissions: {contents: read, actions: read}
 jobs:
   qemu:
@@ -85,7 +85,8 @@ jobs:
         run: |
           . iso/systools/hardflags.sh; mkdir -p fix/lib fix/bin
           for p in rudolf-gpt rudolf-gptadd; do gcc -O2 $HARD -o fix/bin/$p iso/sys/$p.c; done; python3 iso/systools/hardcheck.py fix/bin/*
-          for f in install.sh beside.sh besideinst.sh besiderm.sh grow.sh oscopy.sh; do cp iso/sys/root/usr/lib/rudolf/$f fix/lib/; done; ls -laR fix
+          for f in install.sh beside.sh besideinst.sh besiderm.sh grow.sh oscopy.sh; do cp iso/sys/root/usr/lib/rudolf/$f fix/lib/; done
+          mkdir -p fix/share && cp iso/sys/root/usr/share/rudolf/listeners fix/share/; ls -laR fix
       - name: beside63 in QEMU
         run: mkdir -p run && cd run && sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 ../iso/qt/sb/beside63_q.py ../kout ../rel ../boot-tree.iso ../ws/bootmgfw.efi ../fix ../parts/vars-beside.fd
       - if: always()

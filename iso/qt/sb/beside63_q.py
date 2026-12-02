@@ -22,7 +22,8 @@
 # Windows' four partitions are hashed (SHA-256) on the host before anything and after every start.
 #   python3 beside63_q.py KERNEL-DIR REL-DIR BOOT.ISO BOOTMGFW.EFI FIX-DIR VARS.fd
 #   KERNEL-DIR: testkernel.sh's (vmlinuz); REL-DIR: the release's four layers, manifest.txt, manifest.sig; BOOT.ISO: the boot
-#   image made from this tree's kernel; FIX-DIR: this tree's install scripts (lib/), rudolf-gpt and rudolf-gptadd (bin/);
+#   image made from this tree's kernel; FIX-DIR: this tree's install scripts (lib/), rudolf-gpt and rudolf-gptadd (bin/), its
+#   list of listeners (share/listeners, judged by the self-test);
 #   VARS.fd: OVMF's variables with Microsoft's keys, the test certificate in db and Secure Boot on.
 #   (SB_PARTS: OVMF_CODE_4M.secboot.fd; QEMU, QEMU_ACCEL as for the other checks here; root)
 # Writes beside63.txt, the serial lines of each start (bs*/serial.txt), screenshots, and QEMU's logs.
@@ -34,6 +35,7 @@ from guest import Guest
 from ser import Ser
 KDIR, REL, BOOTISO, WINEFI, FIX, VARS0 = (os.path.abspath(a) for a in sys.argv[1:7])
 PARTS = os.environ.get('SB_PARTS', '/nonexistent'); MEM = int(os.environ.get('MEM', '4096'))
+KSUF = os.environ.get('KSUFFIX', '-rudolf-test')   # (testkernel.sh's; a rehearsal with a release's own kernel: KSUFFIX=-rudolf)
 LOG = open('beside63.txt', 'w'); R = []; T0 = time.time()
 def out(*a):
     s = f'[{int(time.time() - T0):5d}s] ' + ' '.join(str(x) for x in a); print(s, flush=True); LOG.write(s + '\n'); LOG.flush()
@@ -133,6 +135,9 @@ os.remove(STICK + '.data')
 # ---------------------------------------------------------------- the check's own disk (read-only): this tree's scripts and helpers
 FD = os.path.join(W, 'fix'); shutil.copytree(FIX, FD); os.makedirs(f'{FD}/q', exist_ok=True)
 open(f'{FD}/q/boot0042.bin', 'wb').write(b'\x07\0\0\0' + mkwindisk.load_option(1 * MIB, 100 * MIB))
+# (a one-time start from any USB stick: a USB Class device path, any vendor and product, mass storage; UEFI's short form)
+_usb = bytes([3, 0x0f, 11, 0]) + b'\xff\xff\xff\xff' + bytes([8, 0xff, 0xff]) + bytes([0x7f, 0xff, 4, 0])
+open(f'{FD}/q/boot00b0.bin', 'wb').write(b'\x07\0\0\0' + struct.pack('<IH', 1, len(_usb)) + 'USB stick'.encode('utf-16-le') + b'\0\0' + _usb)
 open(f'{FD}/q/fetch', 'w').write(f'''#!/bin/sh
 # rudolf-update stick-fetch URL DIR, stood in for (as iso/qt/host/besideinst163_t.sh): the release kept on the stick
 cp -a /persist/qt-rel/. "$2/" || {{ echo "the stand-in release could not be copied"; exit 3; }}
@@ -142,6 +147,7 @@ open(f'{FD}/q/inplace.sh', 'w').write('''#!/bin/sh
 # this tree's install scripts and table programs put in place of the release's (each said: the same or not)
 mkdir -p /tmp/bfx; mountpoint -q /tmp/bfx || mount -o ro $(for d in /dev/vd?; do blkid $d | grep -q BESIDEFIX && echo $d; done | head -1) /tmp/bfx || exit 1
 for f in /tmp/bfx/lib/*; do n=${f##*/}; cmp -s $f /usr/lib/rudolf/$n && s=same || s=changed; cp $f /usr/lib/rudolf/$n; chmod 755 /usr/lib/rudolf/$n; echo "lib $n: $s"; done
+for f in /tmp/bfx/share/*; do [ -e "$f" ] || continue; n=${f##*/}; cmp -s $f /usr/share/rudolf/$n && s=same || s=changed; cp $f /usr/share/rudolf/$n; echo "share $n: $s"; done
 for f in /tmp/bfx/bin/*; do n=${f##*/}; cp $f /usr/bin/$n.new && chmod 755 /usr/bin/$n.new && mv -f /usr/bin/$n.new /usr/bin/$n; echo "bin $n: this tree's"; done
 echo inplace-done
 ''')
@@ -151,7 +157,7 @@ V=/sys/firmware/efi/efivars; G=8be4df61-93ca-11d2-aa0d-00e098032b8c
 hx() { od -An -tx1 -v "$1" 2>/dev/null | tr -d ' \\n'; }
 w() { echo "$1" | sed 's/\\(..\\)/\\1 /g' | awk '{for (i = 1; i < NF; i += 2) printf "%s%s ", toupper($(i+1)), toupper($i)}'; }
 echo "current $(w $(hx $V/BootCurrent-$G | cut -c9-))"; O=$(w $(hx $V/BootOrder-$G | cut -c9-)); echo "order $O"
-for n in $O; do f=$V/Boot$n-$G; echo "entry $n $(dd if=$f bs=1 skip=10 2>/dev/null | tr -d '\\000' | tr -c '[:print:]' '\\n' | head -1)"; echo "bytes $n $(hx $f)"; done
+for n in $O; do echo "bytes $n $(hx $V/Boot$n-$G)"; done
 echo "secureboot $(hx $V/SecureBoot-$G | cut -c9-)"
 ''')
 open(f'{FD}/q/winentry.sh', 'w').write('''#!/bin/sh
@@ -161,16 +167,18 @@ dd if=/tmp/bfx/q/boot0042.bin of=$V/Boot0042-$G bs=4096 2>/dev/null
 chattr -i $V/BootOrder-$G 2>/dev/null; { printf '\\007\\000\\000\\000\\102\\000'; tail -c +5 $V/BootOrder-$G; } > /tmp/bord
 dd if=/tmp/bord of=$V/BootOrder-$G bs=4096 2>/dev/null; echo winentry-done
 ''')
+for n in os.listdir(f'{FD}/q'): os.chmod(f'{FD}/q/{n}', 0o755)
 FIXIMG = os.path.abspath('w63fix.img'); sh_('truncate', '-s', '64M', FIXIMG); sh_('mkfs.ext4', '-q', '-F', '-L', 'BESIDEFIX', '-d', FD, FIXIMG)
 
 # ---------------------------------------------------------------- starting a computer, and its serial shell
 class Off(Exception): pass
-def boot(tag, stick, vars_from):
+def boot(tag, stick, vars_from, pick=True):
     extra = ['-drive', f'file={WIN},format=raw,if=none,id=w', '-device', 'nvme,drive=w,serial=windisk',
              '-drive', f'file={FIXIMG},format=raw,if=none,id=fx,readonly=on', '-device', 'virtio-blk-pci,drive=fx,serial=bfix']
-    # (the stick, when there, started first as a person picks it in the boot menu: bootindex; the drive's starts have no
-    #  bootindex at all, so the firmware's own BootOrder decides, as on the real computer)
-    if stick: extra += ['-device', 'qemu-xhci,id=xh', '-drive', f'file={STICK},format=raw,if=none,id=us', '-device', 'usb-storage,bus=xh.0,drive=us,serial=bstick,bootindex=0']
+    # (the stick, when there: at the first start picked by QEMU's bootindex; later by BootNext, a one-time choice as the
+    #  firmware's boot menu makes it, because OVMF rewrites BootOrder from bootindex and drops every entry QEMU did not name,
+    #  Windows' and Rudolf OS's too. The drive's starts have no bootindex: the firmware's own BootOrder decides.)
+    if stick: extra += ['-device', 'qemu-xhci,id=xh', '-drive', f'file={STICK},format=raw,if=none,id=us', '-device', 'usb-storage,bus=xh.0,drive=us,serial=bstick' + (',bootindex=0' if pick else '')]
     vm = sbvm.VM(tag, PARTS, [], secure=True, vars_from=vars_from, mem=MEM, extra=extra)
     g = Guest.__new__(Guest); g.N = vm.name; g.s = Ser(vm.ser_path); g.q = vm.q
     sl = open(os.path.join(vm.dir, 'serial.txt'), 'w'); rd0 = g.s.read
@@ -201,19 +209,23 @@ def run(g, c, t=120, show=True):
 def bg(g, c, t=2400):
     """a long command in the background, its output and exit status read when it ends"""
     f = os.path.join(W, 'bg.sh'); open(f, 'w').write(c + '\n'); g.put(f, '/tmp/bg63.sh', '644')
-    g.sh('rm -f /tmp/bg.rc /tmp/bg.log; (sh /tmp/bg63.sh > /tmp/bg.log 2>&1 < /dev/null; echo $? > /tmp/bg.rc) &', 30)
+    g.sh('rm -f /tmp/bg.rc /tmp/bg.log; (sh /tmp/bg63.sh > /tmp/bg.log 2>&1 < /dev/null; echo $? > /tmp/bg.rc) & echo started', 30)
     end = time.time() + t
     while time.time() < end:
-        o = g.sh('cat /tmp/bg.rc 2>/dev/null; echo; tail -1 /tmp/bg.log', 30)
+        o = g.sh('cat /tmp/bg.rc 2>/dev/null; echo; tail -1 /tmp/bg.log 2>/dev/null', 30)
         m = re.search(r'^(\d+)$', o, re.M)
         if m: break
-        out('  ...', o.strip().split('\n')[-1][:160]); time.sleep(20)
+        out('  ...', ([l for l in o.strip().split('\n') if "''ND" not in l] or [''])[-1][:160]); time.sleep(20)
     lg = g.sh('cat /tmp/bg.log', 60); out('$', c[:200]); out(lg.rstrip()[-5000:])
     return (int(m.group(1)) if m else None), lg
 def efi(g):
     o = run(g, 'sh /tmp/bfx/q/efi.sh', 60, False)
     cur = (re.search(r'^current (\S*)', o, re.M) or re.search('()', '')).group(1); order = (re.search(r'^order (.*)$', o, re.M) or re.search('()', '')).group(1).split()
-    ent = dict(re.findall(r'^entry (\S+) (.*)$', o, re.M)); byt = dict(re.findall(r'^bytes (\S+) (\S*)$', o, re.M))
+    byt = dict(re.findall(r'^bytes (\S+) (\S*)$', o, re.M)); ent = {}
+    for n, h in byt.items():   # (the variable: 4 bytes of attributes, then EFI_LOAD_OPTION: Attributes, FilePathListLength, Description)
+        b = bytes.fromhex(h)[10:]; i = 0
+        while i + 1 < len(b) and b[i:i + 2] != b'\0\0': i += 2
+        ent[n] = b[:i].decode('utf-16-le', 'replace')
     out('firmware: current', cur, '/ order', ' '.join(f'{n}({ent.get(n, "?")})' for n in order), '/ SecureBoot', (re.search(r'^secureboot (\S*)', o, re.M) or re.search('()', '')).group(1))
     return cur, order, ent, byt
 def down(vm, g):
@@ -231,11 +243,12 @@ def read_back(tag):
         r = subprocess.run(['debugfs', '-R', 'ls -l /var/log/starts', D], capture_output=True, text=True); out('read back starts:', r.stdout[-800:])
         os.remove(D)
     except Exception as e: out('read back:', e)
+FIXIN = "mkdir -p /tmp/bfx; D=$(for d in /dev/vd?; do blkid $d | grep -q BESIDEFIX && echo $d; done | head -1); mountpoint -q /tmp/bfx || mount -o ro $D /tmp/bfx; sh /tmp/bfx/q/inplace.sh"
 def started(g, tag, media, persist):
     o = run(g, "echo sb=$(cat /etc/rudolf/secureboot) media=$(cat /etc/rudolf/media) persist=$(cat /etc/rudolf/persist) slot=$(cat /etc/rudolf/slot) entry=$(cat /etc/rudolf/boot-entry) via=$(cat /etc/rudolf/bootvia); "
-               "echo lockdown=$(cat /sys/kernel/security/lockdown 2>/dev/null); echo unverified=[$(cat /etc/rudolf/unverified | tr '\\n' ' ')]; uname -r; uname -v; grep -c . /etc/rudolf/initramfs.log; cat /etc/rudolf/initramfs.log | tail -25", 60)
+               "echo lockdown=$(cat /sys/kernel/security/lockdown 2>/dev/null); echo unverified=[$(cat /etc/rudolf/unverified | tr '\\n' ' ')]; uname -r; uname -v; tail -12 /persist/var/log/boot-decisions.log", 60)
     ok(f'{tag}: Secure Boot on and the kernel locked down; this tree\'s kernel (its own build: {KHDR[:60]}...)',
-       'sb=1 ' in o and '[integrity]' in o and re.search(r'^\S+-rudolf-test$', o, re.M) and all(x in KHDR for x in re.findall(r'^(\S+-rudolf-test)$', o, re.M)) and re.search(r'^#\d+ .*$', o, re.M) and re.search(r'^(#\d+ .*)$', o, re.M).group(1).strip() in KHDR, o)
+       'sb=1 ' in o and '[integrity]' in o and re.search(rf'^\S+{KSUF}$', o, re.M) and all(x in KHDR for x in re.findall(rf'^(\S+{KSUF})$', o, re.M)) and re.search(r'^#\d+ .*$', o, re.M) and re.search(r'^(#\d+ .*)$', o, re.M).group(1).strip() in KHDR, o)
     ok(f'{tag}: started from {media}, RUDOLFDATA {persist}, slot a in this kernel (no handover), every layer checked against its signed list',
        f'media={media} ' in o and f'persist={persist} ' in o and 'slot=a ' in o and 'unverified=[]' in o, o)
     return o
@@ -247,7 +260,7 @@ try:
     vm, g, up = boot('bs1', True, VA)
     if not ok('1. the USB stick starts with Secure Boot on (shim, the menu and rudolf.efi signed by the test key in db)', up): raise Off()
     started(g, '1b', '/dev/sda1', '/dev/sda3')
-    o = run(g, "mkdir -p /tmp/bfx; D=$(for d in /dev/vd?; do blkid $d | grep -q BESIDEFIX && echo $d; done | head -1); mount -o ro $D /tmp/bfx && sh /tmp/bfx/q/inplace.sh", 120)
+    o = run(g, FIXIN, 120)
     ok('1c. this tree\'s install.sh, beside.sh, besideinst.sh, besiderm.sh, grow.sh, oscopy.sh, rudolf-gpt and rudolf-gptadd in place', 'inplace-done' in o, o)
     run(g, 'sh /tmp/bfx/q/winentry.sh', 60)
     cur, order, ent, byt = efi(g)
@@ -255,9 +268,9 @@ try:
     o = run(g, 'for b in /sys/block/nvme*n1; do echo ${b##*/} $(cat $b/device/serial); done; rudolf-gpt list /dev/nvme0n1 1; grep nvme0n1 /proc/mounts; sh /usr/lib/rudolf/install.sh beside --dry-run /dev/nvme0n1 --size 16; echo rc=$?', 120)
     ok('2. the plan (a dry run, nothing written): the drive is Windows\' four partitions and its free area; it can be done (0)', 'nvme0n1 windisk' in o and 'rc=0' in o and o.count('\npart ') >= 4, o)
     o = run(g, 'sh /usr/lib/rudolf/bootfiles.sh verify /persist/qt-rel/boot.iso; echo rc=$?', 180)
-    out('(the real check of a boot image, bootfiles.sh verify, on this test-signed one: ' + (o.strip().split('\n')[-2] if o.strip().count('\n') else o.strip()) + ' -- the install below stands it in, as besideinst163_t.sh does)')
+    out('(the real check of a boot image, bootfiles.sh verify, on this test-signed one: ' + ' / '.join(o.strip().split('\n')[-3:]) + ' -- the install below stands it in, as besideinst163_t.sh does)')
     rc, lg = bg(g, 'BESIDE_FETCH=/tmp/bfx/q/fetch BESIDE_RECFETCH=true BESIDE_VERIFY=true sh /usr/lib/rudolf/install.sh beside /dev/nvme0n1 --size 16', 2400)
-    ok('3. install.sh beside /dev/nvme0n1 --size 16: installed (0)', rc == 0 and 'Rudolf OS is installed beside the other systems' in lg, [rc, lg[-1500:]])
+    if not ok('3. install.sh beside /dev/nvme0n1 --size 16: installed (0)', rc == 0 and 'Rudolf OS is installed beside the other systems' in lg, [rc, lg[-1500:]]): raise Off()
     o = run(g, 'rudolf-gpt list /dev/nvme0n1 1 | grep ^part; blkid /dev/nvme0n1p5 /dev/nvme0n1p6 /dev/nvme0n1p7', 60)
     ok('3b. the table: Windows\' four, then RUDOLFBOOT (5, an EFI system partition), RUDOLFMEDIA (6) and RUDOLFDATA (7, 16 GB)',
        re.search(r'^part 5 \d+ \d+ esp RUDOLFBOOT$', o, re.M) and re.search(r'^part 6 \d+ \d+ linux RUDOLFMEDIA$', o, re.M) and re.search(r'^part 7 (\d+) (\d+) (?:linux|rudolfdata) RUDOLFDATA$', o, re.M)
@@ -275,14 +288,16 @@ try:
     # ------------------------------------------------------------ 2. from the drive alone
     vm, g, up = boot('bs2', False, VA)
     if not ok('4. restarted from the drive alone (no stick): Rudolf OS starts', up): read_back('bs2'); raise Off()
-    run(g, "mkdir -p /tmp/bfx; D=$(for d in /dev/vd?; do blkid $d | grep -q BESIDEFIX && echo $d; done | head -1); mount -o ro $D /tmp/bfx && sh /tmp/bfx/q/inplace.sh", 120)
+    run(g, FIXIN, 120)
     cur, order, ent, byt = efi(g)
     ok('4b. the firmware started the "Rudolf OS" entry (BootCurrent), first in BootOrder; Windows Boot Manager still in the order', cur == RENT and order[:1] == [RENT] and '0042' in order, [cur, order, RENT])
     started(g, '4c', '/dev/nvme0n1p6', '/dev/nvme0n1p7')
     o = run(g, "grep -iE 'RUDOLFBOOT|RUDOLFMEDIA|RUDOLFDATA|nvme0n1p[567]|media|persist' /etc/rudolf/initramfs.log | tail -12; mount | grep -E 'nvme0n1p|/live/media|/persist '", 60)
     o = run(g, "for i in $(seq 1 120); do D=$(cat /run/rudolf/start-logs 2>/dev/null); [ -s \"$D/desktop-up\" ] && break; sleep 5; done; echo start=$D; echo up=$(cat $D/desktop-up 2>/dev/null)", 660)
     ok('5. the desktop came up (this start\'s desktop-up, as t163h_t.py judges it)', re.search(r'^up=\S+', o, re.M), o)
-    run(g, 'command -v rudolf-selftest >/dev/null && timeout 180 rudolf-selftest 2>&1 | tail -20', 240)
+    o = run(g, 'timeout 180 rudolf-selftest 2>&1 | tail -40', 240)
+    ok('5b. the self-test\'s listeners line with this tree\'s list of listeners: everything that listens is named (the extensions\' update address, PipeWire\'s sockets)', re.search(r'^PASS listeners ', o, re.M), o)
+    out('(the self-test\'s startfiles line says the start-up files are not the official ones: they are this check\'s, signed by its test key)')
     o = run(g, 'sh /usr/lib/rudolf/grow.sh plan; echo rc=$?', 120)
     ok('6. grow.sh plan: Rudolf OS\'s partition (7) and the free space right after it', 'rc=0' in o, o)
     b4 = run(g, "rudolf-gpt list /dev/nvme0n1 1 | grep '^part 7'; df -k /persist | tail -1; tune2fs -l /dev/nvme0n1p7 | grep -E '^Block (count|size)'", 60)
@@ -295,17 +310,19 @@ try:
     (pb, fb, db), (pa, fa, da) = p7(b4), p7(a4)
     ok('7. grow.sh apply 1, online: RUDOLFDATA\'s partition 1 GB (1024 MiB) longer, its start where it was; its ext4 grown to fill it; /persist larger',
        rc == 0 and pb and pa and pa[0] == pb[0] and pa[1] - pb[1] == 1024 * MIB and fa and fa > fb and fa <= (pa[1] - pa[0] + 1) * 512 and (pa[1] - pa[0] + 1) * 512 - fa < 4 * 1048576 and da and db and da > db, [rc, b4, a4, lg[-800:]])
+    run(g, "ls -l /etc/mtab; command -v partx resize2fs; tail -5 /run/rudolf/espcheck.log 2>/dev/null; grep -iE 'grow|RUDOLFDATA' /persist/var/log/health.log 2>/dev/null | tail -4", 60)
     down(vm, g); vm = None
     ok('7b. Windows\' four partitions byte for byte as they were', wsums() == S0, [wsums(), S0])
     VA = os.path.abspath('bs2/vars.fd')
 
     vm, g, up = boot('bs3', False, VA)
     if not ok('8. restarted from the drive again: Rudolf OS starts', up): read_back('bs3'); raise Off()
-    run(g, "mkdir -p /tmp/bfx; D=$(for d in /dev/vd?; do blkid $d | grep -q BESIDEFIX && echo $d; done | head -1); mount -o ro $D /tmp/bfx && sh /tmp/bfx/q/inplace.sh", 120)
+    run(g, FIXIN, 120)
     started(g, '8b', '/dev/nvme0n1p6', '/dev/nvme0n1p7')
     c3 = run(g, "rudolf-gpt list /dev/nvme0n1 1 | grep '^part 7'; df -k /persist | tail -1; tune2fs -l /dev/nvme0n1p7 | grep -E '^Block (count|size)'; sh /usr/lib/rudolf/grow.sh plan; echo rc=$?", 120)
     (pc, fc, dc) = p7(c3)
-    ok('8c. ...still the same: RUDOLFDATA\'s partition and file system as grown, /persist as large', pc == pa and fc == fa and dc and abs(dc - da) < 65536, [c3, pa, fa, da])
+    ok('8c. ...still the same: RUDOLFDATA\'s partition as grown, its file system filling it, /persist as large', pc == pa and fc == fa and pc and fc and (pc[1] - pc[0] + 1) * 512 - fc < 16 * 1048576 and dc and abs(dc - da) < 65536, [c3, pa, fa, da])
+    run(g, "tail -5 /run/rudolf/espcheck.log 2>/dev/null; grep -iE 'grow|RUDOLFDATA' /persist/var/log/health.log 2>/dev/null | tail -4", 60)
     o = run(g, "for i in $(seq 1 120); do D=$(cat /run/rudolf/start-logs 2>/dev/null); [ -s \"$D/desktop-up\" ] && break; sleep 5; done; echo start=$D; echo up=$(cat $D/desktop-up 2>/dev/null)", 660)
     ok('8d. the desktop came up again', re.search(r'^up=\S+', o, re.M), o)
     cur, order, ent, byt = efi(g)
@@ -318,29 +335,35 @@ try:
     ok('8g. Windows Boot Manager (the stand-in) still starts from its firmware entry with Secure Boot on (BootNext=0042: its mark on the console)', 'RUDOLF-WINDOWS-STANDIN' in seen, seen[-1500:])
     up = wait_up(vm, g, 900)
     if ok('8h. ...and after it, the firmware starts Rudolf OS again (its entry first)', up):
-        cur, order, ent, byt = efi(g); started(g, '8i', '/dev/nvme0n1p6', '/dev/nvme0n1p7')
+        run(g, FIXIN, 120); cur, order, ent, byt = efi(g); started(g, '8i', '/dev/nvme0n1p6', '/dev/nvme0n1p7')
         ok('8j. the firmware: "Rudolf OS" started, BootNext used once (gone), Windows Boot Manager still in the order', cur == RENT and order[:1] == [RENT] and '0042' in order
            and 'BootNext' not in run(g, 'ls /sys/firmware/efi/efivars | grep -c BootNext; ls /sys/firmware/efi/efivars | grep BootNext', 30, False), [cur, order])
+    # (the next start, from the USB stick: chosen once, as from the firmware's boot menu: Boot00B0, a USB short-form entry, and BootNext)
+    run(g, "V=/sys/firmware/efi/efivars; dd if=/tmp/bfx/q/boot00b0.bin of=$V/Boot00B0-" + GG + " bs=4096 2>/dev/null; printf '\\007\\000\\000\\000\\260\\000' > /tmp/bn; dd if=/tmp/bn of=$V/BootNext-" + GG + " bs=4096 2>/dev/null; sync; ls $V | grep -E 'Boot00B0|BootNext'", 60)
     down(vm, g); vm = None
     ok('8f. Windows\' four partitions byte for byte as they were', wsums() == S0, [wsums(), S0])
     VA = os.path.abspath('bs3/vars.fd')
 
     # ------------------------------------------------------------ 3. from the stick: Remove Rudolf OS from this drive
-    vm, g, up = boot('bs4', True, VA)
-    if not ok('9. the stick starts again', up): raise Off()
-    run(g, "mkdir -p /tmp/bfx; D=$(for d in /dev/vd?; do blkid $d | grep -q BESIDEFIX && echo $d; done | head -1); mount -o ro $D /tmp/bfx && sh /tmp/bfx/q/inplace.sh", 120)
+    vm, g, up = boot('bs4', True, VA, pick=False); BYNEXT = True
+    if up and '/dev/sda1' not in run(g, 'cat /etc/rudolf/media', 30):
+        out('(BootNext to the USB short-form entry did not start the stick here: started again with QEMU\'s bootindex, which makes OVMF drop the other entries from BootOrder; the firmware entries are then not judged after the removal)')
+        down(vm, g); vm, g, up = boot('bs4b', True, VA); BYNEXT = False
+    if not ok('9. the stick starts again (chosen once: BootNext)' if BYNEXT else '9. the stick starts again (bootindex)', up): raise Off()
+    run(g, FIXIN, 120)
     started(g, '9b', '/dev/sda1', '/dev/sda3')
+    if BYNEXT: cur, order, ent, byt = efi(g); ok('9c. the firmware: still "Rudolf OS" and Windows Boot Manager in the order before the removal', RENT in order and '0042' in order, [order, ent])
     rc, lg = bg(g, 'sh /usr/lib/rudolf/install.sh beside --remove /dev/nvme0n1 --yes', 900)
     ok('10. install.sh beside --remove /dev/nvme0n1 --yes: removed (0)', rc == 0 and 'Rudolf OS was removed from /dev/nvme0n1' in lg, [rc, lg[-1500:]])
     o = run(g, 'rudolf-gpt list /dev/nvme0n1 1', 60)
     ok('10b. the table read in the computer: Windows\' four partitions only', o.count('\npart ') + o.startswith('part ') == 4 and 'RUDOLF' not in o, o)
     cur, order, ent, byt = efi(g)
-    ok('10c. the firmware: no entry for Rudolf OS\'s RUDOLFBOOT left; Windows Boot Manager still in the order', RENT not in order and not any('Rudolf OS' == ent.get(n) for n in order) and '0042' in order, [order, ent])
+    if BYNEXT: ok('10c. the firmware: no entry for Rudolf OS\'s RUDOLFBOOT left; Windows Boot Manager still in the order', RENT not in order and not any('Rudolf OS' == ent.get(n) for n in order) and '0042' in order, [order, ent])
     down(vm, g); vm = None
     ok('11. the partition table byte for byte as it was before the install (MBR, both GPT headers and entries)', table() == TB0, [table(), TB0])
     ok('11b. Windows\' four partitions byte for byte as they were', wsums() == S0, [wsums(), S0])
 except Off:
-    out('stopped: the computer did not start (screenshots and serial.txt in its folder)')
+    out('stopped: a step the rest depends on failed (above; screenshots and serial.txt in each start\'s folder)')
 except Exception as e:
     import traceback; out('error:', e, traceback.format_exc()[-1500:]); R.append(False)
 finally:

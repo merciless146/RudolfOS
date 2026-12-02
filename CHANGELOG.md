@@ -8,6 +8,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **Make Rudolf OS larger stopped half way on every computer**: the partition grew in the table, but the system never
+  told the running kernel (it asked a tool the system does not have), so the space only arrived after a restart.
+  It is told directly now, and the files' space grows at once (found by the new QEMU check of installing beside Windows).
+- Fixed: the self-test's "listeners" line failed on every computer: the list of everything that listens did not name the
+  extensions' update address or PipeWire's sockets. Both are named, with who may use them.
+- Tests: installing beside Windows booted for real in QEMU with Secure Boot on, built from this tree (beside-qemu-check.yml):
+  install from a stick, start from the drive, Windows still starting from its own entry, Make Rudolf OS larger, removal leaving
+  the partition table byte for byte as before; Windows' partitions never written.
 - Fixed: **the Chromium desktop stayed on Chromium's grey "sad face" page** when its page crashed behind an app's window (the
   Dell and the Vivobook). The desktop's own page process is now watched: when it has ended, the browser is started again at
   once, whatever window is in front, and System health says so.
