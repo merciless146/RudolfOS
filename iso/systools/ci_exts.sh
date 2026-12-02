@@ -28,7 +28,7 @@ KV=$(unsquashfs -l "$L/modules.sfs" 2>/dev/null | sed -n 's#^squashfs-root/\(usr
 [ -n "$KV" ] || { echo "ci_exts: no kernel in modules.sfs"; exit 1; }
 TAG=ext-$(echo "$ABI" | cut -c1-16)-$KV
 grep -q '%k' "$W/base/usr/share/rudolf/sysext-source" 2>/dev/null || echo "::warning title=sysext-source::this base's sysext-source has no %k line: computers on it look in ext-ABI16 only"
-NAMES=${EXT_NAMES:-$(for r in "$I"/ext/*/recipe.json; do n=$(basename "$(dirname "$r")"); [ "$(rj "$n" every_release)" = 1 ] && echo "$n"; done)}
+NAMES=$EXT_NAMES; if [ -z "$NAMES" ]; then for r in "$I"/ext/*/recipe.json; do n=$(basename "$(dirname "$r")"); if [ "$(rj "$n" every_release)" = 1 ]; then NAMES="$NAMES $n"; fi; done; fi
 { echo "# Rudolf OS system extensions built with release ${SERIAL:-?} (docs/plan-1.6.3.md Part 19): NAME VERSION and how"
   echo "tag $TAG"; echo "base $ABI"; echo "kernel $KV"; } > "$O/extensions.txt"
 # what the tag holds already (its signed list is only read here to see the versions: every computer checks it itself)

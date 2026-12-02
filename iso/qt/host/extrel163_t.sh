@@ -33,7 +33,8 @@ ok "...and it installs from there: the build for this kernel" "$([ $r = 0 ] && e
 s=$(RPK_KERNEL=6.18.8-test $T/rpk sysext-status 2>&1); o=$(RPK_KERNEL=6.18.8-test $T/rpk refresh 2>&1); s=$(RPK_KERNEL=6.18.8-test $T/rpk sysext-status)
 ok "2. with RPK_KERNEL set to another kernel (rudolf-update, for the slot it installs), that kernel's list" "$(has "$s" '"name":"nvx","version":"595.2"')" "$o $s"
 s=$(RPK_KERNEL='../../x' $T/rpk sysext-status); o=$(RPK_KERNEL='a/b' $T/rpk refresh 2>&1)
-ok "3. a kernel name that is not a plain name is never put in the address (only the base's list is read)" "$(has "$s" '"name":"usbx"')$(has "$s" 'nvx' | tr 01 10)$(has "$o" '..' | tr 01 10)" "$s $o"
+av=$(printf '%s' "$s" | python3 -c "import json,sys;print(' '.join(p['name'] for p in json.load(sys.stdin)['available']))")
+ok "3. a kernel name that is not a plain name is never put in the address (only the base's list is read)" "$([ "$av" = usbx ] && echo 1)$(has "$o" '..' | tr 01 10)" "$av / $o"
 # extpromote.sh
 P=$I/systools/extpromote.sh; printf 'tag ext-x\nbuilt nvidia-driver 595.112.07 214958080 2700s\n' > $T/old.txt
 printf 'tag ext-y\nkept nvidia-driver 595.112.07\n' > $T/new1.txt; printf 'tag ext-y\nfailed nvidia-driver 595.112.07 nvidia: the kernel tree is 6.18.10-rudolf, not 6.18.11-rudolf\n' > $T/new2.txt
