@@ -47,6 +47,22 @@ body Ann "$APW"; o=$(t "$KEYQ <$T/b")
 ok "11. ...an administrator with the password: rpk key add KEY, said in the health log" "$(has "$o" '200')$(grep -qx "key add $K" $T/rpk.log && echo 1)$(grep -q 'package signing key was trusted by Ann' $H && echo 1)" "$o $(cat $T/rpk.log 2>/dev/null)"
 : > $T/b; o=$(t "POST pkg/source?op=add&v=https://pkgs.example/r <$T/b")
 ok "12. a package source (its packages still need a trusted key) as before: no password asked" "$(has "$o" '200')$(grep -q 'source add https://pkgs.example/r' $T/rpk.log && echo 1)" "$o"
+# install/beside (1.6.3 Part 12, item 3): the plan as a GET, the install and the removal only with the disk's name twice and an
+# administrator's password; the drives helper stood in (it records what it was asked)
+printf '#!/bin/sh\necho "$*" >> %s/drives.log\n[ "$1" = beside-plan ] && printf "Install beside...\\npart 5 1 2 esp RUDOLFBOOT\\nThe plan can be done. Nothing was written.\\n"\nexit 0\n' $T > $T/root/drives; chmod 755 $T/root/drives
+dl() { timeout 3 sh -c "until grep -q -- '$1' $T/drives.log 2>/dev/null; do sleep 0.2; done" 2>/dev/null; grep -c -- "$1" $T/drives.log 2>/dev/null; }
+o=$(t "GET install/beside-plan?disk=nvme0n1&size=40")
+ok "14. install/beside-plan: a GET, the drives helper asked for the plan (beside-plan DISK SIZE), the plan and whether it can be done answered" "$(has "$o" '200')$(has "$o" '"can":true')$(grep -qx 'beside-plan nvme0n1 40' $T/drives.log && echo 1)" "$o"
+: > $T/b; o=$(t "POST install/beside?disk=nvme0n1&confirm=nvme0n1 <$T/b")
+ok "15. install/beside with no administrator's password: refused (403), nothing asked of the drives helper" "$(has "$o" '403')$(! grep -q 'beside-install' $T/drives.log && echo 1)" "$o"
+body Bob "$BPW"; o=$(t "POST install/beside?disk=nvme0n1&confirm=nvme0n1 <$T/b")
+ok "16. ...a standard account with its own right password: refused" "$(has "$o" '403')$(! grep -q 'beside-install' $T/drives.log && echo 1)" "$o"
+body Ann "$APW"; o=$(t "POST install/beside?disk=nvme0n1&confirm=sda <$T/b"; t "POST install/beside?disk=nvme0n1&confirm=nvme0n1&size=0x <$T/b"; t "GET install/beside?disk=nvme0n1&confirm=nvme0n1"; t "POST install/beside?disk=../x&confirm=../x <$T/b")
+ok "17. ...the disk's name not sent twice, a size that is not a whole number, a GET, a name that is not one: each refused, nothing asked" "$([ "$(echo "$o" | grep -c '^HTTP/1.1 400')" = 4 ] && ! grep -q 'beside-install' $T/drives.log && echo 1)" "$o"
+o=$(t "POST install/beside?disk=nvme0n1&confirm=nvme0n1&size=40 <$T/b")
+ok "18. ...an administrator with the password: started (beside-install DISK SIZE, as a job), said in the health log, the password not in it" "$(has "$o" '200')$([ "$(dl 'beside-install nvme0n1 40')" = 1 ] && echo 1)$(grep -q 'Install beside the other systems on nvme0n1 asked by Ann' $H && echo 1)$(! grep -q "$APW" $H && echo 1)" "$o $(cat $T/drives.log)"
+timeout 3 sh -c "until [ -e /run/rudolf/job.status ]; do sleep 0.2; done"; o=$(t "POST install/beside-remove?disk=sda&confirm=sda <$T/b"; t "POST install/beside-remove?disk=sda&confirm=sda&size=5 <$T/b")
+ok "19. install/beside-remove with the password: started (beside-remove DISK); a size with it refused" "$(has "$o" '200')$([ "$(dl 'beside-remove sda')" = 1 ] && echo 1)$(has "$o" '400')" "$o"
 # the lockout: too many wrong passwords
 body Ann wrong; for i in 1 2 3 4 5 6 7 8 9 10; do o=$(t "$KEYQ <$T/b"); done
 ok "13. many wrong passwords: the administrator check's lockout (429)" "$(has "$o" '429')" "$o"

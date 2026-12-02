@@ -47,7 +47,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   d = await q("(()=>{const rows=[...document.querySelectorAll('.dsk .acr')].map(r=>[r.firstChild.textContent,[...r.querySelectorAll('button')].map(b=>b.textContent+(b.disabled?'(off)':'')).join('|')]);return [!!document.querySelector('.rmodal'),rows]})()");
   ok('6. Install on this computer opens Update and recovery', d && !d[0] && d[1].length == 3, d);
   ok('7. ...the computer\'s own disk first, the sticks after', d[1].map(r => r[0].split(' ')[1]).join() == 'nvme0n1,sdb,sdc', d[1]);
-  ok('8. ...the stick it started from cannot be installed onto, and says so; the other drives can', /Started from this drive\(off\)/.test(d[1][1][1]) && d[1][0][1] == 'Install here…' && d[1][2][1] == 'Install here…', d[1]);
+  // (1.6.3 Part 12, item 3: the computer's own disk, with another system's partition on it, also offers Install beside; a stick never does)
+  ok('8. ...the stick it started from cannot be installed onto, and says so; the other drives can', /Started from this drive\(off\)/.test(d[1][1][1]) && d[1][0][1] == 'Install beside…|Install here…' && d[1][2][1] == 'Install here…', d[1]);
   // a stick with no room to keep files: only Install
   M.keep = false; await q("(()=>{wins.slice().forEach(w=>w.close());return 1})()");
   await q("(async()=>{kfOffer(await kfStatus(),await kfCanInstall());return 1})()"); await wait(300);

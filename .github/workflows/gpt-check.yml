@@ -9,7 +9,7 @@ name: Drive reader and install-beside plan check
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/sys/rudolf-gpt.c', 'iso/sys/rudolf-gptadd.c', 'iso/qt/host/gptadd163_t.sh', 'iso/qt/host/gpt163_t.sh', 'iso/qt/host/fixtures/mkgpt.py', 'iso/qt/host/beside163_t.sh', 'iso/sys/root/usr/lib/rudolf/beside.sh', 'iso/sys/root/usr/lib/rudolf/install.sh', 'iso/mkimage.py', 'iso/qt/host/besidelayout163_t.sh', 'iso/qt/host/besideinst163_t.sh', 'iso/qt/host/besiderm163_t.sh', 'iso/sys/root/usr/lib/rudolf/besiderm.sh', 'iso/sys/root/usr/lib/rudolf/besideinst.sh', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/bootfiles.sh', 'iso/sys/root/usr/lib/rudolf/espcheck', 'iso/sys/rudolfd.c', '.github/workflows/gpt-check.yml']
+    paths: ['iso/sys/rudolf-gpt.c', 'iso/sys/rudolf-gptadd.c', 'iso/qt/host/gptadd163_t.sh', 'iso/qt/host/gpt163_t.sh', 'iso/qt/host/fixtures/mkgpt.py', 'iso/qt/host/beside163_t.sh', 'iso/sys/root/usr/lib/rudolf/beside.sh', 'iso/sys/root/usr/lib/rudolf/install.sh', 'iso/mkimage.py', 'iso/qt/host/besidelayout163_t.sh', 'iso/qt/host/besideinst163_t.sh', 'iso/qt/host/besiderm163_t.sh', 'iso/qt/host/besidehelper163_t.sh', 'iso/sys/rudolf-drives.c', 'iso/sys/root/usr/lib/rudolf/besiderm.sh', 'iso/sys/root/usr/lib/rudolf/besideinst.sh', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/bootfiles.sh', 'iso/sys/root/usr/lib/rudolf/espcheck', 'iso/sys/rudolfd.c', '.github/workflows/gpt-check.yml']
 permissions: {contents: read}
 jobs:
   reader:
@@ -31,5 +31,7 @@ jobs:
         run: sudo sh iso/qt/host/besideinst163_t.sh
       - name: Remove Rudolf OS from a drive beside another system (install.sh beside --remove)
         run: sh iso/qt/host/besiderm163_t.sh
+      - name: The drives helper's beside-plan, beside-install and beside-remove (root)
+        run: sudo sh iso/qt/host/besidehelper163_t.sh
       - name: Built hardened
         run: cd iso && . systools/hardflags.sh && for p in rudolf-gpt rudolf-gptadd; do gcc -O2 $HARD -o /tmp/$p sys/$p.c && python3 systools/hardcheck.py /tmp/$p || exit 1; done

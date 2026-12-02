@@ -391,15 +391,21 @@ static void sec_sysext(void)
 }
 
 /* ================================================================== Install, Recovery (settings25.js updPanel) */
-typedef struct { char name[64], label[300]; int keep; GtkWidget *span, *b1, *b2; double bytes, ty, sw; char model[128]; } Disk;
+/* (b3: 1.6.3 Part 12, item 3: "Install beside…" or "Remove Rudolf OS from this drive…", before Install here, as beside63.js puts it) */
+typedef struct { char name[64], label[300]; int keep; GtkWidget *span, *b1, *b2, *b3; double bytes, ty, sw; char model[128]; } Disk;
 static double disk_lay(void *d, double x, double y, double W)
 {
-	Disk *k = d; double c1 = 110, c2 = 90, gap = 8, sw = W - c1 - c2 - 2 * gap, lh = s_lh(RUI.fs, 400); double th = s_lines(k->label, RUI.fs, 400, sw, NULL) * lh, bh = p_nat_h(k->b2); double h = fmax(th, bh) + 8 + 1;
+	Disk *k = d; double c1 = 110, c2 = 90, gap = 8, sw = W - c1 - c2 - 2 * gap - (k->b3 && k->b1 ? c1 + gap : 0), lh = s_lh(RUI.fs, 400); double th = s_lines(k->label, RUI.fs, 400, sw, NULL) * lh, bh = p_nat_h(k->b2); double h = fmax(th, bh) + 8 + 1;
 	k->ty = 4 + (h - 9 - th) / 2; k->sw = sw; p_place(k->span, x, y, W, h);
-	if (k->b1) { p_place(k->b1, x + sw + gap, y + 4 + (h - 9 - bh) / 2, c1, 0); p_place(k->b2, x + sw + gap + c1 + gap, y + 4 + (h - 9 - bh) / 2, c2, 0); }
-	else p_place(k->b2, x + sw + gap, y + 4 + (h - 9 - bh) / 2, c1, 0);
+	GtkWidget *bs[2] = { k->b1, k->b3 }; double bx = x + sw + gap, by = y + 4 + (h - 9 - bh) / 2; int nb = 0;
+	for (int i = 0; i < 2; i++) if (bs[i]) { p_place(bs[i], bx, by, c1, 0); bx += c1 + gap; nb++; }
+	p_place(k->b2, bx, by, nb ? c2 : c1, 0);
 	return h;
 }
+/* (1.6.3 Part 12, item 3) the page's own windows, in a page of one action, so they look and work as on the page */
+static void beside_elev(int ok, void *d) { if (ok != 1) return; char a[96]; snprintf(a, sizeof a, "%s", (const char *)d); rui_shell(SW, a); set_note("%s", a); }
+static void on_beside(GtkButton *b, gpointer d) { (void)b; Disk *k = d; static char a[96]; snprintf(a, sizeof a, "storgo beside %s", k->name); char *r = g_strdup_printf("Install Rudolf OS beside the other systems on %s", k->name); rui_elevate(SW, r, beside_elev, a); g_free(r); }
+static void on_besiderm(GtkButton *b, gpointer d) { (void)b; Disk *k = d; static char a[96]; snprintf(a, sizeof a, "storgo besiderm %s", k->name); char *r = g_strdup_printf("Remove Rudolf OS from %s", k->name); rui_elevate(SW, r, beside_elev, a); g_free(r); }
 static gboolean disk_draw(GtkWidget *w, cairo_t *cr, gpointer d) { Disk *k = d; double W = gtk_widget_get_allocated_width(w) / s_z(), H = gtk_widget_get_allocated_height(w) / s_z(); s_col(cr, "fg", 1); s_text(cr, k->label, 0, k->ty, RUI.fs, 400, k->sw, 0);
 	cairo_save(cr); cairo_scale(cr, s_z(), s_z()); s_col(cr, "acr", 1); cairo_rectangle(cr, 0, H - 1, W, 1); cairo_fill(cr); cairo_restore(cr); return TRUE; }   /* (.acr: its line under the row) */
 /* (the row's line under it: .acr's border-bottom, drawn by the page's own block under the row) */
@@ -480,6 +486,8 @@ static void sec_install(void)
 	/* the computer's own disks first, then the removable ones (settings25.js's sort) */
 	for (int pass = 0; pass < 2; pass++)
 	for (int i = 0; i < rui_jlen(dl); i++) { RuiJ *k = rui_jat(dl, i); if (rui_jnum(k, "bytes", 0) <= 4e9 || (rui_jbool(k, "removable") ? 1 : 0) != pass) continue; any = 1; RuiJ *pa = rui_jprop(k, "partitions"); int own = 0, keep = 0, mounted = 0;
+		int rbt = 0, rdat = 0, others = 0;   /* (1.6.3 Part 12: Rudolf OS beside other systems, or other systems to install beside) */
+		for (int p = 0; p < rui_jlen(pa); p++) { RuiJ *x = rui_jat(pa, p); const char *lb0 = set_jstr(x, "label", ""); if (!strcmp(lb0, "RUDOLFBOOT")) rbt = 1; else if (!strcmp(lb0, "RUDOLFDATA")) rdat = 1; else if (strncmp(lb0, "RUDOLF", 6)) others = 1; }
 		for (int p = 0; p < rui_jlen(pa); p++) { RuiJ *x = rui_jat(pa, p); const char *fs = set_jstr(x, "fs", ""), *lb = set_jstr(x, "label", ""), *mt = set_jstr(x, "mount", ""); if (!strcmp(fs, "iso9660") || (!strcmp(lb, "RUDOLFDATA") && rui_jprop(INFO, "live") && !rui_jbool(INFO, "live"))) own = 1;
 			if (!strcmp(lb, "RUDOLFDATA")) keep = 1; if (!strcmp(mt, "/live/media") || !strcmp(mt, "/persist")) mounted = 1; }
 		keep = keep && !mounted;
@@ -488,6 +496,9 @@ static void sec_install(void)
 		d->span = gtk_drawing_area_new(); g_signal_connect(d->span, "draw", G_CALLBACK(disk_draw), d); g_object_set_data_full(G_OBJECT(d->span), "disk", d, g_free); p_put(d->span);
 		if (keep) { d->b1 = rui_button("Replace the boot files only…", 0); g_signal_connect(d->b1, "clicked", G_CALLBACK(on_bootonly), d); p_put(d->b1); }
 		int start = *sd && !strcmp(d->name, sd);
+		if (!start && !rui_jbool(k, "removable")) {
+			if (rbt && rdat) { d->b3 = rui_button("Remove Rudolf OS from this drive…", 0); g_signal_connect(d->b3, "clicked", G_CALLBACK(on_besiderm), d); p_put(d->b3); }
+			else if (others) { d->b3 = rui_button("Install beside…", 0); gtk_widget_set_tooltip_text(d->b3, "Rudolf OS in the free space beside the systems already on this drive"); g_signal_connect(d->b3, "clicked", G_CALLBACK(on_beside), d); p_put(d->b3); } }
 		d->b2 = rui_button(start ? "Started from this drive" : "Install here…", 0); g_signal_connect(d->b2, "clicked", G_CALLBACK(on_install), d); p_put(d->b2); if (first) p_label_named("install0", d->b2); first = 0;
 		if (start) { gtk_widget_set_sensitive(d->b2, FALSE); gtk_widget_set_tooltip_text(d->b2, "Rudolf OS is running from this drive, so it cannot be installed onto it: choose the computer's own disk."); }
 		p_custom(disk_lay, d, 0, 0); }

@@ -5186,6 +5186,32 @@ static void api_sysdev(struct req *r)
 	if (o && !strncmp(o, "Developer mode is ", 18)) reply_ok(r->fd, o); else reply_err(r->fd, 400, o && *o ? o : "could not change Developer mode");
 	free(o);
 }
+/* 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): Rudolf OS beside the other systems on a drive. install/beside-plan: the dry run
+   (it writes nothing); install/beside: the install, install/beside-remove: Rudolf OS taken out of such a drive, each confirmed by
+   the disk's name sent twice and, when there are accounts, by an administrator's name and password checked here (a stick
+   without any, before its setup, installs as Install here does). The drives helper runs install.sh beside as root. */
+static void api_beside(struct req *r, const char *p, int post)
+{
+	int plan = !strcmp(p, "install/beside-plan"), rm = !strcmp(p, "install/beside-remove");
+	char *d = qparam(r->query, "disk"), *sz = qparam(r->query, "size"), sb[8] = "";
+	if (!safe_word(d, 16)) { reply_err(r->fd, 400, "disk?"); return; }
+	if (sz && *sz) { if (rm || strlen(sz) > 5 || strspn(sz, "0123456789") != strlen(sz) || *sz == '0') { reply_err(r->fd, 400, "the size is a whole number of GB"); return; } snprintf(sb, sizeof sb, "%s", sz); }
+	if (plan) {
+		const char *av[] = { "drives", "beside-plan", d, *sb ? sb : NULL, NULL }; char *o = root_out(av, 1);
+		str js = {0}; sadd(&js, "{\"ok\":true,\"can\":%s,\"plan\":", o && strstr(o, "\nThe plan can be done.") ? "true" : "false"); sjson(&js, o ? o : ""); sadd(&js, "}");
+		free(o); reply_json(r->fd, &js); return;
+	}
+	if (!post) { reply_err(r->fd, 400, "use POST"); return; }
+	char *c = qparam(r->query, "confirm"); if (!c || strcmp(c, d)) { reply_err(r->fd, 400, "confirm by sending the disk name twice"); return; }
+	char *an = NULL, *ap = NULL, why[200] = "";
+	if (r->body && r->blen && r->body[0] == '{') { an = dbody_field(r, "n"); ap = dbody_field(r, "p"); }
+	int adm = desk_admin_check(an ? an : "", ap ? ap : "", why, sizeof why); dfree_secret(ap);
+	if (adm && !(adm == 403 && !strcmp(why, "no accounts are set up"))) { free(an); reply_err(r->fd, adm == 429 ? 429 : 403, why[0] ? why : "an administrator's name and password are needed"); return; }
+	if (job_running()) { free(an); reply_err(r->fd, 409, "another job is running"); return; }
+	health_add("disk", "%s on %s asked by %.60s", rm ? "Remove Rudolf OS" : "Install beside the other systems", d, an && *an ? an : "(no accounts yet)"); free(an);
+	const char *av[] = { "drives", rm ? "beside-remove" : "beside-install", d, *sb ? sb : NULL, NULL };
+	root_job("install", av); reply_ok(r->fd, rm ? "removing" : "installing"); return;
+}
 static void api(struct req *r)
 {
 	const char *p = r->path + 5;   /* after /api/ */
@@ -5708,7 +5734,7 @@ static void api(struct req *r)
 	   settings25.js audio, mictest59.js audio/mics, blitzdiag57.js ai/facts), and each was answered 400 "use POST" here. Only
 	   these names, and "audio" only without card= (which chooses the sound card): every action stays POST only. */
 	if (!post) {
-		static const char *const reads[] = { "accounts/users", "sys/stable", "print/usb", "orawin/session", "torwin/session", "web/fedcm", "audio/mics", "ai/facts", NULL };
+		static const char *const reads[] = { "accounts/users", "sys/stable", "print/usb", "orawin/session", "torwin/session", "web/fedcm", "audio/mics", "ai/facts", "install/beside-plan", NULL };   /* (install/beside-plan: 1.6.3 Part 12, a dry run that writes nothing) */
 		int rd_ok = 0;
 		for (int i = 0; reads[i]; i++) if (!strcmp(p, reads[i])) rd_ok = 1;
 		if (!strcmp(p, "audio") && !qparam(r->query, "card")) rd_ok = 1;
@@ -6063,6 +6089,7 @@ static void api(struct req *r)
 		write_str(PERSIST "/.factory-reset", "1"); sync();
 		reply_ok(r->fd, "all saved data will be erased at the next start"); return;
 	}
+	if (!strcmp(p, "install/beside-plan") || !strcmp(p, "install/beside") || !strcmp(p, "install/beside-remove")) { api_beside(r, p, post); return; }   /* (1.6.3 Part 12, item 3) */
 	if (!strcmp(p, "install")) {
 		char *d = qparam(r->query, "disk"), *c = qparam(r->query, "confirm");
 		if (!safe_word(d, 16) || !c || strcmp(c, d)) { reply_err(r->fd, 400, "confirm by sending the disk name twice"); return; }
