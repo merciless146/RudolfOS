@@ -3160,6 +3160,20 @@ files, **205 MB to download**; nothing in the images.
   checks; `gpudriver install|use-open|offered`, `good` removing the extension after a start on the open driver; `rpk
   sysext-offer`. Tested by `qt/host/gpudrv163_t.sh`. **The page** (Chromium, then Native the same) is Freebuff's, from the PR's
   description of the requests and states.
+- **Status (2026-12-02), item 5** (branch `p19-5-nvidia-580`, built on item 1's; started at the owner's word before items 1, 2
+  and 4 were merged): `nvidia-driver-580`, NVIDIA's 580.196.11. The 580 series is the last for Maxwell, Pascal and Volta: NVIDIA's
+  "Unix graphics feature deprecation schedule" says so (updated 2025-07-01). The extension carries the **closed** kernel modules
+  (kernel/ of the .run, built for the release's kernel and signed with the Secure Boot key) and no GSP firmware. It is offered by
+  `gpudriver` for a card below 10de:1e00 on the 580 list (`usr/share/rudolf/nvidia-gpus-580.txt`); the cards from 10de:1e00 keep
+  `nvidia-driver`. **Where the right to ship the closed modules comes from (the owner's decision, 2026-12-02, "Option 1"):**
+  NVIDIA's licence, section 1.d, allows redistributing its unmodified binary files with an OSI-licensed kernel, and the build
+  checks that text in each .run. The module Rudolf OS ships links NVIDIA's unmodified binary core (`nv-kernel.o_binary`) with
+  its source interface for the release's kernel, as NVIDIA's own installer does on every computer. Whether 1.d covers a module
+  linked by the distributor, and the GPL question of linking a closed core into the kernel, are not settled. The owner accepts
+  that risk on the precedent of Ubuntu, which has shipped prebuilt, signed NVIDIA modules (`linux-restricted-modules`) for
+  years. Ubuntu's arrangement with NVIDIA is not public, so this is a precedent and not permission. If NVIDIA objects, the
+  extension is withdrawn: the release workflow stops building it (`every_release` off), and computers fall back to the open
+  driver by themselves.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
