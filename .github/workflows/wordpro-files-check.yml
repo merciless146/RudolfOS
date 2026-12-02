@@ -1,0 +1,24 @@
+# 1.6.3 Part 1 (Files: Word compatibility): the page's WordPro and its files -- .RDOC, opening by content, the Save
+# dialog's types, and the openers (qt/shell2/rdoc163_t.js). Later items of the section add their checks here. Publishes nothing.
+name: WordPro files check
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/base_v24.html', 'desktop/wp25.js', 'desktop/filedlg59.js', 'desktop/files25.js', 'desktop/settings25.js',
+      'desktop/office45.js', 'desktop/bmadd59.js', 'iso/qt/shell2/rdoc163_t.js', '.github/workflows/wordpro-files-check.yml']
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Tools
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page built
+        run: cd desktop && python3 build19.py ../iso/www/index.html
+      - name: .RDOC, and files told apart by their bytes (rdoc163_t.js)
+        run: node iso/qt/shell2/rdoc163_t.js
+      - name: The Save and Open dialogs of Notepad and WordLite, unchanged (editors59_t.js)
+        run: node iso/qt/shell2/editors59_t.js

@@ -8,6 +8,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Changed: **WordPro saves its documents as .RDOC** (Part 1, Files: Word compatibility, item 1): the same document as
+  before under an honest name, as SpreadsheetPro has .RSHEET and PresentPro .RDECK. A .DOC WordPro saved before still opens,
+  and is saved as .RDOC from then on (said once; the .DOC is left as it was). What a file is comes from its contents, not its
+  name: a Word .DOCX or an old Word .DOC says clearly that WordPro cannot read it yet, instead of opening as a wrong-looking
+  page. The Save dialog offers WordPro document (.RDOC), Word document (.DOCX, coming in a later update), Web page and Text;
+  File Explorer and Settings › Default apps open .RDOC, .DOC and .DOCX with WordPro.
 - Security: **the desktop's stricter protection is tried out first** (Part 20, item 3a). The desktop page now also carries its
   strict security policy in "report only" form: nothing is blocked yet, and what it would block is counted and logged, so that
   it can be cleared before the policy is enforced.
