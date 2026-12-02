@@ -1,0 +1,5 @@
+# Install beside QEMU check (beside-qemu-check.yml): a change to this file runs it. serial= picks a release for the layers
+# (empty: the newest beta); kernel_run= an earlier run of this check whose kernel is taken when built from the same tree
+serial=
+kernel_run=
+run=1

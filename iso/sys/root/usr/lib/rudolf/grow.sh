@@ -8,7 +8,7 @@
 #   grow.sh apply GB|max     RUDOLFDATA grown by GB (whole GB of 1024 MiB, as Windows counts) or into all the free space
 #                            after it: 1. the table (rudolf-gptadd --grow: the end of the entry named RUDOLFDATA whose GUID
 #                            is the one recorded at install, in both copies of the table, nothing else); 2. the kernel told
-#                            (partx -u, that partition only); 3. the file system, online (resize2fs). Each step checked.
+#                            (rudolf-gptadd --tell, that partition only); 3. the file system, online (resize2fs). Each step checked.
 #   grow.sh finish           (at each start) a partition larger than its file system, left by a grow that stopped after
 #                            step 1 or 2, finished: the file system grown into it.
 # Only RUDOLFDATA is ever changed: never another system's partition, never Windows' recovery partition, and no partition's
@@ -72,7 +72,8 @@ apply)
 	health "RUDOLFDATA (partition $N of $DISK) grown in the partition table: sectors $A-$B to $A-$NB"
 	[ "$GROW_STOP" = table ] && exit 8   # (host tests: a stop between the steps)
 	if [ -b "$DISK" ]; then
-		partx -u --nr "$N" "$DISK" 2>/dev/null
+		# (rudolf-gptadd --tell: the base layer has no partx, so an online grow always stopped here; partx where there is one)
+		"$GPTADD" "$DISK" --tell "$N" >/dev/null 2>&1 || partx -u --nr "$N" "$DISK" 2>/dev/null
 		S=$(cat "/sys/class/block/${PER##*/}/size" 2>/dev/null)
 		[ "$S" = $(( (NB - A + 1) * SS / 512 )) ] || die 8 "The partition table was changed, but the kernel still sees the old size: Rudolf OS's partition will be grown at the next start."
 	fi

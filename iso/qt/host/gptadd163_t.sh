@@ -90,4 +90,17 @@ if command -v sgdisk >/dev/null; then
 	o=$(A "$W/sg.img" --expect "$(tab "$W/sg.img")" --add "$1:$(($1 + 524287)):esp:RUDOLFBOOT" --add "$(($1 + 524288)):$2:linux:RUDOLFDATA"); v=$(sgdisk -v "$W/sg.img" 2>&1)
 	ok "20. a table sgdisk made (another Linux's): added, sgdisk verifies it, its two partitions unchanged" "$(e "$o" | grep -q '^rc=0$' && e "$v" | grep -q 'No problems found' && [ "$(sgdisk -i 1 "$W/sg.img" | md5sum)" = "$(sgdisk -i 1 "$W/sg0.img" | md5sum)" ] && [ "$(sgdisk -i 2 "$W/sg.img" | md5sum)" = "$(sgdisk -i 2 "$W/sg0.img" | md5sum)" ] && echo 1)" "$o / $v"
 else ok "20. (sgdisk not installed here: its tables are checked on CI)" 1; fi
+# --tell N (1.6.4, the install-beside QEMU check found grow.sh's partx -u missing from the base layer): the kernel told the size
+# RUDOLFDATA has in the table, the drive not written; only RUDOLFDATA, only a drive (root only: a loop device with partitions)
+mk "$W/t.img" 1024 esp:1:100 rudolfdata:101:300:RUDOLFDATA
+G2=$(python3 -I -c "import sys,uuid; f=open(sys.argv[1],'rb'); f.seek(1024+128+16); print(str(uuid.UUID(bytes_le=f.read(16))).upper())" "$W/t.img")
+o=$(A "$W/t.img" --tell 2)
+ok "21. --tell on a drive's image (no partitions in a kernel): refused (usage)" "$(e "$o" | grep -q '^rc=2$' && echo 1)" "$o"
+L=$(losetup -f --show -P "$W/t.img" 2>/dev/null)
+if [ -b "$L" ] && [ -b "${L}p2" ]; then
+	o=$(A "$L" --expect "$(tab "$L")" --grow 2:1230847 --guid "$G2"); s1=$(cat /sys/class/block/${L##*/}p2/size); c1=$(cksum < "$L")
+	o2=$(A "$L" --tell 2); s2=$(cat /sys/class/block/${L##*/}p2/size); o3=$(A "$L" --tell 1); o4=$(A "$L" --tell 2 --expect 1:2); c2=$(cksum < "$L"); losetup -d "$L"
+	ok "22. --tell 2 after a grow: the kernel sees RUDOLFDATA's new size (300 to 500 MiB), nothing written; --tell 1 (not RUDOLFDATA) refused (4), --tell with anything else refused (2)" \
+	  "$(e "$o" | grep -q '^grown 2 821247 1230847$' && [ "$s1" = 614400 ] && e "$o2" | grep -q '^told 2 206848 1230847$' && e "$o2" | grep -q '^rc=0$' && [ "$s2" = 1024000 ] && e "$o3" | grep -q '^rc=4$' && e "$o4" | grep -q '^rc=2$' && [ "$c1" = "$c2" ] && echo 1)" "$o / $s1 / $o2 / $s2 / $o3 / $o4"
+else [ -n "$L" ] && losetup -d "$L"; ok "22. (no loop device with partitions here: --tell is checked on CI)" 1; fi
 echo "$((N-F))/$N passed"; [ $F = 0 ]

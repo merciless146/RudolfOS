@@ -8,6 +8,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **Make Rudolf OS larger stopped half way on every computer**: the partition grew in the table, but the system never
+  told the running kernel (it asked a tool the system does not have), so the space only arrived after a restart.
+  It is told directly now, and the files' space grows at once (found by the new QEMU check of installing beside Windows).
+- Fixed: the self-test's "listeners" line failed on every computer: the list of everything that listens did not name the
+  extensions' update address or PipeWire's sockets. Both are named, with who may use them.
+- Tests: installing beside Windows booted for real in QEMU with Secure Boot on, built from this tree (beside-qemu-check.yml):
+  install from a stick, start from the drive, Windows still starting from its own entry, Make Rudolf OS larger, removal leaving
+  the partition table byte for byte as before; Windows' partitions never written.
 - Security: **no inline code the desktop did not write** (Part 20, item 3b). The desktop page and the pages Oracle draws itself
   (its start page, bookmarks, history, search, safety, downloads, the reader, the media and Flash pages) now run only scripts
   the page lists by fingerprint, and their links and buttons no longer carry code. rudolfd hands the page its values as data,
@@ -18,6 +26,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   name: a Word .DOCX or an old Word .DOC says clearly that WordPro cannot read it yet, instead of opening as a wrong-looking
   page. The Save dialog offers WordPro document (.RDOC), Word document (.DOCX, coming in a later update), Web page and Text;
   File Explorer and Settings › Default apps open .RDOC, .DOC and .DOCX with WordPro.
+- Security: **a document's styles stay in the document, and its pictures from the internet wait** (Part 20, items 1 and 2). A
+  document opened in WordPro or WordLite, or pasted into WordPro, can no longer restyle or cover the desktop: its styles apply
+  only inside the document, and nothing in it is drawn outside its page. Pictures it would fetch from the internet (which can
+  tell the sender it was opened) are not loaded until you choose **Show them** in the bar above it; saving keeps them as they
+  were.
 - Security: **the desktop's stricter protection is tried out first** (Part 20, item 3a). The desktop page now also carries its
   strict security policy in "report only" form: nothing is blocked yet, and what it would block is counted and logged, so that
   it can be cleared before the policy is enforced.
