@@ -28,7 +28,7 @@ async function savedPageOpen(t,p,fr,still,say){
  const refs=spRefs(isDlRef(page[1])?'':page[1]),base=me.replace(/\.[^.]*$/,''),own=x=>x[0]!=me&&(refs.has(x[0])||x[0].startsWith(base+'_files/')||x[0].startsWith(base+'-files/')||x[0].startsWith(base+'_archivos/'));
  const files=[page,...all.filter(own)];
  let j;try{j=await rdPost('oracle/saved/new')}catch(e){say('Its scripts could not be started: '+e.message);return false}
- if(!j||!/^[0-9a-f]{32}$/.test(j.id||'')||j.url!=='/sp/'+j.id+'/')return false;   /* (an older rudolfd: shown as before) */
+ if(!j||!/^[0-9a-f]{32}$/.test(j.id||'')||j.url!=='/sp/'+j.id+'/'){window.__spNone=true;return false}   /* (an older rudolfd: shown as before, and from now on at once) */
  if(t.spId)rdPost('oracle/saved/drop?id='+t.spId).catch(()=>{});t.spId=j.id;
  let total=0,n=0;
  for(const [rel,v] of files){if(!still())return false;if(n>=SP_N)break;let b=null;try{b=await spBlob(v)}catch(e){}
