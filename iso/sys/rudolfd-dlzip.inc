@@ -6,6 +6,9 @@
  *                                 20,000 entries ("more": there are others); read as the desktop user, never as root
  *   POST dl/unzip?name=&acct=     Extract here: a job (dl-unzip) that unpacks it as the desktop user and moves each file
  *                                 flat into the account's folder (dlzip.sh says how); POST dl/unzip?stop=1: Cancel
+ *   1.6.4 Part 5, item 1: &dest=/absolute/folder&same=replace|keep with either request -- Extract to… -- unpacks into the folder
+ *   the person chose instead, each of the ZIP's own top-level names put there (one already there replaced, or given the next
+ *   free name; no answer means keep), and nothing moved anywhere else. The folder is one a ZIP may be read from (dlzip_dir).
  *   1.6.3 Part 10, item 1: either request takes path=/an/absolute/file.zip instead of name= and acct= -- any ZIP at a path
  *   the account may read (its home, a drive's, /tmp: dlzip_path_ok), and then the job unpacks it as the desktop user into a
  *   free folder beside it, named after it ("game", "game (2)"), with nothing moved anywhere else. The listing is the same
@@ -127,6 +130,23 @@ static int dlzip_at_path(struct req *r, const char *p, char *zp, size_t zn, char
 	memcpy(hd, zp, dl); hd[dl] = 0;
 	return 1;
 }
+/* (1.6.4 Part 5, item 1) the folder an extraction was told to use: an absolute path in the places a ZIP may be read from (the
+   desktop user's own, the drives, /tmp), a folder, never a link, and no hidden part of a path -- so the accounts' unencrypted
+   downloads store cannot be one. Checked by its real path; what the desktop user's own permissions then allow is the
+   unpacking's business, as the reading is. 0 after a reply */
+static int dlzip_dir(struct req *r, const char *p, char *dp, size_t dn)
+{
+	if (!p || *p != '/') { reply_err(r->fd, 400, "an absolute folder, please"); return 0; }
+	if (strlen(p) >= PATH_MAX) { reply_err(r->fd, 400, "that path is too long"); return 0; }
+	for (const unsigned char *c = (const unsigned char *)p; *c; c++) if (*c < 0x20 || *c == 0x7f) { reply_err(r->fd, 400, "a folder, please"); return 0; }
+	char rz[PATH_MAX];
+	if (!realpath(p, rz)) { reply_err(r->fd, 404, "the folder is not there any more"); return 0; }
+	if (!dlzip_path_ok(rz)) { reply_err(r->fd, 403, "only a folder in your home, on a drive, or in /tmp"); return 0; }
+	struct stat st;
+	if (stat(rz, &st) || !S_ISDIR(st.st_mode)) { reply_err(r->fd, 404, "the folder is not there any more"); return 0; }
+	if ((size_t)snprintf(dp, dn, "%s", rz) >= dn) { reply_err(r->fd, 400, "that path is too long"); return 0; }
+	return 1;
+}
 /* 1.6.3 Part 10, item 1: a file at a path, not only one in Downloads -- the bytes the page's antivirus reads of a file a ZIP
    was unpacked into beside it (GET dl/read?path=), and moving such a file into the quarantine or deleting it when it is found
    bad (POST dl/file?path=&to=quar|del). The same places a ZIP at a path may be in, the same off and len, and the same
@@ -150,10 +170,23 @@ static int dlz_in_dest(const char *real, char *dest, size_t dn)
 	int ok = !d[i] && !s[i];
 	if (ok) {
 		/* the writer ends the line, so the folder is what stands before the next new line */
-		char *path = nl + 1, *pe = path; while (*pe && *pe != '\n') pe++; *pe = 0;
+		char *path = nl + 1, *pe = path; while (*pe && *pe != '\n') pe++; int more = *pe != 0; *pe = 0;
 		char want[PATH_MAX + 2]; snprintf(want, sizeof want, "%s/", path);
 		size_t l = strlen(path) ? strlen(want) : 0;
 		ok = l && *path == '/' && !strncmp(real, want, l) && real[l];
+		/* 1.6.4 Part 5, item 1: of that folder, only what the extraction itself put there (its "top" lines). A folder the
+		   person chose may hold other files, and those are not the page's to read, quarantine or delete. A record written
+		   before this (no "top" lines) keeps the rule it was written under: anything inside the folder. */
+		if (ok && more) {
+			const char *rel = real + l, *sl = strchr(rel, '/'); size_t cl = sl ? (size_t)(sl - rel) : strlen(rel);
+			int tops = 0, hit = 0;
+			for (char *t = pe + 1; *t;) {
+				char *te = strchr(t, '\n'); if (te) *te = 0;
+				if (*t) { tops = 1; if (strlen(t) == cl && !strncmp(t, rel, cl)) hit = 1; }
+				t = te ? te + 1 : NULL;
+			}
+			if (tops && !hit) ok = 0;
+		}
 		if (ok && dest) ok = (size_t)snprintf(dest, dn, "%s", path) < dn;
 	}
 	free(d); return ok;
@@ -228,7 +261,7 @@ static int dlzip_rel_ok(const char *p)
 }
 /* (the request's ZIP and the folder the job works in, and which way it ends: FLAT into the account's folder, or BESIDE into a
    free folder named after the ZIP) */
-enum { DLZIP_FLAT = 0, DLZIP_BESIDE = 1 };
+enum { DLZIP_FLAT = 0, DLZIP_BESIDE = 1, DLZIP_INTO = 2 };
 static int dlzip_target(struct req *r, char *zp, size_t zn, char *hd, size_t hn, char *acct, size_t an, int *mode)
 {
 	*mode = DLZIP_FLAT; acct[0] = 0;
@@ -301,9 +334,20 @@ static void api_dl_zip(struct req *r, const char *what, int post)
 		}
 		if (job_running()) { reply_err(r->fd, 409, "another task is still running, try again in a moment"); return; }
 		if (!dlzip_target(r, zp, sizeof zp, hd, sizeof hd, acct, sizeof acct, &mode)) return;
+		/* 1.6.4 Part 5, item 1: the folder the person chose, and what happens to a name already there */
+		char dd[PATH_MAX], pol[8] = "keep";
+		const char *ds = qparam(r->query, "dest");
+		if (ds && *ds) {
+			if (!dlzip_dir(r, ds, dd, sizeof dd)) return;
+			const char *sm = qparam(r->query, "same");
+			if (sm && !strcmp(sm, "replace")) snprintf(pol, sizeof pol, "replace");
+			mode = DLZIP_INTO;
+		}
 		unlink(DLZIP_STOP); unlink(DLZIP_OUT); unlink(DLZIP_LIST); unlink(DLZIP_DEST);   /* (a new extraction: no older folder is the antivirus's) */
 		int f = open(DLZIP_LIST, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
-		str l = {0}; sadd(&l, "%s\n%s\n%s\n", zp, hd, mode == DLZIP_BESIDE ? "beside" : "flat");
+		str l = {0};
+		if (mode == DLZIP_INTO) sadd(&l, "%s\n%s\ninto\n%s\n%s\n", zp, hd, dd, pol);
+		else sadd(&l, "%s\n%s\n%s\n", zp, hd, mode == DLZIP_BESIDE ? "beside" : "flat");
 		if (f < 0 || write(f, l.b, l.n) != (ssize_t)l.n) { if (f >= 0) close(f); free(l.b); reply_err(r->fd, 500, "could not write the request"); return; }
 		close(f); free(l.b);
 		/* (only an account's Downloads folder changes in the flat way: dl/home's "unzip" is for that one -- a ZIP beside itself
@@ -316,20 +360,30 @@ static void api_dl_zip(struct req *r, const char *what, int post)
 		if (post) { unlink(DLZIP_OUT); unlink(DLZIP_ACCT); unlink(DLZIP_DEST); reply_ok(r->fd, "taken"); return; }
 		char *o = slurp(DLZIP_OUT, NULL), *a = slurp(DLZIP_ACCT, NULL); if (a) trim(a);
 		str s = {0}; sadd(&s, "{\"ok\":true,\"running\":%s,\"acct\":", dlzip_job_running() ? "true" : "false"); sjson(&s, a ? a : "");
-		str dirs = {0}, files = {0}; sadd(&dirs, "%s", ""); sadd(&files, "%s", ""); int nd = 0, nf = 0; char *end = NULL, *dest = NULL;
+		str dirs = {0}, files = {0}, tops = {0}; sadd(&dirs, "%s", ""); sadd(&files, "%s", ""); int nd = 0, nf = 0, nt = 0; char *end = NULL, *dest = NULL;
 		for (char *sv, *l = o ? strtok_r(o, "\n", &sv) : NULL; l; l = strtok_r(NULL, "\n", &sv)) {
 			if (!strncmp(l, "dir ", 4)) { sadd(&dirs, "%s", nd++ ? "," : ""); sjson(&dirs, l + 4); }
 			else if (!strncmp(l, "file ", 5)) {
 				char *t1 = strchr(l + 5, '\t'), *t2 = t1 ? strchr(t1 + 1, '\t') : NULL; if (!t2) continue;
 				*t1 = 0; *t2 = 0; if (!dlzip_rel_ok(t1 + 1)) continue;
 				sadd(&files, "%s{\"path\":", nf++ ? "," : ""); sjson(&files, l + 5); sadd(&files, ",\"disk\":"); sjson(&files, t1 + 1); sadd(&files, ",\"size\":%lld}", atoll(t2 + 1));
-			} else if (!strncmp(l, "dest ", 5)) {
-				dest = l + 5;
-				/* where the page will read, quarantine and delete its files by path: kept for its antivirus */
-				if (*dest == '/') { char ss[80], b[PATH_MAX + 100]; dlz_sess(ss, sizeof ss); snprintf(b, sizeof b, "%s\n%s\n", ss, dest); write_str(DLZIP_DEST, b); chmod(DLZIP_DEST, 0600); }
+			} else if (!strncmp(l, "dest ", 5)) dest = l + 5;
+			else if (!strncmp(l, "top ", 4)) {
+				/* the names this extraction put in that folder: a plain name, nothing of it a path */
+				const char *t = l + 4; if (!*t || !strcmp(t, ".") || !strcmp(t, "..") || strchr(t, '/')) continue;
+				int bad = 0; for (const unsigned char *c = (const unsigned char *)t; *c; c++) if (*c < 0x20 || *c == 0x7f) bad = 1;
+				if (!bad) sadd(&tops, "%s%s", nt++ ? "\n" : "", t);
 			}
 			else if (!strncmp(l, "done ", 5) || !strncmp(l, "stopped ", 8) || !strncmp(l, "error ", 6)) end = l;
 		}
+		/* where the page will read, quarantine and delete its files by path: kept for its antivirus, with the names this
+		   extraction put there (1.6.4 Part 5, item 1) */
+		if (dest && *dest == '/') {
+			str b = {0}; char ss[80]; dlz_sess(ss, sizeof ss);
+			sadd(&b, "%s\n%s", ss, dest); if (tops.n) sadd(&b, "\n%s", tops.b);
+			write_str(DLZIP_DEST, b.b); chmod(DLZIP_DEST, 0600); free(b.b);
+		}
+		free(tops.b);
 		sadd(&s, ",\"dest\":"); sjson(&s, dest ? dest : "");
 		sadd(&s, ",\"dirs\":[%s],\"files\":[%s],\"end\":", dirs.b, files.b); sjson(&s, end ? end : ""); sadd(&s, "}");
 		free(dirs.b); free(files.b); free(o); free(a); reply_json(r->fd, &s); return;

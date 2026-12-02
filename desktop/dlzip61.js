@@ -28,9 +28,10 @@ const dlzWait=ms=>new Promise(r=>setTimeout(r,ms));
 async function dlZipWin(path){const nm=path.at(-1),z=dlzOf(path);
  if(!z)return dlInfo(path,'Archive Manager opens archives up to 1.5 MB, and larger ones kept on the disk (in your home, on a drive, or in /tmp).'+(isDlRef(node(path))?' This one is not on the disk yet.':''));
  const W=appWin('archive','Archive Manager - '+nm,'📦',640,440);W.body.style.cssText='display:flex;flex-direction:column';
- W.body.innerHTML=`<div class='xb'><button class='dlzx' disabled>Extract here</button></div><div class='al dlzl' style='flex:1;overflow:auto;background:var(--wbg,#fff)'></div><div class='stat dlzs'>Reading the archive…</div>`;
- const q=s=>W.body.querySelector(s),list=q('.dlzl'),stat=q('.dlzs'),bx=q('.dlzx');
+ W.body.innerHTML=`<div class='xb'><button class='dlzx' disabled>Extract here</button><button class='dlzt' disabled>Extract to…</button></div><div class='al dlzl' style='flex:1;overflow:auto;background:var(--wbg,#fff)'></div><div class='stat dlzs'>Reading the archive…</div>`;
+ const q=s=>W.body.querySelector(s),list=q('.dlzl'),stat=q('.dlzs'),bx=q('.dlzx'),tx=q('.dlzt');
  bx.onclick=()=>dlZipExtract(path);
+ tx.onclick=()=>dlZipTo(path);
  let j;try{j=await rd('dl/zip?'+dlzQ(z))}catch(e){stat.textContent=/not a ZIP/.test(e.message)?e.message:'This archive could not be read ('+e.message+').';return W}
  const items=j.items||[],files=items.filter(x=>!x.dir),t=document.createElement('table');
  t.innerHTML='<thead><tr><th>Name</th><th style="text-align:right">Size</th></tr></thead><tbody></tbody>';const tb=t.querySelector('tbody');
@@ -38,15 +39,20 @@ async function dlZipWin(path){const nm=path.at(-1),z=dlzOf(path);
  list.textContent='';list.appendChild(t);
  const nf=j.more?j.total-items.filter(x=>x.dir).length:files.length;
  stat.textContent=`${nf.toLocaleString()} file(s), ${fmtB(j.bytes||0)} unpacked, in ${nm}`+(j.more||items.length>3000?` (the first ${Math.min(3000,items.length).toLocaleString()} of ${j.total.toLocaleString()} entries are shown; Extract here unpacks them all)`:'');
- bx.disabled=false;return W}
+ bx.disabled=tx.disabled=false;return W}
 /* Extract here */
-async function dlZipExtract(path){const nm=path.at(-1),z=dlzOf(path),parent=path.slice(0,-1),acct=!!(z&&z.acct);
- const no=t=>notify('Extract here',t,{kind:'error'});
- if(!z)return no(nm+' is not a ZIP kept on the disk, so it cannot be extracted here.');
+async function dlZipExtract(path,into,same){const nm=path.at(-1),z=dlzOf(path),parent=path.slice(0,-1),acct=!!(z&&z.acct);
+ const no=t=>notify(into?'Extract to…':'Extract here',t,{kind:'error'});
+ if(!z)return no(nm+' is not a ZIP kept on the disk, so it cannot be extracted.');
  if(acct&&z.acct!=dlAcct())return no(nm+' is kept with the downloads from before 1.5.5, which every account shares: copy it into your own Downloads first.');
- if(acct&&(!isDir(node(parent))||!fsCanWrite(parent)))return no('Files cannot be extracted into '+parent.join('\\')+'.');
+ if(acct&&!into&&(!isDir(node(parent))||!fsCanWrite(parent)))return no('Files cannot be extracted into '+parent.join('\\')+'.');
+ if(into&&into.vfs&&(!isDir(node(into.vfs))||!fsCanWrite(into.vfs)))return no('Files cannot be extracted into '+into.vfs.join('\\')+'.');
+ if(into&&into.disk&&!into.disk.startsWith('/'))return no('That folder is not on the disk.');
  if(DLZ.run)return no('Another archive is being extracted. Try again when it has finished.');
- try{await rdPost('dl/unzip?'+dlzQ(z))}catch(e){return no(/busy|another task/i.test(e.message)?'Rudolf OS is busy with another task. Try again in a moment.':nm+' could not be extracted: '+e.message)}
+ /* 1.6.4 (docs/plan-1.6.4.md Part 5, item 1): a folder on the disk goes to rudolfd as a line of the request (dest=), with what
+    happens to a name already there; a folder in the account's own files needs nothing but the flat move, which is the same job */
+ const dq=into&&into.disk?'&dest='+encodeURIComponent(into.disk)+(same?'&same='+same:''):'';
+ try{await rdPost('dl/unzip?'+dlzQ(z)+dq)}catch(e){return no(/busy|another task/i.test(e.message)?'Rudolf OS is busy with another task. Try again in a moment.':nm+' could not be extracted: '+e.message)}
  DLZ.run={path};DLN.ing=(DLN.ing||0)+1;
  const W=win('Extracting '+nm,'📦',480,210);
  W.body.innerHTML=`<p class='msg dlzn'>Starting…</p><div class='dsbar'><i style='width:3%'></i></div><p class='msg dlzb' style='color:#6b7280'></p><div style='text-align:right'><button class='dlzc'>Cancel</button></div>`;
@@ -87,9 +93,10 @@ async function dlZipExtract(path){const nm=path.at(-1),z=dlzOf(path),parent=path
    notify(stopped?'Extraction stopped':'Extracted',`${stopped?'Stopped: ':''}${n.toLocaleString()} file(s) from ${nm} are in ${dest}.${bad}`,{kind:quar.length||blocked.length?'error':''});
    setTimeout(()=>{try{W.close()}catch(e){}},quar.length||blocked.length?0:1500);return}
   /* the folder beside the ZIP, its sub-folders as in the ZIP */
-  const P=node(parent);if(!isDir(P)){no('The folder of '+nm+' is not there any more.');return}
-  const fn=dlUniq(P,dlzC(nm.replace(/\.ZIP$/i,''))),root={},dm=new Map([['',root]]);
-  const dirFor=parts=>{let d=root,key='';for(const p of parts){key=key?key+'/'+p:p;if(dm.has(key)){d=dm.get(key);continue}let c=dlzC(p);if(!isDir(d[c])){if(c in d)c=dlUniq(d,c);d[c]={}}d=d[c];dm.set(key,d)}return d};
+  /* 1.6.4 Part 5, item 1: into the folder the person chose, or (as before) a new folder beside the ZIP */
+  const dst=into&&into.vfs?into.vfs:null,P=node(dst||parent);if(!isDir(P)){no('The folder of '+nm+' is not there any more.');return}
+  const fn=dst?null:dlUniq(P,dlzC(nm.replace(/\.ZIP$/i,''))),root=dst?P:{},dm=new Map([['',root]]),rep=same=='replace';
+  const dirFor=parts=>{let d=root,key='';for(const p of parts){key=key?key+'/'+p:p;if(dm.has(key)){d=dm.get(key);continue}let c=dlzC(p);if(!isDir(d[c])){if(c in d&&!rep)c=dlUniq(d,c);d[c]={}}d=d[c];dm.set(key,d)}return d};
   dirs.forEach(x=>dirFor(String(x).split('/').filter(Boolean)));
   const base=DLADIR(),blocked=[],quar=[],unchecked=[];let n=0,done=0;
   for(const f of files){const parts=String(f.path).split('/').filter(Boolean);if(!parts.length)continue;const d=dirFor(parts.slice(0,-1)),NM=dlzC(parts.at(-1));let av='off';
@@ -100,13 +107,13 @@ async function dlZipExtract(path){const nm=path.at(-1),z=dlzOf(path),parent=path
      try{if(qm){const q=await rdPost('dl/file?name='+encodeURIComponent(f.disk)+'&from=home&to=quar'+DLAQ());QUAR.push({id:Date.now()+Math.random(),n:NM,from:[...parent,fn,...parts.slice(0,-1).map(dlzC)],th,t:Date.now(),data:dlMkRef(q.path,f.size,av),src:'download'});saveQ();quar.push(NM)}
       else{await rdPost('dl/file?name='+encodeURIComponent(f.disk)+'&from=home&to=del'+DLAQ());blocked.push(NM)}}catch(e){unchecked.push(NM)}
      continue}}
-   const n2=dlUniq(d,NM);d[n2]=dlMkRef(base+f.disk,f.size,av);dlRefsAdd(base+f.disk);n++}
-  P[fn]=root;fsSave();try{EXPL.forEach(x=>x())}catch(e){}
-  const where=[...parent,fn].join('\\'),stopped=/^stopped/.test(end);
+   const n2=rep&&NM in d?NM:dlUniq(d,NM);d[n2]=dlMkRef(base+f.disk,f.size,av);dlRefsAdd(base+f.disk);n++}
+  if(fn)P[fn]=root;fsSave();try{EXPL.forEach(x=>x())}catch(e){}
+  const where=(dst||[...parent,fn]).join('\\'),stopped=/^stopped/.test(end);
   const bad=(quar.length?` The antivirus quarantined ${quar.length}: ${quar.slice(0,3).join(', ')}${quar.length>3?'…':''}.`:'')+(blocked.length?` The antivirus blocked and deleted ${blocked.length}: ${blocked.slice(0,3).join(', ')}${blocked.length>3?'…':''}.`:'')+
    (unchecked.length?` ${unchecked.length} could not be checked and ${unchecked.length==1?'is':'are'} left in Downloads, to be checked again.`:'');
   show(stopped?'Stopped':'Extracted',`${n.toLocaleString()} file(s) in ${where}.${bad}`,100);
-  notify(stopped?'Extraction stopped':'Extracted',`${stopped?'Stopped: ':''}${n.toLocaleString()} file(s) from ${nm} are in ${where}.${bad}`,{kind:quar.length||blocked.length?'error':'',action:()=>explorer([...parent,fn])});
+  notify(stopped?'Extraction stopped':'Extracted',`${stopped?'Stopped: ':''}${n.toLocaleString()} file(s) from ${nm} are in ${where}.${bad}`,{kind:quar.length||blocked.length?'error':'',action:()=>explorer(dst||[...parent,fn])});
   if(!bad)setTimeout(()=>{try{W.close()}catch(e){}},1500)}
  catch(e){console.warn('extract',e);show('Not extracted',e&&e.message||'',100);no(nm+' was not extracted: '+(e&&e.message||'it stopped unexpectedly.'))}
  finally{DLZ.run=null;if(typeof winProgress=='function')winProgress(W,null,'zip');
@@ -115,6 +122,62 @@ async function dlZipExtract(path){const nm=path.at(-1),z=dlzOf(path),parent=path
   try{if(typeof oaDrained=='function')await oaDrained()}catch(e){}
   try{await rdPost('dl/unzipped')}catch(e){}
   DLN.ing=Math.max(0,(DLN.ing||0)-1)}}
+/* 1.6.4 (docs/plan-1.6.4.md Part 5, item 1): Extract to… -- the folder to put the ZIP's files in, chosen in your files or on a
+   drive, and the question when a name is already there: Replace, Keep both, or Cancel, which extracts nothing. A folder of your
+   files takes the ZIP's own folder again, updated in place rather than a second "Game (2)"; a folder on a drive is unpacked by
+   rudolfd straight into it (dest=). */
+async function dlZipTo(path){const nm=path.at(-1),z=dlzOf(path),acct=!!(z&&z.acct);
+ const no=t=>notify('Extract to…',t,{kind:'error'});
+ if(!z)return no(nm+' is not a ZIP kept on the disk, so it cannot be extracted.');
+ if(acct&&z.acct!=dlAcct())return no(nm+' is kept with the downloads from before 1.5.5, which every account shares: copy it into your own Downloads first.');
+ const into=await dlzPick(path.slice(0,-1),acct);
+ if(!into)return null;
+ const c=await dlzClash(z,into);
+ let same='keep';
+ if(c.length){const a=await dlzAsk(c.length,into);if(!a)return null;same=a}
+ return dlZipExtract(path,into,same)}
+/* the ZIP's own top-level names, as dl/zip answers them (a folder ends in /) */
+async function dlzTops(z){try{const j=await rd('dl/zip?'+dlzQ(z));
+ return [...new Set((j.items||[]).map(x=>String(x.name).replace(/\/+$/,'').split('/')[0]).filter(Boolean))]}catch(e){return []}}
+/* the names of that ZIP already in the folder, as that folder holds them: in your files as the page names them, on a drive as the
+   disk does */
+async function dlzClash(z,into){const t=await dlzTops(z);
+ if(into.disk){let n=[];try{const r=await rd('fs/list?path='+encodeURIComponent(into.disk));n=(r.items||[]).map(x=>String(x.name))}catch(e){return []}
+  return t.filter(x=>n.includes(x))}
+ const d=node(into.vfs)||{},m=t.map(dlzC);return [...new Set(m.filter(x=>x in d))]}
+/* the question: Replace, Keep both, or Cancel (which extracts nothing) */
+function dlzAsk(n,into){const where=into.disk||into.vfs.join('\\');
+ return new Promise(res=>{const W=win('Names already there','📦',490,200);let done=false;
+  W.body.innerHTML=`<p class='msg'></p><div style='display:flex;gap:6px;justify-content:flex-end'><button class='dlzr pri'>Replace</button><button class='dlzk'>Keep both</button><button class='dlzc'>Cancel</button></div>`;
+  W.body.querySelector('.msg').textContent=`${n==1?'One name':n+' names'} from this ZIP ${n==1?'is':'are'} already in ${where}. What should happen to ${n==1?'it':'them'}?`;
+  const fin=v=>{if(done)return;done=true;W.onclose=null;try{W.close()}catch(e){}res(v)};
+  W.body.querySelector('.dlzr').onclick=()=>fin('replace');W.body.querySelector('.dlzk').onclick=()=>fin('keep');
+  W.body.querySelector('.dlzc').onclick=()=>fin(null);W.onclose=()=>{if(!done){done=true;res(null)}}})}
+/* the folder to extract into: the account's own files (for a ZIP of its Downloads), or a drive's, read through fs/list as File
+   Explorer reads it */
+function dlzPick(start,acct){return new Promise(res=>{
+ const W=win('Extract to…','📦',560,440);W.body.style.cssText='display:flex;flex-direction:column';
+ W.body.innerHTML=`<div class='xb'><select class='dlzpl' style='flex:0 0 auto' aria-label='Where'></select><button class='dlzu' title='Up one level' aria-label='Up'>⬆</button><input class='dlzpa' readonly style='flex:1'></div>${acct?'':`<p class='msg dlzpn' style='margin:4px 0'>A ZIP outside your Downloads folder is unpacked where it is: choose a folder on a drive.</p>`}<div class='dlzpli' style='flex:1;overflow:auto;border:1px solid var(--bd);background:var(--wbg,#fff);min-height:120px'></div><div class='xb' style='justify-content:flex-end'><button class='dlzpc'>Cancel</button><button class='dlzpo pri'>Choose this folder</button></div>`;
+ const sel=W.body.querySelector('.dlzpl'),up=W.body.querySelector('.dlzu'),pb=W.body.querySelector('.dlzpa'),list=W.body.querySelector('.dlzpli');
+ let at=acct&&isDir(node(start))?start:(USER?homePath():['C:']),drv=null,done=false;
+ const fin=v=>{if(done)return;done=true;W.onclose=null;try{W.close()}catch(e){}res(v)};
+ async function draw(){pb.value=drv?drv.path:at.join('\\');list.innerHTML='';let rows=[];
+  if(drv){let r;try{r=await rd('fs/list?path='+encodeURIComponent(drv.path))}catch(e){const m=document.createElement('div');m.className='msg';m.style.padding='8px';m.textContent=e.message;list.textContent='';list.appendChild(m);return}
+   rows=(r.items||[]).filter(x=>x.dir).map(x=>x.name)}
+  else{const d=node(at)||{};rows=Object.keys(d).filter(k=>isDir(d[k])).sort()}
+  if(!rows.length)list.innerHTML=`<div class='msg' style='padding:8px'>No folders here.</div>`;
+  rows.forEach(n=>{const r=document.createElement('div');r.className='pkr';r.tabIndex=0;r.textContent='📁 '+n;
+   r.ondblclick=r.onkeydown=e=>{if(e.type=='keydown'&&e.key!='Enter')return;if(drv)drv={path:drv.path.replace(/\/+$/,'')+'/'+n,label:drv.label};else at=[...at,n];draw()};
+   list.appendChild(r)})}
+ if(acct){const o=document.createElement('option');o.value='vfs';o.textContent='Your files';sel.appendChild(o)}
+ sel.appendChild(new Option(acct?'A drive…':'Choose a drive…',''));
+ if(RD)rd('disks').then(r=>{(r.disks||[]).forEach(dk=>(dk.partitions||[]).filter(pt=>pt.mount&&pt.mount.startsWith('/')).forEach(pt=>{
+  const lab=pt.label=='RUDOLFDATA'?'Rudolf OS data (read-only)':(pt.label||pt.name);sel.appendChild(new Option('💽 '+lab+' ('+fmtB(pt.bytes)+')','d|'+pt.mount))}))}).catch(()=>{});
+ sel.value=acct?'vfs':'';
+ sel.onchange=()=>{const v=sel.value;if(v=='vfs'){drv=null;at=acct&&isDir(node(start))?start:(USER?homePath():['C:'])}else if(v.indexOf('d|')==0)drv={path:v.slice(2),label:sel.selectedOptions[0].textContent};draw()};
+ up.onclick=()=>{if(drv){const p=drv.path.replace(/\/+$/,''),i=p.lastIndexOf('/');drv={path:i>0?p.slice(0,i):'/',label:drv.label}}else if(at.length>1)at=at.slice(0,-1);draw()};
+ W.body.querySelector('.dlzpo').onclick=()=>{if(drv)return fin({disk:drv.path});if(!acct){sel.focus();return}fin({vfs:at})};
+ W.body.querySelector('.dlzpc').onclick=()=>fin(null);W.onclose=()=>{if(!done){done=true;res(null)}};draw()})}
 const dlzIs=path=>Array.isArray(path)&&isDlRef(node(path))&&ext(path.at(-1))=='ZIP';
 /* File Explorer's Open with: Archive Manager for such a ZIP too (dl27.js lists only the built-in viewer and Linux apps); as Archive
    Manager, so on the native desktop it is a window of its own (launchWith, oneapp59.js) */

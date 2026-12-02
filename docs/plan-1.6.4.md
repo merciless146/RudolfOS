@@ -78,8 +78,10 @@ therefore waits for a release.
   kernel refused; one that replaces `/usr/bin/rudolf-settings` refused; one whose apply fails left out and the computer
   started; the boot entry without extensions; `rpk ext add` from a script; and the native page's rows against the web
   one. The screenshots under 2 % as every native page is measured.
-- **The owner's checklist:** a real vendor extension on the Vivobook (an NVIDIA driver extension is the one this project
-  already publishes), installed from a file, removed, and the computer's next start.
+- **The owner's checklist:** a real signed extension installed from a file, removed, and the computer's next start: on the
+  Vivobook `usbprint` (the one extension published today, in `ext-ABI16`); on a computer with an NVIDIA card,
+  `nvidia-driver` from the first release built with 1.6.3 Part 19 item 1 (it has never been published before that, and
+  neither the Vivobook nor the Dell has an NVIDIA card).
 
 ### Part 3. Device firmware, seen and not touched (gap 4)
 Nothing here lists or updates firmware; a mainstream system does. The machines this is tested on — the Vivobook, the
@@ -102,6 +104,9 @@ Asus desktop — have firmware that occasionally needs it, and today it is a man
   one having an update, one not supported): the page's rows, the report's section, the request refused for a standard
   user when the daemon is the route, and the tool not started at idle (the process list before and after a session).
   The screenshots against the web Settings under 2 %, light and dark.
+
+- **Where (2026-12-01):** beside 1.6.3 Part 19's Drivers page in Settings › Display, so a computer's drivers and its
+  firmware are found in one place; the same administrator check and the same way of saying what each would download.
 
 ### Part 4. Installing beside Windows on the same drive (gap 6; 1.6.3's Part 6, moved here whole)
 **Moved back to 1.6.3 on 2026-11-29, widened to every other system** (the owner: "made to cover dual/multi-boot for
@@ -136,6 +141,21 @@ what a person notices next; each item its own PR, as `docs/plan-1.6.3.md` writes
 - **1. Choose where it goes, and merge when asked.** `Extract here`, `Extract to…` (a folder picker over the account's
   files and the drives) and "Extract into this folder" with the question when a name is already there (Replace, Keep
   both, Cancel for all); `dlzip.sh` takes the destination as a line of its request file.
+
+  **Done, step 1 (2026-12-02), Freebuff's:** the disk ZIP's window has *Extract to…* beside *Extract here*. The folder is
+  chosen in the account's own files (for a ZIP of its Downloads) or on a drive (the drives from `disks`, their folders through
+  `fs/list`, as File Explorer reads them); when a name is already there the window asks once — *Replace*, *Keep both* or
+  *Cancel*, which extracts nothing. `dl/unzip` takes `dest=` and `same=replace|keep`, and rudolfd allows a destination only
+  where a ZIP may be read from (the desktop user's own places, a drive, /tmp; no hidden part of a path, never a link).
+  `dlzip.sh extract`'s request has the destination on line 4 and the answer on line 5: the script moves each of the ZIP's own
+  top-level names into it, one rename each, so a second extraction into the same folder updates it instead of making
+  "Game (2)", and says what it put there with `top NAME` — the page's antivirus may read, quarantine or delete only inside
+  one of those names, never another file of a folder the person chose. A folder of the account's own files takes the ZIP's
+  folder there, updated in place. Tests: `iso/qt/shell2/dlzip61_t.js` 40/40 (cases 31–38: the picker, the drive, the
+  question's three answers, and a second extraction into one folder), and the new `into` cases of `dlzip161_t.sh` (the
+  names, the keep and replace answers, a folder that is not there) on Info-ZIP's unzip and on BusyBox's.
+  **Next:** File Explorer's own *Extract here* still makes a new folder in the account's own files (the in-memory path), and
+  item 2's summary should name these extractions' changed names too.
 - **2. Say what was changed.** A summary line after extraction ("12 names were changed"), names kept as they are
   otherwise (no upper-casing, no 60-character cut), cut only what the filesystem refuses.
 - **3. One file, and the ones you ticked, from a big archive.** `dl/zip` gains entry contents (one entry, a range of
@@ -439,6 +459,9 @@ per-part figures the plans already record:
 | 7. Fingerprints, finished | 0 (the 972 KB layer shipped in 1.6.3) | 0 |
 | 8. Full-disk encryption, optional | +1.5–3 MB packed (corrected 2026-12-01: cryptsetup is in the base, but the unlock is "before the base layer is mounted", so a static unlock program goes into the initramfs, which is built into both start-up programs, `rudolf.efi` and `recovery.efi`); a LUKS2 header is 16 MiB of the volume, only when chosen | 0 (dm-crypt with AES-NI: a few MB of kernel memory) |
 | 9. Rudolf OS's partition grown, shrunk, encrypted beside; one encryption helper | +0.3–0.5 MB (`resize2fs` 72 KB, `e2fsck` 368 KB; `libext2fs` and `cryptsetup` are in the base already; the helper's new modes a few KB) | 0 |
+
+1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
+signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.
 
 So **1.6.4 lands the images at roughly 590–605 MB** (from 578), and an update still wants about 1 GB free while the new
 image set downloads. Idle memory does not move: nothing in these parts runs at idle, and the one saving is a window
