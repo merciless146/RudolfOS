@@ -27,7 +27,7 @@ async function debApps(){if(!RD)return[];if(!DEB.st)await debStatus();if(!DEB.st
 function debB64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
 let debBusyN=0;   /* (each Linux tab reports under its own name: the window's fill runs while any tab's command does) */
 class DebSession{
- constructor(host,opts){this.host=host;this.alive=true;this.off=0;this.q=[];this.sending=false;this.ctrl=false;this.onexit=opts.onexit;this.ontitle=opts.ontitle;this.onbusy=opts.onbusy;
+ constructor(host,opts){this.host=host;this.alive=true;this.off=0;this.q=[];this.sending=false;this.ctrl=false;this.onexit=opts.onexit;this.ontitle=opts.ontitle;this.onbusy=opts.onbusy;this.pct=null;this.sent=null;this.dec=new TextDecoder();this.tail='';
   this.t=new Terminal({fontSize:ld('bd95termfs',15),fontFamily:"'DejaVu Sans Mono','Liberation Mono',monospace",cursorBlink:true,scrollback:5000,allowProposedApi:true,
    theme:{background:'#0b1020',foreground:'#e2e8f0',cursor:'#93c5fd',selectionBackground:'#334155'}});
   this.fit=new FitAddon();this.t.loadAddon(this.fit);this.t.open(host);
@@ -36,16 +36,24 @@ class DebSession{
    if(e.ctrlKey&&e.shiftKey&&(e.key=='V'||e.key=='v')){navigator.clipboard.readText().then(t=>this.paste(t)).catch(()=>{});return false}return true});
   this.t.onData(d=>{if(this.ctrl&&d.length==1){const c=d.toUpperCase().charCodeAt(0);if(c>=64&&c<96)d=String.fromCharCode(c-64);else if(d=='?')d='\x7f';this.ctrl=false;opts.onctrl&&opts.onctrl(false)}this.send(d)});
   this.t.onTitleChange(t=>this.ontitle&&this.ontitle(t));
+  /* (1.6.4) a program's own percentage: the terminal progress sequence OSC 9;4;STATE;PERCENT (1 normal, 2 error, 4 paused: that
+     percentage; 0 done, 3 no percentage: the creeping fill again) */
+  try{this.t.parser.registerOscHandler(9,d=>{const m=/^4;([0-4])(?:;(\d{1,3}))?$/.exec(d);if(!m)return false;const st=+m[1];this.setPct((st==1||st==2||st==4)&&m[2]!=null?+m[2]:null);return true})}catch(e){}
   this.start()}
  async start(){try{const j=await lxApi('term/open');this.id=j.id}catch(e){this.t.write('\r\n\x1b[31m'+e.message+'\x1b[0m\r\n');this.alive=false;return}
   this.resize();this.loop()}
  async loop(){while(this.alive){let j;try{j=await lxApi(`term/read?id=${this.id}&off=${this.off}`)}catch(e){await new Promise(r=>setTimeout(r,1500));if(!this.host.isConnected)break;continue}
    if(!this.alive)break;   /* (closed while the read waited: its answer is not this tab's any more) */
    if(j.gone||j.exit!=null){this.setBusy(false);this.alive=false;this.t.write('\r\n\x1b[2m[The shell has ended. Close this tab or open a new one.]\x1b[0m\r\n');this.onexit&&this.onexit();break}
-   if(j.data)this.t.write(debB64(j.data));this.off=j.off;if(typeof j.busy=='boolean')this.setBusy(j.busy)}}
+   if(j.data){const u=debB64(j.data);this.t.write(u);this.scan(u)}this.off=j.off;if(typeof j.busy=='boolean')this.setBusy(j.busy)}}
  /* (1.6.4, the owner on the Dell: npm installing in a minimized Terminal showed nothing on its taskbar button) a command running in
     the shell, as rudolf-debian sees it (the terminal's foreground process group is not the shell's): the window's creeping fill */
- setBusy(b){b=!!b;if(b===!!this.busy)return;this.busy=b;try{this.onbusy&&this.onbusy(b)}catch(e){}}
+ setBusy(b){this.busy=!!b;if(!this.busy)this.pct=null;this.report()}
+ /* (1.6.4, the owner's second photo: apt installing at 40 %) apt's and dpkg's own line, "Progress: [ 40%]": its percentage, so the
+    fill shows how far it is rather than creeping (a percentage wins over 'busy': tbprog61.js). Only a number leaves here. */
+ scan(u){const x=this.tail+this.dec.decode(u,{stream:true});this.tail=x.slice(-40);let m,n=null;const re=/Progress: \[\s*(\d{1,3})%\]/g;while((m=re.exec(x)))n=+m[1];if(n!=null)this.setPct(n)}
+ setPct(n){this.pct=n==null?null:Math.max(0,Math.min(100,n));this.report()}
+ report(){const v=this.busy?(this.pct!=null?this.pct:'busy'):null;if(v===this.sent)return;this.sent=v;try{this.onbusy&&this.onbusy(v)}catch(e){}}
  send(d){if(!this.id||!this.alive)return;this.q.push(d);this.flush()}
  paste(t){if(t)this.send(t.replace(/\r?\n/g,'\r'))}
  async flush(){if(this.sending)return;this.sending=true;try{while(this.q.length){const d=this.q.join('');this.q=[];await lxApi('term/write?id='+this.id,new TextEncoder().encode(d))}}catch(e){}this.sending=false}
@@ -110,7 +118,7 @@ function termUI(W){
  const add=(kind,startCmd)=>{const box=document.createElement('div');box.className='dtbox';area.appendChild(box);const btn=document.createElement('button');btn.className='dttab';btn.setAttribute('role','tab');
   btn.innerHTML=`<span>${kind=='linux'?'Debian':'C:'}</span><b title='Close tab'>✕</b>`;tabsEl.appendChild(btn);
   const t={box,btn,title:'',kind};
-  if(kind=='linux'){linuxTabs++;if(linuxTabs==1)DEB.open++;t.s=new DebSession(box,{onexit:()=>{btn.classList.add('ended')},ontitle:x=>{t.title=x;btn.firstChild.textContent=x.replace(/^rudolf@rudolf: ?/,'')||'Debian';if(cur==t)W.setTitle(x)},onctrl:v=>ctrlBtn.classList.toggle('on',v),onbusy:b=>{if(typeof winProgress=='function')winProgress(W,b?'busy':null,t.bsrc||(t.bsrc='term'+(++debBusyN)))}})}
+  if(kind=='linux'){linuxTabs++;if(linuxTabs==1)DEB.open++;t.s=new DebSession(box,{onexit:()=>{btn.classList.add('ended')},ontitle:x=>{t.title=x;btn.firstChild.textContent=x.replace(/^rudolf@rudolf: ?/,'')||'Debian';if(cur==t)W.setTitle(x)},onctrl:v=>ctrlBtn.classList.toggle('on',v),onbusy:v=>{if(typeof winProgress=='function')winProgress(W,v,t.bsrc||(t.bsrc='term'+(++debBusyN)))}})}
   else{t.s=new CmdSession(box,startCmd,()=>closeTab(t));t.P=t.s.P;t.title='Command Prompt'}
   btn.onclick=e=>{if(e.target.tagName=='B'){closeTab(t);return}show(t)};tabs.push(t);show(t);return t};
  ui.add=add;
