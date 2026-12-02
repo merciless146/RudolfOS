@@ -78,8 +78,10 @@ therefore waits for a release.
   kernel refused; one that replaces `/usr/bin/rudolf-settings` refused; one whose apply fails left out and the computer
   started; the boot entry without extensions; `rpk ext add` from a script; and the native page's rows against the web
   one. The screenshots under 2 % as every native page is measured.
-- **The owner's checklist:** a real vendor extension on the Vivobook (an NVIDIA driver extension is the one this project
-  already publishes), installed from a file, removed, and the computer's next start.
+- **The owner's checklist:** a real signed extension installed from a file, removed, and the computer's next start: on the
+  Vivobook `usbprint` (the one extension published today, in `ext-ABI16`); on a computer with an NVIDIA card,
+  `nvidia-driver` from the first release built with 1.6.3 Part 19 item 1 (it has never been published before that, and
+  neither the Vivobook nor the Dell has an NVIDIA card).
 
 ### Part 3. Device firmware, seen and not touched (gap 4)
 Nothing here lists or updates firmware; a mainstream system does. The machines this is tested on — the Vivobook, the
