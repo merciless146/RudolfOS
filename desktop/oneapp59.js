@@ -47,26 +47,95 @@ if(ONEAPP){
   if(W&&W===OA.main&&oaNative()&&W.app&&W.app!='explorer'&&W.app!='trash'){if(node(path)==null)return false;oaPost({op:'drop',file:path.join('\\'),in:String(W.app)});return true}
   return _dfw.apply(this,arguments)}}
 /* (1.6.0 Part 12, item 1) the files are one: on Standard every window is one page with one file system; here each window is a
-   page of its own, so a page that saved tells the others, which read the files again (the system's and the account's home) and
-   show them as they are now (EXPL) - or a window would show, and save back, files another window changed */
-if(ONEAPP&&typeof BroadcastChannel=='function'){const FSB=new BroadcastChannel('rudolf-fs'),ME=Math.random().toString(36).slice(2);
- const tell=()=>{try{homeChain.then(()=>FSB.postMessage({from:ME,id:typeof uid=='function'&&USER?uid():''}))}catch(e){}
+   page of its own. Each saves a whole record 300 ms after a change -- C: to "fs:system", the account's home to "home:<id>" --
+   so two pages saving close together overwrote one another's new file, and a page read again (the old way: replaced) while its
+   own change was still waiting for its save lost the change.
+   1.6.3 (the owner's brief of 2026-12-02): each page keeps the version it last read or wrote (its base), and every write -- its
+   own save, and another page's news -- is a three-way merge of base, this page's and the stored record, under a Web Lock named
+   for the record ("rudolf-fs:fs:system", "rudolf-fs:home:<id>"). The rules are oneapp59's own (03a15548, PR #304, not merged):
+   a file changed on one side only takes that side; new on either side is kept; deleted on one side and unchanged on the other
+   is deleted; deleted on one side and changed on the other is kept with the change; changed on both sides keeps this page's;
+   folders merge item by item. C:\USERS stays stubs in "fs:system", and only Settings writes the accounts, as before. */
+function oaEq(a,b){if(a===b)return true;if(!a||!b||typeof a!='object'||typeof b!='object')return false;
+ const ka=Object.keys(a),kb=Object.keys(b);if(ka.length!=kb.length)return false;for(const k of ka)if(!(k in b)||!oaEq(a[k],b[k]))return false;return true}
+/* the three-way merge: base (what was read), mine, theirs (stored now) */
+function oaMerge3(b,m,t){if(oaEq(m,t))return m;if(oaEq(m,b))return t;if(oaEq(t,b))return m;
+ const isO=x=>x&&typeof x=='object'&&!Array.isArray(x);
+ if(!isO(m)||!isO(t))return m;   /* the same thing changed on both sides: this page's */
+ const B=isO(b)?b:{},r={};
+ for(const k of new Set([...Object.keys(m),...Object.keys(t)])){const inM=k in m,inT=k in t,inB=k in B;
+  if(inM&&inT)r[k]=oaMerge3(B[k],m[k],t[k]);
+  else if(inM){if(!(inB&&oaEq(B[k],m[k])))r[k]=m[k]}   /* only here: new here, or kept (gone there but changed here) */
+  else{if(!(inB&&oaEq(B[k],t[k])))r[k]=t[k]}}           /* only there: new there, unless this page deleted it unchanged */
+ return r}
+/* a value made to equal another in place (the open apps keep their references to C:'s folders) */
+function oaInto(dst,src){for(const k of Object.keys(dst))if(!(k in src))delete dst[k];
+ for(const k of Object.keys(src)){const v=src[k];if(v&&typeof v=='object'&&dst[k]&&typeof dst[k]=='object'&&!Array.isArray(v))oaInto(dst[k],v);else dst[k]=v&&typeof v=='object'?structuredClone(v):v}}
+/* the record as "fs:system" holds it: the account folders are stubs there */
+function oaStub(v){const c=structuredClone(v);try{const C=c['C:'];if(C&&C.USERS&&typeof C.USERS=='object')for(const k in C.USERS)C.USERS[k]={}}catch(e){}return c}
+/* the merged record made this page's own, in place: a window's open folders keep their references; C:\USERS is this page's home */
+function oaFsApply(merged){const C=fs['C:'],M=merged&&merged['C:'];if(!C||!M)return;const U=C.USERS;
+ for(const k of Object.keys(C))if(k!='USERS'&&!(k in M))delete C[k];
+ for(const k of Object.keys(M)){if(k=='USERS')continue;const v=M[k];if(v&&typeof v=='object'&&C[k]&&typeof C[k]=='object')oaInto(C[k],v);else C[k]=v&&typeof v=='object'?structuredClone(v):v}
+ C.USERS=U;for(const k of Object.keys(fs))if(k!='C:'&&k in merged)fs[k]=merged[k]}
+const oaLock=(name,f)=>navigator.locks&&navigator.locks.request?navigator.locks.request(name,f):f();
+const OAFS={base:null,chain:Promise.resolve()},OAH={base:null};   /* what this page last read or wrote, of each record */
+if(ONEAPP){let FSB=null;const ME=Math.random().toString(36).slice(2);
+ try{FSB=new BroadcastChannel('rudolf-fs')}catch(e){}
+ FSREADY.then(()=>{OAFS.base=oaStub(fs)});
+ /* the home as it was read (or last written): homeLoad fills HOME, and this page's earlier copy is its base */
+ const _hl=homeLoad;homeLoad=async function(){const r=await _hl.apply(this,arguments);OAH.base=HOME&&!HOMELOCKED?structuredClone(HOME):null;return r};
+ /* C:'s system part: this page's save merged with what is stored now, under the record's own lock, then shown here as merged */
+ let OA_PEND=0;
+ const _kp=kvPutNow;kvPutNow=function(k,v){if(k!=='fs:system')return _kp.apply(this,arguments);
+  /* the page's own files are read again inside the lock, not now: this write may be queued behind another that brings a
+     window's file in, and a copy taken now would look like that window's file was deleted here (and would delete it) */
+  OA_PEND++;
+  const p=OAFS.chain.then(()=>oaLock('rudolf-fs:fs:system',async()=>{try{
+   if(!OAFS.base){try{await FSREADY}catch(e){}}OAFS.base=OAFS.base||oaStub(fs);
+   const mine=oaStub(fs),theirs=await kvGet('fs:system'),st=theirs&&isDir(theirs['C:'])?oaStub(theirs):null;
+   const merged=st?oaMerge3(OAFS.base,mine,st):mine;const ok=await _kp('fs:system',merged);OAFS.base=structuredClone(merged);oaFsApply(merged);
+   try{FSB&&FSB.postMessage({from:ME,id:typeof uid=='function'&&USER?uid():''})}catch(e){}return ok}finally{OA_PEND--}}));
+  OAFS.chain=p.catch(e=>{console.warn('one-app C:',e)});return p};
+ /* a page closing with its save still waiting: the browser stops its work within a moment, so what it has is written straight
+    (the merge needs a read, which would not finish); the other windows take it in, and merge it, on their next save */
+ addEventListener('pagehide',()=>{try{if(OA_PEND>0){OA_PEND=0;const now=oaStub(fs);if(!oaEq(now,OAFS.base))_kp('fs:system',now)}}catch(e){}});
+ /* the account's home: the same, the stored one decrypted inside the lock, in homeChain's order */
+ async function oaHomeNow(id){if(!HOME||HOMELOCKED)return;const key=KEY,fk=!!FKRAW;
+  const rec=await kvGet('home:'+id);let theirs=null;
+  if(rec){try{theirs=rec.ct&&key?JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:rec.iv},rec.k=='f'?key:(PKEY||key),rec.ct))):rec.plain?JSON.parse(rec.plain):null}catch(e){console.warn('home save: the stored one could not be read',e)}}
+  const merged=theirs&&isDir(theirs)?oaMerge3(OAH.base||theirs,structuredClone(HOME),theirs):structuredClone(HOME);
+  oaInto(HOME,merged);OAH.base=structuredClone(merged);
+  const json=JSON.stringify(merged);
+  try{if(key){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(json));await kvPutNow('home:'+id,fk?{v:1,k:'f',iv,ct}:{v:1,iv,ct})}else await kvPutNow('home:'+id,{v:1,plain:json})}
+  catch(e){console.warn('home save',e)}}
+ const _hs=homeSave;
+ homeSave=function(){if(USER&&USER.disk)return _hs.apply(this,arguments);   /* (home56.js: an account whose files are on the disk keeps them per file, and is left to it) */
+  if(!USER||!HOME||USER.r=='guest'||!IDB.db)return;
+  const U=fs['C:'].USERS;if(U[uname()]!==HOME){for(const k in U)if(U[k]===HOME)delete U[k];U[uname()]=HOME}
+  const id=uid();
+  homeChain=homeChain.then(()=>oaLock('rudolf-fs:home:'+id,()=>oaHomeNow(id))).catch(e=>console.warn('home save',e))};
+ const tell=()=>{try{Promise.all([OAFS.chain,homeChain]).then(()=>FSB&&FSB.postMessage({from:ME,id:typeof uid=='function'&&USER?uid():''}))}catch(e){}
   /* (1.5.9, 12.3c) and the other engine's windows: Oracle's page is in Chromium, the apps' in WebKit, each with storage of its own;
      once rudolfd's mirror has the files, the native desktop tells the others, which take them from there (__oaMirrorIn) */
   try{if(oaOut())oaDrained().then(()=>oaPost({op:'mirror',id:typeof uid=='function'&&USER?uid():''}))}catch(e){}};
  const _ff=fsFlush;fsFlush=function(){const d=fsDirty;const r=_ff.apply(this,arguments);if(d)setTimeout(tell,60);return r};
- let busy=null;FSB.onmessage=e=>{const m=e.data||{};if(m.from==ME||!USER||!IDB||!IDB.db||!FSLOADED||(m.id&&m.id!=uid()))return;busy=(busy||Promise.resolve()).then(oaFsReload)};
- async function oaFsReload(){try{
-  const sys=await kvGet('fs:system');
-  if(sys&&isDir(sys['C:'])){const C=fs['C:'],S=sys['C:'];for(const k of Object.keys(C))if(k!='USERS'&&!(k in S))delete C[k];for(const k in S)if(k!='USERS')C[k]=S[k];
-   for(const k of Object.keys(fs))if(k!='C:'&&!(k in sys))delete fs[k];for(const k in sys)if(k!='C:')fs[k]=sys[k]}
+ let busy=null;if(FSB)FSB.onmessage=e=>{const m=e.data||{};if(m.from==ME||!USER||!IDB||!IDB.db||!FSLOADED||(m.id&&m.id!=uid()))return;busy=(busy||Promise.resolve()).then(oaFsReload).catch(e=>console.warn('one-app: the files again',e))};
+ /* another page saved: its changes come in by the same three-way merge, so a change still waiting for its own save survives (and
+    is saved after) instead of being replaced. The stored record becomes this page's base, as it does when this page writes.
+    It runs in this page's own order (OAFS.chain), and this page's files are read when the merge is made, not before: a save of
+    this page's that is still in the chain must be in the merge, or the file it brought would look deleted here. */
+ function oaFsReload(){const p=OAFS.chain.then(async()=>{try{
+  const sys=await kvGet('fs:system'),st=sys&&isDir(sys['C:'])?oaStub(sys):null;
+  if(st){const merged=OAFS.base?oaMerge3(OAFS.base,oaStub(fs),st):st;OAFS.base=structuredClone(st);oaFsApply(merged)}
   /* (1.6.3 Part 8, item 4) an account whose files are on the disk (home56.js): read again from the disk, where the other page wrote them;
      the browser's storage holds only its copy from before the move (kept 7 days), which put the old files back in every window */
   const hd=typeof hdOn=='function'&&hdOn();if(hd)try{await HD.chain;await hdRefresh()}catch(e){}
   if(!hd&&USER.r!='guest'&&HOME&&!HOMELOCKED){const rec=await kvGet('home:'+uid());let o=null;
    if(rec&&rec.ct&&KEY)o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:rec.iv},rec.k=='f'?KEY:(PKEY||KEY),rec.ct)));else if(rec&&rec.plain)o=JSON.parse(rec.plain);
-   if(o&&isDir(o)){for(const k of Object.keys(HOME))delete HOME[k];Object.assign(HOME,o)}}
-  OA_FSIN=1;try{EXPL.forEach(f=>{try{f()}catch(x){}})}finally{OA_FSIN=0}}catch(e){console.warn('one-app: the files again',e)}}
+   if(o&&isDir(o)){const merged=OAH.base?oaMerge3(OAH.base,structuredClone(HOME),o):o;OAH.base=structuredClone(o);oaInto(HOME,merged);if(!oaEq(merged,o))homeSave()}}
+  OA_FSIN=1;try{EXPL.forEach(f=>{try{f()}catch(x){}})}finally{OA_FSIN=0}}catch(e){console.warn('one-app: the files again',e)}});
+  OAFS.chain=p.catch(()=>{});return p}
  /* (1.5.9, 12.3c) the files another engine's window saved: the system's and this account's records from rudolfd's mirror into this
     engine's storage (not sent back to the mirror), then read again as above */
  window.__oaMirrorIn=id=>{if(!USER||!IDB||!IDB.db||!FSLOADED||(id&&id!=uid())||typeof RD=='undefined'||!RD)return;busy=(busy||Promise.resolve()).then(async()=>{
