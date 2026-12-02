@@ -248,6 +248,7 @@ static int read_info(const char *path, info_t *in)
 static const char *iget(info_t *in, const char *k) { for (int i = 0; i < in->n; i++) if (!strcmp(in->k[i], k)) return in->v[i]; return ""; }
 
 /* ---------------- sources and indexes */
+static void kernel_rel(char out[80]);
 static void add_src(const char *loc)
 {
 	if (NSRC >= 16) return;
@@ -265,6 +266,12 @@ static void load_sources(void)
 		char *t = slurp(files[f], NULL); if (!t) continue;
 		for (char *l = strtok(t, "\n"); l; l = strtok(NULL, "\n")) {
 			if (*l != '/' && strncmp(l, "http", 4)) continue;
+			/* (1.6.3 Part 19) the extensions' list for this base and kernel: "%k" in sysext-source is the kernel
+			   (RPK_KERNEL, else the running one): an extension with kernel modules is published for each release's
+			   kernel (ext-ABI16-KVER), so rudolf-update finds the new slot's builds with RPK_KERNEL set to its kernel */
+			char ex[300]; const char *k = f == 2 ? strstr(l, "%k") : NULL;
+			if (k) { char kr[80]; kernel_rel(kr); if (!*kr || kr[0] == '.' || strspn(kr, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.+_-") != strlen(kr)) continue;
+				snprintf(ex, sizeof ex, "%.*s%s%s", (int)(k - l), l, kr, k + 2); l = ex; }
 			int dup = 0; for (int i = 0; i < NSRC; i++) if (!strcmp(SRC[i].loc, l)) dup = 1;
 			if (!dup) add_src(l);
 		}

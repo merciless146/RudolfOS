@@ -3134,6 +3134,13 @@ files, **205 MB to download**; nothing in the images.
   (neither the Vivobook nor the Dell has one): Drivers offers NVIDIA's driver, installs it, a game and a video play on it, an
   update keeps it, removing it returns to the open driver, a pulled extension falls back safely, Recovery starts on the open
   driver.
+- **Status (2026-12-02):** item 1 built (branch `p19-1-release-ext`): `iso/systools/ci_exts.sh` in `rudolf-release.yml`,
+  after the release is built and before it is published; the extensions go to the release `ext-ABI16-KVER` (one for each
+  base and kernel), which the base's `sysext-source` names first (`%k`, put in by rpk: the running kernel, or the new
+  slot's for rudolf-update); `extensions.txt` with each release says what was built; `iso/systools/extpromote.sh` refuses a
+  promotion that would take an extension away from computers on stable. `extensions.yml` stays for building by hand (its
+  kernel extensions to the same per-kernel releases). Checked by `release-ext-check.yml` (throw-away keys, nothing
+  published) and `qt/host/extrel163_t.sh`. Items 2 to 4 follow in their own PRs; item 5 after they are merged.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,

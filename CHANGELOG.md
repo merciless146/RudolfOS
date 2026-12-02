@@ -8,6 +8,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- NVIDIA's driver is **built with every release** (Part 19, item 1): the release that is made builds the system extension
+  `nvidia-driver` for its own base and kernel in the same run, its kernel modules signed with the Secure Boot key and the
+  package with the release key, and publishes it before the release reaches anyone (`ext-ABI16-KVER`). A release whose
+  extension did not build says so in its notes and is not promoted to stable while computers on stable use it.
 - Fixed: **a minimized Terminal showed nothing while a Linux command ran** (npm installing, on the Dell). Its taskbar button
   now shows the loading fill while a command runs in any of its Linux tabs, and stops when the shell is back at its prompt.
   A command sent to the background (&) does not count.

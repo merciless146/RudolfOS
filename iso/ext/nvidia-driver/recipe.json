@@ -5,6 +5,7 @@
  "summary": "NVIDIA's own driver for GeForce 16 and newer: its open kernel modules and its OpenGL and Vulkan libraries (Settings › Display › Graphics driver)",
  "license": "MIT/GPL-2.0 (the open kernel modules), NVIDIA Software License (the other files, redistributed unmodified)",
  "kernel": true,
+ "every_release": true,
  "modsign": true,
  "build": "build.sh",
  "debs": [],

@@ -6,6 +6,10 @@
 # with that base reads (/usr/share/rudolf/sysext-source, written by ci_release.sh). Extensions already there for that
 # base are kept; one built again replaces its older build. Settings › Update and recovery › System extensions installs
 # them (an administrator's password); the App Store never shows them.
+# 1.6.3 (docs/plan-1.6.3.md Part 19): an extension with kernel modules ("kernel" in its recipe) is published in the release
+# ext-ABI16-KVER instead, one for each base and kernel, which the base's sysext-source names first ("%k": rpk puts the
+# computer's kernel there). Those whose recipe says "every_release" (NVIDIA's driver) are built by the release workflow
+# itself with every release (iso/systools/ci_exts.sh); this workflow stays for building one by hand.
 name: System extensions
 on:
   workflow_dispatch:
@@ -53,14 +57,15 @@ jobs:
           sudo unsquashfs -q -d base rel/base.sfs >/dev/null
           ABI=$(head -1 base/usr/share/rudolf/base-abi 2>/dev/null); [ -n "$ABI" ] || { echo "::error::release r$S has no base ABI (usr/share/rudolf/base-abi): it is older than the system extensions"; exit 1; }
           KV=$(unsquashfs -l rel/modules.sfs 2>/dev/null | sed -n 's#^squashfs-root/lib/modules/\([^/]*\)$#\1#p' | head -1)
-          echo "ABI=$ABI" >> $GITHUB_ENV; echo "KV=$KV" >> $GITHUB_ENV; echo "TAG=ext-$(echo "$ABI" | cut -c1-16)" >> $GITHUB_ENV
+          echo "ABI=$ABI" >> $GITHUB_ENV; echo "KV=$KV" >> $GITHUB_ENV; echo "TAG=ext-$(echo "$ABI" | cut -c1-16)" >> $GITHUB_ENV; echo "KTAG=ext-$(echo "$ABI" | cut -c1-16)-$KV" >> $GITHUB_ENV
           echo "::notice title=Base::release r$S, ABI $ABI, Linux $KV"
       - name: Build and sign
         env: {GH_TOKEN: '${{ github.token }}', NAMES: '${{ inputs.names }}', KEYFILE: '${{ runner.temp }}/rpk.key'}
         run: |
-          mkdir -p out debs
-          # what is published for this base already stays (and is listed again)
+          mkdir -p out outk debs
+          # what is published for this base (and this kernel) already stays (and is listed again)
           gh release view "$TAG" >/dev/null 2>&1 && gh release download "$TAG" -D out -p '*.rpk' || true
+          gh release view "$KTAG" >/dev/null 2>&1 && gh release download "$KTAG" -D outk -p '*.rpk' || true
           L=$NAMES; [ -n "$L" ] || L=$(ls iso/ext)
           for n in $L; do
             [ -f "iso/ext/$n/recipe.json" ] || { echo "::error::no recipe iso/ext/$n/recipe.json"; exit 1; }
@@ -68,15 +73,19 @@ jobs:
             K=; python3 -c 'import json,sys;sys.exit(0 if json.load(open(sys.argv[1])).get("kernel") else 1)' "iso/ext/$n/recipe.json" && K=$KV
             # (its modules' vermagic checked against the release's own modules; signed only with "modsign")
             MS=; python3 -c 'import json,sys;sys.exit(0 if json.load(open(sys.argv[1])).get("modsign") else 1)' "iso/ext/$n/recipe.json" && MS=1
-            KVER=$K MODULES_SFS=$PWD/rel/modules.sfs MODSIGN_KEY=${MS:+$MODSIGN_KEY} MODSIGN_CERT=${MS:+$MODSIGN_CERT} sh iso/systools/mkext.sh "$n" base "$KEYFILE" out debs
+            KVER=$K MODULES_SFS=$PWD/rel/modules.sfs MODSIGN_KEY=${MS:+$MODSIGN_KEY} MODSIGN_CERT=${MS:+$MODSIGN_CERT} sh iso/systools/mkext.sh "$n" base "$KEYFILE" "out${K:+k}" debs
           done
-          python3 iso/pkgtools/rpk-tool.py index out --key "$KEYFILE" --serial "$(date -u +%Y%m%d%H)"
-          ls -l out/*.rpk
+          for d in out outk; do ls $d/*.rpk >/dev/null 2>&1 && python3 iso/pkgtools/rpk-tool.py index $d --key "$KEYFILE" --serial "$(date -u +%Y%m%d%H)"; done
+          ls -l out/*.rpk outk/*.rpk 2>/dev/null
       - name: Publish
         env: {GH_TOKEN: '${{ github.token }}', S: '${{ inputs.release }}'}
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Rudolf OS system extensions ($TAG)" --notes "Signed system extensions for the Rudolf OS base of release r$S (base ABI $ABI). Installed from Settings › Update and recovery › System extensions."
-          gh release upload "$TAG" out/*.rpk out/index.txt out/index.sig --clobber
+          if [ -f out/index.sig ]; then
+            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Rudolf OS system extensions ($TAG)" --notes "Signed system extensions for the Rudolf OS base of release r$S (base ABI $ABI). Installed from Settings › Update and recovery › System extensions."
+            gh release upload "$TAG" out/*.rpk --clobber && gh release upload "$TAG" out/index.txt out/index.sig --clobber; fi
+          if [ -f outk/index.sig ]; then
+            gh release view "$KTAG" >/dev/null 2>&1 || gh release create "$KTAG" --latest=false --title "Rudolf OS system extensions ($KTAG)" --notes "Signed system extensions for the Rudolf OS base $(echo "$ABI" | cut -c1-16) and Linux $KV (release r$S). Installed from Settings › Display › Drivers or Settings › Update and recovery › System extensions."
+            gh release upload "$KTAG" outk/*.rpk --clobber && gh release upload "$KTAG" outk/index.txt outk/index.sig --clobber; fi
       - name: Forget the key
         if: always()
         run: rm -f "$RUNNER_TEMP/rpk.key" "$RUNNER_TEMP/sb.key"
