@@ -2335,7 +2335,7 @@ then: "Add it as 1.6.3's next step and begin the necessary work to implement it.
    and for Wine.
 
 **Not in this part:** cards newer than 6.18's drivers know (WendigOS's newer kernel is for those), and NVIDIA's proprietary
-driver, which is already the `nvidia-driver` extension.
+driver, which is already the `nvidia-driver` extension (built with every release and chosen in one driver manager: Part 19).
 
 ### Part 12. Choosing the system at start-up, and installing beside other systems (the owner, 2026-11-29 09:59 CST; 1.6.4's Part 4, brought back and widened)
 The owner, after the question about kernel anti-cheat (Windows games whose anti-cheat runs in Windows' own kernel cannot run on
@@ -3060,6 +3060,80 @@ drew it from Composite pictures.
 - **For the owner (hardware), on the Vivobook and the Dell:** each suite on Chromium, Lite and Native: open from the start
   menu and a pin, a dialog, minimize and restore, maximize and restore, close, the start menu, a pop-up and a right-click
   menu; the speed the same as LitePoint's; Reduce motion turns every suite off.
+
+### Part 19. NVIDIA's driver, there when it is wanted: built with every release, kept with every update, chosen in one driver manager, hosted by the Library (the owner, 2026-12-01 21:05 CST; both editions)
+The owner: "Would it make sense to add the downloadable files for the drivers to the rudolfOS-library, with a driver management
+application that packages already installed with the OS/desktop itself? If so, can the driver manager be set to download the drivers
+from the library post-installation of the operating system should the user decide to do so?", then "Write it to 1.6.3".
+
+**What exists (1.6.1 Part 19, in `main`):** NVIDIA's driver is the signed system extension `nvidia-driver` (iso/ext/nvidia-driver:
+the pinned 595.112.07 `.run`, its SHA-256 and licence check; NVIDIA's open kernel modules built for the release's own kernel and
+signed with the Rudolf OS Secure Boot key, which every Rudolf OS kernel trusts; the libraries and firmware byte for byte, as the
+licence's section 1.d allows). `extensions.yml` builds and signs it with the release key and publishes it in the release
+`ext-ABI16` that every computer with that base reads (`usr/share/rudolf/sysext-source`). Settings › Update and recovery › System
+extensions installs it; Settings › Display › Graphics driver (desktop/gpudrv61.js, rudolfd's `gpu/driver`) chooses it; the
+start-up's switch (`/usr/lib/rudolf/gpudriver`) loads it only on an eligible card (GeForce 16 and newer: 155 cards from
+10de:1e00), goes back to the open driver by itself when it fails, and Recovery mode never uses it. The check build: 569 MB of
+files, **205 MB to download**; nothing in the images.
+
+**What is missing (found 2026-12-01):**
+- **It has never been built signed and published.** `extensions.yml` is run by the owner only, and its last runs (2026-11-17)
+  built `usbprint`; no `ext-` release holds `nvidia-driver`. Today no computer can install NVIDIA's driver.
+- **It falls away at every kernel change.** An extension is built for one base and kernel; after a release whose kernel changed
+  it is left out, the computer goes back to the open driver, and it stays so until the owner runs the workflow again and the person
+  installs the new build.
+- **Two places to do one thing:** install the extension in Update and recovery, then choose it in Display.
+- **Hosted with the release, not the Library;** and older cards (GTX 900 and 10 series) are not offered at all.
+
+**Items:**
+1. **Built with every release.** `rudolf-release.yml` builds `nvidia-driver` (and any extension whose recipe says "every
+   release") for the release it makes, signs and publishes it with the release, in the same run and with the same keys
+   (RPK_SIGNING_KEY; RUDOLF_SB_KEY only for the modules' signing, deleted after, as extensions.yml does today). A release whose
+   extension did not build says so in its notes and is not promoted to stable while computers on it would lose their driver.
+   `extensions.yml` stays for building one by hand. Never run by a session (AGENTS.md: only the owner starts publishing
+   workflows).
+2. **Kept with every update.** When a computer has extensions installed, `rudolf-update` downloads the new release's builds of
+   the same extensions with the update, checks their signatures and the signed list, and stages them in the new slot **before**
+   switching. If one cannot be had, the update is held with the reason said (Settings and a notification), never started without
+   the driver the person chose; the person can still choose "Update anyway, using the open driver until it is ready". A roll-back
+   keeps the extensions that fit the slot it goes back to.
+3. **One driver manager.** Settings › Display › Graphics driver becomes **Drivers** (shown on a computer with an NVIDIA card; later
+   other optional drivers and firmware too): the card; the choices (**Open driver** (`nouveau` and NVK, the default);
+   **NVIDIA's driver** with its version, its download size and its licence); one button that downloads and installs the
+   extension and chooses it for the next start (an administrator's password, checked by rudolfd; a job with its progress); **Use
+   the open driver again**, which removes the extension once a start without it succeeds and says the space freed. Offered once
+   at the first start when Part 13's hardware profile finds an eligible card. Offline: the open driver stays, and it says so.
+   System extensions in Update and recovery keeps listing it. The page and Native alike (Chromium the baseline).
+4. **The Library as the host (the owner's ask).** The signed extensions and their signed list are published to
+   `rudolfos-library`'s releases as well as (or, once proved, instead of) the system release, and `sysext-source` names the
+   Library first, the release second. **Hosting only:** the files stay signed by the release key and their modules by the Secure
+   Boot key, and every computer checks those signatures, never the Library's key (1.6.0's rule in rpk.c: a package signed only by
+   the Library key may never hold programs or kernel modules, so that a stolen Library key cannot change the operating system).
+   Publishing into the other repository needs a token with write access to `rudolfos-library` releases only, made by the owner
+   as a secret of the "release" environment (the session never handles it).
+5. **Older cards (GTX 900 and 10 series), second.** They need NVIDIA's 580 series (the last for Maxwell, Pascal and Volta: to be
+   confirmed) with its **closed** kernel modules, built for the release's kernel and signed with the Secure Boot key the same
+   way, as a second extension `nvidia-driver-580`; offered by PCI ID below 10de:1e00. Only after item 1 to 4 work for 595, and
+   only if the licence check passes for it; its size said in the PR (its GL alone is ~520 MB unpacked).
+6. **Its weight, said:** the measured parts of NVIDIA's 595 series (2026-12-01, 595.99.02 as Ubuntu packages it): desktop and
+   games ~310 MB unpacked (GSP firmware 98 MB, modules ~25 MB, OpenGL/EGL/Vulkan ~190 MB), video decoding +~110 MB, ray tracing
+   and DLSS +~145 MB, CUDA and OpenCL +~300 MB. The extension today ships the whole set (569 MB, 205 MB to download); whether to
+   split it into parts is decided from item 7's measurements, not before. Memory: nothing without an NVIDIA card; with one,
+   estimated +100–200 MB at idle over `nouveau`, measured in item 7.
+7. **Tests:** the release build makes and signs the extension (nvidia-check.yml's build, now inside the release's own steps,
+   checked on a branch without publishing); `rudolf-update` stages the matching extension before the switch, holds the update
+   when it is missing, and a roll-back keeps the right one (host tests on stand-in slots); the driver manager (Chromium the
+   reference, Native the same: the card, the choices, the size, the licence, install, remove, offline); rudolfd's requests and the
+   administrator check (`confinepure.py --update`, `winapi.py --update`); t161n_t.py's QEMU check unchanged (no card; a stand-in
+   card refusing an unsigned module, back to the open driver; Recovery untouched).
+- **What it adds to the images: nothing.** Only computers with an eligible NVIDIA card whose owner chooses it download ~205 MB,
+  again with each release whose kernel changed.
+- **Who builds it:** Claude (the release workflow's build and signing, rudolf-update, rudolfd and the helpers: security-critical,
+  AGENTS.md); the driver manager's page can be Freebuff's once its requests exist.
+- **For the owner:** the Library token (item 4); the first release built with item 1; and on a computer with an NVIDIA card
+  (neither the Vivobook nor the Dell has one): Drivers offers NVIDIA's driver, installs it, a game and a video play on it, an
+  update keeps it, removing it returns to the open driver, a pulled extension falls back safely, Recovery starts on the open
+  driver.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
