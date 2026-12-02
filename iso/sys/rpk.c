@@ -475,7 +475,7 @@ static int install_file(const char *path, const char *want_name, const char *wan
 	const char *why = NULL; VCLASS = 0; MISMATCH = 0;
 	if (want_sha) { char hex[65]; if (sha256_file(path, -1, hex) || strcmp(hex, want_sha)) { MISMATCH = 1; say("  refused: the download does not match the package list"); return -1; } }
 	if (from_disc && want_sha) { if (verify_rpk(path, &why) < 0 && strcmp(why, "the signature is not from a trusted key")) { say("  refused: %s", why); return -1; } }
-	else if (verify_rpk(path, &why) < 0) { say("  refused: %s", why); return -1; }
+	else if (verify_rpk(path, &why) < 0) { say("  refused: %s", why); if (STAGE) snprintf(STAGE_WHY, sizeof STAGE_WHY, "%s", why); return -1; }
 	int cls = VCLASS;   /* 0 only for an unsigned package from the disc's own list, which the system trusts */
 	char tmpd[300]; snprintf(tmpd, sizeof tmpd, "%s/tmp/look", ROOT); mkdirs(tmpd);
 	char *a[] = {"mount", "-t", "squashfs", "-o", "loop,ro", (char *)path, tmpd, NULL};

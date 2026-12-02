@@ -50,7 +50,8 @@ rel 2026120101 1.6.3 $K1
 for i in $(seq 30); do python3 -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:$PORT/RudolfOS/stable/manifest.txt')" 2>/dev/null && break; timeout 0.3 tail -f /dev/null; done
 OFF=http://127.0.0.1:$PORT/RudolfOS
 mkdir -p $T/media/rudolf $T/sys; printf 'serial 2026110100\nversion 1.6.2\n' > $T/media/rudolf/release
-echo disc > $T/slot; echo quiet > $T/cmd; printf "/dev/nvme0n1p3 /persist ext4 rw 0 0\n" > $T/mounts; printf "url=$OFF/stable\n" > $T/conf
+for n in base chromium desktop modules; do sqfs $T/media/rudolf/$n.sfs; done
+echo disc > $T/slot; echo "rudolf.boot=uefi" > $T/cmd; printf "/dev/nvme0n1 $T/media iso9660 ro 0 0\n/dev/nvme0n1p3 /persist ext4 rw 0 0\n" > $T/mounts; printf "url=$OFF/stable\n" > $T/conf
 run() { RU_NOAUTOFETCH=1 RU_NOESP=1 RU_NOSLOTEFI=1 RU_OFFICIAL_URL=$OFF/stable RU_SYSD=$T/sys RU_MEDIA=$T/media RU_CONF=$T/conf RU_KEYS=$T/keys RU_EXTRA=$T/extra \
 	RU_SLOT=$T/slot RU_CMDLINE=$T/cmd RU_MOUNTS=$T/mounts RU_SYSBLOCK=$T/sysblock RU_RPK=$T/rpk RU_RPK_ROOT=$T/root RU_EXT_BASE=$NB "$@" 2>&1; }
 st() { sed -n "s/^$1=//p" $T/sys/state 2>/dev/null; }
@@ -73,7 +74,7 @@ ext nvx 595.1 $K2 k; printf 'x' | dd of=$EXT/ext-$A16-$K2/nvx.rpk bs=1 seek=300 
 o=$(run $T/ru download); rc=$?
 ok "2. a tampered build (not the SHA-256 its signed list gives): refused, held" "$([ $rc = 10 ] && [ -z "$(st next)" ] && echo "$o" | grep -q 'nvx: the download does not match the signed list' && echo 0)" "$rc $o"
 ext nvx 595.1 $K2 other; o=$(run $T/ru download); rc=$?
-ok "...one signed by a key that is not the release key: refused, held" "$([ $rc = 10 ] && [ -z "$(st next)" ] && echo "$o" | grep -q "nvx: a system extension must be signed by Rudolf OS's release key" && echo 0)" "$rc $o"
+ok "...one signed by a key that is not the release key: refused, held" "$([ $rc = 10 ] && [ -z "$(st next)" ] && echo "$o" | grep -q "nvx: the signature is not from a trusted key" && echo 0)" "$rc $o"
 ext nvx 595.1 $K1 k; mkdir -p $EXT/ext-$A16-$K2; cp $EXT/ext-$A16-$K1/nvx.rpk $EXT/ext-$A16-$K1/index.* $EXT/ext-$A16-$K2/
 o=$(run $T/ru download); rc=$?
 ok "...one built for another kernel listed under this one: refused, held" "$([ $rc = 10 ] && echo "$o" | grep -q "nvx: it was built for Linux $K1, this computer runs $K2" && echo 0)" "$rc $o"
@@ -92,7 +93,7 @@ ok "4. slot b's first start (Linux $K2): its own build put in place and used (th
 ok "...said in the health log" "$(grep -q "the system extension nvx: this system's own build put in place" $T/hlog && echo 0)" "$(cat $T/hlog)"
 started b; run $T/ru rollback >/dev/null; o=$(asm a $K1); good
 ok "...a roll-back to slot a (Linux $K1): a's own build back in place and used" "$([ "$(st good)" = a ] && grep -qx "kernel = $K1" $T/root/db/nvx.info && echo "$o" | grep -qx "ko for $K1" && echo 0)" "$(st good) $o"
-echo "quiet rudolf.recovery=1" > $T/cmd; o=$(asm a $K1); echo quiet > $T/cmd
+echo "rudolf.boot=uefi rudolf.recovery=1" > $T/cmd; o=$(asm a $K1); echo "rudolf.boot=uefi" > $T/cmd
 ok "...Recovery mode uses no extension (and puts none in place)" "$(grep -q '^start	Recovery mode starts without system extensions' $T/run/ext/state && ! echo "$o" | grep -q "^ko for" && echo 0)" "$o"
 # 5. Update anyway
 echo a > $T/slot; rel 2026120103 1.6.3.2 $K1-2; mkdir -p $TOP/lib/modules/$K1-2/kernel; o=$(run $T/ru download); rc=$?
