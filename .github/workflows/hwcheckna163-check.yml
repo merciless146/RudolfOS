@@ -28,6 +28,8 @@ jobs:
         run: cd iso/qt/shell2 && NODE_PATH=$GITHUB_WORKSPACE/node_modules HWCNA_PORT=8631 node hwcheckna163_t.js
       - name: "oneapp59_t.js: the one-app page, unchanged"
         run: cd iso/qt/shell2 && NODE_PATH=$GITHUB_WORKSPACE/node_modules ONEAPP59_PORT=8632 node oneapp59_t.js
+      - name: "fsrace164_t.js: two app windows saving at once"
+        run: cd iso/qt/shell2 && NODE_PATH=$GITHUB_WORKSPACE/node_modules FSRACE164_PORT=8674 node fsrace164_t.js
       - name: "hwcheckna163n_t.js: in rudolf-native"
         run: mkdir -p out/n && NODE_PATH=$PWD/node_modules SAME_SCRIPT=hwcheckna163n_t.js SAME_PORT=8640 SAME_DSP=:93 sh iso/qt/native/same_t.sh $PWD/out/n "" $RUNNER_TEMP/rudolf-native
       - if: always()
