@@ -8,6 +8,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Changed: **one encryption helper.** Opening another system's encrypted volume (Bring your files' BitLocker) goes through
+  one root helper, the start of 1.6.4's encryption work: the key reaches it only on standard input and is never held by a
+  script, Rudolf OS's own partitions and anything mounted or in use are refused, and every other volume opens read-only. What
+  Bring your files does is unchanged.
 - New: **install Rudolf OS beside Windows (or another system) on the same drive** (plan Part 12, item 3). Settings › Update and
   recovery › Install beside… shows the plan first (a dry run that writes nothing), lets you choose how much of the free space
   Rudolf OS takes (from 16 GB; the rest stays free right after it to grow into later), then installs the newest release into
