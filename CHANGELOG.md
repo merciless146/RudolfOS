@@ -16,6 +16,10 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - Tests: installing beside Windows booted for real in QEMU with Secure Boot on, built from this tree (beside-qemu-check.yml):
   install from a stick, start from the drive, Windows still starting from its own entry, Make Rudolf OS larger, removal leaving
   the partition table byte for byte as before; Windows' partitions never written.
+- Security: **code the desktop did not write runs in frames of its own** (Part 20, item 3c). Programs Blitzen writes, the
+  preview of a page Blitzen writes, and .RAPP apps each run in a frame with its own protection, with no access to the
+  desktop, rather than borrowing the desktop's. The desktop page itself no longer needs to run code made at run time (eval),
+  the native apps' page included. Blitzen's page previews now show their own pictures (data: pictures were blocked before).
 - Security: **no inline code the desktop did not write** (Part 20, item 3b). The desktop page and the pages Oracle draws itself
   (its start page, bookmarks, history, search, safety, downloads, the reader, the media and Flash pages) now run only scripts
   the page lists by fingerprint, and their links and buttons no longer carry code. rudolfd hands the page its values as data,

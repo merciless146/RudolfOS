@@ -457,6 +457,16 @@ static void serve_fd_as(struct req *r, int f, const char *path, int dl)
 	   typed in Oracle). Their files the desktop itself reads (Quake's data, Emu's players) are not pages: unchanged. */
 	if (!dl && !strncmp(path, "/pkg/", 5) && !strncmp(mt, "text/html", 9))
 		cors = "Access-Control-Allow-Origin: *\r\nContent-Security-Policy: sandbox allow-scripts allow-forms allow-modals allow-downloads allow-pointer-lock\r\nX-Content-Type-Options: nosniff\r\n";
+	/* 1.6.3 (docs/plan-1.6.3.md Part 20, item 3c): the frames that run code the desktop did not write (Blitzen's sandbox and its
+	   pages' preview, a .RAPP app) have their own policy in them and are always opened sandboxed; served with the sandbox too, so they
+	   have no origin (no storage, no token, no rudolfd) also when opened some other way */
+	size_t pl = strlen(path);
+#define PATH_ENDS(x) (pl >= sizeof x - 1 && !strcmp(path + pl - (sizeof x - 1), x))
+	if (!dl && (PATH_ENDS("/lib/blzbox-run.html") || PATH_ENDS("/lib/blzbox-page.html")))
+		cors = "Access-Control-Allow-Origin: *\r\nContent-Security-Policy: sandbox allow-scripts\r\nX-Content-Type-Options: nosniff\r\n";
+	if (!dl && PATH_ENDS("/lib/rapp-frame.html"))
+		cors = "Access-Control-Allow-Origin: *\r\nContent-Security-Policy: sandbox allow-scripts allow-forms allow-modals\r\nX-Content-Type-Options: nosniff\r\n";
+#undef PATH_ENDS
 	if (dl && (!strncmp(mt, "text/html", 9) || !strcmp(mt, "text/javascript") || (strstr(mt, "xml") && strcmp(mt, "image/svg+xml")))) mt = "text/plain; charset=utf-8";
 	int l = snprintf(h, sizeof h, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %lld\r\nAccept-Ranges: bytes\r\n%s%s%sCache-Control: no-cache\r\nConnection: close\r\n\r\n",
 		partial ? 206 : 200, partial ? "Partial Content" : "OK", mt, (long long)(end - start + 1),
@@ -555,8 +565,9 @@ static void serve_index(struct req *r, const char *root)
 	   so a list would stop only plain http; the protection is that nothing a file holds runs here: safeHtml and the
 	   sandboxed frames.)
 	   1.6.2 (docs/plan-1.6.2.md Part 14): and no script from another site: this page holds the token, and the frames it draws itself
-	   (srcdoc: Oracle's own pages, Blitzen's sandbox) have its policy too. Scripts come only from this address (www/lib, www/a, the
-	   Library's /pkg/), the page's own code and blob: workers; Ruffle plays in its own sandboxed frame (www/lib/ruffle-frame.html).
+	   (srcdoc: Oracle's own pages) have its policy too. Scripts come only from this address (www/lib, www/a, the
+	   Library's /pkg/), the page's own code and blob: workers; Ruffle plays in its own sandboxed frame (www/lib/ruffle-frame.html),
+	   and (1.6.3, Part 20, item 3c) Blitzen's sandbox and .RAPP apps in theirs (www/lib/blzbox-run.html, blzbox-page.html, rapp-frame.html).
 	   'unsafe-inline' and 'unsafe-eval' stay for now: the page's inline handlers, Oracle's own pages' scripts and Blitzen's sandbox
 	   use them; the page's own copy says the same (base_v24.html), so the page has it on every engine and on the web too. */
 	/* 1.6.3 (docs/plan-1.6.3.md Part 20, item 3a): the strict policy (item 3d) reported first, not enforced: what it would

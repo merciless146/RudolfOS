@@ -3408,6 +3408,22 @@ in `iso/systools/htmlsinks.json`.
     remote pictures still load) waits for #881, which changes the same lines. Oracle's reader already strips a page's
     styles. A received mail is never shown here (Mail only sends).
   - **Tests:** `sanitize59_t.js` 7 to 13.
+- **Status (2026-12-02), item 3c's rest** (branch `p20-3c-runner`, built on item 3b's):
+  - Blitzen's sandbox, its pages' preview and `.RAPP` apps run in files served with their own policy, always sandboxed:
+    `www/lib/blzbox-run.html` (a run: its worker started from what the desktop sends; `default-src 'none'`, eval in the worker
+    only), `www/lib/blzbox-page.html` (a preview: the page Blitzen wrote in a srcdoc frame inside it, both policies; pictures
+    and media only from `data:` and `blob:`, which the old outer frame's `default-src 'none'` had blocked) and
+    `www/lib/rapp-frame.html` (the app's HTML becomes the frame's document with the `window.rudolf` bridge; the policy the apps
+    had in the desktop's page). rudolfd serves the three with `Content-Security-Policy: sandbox …`, so they have no origin
+    also when opened some other way. Nothing of theirs is in the desktop page's policy any more.
+  - The native apps' page (`oapage61.py`): a late module's `let`/`const`/`class` names are read through closures the module
+    leaves (`__OAG`), not `(0,eval)`; each late module, run as a script element, is listed by hash in that page's meta.
+  - Measured (`qt/shell2/csp163c_t.js`, 18/18, Chromium, the strict policy enforced): Blitzen's JavaScript and Lua, a
+    preview, a `.RAPP` app with its inline handler and the bridge, and a late name of the apps' page run, reach nothing and
+    report nothing; against item 3b's page the same test gives 6/18. `blzbox161_t.sh` Standard 55/55.
+  - **Left:** the `.RAPP` frame's policy keeps the apps' network as it was (no `connect-src`): whether apps may reach the
+    network at all is the owner's call (there is no network permission). Saved web pages' own scripts (the same kind of
+    frame, the owner's call). Item 3d: the page tests' own injected scripts and string predicates, then enforcing.
 - **Status (2026-12-02), item 3b** (branch `p20-3b-inline`, built on item 3a's):
   - rudolfd injects no script: its values come as `<script type="application/json" id="rudolfd-boot">`, read by the page's first
     script, which also starts the error reporter and the storage copy (LSJS, from rudolfd.c).

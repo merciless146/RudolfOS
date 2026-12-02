@@ -209,7 +209,7 @@ s=s.replace("const ORA_RDB_URL = '';","const ORA_RDB_URL = '"+_out('data:text/ja
 import csphash;_FR=csphash.frames(here)
 _n=s.count('const FRAMEJS = null;');assert _n==1,_n
 s=s.replace('const FRAMEJS = null;','const FRAMEJS = '+json.dumps(_FR,ensure_ascii=False).replace('</','<\\/')+';')
-import oapage61;_EXT['text/html']='html';oapage61.CSPMETA=lambda pg:csphash.meta(pg,_FR.values());s,_oah=oapage61.build(s,L,_out)
+import oapage61;_EXT['text/html']='html';oapage61.CSPMETA=lambda pg,ex=():csphash.meta(pg,list(_FR.values())+list(ex));s,_oah=oapage61.build(s,L,_out)
 s=csphash.meta(s,_FR.values())
 for _n in os.listdir(_A):
     if _n not in _keep:os.remove(os.path.join(_A,_n))

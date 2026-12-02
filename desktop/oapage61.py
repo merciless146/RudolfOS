@@ -5,7 +5,7 @@
 # whole page (index.html) is still every other page's: Standard's, Lite's, the shell's do- pages', and a window's when the apps' page is
 # not there (a page installed by hand: its file names are its own, so the release's files are not taken for it).
 import json, re
-CSPMETA = lambda page: page   # (set by build19.py: csphash.meta)
+CSPMETA = lambda page, extra=(): page   # (set by build19.py: csphash.meta)
 
 # the modules left out (each checked by top(): declarations and regApp lines only, none of whose names the page reads as it starts;
 # iso/qt/host/apppage161_t.sh opens every app with the apps' page and fails on any of them read)
@@ -106,7 +106,7 @@ def top(src, name):
 
 LOADER = r"""/* (1.6.1, the native desktop's apps' page: a module left out of it, read and run the first time anything of it is used; its functions'
    stubs then call its own, and a wrapper another module put over a stub stays the one the page calls) */
-const __OAM=%s,__OAS={},__OAR={},__OAD={};for(const m in __OAM)for(const n of __OAM[m].f)__OAS[n]=globalThis[n];
+const __OAM=%s,__OAS={},__OAR={},__OAD={},__OAG={};for(const m in __OAM)for(const n of __OAM[m].f)__OAS[n]=globalThis[n];
 function __oam(m,n,t,a,nt){if(!__OAD[m]){__OAD[m]=1;(window.__oaLazy=window.__oaLazy||[]).push(m+(n?' ('+n+')':''));console.warn('apps page: '+m+' read'+(n?' for '+n:''));
  const x=new XMLHttpRequest();x.open('GET',__OAM[m].u,false);x.send();if(x.status!=200){__OAD[m]=0;throw new Error(m+' could not be read ('+__OAM[m].u+')')}
  const cur={};for(const k of __OAM[m].f)cur[k]=globalThis[k];for(const k of __OAM[m].v)delete globalThis[k];
@@ -119,17 +119,21 @@ def build(s, L, out):
     """s: the page as built; L(name): a module's source; out(data_url): a file in www/a/, its name. Gives (the page with the loader that
     sends an app's window to the apps' page, the apps' page)"""
     import base64
-    page, M = s, {}
+    page, M, lazyh = s, {}, []
     for m in OA_OUT:
         a0 = '__svcMod(%s);\n' % json.dumps(m); i = page.index(a0) + len(a0); j = page.index('__svcMod(', i); code = page[i:j]
         fns, names, regs = top(code, m)
         lazy, last = '', 0
         for a, b in regs: lazy += code[last:a]; last = b
         lazy += code[last:]
+        # (1.6.3, docs/plan-1.6.3.md Part 20, item 3c: its names declared with let, const and class are read through closures the
+        # module leaves (__OAG), not (0,eval): the page runs no eval; and the module, run as a script element, is listed by hash)
+        if names: lazy += '\n__OAG[%s]={%s};\n' % (json.dumps(m), ','.join('%s:()=>%s' % (json.dumps(v), v) for v in names))
+        lazyh.append(lazy)
         u = out('data:text/javascript;base64,' + base64.b64encode(lazy.encode()).decode())
         M[m] = {'u': u, 'f': fns, 'v': names}
         st = ''.join('function %s(){return __oam(%s,%s,this,arguments,new.target)}\n' % (f, json.dumps(m), json.dumps(f)) for f in fns)
-        st += ''.join("Object.defineProperty(globalThis,%s,{configurable:true,get(){__oam(%s);return (0,eval)(%s)}});\n" % (json.dumps(v), json.dumps(m), json.dumps(v)) for v in names)
+        st += ''.join("Object.defineProperty(globalThis,%s,{configurable:true,get(){__oam(%s);return __OAG[%s][%s]()}});\n" % (json.dumps(v), json.dumps(m), json.dumps(m), json.dumps(v)) for v in names)
         st += ''.join(code[a:b] + '\n' for a, b in regs)
         page = page[:i] + st + page[j:]
     # (the loader first in the page's code, after svc60.js's part)
@@ -137,7 +141,7 @@ def build(s, L, out):
     page = page[:k] + '\n' + LOADER % json.dumps(M, separators=(',', ':')) + page[k:]
     page = page.replace('<script>/* (1.6.0, the owner\'s Vivobook report 1)', '<script>window.__OAPAGE=1;/* (1.6.0, the owner\'s Vivobook report 1)', 1)
     assert 'window.__OAPAGE=1;' in page
-    page = CSPMETA(page)   # (1.6.3 Part 20, item 3b: its own inline scripts by hash, csphash.py)
+    page = CSPMETA(page, lazyh)   # (1.6.3 Part 20, item 3b: its own inline scripts by hash, csphash.py)
     h = out('data:text/html;base64,' + base64.b64encode(page.encode()).decode())
     hid = re.match(r'a/([0-9a-f]{16})\.html$', h).group(1)
     # the whole page: an app's window of the native desktop (WebKit's handler there), of an app not in OA_NOT, goes to the apps' page if
