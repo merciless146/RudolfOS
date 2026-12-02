@@ -39,4 +39,23 @@ r=$(age 1000 787 1000); ok "heartbeat 213 s old, the game closed just now: judge
 r=$(age 1070 787 1000); ok "...70 s later and still no heartbeat: 70 s (over the 60 s limit: restarted)" "$([ "$r" = 70 ] && echo 1)" "$r"
 r=$(age 1070 1065 1000); ok "a heartbeat since it came back: its own age as usual" "$([ "$r" = 5 ] && echo 1)" "$r"
 r=$(age 1400 787 0 win); ok "behind a game the desktop is not judged at all (a restart would close the game too)" "$([ "$r" = 0 ] && echo 1)" "$r"
+# 1.6.3 (the owner, 2026-12-01, the Dell: the Chromium desktop's page crashed behind Claude's window, and was never restarted,
+# because a desktop behind an app is not judged): desk_crashed, the page's own process gone
+sed -n '/^desk_crashed() {$/,/^}$/p' "$S" | sed "s#/run/rudolf#$T#g" > $T/dc.sh
+[ "$(grep -c 'type=renderer' $T/dc.sh)" = 1 ] || ok "desk_crashed was found" 0 "missing"
+sh -c 'sleep 60; :' --type=renderer & RP=$!   # (a stand-in page process: its command line says --type=renderer)
+sleep 60 & OP=$!   # (a process that is not a page process: a reused number)
+dc() {   # engine, renderer pid, file age (s), browser start age (s), heartbeat age (s or none) -> crashed or alive
+	echo "$2" > $T/desktop-renderer; touch -d "@$(( $(date +%s) - $3 ))" $T/desktop-renderer
+	rm -f $T/heartbeat; [ "$5" != none ] && touch -d "@$(( $(date +%s) - $5 ))" $T/heartbeat
+	ENGINE=$1 BS0=$(( $(date +%s) - $4 )) sh -c ". $T/dc.sh; desk_crashed && echo crashed || echo alive"; }
+r=$(dc chromium $RP 50 100 200); ok "the page's own process running (behind an app, no heartbeat for 200 s): not crashed (the old rule judges it)" "$([ "$r" = alive ] && echo 1)" "$r"
+D=$(sh -c 'echo $$'); r=$(dc chromium $D 50 100 200); ok "the page's process gone, no heartbeat for 200 s: crashed (restarted at once, whatever is in front)" "$([ "$r" = crashed ] && echo 1)" "$r"
+r=$(dc chromium $OP 50 100 200); ok "...its number now another program's (not a page process): crashed" "$([ "$r" = crashed ] && echo 1)" "$r"
+r=$(dc chromium $D 50 100 5); ok "the process gone but a heartbeat 5 s ago (the page loaded again in a new process, not yet named): not crashed" "$([ "$r" = alive ] && echo 1)" "$r"
+r=$(dc chromium $D 200 100 200); ok "the file written before this browser started (the last browser's page): not judged" "$([ "$r" = alive ] && echo 1)" "$r"
+r=$(dc native $D 50 100 200); ok "not the Chromium desktop (Native, Lite): not judged by this" "$([ "$r" = alive ] && echo 1)" "$r"
+echo x > $T/desktop-renderer; r=$(ENGINE=chromium BS0=0 sh -c ". $T/dc.sh; desk_crashed && echo crashed || echo alive"); ok "no page process named yet: not judged" "$([ "$r" = alive ] && echo 1)" "$r"
+kill $RP $OP 2>/dev/null
+grep -q 'if desk_crashed; then' "$S" && grep -q 'BS0=$LASTW' "$S"; ok "the watchdog calls it each round, before the rules that wait, with this browser's start time" "$([ $? = 0 ] && echo 1)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]
