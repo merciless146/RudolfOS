@@ -54,6 +54,11 @@ account's folder on purpose.
 - **Never weakened:** each account's files stay under its own fscrypt key, unreadable while it is signed out, root
   included; the guest's files stay in memory only; nothing here widens what a page can name without the session.
 
+- **From 1.6.3 Part 19, item 4 (the owner, 2026-12-02):** the Library as the host of the signed system extensions, switched on
+  here: the owner creates `LIBRARY_RELEASE_TOKEN` (fine-grained, `rudolfos-library` only, Contents read and write) as a secret
+  of the "release" environment; the next release then publishes the extensions there too and `sysext-source` names the Library
+  first. The code is in 1.6.3 (`iso/systools/libhost.sh`); 1.6.3's releases host them with the release only.
+
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this
 project can publish, because the extension's signature is checked against the release key in `iso/trusted-keys.txt` and
