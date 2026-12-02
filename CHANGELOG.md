@@ -12,6 +12,9 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   `nvidia-driver` for its own base and kernel in the same run, its kernel modules signed with the Secure Boot key and the
   package with the release key, and publishes it before the release reaches anyone (`ext-ABI16-KVER`). A release whose
   extension did not build says so in its notes and is not promoted to stable while computers on stable use it.
+- The system extensions are **hosted by the Rudolf OS Library** too (Part 19, item 4), which computers look in first. Hosting
+  only: the files stay signed by the release key (and the driver's modules by the Secure Boot key), and the Library's key is
+  never trusted for them; a Library package can now never hold kernel modules either.
 - Fixed: **a minimized Terminal showed nothing while a Linux command ran** (npm installing, on the Dell). Its taskbar button
   now shows the loading fill while a command runs in any of its Linux tabs, and stops when the shell is back at its prompt.
   A command sent to the background (&) does not count.

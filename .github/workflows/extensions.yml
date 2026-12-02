@@ -78,7 +78,7 @@ jobs:
           for d in out outk; do ls $d/*.rpk >/dev/null 2>&1 && python3 iso/pkgtools/rpk-tool.py index $d --key "$KEYFILE" --serial "$(date -u +%Y%m%d%H)"; done
           ls -l out/*.rpk outk/*.rpk 2>/dev/null
       - name: Publish
-        env: {GH_TOKEN: '${{ github.token }}', S: '${{ inputs.release }}'}
+        env: {GH_TOKEN: '${{ github.token }}', S: '${{ inputs.release }}', LIBRARY_RELEASE_TOKEN: '${{ secrets.LIBRARY_RELEASE_TOKEN }}'}
         run: |
           if [ -f out/index.sig ]; then
             gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Rudolf OS system extensions ($TAG)" --notes "Signed system extensions for the Rudolf OS base of release r$S (base ABI $ABI). Installed from Settings › Update and recovery › System extensions."
@@ -86,6 +86,9 @@ jobs:
           if [ -f outk/index.sig ]; then
             gh release view "$KTAG" >/dev/null 2>&1 || gh release create "$KTAG" --latest=false --title "Rudolf OS system extensions ($KTAG)" --notes "Signed system extensions for the Rudolf OS base $(echo "$ABI" | cut -c1-16) and Linux $KV (release r$S). Installed from Settings › Display › Drivers or Settings › Update and recovery › System extensions."
             gh release upload "$KTAG" outk/*.rpk --clobber && gh release upload "$KTAG" outk/index.txt outk/index.sig --clobber; fi
+          # 1.6.3 (Part 19, item 4): the Library hosts them too (the same files; LIBRARY_RELEASE_TOKEN, the owner's)
+          [ -f outk/index.sig ] && LIB_TOKEN="$LIBRARY_RELEASE_TOKEN" sh iso/systools/libhost.sh "$KTAG" outk "Signed system extensions for the Rudolf OS base $(echo "$ABI" | cut -c1-16) and Linux $KV, signed with Rudolf OS's release key (hosted here)." || true
+          [ -f out/index.sig ] && LIB_TOKEN="$LIBRARY_RELEASE_TOKEN" sh iso/systools/libhost.sh "$TAG" out "Signed system extensions for the Rudolf OS base $(echo "$ABI" | cut -c1-16), signed with Rudolf OS's release key (hosted here)." || true
       - name: Forget the key
         if: always()
         run: rm -f "$RUNNER_TEMP/rpk.key" "$RUNNER_TEMP/sb.key"

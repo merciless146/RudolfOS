@@ -3141,6 +3141,13 @@ files, **205 MB to download**; nothing in the images.
   promotion that would take an extension away from computers on stable. `extensions.yml` stays for building by hand (its
   kernel extensions to the same per-kernel releases). Checked by `release-ext-check.yml` (throw-away keys, nothing
   published) and `qt/host/extrel163_t.sh`. Items 2 to 4 follow in their own PRs; item 5 after they are merged.
+- **Status (2026-12-02), item 4** (branch `p19-4-library`, built on item 1's): `iso/systools/libhost.sh` puts the signed
+  packages and then their signed list in `rudolfos-library`'s release `ext-ABI16-KVER` (from `rudolf-release.yml` and
+  `extensions.yml`), with the "release" environment's secret `LIBRARY_RELEASE_TOKEN` (the owner's: a fine-grained token,
+  rudolfos-library only, Contents read and write); without it the upload is skipped with a notice. `sysext-source` names the
+  Library's `%k` list first, the release's second, the base's hand-built third. rpk: a Library package may never hold a
+  kernel module (`.ko`, compressed or not); a Library-signed list offers no extension and a Library-signed extension is
+  refused (as before). Tested by `qt/host/extrel163_t.sh` 7 to 9. **Waiting on the owner:** the token.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,

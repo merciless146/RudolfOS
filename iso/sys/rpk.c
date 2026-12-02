@@ -12,7 +12,10 @@
  * Repositories hold index.txt (tab-separated, one package per line) and index.sig (Ed25519 over index.txt).
  * Trusted public keys: /etc/rudolf/rpk-keys and <root>/keys (base64, one per line), and (1.5.2) the Rudolf OS
  * Library's keys in /etc/rudolf/library-keys. A package signed only by a Library key may hold files for the desktop
- * (kind addon or webapp), never programs, and may not replace a package signed by a system key. rudolf-update
+ * (kind addon or webapp), never programs or (1.6.3 Part 19) kernel modules, and may not replace a package signed by a
+ * system key. The Library also hosts the system extensions' files (1.6.3 Part 19, item 4): hosting only, for they are
+ * signed by the release key and listed in a list the release key signs; a list there signed by the Library key offers no
+ * extension, and an extension it signs is refused. rudolf-update
  * never reads library-keys, so a Library key cannot sign a system update.
  * 1.5.9 (docs/plan-1.5.9.md 8.2): a package from an outside developer carries its developer's certificate:
  *     [squashfs][certificate text][64-byte certificate signature][4-byte length, little-endian][b"RPKCERT1"]
@@ -464,6 +467,20 @@ static const char *sysext_walk(const char *top, const char *rel, const char *nam
 	}
 	closedir(dd); return bad;
 }
+/* (1.6.3 Part 19, item 4) a kernel module anywhere in a package's files (a .ko, compressed or not): a Library package may
+   never hold one, so that the Library hosting the system extensions' files gives its key no way to the kernel */
+static int has_kmod(const char *dir, int depth)
+{
+	if (depth > 24) return 1;
+	DIR *dd = opendir(dir); if (!dd) return 0; struct dirent *e; int found = 0;
+	while (!found && (e = readdir(dd))) {
+		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+		char f[1300]; snprintf(f, sizeof f, "%s/%s", dir, e->d_name); struct stat st; if (lstat(f, &st)) continue;
+		if (S_ISDIR(st.st_mode)) { found = has_kmod(f, depth + 1); continue; }
+		const char *k = strstr(e->d_name, ".ko"); if (k && (!k[3] || !strcmp(k + 3, ".xz") || !strcmp(k + 3, ".zst") || !strcmp(k + 3, ".gz"))) found = 1;
+	}
+	closedir(dd); return found;
+}
 /* verifies a downloaded or local package file and installs it in place of any older copy */
 static int MISMATCH;   /* (1.6.0) the last install_file was refused because the download did not match the list */
 static int install_file(const char *path, const char *want_name, const char *want_sha, int from_disc)
@@ -491,6 +508,7 @@ static int install_file(const char *path, const char *want_name, const char *wan
 	/* (1.5.9) an outside developer's package: only names under the prefix its certificate gives */
 	if (!bad && !refuse && cls == 3 && strncmp(iget(&in, "name"), CERT.prefix, strlen(CERT.prefix))) refuse = "its name is not one its developer certificate allows";
 	if (!bad && lib && !sx && strcmp(kd, "addon") && strcmp(kd, "webapp")) refuse = "a Rudolf OS Library package can only hold files for the desktop";
+	if (!bad && !refuse && lib && has_kmod(tmpd, 0)) refuse = "a Rudolf OS Library package can never hold kernel modules";
 	/* (1.6.0) a system extension: signed by the release key (a key in /etc/rudolf/rpk-keys itself, never one added with
 	   "rpk key add"), for this base and kernel, holding only what an extension may; nor may it replace an app's package */
 	if (!bad && !refuse && sx) {

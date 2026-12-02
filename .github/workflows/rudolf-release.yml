@@ -167,7 +167,7 @@ jobs:
           echo "::notice title=System extensions::$(grep -v '^#' ext/extensions.txt | tr '\n' ';')"
       - name: Publish
         if: inputs.promote == '' && steps.build.outputs.released == '1'
-        env: {GH_TOKEN: '${{ github.token }}', EXT_TAG: '${{ steps.ext.outputs.tag }}', EXT_OUTCOME: '${{ steps.ext.outcome }}'}
+        env: {GH_TOKEN: '${{ github.token }}', EXT_TAG: '${{ steps.ext.outputs.tag }}', EXT_OUTCOME: '${{ steps.ext.outcome }}', LIBRARY_RELEASE_TOKEN: '${{ secrets.LIBRARY_RELEASE_TOKEN }}'}
         run: |
           S=${{ steps.build.outputs.serial }}; NOTES="${{ steps.build.outputs.notes }}"
           # (1.6.3 Part 19) the extensions first, so that no computer sees the release before its extensions are there
@@ -176,6 +176,9 @@ jobs:
             gh release view "$EXT_TAG" >/dev/null 2>&1 || gh release create "$EXT_TAG" --title "Rudolf OS system extensions ($EXT_TAG)" --latest=false --notes "Signed system extensions for the Rudolf OS base $(sed -n 's/^base //p' ext/extensions.txt | cut -c1-16) and Linux $(sed -n 's/^kernel //p' ext/extensions.txt), built with release r$S. Installed from Settings › Display › Drivers or Settings › Update and recovery › System extensions."
             # (the packages before their list: a computer reading the new list finds every file it names)
             gh release upload "$EXT_TAG" ext/*.rpk --clobber && gh release upload "$EXT_TAG" ext/index.txt ext/index.sig --clobber
+            # 1.6.3 (Part 19, item 4): and on the Library, which the base's sysext-source names first (hosting only: the
+            # same files, signed by the release key; LIBRARY_RELEASE_TOKEN, the owner's, for its releases only)
+            LIB_TOKEN="$LIBRARY_RELEASE_TOKEN" sh iso/systools/libhost.sh "$EXT_TAG" ext "Signed system extensions for the Rudolf OS base $(sed -n 's/^base //p' ext/extensions.txt | cut -c1-16) and Linux $(sed -n 's/^kernel //p' ext/extensions.txt), built with Rudolf OS release r$S and signed with its release key (hosted here; computers check that key's signatures)." || echo "::warning title=Library::not hosted on the Library this time: computers read the release's copy"
           fi
           F=$(awk '$1=="failed"{print $2}' ext/extensions.txt | tr '\n' ' ')
           [ -z "$F" ] || { NOTES="$NOTES. System extensions not built for this release: ${F% } (computers using them keep this update waiting until they are)"; echo "::warning title=System extensions::not built: $F"; }
