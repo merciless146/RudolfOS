@@ -30,6 +30,9 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   from the internet where a feature of the desktop's own shows them (Oracle's pages, a picture or film opened by its address,
   a document's pictures once you choose Show them); fonts only from the computer. What the policy stops is still counted
   and logged.
+- Fixed: **the desktop page's reply from rudolfd went out cut** (Part 20). Since the page's security policy was added to it, the
+  reply's header no longer fit the space rudolfd kept for it: the page arrived without the end of its header, followed by
+  stray bytes of rudolfd's memory. The header now has the room it needs, and nothing past what was written is ever sent.
 - Security: **code the desktop did not write runs in frames of its own** (Part 20, item 3c). Programs Blitzen writes, the
   preview of a page Blitzen writes, and .RAPP apps each run in a frame with its own protection, with no access to the
   desktop, rather than borrowing the desktop's. The desktop page itself no longer needs to run code made at run time (eval),

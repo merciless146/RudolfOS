@@ -352,10 +352,17 @@ static void send_all(int fd, const void *b, size_t n)
 
 static void reply(int fd, int code, const char *ctype, const void *body, size_t n, const char *extra)
 {
-	char h[512];
+	/* 1.6.3 (docs/plan-1.6.3.md Part 20): the header sized for what it carries. It was a fixed 512 bytes, and the length
+	   snprintf would have written (not what it did) was sent: the page's reply, whose extra headers grew past it with its
+	   Content-Security-Policy (item 3a, 3b's hashes), went out cut, without its blank line, followed by whatever lay after the
+	   buffer on the stack. Now the buffer is as long as the header, and only what was written is sent. */
 	const char *msg = code == 200 ? "OK" : code == 206 ? "Partial Content" : code == 400 ? "Bad Request" : code == 403 ? "Forbidden" : code == 404 ? "Not Found" : code == 413 ? "Too Large" : "Error";
-	int l = snprintf(h, sizeof h, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n%s\r\n", code, msg, ctype, n, extra ? extra : "");
+	size_t hn = 512 + strlen(ctype ? ctype : "") + (extra ? strlen(extra) : 0); char hs[1024], *h = hn <= sizeof hs ? hs : malloc(hn);
+	if (!h) return;
+	int l = snprintf(h, hn, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n%s\r\n", code, msg, ctype, n, extra ? extra : "");
+	if (l < 0 || (size_t)l >= hn) { if (h != hs) free(h); return; }   /* (never: hn has room for all of it) */
 	send_all(fd, h, l);
+	if (h != hs) free(h);
 	if (n) send_all(fd, body, n);
 }
 static void reply_json(int fd, str *s) { reply(fd, 200, "application/json", s->b, s->n, NULL); free(s->b); }
@@ -482,6 +489,7 @@ static void serve_fd_as(struct req *r, int f, const char *path, int dl)
 		l = snprintf(h, sizeof h, "HTTP/1.1 206 Partial Content\r\nContent-Type: %s\r\nContent-Length: %lld\r\nAccept-Ranges: bytes\r\nContent-Range: bytes %lld-%lld/%lld\r\n%sConnection: close\r\n\r\n",
 			mt, (long long)(end - start + 1), (long long)start, (long long)end, (long long)st.st_size, cors);
 	}
+	if (l < 0 || (size_t)l >= sizeof h) { close(f); reply_err(r->fd, 500, "header too long"); return; }   /* (1.6.3: only what was written is sent) */
 	send_all(r->fd, h, l);
 	if (!strcmp(r->method, "HEAD")) { close(f); return; }
 	lseek(f, start, SEEK_SET);
