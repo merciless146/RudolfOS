@@ -214,6 +214,38 @@ a .DOC file" and its first `TIPS` line) -- Help's menu has none; `offEsc`, `offX
 - **The owner's checklist:** a real Word .DOCX and an old .DOC from Word opened in WordPro; WordPro's .DOCX opened in Word
   (or Word Online) and in LibreOffice; an .XLSX and a .PPTX from SpreadsheetPro and PresentPro opened in Excel and
   PowerPoint.
+#### Status (2026-12-02, session): WordPro's files, item 1 -- .RDOC, and a file told by its bytes
+- **What was wrong:** WordPro saved its own HTML as `.DOC`, the name of Word's format, so Word and LibreOffice were handed a
+  mislabelled web page; and it decided what a file was by its name alone, so a real Word file opened as whatever its bytes
+  looked like as text (a .DOCX named `.TXT`, or an old Word .DOC brought in by *Import*, came up as a page of symbols).
+- **What changed:** new documents save as `LETTER.RDOC` -- the same bytes, header and `<style data-wp>` as before. A
+  document opened from a `.DOC` is saved as `NAME.RDOC` at its first save, with one note ("Saved as NAME.RDOC. WordPro's
+  own documents are called .RDOC now... NAME.DOC is left as it was"); every save after that says nothing, and if a
+  `NAME.RDOC` is already there the Save dialog asks where instead of replacing it. `wp25.js`'s `wpKind` reads the first
+  bytes, never the name: an OLE compound file is the old Word format, a zip is looked into (`wpZipKind`, JSZip's index
+  only: a Word .DOCX holds `word/document.xml`), `<!--wp:` is WordPro's own, then HTML, then text; a `data:` value that
+  is not text is "not a document". Opening a path (File Explorer, Recent, a link), the Open dialog, its old list and
+  *Import* (which now reads the file's bytes rather than its text) all go through it, and what cannot be read yet is
+  said by name -- "... is a Word document (.DOCX). WordPro cannot read Word documents yet ... Nothing was opened." --
+  with the window left as it was, untitled. `FD_DOC` is the four types in order (WordPro document, Word document, Web
+  page, Text); a .DOCX chosen there is refused out loud and nothing is written, until item 2. The Open dialog's first
+  type is *Documents* (.RDOC, .DOC, .DOCX, .HTM, .HTML, .TXT) so the old .DOC files are listed; **WordLite keeps its own
+  three** (`FD_LITE`), since it writes HTML alone. `files25.js` and `openPath` open .RDOC, .DOC and .DOCX with WordPro;
+  Settings' Default apps list .RDOC and .DOCX; File Explorer names them *WordPro document* and *Word document*; Oracle
+  shows a .RDOC as it shows a .DOC; the Office group's line and Notey's two lines say .RDOC.
+- **Its test: `iso/qt/shell2/rdoc163_t.js` (`wordpro-files-check.yml`), 25 passed, 0 failed:** the four types and the
+  dialog showing them with `LETTER.RDOC`; .DOCX refused with nothing written; WordLite's three; an old .DOC opened with
+  its heading, bold word and A4 page setup; its first save writing `OLD.RDOC` with the note, `OLD.DOC` untouched, the
+  title `OLD.RDOC - WordPro`, and a second save silent; .RDOC byte for byte; `wpKind` on a .DOCX named `.TXT`, an OLE
+  file named `.RDOC`, a plain zip named `.DOCX`, a real .DOCX, the old .DOC and a text file; each of the three opened
+  with its own message and an empty, untitled window; the Open dialog's list; *Import* of an OLE file named `notes.txt`
+  and of an old .DOC; the openers, the default opening of .RDOC and .DOCX, the type names, the Office line and Settings'
+  Default apps; no page errors. `editors59_t.js` (Notepad's and WordLite's dialogs) runs in the same workflow.
+- **Not in this step, by the plan's own split:** reading and writing .DOCX (item 2) and reading the old Word .DOC (item 3)
+  -- both answer "not readable yet" here -- LibreOffice in CI (item 4) and the native WordPro's files (item 5: it still
+  writes `LETTER.DOC`, the page's old name for the same bytes, which the page opens). WordPro is still **not** in
+  `NATIVE_APPS[]`; the page's `wp25.js` grew by 2.7 KB.
+
 #### Status (2026-11-28, session): WordPro's menu bar -- the page's eight menus, and what they hold today
 - **The app had no menus at all** (its step 1 ended at the toolbar, and the plan's step 2 begins with the menu bar), so
   nothing the page puts behind a menu existed: Undo, Find, the zooms, the alignments, About. `wordpro.c` now has the
