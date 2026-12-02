@@ -41,6 +41,10 @@
 # GPL-2.0-or-later.
 SYS=${GPU_SYS:-/sys}; RUN=${GPU_RUN:-/run/rudolf}; P=${GPU_PERSIST:-/persist/etc}
 EXT=${GPU_EXT:-/run/rudolf/ext}; LIST=${GPU_LIST:-/usr/share/rudolf/nvidia-gpus.txt}; LIST2=${GPU_LIST2:-/usr/share/nvidia/rudolf-gpus.txt}
+# 1.6.3 (Part 19, item 5): GeForce 900 and 10 series and TITAN V (Maxwell, Pascal, Volta: below 10de:1e00) get NVIDIA's 580
+# series, the last for them, as its own extension, nvidia-driver-580 (closed kernel modules, signed the same way); its cards'
+# list in the base and in the extension. Which extension a card takes: extn.
+L580=${GPU_LIST580:-/usr/share/rudolf/nvidia-gpus-580.txt}; L580B=${GPU_LIST580B:-/usr/share/nvidia/rudolf-gpus-580.txt}
 CMDL=${GPU_CMDLINE:-/etc/rudolf/cmdline}; [ -s "$CMDL" ] || CMDL=/proc/cmdline
 KV=$(uname -r); MR=${GPU_MODROOT:-/lib/modules/$KV}; MODDIR=${GPU_MODDIR:-$MR/extra/nvidia}
 CHOICE=$P/gpu-driver; NOTE=$P/gpu-driver.fallback; TRY=$P/gpu-driver.trying
@@ -59,13 +63,16 @@ card() { for d in "$SYS"/bus/pci/devices/*; do case "$(rd1 $d/class)" in 0x03*) 
 		[ -n "$t" ] && { echo "test $t 1"; return 0; }; fi; return 1; }
 # the number of display cards (two: a laptop's PRIME pair)
 ncards() { n=0; for d in "$SYS"/bus/pci/devices/*; do case "$(rd1 $d/class)" in 0x03*) n=$((n + 1));; esac; done; echo $n; }
-gpu_name() { cat "$LIST" "$LIST2" 2>/dev/null | awk -F'\t' -v id="10de:$(echo "$1" | tr A-F a-f)" 'tolower($1)==id{print $2; exit}'; }
+gpu_name() { cat "$LIST" "$LIST2" "$L580" "$L580B" 2>/dev/null | awk -F'\t' -v id="10de:$(echo "$1" | tr A-F a-f)" 'tolower($1)==id{print $2; exit}'; }
+# the extension for this computer's card: nvidia-driver-580 for one below 10de:1e00 on the 580 list, else nvidia-driver
+extn() { c=$(card) || { echo nvidia-driver; return; }; set -- $c; id=$(echo "$2" | tr A-F a-f)
+	if [ "$((0x$id))" -lt $((0x1e00)) ] && cat "$L580" "$L580B" 2>/dev/null | grep -qi "^10de:$id	"; then echo nvidia-driver-580; else echo nvidia-driver; fi; }
 # why the card cannot have NVIDIA's driver (empty: it can)
 not_eligible() { c=$(card) || { echo "this computer has no NVIDIA graphics card"; return; }; set -- $c
-	[ -n "$(gpu_name $2)" ] || { echo "NVIDIA's driver is offered for GeForce 16 and newer; this card (10de:$2) is older or not on its list"; return; }
+	[ -n "$(gpu_name $2)" ] || { echo "NVIDIA's driver is offered for GeForce 900 and newer (GeForce 16 and newer with NVIDIA's open modules, GeForce 900 and 10 with its 580 series); this card (10de:$2) is older or not on their lists"; return; }
 	[ "$1" != test ] && [ "$(ncards)" -gt 1 ] && [ "$3" != 1 ] && { echo "the NVIDIA card is not the one this computer starts on (two graphics chips are not yet supported)"; return; }; :; }
 # the extension: in use this start (sysext's state), and its version
-ext_line() { awk -F'\t' '$1=="nvidia-driver"' "$EXT/state" 2>/dev/null | head -1; }
+ext_line() { awk -F'\t' -v n="$(extn)" '$1==n' "$EXT/state" 2>/dev/null | head -1; }
 ext_state() { ext_line | cut -f3; }
 nouveau_ko() { find $MR/ -name 'nouveau.ko*' 2>/dev/null | head -1; }
 # a module file covered by /dev/null, so modprobe (by modalias) cannot load it (busybox's modprobe takes no blacklist: as the
@@ -147,12 +154,12 @@ boot() {
 status() {
 	c=$(card); set -- $c; nm=$( [ -n "$2" ] && gpu_name "$2"); ne=$(not_eligible); el=false; [ -z "$ne" ] && el=true
 	es=$(ext_state); ev=$(ext_line | cut -f2); inst=false; [ -n "$es" ] && inst=true
-	printf '{"ok":true,"card":%s,"name":%s,"offered":%s,"why":%s,"extension":{"installed":%s,"version":%s,"state":%s},"choice":%s,"inUse":%s,"version":%s' \
-		"$( [ -n "$2" ] && js "10de:$2" || echo null)" "$(js "$nm")" "$el" "$(js "$ne")" "$inst" "$(js "$ev")" "$(js "$es")" \
+	printf '{"ok":true,"driver":%s,"card":%s,"name":%s,"offered":%s,"why":%s,"extension":{"installed":%s,"version":%s,"state":%s},"choice":%s,"inUse":%s,"version":%s' \
+		"$(js "$(extn)")" "$( [ -n "$2" ] && js "10de:$2" || echo null)" "$(js "$nm")" "$el" "$(js "$ne")" "$inst" "$(js "$ev")" "$(js "$es")" \
 		"$(js "$(choice)")" "$(js "$( [ -e "$INUSE" ] && echo nvidia || echo open)")" "$(js "$(rd1 /sys/module/nvidia/version)")"
 	if [ -s "$NOTE" ]; then IFS="$(printf '\t')" read -r at why < "$NOTE"; printf ',"fellBack":{"at":%s,"why":%s}' "$(js "$at")" "$(js "$why")"; fi
 	# (1.6.3 Part 19) the driver manager: the offer, the first start's once-only offer, the removal waiting or done
-	of=$("$RPK" sysext-offer nvidia-driver 2>/dev/null | head -c 4000); case "$of" in '{'*'}') ;; *) of=null;; esac
+	of=$("$RPK" sysext-offer "$(extn)" 2>/dev/null | head -c 4000); case "$of" in '{'*'}') ;; *) of=null;; esac
 	printf ',"offer":%s,"offerOnce":%s,"removing":%s' "$of" "$(offer_once)" "$( [ -e "$REMOVE" ] && echo true || echo false)"
 	if [ -s "$REMOVED" ]; then IFS="$(printf '\t')" read -r at fr < "$REMOVED"; printf ',"removed":{"at":%s,"freed":%d}' "$(js "$at")" "${fr:-0}"; fi
 	printf '}\n'
@@ -161,18 +168,18 @@ status() {
 # NVIDIA's driver is offered for, the open driver is chosen, the extension is not installed, and it was not shown yet
 offer_once() { [ -e "$OFFERED" ] && { echo false; return; }; pci=$(sed -n 's/^pci=//p' "$HWP" 2>/dev/null | head -1 | tr A-F a-f)
 	case "$pci" in 10de:[0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; *) echo false; return;; esac
-	[ -n "$(gpu_name "${pci#10de:}")" ] && [ -z "$(not_eligible)" ] && [ "$(choice)" = open ] && [ ! -e "${GPU_PKGDB:-/persist/pkg/db}/nvidia-driver.info" ] && echo true || echo false; }
+	[ -n "$(gpu_name "${pci#10de:}")" ] && [ -z "$(not_eligible)" ] && [ "$(choice)" = open ] && [ ! -e "${GPU_PKGDB:-/persist/pkg/db}/$(extn).info" ] && echo true || echo false; }
 # the job: download, install, choose (one line a step, read by Settings from the job's log)
 install() {
 	ne=$(not_eligible); [ -n "$ne" ] && { echo "error: $ne"; exit 1; }
 	echo "step 1/3 checking for NVIDIA's driver for this system"
 	"$RPK" refresh >/dev/null 2>&1
-	of=$("$RPK" sysext-offer nvidia-driver 2>/dev/null)
+	of=$("$RPK" sysext-offer "$(extn)" 2>/dev/null)
 	case "$of" in *'"available":true'*) ;; *)
 		case "$of" in *'"listed":false'*|'') echo "offline: the list of drivers could not be read (no network?): the open driver stays";;
 			*) echo "offline: NVIDIA's driver is not published for this system yet: the open driver stays";; esac; exit 3;; esac
 	echo "step 2/3 downloading and checking NVIDIA's driver ($(printf '%s' "$of" | sed -n 's/.*"size":\([0-9]*\).*/\1/p') bytes)"
-	o=$("$RPK" install --system nvidia-driver 2>&1); r=$?
+	o=$("$RPK" install --system "$(extn)" 2>&1); r=$?
 	printf '%s\n' "$o" | sed 's/^/  /'
 	if [ $r != 0 ]; then case "$o" in *'download failed'*|*'could not download'*) echo "offline: the download did not finish: the open driver stays"; exit 3;; esac
 		echo "error: NVIDIA's driver could not be installed: $(printf '%s\n' "$o" | grep -m1 'refused\|failed' | sed 's/^ *//')"; exit 1; fi
@@ -181,8 +188,8 @@ install() {
 	echo "done: NVIDIA's driver is used from the next start"; }
 # after "Use the open driver again": once a start on the open driver reached the desktop, the extension is removed
 remove_now() { [ -e "$REMOVE" ] && [ ! -e "$INUSE" ] && [ "$(choice)" = open ] || return 0
-	sz=$(stat -c %s "${GPU_PKGSTORE:-/persist/pkg/store}/nvidia-driver.rpk" 2>/dev/null || echo 0)
-	if "$RPK" remove --system nvidia-driver >/dev/null 2>&1; then rm -f "$REMOVE"; printf '%s\t%s\n' "$(date -u +%FT%TZ)" "$sz" > "$REMOVED"; sync
+	sz=$(stat -c %s "${GPU_PKGSTORE:-/persist/pkg/store}/$(extn).rpk" 2>/dev/null || echo 0)
+	if "$RPK" remove --system "$(extn)" >/dev/null 2>&1; then rm -f "$REMOVE"; printf '%s\t%s\n' "$(date -u +%FT%TZ)" "$sz" > "$REMOVED"; sync
 		health "NVIDIA's driver removed after a start on the open driver: $((sz / 1048576)) MB freed"
 	else health "NVIDIA's driver could not be removed yet (it is tried again at the next start)"; fi; return 0; }
 
@@ -193,12 +200,12 @@ set) case "$2" in open|nvidia) ;; *) echo '{"ok":false,"error":"open or nvidia"}
 	if [ "$2" = nvidia ]; then ne=$(not_eligible); [ -n "$ne" ] && { printf '{"ok":false,"error":%s}\n' "$(js "$ne")"; exit 1; }; fi
 	mkdir -p "$P" && echo "$2" > "$CHOICE" && rm -f "$TRY" && { [ "$2" = open ] || rm -f "$REMOVE"; } && sync; status ;;
 ack) rm -f "$NOTE"; status ;;
-licence) f=$EXT/nvidia-driver/licenses/NVIDIA-LICENSE; [ -r "$f" ] && head -c 200000 "$f" || exit 1 ;;   # (NVIDIA's licence, given to each recipient: its 1.d)
+licence) f=$EXT/$(extn)/licenses/NVIDIA-LICENSE; [ -r "$f" ] && head -c 200000 "$f" || exit 1 ;;   # (NVIDIA's licence, given to each recipient: its 1.d)
 xorg) if [ -e "$INUSE" ] && [ -s "$XCONF" ]; then echo "$XCONF"; else echo /usr/lib/rudolf/xorg.conf; fi ;;
 failed) [ -e "$INUSE" ] || exit 0; fall_back "${2:-Xorg did not start with it}"; rm -f "$RUN/gpu" ;;
 good) [ -e "$INUSE" ] && rm -f "$TRY"; remove_now; exit 0 ;;
 install) install ;;
-use-open) mkdir -p "$P" && echo open > "$CHOICE" && rm -f "$TRY" && { "$RPK" sysext-offer nvidia-driver 2>/dev/null | grep -q '"installed":"' && : > "$REMOVE" || :; } && sync; status ;;
+use-open) mkdir -p "$P" && echo open > "$CHOICE" && rm -f "$TRY" && { "$RPK" sysext-offer "$(extn)" 2>/dev/null | grep -q '"installed":"' && : > "$REMOVE" || :; } && sync; status ;;
 offered) mkdir -p "$P" && : > "$OFFERED"; status ;;
 *) echo "usage: gpudriver boot | status | set open|nvidia | ack | licence | xorg | failed WHY | good | install | use-open | offered"; exit 2 ;;
 esac

@@ -74,6 +74,19 @@ ok "...said in the health log" "$(grep -q "NVIDIA's driver removed after a start
 S=$(sh $G use-open); ok "...with nothing installed it waits for nothing" "$(has "$S" '"removing":false')" "$S"
 echo listed > $T/mode; sh $G install >/dev/null; sh $G use-open >/dev/null; sh $G set nvidia >/dev/null; rm -f $T/run/gpu-driver; sh $G good
 ok "...choosing NVIDIA's driver again before that start cancels the removal" "$([ -f $T/db/nvidia-driver.info ] && [ ! -e $T/persist/gpu-driver.remove ] && echo 1)"
+# 1.6.3 Part 19, item 5: GeForce 900 and 10 series take nvidia-driver-580
+printf '# test 580\n10de:1b80\tNVIDIA GeForce GTX 1080\n10de:1380\tNVIDIA GeForce GTX 750 Ti\n' > $T/list580; export GPU_LIST580=$T/list580 GPU_LIST580B=$T/none
+reset; card 0000:01:00.0 10de 1b80; S=$(st)
+ok "5b. a GeForce GTX 1080 (Pascal): offered, with nvidia-driver-580" "$(has "$S" '"driver":"nvidia-driver-580"')$(has "$S" '"offered":true')$(has "$S" 'GeForce GTX 1080')" "$S"
+echo listed > $T/mode; : > $T/rpk.log; O=$(sh $G install); r=$?
+ok "...installs nvidia-driver-580 (rpk's checks: the release key, this base and kernel)" "$([ $r = 0 ] && echo 1)$(grep -qx 'rpk install --system nvidia-driver-580' $T/rpk.log && echo 1)$(grep -qx 'rpk sysext-offer nvidia-driver-580' $T/rpk.log && echo 1)" "$r $O $(cat $T/rpk.log)"
+printf 'start\twith extensions\nnvidia-driver-580\t580.196.11\tin-use\t\n' > $T/ext/state; S=$(st)
+ok "...and reads that extension's state" "$(has "$S" '"extension":{"installed":true,"version":"580.196.11","state":"in-use"}')" "$S"
+card 0000:01:00.0 10de 1180; S=$(st)
+ok "...a GeForce GTX 680 (Kepler, not on the 580 list): not offered, and why" "$(has "$S" '"offered":false')$(has "$S" 'GeForce 900 and newer')" "$S"
+card 0000:01:00.0 10de 2684; S=$(st); ok "...an RTX 4090 keeps nvidia-driver (the open modules)" "$(has "$S" '"driver":"nvidia-driver"')$(has "$S" '"offered":true')" "$S"
+printf '# test 580\n10de:2684\twrong\n' > $T/list580; S=$(st); ok "...a card from 10de:1e00 is never given the 580 extension, whatever a list says" "$(has "$S" '"driver":"nvidia-driver"')" "$S"
+unset GPU_LIST580 GPU_LIST580B
 ok "6. the session lets gpudriver good run on the open driver too (the removal)" "$(grep -q 'gpu_ok() { \[ -e /run/rudolf/heartbeat \] && \[ -x /usr/lib/rudolf/gpudriver \]' $HERE/../../sys/root/usr/lib/rudolf/session && echo 1)"
 fi
 
