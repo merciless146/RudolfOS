@@ -1,6 +1,6 @@
 # 1.6.0 (plan Part 12, "The rule"): a stand-in rudolfd for same_t.sh, serving the SAME state to both engines:
 #   - to Standard (the desktop page in Chromium): the real page, with the page's storage handed in as rudolfd hands it
-#     (rudolfd.c serve_index: the "rudolf-ls" copy and its LSJS script, taken from rudolfd.c itself), the engine
+#     (rudolfd.c serve_index: the "rudolf-ls" copy and the rudolfd-boot values, as data), the engine
 #     "chromium", and POST lsync kept (so what the page writes is what the shell reads);
 #   - to Native (rudolf-native): desktop/* answered from that same storage as rudolfd-desktop.inc answers them
 #     (desktop/settings from bd95set:ID, bd95pins:ID and bd95notif:ID; desktop/apps as the page gave it).
@@ -20,10 +20,7 @@ def note(s):
 def ls():
     try: return json.loads(rd('ls.json', b'{"gen":1,"data":{}}'))
     except ValueError: return {'gen': 1, 'data': {}}
-# rudolfd's own LSJS (the C string literal, unescaped)
-SRC = open(os.path.join(HERE, '../../sys/rudolfd.c'), encoding='utf-8').read()
-m = re.search(r'static const char LSJS\[\] =\s*((?:"(?:[^"\\]|\\.)*"\s*)+);', SRC)
-LSJS = ''.join(json.loads('"' + p + '"') for p in re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1)))
+# (1.6.3 Part 20, item 3b: rudolfd no longer injects a script; the page's own first script does what LSJS did, from rudolfd-boot)
 KEYS = json.loads(rd('keys.json', b'{}'))
 def session():
     s = rd('session')
@@ -114,8 +111,8 @@ class H(http.server.BaseHTTPRequestHandler):
         if u in ('/', '/index.html'):
             note('PAGE /')
             L = json.dumps(ls()).replace('<', '\\u003c')
-            inj = ('<script type="application/json" id="rudolf-ls">%s</script><script>window.RUDOLFD={token:"%s",base:"",boot:"uefi",media:"disk",live:0,recovery:0,engine:"%s"};%s</script>'
-                   % (L, TOK, self.engine(), LSJS))
+            inj = ('<script type="application/json" id="rudolf-ls">%s</script><script type="application/json" id="rudolfd-boot">{"token":"%s","base":"","boot":"uefi","media":"disk","live":0,"recovery":0,"engine":"%s"}</script>'
+                   % (L, TOK, self.engine()))   # (as rudolfd's serve_index since 1.6.3 Part 20 item 3b: data, never a script)
             return self.send(200, open(os.path.join(WWW, 'index.html'), encoding='utf-8').read().replace('<head>', '<head>' + inj, 1), 'text/html; charset=utf-8')
         if u == '/pkg/rudolf-emberreach/www/index.html' and rd('progs') is not None:   # (DIR/progs: a Library web app's page, appsbeh_t.js)
             note('PKG ' + u); return self.send(200, '<!doctype html><title>Ember Reach</title><body style="background:#331"><h1 id=er>Ember Reach</h1>', 'text/html; charset=utf-8')

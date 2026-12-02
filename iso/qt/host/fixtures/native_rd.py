@@ -47,14 +47,8 @@ LS = json.loads(rd('ls.json', b'{"data":{}}'))['data']
 # the page's storage, put in before the page's own code runs (as rudolfd's lsync copy is)
 INJ = ('<script>window.RUDOLFD={token:"%s",base:"",boot:"uefi",media:"disk",live:0,recovery:0,engine:"native"};'
        '(function(){var L=%s;try{if(!localStorage.getItem("bd95user"))for(var k in L)localStorage.setItem(k,L[k])}catch(e){}})();</script>') % (TOK, json.dumps(LS).replace('</', '<\\/'))
-# (1.6.0, when DIR/lsjs is there) rudolfd's own copy-keeping script (rudolfd.c LSJS, read from its source), so the pages send their
-# storage here (lsync) as they do to rudolfd
-def lsjs():
-    import re
-    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../sys/rudolfd.c'), encoding='utf-8').read()
-    body = src[src.index('static const char LSJS[] ='):]; body = body[:body.index('";\n') + 2]
-    body = re.sub(r'/\*.*?\*/', '', body, flags=re.S)
-    return ''.join(json.loads('"' + m + '"') for m in re.findall(r'"((?:[^"\\]|\\.)*)"', body))
+# (1.6.0, when DIR/lsjs is there) the pages send their storage here (lsync) as they do to rudolfd: since 1.6.3 (Part 20, item 3b)
+# rudolfd hands the page its values as data (rudolfd-boot), and the page's own first script starts the storage copy, as here
 class H(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.0'
     def log_message(self, *a): pass
@@ -91,7 +85,7 @@ class H(http.server.BaseHTTPRequestHandler):
             # (1.6.1 Part 23 B, stage 2: the apps' page for /?oa=ID, as rudolfd gives it: a/ID.html, served as the page)
             pg = 'index.html'; oa = (re.match(r'(?:.*&)?oa=([0-9a-f]{16})(?:&|$)', q or '') or [None, None])[1]
             if oa and os.path.isfile(os.path.join(WWW, 'a', oa + '.html')) and '<script>window.__OAPAGE=1;' in open(os.path.join(WWW, 'a', oa + '.html'), encoding='utf-8').read(): pg = 'a/' + oa + '.html'; note('PAGE oa')
-            return self.send(200, open(os.path.join(WWW, pg), encoding='utf-8').read().replace('<head>', '<head>' + INJ + (('<script type="application/json" id="rudolf-ls">%s</script><script>%s</script>' % ((rd('lsfile.json') or b'').decode().replace('<', '\\u003c'), lsjs())) if rd('lsjs') is not None else '') + ('<script>%s</script>' % rd('inject.js').decode() if rd('inject.js') else ''), 1), 'text/html; charset=utf-8')
+            return self.send(200, open(os.path.join(WWW, pg), encoding='utf-8').read().replace('<head>', '<head>' + INJ + (('<script type="application/json" id="rudolf-ls">%s</script><script type="application/json" id="rudolfd-boot">{"token":"%s","base":"","boot":"uefi","media":"disk","live":0,"recovery":0,"engine":"native"}</script>' % ((rd('lsfile.json') or b'').decode().replace('<', '\\u003c'), TOK)) if rd('lsjs') is not None else '') + ('<script>%s</script>' % rd('inject.js').decode() if rd('inject.js') else ''), 1), 'text/html; charset=utf-8')
         if u == '/iwa/id' and rd('iwa-id') is not None: return self.send(200, rd('iwa-id'), 'text/plain')
         f = os.path.normpath(os.path.join(WWW, u.lstrip('/')))
         if f.startswith(os.path.normpath(WWW)) and os.path.isfile(f):
