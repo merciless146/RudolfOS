@@ -165,7 +165,7 @@ function devConsole(){const W=appWin('devcon','Developer Console','🛠️',760,
   else if(tab=='sto'){const si=await storageInfo();const ls=Object.keys(localStorage).map(k=>`${k}  ${fmtB((localStorage.getItem(k)||'').length*2)}`).join('\n');B.textContent=`Storage used ${fmtB(si.used)} of ${fmtB(si.quota)}\nIndexedDB: ${IDB.db?'open':'unavailable'}\n\nlocalStorage keys:\n${ls}`}
   else B.textContent=API_DOC}
  inp.onkeydown=async e=>{e.stopPropagation();if(e.key!='Enter')return;const v=inp.value;inp.value='';lines.push('› '+v);if(/^lua:/.test(v)){const P={print:s=>lines.push(String(s)),write:s=>lines.push(String(s))};try{runLua(v.slice(4),P,'CONSOLE')}catch(x){lines.push(String(x))}setTimeout(draw,300);return}
-  if(!isAdmin())lines.push('Only administrators can run JavaScript here.');else if(await elevate('Run JavaScript in the Rudolf OS desktop (this can change anything).')){try{const r=await Function('return (async()=>('+v+'))()')();lines.push(typeof r=='string'?r:JSON.stringify(r,null,1)??String(r))}catch(x){lines.push('Error: '+x.message)}}draw()};
+  if(!isAdmin())lines.push('Only administrators can run JavaScript here.');else lines.push('JavaScript no longer runs in the desktop\'s page: since 1.6.3 its security policy runs no code made from text (docs/plan-1.6.3.md Part 20, item 3c). Lua still runs here (lua: …).');draw()};
  const iv=setInterval(()=>{if(tab=='con'||tab=='win')draw()},2000);W.onclose=()=>clearInterval(iv);draw();return W}
 const API_DOC=`Rudolf OS app API (.RAPP packages)
 ==================================
