@@ -196,6 +196,12 @@ static char *run_out(const char *cmd)
 #include "rudolf-secrets.h"   /* 1.6.1 (plan-1.6.1 Part 26): the secret detector of Blitzen's guards (rudolfd-guard.inc) */
 #include "rudolfd-root.inc"   /* 1.6.1 (plan Part 11): what needs root, through the root helpers */
 #include "rudolfd-boottime.inc"  /* 1.6.1: the time before the kernel (firmware, boot loader) (plan-1.6.1 Part 12) */
+/* 1.6.3 (docs/plan-1.6.3.md Part 20, item 3d): the desktop page's strict policy: scripts only from this address (and blob:
+   workers, and WebAssembly for Luau), never inline or from eval; no plug-ins, no <base> elsewhere, never framed, forms only
+   here, pictures, media and fonts only from here, data: and blob:. Reported only (Content-Security-Policy-Report-Only)
+   until every page test runs clean with it (Part 20, items 3b and 3c) */
+#define CSP_STRICT "script-src 'self' 'wasm-unsafe-eval' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; " \
+	"form-action 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:"
 #ifndef RU_BIN
 #define RU_BIN "/usr/bin/rudolf-update"   /* (only looked for here: the updates helper runs it; host tests give another) */
 #endif
@@ -544,8 +550,12 @@ static void serve_index(struct req *r, const char *root)
 	   Library's /pkg/), the page's own code and blob: workers; Ruffle plays in its own sandboxed frame (www/lib/ruffle-frame.html).
 	   'unsafe-inline' and 'unsafe-eval' stay for now: the page's inline handlers, Oracle's own pages' scripts and Blitzen's sandbox
 	   use them; the page's own copy says the same (base_v24.html), so the page has it on every engine and on the web too. */
+	/* 1.6.3 (docs/plan-1.6.3.md Part 20, item 3a): the strict policy (item 3d) reported first, not enforced: what it would
+	   stop is sent to csp/report (below), counted and logged, while the policy above still decides */
 	reply(r->fd, 200, "text/html; charset=utf-8", out, n + il, "Content-Security-Policy: object-src 'none'; base-uri 'self'; "
-		"script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:\r\n");
+		"script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:\r\n"
+		"Content-Security-Policy-Report-Only: " CSP_STRICT "; report-uri /api/csp/report; report-to rudolf-csp\r\n"
+		"Reporting-Endpoints: rudolf-csp=\"/api/csp/report\"\r\n");
 	free(out); free(html); free(inj);
 }
 
@@ -4981,6 +4991,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-game.inc"      /* 1.6.1: game mode (plan-1.6.1 Part 19) */
 #include "rudolfd-lxprog.inc"    /* 1.6.2: Linux apps' progress on their taskbar buttons (plan-1.6.2 Part 25b) */
 #include "rudolfd-gpu.inc"       /* 1.6.1: Settings › Display › Graphics driver (plan-1.6.1 Part 19) */
+#include "rudolfd-csp.inc"       /* 1.6.3: the desktop page's Content-Security-Policy reports (plan-1.6.3 Part 20) */
 #include "rudolfd-duel.inc"      /* 1.6.2: the LAN game relay for two-player Library games (plan-1.6.2 Part 30) */
 #include "rudolfd-vpn.inc"       /* 1.6.2: a VPN for the whole computer (plan-1.6.2 Part 33) */
 #include "rudolfd-scan.inc"      /* 1.6.2: scanning, the Scan app's requests (plan-1.6.2 Part 34) */
@@ -5242,6 +5253,7 @@ static void api(struct req *r)
 	const char *p = r->path + 5;   /* after /api/ */
 	int post = !strcmp(r->method, "POST");
 	if (!strcmp(p, "ping")) { reply_ok(r->fd, "rudolfd"); return; }
+	if (!strcmp(p, "csp/report") && !post) { api_csp_counts(r); return; }   /* 1.6.3 Part 20: the counts only (the reports: before the token) */
 	if (!strcmp(p, "info")) { api_info(r); return; }
 	if (!strcmp(p, "webkey")) { api_webkey(r); return; }   /* (1.6.1 Part 20: rudolfd-webkey.inc) */
 	if (!strcmp(p, "sleep")) { api_sleep(r); return; }   /* (1.6.0: what the last sleep did, the hardware check) */
@@ -6319,6 +6331,12 @@ static void handle(int fd)
 		r.body[r.blen] = 0;
 	}
 	if (strstr(r.path, "..")) { reply_err(fd, 400, "bad path"); goto out; }
+	/* 1.6.3 (Part 20, item 3a): the browser sends a policy's reports itself, without the token: that one request is taken
+	   without it, from the desktop only (the peer check), and only counted and logged (csp_report) */
+	if (!strcmp(r.path, "/api/csp/report") && !strcmp(r.method, "POST")) {
+		int pd = peer_desktop(fd); if (!pd) { peer_refused(fd, r.path); goto out; }
+		csp_report(&r); goto out;
+	}
 	if (!strncmp(r.path, "/api/", 5)) {
 		if (strcmp(r.tok, token)) { reply_err(fd, 403, "missing token"); goto out; }
 		{ int pd = peer_desktop(fd); if (!pd) { peer_refused(fd, r.path); goto out; } if (pd < 0) peer_unchecked_note(); }   /* (plan 15.1) */

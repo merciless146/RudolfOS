@@ -3316,6 +3316,13 @@ in `iso/systools/htmlsinks.json`.
 - **Who builds it:** Claude (the page's security: the sanitizer, the policy and rudolfd's report request).
 - **For the owner (hardware):** on Chromium, Lite and Native: open a Word file, a web page saved to C:, and a mail with pictures;
   the desktop looks as before, pictures from the internet wait for "Show them", and nothing else changed.
+- **Status (2026-12-02), item 3a** (branch `p20-2-csp-report`): rudolfd's page reply carries `CSP_STRICT` (item 3d's policy)
+  as `Content-Security-Policy-Report-Only`, its reports to `POST /api/csp/report` (`iso/sys/rudolfd-csp.inc`): the one
+  request taken without the token (a browser's report cannot carry it), from the desktop only (the peer check); counted and
+  logged as plain fields (the directive, an address's origin only, the file's name and line, 40 characters of the sample),
+  60 a minute and 2000 a start at most; `GET csp/report` gives numbers only. The page tests run with the same policy reported
+  through `iso/qt/csp/` (cspwatch.js for Chromium's tests, py/sitecustomize.py for the WebKit ones, cspcollect.js,
+  cspsum.py, cspall.sh) and `csp-check.yml`; the list is in the PR. Tests: `qt/host/cspreport163_t.sh`.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
