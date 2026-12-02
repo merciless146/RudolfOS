@@ -37,6 +37,8 @@ jobs:
       - name: Make Rudolf OS larger, online (1.6.4 Part 9, item 1; root, loop drives, RUDOLFDATA's ext4 mounted)
         run: sudo env GROW_NEED_ONLINE=1 sh iso/qt/host/grow164_t.sh
       - name: Install here's RUDOLFDATA (1.6.3 Part 13, item 6; root, loop drives, the kernel re-reading its tables itself)
+        # (its own result whatever the steps before it gave: it shares none of their files)
+        if: ${{ !cancelled() }}
         run: sudo sh iso/qt/host/rudolfdata163_t.sh
       - name: Built hardened
         run: cd iso && . systools/hardflags.sh && for p in rudolf-gpt rudolf-gptadd; do gcc -O2 $HARD -o /tmp/$p sys/$p.c && python3 systools/hardcheck.py /tmp/$p || exit 1; done
