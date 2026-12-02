@@ -4110,6 +4110,34 @@ static int boot_entry_run(int mode, str *rep)
 #undef REP
 }
 static void boot_entry_ensure(void) { boot_entry_run(0, NULL); }
+/* 1.6.3 (Part 12, item 3): Remove Rudolf OS from this drive takes out the firmware's entries for the drive's RUDOLFBOOT, before
+   the partition goes: every entry titled "Rudolf OS ..." whose path names that partition's GUID, and those numbers from the
+   start-up order. No other entry is touched. Returns 0 (done, or nothing to do), 2 when DISK has no RUDOLFBOOT. */
+static int boot_entry_unbeside(const char *disk, str *rep)
+{
+	unsigned char hd[42]; if (!beside_hd(disk, hd)) { if (rep) sadd(rep, "%s has no RUDOLFBOOT partition.\n", disk); return 2; }
+	if (access(EFIV, F_OK)) { if (rep) sadd(rep, "This computer started without UEFI: there are no firmware entries to take out.\n"); return 0; }
+	int gone[64], ng = 0; DIR *dd = opendir(EFIV); struct dirent *de;
+	while (dd && (de = readdir(dd)) && ng < 64) {
+		unsigned n; char t[100] = "";
+		if (strlen(de->d_name) != 9 + 36 || sscanf(de->d_name, "Boot%4X-", &n) != 1 || strcmp(de->d_name + 9, GLOBALG) || !isxdigit((unsigned char)de->d_name[7])) continue;
+		size_t l = 0; unsigned char *d = efivar(de->d_name, &l); if (!d) continue;
+		if (l > 6) u16s(d + 6, l - 6, t, sizeof t);
+		size_t pl = 0; const unsigned char *pp = opt_path(d, l, &pl);
+		if (!strncmp(t, "Rudolf OS", 9) && pp && memmem(pp, pl, hd + 24, 16)) gone[ng++] = (int)n;
+		free(d);
+	}
+	if (dd) closedir(dd);
+	for (int i = 0; i < ng; i++) { char v[80]; snprintf(v, sizeof v, "Boot%04X-" GLOBALG, gone[i]); efivar_del(v, "the firmware entry for Rudolf OS beside another system, whose partitions are removed");
+		if (rep) sadd(rep, "Boot%04X taken out.\n", gone[i]); }
+	if (ng) {
+		size_t ol = 0; unsigned char *ob = efivar("BootOrder-" GLOBALG, &ol); uint16_t nw[300]; size_t nn = 0;
+		for (size_t i = 0; ob && i + 1 < ol && nn < 300; i += 2) { uint16_t e; memcpy(&e, ob + i, 2); int skip = 0; for (int j = 0; j < ng; j++) if (e == gone[j]) skip = 1; if (!skip) nw[nn++] = e; }
+		if (ob && nn * 2 != ol) efivar_set("BootOrder-" GLOBALG, (unsigned char *)nw, nn * 2, "the start-up order without Rudolf OS's entries for the drive it is removed from");
+		free(ob);
+	} else if (rep) sadd(rep, "No firmware entry names it.\n");
+	return 0;
+}
 /* 1.6.3 (docs/plan-1.6.3.md Part 12, item 1): every other operating system the firmware can start, not only Windows -- the
    person's choice of system at each start, whatever is on the computer and on whichever drive. An entry of the firmware's
    start-up list (Boot####) counts when it names a start-up file (\EFI\...\*.efi) and is not:
@@ -6292,6 +6320,8 @@ int main(int argc, char **argv)
 	   done on standard output; exit 0 right, 1 not an installed drive here, 2 a problem (bootfiles.sh, Settings' check) */
 	if (argc == 3 && !strcmp(argv[1], "--boot-entry") && (!strcmp(argv[2], "check") || !strcmp(argv[2], "fix") || !strcmp(argv[2], "start"))) {   /* (start: as at each start, for tests) */
 		str rep = {0}; int rc = boot_entry_run(!strcmp(argv[2], "fix") ? 1 : !strcmp(argv[2], "start") ? 0 : 2, &rep); if (rep.b) fputs(rep.b, stdout); free(rep.b); return rc; }
+	if (argc == 4 && !strcmp(argv[1], "--boot-entry") && !strcmp(argv[2], "unbeside") && !strncmp(argv[3], "/dev/", 5) && !strchr(argv[3] + 5, '/')) {
+		str rep = {0}; int rc = boot_entry_unbeside(argv[3], &rep); if (rep.b) fputs(rep.b, stdout); free(rep.b); return rc; }
 	if (argc == 4 && !strcmp(argv[1], "--boot-entry") && !strcmp(argv[2], "beside") && !strncmp(argv[3], "/dev/", 5) && !strchr(argv[3] + 5, '/')) {
 		be_part = argv[3]; str rep = {0}; int rc = boot_entry_run(1, &rep); if (rep.b) fputs(rep.b, stdout); free(rep.b); return rc; }
 	if (argc == 4 && !strcmp(argv[1], "--health")) { if (!health_kind_ok(argv[2])) return 2; health_add(argv[2], "%s", argv[3]); return 0; }
