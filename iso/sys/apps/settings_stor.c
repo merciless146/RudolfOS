@@ -266,7 +266,8 @@ static void trash_sec(void)
 /* ================================================================== Rudolf OS's own partition (1.6.4, docs/plan-1.6.4.md Part 9, item 1;
    grow64.js): its size from grow.sh's plan (install/grow-plan: "part N FIRST LAST MIB"), and Make Rudolf OS larger…, which is
    allowed only where the plan can be done and opens the page's own window in a page of one action ("storgo grow"), so it looks
-   and works exactly as in Chromium. No drive is named: only the RUDOLFDATA Rudolf OS runs from can be grown. */
+   and works exactly as in Chromium; when that window's grow ends the row is read again (grow_tick), as the page's growRefresh
+   does. No drive is named: only the RUDOLFDATA Rudolf OS runs from can be grown. */
 static RuiJ *GROW;
 static int grow_mib(double *mib)
 {
@@ -281,9 +282,22 @@ static char *grow_words(const char *t, int why)   /* (the plan without the lines
 	for (int i = 0; ls[i]; i++) { char *l = g_strstrip(ls[i]); if (!*l || g_regex_match_simple("^(part|after|other|table) ", l, 0, 0)) continue; if (why && !n++) continue; if (o->len) g_string_append_c(o, '\n'); g_string_append(o, l); }
 	g_strfreev(ls); char *r = g_strdup(o->str); g_string_free(o, TRUE); return r;
 }
+/* (the job that window starts, followed here too: when it ends the row is read again, so it shows the partition's new size, as
+   grow64.js's growRefresh does in Chromium. A job still recorded from an earlier grow is not taken for this one: only a grow
+   seen running, then ended, counts; nothing asked of it in ten minutes means its window was closed) */
+static guint GROWT; static int GROWN, GROWSEEN;
+static gboolean grow_tick(gpointer d)
+{
+	(void)d; RuiJ *j = get("job"); if (!j) { GROWT = 0; return G_SOURCE_REMOVE; }
+	int mine = !strcmp(set_jstr(j, "name", ""), "grow"), run = jb(j, "running"); double st = jnum(j, "status"); rui_jfree(j);
+	if (mine && run) GROWSEEN = 1;
+	if (GROWSEEN && !run) { GROWT = 0; set_note("grow done %.0f", st); if (!strcmp(set_page(), "stor")) set_show_keep("stor"); return G_SOURCE_REMOVE; }
+	if (!GROWSEEN && ++GROWN > 600) { GROWT = 0; return G_SOURCE_REMOVE; }   /* (its window was closed: nothing was grown) */
+	return G_SOURCE_CONTINUE;
+}
 /* (straight to the page's window, as Chromium's button does: its one administrator prompt is the window's own, before anything is
    changed, and rudolfd checks it. A prompt here as well asked for the password twice on Native and once on Chromium.) */
-static void on_grow(GtkButton *b, gpointer d) { (void)b; (void)d; rui_shell(SW, "storgo grow"); set_note("storgo grow"); }
+static void on_grow(GtkButton *b, gpointer d) { (void)b; (void)d; rui_shell(SW, "storgo grow"); set_note("storgo grow"); GROWSEEN = 0; GROWN = 0; if (!GROWT) GROWT = g_timeout_add(1000, grow_tick, NULL); }
 static void grow_sec(void)
 {
 	if (!GROW) return; const char *plan = set_jstr(GROW, "plan", ""); double mib = 0;
