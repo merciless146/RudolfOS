@@ -103,6 +103,9 @@ Asus desktop — have firmware that occasionally needs it, and today it is a man
   user when the daemon is the route, and the tool not started at idle (the process list before and after a session).
   The screenshots against the web Settings under 2 %, light and dark.
 
+- **Where (2026-12-01):** beside 1.6.3 Part 19's Drivers page in Settings › Display, so a computer's drivers and its
+  firmware are found in one place; the same administrator check and the same way of saying what each would download.
+
 ### Part 4. Installing beside Windows on the same drive (gap 6; 1.6.3's Part 6, moved here whole)
 **Moved back to 1.6.3 on 2026-11-29, widened to every other system** (the owner: "made to cover dual/multi-boot for
 whatever other operating systems are on the computer"): `docs/plan-1.6.3.md` Part 12. What follows is kept as written.
@@ -454,6 +457,9 @@ per-part figures the plans already record:
 | 7. Fingerprints, finished | 0 (the 972 KB layer shipped in 1.6.3) | 0 |
 | 8. Full-disk encryption, optional | +1.5–3 MB packed (corrected 2026-12-01: cryptsetup is in the base, but the unlock is "before the base layer is mounted", so a static unlock program goes into the initramfs, which is built into both start-up programs, `rudolf.efi` and `recovery.efi`); a LUKS2 header is 16 MiB of the volume, only when chosen | 0 (dm-crypt with AES-NI: a few MB of kernel memory) |
 | 9. Rudolf OS's partition grown, shrunk, encrypted beside; one encryption helper | +0.3–0.5 MB (`resize2fs` 72 KB, `e2fsck` 368 KB; `libext2fs` and `cryptsetup` are in the base already; the helper's new modes a few KB) | 0 |
+
+1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
+signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.
 
 So **1.6.4 lands the images at roughly 590–605 MB** (from 578), and an update still wants about 1 GB free while the new
 image set downloads. Idle memory does not move: nothing in these parts runs at idle, and the one saving is a window
