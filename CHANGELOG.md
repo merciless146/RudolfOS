@@ -8,6 +8,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Changed: **the developer console no longer runs JavaScript** in the desktop's page (Part 20, item 3c: the page's stricter
+  security policy will allow no code made from text). It says so, and still runs Lua (lua: …). The Calculator and the Start
+  menu's quick sums work as before, with a parser of their own.
 - Internal: **the window transitions are now a table of suites** (Part 18, step 1): LitePoint is its first and only entry, read
   through `trScene` on the page and `tr_scene` in Native; nothing looks or times differently.
 - New: **Extract to…** in a large ZIP's window (Archive Manager, a ZIP kept on the disk), beside Extract here: the folder is

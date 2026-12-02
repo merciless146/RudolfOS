@@ -3316,6 +3316,15 @@ in `iso/systools/htmlsinks.json`.
 - **Who builds it:** Claude (the page's security: the sanitizer, the policy and rudolfd's report request).
 - **For the owner (hardware):** on Chromium, Lite and Native: open a Word file, a web page saved to C:, and a mail with pictures;
   the desktop looks as before, pictures from the internet wait for "Show them", and nothing else changed.
+- **Status (2026-12-02), item 3c, first** (branch `p20-3-noinline`): the one `eval`/`Function` the plan named is JSZip's
+  (bundled in base_v24.html), in its `setImmediate` fallback: `new Function(""+e)` for a callback given as a string, which
+  JSZip never does, so the desktop never reached it; it is now an empty function. Three more were found: the first
+  Calculator's `Function` (dead code: the v2 Calculator's later definition had replaced it; removed), the Start menu's quick
+  sum (now the v2 Calculator's `calcEval`) and the developer console's JavaScript (`Function`, for administrators: it now
+  says why it no longer runs, and still runs Lua). Luau keeps `'wasm-unsafe-eval'` only. Still to do for 3c: Blitzen's
+  sandbox (`blzbox61.js`) runs its code with `Function` in a blob: worker made by the page, so it has the page's policy:
+  it needs a frame of its own with its own policy, as Ruffle's. Tests: `qt/shell2/csp163_t.js` (no eval in the built page
+  and its files; the quick sum and the Calculator; under a policy that forbids eval, none tried).
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
