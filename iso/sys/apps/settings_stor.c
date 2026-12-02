@@ -281,8 +281,9 @@ static char *grow_words(const char *t, int why)   /* (the plan without the lines
 	for (int i = 0; ls[i]; i++) { char *l = g_strstrip(ls[i]); if (!*l || g_regex_match_simple("^(part|after|other|table) ", l, 0, 0)) continue; if (why && !n++) continue; if (o->len) g_string_append_c(o, '\n'); g_string_append(o, l); }
 	g_strfreev(ls); char *r = g_strdup(o->str); g_string_free(o, TRUE); return r;
 }
-static void grow_elev(int ok, void *d) { (void)d; if (ok != 1) return; rui_shell(SW, "storgo grow"); set_note("storgo grow"); }
-static void on_grow(GtkButton *b, gpointer d) { (void)b; (void)d; rui_elevate(SW, "Make Rudolf OS larger", grow_elev, NULL); }
+/* (straight to the page's window, as Chromium's button does: its one administrator prompt is the window's own, before anything is
+   changed, and rudolfd checks it. A prompt here as well asked for the password twice on Native and once on Chromium.) */
+static void on_grow(GtkButton *b, gpointer d) { (void)b; (void)d; rui_shell(SW, "storgo grow"); set_note("storgo grow"); }
 static void grow_sec(void)
 {
 	if (!GROW) return; const char *plan = set_jstr(GROW, "plan", ""); double mib = 0;

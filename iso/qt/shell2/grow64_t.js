@@ -86,7 +86,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('9. no part line (a USB stick\'s live start, or the drive not found): its sentence, and no button at all', r3 && r3.n == 0 && /Rudolf OS is not running from a drive's partition/.test(r3.t), r3);
   const oa = fs.readFileSync(path.join(__dirname, '../../../desktop/oneapp59.js'), 'utf8'), nat = fs.readFileSync(path.join(__dirname, '../../sys/rudolf-native.c'), 'utf8'), st = fs.readFileSync(path.join(__dirname, '../../sys/apps/settings_stor.c'), 'utf8');
   ok('10. Native: the same row and button, its window opened as "storgo grow" (allowed by the shell, the page of one action), so it looks and works as in Chromium',
-    /grow:\(\)=>typeof growOpen=='function'&&growOpen\(\)/.test(oa) && /"besiderm", "grow", NULL \}/.test(nat) && /"Make Rudolf OS larger…"/.test(st) && /rui_elevate\(SW, "Make Rudolf OS larger", grow_elev, NULL\)/.test(st) && /rui_shell\(SW, "storgo grow"\)/.test(st), []);
+    /grow:\(\)=>typeof growOpen=='function'&&growOpen\(\)/.test(oa) && /"besiderm", "grow", NULL \}/.test(nat) && /"Make Rudolf OS larger…"/.test(st) && !/rui_elevate\(SW, "Make Rudolf OS larger"/.test(st) && /static void on_grow\(GtkButton \*b, gpointer d\) \{ \(void\)b; \(void\)d; rui_shell\(SW, "storgo grow"\);/.test(st), []);
   ok('11. no page errors', errs.length == 0, errs);
   console.log(`${R.filter(Boolean).length}/${R.length} passed`); await b.close(); srv.close(); process.exit(R.every(Boolean) ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(2) });
