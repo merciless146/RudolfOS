@@ -402,10 +402,10 @@ static double disk_lay(void *d, double x, double y, double W)
 	p_place(k->b2, bx, by, nb ? c2 : c1, 0);
 	return h;
 }
-/* (1.6.3 Part 12, item 3) the page's own windows, in a page of one action, so they look and work as on the page */
-static void beside_elev(int ok, void *d) { if (ok != 1) return; char a[96]; snprintf(a, sizeof a, "%s", (const char *)d); rui_shell(SW, a); set_note("%s", a); }
-static void on_beside(GtkButton *b, gpointer d) { (void)b; Disk *k = d; static char a[96]; snprintf(a, sizeof a, "storgo beside %s", k->name); char *r = g_strdup_printf("Install Rudolf OS beside the other systems on %s", k->name); rui_elevate(SW, r, beside_elev, a); g_free(r); }
-static void on_besiderm(GtkButton *b, gpointer d) { (void)b; Disk *k = d; static char a[96]; snprintf(a, sizeof a, "storgo besiderm %s", k->name); char *r = g_strdup_printf("Remove Rudolf OS from %s", k->name); rui_elevate(SW, r, beside_elev, a); g_free(r); }
+/* (1.6.3 Part 12, item 3) the page's own windows, in a page of one action, so they look and work as on the page: the window
+   opens at once and its own question asks for the administrator once, as the page's buttons do (no prompt of their own first) */
+static void on_beside(GtkButton *b, gpointer d) { (void)b; Disk *k = d; char a[96]; snprintf(a, sizeof a, "storgo beside %s", k->name); rui_shell(SW, a); set_note("%s", a); }
+static void on_besiderm(GtkButton *b, gpointer d) { (void)b; Disk *k = d; char a[96]; snprintf(a, sizeof a, "storgo besiderm %s", k->name); rui_shell(SW, a); set_note("%s", a); }
 static gboolean disk_draw(GtkWidget *w, cairo_t *cr, gpointer d) { Disk *k = d; double W = gtk_widget_get_allocated_width(w) / s_z(), H = gtk_widget_get_allocated_height(w) / s_z(); s_col(cr, "fg", 1); s_text(cr, k->label, 0, k->ty, RUI.fs, 400, k->sw, 0);
 	cairo_save(cr); cairo_scale(cr, s_z(), s_z()); s_col(cr, "acr", 1); cairo_rectangle(cr, 0, H - 1, W, 1); cairo_fill(cr); cairo_restore(cr); return TRUE; }   /* (.acr: its line under the row) */
 /* (the row's line under it: .acr's border-bottom, drawn by the page's own block under the row) */
