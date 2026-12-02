@@ -3285,6 +3285,70 @@ files, **205 MB to download**; nothing in the images.
   sysext-offer`. Tested by `qt/host/gpudrv163_t.sh`. **The page** (Chromium, then Native the same) is Freebuff's, from the PR's
   description of the requests and states.
 
+### Part 20. Documents shown in the desktop: their styles kept to themselves, the internet asked first, and a second wall (the owner, 2026-12-01 23:14 CST; both editions)
+The owner asked whether opening untrusted Word files (Part 1's "Files: Word compatibility") is a vulnerability already handled,
+then: "Do both in 1.6.3". **What is handled:** no document can run code. Everything WordPro opens or pastes, and every other
+place a file's HTML is shown, goes through `safeHtml` (desktop/sanitize59.js, 1.5.9): the browser's own inert parser, the
+elements that run or load things dropped, every `on…` attribute removed, links limited to safe schemes, parsed again until
+nothing changes (`sanitize59_t.js`). **Found not handled (2026-12-01):**
+- a document's `<style>` elements are kept, and WordPro's editor is part of the desktop page, so a document's CSS applies to
+  the whole desktop: it can hide or restyle the desktop's own parts and lay misleading text over them (no code runs); inline
+  `position:fixed` does the same from a `style` attribute;
+- remote pictures (`src`, `srcset`, `poster`, `background`) and CSS `url(…)` over http(s) are kept: opening a document tells
+  its sender's server that it was opened, from where and when (a tracking picture, as in e-mail);
+- **no second wall:** the page's Content-Security-Policy allows `'unsafe-inline'` and `'unsafe-eval'` scripts
+  (base_v24.html; rudolfd's reply for the page), so a future gap in the sanitizer would run a document's code with the
+  desktop's full rights (its rudolfd token, every request the page may make).
+Measured: 18 inline `on…=` handlers in the page's templates, 7 `<script>` elements in base_v24.html, one `eval`/`Function` (inside
+a bundled library in base_v24.html), Luau as WebAssembly (`'wasm-unsafe-eval'`, not `eval`), 125 places that make HTML from data
+in `iso/systools/htmlsinks.json`.
+
+**Items:**
+1. **A document's styles kept to the document.** In `safeHtml`'s document mode (WordPro, the viewers, mail, Oracle's reader:
+   every caller that shows a file or a message): `<style>` elements are parsed with the browser's own CSS parser (a
+   constructable `CSSStyleSheet`, never applied while parsing) and rebuilt with every selector scoped to the document's own
+   box (`html`, `body`, `:root` and `*` mapped to it), `@import`, `@namespace` and remote `@font-face` dropped, `url()` kept
+   only for `data:` pictures (item 2 for remote ones); anything the parser rejects is dropped. Inline `style` attributes lose
+   `position: fixed|sticky` and absolute positioning outside the document. The document's box gets `contain: layout paint`
+   and `isolation: isolate`, so nothing in it can be drawn outside it. WordPro's own `<style data-wp>` is made from its
+   metadata, as today.
+2. **The internet asked first.** In document mode, remote `src`, `srcset`, `poster`, `background` and CSS `url(…)` are kept
+   aside, not loaded (the address kept in a `data-` attribute, never fetched); the document shows a bar "This document has
+   pictures from the internet. [Show them] [Not now]", per document, nothing remembered unless the person chooses "Always
+   for this sender/file" where that has a meaning (mail's sender). Links stay links (they open only when clicked, in Oracle,
+   as today). The desktop's own pictures and Oracle's web pages are not documents and are unchanged.
+3. **A second wall: the page's Content-Security-Policy made strict**, in steps:
+   a. **Report first:** a `Content-Security-Policy-Report-Only` header with the strict policy below, its reports sent to
+      rudolfd (a request that only counts and logs, `csp/report`, rate-limited, nothing from it reaching HTML), while every
+      page test runs (CI) and on the owner's machines: the list of what would break.
+   b. **Remove what needs `'unsafe-inline'`:** the 18 inline `on…=` handlers become `addEventListener`; the page's own
+      `<script>` elements move into files (or carry a hash the policy lists); style attributes set by the page's code stay
+      (styles are not scripts).
+   c. **Remove what needs `'unsafe-eval'`:** the one `eval`/`Function` (find which library and whether the desktop ever reaches
+      that path; replace or drop it); Luau keeps `'wasm-unsafe-eval'` only; anything else found by step a.
+   d. **Enforce** in Chromium (Standard), Lite (WebKit) and Native (WebKit): `script-src 'self' 'wasm-unsafe-eval' blob:`
+      (no `'unsafe-inline'`, no `'unsafe-eval'`), `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`,
+      `form-action 'self'`, and `img-src`/`media-src`/`font-src` limited to `'self' data: blob:` plus what the desktop's own
+      features need (named, each with its reason; documents' remote pictures go through item 2's choice).
+   e. **Trusted Types** in Chromium (`require-trusted-types-for 'script'`, with one policy whose HTML path is `safeHtml`):
+      every `innerHTML` that takes data must pass through it, so a new place that forgets to sanitize fails loudly instead of
+      opening a hole. WebKit (Lite, Native) has no Trusted Types: there, `htmlsinks.py` stays the check.
+   Lua, BlockLua, `.RAPP` apps and Ruffle keep running in their own sandboxed frames and workers, under their own policies.
+4. **The new Word readers (Part 1, steps 3–4) built on this:** they produce HTML only through document mode, so a crafted
+   `.DOCX` or old `.DOC` gets every protection above; their own limits (zip and paragraph counts, bounds-checked offsets) stay
+   theirs.
+5. **Tests:**
+   - `sanitize59_t.js`: a document's `<style>` cannot change the desktop (a rule on `body`, `.taskbar`, `*`, `:root`,
+     `@import`, `url(https:…)`, `position:fixed` over the screen: the desktop's own elements unchanged, computed);
+   - remote pictures not fetched until "Show them" (a local test server counting requests: 0, then 1);
+   - the strict policy: every page test (Chromium, Lite, Native) passes with it enforced and reports nothing; a document
+     carrying a script and an inline handler that pass a deliberately weakened sanitizer still cannot run (the policy is the
+     second wall, tested by turning the first one off in the test only);
+   - Trusted Types: an `innerHTML` with data and no policy is refused in Chromium.
+- **Who builds it:** Claude (the page's security: the sanitizer, the policy and rudolfd's report request).
+- **For the owner (hardware):** on Chromium, Lite and Native: open a Word file, a web page saved to C:, and a mail with pictures;
+  the desktop looks as before, pictures from the internet wait for "Show them", and nothing else changed.
+
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
 "Before a beta", item 5). Each is still on its part's branch or waiting on the owner. None of them makes the beta wrong.
