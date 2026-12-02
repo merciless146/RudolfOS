@@ -18,6 +18,7 @@ static void one(const char *spec)
 	if (!strcmp(r.path, "sys/developer")) api_sysdev(&r);
 	else if (!strncmp(r.path, "pkg/", 4)) api_pkg(&r, r.path + 4);
 	else if (!strncmp(r.path, "install/beside", 14)) api_beside(&r, r.path, !strcmp(r.method, "POST"));   /* (1.6.3 Part 12, item 3) */
+	else if (!strncmp(r.path, "install/grow", 12)) api_grow(&r, r.path, !strcmp(r.method, "POST"));   /* (1.6.4 Part 9, item 1) */
 	lseek(r.fd, 0, SEEK_SET); char b[1 << 16]; ssize_t n; size_t tot = 0; char *all = NULL;
 	while ((n = read(r.fd, b, sizeof b)) > 0) { all = realloc(all, tot + n + 1); memcpy(all + tot, b, n); tot += n; }
 	close(r.fd); if (all) all[tot] = 0;

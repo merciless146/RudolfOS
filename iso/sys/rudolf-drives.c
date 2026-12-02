@@ -46,6 +46,10 @@
  *                                     password and domain on standard input (three lines), never an argument; passed to the
  *                                     kernel one option at a time (fsconfig), so nothing in them can be read as an option
  *   drives share-umount UID ID | share-umount-all UID   one share, or every one of UID's, closed
+ *   drives grow-plan                  1.6.4 (docs/plan-1.6.4.md Part 9, item 1; grow.sh): Rudolf OS's own partition (RUDOLFDATA,
+ *                                     beside another system) and the free space right after it: what can be done
+ *   drives grow-apply GB|max          RUDOLFDATA grown by GB, or into all the free space right after it, while it runs (the
+ *                                     table's entry by its recorded GUID, the kernel told, the file system online)
  * (the home-* actions: ACCT is checked here, then rudolfd's own functions do the work, built as drives-home:
  * rudolf-drives-home.c)
  *
@@ -438,6 +442,14 @@ int main(int argc, char **argv)
 		rr_health("disk", rm ? "Remove Rudolf OS: its partitions on %s are being taken out" : "Install beside: %s is being written beside its other systems", d);
 		if (rm) { char *s[] = { "beside", "--remove", d, "--yes", NULL }; return run_script("install.sh", s, NULL); }
 		char *s[] = { "beside", d, n == 2 ? "--size" : NULL, n == 2 ? a[1] : NULL, NULL }; return run_script("install.sh", s, NULL);
+	}
+	/* 1.6.4 (docs/plan-1.6.4.md Part 9, item 1): Make Rudolf OS larger (grow.sh). No drive is named: it is the one Rudolf OS
+	   runs from (/etc/rudolf/persist), its RUDOLFDATA found by the GPT partition GUID recorded at install */
+	if (!strcmp(op, "grow-plan")) { if (n) return refuse("arguments for the plan", a[0]); char *s[] = { "plan", NULL }; return run_script("grow.sh", s, NULL); }
+	if (!strcmp(op, "grow-apply")) {
+		if (n != 1 || (strcmp(a[0], "max") && (!*a[0] || *a[0] == '0' || strlen(a[0]) > 5 || strspn(a[0], "0123456789") != strlen(a[0])))) return refuse("a size that is not a whole number of GB or max", n ? a[0] : "");
+		rr_health("disk", "Make Rudolf OS larger: its partition is being grown (%s)", !strcmp(a[0], "max") ? "into all the free space after it" : a[0]);
+		char *s[] = { "apply", a[0], NULL }; return run_script("grow.sh", s, NULL);
 	}
 	if (!strcmp(op, "install") || !strcmp(op, "bootfiles-write") || !strcmp(op, "mkstick")) {
 		int stick = !strcmp(op, "mkstick");

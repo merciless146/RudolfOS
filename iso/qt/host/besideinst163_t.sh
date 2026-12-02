@@ -92,6 +92,8 @@ if [ -n "$FULL" ]; then
 	ok "9. RUDOLFMEDIA: the boot image whole (ISO 9660, its first bytes the image's)" "$([ "$(head -c $IB ${L}p6 | sha256sum)" = "$(sha256sum < $W/rel/boot.iso)" ] && blkid ${L}p6 | grep -q 'TYPE="iso9660"' && echo 1)" "$(blkid ${L}p6)"
 	mount -t ext4 -o ro ${L}p7 $W/m/d
 	ok "10. RUDOLFDATA: ext4 labelled RUDOLFDATA, encryption ready; the release's system in slot a, complete and the same as the release's; its update address" "$(blkid ${L}p7 | grep -q 'LABEL="RUDOLFDATA"' && dumpe2fs -h ${L}p7 2>/dev/null | grep -q 'features:.*encrypt' && [ -e $W/m/d/os/system/a/complete ] && cmp -s $W/m/d/os/system/a/base.sfs $W/rel/os/system/a/base.sfs && grep -qx good=a $W/m/d/os/system/state && grep -q example.invalid $W/m/d/os/update.conf && [ -d $W/m/d/home/rudolf ] && echo 1)" "$(ls -R $W/m/d | head -20)"
+	G7=$(python3 -I -c "import sys,uuid; f=open(sys.argv[1],'rb'); f.seek(1024+6*128+16); print(str(uuid.UUID(bytes_le=f.read(16))).upper())" $L)
+	ok "10b. (1.6.4 Part 9) RUDOLFDATA's own GPT partition GUID recorded at install (etc/rudolfdata.guid), so that only it is ever grown" "$([ "$(cat $W/m/d/etc/rudolfdata.guid 2>/dev/null)" = "$G7" ] && echo 1)" "$(cat $W/m/d/etc/rudolfdata.guid 2>/dev/null) / $G7"
 	umount $W/m/d
 	awk '/^lbl\(\) \{/{f=1} f&&/^med_blk\(\) \{/{exit} f{print}' "$ISO/initramfs/init" > $W/h.sh
 	o=$(sh -c ". $W/h.sh; part_lbl $L RUDOLFDATA 3; part_lbl $L RUDOLFBOOT; iso_on $L")
