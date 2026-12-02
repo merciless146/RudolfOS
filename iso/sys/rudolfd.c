@@ -3942,16 +3942,21 @@ static const unsigned char *opt_path(const unsigned char *d, size_t l, size_t *p
  *  - every change is said in System health (efivar_set, efivar_del), and in REP when asked (--boot-entry, Settings).
  * MODE 0 at each start, 1 when asked to put it right (Settings, after new start-up files), 2 to check only.
  * Returns 0 when the entry is right (or was put right), 1 when this is not an installed drive, 2 on a problem. */
+/* 1.6.3 (Part 12, item 3): install.sh beside makes the entry for the drive it has just installed, from the USB stick
+   (rudolfd --boot-entry beside RUDOLFDATA's partition): this RUDOLFDATA instead of the running system's, and only a drive
+   with Rudolf OS beside another system (its own RUDOLFBOOT) */
+static const char *be_part;
 static int boot_entry_run(int mode, str *rep)
 {
 #define REP(...) do { if (rep) sadd(rep, __VA_ARGS__); } while (0)
 	if (access(EFIV, F_OK)) { REP("This computer started without UEFI (or its firmware's variables cannot be read): there is no firmware entry to check.\n"); return 1; }
-	if (access(RUN "/persistent", F_OK)) { REP("Rudolf OS is not installed on a drive here (no RUDOLFDATA in use).\n"); return 1; }
-	char *p = slurp("/etc/rudolf/persist", NULL); if (!p) { REP("The drive with your files is not known.\n"); return 1; } trim(p);
+	if (!be_part && access(RUN "/persistent", F_OK)) { REP("Rudolf OS is not installed on a drive here (no RUDOLFDATA in use).\n"); return 1; }
+	char *p = be_part ? strdup(be_part) : slurp("/etc/rudolf/persist", NULL); if (!p) { REP("The drive with your files is not known.\n"); return 1; } trim(p);
 	char disk[64] = ""; size_t pl = strlen(p);
 	/* (beside another system first: its RUDOLFDATA may have any number, 3 included) */
 	int beside = 0; unsigned char bhd[42];
 	{ char d2[64]; if (part_disk(p, d2, sizeof d2) && beside_hd(d2, bhd)) { snprintf(disk, sizeof disk, "%s", d2); beside = 1; } }
+	if (be_part && !beside) { free(p); REP("%s is not RUDOLFDATA beside another system (no RUDOLFBOOT on its drive).\n", be_part); return 2; }
 	if (beside) ;
 	else if (!strncmp(p, "/dev/nvme", 9) || !strncmp(p, "/dev/mmcblk", 11)) { if (pl > 2 && !strcmp(p + pl - 2, "p3")) snprintf(disk, sizeof disk, "%.*s", (int)(pl - 2), p); }
 	else if (pl > 1 && p[pl - 1] == '3') snprintf(disk, sizeof disk, "%.*s", (int)(pl - 1), p);
@@ -6287,6 +6292,8 @@ int main(int argc, char **argv)
 	   done on standard output; exit 0 right, 1 not an installed drive here, 2 a problem (bootfiles.sh, Settings' check) */
 	if (argc == 3 && !strcmp(argv[1], "--boot-entry") && (!strcmp(argv[2], "check") || !strcmp(argv[2], "fix") || !strcmp(argv[2], "start"))) {   /* (start: as at each start, for tests) */
 		str rep = {0}; int rc = boot_entry_run(!strcmp(argv[2], "fix") ? 1 : !strcmp(argv[2], "start") ? 0 : 2, &rep); if (rep.b) fputs(rep.b, stdout); free(rep.b); return rc; }
+	if (argc == 4 && !strcmp(argv[1], "--boot-entry") && !strcmp(argv[2], "beside") && !strncmp(argv[3], "/dev/", 5) && !strchr(argv[3] + 5, '/')) {
+		be_part = argv[3]; str rep = {0}; int rc = boot_entry_run(1, &rep); if (rep.b) fputs(rep.b, stdout); free(rep.b); return rc; }
 	if (argc == 4 && !strcmp(argv[1], "--health")) { if (!health_kind_ok(argv[2])) return 2; health_add(argv[2], "%s", argv[3]); return 0; }
 	signal(SIGPIPE, SIG_IGN);
 	mkdir(RUN, 0755);

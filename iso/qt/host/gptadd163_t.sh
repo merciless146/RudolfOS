@@ -28,6 +28,13 @@ ok "3. libblkid (partx) reads the new table: the four of Windows' as they were, 
   "$(e "$p" | grep -q '^1 2048 206847 c12a7328-f81f-11d2-ba4b-00a0c93ec93b EFI_system_partition;2 206848 239615 e3c9e316-0b5c-4db8-817d-f92df00215ae Microsoft_reserved_partition;3 239616 854015 ebd0a0a2-b9e5-4433-87c0-68b6b72699c7 Basic_data_partition;4 1843200 2047999 de94bba4-06d1-4d40-a16a-bfd50179d6ac Recovery;5 854016 1378303 c12a7328-f81f-11d2-ba4b-00a0c93ec93b RUDOLFBOOT;6 1378304 1843199 0fc63daf-8483-4772-8e79-3d69d8477de4 RUDOLFDATA;$' && echo 1)" "$p"
 l=$("$W/g" list "$W/win.img" 1)
 ok "4. ...and so does rudolf-gpt, which checks both copies whole; the table line it prints is the one the writer printed" "$(e "$l" | grep -q '^part 5 854016 1378303 esp RUDOLFBOOT$' && e "$l" | grep -q '^part 6 1378304 1843199 linux RUDOLFDATA$' && ! e "$l" | grep -q '^bad' && [ "table $(tab "$W/win.img" | tr : ' ')" = "$(e "$o" | grep '^table ')" ] && echo 1)" "$l"
+cp "$W/win0.img" "$W/win3.img"; o3=$(A "$W/win3.img" --expect "$X" --add 854016:1378303:esp:RUDOLFBOOT --add 1378304:1640447:linux:RUDOLFMEDIA --add 1640448:1843199:linux:RUDOLFDATA)
+ok "4b. the three of 2026-12-01 (RUDOLFBOOT, RUDOLFMEDIA, RUDOLFDATA) as entries 5, 6 and 7, and again only the headers and one sector of entries in each copy" "$(e "$o3" | grep -q '^rc=0$' && e "$o3" | grep -q '^added 7 1640448 1843199 linux ' && [ "$(ch "$W/win0.img" "$W/win3.img")" = "1 3 2097120 2097151" ] && "$W/g" list "$W/win3.img" 1 | grep -q '^part 6 1378304 1640447 linux RUDOLFMEDIA$' && echo 1)" "$o3 $(ch "$W/win0.img" "$W/win3.img")"
+X3=$("$W/g" list "$W/win3.img" 1 | awk '$1=="table"{print $2 ":" $3}'); cp "$W/win3.img" "$W/win3b.img"
+o4=$(A "$W/win3b.img" --expect "$X3" --remove 3; A "$W/win3b.img" --expect "$X3" --remove 1)
+ok "4c. --remove: Windows' own partition (3) and its EFI system partition (1) are never taken out, the drive unchanged" "$([ "$(e "$o4" | grep -c '^rc=4$')" = 2 ] && e "$o4" | grep -q 'partition 3 is not one of Rudolf OS.s own' && cmp -s "$W/win3.img" "$W/win3b.img" && echo 1)" "$o4"
+o4=$(A "$W/win3b.img" --expect "$X3" --remove 5 --remove 6 --remove 7)
+ok "4d. --remove 5 6 7 (Rudolf OS's three): taken out, and the drive is byte for byte as before they were added" "$(e "$o4" | grep -q '^rc=0$' && e "$o4" | grep -q '^removed 7 RUDOLFDATA$' && cmp -s "$W/win0.img" "$W/win3b.img" && echo 1)" "$o4"
 G=$(e "$o" | awk '/^added/{print $6}' | tr '\n' ' ')
 ok "5. each new partition has a GUID of its own (version 4), unlike every other" "$(set -- $G; [ "$1" != "$2" ] && e "$1 $2" | grep -qE '^[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12} [0-9A-F]{8}-[0-9A-F]{4}-4' && [ "$(partx -s -g -o UUID "$W/win.img" | sort -u | wc -l)" = 6 ] && echo 1)" "$G"
 if command -v sgdisk >/dev/null; then v=$(sgdisk -v "$W/win.img" 2>&1); ok "6. sgdisk verifies the new table: no problems" "$(e "$v" | grep -q 'No problems found' && echo 1)" "$v"
@@ -48,8 +55,8 @@ o=$(A "$W/r.img" --expect "$R" --add 854016:1378303:esp:RUDOLFBOOT --add 1376256
 ok "11. the two over each other: refused, neither written" "$(e "$o" | grep -q '^rc=4$' && e "$o" | grep -q 'over each other' && same && echo 1)" "$o"
 o=$(A "$W/r.img" --expect "$R" --add 854016:1378303:ntfs:X; A "$W/r.img" --expect "$R" --add 854016:1378303:esp:; A "$W/r.img" --expect "$R" --add "854016:1378303:esp:$(printf 'A\033B')"; A "$W/r.img" --expect "$R" --add 854016:1378303:esp:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijk)
 ok "12. a kind other than esp or linux, an empty name, a name with an escape, a name of 37: each refused (usage)" "$([ "$(e "$o" | grep -c '^rc=2$')" = 4 ] && same && echo 1)" "$o"
-o=$(A "$W/r.img" --expect "$R" --add 854016:1378303:esp:A --add 1378304:1574911:linux:B --add 1574912:1843199:linux:C)
-ok "13. a third partition: refused" "$(e "$o" | grep -q '^rc=2$' && e "$o" | grep -q 'at most two' && same && echo 1)" "$o"
+o=$(A "$W/r.img" --expect "$R" --add 854016:1378303:esp:A --add 1378304:1574911:linux:B --add 1574912:1705983:linux:C --add 1705984:1843199:linux:D)
+ok "13. a fourth partition: refused (three at most: RUDOLFBOOT, RUDOLFMEDIA, RUDOLFDATA)" "$(e "$o" | grep -q '^rc=2$' && e "$o" | grep -q 'at most three' && same && echo 1)" "$o"
 for b in bad-header bad-entries bad-backup no-backup backup-moved overlap hybrid; do mk "$W/$b.img" 256 --$b esp:1:20 windows:21:100; done; mk "$W/mbr.img" 64 --mbr
 o=; for b in bad-header bad-entries bad-backup no-backup backup-moved overlap hybrid mbr; do c0=$(cksum < "$W/$b.img"); o="$o$(A "$W/$b.img" --expect 00000000:00000000 --add 245760:262143:linux:X | tr '\n' ' ')"; [ "$(cksum < "$W/$b.img")" = "$c0" ] || o="$o CHANGED:$b"; o="$o
 "; done

@@ -3,12 +3,13 @@ name: Drive reader and install-beside plan check
 # FAT, on made-up drives and on tables and file systems made by sgdisk, mkfs.vfat and mtools (iso/qt/host/gpt163_t.sh); built
 # with the release's hardening flags and checked for them; and the plan of an install beside other systems, a dry run that
 # writes nothing (install.sh beside --dry-run, beside.sh: iso/qt/host/beside163_t.sh); the start-up and the system finding Rudolf
-# OS's partitions on such a drive by what they are (iso/qt/host/besidelayout163_t.sh); and rudolf-gptadd, the writer of option B's
+# OS's partitions on such a drive by what they are (iso/qt/host/besidelayout163_t.sh); the install itself (install.sh beside:
+# iso/qt/host/besideinst163_t.sh); and rudolf-gptadd, the writer of option B's
 # two new entries, which changes nothing else (iso/qt/host/gptadd163_t.sh). Nothing is published.
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/sys/rudolf-gpt.c', 'iso/sys/rudolf-gptadd.c', 'iso/qt/host/gptadd163_t.sh', 'iso/qt/host/gpt163_t.sh', 'iso/qt/host/fixtures/mkgpt.py', 'iso/qt/host/beside163_t.sh', 'iso/sys/root/usr/lib/rudolf/beside.sh', 'iso/sys/root/usr/lib/rudolf/install.sh', 'iso/mkimage.py', 'iso/qt/host/besidelayout163_t.sh', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/bootfiles.sh', 'iso/sys/root/usr/lib/rudolf/espcheck', 'iso/sys/rudolfd.c', '.github/workflows/gpt-check.yml']
+    paths: ['iso/sys/rudolf-gpt.c', 'iso/sys/rudolf-gptadd.c', 'iso/qt/host/gptadd163_t.sh', 'iso/qt/host/gpt163_t.sh', 'iso/qt/host/fixtures/mkgpt.py', 'iso/qt/host/beside163_t.sh', 'iso/sys/root/usr/lib/rudolf/beside.sh', 'iso/sys/root/usr/lib/rudolf/install.sh', 'iso/mkimage.py', 'iso/qt/host/besidelayout163_t.sh', 'iso/qt/host/besideinst163_t.sh', 'iso/sys/root/usr/lib/rudolf/besideinst.sh', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/bootfiles.sh', 'iso/sys/root/usr/lib/rudolf/espcheck', 'iso/sys/rudolfd.c', '.github/workflows/gpt-check.yml']
 permissions: {contents: read}
 jobs:
   reader:
@@ -26,5 +27,7 @@ jobs:
         run: sudo sh iso/qt/host/gptadd163_t.sh
       - name: The start-up, Replace the boot files, espcheck and rudolfd find Rudolf OS's partitions beside another system (root, loop drives)
         run: sudo apt-get install -y -qq zlib1g-dev >/dev/null && sudo sh iso/qt/host/besidelayout163_t.sh
+      - name: install.sh beside itself (root, a loop drive laid out as Windows lays one out; the release stood in for)
+        run: sudo sh iso/qt/host/besideinst163_t.sh
       - name: Built hardened
         run: cd iso && . systools/hardflags.sh && for p in rudolf-gpt rudolf-gptadd; do gcc -O2 $HARD -o /tmp/$p sys/$p.c && python3 systools/hardcheck.py /tmp/$p || exit 1; done
