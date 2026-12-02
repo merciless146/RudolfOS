@@ -2,7 +2,8 @@
 // file. Each app window is a page of its own (oneapp59.js) and each saves a whole record 300 ms after a change: C: to "fs:system"
 // and the account's home to "home:<id>". Two pages saving close together overwrote one another's new file, and a page reloaded
 // while its change was still waiting for its save lost the change. Every case checks the file in storage, in both windows, and in
-// a window opened afterwards. In Chromium, with a stand-in rudolfd.   node fsrace164_t.js [CHROME]   (build iso/www first)
+// a window opened afterwards; 11b is a page closed with its home save still waiting, which the other windows save for it.
+// In Chromium, with a stand-in rudolfd.   node fsrace164_t.js [CHROME]   (build iso/www first)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const WWW = path.join(__dirname, '../../../iso/www');
 const PORT = +process.env.FSRACE164_PORT || 8674;
@@ -125,6 +126,13 @@ const URL0 = 'http://127.0.0.1:' + PORT + '/';
   await C1.evaluate(`vfsWrite(['C:','CLOSED.TXT'],'c')`); await C1.close(); await wait(2500);
   ok('11. a page closed right after a write: its write is kept', await storedC('CLOSED.TXT') && await fresh(['C:', 'CLOSED.TXT']),
     {stored: await storedC('CLOSED.TXT'), a: await view(A, ['C:', 'CLOSED.TXT']), b: await view(B, ['C:', 'CLOSED.TXT'])});
+  // 11b. a page closed with a home change still pending: the home is encrypted, and encrypting cannot finish once the page is
+  // torn down, so the other windows (which hold the key) take it, merge it and save it
+  const C2 = await open('#app=notepad');
+  await C2.evaluate(`vfsWrite(${JSON.stringify(['C:', 'USERS', 'ANN', 'DOCUMENTS', 'CLOSED_H.TXT'])},'h')`);
+  await C2.close(); await wait(3500);
+  const h1 = await storedH('DOCUMENTS', 'CLOSED_H.TXT'), h2 = await view(A, H('CLOSED_H.TXT')), h3 = await view(B, H('CLOSED_H.TXT')), h4 = await fresh(H('CLOSED_H.TXT'));
+  ok('11b. a page closed with a home change still pending: the change is kept', h1 && h2 && h3 && h4, {stored: h1, a: h2, b: h3, fresh: h4});
   // 12. one page (no #app=, the Standard desktop): saving still works
   const P1 = await ctx.newPage(); watch(P1); await P1.goto(URL0); await wait(1500);
   await P1.fill('#lu', 'Ann'); await P1.click('#lp'); await P1.keyboard.type('pw-one'); await P1.keyboard.press('Enter');

@@ -10,7 +10,8 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   account's data kept to its own.
 - Fixed: **two app windows saving at once could lose a file** (Chromium, Lite and Native): C:\ and the account's folder are
   merged with what is stored, under a lock for each, so each window's new file is kept (and a folder made in one window with a
-  file added in another), and a window's own change still waiting for its save is no longer wiped by another window's news.
+  file added in another), a window's own change still waiting for its save is no longer wiped by another window's news, and a
+  window closed with its home folder's change still waiting hands it to the windows still open, which save it.
 - Fixed: **a minimized Terminal showed nothing while a Linux command ran** (npm installing, on the Dell). Its taskbar button
   now shows the loading fill while a command runs in any of its Linux tabs, and stops when the shell is back at its prompt.
   A command sent to the background (&) does not count.
