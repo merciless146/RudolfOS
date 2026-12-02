@@ -46,7 +46,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/k" && python3 iso/pkgtools/rpk-tool.py keygen "$RUNNER_TEMP/k" >/dev/null
           openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 2 -subj "/CN=Throw-away module key (release-ext-check)/" \
             -keyout "$RUNNER_TEMP/k/mod.key" -out "$RUNNER_TEMP/k/mod.crt" 2>/dev/null
-      - name: ci_exts.sh, as the release runs it (no REPO: nothing published is read, everything built)
+      - name: "ci_exts.sh, as the release runs it (no REPO: nothing published is read, everything built)"
         env: {KEYFILE: '${{ runner.temp }}/k/rpk-signing.key', MODSIGN_KEY: '${{ runner.temp }}/k/mod.key', MODSIGN_CERT: '${{ runner.temp }}/k/mod.crt', SERIAL: '1'}
         run: |
           set -o pipefail; t=$(date +%s); bash iso/systools/ci_exts.sh rel ext 2>&1 | tee build.log; echo "built in $(( $(date +%s) - t )) s"
