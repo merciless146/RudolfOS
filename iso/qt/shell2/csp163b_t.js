@@ -42,7 +42,9 @@ const rp = () => reps.splice(0).map(r => [r['effective-directive'], r['blocked-u
   const fr = () => p.frames().find(f => f.parentFrame() && /about:srcdoc/.test(f.url()));
   await p.evaluate(() => { const W = [...document.querySelectorAll('.win.oracle')].pop(); const a = W.querySelector('input.ad,input[type=text]'); a.value = 'about:files?p=C:'; a.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})) }); await p.waitForTimeout(1200);
   const before = await p.evaluate(() => [...document.querySelectorAll('.win.oracle')].pop().querySelector('input.ad,input[type=text]').value);
-  const f = fr(); let clicked = false; if (f) { clicked = await f.evaluate(() => { const a = document.querySelector('a[data-u]'); if (!a) return false; a.click(); return true }) }
+  // (the frame shown in the last Oracle window: p.frames() also lists other tabs' and windows' frames)
+  const fe = await p.evaluateHandle(() => { const W = [...document.querySelectorAll('.win.oracle')].pop(); return [...W.querySelectorAll('iframe')].find(f => f.offsetParent !== null && f.getClientRects().length) || null });
+  const f = (fe.asElement() && await fe.asElement().contentFrame()) || fr(); let clicked = false; if (f) { clicked = await f.evaluate(() => { const a = document.querySelector('a[data-u^="about:files"]') || document.querySelector('a[data-u]'); if (!a) return false; a.click(); return true }) }
   await p.waitForTimeout(1200);
   const after = await p.evaluate(() => [...document.querySelectorAll('.win.oracle')].pop().querySelector('input.ad,input[type=text]').value);
   ok('5. a link of Oracle\'s own page (data-u) goes where it says', clicked && after != before, {clicked, before, after});
