@@ -14,6 +14,19 @@
 #   gpudriver set open|nvidia     the choice, for the next start;   gpudriver ack   the switch-back's note was shown
 #   gpudriver licence       NVIDIA's licence, from the installed extension (shown in Settings: its section 1.d asks that each
 #                           recipient be given it)
+# 1.6.3 (docs/plan-1.6.3.md Part 19, item 3): Settings › Display › Drivers, one driver manager:
+#   gpudriver install       (a job, rudolfd's gpu/driver/install, an administrator's password checked there) NVIDIA's driver
+#                           downloaded and installed (rpk install --system nvidia-driver: the release key, this base and
+#                           kernel) and chosen for the next start, one step a line ("step N/3 ..."); offline or not
+#                           published: the open driver stays, and it says so (exit 3)
+#   gpudriver use-open      "Use the open driver again": the open driver from the next start; the extension is removed
+#                           only once a start without it succeeded (good, below), and the space freed is said
+#   gpudriver offered       the first start's offer was shown (it is made once: status's "offerOnce")
+#   gpudriver good          also: after "Use the open driver again", a start on the open driver that reached the desktop
+#                           removes the extension (rpk remove --system), and says how much space it freed
+# status adds "offer" (rpk sysext-offer nvidia-driver: listed, version, download size, licence, installed), "offerOnce" (Part
+# 13's hardware profile, /persist/etc/rudolf-hw-profile, found an eligible card at the first start, and it was not shown
+# yet), "removing" and "removed" ({"at","freed"}). GPU_RPK, GPU_HWP: the host test's stand-ins.
 # Switched back to the open driver by itself, with a note the desktop shows once (a notification) and a health-log line,
 # when: the card is not eligible, the extension is missing or left out, a module does not load (one not signed by a key
 # the kernel trusts is refused: Secure Boot's module signing is never relaxed), Xorg does not start with it, or the
@@ -32,6 +45,7 @@ CMDL=${GPU_CMDLINE:-/etc/rudolf/cmdline}; [ -s "$CMDL" ] || CMDL=/proc/cmdline
 KV=$(uname -r); MR=${GPU_MODROOT:-/lib/modules/$KV}; MODDIR=${GPU_MODDIR:-$MR/extra/nvidia}
 CHOICE=$P/gpu-driver; NOTE=$P/gpu-driver.fallback; TRY=$P/gpu-driver.trying
 XCONF=$RUN/xorg-nvidia.conf; INUSE=$RUN/gpu-driver
+RPK=${GPU_RPK:-/usr/bin/rpk}; HWP=${GPU_HWP:-/persist/etc/rudolf-hw-profile}; REMOVE=$P/gpu-driver.remove; REMOVED=$P/gpu-driver.removed; OFFERED=$P/gpu-driver.offered
 NVMODS="nvidia nvidia-modeset nvidia-drm nvidia-uvm"
 rd1() { [ -r "$1" ] && head -c 200 "$1" | head -1; }
 js() { printf '"%s"' "$(printf '%s' "$1" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
@@ -137,19 +151,54 @@ status() {
 		"$( [ -n "$2" ] && js "10de:$2" || echo null)" "$(js "$nm")" "$el" "$(js "$ne")" "$inst" "$(js "$ev")" "$(js "$es")" \
 		"$(js "$(choice)")" "$(js "$( [ -e "$INUSE" ] && echo nvidia || echo open)")" "$(js "$(rd1 /sys/module/nvidia/version)")"
 	if [ -s "$NOTE" ]; then IFS="$(printf '\t')" read -r at why < "$NOTE"; printf ',"fellBack":{"at":%s,"why":%s}' "$(js "$at")" "$(js "$why")"; fi
+	# (1.6.3 Part 19) the driver manager: the offer, the first start's once-only offer, the removal waiting or done
+	of=$("$RPK" sysext-offer nvidia-driver 2>/dev/null | head -c 4000); case "$of" in '{'*'}') ;; *) of=null;; esac
+	printf ',"offer":%s,"offerOnce":%s,"removing":%s' "$of" "$(offer_once)" "$( [ -e "$REMOVE" ] && echo true || echo false)"
+	if [ -s "$REMOVED" ]; then IFS="$(printf '\t')" read -r at fr < "$REMOVED"; printf ',"removed":{"at":%s,"freed":%d}' "$(js "$at")" "${fr:-0}"; fi
 	printf '}\n'
 }
+# the first start's offer: the hardware profile (Part 13, written once at a computer's first start) names an NVIDIA card
+# NVIDIA's driver is offered for, the open driver is chosen, the extension is not installed, and it was not shown yet
+offer_once() { [ -e "$OFFERED" ] && { echo false; return; }; pci=$(sed -n 's/^pci=//p' "$HWP" 2>/dev/null | head -1 | tr A-F a-f)
+	case "$pci" in 10de:[0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; *) echo false; return;; esac
+	[ -n "$(gpu_name "${pci#10de:}")" ] && [ -z "$(not_eligible)" ] && [ "$(choice)" = open ] && [ ! -e "${GPU_PKGDB:-/persist/pkg/db}/nvidia-driver.info" ] && echo true || echo false; }
+# the job: download, install, choose (one line a step, read by Settings from the job's log)
+install() {
+	ne=$(not_eligible); [ -n "$ne" ] && { echo "error: $ne"; exit 1; }
+	echo "step 1/3 checking for NVIDIA's driver for this system"
+	"$RPK" refresh >/dev/null 2>&1
+	of=$("$RPK" sysext-offer nvidia-driver 2>/dev/null)
+	case "$of" in *'"available":true'*) ;; *)
+		case "$of" in *'"listed":false'*|'') echo "offline: the list of drivers could not be read (no network?): the open driver stays";;
+			*) echo "offline: NVIDIA's driver is not published for this system yet: the open driver stays";; esac; exit 3;; esac
+	echo "step 2/3 downloading and checking NVIDIA's driver ($(printf '%s' "$of" | sed -n 's/.*"size":\([0-9]*\).*/\1/p') bytes)"
+	o=$("$RPK" install --system nvidia-driver 2>&1); r=$?
+	printf '%s\n' "$o" | sed 's/^/  /'
+	if [ $r != 0 ]; then case "$o" in *'download failed'*|*'could not download'*) echo "offline: the download did not finish: the open driver stays"; exit 3;; esac
+		echo "error: NVIDIA's driver could not be installed: $(printf '%s\n' "$o" | grep -m1 'refused\|failed' | sed 's/^ *//')"; exit 1; fi
+	echo "step 3/3 choosing it for the next start"
+	mkdir -p "$P" && echo nvidia > "$CHOICE" && rm -f "$TRY" "$REMOVE" && : > "$OFFERED" && sync
+	echo "done: NVIDIA's driver is used from the next start"; }
+# after "Use the open driver again": once a start on the open driver reached the desktop, the extension is removed
+remove_now() { [ -e "$REMOVE" ] && [ ! -e "$INUSE" ] && [ "$(choice)" = open ] || return 0
+	sz=$(stat -c %s "${GPU_PKGSTORE:-/persist/pkg/store}/nvidia-driver.rpk" 2>/dev/null || echo 0)
+	if "$RPK" remove --system nvidia-driver >/dev/null 2>&1; then rm -f "$REMOVE"; printf '%s\t%s\n' "$(date -u +%FT%TZ)" "$sz" > "$REMOVED"; sync
+		health "NVIDIA's driver removed after a start on the open driver: $((sz / 1048576)) MB freed"
+	else health "NVIDIA's driver could not be removed yet (it is tried again at the next start)"; fi; return 0; }
 
 case "$1" in
 boot) boot ;;
 status) status ;;
 set) case "$2" in open|nvidia) ;; *) echo '{"ok":false,"error":"open or nvidia"}'; exit 2;; esac
 	if [ "$2" = nvidia ]; then ne=$(not_eligible); [ -n "$ne" ] && { printf '{"ok":false,"error":%s}\n' "$(js "$ne")"; exit 1; }; fi
-	mkdir -p "$P" && echo "$2" > "$CHOICE" && rm -f "$TRY" && sync; status ;;
+	mkdir -p "$P" && echo "$2" > "$CHOICE" && rm -f "$TRY" && { [ "$2" = open ] || rm -f "$REMOVE"; } && sync; status ;;
 ack) rm -f "$NOTE"; status ;;
 licence) f=$EXT/nvidia-driver/licenses/NVIDIA-LICENSE; [ -r "$f" ] && head -c 200000 "$f" || exit 1 ;;   # (NVIDIA's licence, given to each recipient: its 1.d)
 xorg) if [ -e "$INUSE" ] && [ -s "$XCONF" ]; then echo "$XCONF"; else echo /usr/lib/rudolf/xorg.conf; fi ;;
 failed) [ -e "$INUSE" ] || exit 0; fall_back "${2:-Xorg did not start with it}"; rm -f "$RUN/gpu" ;;
-good) [ -e "$INUSE" ] && rm -f "$TRY"; exit 0 ;;
-*) echo "usage: gpudriver boot | status | set open|nvidia | ack | licence | xorg | failed WHY | good"; exit 2 ;;
+good) [ -e "$INUSE" ] && rm -f "$TRY"; remove_now; exit 0 ;;
+install) install ;;
+use-open) mkdir -p "$P" && echo open > "$CHOICE" && rm -f "$TRY" && { "$RPK" sysext-offer nvidia-driver 2>/dev/null | grep -q '"installed":"' && : > "$REMOVE" || :; } && sync; status ;;
+offered) mkdir -p "$P" && : > "$OFFERED"; status ;;
+*) echo "usage: gpudriver boot | status | set open|nvidia | ack | licence | xorg | failed WHY | good | install | use-open | offered"; exit 2 ;;
 esac

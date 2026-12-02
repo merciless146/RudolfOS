@@ -8,6 +8,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- **Settings › Display › Drivers** (Part 19, item 3; was Graphics driver): one place to get NVIDIA's driver. The system
+  asks for an administrator, then downloads, installs and chooses it as one task with its progress; **Use the open driver
+  again** removes it once a start without it has worked, and says how much space that freed. Offline, the open driver
+  stays and it says so. A computer whose first start finds an eligible NVIDIA card is offered it once.
 - Fixed: **a minimized Terminal showed nothing while a Linux command ran** (npm installing, on the Dell). Its taskbar button
   now shows the loading fill while a command runs in any of its Linux tabs, and stops when the shell is back at its prompt.
   A command sent to the background (&) does not count.
