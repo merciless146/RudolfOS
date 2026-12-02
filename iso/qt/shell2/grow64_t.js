@@ -3,7 +3,8 @@
 // the window's plan without grow.sh's lines for the page, the size from 1 to all the free space right after the partition (all of
 // it first), the note about space freed in Windows later, the question, the request with its size and an administrator's name and
 // password, the job's messages and its end (including a grow that the next start finishes, exit 8 or 9), a refusal, and the two
-// cases where there is no button at all. Native's row and its window of one action are checked too.
+// cases where there is no button at all. Native's row, its window of one action, and its row read again when that window's grow
+// ends (the size the new partition is) are checked too.
 //   node grow64_t.js [CHROME]   (build iso/www/index.html first)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const WWW = path.join(__dirname, '../../../iso/www'); const PORT = +process.env.GROW64_PORT || 8673;
@@ -87,6 +88,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const oa = fs.readFileSync(path.join(__dirname, '../../../desktop/oneapp59.js'), 'utf8'), nat = fs.readFileSync(path.join(__dirname, '../../sys/rudolf-native.c'), 'utf8'), st = fs.readFileSync(path.join(__dirname, '../../sys/apps/settings_stor.c'), 'utf8');
   ok('10. Native: the same row and button, its window opened as "storgo grow" (allowed by the shell, the page of one action), so it looks and works as in Chromium',
     /grow:\(\)=>typeof growOpen=='function'&&growOpen\(\)/.test(oa) && /"besiderm", "grow", NULL \}/.test(nat) && /"Make Rudolf OS larger…"/.test(st) && !/rui_elevate\(SW, "Make Rudolf OS larger"/.test(st) && /static void on_grow\(GtkButton \*b, gpointer d\) \{ \(void\)b; \(void\)d; rui_shell\(SW, "storgo grow"\);/.test(st), []);
-  ok('11. no page errors', errs.length == 0, errs);
+  ok('11. Native: when that window\'s grow ends the row is read again (its job followed, a grow still recorded from an earlier one not taken for it, only while Storage shows), so the new size is shown as in Chromium',
+    /static gboolean grow_tick\(gpointer d\)/.test(st) && /g_timeout_add\(1000, grow_tick/.test(st) && /!strcmp\(set_jstr\(j, "name", ""\), "grow"\), run = jb\(j, "running"\)/.test(st)
+    && /if \(mine && run\) GROWSEEN = 1/.test(st) && /if \(GROWSEEN && !run\)[^}]*!strcmp\(set_page\(\), "stor"\)\) set_show_keep\("stor"\)/.test(st)
+    && /if \(!GROWSEEN && \+\+GROWN > 600\)/.test(st), []);
+  ok('12. no page errors', errs.length == 0, errs);
   console.log(`${R.filter(Boolean).length}/${R.length} passed`); await b.close(); srv.close(); process.exit(R.every(Boolean) ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(2) });
