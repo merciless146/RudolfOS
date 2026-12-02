@@ -8,6 +8,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **Blitzen's guard could let half of one of this computer's own tokens through** (rudolf-secrets.h): a token asked for in
+  two parts whose second part happened to be letters alone (about one GitHub token in twenty) had that part come out whole; such a
+  part (three capitals and three small letters at least) is now one of the token's pieces, hidden as the others are. Found by
+  blzguard161_t.py failing now and then; secrets161_t.py has the case.
 - Fixed: **Install here could say "installed" and leave the drive without RUDOLFDATA** (the Dell's first install, docs/plan-1.6.3.md
   Part 13, item 6): while an old partition of the drive was still open, the kernel kept the drive's old partitions, and the
   files partition was made in the old third partition (where Windows' C: had been) instead of the new one. Install here now
