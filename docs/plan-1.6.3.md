@@ -2596,7 +2596,8 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
           block by block by the start-up with Secure Boot on. A 24 GB drive laid out as Windows lays one out (ESP with a
           stand-in `\EFI\Microsoft\Boot\bootmgfw.efi`, `winstub.c`, signed by the same test key as Windows' is by
           Microsoft; MSR; C: and the recovery partition, both NTFS), free space after it, and the firmware's "Windows Boot
-          Manager" entry first. **What ran and passed** (BESIDE_QEMU_RESULT):
+          Manager" entry first. **What ran and passed** (41/41 in a rehearsal under QEMU's TCG with the newest beta's own kernel, 2026120202, whose
+          start-up is this tree's; the workflow's run with this tree's kernel is in the PR):
           - from a USB stick (the boot image and RUDOLFDATA as Make a USB stick lays it out), Secure Boot on and the kernel
             locked down: the plan (a dry run), then `install.sh beside /dev/nvme0n1 --size 16` with this tree's scripts,
             `rudolf-gpt` and `rudolf-gptadd`: RUDOLFBOOT (5), RUDOLFMEDIA (6), RUDOLFDATA (7, 16 GB); the firmware's entry
