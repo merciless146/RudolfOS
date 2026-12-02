@@ -1,0 +1,27 @@
+name: Format a USB stick check
+# 1.6.3 (docs/plan-1.6.3.md Part 16): the drives helper's format and format-info (rudolf-drives.c, rudolf-fmtcheck.h) and format.sh
+# on loop devices standing in for sticks (iso/qt/host/formathelper163_t.sh: each kind made and read back, the table, the zeros,
+# every refusal leaving the stick as it was), and rudolfd's drives/format and drives/format-info through them
+# (iso/qt/host/formatapi163_t.sh: a standard account with no password, Guest refused, a job running, a Rudolf OS stick's
+# question, the EFI system partition); the helper built hardened. Nothing is published.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['iso/sys/rudolf-drives.c', 'iso/sys/rudolf-fmtcheck.h', 'iso/sys/rudolfd-format.inc', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/format.sh',
+      'iso/qt/host/formathelper163_t.sh', 'iso/qt/host/formatapi163_t.sh', 'iso/qt/host/fixtures/formatapi.c', '.github/workflows/format-check.yml']
+permissions: {contents: read}
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fdisk dosfstools exfatprogs ntfs-3g zlib1g-dev >/dev/null
+      - name: The drives helper's format on loop devices (root)
+        run: sudo sh iso/qt/host/formathelper163_t.sh
+      - name: rudolfd's drives/format through the helper (root, a private mount namespace)
+        if: ${{ !cancelled() }}
+        run: sudo sh iso/qt/host/formatapi163_t.sh
+      - name: Built hardened
+        run: cd iso && . systools/hardflags.sh && gcc -O2 $HARD -o /tmp/drives sys/rudolf-drives.c && python3 systools/hardcheck.py /tmp/drives
