@@ -2827,14 +2827,18 @@ among the best supported chips there are), so no choice may be one a computer ca
      install.sh (`iso/qt/host/fixtures/install-1.6.2.sh`; 1.6.3's lines were the same) on a loop drive laid out as Windows
      lays one out (`iso/qt/host/rudolfdata163_t.sh` cases 1-4): rc 0 and "installed"; at the next start no RUDOLFDATA as
      partition 3, the start-up's own `med_data` finds none, and RUDOLFDATA's superblock sits where Windows' C: began; the same
-     install with nothing held is right. It fits everything seen on the Dell: "installed"; a drive without RUDOLFDATA that,
-     with the stick in, ran its own image with the stick's files (the 1.6.2 start-up then took `findfs LABEL=RUDOLFDATA`,
-     item 6's first fault); and the second install, after Dell Data Wipe left no partitions to hold, was right.
-     **Not known:** what held the Dell's partition open. Candidates in the code: Bring your files (`bringfiles.sh close`, which
-     the guard calls, ignores a failed `umount` and a failed BitLocker close, and a BitLocker volume's mapping
-     (`/dev/mapper/rbl-*`) is not a `/dev/sda*` line in /proc/mounts, so install.sh's own "in use" check did not see it), a
-     program with a partition open (File Explorer, a copy), swap. Whether the Kingston held Windows (BitLocker on) before the
-     first install is the owner's to say.
+     install with nothing held is right. A real fault, now fixed; but **probably not the Dell's**: the owner, 2026-12-02: the
+     Kingston "was wiped completely of Windows before anything with Rudolf was done". A first Install here onto a blank drive
+     has no old partitions to hold, so this cause needs an earlier write to the Kingston (a second Install here, or something
+     else), which is not known. Candidates for a holder, kept for any drive with old partitions: Bring your files
+     (`bringfiles.sh close` ignores a failed `umount` and a failed BitLocker close; a mapping `/dev/mapper/rbl-*` is not a
+     `/dev/sda*` line in /proc/mounts), a program with a partition open, swap.
+     **Still open for the Dell:** what was seen ("only 2 partitions", the start-up taking the Kingston's image first, which
+     scans `sd?1` first) reads most like the bare disc image with no partition 3: steps 1-2 of Install here and none after.
+     That is what an install cut off after the image's copy leaves (the laptop was unplugged at 37 % that evening; the power
+     check before erasing came only with Part 17), or an image written straight to the drive. Neither says "installed". Waits
+     on the owner's memory: how many times Install here ran on the Kingston before it was found so, whether its last
+     message was "Rudolf OS is installed", and whether anything else (Rufus, Make a USB stick) ever wrote to it.
      **Ruled out, with the evidence:**
      - *The kernel not seeing partition 3 yet when mke2fs runs:* never silent: with no node install.sh stopped with "The new
        data partition did not appear" (exit 6); with an old node it is the cause above.
