@@ -8,6 +8,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New: **Extract to…** in a large ZIP's window (Archive Manager, a ZIP kept on the disk), beside Extract here: the folder is
+  chosen (your files, or a drive's folder), and a name already there is asked about once: Replace, Keep both or Cancel
+  (Cancel extracts nothing). Extracting again into the same folder updates it instead of making a second copy, and only
+  what the extraction put there is ever scanned, quarantined or removed.
 - Fixed: **the Chromium desktop stayed on Chromium's grey "sad face" page** when its page crashed behind an app's window (the
   Dell and the Vivobook). The desktop's own page process is now watched: when it has ended, the browser is started again at
   once, whatever window is in front, and System health says so.
