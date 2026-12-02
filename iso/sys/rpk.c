@@ -32,7 +32,8 @@
  * (/usr/share/rudolf/base-abi) and  kernel = KVER , when given, the running kernel's. An extension is never mounted at
  * /pkg/<name> and is not shown with the apps (status leaves it out: sysext-status lists them for Settings).
  *     rpk sysext-check NAME    the installed extension's signature (system key), base, kernel, revocation: "ok" or why
- *     rpk sysext-status        JSON: installed and available extensions, and what the last start did with them */
+ *     rpk sysext-status        JSON: installed and available extensions, and what the last start did with them
+ *     rpk sysext-offer NAME    (1.6.3 Part 19) JSON: one extension's offer for this base and kernel, from the kept lists */
 #define _GNU_SOURCE
 #include <ctype.h>
 #include <dirent.h>
@@ -686,6 +687,20 @@ static void sysext_status(void)
 	}
 	printf("]}\n"); free(st);
 }
+/* (1.6.3 Part 19, item 3) Settings › Display › Drivers: one extension's offer, from the lists kept on this computer (no
+   download): whether a build for this base and kernel is listed, its version, download size, licence, and what is installed */
+static void sysext_offer(const char *name)
+{
+	int listed = 0; for (int i = 0; i < NSRC; i++) if (SRC[i].ok && !SRC[i].lib) listed = 1;
+	pkg_t *k = NULL; for (int i = 0; i < NAV; i++) { pkg_t *a = &AV[i]; if (strcmp(a->name, name) || strcmp(a->kind, "sysext") || SRC[a->src].lib) continue; if (!k || strverscmp(a->version, k->version) > 0) k = a; }
+	char kr[80]; kernel_rel(kr); info_t in; int inst = !installed_info(name, &in) && !strcmp(iget(&in, "kind"), "sysext");
+	printf("{\"ok\":true,\"name\":"); jstr(name); printf(",\"kernel\":"); jstr(kr); printf(",\"listed\":%s,\"available\":%s", listed ? "true" : "false", k ? "true" : "false");
+	if (k) { printf(",\"version\":"); jstr(k->version); printf(",\"size\":%lld,\"title\":", k->size); jstr(k->title); printf(",\"license\":"); jstr(k->license); }
+	printf(",\"installed\":"); if (inst) jstr(iget(&in, "version")); else printf("null");
+	if (inst) { char f[400]; struct stat fs; snprintf(f, sizeof f, "%s/store/%s.rpk", ROOT, name); printf(",\"installedSize\":%lld", stat(f, &fs) ? 0LL : (long long)fs.st_size);
+		const char *w = sysext_check(name); printf(",\"fits\":%s", w ? "false" : "true"); }
+	printf("}\n");
+}
 static void lock(void)
 {
 	char p[300]; snprintf(p, sizeof p, "%s/.lock", ROOT); int f = open(p, O_CREAT | O_RDWR | O_CLOEXEC, 0600);
@@ -723,6 +738,7 @@ int main(int argc, char **argv)
 	load_keys(); load_sources();
 	if (!strcmp(c, "status")) { load_available(); print_status(); return 0; }
 	if (!strcmp(c, "sysext-status")) { load_available(); sysext_status(); return 0; }
+	if (!strcmp(c, "sysext-offer")) { if (argc < 3 || !valid_name(argv[2])) die("usage: rpk sysext-offer NAME"); load_available(); sysext_offer(argv[2]); return 0; }
 	if (!strcmp(c, "sysext-check")) { if (argc < 3 || !valid_name(argv[2])) die("usage: rpk sysext-check NAME"); load_available(); const char *w = sysext_check(argv[2]); say("%s", w ? w : "ok"); return w ? 1 : 0; }
 	if (!strcmp(c, "mount-all")) { char n[MAXP][48]; int k = list_installed(n, MAXP), bad = 0; for (int i = 0; i < k; i++) if (mount_pkg(n[i])) { fprintf(stderr, "rpk: %s could not be mounted\n", n[i]); bad++; } return bad != 0; }
 	if (!strcmp(c, "list")) {
