@@ -16,6 +16,12 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - Tests: installing beside Windows booted for real in QEMU with Secure Boot on, built from this tree (beside-qemu-check.yml):
   install from a stick, start from the drive, Windows still starting from its own entry, Make Rudolf OS larger, removal leaving
   the partition table byte for byte as before; Windows' partitions never written.
+- Internal: **the window transitions are now a table of suites** (Part 18, step 1): LitePoint is its first and only entry, read
+  through `trScene` on the page and `tr_scene` in Native; nothing looks or times differently.
+- New: **Extract to…** in a large ZIP's window (Archive Manager, a ZIP kept on the disk), beside Extract here: the folder is
+  chosen (your files, or a drive's folder), and a name already there is asked about once: Replace, Keep both or Cancel
+  (Cancel extracts nothing). Extracting again into the same folder updates it instead of making a second copy, and only
+  what the extraction put there is ever scanned, quarantined or removed.
 - Fixed: **the Chromium desktop stayed on Chromium's grey "sad face" page** when its page crashed behind an app's window (the
   Dell and the Vivobook). The desktop's own page process is now watched: when it has ended, the browser is started again at
   once, whatever window is in front, and System health says so.
@@ -23,6 +29,23 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   merged with what is stored, under a lock for each, so each window's new file is kept (and a folder made in one window with a
   file added in another), a window's own change still waiting for its save is no longer wiped by another window's news, and a
   window closed with its home folder's change still waiting hands it to the windows still open, which save it.
+- **Settings › Display › Drivers** (Part 19, item 3; was Graphics driver): one place to get NVIDIA's driver. The system
+  asks for an administrator, then downloads, installs and chooses it as one task with its progress; **Use the open driver
+  again** removes it once a start without it has worked, and says how much space that freed. Offline, the open driver
+  stays and it says so. A computer whose first start finds an eligible NVIDIA card is offered it once.
+- NVIDIA's driver is **built with every release** (Part 19, item 1): the release that is made builds the system extension
+  `nvidia-driver` for its own base and kernel in the same run, its kernel modules signed with the Secure Boot key and the
+  package with the release key, and publishes it before the release reaches anyone (`ext-ABI16-KVER`). A release whose
+  extension did not build says so in its notes and is not promoted to stable while computers on stable use it.
+- NVIDIA's driver is **kept with every update** (Part 19, item 2): when system extensions are installed, an update
+  downloads the new release's builds of them, checks them (the signed list, the release key, the new base and kernel) and
+  keeps them with the new system before it is made ready. If one is not published yet, the update waits and says why
+  (Settings and a notification), and never starts without the driver chosen, unless you choose **Update anyway, using
+  the open driver until it is ready** (the build is fetched once it is published). A roll-back keeps the builds that fit
+  the system it goes back to.
+- The system extensions are **hosted by the Rudolf OS Library** too (Part 19, item 4), which computers look in first. Hosting
+  only: the files stay signed by the release key (and the driver's modules by the Secure Boot key), and the Library's key is
+  never trusted for them; a Library package can now never hold kernel modules either.
 - Fixed: **a minimized Terminal showed nothing while a Linux command ran** (npm installing, on the Dell). Its taskbar button
   now shows the loading fill while a command runs in any of its Linux tabs, and stops when the shell is back at its prompt.
   A command sent to the background (&) does not count.

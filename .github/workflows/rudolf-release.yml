@@ -99,9 +99,16 @@ jobs:
           echo "seeded=1" >> "$GITHUB_OUTPUT"
       - name: Promote beta to stable
         if: inputs.promote != ''
+        env: {GH_TOKEN: '${{ github.token }}'}
         run: |
           cd "$RUNNER_TEMP/pages"; S='${{ inputs.promote }}'
           grep -q "^serial $S$" beta/manifest.txt || { echo "beta is not release $S"; exit 1; }
+          # 1.6.3 (Part 19, item 1): not while computers on stable would lose a system extension built with every release.
+          # Stable's release says which it has (extensions.txt); each must be built for this one (iso/systools/extpromote.sh).
+          mkdir -p "$RUNNER_TEMP/px/new" "$RUNNER_TEMP/px/old"; OS=$(sed -n 's/^serial //p' stable/manifest.txt 2>/dev/null)
+          gh release download "r$S" -D "$RUNNER_TEMP/px/new" -p extensions.txt 2>/dev/null || true
+          [ -z "$OS" ] || gh release download "r$OS" -D "$RUNNER_TEMP/px/old" -p extensions.txt 2>/dev/null || true
+          W=$(sh "$GITHUB_WORKSPACE/iso/systools/extpromote.sh" "$RUNNER_TEMP/px/old/extensions.txt" "$RUNNER_TEMP/px/new/extensions.txt") || { echo "::error title=Not promoted::release $S: $W"; exit 1; }; echo "$W"
           mkdir -p stable && cp beta/manifest.txt beta/manifest.sig stable/ && { [ -s beta/key.txt ] && cp beta/key.txt stable/ || grep -v '^#' "$GITHUB_WORKSPACE/iso/trusted-keys.txt" | grep . | head -1 | cut -d' ' -f1 > stable/key.txt; }
           # 1.6.0: the signed list of every stable release (Roll back to the last stable version: iso/systools/stable_history.py)
           python3 "$GITHUB_WORKSPACE/iso/systools/stable_history.py" . "$RUNNER_TEMP/rpk.key" --seed-from-git
@@ -137,12 +144,46 @@ jobs:
           export KERNEL_VERSION=$(curl -fsSL https://www.kernel.org/releases.json | jq -r '.releases[].version' | grep '^6\.18\.' | sort -V | tail -1)
           echo "serial=$SERIAL" >> "$GITHUB_OUTPUT"
           bash iso/systools/ci_release.sh
+      # 1.6.3 (docs/plan-1.6.3.md Part 19, item 1): the system extensions built with every release (recipes with
+      # "every_release": NVIDIA's driver) for this release's base and kernel, in this run and with this run's keys: the
+      # packages signed with the release key, their kernel modules with the Secure Boot key (iso/systools/ci_exts.sh).
+      # Published below before the beta's list, in the release ext-ABI16-KVER the base's sysext-source names, so a
+      # computer updating to this release finds them (rudolf-update stages them before it switches). A build that fails
+      # does not stop the release: its notes say so, and it is not promoted while computers on stable have the extension.
+      - name: System extensions for this release
+        id: ext
+        if: inputs.promote == '' && steps.build.outputs.released == '1'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          KEYFILE: ${{ runner.temp }}/rpk.key
+          MODSIGN_KEY: ${{ runner.temp }}/sb.key
+          MODSIGN_CERT: ${{ github.workspace }}/iso/boot/sb/rudolf-sb.crt
+          SERIAL: ${{ steps.build.outputs.serial }}
+        run: |
+          [ -f iso/work/linux/Module.symvers ] && export LINUX_SRC=$PWD/iso/work/linux   # (the kernel this release built, when it built one)
+          bash iso/systools/ci_exts.sh out/files/$SERIAL ext
+          echo "::notice title=System extensions::$(grep -v '^#' ext/extensions.txt | tr '\n' ';')"
       - name: Publish
         if: inputs.promote == '' && steps.build.outputs.released == '1'
-        env: {GH_TOKEN: '${{ github.token }}'}
+        env: {GH_TOKEN: '${{ github.token }}', EXT_TAG: '${{ steps.ext.outputs.tag }}', EXT_OUTCOME: '${{ steps.ext.outcome }}', LIBRARY_RELEASE_TOKEN: '${{ secrets.LIBRARY_RELEASE_TOKEN }}'}
         run: |
-          S=${{ steps.build.outputs.serial }}
-          gh release create "r$S" out/files/$S/* --title "Rudolf OS system release $S" --notes "${{ steps.build.outputs.notes }}" --latest=false
+          S=${{ steps.build.outputs.serial }}; NOTES="${{ steps.build.outputs.notes }}"
+          # (1.6.3 Part 19) the extensions first, so that no computer sees the release before its extensions are there
+          mkdir -p ext; [ -f ext/extensions.txt ] || printf 'failed every-release the extensions step did not finish (%s)\n' "$EXT_OUTCOME" > ext/extensions.txt
+          if [ -n "$EXT_TAG" ] && ls ext/*.rpk >/dev/null 2>&1 && [ -f ext/index.sig ]; then
+            gh release view "$EXT_TAG" >/dev/null 2>&1 || gh release create "$EXT_TAG" --title "Rudolf OS system extensions ($EXT_TAG)" --latest=false --notes "Signed system extensions for the Rudolf OS base $(sed -n 's/^base //p' ext/extensions.txt | cut -c1-16) and Linux $(sed -n 's/^kernel //p' ext/extensions.txt), built with release r$S. Installed from Settings › Display › Drivers or Settings › Update and recovery › System extensions."
+            # (the packages before their list: a computer reading the new list finds every file it names)
+            gh release upload "$EXT_TAG" ext/*.rpk --clobber && gh release upload "$EXT_TAG" ext/index.txt ext/index.sig --clobber
+            # 1.6.3 (Part 19, item 4): and on the Library, which the base's sysext-source names first (hosting only: the
+            # same files, signed by the release key; LIBRARY_RELEASE_TOKEN, the owner's, for its releases only)
+            LIB_TOKEN="$LIBRARY_RELEASE_TOKEN" sh iso/systools/libhost.sh "$EXT_TAG" ext "Signed system extensions for the Rudolf OS base $(sed -n 's/^base //p' ext/extensions.txt | cut -c1-16) and Linux $(sed -n 's/^kernel //p' ext/extensions.txt), built with Rudolf OS release r$S and signed with its release key (hosted here; computers check that key's signatures)." || echo "::warning title=Library::not hosted on the Library this time: computers read the release's copy"
+          fi
+          F=$(awk '$1=="failed"{print $2}' ext/extensions.txt | tr '\n' ' ')
+          [ -z "$F" ] || { NOTES="$NOTES. System extensions not built for this release: ${F% } (computers using them keep this update waiting until they are)"; echo "::warning title=System extensions::not built: $F"; }
+          cp ext/extensions.txt out/files/$S/extensions.txt
+          gh release create "r$S" out/files/$S/* --title "Rudolf OS system release $S" --notes "$NOTES" --latest=false
           mkdir -p "$RUNNER_TEMP/pages/beta" && cp out/channel/manifest.txt out/channel/manifest.sig "$RUNNER_TEMP/pages/beta/"
           # 1.6.0 (plan Part 16): the build's own public key beside its list, so another Rudolf OS can say whose build this is
           grep -v '^#' "$GITHUB_WORKSPACE/iso/trusted-keys.txt" | grep . | head -1 | cut -d' ' -f1 > "$RUNNER_TEMP/pages/beta/key.txt"
@@ -228,3 +269,6 @@ jobs:
           # 1.6.0: the stable releases' signed list made once from the pages' history, and kept following stable/
           python3 "$GITHUB_WORKSPACE/iso/systools/stable_history.py" . "$KEYFILE" --seed-from-git || echo "::warning::stable/history.txt was not updated"
           git add -A; git diff --cached --quiet || { git -c user.name=rudolf-release -c user.email=release@localhost commit -qm "re-sign release lists" && git push -q origin gh-pages; }
+      - name: Forget the keys
+        if: always()
+        run: rm -f "$RUNNER_TEMP/rpk.key" "$RUNNER_TEMP/sb.key"

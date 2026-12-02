@@ -12,7 +12,10 @@
  * Repositories hold index.txt (tab-separated, one package per line) and index.sig (Ed25519 over index.txt).
  * Trusted public keys: /etc/rudolf/rpk-keys and <root>/keys (base64, one per line), and (1.5.2) the Rudolf OS
  * Library's keys in /etc/rudolf/library-keys. A package signed only by a Library key may hold files for the desktop
- * (kind addon or webapp), never programs, and may not replace a package signed by a system key. rudolf-update
+ * (kind addon or webapp), never programs or (1.6.3 Part 19) kernel modules, and may not replace a package signed by a
+ * system key. The Library also hosts the system extensions' files (1.6.3 Part 19, item 4): hosting only, for they are
+ * signed by the release key and listed in a list the release key signs; a list there signed by the Library key offers no
+ * extension, and an extension it signs is refused. rudolf-update
  * never reads library-keys, so a Library key cannot sign a system update.
  * 1.5.9 (docs/plan-1.5.9.md 8.2): a package from an outside developer carries its developer's certificate:
  *     [squashfs][certificate text][64-byte certificate signature][4-byte length, little-endian][b"RPKCERT1"]
@@ -32,7 +35,8 @@
  * (/usr/share/rudolf/base-abi) and  kernel = KVER , when given, the running kernel's. An extension is never mounted at
  * /pkg/<name> and is not shown with the apps (status leaves it out: sysext-status lists them for Settings).
  *     rpk sysext-check NAME    the installed extension's signature (system key), base, kernel, revocation: "ok" or why
- *     rpk sysext-status        JSON: installed and available extensions, and what the last start did with them */
+ *     rpk sysext-status        JSON: installed and available extensions, and what the last start did with them
+ *     rpk sysext-offer NAME    (1.6.3 Part 19) JSON: one extension's offer for this base and kernel, from the kept lists */
 #define _GNU_SOURCE
 #include <ctype.h>
 #include <dirent.h>
@@ -248,6 +252,7 @@ static int read_info(const char *path, info_t *in)
 static const char *iget(info_t *in, const char *k) { for (int i = 0; i < in->n; i++) if (!strcmp(in->k[i], k)) return in->v[i]; return ""; }
 
 /* ---------------- sources and indexes */
+static void kernel_rel(char out[80]);
 static void add_src(const char *loc)
 {
 	if (NSRC >= 16) return;
@@ -265,6 +270,12 @@ static void load_sources(void)
 		char *t = slurp(files[f], NULL); if (!t) continue;
 		for (char *l = strtok(t, "\n"); l; l = strtok(NULL, "\n")) {
 			if (*l != '/' && strncmp(l, "http", 4)) continue;
+			/* (1.6.3 Part 19) the extensions' list for this base and kernel: "%k" in sysext-source is the kernel
+			   (RPK_KERNEL, else the running one): an extension with kernel modules is published for each release's
+			   kernel (ext-ABI16-KVER), so rudolf-update finds the new slot's builds with RPK_KERNEL set to its kernel */
+			char ex[300]; const char *k = f == 2 ? strstr(l, "%k") : NULL;
+			if (k) { char kr[80]; kernel_rel(kr); if (!*kr || kr[0] == '.' || strspn(kr, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.+_-") != strlen(kr)) continue;
+				snprintf(ex, sizeof ex, "%.*s%s%s", (int)(k - l), l, kr, k + 2); l = ex; }
 			int dup = 0; for (int i = 0; i < NSRC; i++) if (!strcmp(SRC[i].loc, l)) dup = 1;
 			if (!dup) add_src(l);
 		}
@@ -457,14 +468,32 @@ static const char *sysext_walk(const char *top, const char *rel, const char *nam
 	}
 	closedir(dd); return bad;
 }
+/* (1.6.3 Part 19, item 4) a kernel module anywhere in a package's files (a .ko, compressed or not): a Library package may
+   never hold one, so that the Library hosting the system extensions' files gives its key no way to the kernel */
+static int has_kmod(const char *dir, int depth)
+{
+	if (depth > 24) return 1;
+	DIR *dd = opendir(dir); if (!dd) return 0; struct dirent *e; int found = 0;
+	while (!found && (e = readdir(dd))) {
+		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+		char f[1300]; snprintf(f, sizeof f, "%s/%s", dir, e->d_name); struct stat st; if (lstat(f, &st)) continue;
+		if (S_ISDIR(st.st_mode)) { found = has_kmod(f, depth + 1); continue; }
+		const char *k = strstr(e->d_name, ".ko"); if (k && (!k[3] || !strcmp(k + 3, ".xz") || !strcmp(k + 3, ".zst") || !strcmp(k + 3, ".gz"))) found = 1;
+	}
+	closedir(dd); return found;
+}
 /* verifies a downloaded or local package file and installs it in place of any older copy */
 static int MISMATCH;   /* (1.6.0) the last install_file was refused because the download did not match the list */
+/* (1.6.3 Part 19, item 2) rpk sysext-stage: every check of an install, then the file kept in this folder (the new slot's
+   ext/, for rudolf-update) instead of being installed */
+static const char *STAGE;
+static char STAGE_WHY[240];
 static int install_file(const char *path, const char *want_name, const char *want_sha, int from_disc)
 {
 	const char *why = NULL; VCLASS = 0; MISMATCH = 0;
 	if (want_sha) { char hex[65]; if (sha256_file(path, -1, hex) || strcmp(hex, want_sha)) { MISMATCH = 1; say("  refused: the download does not match the package list"); return -1; } }
 	if (from_disc && want_sha) { if (verify_rpk(path, &why) < 0 && strcmp(why, "the signature is not from a trusted key")) { say("  refused: %s", why); return -1; } }
-	else if (verify_rpk(path, &why) < 0) { say("  refused: %s", why); return -1; }
+	else if (verify_rpk(path, &why) < 0) { say("  refused: %s", why); if (STAGE) snprintf(STAGE_WHY, sizeof STAGE_WHY, "%s", why); return -1; }
 	int cls = VCLASS;   /* 0 only for an unsigned package from the disc's own list, which the system trusts */
 	char tmpd[300]; snprintf(tmpd, sizeof tmpd, "%s/tmp/look", ROOT); mkdirs(tmpd);
 	char *a[] = {"mount", "-t", "squashfs", "-o", "loop,ro", (char *)path, tmpd, NULL};
@@ -484,6 +513,7 @@ static int install_file(const char *path, const char *want_name, const char *wan
 	/* (1.5.9) an outside developer's package: only names under the prefix its certificate gives */
 	if (!bad && !refuse && cls == 3 && strncmp(iget(&in, "name"), CERT.prefix, strlen(CERT.prefix))) refuse = "its name is not one its developer certificate allows";
 	if (!bad && lib && !sx && strcmp(kd, "addon") && strcmp(kd, "webapp")) refuse = "a Rudolf OS Library package can only hold files for the desktop";
+	if (!bad && !refuse && lib && !sx && has_kmod(tmpd, 0)) refuse = "a Rudolf OS Library package can never hold kernel modules";
 	/* (1.6.0) a system extension: signed by the release key (a key in /etc/rudolf/rpk-keys itself, never one added with
 	   "rpk key add"), for this base and kernel, holding only what an extension may; nor may it replace an app's package */
 	if (!bad && !refuse && sx) {
@@ -499,6 +529,14 @@ static int install_file(const char *path, const char *want_name, const char *wan
 	if (!bad && lib && !refuse) { info_t cur; if (!installed_info(name, &cur)) {
 		if (cls == 3) { if (strcmp(iget(&cur, "signed"), "developer") || strcmp(iget(&cur, "certkey"), CERT.key)) refuse = "it would replace a package from someone else"; }
 		else if (strcmp(iget(&cur, "signed"), "library")) refuse = "it would replace a package that came with Rudolf OS"; } }
+	if (STAGE && !bad && !refuse) {
+		char sv[48]; snprintf(sv, sizeof sv, "%s", iget(&in, "version"));
+		{ char *u[] = {"umount", "-d", tmpd, NULL}; spawn(u, 1); }
+		char d[400], dn[420]; snprintf(d, sizeof d, "%s/%s.rpk", STAGE, name); snprintf(dn, sizeof dn, "%s.new", d);
+		char *c[] = {"cp", (char *)path, dn, NULL}; if (spawn(c, 1) || rename(dn, d)) { unlink(dn); snprintf(STAGE_WHY, sizeof STAGE_WHY, "it could not be kept (is the disk full?)"); say("  could not keep %s in %s", name, STAGE); return -1; }
+		say("staged %s %s", name, sv); return 0;
+	}
+	if (STAGE && (bad || refuse)) snprintf(STAGE_WHY, sizeof STAGE_WHY, "%s", refuse ? refuse : "its package information is missing or invalid");
 	if (!bad && !refuse) { char cmd[900]; snprintf(cmd, sizeof cmd, "%s/db", ROOT); mkdirs(cmd); char *c[] = {"cp", ip, dbt, NULL}; bad = spawn(c, 1) != 0;
 		if (!bad) { FILE *o = fopen(dbt, "a"); if (o) { fprintf(o, "\nsigned = %s\n", cls == 3 ? "developer" : lib ? "library" : "system");
 			if (cls == 3) fprintf(o, "certkey = %s\ndeveloper = %s\ngithub = %s\n", CERT.key, CERT.name, CERT.github); fclose(o); } else bad = 1; } }
@@ -686,6 +724,20 @@ static void sysext_status(void)
 	}
 	printf("]}\n"); free(st);
 }
+/* (1.6.3 Part 19, item 3) Settings › Display › Drivers: one extension's offer, from the lists kept on this computer (no
+   download): whether a build for this base and kernel is listed, its version, download size, licence, and what is installed */
+static void sysext_offer(const char *name)
+{
+	int listed = 0; for (int i = 0; i < NSRC; i++) if (SRC[i].ok && !SRC[i].lib) listed = 1;
+	pkg_t *k = NULL; for (int i = 0; i < NAV; i++) { pkg_t *a = &AV[i]; if (strcmp(a->name, name) || strcmp(a->kind, "sysext") || SRC[a->src].lib) continue; if (!k || strverscmp(a->version, k->version) > 0) k = a; }
+	char kr[80]; kernel_rel(kr); info_t in; int inst = !installed_info(name, &in) && !strcmp(iget(&in, "kind"), "sysext");
+	printf("{\"ok\":true,\"name\":"); jstr(name); printf(",\"kernel\":"); jstr(kr); printf(",\"listed\":%s,\"available\":%s", listed ? "true" : "false", k ? "true" : "false");
+	if (k) { printf(",\"version\":"); jstr(k->version); printf(",\"size\":%lld,\"title\":", k->size); jstr(k->title); printf(",\"license\":"); jstr(k->license); }
+	printf(",\"installed\":"); if (inst) jstr(iget(&in, "version")); else printf("null");
+	if (inst) { char f[400]; struct stat fs; snprintf(f, sizeof f, "%s/store/%s.rpk", ROOT, name); printf(",\"installedSize\":%lld", stat(f, &fs) ? 0LL : (long long)fs.st_size);
+		const char *w = sysext_check(name); printf(",\"fits\":%s", w ? "false" : "true"); }
+	printf("}\n");
+}
 static void lock(void)
 {
 	char p[300]; snprintf(p, sizeof p, "%s/.lock", ROOT); int f = open(p, O_CREAT | O_RDWR | O_CLOEXEC, 0600);
@@ -723,6 +775,7 @@ int main(int argc, char **argv)
 	load_keys(); load_sources();
 	if (!strcmp(c, "status")) { load_available(); print_status(); return 0; }
 	if (!strcmp(c, "sysext-status")) { load_available(); sysext_status(); return 0; }
+	if (!strcmp(c, "sysext-offer")) { if (argc < 3 || !valid_name(argv[2])) die("usage: rpk sysext-offer NAME"); load_available(); sysext_offer(argv[2]); return 0; }
 	if (!strcmp(c, "sysext-check")) { if (argc < 3 || !valid_name(argv[2])) die("usage: rpk sysext-check NAME"); load_available(); const char *w = sysext_check(argv[2]); say("%s", w ? w : "ok"); return w ? 1 : 0; }
 	if (!strcmp(c, "mount-all")) { char n[MAXP][48]; int k = list_installed(n, MAXP), bad = 0; for (int i = 0; i < k; i++) if (mount_pkg(n[i])) { fprintf(stderr, "rpk: %s could not be mounted\n", n[i]); bad++; } return bad != 0; }
 	if (!strcmp(c, "list")) {
@@ -777,6 +830,26 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "install-file")) {
 		if (argc < 3) die("usage: rpk install-file FILE"); lock();
 		say("Checking %s", argv[2]); load_available(); return install_file(argv[2], NULL, NULL, 0) ? 1 : 0;   /* (1.5.9: with the revocations) */
+	}
+	/* (1.6.3 Part 19, item 2) sysext-stage DIR NAME...: rudolf-update, before it switches to a new release, gets that
+	   release's builds of the installed extensions (RPK_KERNEL, RPK_BASE_ABI and RPK_SYSEXT_SOURCE the new slot's), each
+	   checked as an install checks it (the signed list's SHA-256, the release key, the base, the kernel, what it may
+	   hold, a revocation) and kept in DIR; installed from there at the first start of that slot (sysext assemble).
+	   One line each: "staged NAME VERSION", or "missing NAME: why"; exit 1 when one is missing. */
+	if (!strcmp(c, "sysext-stage")) {
+		if (argc < 4 || !SXOK) die("usage: rpk sysext-stage --system DIR NAME...");
+		const char *dir = argv[2]; struct stat ds; if (*dir != '/' || stat(dir, &ds) || !S_ISDIR(ds.st_mode)) die("sysext-stage: %s is not a folder", dir);
+		lock(); refresh(); load_available(); STAGE = dir; int bad = 0;
+		for (int i = 3; i < argc; i++) {
+			const char *n = argv[i]; if (!valid_name(n)) { say("missing %s: not a package name", n); bad++; continue; }
+			pkg_t *k = best(n); STAGE_WHY[0] = 0; char kr[80]; kernel_rel(kr);
+			if (!k || strcmp(k->kind, "sysext") || SRC[k->src].lib) { say("missing %s: no build for Linux %s on this base is published yet", n, kr); bad++; continue; }
+			char dl[400]; snprintf(dl, sizeof dl, "%s/tmp", ROOT); mkdirs(dl); snprintf(dl, sizeof dl, "%s/tmp/%s.stage", ROOT, n);
+			int r = fetch(&SRC[k->src], k->file, dl) ? (snprintf(STAGE_WHY, sizeof STAGE_WHY, "it could not be downloaded"), -1) : install_file(dl, n, k->sha, 0);
+			unlink(dl);
+			if (r) { say("missing %s: %s", n, *STAGE_WHY ? STAGE_WHY : MISMATCH ? "the download does not match the signed list" : "it was refused"); bad++; }
+		}
+		return bad != 0;
 	}
 	if (!strcmp(c, "install") || !strcmp(c, "remove")) {
 		if (argc < 3) die("usage: rpk %s NAME...", c); lock();

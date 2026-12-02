@@ -56,6 +56,16 @@
 #include "rsynth.h"     /* (1.6.0: the Rudolf sounds' renderer, the page's sndrs60.js rsRender in C) */
 #include "capfix.h"     /* (1.6.3.261129: a sample rate for the microphone, without which MediaRecorder records nothing) */
 
+/* (1.6.3 Part 18) the transition suites' table, as the page's TR_SCENE; later steps append entries in the page's order */
+enum { TR_LP, TR_SUITES };
+static void (*const TR_SCENE[TR_SUITES])(int, double, const LPGeo *, LPScene *) = {
+	lp_scene
+};
+static void tr_scene(int suite, int kind, double t, const LPGeo *G, LPScene *S)
+{
+	TR_SCENE[suite](kind, t, G, S);
+}
+
 /* ------------------------------------------------------------------ state */
 static char HOST[64] = "127.0.0.1", TOKEN[64];
 static int PORT = 8080, SW, SH, BARH = 46, TH = 35;
@@ -6908,7 +6918,7 @@ static gboolean lp_tick(gpointer d)
 		if (R->c && !g_list_find(CLIENTS, R->c)) { R->on = 0; continue; }
 		if (R->pw && !gtk_widget_get_visible(R->pw)) { lp_finish(R); continue; }   /* (its menu closed meanwhile) */
 		double t = (now - R->t0) / (LP_MS[R->kind] * 1000.0); t = t < 0 ? 0 : t > 1 ? 1 : t; if (R->back) t = 1 - t;
-		LPScene sc; lp_scene(R->kind, t, &R->g, &sc);
+		LPScene sc; tr_scene(TR_LP, R->kind, t, &R->g, &sc);
 		if (R->c && sc.geo_to && !R->sw) lp_switch(R);
 		if (R->back ? t <= 0 : t >= 1) { lp_finish(R); continue; }
 		any = 1;
@@ -6932,7 +6942,7 @@ static int lp_start(Client *c, int kind, int back, const LPGeo *g, int max_on)
 	if (c) lp_stop(c);
 	LPRun *R = NULL; for (int r = 0; r < LP_RUNS; r++) if (!LPR[r].on) { R = &LPR[r]; break; } if (!R) return 0;
 	memset(R, 0, sizeof *R); R->on = 1; R->kind = kind; R->back = back; R->c = c; R->g = *g; R->max_on = max_on; R->t0 = g_get_monotonic_time(); LP_LAST = R;
-	if (c) { LPScene sc; lp_scene(kind, back ? 1 : 0, g, &sc); c->lpclip = sc.clip; c->lpcr = sc.cr; frame_shape(c); desk_shadows(); }   /* (its first moment at once; its shadow with it) */
+	if (c) { LPScene sc; tr_scene(TR_LP, kind, back ? 1 : 0, g, &sc); c->lpclip = sc.clip; c->lpcr = sc.cr; frame_shape(c); desk_shadows(); }   /* (its first moment at once; its shadow with it) */
 	if (!LP_TICK) LP_TICK = g_timeout_add(16, lp_tick, NULL);
 	state_write(); return 1;
 }
@@ -7009,7 +7019,7 @@ static void lp_menu_open(GtkWidget *pw, int wx, int wy, int kind, double x, doub
 	for (int r = 0; r < LP_RUNS; r++) if (LPR[r].on && LPR[r].pw == pw) lp_finish(&LPR[r]);
 	LPGeo g; memset(&g, 0, sizeof g); g.f.x = x; g.f.y = y; g.f.w = w; g.f.h = h; g.bx = bx; g.by = by; g.dir = lp_dir(); g.corner = corner;
 	if (!lp_start(NULL, kind, 0, &g, 0) || !LP_LAST) return;
-	LP_LAST->pw = pw; LP_LAST->wx = wx; LP_LAST->wy = wy; { LPScene sc; lp_scene(kind, 0, &g, &sc); lp_pw_shape(LP_LAST, &sc); }
+	LP_LAST->pw = pw; LP_LAST->wx = wx; LP_LAST->wy = wy; { LPScene sc; tr_scene(TR_LP, kind, 0, &g, &sc); lp_pw_shape(LP_LAST, &sc); }
 }
 /* the start menu closing (gone at once): its frame folds back into the start button */
 static void lp_menu_closed(GtkWidget *pw, double x, double y, double w, double h)

@@ -2,7 +2,8 @@
 // file. Each app window is a page of its own (oneapp59.js) and each saves a whole record 300 ms after a change: C: to "fs:system"
 // and the account's home to "home:<id>". Two pages saving close together overwrote one another's new file, and a page reloaded
 // while its change was still waiting for its save lost the change. Every case checks the file in storage, in both windows, and in
-// a window opened afterwards; 11b is a page closed with its home save still waiting, which the other windows save for it.
+// a window opened afterwards; 11b–11d are a page closed with its home save still waiting (a new file, a deleted file, a deleted
+// folder while another window adds a file inside it), which the other windows save for it.
 // In Chromium, with a stand-in rudolfd.   node fsrace164_t.js [CHROME]   (build iso/www first)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const WWW = path.join(__dirname, '../../../iso/www');
@@ -130,9 +131,38 @@ const URL0 = 'http://127.0.0.1:' + PORT + '/';
   // torn down, so the other windows (which hold the key) take it, merge it and save it
   const C2 = await open('#app=notepad');
   await C2.evaluate(`vfsWrite(${JSON.stringify(['C:', 'USERS', 'ANN', 'DOCUMENTS', 'CLOSED_H.TXT'])},'h')`);
+  /* what it hands over is the change, not the folder: one path here (a 20 MB home would still be one path, not a copy) */
+  const hp = await C2.evaluate(`oaDiff(OAH.base||{},HOME,[]).length`);
+  ok('11b. ...and only what changed is handed over, not the home', hp === 1, {paths: hp});
   await C2.close(); await wait(3500);
   const h1 = await storedH('DOCUMENTS', 'CLOSED_H.TXT'), h2 = await view(A, H('CLOSED_H.TXT')), h3 = await view(B, H('CLOSED_H.TXT')), h4 = await fresh(H('CLOSED_H.TXT'));
   ok('11b. a page closed with a home change still pending: the change is kept', h1 && h2 && h3 && h4, {stored: h1, a: h2, b: h3, fresh: h4});
+  // 11c. a page closed right after deleting a home file: the deletion is handed over and kept
+  await write(A, H('GONE_H.TXT'), 'g'); await wait(3000);
+  const C3 = await open('#app=notepad');
+  await del(C3, H('GONE_H.TXT'));
+  const dp3 = await C3.evaluate(`oaDiff(OAH.base||{},HOME,[]).length`);
+  await C3.close(); await wait(3500);
+  ok('11c. ...and only that deletion is handed over', dp3 === 1, {paths: dp3});
+  await gone('11c. a page closed right after deleting a home file: the file is gone everywhere', H('GONE_H.TXT'), sysH('GONE_H.TXT'));
+  // 11d. a page closed after deleting a home folder, while another window adds a file inside it: the folder's files go one by
+  // one (that is what the close hands over), and the file the other window added is kept
+  const FD = n => ['C:', 'USERS', 'ANN', 'DOCUMENTS', 'FOLD', n];
+  const homeAt = async p => { let o = await homeOf(A); for (const k of p.slice(3)) { if (!o || typeof o != 'object') return undefined; o = o[k] } return o };
+  await write(A, ['C:', 'USERS', 'ANN', 'DOCUMENTS', 'FOLD'], {}); await wait(300);
+  await write(A, FD('OLD.TXT'), 'o'); await wait(3000);
+  const C4 = await open('#app=notepad');
+  await del(C4, ['C:', 'USERS', 'ANN', 'DOCUMENTS', 'FOLD']);
+  await write(B, FD('NEW.TXT'), 'n');
+  const dp4 = await C4.evaluate(`oaDiff(OAH.base||{},HOME,[]).length`);
+  await C4.close(); await wait(4000);
+  ok('11d. ...and only the folder\'s own file is handed over', dp4 === 1, {paths: dp4});
+  const o1 = await homeAt(FD('OLD.TXT')), n1b = await homeAt(FD('NEW.TXT'));
+  const o2 = await view(A, FD('OLD.TXT')), o3 = await view(B, FD('OLD.TXT')), o4 = await fresh(FD('OLD.TXT'));
+  const keepA = await view(A, FD('NEW.TXT')), keepB = await view(B, FD('NEW.TXT')), keepFresh = await fresh(FD('NEW.TXT'));
+  ok('11d. a folder deleted in a page that closes, while another window adds a file inside it',
+    o1 === undefined && !o2 && !o3 && !o4 && n1b === 'n' && keepA && keepB && keepFresh,
+    {storedOld: o1, old: [o2, o3, o4], storedNew: n1b, new: [keepA, keepB, keepFresh]});
   // 12. one page (no #app=, the Standard desktop): saving still works
   const P1 = await ctx.newPage(); watch(P1); await P1.goto(URL0); await wait(1500);
   await P1.fill('#lu', 'Ann'); await P1.click('#lp'); await P1.keyboard.type('pw-one'); await P1.keyboard.press('Enter');

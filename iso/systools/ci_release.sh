@@ -477,7 +477,12 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# 1.6.0 (plan Part 13): the base's ABI (its libraries' hash) for signed system extensions, and where the extensions
 	# built for this base are listed (extensions.yml publishes them in the release ext-ABI16, with a signed index)
 	ABI=$(sudo sh systools/baseabi.sh "$W/broot"); echo "$ABI" | sudo tee "$W/broot/usr/share/rudolf/base-abi" >/dev/null
-	echo "https://github.com/${GITHUB_REPOSITORY:-merciless146/rudolfos}/releases/download/ext-$(echo "$ABI" | cut -c1-16)" | sudo tee "$W/broot/usr/share/rudolf/sysext-source" >/dev/null
+	# (1.6.3 Part 19) first the extensions built with every release for this base and the computer's kernel (rpk puts
+	# the kernel in place of %k: ext-ABI16-KVER, systools/ci_exts.sh), as the Library hosts them (item 4: the same files,
+	# signed by the release key: hosting only), then as the release hosts them, then those built by hand for this base
+	EXR=https://github.com/${GITHUB_REPOSITORY:-merciless146/rudolfos}/releases/download/ext-$(echo "$ABI" | cut -c1-16)
+	EXL=https://github.com/${GITHUB_REPOSITORY_OWNER:-merciless146}/rudolfos-library/releases/download/ext-$(echo "$ABI" | cut -c1-16)
+	printf '%s-%%k\n%s-%%k\n%s\n' "$EXL" "$EXR" "$EXR" | sudo tee "$W/broot/usr/share/rudolf/sysext-source" >/dev/null
 	echo "::notice title=Base ABI::$ABI (system extensions for this base: release ext-$(echo "$ABI" | cut -c1-16))"
 	sudo $MK "$W/broot" "$W/new/base.sfs" $SQ; sudo chown "$(id -u)" "$W/new/base.sfs"; sudo rm -rf "$W/broot"
 	# 1.6.3 (docs/plan-1.6.3.md Part 9): the layer itself, not the tree it came from, carries PipeWire's capture path

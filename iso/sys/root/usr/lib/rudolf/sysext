@@ -18,7 +18,8 @@
 # ("start<TAB>HOW", then NAME<TAB>VERSION<TAB>in-use|left-out<TAB>WHY lines), read by rpk sysext-status.
 #   sysext assemble | good | skip-once | retry NAME | status
 # For the host test: SYSEXT_TOP (the system's root), SYSEXT_RUN, SYSEXT_CMDLINE, SYSEXT_RPK, SYSEXT_KVER,
-# SYSEXT_HEALTH (the health log's command), SYSEXT_TIMEOUT, SYSEXT_TEST_PATH (stand-ins first); RPK_ROOT is rpk's own.
+# SYSEXT_HEALTH (the health log's command), SYSEXT_TIMEOUT, SYSEXT_TEST_PATH (stand-ins first), SYSEXT_SLOTF and SYSEXT_SYSD
+# (the slot this start is, and where the slots are: 1.6.3 Part 19); RPK_ROOT is rpk's own.
 # GPL-2.0-or-later.
 export PATH=${SYSEXT_TEST_PATH:+$SYSEXT_TEST_PATH:}/usr/sbin:/usr/bin:/sbin:/bin
 TOP=${SYSEXT_TOP:-}; RUNE=${SYSEXT_RUN:-/run/rudolf/ext}; RPK=${SYSEXT_RPK:-/usr/bin/rpk}
@@ -43,6 +44,14 @@ assemble() {
 	if [ -z "$L" ]; then printf 'start\tnone installed\n' >> $RUNE/state; return 0; fi
 	if [ -n "$none" ]; then printf 'start\t%s\n' "$none" >> $RUNE/state; for n in $L; do st $n left-out "$none"; done; health "$none"; return 0; fi
 	printf 'start\twith extensions\n' >> $RUNE/state
+	# (1.6.3 Part 19, item 2) the builds kept with this slot (rudolf-update stages the new release's builds in its ext/
+	# before switching to it, and keeps the old slot's, for a roll-back): one installed whose copy does not fit this
+	# system (another kernel or base) is replaced by this slot's own, which rpk checks as any install (the release key,
+	# this base and kernel)
+	SL=$(head -c 1 "${SYSEXT_SLOTF:-/etc/rudolf/slot}" 2>/dev/null); SE=${SYSEXT_SYSD:-/persist/os/system}/$SL/ext
+	case "$SL" in a|b) for n in $L; do [ -f "$SE/$n.rpk" ] || continue; $RPK sysext-check $n >/dev/null 2>&1 && continue
+		if $RPK install-file --system "$SE/$n.rpk" >> $RUNE/sysext.log 2>&1; then health "the system extension $n: this system's own build put in place (kept with its update)"
+		else health "the system extension $n: this system's own build was refused (see $RUNE/sysext.log)"; fi; done;; esac
 	# the trial: those used for the first time at the last start, when its desktop never came up, are left out
 	if [ -s "$SX/trying" ]; then mkdir -p "$SX/off"
 		while read -r n v; do [ -n "$n" ] && [ "$(ver $n)" = "$v" ] || continue

@@ -5832,6 +5832,15 @@ static void api(struct req *r)
 			if (job_running()) { reply_err(r->fd, 409, "another task is still running"); return; }
 			const char *av[] = { "updates", w, NULL }; root_job("system-update", av); reply_ok(r->fd, "started"); return;
 		}
+		/* 1.6.3 (docs/plan-1.6.3.md Part 19, item 2): POST sys/anyway, "Update anyway, using the open driver until it is
+		   ready": the update held for want of a system extension's build (sys/status's "held") downloaded without it, as a
+		   job like sys/download (which needs no administrator either); nothing from the page but the request */
+		if (!strcmp(w, "anyway") && post) {
+			if (job_running()) { reply_err(r->fd, 409, "another task is still running"); return; }
+			const char *aa[] = { "updates", "anyway", NULL }; char *o = root_out(aa, 1);
+			if (!o || strstr(o, "No update is held")) { reply_err(r->fd, 409, "no update is held"); free(o); return; } free(o);
+			const char *av[] = { "updates", "download", NULL }; root_job("system-update", av); reply_ok(r->fd, "started"); return;
+		}
 		if (!strcmp(w, "rollback")) { const char *av[] = { "updates", "rollback", NULL }; char *o = root_out(av, 1); reply_ok(r->fd, o); free(o); return; }
 		/* 1.6.0 (the owner, 2026-11-16): Roll back to the last stable version. GET sys/stable: what it would do here (the last
 		   stable release from what the last check saw, whether this system is one, and whether that release reads this
