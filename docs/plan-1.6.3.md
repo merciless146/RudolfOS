@@ -3496,7 +3496,7 @@ in `iso/systools/htmlsinks.json`.
     of `<head>` (before the page's `<meta charset>`) listed by hash, as the page's own are. String predicates
     (`waitForFunction("…")`, which evals in the page on every poll) are polled from the test, each try a CDP evaluation
     (keyring60, blzdev60, blzguard161, blitzknow60, signin_t; same_t's one made a function). net57's and games58's test frames
-    are files of the test's own, not srcdoc frames. `sanitize59_t.js` tests the first wall alone (its canaries are inline
+    are files of the test's own, not srcdoc frames. `sanitize59_t.js` and `hostile59_t.js` test the first wall alone (their canaries are inline
     handlers, which the second wall would stop: the page is served there without its policy, said in the test).
   - **The second wall, tested:** `csp163d_t.js` (12/12; 6/12 with the policy taken away, so it tells): safeHtml weakened in the
     test (it gives back what it gets), a document with scripts, handlers, a javascript: link and form, a srcdoc frame and another
