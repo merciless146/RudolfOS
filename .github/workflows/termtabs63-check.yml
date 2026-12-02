@@ -8,7 +8,8 @@ on:
     branches: ['terminal-tabs']
   pull_request:
     paths: ['desktop/term26.js', 'desktop/base_v24.html', 'desktop/linux26.js', 'iso/qt/shell2/termtabs63_t.js',
-            'iso/qt/shell2/terminal56_t.js', '.github/workflows/termtabs63-check.yml']
+            'iso/qt/shell2/terminal56_t.js', 'iso/sys/rudolf-debian.c', 'iso/qt/host/termbusy164_t.sh', 'desktop/tbprog61.js',
+            '.github/workflows/termtabs63-check.yml']
 permissions: {contents: read}
 jobs:
   tabs:
@@ -22,5 +23,7 @@ jobs:
         run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
       - name: termtabs63_t.js
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/termtabs63_t.js
+      - name: 'termbusy164_t.sh (1.6.4, a command running in the Linux terminal, as its server sees it)'
+        run: sh iso/qt/host/termbusy164_t.sh
       - name: terminal56_t.js (1.5.6's own check, whose ＋ and prompt() cases follow the new rule)
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/terminal56_t.js

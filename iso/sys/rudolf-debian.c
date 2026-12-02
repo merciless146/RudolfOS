@@ -620,11 +620,19 @@ static void tadd(const char *p, ssize_t n)
 	tend += n; if (tend - tstart > TBUF) tstart = tend - TBUF;
 }
 typedef struct { int fd; long long off; time_t until; } waiter;
+/* 1.6.4 (the owner, 2026-12-01, the Dell: "I have npm installing ... with the terminal minimized. The loading visual is not
+   showing on the taskbar button for it"): 1 while a command runs in the shell, from the terminal's own foreground process
+   group against its session: the shell made the session (setsid), so its own group is the session's while it waits at its
+   prompt, and a command's group while one runs (bash's job control). Asked on the master side, the kernel answers for the
+   terminal's other end, in this process's own PID namespace (the shell is in the sandbox's). After the offset of each read's
+   answer, so the Terminal's minimized taskbar button can show its creeping fill (tbprog61.js) */
+static int t_m = -1;
+static int t_fg(int done) { if (done || t_m < 0) return 0; pid_t pg = tcgetpgrp(t_m), sid = tcgetsid(t_m); return pg > 0 && sid > 0 && pg != sid; }
 static void send_from(int fd, long long off, int done, int code)
 {
 	if (off < tstart) off = tstart; if (off > tend) off = tend;
 	if (done && off >= tend) { dprintf(fd, "X %d\n", code); return; }
-	dprintf(fd, "%lld\n", tend);
+	dprintf(fd, "%lld %d\n", tend, t_fg(done));
 	for (long long o = off; o < tend; ) {
 		long long s = o % TBUF, n = tend - o; if (s + n > TBUF) n = TBUF - s;
 		ssize_t w = write(fd, tb + s, n); if (w <= 0) break; o += w;
@@ -671,6 +679,7 @@ static int cmd_pty(const char *id, int root)
 	if (recvmsg(sv[0], &mh, 0) == 1) { struct cmsghdr *cm = CMSG_FIRSTHDR(&mh); if (cm && cm->cmsg_type == SCM_RIGHTS) memcpy(&m, CMSG_DATA(cm), sizeof(int)); }
 	close(sv[0]);
 	if (m < 0) { unlink(sp); _exit(1); }
+	t_m = m;
 	waiter w[32]; int nw = 0, done = 0, code = 0; time_t ended = 0;
 	signal(SIGPIPE, SIG_IGN);
 	for (;;) {

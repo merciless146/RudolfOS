@@ -30,7 +30,7 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
       if (u.startsWith('debian/status')) { window.__calls++; if (window.__fails > 0) { window.__fails--; throw new Error('rudolfd is not ready') } return {...window.__st} }
       if (u.startsWith('debian/apps')) return {apps: []};
       if (u.startsWith('term/open')) return {id: 't1'};
-      if (u.startsWith('term/read')) { await new Promise(r => setTimeout(r, 150)); return {data: null, off: 0} }
+      if (u.startsWith('term/read')) { await new Promise(r => setTimeout(r, 150)); const j = {data: null, off: 0}; if (window.__busy !== undefined) j.busy = window.__busy; if (window.__out) { j.data = btoa(window.__out); window.__out = '' } return j }
       if (u.startsWith('term/')) return {ok: true};
       return {ok: true};
     };
@@ -97,6 +97,27 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
   await wait(900);
   m = await p.evaluate(() => [...document.querySelectorAll('.cmenu .cmi')].map(d => d.textContent));
   ok('Ctrl+Shift+T opens the same two ways', m.length == 2 && /Command Prompt/.test(m[0]) && /Linux/.test(m[1]), m);
+
+  // ---- 6. (1.6.4, the owner on the Dell: npm installing in a minimized Terminal showed nothing on its button) a command running in a
+  //         Linux tab (term/read's busy: rudolf-debian's foreground process group) is the window's creeping fill; it ends with the command
+  const tp = () => p.evaluate(() => { const u = termOpen(), st = u && TBP.m.get(u.W); return st ? Object.keys(st.src).filter(k => /^term/.test(k)).map(k => k + '=' + st.src[k]) : [] });
+  await p.evaluate(() => { window.__busy = false; const u = termOpen(); u.W.minimize ? u.W.minimize() : 0 }); await wait(600);
+  let t0 = await tp();
+  await p.evaluate(() => { window.__busy = true }); await wait(700); let t1 = await tp();
+  ok('a command running in a Linux tab: the window reports busy (the creeping fill on its taskbar button); nothing while the shell waits at its prompt', t0.length == 0 && t1.length == 1 && /=busy$/.test(t1[0]), [t0, t1]);
+  await p.evaluate(() => { window.__busy = false }); await wait(700); let t2 = await tp();
+  ok('...and when the command ends (the shell has the terminal again), the window reports nothing', t2.length == 0, t2);
+  // apt's own line (the owner's second photo: "Progress: [ 40%]", in colour, split across two reads) and OSC 9;4: the real percentage
+  await p.evaluate(() => { window.__busy = true; window.__out = 'Unpacking x ...\r\n\x1b7\x1b[24;0f\x1b[42m\x1b[30mProgress: [ 4' }); await wait(500);
+  await p.evaluate(() => { window.__out = '0%]\x1b[49m\x1b[39m [#####.....]\x1b8' }); await wait(700); let t3 = await tp();
+  await p.evaluate(() => { window.__out = '\x1b]9;4;1;65\x07' }); await wait(700); let t4 = await tp();
+  await p.evaluate(() => { window.__out = '\x1b]9;4;3\x07' }); await wait(700); let t5 = await tp();
+  await p.evaluate(() => { window.__out = 'Progress: [ 80%]' }); await wait(500); await p.evaluate(() => { window.__busy = false }); await wait(700); let t6 = await tp();
+  ok('a program\'s own percentage is the fill\'s: apt\'s "Progress: [ 40%]" (in colour, split across two reads), then OSC 9;4 (65 %, then no percentage: busy again); all gone when the command ends', String(t3) == 'term1=40' && String(t4) == 'term1=65' && String(t5) == 'term1=busy' && t6.length == 0, [t3, t4, t5, t6]);
+  await p.evaluate(() => { window.__busy = true }); await wait(700);
+  await p.evaluate(() => { const u = termOpen(); [...u.W.body.querySelectorAll('.dttab')].filter(t => /Debian/.test(t.textContent)).forEach(t => { const x = t.querySelector('b'); x && x.click() }) }); await wait(700);
+  ok('...and a Linux tab closed while its command runs takes its report with it', (await tp()).every(x => !/=busy$/.test(x)) , await tp());
+  await p.evaluate(() => { window.__busy = undefined });
 
   ok('no page errors', !errs.length, errs);
   console.log(R.filter(Boolean).length + '/' + R.length + ' passed'); await b.close(); srv.close(); process.exit(R.every(Boolean) ? 0 : 1)

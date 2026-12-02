@@ -8,6 +8,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **a minimized Terminal showed nothing while a Linux command ran** (npm installing, on the Dell). Its taskbar button
+  now shows the loading fill while a command runs in any of its Linux tabs, and stops when the shell is back at its prompt.
+  A command sent to the background (&) does not count.
 - New: **Rudolf OS's partition can be made larger later**, when it was installed beside another system: into
   free space right after it, while Rudolf OS runs, an administrator's password asked. Only Rudolf OS's own partition is
   changed (found by the identity recorded when it was installed), no partition's start is moved, and a grow that stops

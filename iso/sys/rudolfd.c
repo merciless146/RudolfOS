@@ -2257,7 +2257,8 @@ static void api_term(struct req *r, const char *what)
 		unsigned char *nl = memchr(b, '\n', n); str j = {0};
 		if (!nl) sadd(&j, "{\"ok\":true,\"off\":%lld,\"data\":\"\"}", off);
 		else if (b[0] == 'X') sadd(&j, "{\"ok\":true,\"exit\":%d}", atoi((char *)b + 2));
-		else { *nl = 0; sadd(&j, "{\"ok\":true,\"off\":%lld,\"data\":\"", atoll((char *)b)); b64(&j, nl + 1, n - (nl + 1 - b)); sadd(&j, "\"}"); }
+		else { *nl = 0; char *bz = strchr((char *)b, ' ');   /* (1.6.4: "OFFSET BUSY": a command running in the shell, rudolf-debian's t_fg) */
+			sadd(&j, "{\"ok\":true,\"off\":%lld,\"busy\":%s,\"data\":\"", atoll((char *)b), bz && bz[1] == '1' ? "true" : "false"); b64(&j, nl + 1, n - (nl + 1 - b)); sadd(&j, "\"}"); }
 		free(b); reply_json(r->fd, &j); return;
 	}
 	if (!strcmp(what, "write")) {
