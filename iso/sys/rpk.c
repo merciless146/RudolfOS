@@ -466,6 +466,10 @@ static const char *sysext_walk(const char *top, const char *rel, const char *nam
 }
 /* verifies a downloaded or local package file and installs it in place of any older copy */
 static int MISMATCH;   /* (1.6.0) the last install_file was refused because the download did not match the list */
+/* (1.6.3 Part 19, item 2) rpk sysext-stage: every check of an install, then the file kept in this folder (the new slot's
+   ext/, for rudolf-update) instead of being installed */
+static const char *STAGE;
+static char STAGE_WHY[240];
 static int install_file(const char *path, const char *want_name, const char *want_sha, int from_disc)
 {
 	const char *why = NULL; VCLASS = 0; MISMATCH = 0;
@@ -506,6 +510,14 @@ static int install_file(const char *path, const char *want_name, const char *wan
 	if (!bad && lib && !refuse) { info_t cur; if (!installed_info(name, &cur)) {
 		if (cls == 3) { if (strcmp(iget(&cur, "signed"), "developer") || strcmp(iget(&cur, "certkey"), CERT.key)) refuse = "it would replace a package from someone else"; }
 		else if (strcmp(iget(&cur, "signed"), "library")) refuse = "it would replace a package that came with Rudolf OS"; } }
+	if (STAGE && !bad && !refuse) {
+		char sv[48]; snprintf(sv, sizeof sv, "%s", iget(&in, "version"));
+		{ char *u[] = {"umount", "-d", tmpd, NULL}; spawn(u, 1); }
+		char d[400], dn[420]; snprintf(d, sizeof d, "%s/%s.rpk", STAGE, name); snprintf(dn, sizeof dn, "%s.new", d);
+		char *c[] = {"cp", (char *)path, dn, NULL}; if (spawn(c, 1) || rename(dn, d)) { unlink(dn); snprintf(STAGE_WHY, sizeof STAGE_WHY, "it could not be kept (is the disk full?)"); say("  could not keep %s in %s", name, STAGE); return -1; }
+		say("staged %s %s", name, sv); return 0;
+	}
+	if (STAGE && (bad || refuse)) snprintf(STAGE_WHY, sizeof STAGE_WHY, "%s", refuse ? refuse : "its package information is missing or invalid");
 	if (!bad && !refuse) { char cmd[900]; snprintf(cmd, sizeof cmd, "%s/db", ROOT); mkdirs(cmd); char *c[] = {"cp", ip, dbt, NULL}; bad = spawn(c, 1) != 0;
 		if (!bad) { FILE *o = fopen(dbt, "a"); if (o) { fprintf(o, "\nsigned = %s\n", cls == 3 ? "developer" : lib ? "library" : "system");
 			if (cls == 3) fprintf(o, "certkey = %s\ndeveloper = %s\ngithub = %s\n", CERT.key, CERT.name, CERT.github); fclose(o); } else bad = 1; } }
@@ -784,6 +796,26 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "install-file")) {
 		if (argc < 3) die("usage: rpk install-file FILE"); lock();
 		say("Checking %s", argv[2]); load_available(); return install_file(argv[2], NULL, NULL, 0) ? 1 : 0;   /* (1.5.9: with the revocations) */
+	}
+	/* (1.6.3 Part 19, item 2) sysext-stage DIR NAME...: rudolf-update, before it switches to a new release, gets that
+	   release's builds of the installed extensions (RPK_KERNEL, RPK_BASE_ABI and RPK_SYSEXT_SOURCE the new slot's), each
+	   checked as an install checks it (the signed list's SHA-256, the release key, the base, the kernel, what it may
+	   hold, a revocation) and kept in DIR; installed from there at the first start of that slot (sysext assemble).
+	   One line each: "staged NAME VERSION", or "missing NAME: why"; exit 1 when one is missing. */
+	if (!strcmp(c, "sysext-stage")) {
+		if (argc < 4 || !SXOK) die("usage: rpk sysext-stage --system DIR NAME...");
+		const char *dir = argv[2]; struct stat ds; if (*dir != '/' || stat(dir, &ds) || !S_ISDIR(ds.st_mode)) die("sysext-stage: %s is not a folder", dir);
+		lock(); refresh(); load_available(); STAGE = dir; int bad = 0;
+		for (int i = 3; i < argc; i++) {
+			const char *n = argv[i]; if (!valid_name(n)) { say("missing %s: not a package name", n); bad++; continue; }
+			pkg_t *k = best(n); STAGE_WHY[0] = 0; char kr[80]; kernel_rel(kr);
+			if (!k || strcmp(k->kind, "sysext") || SRC[k->src].lib) { say("missing %s: no build for Linux %s on this base is published yet", n, kr); bad++; continue; }
+			char dl[400]; snprintf(dl, sizeof dl, "%s/tmp", ROOT); mkdirs(dl); snprintf(dl, sizeof dl, "%s/tmp/%s.stage", ROOT, n);
+			int r = fetch(&SRC[k->src], k->file, dl) ? (snprintf(STAGE_WHY, sizeof STAGE_WHY, "it could not be downloaded"), -1) : install_file(dl, n, k->sha, 0);
+			unlink(dl);
+			if (r) { say("missing %s: %s", n, *STAGE_WHY ? STAGE_WHY : MISMATCH ? "the download does not match the signed list" : "it was refused"); bad++; }
+		}
+		return bad != 0;
 	}
 	if (!strcmp(c, "install") || !strcmp(c, "remove")) {
 		if (argc < 3) die("usage: rpk %s NAME...", c); lock();

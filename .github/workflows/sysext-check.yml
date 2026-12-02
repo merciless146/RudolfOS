@@ -9,7 +9,7 @@ on:
   pull_request:
     paths: ['iso/sys/rpk.c', 'iso/sys/root/usr/lib/rudolf/sysext', 'iso/sys/root/usr/lib/rudolf/usbprint', 'iso/sys/rudolf-print.c',
       'iso/sys/root/usr/lib/rudolf/selftest', 'iso/pkgtools/rpk-tool.py', 'iso/ext/**', 'iso/systools/mkext.sh', 'iso/systools/baseabi.sh',
-      'iso/qt/host/sysext60_t.sh', 'iso/qt/host/usbprint60_t.sh', 'iso/qt/host/fixtures/sysextapi.c', 'iso/qt/host/fixtures/printuri.c', '.github/workflows/sysext-check.yml',
+      'iso/qt/host/sysext60_t.sh', 'iso/qt/host/extrel163_t.sh', 'iso/qt/host/extupdate163_t.sh', 'iso/sys/rudolf-update.c', 'iso/sys/rudolf-updates.c', 'iso/qt/host/usbprint60_t.sh', 'iso/qt/host/fixtures/sysextapi.c', 'iso/qt/host/fixtures/printuri.c', '.github/workflows/sysext-check.yml',
       'iso/sys/rudolfd.c', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd-webpw.inc', 'iso/sys/rudolfd-gpu.inc', 'iso/sys/rudolfd-game.inc', 'iso/qt/host/getgate163_t.sh', 'iso/qt/host/fixtures/apiroute.c']
 permissions: {contents: read}
 jobs:
@@ -23,5 +23,7 @@ jobs:
         run: sh iso/qt/host/getgate163_t.sh
       - name: sysext60_t.sh
         run: sudo sh iso/qt/host/sysext60_t.sh
+      - name: "extrel163_t.sh and extupdate163_t.sh (1.6.3 Part 19: per-kernel lists, kept with every update)"
+        run: sudo sh iso/qt/host/extrel163_t.sh && sudo bash iso/qt/host/extupdate163_t.sh
       - name: usbprint60_t.sh
         run: sudo sh iso/qt/host/usbprint60_t.sh   # (as root: its stand-in ipp-usb is never the runner's user's process)

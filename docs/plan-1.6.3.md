@@ -3141,6 +3141,14 @@ files, **205 MB to download**; nothing in the images.
   promotion that would take an extension away from computers on stable. `extensions.yml` stays for building by hand (its
   kernel extensions to the same per-kernel releases). Checked by `release-ext-check.yml` (throw-away keys, nothing
   published) and `qt/host/extrel163_t.sh`. Items 2 to 4 follow in their own PRs; item 5 after they are merged.
+- **Status (2026-12-02), item 2** (branch `p19-2-update-ext`, built on item 1's): `rudolf-update download` stages the installed
+  extensions' new builds in the new slot's `ext/` (`rpk sysext-stage`: every check of an install, the new slot's kernel, base
+  and `sysext-source`) before the slot is complete, and keeps the running slot's own builds in its `ext/`; `sysext assemble`
+  puts a slot's own build in place when the installed copy does not fit (the first start of an update, a roll-back). A
+  build that cannot be had holds the update (`held.txt`, `status`'s `held`, the health log: exit 10); `rudolf-update anyway`
+  (rudolfd `POST sys/anyway`, the updates helper) downloads it without, for that serial, and `ext-catchup` (after each
+  check) fetches the build once published. Tested on stand-in slots: `qt/host/extupdate163_t.sh`. The page's "held" box
+  and the notification read `sys/status`'s `held` (item 3's page work, Freebuff's).
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
