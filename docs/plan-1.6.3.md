@@ -3447,7 +3447,7 @@ in `iso/systools/htmlsinks.json`.
       (no `'unsafe-inline'`, no `'unsafe-eval'`), `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`,
       `form-action 'self'`, and `img-src`/`media-src`/`font-src` limited to `'self' data: blob:` plus what the desktop's own
       features need (named, each with its reason; documents' remote pictures go through item 2's choice).
-   e. **Trusted Types** in Chromium (`require-trusted-types-for 'script'`, with one policy whose HTML path is `safeHtml`):
+   e. **(Moved to 1.6.4, Part 0: the owner, 2026-12-02, "Move it to the start of 1.6.4".)** **Trusted Types** in Chromium (`require-trusted-types-for 'script'`, with one policy whose HTML path is `safeHtml`):
       every `innerHTML` that takes data must pass through it, so a new place that forgets to sanitize fails loudly instead of
       opening a hole. WebKit (Lite, Native) has no Trusted Types: there, `htmlsinks.py` stays the check.
    Lua, BlockLua, `.RAPP` apps and Ruffle keep running in their own sandboxed frames and workers, under their own policies.

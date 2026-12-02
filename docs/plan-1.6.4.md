@@ -21,7 +21,35 @@ it went, as `plan-1.6.3.md` does for the parts it took from 1.6.2.
 ## Parts
 A part's numbered bullet points are its **items**: a reference reads "Part 5, item 2" (AGENTS.md, Terms).
 
-### Part 1. The account's own folders (gap 1; the first part of 1.6.4)
+### Part 0. Trusted Types: every place that writes HTML into the desktop page goes through a reviewed policy (1.6.3 Part 20, item 3e, moved here; the owner, 2026-12-02: "Move it to the start of 1.6.4")
+The desktop page's strict Content-Security-Policy is enforced since 1.6.3 (Part 20, item 3d, #895): a document's script cannot run
+even if the sanitizer missed it. **Trusted Types** is the third wall: Chromium refuses any string written into an HTML sink
+(`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `srcdoc`, `DOMParser.parseFromString`, a script's `src`, a
+worker's URL) unless it comes from a named policy, so a new place that forgets to sanitize fails loudly instead of opening a hole.
+1.6.3 measured it (`CSP_TT=1`, Trusted Types reported only): one test alone (office_t) hands 57 distinct places' plain strings
+to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 18 `insertAdjacentHTML`, 11 `parseFromString`,
+9 `srcdoc`. A default policy that lets everything through would only rename the hole, so each place is converted.
+
+**Items:**
+1. **Two policies, no default:** `rudolf-doc` (HTML from data: files, messages, pages, anything a person or a site wrote; its only
+   path is `safeHtml`, document mode where it is a document) and `rudolf-ui` (the page's own templates; it accepts only what the
+   page builds, with every interpolated value escaped by `offEsc`/`esc`, checked by a test that feeds it data and expects the data
+   to come out as text). Script URLs and worker URLs through a third, `rudolf-url` (only the page's own `/a/`, `/lib/` and `blob:`
+   it made). No other policy may be created (`trusted-types rudolf-doc rudolf-ui rudolf-url`), none named `default`.
+2. **Converted file by file**, with `iso/systools/htmlsinks.json` as the list (125 files, 609 places reviewed in 1.6.3): each
+   sink rewritten to take a policy's output (or to build nodes with `textContent`/`createElement` where that is simpler), the
+   file's entries in `htmlsinks.json` marked converted, its tests passing with Trusted Types **reported** (`CSP_TT=1`) and
+   reporting nothing for that file. The files touching documents and the network first (WordPro, mail, Oracle's reader,
+   Notepad, File Explorer's previews, the Office apps), then the rest.
+3. **Enforced** in Chromium (`require-trusted-types-for 'script'` in the page's policy) once every file is converted and the whole
+   page-test suite reports nothing; a test that an `innerHTML` with a plain string is refused. Lite and Native (WebKit) have no
+   Trusted Types: `htmlsinks.py` stays their check, and a new unconverted sink fails `deadcheck.py` on every engine.
+4. **Frames of their own** (Ruffle, Blitzen, `.RAPP`, saved pages) keep their own policies; Trusted Types is the desktop page's.
+- **Who builds it:** the policies, `htmlsinks.py`'s check and the enforcement are Claude's (the page's security). The file-by-file
+  conversions are well-defined and long: Freebuff's, a file or a few per PR, each reviewed by Claude before the owner merges.
+- **For the owner:** nothing to see when it works; the desktop, the Office apps, mail and Oracle on Chromium as before.
+
+### Part 1. The account's own folders (gap 1; the first part of 1.6.4 after Part 0)
 `dl/*`'s `acct=` was compared with the signed-in account in the Archive Manager's PRs (#754, #755, #757): the list, the
 bytes, the ZIP, the extraction, the quarantine and the clear all belong to the account that signed in (with nobody signed
 in nothing is refused, the sign-in screen's moment), with the guest's and the shared store open to nobody's own. `home/*` was not, and there is no administrator's way to open another
@@ -434,6 +462,7 @@ never another system's, never Windows' recovery partition, and it never moves a 
 The owner's list is the gap analysis' ranking, and this plan keeps that numbering: Part 1 is a security gap, Part 5
 continues code that is in review today, Part 6 is the one part a person feels every day, and Parts 2, 3 and 4 are the
 longest (Part 4 needs a Windows computer to test on).
+0. **Part 0** — Trusted Types (the owner, 2026-12-02: at the start of 1.6.4); its conversions can run beside the parts after it.
 1. **Part 1** — the account's own folders (a hole, and small).
 2. **Part 5** — the Archive Manager's items 2 to 8 (its item 1 is in review).
 3. **Part 6** — File Explorer, step 1.
