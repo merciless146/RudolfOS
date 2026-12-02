@@ -7,6 +7,8 @@ const WWW = path.join(__dirname, '../../../iso/www');
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 600) : '')) };
 const T = {'.js': 'text/javascript', '.html': 'text/html', '.wasm': 'application/wasm', '.json': 'application/json'};
 const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.split('?')[0]);
+  // (1.6.3 Part 20, item 3d: the test's listening frame is a file of the test's own, not a srcdoc frame: a srcdoc frame has the page's policy, which runs no inline script but the page's own)
+  if (u == '/t-ofl.html') { s.writeHead(200, {'content-type': 'text/html'}); return s.end("<!doctype html><script>addEventListener('message',function(e){parent.__got=e.data})</script>") }
   const f = path.join(WWW, u == '/' ? 'index.html' : path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
   s.writeHead(200, {'content-type': T[path.extname(f)] || 'application/octet-stream'}); fs.createReadStream(f).pipe(s) }).listen(8168, '127.0.0.1');
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -43,7 +45,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // 5. Oracle's offline page
   const pg = await q("(()=>{window.__net=1;const s=NETST.state;NETST.state='off';const d=secPage('https://example.com/news',(t,h,x)=>({t,h,x:x||''}),(u,t)=>t,s=>String(s));NETST.state=s;return d})()");
   ok('5. Oracle offline: "No internet connection", and it opens the page by itself once online', pg && pg.t == 'No internet connection' && /opens by itself once this computer is online/.test(pg.h) && /rudolf-online/.test(pg.x) && /go\(U\)/.test(pg.x) && /https:\/\/example.com\/news/.test(pg.x), pg);
-  await q("(()=>{const f=document.createElement('iframe');f.id='ofl';f.srcdoc=\"<script>addEventListener('message',function(e){parent.__got=e.data})<\\/script>\";document.body.appendChild(f);return 1})()"); await wait(300);
+  await q("(()=>{const f=document.createElement('iframe');f.id='ofl';f.src='/t-ofl.html';document.body.appendChild(f);return 1})()"); await wait(300);
   // 6. online: the event, the waits, the frames
   await q("(()=>{M.up=true;return net31Poll()})()"); await wait(500);
   ok('6. online: "rudolf-online" fires once, netWait and the button go on', (await q("__ev")) == 1 && (await q("__w")) == 'online' && (await q("__g")) == 'go' && /^$/.test(await q("__gate[1]")), [await q("__ev"), await q("__gate")]);

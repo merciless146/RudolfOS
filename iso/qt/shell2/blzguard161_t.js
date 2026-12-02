@@ -82,7 +82,7 @@ const URL0 = 'http://127.0.0.1:' + PORT + '/';
   M.session = {ok: true, id: acct.id, n: 'Ann', r: 'admin', pk: acct.pk, fk: acct.fk};
   const hooks = `window.__clip=[];try{navigator.clipboard.writeText=t=>{__clip.push(String(t));return Promise.resolve()}}catch(e){}
     window.__spoken=[];try{speechSynthesis.speak=u=>{__spoken.push(String(u.text))}}catch(e){}`;
-  const until = (pg, f, t) => pg.waitForFunction(f, null, {timeout: t || 30000}).then(() => true).catch(() => false);
+  /* (1.6.3 Part 20, item 3d: a string predicate polled from here, each try a CDP evaluation: the page's policy runs no eval, which waitForFunction's string form needs) */ const until = (pg, f, t) => (async () => { const e = Date.now() + (t || 30000); while (Date.now() < e) { if (await pg.evaluate(f).catch(() => 0)) return true; await new Promise(r => setTimeout(r, 100)) } throw new Error('timed out') })().then(() => true).catch(() => false);
   const results = {};
   for (const mode of ['Standard', 'Native']) {
     if (mode == 'Native') { await p.close(); M.engine = 'native'; p = await ctx.newPage(); watch(p);

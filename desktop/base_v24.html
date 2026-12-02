@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<!-- 1.6.2 (docs/plan-1.6.2.md Part 14): no script from another site runs in this page or its own frames (it holds rudolfd's token); rudolfd sends the same policy (serve_index) -->
-<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:">
+<!-- 1.6.2 (docs/plan-1.6.2.md Part 14): no script from another site runs in this page or its own frames (it holds rudolfd's token); rudolfd sends the same policy (serve_index).
+     1.6.3 (docs/plan-1.6.3.md Part 20, item 3d): strict and enforced: build19.py (csphash.policy) writes rudolfd.c's CSP_SCRIPT and CSP_REST here
+     with the page's own inline scripts' hashes; no 'unsafe-inline', no 'unsafe-eval' -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:">
 <script>/* 1.6.3 (docs/plan-1.6.3.md Part 20, item 3b): rudolfd's values for this page (its token, how the system started, the engine)
    come as data, never as a script (<script type="application/json" id="rudolfd-boot">): read here, before anything else runs.
    With them, the page's error reporter (uncaught errors to /api/clientlog) and its storage copy (localStorage sent to rudolfd,

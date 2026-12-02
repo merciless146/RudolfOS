@@ -3501,6 +3501,40 @@ in `iso/systools/htmlsinks.json`.
 - **Who builds it:** Claude (the page's security: the sanitizer, the policy and rudolfd's report request).
 - **For the owner (hardware):** on Chromium, Lite and Native: open a Word file, a web page saved to C:, and a mail with pictures;
   the desktop looks as before, pictures from the internet wait for "Show them", and nothing else changed.
+- **Status (2026-12-02), item 3d** (branch `p20-3d-enforce`): **enforced.**
+  - rudolfd's page reply sends `Content-Security-Policy` (no longer Report-Only): `CSP_SCRIPT` with the page's own hashes and
+    `CSP_REST`, reports still to `csp/report`. The page's own copy (its `<meta http-equiv>`) is written by `build19.py`
+    (`csphash.policy`) from rudolfd.c's two lines and the same hashes (less `frame-ancestors` and the report address, which a
+    meta cannot carry), so Chromium, Lite and Native have it even from a server that sends none. No `'unsafe-inline'`, no
+    `'unsafe-eval'` anywhere (`noremote.py`, `noremote162_t.js` and `cspreport163_t.sh` check it).
+  - **What the desktop's own features need, named:** `img-src` and `media-src` are `'self' data: blob: https: http:`: Oracle's own
+    pages are srcdoc frames with the page's policy and show the web's pictures and media (Wikipedia's pictures, the map's tiles,
+    the search results' pictures, Flathub's app icons, a picture, song or film opened by its address: `mediaDoc`), and a
+    document's internet pictures load once the person chose Show them (item 2's choice keeps them back before that; the policy
+    cannot tell the two apart). `font-src 'self' data: blob:` (no feature needs another). `connect-src` stays unlimited (1.5.9's
+    reason: downloads and the apps' imports).
+  - **The page tests:** the harness enforces (`iso/qt/csp`, `CSP_ENFORCE=1`, the default in `csp-check.yml`): the same policy
+    as rudolfd's, on the desktop's own page only (a test's stand-in desk is left alone), a test's own values injected at the top
+    of `<head>` (before the page's `<meta charset>`) listed by hash, as the page's own are. String predicates
+    (`waitForFunction("…")`, which evals in the page on every poll) are polled from the test, each try a CDP evaluation
+    (keyring60, blzdev60, blzguard161, blitzknow60, signin_t; same_t's one made a function). net57's and games58's test frames
+    are files of the test's own, not srcdoc frames. `sanitize59_t.js` and `hostile59_t.js` test the first wall alone (their canaries are inline
+    handlers, which the second wall would stop: the page is served there without its policy, said in the test).
+  - **The second wall, tested:** `csp163d_t.js` (12/12; 6/12 with the policy taken away, so it tells): safeHtml weakened in the
+    test (it gives back what it gets), a document with scripts, handlers, a javascript: link and form, a srcdoc frame and another
+    site's script shown in the page, inserted as a fragment (where a `<script>` would run) and opened in WordPro: nothing runs,
+    each stopped thing is reported; eval, Function, setTimeout with a string, an added inline script, a javascript: frame and an
+    innerHTML handler refused; WebAssembly (Luau) still compiles. `csp-check.yml` runs it with csp163, b, c and sanitize59 on
+    every pull request that touches the policy (`wall`).
+  - **Reports over the whole page-test suite, enforced:** see the PR (Chromium: every `shell2` test; WebKit: the Lite tests
+    and native59). Before (item 3a's run on `main`, reported only): 36 distinct, 269 reports.
+  - **Left:** item 3e (Trusted Types). Measured with `CSP_TT=1` (Trusted Types reported only, through the harness): one test
+    (office_t) alone hands 57 distinct places' plain strings to sinks (innerHTML 170 times, DOMParser 35, insertAdjacentHTML 3,
+    a script's src 4, a service worker 2); the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 18
+    `insertAdjacentHTML`, 11 `parseFromString`, 9 `srcdoc`. Each must go through a policy (safeHtml's for data, a reviewed one
+    for the page's own templates) before `require-trusted-types-for 'script'` can be enforced; a default policy that lets
+    everything through would only rename the hole. A part of its own (1.6.4), worked file by file with `htmlsinks.json` as the
+    list. The owner's two open choices are unchanged here (items 6 and 7, their own task).
 - **Status (2026-12-02), items 1 and 2** (branch `p20-1-docmode`): document mode in `desktop/sanitize59.js`, as
   `safeHtml(html, {doc: BOX})`, with `docShow(BOX, html)`, `docBar(BOX)`, `docHtml(BOX)` and `docClone(BOX)`.
   - **Styles:** a document's styles are read by a constructable `CSSStyleSheet`, never applied while parsing, and written
