@@ -5212,6 +5212,30 @@ static void api_beside(struct req *r, const char *p, int post)
 	const char *av[] = { "drives", rm ? "beside-remove" : "beside-install", d, *sb ? sb : NULL, NULL };
 	root_job("install", av); reply_ok(r->fd, rm ? "removing" : "installing"); return;
 }
+/* 1.6.4 (docs/plan-1.6.4.md Part 9, item 1): Make Rudolf OS larger. install/grow-plan: what can be done (grow.sh plan; writes
+   nothing); install/grow?size=GB|max: Rudolf OS's own partition grown into the free space right after it, while it runs, an
+   administrator's name and password checked here (always: an installed system has accounts). No drive is named: the drives
+   helper grows only the RUDOLFDATA Rudolf OS runs from, matched by the GPT partition GUID recorded when it was installed. */
+static void api_grow(struct req *r, const char *p, int post)
+{
+	if (!strcmp(p, "install/grow-plan")) {
+		const char *av[] = { "drives", "grow-plan", NULL }; char *o = root_out(av, 1);
+		str js = {0}; sadd(&js, "{\"ok\":true,\"can\":%s,\"plan\":", o && strstr(o, "\nThe plan can be done.") ? "true" : "false"); sjson(&js, o ? o : ""); sadd(&js, "}");
+		free(o); reply_json(r->fd, &js); return;
+	}
+	if (!post) { reply_err(r->fd, 400, "use POST"); return; }
+	char *sz = qparam(r->query, "size"), sb[8] = "";
+	if (!sz || (strcmp(sz, "max") && (!*sz || *sz == '0' || strlen(sz) > 5 || strspn(sz, "0123456789") != strlen(sz)))) { reply_err(r->fd, 400, "the size is a whole number of GB, or max"); return; }
+	snprintf(sb, sizeof sb, "%s", sz);
+	char *an = NULL, *ap = NULL, why[200] = "";
+	if (r->body && r->blen && r->body[0] == '{') { an = dbody_field(r, "n"); ap = dbody_field(r, "p"); }
+	int adm = desk_admin_check(an ? an : "", ap ? ap : "", why, sizeof why); dfree_secret(ap);
+	if (adm) { free(an); reply_err(r->fd, adm == 429 ? 429 : 403, why[0] ? why : "an administrator's name and password are needed"); return; }
+	if (job_running()) { free(an); reply_err(r->fd, 409, "another job is running"); return; }
+	health_add("disk", "Make Rudolf OS larger (%s GB) asked by %.60s", sb, an ? an : ""); free(an);
+	const char *av[] = { "drives", "grow-apply", sb, NULL };
+	root_job("grow", av); reply_ok(r->fd, "growing");
+}
 static void api(struct req *r)
 {
 	const char *p = r->path + 5;   /* after /api/ */
@@ -5734,7 +5758,7 @@ static void api(struct req *r)
 	   settings25.js audio, mictest59.js audio/mics, blitzdiag57.js ai/facts), and each was answered 400 "use POST" here. Only
 	   these names, and "audio" only without card= (which chooses the sound card): every action stays POST only. */
 	if (!post) {
-		static const char *const reads[] = { "accounts/users", "sys/stable", "print/usb", "orawin/session", "torwin/session", "web/fedcm", "audio/mics", "ai/facts", "install/beside-plan", NULL };   /* (install/beside-plan: 1.6.3 Part 12, a dry run that writes nothing) */
+		static const char *const reads[] = { "accounts/users", "sys/stable", "print/usb", "orawin/session", "torwin/session", "web/fedcm", "audio/mics", "ai/facts", "install/beside-plan", "install/grow-plan", NULL };   /* (install/beside-plan: 1.6.3 Part 12, a dry run that writes nothing) */
 		int rd_ok = 0;
 		for (int i = 0; reads[i]; i++) if (!strcmp(p, reads[i])) rd_ok = 1;
 		if (!strcmp(p, "audio") && !qparam(r->query, "card")) rd_ok = 1;
@@ -6090,6 +6114,7 @@ static void api(struct req *r)
 		reply_ok(r->fd, "all saved data will be erased at the next start"); return;
 	}
 	if (!strcmp(p, "install/beside-plan") || !strcmp(p, "install/beside") || !strcmp(p, "install/beside-remove")) { api_beside(r, p, post); return; }   /* (1.6.3 Part 12, item 3) */
+	if (!strcmp(p, "install/grow-plan") || !strcmp(p, "install/grow")) { api_grow(r, p, post); return; }   /* (1.6.4 Part 9, item 1) */
 	if (!strcmp(p, "install")) {
 		char *d = qparam(r->query, "disk"), *c = qparam(r->query, "confirm");
 		if (!safe_word(d, 16) || !c || strcmp(c, d)) { reply_err(r->fd, 400, "confirm by sending the disk name twice"); return; }

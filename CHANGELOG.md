@@ -8,6 +8,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New: **Rudolf OS's partition can be made larger later**, when it was installed beside another system: into
+  free space right after it, while Rudolf OS runs, an administrator's password asked. Only Rudolf OS's own partition is
+  changed (found by the identity recorded when it was installed), no partition's start is moved, and a grow that stops
+  part-way is finished at the next start. Free space elsewhere on the drive is shown with why it cannot be used.
 - Changed: **one encryption helper.** Opening another system's encrypted volume (Bring your files' BitLocker) goes through
   one root helper, the start of 1.6.4's encryption work: the key reaches it only on standard input and is never held by a
   script, Rudolf OS's own partitions and anything mounted or in use are refused, and every other volume opens read-only. What

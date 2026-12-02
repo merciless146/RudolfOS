@@ -4,6 +4,7 @@
  * GPL-2.0-or-later.
  *
  *   rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]
+ *   rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --grow N:LAST --guid GUID [--dry-run]     (1.6.4)
  *
  * HDR_CRC:ENTRIES_CRC is the table as the plan read it (rudolf-gpt list's "table" line): if the drive's table is not that
  * table now, byte for byte as far as its checksums tell, nothing is written. KIND is esp (an EFI system partition) or linux
@@ -24,6 +25,13 @@
  * RUDOLFMEDIA or RUDOLFDATA, of the kinds Rudolf OS adds (an EFI system partition or a Linux file system); any other entry is
  * refused, so no other system's partition can ever be taken out this way. Its sectors are not touched (the space becomes free).
  * Install beside uses it to take its partitions out again when it cannot finish, and Remove Rudolf OS from this drive.
+ * 1.6.4 (docs/plan-1.6.4.md Part 9, item 1): --grow N:LAST --guid GUID moves the end of RUDOLFDATA, and nothing else, to LAST:
+ * only an entry named RUDOLFDATA of the Linux kind, whose unique GUID is GUID (the one recorded when it was installed, so that
+ * another drive's RUDOLFDATA is never the one grown), only later (never smaller: shrinking is done offline, from Recovery),
+ * only into free space directly after it (no partition between), ending on a whole MiB inside the usable area. Its start is
+ * never moved. It is used alone (no --add or --remove with it), and a block device is opened without O_EXCL then, because
+ * RUDOLFDATA is mounted while Rudolf OS runs: only the two tables' sectors are written, as for --add; the caller then tells the
+ * kernel the partition's new size (partx -u) and grows the file system. Prints: grown N OLD_LAST NEW_LAST.
  * Prints, for each partition added: added N FIRST LAST KIND PARTGUID   (or with --dry-run: would-add ..., nothing written);
  * for each taken out: removed N NAME.
  * Exit: 0 done; 2 usage; 3 the table cannot be trusted or is not the one expected; 4 a partition that cannot go there;
@@ -33,6 +41,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <stdint.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -108,7 +117,8 @@ struct add { uint64_t a, b; const unsigned char *type; const char *kind; char na
 
 int main(int argc, char **argv)
 {
-	const char *dev = NULL, *expect = NULL; struct add ad[3]; int na = 0, dry = 0; unsigned rmv[3]; int nr = 0;
+	const char *dev = NULL, *expect = NULL, *gguid = NULL; struct add ad[3]; int na = 0, dry = 0; unsigned rmv[3]; int nr = 0;
+	unsigned gn = 0; uint64_t glast = 0;   /* (--grow) */
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--expect") && i + 1 < argc) expect = argv[++i];
 		else if (!strcmp(argv[i], "--dry-run")) dry = 1;
@@ -126,15 +136,21 @@ int main(int argc, char **argv)
 			if (nr == 3) return no(2, "at most three partitions are taken out");
 			char *e2; unsigned long v = strtoul(argv[++i], &e2, 10); if (*e2 || !v || v > 128) return no(2, "--remove N: a partition's number");
 			rmv[nr++] = (unsigned)v;
-		} else if (!dev && argv[i][0] != '-') dev = argv[i];
-		else return no(2, "usage: rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]");
+		} else if (!strcmp(argv[i], "--grow") && i + 1 < argc) {
+			unsigned long long l; int used = 0; if (gn || sscanf(argv[++i], "%u:%llu%n", &gn, &l, &used) != 2 || argv[i][used] || !gn || gn > 128) return no(2, "--grow N:LAST, once");
+			glast = l;
+		} else if (!strcmp(argv[i], "--guid") && i + 1 < argc) gguid = argv[++i];
+		else if (!dev && argv[i][0] != '-') dev = argv[i];
+		else return no(2, "usage: rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] | --grow N:LAST --guid GUID [--dry-run]");
 	}
 	unsigned eh = 0, ee = 0;
-	if (!dev || (!na && !nr) || !expect || sscanf(expect, "%8x:%8x", &eh, &ee) != 2) return no(2, "usage: rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]");
+	if (gn && (na || nr || !gguid || strlen(gguid) != 36)) return no(2, "--grow N:LAST --guid GUID, alone (no --add or --remove with it)");
+	if (!gn && gguid) return no(2, "--guid goes with --grow");
+	if (!dev || (!na && !nr && !gn) || !expect || sscanf(expect, "%8x:%8x", &eh, &ee) != 2) return no(2, "usage: rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]");
 
 	struct stat st; if (stat(dev, &st)) { printf("refused %s: %s\nNothing was written.\n", dev, strerror(errno)); return 2; }
 	if (!S_ISBLK(st.st_mode) && !S_ISREG(st.st_mode)) return no(2, "not a drive or a drive's image");
-	fd = open(dev, (dry ? O_RDONLY : O_RDWR) | O_CLOEXEC | (S_ISBLK(st.st_mode) && !dry ? O_EXCL : 0));
+	fd = open(dev, (dry ? O_RDONLY : O_RDWR) | O_CLOEXEC | (S_ISBLK(st.st_mode) && !dry && !gn ? O_EXCL : 0));   /* (--grow: RUDOLFDATA is mounted) */
 	if (fd < 0) { printf("refused %s: %s%s\nNothing was written.\n", dev, strerror(errno), errno == EBUSY ? " (a partition on it is in use)" : ""); return 3; }
 	uint64_t bytes = 0;
 	if (S_ISBLK(st.st_mode)) { int s = 0; if (!ioctl(fd, BLKSSZGET, &s) && s >= 512 && s <= 4096) ss = (uint32_t)s; if (ioctl(fd, BLKGETSIZE64, &bytes)) bytes = 0; }
@@ -153,6 +169,24 @@ int main(int argc, char **argv)
 		if ((memcmp(e, T_ESP, 16) && memcmp(e, T_LINUX, 16)) || (strcmp(nm, "RUDOLFBOOT") && strcmp(nm, "RUDOLFMEDIA") && strcmp(nm, "RUDOLFDATA"))) {
 			snprintf(w, sizeof w, "partition %u is not one of Rudolf OS's own (RUDOLFBOOT, RUDOLFMEDIA, RUDOLFDATA): it is never taken out", rmv[i]); return no(4, w); }
 		for (int j = 0; j < i; j++) if (rmv[j] == rmv[i]) return no(2, "a partition named twice");
+	}
+	/* --grow: RUDOLFDATA, by its name, kind and GUID; later, only into the free space right after it */
+	uint64_t gold = 0; uint64_t al0 = 1048576 / ss;
+	if (gn) {
+		if (gn > t.np) return no(4, "there is no such partition entry");
+		const unsigned char *e = t.e + (size_t)(gn - 1) * t.es; char nm[40] = "", g[40]; size_t k = 0;
+		for (size_t c = 0; c + 1 < 72 && k + 1 < sizeof nm; c += 2) { if (!e[56 + c] && !e[57 + c]) break; nm[k++] = e[57 + c] ? '?' : (char)e[56 + c]; } nm[k] = 0;
+		if (memcmp(e, T_LINUX, 16) || strcmp(nm, "RUDOLFDATA")) { snprintf(w, sizeof w, "partition %u is not RUDOLFDATA (a Linux file system named RUDOLFDATA): only it is ever grown", gn); return no(4, w); }
+		snprintf(g, sizeof g, "%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X", le32(e + 16), le16(e + 20), le16(e + 22), e[24], e[25], e[26], e[27], e[28], e[29], e[30], e[31]);
+		if (strcasecmp(g, gguid)) { snprintf(w, sizeof w, "partition %u is a RUDOLFDATA, but not the one recorded when Rudolf OS was installed (%s, not %.36s)", gn, g, gguid); return no(4, w); }
+		gold = le64(e + 40);
+		if (glast <= gold) return no(4, "a partition is only grown here, never made smaller (that is done from Recovery)");
+		if ((glast + 1) % al0) return no(4, "the new end is not on a whole MiB");
+		if (glast > t.lu) { snprintf(w, sizeof w, "the new end (%llu) lies outside the drive's usable space (to %llu)", (unsigned long long)glast, (unsigned long long)t.lu); return no(4, w); }
+		static const unsigned char z0[16];
+		for (uint32_t j = 0; j < t.np; j++) { const unsigned char *f = t.e + (size_t)j * t.es; if (j == gn - 1 || !memcmp(f, z0, 16)) continue;
+			if (gold + 1 <= le64(f + 40) && le64(f + 32) <= glast) { snprintf(w, sizeof w, "the space it would grow into is not free: partition %u lies there", j + 1); return no(4, w); } }
+		printf("%s %u %llu %llu\n", dry ? "would-grow" : "planned-grow", gn, (unsigned long long)gold, (unsigned long long)glast);
 	}
 	/* where each goes: whole MiB, inside the usable area, over nothing, into the lowest empty entries */
 	uint64_t al = 1048576 / ss; static const unsigned char z[16]; uint32_t next = 0;
@@ -184,6 +218,7 @@ int main(int argc, char **argv)
 	char rname[3][40];
 	for (int i = 0; i < nr; i++) { unsigned char *e = ne + (size_t)(rmv[i] - 1) * t.es; size_t k = 0;
 		for (size_t c = 0; c + 1 < 72 && k + 1 < 40; c += 2) { if (!e[56 + c]) break; rname[i][k++] = (char)e[56 + c]; } rname[i][k] = 0; memset(e, 0, t.es); }
+	if (gn) put64(ne + (size_t)(gn - 1) * t.es + 40, glast);   /* (the end alone: its start, type, GUID, name and attributes as they were) */
 	for (int i = 0; i < na; i++) {
 		unsigned char *e = ne + (size_t)ad[i].slot * t.es; memset(e, 0, t.es);
 		memcpy(e, ad[i].type, 16); memcpy(e + 16, ad[i].guid, 16); put64(e + 32, ad[i].a); put64(e + 40, ad[i].b);
@@ -206,6 +241,7 @@ int main(int argc, char **argv)
 		printf("added %u %llu %llu %s %s\n", x->slot + 1, (unsigned long long)x->a, (unsigned long long)x->b, x->kind, g);
 	}
 	for (int i = 0; i < nr; i++) printf("removed %u %s\n", rmv[i], rname[i]);
+	if (gn) printf("grown %u %llu %llu\n", gn, (unsigned long long)gold, (unsigned long long)glast);
 	printf("table %08x %08x\n", le32(nh + 16), npc);
 	close(fd); return 0;
 }

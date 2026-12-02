@@ -298,6 +298,22 @@ never another system's, never Windows' recovery partition, and it never moves a 
   An interruption leaves a partition larger than its file system, which the next start finishes. Free space anywhere else
   on the drive (space freed later in Windows lands before Rudolf OS's partition) is shown with why it cannot be used:
   moving a partition's start is not done.
+
+  **Done, step 2 (2026-12-01), its requests (the page is next):**
+  - **The table:** `rudolf-gptadd --grow N:LAST --guid GUID` moves only the end of the entry named RUDOLFDATA whose
+    unique GUID is the one recorded at install. It grows only into free space right after the partition. It is used
+    alone, and opens the drive without O_EXCL, because RUDOLFDATA is mounted.
+  - **The record:** besideinst.sh writes RUDOLFDATA's GUID to `/persist/etc/rudolfdata.guid`. Install here uses MBR and
+    already fills its drive, so it has nothing to grow and needs no record.
+  - **The script:** `grow.sh plan | apply GB|max | finish`. It checks the file system's size after `resize2fs` and does not
+    trust the exit status alone. `finish` runs at each start, from espcheck's boot step.
+  - **The requests:** the drives helper's `grow-plan` and `grow-apply` (no drive is named: the one Rudolf OS runs from),
+    and rudolfd's `install/grow-plan` (GET) and `install/grow?size=GB|max` (POST, an administrator always).
+  - **The base layer:** `resize2fs` is added.
+  - **An encrypted RUDOLFDATA** is refused, unchanged, until Part 8 brings `crypt-resize`.
+  - **Tests:** `grow164_t.sh`. Its online cases need a kernel that grows a mounted ext4: GitHub's runner does, and CI
+    requires it. Also `admincheck163_t.sh` 20–23, and besideinst's 10b on CI.
+  - **Next:** the page, Settings › Storage › *Make Rudolf OS larger…* (Freebuff's, from the requests).
 - **2. Shrink, later, from Recovery or the USB stick only.** ext4 cannot shrink while it is in use, so *Make Rudolf OS
   smaller* is offered in Recovery's tools, never in the running system. A backup warning comes first. Then:
   1. the file system is checked (`e2fsck -f`) and shrunk to the size asked: at least 16 GB, and at least what the files
