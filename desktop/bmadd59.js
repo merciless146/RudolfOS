@@ -44,6 +44,6 @@ function oBmAdd(ctx){
   s.oninput=draw;draw();s.focus()});
  /* a file on this computer */
  $o('.bma-file').onclick=async()=>{if(typeof pickVfsFile!='function'){err('The file picker is not available here.');return}
-  o.style.display='none';const p=await pickVfsFile('Bookmark a file',n=>/\.(PDF|HTM|HTML|TXT|DOC|DOCX|MD|RDECK|RSHEET|PNG|JPG|JPEG|GIF|WEBP|SVG)$/i.test(n));o.style.display='';
+  o.style.display='none';const p=await pickVfsFile('Bookmark a file',n=>/\.(PDF|HTM|HTML|TXT|RDOC|DOC|DOCX|MD|RDECK|RSHEET|PNG|JPG|JPEG|GIF|WEBP|SVG)$/i.test(n));o.style.display='';
   if(!p)return;add(String(p.at(-1)).replace(/\.[^.]+$/,''),'file:///'+p.join('/'))};
  setTimeout(()=>$o('.bma-url').focus(),0);return o}

@@ -50,4 +50,8 @@ function fileDlg(o){o=o||{};const save=o.mode=='save',types=(o.types&&o.types.le
  draw();setTimeout(()=>{nm.focus();if(save){const k=nm.value.lastIndexOf('.');nm.setSelectionRange(0,k>0?k:nm.value.length)}},0)})}
 /* the types each editor offers */
 const FD_TEXT=[['Text',['TXT']],['Markdown',['MD']],['Web page',['HTM','HTML']],['Lua program',['LUA']],['CSV table',['CSV']],['JSON',['JSON']],['Batch file',['BAT']]];
-const FD_DOC=[['Rich document',['DOC']],['Web page',['HTM','HTML']],['Text (no formatting)',['TXT']]];
+/* 1.6.3 Part 1 (Files: Word compatibility, item 1): WordPro's Save types, in this order; WordLite writes HTML alone, so it keeps
+   its own three; WordPro's Open shows every document it reads (a .DOC it saved before among them) first, then the four */
+const FD_DOC=[['WordPro document',['RDOC']],['Word document',['DOCX']],['Web page',['HTM','HTML']],['Text',['TXT']]];
+const FD_DOC_OPEN=[['Documents',['RDOC','DOC','DOCX','HTM','HTML','TXT']]].concat(FD_DOC);
+const FD_LITE=[['Rich document',['DOC']],['Web page',['HTM','HTML']],['Text (no formatting)',['TXT']]];
