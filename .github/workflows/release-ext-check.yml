@@ -12,7 +12,7 @@ on:
   push:
     branches: ['p19-*']
     paths: ['iso/systools/ci_exts.sh', 'iso/systools/extpromote.sh', 'iso/systools/mkext.sh', 'iso/ext/**', 'iso/sys/rpk.c',
-      'iso/qt/host/extrel163_t.sh', '.github/workflows/release-ext-check.yml', '.github/workflows/rudolf-release.yml', '.github/workflows/extensions.yml']
+      'iso/qt/host/extrel163_t.sh', 'iso/qt/host/extupdate163_t.sh', 'iso/sys/rudolf-update.c', 'iso/sys/root/usr/lib/rudolf/sysext', '.github/workflows/release-ext-check.yml', '.github/workflows/rudolf-release.yml', '.github/workflows/extensions.yml']
 permissions: {contents: read}
 jobs:
   host:
@@ -25,6 +25,8 @@ jobs:
         run: python3 iso/systools/deadcheck.py
       - name: extrel163_t.sh
         run: sudo sh iso/qt/host/extrel163_t.sh
+      - name: "extupdate163_t.sh (Part 19, item 2: kept with every update, stand-in slots)"
+        run: sudo bash iso/qt/host/extupdate163_t.sh
       - name: sysext60_t.sh
         run: sudo sh iso/qt/host/sysext60_t.sh
   build:

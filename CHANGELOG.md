@@ -23,6 +23,12 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   `nvidia-driver` for its own base and kernel in the same run, its kernel modules signed with the Secure Boot key and the
   package with the release key, and publishes it before the release reaches anyone (`ext-ABI16-KVER`). A release whose
   extension did not build says so in its notes and is not promoted to stable while computers on stable use it.
+- NVIDIA's driver is **kept with every update** (Part 19, item 2): when system extensions are installed, an update
+  downloads the new release's builds of them, checks them (the signed list, the release key, the new base and kernel) and
+  keeps them with the new system before it is made ready. If one is not published yet, the update waits and says why
+  (Settings and a notification), and never starts without the driver chosen, unless you choose **Update anyway, using
+  the open driver until it is ready** (the build is fetched once it is published). A roll-back keeps the builds that fit
+  the system it goes back to.
 - Fixed: **a minimized Terminal showed nothing while a Linux command ran** (npm installing, on the Dell). Its taskbar button
   now shows the loading fill while a command runs in any of its Linux tabs, and stops when the shell is back at its prompt.
   A command sent to the background (&) does not count.

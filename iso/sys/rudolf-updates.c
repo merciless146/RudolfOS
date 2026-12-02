@@ -2,7 +2,8 @@
  * updates - the root helper for system updates (Rudolf OS 1.6.1, docs/plan-1.6.1.md Part 11): /usr/lib/rudolf/root/updates,
  * run by rudolf-rootd for rudolfd (or by rudolfd itself while it is root and was not started by rudolf-rootd).
  *
- *   updates check|download|rollback|stable-info|to-stable|status|speedtest|boot-ok
+ *   updates check|download|rollback|stable-info|to-stable|status|speedtest|boot-ok|anyway  (anyway: 1.6.3 Part 19, an update
+ *                                           held for a system extension's build is downloaded without it)
  *   updates return-official keep|erase
  *   updates set url|auto VALUE              (the official beta address only through "set channel beta")
  *   updates set channel beta|stable
@@ -97,8 +98,8 @@ int main(int argc, char **argv)
 {
 	if (argc < 2) { fprintf(stderr, "usage: updates ACTION [ARG...]\n"); return 2; }
 	const char *op = argv[1]; int n = argc - 2; char **a = argv + 2;
-	static const char *const PLAIN[] = { "check", "download", "rollback", "stable-info", "to-stable", "status", "speedtest", "boot-ok", NULL };
-	static const char *const LOGGED[] = { "download", "rollback", "to-stable", NULL };
+	static const char *const PLAIN[] = { "check", "download", "rollback", "stable-info", "to-stable", "status", "speedtest", "boot-ok", "anyway", NULL };
+	static const char *const LOGGED[] = { "download", "rollback", "to-stable", "anyway", NULL };
 	for (int i = 0; PLAIN[i]; i++) if (!strcmp(op, PLAIN[i])) {
 		if (n) return refuse("arguments where there are none", op);
 		for (int j = 0; LOGGED[j]; j++) if (!strcmp(op, LOGGED[j])) rr_health("update", "rudolf-update %s was asked for", op);
