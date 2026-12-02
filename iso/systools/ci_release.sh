@@ -177,6 +177,7 @@ PBSRC=$(unsquashfs -cat "$PREV/base.sfs" usr/share/rudolf/base-src 2>/dev/null |
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-webkey.c sys/rudolfd-webkey.inc) | sha256sum | cut -c1-16)   # (1.6.1 Part 20: the website data's key)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-confine.inc sys/rudolf-confine.h sys/rudolfd-confine-tables.h sys/rudolfd-confine-narrow.h sys/rudolfd-confine-pure.h sys/rudolfd-winapi.h sys/rudolf-rootd-confine.h) | sha256sum | cut -c1-16)   # (1.6.1 Part 20: the confinement)
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-secrets.h sys/rudolfd-guard.inc) | sha256sum | cut -c1-16)   # (1.6.1 Part 26: Blitzen's guards, the secret detector)
+BSRC=$( (echo "$BSRC"; cat sys/rudolf-fmtcheck.h sys/rudolfd-format.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 16: Format a USB stick's rule)
 BSRC=$( (echo "$BSRC"; cat systools/mkfprint.sh systools/mkpipewire.sh systools/pwconf/51-no-alsa.lua systools/pwconf/51-no-alsa.conf systools/addgpu.sh) | sha256sum | cut -c1-16)   # (1.6.3 Part 2: fingerprint readers' libraries)
 BSRC=$( (echo "$BSRC"; cat sys/ui/*.c sys/ui/*.h sys/ui/*.py sys/ui/*.sh $(ls sys/apps/*.c sys/apps/*.h sys/apps/*.py 2>/dev/null); python3 sys/ui/mkui.py /dev/stdout) | sha256sum | cut -c1-16)   # (1.6.2 Part 39: librudolf-ui and the native apps, with what they take from the page)
 if [ "$BSRC" != "$PBSRC" ]; then
@@ -413,6 +414,17 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	sudo install -m 0755 "$x" "$W/broot/usr/sbin/openvpn"; OVA=$(stat -c %s "$x")
 	for l in $(ldd "$x" | awk '/=>/{print $3}'); do [ -e "$W/broot$l" ] || [ -e "$W/broot/usr$l" ] || { sudo cp -L "$l" "$W/broot/usr/lib/$MA/"; OVA=$((OVA + $(stat -L -c %s "$l"))); echo "  openvpn needs $l"; }; done
 	echo "  openvpn: $((OVA / 1024)) KB added to the base layer (the program and the libraries it lacked)"
+	# 1.6.3 (docs/plan-1.6.3.md Part 16, Format a USB stick; format.sh): util-linux's sfdisk, wipefs and partx (BusyBox has none),
+	# dosfstools' mkfs.fat (FAT32 with its name, which BusyBox's mkfs.vfat does not make as Windows does), exfatprogs' mkfs.exfat and
+	# ntfs-3g's mkntfs, with the libraries the base layer lacked, in a budget of their own, 3 MB; the size said
+	FMB=0
+	for x in /usr/sbin/sfdisk /usr/sbin/wipefs /usr/bin/partx /usr/sbin/mkfs.fat /usr/sbin/mkfs.exfat /usr/sbin/mkntfs; do
+		[ -x "$x" ] || x=/usr/sbin/${x##*/}; [ -x "$x" ] || { echo "${x##*/} is missing on the build machine (apt-get install fdisk dosfstools exfatprogs ntfs-3g)"; exit 1; }
+		sudo install -m 0755 "$x" "$W/broot/usr/sbin/${x##*/}"; FMB=$((FMB + $(stat -c %s "$x")))
+		for l in $(ldd "$x" | awk '/=>/{print $3}'); do [ -e "$W/broot$l" ] || [ -e "$W/broot/usr$l" ] || { sudo cp -L "$l" "$W/broot/usr/lib/$MA/"; FMB=$((FMB + $(stat -L -c %s "$l"))); echo "  Format needs $l ($(($(stat -L -c %s "$l") / 1024)) KB)"; }; done
+	done
+	[ $FMB -lt 3145728 ] || { echo "Format's tools add $((FMB / 1024)) KB to the base layer: over their 3 MB budget (docs/plan-1.6.3.md Part 16)"; exit 1; }
+	echo "::notice title=Format a USB stick::$((FMB / 1024)) KB added to the base layer (sfdisk, wipefs, partx, mkfs.fat, mkfs.exfat, mkntfs and the libraries it lacked)"
 	# 1.5.4: ALSA's use case files (alsa-ucm-conf), how PulseAudio sets up the speakers, headphones and microphones of
 	# sound processors (Intel SOF, AMD ACP) and USB sound cards (/usr/lib/rudolf/sound)
 	[ -f /usr/share/alsa/ucm2/ucm.conf ] || { echo "alsa-ucm-conf is missing on the build machine (apt-get install alsa-ucm-conf)"; exit 1; }

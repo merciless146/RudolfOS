@@ -14,6 +14,12 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   once per app and per account, and a changed app asks again. Allowed, it reaches secure websites (https) but never Rudolf OS's
   own services or the desktop. Settings › Privacy › Apps and the internet lists the apps that asked, each one can be taken back
   or allowed. The choice is kept by the system service for the signed-in account only, never by the app.
+- Added: **Format a USB stick, its request and its root helper** (docs/plan-1.6.3.md Part 16): `drives/format` and
+  `drives/format-info`: FAT32, exFAT, NTFS or ext4 with a name, quick or with every byte erased (with progress); one partition (MBR
+  for FAT32 and exFAT, as Windows does); any signed-in account, no administrator's password, never the Guest session; only USB
+  drives and memory cards, never the drive Rudolf OS runs from, the one holding RUDOLFDATA or the EFI system partition the computer
+  started from, checked by rudolfd and by the drives helper; a Rudolf OS stick only after its own question. The tools (sfdisk,
+  wipefs, mkfs.fat, mkfs.exfat, mkntfs) are added to the base layer. The dialogs in File Explorer and Settings come next.
 - Fixed: **Install here could say "installed" and leave the drive without RUDOLFDATA** (the Dell's first install, docs/plan-1.6.3.md
   Part 13, item 6): while an old partition of the drive was still open, the kernel kept the drive's old partitions, and the
   files partition was made in the old third partition (where Windows' C: had been) instead of the new one. Install here now
