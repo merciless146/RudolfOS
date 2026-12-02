@@ -15,7 +15,8 @@
 #      iso/qt/host/besideinst163_t.sh does (the download, the official recovery system's download and the boot image's
 #      signature check, which the test-signed image cannot pass: what the real check says of it is logged).
 #   3. Restarted from the drive alone: the firmware's "Rudolf OS" entry first, shim and the menu from RUDOLFBOOT, the start-up
-#      finding RUDOLFMEDIA (6) and RUDOLFDATA (7), its system checked, the desktop up; Windows' entry still in the order.
+#      finding RUDOLFMEDIA (6) and RUDOLFDATA (7), its system checked, the desktop up; Windows' entry still in the order, and
+#      the stand-in Windows still started by it (BootNext; signed by the test key, as Windows' own by Microsoft's), Rudolf OS after.
 #   4. grow.sh plan and grow.sh apply 1, online: RUDOLFDATA's partition and its file system 1 GB larger; after a restart the same.
 #   5. From the stick again: install.sh beside --remove DISK --yes; the partition table byte for byte as before the install.
 # Windows' four partitions are hashed (SHA-256) on the host before anything and after every start.
@@ -176,7 +177,9 @@ def boot(tag, stick, vars_from):
     def rd(t=1.0):
         o = rd0(t); sl.write(o); sl.flush(); return o
     g.s.read = rd; g.s.read(0.3)
-    end = time.time() + 900; up = False; nxt = time.time() + 20
+    return vm, g, wait_up(vm, g)
+def wait_up(vm, g, t=900):
+    end = time.time() + t; up = False; nxt = time.time() + 20
     while time.time() < end:
         if time.time() > nxt:
             try: vm.shot(f'{int(time.time() - T0)}s')
@@ -189,7 +192,7 @@ def boot(tag, stick, vars_from):
         time.sleep(4)
     try: vm.shot('up' if up else 'not-up')
     except Exception: pass
-    return vm, g, up
+    return up
 def run(g, c, t=120, show=True):
     f = os.path.join(W, 'c.sh'); open(f, 'w').write(c + '\n'); g.put(f, '/tmp/c63.sh', '644')
     o = g.sh('sh /tmp/c63.sh 2>&1', t)
@@ -307,6 +310,17 @@ try:
     ok('8d. the desktop came up again', re.search(r'^up=\S+', o, re.M), o)
     cur, order, ent, byt = efi(g)
     ok('8e. the firmware: "Rudolf OS" started and first, Windows Boot Manager still in the order', cur == RENT and order[:1] == [RENT] and '0042' in order, [cur, order])
+    # the other system still starts from its own entry, with Secure Boot on (BootNext, as Settings' Restart into sets it;
+    # the stand-in is signed by the test key, as a real bootmgfw.efi is by Microsoft), and Rudolf OS after it, first again
+    run(g, "printf '\\007\\000\\000\\000\\102\\000' > /tmp/bn; dd if=/tmp/bn of=/sys/firmware/efi/efivars/BootNext-" + GG + " bs=4096 2>/dev/null; sync; echo next-set", 60)
+    g.s.s.send(b'reboot -f\n'); seen = ''; end = time.time() + 400
+    while time.time() < end and 'RUDOLF-WINDOWS-STANDIN' not in seen: seen += g.s.read(2)
+    ok('8g. Windows Boot Manager (the stand-in) still starts from its firmware entry with Secure Boot on (BootNext=0042: its mark on the console)', 'RUDOLF-WINDOWS-STANDIN' in seen, seen[-1500:])
+    up = wait_up(vm, g, 900)
+    if ok('8h. ...and after it, the firmware starts Rudolf OS again (its entry first)', up):
+        cur, order, ent, byt = efi(g); started(g, '8i', '/dev/nvme0n1p6', '/dev/nvme0n1p7')
+        ok('8j. the firmware: "Rudolf OS" started, BootNext used once (gone), Windows Boot Manager still in the order', cur == RENT and order[:1] == [RENT] and '0042' in order
+           and 'BootNext' not in run(g, 'ls /sys/firmware/efi/efivars | grep -c BootNext; ls /sys/firmware/efi/efivars | grep BootNext', 30, False), [cur, order])
     down(vm, g); vm = None
     ok('8f. Windows\' four partitions byte for byte as they were', wsums() == S0, [wsums(), S0])
     VA = os.path.abspath('bs3/vars.fd')

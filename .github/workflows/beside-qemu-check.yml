@@ -62,7 +62,12 @@ jobs:
       - name: The pinned Secure Boot parts
         env: {GH_TOKEN: '${{ github.token }}'}
         run: bash iso/qt/sb/sbparts_pinned.sh sbparts && ls -la sbparts
-      - name: The boot image from this tree's kernel, signed with a TEST Secure Boot key (deleted at once); the firmware's db
+      - name: The stand-in Windows Boot Manager (winstub.c)
+        run: |
+          mkdir -p ws && clang --target=x86_64-pc-win32-coff -ffreestanding -fno-stack-protector -mno-red-zone -O2 -c iso/qt/sb/winstub.c -o ws/winstub.o
+          L=$(command -v lld-link || command -v lld-link-18)
+          $L /subsystem:efi_application /entry:efi_main /nodefaultlib /out:ws/unsigned.efi ws/winstub.o && ls -la ws
+      - name: The boot image from this tree's kernel, and the stand-in Windows signed with a TEST Secure Boot key (deleted at once); the firmware's db
         run: |
           K=$RUNNER_TEMP/sbtest; mkdir -p $K && chmod 700 $K
           openssl req -new -x509 -newkey rsa:2048 -nodes -days 7 -subj "/CN=Rudolf OS TEST Secure Boot (beside63)/" -keyout $K/sb.key -out sbtest.crt \
@@ -71,14 +76,11 @@ jobs:
           VER=$(sed -n 's/^version //p' rel/manifest.txt)
           # (the UKI's test option opens the serial shell the check drives: tests only, as sb_t.py's test disc)
           RC=0; RUDOLF_UKI_TEST_CMDLINE=rudolf.debug=1 BOOT_ONLY=1 SB_PARTS=$PWD/sbparts SB_KEY=$K/sb.key SB_CERT=$PWD/sbtest.crt bash iso/systools/mkdisc.sh rel/boot.iso brel "$VER" bout || RC=$?
+          # (the stand-in Windows Boot Manager signed by the same test key, as Windows' own is by Microsoft: so it starts with Secure Boot on)
+          [ $RC = 0 ] && { sbsign --key $K/sb.key --cert sbtest.crt --output ws/bootmgfw.efi ws/unsigned.efi >/dev/null || RC=$?; }
           shred -u $K/sb.key 2>/dev/null; rm -rf $K; [ $RC = 0 ] || exit $RC
           mv bout/rudolf-os-$VER-boot.iso boot-tree.iso; ls -la boot-tree.iso
           virt-fw-vars --input parts/OVMF_VARS_4M.ms.fd --output parts/vars-beside.fd --add-db 0f4b3c3a-0000-4000-8000-526f646f6c66 sbtest.crt --secure-boot
-      - name: The stand-in Windows Boot Manager (winstub.c)
-        run: |
-          mkdir -p ws && clang --target=x86_64-pc-win32-coff -ffreestanding -fno-stack-protector -mno-red-zone -O2 -c iso/qt/sb/winstub.c -o ws/winstub.o
-          L=$(command -v lld-link || command -v lld-link-18)
-          $L /subsystem:efi_application /entry:efi_main /nodefaultlib /out:ws/bootmgfw.efi ws/winstub.o && ls -la ws
       - name: This tree's install scripts and table programs (as the release builds them)
         run: |
           . iso/systools/hardflags.sh; mkdir -p fix/lib fix/bin
