@@ -37,14 +37,14 @@ ext() { local d=$T/p/$1-$3; rm -rf $d; mkdir -p $d/lib/modules/$3/extra $EXT/ext
 	printf 'name = %s\nversion = %s\nkind = sysext\ntitle = %s\nsummary = test\nlicense = MIT\nbase = %s\nkernel = %s\n' $1 $2 $1 $ABI $3 > $d/PKGINFO
 	echo "ko for $3" > $d/lib/modules/$3/extra/$1.ko
 	python3 $TOOL build $d $EXT/ext-$A16-$3/$1.rpk --key $T/$4/rpk-signing.key >/dev/null && python3 $TOOL index $EXT/ext-$A16-$3 --key $T/k/rpk-signing.key --serial $(date +%s%N | cut -c1-12) >/dev/null; }
-# release DIR SERIAL VERSION KERNEL: layers (squashfs superblocks over random bytes: nothing mounts them), signed list
+# rel SERIAL VERSION KERNEL: layers (squashfs superblocks over random bytes: nothing mounts them), signed list
 sqfs() { python3 -c "
 import sys,os,struct
 h=bytearray(96);h[0:4]=b'hsqs';struct.pack_into('<I',h,12,1048576);struct.pack_into('<H',h,20,4);struct.pack_into('<HH',h,28,4,0);struct.pack_into('<Q',h,40,96+20000)
 open(sys.argv[1],'wb').write(bytes(h)+os.urandom(20000))" "$1"; }
 rel() { rm -rf $T/l; mkdir -p $T/l; for n in base chromium desktop modules; do sqfs $T/l/$n.sfs; done; head -c 20000 /dev/urandom > $T/l/vmlinuz
-	python3 $I/systools/make_release.py --key $T/k/rpk-signing.key --layers $T/l --kernel $T/l/vmlinuz --out $T/o$2 --serial $2 --version $3 --kernel-version $4 >/dev/null || echo "make_release failed"
-	mkdir -p $T/srv/RudolfOS/stable $T/srv/RudolfOS/files; cp $T/o$2/channel/* $T/srv/RudolfOS/stable/; cp -r $T/o$2/files/* $T/srv/RudolfOS/files/; }
+	python3 $I/systools/make_release.py --key $T/k/rpk-signing.key --layers $T/l --kernel $T/l/vmlinuz --out $T/o$1 --serial $1 --version $2 --kernel-version $3 >/dev/null || echo "make_release failed"
+	mkdir -p $T/srv/RudolfOS/stable $T/srv/RudolfOS/files; cp $T/o$1/channel/* $T/srv/RudolfOS/stable/; cp -r $T/o$1/files/* $T/srv/RudolfOS/files/; }
 PORT=8622; (cd $T/srv 2>/dev/null || mkdir -p $T/srv; cd $T/srv && exec python3 -m http.server $PORT --bind 127.0.0.1 >/dev/null 2>&1) & SRV=$!
 rel 2026120101 1.6.3 $K1
 for i in $(seq 30); do python3 -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:$PORT/RudolfOS/stable/manifest.txt')" 2>/dev/null && break; timeout 0.3 tail -f /dev/null; done
