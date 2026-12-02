@@ -14,6 +14,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   once per app and per account, and a changed app asks again. Allowed, it reaches secure websites (https) but never Rudolf OS's
   own services or the desktop. Settings › Privacy › Apps and the internet lists the apps that asked, each one can be taken back
   or allowed. The choice is kept by the system service for the signed-in account only, never by the app.
+- New: **a web page saved to C: runs its own scripts again, sandboxed** (docs/plan-1.6.3.md Part 20, item 7; the owner: "Run them,
+  sandboxed"). Oracle shows such a page from an address of its own that serves only the page's folder (the page, the files it names
+  and its PAGE_files folder), in a frame with no access to the desktop: its scripts run and it reaches websites as a web page would
+  (https), but it cannot read the desktop's storage or cookies, the page that shows it, Rudolf OS's own services, another saved page
+  or any other file. Find in page, reader mode and phone-number links do not reach a page shown this way.
 - Fixed: **Blitzen's guard could let half of one of this computer's own tokens through** (rudolf-secrets.h): a token asked for in
   two parts whose second part happened to be letters alone (about one GitHub token in twenty) had that part come out whole; such a
   part (three capitals and three small letters at least) is now one of the token's pieces, hidden as the others are. Found by

@@ -3501,6 +3501,37 @@ in `iso/systools/htmlsinks.json`.
 - **Who builds it:** Claude (the page's security: the sanitizer, the policy and rudolfd's report request).
 - **For the owner (hardware):** on Chromium, Lite and Native: open a Word file, a web page saved to C:, and a mail with pictures;
   the desktop looks as before, pictures from the internet wait for "Show them", and nothing else changed.
+- **Status (2026-12-02), item 7** (branch `p20-7-saved-pages`, built on item 6's): **built.**
+  - **What is served:** a page saved to C: (`file:///C:/…/PAGE.HTML`) is shown at once with "Opening PAGE.HTML…", while
+    `desktop/savedpage63.js` hands rudolfd the page and the files beside it that are its own: the files it names (`src`, `href`,
+    `poster`, `data`, `url(…)`; relative addresses only) and everything under `PAGE_files/` (as browsers save pages), at most 400
+    files, 8 MB each, 24 MB in all, names in lower case (C: ignores case, a page's addresses do not); files kept on the disk are read
+    through their own links. Then the tab's frame is `/sp/ID/page.html`, sandboxed to `allow-scripts`. Without rudolfd's answer (an
+    older rudolfd, the web demo) the page is shown as before, where its scripts do not run.
+  - **rudolfd** (`iso/sys/rudolfd-saved.inc`): `POST oracle/saved/new` (a folder in `/run/rudolf/sp/ID`, ID 32 hex digits from
+    `/dev/urandom`; at most four, the oldest removed first), `POST oracle/saved/put?id=ID&path=REL` (the body; REL lower case,
+    letters, digits and `._-~+,()@!$&'=` and space, at most six folders deep, never `..` or a name starting with `.`; created, never
+    overwritten; over the limits 413), `POST oracle/saved/drop?id=ID`. Each folder is the account's that made it (`HOME_SESSION`):
+    another account's is neither served nor changed. `GET /sp/ID/REL`: the desktop's only (the peer check, done before the narrow
+    confinement as for the page), no token (a frame cannot send one); every folder and the file opened one name at a time with
+    `O_NOFOLLOW` under the page's own folder (no link followed); served with `Content-Security-Policy: sandbox allow-scripts`
+    (no `allow-same-origin`: an origin of its own, no storage, no cookies, no token, no access to the desktop) and a policy that
+    loads only that folder (`http://127.0.0.1:8080/sp/ID/`, its path: never rudolfd's API, the desktop's page or another saved
+    page) and `https:`/`wss:` (never `http:`, so never 127.0.0.1's other services), scripts inline and eval as a web page's, no
+    plug-ins, forms closed (the frame's own sandbox).
+  - **Tests:** `qt/host/savedpage163_t.sh` 14/14 (rudolfd's code: the id, the files kept and served, every bad name refused,
+    nothing above the folder, `.acct`/`.used` never served, links put there by hand neither followed nor written through, another
+    account, the 24 MB limit, four folders, drop, POST only, the peer check); `qt/shell2/savedpage163_t.js` 15/15 (Chromium, the
+    desktop's enforced policy, `/sp/` and the requests served by rudolfd's code through `fixtures/savedapi.c`): the page's inline
+    script and its own script file run, its data file loads, origin null; the desktop's storage, cookies, the page that shows it
+    and the token refused; rudolfd's API (with or without a token), the desktop's page, its files and its other port refused;
+    above its folder, C:\OUTSIDE.TXT and `/sp/` refused; https reached, an http picture from 127.0.0.1 refused; another saved
+    page refused even with its address; only the page's own files sent (not NOTES.TXT beside it); the desktop's policy reported
+    nothing. `oraclefile60_t.js` 7/7 and `orareader61_t.js` 32/32 (their stand-in answers no `oracle/saved/new`: the page is shown
+    as before).
+  - **Left:** Find in page, reader mode and Oracle's own `tel:` and hover handling reach only pages Oracle draws itself (srcdoc);
+    a saved page shown from its own address is another origin by design, so they do not reach it (they could, through messages
+    the page sends, in a later step). Lite and Native (WebKit) not run here.
 - **Status (2026-12-02), item 6** (branch `p20-6-rapp-net`): **built.**
   - **The frame:** `www/lib/rapp-frame.html` is closed by itself (its `<meta>`: `default-src 'none'`, scripts inline and eval only,
     pictures, media and fonts from `data:` and `blob:`, `connect-src 'none'`, `frame-src 'none'`, `form-action 'none'`), and rudolfd
