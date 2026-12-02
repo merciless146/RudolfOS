@@ -40,12 +40,15 @@ P.writeHead = function (code, a, b) {
   return wh.apply(this, arguments);
 };
 const MARK = '<meta name="rudolf-script-hashes"', own = b => String(b || '').slice(0, 65536).includes(MARK);   // (the desktop's own page only)
+// (1.6.3 Part 20, item 3e, measured only: CSP_TT=1 adds Trusted Types as Report-Only, require-trusted-types-for 'script', so the
+// reports list every place that hands a sink (innerHTML and the like) a plain string: what a policy would have to cover)
+const TT = process.env.CSP_TT == '1' ? "require-trusted-types-for 'script'; report-uri " + URI : '';
 const flush = (res, chunk) => { const w = res.__cspWh; delete res.__cspWh;
-  try { if (own(chunk)) res.setHeader(NAME, policy(String(chunk))) } catch (e) {}
+  try { if (own(chunk)) { res.setHeader(NAME, policy(String(chunk))); if (TT) res.setHeader('Content-Security-Policy-Report-Only', TT) } } catch (e) {}
   wh.apply(res, w) };
 P.write = function (chunk) { if (this.__cspWh) flush(this, typeof chunk == 'function' ? '' : chunk); return wr.apply(this, arguments) };   // (a page streamed: its first piece has the head)
 P.end = function (chunk) {
   try { if (this.__cspWh) flush(this, typeof chunk == 'function' ? '' : chunk);
-    else if (ENFORCE && !this.headersSent && isPage(this, null) && typeof chunk != 'function' && own(chunk)) this.setHeader(NAME, policy(typeof chunk == 'function' ? '' : String(chunk || ''))) } catch (e) {}
+    else if (ENFORCE && !this.headersSent && isPage(this, null) && typeof chunk != 'function' && own(chunk)) { this.setHeader(NAME, policy(String(chunk || ''))); if (TT) this.setHeader('Content-Security-Policy-Report-Only', TT) } } catch (e) {}
   return en.apply(this, arguments);
 };
