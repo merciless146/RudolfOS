@@ -96,7 +96,7 @@ function offShrink(dataUrl,max){return new Promise(res=>{const im=new Image();im
  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);
  const png=/^data:image\/(png|gif|svg)/.test(dataUrl);res(c.toDataURL(png?'image/png':'image/jpeg',.88))};im.onerror=()=>res(dataUrl);im.src=dataUrl})}
 /* the Start menu's Office group, the App Store's built-in list and Settings › Apps' default apps use this */
-const OFFICE_APPS=[['wordpro','WordPro','📝','Documents (.DOC, .TXT)'],['sheet','SpreadsheetPro','📊','Spreadsheets (.RSHEET, .XLSX, .CSV)'],['deck','PresentPro','📽️','Presentations (.RDECK, .PPTX)']];
+const OFFICE_APPS=[['wordpro','WordPro','📝','Documents (.RDOC, .DOCX, .TXT)'],['sheet','SpreadsheetPro','📊','Spreadsheets (.RSHEET, .XLSX, .CSV)'],['deck','PresentPro','📽️','Presentations (.RDECK, .PPTX)']];
 /* WordPro's part (item 26): Insert › Spreadsheet table and Insert › Chart, and File › Send to PresentPro */
 function offWordPro(W,MENUS,K){const esc=offEsc;
  const tableHTML=rows=>`<table class='wp-tbl' style='border-collapse:collapse'>${rows.map((r,i)=>`<tr>${r.map(c=>`<${i?'td':'th'} style='border:1px solid #bfbfbf;padding:2px 6px'>${esc(c)}</${i?'td':'th'}>`).join('')}</tr>`).join('')}</table><p><br></p>`;

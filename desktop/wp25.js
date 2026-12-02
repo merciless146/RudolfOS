@@ -131,3 +131,25 @@ function wpExtend(W,MENUS,K){const ed=()=>K.ed,root=()=>K.root,esc=s=>String(s).
   [st.read?'Stop reading aloud':'Read aloud','',readAloud],['Readability…','',readability],['Word count goal…','',goalDlg],'-',['Version history…','',history],['Check my writing (Notey)','',()=>W.notey&&W.notey.check()]]};
  const NM={};keys.forEach(k=>{NM[k]=MENUS[k];if(k=='Table')NM.Review=R.Review});Object.keys(MENUS).forEach(k=>delete MENUS[k]);Object.assign(MENUS,NM);
  setTimeout(()=>{applyView();goalUpd()},200)}
+/* ===== 1.6.3 Part 1 (Files: Word compatibility, item 1): what a document is, read from its bytes, never its name.
+   wpKind(v) takes a C: drive value (text, or a data: URL for a file brought in from outside) and answers {k, t}:
+   k 'doc97' an OLE compound file (D0 CF 11 E0 A1 B1 1A E1: Word 97-2003's .DOC), 'zip' a zip (wpZipKind tells a
+   Word .DOCX, which holds word/document.xml, from any other), 'rdoc' WordPro's own (its <!--wp: header), 'html',
+   'text', or 'other' (bytes that are not text: a picture, a PDF); t is the text WordPro opens for the last three.
+   A .DOC that WordPro saved before is its own HTML, so it opens as 'rdoc' whatever it is called. ===== */
+const WP_OLE=[0xD0,0xCF,0x11,0xE0,0xA1,0xB1,0x1A,0xE1],WP_ZIP=[[0x50,0x4B,0x03,0x04],[0x50,0x4B,0x05,0x06]];
+function wpHead(v,n){if(typeof v!='string')return new Uint8Array(0);const m=/^data:[^,]*?(;base64)?,/.exec(v);
+ const of=s=>{const a=new Uint8Array(Math.min(n,s.length));for(let i=0;i<a.length;i++)a[i]=s.charCodeAt(i)&255;return a};
+ if(!m)return of(v);const b=v.slice(m[0].length);if(!m[1]){let s;try{s=decodeURIComponent(b.slice(0,n*3).replace(/%[0-9a-f]?$/i,''))}catch(e){s=b}return new TextEncoder().encode(s).slice(0,n)}
+ try{return of(atob(b.slice(0,Math.ceil(n/3)*4)))}catch(e){return new Uint8Array(0)}}
+function wpKind(v){if(typeof v!='string')return{k:'other',t:''};const h=wpHead(v,8),is=s=>s.every((x,i)=>h[i]===x);
+ if(is(WP_OLE))return{k:'doc97',t:''};if(WP_ZIP.some(is))return{k:'zip',t:''};
+ let t=v;if(v.startsWith('data:')){const by=typeof offBytes=='function'?offBytes(v):null;if(!by||by.subarray(0,4096).includes(0))return{k:'other',t:''};t=new TextDecoder().decode(by)}
+ t=t.replace(/^\uFEFF/,'');if(/^\s*<!--wp:/.test(t))return{k:'rdoc',t:t.replace(/^\s+/,'')};
+ return{k:/<[a-z][\s\S]*>/i.test(t)?'html':'text',t}}
+async function wpZipKind(v){try{const z=await JSZip.loadAsync(offBytes(v));return z.file('word/document.xml')?'docx':'zip'}catch(e){return'zip'}}
+/* what WordPro says when it cannot open a file yet (item 1: .DOCX and the old .DOC are read from items 2 and 3 on) */
+const WP_NOREAD={docx:n=>`${n} is a Word document (.DOCX). WordPro cannot read Word documents yet: that comes in a later update. Nothing was opened.`,
+ doc97:n=>`${n} is in the older Word format (Word 97-2003 .DOC). WordPro cannot read that format yet: that comes in a later update. Nothing was opened.`,
+ zip:n=>`${n} is a ZIP archive, not a document. Nothing was opened.`,other:n=>`${n} is not a document WordPro can open. Nothing was opened.`};
+async function wpNoRead(v,k,name){if(k=='zip')k=await wpZipKind(v);return(WP_NOREAD[k]||WP_NOREAD.other)(name||'This file')}
