@@ -3162,6 +3162,12 @@ files, **205 MB to download**; nothing in the images.
   (rudolfd `POST sys/anyway`, the updates helper) downloads it without, for that serial, and `ext-catchup` (after each
   check) fetches the build once published. Tested on stand-in slots: `qt/host/extupdate163_t.sh`. The page's "held" box
   and the notification read `sys/status`'s `held` (item 3's page work, Freebuff's).
+- **Status (2026-12-02), item 3, the requests** (branch `p19-3-drivers`): rudolfd's `gpu/driver` (GET: also `offer`, `offerOnce`,
+  `removing`, `removed`), `POST gpu/driver/install` (a job, `job.name` nvidia-driver, its steps in `GET job`), `POST
+  gpu/driver/use-open`, `POST gpu/driver/offered`; install and use-open only for an administrator whose password rudolfd
+  checks; `gpudriver install|use-open|offered`, `good` removing the extension after a start on the open driver; `rpk
+  sysext-offer`. Tested by `qt/host/gpudrv163_t.sh`. **The page** (Chromium, then Native the same) is Freebuff's, from the PR's
+  description of the requests and states.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
