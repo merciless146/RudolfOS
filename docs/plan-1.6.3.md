@@ -988,7 +988,8 @@ The audit (every request and every shell ask of `iso/sys/apps/settings*.c`, agai
   (each build of the page runs a Wi-Fi scan, 2 to 15 s; each redraw asks net/metered, mobile/status, net/hotspot, vpn), so a slow
   answer freezes the window and clicks seem lost. Needs the owner's reading (System health's lines, which buttons) on the Dell.
 - **Left:** the header's "1.6.3 (2026-11-29)" is core25.js's RVERDATE, the same in both engines (a beta shows the version's
-  planned date): showing the build number is the owner's choice. Install from on Native sends no `sha` for an image still in parts
+  planned date). **The owner, 2026-12-02: show the version and the build** ("1.6.3 beta · r2026120202", or "1.6.3 · r…" on
+  stable), from rudolfd's info (the running slot's serial and channel), the same on both engines (Chromium the baseline). Install from on Native sends no `sha` for an image still in parts
   (the page reads it from the .sha256 in Downloads; Make a stick's native copy has the same limit). Apply's changes are typed twice on
   Native until a way to hand them to the page is designed (no password through the shell).
 
@@ -1753,6 +1754,9 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
 - **Not proved here** (the owner's, on the Dell): the window on a booted system (the mount, the profile, the policy read by
   Chromium: `chrome://policy`), Bitwarden or the owner's manager filling a sign-in, uBlock Origin Lite on a busy site, a Tor
   window without it, sign-out closing it.
+
+- **The owner, 2026-12-02:** the vetted list of Oracle's Chromium extensions stays in the signed base layer, changed only with a
+  release (not a separately signed list).
 
 ### Part 8. Fixes from the owner's use (the owner, 2026-11-24 22:51 CST)
 "Some items to add to 1.6.3:" each fixed with a test that fails before the fix, the same on Native, Chromium and Lite
@@ -3170,9 +3174,10 @@ Rufus or an older Rudolf OS left in odd shapes (an ISO area, several partitions,
      says which;
    - a stick that holds a Rudolf OS (a rescue stick: the computer's way back) asks "This stick can start this computer when
      its own drive cannot (Recovery mode). Format it anyway?";
-   - who may format (the owner's choice, still to make; Claude's suggestion first): **any account** a stick that is not a
-     Rudolf OS stick (as on Windows and macOS: it is the person's own drive), and **an administrator** for a Rudolf OS stick /
-     administrators only / any account.
+   - who may format (**the owner, 2026-12-02: "a regular Rudolf user may format a USB stick. Admin access is not required for
+     that"; not the Guest session**): any signed-in standard or administrator account, any removable stick, a Rudolf OS stick
+     included (after its own question above); no administrator's password asked; the Guest session may not (refused by rudolfd,
+     not only hidden by the page). Every other safety rule above stays.
 5. **How:** a request `drives/format?dev=&fs=&label=&mode=quick|zero` (POST; the device and the name checked as Make a stick's
    are) run by the drives helper (root, confined: `confinepure.py --update`, `winapi.py --update`): wipefs, the partition
    table (sfdisk), then `mkfs.fat -F 32`, `mkfs.exfat`, `mkfs.ntfs -Q` or `mke2fs -t ext4`, each with the label; a job with its
@@ -3337,7 +3342,8 @@ files, **205 MB to download**; nothing in the images.
    the open driver again**, which removes the extension once a start without it succeeds and says the space freed. Offered once
    at the first start when Part 13's hardware profile finds an eligible card. Offline: the open driver stays, and it says so.
    System extensions in Update and recovery keeps listing it. The page and Native alike (Chromium the baseline).
-4. **The Library as the host (the owner's ask).** The signed extensions and their signed list are published to
+4. **The Library as the host (the owner's ask; the owner, 2026-12-02: the Library's token comes with 1.6.4, docs/plan-1.6.4.md, and
+   1.6.3's extensions stay hosted with the release: without the token the release workflow keeps them there, as built).** The signed extensions and their signed list are published to
    `rudolfos-library`'s releases as well as (or, once proved, instead of) the system release, and `sysext-source` names the
    Library first, the release second. **Hosting only:** the files stay signed by the release key and their modules by the Secure
    Boot key, and every computer checks those signatures, never the Library's key (1.6.0's rule in rpk.c: a package signed only by
@@ -3448,7 +3454,21 @@ in `iso/systools/htmlsinks.json`.
 4. **The new Word readers (Part 1, steps 3–4) built on this:** they produce HTML only through document mode, so a crafted
    `.DOCX` or old `.DOC` gets every protection above; their own limits (zip and paragraph counts, bounds-checked offsets) stay
    theirs.
-5. **Tests:**
+6. **`.RAPP` apps and the internet (the owner, 2026-12-02: "Ask once per app").** A `.RAPP` app's frame (`www/lib/rapp-frame.html`)
+   gets `connect-src 'none'` (and no other way out: images, media and fonts from `data:` and `blob:` only) until the person allows
+   it: the first time an app tries, one question "APP wants to use the internet. [Allow] [Not now]", the answer kept per account
+   and per app (its signed name, or for an unsigned app its file's hash, so a changed file asks again), and a list in Settings ›
+   Privacy › Apps and the internet where each can be taken back. The allowing is rudolfd's (a per-account record, read when the
+   frame is served: its policy carries `connect-src` only for an allowed app), never the app's own say. Its tests: an app not
+   allowed reaches nothing (fetch, XHR, WebSocket, an image, a form); allowed, it reaches the network and nothing of the desktop
+   (127.0.0.1, rudolfd's port, the page's origin still refused); taken back, refused again.
+7. **Saved web pages' own scripts, sandboxed (the owner, 2026-12-02: "Run them, sandboxed").** A web page saved to C: opens in
+   Oracle in a frame of its own, served with `Content-Security-Policy: sandbox allow-scripts` and no `allow-same-origin` (an
+   opaque origin: no desktop storage, no cookies, no rudolfd token), as Ruffle's and Blitzen's frames are: its scripts run, its
+   own files beside it load (from a per-page address that serves only that page's folder), and it can reach the internet only as
+   a web page would (no 127.0.0.1, no rudolfd). A saved page's script that tries the desktop, rudolfd or another saved page:
+   refused (tested).
+8. **Tests:**
    - `sanitize59_t.js`: a document's `<style>` cannot change the desktop (a rule on `body`, `.taskbar`, `*`, `:root`,
      `@import`, `url(https:…)`, `position:fixed` over the screen: the desktop's own elements unchanged, computed);
    - remote pictures not fetched until "Show them" (a local test server counting requests: 0, then 1);
