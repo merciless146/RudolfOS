@@ -67,7 +67,9 @@
 #ifndef PERSIST
 #define PERSIST  "/persist"   /* (the host tests may give another: deskapi59_t.sh) */
 #endif
-#define RUN      "/run/rudolf"
+#ifndef RUN
+#define RUN      "/run/rudolf"   /* (a browser test may give another: rappnet163_t.js) */
+#endif
 /* 1.6.3 (docs/plan-1.6.3.md Part 7, step 2): the extensions' update address. Chromium's force-install fetches a manifest and
    then a CRX file from an http address, and sends no token (it cannot), so it cannot use the API's port. This is a second
    listener, loopback only, whose whole vocabulary is the three names below in EXTDIR -- nothing else on the computer is
@@ -444,6 +446,7 @@ static void www_root(char *out, size_t n)
 /* dl = a downloaded file (/dlf/): it is never run as a page of this origin (the desktop's), so pages and scripts
    come as plain text and everything carries a sandbox */
 static void serve_fd_as(struct req *r, int f, const char *path, int dl);
+static void rapp_frame_serve(struct req *r, int f, const char *path);   /* rudolfd-rappnet.inc (1.6.3, plan-1.6.3 Part 20, item 6) */
 static void serve_file_as(struct req *r, const char *path, int dl) { serve_fd_as(r, open(path, O_RDONLY | O_CLOEXEC), path, dl); }
 /* 1.5.6: an open file (home/read opens it inside the account's folder; path gives its type) */
 static void serve_fd_as(struct req *r, int f, const char *path, int dl)
@@ -461,7 +464,7 @@ static void serve_fd_as(struct req *r, int f, const char *path, int dl)
 		/* 1.6.2 (Part 39): a suffix range, the last N bytes (RFC 9110 14.1.2; the antivirus's look at a file's end, bring62.js brScan) */
 		else if (r->range[6] == '-' && sscanf(r->range + 7, "%lld", &b) == 1 && b > 0 && st.st_size > 0) { start = b < st.st_size ? st.st_size - b : 0; partial = 1; }
 	}
-	char h[600];
+	char h[2048];
 	/* shared libraries (Ruffle, PDF.js) are also loaded by Oracle's sandboxed pages, which have no origin */
 	const char *cors = dl ? "Content-Security-Policy: sandbox\r\nX-Content-Type-Options: nosniff\r\n" : strstr(path, "/lib/") || !strncmp(path, "/pkg/", 5) ? "Access-Control-Allow-Origin: *\r\n" : "";
 	const char *mt = mime(path);
@@ -477,8 +480,9 @@ static void serve_fd_as(struct req *r, int f, const char *path, int dl)
 #define PATH_ENDS(x) (pl >= sizeof x - 1 && !strcmp(path + pl - (sizeof x - 1), x))
 	if (!dl && (PATH_ENDS("/lib/blzbox-run.html") || PATH_ENDS("/lib/blzbox-page.html")))
 		cors = "Access-Control-Allow-Origin: *\r\nContent-Security-Policy: sandbox allow-scripts\r\nX-Content-Type-Options: nosniff\r\n";
-	if (!dl && PATH_ENDS("/lib/rapp-frame.html"))
-		cors = "Access-Control-Allow-Origin: *\r\nContent-Security-Policy: sandbox allow-scripts allow-forms allow-modals\r\nX-Content-Type-Options: nosniff\r\n";
+	/* (1.6.3, Part 20, item 6: a .RAPP app's frame has the internet only when the signed-in account allowed that app:
+	   rudolfd-rappnet.inc serves it with the policy that choice gives) */
+	if (!dl && PATH_ENDS("/lib/rapp-frame.html")) { rapp_frame_serve(r, f, path); return; }
 #undef PATH_ENDS
 	if (dl && (!strncmp(mt, "text/html", 9) || !strcmp(mt, "text/javascript") || (strstr(mt, "xml") && strcmp(mt, "image/svg+xml")))) mt = "text/plain; charset=utf-8";
 	int l = snprintf(h, sizeof h, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %lld\r\nAccept-Ranges: bytes\r\n%s%s%sCache-Control: no-cache\r\nConnection: close\r\n\r\n",
@@ -5016,6 +5020,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-smartcard.inc"   /* 1.6.0: smart cards and the DoD Common Access Card (plan Part 20) */
 #include "rudolfd-drop.inc"      /* 1.6.1: files dropped from outside onto the native desktop (plan-1.6.1 Part 13) */
 #include "rudolfd-know.inc"      /* 1.6.0: Blitzen knows the system (plan Part 18) */
+#include "rudolfd-rappnet.inc"   /* 1.6.3: .RAPP apps and the internet, asked once per app (plan-1.6.3 Part 20, item 6) */
 #include "rudolfd-guard.inc"     /* 1.6.1: Blitzen hardened against giving away secrets (plan-1.6.1 Part 26) */
 #include "rudolfd-dev.inc"       /* 1.6.0: Blitzen as a developer's agent (plan Part 19) */
 #include "rudolfd-webpw.inc"     /* 1.6.3: Oracle's own password manager, its passwords in the account's keyring (plan-1.6.3 Part 7) */
@@ -5791,6 +5796,7 @@ static void api(struct req *r)
 	/* (1.6.3, N39) these answer GETs too (keyring/list, oracle/pw/list, sysext/status, gpu/driver and its licence, game/status),
 	   each refusing its actions without POST itself: after the line below, every GET of theirs was answered 400 "use POST" */
 	if (!strncmp(p, "keyring/", 8)) { api_keyring(r, p + 8, post); return; }   /* 1.6.0 (plan Part 14) */
+	if (!strcmp(p, "rapp/net") || !strncmp(p, "rapp/net/", 9)) { api_rappnet(r, p[8] ? p + 9 : "", post); return; }   /* 1.6.3 (plan-1.6.3 Part 20, item 6) */
 	if (!strncmp(p, "oracle/pw/", 10)) { api_webpw(r, p + 10, post); return; }   /* 1.6.3 (plan-1.6.3 Part 7): Oracle's passwords */
 	if (!strcmp(p, "oracle/inpage")) { api_owm(r, post); return; }   /* 1.6.3 (plan-1.6.3 Part 5): its websites' mount (GET: its state) */
 	if (!strcmp(p, "oracle/ext")) { api_exw_list(r, post); return; }      /* 1.6.3 (plan-1.6.3 Part 7, step 3): the extensions a Chromium window allows */

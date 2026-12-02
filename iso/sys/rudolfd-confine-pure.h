@@ -30,6 +30,8 @@ static const char *const CONFINE_PURE[] = {
 	"pointer",
 	"portal/*",
 	"processes",
+	"rapp/net",
+	"rapp/net/*",
 	"sleep",
 	"time/status",
 	"webkey",

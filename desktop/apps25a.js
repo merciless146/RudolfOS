@@ -190,14 +190,33 @@ const SAMPLE_RAPPS=[
    (window.rudolf); no longer a srcdoc frame, which has the desktop page's policy: the page runs no inline script and no eval) */
 function rappRunCode(name,html,app){const W=appWin('rapp:'+(app?app.id:'preview'),name,app?app.icon:'🧩',app&&app.w||520,app&&app.h||460);const fr=document.createElement('iframe');fr.setAttribute('sandbox','allow-scripts allow-forms allow-modals');fr.style.cssText='border:0;width:100%;height:100%;background:#fff';fr.title=name;
  const grant=app?ld(PERMK(),{}):{};const allow=[];if(app&&(app.permissions||[]).includes('camera')&&grant[app.name+'|camera']=='allow')allow.push('camera');if(app&&(app.permissions||[]).includes('microphone')&&grant[app.name+'|microphone']=='allow')allow.push('microphone');if(allow.length)fr.setAttribute('allow',allow.join('; '));
- let sent=0;fr.onload=()=>{if(sent++||!fr.contentWindow)return;fr.contentWindow.postMessage({rapp:String(html)},'*')};fr.src=(typeof RD!='undefined'&&RD?'/':'')+'lib/rapp-frame.html';W.body.style.padding='0';W.body.appendChild(fr);const id=app?app.id:'preview';
+ /* (1.6.3 Part 20, item 6: the frame is served with the internet only for an app this account allowed: ?k= is the app's key, rudolfd
+    reads its own record of the choice; the features the app was given go on to the frame the app runs in, inside that one) */
+ let sent=0,key='';fr.onload=()=>{if(sent++||!fr.contentWindow)return;fr.contentWindow.postMessage({rapp:String(html),allow:allow.join('; ')},'*')};
+ const load=()=>{sent=0;fr.src=(typeof RD!='undefined'&&RD?'/':'')+'lib/rapp-frame.html'+(key?'?k='+key:'')};
+ W.body.style.padding='0';W.body.appendChild(fr);const id=app?app.id:'preview';
+ if(app&&typeof RD!='undefined'&&RD)rappKey(app).then(k=>{key=k;load()},()=>load());else load();
+ let netAsked=false;
  const h=async e=>{if(e.source!==fr.contentWindow||!e.data||!e.data.__rapp)return;const {id:rid,m,a}=e.data;let res,err;const need=async p=>{if(!app)return true;if(!(app.permissions||[]).includes(p))throw new Error('This app did not ask for the "'+p+'" permission.');if(!await permAsk(p,app.name))throw new Error('Permission denied');return true};
-  try{if(m=='notify'){await need('notifications');notify(String(a[0]).slice(0,120),String(a[1]||'').slice(0,400),{app:name})}else if(m=='title')W.setTitle(String(a[0]).slice(0,80));else if(m=='sget')res=ld('bd95rappdata:'+uid()+':'+id,{})[a[0]];else if(m=='sset'){const d=ld('bd95rappdata:'+uid()+':'+id,{});d[a[0]]=a[1];if(!svj('bd95rappdata:'+uid()+':'+id,d))throw new Error('Storage full')}
+  try{if(m=='net'){if(app&&key&&!netAsked){netAsked=true;if(await rappNetAsk(app,key)){load();return}}res=false}
+   else if(m=='notify'){await need('notifications');notify(String(a[0]).slice(0,120),String(a[1]||'').slice(0,400),{app:name})}else if(m=='title')W.setTitle(String(a[0]).slice(0,80));else if(m=='sget')res=ld('bd95rappdata:'+uid()+':'+id,{})[a[0]];else if(m=='sset'){const d=ld('bd95rappdata:'+uid()+':'+id,{});d[a[0]]=a[1];if(!svj('bd95rappdata:'+uid()+':'+id,d))throw new Error('Storage full')}
    else if(m=='fopen'){await need('files');const p=await pickVfsFile(name+' wants to open a file');if(!p)res=null;else{const v=node(p);res={name:p.at(-1),text:typeof v=='string'&&!v.startsWith('data:')?v:null,dataURL:typeof v=='string'&&v.startsWith('data:')?v:null}}}
    else if(m=='fsave'){await need('files');const p=await saveVfsDlg(String(a[0]||'FILE.TXT').toUpperCase());if(p){vfsWrite(p,String(a[1]));res=p.join('\\')}else res=null}
    else if(m=='cread'){await need('clipboard');if(!app&&!await permAsk('clipboard',name))throw new Error('Permission denied');res=await navigator.clipboard.readText()}else if(m=='cwrite'){await navigator.clipboard.writeText(String(a[0]))}else if(m=='user')res={name:USER?USER.n:'',language:S.lang||'en'};else if(m=='theme')res={dark:S.dm=='dark',accent:getComputedStyle(document.body).getPropertyValue('--ac').trim()}
    else err='Unknown call '+m}catch(x){err=x.message}fr.contentWindow&&fr.contentWindow.postMessage({__rr:1,id:rid,res,err},'*')};
  addEventListener('message',h);W.onclose=()=>removeEventListener('message',h);return W}
+/* ===== 1.6.3 (docs/plan-1.6.3.md Part 20, item 6; the owner: "Ask once per app"): .RAPP apps and the internet =====
+   An app's frame reaches nothing until the person allows that app. Its key is the SHA-256 of its id and its page (a .RAPP has no
+   signature to name it by), so a changed app asks again. The choice is rudolfd's (rapp/net, per account), read when the frame is
+   served; the app's first blocked try asks once: "APP wants to use the internet." [Allow] [Not now], and either answer is kept
+   (Settings › Privacy › Apps and the internet lists them, each one can be changed). Nobody signed in: never asked, no internet. */
+async function rappKey(o){const b=new TextEncoder().encode(String(o.id)+'\n'+String(o.html));const h=new Uint8Array(await crypto.subtle.digest('SHA-256',b));return [...h].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function rappNetAsk(app,key){let L;try{L=await rd('rapp/net')}catch(e){return false}if(!L.signedIn||(L.items||[]).some(x=>x.key==key))return false;
+ const yes=await new Promise(res=>{const o=document.createElement('div');o.className='rmodal rappnet63';o.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Internet'><h3>🌐 Use the internet?</h3><p><b></b> wants to use the internet.</p><div class='rmrow'><button class='n'>Not now</button><button class='y pri'>Allow</button></div></div>`;
+  o.querySelector('b').textContent=app.name;document.body.appendChild(o);if(typeof promptFront=='function')promptFront(o);o.querySelector('.n').focus();
+  const done=v=>{o.remove();res(v)};o.querySelector('.y').onclick=()=>done(true);o.querySelector('.n').onclick=()=>done(false);o.addEventListener('keydown',e=>{if(e.key=='Escape')done(false)})});
+ try{await rdPost('rapp/net/'+(yes?'allow':'revoke')+'?key='+key+'&name='+encodeURIComponent(app.name))}catch(e){notify('The choice was not kept',e.message,{kind:'error'});return false}
+ if(typeof permLog=='function')permLog(app.name,'network',yes);return yes}
 function rappValidate(o){if(!o||typeof o!='object')throw new Error('Not an app package.');if(!/^[a-z0-9.-]{3,60}$/.test(o.id||''))throw new Error('The app id is missing or invalid.');if(!o.name||!o.html)throw new Error('The app needs a name and an html page.');o.permissions=(o.permissions||[]).filter(p=>PERMNAMES[p]);o.icon=String(o.icon||'🧩').slice(0,4);o.name=String(o.name).slice(0,40);return o}
 async function rappInstall(src){try{let o;if(Array.isArray(src)){o=JSON.parse(node(src))}else o=src;o=rappValidate(o);
   const perms=o.permissions.length?'\n\nIt asks to: '+o.permissions.map(p=>PERMNAMES[p]).join(', ')+'.':'';
