@@ -24,6 +24,10 @@
  *                                   going back to it is possible here (the data's layout); from what check saw
  *   rudolf-update to-stable         (1.6.0) Roll back to the last stable version: that release at the next start (from the
  *                                   other slot when it holds it, else downloaded), beta versions off
+ *   rudolf-update anyway            (1.6.3 Part 19) an update held because an installed system extension (NVIDIA's driver)
+ *                                   has no build for it yet: downloaded anyway, the open driver used until it has one
+ *   rudolf-update ext-catchup       (1.6.3 Part 19) the running slot's builds of its installed extensions, when they are
+ *                                   not there yet (after "anyway"): kept in the slot, installed at the next start
  *   rudolf-update set url URL | set auto 0|1
  *   rudolf-update rzs-make FILE OUT.rzs     (build side) write a delta control file
  *   rudolf-update fetch URL OUT             (1.5.7, Make a stick) a release's boot image from github.com */
@@ -42,6 +46,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <sys/utsname.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -625,6 +630,137 @@ static int sq_running(void)
 	return r;
 }
 static int FORCE_DL;   /* (1.5.9: Return to official: the official release even when the custom build's number is higher) */
+/* ---------------- 1.6.3 (docs/plan-1.6.3.md Part 19, item 2): system extensions kept with every update.
+   An extension (NVIDIA's driver) is built for one base and kernel: the release workflow builds the new release's own
+   (ext-ABI16-KVER). When this computer has extensions installed, download gets the new release's builds of the same
+   extensions (rpk sysext-stage: the signed list, the release key, the new base and kernel), keeps them in the new slot's
+   ext/ before the slot is made ready, and sysext assemble installs them from there at that slot's first start. One that
+   cannot be had holds the update (held.txt: Settings and the desktop's notification show why), never started without the
+   driver the person chose, unless the person chose "Update anyway, using the open driver until it is ready" (anyway:
+   that serial only; ext-catchup gets the build once it is published). The running slot keeps its own builds in its ext/
+   too, so a roll-back to it has the extensions that fit it. RU_RPK and RU_RPK_ROOT: the host test's stand-ins;
+   RU_EXT_BASE: a folder standing in for the new base layer, mounted otherwise. */
+static char RPKB[256] = "/usr/bin/rpk", RPKR[256] = "/persist/pkg";
+static int ext_names(char *out, size_t n)
+{
+	*out = 0; int k = 0; char d[300]; snprintf(d, sizeof d, "%s/db", RPKR); DIR *dd = opendir(d); if (!dd) return 0; struct dirent *e;
+	char nm[64][48]; while ((e = readdir(dd)) && k < 64) { size_t l = strlen(e->d_name); if (l < 6 || l - 5 >= 48 || strcmp(e->d_name + l - 5, ".info")) continue;
+		char f[400]; snprintf(f, sizeof f, "%s/%s", d, e->d_name);
+		int sx = 0; char *t = slurp(f, NULL); if (t) { for (char *l2 = strtok(t, "\n"); l2; l2 = strtok(NULL, "\n")) { char a[24], b[48]; if (sscanf(l2, " %23[a-z] = %47s", a, b) == 2 && !strcmp(a, "kind") && !strcmp(b, "sysext")) sx = 1; } free(t); }
+		if (!sx) continue;
+		int ok = 1; for (size_t i = 0; i < l - 5; i++) { char c = e->d_name[i]; if (!islower((unsigned char)c) && !isdigit((unsigned char)c) && c != '-' && c != '_') ok = 0; } if (!ok) continue;
+		memcpy(nm[k], e->d_name, l - 5); nm[k][l - 5] = 0; k++; }
+	closedir(dd);
+	for (int i = 0; i < k; i++) for (int j = i + 1; j < k; j++) if (strcmp(nm[i], nm[j]) > 0) { char t[48]; memcpy(t, nm[i], 48); memcpy(nm[i], nm[j], 48); memcpy(nm[j], t, 48); }
+	for (int i = 0; i < k; i++) { strncat(out, i ? " " : "", n - strlen(out) - 1); strncat(out, nm[i], n - strlen(out) - 1); }
+	return k;
+}
+/* runs rpk with the environment given (NAME=VALUE strings), its output into log; its exit status */
+static int rpk_run(char *const env[], char *const argv[], const char *log)
+{
+	pid_t p = fork(); if (p < 0) return -1;
+	if (!p) { for (int i = 0; env[i]; i++) putenv(env[i]); if (log) { int f = open(log, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644); if (f >= 0) { dup2(f, 1); dup2(f, 2); } }
+		setenv("RPK_ROOT", RPKR, 1); execv(RPKB, argv); _exit(127); }
+	int st; waitpid(p, &st, 0); return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+}
+static void ext_health(const char *w) { char *a[] = {"/usr/bin/rudolfd", "--health", "update", (char *)w, NULL}; if (!getenv("RU_SYSD")) spawn(a); else { char p[400]; snprintf(p, sizeof p, "%s/health.log", SYSD); FILE *o = fopen(p, "a"); if (o) { fprintf(o, "update %s\n", w); fclose(o); } } }
+/* the running slot keeps a copy of each installed extension that fits it (for a roll-back to it) */
+static void ext_keep_running(const char *bs, const char *names)
+{
+	if (strcmp(bs, "a") && strcmp(bs, "b")) return;
+	char d[400]; snprintf(d, sizeof d, "%s/%s/ext", SYSD, bs); mkdirs(d);
+	char nb[1024]; snprintf(nb, sizeof nb, "%s", names);
+	for (char *n = strtok(nb, " "); n; n = strtok(NULL, " ")) {
+		char f[500], src[400]; snprintf(f, sizeof f, "%s/%s.rpk", d, n); snprintf(src, sizeof src, "%s/store/%s.rpk", RPKR, n);
+		char *ck[] = {RPKB, "sysext-check", n, NULL}, *env[] = {NULL};
+		if (rpk_run(env, ck, "/dev/null")) continue;   /* (the installed copy does not fit this slot: one already kept stays) */
+		unlink(f); if (link(src, f)) { char *a[] = {"cp", src, f, NULL}; spawn(a); }
+	}
+}
+/* the new release's base layer, mounted (or RU_EXT_BASE): its base-abi and sysext-source copied into the slot's ext/ */
+static int ext_base_files(const char *tn, const char *base_sfs, char *why, size_t wn)
+{
+	char d[400], mp[420]; snprintf(d, sizeof d, "%s/ext", tn); mkdirs(d); snprintf(mp, sizeof mp, "%s.base", d);
+	const char *src = getenv("RU_EXT_BASE"); int mounted = 0;
+	if (!src) { mkdirs(mp); char *a[] = {"mount", "-t", "squashfs", "-o", "loop,ro", (char *)base_sfs, mp, NULL};
+		if (spawn(a)) { rmdir(mp); snprintf(why, wn, "the new system's base layer could not be read"); return -1; } src = mp; mounted = 1; }
+	int bad = 0; const char *F[] = {"base-abi", "sysext-source"};
+	for (int i = 0; i < 2; i++) { char s1[500], s2[500]; snprintf(s1, sizeof s1, "%s/usr/share/rudolf/%s", src, F[i]); snprintf(s2, sizeof s2, "%s/%s", d, F[i]);
+		char *t = slurp(s1, NULL); if (!t || write_file(s2, t)) bad = 1; free(t); }
+	if (mounted) { char *u[] = {"umount", "-d", mp, NULL}; spawn(u); rmdir(mp); }
+	if (bad) { snprintf(why, wn, "the new system takes no system extensions (its base has no base-abi or sysext-source)"); return -1; }
+	return 0;
+}
+/* gets the builds of NAMES for the slot folder SD (its ext/ has base-abi and sysext-source) and kernel KV: 0 when every
+   one is kept there, else the missing ones' lines in why */
+static int ext_stage_into(const char *sd, const char *kv, const char *names, char *why, size_t wn)
+{
+	char d[400], e1[300], e2[460], e3[460], lg[460]; snprintf(d, sizeof d, "%s/ext", sd);
+	snprintf(e1, sizeof e1, "RPK_KERNEL=%s", kv); snprintf(e2, sizeof e2, "RPK_BASE_ABI=%s/base-abi", d); snprintf(e3, sizeof e3, "RPK_SYSEXT_SOURCE=%s/sysext-source", d);
+	snprintf(lg, sizeof lg, "%s/stage.log", d);
+	char *env[] = {e1, e2, e3, NULL}; char *argv[70]; int a = 0; argv[a++] = RPKB; argv[a++] = "sysext-stage"; argv[a++] = "--system"; argv[a++] = d;
+	char nb[1024]; snprintf(nb, sizeof nb, "%s", names); for (char *n = strtok(nb, " "); n && a < 68; n = strtok(NULL, " ")) argv[a++] = n; argv[a] = NULL;
+	int r = rpk_run(env, argv, lg);
+	*why = 0; char *t = slurp(lg, NULL);
+	if (t) for (char *l = strtok(t, "\n"); l; l = strtok(NULL, "\n")) {
+		if (!strncmp(l, "staged ", 7)) say("  system extension %s: its build for the new release is ready", l + 7);
+		if (!strncmp(l, "missing ", 8)) { say("  system extension %s", l + 8); if (strlen(why) + strlen(l) + 4 < wn) { if (*why) strcat(why, "; "); strcat(why, l + 8); } }
+	}
+	free(t);
+	if (r && !*why) snprintf(why, wn, "the extensions' lists could not be read (rpk %d)", r);
+	return r ? -1 : 0;
+}
+static int ext_stage(const man_t *m, const char *tn, const char *bs, const char *base_sfs)
+{
+	char names[1024]; if (!ext_names(names, sizeof names)) return 0;
+	char hp[300]; snprintf(hp, sizeof hp, "%s/held.txt", SYSD);
+	say("System extensions installed (%s): getting the new release's builds of them ...", names);
+	ext_keep_running(bs, names);
+	char why[900];
+	if (ext_base_files(tn, base_sfs, why, sizeof why) || ext_stage_into(tn, m->kernel, names, why, sizeof why)) {
+		kv_t cf; kv_read(CONFP, &cf, '=');
+		if (atoll(kv(&cf, "extanyway")) == m->serial) {
+			say("Updating anyway, as asked: the open driver is used until the new release's build is published (%s).", why);
+			char h[1300]; snprintf(h, sizeof h, "updating to %s without its system extensions, as asked: %s", m->version, why); ext_health(h);
+			unlink(hp); return 0; }
+		char t[2400]; snprintf(t, sizeof t, "serial %lld\nversion %s\nnames %s\nwhy %s\n", m->serial, m->version, names, why);
+		char *old = slurp(hp, NULL); int same = old && !strcmp(old, t); free(old);
+		write_file(hp, t);
+		if (!same) { char h[1300]; snprintf(h, sizeof h, "the update to %s waits: %s", m->version, why); ext_health(h); }
+		say("Held: Rudolf OS %s is not installed yet, so that it does not start without %s: %s. (Update anyway, using the open driver until it is ready: rudolf-update anyway)", m->version, names, why);
+		return -1;
+	}
+	unlink(hp); return 0;
+}
+static int cmd_anyway(void)
+{
+	char hp[300]; snprintf(hp, sizeof hp, "%s/held.txt", SYSD); kv_t h; kv_read(hp, &h, ' ');
+	if (!*kv(&h, "serial")) { say("No update is held."); return 1; }
+	kv_t cf; kv_read(CONFP, &cf, '='); kv_set(&cf, "extanyway", kv(&h, "serial")); if (kv_write(CONFP, &cf, '=')) return 1;
+	say("Rudolf OS %s is downloaded without its system extensions' new builds; the open driver is used until they are published.", kv(&h, "version"));
+	return 0;
+}
+/* after "anyway": the running slot's builds, once published, kept in its ext/ and installed at the next start */
+static int cmd_ext_catchup(void)
+{
+	char bs[8]; booted(bs); if (strcmp(bs, "a") && strcmp(bs, "b")) return 0;
+	if (recovery_start()) return 0;
+	char names[1024], need[1024] = ""; if (!ext_names(names, sizeof names)) return 0;
+	char nb[1024]; snprintf(nb, sizeof nb, "%s", names);
+	for (char *n = strtok(nb, " "); n; n = strtok(NULL, " ")) { char *ck[] = {RPKB, "sysext-check", n, NULL}, *env[] = {NULL};
+		char f[500]; snprintf(f, sizeof f, "%s/%s/ext/%s.rpk", SYSD, bs, n);
+		if (rpk_run(env, ck, "/dev/null") && access(f, F_OK)) { strncat(need, *need ? " " : "", sizeof need - strlen(need) - 1); strncat(need, n, sizeof need - strlen(need) - 1); } }
+	if (!*need) return 0;
+	char sd[300]; snprintf(sd, sizeof sd, "%s/%s", SYSD, bs); kv_t r; cur_release(&r);
+	char d[400]; snprintf(d, sizeof d, "%s/ext", sd); mkdirs(d);
+	{ const char *F[] = {"base-abi", "sysext-source"}; for (int i = 0; i < 2; i++) { char s1[300], s2[460]; snprintf(s1, sizeof s1, "%s/usr/share/rudolf/%s", getenv("RU_EXT_BASE") ? getenv("RU_EXT_BASE") : "", F[i]); snprintf(s2, sizeof s2, "%s/%s", d, F[i]);
+		char *t = slurp(s1, NULL); if (t) write_file(s2, t); free(t); } }
+	char why[900]; struct utsname u; char kv0[80]; snprintf(kv0, sizeof kv0, "%s", *kv(&r, "kernel") ? kv(&r, "kernel") : !uname(&u) ? u.release : "");
+	if (ext_stage_into(sd, kv0, need, why, sizeof why)) { say("Not published yet: %s", why); return 1; }
+	char h[400]; snprintf(h, sizeof h, "the system extensions %s for this release are ready: in use after a restart", need); ext_health(h);
+	write_file("/run/rudolf/ext-ready", need);
+	say("Ready: %s, in use after the next restart.", need); return 0;
+}
 static int cmd_download(void)
 {
 	if (!FORCE_DL && !may_change_system(0)) return 6;
@@ -695,6 +831,9 @@ static int cmd_download(void)
 		{ char *a[] = {"rm", "-rf", tn, NULL}; spawn(a); } return 7;
 	}
 	if (sq_files_ok(&m, tn, permanent)) { char *a[] = {"rm", "-rf", tn, NULL}; spawn(a); return 9; }
+	/* 1.6.3 (Part 19, item 2): the installed system extensions' builds for the new release, in the slot before it is ready */
+	{ char bsf[420]; struct stat s3; snprintf(bsf, sizeof bsf, "%s/base.sfs", tn); if (stat(bsf, &s3) && permanent) snprintf(bsf, sizeof bsf, "%s/rudolf/base.sfs", MEDIA);
+	  if (ext_stage(&m, tn, bs, bsf)) { char *a[] = {"rm", "-rf", tn, NULL}; spawn(a); return 10; } }
 	snprintf(rp, sizeof rp, "%s/complete", tn); write_file(rp, "1\n");
 	sync();
 	{ char *a[] = {"rm", "-rf", tp, NULL}; spawn(a); } if (rename(tn, tp)) die("could not finish the slot");
@@ -1187,6 +1326,10 @@ static int cmd_status(void)
 	/* 1.6.0: Roll back to the last stable version: whether this system is a published stable release, and which is the last */
 	{ man_t sm; int have = !stable_load(&sm), rs = running_stable(atoll(kv(&r, "serial")), &sm, have);
 	  printf(",\"runningStable\":%s,\"stableVersion\":", rs > 0 ? "true" : rs == 0 ? "false" : "null"); jstr(have ? sm.version : ""); }
+	/* 1.6.3 (Part 19, item 2): an update held for want of a system extension's build, and why */
+	{ char hp[300]; snprintf(hp, sizeof hp, "%s/held.txt", SYSD); kv_t h; kv_read(hp, &h, ' ');
+	  if (*kv(&h, "serial")) { printf(",\"held\":{\"serial\":%lld,\"version\":", atoll(kv(&h, "serial"))); jstr(kv(&h, "version")); printf(",\"names\":"); jstr(kv(&h, "names")); printf(",\"why\":"); jstr(kv(&h, "why"));
+	    printf(",\"anyway\":%s}", atoll(kv(&cf, "extanyway")) == atoll(kv(&h, "serial")) ? "true" : "false"); } else printf(",\"held\":null"); }
 	printf(",\"checked\":%lld,\"available\":", atoll(kv(&cf, "checked")));
 	char ap[300], sp[300]; snprintf(ap, sizeof ap, "%s/available.txt", SYSD); snprintf(sp, sizeof sp, "%s/available.sig", SYSD);
 	size_t ml, sl; char *mt = slurp(ap, &ml), *sg = slurp(sp, &sl); man_t m; int okm = 0;
@@ -1352,6 +1495,8 @@ int main(int argc, char **argv)
 	if (getenv("RU_MOUNTS")) snprintf(MOUNTSF, sizeof MOUNTSF, "%s", getenv("RU_MOUNTS"));
 	if (getenv("RU_SYSBLOCK")) snprintf(SYSBLK, sizeof SYSBLK, "%s", getenv("RU_SYSBLOCK"));
 	if (getenv("RU_EXTRA")) snprintf(EXTRAF, sizeof EXTRAF, "%s", getenv("RU_EXTRA"));
+	if (getenv("RU_RPK")) snprintf(RPKB, sizeof RPKB, "%s", getenv("RU_RPK"));
+	if (getenv("RU_RPK_ROOT")) snprintf(RPKR, sizeof RPKR, "%s", getenv("RU_RPK_ROOT"));
 	if (argc < 2) { fputs("usage: rudolf-update status|check|download|boot-ok|rollback|set url URL|set auto 0|1|set channel beta|stable|rzs-make FILE OUT\n", stderr); return 2; }
 	const char *c = argv[1];
 	if (!strcmp(c, "rzs-make")) { if (argc < 4) die("usage: rzs-make FILE OUT.rzs"); return rzs_make(argv[2], argv[3]); }
@@ -1381,8 +1526,10 @@ int main(int argc, char **argv)
 	}
 	if (access("/run/rudolf/persistent", F_OK) && !getenv("RU_SYSD")) { say("Updates need Rudolf OS installed (or a USB drive with a RUDOLFDATA partition)."); return 2; }
 	mkdirs(SYSD); { char d[300]; snprintf(d, sizeof d, "%s", CONFP); char *s = strrchr(d, '/'); if (s) { *s = 0; mkdirs(d); } }
-	if (!strcmp(c, "check")) return cmd_check(0);
+	if (!strcmp(c, "check")) { int r = cmd_check(0); cmd_ext_catchup(); return r; }   /* (1.6.3 Part 19: after "anyway") */
 	if (!strcmp(c, "download")) return cmd_download();
+	if (!strcmp(c, "anyway")) return cmd_anyway();   /* 1.6.3 (Part 19) */
+	if (!strcmp(c, "ext-catchup")) return cmd_ext_catchup();
 	if (!strcmp(c, "boot-ok")) return cmd_bootok();
 	if (!strcmp(c, "rollback")) return cmd_rollback();
 	if (!strcmp(c, "stable-info")) return cmd_stable_info();   /* 1.6.0 */
