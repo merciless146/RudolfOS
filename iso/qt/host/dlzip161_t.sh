@@ -87,6 +87,19 @@ for U in infozip busybox; do
 	ok "$U: beside: a second time, the next free folder (game (2))" "$(runb game.zip >/dev/null; [ -d "$B/game (2)/Made Up Game/data" ] && [ -f "$B/game/Made Up Game/readme.txt" ] && echo 1)" "$(ls -A $B)"
 	[ $ROOT = 1 ] && ok "$U: beside: unpacked as the desktop user, not as root" "$([ "$(stat -c %U "$B/game/readme.txt")" = $ME ] && [ -z "$(find $B/game -user root)" ] && echo 1)" "$(ls -ln $B/game)"
 	[ $ROOT = 1 ] && { o=$(su -s /bin/sh $ME -c "sh $P extract $T/list" 2>&1); ok "$U: extract is root's (rudolfd's job) only" "$(has "$o" "error This is rudolfd's")" "$o"; }
+	# 1.6.4 Part 5, item 1: into the folder the person chose (its own top-level names, one already there replaced or kept)
+	I=$T/into; rm -rf $I; mkdir -p $I/dest; [ $ROOT = 1 ] && chown -R $ME $I
+	runi() { cp $T/z/$1 $I/$1; [ $ROOT = 1 ] && chown $ME $I/$1; printf '%s\n%s\n%s\n%s\n%s\n' "$I/$1" "$I" into "$I/dest" "${2:-keep}" > $T/list; $SH $P extract $T/list 2>&1; }
+	echo 'mine' > $I/dest/mine.txt; [ $ROOT = 1 ] && chown $ME $I/dest/mine.txt
+	o=$(runi game.zip); rc=$?
+	ok "$U: into: the ZIP's own names in the folder chosen, said with dest and top" "$([ $rc = 0 ] && echo "$o" | grep -qx "dest $I/dest" && echo "$o" | grep -qx 'top Made Up Game' && echo "$o" | grep -qx 'top .hidden' && [ -f "$I/dest/Made Up Game/readme.txt" ] && [ -f "$I/dest/.hidden" ] && [ ! -e "$I/Made Up Game" ] && echo 1)" "$o $(ls -A $I/dest)"
+	ok "$U: into: only what it put there is listed and counted, never a file that was already there" "$(echo "$o" | grep -q '^file Made Up Game/data/level 1.dat\tMade Up Game/data/level 1.dat\t3000$' && ! echo "$o" | grep -q 'mine.txt' && echo "$o" | tail -1 | grep -qx 'done 6 8042' && echo 1)" "$o"
+	o=$(runi game.zip keep)
+	ok "$U: into: a name already there kept -- the next free one ('Made Up Game (2)', 'readme (2).txt'), the old one as it is" "$(echo "$o" | grep -qx 'top Made Up Game (2)' && [ -f "$I/dest/Made Up Game (2)/readme.txt" ] && [ -f "$I/dest/Made Up Game/readme.txt" ] && echo "$o" | grep -q '^file readme.txt\treadme (2).txt\t17$' && echo 1)" "$o $(ls -A $I/dest)"
+echo 'the old one' > "$I/dest/Made Up Game/mine.txt"
+	o=$(runi game.zip replace)
+	ok "$U: into: a name already there replaced -- one folder, the old one's own files gone" "$(echo "$o" | grep -qx 'top Made Up Game' && [ ! -e "$I/dest/Made Up Game (2)" ] && [ ! -e "$I/dest/Made Up Game/mine.txt" ] && [ -f "$I/dest/Made Up Game/data/deep/x.bin" ] && echo 1)" "$o $(ls -A $I/dest)"
+	o=$(printf '%s\n%s\n%s\n%s\n' "$I/game.zip" "$I" into "$I/not-there" keep > $T/list; $SH $P extract $T/list 2>&1); ok "$U: into: a folder that is not there: refused, nothing unpacked" "$(has "$o" 'error The folder you chose is not there any more')" "$o"
 done
 # a real disk too small (as root: a 4 MB tmpfs in a mount namespace of its own) and the 100 MB kept free by default
 if [ $ROOT = 1 ] && command -v unshare >/dev/null; then

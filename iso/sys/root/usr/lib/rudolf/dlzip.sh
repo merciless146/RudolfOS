@@ -4,13 +4,19 @@
 #   dlzip.sh list ZIP        "entry SIZE NAME" per entry (NAME ends in / for a folder), at most 20000, then "more";
 #                            then "total ENTRIES BYTES"; "error ..." when it is not a ZIP
 #   dlzip.sh extract LIST    (rudolfd's job) LIST: line 1 the ZIP, line 2 the folder it is in, line 3 its way (1.6.3 Part 10,
-#                            item 1: "flat" -- the account's Downloads folder, as before, or nothing -- or "beside"). Checks
+#                            item 1: "flat" -- the account's Downloads folder, as before, or nothing -- or "beside"); for "into"
+#                            (1.6.4 Part 5, item 1) line 4 the folder the person chose and line 5 what happens to a name already
+#                            there ("replace" or "keep", keep when there is no line). Checks
 #                            the free space for the unpacked size first, unpacks it into a fresh hidden folder there
 #                            (.unzip-XXXXXX, which dl/home does not list), removes what is not a file or a folder (links), then:
 #                            FLAT: moves each file into the account's folder under a free name ("name (2).ext", as rudolfd's
 #                            dl_unique), as every reference names a file there; BESIDE: moves the whole unpacked folder into a
-#                            free folder named after the ZIP ("game", "game (2)"), as the ZIP's own folders and names are, and
-#                            says where with "dest FOLDER". Either way: "progress I N NAME" while unpacking, "dir PATH" for
+#                            free folder named after the ZIP ("game", "game (2)"), as the ZIP's own folders and names are; INTO:
+#                            moves each of the ZIP's own top-level names into the folder the person chose, one rename each, a name
+#                            already there replaced or given the next free one as they answered. BESIDE and INTO say where with
+#                            "dest FOLDER", and which names of it this extraction put there with "top NAME" (the page's antivirus
+#                            reads, quarantines and deletes only inside one of those, never in another file of that folder).
+#                            Either way: "progress I N NAME" while unpacking, "dir PATH" for
 #                            each folder, "file PATH<tab>NAME ON THE DISK<tab>SIZE" for each file; ends "done FILES BYTES",
 #                            "stopped FILES BYTES" (Cancel) or "error MESSAGE". The same lines (but progress) go to OUT.
 # The ZIP is never read or unpacked as root: as the desktop user (su), with its names given as arguments, never in a
@@ -40,7 +46,8 @@ list) [ "$(id -u)" = 0 ] && { as_user list "$2"; exit $?; }
 extract)
 	[ "$(id -u)" = 0 ] || fail "This is rudolfd's."
 	L=$2; [ -f "$L" ] && [ ! -L "$L" ] || fail "No request."
-	Z=$(sed -n 1p "$L"); D=$(sed -n 2p "$L"); M=$(sed -n 3p "$L"); [ -n "$M" ] || M=flat; rm -f "$L"
+	Z=$(sed -n 1p "$L"); D=$(sed -n 2p "$L"); M=$(sed -n 3p "$L"); I=$(sed -n 4p "$L"); S=$(sed -n 5p "$L"); [ -n "$M" ] || M=flat
+	case "$M" in beside|into) ;; *) I=""; S="";; esac; rm -f "$L"
 	OUT=${DLZIP_OUT:-/run/rudolf/dlzip.files}; STOP=${DLZIP_STOP:-/run/rudolf/dlzip.stop}
 	rm -f "$OUT"; (umask 077; : > "$OUT")
 	NZ="The ZIP is not in that folder."; [ "$M" = flat ] && NZ="The ZIP is not in the account's folder."
@@ -48,7 +55,7 @@ extract)
 	case "${Z#"$D"/}" in */*|.*|"") echo "error $NZ" | tee -a "$OUT"; exit 3;; esac
 	{ [ -d "$D" ] && [ ! -L "$D" ] && [ -f "$Z" ] && [ ! -L "$Z" ]; } || { echo "error The ZIP is not there any more." | tee -a "$OUT"; exit 3; }
 	# the desktop user's lines, each kept in OUT too (but progress, which only the window shows)
-	{ as_user unpack "$Z" "$D" "$STOP" "$M"; echo "rc $?"; } | while IFS= read -r l; do
+	{ as_user unpack "$Z" "$D" "$STOP" "$M" "$I" "$S"; echo "rc $?"; } | while IFS= read -r l; do
 		case "$l" in "rc "*) exit "${l#rc }";; esac
 		printf '%s\n' "$l"
 		case "$l" in progress\ *) ;; *) printf '%s\n' "$l" >> "$OUT";; esac
@@ -60,10 +67,15 @@ esac
 
 # ---- as the desktop user: unpack ZIP into a hidden folder in DIR, then move each file flat into DIR
 [ "$(id -u)" = 0 ] && fail "Not as root."
-Z=$2; D=$3; STOP=$4; M=${5:-flat}; umask 077
-FOLD="The account's folder"; [ "$M" = beside ] && FOLD="The ZIP's folder"
+Z=$2; D=$3; STOP=$4; M=${5:-flat}; I=${6:-}; S=${7:-}; umask 077
+FOLD="The account's folder"; [ "$M" = beside ] && FOLD="The ZIP's folder"; [ "$M" = into ] && FOLD="The folder you chose"
+case "$S" in replace|keep) ;; *) S=keep;; esac
+if [ "$M" = into ]; then
+	[ -n "$I" ] && [ -d "$I" ] && [ ! -L "$I" ] || fail "The folder you chose is not there any more."
+	[ -w "$I" ] || fail "That folder cannot be written."
+fi
 [ -f "$Z" ] || fail "The ZIP is not there any more."
-U=""; trap '[ -n "$U" ] && rm -rf "$U" "$U.paths" "$U.out" "$U.st"' EXIT; trap 'exit 5' INT TERM HUP
+U=""; trap '[ -n "$U" ] && rm -rf "$U" "$U.paths" "$U.out" "$U.st" "$U".tops-* "$U".roots-* 2>/dev/null' EXIT; trap 'exit 5' INT TERM HUP
 W=$(mktemp "$D/.unzip-list-XXXXXX") || fail "$FOLD cannot be written."
 entries "$Z" > "$W"
 rc=$(sed -n 's/^rc //p' "$W"); N=$(awk '/^e / && !/\/$/ {n++} END {print n+0}' "$W")
@@ -73,10 +85,11 @@ bad=$(sed -n 's/^e [0-9]* //p' "$W" | grep -E -m1 '(^|[/\\])\.\.([/\\]|$)|^[/\\]
 [ -z "$bad" ] || { rm -f "$W"; fail "This ZIP has an entry that points outside it ($bad), so it is not extracted."; }
 BYTES=$(awk '/^e / {b += $2} END {printf "%.0f", b}' "$W"); BIG=$(awk '/^e / && $2 > m {m = $2} END {printf "%.0f", m}' "$W"); rm -f "$W"
 # the free space for the unpacked size first (and room to spare: DLZIP_MARGIN_KB)
-FREE=$(df -Pk "$D" 2>/dev/null | awk 'NR==2 {print $4}')
+FD=$D; [ "$M" = into ] && FD=$I
+FREE=$(df -Pk "$FD" 2>/dev/null | awk 'NR==2 {print $4}')
 NEED=$(( BYTES / 1024 + 1 + ${DLZIP_MARGIN_KB:-102400} ))
 [ -n "$FREE" ] && [ "$FREE" -ge "$NEED" ] 2>/dev/null || fail "Not enough free space: the files inside need $(( BYTES / 1048576 + 1 )) MB, and the disk has $(( ${FREE:-0} / 1024 )) MB free."
-U=$(mktemp -d "$D/.unzip-XXXXXX") || fail "$FOLD cannot be written."
+U=$(mktemp -d "$FD/.unzip-XXXXXX") || fail "$FOLD cannot be written."
 RU=$(cd "$U" && pwd -P)
 # no file unzip writes may grow larger than the largest the ZIP says it holds (a ZIP that lies about its sizes stops there)
 LIM=$(( BIG / 512 + 2 ))
@@ -110,27 +123,63 @@ if [ "$k" != 0 ]; then
 fi
 # names the lines cannot carry (a new line or a tab in them) are left out, said so
 find "$U" -mindepth 1 \( -name "*$NL*" -o -name "*$TAB*" \) -prune -exec rm -rf {} \; -exec echo "skip a name with a new line or a tab in it" \; | sort -u
-if [ "$M" = beside ]; then
-	# the folder beside the ZIP, named after it: one rename, so nothing of it is there half-written
-	bn=${Z##*/}; case "$bn" in *.[Zz][Ii][Pp]) bn=${bn%.*};; esac
-	case "$bn" in ""|.*) bn=unzipped;; esac
-	to=$bn; k=2
-	while [ -e "$D/$to" ] || [ -L "$D/$to" ]; do [ $k -lt 10000 ] || fail "There is no free name beside the ZIP for its folder."; to="$bn ($k)"; k=$((k+1)); done
+if [ "$M" = beside ] || [ "$M" = into ]; then
 	chmod -R go= "$U" 2>/dev/null
 	rm -f "$U.paths" "$U.out" "$U.st"
-	mv "$U" "$D/$to" || fail "The folder could not be put beside the ZIP."
-	U=""; L=$D/$to
+	if [ "$M" = beside ]; then
+		# the folder beside the ZIP, named after it: one rename, so nothing of it is there half-written
+		bn=${Z##*/}; case "$bn" in *.[Zz][Ii][Pp]) bn=${bn%.*};; esac
+		case "$bn" in ""|.*) bn=unzipped;; esac
+		to=$bn; k=2
+		while [ -e "$D/$to" ] || [ -L "$D/$to" ]; do [ $k -lt 10000 ] || fail "There is no free name beside the ZIP for its folder."; to="$bn ($k)"; k=$((k+1)); done
+		mv "$U" "$D/$to" || fail "The folder could not be put beside the ZIP."
+		U=""; L=$D/$to
+	else
+		# into the folder the person chose: each of the ZIP's own top-level names, one rename each. A name already there is
+		# replaced (the older one removed first) or given the next free one, as they answered. Nothing of the tree is copied.
+		L=$I; T=$(mktemp "$U.tops-XXXXXX") || fail "$FOLD cannot be written."
+		R=$(mktemp "$U.roots-XXXXXX") || fail "$FOLD cannot be written."
+		find "$U" -mindepth 1 -maxdepth 1 > "$T"
+		put=0
+		while IFS= read -r e; do
+			b=${e##*/}; to=$b; k=2
+			if [ -e "$L/$to" ] || [ -L "$L/$to" ]; then
+				if [ "$S" = replace ]; then
+					rm -rf "$L/$to" || fail "$b could not be replaced."
+				else
+					while [ -e "$L/$to" ] || [ -L "$L/$to" ]; do
+						[ $k -lt 10000 ] || fail "There is no free name for $b in that folder."
+						to="$b ($k)"; k=$((k+1))
+					done
+				fi
+			fi
+			mv "$e" "$L/$to" || fail "$b could not be put in that folder."
+			echo "top $to"; printf '%s\n' "$L/$to" >> "$R"; put=$((put+1))
+		done < "$T"
+		rm -rf "$U" "$T"; U=""
+		[ "$put" -gt 0 ] || fail "The ZIP holds nothing to put in that folder."
+	fi
 	echo "dest $L"
-	find "$L" -mindepth 1 -type d | sort | while IFS= read -r d; do echo "dir ${d#"$L"/}"; done
+	if [ "$M" = beside ]; then
+		find "$L" -mindepth 1 -maxdepth 1 | while IFS= read -r e; do echo "top ${e##*/}"; done
+		find "$L" -mindepth 1 -type d | sort | while IFS= read -r d; do echo "dir ${d#"$L"/}"; done
+	else
+		# only what this extraction put there -- the names it moved in and what is under them, never what the folder already held
+		while IFS= read -r r; do [ -d "$r" ] && find "$r" -type d; done < "$R" | sort | while IFS= read -r d; do echo "dir ${d#"$L"/}"; done
+	fi
 	W=$(mktemp "$D/.unzip-files-XXXXXX") || fail "$FOLD cannot be written."
-	find "$L" -type f -exec stat -c '%s %n' {} + > "$W"
+	if [ "$M" = beside ]; then
+		find "$L" -type f -exec stat -c '%s %n' {} + > "$W"
+	else
+		while IFS= read -r r; do [ -f "$r" ] && stat -c '%s %n' "$r"; [ -d "$r" ] && find "$r" -type f -exec stat -c '%s %n' {} +; done < "$R" > "$W"
+	fi
 	n=0; nb=0
 	while IFS= read -r l; do
 		s=${l%% *}; f=${l#* }; r=${f#"$L"/}
 		n=$((n+1)); nb=$((nb+s))
 		printf 'file %s\t%s\t%s\n' "$r" "$r" "$s"
 	done < "$W"
-	rm -f "$W"
+	rm -f "$W" ${R:+"$R"}
 	echo "done $n $nb"
 	exit 0
 fi

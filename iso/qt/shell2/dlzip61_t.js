@@ -23,6 +23,14 @@ const J = {job: null, pending: '', result: null, zip: ZIP, stopReq: 0, slow: 4};
 function unpack(acct, upto) { const files = [], d = dirOf('home', acct); for (const [p, c] of J.zip.slice(0, upto)) { const to = uniq(d, p.split('/').pop()); DISK.set(to, c); files.push({path: p, disk: to.split('/').pop(), size: c.length}) } return files }
 // a ZIP at a path (1.6.3 Part 10, item 1): unpacked beside itself, the ZIP's own names, as dlzip.sh does with "beside"
 function unpackB(dest) { const files = []; for (const [p, c] of J.zip) { DISK.set(dest + '/' + p, c); files.push({path: p, disk: p, size: c.length}) } return files }
+// 1.6.4 Part 5, item 1: into the folder the person chose (dl/unzip's dest=): the ZIP's own top-level names there, one already
+// there replaced or given the next free name, as dlzip.sh does
+function unpackI(dest, same) { const names = [...new Set(J.zip.map(x => x[0].split('/')[0]))], map = {};
+  const taken = n => [...DISK.keys()].some(k => k == dest + '/' + n || k.startsWith(dest + '/' + n + '/'));
+  for (const n of names) { let to = n; if (taken(n)) { if (same == 'replace') { [...DISK.keys()].filter(k => k == dest + '/' + n || k.startsWith(dest + '/' + n + '/')).forEach(k => DISK.delete(k)) }
+    else { let i = 2; const m = /^(.*?)(\.[^.]*)?$/.exec(n); while (taken(to)) to = m[1] + ' (' + i++ + ')' + (m[2] || '') } } map[n] = to }
+  const files = []; for (const [p, c] of J.zip) { const t = p.split('/'), rel = [map[t[0]], ...t.slice(1)].join('/'); DISK.set(dest + '/' + rel, c); files.push({path: rel, disk: rel, size: c.length}) }
+  return {files, tops: names.map(n => map[n])} }
 const api = (a, q, post, body) => { const p = new URLSearchParams(q || ''); CALLS.push((post ? 'POST ' : '') + a + '?' + (q || ''));
   // 1.6.3 Part 10, item 1: a ZIP in the page written into the account's Downloads folder (rudolfd's dl/put: a new file, a ZIP only)
   if (a == 'dl/put') { if (!post) return {ok: false, error: 'use POST', _code: 400}; const n = p.get('name') || ''; if (!/\.zip$/i.test(n) || n.includes('/')) return {ok: false, error: 'only a .zip file', _code: 400};
@@ -36,15 +44,15 @@ const api = (a, q, post, body) => { const p = new URLSearchParams(q || ''); CALL
   if (a == 'dl/unzip') { if (!post) return {ok: false, error: 'use POST', _code: 400};
     if (p.get('stop') == '1') { J.stopReq = 1; return {ok: true, message: 'stopping'} }
     if (J.job) return {ok: false, error: 'another task is still running, try again in a moment', _code: 409};
-    J.job = {n: 0, acct: p.get('acct'), name: p.get('name') || 'x.zip', path: p.get('path'), dest: p.get('path') ? p.get('path').replace(/\.zip$/i, '') : ''}; J.pending = p.get('acct') || ''; J.result = null; J.stopReq = 0; return {ok: true, message: 'started'} }
+    J.job = {n: 0, acct: p.get('acct'), name: p.get('name') || 'x.zip', path: p.get('path'), dest: p.get('path') ? p.get('path').replace(/\.zip$/i, '') : '', destArg: p.get('dest') || '', same: p.get('same') || 'keep'}; J.pending = p.get('acct') || ''; J.result = null; J.stopReq = 0; return {ok: true, message: 'started'} }
   if (a == 'dl/unzipped') { if (post) { J.result = null; J.pending = ''; return {ok: true} } const r = J.result || {dirs: [], files: [], end: ''}; return Object.assign({ok: true, running: !!J.job, acct: J.pending}, r) }
   if (a == 'job') { const j = J.job; if (!j) return {ok: true, name: J.last || '', running: false, status: 0, log: ''}; j.n++; const N = J.zip.length;
-    if (j.n == 1 && j.name) j.files = j.path ? unpackB(j.dest) : unpack(j.acct, N);   // (as dlzip.sh: flat into the account's folder, or beside the ZIP for a path)
+    if (j.n == 1 && j.name) { if (j.destArg) { const r = unpackI(j.destArg, j.same); j.files = r.files; j.tops = r.tops } else j.files = j.path ? unpackB(j.dest) : unpack(j.acct, N) }   // (as dlzip.sh: flat into the account's folder, beside the ZIP for a path, or into the folder chosen)
     const head = `total ${N} ${J.zip.reduce((s, x) => s + x[1].length, 0)}\n`;
     if (J.stopReq) { const files = j.files.slice(0, 1); j.files.slice(1).forEach(f => DISK.delete(dirOf('home', j.acct) + '/' + f.disk)); J.result = {dirs: ZDIRS.slice(0, 1), files, end: 'stopped 1 ' + files[0].size}; J.job = null; J.last = 'dl-unzip'; return {ok: true, name: 'dl-unzip', running: false, status: 0, log: head + 'stopped 1'} }
     if (j.n < J.slow) return {ok: true, name: 'dl-unzip', running: true, status: -1, log: head + `progress 1 ${N} Made Up Game/readme.txt\nprogress 2 ${N} Made Up Game/data/level 1.dat\n`};
-    const files = j.files; J.result = Object.assign({dirs: zdirs(), files, end: `done ${N} ${files.reduce((s, f) => s + f.size, 0)}`}, j.path ? {dest: j.dest} : {}); J.job = null; J.last = 'dl-unzip';
-    return {ok: true, name: 'dl-unzip', running: false, status: 0, log: head + files.map(f => `file ${f.path}\t${f.disk}\t${f.size}`).join('\n') + '\n' + J.result.end + '\n'} }
+    const files = j.files; J.result = Object.assign({dirs: zdirs(), files, end: `done ${N} ${files.reduce((s, f) => s + f.size, 0)}`}, j.path ? {dest: j.dest} : j.destArg ? {dest: j.destArg} : {}); J.job = null; J.last = 'dl-unzip';
+    return {ok: true, name: 'dl-unzip', running: false, status: 0, log: head + (j.tops ? j.tops.map(t => `top ${t}`).join('\n') + '\n' : '') + files.map(f => `file ${f.path}\t${f.disk}\t${f.size}`).join('\n') + '\n' + J.result.end + '\n'} }
   if (a == 'dl/file') { const zf = p.get('path');
     if (zf) { const to2 = p.get('to'); if (!DISK.has(zf)) return {ok: false, error: 'the file is not there any more', _code: 404};
       if (to2 == 'del') { DISK.delete(zf); return {ok: true} }
@@ -58,6 +66,10 @@ const api = (a, q, post, body) => { const p = new URLSearchParams(q || ''); CALL
     if (to == 'quar') return mv(uniq(DL + '/.quarantine', n));
     if (to == 'copy') { const dst = uniq(dirOf('home', acct), p.get('as') || n); DISK.set(dst, DISK.get(src)); return {ok: true, path: dst, name: dst.split('/').pop(), size: DISK.get(dst).length} }
     if (to == 'rename') { const dst = dirOf(from, acct) + '/' + p.get('as'); if (DISK.has(dst)) return {ok: false, error: 'a file with that name is already there', _code: 409}; return mv(dst) } }
+  if (a == 'disks') return {ok: true, disks: [{name: 'sdb', model: 'Made Up stick', removable: true, partitions: [{name: 'sdb1', mount: '/media/USB', label: 'USB', fs: 'ext4', bytes: 8e9}]}]};
+  if (a == 'fs/list') { const d = (p.get('path') || '/').replace(/\/+$/, ''), pre = d + '/', out = [], seen = new Set();
+    for (const k of DISK.keys()) { if (!k.startsWith(pre)) continue; const rest = k.slice(pre.length), n = rest.split('/')[0]; if (seen.has(n)) continue; seen.add(n); out.push({name: n, dir: rest.includes('/'), size: 0}) }
+    return {ok: true, items: out} }
   if (a == 'dl/link') return {ok: true, url: '/dlf/x'};
   if (a == 'dl/space') return {ok: true, free: 50e9, total: 100e9};
   if (a == 'dl/clear') return {ok: true};
@@ -175,6 +187,47 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('29. ...and listed on the disk like any other (dl/zip by its name), in Archive Manager\'s disk window', CALLS.includes(`dl/zip?name=big.zip&acct=${acct}`) && await q("wins.some(w=>/Archive Manager - BIG.ZIP/.test(w.title||w.el.textContent))"), CALLS);
   CALLS.length = 0; await q("archiveApp(['C:','USERS',uname(),'DOCUMENTS','SMALL.ZIP'])"); await wait(800);
   ok('30. a small one stays the page\'s, read as before (no dl/put)', !CALLS.some(c => c.includes('dl/put')) && await q("String(node(['C:','USERS',uname(),'DOCUMENTS','SMALL.ZIP'])).startsWith('data:')"), CALLS);
+  // 31-38 (1.6.4 Part 5, item 1): Extract to… a folder you choose -- in your files or on a drive -- and the question when a name
+  // is already there: Replace, Keep both, Cancel (which extracts nothing)
+  const DV = '/media/USB', DZ = DV + '/New Game';
+  J.zip = [['New Game/readme.txt', 'Read me'], ['New Game/data/one.bin', 'O'.repeat(64)], ['top.txt', 'top']]; J.slow = 2; J.result = null; J.pending = '';
+  DISK.set(DV + '/.keep', 'k'); DISK.set(DV + '/Games/one.txt', 'g');
+  await q("(()=>{wins.slice().forEach(W=>{try{W.close()}catch(e){}});NT.length=0;return 1})()"); await wait(300); CALLS.length = 0;
+  q(`dlZipTo(${ZP})`).catch(() => {}); await wait(900);
+  let pk = await q("(()=>{const W=wins.at(-1),b=W.body;return {t:W.title||(W.el.querySelector('.tt,.title')||{}).textContent||'',opts:[...b.querySelectorAll('.dlzpl option')].map(o=>o.textContent),pb:b.querySelector('.dlzpa').value}})()");
+  ok('31. Extract to…: the picker asks where -- your files, or a drive', pk.opts.includes('Your files') && pk.opts.some(o => /💽/.test(o) && /USB/.test(o)) && /DOWNLOADS$/.test(pk.pb), pk);
+  await q(`(()=>{const b=wins.at(-1).body,s=b.querySelector('.dlzpl');s.value='d|${DV}';s.onchange();return 1})()`); await wait(400);
+  pk = await q("(()=>{const b=wins.at(-1).body;return {pb:b.querySelector('.dlzpa').value,rows:[...b.querySelectorAll('.pkr')].map(r=>r.textContent)}})()");
+  ok('32. …a drive (fs/list as File Explorer reads it), its path the one the files go into', pk.pb == DV && pk.rows.includes('📁 Games') && CALLS.some(c => c.startsWith('fs/list?path=' + encodeURIComponent(DV))), pk);
+  CALLS.length = 0;
+  await q("(()=>{wins.at(-1).body.querySelector('.dlzpo').click();return 1})()"); await wait(3600);
+  ok('33. …and it is unpacked into that folder (dl/unzip dest=), the ZIP\'s own names there', CALLS.some(c => c.startsWith(`POST dl/unzip?name=game.zip&acct=${acct}&dest=` + encodeURIComponent(DV))) && DISK.has(DZ + '/readme.txt') && DISK.has(DZ + '/data/one.bin') && DISK.has(DV + '/top.txt') && DISK.has(DV + '/Games/one.txt'), [...DISK.keys()].filter(k => k.startsWith(DV)));
+  // the question: two names are there now
+  q(`dlZipTo(${ZP})`).catch(() => {}); await wait(900);
+  await q(`(()=>{const b=wins.at(-1).body,s=b.querySelector('.dlzpl');s.value='d|${DV}';s.onchange();return 1})()`); await wait(300);
+  await q("(()=>{wins.at(-1).body.querySelector('.dlzpo').click();return 1})()"); await wait(700);
+  const ask = await q("(()=>{const W=wins.at(-1),b=W.body;return {t:W.title||(W.el.querySelector('.tt,.title')||{}).textContent||'',msg:(b.querySelector('.msg')||{}).textContent,btns:[...b.querySelectorAll('button')].map(x=>x.textContent)}})()");
+  ok('34. a name already there: the question names how many and where, with Replace, Keep both and Cancel', /^2 names from this ZIP are already in \/media\/USB\./.test(ask.msg) && ask.btns.includes('Replace') && ask.btns.includes('Keep both') && ask.btns.includes('Cancel'), ask);
+  CALLS.length = 0;
+  await q("(()=>{wins.at(-1).body.querySelector('.dlzr').click();return 1})()"); await wait(3600);
+  ok('35. Replace: the same folder, the ZIP\'s files over the ones there (no "New Game (2)")', CALLS.some(c => /&same=replace$/.test(c)) && DISK.has(DZ + '/readme.txt') && !DISK.has(DV + '/New Game (2)/readme.txt') && DISK.has(DV + '/Games/one.txt'), [...DISK.keys()].filter(k => k.startsWith(DV)));
+  q(`dlZipTo(${ZP})`).catch(() => {}); await wait(900);
+  await q(`(()=>{const b=wins.at(-1).body,s=b.querySelector('.dlzpl');s.value='d|${DV}';s.onchange();return 1})()`); await wait(300);
+  await q("(()=>{wins.at(-1).body.querySelector('.dlzpo').click();return 1})()"); await wait(700);
+  CALLS.length = 0;
+  await q("(()=>{wins.at(-1).body.querySelector('.dlzk').click();return 1})()"); await wait(3600);
+  ok('36. Keep both: another name beside it ("New Game (2)"), the one there left as it is', DISK.has(DV + '/New Game (2)/readme.txt') && DISK.has(DZ + '/readme.txt') && CALLS.some(c => /&same=keep$/.test(c)), [...DISK.keys()].filter(k => k.startsWith(DV)));
+  q(`dlZipTo(${ZP})`).catch(() => {}); await wait(900);
+  await q(`(()=>{const b=wins.at(-1).body,s=b.querySelector('.dlzpl');s.value='d|${DV}';s.onchange();return 1})()`); await wait(300);
+  await q("(()=>{wins.at(-1).body.querySelector('.dlzpo').click();return 1})()"); await wait(700);
+  CALLS.length = 0;
+  await q("(()=>{wins.at(-1).body.querySelector('.dlzc').click();return 1})()"); await wait(900);
+  ok('37. Cancel: nothing is extracted at all', !CALLS.some(c => /^POST dl\/unzip/.test(c)) && !DISK.has(DV + '/New Game (3)/readme.txt'), CALLS.slice(-3));
+  // and in the account's own files: the ZIP's folder there, and a second time into it updates it rather than "New Game (2)"
+  await q(`dlZipExtract(${ZP},{vfs:homePath('DOCUMENTS')},'replace')`);
+  await q(`dlZipExtract(${ZP},{vfs:homePath('DOCUMENTS')},'replace')`);
+  const dvm = await q("(()=>{const D=node(homePath('DOCUMENTS'));return {top:Object.keys(D).sort(),g:D['NEW GAME']?Object.keys(D['NEW GAME']):null,dup:Object.keys(D).filter(k=>/ (\\(2\\))$/.test(k))}})()");
+  ok('38. Extract to… in your files: the ZIP\'s folder there, and a second time into it leaves one folder, not "(2)"', dvm.g && dvm.g.length >= 1 && dvm.dup.length == 0, dvm);
   ok('22. no page error', !errs.length, errs);
   await b.close(); srv.close(); const n = R.filter(Boolean).length; console.log(`${n}/${R.length} passed`); process.exit(n == R.length ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1) });
