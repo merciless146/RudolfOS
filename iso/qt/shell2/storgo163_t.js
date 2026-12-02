@@ -47,7 +47,10 @@ const URL0 = 'http://127.0.0.1:' + PORT + '/';
     ['usraa', '', `(${modalText}).includes('Administrator permission')&&(${modalText}).includes('Let administrators open the files of Ann')`, 'the administrator\'s prompt for administrators\' access to Ann\'s files'],
     ['dkmake', '', `(${modalText}).includes('Make a publisher key')`, 'Make a publisher key (dkMakeUI)'],
     ['usrapply', '', "typeof SW=='object'&&!!SW&&SW.sec=='usr'&&!!SW.body.querySelector('.sc')", 'the page\'s own User Settings, to apply the change there'],
-    ['starts', '', "[...document.querySelectorAll('.win')].some(w=>/Last starts/.test(w.textContent))", 'System health\'s Last starts window']];
+    ['starts', '', "[...document.querySelectorAll('.win')].some(w=>/Last starts/.test(w.textContent))", 'System health\'s Last starts window'],
+    /* (1.6.4 Part 9, item 1: Storage and backup's Make Rudolf OS larger…, the page's own window; nothing to choose when the plan
+       cannot be done, as the stand-in rudolfd's answer here is) */
+    ['grow', '', "(()=>{const p=document.querySelector('.grplan'),g=document.querySelector('.grgo');return !!p&&!!g&&g.disabled&&getComputedStyle(document.querySelector('.grsz')).display=='none'})()", 'Make Rudolf OS larger… (its plan read; no size and no button where it cannot be done)']];
   for (const [w, arg, js, what] of CASES) {
     const pg = await open('#app=do-storgo&w=' + w + (arg ? '&p=' + encodeURIComponent(arg) : ''));
     const got = await seen(pg, js); ok(`${w}: "storgo ${w}" opens ${what}`, got, await pg.evaluate(`({modals:${modalText},wins:[...document.querySelectorAll('.win')].map(x=>x.textContent.slice(0,80))})`).catch(e => e.message));

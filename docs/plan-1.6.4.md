@@ -313,7 +313,15 @@ never another system's, never Windows' recovery partition, and it never moves a 
   - **An encrypted RUDOLFDATA** is refused, unchanged, until Part 8 brings `crypt-resize`.
   - **Tests:** `grow164_t.sh`. Its online cases need a kernel that grows a mounted ext4: GitHub's runner does, and CI
     requires it. Also `admincheck163_t.sh` 20–23, and besideinst's 10b on CI.
-  - **Next:** the page, Settings › Storage › *Make Rudolf OS larger…* (Freebuff's, from the requests).
+  - **Done, the page (2026-12-02), Freebuff's:** Settings › Storage and backup shows "Rudolf OS's partition: X GB"
+    with *Make Rudolf OS larger…*, allowed only where the plan can be done (where it cannot be done, the reason and a button
+    that is not allowed; where there is no partition to grow, the reason and no button at all). The window shows grow.sh's
+    words without its lines for the page, a whole number of GB from 1 to all the free space right after it (all of it by
+    default, sent as `size=max`), the note about space freed in Windows later, and then the job's messages: the new size at
+    its end, and for exit 8 or 9 that the next start finishes it, never "failed". Native's page has the same row and opens
+    the page's own window (`storgo grow`). Tests: `iso/qt/shell2/grow64_t.js` (11/11), `beside63_t.js` 10/10 and
+    `storgo163_t.js` 11/11 on the same tree.
+  - **Next:** item 2, shrinking (Recovery's), and the encryption's `crypt-resize`, with Part 8.
 - **2. Shrink, later, from Recovery or the USB stick only.** ext4 cannot shrink while it is in use, so *Make Rudolf OS
   smaller* is offered in Recovery's tools, never in the running system. A backup warning comes first. Then:
   1. the file system is checked (`e2fsck -f`) and shrunk to the size asked: at least 16 GB, and at least what the files

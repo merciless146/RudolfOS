@@ -216,6 +216,8 @@ if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||
    usrapply:()=>{if(typeof settings=='function')settings('usr')},
    /* (1.6.3 Part 12, item 3: Update and recovery's Install beside… and Remove Rudolf OS from this drive…, p the drive's name) */
    beside:()=>/^[a-z0-9]{2,16}$/.test(p)&&typeof besideDlg=='function'&&besideDlg(p),besiderm:()=>/^[a-z0-9]{2,16}$/.test(p)&&typeof besideRmDlg=='function'&&besideRmDlg(p),
+   /* (1.6.4 Part 9, item 1: Storage and backup's Make Rudolf OS larger…, the page's own window with its plan read first) */
+   grow:()=>typeof growOpen=='function'&&growOpen(),
    hlwhy:async()=>{const h=await hlGet(500),e=h&&h.events[+p];if(!e)return;const k=HL_KIND[e.k]||['•',e.k];bzWhy((k[1]+': '+e.m).slice(0,300),{detail:k[1]+': '+e.m,when:e.t*1000})}};
   if(sec[w]){try{return sec[w]()}catch(e){console.warn('storgo '+w,e)}return}
   if(w=='stkbak'&&p)return (async()=>{let part=null;try{const d=(await rd('disks')).disks||[],i=await rd('info');stkBackupParts(d,i).forEach(x=>{if(x.part.name==p)part=x.part})}catch(e){}
