@@ -11,6 +11,10 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - Fixed: **a minimized Terminal showed nothing while a Linux command ran** (npm installing, on the Dell). Its taskbar button
   now shows the loading fill while a command runs in any of its Linux tabs, and stops when the shell is back at its prompt.
   A command sent to the background (&) does not count.
+- New: **Rudolf OS's partition can be made larger later**, when it was installed beside another system: into
+  free space right after it, while Rudolf OS runs, an administrator's password asked. Only Rudolf OS's own partition is
+  changed (found by the identity recorded when it was installed), no partition's start is moved, and a grow that stops
+  part-way is finished at the next start. Free space elsewhere on the drive is shown with why it cannot be used.
 - Changed: **one encryption helper.** Opening another system's encrypted volume (Bring your files' BitLocker) goes through
   one root helper, the start of 1.6.4's encryption work: the key reaches it only on standard input and is never held by a
   script, Rudolf OS's own partitions and anything mounted or in use are refused, and every other volume opens read-only. What

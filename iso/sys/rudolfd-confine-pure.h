@@ -95,6 +95,8 @@ static const char *const CONFINE_START[] = {
 	"install/beside",
 	"install/beside-plan",
 	"install/beside-remove",
+	"install/grow",
+	"install/grow-plan",
 	"job",
 	"keepfiles",
 	"keyboard",

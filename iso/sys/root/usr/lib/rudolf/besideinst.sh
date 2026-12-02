@@ -134,6 +134,10 @@ R=0; os_check "$MNT/d" 1 "$SDL/os" || R=$?; [ $R = 0 ] || fail "The installed sy
 [ -x /usr/bin/rudolf-native ] && [ -x /opt/chromium/chrome ] && { echo native > "$MNT/d/etc/rudolf-desktop-engine"; echo 1 > "$MNT/d/etc/rudolf-native-offered"; }
 echo 1 > "$MNT/d/etc/rudolf-engine-default"
 echo "installed beside another system $(date)" > "$MNT/d/etc/installed"
+# (1.6.4 Part 9: RUDOLFDATA's own GPT partition GUID, so that growing it, and later encrypting it, act on this partition alone,
+#  never on another drive's RUDOLFDATA: rudolf-gptadd --grow --guid, the encryption helper)
+say "$G" | awk -v n="$P3" '$1=="added" && $2==n {print $6}' > "$MNT/d/etc/rudolfdata.guid"
+[ "$(wc -c < "$MNT/d/etc/rudolfdata.guid")" = 37 ] || fail "RUDOLFDATA's partition GUID could not be recorded." 44
 sync; umount "$MNT/d" || fail "RUDOLFDATA could not be closed." 44
 
 # ---- 8. the firmware entry

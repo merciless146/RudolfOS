@@ -63,6 +63,16 @@ o=$(t "POST install/beside?disk=nvme0n1&confirm=nvme0n1&size=40 <$T/b")
 ok "18. ...an administrator with the password: started (beside-install DISK SIZE, as a job), said in the health log, the password not in it" "$(has "$o" '200')$([ "$(dl 'beside-install nvme0n1 40')" = 1 ] && echo 1)$(grep -q 'Install beside the other systems on nvme0n1 asked by Ann' $H && echo 1)$(! grep -q "$APW" $H && echo 1)" "$o $(cat $T/drives.log)"
 timeout 3 sh -c "until [ -e /run/rudolf/job.status ]; do sleep 0.2; done"; o=$(t "POST install/beside-remove?disk=sda&confirm=sda <$T/b"; t "POST install/beside-remove?disk=sda&confirm=sda&size=5 <$T/b")
 ok "19. install/beside-remove with the password: started (beside-remove DISK); a size with it refused" "$(has "$o" '200')$([ "$(dl 'beside-remove sda')" = 1 ] && echo 1)$(has "$o" '400')" "$o"
+# 1.6.4 Part 9, item 1: Make Rudolf OS larger (install/grow-plan, install/grow)
+o=$(t "GET install/grow-plan")
+ok "20. install/grow-plan: a GET, the drives helper asked for the plan (grow-plan, no drive named), the plan and whether it can be done answered" "$(has "$o" '200')$(has "$o" '"can":')$(grep -qx 'grow-plan' $T/drives.log && echo 1)" "$o"
+timeout 3 sh -c "until [ -e /run/rudolf/job.status ]; do sleep 0.2; done"
+: > $T/b; o=$(t "POST install/grow?size=2 <$T/b"); body Bob "$BPW"; o="$o $(t "POST install/grow?size=2 <$T/b")"
+ok "21. install/grow without an administrator's password, or with a standard account's: refused (403), nothing asked" "$([ "$(echo "$o" | grep -o 'HTTP/1.1 403' | wc -l)" = 2 ] && ! grep -q 'grow-apply' $T/drives.log && echo 1)" "$o"
+body Ann "$APW"; o=$(t "POST install/grow?size=0 <$T/b"; t "POST install/grow?size=1x <$T/b"; t "POST install/grow <$T/b"; t "GET install/grow?size=2")
+ok "22. ...a size that is not a whole number of GB or max, none, a GET: each refused (400), nothing asked" "$([ "$(echo "$o" | grep -c '^HTTP/1.1 400')" = 4 ] && ! grep -q 'grow-apply' $T/drives.log && echo 1)" "$o"
+o=$(t "POST install/grow?size=max <$T/b")
+ok "23. ...an administrator with the password: started (grow-apply max, as a job), said in the health log, the password not in it" "$(has "$o" '200')$([ "$(dl 'grow-apply max')" = 1 ] && echo 1)$(grep -q 'Make Rudolf OS larger (max GB) asked by Ann' $H && echo 1)$(! grep -q "$APW" $H && echo 1)" "$o $(cat $T/drives.log)"
 # the lockout: too many wrong passwords
 body Ann wrong; for i in 1 2 3 4 5 6 7 8 9 10; do o=$(t "$KEYQ <$T/b"); done
 ok "13. many wrong passwords: the administrator check's lockout (429)" "$(has "$o" '429')" "$o"
