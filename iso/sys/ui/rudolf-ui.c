@@ -68,11 +68,13 @@ static int get_token(void)
 	if (connect(s, (struct sockaddr *)&a, sizeof a)) { close(s); return 0; }
 	char req[160]; int rl = snprintf(req, sizeof req, "GET / HTTP/1.0\r\nHost: %s:%d\r\nConnection: close\r\n\r\n", HOST, PORT);
 	if (send(s, req, rl, MSG_NOSIGNAL) != rl) { close(s); return 0; }
-	static const char K[] = "window.RUDOLFD={token:\""; char win[32768 + 128]; size_t have = 0; ssize_t n; int ok = 0;
+	/* (1.6.3 Part 20, item 3b: rudolfd gives the page its values as JSON in <script type="application/json" id="rudolfd-boot">,
+	   "token":"…"; before, as a script, window.RUDOLFD={token:"…". Either is read) */
+	static const char K[] = "id=\"rudolfd-boot\">{\"token\":\"", K0[] = "window.RUDOLFD={token:\""; char win[32768 + 128]; size_t have = 0; ssize_t n; int ok = 0;
 	while ((n = recv(s, win + have, sizeof win - 1 - have, 0)) > 0) {
 		have += n; win[have] = 0;
-		char *t = memmem(win, have, K, sizeof K - 1);
-		if (t && memchr(t + sizeof K - 1, '"', win + have - t - (sizeof K - 1))) { t += sizeof K - 1; size_t l = strcspn(t, "\"");
+		size_t kl = sizeof K - 1; char *t = memmem(win, have, K, kl); if (!t) { kl = sizeof K0 - 1; t = memmem(win, have, K0, kl); }
+		if (t && memchr(t + kl, '"', win + have - t - kl)) { t += kl; size_t l = strcspn(t, "\"");
 			if (l > 0 && l < sizeof TOKEN && strspn(t, "0123456789abcdefABCDEFghijklmnopqrstuvwxyzGHIJKLMNOPQRSTUVWXYZ_-") >= l) { memcpy(TOKEN, t, l); TOKEN[l] = 0; ok = 1; } break; }
 		if (have > sizeof win / 2) { memmove(win, win + have - 128, 128); have = 128; }   /* (the end kept: the token's start may be cut) */
 	}
