@@ -17,14 +17,19 @@ ok "2. every C program in sys/ that listens is in the list" "$([ -z "$miss" ] &&
 miss=""; grep -l -- '"--port"' $SYS/*.c | while read -r c; do grep -q llama-server $c && { listed llama-server || echo llama-server; }; done > $W/m; miss=$(cat $W/m)
 ok "3. a server a program starts with a port (Blitzen's llama-server) is in the list" "$([ -z "$miss" ] && echo 1)" "not listed: $miss"
 ok "3b. ...and Tor's SOCKS port, which rudolfd starts for Oracle's Tor windows (16.1): loopback only" "$(if grep -q -- '"--SocksPort"' $SYS/rudolfd.c; then grep -q -- '"--SocksPort", "127.0.0.1:9050"' $SYS/rudolfd.c && listed tor && echo 1; else echo 1; fi)" "$(grep -n -- '--SocksPort' $SYS/rudolfd.c)"
+# (1.6.3, found by the install-beside QEMU check: a second port of an already listed program was not caught) every TCP port
+# rudolfd binds and listens on (by number or by its #define) is named in the list for rudolfd
+miss=""; for n in $(awk 'match($0, /htons\([0-9A-Z_]+\)/) { n = substr($0, RSTART + 6, RLENGTH - 7) } /bind\(.*listen\(/ && n != "" { print n; n = "" }' $SYS/rudolfd.c | while read -r m; do case $m in [0-9]*) echo $m;; *) sed -n "s/^#define $m  *\([0-9][0-9]*\).*/\1/p" $SYS/rudolfd.c;; esac; done); do
+	grep -v '^#' $L | awk -F'\t' -v p=":$n" '$3=="rudolfd" && substr($2, length($2) - length(p) + 1) == p' | grep -q . || miss="$miss $n"; done
+ok "3c. every TCP port rudolfd listens on (8080, the extensions' update address) is in the list" "$([ -z "$miss" ] && echo 1)" "not listed:$miss"
 # the daemons the scripts start: each known kind must be listed; anything else that looks like a listener fails
 S=$(find $SYS/root -type f \( -path '*/usr/lib/rudolf/*' -o -path '*/sbin/*' -o -path '*/etc/*' \) ! -name '*.js' ! -name '*.json' ! -name '*.html' ! -name '*.css' ! -name listeners)
 miss=""
-for d in Xorg:Xorg Xvfb:Xorg dbus-daemon:dbus-daemon pulseaudio:pulseaudio dnsmasq:dnsmasq hostapd:hostapd wpa_supplicant:wpa_supplicant remote-debugging-port:chromium; do
+for d in Xorg:Xorg Xvfb:Xorg dbus-daemon:dbus-daemon pulseaudio:pulseaudio pipewire:pipewire dnsmasq:dnsmasq hostapd:hostapd wpa_supplicant:wpa_supplicant remote-debugging-port:chromium; do
 	k=${d%%:*}; p=${d#*:}
 	if grep -lqE "(^|[ \t(;&|])$k( |=|$)|--$k" $S 2>/dev/null; then listed $p || miss="$miss $k($p)"; fi
 done
-ok "4. every listening daemon the system's scripts start is in the list (X, D-Bus, PulseAudio, the hotspot's, Wi-Fi's, Chromium's test port)" "$([ -z "$miss" ] && echo 1)" "not listed:$miss"
+ok "4. every listening daemon the system's scripts start is in the list (X, D-Bus, PulseAudio, PipeWire, the hotspot's, Wi-Fi's, Chromium's test port)" "$([ -z "$miss" ] && echo 1)" "not listed:$miss"
 unk=$(grep -nE '(^|[ \t;&|(])(nc|ncat|socat|httpd|busybox httpd|sshd|dropbear|telnetd|inetd|x11vnc|vncserver)( |$)|-m http\.server|--listen[= ]|-listen tcp' $S 2>/dev/null | grep -v '^[^:]*:[0-9]*:\s*#' | head -5)
 ok "5. nothing else in the scripts that serves on a port (nc -l, socat, httpd, sshd, VNC, X's -listen tcp)" "$([ -z "$unk" ] && echo 1)" "$unk"
 ok "6. X is started without TCP (-nolisten tcp), each time" "$(n1=$(grep -cE '^\s*(Xorg|Xvfb) ' $SYS/root/usr/lib/rudolf/session); n2=$(grep -E '^\s*(Xorg|Xvfb) ' $SYS/root/usr/lib/rudolf/session | grep -c -- '-nolisten tcp'); [ "$n1" -gt 0 ] && [ "$n1" = "$n2" ] && echo 1)" ""

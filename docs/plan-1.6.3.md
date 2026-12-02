@@ -2695,7 +2695,50 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
           and open the page's own windows in a page of one action (`storgo beside DISK`, `storgo besiderm DISK`, allowed by
           the shell), so they look and work the same. **Checks:** `beside63_t.js` 10/10, `admincheck163_t.sh` 20/20 (cases
           14-19), `besidehelper163_t.sh` 4/4; `confinepure.py`, `winapi.py` updated.
-       4. the QEMU check with two systems;
+       4. the QEMU check with two systems; **built and run (2026-12-02, the scheduled session; PR "beside-qemu")**:
+          `iso/qt/sb/beside63_q.py`, `.github/workflows/beside-qemu-check.yml` (manual dispatch and its own branch's pushes;
+          nothing published). Built from this tree, so it waits on no published beta: this tree's kernel with its built-in
+          start-up (`testkernel.sh`, as bring-check.yml's bitlocker job builds it), start-up files made by the release's own
+          writer (`mkdisc.sh BOOT_ONLY=1`, `mkefi.sh`, the pinned shim and systemd-boot: `iso/qt/sb/sbparts_pinned.sh`)
+          signed by a **test** Secure Boot key made in the run and deleted as soon as they are signed, its certificate in
+          OVMF's db beside Microsoft's (as `recovery_sb_t.sh` does); the newest beta's layers and signed release list, checked
+          block by block by the start-up with Secure Boot on. A 24 GB drive laid out as Windows lays one out (ESP with a
+          stand-in `\EFI\Microsoft\Boot\bootmgfw.efi`, `winstub.c`, signed by the same test key as Windows' is by
+          Microsoft; MSR; C: and the recovery partition, both NTFS), free space after it, and the firmware's "Windows Boot
+          Manager" entry first. **What ran and passed** (41/41 in a rehearsal under QEMU's TCG with the newest beta's own kernel, 2026120202, whose
+          start-up is this tree's; the workflow's run with this tree's kernel is in the PR):
+          - from a USB stick (the boot image and RUDOLFDATA as Make a USB stick lays it out), Secure Boot on and the kernel
+            locked down: the plan (a dry run), then `install.sh beside /dev/nvme0n1 --size 16` with this tree's scripts,
+            `rudolf-gpt` and `rudolf-gptadd`: RUDOLFBOOT (5), RUDOLFMEDIA (6), RUDOLFDATA (7, 16 GB); the firmware's entry
+            "Rudolf OS" first, naming partition 5's GUID; Windows' entry kept;
+          - restarted from the drive alone: the firmware started the "Rudolf OS" entry, shim and the menu from RUDOLFBOOT,
+            the start-up found RUDOLFMEDIA and RUDOLFDATA by their names (`/etc/rudolf/media` nvme0n1p6, `persist` nvme0n1p7),
+            slot a in the same kernel (no handover), every layer checked, the desktop up (its start's `desktop-up`);
+          - `grow.sh plan` and `grow.sh apply 1` online: the partition 1024 MiB longer, its start unchanged, ext4 grown to
+            fill it; after a restart the same, the desktop up again;
+          - the stand-in Windows started from its own entry with Secure Boot on (BootNext, as Restart into sets it), and the
+            firmware then started Rudolf OS again, first in the order, BootNext used once;
+          - from the stick again (chosen once with BootNext, as from the firmware's boot menu): `install.sh beside --remove
+            /dev/nvme0n1 --yes`, the firmware's Rudolf OS entry gone and Windows' kept, and the **partition table byte for
+            byte as before the install** (MBR, both headers and entries);
+          - Windows' four partitions byte for byte as they were (SHA-256 on the host) after every start.
+          **Found and fixed (same PR):** `grow.sh apply` told the kernel the new size with `partx -u`, which the base layer
+          does not have: every online grow stopped after its table ("will be grown at the next start", exit 8) and the file
+          system stayed as it was. `rudolf-gptadd DISK --tell N` (BLKPG_RESIZE_PARTITION, RUDOLFDATA only, nothing written)
+          does it now, partx only where there is one (`gptadd163_t.sh` 21-22, `grow164_t.sh` 7). And the self-test's
+          `listeners` line failed on the beta: the list of listeners did not name rudolfd's extensions' update address
+          (127.0.0.1:8731, Part 7) or PipeWire's two sockets (Part 9); both are named now, and `listeners59_t.sh` checks
+          every port rudolfd binds and PipeWire among the daemons (3c, 4); the QEMU check puts this tree's list in place and
+          judges the line (5b).
+          **Not tested in QEMU, and why:** a real Windows (its boot manager, BitLocker, Fast Startup, a Windows update
+          rewriting its ESP or the boot order: the stand-in only prints a mark and restarts); the real release's own
+          signatures on the start-up files (the test key stands in, so `bootfiles.sh verify`, which refuses it, is stood in
+          as `besideinst163_t.sh` does, and the self-test's `startfiles` line says they are not the official ones); the
+          download (`stick-fetch`, `recovery-fetch`: the release is on the stick); the tree's kernel loading the release's
+          own modules (each build signs its own: nothing here needs one); updates, roll back and Recovery mode on such a
+          drive; the Settings page's buttons (`beside63_t.js` covers them); a firmware other than OVMF (OVMF rewrites
+          BootOrder from QEMU's bootindex and drops entries it was not given: so the stick is chosen with BootNext after
+          the first start); a drive of 4096-byte sectors.
        5. the owner's check on the Asus desktop.
    - **What the writing step needs** (after the owner's choice; Claude's, as it is Secure Boot and start-up):
      - the plan re-read at write time and compared with the dry run's (the table's both CRC32s, the free area, the EFI system

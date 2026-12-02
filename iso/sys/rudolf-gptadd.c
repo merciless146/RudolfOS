@@ -5,6 +5,7 @@
  *
  *   rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]
  *   rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --grow N:LAST --guid GUID [--dry-run]     (1.6.4)
+ *   rudolf-gptadd DISK --tell N                                                                (1.6.4)
  *
  * HDR_CRC:ENTRIES_CRC is the table as the plan read it (rudolf-gpt list's "table" line): if the drive's table is not that
  * table now, byte for byte as far as its checksums tell, nothing is written. KIND is esp (an EFI system partition) or linux
@@ -31,7 +32,11 @@
  * only into free space directly after it (no partition between), ending on a whole MiB inside the usable area. Its start is
  * never moved. It is used alone (no --add or --remove with it), and a block device is opened without O_EXCL then, because
  * RUDOLFDATA is mounted while Rudolf OS runs: only the two tables' sectors are written, as for --add; the caller then tells the
- * kernel the partition's new size (partx -u) and grows the file system. Prints: grown N OLD_LAST NEW_LAST.
+ * kernel the partition's new size (--tell) and grows the file system. Prints: grown N OLD_LAST NEW_LAST.
+ * 1.6.4 (the install-beside QEMU check, beside63_q.py, 2026-12-02): --tell N tells the running kernel the size partition N
+ * has in the table (BLKPG_RESIZE_PARTITION, while it is mounted), for RUDOLFDATA only, and writes nothing. grow.sh used
+ * partx -u for it, which Rudolf OS's base layer does not have: every online grow stopped after its table (exit 8), and the
+ * file system was never grown. Prints: told N FIRST LAST.
  * Prints, for each partition added: added N FIRST LAST KIND PARTGUID   (or with --dry-run: would-add ..., nothing written);
  * for each taken out: removed N NAME.
  * Exit: 0 done; 2 usage; 3 the table cannot be trusted or is not the one expected; 4 a partition that cannot go there;
@@ -50,6 +55,7 @@
 #include <sys/ioctl.h>
 #include <sys/random.h>
 #include <linux/fs.h>
+#include <linux/blkpg.h>
 
 static uint32_t crc_tab[256];
 static void crc_init(void) { for (uint32_t i = 0; i < 256; i++) { uint32_t c = i; for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1; crc_tab[i] = c; } }
@@ -119,6 +125,7 @@ int main(int argc, char **argv)
 {
 	const char *dev = NULL, *expect = NULL, *gguid = NULL; struct add ad[3]; int na = 0, dry = 0; unsigned rmv[3]; int nr = 0;
 	unsigned gn = 0; uint64_t glast = 0;   /* (--grow) */
+	unsigned tn = 0;   /* (--tell) */
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--expect") && i + 1 < argc) expect = argv[++i];
 		else if (!strcmp(argv[i], "--dry-run")) dry = 1;
@@ -140,16 +147,20 @@ int main(int argc, char **argv)
 			unsigned long long l; int used = 0; if (gn || sscanf(argv[++i], "%u:%llu%n", &gn, &l, &used) != 2 || argv[i][used] || !gn || gn > 128) return no(2, "--grow N:LAST, once");
 			glast = l;
 		} else if (!strcmp(argv[i], "--guid") && i + 1 < argc) gguid = argv[++i];
+		else if (!strcmp(argv[i], "--tell") && i + 1 < argc) { char *e2; unsigned long v = strtoul(argv[++i], &e2, 10); if (tn || *e2 || !v || v > 128) return no(2, "--tell N, once"); tn = (unsigned)v; }
 		else if (!dev && argv[i][0] != '-') dev = argv[i];
 		else return no(2, "usage: rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] | --grow N:LAST --guid GUID [--dry-run]");
 	}
 	unsigned eh = 0, ee = 0;
+	if (tn && (na || nr || gn || gguid || expect || dry)) return no(2, "--tell N, alone");
 	if (gn && (na || nr || !gguid || strlen(gguid) != 36)) return no(2, "--grow N:LAST --guid GUID, alone (no --add or --remove with it)");
 	if (!gn && gguid) return no(2, "--guid goes with --grow");
-	if (!dev || (!na && !nr && !gn) || !expect || sscanf(expect, "%8x:%8x", &eh, &ee) != 2) return no(2, "usage: rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]");
+	if (!dev || (!tn && ((!na && !nr && !gn) || !expect)) || (!tn && sscanf(expect, "%8x:%8x", &eh, &ee) != 2)) return no(2, "usage: rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]");
 
 	struct stat st; if (stat(dev, &st)) { printf("refused %s: %s\nNothing was written.\n", dev, strerror(errno)); return 2; }
 	if (!S_ISBLK(st.st_mode) && !S_ISREG(st.st_mode)) return no(2, "not a drive or a drive's image");
+	if (tn && !S_ISBLK(st.st_mode)) return no(2, "--tell is for a drive: a drive's image has no partitions in the kernel");
+	if (tn) dry = 1;   /* (--tell writes nothing: the drive opened read-only) */
 	fd = open(dev, (dry ? O_RDONLY : O_RDWR) | O_CLOEXEC | (S_ISBLK(st.st_mode) && !dry && !gn ? O_EXCL : 0));   /* (--grow: RUDOLFDATA is mounted) */
 	if (fd < 0) { printf("refused %s: %s%s\nNothing was written.\n", dev, strerror(errno), errno == EBUSY ? " (a partition on it is in use)" : ""); return 3; }
 	uint64_t bytes = 0;
@@ -159,6 +170,17 @@ int main(int argc, char **argv)
 
 	struct tab t = {0}; const char *why = load(&t); char w[200];
 	if (why) { snprintf(w, sizeof w, "the drive's partition table cannot be trusted: %s", why); return no(3, w); }
+	if (tn) {   /* the kernel told the size RUDOLFDATA has in the (checked) table; nothing written */
+		if (tn > t.np) return no(4, "there is no such partition entry");
+		const unsigned char *e = t.e + (size_t)(tn - 1) * t.es; char nm[40] = ""; size_t k = 0;
+		for (size_t c = 0; c + 1 < 72 && k + 1 < sizeof nm; c += 2) { if (!e[56 + c] && !e[57 + c]) break; nm[k++] = e[57 + c] ? '?' : (char)e[56 + c]; } nm[k] = 0;
+		if (memcmp(e, T_LINUX, 16) || strcmp(nm, "RUDOLFDATA")) { snprintf(w, sizeof w, "partition %u is not RUDOLFDATA (a Linux file system named RUDOLFDATA)", tn); return no(4, w); }
+		uint64_t a = le64(e + 32), b = le64(e + 40);
+		struct blkpg_partition bp; memset(&bp, 0, sizeof bp); bp.start = (long long)(a * ss); bp.length = (long long)((b - a + 1) * ss); bp.pno = (int)tn;
+		struct blkpg_ioctl_arg ba; memset(&ba, 0, sizeof ba); ba.op = BLKPG_RESIZE_PARTITION; ba.datalen = sizeof bp; ba.data = &bp;
+		if (ioctl(fd, BLKPG, &ba)) { snprintf(w, sizeof w, "the kernel was not told partition %u's size: %s", tn, strerror(errno)); return no(5, w); }
+		printf("told %u %llu %llu\n", tn, (unsigned long long)a, (unsigned long long)b); close(fd); return 0;
+	}
 	if (le32(t.h + 16) != eh || t.pc != ee) { snprintf(w, sizeof w, "the partition table is not the one the plan read (it was %08x:%08x, it is %08x:%08x now): read the drive again", eh, ee, le32(t.h + 16), t.pc); return no(3, w); }
 
 	/* the entries to take out: Rudolf OS's own, by name and kind, nothing else */
