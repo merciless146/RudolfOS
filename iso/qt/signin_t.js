@@ -18,7 +18,7 @@ const {chromium} = require('playwright'); const fs = require('fs'), os = require
   await pg.goto('http://127.0.0.1:8080/'); await pg.waitForTimeout(2500);
   await pg.evaluate(() => { ['oobe', 'login'].forEach(i => { const o = document.getElementById(i); o && o.remove() }) });
   const say = (n, ok, d) => console.log((ok ? 'PASS ' : 'FAIL ') + n + (d !== undefined ? '  ' + JSON.stringify(d).slice(0, 300) : ''));
-  const W = (f, t = 6000) => pg.waitForFunction(f, null, {timeout: t}).then(() => true, () => false);
+  /* (1.6.3 Part 20, item 3d: a string predicate polled from here, each try a CDP evaluation: the page's policy runs no eval, which waitForFunction's string form needs) */ const W = (f, t = 6000) => (async () => { const e = Date.now() + (t); while (Date.now() < e) { if (await pg.evaluate(f).catch(() => 0)) return true; await new Promise(r => setTimeout(r, 100)) } throw new Error('timed out') })().then(() => true, () => false);
   const opened = () => posts.filter(x => x.startsWith('web/open')).map(x => decodeURIComponent(x.split('url=')[1] || ''));
   const site = () => pg.frames().find(f => /\.test:8082/.test(f.url()));
   // 1) a site without a sign-in stays in Oracle; clicking around updates the address bar

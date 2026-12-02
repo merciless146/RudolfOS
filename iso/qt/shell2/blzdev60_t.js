@@ -43,7 +43,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u.startsWith('/api/')) return J({ok: true});
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
     s.writeHead(200); fs.createReadStream(f).pipe(s) }) }).listen(8347, '127.0.0.1');
-let p; const until = (f, t) => p.waitForFunction(f, null, {timeout: t || 15000}).catch(() => {}); const q = s => p.evaluate(s);
+let p; /* (1.6.3 Part 20, item 3d: a string predicate polled from here, each try a CDP evaluation: the page's policy runs no eval, which waitForFunction's string form needs) */ const until = (f, t) => (async () => { const e = Date.now() + (t || 15000); while (Date.now() < e) { if (await p.evaluate(f).catch(() => 0)) return true; await new Promise(r => setTimeout(r, 100)) } throw new Error('timed out') })().catch(() => {}); const q = s => p.evaluate(s);
 // (1.6.1 Part 26: Allow answers only the person's own click: a script's click() is ignored, so the test clicks as a person does)
 const scripted = []; const allow = async yes => { await until("!!document.querySelector('.blzdallow')"); const t = await q("document.querySelector('.blzdallow').textContent");
   await q(`document.querySelector('.blzdallow .ok').click()`); scripted.push(await q("!!document.querySelector('.blzdallow')"));

@@ -29,6 +29,8 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
 	q.on('data', () => {}); q.on('end', () => {
 		if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html'});
 			return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
+		/* (1.6.3 Part 20, item 3d: the stray frame is a file of the test's own, not a srcdoc frame, which would have the page's policy) */
+		if (u == '/t-stray.html') { s.writeHead(200, {'content-type': 'text/html'}); return s.end('<!doctype html><script>let got=0;addEventListener("message",e=>{if(e.data&&e.data.op=="reply")got=1});parent.postMessage({rudolfGame:1,op:"load",id:1,game:"fault-lines"},"*");setTimeout(()=>parent.postMessage({strayGot:got},"*"),700)</script>') }
 		if (u.startsWith('/api/')) { if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200, {'content-type': 'application/json'}); s.end('{"ok":true,"events":[]}') }, 20000);
 			s.writeHead(200, {'content-type': 'application/json'}); return s.end(JSON.stringify(api(u.slice(5), qs))) }
 		/* the package as tools/publish.sh lays it out (the kit copied into www/) */
@@ -121,7 +123,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 	ok('12. installed, it is listed once (no second Packages entry)', twice.apps.join() == 'faultlines' && twice.menu == 1, twice);
 	/* a frame that is not a package's gets no answer */
 	const stray = await p.evaluate(() => new Promise(r => { const f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-scripts');
-		f.srcdoc = '<script>let got=0;addEventListener("message",e=>{if(e.data&&e.data.op=="reply")got=1});parent.postMessage({rudolfGame:1,op:"load",id:1,game:"fault-lines"},"*");setTimeout(()=>parent.postMessage({strayGot:got},"*"),700)<\/script>';
+		f.src = '/t-stray.html';
 		addEventListener('message', e => { if (e.data && 'strayGot' in e.data) { f.remove(); r(e.data.strayGot) } }); document.body.appendChild(f) }));
 	ok('13. a frame that is not a Library package gets no saves', stray === 0, stray);
 	ok('14. no page errors', errs.length == 0, errs);

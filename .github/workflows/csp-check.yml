@@ -4,19 +4,40 @@
 #             Report-Only header to each test's own server, cspcollect.js gathers the reports); the list as an artifact
 #   webkit:   the WebKit page tests (Lite's rudolf-webkit, Native's rudolf-native) the same way (qt/csp/py/sitecustomize.py
 #             for their Python servers)
+#   wall:     (1.6.3, item 3d) the policy's own tests: csp163_t, csp163b_t, csp163c_t, csp163d_t (the second wall: safeHtml weakened in the
+#             test, nothing of a document runs) and sanitize59_t (the first wall alone)
+# Since item 3d the policy is ENFORCED (rudolfd's Content-Security-Policy and the page's own <meta http-equiv>), and the long runs
+# enforce it too (CSP_ENFORCE=1: the harness sends Content-Security-Policy, still reported), so a test that passes there passes
+# under the real policy; "enforce: false" reports only, as item 3a did.
 # The long runs (chromium, webkit) on dispatch, and on a push to a Part 20 branch (p20-*) that changes the harness. Nothing is published; no secret is read.
 name: Content security policy check
 on:
   workflow_dispatch:
     inputs:
-      full: {description: 'Also run every Chromium and WebKit page test with the strict policy reported', type: boolean, default: true}
+      full: {description: 'Also run every Chromium and WebKit page test with the strict policy', type: boolean, default: true}
+      enforce: {description: 'Enforce the policy in those runs (false: report only)', type: boolean, default: true}
   push:
     branches: ['p20-*']
     paths: ['iso/qt/csp/**', '.github/workflows/csp-check.yml']
   pull_request:
-    paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-csp.inc', 'iso/qt/host/cspreport163_t.sh', 'iso/qt/host/fixtures/cspapi.c', 'iso/qt/csp/**', '.github/workflows/csp-check.yml']
+    paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-csp.inc', 'desktop/csphash.py', 'desktop/base_v24.html', 'desktop/sanitize59.js', 'desktop/build19.py', 'iso/qt/shell2/csp163*', 'iso/qt/shell2/sanitize59_t.js', 'iso/qt/host/cspreport163_t.sh', 'iso/qt/host/fixtures/cspapi.c', 'iso/qt/csp/**', '.github/workflows/csp-check.yml']
 permissions: {contents: read}
+env:
+  CSP_ENFORCE: ${{ (github.event_name != 'workflow_dispatch' || inputs.enforce) && '1' || '0' }}
 jobs:
+  wall:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Chromium (Playwright's) and the page
+        run: |
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: The policy's tests (the second wall, and the first alone)
+        run: |
+          r=0; for t in csp163_t.js csp163b_t.js csp163c_t.js csp163d_t.js sanitize59_t.js; do
+            NODE_PATH=$PWD/node_modules timeout 600 node iso/qt/shell2/$t > $t.log 2>&1 || r=1; echo "$t: $(tail -1 $t.log)"; grep '^FAIL' $t.log || true; done; exit $r
   host:
     runs-on: ubuntu-24.04
     steps:
@@ -36,12 +57,14 @@ jobs:
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
       - name: Every page test with the strict policy reported
-        run: NODE_PATH=$PWD/node_modules CSPALL_TIMEOUT=600 sh iso/qt/csp/cspall.sh out
+        run: NODE_PATH=$PWD/node_modules CSPALL_TIMEOUT=600 sh iso/qt/csp/cspall.sh out || true
       - name: The list
         if: always()
         run: |
-          echo "::notice title=Strict policy (Chromium)::$(tail -1 out/summary.md); tests: $(grep -c . out/tests.txt), non-zero: $(grep -vc 'rc=0' out/tests.txt)"
+          echo "::notice title=Strict policy (Chromium, enforce=$CSP_ENFORCE)::$(tail -1 out/summary.md); tests: $(grep -c . out/tests.txt), non-zero: $(grep -vc 'rc=0' out/tests.txt)"
           cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+          echo '--- the reports'; cat out/summary.md; echo '--- the tests that did not pass'; grep -v 'rc=0' out/tests.txt || true
+          for t in $(grep -v 'rc=0' out/tests.txt | cut -f1); do echo "== $t"; grep -E '^FAIL|Error' out/$t.log | head -5 | cut -c1-400; done
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: csp-chromium, retention-days: 14, path: "out/summary.md\nout/tests.txt\nout/reports.jsonl"}
@@ -65,10 +88,12 @@ jobs:
           sudo mkdir -p /run/rudolf/dl/.incoming /home/rudolf/Documents && sudo chmod -R 777 /run/rudolf /home/rudolf
           export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 PYTHONPATH=$PWD/iso/qt/csp/py
           for t in iso/qt/webkit/*_ci.py; do export HOME=$RUNNER_TEMP/h-$(basename $t .py); mkdir -p $HOME
-            timeout 300 python3 $t ./rudolf-webkit > out/$(basename $t).log 2>&1; echo "$(basename $t) rc=$? $(tail -1 out/$(basename $t).log | cut -c1-60)" | tee -a out/tests.txt; done
-          timeout 900 sh iso/qt/host/native59_t.sh > out/native59.log 2>&1; echo "native59_t.sh rc=$? $(tail -1 out/native59.log | cut -c1-60)" | tee -a out/tests.txt
+            r=0; timeout 300 python3 $t ./rudolf-webkit > out/$(basename $t).log 2>&1 || r=$?; echo "$(basename $t) rc=$r $(tail -1 out/$(basename $t).log | cut -c1-60)" | tee -a out/tests.txt; done
+          r=0; timeout 900 sh iso/qt/host/native59_t.sh > out/native59.log 2>&1 || r=$?; echo "native59_t.sh rc=$r $(tail -1 out/native59.log | cut -c1-60)" | tee -a out/tests.txt
           python3 iso/qt/csp/cspsum.py out/reports.jsonl --md > out/summary.md
-          echo "::notice title=Strict policy (WebKit)::$(tail -1 out/summary.md)"; cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Strict policy (WebKit, enforce=$CSP_ENFORCE)::$(tail -1 out/summary.md)"; cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+          echo '--- the reports'; cat out/summary.md
+          for t in $(grep -v 'rc=0' out/tests.txt | cut -d' ' -f1); do echo "== $t"; { [ -f out/$t.log ] && tail -5 out/$t.log || tail -5 out/native59.log; } | cut -c1-400; done
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: csp-webkit, retention-days: 14, path: "out/summary.md\nout/tests.txt\nout/reports.jsonl"}
