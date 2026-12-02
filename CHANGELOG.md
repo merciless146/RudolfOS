@@ -14,6 +14,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   name: a Word .DOCX or an old Word .DOC says clearly that WordPro cannot read it yet, instead of opening as a wrong-looking
   page. The Save dialog offers WordPro document (.RDOC), Word document (.DOCX, coming in a later update), Web page and Text;
   File Explorer and Settings › Default apps open .RDOC, .DOC and .DOCX with WordPro.
+- Security: **a document's styles stay in the document, and its pictures from the internet wait** (Part 20, items 1 and 2). A
+  document opened in WordPro or WordLite, or pasted into WordPro, can no longer restyle or cover the desktop: its styles apply
+  only inside the document, and nothing in it is drawn outside its page. Pictures it would fetch from the internet (which can
+  tell the sender it was opened) are not loaded until you choose **Show them** in the bar above it; saving keeps them as they
+  were.
 - Internal: **the window transitions are now a table of suites** (Part 18, step 1): LitePoint is its first and only entry, read
   through `trScene` on the page and `tr_scene` in Native; nothing looks or times differently.
 - New: **Extract to…** in a large ZIP's window (Archive Manager, a ZIP kept on the disk), beside Extract here: the folder is
