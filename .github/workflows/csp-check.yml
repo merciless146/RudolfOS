@@ -4,12 +4,15 @@
 #             Report-Only header to each test's own server, cspcollect.js gathers the reports); the list as an artifact
 #   webkit:   the WebKit page tests (Lite's rudolf-webkit, Native's rudolf-native) the same way (qt/csp/py/sitecustomize.py
 #             for their Python servers)
-# The long runs (chromium, webkit) on dispatch only. Nothing is published; no secret is read.
+# The long runs (chromium, webkit) on dispatch, and on a push to a Part 20 branch (p20-*) that changes the harness. Nothing is published; no secret is read.
 name: Content security policy check
 on:
   workflow_dispatch:
     inputs:
       full: {description: 'Also run every Chromium and WebKit page test with the strict policy reported', type: boolean, default: true}
+  push:
+    branches: ['p20-*']
+    paths: ['iso/qt/csp/**', '.github/workflows/csp-check.yml']
   pull_request:
     paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-csp.inc', 'iso/qt/host/cspreport163_t.sh', 'iso/qt/host/fixtures/cspapi.c', 'iso/qt/csp/**', '.github/workflows/csp-check.yml']
 permissions: {contents: read}
@@ -23,7 +26,7 @@ jobs:
       - name: cspreport163_t.sh
         run: sudo sh iso/qt/host/cspreport163_t.sh
   chromium:
-    if: github.event_name == 'workflow_dispatch' && inputs.full
+    if: (github.event_name == 'workflow_dispatch' && inputs.full) || github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 340
     steps:
@@ -43,7 +46,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: csp-chromium, retention-days: 14, path: "out/summary.md\nout/tests.txt\nout/reports.jsonl"}
   webkit:
-    if: github.event_name == 'workflow_dispatch' && inputs.full
+    if: (github.event_name == 'workflow_dispatch' && inputs.full) || github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
