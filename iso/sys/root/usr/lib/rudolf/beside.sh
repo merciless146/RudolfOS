@@ -1,7 +1,11 @@
 #!/bin/sh
 # Rudolf OS 1.6.3 (docs/plan-1.6.3.md Part 12, item 3, step 2): the plan of installing beside other systems on the same drive,
 # as a dry run that writes nothing. GPL-2.0-or-later.
-#   install.sh beside --dry-run DISK      (or beside.sh --dry-run DISK)
+#   install.sh beside --dry-run DISK [--size GB]      (or beside.sh --dry-run DISK [--size GB])
+# 1.6.3 (2026-12-01): a third partition, RUDOLFMEDIA (128 MiB, the release's boot image, ISO 9660, as a stick's partition 1),
+# so the start-up finds a boot-files-only image as on every installed drive (docs/plan-1.6.3.md Part 12, item 3, step 5);
+# and the size of RUDOLFDATA is the person's (--size GB: from 16 GB to the whole free area, the rest left free right after
+# it, so it can grow into it later). The plan ends with lines for install.sh beside: part N FIRST LAST KIND NAME, and table.
 # DISK: a drive (or a drive's image). The owner's option B (2026-11-29): Rudolf OS gets two partitions of its own in the
 # free area, RUDOLFBOOT (an EFI system partition of 256 MiB holding this Rudolf OS's start-up image, as on the USB stick)
 # and RUDOLFDATA (the rest), so not one byte of the other system's partitions, its EFI system partition included, is ever
@@ -18,18 +22,20 @@
 # Exit: 0 the plan can be done; 2 usage or not built; 20-31 a refusal (each below).
 # For tests: BESIDE_GPT (rudolf-gpt), BESIDE_EFI (/sys/firmware/efi), BESIDE_BOOTIMG (this Rudolf OS's start-up files:
 # /live/media/efi/efiboot.img), BESIDE_MEDIA (the drive Rudolf OS runs from: /etc/rudolf/media), BESIDE_MIN_MIB (16384),
-# BESIDE_BOOT_MIB (RUDOLFBOOT's size, 256).
+# BESIDE_BOOT_MIB (RUDOLFBOOT's size, 256), BESIDE_MEDIA_MIB (RUDOLFMEDIA's, 128).
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 GPT=${BESIDE_GPT:-/usr/bin/rudolf-gpt}; EFI=${BESIDE_EFI:-/sys/firmware/efi}; BOOTIMG=${BESIDE_BOOTIMG:-/live/media/efi/efiboot.img}
-MIN=${BESIDE_MIN_MIB:-16384}; BOOTM=${BESIDE_BOOT_MIB:-256}; MINW=$([ "$MIN" -ge 1024 ] && echo "$((MIN / 1024)) GB" || echo "$MIN MiB")
+MIN=${BESIDE_MIN_MIB:-16384}; BOOTM=${BESIDE_BOOT_MIB:-256}; MEDM=${BESIDE_MEDIA_MIB:-128}; MINW=$([ "$MIN" -ge 1024 ] && echo "$((MIN / 1024)) GB" || echo "$MIN MiB")
 # (printf, never echo: a shell's echo turns \r in \EFI\rudolf\, or a backslash in a partition's name, into something else)
 say() { printf '%s\n' "$*"; }
 no() { say "$2"; say "Nothing was written."; exit "$1"; }
-[ "$1" = --dry-run ] || { say "Installing beside another system is not built yet: only its plan, which writes nothing (install.sh beside --dry-run DISK)."; exit 2; }
-DEV=$2; [ -n "$DEV" ] && [ $# = 2 ] || { say "usage: install.sh beside --dry-run DISK"; exit 2; }
+[ "$1" = --dry-run ] || { say "beside.sh only plans, and writes nothing: install.sh beside --dry-run DISK [--size GB] shows the plan, install.sh beside DISK [--size GB] installs."; exit 2; }
+DEV=$2; SIZE=; [ "$3" = --size ] && { SIZE=$4; case "$SIZE" in ''|*[!0-9]*|0*) say "The size is a whole number of GB."; exit 2;; esac; set -- "$1" "$2"; }
+[ -n "$DEV" ] && [ $# = 2 ] || { say "usage: install.sh beside --dry-run DISK [--size GB]"; exit 2; }
 [ -b "$DEV" ] || [ -f "$DEV" ] || { say "No such disk: $DEV"; exit 2; }
 # a size in sectors (of SS bytes), in words: 512 GB, 40.1 GB, 260 MiB
-words() { awk -v s="$1" -v b="${2:-512}" 'BEGIN{x=s*b; if (x>=1e9) printf "%.1f GB", x/1e9; else printf "%d MiB", x/1048576}' | sed 's/\.0 GB/ GB/'; }
+# (GB of 1024 MiB, as Windows' Disk Management counts them, and as the size is chosen in)
+words() { awk -v s="$1" -v b="${2:-512}" 'BEGIN{x=s*b; if (x>=1073741824) printf "%.1f GB", x/1073741824; else printf "%d MiB", x/1048576}' | sed 's/\.0 GB/ GB/'; }
 mib() { awk -v x="$1" 'BEGIN{if (x<1048576) printf "%d KB", (x+1023)/1024; else printf "%.1f MiB", x/1048576}' | sed 's/\.0 MiB/ MiB/'; }
 kindw() { case "$1" in esp) say "EFI system partition";; msr) say "Microsoft reserved";; windows) say "Windows (NTFS)";; bitlocker) say "Windows, encrypted with BitLocker";;
 	winrecovery) say "Windows recovery";; rudolfdata) say "Rudolf OS's data (RUDOLFDATA)";; linux) say "Linux";; swap) say "Linux swap";; fat) say "FAT data";;
@@ -67,8 +73,8 @@ NE=$(say "$T" | awk '$1=="part" && $5=="esp"' | wc -l)
 [ "$NE" = 1 ] || no 25 "This drive has $NE EFI system partitions. Installing beside is made for a drive with one, so as not to guess which the firmware uses."
 EP=$(say "$T" | awk '$1=="part" && $5=="esp"{print $2}'); ESZ=$(say "$T" | awk '$1=="part" && $5=="esp"{print $4 - $3 + 1}')
 
-# the free area: the largest with room for RUDOLFBOOT and MIN MiB of RUDOLFDATA
-NEEDM=$((MIN + BOOTM)); NEEDW=$([ "$NEEDM" -ge 1024 ] && echo "$((NEEDM / 1024)) GB" || echo "$NEEDM MiB")
+# the free area: the largest with room for RUDOLFBOOT, RUDOLFMEDIA and MIN MiB of RUDOLFDATA
+NEEDM=$((MIN + BOOTM + MEDM)); NEEDW=$([ "$NEEDM" -ge 1024 ] && echo "$((NEEDM / 1024)) GB" || echo "$NEEDM MiB")
 FREE=$(say "$T" | awk -v m="$NEEDM" '$1=="free" && $4>=m' | sort -k4,4nr -k2,2n | head -1)
 if [ -z "$FREE" ]; then
 	BIG=$(say "$T" | awk '$1=="free"' | sort -k4,4nr | head -1 | awk '{print $4}')
@@ -98,22 +104,32 @@ done
 [ -z "$MISS" ] || no 30 "This Rudolf OS's start-up image lacks$MISS."
 IMGB=$(wc -c < "$BOOTIMG" | tr -d ' ')
 [ "$IMGB" -le $((BOOTM * 1048576)) ] || no 30 "This Rudolf OS's start-up image ($(mib "$IMGB")) is larger than RUDOLFBOOT ($BOOTM MiB)."
-say "Rudolf OS's start-up image: $(mib "$IMGB"), into RUDOLFBOOT ($BOOTM MiB) whole, as on the USB stick."
+say "Rudolf OS's start-up files: $(mib "$IMGB"), into RUDOLFBOOT ($BOOTM MiB), as on the USB stick."
 
-PN=$(say "$T" | awk '$1=="part"{u[$2]=1} END{n=0; for (i=1; i<=128; i++) if (!u[i]) {printf "%s%d", n ? " " : "", i; if (++n == 2) exit}}')
-set -- $PN; [ $# = 2 ] || no 31 "The partition table has fewer than two free entries for Rudolf OS's partitions (all 128 but $# are used)."
-P1=$1; P2=$2; AL=$((1048576 / SS)); BA=$FA; BB=$((FA + BOOTM * AL - 1)); DA=$((BB + 1)); DB=$FB
+PN=$(say "$T" | awk '$1=="part"{u[$2]=1} END{n=0; for (i=1; i<=128; i++) if (!u[i]) {printf "%s%d", n ? " " : "", i; if (++n == 3) exit}}')
+set -- $PN; [ $# = 3 ] || no 31 "The partition table has fewer than three free entries for Rudolf OS's partitions (all 128 but $# are used)."
+P1=$1; P2=$2; P3=$3; AL=$((1048576 / SS)); BA=$FA; BB=$((FA + BOOTM * AL - 1)); MA=$((BB + 1)); MB=$((MA + MEDM * AL - 1)); DA=$((MB + 1)); DB=$FB
+# the size of RUDOLFDATA: the person's, from MIN to the whole free area after RUDOLFBOOT and RUDOLFMEDIA (in whole GB: 1024 MiB)
+MAXG=$(( (FB - DA + 1) / AL / 1024 )); MAXW="$MAXG GB"; [ "$MAXG" -gt 0 ] || MAXW="$(( (FB - DA + 1) / AL )) MiB"
+if [ -n "$SIZE" ]; then
+	[ $((SIZE * 1024)) -ge "$MIN" ] && [ "$SIZE" -le "$MAXG" ] || no 32 "Rudolf OS can take from $MINW to $MAXW of this free area; $SIZE GB is not in that range."
+	DB=$((DA + SIZE * 1024 * AL - 1))
+fi
+if [ -n "$SIZE" ]; then say "Rudolf OS can take from $MINW to $MAXW of it; it takes $SIZE GB, and the rest ($(words $((FB - DB)) "$SS")) stays free right after it, so Rudolf OS can grow into it later."
+else say "Rudolf OS can take from $MINW to $MAXW of it; it takes all of it (--size GB leaves the rest free right after it, to grow into later)."; fi
 NEVER=$(say "$DIRS" | sed '/^$/d; s/.*/\\EFI\\&\\/' | tr '\n' ',' | sed 's/,$//; s/,/, /g')
 say "What would be written (and nothing else):"
 say "  1. A new partition $P1, \"RUDOLFBOOT\" (EFI system partition, FAT, $BOOTM MiB), sectors $BA-$BB: this Rudolf OS's start-up image, as on the USB stick ($LIST, and the menu's own settings)."
-say "  2. A new partition $P2, \"RUDOLFDATA\" (Linux file system, ext4), sectors $DA-$DB ($(words $((DB - DA + 1)) "$SS")): Rudolf OS's system, its updates and your files. Both inside the free area, nothing outside it."
-say "  3. The partition table: those two new entries, in both of its copies (the drive's start and end). Every other entry stays exactly as it is."
-say "  4. A firmware boot entry \"Rudolf OS\" for \\EFI\\BOOT\\BOOTX64.EFI on partition $P1, first in the start-up order; every other system's entry is kept, and each can still be chosen at start-up and from the firmware's boot menu."
+say "  2. A new partition $P2, \"RUDOLFMEDIA\" ($MEDM MiB), sectors $MA-$MB: this Rudolf OS's boot image (boot files only), as on the USB stick."
+say "  3. A new partition $P3, \"RUDOLFDATA\" (Linux file system, ext4), sectors $DA-$DB ($(words $((DB - DA + 1)) "$SS")): Rudolf OS's system, its updates and your files. All three inside the free area, nothing outside it."
+say "  4. The partition table: those three new entries, in both of its copies (the drive's start and end). Every other entry stays exactly as it is."
+say "  5. A firmware boot entry \"Rudolf OS\" for \\EFI\\BOOT\\BOOTX64.EFI on partition $P1, first in the start-up order; every other system's entry is kept, and each can still be chosen at start-up and from the firmware's boot menu."
 say "Never written: any other partition, the EFI system partition $EP included${NEVER:+ ($NEVER)}, and the firmware's Secure Boot keys (nothing is enrolled for another system)."
 say "Rudolf OS's menu lists Rudolf OS only: the other system is started from Settings > Restart into, the Power dialog's list, or the firmware's boot menu."
 case "$SB" in 1) say "Secure Boot is on, and stays on for every system: Rudolf OS starts through shim, as from the USB stick.";; 0) say "Secure Boot is off; installing beside changes nothing about it.";; esac
 [ -z "$BL" ] || say "BitLocker: Windows may ask for its recovery key once after the start-up order changes. Note it before a real install (aka.ms/myrecoverykey)."
 say "Before a real install: back up the other system, and in Windows turn off Fast Startup (Control Panel > Power Options > Choose what the power buttons do)."
+say "part $P1 $BA $BB esp RUDOLFBOOT"; say "part $P2 $MA $MB linux RUDOLFMEDIA"; say "part $P3 $DA $DB linux RUDOLFDATA"
 say "table $(say "$T" | awk '$1=="table"{print $2 ":" $3; exit}')"
 say "The plan can be done. Nothing was written."
 exit 0

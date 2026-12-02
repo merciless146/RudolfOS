@@ -2504,12 +2504,88 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
          pass to `--expect`.
        - **Tests:** `beside163_t.sh` follows (cases 1-4 and 12 rewritten; it runs on CI, which has sgdisk, mkfs.vfat and
          mtools); `gpt163_t.sh` 12/12 here, with the reader's new line counted.
+   - **Step 5, built (2026-12-01): the start-up finds Rudolf OS's partitions beside another system, and a third partition.**
+     - **What the plan missed** (found reading the start-up, 2026-12-01). The start-up (`initramfs/init`) looks for its boot
+       image (`rudolf/id`, the boot-files-only marker, the release list) at a drive's **first partition or the whole drive**,
+       and for RUDOLFDATA at **partition 3**; Replace the boot files, the start-up file switch (Part 13, item 8), espcheck and
+       rudolfd's firmware entry take the EFI system partition to be **partition 2** of an **MBR** drive. Beside Windows,
+       Rudolf OS's partitions are numbered after Windows' four (5, 6, 7), on a **GPT** drive: none of them would be found.
+     - **The third partition, RUDOLFMEDIA** (128 MiB, between RUDOLFBOOT and RUDOLFDATA): the release's boot image
+       (`boot.iso`, boot files only, about 44 MB) written into it whole, ISO 9660, exactly as a stick's partition 1 holds one.
+       The start-up then finds a boot-files-only image as on every installed drive and behaves exactly as it does there (the
+       system from RUDOLFDATA's slots; a factory reset keeps the installed system). The boot image cannot live as a file in
+       RUDOLFBOOT: the start-up would have to keep RUDOLFBOOT mounted for it, while Replace the boot files and the start-up
+       file switch write into that same partition. It is still option B: nothing is written in the other system's
+       partitions, its EFI system partition included.
+     - **Found by what they are, on the drive in question** (never by number), Install here's layout looked for first exactly
+       as before:
+       - **the start-up:** boot images in partitions other than a drive's first (ISO 9660) are looked at after the first
+         partitions and before whole drives; RUDOLFDATA on the image's own drive by its label, whatever its number; every scan
+         of RUDOLFDATA partitions takes these too; the EFI system partition the start-up file switch and staged boot files
+         write into is the drive's RUDOLFBOOT when it has one;
+       - **Replace the boot files** (`bootfiles.sh`): the files go into RUDOLFBOOT; the area at the drive's start is the
+         other system's and is **never rebuilt** (refused before anything, and never as the "no room" fallback);
+       - **espcheck:** checks the start-up files in RUDOLFBOOT itself (Install here's layout keeps them inside the image);
+       - **rudolfd's firmware entry:** `HD(N,GPT,<RUDOLFBOOT's GUID>,start,size)/\EFI\BOOT\BOOTX64.EFI`, the partition and
+         never the drive alone (the firmware would start the drive's first EFI system partition, the other system's); first
+         in the order, the other system's entries kept.
+     - **Checks:** `iso/qt/host/besidelayout163_t.sh` (12 cases, real loop drives made with partx: a Windows layout with Rudolf
+       OS's three partitions beside it, and Install here's; rudolfd in a private mount namespace with a stand-in `/sys` and EFI
+       variables); `fwswitch163_t.sh` and `ownimg163_t.sh` follow; the start-up's other tests unchanged.
+   - **Step 6, built (2026-12-01): the install itself, `install.sh beside DISK [--size GB]`** (`besideinst.sh`):
+     1. the plan again, now (every refusal of the dry run stands), the size taken; the power checked;
+     2. the release: the newest at this computer's update address, downloaded and checked as Make a USB stick does
+        (`rudolf-update stick-fetch`: its signed list, its layers, its own `boot.iso`), the official recovery system beside it,
+        its boot image's start-up files signed as they must be (`bootfiles.sh verify`). So the new drive's start-up files and
+        its system are one release's, and it starts with no handover. Nothing of the drive is written before this is all right;
+     3. the drive: nothing on it in use;
+     4. the table: `rudolf-gptadd --expect` the plan's table, three partitions (RUDOLFBOOT, RUDOLFMEDIA, RUDOLFDATA); the
+        kernel told of those three only;
+     5. RUDOLFBOOT: FAT, the boot image's start-up files copied in and read back;
+     6. RUDOLFMEDIA: the boot image whole, read back;
+     7. RUDOLFDATA: ext4 ready for encryption, the release's system copied and checked (`os_check`);
+     8. the firmware entry for RUDOLFBOOT, first (`rudolfd --boot-entry beside PART`).
+
+     A step after 4 that fails takes the three out again (`rudolf-gptadd --remove`, which takes out **only** an entry named
+     RUDOLFBOOT, RUDOLFMEDIA or RUDOLFDATA of Rudolf OS's kinds, so no other system's partition can be taken out this way),
+     leaving the drive byte for byte as it was. `rudolf-gptadd` adds up to three now. **The size:** the dry run's
+     `--size GB` (whole GB of 1024 MiB, as Windows' Disk Management counts them): from 16 GB to the free area after
+     RUDOLFBOOT and RUDOLFMEDIA, the rest left free right after RUDOLFDATA.
+     **Checks:** `besideinst163_t.sh` (a real loop drive laid out as Windows lays one out, the release stood in for: the
+     refusals before anything is written; a failed step putting the drive back byte for byte; on GitHub's runner, which has
+     FAT and ISO 9660, the whole install, Windows' partitions unchanged, and the start-up's helpers finding the three);
+     `beside163_t.sh` (the size, three partitions), `gptadd163_t.sh` (three; `--remove` and its refusals),
+     `besidelayout163_t.sh` (`--boot-entry beside`).
+   - **Step 7, built (2026-12-01): "Remove Rudolf OS from this drive"**, `install.sh beside --remove DISK --yes`
+     (`besiderm.sh`), from a USB stick (a drive's Rudolf OS cannot take itself out while it runs from it):
+     1. the drive: GPT, its table trusted, Rudolf OS's three partitions found by their table entries' **name and kind**
+        (a partition merely named RUDOLFDATA, of another kind, is not taken for one); nothing on them in use;
+     2. the firmware's entries for its RUDOLFBOOT taken out (`rudolfd --boot-entry unbeside DISK`: only entries titled
+        "Rudolf OS ..." whose path names that partition's GUID; every other entry kept, the order kept without them);
+     3. the start of each of the three cleared (their file systems no longer seen there; the accounts' folders were
+        encrypted and stay unreadable);
+     4. their entries out of the table (`rudolf-gptadd --remove`, only those three), the kernel told of them only.
+     The table is then exactly the one before Rudolf OS was installed, and the other systems' partitions byte for byte as
+     they were. It says the space is unallocated and that Windows' Extend Volume reaches it only when nothing lies between,
+     never promising it. **Checks:** `besiderm163_t.sh` (9 cases: every refusal changing nothing, the removal, the table and
+     Windows' partitions as before); `besidelayout163_t.sh` 13b (`--boot-entry unbeside`).
      - **Left of the writing step, in order:**
-       1. `install.sh beside DISK [--size GB]` itself: the dry run again (with the chosen size), `rudolf-gptadd`, `partx -a` for exactly the two, the start-up
+       1. ~~`install.sh beside DISK [--size GB]` itself~~ (step 6, built): the dry run again (with the chosen size), `rudolf-gptadd`, `partx -a` for exactly the two, the start-up
           image into RUDOLFBOOT, RUDOLFDATA made and the system written into its slots, then the firmware entry (rudolfd's
           `boot_entry`, `HD(N,GPT,...)`), each step checked;
-       2. "Remove Rudolf OS from this drive";
-       3. Settings' page on both engines through a narrow rudolfd request;
+       2. ~~"Remove Rudolf OS from this drive"~~ (step 7, built);
+       3. ~~Settings' page on both engines through a narrow rudolfd request~~ (step 8, built, 2026-12-01): Update and
+          recovery's **Install beside…** on the computer's own drives with other systems (never the stick it runs from, a
+          removable drive or a drive without other systems) and **Remove Rudolf OS from this drive…** on one with Rudolf OS
+          beside others (`desktop/beside63.js`). The plan shown whole (without install.sh's lines), the size chosen from its
+          range and the plan read again with it, the install and removal confirmed and run as a job with their messages.
+          rudolfd: `install/beside-plan` (a GET, read only), `install/beside` and `install/beside-remove` (POST, the disk's
+          name twice, and **an administrator's name and password checked by rudolfd itself**, when there are accounts: a
+          stick before its setup has none, as for Install here), `api_beside`; the drives helper's `beside-plan`,
+          `beside-install`, `beside-remove` (the disk and the size checked again). Native: its drive rows have both buttons
+          and open the page's own windows in a page of one action (`storgo beside DISK`, `storgo besiderm DISK`, allowed by
+          the shell), so they look and work the same. **Checks:** `beside63_t.js` 10/10, `admincheck163_t.sh` 20/20 (cases
+          14-19), `besidehelper163_t.sh` 4/4; `confinepure.py`, `winapi.py` updated.
        4. the QEMU check with two systems;
        5. the owner's check on the Asus desktop.
    - **What the writing step needs** (after the owner's choice; Claude's, as it is Secure Boot and start-up):

@@ -137,7 +137,14 @@ write_area() {
 }
 
 # ---- 1.6.0 ("Before stable" 15): the start-up files replaced inside the existing EFI system partition
-esp_part() { case "$1" in *[0-9]) echo "${1}p2";; *) echo "${1}2";; esac; }
+esp_part() { rbt_of "$1" && return; case "$1" in *[0-9]) echo "${1}p2";; *) echo "${1}2";; esac; }
+# 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): a drive with Rudolf OS beside another system (GPT) has its own EFI system
+# partition, RUDOLFBOOT, among the other system's, and RUDOLFDATA after it; neither is numbered as Install here numbers
+# them. Its start-up files are replaced in RUDOLFBOOT only: the area at the drive's start is the other system's, and is
+# never written (no area, no write over it, no table changed).
+lbl_of() { blkid "$1" 2>/dev/null | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p'; }
+rbt_of() { _n=${1##*/}; for _s in /sys/class/block/$_n/$_n*; do [ -e "$_s/partition" ] || continue; [ "$(lbl_of "/dev/${_s##*/}")" = RUDOLFBOOT ] && { echo "/dev/${_s##*/}"; return 0; }; done; return 1; }
+beside_disk() { rbt_of "$1" >/dev/null; }
 SBCERT=${BF_SBCERT:-/usr/share/rudolf/rudolf-sb.crt}
 SBV=${SBVERIFY:-sbverify}
 health() { [ -n "$BF_NOHEALTH" ] || rudolfd --health boot "$1" 2>/dev/null; echo "$1"; }
@@ -248,7 +255,8 @@ sys_disk() { PER=$(cat /etc/rudolf/persist 2>/dev/null); [ -n "$PER" ] && mountp
 cmd_files() {
 	power_ok || die "Connect the computer to power first (or charge it above 50 %): the start-up files must not be cut off half written." 11
 	check_image "$1"; D=$2; [ -n "$D" ] || D=$(sys_disk); [ -n "$D" ] || die "Rudolf OS is not installed on a drive here." 3
-	[ -n "$(inst_table "$D")" ] || die "$D does not have the installed layout (partition 2 the EFI system partition, 3 RUDOLFDATA): nothing was changed." 5
+	BES=; beside_disk "$D" && BES=1
+	[ -n "$BES" ] || [ -n "$(inst_table "$D")" ] || die "$D does not have the installed layout (partition 2 the EFI system partition, 3 RUDOLFDATA): nothing was changed." 5
 	mkdir -p "$BT/i" "$BT/n"; trap 'umount "$BT/n" "$BT/i" "$BT/esp" 2>/dev/null; rm -rf "${BT:?}"; [ -n "$BUSY" ] && rm -f "$BUSY"' EXIT
 	if [ -z "$1" ]; then mount -t vfat -o ro,loop /live/media/efi/efiboot.img "$BT/n" || die "This Rudolf OS's own start-up files cannot be read." 7
 	else { mount -t iso9660 -o ro,loop "$SRC" "$BT/i" && mount -t vfat -o ro,loop "$BT/i/efi/efiboot.img" "$BT/n"; } || die "The image's start-up files cannot be read." 7; fi
@@ -257,7 +265,10 @@ cmd_files() {
 	#  EFI system partition: checked, and the old area put back if the new one does not check)
 	_fr=0; files_into "$D" "$BT/n" || _fr=$?
 	umount "$BT/n" "$BT/i" 2>/dev/null
-	if [ $_fr = 10 ]; then area_into "$D"; return 0; fi
+	if [ $_fr = 10 ]; then
+		# (beside another system the area at the drive's start is not Rudolf OS's: never rebuilt)
+		[ -n "$BES" ] && die "RUDOLFBOOT has no room for the new start-up files beside the old ones: nothing was changed." 10
+		area_into "$D"; return 0; fi
 	[ $_fr = 0 ] || exit $_fr
 	# the firmware's entry for the drive: checked (and put right) before any restart
 	if [ "$D" = "$(sys_disk)" ] && [ -d /sys/firmware/efi/efivars ]; then
@@ -270,7 +281,8 @@ cmd_check() {
 	MODE=$1; D=${2:-$(sys_disk)}; [ -n "$D" ] || die "Rudolf OS is not installed on a drive here (it keeps no files on a drive)." 3
 	echo "The drive: $D"; BAD=
 	t=$(inst_table "$D")
-	if [ -z "$t" ]; then echo "Its partition table is not as Install here makes it (1 empty, 2 the EFI system partition, 3 RUDOLFDATA)."; BAD=1
+	if beside_disk "$D"; then echo "Rudolf OS is beside another system on it (GPT): its own EFI system partition is $(rbt_of "$D") (RUDOLFBOOT); the drive's other partitions are the other system's."
+	elif [ -z "$t" ]; then echo "Its partition table is not as Install here makes it (1 empty, 2 the EFI system partition, 3 RUDOLFDATA)."; BAD=1
 	else set -- $t; echo "Its partition table: the EFI system partition at sector $1 ($(($2 / 2048)) MiB), RUDOLFDATA at sector $3; disk signature $(dd if="$D" bs=1 skip=440 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')."
 		e=$(elt_entry "$D")
 		if [ -n "$e" ]; then set -- $e $t
@@ -286,7 +298,7 @@ cmd_check() {
 			echo "  \\$(echo "$f" | tr / '\\\\'): $v"; done
 		o=$(cd "$BT/esp" && find . -name '*.old' | sed 's|^\./||' | tr '\n' ' '); [ -n "$o" ] && echo "  kept from the last change: $o"
 		umount "$BT/esp"
-	else echo "Its EFI system partition (partition 2) cannot be opened."; BAD=1; fi
+	else echo "Its EFI system partition ($P) cannot be opened."; BAD=1; fi
 	if [ "$D" != "$(sys_disk)" ]; then echo "(its firmware entry is checked, and put right, when it starts)"
 	elif [ -d /sys/firmware/efi/efivars ]; then echo "The firmware's entry for it:"; rudolfd --boot-entry "$([ "$MODE" = rescue ] && echo fix || echo check)"; [ $? = 2 ] && BAD=1
 	else echo "This computer started without UEFI: there is no firmware entry."; fi
@@ -298,6 +310,7 @@ cmd_check() {
 cmd_area() {
 	power_ok || die "Connect the computer to power first (or charge it above 50 %)." 11
 	check_image "$1"; D=$2; [ -n "$D" ] || D=$(sys_disk); [ -n "$D" ] || die "Rudolf OS is not installed on a drive here." 3
+	beside_disk "$D" && die "Rudolf OS is beside another system on $D: the area at the drive's start is the other system's and is never rebuilt. Replace the boot files puts the new start-up files into RUDOLFBOOT." 5
 	[ "$D" = "$(sys_disk)" ] || die "Only the drive Rudolf OS keeps its files on can have its start-up area rebuilt this way (its firmware entry is checked); for another drive, Replace the boot files rebuilds it when it must." 3
 	area_into "$D"
 }
@@ -343,7 +356,7 @@ stage)
 	SLOT=$(cat /etc/rudolf/slot 2>/dev/null); PER=$(cat /etc/rudolf/persist 2>/dev/null); MED=$(cat /etc/rudolf/media 2>/dev/null)
 	[ -n "$PER" ] && mountpoint -q /persist || die "Rudolf OS is not keeping files on this drive (running live)." 3
 	DISK=$(disk_of "$PER")
-	[ "$(disk_of "$MED")" = "$DISK" ] && [ "$PER" = "$(part3 "$DISK")" ] || die "Rudolf OS did not start from the drive it is installed on (a USB stick?). To give that drive new boot files, use Install here > Replace the boot files only." 3
+	[ "$(disk_of "$MED")" = "$DISK" ] && { [ "$PER" = "$(part3 "$DISK")" ] || beside_disk "$DISK"; } || die "Rudolf OS did not start from the drive it is installed on (a USB stick?). To give that drive new boot files, use Install here > Replace the boot files only." 3
 	# (1.6.3, docs/plan-1.6.3.md Part 13 item 6: on a computer whose handovers never arrive, os/system/no-handover, the system
 	#  that runs may be the drive's own or the previous one: the start-up files are then those of the installed system that is
 	#  to start, which espcheck repair chose, and they are what lets it start)
@@ -364,7 +377,7 @@ write)
 	N=${DEV##*/}
 	MED=$(cat /etc/rudolf/media 2>/dev/null)
 	[ "$(disk_of "$MED")" = "$DEV" ] && die "That is the drive Rudolf OS is running from: to give it new boot files, use Settings > Security > Secure Boot > Get new boot files." 3
-	[ -n "$(inst_table "$DEV")" ] || die "$DEV does not have the installed layout (partition 2 the EFI system partition, 3 RUDOLFDATA): use Install here instead." 5
+	beside_disk "$DEV" || [ -n "$(inst_table "$DEV")" ] || die "$DEV does not have the installed layout (partition 2 the EFI system partition, 3 RUDOLFDATA): use Install here instead." 5
 	BUSY=/run/rudolf/busy/$N; mkdir -p /run/rudolf/busy; : > "$BUSY"
 	/usr/lib/rudolf/devplug release "$N" 2>/dev/null || { rm -f "$BUSY"; die "$DEV is in use: a file on it is still open. Close File Explorer and any app using the drive, then try again." 4; }
 	cmd_files "$3" "$DEV"; rm -f "$BUSY"

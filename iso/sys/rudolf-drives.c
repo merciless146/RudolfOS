@@ -426,6 +426,19 @@ int main(int argc, char **argv)
 		rr_health("disk", "new boot files are being checked for the next start (%.200s)", img);
 		char *s[] = { "stage", img, NULL }; return run_script("bootfiles.sh", s, sha);
 	}
+	/* 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): Rudolf OS beside the other systems on DISK: the plan (writes nothing), the install
+	   (SIZE in whole GB, or the whole free area), the removal of Rudolf OS's own partitions (install.sh beside, beside*.sh) */
+	if (!strcmp(op, "beside-plan") || !strcmp(op, "beside-install") || !strcmp(op, "beside-remove")) {
+		int rm = !strcmp(op, "beside-remove");
+		if (n < 1 || n > (rm ? 1 : 2) || !rr_dev_ok(a[0], 16)) return refuse("a disk name that is not one", n ? a[0] : "");
+		if (!is_disk(a[0])) return gone("a disk the kernel does not have");
+		if (n == 2 && (!*a[1] || *a[1] == '0' || strlen(a[1]) > 5 || strspn(a[1], "0123456789") != strlen(a[1]))) return refuse("a size that is not a whole number of GB", a[1]);
+		char d[64]; snprintf(d, sizeof d, "/dev/%s", a[0]);
+		if (!strcmp(op, "beside-plan")) { char *s[] = { "beside", "--dry-run", d, n == 2 ? "--size" : NULL, n == 2 ? a[1] : NULL, NULL }; return run_script("install.sh", s, NULL); }
+		rr_health("disk", rm ? "Remove Rudolf OS: its partitions on %s are being taken out" : "Install beside: %s is being written beside its other systems", d);
+		if (rm) { char *s[] = { "beside", "--remove", d, "--yes", NULL }; return run_script("install.sh", s, NULL); }
+		char *s[] = { "beside", d, n == 2 ? "--size" : NULL, n == 2 ? a[1] : NULL, NULL }; return run_script("install.sh", s, NULL);
+	}
 	if (!strcmp(op, "install") || !strcmp(op, "bootfiles-write") || !strcmp(op, "mkstick")) {
 		int stick = !strcmp(op, "mkstick");
 		if (n < 1 || n > (stick ? 3 : 2) || !rr_dev_ok(a[0], 16)) return refuse("a disk name that is not one", n ? a[0] : "");

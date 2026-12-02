@@ -40,7 +40,7 @@ ok "10. a start-up file that could not be made the system's: the last line is a 
 ok "11. the page and Native show it as a warning" "$(grep -q 'STARTUP-WARNING: (.\*)\$/m' $HERE/../../../desktop/settings25.js && grep -q 'strstr(ILOG->str, "STARTUP-WARNING: ")' $HERE/../../sys/apps/settings_upd.c && echo 1)"
 # bootfiles.sh
 BF=$LIB/bootfiles.sh
-ok "12. Replace the boot files: no room in the EFI system partition: the start-up area rebuilt from the image (kept and put back if it does not check)" "$(grep -q 'return 10; fi' $BF && grep -q 'if \[ $_fr = 10 \]; then area_into "$D"; return 0; fi' $BF && grep -q 'putting the old one back' $BF && echo 1)"
+ok "12. Replace the boot files: no room in the EFI system partition: the start-up area rebuilt from the image (kept and put back if it does not check; never beside another system, besidelayout163_t.sh)" "$(grep -q 'return 10; fi' $BF && grep -q 'if \[ $_fr = 10 \]; then' $BF && grep -q '		area_into "$D"; return 0; fi' $BF && grep -q 'putting the old one back' $BF && echo 1)"
 ok "13. ...checked on any drive (its table, El Torito entry, signed files), its firmware entry when it is this one's" "$(grep -q 'MODE=$1; D=${2:-$(sys_disk)}' $BF && grep -q 'if (cmd_check rescue "$D"); then' $BF && echo 1)"
 ok "14. bootfiles.sh verify: an image's release list and every start-up file's signature" "$(grep -q '^verify) cmd_verify "$2";;' $BF && grep -q 'sig_ok "$BT/n/$f" || die' $BF && echo 1)"
 sh -n $IS && sh -n $BF && sh -n $LIB/oscopy.sh; ok "15. the scripts parse" "$([ $? = 0 ] && echo 1)"

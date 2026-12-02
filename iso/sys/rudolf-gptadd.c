@@ -7,8 +7,8 @@
  *
  * HDR_CRC:ENTRIES_CRC is the table as the plan read it (rudolf-gpt list's "table" line): if the drive's table is not that
  * table now, byte for byte as far as its checksums tell, nothing is written. KIND is esp (an EFI system partition) or linux
- * (a Linux file system: RUDOLFDATA), the only two Rudolf OS adds; NAME is printable ASCII, at most 36 characters. One or two
- * partitions. Each must lie whole inside the usable area, start and end on whole MiB, and overlap no partition and no other
+ * (a Linux file system: RUDOLFMEDIA, RUDOLFDATA), the only two kinds Rudolf OS adds; NAME is printable ASCII, at most 36
+ * characters. One to three partitions (1.6.3, 2026-12-01: RUDOLFBOOT, RUDOLFMEDIA and RUDOLFDATA). Each must lie whole inside the usable area, start and end on whole MiB, and overlap no partition and no other
  * one added. Each goes into the lowest empty entry.
  *
  * The table is believed only as rudolf-gpt believes it (both headers and both copies of the entries checked and agreeing,
@@ -20,7 +20,12 @@
  * partitions are mounted is refused by the kernel itself. The kernel is not told of the new partitions here (the caller
  * runs partx -a for exactly them).
  *
- * Prints, for each partition added: added N FIRST LAST KIND PARTGUID   (or with --dry-run: would-add ..., nothing written).
+ * 1.6.3 (2026-12-01): --remove N (up to three) takes out one of Rudolf OS's own entries: only an entry named RUDOLFBOOT,
+ * RUDOLFMEDIA or RUDOLFDATA, of the kinds Rudolf OS adds (an EFI system partition or a Linux file system); any other entry is
+ * refused, so no other system's partition can ever be taken out this way. Its sectors are not touched (the space becomes free).
+ * Install beside uses it to take its partitions out again when it cannot finish, and Remove Rudolf OS from this drive.
+ * Prints, for each partition added: added N FIRST LAST KIND PARTGUID   (or with --dry-run: would-add ..., nothing written);
+ * for each taken out: removed N NAME.
  * Exit: 0 done; 2 usage; 3 the table cannot be trusted or is not the one expected; 4 a partition that cannot go there;
  * 5 writing failed (said what was and was not written).
  */
@@ -103,12 +108,12 @@ struct add { uint64_t a, b; const unsigned char *type; const char *kind; char na
 
 int main(int argc, char **argv)
 {
-	const char *dev = NULL, *expect = NULL; struct add ad[2]; int na = 0, dry = 0;
+	const char *dev = NULL, *expect = NULL; struct add ad[3]; int na = 0, dry = 0; unsigned rmv[3]; int nr = 0;
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--expect") && i + 1 < argc) expect = argv[++i];
 		else if (!strcmp(argv[i], "--dry-run")) dry = 1;
 		else if (!strcmp(argv[i], "--add") && i + 1 < argc) {
-			if (na == 2) return no(2, "at most two partitions are added");
+			if (na == 3) return no(2, "at most three partitions are added");
 			struct add *x = &ad[na++]; char k[16], n[64]; unsigned long long a, b; int used = 0;
 			if (sscanf(argv[++i], "%llu:%llu:%15[a-z]:%n", &a, &b, k, &used) != 3 || !used) return no(2, "--add FIRST:LAST:KIND:NAME");
 			snprintf(n, sizeof n, "%s", argv[i] + used); x->a = a; x->b = b;
@@ -117,11 +122,15 @@ int main(int argc, char **argv)
 			size_t l = strlen(n); if (!l || l > 36) return no(2, "a partition's name is 1 to 36 characters");
 			for (size_t c = 0; c < l; c++) if (n[c] < 32 || n[c] > 126) return no(2, "a partition's name is printable ASCII");
 			memcpy(x->name, n, l + 1);
+		} else if (!strcmp(argv[i], "--remove") && i + 1 < argc) {
+			if (nr == 3) return no(2, "at most three partitions are taken out");
+			char *e2; unsigned long v = strtoul(argv[++i], &e2, 10); if (*e2 || !v || v > 128) return no(2, "--remove N: a partition's number");
+			rmv[nr++] = (unsigned)v;
 		} else if (!dev && argv[i][0] != '-') dev = argv[i];
 		else return no(2, "usage: rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]");
 	}
 	unsigned eh = 0, ee = 0;
-	if (!dev || !na || !expect || sscanf(expect, "%8x:%8x", &eh, &ee) != 2) return no(2, "usage: rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]");
+	if (!dev || (!na && !nr) || !expect || sscanf(expect, "%8x:%8x", &eh, &ee) != 2) return no(2, "usage: rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]");
 
 	struct stat st; if (stat(dev, &st)) { printf("refused %s: %s\nNothing was written.\n", dev, strerror(errno)); return 2; }
 	if (!S_ISBLK(st.st_mode) && !S_ISREG(st.st_mode)) return no(2, "not a drive or a drive's image");
@@ -136,6 +145,15 @@ int main(int argc, char **argv)
 	if (why) { snprintf(w, sizeof w, "the drive's partition table cannot be trusted: %s", why); return no(3, w); }
 	if (le32(t.h + 16) != eh || t.pc != ee) { snprintf(w, sizeof w, "the partition table is not the one the plan read (it was %08x:%08x, it is %08x:%08x now): read the drive again", eh, ee, le32(t.h + 16), t.pc); return no(3, w); }
 
+	/* the entries to take out: Rudolf OS's own, by name and kind, nothing else */
+	for (int i = 0; i < nr; i++) {
+		if (rmv[i] > t.np) return no(4, "there is no such partition entry");
+		const unsigned char *e = t.e + (size_t)(rmv[i] - 1) * t.es; char nm[40] = ""; size_t k = 0;
+		for (size_t c = 0; c + 1 < 72 && k + 1 < sizeof nm; c += 2) { if (!e[56 + c] && !e[57 + c]) break; nm[k++] = e[57 + c] ? '?' : (char)e[56 + c]; } nm[k] = 0;
+		if ((memcmp(e, T_ESP, 16) && memcmp(e, T_LINUX, 16)) || (strcmp(nm, "RUDOLFBOOT") && strcmp(nm, "RUDOLFMEDIA") && strcmp(nm, "RUDOLFDATA"))) {
+			snprintf(w, sizeof w, "partition %u is not one of Rudolf OS's own (RUDOLFBOOT, RUDOLFMEDIA, RUDOLFDATA): it is never taken out", rmv[i]); return no(4, w); }
+		for (int j = 0; j < i; j++) if (rmv[j] == rmv[i]) return no(2, "a partition named twice");
+	}
 	/* where each goes: whole MiB, inside the usable area, over nothing, into the lowest empty entries */
 	uint64_t al = 1048576 / ss; static const unsigned char z[16]; uint32_t next = 0;
 	for (int i = 0; i < na; i++) {
@@ -156,12 +174,16 @@ int main(int argc, char **argv)
 		snprintf(g, sizeof g, "%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X", le32(x->guid), le16(x->guid + 4), le16(x->guid + 6), x->guid[8], x->guid[9], x->guid[10], x->guid[11], x->guid[12], x->guid[13], x->guid[14], x->guid[15]);
 		printf("%s %u %llu %llu %s %s\n", dry ? "would-add" : "planned", x->slot + 1, (unsigned long long)x->a, (unsigned long long)x->b, x->kind, g);
 	}
+	for (int i = 0; i < nr; i++) printf("%s %u\n", dry ? "would-remove" : "planned-remove", rmv[i]);
 	if (dry) { puts("Nothing was written (--dry-run)."); return 0; }
 
 	/* the new entries, both headers' entries CRC, both headers sealed; nothing else */
 	size_t tsec = (t.tn + ss - 1) / ss; unsigned char *ne = malloc(tsec * ss); if (!ne) return no(5, "out of memory");
 	memcpy(ne, t.e, tsec * ss);   /* (past tn: the sector's tail, read back as it was) */
 	if (rd(t.pe * ss, ne, tsec * ss)) return no(5, "the partition entries' sectors cannot be read whole");
+	char rname[3][40];
+	for (int i = 0; i < nr; i++) { unsigned char *e = ne + (size_t)(rmv[i] - 1) * t.es; size_t k = 0;
+		for (size_t c = 0; c + 1 < 72 && k + 1 < 40; c += 2) { if (!e[56 + c]) break; rname[i][k++] = (char)e[56 + c]; } rname[i][k] = 0; memset(e, 0, t.es); }
 	for (int i = 0; i < na; i++) {
 		unsigned char *e = ne + (size_t)ad[i].slot * t.es; memset(e, 0, t.es);
 		memcpy(e, ad[i].type, 16); memcpy(e + 16, ad[i].guid, 16); put64(e + 32, ad[i].a); put64(e + 40, ad[i].b);
@@ -183,6 +205,7 @@ int main(int argc, char **argv)
 		snprintf(g, sizeof g, "%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X", le32(x->guid), le16(x->guid + 4), le16(x->guid + 6), x->guid[8], x->guid[9], x->guid[10], x->guid[11], x->guid[12], x->guid[13], x->guid[14], x->guid[15]);
 		printf("added %u %llu %llu %s %s\n", x->slot + 1, (unsigned long long)x->a, (unsigned long long)x->b, x->kind, g);
 	}
+	for (int i = 0; i < nr; i++) printf("removed %u %s\n", rmv[i], rname[i]);
 	printf("table %08x %08x\n", le32(nh + 16), npc);
 	close(fd); return 0;
 }

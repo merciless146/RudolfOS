@@ -214,6 +214,8 @@ if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||
     logEvt('sys',`${USER.n} turned on administrator access to ${USER.n}'s files`);typeof hlNote=='function'&&hlNote('account','administrator access to an account\'s files turned on')},
    /* (Developer: an administrator's, as dev63.js makes the page) */dkmake:()=>isAdmin()&&typeof dkMakeUI=='function'&&dkMakeUI(()=>{}),dkuse:()=>isAdmin()&&typeof dkImportUI=='function'&&dkImportUI(()=>{}),dkshow:()=>isAdmin()&&typeof dkShowPrivate=='function'&&dkShowPrivate(),
    usrapply:()=>{if(typeof settings=='function')settings('usr')},
+   /* (1.6.3 Part 12, item 3: Update and recovery's Install beside… and Remove Rudolf OS from this drive…, p the drive's name) */
+   beside:()=>/^[a-z0-9]{2,16}$/.test(p)&&typeof besideDlg=='function'&&besideDlg(p),besiderm:()=>/^[a-z0-9]{2,16}$/.test(p)&&typeof besideRmDlg=='function'&&besideRmDlg(p),
    hlwhy:async()=>{const h=await hlGet(500),e=h&&h.events[+p];if(!e)return;const k=HL_KIND[e.k]||['•',e.k];bzWhy((k[1]+': '+e.m).slice(0,300),{detail:k[1]+': '+e.m,when:e.t*1000})}};
   if(sec[w]){try{return sec[w]()}catch(e){console.warn('storgo '+w,e)}return}
   if(w=='stkbak'&&p)return (async()=>{let part=null;try{const d=(await rd('disks')).disks||[],i=await rd('info');stkBackupParts(d,i).forEach(x=>{if(x.part.name==p)part=x.part})}catch(e){}

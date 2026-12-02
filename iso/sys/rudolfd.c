@@ -3884,6 +3884,40 @@ static size_t dp_fix(const unsigned char *path, size_t len, const unsigned char 
 	else memcpy(o + k, path + i, L);
 	k += L; i += L; memcpy(o + k, path + i, len - i); return k + len - i;
 }
+/* 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): Rudolf OS installed beside another system on a GPT drive keeps its start-up
+ * files in a partition of its own, RUDOLFBOOT (an EFI system partition, named so in the table), among the other system's.
+ * The drive alone cannot name it (the firmware would take the drive's first EFI system partition, the other system's), so the
+ * entry names the partition, HD(N,GPT,<its unique GUID>,start,size)/\EFI\BOOT\BOOTX64.EFI, as any partition's entry is
+ * named. PART: RUDOLFDATA's partition; DISK gets its drive. Returns 1 with HD (42 bytes) filled when that drive has one. */
+static int part_disk(const char *part, char *disk, size_t dn)
+{
+	char sp[160], rp[4096]; if (strncmp(part, "/dev/", 5) || strchr(part + 5, '/')) return 0;
+	snprintf(sp, sizeof sp, "/sys/class/block/%s/partition", part + 5); if (access(sp, F_OK)) return 0;
+	snprintf(sp, sizeof sp, "/sys/class/block/%s", part + 5); if (!realpath(sp, rp)) return 0;
+	char *e = strrchr(rp, '/'); if (!e) return 0; *e = 0; e = strrchr(rp, '/'); if (!e || !e[1]) return 0;
+	snprintf(disk, dn, "/dev/%s", e + 1); return 1;
+}
+static int beside_hd(const char *disk, unsigned char *hd)
+{
+	char f[160]; snprintf(f, sizeof f, "/sys/block/%s/queue/logical_block_size", disk + 5); long long bs = read_ll(f, 512);
+	if (bs != 512 && bs != 4096) return 0;
+	int fd = open(disk, O_RDONLY | O_CLOEXEC); if (fd < 0) return 0;
+	unsigned char h[92], e[1024]; uint64_t el = 0; uint32_t ne = 0, es = 0;
+	int ok = pread(fd, h, 92, (off_t)bs) == 92 && !memcmp(h, "EFI PART", 8);
+	if (ok) { memcpy(&el, h + 72, 8); memcpy(&ne, h + 80, 4); memcpy(&es, h + 84, 4); ok = el >= 2 && ne && ne <= 1024 && es >= 128 && es <= sizeof e && !(es % 8); }
+	static const unsigned char espg[16] = {0x28, 0x73, 0x2a, 0xc1, 0x1f, 0xf8, 0xd2, 0x11, 0xba, 0x4b, 0x00, 0xa0, 0xc9, 0x3e, 0xc9, 0x3b};
+	int found = 0;
+	for (uint32_t i = 0; ok && i < ne && !found; i++) {
+		if (pread(fd, e, es, (off_t)el * bs + (off_t)i * es) != (ssize_t)es) break;
+		if (memcmp(e, espg, 16)) continue;
+		char nm[40]; u16s(e + 56, 72, nm, sizeof nm); if (strcmp(nm, "RUDOLFBOOT")) continue;
+		uint64_t a, b; memcpy(&a, e + 32, 8); memcpy(&b, e + 40, 8); if (b < a || !a) break;
+		uint32_t n = i + 1; uint64_t sz = b - a + 1;
+		hd[0] = 4; hd[1] = 1; hd[2] = 42; hd[3] = 0; memcpy(hd + 4, &n, 4); memcpy(hd + 8, &a, 8); memcpy(hd + 16, &sz, 8);
+		memcpy(hd + 24, e + 16, 16); hd[40] = 2; hd[41] = 2; found = 1;   /* (the GPT's own GUID bytes, format GPT, signature a GUID) */
+	}
+	close(fd); return found;
+}
 /* a load option: attributes (active), the path's length, TITLE, the path */
 static size_t load_option(const char *title, const unsigned char *p, size_t pl, unsigned char *o, size_t on)
 {
@@ -3908,30 +3942,44 @@ static const unsigned char *opt_path(const unsigned char *d, size_t l, size_t *p
  *  - every change is said in System health (efivar_set, efivar_del), and in REP when asked (--boot-entry, Settings).
  * MODE 0 at each start, 1 when asked to put it right (Settings, after new start-up files), 2 to check only.
  * Returns 0 when the entry is right (or was put right), 1 when this is not an installed drive, 2 on a problem. */
+/* 1.6.3 (Part 12, item 3): install.sh beside makes the entry for the drive it has just installed, from the USB stick
+   (rudolfd --boot-entry beside RUDOLFDATA's partition): this RUDOLFDATA instead of the running system's, and only a drive
+   with Rudolf OS beside another system (its own RUDOLFBOOT) */
+static const char *be_part;
 static int boot_entry_run(int mode, str *rep)
 {
 #define REP(...) do { if (rep) sadd(rep, __VA_ARGS__); } while (0)
 	if (access(EFIV, F_OK)) { REP("This computer started without UEFI (or its firmware's variables cannot be read): there is no firmware entry to check.\n"); return 1; }
-	if (access(RUN "/persistent", F_OK)) { REP("Rudolf OS is not installed on a drive here (no RUDOLFDATA in use).\n"); return 1; }
-	char *p = slurp("/etc/rudolf/persist", NULL); if (!p) { REP("The drive with your files is not known.\n"); return 1; } trim(p);
+	if (!be_part && access(RUN "/persistent", F_OK)) { REP("Rudolf OS is not installed on a drive here (no RUDOLFDATA in use).\n"); return 1; }
+	char *p = be_part ? strdup(be_part) : slurp("/etc/rudolf/persist", NULL); if (!p) { REP("The drive with your files is not known.\n"); return 1; } trim(p);
 	char disk[64] = ""; size_t pl = strlen(p);
-	if (!strncmp(p, "/dev/nvme", 9) || !strncmp(p, "/dev/mmcblk", 11)) { if (pl > 2 && !strcmp(p + pl - 2, "p3")) snprintf(disk, sizeof disk, "%.*s", (int)(pl - 2), p); }
+	/* (beside another system first: its RUDOLFDATA may have any number, 3 included) */
+	int beside = 0; unsigned char bhd[42];
+	{ char d2[64]; if (part_disk(p, d2, sizeof d2) && beside_hd(d2, bhd)) { snprintf(disk, sizeof disk, "%s", d2); beside = 1; } }
+	if (be_part && !beside) { free(p); REP("%s is not RUDOLFDATA beside another system (no RUDOLFBOOT on its drive).\n", be_part); return 2; }
+	if (beside) ;
+	else if (!strncmp(p, "/dev/nvme", 9) || !strncmp(p, "/dev/mmcblk", 11)) { if (pl > 2 && !strcmp(p + pl - 2, "p3")) snprintf(disk, sizeof disk, "%.*s", (int)(pl - 2), p); }
 	else if (pl > 1 && p[pl - 1] == '3') snprintf(disk, sizeof disk, "%.*s", (int)(pl - 1), p);
-	free(p); if (!*disk) { REP("RUDOLFDATA is not partition 3 of a drive, as Install here makes it.\n"); return 1; }
+	free(p); if (!*disk) { REP("RUDOLFDATA is not partition 3 of a drive, as Install here makes it, nor beside another system with its own RUDOLFBOOT.\n"); return 1; }
 	char sp[128], rp[4096]; snprintf(sp, sizeof sp, "/sys/block/%s", disk + 5);
 	if (!realpath(sp, rp) || strstr(rp, "/usb") || strstr(rp, "/mmc")) { REP("%s is a USB stick or an SD card: the firmware starts it by itself.\n", disk); return 1; }
 	snprintf(sp, sizeof sp, "/sys/block/%s/removable", disk + 5); if (read_ll(sp, 0) == 1) { REP("%s is a removable drive.\n", disk); return 1; }
+	unsigned char hd[42] = {4, 1, 42, 0, 2, 0, 0, 0};
+	if (beside) { memcpy(hd, bhd, 42); { uint32_t pn; memcpy(&pn, hd + 4, 4); REP("Rudolf OS is beside another system on %s: its start-up files are in partition %u (RUDOLFBOOT).\n", disk, pn); } }
+	else {
 	unsigned char m[512]; int f = open(disk, O_RDONLY | O_CLOEXEC); if (f < 0) { REP("%s cannot be read.\n", disk); return 2; }
 	ssize_t got = pread(f, m, 512, 0); close(f); if (got != 512 || m[510] != 0x55 || m[511] != 0xaa) { REP("%s has no partition table.\n", disk); return 2; }
 	static const unsigned char zero[16];
 	if (memcmp(m + 446, zero, 16) || m[446 + 16 + 4] != 0xef || m[446 + 32 + 4] != 0x83 || !memcmp(m + 440, zero, 4)) { REP("%s does not have the installed layout (partition 2 the EFI system partition, 3 RUDOLFDATA, a disk signature).\n", disk); return 1; }
 	uint32_t st, sz; memcpy(&st, m + 446 + 16 + 8, 4); memcpy(&sz, m + 446 + 16 + 12, 4);
-	unsigned char hd[42] = {4, 1, 42, 0, 2, 0, 0, 0}; uint64_t st64 = st, sz64 = sz;
+	uint64_t st64 = st, sz64 = sz;
 	memcpy(hd + 8, &st64, 8); memcpy(hd + 16, &sz64, 8); memcpy(hd + 24, m + 440, 4); hd[40] = 1; hd[41] = 1;
+	}
 	unsigned char fp[64]; size_t fl = su16("\\EFI\\BOOT\\BOOTX64.EFI", fp);
-	unsigned char cd[24]; int hascd = cd_node(disk, cd);
+	unsigned char cd[24]; int hascd = beside ? 0 : cd_node(disk, cd);
 	/* the default path: the drive itself, or for a controller not named in disk_devpath the partition and the file */
-	unsigned char dp[400]; size_t dl = disk_devpath(rp, disk, dp, sizeof dp), whole = dl > 0;
+	/* (beside another system never the drive alone: the firmware would start the drive's first EFI system partition) */
+	unsigned char dp[400]; size_t dl = beside ? 0 : disk_devpath(rp, disk, dp, sizeof dp), whole = dl > 0;
 	if (!dl) {
 		memcpy(dp, hd, 42); dl = 42;
 		dp[dl] = 4; dp[dl + 1] = 4; dp[dl + 2] = (unsigned char)(4 + fl); dp[dl + 3] = 0; memcpy(dp + dl + 4, fp, fl); dl += 4 + fl;
@@ -4062,6 +4110,34 @@ static int boot_entry_run(int mode, str *rep)
 #undef REP
 }
 static void boot_entry_ensure(void) { boot_entry_run(0, NULL); }
+/* 1.6.3 (Part 12, item 3): Remove Rudolf OS from this drive takes out the firmware's entries for the drive's RUDOLFBOOT, before
+   the partition goes: every entry titled "Rudolf OS ..." whose path names that partition's GUID, and those numbers from the
+   start-up order. No other entry is touched. Returns 0 (done, or nothing to do), 2 when DISK has no RUDOLFBOOT. */
+static int boot_entry_unbeside(const char *disk, str *rep)
+{
+	unsigned char hd[42]; if (!beside_hd(disk, hd)) { if (rep) sadd(rep, "%s has no RUDOLFBOOT partition.\n", disk); return 2; }
+	if (access(EFIV, F_OK)) { if (rep) sadd(rep, "This computer started without UEFI: there are no firmware entries to take out.\n"); return 0; }
+	int gone[64], ng = 0; DIR *dd = opendir(EFIV); struct dirent *de;
+	while (dd && (de = readdir(dd)) && ng < 64) {
+		unsigned n; char t[100] = "";
+		if (strlen(de->d_name) != 9 + 36 || sscanf(de->d_name, "Boot%4X-", &n) != 1 || strcmp(de->d_name + 9, GLOBALG) || !isxdigit((unsigned char)de->d_name[7])) continue;
+		size_t l = 0; unsigned char *d = efivar(de->d_name, &l); if (!d) continue;
+		if (l > 6) u16s(d + 6, l - 6, t, sizeof t);
+		size_t pl = 0; const unsigned char *pp = opt_path(d, l, &pl);
+		if (!strncmp(t, "Rudolf OS", 9) && pp && memmem(pp, pl, hd + 24, 16)) gone[ng++] = (int)n;
+		free(d);
+	}
+	if (dd) closedir(dd);
+	for (int i = 0; i < ng; i++) { char v[80]; snprintf(v, sizeof v, "Boot%04X-" GLOBALG, gone[i]); efivar_del(v, "the firmware entry for Rudolf OS beside another system, whose partitions are removed");
+		if (rep) sadd(rep, "Boot%04X taken out.\n", gone[i]); }
+	if (ng) {
+		size_t ol = 0; unsigned char *ob = efivar("BootOrder-" GLOBALG, &ol); uint16_t nw[300]; size_t nn = 0;
+		for (size_t i = 0; ob && i + 1 < ol && nn < 300; i += 2) { uint16_t e; memcpy(&e, ob + i, 2); int skip = 0; for (int j = 0; j < ng; j++) if (e == gone[j]) skip = 1; if (!skip) nw[nn++] = e; }
+		if (ob && nn * 2 != ol) efivar_set("BootOrder-" GLOBALG, (unsigned char *)nw, nn * 2, "the start-up order without Rudolf OS's entries for the drive it is removed from");
+		free(ob);
+	} else if (rep) sadd(rep, "No firmware entry names it.\n");
+	return 0;
+}
 /* 1.6.3 (docs/plan-1.6.3.md Part 12, item 1): every other operating system the firmware can start, not only Windows -- the
    person's choice of system at each start, whatever is on the computer and on whichever drive. An entry of the firmware's
    start-up list (Boot####) counts when it names a start-up file (\EFI\...\*.efi) and is not:
@@ -5110,6 +5186,32 @@ static void api_sysdev(struct req *r)
 	if (o && !strncmp(o, "Developer mode is ", 18)) reply_ok(r->fd, o); else reply_err(r->fd, 400, o && *o ? o : "could not change Developer mode");
 	free(o);
 }
+/* 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): Rudolf OS beside the other systems on a drive. install/beside-plan: the dry run
+   (it writes nothing); install/beside: the install, install/beside-remove: Rudolf OS taken out of such a drive, each confirmed by
+   the disk's name sent twice and, when there are accounts, by an administrator's name and password checked here (a stick
+   without any, before its setup, installs as Install here does). The drives helper runs install.sh beside as root. */
+static void api_beside(struct req *r, const char *p, int post)
+{
+	int plan = !strcmp(p, "install/beside-plan"), rm = !strcmp(p, "install/beside-remove");
+	char *d = qparam(r->query, "disk"), *sz = qparam(r->query, "size"), sb[8] = "";
+	if (!safe_word(d, 16)) { reply_err(r->fd, 400, "disk?"); return; }
+	if (sz && *sz) { if (rm || strlen(sz) > 5 || strspn(sz, "0123456789") != strlen(sz) || *sz == '0') { reply_err(r->fd, 400, "the size is a whole number of GB"); return; } snprintf(sb, sizeof sb, "%s", sz); }
+	if (plan) {
+		const char *av[] = { "drives", "beside-plan", d, *sb ? sb : NULL, NULL }; char *o = root_out(av, 1);
+		str js = {0}; sadd(&js, "{\"ok\":true,\"can\":%s,\"plan\":", o && strstr(o, "\nThe plan can be done.") ? "true" : "false"); sjson(&js, o ? o : ""); sadd(&js, "}");
+		free(o); reply_json(r->fd, &js); return;
+	}
+	if (!post) { reply_err(r->fd, 400, "use POST"); return; }
+	char *c = qparam(r->query, "confirm"); if (!c || strcmp(c, d)) { reply_err(r->fd, 400, "confirm by sending the disk name twice"); return; }
+	char *an = NULL, *ap = NULL, why[200] = "";
+	if (r->body && r->blen && r->body[0] == '{') { an = dbody_field(r, "n"); ap = dbody_field(r, "p"); }
+	int adm = desk_admin_check(an ? an : "", ap ? ap : "", why, sizeof why); dfree_secret(ap);
+	if (adm && !(adm == 403 && !strcmp(why, "no accounts are set up"))) { free(an); reply_err(r->fd, adm == 429 ? 429 : 403, why[0] ? why : "an administrator's name and password are needed"); return; }
+	if (job_running()) { free(an); reply_err(r->fd, 409, "another job is running"); return; }
+	health_add("disk", "%s on %s asked by %.60s", rm ? "Remove Rudolf OS" : "Install beside the other systems", d, an && *an ? an : "(no accounts yet)"); free(an);
+	const char *av[] = { "drives", rm ? "beside-remove" : "beside-install", d, *sb ? sb : NULL, NULL };
+	root_job("install", av); reply_ok(r->fd, rm ? "removing" : "installing"); return;
+}
 static void api(struct req *r)
 {
 	const char *p = r->path + 5;   /* after /api/ */
@@ -5632,7 +5734,7 @@ static void api(struct req *r)
 	   settings25.js audio, mictest59.js audio/mics, blitzdiag57.js ai/facts), and each was answered 400 "use POST" here. Only
 	   these names, and "audio" only without card= (which chooses the sound card): every action stays POST only. */
 	if (!post) {
-		static const char *const reads[] = { "accounts/users", "sys/stable", "print/usb", "orawin/session", "torwin/session", "web/fedcm", "audio/mics", "ai/facts", NULL };
+		static const char *const reads[] = { "accounts/users", "sys/stable", "print/usb", "orawin/session", "torwin/session", "web/fedcm", "audio/mics", "ai/facts", "install/beside-plan", NULL };   /* (install/beside-plan: 1.6.3 Part 12, a dry run that writes nothing) */
 		int rd_ok = 0;
 		for (int i = 0; reads[i]; i++) if (!strcmp(p, reads[i])) rd_ok = 1;
 		if (!strcmp(p, "audio") && !qparam(r->query, "card")) rd_ok = 1;
@@ -5987,6 +6089,7 @@ static void api(struct req *r)
 		write_str(PERSIST "/.factory-reset", "1"); sync();
 		reply_ok(r->fd, "all saved data will be erased at the next start"); return;
 	}
+	if (!strcmp(p, "install/beside-plan") || !strcmp(p, "install/beside") || !strcmp(p, "install/beside-remove")) { api_beside(r, p, post); return; }   /* (1.6.3 Part 12, item 3) */
 	if (!strcmp(p, "install")) {
 		char *d = qparam(r->query, "disk"), *c = qparam(r->query, "confirm");
 		if (!safe_word(d, 16) || !c || strcmp(c, d)) { reply_err(r->fd, 400, "confirm by sending the disk name twice"); return; }
@@ -6244,6 +6347,10 @@ int main(int argc, char **argv)
 	   done on standard output; exit 0 right, 1 not an installed drive here, 2 a problem (bootfiles.sh, Settings' check) */
 	if (argc == 3 && !strcmp(argv[1], "--boot-entry") && (!strcmp(argv[2], "check") || !strcmp(argv[2], "fix") || !strcmp(argv[2], "start"))) {   /* (start: as at each start, for tests) */
 		str rep = {0}; int rc = boot_entry_run(!strcmp(argv[2], "fix") ? 1 : !strcmp(argv[2], "start") ? 0 : 2, &rep); if (rep.b) fputs(rep.b, stdout); free(rep.b); return rc; }
+	if (argc == 4 && !strcmp(argv[1], "--boot-entry") && !strcmp(argv[2], "unbeside") && !strncmp(argv[3], "/dev/", 5) && !strchr(argv[3] + 5, '/')) {
+		str rep = {0}; int rc = boot_entry_unbeside(argv[3], &rep); if (rep.b) fputs(rep.b, stdout); free(rep.b); return rc; }
+	if (argc == 4 && !strcmp(argv[1], "--boot-entry") && !strcmp(argv[2], "beside") && !strncmp(argv[3], "/dev/", 5) && !strchr(argv[3] + 5, '/')) {
+		be_part = argv[3]; str rep = {0}; int rc = boot_entry_run(1, &rep); if (rep.b) fputs(rep.b, stdout); free(rep.b); return rc; }
 	if (argc == 4 && !strcmp(argv[1], "--health")) { if (!health_kind_ok(argv[2])) return 2; health_add(argv[2], "%s", argv[3]); return 0; }
 	signal(SIGPIPE, SIG_IGN);
 	mkdir(RUN, 0755);
