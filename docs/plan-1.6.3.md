@@ -214,6 +214,38 @@ a .DOC file" and its first `TIPS` line) -- Help's menu has none; `offEsc`, `offX
 - **The owner's checklist:** a real Word .DOCX and an old .DOC from Word opened in WordPro; WordPro's .DOCX opened in Word
   (or Word Online) and in LibreOffice; an .XLSX and a .PPTX from SpreadsheetPro and PresentPro opened in Excel and
   PowerPoint.
+#### Status (2026-12-02, session): WordPro's files, item 1 -- .RDOC, and a file told by its bytes
+- **What was wrong:** WordPro saved its own HTML as `.DOC`, the name of Word's format, so Word and LibreOffice were handed a
+  mislabelled web page; and it decided what a file was by its name alone, so a real Word file opened as whatever its bytes
+  looked like as text (a .DOCX named `.TXT`, or an old Word .DOC brought in by *Import*, came up as a page of symbols).
+- **What changed:** new documents save as `LETTER.RDOC` -- the same bytes, header and `<style data-wp>` as before. A
+  document opened from a `.DOC` is saved as `NAME.RDOC` at its first save, with one note ("Saved as NAME.RDOC. WordPro's
+  own documents are called .RDOC now... NAME.DOC is left as it was"); every save after that says nothing, and if a
+  `NAME.RDOC` is already there the Save dialog asks where instead of replacing it. `wp25.js`'s `wpKind` reads the first
+  bytes, never the name: an OLE compound file is the old Word format, a zip is looked into (`wpZipKind`, JSZip's index
+  only: a Word .DOCX holds `word/document.xml`), `<!--wp:` is WordPro's own, then HTML, then text; a `data:` value that
+  is not text is "not a document". Opening a path (File Explorer, Recent, a link), the Open dialog, its old list and
+  *Import* (which now reads the file's bytes rather than its text) all go through it, and what cannot be read yet is
+  said by name -- "... is a Word document (.DOCX). WordPro cannot read Word documents yet ... Nothing was opened." --
+  with the window left as it was, untitled. `FD_DOC` is the four types in order (WordPro document, Word document, Web
+  page, Text); a .DOCX chosen there is refused out loud and nothing is written, until item 2. The Open dialog's first
+  type is *Documents* (.RDOC, .DOC, .DOCX, .HTM, .HTML, .TXT) so the old .DOC files are listed; **WordLite keeps its own
+  three** (`FD_LITE`), since it writes HTML alone. `files25.js` and `openPath` open .RDOC, .DOC and .DOCX with WordPro;
+  Settings' Default apps list .RDOC and .DOCX; File Explorer names them *WordPro document* and *Word document*; Oracle
+  shows a .RDOC as it shows a .DOC; the Office group's line and Notey's two lines say .RDOC.
+- **Its test: `iso/qt/shell2/rdoc163_t.js` (`wordpro-files-check.yml`), 25 passed, 0 failed:** the four types and the
+  dialog showing them with `LETTER.RDOC`; .DOCX refused with nothing written; WordLite's three; an old .DOC opened with
+  its heading, bold word and A4 page setup; its first save writing `OLD.RDOC` with the note, `OLD.DOC` untouched, the
+  title `OLD.RDOC - WordPro`, and a second save silent; .RDOC byte for byte; `wpKind` on a .DOCX named `.TXT`, an OLE
+  file named `.RDOC`, a plain zip named `.DOCX`, a real .DOCX, the old .DOC and a text file; each of the three opened
+  with its own message and an empty, untitled window; the Open dialog's list; *Import* of an OLE file named `notes.txt`
+  and of an old .DOC; the openers, the default opening of .RDOC and .DOCX, the type names, the Office line and Settings'
+  Default apps; no page errors. `editors59_t.js` (Notepad's and WordLite's dialogs) runs in the same workflow.
+- **Not in this step, by the plan's own split:** reading and writing .DOCX (item 2) and reading the old Word .DOC (item 3)
+  -- both answer "not readable yet" here -- LibreOffice in CI (item 4) and the native WordPro's files (item 5: it still
+  writes `LETTER.DOC`, the page's old name for the same bytes, which the page opens). WordPro is still **not** in
+  `NATIVE_APPS[]`; the page's `wp25.js` grew by 2.7 KB.
+
 #### Status (2026-11-28, session): WordPro's menu bar -- the page's eight menus, and what they hold today
 - **The app had no menus at all** (its step 1 ended at the toolbar, and the plan's step 2 begins with the menu bar), so
   nothing the page puts behind a menu existed: Undo, Find, the zooms, the alignments, About. `wordpro.c` now has the
@@ -2663,7 +2695,50 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
           and open the page's own windows in a page of one action (`storgo beside DISK`, `storgo besiderm DISK`, allowed by
           the shell), so they look and work the same. **Checks:** `beside63_t.js` 10/10, `admincheck163_t.sh` 20/20 (cases
           14-19), `besidehelper163_t.sh` 4/4; `confinepure.py`, `winapi.py` updated.
-       4. the QEMU check with two systems;
+       4. the QEMU check with two systems; **built and run (2026-12-02, the scheduled session; PR "beside-qemu")**:
+          `iso/qt/sb/beside63_q.py`, `.github/workflows/beside-qemu-check.yml` (manual dispatch and its own branch's pushes;
+          nothing published). Built from this tree, so it waits on no published beta: this tree's kernel with its built-in
+          start-up (`testkernel.sh`, as bring-check.yml's bitlocker job builds it), start-up files made by the release's own
+          writer (`mkdisc.sh BOOT_ONLY=1`, `mkefi.sh`, the pinned shim and systemd-boot: `iso/qt/sb/sbparts_pinned.sh`)
+          signed by a **test** Secure Boot key made in the run and deleted as soon as they are signed, its certificate in
+          OVMF's db beside Microsoft's (as `recovery_sb_t.sh` does); the newest beta's layers and signed release list, checked
+          block by block by the start-up with Secure Boot on. A 24 GB drive laid out as Windows lays one out (ESP with a
+          stand-in `\EFI\Microsoft\Boot\bootmgfw.efi`, `winstub.c`, signed by the same test key as Windows' is by
+          Microsoft; MSR; C: and the recovery partition, both NTFS), free space after it, and the firmware's "Windows Boot
+          Manager" entry first. **What ran and passed** (41/41 in a rehearsal under QEMU's TCG with the newest beta's own kernel, 2026120202, whose
+          start-up is this tree's; the workflow's run with this tree's kernel is in the PR):
+          - from a USB stick (the boot image and RUDOLFDATA as Make a USB stick lays it out), Secure Boot on and the kernel
+            locked down: the plan (a dry run), then `install.sh beside /dev/nvme0n1 --size 16` with this tree's scripts,
+            `rudolf-gpt` and `rudolf-gptadd`: RUDOLFBOOT (5), RUDOLFMEDIA (6), RUDOLFDATA (7, 16 GB); the firmware's entry
+            "Rudolf OS" first, naming partition 5's GUID; Windows' entry kept;
+          - restarted from the drive alone: the firmware started the "Rudolf OS" entry, shim and the menu from RUDOLFBOOT,
+            the start-up found RUDOLFMEDIA and RUDOLFDATA by their names (`/etc/rudolf/media` nvme0n1p6, `persist` nvme0n1p7),
+            slot a in the same kernel (no handover), every layer checked, the desktop up (its start's `desktop-up`);
+          - `grow.sh plan` and `grow.sh apply 1` online: the partition 1024 MiB longer, its start unchanged, ext4 grown to
+            fill it; after a restart the same, the desktop up again;
+          - the stand-in Windows started from its own entry with Secure Boot on (BootNext, as Restart into sets it), and the
+            firmware then started Rudolf OS again, first in the order, BootNext used once;
+          - from the stick again (chosen once with BootNext, as from the firmware's boot menu): `install.sh beside --remove
+            /dev/nvme0n1 --yes`, the firmware's Rudolf OS entry gone and Windows' kept, and the **partition table byte for
+            byte as before the install** (MBR, both headers and entries);
+          - Windows' four partitions byte for byte as they were (SHA-256 on the host) after every start.
+          **Found and fixed (same PR):** `grow.sh apply` told the kernel the new size with `partx -u`, which the base layer
+          does not have: every online grow stopped after its table ("will be grown at the next start", exit 8) and the file
+          system stayed as it was. `rudolf-gptadd DISK --tell N` (BLKPG_RESIZE_PARTITION, RUDOLFDATA only, nothing written)
+          does it now, partx only where there is one (`gptadd163_t.sh` 21-22, `grow164_t.sh` 7). And the self-test's
+          `listeners` line failed on the beta: the list of listeners did not name rudolfd's extensions' update address
+          (127.0.0.1:8731, Part 7) or PipeWire's two sockets (Part 9); both are named now, and `listeners59_t.sh` checks
+          every port rudolfd binds and PipeWire among the daemons (3c, 4); the QEMU check puts this tree's list in place and
+          judges the line (5b).
+          **Not tested in QEMU, and why:** a real Windows (its boot manager, BitLocker, Fast Startup, a Windows update
+          rewriting its ESP or the boot order: the stand-in only prints a mark and restarts); the real release's own
+          signatures on the start-up files (the test key stands in, so `bootfiles.sh verify`, which refuses it, is stood in
+          as `besideinst163_t.sh` does, and the self-test's `startfiles` line says they are not the official ones); the
+          download (`stick-fetch`, `recovery-fetch`: the release is on the stick); the tree's kernel loading the release's
+          own modules (each build signs its own: nothing here needs one); updates, roll back and Recovery mode on such a
+          drive; the Settings page's buttons (`beside63_t.js` covers them); a firmware other than OVMF (OVMF rewrites
+          BootOrder from QEMU's bootindex and drops entries it was not given: so the stick is chosen with BootNext after
+          the first start); a drive of 4096-byte sectors.
        5. the owner's check on the Asus desktop.
    - **What the writing step needs** (after the owner's choice; Claude's, as it is Secure Boot and start-up):
      - the plan re-read at write time and compared with the dry run's (the table's both CRC32s, the free area, the EFI system
@@ -3316,6 +3391,23 @@ in `iso/systools/htmlsinks.json`.
 - **Who builds it:** Claude (the page's security: the sanitizer, the policy and rudolfd's report request).
 - **For the owner (hardware):** on Chromium, Lite and Native: open a Word file, a web page saved to C:, and a mail with pictures;
   the desktop looks as before, pictures from the internet wait for "Show them", and nothing else changed.
+- **Status (2026-12-02), items 1 and 2** (branch `p20-1-docmode`): document mode in `desktop/sanitize59.js`, as
+  `safeHtml(html, {doc: BOX})`, with `docShow(BOX, html)`, `docBar(BOX)`, `docHtml(BOX)` and `docClone(BOX)`.
+  - **Styles:** a document's styles are read by a constructable `CSSStyleSheet`, never applied while parsing, and written
+    again with every selector scoped to `[data-rdoc="N"]`. `html`, `body` and `:root` become the box, and a rule reaching the
+    box itself keeps only how text and colour look (no position, size, margin, transform or z-index). `@import`,
+    `@namespace` and the other at-rules are dropped. `@font-face` stays only with a data: font, renamed for the document,
+    and `@keyframes` are renamed too. `url()` stays only for data: pictures. `position: fixed` and `sticky` leave style
+    attributes. The box gets `contain: layout paint` and `isolation: isolate`.
+  - **Pictures from the internet:** remote `src`, `srcset`, `poster`, `background`, `lowsrc`, `dynsrc`, the `href` of
+    SVG's image and use, and CSS `url()` are kept in `data-rdoc-…` attributes and never fetched until Show them.
+  - **Saving:** gives back the document's own CSS and addresses (`docClone`).
+  - **Callers:** WordLite's `showDoc`, WordPro's `clean()` and `loadDoc` (opening and pasting). The Word readers (Part 1)
+    give their HTML to WordPro's `loadDoc`, so they get all of it.
+  - **Not yet:** Oracle's view of a file on C: (a sandboxed document of its own, so styles cannot reach the desktop; its
+    remote pictures still load) waits for #881, which changes the same lines. Oracle's reader already strips a page's
+    styles. A received mail is never shown here (Mail only sends).
+  - **Tests:** `sanitize59_t.js` 7 to 13.
 - **Status (2026-12-02), item 3c, first** (branch `p20-3-noinline`): the one `eval`/`Function` the plan named is JSZip's
   (bundled in base_v24.html), in its `setImmediate` fallback: `new Function(""+e)` for a callback given as a string, which
   JSZip never does, so the desktop never reached it; it is now an empty function. Three more were found: the first

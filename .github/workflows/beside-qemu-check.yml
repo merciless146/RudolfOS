@@ -1,0 +1,94 @@
+# 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): Rudolf OS installed beside Windows on the same drive, booted for real in QEMU
+# with OVMF and Secure Boot on (iso/qt/sb/beside63_q.py), its start-up built from this tree so nothing waits on a published
+# beta: this tree's kernel with its built-in start-up (iso/systools/testkernel.sh, as bring-check.yml's bitlocker job builds
+# it), start-up files made by the release's own writer (systools/mkdisc.sh BOOT_ONLY=1 and mkefi.sh, with the pinned
+# Secure Boot parts) signed by a TEST Secure Boot key whose certificate is added to the firmware's db (as recovery_sb_t.sh
+# does); the key is made in this run and deleted as soon as the start-up files are signed. The system's layers and their
+# signed release list are the newest beta's (or the serial in .github/beside63-run.txt). Runs on manual dispatch and on a
+# push that changes this check (on a branch of its own: a change to .github/beside63-run.txt runs it too; kernel_run= takes
+# an earlier run's kernel when this tree's start-up and kernel configuration are the same). Nothing is published.
+name: Install beside QEMU check
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/beside63-run.txt', '.github/workflows/beside-qemu-check.yml', 'iso/qt/sb/beside63_q.py', 'iso/qt/sb/sbparts_pinned.sh', 'iso/sys/rudolf-gptadd.c', 'iso/sys/root/usr/lib/rudolf/grow.sh']
+permissions: {contents: read, actions: read}
+jobs:
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+      - name: The run's settings
+        run: for k in serial kernel_run; do echo "N_$k=$(sed -n "s/^$k=//p" .github/beside63-run.txt 2>/dev/null | head -1)" >> $GITHUB_ENV; done
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs ntfs-3g dosfstools mtools python3-cryptography libssl-dev zlib1g-dev bzip2 squashfs-tools bc flex bison libelf-dev kmod nasm binutils sbsigntool clang lld >/dev/null
+          command -v virt-fw-vars || sudo pip3 install --break-system-packages -q virt-firmware
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
+          Q=$PWD/qemu-tree; mkdir -p $Q/build $Q/pc-bios; ln -s /usr/bin/qemu-system-x86_64 $Q/build/qemu-system-x86_64
+          for f in /usr/share/qemu/*; do ln -sf "$(readlink -f "$f")" "$Q/pc-bios/$(basename "$f")"; done
+          bzip2 -c /usr/share/OVMF/OVMF_CODE_4M.fd > $Q/pc-bios/edk2-x86_64-code.fd.bz2
+          echo "QEMU=$Q" >> $GITHUB_ENV
+          mkdir -p parts && cp /usr/share/OVMF/OVMF_CODE_4M.secboot.fd /usr/share/OVMF/OVMF_VARS_4M.ms.fd parts/ && echo "SB_PARTS=$PWD/parts" >> $GITHUB_ENV
+      - name: The release (its layers, signed release list and boot image)
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          S="$N_serial"; [ -n "$S" ] || S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
+          mkdir -p rel; gh release download "r$S" -D rel -p 'base.sfs' -p 'chromium.sfs' -p 'desktop.sfs' -p 'modules.sfs' -p boot.iso -p boot.iso.sha256
+          (cd rel && sha256sum -c boot.iso.sha256)
+          if [ "$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')" = "$S" ]; then git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
+          else git show origin/gh-pages:files/$S/manifest.txt > rel/manifest.txt; git show origin/gh-pages:files/$S/manifest.sig > rel/manifest.sig; fi
+          ls -la rel; echo "::notice title=Install beside QEMU check::release $S ($(sed -n 's/^version //p' rel/manifest.txt)), with this tree's kernel and start-up"
+      - name: What this tree's kernel is built from
+        run: |
+          git rev-parse HEAD:iso/initramfs HEAD:iso/initramfs.list HEAD:iso/kconfig.sh HEAD:iso/systools/testkernel.sh HEAD:iso/sys/rudolf-kexec.c HEAD:iso/sys/rudolf-verity.c HEAD:iso/trusted-keys.txt HEAD:iso/boot/sb/rudolf-sb.crt HEAD:iso/firmware-extra.txt > ktree.txt
+          sed -n 's/^kernel //p' rel/manifest.txt >> ktree.txt; cat ktree.txt
+      - name: An earlier run's kernel (kernel_run=), when built from the same
+        if: env.N_kernel_run != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with: {name: beside63-kernel, path: kout, run-id: '${{ env.N_kernel_run }}', github-token: '${{ github.token }}'}
+      - name: This tree's kernel (the release's Linux 6.18.y, kconfig.sh as it is, this tree's start-up built in)
+        run: |
+          if [ -s kout/vmlinuz ] && cmp -s kout/ktree.txt ktree.txt; then echo "the kernel of run $N_kernel_run: built from the same"; exit 0; fi
+          rm -rf kout; KV=$(sed -n 's/^kernel //p' rel/manifest.txt); export KERNEL_VERSION=${KV%-rudolf}
+          S=$(date +%s); OUT=$PWD/kout bash iso/systools/testkernel.sh; echo "built in $(( $(date +%s) - S )) s"
+          cp ktree.txt kout/; rm -f kout/modules.sfs
+      - uses: actions/upload-artifact@v4
+        with: {name: beside63-kernel, retention-days: 7, path: "kout/vmlinuz\nkout/ktree.txt\nkout/config.txt\nkout/SHA256SUMS"}
+      - name: The pinned Secure Boot parts
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: bash iso/qt/sb/sbparts_pinned.sh sbparts && ls -la sbparts
+      - name: The stand-in Windows Boot Manager (winstub.c)
+        run: |
+          mkdir -p ws && clang --target=x86_64-pc-win32-coff -ffreestanding -fno-stack-protector -mno-red-zone -O2 -c iso/qt/sb/winstub.c -o ws/winstub.o
+          L=$(command -v lld-link || command -v lld-link-18)
+          $L /subsystem:efi_application /entry:efi_main /nodefaultlib /out:ws/unsigned.efi ws/winstub.o && ls -la ws
+      - name: The boot image from this tree's kernel, and the stand-in Windows signed with a TEST Secure Boot key (deleted at once); the firmware's db
+        run: |
+          K=$RUNNER_TEMP/sbtest; mkdir -p $K && chmod 700 $K
+          openssl req -new -x509 -newkey rsa:2048 -nodes -days 7 -subj "/CN=Rudolf OS TEST Secure Boot (beside63)/" -keyout $K/sb.key -out sbtest.crt \
+            -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=codeSigning" >/dev/null 2>&1
+          mkdir -p brel && cp rel/manifest.txt rel/manifest.sig brel/ && cp kout/vmlinuz brel/
+          VER=$(sed -n 's/^version //p' rel/manifest.txt)
+          # (the UKI's test option opens the serial shell the check drives: tests only, as sb_t.py's test disc)
+          RC=0; RUDOLF_UKI_TEST_CMDLINE=rudolf.debug=1 BOOT_ONLY=1 SB_PARTS=$PWD/sbparts SB_KEY=$K/sb.key SB_CERT=$PWD/sbtest.crt bash iso/systools/mkdisc.sh rel/boot.iso brel "$VER" bout || RC=$?
+          # (the stand-in Windows Boot Manager signed by the same test key, as Windows' own is by Microsoft: so it starts with Secure Boot on)
+          [ $RC = 0 ] && { sbsign --key $K/sb.key --cert sbtest.crt --output ws/bootmgfw.efi ws/unsigned.efi >/dev/null || RC=$?; }
+          shred -u $K/sb.key 2>/dev/null; rm -rf $K; [ $RC = 0 ] || exit $RC
+          mv bout/rudolf-os-$VER-boot.iso boot-tree.iso; ls -la boot-tree.iso
+          virt-fw-vars --input parts/OVMF_VARS_4M.ms.fd --output parts/vars-beside.fd --add-db 0f4b3c3a-0000-4000-8000-526f646f6c66 sbtest.crt --secure-boot
+      - name: This tree's install scripts and table programs (as the release builds them)
+        run: |
+          . iso/systools/hardflags.sh; mkdir -p fix/lib fix/bin
+          for p in rudolf-gpt rudolf-gptadd; do gcc -O2 $HARD -o fix/bin/$p iso/sys/$p.c; done; python3 iso/systools/hardcheck.py fix/bin/*
+          for f in install.sh beside.sh besideinst.sh besiderm.sh grow.sh oscopy.sh; do cp iso/sys/root/usr/lib/rudolf/$f fix/lib/; done
+          mkdir -p fix/share && cp iso/sys/root/usr/share/rudolf/listeners fix/share/; ls -laR fix
+      - name: beside63 in QEMU
+        run: mkdir -p run && cd run && sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 ../iso/qt/sb/beside63_q.py ../kout ../rel ../boot-tree.iso ../ws/bootmgfw.efi ../fix ../parts/vars-beside.fd
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: beside63, retention-days: 7, path: "run/beside63.txt\nrun/bs*/serial.txt\nrun/bs*/qemu.log\nrun/bs*/*.png"}

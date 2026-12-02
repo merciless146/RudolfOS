@@ -67,7 +67,7 @@ if [ -n "$ONLINE" ]; then
 	ok "5. ...the next start's finish grows the file system into it (1324 MiB), mounted, its files there" "$(echo "$o" | grep -q '^rc=0$' && [ "$(psz)" = 1324 ] && [ "$(fsb)" -ge 1308 ] && grep -qs '^my file$' $W/m/keep.txt && echo 1)" "$o / $(psz) $(fsb)"
 	F1=$(fsb); o=$(GR finish); ok "6. ...and finish with nothing to do does nothing" "$(echo "$o" | grep -q '^rc=0$' && [ "$(fsb)" = "$F1" ] && echo 1)" "$o"
 	o=$(GR apply 1)
-	ok "7. grown by 1 GB while mounted: the table, the kernel (partx), the file system online; its files there" "$(echo "$o" | grep -q '^rc=0$' && [ "$(psz)" = 2348 ] && [ "$(fsb)" -ge 2332 ] && grep -qs '^my file$' $W/m/keep.txt && mountpoint -q $W/m && echo 1)" "$o / $(psz) $(fsb)"
+	ok "7. grown by 1 GB while mounted: the table, the kernel (rudolf-gptadd --tell), the file system online; its files there" "$(echo "$o" | grep -q '^rc=0$' && [ "$(psz)" = 2348 ] && [ "$(fsb)" -ge 2332 ] && grep -qs '^my file$' $W/m/keep.txt && mountpoint -q $W/m && echo 1)" "$o / $(psz) $(fsb)"
 	o=$(GROW_STOP=kernel GR apply 1); o2=$(GR finish)
 	ok "8. a stop after the kernel was told (8): finish grows the file system into it" "$(echo "$o" | grep -q '^rc=8$' && echo "$o2" | grep -q '^rc=0$' && [ "$(psz)" = 3372 ] && [ "$(fsb)" -ge 3356 ] && echo 1)" "$o / $o2 / $(psz) $(fsb)"
 	o=$(GR apply max)
