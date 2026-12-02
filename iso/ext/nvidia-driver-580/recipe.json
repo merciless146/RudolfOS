@@ -1,0 +1,13 @@
+{
+ "name": "nvidia-driver-580",
+ "version": "580.196.11",
+ "title": "NVIDIA's graphics driver (GeForce 900 and 10 series)",
+ "summary": "NVIDIA's own 580 driver, the last for Maxwell, Pascal and Volta (GeForce 900 and 10 series, TITAN V): its kernel modules and its OpenGL and Vulkan libraries (Settings › Display › Drivers)",
+ "license": "NVIDIA Software License (the kernel modules' binary core and the other files, redistributed unmodified; the modules' interface MIT/GPL-2.0)",
+ "kernel": true,
+ "every_release": true,
+ "modsign": true,
+ "build": "build.sh",
+ "debs": [],
+ "need": ["usr/lib/xorg/modules/drivers/nvidia_drv.so", "usr/share/vulkan/icd.d/nvidia_icd.json", "usr/share/nvidia/rudolf-gpus-580.txt"]
+}

@@ -12,10 +12,17 @@
 #   version, else fetched as ci_release.sh does), MODULES_SFS (the release's modules.sfs: its modules' vermagic must be the
 #   same as these, or the build stops), MODSIGN_KEY, MODSIGN_CERT (PEM), NV_RUN (the .run already downloaded), WORK.
 # The driver's version and the .run's SHA-256: nvidia.txt beside this script. GPL-2.0-or-later.
+# 1.6.3 (docs/plan-1.6.3.md Part 19, item 5): also the build of nvidia-driver-580 (iso/ext/nvidia-driver-580/build.sh runs
+# this with NV_FLAVOR=580): NVIDIA's 580 series, the last for Maxwell, Pascal and Volta, with its CLOSED kernel modules
+# (kernel/ in the .run: NVIDIA's binary core with its source interface, built for the release's kernel and signed the same
+# way); no GSP firmware (those cards have no GSP); the cards offered are GeForce and TITAN cards below 10de:1e00
+# (usr/share/nvidia/rudolf-gpus-580.txt). NV_TXT: the nvidia.txt to read (the flavour's own).
 set -e
 D=$(cd "$(dirname "$0")" && pwd); I=$(cd "$D/../.." && pwd); OUT=$1
 [ -n "$OUT" ] && [ -n "$KVER" ] || { echo "usage: KVER=6.18.y-rudolf sh build.sh OUTDIR"; exit 2; }
-V=$(awk '$1=="V"{print $2}' "$D/nvidia.txt"); S=$(awk '$1=="S"{print $2}' "$D/nvidia.txt")
+NVT=${NV_TXT:-$D/nvidia.txt}; FL=${NV_FLAVOR:-open}
+case "$FL" in open) KD=kernel-open; GL=rudolf-gpus.txt;; 580) KD=kernel; GL=rudolf-gpus-580.txt;; *) echo "nvidia: NV_FLAVOR is open or 580"; exit 2;; esac
+V=$(awk '$1=="V"{print $2}' "$NVT"); S=$(awk '$1=="S"{print $2}' "$NVT")
 W=${WORK:-$(mktemp -d)}; mkdir -p "$W" "$OUT"
 RUNF=${NV_RUN:-$W/NVIDIA-Linux-x86_64-$V.run}
 [ -s "$RUNF" ] || curl -fsSL --retry 3 -o "$RUNF" "https://download.nvidia.com/XFree86/Linux-x86_64/$V/NVIDIA-Linux-x86_64-$V.run"
@@ -57,9 +64,9 @@ if [ -n "$LINUX_SRC" ]; then K=$LINUX_SRC; else
 fi
 [ "$(make -C "$K" -s kernelrelease)" = "$KVER" ] || { echo "nvidia: the kernel tree is $(make -C "$K" -s kernelrelease), not $KVER"; exit 1; }
 # ---- the open kernel modules
-make -C "$X/kernel-open" -s -j"$(nproc)" SYSSRC="$K" SYSOUT="$K" KBUILD_MODPOST_WARN=1 modules >/dev/null 2>"$W/kbuild.log" || { tail -40 "$W/kbuild.log"; exit 1; }
+make -C "$X/$KD" -s -j"$(nproc)" SYSSRC="$K" SYSOUT="$K" KBUILD_MODPOST_WARN=1 modules >/dev/null 2>"$W/kbuild.log" || { tail -40 "$W/kbuild.log"; exit 1; }
 MD=$OUT/lib/modules/$KVER/extra/nvidia; mkdir -p "$MD"
-for m in nvidia nvidia-modeset nvidia-drm nvidia-uvm nvidia-peermem; do f=$X/kernel-open/$m.ko; [ -f "$f" ] || continue
+for m in nvidia nvidia-modeset nvidia-drm nvidia-uvm nvidia-peermem; do f=$X/$KD/$m.ko; [ -f "$f" ] || continue
 	[ "$m" = nvidia-peermem ] && continue   # (InfiniBand only)
 	strip --strip-debug "$f"; cp "$f" "$MD/"; done
 for m in nvidia nvidia-modeset nvidia-drm nvidia-uvm; do [ -f "$MD/$m.ko" ] || { echo "nvidia: $m.ko was not built"; exit 1; }; done
@@ -98,8 +105,10 @@ for f in 15_nvidia_gbm.json 20_nvidia_xcb.json 20_nvidia_xlib.json; do c "$f" op
 # Proton's DLSS (nvngx.dll) where Proton looks for it, the application profiles, the GSP firmware, nvidia-smi
 for f in nvngx.dll _nvngx.dll nvngx_dlssg.dll; do c "$f" opt "$OUT/usr/lib/x86_64-linux-gnu/nvidia/wine"; done
 c "nvidia-application-profiles-$V-rc" opt "$OUT/usr/share/nvidia"; c "nvidia-application-profiles-$V-key-documentation" opt "$OUT/usr/share/nvidia"
-for f in "$X"/firmware/*.bin; do cp -p "$f" "$OUT/lib/firmware/nvidia/$V/"; done
-ls "$OUT/lib/firmware/nvidia/$V/"gsp_*.bin >/dev/null 2>&1 || { echo "nvidia: no GSP firmware in $V (the open modules need it)"; exit 1; }
+if [ "$FL" = open ]; then
+	for f in "$X"/firmware/*.bin; do cp -p "$f" "$OUT/lib/firmware/nvidia/$V/"; done
+	ls "$OUT/lib/firmware/nvidia/$V/"gsp_*.bin >/dev/null 2>&1 || { echo "nvidia: no GSP firmware in $V (the open modules need it)"; exit 1; }
+else rmdir "$OUT/lib/firmware/nvidia/$V" "$OUT/lib/firmware/nvidia" "$OUT/lib/firmware" 2>/dev/null; echo "nvidia: no GSP firmware (Maxwell, Pascal and Volta have no GSP)"; fi
 c nvidia-smi '' "$OUT/usr/bin"
 # (NVIDIA's libraries still ask for librt.so.1, which glibc 2.34 folded into libc and the base leaves out: the build machine's
 #  stub, Ubuntu 24.04's libc6 as the base's own C library, LGPL-2.1-or-later; mkext.sh leaves it out if a base has it)
@@ -107,13 +116,19 @@ MA=$(gcc -print-multiarch 2>/dev/null || echo x86_64-linux-gnu)
 [ -f "/usr/lib/$MA/librt.so.1" ] && cp -L "/usr/lib/$MA/librt.so.1" "$LB/librt.so.1" && echo "librt.so.1 is glibc's (Ubuntu's libc6, LGPL-2.1-or-later): the C library's own stub, for NVIDIA's libraries" > "$OUT/licenses/librt"
 # (not shipped: nvidia-modprobe and nvidia-persistenced, setuid or daemons; nvidia-settings; the 32-bit libraries: 32-bit
 #  games run in Steam's Flatpak, which installs NVIDIA's matching libraries itself; Wayland's EGL platform: Rudolf OS is X11)
-cp -p "$L" "$OUT/licenses/NVIDIA-LICENSE"; cp -p "$X/kernel-open/COPYING" "$OUT/licenses/NVIDIA-open-kernel-modules-COPYING" 2>/dev/null || true
+cp -p "$L" "$OUT/licenses/NVIDIA-LICENSE"; [ "$FL" = open ] && cp -p "$X/kernel-open/COPYING" "$OUT/licenses/NVIDIA-open-kernel-modules-COPYING" 2>/dev/null || true
 printf 'The kernel modules (nvidia, nvidia-modeset, nvidia-drm, nvidia-uvm) are built from NVIDIA open GPU kernel modules %s\n(MIT/GPL-2.0, dual-licensed): https://github.com/NVIDIA/open-gpu-kernel-modules/tree/%s\n(the same source is in kernel-open/ of NVIDIA-Linux-x86_64-%s.run). The other files are NVIDIA'"'"'s, unmodified\n(NVIDIA-LICENSE, section 1.d).\n' "$V" "$V" "$V" > "$OUT/licenses/SOURCE"
+[ "$FL" = 580 ] && printf 'The kernel modules (nvidia, nvidia-modeset, nvidia-drm, nvidia-uvm) are built from kernel/ of NVIDIA-Linux-x86_64-%s.run:\nNVIDIA'"'"'s binary core (nv-kernel.o_binary, nv-modeset-kernel.o_binary), unmodified, linked with its source interface\nfor this Linux kernel, as NVIDIA'"'"'s own installer builds them. The other files are NVIDIA'"'"'s, unmodified (NVIDIA-LICENSE,\nsection 1.d).\n' "$V" > "$OUT/licenses/SOURCE"
 # ---- the cards offered: GeForce (and TITAN) cards the open kernel modules support ("kernelopen"): GeForce 16 and newer
-python3 - "$X/supported-gpus/supported-gpus.json" "$OUT/usr/share/nvidia/rudolf-gpus.txt" "$V" <<'EOF'
+python3 - "$X/supported-gpus/supported-gpus.json" "$OUT/usr/share/nvidia/$GL" "$V" "$FL" <<'EOF'
 import json, sys
-j = json.load(open(sys.argv[1])); seen = {}
+j = json.load(open(sys.argv[1])); seen = {}; old = sys.argv[4] == '580'
 for c in j.get('chips', []):
+    if old:
+        # (580: the cards below 10de:1e00 it still supports (Maxwell, Pascal, Volta); one marked for an older legacy branch is not)
+        n = c.get('name', ''); i = c.get('devid', '').lower().replace('0x', '')
+        if not i or c.get('legacybranch') or not any(w in n for w in ('GeForce', 'TITAN')) or int(i, 16) >= 0x1e00: continue
+        seen.setdefault(i, n); continue
     if 'kernelopen' not in c.get('features', []): continue
     n = c.get('name', ''); i = c.get('devid', '').lower().replace('0x', '')
     if not i or not any(w in n for w in ('GeForce', 'TITAN')): continue
@@ -123,7 +138,8 @@ for c in j.get('chips', []):
     seen.setdefault(i, n)
 import os; os.makedirs(os.path.dirname(sys.argv[2]), exist_ok=True)
 with open(sys.argv[2], 'w') as f:
-    f.write(f'# GeForce 16 and newer, by PCI ID: NVIDIA {sys.argv[3]}\'s supported-gpus.json ("kernelopen"), GeForce and TITAN\n# names, Turing and newer (from 10de:1e00). Made by iso/ext/nvidia-driver/build.sh. ID<TAB>name\n')
+    if old: f.write(f'# GeForce 900 and 10 series (Maxwell, Pascal) and TITAN V (Volta), by PCI ID: NVIDIA {sys.argv[3]}\'s supported-gpus.json,\n# GeForce and TITAN names below 10de:1e00, none for an older legacy branch. Made by iso/ext/nvidia-driver/build.sh (NV_FLAVOR=580). ID<TAB>name\n')
+    else: f.write(f'# GeForce 16 and newer, by PCI ID: NVIDIA {sys.argv[3]}\'s supported-gpus.json ("kernelopen"), GeForce and TITAN\n# names, Turing and newer (from 10de:1e00). Made by iso/ext/nvidia-driver/build.sh. ID<TAB>name\n')
     for i in sorted(seen): f.write(f'10de:{i}\t{seen[i]}\n')
 print(f'nvidia: {len(seen)} cards offered'); print(open(sys.argv[2]).read(), end='')
 EOF

@@ -1,0 +1,5 @@
+# NVIDIA's 580 driver for the system extension nvidia-driver-580 (docs/plan-1.6.3.md Part 19, item 5): the version (580 is
+# the last series for Maxwell, Pascal and Volta: NVIDIA's "Unix graphics feature deprecation schedule", updated 2025-07-01)
+# and the SHA-256 of its NVIDIA-Linux-x86_64-VERSION.run, checked before anything is taken from it.
+V 580.196.11
+S PENDING

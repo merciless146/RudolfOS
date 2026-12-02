@@ -9,6 +9,8 @@
 name: Extensions with every release check
 on:
   workflow_dispatch:
+    inputs:
+      unpinned: {description: 'A new NVIDIA version whose .run is not pinned yet (nvidia.txt S): build it and print its SHA-256 to pin', type: boolean, default: false}
   push:
     branches: ['p19-*']
     paths: ['iso/systools/ci_exts.sh', 'iso/systools/extpromote.sh', 'iso/systools/mkext.sh', 'iso/ext/**', 'iso/sys/rpk.c',
@@ -47,7 +49,7 @@ jobs:
           openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 2 -subj "/CN=Throw-away module key (release-ext-check)/" \
             -keyout "$RUNNER_TEMP/k/mod.key" -out "$RUNNER_TEMP/k/mod.crt" 2>/dev/null
       - name: "ci_exts.sh, as the release runs it (no REPO: nothing published is read, everything built)"
-        env: {KEYFILE: '${{ runner.temp }}/k/rpk-signing.key', MODSIGN_KEY: '${{ runner.temp }}/k/mod.key', MODSIGN_CERT: '${{ runner.temp }}/k/mod.crt', SERIAL: '1'}
+        env: {KEYFILE: '${{ runner.temp }}/k/rpk-signing.key', MODSIGN_KEY: '${{ runner.temp }}/k/mod.key', MODSIGN_CERT: '${{ runner.temp }}/k/mod.crt', SERIAL: '1', NV_UNPINNED: "${{ inputs.unpinned && '1' || '' }}"}
         run: |
           set -o pipefail; t=$(date +%s); bash iso/systools/ci_exts.sh rel ext 2>&1 | tee build.log; echo "built in $(( $(date +%s) - t )) s"
           ! grep -q '^failed' ext/extensions.txt || { echo "::error::an extension did not build"; exit 1; }
@@ -55,22 +57,25 @@ jobs:
         run: |
           set -e; gcc -O2 -o rpk iso/sys/rpk.c -lcrypto; K=$(sed -n 's/^kernel //p' ext/extensions.txt)
           mkdir -p chk && sudo unsquashfs -q -d chk/base rel/base.sfs usr/share/rudolf/base-abi >/dev/null
-          sudo env RPK_ROOT=$PWD/chk/root RPK_MNT=$PWD/chk/mnt RPK_DISC=/nonexistent RPK_KEYS=$RUNNER_TEMP/k/rpk-signing.pub RPK_LIBRARY_KEYS=/nonexistent \
+          for p in ext/*.rpk; do sudo env RPK_ROOT=$PWD/chk/root RPK_MNT=$PWD/chk/mnt RPK_DISC=/nonexistent RPK_KEYS=$RUNNER_TEMP/k/rpk-signing.pub RPK_LIBRARY_KEYS=/nonexistent \
             RPK_SOURCES=/nonexistent RPK_SYSEXT_SOURCE=/nonexistent RPK_BASE_ABI=$PWD/chk/base/usr/share/rudolf/base-abi RPK_KERNEL=$K RPK_HEALTH=/bin/true \
-            ./rpk install-file --system ext/nvidia-driver.rpk
+            ./rpk install-file --system $p; done
           python3 - "$RUNNER_TEMP/k/rpk-signing.pub" <<'PY'
           import base64, sys
           from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
           k = Ed25519PublicKey.from_public_bytes(base64.b64decode(open(sys.argv[1]).read().split()[0]))
           k.verify(open('ext/index.sig', 'rb').read(), open('ext/index.txt', 'rb').read()); print('the signed list: its signature checks')
           PY
-          mkdir -p tree && python3 -c "d=open('ext/nvidia-driver.rpk','rb').read();open('nv.sfs','wb').write(d[:-72])" && sudo unsquashfs -q -d tree nv.sfs >/dev/null
-          for f in tree/lib/modules/*/extra/nvidia/*.ko; do s=$(modinfo -F signer "$f"); echo "$(basename $f): $(modinfo -F vermagic $f); signer: $s"; [ "$s" = "Throw-away module key (release-ext-check)" ] || { echo "::error::$f is not signed with the module key"; exit 1; }; done
-          echo "::notice title=nvidia-driver::$(sudo du -sm tree | cut -f1) MB of files, $(( $(stat -c %s ext/nvidia-driver.rpk) / 1048576 )) MB to download, for $K (release r$S); $(grep -c '^10de:' tree/usr/share/nvidia/rudolf-gpus.txt) cards offered"
+          for n in $(cd ext && ls *.rpk | sed 's/\.rpk$//'); do
+            rm -rf tree; mkdir -p tree && python3 -c "import sys;d=open(sys.argv[1],'rb').read();open('nv.sfs','wb').write(d[:-72])" ext/$n.rpk && sudo unsquashfs -q -f -d tree nv.sfs >/dev/null
+            for f in tree/lib/modules/*/extra/nvidia/*.ko; do s=$(modinfo -F signer "$f"); echo "$n $(basename $f): $(modinfo -F vermagic $f); signer: $s"; [ "$s" = "Throw-away module key (release-ext-check)" ] || { echo "::error::$f is not signed with the module key"; exit 1; }; done
+            G=$(ls tree/usr/share/nvidia/rudolf-gpus*.txt | head -1); mkdir -p lists && cp "$G" lists/
+            echo "::notice title=$n::$(sudo du -sm tree | cut -f1) MB of files, $(( $(stat -c %s ext/$n.rpk) / 1048576 )) MB to download, for $K (release r$S); $(grep -c '^10de:' "$G") cards offered"
+          done
           cat ext/extensions.txt ext/index.txt
       - name: Forget the throw-away keys
         if: always()
         run: rm -rf "$RUNNER_TEMP/k"
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: release-ext, retention-days: 7, path: "ext/extensions.txt\next/index.txt\nbuild.log"}
+        with: {name: release-ext, retention-days: 7, path: "ext/extensions.txt\next/index.txt\nbuild.log\nlists"}
