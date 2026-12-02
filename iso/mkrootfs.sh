@@ -117,6 +117,9 @@ for b in /usr/sbin/nft /usr/sbin/tune2fs /usr/sbin/resize2fs /usr/sbin/iw /usr/s
 for x in $(for p in bluez bluez-alsa-utils libasound2-plugin-bluez; do dpkg -L $p; done 2>/dev/null | grep -E '/(bluetoothd|bluetoothctl|bluealsa|bluealsad)$|alsa-lib/libasound_module_(pcm|ctl)_bluealsa\.so$|alsa/alsa\.conf\.d/[^/]*bluealsa[^/]*\.conf$'); do
 	[ -f "$x" ] || continue; mkdir -p ".$(dirname "$x")"; cp -L "$x" ".$x"; case "$x" in *.conf) ;; *) copy_deps "$x";; esac; done
 cp -a /etc/mke2fs.conf etc/ 2>/dev/null || true
+# 1.6.3 (docs/plan-1.6.3.md Part 16, Format a USB stick; format.sh): sfdisk, wipefs, partx, mkfs.fat, mkfs.exfat, mkntfs (as
+# systools/ci_release.sh adds them; apt-get install fdisk dosfstools exfatprogs ntfs-3g on the build machine)
+for b in sfdisk wipefs partx mkfs.fat mkfs.exfat mkntfs; do x=$(command -v $b || ls /usr/sbin/$b 2>/dev/null); [ -n "$x" ] && cp -L "$x" usr/sbin/ && copy_deps "$x" || echo "mkrootfs: $b is missing: Format a USB stick will lack it"; done
 
 # ---------- Rudolf OS system programs and scripts
 gcc -O2 $HARD -o usr/bin/rudolf-display "$SYS/rudolf-display.c" -lX11 /usr/lib/$MA/libXtst.so.6 /usr/lib/$MA/libXfixes.so.3 /usr/lib/$MA/libXrandr.so.2 -lm

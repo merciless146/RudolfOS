@@ -3193,6 +3193,28 @@ Rufus or an older Rudolf OS left in odd shapes (an ISO area, several partitions,
   menus on both editions may go to Freebuff, with Claude reviewing.
 - **For the owner (hardware), on the Dell:** a stick made by Rufus (or an old Rudolf OS stick) formatted as FAT32, then read on
   another computer or a phone; one formatted as exFAT with a file over 4 GB copied on; the internal Kingston drive not offered.
+- **Status (2026-12-02, Claude's share, branch `p16-format-drives`): the request and the drives helper are built; the dialogs and
+  menus (item 1, 2, 6) are Freebuff's next.**
+  - rudolfd (`rudolfd-format.inc`; docs/api.md "Format a USB stick"): `GET drives/format-info?dev=` and `POST drives/format?dev=&fs=&label=
+    &mode=quick|zero[&confirm=rescue]` as items 4 and 5 say: any signed-in account, no password; Guest refused (403: the page's
+    GUEST_SESSION or Native's session as guest); a job running refused (409, which); a Rudolf OS stick 409 `"need":"rescue"` until
+    `confirm=rescue`. With no account recorded as signed in (a stick before its setup, an older account whose files are not on the
+    disk) only Guest is refused, as for the desktop's other requests.
+  - The rule (`rudolf-fmtcheck.h`, one copy for rudolfd and the helper): a removable whole drive; never the drive Rudolf OS runs
+    from, the one holding RUDOLFDATA, nor one with a partition the system uses (mounted outside /media, swap, held). The helper adds
+    the EFI system partition this computer started from (BootCurrent's entry: start, size and GUID read from the drive), a drive
+    being written, Guest.
+  - The helper's `format`/`format-info` and `format.sh`: devplug release first (a file open refuses it), zeros with PROGRESS lines,
+    wipefs, MBR (FAT32/exFAT up to 2 TiB) or GPT, one partition from 1 MiB, `mkfs.fat -F 32` / `mkfs.exfat` / `mkntfs -Q` / `mke2fs -t
+    ext4 -m 0 -E root_owner=1000:1000`, read back with blkid (kind and name), mounted again by devplug.
+  - The tools (item 5): sfdisk, wipefs, partx, mkfs.fat, mkfs.exfat and mkntfs added to the base layer (`ci_release.sh`, budget 3 MB,
+    its size printed by the release build; `mkrootfs.sh`): about 0.35 MB of programs, plus libfdisk, libsmartcols and libntfs-3g
+    where the base lacks them (about 0.8 MB more at most).
+  - Tests: `iso/qt/host/formathelper163_t.sh` 24/24 (loop devices: each kind made and read back, MBR/GPT, mode=zero, every refusal
+    leaving the stick as it was), `iso/qt/host/formatapi163_t.sh` 16/16 (rudolfd through the real helper: a standard account with no
+    password, Guest, a job running, the rescue question, the ESP).
+  - Left: the page and Native (items 1, 2, 3's "opened in File Explorer", 6) and its page test (item 7); `winapi.py --update` once the
+    page asks for the requests (until then the confinement lists no window that does); the QEMU check with a USB stick device.
 
 ### Part 17. The Dell's start that hung: a drive always gets the start-up of the system it runs (the owner, 2026-11-30 evening; both editions)
 "Take all of the information from tonight's diagnostic and fix procedures and implement the proper measures to prevent such a

@@ -5021,6 +5021,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-bring.inc"     /* 1.6.2: Bring your files, the installer's step (plan-1.6.2 Part 27) */
 #include "rudolfd-shares.inc"    /* 1.6.2: network shares in File Explorer (plan-1.6.2 Part 35) */
 #include "rudolfd-wineold.inc"   /* 1.6.2: the Windows programs from before 1.5.9, brought into the account (plan-1.6.2 Part 40) */
+#include "rudolfd-format.inc"    /* 1.6.3: Format a USB stick (plan-1.6.3 Part 16) */
 /* 1.5.6: the downloads store at RUN/dl at start, then the account's binds again if rudolfd restarted during a session */
 static void dl_home_boot(void)
 {
@@ -5350,6 +5351,7 @@ static void api(struct req *r)
 		reply_ok(r->fd, "ok"); return;
 	}
 	if (!strcmp(p, "disks")) { api_disks(r); return; }
+	if (!strcmp(p, "drives/format") || !strcmp(p, "drives/format-info")) { api_format(r, p, post); return; }   /* (1.6.3 Part 16) */
 	/* 1.5.8: what a plugged-in Rudolf OS stick holds (mkstick.sh --info): its image, its systems, whether it can start */
 	if (!strcmp(p, "stick/info")) {
 		char *d = qparam(r->query, "disk");
@@ -5812,7 +5814,8 @@ static void api(struct req *r)
 		if (!(fo && !strcmp(fo, "1")) && job_running()) {
 			static const char *risky[][2] = {{"mkstick", "making a Rudolf OS USB stick"}, {"install", "installing Rudolf OS on a drive"},
 				{"bootfiles", "writing new boot files"}, {"keepfiles", "setting up a drive to keep your files"},
-				{"system-update", "updating the system"}, {"vault", "encrypting or decrypting your files"}};
+				{"system-update", "updating the system"}, {"vault", "encrypting or decrypting your files"},
+				{"format", "formatting a drive"}};   /* (1.6.3 Part 16) */
 			char *jn = slurp(RUN "/job.name", NULL); if (jn) jn[strcspn(jn, "\n")] = 0;
 			for (size_t i = 0; jn && i < sizeof risky / sizeof risky[0]; i++) if (!strcmp(jn, risky[i][0])) {
 				char m[200]; snprintf(m, sizeof m, "busy: Rudolf OS is still %s. Wait until it says it is finished: stopping it now would leave it half done.", risky[i][1]);

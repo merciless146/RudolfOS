@@ -48,6 +48,13 @@
  *   drives share-umount UID ID | share-umount-all UID   one share, or every one of UID's, closed
  *   drives grow-plan                  1.6.4 (docs/plan-1.6.4.md Part 9, item 1; grow.sh): Rudolf OS's own partition (RUDOLFDATA,
  *                                     beside another system) and the free space right after it: what can be done
+ *   drives format-info DISK           1.6.3 (docs/plan-1.6.3.md Part 16, Format a USB stick; format.sh --info): what DISK holds
+ *                                     (its size, partitions, whether it is a Rudolf OS stick) and whether it may be formatted
+ *                                     and why not (rudolf-fmtcheck.h, fmt_esp), one line of JSON
+ *   drives format DISK fat32|exfat|ntfs|ext4 quick|zero LABEL [rescue]   format.sh: DISK erased and made one empty drive
+ *                                     (one partition, the file system named LABEL); only a removable drive, never the one
+ *                                     Rudolf OS runs from or holding this computer's RUDOLFDATA or the EFI system partition it
+ *                                     started from, never in the Guest session; a Rudolf OS stick only with rescue
  *   drives grow-apply GB|max          RUDOLFDATA grown by GB, or into all the free space right after it, while it runs (the
  *                                     table's entry by its recorded GUID, the kernel told, the file system online)
  * (the home-* actions: ACCT is checked here, then rudolfd's own functions do the work, built as drives-home:
@@ -72,6 +79,7 @@
 #include <grp.h>
 #include <dirent.h>
 #include <arpa/inet.h>
+#include <stdint.h>
 
 #define SYSFS  rr_env("RR_TEST_SYS", "/sys")
 #define LIB    rr_env("RR_TEST_LIB", "/usr/lib/rudolf")
@@ -158,6 +166,106 @@ static int run_script(const char *script, char *const args[], const char *sha)
 #endif
 	char *argv[12]; int a = 0; argv[a++] = path; for (int i = 0; args[i] && a < 11; i++) argv[a++] = args[i]; argv[a] = NULL;
 	execve(path, argv, env); fprintf(stderr, "%s could not be started: %s\n", script, strerror(errno)); return 127;
+}
+
+/* 1.6.3 (docs/plan-1.6.3.md Part 16, Format a USB stick): rudolf-fmtcheck.h's rule, here with this helper's paths, and the EFI
+   system partition this computer started from (fmt_esp: rudolfd cannot read a drive, this helper can) */
+#include "rudolf-fmtcheck.h"
+#define EFIVARS rr_env("RR_TEST_EFIVARS", "/sys/firmware/efi/efivars")
+#define EFIGUID "8be4df61-93ca-11d0-aa0d-00e098032b8c"
+static struct fmt_where fmt_here(void)
+{
+	struct fmt_where w = { SYSFS, rr_env("RR_TEST_ETC", "/etc/rudolf"), rr_env("RR_TEST_MOUNTS", "/proc/mounts"), rr_env("RR_TEST_SWAPS", "/proc/swaps"), RUNDIR };
+	return w;
+}
+static uint64_t le64(const unsigned char *b) { uint64_t v = 0; for (int i = 7; i >= 0; i--) v = v << 8 | b[i]; return v; }
+static uint32_t le32(const unsigned char *b) { return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24; }
+static ssize_t read_var(const char *name, unsigned char *b, size_t n)
+{
+	char p[PATH_MAX]; snprintf(p, sizeof p, "%s/%s-" EFIGUID, EFIVARS, name);
+	int fd = open(p, O_RDONLY | O_CLOEXEC); if (fd < 0) return -1;
+	ssize_t r = read(fd, b, n); close(fd); return r;
+}
+/* 1 when one of DISK's partitions is the EFI system partition the firmware started this computer from: BootCurrent's Boot####
+   entry names a hard drive's partition (its start, size and signature); a partition of DISK with that start and size, whose
+   GUID (GPT) or whose disk's signature (MBR) is the entry's, is it. A partition that matches but whose drive cannot be read
+   counts as it (refused rather than guessed). No EFI variables (a BIOS start): 0. */
+static int fmt_esp(const char *disk)
+{
+	unsigned char bc[8], bo[4096];
+	if (read_var("BootCurrent", bc, sizeof bc) != 6) return 0;
+	char nm[16]; snprintf(nm, sizeof nm, "Boot%04X", (unsigned)(bc[4] | bc[5] << 8));
+	ssize_t n = read_var(nm, bo, sizeof bo); if (n < 4 + 6 + 2) return 0;
+	unsigned char *o = bo + 4; size_t on = (size_t)n - 4;   /* (the variable's own attributes first) */
+	size_t fpl = o[4] | o[5] << 8, k = 6;
+	while (k + 1 < on && (o[k] || o[k + 1])) k += 2;   /* the description, UTF-16, to its NUL */
+	k += 2; if (k + fpl > on) return 0;
+	uint64_t hs = 0, hz = 0; unsigned char sig[16]; int st = 0;
+	for (size_t q = k; q + 4 <= k + fpl;) {
+		unsigned t = o[q], s = o[q + 1], L = o[q + 2] | o[q + 3] << 8; if (L < 4 || q + L > k + fpl) break;
+		if (t == 4 && s == 1 && L >= 42) { hs = le64(o + q + 8); hz = le64(o + q + 16); memcpy(sig, o + q + 24, 16); st = o[q + 41]; break; }
+		if (t == 0x7f && s == 0xff) break;
+		q += L;
+	}
+	if (!hz) return 0;
+	char p[PATH_MAX], v[64]; snprintf(p, sizeof p, "%s/block/%s/queue/logical_block_size", SYSFS, disk); fmt_line(p, v, sizeof v);
+	unsigned lbs = (unsigned)atoi(v); if (lbs < 512 || lbs > 65536 || lbs & (lbs - 1)) lbs = 512;
+	snprintf(p, sizeof p, "%s/block/%s", SYSFS, disk);
+	DIR *d = opendir(p); struct dirent *de; int hit = 0;
+	while (d && !hit && (de = readdir(d))) {
+		if (strncmp(de->d_name, disk, strlen(disk))) continue;
+		char s1[64], s2[64]; snprintf(p, sizeof p, "%s/block/%s/%s/start", SYSFS, disk, de->d_name); fmt_line(p, s1, sizeof s1);
+		snprintf(p, sizeof p, "%s/block/%s/%s/size", SYSFS, disk, de->d_name); fmt_line(p, s2, sizeof s2);
+		if (!*s1 || !*s2) continue;
+		if (strtoull(s1, NULL, 10) * 512 / lbs == hs && strtoull(s2, NULL, 10) * 512 / lbs == hz) hit = 1;
+	}
+	if (d) closedir(d);
+	if (!hit) return 0;
+	/* the signature, from the drive itself */
+	char dv[64]; snprintf(dv, sizeof dv, "/dev/%s", disk);
+	int fd = open(dv, O_RDONLY | O_CLOEXEC); if (fd < 0) return 1;
+	unsigned char b[512]; int same = 1;
+	if (st == 1) same = pread(fd, b, 512, 0) == 512 && le32(b + 440) == le32(sig);
+	else if (st == 2) {
+		unsigned char h[512]; same = 0;
+		if (pread(fd, h, 512, lbs) == 512 && !memcmp(h, "EFI PART", 8)) {
+			uint64_t el = le64(h + 72); uint32_t en = le32(h + 80), es = le32(h + 84);
+			for (uint32_t i = 0; i < en && i < 256 && es >= 128 && es <= 512 && !same; i++)
+				if (pread(fd, b, 128, (off_t)(el * lbs + (uint64_t)i * es)) == 128 && le64(b + 32) == hs && !memcmp(b + 16, sig, 16)) same = 1;
+		} else same = 1;   /* (not readable as GPT: the safe side) */
+	}
+	close(fd); return same;
+}
+/* the Guest session (rudolfd's marker, rudolfd-dlzip.inc's GUEST_SESSION, while no account's session is there) */
+static int fmt_guest(void)
+{
+	char p[PATH_MAX], v[80]; snprintf(p, sizeof p, "%s/home-session", RUNDIR); fmt_line(p, v, sizeof v);
+	if (*v) return !strcmp(v, "guest");
+	snprintf(p, sizeof p, "%s/guest-session", RUNDIR); return !access(p, F_OK);
+}
+/* 0 with DISK allowed; else 1 and why: the shared rule, the ESP, a write already going on, the Guest session */
+static int fmt_why(const char *disk, char *why, size_t wn)
+{
+	struct fmt_where w = fmt_here();
+	if (fmt_guest()) { snprintf(why, wn, "the Guest session cannot format drives: sign in with an account"); return 1; }
+	if (fmt_refused(&w, disk, why, wn)) return 1;
+	if (fmt_esp(disk)) { snprintf(why, wn, "%s holds the EFI system partition this computer started from", disk); return 1; }
+	char p[PATH_MAX]; snprintf(p, sizeof p, "%s/busy/%s", RUNDIR, disk);
+	if (!access(p, F_OK)) { snprintf(why, wn, "%s is being written already (a stick being made, an install or a format)", disk); return 1; }
+	return 0;
+}
+static int fmt_run(char *const args[])
+{
+	char path[PATH_MAX]; snprintf(path, sizeof path, "%s/format.sh", LIB);
+	char *env[6] = { RR_PATH, NULL, NULL, NULL, NULL, NULL };
+#ifdef RR_TEST
+	static char e1[PATH_MAX], e2[PATH_MAX], e3[PATH_MAX]; int k = 1;
+	if (getenv("RR_TEST_LIB") || *rr_env("RR_TEST_LIB", "")) { snprintf(e1, sizeof e1, "RUDOLF_LIB=%s", LIB); env[k++] = e1; }
+	if (*rr_env("RR_TEST_RUN", "")) { snprintf(e2, sizeof e2, "RUDOLF_RUN=%s", RUNDIR); env[k++] = e2; }
+	if (*rr_env("RR_TEST_ETC", "")) { snprintf(e3, sizeof e3, "RUDOLF_ETC=%s", rr_env("RR_TEST_ETC", "")); env[k++] = e3; }
+#endif
+	char *argv[10]; int a = 0; argv[a++] = path; for (int i = 0; args[i] && a < 9; i++) argv[a++] = args[i]; argv[a] = NULL;
+	execve(path, argv, env); fprintf(stderr, "format.sh could not be started: %s\n", strerror(errno)); return 127;
 }
 
 /* 1.6.2 (docs/plan-1.6.2.md Part 27, Bring your files): bringfiles.sh's actions, the arguments checked here again */
@@ -359,7 +467,7 @@ static int share_action(const char *op, char **a, int n)
 
 int main(int argc, char **argv)
 {
-	if (argc < 2) { fprintf(stderr, "usage: drives mount|umount|eject|info|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|web-mount|bring-* ...\n"); return 2; }
+	if (argc < 2) { fprintf(stderr, "usage: drives mount|umount|eject|info|format-info|format|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|web-mount|bring-* ...\n"); return 2; }
 	const char *op = argv[1];
 	/* --sha=HEX, wherever it is; the other arguments in order */
 	const char *sha = NULL; char *a[9]; int n = 0;
@@ -419,6 +527,24 @@ int main(int argc, char **argv)
 	if (!strncmp(op, "bring-", 6)) { if (sha) return refuse("a checksum for Bring your files", op); return bring_action(op, a, n); }
 	if (!strncmp(op, "share-", 6)) { if (sha) return refuse("a checksum for a share", op); if (strcmp(op, "share-mount") && strcmp(op, "share-umount") && strcmp(op, "share-umount-all")) return refuse("an unknown action", op); return share_action(op, a, n); }
 	if (!strcmp(op, "vault-move")) { if (n || sha) return refuse("arguments for vault-move", op); char *s[] = { NULL }; return run_script("vault-move", s, NULL); }
+	/* 1.6.3 (docs/plan-1.6.3.md Part 16): format-info DISK (what it is, and whether it may be formatted: never refused, the
+	   answer says why not) and format DISK fat32|exfat|ntfs|ext4 quick|zero LABEL [rescue] (format.sh), every check again */
+	if (!strcmp(op, "format-info") || !strcmp(op, "format")) {
+		int info = !strcmp(op, "format-info");
+		if (sha) return refuse("a checksum for a format", op);
+		if (n < 1 || !rr_dev_ok(a[0], 16)) return refuse("a disk name that is not one", n ? a[0] : "");
+		if (info ? n != 1 : n < 4 || n > 5) return refuse("arguments for a format", op);
+		char why[300] = "", d[64]; snprintf(d, sizeof d, "/dev/%s", a[0]);
+		if (info) { if (!is_disk(a[0]) && !is_block(a[0])) return gone("a disk the kernel does not have"); fmt_why(a[0], why, sizeof why); char *s[] = { "--info", d, why, NULL }; return fmt_run(s); }
+		if (!fmt_fs_ok(a[1])) return refuse("a kind of file system Format does not make", a[1]);
+		if (strcmp(a[2], "quick") && strcmp(a[2], "zero")) return refuse("a way of formatting that is not quick or zero", a[2]);
+		if (n == 5 && strcmp(a[4], "rescue")) return refuse("a confirmation that is not rescue", a[4]);
+		char lb[40]; if (!fmt_label(a[1], a[3], lb, sizeof lb, why, sizeof why)) return refuse("a name the file system does not allow", a[3]);
+		if (!is_disk(a[0])) return is_block(a[0]) ? refuse("a partition (Format takes a whole drive)", a[0]) : gone("a disk the kernel does not have");
+		if (fmt_why(a[0], why, sizeof why)) { char m[400]; snprintf(m, sizeof m, "a drive that may not be formatted: %s", why); return refuse(m, a[0]); }
+		rr_health("disk", "Format: %s is being erased (%s, %s, named \"%s\")%s", d, a[1], !strcmp(a[2], "zero") ? "every byte" : "quick", lb, n == 5 ? ", a Rudolf OS stick" : "");
+		char *s[] = { d, a[1], a[2], lb, n == 5 ? "rescue" : NULL, NULL }; return fmt_run(s);
+	}
 	if (!strcmp(op, "info")) {
 		if (n != 1 || !rr_dev_ok(a[0], 16)) return refuse("a disk name that is not one", n ? a[0] : "");
 		if (!is_disk(a[0])) return gone("a disk the kernel does not have");
