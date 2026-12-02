@@ -75,7 +75,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Packages (as webkit-check.yml)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xdotool x11-utils libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav glib-networking xvfb imagemagick nodejs >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xdotool x11-utils libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav glib-networking xvfb imagemagick nodejs python3-numpy >/dev/null
       - name: Build rudolf-webkit and rudolf-native, and the page
         run: |
           gcc -O2 -Wall -Wno-deprecated-declarations -o rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
@@ -83,7 +83,7 @@ jobs:
           cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
       - name: The WebKit page tests with the strict policy reported
         run: |
-          mkdir -p out; node iso/qt/csp/cspcollect.js out/reports.jsonl 8699 & sleep 1
+          mkdir -p out; : > out/reports.jsonl; node iso/qt/csp/cspcollect.js out/reports.jsonl 8699 & sleep 1
           Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 & sleep 1
           sudo mkdir -p /run/rudolf/dl/.incoming /home/rudolf/Documents && sudo chmod -R 777 /run/rudolf /home/rudolf
           export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 PYTHONPATH=$PWD/iso/qt/csp/py
