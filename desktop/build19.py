@@ -69,6 +69,7 @@ mods.append('gamemode63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 14): game mode f
 mods.append('blzbox61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 27): Blitzen's code runs, links and actions sandboxed (after blitzen26.js, blitzknow60.js, blzdev60.js)
 mods.append('dev63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 15): Settings › Developer: its order, the administrator's rule, the trusted package keys, the pointers from the old places (after every module that adds to devPanel, secPanelS, usrPanelS, appsPanel, aboutPanel)
 mods.append('beside63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): Install beside… and Remove Rudolf OS from this drive, in Update and recovery (after settings25.js and oneapp59.js)
+mods.append('grow64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 9, item 1): Rudolf OS's partition and Make Rudolf OS larger…, in Storage and backup (after storage56.js and oneapp59.js)
 changes=open(os.path.join(here,'../CHANGELOG.md')).read()   # "What's new" and the notice after an update
 # 1.5.9: Search in Settings: the pages' sections and settings (made by iso/qt/shell2/setsearch59_t.js --write)
 _six=os.path.join(here,'settings-index.json');setidx=open(_six).read() if os.path.exists(_six) else '{}'

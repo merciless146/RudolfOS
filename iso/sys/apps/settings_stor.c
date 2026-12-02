@@ -1,7 +1,8 @@
 /*
  * rudolf-settings: Storage and backup (settings25.js storPanel, with dl27.js's Downloads kept on the disk, storage56.js's On this
- * computer's disk and The Trash, rename56.js's Find duplicates…, stick30.js's Back up to a USB stick and Make a Rudolf OS USB stick,
- * keep29.js's Keep files on this drive). 1.6.3, docs/plan-1.6.3.md Part 3 (PR 7b).
+ * computer's disk and The Trash, grow64.js's Rudolf OS's partition and Make Rudolf OS larger…, rename56.js's Find duplicates…,
+ * stick30.js's Back up to a USB stick and Make a Rudolf OS USB stick, keep29.js's Keep files on this drive). 1.6.3,
+ * docs/plan-1.6.3.md Part 3 (PR 7b); grow64.js, 1.6.4's Part 9, item 1.
  * What the page itself knows (the browser storage's estimate, the account's files in C:, the Trash, the Downloads kept on the disk) is
  * worked out by the native desktop's hidden page (storage56.js storSnap, asked through the shell: "stor OP") and kept in the page's
  * storage, bd95stor:ACCT, which this page reads; what needs the page (Empty the Trash, a download's Delete, the old items' rule) is done
@@ -262,6 +263,36 @@ static void trash_sec(void)
 	p_custom(trad_lay, r, 0, 0); p_custom_find("Delete items in the Trash for good once they are older than", 0);
 }
 
+/* ================================================================== Rudolf OS's own partition (1.6.4, docs/plan-1.6.4.md Part 9, item 1;
+   grow64.js): its size from grow.sh's plan (install/grow-plan: "part N FIRST LAST MIB"), and Make Rudolf OS larger…, which is
+   allowed only where the plan can be done and opens the page's own window in a page of one action ("storgo grow"), so it looks
+   and works exactly as in Chromium. No drive is named: only the RUDOLFDATA Rudolf OS runs from can be grown. */
+static RuiJ *GROW;
+static int grow_mib(double *mib)
+{
+	char **ls = g_strsplit(set_jstr(GROW, "plan", ""), "\n", -1); *mib = -1; int has = 0;
+	for (int i = 0; ls[i] && !has; i++) { long long a, b, m; if (!strncmp(ls[i], "part ", 5) && sscanf(ls[i], "part %*d %lld %lld %lld", &a, &b, &m) == 3) { *mib = (double)m; has = 1; } }
+	g_strfreev(ls); return has;
+}
+static char *grow_gb(double mib) { double v = mib / 1024; return v >= 10 ? g_strdup_printf("%.0f GB", v) : g_strdup_printf("%.1f GB", v); }
+static char *grow_words(const char *t, int why)   /* (the plan without the lines meant for the page; why: not the size's line again) */
+{
+	GString *o = g_string_new(NULL); char **ls = g_strsplit(t ? t : "", "\n", -1); int n = 0;
+	for (int i = 0; ls[i]; i++) { char *l = g_strstrip(ls[i]); if (!*l || g_regex_match_simple("^(part|after|other|table) ", l, 0, 0)) continue; if (why && !n++) continue; if (o->len) g_string_append_c(o, '\n'); g_string_append(o, l); }
+	g_strfreev(ls); char *r = g_strdup(o->str); g_string_free(o, TRUE); return r;
+}
+static void grow_elev(int ok, void *d) { (void)d; if (ok != 1) return; rui_shell(SW, "storgo grow"); set_note("storgo grow"); }
+static void on_grow(GtkButton *b, gpointer d) { (void)b; (void)d; rui_elevate(SW, "Make Rudolf OS larger", grow_elev, NULL); }
+static void grow_sec(void)
+{
+	if (!GROW) return; const char *plan = set_jstr(GROW, "plan", ""); double mib = 0;
+	if (!grow_mib(&mib)) { if (*plan) p_label_named("grow", p_msg_m(plan, 0, 10, 13)); return; }
+	char *g = grow_gb(mib), *t = g_strdup_printf("Rudolf OS's partition: %s", g); g_free(g);
+	Acr *a = acr(); GtkWidget *b = acr_row(a, t, "Make Rudolf OS larger…", G_CALLBACK(on_grow), NULL, "grow"); p_custom(acr_lay, a, 0, 0); g_free(t);
+	if (b) gtk_widget_set_sensitive(b, jb(GROW, "can"));
+	if (!jb(GROW, "can") && *plan) { char *w = grow_words(plan, 1); p_msg_m(w, 0, 10, 13); g_free(w); }
+}
+
 /* ================================================================== Backup (storPanel's, with stick30.js's Back up to a USB stick) */
 static RuiJ *INFO, *DISKS, *UST, *IMGS;
 /* the disc images in the signed-in account's Downloads (install/images): Make a stick's choices */
@@ -447,5 +478,6 @@ void page_stor(void)
 	snap_load(); SNAP_T = jnum(SNAP, "t"); if (SNAP_T != SNAP_T) SNAP_T = 0;
 	if (set_now() - ASKED_T > 30) snap_ask("measure", NULL);   /* (the figures worked out again when the page opens) */
 	rui_jfree(INFO); INFO = get("info"); rui_jfree(DISKS); DISKS = get("disks"); rui_jfree(UST); UST = get("sys/status"); rui_jfree(IMGS); IMGS = stk_imgs();
-	p_h3("Storage and backup"); top_sec(); dl_sec(); disk_sec(); trash_sec(); backup_sec(); keep_sec();
+	rui_jfree(GROW); GROW = get("install/grow-plan");
+	p_h3("Storage and backup"); top_sec(); dl_sec(); disk_sec(); trash_sec(); grow_sec(); backup_sec(); keep_sec();
 }
