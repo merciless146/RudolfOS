@@ -490,6 +490,22 @@ desk_exited() {
 desk_cpu() { sed -n 's/^usage_usec //p' /sys/fs/cgroup/desktop/cpu.stat 2>/dev/null || echo 0; }
 desk_faults() { t=0; for p in $(cat /run/rudolf/desktop-renderer 2>/dev/null) $(pgrep -o -f '[-]-rudolf-kiosk'); do
 	f=$(sed 's/.*) //' /proc/$p/stat 2>/dev/null | cut -d' ' -f10); t=$((t + ${f:-0})); done; echo $t; }
+# 1.6.3 (the owner, 2026-12-01, the Dell; "it only ever really occurs with the Chromium desktop", the Vivobook too): the
+# desktop's page crashed behind an app's window (Claude's), Chromium's grey page with its sad face, and nothing brought it
+# back: the watchdog does not judge a desktop that is behind an app or a game (its timers are slowed there, and a restart
+# would close a game in it), so the browser was never restarted. A page whose own process has ended is not slowed, it is
+# gone: its process (rudolfd's memory/iam, /run/rudolf/desktop-renderer, named again each time the page loads) is checked
+# by itself. Crashed: that file was written for this browser (not before BS0, its start), names no running page process
+# (the process gone, or its number now another program's), and no heartbeat came in 20 s (a page that loaded again in a
+# new process is still sending them before it names itself). Then the browser is restarted at once, whatever is in front.
+desk_crashed() {
+	[ "$ENGINE" = chromium ] || return 1
+	_f=/run/rudolf/desktop-renderer; _p=$(cat $_f 2>/dev/null); case "$_p" in ''|*[!0-9]*) return 1;; esac
+	[ "$(stat -c %Y $_f 2>/dev/null || echo 0)" -ge "${BS0:-0}" ] || return 1
+	cat /proc/$_p/cmdline 2>/dev/null | tr '\0' ' ' | grep -q -- '--type=renderer' && return 1
+	[ -e /run/rudolf/heartbeat ] && [ $(( $(date +%s) - $(stat -c %Y /run/rudolf/heartbeat) )) -lt 20 ] && return 1
+	return 0
+}
 # 1.5.7: starts that ended within a minute without the desktop answering, in a row; quick shell restarts
 # 1.6.3 (docs/plan-1.6.3.md Part 13; the owner, 2026-11-29: a Dell whose Chromium desktop, drawing on its Intel card, never
 # came up, and with Recovery mode no way back): no choice may leave a computer without a desktop. Chromium's own GPU
@@ -712,7 +728,7 @@ while :; do
 	# 1.5.6: after sleep the heartbeat is as old as the sleep (on the Vivobook 5722 s), and the browser was restarted
 	# on waking, closing every window: a gap in this loop's own clock means the computer slept, and the desktop gets
 	# 90 s to send its heartbeat again
-	LASTW=$(date +%s); GRACE=0; MF0=0; BUSY_T=0; FRONT_T=0; WM0=desktop; DC0=$(desk_cpu); DBUSY=0
+	LASTW=$(date +%s); GRACE=0; MF0=0; BUSY_T=0; FRONT_T=0; WM0=desktop; DC0=$(desk_cpu); DBUSY=0; BS0=$LASTW
 	while kill -0 $B 2>/dev/null; do
 		for i in 1 2 3 4 5; do sleep 2; [ -e /run/rudolf/screen-restart ] || [ -e /run/rudolf/shell-switch ] && break; done
 		W=$(date +%s); if [ $((W - LASTW)) -gt 40 ]; then echo "$(date) woke after $((W - LASTW)) s - the desktop has 90 s to answer"; GRACE=$((W + 90)); fi; LASTW=$W
@@ -732,6 +748,10 @@ while :; do
 		# 1.5.6: the moment the desktop came back in front (an app or a game closed or put aside): see FRONT_T below
 		WMN=$(cut -d' ' -f1 /run/rudolf/wm 2>/dev/null); [ "$WMN" = desktop ] && [ "$WM0" != desktop ] && FRONT_T=$W; WM0=${WMN:-desktop}
 		[ "$(sed -n 's/^full avg10=\([0-9]*\).*/\1/p' /proc/pressure/memory 2>/dev/null)" -ge 10 ] 2>/dev/null && BUSY_T=$W
+		# 1.6.3: the desktop's page crashed (its own process ended): restarted at once, whatever is in front (desk_crashed)
+		if desk_crashed; then echo "$(date) the desktop's page crashed (its page process $(cat /run/rudolf/desktop-renderer 2>/dev/null) ended) - restarting browser"
+			rudolfd --health browser "the desktop's page crashed (its page process ended), so the browser was restarted" >/dev/null 2>&1
+			pkill -f '[-]-rudolf-kiosk'; sleep 3; pkill -9 -f '[-]-rudolf-kiosk'; break; fi
 		# 1.5.7: the WebKit desktop did not come up (no heartbeat in 90 s): Chromium from now on (until restart)
 		if [ $ENGINE = webkit ] && [ $((NOW - START_T)) -gt 90 ] && [ ! -e /run/rudolf/heartbeat ] && { [ $DBUSY = 0 ] || [ $((NOW - START_T)) -gt 300 ]; }; then
 			webkit_give_up "no answer from it in $([ $DBUSY = 1 ] && echo '300 s, still busy starting' || echo '90 s')"

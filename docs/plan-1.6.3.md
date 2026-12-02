@@ -2737,6 +2737,19 @@ among the best supported chips there are), so no choice may be one a computer ca
      an update's restart shows "putting in the start-up file", restarts once, and reaches sign-in; System health › Last
      starts shows "start-up file of a put in" and then slot a started in its own kernel. A second restart starts directly.
 
+#### Status (2026-12-01, session): a crashed desktop page behind an app is restarted at once
+The owner, 21:54 CST, the Dell (photos): "The desktop has crashed behind Claude Code's session ... This does happen sometimes on
+the Vivobook as well, and it only ever really occurs with the Chromium desktop." Behind the app was Chromium's grey page with its
+sad face: the desktop's page process (renderer) had ended, the browser itself still running, so the session's loop never saw the
+browser exit, and its watchdog does not judge a desktop that is behind an app or a game (`case "$WMN" in win|game|web) AGE=0`,
+1.5.6: a hidden page's timers are slowed, and a restart would close a game in it). **Fixed in the session (`desk_crashed`):** the
+page's own process, which rudolfd's memory/iam names each time the page loads (`/run/rudolf/desktop-renderer`), is checked each
+round; gone (or its number now another program's), the file written for this browser, and no heartbeat in 20 s: the browser is
+restarted at once, whatever is in front, and System health says "the desktop's page crashed". Tests: watchlim_t.sh 25/25
+(seven new cases). **Not yet known: why the page crashed.** The start's logs on the disk (`/persist/var/log/starts/0`:
+session.log, page.log, kernel.log, refreshed every 10 minutes) will say whether it was memory (the kernel's OOM killer or
+rudolf-memguard), Chromium's renderer itself, or its GPU process; the owner's Dell logs are the next step.
+
 ### Part 14. Game mode frees the computer for the game (the owner, 2026-11-30 15:34 and 17:27 CST; Chromium and Lite)
 The owner's notes, with the changes Claude suggested and the owner took ("Write it into the 1.6.3 plan with your suggestions
 included", 15:36 CST), then made part of game mode alone ("Let's make that idea I mentioned earlier part of Game Mode. That
