@@ -3161,6 +3161,12 @@ files, **205 MB to download**; nothing in the images.
   Library's `%k` list first, the release's second, the base's hand-built third. rpk: a Library package may never hold a
   kernel module (`.ko`, compressed or not); a Library-signed list offers no extension and a Library-signed extension is
   refused (as before). Tested by `qt/host/extrel163_t.sh` 7 to 9. **Waiting on the owner:** the token.
+- **Status (2026-12-02), item 3, the requests** (branch `p19-3-drivers`): rudolfd's `gpu/driver` (GET: also `offer`, `offerOnce`,
+  `removing`, `removed`), `POST gpu/driver/install` (a job, `job.name` nvidia-driver, its steps in `GET job`), `POST
+  gpu/driver/use-open`, `POST gpu/driver/offered`; install and use-open only for an administrator whose password rudolfd
+  checks; `gpudriver install|use-open|offered`, `good` removing the extension after a start on the open driver; `rpk
+  sysext-offer`. Tested by `qt/host/gpudrv163_t.sh`. **The page** (Chromium, then Native the same) is Freebuff's, from the PR's
+  description of the requests and states.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,

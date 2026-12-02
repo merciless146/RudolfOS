@@ -15,6 +15,10 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   merged with what is stored, under a lock for each, so each window's new file is kept (and a folder made in one window with a
   file added in another), a window's own change still waiting for its save is no longer wiped by another window's news, and a
   window closed with its home folder's change still waiting hands it to the windows still open, which save it.
+- **Settings › Display › Drivers** (Part 19, item 3; was Graphics driver): one place to get NVIDIA's driver. The system
+  asks for an administrator, then downloads, installs and chooses it as one task with its progress; **Use the open driver
+  again** removes it once a start without it has worked, and says how much space that freed. Offline, the open driver
+  stays and it says so. A computer whose first start finds an eligible NVIDIA card is offered it once.
 - NVIDIA's driver is **built with every release** (Part 19, item 1): the release that is made builds the system extension
   `nvidia-driver` for its own base and kernel in the same run, its kernel modules signed with the Secure Boot key and the
   package with the release key, and publishes it before the release reaches anyone (`ext-ABI16-KVER`). A release whose

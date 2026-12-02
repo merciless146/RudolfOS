@@ -441,7 +441,8 @@ webkit_trial_mark() { [ $ENGINE = webkit ] && [ -e /run/rudolf/persistent ] && [
 # start's logs (rudolf-init: var/log/starts/0), for System health's "Last starts"
 # 1.6.0 (plan Part 13): the desktop answered: this start's system extensions are good (those on trial are kept)
 # 1.6.1 (plan Part 19): the desktop answered: NVIDIA's driver, when in use, worked (its trial is over)
-gpu_ok() { [ -e /run/rudolf/heartbeat ] && [ -e /run/rudolf/gpu-driver ] && [ ! -e /run/rudolf/gpu-driver.good ] && { /usr/lib/rudolf/gpudriver good; : > /run/rudolf/gpu-driver.good; }; return 0; }
+# (1.6.3 Part 19: on the open driver too, so that "Use the open driver again" removes the extension after a start without it)
+gpu_ok() { [ -e /run/rudolf/heartbeat ] && [ -x /usr/lib/rudolf/gpudriver ] && [ ! -e /run/rudolf/gpu-driver.good ] && { /usr/lib/rudolf/gpudriver good; : > /run/rudolf/gpu-driver.good; }; return 0; }
 sysext_ok() { [ -e /run/rudolf/heartbeat ] && [ -e /run/rudolf/ext/state ] && [ ! -e /run/rudolf/ext/.good ] && { /usr/lib/rudolf/sysext good >>/run/rudolf/sysext.log 2>&1; : > /run/rudolf/ext/.good; }; return 0; }
 # (1.6.1: the uptime of the desktop's first heartbeat, which rudolfd writes into /run/rudolf/bootok, rather than this loop's
 #  time, up to 10 s later; and the start-up's steps kept with the start's logs: plan-1.6.1.md Part 12)
