@@ -33,6 +33,9 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   (Settings and a notification), and never starts without the driver chosen, unless you choose **Update anyway, using
   the open driver until it is ready** (the build is fetched once it is published). A roll-back keeps the builds that fit
   the system it goes back to.
+- The system extensions are **hosted by the Rudolf OS Library** too (Part 19, item 4), which computers look in first. Hosting
+  only: the files stay signed by the release key (and the driver's modules by the Secure Boot key), and the Library's key is
+  never trusted for them; a Library package can now never hold kernel modules either.
 - Fixed: **a minimized Terminal showed nothing while a Linux command ran** (npm installing, on the Dell). Its taskbar button
   now shows the loading fill while a command runs in any of its Linux tabs, and stops when the shell is back at its prompt.
   A command sent to the background (&) does not count.

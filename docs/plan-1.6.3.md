@@ -3162,6 +3162,13 @@ files, **205 MB to download**; nothing in the images.
   (rudolfd `POST sys/anyway`, the updates helper) downloads it without, for that serial, and `ext-catchup` (after each
   check) fetches the build once published. Tested on stand-in slots: `qt/host/extupdate163_t.sh`. The page's "held" box
   and the notification read `sys/status`'s `held` (item 3's page work, Freebuff's).
+- **Status (2026-12-02), item 4** (branch `p19-4-library`, built on item 1's): `iso/systools/libhost.sh` puts the signed
+  packages and then their signed list in `rudolfos-library`'s release `ext-ABI16-KVER` (from `rudolf-release.yml` and
+  `extensions.yml`), with the "release" environment's secret `LIBRARY_RELEASE_TOKEN` (the owner's: a fine-grained token,
+  rudolfos-library only, Contents read and write); without it the upload is skipped with a notice. `sysext-source` names the
+  Library's `%k` list first, the release's second, the base's hand-built third. rpk: a Library package may never hold a
+  kernel module (`.ko`, compressed or not); a Library-signed list offers no extension and a Library-signed extension is
+  refused (as before). Tested by `qt/host/extrel163_t.sh` 7 to 9. **Waiting on the owner:** the token.
 - **Status (2026-12-02), item 3, the requests** (branch `p19-3-drivers`): rudolfd's `gpu/driver` (GET: also `offer`, `offerOnce`,
   `removing`, `removed`), `POST gpu/driver/install` (a job, `job.name` nvidia-driver, its steps in `GET job`), `POST
   gpu/driver/use-open`, `POST gpu/driver/offered`; install and use-open only for an administrator whose password rudolfd
