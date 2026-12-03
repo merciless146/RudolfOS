@@ -15,6 +15,10 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   unchanged). And since such a page's own scripts run, what it posts to the desktop is now refused before any of the desktop's
   listeners, except those two scripts' messages: before, a saved page's script could make Oracle go to an address or open an app
   (`orasaved163_t.js`, 3/8 before, 8/8 after).
+- Fixed: **the Drive copy check's red runs** (`drivecopy60_t.sh`, cases 1 and 4): the copy goes in the source folder's own
+  order (on ext4 a hash order seeded per filesystem), and the test's 3 MB first stick fills up by design, so whether the
+  Documents folder landed on the first stick or the second depended on the runner's disk. The test now looks for each file
+  on whichever stick took it; drivecopy.sh is unchanged.
 - New: **File Explorer is the one file chooser** (docs/plan-1.6.3.md Part 22, items 1 and 2): the desktop's apps, Linux apps,
   websites in Oracle and Lite's pages ask `explorerPick`, which opens File Explorer itself — its sidebar, folders, views, search
   and preview — in a window above the asker and answers the chosen files; nothing in it renames, deletes, moves or creates a file
