@@ -110,8 +110,10 @@ const GAMES = "{dev:'games',root:'/home/rudolf/Games',path:'/home/rudolf/Games/D
   const c2 = await icon('PIC-2.TXT'), c3 = await icon('PIC-3.TXT'), c4 = await icon('PIC-4.TXT'); want = await cellAt(pt.x, pt.y);
   ok('1.3 three chosen with Ctrl+click and dragged: all three on the desktop, gone from Downloads', ['PIC-2.TXT', 'PIC-3.TXT', 'PIC-4.TXT'].every(async n => true) && c2 && c3 && c4 && !['PIC-2.TXT', 'PIC-3.TXT', 'PIC-4.TXT'].some(n => n in {}) && !Object.keys(await DLd()).some(n => /^PIC-[234]/.test(n)), Object.keys(await DK()));
   ok(`1.4 ...the first at the drop point (${want}), the others next to it`, c2 && JSON.stringify(c2.cell) == JSON.stringify(want) && adj(c2.cell, c3.cell) && (adj(c2.cell, c4.cell) || adj(c3.cell, c4.cell)) && new Set([c2.cell + '', c3.cell + '', c4.cell + '']).size == 3, [c2, c3, c4].map(x => x && x.cell));
-  { const bx = await q("(()=>{const r=WA.body.querySelector('.xc').getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height}})()"), a = await rect(DL + '/PIC-5.TXT'), z = await rect(DL + '/PIC-6.TXT');
-    await q("WA.body.querySelector('.xc table')&&(WA.body.querySelector('.xc table').style.width='60%')");
+  /* (the table is narrowed first and its rows read after: reading them first left the box on the rows' old places, and a
+     row above them came inside it now and then -- NOTE.TXT, which 1.6 and 4.2 then had no drag to make) */
+  { await q("WA.body.querySelector('.xc table')&&(WA.body.querySelector('.xc table').style.width='60%')");
+    const bx = await q("(()=>{const r=WA.body.querySelector('.xc').getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height}})()"), a = await rect(DL + '/PIC-5.TXT'), z = await rect(DL + '/PIC-6.TXT');
     await p.mouse.move(bx.x + bx.w - 20, z.y + 4); await p.mouse.down(); await p.mouse.move(a.x, a.y - 4, {steps: 8}); await p.mouse.up();
     const s = await q("[...WA.body.querySelectorAll('.xc [data-k].s')].map(e=>e.dataset.k.split('/').pop())");
     pt = await freePt(24); await drag(DL + '/PIC-5.TXT', pt);
