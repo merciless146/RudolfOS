@@ -57,6 +57,10 @@ cp -a /usr/share/fonts/truetype/dejavu /usr/share/fonts/truetype/liberation usr/
 cp -a /usr/share/fonts/truetype/noto usr/share/fonts/truetype/ 2>/dev/null || true
 mkdir -p usr/share/fonts/truetype/freefont && cp /usr/share/fonts/truetype/freefont/FreeSans.ttf /usr/share/fonts/truetype/freefont/FreeSerif.ttf usr/share/fonts/truetype/freefont/   # symbols such as the power sign
 cp /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc usr/share/fonts/opentype/noto/
+# (1.6.2, item 3) the emoji font, so Chromium and Native draw the same pictures: Twemoji Mozilla's COLR outlines
+# (Apache-2.0 font build, CC-BY-4.0 art; see libs/twemoji and LICENSES/TWEMOJI.TXT). It comes from the repo: Debian
+# has no package for it, and without it the desktop shows boxes, or two different scalings of Noto's bitmap.
+mkdir -p usr/share/fonts/truetype/twemoji && cp "$HERE/../libs/twemoji/TwemojiMozilla.ttf" usr/share/fonts/truetype/twemoji/
 cp -a /etc/fonts etc/
 mkdir -p usr/share/fontconfig && cp -a /usr/share/fontconfig/conf.avail usr/share/fontconfig/
 cp -a /usr/share/alsa usr/share/
