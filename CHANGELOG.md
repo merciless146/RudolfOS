@@ -11,6 +11,10 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - Fixed: **the Oracle file check's page job, case 1** (about half the runs: round 0's WELCOME.HTM read as "Opening WELCOME.HTM…"):
   the fresh-window wait (#923) stopped at the first height above zero, which the "Opening …" placeholder has (47 px). It now waits
   for the page's own text, as the one-window loop already did; the check is the same.
+- Fixed: **a web page inside a Windows program was a plain white rectangle** (docs/plan-1.6.3.md Part 23; the owner's Starport GE,
+  2026-12-03, after some menu choices). Wine draws such pages with Wine Gecko, which Debian's Wine neither includes nor downloads.
+  Install Wine and Debian's updates now add it (about 110 MB from WineHQ, each file checked against Wine's own checksum), and
+  Settings › Apps › Linux offers **Add Wine Gecko…** where Wine is already installed without it.
 - Fixed: **web pages saved to C: in Oracle, since Part 20 item 7** (the Oracle file check's QEMU 3a and 3c): shown from their own
   address (`/sp/ID/`), their frame no longer had the 1.6.0 owner refresh (Rudolf's Chromium 158 could leave a fresh window on
   "Opening PAGE.HTML…", a white page) nor Oracle's `tel:` and hover scripts (a phone number clicked asked nothing). Both are back:

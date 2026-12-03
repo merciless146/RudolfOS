@@ -3886,6 +3886,51 @@ the account's (Documents, Pictures and Downloads there are the account's: rudolf
   and a chooser's window destroyed without an answer (the shell's Close), whose page says null on `pagehide` so the asker
   answers at once and the app is told Cancel. Items 3, 4 and 5 (rudolf-launch, rudolf-debian, rui) are Claude's.
 
+### Part 23. Starport GE's white window: web pages inside Windows programs need Wine Gecko (the owner, 2026-12-03 07:15 CST; both editions)
+The owner's photo (2026-12-03): Starport GE runs, but after choosing certain options a plain white rectangle covers almost the whole
+screen; along the bottom a strip of the game is still drawn (its own bottom bar, a scrolled background, its EXIT button) and the
+pointer still moves. Which options is not known yet. Investigated unattended by a scheduled Claude session; branch `wine-gecko163`.
+1. **The causes, ranked.**
+   - **Most likely: a web page inside the game, with no Wine Gecko.** A Windows program that shows a page inside itself (Internet
+     Explorer's WebBrowser control, MSHTML: a game's news, store, rankings or help; an installer's licence page) needs Wine Gecko in
+     Wine. Debian has no package of it and turns Wine's own downloader off (its README.Debian for wine: "The automated downloader for
+     Wine Gecko is intentionally disabled in the Debian wine packages"), and Rudolf OS never put it there: `rudolf-debian wine` installs
+     only `wine wine32:i386 wine64`. Every prefix, the account's own since 1.5.9 and the shared one before it, was made without it.
+     Reproduced in Debian 13's Wine 10.0 (`qt/host/winwhite163_t.sh`, workflow `winwhite163-check.yml`): a small 32-bit program of our
+     own (`fixtures/winwhite.c`, nothing of the game's) puts an embedded page over its window's top part, and the page is a plain white
+     rectangle with the window's own strip below it still drawn, as in the photo; Wine logs `err:mshtml:create_document_object Failed
+     to init Gecko`. Not proven for Starport GE itself: no public page says which of its screens are web pages (the owner's item 3).
+   - **Less likely: a second window of the game's, raised over it and never painted.** In the same test an unpainted popup is black
+     (or what was under it), not white; it would be white only with a white class brush and nothing drawn. Native's handling of
+     dialogs and full screen (CHANGELOG 1.5.6, 1.5.4) would also cover the whole screen, not leave the game's bottom strip.
+   - **Least likely: the renderer.** DirectDraw through wined3d draws in the same test (a red fill, checked); a renderer that fails to
+     present gives black or the whole game, not white after one menu choice.
+2. **Fixed: Wine Gecko with Wine** (`iso/sys/rudolf-wineaddons.h`, used by `rudolf-debian`). `rudolf-debian wine` (Install Wine) and
+   `rudolf-debian update` (Debian's updates, when Wine is there) put Wine Gecko's 32- and 64-bit .msi files where Debian's Wine looks,
+   `/usr/share/wine/gecko`: the version this Wine was built for (read from its own appwiz.cpl; 2.47.4 for Wine 10.0), from
+   dl.winehq.org over https only, each kept only if its SHA-256 is Wine's own (pinned; the test also checks them against the ones in
+   Debian's appwiz.cpl), never a partial file. A version the table does not know is said, never fetched unchecked. Each prefix then
+   installs it by itself the first time a page is shown, with no question, including prefixes made before (tested). Its failure
+   does not fail Install Wine: it is said (a Gecko this Rudolf OS does not know is said as needing an update of Rudolf OS, not a retry). `rudolf-debian status` gains `gecko=` (both files of the version noted in `.rudolf-gecko`, which the fetch writes only when they are there for this Wine; the review of #929); Settings › Apps › Linux says
+   "Wine is installed, but without Wine Gecko: web pages inside Windows programs … show as a white rectangle" with **Add Wine
+   Gecko…** (the same request as Install Wine, which fetches only what is missing; an administrator's, as before;
+   `qt/shell2/winwhite163_t.js`). No rudolfd request changed; nothing of the per-account users or the confinement changed.
+   **Licence and weight:** Wine Gecko is Mozilla's Gecko built by the Wine project, under the Mozilla Public License 2.0, which allows
+   shipping it; it is fetched rather than put on the disc because it is 105 MB (55 187 968 + 53 898 752 bytes) that only people who
+   install Wine need. Wine Mono (.NET, wine-mono-9.4.0, about 80 MB) is not fetched: nothing has asked for it yet; the same
+   mechanism would take it.
+3. **The owner's steps (next conversation, the Vivobook or the Dell, in the Linux Terminal as the signed-in account):**
+   a. Note which option gives the white window.
+   b. `ls /usr/share/wine/gecko` (before this fix: "No such file or directory") and
+      `ls -d ~/.wine/drive_c/windows/syswow64/gecko ~/.wine/drive_c/windows/system32/gecko` (the prefix's own copy; none expected).
+   c. `cd ~/.wine/drive_c/users/rudolf/StarportGE && WINEDEBUG=err+all,+mshtml,+loaddll wine Launcher.exe 2>&1 | grep -aiE
+      'gecko|mshtml|ieframe|shdocvw|ddraw|d3d' | sort -u | head -40`, choose the option, quit the game. "Failed to init Gecko" (or
+      mshtml/ieframe being loaded when the option is chosen) confirms the cause. (The folder is the one its launcher,
+      /usr/local/bin/starport-ge, goes to; its usual log is /run/rudolf/debian/starport-ge.log.)
+   d. With a build that has this part: Settings › Apps › Linux shows "without Wine Gecko" › Add Wine Gecko… (about 110 MB); then the
+      same option shows its page. If (c) shows no Gecko line and the page stays white: a photo of Settings › System health's Wine
+      line, and the output of (c), for the next diagnosis (the second and third causes above).
+
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
 "Before a beta", item 5). Each is still on its part's branch or waiting on the owner. None of them makes the beta wrong.
