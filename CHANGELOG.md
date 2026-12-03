@@ -15,6 +15,12 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   unchanged). And since such a page's own scripts run, what it posts to the desktop is now refused before any of the desktop's
   listeners, except those two scripts' messages: before, a saved page's script could make Oracle go to an address or open an app
   (`orasaved163_t.js`, 3/8 before, 8/8 after).
+- Fixed: **the "Oracle on the native desktop" check's 11 red cases** (`oracle_native_t.sh`; red on every run since at least
+  2026-11-29, and put down to the runner): one fault of the test's. 4g closed Notepad after typing in it without answering
+  Notepad's own "1 document has changes that are not saved. Close anyway?", which the native desktop shows over the whole screen,
+  so every later click landed on it (4h's screenshot, the taskbar's microphone and volume, the pin in 5, 7 and 8, the file input
+  in 9). The test now answers Close. And case 9 now expects what #937 made of a website's file input in Oracle: the question in
+  the portal's folder (`/run/rudolf/portal/req`), no window of Chromium's own. Nothing of the product changed.
 - Fixed: **the Drive copy check's red runs** (`drivecopy60_t.sh`, cases 1 and 4): the copy goes in the source folder's own
   order (on ext4 a hash order seeded per filesystem), and the test's 3 MB first stick fills up by design, so whether the
   Documents folder landed on the first stick or the second depended on the runner's disk. The test now looks for each file
