@@ -377,7 +377,8 @@ static void on_bands(GtkButton *b, gpointer d)
 	for (int i = 0; i < n; i++) { snprintf(lb[i], sizeof lb[i], "%s  %s GHz radio%s", BANDS[i].on ? "✓" : "   ", BANDS[i].b, !strcmp(BCUR, BANDS[i].b) ? "   (in use)" : ""); it[i] = (RuiMenuItem){ lb[i], NULL, NULL, !set_admin(), 0 }; }
 	GtkAllocation a; gtk_widget_get_allocation(GTK_WIDGET(b), &a); rui_menu(GTK_WIDGET(b), 0, a.height + 4, NULL, it, n, band_pick, NULL); set_note("menu bands %d", n); redraw();
 }
-static void on_why(GtkButton *b, gpointer d) { (void)b; (void)d; rui_shell(SW, "open blitzen"); set_note("blitzen why wifi"); }
+/* (wifi26.js: bzWhy("The Wi-Fi keeps dropping or disconnecting", {wifi:true}), Blitzen asked with the Wi-Fi's own lines, in a page of one action) */
+static void on_why(GtkButton *b, gpointer d) { (void)b; (void)d; rui_shell(SW, "storgo wfwhy"); set_note("storgo wfwhy"); }
 
 /* ---- Saved networks (.acr.wfrow: the name, Metered (12px label.ck), Forget: tapped twice) */
 typedef struct { GtkWidget *a, *ck, *b; char *ssid, *t; int sure; guint t2; } SRow;
@@ -810,7 +811,7 @@ static void on_vpnx(GtkButton *b, gpointer d)
 	(void)b; RuiJ *v = vpn_by_id(d); if (!v) return; char *ti = g_strdup_printf("Remove %s?", set_jstr(v, "name", "")), *tx = g_strdup_printf("Its file and its key are removed from this computer%s. You can add it again from its file.", rui_jbool(v, "on") ? ", and it is turned off" : "");
 	const char *B[2] = { "Cancel", "Remove" }; rui_confirm(SW, ti, tx, B, 2, 1, vpnx_ok, g_strdup(d)); set_note("ask vpn remove"); g_free(ti); g_free(tx);
 }
-/* Add a VPN… (vpnAdd: the file, its name, an OpenVPN file's login, then the administrator's name and password) */
+/* Add a VPN… (vpnAdd: one dialog with the file or its text, its name and an OpenVPN file's login; then the administrator's name and password) */
 typedef struct { char *conf, *name, *type, *user, *pass; } VAdd;
 static void vadd_free(VAdd *a) { if (a->conf) explicit_bzero(a->conf, strlen(a->conf)); if (a->pass) explicit_bzero(a->pass, strlen(a->pass)); g_free(a->conf); g_free(a->name); g_free(a->type); g_free(a->user); g_free(a->pass); g_free(a); }
 static void vadd_cred(const char *n, const char *p, void *d)
@@ -829,22 +830,68 @@ static const char *vpn_kind(const char *t)
 	GRegex *wg = g_regex_new("^\\s*\\[Interface\\]", G_REGEX_CASELESS | G_REGEX_MULTILINE, 0, NULL), *cl = g_regex_new("^\\s*client\\s*$", G_REGEX_MULTILINE, 0, NULL), *re = g_regex_new("^\\s*remote\\s", G_REGEX_MULTILINE, 0, NULL);
 	const char *k = g_regex_match(wg, t, 0, NULL) ? "wireguard" : g_regex_match(cl, t, 0, NULL) && g_regex_match(re, t, 0, NULL) ? "openvpn" : ""; g_regex_unref(wg); g_regex_unref(cl); g_regex_unref(re); return k;
 }
+/* (vpnAdd's one dialog: the file, or its text pasted; the name; an OpenVPN file's login, shown when the file asks for it; what is wrong said
+   in it, as the page's .vpnm) */
+typedef struct { GtkWidget *dl, *fb, *nm, *tv, *lg, *us, *pw, *msg; char *text; } VDlg;
+static char *vd_conf(VDlg *v) { GtkTextBuffer *tb = gtk_text_view_get_buffer(GTK_TEXT_VIEW(v->tv)); GtkTextIter s0, s1; gtk_text_buffer_get_bounds(tb, &s0, &s1);
+	char *t = gtk_text_buffer_get_text(tb, &s0, &s1, FALSE); char *c = g_strdup(t); g_strstrip(c); int pasted = *c != 0; explicit_bzero(c, strlen(c)); g_free(c);
+	if (pasted) return t; explicit_bzero(t, strlen(t)); g_free(t); return g_strdup(v->text ? v->text : ""); }
+static void vd_say(VDlg *v, const char *t) { gtk_label_set_text(GTK_LABEL(v->msg), rui_tr(t)); set_note("vpn say %s", t); set_state_soon(); }
+static void vd_lg(VDlg *v) { char *c = vd_conf(v); GRegex *au = g_regex_new("^\\s*auth-user-pass\\s*$", G_REGEX_MULTILINE, 0, NULL);
+	int on = !strcmp(vpn_kind(c), "openvpn") && g_regex_match(au, c, 0, NULL); g_regex_unref(au); explicit_bzero(c, strlen(c)); g_free(c);
+	if (on != gtk_widget_get_visible(v->lg)) { gtk_widget_set_visible(v->lg, on); set_note("vpn login %d", on); set_state_soon(); } }
+static void vd_changed(GtkTextBuffer *b, gpointer d) { (void)b; vd_lg(d); }
+static void vd_file(VDlg *v, const char *f)
+{
+	char *conf = NULL; gsize n = 0; GStatBuf sb; if (g_stat(f, &sb) || sb.st_size > 65536) { vd_say(v, "The file is over 64 KB: it is not a VPN file."); return; }
+	if (!g_file_get_contents(f, &conf, &n, NULL)) { vd_say(v, "The file could not be read."); return; }
+	if (v->text) { explicit_bzero(v->text, strlen(v->text)); g_free(v->text); } v->text = conf;
+	char *base = g_path_get_basename(f), *dot = strrchr(base, '.'); if (dot && (!g_ascii_strcasecmp(dot, ".conf") || !g_ascii_strcasecmp(dot, ".ovpn"))) *dot = 0;
+	if (g_utf8_strlen(base, -1) > 64) *g_utf8_offset_to_pointer(base, 64) = 0;
+	char *nm = g_strdup(gtk_entry_get_text(GTK_ENTRY(v->nm))); if (!*g_strstrip(nm)) gtk_entry_set_text(GTK_ENTRY(v->nm), base); g_free(nm);
+	char *fn = g_path_get_basename(f); gtk_button_set_label(GTK_BUTTON(v->fb), fn); g_free(fn); g_free(base); vd_say(v, ""); vd_lg(v); set_note("vpn file %s", f);
+}
+static void vd_pick(GtkButton *b, gpointer d)
+{
+	(void)b; VDlg *v = d; const char *pick = getenv("RUDOLF_SET_PICK"); if (pick) { vd_file(v, pick); return; }
+	GtkFileChooserNative *ch = gtk_file_chooser_native_new(rui_tr("Add a VPN"), GTK_WINDOW(v->dl), GTK_FILE_CHOOSER_ACTION_OPEN, rui_tr("Open"), rui_tr("Cancel")); GtkFileFilter *ff = gtk_file_filter_new();
+	gtk_file_filter_add_pattern(ff, "*.conf"); gtk_file_filter_add_pattern(ff, "*.ovpn"); gtk_file_filter_set_name(ff, "WireGuard or OpenVPN file"); gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(ch), ff);
+	if (gtk_native_dialog_run(GTK_NATIVE_DIALOG(ch)) == GTK_RESPONSE_ACCEPT) { char *f = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(ch)); if (f) vd_file(v, f); g_free(f); } g_object_unref(ch);
+}
+static GtkWidget *vd_row(GtkWidget *g, int r, const char *l, GtkWidget *w) { GtkWidget *x = rui_label(l); gtk_widget_set_halign(x, GTK_ALIGN_START); gtk_grid_attach(GTK_GRID(g), x, 0, r, 1, 1); gtk_widget_set_hexpand(w, TRUE); gtk_grid_attach(GTK_GRID(g), w, 1, r, 1, 1); return w; }
 static void on_vpna(GtkButton *b, gpointer d)
 {
-	(void)b; (void)d; char *f = NULL; const char *pick = getenv("RUDOLF_SET_PICK");
-	if (pick) f = g_strdup(pick);
-	else { GtkFileChooserNative *ch = gtk_file_chooser_native_new(rui_tr("Add a VPN"), GTK_WINDOW(SW->win), GTK_FILE_CHOOSER_ACTION_OPEN, rui_tr("Open"), rui_tr("Cancel")); GtkFileFilter *ff = gtk_file_filter_new(); gtk_file_filter_add_pattern(ff, "*.conf"); gtk_file_filter_add_pattern(ff, "*.ovpn"); gtk_file_filter_set_name(ff, "WireGuard or OpenVPN file"); gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(ch), ff);
-		if (gtk_native_dialog_run(GTK_NATIVE_DIALOG(ch)) == GTK_RESPONSE_ACCEPT) f = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(ch)); g_object_unref(ch); }
-	if (!f) return; char *conf = NULL; gsize n = 0; GStatBuf sb;
-	if (g_stat(f, &sb) || sb.st_size > 65536) { set_notify("VPN", "The file is over 64 KB: it is not a VPN file.", 1); g_free(f); return; }
-	if (!g_file_get_contents(f, &conf, &n, NULL)) { set_notify("VPN", "The file could not be read.", 1); g_free(f); return; }
-	const char *k = vpn_kind(conf); if (!*k) { set_notify("VPN", "This is not a WireGuard file ([Interface]) or an OpenVPN client's file (client, remote).", 1); explicit_bzero(conf, n); g_free(conf); g_free(f); return; }
-	char *base = g_path_get_basename(f), *dot = strrchr(base, '.'); if (dot && (!g_ascii_strcasecmp(dot, ".conf") || !g_ascii_strcasecmp(dot, ".ovpn"))) *dot = 0; if (g_utf8_strlen(base, -1) > 64) *g_utf8_offset_to_pointer(base, 64) = 0;
-	char *nm = getenv("RUDOLF_SET_PICK") ? g_strdup(base) : ask_text("Give it a name", base, 0); g_free(base); g_free(f); if (!nm || !*g_strstrip(nm)) { g_free(nm); explicit_bzero(conf, n); g_free(conf); return; }
-	VAdd *a = g_new0(VAdd, 1); a->conf = conf; a->name = nm; a->type = g_strdup(k);
-	GRegex *au = g_regex_new("^\\s*auth-user-pass\\s*$", G_REGEX_MULTILINE, 0, NULL); int login = !strcmp(k, "openvpn") && g_regex_match(au, conf, 0, NULL); g_regex_unref(au);
-	if (login) { a->user = ask_text("Username", NULL, 0); a->pass = a->user ? ask_text("Password", NULL, 1) : NULL; if (!a->user || !a->pass || !*a->user || !*a->pass) { set_notify("VPN", "This VPN signs in with a username and password: type them.", 1); vadd_free(a); return; } }
-	char *why = g_strdup_printf("Add the VPN %s", nm); rui_elevate_cred(SW, why, vadd_cred, a); set_note("ask vpn add %s", nm); g_free(why);
+	(void)b; (void)d; VDlg v = { 0 }; double z = s_z();
+	v.dl = gtk_dialog_new_with_buttons(rui_tr("Add a VPN"), GTK_WINDOW(SW->win), GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT, rui_tr("Cancel"), GTK_RESPONSE_CANCEL, rui_tr("Add"), GTK_RESPONSE_OK, NULL);
+	GtkWidget *ca = gtk_dialog_get_content_area(GTK_DIALOG(v.dl)); gtk_container_set_border_width(GTK_CONTAINER(ca), 12); gtk_box_set_spacing(GTK_BOX(ca), 8); gtk_widget_set_size_request(v.dl, (int)(520 * z + .5), -1);
+	GtkWidget *h = rui_label("Add a VPN"); { PangoAttrList *al = pango_attr_list_new(); pango_attr_list_insert(al, pango_attr_weight_new(PANGO_WEIGHT_BOLD)); pango_attr_list_insert(al, pango_attr_scale_new(1.17)); gtk_label_set_attributes(GTK_LABEL(h), al); pango_attr_list_unref(al); }
+	gtk_widget_set_halign(h, GTK_ALIGN_START); gtk_box_pack_start(GTK_BOX(ca), h, FALSE, FALSE, 0);
+	GtkWidget *i = rui_label("A WireGuard file (.conf) or an OpenVPN file (.ovpn) from your VPN provider or your home router. Its keys are kept where only the system reads them; Rudolf OS never shows them again.");
+	gtk_label_set_line_wrap(GTK_LABEL(i), TRUE); gtk_label_set_xalign(GTK_LABEL(i), 0); gtk_label_set_max_width_chars(GTK_LABEL(i), 60); gtk_box_pack_start(GTK_BOX(ca), i, FALSE, FALSE, 0);
+	GtkWidget *g = gtk_grid_new(); gtk_grid_set_row_spacing(GTK_GRID(g), 6); gtk_grid_set_column_spacing(GTK_GRID(g), 10); gtk_box_pack_start(GTK_BOX(ca), g, FALSE, FALSE, 0);
+	v.fb = vd_row(g, 0, "File", rui_button("Choose a file…", 0)); gtk_widget_set_halign(v.fb, GTK_ALIGN_START); gtk_widget_set_hexpand(v.fb, FALSE); g_signal_connect(v.fb, "clicked", G_CALLBACK(vd_pick), &v);
+	v.nm = vd_row(g, 1, "Name", rui_entry(NULL)); gtk_entry_set_max_length(GTK_ENTRY(v.nm), 64); gtk_entry_set_placeholder_text(GTK_ENTRY(v.nm), "Home, Work, ...");
+	GtkWidget *ex = gtk_expander_new(rui_tr("Or paste the file's text")); v.tv = gtk_text_view_new(); gtk_text_view_set_monospace(GTK_TEXT_VIEW(v.tv), TRUE); gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(v.tv), GTK_WRAP_CHAR);
+	GtkWidget *sc = gtk_scrolled_window_new(NULL, NULL); gtk_widget_set_size_request(sc, -1, (int)(8 * 16 * z + .5)); gtk_container_add(GTK_CONTAINER(sc), v.tv); gtk_container_add(GTK_CONTAINER(ex), sc); gtk_box_pack_start(GTK_BOX(ca), ex, FALSE, FALSE, 0);
+	g_signal_connect(gtk_text_view_get_buffer(GTK_TEXT_VIEW(v.tv)), "changed", G_CALLBACK(vd_changed), &v);
+	v.lg = gtk_grid_new(); gtk_grid_set_row_spacing(GTK_GRID(v.lg), 6); gtk_grid_set_column_spacing(GTK_GRID(v.lg), 10); gtk_box_pack_start(GTK_BOX(ca), v.lg, FALSE, FALSE, 0);
+	v.us = vd_row(v.lg, 0, "Username", rui_entry(NULL)); gtk_entry_set_max_length(GTK_ENTRY(v.us), 256); v.pw = vd_row(v.lg, 1, "Password", rui_entry(NULL)); gtk_entry_set_max_length(GTK_ENTRY(v.pw), 256); gtk_entry_set_visibility(GTK_ENTRY(v.pw), FALSE);
+	v.msg = rui_label(""); gtk_label_set_line_wrap(GTK_LABEL(v.msg), TRUE); gtk_label_set_xalign(GTK_LABEL(v.msg), 0); gtk_box_pack_start(GTK_BOX(ca), v.msg, FALSE, FALSE, 0);
+	gtk_widget_show_all(v.dl); gtk_widget_hide(v.lg); gtk_dialog_set_default_response(GTK_DIALOG(v.dl), GTK_RESPONSE_OK);
+	p_label_named("vpnf", v.fb); p_label_named("vpnn", v.nm); p_label_named("vpnpd", ex); p_label_named("vpnt", v.tv); p_label_named("vpnu", v.us); p_label_named("vpnpw", v.pw);
+	p_label_named("vpny", gtk_dialog_get_widget_for_response(GTK_DIALOG(v.dl), GTK_RESPONSE_OK)); set_note("ask vpn dialog"); set_state_soon();
+	VAdd *a = NULL;
+	while (gtk_dialog_run(GTK_DIALOG(v.dl)) == GTK_RESPONSE_OK) {
+		char *name = g_strdup(gtk_entry_get_text(GTK_ENTRY(v.nm))), *conf = vd_conf(&v); g_strstrip(name); char *ct = g_strdup(conf); g_strstrip(ct); int empty = !*ct; explicit_bzero(ct, strlen(ct)); g_free(ct);
+		const char *k = vpn_kind(conf), *bad = empty ? "Choose the VPN's file, or paste its text." : !*name ? "Give it a name." : !*k ? "This is not a WireGuard file ([Interface]) or an OpenVPN client's file (client, remote)." : NULL;
+		int lg = gtk_widget_get_visible(v.lg); const char *u = gtk_entry_get_text(GTK_ENTRY(v.us)), *pw = gtk_entry_get_text(GTK_ENTRY(v.pw));
+		if (!bad && lg && (!*u || !*pw)) bad = "This VPN signs in with a username and password: type them.";
+		if (bad) { vd_say(&v, bad); explicit_bzero(conf, strlen(conf)); g_free(conf); g_free(name); continue; }
+		a = g_new0(VAdd, 1); a->conf = conf; a->name = name; a->type = g_strdup(k); if (lg) { a->user = g_strdup(u); a->pass = g_strdup(pw); } break;
+	}
+	{ GtkEditable *e = GTK_EDITABLE(v.pw); gtk_editable_delete_text(e, 0, -1); GtkTextBuffer *tb = gtk_text_view_get_buffer(GTK_TEXT_VIEW(v.tv)); gtk_text_buffer_set_text(tb, "", 0); }   /* (wipe(), as the page's) */
+	if (v.text) { explicit_bzero(v.text, strlen(v.text)); g_free(v.text); } gtk_widget_destroy(v.dl); set_note("vpn dialog closed"); set_state_soon();
+	if (!a) return; char *why = g_strdup_printf("Add the VPN %s", a->name); rui_elevate_cred(SW, why, vadd_cred, a); set_note("ask vpn add %s", a->name); g_free(why);
 }
 /* (a VPN's card: its name, state and button; what it is; who turned it on; who may, Rename, Remove; the kill switch) */
 typedef struct { GtkWidget *b, *sel, *rn, *rm, *ck; char *nm, *st, *in, *by, *kt; int adm; } VCard;

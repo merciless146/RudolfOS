@@ -111,6 +111,16 @@ static gboolean bl_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 }
 static gboolean bl_press(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)d; if (e->button != 1 || e->type != GDK_BUTTON_PRESS || e->y / s_z() > 15) return FALSE; open_list = !open_list; set_note("details builtin %d", open_list); p_relayout(); gtk_widget_queue_draw(w); set_state_soon(); return TRUE; }
 
+/* ---- "Without real tabs" (<details>'s summary: the marker, then its words at 13px 400) */
+static int RT_OPEN;
+static double rt_lay(void *d, double x, double y, double w) { p_place(d, x, y, w, 15); return 15; }
+static gboolean rt_draw(GtkWidget *w, cairo_t *cr, gpointer d)
+{
+	(void)w; (void)d; double z = s_z(), ty = s_lh(13, 400) / 2; s_col(cr, "fg", 1); cairo_save(cr); cairo_scale(cr, z, z); cairo_new_path(cr);
+	if (RT_OPEN) { cairo_move_to(cr, 0, ty - 2.5); cairo_line_to(cr, 8, ty - 2.5); cairo_line_to(cr, 4, ty + 4); } else { cairo_move_to(cr, .5, ty - 4); cairo_line_to(cr, 7, ty); cairo_line_to(cr, .5, ty + 4); }
+	cairo_close_path(cr); cairo_fill(cr); cairo_restore(cr); s_text(cr, rui_tr("Without real tabs"), 14, 0, 13, 400, 0, s_lh(13, 400)); return TRUE;
+}
+static gboolean rt_press(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)w; (void)d; if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return FALSE; RT_OPEN = !RT_OPEN; set_show_keep("web"); return TRUE; }
 /* ---- a site of yours (a flex row: its name, Remove; 3px above and below) */
 static double row_lay(void *d, double x, double y, double w) { GtkWidget *b = g_object_get_data(G_OBJECT(d), "b"); double bh = p_nat_h(b), bw = p_nat_w(b); p_place(d, x, y, w - bw - 8, bh + 6); p_place(b, x + w - bw, y + 3, 0, 0); return bh + 6; }
 static gboolean row_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; const char *t = g_object_get_data(G_OBJECT(w), "t"); double H = gtk_widget_get_allocated_height(w) / s_z(); s_col(cr, "fg", 1); s_text(cr, t, 0, (H - 15) / 2, 13, 400, 0, 15); return TRUE; }
@@ -239,6 +249,13 @@ void page_web(void)
 	{ Cell *c = p_r2("Oracle's tabs"); RuiJ *on = rui_jprop(SH, "on"); GtkWidget *ck = c_check(c, "Open websites as real browser tabs (signing in works inside Oracle)", SH ? (on && rui_jtype(on) == 1 && rui_jval(on)) : 1, on_shell, NULL); p_label_named("sishell", ck);
 		SHMW = c_msg(c, shell_text(), 0); p_label_named("sishm", SHMW);
 		const char *L[1] = { "Restart the desktop now" }; GCallback C[1] = { G_CALLBACK(on_restart) }; c_buttons(c, L, 1, C, NULL); }
+	/* (signin26.js: on a desktop whose page has real tabs (rtOn(): the desktop in rudolfd's shell, which says so as "active"), the page's
+	   note and the settings for when they are off under <details> "Without real tabs", closed until opened) */
+	int rt = rui_jbool(SH, "active");
+	if (rt) { p_msg_m("Oracle's tabs are real browser tabs now: signing in works inside Oracle, for every site. The settings below are used only when real tabs are off or cannot start.", 0, 10, 13);
+		GtkWidget *d = gtk_drawing_area_new(); gtk_widget_add_events(d, GDK_BUTTON_PRESS_MASK); g_signal_connect(d, "draw", G_CALLBACK(rt_draw), NULL); g_signal_connect(d, "button-press-event", G_CALLBACK(rt_press), NULL);
+		p_put(d); p_label_named("sirt", d); p_custom(rt_lay, d, 0, 0); set_note("details realtabs %d", RT_OPEN); }
+	if (!rt || RT_OPEN) {
 	p_msg_m("Websites in Oracle are shown inside the desktop, where they cannot keep you signed in. Sites that need a sign-in open in a real browser window instead (🌐 in the taskbar switches between it and the desktop).", 0, 10, 13);
 	{ Cell *c = p_r2("When a page asks for a password"); RuiJ *a = rui_jprop(st, "siAsk"); GtkWidget *ck = c_check(c, "Ask first (otherwise the site moves to the browser window by itself)", !(a && rui_jtype(a) == 1 && !rui_jval(a)), on_ask, NULL); p_label_named("siask", ck);
 		c_msg(c, "Sending a sign-in, or a “Sign in with Google / Microsoft / Apple…” button, always moves the site.", 0); }
@@ -251,6 +268,7 @@ void page_web(void)
 	{ SIN = rui_entry("example.com"); GtkWidget *b = rui_button("Add", 0); SIM = gtk_drawing_area_new(); g_object_set_data(G_OBJECT(SIN), "b", b); g_signal_connect(b, "clicked", G_CALLBACK(on_add), NULL); g_signal_connect(SIN, "activate", G_CALLBACK(on_add), NULL);
 		g_signal_connect(SIM, "draw", G_CALLBACK(sim_draw), NULL); p_put(SIN); p_put(b); p_put(SIM); p_label_named("sin", SIN); p_label_named("sia", b); p_custom(add_lay, SIN, 14, 0); }
 	{ GtkWidget *d = gtk_drawing_area_new(); gtk_widget_add_events(d, GDK_BUTTON_PRESS_MASK); g_signal_connect(d, "draw", G_CALLBACK(bl_draw), NULL); g_signal_connect(d, "button-press-event", G_CALLBACK(bl_press), NULL); p_put(d); p_label_named("sibuilt", d); p_custom(bl_lay, d, 10, 0); }
+	}
 	/* (settings31.js: Network Settings' Web search and Downloads, with their headings and words, #nsm and the footer) */
 	p_footer_box();
 	p_h4("Web search (Oracle)");

@@ -195,8 +195,8 @@ void p_label_named(const char *n, GtkWidget *w)
 }
 static void rect_line(GString *s, const char *n, GtkWidget *w)
 {
-	if (!w || !gtk_widget_get_mapped(w)) return; int x, y, ox, oy; gdk_window_get_origin(gtk_widget_get_window(SW->win), &ox, &oy);
-	gtk_widget_translate_coordinates(w, SW->win, 0, 0, &x, &y); g_string_append_printf(s, "rect %s %d %d %d %d\n", n, ox + x, oy + y, gtk_widget_get_allocated_width(w), gtk_widget_get_allocated_height(w));
+	if (!w || !gtk_widget_get_mapped(w)) return; int x, y, ox, oy; GtkWidget *top = gtk_widget_get_toplevel(w); if (!gtk_widget_is_toplevel(top)) top = SW->win;   /* (a dialog's own widgets from its own window) */
+	gdk_window_get_origin(gtk_widget_get_window(top), &ox, &oy); gtk_widget_translate_coordinates(w, top, 0, 0, &x, &y); g_string_append_printf(s, "rect %s %d %d %d %d\n", n, ox + x, oy + y, gtk_widget_get_allocated_width(w), gtk_widget_get_allocated_height(w));
 }
 static void state_more(GString *s);
 static gboolean state_write(gpointer d)

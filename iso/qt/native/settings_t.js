@@ -496,6 +496,49 @@ async function checkNetAsync() {
     ok('NA3. the Wi-Fi networks drawn once the scan answers, the page still Network', came && line('page') == 'net', lines('act').slice(-6));
   } finally { try { fs.unlinkSync(SL) } catch (e) {} natStop(); await wait(300) }
 }
+/* (1.6.3 Part 3, PR 6's known differences closed: Why does the Wi-Fi drop? handed to Blitzen with its question; Add a VPN… in one dialog, as the page's vpnAdd: the file (or its text pasted), its name, an
+   OpenVPN file's login shown when the file asks for it, what is wrong said in the dialog; then the administrator's name and password) */
+async function checkVpnAdd() {
+  ST.state(D, MODES.light, MORE); const B = n => { try { return fs.readFileSync(path.join(D, 'body-' + n), 'utf8') } catch (e) { return null } };
+  for (const f of fs.readdirSync(D)) if (/^body-/.test(f)) fs.unlinkSync(path.join(D, f));
+  const acts = () => lines('act').join('\n'), F = path.join(D, 'Work office.ovpn');
+  fs.writeFileSync(F, 'client\ndev tun\nremote vpn.example.org 1194\nauth-user-pass\n');
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 90; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 500) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 500 ? 5 : 4}`); await wait(200) } await wait(300) };
+  natStart('net', {RUDOLF_SET_PICK: F}); await until(() => rect('body') && line('page') == 'net', 20000); await wait(2000);
+  try {
+    await scrollTo('wfwhy'); click(rect('wfwhy')); const why = await until(() => /storgo wfwhy/.test(acts()), 3000);
+    ok('NW1. Why does the Wi-Fi drop?: Blitzen asked the question with the Wi-Fi\'s lines, as the page asks it (storgo wfwhy: bzWhy in a page of one action)', why && !/open blitzen/.test(acts()), lines('act').slice(-2));
+    await scrollTo('vpna'); click(rect('vpna')); const dlg = await until(() => /ask vpn dialog/.test(acts()) && rect('vpnf'), 4000); await wait(400);
+    ok('NV1. Add a VPN…: one dialog with the file, the name and the pasted text\'s place (nothing asked of the file chooser or of small dialogs first)', dlg && rect('vpnn') && rect('vpnpd') && !/ask text/.test(acts()), lines('act').slice(-3));
+    click(rect('vpny')); const e1 = await until(() => /vpn say Choose the VPN's file, or paste its text\./.test(acts()), 3000);
+    ok('NV2. Add with nothing chosen: "Choose the VPN\'s file, or paste its text." said in the dialog, which stays', e1 && rect('vpnf'), lines('act').slice(-2));
+    click(rect('vpnf')); const lg = await until(() => /vpn login 1/.test(acts()) && rect('vpnu'), 3000); await wait(300);
+    ok('NV3. The file chosen: its name in Name (Work office), and an OpenVPN file\'s Username and Password shown as it asks for them', lg && /vpn file .*Work office\.ovpn/.test(acts()), lines('act').slice(-3));
+    click(rect('vpny')); const e2 = await until(() => /vpn say This VPN signs in with a username and password: type them\./.test(acts()), 3000);
+    click(rect('vpnu')); xdo("type --delay 20 'ann.w'"); click(rect('vpnpw')); xdo("type --delay 20 'secret-pw-1'"); await wait(200); click(rect('vpny'));
+    const el = await until(() => /ask vpn add Work office/.test(acts()) && rect('dialog'), 4000);
+    ok('NV4. ...Add without the login says so; with it, the dialog closes and the administrator\'s prompt asks (Add the VPN Work office)', e2 && el && /vpn dialog closed/.test(acts()), lines('act').slice(-3));
+    const d = rect('dialog'); if (d) xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo(`type --delay 30 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return');
+    await until(() => B('vpn_add') != null, 4000); let b = {}; try { b = JSON.parse(B('vpn_add')) } catch (e) {}
+    ok('NV5. ...vpn/add {n, p, name "Work office", conf the file, type openvpn, user, pass}', b.n == 'Ann' && b.p == PW && b.name == 'Work office' && b.type == 'openvpn' && /auth-user-pass/.test(b.conf || '') && b.user == 'ann.w' && b.pass == 'secret-pw-1', Object.keys(b));
+  } finally { natStop(); for (const f of fs.readdirSync(D)) if (/^body-/.test(f)) fs.unlinkSync(path.join(D, f)); try { fs.unlinkSync(F) } catch (e) {} await wait(300) }
+}
+/* (1.6.3 Part 3, PR 6's known difference closed: Oracle's page with real tabs, as signin26.js draws it when rtOn(): its note, and the settings
+   for when they are off under "Without real tabs", closed until opened. The desktop in rudolfd's shell is what the page's rtOn() is: the
+   shell's status says so as "active") */
+async function checkWebRt() {
+  ST.state(D, MODES.light, MORE); const SH = path.join(D, 'shell'); const acts = () => lines('act').join('\n');
+  fs.writeFileSync(SH, JSON.stringify({ok: true, id: 'chromium', on: true, installed: true, ready: true, active: true}));
+  try {
+    natStart('web'); await until(() => rect('body') && line('page') == 'web', 20000); await wait(1500);
+    ok('OR1. Real tabs on: the page\'s note, the old settings under "Without real tabs", closed', rect('sirt') && !rect('sin') && /details realtabs 0/.test(acts()), [!!rect('sirt'), !!rect('sin')]);
+    click(rect('sirt')); const op = await until(() => rect('sin') && /details realtabs 1/.test(acts()), 3000);
+    ok('OR2. ...opened: the settings for when they are off shown under it (the add row, the built-in list)', op && rect('sibuilt'), lines('act').slice(-2));
+    natStop(); fs.unlinkSync(SH); natStart('web'); await until(() => rect('body') && line('page') == 'web', 20000); await wait(1500);
+    ok('OR3. Real tabs not running: the settings shown as before, no "Without real tabs"', !rect('sirt') && rect('sin'), [!!rect('sirt'), !!rect('sin')]);
+  } finally { try { fs.unlinkSync(SH) } catch (e) {} natStop(); await wait(300) }
+}
 /* (1.6.3 Part 3, PR 8's known difference closed: Settings opened at a page while its window is open shows that page. The native shell
    writes the page's name into the window's _RUDOLF_PAGE (rudolf-native.c native_app_open) and raises it; here the test writes it as
    the shell does) */
@@ -811,10 +854,12 @@ const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')
   if (only('checklist') || only('mob-checklist')) await checkMob();
   if (only('checklist') || only('net-checklist')) await checkNet();
   if (only('checklist') || only('net-checklist') || only('netasync-checklist')) await checkNetAsync();
+  if (only('checklist') || only('net-checklist') || only('vpnadd-checklist')) await checkVpnAdd();
   if (only('checklist') || only('pageask-checklist')) await checkPageAsk();
   if (only('checklist') || only('rappclose-checklist')) await checkRappClose();
   if (only('checklist') || only('tel-checklist')) await checkTelLink();
   if (only('checklist') || only('web-checklist')) await checkWeb();
+  if (only('checklist') || only('web-checklist') || only('webrt-checklist')) await checkWebRt();
   if (only('checklist') || only('notif-checklist')) await checkNotif();
   if (only('checklist') || only('devs-checklist')) await checkDevs();
   if (only('checklist') || only('apps-checklist')) await checkApps();
