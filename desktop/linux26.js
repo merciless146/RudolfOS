@@ -151,12 +151,15 @@ async function lxPortal(id,r){const name=lxAppName(r.app),back=LX.shown;
   else if(typeof lkLinkOk=='function'&&lkLinkOk(u)){await lxApi('apps/desktop');if(!await lkOpen(u,{from:name}))notify(name,'It asked to open a '+lkScheme(u)+': link, which no app on this computer opens.')}return}
  if(r.kind=='openfile'||r.kind=='folder'){await lxAnswer(id,{response:0});const p=r.path&&lxDeskPath(r.path);if(p){await lxApi('apps/desktop');r.kind=='folder'?explorer(p):openPathDefault(p)}else notify(name,'It asked to open '+(r.path||'a file')+', which is outside your shared folders.');return}
  if(r.kind=='open'||r.kind=='save'){await lxApi('apps/desktop');await lxSync().catch(()=>{});
-  /* (1.6.3 Part 22: a request withdrawn while its chooser is open closes it, unanswered, as the old dialog did) */
-  let gone=false;const wd=setInterval(async()=>{let k=null;try{k=await lxApi('portal/poll')}catch(e){return}
-   if(!(k.requests||[]).some(q=>q.id==id)){gone=true;clearInterval(wd);if(typeof xpickAbort=='function')xpickAbort();
+  /* (1.6.3 Part 22: a request withdrawn while its chooser is open closes it, and is left unanswered, as the old dialog did) */
+  const wd=setInterval(async()=>{let k=null;try{k=await lxApi('portal/poll')}catch(e){return}
+   if(!(k.requests||[]).some(q=>q.id==id)){clearInterval(wd);if(typeof xpickAbort=='function')xpickAbort();
     const b=document.querySelector('.xpk');if(b){const W=wins.find(x=>x.el&&x.el.contains(b));W&&W.close()}}},1200);
-  const res=await lxFileDialog(r,name);clearInterval(wd);if(gone||(typeof xpickGone=='function'&&xpickGone()))return;
+  const res=await lxFileDialog(r,name);clearInterval(wd);
+  if(!res&&!await lxAsked(id))return;
   await lxAnswer(id,res?{response:0,uris:res}:{response:1},back);setTimeout(lxWinPoll,300)}}
+/* (does the portal still hold that request? asked after a chooser answers nothing: if it is gone, the app withdrew it) */
+async function lxAsked(id){try{return((await lxApi('portal/poll')).requests||[]).some(q=>q.id==id)}catch(e){return true}}
 /* 1.6.3 (docs/plan-1.6.3.md Part 22, item 2): a Linux app's, a Lite page's and Oracle's file chooser is File Explorer
    (xpick63.js explorerPick), asked with the places a real file can be handed over from; the answer is what it was -- file://
    URIs of /home/rudolf/... paths -- and a chosen file with no real path there is refused, never handed over. */
@@ -170,7 +173,7 @@ async function lxFileDialog(r,name){
 /* the patterns a Linux app sends ('*.png') as explorerPick's types */
 function lxPickTypes(pats){const e=[];(pats||[]).forEach(p=>{String(p).split(/[;\s]+/).forEach(x=>{const m=/^\*\.([A-Za-z0-9]{1,5})$/.exec(x);if(m&&m[1]!='*')e.push(m[1].toUpperCase())})});
  return e.length?[['Files',[...new Set(e)]]]:[]}
-function lxPickStart(r){const m=/^\/home\/rudolf\/(Documents|Pictures|Downloads)/.exec(r.folder||'');return m&&typeof homePath=='function'?homePath(m[1].toUpperCase()==='DOCUMENTS'?'DOCUMENTS':m[1].toUpperCase()==='PICTURES'?'PICTURES':'DOWNLOADS'):null}
+function lxPickStart(r){const m=/^\/home\/rudolf\/(Documents|Pictures|Downloads)/.exec(r.folder||'');return m&&typeof homePath=='function'?homePath(m[1].toUpperCase()):null}
 /* 1.6.1 (the Vivobook, 2026-11-17): on the Lite desktop a page's file picker (<input type=file>: a game's "Load from a
    file", a site's upload in Oracle) is this dialog, asked for by rudolf-webkit, which hands WebKit the files chosen.
    WebKit's own went through the portal, whose dialog is drawn in this very page while GTK held the window for it: the

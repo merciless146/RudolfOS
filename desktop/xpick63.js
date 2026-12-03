@@ -39,9 +39,10 @@ function xpickStart(o){const save=o.mode=='save',who=(o.who||'').toLowerCase(),m
  return homePath('DOCUMENTS')}
 function xpickTitle(o){const save=o.mode=='save';return (o.title||(save?'Save a file':'Choose a file'))+(o.who?' for '+o.who:'')}
 /* (what a website or a Linux app may be handed: the account's own folders as they are on disk, and the drives) */
+const XPK_WHY='A website or a Linux app can only be handed files from your own folders (Desktop, Documents, Downloads, Music, Pictures and Videos), or from a drive.';
 function xpickRealOk(path){return XPK_HOME.some(([k])=>{const h=homePath(k);return pkey(h)==pkey(path.slice(0,h.length))})}
 function xpickAllowed(path,remote){if(remote)return{ok:true};if(path.length==1)return{ok:true};if(xpickRealOk(path))return{ok:true};
- return{ok:false,why:'A website or a Linux app can only be handed files from your own folders (Desktop, Documents, Downloads, Music, Pictures and Videos), or from a drive.'}}
+ return{ok:false,why:XPK_WHY}}
 /* a page file's bytes or text, for the page's own pickers (a data: URL holds the bytes) */
 function xpickValue(p){const v=typeof p=='string'?p:node(p);if(typeof v!='string')return null;
  if(!/^data:/.test(v))return{text:v,mime:''};
@@ -58,7 +59,7 @@ function xpickAsk(text){return new Promise(res=>{const o=document.createElement(
  o.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')end(false);else if(e.key=='Enter')end(true)});o.querySelector('.xpk-yes').focus()})}
 /* ---------- the chooser's bar, mounted into a File Explorer window (files25.js's explorer(start,{pick:...})) ---------- */
 function xpickMount(W,o){const mode=o.mode=='save'?'save':'open',save=mode=='save',types=xpickTypes(o),multiple=!!o.multiple&&!save;
- const st={o,mode,save,multiple,types,ty:0,filter:'',done:false};
+ const st={o,mode,save,multiple,types,ty:0,done:false,res:o.resolve};
  W.__xpk=st;
  /* (the commands that change files are not offered; a save keeps New folder, as File Explorer's Save as does) */
  const cmd=W.body.querySelector('.xcmd');if(cmd){cmd.hidden=true;cmd.style.display='none'}
@@ -114,13 +115,11 @@ function xpickEnter(W,p){const st=W.__xpk;if(!st)return false;
  if(isDir(node(p)))return W.__pick.go(W.__pick.pn(),p);
  const nm=W.body.querySelector('.xpk-nm');
  if(st.save){if(nm){nm.value=p.at(-1);st.sync&&st.sync()}return true}
- W.__pick.pn().sel=new Set([pkey(p)]);W.__pick.markSel();st.sync&&st.sync();
- const s=W.__pick.selPaths();W.__xpk.finish(st.multiple?s:[p]);return true}
+ st.finish([p]);return true}
 /* the keys a chooser keeps: the arrows, Enter, Backspace, Alt+Left, Ctrl+A, Escape; nothing that changes files */
-function xpickKeys(e,W){const k=e.key,c=e.ctrlKey||e.metaKey;if(e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;
- if(k=='Escape'){e.preventDefault();W.__xpk.finish(null);return}
- if(c&&k.toLowerCase()=='a'){const pn=W.__pick.pn(),st=W.__xpk;pn.sel=new Set(W.__pick.rows().filter(r=>isDir(r.v)||!st.match||st.match(r.n)).map(r=>pkey(r.p)));W.__pick.markSel();W.__xpk.sync();e.preventDefault();return}
- if(k=='Enter'||k=='ArrowDown'||k=='ArrowUp'||k=='Backspace'||(e.altKey&&k=='ArrowLeft')){ /* (File Explorer's own) */ return false }
+function xpickKeys(e,W){if(e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;const k=e.key,c=e.ctrlKey||e.metaKey;
+ if(c&&k.toLowerCase()=='a'){const pn=W.__pick.pn(),st=W.__xpk;pn.sel=new Set(W.__pick.rows().filter(r=>isDir(r.v)||!st.match||st.match(r.n)).map(r=>pkey(r.p)));W.__pick.markSel();st.sync();e.preventDefault();return}
+ if(/^(Enter|Backspace|Tab|F5|Arrow(Up|Down))$/.test(k)||(e.altKey&&k=='ArrowLeft'))return false;   /* (File Explorer's own) */
  e.preventDefault()}
 /* the right-click menu for a chooser: look, do not touch */
 function xpickCtx(x,y,W){const pn=W.__pick.pn();const s=W.__pick.selPaths(),one=s.length==1?s[0]:null;
@@ -131,22 +130,20 @@ function xpickCtx(x,y,W){const pn=W.__pick.pn();const s=W.__pick.selPaths(),one=
 /* the sidebar: what a website or an app may not be handed is greyed, with the reason */
 function xpickSide(side,W){const st=W.__xpk;if(!st||!st.o.outside)return;
  const deny=new Set(['Home','Programs','Trash','Recent','Games (Emu library)']);
- side.querySelectorAll('.xsi').forEach(d=>{const lab=((d.querySelector('span')||{}).textContent||'').trim();
-  if(deny.has(lab)){d.dataset.no='1';d.style.opacity='.45';d.title='A website or a Linux app can only be handed files from your own folders (Desktop, Documents, Downloads, Music, Pictures and Videos), or from a drive.';d.setAttribute('aria-disabled','true')}
+ side.querySelectorAll('.xsi').forEach(d=>{
+  if(deny.has(d.dataset.lab)){d.dataset.no='1';d.style.opacity='.45';d.title=XPK_WHY;d.setAttribute('aria-disabled','true')}
   else{d.removeAttribute('data-no');d.style.opacity='';d.removeAttribute('aria-disabled')}})}
 /* ---------- Native: the picker is File Explorer's own window (#app=explorer), and its answer comes back through the
    account's storage (the shell's page, an app's page and that window are the same origin; 1.6.3 Part 22) ---------- */
 const XPK_NQ=id=>'bd95xpickq:'+id,XPK_NA=id=>'bd95xpicka:'+id;
 function xpickNative(){try{return typeof oaNative=='function'&&oaNative()&&typeof ONEAPP!='undefined'&&!!ONEAPP}catch(e){return false}}
 function xpickNativeAsker(){return xpickNative()&&ONEAPP.k!='explorer'}
-let XPK_GONE=0;
-function xpickGone(){return XPK_GONE&&Date.now()-XPK_GONE<15000}
-function xpickNativeAsk(o){XPK_GONE=0;return new Promise(res=>{const id=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+function xpickNativeAsk(o){return new Promise(res=>{const id=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
  try{localStorage.setItem(XPK_NQ(id),JSON.stringify({o,at:Date.now()}))}catch(e){return res(null)}
  const stop=()=>{clearInterval(iv);clearTimeout(to);try{localStorage.removeItem(XPK_NQ(id));localStorage.removeItem(XPK_NA(id))}catch(e){}};
  let done=false;const end=v=>{if(done)return;done=true;stop();res(v)};
  const iv=setInterval(()=>{let a=null,rq='1';try{a=JSON.parse(localStorage.getItem(XPK_NA(id)));rq=localStorage.getItem(XPK_NQ(id))}catch(e){}
-  if(rq==null){XPK_GONE=Date.now();end(null)}   /* (the request was withdrawn: the chooser closed, unanswered) */
+  if(rq==null)end(null);   /* (the request was withdrawn: the chooser closed; linux26.js leaves it unanswered) */
   else if(a)end(a.v==null?null:a.v)},150);
  const to=setTimeout(()=>end(null),90000);
  try{oaPost({op:'open',app:'explorer',file:'@pick:'+id})}catch(e){end(null)}})}
@@ -161,7 +158,6 @@ function xpickNativeOpen(){if(!xpickNative()||ONEAPP.k!='explorer')return false;
   setTimeout(()=>{try{oaPost({op:'close'})}catch(e){try{window.close()}catch(x){}}},80)};
  W=explorer(xpickStart(o),{pick:true,mode:o.mode=='save'?'save':'open',multiple:!!o.multiple&&o.mode!='save',types:xpickTypes(o),name:o.name,title:xpickTitle(o),who:o.who,outside:!!o.outside,resolve:answer});
  if(!W)return false;
- if(W.__xpk)W.__xpk.res=answer;
  /* (the window fills the window it was given) */
  setTimeout(()=>{try{W.el.style.cssText='left:0;top:0;width:'+innerWidth+'px;height:'+innerHeight+'px;z-index:1'}catch(e){}},60);
  /* (Escape anywhere in this window cancels: it holds only the chooser) */
@@ -172,5 +168,4 @@ function xpickNativeOpen(){if(!xpickNative()||ONEAPP.k!='explorer')return false;
  return true}
 /* explorerPick: the answer is the chosen page paths, or null */
 function explorerPick(o){o=o||{};if(xpickNativeAsker())return xpickNativeAsk(o);const mode=o.mode=='save'?'save':'open',start=xpickStart(o),types=xpickTypes(o);
- return new Promise(res=>{const W=explorer(start,{pick:true,mode,multiple:!!o.multiple&&mode!='save',types,name:o.name,title:xpickTitle(o),who:o.who,outside:!!o.outside,resolve:res});
-  if(W.__xpk)W.__xpk.res=res});}
+ return new Promise(res=>explorer(start,{pick:true,mode,multiple:!!o.multiple&&mode!='save',types,name:o.name,title:xpickTitle(o),who:o.who,outside:!!o.outside,resolve:res}))}

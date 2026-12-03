@@ -420,8 +420,8 @@ function wire(pn,el,r){const k=pkey(r.p);
  addEventListener('rudolf-drive',onDrive);
  W.onclose=()=>{EXPL.delete(draw);if(window.XFDEV)window.XFDEV.delete(W);removeEventListener('rudolf-drive',onDrive);if(W.__xpk&&!W.__xpk.done){W.__xpk.done=true;W.__xpk.res&&W.__xpk.res(null)}};
  /* (1.6.3 Part 22: the chooser's bar, and what it needs of this window. Its own answers: choose, cancel, New folder, look) */
- if(PICK){W.__pick={go,pn:P,draw,say,create,selPaths,markSel,props:p=>fileProps(p),rows:()=>rowsFor(P()),mkPane,nav:p=>go(P(),p)};
-  if(typeof xpickMount=='function')xpickMount(W,Object.assign(PICK,{start:mkPane(start).path}))}
+ if(PICK){W.__pick={go,pn:P,draw,create,selPaths,markSel,props:p=>fileProps(p),rows:()=>rowsFor(P())};
+  if(typeof xpickMount=='function')xpickMount(W,PICK)}
  W.openPath=p=>{go(P(),p)};W.curPath=()=>P().path.slice();
  draw();setTimeout(()=>{const c=panesEl.querySelector('.xc');c&&c.focus()},30);return W}
 /* (1.6.3 Part 16: the File Explorer windows showing a drive, closed before it is formatted: a file open on it would refuse the format) */
