@@ -180,7 +180,7 @@ static int dlz_in_dest(const char *real, char *dest, size_t dn)
 		if (ok && more) {
 			const char *rel = real + l, *sl = strchr(rel, '/'); size_t cl = sl ? (size_t)(sl - rel) : strlen(rel);
 			int tops = 0, hit = 0;
-			for (char *t = pe + 1; *t;) {
+			for (char *t = pe + 1; t && *t;) {   /* (the writer puts no new line after the last one: t is NULL then) */
 				char *te = strchr(t, '\n'); if (te) *te = 0;
 				if (*t) { tops = 1; if (strlen(t) == cl && !strncmp(t, rel, cl)) hit = 1; }
 				t = te ? te + 1 : NULL;
