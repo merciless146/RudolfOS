@@ -20,16 +20,19 @@ L() { printf 'personal=%s continue=%s\n%s\n' "$1" "$2" "$3" > $T/list; shift 3; 
 # 1. the whole drive, personal files only, onto a 3 MB stick: fills up
 L 1 0 "$T/s1/Grandpa's files" "$W"; sh $DC $T/list > $T/o1 2>&1; r1=$?
 D=$T/s1/"Grandpa's files"/sda2/Users/Grandpa
-ok "1. the copy keeps the folders (Documents/Taxes 2019/return.pdf)" "$( [ -f "$D/Documents/Taxes 2019/return.pdf" ] && echo 1)" "$(find $T/s1 | head)"
 ok "2. personal: no Windows, Program Files, AppData, recycle bin, .exe, desktop.ini" "$( [ ! -e $T/s1/*/sda2/Windows ] && [ ! -e "$T/s1/Grandpa's files/sda2/Program Files" ] && [ ! -e "$D/AppData" ] && [ ! -e "$D/Documents/setup.exe" ] && [ ! -e "$D/Pictures/desktop.ini" ] && echo 1)" "$(find $T/s1 -type f | sed "s#$T/s1/##" | tr '\n' ' ')"
 ok "3. a link (Windows junction) not followed" "$( [ ! -e "$D/Documents/My Music" ] && echo 1)" ""
-ok "4. the file's date kept" "$( [ "$(stat -c %Y "$D/Documents/Letter to Mary.docx")" = "$(stat -c %Y "$W/Users/Grandpa/Documents/Letter to Mary.docx")" ] && echo 1)" ""
 ok "5. the stick full: stops (28), says so, no half-written file" "$( [ $r1 = 28 ] && grep -q "The drive is full" $T/o1 && [ -z "$(find $T/s1 -name '*.part')" ] && echo 1)" "rc $r1 $(tail -3 $T/o1)"
 ok "6. progress lines for the page" "$(grep -q '^PROGRESS [0-9]* 9 ' $T/o1 && echo 1)" "$(grep PROGRESS $T/o1 | tail -2)"
 # 2. continue onto a second stick: only the rest
 L 1 1 "$T/s2/Grandpa's files" "$W"; sh $DC $T/list > $T/o2 2>&1; r2=$?
 n1=$(find $T/s1 -type f | wc -l); n2=$(find $T/s2 -type f | wc -l)
 ok "7. continued on a second stick: the rest, nothing twice (first $n1, second $n2, of 9)" "$( [ $r2 = 0 ] && [ $((n1 + n2)) = 9 ] && [ $n2 -gt 0 ] && grep -q Continuing $T/o2 && echo 1)" "rc $r2 $(tail -3 $T/o2)"
+# (1 and 4 after both sticks: the copy goes in find's order, which is the source folder's own (on ext4 a hash order seeded per
+# filesystem), so which files the first, too small stick takes is not fixed; each file must be at its place on one of them)
+on() { for s in s1 s2; do [ -e "$T/$s/Grandpa's files/sda2/Users/Grandpa/$1" ] && { echo "$T/$s/Grandpa's files/sda2/Users/Grandpa/$1"; return; }; done; }
+ok "1. the copy keeps the folders (Documents/Taxes 2019/return.pdf)" "$( [ -f "$(on 'Documents/Taxes 2019/return.pdf')" ] && echo 1)" "$(find $T/s1 $T/s2 | head -20)"
+ok "4. the file's date kept" "$( f=$(on 'Documents/Letter to Mary.docx'); [ -f "$f" ] && [ "$(stat -c %Y "$f")" = "$(stat -c %Y "$W/Users/Grandpa/Documents/Letter to Mary.docx")" ] && echo 1)" ""
 # 3. again onto the second stick without continue: the files already there (same size) are kept, nothing copied twice
 L 1 0 "$T/s2/Grandpa's files" "$W"; touch $T/mark; sleep 1; sh $DC $T/list > $T/o3 2>&1; r3=$?
 ch=$(find $T/s2 -type f -newer $T/mark | wc -l)
