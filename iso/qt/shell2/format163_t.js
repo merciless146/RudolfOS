@@ -163,7 +163,7 @@ const S = {stick: stick(), busy: '', post: null, log: [], status: 0, reqs: [], p
   const post1 = S.posts[0] || {};
   ok('11a. Format sends dev, fs, label and mode', post1.dev == 'sdb' && post1.fs == 'fat32' && post1.label == 'MY STICK' && post1.mode == 'quick' && !post1.confirm, {post1, before});
   ok('11b. the page\'s File Explorer windows on that drive were closed before the Format', before >= 1 && midOnDrive == 0 && done.wins >= 1, {before, midOnDrive, after: done.wins});
-  ok('12. PROGRESS drives the bar and the time left', !!midway && midway.bar >= 30 && midway.bar <= 32 && /Erasing every byte: 31 %/.test(midway.msg) && /2 minutes left/.test(midway.msg), midway);
+  ok('12. PROGRESS drives the bar and the time left', !!midway && midway.bar >= 30 && midway.bar <= 32 && /Erasing every byte: 31 %/.test(midway.msg) && /about 4 minutes left/.test(midway.msg), midway);
   ok('13. READY opens File Explorer at /media/sdb1, and the job\'s last line is the message',
     done.bar == 100 && /is ready: exFAT, 16\.0 GB\./.test(done.t) && done.at.some(x => /MY STICK/.test(x)), done);
 

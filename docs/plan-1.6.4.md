@@ -536,6 +536,37 @@ ca-certificates, no editor, no less; the setup page (term26.js debSetupPage) ask
 - **The same idea in Rudolf OS's own first-start wizard** (its own choices, such as the desktop engine) is a separate piece of work,
   not in this part.
 
+### Part 12. File Explorer reaches everything the computer can, with each account's permissions (the owner, 2026-12-03; both editions)
+The owner: "The file explorer is intended to be the default method that Rudolf's desktop environment uses to see whatever is stored on
+the computer that it can reach - disk, USB, cloud, bluetooth devices, everything. It should work the same way that a file manager on any
+other desktop works and the view permissions for user/admin should be appropriately set as well." Split by the owner: File Explorer as
+the one chooser is 1.6.3's Part 22; the reach is this part. **Today** File Explorer shows the account's folders and C:\ (the desktop's own
+storage, mirrored to disk), the drives under /media (USB sticks, cards, other partitions, Emu's library) and network shares (1.6.2 Part
+35); rudolfd's fs requests refuse everything else (rudolfd.c safe_media_path). Claude's (rudolfd's reach, the accounts' Linux users and
+encrypted homes, administrator prompts), with File Explorer's pages to Freebuff once each request is there.
+1. **The computer's own files, as the account may see them.** A "This computer" view of the real file system: the account's home (its
+   own files, read and write), the system's folders read only (/usr, /etc and the like: what a file manager on another desktop shows),
+   Debian's files (read only, and its home), the apps' folders; **another account's folders never** for a standard account, and for
+   an administrator only after an administrator prompt, read only, and never an account's encrypted folder (fscrypt, Oracle's) while it
+   is locked; the places that hold secrets never (rudolfd's token, the keyring, the keys, /persist/etc's records), whoever asks. The
+   permissions are the files' own (each account is a Linux user since 1.5.9): rudolfd reads as the signed-in account's user, never as
+   root, so what is shown is what that user may read, and a change needs that user's right or an administrator prompt (as a file
+   manager's "Open as administrator"). What C:\ is then (the desktop's storage as one place among the others, or folded into the
+   account's home) is the first decision of this part, the owner's.
+2. **Phones and cameras by USB** (MTP and PTP: libmtp, gphoto2's library, or gvfs's backends): a drive in the sidebar while plugged in,
+   its photos and files copied in and out; the phone's "allow access" asked on the phone, as on any desktop.
+3. **Bluetooth file transfer** (OBEX: bluez's obexd): "Send to › Bluetooth device…" from File Explorer, and a file sent to the computer
+   asked first ("Accept a file from Phone?"), then in Downloads.
+4. **Cloud storage**: WebDAV and Nextcloud first (open standards), then Google Drive, OneDrive and Dropbox where they can be reached
+   without a client of their own (rclone's backends, mounted as the account's user, signed in through Oracle); in the sidebar as drives,
+   their sign-ins in the account's keyring, never in a file.
+5. **One way to see it all:** the sidebar as other file managers have it (Home, Favourites, This computer, Drives, Phones, Network, Cloud,
+   Trash), search across what is reachable, and every chooser (1.6.3 Part 22) offering the same places.
+- **Tests:** each account's view (standard, administrator, Guest) of the real file system with rudolfd reading as that user: what is
+  shown, refused and prompted; secrets never listed; a phone (a stand-in MTP device), Bluetooth's transfer (obexd with a stand-in peer),
+  a WebDAV server on the runner.
+- **Weight:** to be measured per item (libmtp and obexd are small; rclone about 60 MB, if chosen).
+
 ## The order
 The owner's list is the gap analysis' ranking, and this plan keeps that numbering: Part 1 is a security gap, Part 5
 continues code that is in review today, Part 6 is the one part a person feels every day, and Parts 2, 3 and 4 are the
@@ -558,6 +589,8 @@ longest (Part 4 needs a Windows computer to test on).
     step shows how Chromium's DevTools opens for a tab over the pipe.
 11. **Part 11** — Debian's setup, starting tools: beside the other parts (the page to Freebuff; the setup request and its fixed list
     Claude's).
+12. **Part 12** — File Explorer's reach: item 1's decision (what C:\ becomes) first, with the owner; then item 1, then 2 to 4 (each
+    a drive kind of its own), item 5 as they land.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
@@ -578,6 +611,7 @@ per-part figures the plans already record:
 | 9. Rudolf OS's partition grown, shrunk, encrypted beside; one encryption helper | +0.3–0.5 MB (`resize2fs` 72 KB, `e2fsck` 368 KB; `libext2fs` and `cryptsetup` are in the base already; the helper's new modes a few KB) | 0 |
 | 10. Oracle: View source, Inspect, the tab's memory | 0 (the engines' own tools; a page) | 0 |
 | 11. Debian's setup, starting tools | 0 (chosen tools downloaded at setup: about 6 MB, about 20 MB on disk with the defaults) | 0 |
+| 12. File Explorer's reach | to be measured (libmtp, obexd small; rclone ~60 MB if chosen) | 0 (nothing runs until a device or a cloud is opened) |
 
 1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
 signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.

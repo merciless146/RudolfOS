@@ -53,7 +53,9 @@ static void cell_mm(TCell *c, double *mn, double *mx)
 	case C_TEXT: *mx = tw(c->t, 13, 400); *mn = word_max(c->t, 13, 400); break;
 	case C_LINE: *mx = fmax(tw(c->icon, 13, 400) + sp_w() + tw(c->b, 13, 700), tw(c->s, 10.8333, 400)); *mn = fmax(fmax(tw(c->icon, 13, 400), word_max(c->b, 13, 700)), word_max(c->s, 10.8333, 400)); break;
 	case C_BAR: *mx = *mn = 82; break;
-	default: *mx = c->w ? p_nat_w(c->w) : 0; *mn = c->w ? fmin(*mx, word_max(gtk_button_get_label(GTK_BUTTON(c->w)), 13, 400) + 22) : 0;
+	/* (the page's button: its label, 3 px 10 px of padding and a 1 px border -- 22 px. GTK's own natural width is 2 px more,
+	   and in a table those 2 px are what decide whether the label wraps: the page's "Open Emu" wraps at the 4th column's width) */
+	default: *mx = c->w ? tw(gtk_button_get_label(GTK_BUTTON(c->w)), 13, 400) + 22 : 0; *mn = c->w ? fmin(*mx, word_max(gtk_button_get_label(GTK_BUTTON(c->w)), 13, 400) + 22) : 0;
 		if (c->w && g_object_get_data(G_OBJECT(c->w), "w2")) { double w2 = p_nat_w(g_object_get_data(G_OBJECT(c->w), "w2")); *mx += sp_w() + w2; *mn = fmax(*mn, w2); } break; }
 	*mx += 12; *mn += 12;
 }
@@ -65,7 +67,17 @@ static void ntab_cols(NTab *t, double W)
 	for (int c = 0; c < t->nc; c++) t->cw[c] = smx <= W ? mx[c] + (W - smx) * mx[c] / fmax(1, smx) : mn[c] + fmax(0, W - smn) * (smx - smn > 0 ? (mx[c] - mn[c]) / (smx - smn) : 1.0 / t->nc);
 	t->W = W;
 }
-static double btn_h(TCell *c, double w) { if (!c->w) return 0; double nw = p_nat_w(c->w); return nw <= w + .5 ? p_nat_h(c->w) : p_nat_h(c->w) + 15 * (s_lines(gtk_button_get_label(GTK_BUTTON(c->w)), 13, 400, w - 22, NULL) - 1); }
+/* (a button whose label wraps: the page's own height, 15 px a line inside 3 px of padding top and bottom and a 1 px border --
+   23 px for one line, as GTK's is. GTK's own wrapped height is taken at the label's natural width (its lines 16 px apart, 15 px
+   more than the page's for "Open Emu"), which made the row 17 px taller than Chromium's and pushed all of Storage below it down) */
+static double btn_page_h(TCell *c, double w)
+{
+	const char *l = gtk_button_get_label(GTK_BUTTON(c->w)); int n = s_lines(l, 13, 400, w - 22, NULL); if (n < 1) n = 1;
+	return 15 * n + 2 * 3 + 2 * 1;
+}
+static double btn_h(TCell *c, double w) { if (!c->w) return 0; double nw = p_nat_w(c->w);
+	if (nw <= w + .5) return p_nat_h(c->w);
+	return btn_page_h(c, w); }
 static double cell_h(TCell *c, double w)
 {
 	switch (c->k) { case C_TEXT: return s_lines(c->t, 13, 400, w, NULL) * 15; case C_LINE: return 15 + (c->s && *c->s ? s_lines(c->s, 10.8333, 400, w, NULL) : 1) * 15; case C_BAR: return 10; default: return btn_h(c, w); }
@@ -531,15 +543,18 @@ static const char *const FK[4] = { "fat32", "exfat", "ntfs", "ext4" };
 static const char *const FKL[4] = { "FAT32", "exFAT", "NTFS", "ext4" };
 static const char *const FKW[4] = { "every computer, camera and TV reads it; no file over 4 GB", "large files; Windows, macOS and most TVs", "Windows", "Linux only" };
 static RuiJ *FMT_INFO; static GtkWidget *FMT_DL, *FMT_OK, *FMT_NAME, *FMT_CONF, *FMT_BAR, *FMT_MSG;
-static char FMT_DEV[40], FMT_KIND[8], FMT_READY[40]; static int FMT_ZERO, FMT_SEEN, FMT_LOCK, FMT_TICK, FMT_FIN;
+static char FMT_DEV[40], FMT_KIND[8], FMT_READY[40]; static int FMT_ZERO, FMT_SEEN, FMT_LOCK, FMT_TICK, FMT_FIN, FMT_BUSY;
 static char *upn(const char *t) { char *v = g_ascii_strup(t ? t : "", -1), *w = g_strstrip(v), *r = g_strdup(w); g_free(v); return r; }
-static int fmt_kind_ok(RuiJ *st) { RuiJ *k = rui_jprop(st, "kinds"); for (int i = 0; k && i < rui_jlen(k); i++) if (!strcmp(rui_jsval(rui_jat(k, i)) ? rui_jsval(rui_jat(k, i)) : "", FMT_KIND)) return 1; return 0; }
+/* (1.6.3 Part 16's review: the kinds are asked one by one -- `kinds` holds what this Rudolf OS can make, and the list below
+   showed all four whenever the suggested one was allowed) */
+static int fmt_has(RuiJ *st, const char *want) { RuiJ *k = rui_jprop(st, "kinds"); for (int i = 0; k && i < rui_jlen(k); i++) { const char *v = rui_jsval(rui_jat(k, i)); if (v && !strcmp(v, want)) return 1; } return 0; }
+static int fmt_kind_ok(RuiJ *st) { return fmt_has(st, FMT_KIND); }
 static int fmt_max(RuiJ *st) { RuiJ *m = rui_jprop(st, "labelMax"), *v = m ? rui_jprop(m, FMT_KIND) : NULL; double n = v && rui_jtype(v) == 2 ? rui_jval(v) : 0; return n > 0 ? (int)n : 11; }
 static char *fmt_name(void) { return upn(gtk_entry_get_text(GTK_ENTRY(FMT_NAME))); }
 static void fmt_check(void)
 {
 	char *a = fmt_name(), *b = upn(gtk_entry_get_text(GTK_ENTRY(FMT_CONF)));
-	gtk_dialog_set_response_sensitive(GTK_DIALOG(FMT_DL), GTK_RESPONSE_OK, !FMT_LOCK && !FMT_FIN && *a && !strcmp(a, b)); g_free(a); g_free(b);
+	gtk_dialog_set_response_sensitive(GTK_DIALOG(FMT_DL), GTK_RESPONSE_OK, !FMT_LOCK && !FMT_FIN && !FMT_BUSY && *a && !strcmp(a, b)); g_free(a); g_free(b);
 }
 static void fmt_rules(void)
 {
@@ -570,11 +585,14 @@ static gboolean fmt_tick(gpointer d)
 {
 	(void)d; RuiJ *j = get("job"); if (!j) return G_SOURCE_CONTINUE;
 	char *log = g_strdup(set_jstr(j, "log", "")); char **ls = g_strsplit(log, "\n", -1); int n = g_strv_length(ls);
-	for (; FMT_SEEN < n - 1; FMT_SEEN++) { const char *l = ls[FMT_SEEN]; int done = 0, tot = 0, sec = 0;
-		if (sscanf(l, "PROGRESS %d %d %d", &done, &tot, &sec) == 3) { double pc = tot > 0 ? 100.0 * done / tot : 0; char *m, *a = fmt_b(done), *b = fmt_b(tot);
+	for (; FMT_SEEN < n - 1; FMT_SEEN++) { const char *l = ls[FMT_SEEN]; long long done = 0, tot = 0; int sec = 0;
+		/* (1.6.3 Part 16's review: every real stick is over 2 GiB, which an int cannot hold; and PROGRESS's third number
+		   is format.sh's `date - T0`, the seconds gone by, so the time left is that share of the bytes still to write) */
+		if (sscanf(l, "PROGRESS %lld %lld %d", &done, &tot, &sec) == 3) { double pc = tot > 0 ? 100.0 * (double)done / (double)tot : 0; char *m, *a = fmt_b((double)done), *b = fmt_b((double)tot);
 			if (pc > 99) pc = 99; gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(FMT_BAR), pc / 100);
-			if (sec > 0) { char *left = sec >= 120 ? g_strdup_printf("about %d minutes left", (sec + 30) / 60) : g_strdup_printf("about %d seconds left", sec);
-				m = g_strdup_printf("Erasing every byte: %.0f %% (%s of %s) · %s", pc, a, b, left); g_free(left); }
+			long long left = (sec > 0 && done > 0) ? (long long)((double)sec * (double)(tot - done) / (double)done + 0.5) : 0;
+			if (left > 0) { char *ls2 = left >= 120 ? g_strdup_printf("about %lld minutes left", (left + 30) / 60) : g_strdup_printf("about %lld seconds left", left);
+				m = g_strdup_printf("Erasing every byte: %.0f %% (%s of %s) · %s", pc, a, b, ls2); g_free(ls2); }
 			else m = g_strdup_printf("Erasing every byte: %.0f %%", pc);
 			gtk_label_set_text(GTK_LABEL(FMT_MSG), m); g_free(m); g_free(a); g_free(b); }
 		else if (!strncmp(l, "READY ", 6)) snprintf(FMT_READY, sizeof FMT_READY, "%s", g_strstrip((char *)l + 6));
@@ -585,33 +603,53 @@ static gboolean fmt_tick(gpointer d)
 	if (!jb(j, "running") && st == st && st >= 0) {
 		char *ll = g_strstrip(g_strdup(log)), *p = strrchr(ll, '\n'), *last = p ? p + 1 : ll, *m;
 		int ok = st == 0; if (!*last) last = ok ? "The drive is ready." : "The drive could not be formatted.";
-		m = ok ? g_strdup_printf("✅ %s", last) : (st >= 10 && st <= 13) ? g_strdup_printf("❌ %s Format it again.", last) : g_strdup_printf("❌ %s", last);
+		/* (format.sh's fail() already ends with "format it again.": say it once) */
+		const char *sfx = "format it again."; size_t ll2 = strlen(last), sl = strlen(sfx); int has = ll2 >= sl;
+		for (size_t i = 0; has && i < sl; i++) if (g_ascii_tolower(last[ll2 - sl + i]) != sfx[i]) has = 0;
+		m = ok ? g_strdup_printf("✅ %s", last) : (st >= 10 && st <= 13 && !has) ? g_strdup_printf("❌ %s Format it again.", last) : g_strdup_printf("❌ %s", last);
 		gtk_label_set_text(GTK_LABEL(FMT_MSG), m); g_free(m);
 		if (ok) { gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(FMT_BAR), 1);
 			set_notify("The drive is formatted", last, 0);
 			if (*FMT_READY) { char a[80]; snprintf(a, sizeof a, "explorer-drive %s", FMT_READY); rui_shell(SW, a); } }
 		else set_notify("The drive could not be formatted", last, 1);
 		{ GtkWidget *k = gtk_dialog_get_widget_for_response(GTK_DIALOG(FMT_DL), GTK_RESPONSE_OK), *c = gtk_dialog_get_widget_for_response(GTK_DIALOG(FMT_DL), GTK_RESPONSE_CANCEL);
-			if (k) gtk_widget_hide(k); if (c) gtk_button_set_label(GTK_BUTTON(c), "Done"); }
+			if (k) gtk_widget_hide(k); if (c) { gtk_button_set_label(GTK_BUTTON(c), "Done"); gtk_widget_set_sensitive(c, TRUE); } }
 		FMT_FIN = 1; FMT_LOCK = 0; FMT_TICK = 0; g_free(ll); rui_jfree(j); g_free(log); return G_SOURCE_REMOVE; }
 	rui_jfree(j); g_free(log); return G_SOURCE_CONTINUE;
 }
 /* the request, the page's own: a rescue question on 409 "need":"rescue" (asked once, and only the person's Yes sends it) */
 static void fmt_start(int rescue)
 {
+	/* (1.6.3 Part 16's review: the drive is read once more, just before it is erased -- another stick under the same name
+	   is not the one the person checked -- and the name is escaped, so a name with & or a space cannot add confirm=rescue
+	   or mode=zero to the request) */
+	if (!rescue) { char pp[200], *ee = g_uri_escape_string(FMT_DEV, NULL, FALSE); snprintf(pp, sizeof pp, "drives/format-info?dev=%s", ee); g_free(ee);
+		RuiJ *now = get(pp), *n2 = now ? rui_jprop(now, "stick") : NULL, *o2 = FMT_INFO ? rui_jprop(FMT_INFO, "stick") : NULL;
+		RuiJ *np = n2 ? rui_jprop(n2, "parts") : NULL, *op = o2 ? rui_jprop(o2, "parts") : NULL;
+		int diff = !n2 || !o2 || jnum(n2, "bytes") != jnum(o2, "bytes") || strcmp(set_jstr(n2, "model", ""), set_jstr(o2, "model", "")) != 0
+			|| (np ? rui_jlen(np) : 0) != (op ? rui_jlen(op) : 0);
+		if (now) rui_jfree(now);
+		if (diff) { gtk_label_set_text(GTK_LABEL(FMT_MSG), "The drive changed while this was open: close this and choose it again. Nothing was changed.");
+			FMT_LOCK = 0; fmt_check(); return; } }
 	char *d = g_uri_escape_string(FMT_DEV, NULL, FALSE), *f = g_uri_escape_string(FMT_KIND, NULL, FALSE), *l = fmt_name();
-	char *p = g_strdup_printf("drives/format?dev=%s&fs=%s&label=%s&mode=%s%s", d, f, *l ? l : "USB STICK", FMT_ZERO ? "zero" : "quick", rescue ? "&confirm=rescue" : "");
+	char *ln = g_uri_escape_string(*l ? l : "USB STICK", NULL, FALSE);
+	char *p = g_strdup_printf("drives/format?dev=%s&fs=%s&label=%s&mode=%s%s", d, f, ln, FMT_ZERO ? "zero" : "quick", rescue ? "&confirm=rescue" : "");
+	g_free(ln);
 	char q[700], *out = NULL; snprintf(q, sizeof q, "/api/%s", p); int c = rui_http("POST", q, NULL, 0, &out, NULL); RuiJ *j = out ? rui_jparse(out) : NULL; g_free(out);
 	set_note("POST %s %d", p, c);
 	if (c != 200 || !j) {
 		const char *need = j ? set_jstr(j, "need", "") : "", *e = j ? set_jstr(j, "error", "") : "rudolfd did not answer";
 		if (!rescue && !strcmp(need, "rescue")) { int yes = fmt_question(e); rui_jfree(j); g_free(p); g_free(d); g_free(f); g_free(l);
+			gtk_dialog_set_response_sensitive(GTK_DIALOG(FMT_DL), GTK_RESPONSE_CANCEL, TRUE);
 			if (yes) { fmt_start(1); return; }
 			gtk_label_set_text(GTK_LABEL(FMT_MSG), "Nothing was changed."); FMT_LOCK = 0; fmt_check(); return; }
 		{ char *m = g_strdup_printf("Nothing was changed: %s", *e ? e : "request failed"); gtk_label_set_text(GTK_LABEL(FMT_MSG), m); g_free(m); }
-		rui_jfree(j); g_free(p); g_free(d); g_free(f); g_free(l); FMT_LOCK = 0; fmt_check(); return; }
+		rui_jfree(j); g_free(p); g_free(d); g_free(f); g_free(l); FMT_LOCK = 0; gtk_dialog_set_response_sensitive(GTK_DIALOG(FMT_DL), GTK_RESPONSE_CANCEL, TRUE); fmt_check(); return; }
 	rui_jfree(j); g_free(p); g_free(d); g_free(f); g_free(l);
 	FMT_SEEN = 0; FMT_READY[0] = 0; FMT_LOCK = 1; gtk_dialog_set_response_sensitive(GTK_DIALOG(FMT_DL), GTK_RESPONSE_OK, FALSE);
+	/* (1.6.3 Part 16's review: Close is off while the job runs, as the page's is -- it used to end the dialog with the
+	   job's timer still writing to the destroyed bar and message) */
+	gtk_dialog_set_response_sensitive(GTK_DIALOG(FMT_DL), GTK_RESPONSE_CANCEL, FALSE);
 	gtk_widget_show(FMT_BAR); gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(FMT_BAR), 0); gtk_label_set_text(GTK_LABEL(FMT_MSG), "Starting…");
 	if (!FMT_TICK) FMT_TICK = g_timeout_add(900, fmt_tick, NULL);
 }
@@ -629,11 +667,14 @@ static void fmt_dialog(const char *dev)
 	if (!FMT_INFO) { set_notify("Format", "rudolfd did not answer.", 1); return; }
 	RuiJ *st = rui_jprop(FMT_INFO, "stick"); if (!st) st = FMT_INFO;
 	snprintf(FMT_DEV, sizeof FMT_DEV, "%s", dev); FMT_READY[0] = 0; FMT_ZERO = 0; FMT_SEEN = 0; FMT_LOCK = 0; FMT_FIN = 0; FMT_TICK = 0;
+	FMT_BUSY = *set_jstr(FMT_INFO, "busy", "") ? 1 : 0;
 	FMT_DL = gtk_dialog_new_with_buttons("Format this drive?", GTK_WINDOW(SW->win), GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
 		"Close", GTK_RESPONSE_CANCEL, "Format", GTK_RESPONSE_OK, NULL);
 	GtkWidget *ca = gtk_dialog_get_content_area(GTK_DIALOG(FMT_DL)); gtk_container_set_border_width(GTK_CONTAINER(ca), 12);
 	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2); gtk_box_pack_start(GTK_BOX(ca), box, FALSE, FALSE, 0);
 	/* (what is on it now: size, model, its partitions with their names, kinds and sizes, and what it holds) */
+	/* (can:false shows rudolfd's why and nothing else, as the contract says) */
+	int canFmt = jb(FMT_INFO, "can");
 	GString *sm = g_string_new(NULL); char *sz = gb(jnum(st, "bytes")); g_string_append(sm, sz); g_free(sz);
 	if (*set_jstr(st, "model", "")) g_string_append_printf(sm, " · %s", set_jstr(st, "model", ""));
 	g_string_append(sm, ". ");
@@ -643,14 +684,14 @@ static void fmt_dialog(const char *dev)
 			g_free(b); g_free(f2); }
 		g_string_append(sm, "."); } else g_string_append(sm, "On it: nothing; the whole drive is empty.");
 	if (jb(st, "rudolf")) g_string_append(sm, " This is a Rudolf OS stick."); if (jb(st, "image")) g_string_append(sm, " This is a disc image written by another program.");
-	{ GtkWidget *l = gtk_label_new(sm->str); gtk_label_set_xalign(GTK_LABEL(l), 0); gtk_label_set_line_wrap(GTK_LABEL(l), TRUE); gtk_label_set_max_width_chars(GTK_LABEL(l), 70);
+	if (canFmt) { GtkWidget *l = gtk_label_new(sm->str); gtk_label_set_xalign(GTK_LABEL(l), 0); gtk_label_set_line_wrap(GTK_LABEL(l), TRUE); gtk_label_set_max_width_chars(GTK_LABEL(l), 70);
 		p_label_named("fmtsum", l); gtk_box_pack_start(GTK_BOX(box), l, FALSE, FALSE, 2); }
 	g_string_free(sm, TRUE);
 	if (!jb(FMT_INFO, "can")) { GtkWidget *l = gtk_label_new(set_jstr(FMT_INFO, "why", "This drive may not be formatted.")); gtk_label_set_xalign(GTK_LABEL(l), 0); gtk_label_set_line_wrap(GTK_LABEL(l), TRUE);
 		gtk_label_set_max_width_chars(GTK_LABEL(l), 70); p_label_named("fmtwhy", l); gtk_box_pack_start(GTK_BOX(box), l, FALSE, FALSE, 2);
 		gtk_widget_show_all(FMT_DL); gtk_dialog_set_response_sensitive(GTK_DIALOG(FMT_DL), GTK_RESPONSE_OK, FALSE);
 		set_note("ask fmt denied"); gtk_dialog_run(GTK_DIALOG(FMT_DL)); gtk_widget_destroy(FMT_DL); rui_jfree(FMT_INFO); FMT_INFO = NULL; return; }
-	if (*set_jstr(FMT_INFO, "busy", "")) { char *m = g_strdup_printf("Wait until Rudolf OS has finished “%s”.", set_jstr(FMT_INFO, "busy", ""));
+	if (FMT_BUSY) { char *m = g_strdup_printf("Wait until Rudolf OS has finished “%s”.", set_jstr(FMT_INFO, "busy", ""));
 		GtkWidget *l = gtk_label_new(m); gtk_label_set_xalign(GTK_LABEL(l), 0); gtk_label_set_line_wrap(GTK_LABEL(l), TRUE); p_label_named("fmtbusy", l); gtk_box_pack_start(GTK_BOX(box), l, FALSE, FALSE, 2); g_free(m); }
 	/* the kinds this Rudolf OS can make, the size's suggestion chosen */
 	const char *sg = set_jstr(st, "suggest", ""); FMT_KIND[0] = 0;
@@ -658,7 +699,7 @@ static void fmt_dialog(const char *dev)
 	if (!*FMT_KIND) { RuiJ *k = rui_jprop(st, "kinds"); if (k && rui_jlen(k)) snprintf(FMT_KIND, sizeof FMT_KIND, "%s", rui_jsval(rui_jat(k, 0)) ? rui_jsval(rui_jat(k, 0)) : ""); }
 	{ GtkWidget *kb = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1), *g1 = NULL, *sug = NULL;
 		GtkWidget *h = gtk_label_new("Kind"); gtk_label_set_xalign(GTK_LABEL(h), 0); gtk_box_pack_start(GTK_BOX(kb), h, FALSE, FALSE, 2);
-		for (int i = 0; i < 4; i++) { if (!fmt_kind_ok(st)) break; char *t = g_strdup_printf("%s — %s", FKL[i], FKW[i]); GtkWidget *r = g1 ? gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(g1), t) : gtk_radio_button_new_with_label(NULL, t);
+		for (int i = 0; i < 4; i++) { if (!fmt_has(st, FK[i])) continue; char *t = g_strdup_printf("%s — %s", FKL[i], FKW[i]); GtkWidget *r = g1 ? gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(g1), t) : gtk_radio_button_new_with_label(NULL, t);
 			g_free(t); g_object_set_data(G_OBJECT(r), "k", (gpointer)FK[i]); g_signal_connect(r, "toggled", G_CALLBACK(on_fkind), NULL); gtk_box_pack_start(GTK_BOX(kb), r, FALSE, FALSE, 0);
 			if (!g1) g1 = r; if (!strcmp(FK[i], FMT_KIND)) sug = r; }
 		if (!g1) { GtkWidget *l = gtk_label_new("Rudolf OS has no way to make a file system here: format this drive on another computer."); gtk_label_set_xalign(GTK_LABEL(l), 0); gtk_box_pack_start(GTK_BOX(kb), l, FALSE, FALSE, 2); }
@@ -686,7 +727,9 @@ static void fmt_dialog(const char *dev)
 	g_signal_connect(FMT_DL, "response", G_CALLBACK(on_fmt_response), NULL);
 	fmt_rules(); gtk_dialog_set_response_sensitive(GTK_DIALOG(FMT_DL), GTK_RESPONSE_OK, FALSE); gtk_entry_set_text(GTK_ENTRY(FMT_CONF), "");
 	set_note("ask fmt %s", FMT_DEV);
-	gtk_dialog_run(GTK_DIALOG(FMT_DL)); gtk_widget_destroy(FMT_DL); rui_jfree(FMT_INFO); FMT_INFO = NULL; FMT_FIN = 0; FMT_LOCK = 0; FMT_TICK = 0;
+	gtk_dialog_run(GTK_DIALOG(FMT_DL));
+	if (FMT_TICK) { g_source_remove(FMT_TICK); FMT_TICK = 0; }   /* (nothing of the timer is left looking at a destroyed dialog) */
+	gtk_widget_destroy(FMT_DL); rui_jfree(FMT_INFO); FMT_INFO = NULL; FMT_FIN = 0; FMT_LOCK = 0; FMT_BUSY = 0;
 }
 static void on_fmt(GtkButton *b, gpointer d) { (void)b; fmt_dialog((const char *)d); if (!strcmp(set_page(), "stor") || !strcmp(set_page(), "upd")) set_show_keep(set_page()); }
 /* Settings › Storage and backup › Drives: Format… beside each removable drive */
