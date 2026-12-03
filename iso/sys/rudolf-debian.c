@@ -165,6 +165,45 @@ static int bindmnt(const char *src, const char *dst, int dir)
 	if (dir) mkdirs(dst, 0755); else if (access(dst, F_OK)) { int f = open(dst, O_WRONLY | O_CREAT, 0644); if (f >= 0) close(f); }
 	return mount(src, dst, NULL, MS_BIND | MS_REC, NULL);
 }
+/* 1.6.3: Debian's sudo stand-in (mkdebian.sh puts Rudolf OS's /usr/lib/rudolf/debian-sudo at /usr/local/bin/sudo until Debian's own
+   sudo is installed) kept current in a Debian set up by an older Rudolf OS: the older one gave su a command's own input as the
+   password ("echo ... | sudo tee FILE" failed, the password shown as typed). Bound read only over it, as rudolf-fetch is, only
+   while that file is still the stand-in (a regular file, not a link, that says so in its first lines): a sudo the person put
+   there is left alone, and Debian's own (/usr/bin/sudo, which the stand-in runs first) is never touched. */
+#ifndef SUDO_STANDIN
+#define SUDO_STANDIN "/usr/lib/rudolf/debian-sudo"
+#endif
+static void sudo_current(void)
+{
+	const char *p = ROOT "/usr/local/bin/sudo"; struct stat st; char h[512] = "";
+	if (access(SUDO_STANDIN, R_OK) || lstat(p, &st) || !S_ISREG(st.st_mode)) return;
+	int f = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC); if (f < 0) return;
+	ssize_t n = read(f, h, sizeof h - 1); close(f); if (n <= 0) return; h[n] = 0;
+	if (!strstr(h, "\n# Rudolf OS: runs a command as root inside Debian")) return;
+	if (!bindmnt(SUDO_STANDIN, p, 0)) mount(NULL, p, NULL, MS_REMOUNT | MS_BIND | MS_RDONLY, NULL);
+}
+/* 1.6.3: what the Linux terminal says for a command Debian does not have (Rudolf OS's /usr/lib/rudolf/debian-cnf: the package that
+   has it, and how to install it), at /usr/lib/command-not-found, which Debian's /etc/bash.bashrc runs. Written (a copy, not bound:
+   Debian's own command-not-found package may replace it) when there is none, and kept current while it is still Rudolf OS's (a
+   regular file, not a link, that says so); never written through a link. */
+#ifndef CNF_SRC
+#define CNF_SRC "/usr/lib/rudolf/debian-cnf"
+#endif
+static void cnf_current(void)
+{
+	const char *p = ROOT "/usr/lib/command-not-found"; size_t n = 0; char *w = slurp(CNF_SRC, &n); struct stat st;
+	if (!w || !n) { free(w); return; }
+	if (!lstat(p, &st)) {
+		if (!S_ISREG(st.st_mode)) { free(w); return; }
+		int f = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC); char h[600] = ""; ssize_t k = f >= 0 ? read(f, h, sizeof h - 1) : -1; if (f >= 0) close(f);
+		if (k <= 0 || (h[k] = 0, !strstr(h, "\n# Rudolf OS: what the Linux terminal says for a command Debian does not have"))) { free(w); return; }
+		char *o = slurp(p, NULL); int same = o && strlen(o) == n && !memcmp(o, w, n); free(o); if (same) { free(w); return; }
+	}
+	char t[300]; snprintf(t, sizeof t, ROOT "/usr/lib/.command-not-found.%d", (int)getpid());
+	int f = open(t, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0755);
+	if (f >= 0) { int ok = write(f, w, n) == (ssize_t)n; ok = !fchmod(f, 0755) && ok; close(f); if (!ok || rename(t, p)) unlink(t); }
+	free(w);
+}
 /* 1.6.2 (docs/plan-1.6.2.md Part 34, step 4): Linux apps (Simple Scan) use the network scanners Rudolf OS found: its list
    (/persist/etc/rudolf/scanners.conf, sane-airscan's settings that rudolfd writes after each Find scanners; their own
    discovery off) bound read only over Debian's /etc/sane.d/airscan.conf, when Debian has SANE (its /etc/sane.d). They
@@ -322,6 +361,7 @@ homed:
 		write_str(ROOT OPEN_SHARE "/applications/mimeapps.list", "[Default Applications]\nx-scheme-handler/http=rudolf-open.desktop\n"
 			"x-scheme-handler/https=rudolf-open.desktop\nx-scheme-handler/mailto=rudolf-open.desktop\ntext/html=rudolf-open.desktop\napplication/xhtml+xml=rudolf-open.desktop\n");
 	}
+	sudo_current(); cnf_current();   /* 1.6.3 */
 	sethostname("rudolf", 6);
 	if (chdir(ROOT)) KFAIL(15);
 	mkdir(".oldroot", 0700);

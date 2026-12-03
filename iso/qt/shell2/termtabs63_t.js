@@ -14,7 +14,8 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
   s.writeHead(200); fs.createReadStream(f).pipe(s) }).listen(PORT, '127.0.0.1');
 (async () => {
   const b = await chromium.launch({executablePath: process.argv[2] || undefined, args: ['--disable-gpu']});
-  const p = await (await b.newContext({viewport: {width: 1280, height: 800}})).newPage(); const errs = [];
+  const ctx = await b.newContext({viewport: {width: 1280, height: 800}}); await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);   // (7: the Paste key)
+  const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(String(e.message).slice(0, 200)));
   // the desktop with a daemon behind it (a browser alone has none, and then Linux cannot be offered at all)
   await p.addInitScript(() => { window.RUDOLFD = {token: 'test-token'} });
@@ -26,7 +27,9 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
     try { svj('bd95setup', 1) } catch (e) {} ['oobe', 'login'].forEach(i => { const o = document.getElementById(i); o && o.remove() }); USER = USER || ACCTS[0];
     window.__st = {installed: true, persist: true, version: '13', size: 0, free: 0};
     window.__fails = 0; window.__calls = 0;
-    window.lxApi = async (u) => {
+    window.__writes = [];
+    window.lxApi = async (u, body) => {
+      if (u.startsWith('term/write')) { window.__writes.push(new TextDecoder().decode(body)); return {ok: true} }
       if (u.startsWith('debian/status')) { window.__calls++; if (window.__fails > 0) { window.__fails--; throw new Error('rudolfd is not ready') } return {...window.__st} }
       if (u.startsWith('debian/apps')) return {apps: []};
       if (u.startsWith('term/open')) return {id: 't1'};
@@ -118,6 +121,17 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
   await p.evaluate(() => { const u = termOpen(); [...u.W.body.querySelectorAll('.dttab')].filter(t => /Debian/.test(t.textContent)).forEach(t => { const x = t.querySelector('b'); x && x.click() }) }); await wait(700);
   ok('...and a Linux tab closed while its command runs takes its report with it', (await tp()).every(x => !/=busy$/.test(x)) , await tp());
   await p.evaluate(() => { window.__busy = undefined });
+
+  // ---- 7. (1.6.3) pasting (the Paste key, Ctrl+Shift+V) goes through xterm.js's own paste: when bash asked for bracketed paste
+  //         (\e[?2004h, as it does at its prompt) the text comes marked as pasted, so a pasted block waits at the prompt for Enter and
+  //         no line of it runs by itself (nor is taken by a password prompt); when the program did not ask, newlines as Enter
+  await p.evaluate(() => { terminalApp('linux') }); await wait(1500);
+  const paste = async (mode, text) => { await p.evaluate(m => { window.__out = m }, mode); await wait(600);
+    await p.evaluate(t => navigator.clipboard.writeText(t), text); await p.evaluate(() => { window.__writes = [] });
+    await p.evaluate(() => { const W = termOpen().W; W.body.querySelector("[data-k='Paste']").click() }); await wait(800);
+    return p.evaluate(() => window.__writes.join('')) };
+  const w1 = await paste('\x1b[?2004h$ ', 'echo one\necho two\n'), w2 = await paste('\x1b[?2004l', 'echo one\r\necho two');
+  ok('pasting a block where bash asked for bracketed paste: marked as pasted, so it waits for Enter; else each newline is Enter', w1 == '\x1b[200~echo one\recho two\r\x1b[201~' && w2 == 'echo one\recho two', [JSON.stringify(w1), JSON.stringify(w2)]);
 
   ok('no page errors', !errs.length, errs);
   console.log(R.filter(Boolean).length + '/' + R.length + ' passed'); await b.close(); srv.close(); process.exit(R.every(Boolean) ? 0 : 1)

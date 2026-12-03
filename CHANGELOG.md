@@ -8,6 +8,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **The Linux terminal's `sudo` with a pipe**: `echo ... | sudo tee FILE` showed the password as it was typed and failed. The
+  password is now asked on the terminal, hidden, and the command still gets its input. `sudo useradd` and other system commands are
+  found, and `sudo -i`, `sudo -u USER` and the other common options work. A Debian set up before gets the fix at its next start.
+- Fixed: **Pasting into the Linux terminal no longer runs each line at once**: a pasted block waits at the prompt until Enter.
+- Added: **"command not found" in the Linux terminal says how to install it**: "Command 'curl' not found, but it can be installed
+  with: sudo apt install curl".
 - Fixed: **the Lite desktop looks as Chromium mode does**, checked picture by picture against Chromium (iso/qt/webkit/litesame163_t.sh, in
   the Lite engine check, light and dark): Chromium's scrollbars, lists, check boxes and text boxes (as Native's windows have them), text
   hinted as Chromium's, lists and Settings' scrolling the same height; and the session's sound start gives PulseAudio and PipeWire the
