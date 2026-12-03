@@ -15,6 +15,10 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   the start menu, the taskbar's pop-ups and right-click menus in place; LitePoint's own colour and light rows go while Fade is
   chosen for windows. The native desktop lists both choices but draws LitePoint alone: Fade is named "not on the native desktop
   yet" there, and an account that chose Fade elsewhere gets LitePoint until Native's Fade is built and measured (item 5).
+- New: **Rudolf OS's own emoji font, Twemoji Mozilla, so Chromium, Lite and Native draw every emoji the same** (the VPN check's
+  two network pop-up pictures, 2.86 % and 2.46 % against its 2 % limit): the image, every update and the check's own runners carry
+  it, and it is in the repository with its licences (Apache-2.0 for its build, CC-BY-4.0 for Twemoji's art, the credit in Help ›
+  Licences). The recently-closed list's 🗗, which neither Twemoji nor Noto has, is a 🖥 now.
 - Fixed: **the Oracle file check's page job, case 1** (about half the runs: round 0's WELCOME.HTM read as "Opening WELCOME.HTM…"):
   the fresh-window wait (#923) stopped at the first height above zero, which the "Opening …" placeholder has (47 px). It now waits
   for the page's own text, as the one-window loop already did; the check is the same.
