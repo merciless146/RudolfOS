@@ -8,6 +8,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: a Windows program's screens that are web pages inside it (Internet Explorer's WebBrowser control) were plain white, as
+  some of Starport GE's (the owner, 2026-12-03): Debian's Wine does not fetch Wine Gecko and Debian has no package of it. Rudolf
+  OS now fetches it when Wine is installed and with Debian's update (about 105 MB, from WineHQ, checked against the sums Wine
+  itself holds); Wine installs it into an account's Windows programs the first time one needs it (docs/plan-1.6.3.md Part 23).
 - New: **Format a USB stick** (docs/plan-1.6.3.md Part 16, items 1, 2, 3 and 6): right-click a stick or memory card in File Explorer's
   Drives › Format…, Settings › Storage and backup › Drives beside each one, and Settings › Update and recovery › Format… beside a
   Rudolf OS stick ("Make it an ordinary stick again"). The dialog says what is on the drive and its size, offers FAT32, exFAT, NTFS or

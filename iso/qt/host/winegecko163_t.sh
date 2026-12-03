@@ -1,5 +1,5 @@
 #!/bin/sh
-# 1.6.3 (docs/plan-1.6.3.md Part 44; the owner, 2026-12-03: some of Starport GE's screens show a plain white rectangle over the
+# 1.6.3 (docs/plan-1.6.3.md Part 23; the owner, 2026-12-03: some of Starport GE's screens show a plain white rectangle over the
 # game, its bottom bar and EXIT button still drawn below). Run as root in Debian 13 (trixie) with Debian's Wine as rudolf-debian's
 # "wine" command installs it, Xvfb, ImageMagick and mingw-w64 (winegecko-check.yml), with the network (WineHQ). It starts its own
 # Xvfb and its own Wine prefixes, and stops only those (wineserver -k with its own WINEPREFIX). The script it checks is

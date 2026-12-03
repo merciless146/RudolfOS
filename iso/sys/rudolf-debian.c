@@ -918,7 +918,7 @@ static void titlebar_ask(const char *id)
 	"echo '# room'; df -h /home /tmp 2>&1 | head -4; " \
 	"echo '# the newest logs'; find " RUND " -maxdepth 1 -name '*.log' -uid $(id -u) -printf '%T@ %p\\n' 2>/dev/null | sort -rn | head -3 | cut -d' ' -f2- | while read -r f; do echo \"--- $f\"; tail -12 \"$f\"; done"
 #endif
-/* 1.6.3 (docs/plan-1.6.3.md Part 44; the owner, 2026-12-03: some of Starport GE's screens were a plain white rectangle over
+/* 1.6.3 (docs/plan-1.6.3.md Part 23; the owner, 2026-12-03: some of Starport GE's screens were a plain white rectangle over
    the game, its own bottom bar still drawn below). A Windows program that shows a web page inside its window (Internet
    Explorer's WebBrowser control, MSHTML) needs Wine Gecko; without it Wine says "Could not find Wine Gecko. HTML rendering
    will be disabled." in the program's log and the page's place stays white. Debian's Wine has Wine's download of it turned

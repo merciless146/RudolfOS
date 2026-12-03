@@ -1,4 +1,4 @@
-# 1.6.3 (docs/plan-1.6.3.md Part 44; the owner, 2026-12-03: some of Starport GE's screens show a plain white rectangle over the game).
+# 1.6.3 (docs/plan-1.6.3.md Part 23; the owner, 2026-12-03: some of Starport GE's screens show a plain white rectangle over the game).
 # In Debian 13 (trixie), as Rudolf OS's Debian, with Debian's Wine as rudolf-debian's "wine" command installs it: a stand-in game
 # (fixtures/wwhite.c, 32-bit) whose screen holds an embedded web browser (Internet Explorer's WebBrowser control) or a DirectDraw
 # surface, on Xvfb; its pixels read. Checks only, nothing published.

@@ -1,4 +1,4 @@
-/* 1.6.3 (docs/plan-1.6.3.md Part 44; the owner, 2026-12-03: some of Starport GE's screens show a plain white rectangle
+/* 1.6.3 (docs/plan-1.6.3.md Part 23; the owner, 2026-12-03: some of Starport GE's screens show a plain white rectangle
    over the game, with the game's bottom bar and its EXIT button still drawn below it). A stand-in for a Windows game,
    built with mingw-w64 as a 32-bit program and run in Debian's Wine on Xvfb by winegecko163_t.sh:
      wwhite browser FILE   a borderless 640x480 window at 0,0 (as a game's) with its bottom bar drawn by the game (GDI, green,

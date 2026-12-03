@@ -3782,6 +3782,40 @@ makes it, typed at in a login shell on a pseudo-terminal (`qt/host/debterm163_t.
   asks once, then a second `sudo whoami` within 15 minutes does not ask; `curl -I https://debian.org` answers; `nano` and `less`
   open. (Debian's sudo inside Rudolf OS's user namespace is only checked here: CI runs it as real root in a chroot.)
 
+### Part 23. Windows programs: screens that are web pages showed white (Starport GE; the owner, 2026-12-03 07:15 CST; both editions)
+The owner's photo: Starport GE runs, but after some of its options a plain white rectangle covers almost the whole screen; along
+the bottom the game's own bar, part of its background and its EXIT button are still drawn, and the pointer moves over the white.
+Investigated unattended by a scheduled task (branch `wine-gecko-white`, Claude), without the game:
+1. **The cause, reproduced:** a screen drawn by an embedded web browser (Internet Explorer's WebBrowser control, MSHTML) needs
+   Wine Gecko. Debian's Wine (Debian 13's 10.0~repack-6, as `rudolf-debian wine` installs it) has Wine's download of Gecko and
+   Mono turned off, and Debian has no package of either: its README.Debian says to put the installer in /usr/share/wine/gecko/
+   by hand. So no Rudolf OS ever had Gecko, and every such screen stays white. A stand-in game (qt/host/fixtures/wwhite.c,
+   32-bit; a borderless window with its bottom bar drawn by the game and a web page above it) in that Wine on Xvfb shows
+   exactly the owner's picture: the page's place #FFFFFF, the game's bar drawn, and in the program's log `Could not find Wine
+   Gecko. HTML rendering will be disabled.` (winegecko163_t.sh case 1, workflow winegecko-check.yml). Whether Starport GE's
+   screens are web pages is not published anywhere this task could read; the picture fits, and the owner's log can say (below).
+2. **Ruled out, or less likely:** the renderer (DirectDraw through wined3d draws in the same window and Wine, case 2); a second
+   window stacked over the game by Rudolf OS's window handling (a WebBrowser control is a child of the game's window, drawn
+   into it, not a window of its own; the bottom strip in the photo is the game's own window, so the white is inside it).
+3. **Fixed:** rudolf-debian fetches Wine Gecko as root when Wine is installed, and with Debian's update (the desktop runs it
+   daily, or Settings › Apps › Linux › Update Debian) when Wine is there: the exact files this Wine's own appwiz.cpl names (now
+   2.47.4, 32- and 64-bit, 55 + 54 MB) from WineHQ (dl.winehq.org), each kept only when its SHA-256 is the one the same
+   appwiz.cpl holds (Wine itself checks no sum for /usr/share/); nothing is fetched again once there. Wine installs it into an
+   account's prefix by itself the first time a program needs it, the owner's old prefix too (cases 3-6). Not shipped in the
+   image (Wine itself is downloaded the same way); Wine Gecko is Mozilla's Gecko built for Wine, under the Mozilla Public
+   License 2.0. The readings a Windows program's failure box shows gain a "Wine Gecko" line. Nothing of the per-account users,
+   rudolfd's confinement or the signatures changes: the files are read by Wine as each account, like the rest of Wine.
+4. **Not done:** Wine Mono (.NET programs; about 80 MB more), the same way, if a program ever needs it.
+5. **The owner's checklist (the Vivobook or the Dell, in a conversation):**
+   - Before the update, in the Linux terminal: `grep -il "could not find wine gecko" /run/rudolf/debian/*.log` names
+     Starport GE's log if this is the cause (after the white screen has been seen once since the last start).
+   - After a build with this part: Settings › Apps › Linux › Update Debian (or wait a day); then `ls /usr/share/wine/gecko` in the
+     Linux terminal shows wine-gecko-2.47.4-x86.msi and wine-gecko-2.47.4-x86_64.msi.
+   - Starport GE, the same option: the first time it may take 10-20 s while Wine installs Gecko into the account's prefix; then the
+     screen shows what the game means it to. Which options did it before (for the record).
+   - If it stays white: which option; and, in the Linux terminal, `cd ~/.wine/drive_c/users/rudolf/StarportGE && WINEDEBUG=+mshtml,+loaddll,+ddraw,+d3d wine Launcher.exe 2> ~/starport-debug.log`,
+     the option chosen once, the game closed; the file's lines with "gecko", "mshtml", "err:" (`grep -i 'gecko\|mshtml\|err:' ~/starport-debug.log | head -40`).
+
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
 "Before a beta", item 5). Each is still on its part's branch or waiting on the owner. None of them makes the beta wrong.
