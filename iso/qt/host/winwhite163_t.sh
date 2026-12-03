@@ -35,15 +35,15 @@ ok "2. DirectDraw's surface is drawn (red), not white" "$([ "$MID" = C00000 ] &&
 run popup $P1 popup
 ok "3. a popup of the game's that is never painted is not white either (what was under it, or black)" "$([ "$MID" != FFFFFF ] && echo 1)" "$MID"
 # 4. rudolf-debian's own fetch (rudolf-wineaddons.h), as Debian's root
-gcc -I$H/../../../sys -o $T/addons $H/fixtures/wineaddons_sh.c && $T/addons > $T/addons.sh
+gcc -I$H/../../../sys -o $T/addons $H/fixtures/wineaddons_sh.c && $T/addons > $T/addons.sh || { echo "FAIL build of the fetch script"; exit 1; }
 sh $T/addons.sh > $T/a1.txt 2>&1; R1=$?; cat $T/a1.txt
 # (the checksums Wine itself was built with: each appwiz.cpl has its own architecture's)
 A32=$(tr -d '\000' < /usr/lib/i386-linux-gnu/wine/i386-windows/appwiz.cpl | grep -aoE '[0-9a-f]{64}' | sort -u)
 A64=$(tr -d '\000' < /usr/lib/x86_64-linux-gnu/wine/x86_64-windows/appwiz.cpl | grep -aoE '[0-9a-f]{64}' | sort -u)
 G86=$(ls $GD/wine-gecko-*-x86.msi 2>/dev/null); G64=$(ls $GD/wine-gecko-*-x86_64.msi 2>/dev/null)
 S86=$(sha256sum < "${G86:-/dev/null}" | cut -d' ' -f1); S64=$(sha256sum < "${G64:-/dev/null}" | cut -d' ' -f1)
-ok "4. rudolf-debian's fetch: both of Wine Gecko's .msi files in /usr/share/wine/gecko, the version Wine wants, readable by everyone" "$([ $R1 = 0 ] && [ -n "$G86" ] && [ -n "$G64" ] && echo 1)$(tr -d '\000' < /usr/lib/i386-linux-gnu/wine/i386-windows/appwiz.cpl | grep -aq "$(basename "$G86")" && echo 1)$([ "$(stat -c %a $G86)" = 644 ] && echo 1)" "$R1 $(ls -l $GD)"
-ok "...each matching the checksum Debian's Wine was built with (its appwiz.cpl), the 32-bit and the 64-bit" "$(echo "$A32" | grep -qx "$S86" && echo 1)$(echo "$A64" | grep -qx "$S64" && echo 1)" "$S86 $S64 / $A32 / $A64"
+ok "4. rudolf-debian's fetch: both of Wine Gecko's .msi files in /usr/share/wine/gecko, the version Wine wants, readable by everyone" "$([ $R1 = 0 ] && [ -n "$G86" ] && [ -n "$G64" ] && tr -d '\000' < /usr/lib/i386-linux-gnu/wine/i386-windows/appwiz.cpl | grep -aq "$(basename "$G86")" && [ "$(stat -c %a $G86)" = 644 ] && echo 1)" "$R1 $(ls -l $GD)"
+ok "...each matching the checksum Debian's Wine was built with (its appwiz.cpl), the 32-bit and the 64-bit" "$(echo "$A32" | grep -qx "$S86" && echo "$A64" | grep -qx "$S64" && echo 1)" "$S86 $S64 / $A32 / $A64"
 sh $T/addons.sh > $T/a2.txt 2>&1; R2=$?
 ok "5. run again (Debian's update): already there, nothing downloaded" "$([ $R2 = 0 ] && [ "$(grep -c 'already there' $T/a2.txt)" = 2 ] && ! grep -q downloading $T/a2.txt && echo 1)" "$(cat $T/a2.txt)"
 echo damaged > $G86; sh $T/addons.sh > $T/a3.txt 2>&1; R3=$?
