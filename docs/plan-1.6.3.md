@@ -3692,6 +3692,37 @@ in `iso/systools/htmlsinks.json`.
   it needs a frame of its own with its own policy, as Ruffle's. (Done since: item 3c's rest, above.) Tests: `qt/shell2/csp163_t.js` (no eval in the built page
   and its files; the quick sum and the Calculator; under a policy that forbids eval, none tried).
 
+### Part 21. The Linux terminal before stable (the owner, 2026-12-02 21:18 CST; both editions)
+The owner, installing the Claude desktop app in the Linux terminal on Native: `echo "deb ..." | sudo tee FILE` showed the password as
+it was typed, then "su: Authentication failure". "This and any other terminal-based bugs needs to be fixed before promotion." **A
+promotion to stable waits for this part.** Branch `terminal-fixes` (Claude). Each fault was found in real Debian 13, as mkdebian.sh
+makes it, typed at in a login shell on a pseudo-terminal (`qt/host/debterm163_t.sh`, its workflow `debterm163-check.yml`):
+1. **sudo and a command's own input.** Until Debian's own sudo is installed, `sudo` is Rudolf OS's stand-in, which runs su; su asks
+   on its standard input, so a command given input of its own (`... | sudo tee FILE`, `sudo cmd < file`) gave su that input as the
+   password, could not hide what was typed, and failed (what was typed then ran as a command). Now the password is asked on the
+   terminal (/dev/tty) and the command still reads its input; with no terminal at all, it says so (and how). The stand-in is
+   Rudolf OS's own file (`/usr/lib/rudolf/debian-sudo`): mkdebian.sh installs it, and rudolf-debian binds it read only over an
+   installed Debian's (sudo_current) while that file is still the stand-in, so the fix reaches every Debian set up before, at its
+   next start, without waiting for the four-weekly image.
+2. **sudo and sbin.** su kept the caller's PATH, which has no sbin: `sudo useradd`, `sudo dpkg-reconfigure` and the like were "not
+   found". Now root's PATH, as Debian's sudo (secure_path).
+3. **sudo's options.** Only one leading option was dropped, the rest taken as the command: `sudo -i`, `sudo -u USER`, `sudo -E`
+   failed. Now -i and -s (a root shell, or the command through one), -u USER (runuser), -S, -n, -v, and -E -H -k -- taken.
+4. **Pasting.** The Terminal sent a paste as typed keys, each newline an Enter: a pasted block ran line by line at once (bash asks
+   for bracketed paste, which was bypassed), and a line of it could be taken by a password prompt. Now through xterm.js's own
+   paste (`term26.js`): marked as pasted, it waits at the prompt for Enter. (`termtabs63_t.js` case 7.) Native's and Lite's
+   WebKitGTK give the Paste key the clipboard as Chromium does (checked on 2.52).
+5. **"command not found" with no word of what to do.** Debian's minimal image has no curl, wget, nano, less, git, ssh or gpg, so the
+   instructions people follow ended there. Debian's /etc/bash.bashrc runs /usr/lib/command-not-found when it exists; Rudolf OS's
+   (`/usr/lib/rudolf/debian-cnf`, no package database needed) says which package has the command and the `sudo apt install` line
+   (with `apt update` first while APT has no lists). Written by mkdebian.sh, and by rudolf-debian at start when there is none or it
+   is still Rudolf OS's (cnf_current: a copy, so Debian's own command-not-found package can replace it).
+- **Left for the owner (a choice):** the stand-in asks for the password every time (Debian's sudo remembers it for 15 minutes):
+  `sudo apt install sudo` gives Debian's own. Whether setup should install Debian's sudo (and curl, ca-certificates, nano, less)
+  itself is the owner's: it needs the network at setup and makes it longer.
+- **The owner's checklist (Native, the Dell):** `echo test | sudo tee /tmp/t` asks without showing the password and writes the file;
+  `curl` says how to install it; paste two lines with the Paste key: they wait at the prompt until Enter.
+
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
 "Before a beta", item 5). Each is still on its part's branch or waiting on the owner. None of them makes the beta wrong.

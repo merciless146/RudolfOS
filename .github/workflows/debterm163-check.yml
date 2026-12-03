@@ -1,0 +1,29 @@
+name: Linux terminal (sudo, command not found, paste)
+# 1.6.3 (the owner, 2026-12-02: "This and any other terminal-based bugs needs to be fixed before promotion"): in real Debian 13 as
+# mkdebian.sh makes it, a login shell on a pseudo-terminal: the sudo stand-in (a command's own input, root's PATH, the options),
+# command-not-found, rudolf-debian keeping both current (iso/qt/host/debterm163_t.sh); the Terminal's paste (termtabs63_t.js).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/sys/root/usr/lib/rudolf/debian-sudo', 'iso/sys/root/usr/lib/rudolf/debian-cnf', 'iso/systools/mkdebian.sh', 'iso/sys/rudolf-debian.c',
+      'desktop/term26.js', 'iso/qt/host/debterm163_t.sh', 'iso/qt/shell2/termtabs63_t.js', '.github/workflows/debterm163-check.yml']
+permissions: {contents: read}
+jobs:
+  debian:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: "debterm163_t.sh: real Debian 13, typed at in a terminal"
+        run: sudo sh iso/qt/host/debterm163_t.sh
+      - name: rudolf-debian builds without a new warning
+        run: gcc -O2 -Wall -Wno-misleading-indentation -Wno-sequence-point -fsyntax-only iso/sys/rudolf-debian.c 2>cc.txt; cat cc.txt; ! grep -q warning cc.txt
+  paste:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "termtabs63_t.js: the Terminal's tabs and paste"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/termtabs63_t.js

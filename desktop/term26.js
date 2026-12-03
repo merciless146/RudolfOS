@@ -55,7 +55,10 @@ class DebSession{
  setPct(n){this.pct=n==null?null:Math.max(0,Math.min(100,n));this.report()}
  report(){const v=this.busy?(this.pct!=null?this.pct:'busy'):null;if(v===this.sent)return;this.sent=v;try{this.onbusy&&this.onbusy(v)}catch(e){}}
  send(d){if(!this.id||!this.alive)return;this.q.push(d);this.flush()}
- paste(t){if(t)this.send(t.replace(/\r?\n/g,'\r'))}
+ /* (1.6.3) through xterm.js's own paste: when the program asked for bracketed paste (bash does, \e[?2004h), the text comes marked as
+    pasted, so a pasted block waits at the prompt to be read and run with Enter, and is not run line by line as typed keys (nor a
+    line of it taken by a password prompt); newlines as Enter, as typing them, when it did not ask */
+ paste(t){if(t&&this.alive)this.t.paste(String(t))}
  async flush(){if(this.sending)return;this.sending=true;try{while(this.q.length){const d=this.q.join('');this.q=[];await lxApi('term/write?id='+this.id,new TextEncoder().encode(d))}}catch(e){}this.sending=false}
  resize(){try{this.fit.fit()}catch(e){return}if(this.id&&this.alive)lxApi(`term/resize?id=${this.id}&rows=${this.t.rows}&cols=${this.t.cols}`).catch(()=>{})}
  font(n){this.t.options.fontSize=n;this.resize()}

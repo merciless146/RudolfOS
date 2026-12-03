@@ -1,0 +1,33 @@
+#!/bin/sh
+# Rudolf OS: what the Linux terminal says for a command Debian does not have (rudolf-command-not-found).
+# Debian's /etc/bash.bashrc runs /usr/lib/command-not-found for a command that is not there, when that file exists; Debian's
+# own handler (the command-not-found package) needs a database of every package's files, so Rudolf OS puts this small one
+# there instead (mkdebian.sh; rudolf-debian keeps it current while it is this one, and Debian's package replaces it if
+# installed). 1.6.3: Debian's minimal image has no curl, wget, nano, less, git, ssh or gpg, so the instructions people
+# follow ("curl ... | bash") ended at "command not found" with no word of what to do. Now: the package that has it, and how
+# to install it. The common names from a list below; any other, if APT knows a package of that name. Nothing is installed.
+[ "$1" = -- ] && shift
+c=$1
+case "$c" in ''|*/*|*[!A-Za-z0-9._+-]*) exit 127;; esac
+p=
+case "$c" in
+	vi|vim|view|vimdiff|ex) p=vim;; ping|ping4|ping6) p=iputils-ping;; ssh|scp|sftp|ssh-keygen|ssh-copy-id|ssh-add|ssh-agent) p=openssh-client;;
+	gpg|gpg2|gpgv2) p=gnupg;; man|apropos|whatis) p=man-db;; python|python3) p=python3;; pip|pip3) p=python3-pip;;
+	node|nodejs) p=nodejs;; npm|npx) p=npm;; gcc|g++|cc|c++|make) p=build-essential;; xz|unxz|xzcat) p=xz-utils;;
+	ifconfig|netstat|route|arp) p=net-tools;; ip|ss|bridge) p=iproute2;; dig|nslookup|host) p=bind9-dnsutils;;
+	ps|top|free|kill|pkill|pgrep|uptime|vmstat|watch|w) p=procps;; lsb_release) p=lsb-release;; 7z|7za) p=7zip;;
+	java) p=default-jre;; javac) p=default-jdk;; rg) p=ripgrep;; fdfind) p=fd-find;; batcat) p=bat;; nc|netcat) p=netcat-openbsd;;
+	add-apt-repository) p=software-properties-common;; lspci) p=pciutils;; lsusb) p=usbutils;; zip) p=zip;; unzip) p=unzip;;
+	curl|wget|nano|less|git|htop|file|tree|rsync|tmux|screen|jq|ffmpeg|traceroute|whois|bc|neofetch|fastfetch|cmake|clang|go|ruby|perl|php|lua5.4|sqlite3|gh) p=$c;;
+	golang) p=golang;;
+esac
+[ "$c" = go ] && p=golang-go
+lists() { ls /var/lib/apt/lists/*_Packages* >/dev/null 2>&1; }
+[ -z "$p" ] && lists && apt-cache show --no-all-versions "$c" >/dev/null 2>&1 && p=$c
+if [ -n "$p" ]; then
+	printf "Command '%s' not found, but it can be installed with:\n" "$c" >&2
+	if lists; then printf '  sudo apt install %s\n' "$p" >&2; else printf '  sudo apt update && sudo apt install %s\n' "$p" >&2; fi
+else
+	printf '%s: command not found\n' "$c" >&2
+fi
+exit 127
