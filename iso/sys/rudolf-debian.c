@@ -71,7 +71,9 @@
 #include "origin.h"   /* 1.6.0: where this build comes from (plan Part 19) */
 #include "rudolf-wineaddons.h"   /* 1.6.3 Part 23: Wine Gecko (web pages inside Windows programs) */
 
+#ifndef ROOT   /* (1.6.3: a test may name its own: winwhite163_t.sh) */
 #define ROOT "/persist/debian"
+#endif
 #define DL "/persist/debian.download"
 #define RUND "/run/rudolf/debian"
 #define INITPID RUND "/init.pid"
@@ -1339,18 +1341,18 @@ static long long du(const char *path)
 	char cmd[300]; snprintf(cmd, sizeof cmd, "du -sk %s 2>/dev/null", path);
 	FILE *p = popen(cmd, "r"); long long k = 0; if (p) { if (fscanf(p, "%lld", &k) != 1) k = 0; pclose(p); } return k * 1024;
 }
-/* 1.6.3 Part 23: Wine Gecko's two .msi files are in Debian's /usr/share/wine/gecko (rudolf-wineaddons.h puts them there) */
+/* 1.6.3 Part 23: Wine Gecko for this Wine is in Debian's /usr/share/wine/gecko: the version rudolf-wineaddons.h fetched for it
+   (.rudolf-gecko, written only when both files were there, removed when this Wine wants one it does not know) and both its
+   .msi files (the review of #929: any pair of files was taken as there, even an older Gecko after a Wine upgrade) */
 static int gecko_there(void)
 {
-	DIR *d = opendir(ROOT "/usr/share/wine/gecko"); if (!d) return 0;
-	int x86 = 0, x64 = 0; struct dirent *e;
-	while ((e = readdir(d))) {
-		size_t l = strlen(e->d_name);
-		if (strncmp(e->d_name, "wine-gecko-", 11)) continue;
-		if (l > 22 && !strcmp(e->d_name + l - 11, "-x86_64.msi")) x64 = 1;
-		else if (l > 19 && !strcmp(e->d_name + l - 8, "-x86.msi")) x86 = 1;
-	}
-	closedir(d); return x86 && x64;
+	char v[32] = "", p[160]; FILE *f = fopen(ROOT "/usr/share/wine/gecko/.rudolf-gecko", "r");
+	if (!f) return 0;
+	if (!fgets(v, sizeof v, f)) v[0] = 0;
+	fclose(f); v[strcspn(v, "\n")] = 0;
+	if (!v[0] || strspn(v, "0123456789.") != strlen(v)) return 0;
+	snprintf(p, sizeof p, ROOT "/usr/share/wine/gecko/wine-gecko-%s-x86.msi", v); if (access(p, F_OK)) return 0;
+	snprintf(p, sizeof p, ROOT "/usr/share/wine/gecko/wine-gecko-%s-x86_64.msi", v); return !access(p, F_OK);
 }
 /* ...fetched and checked as Debian's root (rudolf-wineaddons.h); 0 when both are there */
 static int wine_addons(void)
@@ -1437,8 +1439,10 @@ int main(int argc, char **argv)
 		int r = run_in(1, NULL, a); write_str(RUND "/apps-changed", "1");
 		/* 1.6.3 Part 23: and Wine Gecko, without which a web page inside a Windows program is a white rectangle. Wine works
 		   without it, so its failure does not fail the install: it is said, and Install Wine (or Debian's update) tries again. */
-		if (!r) say(wine_addons() ? "done Wine is installed, but Wine Gecko (web pages inside Windows programs) could not be downloaded: "
-			"choose Install Wine again to retry" : "done Wine is installed");
+		if (!r) { int g = wine_addons();
+			say(!g ? "done Wine is installed" : g == 2 ? "done Wine is installed, but this Wine needs a Wine Gecko (web pages inside Windows "
+				"programs) that this Rudolf OS does not know: it comes with an update of Rudolf OS" :
+				"done Wine is installed, but Wine Gecko (web pages inside Windows programs) could not be downloaded: choose Install Wine again to retry"); }
 		return r;
 	}
 	if (!strcmp(c, "remove")) {

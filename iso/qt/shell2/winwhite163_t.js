@@ -31,12 +31,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await wait(4000);
   const cell2 = await q("(document.querySelector('.dwine')||{}).textContent||''"), msg = await q("(document.querySelector('.dmsg')||{}).textContent||''");
   ok('3. when it is done, the panel says Wine is installed, without the warning', /Wine is installed: \.exe/.test(cell2) && !/without Wine Gecko/.test(cell2), [cell2, msg]);
+  ok('3b. ...and its notification says Wine Gecko is added (not "Wine is installed")', await q("NC.some(n=>n.t=='Wine Gecko is added')&&!NC.some(n=>n.t=='Wine is installed')"));
   // a failed download: said, not taken as done
   await q("T.gecko=0;1"); await q("(()=>{const c=document.createElement('div'),m=document.createElement('p');c.id='wwc';m.id='wwm';document.body.append(c,m);debWineCell(c,{wine:1,gecko:0},m,()=>{});return 1})()");
   await q("window.fetch0=window.fetch;const f=window.fetch;window.fetch=(u,o)=>String(u).includes('/api/debian/wine')?(T.calls.push('debian/wine'),T.job={running:false,status:0,log:'Wine Gecko 2.47.4 (x86): could not be downloaded\\ndone Wine is installed, but Wine Gecko (web pages inside Windows programs) could not be downloaded\\n'},Promise.resolve(new Response('{\"ok\":true}',{headers:{'content-type':'application/json'}}))):f(u,o);1");
   await q("document.querySelector('#wwc .dwi').click();1"); await wait(2500);
   const m3 = await q("document.getElementById('wwm').textContent");
   ok('4. a download that failed is said (web pages stay white until it works)', /could not be downloaded/.test(m3) && /stay white/.test(m3), m3);
+  await q("window.fetch=window.fetch0;window.fetch0=window.fetch;const f2=window.fetch;window.fetch=(u,o)=>String(u).includes('/api/debian/wine')?(T.calls.push('debian/wine'),T.job={running:false,status:0,log:'Wine Gecko: this Wine wants Gecko 9.9.9, which Rudolf OS does not know yet\\ndone Wine is installed, but this Wine needs a Wine Gecko (web pages inside Windows programs) that this Rudolf OS does not know: it comes with an update of Rudolf OS\\n'},Promise.resolve(new Response('{\"ok\":true}',{headers:{'content-type':'application/json'}}))):f2(u,o);1");
+  await q("(()=>{const c=document.createElement('div'),m=document.createElement('p');c.id='wwn';m.id='wwnm';document.body.append(c,m);debWineCell(c,{wine:1,gecko:0},m,()=>{});document.querySelector('#wwn .dwi').click();return 1})()"); await wait(2500);
+  const m4 = await q("document.getElementById('wwnm').textContent");
+  ok('4b. a Gecko this Rudolf OS does not know: says an update of Rudolf OS is needed, not to try again', /until Rudolf OS is updated/.test(m4) && !/Add Wine Gecko works/.test(m4), m4);
   await q("(()=>{const c=document.createElement('div');c.id='wwo';document.body.append(c);debWineCell(c,{wine:1},document.createElement('p'),()=>{});return 1})()");
   ok('5. a rudolf-debian from before 1.6.3 (no gecko line): as before', /^Wine is installed: \.exe/.test(await q("document.getElementById('wwo').textContent")));
   ok('6. no page errors', !errs.length, errs);

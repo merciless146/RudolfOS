@@ -55,6 +55,23 @@ ok "5. run again (Debian's update): already there, nothing downloaded" "$([ $R2 
 echo damaged > $G86; sh $T/addons.sh > $T/a3.txt 2>&1; R3=$?
 ok "6. a damaged file is not taken as there: fetched again, and right" "$([ $R3 = 0 ] && grep -q 'x86): downloading' $T/a3.txt && [ "$(sha256sum < $G86 | cut -d' ' -f1)" = "$S86" ] && echo 1)" "$(cat $T/a3.txt)"
 ok "...and no partial download left beside it" "$([ -z "$(ls -A $GD | grep part)" ] && echo 1)" "$(ls -A $GD)"
+ok "...and the version fetched is noted for rudolf-debian's status (.rudolf-gecko)" "$([ "$(cat $GD/.rudolf-gecko 2>/dev/null)" = "$(basename "$G86" | sed 's/^wine-gecko-//; s/-x86.msi$//')" ] && echo 1)" "$(cat $GD/.rudolf-gecko 2>&1)"
+# rudolf-debian status's gecko= (gecko_there), on a copy of the folder (the review of #929: any pair of files was taken as there)
+mkdir -p $T/deb/usr/share/wine && cp -a $GD $T/deb/usr/share/wine/
+printf '#define RUDOLF_DEBIAN_NO_MAIN\n#define ROOT "%s/deb"\n#include "%s/../../sys/rudolf-debian.c"\nint main(void) { printf("%%d\\n", gecko_there()); return 0; }\n' $T $H > $T/gt.c
+gcc -O1 -w -o $T/gt $T/gt.c -lcrypto -ldl || echo "FAIL the gecko_there harness did not build"
+TG=$T/deb/usr/share/wine/gecko; g1=$($T/gt)
+echo 2.47.3 > $TG/.rudolf-gecko; g2=$($T/gt); cat $GD/.rudolf-gecko > $TG/.rudolf-gecko
+mv $TG/wine-gecko-*-x86_64.msi $T/; g3=$($T/gt); mv $T/wine-gecko-*-x86_64.msi $TG/
+echo ../../x > $TG/.rudolf-gecko; g4=$($T/gt); rm -f $TG/.rudolf-gecko; g5=$($T/gt)
+ok "9. status's gecko=: 1 with both files of the version noted; 0 for another version's note, a missing file, a note that is not a version, or no note" "$([ "$g1$g2$g3$g4$g5" = 10000 ] && echo 1)" "$g1$g2$g3$g4$g5"
+# a Wine that wants a Gecko this table does not know (its appwiz.cpl stood in for, then put back)
+A=/usr/lib/i386-linux-gnu/wine/i386-windows/appwiz.cpl; cp -a $A $T/appwiz.keep
+printf '%s' 'wine-gecko-9.9.9-x86.msi' | sed 's/./&\x00/g' > $A
+sh $T/addons.sh > $T/a4.txt 2>&1; R4=$?; cp -a $T/appwiz.keep $A
+ok "10. a Gecko this Rudolf OS does not know: said (an update of Rudolf OS), exit 2, nothing fetched, the note removed (status says 0)" "$([ $R4 = 2 ] && grep -q 'until Rudolf OS is updated' $T/a4.txt && ! grep -q downloading $T/a4.txt && [ ! -e $GD/.rudolf-gecko ] && echo 1)" "$R4 $(cat $T/a4.txt)"
+sh $T/addons.sh > $T/a5.txt 2>&1
+ok "...and with this Wine's own again: already there, the note back" "$(grep -q 'already there' $T/a5.txt && [ -s $GD/.rudolf-gecko ] && echo 1)" "$(cat $T/a5.txt)"
 run web $P1 web-gecko-old 00C000
 ok "7. with it: the page is drawn (green) in the prefix made before it, without a question" "$([ "$MID" = 00C000 ] && [ "$STRIP" = 000080 ] && echo 1)" "$MID $STRIP"
 run web $P2 web-gecko-new 00C000

@@ -15,7 +15,10 @@
  * Wine Mono (.NET) is not fetched: nothing has asked for it yet.
  *
  * A Gecko version this table does not know (a newer Debian Wine) is said, never guessed: no download without a checksum.
- * Exit 0: Wine Gecko is there; 1: it could not be fetched (said why). Run inside Debian (rudolf-debian run_in, as root). */
+ * Exit 0: Wine Gecko is there; 1: it could not be fetched (said why: trying again may help); 2: this Wine wants a Gecko this
+ * Rudolf OS does not know (a newer Rudolf OS is needed). /usr/share/wine/gecko/.rudolf-gecko names the version fetched for this
+ * Wine, written only when both files are there and removed otherwise: rudolf-debian status's gecko= reads it (so a Wine
+ * upgraded to a newer Gecko, after Debian's update ran this, is not taken as having it). Run inside Debian (run_in, as root). */
 #ifndef RUDOLF_WINEADDONS_H
 #define RUDOLF_WINEADDONS_H
 #define WINE_ADDONS_SH \
@@ -26,7 +29,7 @@
 	"case \"$G\" in " \
 	"2.47.4) S86=26cecc47706b091908f7f814bddb074c61beb8063318e9efc5a7f789857793d6; S64=e590b7d988a32d6aa4cf1d8aa3aa3d33766fdd4cf4c89c2dcc2095ecb28d066f;; " \
 	"*) echo \"Wine Gecko: this Wine ($(wine --version 2>&1 | head -1)) wants Gecko '$G', which Rudolf OS does not know yet: web pages inside " \
-	"Windows programs stay blank (https://gitlab.winehq.org/wine/wine/-/wikis/Gecko)\"; exit 1;; esac; " \
+	"Windows programs stay blank until Rudolf OS is updated (https://gitlab.winehq.org/wine/wine/-/wikis/Gecko)\"; rm -f $D/.rudolf-gecko; exit 2;; esac; " \
 	"mkdir -p $D; R=0; " \
 	"for a in x86 x86_64; do " \
 	"F=wine-gecko-$G-$a.msi; if [ $a = x86 ]; then S=$S86; else S=$S64; fi; " \
@@ -38,5 +41,5 @@
 	"if [ \"$(sha256sum < $D/.$F.part | cut -d' ' -f1)\" != $S ]; then rm -f $D/.$F.part; " \
 	"echo \"Wine Gecko $G ($a): the download did not match its checksum, not kept\"; R=1; continue; fi; " \
 	"chmod 644 $D/.$F.part && mv -f $D/.$F.part $D/$F && echo \"Wine Gecko $G ($a): installed in $D\"; " \
-	"done; exit $R"
+	"done; if [ $R = 0 ]; then echo $G > $D/.rudolf-gecko && chmod 644 $D/.rudolf-gecko; else rm -f $D/.rudolf-gecko; fi; exit $R"
 #endif

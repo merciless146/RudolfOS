@@ -3904,7 +3904,7 @@ pointer still moves. Which options is not known yet. Investigated unattended by 
    dl.winehq.org over https only, each kept only if its SHA-256 is Wine's own (pinned; the test also checks them against the ones in
    Debian's appwiz.cpl), never a partial file. A version the table does not know is said, never fetched unchecked. Each prefix then
    installs it by itself the first time a page is shown, with no question, including prefixes made before (tested). Its failure
-   does not fail Install Wine: it is said. `rudolf-debian status` gains `gecko=` (both files there); Settings › Apps › Linux says
+   does not fail Install Wine: it is said (a Gecko this Rudolf OS does not know is said as needing an update of Rudolf OS, not a retry). `rudolf-debian status` gains `gecko=` (both files of the version noted in `.rudolf-gecko`, which the fetch writes only when they are there for this Wine; the review of #929); Settings › Apps › Linux says
    "Wine is installed, but without Wine Gecko: web pages inside Windows programs … show as a white rectangle" with **Add Wine
    Gecko…** (the same request as Install Wine, which fetches only what is missing; an administrator's, as before;
    `qt/shell2/winwhite163_t.js`). No rudolfd request changed; nothing of the per-account users or the confinement changed.
