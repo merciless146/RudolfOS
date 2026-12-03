@@ -161,7 +161,7 @@ function lpClip(el,R){if(!R){el.style.clipPath='';return}const x=el.offsetLeft,y
  el.style.clipPath=R.w<=.5||R.h<=.5?'inset(50% 50% 50% 50%)':`inset(${t}px ${r}px ${b}px ${l}px)`}
 function lpFrame(now){LPT.raf=0;const c=lpCanvas(),col=lpCols(),br=lpBr();c.clearRect(0,0,LPT.cv.width,LPT.cv.height);
  const mc=[...LPT.runs].some(R=>R.page)?lpPageCanvas():null;if(mc)mc.clearRect(0,0,LPT.pv.width,LPT.pv.height);
- for(const R of[...LPT.runs]){if(R.page){let t=lpC((now-R.t0)/LP_MS[R.kind]);const sc=trScene(R.suite,R.kind,t,R.G);if(t>=1){lpEnd(R);continue}
+ for(const R of[...LPT.runs]){if(R.page){let t=lpC((now-R.t0)/LP_MS[R.kind]);if(R.back)t=1-t;const sc=trScene(R.suite,R.kind,t,R.G);if(R.back?t<=0:t>=1){lpEnd(R);continue}
    if(R.el)lpClipBox(R.el,R.G.f,sc.clip);if(R.el)lpShown(R.el,sc);lpPaint(mc,sc,col,br);continue}let t=lpC((now-R.t0)/LP_MS[R.kind]);if(R.back)t=1-t;const sc=trScene(R.suite,R.kind,t,R.G),end=R.back?t<=0:t>=1;
   if(R.css&&sc.geo!=R.geo){R.geo=sc.geo;R.el.style.cssText=R.css[sc.geo]+';clip-path:inset(50% 50% 50% 50%)'}
   if(R.el)lpShown(R.el,sc);
@@ -254,21 +254,43 @@ function lpClipBox(el,B,R){if(!R){el.style.clipPath='';return}if(R.w<=.5||R.h<=.
 const lpDir=()=>{const b=document.body.classList;return b.contains('top')?1:b.contains('left')?2:b.contains('right')?3:0};
 function lpPageRun(kind,el,G,o={}){if(lpOff())return null;const R=Object.assign({kind,el,G,t0:performance.now(),page:1,suite:lpSuite(kind)},o);
  for(const x of[...LPT.runs])if(x.page&&(el?x.el===el:x.kind==kind))lpEnd(x);
- if(el){const sc=trScene(R.suite,kind,0,G);lpClipBox(el,G.f,sc.clip);lpShown(el,sc)}LPT.runs.add(R);if(!LPT.raf)LPT.raf=requestAnimationFrame(lpFrame);return R}
+ if(el){const sc=trScene(R.suite,kind,R.back?1:0,G);lpClipBox(el,G.f,sc.clip);lpShown(el,sc)}LPT.runs.add(R);if(!LPT.raf)LPT.raf=requestAnimationFrame(lpFrame);return R}
 const lpMid=el=>{const b=lpPageBox(el);return[b.x+b.w/2,b.y+b.h/2]};
 /* where the pointer last went down (a pop-up comes from above the button clicked; a right-click menu from its corner there) */
 const LPPTR={x:-1,y:-1,t:0,bar:0};
 addEventListener('pointerdown',e=>{LPPTR.x=e.clientX;LPPTR.y=e.clientY;LPPTR.t=performance.now();LPPTR.bar=!!(e.target&&e.target.closest&&e.target.closest('#bar'))},true);
 addEventListener('contextmenu',e=>{LPPTR.x=e.clientX;LPPTR.y=e.clientY;LPPTR.t=performance.now()},true);
-/* the start menu: opening from the start button; closing (it is gone at once) its frame folds back into the button */
-{const M=$('#menu');if(M){let was=getComputedStyle(M).display!='none',box=null;
- new MutationObserver(()=>{const on=M.style.display!='none'&&getComputedStyle(M).display!='none';if(on==was)return;was=on;const st=$('#start');
-  if(on){box=lpPageBox(M);if(box.w<2)return;lpPageRun('smo',M,{f:box,b:st?lpMid(st):[box.x,box.y+box.h],dir:lpDir()})}
-  else{for(const x of[...LPT.runs])if(x.page&&x.el===M)lpEnd(x);if(box&&box.w>2)lpPageRun('smc',null,{f:box,b:st?lpMid(st):[box.x,box.y+box.h],dir:lpDir()})}}).observe(M,{attributes:true,attributeFilter:['style','class']})}}
+/* the start menu: opening from the start button. Closing: LitePoint has it gone at once, its frame folding back into the
+   button; a suite that fades keeps the menu on screen for the closing (Part 18). The page hides it by writing
+   display:none in a dozen places (the start button, a click outside, an item chosen, the search box), so the write is taken
+   back before the page paints, and the menu shown as inline-flex for the fade: visible, but still not "flex" to the code
+   that asks the search box and the start button whether it is open (so a press while it closes opens it again), and not the
+   search box asking to be focused either. It is hidden when the fade has run. */
+{const M=$('#menu');if(M){let was=getComputedStyle(M).display!='none',box=null,held=0;
+ const mid=f=>{const s=$('#start');return s?lpMid(s):[f.x,f.y+f.h]};
+ const hide=()=>{was=false;M.style.display='none';M.style.pointerEvents=''};
+ new MutationObserver(()=>{const on=M.style.display!='none'&&getComputedStyle(M).display!='none';if(on==was)return;
+  if(on){was=true;box=lpPageBox(M);if(box.w<2)return;lpPageRun('smo',M,{f:box,b:mid(box),dir:lpDir()});return}
+  if(held){M.style.display='inline-flex';return}   /* (another close while it fades: it stays for the fade) */
+  if(!lpOff()&&lpSuite('smc')!=TR_LP){const off=M.style.display;M.style.display='inline-flex';
+   if(getComputedStyle(M).display!='none'){const f=lpPageBox(M);   /* (oneapp, the lock screen: not ours to keep) */
+    if(f.w>1){held=1;M.style.pointerEvents='none';box=f;
+     if(lpPageRun('smc',M,{f,b:mid(f),dir:lpDir()},{done:()=>{held=0;if(M.style.display=='flex')M.style.pointerEvents='';else hide()}}))return;
+     held=0;M.style.pointerEvents=''}}
+   M.style.display=off}
+  was=false;for(const x of[...LPT.runs])if(x.page&&x.el===M)lpEnd(x);if(box&&box.w>2)lpPageRun('smc',null,{f:box,b:mid(box),dir:lpDir()})}).observe(M,{attributes:true,attributeFilter:['style','class']})}}
+/* (Part 18) a taskbar pop-up or a right-click menu closing: LitePoint takes it away at once; a suite that fades keeps it where
+   it is for the closing (the transition played backward), out of the way of clicks and of the code that looks for it by id (so
+   a second press opens a new one), and takes it away when the fade has run. */
+function lpMenuGo(n,kind){const rm=n.remove;
+ n.remove=function(){if(n.__trcl||!n.isConnected||lpOff()||lpSuite(kind)==TR_LP||getComputedStyle(n).display=='none')return rm.call(n);
+  const f=lpPageBox(n);if(f.w<2)return rm.call(n);
+  n.__trcl=1;n.style.pointerEvents='none';if(n.id)n.removeAttribute('id');n.setAttribute('aria-hidden','true');
+  if(!lpPageRun(kind,n,{f,b:[f.x+f.w/2,f.y+f.h/2],dir:lpDir()},{back:1,done:()=>rm.call(n)}))rm.call(n)}}
 /* the taskbar's pop-ups (.flyout: quick settings, the calendar, notifications) and right-click menus (.cmenu) as they come */
 new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.nodeType!=1)continue;
- if(n.classList.contains('flyout')){const f=lpPageBox(n);if(f.w<2)continue;const fresh=performance.now()-LPPTR.t<1500&&LPPTR.bar,b=fresh?lpPagePt(LPPTR.x,LPPTR.y):[f.x+f.w/2,f.y+f.h/2];lpPageRun('pop',n,{f,b,dir:lpDir()})}
+ if(n.classList.contains('flyout')){const f=lpPageBox(n);if(f.w<2)continue;const fresh=performance.now()-LPPTR.t<1500&&LPPTR.bar,b=fresh?lpPagePt(LPPTR.x,LPPTR.y):[f.x+f.w/2,f.y+f.h/2];lpPageRun('pop',n,{f,b,dir:lpDir()});lpMenuGo(n,'pop')}
  else if(n.classList.contains('cmenu')){const f=lpPageBox(n);if(f.w<2)continue;const[px,py]=performance.now()-LPPTR.t<1500?lpPagePt(LPPTR.x,LPPTR.y):[f.x,f.y];
-  const right=px>f.x+f.w/2,below=py>f.y+f.h/2;lpPageRun('ctx',n,{f,corner:below?(right?2:3):(right?1:0)})}}}).observe(document.body,{childList:true});
+  const right=px>f.x+f.w/2,below=py>f.y+f.h/2;lpPageRun('ctx',n,{f,corner:below?(right?2:3):(right?1:0)});lpMenuGo(n,'ctx')}}}).observe(document.body,{childList:true});
 /* a window's taskbar button, clicked to switch to it: its outline traced once */
 function lpTbb(b){if(!b||!b.isConnected)return;const f=lpPageBox(b);if(f.w<2)return;lpPageRun('tbb',null,{f,dir:lpDir()})}

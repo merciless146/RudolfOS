@@ -163,7 +163,32 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await wait(240);
   const m2f = await q("(()=>{const m=$('#menu');return {op:m.style.opacity,d:getComputedStyle(m).display}})()");
   ok('38. Fade: the start menu fades in place, all of it after (the menus\' own choice is the one used)', m1f.r.includes('smo:1') && m1f.op < 1 && m2f.op == '' && m2f.d != 'none', [m1f, m2f]);
-  await q("$('#start').click();S.trs='lp';S.trm='lp';applySet();1"); await wait(260);
+  /* (1.6.3 Part 18) menus closing with Fade: kept on screen for it, not hidden first */
+  await q("$('#start').click();1"); await wait(40);
+  const mc1 = await q("(()=>{const m=$('#menu'),s=getComputedStyle(m);return {d:s.display,op:+s.opacity,r:[...LPT.runs].filter(x=>x.page).map(x=>x.kind+':'+x.suite)}})()");
+  await wait(220);
+  const mc2 = await q("(()=>{const m=$('#menu');return {d:getComputedStyle(m).display,op:m.style.opacity}})()");
+  ok('38a. Fade: the start menu closing is kept on screen while it fades (not hidden first), and gone after its 160 ms',
+    mc1.d != 'none' && mc1.op > 0 && mc1.op < 1 && mc1.r.includes('smc:1') && mc2.d == 'none' && mc2.op == '', [mc1, mc2]);
+  await q("qsToggle();1"); await wait(250);
+  await q("window.__q=$('#qsp');qsToggle();1"); await wait(40);
+  const pc1 = await q("(()=>{const p=window.__q,s=getComputedStyle(p);return {on:p.isConnected,d:s.display,op:+s.opacity,id:p.id,ar:p.getAttribute('aria-hidden'),q:!!$('#qsp'),r:[...LPT.runs].filter(x=>x.page).map(x=>x.kind+':'+x.suite+(x.back?':back':''))}})()");
+  await wait(220);
+  const pc2 = await q("({on:!!(window.__q&&window.__q.isConnected),q:!!$('#qsp')})");
+  ok('38b. Fade: a taskbar pop-up closing stays for its fade (the transition played backward), its id gone at once so a second press opens a new one, taken away after',
+    pc1.on && pc1.d != 'none' && pc1.op > 0 && pc1.op < 1 && pc1.id == '' && pc1.ar == 'true' && pc1.r.some(x => /^pop:1:back$/.test(x)) && !pc1.q && !pc2.on && !pc2.q, [pc1, pc2]);
+  await q("cmenu(300,200,[['One',()=>0],['Two',()=>0]]);1"); await wait(220);
+  await q("window.__c2=document.querySelector('.ctx');cmenuClose();1"); await wait(40);
+  const cc1 = await q("(()=>{const m=window.__c2,s=getComputedStyle(m);return {on:m.isConnected,op:+s.opacity,r:[...LPT.runs].filter(x=>x.page).map(x=>x.kind+':'+x.suite+(x.back?':back':''))}})()");
+  await wait(220);
+  const cc2 = await q("({on:!!(window.__c2&&window.__c2.isConnected),n:document.querySelectorAll('.ctx').length})");
+  ok('38c. Fade: a right-click menu closing stays for its fade too, then goes',
+    cc1.on && cc1.op > 0 && cc1.op < 1 && cc1.r.some(x => /^ctx:1:back$/.test(x)) && !cc2.on && cc2.n == 0, [cc1, cc2]);
+  await q("S.trm='lp';S.trs='lp';applySet();$('#start').click();1"); await wait(240);
+  await q("$('#start').click();1"); await wait(20);
+  const lc = await q("({d:getComputedStyle($('#menu')).display,r:[...LPT.runs].filter(x=>x.page).map(x=>x.kind)})");
+  await wait(240);
+  ok('38d. LitePoint keeps hiding the menu at once, its frame folding into the start button', lc.d == 'none' && lc.r.includes('smc'), lc);
   /* Display Properties' two choices */
   await q("settings('disp');1"); await wait(800);
   const TROWS = await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm'),r=document.querySelector('.lprow');return a&&b&&r?{a:[...a.options].map(o=>[o.value,o.textContent]),b:[...b.options].map(o=>o.value),v:[a.value,b.value],hid:getComputedStyle(r).display}:null})()");
