@@ -139,6 +139,7 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"dl/unzipped",
 	"dl/zip",
 	"downloads",
+	"drives/format",
 	"drives/format-info",
 	"duel/find",
 	"duel/host",

@@ -3284,6 +3284,15 @@ Rufus or an older Rudolf OS left in odd shapes (an ISO area, several partitions,
     1,015,120 bytes on this branch against `main`'s 1,006,928 -- 8 KB for the Drives section, its dialog and its strings, and
     **under** a native app's 1 MB budget (`ci_release.sh`, `native-apps-check.yml`). The 1,095,064 bytes this Status first
     reported came from a build without the release's flags and is not the measure; no budget question is open.
+  - Part 16's review (on `p16-format-dialogs` @ 3f434c1, merged as `65daef59`) had four blockers; a follow-up fixes them and the
+    should-fixes: `drives/format` in `winapi.py`'s PAGE_DYNAMIC (the page's Format was being refused by the window confinement,
+    the request's path hidden in a template string); Native's name escaped, so `X&confirm=rescue` cannot ride in as a label;
+    Native's kinds tested one by one against `stick.kinds` instead of all four whenever the suggestion was allowed; Close off
+    while Native's job runs, and its timer removed when the dialog is destroyed (it wrote to a destroyed bar); PROGRESS's third
+    number read as the seconds gone by, with the time left worked out from it; `%lld` for a stick over 2 GiB; `busy` turning
+    Native's Format off; the drive read once more just before Format on both editions (a stick swapped under the same name is
+    refused); `why` alone when `can:false`; and "format it again." said once. Left as a question: the typed confirmation is the
+    new name, where Part 16 item 2 says the stick's own name -- changing it is the owner's/Claude's call, not a drive-safety one.
   - Left: the QEMU check with a USB stick device (formatted, then read by the system as a plain drive); the owner's hardware list.
 
 ### Part 17. The Dell's start that hung: a drive always gets the start-up of the system it runs (the owner, 2026-11-30 evening; both editions)

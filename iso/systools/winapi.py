@@ -24,6 +24,8 @@ WRAP = {'rd': '', 'rdPost': '', 'fidoReq': '', 'fidoTouchReq': '', 'prJSON': '',
 # the page's calls whose path is held in a variable: (where, what it can be)
 PAGE_DYNAMIC = {
     'events': 'desktop/core25.js (rd(wait?...))', 'events/wait': 'desktop/core25.js (rd(wait?...))',
+    # (1.6.3 Part 16: the Format dialog's request is built in a template, so the reader cannot see its path)
+    'drives/format': 'desktop/format163.js (fmtApi(u, POST), u = `drives/format?...`)',
     'apps/desktop': 'desktop/linux26.js (lxApi(cur&&cur.shown?...))', 'apps/show': 'desktop/linux26.js (lxApi(cur&&cur.shown?...))',
     'web/hide': 'desktop/web25.js (rdPost(WEB_SHOWN?...))', 'web/show': 'desktop/web25.js (rdPost(WEB_SHOWN?...))',
 }
