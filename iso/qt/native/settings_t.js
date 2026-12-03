@@ -580,13 +580,16 @@ async function checkApps() {
     ok('Ap5. Wine\'s Bring them in…: the page\'s own dialog asked of the shell (open do-wineold)', /open do-wineold/.test(acts()), lines('act').slice(-3)) }
   { mark = c0(); await scrollTo('bun'); click(rect('bun')); await until(() => /POST ai\/unload/.test(since()), 3000);
     ok('Ap6. Blitzen\'s Unload now: ai/unload', /POST ai\/unload/.test(since()), since()) }
-  { await scrollTo('dvt'); click(rect('dvt')); await until(() => J('bd95devtools') === true, 3000);
-    ok('Ap7. Show developer tools in the Start menu: bd95devtools true', J('bd95devtools') === true, J('bd95devtools')) }
+  // (Part 15) the Start menu's developer tools switch and Blitzen's developer settings moved to the Developer page: Ap7 and Ap9 are checked there, then Apps opens again
+  { natStop(); natStart('dev'); await until(() => rect('body') && line('page') == 'dev', 20000); await wait(1500);
+    await scrollTo('dvt'); click(rect('dvt')); await until(() => J('bd95devtools') === true, 3000);
+    ok('Ap7. Developer › Show developer tools in the Start menu: bd95devtools true', J('bd95devtools') === true, J('bd95devtools'));
+    { await scrollTo('bdt'); click(rect('bdt')); xdo('type --delay 20 test-not-a-token'); await wait(300); await scrollTo('bdsave'); mark = c0(); click(rect('bdsave'));
+    await until(() => /POST ai\/dev\/token/.test(since()), 3000); await wait(500);
+      ok('Ap9. Blitzen › Developer Save: ai/dev/settings?repo=ann%2FRudolfOS&base=main&devlink=, the token typed to ai/dev/token?key=github, then "Saved."', /POST ai\/dev\/settings\?repo=ann%2FRudolfOS&base=main&devlink=(\s|$)/m.test(since()) && body('ai_dev_token') == 'test-not-a-token' && /msg Saved\./.test(acts()), since()) }
+    natStop(); natStart('apps'); await until(() => rect('body') && line('page') == 'apps', 20000); await wait(1500) }
   { await scrollTo('bkx0'); click(rect('bkx0')); await until(() => body('ai_know_notes') != null, 3000);
     ok('Ap8. A note\'s ✕: ai/know/notes?set=1 with the other note alone', body('ai_know_notes') == 'My printer is the one in the study.\n', body('ai_know_notes')) }
-  { await scrollTo('bdt'); click(rect('bdt')); xdo('type --delay 20 test-not-a-token'); await wait(300); await scrollTo('bdsave'); mark = c0(); click(rect('bdsave'));
-    await until(() => /POST ai\/dev\/token/.test(since()), 3000); await wait(500);
-    ok('Ap9. Blitzen › Developer Save: ai/dev/settings?repo=ann%2FRudolfOS&base=main&devlink=, the token typed to ai/dev/token?key=github, then "Saved."', /POST ai\/dev\/settings\?repo=ann%2FRudolfOS&base=main&devlink=(\s|$)/m.test(since()) && body('ai_dev_token') == 'test-not-a-token' && /msg Saved\./.test(acts()), since()) }
   { await scrollTo('ph0'); click(rect('ph0')); await until(() => /browser https:\/\/voice\.google\.com\//.test(acts()), 3000);
     ok('Ap10. Google Voice\'s Open in Oracle: the shell asked (browser https://voice.google.com/)', /browser https:\/\/voice\.google\.com\//.test(acts()), lines('act').slice(-3)) }
   natStop();
