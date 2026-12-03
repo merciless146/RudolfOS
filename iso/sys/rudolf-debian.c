@@ -913,10 +913,35 @@ static void titlebar_ask(const char *id)
 	"dpkg-query -W -f='${Package}: ${Status}\\n' 'wine32*' 'wine64*' 'libgl1-mesa-dri:i386' 'libglx-mesa0:i386' 'mesa-vulkan-drivers:i386' 2>/dev/null | grep -v 'install ok installed' | head -5; " \
 	"echo '# the renderer'; if command -v glxinfo >/dev/null; then timeout 3 glxinfo -B 2>&1 | grep -Ei 'vendor string|renderer string|OpenGL version|OpenGL core profile version|Device:|Video memory' | head -8; else echo '(glxinfo is not installed: apt install mesa-utils)'; fi; " \
 	"echo '# Vulkan'; if command -v vulkaninfo >/dev/null; then timeout 3 vulkaninfo --summary 2>&1 | grep -Ei 'apiVersion|driverName|deviceName|deviceType' | head -8; else echo '(vulkaninfo is not installed: apt install vulkan-tools)'; fi; " \
+	"echo '# Wine Gecko (web pages inside Windows programs)'; ls /usr/share/wine/gecko 2>/dev/null | grep . || echo '(none: such pages show white)'; " \
 	"echo '# /dev/dri'; ls -l /dev/dri 2>&1 | head -6; " \
 	"echo '# room'; df -h /home /tmp 2>&1 | head -4; " \
 	"echo '# the newest logs'; find " RUND " -maxdepth 1 -name '*.log' -uid $(id -u) -printf '%T@ %p\\n' 2>/dev/null | sort -rn | head -3 | cut -d' ' -f2- | while read -r f; do echo \"--- $f\"; tail -12 \"$f\"; done"
 #endif
+/* 1.6.3 (docs/plan-1.6.3.md Part 44; the owner, 2026-12-03: some of Starport GE's screens were a plain white rectangle over
+   the game, its own bottom bar still drawn below). A Windows program that shows a web page inside its window (Internet
+   Explorer's WebBrowser control, MSHTML) needs Wine Gecko; without it Wine says "Could not find Wine Gecko. HTML rendering
+   will be disabled." in the program's log and the page's place stays white. Debian's Wine has Wine's download of it turned
+   off and Debian has no package of it (its README.Debian: put the installer in /usr/share/wine/gecko/ yourself), so
+   Rudolf OS fetches it as root when Wine is installed and with Debian's update: from WineHQ, the exact files this Wine's
+   own appwiz.cpl names (32- and 64-bit, about 105 MB together), each kept only when its SHA-256 is the one the same
+   appwiz.cpl holds. Wine installs it into an account's prefix by itself the first time a program needs it, an old prefix
+   too (winegecko163_t.sh). Wine Gecko is Mozilla's Gecko built for Wine (Mozilla Public License 2.0); it is fetched, not
+   shipped in the image. Wine Mono (.NET programs) is not fetched: about 80 MB more, and nothing has needed it yet. */
+#ifndef WINE_GECKO_DIR
+#define WINE_GECKO_DIR "/usr/share/wine/gecko"
+#endif
+#define WINE_GECKO_SH \
+	"G=" WINE_GECKO_DIR "; n=0; " \
+	"for aw in /usr/lib/*/wine/*-windows/appwiz.cpl /usr/lib/wine/*-windows/appwiz.cpl; do [ -f \"$aw\" ] || continue; " \
+	"f=$(grep -a -o 'wine-gecko-[0-9.]*-x86[_64]*\\.msi' \"$aw\" | head -1); [ -n \"$f\" ] || continue; " \
+	"v=${f#wine-gecko-}; v=${v%-x86*}; s=$(grep -a -o '[0-9a-f]\\{64\\}' \"$aw\"); " \
+	"if [ -f \"$G/$f\" ] && echo \"$s\" | grep -qx \"$(sha256sum < \"$G/$f\" | cut -c1-64)\"; then echo \"Wine Gecko $v: $f is there\"; continue; fi; " \
+	"command -v wget >/dev/null || apt-get install -y -q wget ca-certificates >/dev/null; mkdir -p \"$G\"; echo \"Getting Wine Gecko $v ($f)\"; " \
+	"if wget -q -O \"$G/$f.part\" \"https://dl.winehq.org/wine/wine-gecko/$v/$f\" && echo \"$s\" | grep -qx \"$(sha256sum < \"$G/$f.part\" | cut -c1-64)\"; " \
+	"then mv -f \"$G/$f.part\" \"$G/$f\"; chmod 644 \"$G/$f\"; echo \"Wine Gecko $v: $f is there\"; " \
+	"else rm -f \"$G/$f.part\"; echo \"Wine Gecko $v: $f could not be fetched, or was not the file Wine expects: web pages inside Windows programs show white\"; n=1; fi; " \
+	"done; exit $n"
 #define LR_DIAG_MAX 100   /* (the box says them all; the file, every line) */
 static char lr_diag[LR_DIAG_MAX][300]; static int lr_diag_n;
 /* a line of our own among the check's (kept with them) */
@@ -1397,7 +1422,10 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "update")) {
 		if (!installed()) die("Debian is not set up");
 		char *a[] = {"/bin/sh", "-c", "apt-get update && apt-get -y -o Dpkg::Options::=--force-confold upgrade && apt-get clean", NULL};
-		int r = run_in(1, NULL, a); write_str(RUND "/apps-changed", "1"); return r;
+		int r = run_in(1, NULL, a); write_str(RUND "/apps-changed", "1");
+		/* 1.6.3: Wine Gecko for a Wine installed before (the daily update brings it; its failure is said, not the update's) */
+		if (!r) { char *g[] = {"/bin/sh", "-c", "[ -x /usr/bin/wine ] || exit 0; " WINE_GECKO_SH, NULL}; run_in(1, NULL, g); }
+		return r;
 	}
 	/* 1.4.9: Wine, to run Windows programs (Settings > Apps > Linux > Install Wine): the 32- and 64-bit parts, as
 	   Windows programs need both */
@@ -1405,6 +1433,7 @@ int main(int argc, char **argv)
 		if (!installed()) die("Debian is not set up");
 		char *a[] = {"/bin/sh", "-c", "export DEBIAN_FRONTEND=noninteractive; dpkg --add-architecture i386 && apt-get update && apt-get install -y --install-recommends wine wine32:i386 wine64 && apt-get clean", NULL};
 		int r = run_in(1, NULL, a); write_str(RUND "/apps-changed", "1");
+		if (!r) { char *g[] = {"/bin/sh", "-c", WINE_GECKO_SH, NULL}; run_in(1, NULL, g); }   /* (1.6.3: Wine Gecko, below) */
 		if (!r) say("done Wine is installed");
 		return r;
 	}

@@ -17,11 +17,11 @@ jobs:
     container: debian:trixie
     steps:
       - uses: actions/checkout@v5
-      - name: Debian's Wine (as rudolf-debian wine), Xvfb, ImageMagick, mingw-w64
+      - name: Debian's Wine (as rudolf-debian wine), Xvfb, ImageMagick, mingw-w64, Python
         run: |
           export DEBIAN_FRONTEND=noninteractive
           dpkg --add-architecture i386 && apt-get update -qq
           apt-get install -y -qq --install-recommends wine wine32:i386 wine64 >/dev/null
-          apt-get install -y -qq xvfb x11-utils imagemagick gcc-mingw-w64-i686 binutils wget ca-certificates >/dev/null
+          apt-get install -y -qq xvfb x11-utils imagemagick gcc-mingw-w64-i686 python3 >/dev/null
       - name: The stand-in's screens
-        run: EXPLORE=${EXPLORE:-1} sh iso/qt/host/winegecko163_t.sh
+        run: sh iso/qt/host/winegecko163_t.sh
