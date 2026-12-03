@@ -43,7 +43,17 @@ static int gb(const char *k) { return !strcmp(g(k), "true"); }
 static double gn(const char *k) { return g_ascii_strtod(g(k), NULL); }
 static char *gs(const char *k) { const char *j = g(k); char *w = g_strdup_printf("{\"x\":%s}", j); RuiJ *o = rui_jparse(w); g_free(w); char *r = g_strdup(set_jstr(o, "x", "")); rui_jfree(o); return r; }
 static int dirty(void) { for (int i = 0; i < NA; i++) if (strcmp(eff(W_, i), eff(C_, i))) return 1; return 0; }
-static void set(const char *k, char *json) { int i = ki(k); if (i < 0) { g_free(json); return; } g_free(W_[i]); W_[i] = json; set_note("acc %s %s", k, json); p_footer_update(); set_state_soon(); }
+/* (1.6.3 Part 3, PR 4) the working copy shown at once, as the page's liveSet and a11yApply do: the native shell takes it (the screen's colour,
+   the magnifier, the keyboard, touch mode, the screen reader's switch) until Apply; Revert, leaving the page or closing Settings: the saved */
+static guint PREV_T;
+static gboolean prev_now(gpointer d)
+{
+	(void)d; PREV_T = 0; if (!dirty()) { set_preview(NULL, NULL, -1); return G_SOURCE_REMOVE; }
+	const char **K = g_new0(const char *, NA), **V = g_new0(const char *, NA); for (int i = 0; i < NA; i++) { K[i] = ACCDEF[i][0]; V[i] = eff(W_, i); }
+	set_preview(K, V, NA); g_free(K); g_free(V); return G_SOURCE_REMOVE;
+}
+static void prev_end(void) { if (PREV_T) { g_source_remove(PREV_T); PREV_T = 0; } set_preview(NULL, NULL, -1); }
+static void set(const char *k, char *json) { int i = ki(k); if (i < 0) { g_free(json); return; } g_free(W_[i]); W_[i] = json; set_note("acc %s %s", k, json); p_footer_update(); set_state_soon(); if (!PREV_T) PREV_T = g_timeout_add(120, prev_now, NULL); }
 static void setb(const char *k, int on) { set(k, g_strdup(on ? "true" : "false")); }
 static void sets(const char *k, const char *v) { char *e = set_jesc(v); set(k, g_strdup_printf("\"%s\"", e)); g_free(e); }
 static void commit(int all)
@@ -52,6 +62,7 @@ static void commit(int all)
 	for (int i = 0; i < NA; i++) { if (!all && !strcmp(eff(W_, i), eff(C_, i)) && C_[i]) continue; if (!all && !W_[i]) continue; K[n] = ACCDEF[i][0]; V[n] = eff(W_, i); n++; }
 	if (n) set_store(K, V, n); set_note("persistS acc %d", n); g_free(K); g_free(V);
 	for (int i = 0; i < NA; i++) { g_free(C_[i]); C_[i] = g_strdup(eff(W_, i)); if (!W_[i]) W_[i] = g_strdup(C_[i]); }
+	prev_end();
 }
 
 /* ================================================================== speech (tts25.js ttsSpeak through rudolfd's eSpeak NG) */
@@ -202,8 +213,16 @@ static gboolean sw_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 static void on_sel(const char *v, void *d) { const char *k = d; if (!strcmp(k, "csize") && strcmp(v, "system")) set(k, g_strdup(v)); else if (!strcmp(k, "slowk") || !strcmp(k, "bounce") || !strcmp(k, "dwell") || !strcmp(k, "magz")) set(k, g_strdup(v)); else sets(k, v); if (!strcmp(k, "csize") || !strcmp(k, "ccol")) prev_size(); }
 static void on_ck(int on, void *d)
 {
-	const char *k = d; setb(k, on);
-	if (!strcmp(k, "tts") && on) { char *l = lang_now(); say(rui_tr("Text-to-speech"), l); g_free(l); }
+	const char *k = d; setb(k, on); char *l = lang_now();
+	if (!strcmp(k, "tts") && on) say(rui_tr("Text-to-speech"), l);
+	/* (1.6.3 Part 3, PR 4: started when ticked, as the page's onchange does) Visual sound alerts: a11ySound('notify'), the screen's flash
+	   and its caption, drawn by the native shell ("vflash notify"), and the caption said when text-to-speech is on; the screen reader:
+	   __srApply's "Screen reader on" said (srSpeak: rudolfd's say); live captions and voice control: the native desktop has no speech
+	   recognition (WebKitGTK has none), so it is said at once and the switch is off, as the page does where there is none */
+	if (!strcmp(k, "vc") && on) { rui_shell(SW, "vflash notify"); set_note("vflash notify"); if (gb("tts")) say(rui_tr("Notification"), l); }
+	if (!strcmp(k, "sr") && on) say("Screen reader on", l);
+	if ((!strcmp(k, "livecap") || !strcmp(k, "voice")) && on) { set_notify(!strcmp(k, "voice") ? "Voice control is not available" : "Live captions are not available", "This browser has no speech recognition.", 0); setb(k, 0); }
+	g_free(l);
 }
 static void on_sample(GtkButton *b, gpointer d) { (void)b; (void)d; char *l = lang_now(); say(NULL, l); g_free(l); }
 static GtkWidget *sel(const char *k, const char *const *v, const char *const *l, int n)
@@ -221,7 +240,7 @@ static void act(int what)
 	else if (what == 1) { for (int i = 0; i < NA; i++) { g_free(W_[i]); W_[i] = C_[i] ? g_strdup(C_[i]) : NULL; } KEEP = 1; set_show("acc"); p_footer_note("Changes reverted."); }
 	else { for (int i = 0; i < NA; i++) { g_free(W_[i]); W_[i] = g_strdup(ACCDEF[i][1]); } commit(1); char *l = lang_now(); snprintf(RUI.lang, sizeof RUI.lang, "%s", l); g_free(l); KEEP = 1; set_show("acc"); p_footer_note("Defaults restored."); }
 }
-static void gone(GtkWidget *w, gpointer d) { (void)w; (void)d; PREV = NULL; CAP.fx = NULL; TT.fx = NULL; }
+static void gone(GtkWidget *w, gpointer d) { (void)w; (void)d; prev_end(); PREV = NULL; CAP.fx = NULL; TT.fx = NULL; }
 
 void page_acc(void)
 {

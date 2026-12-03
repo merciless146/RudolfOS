@@ -85,15 +85,28 @@ int set_ls_del(const char *k)   /* (1.6.3) the page's localStorage.removeItem(k)
 {
 	GString *b = g_string_new("{\"part\":1,\"set\":{},\"del\":[\""); jesc(b, k); g_string_append(b, "\"]}"); int c = rui_post("/api/lsync", b->str, NULL, 0); g_string_free(b, TRUE); return c;
 }
-int set_store(const char *const *keys, const char *const *vals, int n)
+/* the saved settings with these keys' values in place of theirs (JSON) */
+static GString *set_merged(const char *const *keys, const char *const *vals, int n)
 {
-	/* (persistS: the whole settings object, the keys changed, under bd95set and bd95set:ACCT, as one part of rudolfd's copy) */
 	RuiJ *o = set_stored(); GString *s = g_string_new("{");
 	int first = 1;
 	for (int i = 0; i < rui_jlen(o); i++) { const char *k = rui_jkey(o, i); int ours = 0; for (int j = 0; j < n; j++) if (!strcmp(keys[j], k)) ours = 1; if (ours) continue;
 		if (!first) g_string_append_c(s, ','); first = 0; g_string_append_c(s, '"'); jesc(s, k); g_string_append(s, "\":"); jwrite(s, rui_jprop(o, k)); }
 	for (int j = 0; j < n; j++) { if (!vals[j]) continue; if (!first) g_string_append_c(s, ','); first = 0; g_string_append_c(s, '"'); jesc(s, keys[j]); g_string_append(s, "\":"); g_string_append(s, vals[j]); }
-	g_string_append_c(s, '}'); rui_jfree(o);
+	g_string_append_c(s, '}'); rui_jfree(o); return s;
+}
+/* (1.6.3 Part 3, PR 4: as the page's own S changes the desktop at once) the working copy shown by the native shell until Apply: the whole
+   settings object with these keys' working values, in the window's _RUDOLF_PREV, which rudolf-native reads as it does Settings' page's
+   op "prev" (n < 0: over, the saved settings again; also when this window goes) */
+void set_preview(const char *const *keys, const char *const *vals, int n)
+{
+	if (n < 0) { rui_shell_set(SW, "_RUDOLF_PREV", NULL); set_note("preview end"); return; }
+	GString *s = set_merged(keys, vals, n); rui_shell_set(SW, "_RUDOLF_PREV", s->str); set_note("preview %d", n); g_string_free(s, TRUE);
+}
+int set_store(const char *const *keys, const char *const *vals, int n)
+{
+	/* (persistS: the whole settings object, the keys changed, under bd95set and bd95set:ACCT, as one part of rudolfd's copy) */
+	GString *s = set_merged(keys, vals, n);
 	GString *b = g_string_new("{\"part\":1,\"set\":{\"bd95set\":\""); jesc(b, s->str); g_string_append(b, "\"");
 	if (ACCT[0]) { g_string_append(b, ",\"bd95set:"); jesc(b, ACCT); g_string_append(b, "\":\""); jesc(b, s->str); g_string_append(b, "\""); }
 	g_string_append(b, "}}"); int c = rui_post("/api/lsync", b->str, NULL, 0); set_note("store %d %s", c, s->str); g_string_free(b, TRUE); g_string_free(s, TRUE); return c;

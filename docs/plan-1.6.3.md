@@ -757,14 +757,22 @@ a USB reader): a touchscreen or touchpad senses at a few millimetres, far too co
   A1-A4, MM1-MM5 17/17; the whole test 173/173; memory at idle with System open 16.0 MB RssAnon (the web one 75.1 MB); 587 KB
   stripped. rudolf-settings now asks rudolfd for volume, audio, audio/mics, audio/mic, sound/echo and say (all of which the page asks
   already; winapi.py --update).
-  **Known differences (PR 4):** before Apply the sounds' changes play only in Settings' ▶ (the page also changes the desktop's own
-  sounds at once); Output device lists "System default" only (the page lists its own browser outputs, for its own sounds; the
-  native shell plays the desktop's sounds on the system's default output); App volume lists "system" (the page lists what made a sound
-  in its own page); Visual sound alerts' flash when it is turned on, the screen reader, live captions and voice control start
-  when the settings are applied (the page starts them when ticked); Multimedia's plugin files (C:\PROGRAMS\INSTALLERS' launchers) are
-  written by the desktop's page when it next starts (mmEnsure), and a removed plugin's launcher stays until then; Emu and Flash
-  Player open as the Start menu opens them (asking to install or enable a plugin that is not ready); the firewall's check of a new
-  Ruffle address is the page's alone.
+  **Known differences (PR 4):** App volume lists "system" only: the page lists what made a sound in its own page (MIX.apps: on
+  Standard every app's window is inside that page); on the native desktop each app's window is a page of its own, which knows only its
+  own sounds and keeps that to itself, and the sound server's streams are named by their engine (WebKit, the shell), not by the app,
+  so an honest list needs the windows' pages to tell it (desktop/*.js, not changed here); the native shell's own sounds do not follow
+  the "system" row yet either. The screen reader: ticked, its words are said and the shell's switch follows at once, but the
+  windows' pages read the saved settings, so they start reading at Apply. Live captions and voice control: the page's run on
+  Chromium's speech recognition (an online service); the native desktop has none (WebKitGTK has no SpeechRecognition: 2.52 measured),
+  so ticking says so at once (the page's own notification where there is none) and the switch stays off. Multimedia's plugin files
+  (C:\PROGRAMS\INSTALLERS' launchers) are written by the desktop's page when it next starts (mmEnsure), and a removed plugin's
+  launcher stays until then; Emu and Flash Player open as the Start menu opens them (asking to install or enable a plugin that is not
+  ready); the firewall's check of a new Ruffle address is the page's alone.
+  Closed (2026-12-03, branch `native-settings-gaps-snd`): the sounds' and Accessibility's working copy reaches the native shell at once
+  (the window's `_RUDOLF_PREV`, read as Settings' page's op "prev": Revert, leaving the page or closing Settings puts back the saved),
+  Output device lists the sound server's outputs (pactl) and the shell plays the desktop's sounds on the one chosen ("sink NAME"),
+  Visual sound alerts flash the screen with the caption when ticked ("vflash notify"; the shell's own sounds too while it is on), and
+  the screen reader's words, live captions' and voice control's notice come when ticked; settings_t.js SG1-SG12.
 - **PR 5 (branch `native-settings-6`): Display Properties.** What the
   page is, read from it (the probe of 2026-11-24): about 2,600 px. Its first .r2 has Dynamic Backgrounds and Static Backgrounds
   (base_v24.html dispPanelS: the .dynb buttons in a 4-column grid, 8 px apart, 2 px border, radius 8, the accent's ring when chosen;

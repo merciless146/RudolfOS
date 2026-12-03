@@ -21,6 +21,7 @@ const char *set_engine_now(void);                     /* the desktop engine runn
 /* ---- the page's storage: the account's settings (bd95set:ACCT) as rudolfd keeps the page's copy (lsync) */
 RuiJ *set_stored(void);                               /* the saved settings (SC): an object, never NULL (free with rui_jfree) */
 int set_store(const char *const *keys, const char *const *json_vals, int n);   /* the page's persistS: those keys of SC saved (bd95set and bd95set:ACCT) */
+void set_preview(const char *const *keys, const char *const *json_vals, int n);   /* the working copy shown by the native shell at once (n < 0: over) */
 const char *set_jstr(RuiJ *o, const char *k, const char *dflt);
 RuiJ *set_ls_get(const char *k);                      /* the page's ld(k): {"x": the value} (NULL: none) */
 int set_ls_set(const char *k, const char *json);
