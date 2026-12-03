@@ -16,6 +16,11 @@
      accounts (all app windows share the same storage). ===== */
 const ONEAPP=(()=>{try{const h=String(location.hash||'').replace(/^#/,'');if(!h)return null;const q=new URLSearchParams(h),k=q.get('app');
  return k&&/^[a-z0-9_:.+-]{1,127}$/i.test(k)?{k,file:q.get('file')||'',w:+q.get('w')||0,q}:null}catch(e){return null}})();   /* (2026-11-16: also the Library's, Linux's and Windows' programs: pkg:NAME, lx:ID.desktop, lx:deb-ID) */
+/* (1.6.3) a page of one action's own "w" (do-storgo's W: "trash", "usrhand"...): the native shell's address gives the window's number as
+   "w" first (rudolf-native.c app_url) and the action's after it, and URLSearchParams.get gives the first, so every do-storgo page read
+   its window's number, found no action and closed 15 s later (storgo163_t.js opened them without the number). The last "w" that is
+   not a number; never a number (an action's name is a word) */
+const oaW=()=>ONEAPP?ONEAPP.q.getAll('w').filter(x=>!/^\d+$/.test(x)).pop()||'':'';
 const OA={main:null,want:0,opened:0,done:0,login:0};
 let OA_FSIN=0;   /* (the files being read again because another page saved them: oaFsReload) */
 /* (1.6.0 Part 12, item 12) the native desktop's service page (#app=do-svc, svc60.js): the background work of the whole desktop, never shown */
@@ -27,6 +32,83 @@ const OA_SVC=!!(ONEAPP&&(ONEAPP.k=='do-svc'||OA_BG));
 /* (the sign-in screen hidden from the first paint in an app's window: shown again, base_v24.html's head) */
 function oaLoginUnhide(){try{document.documentElement.classList.remove('oalg')}catch(e){}}
 if(!ONEAPP)oaLoginUnhide();
+/* (1.6.3, litesame163_t.sh: the Lite desktop against Chromium) WebKitGTK's form controls and scrollbars as Chromium draws them, and
+   the shims WebKit needs to behave as Chromium does (made for the windows of the native desktop: see there, below): in a native app
+   window's page and, since 1.6.3, in the Lite desktop's page (rudolf-webkit: RD.engine 'webkit'), whose start menu, lists and windows
+   had GTK's overlay scrollbars (no room taken: lines wrapped differently from Chromium's), GTK's lists, check boxes and text boxes */
+function oaWkLook(){if(document.documentElement.classList.contains('oawk'))return;document.documentElement.classList.add('oawk');const st=document.createElement('style');st.textContent=`html.oawk select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1.5 1.5L5 5l3.5-3.5' fill='none' stroke='%23111' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 2px center}
+:where(html.oawk) select:where(:not([multiple]):not([size])){padding:4px 22px 4px 10px}
+:where(html.oawk) input:where([type=checkbox]){margin:3px 3px 3px 4px;width:13px;height:13px}:where(html.oawk) input:where([type=radio]){margin:3px 3px 0 5px;width:13px;height:13px}
+html.oawk .blzhello{line-height:20px}html.oawk .blzhello *{line-height:1.5}
+:where(html.oawk) input:where([type=checkbox],[type=radio]){accent-color:#0075ff}
+html.oawk input[type=number]::-webkit-inner-spin-button{opacity:0}html.oawk input[type=number]:hover::-webkit-inner-spin-button{opacity:1}
+html.oawk input[type=time]::-webkit-datetime-edit{margin-right:30px}html.oawk input:is([type=date],[type=datetime-local],[type=month],[type=week])::-webkit-datetime-edit{margin-right:34px}
+html.oawk select:not([multiple]):not([size]){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1.5 1.5L5 5l3.5-3.5' fill='none' stroke='%23111' stroke-width='2'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 2px center!important}
+html.oawk.dark select:not([multiple]):not([size]){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1.5 1.5L5 5l3.5-3.5' fill='none' stroke='%23e2e8f0' stroke-width='2'/%3E%3C/svg%3E")!important}
+@layer oaua{
+:where(html.oawk) input:where([type=range]){-webkit-appearance:none;appearance:none;background:transparent;width:129px;height:16px;margin:2px;padding:0;border:0;--oaf:.5}
+:where(html.oawk) input:where([type=range])::-webkit-slider-runnable-track{height:8px;box-sizing:border-box;border:1px solid transparent;border-radius:4px;
+ background:linear-gradient(to right,#0075ff calc(8px + (100% - 16px) * var(--oaf)),#efefef 0) padding-box,linear-gradient(to right,#3b75ba calc(8px + (100% - 16px) * var(--oaf)),#b2b2b2 0) border-box}
+:where(html.oawk) input:where([type=range])::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;margin-top:-5px;border:0;border-radius:50%;background:#0075ff}
+:where(html.oawk) input:where([type=range]:disabled)::-webkit-slider-runnable-track{background:linear-gradient(to right,#cbcbcb calc(8px + (100% - 16px) * var(--oaf)),#fafafa 0) padding-box,linear-gradient(to right,#b1b1b1 calc(8px + (100% - 16px) * var(--oaf)),#d2d2d2 0) border-box}
+:where(html.oawk) input:where([type=range]:disabled)::-webkit-slider-thumb{background:#cbcbcb}
+:where(html.oawk) input:where([type=color]){-webkit-appearance:none;appearance:none;width:50px;height:27px;box-sizing:border-box;padding:5px 4px;border:1px solid #767676;border-radius:3px;background:#efefef}
+:where(html.oawk) input:where([type=color])::-webkit-color-swatch-wrapper{padding:0}
+:where(html.oawk) input:where([type=color])::-webkit-color-swatch{border:1px solid #777;border-radius:0}
+:where(html.oawk) input:where([type=time],[type=date],[type=datetime-local],[type=month],[type=week]){border:1px solid #767676;border-radius:0;padding:1px 2px;background-color:#fff;background-repeat:no-repeat;background-origin:content-box;background-position:right 3px center}
+:where(html.oawk) input:where([type=time]){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Ccircle cx='7' cy='7' r='5.4' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3Cpath d='M6.6 3.8v3.6l2.4 2.4' fill='none' stroke='%23000' stroke-width='1.3'/%3E%3C/svg%3E")}
+:where(html.oawk) input:where([type=date],[type=datetime-local],[type=month],[type=week]){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='13'%3E%3Cpath d='M3 0.5v2M9 0.5v2' stroke='%23000' stroke-width='1.1'/%3E%3Crect x='1' y='1.8' width='10' height='10.2' rx='1.4' fill='none' stroke='%23000' stroke-width='1.3'/%3E%3Cpath d='M1 4.4h10' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E")}
+:where(html.oawk) input:where([type=radio]){-webkit-appearance:none;appearance:none;box-sizing:border-box;border:1px solid #767676;border-radius:50%;background:#fff}
+:where(html.oawk) input:where([type=radio]:checked){border-color:#0075ff;background:radial-gradient(circle,#0075ff 0 3.7px,#fff 4.3px)}
+:where(html.oawk) input:where([type=radio]:disabled){border-color:#c5c5c5}:where(html.oawk) input:where([type=radio]:checked:disabled){background:radial-gradient(circle,#c5c5c5 0 3.7px,#fff 4.3px)}
+::-webkit-scrollbar{width:15px;height:15px;background:#fcfcfc}
+::-webkit-scrollbar-thumb{background:#8b8b8b padding-box;border:3px solid transparent;border-radius:6px}
+::-webkit-scrollbar-thumb:hover{background:#636363 padding-box}::-webkit-scrollbar-thumb:active{background:#4a4a4a padding-box}
+::-webkit-scrollbar-corner{background:#fcfcfc}
+::-webkit-scrollbar-button:single-button{display:block;width:15px;height:15px;background:#fcfcfc no-repeat center}
+::-webkit-scrollbar-button:single-button:vertical:decrement{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M3 11h9L7.5 6z' fill='%238b8b8b'/%3E%3C/svg%3E")}
+::-webkit-scrollbar-button:single-button:vertical:increment{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M3 5h9L7.5 10z' fill='%238b8b8b'/%3E%3C/svg%3E")}
+::-webkit-scrollbar-button:single-button:horizontal:decrement{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M11 3v9L6 7.5z' fill='%238b8b8b'/%3E%3C/svg%3E")}
+::-webkit-scrollbar-button:single-button:horizontal:increment{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M5 3v9l5-4.5z' fill='%238b8b8b'/%3E%3C/svg%3E")}
+:where(html.oawk) input:where(:not([type]),[type=text],[type=search],[type=password],[type=email],[type=url],[type=tel]){-webkit-appearance:none;appearance:none;border:1px solid #767676;border-radius:0;padding:2px 3px;background-color:#fff}
+:where(html.oawk) input::placeholder,:where(html.oawk) textarea::placeholder{color:#757575}
+:where(html.oawk) progress:where([value]){-webkit-appearance:none;appearance:none;box-sizing:border-box;width:10em;height:1em;padding:calc(.5em - 4px) 0;border:0;background:transparent}
+:where(html.oawk) progress:where([value])::-webkit-progress-bar{border-radius:4px;background:#efefef;box-shadow:inset 0 0 0 1px #b2b2b2}
+:where(html.oawk) progress:where([value])::-webkit-progress-value{border-radius:4px;background:#0075ff;box-shadow:inset 0 0 0 1px #3b75ba}
+}`;document.head.appendChild(st);
+  /* (N17) an iframe's sandbox flags that WebKit does not know (allow-presentation, which the page's browser gives its tabs) are left out
+     rather than logged as errors on every tab ("…is an invalid sandbox flag"); Chromium knows them all, so they are not missed there */
+  {const sa=Element.prototype.setAttribute,ok=(()=>{try{const f=document.createElement('iframe');return t=>{try{return f.sandbox.supports(t)}catch(e){return true}}}catch(e){return()=>true}})();
+   Element.prototype.setAttribute=function(n,v){if(this.tagName=='IFRAME'&&String(n).toLowerCase()=='sandbox')v=String(v).split(/\s+/).filter(t=>t&&ok(t)).join(' ');return sa.call(this,n,v)}}
+  /* (second run, N29) a video's frame callbacks (requestVideoFrameCallback: the hardware check counts a camera's frames with it): WebKitGTK
+     never calls them back; here at the first animation frame after a new frame was shown (its count of frames, else its time moving) */
+  if(window.HTMLVideoElement){const V=HTMLVideoElement.prototype,cbs=new Map();let id=0;const nf=v=>{try{return v.getVideoPlaybackQuality().totalVideoFrames}catch(e){return 0}};
+   V.requestVideoFrameCallback=function(cb){const v=this,i=++id,t0=v.currentTime,n0=nf(v);
+    const tick=now=>{if(!cbs.has(i))return;const t=v.currentTime,n=nf(v);
+     if(v.readyState>=2&&(n>n0||(!n&&t!==t0))){cbs.delete(i);try{cb(now,{presentationTime:now,expectedDisplayTime:now,width:v.videoWidth,height:v.videoHeight,mediaTime:t,presentedFrames:n,processingDuration:0})}catch(e){console.warn(e)}return}
+     cbs.set(i,requestAnimationFrame(tick))};
+    cbs.set(i,requestAnimationFrame(tick));return i};
+   V.cancelVideoFrameCallback=function(i){const r=cbs.get(i);if(r)cancelAnimationFrame(r);cbs.delete(i)}}
+  /* (N8) the graphics chip's name, as Chromium gives it (WebKit gives every page "Apple GPU"): the native shell's (window.__oaGpu) */
+  if(window.__oaGpu)for(const C of [window.WebGLRenderingContext,window.WebGL2RenderingContext])if(C){const g=C.prototype.getParameter;
+   C.prototype.getParameter=function(p){if(p===0x9246)return String(__oaGpu.r);if(p===0x9245)return String(__oaGpu.v);return g.call(this,p)}}
+  /* (N5) a range's filled part up to its knob, as Chromium draws it: --oaf, its value's share of its range, kept as it changes (by the
+     person, by the page's script, by its attributes) */
+  const rg=e=>{if(!e||e.type!='range')return;const mn=e.min===''?0:+e.min,mx=e.max===''?100:+e.max,v=+e.value;e.style.setProperty('--oaf',mx>mn&&isFinite(v)?String(Math.min(1,Math.max(0,(v-mn)/(mx-mn)))):'0')};
+  const all=n=>{if(n.nodeType!=1)return;if(n.tagName=='INPUT')rg(n);else if(n.querySelectorAll)n.querySelectorAll('input[type=range]').forEach(rg)};
+  addEventListener('input',e=>rg(e.target),true);addEventListener('change',e=>rg(e.target),true);
+  for(const k of ['value','valueAsNumber']){const d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,k);if(d&&d.set)Object.defineProperty(HTMLInputElement.prototype,k,{configurable:true,enumerable:d.enumerable,get(){return d.get.call(this)},set(v){d.set.call(this,v);if(this.type=='range')rg(this)}})}
+  for(const k of ['stepUp','stepDown']){const f=HTMLInputElement.prototype[k];HTMLInputElement.prototype[k]=function(){const r=f.apply(this,arguments);rg(this);return r}}
+  const mo=()=>{all(document.body);new MutationObserver(L=>{for(const m of L){if(m.type=='attributes')rg(m.target);else m.addedNodes.forEach(all)}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['value','min','max','type']})};
+  if(document.body)mo();else addEventListener('DOMContentLoaded',mo)
+}
+const oaLite=()=>!ONEAPP&&typeof RD!='undefined'&&!!RD&&RD.engine=='webkit';
+/* (Lite: a list's box as tall and wide as Chromium's: 25 px for the page's 3px 6px padding, where styles25.css's 1.5.7 rule for
+   WebKit, padding 2px 24px 2px 6px, made it 21 px, so Settings' rows and the file dialog were shorter than Chromium's. And
+   Settings' sticky footer (Apply, Revert) with Chromium's offsets again: engine57.js's 1.5.8 one for WebKit (bottom 0, no
+   negative margin) gave every page 14 px more to scroll, so a page scrolled to its end stood 14 px higher than in Chromium;
+   WebKitGTK 2.52 no longer scrolls past the end or sideways with Chromium's (and .sc keeps overflow-x hidden)) */
+if(oaLite()){oaWkLook();document.documentElement.classList.add('oalite');const st=document.createElement('style');st.textContent='html.oalite select:not([multiple]):not([size]){padding:4px 28px 4px 6px!important}html.oalite .sfoot{bottom:-14px;margin:14px -18px -14px}';document.head.appendChild(st)}
 /* (1.6.0 Part 12, item 1) an Explorer window's files dragged into another window when the windows are pages of their own: FC.drag
    is the page's own, so it goes with the drag as text/x-rudolf-paths and is taken back on the drop (a desktop file dropped on a
    window: oaFs's op=drop) */
@@ -293,7 +375,7 @@ if(ONEAPP&&typeof A=='object'){A.wineold=()=>{if(typeof woOffer=='function')woOf
    one action (#app=do-storgo&w=...: the home folder, Downloads, duplicates, a backup, a restore, the App Store's Linux apps, Steam, Emu, the
    Trash, a download kept on the disk, a backup to a plugged-in drive) */
 if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||'',q.get('p')||'').catch(e=>console.warn(e)).finally(async()=>{try{if(window.__rudolfLsFlush)await window.__rudolfLsFlush()}catch(e){}oaFin({})})};
- A.storgo=()=>{const q=ONEAPP.q,w=q.get('w')||'',p=q.get('p')||'';
+ A.storgo=()=>{const q=ONEAPP.q,w=oaW(),p=q.get('p')||'';
   if(w=='home')return explorer(homePath());if(w=='dl')return explorer(downloadsPath());if(w=='dups'&&typeof dupWindow=='function')return dupWindow(homePath());if(w=='trash')return trash();
   if(w=='backup')return backupAll();if(w=='restore'){const f=document.createElement('input');f.type='file';f.accept='.zip';f.onchange=async()=>{const x=f.files[0];if(!x)return;try{await restoreAll(x)}catch(e){notify('Restore failed',e.message,{kind:'error'})}};f.click();return}
   if(w=='keep'&&typeof kfMake=='function')return kfMake(null,()=>{});
@@ -324,6 +406,13 @@ if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||
     logEvt('sys',`${USER.n} turned on administrator access to ${USER.n}'s files`);typeof hlNote=='function'&&hlNote('account','administrator access to an account\'s files turned on')},
    /* (Developer: an administrator's, as dev63.js makes the page) */dkmake:()=>isAdmin()&&typeof dkMakeUI=='function'&&dkMakeUI(()=>{}),dkuse:()=>isAdmin()&&typeof dkImportUI=='function'&&dkImportUI(()=>{}),dkshow:()=>isAdmin()&&typeof dkShowPrivate=='function'&&dkShowPrivate(),
    usrapply:()=>{if(typeof settings=='function')settings('usr')},
+   /* (1.6.3) the native Settings' Apply, handed over by the native shell (rudolf-native.c usrh_*): this page, opened unseen, asks for it
+      once (usrready); the shell gives it as text, once (__oaUsrHand); the page's own Apply makes the change (usrApplyHanded); what it
+      says goes back (usrres) once the accounts are in rudolfd's copy, and the page closes */
+   usrhand:()=>{if(typeof usrApplyHanded!='function')return;window.__oaUsrHand=async j=>{window.__oaUsrHand=null;let r;
+    try{const v=JSON.parse(String(j));r=v&&typeof v=='object'?await usrApplyHanded(v):{ok:false,m:'Nothing was changed.'}}catch(e){r={ok:false,m:'It could not be applied. Nothing was changed.'}}
+    if(r.ok){try{typeof oaDrained=='function'&&await oaDrained()}catch(e){}try{window.__rudolfLsFlush&&await window.__rudolfLsFlush()}catch(e){}}   /* (the accounts in rudolfd's copy: the native Settings reads them there) */
+    oaPost({op:'usrres',ok:r.ok?'1':'0',m:String(r.m||'').slice(0,400)});setTimeout(()=>oaPost({op:'close',why:'usrhand'}),100)};oaPost({op:'usrready'})},
    /* (1.6.3 Part 12, item 3: Update and recovery's Install beside… and Remove Rudolf OS from this drive…, p the drive's name) */
    beside:()=>/^[a-z0-9]{2,16}$/.test(p)&&typeof besideDlg=='function'&&besideDlg(p),besiderm:()=>/^[a-z0-9]{2,16}$/.test(p)&&typeof besideRmDlg=='function'&&besideRmDlg(p),
    /* (1.6.4 Part 9, item 1: Storage and backup's Make Rudolf OS larger…, the page's own window with its plan read first) */
@@ -395,71 +484,7 @@ html.oneapp .win.oamain>.tb{display:none!important}html.oneapp .win.oamain>.body
     (Second run, N22) Chromium's classic scrollbars (15 px: arrows, a #8b8b8b thumb inset 3 px, on #fcfcfc), which take their room
     as Chromium's do; WebKitGTK's own are GTK's overlay ones, which take none, so lines wrapped differently. (N25) A text box the
     page does not style has Chromium's 1 px grey edge, square corners and grey placeholder (WebKitGTK draws GTK's entry). */
- if(oaNative()){document.documentElement.classList.add('oawk');const st=document.createElement('style');st.textContent=`html.oawk select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1.5 1.5L5 5l3.5-3.5' fill='none' stroke='%23111' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 2px center}
-:where(html.oawk) select:where(:not([multiple]):not([size])){padding:4px 22px 4px 10px}
-:where(html.oawk) input:where([type=checkbox]){margin:3px 3px 3px 4px;width:13px;height:13px}:where(html.oawk) input:where([type=radio]){margin:3px 3px 0 5px;width:13px;height:13px}
-html.oawk .blzhello{line-height:20px}html.oawk .blzhello *{line-height:1.5}
-:where(html.oawk) input:where([type=checkbox],[type=radio]){accent-color:#0075ff}
-html.oawk input[type=number]::-webkit-inner-spin-button{opacity:0}html.oawk input[type=number]:hover::-webkit-inner-spin-button{opacity:1}
-html.oawk input[type=time]::-webkit-datetime-edit{margin-right:30px}html.oawk input:is([type=date],[type=datetime-local],[type=month],[type=week])::-webkit-datetime-edit{margin-right:34px}
-html.oawk select:not([multiple]):not([size]){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1.5 1.5L5 5l3.5-3.5' fill='none' stroke='%23111' stroke-width='2'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 2px center!important}
-html.oawk.dark select:not([multiple]):not([size]){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1.5 1.5L5 5l3.5-3.5' fill='none' stroke='%23e2e8f0' stroke-width='2'/%3E%3C/svg%3E")!important}
-@layer oaua{
-:where(html.oawk) input:where([type=range]){-webkit-appearance:none;appearance:none;background:transparent;width:129px;height:16px;margin:2px;padding:0;border:0;--oaf:.5}
-:where(html.oawk) input:where([type=range])::-webkit-slider-runnable-track{height:8px;box-sizing:border-box;border:1px solid transparent;border-radius:4px;
- background:linear-gradient(to right,#0075ff calc(8px + (100% - 16px) * var(--oaf)),#efefef 0) padding-box,linear-gradient(to right,#3b75ba calc(8px + (100% - 16px) * var(--oaf)),#b2b2b2 0) border-box}
-:where(html.oawk) input:where([type=range])::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;margin-top:-5px;border:0;border-radius:50%;background:#0075ff}
-:where(html.oawk) input:where([type=range]:disabled)::-webkit-slider-runnable-track{background:linear-gradient(to right,#cbcbcb calc(8px + (100% - 16px) * var(--oaf)),#fafafa 0) padding-box,linear-gradient(to right,#b1b1b1 calc(8px + (100% - 16px) * var(--oaf)),#d2d2d2 0) border-box}
-:where(html.oawk) input:where([type=range]:disabled)::-webkit-slider-thumb{background:#cbcbcb}
-:where(html.oawk) input:where([type=color]){-webkit-appearance:none;appearance:none;width:50px;height:27px;box-sizing:border-box;padding:5px 4px;border:1px solid #767676;border-radius:3px;background:#efefef}
-:where(html.oawk) input:where([type=color])::-webkit-color-swatch-wrapper{padding:0}
-:where(html.oawk) input:where([type=color])::-webkit-color-swatch{border:1px solid #777;border-radius:0}
-:where(html.oawk) input:where([type=time],[type=date],[type=datetime-local],[type=month],[type=week]){border:1px solid #767676;border-radius:0;padding:1px 2px;background-color:#fff;background-repeat:no-repeat;background-origin:content-box;background-position:right 3px center}
-:where(html.oawk) input:where([type=time]){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Ccircle cx='7' cy='7' r='5.4' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3Cpath d='M6.6 3.8v3.6l2.4 2.4' fill='none' stroke='%23000' stroke-width='1.3'/%3E%3C/svg%3E")}
-:where(html.oawk) input:where([type=date],[type=datetime-local],[type=month],[type=week]){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='13'%3E%3Cpath d='M3 0.5v2M9 0.5v2' stroke='%23000' stroke-width='1.1'/%3E%3Crect x='1' y='1.8' width='10' height='10.2' rx='1.4' fill='none' stroke='%23000' stroke-width='1.3'/%3E%3Cpath d='M1 4.4h10' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E")}
-:where(html.oawk) input:where([type=radio]){-webkit-appearance:none;appearance:none;box-sizing:border-box;border:1px solid #767676;border-radius:50%;background:#fff}
-:where(html.oawk) input:where([type=radio]:checked){border-color:#0075ff;background:radial-gradient(circle,#0075ff 0 3.7px,#fff 4.3px)}
-:where(html.oawk) input:where([type=radio]:disabled){border-color:#c5c5c5}:where(html.oawk) input:where([type=radio]:checked:disabled){background:radial-gradient(circle,#c5c5c5 0 3.7px,#fff 4.3px)}
-::-webkit-scrollbar{width:15px;height:15px;background:#fcfcfc}
-::-webkit-scrollbar-thumb{background:#8b8b8b padding-box;border:3px solid transparent;border-radius:6px}
-::-webkit-scrollbar-thumb:hover{background:#636363 padding-box}::-webkit-scrollbar-thumb:active{background:#4a4a4a padding-box}
-::-webkit-scrollbar-corner{background:#fcfcfc}
-::-webkit-scrollbar-button:single-button{display:block;width:15px;height:15px;background:#fcfcfc no-repeat center}
-::-webkit-scrollbar-button:single-button:vertical:decrement{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M3 11h9L7.5 6z' fill='%238b8b8b'/%3E%3C/svg%3E")}
-::-webkit-scrollbar-button:single-button:vertical:increment{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M3 5h9L7.5 10z' fill='%238b8b8b'/%3E%3C/svg%3E")}
-::-webkit-scrollbar-button:single-button:horizontal:decrement{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M11 3v9L6 7.5z' fill='%238b8b8b'/%3E%3C/svg%3E")}
-::-webkit-scrollbar-button:single-button:horizontal:increment{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M5 3v9l5-4.5z' fill='%238b8b8b'/%3E%3C/svg%3E")}
-:where(html.oawk) input:where(:not([type]),[type=text],[type=search],[type=password],[type=email],[type=url],[type=tel]){-webkit-appearance:none;appearance:none;border:1px solid #767676;border-radius:0;padding:2px 3px;background-color:#fff}
-:where(html.oawk) input::placeholder,:where(html.oawk) textarea::placeholder{color:#757575}
-:where(html.oawk) progress:where([value]){-webkit-appearance:none;appearance:none;box-sizing:border-box;width:10em;height:1em;padding:calc(.5em - 4px) 0;border:0;background:transparent}
-:where(html.oawk) progress:where([value])::-webkit-progress-bar{border-radius:4px;background:#efefef;box-shadow:inset 0 0 0 1px #b2b2b2}
-:where(html.oawk) progress:where([value])::-webkit-progress-value{border-radius:4px;background:#0075ff;box-shadow:inset 0 0 0 1px #3b75ba}
-}`;document.head.appendChild(st);
-  /* (N17) an iframe's sandbox flags that WebKit does not know (allow-presentation, which the page's browser gives its tabs) are left out
-     rather than logged as errors on every tab ("…is an invalid sandbox flag"); Chromium knows them all, so they are not missed there */
-  {const sa=Element.prototype.setAttribute,ok=(()=>{try{const f=document.createElement('iframe');return t=>{try{return f.sandbox.supports(t)}catch(e){return true}}}catch(e){return()=>true}})();
-   Element.prototype.setAttribute=function(n,v){if(this.tagName=='IFRAME'&&String(n).toLowerCase()=='sandbox')v=String(v).split(/\s+/).filter(t=>t&&ok(t)).join(' ');return sa.call(this,n,v)}}
-  /* (second run, N29) a video's frame callbacks (requestVideoFrameCallback: the hardware check counts a camera's frames with it): WebKitGTK
-     never calls them back; here at the first animation frame after a new frame was shown (its count of frames, else its time moving) */
-  if(window.HTMLVideoElement){const V=HTMLVideoElement.prototype,cbs=new Map();let id=0;const nf=v=>{try{return v.getVideoPlaybackQuality().totalVideoFrames}catch(e){return 0}};
-   V.requestVideoFrameCallback=function(cb){const v=this,i=++id,t0=v.currentTime,n0=nf(v);
-    const tick=now=>{if(!cbs.has(i))return;const t=v.currentTime,n=nf(v);
-     if(v.readyState>=2&&(n>n0||(!n&&t!==t0))){cbs.delete(i);try{cb(now,{presentationTime:now,expectedDisplayTime:now,width:v.videoWidth,height:v.videoHeight,mediaTime:t,presentedFrames:n,processingDuration:0})}catch(e){console.warn(e)}return}
-     cbs.set(i,requestAnimationFrame(tick))};
-    cbs.set(i,requestAnimationFrame(tick));return i};
-   V.cancelVideoFrameCallback=function(i){const r=cbs.get(i);if(r)cancelAnimationFrame(r);cbs.delete(i)}}
-  /* (N8) the graphics chip's name, as Chromium gives it (WebKit gives every page "Apple GPU"): the native shell's (window.__oaGpu) */
-  if(window.__oaGpu)for(const C of [window.WebGLRenderingContext,window.WebGL2RenderingContext])if(C){const g=C.prototype.getParameter;
-   C.prototype.getParameter=function(p){if(p===0x9246)return String(__oaGpu.r);if(p===0x9245)return String(__oaGpu.v);return g.call(this,p)}}
-  /* (N5) a range's filled part up to its knob, as Chromium draws it: --oaf, its value's share of its range, kept as it changes (by the
-     person, by the page's script, by its attributes) */
-  const rg=e=>{if(!e||e.type!='range')return;const mn=e.min===''?0:+e.min,mx=e.max===''?100:+e.max,v=+e.value;e.style.setProperty('--oaf',mx>mn&&isFinite(v)?String(Math.min(1,Math.max(0,(v-mn)/(mx-mn)))):'0')};
-  const all=n=>{if(n.nodeType!=1)return;if(n.tagName=='INPUT')rg(n);else if(n.querySelectorAll)n.querySelectorAll('input[type=range]').forEach(rg)};
-  addEventListener('input',e=>rg(e.target),true);addEventListener('change',e=>rg(e.target),true);
-  for(const k of ['value','valueAsNumber']){const d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,k);if(d&&d.set)Object.defineProperty(HTMLInputElement.prototype,k,{configurable:true,enumerable:d.enumerable,get(){return d.get.call(this)},set(v){d.set.call(this,v);if(this.type=='range')rg(this)}})}
-  for(const k of ['stepUp','stepDown']){const f=HTMLInputElement.prototype[k];HTMLInputElement.prototype[k]=function(){const r=f.apply(this,arguments);rg(this);return r}}
-  const mo=()=>{all(document.body);new MutationObserver(L=>{for(const m of L){if(m.type=='attributes')rg(m.target);else m.addedNodes.forEach(all)}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['value','min','max','type']})};
-  if(document.body)mo();else addEventListener('DOMContentLoaded',mo)}
+ if(oaNative())oaWkLook();
  /* (1.6.0 Part 12, test findings N2, N4, N10) the page's dialogs (.rmodal: Open and Save, Print, Allow access?, Close anyway?,
     Report a problem; .natdlg: a game's download) are over the whole desktop on Standard, dimmed, centred on the screen. Here the
     page's window is the app's own, so a dialog would be drawn inside it and cut off: the native shell makes the window cover the
@@ -484,7 +509,7 @@ html.oamwait .rmodal,html.oamwait .natdlg,html.oamwait #oamodalbg{opacity:0!impo
  /* (1.6.3, the Dell: and the page of one action that does an account's change for the native Settings, "storgo W" of User Settings:
     the authenticator app, a security key, a finger, a password reset, administrators' access, Apply's changes; it reads the accounts
     as it opens and writes them once, for the native Settings, which draws them again when it closes) */
- const OA_ACCTW=ONEAPP.k=='do-storgo'&&['otpsetup','usrreset','usraa','usrapply','fidoadd','fidorm','fidoreq','fpadd','fprm','fpother'].includes(ONEAPP.q.get('w')||'');
+ const OA_ACCTW=ONEAPP.k=='do-storgo'&&['otpsetup','usrreset','usraa','usrapply','usrhand','fidoadd','fidorm','fidoreq','fpadd','fprm','fpother'].includes(oaW());
  if(ONEAPP.k!='settings'){const _su=saveUser;saveUser=function(){if(OA.opened&&!OA_ACCTW)return;return _su.apply(this,arguments)}}
  /* the first window made for the app is its main window: it fills the page and gives the page its title */
  {const _w=win;win=function(...a){const W=_w.apply(this,a);if(OA.want&&!OA.main&&W&&W.el){W.__oaReq=[a[2],a[3]];oaMain(W)}return W}}

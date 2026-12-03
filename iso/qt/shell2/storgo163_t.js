@@ -58,11 +58,12 @@ const URL0 = 'http://127.0.0.1:' + PORT + '/';
        is that it is not plugged in, kept as the last) */
     ['stkbak', 'sdb1', "(()=>{try{const v=JSON.parse(localStorage.getItem('bd95stkbm:'+uid()));return v.p=='sdb1'&&v.done==1&&v.m=='That drive is not plugged in.'&&v.t>0}catch(e){return false}})()", 'Back up here\'s step kept for the native page (bd95stkbm:ACCT: the drive not plugged in, the last step)']];
   for (const [w, arg, js, what] of CASES) {
-    const pg = await open('#app=do-storgo&w=' + w + (arg ? '&p=' + encodeURIComponent(arg) : ''));
+    /* (1.6.3: the address as the native shell makes it, rudolf-native.c app_url: the window's number as "w" first, the action's after it) */
+    const pg = await open('#app=do-storgo&w=7&sw=1280&sh=800&w=' + w + (arg ? '&p=' + encodeURIComponent(arg) : ''));
     const got = await seen(pg, js); ok(`${w}: "storgo ${w}" opens ${what}`, got, await pg.evaluate(`({modals:${modalText},wins:[...document.querySelectorAll('.win')].map(x=>x.textContent.slice(0,80))})`).catch(e => e.message));
     await pg.close() }
   // an account's change is kept from a page of one action for User Settings (and only from one)
-  const mark = async w => { const pg = await open('#app=do-storgo&w=' + w); await wait(1500);
+  const mark = async w => { const pg = await open('#app=do-storgo&w=8&sw=1280&sh=800&w=' + w); await wait(1500);
     const r = await pg.evaluate(`(()=>{USER.t163=${JSON.stringify(w)};saveUser();return localStorage.getItem(UKEY)||''})()`); await pg.close(); return r };
   const k1 = await mark('otpsetup'), k2 = await mark('report');
   ok('saveUser: the page of one action for the authenticator app writes the account (its change kept)', /"t163":"otpsetup"/.test(k1), k1.slice(0, 200));

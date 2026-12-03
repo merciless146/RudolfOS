@@ -1,0 +1,75 @@
+name: Native against Chromium, the whole suite (weekly)
+# 1.6.3: every test iso/qt/native/same_t.sh runs (each SAME_SCRIPT, and same_t.js's own cases in four parts), not only the slices the
+# other workflows run when their files change: once a week and by hand. Chromium is the baseline: a failure is fixed in Native, never by
+# raising a limit or re-taking a reference. Each job is a runner of its own (its own display and port, 8770 and :170); each writes its
+# failures into the run's summary. Publishes nothing, no secrets; stops nothing it did not start (same_t.sh stops only its own).
+on:
+  schedule: [{cron: '23 4 * * 1'}]   # (Mondays, 04:23 UTC)
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  same:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: 'same_t.js (1 of 4)', script: same_t.js, shard: '0/4'}
+          - {name: 'same_t.js (2 of 4)', script: same_t.js, shard: '1/4'}
+          - {name: 'same_t.js (3 of 4)', script: same_t.js, shard: '2/4'}
+          - {name: 'same_t.js (4 of 4)', script: same_t.js, shard: '3/4'}
+          - {name: appsbeh_t.js, script: appsbeh_t.js}
+          - {name: cloudgames163_t.js, script: cloudgames163_t.js}
+          - {name: cmclose163_t.js, script: cmclose163_t.js}
+          - {name: deskicons163_t.js, script: deskicons163_t.js}
+          - {name: 'deskicons163_t.js (files on the disk)', script: deskicons163_t.js, disk: '1'}
+          - {name: 'deskicons163_t.js (on the disk, busy)', script: deskicons163_t.js, disk: '1', slow: '500'}
+          - {name: flybeh_t.js, script: flybeh_t.js}
+          - {name: hwcheckna163n_t.js, script: hwcheckna163n_t.js}
+          - {name: keybeh_t.js, script: keybeh_t.js}
+          - {name: mediaembed163_t.js, script: mediaembed163_t.js}
+          - {name: noremote162_t.js, script: noremote162_t.js}
+          - {name: paintsave163_t.js, script: paintsave163_t.js}
+          - {name: qsbeh_t.js, script: qsbeh_t.js}
+          - {name: qsfx_t.js, script: qsfx_t.js}
+          - {name: savbeh_t.js, script: savbeh_t.js}
+          - {name: sfxbeh_t.js, script: sfxbeh_t.js}
+          - {name: tbbeh_t.js, script: tbbeh_t.js}
+          - {name: titlebeh_t.js, script: titlebeh_t.js}
+          - {name: tmready_t.js, script: tmready_t.js}
+          - {name: toastbeh_t.js, script: toastbeh_t.js}
+          - {name: trans163_t.js, script: trans163_t.js}
+          - {name: vivo160_t.js, script: vivo160_t.js}
+          - {name: wgbeh_t.js, script: wgbeh_t.js}
+          - {name: wsbeh_t.js, script: wsbeh_t.js}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil python3-numpy gcc xvfb xdotool x11-utils imagemagick ffmpeg faketime libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page and rudolf-native
+        run: |
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm
+      - name: ${{ matrix.name }}
+        env: {SAME_SCRIPT: '${{ matrix.script }}', SAME_SHARD: '${{ matrix.shard }}', DESK_DISK: '${{ matrix.disk }}', DESK_SLOW: '${{ matrix.slow }}'}
+        run: |
+          mkdir -p out
+          NODE_PATH=$PWD/node_modules SAME_PORT=8770 SAME_DSP=:170 sh iso/qt/native/same_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-native > result.txt 2>&1; r=$?
+          cat result.txt
+          grep -qE '^[0-9]+/[0-9]+ passed' result.txt || r=1   # (a test that only said SKIP did not pass)
+          {
+            echo "### ${{ matrix.name }}: $(grep -E '^[0-9]+/[0-9]+ passed' result.txt | tail -1 || true) (exit $r)"
+            n=$(grep -c '^FAIL' result.txt || true)
+            if [ "$n" != 0 ]; then echo; echo "$n failed:"; echo; grep '^FAIL' result.txt | cut -c1-400 | sed 's/^/- /'; fi
+            s=$(grep -c '^SKIP' result.txt || true); [ "$s" = 0 ] || { echo; echo "$s skipped (not passes):"; grep '^SKIP' result.txt | cut -c1-200 | sed 's/^/- /'; }
+            [ $r = 0 ] || [ "$n" != 0 ] || { echo; echo "It ended without a FAIL line; its last lines:"; echo '```'; tail -5 result.txt | cut -c1-300; echo '```'; }
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $r
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'same-weekly-${{ strategy.job-index }}', retention-days: 14, path: "out\nresult.txt"}

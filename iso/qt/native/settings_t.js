@@ -614,8 +614,8 @@ async function checkBt() {
   await press('btv', /POST bt\/visible/);
   ok('B5. Let this computer be found: bt/visible', /POST bt\/visible/.test(since()), since());
   mark = c0(); fs.writeFileSync(path.join(D, 'btask'), JSON.stringify({t: 1764063600, kind: 'confirm', name: 'Phone', code: '482913'}));
-  await until(() => rect('dialog'), 5000); const asked = /ask bt confirm 482913/.test(acts()); xdo('key Return'); await until(() => /POST bt\/answer/.test(since()), 4000);
-  ok('B6. A phone\'s pairing question (bt/ask) asked with its code; Yes, pair: bt/answer?ok=1', asked && /POST bt\/answer\?ok=1/.test(since()), [asked, since()]);
+  await wait(4500); const asked = /ask bt/.test(acts()) || !!rect('dialog');
+  ok('B6. A phone\'s pairing question (bt/ask) is the native shell\'s now (rudolf-native.c tick_btask; same_t.sh nprompts163_t.js), not asked a second time by Settings', !asked && !/GET bt\/ask/.test(since()), [asked, since()]);
   await wait(500); await press('bto', /POST bt\/power\?on=0/);
   ok('B7. Bluetooth Off: bt/power?on=0', /POST bt\/power\?on=0/.test(since()), since());
   natStop(); for (const f of ['bt.json', 'btask']) try { fs.unlinkSync(path.join(D, f)) } catch (e) {}

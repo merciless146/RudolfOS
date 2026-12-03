@@ -497,8 +497,11 @@ function cmp(name, a, b, ra, rb, shift) {
   /* (second run, N23) with Chromium's scrollbars, as Rudolf's Chromium shows them (Playwright hides them unless told) */
   BR = await chromium.launch({ignoreDefaultArgs: ['--hide-scrollbars']});
   const rows = [];
-  for (const c of CASES) {
+  /* (1.6.3, same-weekly.yml: SAME_SHARD=K/N, the cases whose place in CASES is K modulo N, so the whole suite can run as N jobs) */
+  const SH = /^(\d+)\/(\d+)$/.exec(process.env.SAME_SHARD || '');
+  for (const [ci, c] of CASES.entries()) {
     if (only && !only.includes(c.n)) continue;
+    if (SH && ci % +SH[2] != +SH[1]) continue;
     if (c.media && !fs.existsSync(path.join(D, 'tm', c.media))) { console.log('SKIP ' + c.n + ': no test media (ffmpeg)'); continue }
     let s, n;
     try { s = await stdCase(c) } catch (e) { ok(c.n + ': Standard drew it', 0, e.message); continue }

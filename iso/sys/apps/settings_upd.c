@@ -393,13 +393,22 @@ static void sec_sysext(void)
 /* ================================================================== Install, Recovery (settings25.js updPanel) */
 /* (b3: 1.6.3 Part 12, item 3: "Install beside…" or "Remove Rudolf OS from this drive…", before Install here, as beside63.js puts it) */
 typedef struct { char name[64], label[300]; int keep; GtkWidget *span, *b1, *b2, *b3; double bytes, ty, sw; char model[128]; } Disk;
+/* (a button of the row in its column's width, c1 110 px or c2 90 px: its words wrap there, centred, as the page's button does in its
+   table cell (padding 3px 10px, a border of 1px); its height then its lines') */
+static double disk_btn_h(GtkWidget *b, double bw)
+{
+	if (p_nat_w(b) <= bw + .5) return 23;
+	GtkWidget *l = gtk_bin_get_child(GTK_BIN(b)); if (GTK_IS_LABEL(l)) { gtk_label_set_line_wrap(GTK_LABEL(l), TRUE); gtk_label_set_justify(GTK_LABEL(l), GTK_JUSTIFY_CENTER); }
+	return 23 + 15 * (s_lines(gtk_button_get_label(GTK_BUTTON(b)), RUI.fs, 400, bw - 22, NULL) - 1);
+}
 static double disk_lay(void *d, double x, double y, double W)
 {
-	Disk *k = d; double c1 = 110, c2 = 90, gap = 8, sw = W - c1 - c2 - 2 * gap - (k->b3 && k->b1 ? c1 + gap : 0), lh = s_lh(RUI.fs, 400); double th = s_lines(k->label, RUI.fs, 400, sw, NULL) * lh, bh = p_nat_h(k->b2); double h = fmax(th, bh) + 8 + 1;
+	Disk *k = d; double c1 = 110, c2 = 90, gap = 8, sw = W - c1 - c2 - 2 * gap - (k->b3 && k->b1 ? c1 + gap : 0), lh = s_lh(RUI.fs, 400); double th = s_lines(k->label, RUI.fs, 400, sw, NULL) * lh;
+	GtkWidget *bs[3] = { k->b1, k->b3, k->b2 }; double bw[3], bh[3], mh = 0; int nb = 0;
+	for (int i = 0; i < 3; i++) { if (!bs[i]) continue; bw[i] = i < 2 ? c1 : nb ? c2 : c1; bh[i] = disk_btn_h(bs[i], bw[i]); mh = fmax(mh, bh[i]); if (i < 2) nb++; }
+	double h = fmax(th, mh) + 8 + 1, bx = x + sw + gap, by = y + 4;   /* (the buttons stretched to the row's height, as the page's flex row does) */
 	k->ty = 4 + (h - 9 - th) / 2; k->sw = sw; p_place(k->span, x, y, W, h);
-	GtkWidget *bs[2] = { k->b1, k->b3 }; double bx = x + sw + gap, by = y + 4 + (h - 9 - bh) / 2; int nb = 0;
-	for (int i = 0; i < 2; i++) if (bs[i]) { p_place(bs[i], bx, by, c1, 0); bx += c1 + gap; nb++; }
-	p_place(k->b2, bx, by, nb ? c2 : c1, 0);
+	for (int i = 0; i < 3; i++) if (bs[i]) { p_place(bs[i], bx, by, bw[i], h - 9); bx += bw[i] + gap; }
 	return h;
 }
 /* (1.6.3 Part 12, item 3) the page's own windows, in a page of one action, so they look and work as on the page: the window

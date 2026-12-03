@@ -360,7 +360,7 @@ static GdkPixbuf *screen_copy(int x, int y, int w, int h)
 
 /* ------------------------------------------------------------------ the wallpaper */
 static cairo_surface_t *DESKC; static int DESKD;   /* (the desktop as drawn, and whether to draw it again) */
-static GtkWidget *DESK, *DESKAREA, *BAR, *BARAREA, *MENU, *SIGN, *DLBAN, *DLASK, *PWR;
+static GtkWidget *DESK, *DESKAREA, *BAR, *BARAREA, *MENU, *SIGN, *DLBAN, *DLASK, *PWR, *RMBAR, *RMASK, *BTQW;   /* (RMBAR, RMASK, BTQW: remote access and Bluetooth, below) */
 /* (the tray's pop-ups: item 3, below) */
 static void fl_open(int kind); static void cal_events_load(JV *v); static void nt_load(JV *v);
 enum { FL_NONE, FL_CAL, FL_VOL, FL_QS, FL_NC, FL_NET, FL_BRI };   /* (the tray's pop-ups: the calendar, the volume, quick settings, the notifications' centre, the network; 1.6.0: the brightness, osd31.js briPop) */
@@ -495,7 +495,7 @@ static gboolean apps_reload(gpointer d);
 static void wins_ask(AppWin *to); static void win_op(const char *id, const char *what);   /* (Task Manager's windows: test finding N3) */
 static int native_app_open(const char *k, const char *extra);
 static int native_tm_urgent(void); static void native_wins_out(Window w, const char *json); static Window WINS_NTO;   /* (1.6.2 Part 39: the native apps, below) */
-static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpointer d);
+static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpointer d); static void usrh_ready(AppWin *a); static void usrh_res(AppWin *a, JSCValue *v);
 static char *gpu_script(void);
 static void json_esc(GString *s, const char *v);
 static void topf_saved(GObject *o, GAsyncResult *res, gpointer d)
@@ -694,6 +694,8 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 			if (!strncmp(u, PRE, sizeof PRE - 1)) { gsize n = 0; guchar *raw = g_base64_decode(u + sizeof PRE - 1, &n); GByteArray *b = g_byte_array_new_take(raw, n); guint8 z = 0; g_byte_array_append(b, &z, 1); a->pix = pix_from_bytes(b); g_byte_array_free(b, TRUE); }
 			g_free(u); frame_redraw_app(a); } if (pv) g_object_unref(pv);
 		bar_redraw(); }
+	else if (!strcmp(op, "usrready")) usrh_ready(a);   /* (1.6.3: User Settings' Apply handed over: usrh_*) */
+	else if (!strcmp(op, "usrres")) usrh_res(a, v);
 	else if (!strcmp(op, "drop")) { jsstr(v, "in", x, sizeof x); jsstr(v, "file", f, sizeof f); drop_in(f, x); }
 	else if (!strcmp(op, "fc")) { jsstr(v, "n", x, sizeof x); FC_N = atoi(x); state_write(); }   /* (1.6.1 Part 28: File Explorer's clipboard holds N items: the desktop's Paste) */
 	else if (!strcmp(op, "openwith")) { jsstr(v, "key", x, sizeof x); jsstr(v, "file", f, sizeof f); open_with(f, x); }   /* (Open with: the app's own window) */
@@ -990,12 +992,16 @@ static void wm_restack(void)
 	if (!(FOCUS && FOCUS->full) && BAR && gtk_widget_get_visible(BAR)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(BAR)));
 	mon_restack(1);
 	if (MENU && gtk_widget_get_visible(MENU)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(MENU)));
+	if (BTQW && gtk_widget_get_visible(BTQW)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(BTQW)));   /* (Bluetooth's question: above the windows, under the lock screen) */
 	if (SIGN && gtk_widget_get_visible(SIGN)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(SIGN)));
 	mon_restack(2);
 	if (PWR && gtk_widget_get_visible(PWR)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(PWR)));
 	/* the development link's banner and its question above everything, full-screen windows too */
 	if (DLBAN && gtk_widget_get_visible(DLBAN)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(DLBAN)));
 	if (DLASK && gtk_widget_get_visible(DLASK)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(DLASK)));
+	/* remote access's marker and question above everything too: whoever is at the computer always sees that someone is connected */
+	if (RMBAR && gtk_widget_get_visible(RMBAR)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(RMBAR)));
+	if (RMASK && gtk_widget_get_visible(RMASK)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(RMASK)));
 }
 static void grab_clicks(Client *c, int on)
 {
@@ -3086,7 +3092,19 @@ static void css_apply(void)
 		".rn-card .rn-big{font-size:22px;font-weight:bold}.rn-card .rn-msg{color:#fca5a5}"
 		".rn-card button{background:#1f2937;color:#f9fafb;border:0;border-radius:6px;background-image:none;box-shadow:none;padding:6px 14px}"
 		".rn-card button.rn-go{background:%s}.rn-card entry{min-width:260px}"
-		".rn-menu label,.rn-menu entry,.rn-menu button{font-size:%.1fpt}", ac, ac, 10 * Z);   /* (the display scaling) */
+		".rn-menu label,.rn-menu entry,.rn-menu button{font-size:%.1fpt}"
+		/* (remote access's question, the page's .rmbox: the window's colours, light or dark, a white edge; Bluetooth's pairing
+		   question, the page's .bt51q: white in either) */
+		".rn-rm{background:%s;border:2px solid #fff;border-radius:12px}.rn-rm label{color:%s}"
+		".rn-rm .rn-h3{font-weight:bold;font-size:%.1fpt}.rn-rm .rn-mut{color:#6b7280;font-size:%.1fpt}"
+		".rn-bq{background:#fff;border:1px solid #d1d5db;border-radius:10px}.rn-bq label{color:#111827}"
+		".rn-bq button{background:#f3f4f6;border:1px solid #d1d5db;background-image:none;box-shadow:none;border-radius:6px;padding:4px 12px}.rn-bq button label{color:#111827}"
+		".rn-bq .rn-h3{font-weight:600}.rn-bq .rn-code{font-size:%.1fpt;font-weight:bold;letter-spacing:4px}"
+		".rn-rm button{background:%s;color:%s;border:1px solid %s;border-radius:6px;background-image:none;box-shadow:none;padding:4px 12px}"
+		".rn-rm button.rn-go,.rn-bq button.rn-go{background:%s;border-color:%s}.rn-rm button.rn-go label,.rn-bq button.rn-go label{color:#fff}"
+		".rn-rm label,.rn-rm button,.rn-bq label,.rn-bq button{font-size:%.1fpt}",
+		ac, ac, 10 * Z, menu_dark() ? "#0f172a" : "#fff", menu_dark() ? "#e2e8f0" : "#111827", 13.5 * Z, 9 * Z, 21 * Z,
+		menu_dark() ? "#1e293b" : "#f3f4f6", menu_dark() ? "#e2e8f0" : "#111827", menu_dark() ? "#334155" : "#d1d5db", ac, ac, 10.5 * Z);   /* (the display scaling) */
 	gtk_css_provider_load_from_data(CSS, c, -1, NULL); g_free(c);
 }
 static void signin_show(int lock);
@@ -5739,6 +5757,7 @@ static void native_client(Client *c)
 		for (int i = 0; NATIVE_APPS[i]; i++) if (!strcmp(ch.res_name + 7, NATIVE_APPS[i])) snprintf(c->nk, sizeof c->nk, "%s", NATIVE_APPS[i]);
 	if (ch.res_name) XFree(ch.res_name); if (ch.res_class) XFree(ch.res_class);
 }
+static void usrh_attach(int fd);   /* (1.6.3: User Settings' Apply handed over, below) */
 static Client *native_find(const char *k) { for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (!strcmp(c->nk, k) && !c->trans) return c; } return NULL; }
 static int native_app_open(const char *k, const char *extra)
 {
@@ -5753,7 +5772,15 @@ static int native_app_open(const char *k, const char *extra)
 	char base[96]; snprintf(base, sizeof base, "RUI_BASE=http://%s:%d", HOST, PORT);
 	gchar **env = g_environ_setenv(g_get_environ(), "RUI_BASE", base + 9, TRUE);
 	const char *av[3] = { bin, page[0] ? page : (extra && strstr(extra, "urgent=1") ? "--urgent" : NULL), NULL };
-	GError *er = NULL; int ok = g_spawn_async(NULL, (gchar **)av, env, G_SPAWN_DEFAULT, NULL, NULL, NULL, &er); g_strfreev(env);
+	/* (1.6.3) Settings gets a socket of its own to the shell, its descriptor 3 (RUI_SHELL_FD): User Settings' Apply hands its change over
+	   on it (usrh_*), never through the screen's properties, which every program on the display can read */
+	int sv[2] = { -1, -1 }; if (!strcmp(k, "settings") && !socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv)) env = g_environ_setenv(env, "RUI_SHELL_FD", "3", TRUE);
+	GError *er = NULL; int ok;
+	if (sv[1] >= 0) { gint src[1] = { sv[1] }, dst[1] = { 3 };
+		ok = g_spawn_async_with_pipes_and_fds(NULL, (const gchar *const *)av, (const gchar *const *)env, G_SPAWN_DEFAULT, NULL, NULL, -1, -1, -1, src, dst, 1, NULL, NULL, NULL, NULL, &er);
+		close(sv[1]); if (ok) usrh_attach(sv[0]); else close(sv[0]); }
+	else ok = g_spawn_async(NULL, (gchar **)av, env, G_SPAWN_DEFAULT, NULL, NULL, NULL, &er);
+	g_strfreev(env);
 	if (!ok) { fprintf(stderr, "rudolf-native: %s did not start (%s): its page instead\n", bin, er ? er->message : "?"); g_clear_error(&er); return 0; }
 	fprintf(stderr, "rudolf-native: %s started (the native %s)\n", bin, k); return 1;
 }
@@ -8334,6 +8361,228 @@ static gboolean tick_devlink(gpointer d)
 	jfree(v); state_write(); return G_SOURCE_CONTINUE;
 }
 
+/* ------------------------------------------------------------------ remote access (1.5.0 Part 5; 1.6.3 Part 3, PR 6's known difference)
+   The page (remote50.js) asks whether to allow a remote connection (rmAsk) and shows who is connected, with End (rmBar). On the
+   native desktop every page is a page of one app, which no longer asks or shows them (the question would have come up inside
+   whichever window happened to be open, or in none, and someone connected unattended would have had no marker at all): the shell
+   asks and shows them itself, above every window, the sign-in and lock screens included, as the page's are. rudolfd's GET remote,
+   every 2 s while remote access is on (as rmPoll), every 4 s while it is off (the page asks every 30 s then, and again at once when its
+   Settings turns it on; the shell is not told, so a first connection waits at most 4 s); POST remote/answer?id=&allow=, remote/end. */
+static GtkWidget *RMLAB, *RMCD, *RMBAREA; static char RM_PEND[20], RM_DONE[20], RM_BART[400]; static long long RM_T0; static int RM_ON = -1, RM_SKIP; static guint RM_CDT;
+static int rm_id_ok(const char *id) { return strlen(id) == 16 && strspn(id, "0123456789abcdef") == 16; }
+static gboolean tick_remote(gpointer d);
+static void rm_ask_hide(void) { if (RM_CDT) { g_source_remove(RM_CDT); RM_CDT = 0; } if (RMASK) gtk_widget_hide(RMASK); RM_PEND[0] = 0; }
+static void rm_answer(GtkButton *b, gpointer d)
+{
+	(void)b; if (!rm_id_ok(RM_PEND)) { rm_ask_hide(); return; }
+	char p[96]; snprintf(p, sizeof p, "/api/remote/answer?id=%s&allow=%s", RM_PEND, (char *)d); snprintf(RM_DONE, sizeof RM_DONE, "%s", RM_PEND);
+	rm_ask_hide(); state_write(); http("POST", p, NULL, 0, NULL); RM_SKIP = 0; tick_remote(NULL);
+}
+/* (the page's: "Refused by itself in N s.", and the question gone at 0: rudolf-remote refuses it itself) */
+static gboolean rm_countdown(gpointer d)
+{
+	(void)d; long long left = 60 - ((long long)time(NULL) - RM_T0);
+	if (left <= 0) { RM_CDT = 0; rm_ask_hide(); state_write(); return G_SOURCE_REMOVE; }
+	char t[300]; snprintf(t, sizeof t, "Allow it only if you know who it is. They can use everything you can see on the screen. Refused by itself in %lld s.", left);
+	gtk_label_set_text(GTK_LABEL(RMCD), t); return G_SOURCE_CONTINUE;
+}
+static void rm_ask(const char *id, const char *user, const char *from, long long t0)
+{
+	if (!RMASK) {
+		RMASK = gtk_window_new(GTK_WINDOW_TOPLEVEL); gtk_window_set_title(GTK_WINDOW(RMASK), "Remote connection"); gtk_window_set_decorated(GTK_WINDOW(RMASK), FALSE);
+		gtk_window_set_keep_above(GTK_WINDOW(RMASK), TRUE); gtk_window_set_skip_taskbar_hint(GTK_WINDOW(RMASK), TRUE); gtk_window_set_default_size(GTK_WINDOW(RMASK), (int)(460 * Z), -1);
+		gtk_style_context_add_class(gtk_widget_get_style_context(RMASK), "rn-rm");
+		GtkWidget *b = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10), *t = gtk_label_new("🖥️ Allow a remote connection?"); gtk_container_add(GTK_CONTAINER(RMASK), b);
+		gtk_widget_set_margin_top(b, (int)lround(18 * Z)); gtk_widget_set_margin_bottom(b, (int)lround(18 * Z)); gtk_widget_set_margin_start(b, (int)lround(20 * Z)); gtk_widget_set_margin_end(b, (int)lround(20 * Z));
+		gtk_widget_set_size_request(b, (int)lround(420 * Z), -1);   /* (the page's .rmbox: 460 px wide at most, its padding inside) */
+		gtk_style_context_add_class(gtk_widget_get_style_context(t), "rn-h3"); gtk_label_set_xalign(GTK_LABEL(t), 0); gtk_box_pack_start(GTK_BOX(b), t, FALSE, FALSE, 0);
+		RMLAB = gtk_label_new(""); gtk_label_set_line_wrap(GTK_LABEL(RMLAB), TRUE); gtk_label_set_max_width_chars(GTK_LABEL(RMLAB), 60); gtk_label_set_xalign(GTK_LABEL(RMLAB), 0); gtk_box_pack_start(GTK_BOX(b), RMLAB, FALSE, FALSE, 0);
+		RMCD = gtk_label_new(""); gtk_style_context_add_class(gtk_widget_get_style_context(RMCD), "rn-mut"); gtk_label_set_line_wrap(GTK_LABEL(RMCD), TRUE); gtk_label_set_max_width_chars(GTK_LABEL(RMCD), 60); gtk_label_set_xalign(GTK_LABEL(RMCD), 0); gtk_box_pack_start(GTK_BOX(b), RMCD, FALSE, FALSE, 0);
+		GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8), *no = gtk_button_new_with_label("Refuse"), *yes = gtk_button_new_with_label("Allow");
+		gtk_style_context_add_class(gtk_widget_get_style_context(yes), "rn-go"); g_object_set_data(G_OBJECT(RMASK), "no", no);
+		g_signal_connect(no, "clicked", G_CALLBACK(rm_answer), "0"); g_signal_connect(yes, "clicked", G_CALLBACK(rm_answer), "1");
+		gtk_box_pack_end(GTK_BOX(row), yes, FALSE, FALSE, 0); gtk_box_pack_end(GTK_BOX(row), no, FALSE, FALSE, 0); gtk_box_pack_start(GTK_BOX(b), row, FALSE, FALSE, 0);
+		g_signal_connect(RMASK, "delete-event", G_CALLBACK(gtk_true), NULL);   /* (only Refuse, Allow or the minute's end close it) */
+	}
+	snprintf(RM_PEND, sizeof RM_PEND, "%s", id); RM_T0 = t0;
+	char *m = g_markup_printf_escaped("<b>%s</b> wants to see and control this computer from <b>%s</b>.", user, from); gtk_label_set_markup(GTK_LABEL(RMLAB), m); g_free(m);
+	rm_countdown(NULL); if (!RM_PEND[0]) return;   /* (already out of time) */
+	if (RM_CDT) g_source_remove(RM_CDT); RM_CDT = g_timeout_add_seconds(1, rm_countdown, NULL);
+	gtk_widget_show_all(RMASK); GtkRequisition rq; gtk_widget_get_preferred_size(RMASK, NULL, &rq); int w = rq.width, h = rq.height; gtk_window_move(GTK_WINDOW(RMASK), (SW - w) / 2, (SH - h) / 3);
+	gtk_window_present(GTK_WINDOW(RMASK)); GdkWindow *g = gtk_widget_get_window(RMASK); if (g) gdk_window_focus(g, GDK_CURRENT_TIME);
+	gtk_widget_grab_focus(g_object_get_data(G_OBJECT(RMASK), "no"));   /* (Refuse first: Enter never allows by accident) */
+	snd_play("notify"); wm_restack();
+}
+/* the marker while someone is connected: red, at the top of the screen in the middle (below the development link's banner), End */
+static double rm_end_w(void) { return 46 * Z; }
+static gboolean rm_bar_draw(GtkWidget *w, cairo_t *cr, gpointer d)
+{
+	(void)d; int W = gtk_widget_get_allocated_width(w), H = gtk_widget_get_allocated_height(w);
+	cairo_set_source_rgb(cr, 0xb9 / 255., 0x1c / 255., 0x1c / 255.); cairo_paint(cr);
+	double bw = rm_end_w(), bx = W - bw - 10 * Z; text_atz(cr, RM_BART, 10 * Z, 0, bx - 18 * Z, H, "Sans 9.75", (RGB){1, 1, 1}, 0);
+	rrect(cr, bx + .5, 4 * Z + .5, bw - 1, H - 8 * Z - 1, 6 * Z); cairo_set_source_rgb(cr, 1, 1, 1); cairo_set_line_width(cr, 1); cairo_stroke(cr);
+	text_atz(cr, "End", bx, 4 * Z, bw, H - 8 * Z, "Sans 9.75", (RGB){1, 1, 1}, 1); return TRUE;
+}
+static gboolean rm_bar_press(GtkWidget *w, GdkEventButton *e, gpointer d)
+{
+	(void)d; if (e->button == 1 && e->x >= gtk_widget_get_allocated_width(w) - rm_end_w() - 10 * Z) { http("POST", "/api/remote/end", NULL, 0, NULL); RM_SKIP = 0; tick_remote(NULL); }
+	return TRUE;
+}
+static void rm_bar(const char *t)
+{
+	if (!t) { if (RMBAR) gtk_widget_hide(RMBAR); RM_BART[0] = 0; return; }
+	if (!RMBAR) {
+		RMBAR = gtk_window_new(GTK_WINDOW_TOPLEVEL); gtk_window_set_decorated(GTK_WINDOW(RMBAR), FALSE); gtk_window_set_type_hint(GTK_WINDOW(RMBAR), GDK_WINDOW_TYPE_HINT_DOCK);
+		gtk_window_set_title(GTK_WINDOW(RMBAR), "Remote connection"); gtk_window_set_keep_above(GTK_WINDOW(RMBAR), TRUE); gtk_window_set_skip_taskbar_hint(GTK_WINDOW(RMBAR), TRUE);
+		RMBAREA = gtk_drawing_area_new(); gtk_widget_add_events(RMBAREA, GDK_BUTTON_PRESS_MASK);
+		g_signal_connect(RMBAREA, "draw", G_CALLBACK(rm_bar_draw), NULL); g_signal_connect(RMBAREA, "button-press-event", G_CALLBACK(rm_bar_press), NULL);
+		gtk_container_add(GTK_CONTAINER(RMBAR), RMBAREA); g_signal_connect(RMBAR, "delete-event", G_CALLBACK(gtk_true), NULL);
+	}
+	snprintf(RM_BART, sizeof RM_BART, "%s", t);
+	PangoLayout *pl = gtk_widget_create_pango_layout(RMBAREA, RM_BART); PangoFontDescription *fd = pango_font_description_from_string("Sans 9.75");
+	pango_layout_set_font_description(pl, fd); int lw = 0, lh = 0; pango_layout_get_pixel_size(pl, &lw, &lh); pango_font_description_free(fd); g_object_unref(pl);
+	int w = MIN(SW, (int)lround(lw * Z + 38 * Z + rm_end_w())), h = (int)lround(27 * Z);
+	gtk_widget_set_size_request(RMBAR, w, h); gtk_window_resize(GTK_WINDOW(RMBAR), w, h); gtk_window_move(GTK_WINDOW(RMBAR), (SW - w) / 2, TOPRES);
+	gtk_widget_show_all(RMBAR); gtk_widget_queue_draw(RMBAREA); wm_restack();
+}
+static gboolean tick_remote(gpointer d)
+{
+	(void)d; if (RM_SKIP > 0) { RM_SKIP--; return G_SOURCE_CONTINUE; }   /* (off: asked every 4 s) */
+	JV *v = jget("/api/remote"); int on = v && jbool(v, "on");
+	JV *p = on ? jprop(v, "pending") : NULL, *s = on ? jprop(v, "session") : NULL; char id[20] = "", u[100] = "", f[64] = "";
+	if (p && p->t == 5) { jstr(p, "id", id, sizeof id); jstr(p, "user", u, sizeof u); jstr(p, "from", f, sizeof f); }
+	if (id[0] && rm_id_ok(id) && strcmp(id, RM_PEND) && strcmp(id, RM_DONE)) rm_ask(id, u, f, (long long)jnum(p, "time", 0));
+	else if (!id[0] && RM_PEND[0]) rm_ask_hide();
+	if (s && s->t == 5) {
+		char su[100] = "", sf[64] = "", t[400]; jstr(s, "user", su, sizeof su); jstr(s, "from", sf, sizeof sf);
+		long long m = llround(fmax(0, (double)time(NULL) - jnum(s, "since", 0)) / 60); char since[32];
+		if (m < 1) snprintf(since, sizeof since, "just now"); else if (m == 1) snprintf(since, sizeof since, "1 minute"); else snprintf(since, sizeof since, "%lld minutes", m);
+		snprintf(t, sizeof t, "🖥️ %s is connected from %s (%s)%s", su, sf, since, jbool(s, "unattended") ? " · unattended access" : ""); rm_bar(t);
+	} else rm_bar(NULL);
+	RM_ON = on; RM_SKIP = on ? 0 : 1; jfree(v); state_write(); return G_SOURCE_CONTINUE;
+}
+
+/* ------------------------------------------------------------------ Bluetooth's pairing question (1.5.1; 1.6.3 Part 3, PR 6's known difference)
+   The page (bt51.js btAskBox) asks it wherever you are: a phone's code to compare, a device asking to pair, a code to type on a
+   keyboard; rudolfd's bt/ask is the small file the pairing agent writes, and a question not answered is answered no after 30 s. On
+   the native desktop the pages of one app no longer ask it (it came up in whichever window was open, or in none, and Settings asked
+   it only while its Bluetooth page was open): the shell asks it, at the bottom right as the page's box is, every 2 s (bt/ask is a
+   file read by rudolfd, no helper started), without taking the keyboard's focus. Answered with bt/answer?ok=1|0. */
+static GtkWidget *BTQT, *BTQC, *BTQB; static double BTQ_T = -1, BTQ_DONE = -1; static char BTQ_KIND[16];
+static void btq_hide(void) { if (BTQW) gtk_widget_hide(BTQW); BTQ_T = -1; BTQ_KIND[0] = 0; }
+static void btq_answer(GtkButton *b, gpointer d)
+{
+	(void)b; gtk_container_foreach(GTK_CONTAINER(BTQB), (GtkCallback)gtk_widget_set_sensitive, GINT_TO_POINTER(FALSE));
+	BTQ_DONE = BTQ_T; http("POST", !strcmp((char *)d, "1") ? "/api/bt/answer?ok=1" : "/api/bt/answer?ok=0", NULL, 0, NULL); btq_hide(); state_write();
+}
+static void btq_btn(const char *label, const char *ok, int pri)
+{
+	GtkWidget *x = gtk_button_new_with_label(label); if (pri) gtk_style_context_add_class(gtk_widget_get_style_context(x), "rn-go");
+	g_signal_connect(x, "clicked", G_CALLBACK(btq_answer), (gpointer)ok); gtk_box_pack_start(GTK_BOX(BTQB), x, FALSE, FALSE, 0);
+}
+static void btq_show(double t, const char *kind, const char *name, const char *code)
+{
+	if (!BTQW) {
+		BTQW = gtk_window_new(GTK_WINDOW_TOPLEVEL); gtk_window_set_title(GTK_WINDOW(BTQW), "Bluetooth pairing"); gtk_window_set_decorated(GTK_WINDOW(BTQW), FALSE);
+		gtk_window_set_keep_above(GTK_WINDOW(BTQW), TRUE); gtk_window_set_skip_taskbar_hint(GTK_WINDOW(BTQW), TRUE); gtk_window_set_focus_on_map(GTK_WINDOW(BTQW), FALSE);
+		gtk_window_set_type_hint(GTK_WINDOW(BTQW), GDK_WINDOW_TYPE_HINT_NOTIFICATION); gtk_style_context_add_class(gtk_widget_get_style_context(BTQW), "rn-bq");
+		GtkWidget *b = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6), *h = gtk_label_new("🔵 Bluetooth pairing"); gtk_container_add(GTK_CONTAINER(BTQW), b);
+		gtk_widget_set_margin_top(b, (int)lround(14 * Z)); gtk_widget_set_margin_bottom(b, (int)lround(14 * Z)); gtk_widget_set_margin_start(b, (int)lround(16 * Z)); gtk_widget_set_margin_end(b, (int)lround(16 * Z));
+		gtk_widget_set_size_request(b, (int)lround(340 * Z), -1);   /* (the page's .bt51q: 340 px of text at most, its padding round it) */
+		gtk_style_context_add_class(gtk_widget_get_style_context(h), "rn-h3"); gtk_label_set_xalign(GTK_LABEL(h), 0); gtk_box_pack_start(GTK_BOX(b), h, FALSE, FALSE, 0);
+		BTQT = gtk_label_new(""); gtk_label_set_line_wrap(GTK_LABEL(BTQT), TRUE); gtk_label_set_max_width_chars(GTK_LABEL(BTQT), 38); gtk_label_set_xalign(GTK_LABEL(BTQT), 0); gtk_box_pack_start(GTK_BOX(b), BTQT, FALSE, FALSE, 0);
+		BTQC = gtk_label_new(""); gtk_style_context_add_class(gtk_widget_get_style_context(BTQC), "rn-code"); gtk_label_set_xalign(GTK_LABEL(BTQC), 0); gtk_label_set_selectable(GTK_LABEL(BTQC), FALSE); gtk_box_pack_start(GTK_BOX(b), BTQC, FALSE, FALSE, 0);
+		BTQB = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8); gtk_widget_set_halign(BTQB, GTK_ALIGN_END); gtk_box_pack_start(GTK_BOX(b), BTQB, FALSE, FALSE, 0);
+		g_signal_connect(BTQW, "delete-event", G_CALLBACK(gtk_true), NULL);
+	}
+	gtk_container_foreach(GTK_CONTAINER(BTQB), (GtkCallback)gtk_widget_destroy, NULL);
+	char tx[300]; const char *nm = name[0] ? name : NULL;
+	if (!strcmp(kind, "confirm")) { snprintf(tx, sizeof tx, "Pair with %s? Choose Yes only if it shows the same code:", nm ? nm : "this device"); btq_btn("No", "0", 0); btq_btn("Yes, pair", "1", 1); }
+	else if (!strcmp(kind, "accept")) { snprintf(tx, sizeof tx, "%s wants to pair with this computer.", nm ? nm : "A Bluetooth device"); btq_btn("Don't pair", "0", 0); btq_btn("Pair", "1", 1); }
+	else if (!strcmp(kind, "keyboard")) snprintf(tx, sizeof tx, "Type this code on %s, then press Enter:", nm ? nm : "the keyboard");
+	else { btq_hide(); return; }   /* (a kind not known: nothing shown, as the page) */
+	gtk_label_set_text(GTK_LABEL(BTQT), tx); gtk_label_set_text(GTK_LABEL(BTQC), code); gtk_widget_set_visible(BTQC, strcmp(kind, "accept") != 0);
+	BTQ_T = t; snprintf(BTQ_KIND, sizeof BTQ_KIND, "%s", kind);
+	gtk_widget_show_all(BTQW); if (!strcmp(kind, "accept")) gtk_widget_hide(BTQC);
+	GtkRequisition rq; gtk_widget_get_preferred_size(BTQW, NULL, &rq); gtk_window_resize(GTK_WINDOW(BTQW), rq.width, rq.height); int w = rq.width, h = rq.height; gtk_window_move(GTK_WINDOW(BTQW), SW - w - (int)lround(16 * Z), SH - h - (int)lround(64 * Z));
+	wm_restack();
+}
+static gboolean tick_btask(gpointer d)
+{
+	(void)d; if (!USER_ID[0]) { if (BTQ_T >= 0) { btq_hide(); state_write(); } return G_SOURCE_CONTINUE; }   /* (the desktop's question: after sign-in, as the page's box under its sign-in screen) */
+	JV *v = jget("/api/bt/ask"); JV *a = jprop(v, "ask");
+	if (a && a->t == 5) { double t = jnum(a, "t", 0); char k[16] = "", nm[100] = "", c[24] = ""; jstr(a, "kind", k, sizeof k); jstr(a, "name", nm, sizeof nm); jstr(a, "code", c, sizeof c);
+		if (t != BTQ_DONE && (t != BTQ_T || !BTQW || !gtk_widget_get_visible(BTQW))) btq_show(t, k, nm, c); }
+	else if (BTQ_T >= 0) btq_hide();
+	jfree(v); state_write(); return G_SOURCE_CONTINUE;
+}
+
+/* ------------------------------------------------------------------ User Settings' Apply, handed over (1.6.3; Part 3, PR 8's known difference)
+   The native Settings' User Settings checks its form as the page does, but the change itself (a new password, a new account, a role, an
+   account removed) needs the page's own cryptography and stores. Until now its Apply opened the page's own User Settings, where it
+   all had to be typed again. Now it hands the form over to the shell on the socket the shell gave it when it started it (RUI_SHELL_FD:
+   no other program has it, and nothing goes through the screen's properties): one line, "usrapply JSON". The shell opens the page's
+   page of one action, unseen (#app=do-storgo&w=usrhand), which asks for it once (op usrready); the shell gives it the text, as a
+   string, once, then forgets it; the page's own Apply (usrApplyHanded: every check the page makes, the current password first) makes
+   the change, and what it says comes back (op usrres) and goes to Settings, one line of JSON, {"ok","m"}. One at a time; a page that
+   does not answer in 45 s: said so. */
+static int USRH_FD = -1, USRH_W; static GIOChannel *USRH_CH; static guint USRH_WATCH, USRH_TO; static GString *USRH_IN; static char *USRH_V;
+static void usrh_wipe(void) { if (USRH_V) { explicit_bzero(USRH_V, strlen(USRH_V)); g_free(USRH_V); USRH_V = NULL; } }
+static void usrh_reply(int ok, const char *m)
+{
+	if (USRH_FD < 0) return; GString *j = g_string_new("{\"ok\":"); g_string_append(j, ok ? "true" : "false"); g_string_append(j, ",\"m\":"); json_esc(j, m); g_string_append(j, "}\n");
+	ssize_t w = send(USRH_FD, j->str, j->len, MSG_NOSIGNAL | MSG_DONTWAIT); (void)w; g_string_free(j, TRUE);
+}
+static void usrh_end(int ok, const char *m) { usrh_wipe(); if (USRH_TO) { g_source_remove(USRH_TO); USRH_TO = 0; } if (USRH_W) { USRH_W = 0; usrh_reply(ok, m); } state_write(); }
+static gboolean usrh_late(gpointer d) { (void)d; USRH_TO = 0; usrh_end(0, "The change could not be confirmed: open User Settings again to see whether it was made."); return G_SOURCE_REMOVE; }
+static void usrh_detach(void)
+{
+	if (USRH_WATCH) { g_source_remove(USRH_WATCH); USRH_WATCH = 0; } if (USRH_CH) { g_io_channel_unref(USRH_CH); USRH_CH = NULL; }
+	if (USRH_FD >= 0) close(USRH_FD); USRH_FD = -1; if (USRH_IN) { explicit_bzero(USRH_IN->str, USRH_IN->len); g_string_free(USRH_IN, TRUE); USRH_IN = NULL; }
+}
+static void usrh_line(const char *l)
+{
+	if (strncmp(l, "usrapply ", 9)) return;
+	const char *j = l + 9; size_t n = strlen(j);
+	if (USRH_W || USRH_V) { usrh_reply(0, "A change is being applied already. Nothing else was changed."); return; }
+	if (n < 2 || j[0] != '{' || j[n - 1] != '}') { usrh_reply(0, "Nothing was changed."); return; }   /* (the page reads it as JSON: never as code) */
+	if (!USER_ID[0] || LOCKED || !strcmp(USER_R, "guest")) { usrh_reply(0, "Nothing was changed: sign in first."); return; }
+	int before = NEXTID; app_open_ex("do-storgo", NULL, "&w=usrhand&p=", 1);
+	if (NEXTID != before + 1) { usrh_reply(0, "Nothing was changed: the desktop's page could not be opened."); return; }
+	USRH_W = NEXTID; USRH_V = g_strdup(j); USRH_TO = g_timeout_add_seconds(45, usrh_late, NULL); state_write();
+}
+static gboolean usrh_in(GIOChannel *ch, GIOCondition c, gpointer d)
+{
+	(void)ch; (void)d; char b[4096]; ssize_t n = (c & G_IO_IN) ? recv(USRH_FD, b, sizeof b, MSG_DONTWAIT) : 0;
+	if (n < 0 && (errno == EAGAIN || errno == EINTR)) return G_SOURCE_CONTINUE;
+	if (n <= 0) { USRH_WATCH = 0; usrh_detach(); return G_SOURCE_REMOVE; }   /* (Settings closed) */
+	if (!USRH_IN) USRH_IN = g_string_new(NULL); g_string_append_len(USRH_IN, b, n); explicit_bzero(b, sizeof b);
+	if (USRH_IN->len > 65536) { USRH_WATCH = 0; usrh_detach(); return G_SOURCE_REMOVE; }   /* (no line that long is Settings') */
+	char *nl; while (USRH_IN && (nl = memchr(USRH_IN->str, '\n', USRH_IN->len))) { size_t k = nl - USRH_IN->str; char *l = g_strndup(USRH_IN->str, k);
+		explicit_bzero(USRH_IN->str, k + 1); g_string_erase(USRH_IN, 0, k + 1); usrh_line(l); explicit_bzero(l, k); g_free(l); }
+	return G_SOURCE_CONTINUE;
+}
+static void usrh_attach(int fd)
+{
+	usrh_detach(); USRH_FD = fd; fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+	USRH_CH = g_io_channel_unix_new(fd); USRH_WATCH = g_io_add_watch(USRH_CH, G_IO_IN | G_IO_HUP | G_IO_ERR, usrh_in, NULL);
+}
+/* (the page of one action, usrhand: ready for it, and only that page, while it still shows the desktop's own page) */
+static void usrh_ready(AppWin *a)
+{
+	if (!USRH_V || !a || a->id != USRH_W || !a->view) return;
+	const char *u = webkit_web_view_get_uri(WEBKIT_WEB_VIEW(a->view)); char base[96]; snprintf(base, sizeof base, "http://%s:%d/", HOST, PORT);
+	if (!u || strncmp(u, base, strlen(base))) { usrh_end(0, "Nothing was changed."); return; }
+	GString *js = g_string_new("window.__oaUsrHand&&__oaUsrHand("); json_esc(js, USRH_V); g_string_append_c(js, ')');
+	webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), js->str, -1, NULL, NULL, NULL, NULL, NULL);
+	explicit_bzero(js->str, js->len); g_string_free(js, TRUE); usrh_wipe();
+}
+static void usrh_res(AppWin *a, JSCValue *v)
+{
+	if (!a || !USRH_W || a->id != USRH_W || USRH_V) return;   /* (only from that page, and only after it was given the change) */
+	char ok[4] = "", m[420] = ""; jsstr(v, "ok", ok, sizeof ok); jsstr(v, "m", m, sizeof m); usrh_end(!strcmp(ok, "1"), m[0] ? m : "Nothing was changed.");
+}
+
 /* ------------------------------------------------------------------ the tests' view (RUDOLF_NATIVE_STATE) */
 /* ------------------------------------------------------------------ 1.6.1 Part 1: several monitors, on the three workspaces
  * As the page's (desktop/mon61.js), which says the rules: up to three monitors (GDK's, RandR's, side by side as rudolf-display arranges
@@ -8653,6 +8902,10 @@ static void state_write(void)
 	else g_string_append(s, "fly -\n");
 	g_string_append_printf(s, "oracle %d %d\ntor %d %d\n", OR_RUN, (int)OR_PID, TOR_RUN, (int)TOR_PID);   /* (12.3c: Oracle's Chromium running, rudolf-launch's process) */
 	g_string_append_printf(s, "devlink %d %d\ndlask %s\n", DL_ON && DLBAN && gtk_widget_get_visible(DLBAN), TOPRES, DLASK && gtk_widget_get_visible(DLASK) ? DL_PEND : "-");
+	g_string_append_printf(s, "rmask %s\nrmbar %s\nbtask %s\n", RMASK && gtk_widget_get_visible(RMASK) && RM_PEND[0] ? RM_PEND : "-", RMBAR && gtk_widget_get_visible(RMBAR) ? RM_BART : "-",
+		BTQW && gtk_widget_get_visible(BTQW) ? BTQ_KIND : "-");   /* (remote access's question and marker, Bluetooth's question: the shell's own, 1.6.3) */
+	{ GtkWidget *const B[2] = { RMBAR, BTQW }; static const char *const BN[2] = { "rmbarbox", "btaskbox" };   /* (their places on the screen, for the tests' clicks) */
+	  for (int i = 0; i < 2; i++) if (B[i] && gtk_widget_get_visible(B[i])) { int x, y, w, h; gtk_window_get_position(GTK_WINDOW(B[i]), &x, &y); gtk_window_get_size(GTK_WINDOW(B[i]), &w, &h); g_string_append_printf(s, "%s %d %d %d %d\n", BN[i], x, y, w, h); } }
 	char tmp[600]; snprintf(tmp, sizeof tmp, "%s.tmp", STATEF); g_file_set_contents(tmp, s->str, s->len, NULL); rename(tmp, STATEF); g_string_free(s, TRUE);
 }
 
@@ -8902,6 +9155,8 @@ int main(int argc, char **argv)
 	g_timeout_add_seconds(3, tick_settings, NULL); g_timeout_add_seconds(10, tick_tray, NULL); g_timeout_add_seconds(5, tick_mic, NULL); g_timeout_add_seconds(15, tick_idle, NULL); g_timeout_add_seconds(5, tick_clock, NULL);
 	tick_heart(NULL); g_timeout_add_seconds(10, tick_heart, NULL);
 	tick_devlink(NULL); g_timeout_add_seconds(4, tick_devlink, NULL);   /* (as the page: every 4 s) */
+	tick_remote(NULL); g_timeout_add_seconds(2, tick_remote, NULL);   /* (as rmPoll: every 2 s while on; every 4 s while off) */
+	g_timeout_add_seconds(2, tick_btask, NULL);   /* (as the page's btAsk: every 2 s) */
 	tick_cell(NULL); g_timeout_add_seconds(5, tick_cell, NULL);   /* (1.6.0 Part 3: the cellular notices, as the page: every 5 s) */
 	/* (1.6.0) rudolfd's events: the native desktop is the one that hears them (the power key, the keys' indicator, Ctrl+Alt+Del);
 	   the brightness's button and the backlight watched (the firmware's own changes shown as the keys' are) */
