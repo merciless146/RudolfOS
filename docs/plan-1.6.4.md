@@ -505,6 +505,37 @@ Chromium on the Chromium desktop and on Native (its own Chromium, 1.6.3 Part 4),
   websites" on, F12 on a website (its tools, not the desktop's) and nothing in a Tor window; off, nothing; the mouse on a tab: its
   memory on the Dell (Native) and on Lite (Chromium: confirmed by the owner, 2026-12-03).
 
+### Part 11. Debian's setup: starting tools chosen on its page (the owner, 2026-12-03 05:37 CST; both editions)
+The owner, after 1.6.3 Part 21 (the Linux terminal's sudo stand-in, and "command not found" saying what to install): "Is there a way to
+make it and other choices as selectable options during the first-time setup wizard?" Then: "1.6.4 is fine." Debian's minimal image
+has no sudo of its own (Rudolf OS's stand-in asks for the password every time; Debian's remembers it 15 minutes), no curl, no
+ca-certificates, no editor, no less; the setup page (term26.js debSetupPage) asks only for the Linux password.
+1. **The page** (Freebuff: a page and its tests): under the password, "Starting tools", each a checkbox with one line of what it is
+   and about what it adds (download, space), the total updated as they are ticked:
+   - ticked: **Debian's own sudo** (remembers your password for 15 minutes), **curl and ca-certificates** (downloads, HTTPS), **nano**
+     (a simple text editor), **less** (long output a page at a time; man and git use it);
+   - not ticked: git, wget, openssh-client (ssh), python3 and python3-pip, build-essential (gcc, make), htop, man-db (manual pages).
+   Shown only where Debian is being set up (an administrator, the installed system), as the password is.
+2. **Setup installs them** (Claude: the setup request and rudolf-debian, which run apt as root inside Debian). debian/setup takes the
+   choices beside the password, as names from **one fixed list in Rudolf OS** (rudolf-debian.c, the page's list made from the same
+   one): anything not on it refused, never passed to apt, so a page cannot have setup install something else as root. After "Setting
+   up your account", a step "Installing your starting tools" (apt-get update, then apt-get install -y of the chosen ones, its
+   progress in the page's bar as apt's own lines), inside Debian as root (run_in), with the network Debian already has.
+   **Never a half-set-up Debian:** if there is no network, or a package fails, Debian is still set up and ready; the last step says
+   what was not installed and the one line that adds it later (`sudo apt install ...`; 1.6.3's command-not-found says so too), and
+   the page shows it. Debian's sudo installed this way replaces the stand-in in use at once (it runs /usr/bin/sudo first).
+3. **A Debian already set up** is not changed: it was set up without these; the terminal's command-not-found already says what to
+   install. (Settings › Apps › Linux may offer the same list later, for an installed Debian: not in this part.)
+4. **Tests:** the page (each box, the total, the list as sent, an administrator only); rudolf-debian with real Debian 13 as 1.6.3's
+   debterm163_t.sh makes it (a name not on the list refused before apt; the chosen ones installed from a stand-in APT repository on
+   the runner, so the test does not need Debian's mirrors; no network: Debian ready, the message and the line; Debian's sudo then
+   remembering the password: a second sudo within the minute asks nothing).
+- **Weight:** 0 in the images; the chosen tools are downloaded at setup (the defaults about 6 MB, about 20 MB on disk).
+- **The owner's checklist:** set Debian up on the Dell with the defaults: `sudo` twice in a row asks once; `curl https://example.com`
+  works; `nano` opens. And once with the network off: Debian is ready and says what to install later.
+- **The same idea in Rudolf OS's own first-start wizard** (its own choices, such as the desktop engine) is a separate piece of work,
+  not in this part.
+
 ## The order
 The owner's list is the gap analysis' ranking, and this plan keeps that numbering: Part 1 is a security gap, Part 5
 continues code that is in review today, Part 6 is the one part a person feels every day, and Parts 2, 3 and 4 are the
@@ -525,6 +556,8 @@ longest (Part 4 needs a Windows computer to test on).
 10. **Part 10** — Oracle for web developers: item 3 (the tab's memory, working on Chromium, confirmed on Native and Lite) first,
     as it is small; item 1 (View source) beside the other parts (Freebuff); item 2 (Inspect) after its first
     step shows how Chromium's DevTools opens for a tab over the pipe.
+11. **Part 11** — Debian's setup, starting tools: beside the other parts (the page to Freebuff; the setup request and its fixed list
+    Claude's).
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
@@ -544,6 +577,7 @@ per-part figures the plans already record:
 | 8. Full-disk encryption, optional | +1.5–3 MB packed (corrected 2026-12-01: cryptsetup is in the base, but the unlock is "before the base layer is mounted", so a static unlock program goes into the initramfs, which is built into both start-up programs, `rudolf.efi` and `recovery.efi`); a LUKS2 header is 16 MiB of the volume, only when chosen | 0 (dm-crypt with AES-NI: a few MB of kernel memory) |
 | 9. Rudolf OS's partition grown, shrunk, encrypted beside; one encryption helper | +0.3–0.5 MB (`resize2fs` 72 KB, `e2fsck` 368 KB; `libext2fs` and `cryptsetup` are in the base already; the helper's new modes a few KB) | 0 |
 | 10. Oracle: View source, Inspect, the tab's memory | 0 (the engines' own tools; a page) | 0 |
+| 11. Debian's setup, starting tools | 0 (chosen tools downloaded at setup: about 6 MB, about 20 MB on disk with the defaults) | 0 |
 
 1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
 signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.
