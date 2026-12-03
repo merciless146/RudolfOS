@@ -3413,13 +3413,20 @@ drew it from Composite pictures.
     Search in Settings finds them (`animation fade litepoint zoom reveal transitions` in Display's keywords).
   - Native draws `TR_LP` alone still (`TR_SUITES=1`): item 5's "not at first", until Fade's picture-held drawing is built and the
     owner has seen its frames and memory.
-  - Tests: `litepoint60_t.js` 51/51 (four scene cases for Fade, then real windows and the start menu with it chosen, Display's rows,
-    keys and hiding, Native's source), `setsearch59_t.js` 16/16 ("fade", "animation", "transitions"), `settings_t.sh … disp`
+  - Menus closing with Fade (its own PR, after #948): the page now keeps the menu on screen for the closing instead of hiding it
+    first. `#menu`'s `display:none` (written by the start button, a click outside, a chosen item, the search box) is taken back
+    before the page paints and the menu shown `inline-flex` -- seen, but still not "flex" to the code that asks whether it is
+    open, so a press while it closes opens it again and the search box does not ask for the focus -- then hidden when the fade
+    has run. A taskbar pop-up and a right-click menu play their opening backward before they are taken away, their id gone at
+    once so a second press opens a new one and still where they were, without clicks. All of it is `desktop/litepoint60.js`: the
+    shell code that writes `display:none` in a dozen places is untouched, and LitePoint is unchanged (hidden at once, no fade).
+  - Tests: `litepoint60_t.js` 55/55 (four scene cases for Fade, real windows and the start menu with it chosen, the menus closing
+    with it (38a-38d), Display's rows, keys and hiding, Native's source), `setsearch59_t.js` 16/16 ("fade", "animation", "transitions"), `settings_t.sh … disp`
     19/19 (the page and Native's Display page, light and dark, every scroll step, and the same searchable rows). Native Settings
     hardened: 1 123 480 bytes (main's 1 119 072 + about 4 KB; the 1 MB figure of Part 1 is already exceeded on main, not by this).
-  - Not done, as the plan has it: the menus' closing (`smc`) has no Fade because the menu is already `display:none` when its
-    closing would run (a limitation to name in the PR and here); the panel's small preview of each suite (item 3) and the rest of
-    item 4/6's frames for every suite come with the other suites.
+  - Not done, as the plan has it: the panel's small preview of each suite (item 3) and the rest of item 4/6's frames for every
+    suite come with the other suites; Native still draws LitePoint alone, so its menus close at once as before (the same "not on
+    the native desktop yet").
 
 ### Part 19. NVIDIA's driver, there when it is wanted: built with every release, kept with every update, chosen in one driver manager, hosted by the Library (the owner, 2026-12-01 21:05 CST; both editions)
 The owner: "Would it make sense to add the downloadable files for the drivers to the rudolfOS-library, with a driver management
