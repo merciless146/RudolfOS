@@ -46,6 +46,8 @@
   "lpac",
   "lpacm",
   "lpbr",
+  "trs",
+  "trm",
   "tbpcol"
  ],
  "DEFS": {
@@ -94,6 +96,8 @@
   "lpac": false,
   "lpacm": "normal",
   "lpbr": 100,
+  "trs": "lp",
+  "trm": "lp",
   "tbpcol": "green"
  },
  "ACMODES": [
@@ -603,6 +607,26 @@
    [
     "comp",
     "Complementary"
+   ]
+  ],
+  "dtrs": [
+   [
+    "lp",
+    "LitePoint"
+   ],
+   [
+    "fade",
+    "Fade"
+   ]
+  ],
+  "dtrm": [
+   [
+    "lp",
+    "LitePoint"
+   ],
+   [
+    "fade",
+    "Fade"
    ]
   ],
   "dlpacm": [

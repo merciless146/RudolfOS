@@ -119,9 +119,67 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("launch('notepad');1"); await wait(30); const z1 = await q("({r:[...LPT.runs].map(r=>r.kind)})"); await wait(330);
   ok('19. the light at 0: off (no light), the window still opens on the same timing', z.b == 0 && z.k === 0 && /Off/.test(z.o) && z1.r.includes('c2c'), [z, z1]);
   ok('20. its keys are Display Properties\' (kept with the account\'s settings)', await q("['lpac','lpacm','lpbr'].every(k=>DKEYS.includes(k)&&k in DEFS.disp)"));
-  ok('21. the search in Settings finds it', /LitePoint/.test(fs.readFileSync(path.join(ROOT, 'desktop/settings-index.json'), 'utf8')));
+  const idx = fs.readFileSync(path.join(ROOT, 'desktop/settings-index.json'), 'utf8');
+  ok('21. the search in Settings finds it, and its two choices', /LitePoint/.test(idx) && /Window transitions/.test(idx) && /Menu transitions/.test(idx));
+  /* (1.6.3 Part 18, step 2) Fade: its scenes at every kind, then real windows and menus with it chosen */
+  const FD = await p.evaluate(() => { const g = {f: {x: 100, y: 80, w: 420, h: 300}, s: {x: 0, y: 0, w: 1274, h: 748}, b: [262, 777]}, o = {};
+    for (const k of ['c2c', 's2s', 'max', 'min', 'res', 'cls', 'smo', 'smc', 'pop', 'ctx', 'tbb']) o[k] = [0, .25, .5, .75, 1].map(t => trScene(TR_FADE, k, t, {f: g.f, s: g.s, b: g.b, dir: 0, corner: 0}));
+    return o });
+  ok('30. Fade: a window opens by fading in and growing from 96 %, with no lines or points; closing is the reverse',
+    FD.c2c[0].op == 0 && FD.c2c[4].op == 1 && FD.c2c[0].zoom == .96 && FD.c2c[4].zoom == 1 && FD.c2c.every((x, i, a) => !i || x.op >= a[i - 1].op) &&
+    !FD.c2c[2].L.length && !FD.c2c[2].P.length && FD.cls[0].op == 1 && FD.cls[4].op == 0 && FD.cls[4].zoom == .96 && FD.s2s[0].op == 0 && FD.s2s[4].op == 1, [FD.c2c[0], FD.c2c[4], FD.cls[4]]);
+  ok('31. Fade: minimizing fades it and shrinks it into its taskbar button (restoring backward); a taskbar button has no transition of its own',
+    FD.min[4].op == 0 && FD.min[4].zoom <= .07 && JSON.stringify(FD.min[4].at) == JSON.stringify([262, 777]) && FD.tbb[2].op == 1 && !FD.tbb[2].L.length, [FD.min[4], FD.tbb[2]]);
+  ok('32. Fade: maximizing and restoring cross-fade the old box and the new one (out, then in)',
+    FD.max[1].geo == 'from' && FD.max[0].op == 1 && FD.max[1].op > 0 && FD.max[1].op < 1 && FD.max[2].geo == 'to' && FD.max[2].op == 0 && FD.max[4].op == 1 && FD.res[1].geo == 'from' && FD.res[3].op > 0, [FD.max[1], FD.max[2], FD.res[3]]);
+  ok('33. Fade: the start menu, the taskbar\'s pop-ups and right-click menus fade in place (nothing clipped, no frames drawn)',
+    FD.smo[0].op == 0 && FD.smo[4].op == 1 && FD.smo[2].clip == null && !FD.smo[2].L.length && FD.smc[4].op == 0 && FD.pop[1].op > 0 && FD.ctx[0].op == 0 && FD.ctx[4].op == 1, [FD.smo[2], FD.smc[4], FD.pop[1]]);
+  await q("S.trs='fade';S.trm='fade';applySet();1");
+  await q("launch('notepad');1"); await wait(60);
+  const f1 = await q("(()=>{const e=wins.at(-1).el,s=getComputedStyle(e);return {op:+s.opacity,tr:s.transform,r:[...LPT.runs].map(x=>x.kind+':'+x.suite)}})()");
+  await wait(340);
+  const f2 = await q("(()=>{const e=wins.at(-1).el;return {op:e.style.opacity,tr:e.style.transform,c:e.style.clipPath}})()");
+  ok('34. opened with Fade chosen: faded and grown at first, the whole window after (opacity and transform put back)',
+    f1.op < 1 && /matrix/.test(f1.tr) && f1.r.includes('c2c:1') && f2.op == '' && f2.tr == '' && f2.c == '', [f1, f2]);
+  const W1 = "wins.find(w=>w.app=='notepad')";
+  await q(W1 + ".el.querySelector('.mn').click();1"); await wait(120);
+  const f3 = await q(`(()=>{const e=${W1}.el,s=getComputedStyle(e);return {op:+s.opacity,tr:s.transform,o:s.transformOrigin,d:e.style.display}})()`);
+  await wait(300);
+  const f4 = await q(`${W1}.el.style.display`);
+  ok('35. Fade minimizing: while it goes it is faded and shrunk toward its taskbar button, then hidden', f3.op < .9 && f3.op > 0 && /matrix/.test(f3.tr) && f3.d != 'none' && f4 == 'none', [f3, f4]);
+  await q(W1 + ".focus();1"); await wait(120);
+  const f5 = await q(`(()=>{const e=${W1}.el,s=getComputedStyle(e);return {op:+s.opacity,tr:s.transform,d:e.style.display}})()`);
+  await wait(300);
+  const f6 = await q(`(()=>{const e=${W1}.el;return {op:e.style.opacity,d:e.style.display,c:e.style.clipPath}})()`);
+  ok('36. restoring it plays that backward: faded in from the button, whole after', f5.op > 0 && f5.op < 1 && f5.d == 'flex' && f6.op == '' && f6.d == 'flex' && f6.c == '', [f5, f6]);
+  const n0f = await q("document.querySelectorAll('#desk > .win').length");
+  await q(`(()=>{window.__c=${W1}.el;${W1}.close();return 1})()`); await wait(60);
+  const f7 = await q("(()=>{const e=window.__c,s=e?getComputedStyle(e):null;return {op:s?+s.opacity:null,on:!!e&&e.isConnected,r:[...LPT.runs].map(x=>x.kind)}})()");
+  await wait(300);
+  const f8 = await q("({on:!!(window.__c&&window.__c.isConnected),n:document.querySelectorAll('#desk > .win').length})");
+  ok('37. Fade closing: the window fades where it stood and is gone after its 240 ms', f7.on && f7.op < 1 && f7.r.includes('cls') && !f8.on && f8.n == n0f - 1, [f7, f8, n0f]);
+  await q("$('#start').click();1"); await wait(40);
+  const m1f = await q("(()=>{const m=$('#menu'),s=getComputedStyle(m);return {op:+s.opacity,r:[...LPT.runs].filter(x=>x.page).map(x=>x.kind+':'+x.suite)}})()");
+  await wait(240);
+  const m2f = await q("(()=>{const m=$('#menu');return {op:m.style.opacity,d:getComputedStyle(m).display}})()");
+  ok('38. Fade: the start menu fades in place, all of it after (the menus\' own choice is the one used)', m1f.r.includes('smo:1') && m1f.op < 1 && m2f.op == '' && m2f.d != 'none', [m1f, m2f]);
+  await q("$('#start').click();S.trs='lp';S.trm='lp';applySet();1"); await wait(260);
+  /* Display Properties' two choices */
+  await q("settings('disp');1"); await wait(800);
+  const TROWS = await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm'),r=document.querySelector('.lprow');return a&&b&&r?{a:[...a.options].map(o=>[o.value,o.textContent]),b:[...b.options].map(o=>o.value),v:[a.value,b.value],hid:getComputedStyle(r).display}:null})()");
+  ok('39. Display Properties › Colours and theme: a suite for windows and one for menus, LitePoint and Fade, LitePoint by default',
+    TROWS && JSON.stringify(TROWS.a) == JSON.stringify([['lp', 'LitePoint'], ['fade', 'Fade']]) && TROWS.b.join() == 'lp,fade' && TROWS.v.join() == 'lp,lp' && TROWS.hid != 'none', TROWS);
+  await q("(()=>{const a=document.querySelector('#dtrs');a.value='fade';a.onchange({target:a});return 1})()"); await wait(80);
+  const TROWS2 = await q("({k:S.trs,hid:getComputedStyle(document.querySelector('.lprow')).display,br:getComputedStyle(document.querySelector('.lpbrrow')).display})");
+  ok('40. choosing Fade keeps it with the account and puts LitePoint\'s own colour and light rows away', TROWS2.k == 'fade' && TROWS2.hid == 'none' && TROWS2.br == 'none', TROWS2);
+  await q("(()=>{const a=document.querySelector('#dtrs');a.value='lp';a.onchange({target:a});return 1})()"); await wait(80);
+  ok('41. ...and choosing LitePoint brings them back', await q("getComputedStyle(document.querySelector('.lprow')).display!='none' && S.trs=='lp'"));
+  ok('42. the two choices\' keys are Display Properties\' too, kept with the account', await q("['trs','trm','lpac','lpacm','lpbr'].every(k=>DKEYS.includes(k)&&k in DEFS.disp)"));
   const nsrc = fs.readFileSync(path.join(ROOT, 'iso/sys/rudolf-native.c'), 'utf8');
   ok('22. the native desktop uses the same scenes (litepoint.h), and reads the same keys', /#include "litepoint.h"/.test(nsrc) && /jbool\(s, "lpac"\)/.test(nsrc) && /"lpacm"/.test(nsrc) && /"lpbr"/.test(nsrc));
+  const dsrc = fs.readFileSync(path.join(ROOT, 'iso/sys/apps/settings_disp.c'), 'utf8');
+  ok('43. Native Settings lists the same two choices, with Fade named as not on the native desktop yet', /dsel_cb\("dtrs"/.test(dsrc) && /dsel_cb\("dtrm"/.test(dsrc) && /Fade \(not on the native desktop yet\)/.test(dsrc) && /"trs"/.test(dsrc) && /"trm"/.test(dsrc));
+  ok('22b. the native desktop still draws LitePoint alone (its suite table has one entry until Fade is drawn there)', /enum \{ TR_LP, TR_SUITES \}/.test(nsrc));
   ok('no page errors', !errs.length, errs);
   await b.close(); srv.close();
   const n = R.filter(x => x).length; console.log(`\n${n}/${R.length} passed`); process.exit(n == R.length ? 0 : 1);

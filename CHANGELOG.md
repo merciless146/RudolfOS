@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New: **Fade, the transitions' second suite** (docs/plan-1.6.3.md Part 18, step 2): Settings › Display Properties › Colours and
+  theme now has **Window transitions** and **Menu transitions**, each LitePoint or Fade, kept with the account. Fade opens a
+  window by fading it in and growing it from 96 %, closes it fading out where it stands, shrinks it into its taskbar button when
+  minimized (and plays that backward from the button), cross-fades the old and new box when maximizing and restoring, and fades
+  the start menu, the taskbar's pop-ups and right-click menus in place; LitePoint's own colour and light rows go while Fade is
+  chosen for windows. The native desktop lists both choices but draws LitePoint alone: Fade is named "not on the native desktop
+  yet" there, and an account that chose Fade elsewhere gets LitePoint until Native's Fade is built and measured (item 5).
 - New: **Rudolf OS's own emoji font, Twemoji Mozilla, so Chromium, Lite and Native draw every emoji the same** (the VPN check's
   two network pop-up pictures, 2.86 % and 2.46 % against its 2 % limit): the image, every update and the check's own runners carry
   it, and it is in the repository with its licences (Apache-2.0 for its build, CC-BY-4.0 for Twemoji's art, the credit in Help ›
