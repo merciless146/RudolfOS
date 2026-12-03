@@ -15,8 +15,8 @@
 # a website's download filed by Oracle's page into the account's Downloads (Rudolf OS's Chromium policy), with the
 # notification and about:downloads as on Standard (nothing on the taskbar), once; Open with from Oracle a window of its
 # own with the file; the microphone in a call and the volume (a real sound server through Rudolf OS's hotkey, when
-# PulseAudio is there); a website's file dialog: none with Rudolf OS's policy, as on Standard, and without it Chromium's
-# dialog a plain window centred over Oracle's (not framed or cut as Oracle). (12.3c, after #356) a website opened in a new
+# PulseAudio is there); a website's file dialog: none with Rudolf OS's policy, as on Standard, and without it (since 1.6.3 Part 22,
+# #937) the desktop asked through the portal's folder, never Chromium's own dialog. (12.3c, after #356) a website opened in a new
 # window from inside Oracle is an Oracle window of its own (4m); the files one between Oracle's page and an open WebKit window
 # (4n, the WebKit page read through rudolf-native's test hook RUDOLF_NATIVE_TEST_EVAL); the volume keys' indicator the native
 # desktop's (4o); a download still arriving when Oracle's last window closes (6c: the window goes, Chromium waits, the page
@@ -33,7 +33,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$HERE/../../.." && pwd); T=$(mkt
 ip link set lo up
 # Rudolf OS's Chromium policy (downloads into /run/rudolf/dl/.incoming; websites open no file dialog), in this mount namespace
 # only: Chromium reads /etc/chromium/policies, Playwright's Chrome for Testing /etc/opt/chrome_for_testing/policies
-mount --make-rprivate / 2>/dev/null; mount -t tmpfs none /run && mkdir -p /run/rudolf/dl/.incoming || { echo "FAIL /run"; exit 1; }
+mount --make-rprivate / 2>/dev/null; mount -t tmpfs none /run && mkdir -p /run/rudolf/dl/.incoming /run/rudolf/portal/req /run/rudolf/portal/resp || { echo "FAIL /run"; exit 1; }
 POL=""; for p in /etc/chromium/policies/managed /etc/opt/chrome_for_testing/policies/managed; do [ -d $p ] && mount -t tmpfs none $p && cp $REPO/iso/sys/root/etc/chromium/policies/managed/rudolf.json $p/ && POL="$POL $p"; done
 trap 'kill $NP $RDP $XV $SP 2>/dev/null; pkill -f "$T/" 2>/dev/null; timeout 1 tail -f /dev/null; pkill -9 -f "$T/" 2>/dev/null; rm -rf $T' EXIT
 gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $T/rudolf-native $REPO/iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
@@ -244,6 +244,10 @@ xdotool type --delay 20 "copied in Oracle"; xdotool key ctrl+a ctrl+c; timeout 0
 ev $PG 'launch("notepad"),1' one >/dev/null; w8 'grep -q "^client .* app=notepad" $D/state' 80; timeout 1.5 tail -f /dev/null
 NL=$(grep "^client .* app=notepad" $D/state | head -1); set -- $NL; xdotool mousemove $(($4 + $6 / 2)) $(($5 + $7 / 2)) click 1; timeout 0.5 tail -f /dev/null
 xdotool key ctrl+v; xdotool type --delay 20 " and back"; xdotool key ctrl+a ctrl+c; timeout 0.5 tail -f /dev/null; xclose notepad
+# (Notepad's text is not saved, so its ✕ asks "1 document has changes that are not saved. Close anyway?" over the screen: answered
+# Close, as a person leaving the text. Unanswered, that question covered the screen and took every click after it: 4h, the taskbar's
+# microphone and volume, the pin in 5, 7 and 8, the file input in 9)
+if grep -q "^client .* app=notepad" $D/state; then wev notepad '([...document.querySelectorAll(".rmodal button")].find(b=>b.textContent=="Close")||{click(){}}).click(),1' >/dev/null; w8 '! grep -q "^client .* app=notepad" $D/state' 40; fi
 ev http://127.0.0.1:8333/up.html 't.value="";1' >/dev/null; xdotool mousemove $(tabxy 100 120) click 1; timeout 0.5 tail -f /dev/null; xdotool key ctrl+v; timeout 0.5 tail -f /dev/null
 o=$(ev http://127.0.0.1:8333/up.html 't.value')
 ok "4g. the clipboard: copied in Oracle, pasted into Notepad (a WebKit window) and copied there, pasted back in Oracle" "$([ "$o" = '"copied in Oracle and back"' ] && echo 1)" "$o"
@@ -319,7 +323,7 @@ fi
 ok "6b. words copied in Oracle stay on the clipboard after Oracle (and Chromium) closed, as on Standard" "$([ "$(clip)" = 'last words' ] && echo 1)" "'$(clip)'"
 w8 '[ "$(st oracle | cut -d" " -f1)" = 0 ] && [ "$(chromes)" = 0 ]' 80
 ok "6. Oracle's windows closed (the app's own ✕, the frame's ✕): they go, and Chromium with the last" "$([ "$(grep -c '^client .* app=browser' $D/state)" = 0 ] && [ "$(chromes)" = 0 ] && [ "$(st oracle | cut -d' ' -f1)" = 0 ] && echo 1)" "$(grep '^client' $D/state) | $(st oracle) | $(pgrep -af RudolfOracle | grep -v -- --type= | head -3)"
-# (from here without Rudolf OS's Chromium policy: 9 below needs Chromium's own file dialog)
+# (from here without Rudolf OS's Chromium policy: 9 below, where Chromium's own file dialog opened before #937)
 for p in $POL; do rm -f $p/rudolf.json; done
 # ---- again: the same profile, the cookie still there
 xdotool mousemove $(hit pin browser) click 1
@@ -328,20 +332,17 @@ ev http://127.0.0.1:8080/ 'OA.main.oNewTab("http://127.0.0.1:8333/"),1' >/dev/nu
 w8 'targets | grep -q "^webview http://127.0.0.1:8333/"' 80; timeout 1 tail -f /dev/null
 o=$(ev http://127.0.0.1:8333/ 'document.cookie')
 ok "7. Oracle opened again: Chromium started again with the same profile, the site's sign-in (its cookie) kept" "$([ "$o" = '"oracle59=kept"' ] && [ "$(chromes)" = 1 ] && echo 1)" "$o $(targets)"
-# ---- (step 5) a website's file input with Chromium's own file dialog (a Chromium without Rudolf OS's policy): a window of its own,
-# centred over Oracle's (maximised here, so the dialog fits inside it), framed as a dialog: not as Oracle, not cut, not on the taskbar
-CL=$(grep "^client .* app=browser" $D/state | head -1); set -- $CL; xdotool mousemove $(($4 + 300)) $(($5 + 12)) click --repeat 2 --delay 80 1
-w8 'grep -q "^client .* max=1 .* app=browser" $D/state' 40
+# ---- (1.6.3 Part 22 item 3, #937) a website's file input in Oracle, here without Rudolf OS's policy (where Chromium's own dialog
+# opened before): the desktop's own dialog, never Chromium's. rudolf-launch keeps Chromium's dialog from opening and leaves the
+# question in the portal's folder (/run/rudolf/portal/req: from Oracle, the site named, open), which the desktop draws; no window
+# of Chromium's own appears. Answered Cancel, as rudolfd writes the desktop's answer (iso/qt/native/orafile163_t.js does the rest)
 ev $PG 'OA.main.oNewTab("http://127.0.0.1:8333/up.html"),1' one >/dev/null; w8 'targets | grep -q "^webview http://127.0.0.1:8333/up.html"' 60; timeout 1 tail -f /dev/null
-xdotool mousemove $(tabxy 60 30) click 1
-w8 'grep "^client " $D/state | grep -qv "app=browser"' 40; timeout 1 tail -f /dev/null
-DG=$(grep "^client " $D/state | grep -v "app=browser" | head -1); CL=$(grep "^client .* app=browser" $D/state | head -1)
-set -- $(corg); TY=$2; set -- $CL; OX=$4; OY=$5; TH0=$((TY - OY)); OFW=$(($6 + 2)); OFH=$(($7 + TH0 + 1))
-set -- $DG; DX=$4; DY=$5; DFW=$(($6 + 2)); DFH=$(($7 + TH0 + 1)); EX=$((OX + (OFW - DFW) / 2)); EY=$((OY + (OFH - DFH) / 2)); [ $EX -lt 0 ] && EX=0; [ $EY -lt 0 ] && EY=0
-set -- $($T/xabs 0x$2 2>/dev/null)
-ok "9. a website's file input, Chromium's own dialog (without Rudolf OS's policy): a window of its own, centred over Oracle's" "$([ -n "$DG" ] && [ $((DX - EX)) -ge -1 ] && [ $((DX - EX)) -le 1 ] && [ $((DY - EY)) -ge -1 ] && [ $((DY - EY)) -le 1 ] && echo 1)" "$DG | expected $EX $EY | $CL"
-ok "...framed as a dialog: not as Oracle (no Oracle picture or name, its window not cut by Oracle's insets), not on the taskbar" "$(echo "$DG" | grep -q ' app=- ' && [ "$1" = $((DX + 1)) ] && [ "$2" = $((DY + TH0)) ] && ! grep -q "^hit win $(echo "$DG" | cut -d' ' -f2) " $D/state && echo 1)" "$DG | at $1 $2 | $(grep '^hit win' $D/state)"
-xdotool key Escape; w8 '! grep "^client " $D/state | grep -qv "app=browser"' 40
+n1=$(grep -c "^client " $D/state); xdotool mousemove $(tabxy 60 30) click 1
+w8 'ls /run/rudolf/portal/req | grep -q "\.json$"' 40; timeout 1 tail -f /dev/null
+Q=$(ls /run/rudolf/portal/req/*.json 2>/dev/null | head -1); R=$(cat "$Q" 2>/dev/null)
+ok "9. a website's file input in Oracle (without Rudolf OS's policy): the desktop is asked (a question in the portal's folder), not Chromium's own dialog" "$(echo "$R" | grep -q '"from":"oracle","site":"127.0.0.1:8333"' && echo "$R" | grep -q '"kind":"open"' && echo 1)" "$R | $(ls /run/rudolf/portal/req) | $(grep -a 'chooser\|portal' $T/native.log | tail -3)"
+ok "...and no window of Chromium's own: nothing new on the screen or the taskbar" "$([ "$(grep -c '^client ' $D/state)" = "$n1" ] && echo 1)" "$(grep '^client ' $D/state)"
+[ -n "$Q" ] && { id=$(basename "$Q" .json); printf '{"response":1}' > /run/rudolf/portal/resp/$id.json.tmp && mv /run/rudolf/portal/resp/$id.json.tmp /run/rudolf/portal/resp/$id.json; rm -f "$Q"; }
 ev http://127.0.0.1:8080/ 'window.__oneAppClose(),1' >/dev/null
 w8 '[ "$(chromes)" = 0 ] && [ "$(st oracle | cut -d" " -f1)" = 0 ]' 80
 # ---- without Chromium: Oracle's WebKit window, as before, said once
