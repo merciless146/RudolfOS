@@ -924,8 +924,8 @@ static void titlebar_ask(const char *id)
    will be disabled." in the program's log and the page's place stays white. Debian's Wine has Wine's download of it turned
    off and Debian has no package of it (its README.Debian: put the installer in /usr/share/wine/gecko/ yourself), so
    Rudolf OS fetches it as root when Wine is installed and with Debian's update: from WineHQ, the exact files this Wine's
-   own appwiz.cpl names (32- and 64-bit, about 105 MB together), each kept only when its SHA-256 is the one the same
-   appwiz.cpl holds. Wine installs it into an account's prefix by itself the first time a program needs it, an old prefix
+   own appwiz.cpl names (32- and 64-bit, about 105 MB together; the name is in UTF-16 there, the sums plain), each kept only
+   when its SHA-256 is one the same appwiz.cpl holds. Wine installs it into an account's prefix by itself the first time a program needs it, an old prefix
    too (winegecko163_t.sh). Wine Gecko is Mozilla's Gecko built for Wine (Mozilla Public License 2.0); it is fetched, not
    shipped in the image. Wine Mono (.NET programs) is not fetched: about 80 MB more, and nothing has needed it yet. */
 #ifndef WINE_GECKO_DIR
@@ -934,8 +934,8 @@ static void titlebar_ask(const char *id)
 #define WINE_GECKO_SH \
 	"G=" WINE_GECKO_DIR "; n=0; " \
 	"for aw in /usr/lib/*/wine/*-windows/appwiz.cpl /usr/lib/wine/*-windows/appwiz.cpl; do [ -f \"$aw\" ] || continue; " \
-	"f=$(grep -a -o 'wine-gecko-[0-9.]*-x86[_64]*\\.msi' \"$aw\" | head -1); [ -n \"$f\" ] || continue; " \
-	"v=${f#wine-gecko-}; v=${v%-x86*}; s=$(grep -a -o '[0-9a-f]\\{64\\}' \"$aw\"); " \
+	"f=$(tr -d '\\000' < \"$aw\" | LC_ALL=C grep -a -o 'wine-gecko-[0-9.]*-x86[_64]*\\.msi' | head -1); [ -n \"$f\" ] || continue; " \
+	"v=${f#wine-gecko-}; v=${v%-x86*}; s=$(LC_ALL=C grep -a -o '[0-9a-f]\\{64\\}' \"$aw\"); " \
 	"if [ -f \"$G/$f\" ] && echo \"$s\" | grep -qx \"$(sha256sum < \"$G/$f\" | cut -c1-64)\"; then echo \"Wine Gecko $v: $f is there\"; continue; fi; " \
 	"command -v wget >/dev/null || apt-get install -y -q wget ca-certificates >/dev/null; mkdir -p \"$G\"; echo \"Getting Wine Gecko $v ($f)\"; " \
 	"if wget -q -O \"$G/$f.part\" \"https://dl.winehq.org/wine/wine-gecko/$v/$f\" && echo \"$s\" | grep -qx \"$(sha256sum < \"$G/$f.part\" | cut -c1-64)\"; " \
