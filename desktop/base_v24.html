@@ -2359,7 +2359,12 @@ async function loadUser(){let v=null;try{v=JSON.parse(localStorage.getItem(UKEY)
  if(!ACCTS.some(a=>a.r=='admin'))ACCTS[0].r='admin';
  USER=ACCTS[0];window.__sys=1;saveUser()}
 let loginFails=0,loginLock=0;
-async function tryLogin(){const n=lu.value.trim(),p=LP.get();
+/* (1.6.3, the owner's ThinkPad, 2026-12-03: a sign-in that took minutes looked like nothing, and Guest, clicked meanwhile, signed in
+   while it still ran: one sign-in at a time, and it says it is working) */
+let SIGNING=false;
+async function tryLogin(){if(SIGNING)return;SIGNING=true;const g=$('#lgguest');[$('#lg'),g].forEach(b=>b&&(b.disabled=true));le.textContent='Signing in…';
+ try{await tryLogin0()}finally{SIGNING=false;[$('#lg'),g].forEach(b=>b&&(b.disabled=false));if(le.textContent=='Signing in…')le.textContent=''}}
+async function tryLogin0(){const n=lu.value.trim(),p=LP.get();
  if(Date.now()<loginLock){le.textContent='Too many failed attempts. Please wait a few seconds and try again.';LP.clear();return}
  const h=await hsh(p),a=ACCTS.find(x=>x.n.toLowerCase()==n.toLowerCase()&&x.h==h);
  if(a){USER=a;loginFails=0;LG.style.display='none';le.textContent='';LP.clear();sfx('login');userUI()}

@@ -197,7 +197,7 @@ const SYSK='bd95sys';let SYSC=Object.assign({guest:true,ssmin:10,lockss:true,loc
 if(SYSC.sson===undefined){SYSC.sson=SYSC.ssmin>0;if(!SYSC.ssmin)SYSC.ssmin=10;SYSC.ssstyle=SYSC.ssstyle||'stars';if(SYSC.sstime===undefined)SYSC.sstime=true}const sysSave=()=>svj(SYSK,SYSC);
 (function(){const box=$('#lg')&&$('#lg').parentElement;if(!box)return;const b=document.createElement('button');b.id='lgguest';b.textContent='Guest';b.title='Sign in as a guest. Nothing is kept after you sign out.';b.style.marginLeft='6px';$('#lg').after(b);
  const upd=()=>{b.style.display=SYSC.guest?'':'none'};upd();window.__guestUpd=upd;
- b.onclick=async()=>{const g={n:'Guest',r:'guest',id:'guest',h:''};USER=g;await userLogin(g,null);LG.style.display='none';le.textContent='';LP.clear();sfx('login');userUI()}})();
+ b.onclick=async()=>{if(typeof SIGNING!='undefined'&&SIGNING)return;const g={n:'Guest',r:'guest',id:'guest',h:''};USER=g;await userLogin(g,null);LG.style.display='none';le.textContent='';LP.clear();sfx('login');userUI()}})();
 /* Power button on the login screen (1.2.7): shut down, restart or sleep without signing in, as on other systems.
    The login screen never has a session behind it (Switch user signs out first), so nothing is left unsaved. */
 (function(){const L=$('#login');if(!L||!RD)return;const b=document.createElement('button');b.id='lgpower';b.type='button';b.textContent='⏻';
