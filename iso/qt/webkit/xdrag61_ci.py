@@ -40,7 +40,7 @@ class H(http.server.BaseHTTPRequestHandler):
         b = body.encode() if isinstance(body, str) else body
         self.send_response(code); self.send_header('content-type', ctype); self.send_header('content-length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def j(self, o, code=200): o.setdefault('ok', code < 300); return self.send(code, json.dumps(o))
-    def api(self, a, q, body):
+    def api(self, a, q, body, method='POST'):
         p = q.get('path', [''])[0]
         if a.startswith('fs/'): CALLS.append(a + ' ' + (p or q.get('from', [''])[0] + ' > ' + q.get('to', [''])[0]))
         if a == 'disks': return self.j({'disks': []})
@@ -48,6 +48,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if p not in F or F[p] is not None: return self.j({'error': 'no such folder'}, 404)
             return self.j({'items': [{'name': k.rsplit('/', 1)[1], 'dir': F[k] is None, 'size': 0 if F[k] is None else len(F[k]), 'mtime': 1.7e12} for k in kids(p)]})
         if a == 'fs/tree':
+            if method != 'POST': return self.j({'error': 'use POST'}, 400)
             items = []
             def walk(d):
                 for k in kids(d): items.append({'p': k[len(p) + 1:], 'dir': F[k] is None, 'size': 0 if F[k] is None else len(F[k]), 'mtime': 1.7e12}); F[k] is None and walk(k)
@@ -72,7 +73,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path in ('/', '/index.html'):
             return self.send(200, open(os.path.join(WWW, 'index.html'), encoding='utf-8').read().replace('<head>', '<head>' + REPORT, 1), 'text/html; charset=utf-8')
         if u.path == '/api/events/wait': time.sleep(5); return self.j({'events': []})
-        if u.path.startswith('/api/'): return self.api(u.path[5:], q, b'')
+        if u.path.startswith('/api/'): return self.api(u.path[5:], q, b'', 'GET')
         f = os.path.normpath(os.path.join(WWW, u.path.lstrip('/')))
         if f.startswith(os.path.normpath(WWW)) and os.path.isfile(f):
             ct = {'.js': 'text/javascript', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.woff': 'font/woff', '.wasm': 'application/wasm'}.get(os.path.splitext(f)[1], 'application/octet-stream')

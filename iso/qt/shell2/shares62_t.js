@@ -44,7 +44,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
       if (a == 'fs/read') { const f = M.files[sp.get('path')]; if (f == null) return J({ok: false, error: 'not found'}, 404); s.writeHead(200, {'content-type': 'application/octet-stream'}); return s.end(f) }
       if (a == 'fs/write') { M.files[sp.get('path')] = body; return J({ok: true, message: 'saved', mtime: Date.now(), size: body.length}) }
       if (a == 'fs/hash') { const f = M.files[sp.get('path')] || ''; return J({ok: true, sha256: require('crypto').createHash('sha256').update(f).digest('hex'), size: f.length}) }
-      if (a == 'fs/tree') return J({ok: true, items: []});
+      if (a == 'fs/tree') { if (q.method != 'POST') return J({ok: false, error: 'use POST'}, 400); return J({ok: true, items: []}) }
       if (a == 'home') return J({ok: true, supported: false, accounts: []});
       if (/^sys\//.test(a)) return J({ok: false, error: 'not in this test'}, 404);
       return J({ok: true, message: 'done'}) }
