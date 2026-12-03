@@ -14,6 +14,10 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   so every later click landed on it (4h's screenshot, the taskbar's microphone and volume, the pin in 5, 7 and 8, the file input
   in 9). The test now answers Close. And case 9 now expects what #937 made of a website's file input in Oracle: the question in
   the portal's folder (`/run/rudolf/portal/req`), no window of Chromium's own. Nothing of the product changed.
+- Fixed: **the Drive copy check's red runs** (`drivecopy60_t.sh`, cases 1 and 4): the copy goes in the source folder's own
+  order (on ext4 a hash order seeded per filesystem), and the test's 3 MB first stick fills up by design, so whether the
+  Documents folder landed on the first stick or the second depended on the runner's disk. The test now looks for each file
+  on whichever stick took it; drivecopy.sh is unchanged.
 - New: **File Explorer is the one file chooser** (docs/plan-1.6.3.md Part 22, items 1 and 2): the desktop's apps, Linux apps,
   websites in Oracle and Lite's pages ask `explorerPick`, which opens File Explorer itself — its sidebar, folders, views, search
   and preview — in a window above the asker and answers the chosen files; nothing in it renames, deletes, moves or creates a file
