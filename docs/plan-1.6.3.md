@@ -733,7 +733,8 @@ a USB reader): a touchscreen or touchpad senses at a few millimetres, far too co
 - Also in main from 1.6.2 (switched off): Keyboard, Mouse and touchpad (#676).
 #### Status (2026-12-03, session; branch `native-settings-same`): every page matches Chromium's pictures
 - `qt/native/settings_t.sh` passes in all four looks (light, dark, light-green, dark-pink) with its limits unchanged (2 %, PXDIFF_AA
-  and SET_TOL as they were): the totals are in the PR (the run in progress when this was written had 335 of 335 through light, dark and light-green).
+  and SET_TOL as they were): every view of every page, 416 of 416 (104 in each look); Search in Settings' rows equal to the page's on every page; the checklist
+  154 of 154.
 - What was fixed in Native (Chromium unchanged): the layout's margins inside a flex column (Developer's `.sc`: a CSS flex column does
   not collapse margins, and its first message shrinks to its min-height), and Search in Settings' rows in the page's DOM order
   (Developer: 23 of 23); Storage's partition and "why" lines (mid2–5, 3.1–3.3 % → under 1.4 %); Developer's Trust another key row,
@@ -741,7 +742,8 @@ a USB reader): a touchscreen or touchpad senses at a few millimetres, far too co
   (the reclaim switch on by default and its sentence, game/set?reclaim, mid4 2.5 % → 0.8 %); Update and recovery's disk buttons
   (their labels wrapped as the page's, mid 2.2 % → 0.5 %); Security's mid5 (2.1–2.3 % → 0.5 %: no longer a known difference).
 - The tests brought up to date (named in the task): case 22's "Copy details" reads the version the way the page does (RVER), and the
-  Apps checklist's Ap7 and Ap9 are checked on the Developer page, where Part 15 moved them.
+  checks Part 15 moved to the Developer page are made there (Apps' Ap7 and Ap9, About's case 23, Security's S5-S7), and O4 waits for
+  the Remove button just added to be laid out.
 #### Status (2026-11-24, scheduled task)
 - **Note from Part 2 (fingerprint readers, 2026-11-25):** the web User Settings › Sign-in options has a Fingerprints row
   (desktop/fprint63.js, branch `fingerprints-2`): the account's own fingers and, for an administrator, other accounts'

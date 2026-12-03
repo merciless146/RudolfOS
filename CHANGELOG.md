@@ -9,7 +9,7 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
 - Native Settings matches Chromium's pictures in all four looks (Storage, Developer and its Search rows, System health, Update and
-  recovery, Security); settings_t's out-of-date cases (Copy details' version, Apps' Ap7/Ap9 on the Developer page) brought up to date.
+  recovery, Security); settings_t's out-of-date cases (Copy details' version; the checks Part 15 moved to the Developer page) brought up to date.
 - New: **.RAPP apps ask before using the internet** (docs/plan-1.6.3.md Part 20, item 6; the owner: "Ask once per app"). An app
   installed from a .RAPP file reaches nothing outside its window (no requests, pictures, media or fonts from anywhere, no forms,
   no leaving its window) until you allow it: the first time it tries, "APP wants to use the internet. [Allow] [Not now]", asked
