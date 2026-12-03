@@ -150,7 +150,13 @@ async function lxPortal(id,r){const name=lxAppName(r.app),back=LX.shown;
   /* 1.6.0: another app's own scheme (discord://, steam://...): to that app, after asking (links60.js); none: said so */
   else if(typeof lkLinkOk=='function'&&lkLinkOk(u)){await lxApi('apps/desktop');if(!await lkOpen(u,{from:name}))notify(name,'It asked to open a '+lkScheme(u)+': link, which no app on this computer opens.')}return}
  if(r.kind=='openfile'||r.kind=='folder'){await lxAnswer(id,{response:0});const p=r.path&&lxDeskPath(r.path);if(p){await lxApi('apps/desktop');r.kind=='folder'?explorer(p):openPathDefault(p)}else notify(name,'It asked to open '+(r.path||'a file')+', which is outside your shared folders.');return}
- if(r.kind=='open'||r.kind=='save'){await lxApi('apps/desktop');await lxSync().catch(()=>{});const res=await lxFileDialog(r,name);await lxAnswer(id,res?{response:0,uris:res}:{response:1},back);setTimeout(lxWinPoll,300)}}
+ if(r.kind=='open'||r.kind=='save'){await lxApi('apps/desktop');await lxSync().catch(()=>{});
+  /* (1.6.3 Part 22: a request withdrawn while its chooser is open closes it, unanswered, as the old dialog did) */
+  let gone=false;const wd=setInterval(async()=>{let k=null;try{k=await lxApi('portal/poll')}catch(e){return}
+   if(!(k.requests||[]).some(q=>q.id==id)){gone=true;clearInterval(wd);if(typeof xpickAbort=='function')xpickAbort();
+    const b=document.querySelector('.xpk');if(b){const W=wins.find(x=>x.el&&x.el.contains(b));W&&W.close()}}},1200);
+  const res=await lxFileDialog(r,name);clearInterval(wd);if(gone||(typeof xpickGone=='function'&&xpickGone()))return;
+  await lxAnswer(id,res?{response:0,uris:res}:{response:1},back);setTimeout(lxWinPoll,300)}}
 /* 1.6.3 (docs/plan-1.6.3.md Part 22, item 2): a Linux app's, a Lite page's and Oracle's file chooser is File Explorer
    (xpick63.js explorerPick), asked with the places a real file can be handed over from; the answer is what it was -- file://
    URIs of /home/rudolf/... paths -- and a chosen file with no real path there is refused, never handed over. */

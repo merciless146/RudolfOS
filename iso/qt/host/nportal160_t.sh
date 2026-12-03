@@ -69,9 +69,11 @@ ok "3a. Notepad's and Calculator's windows are open" "$(grep -q '^app notepad ' 
 p0=$(polls); timeout 5 tail -f /dev/null; p1=$(polls)
 t0=$(now); req 900-7 '{"app":"org.rudolf.PortalStand","kind":"save","title":"Save the replay","multiple":false,"directory":false,"name":"replay.txt","folder":"","file":"","accept":"","patterns":[]}'
 w8 'grep -q "^ontop do-bg$" $D/state' 40; t1=$(now); timeout 1 tail -f /dev/null
-fd=$(ev do-bg "document.querySelectorAll('.xpk').length+'|'+((document.querySelector('.xpk')&&document.querySelector('.xpk').closest('.win').querySelector('.tb .t')||{}).textContent||'')")
+fd=$(ev explorer "document.querySelectorAll('.xpk').length+'|'+((document.querySelector('.xpk')&&document.querySelector('.xpk').closest('.win').querySelector('.tb .t')||{}).textContent||'')")
 inapp="$(ev notepad "document.querySelectorAll('.rmodal').length")|$(ev calc "document.querySelectorAll('.rmodal').length")"
-ok "3b. a file dialog: once, in the portal's page, above both windows ($((t1-t0)) ms), none in the app windows" "$(echo "$fd" | grep -q '^1|Save the replay for PortalStand' && [ "$inapp" = '0|0' ] && grep -q '^ontop do-bg$' $D/state && echo 1)" "$fd / $inapp / $(grep -E '^(ontop|client) ' $D/state)"
+
+
+ok "3b. a file dialog: File Explorer's own window, once, above both windows ($((t1-t0)) ms), none in the app windows" "$(echo "$fd" | grep -q '^1|Save the replay for PortalStand' && [ "$inapp" = '0|0' ] && grep -q 'focus=1 app=explorer ' $D/state && echo 1)" "$fd / $inapp / $(grep -E '^(ontop|client) ' $D/state)"
 xdotool key Escape; w8 '[ "$(answers 900-7)" -ge 1 ]' 40; timeout 2 tail -f /dev/null
 ok "3c. cancelled: answered once (no file)" "$([ "$(answers 900-7)" = 1 ] && grep -q '^900-7 {"response":1}' $D/portal/answers && echo 1)" "$(cat $D/portal/answers)"
 ok "6. no app window collects the portal's requests: only the shell does (twice a second)" "$(n=$((p1-p0)); [ $n -ge 6 ] && [ $n -le 14 ] && echo 1)" "$((p1-p0)) polls in 5 s"
@@ -84,7 +86,7 @@ w8 'grep -q "^app browser " $D/state' 80
 ok "4b. a web link: Oracle's window opens (here WebKit's, no Chromium), answered once" "$(grep -q '^app browser ' $D/state && [ "$(answers 900-9)" = 1 ] && echo 1)" "$(grep '^app ' $D/state) $(cat $D/portal/answers) $(grep 'open\|browser' $D/calls | tail -3)"
 # ---- 5. withdrawn
 req 900-10 '{"app":"org.rudolf.PortalStand","kind":"open","title":"Open a level","multiple":false,"directory":false,"name":"","folder":"","file":"","accept":"","patterns":[]}'
-w8 'grep -q "^ontop do-bg$" $D/state' 40; timeout 1 tail -f /dev/null; a=$(ev do-bg "document.querySelectorAll('.xpk').length")
-rm -f $D/portal/req/900-10.json; w8 '! grep -q "^ontop do-bg$" $D/state' 40; b=$(ev do-bg "document.querySelectorAll('.xpk').length")
-ok "5. a dialog whose app went away (its request withdrawn) closes, unanswered" "$([ "$a" = 1 ] && [ "$b" = 0 ] && [ "$(answers 900-10)" = 0 ] && echo 1)" "$a $b $(grep -E '^(ontop) ' $D/state)"
+w8 'grep -q "^ontop explorer$" $D/state' 40; timeout 1 tail -f /dev/null; a=$(ev explorer "document.querySelectorAll('.xpk').length")
+rm -f $D/portal/req/900-10.json; w8 '! grep -q "^app explorer " $D/state' 60; b=$(ev explorer "document.querySelectorAll('.xpk').length")
+ok "5. a dialog whose app went away (its request withdrawn) closes, unanswered" "$([ "$a" = 1 ] && { [ "$b" = 0 ] || [ "$b" = "NO WINDOW" ]; } && [ "$(answers 900-10)" = 0 ] && echo 1)" "$a $b answers=$(cat $D/portal/answers 2>/dev/null | tr '\n' ';') state=$(grep -E '^(ontop) ' $D/state)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]
