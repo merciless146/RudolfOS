@@ -3400,6 +3400,27 @@ drew it from Composite pictures.
   menu and a pin, a dialog, minimize and restore, maximize and restore, close, the start menu, a pop-up and a right-click
   menu; the speed the same as LitePoint's; Reduce motion turns every suite off.
 
+#### Status (2026-12-03, session): Fade is in (step 2), the page and Native's rows; Zoom, Reveal and None remain
+
+  - `desktop/litepoint60.js`: `TR_FADE` and `TR_SUITES=['lp','fade']` (the one table, `TR_SCENE`), `lpSuite(kind)` reading `trs`/`trm`,
+    `fadeSceneRaw` answering all eleven at `LP_MS`'s times (open 0→1 fading and 96 %→100 %, minimising to the taskbar button's
+    middle and back, max/restore cross-fading the old box out and the new one in at the half-way point, `smo`/`pop`/`ctx` in place,
+    `tbb` nothing), and `lpShown(el,sc)` for the scene's opacity, zoom and shrink point. Closing fades the real window (240 ms,
+    no clicks) instead of removing it at once, which LitePoint keeps doing with its frame.
+  - Settings (both editions): `trs`/`trm` in `DEFS.disp` and `DKEYS` (`'lp'|'fade'` for now); the page's two rows above "Accent
+    colour" and LitePoint's own rows hidden while `trs!='lp'`; Native's `settings_disp.c` the same rows (greying LitePoint's, since
+    a settings cell cannot be hidden), Fade's option named "Fade (not on the native desktop yet)", `trs`/`trm` kept with the account;
+    Search in Settings finds them (`animation fade litepoint zoom reveal transitions` in Display's keywords).
+  - Native draws `TR_LP` alone still (`TR_SUITES=1`): item 5's "not at first", until Fade's picture-held drawing is built and the
+    owner has seen its frames and memory.
+  - Tests: `litepoint60_t.js` 51/51 (four scene cases for Fade, then real windows and the start menu with it chosen, Display's rows,
+    keys and hiding, Native's source), `setsearch59_t.js` 16/16 ("fade", "animation", "transitions"), `settings_t.sh … disp`
+    19/19 (the page and Native's Display page, light and dark, every scroll step, and the same searchable rows). Native Settings
+    hardened: 1 123 480 bytes (main's 1 119 072 + about 4 KB; the 1 MB figure of Part 1 is already exceeded on main, not by this).
+  - Not done, as the plan has it: the menus' closing (`smc`) has no Fade because the menu is already `display:none` when its
+    closing would run (a limitation to name in the PR and here); the panel's small preview of each suite (item 3) and the rest of
+    item 4/6's frames for every suite come with the other suites.
+
 ### Part 19. NVIDIA's driver, there when it is wanted: built with every release, kept with every update, chosen in one driver manager, hosted by the Library (the owner, 2026-12-01 21:05 CST; both editions)
 The owner: "Would it make sense to add the downloadable files for the drivers to the rudolfOS-library, with a driver management
 application that packages already installed with the OS/desktop itself? If so, can the driver manager be set to download the drivers
