@@ -53,7 +53,9 @@ static void cell_mm(TCell *c, double *mn, double *mx)
 	case C_TEXT: *mx = tw(c->t, 13, 400); *mn = word_max(c->t, 13, 400); break;
 	case C_LINE: *mx = fmax(tw(c->icon, 13, 400) + sp_w() + tw(c->b, 13, 700), tw(c->s, 10.8333, 400)); *mn = fmax(fmax(tw(c->icon, 13, 400), word_max(c->b, 13, 700)), word_max(c->s, 10.8333, 400)); break;
 	case C_BAR: *mx = *mn = 82; break;
-	default: *mx = c->w ? p_nat_w(c->w) : 0; *mn = c->w ? fmin(*mx, word_max(gtk_button_get_label(GTK_BUTTON(c->w)), 13, 400) + 22) : 0;
+	/* (the page's button: its label, 3 px 10 px of padding and a 1 px border -- 22 px. GTK's own natural width is 2 px more,
+	   and in a table those 2 px are what decide whether the label wraps: the page's "Open Emu" wraps at the 4th column's width) */
+	default: *mx = c->w ? tw(gtk_button_get_label(GTK_BUTTON(c->w)), 13, 400) + 22 : 0; *mn = c->w ? fmin(*mx, word_max(gtk_button_get_label(GTK_BUTTON(c->w)), 13, 400) + 22) : 0;
 		if (c->w && g_object_get_data(G_OBJECT(c->w), "w2")) { double w2 = p_nat_w(g_object_get_data(G_OBJECT(c->w), "w2")); *mx += sp_w() + w2; *mn = fmax(*mn, w2); } break; }
 	*mx += 12; *mn += 12;
 }
@@ -65,7 +67,12 @@ static void ntab_cols(NTab *t, double W)
 	for (int c = 0; c < t->nc; c++) t->cw[c] = smx <= W ? mx[c] + (W - smx) * mx[c] / fmax(1, smx) : mn[c] + fmax(0, W - smn) * (smx - smn > 0 ? (mx[c] - mn[c]) / (smx - smn) : 1.0 / t->nc);
 	t->W = W;
 }
-static double btn_h(TCell *c, double w) { if (!c->w) return 0; double nw = p_nat_w(c->w); return nw <= w + .5 ? p_nat_h(c->w) : p_nat_h(c->w) + 15 * (s_lines(gtk_button_get_label(GTK_BUTTON(c->w)), 13, 400, w - 22, NULL) - 1); }
+/* (a button's height: its own one line, and the page's 15 px for each line its label wraps to. Once GTK has been told to wrap the
+   label, its own height is already the wrapped one -- measured at the width it was placed at -- so nothing is added then) */
+static double btn_h(TCell *c, double w) { if (!c->w) return 0; double nw = p_nat_w(c->w);
+	if (nw <= w + .5) return p_nat_h(c->w);
+	GtkWidget *l = gtk_bin_get_child(GTK_BIN(c->w)); if (gtk_label_get_line_wrap(GTK_LABEL(l))) return p_nat_h(c->w);
+	return p_nat_h(c->w) + 15 * (s_lines(gtk_button_get_label(GTK_BUTTON(c->w)), 13, 400, w - 22, NULL) - 1); }
 static double cell_h(TCell *c, double w)
 {
 	switch (c->k) { case C_TEXT: return s_lines(c->t, 13, 400, w, NULL) * 15; case C_LINE: return 15 + (c->s && *c->s ? s_lines(c->s, 10.8333, 400, w, NULL) : 1) * 15; case C_BAR: return 10; default: return btn_h(c, w); }
