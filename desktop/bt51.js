@@ -64,5 +64,6 @@ function btAskBox(a){let b=document.querySelector('.bt51q');
  else if(a.kind=='accept'){t.textContent=`${who} wants to pair with this computer.`;c.remove();btn("Don't pair",0);btn('Pair',1,1)}
  else if(a.kind=='keyboard'){t.textContent=`Type this code on ${nm||'the keyboard'}, then press Enter:`;c.textContent=a.code}
  else{b.remove();BTQ=null}}
-async function btAsk(){try{const r=await rd('bt/ask');btAskBox(r.ask)}catch(e){}}
+/* (1.6.3: a page of one app (the native desktop's windows, its hidden page) never asks it: the native shell does, wherever you are) */
+async function btAsk(){if(typeof ONEAPP!='undefined'&&ONEAPP)return;try{const r=await rd('bt/ask');btAskBox(r.ask)}catch(e){}}
 if(RD)setInterval(()=>{if(BT51&&BT51.powered)btAsk()},2000);
