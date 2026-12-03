@@ -12,6 +12,12 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   2026-12-03, after some menu choices). Wine draws such pages with Wine Gecko, which Debian's Wine neither includes nor downloads.
   Install Wine and Debian's updates now add it (about 110 MB from WineHQ, each file checked against Wine's own checksum), and
   Settings › Apps › Linux offers **Add Wine Gecko…** where Wine is already installed without it.
+- Fixed: signed in as Guest, the Terminal's ＋ offered "Set up Linux (Debian)…" and its page said an administrator sets Debian up,
+  although Debian was set up (the owner, 2026-12-03). A guest never has the Linux terminal: ＋ and Settings › Apps › Linux now say
+  so, and no setup page opens.
+- Changed: the Terminal's tabs say which shell each is, "⬛ Rudolf (C:)" (Rudolf OS's own drive C: and its programs: Lua,
+  .BAT, RPK; every account, Guest too) or "🐧 Linux (Debian)" (apt; your Documents, Pictures, Music, Videos and Downloads, not
+  C:), each with a line on what it reaches, and ＋ says the same (the owner, 2026-12-03).
 - Fixed: signing in to an account whose files hold thousands of small files (a Linux app's project checkouts in the home
   folder) seemed to do nothing for minutes while every file was read, and Guest, clicked meanwhile, signed in over it (the
   owner's ThinkPad, 2026-12-03). The sign-in now reads the first 400 small files, the desktop's own folders first; the rest
