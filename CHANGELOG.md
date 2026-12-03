@@ -12,6 +12,8 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   2026-12-03, after some menu choices). Wine draws such pages with Wine Gecko, which Debian's Wine neither includes nor downloads.
   Install Wine and Debian's updates now add it (about 110 MB from WineHQ, each file checked against Wine's own checksum), and
   Settings › Apps › Linux offers **Add Wine Gecko…** where Wine is already installed without it.
+- Fixed: **"Desktop" in a Linux app's Open and Save dialogs is your Rudolf OS desktop** (it was Debian's own folder of that name),
+  as Documents, Pictures, Music, Videos and Downloads already were (docs/plan-1.6.3.md Part 22, item 5).
 - Fixed: signed in as Guest, the Terminal's ＋ offered "Set up Linux (Debian)…" and its page said an administrator sets Debian up,
   although Debian was set up (the owner, 2026-12-03). A guest never has the Linux terminal: ＋ and Settings › Apps › Linux now say
   so, and no setup page opens.
