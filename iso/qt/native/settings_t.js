@@ -482,6 +482,20 @@ async function checkNet() {
   natStop(); for (const f of fs.readdirSync(D)) if (/^body-|^wifijob$/.test(f)) fs.unlinkSync(path.join(D, f));
 }
 // ---- Oracle (signin26.js signinPanel, settings31.js, orasleep63.js)
+/* (1.6.3 Part 3, PR 6's known difference closed: the network page's requests off the window's thread. rudolfd's answers held 6 s by the
+   stand-in (DIR/slownet), as a Wi-Fi scan takes 2-15 s on real hardware: the window shows the page and answers the keyboard meanwhile) */
+async function checkNetAsync() {
+  ST.state(D, MODES.light, MORE); const SL = path.join(D, 'slownet'); fs.writeFileSync(SL, '6');
+  try {
+    const t0 = Date.now(); natStart('net'); const up = await until(() => rect('body') && line('page') == 'net', 20000); const shown = Date.now() - t0;
+    ok(`NA1. the network page is drawn while rudolfd's answers take 6 s (in ${shown} ms)`, up && shown < 4000 && !rect('wfc1'), shown);
+    click(rect('search')); xdo("type --delay 15 'wifi'"); const t1 = Date.now(); const typed = await until(() => line('q') == 'wifi', 3000); const took = Date.now() - t1;
+    ok(`NA2. the window answers the keyboard meanwhile (Search in Settings had "wifi" in ${took} ms, the scan not yet answered)`, typed && took < 2500 && !rect('wfc1'), [took, !!rect('wfc1')]);
+    xdo('key ctrl+a BackSpace Escape'); await wait(300);
+    const came = await until(() => rect('wfc1') && /POST \/api\/wifi\/scan 200/.test(lines('act').join('\n') + nst()), 20000);
+    ok('NA3. the Wi-Fi networks drawn once the scan answers, the page still Network', came && line('page') == 'net', lines('act').slice(-6));
+  } finally { try { fs.unlinkSync(SL) } catch (e) {} natStop(); await wait(300) }
+}
 async function checkWeb() {
   ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const acts = () => lines('act').join('\n');
   const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
@@ -727,6 +741,7 @@ const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')
   if (only('checklist') || only('remote-checklist')) await checkRemote();
   if (only('checklist') || only('mob-checklist')) await checkMob();
   if (only('checklist') || only('net-checklist')) await checkNet();
+  if (only('checklist') || only('net-checklist') || only('netasync-checklist')) await checkNetAsync();
   if (only('checklist') || only('web-checklist')) await checkWeb();
   if (only('checklist') || only('notif-checklist')) await checkNotif();
   if (only('checklist') || only('devs-checklist')) await checkDevs();

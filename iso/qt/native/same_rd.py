@@ -166,6 +166,9 @@ class H(http.server.BaseHTTPRequestHandler):
             if m == 'POST' and (w in ('ai/unload', 'ai/remove', 'ai/know/forget', 'ai/dev/token') or (w == 'ai/know/notes' and 'set=1' in q) or (w == 'ai/dev/settings' and 'repo=' in q) or (w == 'ai/know/learn' and 'on=' in q)):
                 open(os.path.join(D, 'body-' + w.replace('/', '_')), 'wb').write(b)
                 return self.j({'ok': True, 'learn': 'on=1' in q} if w == 'ai/know/learn' else {'ok': True})
+            # (1.6.3 Part 3, the Dell's "network buttons that do nothing") DIR/slownet: the network page's requests answered after that many
+            # seconds, as a Wi-Fi scan takes 2-15 s on real hardware: the native page must not freeze meanwhile
+            if w in ('wifi/scan', 'net', 'wifi/status', 'net/metered', 'mobile/status', 'net/hotspot', 'vpn') and (rd('slownet') or '').strip(): time.sleep(float(rd('slownet')))
             if w in T and w not in ('bt', 'remote') and not (w == 'job' and rd('wifijob')) and (m == 'GET' or w in ('apps/running', 'wifi/scan', 'print/jobs', 'debian/status', 'debian/apps', 'ai/status', 'ai/know/learn', 'ai/know/notes', 'ai/dev/settings', 'debian/check')): return self.j(T[w])
             if w == 'proc/end' and m == 'POST': return self.j({'ok': True, 'message': 'proc', 'ended': 3, 'kept': 0} if 'tree=1' in q else {'ok': True, 'message': 'proc'})
             if w in ('service/restart', 'apps/end', 'apps/kill', 'shell/switch') and m == 'POST': return self.j({'ok': True, 'message': w})

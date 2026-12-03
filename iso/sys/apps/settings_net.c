@@ -31,6 +31,36 @@ static int post(const char *path, const char *body, char *msg, size_t n)
 	if (msg) snprintf(msg, n, "%s", set_jstr(j, c == 200 ? "message" : "error", c ? "" : "rudolfd did not answer"));
 	set_note("POST %s %d", path, c); rui_jfree(j); g_free(out); return c;
 }
+/* (1.6.3 Part 3, PR 6's known difference closed: rudolfd's answers for this page asked for off the window's thread. Each request its own
+   worker (a slow Wi-Fi scan never holds the others back); its answer kept here on the window's thread; the page drawn from what is
+   kept, and drawn again (its scroll kept) as each answer comes in while the page is showing. As the page's own awaits do.) */
+enum { N_NET, N_WST, N_SCAN, N_MET, N_MOB, N_HS, N_VPN, N_N };
+static const char *const NPATH[N_N] = { "/api/net", "/api/wifi/status", "/api/wifi/scan", "/api/net/metered", "/api/mobile/status", "/api/net/hotspot", "/api/vpn" };
+static RuiJ *NJ[N_N]; static int NBUSY[N_N], NAGAIN[N_N], NOFETCH;
+static void wst_parse(const char *raw); static void scan_parse(const char *raw);
+static RuiJ *ncj(int i) { return NJ[i]; }
+typedef struct { int i, code; RuiJ *j; } NAns;
+static void nwork(GTask *t, gpointer src, gpointer d, GCancellable *c)
+{
+	(void)src; (void)c; NAns *a = d; char *out = NULL; a->code = rui_http(a->i == N_SCAN ? "POST" : "GET", NPATH[a->i], NULL, 0, &out, NULL);
+	a->j = a->code == 200 && out ? rui_jparse(out) : NULL; g_free(out); g_task_return_boolean(t, TRUE);
+}
+static void nfetch(int i);
+static void ndone(GObject *src, GAsyncResult *res, gpointer d)
+{
+	(void)src; (void)d; NAns *a = g_task_get_task_data(G_TASK(res)); int i = a->i; NBUSY[i] = 0;
+	set_note("%s %s %d", i == N_SCAN ? "POST" : "GET", NPATH[i], a->code);
+	RuiJ *old = NJ[i]; NJ[i] = a->j; a->j = NULL;
+	if (i == N_WST) wst_parse(set_jstr(NJ[i], "raw", "")); if (i == N_SCAN) scan_parse(set_jstr(NJ[i], "raw", ""));
+	if (ALIVE && !strcmp(set_page(), "net")) { NOFETCH = 1; KEEP = 1; set_show_keep("net"); KEEP = 0; NOFETCH = 0; }   /* (the page's parts point into the answers: the old one freed only once it is drawn again) */
+	rui_jfree(old);
+	if (NAGAIN[i]) { NAGAIN[i] = 0; nfetch(i); }
+}
+static void nfetch(int i)
+{
+	if (NBUSY[i]) { NAGAIN[i] = 1; return; } NBUSY[i] = 1;   /* (asked again while asked: once more after this answer) */
+	NAns *a = g_new0(NAns, 1); a->i = i; GTask *t = g_task_new(NULL, NULL, ndone, NULL); g_task_set_task_data(t, a, g_free); g_task_run_in_thread(t, nwork); g_object_unref(t);
+}
 static void post_note(const char *title, const char *path, const char *body) { char m[400]; int c = post(path, body, m, sizeof m); set_notify(title, m, c != 200); }
 static char *fmt_b(double b)
 {
@@ -93,7 +123,6 @@ static void ell(cairo_t *cr, const char *t, double x, double y, double px, int w
 	PangoLayout *l = s_layout(t, px, wt, 0); pango_layout_set_width(l, (int)(w * s_z() * PANGO_SCALE)); pango_layout_set_ellipsize(l, PANGO_ELLIPSIZE_END);
 	cairo_move_to(cr, x * s_z(), y * s_z()); pango_cairo_show_layout(cr, l); g_object_unref(l);
 }
-static RuiJ *pjson(const char *path) { char *out = NULL; int c = rui_http("POST", path, NULL, 0, &out, NULL); RuiJ *j = c == 200 && out ? rui_jparse(out) : NULL; set_note("POST %s %d", path, c); g_free(out); return j; }
 static void bars(cairo_t *cr, double x, double y, double dbm)
 {
 	/* (wfBars: four bars 4px wide, 2px apart, 6 to 18 px tall, from the bottom; on: #2563eb, else --bd) */
@@ -234,7 +263,7 @@ static void on_wconn(GtkButton *b, gpointer d)
 	char *n = g_strdup(r->n->n); connect_go(n, "", saved_has(n) ? "saved" : k, 0); g_free(n);
 }
 static void on_whidden(GtkButton *b, gpointer d) { (void)b; (void)d; snprintf(OPEN, sizeof OPEN, "\x01"); redraw(); }
-static void wscan(void) { RuiJ *r = pjson("/api/wifi/scan"); scan_parse(set_jstr(r, "raw", "")); rui_jfree(r); }
+static void wscan(void) { nfetch(N_SCAN); }
 static void on_wrefresh(GtkButton *b, gpointer d) { (void)b; (void)d; wscan(); redraw(); }
 
 /* ---- <details> (.sp25 details: a 1px border, 8px round, 6px 10px inside; its summary 600 with the disclosure triangle) */
@@ -552,13 +581,13 @@ void net_foot(int what);
 /* ================================================================== Metered connection (mobile58.js: net/metered) */
 static void on_mtr(const char *v, void *d)
 {
-	(void)d; RuiJ *j = rui_get("/api/net/metered"); char *i = g_uri_escape_string(set_jstr(j, "if", ""), NULL, FALSE), *p = g_strdup_printf("/api/net/metered?if=%s&v=%s", i, v), m[300];
-	if (post(p, NULL, m, sizeof m) != 200) set_notify("Network", m, 1); g_free(i); g_free(p); rui_jfree(j); redraw();
+	(void)d; RuiJ *j = ncj(N_MET); char *i = g_uri_escape_string(set_jstr(j, "if", ""), NULL, FALSE), *p = g_strdup_printf("/api/net/metered?if=%s&v=%s", i, v), m[300];
+	if (post(p, NULL, m, sizeof m) != 200) set_notify("Network", m, 1); g_free(i); g_free(p); redraw();
 }
 static char *mtr_fmt(double b) { return b >= 1e9 ? g_strdup_printf("%.2f GB", b / 1e9) : b >= 1e6 ? g_strdup_printf("%.1f MB", b / 1e6) : g_strdup_printf("%.0f KB", round(b / 1e3)); }
 static void metered_part(void)
 {
-	RuiJ *j = rui_get("/api/net/metered"); p_h4("Metered connection"); char *t; int con = j && rui_jbool(j, "connected");
+	RuiJ *j = ncj(N_MET); p_h4("Metered connection"); char *t; int con = j && rui_jbool(j, "connected");
 	if (!con) t = g_strdup(j ? "Not connected." : "Looking…");
 	else { const char *kd = set_jstr(j, "kind", ""), *ic = "🌐", *kn = "Network"; for (guint i = 0; i < G_N_ELEMENTS(MTRKIND); i++) if (!strcmp(MTRKIND[i][0], kd)) { ic = MTRKIND[i][1]; kn = MTRKIND[i][2]; }
 		const char *key = set_jstr(j, "key", ""); char *nm = !strcmp(kd, "wifi") ? g_strdup(g_str_has_prefix(key, "wifi:") ? key + 5 : key) : g_strdup(*set_jstr(j, "name", "") ? set_jstr(j, "name", "") : set_jstr(j, "if", ""));
@@ -571,7 +600,7 @@ static void metered_part(void)
 	{ const char *v[3] = { "auto", "on", "off" }, *l[3] = { "Automatic", "Metered", "Not metered" }; const char *cur = con && rui_jbool(j, "manual") ? (rui_jbool(j, "metered") ? "on" : "off") : "auto";
 		Cell *c = p_r2("This network"); GtkWidget *s = s_select(v, l, 3, cur, on_mtr, NULL); if (!con) gtk_widget_set_sensitive(s, FALSE); c_add(c, s, 0, 0, 1); p_label_named("mtrsel", s); p_r2_mt(c, 6); }
 	p_msg_m("On a metered connection (cellular data with a monthly cap), Rudolf OS downloads nothing large by itself: system updates are found but wait for you, and Linux apps and Debian are not updated in the background. Websites and apps work as usual. Cellular modems and phones' USB tethering are metered automatically, and so are networks that say so (Android hotspots).", 2, 6, 0);
-	rui_jfree(j);
+	/* (the page's cache's: not freed here) */
 }
 
 /* ================================================================== Cellular modems (modem59.js: mobile/status; the FCC unlock, mobile/fcc) */
@@ -625,7 +654,7 @@ static char *mdm_line(RuiJ *m)
 }
 static void modems_part(void)
 {
-	RuiJ *s = rui_get("/api/mobile/status"), *ms = rui_jprop(s, "modems"), *ns = rui_jprop(s, "notes"); if (!rui_jlen(ms) && !rui_jlen(ns)) { rui_jfree(s); return; }
+	RuiJ *s = ncj(N_MOB), *ms = rui_jprop(s, "modems"), *ns = rui_jprop(s, "notes"); if (!rui_jlen(ms) && !rui_jlen(ns)) return;
 	if (rui_jlen(ms)) p_h4("Cellular modems");
 	for (int i = 0; i < rui_jlen(ms); i++) { RuiJ *m = rui_jat(ms, i); Mdm *x = g_new0(Mdm, 1); const char *mk = set_jstr(m, "maker", ""), *mo = set_jstr(m, "model", "");
 		GString *n = g_string_new(NULL); if (*mk && strcmp(mk, "--")) g_string_append(n, mk); if (*mo && strcmp(mo, "--")) g_string_append_printf(n, "%s%s", n->len ? " " : "", mo); if (!n->len) g_string_append(n, rui_tr("Cellular modem")); x->nm = g_string_free(n, FALSE);
@@ -639,7 +668,7 @@ static void modems_part(void)
 	if (rui_jlen(ns)) { p_h4("Cellular modules Linux supports only partly");
 		for (int i = 0; i < rui_jlen(ns); i++) { RuiJ *n = rui_jat(ns, i); Mdm *x = g_new0(Mdm, 1); x->nm = g_strdup_printf("%s (%s)", set_jstr(n, "name", ""), set_jstr(n, "id", "")); x->line = g_strdup(set_jstr(n, "text", ""));
 			x->a = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(x->a), "mdm", x, mdm_free); g_signal_connect(x->a, "draw", G_CALLBACK(mdm_draw), x); p_put(x->a); p_custom(mdm_lay, x, 0, 0); } }
-	rui_jfree(s);
+	
 }
 
 /* ================================================================== a card (.sysucard: 1px border, 4px at the left, 8px round, 8px 10px inside, 4px above, 8px under) */
@@ -698,7 +727,7 @@ static void on_hst(GtkButton *b, gpointer d)
 }
 static void hotspot_part(void)
 {
-	rui_jfree(HS); HS = rui_get("/api/net/hotspot"); if (!HS) return; int on = rui_jbool(HS, "on"), adm = set_admin();
+	HS = ncj(N_HS); if (!HS) return; int on = rui_jbool(HS, "on"), adm = set_admin();
 	p_h4("Share this connection");
 	g_free(HSL); if (on) { int dv = (int)rui_jnum(HS, "devices", 0); HSL = g_strdup_printf("\x03<b>On</b> · %s · %d device%s connected · sharing %s%s%s%s", set_jstr(HS, "name", ""), dv, dv == 1 ? "" : "s", set_jstr(HS, "uplink", ""), *set_jstr(HS, "band", "") ? " · " : "", set_jstr(HS, "band", ""), *set_jstr(HS, "band", "") ? " GHz" : ""); }
 	else if (*set_jstr(HS, "why", "")) { char *e = g_markup_escape_text(set_jstr(HS, "why", ""), -1); HSL = g_strdup_printf("\x03<b>Off</b> · %s", e); g_free(e); }
@@ -851,7 +880,7 @@ static gboolean kck_press(GtkWidget *w, GdkEventButton *e, gpointer p) { Kck *k 
 static void kck_free(gpointer p) { Kck *k = p; g_free(k->t); g_free(k); }
 static void vpn_part(void)
 {
-	rui_jfree(VS); VS = rui_get("/api/vpn"); RuiJ *vs = rui_jprop(VS, "vpns"); if (!VS || rui_jtype(vs) != 4) return; int adm = rui_jbool(rui_jprop(VS, "me"), "admin") || set_admin();
+	VS = ncj(N_VPN); RuiJ *vs = rui_jprop(VS, "vpns"); if (!VS || rui_jtype(vs) != 4) return; int adm = rui_jbool(rui_jprop(VS, "me"), "admin") || set_admin();
 	p_h4("VPN");
 	p_msg("A VPN for the whole computer: while one is on, every app's traffic and its name lookups go through it.", 0);
 	p_msg("Oracle's Tor windows then run inside the VPN: Tor connects through it, and the VPN sees only that Tor is used.", 0);
@@ -947,7 +976,10 @@ static void wifi_part(void)
 
 void page_net(void)
 {
-	if (!KEEP) { net_search_forget(); rui_jfree(NET); NET = rui_get("/api/net"); RuiJ *s = rui_get("/api/wifi/status"); wst_parse(set_jstr(s, "raw", "")); rui_jfree(s); wscan(); }
+	/* (1.6.3: rudolfd's answers asked for off the window's thread, the page drawn from what has come, drawn again as each comes in: a Wi-Fi
+	   scan takes 2-15 s and the window used to freeze meanwhile, the owner's "network buttons that do nothing" on the Dell) */
+	if (!KEEP) { net_search_forget(); for (int i = 0; i < N_N; i++) nfetch(i); } else if (!NOFETCH) { nfetch(N_MET); nfetch(N_MOB); nfetch(N_HS); nfetch(N_VPN); }
+	NET = ncj(N_NET);
 	p_h3("Network Settings");
 	p_h4("Wi-Fi");
 	RuiJ *ifs = rui_jprop(NET, "interfaces"); int nwl = 0; for (int i = 0; i < rui_jlen(ifs); i++) nwl += rui_jbool(rui_jat(ifs, i), "wireless");
