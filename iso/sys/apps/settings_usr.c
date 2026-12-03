@@ -136,7 +136,20 @@ static void on_role(const char *v, void *d)
 static void on_del(GtkButton *b, gpointer d) { (void)b; int i = GPOINTER_TO_INT(d); if (!set_admin()) return; PDEL[i] = !PDEL[i]; set_note("remove %s %d", an(i), PDEL[i]); p_footer_update(); redraw(); }
 static void say(const char *t, int ok) { g_free(UM); UM = g_strdup(t); UM_OK = ok; set_note("say %s", t); }
 /* Apply: the page's doApply (its checks first, as the page makes them, before anything); the change itself, which needs the page's
-   own cryptography and stores, is the page's (a page of one action, "storgo usrapply") */
+   own cryptography and stores, is the page's: handed over to the native shell (1.6.3), else a page of one action, "storgo usrapply" */
+static int HANDING;   /* (a change handed over, its answer not back yet) */
+static void jq(GString *s, const char *v)
+{
+	g_string_append_c(s, '"');
+	for (const unsigned char *p = (const unsigned char *)(v ? v : ""); *p; p++) { if (*p == '"' || *p == '\\') { g_string_append_c(s, '\\'); g_string_append_c(s, (char)*p); } else if (*p < 0x20 || *p == 0x7f) g_string_append_printf(s, "\\u%04x", *p); else g_string_append_c(s, (char)*p); }
+	g_string_append_c(s, '"');
+}
+static void hand_done(const char *r, void *d)
+{
+	(void)d; HANDING = 0; RuiJ *j = r ? rui_jparse(r) : NULL; int ok = j && rui_jbool(j, "ok"); if (ok) clear_all();   /* (as the page: the form emptied, then said) */
+	say(set_jstr(j, "m", r ? "Nothing was changed." : "The desktop's connection closed: the change could not be confirmed. Open User Settings again to see."), ok);
+	set_note("usr hand %s", ok ? "ok" : "no"); rui_jfree(j); redraw();
+}
 static void foot(int what)
 {
 	if (what == 1) { clear_all(); redraw(); return; }
@@ -151,8 +164,19 @@ static void foot(int what)
 		int dup = *nn && !g_ascii_strcasecmp(nn, cn); for (int i = 0; i < NACC; i++) if (!g_ascii_strcasecmp(an(i), cn)) dup = 1; if (dup) { say("Another account already uses that name.", 0); redraw(); return; } }
 	int adm = 0; for (int i = 0; i < NACC; i++) if (!PDEL[i] && !strcmp(PR[i] ? PR[i] : set_jstr(ac_at(i), "r", "user"), "admin")) adm = 1; if (wc && !strcmp(s_select_get(CR), "admin")) adm = 1;
 	if (!adm) { say("At least one administrator account must remain.", 0); redraw(); return; }
-	/* (1.6.3, the Dell: the change itself is made in the page's own User Settings, which opens in a window of its own: the page's
-	   cryptography and stores make a password, an account or a removal; this form's words are checked here and never sent) */
+	/* (1.6.3) the change handed over to the native shell, on the socket it gave this program (rudolf-ui.c rui_shell_hand; rudolf-native.c
+	   usrh_*): the page's own Apply makes it, in a page of one action, unseen, with every check the page makes (the current password
+	   first), and what it says comes back here. Nothing is typed twice. The form's words go only there, and are wiped here once sent */
+	if (HANDING) { say("A change is being applied already.", 0); redraw(); return; }
+	GString *j = g_string_new("usrapply {\"op\":"); jq(j, etext(OP)); g_string_append(j, ",\"nn\":"); jq(j, nn); g_string_append(j, ",\"p1\":"); jq(j, p1);
+	g_string_append(j, ",\"p2\":"); jq(j, p2); g_string_append(j, ",\"cn\":"); jq(j, cn); g_string_append(j, ",\"cp1\":"); jq(j, c1); g_string_append(j, ",\"cp2\":"); jq(j, c2);
+	g_string_append(j, ",\"cr\":"); jq(j, wc && !strcmp(s_select_get(CR), "admin") ? "admin" : "user"); g_string_append(j, ",\"pr\":[");
+	for (int i = 0, k = 0; i < NACC && i < 16; i++) if (PR[i]) { g_string_append_printf(j, "%s[%d,", k++ ? "," : "", i); jq(j, an(i)); g_string_append_c(j, ','); jq(j, PR[i]); g_string_append_c(j, ']'); }
+	g_string_append(j, "],\"pdel\":[");
+	for (int i = 0, k = 0; i < NACC && i < 16; i++) if (PDEL[i]) { g_string_append_printf(j, "%s[%d,", k++ ? "," : "", i); jq(j, an(i)); g_string_append_c(j, ']'); }
+	g_string_append(j, "]}"); int sent = rui_shell_hand(j->str, hand_done, NULL); explicit_bzero(j->str, j->len); g_string_free(j, TRUE);
+	if (sent) { HANDING = 1; set_note("usr hand"); say("Applying…", 1); redraw(); return; }
+	/* (started otherwise, from a terminal: no socket. The page's own User Settings opens in a window of its own, to finish there) */
 	ask("storgo usrapply"); clear_all(); say("Finish in the User Settings window that opened: enter the change there and choose Apply.", 1); redraw();
 }
 static void account_secs(int adm)
