@@ -73,7 +73,10 @@ for k in $LIST; do NA=$((NA+1)); e0=$(perr $k)
 	I=$(cid $k); [ -n "$I" ] && { ev $k "window.__oneAppClose();1" >/dev/null; w8 "[ -z \"\$(cid $k)\" ]" 40 || { ev $k "OA.main&&OA.main.el&&(OA.main.onclose=null);oaDone();1" >/dev/null; w8 "[ -z \"\$(cid $k)\" ]" 40; }; }
 done
 ok "2. every app ($NA; $NP in the apps' page) in a native window of its own: nothing left out read, no error (no window of its own, as on main:$NW)" "$([ -z "$BAD$NO" ] && [ $NP -gt 20 ] && echo 1)" "no window:$NO; $BAD; $(grep 'ReferenceError\|TypeError\|SyntaxError' $T/native.log | tail -3)"
-R=$(ev notepad "(()=>{const a=mlEsc('<b>&');const v=Object.keys(__OAM).find(m=>m!='mail25.js'&&__OAM[m].v.length);const n=__OAM[v].v[0],x=(0,eval)(n);return JSON.stringify([a,(window.__oaLazy||[]).join(' '),v,x!==undefined,typeof hwcSummary])})()")
+# (1.6.3: the name read as the page's own code reads it before its module is read, through the getter the apps' page puts on
+#  globalThis, not with (0,eval): the page's enforced policy (docs/plan-1.6.3.md Part 20, items 3c/3d) refuses eval, so that
+#  answered ERROR while the page itself worked)
+R=$(ev notepad "(()=>{const a=mlEsc('<b>&');const v=Object.keys(__OAM).find(m=>m!='mail25.js'&&__OAM[m].v.length);const n=__OAM[v].v[0],x=globalThis[n];return JSON.stringify([a,(window.__oaLazy||[]).join(' '),v,x!==undefined,typeof hwcSummary])})()")
 ok "3. a function left out (mail25.js mlEsc), used in Notepad's window: its module read then, its answer right; a name of another read: the same" "$(echo "$R" | grep -q '^\["&lt;b&gt;&amp;","mail25.js[^"]* [a-z0-9]*\.js[^"]*","[a-z0-9]*\.js",true,"function"\]$' && echo 1)" "$R"
 ev notepad "(()=>{const ta=OA.main.body.querySelector('textarea'),t=OA.main.dtabs.tabs[OA.main.dtabs.i];ta.value=t.saved||'';ta.dispatchEvent(new Event('input'));return 1})()" >/dev/null
 ev notepad "window.__oneAppClose();1" >/dev/null; w8 '[ -z "$(cid notepad)" ]' 40

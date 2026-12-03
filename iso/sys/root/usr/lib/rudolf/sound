@@ -18,7 +18,12 @@ export XDG_RUNTIME_DIR=/run/user/1000
 SOCK=${RUDOLF_PULSE_SOCK:-$XDG_RUNTIME_DIR/pulse/native}
 PA=/run/rudolf/pulse.pa
 LOG=/run/rudolf/pulse.log
-asuser() { su -s /bin/sh rudolf -c "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR PULSE_SERVER=unix:$SOCK $1"; }
+# (1.6.3: the desktop user's own home and folders, never the caller's: su keeps the caller's XDG_CONFIG_HOME and the
+#  rest, and PulseAudio makes its folder in XDG_CONFIG_HOME before HOME; a caller's, which the desktop user may not write
+#  (the Lite engine check's runner: "Failed to create secure directory (/home/runner/.config/pulse)"), stopped it, and
+#  PipeWire and WirePlumber, which start after it, with it)
+RHOME=$(awk -F: '$1=="rudolf"{print $6; exit}' /etc/passwd 2>/dev/null); RHOME=${RHOME:-/home/rudolf}
+asuser() { su -s /bin/sh rudolf -c "unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME PULSE_CONFIG_PATH PULSE_STATE_PATH PULSE_RUNTIME_PATH; export HOME=$RHOME; XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR PULSE_SERVER=unix:$SOCK $1"; }
 # 1.5.9 (plan 7.2): the echo canceller, for Linux apps that have none of their own (Chromium cancels echo itself): the
 # speakers' sound is taken out of what the microphone hears, so the other side of a call does not hear itself.
 # PulseAudio's module-echo-cancel with Adrian's canceller (built in; no WebRTC or Speex library needed). It costs

@@ -96,7 +96,10 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self): self.go('GET')
     # (the engine the page is told it runs in, as rudolfd's /run/rudolf/desktop-engine: "chromium" for both unless DIR/engine is there,
     # then "native" for WebKit's pages, Native's)
-    def engine(self): return 'native' if os.path.exists(os.path.join(D, 'engine')) and 'Chrome' not in (self.headers.get('User-Agent') or '') else 'chromium'
+    # (1.6.3, iso/qt/webkit/litesame163_t.js: DIR/lite, "webkit" for the Lite engine's page, as rudolfd tells it on a Lite desktop)
+    def engine(self):
+        ch = 'Chrome' in (self.headers.get('User-Agent') or '')
+        return 'webkit' if os.path.exists(os.path.join(D, 'lite')) and not ch else 'native' if os.path.exists(os.path.join(D, 'engine')) and not ch else 'chromium'
     def do_POST(self): self.go('POST')
     def go(self, m):
         u, _, q = self.path.partition('?'); b = self.body() if m == 'POST' else b''
@@ -113,7 +116,22 @@ class H(http.server.BaseHTTPRequestHandler):
             L = json.dumps(ls()).replace('<', '\\u003c')
             inj = ('<script type="application/json" id="rudolf-ls">%s</script><script type="application/json" id="rudolfd-boot">{"token":"%s","base":"","boot":"uefi","media":"disk","live":0,"recovery":0,"engine":"%s"}</script>'
                    % (L, TOK, self.engine()))   # (as rudolfd's serve_index since 1.6.3 Part 20 item 3b: data, never a script)
+            if self.engine() == 'webkit':   # (litesame163_t.js: its steps' script in Lite's page, as Playwright's init script is in Chromium's)
+                inj += '<script>window.__LT_POLL=1;\n%s</script>' % open(os.path.join(HERE, '../webkit/litesame163_drv.js'), encoding='utf-8').read()
             return self.send(200, open(os.path.join(WWW, 'index.html'), encoding='utf-8').read().replace('<head>', '<head>' + inj, 1), 'text/html; charset=utf-8')
+        if u == '/__lt/cmd':   # (litesame163_t.js: the next step for Lite's page, DIR/ltcmd {"n":N,"op":..,"arg":..}, held up to 10 s)
+            n0 = int((re.findall(r'n=(\d+)', q) or ['0'])[0]); t = time.time()
+            while time.time() - t < 10:
+                c = rd('ltcmd')
+                if c:
+                    try: j = json.loads(c)
+                    except ValueError: j = None
+                    if j and j.get('n', 0) > n0: return self.send(200, c)
+                time.sleep(0.05)
+            return self.send(204, b'', 'text/plain')
+        if u == '/__lt/res' and m == 'POST':
+            with LOCK: open(os.path.join(D, 'ltres'), 'ab').write(b.replace(b'\n', b' ') + b'\n')
+            return self.send(200, '{"ok":true}')
         if u == '/pkg/rudolf-emberreach/www/index.html' and rd('progs') is not None:   # (DIR/progs: a Library web app's page, appsbeh_t.js)
             note('PKG ' + u); return self.send(200, '<!doctype html><title>Ember Reach</title><body style="background:#331"><h1 id=er>Ember Reach</h1>', 'text/html; charset=utf-8')
         if u.startswith('/tm/'):   # (the test's media: DIR/tm/NAME, made by the test with ffmpeg; test finding N1)
