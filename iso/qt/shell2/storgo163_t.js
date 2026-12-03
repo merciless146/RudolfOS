@@ -38,7 +38,7 @@ const URL0 = 'http://127.0.0.1:' + PORT + '/';
   await p.close();
   ok('0. two accounts made, Ann (an administrator) signed in once', acct.fk && acct.fk.length == 64 && acct.bob, acct);
   M.session = {ok: true, id: acct.id, n: 'Ann', r: 'admin', pk: acct.pk, fk: acct.fk};
-  const open = async hash => { const pg = await ctx.newPage(); watch(pg); await pg.goto(URL0 + hash); await pg.waitForFunction(() => typeof oaOpen == 'function' && typeof USER == 'object' && USER && USER.n == 'Ann', null, {timeout: 30000}); return pg };
+  const open = async hash => { const pg = await ctx.newPage(); watch(pg); await pg.addInitScript(() => { const t = setInterval(() => { if (typeof bzWhy == 'function' && !window.__bzw) { window.__bzw = []; const o = bzWhy; bzWhy = (...a) => { window.__bzw.push(a); return o(...a) }; clearInterval(t) } }, 1) }); await pg.goto(URL0 + hash); await pg.waitForFunction(() => typeof oaOpen == 'function' && typeof USER == 'object' && USER && USER.n == 'Ann', null, {timeout: 30000}); return pg };
   const seen = async (pg, js, ms) => { for (let i = 0; i < (ms || 8000) / 200; i++) { try { if (await pg.evaluate(js)) return true } catch (e) {} await wait(200) } return false };
   const modalText = "[...document.querySelectorAll('.rmodal,.otpset')].map(e=>e.textContent).join(' | ')";
   const CASES = [
@@ -50,7 +50,13 @@ const URL0 = 'http://127.0.0.1:' + PORT + '/';
     ['starts', '', "[...document.querySelectorAll('.win')].some(w=>/Last starts/.test(w.textContent))", 'System health\'s Last starts window'],
     /* (1.6.4 Part 9, item 1: Storage and backup's Make Rudolf OS larger…, the page's own window; nothing to choose when the plan
        cannot be done, as the stand-in rudolfd's answer here is) */
-    ['grow', '', "(()=>{const p=document.querySelector('.grplan'),g=document.querySelector('.grgo');return !!p&&!!g&&g.disabled&&getComputedStyle(document.querySelector('.grsz')).display=='none'})()", 'Make Rudolf OS larger… (its plan read; no size and no button where it cannot be done)']];
+    ['grow', '', "(()=>{const p=document.querySelector('.grplan'),g=document.querySelector('.grgo');return !!p&&!!g&&g.disabled&&getComputedStyle(document.querySelector('.grsz')).display=='none'})()", 'Make Rudolf OS larger… (its plan read; no size and no button where it cannot be done)'],
+    /* (1.6.3 Part 3, native-settings-gaps: Network's "Why does the Wi-Fi drop?", Blitzen asked the page's own question with the Wi-Fi's
+       lines; the call itself is watched, as Blitzen's answer needs the installed model) */
+    ['wfwhy', '', "(window.__bzw||[]).some(a=>a[0]=='The Wi-Fi keeps dropping or disconnecting'&&a[1]&&a[1].wifi===true)", 'Blitzen asked "The Wi-Fi keeps dropping or disconnecting" with the Wi-Fi\'s lines (bzWhy, as wifi26.js)'],
+    /* (Back up here's steps kept for the native page, which shows them under the button: the stand-in has no drive, so the one step
+       is that it is not plugged in, kept as the last) */
+    ['stkbak', 'sdb1', "(()=>{try{const v=JSON.parse(localStorage.getItem('bd95stkbm:'+uid()));return v.p=='sdb1'&&v.done==1&&v.m=='That drive is not plugged in.'&&v.t>0}catch(e){return false}})()", 'Back up here\'s step kept for the native page (bd95stkbm:ACCT: the drive not plugged in, the last step)']];
   for (const [w, arg, js, what] of CASES) {
     const pg = await open('#app=do-storgo&w=' + w + (arg ? '&p=' + encodeURIComponent(arg) : ''));
     const got = await seen(pg, js); ok(`${w}: "storgo ${w}" opens ${what}`, got, await pg.evaluate(`({modals:${modalText},wins:[...document.querySelectorAll('.win')].map(x=>x.textContent.slice(0,80))})`).catch(e => e.message));

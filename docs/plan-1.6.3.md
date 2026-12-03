@@ -829,12 +829,11 @@ a USB reader): a touchscreen or touchpad senses at a few millimetres, far too co
   **Known differences (PR 6):**
   - The pairing question of a Bluetooth device and the remote-access prompt and marker are the desktop's (bt51.js btAsk, remote50.js
     rmPoll): the native shell does not ask them yet; Settings asks the pairing question only while its Bluetooth page is open.
-  - Why does the Wi-Fi drop? opens Blitzen without the question filled in (the shell cannot hand it on yet).
   - Test search asks the service from Settings itself, never through the relay (the relay is a browser's workaround).
-  - Add a VPN… asks for its file with the file chooser, then its name (and an OpenVPN file's login) in small dialogs, instead of the
-    page's one dialog with a field to paste the file's text into.
-  - Oracle shows the page's layout without real tabs (rtOn() is the page's own shell connection); on a desktop whose page has real
-    tabs the page shows the same settings under "Without real tabs".
+  - Closed (native-settings-gaps): Why does the Wi-Fi drop? asks Blitzen the page's question with the Wi-Fi's lines ("storgo wfwhy", bzWhy in a page of one action).
+  - Closed (native-settings-gaps): Add a VPN… is the page's one dialog (the file or its pasted text, the name, an OpenVPN file's login), then the administrator's prompt.
+  - Closed (native-settings-gaps): Oracle with real tabs running (rudolfd's shell "active", the page's rtOn()) shows the page's note and "Without real tabs".
+  - Closed (native-settings-gaps): the page's requests to rudolfd are asked off the window's thread (settings_net.c's cache, GTask), so a slow Wi-Fi scan no longer freezes the window.
 - **PR 7, done (2026-11-26, scheduled task; branch native-settings-8): Notifications, Devices, Apps** (`settings_notif.c`,
   `settings_devs.c`, `settings_apps.c`). Each page as the web one builds it, from the same rudolfd requests and the page's own storage:
   - Notifications: dnd, nsnd, ntime kept at once (persistS), Send a test notification, Clear history (bd95notif:ACCT);
@@ -857,8 +856,8 @@ a USB reader): a touchscreen or touchpad senses at a few millimetres, far too co
   places on the way down, the end). Search the same rows (5, 7, 19). Checklists T1-T3, Dv1-Dv5, Ap1-Ap10. The whole test
   (settings_t.sh): 432/432.
   **Known differences (PR 7):**
-  - Calls to phones' "Ask each time" (shown only once a phone app was chosen to always open numbers) is a button, not a link.
-  - Uninstall of an App Store app: its open windows are not closed by Settings (the page's rappRemove closes them).
+  - Closed (native-settings-gaps): Calls to phones' "Ask each time" is a link, as on the page.
+  - Closed (native-settings-gaps): Uninstall of an App Store app ends its open windows (the shell's "wins", then "winop F end"), as rappRemove does.
 - **PR 7b, done (2026-11-26, scheduled task; branch native-settings-9, on #703's): Storage and backup** (`settings_stor.c`). Most of
   the page is the page's own state, not rudolfd's: the browser storage's estimate, the account's files in C: (encrypted with the
   account's key in the page), the Trash, the Downloads kept on the disk, Back up everything and Restore (JSZip in the page). So:
@@ -880,9 +879,8 @@ a USB reader): a touchscreen or touchpad senses at a few millimetres, far too co
   page's own figures as the page works them out): 0.40-1.46 %. Search the same 9 rows. Checklist S0-S7. The whole test
   (settings_t.sh): 469/469 (its U15 now puts its own USB drive in place of the stand-in's stick).
   **Known differences (PR 7b):**
-  - The page's own figures are as new as the hidden page's last count: a change made in another window shows once the page is opened
-    again (the web page counts each time it is drawn).
-  - Back up here's steps ("Checking it…", "Writing …") are said as notifications by the page of one action, not under the button.
+  - Closed (native-settings-gaps): the page's own figures are asked again each time the page opens, and drawn again when they come.
+  - Closed (native-settings-gaps): Back up here's steps are shown under the button (the page of one action keeps each in bd95stkbm:ACCT).
   - Restore a backup…'s file picker opens from a page of one action: the owner's checklist.
 - **The owner's checklist for PR 7 (Vivobook; `rudolf-settings notif`, `devs`, `apps` from a terminal on the native desktop until
   the switch):** 1. each page against Chromium mode's, light and dark. 2. Devices: plug in a USB stick; Open shows it in File
@@ -925,8 +923,8 @@ a USB reader): a touchscreen or touchpad senses at a few millimetres, far too co
     page's own open -- starts the native app instead of the page, at the page asked for: `tb_settings` passes `&page=NAME` and
     the shell gives it to the app as its argument (&page=usr is rudolf-settings' own). RUDOLF_NATIVE_APPS=0 keeps the page, for
     tests and as a fallback. Chromium and Lite keep the web Settings, unchanged.
-  - **Known differences (PR 8):** an already-open Settings window is brought forward rather than changed to the page asked for,
-    as the page's own window is: the app reads its page when it starts. Security's mid5 view is 2.1-2.3 % (the page's fractional
+  - **Known differences (PR 8):** closed (native-settings-gaps): an already-open Settings window is changed to the page asked for
+    (the shell writes _RUDOLF_PAGE on it), as the page's own window is. Security's mid5 view is 2.1-2.3 % (the page's fractional
     layout rounded to whole pixels), the rest under 2 %.
 - **Left for PR 8:** the owner's checklist on the Vivobook (each of the four pages against Chromium mode's, light and dark;
   Add a security key, a fingerprint, Require a security key), and Security's mid5 view if the owner wants it matched exactly.
@@ -984,9 +982,8 @@ The audit (every request and every shell ask of `iso/sys/apps/settings*.c`, agai
   refusal and failure reason. Tests: `qt/host/nativeasks163_t.sh` (fails on main: 5 of 16), `qt/shell2/storgo163_t.js` (fails on
   main: 6 of 10); `qt/native/settings_t.sh` upd and net (checklists and the light pictures) 38/38 locally.
 - **Not found from the code: the Network page.** Every request its buttons send is in rudolfd's list and answered the same as the
-  page's; the stand-in's checklist passes. What differs on a real computer: the native page asks rudolfd in the window's own thread
-  (each build of the page runs a Wi-Fi scan, 2 to 15 s; each redraw asks net/metered, mobile/status, net/hotspot, vpn), so a slow
-  answer freezes the window and clicks seem lost. Needs the owner's reading (System health's lines, which buttons) on the Dell.
+  page's; the stand-in's checklist passes. What differed on a real computer: the native page asked rudolfd in the window's own thread,
+  so a slow Wi-Fi scan froze the window. Closed (native-settings-gaps): the requests are asked off the window's thread (checkNetAsync).
 - **Left:** the header's "1.6.3 (2026-11-29)" is core25.js's RVERDATE, the same in both engines (a beta shows the version's
   planned date). **The owner, 2026-12-02: show the version and the build** ("1.6.3 beta · r2026120202", or "1.6.3 · r…" on
   stable), from rudolfd's info (the running slot's serial and channel), the same on both engines (Chromium the baseline). Install from on Native sends no `sha` for an image still in parts
