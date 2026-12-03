@@ -35,7 +35,7 @@ ok "2. DirectDraw's surface is drawn (red), not white" "$([ "$MID" = C00000 ] &&
 run popup $P1 popup
 ok "3. a popup of the game's that is never painted is not white either (what was under it, or black)" "$([ "$MID" != FFFFFF ] && echo 1)" "$MID"
 # 4. rudolf-debian's own fetch (rudolf-wineaddons.h), as Debian's root
-gcc -I$H/../../../sys -o $T/addons $H/fixtures/wineaddons_sh.c && $T/addons > $T/addons.sh || { echo "FAIL build of the fetch script"; exit 1; }
+gcc -I$H/../../sys -o $T/addons $H/fixtures/wineaddons_sh.c && $T/addons > $T/addons.sh || { echo "FAIL build of the fetch script"; exit 1; }
 sh $T/addons.sh > $T/a1.txt 2>&1; R1=$?; cat $T/a1.txt
 # (the checksums Wine itself was built with: each appwiz.cpl has its own architecture's)
 A32=$(tr -d '\000' < /usr/lib/i386-linux-gnu/wine/i386-windows/appwiz.cpl | grep -aoE '[0-9a-f]{64}' | sort -u)
