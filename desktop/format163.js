@@ -61,7 +61,7 @@ function fmtDlg(dev,opt){return new Promise(async res=>{
  if(st.rudolf)sum.push('This is a Rudolf OS stick.');
  if(st.image)sum.push('This is a disc image written by another program.');
  q('.fsum').textContent=sum.join(' ');
- if(info.can===false){q('.fwhy').hidden=false;q('.fwhy').textContent=info.why||'This drive may not be formatted.';F.hidden=true;C.focus();return}
+ if(info.can===false){q('.fsum').hidden=true;q('.fwhy').hidden=false;q('.fwhy').textContent=info.why||'This drive may not be formatted.';F.hidden=true;C.focus();return}
  if(fmtGuest()){q('.fwhy').hidden=false;q('.fwhy').textContent='The Guest session may not format a drive.';F.hidden=true;return}
  if(running){q('.fwhy').hidden=false;q('.fwhy').textContent=`Wait until Rudolf OS has finished “${running}”.`}
  /* the kinds this Rudolf OS can make, the one this drive's size suggests first, each with its one line */
@@ -90,7 +90,11 @@ function fmtDlg(dev,opt){return new Promise(async res=>{
  let ready='';const t0=Date.now();bar.hidden=false;
  const line=l=>{const P=/^PROGRESS (\d+) (\d+) (\d+)$/.exec(l);
   if(P){const done=+P[1],tot=+P[2],sec=+P[3];const pct=tot?Math.min(99,Math.floor(done/tot*100)):0;bar.value=pct;
-   const left=sec>0?` · about ${sec>=120?Math.round(sec/60)+' minutes':sec+' seconds'} left`:'';msg.textContent=`Erasing every byte: ${pct} % (${fmtB(done)} of ${fmtB(tot)})${left}`;return}
+   /* PROGRESS's third number is what has already gone by (format.sh's date - T0), not what is left: the time left is
+      that share of the bytes still to write, so 30 s for the first tenth of the stick reads as about 4 minutes left */
+   const left=sec>0&&done>0?Math.round(sec*(tot-done)/done):0;
+   const ls=left>=120?` · about ${Math.round(left/60)} minutes left`:left>0?` · about ${left} seconds left`:'';
+   msg.textContent=`Erasing every byte: ${pct} % (${fmtB(done)} of ${fmtB(tot)})${ls}`;return}
   const R=/^READY (\S+)$/.exec(l);if(R){ready=R[1];return}
   const S=/^Step (\d)\/3/.exec(l);if(S){bar.value=Math.max(+bar.value,20*+S[1]);msg.textContent=['Making the partition table','Making the file system','Checking what was made'][+S[1]-1]||l}};
  /* Format: the page's own File Explorer windows on that drive are closed first (a file open there would refuse it);
@@ -99,6 +103,11 @@ function fmtDlg(dev,opt){return new Promise(async res=>{
   try{return await fmtApi(u,'POST')}catch(e){if(e.need=='rescue'&&!said){
     if(!await fmtAsk('Format this stick?',e.message))return null;return send(true)}throw e}};
  F.onclick=async()=>{if(F.disabled||locked)return;locked=true;F.disabled=true;C.disabled=true;
+  /* the drive is read once more, just before it is erased: another stick under the same name is not the one the person
+     checked (its size, model or partitions would differ), so nothing is sent */
+  try{const now=await fmtApi('drives/format-info?dev='+encodeURIComponent(dev));const a=now.stick||{},b=info.stick||{};
+   const sig=x=>JSON.stringify([x.bytes,x.model||'',(x.parts||[]).map(p=>[p.dev,p.bytes,p.label||'',p.fs||''])]);
+   if(sig(a)!=sig(b)){msg.hidden=false;msg.textContent='The drive changed while this was open: close this and choose it again. Nothing was changed.';locked=false;C.disabled=false;return}}catch(e){}
   if(typeof window.xfCloseDev=='function')try{window.xfCloseDev(dev)}catch(e){}
   q('.fsum').hidden=q('.fkinds').hidden=q('.fmodes').hidden=q('.fnamer').hidden=q('.fconfp').hidden=true;CONF.hidden=true;q('.fwhy').hidden=true;
   bar.hidden=false;bar.value=0;msg.hidden=false;msg.textContent='Starting…';
@@ -111,7 +120,8 @@ function fmtDlg(dev,opt){return new Promise(async res=>{
    if(at)openExplorer(at,lbl);C.disabled=false;C.hidden=true;F.hidden=true;
    if(opt.after)try{opt.after()}catch(e){}
    const b=document.createElement('button');b.className='pri d';b.textContent='Done';b.onclick=()=>close(true);o.querySelector('.stbtn').appendChild(b);b.focus();return}
-  msg.textContent='❌ '+(last||'The drive could not be formatted.')+(st2>=10&&st2<=13?' Format it again.':'');
+  /* format.sh's own fail() already ends with "format it again.": say it once */
+  msg.textContent='❌ '+(last||'The drive could not be formatted.')+(st2>=10&&st2<=13&&!/format it again\.$/i.test(last)?' Format it again.':'');
   try{notify('The drive could not be formatted',last||'See the message here.',{kind:'error'})}catch(e){}
   locked=false;C.disabled=false;F.disabled=false;check();if(opt.after)try{opt.after()}catch(e){}};
 })}

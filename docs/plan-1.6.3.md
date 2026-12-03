@@ -3284,6 +3284,15 @@ Rufus or an older Rudolf OS left in odd shapes (an ISO area, several partitions,
     1,015,120 bytes on this branch against `main`'s 1,006,928 -- 8 KB for the Drives section, its dialog and its strings, and
     **under** a native app's 1 MB budget (`ci_release.sh`, `native-apps-check.yml`). The 1,095,064 bytes this Status first
     reported came from a build without the release's flags and is not the measure; no budget question is open.
+  - Part 16's review (on `p16-format-dialogs` @ 3f434c1, merged as `65daef59`) had four blockers; a follow-up fixes them and the
+    should-fixes: `drives/format` in `winapi.py`'s PAGE_DYNAMIC (the page's Format was being refused by the window confinement,
+    the request's path hidden in a template string); Native's name escaped, so `X&confirm=rescue` cannot ride in as a label;
+    Native's kinds tested one by one against `stick.kinds` instead of all four whenever the suggestion was allowed; Close off
+    while Native's job runs, and its timer removed when the dialog is destroyed (it wrote to a destroyed bar); PROGRESS's third
+    number read as the seconds gone by, with the time left worked out from it; `%lld` for a stick over 2 GiB; `busy` turning
+    Native's Format off; the drive read once more just before Format on both editions (a stick swapped under the same name is
+    refused); `why` alone when `can:false`; and "format it again." said once. Left as a question: the typed confirmation is the
+    new name, where Part 16 item 2 says the stick's own name -- changing it is the owner's/Claude's call, not a drive-safety one.
   - Left: the QEMU check with a USB stick device (formatted, then read by the system as a plain drive); the owner's hardware list.
 
 ### Part 17. The Dell's start that hung: a drive always gets the start-up of the system it runs (the owner, 2026-11-30 evening; both editions)
@@ -3781,6 +3790,61 @@ makes it, typed at in a login shell on a pseudo-terminal (`qt/host/debterm163_t.
   from the new image** (Settings › Apps › Linux: remove, then set up again; your home folder's files stay): `sudo whoami`
   asks once, then a second `sudo whoami` within 15 minutes does not ask; `curl -I https://debian.org` answers; `nano` and `less`
   open. (Debian's sudo inside Rudolf OS's user namespace is only checked here: CI runs it as real root in a chroot.)
+
+### Part 22. One file chooser: File Explorer, for the desktop's apps, Oracle's pages and Linux apps (the owner, 2026-12-03 06:55 CST; both editions)
+The owner saved a picture from the Claude desktop app (a Linux app, Electron) and got GTK's own dialog on Debian's home folder: "Why does
+trying to save objects go to a place other than the desktop's own file explorer app?" Then: "Yes, add the fix to 1.6.3. Also, options in
+browsers and on the desktop like 'upload a photo...' should open the file explorer app in the appropriate section from where the user can
+select the file to be uploaded/used/etc." And what File Explorer is for: "The file explorer is intended to be the default method that
+Rudolf's desktop environment uses to see whatever is stored on the computer that it can reach - disk, USB, cloud, bluetooth devices,
+everything. It should work the same way that a file manager on any other desktop works and the view permissions for user/admin should
+be appropriately set as well." The owner's split (2026-12-03 07:05 CST): **the chooser in 1.6.3 (this part), the reach in 1.6.4**
+(docs/plan-1.6.4.md Part 12: the real file system with each account's permissions, phones, Bluetooth, cloud).
+**Today there are three choosers, and none is File Explorer:** the desktop's apps (Notepad, WordPro, the Paint apps: `filedlg59.js`
+fileDlg, the account's files); Linux apps through rudolf-portal's FileChooser and Lite's web pages (`linux26.js` lxFileDialog, Debian's
+home folder only); and Oracle on the Chromium desktop and on Native, whose Chromium shows its own (GTK's) dialog. Most Linux apps (GTK,
+Electron) never ask the portal at all unless told to, so they show GTK's dialog, whose "Desktop" and home folder are Debian's own, not
+the account's (Documents, Pictures and Downloads there are the account's: rudolfd binds them; Desktop, Music and Videos are not).
+1. **File Explorer has a "choose" mode** (Freebuff: the page, with fileDlg and lxFileDialog as its model): `explorerPick({mode:
+   'open'|'save', multiple, types, name, title, who, start})` opens File Explorer itself (its sidebar, folders, views, search,
+   preview, everything but changing files) in a window of its own above the asker, with a bar at the bottom: for "open", the
+   chosen file(s) and Open; for "save", a name box, the type list and Save; Cancel. Its title says who asks ("Choose a picture to
+   upload to github.com", "Save a picture from Claude"). **Where it opens** (the "appropriate section"): a picture is asked for
+   (image types): Pictures; music: Music; a video: Videos; else the folder that asker last used (kept per app and per site), else
+   Documents; a save opens where that asker last saved, else Downloads for a web page and Documents for an app. Only places a
+   file can really be handed over are offered when the asker is outside the page (a website, a Linux app): the account's
+   folders, the drives; never C:\'s system folders, never another account's. The same in Chromium, Native and Lite.
+2. **Everything asks it:** fileDlg (the desktop's apps) and lxFileDialog (Linux apps, Lite's pages) become explorerPick, their
+   callers unchanged; the native apps' file dialogs (WordPro, SheetPro: rui's "choose a file", now GTK's) ask it through the shell
+   as Settings' rows do. (Freebuff, with item 1.)
+3. **Oracle's pages on the Chromium desktop and on Native** (Claude: rudolf-launch, Chromium's private pipe): each Oracle tab's
+   target gets `Page.setInterceptFileChooserDialog`, so Chromium shows no dialog of its own; on `Page.fileChooserOpened`, the
+   input's accept and multiple are read, and the question goes to the desktop as a portal request (rudolfd's portal/req, as Linux
+   apps' do: answered by the desktop page on Chromium and by a page of one action on Native, both of which already answer them),
+   with the site's name; the answer's files are given back with `DOM.setFileInputFiles`, **only regular files in the account's
+   own folders as they are on disk** (/home/rudolf/{Desktop,Documents,Downloads,Music,Pictures,Videos}, no "..", no link out), else
+   nothing (the input stays as it was). Private windows the same; Tor windows the same (the file goes to the site through Tor).
+   Lite: rudolf-webkit already hands its pages' choosers to the desktop; it now opens File Explorer (item 2).
+4. **Linux apps ask it** (Claude: rudolf-debian's environment for Debian's apps; Flatpak apps ask the portal already): GTK 3 apps
+   with `GTK_USE_PORTAL=1`, GTK 4 apps with `GDK_DEBUG=portals`, Qt apps with `QT_QPA_PLATFORMTHEME=xdgdesktopportal` where that
+   plugin is there; Electron and Chromium-based apps (Claude, VS Code, Chromium itself): first find what makes them use the
+   portal's FileChooser (Chromium's SelectFileDialogLinuxPortal, `--xdg-portal-required-version`, the portal's version property
+   rudolf-portal answers), measured with a real Electron app on GitHub's runner before anything is set. Each kind tested against
+   rudolf-portal. rudolf-portal's FileChooser gives what Linux apps send (current_name, current_folder, filters, choices) to the
+   chooser, and answers with the account's folders as Debian sees them.
+5. **The account's Desktop, Music and Videos are shared into Debian** as Documents, Pictures and Downloads are (rudolfd's binds,
+   rudolf-debian's rebind; the page's copy to disk: linux26.js LX_SHARED), so "Desktop" in any dialog is the account's desktop.
+   (Claude: rudolfd's binds.)
+- **Tests:** File Explorer's choose mode (each starting place, the bar, open one and several, save with a type, an existing name,
+  Cancel; only handable places offered to a website); each asker on the three engines: a desktop app, an Oracle page's "Upload a
+  photo" (a stand-in site with `<input type=file accept=image/*>` and `multiple`), Lite's page, a GTK 3 and a GTK 4 app and an
+  Electron app in real Debian (the portal's question reaching the page, the file handed back, the app getting it); rudolf-launch:
+  a path outside the account's folders, a link, "..": refused; Desktop, Music, Videos seen in Debian.
+- **The owner's checklist:** on the Dell (Native) and the Vivobook (Chromium): GitHub's "Upload a photo…" opens File Explorer in
+  Pictures and the photo uploads; Notepad's Save as opens File Explorer; the Claude app's "Download as PNG" opens File Explorer and
+  the file is in the chosen folder; "Desktop" saves to the desktop.
+- **Order:** item 5 and item 4's GTK switches first (small, and the owner's case), with item 3; then items 1 and 2 (Freebuff), which
+  every asker then uses. A promotion to stable waits for this part (the owner: "add the fix to 1.6.3").
 
 ### Part 23. Starport GE's white window: web pages inside Windows programs need Wine Gecko (the owner, 2026-12-03 07:15 CST; both editions)
 The owner's photo (2026-12-03): Starport GE runs, but after choosing certain options a plain white rectangle covers almost the whole

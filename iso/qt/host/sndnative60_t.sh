@@ -3,6 +3,9 @@
 # with its JSON reader): the 18 categories, the styles from the page's catalogue (sndp, as oneapp59.js sends it: the Rudolf
 # style's {w:'rs', G, E}), the account's choice of style, and a Rudolf style played at the page's length (rsRender's), from the
 # catalogue and from a page's sfx (snd_page). Nothing is heard: PulseAudio is not opened here.   sh sndnative60_t.sh   (node, gcc, glib)
+# (1.6.3 Part 3, PR 4 made the section read the desktop's own settings -- Visual sound alerts, S.vc -- and Settings' unapplied
+# working copy, PREV_S, and call the desktop's flash, vflash, which is defined further down rudolf-native.c. The slice below
+# stands those three in, so the section is still built on its own; every check is unchanged.)
 HERE=$(cd "$(dirname "$0")" && pwd); R=$(cd "$HERE/../../.." && pwd); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; P=0; F=0
 ok() { if [ "$2" = 1 ]; then P=$((P+1)); echo "PASS $1"; else F=$((F+1)); echo "FAIL $1 ($3)"; fi; }
 C=$R/iso/sys/rudolf-native.c
@@ -11,7 +14,15 @@ s=$(grep -n "the desktop's own sounds (1.6.0, the owner's report 2)" "$C" | cut 
 e=$(awk -v s="$e" 'NR>s && /^}/ {print NR; exit}' "$C")
 [ -n "$a" ] && [ -n "$b" ] && [ -n "$s" ] && [ -n "$e" ] || { echo "FAIL the sound section is not where this test looks"; exit 1; }
 { printf '#include <glib.h>\n#include <dlfcn.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <math.h>\n#include "%s/iso/sys/rsynth.h"\n' "$R"
-  sed -n "${a},${b}p;${s},${e}p" "$C"
+  sed -n "${a},${b}p" "$C"
+  cat <<'H'
+/* (the desktop's settings, Settings' unapplied working copy, and the desktop's flash: the section's only references
+   outside itself, stood in here as the section uses them) */
+typedef struct { int vc; } SndSliceSettings; static SndSliceSettings S;
+static char *PREV_S;
+static void vflash(const char *k) { (void)k; }
+H
+  sed -n "${s},${e}p" "$C"
   cat <<'Y'
 static char *slurp(const char *p) { gchar *t = NULL; g_file_get_contents(p, &t, NULL, NULL); return t; }
 int main(int c, char **v) {
