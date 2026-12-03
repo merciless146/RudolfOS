@@ -3874,8 +3874,10 @@ the account's (Documents, Pictures and Downloads there are the account's: rudolf
   name box cancels the name only). Claude's review round: no time limit on a Native choice (a chooser window that closes
   answers null, its page writing it on `pagehide`), a withdrawn portal request aborts only its own chooser (`xpickAbort(id)`,
   never a global one), a Linux app's Save keeps the typed name's case, the drives are greyed too (`XPK_WHY`) until one can be
-  handed over, and the title reaches `W.setTitle` as it is, no longer escaped twice. Items 3, 4 and 5 (rudolf-launch,
-  rudolf-debian, rui) are Claude's.
+  handed over, and the title reaches `W.setTitle` as it is, no longer escaped twice. `nportal160_t.sh` checks both Native
+  behaviours (15 checks now): two requests at once, where withdrawing one leaves the other's chooser open and it still answers,
+  and a chooser's window destroyed without an answer (the shell's Close), whose page says null on `pagehide` so the asker
+  answers at once and the app is told Cancel. Items 3, 4 and 5 (rudolf-launch, rudolf-debian, rui) are Claude's.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
