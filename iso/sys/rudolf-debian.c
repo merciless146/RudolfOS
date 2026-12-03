@@ -433,6 +433,12 @@ static void env_for(int root, const char *home)
 	if (!access("/run/user/1000/pulse/native", F_OK)) setenv("PULSE_SERVER", "unix:/run/user/1000/pulse/native", 1);
 	if (!root && !access("/run/user/1000/bus", F_OK)) setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/1000/bus", 1);
 	if (root) setenv("DEBIAN_FRONTEND", "noninteractive", 0);
+	/* 1.6.3 (docs/plan-1.6.3.md Part 22, item 4; the owner, 2026-12-03: a Linux app's Save showed GTK's dialog on Debian's own
+	   folders): the apps' file dialogs ask the desktop through the portal (rudolf-portal's FileChooser), which draws Rudolf OS's
+	   own: GTK 3 apps' (GtkFileChooserNative) with GTK_USE_PORTAL, GTK 4 apps' with GDK_DEBUG=portals, Qt apps' with the
+	   portal's platform theme (Qt's own plug-in; where it is missing Qt goes on as before). Electron and Chromium-based apps ask
+	   it by themselves once the portal says version 4 (rudolf-portal). Not for root's programs (no portal of theirs) */
+	if (!root) { setenv("GTK_USE_PORTAL", "1", 1); setenv("GDK_DEBUG", "portals", 1); setenv("QT_QPA_PLATFORMTHEME", "xdgdesktopportal", 1); }
 	/* 1.6.0: links to Rudolf OS's desktop (rudolf-open, bound by the keeper): the browser of programs that ask $BROWSER
 	   (Python's webbrowser, git, many command-line tools), and GIO's default for web and mail links */
 	if (!root && !access("/usr/local/bin/x-www-browser", X_OK) && !access(OPEN_SHARE "/applications/rudolf-open.desktop", R_OK)) {
