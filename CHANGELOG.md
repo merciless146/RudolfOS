@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **web pages saved to C: in Oracle, since Part 20 item 7** (the Oracle file check's QEMU 3a and 3c): shown from their own
+  address (`/sp/ID/`), their frame no longer had the 1.6.0 owner refresh (Rudolf's Chromium 158 could leave a fresh window on
+  "Opening PAGE.HTML…", a white page) nor Oracle's `tel:` and hover scripts (a phone number clicked asked nothing). Both are back:
+  the refresh covers `/sp/` frames, and the copy handed to rudolfd carries Oracle's two scripts (the page on C: and View source
+  unchanged). And since such a page's own scripts run, what it posts to the desktop is now refused before any of the desktop's
+  listeners, except those two scripts' messages: before, a saved page's script could make Oracle go to an address or open an app
+  (`orasaved163_t.js`, 3/8 before, 8/8 after).
 - Fixed: **the "Oracle on the native desktop" check's 11 red cases** (`oracle_native_t.sh`; red on every run since at least
   2026-11-29, and put down to the runner): one fault of the test's. 4g closed Notepad after typing in it without answering
   Notepad's own "1 document has changes that are not saved. Close anyway?", which the native desktop shows over the whole screen,
