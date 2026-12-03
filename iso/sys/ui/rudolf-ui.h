@@ -152,4 +152,7 @@ void rui_color(cairo_t *cr, const char *what, double alpha);   /* "wbg" "bg2" "b
    list as the page's Task Manager is given it (JSON), to cb */
 void rui_shell(RuiWin *w, const char *ask);
 void rui_shell_wins(RuiWin *w, void (*cb)(const char *json, void *d), void *d);
+/* (1.6.3) the socket the native shell gave this program when it started it (RUI_SHELL_FD): one line handed over, the shell's one-line
+   answer to cb. 0: there is none (a program started otherwise, from a terminal), nothing sent */
+int rui_shell_hand(const char *line, void (*cb)(const char *reply, void *d), void *d);
 #endif

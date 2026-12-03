@@ -10,6 +10,13 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   account's data kept to its own.
 - Native Settings matches Chromium's pictures in all four looks (Storage, Developer and its Search rows, System health, Update and
   recovery, Security); settings_t's out-of-date cases (Copy details' version; the checks Part 15 moved to the Developer page) brought up to date.
+- Fixed: **On the native desktop, the Settings buttons that open one of the desktop's own dialogs did nothing** (docs/plan-1.6.3.md
+  Part 3): Storage and backup's Trash, backups and Restore, Security's encrypted-folder and Secure Boot steps, System health's Report
+  a problem and Last starts, User Settings' authenticator app, security keys, fingerprints and password resets, Developer's publisher
+  key. Their page read the window's number in place of what to do, and closed 15 seconds later without doing it.
+- Fixed: **Native User Settings' Apply no longer makes you type the change a second time**: the change is handed, through a
+  connection only Settings has, to the desktop's own User Settings code, which checks it (your current password first) and makes it
+  as on the Chromium desktop, and what it says comes back to the same window.
 - Fixed: **On the native desktop, remote access's question and its "connected" marker, and Bluetooth's pairing question, are shown
   by the desktop itself, above every window** (docs/plan-1.6.3.md Part 3, PR 6). Before, they came up inside whichever app window
   was open, or in none: a remote connection asked for with no window open was never seen (and refused after a minute), and someone
