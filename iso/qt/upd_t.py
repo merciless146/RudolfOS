@@ -185,10 +185,10 @@ elif ph=='L':
     ok('closed politely','asked to close' in g.sh('cat /run/rudolf/apps/org.rudolf.TestApp.log',20) and g.sh('cat /run/rudolf/wm',20).strip()=='desktop',g.sh('cat /run/rudolf/wm; tail -2 /run/rudolf/apps/org.rudolf.TestApp.log',20))
     # portal: a save dialog and a notification from inside the sandbox
     g.sh("(su -s /bin/sh rudolf -c 'set -a; . /run/rudolf/session.env; set +a; flatpak run org.rudolf.TestApp --notify --portal-save SAVED.TXT' >/run/rudolf/apps/portaltest.log 2>&1 &)",20)
-    ok('file dialog appears on the desktop',w("!!document.querySelector('.lxfd')",180),g.sh('cat /run/rudolf/apps/portaltest.log; ls /run/rudolf/portal/req; cat /run/rudolf/portal.log',20))
+    ok('file dialog appears on the desktop',w("!!document.querySelector('.xpk')",180),g.sh('cat /run/rudolf/apps/portaltest.log; ls /run/rudolf/portal/req; cat /run/rudolf/portal.log',20))
     shot('filedialog')
-    g.js("(()=>{const n=document.querySelector('.lxfd .nm');n.value='SAVED.TXT';document.querySelector('.lxfd .ok').click();return 1})()")
-    st=wait_sh('cat /home/rudolf/Documents/SAVED.TXT','saved by the test app',90);ok('app saved where the dialog said',('saved by the test app' in st),g.sh('cat /run/rudolf/apps/portaltest.log',20))
+    g.js("(()=>{const n=document.querySelector('.xpk .xpk-nm');n.value='SAVED.TXT';document.querySelector('.xpk .xpk-ok').click();return 1})()")
+    st=wait_sh('cat /home/rudolf/Downloads/SAVED.TXT','saved by the test app',90);ok('app saved where the dialog said',('saved by the test app' in st),g.sh('cat /run/rudolf/apps/portaltest.log',20))
     ok('notification shown',w("document.body.innerText.includes('Hello from a Linux app')",60))
     g.sh("pkill -f 'testapp --notify' ; true",10);time.sleep(3)
     # update to version 2, then uninstall

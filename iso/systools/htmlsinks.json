@@ -36,7 +36,6 @@
 "engine57.js": 1,
 "extwin63.js": 2,
 "fido61.js": 3,
-"filedlg59.js": 1,
 "files25.js": 9,
 "format163.js": 3,
 "fprint63.js": 4,
@@ -50,7 +49,7 @@
 "keep29.js": 3,
 "keyring60.js": 2,
 "lib52.js": 6,
-"linux26.js": 12,
+"linux26.js": 10,
 "litepoint60.js": 2,
 "lock58.js": 3,
 "mail25.js": 1,
@@ -124,5 +123,6 @@
 "wp25.js": 4,
 "wplinks59.js": 3,
 "xfer61.js": 1,
-"xframe62.js": 1
+"xframe62.js": 1,
+"xpick63.js": 2
 }
