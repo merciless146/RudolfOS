@@ -964,7 +964,7 @@ async function checkStor() {
     ok('S8. Opened again a moment later: the figures asked again (stor measure)', lines('act').filter(l => /stor measure/.test(l)).length > n0, lines('act').slice(-3));
     const f = path.join(D, 'ls.json'), o = JSON.parse(fs.readFileSync(f)), k = 'bd95stor:uAnnA1b2', v = JSON.parse(o.data[k]); v.t = 5e12; v.trN = 77; o.data[k] = JSON.stringify(v); o.gen = (o.gen || 1) + 1;
     fs.writeFileSync(f + '.t', JSON.stringify(o)); fs.renameSync(f + '.t', f);
-    ok('S9. ...and drawn again when the new ones come', await until(() => /stor fresh 5000000000000/.test(acts()), 6000), lines('act').slice(-3)) }
+    ok('S9. ...and drawn again when the new ones come', await until(() => /snap fresh 5000000000000/.test(acts()), 6000), lines('act').slice(-3)) }
   // (1.6.3, the owner, 2026-11-29) Make a Rudolf OS USB stick is in Update and recovery alone now
   natStop(); natStart('upd'); await until(() => rect('body') && line('page') == 'upd', 20000); await wait(1500);
   { await scrollTo('stks'); await pick('stks', 1, 2); await wait(600); await scrollTo('stkm0'); click(rect('stkm0')); await until(() => /elevate Make a Rudolf OS USB stick on sdb/.test(acts()), 3000);

@@ -151,7 +151,7 @@ static int POLLN;
 static gboolean snap_poll(gpointer d)
 {
 	(void)d; char k[120]; snprintf(k, sizeof k, "bd95stor:%s", ACCT); RuiJ *o = set_ls_get(k); double t = o ? jnum(rui_jprop(o, "x"), "t") : NAN; rui_jfree(o);
-	if (t == t && t > SNAP_T) { POLL = 0; set_note("stor fresh %.0f", t); if (!strcmp(set_page(), "stor")) redraw(); return G_SOURCE_REMOVE; } if (++POLLN > 16) { POLL = 0; return G_SOURCE_REMOVE; } return G_SOURCE_CONTINUE;
+	if (t == t && t > SNAP_T) { POLL = 0; set_note("snap fresh %.0f", t); if (!strcmp(set_page(), "stor")) redraw(); return G_SOURCE_REMOVE; } if (++POLLN > 16) { POLL = 0; return G_SOURCE_REMOVE; } return G_SOURCE_CONTINUE;
 }
 static void snap_ask(const char *op, const char *arg)
 {
