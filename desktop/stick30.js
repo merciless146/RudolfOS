@@ -65,7 +65,10 @@ async function stkSection(c,mode){if(!RD)return;const box=document.createElement
  tg.forEach(k=>{const r=document.createElement('div');r.className='acr';r.innerHTML=`<span style='flex:1'></span><button>Make the stick…</button>`;r.firstChild.textContent=`🔌 ${k.name} — ${k.model||'USB drive'} — ${stkGB(k.bytes)}${k.partitions.some(p=>p.fs=='iso9660')?' (an older Rudolf OS stick)':''}`;
   /* 1.5.8: what an older Rudolf OS stick holds: a full rescue stick, or boot files only (which cannot start alone) */
   if(k.partitions.some(p=>p.fs=='iso9660'))rd('stick/info?disk='+encodeURIComponent(k.name)).then(j=>{const t=stkInfoText(j);if(t){const m=document.createElement('div');m.className='msg stkinfo';m.textContent=t;r.after(m)}}).catch(()=>{});
-  const b=r.lastChild;b.disabled=!adm;{const m=document.createElement('div');m.className='msg stksm';m.hidden=true;rows.push({k,b,m})}b.onclick=async()=>{if(stkTooSmall(k,img()))return;
+  const b=r.lastChild;b.disabled=!adm;{const m=document.createElement('div');m.className='msg stksm';m.hidden=true;rows.push({k,b,m})}
+  /* (1.6.3 Part 16: a stick that holds a Rudolf OS made an ordinary stick again; the Guest session is not offered it) */
+  if(k.partitions.some(p=>p.fs=='iso9660')&&typeof fmtDlg=='function'&&!fmtGuest()){const f=document.createElement('button');f.className='ffm';f.textContent='Format…';f.title='Make it an ordinary stick again';f.onclick=()=>fmtDlg(k.name,{label:k.model||k.name,disk:k});r.appendChild(f)}
+  b.onclick=async()=>{if(stkTooSmall(k,img()))return;
    /* 1.6.0 (plan-1.6.1 Part 16, moved to 1.6.0): the update address's release: checked first (as Settings' Check this
       address), and another person's build said so before anything is erased */
    if(q('.stks').value=='@address'){pre.hidden=false;pre.textContent='Checking '+ust.url+' …';let ck=null;try{ck=await rdPost('sys/urlcheck?url='+encodeURIComponent(ust.url))}catch(e){pre.textContent=e.message;return}

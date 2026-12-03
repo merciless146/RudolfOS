@@ -3266,8 +3266,25 @@ Rufus or an older Rudolf OS left in odd shapes (an ISO area, several partitions,
   - Tests: `iso/qt/host/formathelper163_t.sh` 24/24 (loop devices: each kind made and read back, MBR/GPT, mode=zero, every refusal
     leaving the stick as it was), `iso/qt/host/formatapi163_t.sh` 16/16 (rudolfd through the real helper: a standard account with no
     password, Guest, a job running, the rescue question, the ESP).
-  - Left: the page and Native (items 1, 2, 3's "opened in File Explorer", 6) and its page test (item 7); `winapi.py --update` once the
-    page asks for the requests (until then the confinement lists no window that does); the QEMU check with a USB stick device.
+  - **The dialogs and menus (2026-12-03, Freebuff, branch `p16-format-dialogs`): built.** The page (`desktop/format163.js`, its hooks
+    in `files25.js` and `stick30.js`): File Explorer's Drives right-click › Format…, Settings › Storage and backup › Drives (before
+    Backup) with Format… beside each removable drive, and Update and recovery's Format… on a Rudolf OS stick. The dialog: what is on
+    the drive, its partitions, size and model; FAT32/exFAT/NTFS/ext4 with each one's line; the name (FAT32's typed in capitals, the
+    kind's `labelMax`); Quick or Erase every byte; the name typed again; PROGRESS's share and time left, then the partition opened in
+    File Explorer. Guest is offered none of them; no password; a Rudolf OS stick's 409 `"need":"rescue"` asks its own question and
+    only a Yes sends `confirm=rescue`. The page's own File Explorer windows on the drive are closed before the POST. Native Settings
+    draws its Drives section, its Format… beside each drive and its dialog itself (`settings_stor.c`, a second button per row).
+  - Tests: `iso/qt/shell2/format163_t.js` 22/22 (Playwright, a stand-in rudolfd; its job for `.github/workflows/format-check.yml` is
+    in the PR for the owner to apply: the token this branch was pushed with has no `workflow` scope, so GitHub refuses a push
+    that touches a workflow file); `setsearch59_t.js` 14/14 with the new Drives row (`--write`); settings_t's `stor` case 7/15 before and after this
+    branch (its mid2–mid5 pictures already differ on `main` by 3.2–3.4 %; this branch's 3.5–3.6 %), and its search row check went
+    6 → 7 with the Drives row. `deadcheck.py`, `htmlsinks.py --update` (three sinks reviewed: only fixed kind strings and
+    already-escaped labels reach the HTML), `winapi.py --update`, `confinepure.py --update`.
+  - The native program's size: built as the release builds it (hardened, `-Os`, section GC, stripped; `build.sh`), Settings is
+    1,015,120 bytes on this branch against `main`'s 1,006,928 -- 8 KB for the Drives section, its dialog and its strings, and
+    **under** a native app's 1 MB budget (`ci_release.sh`, `native-apps-check.yml`). The 1,095,064 bytes this Status first
+    reported came from a build without the release's flags and is not the measure; no budget question is open.
+  - Left: the QEMU check with a USB stick device (formatted, then read by the system as a plain drive); the owner's hardware list.
 
 ### Part 17. The Dell's start that hung: a drive always gets the start-up of the system it runs (the owner, 2026-11-30 evening; both editions)
 "Take all of the information from tonight's diagnostic and fix procedures and implement the proper measures to prevent such a

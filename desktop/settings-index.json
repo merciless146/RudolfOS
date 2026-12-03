@@ -334,6 +334,7 @@
 ["On this computer's disk","",1],
 ["The Trash","",1],
 ["Delete items in the Trash for good once they are older than","The Trash"],
+["Drives","",1],
 ["Backup","",1],
 ["Keep files on this drive","",1]],"apps":
 [["Default apps","",1],
