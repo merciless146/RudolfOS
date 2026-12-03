@@ -1133,6 +1133,21 @@ void rui_shell_prop(RuiWin *w, const char *atom, void (*cb)(const char *v, void 
 	PropCb *c = g_new0(PropCb, 1); c->cb = cb; c->d = d; c->a = XInternAtom(GDK_WINDOW_XDISPLAY(g), atom, False);
 	gdk_window_set_events(g, gdk_window_get_events(g) | GDK_PROPERTY_CHANGE_MASK); gdk_window_add_filter(g, prop_filter, c);
 }
+/* (1.6.3 Part 3, PR 4) a property of the app's own window that the shell reads when it changes (no ask: two asks close together would
+   share the one _RUDOLF_ASK), e.g. Settings' working copy "_RUDOLF_PREV"; and one the shell keeps on the root ("_RUDOLF_SINK") */
+void rui_shell_set(RuiWin *w, const char *atom, const char *v)
+{
+	GdkWindow *g = w ? gtk_widget_get_window(w->win) : NULL; if (!g || !GDK_IS_X11_WINDOW(g)) return; Display *d = GDK_WINDOW_XDISPLAY(g); Atom a = XInternAtom(d, atom, False);
+	if (v) XChangeProperty(d, GDK_WINDOW_XID(g), a, XInternAtom(d, "UTF8_STRING", False), 8, PropModeReplace, (const unsigned char *)v, (int)strlen(v)); else XDeleteProperty(d, GDK_WINDOW_XID(g), a);
+	XFlush(d);
+}
+char *rui_root_prop(RuiWin *w, const char *atom)
+{
+	GdkWindow *g = w ? gtk_widget_get_window(w->win) : NULL; if (!g || !GDK_IS_X11_WINDOW(g)) return NULL; Display *d = GDK_WINDOW_XDISPLAY(g);
+	Atom type; int fmt; unsigned long n = 0, after; unsigned char *p = NULL; char *r = NULL;
+	if (XGetWindowProperty(d, DefaultRootWindow(d), XInternAtom(d, atom, False), 0, 256, False, AnyPropertyType, &type, &fmt, &n, &after, &p) == Success && p) { if (fmt == 8) r = g_strndup((char *)p, n); XFree(p); }
+	return r;
+}
 void rui_shell_wins(RuiWin *w, void (*cb)(const char *json, void *d), void *d)
 {
 	static WinsCb *C; GdkWindow *g = gtk_widget_get_window(w->win); if (!g || !GDK_IS_X11_WINDOW(g)) return;

@@ -341,6 +341,89 @@ async function checkVolAccMm() {
   natStop();
 }
 
+// ---- 1.6.3 Part 3, PR 4's known differences closed: Volume Controls' working copy heard at once (the window's _RUDOLF_PREV, read by the
+// native shell), the Output device's list (the sound server's outputs: a stand-in pactl), Accessibility's switches started when ticked
+// (Visual sound alerts' flash asked of the shell, the screen reader's words, live captions and voice control said unavailable at once)
+const xprev = () => {   /* (the Settings window's _RUDOLF_PREV, its whole settings object, or null) */
+  let ids = []; try { ids = sh('xdotool search --classname rudolf-settings || true').trim().split('\n').filter(Boolean) } catch (e) {}
+  for (const id of ids) { try { const o = cp.execSync(`python3 -c "${XPROP_PY}" ${id}`, {env: env0()}).toString(); if (o) return JSON.parse(o) } catch (e) {} } return null };
+const XPROP_PY = "import ctypes,sys;X=ctypes.cdll.LoadLibrary('libX11.so.6');X.XOpenDisplay.restype=ctypes.c_void_p;X.XInternAtom.restype=ctypes.c_ulong;d=ctypes.c_void_p(X.XOpenDisplay(None));" +
+  "a=X.XInternAtom(d,b'_RUDOLF_PREV',0);t,f,n,af,p=ctypes.c_ulong(),ctypes.c_int(),ctypes.c_ulong(),ctypes.c_ulong(),ctypes.c_void_p();" +
+  "X.XGetWindowProperty(d,ctypes.c_ulong(int(sys.argv[1])),ctypes.c_ulong(a),0,1<<18,0,0,ctypes.byref(t),ctypes.byref(f),ctypes.byref(n),ctypes.byref(af),ctypes.byref(p));" +
+  "sys.stdout.write(ctypes.string_at(p,n.value).decode() if p.value else '')";
+async function checkSoundGaps() {
+  ST.state(D, MODES.light, MORE); const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 80; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(350) } await wait(300) };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  const confirm = async b => { click(rect(b)); await until(() => rect('dialog'), 3000); xdo('key Return'); await wait(900) };
+  const W = path.join(D, 'fwins-snd.json'), FL = path.join(D, 'fshell-snd.log'); try { fs.unlinkSync(FL) } catch (e) {} fs.writeFileSync(W, '[]');
+  const FLG = () => { try { return fs.readFileSync(FL, 'utf8') } catch (e) { return '' } };
+  /* (a stand-in pactl: two outputs, as "pactl list sinks" lists them) */
+  const bin = path.join(D, 'sndbin'); fs.mkdirSync(bin, {recursive: true}); fs.writeFileSync(path.join(bin, 'pactl'), "#!/bin/sh\n[ \"$1 $2\" = 'list sinks' ] || exit 1\nprintf 'Sink #0\\n\\tState: RUNNING\\n\\tName: alsa_output.pci-0000_00_1f.3.analog-stereo\\n\\tDescription: Built-in Audio Analog Stereo\\n\\tDriver: module-alsa-card.c\\n\\nSink #1\\n\\tState: SUSPENDED\\n\\tName: alsa_output.usb-Logitech_USB_Headset-00.analog-stereo\\n\\tDescription: USB Headset Analog Stereo\\n'\n", {mode: 0o755});
+  const fsh = cp.spawn('python3', [path.join(__dirname, 'fakeshell.py'), DSP, W, FL], {stdio: 'ignore'});
+  try {
+    await until(() => /ready/.test(FLG()), 5000);
+    natStart('vol', {RUDOLF_SET_NOSOUND: '1', PATH: bin + ':' + process.env.PATH}); await until(() => rect('body') && line('page') == 'vol', 20000); await wait(1500);
+    { await scrollTo('snd-click'); const r = rect('snd-click'); xdo(`mousemove ${r[0] + 10} ${r[1] + r[3] / 2} click 1`); await until(() => { const p = xprev(); return p && p.snd && p.snd.click.on === false }, 4000); const p = xprev();
+      ok('SG1. Volume Controls: Button clicks unticked: the working copy given to the native shell at once (the window\'s _RUDOLF_PREV: the whole settings, snd.click off), nothing saved yet',
+        p && p.snd.click.on === false && p.snd.startup.on === true && p.dm == 'light' && !(SET().snd && SET().snd.click && SET().snd.click.on === false), [p && p.snd, SET().snd]) }
+    { await confirm('revert'); await until(() => !xprev(), 4000);
+      ok('SG2. ...Revert: the working copy is over (_RUDOLF_PREV deleted: the shell plays the saved sounds again)', !xprev() && /act preview end/.test(nst()), nst().split('\n').filter(x => /preview/.test(x))) }
+    { await scrollTo('snd-click'); const r = rect('snd-click'); xdo(`mousemove ${r[0] + 10} ${r[1] + r[3] / 2} click 1`); await until(() => xprev(), 4000); const had = !!xprev(); await until(() => line('dirty') == '1', 3000); await wait(2800);   /* (the footer's "Changes reverted." first: 2.5 s) */
+      await confirm('apply'); await until(() => SET().snd && SET().snd.click.on === false, 4000); await until(() => !xprev(), 3000);
+      ok('SG3. ...unticked again, then Apply: saved (snd.click.on false) and the working copy over (the shell reads the saved one)', had && (SET().snd || {}).click && SET().snd.click.on === false && !xprev(), [had, SET().snd, nst().split('\n').filter(x => /act|foot|dirty/.test(x)).slice(-12)]) }
+    { await scrollTo('sink'); const n = /act sinks 2/.test(nst()); await pick('sink', 2, 3); await until(() => /^sink /m.test(FLG()), 3000);
+      ok('SG4. Output device: System default and the sound server\'s two outputs (pactl list sinks: "Built-in Audio Analog Stereo", "USB Headset Analog Stereo"); the headset chosen: the shell asked to play the desktop\'s sounds there ("sink NAME")',
+        n && /^sink alsa_output\.usb-Logitech_USB_Headset-00\.analog-stereo$/m.test(FLG()), [nst().split('\n').filter(x => /sinks/.test(x)), FLG()]) }
+    natStop(); await wait(300);
+    natStart('acc', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'acc', 20000); await wait(1500);
+    { await scrollTo('vc'); click(rect('vc')); await until(() => /^vflash notify$/m.test(FLG()) && xprev(), 4000); const p = xprev();
+      ok('SG5. Accessibility: Visual sound alerts ticked: the screen flashes at once (the shell asked "vflash notify", a11ySound(\'notify\')) and the shell has the working copy (vc true)', /^vflash notify$/m.test(FLG()) && p && p.vc === true && SET().vc !== true, [FLG(), p && p.vc]) }
+    { await scrollTo('sr'); click(rect('sr')); await until(() => /act say en-us Screen reader on/.test(nst()), 3000); await wait(400); const p = xprev();
+      ok('SG6. Screen reader ticked: "Screen reader on" said at once (__srApply\'s announce, rudolfd\'s say), the shell\'s switch from the working copy (sr true)', /act say en-us Screen reader on/.test(nst()) && p && p.sr === true, [nst().split('\n').filter(x => /say/.test(x)), p && p.sr]) }
+    { await scrollTo('livecap'); click(rect('livecap')); await until(() => /act notify Live captions are not available \| This browser has no speech recognition\./.test(nst()), 3000);
+      await scrollTo('voice'); click(rect('voice')); await until(() => /act notify Voice control is not available/.test(nst()), 3000); await wait(400); const p = xprev();
+      ok('SG7. Live captions and Voice control ticked: said at once that there is no speech recognition (liveCaptions(true), voiceControl(true) where there is none), each switch off in the working copy',
+        /act notify Live captions are not available/.test(nst()) && /act notify Voice control is not available \| This browser has no speech recognition\./.test(nst()) && p && p.livecap === false && p.voice === false, [nst().split('\n').filter(x => /notify/.test(x)), p && [p.livecap, p.voice]]) }
+    { await confirm('revert'); await until(() => !xprev(), 4000); ok('SG8. ...Revert: the working copy is over (_RUDOLF_PREV deleted)', !xprev() && SET().vc !== true, SET().vc) }
+  } finally { fsh.kill(); natStop(); await wait(300) }
+  await checkSoundShell();
+}
+/* (the native shell itself, when settings_t.sh could build it: SET_NATIVE) the working copy reaches the desktop's own sounds, the output
+   chosen is the shell's, the flash is drawn; closing Settings puts back the saved sounds */
+async function checkSoundShell() {
+  const NAT = process.env.SET_NATIVE; if (!NAT) { console.log('SKIP SG9-SG12: no rudolf-native (SET_NATIVE)'); return }
+  ST.state(D, Object.assign({restore: false}, MODES.light), MORE); const apps = path.join(D, 'apps'); fs.mkdirSync(apps, {recursive: true}); try { fs.unlinkSync(path.join(apps, 'rudolf-settings')) } catch (e) {}
+  fs.symlinkSync(path.resolve(BIN), path.join(apps, 'rudolf-settings')); try { fs.unlinkSync(SF) } catch (e) {}
+  const NS = path.join(D, 'nstate'), nl = k => { try { return fs.readFileSync(NS, 'utf8').split('\n').filter(x => x.startsWith(k + ' ')) } catch (e) { return [] } };
+  const snd = () => nl('snd')[0] || '', sv = () => snd().split(' ');
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 80; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(350) } await wait(300) };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  const close = async () => { const id = sh('xdotool search --classname rudolf-settings || true').trim().split('\n').filter(Boolean); for (const w of id) { try { sh(`xdotool windowclose ${w}`) } catch (x) {} } await wait(1500) };
+  const open = async pg => { try { fs.unlinkSync(SF) } catch (x) {} xdo('key super+i'); await until(() => rect('body') && line('page'), 25000); await wait(1500);
+    if (line('page') != pg) { click(rect('side-' + pg)); await until(() => line('page') == pg, 8000) } await wait(1200) };
+  const e = Object.assign(env0(), {PATH: path.join(D, 'sndbin') + ':' + process.env.PATH, HOME: D, RUDOLF_NATIVE_STATE: NS, RUDOLF_NATIVE_APPS_DIR: apps, RUDOLF_SET_STATE: SF, RUDOLF_SET_NOSOUND: '1', LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'});
+  const lg = fs.openSync(path.join(OUT, 'native-shell-snd.log'), 'w'); const sp = cp.spawn(NAT, ['--size=1280x800', '--draw=soft', '--base=' + BASE], {env: e, stdio: ['ignore', lg, lg], cwd: D});
+  try {
+    await until(() => nl('signin').includes('signin 1'), 40000); await wait(1500); xdo(`type --delay 40 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return');
+    await until(() => nl('user').includes('user Ann'), 30000); await wait(2500);
+    await open('vol'); const s0 = sv();
+    { await scrollTo('snd-click'); const r = rect('snd-click'); xdo(`mousemove ${r[0] + 10} ${r[1] + r[3] / 2} click 1`); await until(() => sv()[3] == '0' && /prevn=1/.test(snd()), 6000);
+      ok('SG9. The native shell: Button clicks unticked in Settings, not applied: the desktop\'s own sounds go without it at once (the shell\'s button clicks off, from _RUDOLF_PREV)', s0[3] == '1' && sv()[3] == '0', [s0.join(' '), snd(), line('page')]) }
+    { await scrollTo('sink'); await pick('sink', 1, 3); await until(() => /sink=alsa_output\.pci-0000_00_1f\.3\.analog-stereo /.test(snd()), 5000);
+      ok('SG10. ...Output device "Built-in Audio Analog Stereo": the shell plays the desktop\'s sounds there (its sink, kept on the root for Settings)', /sink=alsa_output\.pci-0000_00_1f\.3\.analog-stereo /.test(snd()) && /alsa_output/.test(sh('xprop -root _RUDOLF_SINK || true')), snd()) }
+    { await close(); await until(() => sv()[3] == '1' && /prevn=0/.test(snd()), 8000);
+      ok('SG11. ...Settings closed without Apply: the saved sounds again (button clicks on); the output kept for the session', sv()[3] == '1' && /prevn=0/.test(snd()) && /sink=alsa_output/.test(snd()), snd()) }
+    { await open('acc'); await scrollTo('vc'); click(rect('vc')); await until(() => /vflash=1 vc=1 prevn=1/.test(snd()), 6000);
+      ok('SG12. Accessibility\'s Visual sound alerts ticked: the shell flashes the screen with its caption at once, and takes vc from the working copy', /vflash=1 vc=1 prevn=1/.test(snd()), [snd(), line('page')]);
+      await close() }
+  } finally { sp.kill(); await wait(500) }
+}
+
 // ---- 1.6.3 Part 3, PR 5: Display Properties' checklist (D): what the native one saves and asks, as dispPanelS and its modules do
 async function checkDisp() {
   ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark);
@@ -856,6 +939,7 @@ const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')
   if (only('checklist') || only('net-checklist') || only('netasync-checklist')) await checkNetAsync();
   if (only('checklist') || only('net-checklist') || only('vpnadd-checklist')) await checkVpnAdd();
   if (only('checklist') || only('pageask-checklist')) await checkPageAsk();
+  if (only('checklist') || only('sndgaps-checklist')) await checkSoundGaps();
   if (only('checklist') || only('rappclose-checklist')) await checkRappClose();
   if (only('checklist') || only('tel-checklist')) await checkTelLink();
   if (only('checklist') || only('web-checklist')) await checkWeb();

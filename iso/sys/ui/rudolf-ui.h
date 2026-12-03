@@ -153,4 +153,6 @@ void rui_color(cairo_t *cr, const char *what, double alpha);   /* "wbg" "bg2" "b
 void rui_shell(RuiWin *w, const char *ask);
 void rui_shell_wins(RuiWin *w, void (*cb)(const char *json, void *d), void *d);
 void rui_shell_prop(RuiWin *w, const char *atom, void (*cb)(const char *v, void *d), void *d);   /* (1.6.3) what the shell writes into the window's property ATOM (then deleted): cb(its value) */
+void rui_shell_set(RuiWin *w, const char *atom, const char *v);   /* (1.6.3) a property of the window's own the shell watches (v NULL: deleted) */
+char *rui_root_prop(RuiWin *w, const char *atom);   /* (1.6.3) a property the shell keeps on the screen's root (g_free; NULL when none) */
 #endif

@@ -84,6 +84,7 @@ typedef struct {
 	char tbpcol[16];   /* (1.6.1 Part 25: the progress fill's colour on a minimized window's taskbar button, tbprog61.js S.tbpcol) */
 	int tbac, tbbac, h24, wpimg, wallpaper, notes, npins, scale, darkui; double lat, doff, gen; char pins[24][KN];
 	int nl, dnd, sr, mag, hc, vk, touch;   /* (quick settings' switches: item 3) */
+	int vc;   /* (1.6.3 Part 3, PR 4: Visual sound alerts) */
 	int nmute;   /* (1.6.3: the notifications' Mute, shell25.js S.nmute: no pop-up or sound at all, an error's included) */
 	int nlv, nlsched; double magz;   /* (1.6.0: Night light's strength and hours, the magnifier's zoom: the shell does them for the whole screen) */
 	int aur, rmotion; char aurm[12], lnm[12];   /* (the dynamic backgrounds' moving parts: test findings N11, N12) */
@@ -384,6 +385,7 @@ static char WALL_KEY[300];
    page has until it is applied), the shell draws with them instead of the saved settings until they are applied or discarded (an
    empty "prev"), or that window closes */
 static char *PREV_S; static GdkPixbuf *PREV_WP; static int PREV_W; static unsigned PREV_N; static guint PREV_KEEP;   /* (applied: kept until the saved settings come, op "set", 3 s at most) */
+static Window PREV_NW;   /* (1.6.3 Part 3, PR 4: the native Settings' window whose working copy (_RUDOLF_PREV) PREV_S is: native_prev) */
 static int WALL_MISS;           /* a picture of your own chosen and not there yet: drawn as soon as rudolfd has it (tick_settings) */
 /* light or dark (the drawn backgrounds): the setting, else daylight at the latitude (the sun's height at noon and
    the day's length, as the page's sunCalc roughly), else 7 to 19 o'clock */
@@ -907,7 +909,7 @@ static Cursor CUR[9];
 static int wm_err;
 static int wm_errh(Display *d, XErrorEvent *e) { (void)d; if (e->error_code == BadAccess) wm_err = 1; return 0; }
 static void clients_forget(AppWin *a) { for (GList *l = CLIENTS; l; l = l->next) if (((Client *)l->data)->app == a) ((Client *)l->data)->app = NULL; }
-static void native_client(Client *c); static int native_ask(Client *c, XClientMessageEvent *m);   /* (1.6.2 Part 39: the native apps) */
+static void native_client(Client *c); static int native_ask(Client *c, XClientMessageEvent *m); static void native_prev(Client *c, XPropertyEvent *p);   /* (1.6.2 Part 39: the native apps) */
 static Client *client_of(Window w) { for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->w == w || c->frame == w || (w && (c->clip == w || c->rz[0] == w || c->rz[1] == w || c->rz[2] == w || c->rz[3] == w))) return c; } return NULL; }
 static int rz_of(Client *c, Window w) { for (int i = 0; i < 4; i++) if (c->rz[i] && c->rz[i] == w) return i; return -1; }
 static Client *client_of_app(AppWin *a) { for (GList *l = CLIENTS; l; l = l->next) if (((Client *)l->data)->app == a) return l->data; return NULL; }
@@ -1593,6 +1595,7 @@ static void wm_unmanage(Client *c, int gone)
 	native_kbcap_gone(c);
 	desk_shadows();
 	CLIENTS = g_list_remove(CLIENTS, c);
+	if (PREV_NW && PREV_NW == c->w) prev_end();   /* (1.6.3 Part 3, PR 4: the native Settings closed with its choices not applied: the saved ones again) */
 	if (!gone) { XReparentWindow(DPY, c->w, ROOT, mon_ox(c) + c->x + BW - c->il, mon_oy(c) + c->y + th_of(c) - c->it); XRemoveFromSaveSet(DPY, c->w); set_wm_state(c, WithdrawnState); grab_clicks(c, 0); }
 	if (c->clip) XDestroyWindow(DPY, c->clip);
 	XDestroyWindow(DPY, c->frame);
@@ -1940,6 +1943,7 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
 	case PropertyNotify:
 		if ((c = client_of(e->xproperty.window)) && c->w == e->xproperty.window && (e->xproperty.atom == XA_WM_NAME || e->xproperty.atom == A_NNAME)) { wm_title(c); frame_draw(c); bar_redraw(); state_write(); }
 		if (c && c->w == e->xproperty.window && A_MOTIF && (e->xproperty.atom == A_MOTIF || e->xproperty.atom == A_GTKFE)) csd_update(c);   /* (1.6.1 Part 15) */
+		if (c && c->w == e->xproperty.window) native_prev(c, &e->xproperty);   /* (1.6.3 Part 3, PR 4: the native Settings' working copy) */
 		return GDK_FILTER_CONTINUE;
 	case Expose:
 		if ((c = client_of(e->xexpose.window)) && c->frame == e->xexpose.window) { if (!e->xexpose.count) frame_draw(c); return GDK_FILTER_REMOVE; }
@@ -3839,7 +3843,7 @@ static void settings_load(void)
 	jstr(s, "icons", n.icons, sizeof n.icons); n.scale = (int)jnum(s, "scale", 100); if (n.scale < 75 || n.scale > 250) n.scale = 100;
 	n.lpac = jbool(s, "lpac"); jstr(s, "lpacm", n.lpacm, sizeof n.lpacm); n.lpbr = (int)jnum(s, "lpbr", 100);   /* (DEFS.disp lpac false, lpacm normal, lpbr 100) */
 	n.nlv = (int)jnum(s, "nlv", 40); n.nlsched = jbool(s, "nlsched"); n.magz = jnum(s, "magz", 2);
-	n.nl = jbool(s, "nl"); n.dnd = jbool(s, "dnd"); n.nmute = jbool(s, "nmute"); n.sr = jbool(s, "sr"); n.mag = jbool(s, "mag"); n.vk = jbool(s, "vk"); n.touch = jbool(s, "touch"); { char cb[16] = ""; jstr(s, "cb", cb, sizeof cb); n.hc = !strcmp(cb, "contrast"); }
+	n.nl = jbool(s, "nl"); n.dnd = jbool(s, "dnd"); n.nmute = jbool(s, "nmute"); n.sr = jbool(s, "sr"); n.mag = jbool(s, "mag"); n.vk = jbool(s, "vk"); n.touch = jbool(s, "touch"); n.vc = jbool(s, "vc"); { char cb[16] = ""; jstr(s, "cb", cb, sizeof cb); n.hc = !strcmp(cb, "contrast"); }
 	{ JV *dk = jprop(s, "darkui"); n.darkui = !(dk && dk->t == 1 && !dk->n); }   /* (S.darkui!==false) */
 	{ JV *au = jprop(s, "aur"); n.aur = !(au && au->t == 1 && !au->n); } n.rmotion = jbool(s, "rmotion"); jstr(s, "aurm", n.aurm, sizeof n.aurm); jstr(s, "lnm", n.lnm, sizeof n.lnm);   /* (DEFS.disp aur:true) */
 	n.tbac = jbool(s, "tbac"); n.tbbac = jbool(s, "tbbac"); n.h24 = jbool(s, "h24"); n.doff = jnum(s, "doff", 0); n.lat = jnum(s, "lat", NAN);
@@ -3867,7 +3871,7 @@ static gboolean prev_keep_end(gpointer d) { (void)d; PREV_KEEP = 0; prev_end(); 
 static void prev_end(void)
 {
 	if (PREV_KEEP) { g_source_remove(PREV_KEEP); PREV_KEEP = 0; }
-	if (!PREV_S) return; g_free(PREV_S); PREV_S = NULL; if (PREV_WP) { g_object_unref(PREV_WP); PREV_WP = NULL; } PREV_W = 0; PREV_N++;
+	PREV_NW = 0; if (!PREV_S) return; g_free(PREV_S); PREV_S = NULL; if (PREV_WP) { g_object_unref(PREV_WP); PREV_WP = NULL; } PREV_W = 0; PREV_N++;
 	settings_load(); state_write();
 }
 static void prev_msg(AppWin *a, JSCValue *v)
@@ -3876,7 +3880,7 @@ static void prev_msg(AppWin *a, JSCValue *v)
 	JSCValue *sv = jsc_value_object_get_property(v, "s"); char *sj = sv && jsc_value_is_string(sv) ? jsc_value_to_string(sv) : NULL; if (sv) g_object_unref(sv);
 	JV *chk = sj && *sj ? jparse(sj) : NULL;
 	if (!chk) { g_free(sj); if (PREV_S && PREV_W == a->id) { char kp[4] = ""; jsstr(v, "keep", kp, sizeof kp); if (kp[0] == '1') { if (!PREV_KEEP) PREV_KEEP = g_timeout_add(3000, prev_keep_end, NULL); } else prev_end(); } return; }
-	jfree(chk); if (PREV_KEEP) { g_source_remove(PREV_KEEP); PREV_KEEP = 0; } g_free(PREV_S); PREV_S = sj; PREV_W = a->id; PREV_N++;
+	jfree(chk); if (PREV_KEEP) { g_source_remove(PREV_KEEP); PREV_KEEP = 0; } g_free(PREV_S); PREV_S = sj; PREV_W = a->id; PREV_NW = 0; PREV_N++;
 	JSCValue *wv = jsc_value_object_get_property(v, "wp");
 	if (wv && jsc_value_is_string(wv)) { char *u = jsc_value_to_string(wv); const char *b64 = u ? strstr(u, ";base64,") : NULL;
 		if (u && !strncmp(u, "data:image/", 11) && b64) { gsize n = 0; guchar *raw = g_base64_decode(b64 + 8, &n); GByteArray *b = g_byte_array_new_take(raw, n); guint8 z = 0; g_byte_array_append(b, &z, 1);
@@ -5028,6 +5032,7 @@ static Tone SNDP[SNDN][SNDS][16]; static int SNDPN[SNDN][SNDS], SNDPC[SNDN]; sta
 static int SND_MON = 1, SND_MV = 70, SND_ON[SNDN] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
 	SND_V[SNDN] = { 70, 70, 70, 40, 60, 60, 70, 50, 70, 60, 70, 60, 70, 60, 60, 40, 60, 60 }, SND_P[SNDN];
 static int snd_i(const char *k) { for (int i = 0; i < SNDN; i++) if (!strcmp(SNDK[i], k)) return i; return -1; }
+static void vflash(const char *k);
 /* one style's tones from the page's pattern (its [Hz, start, length, wave, slide to, {w:'rs', G, E}]); the Rudolf style's events into *r */
 static int snd_tones(JV *pat, Tone *T, SndRs *r)
 {
@@ -5061,7 +5066,9 @@ static void snd_set(JV *s)
 	JV *m = jprop(o, "master"); if (m && m->t == 5) { JV *x = jprop(m, "on"); if (x) SND_MON = jbool(m, "on"); SND_MV = (int)jnum(m, "vol", 70); }
 	for (int i = 0; i < SNDN; i++) { JV *e = jprop(o, SNDK[i]); if (!e || e->t != 5) continue; JV *x = jprop(e, "on"); if (x) SND_ON[i] = jbool(e, "on"); SND_V[i] = (int)jnum(e, "vol", SNDV0[i]); SND_P[i] = (int)jnum(e, "p", 0); }
 }
-typedef struct { int16_t *b; size_t n; } SndBuf;
+typedef struct { int16_t *b; size_t n; char *dev; } SndBuf;
+static char SND_SINK[160];   /* (1.6.3 Part 3, PR 4: Volume Controls' Output device, as the page's sinkSet: the desktop's sounds on that output, this session) */
+static SndBuf *snd_buf(size_t n) { SndBuf *q = g_new0(SndBuf, 1); q->n = n; q->b = g_new(int16_t, n); q->dev = SND_SINK[0] ? g_strdup(SND_SINK) : NULL; return q; }
 static gpointer snd_thread(gpointer d)
 {
 	SndBuf *q = d; static void *lib; static int tried;
@@ -5070,15 +5077,16 @@ static gpointer snd_thread(gpointer d)
 	typedef int (*Wr)(void *, const void *, size_t, int *); typedef int (*Dr)(void *, int *); typedef void (*Fr)(void *);
 	if (!tried) { tried = 1; lib = dlopen("libpulse-simple.so.0", RTLD_NOW | RTLD_LOCAL); if (!lib) fprintf(stderr, "rudolf-native: the desktop's sounds: no libpulse-simple (%s)\n", dlerror()); }
 	New pn = lib ? (New)dlsym(lib, "pa_simple_new") : NULL; Wr pw = lib ? (Wr)dlsym(lib, "pa_simple_write") : NULL; Dr pd = lib ? (Dr)dlsym(lib, "pa_simple_drain") : NULL; Fr pf = lib ? (Fr)dlsym(lib, "pa_simple_free") : NULL;
-	if (pn && pw && pd && pf) { PaSpec ss = { 3, 44100, 1 }; int er = 0; void *p = pn(NULL, "Rudolf OS", 1, NULL, "the desktop's sounds", &ss, NULL, NULL, &er);
+	if (pn && pw && pd && pf) { PaSpec ss = { 3, 44100, 1 }; int er = 0; void *p = pn(NULL, "Rudolf OS", 1, q->dev, "the desktop's sounds", &ss, NULL, NULL, &er);
 		if (p) { pw(p, q->b, q->n * 2, &er); pd(p, &er); pf(p); } else fprintf(stderr, "rudolf-native: the desktop's sounds: PulseAudio refused (%d)\n", er); }
-	g_free(q->b); g_free(q); return NULL;
+	g_free(q->b); g_free(q->dev); g_free(q); return NULL;
 }
 static int SND_PLAYED[SNDN];   /* (for the tests: how many times each was played) */
 static double snd_out(int i, double v, const Tone *T, int n, const SndRs *r);
 /* the sound called k, as the page's sfx(k): its length in seconds (0: not played) */
 static double snd_play(const char *k)
 {
+	if (S.vc) vflash(k);   /* (1.6.3 Part 3, PR 4: Visual sound alerts, the page's a11ySound before its sound) */
 	int i = snd_i(k); if (i < 0 || !SND_MON || !SND_ON[i]) return 0;
 	double v = SND_MV / 100.0 * SND_V[i] / 100.0; if (v <= 0) return 0;
 	int p = SND_P[i] >= 0 && SND_P[i] < SNDPC[i] && SNDPN[i][SND_P[i]] ? SND_P[i] : 0; return snd_out(i, v, SNDP[i][p], SNDPN[i][p], &SNDR[i][p]);
@@ -5088,6 +5096,7 @@ static double snd_play(const char *k)
    not sound (a window's page has had no click yet, WebKit keeps its audio suspended), and the windows open and close through the shell */
 static void snd_page(const char *k, double v, const char *pj)
 {
+	if (PREV_S && snd_i(k) >= 0) { snd_play(k); return; }   /* (1.6.3 Part 3, PR 4: Settings' working copy, which the windows' pages have not: as the page's one S) */
 	int i = snd_i(k); if (i < 0 || !(v > 0) || v > 1) return; Tone T[16]; SndRs r = {0}; JV *o = pj && pj[0] == '{' ? jparse(pj) : NULL;
 	int n = snd_tones(jprop(o, "t"), T, &r); jfree(o); snd_out(i, v, T, n, &r); free(r.e);
 }
@@ -5097,7 +5106,7 @@ static double snd_out(int i, double v, const Tone *T, int n, const SndRs *r)
 {
 	if (r && r->e && r->n) {   /* (a Rudolf style: the page's samples, at the category's volume) */
 		size_t N = 0; float *f = rs_render(r->e, r->n, r->g, &N); if (!f || !N) { free(f); return 0; }
-		SndBuf *q = g_new0(SndBuf, 1); q->n = N; q->b = g_new(int16_t, N); for (size_t s = 0; s < N; s++) q->b[s] = (int16_t)lround(fmax(-1, fmin(1, f[s] * v)) * 32767); free(f);
+		SndBuf *q = snd_buf(N); for (size_t s = 0; s < N; s++) q->b[s] = (int16_t)lround(fmax(-1, fmin(1, f[s] * v)) * 32767); free(f);
 		SND_PLAYED[i]++; g_thread_unref(g_thread_new("sound", snd_thread, q)); return (double)N / RS_SR; }
 	static const Tone DEF[SNDN][4] = { { {523, 0, .14, 0, 0}, {659, .14, .14, 0, 0}, {784, .28, .14, 0, 0}, {1047, .42, .35, 0, 0} }, { {660, 0, .1, 0, 0}, {880, .1, .22, 0, 0} },
 		{ {220, 0, .16, 0, 1}, {165, .17, .24, 0, 1} }, { {1300, 0, .035, 0, 1} }, { {500, 0, .06, 0, 0}, {760, .06, .09, 0, 0} }, { {760, 0, .06, 0, 0}, {500, .06, .09, 0, 0} },
@@ -5116,7 +5125,7 @@ static double snd_out(int i, double v, const Tone *T, int n, const SndRs *r)
 			double f = t->fe > 0 && t->d > 0 ? t->f * pow(t->fe / t->f, fmin(1, (x - t->t) / t->d)) : t->f; ph += f / R; ph -= floor(ph);
 			double w = t->ty == 1 ? (ph < .5 ? 1 : -1) : t->ty == 2 ? 1 - 4 * fabs(ph - .5) : t->ty == 3 ? 2 * ph - 1 : sin(2 * M_PI * ph);
 			a[s] += (float)(w * g); } }
-	SndBuf *q = g_new0(SndBuf, 1); q->n = N; q->b = g_new(int16_t, N); for (size_t s = 0; s < N; s++) q->b[s] = (int16_t)lround(fmax(-1, fmin(1, a[s])) * 32767); g_free(a);
+	SndBuf *q = snd_buf(N); for (size_t s = 0; s < N; s++) q->b[s] = (int16_t)lround(fmax(-1, fmin(1, a[s])) * 32767); g_free(a);
 	SND_PLAYED[i]++; g_thread_unref(g_thread_new("sound", snd_thread, q)); return len;
 }
 /* ------------------------------------------------------------------ the desktop's widgets (1.6.0 Part 12, item 2)
@@ -5794,6 +5803,27 @@ static void native_sfx(const char *a)
 	int i = snd_i(k); if (i < 0) return; if (p < 0 || p >= SNDPC[i] || !SNDPN[i][p]) p = 0;
 	snd_out(i, v, SNDP[i][p], SNDPN[i][p], &SNDR[i][p]);
 }
+/* (1.6.3 Part 3, PR 4) "sink NAME": Volume Controls' Output device, the desktop's sounds played on the sound server's output NAME (empty:
+   the system's default) for this session, as the page's sinkSet; kept on the root as _RUDOLF_SINK for Settings to show (window.__sinkId) */
+static void native_sink(const char *n)
+{
+	size_t l = strlen(n); if (l >= sizeof SND_SINK || strspn(n, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._:-") != l) return;
+	memcpy(SND_SINK, n, l + 1); Atom a = XInternAtom(DPY, "_RUDOLF_SINK", False);
+	if (l) XChangeProperty(DPY, ROOT, a, A_UTF8, 8, PropModeReplace, (const unsigned char *)n, (int)l); else XDeleteProperty(DPY, ROOT, a); XFlush(DPY); state_write();
+}
+/* (1.6.3 Part 3, PR 4) the native Settings' working copy, as Settings' page's op "prev" gives it: the whole settings object in its window's
+   _RUDOLF_PREV (no ask: an ask close to it, a sound tried, would share the one _RUDOLF_ASK); deleted (applied, reverted, the page left):
+   the saved settings again, as when that window closes (wm_unmanage) */
+static void native_prev(Client *c, XPropertyEvent *p)
+{
+	static Atom A; if (!A) A = XInternAtom(DPY, "_RUDOLF_PREV", False); if (p->atom != A || strcmp(c->nk, "settings") || !USER_ID[0]) return;
+	if (p->state == PropertyDelete) { if (PREV_NW == c->w) prev_end(); return; }
+	Atom type; int fmt; unsigned long n = 0, after; unsigned char *d = NULL; char *sj = NULL;
+	if (XGetWindowProperty(DPY, c->w, A, 0, 1 << 18, False, AnyPropertyType, &type, &fmt, &n, &after, &d) == Success && d) { if (fmt == 8 && !after) sj = g_strndup((char *)d, n); XFree(d); }
+	JV *chk = sj && sj[0] == '{' ? jparse(sj) : NULL; if (!chk) { g_free(sj); return; } jfree(chk);
+	if (PREV_KEEP) { g_source_remove(PREV_KEEP); PREV_KEEP = 0; } g_free(PREV_S); PREV_S = sj; PREV_W = -1; PREV_NW = c->w; PREV_N++;
+	settings_load(); state_write();
+}
 static int native_ask(Client *c, XClientMessageEvent *m)
 {
 	native_atoms(); if (m->message_type != A_RASK) return 0;
@@ -5803,7 +5833,9 @@ static int native_ask(Client *c, XClientMessageEvent *m)
 	if (!strcmp(q, "wins")) { WINS_NTO = c->w; wins_ask(NULL); return 1; }
 	if (!strncmp(q, "winop ", 6)) { char id[24] = "", op[12] = ""; if (sscanf(q + 6, "%23s %11s", id, op) == 2 && (!strcmp(op, "focus") || !strcmp(op, "end"))) win_op(id, op); return 1; }
 	if (!strcmp(q, "kbcap 1") || !strcmp(q, "kbcap 0")) { native_kbcap(c, q[6] == '1'); return 1; }
-	if (!strncmp(q, "sfx ", 4)) { native_sfx(q + 4); return 1; }   /* (Settings' Volume Controls: a sound tried) */   /* (Settings' Press keys…: every key its own for a moment) */
+	if (!strncmp(q, "sfx ", 4)) { native_sfx(q + 4); return 1; }
+	if (!strncmp(q, "sink", 4) && (!q[4] || q[4] == ' ')) { native_sink(q[4] ? q + 5 : ""); return 1; }   /* (Settings' Output device) */
+	if (!strcmp(q, "vflash notify")) { vflash("notify"); return 1; }   /* (Settings' Visual sound alerts ticked: a11ySound('notify')) */   /* (Settings' Volume Controls: a sound tried) */   /* (Settings' Press keys…: every key its own for a moment) */
 	/* (1.6.3, the native Settings' buttons on the Dell: Storage and backup, Security, Privacy, System health, User Settings and
 	   Developer ask "stor OP ARG" and "storgo W ARG" as such, never after "open ": only "open ..." was read, so every one of those
 	   buttons did nothing. native_open_page checks OP and W against its lists, as it does after "open ") */
@@ -6834,6 +6866,40 @@ static Window lp_win(GdkWindow **gw)
 	GdkWindow *g = gdk_x11_window_foreign_new_for_display(gdk_display_get_default(), w);
 	if (g) { cairo_region_t *e = cairo_region_create(); gdk_window_input_shape_combine_region(g, e, 0, 0); cairo_region_destroy(e); }   /* (clicks go through) */
 	*gw = g; return w;
+}
+/* (1.6.3 Part 3, PR 4) Visual sound alerts, as the page's a11ySound draws them (base_v24.html #vflash: a 6 px #facc15 ring inside the
+   screen, fading over .7 s; #vcap: "🔔 " and the sound's words, 14 px white on #111827, 8 px 16 px around, radius 20, 14 px from the
+   screen's top, for 1.8 s). Without a compositor: the ring is four strips of the shell's own (override-redirect, taking no clicks) for
+   the first half of the fade, the caption a pop-up whose corners X's shape cuts */
+static Window VFW[4]; static GdkWindow *VFG[4]; static guint VF_T, VC_T; static GtkWidget *VCWIN; static char VC_TXT[64]; static int VF_N;
+static Window lp_win(GdkWindow **gw);
+static gboolean vflash_off(gpointer d) { (void)d; VF_T = 0; for (int i = 0; i < 4; i++) if (VFW[i]) XUnmapWindow(DPY, VFW[i]); XFlush(DPY); return G_SOURCE_REMOVE; }
+static gboolean vcap_off(gpointer d) { (void)d; VC_T = 0; if (VCWIN) gtk_widget_hide(VCWIN); return G_SOURCE_REMOVE; }
+static gboolean vcap_draw(GtkWidget *w, cairo_t *cr, gpointer d)
+{
+	(void)d; double W = gtk_widget_get_allocated_width(w), H = gtk_widget_get_allocated_height(w); cairo_set_source_rgb(cr, 0x11 / 255.0, 0x18 / 255.0, 0x27 / 255.0); cairo_paint(cr);
+	cairo_save(cr); cairo_scale(cr, Z, Z); css_text(cr, VC_TXT, UIFAM, 400, 14, 16, 0, H / Z, (RGBA){1, 1, 1, 1}, 0); cairo_restore(cr); (void)W; return TRUE;
+}
+static void vflash(const char *k)
+{
+	static const char *const C[][2] = { {"startup", "Starting up"}, {"login", "Logged in"}, {"error", "Error"}, {"notify", "Notification"}, {"open", "Window opened"}, {"close", "Window closed"}, {"shutdown", "Shutting down"} };
+	const char *t = NULL; for (guint i = 0; i < G_N_ELEMENTS(C); i++) if (!strcmp(C[i][0], k)) t = C[i][1]; if (!t || !DPY) return;
+	int b = (int)lround(6 * Z); const int R[4][4] = { {0, 0, SW, b}, {0, SH - b, SW, b}, {0, 0, b, SH}, {SW - b, 0, b, SH} };
+	for (int i = 0; i < 4; i++) { if (!VFW[i]) VFW[i] = lp_win(&VFG[i]); XSetWindowBackground(DPY, VFW[i], 0xfacc15); XMoveResizeWindow(DPY, VFW[i], R[i][0], R[i][1], R[i][2], R[i][3]); XMapRaised(DPY, VFW[i]); XClearWindow(DPY, VFW[i]); }
+	if (VF_T) g_source_remove(VF_T); VF_T = g_timeout_add(350, vflash_off, NULL); VF_N++;
+	snprintf(VC_TXT, sizeof VC_TXT, "🔔 %s", t);
+	if (!VCWIN) { VCWIN = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(VCWIN), "Caption"); GtkWidget *a = gtk_drawing_area_new(); gtk_container_add(GTK_CONTAINER(VCWIN), a);
+		g_signal_connect(a, "draw", G_CALLBACK(vcap_draw), NULL); gtk_widget_show(a); gtk_widget_realize(VCWIN);
+		cairo_region_t *e = cairo_region_create(); gdk_window_input_shape_combine_region(gtk_widget_get_window(VCWIN), e, 0, 0); cairo_region_destroy(e); }
+	cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1); cairo_t *cr = cairo_create(m); double d1, a1 = css_ascent(cr, UIFAM, 400, 14, &d1), tw = css_width(cr, VC_TXT, UIFAM, 400, 14); cairo_destroy(cr); cairo_surface_destroy(m);
+	int w = (int)lround((tw + 32) * Z), h = (int)lround((ceil(a1 + d1) + 16) * Z), r = (int)lround(20 * Z); r = MIN(r, h / 2);
+	gtk_window_resize(GTK_WINDOW(VCWIN), w, h); gtk_window_move(GTK_WINDOW(VCWIN), (SW - w) / 2, (int)lround(14 * Z));
+	cairo_region_t *rg = cairo_region_create();
+	for (int y = 0; y < h; y++) { double dy = y < r ? r - y - .5 : y >= h - r ? y - (h - r) + .5 : 0, in = dy > 0 ? r - sqrt(fmax(0, (double)r * r - dy * dy)) : 0; int x0 = (int)floor(in + .5);
+		cairo_rectangle_int_t rc = { x0, y, w - 2 * x0, 1 }; cairo_region_union_rectangle(rg, &rc); }
+	gtk_widget_shape_combine_region(VCWIN, rg); cairo_region_destroy(rg);
+	gtk_widget_show(VCWIN); gdk_window_raise(gtk_widget_get_window(VCWIN)); gtk_widget_queue_draw(VCWIN);
+	if (VC_T) g_source_remove(VC_T); VC_T = g_timeout_add(1800, vcap_off, NULL); state_write();
 }
 static void lp_unmap(Window *w, int *m, int n) { for (int i = 0; i < n; i++) if (m[i]) { XUnmapWindow(DPY, w[i]); m[i] = 0; } }
 static void lp_line_put(int i, const double *L, RGB col, double br)
@@ -8506,7 +8572,8 @@ static void state_write(void)
 	g_string_append_printf(s, "screen %d %d\nuser %s\nlocked %d\nsignin %d\nmenu %d\nbar %d %d %d %d %d\nclock %s|%s\n", SW, SH, USER_ID[0] ? USER_N : "-", LOCKED,
 		SIGN && gtk_widget_get_visible(SIGN), MENU && gtk_widget_get_visible(MENU), BAR && gtk_widget_get_visible(BAR), bx, by, bar_w(), bar_h(), CLOCK_T, CLOCK_D);
 	g_string_append_printf(s, "xdrop %d %s %u\n", XD_N, XD_LAST, g_queue_get_length(&XD_Q) + !!XD_CUR);   /* (1.6.1 Part 13: drops finished, the last one's end, waiting) */
-	g_string_append_printf(s, "ws %d\n", WSC);   /* (item 4: the workspace shown) */
+	g_string_append_printf(s, "ws %d\n", WSC);
+	g_string_append_printf(s, "snd %d %d %d %d sink=%s vflash=%d vc=%d prevn=%d\n", SND_MON, SND_MV, SND_ON[3], SND_V[3], SND_SINK[0] ? SND_SINK : "-", VF_N, S.vc, PREV_NW ? 1 : 0);   /* (1.6.3 Part 3, PR 4: the desktop's sounds as played now: the master, button clicks') */   /* (item 4: the workspace shown) */
 	mon_state(s);   /* (1.6.1 Part 1: the monitors, their taskbars) */
 	{ AppWin *pp = pt_page(); g_string_append_printf(s, "portal %s %u\nportalshown %lld\n", pp ? (pp->pready ? "ready" : "starting") : "-", PT_GIVEN ? g_hash_table_size(PT_GIVEN) : 0, (long long)PT_SHOWN); }
 	for (int i = TLOG_N > 32 ? TLOG_N - 31 : 1; i <= TLOG_N; i++) g_string_append_printf(s, "toasted %d %s\n", i, TLOG[i % 32]);

@@ -37,17 +37,19 @@ static int pa_open(void)
 		else fprintf(stderr, "rudolf-settings: sound: no libpulse-simple (%s)\n", dlerror()); }
 	return PA.pnew && PA.wr && PA.rd && PA.drain && PA.fr;
 }
-typedef struct { short *b; size_t n; int rate; } Pcm;
+typedef struct { short *b; size_t n; int rate; char *dev; } Pcm;
 static gpointer play_thread(gpointer d)
 {
-	Pcm *q = d; PaSpec ss = { 3, (uint32_t)q->rate, 1 }; int er = 0; void *p = PA.pnew(NULL, "Rudolf OS Settings", 1, NULL, "Settings", &ss, NULL, NULL, &er);
+	Pcm *q = d; PaSpec ss = { 3, (uint32_t)q->rate, 1 }; int er = 0; void *p = PA.pnew(NULL, "Rudolf OS Settings", 1, q->dev, "Settings", &ss, NULL, NULL, &er);
 	if (p) { PA.wr(p, q->b, q->n * 2, &er); PA.drain(p, &er); PA.fr(p); } else fprintf(stderr, "rudolf-settings: sound: PulseAudio refused (%d)\n", er);
-	g_free(q->b); g_free(q); return NULL;
+	g_free(q->b); g_free(q->dev); g_free(q); return NULL;
 }
 void set_play_pcm(const short *pcm, size_t n, int rate)
 {
 	set_note("play %zu samples at %d", n, rate); if (getenv("RUDOLF_SET_NOSOUND") || !n || !pa_open()) return;
-	Pcm *q = g_new0(Pcm, 1); q->b = g_memdup2(pcm, n * 2); q->n = n; q->rate = rate; g_thread_unref(g_thread_new("sound", play_thread, q));
+	Pcm *q = g_new0(Pcm, 1); q->b = g_memdup2(pcm, n * 2); q->n = n; q->rate = rate;
+	q->dev = rui_root_prop(SW, "_RUDOLF_SINK"); if (q->dev && !*q->dev) { g_free(q->dev); q->dev = NULL; }   /* (the Output device chosen, as the page's __sinkId) */
+	g_thread_unref(g_thread_new("sound", play_thread, q));
 }
 
 /* ================================================================== the values: S.snd (the working copy) and SC.snd (the saved one) */
@@ -74,7 +76,17 @@ static char *snd_json(const Snd *A)
 	for (int i = 0; i < NSNDCAT; i++) g_string_append_printf(b, ",\"%s\":{\"on\":%s,\"vol\":%d,\"p\":%d}", SNDCAT[i].k, A[i + 1].on ? "true" : "false", A[i + 1].vol, A[i + 1].p);
 	g_string_append_c(b, '}'); return g_string_free(b, FALSE);
 }
-static void commit(void) { memcpy(C_, W_, sizeof W_); char *j = snd_json(C_); const char *K[1] = { "snd" }, *V[1] = { j }; set_store(K, V, 1); set_note("persistS snd %s", j); g_free(j); }
+/* (1.6.3 Part 3, PR 4) the working copy heard at once, as the page's sfx() reads its S.snd: the native shell plays the desktop's sounds
+   with it until Apply (Revert, leaving the page or closing Settings: the saved ones again) */
+static guint PREV_T;
+static gboolean prev_now(gpointer d)
+{
+	(void)d; PREV_T = 0; if (!dirty()) { set_preview(NULL, NULL, -1); return G_SOURCE_REMOVE; }
+	char *j = snd_json(W_); const char *K[1] = { "snd" }, *V[1] = { j }; set_preview(K, V, 1); g_free(j); return G_SOURCE_REMOVE;
+}
+static void prev_soon(void) { if (!PREV_T) PREV_T = g_timeout_add(120, prev_now, NULL); }
+static void prev_end(void) { if (PREV_T) { g_source_remove(PREV_T); PREV_T = 0; } set_preview(NULL, NULL, -1); }
+static void commit(void) { memcpy(C_, W_, sizeof W_); char *j = snd_json(C_); const char *K[1] = { "snd" }, *V[1] = { j }; set_store(K, V, 1); set_note("persistS snd %s", j); g_free(j); prev_end(); }
 /* the page's sfx(k, force) for this page's working copy: the native shell plays it */
 static void sfx(int i, int force)
 {
@@ -166,11 +178,11 @@ static void vr_toggle(Vr *r)
 {
 	r->on = !r->on; vr_redraw(r);
 	if (r->sys) { char q[16]; snprintf(q, sizeof q, "muted=%d", r->on); sys_post(q); return; }
-	Snd *s = &W_[r->i + 1]; s->on = r->on; gtk_widget_set_sensitive(r->rng, r->on); set_note("snd %s on %d", r->i < 0 ? "master" : SNDCAT[r->i].k, r->on); p_footer_update();
+	Snd *s = &W_[r->i + 1]; s->on = r->on; gtk_widget_set_sensitive(r->rng, r->on); set_note("snd %s on %d", r->i < 0 ? "master" : SNDCAT[r->i].k, r->on); p_footer_update(); prev_soon();
 }
-static void on_vol(double v, void *d) { Vr *r = d; W_[r->i + 1].vol = (int)v; snprintf(r->out, sizeof r->out, "%d%%", (int)v); vr_redraw(r); p_footer_update(); }
+static void on_vol(double v, void *d) { Vr *r = d; W_[r->i + 1].vol = (int)v; snprintf(r->out, sizeof r->out, "%d%%", (int)v); vr_redraw(r); p_footer_update(); prev_soon(); }
 static void on_vol_change(double v, void *d) { (void)v; Vr *r = d; sfx(r->i < 0 ? cat_i("notify") : r->i, 0); }
-static void on_style(const char *v, void *d) { Vr *r = d; W_[r->i + 1].p = atoi(v); set_note("snd %s p %s", SNDCAT[r->i].k, v); p_footer_update(); sfx(r->i, 1); }
+static void on_style(const char *v, void *d) { Vr *r = d; W_[r->i + 1].p = atoi(v); set_note("snd %s p %s", SNDCAT[r->i].k, v); p_footer_update(); prev_soon(); sfx(r->i, 1); }
 static void on_test(GtkButton *b, gpointer d) { (void)b; Vr *r = d; Snd *s = &W_[r->i + 1]; sfx(r->i, !(s->on && W_[0].on)); }
 /* "Use one style everywhere" (sndrs60.js): each category's nearest style, its select set; the choice put back to "Choose…" */
 static GtkWidget *RSMSG, *RSSEL;
@@ -183,7 +195,7 @@ static void on_scheme(const char *v, void *d)
 		if (p < 0) continue; W_[i + 1].p = p; n++;
 		for (guint k = 0; k < ROWS->len; k++) { Vr *r = g_ptr_array_index(ROWS, k); if (r->i == i && r->sel) { char pv[16]; snprintf(pv, sizeof pv, "%d", p); s_select_set(r->sel, pv); } } }
 	char *t = g_strdup_printf("%s for %d of %d categories. Press Apply to keep it.", v, n, NSNDCAT); p_text_set(RSMSG, t); g_free(t);
-	s_select_set(sel, ""); set_note("snd scheme %s %d", v, n); p_footer_update(); sfx(cat_i("startup"), 1);
+	s_select_set(sel, ""); set_note("snd scheme %s %d", v, n); p_footer_update(); prev_soon(); sfx(cat_i("startup"), 1);
 }
 
 /* ================================================================== .sp25: App volume, Output, the microphones (12 px .msg in --mut) */
@@ -219,6 +231,25 @@ static void acr_set(double v, void *d)
 static double mix_get(const char *app)
 {
 	char k[120]; snprintf(k, sizeof k, "bd95mix:%s", ACCT); RuiJ *m = set_ls_get(k), *x = rui_jprop(rui_jprop(m, "x"), app); double v = rui_jtype(x) == 2 ? rui_jval(x) : 1; rui_jfree(m); return v;
+}
+/* Output (settings25.js: the outputs the page can play its own sounds on, sinkSet for this session): the sound server's outputs (its
+   sinks, as pactl lists them), the desktop's sounds played on the one chosen by the native shell ("sink NAME"; it keeps it on the root
+   as _RUDOLF_SINK, as the page keeps window.__sinkId), and Settings' own (its voices' samples) */
+static void on_sink(const char *v, void *d) { (void)d; char q[200]; snprintf(q, sizeof q, "sink %s", v); rui_shell(SW, q); set_note("%s", q); }
+static GtkWidget *sinks(void)
+{
+	GPtrArray *v = g_ptr_array_new_with_free_func(g_free), *l = g_ptr_array_new_with_free_func(g_free); g_ptr_array_add(v, g_strdup("")); g_ptr_array_add(l, g_strdup("System default"));
+	char *av[] = { (char *)"pactl", (char *)"list", (char *)"sinks", NULL }, *out = NULL, **env = g_environ_setenv(g_get_environ(), "LC_ALL", "C", TRUE); int st = 0;
+	if (g_spawn_sync(NULL, av, env, G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, &out, NULL, &st, NULL) && out && g_spawn_check_wait_status(st, NULL)) {
+		char **L = g_strsplit(out, "\n", -1), *nm = NULL;
+		for (char **x = L; *x; x++) { char *t = g_strstrip(*x); size_t n;
+			if (!strncmp(t, "Name: ", 6)) { g_free(nm); nm = (n = strlen(t + 6)) && n < 150 && strspn(t + 6, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._:-") == n ? g_strdup(t + 6) : NULL; }
+			else if (!strncmp(t, "Description: ", 13) && nm) { g_ptr_array_add(v, nm); g_ptr_array_add(l, g_strdup(t + 13)); nm = NULL; } }
+		g_free(nm); g_strfreev(L); }
+	g_free(out); g_strfreev(env);
+	char *cur = rui_root_prop(SW, "_RUDOLF_SINK"); int have = 0; for (guint i = 0; cur && i < v->len; i++) if (!strcmp(cur, g_ptr_array_index(v, i))) have = 1;
+	GtkWidget *s = s_select((const char *const *)v->pdata, (const char *const *)l->pdata, (int)v->len, have ? cur : "", on_sink, NULL); set_note("sinks %u", v->len - 1);
+	g_free(cur); g_ptr_array_unref(v); g_ptr_array_unref(l); return s;
 }
 /* the sound cards and microphones (rudolfd's audio: /proc/asound/cards and pcm), as settings25.js reads them */
 static GtkWidget *CARD; static Msg12 *MICS;
@@ -384,7 +415,7 @@ static void act(int what)
 	else if (what == 1) { memcpy(W_, C_, sizeof W_); KEEP = 1; set_show("vol"); p_footer_note("Changes reverted."); set_note("revert snd"); }
 	else { int mv = W_[0].vol; W_[0].on = 1; W_[0].vol = mv; for (int i = 0; i < NSNDCAT; i++) { W_[i + 1].on = 1; W_[i + 1].vol = SNDCAT[i].vol; W_[i + 1].p = 0; } commit(); KEEP = 1; set_show("vol"); }
 }
-static void page_gone(GtkWidget *w, gpointer d) { (void)w; (void)d; SYS = NULL; RSMSG = NULL; CARD = NULL; MICS = NULL; EC = ECM = NULL; if (ROWS) { g_ptr_array_unref(ROWS); ROWS = NULL; } }
+static void page_gone(GtkWidget *w, gpointer d) { (void)w; (void)d; prev_end(); SYS = NULL; RSMSG = NULL; CARD = NULL; MICS = NULL; EC = ECM = NULL; if (ROWS) { g_ptr_array_unref(ROWS); ROWS = NULL; } }
 
 void page_vol(void)
 {
@@ -424,7 +455,7 @@ void page_vol(void)
 	{ Acr *a = g_new0(Acr, 1); a->k = g_strdup("system"); a->name = g_strdup("system"); a->v = (int)round(mix_get("system") * 100); a->a = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(a->a), "acr", a, acr_free);
 		g_signal_connect(a->a, "draw", G_CALLBACK(acr_draw), a); a->rng = s_range(0, 100, 1, a->v, acr_set, a); p_put(a->a); p_put(a->rng); p_label_named("mix-system", a->rng); p_custom(acr_lay, a, 0, 0); }
 	p_h4("Output");
-	{ Cell *c = p_r2("Output device"); const char *v[1] = { "" }, *l[1] = { "System default" }; GtkWidget *s = s_select(v, l, 1, "", NULL, NULL); c_add(c, s, 0, 0, 1); p_label_named("sink", s); }
+	{ Cell *c = p_r2("Output device"); GtkWidget *s = sinks(); c_add(c, s, 0, 0, 1); p_label_named("sink", s); }
 	{ char *mics = NULL; Cell *c = p_r2("Sound card"); audio_fill(&CARD, &mics); c_add(c, CARD, 0, 0, 1); p_label_named("card", CARD);
 		p_h4("Microphones"); MICS = m12(mics, 10, 0); p_label_named("mics", MICS->a); g_free(mics); }
 	mic_box();
