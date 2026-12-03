@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New: **Format a USB stick** (docs/plan-1.6.3.md Part 16, items 1, 2, 3 and 6): right-click a stick or memory card in File Explorer's
+  Drives › Format…, Settings › Storage and backup › Drives beside each one, and Settings › Update and recovery › Format… beside a
+  Rudolf OS stick ("Make it an ordinary stick again"). The dialog says what is on the drive and its size, offers FAT32, exFAT, NTFS or
+  ext4 each with its one line, the name (FAT32's in capitals, its length the kind's own), Quick or Erase every byte, and the name typed
+  before Format; then the job's progress and the time left, and the new drive opened in File Explorer when it is done. The Guest session
+  is offered none of them; no password is asked (a Rudolf OS stick after its own question). The same words in Chromium, Lite and Native
+  (Native Settings draws its two lists and its dialog itself).
 - Native Settings closes most of Part 3's known differences: Sound's changes heard before Apply, its Output device and Visual sound
   alerts; Display's lock screen and screen saver previews, the icon and title bar looks, two or three monitors, Choose from my files…;
   Network's one Add a VPN dialog, Why does the Wi-Fi drop? handed to Blitzen, Oracle with real tabs, and rudolfd asked off the
