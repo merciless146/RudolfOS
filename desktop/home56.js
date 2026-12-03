@@ -13,7 +13,7 @@
    The apps keep using C: as before (node(), d[name]=value, fsSave()). Other accounts, the guest, the browser-only
    version and live sessions keep the storage they had. */
 const HD={acct:null,snap:new Map(),chain:Promise.resolve(),poll:0,busy:0,gen:0};
-const HD_SMALL=1.5*1048576,HD_ROOT='/persist/accounts/';
+const HD_SMALL=1.5*1048576,HD_ROOT='/persist/accounts/',HD_EAGER=400;   /* (small files read at sign-in, hdLoadTree) */
 /* the six folders: C:'s names and the disk's (Linux apps see the disk's) */
 const HD_TOP={DESKTOP:'Desktop',DOCUMENTS:'Documents',PICTURES:'Pictures',MUSIC:'Music',VIDEOS:'Videos',DOWNLOADS:'Downloads'};
 const HD_TOPR=Object.fromEntries(Object.entries(HD_TOP).map(([a,b])=>[b,a]));
@@ -40,9 +40,14 @@ async function hdLoadTree(acct){acct=acct||HD.acct;const t=await rd('home/tree?a
  items.sort((a,b)=>a.p.length-b.p.length);
  const put=(parts,v)=>{let o=obj;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v};
  for(const i of items)if(i.d){put(hdParts(i.p),{});snap.set(i.p,{d:1})}
- const files=items.filter(i=>!i.d);let k=0;
+ /* (1.6.3, the owner's ThinkPad, 2026-12-03: the sign-in did nothing for minutes and Guest got in: a Linux app had put three
+    copies of a project in the account's folder (6,794 files), and every small file was read here, one request each, before
+    the desktop came up. Now the first HD_EAGER small files are read -- the desktop's own folders first, then the shallowest --
+    and the rest are references, opened from the disk when used, as large files always were) */
+ const files=items.filter(i=>!i.d);let k=0,eager=0;
+ const top=i=>HD_TOPR[i.p.split('/')[0]]?0:1;files.sort((a,b)=>top(a)-top(b)||a.p.length-b.p.length);
  const work=async()=>{while(k<files.length){const i=files[k++];const parts=hdParts(i.p);let v;
-  if(i.s>HD_SMALL)v=hdRef(i.p,i.s,acct);else{try{v=hdValue(parts.at(-1),await hdRead(i.p,acct))}catch(e){v=hdRef(i.p,i.s,acct)}}
+  if(i.s>HD_SMALL||eager>=HD_EAGER)v=hdRef(i.p,i.s,acct);else{eager++;try{v=hdValue(parts.at(-1),await hdRead(i.p,acct))}catch(e){v=hdRef(i.p,i.s,acct)}}
   put(parts,v);snap.set(i.p,{v,ver:i.v})}};
  await Promise.all([work(),work(),work(),work()]);
  HOMESUB.forEach(s=>{if(!isDir(obj[s]))obj[s]={}});
