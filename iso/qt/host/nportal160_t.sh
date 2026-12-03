@@ -100,15 +100,18 @@ req 900-12 '{"app":"org.rudolf.PortalTwo","kind":"open","title":"Open a level","
 w8 'grep -q "^app explorer .*Open a level for PortalTwo" $D/state' 80
 two=$(grep -c '^app explorer ' $D/state)
 rm -f $D/portal/req/900-11.json
-w8 '[ "$(grep -c "^app explorer " $D/state)" = 1 ]' 60; timeout 1 tail -f /dev/null
+w8 '[ "$(grep -c "^app explorer " $D/state)" = 1 ]' 60
 left=$(ev explorer "(()=>{const b=document.querySelector('.xpk');return b?document.querySelectorAll('.xpk').length+'|'+b.dataset.pick+'|'+b.closest('.win').querySelector('.tb .t').textContent:'NO WINDOW'})()")
 ok "7a. two requests at once: withdrawing one closes only its chooser; the other is still open, still its own" "$([ "$two" = 2 ] && [ "$(grep -c '^app explorer ' $D/state)" = 1 ] && echo "$left" | grep -q '^1|900-12|Open a level for PortalTwo' && [ "$(answers 900-11)" = 0 ] && echo 1)" "two=$two left=$left answers=$(cat $D/portal/answers 2>/dev/null | tr '\n' ';') state=$(grep -E '^(app|ontop) ' $D/state)"
+# (the keyboard goes to the window that has the focus, and the one taken was the focused one: wait for the other to get it)
+w8 'grep -q "focus=1 app=explorer "' 40
 xdotool key Escape; w8 '[ "$(answers 900-12)" -ge 1 ]' 40; timeout 2 tail -f /dev/null
 ok "7b. the chooser left open still answers: once, as cancelled" "$([ "$(answers 900-12)" = 1 ] && grep -q '^900-12 {"response":1}' $D/portal/answers && [ "$(answers 900-11)" = 0 ] && ! grep -q '^app explorer ' $D/state && echo 1)" "answers=$(cat $D/portal/answers 2>/dev/null | tr '\n' ';') state=$(grep -E '^app ' $D/state)"
 # ---- 8. a chooser's window closed without answering: the asker gets null
 req 900-13 '{"app":"org.rudolf.PortalStand","kind":"save","title":"Save a note","multiple":false,"directory":false,"name":"note.txt","folder":"","file":"","accept":"","patterns":[]}'
-w8 'grep -q "^app explorer .*Save a note for PortalStand" $D/state' 80; timeout 1 tail -f /dev/null
-cl=$(ev explorer "oaPost({op:'close'})")
+w8 'grep -q "^app explorer .*Save a note for PortalStand" $D/state' 80
+# (sent unread: the shell takes the window while the page is still running this line, so there is no answer to wait for)
+printf '%s %s\n' explorer "oaPost({op:'close'})" > $T/teval
 w8 '[ "$(answers 900-13)" -ge 1 ]' 60; timeout 2 tail -f /dev/null
-ok "8. a chooser's window closed without answering: its page says null (pagehide), so the asker answers at once and the app is told Cancel" "$([ "$(answers 900-13)" = 1 ] && grep -q '^900-13 {"response":1}' $D/portal/answers && ! grep -q '^app explorer ' $D/state && echo 1)" "close=$cl answers=$(cat $D/portal/answers 2>/dev/null | tr '\n' ';') state=$(grep -E '^app ' $D/state)"
+ok "8. a chooser's window closed without answering: its page says null (pagehide), so the asker answers at once and the app is told Cancel" "$([ "$(answers 900-13)" = 1 ] && grep -q '^900-13 {"response":1}' $D/portal/answers && ! grep -q '^app explorer ' $D/state && echo 1)" "answers=$(cat $D/portal/answers 2>/dev/null | tr '\n' ';') state=$(grep -E '^app ' $D/state)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]
