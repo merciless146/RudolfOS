@@ -52,8 +52,12 @@ X
 else cat > $W/bin/blockdev <<X
 #!/bin/sh
 # the real kernel's BLKRRPART; (silent, nop3: a re-read that keeps the old partitions, or loses partition 3, played)
+# (nop3 on a host with udev: its own re-read after install.sh's writes, and its probe of the new partitions right after ours,
+#  are let finish first; partx -d is refused while that probe holds partition 3, so it is tried until partition 3 is gone)
 case "\$1" in --rereadpt) [ -e $W/silent ] && exit 0
-	[ -e $W/nop3 ] && { $BD --rereadpt "\$2" || exit 1; partx -d --nr 3 "\$2" 2>/dev/null; exit 0; };;
+	[ -e $W/nop3 ] && { udevadm settle 2>/dev/null; $BD --rereadpt "\$2" || exit 1; udevadm settle 2>/dev/null; i=0
+		while [ -e /sys/class/block/\${2##*/}p3 ] && [ \$i -lt 50 ]; do partx -d --nr 3 "\$2" 2>/dev/null || timeout 0.1 tail -f /dev/null; i=\$((i+1)); done
+		[ -e /sys/class/block/\${2##*/}p3 ] && echo "(the test could not take partition 3 away)" >&2; exit 0; };;
 esac
 exec $BD "\$@"
 X
