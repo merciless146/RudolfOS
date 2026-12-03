@@ -8,6 +8,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Changed: a website's "Upload a photo…" (any file input) in Oracle, on the Chromium desktop and on Native, opens Rudolf OS's own
+  file dialog, named for the site and opening in Pictures, Music or Videos when the site asks for those, instead of Chromium's own
+  dialog on the desktop user's folders (the owner, 2026-12-03). A site is given only files from your own folders (Desktop,
+  Documents, Downloads, Music, Pictures, Videos), checked on disk; anything else is refused and said. A site asking for a whole
+  folder is told it cannot have one yet.
 - Fixed: signing in to an account whose files hold thousands of small files (a Linux app's project checkouts in the home
   folder) seemed to do nothing for minutes while every file was read, and Guest, clicked meanwhile, signed in over it (the
   owner's ThinkPad, 2026-12-03). The sign-in now reads the first 400 small files, the desktop's own folders first; the rest

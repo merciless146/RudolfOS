@@ -3825,6 +3825,12 @@ the account's (Documents, Pictures and Downloads there are the account's: rudolf
    own folders as they are on disk** (/home/rudolf/{Desktop,Documents,Downloads,Music,Pictures,Videos}, no "..", no link out), else
    nothing (the input stays as it was). Private windows the same; Tor windows the same (the file goes to the site through Tor).
    Lite: rudolf-webkit already hands its pages' choosers to the desktop; it now opens File Explorer (item 2).
+   **Status (2026-12-03, Claude): done** (rudolf-launch `fc_*`; linux26.js lxPortal names the site). Measured with a real Chromium
+   (iso/qt/native/orafile163_t.js): the click asks the desktop, the answer's files reach the site whole, a file outside the
+   account's folders ("..", a link, a hidden folder, elsewhere) is refused, Cancel and a page that leaves withdraw cleanly, the
+   desktop's own page is never taken, both ways rudolf-launch runs. **Not possible:** a folder input (webkitdirectory): Chromium
+   takes a folder handed to it over DevTools but never lists its files inside a Controlled Frame, so the site would get nothing;
+   the person is told instead. The dialog drawn is today's (lxFileDialog) until items 1-2 make it File Explorer.
 4. **Linux apps ask it** (Claude: rudolf-debian's environment for Debian's apps; Flatpak apps ask the portal already): GTK 3 apps
    with `GTK_USE_PORTAL=1`, GTK 4 apps with `GDK_DEBUG=portals`, Qt apps with `QT_QPA_PLATFORMTHEME=xdgdesktopportal` where that
    plugin is there; Electron and Chromium-based apps (Claude, VS Code, Chromium itself): first find what makes them use the
