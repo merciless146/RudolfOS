@@ -3280,8 +3280,10 @@ Rufus or an older Rudolf OS left in odd shapes (an ISO area, several partitions,
     branch (its mid2–mid5 pictures already differ on `main` by 3.2–3.4 %; this branch's 3.5–3.6 %), and its search row check went
     6 → 7 with the Drives row. `deadcheck.py`, `htmlsinks.py --update` (three sinks reviewed: only fixed kind strings and
     already-escaped labels reach the HTML), `winapi.py --update`, `confinepure.py --update`.
-  - A question for Claude: the native program is 1,095,064 bytes stripped, 46 KB over the 1 MB budget settings.c's comment keeps
-    (`build.sh` builds Settings with `-Os` and section GC already). Trim the dialog's strings, or raise the budget?
+  - The native program's size: built as the release builds it (hardened, `-Os`, section GC, stripped; `build.sh`), Settings is
+    1,015,120 bytes on this branch against `main`'s 1,006,928 -- 8 KB for the Drives section, its dialog and its strings, and
+    **under** a native app's 1 MB budget (`ci_release.sh`, `native-apps-check.yml`). The 1,095,064 bytes this Status first
+    reported came from a build without the release's flags and is not the measure; no budget question is open.
   - Left: the QEMU check with a USB stick device (formatted, then read by the system as a plain drive); the owner's hardware list.
 
 ### Part 17. The Dell's start that hung: a drive always gets the start-up of the system it runs (the owner, 2026-11-30 evening; both editions)
