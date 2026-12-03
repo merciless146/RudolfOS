@@ -3825,6 +3825,12 @@ the account's (Documents, Pictures and Downloads there are the account's: rudolf
    own folders as they are on disk** (/home/rudolf/{Desktop,Documents,Downloads,Music,Pictures,Videos}, no "..", no link out), else
    nothing (the input stays as it was). Private windows the same; Tor windows the same (the file goes to the site through Tor).
    Lite: rudolf-webkit already hands its pages' choosers to the desktop; it now opens File Explorer (item 2).
+   **Status (2026-12-03, Claude): done** (rudolf-launch `fc_*`; linux26.js lxPortal names the site). Measured with a real Chromium
+   (iso/qt/native/orafile163_t.js): the click asks the desktop, the answer's files reach the site whole, a file outside the
+   account's folders ("..", a link, a hidden folder, elsewhere) is refused, Cancel and a page that leaves withdraw cleanly, the
+   desktop's own page is never taken, both ways rudolf-launch runs. **Not possible:** a folder input (webkitdirectory): Chromium
+   takes a folder handed to it over DevTools but never lists its files inside a Controlled Frame, so the site would get nothing;
+   the person is told instead. The dialog drawn is today's (lxFileDialog) until items 1-2 make it File Explorer.
 4. **Linux apps ask it** (Claude: rudolf-debian's environment for Debian's apps; Flatpak apps ask the portal already): GTK 3 apps
    with `GTK_USE_PORTAL=1`, GTK 4 apps with `GDK_DEBUG=portals`, Qt apps with `QT_QPA_PLATFORMTHEME=xdgdesktopportal` where that
    plugin is there; Electron and Chromium-based apps (Claude, VS Code, Chromium itself): first find what makes them use the
@@ -3860,11 +3866,16 @@ the account's (Documents, Pictures and Downloads there are the account's: rudolf
   File Explorer's choose mode (`desktop/xpick63.js`; the window hooks in `desktop/files25.js`), `fileDlg` and `lxFileDialog` ask
   it (the old lxFileDialog dialog is gone), and the page's own pickers that choose the account's files do too: Packages › Install
   from a file…, a VPN's file, Restore a backup (Settings and Office's Open), the Media player's Files…, the Game Boy and Flash
-  players' open, Emu's Open a file…, and Add games. Its page test is `iso/qt/shell2/xpick63_t.js` (37 checks, workflow
-  `.github/workflows/xpick63-check.yml`); the portal's qemu checks (`p160_t.py`, `nportal160_t.sh`, `upd_t.py`) now look at the
-  `.xpk` bar and a save outside the page in Downloads. A save's New folder is made and named in place -- item 2's one exception
-  (`files25.js`'s `create` starts the rename there too, and Escape in that name box cancels the name only); the page test is 39
-  checks. Items 3, 4 and 5 (rudolf-launch, rudolf-debian, rui) are Claude's.
+  players' open, Emu's Open a file…, and Add games. Its page tests are `iso/qt/shell2/xpick63_t.js` (41 checks) and
+  `iso/qt/shell2/orafile163_page_t.js` (7, moved here from #937's own dialog: a website's question through the portal opens the
+  chooser, named for the site, in Pictures), run by `.github/workflows/xpick-check.yml`; the portal's qemu checks (`p160_t.py`,
+  `nportal160_t.sh`, `upd_t.py`) now look at the `.xpk` bar and a save outside the page in Downloads. A save's New folder is
+  made and named in place -- item 2's one exception (`files25.js`'s `create` starts the rename there too, and Escape in that
+  name box cancels the name only). Claude's review round: no time limit on a Native choice (a chooser window that closes
+  answers null, its page writing it on `pagehide`), a withdrawn portal request aborts only its own chooser (`xpickAbort(id)`,
+  never a global one), a Linux app's Save keeps the typed name's case, the drives are greyed too (`XPK_WHY`) until one can be
+  handed over, and the title reaches `W.setTitle` as it is, no longer escaped twice. Items 3, 4 and 5 (rudolf-launch,
+  rudolf-debian, rui) are Claude's.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,

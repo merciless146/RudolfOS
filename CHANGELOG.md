@@ -8,12 +8,18 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
-- New: **File Explorer is the one file chooser** (docs/plan-1.6.3.md Part 22, items 1 and 2): the desktop's apps, Linux apps
-  and Lite's pages ask `explorerPick`, which opens File Explorer itself — its sidebar, folders, views, search and preview — in a
-  window above the asker and answers the chosen files; nothing in it renames, deletes, moves or creates a file (a save's New
-  folder excepted: it is made, and you name it there). A save opens where that asker last saved, Downloads for a website or a Linux app, Documents for an app; an
-  open in Pictures, Music or Videos for those kinds, else that asker's last folder, else Documents; a website or a Linux app is
-  handed files only from the account's own folders and the drives.
+- New: **File Explorer is the one file chooser** (docs/plan-1.6.3.md Part 22, items 1 and 2): the desktop's apps, Linux apps,
+  websites in Oracle and Lite's pages ask `explorerPick`, which opens File Explorer itself — its sidebar, folders, views, search
+  and preview — in a window above the asker and answers the chosen files; nothing in it renames, deletes, moves or creates a file
+  (a save's New folder excepted: it is made, and you name it there). A save opens where that asker last saved, Downloads for a
+  website or a Linux app, Documents for an app; an open in Pictures, Music or Videos for those kinds, else that asker's last folder,
+  else Documents. A website or a Linux app is handed files only from the account's own folders, as they are on disk; C:'s system
+  folders, another account's, the Trash and the drives are greyed with the reason, and a Linux app's Save keeps the name as typed.
+- Changed: a website's "Upload a photo…" (any file input) in Oracle, on the Chromium desktop and on Native, opens Rudolf OS's own
+  file dialog, named for the site and opening in Pictures, Music or Videos when the site asks for those, instead of Chromium's own
+  dialog on the desktop user's folders (the owner, 2026-12-03). A site is given only files from your own folders (Desktop,
+  Documents, Downloads, Music, Pictures, Videos), checked on disk; anything else is refused and said. A site asking for a whole
+  folder is told it cannot have one yet.
 - Changed: Linux apps' Open and Save ask Rudolf OS's own file dialog instead of GTK's on Debian's folders (the owner, 2026-12-03,
   the Claude app's Save): Electron apps (the Claude app, VS Code), GTK 3 and GTK 4 apps and Qt apps. The desktop's own browser is
   unchanged.

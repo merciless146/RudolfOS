@@ -142,7 +142,8 @@ async function lxPortalPoll(){if(typeof ONEAPP!='undefined'&&ONEAPP)return;let j
  for(const q of j.requests||[]){if(LX.seen.has(q.id))continue;LX.seen.add(q.id);lxPortal(q.id,q.req).catch(e=>console.warn('portal',e))}}
 function lxAppName(id){const a=(LX.inst||[]).find(x=>x.id==id);return a?a.name:(id?id.split('.').pop():'A Linux app')}
 async function lxAnswer(id,obj,back){await lxApi('portal/answer?id='+encodeURIComponent(id)+(back?'&back='+back:''),JSON.stringify(obj)).catch(()=>{})}
-async function lxPortal(id,r){const name=lxAppName(r.app),back=LX.shown;
+/* (1.6.3 Part 22, item 3: a website's file chooser in Oracle, asked by rudolf-launch, says which site asks: r.site) */
+async function lxPortal(id,r){const name=r.from=='oracle'&&r.site?String(r.site).slice(0,200):lxAppName(r.app),back=LX.shown;
  if(r.kind=='notify'){notify(r.title||name,r.body||'',r.urgent?{urgent:true}:{});await lxAnswer(id,{});return}
  if(r.kind=='url'){await lxAnswer(id,{response:0});const u=String(r.uri||'');
   if(/^mailto:/i.test(u)){await lxApi('apps/desktop');emailCompose({to:decodeURIComponent(u.slice(7).split('?')[0])})}
@@ -154,9 +155,9 @@ async function lxPortal(id,r){const name=lxAppName(r.app),back=LX.shown;
  if(r.kind=='open'||r.kind=='save'){await lxApi('apps/desktop');await lxSync().catch(()=>{});
   /* (1.6.3 Part 22: a request withdrawn while its chooser is open closes it, and is left unanswered, as the old dialog did) */
   const wd=setInterval(async()=>{let k=null;try{k=await lxApi('portal/poll')}catch(e){return}
-   if(!(k.requests||[]).some(q=>q.id==id)){clearInterval(wd);if(typeof xpickAbort=='function')xpickAbort();
-    const b=document.querySelector('.xpk');if(b){const W=wins.find(x=>x.el&&x.el.contains(b));W&&W.close()}}},1200);
-  const res=await lxFileDialog(r,name);clearInterval(wd);
+   if(!(k.requests||[]).some(q=>q.id==id)){clearInterval(wd);if(typeof xpickAbort=='function')xpickAbort(id);   /* (only this request's chooser) */
+    const b=[...document.querySelectorAll('.xpk')].find(x=>x.dataset.pick==String(id));if(b){const W=wins.find(x=>x.el&&x.el.contains(b));W&&W.close()}}},1200);
+  const res=await lxFileDialog(r,name,id);clearInterval(wd);
   if(!res&&!await lxAsked(id))return;
   await lxAnswer(id,res?{response:0,uris:res}:{response:1},back);setTimeout(lxWinPoll,300)}}
 /* (does the portal still hold that request? asked after a chooser answers nothing: if it is gone, the app withdrew it) */
@@ -164,9 +165,11 @@ async function lxAsked(id){try{return((await lxApi('portal/poll')).requests||[])
 /* 1.6.3 (docs/plan-1.6.3.md Part 22, item 2): a Linux app's, a Lite page's and Oracle's file chooser is File Explorer
    (xpick63.js explorerPick), asked with the places a real file can be handed over from; the answer is what it was -- file://
    URIs of /home/rudolf/... paths -- and a chosen file with no real path there is refused, never handed over. */
-async function lxFileDialog(r,name){
+/* (the title is File Explorer's own window title, drawn with textContent: r.title goes as it is; id is the portal's request,
+   so this chooser alone can be withdrawn) */
+async function lxFileDialog(r,name,id){
  const save=r.kind=='save',types=lxPickTypes(r.patterns);
- const res=await explorerPick({mode:save?'save':'open',multiple:!!r.multiple&&!save,types,name:r.name,title:lxEsc(r.title||(save?'Save':'Open')),who:name||'a Linux app',outside:true,start:lxPickStart(r)});
+ const res=await explorerPick({mode:save?'save':'open',multiple:!!r.multiple&&!save,types,name:r.name,title:r.title||(save?'Save':'Open'),who:name||'a Linux app',outside:true,pick:id,start:lxPickStart(r)});
  if(!res||!res.length)return null;
  await lxSync().catch(()=>{});
  const out=[];for(const p of res){const real=lxRealPath(p);if(!real){notify('That file cannot be handed over',p.at(-1)+' is not in a folder a Linux app can be given files from ('+LX_SHARED.map(x=>x[1]).join(', ')+') as they are on disk. Nothing was handed over.',{kind:'error'});return null}out.push('file://'+real.split('/').map(encodeURIComponent).join('/'))}

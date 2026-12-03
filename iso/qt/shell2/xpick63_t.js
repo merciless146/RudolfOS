@@ -7,7 +7,8 @@
 //  5. a double-click chooses it; the type list filters; typing finds a name;
 //  6. a save's name gets the type's extension, an existing name asks "Replace it?", New folder creates a folder and names it;
 //  7. Escape answers null, and nothing in the chooser renames, deletes or moves;
-//  8. a website or an app: only the account's own folders and the drives, the rest greyed with the reason;
+//  8. a website or an app: only the account's own folders; the drives, C:'s system folders, another account's and the Trash are
+//     greyed with the reason, and an app's save keeps the name as it was typed;
 //  9. fileDlg and lxFileDialog answer what they always did, and a file with no real path is refused;
 // 10. the chooser is raised above the window that asked, in light and in dark;
 // 11. a file name is text, never HTML.
@@ -203,6 +204,15 @@ const RD = cp.spawn('python3', [path.join(ROOT, 'iso/qt/native/same_rd.py'), Str
       ad.value = 'C:\\WINDOWS'; ad.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await new Promise(r => setTimeout(r, 400));
       return {addr: w.querySelector('.ad').value, stat: w.querySelector('.stat') ? w.querySelector('.stat').textContent : ''} });
     ok('10c. C:\\WINDOWS cannot be entered: it goes back and says why', /DOWNLOADS$/.test(goWin.addr) && /only be handed files/.test(goWin.stat), goWin);
+    /* the drives are listed from rudolfd after the sidebar is first drawn: greyed too, with the reason */
+    const drv = await ev(async () => { await new Promise(r => setTimeout(r, 500)); const w = document.querySelector('.xpk').closest('.win');
+      const t = [...w.querySelectorAll('.xsi')].find(x => x.dataset.drv); return t ? {lab: t.textContent.trim(), no: t.dataset.no, title: t.title, op: t.style.opacity} : null });
+    ok('10f. a drive is greyed too, with the reason (it cannot be handed over yet)', drv && drv.no == '1' && /drive cannot be handed over yet/.test(drv.title) && +drv.op == 0.45, drv);
+    /* an app's save of a name that is not upper-case: the name stays as it was typed */
+    const lower = await ev(async () => { const bar = document.querySelector('.xpk'), nm = bar.querySelector('.xpk-nm');
+      nm.value = 'My Photo'; nm.dispatchEvent(new Event('input', {bubbles: true})); bar.querySelector('.xpk-ok').click();
+      await new Promise(r => setTimeout(r, 500)); return window.__a });
+    ok('10g. an app\'s save keeps the name as it was typed', Array.isArray(lower) && lower[0].join('/') == 'C:/USERS/ANN/DOWNLOADS/My Photo.txt', lower);
     await closeAll();
     const lxOk = await ev(async () => { window.__lx = 'pending'; lxFileDialog({kind: 'open', patterns: ['*.txt'], title: 'Open'}, 'LibreOffice').then(v => window.__lx = v, e => window.__lx = 'err:' + e.message);
       await new Promise(r => setTimeout(r, 700));
