@@ -15,6 +15,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - Fixed: **Native User Settings' Apply no longer makes you type the change a second time**: the change is handed, through a
   connection only Settings has, to the desktop's own User Settings code, which checks it (your current password first) and makes it
   as on the Chromium desktop, and what it says comes back to the same window.
+- Fixed: **On the native desktop, remote access's question and its "connected" marker, and Bluetooth's pairing question, are shown
+  by the desktop itself, above every window** (docs/plan-1.6.3.md Part 3, PR 6). Before, they came up inside whichever app window
+  was open, or in none: a remote connection asked for with no window open was never seen (and refused after a minute), and someone
+  connected unattended had no marker at the top of the screen. Now as on the Chromium desktop: Allow or Refuse (Refuse first), the
+  red marker with who, from where and End, the pairing code at the bottom right; Settings' Bluetooth page no longer asks a second time.
 - New: **.RAPP apps ask before using the internet** (docs/plan-1.6.3.md Part 20, item 6; the owner: "Ask once per app"). An app
   installed from a .RAPP file reaches nothing outside its window (no requests, pictures, media or fonts from anywhere, no forms,
   no leaving its window) until you allow it: the first time it tries, "APP wants to use the internet. [Allow] [Not now]", asked
