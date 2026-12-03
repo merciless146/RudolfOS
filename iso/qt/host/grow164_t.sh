@@ -70,8 +70,10 @@ if [ -n "$ONLINE" ]; then
 	ok "7. grown by 1 GB while mounted: the table, the kernel (rudolf-gptadd --tell), the file system online; its files there" "$(echo "$o" | grep -q '^rc=0$' && [ "$(psz)" = 2348 ] && [ "$(fsb)" -ge 2332 ] && grep -qs '^my file$' $W/m/keep.txt && mountpoint -q $W/m && echo 1)" "$o / $(psz) $(fsb)"
 	o=$(GROW_STOP=kernel GR apply 1); o2=$(GR finish)
 	ok "8. a stop after the kernel was told (8): finish grows the file system into it" "$(echo "$o" | grep -q '^rc=8$' && echo "$o2" | grep -q '^rc=0$' && [ "$(psz)" = 3372 ] && [ "$(fsb)" -ge 3356 ] && echo 1)" "$o / $o2 / $(psz) $(fsb)"
+	# (a 6144 MiB image: its last 33 sectors hold the backup entries and header, so the last usable sector is 12582878 and
+	#  the last whole MiB ends at sector 12580863, 6143 MiB; RUDOLFDATA starts at 1548 MiB: 6143 - 1548 = 4595, case 1's 300 + 4295)
 	o=$(GR apply max)
-	ok "9. max: into all the free space after it, to the drive's last whole MiB" "$(echo "$o" | grep -q '^rc=0$' && [ "$(psz)" = 4594 ] && [ "$(fsb)" -ge 4578 ] && echo 1)" "$o / $(psz) $(fsb)"
+	ok "9. max: into all the free space after it, to the drive's last whole MiB" "$(echo "$o" | grep -q '^rc=0$' && [ "$(psz)" = 4595 ] && [ "$(fsb)" -ge 4578 ] && echo 1)" "$o / $(psz) $(fsb)"
 	o=$(GR plan); ok "10. then the plan says it cannot grow now (5), and still shows the space before it as not usable" "$(echo "$o" | grep -q '^rc=5$' && echo "$o" | grep -q 'cannot grow now' && echo "$o" | grep -q 'cannot be used' && echo 1)" "$o"
 else
 	o=$(GR apply 1)
