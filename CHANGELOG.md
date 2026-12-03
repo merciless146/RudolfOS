@@ -8,6 +8,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **the Lite desktop looks as Chromium mode does**, checked picture by picture against Chromium (iso/qt/webkit/litesame163_t.sh, in
+  the Lite engine check, light and dark): Chromium's scrollbars, lists, check boxes and text boxes (as Native's windows have them), text
+  hinted as Chromium's, lists and Settings' scrolling the same height; and the session's sound start gives PulseAudio and PipeWire the
+  desktop user's own folders, never its caller's (the capture check's "Failed to create secure directory"); a weekly run of Native's
+  whole same_t.sh suite.
 - New: **.RAPP apps ask before using the internet** (docs/plan-1.6.3.md Part 20, item 6; the owner: "Ask once per app"). An app
   installed from a .RAPP file reaches nothing outside its window (no requests, pictures, media or fonts from anywhere, no forms,
   no leaving its window) until you allow it: the first time it tries, "APP wants to use the internet. [Allow] [Not now]", asked

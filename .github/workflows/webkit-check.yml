@@ -7,7 +7,7 @@
 name: Lite engine check
 on:
   push:
-    paths: ['iso/sys/rudolf-webkit.c', 'iso/qt/webkit/links60_ci.py', 'iso/qt/webkit/files61_ci.py', 'iso/sys/rudolf-portal.c', 'desktop/linux26.js', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/qt/host/native59_t.sh', 'iso/qt/host/bgpage161_t.sh', 'iso/qt/host/chunks161_t.sh', 'iso/qt/host/rest161_t.sh', 'desktop/rest61.js', 'iso/qt/host/lean161_t.sh', 'desktop/lean61.js', 'iso/qt/host/apppage161_t.sh', 'desktop/oapage61.py', 'desktop/build19.py', 'desktop/svc60.js', 'iso/qt/host/hwcnative160_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/xwmclient.c', 'iso/qt/host/csd161_t.sh', 'iso/sys/rudolf-display.c', 'desktop/oneapp59.js', 'iso/qt/webkit/webrtc59_ci.py', 'iso/systools/addwebkit.sh', 'iso/qt/host/vagst163_t.sh', '.github/workflows/webkit-check.yml', 'iso/qt/webkit/**', 'iso/sys/capfix.h', 'iso/systools/mkpipewire.sh', 'iso/systools/pwconf/**', 'iso/sys/root/usr/lib/rudolf/sound', 'iso/sys/root/usr/lib/rudolf/camera']
+    paths: ['iso/sys/rudolf-webkit.c', 'iso/qt/webkit/links60_ci.py', 'iso/qt/webkit/files61_ci.py', 'iso/sys/rudolf-portal.c', 'desktop/linux26.js', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/qt/host/native59_t.sh', 'iso/qt/host/bgpage161_t.sh', 'iso/qt/host/chunks161_t.sh', 'iso/qt/host/rest161_t.sh', 'desktop/rest61.js', 'iso/qt/host/lean161_t.sh', 'desktop/lean61.js', 'iso/qt/host/apppage161_t.sh', 'desktop/oapage61.py', 'desktop/build19.py', 'desktop/svc60.js', 'iso/qt/host/hwcnative160_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/xwmclient.c', 'iso/qt/host/csd161_t.sh', 'iso/sys/rudolf-display.c', 'desktop/oneapp59.js', 'iso/qt/webkit/webrtc59_ci.py', 'iso/systools/addwebkit.sh', 'iso/qt/host/vagst163_t.sh', '.github/workflows/webkit-check.yml', 'iso/qt/webkit/**', 'iso/sys/capfix.h', 'iso/systools/mkpipewire.sh', 'iso/systools/pwconf/**', 'iso/sys/root/usr/lib/rudolf/sound', 'iso/sys/root/usr/lib/rudolf/camera', 'desktop/oneapp59.js', 'desktop/engine57.js', 'desktop/styles25.css', 'iso/qt/native/same_rd.py', 'iso/qt/native/pxdiff.py']
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
@@ -209,6 +209,20 @@ jobs:
             else echo "::error title=Lite drawing: $m::not running after 25 s: $(tail -3 draw-$m.txt | tr '\n' '|' | sed 's/::/: /g')"; fail=1; fi
             pkill -f "rudolf-webkit --rudolf-kiosk --size=1280x800 --draw=$m" || true; sleep 2; done
           exit ${fail:-0}
+      - name: The Lite desktop drawn as Chromium draws it, light and dark (1.6.3, litesame163_t.sh)
+        if: always()
+        run: |
+          # Chromium is the baseline: each part (the desktop, the Start menu, File Explorer, Notepad, a dialog, Settings' pages, the
+          # lock screen) at most 2 % of its pixels apart, as Native's tests compare; a difference is fixed in Lite, never the limit
+          sudo apt-get install -y -qq python3-pil faketime fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          mkdir -p litesame; NODE_PATH=$PWD/node_modules sh iso/qt/webkit/litesame163_t.sh $PWD/litesame "" ./rudolf-webkit | tee litesame-result.txt; r=${PIPESTATUS[0]}
+          echo "::notice title=Lite against Chromium::$(grep -E '^[0-9]+/[0-9]+ passed' litesame-result.txt) — $(grep -E '^FAIL' litesame-result.txt | cut -c1-200 | tr '\n' '|' | sed 's/::/: /g')"
+          grep -qE '^[0-9]+/[0-9]+ passed' litesame-result.txt || exit 1
+          exit $r
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: lite-against-chromium, retention-days: 7, path: litesame}
       - uses: actions/upload-artifact@v4
         with: {name: lite-engine-check, path: "shot.png\nconsole.txt\nmem.txt\nadd.txt\nchroot.txt\ntabs.png\ntabs.txt\ntabs-result.txt\nmse.txt"}
       - name: A video call in Lite (1.5.9, plan 7.4)
