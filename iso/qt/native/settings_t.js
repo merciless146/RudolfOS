@@ -679,6 +679,22 @@ async function checkStor() {
     ok('S5. Trash: 14 days: bd95trauto:ACCT 14, the old items deleted by the hidden page (stor trauto)', LS()['bd95trauto:uAnnA1b2'] == '14' && /stor trauto/.test(acts()), [LS()['bd95trauto:uAnnA1b2'], lines('act').slice(-2)]) }
   { await scrollTo('stkb0'); click(rect('stkb0')); await until(() => /storgo stkbak sdb1/.test(acts()), 3000);
     ok('S6. Back up here: the backup written to STICK (storgo stkbak sdb1)', /storgo stkbak sdb1/.test(acts()), lines('act').slice(-2)) }
+  // (1.6.3 Part 3, native-settings-gaps) Back up here's steps under the button, as the page shows them (.stkbm), from what the page of one action keeps
+  { const setLs = (k, v) => { const f = path.join(D, 'ls.json'), o = JSON.parse(fs.readFileSync(f)); o.data[k] = JSON.stringify(v); o.gen = (o.gen || 1) + 1; fs.writeFileSync(f + '.t', JSON.stringify(o)); fs.renameSync(f + '.t', f) };
+    const K = 'bd95stkbm:uAnnA1b2', shown = re => lines('act').some(l => re.test(l));
+    ok('S6a. ...the button\'s first step under it at once ("Making the backup…")', await until(() => shown(/stkbm shown Making the backup…/), 3000), lines('act').slice(-3));
+    setLs(K, {p: 'sdb1', m: 'Checking it…', done: 0, t: 4e12}); const s1 = await until(() => shown(/stkbm shown Checking it…/), 4000);
+    setLs(K, {p: 'sdb1', m: 'Writing 1.2 MB…', done: 0, t: 4e12 + 1}); const s2 = await until(() => shown(/stkbm shown Writing 1\.2 MB…/), 4000);
+    setLs(K, {p: 'sdb1', m: 'Backed up to STICK: RudolfBackups/rudolf-backup-x.zip. You can remove the drive.', done: 1, t: 4e12 + 2});
+    const s3 = await until(() => shown(/stkbm shown Backed up to STICK/), 4000);
+    ok('S6b. ...each step the page of one action keeps (Checking it…, Writing …, Backed up to …) shown under the button in turn', s1 && s2 && s3, lines('act').filter(l => /stkbm/.test(l)).slice(-4)) }
+  // (1.6.3 Part 3, native-settings-gaps) the figures worked out again each time the page opens, as the page counts them each time it is drawn
+  { pageAsk('sys'); await until(() => line('page') == 'sys', 5000); const n0 = lines('act').filter(l => /stor measure/.test(l)).length;
+    pageAsk('stor'); await until(() => line('page') == 'stor', 5000); await wait(600);
+    ok('S8. Opened again a moment later: the figures asked again (stor measure)', lines('act').filter(l => /stor measure/.test(l)).length > n0, lines('act').slice(-3));
+    const f = path.join(D, 'ls.json'), o = JSON.parse(fs.readFileSync(f)), k = 'bd95stor:uAnnA1b2', v = JSON.parse(o.data[k]); v.t = 5e12; v.trN = 77; o.data[k] = JSON.stringify(v); o.gen = (o.gen || 1) + 1;
+    fs.writeFileSync(f + '.t', JSON.stringify(o)); fs.renameSync(f + '.t', f);
+    ok('S9. ...and drawn again when the new ones come', await until(() => /stor fresh 5000000000000/.test(acts()), 6000), lines('act').slice(-3)) }
   // (1.6.3, the owner, 2026-11-29) Make a Rudolf OS USB stick is in Update and recovery alone now
   natStop(); natStart('upd'); await until(() => rect('body') && line('page') == 'upd', 20000); await wait(1500);
   { await scrollTo('stks'); await pick('stks', 1, 2); await wait(600); await scrollTo('stkm0'); click(rect('stkm0')); await until(() => /elevate Make a Rudolf OS USB stick on sdb/.test(acts()), 3000);
