@@ -75,7 +75,12 @@ async function termLinuxOk(){if(!RD||!USER||USER.r=='guest')return false;
 const TERMS=[];let LXC={at:0,ok:false};
 function termOpen(){for(let i=TERMS.length-1;i>=0;i--){const u=TERMS[i];if(u.W&&u.W.el&&u.W.el.isConnected)return u;TERMS.splice(i,1)}return null}
 async function termLinuxReady(){if(LXC.ok&&Date.now()-(LXC.at||0)<8000)return true;const ok=await termLinuxOk();LXC.ok=ok;LXC.at=Date.now();return ok}
-async function termSetup(){const W=win('Terminal','⬛',720,520);await debStatus();debSetupPage(W);return W}
+/* (1.6.3, the owner, 2026-12-03: signed in as Guest by mistake, the Terminal's ＋ offered "Set up Linux (Debian)…" and its page said
+   "An administrator sets Debian up once" although Debian was set up: a guest can never have the Linux terminal, so it is said so) */
+const termGuest=()=>!USER||USER.r=='guest';
+const TERM_GUEST='The Linux terminal is not available to guests. Sign out and sign in with your own account.';
+async function termSetup(){if(termGuest()){notify('Terminal',TERM_GUEST,{kind:'error'});return null}
+ const W=win('Terminal','⬛',720,520);await debStatus();debSetupPage(W);return W}
 async function terminalApp(kind){
  if(kind=='linux'){
   if(!RD)return notify('Terminal','The Linux terminal needs the installed Rudolf OS (bootable disc or USB).',{kind:'error'});
@@ -134,6 +139,7 @@ function termUI(W){
   const r=b0.getBoundingClientRect();const ok=await termLinuxReady();ui.linux=ok;
   const items=[['Command Prompt (C:)',()=>add('cmd'),true,{icon:'⬛'}],
    ok?['Linux (Debian)',()=>add('linux'),true,{icon:'🐧'}]
+   :RD&&termGuest()?['Linux (Debian) — not for Guest: sign in with your own account',null,false,{icon:'🐧'}]
    :(RD?['Set up Linux (Debian)…',()=>termSetup(),true,{icon:'🐧'}]
        :['Linux (Debian) — needs the installed Rudolf OS',null,false,{icon:'🐧'}])];
   cmenu(r.left,r.bottom,items)};
@@ -196,7 +202,7 @@ async function lxCheckShow(box){box.innerHTML="<div class='msg'>Checking…</div
   b.innerHTML=`<table class='tmt'><tbody><tr><td>Version</td><td>Debian ${lxEsc(st.version)}</td></tr><tr><td>Space used</td><td>${fmtB(st.size||0)}</td></tr><tr><td>Free on the data partition</td><td>${fmtB(st.free||0)}</td></tr><tr><td>Apps with a window</td><td>${DEB.apps.filter(a=>a.menu!==false).length}</td></tr><tr><td>Windows programs</td><td class='dwine'></td></tr></tbody></table>
   <label class='chk'><input type='checkbox' class='dau'${auto?' checked':''}> Install Debian's updates automatically once a day</label>
   <div class='rmrow' style='justify-content:flex-start'><button class='dop'>Open Terminal</button><button class='dup'>Update now</button><button class='dpw'>Change the Linux password…</button><button class='drm'>Remove Debian…</button><button class='dck'>Check</button></div><div class='msg dmsg'></div><div class='dckr'></div>`;b.querySelector('.dck').onclick=()=>lxCheckShow(b.querySelector('.dckr'));
-  const msg=b.querySelector('.dmsg');b.querySelector('.dau').onchange=e=>svj('bd95debauto',e.target.checked);b.querySelector('.dop').onclick=()=>terminalApp();
+  const msg=b.querySelector('.dmsg');b.querySelector('.dau').onchange=e=>svj('bd95debauto',e.target.checked);b.querySelector('.dop').onclick=()=>termGuest()?notify('Terminal',TERM_GUEST,{kind:'error'}):terminalApp();
   b.querySelector('.dup').onclick=async()=>{if(!isAdmin()&&!await elevate('Update Debian'))return;try{await lxApi('debian/update')}catch(e){return msg.textContent=e.message}msg.textContent='Updating Debian…';const j=await lxJobWait();msg.textContent=j.status==0?'Debian is up to date.':j.crashed?jobCrashText(j):'The update did not finish: '+((j.log||'').trim().split('\n').pop()||'');debApps()};
   /* 1.3.0: a new Linux password (the one sudo asks for); before, only setting Debian up again could change it */
   b.querySelector('.dpw').onclick=()=>debPasswd(msg);

@@ -95,6 +95,16 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
   s = await state();
   ok('choosing it adds the Debian tab to that same window', s && s.termWins == 1 && s.tabs.length == 2 && /Debian/.test(s.tabs[1]), s);
 
+  // ---- 4b. (the owner, 2026-12-03) signed in as Guest with Debian set up: ＋ said "Set up Linux (Debian)…" and its page "An
+  //          administrator sets Debian up once". A guest never has the Linux terminal: the menu says so, and no setup page opens
+  const adm = await p.evaluate(() => { const a = USER; USER = {n: 'Guest', r: 'guest', id: 'guest', h: ''}; window.__adm = a; return 1 }); await wait(8500);
+  m = await menu();
+  ok('as Guest, ＋ says Linux is not for guests (greyed), not "Set up Linux (Debian)…"', adm && m.length == 2 && /not for Guest/.test(m[1].t) && m[1].off && !m.some(x => /Set up Linux/.test(x.t)), m);
+  await p.keyboard.press('Escape'); await wait(300);
+  const g = await p.evaluate(async () => { const n0 = document.querySelectorAll('.win').length; const W = await termSetup(); return {W: !!W, more: document.querySelectorAll('.win').length - n0, page: [...document.querySelectorAll('.win')].some(x => /An administrator sets Debian up once/.test(x.textContent) && x.style.display != 'none')} });
+  ok('...and the setup page is never opened for a guest', g && !g.W && g.more == 0, g);
+  await p.evaluate(() => { USER = window.__adm }); await wait(8500);
+
   // ---- 5. Ctrl+Shift+T is the same menu
   await p.evaluate(() => { const u = termOpen(); (u ? u.W.body : document.body).dispatchEvent(new KeyboardEvent('keydown', {key: 'T', ctrlKey: true, shiftKey: true, bubbles: true})) });
   await wait(900);
