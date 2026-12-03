@@ -3611,6 +3611,13 @@ in `iso/systools/htmlsinks.json`.
   - **Left:** Find in page, reader mode and Oracle's own `tel:` and hover handling reach only pages Oracle draws itself (srcdoc);
     a saved page shown from its own address is another origin by design, so they do not reach it (they could, through messages
     the page sends, in a later step). Lite and Native (WebKit) not run here.
+  - **Follow-up (2026-12-03, the Oracle file check's red; Claude, scheduled task):** `tel:` and hover now reach a saved page (the copy
+    handed to rudolfd carries Oracle's two frame scripts at its end; the page on C: unchanged); the 1.6.0 owner refresh
+    (`frameOwnerRefresh`) covers `/sp/` frames too (it only looked at srcdoc frames, so a fresh window could stay on "Opening
+    PAGE.HTML…" in Rudolf's Chromium 158: QEMU's 3a); and a capturing `message` listener refuses everything a `/sp/` frame (or a
+    frame inside it) posts to the desktop but those two scripts' messages (before: a saved page's own script could make Oracle go
+    to an address or open an app; `oext25.js` and `games58.js` take messages without checking who sent them). `orasaved163_t.js`
+    3/8 before, 8/8 after. Find in page and reader mode still do not reach a saved page.
 - **Status (2026-12-02), item 6** (branch `p20-6-rapp-net`): **built.**
   - **The frame:** `www/lib/rapp-frame.html` is closed by itself (its `<meta>`: `default-src 'none'`, scripts inline and eval only,
     pictures, media and fonts from `data:` and `blob:`, `connect-src 'none'`, `frame-src 'none'`, `form-action 'none'`), and rudolfd

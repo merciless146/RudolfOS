@@ -61,7 +61,7 @@ function oraClosed(c) {
     const d = document.createElement('div'); d.className = 'odd ocl'; d.setAttribute('role', 'menu');
     if (!L.length) { const r = document.createElement('div'); r.className = 'oclno'; r.textContent = 'No recently closed tabs'; d.appendChild(r) }
     L.forEach(e => { const r = document.createElement('div'); r.setAttribute('role', 'menuitem');
-      const u = e.k == 'tab' ? e.h[e.i] : '', ic = e.k == 'win' ? '🗗 ' : '↺ ';
+      const u = e.k == 'tab' ? e.h[e.i] : '', ic = e.k == 'win' ? '🖥 ' : '↺ ';
       r.textContent = ic + (e.k == 'win' ? 'Window: ' + e.tabs.map(x => x.title).slice(0, 3).join(', ') + (e.tabs.length > 3 ? '…' : '') + ' (' + e.tabs.length + ' tabs)' : e.title);
       r.title = e.k == 'win' ? e.tabs.map(x => x.u).join('\n') : u; r.onclick = () => { d.remove(); reopen(e) }; d.appendChild(r) });
     W.body.style.position = 'relative'; W.body.appendChild(d);
