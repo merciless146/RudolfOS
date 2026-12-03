@@ -14,25 +14,31 @@ i686-w64-mingw32-gcc -O2 -o $T/winwhite.exe $H/fixtures/winwhite.c -lole32 -lddr
 chmod 755 $T; chmod 644 $T/winwhite.exe
 Xvfb :96 -screen 0 1024x768x24 -nolisten tcp >/dev/null 2>&1 & XP=$!
 timeout 10 sh -c 'until [ -e /tmp/.X11-unix/X96 ]; do :; done'
-# run MODE PREFIX NAME: the program as the account's user; its photo at 6 s; the colour at the page's middle and in the strip below
+# run MODE PREFIX NAME WANT: the program as the account's user; photos once its window is there, until its middle is the colour WANT
+# (a new prefix installs Wine Gecko on the page's first use, which takes some seconds; a page may be white while it loads), at most
+# 20 s, the last photo then counting; the colour at the page's middle and in the strip below
 run() {
-	su winwhite -c "cd /tmp && DISPLAY=:96 WINEPREFIX=$2 WINEDEBUG=err+all,fixme-all,+mshtml timeout 40 wine $T/winwhite.exe $1" > $T/$3.log 2>&1 &
+	su winwhite -c "cd /tmp && DISPLAY=:96 WINEPREFIX=$2 WINEDEBUG=err+all,fixme-all,+mshtml timeout 60 wine $T/winwhite.exe $1" > $T/$3.log 2>&1 &
 	RP=$!
-	# (the prefix is made on the first run: wait for the program's own window, then two seconds)
-	timeout 35 sh -c "until grep -q 'winwhite: ' $T/$3.log; do :; done"; timeout 3 tail -f /dev/null
-	xwd -display :96 -root -silent > $T/$3.xwd 2>/dev/null; convert xwd:$T/$3.xwd $T/$3.png 2>/dev/null
+	timeout 35 sh -c "until grep -q 'winwhite: ' $T/$3.log; do :; done"; timeout 2 tail -f /dev/null
+	n=0; while :; do
+		xwd -display :96 -root -silent > $T/$3.xwd 2>/dev/null; convert xwd:$T/$3.xwd $T/$3.png 2>/dev/null
+		MID=$(convert $T/$3.png -format '%[hex:p{400,250}]' info: 2>/dev/null)
+		n=$((n+1)); [ "$MID" = "$4" ] && break; [ $n -ge 20 ] && break
+		timeout 1 tail -f /dev/null
+	done
 	wait $RP
-	MID=$(convert $T/$3.png -format '%[hex:p{400,250}]' info: 2>/dev/null); STRIP=$(convert $T/$3.png -format '%[hex:p{400,560}]' info: 2>/dev/null)
+	STRIP=$(convert $T/$3.png -format '%[hex:p{400,560}]' info: 2>/dev/null)
 	echo "$3: middle $MID, strip $STRIP"; grep -ia 'winwhite:\|gecko' $T/$3.log | sort -u | head -8 | sed 's/^/   /'
 }
 P1=/home/winwhite/pfx-before; P2=/home/winwhite/pfx-after
 GD=/usr/share/wine/gecko; rm -rf $GD
-run web $P1 web-nogecko
+run web $P1 web-nogecko FFFFFF
 ok "1. no Wine Gecko (Debian's Wine as installed): the embedded web page is a plain white rectangle, the game's strip below it still drawn (the owner's photo)" "$([ "$MID" = FFFFFF ] && [ "$STRIP" = 000080 ] && echo 1)" "$MID $STRIP"
 ok "...and Wine says why: no Gecko (its downloader is off in Debian)" "$(grep -qi 'gecko' $T/web-nogecko.log && echo 1)" "$(grep -i gecko $T/web-nogecko.log | head -3)"
-run ddraw $P1 ddraw
+run ddraw $P1 ddraw C00000
 ok "2. DirectDraw's surface is drawn (red), not white" "$([ "$MID" = C00000 ] && echo 1)" "$MID"
-run popup $P1 popup
+run popup $P1 popup 000000
 ok "3. a popup of the game's that is never painted is not white either (what was under it, or black)" "$([ "$MID" != FFFFFF ] && echo 1)" "$MID"
 # 4. rudolf-debian's own fetch (rudolf-wineaddons.h), as Debian's root
 gcc -I$H/../../sys -o $T/addons $H/fixtures/wineaddons_sh.c && $T/addons > $T/addons.sh || { echo "FAIL build of the fetch script"; exit 1; }
@@ -49,9 +55,9 @@ ok "5. run again (Debian's update): already there, nothing downloaded" "$([ $R2 
 echo damaged > $G86; sh $T/addons.sh > $T/a3.txt 2>&1; R3=$?
 ok "6. a damaged file is not taken as there: fetched again, and right" "$([ $R3 = 0 ] && grep -q 'x86): downloading' $T/a3.txt && [ "$(sha256sum < $G86 | cut -d' ' -f1)" = "$S86" ] && echo 1)" "$(cat $T/a3.txt)"
 ok "...and no partial download left beside it" "$([ -z "$(ls -A $GD | grep part)" ] && echo 1)" "$(ls -A $GD)"
-run web $P1 web-gecko-old
+run web $P1 web-gecko-old 00C000
 ok "7. with it: the page is drawn (green) in the prefix made before it, without a question" "$([ "$MID" = 00C000 ] && [ "$STRIP" = 000080 ] && echo 1)" "$MID $STRIP"
-run web $P2 web-gecko-new
+run web $P2 web-gecko-new 00C000
 ok "8. ...and in a new prefix" "$([ "$MID" = 00C000 ] && echo 1)" "$MID"
 [ -n "${SHOTS:-}" ] && mkdir -p "$SHOTS" && cp $T/*.png $T/*.log "$SHOTS"/ 2>/dev/null
 kill $XP 2>/dev/null; rm -rf $T

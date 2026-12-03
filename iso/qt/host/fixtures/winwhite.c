@@ -6,7 +6,7 @@
                          the bottom strip stays the game's own, as in the owner's photo
      winwhite.exe ddraw  the game's window filled red through DirectDraw (a primary surface with a clipper, a colour blit)
      winwhite.exe popup  the game's window and a popup of its own above it that is never painted (no class brush)
-   It ends by itself after 8 seconds. Nothing here is from the game; no game files are needed or used.
+   It ends by itself after 25 seconds (a new prefix installs Wine Gecko on the page's first use). Nothing here is from the game; no game files are needed or used.
    Build: i686-w64-mingw32-gcc -O2 -o winwhite.exe winwhite.c -lole32 -lddraw -lgdi32 -luuid -mwindows */
 #define COBJMACROS
 #include <windows.h>
@@ -78,7 +78,7 @@ int WINAPI WinMain(HINSTANCE in, HINSTANCE prev, LPSTR cmd, int show)
 		fprintf(stderr, "winwhite: popup %p\n", (void *)q);
 	}
 	UpdateWindow(w);
-	SetTimer(w, 1, 8000, NULL);
+	SetTimer(w, 1, 25000, NULL);
 	MSG m;
 	while (GetMessageA(&m, NULL, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageA(&m); }
 	OleUninitialize();
