@@ -237,11 +237,14 @@ if(RD){(function(){const m=document.getElementById('menu');if(!m)return;let was=
    shows without it) instead of typing apt commands in the Terminal. rudolf-debian wine installs it, with the 32-bit
    parts Windows programs need; the programs Wine installs then appear in the Start menu by themselves. */
 function debWineCell(cell,st,msg,redraw){if(!cell)return;
+ /* 1.6.3 Part 23 (Starport GE's white window): Wine Gecko draws the web pages a Windows program shows inside itself; a Wine
+    installed before 1.6.3 has none, and Install Wine adds it (rudolf-debian wine fetches only what is missing) */
+ if(st.wine&&st.gecko===0){cell.innerHTML="Wine is installed, but without Wine Gecko: web pages inside Windows programs (a game's news, store or help) show as a white rectangle. <button class='dwi'>Add Wine Gecko…</button>";cell.querySelector('.dwi').onclick=async()=>{if(await debInstallWine(msg,1))redraw&&redraw()};return}
  if(st.wine){cell.textContent='Wine is installed: .exe and .msi files open with it, and the programs you install appear in the Start menu.';return}
  cell.innerHTML="Wine is not installed. <button class='dwi'>Install Wine…</button>";cell.querySelector('.dwi').onclick=async()=>{if(await debInstallWine(msg))redraw&&redraw()}}
-async function debInstallWine(msg){if(!isAdmin()&&!await elevate('Install Wine to run Windows programs (a download of about 1 GB)'))return false;
+async function debInstallWine(msg,gecko){if(!isAdmin()&&!await elevate(gecko?'Add Wine Gecko, for web pages inside Windows programs (a download of about 110 MB)':'Install Wine to run Windows programs (a download of about 1 GB)'))return false;
  try{await lxApi('debian/wine')}catch(e){msg.textContent=e.message;return false}
- msg.textContent='Installing Wine: about 1 GB to download, a few minutes…';let n=0;
- const j=await lxJobWait(l=>{if(/^(Get|Unpacking|Setting up):?/.test(l)){n++;msg.textContent='Installing Wine… ('+n+' steps)'}});
- if(j.status==0){msg.textContent='Wine is installed. Windows programs (.exe, .msi) now open with it.';await debStatus(true);DEB.appsAt=0;await debApps();notify('Wine is installed','Windows programs (.exe, .msi) now open with it. Installed programs appear in the Start menu.');return true}
+ msg.textContent=gecko?'Adding Wine Gecko: about 110 MB to download…':'Installing Wine: about 1 GB to download, a few minutes…';let n=0;
+ const j=await lxJobWait(l=>{if(/^(Get|Unpacking|Setting up):?/.test(l)){n++;msg.textContent='Installing Wine… ('+n+' steps)'}else if(/^Wine Gecko .*downloading/.test(l))msg.textContent=l});
+ if(j.status==0){const lg=j.log||'',gl=/Wine Gecko .*could not be downloaded/.test(lg),gn=/does not know: it comes with an update/.test(lg);msg.textContent=gn?'Wine is installed, but this Wine needs a newer Wine Gecko than this Rudolf OS knows: web pages inside Windows programs stay white until Rudolf OS is updated.':gl?'Wine is installed, but Wine Gecko could not be downloaded: web pages inside Windows programs stay white until Add Wine Gecko works.':gecko?'Wine Gecko is added: web pages inside Windows programs are drawn.':'Wine is installed. Windows programs (.exe, .msi) now open with it.';await debStatus(true);DEB.appsAt=0;await debApps();(gecko&&!gl&&!gn?notify('Wine Gecko is added','Web pages inside Windows programs (a game\'s news, store or help) are drawn now.'):notify('Wine is installed','Windows programs (.exe, .msi) now open with it. Installed programs appear in the Start menu.'));return true}
  msg.textContent=j.crashed?jobCrashText(j):'Wine could not be installed: '+((j.log||'').trim().split('\n').pop()||'');return false}
