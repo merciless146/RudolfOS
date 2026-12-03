@@ -3845,6 +3845,13 @@ the account's (Documents, Pictures and Downloads there are the account's: rudolf
   the file is in the chosen folder; "Desktop" saves to the desktop.
 - **Order:** item 5 and item 4's GTK switches first (small, and the owner's case), with item 3; then items 1 and 2 (Freebuff), which
   every asker then uses. A promotion to stable waits for this part (the owner: "add the fix to 1.6.3").
+- **Status (2026-12-03):** items 1 and 2 are in on `p22-explorer-pick`, one PR to `main` for Claude's review. `explorerPick` is
+  File Explorer's choose mode (`desktop/xpick63.js`; the window hooks in `desktop/files25.js`), `fileDlg` and `lxFileDialog` ask
+  it (the old lxFileDialog dialog is gone), and the page's own pickers that choose the account's files do too: Packages › Install
+  from a file…, a VPN's file, Restore a backup (Settings and Office's Open), the Media player's Files…, the Game Boy and Flash
+  players' open, Emu's Open a file…, and Add games. Its page test is `iso/qt/shell2/xpick63_t.js` (37 checks, workflow
+  `.github/workflows/xpick63-check.yml`); the portal's qemu checks (`p160_t.py`, `nportal160_t.sh`, `upd_t.py`) now look at the
+  `.xpk` bar and a save outside the page in Downloads. Items 3, 4 and 5 (rudolf-launch, rudolf-debian, rui) are Claude's.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,

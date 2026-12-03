@@ -8,6 +8,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New: **File Explorer is the one file chooser** (docs/plan-1.6.3.md Part 22, items 1 and 2): the desktop's apps, Linux apps
+  and Lite's pages ask `explorerPick`, which opens File Explorer itself — its sidebar, folders, views, search and preview — in a
+  window above the asker and answers the chosen files; nothing in it renames, deletes, moves or creates a file (a save's New
+  folder excepted). A save opens where that asker last saved, Downloads for a website or a Linux app, Documents for an app; an
+  open in Pictures, Music or Videos for those kinds, else that asker's last folder, else Documents; a website or a Linux app is
+  handed files only from the account's own folders and the drives.
 - New: **Format a USB stick** (docs/plan-1.6.3.md Part 16, items 1, 2, 3 and 6): right-click a stick or memory card in File Explorer's
   Drives › Format…, Settings › Storage and backup › Drives beside each one, and Settings › Update and recovery › Format… beside a
   Rudolf OS stick ("Make it an ordinary stick again"). The dialog says what is on the drive and its size, offers FAT32, exFAT, NTFS or

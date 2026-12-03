@@ -518,3 +518,15 @@ html.dark .ssbar{background:#1e293b}html.dark .ssq{background:#0f172a;border-col
 @media (prefers-reduced-motion:reduce){.sshit{animation:none;outline:2px solid var(--ac)}}
 /* 1.6.1: File Explorer: a list that takes what is dragged over it (into the folder it shows) */
 .xp25 .xc.xdt{outline:2px dashed var(--ac);outline-offset:-3px}.xp25 .xc{position:relative}
+
+/* 1.6.3 (docs/plan-1.6.3.md Part 22, items 1-2): File Explorer as the one file chooser -- its bar at the bottom of the window */
+.xpk{display:flex;flex-direction:column;gap:4px;padding:7px 9px;border-top:1px solid var(--bd,#c9c9c9);background:var(--wbg,#fff)}
+.xpk-r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.xpk-l{display:flex;gap:5px;align-items:center;font-size:12px;white-space:nowrap}
+.xpk-nm{min-width:210px;max-width:46vw}
+.xpk-ty{max-width:210px}
+.xpk-what{flex:1;min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.9}
+.xpk-what.bad{opacity:.62}
+.xpk-end{justify-content:flex-end}
+.xpk-end .xpk-msg{margin-right:auto;border:0;background:none;color:#b91c1c;font-size:12px}
+.xpk-ok{min-width:84px}

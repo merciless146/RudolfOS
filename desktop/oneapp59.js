@@ -377,7 +377,7 @@ if(ONEAPP&&typeof A=='object'){A.wineold=()=>{if(typeof woOffer=='function')woOf
 if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||'',q.get('p')||'').catch(e=>console.warn(e)).finally(async()=>{try{if(window.__rudolfLsFlush)await window.__rudolfLsFlush()}catch(e){}oaFin({})})};
  A.storgo=()=>{const q=ONEAPP.q,w=oaW(),p=q.get('p')||'';
   if(w=='home')return explorer(homePath());if(w=='dl')return explorer(downloadsPath());if(w=='dups'&&typeof dupWindow=='function')return dupWindow(homePath());if(w=='trash')return trash();
-  if(w=='backup')return backupAll();if(w=='restore'){const f=document.createElement('input');f.type='file';f.accept='.zip';f.onchange=async()=>{const x=f.files[0];if(!x)return;try{await restoreAll(x)}catch(e){notify('Restore failed',e.message,{kind:'error'})}};f.click();return}
+  if(w=='backup')return backupAll();if(w=='restore'){explorerPick({mode:'open',types:[['Backups',['ZIP']]],who:'Settings'}).then(async pick=>{if(!pick)return;try{await restoreAll(xpickFileOf(pick[0]))}catch(e){notify('Restore failed',e.message,{kind:'error'})}});return}
   if(w=='keep'&&typeof kfMake=='function')return kfMake(null,()=>{});
   if(w=='applinux'){const W=appStore();const b=W&&W.body.querySelector(".tmtabs button[data-t='linux']");b&&b.click();return}
   if(w=='steam'||w=='emu'){const k=w=='steam'?Object.keys(APPS).find(x=>/^lx:.*valvesoftware\.Steam/i.test(x)):Object.keys(APPS).find(x=>APPS[x].name=='Emu');return k&&launch(k)}

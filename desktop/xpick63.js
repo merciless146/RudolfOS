@@ -1,0 +1,140 @@
+/* ===== 1.6.3 (docs/plan-1.6.3.md Part 22, items 1 and 2): File Explorer is the one file chooser =====
+   explorerPick({mode:'open'|'save', multiple, types:[[label,[EXT,...]],...] | accept:['image/png',...], name, title, who,
+   start, outside}) opens File Explorer itself -- its sidebar, folders, views, sort, search and preview -- in a window of its
+   own above the asker, and answers a Promise: the chosen page paths (['C:',...] arrays), one or several, or null if it was
+   cancelled. Nothing in it can be renamed, deleted, moved or created (a save's "New folder" is the one exception).
+
+   Where it opens: a picture is asked for: Pictures; music: Music; a video: Videos; else the folder that asker last used
+   (kept for the account in its settings, per asker), else o.start, else Documents. A save opens where that asker last saved,
+   else Downloads when the asker is outside the page (a website, a Linux app), else Documents.
+
+   o.outside (a website, a Linux app, Lite's pages): only places a real file can be handed over from are offered -- the
+   account's own folders as they are on disk (Desktop, Documents, Downloads, Music, Pictures, Videos) and the drives; C:'s
+   system folders (WINDOWS, PROGRAMS, USERS), another account's and the Trash are greyed with the reason. */
+const XPK_HOME=[['DESKTOP','Desktop'],['DOCUMENTS','Documents'],['PICTURES','Pictures'],['MUSIC','Music'],['VIDEOS','Videos'],['DOWNLOADS','Downloads']];
+const xpickK=()=>'bd95xpickwho:'+uid();
+function xpickMemo(){return ld(xpickK(),{})}
+function xpickMemoSet(who,which,p){if(!who||!Array.isArray(p)||!p.length)return;const m=xpickMemo(),k=who.toLowerCase();m[k]=m[k]||{};
+ m[k][which]=p.slice();svj(xpickK(),m)}
+/* the types asked for, as [[label,[EXT,...]],...]; an accept list of MIME types becomes the kinds it names */
+const XPK_MIME={'image/png':['PNG'],'image/jpeg':['JPG','JPEG'],'image/gif':['GIF'],'image/webp':['WEBP'],'image/svg+xml':['SVG'],'image/bmp':['BMP'],
+ 'audio/mpeg':['MP3'],'audio/ogg':['OGG'],'audio/wav':['WAV'],'audio/flac':['FLAC'],'video/mp4':['MP4'],'video/webm':['WEBM'],'application/pdf':['PDF'],
+ 'application/zip':['ZIP'],'text/plain':['TXT'],'text/csv':['CSV'],'application/json':['JSON']};
+function xpickTypes(o){if(o.types&&o.types.length)return o.types.map(t=>[t[0],[...(t[1]||[])].map(e=>String(e).toUpperCase())]);
+ const acc=o.accept||[];const exts=[];acc.forEach(t=>{(XPK_MIME[t]||(/^image\//.test(t)?['PNG','JPG','JPEG','GIF','WEBP']:/^audio\//.test(t)?['MP3','OGG','WAV','FLAC']:/^video\//.test(t)?['MP4','WEBM']:[])).forEach(e=>exts.includes(e)||exts.push(e))});
+ return exts.length?[['Files',exts]]:[]}
+function xpickKind(types){const all=types.flatMap(t=>t[1]);if(!all.length)return '';
+ const n=k=>all.filter(e=>k.test(e)).length, tot=all.length;
+ if(n(/^(PNG|JPE?G|GIF|WEBP|BMP|SVG|HEIC|TIFF?|ICO|AVIF)$/)==tot)return 'PICTURES';
+ if(n(/^(MP3|OGG|WAV|FLAC|M4A|AAC|OPUS|MIDI?)$/)==tot)return 'MUSIC';
+ if(n(/^(MP4|WEBM|MKV|MOV|AVI|M4V|OGV)$/)==tot)return 'VIDEOS';
+ return ''}
+function xpickDir(p){let c=Array.isArray(p)&&p.length?p.slice():null;if(!c)return null;while(c.length>1&&!isDir(node(c)))c=c.slice(0,-1);return isDir(node(c))?c:null}
+function xpickStart(o){const save=o.mode=='save',who=(o.who||'').toLowerCase(),m=(xpickMemo()[who]||{});
+ const want=save?m.save:m.open;if(!want&&!save){const k=xpickKind(xpickTypes(o));if(k)return homePath(k)}
+ const d=xpickDir(want);if(d)return d;
+ const s=xpickDir(o.start);if(s)return s;
+ if(save)return o.outside?downloadsPath():homePath('DOCUMENTS');
+ /* an open with no types and no history: the asker's own folder if it said one, else Documents (the brief's order) */
+ return homePath('DOCUMENTS')}
+function xpickTitle(o){const save=o.mode=='save';return (o.title||(save?'Save a file':'Choose a file'))+(o.who?' for '+o.who:'')}
+/* (what a website or a Linux app may be handed: the account's own folders as they are on disk, and the drives) */
+function xpickRealOk(path){return XPK_HOME.some(([k])=>{const h=homePath(k);return pkey(h)==pkey(path.slice(0,h.length))})}
+function xpickAllowed(path,remote){if(remote)return{ok:true};if(path.length==1)return{ok:true};if(xpickRealOk(path))return{ok:true};
+ return{ok:false,why:'A website or a Linux app can only be handed files from your own folders (Desktop, Documents, Downloads, Music, Pictures and Videos), or from a drive.'}}
+/* a page file's bytes or text, for the page's own pickers (a data: URL holds the bytes) */
+function xpickValue(p){const v=typeof p=='string'?p:node(p);if(typeof v!='string')return null;
+ if(!/^data:/.test(v))return{text:v,mime:''};
+ const c=v.indexOf(','),head=v.slice(5,c),b64=/;base64$/i.test(head),mime=head.replace(/;base64$/i,'')||'application/octet-stream',body=v.slice(c+1);
+ if(!b64)return{text:decodeURIComponent(body),mime};
+ const s=atob(body),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return{bytes:u,mime}}
+function xpickTextOf(p){const d=xpickValue(p);if(!d)return null;return d.text!=null?d.text:new TextDecoder().decode(d.bytes)}
+function xpickFileOf(p){const d=xpickValue(p);if(!d)return null;return new File([d.bytes||d.text||''],Array.isArray(p)?p.at(-1):'file',{type:d.mime||'text/plain'})}
+/* the question a website's or an app's chooser cannot answer for itself: "Replace it?" */
+function xpickAsk(text){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';
+ o.innerHTML="<div class='rmbox' role='dialog' aria-label='Replace it?' style='max-width:420px'><h3>Replace it?</h3><p class='msg'></p><div class='rmrow'><button class='xpk-no'>Cancel</button><button class='pri xpk-yes'>Replace</button></div></div>";
+ o.querySelector('.msg').textContent=text;document.body.appendChild(o);typeof promptFront=='function'&&promptFront(o);
+ const end=v=>{o.remove();res(v)};o.querySelector('.xpk-no').onclick=()=>end(false);o.querySelector('.xpk-yes').onclick=()=>end(true);
+ o.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')end(false);else if(e.key=='Enter')end(true)});o.querySelector('.xpk-yes').focus()})}
+/* ---------- the chooser's bar, mounted into a File Explorer window (files25.js's explorer(start,{pick:...})) ---------- */
+function xpickMount(W,o){const mode=o.mode=='save'?'save':'open',save=mode=='save',types=xpickTypes(o),multiple=!!o.multiple&&!save;
+ const st={o,mode,save,multiple,types,ty:0,filter:'',done:false};
+ W.__xpk=st;
+ /* (the commands that change files are not offered; a save keeps New folder, as File Explorer's Save as does) */
+ const cmd=W.body.querySelector('.xcmd');if(cmd){cmd.hidden=true;cmd.style.display='none'}
+ const bar=document.createElement('div');bar.className='xpk';bar.setAttribute('role','group');bar.setAttribute('aria-label',save?'Save':'Open');
+ bar.innerHTML=`<div class='xpk-r'><span class='xpk-what' role='status'></span>${save?"<label class='xpk-l xpk-nl'>Name<input class='xpk-nm' spellcheck='false' autocomplete='off'></label>":''}<label class='xpk-l xpk-tl'>Type<select class='xpk-ty'></select></label></div>
+ <div class='xpk-r xpk-end'>${save?"<button class='xpk-new' title='New folder here'>📁 New folder</button>":''}<button class='xpk-c'>Cancel</button><button class='pri xpk-ok'></button></div>`;
+ const stat=W.body.querySelector('.stat');W.body.insertBefore(bar,stat);
+ const q=s=>bar.querySelector(s),ty=q('.xpk-ty'),nm=q('.xpk-nm'),ok=q('.xpk-ok'),what=q('.xpk-what');
+ const setMsg=t=>{what.textContent=t||'';what.classList.remove('bad')};
+ types.concat([['All files',['*']]]).forEach((t,i)=>{const op=document.createElement('option');op.value=i;op.textContent=t[0];ty.appendChild(op)});
+ /* the list is filtered by the chosen type, in an open as in a save (a folder is always shown) */
+ st.match=n=>{if(!types.length)return true;const t=types[st.ty];if(!t||t[1][0]=='*')return true;const e=(n.split('.').pop()||'').toUpperCase();return n.includes('.')&&t[1].includes(e)};
+ const withExt=n=>{const t=types[st.ty];if(!t||t[1][0]=='*'||!n)return n;const e=(n.split('.').pop()||'').toUpperCase();if(t[1].includes(e))return n;
+  const known=types.some(x=>x[1].includes(e));return(known?n.replace(/\.[^.]*$/,''):n)+'.'+t[1][0]};
+ if(save&&o.name){nm.value=o.name;const x=(o.name.split('.').pop()||'').toUpperCase(),i=types.findIndex(t=>t[1].includes(x));if(i>=0)st.ty=i}
+ const P=()=>W.__pick.pn();
+ const selPaths=()=>W.__pick.selPaths();
+ const finish=v=>{if(st.done)return;st.done=true;try{W.close()}catch(e){}st.res&&st.res(v)};
+ st.finish=finish;
+ const okName=()=>{let v=(nm.value||'').trim();if(!v)return setMsg(save?'Type a name for the file.':'Choose a file.');
+  if(/[\\/]/.test(v))return setMsg('A name cannot contain \\ or /.');
+  if(save&&!/\.[A-Za-z0-9]{1,5}$/.test(v))v=withExt(v);v=v.toUpperCase();
+  if(!(typeof validName=='function'?validName(v):v.length<=60))return setMsg('That name is not allowed (no \\ / : * ? " < > |, at most 60 characters).');
+  const p=[...P().path,v],n=node(p);
+  if(n!==undefined){xpickAsk('“'+v+'” already exists here. Replace it?').then(yes=>{if(!yes)return;xpickTake(p)});return}
+  xpickTake(p)};
+ const xpickTake=p=>{xpickMemoSet(o.who,'save',p.slice(0,-1));finish([p])};
+ const openNow=()=>{const s=selPaths();if(!s.length)return setMsg('Choose a file first.');
+  if(!multiple&&s.length!=1)return setMsg('Choose one file.');
+  const one=s[0];if(s.length==1&&isDir(node(one)))return W.__pick.go(P(),one);
+  xpickMemoSet(o.who,'open',one.slice(0,-1));finish(multiple?s:[one])};
+ ok.textContent=save?'Save':'Open';ok.disabled=save?false:true;
+ const sync=()=>{if(!save){const s=selPaths();ok.disabled=!(s.length&&(multiple||s.length==1));
+   what.textContent=s.length? s.map(p=>p.at(-1)).join(', ') : 'Choose a file.';what.classList.toggle('bad',!s.length)}};
+ st.sync=sync;
+ /* the window's own drawing calls this after each draw: the bar's state and the type filter */
+ W.__pick.bar=sync;
+ q('.xpk-c').onclick=()=>finish(null);
+ ok.onclick=()=>save?okName():openNow();
+ if(save)q('.xpk-new').onclick=()=>W.__pick.create(1);
+ ty.onchange=()=>{st.ty=+ty.value;if(save&&nm.value.trim())nm.value=withExt(nm.value.trim());W.__pick.draw()};
+ if(nm)nm.addEventListener('input',()=>st.done||setMsg(''));
+ /* Enter is Open/Save, Esc is Cancel; the arrows and typing stay File Explorer's */
+ W.el.addEventListener('keydown',e=>{const k=e.key,t=e.target;
+  if(k=='Escape'){e.preventDefault();e.stopPropagation();finish(null)}
+  else if(k=='Enter'&&!(t.tagName=='BUTTON'||t.tagName=='SELECT'||t.tagName=='A')){if(t.tagName=='INPUT'&&!t.classList.contains('xpk-nm'))return;   /* (the address bar's and the search box's own Enter stay theirs) */
+   e.preventDefault();e.stopPropagation();save?okName():openNow()}},true);
+ o.match=st.match;   /* (files25's names() filters by PICK.match: the chooser's type list) */
+ sync();W.__pick.draw();setTimeout(()=>{(save?nm:W.body.querySelector('.xc'))?.focus()},60);
+}
+/* a double-click in a chooser: a folder opens (File Explorer's own), a file is chosen (an open) or named (a save) */
+function xpickEnter(W,p){const st=W.__xpk;if(!st)return false;
+ if(isDir(node(p)))return W.__pick.go(W.__pick.pn(),p);
+ const nm=W.body.querySelector('.xpk-nm');
+ if(st.save){if(nm){nm.value=p.at(-1);st.sync&&st.sync()}return true}
+ W.__pick.pn().sel=new Set([pkey(p)]);W.__pick.markSel();st.sync&&st.sync();
+ const s=W.__pick.selPaths();W.__xpk.finish(st.multiple?s:[p]);return true}
+/* the keys a chooser keeps: the arrows, Enter, Backspace, Alt+Left, Ctrl+A, Escape; nothing that changes files */
+function xpickKeys(e,W){const k=e.key,c=e.ctrlKey||e.metaKey;if(e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;
+ if(k=='Escape'){e.preventDefault();W.__xpk.finish(null);return}
+ if(c&&k.toLowerCase()=='a'){const pn=W.__pick.pn(),st=W.__xpk;pn.sel=new Set(W.__pick.rows().filter(r=>isDir(r.v)||!st.match||st.match(r.n)).map(r=>pkey(r.p)));W.__pick.markSel();W.__xpk.sync();e.preventDefault();return}
+ if(k=='Enter'||k=='ArrowDown'||k=='ArrowUp'||k=='Backspace'||(e.altKey&&k=='ArrowLeft')){ /* (File Explorer's own) */ return false }
+ e.preventDefault()}
+/* the right-click menu for a chooser: look, do not touch */
+function xpickCtx(x,y,W){const pn=W.__pick.pn();const s=W.__pick.selPaths(),one=s.length==1?s[0]:null;
+ cmenu(x,y,[[one&&isDir(node(one))?'Open':'Open',()=>{if(one)W.__pick.go(pn,isDir(node(one))?one:one.slice(0,-1))},!!one,{icon:'↗'}],'-',
+  ['View as details',()=>{pn.view='list';W.__pick.draw()},true,{check:pn.view=='list'}],['View as icons',()=>{pn.view='icons';W.__pick.draw()},true,{check:pn.view=='icons'}],
+  ['View as thumbnails',()=>{pn.view='thumbs';W.__pick.draw()},true,{check:pn.view=='thumbs'}],'-',['Refresh',()=>W.__pick.draw(),true,{key:'F5'}],
+  ['Folder properties',()=>W.__pick.props(pn.path),!pn.special&&!pn.remote]],{title:pn.remote?pn.remote.label:pn.path.join('\\')})}
+/* the sidebar: what a website or an app may not be handed is greyed, with the reason */
+function xpickSide(side,W){const st=W.__xpk;if(!st||!st.o.outside)return;
+ const deny=new Set(['Home','Programs','Trash','Recent','Games (Emu library)']);
+ side.querySelectorAll('.xsi').forEach(d=>{const lab=((d.querySelector('span')||{}).textContent||'').trim();
+  if(deny.has(lab)){d.dataset.no='1';d.style.opacity='.45';d.title='A website or a Linux app can only be handed files from your own folders (Desktop, Documents, Downloads, Music, Pictures and Videos), or from a drive.';d.setAttribute('aria-disabled','true')}
+  else{d.removeAttribute('data-no');d.style.opacity='';d.removeAttribute('aria-disabled')}})}
+/* explorerPick: the answer is the chosen page paths, or null */
+function explorerPick(o){o=o||{};const mode=o.mode=='save'?'save':'open',start=xpickStart(o),types=xpickTypes(o);
+ return new Promise(res=>{const W=explorer(start,{pick:true,mode,multiple:!!o.multiple&&mode!='save',types,name:o.name,title:xpickTitle(o),who:o.who,outside:!!o.outside,resolve:res});
+  if(W.__xpk)W.__xpk.res=res});}
