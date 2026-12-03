@@ -492,17 +492,18 @@ Chromium on the Chromium desktop and on Native (its own Chromium, 1.6.3 Part 4),
 3. **Each tab's memory in its tooltip: built in 1.6.3** (Part 4, "Each tab's memory in its tooltip"; desktop/oratip63.js, rudolf-launch's
    trace of each window's frames): resting the mouse on a tab for 0.6 s shows its title, address and memory ("Memory: 180 MB", the
    frames of other sites said apart, a tab sharing its process with others said so, a freed tab "none until you choose it"; Lite:
-   WebKit does not say which process shows which tab, so the page processes together). The owner asking for it again says it is
-   not showing for them, so this item is to find out why and fix it, before anything new: the owner's machines and the three
-   engines (the Dell on Native, the Vivobook, Chromium and Lite), the tooltip at all (or only the title), the memory line ("not
-   known" after 8 s?), Oracle's own Chromium's file (rudolf-tabmem-o*.json) and rudolfd's processes reply ("oframes"). Its tests
-   (oratip63_t.js 24/24) use a stand-in rudolfd; this item adds one with a real Chromium shell, real tabs and rudolfd's real reply,
-   end to end, so a break between them is caught. (Claude: a diagnosis, with the owner's logs; a fix may go to Freebuff.)
+   WebKit does not say which process shows which tab, so the page processes together). **The owner, 2026-12-03 05:32 CST: "It
+   shows the memory correctly on Chromium. I am not sure if it does on Native yet."** So it works where it was checked; this item is
+   to confirm it on Native (Oracle's own Chromium: rudolf-launch --oracle writes rudolf-tabmem-o*.json, rudolfd's processes reply
+   passes it on as "oframes") and on Lite (the page processes together), and to fix whatever differs there. Its tests
+   (oratip63_t.js 24/24) use a stand-in rudolfd; this item adds one with Oracle's own Chromium, real tabs and rudolfd's real
+   reply, end to end, so a break between them on Native is caught. (Small; Freebuff may take the test, Claude any fix in
+   rudolf-launch or rudolfd.)
 - **Weight:** 0 MB (Chromium's DevTools front end and WebKit's inspector are in the engines already; View source is a page);
   nothing at idle, nothing until it is used.
 - **The owner's checklist:** Ctrl+U on a page (and a Tor window's page, which still loads through Tor); with "Developer tools for
   websites" on, F12 on a website (its tools, not the desktop's) and nothing in a Tor window; off, nothing; the mouse on a tab: its
-  memory, on the Dell (Native) and the Vivobook (Chromium, Lite).
+  memory on the Dell (Native) and on Lite (Chromium: confirmed by the owner, 2026-12-03).
 
 ## The order
 The owner's list is the gap analysis' ranking, and this plan keeps that numbering: Part 1 is a security gap, Part 5
@@ -521,8 +522,8 @@ longest (Part 4 needs a Windows computer to test on).
    it, and its measurement waits on the Vivobook. Built on Part 9's one helper (item 4), so the two go together.
 9. **Part 9** — Rudolf OS's own partition: the one encryption helper first (Bring your files moved onto it), then growing,
    then encryption beside another system (with Part 8), shrinking last (from Recovery); after 1.6.3 Part 12's install beside.
-10. **Part 10** — Oracle for web developers: item 3 (why the tab's memory does not show) first, as soon as the owner's logs are in
-    (it is a fault in what 1.6.3 built); item 1 (View source) beside the other parts (Freebuff); item 2 (Inspect) after its first
+10. **Part 10** — Oracle for web developers: item 3 (the tab's memory, working on Chromium, confirmed on Native and Lite) first,
+    as it is small; item 1 (View source) beside the other parts (Freebuff); item 2 (Inspect) after its first
     step shows how Chromium's DevTools opens for a tab over the pipe.
 
 ## What 1.6.4 weighs
