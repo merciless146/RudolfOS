@@ -3,8 +3,8 @@
  * the devices paired or found) drawn as btPanel draws it, asked again every 8 s while nothing is being done; the On switch
  * (bt/power?on=), Search for devices (bt/scan?s=15, the list asked again every 3 s while it searches), Let this computer be found
  * (bt/visible), and each device's Pair, Connect, Disconnect and Forget (bt/pair|connect|disconnect|remove?mac=), every button off
- * while one is at work, with the page's words for what happened. While the page is open and Bluetooth is on, the pairing question
- * (bt/ask, answered with bt/answer?ok=) is asked as the page's btAskBox asks it. GPL-2.0-or-later.
+ * while one is at work, with the page's words for what happened. The pairing question (bt/ask, the page's btAskBox) is the native
+ * shell's (rudolf-native.c tick_btask), asked wherever you are, not only while this page is open (1.6.3). GPL-2.0-or-later.
  */
 #define _GNU_SOURCE
 #include <stdio.h>
@@ -17,9 +17,8 @@ static char *BTJ;                /* (its words: drawn again only when they chang
 static int BUSY, SEARCHING;
 static char *SAY; static int SAY_OK;   /* .btmsg */
 static GtkWidget *ALIVE;         /* (the page still open: a part of it, weakly held) */
-static guint TICK, ASKT, SCANT;
+static guint TICK, SCANT;
 static int KEEPST;               /* (drawn again with the status kept: not asked for again) */
-static char *ASKED;              /* the question being asked (its t) */
 
 static int btshow(void) { return ALIVE != NULL; }
 static RuiJ *bt_get(void) { return rui_get("/api/bt"); }
@@ -92,13 +91,11 @@ static gpointer act_thread(gpointer p)
 	if (a->code != 200) snprintf(a->err, sizeof a->err, "%s", set_jstr(j, "error", a->code ? "" : "rudolfd did not answer"));
 	rui_jfree(j); g_free(out); g_idle_add(act_done, a); return NULL;
 }
-static gboolean ask_now(gpointer d);
-static gboolean ask_soon(gpointer d) { (void)d; ask_now(NULL); return G_SOURCE_REMOVE; }
 static void act(RuiJ *d, const char *what, const char *fmt)
 {
 	if (BUSY) return; BUSY = 1; Act *a = g_new0(Act, 1); snprintf(a->what, sizeof a->what, "%s", what); snprintf(a->mac, sizeof a->mac, "%s", set_jstr(d, "mac", ""));
 	char *n = bt_name(d); snprintf(a->nm, sizeof a->nm, "%s", n); snprintf(a->ok, sizeof a->ok, fmt, n);
-	if (!strcmp(what, "pair")) { char b[300]; snprintf(b, sizeof b, "Pairing with %s… keep it in pairing mode. A phone shows a code: check it matches the one shown here.", n); say(b, 1); g_timeout_add(1500, ask_soon, NULL); }
+	if (!strcmp(what, "pair")) { char b[300]; snprintf(b, sizeof b, "Pairing with %s… keep it in pairing mode. A phone shows a code: check it matches the one shown here.", n); say(b, 1); }
 	else say("Working…", 1);
 	g_free(n); set_note("bt %s %s", what, a->mac); redraw(); g_thread_unref(g_thread_new("bt", act_thread, a));
 }
@@ -184,25 +181,6 @@ static void on_search(GtkButton *b, gpointer d)
 	Bg *g = g_new0(Bg, 1); g->what = 1; SCANT = g_timeout_add(3000, scan_tick, NULL); redraw(); g_thread_unref(g_thread_new("bt", bg_thread, g));
 }
 
-/* ---- the pairing question (btAskBox): asked every 2 s while Bluetooth is on and the page is open */
-static void ask_answer(int i, void *d)
-{
-	(void)d; const char *k = ASKED ? ASKED : ""; (void)k; if (i < 0) return;
-	char *out = NULL; rui_http("POST", i == 1 ? "/api/bt/answer?ok=1" : "/api/bt/answer?ok=0", NULL, 0, &out, NULL); g_free(out); set_note("bt answer %d", i == 1);
-}
-static gboolean ask_now(gpointer d)
-{
-	(void)d; if (!btshow()) { ASKT = 0; return G_SOURCE_REMOVE; } if (!BT || !rui_jbool(BT, "powered")) return G_SOURCE_CONTINUE;
-	RuiJ *r = rui_get("/api/bt/ask"); RuiJ *a = rui_jprop(r, "ask");
-	if (!a || rui_jtype(a) != 5) { g_free(ASKED); ASKED = NULL; rui_jfree(r); return G_SOURCE_CONTINUE; }
-	char t[64]; snprintf(t, sizeof t, "%g", rui_jnum(a, "t", 0)); if (ASKED && !strcmp(ASKED, t)) { rui_jfree(r); return G_SOURCE_CONTINUE; }
-	g_free(ASKED); ASKED = g_strdup(t);
-	const char *kd = set_jstr(a, "kind", ""), *nm = set_jstr(a, "name", ""), *code = set_jstr(a, "code", ""); char b[400];
-	if (!strcmp(kd, "confirm")) { snprintf(b, sizeof b, "Pair with %s? Choose Yes only if it shows the same code:\n\n%s", *nm ? nm : "this device", code); const char *const B[2] = { "No", "Yes, pair" }; rui_confirm(SW, "🔵 Bluetooth pairing", b, B, 2, 1, ask_answer, NULL); set_note("ask bt confirm %s", code); }
-	else if (!strcmp(kd, "accept")) { snprintf(b, sizeof b, "%s wants to pair with this computer.", *nm ? nm : "A Bluetooth device"); const char *const B[2] = { "Don't pair", "Pair" }; rui_confirm(SW, "🔵 Bluetooth pairing", b, B, 2, 1, ask_answer, NULL); set_note("ask bt accept"); }
-	else if (!strcmp(kd, "keyboard")) { snprintf(b, sizeof b, "Type this code on %s, then press Enter:\n\n%s", *nm ? nm : "the keyboard", code); const char *const B[1] = { "OK" }; rui_confirm(SW, "🔵 Bluetooth pairing", b, B, 1, 0, NULL, NULL); set_note("ask bt keyboard %s", code); }
-	rui_jfree(r); return G_SOURCE_CONTINUE;
-}
 static gboolean tick(gpointer d)
 {
 	/* (the page's: drawn again every 8 s while nothing is being done) */
@@ -241,6 +219,5 @@ void page_bt(void)
 		GtkWidget *w = p_msg_m(SAY && *SAY ? m : "", 0, 10, 0); p_label_named("btmsg", w); g_free(e); g_free(m);
 		if (ALIVE) g_object_remove_weak_pointer(G_OBJECT(ALIVE), (gpointer *)&ALIVE); ALIVE = w; g_object_add_weak_pointer(G_OBJECT(w), (gpointer *)&ALIVE); }
 	if (!TICK) TICK = g_timeout_add(8000, tick, NULL);
-	if (!ASKT) ASKT = g_timeout_add(2000, ask_now, NULL);
 	set_note("bt %s %d %d", ad ? "adapter" : "none", np, nn);
 }
