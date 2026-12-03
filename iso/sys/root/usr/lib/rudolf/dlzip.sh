@@ -17,7 +17,8 @@
 #                            "dest FOLDER", and which names of it this extraction put there with "top NAME" (the page's antivirus
 #                            reads, quarantines and deletes only inside one of those, never in another file of that folder).
 #                            Either way: "progress I N NAME" while unpacking, "dir PATH" for
-#                            each folder, "file PATH<tab>NAME ON THE DISK<tab>SIZE" for each file; ends "done FILES BYTES",
+#                            each folder, "file PATH<tab>NAME ON THE DISK<tab>SIZE" for each file (INTO: PATH the name in the
+#                            ZIP, so a top-level name given a free name here is still the ZIP's); ends "done FILES BYTES",
 #                            "stopped FILES BYTES" (Cancel) or "error MESSAGE". The same lines (but progress) go to OUT.
 # The ZIP is never read or unpacked as root: as the desktop user (su), with its names given as arguments, never in a
 # command line. Entries with ".." or an absolute path refuse the whole ZIP; links are removed, never followed.
@@ -143,18 +144,20 @@ if [ "$M" = beside ] || [ "$M" = into ]; then
 		put=0
 		while IFS= read -r e; do
 			b=${e##*/}; to=$b; k=2
+			# the next free name before the extension, as the flat move's ("readme (2).txt"), never after it
+			case "$b" in ?*.*) st=${b%.*}; ex=.${b##*.};; *) st=$b; ex="";; esac
 			if [ -e "$L/$to" ] || [ -L "$L/$to" ]; then
 				if [ "$S" = replace ]; then
 					rm -rf "$L/$to" || fail "$b could not be replaced."
 				else
 					while [ -e "$L/$to" ] || [ -L "$L/$to" ]; do
 						[ $k -lt 10000 ] || fail "There is no free name for $b in that folder."
-						to="$b ($k)"; k=$((k+1))
+						to="$st ($k)$ex"; k=$((k+1))
 					done
 				fi
 			fi
 			mv "$e" "$L/$to" || fail "$b could not be put in that folder."
-			echo "top $to"; printf '%s\n' "$L/$to" >> "$R"; put=$((put+1))
+			echo "top $to"; printf '%s\t%s\n' "$b" "$to" >> "$R"; put=$((put+1))
 		done < "$T"
 		rm -rf "$U" "$T"; U=""
 		[ "$put" -gt 0 ] || fail "The ZIP holds nothing to put in that folder."
@@ -165,20 +168,32 @@ if [ "$M" = beside ] || [ "$M" = into ]; then
 		find "$L" -mindepth 1 -type d | sort | while IFS= read -r d; do echo "dir ${d#"$L"/}"; done
 	else
 		# only what this extraction put there -- the names it moved in and what is under them, never what the folder already held
-		while IFS= read -r r; do [ -d "$r" ] && find "$r" -type d; done < "$R" | sort | while IFS= read -r d; do echo "dir ${d#"$L"/}"; done
+		while IFS="$TAB" read -r zt dt; do [ -d "$L/$dt" ] && find "$L/$dt" -type d; done < "$R" | sort | while IFS= read -r d; do echo "dir ${d#"$L"/}"; done
 	fi
 	W=$(mktemp "$D/.unzip-files-XXXXXX") || fail "$FOLD cannot be written."
 	if [ "$M" = beside ]; then
 		find "$L" -type f -exec stat -c '%s %n' {} + > "$W"
 	else
-		while IFS= read -r r; do [ -f "$r" ] && stat -c '%s %n' "$r"; [ -d "$r" ] && find "$r" -type f -exec stat -c '%s %n' {} +; done < "$R" > "$W"
+		# the name in the ZIP first (what the page reads as the file in it, as the antivirus names it), then the name on the disk:
+		# a top-level name given the next free one changes only there
+		while IFS="$TAB" read -r zt dt; do d=$L/$dt
+			if [ -f "$d" ]; then printf '%s\t%s\t%s\n' "$(stat -c %s "$d")" "$zt" "$dt"
+			elif [ -d "$d" ]; then find "$d" -type f | while IFS= read -r f; do r=${f#"$L/"}; printf '%s\t%s\t%s\n' "$(stat -c %s "$f")" "$zt/${r#"$dt"/}" "$r"; done; fi
+		done < "$R" > "$W"
 	fi
 	n=0; nb=0
-	while IFS= read -r l; do
-		s=${l%% *}; f=${l#* }; r=${f#"$L"/}
-		n=$((n+1)); nb=$((nb+s))
-		printf 'file %s\t%s\t%s\n' "$r" "$r" "$s"
-	done < "$W"
+	if [ "$M" = beside ]; then
+		while IFS= read -r l; do
+			s=${l%% *}; f=${l#* }; r=${f#"$L"/}
+			n=$((n+1)); nb=$((nb+s))
+			printf 'file %s\t%s\t%s\n' "$r" "$r" "$s"
+		done < "$W"
+	else
+		while IFS="$TAB" read -r s zr dr; do
+			n=$((n+1)); nb=$((nb+s))
+			printf 'file %s\t%s\t%s\n' "$zr" "$dr" "$s"
+		done < "$W"
+	fi
 	rm -f "$W" ${R:+"$R"}
 	echo "done $n $nb"
 	exit 0
