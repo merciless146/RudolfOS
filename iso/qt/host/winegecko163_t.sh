@@ -15,8 +15,8 @@ i686-w64-mingw32-gcc -O2 -o $D/wwhite.exe $H/fixtures/wwhite.c -lddraw -lole32 -
 python3 - "$R/iso/sys/rudolf-debian.c" > $D/gecko.sh <<'E' || { echo "FAIL no WINE_GECKO_SH"; exit 1; }
 import re, sys
 s = open(sys.argv[1]).read(); b = s[s.index('#define WINE_GECKO_SH'):]; b = b[:b.index('#define LR_DIAG_MAX')]
-d = re.search(r'#define WINE_GECKO_DIR "([^"]+)"', s).group(1)
-print(''.join(re.findall(r'"((?:[^"\\]|\\.)*)"', b)).encode().decode('unicode_escape').replace('" WINE_GECKO_DIR "', d))
+d = re.search(r'#define WINE_GECKO_DIR "([^"]+)"', s).group(1); b = b.replace('" WINE_GECKO_DIR "', d)
+print(''.join(re.findall(r'"((?:[^"\\]|\\.)*)"', b)).encode().decode('unicode_escape'))
 E
 grep -q "G=$G;" $D/gecko.sh || { echo "FAIL the script's folder"; cat $D/gecko.sh; exit 1; }
 
