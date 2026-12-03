@@ -8,6 +8,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **"Desktop" in a Linux app's Open and Save dialogs is your Rudolf OS desktop** (it was Debian's own folder of that name),
+  as Documents, Pictures, Music, Videos and Downloads already were (docs/plan-1.6.3.md Part 22, item 5).
 - New: **Format a USB stick** (docs/plan-1.6.3.md Part 16, items 1, 2, 3 and 6): right-click a stick or memory card in File Explorer's
   Drives › Format…, Settings › Storage and backup › Drives beside each one, and Settings › Update and recovery › Format… beside a
   Rudolf OS stick ("Make it an ordinary stick again"). The dialog says what is on the drive and its size, offers FAT32, exFAT, NTFS or

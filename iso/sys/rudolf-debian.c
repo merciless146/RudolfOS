@@ -1132,7 +1132,7 @@ static int cmd_launch(const char *id, const char *file)
 #endif
 #define RB_OPEN_TREE_CLONE 1
 #define RB_MOVE_MOUNT_F_EMPTY_PATH 0x4
-static const char *const RB_NAMES[] = {"Documents", "Pictures", "Music", "Videos", "Downloads", NULL};
+static const char *const RB_NAMES[] = {"Documents", "Pictures", "Music", "Videos", "Desktop", "Downloads", NULL};   /* (Desktop: 1.6.3 Part 22) */
 /* mounts stacked at path (as the keeper sees it) */
 static int rb_count(const char *mi, const char *path)
 {
