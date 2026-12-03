@@ -44,7 +44,10 @@ const rp = () => reps.splice(0).map(r => [r['effective-directive'], r['blocked-u
   const before = await p.evaluate(() => [...document.querySelectorAll('.win.oracle')].pop().querySelector('input.ad,input[type=text]').value);
   // (the frame shown in the last Oracle window: p.frames() also lists other tabs' and windows' frames)
   const fe = await p.evaluateHandle(() => { const W = [...document.querySelectorAll('.win.oracle')].pop(); return [...W.querySelectorAll('iframe')].find(f => f.offsetParent !== null && f.getClientRects().length) || null });
-  const f = (fe.asElement() && await fe.asElement().contentFrame()) || fr(); let clicked = false; if (f) { clicked = await f.evaluate(() => { const a = document.querySelector('a[data-u^="about:files"]') || document.querySelector('a[data-u]'); if (!a) return false; a.click(); return true }) }
+  const f = (fe.asElement() && await fe.asElement().contentFrame()) || fr(); let clicked = false;
+  // (a real click, as a person's: it moves the focus into the page. A script's a.click() leaves it in the address bar the test
+  //  typed into, and Oracle never overwrites the address bar while it has the focus, so where it went would not be shown)
+  if (f) { const d = f.locator('a[data-u^="about:files"]'), a = (await d.count() ? d : f.locator('a[data-u]')).first(); clicked = await a.click({timeout: 5000}).then(() => true, () => false) }
   await p.waitForTimeout(1200);
   const after = await p.evaluate(() => [...document.querySelectorAll('.win.oracle')].pop().querySelector('input.ad,input[type=text]').value);
   ok('5. a link of Oracle\'s own page (data-u) goes where it says', clicked && after != before, {clicked, before, after});
