@@ -1,0 +1,27 @@
+# 1.6.3 (the owner's ThinkPad, 2026-12-03): signing in to an account whose folder holds thousands of files (a Linux app's project
+# checkouts) did nothing for minutes, and Guest signed in meanwhile. home163_t.js: the sign-in reads at most 400 small files,
+# the rest are references to the disk; one sign-in at a time. The home's earlier checks with it. Checks only, nothing published.
+name: Sign-in with many files check
+on:
+  workflow_dispatch:
+  push:
+    branches: ['home-signin*']
+  pull_request:
+    paths: ['desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'iso/qt/shell2/home163_t.js', '.github/workflows/signin163-check.yml']
+permissions: {contents: read}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Chromium (Playwright's)
+        run: npm install --no-save playwright@1 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page built
+        run: cd desktop && python3 build19.py ../iso/www/index.html
+      - name: "home163_t.js: the sign-in with many files, one at a time"
+        run: node iso/qt/shell2/home163_t.js
+      - name: "home56 checks: the home on the disk, unchanged"
+        run: for t in home56_t home56d_t home56m_t home56r_t; do node iso/qt/shell2/$t.js || exit 1; done
