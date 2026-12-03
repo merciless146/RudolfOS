@@ -77,17 +77,21 @@ const check = (file, ...a) => { try { return cp.execFileSync('python3', [path.jo
   await q(`${sel('.scl')}.querySelectorAll('button[title="Remove"]')[0].click()`); await q(`${sel('.scl')}.querySelectorAll('button[title="Move later"]')[0].click()`);
   ok('7. pages taken out and put in order: the first removed, the next two swapped', await q(`${W}.scan.pages.map(p=>p.k).join()=='3,2,4'&&${sel('.scn2')}.textContent=='3 pages scanned.'`), await q(`${W}.scan.pages.map(p=>p.k).join()`));
   if (process.env.SCAN_SHOT) await p.screenshot({path: process.env.SCAN_SHOT});
-  await q(`${sel('.scsave')}.click()`); await until("!!document.querySelector('.fdlg .fdok')");
-  const dlg = await q("(()=>{const d=document.querySelector('.fdlg');return{name:d.querySelector('.fdname').value,path:d.querySelector('.fdpath').value}})()");
-  await q("(()=>{const d=document.querySelector('.fdlg');d.querySelector('.fdname').value='Three pages.pdf';d.querySelector('.fdname').dispatchEvent(new Event('input'));d.querySelector('.fdok').click()})()");
+  /* (1.6.3 Part 22, item 2: the Save dialog is File Explorer's picker window -- explorerPick: its bar .xpk, the name .xpk-nm,
+     Save .xpk-ok, Cancel .xpk-c -- where the .fdlg box was; it uppercases a name on C:, as File Explorer does) */
+  const pick = async () => { await until("!!document.querySelector('.xpk-ok')");
+    return q("(()=>{const P=wins.find(w=>w.body&&w.body.querySelector('.xpk-ok'));return P?{name:P.body.querySelector('.xpk-nm').value,path:P.__pick.pn().path.join('/')}:null})()") };
+  const pickOk = async nm => { await q(`(()=>{const P=wins.find(w=>w.body&&w.body.querySelector('.xpk-ok')),n=P.body.querySelector('.xpk-nm');n.value=${JSON.stringify(nm)};n.dispatchEvent(new Event('input'));P.body.querySelector('.xpk-ok').click()})()`) };
+  await q(`${sel('.scsave')}.click()`); const dlg = await pick();
+  await pickOk('Three pages.pdf');
   await until(`!${W}.scan.busy&&/saved/.test(${sel('.scm')}.textContent)`);
   const pdf = await q("(()=>{const d=node(homePath('DOCUMENTS'));const k=Object.keys(d).find(k=>/^Three pages\\.pdf$/i.test(k));return k?[k,d[k].slice(0,40),d[k]]:null})()");
   let pi = '', cs = [];
   if (pdf) { const f = path.join(T, 'three.pdf'); fs.writeFileSync(f, Buffer.from(pdf[2].split(',')[1], 'base64')); pi = cp.execFileSync('pdfinfo', [f]).toString();
     cs = [[1, 3], [2, 2], [3, 4]].map(([k, pg]) => check(f, 'pdfpage=' + k, 'page=' + (pg - 1), 'dpi=75', 'tol=10')) }
   ok('8. Save as PDF: the Save dialog starts in Documents with "Scan DATE TIME.pdf"; the three pages in their order in one PDF in Documents, each page\'s picture checked', /^Scan \d{4}-\d\d-\d\d \d\d\.\d\d\.pdf$/.test(dlg.name) && /DOCUMENTS/i.test(dlg.path) && pdf && /^data:application\/pdf;base64,/.test(pdf[1]) && /Pages:\s+3/.test(pi) && cs.every(x => /^ok/.test(x)) && M.saves.at(-1).pages == '3,2,4' && M.saves.at(-1).format == 'pdf', [dlg, pdf && pdf[0], pi, cs, M.saves.at(-1)]);
-  await q(`(()=>{${sel('.scfmt')}.value='png';${W}.scan.pages.splice(2,1);${sel('.scsave')}.click()})()`); await until("!!document.querySelector('.fdlg .fdok')");
-  await q("(()=>{const d=document.querySelector('.fdlg');d.querySelector('.fdname').value='Pages.png';d.querySelector('.fdname').dispatchEvent(new Event('input'));d.querySelector('.fdok').click()})()");
+  await q(`(()=>{${sel('.scfmt')}.value='png';${W}.scan.pages.splice(2,1);${sel('.scsave')}.click()})()`); await pick();
+  await pickOk('Pages.png');
   await until(`!${W}.scan.busy&&/saved/.test(${sel('.scm')}.textContent)`);
   const pngs = await q("(()=>{const d=node(homePath('DOCUMENTS'));return Object.keys(d).filter(k=>/^Pages \\d\\.png$/i.test(k)).sort().map(k=>[k,d[k]])})()");
   let pc = []; pngs.forEach(([k, v], i) => { const f = path.join(T, 'p' + i + '.png'); fs.writeFileSync(f, Buffer.from(v.split(',')[1], 'base64')); pc.push(check(f, 'page=' + [2, 1][i], 'dpi=75')) });
@@ -103,9 +107,11 @@ const check = (file, ...a) => { try { return cp.execFileSync('python3', [path.jo
   await q("(()=>{wins.slice().forEach(w=>w.close());explorer(homePath('PICTURES'));return 1})()"); await wait(500);
   const xb = await q("(()=>{const E=wins.find(w=>w.app=='explorer');const b=E&&E.body.querySelector('.xcmd .xscan');if(!b)return null;b.click();return b.previousElementSibling.className})()");
   await until(`${W}&&${sel('.scres')}.options.length>0`);
-  await q(`${W}.scan.pages.push({k:1,url:'',w:1,h:1});${sel('.scsave')}.disabled=false;${sel('.scsave')}.click()`); await until("!!document.querySelector('.fdlg .fdok')");
-  const xp = await q("document.querySelector('.fdlg .fdpath').value"); await q("document.querySelector('.fdlg .fdx').click()");
-  ok('12. File Explorer: "📠 Scan" after Download in its commands; Scan opened from there saves into that folder (the Save dialog starts there)', xb == 'dn' && /PICTURES/i.test(xp), [xb, xp]);
+  await q(`${W}.scan.pages.push({k:1,url:'',w:1,h:1});${sel('.scsave')}.disabled=false;${sel('.scsave')}.click()`);
+  const xp = (await pick()).path; await q("(()=>{const P=wins.find(w=>w.body&&w.body.querySelector('.xpk-c'));P.body.querySelector('.xpk-c').click()})()");
+  /* (1.6.3 Part 22, item 1: a save opens where that asker last saved -- Scan saved in Documents above -- before the folder it was
+     asked from; the old .fdlg took the caller's folder every time, which this asserted until Part 22 changed it) */
+  ok('12. File Explorer: "📠 Scan" after Download in its commands; its Save opens where Scan last saved, as Part 22\'s chooser does', xb == 'dn' && /DOCUMENTS/i.test(xp), [xb, xp]);
   await q("(()=>{wins.slice().forEach(w=>w.close());settings('devs');return 1})()"); await wait(1200);
   const dv = await q("(()=>{const x=document.querySelector('.scn62');return x?[x.querySelector('h4').textContent,x.querySelector('button').textContent]:null})()");
   await q("document.querySelector('.scn62 button').click()"); await wait(500);

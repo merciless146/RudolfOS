@@ -19,6 +19,12 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   two network pop-up pictures, 2.86 % and 2.46 % against its 2 % limit): the image, every update and the check's own runners carry
   it, and it is in the repository with its licences (Apache-2.0 for its build, CC-BY-4.0 for Twemoji's art, the credit in Help ›
   Licences). The recently-closed list's 🗗, which neither Twemoji nor Noto has, is a 🖥 now.
+- Fixed: **the Scan app's pictures, previews and saves were refused** (since Part 34): `desktop/scan62.js` asked for
+  `scan/page` (a preview, and every scanned page) and for `scan/save`'s picture with a GET, while rudolfd's `scan/` answers every
+  request but `find` and `caps` with 405 "use POST". So on an installed Rudolf OS no preview and no page ever arrived: the list
+  stayed empty, the next scan asked for page 1 again, and `rudolf-scan` refused to write over the page it had just kept. It sends
+  POST now. The Scan page test's stand-in refuses a GET as rudolfd does, and its Save steps follow Part 22's File Explorer chooser
+  (the plan's "a save opens where that asker last saved").
 - Fixed: **the Oracle file check's page job, case 1** (about half the runs: round 0's WELCOME.HTM read as "Opening WELCOME.HTM…"):
   the fresh-window wait (#923) stopped at the first height above zero, which the "Opening …" placeholder has (47 px). It now waits
   for the page's own text, as the one-window loop already did; the check is the same.
