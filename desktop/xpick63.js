@@ -104,7 +104,7 @@ function xpickMount(W,o){const mode=o.mode=='save'?'save':'open',save=mode=='sav
  if(nm)nm.addEventListener('input',()=>st.done||setMsg(''));
  /* Enter is Open/Save, Esc is Cancel; the arrows and typing stay File Explorer's */
  W.el.addEventListener('keydown',e=>{const k=e.key,t=e.target;
-  if(k=='Escape'){e.preventDefault();e.stopPropagation();finish(null)}
+  if(k=='Escape'){if(t.tagName=='INPUT'&&!t.classList.contains('xpk-nm'))return;   /* (a new folder's name box: its own Escape) */e.preventDefault();e.stopPropagation();finish(null)}
   else if(k=='Enter'&&!(t.tagName=='BUTTON'||t.tagName=='SELECT'||t.tagName=='A')){if(t.tagName=='INPUT'&&!t.classList.contains('xpk-nm'))return;   /* (the address bar's and the search box's own Enter stay theirs) */
    e.preventDefault();e.stopPropagation();save?okName():openNow()}},true);
  o.match=st.match;   /* (files25's names() filters by PICK.match: the chooser's type list) */

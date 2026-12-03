@@ -5,7 +5,7 @@
 //  3. a save: where that asker last saved, else Downloads for a website or a Linux app, else Documents;
 //  4. Open stays off until one file is chosen; several only when multiple;
 //  5. a double-click chooses it; the type list filters; typing finds a name;
-//  6. a save's name gets the type's extension, an existing name asks "Replace it?", New folder creates a folder;
+//  6. a save's name gets the type's extension, an existing name asks "Replace it?", New folder creates a folder and names it;
 //  7. Escape answers null, and nothing in the chooser renames, deletes or moves;
 //  8. a website or an app: only the account's own folders and the drives, the rest greyed with the reason;
 //  9. fileDlg and lxFileDialog answer what they always did, and a file with no real path is refused;
@@ -163,6 +163,25 @@ const RD = cp.spawn('python3', [path.join(ROOT, 'iso/qt/native/same_rd.py'), Str
     const nf = await ev(async () => { const bar = document.querySelector('.xpk'); bar.querySelector('.xpk-new').click(); await new Promise(r => setTimeout(r, 300));
       const w = bar.closest('.win'); return {dirs: Object.keys(node(homePath('DOCUMENTS'))).filter(k => isDir(node(homePath('DOCUMENTS'))[k])), still: !!document.querySelector('.xpk')} });
     ok('8f. New folder while saving makes one, and the chooser stays', nf.dirs.includes('NEW FOLDER') && nf.still, nf);
+    /* the folder just made is named in place (nothing else in a chooser renames) */
+    const nfg = await ev(async () => { const w = document.querySelector('.xpk').closest('.win');
+      const inp = [...w.querySelectorAll('input')].find(i => i.value == 'NEW FOLDER');
+      const seen = {input: !!inp, focused: inp === document.activeElement};
+      inp.value = 'picked here'; inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+      await new Promise(r => setTimeout(r, 300));
+      const d = node(homePath('DOCUMENTS'));
+      return Object.assign(seen, {dirs: Object.keys(d).filter(k => isDir(d[k])), still: !!document.querySelector('.xpk'),
+        name: (document.querySelector('.xpk-nm') || {}).value, pending: window.__a}) });
+    ok('8g. the new folder is named in place: the name typed is the folder\'s, the save\'s name kept',
+      nfg.input && nfg.focused && nfg.dirs.includes('PICKED HERE') && !nfg.dirs.includes('NEW FOLDER') && nfg.still && nfg.name == 'in a new folder' && nfg.pending == 'pending', nfg);
+    const nfe = await ev(async () => { const w = document.querySelector('.xpk').closest('.win');
+      document.querySelector('.xpk .xpk-new').click(); await new Promise(r => setTimeout(r, 300));
+      const inp = [...w.querySelectorAll('input')].find(i => i.value == 'NEW FOLDER');
+      inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+      await new Promise(r => setTimeout(r, 300));
+      const d = node(homePath('DOCUMENTS'));
+      return {still: !!document.querySelector('.xpk'), dirs: Object.keys(d).filter(k => isDir(d[k])), pending: window.__a} });
+    ok('8h. Escape while naming cancels the name, not the chooser', nfe.still && nfe.dirs.includes('NEW FOLDER') && nfe.pending == 'pending', nfe);
     await closeAll();
     /* ---- 7 (cancelled) and nothing that changes files ---- */
     const escAsk = await ev(async () => { window.__a = 'pending'; explorerPick({mode: 'open', types: [['Text', ['TXT']]]}).then(v => window.__a = v); await new Promise(r => setTimeout(r, 700));

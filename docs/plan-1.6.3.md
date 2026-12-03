@@ -3851,7 +3851,9 @@ the account's (Documents, Pictures and Downloads there are the account's: rudolf
   from a file…, a VPN's file, Restore a backup (Settings and Office's Open), the Media player's Files…, the Game Boy and Flash
   players' open, Emu's Open a file…, and Add games. Its page test is `iso/qt/shell2/xpick63_t.js` (37 checks, workflow
   `.github/workflows/xpick63-check.yml`); the portal's qemu checks (`p160_t.py`, `nportal160_t.sh`, `upd_t.py`) now look at the
-  `.xpk` bar and a save outside the page in Downloads. Items 3, 4 and 5 (rudolf-launch, rudolf-debian, rui) are Claude's.
+  `.xpk` bar and a save outside the page in Downloads. A save's New folder is made and named in place -- item 2's one exception
+  (`files25.js`'s `create` starts the rename there too, and Escape in that name box cancels the name only); the page test is 39
+  checks. Items 3, 4 and 5 (rudolf-launch, rudolf-debian, rui) are Claude's.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,

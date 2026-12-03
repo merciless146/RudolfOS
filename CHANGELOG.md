@@ -11,7 +11,7 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - New: **File Explorer is the one file chooser** (docs/plan-1.6.3.md Part 22, items 1 and 2): the desktop's apps, Linux apps
   and Lite's pages ask `explorerPick`, which opens File Explorer itself — its sidebar, folders, views, search and preview — in a
   window above the asker and answers the chosen files; nothing in it renames, deletes, moves or creates a file (a save's New
-  folder excepted). A save opens where that asker last saved, Downloads for a website or a Linux app, Documents for an app; an
+  folder excepted: it is made, and you name it there). A save opens where that asker last saved, Downloads for a website or a Linux app, Documents for an app; an
   open in Pictures, Music or Videos for those kinds, else that asker's last folder, else Documents; a website or a Linux app is
   handed files only from the account's own folders and the drives.
 - Fixed: signing in to an account whose files hold thousands of small files (a Linux app's project checkouts in the home
