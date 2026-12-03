@@ -4,11 +4,15 @@ name: Format a USB stick check
 # every refusal leaving the stick as it was), and rudolfd's drives/format and drives/format-info through them
 # (iso/qt/host/formatapi163_t.sh: a standard account with no password, Guest refused, a job running, a Rudolf OS stick's
 # question, the EFI system partition); the helper built hardened. Nothing is published.
+# (2026-12-03) And the page's dialogs and menus (iso/qt/shell2/format163_t.js, Playwright with rudolfd's stand-in answers: the
+# three places, Guest, the kinds and names, the typed name, the rescue question, PROGRESS and READY, each error), which #919 built
+# but could not add here then (that token had no Workflows permission).
 on:
   workflow_dispatch:
   push:
     paths: ['iso/sys/rudolf-drives.c', 'iso/sys/rudolf-fmtcheck.h', 'iso/sys/rudolfd-format.inc', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/format.sh',
-      'iso/qt/host/formathelper163_t.sh', 'iso/qt/host/formatapi163_t.sh', 'iso/qt/host/fixtures/formatapi.c', '.github/workflows/format-check.yml']
+      'iso/qt/host/formathelper163_t.sh', 'iso/qt/host/formatapi163_t.sh', 'iso/qt/host/fixtures/formatapi.c', '.github/workflows/format-check.yml',
+      'desktop/format163.js', 'desktop/files25.js', 'desktop/storage56.js', 'desktop/stick30.js', 'desktop/build19.py', 'iso/qt/shell2/format163_t.js']
 permissions: {contents: read}
 jobs:
   format:
@@ -25,3 +29,15 @@ jobs:
         run: sudo sh iso/qt/host/formatapi163_t.sh
       - name: Built hardened
         run: cd iso && . systools/hardflags.sh && gcc -O2 $HARD -o /tmp/drives sys/rudolf-drives.c && python3 systools/hardcheck.py /tmp/drives
+
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Chromium (Playwright's) and the page
+        run: |
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: The page's Format dialogs and menus (format163_t.js)
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/format163_t.js
