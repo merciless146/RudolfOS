@@ -768,7 +768,7 @@ a USB reader): a touchscreen or touchpad senses at a few millimetres, far too co
   (C:\PROGRAMS\INSTALLERS' launchers) are written by the desktop's page when it next starts (mmEnsure), and a removed plugin's
   launcher stays until then; Emu and Flash Player open as the Start menu opens them (asking to install or enable a plugin that is not
   ready); the firewall's check of a new Ruffle address is the page's alone.
-  Closed (2026-12-03, branch `native-settings-gaps-snd`): the sounds' and Accessibility's working copy reaches the native shell at once
+  Closed (2026-12-03, branch `native-settings-gaps`): the sounds' and Accessibility's working copy reaches the native shell at once
   (the window's `_RUDOLF_PREV`, read as Settings' page's op "prev": Revert, leaving the page or closing Settings puts back the saved),
   Output device lists the sound server's outputs (pactl) and the shell plays the desktop's sounds on the one chosen ("sink NAME"),
   Visual sound alerts flash the screen with the caption when ticked ("vflash notify"; the shell's own sounds too while it is on), and
