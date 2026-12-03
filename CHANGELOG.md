@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **web pages saved to C: in Oracle, since Part 20 item 7** (the Oracle file check's QEMU 3a and 3c): shown from their own
+  address (`/sp/ID/`), their frame no longer had the 1.6.0 owner refresh (Rudolf's Chromium 158 could leave a fresh window on
+  "Opening PAGE.HTML…", a white page) nor Oracle's `tel:` and hover scripts (a phone number clicked asked nothing). Both are back:
+  the refresh covers `/sp/` frames, and the copy handed to rudolfd carries Oracle's two scripts (the page on C: and View source
+  unchanged). And since such a page's own scripts run, what it posts to the desktop is now refused before any of the desktop's
+  listeners, except those two scripts' messages: before, a saved page's script could make Oracle go to an address or open an app
+  (`orasaved163_t.js`, 3/8 before, 8/8 after).
 - New: **File Explorer is the one file chooser** (docs/plan-1.6.3.md Part 22, items 1 and 2): the desktop's apps, Linux apps,
   websites in Oracle and Lite's pages ask `explorerPick`, which opens File Explorer itself — its sidebar, folders, views, search
   and preview — in a window above the asker and answers the chosen files; nothing in it renames, deletes, moves or creates a file

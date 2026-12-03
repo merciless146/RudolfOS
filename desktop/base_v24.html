@@ -1007,9 +1007,17 @@ ensureWelcome();
    and an .HTML file from File Explorer; about: pages now and then). When such a frame has loaded, an owner property
    (marginwidth) is changed and put back at once, which sends the frame's current properties to its process again. The
    sandbox stays as it is. */
-function frameOwnerRefresh(f){try{if(!f||f.tagName!='IFRAME'||!f.hasAttribute('srcdoc')||!f.hasAttribute('sandbox'))return;
+function frameOwnerRefresh(f){try{if(!f||f.tagName!='IFRAME'||!(f.hasAttribute('srcdoc')||/^\/sp\/[0-9a-f]{32}\//.test(f.getAttribute('src')||''))||!f.hasAttribute('sandbox'))return;
  const m=f.getAttribute('marginwidth');f.setAttribute('marginwidth',m=='1'?'2':'1');if(m==null)f.removeAttribute('marginwidth');else f.setAttribute('marginwidth',m)}catch(e){}}
 document.addEventListener('load',e=>frameOwnerRefresh(e.target),true);
+/* 1.6.3 (Part 20 item 7's follow-up): a web page saved to C: is shown from its own address (/sp/ID/, savedpage63.js), where its own
+   scripts run. The frame above is refreshed for it too (it has a src, not a srcdoc: without this its new process could stay on
+   "Opening PAGE.HTML…", a white page, as Oracle's pages did in 1.6.0). And what such a page, or a frame inside it, posts to the
+   desktop is the page's own: only Oracle's two scripts' messages, given to it with the page (savedpage63.js), are taken (a tel:
+   link clicked, the address under the pointer); anything else stops here, before any of the desktop's listeners (a capturing
+   listener at the window runs before them). */
+function spFrameWin(w){for(let i=0;i<8&&w&&w!==window;i++){for(const f of document.querySelectorAll('iframe[src^="/sp/"]'))if(f.contentWindow===w)return true;let p=null;try{p=w.parent}catch(x){}if(!p||p===w)return false;w=p}return false}
+addEventListener('message',e=>{const d=e.data,k=d&&typeof d=='object'?Object.keys(d).join():'';if(!e.source||e.source===window||(k=='act,v'&&d.act=='tel'&&typeof d.v=='string')||(k=='hov'&&typeof d.hov=='string'))return;if(spFrameWin(e.source))e.stopImmediatePropagation()},true);
 /* 1.6.0: a phone number clicked in Oracle's own pages and local files (tel: links; the shell's real tabs say so themselves,
    tabs26.js): the frame cannot open it (sandboxed), so this script in the page tells Oracle, which asks how to call it */
 /* 1.6.1 (the owner, 2026-11-20): Oracle's own pages (sandboxed) say where the link under the mouse goes ("Goes To: …") */

@@ -7,7 +7,9 @@
    Which files go: the page, the files it names (src, href, poster, data, url(…): relative addresses only), and everything in the
    folders named after it (PAGE_files, as browsers save them); at most 400 files, 8 MB each, 24 MB in all; names in lower case (C:
    ignores case, a web page's addresses do not), the names rudolfd would refuse left out. Files kept on the disk are read through
-   their own links. Nothing goes without the installed system (RD), and a page that could not be handed over stays as it was shown. */
+   their own links. Nothing goes without the installed system (RD), and a page that could not be handed over stays as it was shown.
+   The copy handed over carries Oracle's tel: and hover scripts at its end (as Oracle's own pages do); the page on C: and View source
+   are unchanged, and the desktop takes only those two scripts' messages from the page (base_v24.html, spFrameWin). */
 window.__savedpage63=1;
 const SP_FILE=8<<20,SP_ALL=24<<20,SP_N=400;
 const spOk=n=>/^[a-z0-9_.~+,()@!$&'= -]+$/.test(n)&&n[0]!='.'&&n[0]!=' '&&!n.includes('..');
@@ -32,6 +34,8 @@ async function savedPageOpen(t,p,fr,still,say){
  if(t.spId)rdPost('oracle/saved/drop?id='+t.spId).catch(()=>{});t.spId=j.id;
  let total=0,n=0;
  for(const [rel,v] of files){if(!still())return false;if(n>=SP_N)break;let b=null;try{b=await spBlob(v)}catch(e){}
+  /* (the page itself carries Oracle's tel: and hover scripts, as Oracle's own srcdoc pages do: a tel: link asks how to call it) */
+  if(b&&rel==me&&typeof frameJs=='function'){try{b=new Blob([b,frameJs('oracle-tel')+frameJs('oracle-hover')],{type:b.type||'text/html'})}catch(e){}}
   if(!b||b.size>SP_FILE||total+b.size>SP_ALL){if(rel==me){say('Its scripts could not be started: the page is too large.');return false}continue}
   try{await rd('oracle/saved/put?id='+j.id+'&path='+encodeURIComponent(rel),{method:'POST',body:b});total+=b.size;n++}catch(e){if(rel==me){say('Its scripts could not be started: '+e.message);return false}}}
  if(!still())return false;
