@@ -41,7 +41,8 @@ static int home_acct_ok(const char *a)
 static char home_root[256] = HOME_ROOT_DEF;
 static const char *const HOME_SUB[] = { "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", ".Trash", ".rudolf", NULL };
 /* 1.5.6: Downloads too, when the downloads store has its own bind (dl_store_bind; the last entry, skipped without it) */
-static const char *const HOME_BIND[] = { "Documents", "Pictures", "Music", "Videos", "Downloads", NULL };
+/* (1.6.3 Part 22, item 5: Desktop too, so "Desktop" in a Linux app's dialog is the account's; Downloads stays last: home_bind_skip) */
+static const char *const HOME_BIND[] = { "Documents", "Pictures", "Music", "Videos", "Desktop", "Downloads", NULL };
 static int home_bind_skip(int i) { return !strcmp(HOME_BIND[i], "Downloads") && !dl_store_bound; }
 static int home_uid = 1000, home_nobind = 0;   /* (tests change these) */
 

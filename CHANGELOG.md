@@ -13,6 +13,8 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   unchanged.
 - Fixed: pressing Cancel in a GTK 3 app's file dialog (a Flatpak app's too) closed the app: the portal's answer had no file
   list, which GTK 3 reads unchecked.
+- Fixed: **"Desktop" in a Linux app's Open and Save dialogs is your Rudolf OS desktop** (it was Debian's own folder of that name),
+  as Documents, Pictures, Music, Videos and Downloads already were (docs/plan-1.6.3.md Part 22, item 5).
 - Fixed: signed in as Guest, the Terminal's ＋ offered "Set up Linux (Debian)…" and its page said an administrator sets Debian up,
   although Debian was set up (the owner, 2026-12-03). A guest never has the Linux terminal: ＋ and Settings › Apps › Linux now say
   so, and no setup page opens.
