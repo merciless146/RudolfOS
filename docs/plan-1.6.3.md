@@ -3838,6 +3838,10 @@ the account's (Documents, Pictures and Downloads there are the account's: rudolf
    rudolf-portal answers), measured with a real Electron app on GitHub's runner before anything is set. Each kind tested against
    rudolf-portal. rudolf-portal's FileChooser gives what Linux apps send (current_name, current_folder, filters, choices) to the
    chooser, and answers with the account's folders as Debian sees them.
+   Measured 2026-12-03 (Claude, Electron 33.2.1, rudolf-portal on a private session bus): its Save dialog never asked the
+   portal, as it is, with `GTK_USE_PORTAL=1`, with `XDG_CURRENT_DESKTOP=GNOME`, or with `--xdg-portal-required-version=3`
+   (each after a 3 s wait): it showed GTK's own dialog every time. Electron's route is still to be found (Chromium's rule for
+   choosing the portal: the portal's version and the D-Bus name it looks for at start-up).
 5. **The account's Desktop, Music and Videos are shared into Debian** as Documents, Pictures and Downloads are (rudolfd's binds,
    rudolf-debian's rebind; the page's copy to disk: linux26.js LX_SHARED), so "Desktop" in any dialog is the account's desktop.
    (Claude: rudolfd's binds.)
