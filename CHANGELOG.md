@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Native Settings closes most of Part 3's known differences: Sound's changes heard before Apply, its Output device and Visual sound
+  alerts; Display's lock screen and screen saver previews, the icon and title bar looks, two or three monitors, Choose from my files…;
+  Network's one Add a VPN dialog, Why does the Wi-Fi drop? handed to Blitzen, Oracle with real tabs, and rudolfd asked off the
+  window's thread; Apps' uninstall closing the app's windows and the Ask each time link; Storage's figures fresh and Back up here's
+  steps under the button; Settings opened at a page while it is open switches to it.
+- Settings › Update and recovery's header now shows the version **and the build that runs**, the same in Chromium, Lite and
+  Native ("Rudolf OS 1.6.3 · r2026120202"; "1.6.3 beta · r…" while Get beta versions is on), read from the release that runs.
 - Fixed: **The Linux terminal's `sudo` with a pipe**: `echo ... | sudo tee FILE` showed the password as it was typed and failed. The
   password is now asked on the terminal, hidden, and the command still gets its input. `sudo useradd` and other system commands are
   found, and `sudo -i`, `sudo -u USER` and the other common options work. A Debian set up before gets the fix at its next start.

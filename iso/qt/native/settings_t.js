@@ -344,6 +344,89 @@ async function checkVolAccMm() {
   natStop();
 }
 
+// ---- 1.6.3 Part 3, PR 4's known differences closed: Volume Controls' working copy heard at once (the window's _RUDOLF_PREV, read by the
+// native shell), the Output device's list (the sound server's outputs: a stand-in pactl), Accessibility's switches started when ticked
+// (Visual sound alerts' flash asked of the shell, the screen reader's words, live captions and voice control said unavailable at once)
+const xprev = () => {   /* (the Settings window's _RUDOLF_PREV, its whole settings object, or null) */
+  let ids = []; try { ids = sh('xdotool search --classname rudolf-settings || true').trim().split('\n').filter(Boolean) } catch (e) {}
+  for (const id of ids) { try { const o = cp.execSync(`python3 -c "${XPROP_PY}" ${id}`, {env: env0()}).toString(); if (o) return JSON.parse(o) } catch (e) {} } return null };
+const XPROP_PY = "import ctypes,sys;X=ctypes.cdll.LoadLibrary('libX11.so.6');X.XOpenDisplay.restype=ctypes.c_void_p;X.XInternAtom.restype=ctypes.c_ulong;d=ctypes.c_void_p(X.XOpenDisplay(None));" +
+  "a=X.XInternAtom(d,b'_RUDOLF_PREV',0);t,f,n,af,p=ctypes.c_ulong(),ctypes.c_int(),ctypes.c_ulong(),ctypes.c_ulong(),ctypes.c_void_p();" +
+  "X.XGetWindowProperty(d,ctypes.c_ulong(int(sys.argv[1])),ctypes.c_ulong(a),0,1<<18,0,0,ctypes.byref(t),ctypes.byref(f),ctypes.byref(n),ctypes.byref(af),ctypes.byref(p));" +
+  "sys.stdout.write(ctypes.string_at(p,n.value).decode() if p.value else '')";
+async function checkSoundGaps() {
+  ST.state(D, MODES.light, MORE); const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 80; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(350) } await wait(300) };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  const confirm = async b => { click(rect(b)); await until(() => rect('dialog'), 3000); xdo('key Return'); await wait(900) };
+  const W = path.join(D, 'fwins-snd.json'), FL = path.join(D, 'fshell-snd.log'); try { fs.unlinkSync(FL) } catch (e) {} fs.writeFileSync(W, '[]');
+  const FLG = () => { try { return fs.readFileSync(FL, 'utf8') } catch (e) { return '' } };
+  /* (a stand-in pactl: two outputs, as "pactl list sinks" lists them) */
+  const bin = path.join(D, 'sndbin'); fs.mkdirSync(bin, {recursive: true}); fs.writeFileSync(path.join(bin, 'pactl'), "#!/bin/sh\n[ \"$1 $2\" = 'list sinks' ] || exit 1\nprintf 'Sink #0\\n\\tState: RUNNING\\n\\tName: alsa_output.pci-0000_00_1f.3.analog-stereo\\n\\tDescription: Built-in Audio Analog Stereo\\n\\tDriver: module-alsa-card.c\\n\\nSink #1\\n\\tState: SUSPENDED\\n\\tName: alsa_output.usb-Logitech_USB_Headset-00.analog-stereo\\n\\tDescription: USB Headset Analog Stereo\\n'\n", {mode: 0o755});
+  const fsh = cp.spawn('python3', [path.join(__dirname, 'fakeshell.py'), DSP, W, FL], {stdio: 'ignore'});
+  try {
+    await until(() => /ready/.test(FLG()), 5000);
+    natStart('vol', {RUDOLF_SET_NOSOUND: '1', PATH: bin + ':' + process.env.PATH}); await until(() => rect('body') && line('page') == 'vol', 20000); await wait(1500);
+    { await scrollTo('snd-click'); const r = rect('snd-click'); xdo(`mousemove ${r[0] + 10} ${r[1] + r[3] / 2} click 1`); await until(() => { const p = xprev(); return p && p.snd && p.snd.click.on === false }, 4000); const p = xprev();
+      ok('SG1. Volume Controls: Button clicks unticked: the working copy given to the native shell at once (the window\'s _RUDOLF_PREV: the whole settings, snd.click off), nothing saved yet',
+        p && p.snd.click.on === false && p.snd.startup.on === true && p.dm == 'light' && !(SET().snd && SET().snd.click && SET().snd.click.on === false), [p && p.snd, SET().snd]) }
+    { await confirm('revert'); await until(() => !xprev(), 4000);
+      ok('SG2. ...Revert: the working copy is over (_RUDOLF_PREV deleted: the shell plays the saved sounds again)', !xprev() && /act preview end/.test(nst()), nst().split('\n').filter(x => /preview/.test(x))) }
+    { await scrollTo('snd-click'); const r = rect('snd-click'); xdo(`mousemove ${r[0] + 10} ${r[1] + r[3] / 2} click 1`); await until(() => xprev(), 4000); const had = !!xprev(); await until(() => line('dirty') == '1', 3000); await wait(2800);   /* (the footer's "Changes reverted." first: 2.5 s) */
+      await confirm('apply'); await until(() => SET().snd && SET().snd.click.on === false, 4000); await until(() => !xprev(), 3000);
+      ok('SG3. ...unticked again, then Apply: saved (snd.click.on false) and the working copy over (the shell reads the saved one)', had && (SET().snd || {}).click && SET().snd.click.on === false && !xprev(), [had, SET().snd, nst().split('\n').filter(x => /act|foot|dirty/.test(x)).slice(-12)]) }
+    { await scrollTo('sink'); const n = /act sinks 2/.test(nst()); await pick('sink', 2, 3); await until(() => /^sink /m.test(FLG()), 3000);
+      ok('SG4. Output device: System default and the sound server\'s two outputs (pactl list sinks: "Built-in Audio Analog Stereo", "USB Headset Analog Stereo"); the headset chosen: the shell asked to play the desktop\'s sounds there ("sink NAME")',
+        n && /^sink alsa_output\.usb-Logitech_USB_Headset-00\.analog-stereo$/m.test(FLG()), [nst().split('\n').filter(x => /sinks/.test(x)), FLG()]) }
+    natStop(); await wait(300);
+    natStart('acc', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'acc', 20000); await wait(1500);
+    { await scrollTo('vc'); click(rect('vc')); await until(() => /^vflash notify$/m.test(FLG()) && xprev(), 4000); const p = xprev();
+      ok('SG5. Accessibility: Visual sound alerts ticked: the screen flashes at once (the shell asked "vflash notify", a11ySound(\'notify\')) and the shell has the working copy (vc true)', /^vflash notify$/m.test(FLG()) && p && p.vc === true && SET().vc !== true, [FLG(), p && p.vc]) }
+    { await scrollTo('sr'); click(rect('sr')); await until(() => /act say en-us Screen reader on/.test(nst()), 3000); await wait(400); const p = xprev();
+      ok('SG6. Screen reader ticked: "Screen reader on" said at once (__srApply\'s announce, rudolfd\'s say), the shell\'s switch from the working copy (sr true)', /act say en-us Screen reader on/.test(nst()) && p && p.sr === true, [nst().split('\n').filter(x => /say/.test(x)), p && p.sr]) }
+    { await scrollTo('livecap'); click(rect('livecap')); await until(() => /act notify Live captions are not available \| This browser has no speech recognition\./.test(nst()), 3000);
+      await scrollTo('voice'); click(rect('voice')); await until(() => /act notify Voice control is not available/.test(nst()), 3000); await wait(400); const p = xprev();
+      ok('SG7. Live captions and Voice control ticked: said at once that there is no speech recognition (liveCaptions(true), voiceControl(true) where there is none), each switch off in the working copy',
+        /act notify Live captions are not available/.test(nst()) && /act notify Voice control is not available \| This browser has no speech recognition\./.test(nst()) && p && p.livecap === false && p.voice === false, [nst().split('\n').filter(x => /notify/.test(x)), p && [p.livecap, p.voice]]) }
+    { await confirm('revert'); await until(() => !xprev(), 4000); ok('SG8. ...Revert: the working copy is over (_RUDOLF_PREV deleted)', !xprev() && SET().vc !== true, SET().vc) }
+  } finally { fsh.kill(); natStop(); await wait(300) }
+  await checkSoundShell();
+}
+/* (the native shell itself, when settings_t.sh could build it: SET_NATIVE) the working copy reaches the desktop's own sounds, the output
+   chosen is the shell's, the flash is drawn; closing Settings puts back the saved sounds */
+async function checkSoundShell() {
+  const NAT = process.env.SET_NATIVE; if (!NAT) { console.log('SKIP SG9-SG12: no rudolf-native (SET_NATIVE)'); return }
+  ST.state(D, Object.assign({restore: false}, MODES.light), MORE); const apps = path.join(D, 'apps'); fs.mkdirSync(apps, {recursive: true}); try { fs.unlinkSync(path.join(apps, 'rudolf-settings')) } catch (e) {}
+  fs.symlinkSync(path.resolve(BIN), path.join(apps, 'rudolf-settings')); try { fs.unlinkSync(SF) } catch (e) {}
+  const NS = path.join(D, 'nstate'), nl = k => { try { return fs.readFileSync(NS, 'utf8').split('\n').filter(x => x.startsWith(k + ' ')) } catch (e) { return [] } };
+  const snd = () => nl('snd')[0] || '', sv = () => snd().split(' ');
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 80; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(350) } await wait(300) };
+  const pick = async (n, i, of) => { click(rect(n)); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / of;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
+  const close = async () => { const id = sh('xdotool search --classname rudolf-settings || true').trim().split('\n').filter(Boolean); for (const w of id) { try { sh(`xdotool windowclose ${w}`) } catch (x) {} } await wait(1500) };
+  const open = async pg => { try { fs.unlinkSync(SF) } catch (x) {} xdo('key super+i'); await until(() => rect('body') && line('page'), 25000); await wait(1500);
+    if (line('page') != pg) { click(rect('side-' + pg)); await until(() => line('page') == pg, 8000) } await wait(1200) };
+  const e = Object.assign(env0(), {PATH: path.join(D, 'sndbin') + ':' + process.env.PATH, HOME: D, RUDOLF_NATIVE_STATE: NS, RUDOLF_NATIVE_APPS_DIR: apps, RUDOLF_SET_STATE: SF, RUDOLF_SET_NOSOUND: '1', LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'});
+  const lg = fs.openSync(path.join(OUT, 'native-shell-snd.log'), 'w'); const sp = cp.spawn(NAT, ['--size=1280x800', '--draw=soft', '--base=' + BASE], {env: e, stdio: ['ignore', lg, lg], cwd: D});
+  try {
+    await until(() => nl('signin').includes('signin 1'), 40000); await wait(1500); xdo(`type --delay 40 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return');
+    await until(() => nl('user').includes('user Ann'), 30000); await wait(2500);
+    await open('vol'); const s0 = sv();
+    { await scrollTo('snd-click'); const r = rect('snd-click'); xdo(`mousemove ${r[0] + 10} ${r[1] + r[3] / 2} click 1`); await until(() => sv()[3] == '0' && /prevn=1/.test(snd()), 6000);
+      ok('SG9. The native shell: Button clicks unticked in Settings, not applied: the desktop\'s own sounds go without it at once (the shell\'s button clicks off, from _RUDOLF_PREV)', s0[3] == '1' && sv()[3] == '0', [s0.join(' '), snd(), line('page')]) }
+    { await scrollTo('sink'); await pick('sink', 1, 3); await until(() => /sink=alsa_output\.pci-0000_00_1f\.3\.analog-stereo /.test(snd()), 5000);
+      ok('SG10. ...Output device "Built-in Audio Analog Stereo": the shell plays the desktop\'s sounds there (its sink, kept on the root for Settings)', /sink=alsa_output\.pci-0000_00_1f\.3\.analog-stereo /.test(snd()) && /alsa_output/.test(sh('xprop -root _RUDOLF_SINK || true')), snd()) }
+    { await close(); await until(() => sv()[3] == '1' && /prevn=0/.test(snd()), 8000);
+      ok('SG11. ...Settings closed without Apply: the saved sounds again (button clicks on); the output kept for the session', sv()[3] == '1' && /prevn=0/.test(snd()) && /sink=alsa_output/.test(snd()), snd()) }
+    { await open('acc'); await scrollTo('vc'); click(rect('vc')); await until(() => /vflash=1 vc=1 prevn=1/.test(snd()), 6000);
+      ok('SG12. Accessibility\'s Visual sound alerts ticked: the shell flashes the screen with its caption at once, and takes vc from the working copy', /vflash=1 vc=1 prevn=1/.test(snd()), [snd(), line('page')]);
+      await close() }
+  } finally { sp.kill(); await wait(500) }
+}
+
 // ---- 1.6.3 Part 3, PR 5: Display Properties' checklist (D): what the native one saves and asks, as dispPanelS and its modules do
 async function checkDisp() {
   ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark);
@@ -372,6 +455,147 @@ async function checkDisp() {
   { mark = c0(); await scrollTo('dgp'); await pick('dgp', 2, 4); await until(() => /POST display\?mode=full/.test(since()), 4000);
     ok('D6. Graphics card: Use it for games and the desktop (display?mode=full)', /POST display\?mode=full/.test(since()), since()) }
   natStop();
+}
+/* (1.6.3 Part 3, PR 5's known differences closed, native-settings-gaps): Display's previews drawn as the page draws them -- the icon style
+   preview's eight icons (icSvg) and the title bar styles' own looks (twApply), each cut out of the page's window and the native one and
+   compared as the pages are (pxdiff, under 2 %), for every icon style and title bar style, the three colours, dark, and the icons matched
+   to the wallpaper (its colours, and a picture) */
+const DG = [{icstyle: 'rudolf', twstyle: 'standard', twacm: 'normal'}, {icstyle: 'flat', twstyle: 'wire', twacm: 'negative'}, {icstyle: 'circle', twstyle: 'mono', twacm: 'comp'},
+  {icstyle: 'outline', twstyle: 'candy', twacm: 'normal'}, {icstyle: 'glyph', twstyle: 'retro', twacm: 'negative'}, {icstyle: 'glass', twstyle: 'standard', twacm: 'comp'},
+  {icstyle: 'retro', twstyle: 'wire', twacm: 'normal'}, {icstyle: 'sticker', twstyle: 'candy', twacm: 'comp', accent: '#fde047'},
+  {dm: 'dark', icstyle: 'rudolf', twstyle: 'retro', twacm: 'normal', icdyn: true}, {dm: 'dark', icstyle: 'flat', twstyle: 'mono', twacm: 'negative', icdyn: true, dyn: 'stag'},
+  {dm: 'dark', icstyle: 'circle', twstyle: 'wire', twacm: 'comp', icdyn: true, bs: 'gradient', b1: '#f5f5dc', b2: '#fde68a'}];
+async function checkDispPrev() {
+  for (let i = 0; i < DG.length; i++) { const set = Object.assign({}, DG[i].dm == 'dark' ? MODES.dark : MODES.light, DG[i]), nm = `G${i + 1}`; if (process.env.SET_DG && !process.env.SET_DG.split(',').includes(String(i + 1))) continue;
+    MODES[nm] = set; const {ctx, p} = await signin(nm); const P = {};
+    await p.evaluate(() => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings('disp'); SW.el.style.left = '120px'; SW.el.style.top = '60px' });
+    for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) } await p.mouse.move(5, 5);
+    for (const n of ['twprev', 'icprev']) { await p.evaluate(n => SW.body.querySelector('.' + n).scrollIntoView({block: 'center'}), n); await p.clock.runFor(300); await wait(400);
+      const f = path.join(OUT, `dg-${nm}-${n}.page.png`); await p.screenshot({path: f}); P[n] = {f, b: await p.evaluate(n => { const r = SW.body.querySelector('.' + n).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }, n)} }
+    await ctx.close(); delete MODES[nm];
+    ST.state(D, set, MORE); natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+    try {
+      for (const n of ['twprev', 'icprev']) { const bd = rect('body'); for (let k = 0; k < 120; k++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(150) }
+        xdo('mousemove 5 5'); await wait(600); const f = path.join(OUT, `dg-${nm}-${n}.nat.png`); sh(`import -window root ${f}`);
+        const d = px(P[n].f, f, P[n].b, rect(n), path.join(OUT, `dg-${nm}-${n}`));
+        ok(`${nm}. ${n == 'twprev' ? `Title bars' preview, ${set.twstyle} in ${set.twacm}` : `Icon style preview's eight icons, ${set.icstyle}`}${set.icdyn ? ' (matched to the wallpaper' + (set.dyn ? ', ' + set.dyn : '') + ')' : ''}${set.dm == 'dark' ? ', dark' : ''}: ${d.pct}% of its pixels differ from the page's`, d.pct < LIMIT, {page: P[n].b, native: rect(n), box: d.box}) }
+    } finally { natStop(); await wait(300) }
+  }
+}
+/* (the same, for what covers the whole screen: the page's Settings opened at Display in the state SET (and MORE's storage), F(p) done on it,
+   the whole screen taken) */
+const sysBase = () => { try { return JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.base.json'))).data.bd95sys || '{}') } catch (e) { return {} } };
+async function pageDisp(set, more, F, f) {
+  const keep = Object.assign({}, MORE); Object.assign(MORE, more || {}); MODES._dg = set; const {ctx, p} = await signin('_dg'); delete MODES._dg;
+  try {
+    await p.evaluate(() => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings('disp'); SW.el.style.left = '120px'; SW.el.style.top = '60px' });
+    for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) } await p.mouse.move(5, 5); const r = await F(p); await wait(300); if (f) await p.screenshot({path: f}); return r;
+  } finally { await ctx.close(); for (const k in MORE) delete MORE[k]; Object.assign(MORE, keep) }
+}
+const scrollNat = async n => { const bd = rect('body'); for (let k = 0; k < 120; k++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(150) } xdo('mousemove 5 5'); await wait(500) };
+const acts = () => lines('act').join('\n');
+/* the lock screen's Preview: the page's overlay and the native one, the whole screen compared (under 2 %), for the desktop's background (a
+   dynamic one; its colours with a gradient, blurred), a colour, and a picture of its own; the clock large, small and none; the three places;
+   the account shown and not; then a key (or a click) closes it */
+const LKG = [{set: {dyn: 'stag'}, lk: {bg: 'desktop', blur: 0, dim: 30, clock: 'large', pos: 'center', user: true}},
+  {set: {bs: 'gradient', b1: '#0f766e', b2: '#7c3aed'}, lk: {bg: 'desktop', blur: 6, dim: 10, clock: 'small', pos: 'left', user: true}},
+  {set: {dm: 'dark'}, lk: {bg: 'color', color: '#7c2d12', blur: 0, dim: 50, clock: 'off', pos: 'bottom', user: false}},
+  {set: {}, lk: {bg: 'picture', blur: 3, dim: 0, clock: 'large', pos: 'bottom', user: true}, pic: true}];
+async function checkLockPrev() {
+  let pic = null; if (LKG.some(x => x.pic)) { const f = path.join(D, 'lkpic.jpg');
+    cp.execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nim = Image.new("RGB", (480, 270))\nfor y in range(270):\n  for x in range(480): im.putpixel((x, y), (x // 2, y, 120 + (x + y) % 100))\nim.save(sys.argv[1], quality=90)', f]);
+    pic = 'data:image/jpeg;base64,' + fs.readFileSync(f).toString('base64') }
+  for (let i = 0; i < LKG.length; i++) { const G = LKG[i], nm = `L${i + 1}`, set = Object.assign({}, G.set.dm == 'dark' ? MODES.dark : MODES.light, G.set), more = {bd95sys: Object.assign(sysBase(), {lk: Object.assign({color: '#1e3a8a'}, G.lk)})};
+    if (G.pic) more.bd95lkpic = pic;
+    const fp = path.join(OUT, `lk-${nm}.page.png`); await pageDisp(set, more, async p => { await p.evaluate(() => SW.body.querySelector('.lkprev').click()); await p.clock.runFor(400) }, fp);
+    ST.state(D, set, Object.assign({}, MORE, more)); natStart('disp', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+    try {
+      await scrollNat('lkprev'); click(rect('lkprev')); await until(() => /lock preview \d+x\d+/.test(acts()), 4000); xdo('mousemove 1275 795'); await wait(1200); const fn = path.join(OUT, `lk-${nm}.nat.png`); sh(`import -window root ${fn}`);
+      const d = px(fp, fn, [0, 0, 1280, 800], [0, 0, 1280, 800], path.join(OUT, `lk-${nm}`));
+      ok(`${nm}. Lock and sign-in screen's Preview (${G.lk.bg}${G.set.dyn ? ' ' + G.set.dyn : G.set.bs ? ' ' + G.set.bs : ''}, blur ${G.lk.blur}, darken ${G.lk.dim}, clock ${G.lk.clock}, ${G.lk.pos}, account ${G.lk.user ? 'shown' : 'hidden'}${G.set.dm == 'dark' ? ', dark' : ''}): the whole screen as the page's overlay, ${d.pct}% of its pixels differ`, d.pct < LIMIT, {box: d.box, acts: lines('act').slice(-3)});
+      if (i == 0) { xdo('mousemove 600 400'); await wait(500); const still = !/lock preview closed/.test(acts()); xdo('key Escape'); const closed = await until(() => /lock preview closed/.test(acts()), 3000);
+        ok(`${nm}b. ...the pointer moving leaves it; a key closes it (and the screen shows Settings again)`, still && closed, lines('act').slice(-3)) }
+      else if (i == 1) { click([600, 400, 1, 1]); ok(`${nm}b. ...a click closes it`, await until(() => /lock preview closed/.test(acts()), 3000), lines('act').slice(-3)) }
+    } finally { natStop(); await wait(300) }
+  }
+}
+/* the screen saver's preview and Preview: moving (two pictures of its box 0.6 s apart differ), each change of the style or of "Show the time" starting
+   it again in that style; Preview fills the screen in the style chosen (the page's own Preview's colours: the mean of the screen within 12 of
+   the page's), and the pointer moving ends it */
+async function checkSaver() {
+  const set = MODES.light, mean = f => JSON.parse(cp.execFileSync('python3', ['-c', 'import sys, json\nfrom PIL import Image, ImageStat\nprint(json.dumps(ImageStat.Stat(Image.open(sys.argv[1]).convert("RGB")).mean))', f]).toString());
+  const fp = path.join(OUT, 'ss-bubbles.page.png'); await pageDisp(set, {}, async p => { await p.evaluate(() => { const s = SW.body.querySelector('#ssst'); s.value = 'bubbles'; s.dispatchEvent(new Event('change')); SW.body.querySelector('.ssprev').click() }); for (let k = 0; k < 4; k++) { await p.clock.runFor(250); await wait(100) } }, fp);
+  ST.state(D, set, MORE); natStart('disp', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+  try {
+    await scrollNat('sspc'); const r = rect('sspc'), a = path.join(OUT, 'ss-a.nat.png'), b = path.join(OUT, 'ss-b.nat.png'); sh(`import -window root -crop ${r[2]}x${r[3]}+${r[0]}+${r[1]} ${a}`); await wait(600); sh(`import -window root -crop ${r[2]}x${r[3]}+${r[0]}+${r[1]} ${b}`);
+    const d = px(a, b, [0, 0, r[2], r[3]], [0, 0, r[2], r[3]], path.join(OUT, 'ss-move'));
+    ok(`S1. Screen saver: its preview moves (Starfield, the time shown: ${d.pct}% of the box changed in 0.6 s)`, /saver 0 240x135 time 1/.test(acts()) && d.pct > 0, [d.pct, lines('act').filter(x => /saver/.test(x))]);
+    { const k = rect('ssst'); click(k); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / 8; xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + 5.5 * rh)}`); await wait(200); xdo('click 1'); await until(() => /saver 5 240x135/.test(acts()), 3000);
+      ok('S2. ...Style Bubbles: the preview starts again in it, kept at once (bd95sys.ssstyle)', /saver 5 240x135 time 1/.test(acts()) && JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data.bd95sys || '{}').ssstyle == 'bubbles', lines('act').slice(-4)) }
+    { await scrollNat('ssprev'); click(rect('ssprev')); await until(() => /saver 5 1280x800/.test(acts()), 3000); await wait(1500); const f = path.join(OUT, 'ss-bubbles.nat.png'); sh(`import -window root ${f}`); const A = mean(fp), B = mean(f);
+      ok(`S3. ...Preview: Bubbles over the whole screen (1280x800), as the page's Preview (the screen's mean colour ${B.map(Math.round)} against the page's ${A.map(Math.round)})`, /saver 5 1280x800 time 1/.test(acts()) && A.every((v, i) => Math.abs(v - B[i]) < 12), lines('act').slice(-3));
+      xdo('mousemove 300 300'); await wait(200); xdo('mousemove 320 330'); ok('S4. ...the pointer moving ends it', await until(() => /saver ended/.test(acts()), 3000), lines('act').slice(-3)) }
+    { await scrollNat('sstime'); click(rect('sstime')); ok('S5. ..."Show the time" unticked: the preview starts again without it', await until(() => /saver 5 240x135 time 0/.test(acts()), 3000), lines('act').slice(-3)) }
+  } finally { natStop(); await wait(300) }
+}
+/* Displays' arrangement (mon61.js monUi) with three monitors (the stand-in's DIR/monitors, as rudolf-display writes /run/rudolf/monitors):
+   the section cut out of the page's window and the native one and compared (under 2 %); then a workspace chosen (the other display that
+   showed it takes the first's) and Keep this arrangement (screen/arrange?set=NAME=WS,...), and Make main (the second display first) */
+const MON3 = {key: 'DUMMY0+DUMMY1+HDMI-1', monitors: [{name: 'DUMMY1', x: 1280, y: 0, w: 1024, h: 768, ws: 2, main: false}, {name: 'DUMMY0', x: 0, y: 0, w: 1280, h: 800, ws: 1, main: true},
+  {name: 'HDMI-1', x: 2304, y: 0, w: 1920, h: 1080, ws: 3, main: false}]};
+async function checkMonitors() {
+  const fm = path.join(D, 'monitors'), set = MODES.light, mons = () => JSON.parse(fs.readFileSync(fm, 'utf8')).monitors;
+  const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark);
+  fs.writeFileSync(fm, JSON.stringify(MON3));
+  try {
+    const fp = path.join(OUT, 'mon-M1.page.png'); const pb = await pageDisp(set, {}, async p => { await p.evaluate(() => SW.body.querySelector('#dmons').scrollIntoView({block: 'center'})); await p.clock.runFor(300); await wait(400);
+      return p.evaluate(() => { const r = SW.body.querySelector('#dmons').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }) }, fp);
+    ST.state(D, set, MORE); natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+    try {
+      await scrollNat('dmonsave'); await scrollNat('dmons'); await wait(300); const fn = path.join(OUT, 'mon-M1.nat.png'); sh(`import -window root ${fn}`); const a = rect('dmons');
+      const d = px(fp, fn, pb, [a[0], a[1], pb[2], pb[3]], path.join(OUT, 'mon-M1'));
+      ok(`M1. Displays with three monitors (DUMMY0 the main one, DUMMY1, HDMI-1): their picture, a row each, Keep this arrangement, as the page's: ${d.pct}% of its pixels differ`, d.pct < LIMIT && !!rect('dmon2') && !!rect('dmonpic') && !!rect('dmonl2'), {page: pb, native: a, box: d.box});
+      { mark = c0(); const k = rect('dmon0'); click(k); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / 3; xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + 1.5 * rh)}`); await wait(200); xdo('click 1');
+        await until(() => /dmon 2 1 3/.test(acts()), 3000); await scrollNat('dmonsave'); click(rect('dmonsave')); await until(() => /POST screen\/arrange/.test(since()), 4000); await wait(400); const L = mons();
+        ok('M2. ...Workspace 2 on the main display (the display that showed it takes Workspace 1), Keep this arrangement: screen/arrange?set=DUMMY0=2,DUMMY1=1,HDMI-1=3, "Kept for these displays."',
+          /POST screen\/arrange\?set=DUMMY0%3D2%2CDUMMY1%3D1%2CHDMI-1%3D3/.test(since()) && /dmonm Kept for these displays\./.test(acts()) && L[0].name == 'DUMMY0' && L[0].ws == 2 && L[1].ws == 1, [since(), L.map(x => x.name + '=' + x.ws)]) }
+      { await wait(2000); await until(() => rect('dmonl1'), 4000); mark = c0(); await scrollNat('dmonl1'); click(rect('dmonl1')); await until(() => /POST screen\/arrange/.test(since()), 4000); await wait(400); const L = mons();
+        ok('M3. ...Make main on the second display: DUMMY1 first (screen/arrange?set=DUMMY1=1,DUMMY0=2,HDMI-1=3), the main one', /POST screen\/arrange\?set=DUMMY1%3D1%2CDUMMY0%3D2%2CHDMI-1%3D3/.test(since()) && L[0].name == 'DUMMY1' && L[0].main && !L[1].main, [since(), L.map(x => x.name + '=' + x.ws)]) }
+    } finally { natStop(); await wait(300) }
+  } finally { try { fs.unlinkSync(fm) } catch (e) {} }
+}
+/* Picture's Choose from my files… (wallpaper31.js wpFromFiles, apps25a.js pickVfsFile): an account whose files are on the disk (the stand-in's
+   home/*, DIR/dh/ACCOUNT) chooses from them in "Choose a picture for the desktop": Documents first, ⬆ to the home, its folders as C: names
+   them, only pictures (no hidden files), Enter opening one (a double-click too, not driven here); the picture then kept as From this computer… keeps it. An account
+   whose files are in the page's own storage is told so */
+async function checkPick() {
+  const H = path.join(D, 'dh', 'uAnnA1b2'), SET = () => JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data['bd95set:uAnnA1b2'] || '{}');
+  for (const d of ['Documents', 'Pictures/Holiday']) fs.mkdirSync(path.join(H, d), {recursive: true});
+  fs.writeFileSync(path.join(H, 'Documents/notes.txt'), 'hello\n'); fs.writeFileSync(path.join(H, 'Pictures/readme.txt'), 'x');
+  cp.execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nImage.new("RGB", (64, 36), (234, 88, 12)).save(sys.argv[1])\nImage.new("RGB", (8, 8)).save(sys.argv[2])', path.join(H, 'Pictures/sunset.png'), path.join(H, 'Pictures/.hidden.png')]);
+  const pick = () => lines('act').filter(x => /^pick /.test(x)).pop() || '';
+  try {
+    { ST.state(D, MODES.light, MORE); natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+      try { await scrollNat('wpf'); click(rect('wpf')); const said = await until(() => /wpm Your files are in the desktop's own storage/.test(acts()), 3000);
+        ok('P1. Choose from my files…, an account whose files are in the page\'s own storage: told so (only the desktop opens it), no window', said && !rect('pklist'), lines('act').slice(-2)) } finally { natStop(); await wait(300) } }
+    fs.writeFileSync(path.join(D, 'diskhome'), '1');
+    const base = JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data.bd95user), user = Object.assign({}, base, {accts: base.accts.map(a => a.id == 'uAnnA1b2' ? Object.assign({}, a, {disk: 1}) : a)});
+    ST.state(D, MODES.light, Object.assign({}, MORE, {bd95user: user})); natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+    try {
+      await scrollNat('wpf'); click(rect('wpf')); await until(() => rect('pklist') && /^pick /.test(pick()), 4000); await wait(500); const p0 = pick();
+      click(rect('pkup')); await until(() => /^pick C:\\USERS\\ANN rows/.test(pick()), 3000); const p1 = pick();
+      ok('P2. ...an account whose files are on the disk: "Choose a picture for the desktop" from C:\\USERS\\ANN\\DOCUMENTS (no pictures there), ⬆ to C:\\USERS\\ANN: DOCUMENTS, PICTURES',
+        p0 == 'pick C:\\USERS\\ANN\\DOCUMENTS rows ' && p1 == 'pick C:\\USERS\\ANN rows DOCUMENTS|PICTURES', [p0, p1]);
+      xdo('key Down'); await wait(200); xdo('key Return'); await until(() => /PICTURES rows/.test(pick()), 3000); const p2 = pick();
+      ok('P3. ...Enter on PICTURES: its folder first, then its pictures (not readme.txt, not .hidden.png)', p2 == 'pick C:\\USERS\\ANN\\PICTURES rows Holiday|sunset.png', p2);
+      const r = rect('pklist'); xdo('key Down'); await wait(200);
+      xdo('key Return'); await until(() => /GET home\/read/.test(acts()), 3000); await wait(800);
+      ok('P4. ...sunset.png opened: read through home/read, the window closed, the picture kept (idbm/put) and shown as the Picture', /GET home\/read\?acct=uAnnA1b2&path=Pictures%2Fsunset\.png 200/.test(acts()) && !rect('pklist') && /POST idbm\/put/.test(acts()), [r, lines('act').slice(-4)]);
+      click(rect('apply')); await until(() => rect('dialog'), 3000); xdo('key Return'); await until(() => SET().wpimg, 4000); const st = SET();
+      ok('P5. ...Apply: wpimg its ID, wpname "sunset.png", no dynamic background', !!st.wpimg && st.wpname == 'sunset.png' && !st.dyn, [st.wpimg, st.wpname, st.dyn]);
+      { await scrollNat('wpf'); click(rect('wpf')); await until(() => rect('pklist'), 4000); await wait(400); click(rect('pkc')); ok('P6. ...Cancel closes it', await until(() => !rect('pklist'), 3000) && /pick cancelled/.test(acts()), lines('act').slice(-2)) }
+    } finally { natStop(); await wait(300) }
+  } finally { for (const f of ['diskhome']) try { fs.unlinkSync(path.join(D, f)) } catch (e) {} fs.rmSync(H, {recursive: true, force: true}) }
 }
 // ---- Bluetooth (bt51.js btPanel; the stand-in's bt/* keep the status in DIR/bt.json): each device's buttons, Search, found, the pairing question, Off
 async function checkBt() {
@@ -485,6 +709,113 @@ async function checkNet() {
   natStop(); for (const f of fs.readdirSync(D)) if (/^body-|^wifijob$/.test(f)) fs.unlinkSync(path.join(D, f));
 }
 // ---- Oracle (signin26.js signinPanel, settings31.js, orasleep63.js)
+/* (1.6.3 Part 3, PR 6's known difference closed: the network page's requests off the window's thread. rudolfd's answers held 6 s by the
+   stand-in (DIR/slownet), as a Wi-Fi scan takes 2-15 s on real hardware: the window shows the page and answers the keyboard meanwhile) */
+async function checkNetAsync() {
+  ST.state(D, MODES.light, MORE); const SL = path.join(D, 'slownet'); fs.writeFileSync(SL, '6');
+  try {
+    const t0 = Date.now(); natStart('net'); const up = await until(() => rect('body') && line('page') == 'net', 20000); const shown = Date.now() - t0;
+    ok(`NA1. the network page is drawn while rudolfd's answers take 6 s (in ${shown} ms)`, up && shown < 4000 && !rect('wfc1'), shown);
+    click(rect('search')); xdo("type --delay 15 'wifi'"); const t1 = Date.now(); const typed = await until(() => line('q') == 'wifi', 3000); const took = Date.now() - t1;
+    ok(`NA2. the window answers the keyboard meanwhile (Search in Settings had "wifi" in ${took} ms, the scan not yet answered)`, typed && took < 2500 && !rect('wfc1'), [took, !!rect('wfc1')]);
+    xdo('key ctrl+a BackSpace Escape'); await wait(300);
+    const came = await until(() => rect('wfc1') && /POST \/api\/wifi\/scan 200/.test(lines('act').join('\n') + nst()), 20000);
+    ok('NA3. the Wi-Fi networks drawn once the scan answers, the page still Network', came && line('page') == 'net', lines('act').slice(-6));
+  } finally { try { fs.unlinkSync(SL) } catch (e) {} natStop(); await wait(300) }
+}
+/* (1.6.3 Part 3, PR 6's known differences closed: Why does the Wi-Fi drop? handed to Blitzen with its question; Add a VPN… in one dialog, as the page's vpnAdd: the file (or its text pasted), its name, an
+   OpenVPN file's login shown when the file asks for it, what is wrong said in the dialog; then the administrator's name and password) */
+async function checkVpnAdd() {
+  ST.state(D, MODES.light, MORE); const B = n => { try { return fs.readFileSync(path.join(D, 'body-' + n), 'utf8') } catch (e) { return null } };
+  for (const f of fs.readdirSync(D)) if (/^body-/.test(f)) fs.unlinkSync(path.join(D, f));
+  const acts = () => lines('act').join('\n'), F = path.join(D, 'Work office.ovpn');
+  fs.writeFileSync(F, 'client\ndev tun\nremote vpn.example.org 1194\nauth-user-pass\n');
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 90; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 500) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 500 ? 5 : 4}`); await wait(200) } await wait(300) };
+  natStart('net', {RUDOLF_SET_PICK: F}); await until(() => rect('body') && line('page') == 'net', 20000); await wait(2000);
+  try {
+    await scrollTo('wfwhy'); click(rect('wfwhy')); const why = await until(() => /storgo wfwhy/.test(acts()), 3000);
+    ok('NW1. Why does the Wi-Fi drop?: Blitzen asked the question with the Wi-Fi\'s lines, as the page asks it (storgo wfwhy: bzWhy in a page of one action)', why && !/open blitzen/.test(acts()), lines('act').slice(-2));
+    await scrollTo('vpna'); click(rect('vpna')); const dlg = await until(() => /ask vpn dialog/.test(acts()) && rect('vpnf'), 4000); await wait(400);
+    ok('NV1. Add a VPN…: one dialog with the file, the name and the pasted text\'s place (nothing asked of the file chooser or of small dialogs first)', dlg && rect('vpnn') && rect('vpnpd') && !/ask text/.test(acts()), lines('act').slice(-3));
+    click(rect('vpny')); const e1 = await until(() => /vpn say Choose the VPN's file, or paste its text\./.test(acts()), 3000);
+    ok('NV2. Add with nothing chosen: "Choose the VPN\'s file, or paste its text." said in the dialog, which stays', e1 && rect('vpnf'), lines('act').slice(-2));
+    click(rect('vpnf')); const lg = await until(() => /vpn login 1/.test(acts()) && rect('vpnu'), 3000); await wait(300);
+    ok('NV3. The file chosen: its name in Name (Work office), and an OpenVPN file\'s Username and Password shown as it asks for them', lg && /vpn file .*Work office\.ovpn/.test(acts()), lines('act').slice(-3));
+    click(rect('vpny')); const e2 = await until(() => /vpn say This VPN signs in with a username and password: type them\./.test(acts()), 3000);
+    click(rect('vpnu')); xdo("type --delay 20 'ann.w'"); click(rect('vpnpw')); xdo("type --delay 20 'secret-pw-1'"); await wait(200); click(rect('vpny'));
+    const el = await until(() => /ask vpn add Work office/.test(acts()) && rect('dialog'), 4000);
+    ok('NV4. ...Add without the login says so; with it, the dialog closes and the administrator\'s prompt asks (Add the VPN Work office)', e2 && el && /vpn dialog closed/.test(acts()), lines('act').slice(-3));
+    const d = rect('dialog'); if (d) xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo(`type --delay 30 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return');
+    await until(() => B('vpn_add') != null, 4000); let b = {}; try { b = JSON.parse(B('vpn_add')) } catch (e) {}
+    ok('NV5. ...vpn/add {n, p, name "Work office", conf the file, type openvpn, user, pass}', b.n == 'Ann' && b.p == PW && b.name == 'Work office' && b.type == 'openvpn' && /auth-user-pass/.test(b.conf || '') && b.user == 'ann.w' && b.pass == 'secret-pw-1', Object.keys(b));
+  } finally { natStop(); for (const f of fs.readdirSync(D)) if (/^body-/.test(f)) fs.unlinkSync(path.join(D, f)); try { fs.unlinkSync(F) } catch (e) {} await wait(300) }
+}
+/* (1.6.3 Part 3, PR 6's known difference closed: Oracle's page with real tabs, as signin26.js draws it when rtOn(): its note, and the settings
+   for when they are off under "Without real tabs", closed until opened. The desktop in rudolfd's shell is what the page's rtOn() is: the
+   shell's status says so as "active") */
+async function checkWebRt() {
+  ST.state(D, MODES.light, MORE); const SH = path.join(D, 'shell'); const acts = () => lines('act').join('\n');
+  fs.writeFileSync(SH, JSON.stringify({ok: true, id: 'chromium', on: true, installed: true, ready: true, active: true}));
+  try {
+    natStart('web'); await until(() => rect('body') && line('page') == 'web', 20000); await wait(1500);
+    ok('OR1. Real tabs on: the page\'s note, the old settings under "Without real tabs", closed', rect('sirt') && !rect('sin') && /details realtabs 0/.test(acts()), [!!rect('sirt'), !!rect('sin')]);
+    click(rect('sirt')); const op = await until(() => rect('sin') && /details realtabs 1/.test(acts()), 3000);
+    ok('OR2. ...opened: the settings for when they are off shown under it (the add row, the built-in list)', op && rect('sibuilt'), lines('act').slice(-2));
+    natStop(); fs.unlinkSync(SH); natStart('web'); await until(() => rect('body') && line('page') == 'web', 20000); await wait(1500);
+    ok('OR3. Real tabs not running: the settings shown as before, no "Without real tabs"', !rect('sirt') && rect('sin'), [!!rect('sirt'), !!rect('sin')]);
+  } finally { try { fs.unlinkSync(SH) } catch (e) {} natStop(); await wait(300) }
+}
+/* (1.6.3 Part 3, PR 8's known difference closed: Settings opened at a page while its window is open shows that page. The native shell
+   writes the page's name into the window's _RUDOLF_PAGE (rudolf-native.c native_app_open) and raises it; here the test writes it as
+   the shell does) */
+function pageAsk(v) {
+  const w = sh("xdotool search --name '^Settings$' | tail -1").trim(); if (!w) return;
+  cp.execFileSync('python3', ['-c', `
+import ctypes, sys
+X = ctypes.cdll.LoadLibrary('libX11.so.6'); X.XOpenDisplay.restype = ctypes.c_void_p; X.XInternAtom.restype = ctypes.c_ulong
+d = ctypes.c_void_p(X.XOpenDisplay(None)); w = ctypes.c_ulong(int(sys.argv[1])); v = sys.argv[2].encode()
+X.XChangeProperty(d, w, ctypes.c_ulong(X.XInternAtom(d, b'_RUDOLF_PAGE', 0)), ctypes.c_ulong(X.XInternAtom(d, b'UTF8_STRING', 0)), 8, 0, v, len(v)); X.XFlush(d)`, w, v], {env: env0()});
+}
+async function checkPageAsk() {
+  ST.state(D, MODES.light, MORE); natStart('sys'); await until(() => rect('body') && line('page') == 'sys', 20000); await wait(1000);
+  try {
+    pageAsk('about'); const sw = await until(() => line('page') == 'about', 5000);
+    ok('P8a. Settings asked for at About while its window shows System: the same window shows About (the page\'s settings(sec))', sw && NP && NP.exitCode === null, line('page'));
+    pageAsk('nosuchpage'); await wait(1200); pageAsk('../x'); await wait(800);
+    ok('P8b. ...a name that is not a page\'s changes nothing', line('page') == 'about' && /page ask nosuchpage/.test(nst()), line('page'));
+    pageAsk('dev'); const sw2 = await until(() => line('page') == 'dev', 5000);
+    ok('P8c. ...asked again (Developer): shown', sw2, line('page'));
+  } finally { natStop(); await wait(300) }
+}
+/* (1.6.3 Part 3, PR 7's known difference closed: an App Store app uninstalled has its open windows closed, as rappRemove does; the shell
+   stood in for by fakeshell.py: the windows' list "wins" (two of Tide Tables', one of Beat Box's), each "winop FRAME end" asked noted) */
+async function checkRappClose() {
+  ST.state(D, MODES.light, MORE); const W = path.join(D, 'fwins.json'), FL = path.join(D, 'fshell.log'); try { fs.unlinkSync(FL) } catch (e) {}
+  fs.writeFileSync(W, JSON.stringify([{id: '1a00007', w: 3, app: 'rapp:tide', title: 'Tide Tables'}, {id: '1a0000c', w: 4, app: 'rapp:beats', title: 'Beat Box'}, {id: '1a00011', w: 5, app: 'rapp:tide', title: 'Tide Tables'}, {id: '1c00003', w: 0, app: 'settings', title: 'Settings'}]));
+  const fsh = cp.spawn('python3', [path.join(__dirname, 'fakeshell.py'), DSP, W, FL], {stdio: 'ignore'}); const FLG = () => { try { return fs.readFileSync(FL, 'utf8') } catch (e) { return '' } };
+  try {
+    await until(() => /ready/.test(FLG()), 5000); natStart('apps'); await until(() => rect('body') && line('page') == 'apps' && rect('iax0'), 20000); await wait(1200);
+    const bd = rect('body'); for (let i = 0; i < 60 && rect('iax0') && rect('iax0')[1] + rect('iax0')[3] > bd[1] + 520; i++) { xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click 5`); await wait(120) } await wait(400);
+    click(rect('iax0')); await until(() => rect('dialog'), 4000); const d = rect('dialog'); if (d) xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo(`type --delay 30 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return');
+    const ended = await until(() => (FLG().match(/^winop \w+ end$/mg) || []).length >= 2, 8000); await wait(800); const L = FLG().split('\n').filter(Boolean);
+    ok('AR1. Uninstall Tide Tables (the administrator\'s permission): its two open windows ended (winop FRAME end), Beat Box\'s and Settings\' left open',
+      ended && L.includes('wins') && L.includes('winop 1a00007 end') && L.includes('winop 1a00011 end') && !L.some(x => /1a0000c|1c00003/.test(x)), L);
+    ok('AR2. ...and it is gone from the installed apps (bd95rapps)', !('tide' in JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data.bd95rapps || '{}')), lines('act').slice(-6));
+  } finally { fsh.kill(); natStop(); await wait(300) }
+}
+/* (1.6.3 Part 3, PR 7's known difference closed: Calls to phones' "Ask each time" a link at the end of its sentence, as phonecalls59.js) */
+async function checkTelLink() {
+  ST.state(D, Object.assign({}, MODES.light, {telApp: 'phone'}), MORE); const tel = () => JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data['bd95set:' + ST.ACCT] || '{}').telApp;
+  natStart('apps'); await until(() => rect('body') && line('page') == 'apps' && rect('telask'), 20000); await wait(1200);
+  try {
+    const bd = rect('body'); for (let i = 0; i < 90 && rect('telask') && rect('telask')[1] + rect('telask')[3] > bd[1] + 520; i++) { xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click 5`); await wait(100) } await wait(500);
+    const r = rect('telask'); xdo(`mousemove ${r[0] - 120} ${r[1] + 7} click 1`); await wait(800);
+    ok('AT1. Calls to phones: a click on the sentence\'s own words ("…open with Phone screen.") changes nothing', tel() == 'phone' && r[2] > 40 && r[2] < 140, [tel(), r]);
+    click(rect('telask')); await until(() => tel() === undefined, 4000);
+    ok('AT2. ...a click on its link "Ask each time" forgets the choice (S.telApp deleted) and the line goes', tel() === undefined && await until(() => !rect('telask'), 3000), lines('act').slice(-4));
+  } finally { natStop(); await wait(300) }
+}
 async function checkWeb() {
   ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const acts = () => lines('act').join('\n');
   const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
@@ -618,6 +949,22 @@ async function checkStor() {
     ok('S5. Trash: 14 days: bd95trauto:ACCT 14, the old items deleted by the hidden page (stor trauto)', LS()['bd95trauto:uAnnA1b2'] == '14' && /stor trauto/.test(acts()), [LS()['bd95trauto:uAnnA1b2'], lines('act').slice(-2)]) }
   { await scrollTo('stkb0'); click(rect('stkb0')); await until(() => /storgo stkbak sdb1/.test(acts()), 3000);
     ok('S6. Back up here: the backup written to STICK (storgo stkbak sdb1)', /storgo stkbak sdb1/.test(acts()), lines('act').slice(-2)) }
+  // (1.6.3 Part 3, native-settings-gaps) Back up here's steps under the button, as the page shows them (.stkbm), from what the page of one action keeps
+  { const setLs = (k, v) => { const f = path.join(D, 'ls.json'), o = JSON.parse(fs.readFileSync(f)); o.data[k] = JSON.stringify(v); o.gen = (o.gen || 1) + 1; fs.writeFileSync(f + '.t', JSON.stringify(o)); fs.renameSync(f + '.t', f) };
+    const K = 'bd95stkbm:uAnnA1b2', shown = re => lines('act').some(l => re.test(l));
+    ok('S6a. ...the button\'s first step under it at once ("Making the backup…")', await until(() => shown(/stkbm shown Making the backup…/), 3000), lines('act').slice(-3));
+    setLs(K, {p: 'sdb1', m: 'Checking it…', done: 0, t: 4e12}); const s1 = await until(() => shown(/stkbm shown Checking it…/), 4000);
+    setLs(K, {p: 'sdb1', m: 'Writing 1.2 MB…', done: 0, t: 4e12 + 1}); const s2 = await until(() => shown(/stkbm shown Writing 1\.2 MB…/), 4000);
+    setLs(K, {p: 'sdb1', m: 'Backed up to STICK: RudolfBackups/rudolf-backup-x.zip. You can remove the drive.', done: 1, t: 4e12 + 2});
+    const s3 = await until(() => shown(/stkbm shown Backed up to STICK/), 4000);
+    ok('S6b. ...each step the page of one action keeps (Checking it…, Writing …, Backed up to …) shown under the button in turn', s1 && s2 && s3, lines('act').filter(l => /stkbm/.test(l)).slice(-4)) }
+  // (1.6.3 Part 3, native-settings-gaps) the figures worked out again each time the page opens, as the page counts them each time it is drawn
+  { pageAsk('sys'); await until(() => line('page') == 'sys', 5000); const n0 = lines('act').filter(l => /stor measure/.test(l)).length;
+    pageAsk('stor'); await until(() => line('page') == 'stor', 5000); await wait(600);
+    ok('S8. Opened again a moment later: the figures asked again (stor measure)', lines('act').filter(l => /stor measure/.test(l)).length > n0, lines('act').slice(-3));
+    const f = path.join(D, 'ls.json'), o = JSON.parse(fs.readFileSync(f)), k = 'bd95stor:uAnnA1b2', v = JSON.parse(o.data[k]); v.t = 5e12; v.trN = 77; o.data[k] = JSON.stringify(v); o.gen = (o.gen || 1) + 1;
+    fs.writeFileSync(f + '.t', JSON.stringify(o)); fs.renameSync(f + '.t', f);
+    ok('S9. ...and drawn again when the new ones come', await until(() => /snap fresh 5000000000000/.test(acts()), 6000), lines('act').slice(-3)) }
   // (1.6.3, the owner, 2026-11-29) Make a Rudolf OS USB stick is in Update and recovery alone now
   natStop(); natStart('upd'); await until(() => rect('body') && line('page') == 'upd', 20000); await wait(1500);
   { await scrollTo('stks'); await pick('stks', 1, 2); await wait(600); await scrollTo('stkm0'); click(rect('stkm0')); await until(() => /elevate Make a Rudolf OS USB stick on sdb/.test(acts()), 3000);
@@ -731,11 +1078,23 @@ const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')
   if (only('checklist') || only('km-checklist')) await checkKbdMouse();
   if (only('checklist') || only('vam-checklist')) await checkVolAccMm();
   if (only('checklist') || only('disp-checklist')) await checkDisp();
+  if (only('checklist') || only('dispgaps-checklist') || only('dispprev-checklist')) await checkDispPrev();
+  if (only('checklist') || only('dispgaps-checklist') || only('lockprev-checklist')) await checkLockPrev();
+  if (only('checklist') || only('dispgaps-checklist') || only('saver-checklist')) await checkSaver();
+  if (only('checklist') || only('dispgaps-checklist') || only('mon-checklist')) await checkMonitors();
+  if (only('checklist') || only('dispgaps-checklist') || only('pick-checklist')) await checkPick();
   if (only('checklist') || only('bt-checklist')) await checkBt();
   if (only('checklist') || only('remote-checklist')) await checkRemote();
   if (only('checklist') || only('mob-checklist')) await checkMob();
   if (only('checklist') || only('net-checklist')) await checkNet();
+  if (only('checklist') || only('net-checklist') || only('netasync-checklist')) await checkNetAsync();
+  if (only('checklist') || only('net-checklist') || only('vpnadd-checklist')) await checkVpnAdd();
+  if (only('checklist') || only('pageask-checklist')) await checkPageAsk();
+  if (only('checklist') || only('sndgaps-checklist')) await checkSoundGaps();
+  if (only('checklist') || only('rappclose-checklist')) await checkRappClose();
+  if (only('checklist') || only('tel-checklist')) await checkTelLink();
   if (only('checklist') || only('web-checklist')) await checkWeb();
+  if (only('checklist') || only('web-checklist') || only('webrt-checklist')) await checkWebRt();
   if (only('checklist') || only('notif-checklist')) await checkNotif();
   if (only('checklist') || only('devs-checklist')) await checkDevs();
   if (only('checklist') || only('apps-checklist')) await checkApps();

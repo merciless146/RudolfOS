@@ -21,6 +21,7 @@ const char *set_engine_now(void);                     /* the desktop engine runn
 /* ---- the page's storage: the account's settings (bd95set:ACCT) as rudolfd keeps the page's copy (lsync) */
 RuiJ *set_stored(void);                               /* the saved settings (SC): an object, never NULL (free with rui_jfree) */
 int set_store(const char *const *keys, const char *const *json_vals, int n);   /* the page's persistS: those keys of SC saved (bd95set and bd95set:ACCT) */
+void set_preview(const char *const *keys, const char *const *json_vals, int n);   /* the working copy shown by the native shell at once (n < 0: over) */
 const char *set_jstr(RuiJ *o, const char *k, const char *dflt);
 RuiJ *set_ls_get(const char *k);                      /* the page's ld(k): {"x": the value} (NULL: none) */
 int set_ls_set(const char *k, const char *json);
@@ -113,6 +114,7 @@ void set_notify(const char *title, const char *body, int error);
 
 /* (About's blocks) */
 GtkWidget *s_logo_block(const char *title, const char *sub, const char *mark, int warn);   /* the start button's logo (64 px), the name in bold 18px, a .msg under it, Official or Custom */
+GdkPixbuf *s_logo_px(void);                                   /* (1.6.3) the start button's logo (64 px), as decoded from the page's */
 GtkWidget *s_table2(void);                                    /* .tmt.ab: names and values, its columns as CSS's automatic table layout */
 void s_table2_add(GtkWidget *t, const char *name, const char *value);
 char *set_date_str(double t);                                 /* the page's sysDateStr: a day in the time zone and date format of the settings */

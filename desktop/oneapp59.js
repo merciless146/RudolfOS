@@ -417,11 +417,14 @@ if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||
    beside:()=>/^[a-z0-9]{2,16}$/.test(p)&&typeof besideDlg=='function'&&besideDlg(p),besiderm:()=>/^[a-z0-9]{2,16}$/.test(p)&&typeof besideRmDlg=='function'&&besideRmDlg(p),
    /* (1.6.4 Part 9, item 1: Storage and backup's Make Rudolf OS larger…, the page's own window with its plan read first) */
    grow:()=>typeof growOpen=='function'&&growOpen(),
+   wfwhy:()=>bzWhy('The Wi-Fi keeps dropping or disconnecting',{wifi:true}),   /* (1.6.3 Part 3: native Settings › Network's "Why does the Wi-Fi drop?", as wifi26.js asks it) */
    hlwhy:async()=>{const h=await hlGet(500),e=h&&h.events[+p];if(!e)return;const k=HL_KIND[e.k]||['•',e.k];bzWhy((k[1]+': '+e.m).slice(0,300),{detail:k[1]+': '+e.m,when:e.t*1000})}};
   if(sec[w]){try{return sec[w]()}catch(e){console.warn('storgo '+w,e)}return}
   if(w=='stkbak'&&p)return (async()=>{let part=null;try{const d=(await rd('disks')).disks||[],i=await rd('info');stkBackupParts(d,i).forEach(x=>{if(x.part.name==p)part=x.part})}catch(e){}
-   if(!part)return notify('Backup','That drive is not plugged in.',{kind:'error'});notify('Backup','Making the backup…');
-   try{const n=await stkBackupTo(part);notify('Backup saved',`${part.label||part.name}: ${STK.BDIR}/${n}`)}catch(x){notify('Backup','The backup could not be saved: '+x.message,{kind:'error'})}})()}}
+   /* (1.6.3 Part 3) each step kept for native Settings, which shows it under the button as the page does (bd95stkbm:ACCT) */
+   const say=(m,done)=>{try{USER&&svj('bd95stkbm:'+uid(),{p,m,done:done?1:0,t:Date.now()})}catch(e){}};
+   if(!part){say('That drive is not plugged in.',1);return notify('Backup','That drive is not plugged in.',{kind:'error'})}say('Making the backup…');
+   try{const n=await stkBackupTo(part,t=>say(t));say(`Backed up to ${part.label||part.name}: ${STK.BDIR}/${n}. You can remove the drive.`,1);notify('Backup saved',`${part.label||part.name}: ${STK.BDIR}/${n}`)}catch(x){say('The backup could not be saved: '+x.message,1)}})()}}
 if(ONEAPP)idleWoke=()=>true;
 if(ONEAPP)window.__oaFs=on=>{if(oaChromium())oaPost({op:'fs',on:on?1:0})};
 /* (1.6.0 Part 12, test finding N1) the same in the native desktop's WebKit windows: the shell's stand-in (an element made full screen fills

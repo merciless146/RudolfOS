@@ -31,6 +31,7 @@
   "signer": "official",
   "current": {
    "version": "1.6.2",
+   "serial": 2026120202,
    "chromium": "142.0.7444.59",
    "released": "2026-11-22",
    "kernel": "6.18.4-rudolf"

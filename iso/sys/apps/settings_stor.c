@@ -28,7 +28,8 @@ static char *gb(double b) { return g_strdup_printf("%.1f GB", b / 1e9); }   /* (
 static double tw(const char *t, double px, int wt) { double w = 0; s_lines(t ? t : "", px, wt, 0, &w); return w; }
 static double sp_w(void) { double sp, a1; s_lines("a a", 13, 400, 0, &sp); s_lines("aa", 13, 400, 0, &a1); return sp - a1; }
 static double word_max(const char *t, double px, int wt) { double m = 0; char **w = g_regex_split_simple("\\s+", t ? t : "", 0, 0); for (int i = 0; w[i]; i++) if (*w[i]) m = fmax(m, tw(w[i], px, wt)); g_strfreev(w); return m; }
-static void redraw(void) { set_show_keep("stor"); }
+static int REDRAWING;
+static void redraw(void) { REDRAWING = 1; set_show_keep("stor"); REDRAWING = 0; }
 static void ask(const char *a) { rui_shell(SW, a); set_note("%s", a); }
 static int jb(RuiJ *o, const char *k) { RuiJ *v = o ? rui_jprop(o, k) : NULL; return v && ((rui_jtype(v) == 1 && rui_jval(v)) || (rui_jtype(v) == 2 && rui_jval(v)) || (rui_jtype(v) == 3 && *rui_jsval(v))); }
 static double jnum(RuiJ *o, const char *k) { RuiJ *v = o ? rui_jprop(o, k) : NULL; return v && rui_jtype(v) == 2 ? rui_jval(v) : NAN; }
@@ -150,7 +151,7 @@ static int POLLN;
 static gboolean snap_poll(gpointer d)
 {
 	(void)d; char k[120]; snprintf(k, sizeof k, "bd95stor:%s", ACCT); RuiJ *o = set_ls_get(k); double t = o ? jnum(rui_jprop(o, "x"), "t") : NAN; rui_jfree(o);
-	if (t == t && t > SNAP_T) { POLL = 0; redraw(); return G_SOURCE_REMOVE; } if (++POLLN > 16) { POLL = 0; return G_SOURCE_REMOVE; } return G_SOURCE_CONTINUE;
+	if (t == t && t > SNAP_T) { POLL = 0; set_note("snap fresh %.0f", t); if (!strcmp(set_page(), "stor")) redraw(); return G_SOURCE_REMOVE; } if (++POLLN > 16) { POLL = 0; return G_SOURCE_REMOVE; } return G_SOURCE_CONTINUE;
 }
 static void snap_ask(const char *op, const char *arg)
 {
@@ -292,7 +293,7 @@ static gboolean grow_tick(gpointer d)
 	(void)d; RuiJ *j = get("job"); if (!j) { GROWT = 0; return G_SOURCE_REMOVE; }
 	int mine = !strcmp(set_jstr(j, "name", ""), "grow"), run = jb(j, "running"); double st = jnum(j, "status"); rui_jfree(j);
 	if (mine && run) GROWSEEN = 1;
-	if (GROWSEEN && !run) { GROWT = 0; set_note("grow done %.0f", st); if (!strcmp(set_page(), "stor")) set_show_keep("stor"); return G_SOURCE_REMOVE; }
+	if (GROWSEEN && !run) { GROWT = 0; set_note("grow done %.0f", st); if (!strcmp(set_page(), "stor")) redraw(); return G_SOURCE_REMOVE; }
 	if (!GROWSEEN && ++GROWN > 600) { GROWT = 0; return G_SOURCE_REMOVE; }   /* (its window was closed: nothing was grown) */
 	return G_SOURCE_CONTINUE;
 }
@@ -320,7 +321,24 @@ static const char *own_disk(char *b, size_t n)   /* (stkDisk(info.mediaDev)) */
 	if (g_regex_match_simple("^(nvme\\d+n\\d+|mmcblk\\d+)p\\d+$", b, 0, 0)) *strrchr(b, 'p') = 0; else if (g_regex_match_simple("^(sd|vd)[a-z]+\\d+$", b, 0, 0)) { char *p = b + strlen(b); while (p > b && g_ascii_isdigit(p[-1])) *--p = 0; }
 	return b;
 }
-static void on_stkbak(GtkButton *b, gpointer d) { (void)b; go("stkbak", d); }
+/* Back up here's steps under the button, as the page shows them (.stkbm): the page of one action that writes the backup keeps each
+   step in bd95stkbm:ACCT; the button stays greyed until the last one */
+static char *STKBM; static double STKBM_T; static guint STKBM_POLL, STKBM_N;
+static RuiJ *stkbm_get(void) { char k[120]; snprintf(k, sizeof k, "bd95stkbm:%s", ACCT); RuiJ *o = set_ls_get(k); RuiJ *x = o ? rui_jprop(o, "x") : NULL;
+	char *s = NULL; if (x) { GString *b = g_string_new(NULL); set_jw(b, x); s = g_string_free(b, FALSE); } rui_jfree(o); RuiJ *r = s ? rui_jparse(s) : NULL; g_free(s); return r; }
+static gboolean stkbm_poll(gpointer d)
+{
+	(void)d; RuiJ *j = stkbm_get(); double t = jnum(j, "t"); int done = 0, ch = 0;
+	if (t == t && t > STKBM_T) { STKBM_T = t; g_free(STKBM); STKBM = g_strdup(set_jstr(j, "m", "")); done = jb(j, "done"); ch = 1; }
+	rui_jfree(j); if (done || ++STKBM_N > 2400) { STKBM_POLL = 0; ch = 1; }   /* (20 minutes at most) */
+	if (ch && !strcmp(set_page(), "stor")) redraw();
+	return STKBM_POLL ? G_SOURCE_CONTINUE : G_SOURCE_REMOVE;
+}
+static void on_stkbak(GtkButton *b, gpointer d)
+{
+	(void)b; RuiJ *j = stkbm_get(); STKBM_T = jnum(j, "t"); if (STKBM_T != STKBM_T) STKBM_T = 0; rui_jfree(j);
+	g_free(STKBM); STKBM = g_strdup("Making the backup…"); STKBM_N = 0; go("stkbak", d); if (!STKBM_POLL) STKBM_POLL = g_timeout_add(500, stkbm_poll, NULL); redraw();
+}
 static void backup_sec(void)
 {
 	p_h4("Backup"); p_msg_m("A backup contains every account's files (still encrypted), settings and apps.", 0, 10, 13);
@@ -335,9 +353,9 @@ static void backup_sec(void)
 		for (int q = 0; ps && q < rui_jlen(ps); q++) { RuiJ *p = rui_jat(ps, q); const char *fs = set_jstr(p, "fs", ""), *lb = set_jstr(p, "label", "");
 			if (!*fs || !strcmp(fs, "iso9660") || !strcmp(fs, "swap") || !strcmp(lb, "RUDOLFDATA") || !strcmp(lb, "RUDOLF EFI")) continue;
 			if (!a) a = acr(); char *g = gb(jnum(p, "bytes")), *t = g_strdup_printf("🔌 %s — %s — %s (%s)", *lb ? lb : set_jstr(p, "name", ""), *set_jstr(k, "model", "") ? set_jstr(k, "model", "") : "USB drive", g, fs), nm[16];
-			snprintf(nm, sizeof nm, "stkb%d", nb++); acr_row(a, t, "Back up here", G_CALLBACK(on_stkbak), g_strdup(set_jstr(p, "name", "")), nm); g_free(g); g_free(t); } }
+			snprintf(nm, sizeof nm, "stkb%d", nb++); { GtkWidget *x = acr_row(a, t, "Back up here", G_CALLBACK(on_stkbak), g_strdup(set_jstr(p, "name", "")), nm); if (x && STKBM_POLL) gtk_widget_set_sensitive(x, FALSE); } g_free(g); g_free(t); } }
 	if (a) p_custom(acr_lay, a, 0, 0); else p_msg_m("Plug in a USB stick or drive to back up to.", 0, 10, 13);
-	p_msg("", 0);
+	p_msg(STKBM ? STKBM : "", 0); if (STKBM) set_note("stkbm shown %s", STKBM);
 	p_msg_m("\x03<b>A Rudolf OS stick with your files</b>: Update and recovery › Make a Rudolf OS USB stick, with “Also copy my files and settings”. Use it to take Rudolf OS itself, with your files, to another computer.", 0, 10, 13);
 }
 
@@ -493,7 +511,7 @@ static void keep_sec(void)
 void page_stor(void)
 {
 	snap_load(); SNAP_T = jnum(SNAP, "t"); if (SNAP_T != SNAP_T) SNAP_T = 0;
-	if (set_now() - ASKED_T > 30) snap_ask("measure", NULL);   /* (the figures worked out again when the page opens) */
+	if (!REDRAWING) snap_ask("measure", NULL);   /* (the figures worked out again each time the page opens, as the page counts them each time it is drawn) */
 	rui_jfree(INFO); INFO = get("info"); rui_jfree(DISKS); DISKS = get("disks"); rui_jfree(UST); UST = get("sys/status"); rui_jfree(IMGS); IMGS = stk_imgs();
 	rui_jfree(GROW); GROW = get("install/grow-plan");
 	p_h3("Storage and backup"); top_sec(); dl_sec(); disk_sec(); trash_sec(); grow_sec(); backup_sec(); keep_sec();

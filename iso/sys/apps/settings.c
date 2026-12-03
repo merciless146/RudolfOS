@@ -85,15 +85,28 @@ int set_ls_del(const char *k)   /* (1.6.3) the page's localStorage.removeItem(k)
 {
 	GString *b = g_string_new("{\"part\":1,\"set\":{},\"del\":[\""); jesc(b, k); g_string_append(b, "\"]}"); int c = rui_post("/api/lsync", b->str, NULL, 0); g_string_free(b, TRUE); return c;
 }
-int set_store(const char *const *keys, const char *const *vals, int n)
+/* the saved settings with these keys' values in place of theirs (JSON) */
+static GString *set_merged(const char *const *keys, const char *const *vals, int n)
 {
-	/* (persistS: the whole settings object, the keys changed, under bd95set and bd95set:ACCT, as one part of rudolfd's copy) */
 	RuiJ *o = set_stored(); GString *s = g_string_new("{");
 	int first = 1;
 	for (int i = 0; i < rui_jlen(o); i++) { const char *k = rui_jkey(o, i); int ours = 0; for (int j = 0; j < n; j++) if (!strcmp(keys[j], k)) ours = 1; if (ours) continue;
 		if (!first) g_string_append_c(s, ','); first = 0; g_string_append_c(s, '"'); jesc(s, k); g_string_append(s, "\":"); jwrite(s, rui_jprop(o, k)); }
 	for (int j = 0; j < n; j++) { if (!vals[j]) continue; if (!first) g_string_append_c(s, ','); first = 0; g_string_append_c(s, '"'); jesc(s, keys[j]); g_string_append(s, "\":"); g_string_append(s, vals[j]); }
-	g_string_append_c(s, '}'); rui_jfree(o);
+	g_string_append_c(s, '}'); rui_jfree(o); return s;
+}
+/* (1.6.3 Part 3, PR 4: as the page's own S changes the desktop at once) the working copy shown by the native shell until Apply: the whole
+   settings object with these keys' working values, in the window's _RUDOLF_PREV, which rudolf-native reads as it does Settings' page's
+   op "prev" (n < 0: over, the saved settings again; also when this window goes) */
+void set_preview(const char *const *keys, const char *const *vals, int n)
+{
+	if (n < 0) { rui_shell_set(SW, "_RUDOLF_PREV", NULL); set_note("preview end"); return; }
+	GString *s = set_merged(keys, vals, n); rui_shell_set(SW, "_RUDOLF_PREV", s->str); set_note("preview %d", n); g_string_free(s, TRUE);
+}
+int set_store(const char *const *keys, const char *const *vals, int n)
+{
+	/* (persistS: the whole settings object, the keys changed, under bd95set and bd95set:ACCT, as one part of rudolfd's copy) */
+	GString *s = set_merged(keys, vals, n);
 	GString *b = g_string_new("{\"part\":1,\"set\":{\"bd95set\":\""); jesc(b, s->str); g_string_append(b, "\"");
 	if (ACCT[0]) { g_string_append(b, ",\"bd95set:"); jesc(b, ACCT); g_string_append(b, "\":\""); jesc(b, s->str); g_string_append(b, "\""); }
 	g_string_append(b, "}}"); int c = rui_post("/api/lsync", b->str, NULL, 0); set_note("store %d %s", c, s->str); g_string_free(b, TRUE); g_string_free(s, TRUE); return c;
@@ -195,8 +208,8 @@ void p_label_named(const char *n, GtkWidget *w)
 }
 static void rect_line(GString *s, const char *n, GtkWidget *w)
 {
-	if (!w || !gtk_widget_get_mapped(w)) return; int x, y, ox, oy; gdk_window_get_origin(gtk_widget_get_window(SW->win), &ox, &oy);
-	gtk_widget_translate_coordinates(w, SW->win, 0, 0, &x, &y); g_string_append_printf(s, "rect %s %d %d %d %d\n", n, ox + x, oy + y, gtk_widget_get_allocated_width(w), gtk_widget_get_allocated_height(w));
+	if (!w || !gtk_widget_get_mapped(w)) return; int x, y, ox, oy; GtkWidget *top = gtk_widget_get_toplevel(w); if (!gtk_widget_is_toplevel(top)) top = SW->win;   /* (a dialog's or a window's own widgets, as Add a VPN's or Choose from my files…'s, from its own window) */
+	gdk_window_get_origin(gtk_widget_get_window(top), &ox, &oy); if (!gtk_widget_translate_coordinates(w, top, 0, 0, &x, &y)) return; g_string_append_printf(s, "rect %s %d %d %d %d\n", n, ox + x, oy + y, gtk_widget_get_allocated_width(w), gtk_widget_get_allocated_height(w));
 }
 static void state_more(GString *s);
 static gboolean state_write(gpointer d)
@@ -654,7 +667,11 @@ static int side_at(double y) { y = y / Z() - LK->sn_pad[0]; if (y < 0) return -1
 static gboolean side_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { (void)d; int i = side_at(e->y); if (i != SIDE_HOV) { SIDE_HOV = i; gtk_widget_queue_draw(w); } return FALSE; }
 static gboolean side_leave(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)e; (void)d; if (SIDE_HOV != -1) { SIDE_HOV = -1; gtk_widget_queue_draw(w); } return FALSE; }
 static void show_guarded(const char *k);
-static gboolean side_go(gpointer d) { show_guarded(d); return G_SOURCE_REMOVE; }   /* (the page changed after the event: not while GTK still handles it) */
+static gboolean side_go(gpointer d) { show_guarded(d); return G_SOURCE_REMOVE; }
+/* (1.6.3 Part 3, PR 8: Settings opened at a page while this window is open: the shell writes the page into _RUDOLF_PAGE and raises the
+   window; the page shown as a click on it in the sidebar shows it (unapplied changes asked about first), as the page's settings(sec)
+   does with SW.show(sec). Only a page's own name) */
+static void page_ask(const char *v, void *d) { (void)d; int i = page_i(v); set_note("page ask %s", v); if (i >= 0 && strcmp(CUR, PAGES[i].k)) g_idle_add(side_go, (gpointer)PAGES[i].k); }   /* (the page changed after the event: not while GTK still handles it) */
 static gboolean side_press(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)d; if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return FALSE; int i = side_at(e->y); if (i < 0) return TRUE; SIDE_FOC = i; gtk_widget_grab_focus(w); g_idle_add(side_go, (gpointer)PAGES[i].k); return TRUE; }
 static gboolean side_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 {
@@ -1038,7 +1055,7 @@ int main(int argc, char **argv)
 	g_signal_connect(SW->win, "delete-event", G_CALLBACK(on_delete), NULL); g_signal_connect(SW->win, "key-press-event", G_CALLBACK(win_key), NULL);
 	rui_on_settings(restyle, NULL);
 	snprintf(CUR, sizeof CUR, "%s", page_i(start) >= 0 ? start : "disp");
-	gtk_widget_show_all(SW->win); gtk_window_set_focus(GTK_WINDOW(SW->win), NULL);
+	gtk_widget_show_all(SW->win); gtk_window_set_focus(GTK_WINDOW(SW->win), NULL); rui_shell_prop(SW, "_RUDOLF_PAGE", page_ask, NULL);
 	page_build(); set_state_soon();
 	if (getenv("RUDOLF_SET_STATE")) g_timeout_add(400, state_tick, NULL);   /* (the tests: what shows written again often, a menu closed included) */
 	gtk_main(); return 0;
@@ -1060,10 +1077,11 @@ static gboolean logo_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	(void)w; return TRUE;
 }
 static void logo_free(gpointer p) { Logo *l = p; g_free(l->t); g_free(l->sub); g_free(l->mark); if (l->px) g_object_unref(l->px); g_free(l); }
+GdkPixbuf *s_logo_px(void) { GInputStream *in = g_memory_input_stream_new_from_data(LOGO_PNG, sizeof LOGO_PNG, NULL); GdkPixbuf *p = gdk_pixbuf_new_from_stream(in, NULL, NULL); g_object_unref(in); return p; }
 GtkWidget *s_logo_block(const char *title, const char *sub, const char *mark, int warn)
 {
 	Logo *l = g_new0(Logo, 1); l->t = g_strdup(title); l->sub = g_strdup(sub); l->mark = mark ? g_strdup(mark) : NULL; l->warn = warn;
-	GInputStream *in = g_memory_input_stream_new_from_data(LOGO_PNG, sizeof LOGO_PNG, NULL); GdkPixbuf *p = gdk_pixbuf_new_from_stream(in, NULL, NULL); g_object_unref(in);
+	GdkPixbuf *p = s_logo_px();
 	if (p) { l->px = gdk_pixbuf_get_width(p) == 64 ? p : gdk_pixbuf_scale_simple(p, 64, 64, GDK_INTERP_BILINEAR); if (l->px != p) g_object_unref(p); }
 	GtkWidget *w = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(w), "set-logo", l, logo_free); g_signal_connect(w, "draw", G_CALLBACK(logo_draw), l);
 	gtk_widget_set_size_request(w, -1, R(fmax(64, logo_tb(l)))); return w;

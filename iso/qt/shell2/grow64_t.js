@@ -90,7 +90,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     /grow:\(\)=>typeof growOpen=='function'&&growOpen\(\)/.test(oa) && /"besiderm", "grow", NULL \}/.test(nat) && /"Make Rudolf OS larger…"/.test(st) && !/rui_elevate\(SW, "Make Rudolf OS larger"/.test(st) && /static void on_grow\(GtkButton \*b, gpointer d\) \{ \(void\)b; \(void\)d; rui_shell\(SW, "storgo grow"\);/.test(st), []);
   ok('11. Native: when that window\'s grow ends the row is read again (its job followed, a grow still recorded from an earlier one not taken for it, only while Storage shows), so the new size is shown as in Chromium',
     /static gboolean grow_tick\(gpointer d\)/.test(st) && /g_timeout_add\(1000, grow_tick/.test(st) && /!strcmp\(set_jstr\(j, "name", ""\), "grow"\), run = jb\(j, "running"\)/.test(st)
-    && /if \(mine && run\) GROWSEEN = 1/.test(st) && /if \(GROWSEEN && !run\)[^}]*!strcmp\(set_page\(\), "stor"\)\) set_show_keep\("stor"\)/.test(st)
+    && /if \(mine && run\) GROWSEEN = 1/.test(st) && /if \(GROWSEEN && !run\)[^}]*!strcmp\(set_page\(\), "stor"\)\) (redraw\(\)|set_show_keep\("stor"\))/.test(st)
+    /* (1.6.3 Part 3, native-settings-gaps: the row is read again through redraw(), which asks the figures again each time the
+       page is drawn -- PR 7b's "the page's own figures are as new as the last count"; set_show_keep is still what it calls) */
+    && /if \(!REDRAWING\) snap_ask\("measure", NULL\)/.test(st)
     && /if \(!GROWSEEN && \+\+GROWN > 600\)/.test(st), []);
   ok('12. no page errors', errs.length == 0, errs);
   console.log(`${R.filter(Boolean).length}/${R.length} passed`); await b.close(); srv.close(); process.exit(R.every(Boolean) ? 0 : 1);

@@ -184,6 +184,11 @@ class H(http.server.BaseHTTPRequestHandler):
             if m == 'POST' and (w in ('ai/unload', 'ai/remove', 'ai/know/forget', 'ai/dev/token') or (w == 'ai/know/notes' and 'set=1' in q) or (w == 'ai/dev/settings' and 'repo=' in q) or (w == 'ai/know/learn' and 'on=' in q)):
                 open(os.path.join(D, 'body-' + w.replace('/', '_')), 'wb').write(b)
                 return self.j({'ok': True, 'learn': 'on=1' in q} if w == 'ai/know/learn' else {'ok': True})
+            # (1.6.3 Part 3, the Dell's "network buttons that do nothing") DIR/slownet: the network page's requests answered after that many
+            # seconds, as a Wi-Fi scan takes 2-15 s on real hardware: the native page must not freeze meanwhile
+            if w in ('wifi/scan', 'net', 'wifi/status', 'net/metered', 'mobile/status', 'net/hotspot', 'vpn') and (rd('slownet') or '').strip(): time.sleep(float(rd('slownet')))
+            # (1.6.3 Part 3, native-settings-gaps) DIR/monitors with the settings' screen: its monitors those (Displays' arrangement)
+            if w == 'screen' and m == 'GET' and 'screen' in T and rd('monitors'): return self.j(dict(T['screen'], monitors=json.loads(rd('monitors'))))
             if w in T and w not in ('bt', 'remote') and not (w == 'job' and rd('wifijob')) and (m == 'GET' or w in ('apps/running', 'wifi/scan', 'print/jobs', 'debian/status', 'debian/apps', 'ai/status', 'ai/know/learn', 'ai/know/notes', 'ai/dev/settings', 'debian/check')): return self.j(T[w])
             if w == 'proc/end' and m == 'POST': return self.j({'ok': True, 'message': 'proc', 'ended': 3, 'kept': 0} if 'tree=1' in q else {'ok': True, 'message': 'proc'})
             if w in ('service/restart', 'apps/end', 'apps/kill', 'shell/switch') and m == 'POST': return self.j({'ok': True, 'message': w})
@@ -323,7 +328,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if m == 'POST': open(os.path.join(D, 'wall.jpg'), 'wb').write(b); return self.j({'ok': True})
             x = rd('wall.jpg'); return self.send(200, x, 'image/jpeg') if x else self.err(404, 'no picture')
         if w == 'sys/status':   # (the release, as rudolf-update's status: Settings › About's Chromium row comes from it on both engines)
-            return self.j({'ok': True, 'current': {'version': '1.6.0', 'chromium': '142.0.7444.59', 'released': '2026-11-15'}})
+            return self.j({'ok': True, 'current': {'version': '1.6.0', 'serial': 2026120202, 'chromium': '142.0.7444.59', 'released': '2026-11-15'}, 'beta': False})   # (the header's build: 1.6.3 · r2026120202)
         if w == 'desktop/engine' and m == 'GET' and rd('engine'): return self.j(dict({'ok': True}, **json.loads(rd('engine'))[self.engine()]))   # (DIR/engine: rudolfd's answer for each engine's page)
         if w == 'stats': return self.j({'ok': True, 'cpu': 12.3, 'load': 0.2, 'memTotal': 8589934592, 'memFree': 4294967296, 'memAvailable': 5368709120})
         if w == 'devlink': return self.j({'ok': True, 'available': True, 'on': False})
@@ -333,6 +338,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if w == 'mic':   # (DIR/mic: the apps using a microphone, a JSON list; muted=0|1 kept, as rudolfd's)
             if m == 'POST': ST['micmuted'] = q == 'muted=1'
             return self.j({'ok': True, 'users': json.loads(rd('mic', b'[]')), 'muted': ST.get('micmuted', False)})
+        if w == 'shell' and m == 'GET' and rd('shell'): return self.j(json.loads(rd('shell')))   # (1.6.3 Part 3: DIR/shell, rudolfd's real tabs' status for a case: active, the desktop in the shell)
         if w == 'vpn' and rd('vpn'): return self.j(json.loads(rd('vpn')))   # (1.6.2 Part 33: DIR/vpn, a case's VPNs, as rudolfd's GET vpn)
         if w == 'net' and rd('net'): return self.j(json.loads(rd('net')))   # (1.6.0 Part 5: DIR/net, a case's own network list: mobile data)
         if w == 'net': return self.j({'ok': True, 'interfaces': [{'name': 'wlan0', 'ip': '192.168.1.5/24', 'state': 'up', 'wireless': True, 'virtual': False, 'default': True, 'ssid': 'Home', 'rssi': -55}]})

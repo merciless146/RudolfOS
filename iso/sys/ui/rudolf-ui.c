@@ -1119,6 +1119,39 @@ static GdkFilterReturn wins_filter(GdkXEvent *xe, GdkEvent *ev, gpointer data)
 		char *j = g_strndup((char *)p, n); XFree(p); if (c->cb) c->cb(j, c->d); g_free(j); }
 	return GDK_FILTER_CONTINUE;
 }
+/* (1.6.3 Part 3, PR 8's known difference closed) a property the shell writes into the app's own window, read once and deleted: Settings
+   opened at a page while its window is open ("_RUDOLF_PAGE": the page's name) */
+typedef struct { void (*cb)(const char *v, void *d); void *d; Atom a; } PropCb;
+static GdkFilterReturn prop_filter(GdkXEvent *xe, GdkEvent *ev, gpointer data)
+{
+	(void)ev; XEvent *e = xe; PropCb *c = data;
+	if (e->type != PropertyNotify || e->xproperty.atom != c->a || e->xproperty.state != PropertyNewValue) return GDK_FILTER_CONTINUE;
+	Atom type; int fmt; unsigned long n = 0, after; unsigned char *p = NULL;
+	if (XGetWindowProperty(e->xproperty.display, e->xproperty.window, c->a, 0, 64, True, AnyPropertyType, &type, &fmt, &n, &after, &p) == Success && p) {
+		char *v = g_strndup((char *)p, n); XFree(p); if (c->cb) c->cb(v, c->d); g_free(v); }
+	return GDK_FILTER_CONTINUE;
+}
+void rui_shell_prop(RuiWin *w, const char *atom, void (*cb)(const char *v, void *d), void *d)
+{
+	GdkWindow *g = gtk_widget_get_window(w->win); if (!g || !GDK_IS_X11_WINDOW(g)) return;
+	PropCb *c = g_new0(PropCb, 1); c->cb = cb; c->d = d; c->a = XInternAtom(GDK_WINDOW_XDISPLAY(g), atom, False);
+	gdk_window_set_events(g, gdk_window_get_events(g) | GDK_PROPERTY_CHANGE_MASK); gdk_window_add_filter(g, prop_filter, c);
+}
+/* (1.6.3 Part 3, PR 4) a property of the app's own window that the shell reads when it changes (no ask: two asks close together would
+   share the one _RUDOLF_ASK), e.g. Settings' working copy "_RUDOLF_PREV"; and one the shell keeps on the root ("_RUDOLF_SINK") */
+void rui_shell_set(RuiWin *w, const char *atom, const char *v)
+{
+	GdkWindow *g = w ? gtk_widget_get_window(w->win) : NULL; if (!g || !GDK_IS_X11_WINDOW(g)) return; Display *d = GDK_WINDOW_XDISPLAY(g); Atom a = XInternAtom(d, atom, False);
+	if (v) XChangeProperty(d, GDK_WINDOW_XID(g), a, XInternAtom(d, "UTF8_STRING", False), 8, PropModeReplace, (const unsigned char *)v, (int)strlen(v)); else XDeleteProperty(d, GDK_WINDOW_XID(g), a);
+	XFlush(d);
+}
+char *rui_root_prop(RuiWin *w, const char *atom)
+{
+	GdkWindow *g = w ? gtk_widget_get_window(w->win) : NULL; if (!g || !GDK_IS_X11_WINDOW(g)) return NULL; Display *d = GDK_WINDOW_XDISPLAY(g);
+	Atom type; int fmt; unsigned long n = 0, after; unsigned char *p = NULL; char *r = NULL;
+	if (XGetWindowProperty(d, DefaultRootWindow(d), XInternAtom(d, atom, False), 0, 256, False, AnyPropertyType, &type, &fmt, &n, &after, &p) == Success && p) { if (fmt == 8) r = g_strndup((char *)p, n); XFree(p); }
+	return r;
+}
 /* (1.6.3) the native shell's own socket to this program (User Settings' Apply handed over: rudolf-native.c usrh_*): taken once from
    RUI_SHELL_FD (a socket, or nothing), kept from programs this one starts (close-on-exec, the variable removed) */
 static int HAND_FD = -2; static GString *HAND_IN; static void (*HAND_CB)(const char *, void *); static void *HAND_D;
