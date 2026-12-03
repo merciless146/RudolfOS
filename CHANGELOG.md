@@ -13,6 +13,8 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   hinted as Chromium's, lists and Settings' scrolling the same height; and the session's sound start gives PulseAudio and PipeWire the
   desktop user's own folders, never its caller's (the capture check's "Failed to create secure directory"); a weekly run of Native's
   whole same_t.sh suite.
+- Native Settings matches Chromium's pictures in all four looks (Storage, Developer and its Search rows, System health, Update and
+  recovery, Security); settings_t's out-of-date cases (Copy details' version; the checks Part 15 moved to the Developer page) brought up to date.
 - Fixed: **On the native desktop, the Settings buttons that open one of the desktop's own dialogs did nothing** (docs/plan-1.6.3.md
   Part 3): Storage and backup's Trash, backups and Restore, Security's encrypted-folder and Secure Boot steps, System health's Report
   a problem and Last starts, User Settings' authenticator app, security keys, fingerprints and password resets, Developer's publisher

@@ -218,12 +218,18 @@ void set_notify(const char *title, const char *body, int error) { rui_notify(tit
 enum { I_H3, I_H4, I_SGRP, I_MSG, I_R2, I_BTNS, I_BLOCK, I_SPACE, I_CUSTOM, I_CHECK };
 typedef struct { int k; GtkWidget *w; double gap, dy, mt, mb; int full; char *text; int grey, weight; double x, y, wd, h; GtkWidget *bt[8]; int nb; } CItem;   /* k: 0 a control, 1 a line break, 2 .msg, 3 writing, 4 label.ck, 5 .rmrow, 6 pre */
 struct Cell { char *label; GPtrArray *items; int more; double lx, ly, lw, lh, y, h, ltop; };   /* (ltop > 0: the label at the row's top, ltop - 1 px down: align-self start) */
-typedef struct { int k; char *text; int grey; double mt, mb, x, y, w, h; GtkWidget *wg; Cell *cell; GtkWidget *btn[8]; int nb; double minh; double (*lay)(void *d, double x, double y, double w); void *ld; GPtrArray *more; } Item;
+typedef struct { int k; char *text; int grey; double mt, mb, x, y, w, h; GtkWidget *wg; Cell *cell; GtkWidget *btn[8]; int nb; double minh; double (*lay)(void *d, double x, double y, double w); void *ld; GPtrArray *more; int nocol, ho; double fixh; } Item;   /* (nocol: a flex item's first, its margin not collapsing with the one before; ho: its place in the page's DOM, for Search) */
 static GPtrArray *ITEMS; static GtkWidget *FX, *SCR, *FOOT, *FOOTST, *FOOTB[3], *AREA, *OUTER, *SIDE, *SBAR, *SQ, *DD; static int (*FDIRTY)(void); static SetFoot FACT; static double FX_W = 587;
 static int FOOT_FLOW; static double FOOT_FY, FOOT_CT;   /* (1.6.3) a footer sticky in its own box (position: sticky; bottom: 0), its place in the page */
 static char CUR[16];
 static void item_free(gpointer p) { Item *i = p; g_free(i->text); if (i->more) g_ptr_array_unref(i->more); if (i->cell) { g_free(i->cell->label); for (guint k = 0; k < i->cell->items->len; k++) g_free(((CItem *)g_ptr_array_index(i->cell->items, k))->text); g_ptr_array_unref(i->cell->items); g_free(i->cell); } g_free(i); }
-static Item *add_item(int k, const char *t, double mt, double mb) { Item *i = g_new0(Item, 1); i->k = k; i->text = g_strdup(t ? rui_tr(t) : NULL); i->mt = mt; i->mb = mb; g_ptr_array_add(ITEMS, i); return i; }
+static int NEXT_NOCOL, CUR_HO, MAX_HO;
+/* (1.6.3) the page's .sc a flex column (dev63.js's dev63Fix): its children's margins add, never collapse; ho, the next part's place in the
+   page's DOM where its CSS order draws it elsewhere (Search harvests in the DOM's order, as the page's ssHarvest does) */
+/* (a flex item shrunk to its min-height: the page's p.msg, min-height 18px, in a column that overflows; its words drawn past it) */
+void p_flex_shrunk(void) { Item *i = g_ptr_array_index(ITEMS, ITEMS->len - 1); i->fixh = LK->msg_mh[0]; }
+void p_flex_break(int ho) { NEXT_NOCOL = 1; CUR_HO = ho; if (ho > MAX_HO) MAX_HO = ho; }
+static Item *add_item(int k, const char *t, double mt, double mb) { Item *i = g_new0(Item, 1); i->k = k; i->nocol = NEXT_NOCOL; NEXT_NOCOL = 0; i->ho = CUR_HO; i->text = g_strdup(t ? rui_tr(t) : NULL); i->mt = mt; i->mb = mb; g_ptr_array_add(ITEMS, i); return i; }
 void p_h3(const char *t) { add_item(I_H3, t, LK->h3_m[0], LK->h3_m[2]); }
 void p_h4(const char *t) { add_item(I_H4, t, 16, 8); }   /* (its words as the page has them; drawn in capitals: text-transform) */
 void p_h4_px(const char *t, double px, double mt) { p_h4(t); Item *i = g_ptr_array_index(ITEMS, ITEMS->len - 1); i->minh = px; i->mt = mt; }   /* (1.6.3: an .sh4 of its own size: <h4 class='sh4 sgrp' style='font-size:15px;margin-top:18px'>) */
@@ -341,12 +347,12 @@ static void lay_all(void)
 	if (!ITEMS || !FX) return;
 	double W = FX_W, x0 = LK->sc_pad[3], y = LK->sc_pad[0], pmb = 0; int first = 1;
 	for (guint k = 0; k < ITEMS->len; k++) { Item *i = g_ptr_array_index(ITEMS, k);
-		y += first ? i->mt : fmax(pmb, i->mt); first = 0; i->x = x0; i->y = y; i->w = W;
+		y += first ? i->mt : i->nocol ? pmb + i->mt : fmax(pmb, i->mt); first = 0; i->x = x0; i->y = y; i->w = W;
 		switch (i->k) {
 		case I_H3: i->h = lh_of(LK->h3_fs[0], 700); break;
 		case I_H4: i->h = lh_of(i->minh > 0 ? i->minh : 13, 700); break;
 		case I_SGRP: i->h = lh_of(SGRP_FS, 700); break;
-		case I_MSG: { double fs = i->grey == 2 ? 12 : LK->msg_fs[0]; int n = text_lines(i->text, fs, 400, W, 0, NULL); i->h = fmax(LK->msg_mh[0], n * lh_of(fs, 400)); place(i->wg, x0, y, W, i->h); break; }
+		case I_MSG: { double fs = i->grey == 2 ? 12 : LK->msg_fs[0]; int n = text_lines(i->text, fs, 400, W, 0, NULL); i->h = fmax(LK->msg_mh[0], n * lh_of(fs, 400)); place(i->wg, x0, y, W, i->h); if (i->fixh > 0) i->h = i->fixh; break; }
 		case I_R2: { Cell *c = i->cell; double gap = LK->r2_gap[0], lw = 130; int n = text_lines(c->label, RUI.fs, 400, lw, 0, NULL); c->lh = n * lh_of(RUI.fs, 400);
 			double ch = cell_lay(c, x0 + lw + gap, y, W - lw - gap); double h = fmax(c->lh, ch);
 			if (ch < h) { /* (align-items: center: the cell in the middle of a taller label) */ double dy = (h - ch) / 2; for (guint q = 0; q < c->items->len; q++) { CItem *it = g_ptr_array_index(c->items, q); if (it->w && it->k != 1) { it->y += dy; gtk_fixed_move(GTK_FIXED(FX), it->w, R(it->x), R(it->y)); } } }
@@ -857,7 +863,7 @@ static void harvest(void)
 {
 	int pi = page_i(CUR); if (pi < 0 || !page_fn(CUR) || !ITEMS) return;
 	GPtrArray *o = g_ptr_array_new_with_free_func(harv_free); GHashTable *seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL); char *sec = g_strdup("");
-	for (guint k = 0; k < ITEMS->len; k++) { Item *i = g_ptr_array_index(ITEMS, k);
+	for (int ho = 0; ho <= MAX_HO; ho++) for (guint k = 0; k < ITEMS->len; k++) { Item *i = g_ptr_array_index(ITEMS, k); if (i->ho != ho) continue;
 		if (i->k == I_H4 || i->k == I_SGRP) { const char *orig = g_object_get_data(G_OBJECT(FX), "x") ? NULL : NULL; (void)orig; char *o2 = harv_clean(i->text ? i->text : ""); g_free(sec); sec = o2; if (!*sec) continue; harv_add(o, seen, i->text, "", 1); }
 		if (i->k == I_CHECK) harv_add(o, seen, i->text, sec, 0);
 		if (i->k == I_CUSTOM && i->text) { if (i->grey) { g_free(sec); sec = harv_clean(i->text); harv_add(o, seen, i->text, "", 1); } else harv_add(o, seen, i->text, sec, 0); }
@@ -948,7 +954,7 @@ static void page_build(void)
 {
 	HIT = NULL; HITC = NULL; FOOT_FLOW = 0; if (FOOT) { gtk_widget_destroy(FOOT); FOOT = NULL; } FOOTST = NULL; memset(FOOTB, 0, sizeof FOOTB);   /* (its label and buttons went with it: never read again) */ FDIRTY = NULL; FACT = NULL; if (NAMED) g_hash_table_remove_all(NAMED);
 	if (FX) { GList *c = gtk_container_get_children(GTK_CONTAINER(FX)); for (GList *l = c; l; l = l->next) gtk_widget_destroy(l->data); g_list_free(c); }
-	if (ITEMS) g_ptr_array_unref(ITEMS); ITEMS = g_ptr_array_new_with_free_func(item_free);
+	if (ITEMS) g_ptr_array_unref(ITEMS); ITEMS = g_ptr_array_new_with_free_func(item_free); NEXT_NOCOL = CUR_HO = MAX_HO = 0;
 	PageFn f = page_fn(CUR); if (f) f(); else page_todo();
 	gtk_widget_show_all(FX); lay_all(); gtk_adjustment_set_value(fx_adj(), 0); harvest();
 	if (FOOT) p_footer_update();

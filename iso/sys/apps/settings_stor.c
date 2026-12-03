@@ -279,7 +279,8 @@ static char *grow_gb(double mib) { double v = mib / 1024; return v >= 10 ? g_str
 static char *grow_words(const char *t, int why)   /* (the plan without the lines meant for the page; why: not the size's line again) */
 {
 	GString *o = g_string_new(NULL); char **ls = g_strsplit(t ? t : "", "\n", -1); int n = 0;
-	for (int i = 0; ls[i]; i++) { char *l = g_strstrip(ls[i]); if (!*l || g_regex_match_simple("^(part|after|other|table) ", l, 0, 0)) continue; if (why && !n++) continue; if (o->len) g_string_append_c(o, '\n'); g_string_append(o, l); }
+	int lines = 0; for (int i = 0; ls[i]; i++) { char *l = g_strstrip(ls[i]); if (*l && !g_regex_match_simple("^(part|after|other|table) ", l, 0, 0)) lines++; }
+	for (int i = 0; ls[i]; i++) { char *l = ls[i]; if (!*l || g_regex_match_simple("^(part|after|other|table) ", l, 0, 0)) continue; if (why && lines > 1 && !n++) continue; if (o->len) g_string_append_c(o, '\n'); g_string_append(o, l); }   /* (growWhy: the first line left out only when there are more) */
 	g_strfreev(ls); char *r = g_strdup(o->str); g_string_free(o, TRUE); return r;
 }
 /* (the job that window starts, followed here too: when it ends the row is read again, so it shows the partition's new size, as
@@ -301,11 +302,12 @@ static void on_grow(GtkButton *b, gpointer d) { (void)b; (void)d; rui_shell(SW, 
 static void grow_sec(void)
 {
 	if (!GROW) return; const char *plan = set_jstr(GROW, "plan", ""); double mib = 0;
-	if (!grow_mib(&mib)) { if (*plan) p_label_named("grow", p_msg_m(plan, 0, 10, 13)); return; }
+	/* (growPaint: no partition in the plan, its words or "could not be read", a div.msg: 10 px above, none below) */
+	if (!grow_mib(&mib)) { char *w = grow_words(plan, 0); p_label_named("grow", p_msg_m(*w ? w : "Rudolf OS's partition could not be read.", 0, 10, 0)); g_free(w); return; }
 	char *g = grow_gb(mib), *t = g_strdup_printf("Rudolf OS's partition: %s", g); g_free(g);
 	Acr *a = acr(); GtkWidget *b = acr_row(a, t, "Make Rudolf OS larger…", G_CALLBACK(on_grow), NULL, "grow"); p_custom(acr_lay, a, 0, 0); g_free(t);
 	if (b) gtk_widget_set_sensitive(b, jb(GROW, "can"));
-	if (!jb(GROW, "can") && *plan) { char *w = grow_words(plan, 1); p_msg_m(w, 0, 10, 13); g_free(w); }
+	if (!jb(GROW, "can")) { char *w = grow_words(plan, 1); p_msg_m(w, 0, 10, 0); g_free(w); }
 }
 
 /* ================================================================== Backup (storPanel's, with stick30.js's Back up to a USB stick) */
