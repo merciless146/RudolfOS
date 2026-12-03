@@ -1,0 +1,29 @@
+name: Linux apps' file dialogs (the desktop's dialog)
+# 1.6.3 (docs/plan-1.6.3.md Part 22, item 4; the owner, 2026-12-03: a Linux app's Save showed GTK's own dialog on Debian's folders):
+# Linux apps ask rudolf-portal, which has the desktop draw Rudolf OS's own dialog: an Electron app (33.2.1, as the Claude app is
+# built), a GTK 3 and a GTK 4 app with rudolf-debian's environment, the desktop's own browser told version 3 as before, a cancelled
+# answer that no longer crashes GTK 3 apps (iso/qt/host/debportal163_t.sh). Nothing published.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/sys/rudolf-portal.c', 'iso/sys/rudolf-debian.c', 'iso/qt/gtkchooser.c', 'iso/qt/host/debportal163_t.sh',
+      '.github/workflows/debportal163-check.yml']
+permissions: {contents: read}
+jobs:
+  portal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: GTK 3 and 4, GLib, OpenSSL, D-Bus, Xvfb; Electron 33.2.1
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libgtk-3-dev libgtk-4-dev libglib2.0-dev libssl-dev dbus dbus-x11 xvfb >/dev/null
+          mkdir -p /tmp/el && cd /tmp/el && npm i -s --no-save electron@33.2.1 >/dev/null && ls node_modules/electron/dist/electron
+      - name: "debportal163_t.sh: each kind of app asks the desktop"
+        run: sudo env ELECTRON=/tmp/el/node_modules/electron/dist/electron sh iso/qt/host/debportal163_t.sh
+      - name: Earlier portal and environment checks
+        run: sudo sh iso/qt/host/lxenv162_t.sh && sudo sh iso/qt/host/openshim60_t.sh
+      - name: rudolf-portal and rudolf-debian build without a new warning
+        run: |
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-sequence-point -fsyntax-only iso/sys/rudolf-debian.c 2>cc.txt; cat cc.txt; ! grep -q warning cc.txt
+          gcc -O2 -Wall -Wno-format-truncation -Wno-misleading-indentation -Iiso/sys -fsyntax-only iso/sys/rudolf-portal.c $(pkg-config --cflags gio-2.0 gio-unix-2.0) 2>cc2.txt; cat cc2.txt; ! grep -q 'warning' cc2.txt

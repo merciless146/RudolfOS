@@ -8,6 +8,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Changed: Linux apps' Open and Save ask Rudolf OS's own file dialog instead of GTK's on Debian's folders (the owner, 2026-12-03,
+  the Claude app's Save): Electron apps (the Claude app, VS Code), GTK 3 and GTK 4 apps and Qt apps. The desktop's own browser is
+  unchanged.
+- Fixed: pressing Cancel in a GTK 3 app's file dialog (a Flatpak app's too) closed the app: the portal's answer had no file
+  list, which GTK 3 reads unchecked.
 - Fixed: signing in to an account whose files hold thousands of small files (a Linux app's project checkouts in the home
   folder) seemed to do nothing for minutes while every file was read, and Guest, clicked meanwhile, signed in over it (the
   owner's ThinkPad, 2026-12-03). The sign-in now reads the first 400 small files, the desktop's own folders first; the rest
