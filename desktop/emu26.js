@@ -355,10 +355,16 @@ async function emuOpenPaths(paths){const p=paths[0],name=p.split('/').pop(),gues
  note.textContent=/^done /.test(last)?(added.length?'Added: '+last.slice(5)+'.':'Nothing was added: '+(res[0]||last.slice(5))):'Adding stopped: '+last;
  try{EMU_LIBW&&wins.includes(EMU_LIBW)&&EMU_LIBW.refresh()}catch(e){}
  if(added.length==1){const a=added[0],full=EMU_GAMES+'/'+a;setTimeout(()=>{try{W.close()}catch(e){}emuOpenReal(full)},900)}}
-function emuPickFile(){const i=document.createElement('input');i.type='file';i.accept='.sfc,.smc,.nds,.gb,.gbc,.gba,.md,.gen,.smd,.bin,.zip,.chd,.cdi,.gdi,.cue,.pbp,.z64,.n64,.v64';if(RD){i.dataset.rfReal=EMU_REAL_RE;i.addEventListener('rfreal',e=>emuOpenPaths(e.detail.paths))}i.onchange=async()=>{const f=i.files[0];if(!f)return;if(/\.(zip|7z)$/i.test(f.name)){notify('Emu','Unpack '+f.name+' first, then open the game inside it.',{kind:'error'});return}
- if(EMU_GB_RE.test(f.name)){const P=typeof gbPlayer=='function'&&gbPlayer();if(P&&P.loadAny)P.loadAny(new Uint8Array(await f.arrayBuffer()),f.name);return}
- const sys=emuSysOf(f.name);if(emuNat(sys)||EMU_SYS[sys].lr&&EMU_SYS[sys].lr.disc){notify('Emu',EMU_SYS[sys].name+' games play from the game library: add them with “Add games…”.',{kind:'error'});return}
- emuPlay({sys,name:f.name,bytes:new Uint8Array(await f.arrayBuffer())})};i.click()}
+async function emuPickFile(){const ps=await explorerPick({mode:'open',types:[['Game files',['SFC','SMC','NDS','GB','GBC','GBA','MD','GEN','SMD','BIN','ZIP','CHD','CDI','GDI','CUE','PBP','Z64','N64','V64']]],who:'Emu'});if(!ps)return;
+ const p=ps[0],name=p.at(-1);
+ /* (1.6.1: a ZIP, a disc image or a large file is added by its place on the disk, not read into the page) */
+ if(/\.(zip|chd|cdi|gdi|cue|pbp|z64|n64|v64|7z)$/i.test(name)){await lxSync().catch(()=>{});const reals=ps.map(x=>lxRealPath(x)).filter(Boolean);
+  if(reals.length)return emuOpenPaths(reals);
+  notify('Emu',name+' is added from Downloads, Documents or a USB drive. Copy it there first.',{kind:'error'});return}
+ const f=xpickFileOf(p);if(!f)return;
+ if(EMU_GB_RE.test(name)){const P=typeof gbPlayer=='function'&&gbPlayer();if(P&&P.loadAny)P.loadAny(new Uint8Array(await f.arrayBuffer()),name);return}
+ const sys=emuSysOf(name);if(emuNat(sys)||EMU_SYS[sys].lr&&EMU_SYS[sys].lr.disc){notify('Emu',EMU_SYS[sys].name+' games play from the game library: add them with “Add games…”.',{kind:'error'});return}
+ emuPlay({sys,name,bytes:new Uint8Array(await f.arrayBuffer())})}
 let EMU_LIBW=null;
 async function emuLibrary(){if(EMU_LIBW&&wins.includes(EMU_LIBW)){EMU_LIBW.focus();EMU_LIBW.refresh();return EMU_LIBW}
  const W=win('Emu — Game library','🦤',760,560);EMU_LIBW=W;W.body.classList.add('emulib');

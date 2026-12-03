@@ -72,12 +72,12 @@ function pkgApp(){
  q$('.pkupall').onclick=()=>run('pkg/update','Update all packages','All packages are up to date.');
  q$('.pkmore').onclick=e=>{const r=e.target.getBoundingClientRect();cmenu(r.left,r.bottom,[['Install from a file…',()=>pkgFromFile(W)],['Sources and keys…',()=>pkgSources(draw)],'-',['Help',()=>{const H=launch('help');H&&H.helpGo&&H.helpGo('packages')}]],{title:'Packages'})};
  draw();pkgStatus(true).then(draw);return W}
-function pkgFromFile(W){const i=document.createElement('input');i.type='file';i.accept='.rpk,.RPK';i.onchange=async()=>{const f=i.files[0];if(!f)return;
+async function pkgFromFile(W){const pick=await explorerPick({mode:'open',types:[['Packages',['RPK']]],who:'Packages'});if(!pick)return;const f=xpickFileOf(pick[0]);if(!f)return notify('Packages','That file cannot be read.',{kind:'error'});
  if(f.size>256*1048576)return notify('Packages','That file is over 256 MB.',{kind:'error'});if(!(await pkgAdmin('Install '+f.name)))return;
  const L=W.body.querySelector('.pklog');L.hidden=false;L.textContent='Uploading '+f.name+'…\n';
  try{await rdPost('pkg/installfile',new Uint8Array(await f.arrayBuffer()))}catch(e){L.textContent+=e.message+'\n';return}
  let seen=0;for(;;){await new Promise(r=>setTimeout(r,600));const j=await rd('job');const ls=(j.log||'').split('\n');for(;seen<ls.length-1;seen++)L.textContent+=ls[seen]+'\n';if(!j.running){L.textContent+=ls[seen]||'';break}}
- await pkgStatus(true);W.body.querySelector('.pkq').dispatchEvent(new Event('input'))};i.click()}
+ await pkgStatus(true);W.body.querySelector('.pkq').dispatchEvent(new Event('input'))}
 /* trusting a package signing key (here and in Settings › Developer, dev63.js): an administrator's name and password, which
    rudolfd checks itself (1.6.3 Part 15, item 7) */
 async function pkgTrustKey(v){if(!/^[A-Za-z0-9+/]{43}=$/.test(v)){notify('Packages','A key is 44 characters of base64, ending in =.',{kind:'error'});return false}

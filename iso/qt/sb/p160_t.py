@@ -197,7 +197,7 @@ try:
     g.q.type('pw-s1'); g.q.key('tab'); g.q.type('pw-s1'); g.q.key('ret')
     c1, lg = wait_log(sh, dd, r'keyring created', 60)
     ok('S3. Standard: typed in, answered: the app has its keyring and its secret', c1, lg[-600:])
-    r = wait_for(js, "document.querySelectorAll('.lxfd').length==1", 60, 2); vm.shot('p160s-open')
+    r = wait_for(js, "document.querySelectorAll('.xpk').length==1", 60, 2); vm.shot('p160s-open')
     ok('S4. Standard: its file dialog, once', r is True, r)
     g.q.key('esc'); c1, lg = wait_log(sh, dd, r'open response 1', 60)
     r = wait_for(js, "wins.some(w=>w.body&&w.body.querySelector('.otabs')&&/example\\.org/.test(w.body.querySelector('.ad').value))", 90, 3); vm.shot('p160s-link')
@@ -284,7 +284,7 @@ try:
     c1, lg = wait_log(sh, dd, r'keyring created', 60)
     ok('N4. Native: typed in as a person would, answered: the app has its keyring and its secret', c1, lg[-600:])
     ms = prompt_ms(sh, dd, "grep -q 'doing open' " + dd + "/portalstand.log && " + ONTOP, 1); time.sleep(2)
-    fd = tev('do-portal', "document.querySelectorAll('.lxfd').length+'|'+((document.querySelector('.lxfd h3')||{}).textContent||'')"); vm.shot('p160n-open')
+    fd = tev('do-portal', "document.querySelectorAll('.xpk').length+'|'+((document.querySelector('.xpk')&&document.querySelector('.xpk').closest('.win').querySelector('.tb .t')||{}).textContent||'')"); vm.shot('p160n-open')
     ok(f'N5. Native: its file dialog, once, on top ({ms} ms)', fd.startswith('1|') and 'PortalStand' in fd, [fd, ms])
     g.q.key('esc'); c1, lg = wait_log(sh, dd, r'open response 1', 60); l1, lg = wait_log(sh, dd, r'link response 0', 60)
     o1 = False
@@ -340,7 +340,7 @@ try:
         st = state()
         if re.search(rf'^ontop {PG}$', st, re.M): break
         time.sleep(2)
-    time.sleep(2); fd = tev('do-portal', "document.querySelectorAll('.lxfd').length"); np_ = tev('notepad', "document.querySelectorAll('.rmodal').length"); ca = tev('calc', "document.querySelectorAll('.rmodal').length")
+    time.sleep(2); fd = tev('do-portal', "document.querySelectorAll('.xpk').length"); np_ = tev('notepad', "document.querySelectorAll('.rmodal').length"); ca = tev('calc', "document.querySelectorAll('.rmodal').length")
     vm.shot('p160n-two')
     ok('N11. Native, Notepad and Calculator open: the app\'s file dialog once, above them, in neither window', re.search(rf'^ontop {PG}$', st, re.M) and fd == '1' and np_ == '0' and ca == '0', [fd, np_, ca, [l for l in st.split('\n') if l.startswith(('ontop', 'app '))]])
     g.q.key('esc'); c1, lg = wait_log(sh, dd, r'open response 1', 60); time.sleep(5); lg = app_log(sh, dd)

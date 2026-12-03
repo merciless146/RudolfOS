@@ -3862,6 +3862,22 @@ the account's (Documents, Pictures and Downloads there are the account's: rudolf
   the file is in the chosen folder; "Desktop" saves to the desktop.
 - **Order:** item 5 and item 4's GTK switches first (small, and the owner's case), with item 3; then items 1 and 2 (Freebuff), which
   every asker then uses. A promotion to stable waits for this part (the owner: "add the fix to 1.6.3").
+- **Status (2026-12-03):** items 1 and 2 are in on `p22-explorer-pick`, one PR to `main` for Claude's review. `explorerPick` is
+  File Explorer's choose mode (`desktop/xpick63.js`; the window hooks in `desktop/files25.js`), `fileDlg` and `lxFileDialog` ask
+  it (the old lxFileDialog dialog is gone), and the page's own pickers that choose the account's files do too: Packages › Install
+  from a file…, a VPN's file, Restore a backup (Settings and Office's Open), the Media player's Files…, the Game Boy and Flash
+  players' open, Emu's Open a file…, and Add games. Its page tests are `iso/qt/shell2/xpick63_t.js` (41 checks) and
+  `iso/qt/shell2/orafile163_page_t.js` (7, moved here from #937's own dialog: a website's question through the portal opens the
+  chooser, named for the site, in Pictures), run by `.github/workflows/xpick-check.yml`; the portal's qemu checks (`p160_t.py`,
+  `nportal160_t.sh`, `upd_t.py`) now look at the `.xpk` bar and a save outside the page in Downloads. A save's New folder is
+  made and named in place -- item 2's one exception (`files25.js`'s `create` starts the rename there too, and Escape in that
+  name box cancels the name only). Claude's review round: no time limit on a Native choice (a chooser window that closes
+  answers null, its page writing it on `pagehide`), a withdrawn portal request aborts only its own chooser (`xpickAbort(id)`,
+  never a global one), a Linux app's Save keeps the typed name's case, the drives are greyed too (`XPK_WHY`) until one can be
+  handed over, and the title reaches `W.setTitle` as it is, no longer escaped twice. `nportal160_t.sh` checks both Native
+  behaviours (15 checks now): two requests at once, where withdrawing one leaves the other's chooser open and it still answers,
+  and a chooser's window destroyed without an answer (the shell's Close), whose page says null on `pagehide` so the asker
+  answers at once and the app is told Cancel. Items 3, 4 and 5 (rudolf-launch, rudolf-debian, rui) are Claude's.
 
 ### Part 23. Starport GE's white window: web pages inside Windows programs need Wine Gecko (the owner, 2026-12-03 07:15 CST; both editions)
 The owner's photo (2026-12-03): Starport GE runs, but after choosing certain options a plain white rectangle covers almost the whole
