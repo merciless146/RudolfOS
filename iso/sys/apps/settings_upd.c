@@ -58,9 +58,19 @@ static void sys_job(const char *what, const char *body)
 
 /* ================================================================== the version line (its What's new) */
 typedef struct { double lx, lw; } Ver;
+/* (owner, 2026-12-02) the build that runs, beside the version as the page shows it: "1.6.3 beta · r2026120202", or
+   "1.6.3 · r…" on the stable channel, from sys/status (the running slot's serial and the channel). Until rudolfd says it
+   (a test's stand-in, or a browser) the planned date shows, as before, so the two engines stay the same line. */
+static char *ver_build_text(void)
+{
+	RuiJ *cur = ST ? rui_jprop(ST, "current") : NULL;
+	double serial = cur ? rui_jnum(cur, "serial", 0) : 0;
+	if (serial > 0) return g_strdup_printf("%s · r%.0f · ", rui_jbool(ST, "beta") ? " beta" : "", serial);
+	return g_strdup_printf(" (%s) · ", rui_version_date());
+}
 static gboolean ver_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
-	Ver *v = d; char *a = g_strdup_printf("Rudolf OS %s", rui_version()), *b = g_strdup_printf(" (%s) · ", rui_version_date()); double wa, wb, wl;
+	Ver *v = d; char *a = g_strdup_printf("Rudolf OS %s", rui_version()), *b = ver_build_text(); double wa, wb, wl;
 	s_lines(a, RUI.fs, 700, 0, &wa); s_lines(b, RUI.fs, 400, 0, &wb); s_lines(rui_tr("What's new"), RUI.fs, 400, 0, &wl);
 	s_col(cr, "fg", 1); s_text(cr, a, 0, 0, RUI.fs, 700, 0, 0); s_text(cr, b, wa, 0, RUI.fs, 400, 0, 0);
 	cairo_set_source_rgb(cr, 0, 0, RUI.dark ? 1 : 238 / 255.0); if (RUI.dark) cairo_set_source_rgb(cr, .62, .7, 1);

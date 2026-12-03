@@ -1028,9 +1028,13 @@ The audit (every request and every shell ask of `iso/sys/apps/settings*.c`, agai
 - **Not found from the code: the Network page.** Every request its buttons send is in rudolfd's list and answered the same as the
   page's; the stand-in's checklist passes. What differed on a real computer: the native page asked rudolfd in the window's own thread,
   so a slow Wi-Fi scan froze the window. Closed (native-settings-gaps): the requests are asked off the window's thread (checkNetAsync).
-- **Left:** the header's "1.6.3 (2026-11-29)" is core25.js's RVERDATE, the same in both engines (a beta shows the version's
-  planned date). **The owner, 2026-12-02: show the version and the build** ("1.6.3 beta · r2026120202", or "1.6.3 · r…" on
-  stable), from rudolfd's info (the running slot's serial and channel), the same on both engines (Chromium the baseline). Install from on Native sends no `sha` for an image still in parts
+- **The header's "1.6.3 (2026-11-29)"** is core25.js's RVERDATE, the same in both engines (a beta showed the version's planned
+  date). **The owner, 2026-12-02: show the version and the build** ("1.6.3 beta · r2026120202", or "1.6.3 · r…" on stable),
+  the same on both engines (Chromium the baseline). **Done** (2026-12-03, branch `native-settings-gaps`): the header reads the
+  release that runs (`sys/status`'s `current.serial` and `beta` -- `info` carries neither, and adding them there is rudolfd's
+  own part, Claude's); the page's `relBuild`/`relHead` (core25.js, settings25.js) and Native's `ver_build_text`
+  (settings_upd.c) make the same line, and the planned date still shows where no serial is known (a browser, or a stand-in
+  that has none). settings_t.sh's `upd` case: 7/7 with a serial in the stand-ins. The header's link is unchanged. Install from on Native sends no `sha` for an image still in parts
   (the page reads it from the .sha256 in Downloads; Make a stick's native copy has the same limit). ~~Apply's changes are typed twice on
   Native~~ **Closed (2026-12-02, Claude, branch `native-usrhand`):** the native Settings hands its Apply to the shell on a socket of
   its own, given to it as the shell starts it (RUI_SHELL_FD: no other program has it, nothing through the screen's properties); the
