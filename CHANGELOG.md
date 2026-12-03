@@ -21,6 +21,9 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - Fixed: **Pasting into the Linux terminal no longer runs each line at once**: a pasted block waits at the prompt until Enter.
 - Added: **"command not found" in the Linux terminal says how to install it**: "Command 'curl' not found, but it can be installed
   with: sudo apt install curl".
+- Added: **the Linux terminal comes with Debian's own sudo, curl, nano and less**: sudo remembers your password for 15 minutes,
+  and pasted install lines that start with curl work at once. (A Linux terminal set up before keeps what it has: `sudo apt install
+  sudo curl nano less` adds them.)
 - Fixed: **the Lite desktop looks as Chromium mode does**, checked picture by picture against Chromium (iso/qt/webkit/litesame163_t.sh, in
   the Lite engine check, light and dark): Chromium's scrollbars, lists, check boxes and text boxes (as Native's windows have them), text
   hinted as Chromium's, lists and Settings' scrolling the same height; and the session's sound start gives PulseAudio and PipeWire the

@@ -3,9 +3,10 @@
 #   mkdebian.sh OUTDIR KEYFILE
 # Starts from Debian's official minimal image for trixie/amd64 as published by the Debian Docker image
 # maintainers (github.com/debuerreotype/docker-debian-artifacts, branch dist-amd64), checks it against the
-# image's own layer checksum, adds the Rudolf OS settings below, and writes:
+# image's own layer checksum, installs a few of Debian's own packages (sudo, curl, ca-certificates, nano, less: needs
+# the network and root), adds the Rudolf OS settings below, and writes:
 #   debian-13-rudolf.tar.xz   the root file system (numeric owners, as Debian made them)
-#   debian.txt                version, file name, size and SHA-256
+#   debian.txt                version, file name, size, SHA-256, the date and the packages added
 #   debian.txt.sig            Ed25519 signature of debian.txt (the key the system updates are signed with)
 # GPL-2.0-or-later (this script; Debian's packages keep their own licences).
 set -e
@@ -23,8 +24,26 @@ WANT=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['rootfs'][
 GOT=$(gzip -dc $A/oci/blobs/rootfs.tar.gz | sha256sum | cut -d' ' -f1)
 [ "$WANT" = "$GOT" ] || { echo "the Debian image does not match its checksum"; exit 1; }
 VER=$(cat $A/rootfs.debian_version)
-R=$(mktemp -d); trap 'rm -rf "$R"' EXIT
+R=$(mktemp -d); trap 'umount -l "$R/proc" 2>/dev/null; rm -rf "$R"' EXIT
 tar -C "$R" --numeric-owner -xzf $A/oci/blobs/rootfs.tar.gz
+
+# ---- Debian's own packages
+# (1.6.3 Part 21, the owner, 2026-12-03: "include all of those") Debian's own sudo (it remembers the password for 15 minutes,
+# as people expect), curl and ca-certificates (the install lines people paste start with curl over https), nano and less, in
+# the image itself: setup needs no network of its own for them and takes no longer. The stand-in (/usr/local/bin/sudo, below)
+# stays: it hands over to Debian's sudo when that is there, and still serves a Debian set up by an older Rudolf OS.
+# debterm163_t.sh runs this part too. PKGS is also written into debian.txt (its "packages" line), so a release can tell.
+PKGS="sudo curl ca-certificates nano less"
+cp -L /etc/resolv.conf $R/etc/resolv.conf
+MP=; if ! mountpoint -q $R/proc; then mount -t proc proc $R/proc; MP=1; fi
+if ! chroot $R /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive \
+	sh -c "apt-get -q update && apt-get -q install -y --no-install-recommends $PKGS && apt-get clean"; then
+	if [ -n "$MP" ]; then umount $R/proc; fi; echo "could not install $PKGS into the Debian image"; exit 1
+fi
+rm -rf $R/var/lib/apt/lists/*
+if [ -n "$MP" ]; then umount $R/proc; fi
+: > $R/etc/resolv.conf
+for p in $PKGS; do chroot $R dpkg-query -W -f='  ${Package} ${Version}: ${Installed-Size} KB\n' $p; done
 
 # ---- Rudolf OS settings
 echo rudolf > $R/etc/hostname
@@ -77,7 +96,7 @@ chown 1000:1000 $R/home/rudolf
 mkdir -p "$OUT"
 F=debian-13-rudolf.tar.xz
 tar -C "$R" --numeric-owner --format=gnu -cf - . | xz -9 -T0 > "$OUT/$F"
-printf 'debian %s\nfile %s\nsize %s\nsha256 %s\nbuilt %s\n' "$VER" "$F" "$(stat -c %s "$OUT/$F")" "$(sha256sum "$OUT/$F" | cut -d' ' -f1)" "$(date -u +%F)" > "$OUT/debian.txt"
+printf 'debian %s\nfile %s\nsize %s\nsha256 %s\nbuilt %s\npackages %s\n' "$VER" "$F" "$(stat -c %s "$OUT/$F")" "$(sha256sum "$OUT/$F" | cut -d' ' -f1)" "$(date -u +%F)" "$PKGS" > "$OUT/debian.txt"
 python3 - "$KEY" "$OUT/debian.txt" <<'PY'
 import sys,base64
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey

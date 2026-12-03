@@ -3746,11 +3746,24 @@ makes it, typed at in a login shell on a pseudo-terminal (`qt/host/debterm163_t.
    (`/usr/lib/rudolf/debian-cnf`, no package database needed) says which package has the command and the `sudo apt install` line
    (with `apt update` first while APT has no lists). Written by mkdebian.sh, and by rudolf-debian at start when there is none or it
    is still Rudolf OS's (cnf_current: a copy, so Debian's own command-not-found package can replace it).
-- **Left for the owner (a choice):** the stand-in asks for the password every time (Debian's sudo remembers it for 15 minutes):
-  `sudo apt install sudo` gives Debian's own. Whether setup should install Debian's sudo (and curl, ca-certificates, nano, less)
-  itself is the owner's: it needs the network at setup and makes it longer.
+6. **Debian's own sudo, curl, ca-certificates, nano and less, in the image** (the owner, 2026-12-03, choosing from the choice
+   below: "include all of those"). mkdebian.sh installs them into the Debian image itself ("Debian's own packages", before the
+   Rudolf OS settings), so setup needs no network of its own for them and takes no longer: Debian's sudo remembers the password
+   for 15 minutes, `curl ... | bash` and https work at once, and nano and less are there. The stand-in stays at
+   /usr/local/bin/sudo and hands over to Debian's sudo (`[ -x /usr/bin/sudo ] && exec /usr/bin/sudo`); a Debian set up by an
+   older Rudolf OS keeps the stand-in (items 1-3) until `sudo apt install sudo`. debian.txt gains a `packages` line. The
+   release rebuilds the image every 4 weeks (the published one is from 2026-11-09, so the first release run from 2026-12-07
+   publishes it). Rebuilding at once when `packages` differs from `PKGS` needs a change to rudolf-release.yml, which this
+   session's token cannot push (no Workflows permission): left for a session that can, or for the owner. debterm163_t.sh cases 13-17 (the packages, the owner's case through Debian's sudo, a wrong password, root's
+   PATH and -u, curl with https, nano, less); cases 1-7 still test the stand-in.
+- **The owner's choice (answered 2026-12-03, item 6):** the stand-in asks for the password every time (Debian's sudo remembers it
+  for 15 minutes): `sudo apt install sudo` gives Debian's own. Whether setup should install Debian's sudo (and curl,
+  ca-certificates, nano, less) itself: yes, built into the image.
 - **The owner's checklist (Native, the Dell):** `echo test | sudo tee /tmp/t` asks without showing the password and writes the file;
-  `curl` says how to install it; paste two lines with the Paste key: they wait at the prompt until Enter.
+  `curl` says how to install it; paste two lines with the Paste key: they wait at the prompt until Enter. **With a Debian set up
+  from the new image** (Settings › Apps › Linux: remove, then set up again; your home folder's files stay): `sudo whoami`
+  asks once, then a second `sudo whoami` within 15 minutes does not ask; `curl -I https://debian.org` answers; `nano` and `less`
+  open. (Debian's sudo inside Rudolf OS's user namespace is only checked here: CI runs it as real root in a chroot.)
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
