@@ -493,7 +493,7 @@ static gboolean apps_reload(gpointer d);
 static void wins_ask(AppWin *to); static void win_op(const char *id, const char *what);   /* (Task Manager's windows: test finding N3) */
 static int native_app_open(const char *k, const char *extra);
 static int native_tm_urgent(void); static void native_wins_out(Window w, const char *json); static Window WINS_NTO;   /* (1.6.2 Part 39: the native apps, below) */
-static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpointer d);
+static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpointer d); static void usrh_ready(AppWin *a); static void usrh_res(AppWin *a, JSCValue *v);
 static char *gpu_script(void);
 static void json_esc(GString *s, const char *v);
 static void topf_saved(GObject *o, GAsyncResult *res, gpointer d)
@@ -692,6 +692,8 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 			if (!strncmp(u, PRE, sizeof PRE - 1)) { gsize n = 0; guchar *raw = g_base64_decode(u + sizeof PRE - 1, &n); GByteArray *b = g_byte_array_new_take(raw, n); guint8 z = 0; g_byte_array_append(b, &z, 1); a->pix = pix_from_bytes(b); g_byte_array_free(b, TRUE); }
 			g_free(u); frame_redraw_app(a); } if (pv) g_object_unref(pv);
 		bar_redraw(); }
+	else if (!strcmp(op, "usrready")) usrh_ready(a);   /* (1.6.3: User Settings' Apply handed over: usrh_*) */
+	else if (!strcmp(op, "usrres")) usrh_res(a, v);
 	else if (!strcmp(op, "drop")) { jsstr(v, "in", x, sizeof x); jsstr(v, "file", f, sizeof f); drop_in(f, x); }
 	else if (!strcmp(op, "fc")) { jsstr(v, "n", x, sizeof x); FC_N = atoi(x); state_write(); }   /* (1.6.1 Part 28: File Explorer's clipboard holds N items: the desktop's Paste) */
 	else if (!strcmp(op, "openwith")) { jsstr(v, "key", x, sizeof x); jsstr(v, "file", f, sizeof f); open_with(f, x); }   /* (Open with: the app's own window) */
@@ -5746,6 +5748,7 @@ static void native_client(Client *c)
 		for (int i = 0; NATIVE_APPS[i]; i++) if (!strcmp(ch.res_name + 7, NATIVE_APPS[i])) snprintf(c->nk, sizeof c->nk, "%s", NATIVE_APPS[i]);
 	if (ch.res_name) XFree(ch.res_name); if (ch.res_class) XFree(ch.res_class);
 }
+static void usrh_attach(int fd);   /* (1.6.3: User Settings' Apply handed over, below) */
 static Client *native_find(const char *k) { for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (!strcmp(c->nk, k) && !c->trans) return c; } return NULL; }
 static int native_app_open(const char *k, const char *extra)
 {
@@ -5757,7 +5760,15 @@ static int native_app_open(const char *k, const char *extra)
 	char page[20] = "";   /* (1.6.3 Part 3: the page asked for (&page=usr, &page=disp...): rudolf-settings' own argument) */
 	if (!strcmp(k, "settings") && extra) { const char *q = strstr(extra, "page="), *v = q ? q + 5 : NULL; size_t n = v ? strspn(v, "abcdefghijklmnopqrstuvwxyz0123456789") : 0; if (n > 0 && n < sizeof page) { memcpy(page, v, n); page[n] = 0; } }
 	const char *av[3] = { bin, page[0] ? page : (extra && strstr(extra, "urgent=1") ? "--urgent" : NULL), NULL };
-	GError *er = NULL; int ok = g_spawn_async(NULL, (gchar **)av, env, G_SPAWN_DEFAULT, NULL, NULL, NULL, &er); g_strfreev(env);
+	/* (1.6.3) Settings gets a socket of its own to the shell, its descriptor 3 (RUI_SHELL_FD): User Settings' Apply hands its change over
+	   on it (usrh_*), never through the screen's properties, which every program on the display can read */
+	int sv[2] = { -1, -1 }; if (!strcmp(k, "settings") && !socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv)) env = g_environ_setenv(env, "RUI_SHELL_FD", "3", TRUE);
+	GError *er = NULL; int ok;
+	if (sv[1] >= 0) { gint src[1] = { sv[1] }, dst[1] = { 3 };
+		ok = g_spawn_async_with_pipes_and_fds(NULL, (const gchar *const *)av, (const gchar *const *)env, G_SPAWN_DEFAULT, NULL, NULL, -1, -1, -1, src, dst, 1, NULL, NULL, NULL, NULL, &er);
+		close(sv[1]); if (ok) usrh_attach(sv[0]); else close(sv[0]); }
+	else ok = g_spawn_async(NULL, (gchar **)av, env, G_SPAWN_DEFAULT, NULL, NULL, NULL, &er);
+	g_strfreev(env);
 	if (!ok) { fprintf(stderr, "rudolf-native: %s did not start (%s): its page instead\n", bin, er ? er->message : "?"); g_clear_error(&er); return 0; }
 	fprintf(stderr, "rudolf-native: %s started (the native %s)\n", bin, k); return 1;
 }
@@ -8435,6 +8446,72 @@ static gboolean tick_btask(gpointer d)
 		if (t != BTQ_DONE && (t != BTQ_T || !BTQW || !gtk_widget_get_visible(BTQW))) btq_show(t, k, nm, c); }
 	else if (BTQ_T >= 0) btq_hide();
 	jfree(v); state_write(); return G_SOURCE_CONTINUE;
+}
+
+/* ------------------------------------------------------------------ User Settings' Apply, handed over (1.6.3; Part 3, PR 8's known difference)
+   The native Settings' User Settings checks its form as the page does, but the change itself (a new password, a new account, a role, an
+   account removed) needs the page's own cryptography and stores. Until now its Apply opened the page's own User Settings, where it
+   all had to be typed again. Now it hands the form over to the shell on the socket the shell gave it when it started it (RUI_SHELL_FD:
+   no other program has it, and nothing goes through the screen's properties): one line, "usrapply JSON". The shell opens the page's
+   page of one action, unseen (#app=do-storgo&w=usrhand), which asks for it once (op usrready); the shell gives it the text, as a
+   string, once, then forgets it; the page's own Apply (usrApplyHanded: every check the page makes, the current password first) makes
+   the change, and what it says comes back (op usrres) and goes to Settings, one line of JSON, {"ok","m"}. One at a time; a page that
+   does not answer in 45 s: said so. */
+static int USRH_FD = -1, USRH_W; static GIOChannel *USRH_CH; static guint USRH_WATCH, USRH_TO; static GString *USRH_IN; static char *USRH_V;
+static void usrh_wipe(void) { if (USRH_V) { explicit_bzero(USRH_V, strlen(USRH_V)); g_free(USRH_V); USRH_V = NULL; } }
+static void usrh_reply(int ok, const char *m)
+{
+	if (USRH_FD < 0) return; GString *j = g_string_new("{\"ok\":"); g_string_append(j, ok ? "true" : "false"); g_string_append(j, ",\"m\":"); json_esc(j, m); g_string_append(j, "}\n");
+	ssize_t w = send(USRH_FD, j->str, j->len, MSG_NOSIGNAL | MSG_DONTWAIT); (void)w; g_string_free(j, TRUE);
+}
+static void usrh_end(int ok, const char *m) { usrh_wipe(); if (USRH_TO) { g_source_remove(USRH_TO); USRH_TO = 0; } if (USRH_W) { USRH_W = 0; usrh_reply(ok, m); } state_write(); }
+static gboolean usrh_late(gpointer d) { (void)d; USRH_TO = 0; usrh_end(0, "The change could not be confirmed: open User Settings again to see whether it was made."); return G_SOURCE_REMOVE; }
+static void usrh_detach(void)
+{
+	if (USRH_WATCH) { g_source_remove(USRH_WATCH); USRH_WATCH = 0; } if (USRH_CH) { g_io_channel_unref(USRH_CH); USRH_CH = NULL; }
+	if (USRH_FD >= 0) close(USRH_FD); USRH_FD = -1; if (USRH_IN) { explicit_bzero(USRH_IN->str, USRH_IN->len); g_string_free(USRH_IN, TRUE); USRH_IN = NULL; }
+}
+static void usrh_line(const char *l)
+{
+	if (strncmp(l, "usrapply ", 9)) return;
+	const char *j = l + 9; size_t n = strlen(j);
+	if (USRH_W || USRH_V) { usrh_reply(0, "A change is being applied already. Nothing else was changed."); return; }
+	if (n < 2 || j[0] != '{' || j[n - 1] != '}') { usrh_reply(0, "Nothing was changed."); return; }   /* (the page reads it as JSON: never as code) */
+	if (!USER_ID[0] || LOCKED || !strcmp(USER_R, "guest")) { usrh_reply(0, "Nothing was changed: sign in first."); return; }
+	int before = NEXTID; app_open_ex("do-storgo", NULL, "&w=usrhand&p=", 1);
+	if (NEXTID != before + 1) { usrh_reply(0, "Nothing was changed: the desktop's page could not be opened."); return; }
+	USRH_W = NEXTID; USRH_V = g_strdup(j); USRH_TO = g_timeout_add_seconds(45, usrh_late, NULL); state_write();
+}
+static gboolean usrh_in(GIOChannel *ch, GIOCondition c, gpointer d)
+{
+	(void)ch; (void)d; char b[4096]; ssize_t n = (c & G_IO_IN) ? recv(USRH_FD, b, sizeof b, MSG_DONTWAIT) : 0;
+	if (n < 0 && (errno == EAGAIN || errno == EINTR)) return G_SOURCE_CONTINUE;
+	if (n <= 0) { USRH_WATCH = 0; usrh_detach(); return G_SOURCE_REMOVE; }   /* (Settings closed) */
+	if (!USRH_IN) USRH_IN = g_string_new(NULL); g_string_append_len(USRH_IN, b, n); explicit_bzero(b, sizeof b);
+	if (USRH_IN->len > 65536) { USRH_WATCH = 0; usrh_detach(); return G_SOURCE_REMOVE; }   /* (no line that long is Settings') */
+	char *nl; while (USRH_IN && (nl = memchr(USRH_IN->str, '\n', USRH_IN->len))) { size_t k = nl - USRH_IN->str; char *l = g_strndup(USRH_IN->str, k);
+		explicit_bzero(USRH_IN->str, k + 1); g_string_erase(USRH_IN, 0, k + 1); usrh_line(l); explicit_bzero(l, k); g_free(l); }
+	return G_SOURCE_CONTINUE;
+}
+static void usrh_attach(int fd)
+{
+	usrh_detach(); USRH_FD = fd; fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+	USRH_CH = g_io_channel_unix_new(fd); USRH_WATCH = g_io_add_watch(USRH_CH, G_IO_IN | G_IO_HUP | G_IO_ERR, usrh_in, NULL);
+}
+/* (the page of one action, usrhand: ready for it, and only that page, while it still shows the desktop's own page) */
+static void usrh_ready(AppWin *a)
+{
+	if (!USRH_V || !a || a->id != USRH_W || !a->view) return;
+	const char *u = webkit_web_view_get_uri(WEBKIT_WEB_VIEW(a->view)); char base[96]; snprintf(base, sizeof base, "http://%s:%d/", HOST, PORT);
+	if (!u || strncmp(u, base, strlen(base))) { usrh_end(0, "Nothing was changed."); return; }
+	GString *js = g_string_new("window.__oaUsrHand&&__oaUsrHand("); json_esc(js, USRH_V); g_string_append_c(js, ')');
+	webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), js->str, -1, NULL, NULL, NULL, NULL, NULL);
+	explicit_bzero(js->str, js->len); g_string_free(js, TRUE); usrh_wipe();
+}
+static void usrh_res(AppWin *a, JSCValue *v)
+{
+	if (!a || !USRH_W || a->id != USRH_W || USRH_V) return;   /* (only from that page, and only after it was given the change) */
+	char ok[4] = "", m[420] = ""; jsstr(v, "ok", ok, sizeof ok); jsstr(v, "m", m, sizeof m); usrh_end(!strcmp(ok, "1"), m[0] ? m : "Nothing was changed.");
 }
 
 /* ------------------------------------------------------------------ the tests' view (RUDOLF_NATIVE_STATE) */

@@ -16,6 +16,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
+#include <fcntl.h>
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
@@ -210,9 +212,11 @@ static void font_options(void)
 	cairo_font_options_set_hint_style(fo, CAIRO_HINT_STYLE_NONE); cairo_font_options_set_hint_metrics(fo, CAIRO_HINT_METRICS_OFF);
 	gdk_screen_set_font_options(gdk_screen_get_default(), fo); cairo_font_options_destroy(fo);
 }
+static int hand_fd(void);   /* (1.6.3: below, by rui_shell_hand) */
 int rui_init(int *argc, char ***argv, const char *app)
 {
 	snprintf(APP, sizeof APP, "%s", app ? app : "app");
+	hand_fd();   /* (the native shell's socket, close-on-exec at once: rui_shell_hand) */
 	/* (the base as rudolf-native's --base, for the tests: RUI_BASE=http://127.0.0.1:PORT; rudolfd's own address otherwise) */
 	const char *b = getenv("RUI_BASE");
 	if (b && !strncmp(b, "http://", 7)) { char h[64]; int p = 0; if (sscanf(b + 7, "%63[^:/]:%d", h, &p) >= 1) { snprintf(HOST, sizeof HOST, "%s", h); if (p > 0) PORT = p; } }
@@ -1114,6 +1118,33 @@ static GdkFilterReturn wins_filter(GdkXEvent *xe, GdkEvent *ev, gpointer data)
 	if (XGetWindowProperty(e->xproperty.display, e->xproperty.window, c->a, 0, 1 << 20, True, AnyPropertyType, &type, &fmt, &n, &after, &p) == Success && p) {
 		char *j = g_strndup((char *)p, n); XFree(p); if (c->cb) c->cb(j, c->d); g_free(j); }
 	return GDK_FILTER_CONTINUE;
+}
+/* (1.6.3) the native shell's own socket to this program (User Settings' Apply handed over: rudolf-native.c usrh_*): taken once from
+   RUI_SHELL_FD (a socket, or nothing), kept from programs this one starts (close-on-exec, the variable removed) */
+static int HAND_FD = -2; static GString *HAND_IN; static void (*HAND_CB)(const char *, void *); static void *HAND_D;
+static int hand_fd(void)
+{
+	if (HAND_FD != -2) return HAND_FD; HAND_FD = -1; const char *e = getenv("RUI_SHELL_FD"); struct stat st;
+	if (e && *e && strspn(e, "0123456789") == strlen(e)) { int fd = atoi(e); if (fd > 2 && !fstat(fd, &st) && S_ISSOCK(st.st_mode)) { fcntl(fd, F_SETFD, FD_CLOEXEC); HAND_FD = fd; } }
+	unsetenv("RUI_SHELL_FD"); return HAND_FD;
+}
+static gboolean hand_in(GIOChannel *ch, GIOCondition c, gpointer d)
+{
+	(void)ch; (void)d; char b[2048]; ssize_t n = (c & G_IO_IN) ? recv(HAND_FD, b, sizeof b, MSG_DONTWAIT) : 0;
+	if (n < 0 && (errno == EAGAIN || errno == EINTR)) return G_SOURCE_CONTINUE;
+	if (n <= 0) { close(HAND_FD); HAND_FD = -1; if (HAND_CB) { void (*cb)(const char *, void *) = HAND_CB; HAND_CB = NULL; cb(NULL, HAND_D); } return G_SOURCE_REMOVE; }
+	if (!HAND_IN) HAND_IN = g_string_new(NULL); g_string_append_len(HAND_IN, b, n); if (HAND_IN->len > 8192) g_string_truncate(HAND_IN, 0);
+	char *nl; while ((nl = memchr(HAND_IN->str, '\n', HAND_IN->len))) { char *l = g_strndup(HAND_IN->str, nl - HAND_IN->str); g_string_erase(HAND_IN, 0, nl - HAND_IN->str + 1);
+		if (HAND_CB) { void (*cb)(const char *, void *) = HAND_CB; HAND_CB = NULL; cb(l, HAND_D); } g_free(l); }
+	return G_SOURCE_CONTINUE;
+}
+int rui_shell_hand(const char *line, void (*cb)(const char *reply, void *d), void *d)
+{
+	static int watched; int fd = hand_fd(); if (fd < 0 || !line || strchr(line, '\n')) return 0;
+	if (!watched) { GIOChannel *ch = g_io_channel_unix_new(fd); g_io_add_watch(ch, G_IO_IN | G_IO_HUP | G_IO_ERR, hand_in, NULL); g_io_channel_unref(ch); watched = 1; }
+	size_t n = strlen(line), o = 0; while (o < n) { ssize_t w = send(fd, line + o, n - o, MSG_NOSIGNAL); if (w < 0 && errno == EINTR) continue; if (w <= 0) return 0; o += w; }
+	if (send(fd, "\n", 1, MSG_NOSIGNAL) != 1) return 0;
+	HAND_CB = cb; HAND_D = d; return 1;
 }
 void rui_shell_wins(RuiWin *w, void (*cb)(const char *json, void *d), void *d)
 {

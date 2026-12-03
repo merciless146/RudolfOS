@@ -2458,6 +2458,29 @@ function sysPanelS(c,W){const tl=tzList();let cs=tl.find(x=>x.z==S.tz);if(!cs){l
  c.oninput=c.onchange=e=>{const id=e.target.id;if(id=='ck')S.ck=q('ck').value;else if(id=='h24')S.h24=q('h24').checked;else if(id=='tz'){S.tz=q('tz').value;sync()}else if(id=='sdf'){S.df=q('sdf').value;sync()}else if(id=='sdt'){if(!adm)return;if(q('sdt').value&&setSysDate(q('sdt').value))q('sdp').textContent=sysDateStr()}else return;applySet()};
  c.addEventListener('click',e=>{if(e.target.id=='sdn'&&adm){S.doff=0;sync();applySet()}});
  secFooter(c,W,'sys',()=>W.show('sys',1),{reset:note=>{secReset('sys');W.show('sys',1);note('Defaults restored.')},apply:note=>{secCommit('sys');note('Settings applied.')}})}
+/* User Settings' Apply: its checks, then the change, made with the page's own cryptography and stores. o: the current password (op), a new
+   name (nn) and password (p1, p2), a new account (cn, cp1, cp2, cr), roles changed (pr: a Map of account to role) and accounts removed
+   (pdel: a Set). {ok, m: what to say, reshow}. The form's (usrPanelS), and the native Settings' Apply's, handed over by the native shell
+   (1.6.3: usrApplyHanded, in a page of one action) */
+async function usrApplyCore(o){const {nn,p1,p2,cn,cp1,cp2,cr}=o,pr=o.pr,pdel=o.pdel,wc=!!(cn||cp1||cp2),no=m=>({ok:false,m});
+  if(await hsh(o.op)!=USER.h)return no('The current password is incorrect. Nothing was changed.');
+  if(!nn&&!p1&&!wc&&!pr.size&&!pdel.size)return no('There are no changes to apply.');
+  if((pr.size||pdel.size||wc)&&!isAdmin())return no('Only administrators can create accounts, change permissions or remove accounts.');
+  if(nn&&ACCTS.some(a=>a!==USER&&a.n.toLowerCase()==nn.toLowerCase()))return no('Another account already uses that name.');
+  if(p1&&p1!=p2)return no('The new password and its confirmation do not match.');
+  if(wc){if(!cn)return no('Enter a name for the new account.');if(!cp1)return no('Enter a password for the new account.');if(cp1!=cp2)return no('The new account password and its confirmation do not match.');if(ACCTS.some(a=>a.n.toLowerCase()==cn.toLowerCase())||(nn&&nn.toLowerCase()==cn.toLowerCase()))return no('Another account already uses that name.')}
+  const fin=ACCTS.filter(a=>!pdel.has(a)).map(a=>pr.get(a)||a.r);if(wc)fin.push(cr);if(!fin.includes('admin'))return no('At least one administrator account must remain.');
+  const was=USER.r,msg=[];if(nn){logEvt('sys',`${USER.n} renamed to ${nn}`);USER.n=nn;msg.push('User name is now "'+nn+'".')}if(p1){USER.h=await hsh(p1);msg.push('Password updated.')}
+  pr.forEach((r,a)=>{a.r=r;logEvt('sys',`${USER.n} set ${a.n} to ${r}`)});if(pr.size)msg.push('Permissions updated.');
+  if(pdel.size){ACCTS=ACCTS.filter(a=>!pdel.has(a));msg.push('Account'+(pdel.size>1?'s':'')+' removed.')}
+  if(wc){ACCTS.push({n:cn,h:await hsh(cp1),r:cr});logEvt('sys',`${USER.n} created ${cr} account ${cn}`);msg.push('Account "'+cn+'" created as '+(cr=='admin'?'Admin':'User')+'.')}
+  saveUser();userUI();return{ok:true,m:'Saved. '+msg.join(' '),reshow:!!(USER.r!=was||pdel.size||wc)}}
+/* (1.6.3) the native Settings' Apply, handed over: the accounts named by their place in the list and their name, as the native form showed
+   them (an account whose place no longer holds that name: nothing is changed); roles only "user" or "admin"; text only as text */
+async function usrApplyHanded(v){const t=x=>typeof x=='string'?x:'',acc=(i,n)=>{const a=Number.isInteger(i)?ACCTS[i]:null;return a&&a.n===n?a:null};
+  const pr=new Map(),pdel=new Set();for(const e of Array.isArray(v.pr)?v.pr:[]){const a=acc(e[0],e[1]);if(!a||!['user','admin'].includes(e[2]))return{ok:false,m:'The accounts changed while you were editing them. Nothing was changed: open User Settings again.'};if(e[2]!=a.r)pr.set(a,e[2])}
+  for(const e of Array.isArray(v.pdel)?v.pdel:[]){const a=acc(e[0],e[1]);if(!a||a===USER)return{ok:false,m:'The accounts changed while you were editing them. Nothing was changed: open User Settings again.'};pdel.add(a)}
+  return usrApplyCore({op:t(v.op),nn:t(v.nn).slice(0,24).trim(),p1:t(v.p1),p2:t(v.p2),cn:t(v.cn).slice(0,24).trim(),cp1:t(v.cp1),cp2:t(v.cp2),cr:v.cr=='admin'?'admin':'user',pr,pdel})}
 function usrPanelS(c,W){const adm=isAdmin();let pr=new Map(),pdel=new Set();
  c.innerHTML=`<h3>User Settings</h3><div style='margin-bottom:6px;color:var(--mut)'>Signed in as <b id='un'></b> <span class='rolebadge' id='ur'></span></div>
 <h4 class='sh4'>Your account</h4><div class='r2'><label>Current password</label><input id='op'><label>New user name</label><input id='nn' maxlength='24' placeholder='leave blank to keep'><label>New password</label><input id='np1' placeholder='leave blank to keep'><label>Confirm new password</label><input id='np2'></div>
@@ -2476,19 +2499,8 @@ function usrPanelS(c,W){const adm=isAdmin();let pr=new Map(),pdel=new Set();
  const dirty=()=>!!(q('nn').value||OP.get()||N1.get()||N2.get()||q('cn').value||C1.get()||C2.get()||pr.size||pdel.size);
  const clearAll=()=>{[OP,N1,N2,C1,C2].forEach(x=>x.clear());q('nn').value='';q('cn').value='';q('cr').value='user';pr=new Map();pdel=new Set();um.textContent='';drawAcl()};
  CUST.usr={dirty:()=>c.isConnected&&dirty(),discard:clearAll};
- const doApply=async note=>{const nn=q('nn').value.trim(),p1=N1.get(),p2=N2.get(),cn=q('cn').value.trim(),cp1=C1.get(),cp2=C2.get(),cr=q('cr').value,wc=!!(cn||cp1||cp2);
-  if(await hsh(OP.get())!=USER.h)return say('The current password is incorrect. Nothing was changed.');
-  if(!nn&&!p1&&!wc&&!pr.size&&!pdel.size)return say('There are no changes to apply.');
-  if((pr.size||pdel.size||wc)&&!isAdmin())return say('Only administrators can create accounts, change permissions or remove accounts.');
-  if(nn&&ACCTS.some(a=>a!==USER&&a.n.toLowerCase()==nn.toLowerCase()))return say('Another account already uses that name.');
-  if(p1&&p1!=p2)return say('The new password and its confirmation do not match.');
-  if(wc){if(!cn)return say('Enter a name for the new account.');if(!cp1)return say('Enter a password for the new account.');if(cp1!=cp2)return say('The new account password and its confirmation do not match.');if(ACCTS.some(a=>a.n.toLowerCase()==cn.toLowerCase())||(nn&&nn.toLowerCase()==cn.toLowerCase()))return say('Another account already uses that name.')}
-  const fin=ACCTS.filter(a=>!pdel.has(a)).map(a=>pr.get(a)||a.r);if(wc)fin.push(cr);if(!fin.includes('admin'))return say('At least one administrator account must remain.');
-  const was=USER.r,msg=[];if(nn){logEvt('sys',`${USER.n} renamed to ${nn}`);USER.n=nn;msg.push('User name is now "'+nn+'".')}if(p1){USER.h=await hsh(p1);msg.push('Password updated.')}
-  pr.forEach((r,a)=>{a.r=r;logEvt('sys',`${USER.n} set ${a.n} to ${r}`)});if(pr.size)msg.push('Permissions updated.');
-  if(pdel.size){ACCTS=ACCTS.filter(a=>!pdel.has(a));msg.push('Account'+(pdel.size>1?'s':'')+' removed.')}
-  if(wc){ACCTS.push({n:cn,h:await hsh(cp1),r:cr});logEvt('sys',`${USER.n} created ${cr} account ${cn}`);msg.push('Account "'+cn+'" created as '+(cr=='admin'?'Admin':'User')+'.')}
-  saveUser();userUI();clearAll();say('Saved. '+msg.join(' '),true);if(USER.r!=was||pdel.size||wc)W.show('usr',1);else{q('un').textContent=USER.n;q('ur').textContent=USER.r=='admin'?'Admin':'User';c.querySelector('.sfoot').upd()}};
+ const doApply=async note=>{const r=await usrApplyCore({op:OP.get(),nn:q('nn').value.trim(),p1:N1.get(),p2:N2.get(),cn:q('cn').value.trim(),cp1:C1.get(),cp2:C2.get(),cr:q('cr').value,pr,pdel});
+  if(!r.ok)return say(r.m);clearAll();say(r.m,true);if(r.reshow)W.show('usr',1);else{q('un').textContent=USER.n;q('ur').textContent=USER.r=='admin'?'Admin':'User';c.querySelector('.sfoot').upd()}};
  secFooter(c,W,'usr',()=>{},{dirty,apply:doApply,revert:clearAll,noReset:true})}
 function secPanelS(c,W){const adm=isAdmin();if(!(CUST.sec&&CUST.sec.dirty()))SECW=cln(SECC);const D=adm?'':' disabled';
  const fmtT=t=>{const d=new Date(t);return sysDateStr(d)+' '+d.toLocaleTimeString(window.__a11y?LOC():[],{hour:'numeric',minute:'2-digit',timeZone:S.tz})};

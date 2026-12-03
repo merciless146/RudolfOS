@@ -16,6 +16,11 @@
      accounts (all app windows share the same storage). ===== */
 const ONEAPP=(()=>{try{const h=String(location.hash||'').replace(/^#/,'');if(!h)return null;const q=new URLSearchParams(h),k=q.get('app');
  return k&&/^[a-z0-9_:.+-]{1,127}$/i.test(k)?{k,file:q.get('file')||'',w:+q.get('w')||0,q}:null}catch(e){return null}})();   /* (2026-11-16: also the Library's, Linux's and Windows' programs: pkg:NAME, lx:ID.desktop, lx:deb-ID) */
+/* (1.6.3) a page of one action's own "w" (do-storgo's W: "trash", "usrhand"...): the native shell's address gives the window's number as
+   "w" first (rudolf-native.c app_url) and the action's after it, and URLSearchParams.get gives the first, so every do-storgo page read
+   its window's number, found no action and closed 15 s later (storgo163_t.js opened them without the number). The last "w" that is
+   not a number; never a number (an action's name is a word) */
+const oaW=()=>ONEAPP?ONEAPP.q.getAll('w').filter(x=>!/^\d+$/.test(x)).pop()||'':'';
 const OA={main:null,want:0,opened:0,done:0,login:0};
 let OA_FSIN=0;   /* (the files being read again because another page saved them: oaFsReload) */
 /* (1.6.0 Part 12, item 12) the native desktop's service page (#app=do-svc, svc60.js): the background work of the whole desktop, never shown */
@@ -370,7 +375,7 @@ if(ONEAPP&&typeof A=='object'){A.wineold=()=>{if(typeof woOffer=='function')woOf
    one action (#app=do-storgo&w=...: the home folder, Downloads, duplicates, a backup, a restore, the App Store's Linux apps, Steam, Emu, the
    Trash, a download kept on the disk, a backup to a plugged-in drive) */
 if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||'',q.get('p')||'').catch(e=>console.warn(e)).finally(async()=>{try{if(window.__rudolfLsFlush)await window.__rudolfLsFlush()}catch(e){}oaFin({})})};
- A.storgo=()=>{const q=ONEAPP.q,w=q.get('w')||'',p=q.get('p')||'';
+ A.storgo=()=>{const q=ONEAPP.q,w=oaW(),p=q.get('p')||'';
   if(w=='home')return explorer(homePath());if(w=='dl')return explorer(downloadsPath());if(w=='dups'&&typeof dupWindow=='function')return dupWindow(homePath());if(w=='trash')return trash();
   if(w=='backup')return backupAll();if(w=='restore'){const f=document.createElement('input');f.type='file';f.accept='.zip';f.onchange=async()=>{const x=f.files[0];if(!x)return;try{await restoreAll(x)}catch(e){notify('Restore failed',e.message,{kind:'error'})}};f.click();return}
   if(w=='keep'&&typeof kfMake=='function')return kfMake(null,()=>{});
@@ -401,6 +406,13 @@ if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||
     logEvt('sys',`${USER.n} turned on administrator access to ${USER.n}'s files`);typeof hlNote=='function'&&hlNote('account','administrator access to an account\'s files turned on')},
    /* (Developer: an administrator's, as dev63.js makes the page) */dkmake:()=>isAdmin()&&typeof dkMakeUI=='function'&&dkMakeUI(()=>{}),dkuse:()=>isAdmin()&&typeof dkImportUI=='function'&&dkImportUI(()=>{}),dkshow:()=>isAdmin()&&typeof dkShowPrivate=='function'&&dkShowPrivate(),
    usrapply:()=>{if(typeof settings=='function')settings('usr')},
+   /* (1.6.3) the native Settings' Apply, handed over by the native shell (rudolf-native.c usrh_*): this page, opened unseen, asks for it
+      once (usrready); the shell gives it as text, once (__oaUsrHand); the page's own Apply makes the change (usrApplyHanded); what it
+      says goes back (usrres) once the accounts are in rudolfd's copy, and the page closes */
+   usrhand:()=>{if(typeof usrApplyHanded!='function')return;window.__oaUsrHand=async j=>{window.__oaUsrHand=null;let r;
+    try{const v=JSON.parse(String(j));r=v&&typeof v=='object'?await usrApplyHanded(v):{ok:false,m:'Nothing was changed.'}}catch(e){r={ok:false,m:'It could not be applied. Nothing was changed.'}}
+    if(r.ok){try{typeof oaDrained=='function'&&await oaDrained()}catch(e){}try{window.__rudolfLsFlush&&await window.__rudolfLsFlush()}catch(e){}}   /* (the accounts in rudolfd's copy: the native Settings reads them there) */
+    oaPost({op:'usrres',ok:r.ok?'1':'0',m:String(r.m||'').slice(0,400)});setTimeout(()=>oaPost({op:'close',why:'usrhand'}),100)};oaPost({op:'usrready'})},
    /* (1.6.3 Part 12, item 3: Update and recovery's Install beside… and Remove Rudolf OS from this drive…, p the drive's name) */
    beside:()=>/^[a-z0-9]{2,16}$/.test(p)&&typeof besideDlg=='function'&&besideDlg(p),besiderm:()=>/^[a-z0-9]{2,16}$/.test(p)&&typeof besideRmDlg=='function'&&besideRmDlg(p),
    /* (1.6.4 Part 9, item 1: Storage and backup's Make Rudolf OS larger…, the page's own window with its plan read first) */
@@ -494,7 +506,7 @@ html.oamwait .rmodal,html.oamwait .natdlg,html.oamwait #oamodalbg{opacity:0!impo
  /* (1.6.3, the Dell: and the page of one action that does an account's change for the native Settings, "storgo W" of User Settings:
     the authenticator app, a security key, a finger, a password reset, administrators' access, Apply's changes; it reads the accounts
     as it opens and writes them once, for the native Settings, which draws them again when it closes) */
- const OA_ACCTW=ONEAPP.k=='do-storgo'&&['otpsetup','usrreset','usraa','usrapply','fidoadd','fidorm','fidoreq','fpadd','fprm','fpother'].includes(ONEAPP.q.get('w')||'');
+ const OA_ACCTW=ONEAPP.k=='do-storgo'&&['otpsetup','usrreset','usraa','usrapply','usrhand','fidoadd','fidorm','fidoreq','fpadd','fprm','fpother'].includes(oaW());
  if(ONEAPP.k!='settings'){const _su=saveUser;saveUser=function(){if(OA.opened&&!OA_ACCTW)return;return _su.apply(this,arguments)}}
  /* the first window made for the app is its main window: it fills the page and gives the page its title */
  {const _w=win;win=function(...a){const W=_w.apply(this,a);if(OA.want&&!OA.main&&W&&W.el){W.__oaReq=[a[2],a[3]];oaMain(W)}return W}}

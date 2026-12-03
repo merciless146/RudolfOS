@@ -993,8 +993,16 @@ The audit (every request and every shell ask of `iso/sys/apps/settings*.c`, agai
 - **Left:** the header's "1.6.3 (2026-11-29)" is core25.js's RVERDATE, the same in both engines (a beta shows the version's
   planned date). **The owner, 2026-12-02: show the version and the build** ("1.6.3 beta · r2026120202", or "1.6.3 · r…" on
   stable), from rudolfd's info (the running slot's serial and channel), the same on both engines (Chromium the baseline). Install from on Native sends no `sha` for an image still in parts
-  (the page reads it from the .sha256 in Downloads; Make a stick's native copy has the same limit). Apply's changes are typed twice on
-  Native until a way to hand them to the page is designed (no password through the shell).
+  (the page reads it from the .sha256 in Downloads; Make a stick's native copy has the same limit). ~~Apply's changes are typed twice on
+  Native~~ **Closed (2026-12-02, Claude, branch `native-usrhand`):** the native Settings hands its Apply to the shell on a socket of
+  its own, given to it as the shell starts it (RUI_SHELL_FD: no other program has it, nothing through the screen's properties); the
+  shell gives it, as text and once, to an unseen page of one action (do-storgo usrhand), whose own Apply (base_v24.html
+  usrApplyCore, the form's too, with build19's pwCheck, pwMake and homeRekey, acctNew) makes it with every check the page makes, and
+  its answer comes back into the native form. A Settings started otherwise (from a terminal) opens the page's User Settings as before.
+  **Found on the way:** every page of one action the native Settings opened (`storgo W`: Storage, Security, System health, User
+  Settings, Developer) read the window's number as its action (the shell's address has "w" twice), so on a real native desktop each
+  of those buttons opened a page that did nothing and closed 15 s later, and the account pages could not save; oneapp59.js oaW reads
+  the action's, and storgo163_t.js now opens them at the shell's own address (3/11 on main's code, 11/11 now).
 
 ### Part 4. Oracle's Chromium, its memory (moved from 1.6.2 Part 38, item 5)
 On Native, Oracle runs in Rudolf's own Chromium; each tab keeps its own process and memory, also when it has not been
