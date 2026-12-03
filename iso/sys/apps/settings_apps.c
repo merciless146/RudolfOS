@@ -426,7 +426,7 @@ static void blitzen_sec(void)
 static void on_dvt(int on, void *d) { (void)d; svj_bool("bd95devtools", on); }
 void apps_devtools_sec(void)   /* (Settings › Developer since 1.6.3, Part 15: settings_dev.c calls it) */
 {
-	p_h4("For developers"); CRow *c = g_new0(CRow, 1); ccheck(c, "Show developer tools in the Start menu (Developer Console)", ld_bool("bd95devtools", 0), on_dvt, NULL, "dvt"); crow_done(c, 0);
+	p_h4("Developer tools"); CRow *c = g_new0(CRow, 1); ccheck(c, "Show developer tools in the Start menu (Developer Console)", ld_bool("bd95devtools", 0), on_dvt, NULL, "dvt"); crow_done(c, 0);
 	p_msg_m("The Developer Console shows the desktop's log, its windows and storage, and the app API. It is always in Task Manager and in search.", 0, 10, 13);
 }
 
