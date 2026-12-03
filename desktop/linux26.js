@@ -76,7 +76,8 @@ async function lxOpenFile(x,path){const real=lxRealPath(path);
  try{const name=path.at(-1),v=node(path);await lxApi('fs/write?path='+encodeURIComponent('/home/rudolf/Downloads/'+name),dataToBlob(v));
   notify('Opened a copy',name+' was copied to Downloads so '+x.name+' can open it.');lxRun(x,'/home/rudolf/Downloads/'+name)}catch(e){notify(x.name,e.message,{kind:'error'})}}
 /* ---------- the folders shared with apps ---------- */
-const LX_SHARED=[['DOCUMENTS','Documents'],['PICTURES','Pictures'],['DOWNLOADS','Downloads']];
+/* (1.6.3 Part 22, item 5: Desktop, Music and Videos too, as rudolfd binds them for Linux apps) */
+const LX_SHARED=[['DOCUMENTS','Documents'],['PICTURES','Pictures'],['DOWNLOADS','Downloads'],['DESKTOP','Desktop'],['MUSIC','Music'],['VIDEOS','Videos']];
 function lxRealPath(path){if(!USER)return null;for(const[k,r]of LX_SHARED){const h=homePath(k);if(path.length>h.length&&h.every((x,i)=>String(path[i]).toUpperCase()==String(x).toUpperCase()))return'/home/rudolf/'+r+'/'+path.slice(h.length).join('/')}return null}
 function lxDeskPath(real){if(!USER)return null;for(const[k,r]of LX_SHARED){const pre='/home/rudolf/'+r;if(real==pre)return homePath(k);if(real.startsWith(pre+'/'))return[...homePath(k),...real.slice(pre.length+1).split('/')]}return null}
 const LX_TEXT=/\.(txt|md|csv|json|xml|html?|js|css|py|c|h|sh|ini|log|svg)$/i;
@@ -173,7 +174,7 @@ async function lxFileDialog(r,name){
 /* the patterns a Linux app sends ('*.png') as explorerPick's types */
 function lxPickTypes(pats){const e=[];(pats||[]).forEach(p=>{String(p).split(/[;\s]+/).forEach(x=>{const m=/^\*\.([A-Za-z0-9]{1,5})$/.exec(x);if(m&&m[1]!='*')e.push(m[1].toUpperCase())})});
  return e.length?[['Files',[...new Set(e)]]]:[]}
-function lxPickStart(r){const m=/^\/home\/rudolf\/(Documents|Pictures|Downloads)/.exec(r.folder||'');return m&&typeof homePath=='function'?homePath(m[1].toUpperCase()):null}
+function lxPickStart(r){const m=/^\/home\/rudolf\/(Documents|Pictures|Downloads|Desktop|Music|Videos)/.exec(r.folder||'');return m&&typeof homePath=='function'?homePath(m[1].toUpperCase()):null}
 /* 1.6.1 (the Vivobook, 2026-11-17): on the Lite desktop a page's file picker (<input type=file>: a game's "Load from a
    file", a site's upload in Oracle) is this dialog, asked for by rudolf-webkit, which hands WebKit the files chosen.
    WebKit's own went through the portal, whose dialog is drawn in this very page while GTK held the window for it: the

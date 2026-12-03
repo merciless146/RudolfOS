@@ -3832,6 +3832,17 @@ the account's (Documents, Pictures and Downloads there are the account's: rudolf
    rudolf-portal answers), measured with a real Electron app on GitHub's runner before anything is set. Each kind tested against
    rudolf-portal. rudolf-portal's FileChooser gives what Linux apps send (current_name, current_folder, filters, choices) to the
    chooser, and answers with the account's folders as Debian sees them.
+   Measured 2026-12-03 (Claude, Electron 33.2.1, rudolf-portal on a private session bus): its Save dialog never asked the
+   portal, as it is, with `GTK_USE_PORTAL=1`, with `XDG_CURRENT_DESKTOP=GNOME`, or with `--xdg-portal-required-version=3`
+   (each after a 3 s wait): it showed GTK's own dialog every time. Electron's route is still to be found (Chromium's rule for
+   choosing the portal: the portal's version and the D-Bus name it looks for at start-up).
+   **Status (2026-12-03, Claude): done.** Electron's route found: Chromium asks the portal's FileChooser only when it says
+   version 4 or more (it said 3); rudolf-portal now says 4 to Linux apps (its OpenFile already reads v4's "directory") and 3, as
+   before, to the desktop's own browser and Lite. rudolf-debian gives Debian's programs (not root's) `GTK_USE_PORTAL=1`,
+   `GDK_DEBUG=portals` and `QT_QPA_PLATFORMTHEME=xdgdesktopportal`. Found on the way: GTK 3 crashed when a dialog was cancelled
+   (the answer had no "uris"; GTK 3.24 reads them unchecked): fixed in rudolf-portal. Checked by iso/qt/host/debportal163_t.sh
+   (Electron 33.2.1 Open and Save, GTK 3 Open, Save and Cancel, GTK 4 on GitHub's runner). Not covered: GTK 3 apps that use
+   GtkFileChooserDialog directly rather than GtkFileChooserNative (GTK draws those itself, whatever the setting).
 5. **The account's Desktop, Music and Videos are shared into Debian** as Documents, Pictures and Downloads are (rudolfd's binds,
    rudolf-debian's rebind; the page's copy to disk: linux26.js LX_SHARED), so "Desktop" in any dialog is the account's desktop.
    (Claude: rudolfd's binds.)

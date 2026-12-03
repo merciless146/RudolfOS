@@ -14,6 +14,19 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   folder excepted: it is made, and you name it there). A save opens where that asker last saved, Downloads for a website or a Linux app, Documents for an app; an
   open in Pictures, Music or Videos for those kinds, else that asker's last folder, else Documents; a website or a Linux app is
   handed files only from the account's own folders and the drives.
+- Changed: Linux apps' Open and Save ask Rudolf OS's own file dialog instead of GTK's on Debian's folders (the owner, 2026-12-03,
+  the Claude app's Save): Electron apps (the Claude app, VS Code), GTK 3 and GTK 4 apps and Qt apps. The desktop's own browser is
+  unchanged.
+- Fixed: pressing Cancel in a GTK 3 app's file dialog (a Flatpak app's too) closed the app: the portal's answer had no file
+  list, which GTK 3 reads unchecked.
+- Fixed: **"Desktop" in a Linux app's Open and Save dialogs is your Rudolf OS desktop** (it was Debian's own folder of that name),
+  as Documents, Pictures, Music, Videos and Downloads already were (docs/plan-1.6.3.md Part 22, item 5).
+- Fixed: signed in as Guest, the Terminal's ＋ offered "Set up Linux (Debian)…" and its page said an administrator sets Debian up,
+  although Debian was set up (the owner, 2026-12-03). A guest never has the Linux terminal: ＋ and Settings › Apps › Linux now say
+  so, and no setup page opens.
+- Changed: the Terminal's tabs say which shell each is, "⬛ Rudolf (C:)" (Rudolf OS's own drive C: and its programs: Lua,
+  .BAT, RPK; every account, Guest too) or "🐧 Linux (Debian)" (apt; your Documents, Pictures, Music, Videos and Downloads, not
+  C:), each with a line on what it reaches, and ＋ says the same (the owner, 2026-12-03).
 - Fixed: signing in to an account whose files hold thousands of small files (a Linux app's project checkouts in the home
   folder) seemed to do nothing for minutes while every file was read, and Guest, clicked meanwhile, signed in over it (the
   owner's ThinkPad, 2026-12-03). The sign-in now reads the first 400 small files, the desktop's own folders first; the rest

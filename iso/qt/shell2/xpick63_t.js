@@ -210,13 +210,15 @@ const RD = cp.spawn('python3', [path.join(ROOT, 'iso/qt/native/same_rd.py'), Str
       const r2 = [...w.querySelectorAll('[data-k]')].find(x => /(^|\/)NOTES\.TXT$/.test(x.getAttribute('data-k')));
       r2.click(); bar.querySelector('.xpk-ok').click(); await new Promise(r => setTimeout(r, 900)); return window.__lx });
     ok('10d. a Linux app gets a file:// URI of the real path, as before', Array.isArray(lxOk) && lxOk.length == 1 && lxOk[0] == 'file:///home/rudolf/Documents/NOTES.TXT', lxOk);
-    const lxNo = await ev(async () => { window.__lx = 'pending'; lxFileDialog({kind: 'open', patterns: ['*.mp3']}, 'LibreOffice').then(v => window.__lx = v, e => window.__lx = 'err:' + e.message);
+    /* a file with no real path: one at C:'s root (the drives and the account's six folders are what an app may be handed) */
+    const lxNo = await ev(async () => { fs['C:']['LOOSE.TXT'] = 'loose on C:'; fsSave(); window.__lx = 'pending';
+      lxFileDialog({kind: 'open', patterns: ['*.txt']}, 'LibreOffice').then(v => window.__lx = v, e => window.__lx = 'err:' + e.message);
       await new Promise(r => setTimeout(r, 700));
       const bar = document.querySelector('.xpk'), w = bar.closest('.win'), ad = w.querySelector('.ad');
-      ad.value = 'C:\\USERS\\ANN\\MUSIC'; ad.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+      ad.value = 'C:\\'; ad.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
       await new Promise(r => setTimeout(r, 500));
       const bar2 = document.querySelector('.xpk'), w2 = bar2.closest('.win');
-      const row = [...w2.querySelectorAll('[data-k]')].find(x => /TUNE\.MP3$/.test(x.getAttribute('data-k')));
+      const row = [...w2.querySelectorAll('[data-k]')].find(x => /LOOSE\.TXT$/.test(x.getAttribute('data-k')));
       row.click(); bar2.querySelector('.xpk-ok').click(); await new Promise(r => setTimeout(r, 900));
       return {ans: window.__lx, addr: ad.value, note: [...document.querySelectorAll('.ntoast,.rtoast')].map(x => x.textContent).join(' ').slice(-300)} });
     ok('10e. a file with no real path is refused, never handed over', lxNo.ans === null && /cannot be handed over/i.test(lxNo.note), lxNo);
