@@ -10,7 +10,7 @@
  *   rudolf-debian apps                      launchers of installed graphical apps (JSON)
  *   rudolf-debian launch APP-ID             start one of them as the user
  *   rudolf-debian update                    apt-get update + upgrade (as Debian's root)
- *   rudolf-debian wine                      install Wine (Windows programs), as Debian's root
+ *   rudolf-debian wine                      install Wine (Windows programs), as Debian's root; 1.6.3: with Wine Gecko
  *   rudolf-debian remove                    stop and delete Debian
  *   rudolf-debian rebind                    (1.5.6) the signed-in account's folders, as Rudolf OS has them now
  *   rudolf-debian debinfo FILE.deb          (1.5.6) the package's name, version... (dpkg-deb -f, as the user)
@@ -69,6 +69,7 @@
 #include <unistd.h>
 #include <openssl/evp.h>
 #include "origin.h"   /* 1.6.0: where this build comes from (plan Part 19) */
+#include "rudolf-wineaddons.h"   /* 1.6.3 Part 23: Wine Gecko (web pages inside Windows programs) */
 
 #define ROOT "/persist/debian"
 #define DL "/persist/debian.download"
@@ -1332,6 +1333,25 @@ static long long du(const char *path)
 	char cmd[300]; snprintf(cmd, sizeof cmd, "du -sk %s 2>/dev/null", path);
 	FILE *p = popen(cmd, "r"); long long k = 0; if (p) { if (fscanf(p, "%lld", &k) != 1) k = 0; pclose(p); } return k * 1024;
 }
+/* 1.6.3 Part 23: Wine Gecko's two .msi files are in Debian's /usr/share/wine/gecko (rudolf-wineaddons.h puts them there) */
+static int gecko_there(void)
+{
+	DIR *d = opendir(ROOT "/usr/share/wine/gecko"); if (!d) return 0;
+	int x86 = 0, x64 = 0; struct dirent *e;
+	while ((e = readdir(d))) {
+		size_t l = strlen(e->d_name);
+		if (strncmp(e->d_name, "wine-gecko-", 11)) continue;
+		if (l > 22 && !strcmp(e->d_name + l - 11, "-x86_64.msi")) x64 = 1;
+		else if (l > 19 && !strcmp(e->d_name + l - 8, "-x86.msi")) x86 = 1;
+	}
+	closedir(d); return x86 && x64;
+}
+/* ...fetched and checked as Debian's root (rudolf-wineaddons.h); 0 when both are there */
+static int wine_addons(void)
+{
+	char *a[] = {"/bin/sh", "-c", WINE_ADDONS_SH, NULL};
+	return run_in(1, NULL, a);
+}
 #ifndef RUDOLF_DEBIAN_NO_MAIN   /* (a test builds run_only alone: iso/qt/host/blzrun161_t.sh) */
 int main(int argc, char **argv)
 {
@@ -1346,6 +1366,7 @@ int main(int argc, char **argv)
 		if (argc > 2 && !strcmp(argv[2], "--size")) printf("size=%lld\n", installed() ? du(ROOT) : 0);
 		char u[400]; base_url(u, sizeof u); printf("url=%s\n", u);
 		printf("wine=%d\n", installed() && !access(ROOT "/usr/bin/wine-stable", X_OK));   /* 1.4.9 */
+		printf("gecko=%d\n", installed() && gecko_there());   /* 1.6.3 Part 23 */
 		return 0;
 	}
 	if (!strcmp(c, "setup")) { if (argc < 3) die("setup PASSWORD-FILE"); return cmd_setup(argv[2]); }
@@ -1397,15 +1418,21 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "update")) {
 		if (!installed()) die("Debian is not set up");
 		char *a[] = {"/bin/sh", "-c", "apt-get update && apt-get -y -o Dpkg::Options::=--force-confold upgrade && apt-get clean", NULL};
-		int r = run_in(1, NULL, a); write_str(RUND "/apps-changed", "1"); return r;
+		int r = run_in(1, NULL, a); write_str(RUND "/apps-changed", "1");
+		/* 1.6.3 Part 23: Wine installed before 1.6.3 gets Wine Gecko here too (and a Wine upgraded to a newer Gecko, its own) */
+		if (!r && !access(ROOT "/usr/bin/wine-stable", X_OK)) wine_addons();
+		return r;
 	}
 	/* 1.4.9: Wine, to run Windows programs (Settings > Apps > Linux > Install Wine): the 32- and 64-bit parts, as
 	   Windows programs need both */
 	if (!strcmp(c, "wine")) {
 		if (!installed()) die("Debian is not set up");
-		char *a[] = {"/bin/sh", "-c", "export DEBIAN_FRONTEND=noninteractive; dpkg --add-architecture i386 && apt-get update && apt-get install -y --install-recommends wine wine32:i386 wine64 && apt-get clean", NULL};
+		char *a[] = {"/bin/sh", "-c", "export DEBIAN_FRONTEND=noninteractive; dpkg --add-architecture i386 && apt-get update && apt-get install -y --install-recommends wine wine32:i386 wine64 curl ca-certificates && apt-get clean", NULL};
 		int r = run_in(1, NULL, a); write_str(RUND "/apps-changed", "1");
-		if (!r) say("done Wine is installed");
+		/* 1.6.3 Part 23: and Wine Gecko, without which a web page inside a Windows program is a white rectangle. Wine works
+		   without it, so its failure does not fail the install: it is said, and Install Wine (or Debian's update) tries again. */
+		if (!r) say(wine_addons() ? "done Wine is installed, but Wine Gecko (web pages inside Windows programs) could not be downloaded: "
+			"choose Install Wine again to retry" : "done Wine is installed");
 		return r;
 	}
 	if (!strcmp(c, "remove")) {

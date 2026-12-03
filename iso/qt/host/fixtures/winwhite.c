@@ -1,4 +1,4 @@
-/* 1.6.3 (docs/plan-1.6.3.md, Starport GE's white window, the owner's photo of 2026-12-03): a 32-bit Windows program, built with
+/* 1.6.3 (docs/plan-1.6.3.md Part 23, Starport GE's white window, the owner's photo of 2026-12-03): a 32-bit Windows program, built with
    mingw-w64 and run in Debian's Wine, that draws the three things a game of Starport GE's kind may show after a menu choice,
    so winwhite163_t.sh can photograph which of them comes out a plain white rectangle:
      winwhite.exe web    the game's window (dark blue) with an embedded web page (Internet Explorer's WebBrowser control,

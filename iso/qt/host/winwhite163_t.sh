@@ -1,10 +1,10 @@
 #!/bin/sh
-# 1.6.3 (docs/plan-1.6.3.md Part 25, Starport GE's white window, the owner's photo of 2026-12-03): which of the things a game shows
+# 1.6.3 (docs/plan-1.6.3.md Part 23, Starport GE's white window, the owner's photo of 2026-12-03): which of the things a game shows
 # after a menu choice comes out as a plain white rectangle in Debian's Wine, as Rudolf OS installs it (rudolf-debian wine:
 # wine wine32:i386 wine64 with their recommends; Debian's own downloader of Wine Gecko is turned off), and that Wine Gecko put
 # where rudolf-debian puts it (/usr/share/wine/gecko) mends the embedded web page, in a new prefix and in one made before it.
-# Run as root in Debian trixie (winwhite163-check.yml's container), with Xvfb, mingw-w64 and ImageMagick installed, and
-#   GECKO_DIR=a folder holding wine-gecko-VERSION-x86.msi and -x86_64.msi (rudolf-debian's fetch, run by the workflow)
+# Run as root in Debian trixie (winwhite163-check.yml's container), with Xvfb, mingw-w64, gcc, curl and ImageMagick installed;
+# it fetches Wine Gecko itself with rudolf-debian's own script (rudolf-wineaddons.h), from WineHQ: it needs the network.
 # Its own user (winwhite, as an account's own Linux user) and its own Xvfb (:96); it stops only what it started.
 set -u
 H=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); PASS=0; FAIL=0
@@ -34,13 +34,25 @@ run ddraw $P1 ddraw
 ok "2. DirectDraw's surface is drawn (red), not white" "$([ "$MID" = C00000 ] && echo 1)" "$MID"
 run popup $P1 popup
 ok "3. a popup of the game's that is never painted is not white either (what was under it, or black)" "$([ "$MID" != FFFFFF ] && echo 1)" "$MID"
-if [ -n "${GECKO_DIR:-}" ]; then
-	mkdir -p $GD && cp $GECKO_DIR/wine-gecko-*.msi $GD/ && chmod 644 $GD/*
-	run web $P1 web-gecko-old
-	ok "4. Wine Gecko in /usr/share/wine/gecko: the page is drawn (green) in the prefix made before it, without a question" "$([ "$MID" = 00C000 ] && echo 1)" "$MID"
-	run web $P2 web-gecko-new
-	ok "5. ...and in a new prefix" "$([ "$MID" = 00C000 ] && echo 1)" "$MID"
-fi
+# 4. rudolf-debian's own fetch (rudolf-wineaddons.h), as Debian's root
+gcc -I$H/../../../sys -o $T/addons $H/fixtures/wineaddons_sh.c && $T/addons > $T/addons.sh
+sh $T/addons.sh > $T/a1.txt 2>&1; R1=$?; cat $T/a1.txt
+# (the checksums Wine itself was built with: each appwiz.cpl has its own architecture's)
+A32=$(tr -d '\000' < /usr/lib/i386-linux-gnu/wine/i386-windows/appwiz.cpl | grep -aoE '[0-9a-f]{64}' | sort -u)
+A64=$(tr -d '\000' < /usr/lib/x86_64-linux-gnu/wine/x86_64-windows/appwiz.cpl | grep -aoE '[0-9a-f]{64}' | sort -u)
+G86=$(ls $GD/wine-gecko-*-x86.msi 2>/dev/null); G64=$(ls $GD/wine-gecko-*-x86_64.msi 2>/dev/null)
+S86=$(sha256sum < "${G86:-/dev/null}" | cut -d' ' -f1); S64=$(sha256sum < "${G64:-/dev/null}" | cut -d' ' -f1)
+ok "4. rudolf-debian's fetch: both of Wine Gecko's .msi files in /usr/share/wine/gecko, the version Wine wants, readable by everyone" "$([ $R1 = 0 ] && [ -n "$G86" ] && [ -n "$G64" ] && echo 1)$(tr -d '\000' < /usr/lib/i386-linux-gnu/wine/i386-windows/appwiz.cpl | grep -aq "$(basename "$G86")" && echo 1)$([ "$(stat -c %a $G86)" = 644 ] && echo 1)" "$R1 $(ls -l $GD)"
+ok "...each matching the checksum Debian's Wine was built with (its appwiz.cpl), the 32-bit and the 64-bit" "$(echo "$A32" | grep -qx "$S86" && echo 1)$(echo "$A64" | grep -qx "$S64" && echo 1)" "$S86 $S64 / $A32 / $A64"
+sh $T/addons.sh > $T/a2.txt 2>&1; R2=$?
+ok "5. run again (Debian's update): already there, nothing downloaded" "$([ $R2 = 0 ] && [ "$(grep -c 'already there' $T/a2.txt)" = 2 ] && ! grep -q downloading $T/a2.txt && echo 1)" "$(cat $T/a2.txt)"
+echo damaged > $G86; sh $T/addons.sh > $T/a3.txt 2>&1; R3=$?
+ok "6. a damaged file is not taken as there: fetched again, and right" "$([ $R3 = 0 ] && grep -q 'x86): downloading' $T/a3.txt && [ "$(sha256sum < $G86 | cut -d' ' -f1)" = "$S86" ] && echo 1)" "$(cat $T/a3.txt)"
+ok "...and no partial download left beside it" "$([ -z "$(ls -A $GD | grep part)" ] && echo 1)" "$(ls -A $GD)"
+run web $P1 web-gecko-old
+ok "7. with it: the page is drawn (green) in the prefix made before it, without a question" "$([ "$MID" = 00C000 ] && [ "$STRIP" = 000080 ] && echo 1)" "$MID $STRIP"
+run web $P2 web-gecko-new
+ok "8. ...and in a new prefix" "$([ "$MID" = 00C000 ] && echo 1)" "$MID"
 [ -n "${SHOTS:-}" ] && mkdir -p "$SHOTS" && cp $T/*.png $T/*.log "$SHOTS"/ 2>/dev/null
 kill $XP 2>/dev/null; rm -rf $T
 echo "$PASS passed, $FAIL failed"; [ $FAIL = 0 ]
