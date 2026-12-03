@@ -105,7 +105,8 @@ async function pageSearch() {
     const h = c.querySelector('#h24'); h.checked = true; h.dispatchEvent(new Event('change', {bubbles: true})); const f = c.querySelector('#sdf'); f.value = 'dmy'; f.dispatchEvent(new Event('change', {bubbles: true})); secCommit('sys') });
   await p.clock.runFor(1500); await wait(800);
   const ls = JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data; const saved = JSON.parse(ls['bd95set:' + ST.ACCT] || '{}');
-  await ctx.close(); return {r, saved};
+  const rver = await p.evaluate(() => RVER);   /* (the version being built, as the page's About shows it: core25.js's RVER) */
+  await ctx.close(); return {r, saved, rver};
 }
 const stored = () => { const d = JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data; return {acct: JSON.parse(d['bd95set:' + ST.ACCT] || '{}'), all: JSON.parse(d.bd95set || '{}')} };
 // (the window's close box, as a window manager asks: WM_DELETE_WINDOW; there is no window manager under the test's Xvfb)
@@ -169,7 +170,9 @@ async function checklist(P) {
   ok('20. About: the rows from info and sys/status', /GET info/.test(since()) && /GET sys\/status/.test(since()));
   { click(rect('licences')); await until(() => /open help licences/.test(nst()), 3000); ok('21. Licences: the shell opens Help at its Licences', /act open help licences/.test(nst())) }
   { const cp = rect('licences'); xdo(`mousemove ${cp[0] + 230} ${cp[1] + 10} click 1`); await until(() => fs.existsSync(SF + '.copy'), 3000); const t = fs.existsSync(SF + '.copy') ? fs.readFileSync(SF + '.copy', 'utf8') : '';
-    ok('22. Copy details: "Rudolf OS 1.6.2" and each row, as the page copies them', /^Rudolf OS 1\.6\.2\nComputer: ASUSTeK COMPUTER INC\. Vivobook 15\nProcessor: 13th Gen/.test(t) && /\nLanguage: en$/.test(t), t.slice(0, 200)) }
+    ok(`22. Copy details: "Rudolf OS ${P.rver}" (the page's RVER) and each row, as the page copies them`, new RegExp('^Rudolf OS ' + String(P.rver).replace(/\./g, '\\.') + '\n').test(t) && /\nComputer: ASUSTeK COMPUTER INC\. Vivobook 15\nProcessor: 13th Gen/.test(t) && /\nLanguage: en$/.test(t), t.slice(0, 200)) }
+  // (Part 15) the desktop page from a file moved to the Developer page: case 23 is checked there
+  natStop(); natStart('dev'); await until(() => rect('body') && line('page') == 'dev', 20000); await wait(1500);
   { await scrollTo('updfile'); mark = c0(); const u = rect('updfile'); xdo(`mousemove ${u[0] + u[2] + 60} ${u[1] + 10} click 1`); await until(() => rect('dialog'), 3000); xdo(`type --delay 30 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return'); await until(() => /POST rollback/.test(since()), 5000);
     ok('23. Roll back to the previous page: the administrator\'s permission, then rollback', /POST desktop\/admin/.test(since()) && /POST rollback/.test(since()), since().slice(-200)) }
   natStop();
@@ -498,7 +501,7 @@ async function checkWeb() {
   { await typeIn('sin', 'not a site'); xdo('key Return'); await until(() => /sim bad/.test(acts()), 3000); const bad = /sim bad/.test(acts());
     await typeIn('sin', 'https://Mail.Example.co.uk/login'); xdo('key Return'); await until(() => (SET().webSites || []).length, 3000);
     ok('O3. Your sign-in sites: "not a site" refused; https://Mail.Example.co.uk/login added as example.co.uk (siDomain)', bad && JSON.stringify(SET().webSites) == '["example.co.uk"]', [bad, SET().webSites]) }
-  { await until(() => rect('sirm0'), 3000); click(rect('sirm0')); await until(() => (SET().webSites || ['x']).length == 0, 3000);
+  { await until(() => rect('sirm0') && rect('sirm0')[2] > 1, 3000); await wait(300); click(rect('sirm0'));   /* (laid out: a row just added is 1x1 until the page is laid out again) */ await until(() => (SET().webSites || ['x']).length == 0, 3000);
     ok('O4. ...its Remove: webSites []', JSON.stringify(SET().webSites) == '[]', SET().webSites) }
   { mark = c0(); await scrollTo('oprov'); await pick('oprov', 2, 3); await typeIn('ourl', 'http://search.example/?q={q}'); await scrollTo('apply'); click(rect('apply')); await until(() => rect('dialog'), 3000); xdo('key Return');
     await until(() => /nsm The custom search address/.test(acts()), 3000); const bad = /nsm The custom search address must start with https:\/\/ and contain \{q\}\./.test(acts());
@@ -579,13 +582,16 @@ async function checkApps() {
     ok('Ap5. Wine\'s Bring them in…: the page\'s own dialog asked of the shell (open do-wineold)', /open do-wineold/.test(acts()), lines('act').slice(-3)) }
   { mark = c0(); await scrollTo('bun'); click(rect('bun')); await until(() => /POST ai\/unload/.test(since()), 3000);
     ok('Ap6. Blitzen\'s Unload now: ai/unload', /POST ai\/unload/.test(since()), since()) }
-  { await scrollTo('dvt'); click(rect('dvt')); await until(() => J('bd95devtools') === true, 3000);
-    ok('Ap7. Show developer tools in the Start menu: bd95devtools true', J('bd95devtools') === true, J('bd95devtools')) }
+  // (Part 15) the Start menu's developer tools switch and Blitzen's developer settings moved to the Developer page: Ap7 and Ap9 are checked there, then Apps opens again
+  { natStop(); natStart('dev'); await until(() => rect('body') && line('page') == 'dev', 20000); await wait(1500);
+    await scrollTo('dvt'); click(rect('dvt')); await until(() => J('bd95devtools') === true, 3000);
+    ok('Ap7. Developer › Show developer tools in the Start menu: bd95devtools true', J('bd95devtools') === true, J('bd95devtools'));
+    { await scrollTo('bdt'); click(rect('bdt')); xdo('type --delay 20 test-not-a-token'); await wait(300); await scrollTo('bdsave'); mark = c0(); click(rect('bdsave'));
+    await until(() => /POST ai\/dev\/token/.test(since()), 3000); await wait(500);
+      ok('Ap9. Blitzen › Developer Save: ai/dev/settings?repo=ann%2FRudolfOS&base=main&devlink=, the token typed to ai/dev/token?key=github, then "Saved."', /POST ai\/dev\/settings\?repo=ann%2FRudolfOS&base=main&devlink=(\s|$)/m.test(since()) && body('ai_dev_token') == 'test-not-a-token' && /msg Saved\./.test(acts()), since()) }
+    natStop(); natStart('apps'); await until(() => rect('body') && line('page') == 'apps', 20000); await wait(1500) }
   { await scrollTo('bkx0'); click(rect('bkx0')); await until(() => body('ai_know_notes') != null, 3000);
     ok('Ap8. A note\'s ✕: ai/know/notes?set=1 with the other note alone', body('ai_know_notes') == 'My printer is the one in the study.\n', body('ai_know_notes')) }
-  { await scrollTo('bdt'); click(rect('bdt')); xdo('type --delay 20 test-not-a-token'); await wait(300); await scrollTo('bdsave'); mark = c0(); click(rect('bdsave'));
-    await until(() => /POST ai\/dev\/token/.test(since()), 3000); await wait(500);
-    ok('Ap9. Blitzen › Developer Save: ai/dev/settings?repo=ann%2FRudolfOS&base=main&devlink=, the token typed to ai/dev/token?key=github, then "Saved."', /POST ai\/dev\/settings\?repo=ann%2FRudolfOS&base=main&devlink=(\s|$)/m.test(since()) && body('ai_dev_token') == 'test-not-a-token' && /msg Saved\./.test(acts()), since()) }
   { await scrollTo('ph0'); click(rect('ph0')); await until(() => /browser https:\/\/voice\.google\.com\//.test(acts()), 3000);
     ok('Ap10. Google Voice\'s Open in Oracle: the shell asked (browser https://voice.google.com/)', /browser https:\/\/voice\.google\.com\//.test(acts()), lines('act').slice(-3)) }
   natStop();
@@ -661,14 +667,16 @@ async function checkSec() {
     ok('S3. Apply with the password: bd95sec saved (bad-site.example blocked, scripts on), "Security settings applied.", logged', ((s.fw || {}).block || []).includes('bad-site.example') && (s.pol || {}).scripts === true && /Security settings applied/.test(acts()) && /changed security settings/.test(LS().bd95seclog || ''), [s, lines('act').slice(-5)]) }
   { await scrollTo('scn'); click(rect('scn')); await until(() => /stor avscan/.test(acts()), 3000);
     ok('S4. Scan now: the hidden page scans the files (stor avscan)', /stor avscan/.test(acts()), lines('act').slice(-2)) }
+  { await scrollTo('otpq'); await pick('otpq', 1, 3); await until(() => /elevate Change who must use two-step sign-in/.test(acts()), 3000);
+    ok('S8. Two-step sign-in required for administrators: the administrator\'s prompt first', /elevate Change who must use two-step sign-in/.test(acts()) && (J('bd95sys') || {}).mfa === undefined, lines('act').slice(-2)); xdo('key Escape'); await wait(400) }
+  // (Part 15) Developer mode and the development link moved to the Developer page: S5-S7 are checked there
+  natStop(); natStart('dev'); await until(() => rect('body') && line('page') == 'dev', 20000); await wait(1500);
   { await scrollTo('dvb'); click(rect('dvb')); await until(() => /storgo devmon/.test(acts()), 3000);
     ok('S5. Turn on Developer mode…: the page\'s own dialog (storgo devmon)', /storgo devmon/.test(acts()), lines('act').slice(-2)) }
   { await scrollTo('dlon'); click(rect('dlon')); await until(() => /dlerr Write the repository/.test(acts()), 3000);
     ok('S6. Development link\'s Switch on… with no repository: "Write the repository as owner/name." and nothing asked', /dlerr Write the repository as owner\/name\./.test(acts()) && !/devlink\/on/.test(calls()), lines('act').slice(-2)) }
   { await scrollTo('dlr'); click(rect('dlr')); xdo('type --delay 20 ann/devlink-test'); click(rect('dlk')); xdo('type --delay 20 test-not-a-token'); await wait(200); await scrollTo('dlon'); click(rect('dlon')); await until(() => /elevate cred Switch the development link on/.test(acts()), 3000);
     ok('S7. Switch on… with a repository and a token: the administrator\'s name and password asked first (sent with the request)', /elevate cred Switch the development link on: commands from the GitHub repository ann\/devlink-test can look at this computer for 2 hour\(s\)\./.test(acts()) && !/devlink\/on/.test(calls()), lines('act').slice(-2)); xdo('key Escape'); await wait(400) }
-  { await scrollTo('otpq'); await pick('otpq', 1, 3); await until(() => /elevate Change who must use two-step sign-in/.test(acts()), 3000);
-    ok('S8. Two-step sign-in required for administrators: the administrator\'s prompt first', /elevate Change who must use two-step sign-in/.test(acts()) && (J('bd95sys') || {}).mfa === undefined, lines('act').slice(-2)); xdo('key Escape'); await wait(400) }
   natStop();
 }
 // (1.6.3 Part 3, PR 8) System health: power/set at once, memory's settings after the administrator's prompt, game mode, the page's windows

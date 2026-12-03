@@ -8,6 +8,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Native Settings matches Chromium's pictures in all four looks (Storage, Developer and its Search rows, System health, Update and
+  recovery, Security); settings_t's out-of-date cases (Copy details' version; the checks Part 15 moved to the Developer page) brought up to date.
 - Fixed: **On the native desktop, the Settings buttons that open one of the desktop's own dialogs did nothing** (docs/plan-1.6.3.md
   Part 3): Storage and backup's Trash, backups and Restore, Security's encrypted-folder and Secure Boot steps, System health's Report
   a problem and Last starts, User Settings' authenticator app, security keys, fingerprints and password resets, Developer's publisher

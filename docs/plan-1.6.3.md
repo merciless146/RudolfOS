@@ -731,6 +731,19 @@ a USB reader): a touchscreen or touchpad senses at a few millimetres, far too co
 - The tests, the memory against the web Settings (~170 MB) and the owner's checklist as 1.6.2 Part 39's PRs have them.
   Chromium and Lite keep the web Settings.
 - Also in main from 1.6.2 (switched off): Keyboard, Mouse and touchpad (#676).
+#### Status (2026-12-03, session; branch `native-settings-same`): every page matches Chromium's pictures
+- `qt/native/settings_t.sh` passes in all four looks (light, dark, light-green, dark-pink) with its limits unchanged (2 %, PXDIFF_AA
+  and SET_TOL as they were): every view of every page, 416 of 416 (104 in each look); Search in Settings' rows equal to the page's on every page; the checklist
+  154 of 154.
+- What was fixed in Native (Chromium unchanged): the layout's margins inside a flex column (Developer's `.sc`: a CSS flex column does
+  not collapse margins, and its first message shrinks to its min-height), and Search in Settings' rows in the page's DOM order
+  (Developer: 23 of 23); Storage's partition and "why" lines (mid2–5, 3.1–3.3 % → under 1.4 %); Developer's Trust another key row,
+  the publisher key's words, its links and "Developer tools" heading (top/mid 3.5–3.7 % → 0.4–1.3 %); System health's Game mode
+  (the reclaim switch on by default and its sentence, game/set?reclaim, mid4 2.5 % → 0.8 %); Update and recovery's disk buttons
+  (their labels wrapped as the page's, mid 2.2 % → 0.5 %); Security's mid5 (2.1–2.3 % → 0.5 %: no longer a known difference).
+- The tests brought up to date (named in the task): case 22's "Copy details" reads the version the way the page does (RVER), and the
+  checks Part 15 moved to the Developer page are made there (Apps' Ap7 and Ap9, About's case 23, Security's S5-S7), and O4 waits for
+  the Remove button just added to be laid out.
 #### Status (2026-11-24, scheduled task)
 - **Note from Part 2 (fingerprint readers, 2026-11-25):** the web User Settings › Sign-in options has a Fingerprints row
   (desktop/fprint63.js, branch `fingerprints-2`): the account's own fingers and, for an administrator, other accounts'
@@ -929,10 +942,10 @@ a USB reader): a touchscreen or touchpad senses at a few millimetres, far too co
     the shell gives it to the app as its argument (&page=usr is rudolf-settings' own). RUDOLF_NATIVE_APPS=0 keeps the page, for
     tests and as a fallback. Chromium and Lite keep the web Settings, unchanged.
   - **Known differences (PR 8):** an already-open Settings window is brought forward rather than changed to the page asked for,
-    as the page's own window is: the app reads its page when it starts. Security's mid5 view is 2.1-2.3 % (the page's fractional
-    layout rounded to whole pixels), the rest under 2 %.
+    as the page's own window is: the app reads its page when it starts. Security's mid5 view matches now (0.5 %, branch native-settings-same), the rest
+    under 2 %.
 - **Left for PR 8:** the owner's checklist on the Vivobook (each of the four pages against Chromium mode's, light and dark;
-  Add a security key, a fingerprint, Require a security key), and Security's mid5 view if the owner wants it matched exactly.
+  Add a security key, a fingerprint, Require a security key). (Security's mid5 view matched: native-settings-same.)
 - **A note from Part 8, item 5 (2026-11-25, scheduled task, PR "Make a stick in Backup"):** Make a Rudolf OS USB stick moved
   within the page's Storage and backup into its Backup part (after "Back up to a USB stick"), with what each choice puts on it in
   plain words, a stick too small for the chosen image refused before anything is written, a bar with the step and the time
