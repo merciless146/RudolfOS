@@ -245,7 +245,9 @@ static gboolean check_answers(gpointer u)
 			unlink(f);
 			guint32 code; GPtrArray *uris = g_ptr_array_new_with_free_func(g_free); parse_answer(text, &code, uris); g_free(text);
 			GVariantBuilder res; g_variant_builder_init(&res, G_VARIANT_TYPE("a{sv}"));
-			if (uris->len) { g_ptr_array_add(uris, NULL); g_variant_builder_add(&res, "{sv}", "uris", g_variant_new_strv((const char *const *)uris->pdata, -1)); }
+			/* (1.6.3 Part 22, item 4: a file dialog's answer always has its "uris", none when cancelled: GTK 3's portal dialog reads
+			   them unchecked and crashed on Cancel, measured with debportal163_t.sh, GTK 3.24) */
+			if (uris->len || q->dialog) { g_ptr_array_add(uris, NULL); g_variant_builder_add(&res, "{sv}", "uris", g_variant_new_strv((const char *const *)uris->pdata, -1)); }
 			g_dbus_connection_emit_signal(BUS, q->sender, q->path, "org.freedesktop.portal.Request", "Response", g_variant_new("(ua{sv})", code, &res), NULL);
 			g_ptr_array_free(uris, TRUE); req_free(q);
 		}
@@ -742,7 +744,12 @@ static void portal_method(GDBusConnection *c, const char *sender, const char *pa
 }
 static GVariant *portal_prop(GDBusConnection *c, const char *sender, const char *path, const char *iface, const char *prop, GError **e, gpointer u)
 {
-	(void)c; (void)sender; (void)path; (void)e; (void)u;
+	(void)c; (void)path; (void)e; (void)u;
+	/* (1.6.3, docs/plan-1.6.3.md Part 22, item 4) FileChooser's version: 4 (OpenFile's "directory", which portal_method reads)
+	   for Linux apps. Chromium and every Electron app (the Claude app, VS Code) ask the portal for their file dialogs only when it
+	   says 4 or more, measured with Electron 33.2.1 (with 3 they showed GTK's own dialog on Debian's folders: the owner's
+	   2026-12-03 photo); the desktop's own browser and Lite are told 3 as before, so nothing of theirs changes */
+	if (!strcmp(prop, "version") && !strcmp(iface, "org.freedesktop.portal.FileChooser")) return g_variant_new_uint32(from_own_desktop(sender) ? 3 : 4);
 	if (!strcmp(prop, "version")) return g_variant_new_uint32(!strcmp(iface, "org.freedesktop.portal.OpenURI") ? 4 : !strcmp(iface, "org.freedesktop.portal.FileChooser") ? 3 : !strcmp(iface, "org.freedesktop.portal.Settings") ? 2 : !strcmp(iface, "org.freedesktop.portal.NetworkMonitor") ? 3 : 1);
 	if (!strcmp(prop, "SupportedOptions")) return g_variant_new("a{sv}", NULL);
 	return NULL;
