@@ -37,6 +37,7 @@
  * Copyright (C) 2026 Rudolf OS contributors. GPL-2.0-or-later.
  */
 #define _GNU_SOURCE
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -260,7 +261,8 @@ static void tp_write_file(void)
 	fprintf(f, "{\"time\":%lld", (long long)time(NULL)); tp_json(f); fprintf(f, "}\n"); fclose(f); rename(tmp, tp_file);
 }
 static void tp_gone(void) { if (tp_file[0]) unlink(tp_file); }
-static void tp_sig(int sig) { if (tp_file[0]) unlink(tp_file); signal(sig, SIG_DFL); raise(sig); }   /* (stopped by the session: as before, the file gone too) */
+static void fc_cleanup(void);
+static void tp_sig(int sig) { if (tp_file[0]) unlink(tp_file); fc_cleanup(); signal(sig, SIG_DFL); raise(sig); }   /* (1.6.3 Part 22: a website's open question withdrawn too) */   /* (stopped by the session: as before, the file gone too) */
 /* the shell windows to trace: the desktop's (shell_target) or Oracle's (o_win), set by the caller */
 static void tp_set(int i, const char *target)
 {
@@ -316,6 +318,307 @@ static void open_shell(void)
 	shell_target[0] = 0; tries++;
 }
 
+/* ---- (1.6.3, docs/plan-1.6.3.md Part 22, item 3) a website's file chooser: the desktop's own dialog, never Chromium's.
+   The owner (2026-12-03, GitHub's "Upload a photo…"): a site's <input type=file> opened Chromium's own (GTK's) dialog, whose
+   places are the desktop user's, not the account's, and which looks like no part of Rudolf OS. Each of Oracle's tabs (a
+   Controlled Frame: a "webview" target; never the desktop's own page, http://127.0.0.1:8080, whose choosers are its own) is
+   attached here, and Page.setInterceptFileChooserDialog keeps Chromium from showing a dialog. When a page opens one
+   (Page.fileChooserOpened), its input's accept and multiple are read (DOM.describeNode; a folder input, webkitdirectory, is
+   said not to work here) and the question goes to
+   the desktop as Linux apps' do: a request file in /run/rudolf/portal/req ({"kind":"open","site":...}), drawn by the desktop
+   page on Chromium and by a page of one action on Native (linux26.js lxPortal), answered through rudolfd into
+   /run/rudolf/portal/resp. The files chosen are handed to the input (DOM.setFileInputFiles) only when each is a regular file (a
+   folder, for a folder input) in one of the account's own folders as they are on disk, /home/rudolf/{Desktop,Documents,Downloads,
+   Music,Pictures,Videos}: written in full (realpath gives the same path back: no "..", no "." and no link anywhere on the way),
+   no hidden name on the way (Downloads/.quarantine, .incoming), and readable here. Anything else is refused and said (a
+   notification); the input then stays as it was. A tab that goes away, or a page that leaves, withdraws its question.
+   (Test only: RUDOLF_PORTAL_DIR and RUDOLF_FC_HOME in place of /run/rudolf/portal and /home/rudolf, RUDOLF_FC_DESK in place of the
+   desktop's address.) */
+#define FCT 128
+#define FCQ 16
+static struct { char target[64], session[80], host[200]; int attach_id, want, on; } fc_t[FCT];
+static struct { char rid[40], session[80], host[200]; long node; int desc_id, set_id, dir, asked; } fc_q[FCQ];
+static unsigned fc_seq; static int fc_set_last;
+static const char *fc_env(const char *k, const char *def) { const char *v = getenv(k); return v && *v == '/' && strlen(v) < 200 ? v : def; }
+static const char *fc_desk(void) { const char *v = getenv("RUDOLF_FC_DESK"); return v && !strncmp(v, "http://127.0.0.1:", 17) && strlen(v) < 60 ? v : "http://127.0.0.1:8080"; }
+/* the desktop's own page (its address, then nothing, "/", "#" or "?") */
+static int fc_is_desk(const char *url)
+{
+	const char *d = fc_desk(); size_t n = strlen(d);
+	return !strncmp(url, d, n) && (!url[n] || url[n] == '/' || url[n] == '#' || url[n] == '?');
+}
+/* JSON: a string with its quotes, escaped */
+static void fc_jstr(char **o, size_t *on, size_t *cap, const char *s)
+{
+	size_t need = *on + strlen(s) * 6 + 3;
+	if (need > *cap) { size_t c = need * 2; char *n = realloc(*o, c); if (!n) return; *o = n; *cap = c; }
+	char *p = *o + *on; *p++ = '"';
+	for (const unsigned char *c = (const unsigned char *)s; *c; c++) {
+		if (*c == '"' || *c == '\\') { *p++ = '\\'; *p++ = (char)*c; }
+		else if (*c < 0x20 || *c == 0x7f) p += sprintf(p, "\\u%04x", *c);
+		else *p++ = (char)*c;
+	}
+	*p++ = '"'; *p = 0; *on = (size_t)(p - *o);
+}
+static void fc_cat(char **o, size_t *on, size_t *cap, const char *s)
+{
+	size_t l = strlen(s); if (*on + l + 1 > *cap) { size_t c = (*on + l + 1) * 2; char *n = realloc(*o, c); if (!n) return; *o = n; *cap = c; }
+	memcpy(*o + *on, s, l + 1); *on += l;
+}
+/* a JSON string starting at p (its opening quote) decoded into out (UTF-8); the character after its closing quote, or NULL */
+static const char *fc_unstr(const char *p, char *out, size_t n)
+{
+	if (*p != '"') return NULL;
+	p++; size_t o = 0;
+	for (; *p && *p != '"'; p++) {
+		unsigned c = (unsigned char)*p;
+		if (c == '\\') {
+			p++; if (!*p) return NULL;
+			switch (*p) { case 'n': c = '\n'; break; case 't': c = '\t'; break; case 'r': c = '\r'; break; case 'b': c = '\b'; break; case 'f': c = '\f'; break;
+			case 'u': { c = 0; for (int i = 1; i <= 4; i++) { char h = p[i]; if (!h) return NULL; c = c * 16 + (unsigned)(h >= '0' && h <= '9' ? h - '0' : h >= 'a' && h <= 'f' ? h - 'a' + 10 : h >= 'A' && h <= 'F' ? h - 'A' + 10 : 0); } p += 4;
+				if (c >= 0xd800 && c < 0xdc00 && p[1] == '\\' && p[2] == 'u') { unsigned d = 0; for (int i = 3; i <= 6; i++) { char h = p[i]; if (!h) return NULL; d = d * 16 + (unsigned)(h >= '0' && h <= '9' ? h - '0' : h >= 'a' && h <= 'f' ? h - 'a' + 10 : h >= 'A' && h <= 'F' ? h - 'A' + 10 : 0); }
+					if (d >= 0xdc00 && d < 0xe000) { c = 0x10000 + ((c - 0xd800) << 10) + (d - 0xdc00); p += 6; } }
+				break; }
+			default: c = (unsigned char)*p; }
+			if (c == 0) return NULL;   /* (a NUL inside: never a path) */
+			if (o + 5 >= n) return NULL;
+			if (c < 0x80) out[o++] = (char)c;
+			else if (c < 0x800) { out[o++] = (char)(0xc0 | c >> 6); out[o++] = (char)(0x80 | (c & 0x3f)); }
+			else if (c < 0x10000) { out[o++] = (char)(0xe0 | c >> 12); out[o++] = (char)(0x80 | ((c >> 6) & 0x3f)); out[o++] = (char)(0x80 | (c & 0x3f)); }
+			else { out[o++] = (char)(0xf0 | c >> 18); out[o++] = (char)(0x80 | ((c >> 12) & 0x3f)); out[o++] = (char)(0x80 | ((c >> 6) & 0x3f)); out[o++] = (char)(0x80 | (c & 0x3f)); }
+			continue;
+		}
+		if (o + 1 >= n) return NULL;
+		out[o++] = (char)c;
+	}
+	if (*p != '"') return NULL;
+	out[o] = 0; return p + 1;
+}
+/* scheme://host of an address (the site that asks, as the dialog names it) */
+static void fc_host(const char *url, char *out, size_t n)
+{
+	out[0] = 0; const char *s = strstr(url, "://"); if (!s) return; s += 3;
+	size_t i = 0; while (s[i] && s[i] != '/' && s[i] != '?' && s[i] != '#' && s[i] != '\\' && i + 1 < n) { out[i] = s[i]; i++; } out[i] = 0;
+	char *at = strrchr(out, '@'); if (at) memmove(out, at + 1, strlen(at + 1) + 1);   /* (never a user name or password from the address) */
+}
+/* a path handed to a website: one of the account's own folders as on disk (see above) */
+static const char *const FC_DIRS[] = { "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", NULL };
+static int fc_path_ok(const char *p, int dir)
+{
+	const char *home = fc_env("RUDOLF_FC_HOME", "/home/rudolf"); size_t hl = strlen(home);
+	if (strlen(p) >= 4000 || strncmp(p, home, hl) || p[hl] != '/') return 0;
+	const char *rest = p + hl + 1; int top = -1;
+	for (int i = 0; FC_DIRS[i]; i++) { size_t l = strlen(FC_DIRS[i]); if (!strncmp(rest, FC_DIRS[i], l) && (rest[l] == '/' || (!rest[l] && dir))) { top = i; break; } }
+	if (top < 0) return 0;
+	for (const char *c = rest; *c; ) { if (*c == '/') return 0; if (*c == '.') return 0;   /* (an empty part, or one starting with a dot: "..", ".", hidden) */
+		const char *e = strchr(c, '/'); if (!e) break; c = e + 1; }
+	char *rp = realpath(p, NULL); int same = rp && !strcmp(rp, p); free(rp);
+	if (!same) return 0;
+	struct stat st; if (stat(p, &st) || (dir ? !S_ISDIR(st.st_mode) : !S_ISREG(st.st_mode))) return 0;
+	return access(p, R_OK) == 0;
+}
+/* %XX undone in a file:// address's path; 0 when it is not one */
+static int fc_uri_path(const char *u, char *out, size_t n)
+{
+	if (strncmp(u, "file://", 7)) return 0;
+	const char *p = u + 7; if (*p != '/') return 0;
+	size_t o = 0;
+	for (; *p; p++) {
+		if (o + 1 >= n) return 0;
+		if (*p == '%') { unsigned v; if (!isxdigit((unsigned char)p[1]) || !isxdigit((unsigned char)p[2]) || sscanf(p + 1, "%2x", &v) != 1 || !v) return 0; out[o++] = (char)v; p += 2; }
+		else if (*p == '?' || *p == '#') return 0;
+		else out[o++] = *p;
+	}
+	out[o] = 0; return 1;
+}
+static void fc_reqpath(char *f, size_t n, const char *sub, const char *rid) { snprintf(f, n, "%s/%s/%s.json", fc_env("RUDOLF_PORTAL_DIR", "/run/rudolf/portal"), sub, rid); }
+static int fc_write_req(const char *rid, const char *json)
+{
+	char f[300], t[310]; fc_reqpath(f, sizeof f, "req", rid); snprintf(t, sizeof t, "%s.tmp", f);
+	int fd = open(t, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600); if (fd < 0) return -1;
+	size_t l = strlen(json); int ok = write(fd, json, l) == (ssize_t)l; close(fd);
+	if (!ok || rename(t, f)) { unlink(t); return -1; }
+	return 0;
+}
+/* said to the person (a notification, through the same folder) */
+static void fc_say(const char *title, const char *body)
+{
+	char *j = NULL; size_t n = 0, cap = 0; fc_cat(&j, &n, &cap, "{\"app\":\"\",\"kind\":\"notify\",\"title\":"); fc_jstr(&j, &n, &cap, title);
+	fc_cat(&j, &n, &cap, ",\"body\":"); fc_jstr(&j, &n, &cap, body); fc_cat(&j, &n, &cap, "}");
+	char rid[40]; snprintf(rid, sizeof rid, "wn%ld-%u", (long)getpid(), ++fc_seq); if (j && fc_write_req(rid, j)) fprintf(stderr, "rudolf-launch: %s: %s\n", title, body); free(j);
+}
+static void fc_withdraw(int i)
+{
+	if (fc_q[i].rid[0]) { char f[300]; fc_reqpath(f, sizeof f, "req", fc_q[i].rid); unlink(f); fc_reqpath(f, sizeof f, "resp", fc_q[i].rid); unlink(f); }
+	memset(&fc_q[i], 0, sizeof fc_q[i]);
+}
+static void fc_cleanup(void) { for (int i = 0; i < FCQ; i++) if (fc_q[i].session[0]) fc_withdraw(i); }
+static void fc_session_send(const char *session, const char *method, const char *params, int *id)
+{
+	size_t l = strlen(params) + strlen(session) + strlen(method) + 80; char *m = malloc(l); if (!m) return;
+	*id = next_id; int n = snprintf(m, l, "{\"id\":%d,\"sessionId\":\"%s\",\"method\":\"%s\",\"params\":%s}", next_id++, session, method, params);
+	if (debug) fprintf(stderr, "launch >> %.400s\n", m);
+	if (n > 0 && (size_t)n < l && write(to_chrome, m, (size_t)n + 1) < 0) {}
+	free(m);
+}
+static void fc_intercept(int k)
+{
+	int id; char p[40]; snprintf(p, sizeof p, "{\"enabled\":%s}", fc_t[k].want ? "true" : "false");
+	fc_session_send(fc_t[k].session, "Page.setInterceptFileChooserDialog", p, &id); fc_t[k].on = fc_t[k].want;
+}
+/* a target appearing or changing (not taken: the others see it too) */
+static void fc_target(const char *msg)
+{
+	char ty[32], t[64], url[1024]; field(msg, "type", ty, sizeof ty); field(msg, "targetId", t, sizeof t); field(msg, "url", url, sizeof url);
+	if (strcmp(ty, "webview") || !t[0]) return;
+	int k = -1, fr = -1; for (int i = 0; i < FCT; i++) { if (!strcmp(fc_t[i].target, t)) { k = i; break; } if (fr < 0 && !fc_t[i].target[0]) fr = i; }
+	int want = !fc_is_desk(url);
+	if (k < 0) {
+		if (!want || fr < 0) return;
+		k = fr; memset(&fc_t[k], 0, sizeof fc_t[k]); snprintf(fc_t[k].target, sizeof fc_t[k].target, "%s", t);
+		char p[128]; snprintf(p, sizeof p, "{\"targetId\":\"%s\",\"flatten\":true}", t); fc_t[k].attach_id = next_id; send_cmd("Target.attachToTarget", p);
+	}
+	fc_t[k].want = want; fc_host(url, fc_t[k].host, sizeof fc_t[k].host);
+	if (fc_t[k].session[0] && fc_t[k].on != want) fc_intercept(k);
+}
+static void fc_gone_session(const char *sid) { for (int i = 0; i < FCQ; i++) if (fc_q[i].session[0] && !strcmp(fc_q[i].session, sid)) fc_withdraw(i); }
+/* the accept attribute's types as the desktop's dialog's patterns, and the folder it opens in ("" when mixed or unknown) */
+static void fc_patterns(const char *accept, char **j, size_t *n, size_t *cap, const char **folder)
+{
+	static const struct { const char *t, *x; } M[] = {
+		{"image/*", "png jpg jpeg gif webp bmp svg avif heic heif"}, {"audio/*", "mp3 ogg oga wav flac m4a aac opus"}, {"video/*", "mp4 webm mkv mov m4v ogv avi"},
+		{"image/png", "png"}, {"image/jpeg", "jpg jpeg"}, {"image/jpg", "jpg jpeg"}, {"image/gif", "gif"}, {"image/webp", "webp"}, {"image/svg+xml", "svg"}, {"image/bmp", "bmp"},
+		{"image/avif", "avif"}, {"image/heic", "heic"}, {"audio/mpeg", "mp3"}, {"audio/ogg", "ogg oga"}, {"audio/wav", "wav"}, {"video/mp4", "mp4"}, {"video/webm", "webm"},
+		{"application/pdf", "pdf"}, {"text/plain", "txt"}, {"text/csv", "csv"}, {"application/json", "json"}, {"application/zip", "zip"}, {"text/html", "html htm"},
+		{NULL, NULL} };
+	char pats[2000] = " "; int all = 0, kinds = 0; char kind = 0;
+	char a[1024]; snprintf(a, sizeof a, "%s", accept);
+	for (char *tok = strtok(a, ","); tok; tok = strtok(NULL, ",")) {
+		while (*tok == ' ' || *tok == '\t') tok++;
+		char *e = tok + strlen(tok); while (e > tok && (e[-1] == ' ' || e[-1] == '\t')) *--e = 0;
+		for (char *c = tok; *c; c++) *c = (char)tolower((unsigned char)*c);
+		if (!*tok) continue;
+		const char *x = NULL; char one[24];
+		if (*tok == '.') { size_t l = strlen(tok + 1); if (!l || l > 10 || strspn(tok + 1, "abcdefghijklmnopqrstuvwxyz0123456789") != l) { all = 1; continue; } snprintf(one, sizeof one, "%s", tok + 1); x = one; }
+		else { for (int i = 0; M[i].t; i++) if (!strcmp(tok, M[i].t)) { x = M[i].x; break; } }
+		if (!x) { all = 1; continue; }
+		char k = !strncmp(tok, "image/", 6) ? 'i' : !strncmp(tok, "audio/", 6) ? 'a' : !strncmp(tok, "video/", 6) ? 'v' : 0;
+		if (*tok == '.') { static const char *const IX[] = { "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "heic", "heif", NULL }; for (int z = 0; IX[z]; z++) if (!strcmp(tok + 1, IX[z])) k = 'i'; }
+		if (!kinds) kind = k; else if (kind != k) kind = 0; kinds++;
+		char xs[200]; snprintf(xs, sizeof xs, "%s", x);
+		for (char *w = strtok_r(xs, " ", &e); w; w = strtok_r(NULL, " ", &e)) { char q[30]; snprintf(q, sizeof q, " %s ", w); if (!strstr(pats, q) && strlen(pats) + strlen(w) + 2 < sizeof pats) { strcat(pats, w); strcat(pats, " "); } }
+	}
+	*folder = !all && kinds ? (kind == 'i' ? "Pictures" : kind == 'a' ? "Music" : kind == 'v' ? "Videos" : "") : "";
+	fc_cat(j, n, cap, ",\"patterns\":[");
+	if (!all) { int first = 1; char *e; for (char *w = strtok_r(pats, " ", &e); w; w = strtok_r(NULL, " ", &e)) { char q[30]; snprintf(q, sizeof q, "*.%s", w); if (!first) fc_cat(j, n, cap, ","); first = 0; fc_jstr(j, n, cap, q); } }
+	fc_cat(j, n, cap, "]");
+}
+/* the input described: the question written for the desktop */
+static void fc_ask(int i, const char *msg)
+{
+	char accept[1024] = ""; int multiple = 0, dir = 0;
+	const char *a = strstr(msg, "\"attributes\":[");
+	if (a) {
+		const char *p = a + 14; char nm[64], v[1024];
+		while (*p == '"') {
+			const char *q = fc_unstr(p, nm, sizeof nm); if (!q || *q != ',') break;
+			const char *r = fc_unstr(q + 1, v, sizeof v); if (!r) break;
+			for (char *c = nm; *c; c++) *c = (char)tolower((unsigned char)*c);
+			if (!strcmp(nm, "accept")) snprintf(accept, sizeof accept, "%s", v);
+			else if (!strcmp(nm, "multiple")) multiple = 1;
+			else if (!strcmp(nm, "webkitdirectory")) dir = 1;
+			p = r; if (*p == ',') p++;
+		}
+	}
+	fc_q[i].dir = dir;
+	/* (a folder input, webkitdirectory: Chromium takes a folder handed to it here but never lists its files inside a tab, a
+	   Controlled Frame, so the site would get nothing; said instead, measured with orafile163_t.js) */
+	if (dir) { fc_withdraw(i); fc_say("Folders can't be uploaded here", "This site asks for a whole folder, which Oracle cannot hand to a website yet. If the site also lets you choose files, choose those instead."); return; }
+	char *j = NULL; size_t n = 0, cap = 0; const char *folder = "";
+	fc_cat(&j, &n, &cap, "{\"app\":\"\",\"from\":\"oracle\",\"site\":"); fc_jstr(&j, &n, &cap, fc_q[i].host[0] ? fc_q[i].host : "a website");
+	fc_cat(&j, &n, &cap, ",\"kind\":\"open\",\"title\":"); fc_jstr(&j, &n, &cap, dir ? "Choose a folder to upload" : multiple ? "Choose files to upload" : "Choose a file to upload");
+	fc_cat(&j, &n, &cap, multiple && !dir ? ",\"multiple\":true" : ",\"multiple\":false"); fc_cat(&j, &n, &cap, dir ? ",\"directory\":true" : ",\"directory\":false");
+	fc_cat(&j, &n, &cap, ",\"name\":\"\",\"file\":\"\",\"accept\":\"\"");
+	if (!dir) fc_patterns(accept, &j, &n, &cap, &folder); else fc_cat(&j, &n, &cap, ",\"patterns\":[]");
+	char fo[300] = ""; if (*folder) snprintf(fo, sizeof fo, "%s/%s", fc_env("RUDOLF_FC_HOME", "/home/rudolf"), folder);
+	fc_cat(&j, &n, &cap, ",\"folder\":"); fc_jstr(&j, &n, &cap, fo); fc_cat(&j, &n, &cap, "}");
+	snprintf(fc_q[i].rid, sizeof fc_q[i].rid, "w%ld-%u", (long)getpid(), ++fc_seq);
+	if (!j || fc_write_req(fc_q[i].rid, j)) { fprintf(stderr, "rudolf-launch: a website's file chooser: the desktop could not be asked (%s)\n", strerror(errno)); fc_q[i].rid[0] = 0; fc_withdraw(i); }
+	else fc_q[i].asked = 1;
+	free(j);
+}
+/* the desktop answered: the files checked and handed to the input */
+static void fc_answer(int i, const char *t)
+{
+	const char *r = strstr(t, "\"response\":"); int code = r ? atoi(r + 11) : 2;
+	char *files = NULL; size_t n = 0, cap = 0; int good = 0, bad = 0;
+	fc_cat(&files, &n, &cap, "{\"files\":[");
+	const char *a = code == 0 ? strstr(t, "\"uris\":[") : NULL;
+	for (const char *p = a ? a + 8 : NULL; p && *p == '"'; ) {
+		static char u[8192], path[4096]; const char *q = fc_unstr(p, u, sizeof u); if (!q) { bad++; break; }
+		if (fc_uri_path(u, path, sizeof path) && fc_path_ok(path, fc_q[i].dir)) { if (good) fc_cat(&files, &n, &cap, ","); fc_jstr(&files, &n, &cap, path); good++; }
+		else { bad++; fprintf(stderr, "rudolf-launch: a website's file chooser: refused a file outside the account's folders\n"); }
+		p = q; if (*p == ',') p++;
+	}
+	char tail[64]; snprintf(tail, sizeof tail, "],\"backendNodeId\":%ld}", fc_q[i].node); fc_cat(&files, &n, &cap, tail);
+	if (good && !bad && files) { fc_session_send(fc_q[i].session, "DOM.setFileInputFiles", files, &fc_q[i].set_id); fc_set_last = fc_q[i].set_id; }
+	if (bad) fc_say("Not uploaded", "Websites are given files from your own folders only (Desktop, Documents, Downloads, Music, Pictures and Videos): nothing was given to the site.");
+	free(files);
+	memset(&fc_q[i], 0, sizeof fc_q[i]);   /* (answered: its files gone already, by rudolfd and the read above) */
+}
+/* every pass: the answers that have come */
+static void fc_tick(void)
+{
+	for (int i = 0; i < FCQ; i++) {
+		if (!fc_q[i].asked || !fc_q[i].rid[0]) continue;
+		char f[300]; fc_reqpath(f, sizeof f, "resp", fc_q[i].rid);
+		int fd = open(f, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+		if (fd < 0) { char q[300]; fc_reqpath(q, sizeof q, "req", fc_q[i].rid); if (access(q, F_OK) && access(f, F_OK)) { fc_q[i].rid[0] = 0; memset(&fc_q[i], 0, sizeof fc_q[i]); } continue; }   /* (its question taken away unanswered) */
+		static char t[70000]; ssize_t l = read(fd, t, sizeof t - 1); close(fd); unlink(f);
+		if (l < 0) l = 0;
+		t[l] = 0; fc_answer(i, t);
+	}
+}
+static int fc_busy(void) { for (int i = 0; i < FCQ; i++) if (fc_q[i].asked) return 1; return 0; }
+/* a reply or an event of the tabs attached here: 1 when it was this part's */
+static int fc_handle(const char *msg)
+{
+	if (strstr(msg, "\"method\":\"Target.targetCreated\"") || strstr(msg, "\"method\":\"Target.targetInfoChanged\"")) { fc_target(msg); return 0; }
+	if (strstr(msg, "\"method\":\"Target.targetDestroyed\"")) { char t[64]; field(msg, "targetId", t, sizeof t);
+		for (int k = 0; k < FCT; k++) if (fc_t[k].target[0] && !strcmp(fc_t[k].target, t)) { if (fc_t[k].session[0]) fc_gone_session(fc_t[k].session); memset(&fc_t[k], 0, sizeof fc_t[k]); }
+		return 0; }
+	if (strstr(msg, "\"method\":\"Target.detachedFromTarget\"")) { char s[80]; field(msg, "sessionId", s, sizeof s);
+		for (int k = 0; k < FCT; k++) if (fc_t[k].session[0] && !strcmp(fc_t[k].session, s)) { fc_gone_session(s); fc_t[k].session[0] = 0; fc_t[k].on = 0; }
+		return 0; }
+	long id = strstr(msg, "\"method\"") ? 0 : num_field(msg, "id");
+	if (id > 0) {
+		for (int k = 0; k < FCT; k++) if (fc_t[k].attach_id == id) {
+			fc_t[k].attach_id = 0; field(msg, "sessionId", fc_t[k].session, sizeof fc_t[k].session);
+			if (fc_t[k].session[0]) { int q; fc_session_send(fc_t[k].session, "Page.enable", "{}", &q); fc_t[k].on = !fc_t[k].want; fc_intercept(k); }
+			return 1; }
+		if (id == fc_set_last) { fc_set_last = 0; if (strstr(msg, "\"error\"")) fprintf(stderr, "rudolf-launch: a website's file chooser: the files could not be given to the page: %.300s\n", msg); return 1; }
+		for (int i = 0; i < FCQ; i++) {
+			if (fc_q[i].desc_id == id) { fc_q[i].desc_id = 0; if (strstr(msg, "\"error\"")) fc_withdraw(i); else fc_ask(i, msg); return 1; }
+		}
+		return 0;
+	}
+	char sid[80]; field(msg, "sessionId", sid, sizeof sid); if (!sid[0]) return 0;
+	int k = -1; for (int i = 0; i < FCT; i++) if (fc_t[i].session[0] && !strcmp(fc_t[i].session, sid)) { k = i; break; }
+	if (k < 0) return 0;
+	if (strstr(msg, "\"method\":\"Page.fileChooserOpened\"")) {
+		long node = num_field(msg, "backendNodeId");
+		if (!fc_t[k].on || node <= 0) return 1;
+		for (int i = 0; i < FCQ; i++) if (fc_q[i].session[0] && !strcmp(fc_q[i].session, sid)) return 1;   /* (one question at a time from a tab) */
+		int i = -1; for (int x = 0; x < FCQ; x++) if (!fc_q[x].session[0]) { i = x; break; }
+		if (i < 0) return 1;
+		memset(&fc_q[i], 0, sizeof fc_q[i]); snprintf(fc_q[i].session, sizeof fc_q[i].session, "%s", sid); snprintf(fc_q[i].host, sizeof fc_q[i].host, "%s", fc_t[k].host); fc_q[i].node = node;
+		char p[64]; snprintf(p, sizeof p, "{\"backendNodeId\":%ld}", node); fc_session_send(sid, "DOM.describeNode", p, &fc_q[i].desc_id);
+		return 1;
+	}
+	/* (the page left: its question goes) */
+	if (strstr(msg, "\"method\":\"Page.frameNavigated\"") && !strstr(msg, "\"parentId\"")) fc_gone_session(sid);
+	return 1;
+}
 static void handle(const char *msg)
 {
 	char v[256], t[64];
@@ -653,13 +956,13 @@ int main(int argc, char **argv)
 		send_cmd("Browser.setPermission", p);
 	}
 	tp_oracle = oracle;
-	if (oracle) { signal(SIGTERM, tp_sig); signal(SIGINT, tp_sig); }
+	signal(SIGTERM, tp_sig); signal(SIGINT, tp_sig); atexit(fc_cleanup);   /* (1.6.3 Part 22: both ways; tp_sig removes Oracle's file only when it has one) */
 	if (oracle) { ready = 1;   /* (no starting page to wait for: Chromium answers the first window when it can, retried) */
 		send_cmd("Browser.setDownloadBehavior", "{\"behavior\":\"default\",\"eventsEnabled\":true}"); }   /* (where the policy says; told of each one) */
 	static char cbuf[4096]; size_t cl = 0;
 	for (;;) {
 		struct pollfd pfs[2] = {{from_chrome, POLLIN, 0}, {cfd, POLLIN, 0}};
-		int r = poll(pfs, oracle ? 2 : 1, 1000); struct pollfd pf = pfs[0];
+		int r = poll(pfs, oracle ? 2 : 1, fc_busy() ? 200 : 1000); struct pollfd pf = pfs[0];
 		if (r < 0 && errno == EINTR) continue;
 		if (oracle && r > 0 && (pfs[1].revents & POLLIN)) {
 			ssize_t g = read(cfd, cbuf + cl, sizeof cbuf - 1 - cl);
@@ -670,7 +973,7 @@ int main(int argc, char **argv)
 			if (got <= 0) break;                     /* Chromium has gone */
 			blen += got;
 			size_t start = 0;
-			for (size_t i = 0; i < blen; i++) if (buf[i] == 0) { if (oracle && tp_handle(buf + start)) {} else if (!oracle || !o_handle(buf + start)) { if (!oracle) handle(buf + start); } start = i + 1; }
+			for (size_t i = 0; i < blen; i++) if (buf[i] == 0) { if (fc_handle(buf + start)) {} else if (oracle && tp_handle(buf + start)) {} else if (!oracle || !o_handle(buf + start)) { if (!oracle) handle(buf + start); } start = i + 1; }
 			memmove(buf, buf + start, blen - start); blen -= start;
 			if (blen >= sizeof buf - 1) blen = 0;        /* a message too large to matter (none expected) */
 		}
@@ -684,6 +987,7 @@ int main(int argc, char **argv)
 		if (shell_target[0]) { tp_set(0, shell_target); tp_tick(now_ms(), 1); }   /* (1.6.3: the shell's frames, for a tab's tooltip) */
 		if (!ready && now_ms() - t0 > 20000 && !open_id) { ready = 1; open_shell(); }   /* no page event: try anyway */
 		}
+		fc_tick();   /* (1.6.3 Part 22: the desktop's answers to websites' file choosers) */
 		int st;
 		if (waitpid(pid, &st, WNOHANG) == pid) return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
 	}

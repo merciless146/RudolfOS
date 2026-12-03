@@ -12,6 +12,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   2026-12-03, after some menu choices). Wine draws such pages with Wine Gecko, which Debian's Wine neither includes nor downloads.
   Install Wine and Debian's updates now add it (about 110 MB from WineHQ, each file checked against Wine's own checksum), and
   Settings › Apps › Linux offers **Add Wine Gecko…** where Wine is already installed without it.
+- Changed: a website's "Upload a photo…" (any file input) in Oracle, on the Chromium desktop and on Native, opens Rudolf OS's own
+  file dialog, named for the site and opening in Pictures, Music or Videos when the site asks for those, instead of Chromium's own
+  dialog on the desktop user's folders (the owner, 2026-12-03). A site is given only files from your own folders (Desktop,
+  Documents, Downloads, Music, Pictures, Videos), checked on disk; anything else is refused and said. A site asking for a whole
+  folder is told it cannot have one yet.
 - Changed: Linux apps' Open and Save ask Rudolf OS's own file dialog instead of GTK's on Debian's folders (the owner, 2026-12-03,
   the Claude app's Save): Electron apps (the Claude app, VS Code), GTK 3 and GTK 4 apps and Qt apps. The desktop's own browser is
   unchanged.
