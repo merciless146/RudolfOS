@@ -518,6 +518,34 @@ async function checkPageAsk() {
     ok('P8c. ...asked again (Developer): shown', sw2, line('page'));
   } finally { natStop(); await wait(300) }
 }
+/* (1.6.3 Part 3, PR 7's known difference closed: an App Store app uninstalled has its open windows closed, as rappRemove does; the shell
+   stood in for by fakeshell.py: the windows' list "wins" (two of Tide Tables', one of Beat Box's), each "winop FRAME end" asked noted) */
+async function checkRappClose() {
+  ST.state(D, MODES.light, MORE); const W = path.join(D, 'fwins.json'), FL = path.join(D, 'fshell.log'); try { fs.unlinkSync(FL) } catch (e) {}
+  fs.writeFileSync(W, JSON.stringify([{id: '1a00007', w: 3, app: 'rapp:tide', title: 'Tide Tables'}, {id: '1a0000c', w: 4, app: 'rapp:beats', title: 'Beat Box'}, {id: '1a00011', w: 5, app: 'rapp:tide', title: 'Tide Tables'}, {id: '1c00003', w: 0, app: 'settings', title: 'Settings'}]));
+  const fsh = cp.spawn('python3', [path.join(__dirname, 'fakeshell.py'), DSP, W, FL], {stdio: 'ignore'}); const FLG = () => { try { return fs.readFileSync(FL, 'utf8') } catch (e) { return '' } };
+  try {
+    await until(() => /ready/.test(FLG()), 5000); natStart('apps'); await until(() => rect('body') && line('page') == 'apps' && rect('iax0'), 20000); await wait(1200);
+    const bd = rect('body'); for (let i = 0; i < 60 && rect('iax0') && rect('iax0')[1] + rect('iax0')[3] > bd[1] + 520; i++) { xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click 5`); await wait(120) } await wait(400);
+    click(rect('iax0')); await until(() => rect('dialog'), 4000); const d = rect('dialog'); if (d) xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo(`type --delay 30 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return');
+    const ended = await until(() => (FLG().match(/^winop \w+ end$/mg) || []).length >= 2, 8000); await wait(800); const L = FLG().split('\n').filter(Boolean);
+    ok('AR1. Uninstall Tide Tables (the administrator\'s permission): its two open windows ended (winop FRAME end), Beat Box\'s and Settings\' left open',
+      ended && L.includes('wins') && L.includes('winop 1a00007 end') && L.includes('winop 1a00011 end') && !L.some(x => /1a0000c|1c00003/.test(x)), L);
+    ok('AR2. ...and it is gone from the installed apps (bd95rapps)', !('tide' in JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data.bd95rapps || '{}')), lines('act').slice(-6));
+  } finally { fsh.kill(); natStop(); await wait(300) }
+}
+/* (1.6.3 Part 3, PR 7's known difference closed: Calls to phones' "Ask each time" a link at the end of its sentence, as phonecalls59.js) */
+async function checkTelLink() {
+  ST.state(D, Object.assign({}, MODES.light, {telApp: 'phone'}), MORE); const tel = () => JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data['bd95set:' + ST.ACCT] || '{}').telApp;
+  natStart('apps'); await until(() => rect('body') && line('page') == 'apps' && rect('telask'), 20000); await wait(1200);
+  try {
+    const bd = rect('body'); for (let i = 0; i < 90 && rect('telask') && rect('telask')[1] + rect('telask')[3] > bd[1] + 520; i++) { xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click 5`); await wait(100) } await wait(500);
+    const r = rect('telask'); xdo(`mousemove ${r[0] - 120} ${r[1] + 7} click 1`); await wait(800);
+    ok('AT1. Calls to phones: a click on the sentence\'s own words ("…open with Phone screen.") changes nothing', tel() == 'phone' && r[2] > 40 && r[2] < 140, [tel(), r]);
+    click(rect('telask')); await until(() => tel() === undefined, 4000);
+    ok('AT2. ...a click on its link "Ask each time" forgets the choice (S.telApp deleted) and the line goes', tel() === undefined && await until(() => !rect('telask'), 3000), lines('act').slice(-4));
+  } finally { natStop(); await wait(300) }
+}
 async function checkWeb() {
   ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const acts = () => lines('act').join('\n');
   const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
@@ -765,6 +793,8 @@ const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')
   if (only('checklist') || only('net-checklist')) await checkNet();
   if (only('checklist') || only('net-checklist') || only('netasync-checklist')) await checkNetAsync();
   if (only('checklist') || only('pageask-checklist')) await checkPageAsk();
+  if (only('checklist') || only('rappclose-checklist')) await checkRappClose();
+  if (only('checklist') || only('tel-checklist')) await checkTelLink();
   if (only('checklist') || only('web-checklist')) await checkWeb();
   if (only('checklist') || only('notif-checklist')) await checkNotif();
   if (only('checklist') || only('devs-checklist')) await checkDevs();

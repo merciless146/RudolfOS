@@ -271,10 +271,28 @@ static gboolean ia_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	return FALSE;
 }
 static char *RM_ID;
+/* (1.6.3 Part 3, PR 7's known difference closed: an App Store app uninstalled has its open windows closed, as the page's rappRemove does
+   (wins.filter(w=>w.app=='rapp:'+id).forEach(w=>w.close())): the shell's windows asked for ("wins"), each of the app's ended as Task
+   Manager's End task ends one ("winop FRAME end"), one request at a time, as the shell reads one request at a time) */
+static GPtrArray *RM_END;
+static gboolean rm_end_next(gpointer d)
+{
+	(void)d; if (!RM_END || !RM_END->len) return G_SOURCE_REMOVE;
+	char *f = g_ptr_array_steal_index(RM_END, 0), a[48]; snprintf(a, sizeof a, "winop %s end", f); ask(a); g_free(f); return RM_END->len ? G_SOURCE_CONTINUE : G_SOURCE_REMOVE;
+}
+static void rm_wins(const char *json, void *d)
+{
+	char *want = d, *wr = g_strdup_printf("{\"l\":%s}", json ? json : "[]"); RuiJ *o = rui_jparse(wr), *l = rui_jprop(o, "l"); g_free(wr); if (!RM_END)   /* (a list at the top: wrapped, as taskmgr.c wins_got reads it) */ RM_END = g_ptr_array_new_with_free_func(g_free); int had = RM_END->len;
+	for (int i = 0; i < rui_jlen(l); i++) { RuiJ *w = rui_jat(l, i); const char *f = set_jstr(w, "id", "");
+		if (!strcmp(set_jstr(w, "app", ""), want) && *f && strlen(f) < 20 && strspn(f, "0123456789abcdef") == strlen(f)) g_ptr_array_add(RM_END, g_strdup(f)); }
+	set_note("rapp windows %s %u", want, RM_END->len - had); rui_jfree(o); g_free(want);
+	if (!had && RM_END->len) g_timeout_add(150, rm_end_next, NULL);
+}
 static void rm_done(int ok, void *d)
 {
 	(void)d; if (!ok || !RM_ID) return; RuiJ *o = set_ls_get("bd95rapps"); RuiJ *m = o ? rui_jprop(o, "x") : NULL; RuiJ *it = m ? rui_jprop(m, RM_ID) : NULL; char *name = g_strdup(set_jstr(it, "name", RM_ID)); rui_jfree(o);
-	ls_prop("bd95rapps", RM_ID, NULL); set_notify("Removed", name, 0); g_free(name); redraw();
+	ls_prop("bd95rapps", RM_ID, NULL); set_notify("Removed", name, 0); g_free(name);
+	rui_shell_wins(SW, rm_wins, g_strdup_printf("rapp:%s", RM_ID)); redraw();   /* (and its open windows closed, as rappRemove closes them) */
 }
 static void on_uninst(GtkButton *b, gpointer d)
 {
@@ -551,6 +569,25 @@ static gboolean ph_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 }
 static void on_ph(GtkButton *b, gpointer d) { (void)b; char a[300]; snprintf(a, sizeof a, "browser %s", PHONE59[GPOINTER_TO_INT(d)][2]); ask(a); }
 static void on_telask(GtkButton *b, gpointer d) { (void)b; (void)d; static const char *const K[1] = { "telApp" }, *const V[1] = { NULL }; set_store(K, V, 1); set_note("keep telApp (deleted)"); redraw(); }
+/* (1.6.3 Part 3, PR 7's known difference closed: phonecalls59.js's <p class=msg>Phone numbers on web pages open with <b>NAME</b>.
+   <a href='#'>Ask each time</a></p>: the link in the sentence, only its words taking the click (an input-only box over them)) */
+typedef struct { GtkWidget *a, *lk; char *name; } Tel;
+static void tel_free(gpointer p) { Tel *x = p; g_free(x->name); g_free(x); }
+static const char TEL1[] = "Phone numbers on web pages open with ", TEL3[] = "Ask each time";
+static char *tel_markup(Tel *x)
+{
+	char *a = g_markup_escape_text(rui_tr(TEL1), -1), *n = g_markup_escape_text(x->name, -1), *l = g_markup_escape_text(rui_tr(TEL3), -1);
+	char *r = g_strdup_printf("\x03%s<b>%s</b>. <span foreground=\"%s\" underline=\"single\">%s</span>", a, n, RUI.dark ? "#9e9eff" : "#0000ee", l); g_free(a); g_free(n); g_free(l); return r;
+}
+static double tel_lay(void *d, double x, double y, double w)
+{
+	Tel *t = d; char *m = tel_markup(t); double lh = s_lh(13, 400), h = fmax(18, s_lines(m, 13, 400, w, NULL) * lh); PangoLayout *l = s_layout(m, 13, 400, w); g_free(m);
+	const char *txt = pango_layout_get_text(l); int i0 = (int)(strlen(txt) - strlen(rui_tr(TEL3))); PangoRectangle a, b; pango_layout_index_to_pos(l, i0, &a); pango_layout_index_to_pos(l, (int)strlen(txt) - 1, &b);
+	double z = s_z(), ly = round(b.y / (double)PANGO_SCALE / z / lh) * lh, lx = a.y == b.y ? a.x / (double)PANGO_SCALE / z : 0, rx = (b.x + b.width) / (double)PANGO_SCALE / z;   /* (the link's last line: all of it on one line, as a rule) */
+	g_object_unref(l); p_place(t->a, x, y, w, h); p_place(t->lk, x + lx, y + ly, fmax(1, rx - lx), lh); return h;
+}
+static gboolean tel_draw(GtkWidget *w, cairo_t *cr, gpointer d) { Tel *x = d; char *t = tel_markup(x); s_col(cr, "fg", 1); s_text(cr, t, 0, 0, 13, 400, gtk_widget_get_allocated_width(w) / s_z(), 0); g_free(t); return TRUE; }
+static gboolean tel_press(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)w; (void)d; if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return FALSE; on_telask(NULL, NULL); return TRUE; }
 static void phones_sec(void)
 {
 	p_h4("Calls to phones");
@@ -560,8 +597,9 @@ static void phones_sec(void)
 	p_custom(ph_lay, b, 0, 0);
 	RuiJ *st = set_stored(); const char *tel = set_jstr(st, "telApp", NULL);
 	if (tel && *tel) { const char *n = !strcmp(tel, "phone") ? "Phone screen" : !strcmp(tel, "voice") ? "Google Voice" : !strcmp(tel, "teams") ? "Microsoft Teams" : tel;
-		char *e = g_markup_escape_text(n, -1), *t = g_strdup_printf("\x03Phone numbers on web pages open with <b>%s</b>. ", e); p_msg_m(t, 0, 10, 13); g_free(t); g_free(e);
-		BRow *r = brow(); bbtn(r, "Ask each time", 0, G_CALLBACK(on_telask), NULL, "telask"); brow_done(r, 0); }
+		Tel *x = g_new0(Tel, 1); x->name = g_strdup(n); x->a = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(x->a), "tel", x, tel_free); g_signal_connect(x->a, "draw", G_CALLBACK(tel_draw), x); p_put(x->a);
+		x->lk = gtk_event_box_new(); gtk_event_box_set_visible_window(GTK_EVENT_BOX(x->lk), FALSE); gtk_widget_add_events(x->lk, GDK_BUTTON_PRESS_MASK); g_signal_connect(x->lk, "button-press-event", G_CALLBACK(tel_press), NULL);
+		p_put(x->lk); p_label_named("telask", x->lk); p_custom(tel_lay, x, 10, 13); }
 	rui_jfree(st);
 }
 
