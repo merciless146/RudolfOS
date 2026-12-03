@@ -458,6 +458,52 @@ never another system's, never Windows' recovery partition, and it never moves a 
   4. Bring your files still opening a BitLocker disk;
   5. Windows still starting throughout.
 
+### Part 10. Oracle for web developers: View source, Inspect, and each tab's memory (the owner, 2026-12-03 04:37 CST; both editions)
+The owner: "Does Oracle have the ability to 'inspect' or 'view source' on pages like Chrome does?" It does not: on the Chromium
+desktop, Settings › Developer › "Show developer tools in the Start menu" lets F12 and Ctrl+Shift+I through to Chromium's own developer
+tools, but those inspect Rudolf OS's desktop page (Oracle's tabs are frames inside it, Controlled Frames); Lite's WebKit has its
+inspector off (rudolf-webkit.c: enable-developer-extras FALSE); nothing shows a page's source. Then: "Add it to the 1.6.4 plan, along
+with the ability to see memory use by individual pages in the tooltip by mousing over their browser tab at the top." Oracle runs in
+Chromium on the Chromium desktop and on Native (its own Chromium, 1.6.3 Part 4), and in WebKit on Lite.
+1. **View page source** (Freebuff: a page and its tests, with a model to follow). Ctrl+U, the page's right-click menu ("View page
+   source") and Oracle's menu open a new tab beside it, "view-source: ADDRESS", read only: the page's HTML as the server sent it,
+   with line numbers, colours for tags, attributes and comments, long lines wrapped (a switch), Find (Ctrl+F), and links in it
+   that open in a new tab (only http, https and relative addresses; never javascript:). The text is fetched again through the
+   tab's own session (its cookies, its proxy: Tor's in a Tor window, so nothing leaves outside Tor), from the cache when it is
+   there, as Chrome does; a page reached by a form's POST says it cannot be fetched again rather than sending the form a second
+   time. Shown only as text (textContent, never as HTML: Part 0's Trusted Types and htmlsinks.py stay clean); more than 10 MB is
+   cut, and says so. The same on the three engines (Chromium's baseline): the tab is Oracle's own page, not the engine's
+   view-source: (which a Controlled Frame may not navigate to, and which Lite's WebKit draws its own way). Tests: a stand-in site
+   (a page with a script, a comment, a link, a 12 MB page, a POST result), each case on Chromium and on Lite's WebKit.
+2. **Inspect** (Claude: it turns on each engine's inspector, a security setting). Off unless Settings › Developer › "Developer
+   tools for websites" is on (a new switch, off by default, beside the Developer Console's); never for Guest; never in a Tor
+   window or the encrypted setting's windows (an inspector fetches source maps and the like outside the page's own rules).
+   With it on: F12, Ctrl+Shift+I and the right-click menu's "Inspect" open the engine's own tools **for that tab only**:
+   - **Chromium (the Chromium desktop and Native):** DevTools for the tab's own target (its Controlled Frame, found as 1.6.3 Part 4's
+     tooltip finds it), opened by rudolf-launch over Chromium's private pipe in a window of its own, never by a debugging port on
+     the network, and never for the desktop's own page (that stays with the Developer Console and the existing setting).
+     First step: confirm how DevTools' front end can be opened for a guest's target over the pipe (Target.attachToTarget and
+     DevTools' bundled front end in a window rudolf-launch makes), on GitHub's runner before anything is built.
+   - **Lite (WebKit):** enable-developer-extras only on Oracle's site views (rudolf-webkit.c keeps it off for the desktop's page and
+     every other view), and webkit_web_inspector_show for the tab, in its own window.
+   - Tests: with the switch off, F12 and Ctrl+Shift+I do nothing on a website and the menu has no Inspect; on, the tools open for
+     that tab and show its page, not the desktop's; never in Tor, Guest or the encrypted setting; Lite's desktop page never gets
+     developer extras.
+3. **Each tab's memory in its tooltip: built in 1.6.3** (Part 4, "Each tab's memory in its tooltip"; desktop/oratip63.js, rudolf-launch's
+   trace of each window's frames): resting the mouse on a tab for 0.6 s shows its title, address and memory ("Memory: 180 MB", the
+   frames of other sites said apart, a tab sharing its process with others said so, a freed tab "none until you choose it"; Lite:
+   WebKit does not say which process shows which tab, so the page processes together). The owner asking for it again says it is
+   not showing for them, so this item is to find out why and fix it, before anything new: the owner's machines and the three
+   engines (the Dell on Native, the Vivobook, Chromium and Lite), the tooltip at all (or only the title), the memory line ("not
+   known" after 8 s?), Oracle's own Chromium's file (rudolf-tabmem-o*.json) and rudolfd's processes reply ("oframes"). Its tests
+   (oratip63_t.js 24/24) use a stand-in rudolfd; this item adds one with a real Chromium shell, real tabs and rudolfd's real reply,
+   end to end, so a break between them is caught. (Claude: a diagnosis, with the owner's logs; a fix may go to Freebuff.)
+- **Weight:** 0 MB (Chromium's DevTools front end and WebKit's inspector are in the engines already; View source is a page);
+  nothing at idle, nothing until it is used.
+- **The owner's checklist:** Ctrl+U on a page (and a Tor window's page, which still loads through Tor); with "Developer tools for
+  websites" on, F12 on a website (its tools, not the desktop's) and nothing in a Tor window; off, nothing; the mouse on a tab: its
+  memory, on the Dell (Native) and the Vivobook (Chromium, Lite).
+
 ## The order
 The owner's list is the gap analysis' ranking, and this plan keeps that numbering: Part 1 is a security gap, Part 5
 continues code that is in review today, Part 6 is the one part a person feels every day, and Parts 2, 3 and 4 are the
@@ -475,6 +521,9 @@ longest (Part 4 needs a Windows computer to test on).
    it, and its measurement waits on the Vivobook. Built on Part 9's one helper (item 4), so the two go together.
 9. **Part 9** — Rudolf OS's own partition: the one encryption helper first (Bring your files moved onto it), then growing,
    then encryption beside another system (with Part 8), shrinking last (from Recovery); after 1.6.3 Part 12's install beside.
+10. **Part 10** — Oracle for web developers: item 3 (why the tab's memory does not show) first, as soon as the owner's logs are in
+    (it is a fault in what 1.6.3 built); item 1 (View source) beside the other parts (Freebuff); item 2 (Inspect) after its first
+    step shows how Chromium's DevTools opens for a tab over the pipe.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
@@ -493,6 +542,7 @@ per-part figures the plans already record:
 | 7. Fingerprints, finished | 0 (the 972 KB layer shipped in 1.6.3) | 0 |
 | 8. Full-disk encryption, optional | +1.5–3 MB packed (corrected 2026-12-01: cryptsetup is in the base, but the unlock is "before the base layer is mounted", so a static unlock program goes into the initramfs, which is built into both start-up programs, `rudolf.efi` and `recovery.efi`); a LUKS2 header is 16 MiB of the volume, only when chosen | 0 (dm-crypt with AES-NI: a few MB of kernel memory) |
 | 9. Rudolf OS's partition grown, shrunk, encrypted beside; one encryption helper | +0.3–0.5 MB (`resize2fs` 72 KB, `e2fsck` 368 KB; `libext2fs` and `cryptsetup` are in the base already; the helper's new modes a few KB) | 0 |
+| 10. Oracle: View source, Inspect, the tab's memory | 0 (the engines' own tools; a page) | 0 |
 
 1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
 signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.
