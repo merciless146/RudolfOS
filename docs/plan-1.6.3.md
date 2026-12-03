@@ -3778,9 +3778,9 @@ makes it, typed at in a login shell on a pseudo-terminal (`qt/host/debterm163_t.
    for 15 minutes, `curl ... | bash` and https work at once, and nano and less are there. The stand-in stays at
    /usr/local/bin/sudo and hands over to Debian's sudo (`[ -x /usr/bin/sudo ] && exec /usr/bin/sudo`); a Debian set up by an
    older Rudolf OS keeps the stand-in (items 1-3) until `sudo apt install sudo`. debian.txt gains a `packages` line. The
-   release rebuilds the image every 4 weeks (the published one is from 2026-11-09, so the first release run from 2026-12-07
-   publishes it). Rebuilding at once when `packages` differs from `PKGS` needs a change to rudolf-release.yml, which this
-   session's token cannot push (no Workflows permission): left for a session that can, or for the owner. debterm163_t.sh cases 13-17 (the packages, the owner's case through Debian's sudo, a wrong password, root's
+   release rebuilds the image every 4 weeks, and (2026-12-03, once the token could push workflows) at once when the
+   published debian.txt's `packages` line differs from mkdebian.sh's `PKGS` (an image from before Part 21 has none), so the
+   first release run after this merges (every 6 hours) publishes the image with Debian's own packages. debterm163_t.sh cases 13-17 (the packages, the owner's case through Debian's sudo, a wrong password, root's
    PATH and -u, curl with https, nano, less); cases 1-7 still test the stand-in.
 - **The owner's choice (answered 2026-12-03, item 6):** the stand-in asks for the password every time (Debian's sudo remembers it
   for 15 minutes): `sudo apt install sudo` gives Debian's own. Whether setup should install Debian's sudo (and curl,

@@ -51,12 +51,18 @@ jobs:
         # one key an extension, since an extension's ID is its key's -- and never by a session or by this workflow.
         env: {CRX_KEY_RUFFLE: '${{ secrets.CRX_KEY_RUFFLE }}', CRX_KEY_FRAMES: '${{ secrets.CRX_KEY_FRAMES }}'}
         run: sh iso/systools/mkcrx-ext.sh
-      - name: Debian 13 base for the Linux terminal (rebuilt every 4 weeks)
+      - name: Debian 13 base for the Linux terminal (rebuilt every 4 weeks, and when its package list changes)
         if: inputs.promote == ''
         env: {GH_TOKEN: '${{ github.token }}', KEYFILE: '${{ runner.temp }}/rpk.key'}
         run: |
-          B=$(gh release download debian-13 -p debian.txt -O - 2>/dev/null | sed -n 's/^built //p')
-          [ -n "$B" ] && [ $(( ($(date +%s) - $(date -d "$B" +%s)) / 86400 )) -lt 28 ] && { echo "Debian base from $B is current"; exit 0; }
+          D=$(gh release download debian-13 -p debian.txt -O - 2>/dev/null)
+          B=$(printf '%s\n' "$D" | sed -n 's/^built //p'); P=$(printf '%s\n' "$D" | sed -n 's/^packages //p')
+          # (1.6.3 Part 21) the packages mkdebian.sh installs now, against the published image's "packages" line (an image
+          # from before Part 21 has none): a different list is rebuilt at once, not at the next 4-weekly rebuild
+          W=$(sed -n 's/^PKGS="\(.*\)"$/\1/p' iso/systools/mkdebian.sh)
+          [ -n "$W" ] || { echo "mkdebian.sh has no PKGS line"; exit 1; }
+          if [ "$P" != "$W" ]; then echo "Debian base: its packages changed (published: '${P:-none}', now: '$W'), rebuilt now"
+          elif [ -n "$B" ] && [ $(( ($(date +%s) - $(date -d "$B" +%s)) / 86400 )) -lt 28 ]; then echo "Debian base from $B is current"; exit 0; fi
           # as root: the image keeps Debian's own file owners (root, and 1000 for the home folder)
           sudo -E env BASH_ENV="$BASH_ENV" bash iso/systools/mkdebian.sh deb "$KEYFILE"
           gh release view debian-13 >/dev/null 2>&1 || gh release create debian-13 --title "Debian 13 base for Rudolf OS" --notes "Downloaded by Rudolf OS when the Linux terminal is set up. Built from Debian's official minimal image; signed with the release key."
