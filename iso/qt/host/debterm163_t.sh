@@ -70,6 +70,27 @@ o=$(D '[["setsid sh -c \"echo x | sudo true; echo C7=\\$?\" < /dev/null 2>&1 | c
 ok "6. no terminal at all to ask on: said so (and how), not a hang, no password line" "$(echo "$o" | grep -q '^C7=1$' && echo "$o" | grep -q 'no terminal to ask the password on' && ! echo "$o" | grep -q '^\[sudo\]' && echo 1)" "$o"
 o=$(D '[["curl -fsSL https://claude.ai/install.sh | bash\n",2],["vim notes.txt; echo C8=$?\n",2],["frobnicate\n",2],["ping -c1 x\n",2]]')
 ok "7. a command Debian does not have: which package has it and how to install it (curl, vim, ping's iputils-ping), 127; an unknown one: \"command not found\"" "$(echo "$o" | grep -q "^Command 'curl' not found, but it can be installed with:$" && echo "$o" | grep -q '^  sudo apt update && sudo apt install curl$' && echo "$o" | grep -q 'sudo apt install vim$' && echo "$o" | grep -q '^C8=127$' && echo "$o" | grep -q '^frobnicate: command not found$' && echo "$o" | grep -q 'apt install iputils-ping$' && echo 1)" "$o"
+# ---- (Part 21, the owner's choice) mkdebian.sh's "Debian's own packages" run on the same Debian: Debian's sudo, curl,
+# ca-certificates, nano, less, and the stand-in handing over to Debian's sudo (cases 1-7 above are the stand-in's own, as a
+# Debian set up by an older Rudolf OS still has it)
+python3 -I - $ISO/systools/mkdebian.sh $T/pkgs.sh <<'P'
+import sys; s = open(sys.argv[1]).read(); a = s.index("# ---- Debian's own packages"); b = s.index('# ---- Rudolf OS settings')
+open(sys.argv[2], 'w').write('set -e\n' + s[a:b])
+P
+po=$(R=$R bash $T/pkgs.sh 2>&1); pr=$?
+if [ $pr != 0 ] && echo "$po" | grep -q -E 'Temporary failure resolving|Could not resolve|Failed to fetch'; then
+	echo "SKIP 13-17: no network for apt ($(echo "$po" | tail -1))"
+else
+ok "13. mkdebian.sh's packages install in the image: sudo, curl, ca-certificates, nano, less (sizes said), the apt lists dropped" "$([ $pr = 0 ] && for p in sudo curl ca-certificates nano less; do echo "$po" | grep -q "^  $p " || exit; done && [ -x $R/usr/bin/sudo ] && [ -u $R/usr/bin/sudo ] && [ -s $R/etc/ssl/certs/ca-certificates.crt ] && [ -z "$(ls $R/var/lib/apt/lists 2>/dev/null | grep -v -x -e lock -e partial -e auxfiles)" ] && [ ! -s $R/etc/resolv.conf ] && echo 1)" "$po"
+o=$(D '[["echo hello | sudo tee /tmp/t13\n",2],["'"$PW"'\n",4],["echo C13=$(cat /tmp/t13) $?\n",1],["sudo -n whoami; echo C14=$?\n",2]]')
+ok "14. the owner's case with Debian's own sudo (the stand-in hands over): asked on the terminal, not shown, the file written; then remembered (sudo -n works, no second password)" "$(echo "$o" | grep -q '^C13=hello 0$' && ! echo "$o" | grep -q "^$PW\$" && echo "$o" | grep -q '^root$' && echo "$o" | grep -q '^C14=0$' && echo 1)" "$o"
+o=$(D '[["sudo -k; sudo whoami; echo C15=$?\n",2],["wrong\n",4],["\n",3],["\n",3]]')
+ok "15. Debian's sudo: a wrong password refused, the command not run" "$(echo "$o" | grep -q -i 'sorry, try again\|incorrect password' && ! echo "$o" | grep -q '^root$' && echo 1)" "$o"
+o=$(D '[["sudo -k; sudo sh -c \"command -v useradd\"\n",2],["'"$PW"'\n",4],["sudo -u nobody whoami\n",3]]')
+ok "16. Debian's sudo: root's PATH (sbin), -u USER" "$(echo "$o" | grep -q '^/usr/sbin/useradd$' && echo "$o" | grep -q '^nobody$' && echo 1)" "$o"
+o=$(D '[["curl --version | head -1; curl --version | grep -c \"^Protocols:.* https\"; nano --version | head -1; less --version | head -1; echo C17=$?\n",3]]')
+ok "17. curl (with https), nano and less are there, so no command-not-found for them" "$(echo "$o" | grep -q '^curl [0-9]' && echo "$o" | grep -q '^1$' && echo "$o" | grep -q -i 'nano' && echo "$o" | grep -q '^less ' && echo "$o" | grep -q '^C17=0$' && ! echo "$o" | grep -q 'not found' && echo 1)" "$o"
+fi
 # ---- rudolf-debian at each start: sudo_current, cnf_current (taken from rudolf-debian.c) on a stand-in Debian
 python3 -I - $ISO/sys/rudolf-debian.c $T/h.c "$T/d" "$ISO/sys/root/usr/lib/rudolf" <<'P'
 import sys, re
