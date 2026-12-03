@@ -5735,11 +5735,14 @@ static int native_app_open(const char *k, const char *extra)
 {
 	char bin[300]; if (!native_has(k, bin, sizeof bin)) return 0;
 	Client *c = native_find(k);
-	if (c) { if (c->min) { c->min = 0; XMapWindow(DPY, c->frame); set_wm_state(c, NormalState); } wm_focus(c); wm_restack(); return 1; }   /* (one window, as the page's) */
-	char base[96]; snprintf(base, sizeof base, "RUI_BASE=http://%s:%d", HOST, PORT);
-	gchar **env = g_environ_setenv(g_get_environ(), "RUI_BASE", base + 9, TRUE);
 	char page[20] = "";   /* (1.6.3 Part 3: the page asked for (&page=usr, &page=disp...): rudolf-settings' own argument) */
 	if (!strcmp(k, "settings") && extra) { const char *q = strstr(extra, "page="), *v = q ? q + 5 : NULL; size_t n = v ? strspn(v, "abcdefghijklmnopqrstuvwxyz0123456789") : 0; if (n > 0 && n < sizeof page) { memcpy(page, v, n); page[n] = 0; } }
+	/* (one window, as the page's; 1.6.3 PR 8: a page asked for is shown in it, as the page's settings(sec) does: written into the window's
+	   _RUDOLF_PAGE, which rudolf-settings reads and deletes) */
+	if (c) { if (page[0]) { Atom a = XInternAtom(DPY, "_RUDOLF_PAGE", False); XChangeProperty(DPY, c->w, a, A_UTF8, 8, PropModeReplace, (const unsigned char *)page, (int)strlen(page)); }
+		if (c->min) { c->min = 0; XMapWindow(DPY, c->frame); set_wm_state(c, NormalState); } wm_focus(c); wm_restack(); return 1; }
+	char base[96]; snprintf(base, sizeof base, "RUI_BASE=http://%s:%d", HOST, PORT);
+	gchar **env = g_environ_setenv(g_get_environ(), "RUI_BASE", base + 9, TRUE);
 	const char *av[3] = { bin, page[0] ? page : (extra && strstr(extra, "urgent=1") ? "--urgent" : NULL), NULL };
 	GError *er = NULL; int ok = g_spawn_async(NULL, (gchar **)av, env, G_SPAWN_DEFAULT, NULL, NULL, NULL, &er); g_strfreev(env);
 	if (!ok) { fprintf(stderr, "rudolf-native: %s did not start (%s): its page instead\n", bin, er ? er->message : "?"); g_clear_error(&er); return 0; }

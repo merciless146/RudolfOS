@@ -152,4 +152,5 @@ void rui_color(cairo_t *cr, const char *what, double alpha);   /* "wbg" "bg2" "b
    list as the page's Task Manager is given it (JSON), to cb */
 void rui_shell(RuiWin *w, const char *ask);
 void rui_shell_wins(RuiWin *w, void (*cb)(const char *json, void *d), void *d);
+void rui_shell_prop(RuiWin *w, const char *atom, void (*cb)(const char *v, void *d), void *d);   /* (1.6.3) what the shell writes into the window's property ATOM (then deleted): cb(its value) */
 #endif

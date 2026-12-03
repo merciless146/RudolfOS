@@ -496,6 +496,28 @@ async function checkNetAsync() {
     ok('NA3. the Wi-Fi networks drawn once the scan answers, the page still Network', came && line('page') == 'net', lines('act').slice(-6));
   } finally { try { fs.unlinkSync(SL) } catch (e) {} natStop(); await wait(300) }
 }
+/* (1.6.3 Part 3, PR 8's known difference closed: Settings opened at a page while its window is open shows that page. The native shell
+   writes the page's name into the window's _RUDOLF_PAGE (rudolf-native.c native_app_open) and raises it; here the test writes it as
+   the shell does) */
+function pageAsk(v) {
+  const w = sh("xdotool search --name '^Settings$' | tail -1").trim(); if (!w) return;
+  cp.execFileSync('python3', ['-c', `
+import ctypes, sys
+X = ctypes.cdll.LoadLibrary('libX11.so.6'); X.XOpenDisplay.restype = ctypes.c_void_p; X.XInternAtom.restype = ctypes.c_ulong
+d = ctypes.c_void_p(X.XOpenDisplay(None)); w = ctypes.c_ulong(int(sys.argv[1])); v = sys.argv[2].encode()
+X.XChangeProperty(d, w, ctypes.c_ulong(X.XInternAtom(d, b'_RUDOLF_PAGE', 0)), ctypes.c_ulong(X.XInternAtom(d, b'UTF8_STRING', 0)), 8, 0, v, len(v)); X.XFlush(d)`, w, v], {env: env0()});
+}
+async function checkPageAsk() {
+  ST.state(D, MODES.light, MORE); natStart('sys'); await until(() => rect('body') && line('page') == 'sys', 20000); await wait(1000);
+  try {
+    pageAsk('about'); const sw = await until(() => line('page') == 'about', 5000);
+    ok('P8a. Settings asked for at About while its window shows System: the same window shows About (the page\'s settings(sec))', sw && NP && NP.exitCode === null, line('page'));
+    pageAsk('nosuchpage'); await wait(1200); pageAsk('../x'); await wait(800);
+    ok('P8b. ...a name that is not a page\'s changes nothing', line('page') == 'about' && /page ask nosuchpage/.test(nst()), line('page'));
+    pageAsk('dev'); const sw2 = await until(() => line('page') == 'dev', 5000);
+    ok('P8c. ...asked again (Developer): shown', sw2, line('page'));
+  } finally { natStop(); await wait(300) }
+}
 async function checkWeb() {
   ST.state(D, MODES.light, MORE); const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark); const acts = () => lines('act').join('\n');
   const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
@@ -742,6 +764,7 @@ const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')
   if (only('checklist') || only('mob-checklist')) await checkMob();
   if (only('checklist') || only('net-checklist')) await checkNet();
   if (only('checklist') || only('net-checklist') || only('netasync-checklist')) await checkNetAsync();
+  if (only('checklist') || only('pageask-checklist')) await checkPageAsk();
   if (only('checklist') || only('web-checklist')) await checkWeb();
   if (only('checklist') || only('notif-checklist')) await checkNotif();
   if (only('checklist') || only('devs-checklist')) await checkDevs();

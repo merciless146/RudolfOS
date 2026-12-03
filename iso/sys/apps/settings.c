@@ -648,7 +648,11 @@ static int side_at(double y) { y = y / Z() - LK->sn_pad[0]; if (y < 0) return -1
 static gboolean side_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { (void)d; int i = side_at(e->y); if (i != SIDE_HOV) { SIDE_HOV = i; gtk_widget_queue_draw(w); } return FALSE; }
 static gboolean side_leave(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)e; (void)d; if (SIDE_HOV != -1) { SIDE_HOV = -1; gtk_widget_queue_draw(w); } return FALSE; }
 static void show_guarded(const char *k);
-static gboolean side_go(gpointer d) { show_guarded(d); return G_SOURCE_REMOVE; }   /* (the page changed after the event: not while GTK still handles it) */
+static gboolean side_go(gpointer d) { show_guarded(d); return G_SOURCE_REMOVE; }
+/* (1.6.3 Part 3, PR 8: Settings opened at a page while this window is open: the shell writes the page into _RUDOLF_PAGE and raises the
+   window; the page shown as a click on it in the sidebar shows it (unapplied changes asked about first), as the page's settings(sec)
+   does with SW.show(sec). Only a page's own name) */
+static void page_ask(const char *v, void *d) { (void)d; int i = page_i(v); set_note("page ask %s", v); if (i >= 0 && strcmp(CUR, PAGES[i].k)) g_idle_add(side_go, (gpointer)PAGES[i].k); }   /* (the page changed after the event: not while GTK still handles it) */
 static gboolean side_press(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)d; if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return FALSE; int i = side_at(e->y); if (i < 0) return TRUE; SIDE_FOC = i; gtk_widget_grab_focus(w); g_idle_add(side_go, (gpointer)PAGES[i].k); return TRUE; }
 static gboolean side_key(GtkWidget *w, GdkEventKey *e, gpointer d)
 {
@@ -1032,7 +1036,7 @@ int main(int argc, char **argv)
 	g_signal_connect(SW->win, "delete-event", G_CALLBACK(on_delete), NULL); g_signal_connect(SW->win, "key-press-event", G_CALLBACK(win_key), NULL);
 	rui_on_settings(restyle, NULL);
 	snprintf(CUR, sizeof CUR, "%s", page_i(start) >= 0 ? start : "disp");
-	gtk_widget_show_all(SW->win); gtk_window_set_focus(GTK_WINDOW(SW->win), NULL);
+	gtk_widget_show_all(SW->win); gtk_window_set_focus(GTK_WINDOW(SW->win), NULL); rui_shell_prop(SW, "_RUDOLF_PAGE", page_ask, NULL);
 	page_build(); set_state_soon();
 	if (getenv("RUDOLF_SET_STATE")) g_timeout_add(400, state_tick, NULL);   /* (the tests: what shows written again often, a menu closed included) */
 	gtk_main(); return 0;

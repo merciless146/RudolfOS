@@ -1115,6 +1115,24 @@ static GdkFilterReturn wins_filter(GdkXEvent *xe, GdkEvent *ev, gpointer data)
 		char *j = g_strndup((char *)p, n); XFree(p); if (c->cb) c->cb(j, c->d); g_free(j); }
 	return GDK_FILTER_CONTINUE;
 }
+/* (1.6.3 Part 3, PR 8's known difference closed) a property the shell writes into the app's own window, read once and deleted: Settings
+   opened at a page while its window is open ("_RUDOLF_PAGE": the page's name) */
+typedef struct { void (*cb)(const char *v, void *d); void *d; Atom a; } PropCb;
+static GdkFilterReturn prop_filter(GdkXEvent *xe, GdkEvent *ev, gpointer data)
+{
+	(void)ev; XEvent *e = xe; PropCb *c = data;
+	if (e->type != PropertyNotify || e->xproperty.atom != c->a || e->xproperty.state != PropertyNewValue) return GDK_FILTER_CONTINUE;
+	Atom type; int fmt; unsigned long n = 0, after; unsigned char *p = NULL;
+	if (XGetWindowProperty(e->xproperty.display, e->xproperty.window, c->a, 0, 64, True, AnyPropertyType, &type, &fmt, &n, &after, &p) == Success && p) {
+		char *v = g_strndup((char *)p, n); XFree(p); if (c->cb) c->cb(v, c->d); g_free(v); }
+	return GDK_FILTER_CONTINUE;
+}
+void rui_shell_prop(RuiWin *w, const char *atom, void (*cb)(const char *v, void *d), void *d)
+{
+	GdkWindow *g = gtk_widget_get_window(w->win); if (!g || !GDK_IS_X11_WINDOW(g)) return;
+	PropCb *c = g_new0(PropCb, 1); c->cb = cb; c->d = d; c->a = XInternAtom(GDK_WINDOW_XDISPLAY(g), atom, False);
+	gdk_window_set_events(g, gdk_window_get_events(g) | GDK_PROPERTY_CHANGE_MASK); gdk_window_add_filter(g, prop_filter, c);
+}
 void rui_shell_wins(RuiWin *w, void (*cb)(const char *json, void *d), void *d)
 {
 	static WinsCb *C; GdkWindow *g = gtk_widget_get_window(w->win); if (!g || !GDK_IS_X11_WINDOW(g)) return;
