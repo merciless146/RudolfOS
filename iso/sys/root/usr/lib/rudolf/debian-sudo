@@ -1,0 +1,54 @@
+#!/bin/sh
+# Rudolf OS: runs a command as root inside Debian (asks for the password chosen at setup).
+# "sudo apt install sudo" replaces this with Debian's own sudo.
+# (1.6.3) Rudolf OS's Linux terminal: until Debian's own sudo is installed, this stand-in runs su (root's password is the
+# one chosen at setup, as the user's). su asks for the password on its standard input, so a command given input of its own
+# ("echo ... | sudo tee FILE", "sudo cmd < file") gave su that input as the password, could not hide what was typed, and
+# failed: the password is now asked on the terminal (/dev/tty) and the command still reads what it was given. And the
+# options people type: -i and -s (a root shell, or the command through one), -u USER (as that user, the password still
+# root's: runuser), root's PATH (sbin too, as Debian's sudo), -E, -H, -k, -- (taken; as root here they change nothing that matters), -n (no password asked: refused
+# unless already root), -S (the password from standard input, as Debian's), -v (asks, does nothing else).
+# Placed by mkdebian.sh, and kept current in an installed Debian by rudolf-debian (read only, while it is this stand-in).
+[ -x /usr/bin/sudo ] && exec /usr/bin/sudo "$@"
+U=root; SH=; LOGIN=; NONINT=; STDIN=; VAL=
+say() { printf 'sudo: %s\n' "$*" >&2; }
+while [ $# -gt 0 ]; do
+	case "$1" in
+	--) shift; break;;
+	-u) [ $# -ge 2 ] || { say "-u needs a user name"; exit 1; }; U=$2; shift 2;;
+	-u?*) U=${1#-u}; shift;;
+	--user=*) U=${1#--user=}; shift;;
+	-i|--login) SH=1; LOGIN=1; shift;;
+	-s|--shell) SH=1; shift;;
+	-n|--non-interactive) NONINT=1; shift;;
+	-S|--stdin) STDIN=1; shift;;
+	-v|--validate) VAL=1; shift;;
+	-E|-H|-k|-K|-P|--preserve-env|--preserve-env=*|--set-home|--reset-timestamp|--remove-timestamp|--preserve-groups) shift;;
+	-[A-Za-z][A-Za-z]*)   # (-iu USER and the like: one letter at a time)
+		o=${1#-}; shift; r=; while [ -n "$o" ]; do c=${o%"${o#?}"}; o=${o#?}; r="$r -$c"; [ "$c" = u ] && [ -n "$o" ] && { r="$r $o"; o=; }; done
+		set -- $r "$@";;
+	-*) say "$1: Rudolf OS's sudo does not know this option (\"sudo apt install sudo\" gives Debian's own)"; exit 1;;
+	*) break;;
+	esac
+done
+case "$U" in ''|*[!A-Za-z0-9._-]*) say "unknown user: $U"; exit 1;; esac
+id "$U" >/dev/null 2>&1 || { say "unknown user: $U"; exit 1; }
+# the command, quoted for sh -c
+q=""; for a in "$@"; do q="$q '$(printf %s "$a" | sed "s/'/'\\\\''/g")'"; done
+if [ -n "$VAL" ]; then q=" true"
+elif [ -n "$SH" ]; then
+	if [ $# -eq 0 ]; then q=" exec /bin/bash$([ -n "$LOGIN" ] && echo ' -l')"; [ -n "$LOGIN" ] && q=" cd ~$U 2>/dev/null; HOME=~$U; export HOME;$q"
+	else q=" exec /bin/bash -c '$(printf %s "$*" | sed "s/'/'\\\\''/g")'"; fi
+elif [ $# -eq 0 ]; then echo "usage: sudo COMMAND   (sudo -i: a root shell)" >&2; exit 1
+else q=" exec$q"; fi
+# as another user than root: through root (the password asked is root's, as Debian's sudo asks yours)
+[ "$U" != root ] && q=" exec /usr/sbin/runuser -u '$U' -- /bin/sh -c '$(printf %s "$q" | sed "s/'/'\\\\''/g")'"
+# root's PATH, as Debian's sudo gives (secure_path): su keeps the caller's, which has no sbin ("sudo useradd": not found)
+q=" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export PATH;$q"
+[ "$(id -u)" = 0 ] && exec /bin/sh -c "$q"
+[ -n "$NONINT" ] && { say "a password is required"; exit 1; }
+ask() { printf "[sudo] your Linux password (set when Debian was set up)\n" >&2; }
+if [ -n "$STDIN" ] || [ -t 0 ]; then ask; exec su root -s /bin/sh -c "$q"; fi
+# the command has input of its own: su asks on the terminal, the command still reads what it was given (descriptor 3)
+if (: </dev/tty) 2>/dev/null; then ask; exec 3<&0; exec su root -s /bin/sh -c "$q <&3 3<&-" </dev/tty; fi
+say "no terminal to ask the password on: run it in the Terminal, or install Debian's own sudo (sudo apt install sudo)"; exit 1

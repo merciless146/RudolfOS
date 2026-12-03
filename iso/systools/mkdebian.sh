@@ -39,20 +39,11 @@ grep -q '^rudolf:' $R/etc/passwd || {
 for g in sudo audio video plugdev users; do sed -i "s/^\($g:x:[0-9]*:\)\(.*\)$/\1\2,rudolf/;s/:,rudolf$/:rudolf/" $R/etc/group; done
 mkdir -p $R/etc/sudoers.d; echo 'rudolf ALL=(ALL:ALL) ALL' > $R/etc/sudoers.d/rudolf; chmod 440 $R/etc/sudoers.d/rudolf
 mkdir -p $R/home/rudolf
-# "sudo" before Debian's sudo package is installed: su to root (same password as the user)
-cat > $R/usr/local/bin/sudo <<'S'
-#!/bin/sh
-# Rudolf OS: runs a command as root inside Debian (asks for the password chosen at setup).
-# "sudo apt install sudo" replaces this with Debian's own sudo.
-[ -x /usr/bin/sudo ] && exec /usr/bin/sudo "$@"
-case "$1" in -*) shift;; esac
-[ $# -gt 0 ] || { echo "usage: sudo COMMAND"; exit 1; }
-[ "$(id -u)" = 0 ] && exec "$@"
-q=""; for a in "$@"; do q="$q '$(printf %s "$a" | sed "s/'/'\\\\''/g")'"; done
-printf "[sudo] your Linux password (set when Debian was set up)\n" >&2
-exec su root -s /bin/sh -c "exec $q"
-S
-chmod 755 $R/usr/local/bin/sudo
+# "sudo" before Debian's sudo package is installed: su to root (same password as the user); Rudolf OS's own file
+# (1.6.3: asks on the terminal, so a command given input of its own works; rudolf-debian keeps it current in an installed Debian)
+install -m 755 "$HERE/sys/root/usr/lib/rudolf/debian-sudo" $R/usr/local/bin/sudo
+# (1.6.3) a command Debian does not have: which package has it, and how to install it (Debian's /etc/bash.bashrc runs this)
+install -m 755 "$HERE/sys/root/usr/lib/rudolf/debian-cnf" $R/usr/lib/command-not-found
 # packages must not try to start background services (there is no systemd inside)
 printf '#!/bin/sh\nexit 101\n' > $R/usr/sbin/policy-rc.d; chmod 755 $R/usr/sbin/policy-rc.d
 # packages that only make sense on a whole computer are kept out

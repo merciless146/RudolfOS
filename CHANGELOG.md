@@ -13,6 +13,12 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   Network's one Add a VPN dialog, Why does the Wi-Fi drop? handed to Blitzen, Oracle with real tabs, and rudolfd asked off the
   window's thread; Apps' uninstall closing the app's windows and the Ask each time link; Storage's figures fresh and Back up here's
   steps under the button; Settings opened at a page while it is open switches to it.
+- Fixed: **The Linux terminal's `sudo` with a pipe**: `echo ... | sudo tee FILE` showed the password as it was typed and failed. The
+  password is now asked on the terminal, hidden, and the command still gets its input. `sudo useradd` and other system commands are
+  found, and `sudo -i`, `sudo -u USER` and the other common options work. A Debian set up before gets the fix at its next start.
+- Fixed: **Pasting into the Linux terminal no longer runs each line at once**: a pasted block waits at the prompt until Enter.
+- Added: **"command not found" in the Linux terminal says how to install it**: "Command 'curl' not found, but it can be installed
+  with: sudo apt install curl".
 - Fixed: **the Lite desktop looks as Chromium mode does**, checked picture by picture against Chromium (iso/qt/webkit/litesame163_t.sh, in
   the Lite engine check, light and dark): Chromium's scrollbars, lists, check boxes and text boxes (as Native's windows have them), text
   hinted as Chromium's, lists and Settings' scrolling the same height; and the session's sound start gives PulseAudio and PipeWire the
