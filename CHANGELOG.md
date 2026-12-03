@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **On the native desktop, the Settings buttons that open one of the desktop's own dialogs did nothing** (docs/plan-1.6.3.md
+  Part 3): Storage and backup's Trash, backups and Restore, Security's encrypted-folder and Secure Boot steps, System health's Report
+  a problem and Last starts, User Settings' authenticator app, security keys, fingerprints and password resets, Developer's publisher
+  key. Their page read the window's number in place of what to do, and closed 15 seconds later without doing it.
+- Fixed: **Native User Settings' Apply no longer makes you type the change a second time**: the change is handed, through a
+  connection only Settings has, to the desktop's own User Settings code, which checks it (your current password first) and makes it
+  as on the Chromium desktop, and what it says comes back to the same window.
 - New: **.RAPP apps ask before using the internet** (docs/plan-1.6.3.md Part 20, item 6; the owner: "Ask once per app"). An app
   installed from a .RAPP file reaches nothing outside its window (no requests, pictures, media or fonts from anywhere, no forms,
   no leaving its window) until you allow it: the first time it tries, "APP wants to use the internet. [Allow] [Not now]", asked
