@@ -39,7 +39,7 @@ const CALL = '<!doctype html><title>Call test</title><body style="font:16px Aria
   for (let k = 0; k < ROUNDS; k++) for (const [u, re] of PAGES) {
     // a fresh window (File Explorer's double-click on an .HTML file opens one: openPath)
     await p.evaluate(([u, k]) => { wins.slice().forEach(w => w.close()); if (/CALL-TEST/.test(u) && k % 2) openPath(homePath('DOCUMENTS').concat('CALL-TEST.HTML')); else browser(u) }, [u, k]);
-    let r = await shownBy(15000);
+    let r = await shownBy(15000, re);
     if (!(r.h > 0 && re.test(r.t))) bad.push([k, u, r]); if (!(r.attr && r.attr.sb == 'allow-scripts' && r.attr.cd)) open.push([u, r.attr]);
   }
   ok(`1. every page in a fresh Oracle window is drawn (${ROUNDS * PAGES.length} times: laid out, its text there)`, !bad.length, bad.slice(0, 4));

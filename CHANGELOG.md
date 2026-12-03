@@ -8,6 +8,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **the Oracle file check's page job, case 1** (about half the runs: round 0's WELCOME.HTM read as "Opening WELCOME.HTM…"):
+  the fresh-window wait (#923) stopped at the first height above zero, which the "Opening …" placeholder has (47 px). It now waits
+  for the page's own text, as the one-window loop already did; the check is the same.
 - Fixed: **web pages saved to C: in Oracle, since Part 20 item 7** (the Oracle file check's QEMU 3a and 3c): shown from their own
   address (`/sp/ID/`), their frame no longer had the 1.6.0 owner refresh (Rudolf's Chromium 158 could leave a fresh window on
   "Opening PAGE.HTML…", a white page) nor Oracle's `tel:` and hover scripts (a phone number clicked asked nothing). Both are back:
