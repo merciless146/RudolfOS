@@ -62,6 +62,8 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
   await p.evaluate(() => [...document.querySelectorAll('.dterm .dttab')].find(t => /Debian/.test(t.textContent)).click()); await wait(400);
   s = await state();
   ok('and the Debian tab switches back to the Linux terminal', s && s.tabs.length == 2 && !/dtcmd/.test(s.shown[0] || '') && s.keys == 'flex', s);
+  const lab = await p.evaluate(() => [...termOpen().W.body.querySelectorAll('.dttab')].map(b => ({t: b.firstChild.textContent, tip: b.title})));
+  ok('(the owner, 2026-12-03) each tab says which shell it is: "🐧 Linux (Debian)" and "⬛ Rudolf (C:)", each with a line on what it reaches', lab.length == 2 && lab[0].t == '🐧 Linux (Debian)' && /Debian/.test(lab[0].tip) && /not drive C:/.test(lab[0].tip) && lab[1].t == '⬛ Rudolf (C:)' && /drive C:/.test(lab[1].tip) && /Guest too/.test(lab[1].tip), lab);
 
   // ---- 2. every way in comes to the window that is open: prompt() (.BAT, Lua, rpk), then the Terminal again (Ctrl+Alt+T)
   await p.evaluate(() => { window.__P = prompt() }); await wait(700);

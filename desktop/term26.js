@@ -115,6 +115,9 @@ function termCmd(startCmd){const open=termOpen();
 /* the Command Prompt in a tab: the same shape as DebSession for the tab bar (resize, font, focus, close) */
 class CmdSession{constructor(box,startCmd,onexit){box.classList.add('dtcmd');box.__close=onexit;this.box=box;this.P=promptMount(startCmd,box);const i=this.P.input;this.t={focus:()=>i.focus()};this.font(ld('bd95termfs',15))}
  resize(){}font(n){this.box.style.fontSize=n+'px'}close(){}send(k){const i=this.P.input;if(k=='\t')return;i.value+=k;i.focus()}paste(t){this.send(String(t||'').replace(/\r?\n/g,' '))}}
+const TERM_C='⬛ Rudolf (C:)',TERM_LX='🐧 Linux (Debian)',
+ TERM_C_TIP='Command Prompt: Rudolf OS\'s own drive C: (the files File Explorer shows) and its programs: Lua, BlockLua, .BAT files, RPK. Works for every account, Guest too.',
+ TERM_LX_TIP='Linux terminal: Debian, a Linux system of its own beside Rudolf OS (sudo apt install…). It sees your Documents, Pictures, Music, Videos and Downloads, not drive C:.';
 function termUI(W){
  W.body.classList.add('dterm');
  W.body.innerHTML=`<div class='dtbar'><div class='dttabs' role='tablist'></div><button class='dtnew' title='New tab (Ctrl+Shift+T)'>＋</button><span style='flex:1'></span><button class='dtfm' title='Smaller text'>A−</button><button class='dtfp' title='Larger text'>A+</button></div>
@@ -124,9 +127,10 @@ function termUI(W){
  const ctrlBtn=W.body.querySelector("[data-k='Ctrl']");
  const show=t=>{cur=t;tabs.forEach(x=>{x.box.style.display=x==t?'':'none';x.btn.classList.toggle('on',x==t);x.btn.setAttribute('aria-selected',x==t)});keys.style.display=t.kind=='linux'?'':'none';setTimeout(()=>{t.s.resize();t.s.t.focus()},30);W.setTitle(t.title||'Terminal')};
  const add=(kind,startCmd)=>{const box=document.createElement('div');box.className='dtbox';area.appendChild(box);const btn=document.createElement('button');btn.className='dttab';btn.setAttribute('role','tab');
-  btn.innerHTML=`<span>${kind=='linux'?'Debian':'C:'}</span><b title='Close tab'>✕</b>`;tabsEl.appendChild(btn);
+  /* (1.6.3, the owner: which shell a tab is, at a glance: Rudolf OS's own (drive C:) or Linux (Debian)) */
+  btn.innerHTML=`<span>${kind=='linux'?TERM_LX:TERM_C}</span><b title='Close tab'>✕</b>`;btn.title=kind=='linux'?TERM_LX_TIP:TERM_C_TIP;tabsEl.appendChild(btn);
   const t={box,btn,title:'',kind};
-  if(kind=='linux'){linuxTabs++;if(linuxTabs==1)DEB.open++;t.s=new DebSession(box,{onexit:()=>{btn.classList.add('ended')},ontitle:x=>{t.title=x;btn.firstChild.textContent=x.replace(/^rudolf@rudolf: ?/,'')||'Debian';if(cur==t)W.setTitle(x)},onctrl:v=>ctrlBtn.classList.toggle('on',v),onbusy:v=>{if(typeof winProgress=='function')winProgress(W,v,t.bsrc||(t.bsrc='term'+(++debBusyN)))}})}
+  if(kind=='linux'){linuxTabs++;if(linuxTabs==1)DEB.open++;t.s=new DebSession(box,{onexit:()=>{btn.classList.add('ended')},ontitle:x=>{t.title=x;btn.firstChild.textContent=(x=x.replace(/^rudolf@rudolf: ?/,''))?'🐧 Linux: '+x:TERM_LX;if(cur==t)W.setTitle(x)},onctrl:v=>ctrlBtn.classList.toggle('on',v),onbusy:v=>{if(typeof winProgress=='function')winProgress(W,v,t.bsrc||(t.bsrc='term'+(++debBusyN)))}})}
   else{t.s=new CmdSession(box,startCmd,()=>closeTab(t));t.P=t.s.P;t.title='Command Prompt'}
   btn.onclick=e=>{if(e.target.tagName=='B'){closeTab(t);return}show(t)};tabs.push(t);show(t);return t};
  ui.add=add;
@@ -137,8 +141,8 @@ function termUI(W){
     Rudolf OS without Debian offers to set it up.) */
  const newTab=async e=>{const b0=(e&&e.target&&e.target.getBoundingClientRect)?e.target:W.body.querySelector('.dtnew');
   const r=b0.getBoundingClientRect();const ok=await termLinuxReady();ui.linux=ok;
-  const items=[['Command Prompt (C:)',()=>add('cmd'),true,{icon:'⬛'}],
-   ok?['Linux (Debian)',()=>add('linux'),true,{icon:'🐧'}]
+  const items=[['Command Prompt (C:) — Rudolf OS\'s own files and programs',()=>add('cmd'),true,{icon:'⬛'}],
+   ok?['Linux (Debian) — apt and Linux programs',()=>add('linux'),true,{icon:'🐧'}]
    :RD&&termGuest()?['Linux (Debian) — not for Guest: sign in with your own account',null,false,{icon:'🐧'}]
    :(RD?['Set up Linux (Debian)…',()=>termSetup(),true,{icon:'🐧'}]
        :['Linux (Debian) — needs the installed Rudolf OS',null,false,{icon:'🐧'}])];

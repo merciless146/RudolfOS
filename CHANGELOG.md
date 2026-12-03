@@ -11,6 +11,9 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - Fixed: signed in as Guest, the Terminal's ＋ offered "Set up Linux (Debian)…" and its page said an administrator sets Debian up,
   although Debian was set up (the owner, 2026-12-03). A guest never has the Linux terminal: ＋ and Settings › Apps › Linux now say
   so, and no setup page opens.
+- Changed: the Terminal's tabs say which shell each is, "⬛ Rudolf (C:)" (Rudolf OS's own drive C: and its programs: Lua,
+  .BAT, RPK; every account, Guest too) or "🐧 Linux (Debian)" (apt; your Documents, Pictures, Music, Videos and Downloads, not
+  C:), each with a line on what it reaches, and ＋ says the same (the owner, 2026-12-03).
 - New: **Format a USB stick** (docs/plan-1.6.3.md Part 16, items 1, 2, 3 and 6): right-click a stick or memory card in File Explorer's
   Drives › Format…, Settings › Storage and backup › Drives beside each one, and Settings › Update and recovery › Format… beside a
   Rudolf OS stick ("Make it an ordinary stick again"). The dialog says what is on the drive and its size, offers FAT32, exFAT, NTFS or
