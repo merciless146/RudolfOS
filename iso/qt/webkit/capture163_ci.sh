@@ -45,8 +45,12 @@ SOUT=$($SUDO chroot "$R" /bin/sh -c "HOME=/root DBUS_SESSION_BUS_ADDRESS=unix:pa
 timeout 3 tail -f /dev/null 2>/dev/null || sleep 3
 mine() { for p in $(pgrep -u 1000 -x "$1" 2>/dev/null); do [ "$($SUDO readlink /proc/$p/root)" = "$R" ] && echo $p; done; }
 PWLOG=$($SUDO cat "$R/run/rudolf/pipewire.log" 2>/dev/null | grep -v -i 'bus\|rtkit\|realtime' | head -5 | tr '\n' '|')
-ok "1a. sound start: PulseAudio answers" "$([ $SRC = 0 ] && [ -S "$R/run/user/1000/pulse/native" ] && echo 1)" "exit $SRC: $SOUT | pulse.log: $($SUDO tail -n 8 "$R/run/rudolf/pulse.log" 2>&1 | tr '\n' '|')"   # (1.6.3: why PulseAudio made no socket, in the run's own words)
-ok "1b. PipeWire runs as the desktop user, with its socket" "$([ -n "$(mine pipewire)" ] && [ -S "$R/run/user/1000/pipewire-0" ] && echo 1)" "no pipewire process in the layer: $PWLOG"
+# (1.6.3: these two stat the desktop user's runtime folder, which is theirs alone -- 0700, as systemd makes
+#  /run/user/UID (this script makes it so above). The harness itself runs as the build user, who may not enter it,
+#  so `test -S` there said "no socket" while PulseAudio and PipeWire were answering the desktop user's own pactl
+#  and WebKit below; $SUDO stats it, as 1d already did. The assertions are unchanged.)
+ok "1a. sound start: PulseAudio answers" "$([ $SRC = 0 ] && $SUDO test -S "$R/run/user/1000/pulse/native" && echo 1)" "exit $SRC: $SOUT | pulse.log: $($SUDO tail -n 8 "$R/run/rudolf/pulse.log" 2>&1 | tr '\n' '|')"   # (1.6.3: why PulseAudio made no socket, in the run's own words)
+ok "1b. PipeWire runs as the desktop user, with its socket" "$([ -n "$(mine pipewire)" ] && $SUDO test -S "$R/run/user/1000/pipewire-0" && echo 1)" "no pipewire process in the layer: $PWLOG"
 ok "1c. WirePlumber still runs 3 s after it was started" "$([ -n "$(mine wireplumber)" ] && echo 1)" "it quit: $PWLOG"
 ok "1d. pipewire.log is the desktop user's" "$([ "$($SUDO stat -c %u "$R/run/rudolf/pipewire.log" 2>/dev/null)" = 1000 ] && echo 1)" "$($SUDO ls -l "$R/run/rudolf/pipewire.log" 2>&1)"
 # a test microphone (a 440 Hz tone) as the default source, as the computer's own would be
