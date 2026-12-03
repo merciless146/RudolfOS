@@ -12,7 +12,7 @@ regApp('scan',{name:'Scan',icon:'📠',kw:'scan scanner scanning document photo 
 const SCAN_MODES=[['color','Colour'],['grey','Grey'],['bw','Black and white']];
 const SCAN_SIZES=[['whole','The whole glass'],['letter','Letter (8.5 × 11 in)',215.9,279.4],['a4','A4 (210 × 297 mm)',210,297],['a5','A5 (148 × 210 mm)',148,210],['photo','Photo (6 × 4 in)',152.4,101.6],['drawn','Drawn on the preview']];
 function scanStamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+'.'+p(d.getMinutes())}
-async function scanBlob(path){const r=await rd(path);return r.blob?await r.blob():null}
+async function scanBlob(path){const r=await rd(path,{method:'POST'});return r.blob?await r.blob():null}   /* (rudolfd's scan/ answers POST only: a page's picture, a preview and a save's are read with POST too) */
 function scanApp(o){o=o||{};
  const W=appWin('scan','Scan','📠',920,640);W.body.style.cssText='display:flex;flex-direction:column;background:var(--wbg,#fff);min-height:0';
  W.body.innerHTML=`<div class='scn' style='flex:1;display:flex;min-height:0;gap:8px;padding:8px'>

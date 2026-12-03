@@ -25,6 +25,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u == '/api/events/wait') { await new Promise(r => setTimeout(r, 800)); s.writeHead(200); return s.end('{"ok":true,"events":""}') }
     if (u.startsWith('/api/scan/')) {
       const w = u.slice(10); M.asked.push(w); if (q.headers['x-rudolf-token'] != 't') return J({ok: false, error: 'no token'}, 403);
+      if (q.method != 'POST' && w != 'find' && w != 'caps') return J({ok: false, error: 'use POST'}, 405)   // (rude as rudolfd-scan.inc is: every other scan/ answer is POST only, a page's picture too)
       const dir = path.join(SESS, P.get('session') || 'none');
       if (w == 'find') return J({ok: true, scanners: M.found ? [{id: ID, name: 'Office Scanner', model: 'Office Scanner', via: 'network', proto: 'eSCL'}] : []});
       if (w == 'caps') return J((await run(['caps', P.get('id')])).toString());
