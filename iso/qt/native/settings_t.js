@@ -370,6 +370,147 @@ async function checkDisp() {
     ok('D6. Graphics card: Use it for games and the desktop (display?mode=full)', /POST display\?mode=full/.test(since()), since()) }
   natStop();
 }
+/* (1.6.3 Part 3, PR 5's known differences closed, native-settings-gaps): Display's previews drawn as the page draws them -- the icon style
+   preview's eight icons (icSvg) and the title bar styles' own looks (twApply), each cut out of the page's window and the native one and
+   compared as the pages are (pxdiff, under 2 %), for every icon style and title bar style, the three colours, dark, and the icons matched
+   to the wallpaper (its colours, and a picture) */
+const DG = [{icstyle: 'rudolf', twstyle: 'standard', twacm: 'normal'}, {icstyle: 'flat', twstyle: 'wire', twacm: 'negative'}, {icstyle: 'circle', twstyle: 'mono', twacm: 'comp'},
+  {icstyle: 'outline', twstyle: 'candy', twacm: 'normal'}, {icstyle: 'glyph', twstyle: 'retro', twacm: 'negative'}, {icstyle: 'glass', twstyle: 'standard', twacm: 'comp'},
+  {icstyle: 'retro', twstyle: 'wire', twacm: 'normal'}, {icstyle: 'sticker', twstyle: 'candy', twacm: 'comp', accent: '#fde047'},
+  {dm: 'dark', icstyle: 'rudolf', twstyle: 'retro', twacm: 'normal', icdyn: true}, {dm: 'dark', icstyle: 'flat', twstyle: 'mono', twacm: 'negative', icdyn: true, dyn: 'stag'},
+  {dm: 'dark', icstyle: 'circle', twstyle: 'wire', twacm: 'comp', icdyn: true, bs: 'gradient', b1: '#f5f5dc', b2: '#fde68a'}];
+async function checkDispPrev() {
+  for (let i = 0; i < DG.length; i++) { const set = Object.assign({}, DG[i].dm == 'dark' ? MODES.dark : MODES.light, DG[i]), nm = `G${i + 1}`; if (process.env.SET_DG && !process.env.SET_DG.split(',').includes(String(i + 1))) continue;
+    MODES[nm] = set; const {ctx, p} = await signin(nm); const P = {};
+    await p.evaluate(() => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings('disp'); SW.el.style.left = '120px'; SW.el.style.top = '60px' });
+    for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) } await p.mouse.move(5, 5);
+    for (const n of ['twprev', 'icprev']) { await p.evaluate(n => SW.body.querySelector('.' + n).scrollIntoView({block: 'center'}), n); await p.clock.runFor(300); await wait(400);
+      const f = path.join(OUT, `dg-${nm}-${n}.page.png`); await p.screenshot({path: f}); P[n] = {f, b: await p.evaluate(n => { const r = SW.body.querySelector('.' + n).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }, n)} }
+    await ctx.close(); delete MODES[nm];
+    ST.state(D, set, MORE); natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+    try {
+      for (const n of ['twprev', 'icprev']) { const bd = rect('body'); for (let k = 0; k < 120; k++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(150) }
+        xdo('mousemove 5 5'); await wait(600); const f = path.join(OUT, `dg-${nm}-${n}.nat.png`); sh(`import -window root ${f}`);
+        const d = px(P[n].f, f, P[n].b, rect(n), path.join(OUT, `dg-${nm}-${n}`));
+        ok(`${nm}. ${n == 'twprev' ? `Title bars' preview, ${set.twstyle} in ${set.twacm}` : `Icon style preview's eight icons, ${set.icstyle}`}${set.icdyn ? ' (matched to the wallpaper' + (set.dyn ? ', ' + set.dyn : '') + ')' : ''}${set.dm == 'dark' ? ', dark' : ''}: ${d.pct}% of its pixels differ from the page's`, d.pct < LIMIT, {page: P[n].b, native: rect(n), box: d.box}) }
+    } finally { natStop(); await wait(300) }
+  }
+}
+/* (the same, for what covers the whole screen: the page's Settings opened at Display in the state SET (and MORE's storage), F(p) done on it,
+   the whole screen taken) */
+const sysBase = () => { try { return JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.base.json'))).data.bd95sys || '{}') } catch (e) { return {} } };
+async function pageDisp(set, more, F, f) {
+  const keep = Object.assign({}, MORE); Object.assign(MORE, more || {}); MODES._dg = set; const {ctx, p} = await signin('_dg'); delete MODES._dg;
+  try {
+    await p.evaluate(() => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings('disp'); SW.el.style.left = '120px'; SW.el.style.top = '60px' });
+    for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) } await p.mouse.move(5, 5); const r = await F(p); await wait(300); if (f) await p.screenshot({path: f}); return r;
+  } finally { await ctx.close(); for (const k in MORE) delete MORE[k]; Object.assign(MORE, keep) }
+}
+const scrollNat = async n => { const bd = rect('body'); for (let k = 0; k < 120; k++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(150) } xdo('mousemove 5 5'); await wait(500) };
+const acts = () => lines('act').join('\n');
+/* the lock screen's Preview: the page's overlay and the native one, the whole screen compared (under 2 %), for the desktop's background (a
+   dynamic one; its colours with a gradient, blurred), a colour, and a picture of its own; the clock large, small and none; the three places;
+   the account shown and not; then a key (or a click) closes it */
+const LKG = [{set: {dyn: 'stag'}, lk: {bg: 'desktop', blur: 0, dim: 30, clock: 'large', pos: 'center', user: true}},
+  {set: {bs: 'gradient', b1: '#0f766e', b2: '#7c3aed'}, lk: {bg: 'desktop', blur: 6, dim: 10, clock: 'small', pos: 'left', user: true}},
+  {set: {dm: 'dark'}, lk: {bg: 'color', color: '#7c2d12', blur: 0, dim: 50, clock: 'off', pos: 'bottom', user: false}},
+  {set: {}, lk: {bg: 'picture', blur: 3, dim: 0, clock: 'large', pos: 'bottom', user: true}, pic: true}];
+async function checkLockPrev() {
+  let pic = null; if (LKG.some(x => x.pic)) { const f = path.join(D, 'lkpic.jpg');
+    cp.execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nim = Image.new("RGB", (480, 270))\nfor y in range(270):\n  for x in range(480): im.putpixel((x, y), (x // 2, y, 120 + (x + y) % 100))\nim.save(sys.argv[1], quality=90)', f]);
+    pic = 'data:image/jpeg;base64,' + fs.readFileSync(f).toString('base64') }
+  for (let i = 0; i < LKG.length; i++) { const G = LKG[i], nm = `L${i + 1}`, set = Object.assign({}, G.set.dm == 'dark' ? MODES.dark : MODES.light, G.set), more = {bd95sys: Object.assign(sysBase(), {lk: Object.assign({color: '#1e3a8a'}, G.lk)})};
+    if (G.pic) more.bd95lkpic = pic;
+    const fp = path.join(OUT, `lk-${nm}.page.png`); await pageDisp(set, more, async p => { await p.evaluate(() => SW.body.querySelector('.lkprev').click()); await p.clock.runFor(400) }, fp);
+    ST.state(D, set, Object.assign({}, MORE, more)); natStart('disp', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+    try {
+      await scrollNat('lkprev'); click(rect('lkprev')); await until(() => /lock preview \d+x\d+/.test(acts()), 4000); xdo('mousemove 1275 795'); await wait(1200); const fn = path.join(OUT, `lk-${nm}.nat.png`); sh(`import -window root ${fn}`);
+      const d = px(fp, fn, [0, 0, 1280, 800], [0, 0, 1280, 800], path.join(OUT, `lk-${nm}`));
+      ok(`${nm}. Lock and sign-in screen's Preview (${G.lk.bg}${G.set.dyn ? ' ' + G.set.dyn : G.set.bs ? ' ' + G.set.bs : ''}, blur ${G.lk.blur}, darken ${G.lk.dim}, clock ${G.lk.clock}, ${G.lk.pos}, account ${G.lk.user ? 'shown' : 'hidden'}${G.set.dm == 'dark' ? ', dark' : ''}): the whole screen as the page's overlay, ${d.pct}% of its pixels differ`, d.pct < LIMIT, {box: d.box, acts: lines('act').slice(-3)});
+      if (i == 0) { xdo('mousemove 600 400'); await wait(500); const still = !/lock preview closed/.test(acts()); xdo('key Escape'); const closed = await until(() => /lock preview closed/.test(acts()), 3000);
+        ok(`${nm}b. ...the pointer moving leaves it; a key closes it (and the screen shows Settings again)`, still && closed, lines('act').slice(-3)) }
+      else if (i == 1) { click([600, 400, 1, 1]); ok(`${nm}b. ...a click closes it`, await until(() => /lock preview closed/.test(acts()), 3000), lines('act').slice(-3)) }
+    } finally { natStop(); await wait(300) }
+  }
+}
+/* the screen saver's preview and Preview: moving (two pictures of its box 0.6 s apart differ), each change of the style or of "Show the time" starting
+   it again in that style; Preview fills the screen in the style chosen (the page's own Preview's colours: the mean of the screen within 12 of
+   the page's), and the pointer moving ends it */
+async function checkSaver() {
+  const set = MODES.light, mean = f => JSON.parse(cp.execFileSync('python3', ['-c', 'import sys, json\nfrom PIL import Image, ImageStat\nprint(json.dumps(ImageStat.Stat(Image.open(sys.argv[1]).convert("RGB")).mean))', f]).toString());
+  const fp = path.join(OUT, 'ss-bubbles.page.png'); await pageDisp(set, {}, async p => { await p.evaluate(() => { const s = SW.body.querySelector('#ssst'); s.value = 'bubbles'; s.dispatchEvent(new Event('change')); SW.body.querySelector('.ssprev').click() }); for (let k = 0; k < 4; k++) { await p.clock.runFor(250); await wait(100) } }, fp);
+  ST.state(D, set, MORE); natStart('disp', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+  try {
+    await scrollNat('sspc'); const r = rect('sspc'), a = path.join(OUT, 'ss-a.nat.png'), b = path.join(OUT, 'ss-b.nat.png'); sh(`import -window root -crop ${r[2]}x${r[3]}+${r[0]}+${r[1]} ${a}`); await wait(600); sh(`import -window root -crop ${r[2]}x${r[3]}+${r[0]}+${r[1]} ${b}`);
+    const d = px(a, b, [0, 0, r[2], r[3]], [0, 0, r[2], r[3]], path.join(OUT, 'ss-move'));
+    ok(`S1. Screen saver: its preview moves (Starfield, the time shown: ${d.pct}% of the box changed in 0.6 s)`, /saver 0 240x135 time 1/.test(acts()) && d.pct > 0, [d.pct, lines('act').filter(x => /saver/.test(x))]);
+    { const k = rect('ssst'); click(k); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / 8; xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + 5.5 * rh)}`); await wait(200); xdo('click 1'); await until(() => /saver 5 240x135/.test(acts()), 3000);
+      ok('S2. ...Style Bubbles: the preview starts again in it, kept at once (bd95sys.ssstyle)', /saver 5 240x135 time 1/.test(acts()) && JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data.bd95sys || '{}').ssstyle == 'bubbles', lines('act').slice(-4)) }
+    { await scrollNat('ssprev'); click(rect('ssprev')); await until(() => /saver 5 1280x800/.test(acts()), 3000); await wait(1500); const f = path.join(OUT, 'ss-bubbles.nat.png'); sh(`import -window root ${f}`); const A = mean(fp), B = mean(f);
+      ok(`S3. ...Preview: Bubbles over the whole screen (1280x800), as the page's Preview (the screen's mean colour ${B.map(Math.round)} against the page's ${A.map(Math.round)})`, /saver 5 1280x800 time 1/.test(acts()) && A.every((v, i) => Math.abs(v - B[i]) < 12), lines('act').slice(-3));
+      xdo('mousemove 300 300'); await wait(200); xdo('mousemove 320 330'); ok('S4. ...the pointer moving ends it', await until(() => /saver ended/.test(acts()), 3000), lines('act').slice(-3)) }
+    { await scrollNat('sstime'); click(rect('sstime')); ok('S5. ..."Show the time" unticked: the preview starts again without it', await until(() => /saver 5 240x135 time 0/.test(acts()), 3000), lines('act').slice(-3)) }
+  } finally { natStop(); await wait(300) }
+}
+/* Displays' arrangement (mon61.js monUi) with three monitors (the stand-in's DIR/monitors, as rudolf-display writes /run/rudolf/monitors):
+   the section cut out of the page's window and the native one and compared (under 2 %); then a workspace chosen (the other display that
+   showed it takes the first's) and Keep this arrangement (screen/arrange?set=NAME=WS,...), and Make main (the second display first) */
+const MON3 = {key: 'DUMMY0+DUMMY1+HDMI-1', monitors: [{name: 'DUMMY1', x: 1280, y: 0, w: 1024, h: 768, ws: 2, main: false}, {name: 'DUMMY0', x: 0, y: 0, w: 1280, h: 800, ws: 1, main: true},
+  {name: 'HDMI-1', x: 2304, y: 0, w: 1920, h: 1080, ws: 3, main: false}]};
+async function checkMonitors() {
+  const fm = path.join(D, 'monitors'), set = MODES.light, mons = () => JSON.parse(fs.readFileSync(fm, 'utf8')).monitors;
+  const c0 = () => calls().length; let mark = c0(); const since = () => calls().slice(mark);
+  fs.writeFileSync(fm, JSON.stringify(MON3));
+  try {
+    const fp = path.join(OUT, 'mon-M1.page.png'); const pb = await pageDisp(set, {}, async p => { await p.evaluate(() => SW.body.querySelector('#dmons').scrollIntoView({block: 'center'})); await p.clock.runFor(300); await wait(400);
+      return p.evaluate(() => { const r = SW.body.querySelector('#dmons').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }) }, fp);
+    ST.state(D, set, MORE); natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+    try {
+      await scrollNat('dmonsave'); await scrollNat('dmons'); await wait(300); const fn = path.join(OUT, 'mon-M1.nat.png'); sh(`import -window root ${fn}`); const a = rect('dmons');
+      const d = px(fp, fn, pb, [a[0], a[1], pb[2], pb[3]], path.join(OUT, 'mon-M1'));
+      ok(`M1. Displays with three monitors (DUMMY0 the main one, DUMMY1, HDMI-1): their picture, a row each, Keep this arrangement, as the page's: ${d.pct}% of its pixels differ`, d.pct < LIMIT && !!rect('dmon2') && !!rect('dmonpic') && !!rect('dmonl2'), {page: pb, native: a, box: d.box});
+      { mark = c0(); const k = rect('dmon0'); click(k); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / 3; xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + 1.5 * rh)}`); await wait(200); xdo('click 1');
+        await until(() => /dmon 2 1 3/.test(acts()), 3000); await scrollNat('dmonsave'); click(rect('dmonsave')); await until(() => /POST screen\/arrange/.test(since()), 4000); await wait(400); const L = mons();
+        ok('M2. ...Workspace 2 on the main display (the display that showed it takes Workspace 1), Keep this arrangement: screen/arrange?set=DUMMY0=2,DUMMY1=1,HDMI-1=3, "Kept for these displays."',
+          /POST screen\/arrange\?set=DUMMY0%3D2%2CDUMMY1%3D1%2CHDMI-1%3D3/.test(since()) && /dmonm Kept for these displays\./.test(acts()) && L[0].name == 'DUMMY0' && L[0].ws == 2 && L[1].ws == 1, [since(), L.map(x => x.name + '=' + x.ws)]) }
+      { await wait(2000); await until(() => rect('dmonl1'), 4000); mark = c0(); await scrollNat('dmonl1'); click(rect('dmonl1')); await until(() => /POST screen\/arrange/.test(since()), 4000); await wait(400); const L = mons();
+        ok('M3. ...Make main on the second display: DUMMY1 first (screen/arrange?set=DUMMY1=1,DUMMY0=2,HDMI-1=3), the main one', /POST screen\/arrange\?set=DUMMY1%3D1%2CDUMMY0%3D2%2CHDMI-1%3D3/.test(since()) && L[0].name == 'DUMMY1' && L[0].main && !L[1].main, [since(), L.map(x => x.name + '=' + x.ws)]) }
+    } finally { natStop(); await wait(300) }
+  } finally { try { fs.unlinkSync(fm) } catch (e) {} }
+}
+/* Picture's Choose from my files… (wallpaper31.js wpFromFiles, apps25a.js pickVfsFile): an account whose files are on the disk (the stand-in's
+   home/*, DIR/dh/ACCOUNT) chooses from them in "Choose a picture for the desktop": Documents first, ⬆ to the home, its folders as C: names
+   them, only pictures (no hidden files), Enter opening one (a double-click too, not driven here); the picture then kept as From this computer… keeps it. An account
+   whose files are in the page's own storage is told so */
+async function checkPick() {
+  const H = path.join(D, 'dh', 'uAnnA1b2'), SET = () => JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data['bd95set:uAnnA1b2'] || '{}');
+  for (const d of ['Documents', 'Pictures/Holiday']) fs.mkdirSync(path.join(H, d), {recursive: true});
+  fs.writeFileSync(path.join(H, 'Documents/notes.txt'), 'hello\n'); fs.writeFileSync(path.join(H, 'Pictures/readme.txt'), 'x');
+  cp.execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nImage.new("RGB", (64, 36), (234, 88, 12)).save(sys.argv[1])\nImage.new("RGB", (8, 8)).save(sys.argv[2])', path.join(H, 'Pictures/sunset.png'), path.join(H, 'Pictures/.hidden.png')]);
+  const pick = () => lines('act').filter(x => /^pick /.test(x)).pop() || '';
+  try {
+    { ST.state(D, MODES.light, MORE); natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+      try { await scrollNat('wpf'); click(rect('wpf')); const said = await until(() => /wpm Your files are in the desktop's own storage/.test(acts()), 3000);
+        ok('P1. Choose from my files…, an account whose files are in the page\'s own storage: told so (only the desktop opens it), no window', said && !rect('pklist'), lines('act').slice(-2)) } finally { natStop(); await wait(300) } }
+    fs.writeFileSync(path.join(D, 'diskhome'), '1');
+    const base = JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data.bd95user), user = Object.assign({}, base, {accts: base.accts.map(a => a.id == 'uAnnA1b2' ? Object.assign({}, a, {disk: 1}) : a)});
+    ST.state(D, MODES.light, Object.assign({}, MORE, {bd95user: user})); natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+    try {
+      await scrollNat('wpf'); click(rect('wpf')); await until(() => rect('pklist') && /^pick /.test(pick()), 4000); await wait(500); const p0 = pick();
+      click(rect('pkup')); await until(() => /^pick C:\\USERS\\ANN rows/.test(pick()), 3000); const p1 = pick();
+      ok('P2. ...an account whose files are on the disk: "Choose a picture for the desktop" from C:\\USERS\\ANN\\DOCUMENTS (no pictures there), ⬆ to C:\\USERS\\ANN: DOCUMENTS, PICTURES',
+        p0 == 'pick C:\\USERS\\ANN\\DOCUMENTS rows ' && p1 == 'pick C:\\USERS\\ANN rows DOCUMENTS|PICTURES', [p0, p1]);
+      xdo('key Down'); await wait(200); xdo('key Return'); await until(() => /PICTURES rows/.test(pick()), 3000); const p2 = pick();
+      ok('P3. ...Enter on PICTURES: its folder first, then its pictures (not readme.txt, not .hidden.png)', p2 == 'pick C:\\USERS\\ANN\\PICTURES rows Holiday|sunset.png', p2);
+      const r = rect('pklist'); xdo('key Down'); await wait(200);
+      xdo('key Return'); await until(() => /GET home\/read/.test(acts()), 3000); await wait(800);
+      ok('P4. ...sunset.png opened: read through home/read, the window closed, the picture kept (idbm/put) and shown as the Picture', /GET home\/read\?acct=uAnnA1b2&path=Pictures%2Fsunset\.png 200/.test(acts()) && !rect('pklist') && /POST idbm\/put/.test(acts()), [r, lines('act').slice(-4)]);
+      click(rect('apply')); await until(() => rect('dialog'), 3000); xdo('key Return'); await until(() => SET().wpimg, 4000); const st = SET();
+      ok('P5. ...Apply: wpimg its ID, wpname "sunset.png", no dynamic background', !!st.wpimg && st.wpname == 'sunset.png' && !st.dyn, [st.wpimg, st.wpname, st.dyn]);
+      { await scrollNat('wpf'); click(rect('wpf')); await until(() => rect('pklist'), 4000); await wait(400); click(rect('pkc')); ok('P6. ...Cancel closes it', await until(() => !rect('pklist'), 3000) && /pick cancelled/.test(acts()), lines('act').slice(-2)) }
+    } finally { natStop(); await wait(300) }
+  } finally { for (const f of ['diskhome']) try { fs.unlinkSync(path.join(D, f)) } catch (e) {} fs.rmSync(H, {recursive: true, force: true}) }
+}
 // ---- Bluetooth (bt51.js btPanel; the stand-in's bt/* keep the status in DIR/bt.json): each device's buttons, Search, found, the pairing question, Off
 async function checkBt() {
   ST.state(D, MODES.light, MORE); for (const f of ['bt.json', 'btask']) try { fs.unlinkSync(path.join(D, f)) } catch (e) {}
@@ -790,6 +931,11 @@ const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')
   if (only('checklist') || only('km-checklist')) await checkKbdMouse();
   if (only('checklist') || only('vam-checklist')) await checkVolAccMm();
   if (only('checklist') || only('disp-checklist')) await checkDisp();
+  if (only('checklist') || only('dispgaps-checklist') || only('dispprev-checklist')) await checkDispPrev();
+  if (only('checklist') || only('dispgaps-checklist') || only('lockprev-checklist')) await checkLockPrev();
+  if (only('checklist') || only('dispgaps-checklist') || only('saver-checklist')) await checkSaver();
+  if (only('checklist') || only('dispgaps-checklist') || only('mon-checklist')) await checkMonitors();
+  if (only('checklist') || only('dispgaps-checklist') || only('pick-checklist')) await checkPick();
   if (only('checklist') || only('bt-checklist')) await checkBt();
   if (only('checklist') || only('remote-checklist')) await checkRemote();
   if (only('checklist') || only('mob-checklist')) await checkMob();

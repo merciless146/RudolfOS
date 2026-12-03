@@ -195,8 +195,8 @@ void p_label_named(const char *n, GtkWidget *w)
 }
 static void rect_line(GString *s, const char *n, GtkWidget *w)
 {
-	if (!w || !gtk_widget_get_mapped(w)) return; int x, y, ox, oy; gdk_window_get_origin(gtk_widget_get_window(SW->win), &ox, &oy);
-	gtk_widget_translate_coordinates(w, SW->win, 0, 0, &x, &y); g_string_append_printf(s, "rect %s %d %d %d %d\n", n, ox + x, oy + y, gtk_widget_get_allocated_width(w), gtk_widget_get_allocated_height(w));
+	if (!w || !gtk_widget_get_mapped(w)) return; int x, y, ox, oy; GtkWidget *top = gtk_widget_get_toplevel(w);   /* (a window of its own, as Choose from my files…'s, from its own) */
+	gdk_window_get_origin(gtk_widget_get_window(top), &ox, &oy); if (!gtk_widget_translate_coordinates(w, top, 0, 0, &x, &y)) return; g_string_append_printf(s, "rect %s %d %d %d %d\n", n, ox + x, oy + y, gtk_widget_get_allocated_width(w), gtk_widget_get_allocated_height(w));
 }
 static void state_more(GString *s);
 static gboolean state_write(gpointer d)
@@ -1058,10 +1058,11 @@ static gboolean logo_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	(void)w; return TRUE;
 }
 static void logo_free(gpointer p) { Logo *l = p; g_free(l->t); g_free(l->sub); g_free(l->mark); if (l->px) g_object_unref(l->px); g_free(l); }
+GdkPixbuf *s_logo_px(void) { GInputStream *in = g_memory_input_stream_new_from_data(LOGO_PNG, sizeof LOGO_PNG, NULL); GdkPixbuf *p = gdk_pixbuf_new_from_stream(in, NULL, NULL); g_object_unref(in); return p; }
 GtkWidget *s_logo_block(const char *title, const char *sub, const char *mark, int warn)
 {
 	Logo *l = g_new0(Logo, 1); l->t = g_strdup(title); l->sub = g_strdup(sub); l->mark = mark ? g_strdup(mark) : NULL; l->warn = warn;
-	GInputStream *in = g_memory_input_stream_new_from_data(LOGO_PNG, sizeof LOGO_PNG, NULL); GdkPixbuf *p = gdk_pixbuf_new_from_stream(in, NULL, NULL); g_object_unref(in);
+	GdkPixbuf *p = s_logo_px();
 	if (p) { l->px = gdk_pixbuf_get_width(p) == 64 ? p : gdk_pixbuf_scale_simple(p, 64, 64, GDK_INTERP_BILINEAR); if (l->px != p) g_object_unref(p); }
 	GtkWidget *w = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(w), "set-logo", l, logo_free); g_signal_connect(w, "draw", G_CALLBACK(logo_draw), l);
 	gtk_widget_set_size_request(w, -1, R(fmax(64, logo_tb(l)))); return w;

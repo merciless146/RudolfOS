@@ -31,9 +31,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const live = await q('JSON.parse(JSON.stringify(SSLIVE))');
   if (WRITE) { const o = {}; for (const k of keys) o[k] = live[k] || []; fs.writeFileSync(IDX, JSON.stringify(o, null, 0).replace(/\],\[/g, '],\n[').replace(/":\[/g, '":\n[') + '\n'); console.log('wrote ' + IDX + ' (' + keys.map(k => o[k].length).reduce((a, x) => a + x, 0) + ' entries)') }
   /* (1.6.3 Part 3) Display Properties' keys and defaults as the live page has them after every module (fonts47.js's renamed font,
-     native25.js's ?? defaults), and DYN's backgrounds as the built page names their thumbnails: desktop/settings-disp.json, which the
+     native25.js's ?? defaults), and DYN's backgrounds as the built page names their thumbnails and their pictures (1.6.3: the lock screen's Preview and the icons' preview draw them): desktop/settings-disp.json, which the
      native Settings' mksettings.py reads */
-  const disp = await q("JSON.stringify({DKEYS,DEFS:DEFS.disp,ACMODES,ST_NAMES,ST_OF:typeof ST_OF=='object'?ST_OF:{},DYN_LIVE,DYN:Object.fromEntries(Object.keys(DYN).map(k=>[k,{n:DYN[k].n,tl:DYN[k].tl,td:DYN[k].td}]))})");
+  const disp = await q("JSON.stringify({DKEYS,DEFS:DEFS.disp,ACMODES,ST_NAMES,ST_OF:typeof ST_OF=='object'?ST_OF:{},DYN_LIVE,DYN:Object.fromEntries(Object.keys(DYN).map(k=>[k,{n:DYN[k].n,tl:DYN[k].tl,td:DYN[k].td,l:DYN[k].l,d:DYN[k].d}]))})");
   /* (and each drop-down of the page as it shows it: its id and its options, value and words) */
   await q("SW.show('disp',1)"); await wait(800);
   const sels = await q("JSON.stringify(Object.fromEntries([...SW.body.querySelectorAll('.sc select[id]')].map(s=>[s.id,[...s.options].map(o=>[o.value,o.textContent])])))");

@@ -396,8 +396,8 @@ out.append('typedef struct { const char *id; const char *const (*o)[2]; int n; }
 out.append('static const SetDSel DSELS[] = {' + ','.join('{ %s, DSEL_%s, %d }' % (cstr(k), k, len(v)) for k, v in dsp['SELECTS'].items()) + '};')
 wpf = jsconst(rd('wallpaper31.js'), 'WP_FITS', 'wallpaper31.js')
 out.append('static const char *const WPFITS[][2] = {' + ','.join('{ %s, %s }' % (cstr(a), cstr(b)) for a, b in wpf) + '};')
-out.append('typedef struct { const char *k, *n, *tl, *td; int live; } SetDyn;')
-out.append('static const SetDyn DYNS[] = {' + ','.join('{ %s, %s, %s, %s, %d }' % (cstr(k), cstr(v['n']), cstr(v.get('tl') or ''), cstr(v.get('td') or ''), 1 + dsp['DYN_LIVE'].index(k) if k in dsp['DYN_LIVE'] else 0) for k, v in dsp['DYN'].items()) + '};')   # (live: its place among the moving ones, from 1)
+out.append('typedef struct { const char *k, *n, *tl, *td, *l, *d; int live; } SetDyn;')   # (l, d: its pictures, 1.6.3)
+out.append('static const SetDyn DYNS[] = {' + ','.join('{ %s, %s, %s, %s, %s, %s, %d }' % (cstr(k), cstr(v['n']), cstr(v.get('tl') or ''), cstr(v.get('td') or ''), cstr(v.get('l') or ''), cstr(v.get('d') or ''), 1 + dsp['DYN_LIVE'].index(k) if k in dsp['DYN_LIVE'] else 0) for k, v in dsp['DYN'].items()) + '};')   # (live: its place among the moving ones, from 1)
 out.append('static const unsigned char LOGO_PNG[] = {' + ','.join(str(b) for b in png) + '};')
 # ---------------------------------------------------------------- (1.6.3 Part 3, PR 6) Mobile network: modem59.js's MDM_STATE, mobile60.js's MOB_MODE
 mdm = jsconst(rd('modem59.js'), 'MDM_STATE', 'modem59.js'); mobm = jsconst(rd('mobile60.js'), 'MOB_MODE', 'mobile60.js')

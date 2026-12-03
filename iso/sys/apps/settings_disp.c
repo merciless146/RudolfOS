@@ -5,7 +5,9 @@
  * the page's whole). As the page: a working copy of DKEYS (the keys and defaults the live page has after every module:
  * desktop/settings-disp.json, read by mksettings.py) until Apply (secFooter), saved as persistS saves them (bd95set:ACCT).
  * Done so far: the backgrounds (each one's thumbnail from the page's own a/NAME.jpg), Appearance, Background style, Color 1 / Color 2,
- * Font, Font size, Window and Icon text colour, Icon size. GPL-2.0-or-later.
+ * Font, Font size, Window and Icon text colour, Icon size. PR 5's known differences closed (native-settings-gaps): the lock screen's
+ * Preview, the icon style preview's eight icons, the title bar styles' looks, the screen saver's moving preview and its Preview,
+ * Displays' arrangement of two or three monitors, and Choose from my files… for an account whose files are on the disk. GPL-2.0-or-later.
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -39,7 +41,8 @@ static const char *g(const char *k) { int i = ki(k); return i < 0 ? "null" : eff
 static char *gs(const char *k) { const char *j = g(k); if (*j != '"') return g_strdup(j); char *w = g_strdup_printf("{\"x\":%s}", j); RuiJ *o = rui_jparse(w); g_free(w); char *r = g_strdup(set_jstr(o, "x", "")); rui_jfree(o); return r; }
 static double gn(const char *k) { return g_ascii_strtod(g(k), NULL); }
 static int dirty(void) { for (int i = 0; i < NK; i++) if (strcmp(eff(W_, i), eff(C_, i))) return 1; return 0; }
-static void set(const char *k, char *json) { int i = ki(k); if (i < 0) { g_free(json); return; } g_free(W_[i]); W_[i] = json; set_note("disp %s %s", k, json); p_footer_update(); set_state_soon(); }
+static GtkWidget *PV[2];   /* (the title bars' and the icons' previews: drawn again at each change, as the page's live S) */
+static void set(const char *k, char *json) { int i = ki(k); if (i < 0) { g_free(json); return; } g_free(W_[i]); W_[i] = json; set_note("disp %s %s", k, json); p_footer_update(); set_state_soon(); for (int j = 0; j < 2; j++) if (PV[j]) gtk_widget_queue_draw(PV[j]); }
 static void sets(const char *k, const char *v) { char *e = set_jesc(v); set(k, g_strdup_printf("\"%s\"", e)); g_free(e); }
 static void commit(int all)
 {
@@ -81,20 +84,29 @@ static gboolean th_press(GtkWidget *w, GdkEventButton *e, gpointer d)
 }
 /* (a .webp thumbnail: libwebp, opened when first needed, as GTK's picture loaders may have no WebP) */
 static void px_free(guchar *p, gpointer d) { (void)d; free(p); }
+static const char *WM; static size_t WN;
 static GdkPixbuf *webp_load(const char *f)
 {
 	static void *lib; static int tried; typedef uint8_t *(*Dec)(const uint8_t *, size_t, int *, int *);
 	if (!tried) { tried = 1; lib = dlopen("libwebp.so.7", RTLD_NOW | RTLD_LOCAL); }
-	Dec dec = lib ? (Dec)dlsym(lib, "WebPDecodeRGBA") : NULL; gchar *b = NULL; gsize n = 0; if (!dec || !g_file_get_contents(f, &b, &n, NULL)) return NULL;
-	int w = 0, h = 0; uint8_t *px = dec((const uint8_t *)b, n, &w, &h); g_free(b); if (!px) return NULL;
+	Dec dec = lib ? (Dec)dlsym(lib, "WebPDecodeRGBA") : NULL; gchar *b = NULL; gsize n = 0; if (!dec || (f && !g_file_get_contents(f, &b, &n, NULL))) return NULL;
+	if (!f) { b = (gchar *)WM; n = WN; } int w = 0, h = 0; uint8_t *px = dec((const uint8_t *)b, n, &w, &h); if (f) g_free(b); if (!px) return NULL;
 	return gdk_pixbuf_new_from_data(px, GDK_COLORSPACE_RGB, TRUE, 8, w, h, w * 4, px_free, NULL);
 }
+static GdkPixbuf *webp_mem(const char *b, size_t n) { WM = b; WN = n; return webp_load(NULL); }   /* (a .webp's bytes: Choose from my files…) */
+static GdkPixbuf *www_pic(const char *rel) { if (!rel || !*rel) return NULL; char *f = g_build_filename(www(), rel, NULL); GdkPixbuf *p = g_str_has_suffix(f, ".webp") ? webp_load(f) : gdk_pixbuf_new_from_file(f, NULL); g_free(f); return p; }
 static void th_free(gpointer p) { Thumb *t = p; if (t->pb) g_object_unref(t->pb); g_free(t); }
 static void th_load(Thumb *t, int light)
 {
 	const SetDyn *d = NULL; for (guint i = 0; i < G_N_ELEMENTS(DYNS); i++) if (!strcmp(DYNS[i].k, t->k)) d = &DYNS[i];
-	if (!d) return; const char *rel = light ? d->tl : d->td; if (!*rel) return; char *f = g_build_filename(www(), rel, NULL);
-	t->pb = g_str_has_suffix(f, ".webp") ? webp_load(f) : gdk_pixbuf_new_from_file(f, NULL); g_free(f);
+	if (d) t->pb = www_pic(light ? d->tl : d->td);
+}
+/* (the dynamic background's picture as the page shows it, DYN's l or d, read again when it or the appearance changes) */
+static GdkPixbuf *dyn_pic(void)
+{
+	static GdkPixbuf *pb; static char key[64]; char *dy = gs("dyn"), k[64]; int lt = light_now(); snprintf(k, sizeof k, "%d%s", lt, dy);
+	if (strcmp(k, key)) { if (pb) g_object_unref(pb); pb = NULL; snprintf(key, sizeof key, "%s", k); for (guint i = 0; *dy && i < G_N_ELEMENTS(DYNS); i++) if (!strcmp(DYNS[i].k, dy)) pb = www_pic(lt ? DYNS[i].l : DYNS[i].d); }
+	g_free(dy); return pb;
 }
 static double grid_lay(void *d, double x, double y, double w)
 {
@@ -156,6 +168,103 @@ static GtkWidget *colour(const char *k, double w)
 {
 	GtkWidget *a = gtk_drawing_area_new(); gtk_widget_set_can_focus(a, TRUE); gtk_widget_add_events(a, GDK_BUTTON_PRESS_MASK); gtk_widget_set_size_request(a, (int)lround(w * s_z()), (int)lround(27 * s_z()));
 	g_signal_connect(a, "draw", G_CALLBACK(colour_draw), (gpointer)k); g_signal_connect(a, "button-press-event", G_CALLBACK(colour_press), (gpointer)k); p_label_named(k, a); return a;
+}
+
+/* ================================================================== the page's colour arithmetic (a11y25.js icRgb2hsl, icHsl2hex; accent56.js
+   acVariant, acInk) and its icons (a11y25.js icSvg: IC_G's symbols on IC_STYLES' tiles, drawn as their SVG draws them) */
+static unsigned hu(const char *h) { double r, g2, b; rgb_of(*h == '#' ? h : "#2563eb", &r, &g2, &b); return (unsigned)lround(r * 255) << 16 | (unsigned)lround(g2 * 255) << 8 | (unsigned)lround(b * 255); }
+static void hsl(unsigned c, double *h, double *s, double *l)
+{
+	double r = (c >> 16) / 255.0, g2 = (c >> 8 & 255) / 255.0, b = (c & 255) / 255.0, mx = fmax(r, fmax(g2, b)), mn = fmin(r, fmin(g2, b)), d = mx - mn; *l = (mx + mn) / 2 * 100; *h = *s = 0;
+	if (d > 0) { *s = (*l > 50 ? d / (2 - mx - mn) : d / (mx + mn)) * 100; *h = 60 * (mx == r ? (g2 - b) / d + (g2 < b ? 6 : 0) : mx == g2 ? (b - r) / d + 2 : (r - g2) / d + 4); }
+}
+static unsigned hslu(double h, double s, double l)
+{
+	h = fmod(fmod(h, 360) + 360, 360); s /= 100; l = fmax(0, fmin(100, l)) / 100; double a = s * fmin(l, 1 - l); unsigned c = 0;
+	for (int n = 0; n < 3; n++) { double k = fmod((n ? 12 - 4 * n : 0) + h / 30, 12); c = c << 8 | (unsigned)lround(255 * (l - a * fmax(-1, fmin(k - 3, fmin(9 - k, 1))))); }
+	return c;
+}
+static int GRAY;   /* (CSS's filter: grayscale(1) on what is drawn) */
+static void rgbd(unsigned c, double *v) { for (int i = 0; i < 3; i++) v[i] = (c >> (16 - 8 * i) & 255) / 255.0; if (GRAY) v[0] = v[1] = v[2] = .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }
+static void cu(cairo_t *cr, unsigned c, double a) { double v[3]; rgbd(c, v); cairo_set_source_rgba(cr, v[0], v[1], v[2], a); }
+static void stop(cairo_pattern_t *p, double o, unsigned c, double a) { double v[3]; rgbd(c, v); cairo_pattern_add_color_stop_rgba(p, o, v[0], v[1], v[2], a); }
+static unsigned mixu(unsigned a, unsigned b, double p) { unsigned c = 0; for (int s = 16; s >= 0; s -= 8) c |= (unsigned)lround((a >> s & 255) * p + (b >> s & 255) * (1 - p)) << s; return c; }
+static unsigned acv(unsigned c, int m) { if (m == 1) return c ^ 0xffffff; if (m == 2) { double h, s, l; hsl(c, &h, &s, &l); return hslu(h + 180, s, l); } return c; }
+static unsigned ink(unsigned c) { double L[3]; rgbd(c, L); for (int i = 0; i < 3; i++) L[i] = L[i] <= .03928 ? L[i] / 12.92 : pow((L[i] + .055) / 1.055, 2.4); double Y = .2126 * L[0] + .7152 * L[1] + .0722 * L[2]; return 1.05 / (Y + .05) >= (Y + .05) / .05 ? 0xffffff : 0; }
+/* (which of a drop-down's options a key holds: its place in the page's list) */
+static int dsi(const char *id, const char *k) { char *v = gs(k); int r = 0; for (guint i = 0; i < G_N_ELEMENTS(DSELS); i++) if (!strcmp(DSELS[i].id, id)) for (int j = 0; j < DSELS[i].n; j++) if (!strcmp(DSELS[i].o[j][0], v)) r = j; g_free(v); return r; }
+/* an SVG path's d (M L H V C Q A Z, absolute and relative) as cairo's; ends at '|' */
+static const char *svgp(cairo_t *cr, const char *d)
+{
+	char c = 0; double x = 0, y = 0, sx = 0, sy = 0, a[7];
+	for (;;) {
+		while (*d == ' ' || *d == ',') d++; if (!*d || *d == '|') return d;
+		if (g_ascii_isalpha(*d)) c = *d++;
+		char u = g_ascii_toupper(c); int rel = c != u, n = u == 'Z' ? 0 : u == 'H' || u == 'V' ? 1 : u == 'C' ? 6 : u == 'A' ? 7 : u == 'Q' ? 4 : 2;
+		for (int i = 0; i < n; i++) { while (*d == ' ' || *d == ',') d++; if (u == 'A' && (i == 3 || i == 4)) a[i] = *d++ - '0'; else { char *e; a[i] = g_ascii_strtod(d, &e); d = e; } }
+		double ox = rel ? x : 0, oy = rel ? y : 0, ex = n > 1 ? ox + a[n - 2] : x, ey = n > 1 ? oy + a[n - 1] : y;
+		if (u == 'Z') { cairo_close_path(cr); ex = sx; ey = sy; }
+		else if (u == 'M') { cairo_move_to(cr, ex, ey); sx = ex; sy = ey; c = rel ? 'l' : 'L'; }
+		else if (u == 'H') { ex = ox + a[0]; cairo_line_to(cr, ex, ey); }
+		else if (u == 'V') { ey = oy + a[0]; cairo_line_to(cr, ex, ey); }
+		else if (u == 'C') cairo_curve_to(cr, ox + a[0], oy + a[1], ox + a[2], oy + a[3], ex, ey);
+		else if (u == 'Q') { double qx = ox + a[0], qy = oy + a[1]; cairo_curve_to(cr, x + 2 * (qx - x) / 3, y + 2 * (qy - y) / 3, ex + 2 * (qx - ex) / 3, ey + 2 * (qy - ey) / 3, ex, ey); }
+		else if (u == 'A') {   /* (a circle's arc: rx = ry, no rotation, as the icons' are) */
+			double dx = (x - ex) / 2, dy = (y - ey) / 2, d2 = dx * dx + dy * dy, r = fmax(a[0], sqrt(d2)), k = sqrt(fmax(0, (r * r - d2) / d2)) * (a[3] == a[4] ? -1 : 1), cx = k * dy + (x + ex) / 2, cy = -k * dx + (y + ey) / 2;
+			(a[4] ? cairo_arc : cairo_arc_negative)(cr, cx, cy, r, atan2(y - cy, x - cx), atan2(ey - cy, ex - cx)); }
+		else cairo_line_to(cr, ex, ey);
+		x = ex; y = ey;
+	}
+}
+/* IC_G's symbols the page shows here (the preview's eight; the title bars' ⚙️ and 📝 are gear and word): TYPE COLOUR [STROKE WIDTH] ':'
+   DATA, '|' between: p a path, c a circle, r a rect (its rx), t the W; COLOUR g the symbol's (#fff), d its dark details (#334155), else
+   the colour itself */
+static const char *const ICG[8] = { "pg:M6 14h13l4 4h19v20H6z", "cg3:24 24 14|pg2.5:M10 24h28M24 10c-6 8-6 20 0 28M24 10c6 8 6 20 0 28", "pg:M14 8h15l8 8v26H14z|t2563eb:25.5 34 14",
+	"pg:M20 12l16-4v22a5 5 0 11-3-4.6V14l-10 2.6V34a5 5 0 11-3-4.6z", "cg4:24 24 6|pg4:M24 8v6M24 34v6M8 24h6M34 24h6M12.7 12.7l4.2 4.2M31.1 31.1l4.2 4.2M12.7 35.3l4.2-4.2M31.1 16.9l4.2-4.2",
+	"cg:24 24 14|cef4444:18 19 3|ceab308:26 16 3|c22c55e:31 22 3|c3b82f6:29 30 3|c94a3b8:19 29 3.5", "rg:12 8 24 32 3|rd:16 12 16 7 0|cd:18 25 2|cd:24 25 2|cd:30 25 2|cd:18 31 2|cd:24 31 2|cd:30 31 2",
+	"pg3:M14 15h20l-2 25H16zM11 13h26M20 13v-3h8v3" };
+static const unsigned ICB[8][2] = { { 0xf59e0b, 0xd97706 }, { 0x0ea5e9, 0x2563eb }, { 0x2563eb, 0x1e3a8a }, { 0xa855f7, 0x7e22ce }, { 0x64748b, 0x475569 }, { 0xec4899, 0xbe185d }, { 0x64748b, 0x334155 }, { 0x94a3b8, 0x64748b } };
+static void glyph(cairo_t *cr, int k, unsigned g, int det)
+{
+	for (const char *s = ICG[k]; *s; ) {
+		char t = *s++, *e, hx[7] = { 0 }; int one = *s == 'g' || *s == 'd'; memcpy(hx, s, one ? 0 : 6); unsigned c = *s == 'g' ? g : *s == 'd' ? (unsigned)det : (unsigned)strtoul(hx, NULL, 16); s += one ? 1 : 6;
+		double w = g_ascii_strtod(s, &e), v[5]; s = e + 1; cairo_new_path(cr);
+		if (t == 'p') s = svgp(cr, s); else for (int i = 0; i < (t == 'r' ? 5 : 3); i++) { v[i] = g_ascii_strtod(s, &e); s = e; }
+		if (t == 'r') s_rrect(cr, v[0], v[1], v[2], v[3], v[4]); else if (t == 'c') cairo_arc(cr, v[0], v[1], v[2], 0, 2 * M_PI);
+		cu(cr, c, 1);
+		if (t == 't') { cairo_select_font_face(cr, "serif", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(cr, v[2]); cairo_text_extents_t x; cairo_text_extents(cr, "W", &x); cairo_move_to(cr, v[0] - x.x_advance / 2, v[1]); cairo_show_text(cr, "W"); }
+		else if (w > 0) { cairo_set_line_width(cr, w); cairo_stroke(cr); } else cairo_fill(cr);
+		if (*s == '|') s++;
+	}
+}
+static void sc(cairo_t *cr, double z, double cx, double cy) { cairo_translate(cr, cx, cy); cairo_scale(cr, z, z); cairo_translate(cr, -24, -24); }
+static void fillg(cairo_t *cr, unsigned a, unsigned b, double y0, double y1) { cairo_pattern_t *p = cairo_pattern_create_linear(0, y0, 0, y1); stop(p, 0, a, 1); stop(p, 1, b, 1); cairo_set_source(cr, p); cairo_fill(cr); cairo_pattern_destroy(p); }
+/* (icColors: the tile's two colours and the symbol's; with "Match icons to the wallpaper", ICDYN's: the wallpaper's hue, h + 1000 when dark) */
+static double ICDH = -1;
+static void icol(int k, unsigned *a, unsigned *b, unsigned *g, unsigned *det)
+{
+	*a = ICB[k][0]; *b = ICB[k][1]; *g = 0xffffff; *det = 0x334155; if (ICDH < 0) return;
+	double oh, s, l; hsl(*a, &oh, &s, &l); int dk = ICDH >= 1000; double h = fmod(ICDH, 1000) + 180 + (oh / 360 - .5) * 48;
+	if (dk) { *a = hslu(h, 72, 72); *b = hslu(h, 66, 58); *g = hslu(h, 60, 13); *det = 0xffffff; } else { *a = hslu(h, 70, 46); *b = hslu(h, 74, 31); }
+}
+/* icon k (ICG's) at (x, y), sz px, in style st (IC_STYLES' place) */
+static void icon(cairo_t *cr, int k, double x, double y, double sz, int st)
+{
+	unsigned a, b, g, det; icol(k, &a, &b, &g, &det); cairo_save(cr); cairo_translate(cr, x, y); cairo_scale(cr, sz / 48, sz / 48); cairo_set_miter_limit(cr, 4);
+	switch (st) {
+	case 1: s_rrect(cr, 2, 2, 44, 44, 9); cu(cr, a, 1); cairo_fill(cr); break;
+	case 2: cairo_arc(cr, 24, 24, 22, 0, 2 * M_PI); fillg(cr, a, b, 2, 46); sc(cr, .84, 24, 24); break;
+	case 3: s_rrect(cr, 3.5, 3.5, 41, 41, 11); cu(cr, a, 1); cairo_set_line_width(cr, 3); cairo_stroke(cr); sc(cr, .86, 24, 24); g = a; det = 0xffffff; break;
+	case 4: sc(cr, 1.12, 24, 24); g = a; det = 0xffffff; break;
+	case 5: s_rrect(cr, 2.5, 2.5, 43, 43, 12); cu(cr, a, .55); cairo_fill_preserve(cr); cu(cr, 0xffffff, .75); cairo_set_line_width(cr, 1.5); cairo_stroke(cr);
+		svgp(cr, "M4 16 Q24 4 44 16 V9 Q44 4 38 4 H10 Q4 4 4 9 Z"); cu(cr, 0xffffff, .32); cairo_fill(cr); break;
+	case 6: cairo_rectangle(cr, 3, 3, 42, 42); cu(cr, a, 1); cairo_fill(cr); cairo_set_line_width(cr, 3);
+		for (int i = 0; i < 2; i++) { svgp(cr, i ? "M4.5 43.5 H43.5 V4.5" : "M4.5 43.5 V4.5 H43.5"); cu(cr, i ? 0 : 0xffffff, i ? .45 : .8); cairo_stroke(cr); } break;
+	case 7: cairo_translate(cr, 24, 24); cairo_rotate(cr, -5 * M_PI / 180); cairo_translate(cr, -24, -24); s_rrect(cr, 4, 6, 40, 40, 10); cu(cr, 0, .22); cairo_fill(cr);
+		s_rrect(cr, 2, 3, 42, 42, 10); cu(cr, 0xffffff, 1); cairo_fill(cr); s_rrect(cr, 5, 6, 36, 36, 8); fillg(cr, a, b, 6, 42); sc(cr, .78, 23, 24); break;
+	default: s_rrect(cr, 2, 2, 44, 44, 11); fillg(cr, a, b, 2, 46);
+	}
+	glyph(cr, k, g, det); cairo_restore(cr);
 }
 
 
@@ -239,7 +348,6 @@ static double pic_lay(void *d, double x, double y, double w)
 	double mh = fmax(18, PIC.t && *PIC.t ? s_lines(PIC.t, 13, 400, w, NULL) * s_lh(13, 400) : 0); p_place(PIC.msg, x, cy + 4, w, mh); return cy + 4 + mh - y;
 }
 static void pic_say(const char *t) { g_free(PIC.t); PIC.t = g_strdup(rui_tr(t)); gtk_widget_queue_draw(PIC.msg); p_relayout(); set_note("wpm %s", t); }
-static void pic_files(GtkButton *b, gpointer d) { (void)b; (void)d; pic_say("Your files in Rudolf OS's drive C: are chosen in the desktop's own Settings for now."); }
 /* (wpUse: the picture kept, only it and the one applied kept with it) */
 static void pic_use(GdkPixbuf *src, const char *name)
 {
@@ -269,6 +377,71 @@ static void pic_computer(GtkButton *b, gpointer d)
 	char *fn = tp && *tp ? g_strdup(tp) : gtk_dialog_run(GTK_DIALOG(dl)) == GTK_RESPONSE_ACCEPT ? gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dl)) : NULL; gtk_widget_destroy(dl); if (!fn) return;
 	GdkPixbuf *pb = gdk_pixbuf_new_from_file(fn, NULL); if (!pb) pic_say("This file is not a picture Rudolf OS can show."); else { char *bn = g_path_get_basename(fn); pic_use(pb, bn); g_free(bn); g_object_unref(pb); } g_free(fn);
 }
+/* Choose from my files… (wallpaper31.js wpFromFiles: apps25a.js pickVfsFile's window, "Choose a picture for the desktop": ⬆, the folder's
+   address, its folders and pictures (WP_RE), a double-click or Enter opening one, Cancel). The page's C: is its own storage, read by the
+   page alone; an account whose files are on the disk (home56.js: C:\USERS\NAME is the view of rudolfd's /persist/accounts/ID) has them
+   through rudolfd's home/tree and home/read, so this window shows that home, from Documents, as C: names it (the six folders in capitals,
+   hidden files left out); it goes no higher than the home, as the rest of C: is the page's own. Other accounts are told so */
+static struct { GtkWidget *w, *up, *addr; RuiTable *t; RuiJ *tree; char *cur; GPtrArray *nm; } PK;
+static const char *const HDT[6][2] = { { "Desktop", "DESKTOP" }, { "Documents", "DOCUMENTS" }, { "Pictures", "PICTURES" }, { "Music", "MUSIC" }, { "Videos", "VIDEOS" }, { "Downloads", "DOWNLOADS" } };
+static const char *cname(const char *rel, const char *n) { if (!*rel) for (int i = 0; i < 6; i++) if (!strcmp(HDT[i][0], n)) return HDT[i][1]; return n; }
+static int wp_re(const char *n) { const char *e = strrchr(n, '.'); static const char *const X[] = { "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg" }; for (guint i = 0; e && i < G_N_ELEMENTS(X); i++) if (!g_ascii_strcasecmp(e + 1, X[i])) return 1; return 0; }
+typedef struct { char *n, *c; int d; double s; } PkRow;
+static int pk_pic(const char *n) { const char *e = strrchr(n, '.'); static const char *const X[] = { "png", "jpg", "jpeg", "gif", "webp" }; for (guint i = 0; e && i < G_N_ELEMENTS(X); i++) if (!g_ascii_strcasecmp(e + 1, X[i])) return 1; return 0; }   /* (fIcon's 🖼️) */
+static gint pk_cmp(gconstpointer a, gconstpointer b) { const PkRow *p = *(PkRow *const *)a, *q = *(PkRow *const *)b; return p->d != q->d ? q->d - p->d : g_utf8_collate(p->c, q->c); }
+static void pk_row_free(gpointer p) { PkRow *r = p; g_free(r->n); g_free(r->c); g_free(r); }
+static void pk_draw(void)
+{
+	GString *a = g_string_new("C:\\USERS\\"); { char *u = g_ascii_strup(ME, -1); for (char *p = u; *p; p++) if (strchr("\\/:*?\"<>|", *p)) *p = '_'; g_string_append_printf(a, "%.40s", u); g_free(u); }
+	if (*PK.cur) { char **pp = g_strsplit(PK.cur, "/", -1); for (int i = 0; pp[i]; i++) g_string_append_printf(a, "\\%s", i ? pp[i] : cname("", pp[i])); g_strfreev(pp); }
+	gtk_entry_set_text(GTK_ENTRY(PK.addr), a->str); gtk_widget_set_sensitive(PK.up, *PK.cur != 0);
+	if (PK.nm) g_ptr_array_unref(PK.nm); PK.nm = g_ptr_array_new_with_free_func(pk_row_free); RuiJ *it = rui_jprop(PK.tree, "items"); size_t cl = strlen(PK.cur);
+	for (int i = 0; i < rui_jlen(it); i++) { RuiJ *x = rui_jat(it, i); const char *p = rui_jstr(x, "p"); if (!p) continue; const char *n = p;
+		if (cl) { if (strncmp(p, PK.cur, cl) || p[cl] != '/') continue; n = p + cl + 1; } if (strchr(n, '/') || *n == '.' || !*n) continue; int d = rui_jnum(x, "d", 0) > 0;
+		if (!d && !wp_re(n)) continue; PkRow *r = g_new0(PkRow, 1); r->n = g_strdup(n); r->c = g_strdup(cname(PK.cur, n)); r->d = d; r->s = rui_jnum(x, "s", 0); g_ptr_array_add(PK.nm, r); }
+	g_ptr_array_sort(PK.nm, pk_cmp); rui_table_clear(PK.t); GString *nt = g_string_new(NULL);
+	for (guint i = 0; i < PK.nm->len; i++) { PkRow *r = g_ptr_array_index(PK.nm, i); char *c = g_strdup_printf("%s %s", r->d ? "📁" : r->s > 1.5 * 1048576 ? "💽" : pk_pic(r->c) ? "🖼️" : "📃", r->c);
+		const char *cs[1] = { c }; rui_table_add(PK.t, cs, i); g_string_append_printf(nt, "%s%s", i ? "|" : "", r->c); g_free(c); }
+	rui_table_done(PK.t); if (PK.nm->len) rui_table_select(PK.t, 0); set_note("pick %s rows %s", a->str, nt->str); g_string_free(nt, TRUE); g_string_free(a, TRUE);
+}
+static void pk_close(void) { if (PK.w) gtk_widget_destroy(PK.w); }
+static void pk_gone(GtkWidget *w, gpointer d) { (void)w; (void)d; PK.w = NULL; rui_jfree(PK.tree); PK.tree = NULL; g_free(PK.cur); PK.cur = NULL; if (PK.nm) g_ptr_array_unref(PK.nm); PK.nm = NULL; }
+static void pk_up(GtkButton *b, gpointer d) { (void)b; (void)d; char *s = strrchr(PK.cur, '/'); if (s) *s = 0; else *PK.cur = 0; pk_draw(); gtk_widget_grab_focus(rui_table_widget(PK.t)); }
+static void pk_open(long id)
+{
+	if (id < 0 || id >= (long)PK.nm->len) return; PkRow *r = g_ptr_array_index(PK.nm, id);
+	if (r->d) { char *c = *PK.cur ? g_strdup_printf("%s/%s", PK.cur, r->n) : g_strdup(r->n); g_free(PK.cur); PK.cur = c; pk_draw(); return; }
+	char *rel = *PK.cur ? g_strdup_printf("%s/%s", PK.cur, r->n) : g_strdup(r->n), *a = g_uri_escape_string(ACCT, NULL, FALSE), *p = g_uri_escape_string(rel, NULL, FALSE), *path = g_strdup_printf("/api/home/read?acct=%s&path=%s", a, p), *out = NULL, *nm = g_strdup(r->c); size_t n = 0;
+	int c = rui_http("GET", path, NULL, 0, &out, &n); set_note("GET %s %d", path + 5, c); GdkPixbuf *pb = NULL; pk_close();
+	if (c == 200 && out) { GdkPixbufLoader *l = gdk_pixbuf_loader_new(); if (gdk_pixbuf_loader_write(l, (guchar *)out, n, NULL) && gdk_pixbuf_loader_close(l, NULL) && (pb = gdk_pixbuf_loader_get_pixbuf(l))) g_object_ref(pb); else gdk_pixbuf_loader_close(l, NULL); g_object_unref(l); if (!pb) pb = webp_mem(out, n); }
+	if (pb) { pic_use(pb, nm); g_object_unref(pb); } else pic_say("This file is not a picture Rudolf OS can show.");
+	g_free(out); g_free(path); g_free(p); g_free(a); g_free(rel); g_free(nm);
+}
+/* (a click chooses a row, a second on it soon after opens it: the page's dblclick; Enter opens the row chosen) */
+static void pk_row(long id, int how, double x, double y, void *d)
+{
+	(void)x; (void)y; (void)d; static guint32 t0; static long id0 = -1; guint32 t = gtk_get_current_event_time(); int dc = 400; g_object_get(gtk_settings_get_default(), "gtk-double-click-time", &dc, NULL);
+	if (how == 0 && id == id0 && t - t0 <= (guint32)dc) { id0 = -1; pk_open(id); return; } if (how == 0) { id0 = id; t0 = t; }
+	if (how == 0 || how == 5) rui_table_select(PK.t, id); else if (how == 2) pk_open(id);
+}
+static gboolean pk_key(GtkWidget *w, GdkEventKey *e, gpointer d) { (void)d; if (e->keyval == GDK_KEY_Escape) { gtk_widget_destroy(w); return TRUE; } return FALSE; }
+static void pk_cancel(GtkButton *b, gpointer d) { (void)b; (void)d; set_note("pick cancelled"); pk_close(); }
+static void pic_files(GtkButton *b, gpointer d)
+{
+	(void)b; (void)d; if (PK.w) { gtk_window_present(GTK_WINDOW(PK.w)); return; }
+	RuiJ *u = set_ls_get("bd95user"), *ac = rui_jprop(rui_jprop(u, "x"), "accts"); int disk = 0; for (int i = 0; i < rui_jlen(ac); i++) if (!g_strcmp0(rui_jstr(rui_jat(ac, i), "id"), ACCT)) disk = rui_jbool(rui_jat(ac, i), "disk"); rui_jfree(u);
+	char *a = g_uri_escape_string(ACCT, NULL, FALSE), *q = g_strdup_printf("/api/home/tree?acct=%s", a); RuiJ *t = disk ? rui_get(q) : NULL; set_note("pick disk %d %s", disk, t ? "tree" : "none"); g_free(a); g_free(q);
+	if (!t) { pic_say(disk ? "Your files on the disk could not be read (rudolfd's home): sign out and in again, or use From this computer…." : "Your files are in the desktop's own storage, which only the desktop opens: choose from them in the desktop's Settings, or use From this computer…."); return; }
+	double z = s_z(); PK.tree = t; PK.cur = g_strdup("Documents"); { int f = 0; RuiJ *it = rui_jprop(t, "items"); for (int i = 0; i < rui_jlen(it); i++) if (!g_strcmp0(rui_jstr(rui_jat(it, i), "p"), "Documents")) f = 1; if (!f) *PK.cur = 0; }
+	PK.w = gtk_window_new(GTK_WINDOW_TOPLEVEL); gtk_window_set_title(GTK_WINDOW(PK.w), rui_tr("Choose a picture for the desktop")); gtk_window_set_transient_for(GTK_WINDOW(PK.w), GTK_WINDOW(SW->win)); gtk_window_set_modal(GTK_WINDOW(PK.w), TRUE);
+	gtk_window_set_default_size(GTK_WINDOW(PK.w), (int)lround(520 * z), (int)lround(420 * z)); g_signal_connect(PK.w, "destroy", G_CALLBACK(pk_gone), NULL); g_signal_connect(PK.w, "key-press-event", G_CALLBACK(pk_key), NULL);
+	int g = (int)lround(6 * z); GtkWidget *v = gtk_box_new(GTK_ORIENTATION_VERTICAL, g), *h = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, g), *f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0); gtk_container_set_border_width(GTK_CONTAINER(v), (guint)lround(8 * z));
+	PK.up = rui_button("⬆", 0); g_signal_connect(PK.up, "clicked", G_CALLBACK(pk_up), NULL); PK.addr = rui_entry(""); gtk_editable_set_editable(GTK_EDITABLE(PK.addr), FALSE);
+	gtk_box_pack_start(GTK_BOX(h), PK.up, FALSE, FALSE, 0); gtk_box_pack_start(GTK_BOX(h), PK.addr, TRUE, TRUE, 0); gtk_box_pack_start(GTK_BOX(v), h, FALSE, FALSE, 0);
+	PK.t = rui_table_new(1); rui_table_col(PK.t, 0, "", RUI_LEFT, 1); rui_table_nohead(PK.t, 1); rui_table_on(PK.t, pk_row, NULL, NULL); GtkWidget *tw = rui_table_widget(PK.t);
+	gtk_box_pack_start(GTK_BOX(v), rui_scroller(tw), TRUE, TRUE, 0); GtkWidget *c = rui_button("Cancel", 0); g_signal_connect(c, "clicked", G_CALLBACK(pk_cancel), NULL); gtk_box_pack_end(GTK_BOX(f), c, FALSE, FALSE, 0); gtk_box_pack_start(GTK_BOX(v), f, FALSE, FALSE, 0);
+	gtk_container_add(GTK_CONTAINER(PK.w), v); p_label_named("pkup", PK.up); p_label_named("pklist", tw); p_label_named("pkc", c); pk_draw(); gtk_widget_show_all(PK.w); gtk_widget_grab_focus(tw);
+}
 static void pic_remove(GtkButton *b, gpointer d) { (void)b; (void)d; sets("wpimg", ""); sets("wpname", ""); p_relayout(); }
 static void on_wpfit(const char *v, void *d) { (void)d; sets("wpfit", v); }
 static void row_pic(void)
@@ -283,6 +456,45 @@ static void row_pic(void)
 	p_put(PIC.none); p_put(PIC.th); p_put(PIC.nm); p_put(PIC.bf); p_put(PIC.bc); p_put(PIC.br); p_put(PIC.pos); p_put(PIC.msg);
 	gtk_widget_set_no_show_all(PIC.th, TRUE); gtk_widget_set_no_show_all(PIC.nm, TRUE); gtk_widget_set_no_show_all(PIC.br, TRUE); gtk_widget_set_no_show_all(PIC.pos, TRUE);
 	p_label_named("wpf", PIC.bf); p_label_named("wpc", PIC.bc); p_label_named("wpr", PIC.br); row("Picture", pic_lay, NULL, 10);
+}
+
+/* ================================================================== the desktop's background (bgCSS: a picture of your own, the dynamic background's
+   picture, or Background style with Color 1 and Color 2) in a W x H box: the icon style preview's (.icprev takes the page's background) and,
+   lock set, the lock screen's (lkPaint: over #0b1020, a style's pattern once over the whole box) */
+static void pic_box(cairo_t *cr, GdkPixbuf *pb, double W, double H, int fit)
+{
+	double iw = gdk_pixbuf_get_width(pb), ih = gdk_pixbuf_get_height(pb), sx = fit == 0 ? fmax(W / iw, H / ih) : fit == 1 ? fmin(W / iw, H / ih) : fit == 2 ? W / iw : 1, sy = fit == 2 ? H / ih : sx;
+	cairo_save(cr); if (fit < 4) cairo_translate(cr, (W - iw * sx) / 2, (H - ih * sy) / 2); cairo_scale(cr, sx, sy); gdk_cairo_set_source_pixbuf(cr, pb, 0, 0);
+	cairo_pattern_set_extend(cairo_get_source(cr), fit == 4 ? CAIRO_EXTEND_REPEAT : CAIRO_EXTEND_NONE); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD); cairo_paint(cr); cairo_restore(cr);
+}
+static void desk_bg(cairo_t *cr, double W, double H, int lock)
+{
+	char *dy = gs("dyn"), *f = gs("wpfit"), *b1 = gs("b1"), *b2 = gs("b2"); unsigned a = hu(b1), c = hu(b2); GdkPixbuf *pb = pic_on() ? PIC.pb : NULL; int fit = 0, st = dsi("bs", "bs"), lt = light_now();
+	for (guint i = 0; i < G_N_ELEMENTS(WPFITS); i++) if (!strcmp(WPFITS[i][0], f)) fit = i;
+	if (!pb) { fit = 0; pb = dyn_pic(); }
+	cairo_save(cr); cairo_rectangle(cr, 0, 0, W, H); cairo_clip(cr); cu(cr, lock ? 0x0b1020 : pb && *dy && !pic_on() ? (lt ? 0xe5e7eb : 0) : a, 1); cairo_paint(cr);
+	if (pb) pic_box(cr, pb, W, H, fit);
+	else if (st == 1 || st == 2 || st == 3 || st == 7) {   /* (CSS's gradient lines: 135deg, 180deg; radial at 50% 40% to the farthest corner; 45deg, 16 px each) */
+		double L = st == 2 ? H : (W + H) / M_SQRT2, dx = st == 2 ? 0 : M_SQRT1_2, dy2 = st == 2 ? 1 : st == 7 ? -M_SQRT1_2 : M_SQRT1_2, x0 = W / 2 - dx * L / 2, y0 = H / 2 - dy2 * L / 2;
+		cairo_pattern_t *p = st == 3 ? cairo_pattern_create_radial(W / 2, H * .4, 0, W / 2, H * .4, hypot(W / 2, H * .6)) : cairo_pattern_create_linear(x0, y0, st == 7 ? x0 + dx * 32 : x0 + dx * L, st == 7 ? y0 + dy2 * 32 : y0 + dy2 * L);
+		stop(p, 0, st == 3 ? c : a, 1); if (st == 7) { stop(p, .5, a, 1); stop(p, .5, c, 1); cairo_pattern_set_extend(p, CAIRO_EXTEND_REPEAT); } stop(p, 1, st == 3 ? a : c, 1); cairo_set_source(cr, p); cairo_paint(cr); cairo_pattern_destroy(p); }
+	else if (st >= 4) {   /* (checker: 32 px tiles of four quarters; dots: a 3 px dot in each 20 px tile; grid: a line at the top and the left of each 24 px tile) */
+		double T = st == 4 ? 32 : st == 5 ? 20 : 24, tw = lock ? W : T, th = lock ? H : T; cu(cr, c, 1);
+		for (double y = 0; y < H; y += th) for (double x = 0; x < W; x += tw) {
+			if (st == 4) { cairo_rectangle(cr, x + tw / 2, y + th / 2, tw / 2, th / 2); cairo_rectangle(cr, x, y, tw / 2, th / 2); cairo_fill(cr); }
+			else if (st == 6) { cairo_rectangle(cr, x, y, tw, 1); cairo_rectangle(cr, x, y, 1, th); cairo_fill(cr); }
+			else { cairo_save(cr); cairo_translate(cr, x + tw / 2, y + th / 2); cairo_scale(cr, 1, th / tw); cairo_pattern_t *p = cairo_pattern_create_radial(0, 0, 3, 0, 0, 4); stop(p, 0, c, 1); stop(p, 1, c, 0); cairo_set_source(cr, p); cairo_arc(cr, 0, 0, 4, 0, 2 * M_PI); cairo_fill(cr); cairo_pattern_destroy(p); cairo_restore(cr); } } }
+	else if (lock) { cu(cr, a, 1); cairo_paint(cr); }
+	cairo_restore(cr); g_free(dy); g_free(f); g_free(b1); g_free(b2);
+}
+
+/* (clockParts: the time as the settings write it, or the day: in their time zone, with the page's clock moved as theirs) */
+static char *clk(int date)
+{
+	RuiJ *o = set_stored(); GTimeZone *z = g_time_zone_new_identifier(set_jstr(o, "tz", "UTC")); if (!z) z = g_time_zone_new_utc(); int h24 = rui_jbool(o, "h24");
+	GDateTime *u = g_date_time_new_from_unix_utc((gint64)(set_now() + rui_jnum(o, "doff", 0) / 1000)), *t = g_date_time_to_timezone(u, z); int h = g_date_time_get_hour(t), m = g_date_time_get_minute(t); rui_jfree(o);
+	char *r = date ? g_date_time_format(t, "%A, %B %-d") : h24 ? g_strdup_printf("%02d:%02d", h, m) : g_strdup_printf("%d:%02d %s", h % 12 ? h % 12 : 12, m, h < 12 ? "AM" : "PM");
+	g_date_time_unref(u); g_date_time_unref(t); g_time_zone_unref(z); return r;
 }
 
 /* ================================================================== Lock and sign-in screen (lock58.js), inside the grid after the colours:
@@ -333,7 +545,59 @@ static gboolean lkcol_press(GtkWidget *w, GdkEventButton *e, gpointer d)
 static GtkWidget *lksel(int i, const char *id) { const SetDSel *s = NULL; for (guint k = 0; k < G_N_ELEMENTS(DSELS); k++) if (!strcmp(DSELS[k].id, id)) s = &DSELS[k]; if (!s) return gtk_label_new(id);
 	const char **v = g_new0(const char *, s->n), **l = g_new0(const char *, s->n); for (int k = 0; k < s->n; k++) { v[k] = s->o[k][0]; l[k] = s->o[k][1]; }
 	char *cur = lks(i); GtkWidget *w = s_select(v, l, s->n, cur, on_lksel, GINT_TO_POINTER(i)); g_free(cur); g_free(v); g_free(l); p_label_named(id, w); gtk_widget_set_sensitive(w, set_admin()); return w; }
-static void lk_prev(GtkButton *b, gpointer d) { (void)b; (void)d; set_note("lock preview todo"); }
+/* ================================================================== the page's full-screen layers (the lock screen's Preview, the screen saver's
+   Preview, both position: fixed over the whole page): a window over the screen Settings is on, which takes the pointer and the keys until
+   it closes */
+static GtkWidget *ov_new(GdkRectangle *r, GCallback draw, GCallback input)
+{
+	GtkWidget *w = gtk_window_new(GTK_WINDOW_POPUP); GdkDisplay *dp = gdk_display_get_default(); gdk_monitor_get_geometry(gdk_display_get_monitor_at_window(dp, gtk_widget_get_window(SW->win)), r);
+	gtk_window_move(GTK_WINDOW(w), r->x, r->y); gtk_widget_set_size_request(w, r->width, r->height); gtk_widget_set_app_paintable(w, TRUE);
+	gtk_widget_add_events(w, GDK_KEY_PRESS_MASK | GDK_BUTTON_PRESS_MASK | GDK_POINTER_MOTION_MASK | GDK_SCROLL_MASK); g_signal_connect(w, "draw", draw, NULL);
+	static const char *const E[4] = { "key-press-event", "button-press-event", "motion-notify-event", "scroll-event" }; for (int i = 0; i < 4; i++) g_signal_connect(w, E[i], input, NULL);
+	gtk_widget_show(w); gdk_seat_grab(gdk_display_get_default_seat(dp), gtk_widget_get_window(w), GDK_SEAT_CAPABILITY_ALL, TRUE, NULL, NULL, NULL, NULL); return w;
+}
+/* (CSS's filter: blur(r px): three box blurs of a picture, each way, its edges held) */
+static void blur(cairo_surface_t *s, double sg)
+{
+	cairo_surface_flush(s); int w = cairo_image_surface_get_width(s), h = cairo_image_surface_get_height(s), st = cairo_image_surface_get_stride(s) / 4, r = (int)((sqrt(4 * sg * sg + 1) - 1) / 2);
+	guint32 *px = (guint32 *)cairo_image_surface_get_data(s), *t = g_new(guint32, MAX(w, h));
+	for (int pass = 0; r > 0 && pass < 6; pass++) { int hz = pass % 2 == 0, n = hz ? w : h, m = hz ? h : w, dd = hz ? 1 : st;
+		for (int j = 0; j < m; j++) { guint32 *L = px + (hz ? j * st : j); int sum[4] = { 0 };
+			for (int i = -r - 1; i < r; i++) for (int c = 0; c < 4; c++) sum[c] += L[CLAMP(i, 0, n - 1) * dd] >> (8 * c) & 255;
+			for (int i = 0; i < n; i++) { guint32 v = 0; for (int c = 0; c < 4; c++) { sum[c] += (L[MIN(i + r, n - 1) * dd] >> (8 * c) & 255) - (L[MAX(i - r - 1, 0) * dd] >> (8 * c) & 255); v |= (guint32)(sum[c] / (2 * r + 1)) << (8 * c); } t[i] = v; }
+			for (int i = 0; i < n; i++) L[i * dd] = t[i]; } }
+	g_free(t); cairo_surface_mark_dirty(s);
+}
+/* the lock screen's Preview (lock58.js .lkprev: #lkprevov with lkApply's layers): the background (the desktop's, the picture, or the colour)
+   blurred and darkened, the clock and the day, the box with the account's picture and name; a click or a key closes it */
+static gboolean lkp_draw(GtkWidget *w, cairo_t *cr, gpointer d)
+{
+	(void)d; double z = s_z(), W = gtk_widget_get_allocated_width(w) / z, H = gtk_widget_get_allocated_height(w) / z, bl = atof(LKV[2]); char *bg = lks(0), *ck = lks(4), *pos = lks(5), *tm = clk(0), *dd = clk(1); int user = !strcmp(LKV[6], "true");
+	cairo_scale(cr, z, z); cairo_pattern_t *p = cairo_pattern_create_radial(W * .3, H * .2, 0, W * .3, H * .2, hypot(W * .7, H * .8)); stop(p, 0, 0x1e3a8a, 1); stop(p, 1, 0x020617, 1); cairo_set_source(cr, p); cairo_paint(cr); cairo_pattern_destroy(p);
+	GdkPixbuf *pb = NULL; if (!strcmp(bg, "picture")) { RuiJ *o = set_ls_get("bd95lkpic"); const char *u = set_jstr(o, "x", ""), *c = strchr(u, ','); if (g_str_has_prefix(u, "data:image") && c) { gsize n; guchar *b = g_base64_decode(c + 1, &n); GdkPixbufLoader *l = gdk_pixbuf_loader_new();
+			if (gdk_pixbuf_loader_write(l, b, n, NULL) && gdk_pixbuf_loader_close(l, NULL) && (pb = gdk_pixbuf_loader_get_pixbuf(l))) g_object_ref(pb); else gdk_pixbuf_loader_close(l, NULL); g_object_unref(l); g_free(b); } rui_jfree(o); }
+	int col = !strcmp(bg, "color"); if (pb || col || !strcmp(bg, "desktop")) {   /* (the layer reaches 3 x the blur past each edge: inset: -3·blur px) */
+		double e = 3 * bl, EW = W + 2 * e, EH = H + 2 * e; cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_RGB24, (int)ceil(EW * z), (int)ceil(EH * z)); cairo_t *g = cairo_create(s); cairo_scale(g, z, z);
+		if (pb) { cu(g, 0x0b1020, 1); cairo_paint(g); pic_box(g, pb, EW, EH, 0); g_object_unref(pb); } else if (col) { char *c = lks(1); cu(g, hu(c), 1); cairo_paint(g); g_free(c); } else desk_bg(g, EW, EH, 1);
+		cairo_destroy(g); if (bl > 0) blur(s, bl * z); cairo_save(cr); cairo_scale(cr, 1 / z, 1 / z); cairo_set_source_surface(cr, s, -e * z, -e * z); cairo_paint(cr); cairo_restore(cr); cairo_surface_destroy(s); }
+	cu(cr, 0, atof(LKV[3]) / 100); cairo_paint(cr);
+	/* (a column, 6 px between: the clock (72 px, 200; Small 36 px), the day (18 px, 30 px under it; Small 14 px), the box (#0f172acc, radius 16, 22 px
+	   inside, at least 280 px wide, its lines centred: 👤 at 54 px, the name at 20 px with 6 px around it, the .msg at 13 px 10 px under: the two margins between them one) */
+	int sm = !strcmp(ck, "small"), on = strcmp(ck, "off"); double cp = sm ? 36 : 72, dp = sm ? 14 : 18, mw, nw, aw, cw = 0, dw = 0; const char *msg = rui_tr("Preview: click or press a key to close");
+	s_lines(msg, 13, 400, 0, &mw); s_lines(ME, 20, 400, 0, &nw); s_lines("👤", 54, 400, 0, &aw); if (on) { s_lines(tm, cp, 200, 0, &cw); s_lines(dd, dp, 400, 0, &dw); }
+	double bw = fmax(280, fmax(mw, user ? fmax(nw, aw) : 0)) + 44, bh = 44 + fmax(18, s_lh(13, 400)) + 10 + (user ? s_lh(54, 400) + s_lh(20, 400) + 6 : 0), th = (on ? s_lh(cp, 200) + 6 + s_lh(dp, 400) + 30 + 6 : 0) + bh;
+	int left = strcmp(pos, "center") != 0; double x0 = W * .08, y = !strcmp(pos, "bottom") ? H - H * .08 - th : (H - th) / 2;
+#define X(wd) (left ? x0 : (W - (wd)) / 2)
+	if (on) { cu(cr, 0xe2e8f0, 1); s_text(cr, tm, X(cw), y, cp, 200, 0, 0); y += s_lh(cp, 200) + 6; cu(cr, 0xe2e8f0, .8); s_text(cr, dd, X(dw), y, dp, 400, 0, 0); y += s_lh(dp, 400) + 36; }
+	double bx = X(bw); cu(cr, 0x0f172a, .8); s_rrect(cr, bx, y, bw, bh, 16); cairo_fill(cr); y += 22;
+	if (user) { cu(cr, 0xe2e8f0, 1); s_text(cr, "👤", bx + (bw - aw) / 2, y, 54, 400, 0, 0); y += s_lh(54, 400) + 6; s_text(cr, ME, bx + (bw - nw) / 2, y, 20, 400, 0, 0); y += s_lh(20, 400); }   /* (its 6 px under it falls in the .msg's 10 px) */
+	cu(cr, RUI.dark ? 0x94a3b8 : 0xe2e8f0, .8); s_text(cr, msg, bx + (bw - mw) / 2, y + 10, 13, 400, 0, 0);
+#undef X
+	g_free(bg); g_free(ck); g_free(pos); g_free(tm); g_free(dd); return TRUE;
+}
+static GtkWidget *LKP;
+static gboolean lkp_input(GtkWidget *w, GdkEvent *e, gpointer d) { (void)d; if (e->type == GDK_MOTION_NOTIFY || e->type == GDK_SCROLL) return TRUE; set_note("lock preview closed"); gtk_widget_destroy(w); LKP = NULL; return TRUE; }
+static void lk_prev(GtkButton *b, gpointer d) { (void)b; (void)d; if (LKP) return; GdkRectangle r; LKP = ov_new(&r, G_CALLBACK(lkp_draw), G_CALLBACK(lkp_input)); set_note("lock preview %dx%d bg %s blur %s dim %s user %s", r.width, r.height, LKV[0], LKV[2], LKV[3], LKV[6]); }
 /* (the heading, as lock58.js's .sh4 in the grid: 14 px above it, 2 under, the grid's 10 px gap after it) */
 static double lkh_lay(void *d, double x, double y, double w) { p_place(d, x, y, w, s_lh(13, 700)); return s_lh(13, 700); }
 static gboolean lkh_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)w; (void)d; if (RUI.dark) s_col(cr, "msg", 1); else cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0); char *u = g_utf8_strup(rui_tr("Lock and sign-in screen"), -1);
@@ -380,23 +644,59 @@ static void sec_taskbar(void)
 }
 
 
+/* (icWallColour: the wallpaper's main colour, the most common saturated hue of its picture made 32 x 32, or of the chosen colours) */
+static void icdyn_now(void)
+{
+	ICDH = -1; if (strcmp(g("icdyn"), "true")) return; GdkPixbuf *pb = pic_on() ? PIC.pb : dyn_pic(); double v[3] = { 0 };
+	if (pb) { GdkPixbuf *s = gdk_pixbuf_scale_simple(pb, 32, 32, GDK_INTERP_BILINEAR); int nc = gdk_pixbuf_get_n_channels(s), rs = gdk_pixbuf_get_rowstride(s); guchar *px = gdk_pixbuf_get_pixels(s); double bk[12][4] = { { 0 } };
+		for (int i = 0; i < 1024; i++) { guchar *p = px + i / 32 * rs + i % 32 * nc; double h, s2, l; hsl(p[0] << 16 | p[1] << 8 | p[2], &h, &s2, &l); if (s2 < 15 || l < 10 || l > 92) continue;
+			double w = s2 * (1 - fabs(l - 50) / 50), *q = bk[(int)(h / 30) % 12]; q[0] += w; for (int c = 0; c < 3; c++) q[c + 1] += p[c] * w; }
+		int t = 0; for (int i = 1; i < 12; i++) if (bk[i][0] > bk[t][0]) t = i; for (int c = 0; c < 3; c++) v[c] = bk[t][0] > 0 ? bk[t][c + 1] / bk[t][0] : px[c]; g_object_unref(s); }
+	else { char *a = gs("b1"), *b = gs("b2"), *bs = gs("bs"); double w = strcmp(bs, "solid") ? .4 : 0, x[3], y[3]; rgbd(hu(a), x); rgbd(hu(*b ? b : a), y); for (int c = 0; c < 3; c++) v[c] = 255 * (x[c] * (1 - w) + y[c] * w); g_free(a); g_free(b); g_free(bs); }
+	double h, s, l; hsl((unsigned)lround(v[0]) << 16 | (unsigned)lround(v[1]) << 8 | (unsigned)lround(v[2]), &h, &s, &l);
+	if (s < 12) { char *ac = gs("accent"); double s2, l2; hsl(hu(ac), &h, &s2, &l2); h += 180; g_free(ac); }
+	ICDH = fmod(h, 360) + (light_now() ? 0 : 1000);   /* (dark: the page's appearance, dynResolve's) */
+}
 /* ================================================================== Title bars (titlebar59.js): Style, Colour and the two windows' preview
-   (.twprev: 320 px, each window 36 px with a 1 px #9ca3af border, radius 8, its title bar in the accent colour; TO DO: the styles'
-   own looks and the app's icon) */
-static GtkWidget *TWPREV;
+   (.twprev: 320 px, each window 36 px with a 1 px #9ca3af border, radius 8; the app's icon, its title and its three buttons). As twApply:
+   Standard with Normal is the accent colour as ever; another style or colour (twcol) gives the active window's bar --twbg (the accent's
+   variant; Monochrome its grey) with --twfg's writing, the other one muted (grayscale, Wireframe, Candy and Retro at 72 %) */
+static void bar_path(cairo_t *cr, double y, double r) { cairo_new_path(cr); cairo_move_to(cr, 1, y + 35); cairo_arc(cr, 1 + r, y + 1 + r, r, M_PI, 1.5 * M_PI); cairo_arc(cr, 319 - r, y + 1 + r, r, 1.5 * M_PI, 2 * M_PI); cairo_line_to(cr, 319, y + 35); cairo_close_path(cr); }
 static gboolean twprev_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
-	(void)w; (void)d; double z = s_z(); int dk = RUI.dark;
-	for (int k = 0; k < 2; k++) { double y = k * 40; int act = k == 0; cairo_save(cr); cairo_scale(cr, z, z);
-		if (dk) cairo_set_source_rgb(cr, 15 / 255.0, 23 / 255.0, 42 / 255.0); else cairo_set_source_rgb(cr, 1, 1, 1); s_rrect(cr, 0, y, 320, 36, 8); cairo_fill(cr);
-		if (act || !dk) s_col(cr, "ac", 1); else cairo_set_source_rgb(cr, 30 / 255.0, 41 / 255.0, 59 / 255.0);
-		cairo_new_path(cr); cairo_move_to(cr, 1, y + 35); cairo_line_to(cr, 1, y + 8); cairo_arc(cr, 8, y + 8, 7, M_PI, 1.5 * M_PI); cairo_line_to(cr, 312, y + 1); cairo_arc(cr, 312, y + 8, 7, 1.5 * M_PI, 2 * M_PI); cairo_line_to(cr, 319, y + 35); cairo_close_path(cr); cairo_fill(cr);
-		if (dk) cairo_set_source_rgb(cr, 51 / 255.0, 65 / 255.0, 85 / 255.0); else cairo_set_source_rgb(cr, 156 / 255.0, 163 / 255.0, 175 / 255.0); cairo_set_line_width(cr, 1); s_rrect(cr, .5, y + .5, 319, 35, 7.5); cairo_stroke(cr);
-		if (dk) for (int b = 0; b < 3; b++) { cairo_set_source_rgb(cr, 30 / 255.0, 41 / 255.0, 59 / 255.0); s_rrect(cr, 233 + b * 27, y + 7, 24, 22, 4); cairo_fill(cr); }
+	(void)w; (void)d; double z = s_z(), h, sa, l; int dk = RUI.dark, st = dsi("dtws", "twstyle"), m = dsi("dtwm", "twacm"), on = st || m, ics = dsi("dis", "icstyle"), emo = !strcmp(g("icons"), "\"emoji\"");
+	char *acs = gs("accent"); unsigned ac = hu(acs), base = acv(ac, m), wbg = dk ? 0x0f172a : 0xffffff, pfg; g_free(acs); hsl(base, &h, &sa, &l); if (st == 2) { base = hslu(0, 0, l); hsl(base, &h, &sa, &l); }
+	{ double v[4]; s_col(cr, "fg", 1); cairo_pattern_get_rgba(cairo_get_source(cr), v, v + 1, v + 2, v + 3); pfg = (unsigned)lround(v[0] * 255) << 16 | (unsigned)lround(v[1] * 255) << 8 | (unsigned)lround(v[2] * 255); }
+	unsigned fg = ink(base), bt = hslu(h, sa, l + (l > 50 ? -10 : 10)), hi = hslu(h, sa, l + fmin(30, 96 - l)), lo = hslu(h, sa, l - fmin(30, l - 6)); double R = on && st == 4 ? 0 : 8; icdyn_now();
+	for (int k = 0; k < 2; k++) { double y = k * 40; int act = k == 0; cairo_save(cr); cairo_scale(cr, z, z); cu(cr, wbg, 1); s_rrect(cr, 0, y, 320, 36, R); cairo_fill(cr); cairo_restore(cr);
+		GRAY = on && !act && st != 2; int op = on && !act && (st == 1 || st == 3 || st == 4); if (op) cairo_push_group(cr); cairo_save(cr); cairo_scale(cr, z, z);
+		unsigned bg = act || !dk ? ac : 0x1e293b, tc = dk && !act ? 0xcbd5e1 : 0xffffff, bc = dk ? 0xe2e8f0 : 0xffffff;
+		if (on && act) bg = base, tc = fg; else if (on && st == 2) bg = mixu(base, 0x9ca3af, .35), tc = 0xffffff;
+		if (on && st == 1) bg = mixu(base, wbg, .14), tc = dk ? 0xe2e8f0 : pfg;
+		if (on) bc = st == 1 ? tc : act ? fg : st == 4 ? 0 : dk ? 0xe2e8f0 : tc;
+		bar_path(cr, y, R ? 7 : 0);
+		if (on && act && (st == 3 || st == 4)) { cairo_pattern_t *p = st == 3 ? cairo_pattern_create_linear(0, y + 1, 0, y + 35) : cairo_pattern_create_linear(1, 0, 319, 0);
+			stop(p, 0, st == 3 ? hi : lo, 1); stop(p, st == 3 ? .48 : .45, base, 1); stop(p, 1, st == 3 ? lo : hi, 1); cairo_set_source(cr, p); cairo_fill(cr); cairo_pattern_destroy(p); }
+		else { cu(cr, bg, 1); cairo_fill(cr); }
+		if (on && st == 1) { cu(cr, base, 1); cairo_rectangle(cr, 1, y + 33, 318, 2); cairo_fill(cr); if (act) { bar_path(cr, y, 7); cairo_set_line_width(cr, 2); cairo_save(cr); cairo_clip_preserve(cr); cairo_stroke(cr); cairo_restore(cr); } }
+		if (on && act && st == 3) { cairo_save(cr); bar_path(cr, y, 7); cairo_clip(cr); cu(cr, 0xffffff, .5); cairo_rectangle(cr, 1, y + 1, 318, 1); cairo_fill(cr); cairo_restore(cr); }
+		/* (the buttons: 24 x 22, 3 px apart, 8 px from the right; Candy's 1 px margins, Retro's raised silver) */
+		for (int b = 0; b < 3; b++) { double bx = st == 3 && on ? 228 + b * 29 : 233 + b * 27, by = y + 7;
+			if (on && st == 1) { cu(cr, tc, .55); s_rrect(cr, bx + .5, by + .5, 23, 21, 2.5); cairo_set_line_width(cr, 1); cairo_stroke(cr); }
+			else if (on && st == 3) { cu(cr, 0, .33); s_rrect(cr, bx, by + 1, 24, 22, 11); cairo_fill(cr); s_rrect(cr, bx, by, 24, 22, 11); cu(cr, bt, 1); cairo_fill_preserve(cr);
+				cairo_pattern_t *p = cairo_pattern_create_linear(0, by, 0, by + 22); stop(p, 0, 0xffffff, .55); stop(p, .5, 0xffffff, .15); stop(p, .52, 0xffffff, 0); cairo_set_source(cr, p); cairo_fill(cr); cairo_pattern_destroy(p);
+				cu(cr, 0xffffff, .7); cairo_save(cr); s_rrect(cr, bx, by, 24, 22, 11); cairo_clip(cr); cairo_rectangle(cr, bx, by, 24, 1); cairo_fill(cr); cairo_restore(cr); }
+			else if (on && st == 4) { static const unsigned E[4] = { 0xdfdfdf, 0x808080, 0xffffff, 0x404040 }; cu(cr, 0xc0c0c0, 1); cairo_rectangle(cr, bx, by, 24, 22); cairo_fill(cr);
+				for (int e = 0; e < 4; e++) { double t = 2 - e / 2; cu(cr, E[e], 1); if (e % 2 == 0) { cairo_rectangle(cr, bx, by, 24, t); cairo_rectangle(cr, bx, by, t, 22); } else { cairo_rectangle(cr, bx, by + 22 - t, 24, t); cairo_rectangle(cr, bx + 24 - t, by, t, 22); } cairo_fill(cr); } }
+			else if (dk) { cu(cr, 0x1e293b, 1); s_rrect(cr, bx, by, 24, 22, 4); cairo_fill(cr); } }
 		cairo_restore(cr);
-		if (dk && !act) cairo_set_source_rgb(cr, 203 / 255.0, 213 / 255.0, 225 / 255.0); else cairo_set_source_rgb(cr, 1, 1, 1); s_text(cr, rui_tr(act ? "Active window" : "Another window"), 28, y + 11, 12, 600, 0, 14);
-		if (dk) cairo_set_source_rgb(cr, 226 / 255.0, 232 / 255.0, 240 / 255.0); else cairo_set_source_rgb(cr, 1, 1, 1);
-		const char *B[3] = { "_", "□", "✕" }; for (int b = 0; b < 3; b++) { double bw; s_lines(B[b], 12, 600, 0, &bw); s_text(cr, B[b], 233 + b * 27 + (24 - bw) / 2, y + 7 + 5, 12, 600, 0, 12); } }
+		/* (the app's icon: ⚙️ and 📝, Rudolf's icons unless Emoji is chosen) */
+		if (emo) { cu(cr, tc, 1); s_text(cr, act ? "⚙️" : "📝", 9, y + 10, 12, 400, 0, 16); }
+		else { cairo_save(cr); cairo_scale(cr, z, z); GRAY |= on && st == 2; icon(cr, act ? 4 : 2, 9, y + 10, 16, ics); GRAY = on && !act && st != 2; cairo_restore(cr); }
+		cu(cr, tc, 1); s_text(cr, rui_tr(act ? "Active window" : "Another window"), 28, y + 11, 12, on && st == 4 ? 700 : 600, 0, 14);
+		const char *B[3] = { "_", "□", "✕" }; for (int b = 0; b < 3; b++) { double bw, bx = st == 3 && on ? 228 + b * 29 : 233 + b * 27; s_lines(B[b], 12, 600, 0, &bw); cu(cr, bc, 1); s_text(cr, B[b], bx + (24 - bw) / 2, y + 7 + 5, 12, 600, 0, 12); }
+		if (op) { cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .72); }
+		GRAY = 0; cairo_save(cr); cairo_scale(cr, z, z); cu(cr, dk ? 0x334155 : 0x9ca3af, 1); cairo_set_line_width(cr, 1); s_rrect(cr, .5, y + .5, 319, 35, R ? 7.5 : 0); cairo_stroke(cr); cairo_restore(cr); }
 	return TRUE;
 }
 static void sec_titlebars(void)
@@ -405,12 +705,12 @@ static void sec_titlebars(void)
 	{ Cell *c = p_r2("Style"); c_add(c, dsel("dtws", "twstyle"), 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Colour"); c_add(c, dsel("dtwm", "twacm"), 0, 0, 0);
 		c_msg(c, "The title bar of the window you are using takes the accent colour: Normal is the accent colour; Negative is its negative; Complementary is the colour opposite it on the colour wheel. The styles are the taskbar's.", 2);
-		c_line(c, 6); TWPREV = gtk_drawing_area_new(); gtk_widget_set_size_request(TWPREV, (int)lround(320 * s_z()), (int)lround(76 * s_z())); g_signal_connect(TWPREV, "draw", G_CALLBACK(twprev_draw), NULL); c_add(c, TWPREV, 0, 0, 0); p_label_named("twprev", TWPREV); }
+		c_line(c, 6); GtkWidget *a = PV[0] = gtk_drawing_area_new(); g_signal_connect(a, "destroy", G_CALLBACK(gtk_widget_destroyed), &PV[0]); gtk_widget_set_size_request(a, (int)lround(320 * s_z()), (int)lround(76 * s_z())); g_signal_connect(a, "draw", G_CALLBACK(twprev_draw), NULL); c_add(c, a, 0, 0, 0); p_label_named("twprev", a); }
 }
 
 
 /* ================================================================== Colours and theme (settings25.js, accent56.js, litepoint60.js): the accent
-   colour (its own colour and the 16 swatches), where it is used, the dark theme, the icons (TO DO: .icprev's eight icons) */
+   colour (its own colour and the 16 swatches), where it is used, the dark theme, the icons (.icprev's eight icons: icSvg's, below) */
 static const unsigned SWC[16] = { 0xdc2626, 0xea580c, 0xd97706, 0xca8a04, 0x65a30d, 0x16a34a, 0x0d9488, 0x0891b2, 0x0284c7, 0x2563eb, 0x4f46e5, 0x9333ea, 0xc026d3, 0xdb2777, 0x92400e, 0x475569 };
 static const char *const SWN[16] = { "Red", "Orange", "Amber", "Yellow", "Lime", "Green", "Teal", "Cyan", "Sky", "Blue", "Indigo", "Purple", "Fuchsia", "Pink", "Brown", "Slate" };
 static GtkWidget *SWA, *LPV, *ACSEL[3];
@@ -428,8 +728,10 @@ static gboolean sw_press(GtkWidget *w, GdkEventButton *e, gpointer d)
 }
 static void on_lpbr(double v, void *d) { (void)d; char b[16]; snprintf(b, sizeof b, "%g", v); set("lpbr", g_strdup(b)); char t[16]; snprintf(t, sizeof t, "%g%%", v); p_text_set(LPV, t); }
 static void on_acck(int on, void *d) { const char *k = d; set(k, g_strdup(on ? "true" : "false")); int i = !strcmp(k, "tbac") ? 0 : !strcmp(k, "icac") ? 1 : 2; if (ACSEL[i]) gtk_widget_set_sensitive(ACSEL[i], on); }
-static gboolean icprev_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; double z = s_z(), W = gtk_widget_get_allocated_width(w) / z, r, gg, b; char *c1 = gs("b1"); rgb_of(c1, &r, &gg, &b); g_free(c1);
-	cairo_save(cr); cairo_scale(cr, z, z); cairo_set_source_rgb(cr, r, gg, b); s_rrect(cr, 0, 0, W, 48, 8); cairo_fill(cr); cairo_restore(cr); return TRUE; }
+/* (.icprev: the desktop's background, 8 px around the eight 32 px icons, 6 px apart) */
+static gboolean icprev_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; double z = s_z(), W = gtk_widget_get_allocated_width(w) / z;
+	cairo_save(cr); cairo_scale(cr, z, z); s_rrect(cr, 0, 0, W, 48, 8); cairo_clip(cr); desk_bg(cr, W, 48, 0); icdyn_now(); int st = dsi("dis", "icstyle");
+	for (int i = 0; i < 8; i++) icon(cr, i, 8 + i * 38, 8, 32, st); cairo_restore(cr); return TRUE; }
 static double icprev_lay(void *d, double x, double y, double w) { p_place(d, x, y, w, 48); return 48; }
 static void sec_colours(void)
 {
@@ -444,7 +746,7 @@ static void sec_colours(void)
 		c_msg(c, "Normal is the accent colour; Negative is its negative; Complementary is the colour opposite it on the colour wheel. The desktop icons are Rudolf's own icons (apps' own pictures stay as they are). The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).", 2); p_r2_more(c); }
 	{ Cell *c = p_r2("Windows and menus"); dck(c, "darkui", "Use a dark theme when dark mode is on"); p_r2_more(c); }
 	{ Cell *c = p_r2("Icons"); c_add(c, dsel("dic", "icons"), 0, 0, 1); p_r2_more(c); }
-	{ Cell *c = p_r2("Icon style"); c_add(c, dsel("dis", "icstyle"), 0, 0, 0); c_line(c, 6); GtkWidget *a = gtk_drawing_area_new(); gtk_widget_set_size_request(a, -1, (int)lround(48 * s_z())); g_signal_connect(a, "draw", G_CALLBACK(icprev_draw), NULL); c_add(c, a, 0, 0, 1); p_label_named("icprev", a); p_r2_more(c); }
+	{ Cell *c = p_r2("Icon style"); c_add(c, dsel("dis", "icstyle"), 0, 0, 0); c_line(c, 6); GtkWidget *a = PV[1] = gtk_drawing_area_new(); g_signal_connect(a, "destroy", G_CALLBACK(gtk_widget_destroyed), &PV[1]); gtk_widget_set_size_request(a, -1, (int)lround(48 * s_z())); g_signal_connect(a, "draw", G_CALLBACK(icprev_draw), NULL); c_add(c, a, 0, 0, 1); p_label_named("icprev", a); p_r2_more(c); }
 	{ Cell *c = p_r2("Icon colours"); dck(c, "icdyn", "Match icons to the wallpaper"); c_msg(c, "Icons take the colour opposite the wallpaper’s main colour on the colour wheel, light on dark wallpapers and dark on light ones, and follow the dynamic wallpaper from day to night.", 2); }
 	(void)icprev_lay;
 }
@@ -469,13 +771,94 @@ static void sec_night(void)
 }
 
 /* ================================================================== Screen saver (saver31.js): for everyone, saved at once by an administrator
-   (bd95sys: sson, ssmin, ssstyle, sstime, lockss); TO DO: the style's moving preview and Preview */
-static void on_sson(int on, void *d) { const char *k = d; if (set_admin()) sys_set(k, on ? "true" : "false"); }
+   (bd95sys: sson, ssmin, ssstyle, sstime, lockss); the style moving in its 240 x 135 preview, and Preview: the saver on the whole screen until
+   the pointer, a key or the wheel (ssLoop and SS_DRAW: drawn by the processor into a picture of the canvas' own size, at most 30 frames a
+   second, the full screen's at most 1280 pixels wide) */
+typedef struct { cairo_surface_t *s; GtkWidget *a; int st, w, h, n, time, tn[2]; guint id; gint64 t0, last; double acc, nx, x, y, vx, vy, hue, tmt, th[2], tr[2][7][8], (*p)[7]; char *tm; } Sv;
+static double rnd(double a, double b) { return a + g_random_double() * (b - a); }
+static double *sv_new(Sv *v) { double *q = v->p[v->n < 1599 ? v->n++ : v->n]; memset(q, 0, sizeof v->p[0]); return q; }
+static void sv_init(Sv *v)
+{
+	int w = v->w, h = v->h, st = v->st; cairo_t *g = cairo_create(v->s); cu(g, st == 0 ? 0x020617 : 0, 1); cairo_paint(g); cairo_destroy(g); v->n = 0; v->acc = v->nx = 0;
+	if (st == 0) for (int i = 0; i < lround(w * h / 4200.0); i++) { double *q = sv_new(v); q[0] = rnd(-1, 1); q[1] = rnd(-1, 1); q[2] = g_random_double(); }
+	if (st == 1) { v->x = w / 2.0; v->y = h / 2.0; v->vx = w * .00004; v->vy = h * .00003; }
+	if (st == 2) { double sz = round(h / 4.0); v->x = rnd(0, w - sz); v->y = rnd(0, h - sz); v->vx = w * .00022; v->vy = h * .00019; v->hue = rnd(0, 360); }
+	if (st == 3) { v->nx = fmax(10, round(h / 40.0)); for (int i = 0; i < ceil(w / v->nx); i++) sv_new(v)[0] = rnd(-h, 0); }
+	if (st == 4) for (int i = 0; i < 8; i++) { double *q = sv_new(v); q[0] = rnd(0, w); q[1] = rnd(0, h); q[2] = rnd(-1, 1) * w * .00025; q[3] = rnd(-1, 1) * h * .00025; if (i % 4 == 3) { v->th[i / 4] = rnd(0, 360); v->tn[i / 4] = 0; } }
+	if (st == 5) for (int i = 0; i < lround(w / 40.0); i++) { double *q = sv_new(v); q[0] = rnd(0, w); q[1] = rnd(0, h); q[2] = rnd(h / 60.0, h / 14.0); q[3] = rnd(.02, .06) * h / 1000; q[4] = rnd(0, 6); q[5] = rnd(180, 300); }
+	if (st == 6) for (int i = 0; i < 120; i++) { double *q = sv_new(v); q[0] = rnd(0, w); q[1] = rnd(0, h * .7); q[2] = rnd(.3, 1); }
+}
+/* (writing on the canvas: the system's sans-serif or monospace, at its baseline; centred, or from x) */
+static void sv_text(cairo_t *g, const char *t, const char *fam, int wt, double px, double x, double y, int mid)
+{
+	PangoLayout *l = pango_cairo_create_layout(g); PangoFontDescription *f = pango_font_description_from_string(fam); pango_font_description_set_weight(f, wt); pango_font_description_set_absolute_size(f, px * PANGO_SCALE);
+	pango_layout_set_font_description(l, f); pango_layout_set_text(l, t, -1); int w; pango_layout_get_size(l, &w, NULL); cairo_move_to(g, x - (mid ? w / 2.0 / PANGO_SCALE : 0), y - pango_layout_get_baseline(l) / (double)PANGO_SCALE);
+	pango_cairo_show_layout(g, l); pango_font_description_free(f); g_object_unref(l);
+}
+static const char RAIN[] = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿ0123456789ABCDEF<>{}=+*";
+static void rain_ch(cairo_t *g, unsigned c, double fs, double x, double y) { int i = g_random_int_range(0, 38); char b[4] = { 0 }; memcpy(b, i < 15 ? RAIN + 3 * i : RAIN + 45 + i - 15, i < 15 ? 3 : 1); cu(g, c, 1); sv_text(g, b, "monospace", 400, fs, x, y, 0); }
+static void sv_frame(Sv *v, double t, double dt)
+{
+	int w = v->w, h = v->h, st = v->st; cairo_t *g = cairo_create(v->s);
+	if (st == 0) { cu(g, 0x020617, .35); cairo_paint(g); for (int i = 0; i < v->n; i++) { double *s = v->p[i]; s[2] -= dt * .00018; if (s[2] <= .01) { s[0] = rnd(-1, 1); s[1] = rnd(-1, 1); s[2] = 1; }
+			double k = .5 / s[2], r = fmax(1, 1.6 / s[2] * w / 1280); cu(g, 0xe2e8f0, round((1 - s[2]) * 100) / 100); cairo_rectangle(g, w / 2.0 + s[0] * k * w / 2, h / 2.0 + s[1] * k * h / 2, r, r); cairo_fill(g); } }
+	if (st == 1 || st == 2) { double sz = round(h / (st == 1 ? 6.0 : 4.0)), x0 = st == 1 ? sz * 1.6 : 0, x1 = w - (st == 1 ? x0 : sz), y0 = st == 1 ? sz : 0, y1 = h - (st == 1 ? sz * .8 : sz); int b = 0;
+		cu(g, st == 1 ? 0x020617 : 0, 1); cairo_paint(g); v->x += v->vx * dt; v->y += v->vy * dt; if (v->x < x0 || v->x > x1) { v->vx = -v->vx; b = 1; } if (v->y < y0 || v->y > y1) { v->vy = -v->vy; b = 1; }
+		v->x = fmax(x0, fmin(x1, v->x)); v->y = fmax(y0, fmin(y1, v->y));
+		if (st == 1) { char *tm = clk(0), *dd = clk(1); cu(g, 0xe2e8f0, 1); sv_text(g, tm, "sans-serif", 300, sz, v->x, v->y, 1); cu(g, 0x94a3b8, 1); sv_text(g, dd, "sans-serif", 400, round(sz / 4), v->x, v->y + sz * .45, 1); g_free(tm); g_free(dd); }
+		else { if (b) v->hue = fmod(v->hue + 67, 360); cu(g, hslu(v->hue, 80, 55), 1); cairo_arc(g, v->x + sz / 2, v->y + sz / 2, sz * .62, 0, 2 * M_PI); cairo_fill(g);
+			static GdkPixbuf *lg; if (!lg) lg = s_logo_px(); if (lg) { cairo_translate(g, v->x, v->y); cairo_scale(g, sz / gdk_pixbuf_get_width(lg), sz / gdk_pixbuf_get_height(lg)); gdk_cairo_set_source_pixbuf(g, lg, 0, 0); cairo_paint(g); } } }
+	if (st == 3 && (v->acc += dt) >= 50) { v->acc = 0; cu(g, 0, .12); cairo_paint(g); for (int i = 0; i < v->n; i++) { double *y = v->p[i], fs = v->nx;
+			rain_ch(g, 0xd1fae5, fs, i * fs, *y); rain_ch(g, 0x22c55e, fs, i * fs, *y - fs); *y += fs; if (*y > h && g_random_double() > .97) *y = 0; } }
+	if (st == 4) { cu(g, 0, 1); cairo_paint(g); cairo_set_line_width(g, fmax(1, w / 900.0)); for (int s = 0; s < 2; s++) { double (*T)[8] = v->tr[s]; memmove(T[1], T[0], 6 * sizeof T[0]); if (v->tn[s] < 7) v->tn[s]++;
+			for (int j = 0; j < 4; j++) { double *q = v->p[s * 4 + j]; q[0] += q[2] * dt; q[1] += q[3] * dt; if (q[0] < 0 || q[0] > w) q[2] = -q[2]; if (q[1] < 0 || q[1] > h) q[3] = -q[3]; T[0][j * 2] = q[0]; T[0][j * 2 + 1] = q[1]; }
+			v->th[s] = fmod(v->th[s] + dt * .02, 360); for (int i = 0; i < v->tn[s]; i++) { for (int j = 0; j < 4; j++) cairo_line_to(g, T[i][j * 2], T[i][j * 2 + 1]); cairo_close_path(g); cu(g, hslu(v->th[s], 90, 60), 1 - i / 7.0); cairo_stroke(g); } } }
+	if (st == 5) { cairo_pattern_t *p = cairo_pattern_create_linear(0, 0, 0, h); stop(p, 0, 0x082f49, 1); stop(p, 1, 0x020617, 1); cairo_set_source(g, p); cairo_paint(g); cairo_pattern_destroy(p);
+		for (int i = 0; i < v->n; i++) { double *b = v->p[i]; b[1] -= b[3] * dt; if (b[1] < -b[2]) { b[1] = h + b[2]; b[0] = rnd(0, w); } double x = b[0] + sin(t / 1400 + b[4]) * b[2] * .8;
+			cairo_arc(g, x, b[1], b[2], 0, 2 * M_PI); cu(g, hslu(b[5], 70, 70), .18); cairo_fill_preserve(g); cu(g, hslu(b[5], 80, 80), .55); cairo_set_line_width(g, 1.5); cairo_stroke(g);
+			cairo_arc(g, x - b[2] * .35, b[1] - b[2] * .35, b[2] * .18, 0, 2 * M_PI); cu(g, 0xffffff, .5); cairo_fill(g); } }
+	if (st == 6) { cu(g, 0x020617, 1); cairo_paint(g); for (int i = 0; i < v->n; i++) { double *q = v->p[i]; cu(g, 0xffffff, round(q[2] * (.6 + .4 * sin(t / 900 + q[0])) * 100) / 100); cairo_rectangle(g, q[0], q[1], 1.5, 1.5); cairo_fill(g); }
+		for (int k = 0; k < 3; k++) { unsigned c = hslu(k == 0 ? 140 : k == 1 ? 170 : 280, 85, 60); cairo_move_to(g, 0, h); for (int i = 0; i <= 48; i++) { double x = i * w / 48.0; cairo_line_to(g, x, h * (.35 + .08 * k) + sin(x / w * 6 + t / (2600 + k * 700) + k) * h * .07 + sin(x / w * 13 - t / 1900) * h * .025); }
+			cairo_line_to(g, w, h); cairo_close_path(g); cairo_pattern_t *p = cairo_pattern_create_linear(0, h * .25, 0, h * .8); stop(p, 0, c, 0); stop(p, .25, c, .32); stop(p, 1, hslu(220, 60, 8), 0); cairo_set_source(g, p); cairo_fill(g); cairo_pattern_destroy(p); } }
+	if (st == 7) { cu(g, 0, .2); cairo_paint(g); if (t > v->nx) { double *r = sv_new(v); r[0] = rnd(w * .15, w * .85); r[1] = h; r[3] = -rnd(.5, .75) * h / 1000; r[4] = rnd(h * .15, h * .45); r[5] = rnd(0, 360); r[6] = 1; v->nx = t + rnd(500, 1300); }
+		for (int pass = 1; pass >= 0; pass--) for (int i = v->n - 1; i >= 0; i--) { double *q = v->p[i]; if (q[6] != pass) continue;
+			if (pass) { q[1] += q[3] * dt; cu(g, 0xfde68a, 1); cairo_rectangle(g, q[0], q[1], 2, 4); cairo_fill(g); if (q[1] > q[4]) continue; double x = q[0], y = q[1], hue = q[5]; memcpy(q, v->p[--v->n], sizeof v->p[0]);
+				for (int k = 0; k < 60; k++) { double a = k / 60.0 * 2 * M_PI, sp = rnd(.05, .18) * h / 1000, *s = sv_new(v); s[0] = x; s[1] = y; s[2] = cos(a) * sp; s[3] = sin(a) * sp; s[4] = 1; s[5] = hue; } }
+			else { q[3] += .00012 * h / 1000 * dt; q[0] += q[2] * dt; q[1] += q[3] * dt; q[4] -= dt / 1600; if (q[4] <= 0) { memcpy(q, v->p[--v->n], sizeof v->p[0]); continue; } cu(g, hslu(q[5], 90, 65), round(q[4] * 100) / 100); cairo_rectangle(g, q[0], q[1], 2, 2); cairo_fill(g); } } }
+	if (v->time && st != 1) { double fs = round(h / 12.0); if (!v->tm || t - v->tmt >= 1000) { g_free(v->tm); v->tm = clk(0); v->tmt = t; }
+		cu(g, 0x020617, .55); sv_text(g, v->tm, "sans-serif", 600, fs, w / 2.0 + 2, h - fs * .9 + 2, 1); cu(g, 0xe2e8f0, 1); sv_text(g, v->tm, "sans-serif", 600, fs, w / 2.0, h - fs * .9, 1); }
+	cairo_destroy(g);
+}
+static gboolean sv_tick(gpointer d) { Sv *v = d; gint64 n = g_get_monotonic_time() / 1000; if (!v->t0) v->t0 = v->last = n; double dt = n - v->last; v->last = n; sv_frame(v, n - v->t0, fmin(100, dt > 0 ? dt : 16)); gtk_widget_queue_draw(v->a); return TRUE; }
+static void sv_stop(Sv *v) { if (v->id) g_source_remove(v->id); v->id = 0; if (v->s) cairo_surface_destroy(v->s); v->s = NULL; g_free(v->p); v->p = NULL; g_free(v->tm); v->tm = NULL; }
+static void sv_start(Sv *v, GtkWidget *a, int st, int w, int h, int time)
+{
+	sv_stop(v); v->a = a; v->st = st; v->w = w; v->h = h; v->time = time; v->t0 = 0; v->p = g_malloc(1600 * sizeof v->p[0]); v->s = cairo_image_surface_create(CAIRO_FORMAT_RGB24, w, h); sv_init(v); v->id = g_timeout_add(33, sv_tick, v); sv_tick(v);
+	set_note("saver %d %dx%d time %d", st, w, h, time);
+}
+/* (the canvas scaled to the box it is shown in) */
+static void sv_paint(cairo_t *cr, Sv *v, double W, double H, double r)
+{
+	s_rrect(cr, 0, 0, W, H, r); cairo_clip(cr); cairo_set_source_rgb(cr, 0, 0, 0); cairo_paint(cr);
+	if (v->s) { cairo_scale(cr, W / v->w, H / v->h); cairo_set_source_surface(cr, v->s, 0, 0); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD); cairo_paint(cr); }
+}
+static Sv SVP, SVF; static GtkWidget *SSST, *SSTM;
+static gboolean sspc_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)w; (void)d; double z = s_z(); cairo_scale(cr, z, z); sv_paint(cr, &SVP, 240, 135, 6); return TRUE; }
+static int ss_style(void) { const char *v = s_select_get(SSST); for (guint k = 0; k < G_N_ELEMENTS(DSELS); k++) if (!strcmp(DSELS[k].id, "ssst")) for (int j = 0; j < DSELS[k].n; j++) if (!strcmp(DSELS[k].o[j][0], v)) return j; return 0; }
+static void ss_again(void) { if (SVP.a) sv_start(&SVP, SVP.a, ss_style(), 240, 135, rui_check_get(SSTM)); }
+static void sv_gone(GtkWidget *w, gpointer d) { Sv *v = d; if (v->a != w) return; sv_stop(v); v->a = NULL; }
+static void on_sson(int on, void *d) { const char *k = d; if (set_admin()) sys_set(k, on ? "true" : "false"); if (!strcmp(k, "sstime")) ss_again(); }
 static void on_ssmin(const char *v, void *d) { (void)d; if (set_admin()) sys_set("ssmin", v); }
-static void on_ssst(const char *v, void *d) { (void)d; if (!set_admin()) return; char *e = set_jesc(v), *j = g_strdup_printf("\"%s\"", e); sys_set("ssstyle", j); g_free(j); g_free(e); }
+static void on_ssst(const char *v, void *d) { (void)d; if (set_admin()) { char *e = set_jesc(v), *j = g_strdup_printf("\"%s\"", e); sys_set("ssstyle", j); g_free(j); g_free(e); } ss_again(); }
 static int sys_bool(const char *k, int dflt) { char *v = sys_get(k); int r = v ? !strcmp(v, "true") : dflt; g_free(v); return r; }
-static gboolean sspc_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)w; (void)d; double z = s_z(); cairo_save(cr); cairo_scale(cr, z, z); cairo_set_source_rgb(cr, 0, 0, 0); s_rrect(cr, 0, 0, 240, 135, 6); cairo_fill(cr); cairo_restore(cr); return TRUE; }
-static void ss_prev(GtkButton *b, gpointer d) { (void)b; (void)d; set_note("saver preview todo"); }
+/* (Preview: the saver over the whole screen, ended by the pointer moving, a click, a key or the wheel after 0.6 s, as saverStop) */
+static gboolean ssf_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; sv_paint(cr, &SVF, gtk_widget_get_allocated_width(w), gtk_widget_get_allocated_height(w), 0); return TRUE; }
+static gboolean ssf_input(GtkWidget *w, GdkEvent *e, gpointer d) { (void)e; (void)d; if (g_get_monotonic_time() / 1000 - SVF.t0 > 600) { set_note("saver ended"); gtk_widget_destroy(w); } return TRUE; }
+static void ss_prev(GtkButton *b, gpointer d)
+{
+	(void)b; (void)d; if (SVF.a) return; GdkRectangle r; GtkWidget *w = ov_new(&r, G_CALLBACK(ssf_draw), G_CALLBACK(ssf_input)); double k = fmin(1, 1280.0 / fmax(1, r.width / s_z()));
+	g_signal_connect(w, "destroy", G_CALLBACK(sv_gone), &SVF); sv_start(&SVF, w, ss_style(), (int)lround(r.width / s_z() * k), (int)lround(r.height / s_z() * k), sys_bool("sstime", 1));
+}
 static void sec_saver(void)
 {
 	int adm = set_admin(); p_h4("Screen saver");
@@ -483,10 +866,10 @@ static void sec_saver(void)
 	{ Cell *c = p_r2("Start after"); char *v = sys_get("ssmin"); if (!v) v = g_strdup("10"); GtkWidget *s = dsel_cb("ssmin", v, on_ssmin); g_free(v);
 		gtk_widget_set_sensitive(s, adm); c_add(c, s, 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Style"); char *v = sys_get("ssstyle"), *cur = NULL; if (v) { char *w = g_strdup_printf("{\"x\":%s}", v); RuiJ *o = rui_jparse(w); cur = g_strdup(set_jstr(o, "x", "stars")); rui_jfree(o); g_free(w); } g_free(v);
-		GtkWidget *s = dsel_cb("ssst", cur ? cur : "stars", on_ssst); g_free(cur); gtk_widget_set_sensitive(s, adm); c_add(c, s, 0, 0, 0);
+		GtkWidget *s = SSST = dsel_cb("ssst", cur ? cur : "stars", on_ssst); g_free(cur); gtk_widget_set_sensitive(s, adm); c_add(c, s, 0, 0, 0);
 		GtkWidget *b = rui_button("Preview", 0); g_signal_connect(b, "clicked", G_CALLBACK(ss_prev), NULL); c_add(c, b, wordw("a a") - wordw("aa"), 1, 0); p_label_named("ssprev", b);
-		c_line(c, 6); GtkWidget *a = gtk_drawing_area_new(); gtk_widget_set_size_request(a, (int)lround(240 * s_z()), (int)lround(135 * s_z())); g_signal_connect(a, "draw", G_CALLBACK(sspc_draw), NULL); c_add(c, a, 0, 0, 0); c_line(c, 3); p_r2_more(c); }
-	{ Cell *c = p_r2("Options"); GtkWidget *k1 = c_check(c, "Show the time (except with Clock)", sys_bool("sstime", 1), on_sson, (gpointer)"sstime"); c_line(c, 15);
+		c_line(c, 6); GtkWidget *a = gtk_drawing_area_new(); gtk_widget_set_size_request(a, (int)lround(240 * s_z()), (int)lround(135 * s_z())); g_signal_connect(a, "draw", G_CALLBACK(sspc_draw), NULL); g_signal_connect(a, "destroy", G_CALLBACK(sv_gone), &SVP); SVP.a = a; c_add(c, a, 0, 0, 0); p_label_named("sspc", a); c_line(c, 3); p_r2_more(c); }
+	{ Cell *c = p_r2("Options"); GtkWidget *k1 = SSTM = c_check(c, "Show the time (except with Clock)", sys_bool("sstime", 1), on_sson, (gpointer)"sstime"); p_label_named("sstime", k1); c_line(c, 15); ss_again();
 		GtkWidget *k2 = c_check(c, "Ask for the password when it ends", sys_bool("lockss", 1), on_sson, (gpointer)"lockss"); gtk_widget_set_sensitive(k1, adm); gtk_widget_set_sensitive(k2, adm); }
 	{ char *t = g_strdup_printf("%s%s", rui_tr("Drawn by the processor, not the graphics card. It does not start while something plays full screen, a game holds the mouse or a video plays, or while you use a game or a Linux app."), adm ? "" : rui_tr(" Only administrators can change it.")); p_msg(t, 0); g_free(t); }
 }
@@ -589,15 +972,74 @@ static void sec_graphics(void)
 }
 
 
-/* ================================================================== Displays (mon61.js monUi): one display, or the arrangement of two or three
-   (TO DO: the arrangement, its pictures, Make main, ◀ Left and Keep this arrangement: screen/arrange) */
+/* ================================================================== Displays (mon61.js monUi): up to three monitors as rudolfd's screen gives
+   them (rudolf-display's list, "monitors": {key, monitors}), put in the page's order (monNorm: the main one first, then from the left, each
+   showing a workspace of its own); their picture (each 1/40 of its size, the main one's border in the accent colour, its workspace in it),
+   a row each (its name and size, the workspace it shows, Make main or ◀ Left, which keep the new order at once), and Keep this
+   arrangement (screen/arrange?set=NAME=WS,...: screenctl arrange, kept for this set of monitors) */
+typedef struct { char name[44]; double x, y, w, h; int ws, main; } Mon;
+static Mon MN[3]; static int NM, MKEEP; static GtkWidget *MSEL[3], *MMSG;
+static int mon_cmp(const void *a, const void *b) { const Mon *p = a, *q = b; return p->x != q->x ? (p->x > q->x) - (p->x < q->x) : (p->y > q->y) - (p->y < q->y); }
+static void mon_read(void)
+{
+	RuiJ *ms = rui_jprop(rui_jprop(SCR, "monitors"), "monitors"); NM = 0;
+	for (int i = 0; rui_jtype(ms) == 4 && i < rui_jlen(ms) && NM < 3; i++) { RuiJ *m = rui_jat(ms, i); Mon *o = &MN[NM]; o->w = rui_jnum(m, "w", 0); o->h = rui_jnum(m, "h", 0); if (!(o->w > 0 && o->h > 0)) continue;
+		const char *n = rui_jstr(m, "name"); snprintf(o->name, sizeof o->name, "%.40s", n && *n ? n : "monitor"); o->x = rui_jnum(m, "x", 0); o->y = rui_jnum(m, "y", 0); o->ws = (int)rui_jnum(m, "ws", 0); o->main = rui_jbool(m, "main"); NM++; }
+	qsort(MN, NM, sizeof MN[0], mon_cmp); int mi = 0; for (int i = 0; i < NM; i++) if (MN[i].main) { mi = i; break; }
+	if (mi) { Mon t = MN[mi]; memmove(MN + 1, MN, mi * sizeof MN[0]); MN[0] = t; }
+	int used = 0; for (int i = 0; i < NM; i++) { if (MN[i].ws < 1 || MN[i].ws > 3 || used >> MN[i].ws & 1) MN[i].ws = 0; else used |= 1 << MN[i].ws; }
+	for (int i = 0; i < NM; i++) if (!MN[i].ws) for (int k = 1; k <= 3; k++) if (!(used >> k & 1)) { MN[i].ws = k; used |= 1 << k; break; }
+	for (int i = 0; i < NM; i++) MN[i].main = !i;
+}
+static gboolean mpic_draw(GtkWidget *w, cairo_t *cr, gpointer d)
+{
+	(void)d; double z = s_z(), H = gtk_widget_get_allocated_height(w) / z, x = 0; cairo_scale(cr, z, z);
+	for (int i = 0; i < NM; i++) { double mw = round(MN[i].w / 40) + 4, mh = round(MN[i].h / 40) + 4, y = H - mh;   /* (its size inside its 2 px border) */ char t[4]; snprintf(t, sizeof t, "%d", MN[i].ws);
+		s_col(cr, i ? "bd" : "ac", 1); cairo_set_line_width(cr, 2); s_rrect(cr, x + 1, y + 1, mw - 2, mh - 2, 3); cairo_stroke(cr);
+		double tw; s_lines(t, 13, 600, 0, &tw); s_col(cr, "fg", 1); s_text(cr, t, x + (mw - tw) / 2, y + (mh - s_lh(13, 600)) / 2, 13, 600, 0, 0); x += mw + 6; }
+	return TRUE;
+}
+static double mpic_lay(void *d, double x, double y, double w) { (void)w; double W = -6, H = 0; for (int i = 0; i < NM; i++) { W += round(MN[i].w / 40) + 10; H = fmax(H, round(MN[i].h / 40) + 4); } p_place(d, x, y, W, H); return H; }
+static double mkeep_lay(void *d, double x, double y, double w)
+{
+	GtkWidget **b = d; double bw = p_nat_w(b[0]), bh = p_nat_h(b[0]); p_place(b[0], x, y, bw, bh);
+	p_place(b[1], x + bw + wordw("a a") - wordw("aa"), y + (bh - s_lh(13, 400)) / 2, fmax(1, w - bw - 8), s_lh(13, 400)); return bh;
+}
+static gboolean mmsg_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; const char *t = g_object_get_data(G_OBJECT(w), "t"); if (t) { s_col(cr, "msg", 1); s_text(cr, t, 0, 0, 13, 400, 0, 0); } return TRUE; }
+static void mmsg(const char *t) { if (!MMSG) return; g_object_set_data_full(G_OBJECT(MMSG), "t", g_strdup(rui_tr(t)), g_free); gtk_widget_queue_draw(MMSG); set_note("dmonm %s", t); }
+static gboolean mon_again(gpointer d) { MKEEP = !d; KEEP = 1; set_show_keep("disp"); return G_SOURCE_REMOVE; }
+/* (monSave: the order and workspaces kept; the page's list read again 1.5 s later after Keep, drawn again as it was after Make main or ◀ Left) */
+static void mon_save(const Mon *L, int again)
+{
+	GString *s = g_string_new(NULL); for (int i = 0; i < NM; i++) g_string_append_printf(s, "%s%s=%d", i ? "," : "", L[i].name, L[i].ws);
+	char *e = g_uri_escape_string(s->str, NULL, FALSE), *p = g_strdup_printf("/api/screen/arrange?set=%s", e), er[200] = ""; int c = rui_post(p, NULL, er, sizeof er); set_note("POST %s %d", p + 5, c);
+	if (c == 200) { mmsg("Kept for these displays."); g_timeout_add(1500, mon_again, GINT_TO_POINTER(again)); } else mmsg(*er ? er : "rudolfd did not answer");
+	g_free(e); g_free(p); g_string_free(s, TRUE);
+}
+static void mon_cur(Mon *L) { for (int i = 0; i < NM; i++) { L[i] = MN[i]; L[i].ws = atoi(s_select_get(MSEL[i])); } }
+static void on_msel(const char *v, void *d)
+{
+	int i = GPOINTER_TO_INT(d), n = atoi(v); for (int j = 0; j < NM; j++) if (j != i && atoi(s_select_get(MSEL[j])) == n) { char b[4]; snprintf(b, sizeof b, "%d", MN[i].ws); s_select_set(MSEL[j], b); }
+	for (int j = 0; j < NM; j++) MN[j].ws = atoi(s_select_get(MSEL[j])); set_note("dmon %d %d %d", MN[0].ws, NM > 1 ? MN[1].ws : 0, NM > 2 ? MN[2].ws : 0);
+}
+static void on_mleft(GtkButton *b, gpointer d) { (void)b; int i = GPOINTER_TO_INT(d); Mon L[3]; mon_cur(L); Mon t = L[i - 1]; L[i - 1] = L[i]; L[i] = t; mon_save(L, 0); }
+static void on_mkeep(GtkButton *b, gpointer d) { (void)b; (void)d; Mon L[3]; mon_cur(L); mon_save(L, 1); }
 static void sec_displays(void)
 {
-	p_h4("Displays"); RuiJ *ms = rui_jprop(SCR, "monitors"); int n = rui_jtype(ms) == 4 ? rui_jlen(ms) : 0; char *t;
-	if (n < 2) { char sz[40] = ""; if (n == 1) snprintf(sz, sizeof sz, " (%g×%g)", rui_jnum(rui_jat(ms, 0), "w", 0), rui_jnum(rui_jat(ms, 0), "h", 0));
+	p_h4("Displays"); if (!MKEEP) mon_read(); MKEEP = 0; char *t; MMSG = NULL;
+	if (NM < 2) { char sz[40] = ""; if (NM == 1) snprintf(sz, sizeof sz, " (%g×%g)", MN[0].w, MN[0].h);
 		t = g_strdup_printf("One display%s. Plug in another monitor (up to three) and each shows one of the three workspaces, with its own wallpaper and taskbar.", sz); }
-	else t = g_strdup_printf("%d displays, side by side from the left. The main display has the tray, the desktop’s icons and the Start menu; each display shows one of the three workspaces. Kept for this set of displays.", n);
-	GtkWidget *m = p_msg(t, 2); p_label_named("dmons", m); g_free(t);
+	else t = g_strdup_printf("%d displays, side by side from the left. The main display has the tray, the desktop’s icons and the Start menu; each display shows one of the three workspaces. Kept for this set of displays.", NM);
+	GtkWidget *m = p_msg(t, 2); p_label_named("dmons", m); g_free(t); if (NM < 2) return;
+	GtkWidget *a = gtk_drawing_area_new(); g_signal_connect(a, "draw", G_CALLBACK(mpic_draw), NULL); p_put(a); p_label_named("dmonpic", a); p_custom(mpic_lay, a, 8, 8);
+	static const char *const V[3] = { "1", "2", "3" }, *const WL[3] = { "Workspace 1", "Workspace 2", "Workspace 3" };
+	for (int i = 0; i < NM; i++) { char l[40], v[4], nm[12]; snprintf(l, sizeof l, "%s %d%s", rui_tr("Display"), i + 1, i ? "" : rui_tr(" (main)")); Cell *c = p_r2(l);
+		c_dy(c_text(c, MN[i].name, 700), 5); snprintf(l, sizeof l, " · %g×%g · ", MN[i].w, MN[i].h); c_dy(c_text(c, l, 400), 5); snprintf(v, sizeof v, "%d", MN[i].ws);
+		MSEL[i] = s_select(V, WL, 3, v, on_msel, GINT_TO_POINTER(i)); c_add(c, MSEL[i], 0, 0, 0); snprintf(nm, sizeof nm, "dmon%d", i); p_label_named(nm, MSEL[i]);
+		GtkWidget *b = rui_button(i == 1 ? "Make main" : "◀ Left", 0); gtk_widget_set_tooltip_text(b, rui_tr(i == 1 ? "Make this the main display" : "Move to the left")); gtk_widget_set_sensitive(b, i > 0);
+		g_signal_connect(b, "clicked", G_CALLBACK(on_mleft), GINT_TO_POINTER(i)); c_add(c, b, wordw("a a") - wordw("aa"), 0, 0); snprintf(nm, sizeof nm, "dmonl%d", i); p_label_named(nm, b); if (i < NM - 1) p_r2_more(c); }
+	static GtkWidget *B[2]; B[0] = rui_button("Keep this arrangement", 1); g_signal_connect(B[0], "clicked", G_CALLBACK(on_mkeep), NULL); p_put(B[0]); p_label_named("dmonsave", B[0]);
+	B[1] = MMSG = gtk_drawing_area_new(); g_signal_connect(MMSG, "draw", G_CALLBACK(mmsg_draw), NULL); g_signal_connect(MMSG, "destroy", G_CALLBACK(gtk_widget_destroyed), &MMSG); p_put(MMSG); p_custom(mkeep_lay, B, 0, 0);
 }
 
 /* ================================================================== the footer */
