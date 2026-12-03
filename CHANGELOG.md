@@ -13,6 +13,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   hinted as Chromium's, lists and Settings' scrolling the same height; and the session's sound start gives PulseAudio and PipeWire the
   desktop user's own folders, never its caller's (the capture check's "Failed to create secure directory"); a weekly run of Native's
   whole same_t.sh suite.
+- Fixed: **On the native desktop, remote access's question and its "connected" marker, and Bluetooth's pairing question, are shown
+  by the desktop itself, above every window** (docs/plan-1.6.3.md Part 3, PR 6). Before, they came up inside whichever app window
+  was open, or in none: a remote connection asked for with no window open was never seen (and refused after a minute), and someone
+  connected unattended had no marker at the top of the screen. Now as on the Chromium desktop: Allow or Refuse (Refuse first), the
+  red marker with who, from where and End, the pairing code at the bottom right; Settings' Bluetooth page no longer asks a second time.
 - New: **.RAPP apps ask before using the internet** (docs/plan-1.6.3.md Part 20, item 6; the owner: "Ask once per app"). An app
   installed from a .RAPP file reaches nothing outside its window (no requests, pictures, media or fonts from anywhere, no forms,
   no leaving its window) until you allow it: the first time it tries, "APP wants to use the internet. [Allow] [Not now]", asked

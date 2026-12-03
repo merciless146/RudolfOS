@@ -28,8 +28,12 @@ function rmBar(s){if(!s){if(RM50bar){RM50bar.remove();RM50bar=null}return}
   RM50bar.innerHTML=`<span class='t'></span><button style='font:inherit;padding:1px 8px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer'>End</button>`;
   RM50bar.querySelector('button').onclick=async()=>{try{await rdPost('remote/end')}catch(e){}};document.body.appendChild(RM50bar)}
  RM50bar.querySelector('.t').textContent=`🖥️ ${s.user} is connected from ${s.from} (${rmFmtSince(s.since)})${s.unattended?' · unattended access':''}`}
+/* (1.6.3: a page of one app (the native desktop's windows, its hidden page) never asks or shows the marker: the native shell does,
+   above every window; such a page only keeps rudolf-remote's accounts up to date, asked every 30 s) */
+const rmOne=()=>typeof ONEAPP!='undefined'&&!!ONEAPP;
 async function rmPoll(){clearTimeout(RM50t);const s=await rmStatus();
  if(s&&s.on&&!rmPoll.synced){rmPoll.synced=1;rmSync()}
+ if(rmOne()){rmBar(null);if(RM50ask){RM50ask.o.remove();RM50ask=null}RM50t=setTimeout(rmPoll,30000);return}
  if(s&&s.on){if(s.pending)rmAsk(s.pending);else if(RM50ask){RM50ask.o.remove();RM50ask=null}rmBar(s.session)}else{rmBar(null);if(RM50ask){RM50ask.o.remove();RM50ask=null}}
  RM50t=setTimeout(rmPoll,s&&s.on?2000:30000)}
 if(RD)setTimeout(rmPoll,5000);

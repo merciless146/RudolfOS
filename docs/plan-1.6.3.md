@@ -827,8 +827,11 @@ a USB reader): a touchscreen or touchpad senses at a few millimetres, far too co
   Against the web one: every view under 2 % in light, dark, light-green and dark-pink; Search the same rows; the checklists B1-B7,
   R1-R3, M1-M7, N1-N10, O1-O6. The test's rudolfd answers these pages' requests (settings_rd.json, same_rd.py).
   **Known differences (PR 6):**
-  - The pairing question of a Bluetooth device and the remote-access prompt and marker are the desktop's (bt51.js btAsk, remote50.js
-    rmPoll): the native shell does not ask them yet; Settings asks the pairing question only while its Bluetooth page is open.
+  - ~~The pairing question of a Bluetooth device and the remote-access prompt and marker are the desktop's~~ **Closed (2026-12-02,
+    Claude, branch `native-prompts`):** the native shell asks and shows them itself (rudolf-native.c tick_remote, tick_btask), above
+    every window, as it does the development link's; the pages of one app no longer do (before, they came up in whichever window was
+    open, or in none, so someone connected unattended had no marker at all); Settings no longer asks the pairing question itself.
+    Left: the page dims the screen behind the remote question, the shell's does not (iso/qt/host/nprompts163_t.sh).
   - Why does the Wi-Fi drop? opens Blitzen without the question filled in (the shell cannot hand it on yet).
   - Test search asks the service from Settings itself, never through the relay (the relay is a browser's workaround).
   - Add a VPN… asks for its file with the file chooser, then its name (and an OpenVPN file's login) in small dialogs, instead of the
