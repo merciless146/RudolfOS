@@ -8,6 +8,35 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New: **File Explorer is the one file chooser** (docs/plan-1.6.3.md Part 22, items 1 and 2): the desktop's apps, Linux apps,
+  websites in Oracle and Lite's pages ask `explorerPick`, which opens File Explorer itself — its sidebar, folders, views, search
+  and preview — in a window above the asker and answers the chosen files; nothing in it renames, deletes, moves or creates a file
+  (a save's New folder excepted: it is made, and you name it there). A save opens where that asker last saved, Downloads for a
+  website or a Linux app, Documents for an app; an open in Pictures, Music or Videos for those kinds, else that asker's last folder,
+  else Documents. A website or a Linux app is handed files only from the account's own folders, as they are on disk; C:'s system
+  folders, another account's, the Trash and the drives are greyed with the reason, and a Linux app's Save keeps the name as typed.
+- Changed: a website's "Upload a photo…" (any file input) in Oracle, on the Chromium desktop and on Native, opens Rudolf OS's own
+  file dialog, named for the site and opening in Pictures, Music or Videos when the site asks for those, instead of Chromium's own
+  dialog on the desktop user's folders (the owner, 2026-12-03). A site is given only files from your own folders (Desktop,
+  Documents, Downloads, Music, Pictures, Videos), checked on disk; anything else is refused and said. A site asking for a whole
+  folder is told it cannot have one yet.
+- Changed: Linux apps' Open and Save ask Rudolf OS's own file dialog instead of GTK's on Debian's folders (the owner, 2026-12-03,
+  the Claude app's Save): Electron apps (the Claude app, VS Code), GTK 3 and GTK 4 apps and Qt apps. The desktop's own browser is
+  unchanged.
+- Fixed: pressing Cancel in a GTK 3 app's file dialog (a Flatpak app's too) closed the app: the portal's answer had no file
+  list, which GTK 3 reads unchecked.
+- Fixed: **"Desktop" in a Linux app's Open and Save dialogs is your Rudolf OS desktop** (it was Debian's own folder of that name),
+  as Documents, Pictures, Music, Videos and Downloads already were (docs/plan-1.6.3.md Part 22, item 5).
+- Fixed: signed in as Guest, the Terminal's ＋ offered "Set up Linux (Debian)…" and its page said an administrator sets Debian up,
+  although Debian was set up (the owner, 2026-12-03). A guest never has the Linux terminal: ＋ and Settings › Apps › Linux now say
+  so, and no setup page opens.
+- Changed: the Terminal's tabs say which shell each is, "⬛ Rudolf (C:)" (Rudolf OS's own drive C: and its programs: Lua,
+  .BAT, RPK; every account, Guest too) or "🐧 Linux (Debian)" (apt; your Documents, Pictures, Music, Videos and Downloads, not
+  C:), each with a line on what it reaches, and ＋ says the same (the owner, 2026-12-03).
+- Fixed: signing in to an account whose files hold thousands of small files (a Linux app's project checkouts in the home
+  folder) seemed to do nothing for minutes while every file was read, and Guest, clicked meanwhile, signed in over it (the
+  owner's ThinkPad, 2026-12-03). The sign-in now reads the first 400 small files, the desktop's own folders first; the rest
+  open from the disk when used, as large files do. The sign-in screen says "Signing in…" and takes one sign-in at a time.
 - New: **Format a USB stick** (docs/plan-1.6.3.md Part 16, items 1, 2, 3 and 6): right-click a stick or memory card in File Explorer's
   Drives › Format…, Settings › Storage and backup › Drives beside each one, and Settings › Update and recovery › Format… beside a
   Rudolf OS stick ("Make it an ordinary stick again"). The dialog says what is on the drive and its size, offers FAT32, exFAT, NTFS or

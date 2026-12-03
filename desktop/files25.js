@@ -59,7 +59,9 @@ function xsortGet(path){const m=ld(xsortK(),{}),r=m[path.join('\\')];if(r)return
  if(USER&&typeof downloadsPath=='function'&&pkey(path)==pkey(downloadsPath()))return{k:'date',d:-1};const df=ld('bd95xsortdef:'+uid(),null);return df?{k:df[0],d:df[1]}:{k:'name',d:1}}
 function xsortSet(path,k,d){if(!USER)return;const m=ld(xsortK(),{});m[path.join('\\')]=[k,d];svj(xsortK(),m)}
 const xfoldFirst=()=>ld('bd95xfold:'+uid(),true)!==false;
-function explorer(start){const W=win('File Explorer','📁',900,560);W.app='explorer';
+function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='explorer';
+ /* (1.6.3 Part 22: File Explorer is the one file chooser -- xpick63.js's bar, and nothing that changes files; opt.pick) */
+ const PICK=opt&&opt.pick?opt:null;
  const mkPane=p=>({path:Array.isArray(p)&&isDir(node(p))?p.slice():(USER?homePath():['C:']),back:[],fwd:[],sel:new Set(),anchor:null,view:S.xview||'list',filt:'',deep:false,sk:'name',sd:1,remote:p&&p.remote?p.remote:null,special:null});
  let tabs=[{panes:[mkPane(start)],act:0}],ti=0,undo=[],preview=!!S.xprev;
  const T=()=>tabs[ti],P=()=>T().panes[T().act];
@@ -72,10 +74,12 @@ function explorer(start){const W=win('File Explorer','📁',900,560);W.app='expl
  const dirOfP=pn=>pn.remote?null:node(pn.path);
  const canWrite=pth=>!isProt(pth)&&fsCanWrite(pth);
  async function needWrite(pth){if(fsCanWrite(pth)&&!isProt(pth))return true;if(!fsCanWrite(pth)){say('That folder belongs to another account.',true);return false}return elevate('Change files in the system folder '+pth.join('\\'))}
- function go(pn,p,rec){const n=node(p);if(!isDir(n)){say('That folder does not exist.',true);return false}if(rec!==false&&(pn.remote||pn.special||pkey(p)!=pkey(pn.path))){pn.back.push(pn.remote?{remote:pn.remote}:pn.special?{special:pn.special}:pn.path);pn.fwd=[]}pn.path=p.slice();pn.remote=null;pn.special=null;pn.sel=new Set();pn.anchor=null;pn.filt='';draw();return true}
+ function go(pn,p,rec){const n=node(p);if(!isDir(n)){say('That folder does not exist.',true);return false}
+  if(PICK&&PICK.outside&&typeof xpickAllowed=='function'&&!pn.remote){const g=xpickAllowed(p,false);if(!g.ok){say(g.why,true);return false}}
+  if(rec!==false&&(pn.remote||pn.special||pkey(p)!=pkey(pn.path))){pn.back.push(pn.remote?{remote:pn.remote}:pn.special?{special:pn.special}:pn.path);pn.fwd=[]}pn.path=p.slice();pn.remote=null;pn.special=null;pn.sel=new Set();pn.anchor=null;pn.filt='';draw();return true}
  /* ---- sidebar ---- */
  function drawSide(){side.innerHTML='';const sec=t=>{const h=document.createElement('div');h.className='xsh';h.textContent=t;side.appendChild(h)};
-  const item=(icon,label,on,act,drop)=>{const d=document.createElement('div');d.className='xsi'+(on?' on':'');d.tabIndex=0;d.setAttribute('role','link');d.innerHTML='<i></i><span></span>';d.querySelector('i').textContent=icon;d.querySelector('span').textContent=label;d.onclick=act;d.onkeydown=e=>{if(e.key=='Enter')act()};
+  const item=(icon,label,on,act,drop)=>{const d=document.createElement('div');d.className='xsi'+(on?' on':'');d.tabIndex=0;d.setAttribute('role','link');d.innerHTML='<i></i><span></span>';d.querySelector('i').textContent=icon;d.querySelector('span').textContent=label;d.dataset.lab=label;d.onclick=()=>{if(d.dataset.no)return;act()};d.onkeydown=e=>{if(e.key=='Enter'&&!d.dataset.no)act()};
    if(drop){d.ondragover=e=>{if(!xDragOk(e))return;e.preventDefault();xDropFx(e);d.classList.add('dt')};d.ondragleave=()=>d.classList.remove('dt');d.ondrop=e=>{e.preventDefault();d.classList.remove('dt');drop(e)}}side.appendChild(d);return d};
   const pn=P();const at=p=>!pn.remote&&!pn.special&&pkey(pn.path)==pkey(p);
   if(USER){sec('Home');item('🏠',USER.n,at(homePath()),()=>go(pn,homePath()));[['🖥️','Desktop','DESKTOP'],['📄','Documents','DOCUMENTS'],['🖼️','Pictures','PICTURES'],['🎵','Music','MUSIC'],['🎬','Videos','VIDEOS'],['⬇️','Downloads','DOWNLOADS']].forEach(([i,l,s])=>{const p=s=='DOWNLOADS'?downloadsPath():homePath(s);if(isDir(node(p)))item(i,l,at(p),()=>go(pn,p),e=>dropTo(p,xCopy(e)))});
@@ -89,11 +93,14 @@ function explorer(start){const W=win('File Explorer','📁',900,560);W.app='expl
      if(dk.removable&&pt.mount){const ej=document.createElement('button');ej.className='xej';ej.textContent='⏏';ej.title='Eject '+(pt.label||pt.name)+' (safe to remove)';ej.setAttribute('aria-label',ej.title);ej.style.cssText='margin-left:auto;border:0;background:none;cursor:pointer;padding:0 4px';ej.onclick=async e=>{e.stopPropagation();try{await rdPost('eject?dev='+dk.name);say((pt.label||pt.name)+' can be removed now.')}catch(er){say(er.message,true)}};d.style.display='flex';d.appendChild(ej)}
      /* (1.6.3 Part 16: Format… on a USB stick or memory card, beside Open; the Guest session is not offered it) */
      if(dk.removable&&typeof fmtDlg=='function'&&!fmtGuest())d.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[['Open',d.onclick,true,{icon:'📂'}],['Format…',()=>fmtDlg(dk.name,{label:pt.label||pt.name,disk:dk}),true,{icon:'🧹'}]],{title:pt.label||pt.name})};
-     box.appendChild(d)})})}).catch(()=>{})}
+     if(PICK)d.dataset.drv=pt.name;   /* (1.6.3 Part 22: a chooser greys the drives too, until one can be handed over) */
+     box.appendChild(d)})})}).then(()=>{if(PICK&&typeof xpickSide=='function')xpickSide(side,W)}).catch(()=>{})}
+  if(PICK&&typeof xpickSide=='function')xpickSide(side,W);   /* (1.6.3 Part 22: only handable places, for a website or an app) */
   if(window.xNetSide)xNetSide(sec,item,pn,W.xNetApi);   /* 1.6.2 (Part 35): Network and the open shares (shares62.js) */
   if(window.showDirectoryPicker){sec('Folders on this device');item('📂','Import a folder…',false,()=>hostImport());item('💾','Export selection to a folder…',false,()=>hostExport())}}
  /* ---- panes ---- */
- function names(pn){const d=dirOfP(pn)||{};let k=Object.keys(d);if(pn.filt&&!pn.deep)k=k.filter(n=>n.toLowerCase().includes(pn.filt.toLowerCase()));const key=n=>pn.sk=='name'?n.toLowerCase():pn.sk=='type'?fType(n,d[n]):pn.sk=='date'?((fileMeta([...pn.path,n])||{}).m||0):sizeOf(d[n]);
+ function names(pn){const d=dirOfP(pn)||{};let k=Object.keys(d);if(pn.filt&&!pn.deep)k=k.filter(n=>n.toLowerCase().includes(pn.filt.toLowerCase()));
+  if(PICK&&PICK.match&&!pn.deep)k=k.filter(n=>isDir(d[n])||PICK.match(n));   /* (1.6.3 Part 22: the chooser's type list) */const key=n=>pn.sk=='name'?n.toLowerCase():pn.sk=='type'?fType(n,d[n]):pn.sk=='date'?((fileMeta([...pn.path,n])||{}).m||0):sizeOf(d[n]);
   const ff=xfoldFirst();k.sort((a,b)=>{const da=isDir(d[a]),db=isDir(d[b]);if(ff&&da!=db)return da?-1:1;const x=key(a),y=key(b);return(x<y?-1:x>y?1:0)*pn.sd||(a<b?-1:a>b?1:0)});return k}
  /* 1.5.6: the folder's own order when the pane comes to it; a change is kept for that folder */
  function sortSync(pn){if(pn.remote||pn.special)return;const k=pkey(pn.path);if(pn.sortAt===k)return;const r=xsortGet(pn.path);pn.sk=r.k;pn.sd=r.d;pn.sortAt=k}
@@ -135,8 +142,10 @@ function explorer(start){const W=win('File Explorer','📁',900,560);W.app='expl
  function draw(){const tb=q('.xtabs');tb.innerHTML='';tabs.forEach((t,i)=>{const pn=t.panes[t.act];const b=document.createElement('div');b.className='xtab'+(i==ti?' on':'');b.setAttribute('role','tab');b.setAttribute('aria-selected',i==ti);b.tabIndex=0;b.innerHTML='<span></span><button aria-label="Close tab">✕</button>';
    b.querySelector('span').textContent=pn.remote?pn.remote.label:pn.special=='network'?'Network':pn.special=='recent'?'Recent':(pn.path.at(-1)||'C:');b.onclick=()=>{ti=i;draw()};b.onauxclick=e=>{if(e.button==1)closeTab(i)};b.querySelector('button').onclick=e=>{e.stopPropagation();closeTab(i)};tb.appendChild(b)});
   const nb=document.createElement('button');nb.className='xtnew';nb.textContent='+';nb.title='New tab (Ctrl+T)';nb.setAttribute('aria-label','New tab');nb.onclick=()=>newTab();tb.appendChild(nb);
-  const pn=P();ad.value=pn.remote?(pn.remote.share?pn.remote.label+pn.remote.path.slice(pn.remote.root.length).replace(/\//g,'\\'):pn.remote.path):pn.special=='network'?'Network':pn.special=='recent'?'Recent files':pn.path.join('\\')+(pn.path.length==1?'\\':'');W.setTitle('File Explorer - '+ad.value);q('.sr').value=pn.filt;q('.deep').checked=pn.deep;q('.dty').value=pn.dtype||'';q('.dmo').value=pn.dmod||'';q('.dty').hidden=q('.dmo').hidden=!pn.deep;q('.vw').value=pn.view;sortSync(pn);q('.so').value=pn.sk;const sod=q('.sod');sod.textContent=pn.sd>0?'↑':'↓';sod.title=pn.sd>0?'Ascending (A to Z, oldest, smallest first): click for descending':'Descending (Z to A, newest, largest first): click for ascending';q('.so').disabled=sod.disabled=!!(pn.remote||pn.special);q('.pv').setAttribute('aria-pressed',preview);
-  prevEl.style.display=preview?'':'none';drawSide();panesEl.innerHTML='';T().panes.forEach((pp,i)=>panesEl.appendChild(drawPane(pp,i)));panesEl.classList.toggle('split',T().panes.length>1);updPrev();updStat()}
+  const pn=P();ad.value=pn.remote?(pn.remote.share?pn.remote.label+pn.remote.path.slice(pn.remote.root.length).replace(/\//g,'\\'):pn.remote.path):pn.special=='network'?'Network':pn.special=='recent'?'Recent files':pn.path.join('\\')+(pn.path.length==1?'\\':'');  W.setTitle(PICK?PICK.title:'File Explorer - '+ad.value);q('.sr').value=pn.filt;q('.deep').checked=pn.deep;q('.dty').value=pn.dtype||'';q('.dmo').value=pn.dmod||'';q('.dty').hidden=q('.dmo').hidden=!pn.deep;q('.vw').value=pn.view;sortSync(pn);q('.so').value=pn.sk;const sod=q('.sod');sod.textContent=pn.sd>0?'↑':'↓';sod.title=pn.sd>0?'Ascending (A to Z, oldest, smallest first): click for descending':'Descending (Z to A, newest, largest first): click for ascending';q('.so').disabled=sod.disabled=!!(pn.remote||pn.special);q('.pv').setAttribute('aria-pressed',preview);
+  prevEl.style.display=preview?'':'none';drawSide();panesEl.innerHTML='';T().panes.forEach((pp,i)=>panesEl.appendChild(drawPane(pp,i)));panesEl.classList.toggle('split',T().panes.length>1);updPrev();updStat();
+  /* (1.6.3 Part 22: the chooser's bar follows every draw -- its chosen names, and whether Open is offered) */
+  if(W.__xpk&&W.__xpk.sync)W.__xpk.sync()}
  function drawPane(pn,idx){const box=document.createElement('div');box.className='xc'+(T().panes.length>1&&idx==T().act?' act':'');box.tabIndex=0;box.setAttribute('role','grid');box.setAttribute('aria-label','Files');
   box.onfocus=()=>{if(T().act!=idx){T().act=idx;draw();panesEl.children[idx]&&panesEl.children[idx].focus()}};
   /* 1.6.1: pressed on an empty spot and dragged: the selection box (the mouse only; Ctrl or Shift adds to the selection) */
@@ -154,12 +163,13 @@ function explorer(start){const W=win('File Explorer','📁',900,560);W.app='expl
    const btn=(l,f2)=>{const x=document.createElement('button');x.textContent=l;x.onclick=e=>{e.stopPropagation();f2()};b.appendChild(x)};
    if(ds.st=='run')btn('Stop',()=>{ds.st='stop';draw()});else if(ds.st=='stop')btn('Search again',()=>{pn.ds=null;draw()});
    if(ds.st=='done'&&ds.more)btn('Show more',()=>{pn.dsLim=ds.lim+1000;pn.ds=null;draw()});box.appendChild(b)}const showSub=pn.special=='recent'||(pn.filt&&pn.deep);const lnks=deskLinks(pn);
+  if(PICK){box.ondrop=null;box.ondragover=null}   /* (a chooser never moves or takes files) */
   if(pn.view=='list'){const t=document.createElement('table');const ar=k=>pn.sk==k?(pn.sd>0?' ▴':' ▾'):'';t.innerHTML=`<thead><tr><th data-s='name'>Name${ar('name')}</th><th data-s='date'>Modified${ar('date')}</th><th data-s='type'>Type${ar('type')}</th><th data-s='size' style='text-align:right'>Size${ar('size')}</th></tr></thead><tbody></tbody>`;const tbd=t.querySelector('tbody');
    lnks.forEach(l=>{const tr=document.createElement('tr');tr.className='xlnk';tr.innerHTML=`<td></td><td></td><td>Shortcut</td><td></td>`;tr.firstChild.append(lnkIcon(l),' '+l.name);lnkWire(tr,l);tbd.appendChild(tr)});
-   rows.forEach(r=>{const tr=document.createElement('tr');tr.dataset.n=r.n;tr.dataset.k=pkey(r.p);if(pn.sel.has(pkey(r.p)))tr.classList.add('s');if(FC.op=='cut'&&FC.items.some(i=>pkey(i)==pkey(r.p)))tr.classList.add('cut');tr.draggable=true;tr.setAttribute('role','row');
+   rows.forEach(r=>{const tr=document.createElement('tr');tr.dataset.n=r.n;tr.dataset.k=pkey(r.p);if(pn.sel.has(pkey(r.p)))tr.classList.add('s');if(FC.op=='cut'&&FC.items.some(i=>pkey(i)==pkey(r.p)))tr.classList.add('cut');tr.draggable=!PICK;tr.setAttribute('role','row');
     const m=r.drive?{m:r.mtime}:fileMeta(r.p);tr.innerHTML=`<td></td><td>${m&&m.m?new Date(m.m).toLocaleDateString():''}</td><td>${fType(r.n,r.v)}</td><td style='text-align:right'>${r.drive?(r.drive.dir?'':fmtB(r.size)):isDir(r.v)?Object.keys(r.v).length+' item(s)':fmtB(sizeOf(r.v))}</td>`;tr.firstChild.textContent=fIcon(r.n,r.v)+' '+r.n;if(showSub){const s=document.createElement('small');s.textContent='  '+r.sub;s.style.opacity=.6;tr.firstChild.appendChild(s)}wire(pn,tr,r);tbd.appendChild(tr)});
    t.querySelectorAll('th').forEach(h=>h.onclick=()=>{if(pn.sk==h.dataset.s)sortTo(pn,pn.sk,-pn.sd);else sortTo(pn,h.dataset.s,h.dataset.s=='date'||h.dataset.s=='size'?-1:1)});box.appendChild(t)}
-  else{const g=document.createElement('div');g.className='xg'+(pn.view=='thumbs'?' thumbs':'');lnks.forEach(l=>{const c=document.createElement('div');c.className='xlnk';c.appendChild(lnkIcon(l));c.append(l.name);c.title=l.name+' — shortcut on the desktop';lnkWire(c,l);g.appendChild(c)});rows.forEach(r=>{const c=document.createElement('div');c.dataset.n=r.n;c.dataset.k=pkey(r.p);if(pn.sel.has(pkey(r.p)))c.classList.add('s');c.draggable=true;c.setAttribute('role','gridcell');
+  else{const g=document.createElement('div');g.className='xg'+(pn.view=='thumbs'?' thumbs':'');lnks.forEach(l=>{const c=document.createElement('div');c.className='xlnk';c.appendChild(lnkIcon(l));c.append(l.name);c.title=l.name+' — shortcut on the desktop';lnkWire(c,l);g.appendChild(c)});rows.forEach(r=>{const c=document.createElement('div');c.dataset.n=r.n;c.dataset.k=pkey(r.p);if(pn.sel.has(pkey(r.p)))c.classList.add('s');c.draggable=!PICK;c.setAttribute('role','gridcell');
     if(pn.view=='thumbs'&&typeof r.v=='string'&&/^data:image\//.test(r.v)){const im=document.createElement('img');im.src=r.v;im.alt='';im.loading='lazy';c.appendChild(im)}else{const b=document.createElement('b');b.textContent=fIcon(r.n,r.v);c.appendChild(b)}c.append(r.n);c.title=r.n+(r.sub?' — '+r.sub:'');wire(pn,c,r);g.appendChild(c)});box.appendChild(g)}
   if(!rows.length&&!lnks.length){const e=document.createElement('div');e.className='xempty';e.textContent=pn.filt?'No matches.':pn.special=='recent'?'Files you open show up here.':'This folder is empty.';box.appendChild(e)}
   box.onclick=e=>{if(box.__mq)return;if(e.target===box||e.target.classList.contains('xg')||e.target.classList.contains('xempty')){pn.sel=new Set();markSel()}};
@@ -171,7 +181,8 @@ function explorer(start){const W=win('File Explorer','📁',900,560);W.app='expl
   box.ondrop=e=>{e.preventDefault();box.classList.remove('xdt');if(e.dataTransfer.files&&e.dataTransfer.files.length&&!FC.drag&&!FC.dragR)return uploadFiles([...e.dataTransfer.files]);if(!into()){FC.drag=FC.dragR=null;return}
    const rr=FC.dragR,it=FC.drag;FC.drag=null;FC.dragR=null;if(rr&&rr.items&&rr.items.length)return xferR(rr,{s:'C',p:pn.path},xMode(e,rr));if(it&&it.length&&pkey(it[0].slice(0,-1))!=pkey(pn.path))xfer(it,pn.path,xCopy(e)?'copy':'cut')};
   box.onkeydown=e=>keys(e,pn);return box}
- function markSel(){const pn=P();panesEl.querySelectorAll('.xc.act [data-k],.xpanes:not(.split) [data-k]').forEach(r=>r.classList.toggle('s',pn.sel.has(r.dataset.k)));updPrev();updStat()}
+ function markSel(){const pn=P();panesEl.querySelectorAll('.xc.act [data-k],.xpanes:not(.split) [data-k]').forEach(r=>r.classList.toggle('s',pn.sel.has(r.dataset.k)));updPrev();updStat();
+  if(W.__xpk&&W.__xpk.sync)W.__xpk.sync()}   /* (1.6.3 Part 22: a chooser's Open follows the selection) */
  function selPaths(pn){pn=pn||P();return[...pn.sel].map(k=>k.split('/')).filter(p=>node(p)!=null)}
  /* the Desktop folder also lists the desktop's app shortcuts (My Computer, Notepad...), which are not files:
    shown first, opened like on the desktop; they cannot be renamed, moved or deleted from here */
@@ -196,7 +207,7 @@ function wire(pn,el,r){const k=pkey(r.p);
   el.ondragstart=e=>{if(!pn.sel.has(k)){pn.sel=new Set([k]);pn.anchor=k;markSel()}e.dataTransfer.setData('text/plain','bd95');e.dataTransfer.effectAllowed='copyMove';FC.dragR=null;FC.drag=selPaths(pn)};
   el.ondragend=()=>{setTimeout(()=>{FC.drag=null},100)};
   if(isDir(r.v)){el.dataset.dir=1;el.ondragover=e=>{if(!xDragOk(e)||(FC.drag||[]).some(p=>pkey(p)==k))return;e.preventDefault();xDropFx(e);el.classList.add('dt');const b=el.closest('.xc');b&&b.classList.remove('xdt')};el.ondragleave=()=>el.classList.remove('dt');el.ondrop=e=>{e.preventDefault();e.stopPropagation();el.classList.remove('dt');dropTo(r.p,xCopy(e),e)}}}
- function openIt(pn,p){if(isDir(node(p)))go(pn,p);else openPath(p)}
+ function openIt(pn,p){if(PICK&&!isDir(node(p)))return xpickEnter(W,p);if(isDir(node(p)))go(pn,p);else openPath(p)}
  /* 1.6.1: what is dragged (from this window or another, C: or a drive) put into a C: folder; a folder dropped on itself: nothing */
  function dropTo(dest,copy,e){const items=FC.drag||[],rr=FC.dragR;FC.drag=null;FC.dragR=null;if(rr&&rr.items&&rr.items.length)return xferR(rr,{s:'C',p:dest},xMode(e||{ctrlKey:copy},rr));
   if(items.length&&!items.some(i=>pkey(i)==pkey(dest)))xfer(items,dest,copy?'copy':'cut')}
@@ -249,7 +260,7 @@ function wire(pn,el,r){const k=pkey(r.p);
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:s[0].at(-1)});return}}catch(e){if(e.name=='AbortError')return}
   cmenu(innerWidth/2-100,innerHeight/3,[['Copy to my Desktop',()=>{const d=node(homePath('DESKTOP'));s.forEach(p=>d[uniq(d,p.at(-1))]=clone(node(p)));fsSave();EXPL.forEach(f=>f());say('Copied to the Desktop.')}],['Download / save to this device',()=>doDown()],['Send by e-mail…',()=>{const t=s.map(p=>mlText(node(p))).filter(Boolean).join('\n\n');emailCompose({subject:s.map(p=>p.at(-1)).join(', ').slice(0,120),body:t,files:s.map(p=>[p.at(-1),node(p)])})}],['Open with…',()=>openWith(s[0])]],{title:'Share'})}
  function doDeskCopy(){const s=selPaths(),d=node(homePath('DESKTOP'));if(!s.length||!isDir(d))return;s.forEach(p=>d[uniq(d,p.at(-1))]=clone(node(p)));fsSave();EXPL.forEach(f=>f());say(s.length==1?`Copied ${s[0].at(-1)} to the desktop.`:`Copied ${s.length} items to the desktop.`)}
- function ctx(x,y,onItem){fcTake();if(P().remote)return rCtx(x,y,onItem);const s=selPaths(),one=s.length==1?s[0]:null,v=one&&node(one),isFile=one&&!isDir(v),pn=P();
+ function ctx(x,y,onItem){if(PICK)return xpickCtx(x,y,W);fcTake();if(P().remote)return rCtx(x,y,onItem);const s=selPaths(),one=s.length==1?s[0]:null,v=one&&node(one),isFile=one&&!isDir(v),pn=P();
   const items=onItem?[['Open',()=>openIt(pn,one),!!one,{icon:'↗',key:'Enter'}],['Open with…',()=>openWith(one),!!isFile],['Open in new tab',()=>newTab(one),!!(one&&isDir(v))],['Edit in Notepad',()=>notepad(one),!!(isFile&&typeof v=='string'&&!v.startsWith('data:'))],'-',['Cut',doCut,true,{key:'Ctrl+X'}],['Copy',doCopy,true,{key:'Ctrl+C'}],['Paste',doPaste,!!FC.op,{key:'Ctrl+V'}],'-',[s.length>1?'Rename '+s.length+' items…':'Rename',doRename,s.length>0,{key:'F2'}],['Move to Trash',doDelete,true,{key:'Del'}],'-',
    ['Compress to ZIP',doZip],['Extract here',()=>doUnzip(one),!!(isFile&&ext(one.at(-1))=='ZIP')],['Download',doDown],['Share…',doShare,s.some(p=>!isDir(node(p)))],
    /* 1.5.5: a copy on the desktop (files and folders on the desktop live in the Desktop folder) */
@@ -260,12 +271,12 @@ function wire(pn,el,r){const k=pkey(r.p);
    ['Folders first',()=>{svj('bd95xfold:'+uid(),!xfoldFirst());draw()},true,{check:xfoldFirst()}],
    ['Use this order for all folders',()=>{svj('bd95xsortdef:'+uid(),[pn.sk,pn.sd]);say('Folders you have not sorted yourself use this order now (Downloads still opens newest first unless you sort it).')},!!USER&&!pn.special&&!pn.remote],'-',['Refresh',()=>draw(),true,{key:'F5'}],['Find duplicates…',()=>dupWindow(pn.path),!!USER&&!pn.special&&!pn.remote,{icon:'🧬'}],['Folder properties',()=>fileProps(pn.path),!pn.special&&!pn.remote]];
   cmenu(x,y,items,{title:onItem?(s.length>1?s.length+' items':(one||[''])[one?one.length-1:0]):(pn.remote?pn.remote.label:pn.path.join('\\'))})}
- function keys(e,pn){if(e.target.tagName=='INPUT')return;const k=e.key,c=e.ctrlKey||e.metaKey;
+ function keys(e,pn){if(PICK){const r=xpickKeys(e,W);if(r!==false)return}if(e.target.tagName=='INPUT')return;const k=e.key,c=e.ctrlKey||e.metaKey;
   if(k=='Enter'&&e.altKey){const s=selPaths();s[0]&&fileProps(s[0])}else if(k=='Enter'){const s=selPaths();if(s.length==1)openIt(pn,s[0])}else if(k=='Delete')doDelete();else if(k=='F2')doRename();else if(k=='F5')draw();else if(k=='F3')toggleSplit();
   else if(k=='Backspace'||(e.altKey&&k=='ArrowUp')){e.preventDefault();q('.up').click()}else if(e.altKey&&k=='ArrowLeft')q('.bk').click();else if(e.altKey&&k=='ArrowRight')q('.fw').click();else if(e.altKey&&k.toLowerCase()=='p'){preview=!preview;S.xprev=preview;draw()}
   else if(c&&k.toLowerCase()=='c')doCopy();else if(c&&k.toLowerCase()=='x')doCut();else if(c&&k.toLowerCase()=='v')doPaste();else if(c&&k.toLowerCase()=='z')doUndo();else if(c&&k.toLowerCase()=='t')newTab();else if(c&&k.toLowerCase()=='w')closeTab(ti);else if(c&&k.toLowerCase()=='f')q('.sr').focus();
   else if(c&&k.toLowerCase()=='a'){e.preventDefault();pn.sel=new Set(rowsFor(pn).map(r=>pkey(r.p)));markSel()}   /* (1.6.1: not drawn again, so the list keeps the keys) */
-  else if(k=='ArrowDown'||k=='ArrowUp'){e.preventDefault();const ns=rowsFor(pn).map(r=>pkey(r.p));if(!ns.length)return;let i=ns.indexOf([...pn.sel].pop());i=k=='ArrowDown'?Math.min(ns.length-1,i+1):Math.max(0,i<0?0:i-1);pn.sel=new Set([ns[i]]);pn.anchor=ns[i];markSel();const el=panesEl.querySelector(`[data-k="${CSS.escape(ns[i])}"]`);el&&el.scrollIntoView({block:'nearest'});try{S.sr&&speak(ns[i].split('/').at(-1))}catch(x){}}else return;e.preventDefault()}
+  else if(k=='ArrowDown'||k=='ArrowUp'){e.preventDefault();const ns=rowsFor(pn).filter(r=>!PICK||!PICK.match||isDir(r.v)||PICK.match(r.n)).map(r=>pkey(r.p));if(!ns.length)return;   /* (1.6.3 Part 22: a chooser's arrows pass over the rows its type list shows) */let i=ns.indexOf([...pn.sel].pop());i=k=='ArrowDown'?Math.min(ns.length-1,i+1):Math.max(0,i<0?0:i-1);pn.sel=new Set([ns[i]]);pn.anchor=ns[i];markSel();const el=panesEl.querySelector(`[data-k="${CSS.escape(ns[i])}"]`);el&&el.scrollIntoView({block:'nearest'});try{S.sr&&speak(ns[i].split('/').at(-1))}catch(x){}}else return;e.preventDefault()}
  /* ---- tabs and split view ---- */
  function newTab(p){tabs.push({panes:[mkPane(p||P().path)],act:0});ti=tabs.length-1;draw()}
  function closeTab(i){if(tabs.length==1)return W.close();tabs.splice(i,1);ti=Math.min(ti,tabs.length-1);draw()}
@@ -408,7 +419,10 @@ function wire(pn,el,r){const k=pkey(r.p);
  (window.XFDEV||(window.XFDEV=new Map())).set(W,dev=>tabs.some(t=>t.panes.some(p=>p.remote&&(p.remote.dev==dev||(typeof stkDisk=='function'&&stkDisk(p.remote.dev)==dev)))));
  W.xNetApi={openRemote:r=>openRemote(P(),r),network:()=>{const pn=P();pn.back.push(pn.remote?{remote:pn.remote}:pn.special?{special:pn.special}:pn.path);pn.fwd=[];pn.special='network';pn.remote=null;pn.sel=new Set();draw()},say,redraw:()=>draw(),side:()=>drawSide(),home:()=>go(P(),USER?homePath():['C:'])};   /* 1.6.2 (Part 35) */   /* 1.5.6: an app's folder from its Properties */const onDrive=e=>{const v=e.detail||{};if(v.a!='add')tabs.forEach(t=>t.panes.forEach(pn=>{if(pn.remote&&pn.remote.dev==v.dev){pn.remote=null;pn.path=USER?homePath():['C:']}}));draw()};
  addEventListener('rudolf-drive',onDrive);
- W.onclose=()=>{EXPL.delete(draw);if(window.XFDEV)window.XFDEV.delete(W);removeEventListener('rudolf-drive',onDrive)};
+ W.onclose=()=>{EXPL.delete(draw);if(window.XFDEV)window.XFDEV.delete(W);removeEventListener('rudolf-drive',onDrive);if(W.__xpk&&!W.__xpk.done){W.__xpk.done=true;W.__xpk.res&&W.__xpk.res(null)}};
+ /* (1.6.3 Part 22: the chooser's bar, and what it needs of this window. Its own answers: choose, cancel, New folder, look) */
+ if(PICK){W.__pick={go,pn:P,draw,create,selPaths,markSel,props:p=>fileProps(p),rows:()=>rowsFor(P())};
+  if(typeof xpickMount=='function')xpickMount(W,PICK)}
  W.openPath=p=>{go(P(),p)};W.curPath=()=>P().path.slice();
  draw();setTimeout(()=>{const c=panesEl.querySelector('.xc');c&&c.focus()},30);return W}
 /* (1.6.3 Part 16: the File Explorer windows showing a drive, closed before it is formatted: a file open on it would refuse the format) */

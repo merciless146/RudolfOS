@@ -10,6 +10,10 @@
 #   4. a notification: the shell's toast; a web link: Oracle's window at that address; each answered once
 #   5. a request withdrawn by its app (rudolf-portal removes it): its dialog closes
 #   6. no app window collects requests any more (their pages' portal/poll: none)
+#   7. two requests at once: withdrawing one closes only its chooser (xpickAbort takes the request's id), and the other's
+#      chooser is still open and still answers
+#   8. a chooser's window closed without answering (the shell destroys it, as Close window does): its page says null on
+#      pagehide, so the asker is not left waiting, and the app is told Cancel
 # Needs Xvfb, xdotool, ImageMagick, node, python3, gcc and WebKitGTK's headers.   sh nportal160_t.sh [RUDOLF-NATIVE]
 HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/nportal160.XXXXXX); PORT=${NPORTAL_PORT:-8611}; DSP=${NPORTAL_DSP:-:83}
 command -v Xvfb >/dev/null && command -v xdotool >/dev/null || { echo "SKIP: needs Xvfb and xdotool"; exit 0; }
@@ -69,9 +73,11 @@ ok "3a. Notepad's and Calculator's windows are open" "$(grep -q '^app notepad ' 
 p0=$(polls); timeout 5 tail -f /dev/null; p1=$(polls)
 t0=$(now); req 900-7 '{"app":"org.rudolf.PortalStand","kind":"save","title":"Save the replay","multiple":false,"directory":false,"name":"replay.txt","folder":"","file":"","accept":"","patterns":[]}'
 w8 'grep -q "^ontop do-bg$" $D/state' 40; t1=$(now); timeout 1 tail -f /dev/null
-fd=$(ev do-bg "document.querySelectorAll('.lxfd').length+'|'+((document.querySelector('.lxfd h3')||{}).textContent||'')")
+fd=$(ev explorer "document.querySelectorAll('.xpk').length+'|'+((document.querySelector('.xpk')&&document.querySelector('.xpk').closest('.win').querySelector('.tb .t')||{}).textContent||'')")
 inapp="$(ev notepad "document.querySelectorAll('.rmodal').length")|$(ev calc "document.querySelectorAll('.rmodal').length")"
-ok "3b. a file dialog: once, in the portal's page, above both windows ($((t1-t0)) ms), none in the app windows" "$(echo "$fd" | grep -q '^1|Save the replay — PortalStand' && [ "$inapp" = '0|0' ] && grep -q '^ontop do-bg$' $D/state && echo 1)" "$fd / $inapp / $(grep -E '^(ontop|client) ' $D/state)"
+
+
+ok "3b. a file dialog: File Explorer's own window, once, above both windows ($((t1-t0)) ms), none in the app windows" "$(echo "$fd" | grep -q '^1|Save the replay for PortalStand' && [ "$inapp" = '0|0' ] && grep -q 'focus=1 app=explorer ' $D/state && echo 1)" "$fd / $inapp / $(grep -E '^(ontop|client) ' $D/state)"
 xdotool key Escape; w8 '[ "$(answers 900-7)" -ge 1 ]' 40; timeout 2 tail -f /dev/null
 ok "3c. cancelled: answered once (no file)" "$([ "$(answers 900-7)" = 1 ] && grep -q '^900-7 {"response":1}' $D/portal/answers && echo 1)" "$(cat $D/portal/answers)"
 ok "6. no app window collects the portal's requests: only the shell does (twice a second)" "$(n=$((p1-p0)); [ $n -ge 6 ] && [ $n -le 14 ] && echo 1)" "$((p1-p0)) polls in 5 s"
@@ -84,7 +90,25 @@ w8 'grep -q "^app browser " $D/state' 80
 ok "4b. a web link: Oracle's window opens (here WebKit's, no Chromium), answered once" "$(grep -q '^app browser ' $D/state && [ "$(answers 900-9)" = 1 ] && echo 1)" "$(grep '^app ' $D/state) $(cat $D/portal/answers) $(grep 'open\|browser' $D/calls | tail -3)"
 # ---- 5. withdrawn
 req 900-10 '{"app":"org.rudolf.PortalStand","kind":"open","title":"Open a level","multiple":false,"directory":false,"name":"","folder":"","file":"","accept":"","patterns":[]}'
-w8 'grep -q "^ontop do-bg$" $D/state' 40; timeout 1 tail -f /dev/null; a=$(ev do-bg "document.querySelectorAll('.lxfd').length")
-rm -f $D/portal/req/900-10.json; w8 '! grep -q "^ontop do-bg$" $D/state' 40; b=$(ev do-bg "document.querySelectorAll('.lxfd').length")
-ok "5. a dialog whose app went away (its request withdrawn) closes, unanswered" "$([ "$a" = 1 ] && [ "$b" = 0 ] && [ "$(answers 900-10)" = 0 ] && echo 1)" "$a $b $(grep -E '^(ontop) ' $D/state)"
+w8 'grep -q "^ontop explorer$" $D/state' 40; timeout 1 tail -f /dev/null; a=$(ev explorer "document.querySelectorAll('.xpk').length")
+rm -f $D/portal/req/900-10.json; w8 '! grep -q "^app explorer " $D/state' 60; b=$(ev explorer "document.querySelectorAll('.xpk').length")
+ok "5. a dialog whose app went away (its request withdrawn) closes, unanswered" "$([ "$a" = 1 ] && { [ "$b" = 0 ] || [ "$b" = "NO WINDOW" ]; } && [ "$(answers 900-10)" = 0 ] && echo 1)" "$a $b answers=$(cat $D/portal/answers 2>/dev/null | tr '\n' ';') state=$(grep -E '^(ontop) ' $D/state)"
+# ---- 7. two requests at once: withdrawing one leaves the other's chooser open
+req 900-11 '{"app":"org.rudolf.PortalStand","kind":"save","title":"Save the replay","multiple":false,"directory":false,"name":"replay.txt","folder":"","file":"","accept":"","patterns":[]}'
+w8 'grep -q "^app explorer .*Save the replay for PortalStand" $D/state' 80
+req 900-12 '{"app":"org.rudolf.PortalTwo","kind":"open","title":"Open a level","multiple":false,"directory":false,"name":"","folder":"","file":"","accept":"","patterns":[]}'
+w8 'grep -q "^app explorer .*Open a level for PortalTwo" $D/state' 80
+two=$(grep -c '^app explorer ' $D/state)
+rm -f $D/portal/req/900-11.json
+w8 '[ "$(grep -c "^app explorer " $D/state)" = 1 ]' 60; timeout 1 tail -f /dev/null
+left=$(ev explorer "(()=>{const b=document.querySelector('.xpk');return b?document.querySelectorAll('.xpk').length+'|'+b.dataset.pick+'|'+b.closest('.win').querySelector('.tb .t').textContent:'NO WINDOW'})()")
+ok "7a. two requests at once: withdrawing one closes only its chooser; the other is still open, still its own" "$([ "$two" = 2 ] && [ "$(grep -c '^app explorer ' $D/state)" = 1 ] && echo "$left" | grep -q '^1|900-12|Open a level for PortalTwo' && [ "$(answers 900-11)" = 0 ] && echo 1)" "two=$two left=$left answers=$(cat $D/portal/answers 2>/dev/null | tr '\n' ';') state=$(grep -E '^(app|ontop) ' $D/state)"
+xdotool key Escape; w8 '[ "$(answers 900-12)" -ge 1 ]' 40; timeout 2 tail -f /dev/null
+ok "7b. the chooser left open still answers: once, as cancelled" "$([ "$(answers 900-12)" = 1 ] && grep -q '^900-12 {"response":1}' $D/portal/answers && [ "$(answers 900-11)" = 0 ] && ! grep -q '^app explorer ' $D/state && echo 1)" "answers=$(cat $D/portal/answers 2>/dev/null | tr '\n' ';') state=$(grep -E '^app ' $D/state)"
+# ---- 8. a chooser's window closed without answering: the asker gets null
+req 900-13 '{"app":"org.rudolf.PortalStand","kind":"save","title":"Save a note","multiple":false,"directory":false,"name":"note.txt","folder":"","file":"","accept":"","patterns":[]}'
+w8 'grep -q "^app explorer .*Save a note for PortalStand" $D/state' 80; timeout 1 tail -f /dev/null
+cl=$(ev explorer "oaPost({op:'close'})")
+w8 '[ "$(answers 900-13)" -ge 1 ]' 60; timeout 2 tail -f /dev/null
+ok "8. a chooser's window closed without answering: its page says null (pagehide), so the asker answers at once and the app is told Cancel" "$([ "$(answers 900-13)" = 1 ] && grep -q '^900-13 {"response":1}' $D/portal/answers && ! grep -q '^app explorer ' $D/state && echo 1)" "close=$cl answers=$(cat $D/portal/answers 2>/dev/null | tr '\n' ';') state=$(grep -E '^app ' $D/state)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

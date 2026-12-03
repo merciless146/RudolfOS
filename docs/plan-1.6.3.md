@@ -3825,6 +3825,12 @@ the account's (Documents, Pictures and Downloads there are the account's: rudolf
    own folders as they are on disk** (/home/rudolf/{Desktop,Documents,Downloads,Music,Pictures,Videos}, no "..", no link out), else
    nothing (the input stays as it was). Private windows the same; Tor windows the same (the file goes to the site through Tor).
    Lite: rudolf-webkit already hands its pages' choosers to the desktop; it now opens File Explorer (item 2).
+   **Status (2026-12-03, Claude): done** (rudolf-launch `fc_*`; linux26.js lxPortal names the site). Measured with a real Chromium
+   (iso/qt/native/orafile163_t.js): the click asks the desktop, the answer's files reach the site whole, a file outside the
+   account's folders ("..", a link, a hidden folder, elsewhere) is refused, Cancel and a page that leaves withdraw cleanly, the
+   desktop's own page is never taken, both ways rudolf-launch runs. **Not possible:** a folder input (webkitdirectory): Chromium
+   takes a folder handed to it over DevTools but never lists its files inside a Controlled Frame, so the site would get nothing;
+   the person is told instead. The dialog drawn is today's (lxFileDialog) until items 1-2 make it File Explorer.
 4. **Linux apps ask it** (Claude: rudolf-debian's environment for Debian's apps; Flatpak apps ask the portal already): GTK 3 apps
    with `GTK_USE_PORTAL=1`, GTK 4 apps with `GDK_DEBUG=portals`, Qt apps with `QT_QPA_PLATFORMTHEME=xdgdesktopportal` where that
    plugin is there; Electron and Chromium-based apps (Claude, VS Code, Chromium itself): first find what makes them use the
@@ -3832,6 +3838,17 @@ the account's (Documents, Pictures and Downloads there are the account's: rudolf
    rudolf-portal answers), measured with a real Electron app on GitHub's runner before anything is set. Each kind tested against
    rudolf-portal. rudolf-portal's FileChooser gives what Linux apps send (current_name, current_folder, filters, choices) to the
    chooser, and answers with the account's folders as Debian sees them.
+   Measured 2026-12-03 (Claude, Electron 33.2.1, rudolf-portal on a private session bus): its Save dialog never asked the
+   portal, as it is, with `GTK_USE_PORTAL=1`, with `XDG_CURRENT_DESKTOP=GNOME`, or with `--xdg-portal-required-version=3`
+   (each after a 3 s wait): it showed GTK's own dialog every time. Electron's route is still to be found (Chromium's rule for
+   choosing the portal: the portal's version and the D-Bus name it looks for at start-up).
+   **Status (2026-12-03, Claude): done.** Electron's route found: Chromium asks the portal's FileChooser only when it says
+   version 4 or more (it said 3); rudolf-portal now says 4 to Linux apps (its OpenFile already reads v4's "directory") and 3, as
+   before, to the desktop's own browser and Lite. rudolf-debian gives Debian's programs (not root's) `GTK_USE_PORTAL=1`,
+   `GDK_DEBUG=portals` and `QT_QPA_PLATFORMTHEME=xdgdesktopportal`. Found on the way: GTK 3 crashed when a dialog was cancelled
+   (the answer had no "uris"; GTK 3.24 reads them unchecked): fixed in rudolf-portal. Checked by iso/qt/host/debportal163_t.sh
+   (Electron 33.2.1 Open and Save, GTK 3 Open, Save and Cancel, GTK 4 on GitHub's runner). Not covered: GTK 3 apps that use
+   GtkFileChooserDialog directly rather than GtkFileChooserNative (GTK draws those itself, whatever the setting).
 5. **The account's Desktop, Music and Videos are shared into Debian** as Documents, Pictures and Downloads are (rudolfd's binds,
    rudolf-debian's rebind; the page's copy to disk: linux26.js LX_SHARED), so "Desktop" in any dialog is the account's desktop.
    (Claude: rudolfd's binds.)
@@ -3845,6 +3862,22 @@ the account's (Documents, Pictures and Downloads there are the account's: rudolf
   the file is in the chosen folder; "Desktop" saves to the desktop.
 - **Order:** item 5 and item 4's GTK switches first (small, and the owner's case), with item 3; then items 1 and 2 (Freebuff), which
   every asker then uses. A promotion to stable waits for this part (the owner: "add the fix to 1.6.3").
+- **Status (2026-12-03):** items 1 and 2 are in on `p22-explorer-pick`, one PR to `main` for Claude's review. `explorerPick` is
+  File Explorer's choose mode (`desktop/xpick63.js`; the window hooks in `desktop/files25.js`), `fileDlg` and `lxFileDialog` ask
+  it (the old lxFileDialog dialog is gone), and the page's own pickers that choose the account's files do too: Packages › Install
+  from a file…, a VPN's file, Restore a backup (Settings and Office's Open), the Media player's Files…, the Game Boy and Flash
+  players' open, Emu's Open a file…, and Add games. Its page tests are `iso/qt/shell2/xpick63_t.js` (41 checks) and
+  `iso/qt/shell2/orafile163_page_t.js` (7, moved here from #937's own dialog: a website's question through the portal opens the
+  chooser, named for the site, in Pictures), run by `.github/workflows/xpick-check.yml`; the portal's qemu checks (`p160_t.py`,
+  `nportal160_t.sh`, `upd_t.py`) now look at the `.xpk` bar and a save outside the page in Downloads. A save's New folder is
+  made and named in place -- item 2's one exception (`files25.js`'s `create` starts the rename there too, and Escape in that
+  name box cancels the name only). Claude's review round: no time limit on a Native choice (a chooser window that closes
+  answers null, its page writing it on `pagehide`), a withdrawn portal request aborts only its own chooser (`xpickAbort(id)`,
+  never a global one), a Linux app's Save keeps the typed name's case, the drives are greyed too (`XPK_WHY`) until one can be
+  handed over, and the title reaches `W.setTitle` as it is, no longer escaped twice. `nportal160_t.sh` checks both Native
+  behaviours (15 checks now): two requests at once, where withdrawing one leaves the other's chooser open and it still answers,
+  and a chooser's window destroyed without an answer (the shell's Close), whose page says null on `pagehide` so the asker
+  answers at once and the app is told Cancel. Items 3, 4 and 5 (rudolf-launch, rudolf-debian, rui) are Claude's.
 
 ## Not in 1.6.3 (written for the beta, 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,

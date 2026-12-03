@@ -62,6 +62,8 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
   await p.evaluate(() => [...document.querySelectorAll('.dterm .dttab')].find(t => /Debian/.test(t.textContent)).click()); await wait(400);
   s = await state();
   ok('and the Debian tab switches back to the Linux terminal', s && s.tabs.length == 2 && !/dtcmd/.test(s.shown[0] || '') && s.keys == 'flex', s);
+  const lab = await p.evaluate(() => [...termOpen().W.body.querySelectorAll('.dttab')].map(b => ({t: b.firstChild.textContent, tip: b.title})));
+  ok('(the owner, 2026-12-03) each tab says which shell it is: "🐧 Linux (Debian)" and "⬛ Rudolf (C:)", each with a line on what it reaches', lab.length == 2 && lab[0].t == '🐧 Linux (Debian)' && /Debian/.test(lab[0].tip) && /not drive C:/.test(lab[0].tip) && lab[1].t == '⬛ Rudolf (C:)' && /drive C:/.test(lab[1].tip) && /Guest too/.test(lab[1].tip), lab);
 
   // ---- 2. every way in comes to the window that is open: prompt() (.BAT, Lua, rpk), then the Terminal again (Ctrl+Alt+T)
   await p.evaluate(() => { window.__P = prompt() }); await wait(700);
@@ -94,6 +96,16 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
   await choose(1);
   s = await state();
   ok('choosing it adds the Debian tab to that same window', s && s.termWins == 1 && s.tabs.length == 2 && /Debian/.test(s.tabs[1]), s);
+
+  // ---- 4b. (the owner, 2026-12-03) signed in as Guest with Debian set up: ＋ said "Set up Linux (Debian)…" and its page "An
+  //          administrator sets Debian up once". A guest never has the Linux terminal: the menu says so, and no setup page opens
+  const adm = await p.evaluate(() => { const a = USER; USER = {n: 'Guest', r: 'guest', id: 'guest', h: ''}; window.__adm = a; return 1 }); await wait(8500);
+  m = await menu();
+  ok('as Guest, ＋ says Linux is not for guests (greyed), not "Set up Linux (Debian)…"', adm && m.length == 2 && /not for Guest/.test(m[1].t) && m[1].off && !m.some(x => /Set up Linux/.test(x.t)), m);
+  await p.keyboard.press('Escape'); await wait(300);
+  const g = await p.evaluate(async () => { const n0 = document.querySelectorAll('.win').length; const W = await termSetup(); return {W: !!W, more: document.querySelectorAll('.win').length - n0, page: [...document.querySelectorAll('.win')].some(x => /An administrator sets Debian up once/.test(x.textContent) && x.style.display != 'none')} });
+  ok('...and the setup page is never opened for a guest', g && !g.W && g.more == 0, g);
+  await p.evaluate(() => { USER = window.__adm }); await wait(8500);
 
   // ---- 5. Ctrl+Shift+T is the same menu
   await p.evaluate(() => { const u = termOpen(); (u ? u.W.body : document.body).dispatchEvent(new KeyboardEvent('keydown', {key: 'T', ctrlKey: true, shiftKey: true, bubbles: true})) });

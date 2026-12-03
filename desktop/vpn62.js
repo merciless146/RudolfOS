@@ -39,7 +39,7 @@ async function vpnToggle(v){if(VPN62.busy)return;const T='VPN';let body,path=v.o
 const vpnKind=t=>/^\s*\[Interface\]/im.test(t)?'wireguard':/^\s*client\s*$/m.test(t)&&/^\s*remote\s/m.test(t)?'openvpn':'';
 function vpnAdd(after){const o=document.createElement('div');o.className='rmodal';
  o.innerHTML=`<div class='rmbox' role='dialog' aria-modal='true' aria-labelledby='vpnadt' style='max-width:520px'><h3 id='vpnadt'>Add a VPN</h3><p class='msg'>A WireGuard file (.conf) or an OpenVPN file (.ovpn) from your VPN provider or your home router. Its keys are kept where only the system reads them; Rudolf OS never shows them again.</p>
-<div class='r2'><label>File</label><div><input type='file' class='vpnf' accept='.conf,.ovpn,text/plain' aria-label='WireGuard or OpenVPN file'></div><label>Name</label><input class='vpnn' maxlength='64' placeholder='Home, Work, ...' aria-label='Name'></div>
+<div class='r2'><label>File</label><div><button class='vpnb'>Choose a file…</button> <span class='vpnfn msg' style='margin:0'>No file chosen</span></div><label>Name</label><input class='vpnn' maxlength='64' placeholder='Home, Work, ...' aria-label='Name'></div>
 <details class='vpnpd'><summary>Or paste the file's text</summary><textarea class='vpnt' rows='8' spellcheck='false' autocomplete='off' style='width:100%;font:12px monospace' aria-label='The file'></textarea></details>
 <div class='r2 vpnlg' hidden><label>Username</label><input class='vpnu' maxlength='256' autocomplete='off' aria-label='Username'><label>Password</label><input class='vpnpw' type='password' maxlength='256' autocomplete='off' aria-label='Password'></div>
 <p class='msg vpnm' role='alert'></p><div class='rmrow'><button class='n'>Cancel</button><button class='y pri'>Add</button></div></div>`;
@@ -47,8 +47,9 @@ function vpnAdd(after){const o=document.createElement('div');o.className='rmodal
  /* (an OpenVPN file that signs in with a username and password asks for them here) */
  const lg=()=>{const c=q('.vpnt').value.trim()?q('.vpnt').value:text;q('.vpnlg').hidden=!(vpnKind(c)=='openvpn'&&/^\s*auth-user-pass\s*$/m.test(c))};
  q('.vpnt').addEventListener('input',lg);
- q('.vpnf').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>65536){say('The file is over 64 KB: it is not a VPN file.');return}
-  text=await f.text();if(!q('.vpnn').value.trim())q('.vpnn').value=f.name.replace(/\.(conf|ovpn)$/i,'').slice(0,64);say('');lg()};
+ q('.vpnb').onclick=async e=>{e.preventDefault();const pick=await explorerPick({mode:'open',types:[['VPN files',['CONF','OVPN']],['All files',['*']]],who:'VPN'});if(!pick)return;
+  const t=xpickTextOf(pick[0]);if(t==null){say('The file could not be read.');return}if(t.length>65536){say('The file is over 64 KB: it is not a VPN file.');return}
+  text=t;q('.vpnfn').textContent=pick[0].at(-1);if(!q('.vpnn').value.trim())q('.vpnn').value=pick[0].at(-1).replace(/\.(conf|ovpn)$/i,'').slice(0,64);say('');lg()};
  const wipe=()=>{text='';q('.vpnt').value='';q('.vpnpw').value=''};
  q('.n').onclick=()=>{wipe();o.remove()};o.addEventListener('keydown',e=>{if(e.key=='Escape'){wipe();o.remove()}});
  q('.y').onclick=async()=>{const name=q('.vpnn').value.trim(),conf=q('.vpnt').value.trim()?q('.vpnt').value:text,type=vpnKind(conf);

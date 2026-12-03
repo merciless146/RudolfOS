@@ -76,7 +76,8 @@ async function lxOpenFile(x,path){const real=lxRealPath(path);
  try{const name=path.at(-1),v=node(path);await lxApi('fs/write?path='+encodeURIComponent('/home/rudolf/Downloads/'+name),dataToBlob(v));
   notify('Opened a copy',name+' was copied to Downloads so '+x.name+' can open it.');lxRun(x,'/home/rudolf/Downloads/'+name)}catch(e){notify(x.name,e.message,{kind:'error'})}}
 /* ---------- the folders shared with apps ---------- */
-const LX_SHARED=[['DOCUMENTS','Documents'],['PICTURES','Pictures'],['DOWNLOADS','Downloads']];
+/* (1.6.3 Part 22, item 5: Desktop, Music and Videos too, as rudolfd binds them for Linux apps) */
+const LX_SHARED=[['DOCUMENTS','Documents'],['PICTURES','Pictures'],['DOWNLOADS','Downloads'],['DESKTOP','Desktop'],['MUSIC','Music'],['VIDEOS','Videos']];
 function lxRealPath(path){if(!USER)return null;for(const[k,r]of LX_SHARED){const h=homePath(k);if(path.length>h.length&&h.every((x,i)=>String(path[i]).toUpperCase()==String(x).toUpperCase()))return'/home/rudolf/'+r+'/'+path.slice(h.length).join('/')}return null}
 function lxDeskPath(real){if(!USER)return null;for(const[k,r]of LX_SHARED){const pre='/home/rudolf/'+r;if(real==pre)return homePath(k);if(real.startsWith(pre+'/'))return[...homePath(k),...real.slice(pre.length+1).split('/')]}return null}
 const LX_TEXT=/\.(txt|md|csv|json|xml|html?|js|css|py|c|h|sh|ini|log|svg)$/i;
@@ -141,7 +142,8 @@ async function lxPortalPoll(){if(typeof ONEAPP!='undefined'&&ONEAPP)return;let j
  for(const q of j.requests||[]){if(LX.seen.has(q.id))continue;LX.seen.add(q.id);lxPortal(q.id,q.req).catch(e=>console.warn('portal',e))}}
 function lxAppName(id){const a=(LX.inst||[]).find(x=>x.id==id);return a?a.name:(id?id.split('.').pop():'A Linux app')}
 async function lxAnswer(id,obj,back){await lxApi('portal/answer?id='+encodeURIComponent(id)+(back?'&back='+back:''),JSON.stringify(obj)).catch(()=>{})}
-async function lxPortal(id,r){const name=lxAppName(r.app),back=LX.shown;
+/* (1.6.3 Part 22, item 3: a website's file chooser in Oracle, asked by rudolf-launch, says which site asks: r.site) */
+async function lxPortal(id,r){const name=r.from=='oracle'&&r.site?String(r.site).slice(0,200):lxAppName(r.app),back=LX.shown;
  if(r.kind=='notify'){notify(r.title||name,r.body||'',r.urgent?{urgent:true}:{});await lxAnswer(id,{});return}
  if(r.kind=='url'){await lxAnswer(id,{response:0});const u=String(r.uri||'');
   if(/^mailto:/i.test(u)){await lxApi('apps/desktop');emailCompose({to:decodeURIComponent(u.slice(7).split('?')[0])})}
@@ -150,26 +152,32 @@ async function lxPortal(id,r){const name=lxAppName(r.app),back=LX.shown;
   /* 1.6.0: another app's own scheme (discord://, steam://...): to that app, after asking (links60.js); none: said so */
   else if(typeof lkLinkOk=='function'&&lkLinkOk(u)){await lxApi('apps/desktop');if(!await lkOpen(u,{from:name}))notify(name,'It asked to open a '+lkScheme(u)+': link, which no app on this computer opens.')}return}
  if(r.kind=='openfile'||r.kind=='folder'){await lxAnswer(id,{response:0});const p=r.path&&lxDeskPath(r.path);if(p){await lxApi('apps/desktop');r.kind=='folder'?explorer(p):openPathDefault(p)}else notify(name,'It asked to open '+(r.path||'a file')+', which is outside your shared folders.');return}
- if(r.kind=='open'||r.kind=='save'){await lxApi('apps/desktop');await lxSync().catch(()=>{});const res=await lxFileDialog(r,name);await lxAnswer(id,res?{response:0,uris:res}:{response:1},back);setTimeout(lxWinPoll,300)}}
-function lxFileDialog(r,name){return new Promise(done=>{const save=r.kind=='save';let cur='/home/rudolf/'+(r.folder&&/\/home\/rudolf\/(Documents|Pictures|Downloads)/.test(r.folder)?r.folder.replace(/^\/home\/rudolf\//,''):'Documents');let all=false;const sel=new Set();
- const pats=(r.patterns||[]).map(p=>new RegExp('^'+p.replace(/[.+^${}()|\\]/g,'\\$&').replace(/\*/g,'.*').replace(/\?/g,'.')+'$','i'));
- const o=document.createElement('div');o.className='rmodal';o.innerHTML=`<div class='rmbox lxfd' role='dialog' aria-label='${save?'Save':'Open'}'><h3></h3><div class='lxfdb'><div class='lxpl'>${LX_SHARED.map(([k,f])=>`<button data-f='${f}'>${{Documents:'📄',Pictures:'🖼️',Downloads:'⬇️'}[f]} ${f}</button>`).join('')}</div><div class='lxmain'><div class='lxcr'></div><div class='lxls' role='listbox'></div></div></div>
-${save?`<label class='lxnm'>Name <input class='nm'></label>`:''}<div class='rmrow'>${pats.length?`<label class='ck' style='margin-right:auto'><input type='checkbox' class='al'> Show all files</label>`:''}<button class='c'>Cancel</button><button class='ok pri'>${lxEsc(r.accept||(save?'Save':r.directory?'Choose this folder':'Open'))}</button></div></div>`;
- o.querySelector('h3').textContent=(r.title||(save?'Save':'Open'))+' — '+name;document.body.appendChild(o);const q=s=>o.querySelector(s),nm=q('.nm');if(nm)nm.value=r.name||'';
- const end=v=>{o.remove();done(v)},uri=p=>'file://'+p.split('/').map(encodeURIComponent).join('/');
- async function draw(){q('.lxcr').textContent=cur.replace('/home/rudolf/','').split('/').join(' › ');const L=q('.lxls');L.textContent='Loading…';let items=[];try{items=(await lxApi('fs/list?path='+encodeURIComponent(cur))).items}catch(e){L.textContent=e.message;return}
-  items=items.filter(i=>!i.name.startsWith('.')&&(i.dir||all||!pats.length||pats.some(re=>re.test(i.name)))).sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));sel.clear();L.innerHTML='';
-  if(cur.split('/').length>4){const u=document.createElement('div');u.className='lxit';u.textContent='⬆ ..';u.ondblclick=u.onclick=()=>{cur=cur.split('/').slice(0,-1).join('/');draw()};L.appendChild(u)}
-  if(!items.length)L.insertAdjacentHTML('beforeend',`<div class='msg' style='padding:8px'>This folder is empty.</div>`);
-  items.forEach(i=>{const d=document.createElement('div');d.className='lxit';d.setAttribute('role','option');d.tabIndex=0;d.textContent=(i.dir?'📁 ':'📄 ')+i.name;
-   d.onclick=e=>{if(i.dir&&!(e.detail==1&&r.directory)){cur+='/'+i.name;draw();return}if(i.dir)return;if(save){nm.value=i.name;return}if(!(r.multiple&&e.ctrlKey))sel.clear(),L.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));sel.add(i.name);d.classList.add('on')};
-   d.ondblclick=()=>{if(!i.dir&&!save&&!r.directory)end([uri(cur+'/'+i.name)])};L.appendChild(d)})}
- o.querySelectorAll('.lxpl button').forEach(b=>b.onclick=()=>{cur='/home/rudolf/'+b.dataset.f;draw()});q('.al')&&(q('.al').onchange=e=>{all=e.target.checked;draw()});
- q('.c').onclick=()=>end(null);o.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')end(null)});
- q('.ok').onclick=async()=>{if(r.directory)return end([uri(cur)]);if(!save){if(!sel.size)return;return end([...sel].map(n=>uri(cur+'/'+n)))}
-  const n=(nm.value||'').trim();if(!n||/[\/\\]/.test(n))return nm.focus();let exists=false;try{exists=(await lxApi('fs/list?path='+encodeURIComponent(cur))).items.some(i=>i.name==n)}catch(e){}
-  if(exists&&!confirm(n+' already exists. Replace it?'))return;end([uri(cur+'/'+n)])};
- draw();(nm||q('.ok')).focus()})}
+ if(r.kind=='open'||r.kind=='save'){await lxApi('apps/desktop');await lxSync().catch(()=>{});
+  /* (1.6.3 Part 22: a request withdrawn while its chooser is open closes it, and is left unanswered, as the old dialog did) */
+  const wd=setInterval(async()=>{let k=null;try{k=await lxApi('portal/poll')}catch(e){return}
+   if(!(k.requests||[]).some(q=>q.id==id)){clearInterval(wd);if(typeof xpickAbort=='function')xpickAbort(id);   /* (only this request's chooser) */
+    const b=[...document.querySelectorAll('.xpk')].find(x=>x.dataset.pick==String(id));if(b){const W=wins.find(x=>x.el&&x.el.contains(b));W&&W.close()}}},1200);
+  const res=await lxFileDialog(r,name,id);clearInterval(wd);
+  if(!res&&!await lxAsked(id))return;
+  await lxAnswer(id,res?{response:0,uris:res}:{response:1},back);setTimeout(lxWinPoll,300)}}
+/* (does the portal still hold that request? asked after a chooser answers nothing: if it is gone, the app withdrew it) */
+async function lxAsked(id){try{return((await lxApi('portal/poll')).requests||[]).some(q=>q.id==id)}catch(e){return true}}
+/* 1.6.3 (docs/plan-1.6.3.md Part 22, item 2): a Linux app's, a Lite page's and Oracle's file chooser is File Explorer
+   (xpick63.js explorerPick), asked with the places a real file can be handed over from; the answer is what it was -- file://
+   URIs of /home/rudolf/... paths -- and a chosen file with no real path there is refused, never handed over. */
+/* (the title is File Explorer's own window title, drawn with textContent: r.title goes as it is; id is the portal's request,
+   so this chooser alone can be withdrawn) */
+async function lxFileDialog(r,name,id){
+ const save=r.kind=='save',types=lxPickTypes(r.patterns);
+ const res=await explorerPick({mode:save?'save':'open',multiple:!!r.multiple&&!save,types,name:r.name,title:r.title||(save?'Save':'Open'),who:name||'a Linux app',outside:true,pick:id,start:lxPickStart(r)});
+ if(!res||!res.length)return null;
+ await lxSync().catch(()=>{});
+ const out=[];for(const p of res){const real=lxRealPath(p);if(!real){notify('That file cannot be handed over',p.at(-1)+' is not in a folder a Linux app can be given files from ('+LX_SHARED.map(x=>x[1]).join(', ')+') as they are on disk. Nothing was handed over.',{kind:'error'});return null}out.push('file://'+real.split('/').map(encodeURIComponent).join('/'))}
+ return out}
+/* the patterns a Linux app sends ('*.png') as explorerPick's types */
+function lxPickTypes(pats){const e=[];(pats||[]).forEach(p=>{String(p).split(/[;\s]+/).forEach(x=>{const m=/^\*\.([A-Za-z0-9]{1,5})$/.exec(x);if(m&&m[1]!='*')e.push(m[1].toUpperCase())})});
+ return e.length?[['Files',[...new Set(e)]]]:[]}
+function lxPickStart(r){const m=/^\/home\/rudolf\/(Documents|Pictures|Downloads|Desktop|Music|Videos)/.exec(r.folder||'');return m&&typeof homePath=='function'?homePath(m[1].toUpperCase()):null}
 /* 1.6.1 (the Vivobook, 2026-11-17): on the Lite desktop a page's file picker (<input type=file>: a game's "Load from a
    file", a site's upload in Oracle) is this dialog, asked for by rudolf-webkit, which hands WebKit the files chosen.
    WebKit's own went through the portal, whose dialog is drawn in this very page while GTK held the window for it: the
