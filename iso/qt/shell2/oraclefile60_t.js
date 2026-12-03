@@ -40,9 +40,13 @@ const CALL = '<!doctype html><title>Call test</title><body style="font:16px Aria
      made once, on the page that settled; ORACLE_WAIT bounds the wait (seconds) and says the bound in the failure. */
   const WAIT = +(process.env.ORACLE_WAIT || 15);
   let budget = +(process.env.ORACLE_WAIT_TOTAL || 120) * 1000;   // (all of a run's waiting: a page that never settles costs this, no more)
+  /* Oracle's own loading line ("Opening WELCOME.HTM…") is the frame still fetching the file: a laid-out frame showing it is
+     not the page yet (CI's page job stopped there), so the wait goes on until the frame is Oracle's page. A page that never
+     finishes still fails at the bound. */
+  const loading = t => /^Opening .*…$/.test(t || '');
   const waitShown = async (notText) => { const start = Date.now(), end = start + Math.max(0, Math.min(WAIT * 1000, budget));
     let r = await shown();
-    while (Date.now() < end && !(r && r.h > 0 && r.t && r.t !== notText)) { await p.waitForTimeout(200); r = await shown() }
+    while (Date.now() < end && !(r && r.h > 0 && r.t && r.t !== notText && !loading(r.t))) { await p.waitForTimeout(200); r = await shown() }
     budget = Math.max(0, budget - (Date.now() - start));
     if (!(r && r.h > 0)) r = Object.assign({waited: WAIT}, r || {}); return r };
   const PAGES = [['file:///C:/README.TXT', /^README\.TXT\n/], ['file:///C:/WELCOME.HTM', /Welcome to Oracle/], ['file:///' + DOCS + '/CALL-TEST.HTML', /Call test\n/], ['about:oracle', /^About Oracle\n/], ['about:files?p=C:', /^Index of C:\n/]];
