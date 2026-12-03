@@ -3959,29 +3959,49 @@ pointer still moves. Which options is not known yet. Investigated unattended by 
       same option shows its page. If (c) shows no Gecko line and the page stays white: a photo of Settings › System health's Wine
       line, and the output of (c), for the next diagnosis (the second and third causes above).
 
-## Not in 1.6.3 (written for the beta, 2026-11-29)
+## Not in 1.6.3 (rewritten for the final beta, 2026-12-03; the first version was written for the beta of 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
-"Before a beta", item 5). Each is still on its part's branch or waiting on the owner. None of them makes the beta wrong.
+"Before a beta", item 5). Everything below is either moved to a later version, waiting on the owner, or a part that ships
+partly built. None of them makes the beta wrong. What a promotion to stable waits for is listed after it.
 - **Part 0:** the release key's switch is not made. The beta is signed by the old key, and both keys are trusted. The
-  switch's day is the owner's, then item 3e and item 4 (two-step sign-in with a hardware key on GitHub).
-- **Part 1:** the native Office apps are being built (WordPro, SpreadsheetPro, PresentPro, each partway through its steps).
-  None is in `NATIVE_APPS[]`, so Native still opens the page's own versions, as Chromium and Lite do.
-- **Part 2:** fingerprint readers moved to 1.6.4 (Part 7 there); its code is in, and only the owner's check with a real
-  reader is left.
-- **Part 5:** Oracle's encrypted websites in the page. Only the first proof is done (where an account's websites are);
-  the mount and the password store are not built.
-- **Part 6:** installing beside Windows moved to 1.6.4 (Part 4 there).
+  switch comes a few weeks after 1.6.3 is on stable, on the owner's day; then item 3e and item 4 (two-step sign-in with a
+  hardware key on GitHub).
+- **Part 1:** the native Office apps are partly built (WordPro, SpreadsheetPro and PresentPro, each partway through its steps;
+  WordPro's .RDOC files are in). None is in `NATIVE_APPS[]`, so Native still opens the page's own versions, as Chromium and
+  Lite do.
+- **Part 2:** fingerprint readers moved to 1.6.4 (Part 7 there).
+- **Part 5:** Oracle's encrypted websites are built (steps 1 to 3). Not yet: the owner's choice of whether the browser starts
+  again at sign-out (built that way; one line to change), the owner's Vivobook check, and the QEMU test for the release checks.
+- **Part 6:** installing beside Windows moved to 1.6.4 (Part 4 there); Part 12 item 3 brought the installing beside back.
 - **Part 7, step 2:** the extensions' policy is in, but `CRX_KEY_RUFFLE` and `CRX_KEY_FRAMES` are not made yet. Without
   them the build packs no CRX, no policy is put in place, and the desktop loads its own two copies with
   `--load-extension` as before. The announcement says so.
-- **Part 9:** PipeWire beside PulseAudio is in. The camera and microphone on Native (checklist V1 to V3) are not checked on
-  the Vivobook yet: this beta is the first build to carry them.
-- **Part 10:** items 2 to 8 moved to 1.6.4 (item 1, the ZIP that was never on the disk included, is done).
-- **Part 11:** Chromium decodes on the card only with Settings' "full" (the default "games" keeps SwiftShader, which VA-API
-  cannot draw into: the owner's decision, measured on the Vivobook first), and Native's WebKit has no VA-API plug-in yet.
-- **Part 12:** item 3 (installing beside another system on the same drive) installs nothing yet: its read-only drive reader
-  and its plan as a dry run (`install.sh beside --dry-run`) are in, and the writing step waits for the owner's choice of where
-  the menu keeps its settings (step 3). Item 1 (Restart into any other system, on any drive) is built.
+- **Part 8:** its twelve items are in. Not built: the list of unsaved work at sign-out, Native's transitions under hardware
+  drawing with rounded corners, and item 10's last four.
+- **Part 9:** PipeWire beside PulseAudio is in, with Native's recordings. The camera and microphone on Native (checklist V1,
+  V2, V3 and V5) are checked on the Vivobook in this beta. Whether to keep PipeWire is the owner's.
+- **Part 10:** items 2 to 8 moved to 1.6.4 (item 1 is done).
+- **Part 11:** built, Automatic included. Automatic chooses the card's drawing on AMD's cards only, and Intel's get no video
+  decoding in Chromium or WebKit, until checked on real hardware. The Vivobook's watts and processor load on Automatic are
+  checked before stable. System health's row for it is not built.
+- **Part 12:** built, and the QEMU check passes. Left: the owner's check on the Asus (beside Windows, with Extend Volume).
+- **Part 13:** built. The Dell's checks are made with this beta.
+- **Part 14 and Part 15:** built. Game mode does not yet cover the lock screen and the sign-in prompts.
+- **Part 16:** built (#899, #919), with the page's test in `format-check.yml`. Left: the QEMU check with a USB stick device,
+  and whether the typed confirmation is the stick's own name rather than the new one (the owner's).
+- **Part 18:** LitePoint and Fade are in on Chromium and Lite; Zoom, Reveal and None, and each suite's small preview, are
+  not. Native draws LitePoint alone (item 7, "not at first"): Fade is named "not on the native desktop yet" there.
+- **Part 19:** items 1 to 4 are built. The Drivers page and its "held" box, and item 5 (older cards), are not. No release has
+  been built with an extension yet, and no NVIDIA computer has checked it.
+- **Part 20:** items 1, 2, 3a to 3d, 6 and 7 are in; 3e and WebRTC moved to 1.6.4. Find in page and reader mode on saved
+  pages are not built, and item 4 waits on Part 1.
+- **Part 21:** Debian's own sudo, curl, ca-certificates, nano and less are in the Linux terminal's Debian image (#913),
+  published by the first release run after #944.
+- **Part 22 and Part 23:** built (#936, #939, #946; #929).
 - **Security, low and known:** the security keys' list shows another account's key names, on purpose, because an administrator's reset reads
   it. Accounts without a disk folder, and the live system's accounts, have no session for the account check yet (1.6.4,
   Part 1).
+
+**Before stable** (the plan's own words, part by part): Part 21's and Part 22's owner checks (a promotion waits for both),
+Part 11's Vivobook readings, Part 19's first release with an extension (an extension that fails to build blocks a promotion),
+and the owner's hardware checks of Parts 9, 12, 13, 16 and 23.
