@@ -155,57 +155,79 @@
   "alpine": {
    "n": "Alpine Peak",
    "tl": "a/b8662679d2cf8d46.jpg",
-   "td": "a/578140cd3432d281.webp"
+   "td": "a/578140cd3432d281.webp",
+   "l": "a/6d8c8ad61b85a187.webp",
+   "d": "a/9a1db2f389c1ee97.webp"
   },
   "waves": {
    "n": "Obsidian Waves",
    "tl": "a/44905b8f7e6881e6.jpg",
-   "td": "a/e155b57bb24f24b1.jpg"
+   "td": "a/e155b57bb24f24b1.jpg",
+   "l": "a/33c0f71dbecd7dc4.webp",
+   "d": "a/18bc5259edf19ace.webp"
   },
   "gold": {
    "n": "Gilded Crest",
    "tl": "a/e653b2cba1663add.jpg",
-   "td": "a/32b7c4c37d3c4a8c.jpg"
+   "td": "a/32b7c4c37d3c4a8c.jpg",
+   "l": "a/d8e7591785c9f383.webp",
+   "d": "a/a21fbd89f50e28f0.webp"
   },
   "teal": {
    "n": "Teal Prism",
    "tl": "a/c8ac0682906ca8eb.jpg",
-   "td": "a/fbe1138b7f4a6888.jpg"
+   "td": "a/fbe1138b7f4a6888.jpg",
+   "l": "a/a22e88528da1702d.webp",
+   "d": "a/8e0250e55f4d0ef8.webp"
   },
   "carbon": {
    "n": "Carbon Fibre",
    "tl": "a/5a1fbd14b2dbdfad.jpg",
-   "td": "a/acdbcbb222611565.jpg"
+   "td": "a/acdbcbb222611565.jpg",
+   "l": "a/b7076b8d7340f76c.webp",
+   "d": "a/fe328caafad16e66.webp"
   },
   "stag": {
    "n": "Moonlit Stag",
    "tl": "a/95a4f74f5c32c8ed.jpg",
-   "td": "a/357d3fb8fa4d0c15.jpg"
+   "td": "a/357d3fb8fa4d0c15.jpg",
+   "l": "a/90c53507e4e49571.webp",
+   "d": "a/cd3fa98736c3fe33.webp"
   },
   "panels": {
    "n": "Slate Panels",
    "tl": "a/b61aeb94d89e7e51.jpg",
-   "td": "a/c55fbf3573bc93fe.jpg"
+   "td": "a/c55fbf3573bc93fe.jpg",
+   "l": "a/7dac3c7852c7864c.webp",
+   "d": "a/b7a93d07c8ba24e2.webp"
   },
   "sky": {
    "n": "Feather Sky",
    "tl": "a/106e4b576761c00d.jpg",
-   "td": "a/fe78266048d8b787.jpg"
+   "td": "a/fe78266048d8b787.jpg",
+   "l": "a/7a096c154353876f.webp",
+   "d": "a/8335007be43cf2b4.webp"
   },
   "lake": {
    "n": "Glacier Lake",
    "tl": "a/44b0cf91a81bdce6.jpg",
-   "td": "a/02fbc6531389e3de.jpg"
+   "td": "a/02fbc6531389e3de.jpg",
+   "l": "a/f17e392b752a98a6.webp",
+   "d": "a/6a177c645ca4e1fa.webp"
   },
   "oasis": {
    "n": "Spirit Falls",
    "tl": "a/dff54f14137c9cf0.jpg",
-   "td": "a/494f7c0b9988a545.jpg"
+   "td": "a/494f7c0b9988a545.jpg",
+   "l": "a/13e99f69b52756f4.webp",
+   "d": "a/b1749d1b4acbcc62.webp"
   },
   "desert": {
    "n": "Desert Camp",
    "tl": "a/f2a560f9cd5ddabb.jpg",
-   "td": "a/ba9e81a09620f447.jpg"
+   "td": "a/ba9e81a09620f447.jpg",
+   "l": "a/7b11efdc0063a6ef.webp",
+   "d": "a/757c1880af19ad64.webp"
   }
  },
  "SELECTS": {

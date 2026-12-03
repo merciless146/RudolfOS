@@ -169,6 +169,8 @@ class H(http.server.BaseHTTPRequestHandler):
             # (1.6.3 Part 3, the Dell's "network buttons that do nothing") DIR/slownet: the network page's requests answered after that many
             # seconds, as a Wi-Fi scan takes 2-15 s on real hardware: the native page must not freeze meanwhile
             if w in ('wifi/scan', 'net', 'wifi/status', 'net/metered', 'mobile/status', 'net/hotspot', 'vpn') and (rd('slownet') or '').strip(): time.sleep(float(rd('slownet')))
+            # (1.6.3 Part 3, native-settings-gaps) DIR/monitors with the settings' screen: its monitors those (Displays' arrangement)
+            if w == 'screen' and m == 'GET' and 'screen' in T and rd('monitors'): return self.j(dict(T['screen'], monitors=json.loads(rd('monitors'))))
             if w in T and w not in ('bt', 'remote') and not (w == 'job' and rd('wifijob')) and (m == 'GET' or w in ('apps/running', 'wifi/scan', 'print/jobs', 'debian/status', 'debian/apps', 'ai/status', 'ai/know/learn', 'ai/know/notes', 'ai/dev/settings', 'debian/check')): return self.j(T[w])
             if w == 'proc/end' and m == 'POST': return self.j({'ok': True, 'message': 'proc', 'ended': 3, 'kept': 0} if 'tree=1' in q else {'ok': True, 'message': 'proc'})
             if w in ('service/restart', 'apps/end', 'apps/kill', 'shell/switch') and m == 'POST': return self.j({'ok': True, 'message': w})

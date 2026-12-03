@@ -112,6 +112,7 @@ void set_notify(const char *title, const char *body, int error);
 
 /* (About's blocks) */
 GtkWidget *s_logo_block(const char *title, const char *sub, const char *mark, int warn);   /* the start button's logo (64 px), the name in bold 18px, a .msg under it, Official or Custom */
+GdkPixbuf *s_logo_px(void);                                   /* (1.6.3) the start button's logo (64 px), as decoded from the page's */
 GtkWidget *s_table2(void);                                    /* .tmt.ab: names and values, its columns as CSS's automatic table layout */
 void s_table2_add(GtkWidget *t, const char *name, const char *value);
 char *set_date_str(double t);                                 /* the page's sysDateStr: a day in the time zone and date format of the settings */

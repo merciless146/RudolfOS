@@ -23,9 +23,12 @@ CF="-O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno
 # makes it 991 KB with every page, label and string kept. Measured on the same tree built as the release builds it (hardened,
 # stripped, 2026-11-28): -O2 1126 KB, -O2 with the sections 1110, -Os 1003, -Os with the sections 991. Every caller of this
 # script -- the release, the tests, native-apps-check.yml -- builds it the same way this way.
-# 1.6.3 Part 3 (native-settings-gaps: the last known differences closed, 1027 KB): no unwind tables either (.eh_frame, 72 KB, read
-# only by a debugger's or a C++ exception's unwinding: Settings is C, uses no backtrace(), no pthread_cancel, no cleanup attribute).
-# The hardening is the same (hardcheck.py: PIE, full RELRO, stack protector, FORTIFY_SOURCE, control-flow protection): 943 KB.
+# (1.6.3 Part 3, native-settings-gaps: Display's previews drawn as the page draws them -- the lock screen's and the screen saver's
+# Preview, the eight icons, the title bars' looks, Displays' arrangement, Choose from my files… -- took it from 1,039,752 bytes to
+# 1,093,032, over the budget. Without the
+# unwind tables (.eh_frame: what a C++ exception or a debugger's backtrace walks; Settings is C, throws nothing, and cancels no thread)
+# it is 90 KB smaller: 2026-12-03, the same tree, 1,093,032 bytes with them and 1,002,920 without. The hardening (hardflags.sh) is all kept:
+# the stack protector, FORTIFY_SOURCE, CET's branch protection, PIE, RELRO and BIND_NOW, as hardcheck.py checks)
 [ "$SRC" = settings ] && CF="$CF -Os -ffunction-sections -fdata-sections -Wl,--gc-sections -fno-asynchronous-unwind-tables -fno-unwind-tables"
 gcc $CF "$@" -I"$W" -I"$HERE" -c -o "$W/rudolf-ui.o" "$HERE/rudolf-ui.c" $(pkg-config --cflags gtk+-3.0 fontconfig)
 gcc $CF "$@" -I"$W" -I"$HERE" -o "$OUT" $S "$W/rudolf-ui.o" $(pkg-config --cflags --libs gtk+-3.0 fontconfig) -lX11 -lm

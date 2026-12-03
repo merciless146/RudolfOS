@@ -810,12 +810,32 @@ a USB reader): a touchscreen or touchpad senses at a few millimetres, far too co
   the end (0.54-1.87 %); Search the same 67 rows; the checklist D1-D7; memory with Display open 16.0 MB RssAnon (the web
   Settings 73.9 MB). The test's rudolfd now answers screen and display.
   **Known differences (PR 5):**
-  - Choose from my files… (the page's own drive C:, in its storage) says so instead.
-  - The lock screen's Preview (the page's overlay).
-  - The icon style preview's eight icons (icSvg); the title bar styles' own looks in the preview (each drawn in the accent colour).
-  - The screen saver's moving preview and Preview.
-  - Displays' arrangement for two or three monitors (screen/arrange); one display is said as the page says it.
+  - Choose from my files…, for an account whose files are still in the page's own storage (drive C: kept by the page, encrypted with
+    the account's file key, which only the page holds): says so ("Your files are in the desktop's own storage, which only the desktop
+    opens: …") and offers From this computer…. No native program can read that storage without the page handing it the key, which
+    would weaken what keeps it; such an account's files move to the disk (home56.js) and are then chosen as below.
   - Changes before Apply show in Settings only.
+  - Closed (Part 3, native-settings-gaps): the lock screen's Preview -- the page's overlay (#lkprevov with lkApply's layers: the
+    desktop's background, a picture of its own or a colour, its blur with the layer 3 x the blur past each edge, its darkening, the
+    clock and the day large, small or none, in the middle, at the left or at the bottom, the box with 👤 and the name) as a window
+    over the screen Settings is on; a key or a click closes it, the pointer moving does not. Checks L1-L4 (the whole screen against
+    the page's, 0.002-0.025 %), L1b, L2b.
+  - Closed (Part 3, native-settings-gaps): the icon style preview's eight icons -- icSvg's (the eight styles, their glyphs from the
+    page's SVG paths, the icons matched to the wallpaper with the page's own colour from the background) on the desktop's background,
+    as .icprev; and the title bar styles' own looks (standard, wire, mono, candy, retro; the accent's Normal, Negative and
+    Complementary; the window behind greyed and faded as the page's). Checks G1-G11 (each cut out against the page's, 0-0.31 %).
+  - Closed (Part 3, native-settings-gaps): the screen saver's moving preview (the eight styles, the time over them, 30 frames a
+    second, started again when the style or Show the time changes) and its Preview (the whole screen, ended by the pointer or a key
+    after 0.6 s). Checks S1-S5 (S3: the screen's mean colour within 12 of the page's Preview).
+  - Closed (Part 3, native-settings-gaps): Displays' arrangement for two or three monitors -- monNorm's order, the picture (each
+    monitor 1/40 of its size, the main one in the accent colour), a row each with its workspace, Make main and ◀ Left (kept at once),
+    Keep this arrangement (screen/arrange?set=NAME=WS,...), the list read again 1.5 s later. Checks M1 (three monitors, against the
+    page's, 0.39 %), M2, M3. The test's rudolfd answers screen with DIR/monitors' list.
+  - Closed (Part 3, native-settings-gaps): Choose from my files…, for an account whose files are on the disk (USER.disk; C:\USERS\NAME
+    the view of rudolfd's home): "Choose a picture for the desktop" as pickVfsFile's window (⬆, the address, the folders and pictures
+    as C: names them, hidden files left out, from Documents; Enter or a double-click opens), the home read with home/tree and the
+    picture with home/read, then kept as From this computer… keeps it. It goes no higher than the home (the rest of C: is the page's
+    own). Checks P1-P6.
 - **PR 6, done (2026-11-25, scheduled task): Network Settings, Mobile network, Bluetooth, Oracle, Remote access** (`settings_net.c`,
   `settings_mob.c`, `settings_bt.c`, `settings_web.c`, `settings_remote.c`). Each page as the web one builds it, from the same rudolfd
   requests and the page's own storage, with the administrator's prompt (rui_elevate) or the administrator's name and password in the
