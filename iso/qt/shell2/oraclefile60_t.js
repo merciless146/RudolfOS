@@ -26,30 +26,46 @@ const CALL = '<!doctype html><title>Call test</title><body style="font:16px Aria
   await p.evaluate(c => { try { svj('bd95setup', 1) } catch (e) {} ['oobe', 'login'].forEach(i => { const o = document.getElementById(i); o && o.remove() }); wins.slice().forEach(w => w.close()); USER = USER || ACCTS[0];
     let d = fs['C:']; for (const k of homePath('DOCUMENTS').slice(1)) d = d[k] || (d[k] = {}); d['CALL-TEST.HTML'] = c; S.telApp = ''; return 1 }, CALL);
   const DOCS = await p.evaluate(() => homePath('DOCUMENTS').join('/'));
-  const shown = async () => { const h = await p.evaluateHandle(() => { const ws = wins.filter(w => w.body && w.body.querySelector('.otabs')); return [...ws.pop().body.querySelectorAll('.fh iframe')].find(f => f.style.display == 'block') });
-    const f = await h.asElement().contentFrame(); if (!f) return {err: 'no frame'};
-    const r = await f.evaluate(() => ({h: document.documentElement.getBoundingClientRect().height, t: (document.body ? document.body.innerText : '').slice(0, 40)}));
-    r.attr = await h.evaluate(fr => ({sb: fr.getAttribute('sandbox'), cd: fr.contentDocument === null})); return r };
+  const shown = async () => {
+    let h = null; try { h = await p.evaluateHandle(() => { const W = wins.filter(w => w.body && w.body.querySelector('.otabs')).pop(); if (!W) return null;
+      return [...W.body.querySelectorAll('.fh iframe')].find(f => f.style.display == 'block') || null }) } catch (e) { return {err: 'no window'} }
+    const fr = h && await h.asElement(); if (!fr) return {err: 'no frame'};
+    const f = await fr.contentFrame(); if (!f) return {err: 'no frame document'};
+    const r = await f.evaluate(() => ({h: document.documentElement.getBoundingClientRect().height, t: (document.body ? document.body.innerText : '').slice(0, 40)}))
+      .catch(e => ({h: 0, t: '', err: 'frame: ' + String(e).split('\n')[0].slice(0, 80)}));
+    r.attr = await fr.evaluate(fr => ({sb: fr.getAttribute('sandbox'), cd: fr.contentDocument === null})).catch(() => ({})); return r };
+  /* the page a window opens is waited for until its frame is there and laid out (the owner properties' refresh has run), and
+     in one window until the frame shows the new page: a loaded runner and Rudolf's Chromium 158 take longer than a fixed wait
+     allows, and a fixed wait either fails a good page (slow) or hides a bad one (fast). The checks below are the same ones,
+     made once, on the page that settled; ORACLE_WAIT bounds the wait (seconds) and says the bound in the failure. */
+  const WAIT = +(process.env.ORACLE_WAIT || 15);
+  let budget = +(process.env.ORACLE_WAIT_TOTAL || 120) * 1000;   // (all of a run's waiting: a page that never settles costs this, no more)
+  const waitShown = async (notText) => { const start = Date.now(), end = start + Math.max(0, Math.min(WAIT * 1000, budget));
+    let r = await shown();
+    while (Date.now() < end && !(r && r.h > 0 && r.t && r.t !== notText)) { await p.waitForTimeout(200); r = await shown() }
+    budget = Math.max(0, budget - (Date.now() - start));
+    if (!(r && r.h > 0)) r = Object.assign({waited: WAIT}, r || {}); return r };
   const PAGES = [['file:///C:/README.TXT', /^README\.TXT\n/], ['file:///C:/WELCOME.HTM', /Welcome to Oracle/], ['file:///' + DOCS + '/CALL-TEST.HTML', /Call test\n/], ['about:oracle', /^About Oracle\n/], ['about:files?p=C:', /^Index of C:\n/]];
   const ROUNDS = +process.env.ROUNDS || 4; const bad = [], bad2 = [], open = [];
   for (let k = 0; k < ROUNDS; k++) for (const [u, re] of PAGES) {
     // a fresh window (File Explorer's double-click on an .HTML file opens one: openPath)
     await p.evaluate(([u, k]) => { wins.slice().forEach(w => w.close()); if (/CALL-TEST/.test(u) && k % 2) openPath(homePath('DOCUMENTS').concat('CALL-TEST.HTML')); else browser(u) }, [u, k]);
-    await p.waitForTimeout(1500); let r = await shown();
+    let r = await waitShown('');
     if (!(r.h > 0 && re.test(r.t))) bad.push([k, u, r]); if (!(r.attr && r.attr.sb == 'allow-scripts' && r.attr.cd)) open.push([u, r.attr]);
   }
   ok(`1. every page in a fresh Oracle window is drawn (${ROUNDS * PAGES.length} times: laid out, its text there)`, !bad.length, bad.slice(0, 4));
   await p.evaluate(() => { wins.slice().forEach(w => w.close()); browser('about:home') }); await p.waitForTimeout(1200);
   for (let k = 0; k < ROUNDS; k++) for (const [u, re] of PAGES) {
-    // one window, the address typed (as a bookmark's click: nav)
+    // one window, the address typed (as a bookmark's click: nav); the frame is waited for until it shows the new page
+    const prev = ((await shown()).t) || '';
     await p.evaluate(u => { const W = wins.filter(w => w.body && w.body.querySelector('.otabs')).pop(), ad = W.body.querySelector('.ad'); ad.value = u; ad.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})) }, u);
-    await p.waitForTimeout(1200); const r = await shown();
-    if (!(r.h > 0 && re.test(r.t))) bad2.push([k, u, r]); if (!(r.attr && r.attr.sb == 'allow-scripts' && r.attr.cd)) open.push([u, r.attr]);
+    const r = await waitShown(prev);
+    if (!(r.h > 0 && re.test(r.t))) bad2.push([k, u, prev, r]); if (!(r.attr && r.attr.sb == 'allow-scripts' && r.attr.cd)) open.push([u, r.attr]);
   }
   ok(`2. ...and in one window, one page after another (${ROUNDS * PAGES.length} times)`, !bad2.length, bad2.slice(0, 4));
   ok('3. the pages stay in sandboxed frames (allow-scripts only; the desktop page not reachable from them)', !open.length, open.slice(0, 3));
   // the phone-number test: a local page's tel: link, clicked
-  await p.evaluate(() => { wins.slice().forEach(w => w.close()); openPath(homePath('DOCUMENTS').concat('CALL-TEST.HTML')) }); await p.waitForTimeout(1500);
+  await p.evaluate(() => { wins.slice().forEach(w => w.close()); openPath(homePath('DOCUMENTS').concat('CALL-TEST.HTML')) }); await waitShown('');
   const fh = await p.evaluateHandle(() => [...wins.filter(w => w.body && w.body.querySelector('.otabs')).pop().body.querySelectorAll('.fh iframe')].find(f => f.style.display == 'block'));
   const fr = await fh.asElement().contentFrame(); await fr.click('#c', {timeout: 5000}).catch(e => console.log('(the link could not be clicked: ' + e.message.split('\n')[0] + ')')); await p.waitForTimeout(800);
   const dlg = await p.evaluate(() => { const d = document.querySelector('.rmodal [aria-label="Call a phone number"]'); return d ? d.innerText.slice(0, 400) : null });

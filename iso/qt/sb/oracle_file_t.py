@@ -25,6 +25,7 @@ def ok(n, c, d=''):
     R.append(bool(c)); out(('PASS ' if c else 'FAIL ') + n + (' - ' + str(d)[:1500] if d != '' and not c else ''))
 man = open(f'{REL}/manifest.txt').read(); mv = lambda k: re.search(rf'^{k} (.*)$', man, re.M).group(1)
 DMB = 2000; DRV = os.path.abspath('intof.img'); MEM = int(os.environ.get('MEM', '3072')); ROUNDS = int(os.environ.get('ROUNDS', '3'))
+SETTLE = int(os.environ.get('SETTLE', '20'))   # (seconds a frame is waited for before the checks are made on it, not a pass)
 TREE = os.environ.get('TREE_PAGE', ''); WWWP = '/usr/share/rudolf/www/index.html'
 out('release', mv('serial'), mv('version'), 'chromium', mv('chromium'))
 
@@ -114,10 +115,16 @@ def checks(js, sh, vm, g, DOCS, ph, ok):
                     js("(()=>{wins.slice().forEach(w=>{if(w.body&&w.body.querySelector('.otabs'))w.close()});UNL();openPath(homePath('DOCUMENTS').concat('CALL-TEST.HTML'));return 1})()", 30)
                 else:
                     js(f"(()=>{{wins.slice().forEach(w=>{{if(w.body&&w.body.querySelector('.otabs'))w.close()}});UNL();browser({json.dumps(u)});return 1}})()", 30)
-                time.sleep(3); n += 1
-                o = js(FRAME, 30)
-                try: o = json.loads(o)
-                except Exception: o = {'err': str(o)}
+                # the frame is asked for until it is there (a fresh window in QEMU, drawn by llvmpipe, takes its time); the
+                # checks below are the same ones, made once, on the frame that settled: the screenshot's whiteness is what says
+                # a page is blank, so it is taken once, never repeated until the page is not blank
+                end = time.time() + SETTLE; o = {}
+                while True:
+                    time.sleep(1); r = js(FRAME, 30)
+                    try: o = json.loads(r)
+                    except Exception: o = {'err': str(r)}
+                    if 'rect' in o or time.time() >= end: break
+                n += 1
                 if 'rect' not in o:
                     o['after'] = js("JSON.stringify({wins:wins.slice(-3).map(w=>w.el.innerText.split('\\n')[0].slice(0,50)),f:(v=>typeof v+' '+String(v).slice(0,40))(node(homePath('DOCUMENTS').concat('CALL-TEST.HTML'))),dl:typeof isDlRef=='function'&&isDlRef(node(homePath('DOCUMENTS').concat('CALL-TEST.HTML'))),modal:[...document.querySelectorAll('.rmodal')].map(x=>x.innerText.slice(0,80))})", 30)
                     blank.append([k, same, u, o]); continue
@@ -131,9 +138,12 @@ def checks(js, sh, vm, g, DOCS, ph, ok):
     ok(f'{ph}b. they stay in sandboxed frames (allow-scripts; the desktop page not reachable from them)', not opened, opened[:3])
     # the phone-number test: the page's tel: link, clicked with QEMU's pointer
     js("(()=>{wins.slice().forEach(w=>{if(w.body&&w.body.querySelector('.otabs'))w.close()});UNL();document.querySelectorAll('.rmodal').forEach(x=>x.remove());try{S.telApp=''}catch(e){}openPath(homePath('DOCUMENTS').concat('CALL-TEST.HTML'));return 1})()", 30)
-    time.sleep(4); o = js(FRAME, 30)
-    try: o = json.loads(o)
-    except Exception: o = {}
+    end = time.time() + SETTLE; o = {}
+    while True:
+        time.sleep(1); r = js(FRAME, 30)
+        try: o = json.loads(r)
+        except Exception: o = {'err': str(r)}
+        if 'rect' in o or time.time() >= end: break
     if 'rect' in o:
         png = vm.shot(ph[0] + 'tel0'); from PIL import Image; im = Image.open(png); sc = im.width / o['iw']
         x, y, w, h = o['rect']; g.q.at(int((x + 140) * sc), int((y + 60) * sc), W=im.width, H=im.height); time.sleep(3); vm.shot(ph[0] + 'tel1')
