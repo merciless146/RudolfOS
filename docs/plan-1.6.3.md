@@ -3979,8 +3979,9 @@ only what comes in, and Oracle does not force encrypted DNS, so the network's pa
 1. **Found** (rudolfd, through the network helper's existing lines; nothing new runs as root): when an adapter gets an
    address (udhcpc's event, a fixed address set, Wi-Fi joined), when the person asks (below), and every 5 minutes while a
    portal is waiting, one plain HTTP request is made, **over the network's own DNS** (the one udhcpc wrote), to a check
-   address that answers a known text: GNOME's `http://nmcheck.gnome.org/check_network_status.txt` ("NetworkManager is
-   online") by default, the address the owner chooses instead (below). Three answers:
+   address that answers a known text: **Firefox's `http://detectportal.firefox.com/success.txt` ("success")**, and only when
+   it gives no answer at all, **Ubuntu's `http://connectivity-check.ubuntu.com/` (an empty 204)** (the owner, 2026-12-04
+   07:11 CST: "Firefox (main) and Ubuntu (back-up)"). Three answers:
    - the known text: **online**;
    - a redirect (30x with a Location), or any other page, or the known address's name resolving to a private address:
      **sign-in needed**, the page it was sent to kept (only an http(s) address of the network's; never file:, never this
@@ -4030,9 +4031,16 @@ only what comes in, and Oracle does not force encrypted DNS, so the network's pa
 8. **Who:** Claude (rudolfd's check, the network helper's lines, rudolf-launch's window, its isolation); Freebuff may do the
    taskbar, flyout and Settings rows with the page's own as the model, reviewed by Claude.
 
-**To decide (the owner):** the check address. GNOME's (nmcheck.gnome.org) is the default here: plain, run for Linux desktops,
-no Google. Alternatives: Ubuntu's (`connectivity-check.ubuntu.com`), Firefox's (`detectportal.firefox.com`), or Google's
-(`connectivitycheck.gstatic.com/generate_204`, which Chromium uses already). Each sees this computer's address when it checks.
+9. **Chromium's own portal detection off** in every Oracle window (its "Connect to network" page and its checks to
+   `www.gstatic.com`): Rudolf OS's check replaces it, so Google is no longer asked at all, and a window that reaches a portal
+   gets item 2's note and Sign in…, not Chromium's page. Whether Chromium's own check from a **Tor** window went outside Tor
+   (straight to Google from this computer's address) is measured first and said in the PR; with the detection off it cannot.
+10. **Tor windows never make the check, and the check never goes through Tor.** It is made once per network by rudolfd,
+   outside every browser window, because behind a portal Tor cannot even start; a Tor window, like Tor itself, waits for the
+   sign-in (item 4). Using a different check address for Tor windows would hide nothing: the network sees this computer either
+   way, and the check is not tied to anything done in Tor. The sign-in window is never a Tor window.
+
+**Decided (the owner, 2026-12-04 07:11 CST):** Firefox's check, Ubuntu's as its back-up.
 
 ## Not in 1.6.3 (rewritten for the final beta, 2026-12-03; the first version was written for the beta of 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
