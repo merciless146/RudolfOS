@@ -621,6 +621,48 @@ hands and laboratory equipment. It doesn't change this check, and the firmware c
   - release signing with a hardware key (1.6.3 Part 0, "Later");
   - two-step sign-in on GitHub with the key (1.6.3 Part 0, item 4), which the owner sets up on github.com with no code.
 
+### Part 14. Windows coloured by the theme (the owner, 2026-12-03 21:51 CST; both editions)
+The owner: "color theme selection in display properties should be able to change the color of the window's base-layer as
+well ... a checkbox should be enabled for that part of the desktop's windows to have theme-based colors instead of the
+defaults. Light-mode colors would be more pastel versions of the selected colors, where dark-mode colors would be fittingly
+dark similar to how the blue default window background currently is."
+
+Today a window's base layer is fixed: white in light mode (`--wbg:#fff`), dark navy in dark mode (`--wbg:#0f172a`, with
+`#111827` under the window's body and `#1e293b`/`#334155` for its panels and borders: desktop/styles25.css). Display
+Properties' Accent colour (`S.accent`: the picker and its swatches) colours buttons, selections and title bars, never the
+base layer.
+
+1. **The setting.** Under Accent colour, a checkbox: **"Colour the windows with the accent colour"** (`S.wtint`, off by
+   default, so nothing changes for anyone who does not choose it). Previewed at once like the other Display settings;
+   Apply and Revert as they are. Settings' search finds it ("window colour", "tint", "theme").
+2. **The colours, worked out from the accent, one function used everywhere** (`themeTint(accent, dark)`, in the page and
+   the same numbers in C for Native's shell and apps):
+   - **Light mode: a pastel of the accent.** The base layer the accent mixed far towards white (in OKLCH: lightness about
+     0.97, the accent's hue, chroma kept low, about 0.02-0.03); the body and panels a step deeper; borders a step deeper
+     again. Text stays the light theme's.
+   - **Dark mode: dark, like today's navy.** Lightness about 0.20 (today's `#0f172a` is about 0.21), the accent's hue,
+     chroma kept low (about 0.03-0.05, as the navy's), with the body, panels and borders in the same steps as today's
+     `#111827`/`#1e293b`/`#334155`.
+   - **Readable always:** each colour is checked against the text drawn on it (at least 4.5:1, 7:1 for body text in dark
+     mode), and moved in lightness until it passes. A grey or near-black accent gives a neutral tint; a very light or very
+     dark one is handled the same way.
+   - The default accent (`#2563eb`) in dark mode gives about today's navy, so switching it on with the default looks
+     almost the same.
+3. **What is tinted:** every window's frame and body, the dialogs (`.rmbox`), and the inactive title bar. What is **not**:
+   what a person writes or looks at (a document's page in WordPro, a spreadsheet's cells, Notepad's text area, a picture,
+   a website in Oracle), the Start menu, the taskbar and the flyouts (they keep theirs; if the owner wants them too, a
+   step of its own). High contrast always wins: with it on, the tint is off.
+4. **The three engines alike** (Chromium is the baseline): the page's CSS variables on Chromium and Lite; on Native,
+   rudolf-native's windows and the native apps through librudolf-ui (its colours from the same settings), drawn the same.
+5. **Tests:**
+   - the function: the five swatches and a set of hard accents (pure yellow, white, black, grey, a dark red), in light and
+     dark: the hue kept, the lightness in range, every contrast passing;
+   - Playwright pictures of Display Properties, File Explorer and a dialog with it off (unchanged from today's references)
+     and on, light and dark, two accents, on Chromium; Lite's and Native's against Chromium's;
+   - off by default: a fresh account's windows are exactly today's.
+6. **Who:** Freebuff (page and native drawing, with the page's own as the model); Claude reviews the colour function's
+   contrast checks.
+
 ## The order
 The owner's list is the gap analysis' ranking, and this plan keeps that numbering: Part 1 is a security gap, Part 5
 continues code that is in review today, Part 6 is the one part a person feels every day, and Parts 2, 3 and 4 are the
