@@ -1768,73 +1768,6 @@ on a busy site; a Tor window without them; the reminder and about:safety in the 
   decisions are compiled and run, the port itself is exercised by step 2's Chromium policy when that lands, and by
   `oracrx63_t.sh`, which already proves a real Chromium installs a CRX3 from exactly such an address.
 
-##### Part 23. Networks that ask you to sign in first (captive portals): found, and signed in to (the owner, 2026-12-04 07:04 CST, "an issue that needs to be prioritized"; both editions)
-The owner's photo (the Vivobook, Native, Oracle on https://flathub.org/): Chromium's own page "Connect to network: The
-network you are using may require you to visit its login page", with a Connect button. Hotel, school, library, café, airport,
-guest and workplace networks give an address, then send every web request to their own sign-in or terms page until it is
-answered. Rudolf OS has nothing for them: its network is its own (wpa_supplicant and udhcpc through the network helper, no
-NetworkManager), so nothing notices such a network, and Chromium's Connect wants to open the network's page in a new tab,
-which Oracle's tabs (Controlled Frames) never get: on such a network a person cannot get online at all. Its firewall limits
-only what comes in, and Oracle does not force encrypted DNS, so the network's page loads once something opens it.
-
-1. **Found** (rudolfd, through the network helper's existing lines; nothing new runs as root): when an adapter gets an
-   address (udhcpc's event, a fixed address set, Wi-Fi joined), when the person asks (below), and every 5 minutes while a
-   portal is waiting, one plain HTTP request is made, **over the network's own DNS** (the one udhcpc wrote), to a check
-   address that answers a known text: GNOME's `http://nmcheck.gnome.org/check_network_status.txt` ("NetworkManager is
-   online") by default, the address the owner chooses instead (below). Three answers:
-   - the known text: **online**;
-   - a redirect (30x with a Location), or any other page, or the known address's name resolving to a private address:
-     **sign-in needed**, the page it was sent to kept (only an http(s) address of the network's; never file:, never this
-     computer's own);
-   - nothing (no DNS, no route, a time-out after 8 s): **no internet** (as today).
-   The state is in rudolfd's network status (`net/status`: `"portal":{"state":"online|signin|none","url":...,"since":...}`)
-   and its event (the taskbar is told at once, no polling). Settings › Privacy: "Check whether a network needs you to sign in"
-   (on by default) and the check address; with it off, nothing is asked and the person opens the sign-in page by hand (item 3).
-2. **Said:** the taskbar's network icon gets the "sign-in needed" mark (a small key over the bars) and its tooltip "This
-   network asks you to sign in"; a notification "Sign in to <network name>" with **Sign in**; the Network flyout's
-   connected network shows "Sign-in needed" and a **Sign in…** button. Said once per network joined (not every 5 minutes).
-3. **The sign-in window** ("Sign in to the network"): a window of its own, an Oracle window in a mode of its own on Chromium
-   and Native (rudolf-launch, its own Controlled Frame partition: **in memory only**, never the person's browsing data, its
-   cookies and storage gone when it closes), a WebKit window with an ephemeral data manager on Lite:
-   - it opens the page the check was sent to (else the check address itself, over plain HTTP, so the network redirects it);
-   - its address bar shows the page's address, read only, and a line: "This page is your network's, not Rudolf OS's. Never
-     enter a password you use elsewhere.";
-   - the network's own pop-ups and new windows open in it (portals often use them); links to other sites too;
-   - no downloads, no file uploads, no passwords saved or filled in, no extensions, no notifications, no camera or
-     microphone, no system API (it is not the desktop): the same isolation as a private window, plus these;
-   - an HTTPS page with a certificate error is shown with its error (never accepted silently);
-   - when the check answers online again it says "You're connected" and closes itself after 3 s (and the notification goes).
-   Opened by: the notification's Sign in, the flyout's Sign in…, Settings › Network's "Sign in to this network", and
-   **Oracle's own "Connect to network" page**: its Connect (a new-window request from Chromium's interstitial, the check
-   address `http://www.gstatic.com/generate_204` or the network's page) is taken by the shell and opens the sign-in window
-   instead of being dropped. Once signed in, the Oracle tab that showed the error reloads.
-4. **What waits behind a portal says so** rather than failing obscurely: Check for updates, the Library, Blitzen's download,
-   Flathub and the Debian set-up say "This network asks you to sign in first" with Sign in…. A VPN or Tor turned on waits
-   for the sign-in (their traffic would only reach the portal) and says so.
-5. **Security and privacy:** the check is one request with no cookies, no identifiers, a plain user agent
-   ("Rudolf OS network check"); its answer is only compared, never shown or run. The sign-in window cannot reach the desktop's
-   API (rudolfd's peer check and confinement as for Oracle's pages), the person's files, or the keyring. Nothing about the
-   portal is kept after the network is left, except the networks' list's "asks to sign in" note.
-6. **Tests:** a stand-in network in a network namespace (veth, dnsmasq, a small HTTP server that redirects every request to
-   its "terms" page until a button posts, then answers normally; the check address resolved by its DNS):
-   - rudolfd: online, sign-in needed (redirect; another page; the name to a private address), no internet; the event; the
-     check off; the 5-minute re-check, and online again after the stand-in's button;
-   - the desktop (Playwright, Chromium baseline; Lite and Native compared): the icon's mark, the notification, the flyout's
-     line and button, Settings' switch;
-   - the sign-in window (rudolf-launch with a real Chromium, as orafile163_t.js): opens at the portal's page, its pop-up
-     opens in it, posting the terms makes the check pass, it closes itself; its partition holds nothing afterwards; a
-     download and a file input refused; Oracle's own interstitial's Connect opens it;
-   - Lite's window (rudolf-webkit): the same steps.
-7. **The owner's checklist:** a real portal (a café, library, hotel or phone hotspot with a sign-in page; many phones offer a
-   "guest" hotspot): on the Vivobook (Chromium) and the Dell (Native), the notification within seconds of joining, the
-   sign-in window, Oracle working afterwards.
-8. **Who:** Claude (rudolfd's check, the network helper's lines, rudolf-launch's window, its isolation); Freebuff may do the
-   taskbar, flyout and Settings rows with the page's own as the model, reviewed by Claude.
-
-**To decide (the owner):** the check address. GNOME's (nmcheck.gnome.org) is the default here: plain, run for Linux desktops,
-no Google. Alternatives: Ubuntu's (`connectivity-check.ubuntu.com`), Firefox's (`detectportal.firefox.com`), or Google's
-(`connectivitycheck.gstatic.com/generate_204`, which Chromium uses already). Each sees this computer's address when it checks.
-
 ## Steps 3 to 6 built (2026-11-30, session; the owner: "Start work on all parts of item 1"): the Chromium window opened from Oracle
 - **Step 3, the window** (`iso/sys/rudolfd-extwin.inc`; `POST oracle/extwin?acct=ID&url=U[&private=1]`, through the drives
   helper's `ext-window` while rudolfd's root work is the helpers', `drives-home` running rudolfd's own `exw_open`): a Chromium
@@ -4033,6 +3966,73 @@ pointer still moves. Which options is not known yet. Investigated unattended by 
    d. With a build that has this part: Settings › Apps › Linux shows "without Wine Gecko" › Add Wine Gecko… (about 110 MB); then the
       same option shows its page. If (c) shows no Gecko line and the page stays white: a photo of Settings › System health's Wine
       line, and the output of (c), for the next diagnosis (the second and third causes above).
+
+### Part 24. Networks that ask you to sign in first (captive portals): found, and signed in to (the owner, 2026-12-04 07:04 CST, "an issue that needs to be prioritized"; both editions)
+The owner's photo (the Vivobook, Native, Oracle on https://flathub.org/): Chromium's own page "Connect to network: The
+network you are using may require you to visit its login page", with a Connect button. Hotel, school, library, café, airport,
+guest and workplace networks give an address, then send every web request to their own sign-in or terms page until it is
+answered. Rudolf OS has nothing for them: its network is its own (wpa_supplicant and udhcpc through the network helper, no
+NetworkManager), so nothing notices such a network, and Chromium's Connect wants to open the network's page in a new tab,
+which Oracle's tabs (Controlled Frames) never get: on such a network a person cannot get online at all. Its firewall limits
+only what comes in, and Oracle does not force encrypted DNS, so the network's page loads once something opens it.
+
+1. **Found** (rudolfd, through the network helper's existing lines; nothing new runs as root): when an adapter gets an
+   address (udhcpc's event, a fixed address set, Wi-Fi joined), when the person asks (below), and every 5 minutes while a
+   portal is waiting, one plain HTTP request is made, **over the network's own DNS** (the one udhcpc wrote), to a check
+   address that answers a known text: GNOME's `http://nmcheck.gnome.org/check_network_status.txt` ("NetworkManager is
+   online") by default, the address the owner chooses instead (below). Three answers:
+   - the known text: **online**;
+   - a redirect (30x with a Location), or any other page, or the known address's name resolving to a private address:
+     **sign-in needed**, the page it was sent to kept (only an http(s) address of the network's; never file:, never this
+     computer's own);
+   - nothing (no DNS, no route, a time-out after 8 s): **no internet** (as today).
+   The state is in rudolfd's network status (`net/status`: `"portal":{"state":"online|signin|none","url":...,"since":...}`)
+   and its event (the taskbar is told at once, no polling). Settings › Privacy: "Check whether a network needs you to sign in"
+   (on by default) and the check address; with it off, nothing is asked and the person opens the sign-in page by hand (item 3).
+2. **Said:** the taskbar's network icon gets the "sign-in needed" mark (a small key over the bars) and its tooltip "This
+   network asks you to sign in"; a notification "Sign in to <network name>" with **Sign in**; the Network flyout's
+   connected network shows "Sign-in needed" and a **Sign in…** button. Said once per network joined (not every 5 minutes).
+3. **The sign-in window** ("Sign in to the network"): a window of its own, an Oracle window in a mode of its own on Chromium
+   and Native (rudolf-launch, its own Controlled Frame partition: **in memory only**, never the person's browsing data, its
+   cookies and storage gone when it closes), a WebKit window with an ephemeral data manager on Lite:
+   - it opens the page the check was sent to (else the check address itself, over plain HTTP, so the network redirects it);
+   - its address bar shows the page's address, read only, and a line: "This page is your network's, not Rudolf OS's. Never
+     enter a password you use elsewhere.";
+   - the network's own pop-ups and new windows open in it (portals often use them); links to other sites too;
+   - no downloads, no file uploads, no passwords saved or filled in, no extensions, no notifications, no camera or
+     microphone, no system API (it is not the desktop): the same isolation as a private window, plus these;
+   - an HTTPS page with a certificate error is shown with its error (never accepted silently);
+   - when the check answers online again it says "You're connected" and closes itself after 3 s (and the notification goes).
+   Opened by: the notification's Sign in, the flyout's Sign in…, Settings › Network's "Sign in to this network", and
+   **Oracle's own "Connect to network" page**: its Connect (a new-window request from Chromium's interstitial, the check
+   address `http://www.gstatic.com/generate_204` or the network's page) is taken by the shell and opens the sign-in window
+   instead of being dropped. Once signed in, the Oracle tab that showed the error reloads.
+4. **What waits behind a portal says so** rather than failing obscurely: Check for updates, the Library, Blitzen's download,
+   Flathub and the Debian set-up say "This network asks you to sign in first" with Sign in…. A VPN or Tor turned on waits
+   for the sign-in (their traffic would only reach the portal) and says so.
+5. **Security and privacy:** the check is one request with no cookies, no identifiers, a plain user agent
+   ("Rudolf OS network check"); its answer is only compared, never shown or run. The sign-in window cannot reach the desktop's
+   API (rudolfd's peer check and confinement as for Oracle's pages), the person's files, or the keyring. Nothing about the
+   portal is kept after the network is left, except the networks' list's "asks to sign in" note.
+6. **Tests:** a stand-in network in a network namespace (veth, dnsmasq, a small HTTP server that redirects every request to
+   its "terms" page until a button posts, then answers normally; the check address resolved by its DNS):
+   - rudolfd: online, sign-in needed (redirect; another page; the name to a private address), no internet; the event; the
+     check off; the 5-minute re-check, and online again after the stand-in's button;
+   - the desktop (Playwright, Chromium baseline; Lite and Native compared): the icon's mark, the notification, the flyout's
+     line and button, Settings' switch;
+   - the sign-in window (rudolf-launch with a real Chromium, as orafile163_t.js): opens at the portal's page, its pop-up
+     opens in it, posting the terms makes the check pass, it closes itself; its partition holds nothing afterwards; a
+     download and a file input refused; Oracle's own interstitial's Connect opens it;
+   - Lite's window (rudolf-webkit): the same steps.
+7. **The owner's checklist:** a real portal (a café, library, hotel or phone hotspot with a sign-in page; many phones offer a
+   "guest" hotspot): on the Vivobook (Chromium) and the Dell (Native), the notification within seconds of joining, the
+   sign-in window, Oracle working afterwards.
+8. **Who:** Claude (rudolfd's check, the network helper's lines, rudolf-launch's window, its isolation); Freebuff may do the
+   taskbar, flyout and Settings rows with the page's own as the model, reviewed by Claude.
+
+**To decide (the owner):** the check address. GNOME's (nmcheck.gnome.org) is the default here: plain, run for Linux desktops,
+no Google. Alternatives: Ubuntu's (`connectivity-check.ubuntu.com`), Firefox's (`detectportal.firefox.com`), or Google's
+(`connectivitycheck.gstatic.com/generate_204`, which Chromium uses already). Each sees this computer's address when it checks.
 
 ## Not in 1.6.3 (rewritten for the final beta, 2026-12-03; the first version was written for the beta of 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
