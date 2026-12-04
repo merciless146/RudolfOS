@@ -8,6 +8,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: closing a Linux Terminal tab or window ends what it was running, including programs that detach themselves (a tmux or
+  screen server, setsid, nohup, sudo): Debian's `hollywood` kept starting programs that failed at once, dozens a minute, after its
+  window had closed (the owner, 2026-12-03). The same when the shell exits, and when a Terminal's window goes without closing its
+  tab (after ten minutes with nothing asking for it). Another tab's programs and the Linux apps are not touched.
 - New: **Fade, the transitions' second suite** (docs/plan-1.6.3.md Part 18, step 2): Settings › Display Properties › Colours and
   theme now has **Window transitions** and **Menu transitions**, each LitePoint or Fade, kept with the account. Fade opens a
   window by fading it in and growing it from 96 %, closes it fading out where it stands, shrinks it into its taskbar button when

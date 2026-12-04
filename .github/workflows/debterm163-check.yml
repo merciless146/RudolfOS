@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths: ['iso/sys/root/usr/lib/rudolf/debian-sudo', 'iso/sys/root/usr/lib/rudolf/debian-cnf', 'iso/systools/mkdebian.sh', 'iso/sys/rudolf-debian.c',
-      'desktop/term26.js', 'iso/qt/host/debterm163_t.sh', 'iso/qt/shell2/termtabs63_t.js', '.github/workflows/debterm163-check.yml']
+      'desktop/term26.js', 'iso/qt/host/debterm163_t.sh', 'iso/qt/host/debtermend163_t.sh', 'iso/qt/shell2/termtabs63_t.js', '.github/workflows/debterm163-check.yml']
 permissions: {contents: read}
 jobs:
   debian:
@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v5
       - name: "debterm163_t.sh: real Debian 13, typed at in a terminal"
         run: sudo sh iso/qt/host/debterm163_t.sh
+      - name: "A Terminal tab's programs end with the tab (debtermend163_t.sh)"
+        run: sudo sh iso/qt/host/debtermend163_t.sh
       - name: rudolf-debian builds without a new warning
         run: gcc -O2 -Wall -Wno-misleading-indentation -Wno-sequence-point -fsyntax-only iso/sys/rudolf-debian.c 2>cc.txt; cat cc.txt; ! grep -q warning cc.txt
   paste:
