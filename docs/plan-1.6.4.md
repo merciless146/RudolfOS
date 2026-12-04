@@ -567,6 +567,60 @@ encrypted homes, administrator prompts), with File Explorer's pages to Freebuff 
   a WebDAV server on the runner.
 - **Weight:** to be measured per item (libmtp and obexd are small; rclone about 60 MB, if chosen).
 
+### Part 13. Security keys, checked with a real key (the owner, 2026-12-04; all three engines)
+The owner plugged a YubiKey into the ThinkPad and chose this check for 1.6.4. Security keys were built in 1.6.1, in
+plan-1.6.1 Part 18 (#519): `iso/sys/rudolfd-fido.inc`, `desktop/fido61.js` and `iso/sys/rudolf-native.c`. They are
+described in `docs/security-keys.md`. Only simulated keys have ever tested them: `iso/qt/host/vfido.py`, on the host
+and in QEMU as uhid devices (`fido-check.yml`). #519's checklist for the owner, with a real key, was never run.
+
+**The key:** a YubiKey 5 series, read on the ThinkPad (20UD) on 2026-12-04:
+- USB ID 1050:0407 ("YubiKey OTP+FIDO+CCID"), firmware 5.4.3;
+- FIDO2 with hmac-secret, which is what Rudolf OS's keys need.
+
+Firmware before 5.7 has Yubico's published ECDSA side channel (YSA-2024-03). Using it needs the key in an attacker's
+hands and laboratory equipment. It doesn't change this check, and the firmware can't be updated.
+
+**What the simulation can't prove:**
+- that a real key's hmac-secret gives the same value when the key is added and at every sign-in afterwards, so the
+  file key opens;
+- that a PIN set on the key changes nothing at sign-in: the PIN is used only to make the credential, and every
+  assertion is made without it, so the key's "without UV" secret is the one used each time;
+- the real touch timings: two touches to add, and a timeout while the key blinks;
+- the key being unplugged and plugged in again in the middle;
+- that libfido2 finds the key through `/dev/hidraw*` on the release's own kernel.
+
+1. **The owner's checklist, on the ThinkPad, on a test account made for it, never the owner's own.** Keep
+   "Administrators can open my files" on: a mistake can then be undone by an administrator's password reset
+   (`docs/security-keys.md`, "When keys are lost").
+   - a. Settings › User Settings › Sign-in options › Security keys › Add a security key…: type the password, then touch
+     the key twice. If the key has a FIDO2 PIN, it is asked for once.
+   - b. Sign out, then sign in on Chromium: after the password, "Touch your security key". The desktop opens and the
+     account's files are there.
+   - c. On Native, then on Lite: sign in with the key, lock (Meta+L), and unlock with the key.
+   - d. With the key unplugged, sign in: refused, with the reason shown. Plug it in again and sign in.
+   - e. **Only with a second key:** turn on "Require a security key", sign out, then sign in with the other key. Without
+     a second key, e waits for one: requiring needs two, one of them the spare.
+   - f. Remove the key in Settings, then sign in with the password alone.
+2. **What Claude reads, in a conversation with the owner, read only.** Claude reads it through the development link
+   (`docs/DEVLINK.md`) after each step:
+   - `GET desktop/keys?acct=ID`'s `lib`, `devs` and `bad`;
+   - System health's lines for the key;
+   - the account's record in `/persist/etc/fido/` (its fields only: it holds no secret in the clear).
+   Claude never asks for the PIN, never reads the key's secrets, and runs no command that changes the account.
+3. **If the check finds anything,** it is fixed here, as Part 7 does for the fingerprint readers. Any fault the
+   simulation missed is then added to `vfido.py`, so `fido-check.yml` catches it from then on. rudolfd's side is Claude's,
+   because it holds the account's file key; the page's side may go to Freebuff.
+- **Not here:** #519's "Not covered" stays as it was:
+  - a recovery code;
+  - the administrator prompts with a key;
+  - "Encrypt my data"'s copy of its key opened by a key;
+  - Native showing the message under the password field instead of the page's dialog.
+
+  Also not here:
+  - the publisher key on a hardware key (plan-1.5.9);
+  - release signing with a hardware key (1.6.3 Part 0, "Later");
+  - two-step sign-in on GitHub with the key (1.6.3 Part 0, item 4), which the owner sets up on github.com with no code.
+
 ### Part 14. Windows coloured by the theme (the owner, 2026-12-03 21:51 CST; both editions)
 The owner: "color theme selection in display properties should be able to change the color of the window's base-layer as
 well ... a checkbox should be enabled for that part of the desktop's windows to have theme-based colors instead of the
@@ -633,6 +687,8 @@ longest (Part 4 needs a Windows computer to test on).
     Claude's).
 12. **Part 12** — File Explorer's reach: item 1's decision (what C:\ becomes) first, with the owner; then item 1, then 2 to 4 (each
     a drive kind of its own), item 5 as they land.
+13. **Part 13** — security keys with a real key: whenever the owner has the ThinkPad and the key at hand. Nothing else
+    waits on it, and a fault it finds is fixed before anything else in rudolfd's key code.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
@@ -654,6 +710,7 @@ per-part figures the plans already record:
 | 10. Oracle: View source, Inspect, the tab's memory | 0 (the engines' own tools; a page) | 0 |
 | 11. Debian's setup, starting tools | 0 (chosen tools downloaded at setup: about 6 MB, about 20 MB on disk with the defaults) | 0 |
 | 12. File Explorer's reach | to be measured (libmtp, obexd small; rclone ~60 MB if chosen) | 0 (nothing runs until a device or a cloud is opened) |
+| 13. Security keys, a real key | 0 (libfido2 is in the base since 1.6.1) | 0 |
 
 1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
 signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.
