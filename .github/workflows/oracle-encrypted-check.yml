@@ -4,7 +4,7 @@
 name: Oracle encrypted check
 on:
   push:
-    paths: ['iso/sys/rudolfd-home.inc', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd.c', 'desktop/oneapp59.js', 'iso/qt/host/homeapi_t.sh', 'iso/qt/host/fixtures/homeapi.c', 'desktop/oraenc60.js', 'iso/qt/shell2/oraacct60_t.js', 'iso/qt/native/oraencpart63_t.js', 'iso/shell/shell.js', 'iso/sys/rudolfd-webmount.inc', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-drives-home.c', 'iso/qt/host/webmount163_t.sh', 'iso/qt/host/fixtures/webmount163.c', 'iso/qt/native/oraencmount63_t.sh', '.github/workflows/oracle-encrypted-check.yml']
+    paths: ['iso/sys/rudolfd-home.inc', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd.c', 'desktop/oneapp59.js', 'iso/qt/host/homeapi_t.sh', 'iso/qt/host/fixtures/homeapi.c', 'desktop/oraenc60.js', 'iso/qt/shell2/oraacct60_t.js', 'iso/qt/native/oraencpart63_t.js', 'iso/shell/shell.js', 'iso/sys/rudolfd-webmount.inc', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-drives-home.c', 'iso/qt/host/webmount163_t.sh', 'iso/qt/host/fixtures/webmount163.c', 'iso/qt/native/oraencmount63_t.sh', 'iso/qt/host/encweb163_t.py', '.github/workflows/oracle-encrypted-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
@@ -53,3 +53,36 @@ jobs:
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
       - name: An account's websites in its encrypted folder (Playwright's Chromium)
         run: sudo env "PATH=$PATH" PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" NODE_PATH="$PWD/node_modules" sh iso/qt/native/oraencmount63_t.sh
+  # 1.6.3 (docs/plan-1.6.3.md Part 5, "the QEMU test for the release checks"): the newest beta itself in QEMU, with a network, an
+  # account whose websites are kept encrypted (its tabs in the page), an https page opened through Oracle with its certificate
+  # accepted, and a page whose certificate is not one to trust refused (iso/qt/host/encweb163_t.py). The release's download and a
+  # start without KVM are the slow parts. Nothing is published.
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs python3-pil bzip2 openssl >/dev/null
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
+          Q=$PWD/qemu-tree; mkdir -p $Q/build $Q/pc-bios; ln -s /usr/bin/qemu-system-x86_64 $Q/build/qemu-system-x86_64
+          for f in /usr/share/qemu/*; do ln -sf "$(readlink -f "$f")" "$Q/pc-bios/$(basename "$f")"; done
+          bzip2 -c /usr/share/OVMF/OVMF_CODE_4M.fd > $Q/pc-bios/edk2-x86_64-code.fd.bz2
+          echo "QEMU=$Q" >> $GITHUB_ENV
+          mkdir -p parts && cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd parts/ && echo "SB_PARTS=$PWD/parts" >> $GITHUB_ENV
+      - name: The release
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
+          mkdir -p rel; gh release download "r$S" -D rel -p vmlinuz -p 'base.sfs' -p 'chromium.sfs' -p 'desktop.sfs' -p 'modules.sfs'
+          if [ "$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')" = "$S" ]; then git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
+          else git show origin/gh-pages:files/$S/manifest.txt > rel/manifest.txt; git show origin/gh-pages:files/$S/manifest.sig > rel/manifest.sig; fi
+          echo "::notice title=Oracle encrypted check::release $S ($(sed -n 's/^version //p' rel/manifest.txt))"
+      - name: encweb163_t.py (Oracle's encrypted websites: https with a real certificate, and one not to trust)
+        run: sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 iso/qt/host/encweb163_t.py rel
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: encweb, retention-days: 7, path: "encweb163.txt\ne163ew*/qemu.log"}
