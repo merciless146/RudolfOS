@@ -15,7 +15,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     window.T = {last: {}, fails: {}, calls: []};
     const f0 = window.fetch;
     window.fetch = (u, o) => { u = String(u); const q = new URL(u, location.href), J = (x, st) => Promise.resolve(new Response(JSON.stringify(Object.assign({ok: !st}, x)), {status: st || 200, headers: {'content-type': 'application/json'}}));
-      if (q.pathname == '/api/desktop/second') { const b = JSON.parse(o.body); T.calls.push(b); if (b.step < 0) { T.fails[b.id] = (T.fails[b.id] || 0) + 1; return J({error: 'wrong code'}, 403) }
+      if (q.pathname == '/api/desktop/second') { if ((o && o.method || 'GET') != 'POST') return J({error: 'use POST'}, 405);   // (rudolfd-desktop.inc:797)
+        const b = JSON.parse(o.body); T.calls.push(b); if (b.step < 0) { T.fails[b.id] = (T.fails[b.id] || 0) + 1; return J({error: 'wrong code'}, 403) }
         if (b.step <= (T.last[b.id] || 0)) return J({error: 'That code was used already: wait for the next one.'}, 409); T.last[b.id] = b.step; return J({}) }
       if (u.includes('/api/')) return J({});
       return f0(u, o) } });
