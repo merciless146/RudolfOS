@@ -72,7 +72,7 @@ jobs:
           if [ "$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')" = "$S" ]; then git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
           else git show origin/gh-pages:files/$S/manifest.txt > rel/manifest.txt; git show origin/gh-pages:files/$S/manifest.sig > rel/manifest.sig; fi
           echo "::notice title=Format a USB stick check::release $S ($(sed -n 's/^version //p' rel/manifest.txt))"
-      - name: formatusb163_t.py (a QEMU USB stick: drives/format through rudolfd, read by the system as a plain drive)
+      - name: 'formatusb163_t.py (a QEMU USB stick: drives/format through rudolfd, read by the system as a plain drive)'
         run: sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 iso/qt/host/formatusb163_t.py rel
       - if: always()
         uses: actions/upload-artifact@v4
