@@ -15,8 +15,8 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u == '/api/events/wait') { await new Promise(r => setTimeout(r, 800)); s.writeHead(200); return s.end('{"ok":true,"events":""}') }
     if (u == '/api/gpu/driver') return J(M.st);
     if (u == '/api/gpu/driver/licence') { if (!M.st.extension.installed) return J({ok: false, error: 'not in use'}, 404); s.writeHead(200, {'content-type': 'text/plain'}); return s.end('License for Customer Use of NVIDIA Software <b>x</b>\n1. d. Distribute the SOFTWARE ...') }
-    if (u == '/api/gpu/driver/ack') { M.acks++; delete M.st.fellBack; return J(M.st) }
-    if (u == '/api/gpu/driver/set') { const to = new URLSearchParams(qs).get('to'); M.posts.push([to, body]); M.st.choice = to; return J(M.st) }
+    if (u == '/api/gpu/driver/ack') { if (q.method != 'POST') return J({ok: false, error: 'use POST'}, 405); M.acks++; delete M.st.fellBack; return J(M.st) }
+    if (u == '/api/gpu/driver/set') { if (q.method != 'POST') return J({ok: false, error: 'use POST'}, 405); const to = new URLSearchParams(qs).get('to'); M.posts.push([to, body]); M.st.choice = to; return J(M.st) }
     if (u == '/api/display') return J({ok: true, setting: 'games', active: 'gpu', xorg: true, gpu: 'nouveaudrmfb'});
     if (u.startsWith('/api/')) return J({ok: true});
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }

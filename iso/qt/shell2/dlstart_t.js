@@ -7,9 +7,9 @@ const {chromium} = require('playwright'); const http = require('http'), fs = req
 const WWW = path.join(__dirname, '../../../iso/www');
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 500) : '')) };
 const DL = '/home/rudolf/Downloads', CALLS = [];
-const api = (a, q) => { const p = new URLSearchParams(q || ''); CALLS.push(a + '?' + (q || ''));
+const api = (a, q, m) => { const p = new URLSearchParams(q || ''); CALLS.push(a + '?' + (q || ''));
   if (a == 'dl/incoming' || a == 'dl/quarantine' || a == 'dl/home') return {ok: true, items: []};
-  if (a == 'dl/file' && p.get('to') == 'acct') { const n = p.get('name'); return {ok: true, path: DL + '/.accounts/' + p.get('acct') + '/' + n, name: n, size: 9} }
+  if (a == 'dl/file' && p.get('to') == 'acct') { if (m != 'POST') return {ok: false, error: 'use POST'}; const n = p.get('name'); return {ok: true, path: DL + '/.accounts/' + p.get('acct') + '/' + n, name: n, size: 9} }
   if (a == 'dl/space') return {ok: true, free: 50e9, total: 100e9};
   if (a == 'events/wait') return {ok: true, events: ''};
   return {ok: true} };
@@ -18,7 +18,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html'});
       return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
     if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200); s.end('{"ok":true,"events":""}') }, 20000);
-    if (u.startsWith('/api/')) { s.writeHead(200, {'content-type': 'application/json'}); return s.end(JSON.stringify(api(u.slice(5), qs))) }
+    if (u.startsWith('/api/')) { s.writeHead(200, {'content-type': 'application/json'}); return s.end(JSON.stringify(api(u.slice(5), qs, q.method))) }
     s.writeHead(404); s.end() }) }).listen(8092, '127.0.0.1');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {

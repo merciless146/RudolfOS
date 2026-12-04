@@ -125,6 +125,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if w == 'mic' and rd('mic.json') is not None and rd('hotkey') is None: return self.send(200, rd('mic.json'))
         if w == 'desktop/accounts':
             return self.j({'ok': True, 'setup': True, 'guest': True, 'last': 'uAnnA1b2', 'accounts': [{'id': 'uAnnA1b2', 'n': 'Ann', 'r': 'admin', 'key': False, 'old': False}, {'id': 'uBobC3d4', 'n': 'Bob', 'r': 'user', 'key': False, 'old': False}]})
+        if w in ('desktop/login', 'desktop/logout', 'desktop/lock', 'desktop/unlock') and m != 'POST': return self.err(405, 'POST')   # (rudolfd: each of them POST only)
         if w == 'desktop/login':
             o = json.loads(b or b'{}')
             if o.get('guest'): s['session'] = {'ok': True, 'id': 'guest', 'n': 'Guest', 'r': 'guest', 'pk': '', 'fk': ''}; return self.j({'ok': True, 'id': 'guest', 'n': 'Guest', 'r': 'guest'})

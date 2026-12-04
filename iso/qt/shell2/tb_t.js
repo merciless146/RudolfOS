@@ -16,7 +16,8 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html'});
       return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
     if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200); s.end('{"ok":true,"events":""}') }, 20000);
-    if (u.startsWith('/api/')) { const a = u.slice(5); if (q.method == 'POST' && a.startsWith('tb/')) { posts.push(a + '?' + qs); if (a == 'tb/allow' || a == 'tb/deny') ask = null }
+    if (u.startsWith('/api/')) { const a = u.slice(5); if (q.method != 'POST' && /^tb\/(allow|deny|forget)/.test(a)) { s.writeHead(405, {'content-type': 'application/json'}); return s.end('{"ok":false,"error":"use POST"}') }
+      if (q.method == 'POST' && a.startsWith('tb/')) { posts.push(a + '?' + qs); if (a == 'tb/allow' || a == 'tb/deny') ask = null }
       s.writeHead(200, {'content-type': 'application/json'}); return s.end(JSON.stringify(Object.assign({message: 'approved'}, api(a)))) }
     s.writeHead(404); s.end() }) }).listen(8097, '127.0.0.1');
 const wait = ms => new Promise(r => setTimeout(r, ms));

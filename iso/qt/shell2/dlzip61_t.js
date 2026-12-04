@@ -53,7 +53,7 @@ const api = (a, q, post, body) => { const p = new URLSearchParams(q || ''); CALL
     if (j.n < J.slow) return {ok: true, name: 'dl-unzip', running: true, status: -1, log: head + `progress 1 ${N} Made Up Game/readme.txt\nprogress 2 ${N} Made Up Game/data/level 1.dat\n`};
     const files = j.files; J.result = Object.assign({dirs: zdirs(), files, end: `done ${N} ${files.reduce((s, f) => s + f.size, 0)}`}, j.path ? {dest: j.dest} : j.destArg ? {dest: j.destArg} : {}); J.job = null; J.last = 'dl-unzip';
     return {ok: true, name: 'dl-unzip', running: false, status: 0, log: head + (j.tops ? j.tops.map(t => `top ${t}`).join('\n') + '\n' : '') + files.map(f => `file ${f.path}\t${f.disk}\t${f.size}`).join('\n') + '\n' + J.result.end + '\n'} }
-  if (a == 'dl/file') { const zf = p.get('path');
+  if (a == 'dl/file') { if (!post) return {ok: false, error: 'use POST', _code: 400}; const zf = p.get('path');
     if (zf) { const to2 = p.get('to'); if (!DISK.has(zf)) return {ok: false, error: 'the file is not there any more', _code: 404};
       if (to2 == 'del') { DISK.delete(zf); return {ok: true} }
       if (to2 == 'quar') { const dst = uniq(DL + '/.quarantine', zf.split('/').pop()); DISK.set(dst, DISK.get(zf)); DISK.delete(zf); return {ok: true, path: dst, name: dst.split('/').pop(), size: DISK.get(dst).length} }
