@@ -146,7 +146,6 @@ try:
         if m and int(m.group(2)) == 524288: NEW = m.group(1)
         if m and int(m.group(2)) == 1048576: OLD = m.group(1)
     ok('the two USB sticks are there: the new one (256 MiB) and the shop\'s (512 MiB), and RUDOLFDATA on the disk', NEW != OLD and P3, [o, NEW, OLD])
-    N = f'/dev/{NEW}1'
     o = api(g, 'drives/format-info?dev=' + NEW)
     ok('1. format-info of the new stick: may be formatted, its size, the kinds, FAT32 suggested, not Guest', code(o) == '200' and '"can":true' in o
        and '"bytes":268435456' in o and '"kinds":["fat32","exfat","ntfs","ext4"]' in o and '"suggest":"fat32"' in o and '"guest":false' in o, o)
@@ -156,7 +155,7 @@ try:
     i = api(g, 'drives/format-info?dev=' + NEW)
     ok('2. FAT32: a job (READY), the system mounts it as a plain drive under /media (a file written and read back)', code(o) == '200' and j.get('status') == 0
        and f'READY {NEW}1' in str(j.get('log')) and f'/media/{NEW}1' in o2 and 'hello' in o2 and 'vfat' in o2 and '"table":"dos"' in i and '"fat32"' in i, [code(o), j.get('log'), o2, i])
-    ok('...read back with its name (FAT32\'s in capitals), exFAT offered for over 4 GB (suggest)', 'BOB\'S STICK' in i.upper() and '"suggest":"exfat"' not in i and '"labelMax"' in i, i)
+    ok('...read back with its name (FAT32\'s in capitals; exFAT is for over 4 GB, so not suggested here)', 'BOB\'S STICK' in i.upper() and '"suggest":"exfat"' not in i and '"labelMax"' in i, i)
     o = api(g, 'drives/format?dev=' + NEW + '&fs=exfat&label=Photos', post=True)
     j = job(g)
     o2 = run(g, f"ls -d /media/{NEW}1 2>&1; sleep 2; echo again > /media/{NEW}1/AGAIN.TXT && sync && cat /media/{NEW}1/AGAIN.TXT; echo; mount | grep /media/{NEW}1; blkid /dev/{NEW}1", 180)
