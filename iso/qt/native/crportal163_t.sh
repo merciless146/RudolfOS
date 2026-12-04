@@ -72,7 +72,7 @@ const {chromium} = require('playwright');
   await new Promise(r => setTimeout(r, 12000)); await c.close() })().catch(e => { console.log('ERR ' + e); process.exit(1) });
 J
 python3 -I srv.py log & PIDS="$PIDS $!"; timeout 1 tail -f /dev/null
-check() { : > log; rm -rf ud; mkdir ud; timeout 90 node run.js $T/ud "$1" >run.out 2>&1; grep -E 'gstatic|google\.com:80|DIRECT' log; }
+check() { : > log; rm -rf ud; mkdir ud; timeout 90 node run.js $T/ud "$1" >run.out 2>&1; grep -E 'gstatic|generate_204|DIRECT' log; }   # (the portal check's name, or anything straight; Chromium's component updater, clients2.google.com, is another matter)
 o=$(check "$1"); a=$(cat log)
 ok "1. without the policy: Chromium's own check is made (the measure's control), through the proxy (a Tor window's: through Tor), never straight from this computer" "$(echo "$o" | grep -q 'PROXYHTTP connectivitycheck.gstatic.com GET /generate_204' && ! echo "$o" | grep -q DIRECT && echo 1)" "$a $(cat run.out)"
 for d in /etc/chromium /etc/opt/chrome /etc/opt/chrome_for_testing; do mkdir -p $d 2>/dev/null; mount -t tmpfs none $d && mkdir -p $d/policies/managed && cp "$POL" $d/policies/managed/rudolf.json; done
