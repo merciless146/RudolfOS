@@ -309,6 +309,7 @@ function tabEvents(t) {
   });
   f.addEventListener('permissionrequest', e => {
     const p = e.permission;
+    if (signinTab(t)) { try { e.request.deny() } catch (x) {} return }   // (1.6.3: the sign-in window gets nothing: signinTab)
     if (p == 'download') { const u = e.request && e.request.url || ''; try { e.request.allow() } catch (x) {} toTab(t.tid, 'download', {url: /^https?:/i.test(u) ? u : t.url, started: true}); return }
     if (p == 'fullscreen' || p == 'pointerLock') { try { e.request.allow() } catch (x) {} return }
     if (p == 'media' || p == 'geolocation') {
@@ -365,6 +366,12 @@ function tabBlock(t, e, u) {
 }
 /* whose cookies and site storage: an account's are kept on the disk (persist:); a private window's (1.5.9, "priv-…")
    are in memory only, and a new private session gets a new name, so nothing of an earlier one is seen again */
+/* 1.6.3 (docs/plan-1.6.3.md Part 24, item 3): the sign-in window of a network that asks you to sign in first ("priv-signin-…": in
+   memory, as a private window's, and of its own): its pages get nothing of this computer: no download, no camera, microphone,
+   location, full screen or pointer lock (refused above), no saved password (pwPrivate). (A page's file input still asks the person
+   through File Explorer, as every website's does: nothing is handed over that they did not choose. Lite refuses it outright.)
+   rudolf-webkit's signin_tab, the same. */
+const signinTab = t => /^priv-signin-/.test(String(t && t.part || ''));
 const partName = p => { const n = 'web-' + String(p || 'x').replace(/[^a-z0-9_-]/gi, '').slice(0, 40); return /^priv-/.test(String(p || '')) ? n : 'persist:' + n };
 function makeTab(tid, part) {
   const f = document.createElement('controlledframe');

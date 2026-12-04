@@ -8,6 +8,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New (second part): the window in which a network's sign-in page will open has its own cookies and storage, in memory only,
+  and gives the page nothing of this computer: no downloads, no camera, microphone or location, no full screen, no saved
+  passwords (and on Lite no file). Its button and notification come next.
 - Changed: Oracle's Chromium no longer asks Google whether a network wants you to sign in (its "Connect to network" page, whose
   Connect could not open anything in Oracle): Rudolf OS's own check does that now. Measured first: from a Tor window, Chromium's
   check had gone through Tor, never straight from this computer.
