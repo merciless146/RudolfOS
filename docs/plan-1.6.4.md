@@ -567,7 +567,7 @@ encrypted homes, administrator prompts), with File Explorer's pages to Freebuff 
   a WebDAV server on the runner.
 - **Weight:** to be measured per item (libmtp and obexd are small; rclone about 60 MB, if chosen).
 
-### Part 13. Windows coloured by the theme (the owner, 2026-12-03 21:51 CST; both editions)
+### Part 14. Windows coloured by the theme (the owner, 2026-12-03 21:51 CST; both editions)
 The owner: "color theme selection in display properties should be able to change the color of the window's base-layer as
 well ... a checkbox should be enabled for that part of the desktop's windows to have theme-based colors instead of the
 defaults. Light-mode colors would be more pastel versions of the selected colors, where dark-mode colors would be fittingly
