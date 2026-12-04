@@ -81,7 +81,7 @@ jobs:
           if [ "$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')" = "$S" ]; then git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
           else git show origin/gh-pages:files/$S/manifest.txt > rel/manifest.txt; git show origin/gh-pages:files/$S/manifest.sig > rel/manifest.sig; fi
           echo "::notice title=Oracle encrypted check::release $S ($(sed -n 's/^version //p' rel/manifest.txt))"
-      - name: encweb163_t.py (Oracle's encrypted websites: https with a real certificate, and one not to trust)
+      - name: "encweb163_t.py: Oracle's encrypted websites -- https with a real certificate, and one not to trust"
         run: sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 iso/qt/host/encweb163_t.py rel
       - if: always()
         uses: actions/upload-artifact@v4
