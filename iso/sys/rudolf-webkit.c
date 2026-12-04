@@ -375,8 +375,13 @@ static void webrtc_on(WebKitSettings *s)
 	if (g_object_class_find_property(G_OBJECT_GET_CLASS(s), "enable-webrtc")) g_object_set(s, "enable-webrtc", TRUE, NULL);
 	if (getenv("RUDOLF_WEBKIT_MOCK_MEDIA") && g_object_class_find_property(G_OBJECT_GET_CLASS(s), "enable-mock-capture-devices")) g_object_set(s, "enable-mock-capture-devices", TRUE, NULL);
 }
+/* 1.6.3 (docs/plan-1.6.3.md Part 24, item 3): the sign-in window of a network that asks you to sign in first ("priv-signin-…",
+   in memory as a private window's): its pages get nothing of this computer: no download, no file, no camera, microphone,
+   location or pointer lock (shell.js signinTab, the same for Chromium) */
+static int signin_tab(const tab *t) { return t && !strncmp(t->part, "priv-signin-", 12); }
 static gboolean on_tab_perm(WebKitWebView *v, WebKitPermissionRequest *req, gpointer d)
 {
+	if (signin_tab(d)) { webkit_permission_request_deny(req); return TRUE; }
 	const char *p = WEBKIT_IS_USER_MEDIA_PERMISSION_REQUEST(req) ? "media" : WEBKIT_IS_GEOLOCATION_PERMISSION_REQUEST(req) ? "geolocation" : NULL;
 #ifdef WEBKIT_IS_POINTER_LOCK_PERMISSION_REQUEST
 	if (WEBKIT_IS_POINTER_LOCK_PERMISSION_REQUEST(req)) { webkit_permission_request_allow(req); return TRUE; }
@@ -399,7 +404,7 @@ static gboolean on_tab_decide(WebKitWebView *v, WebKitPolicyDecision *dec, WebKi
 	(void)v; tab *t = d;
 	if (type == WEBKIT_POLICY_DECISION_TYPE_RESPONSE) {
 		WebKitResponsePolicyDecision *r = WEBKIT_RESPONSE_POLICY_DECISION(dec);
-		if (!webkit_response_policy_decision_is_mime_type_supported(r)) { webkit_policy_decision_download(dec); return TRUE; }
+		if (!webkit_response_policy_decision_is_mime_type_supported(r)) { if (signin_tab(t)) webkit_policy_decision_ignore(dec); else webkit_policy_decision_download(dec); return TRUE; }   /* (1.6.3: never in the sign-in window) */
 		return FALSE;
 	}
 	WebKitNavigationAction *a = webkit_navigation_policy_decision_get_navigation_action(WEBKIT_NAVIGATION_POLICY_DECISION(dec));
@@ -611,7 +616,7 @@ static tab *tab_new(const char *tid, const char *part, WebKitWebView *related)
 	g_signal_connect(t->view, "web-process-terminated", G_CALLBACK(on_tab_gone), t);
 	g_signal_connect(t->view, "focus-in-event", G_CALLBACK(on_tab_focus), t);
 	g_signal_connect(t->view, "script-dialog", G_CALLBACK(on_tab_dialog), t);
-	g_signal_connect(t->view, "run-file-chooser", G_CALLBACK(on_file_chooser), NULL);   /* (1.6.1) */
+	g_signal_connect(t->view, "run-file-chooser", G_CALLBACK(on_file_chooser), signin_tab(t) ? t : NULL);   /* (1.6.1; 1.6.3: the sign-in window's refused) */
 	webrtc_on(webkit_web_view_get_settings(WEBKIT_WEB_VIEW(t->view)));
 	g_signal_connect(t->view, "permission-request", G_CALLBACK(on_tab_perm), t);
 	g_signal_connect(t->view, "enter-fullscreen", G_CALLBACK(on_tab_fs), t);
@@ -666,6 +671,7 @@ static void on_download(WebKitWebContext *c, WebKitDownload *dl, gpointer d)
 	g_signal_connect(dl, "failed", G_CALLBACK(on_dl_fail), NULL);
 	GHashTableIter i; gpointer k, val; g_hash_table_iter_init(&i, TABS);
 	while (g_hash_table_iter_next(&i, &k, &val)) if (((tab *)val)->view == GTK_WIDGET(v)) {
+		if (signin_tab(val)) { webkit_download_cancel(dl); break; }   /* (1.6.3: a download the page starts itself, in the sign-in window: none) */
 		WebKitURIRequest *rq = webkit_download_get_request(dl); GString *x = g_string_new("\"url\":"); json_str(x, rq ? webkit_uri_request_get_uri(rq) : "");
 		g_string_append(x, ",\"started\":true"); tabev(val, "download", x->str); g_string_free(x, TRUE); break; }
 }
@@ -675,7 +681,7 @@ static void on_download(WebKitWebContext *c, WebKitDownload *dl, gpointer d)
 static GHashTable *FCH; static int fch_n;
 static gboolean on_file_chooser(WebKitWebView *v, WebKitFileChooserRequest *rq, gpointer d)
 {
-	(void)d; if (!desk_ready) { webkit_file_chooser_request_cancel(rq); return TRUE; }
+	if (!desk_ready || signin_tab(d)) { webkit_file_chooser_request_cancel(rq); return TRUE; }
 	int id = ++fch_n; g_hash_table_insert(FCH, GINT_TO_POINTER(id), g_object_ref(rq));
 	GString *m = g_string_new("{\"rudolfShell\":\"filechooser\",\"fid\":");
 	g_string_append_printf(m, "%d,\"multiple\":%s,\"desk\":%s,\"accept\":[", id, webkit_file_chooser_request_get_select_multiple(rq) ? "true" : "false", GTK_WIDGET(v) == desk ? "true" : "false");

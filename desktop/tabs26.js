@@ -64,7 +64,10 @@ function rtOpen(url, where, h, adopt) {
   const tid = 'o' + (++RT_N) + '-' + Date.now().toString(36);
   RT.set(tid, Object.assign({h, last: ''}, where));
   rtFw(true); rtRuffle();
-  rtSend('open', tid, {url, part: where && where.priv && typeof rtPrivPart == 'function' ? rtPrivPart() : rtPart(), adopt});   // 1.5.9: a private window's tabs: private59.js
+  /* (1.6.3, plan-1.6.3 Part 24: the sign-in window of a network that asks you to sign in first: where.signin, a part of its own,
+     "priv-signin-…", in memory and given nothing of this computer: shell.js signinTab, rudolf-webkit's signin_tab) */
+  const sg = where && typeof where.signin == 'string' && /^priv-signin-[a-z0-9]{4,20}$/.test(where.signin) ? where.signin : '';
+  rtSend('open', tid, {url, part: sg || (where && where.priv && typeof rtPrivPart == 'function' ? rtPrivPart() : rtPart()), adopt});   // 1.5.9: a private window's tabs: private59.js
   rtLoop();
   return tid;
 }
