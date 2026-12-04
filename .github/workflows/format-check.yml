@@ -4,6 +4,11 @@ name: Format a USB stick check
 # every refusal leaving the stick as it was), and rudolfd's drives/format and drives/format-info through them
 # (iso/qt/host/formatapi163_t.sh: a standard account with no password, Guest refused, a job running, a Rudolf OS stick's
 # question, the EFI system partition); the helper built hardened. Nothing is published.
+# (2026-12-04) And the QEMU check with a USB stick device (iso/qt/host/formatusb163_t.py: a new stick on QEMU's xHCI,
+# drives/format FAT32 then exFAT through rudolfd on the newest beta, which mounts it as a plain drive under /media with a
+# file written and read back; the system's own disk, its RUDOLFDATA, a stick in use and GET refused). The release's
+# download and a start without KVM are the slow parts; the job is given 15 minutes as the brief asks (measured nowhere here:
+# this computer has no release to start).
 # (2026-12-03) And the page's dialogs and menus (iso/qt/shell2/format163_t.js, Playwright with rudolfd's stand-in answers: the
 # three places, Guest, the kinds and names, the typed name, the rescue question, PROGRESS and READY, each error), which #919 built
 # but could not add here then (that token had no Workflows permission).
@@ -12,7 +17,8 @@ on:
   push:
     paths: ['iso/sys/rudolf-drives.c', 'iso/sys/rudolf-fmtcheck.h', 'iso/sys/rudolfd-format.inc', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/format.sh',
       'iso/qt/host/formathelper163_t.sh', 'iso/qt/host/formatapi163_t.sh', 'iso/qt/host/fixtures/formatapi.c', '.github/workflows/format-check.yml',
-      'desktop/format163.js', 'desktop/files25.js', 'desktop/storage56.js', 'desktop/stick30.js', 'desktop/build19.py', 'iso/qt/shell2/format163_t.js']
+      'desktop/format163.js', 'desktop/files25.js', 'desktop/storage56.js', 'desktop/stick30.js', 'desktop/build19.py', 'iso/qt/shell2/format163_t.js',
+      'iso/qt/host/formatusb163_t.py']
 permissions: {contents: read}
 jobs:
   format:
@@ -41,3 +47,33 @@ jobs:
           cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
       - name: The page's Format dialogs and menus (format163_t.js)
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/format163_t.js
+
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs bzip2 >/dev/null
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
+          Q=$PWD/qemu-tree; mkdir -p $Q/build $Q/pc-bios; ln -s /usr/bin/qemu-system-x86_64 $Q/build/qemu-system-x86_64
+          for f in /usr/share/qemu/*; do ln -sf "$(readlink -f "$f")" "$Q/pc-bios/$(basename "$f")"; done
+          bzip2 -c /usr/share/OVMF/OVMF_CODE_4M.fd > $Q/pc-bios/edk2-x86_64-code.fd.bz2
+          echo "QEMU=$Q" >> $GITHUB_ENV
+          mkdir -p parts && cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd parts/ && echo "SB_PARTS=$PWD/parts" >> $GITHUB_ENV
+      - name: The release
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
+          mkdir -p rel; gh release download "r$S" -D rel -p vmlinuz -p 'base.sfs' -p 'chromium.sfs' -p 'desktop.sfs' -p 'modules.sfs'
+          if [ "$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')" = "$S" ]; then git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
+          else git show origin/gh-pages:files/$S/manifest.txt > rel/manifest.txt; git show origin/gh-pages:files/$S/manifest.sig > rel/manifest.sig; fi
+          echo "::notice title=Format a USB stick check::release $S ($(sed -n 's/^version //p' rel/manifest.txt))"
+      - name: formatusb163_t.py (a QEMU USB stick: drives/format through rudolfd, read by the system as a plain drive)
+        run: sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 iso/qt/host/formatusb163_t.py rel
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: formatusb, retention-days: 7, path: "formatusb163.txt\nf163usb*/qemu.log"}
