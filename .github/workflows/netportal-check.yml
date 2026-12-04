@@ -1,0 +1,22 @@
+name: Sign-in networks check
+# 1.6.3 (docs/plan-1.6.3.md Part 24; the owner, 2026-12-04: "an issue that needs to be prioritized"): rudolfd's check for a
+# network that asks you to sign in first (rudolfd-netportal.inc), compiled from rudolfd.c, in a network namespace of its own with
+# a stand-in network answering as Firefox's check (the main one) and Ubuntu's (its back-up) would, or as a portal does
+# (iso/qt/host/netportal163_t.sh: online, a redirect, another page, a private address, no internet, the addresses refused,
+# the request itself and its child's uid, the main loop's events and timing, Settings' switch, net/status). Nothing is published.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['iso/sys/rudolfd-netportal.inc', 'iso/sys/rudolfd.c', 'iso/qt/host/netportal163_t.sh', 'iso/qt/host/fixtures/netportal.c',
+      '.github/workflows/netportal-check.yml']
+permissions: {contents: read}
+jobs:
+  rudolfd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev libssl-dev >/dev/null
+      - name: rudolfd's check on a stand-in network (root, private network and mount namespaces)
+        run: sudo sh iso/qt/host/netportal163_t.sh
