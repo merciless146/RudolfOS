@@ -24,7 +24,9 @@ WANT=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['rootfs'][
 GOT=$(gzip -dc $A/oci/blobs/rootfs.tar.gz | sha256sum | cut -d' ' -f1)
 [ "$WANT" = "$GOT" ] || { echo "the Debian image does not match its checksum"; exit 1; }
 VER=$(cat $A/rootfs.debian_version)
-R=$(mktemp -d); trap 'umount -l "$R/proc" 2>/dev/null; rm -rf "$R"' EXIT
+# (1.6.3: "|| true": the image's /proc is already unmounted when all went well, and under set -e that failing umount ended the
+# script with its status, 32, after the image was made: the release's first rebuild of the image since, 2026-12-04, failed so)
+R=$(mktemp -d); trap 'umount -l "$R/proc" 2>/dev/null || true; rm -rf "$R"' EXIT
 tar -C "$R" --numeric-owner -xzf $A/oci/blobs/rootfs.tar.gz
 
 # ---- Debian's own packages
