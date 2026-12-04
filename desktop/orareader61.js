@@ -104,7 +104,14 @@ function oraReader(c) {
     btn.hidden = !(t.rdOk || t.rdr) || (!t.real && !own(t) && !t.rdr); btn.setAttribute('aria-pressed', t.rdr ? 'true' : 'false'); btn.classList.toggle('on', !!t.rdr);
     if (t.rdr) { t.fr.style.display = 'block'; if (c.say && t.rdr.say) { c.say(t.rdr.say); t.rdr.say = '' } } };
   /* leave reader mode: the page as it was (a real tab shown again; Oracle's own page loaded again) */
-  const drop = (t, reload) => { if (!t || !t.rdr) return; stopReading(); t.rdr = null; t.fr.removeAttribute('srcdoc'); if (t.real) { t.fr.style.display = 'none' } else if (reload !== false) setTimeout(() => c.reload(t), 0) };
+  /* (the page loaded again once the frame has finished the blank it goes to when the reader's srcdoc is taken away: reloading
+     while that load is still running made Chromium drop the page's own srcdoc, or lose the page -- the reader test's B25,
+     three runs of four) */
+  const drop = (t, reload) => { if (!t || !t.rdr) return; stopReading(); t.rdr = null;
+    const fr = t.fr; fr.removeAttribute('srcdoc');
+    if (t.real) { fr.style.display = 'none' } else if (reload !== false) {
+      let gone = false; const go = () => { if (gone) return; gone = true; c.reload(t) };
+      fr.addEventListener('load', go, {once: true}); setTimeout(go, 400) } };
   const enter = async () => { const t = T(); if (!t) return; if (t.rdr) { drop(t); c.sync(); return }
     const u = urlOf(t); let html = '';
     if (t.real && t.rt) { const id = ++ID; t.rdWait = id; c.say('Reading the article…'); rtCmd(t.rt, 'readhtml', {id}); return }

@@ -25,6 +25,10 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   stayed empty, the next scan asked for page 1 again, and `rudolf-scan` refused to write over the page it had just kept. It sends
   POST now. The Scan page test's stand-in refuses a GET as rudolfd does, and its Save steps follow Part 22's File Explorer chooser
   (the plan's "a save opens where that asker last saved").
+- Fixed: **leaving reader mode (📖 again) on a page saved to C: could leave the tab blank, or lose it** (the Oracle reader check's
+  case B25, three runs of four here): `desktop/orareader61.js` took the reader's `srcdoc` away and asked for the page again in the same
+  tick, so the tab's own "Opening …" placeholder was set while the frame was still loading that blank; Chromium then dropped the page's
+  srcdoc, or the frame with it. The page is asked for once the frame has finished that load.
 - Fixed: **the Oracle file check's page job, case 1** (about half the runs: round 0's WELCOME.HTM read as "Opening WELCOME.HTM…"):
   the fresh-window wait (#923) stopped at the first height above zero, which the "Opening …" placeholder has (47 px). It now waits
   for the page's own text, as the one-window loop already did; the check is the same.
