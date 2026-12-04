@@ -18,7 +18,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       const q = new URL(u, location.href);
       if (u.includes('/api/')) T.calls.push(q.pathname.slice(5) + q.search);
       if (u.includes('/api/debian/status')) return J({installed: T.installed, version: '13.7', running: 1, wine: T.wine});
-      if (u.includes('/api/debian/launch')) { T.launched.push([q.searchParams.get('id'), q.searchParams.get('file')]); setTimeout(() => { T.wins = T.wins.concat(['7a00001']); T.apps = T.apps.concat([{id: 'u-77696e65', name: 'Starport GE', menu: true}]) }, 1500); return J({message: 'started'}) }
+      if (u.includes('/api/debian/launch')) { if ((o && o.method) != 'POST') return J({error: 'use POST'}, 400); T.launched.push([q.searchParams.get('id'), q.searchParams.get('file')]); setTimeout(() => { T.wins = T.wins.concat(['7a00001']); T.apps = T.apps.concat([{id: 'u-77696e65', name: 'Starport GE', menu: true}]) }, 1500); return J({message: 'started'}) }
       // 1.5.6: the windows on the screen; the installer's window ignores "close" (as a hung one does)
       if (q.pathname == '/api/apps/windows') return J({windows: T.wins.map(w => ({win: w, web: false, shown: false, fullscreen: false, class: 'x', instance: 'x', title: 'x'})), mode: 'desktop'});
       if (q.pathname == '/api/apps/kill') { T.wins = T.wins.filter(w => w != q.searchParams.get('win')); return J({}) }

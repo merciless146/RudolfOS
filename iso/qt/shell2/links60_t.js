@@ -17,9 +17,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     window.RUDOLFD = {token: 'x', base: '', boot: 'uefi', media: 'disk', live: 0, recovery: 0};
     window.__calls = []; window.__portal = []; window.__launched = 0;
     const f0 = window.fetch;
-    window.fetch = (u, o) => { u = String(u); const J = x => Promise.resolve(new Response(JSON.stringify(Object.assign({ok: true}, x)), {headers: {'content-type': 'application/json'}}));
+    window.fetch = (u, o) => { u = String(u); const J = (x, st) => Promise.resolve(new Response(JSON.stringify(Object.assign({ok: !st}, x)), {status: st || 200, headers: {'content-type': 'application/json'}}));
       const body = o && typeof o.body == 'string' ? o.body : '';
-      if (/\/api\/(debian\/launch|apps\/run|apps\/show)/.test(u)) { __calls.push([u.replace(/^.*\/api\//, ''), body]); if (!/show/.test(u)) __launched++; return J({message: 'started'}) }
+      if (/\/api\/(debian\/launch|apps\/run|apps\/show)/.test(u)) { if (/\/api\/(debian\/launch|apps\/run)/.test(u) && (o && o.method) != 'POST') return J({error: 'use POST'}, 400); __calls.push([u.replace(/^.*\/api\//, ''), body]); if (!/show/.test(u)) __launched++; return J({message: 'started'}) }
       if (u.includes('/api/apps/installed')) return J({apps: [{id: 'com.discordapp.Discord', name: 'Discord', version: '1', size: '1 MB', origin: 'flathub',
         launchers: [{desktop: 'com.discordapp.Discord', name: 'Discord', icon: 'com.discordapp.Discord', comment: 'Chat', mime: 'x-scheme-handler/discord;', wmclass: 'discord', cats: 'Network;'}]}]});
       if (u.includes('/api/debian/status')) return J({installed: true, running: true});

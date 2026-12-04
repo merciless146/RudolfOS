@@ -7,10 +7,10 @@ const ROOT = path.join(__dirname, '../../..'), WWW = path.join(ROOT, 'iso/www');
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 400) : '')) };
 const T = {'.wasm': 'application/wasm', '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html'};
 const M = {calls: [], idle: 0, errors: [], mode: 'desktop', playing: 0};
-const api = (a, q) => {
+const api = (a, q, m) => {
   M.calls.push(a);
   if (a == 'idle') return {ok: true, idle: M.idle};
-  if (a == 'power' && /action=/.test(q || '')) { M.power = {at: Date.now(), q}; return {ok: true} }
+  if (a == 'power' && /action=/.test(q || '')) { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; M.power = {at: Date.now(), q}; return {ok: true} }
   if (a == 'media') return {ok: true, playing: M.playing};
   if (a == 'apps/windows') return {ok: true, windows: [], mode: M.mode};
   if (a == 'apps/desktop') { M.mode = 'desktop'; return {ok: true} }
@@ -24,7 +24,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
   q.on('data', () => {}); q.on('end', async () => {
     if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html'}); return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
     if (u == '/api/events/wait') await new Promise(r => setTimeout(r, 1500));
-    if (u.startsWith('/api/')) { s.writeHead(200, {'content-type': 'application/json'}); return s.end(JSON.stringify(api(u.slice(5) == 'events/wait' ? 'events' : u.slice(5), qs))) }
+    if (u.startsWith('/api/')) { const r = api(u.slice(5) == 'events/wait' ? 'events' : u.slice(5), qs, q.method); s.writeHead(r.__status || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(r)) }
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
     s.writeHead(200, {'content-type': T[path.extname(f)] || 'application/octet-stream'}); fs.createReadStream(f).pipe(s) }) }).listen(8098, '127.0.0.1');
 const wait = ms => new Promise(r => setTimeout(r, ms));
