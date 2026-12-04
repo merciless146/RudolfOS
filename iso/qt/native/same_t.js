@@ -92,6 +92,11 @@ CASES.push({n: 'fly-qs-dark', set: {dm: 'dark', darkui: true}, fly: 'qs', parts:
 CASES.push({n: 'fly-nc', set: {}, more: NOTES, fly: 'notes', parts: ['fly']});
 CASES.push({n: 'fly-nc-empty', set: {}, fly: 'notes', parts: ['fly']});
 CASES.push({n: 'fly-net', set: {}, fly: 'net', parts: ['fly']});   /* (the network's pop-up: item 3's last part) */
+/* 1.6.3 (plan-1.6.3 Part 24): a network that asks you to sign in first: the icon's blue mark, the pop-up's words and its Sign in… (netportal63.js,
+   rudolf-native.c ic_net and fl_net) */
+const PORTALNET = {ok: true, interfaces: [{name: 'wlan0', ip: '10.0.0.5/24', state: 'up', wireless: true, virtual: false, default: true, ssid: 'Cafe', rssi: -55}], portal: {state: 'signin', url: 'http://10.0.0.1/login', since: 1, network: 'wlan0 10.0.0.5'}};
+CASES.push({n: 'tray-portal', set: {}, rd: {net: PORTALNET}, parts: ['tray']});
+CASES.push({n: 'fly-net-portal', set: {}, rd: {net: PORTALNET}, fly: 'net', parts: ['fly']});
 /* (1.6.2 Part 33: the VPNs' rows after the adapters, vpn62.js vpnRows and rudolf-native.c fl_net: one on and connected, one off) */
 const VPNS = {ok: true, wireguard: true, active: 'v00000001', me: {name: 'Ann', admin: true, child: false, signedIn: true}, vpns: [
   {id: 'v00000001', name: 'Home', type: 'wireguard', policy: 'everyone', on: true, state: 'connected', by: 'Ann', mayOn: true, mayOff: true, why: ''},
@@ -320,6 +325,7 @@ async function stdCase(c) {
     /* (the VPN cases: the page's network poll run once more, as its 10 s timer does, before the pop-up is opened. Its first poll, at
        the page's start, runs before vpn62.js joins the VPNs to it, so until the second the page knows no VPN and places its pop-up
        without their rows, adding them after; Native, like the page from 10 s after its start, knows them before it places the pop-up) */
+    if (c.rd && c.rd.net && c.rd.net.portal) { await p.evaluate(() => np63Poll()); await p.evaluate(() => net31Poll()); await p.clock.runFor(100); await wait(200) }   /* (1.6.3: the page's first look at net/portal, as its start's) */
     if (c.fly == 'net' && c.rd && c.rd.vpn) { await p.evaluate(() => net31Poll()); await p.waitForFunction(() => typeof VPN62 == 'object' && !!VPN62.s && !!VPN62.s.vpns, null, {timeout: 10000}) }
     if (c.fly) { await p.click({clock: '#tray', vol: '#vol', net: '#net', qs: '#qsb', notes: '#ncb'}[c.fly]); await p.clock.runFor(400); await wait(300);
       if (c.next) { await p.click('#calp .cn'); await p.clock.runFor(300); await wait(200) } await p.mouse.move(300, 300) }

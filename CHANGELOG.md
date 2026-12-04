@@ -8,6 +8,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New: **networks that ask you to sign in first now get you signed in.** When the network needs it, its taskbar icon gets a blue
+  arrow mark, one notification says so, and the network pop-up has **Sign in…**. That opens the network's sign-in page in a
+  window of its own (marked 🔑 Network sign-in, kept in memory, given nothing of this computer), which closes by itself once the
+  network lets you through ("You are online"). The same on the native desktop. Settings › Privacy can turn the check off
+  (administrators), and the Help's privacy statement says what is asked.
 - New (second part): the window in which a network's sign-in page will open has its own cookies and storage, in memory only,
   and gives the page nothing of this computer: no downloads, no camera, microphone or location, no full screen, no saved
   passwords (and on Lite no file). Its button and notification come next.

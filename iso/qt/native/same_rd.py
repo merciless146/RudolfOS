@@ -341,6 +341,9 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.j({'ok': True, 'users': json.loads(rd('mic', b'[]')), 'muted': ST.get('micmuted', False)})
         if w == 'shell' and m == 'GET' and rd('shell'): return self.j(json.loads(rd('shell')))   # (1.6.3 Part 3: DIR/shell, rudolfd's real tabs' status for a case: active, the desktop in the shell)
         if w == 'vpn' and rd('vpn'): return self.j(json.loads(rd('vpn')))   # (1.6.2 Part 33: DIR/vpn, a case's VPNs, as rudolfd's GET vpn)
+        if w == 'net/portal' and m == 'GET':   # (1.6.3 Part 24: rudolfd's GET net/portal, from DIR/net's "portal" when a case gives one)
+            n = json.loads(rd('net')) if rd('net') else {}
+            return self.j({'ok': True, 'check': True, 'portal': n.get('portal') or {'state': 'none', 'url': '', 'since': 0, 'network': ''}})
         if w == 'net' and rd('net'): return self.j(json.loads(rd('net')))   # (1.6.0 Part 5: DIR/net, a case's own network list: mobile data)
         if w == 'net': return self.j({'ok': True, 'interfaces': [{'name': 'wlan0', 'ip': '192.168.1.5/24', 'state': 'up', 'wireless': True, 'virtual': False, 'default': True, 'ssid': 'Home', 'rssi': -55}]})
         if w == 'volume':   # (kept: set=N, muted=0|1, step=up|down, as rudolfd's)

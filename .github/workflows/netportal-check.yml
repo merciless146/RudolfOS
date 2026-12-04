@@ -11,7 +11,8 @@ on:
   push:
     paths: ['iso/sys/rudolfd-netportal.inc', 'iso/sys/rudolfd.c', 'iso/qt/host/netportal163_t.sh', 'iso/qt/host/fixtures/netportal.c',
       '.github/workflows/netportal-check.yml', 'iso/sys/root/etc/chromium/policies/managed/rudolf.json', 'iso/qt/native/crportal163_t.sh',
-      'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'desktop/tabs26.js', 'iso/qt/shell2/signin163_t.js', 'iso/qt/webkit/signin163_ci.py']
+      'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'desktop/tabs26.js', 'iso/qt/shell2/signin163_t.js', 'iso/qt/webkit/signin163_ci.py',
+      'desktop/netportal63.js', 'desktop/base_v24.html', 'desktop/oneapp59.js', 'desktop/oraenc60.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/netportal163_page_t.js', 'iso/qt/host/nativesignin163_t.sh']
 permissions: {contents: read}
 jobs:
   rudolfd:
@@ -50,3 +51,15 @@ jobs:
           sudo mkdir -p /run/rudolf/dl/.incoming /home/rudolf/Documents && sudo chmod -R 777 /run/rudolf /home/rudolf
           export HOME=$RUNNER_TEMP/h && mkdir -p $HOME
           DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 timeout 200 python3 iso/qt/webkit/signin163_ci.py ./rudolf-webkit
+
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Chromium (Playwright's)
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The desktop's side (the icon's mark, the notification, the pop-up, the sign-in window, Settings › Privacy)
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd .. && NODE_PATH=$PWD/node_modules node iso/qt/shell2/netportal163_page_t.js
+      - name: The native desktop's way to the sign-in window (rudolf-native.c open_extra)
+        run: sh iso/qt/host/nativesignin163_t.sh

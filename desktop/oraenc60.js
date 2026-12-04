@@ -105,7 +105,7 @@ async function oweStdOpen(urls, priv) {
 }
 if (typeof browser == 'function') { const _br = browser; browser = function (u, bo) {
   if (OWE_WAIT && OWE_ENG() == 'std' && !(bo && bo.adopt)) { const a = arguments, me = this; OWE_WAIT.then(() => browser.apply(me, a)); return null }   /* (the mount first) */
-  if (oweStdOn() && !(bo && bo.adopt)) { oweStdOpen(u ? [u] : [], !!(bo && bo.priv)).catch(e => notify('Oracle', 'Oracle could not open: ' + (e.message || e), {kind: 'error'})); return null }
+  if (oweStdOn() && !(bo && (bo.adopt || bo.signin))) {   /* (1.6.3: a network's sign-in window stays here: its part is in memory, never the account's folder) */ oweStdOpen(u ? [u] : [], !!(bo && bo.priv)).catch(e => notify('Oracle', 'Oracle could not open: ' + (e.message || e), {kind: 'error'})); return null }
   return _br.apply(this, arguments) } }
 (function () { const o = window.__afterLogin; window.__afterLogin = () => { o && o(); if (OWE_ENG() == 'std' && !(typeof ONEAPP == 'object' && ONEAPP)) {
   OWE_IN = null; OWE_WHY = ''; const p = OWE_WAIT = oweGet().then(st => oweAsk(st)).catch(() => false).finally(() => { if (OWE_WAIT === p) OWE_WAIT = null }) } } })();
