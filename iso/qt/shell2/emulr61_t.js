@@ -29,7 +29,7 @@ const DIRS = {[G + '/MD']: [it('test.md', 65536), it('Saves', 0, 1), it('States'
 const WRITES = [], RANGES = [];
 const api = (a, q, method, body) => { const sp = new URLSearchParams(q || '');
   if (a == 'fs/list') return {ok: true, items: DIRS[sp.get('path')] || []};
-  if (a == 'fs/write') { WRITES.push({path: sp.get('path'), size: body.length}); FILES[sp.get('path')] = body; return {ok: true} }
+  if (a == 'fs/write') { if (method != 'POST') return {__status: 400, ok: false, error: 'use POST'}; WRITES.push({path: sp.get('path'), size: body.length}); FILES[sp.get('path')] = body; return {ok: true} }
   if (a == 'games/info') return {ok: true, used: 1000, free: 5e10, persistent: true};
   if (a == 'disks') return {ok: true, disks: []};
   if (a == 'pkg/status') return {ok: true, installed: [{name: 'rudolf-emu', version: '1.1.0'}], available: [], sources: []};
@@ -45,7 +45,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
         s.writeHead(206, {'content-type': 'application/octet-stream', 'content-range': `bytes ${a}-${b}/${f.length}`}); return s.end(f.subarray(a, b + 1)) }
       s.writeHead(200, {'content-type': 'application/octet-stream'}); return s.end(f) }
     if (u.startsWith('/api/')) { if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200); s.end('{"ok":true,"events":[]}') }, 20000);
-      s.writeHead(200, {'content-type': 'application/json'}); return s.end(JSON.stringify(api(u.slice(5), qs, q.method, body))) }
+      const r = api(u.slice(5), qs, q.method, body); s.writeHead(r.__status || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(r)) }
     s.writeHead(404); s.end() }) }).listen(8098, '127.0.0.1');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {

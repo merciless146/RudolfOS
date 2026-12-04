@@ -21,8 +21,8 @@ const api = (a, q, body, m) => {
   if (a == 'job') return {ok: true, running: false, status: 0, name: 'mkstick', log: 'Step 1/5: copying\nStep 2/5: checking the copy ...\nThe copy matches\nDone: the Rudolf OS USB stick is ready on /dev/sdb. You can remove it now.\n'};
   if (a == 'mount') { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; M.mounted.add(p.get('dev')); return {ok: true, message: 'mounted'} }
   if (a == 'umount') { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; M.mounted.delete(p.get('dev')); return {ok: true, message: 'safe to remove'} }
-  if (a == 'fs/mkdir') return {ok: true};
-  if (a == 'fs/write') { FILES.set(p.get('path'), body); return {ok: true, message: 'saved'} }
+  if (a == 'fs/mkdir') { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; return {ok: true}; }
+  if (a == 'fs/write') { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; FILES.set(p.get('path'), body); return {ok: true, message: 'saved'} }
   if (a == 'fs/list') { const d = p.get('path') + '/'; const items = [...FILES.keys()].filter(k => k.startsWith(d) && !k.slice(d.length).includes('/')).map(k => ({name: k.slice(d.length), dir: false, size: FILES.get(k).length, mtime: 1}));
     return items.length ? {ok: true, items} : {__status: 404, ok: false, error: 'no such folder'} }
   return {ok: true};

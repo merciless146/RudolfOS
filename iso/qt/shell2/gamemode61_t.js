@@ -14,7 +14,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     const J = (o, c) => { s.writeHead(c || 200, {'content-type': 'application/json'}); s.end(JSON.stringify(o)) };
     if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html'}); return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
     if (u == '/api/events/wait') { await new Promise(r => setTimeout(r, 800)); s.writeHead(200); return s.end('{"ok":true,"events":""}') }
-    if (u.startsWith('/api/game/')) { const a = new URLSearchParams(qs || ''); M.calls.push(u.slice(10) + (qs ? '?' + qs : ''));
+    if (u.startsWith('/api/game/')) { if (u != '/api/game/status' && q.method != 'POST') return J({ok: false, error: 'use POST'}, 405); const a = new URLSearchParams(qs || ''); M.calls.push(u.slice(10) + (qs ? '?' + qs : ''));
       if (u == '/api/game/on') { M.src = M.src.filter(x => x.src != a.get('src')); M.src.push({src: a.get('src'), kind: a.get('kind'), pid: null}) }
       if (u == '/api/game/off') M.src = M.src.filter(x => x.src != a.get('src'));
       if (u == '/api/game/set') M.enabled = a.get('enabled') == '1';

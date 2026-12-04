@@ -265,6 +265,7 @@ class H(http.server.BaseHTTPRequestHandler):
             acc = (sget(data, 'bd95user') or {}).get('accts', [])
             last = max(acc, key=lambda a: a.get('last', 0))['id'] if acc else ''
             return self.j({'ok': True, 'setup': True, 'guest': True, 'last': last, 'accounts': [{'id': a['id'], 'n': a['n'], 'r': 'admin' if a.get('r') == 'admin' else 'user', 'key': False, 'old': not str(a.get('h', '')).startswith('p2$')} for a in acc]})
+        if w in ('desktop/login', 'desktop/logout', 'desktop/lock', 'desktop/unlock') and m != 'POST': return self.err(405, 'POST')   # (rudolfd: each of them POST only)
         if w == 'desktop/login':
             o = json.loads(b or b'{}'); k = KEYS.get('Ann')
             if (o.get('n') or '').lower() != 'ann' or not k or o.get('p') != k['pw']: return self.err(403, 'The user name or password is incorrect.')

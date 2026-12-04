@@ -10,8 +10,8 @@ const PORT = 8851;
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 400) : '')) };
 const M = {calls: [], tokens: [], host: {ok: true, url: 'ws://192.168.1.20:47731/', port: 47731, code: 'ABC234', name: 'rudolf-pc'}};
 const GAMES = [{name: 'Other PC', url: 'ws://192.168.1.30:47731/', code: 'XYZ789', ver: '0.5.2', game: 'ember-reach'}];
-const api = (a, q) => {
-	if (a.startsWith('duel/')) { M.calls.push(a + (q ? '?' + q : '')); if (a == 'duel/host') return M.host; if (a == 'duel/find') return {ok: true, games: GAMES}; if (a == 'duel/stop') return {ok: true} }
+const api = (a, q, m) => {
+	if (a.startsWith('duel/')) { if ((a == 'duel/host' || a == 'duel/stop') && m != 'POST') return {__status: 405, ok: false, error: 'use POST'}; M.calls.push(a + (q ? '?' + q : '')); if (a == 'duel/host') return M.host; if (a == 'duel/find') return {ok: true, games: GAMES}; if (a == 'duel/stop') return {ok: true} }
 	if (a == 'net') return {ok: true, interfaces: [{name: 'wlan0', state: 'up', ip: '192.168.1.20', default: true}]};
 	return {ok: true};
 };
@@ -26,7 +26,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
 			return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"tok62",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
 		if (u.startsWith('/api/')) { if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200, {'content-type': 'application/json'}); s.end('{"ok":true,"events":[]}') }, 20000);
 			if (u.startsWith('/api/duel/')) M.tokens.push(q.method + ' ' + u.slice(5) + ' ' + (q.headers['x-rudolf-token'] || '-'));
-			s.writeHead(200, {'content-type': 'application/json'}); return s.end(JSON.stringify(api(u.slice(5), qs))) }
+			const r = api(u.slice(5), qs, q.method); s.writeHead(r.__status || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(r)) }
 		const m = u.match(/^\/pkg\/(rudolf-emberreach|dev-game)\/www\/(index\.html|gamekit\.js)$/);
 		if (m) { if (m[2] == 'gamekit.js') { s.writeHead(200, {'content-type': 'text/javascript'}); return fs.createReadStream(KIT).pipe(s) }
 			s.writeHead(200, {'content-type': 'text/html'}); return s.end(GAME) }

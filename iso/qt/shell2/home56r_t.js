@@ -25,18 +25,18 @@ function api(method, a, q, body) { const p = new URLSearchParams(q || ''); CALLS
   if (a == 'home/tree') return [200, {ok: true, items: [...m].map(([k, x]) => x.d ? {p: k, d: 1, s: 0, m: 0, v: 'd'} : {p: k, d: 0, s: x.b.length, m: 0, v: x.v})}];
   if (a == 'home/read') { const x = m.get(rel); return x && !x.d ? [200, x.b] : [404, {ok: false, error: 'not found'}] }
   if (a == 'home/link') return m.has(rel) ? [200, {ok: true, url: '/dlf/' + Buffer.from(acct + ':' + rel).toString('hex').slice(0, 32).padEnd(32, '0')}] : [404, {ok: false, error: 'not found'}];
-  if (a == 'home/write') { const x = m.get(rel), base = p.get('base');
+  if (a == 'home/write') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; const x = m.get(rel), base = p.get('base');
     if (base == 'new' && x) return [409, {ok: false, conflict: true, error: 'a file with that name already exists', v: x.v}];
     if (base && base != 'new' && x && x.v != base) return [409, {ok: false, conflict: true, error: 'the file was changed meanwhile', v: x.v}];
     parents(m, rel); const v = ver(); m.set(rel, {b: SPOIL && rel == SPOIL ? Buffer.from('damaged') : Buffer.from(body), v}); if (rel == SPOIL) SPOIL = null; return [200, {ok: true, v}] }
-  if (a == 'home/mkdir') { parents(m, rel + '/x'); m.set(rel, {d: 1}); return [200, {ok: true}] }
+  if (a == 'home/mkdir') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; parents(m, rel + '/x'); m.set(rel, {d: 1}); return [200, {ok: true}] }
   if (a == 'home/list') return [200, {ok: true, items: [...m].filter(([k]) => k.startsWith(rel + '/') && !k.slice(rel.length + 1).includes('/')).map(([k, x]) => ({p: k, d: x.d ? 1 : 0, s: x.d ? 0 : x.b.length, v: x.v || 'd'}))}];
-  if (a == 'home/rename') { const f = p.get('from'), t = p.get('to'); if (!m.has(f)) return [404, {ok: false, error: 'not found'}];
+  if (a == 'home/rename') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; const f = p.get('from'), t = p.get('to'); if (!m.has(f)) return [404, {ok: false, error: 'not found'}];
     if (m.has(t) && p.get('replace') != '1') return [409, {ok: false, error: 'something with that name is already there'}]; [...m.keys()].forEach(k => { if (k == t || k.startsWith(t + '/')) m.delete(k) });
     parents(m, t); [...m].forEach(([k, x]) => { if (k == f || k.startsWith(f + '/')) { m.delete(k); m.set(t + k.slice(f.length), x) } }); return [200, {ok: true}] }
-  if (a == 'home/delete') { [...m.keys()].forEach(k => { if (k == rel || k.startsWith(rel + '/')) m.delete(k) }); return [200, {ok: true}] }
-  if (a == 'home/copy') { const f = p.get('from'), t = p.get('to'); const x = m.get(f); if (!x) return [404, {ok: false, error: 'not found'}]; parents(m, t); m.set(t, {b: x.b, v: ver()}); return [200, {ok: true}] }
-  if (a == 'home/adopt') { const f = p.get('from'), t = p.get('to'); const b = DLFILES.get(f); if (!b) return [404, {ok: false, error: 'the download is not there'}]; DLFILES.delete(f); parents(m, t); const v = ver(); m.set(t, {b, v}); return [200, {ok: true, v}] }
+  if (a == 'home/delete') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; [...m.keys()].forEach(k => { if (k == rel || k.startsWith(rel + '/')) m.delete(k) }); return [200, {ok: true}] }
+  if (a == 'home/copy') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; const f = p.get('from'), t = p.get('to'); const x = m.get(f); if (!x) return [404, {ok: false, error: 'not found'}]; parents(m, t); m.set(t, {b: x.b, v: ver()}); return [200, {ok: true}] }
+  if (a == 'home/adopt') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; const f = p.get('from'), t = p.get('to'); const b = DLFILES.get(f); if (!b) return [404, {ok: false, error: 'the download is not there'}]; DLFILES.delete(f); parents(m, t); const v = ver(); m.set(t, {b, v}); return [200, {ok: true, v}] }
   return [404, {ok: false, error: 'unknown'}] }
 const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); const u = decodeURIComponent(u0); const ch = [];
   q.on('data', c => ch.push(c)); q.on('end', () => {

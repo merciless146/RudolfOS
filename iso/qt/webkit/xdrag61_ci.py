@@ -60,10 +60,14 @@ class H(http.server.BaseHTTPRequestHandler):
             if F.get(p) is None: return self.j({'error': 'not found'}, 404)
             return self.j({'sha256': hashlib.sha256(F[p]).hexdigest(), 'size': len(F[p])})
         if a == 'fs/write':
+            if method != 'POST': return self.j({'error': 'use POST'}, 400)
             if p.rsplit('/', 1)[0] not in F: return self.j({'error': 'cannot write here'}, 500)
             put(p, body); return self.j({'message': 'saved', 'size': len(body)})
-        if a == 'fs/mkdir': mkdirs(p); return self.j({'message': 'created'})
+        if a == 'fs/mkdir':
+            if method != 'POST': return self.j({'error': 'use POST'}, 400)
+            mkdirs(p); return self.j({'message': 'created'})
         if a == 'fs/delete':
+            if method != 'POST': return self.j({'error': 'use POST'}, 400)
             if p not in F: return self.j({'error': 'not found'}, 404)
             del F[p]; return self.j({'message': 'deleted'})
         if a == 'desktop/session': return self.j({'error': 'none'}, 404)

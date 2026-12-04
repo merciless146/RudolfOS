@@ -7,8 +7,8 @@ const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 
 const T = {'.wasm': 'application/wasm', '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html'};
 // the stand-in rudolfd: incoming downloads in memory; "keep" moves one to the Downloads folder on the disk
 const IN = new Map(), KEPT = new Map(), M = {calls: []};
-const api = (a, q) => { const p = new URLSearchParams(q || ''); M.calls.push(a + '?' + (q || ''));
-  if (a == 'dl/file') { const n = p.get('name'), to = p.get('to');
+const api = (a, q, m) => { const p = new URLSearchParams(q || ''); M.calls.push(a + '?' + (q || ''));
+  if (a == 'dl/file') { if (m != 'POST') return {ok: false, error: 'use POST'}; const n = p.get('name'), to = p.get('to');
     if (to == 'keep' || to == 'release') { KEPT.set(n, IN.get(n)); IN.delete(n); return {ok: true, path: '/home/rudolf/Downloads/' + n, size: (KEPT.get(n) || '').length, name: n} }
     if (to == 'del') { IN.delete(n); return {ok: true} }
     if (to == 'quar') return {ok: true, name: n, path: '/home/rudolf/Downloads/.quarantine/' + n} }
@@ -21,7 +21,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
       return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
     if (u == '/api/dl/read') { const p = new URLSearchParams(qs), b = Buffer.from(IN.get(p.get('name')) || KEPT.get(p.get('name')) || '');
       const off = +p.get('off'), len = +p.get('len'), st = off < 0 ? Math.max(0, b.length + off) : off; s.writeHead(200, {'content-type': 'application/octet-stream'}); return s.end(b.subarray(st, st + len)) }
-    if (u.startsWith('/api/')) { s.writeHead(200, {'content-type': 'application/json'}); return s.end(JSON.stringify(api(u.slice(5), qs))) }
+    if (u.startsWith('/api/')) { s.writeHead(200, {'content-type': 'application/json'}); return s.end(JSON.stringify(api(u.slice(5), qs, q.method))) }
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
     s.writeHead(200, {'content-type': T[path.extname(f)] || 'application/octet-stream'}); fs.createReadStream(f).pipe(s) }) }).listen(8090, '127.0.0.1');
 const REL = 'https://release-assets.githubusercontent.com/github-production-release-asset/1414456577/faa18e74-80b0-4bd7?sp=r&response-content-disposition=attachment%3B+filename%3D';
