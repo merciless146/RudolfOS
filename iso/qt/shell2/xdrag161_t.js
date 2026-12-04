@@ -23,12 +23,12 @@ reset();
 const J = (s, o, st) => { s.writeHead(st || 200, {'content-type': 'application/json'}); s.end(JSON.stringify(Object.assign({ok: !st || st < 300}, o))) };
 const E = (s, st, m) => J(s, {error: m}, st);
 const later = ms => new Promise(r => setTimeout(r, ms));
-async function api(u, qs, body, s) { const q = new URLSearchParams(qs || ''), p = q.get('path'), a = u.slice(5);
+async function api(u, qs, body, s, m) { const q = new URLSearchParams(qs || ''), p = q.get('path'), a = u.slice(5);
   if (a.startsWith('fs/')) M.calls.push(a + ' ' + (p || (q.get('from') + ' > ' + q.get('to'))));
   if (a == 'disks') return J(s, {disks: [{name: 'sdb', bytes: 16e9, removable: true, model: 'Made-up Stick', partitions: [{name: 'sdb1', bytes: 16e9, fs: 'exfat', label: 'STICK', mount: '/media/sdb1'}]}]});
   if (a == 'fs/list') { if (!F.has(p) || !F.get(p).dir) return E(s, 404, 'no such folder');
     return J(s, {items: kids(p).map(k => { const e = F.get(k); return {name: path.basename(k), dir: !!e.dir, size: e.dir ? 0 : e.b.length, mtime: e.mtime} })}) }
-  if (a == 'fs/tree') { if (!F.has(p)) return E(s, 404, 'no such folder'); const items = [];
+  if (a == 'fs/tree') { if (m != 'POST') return E(s, 400, 'use POST'); if (!F.has(p)) return E(s, 404, 'no such folder'); const items = [];
     const walk = d => kids(d).forEach(k => { const e = F.get(k); items.push({p: k.slice(p.length + 1), dir: !!e.dir, size: e.dir ? 0 : e.b.length, mtime: e.mtime}); if (e.dir) walk(k) }); walk(p); return J(s, {items}) }
   if (a == 'fs/read') { if (M.slow) await later(M.slow); const e = F.get(p); if (!e || e.dir) return E(s, 404, 'not found'); s.writeHead(200, {'content-type': 'application/octet-stream'}); return s.end(e.b) }
   if (a == 'fs/hash') { const e = F.get(p); if (!e || e.dir) return E(s, 404, 'not found'); return J(s, {sha256: M.badHash && p.includes(M.badHash) ? '0'.repeat(64) : sha(e.b), size: e.b.length}) }
@@ -58,7 +58,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html'});
       return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
     if (u.startsWith('/dlf/')) { const p = M.links.get(u.slice(5)); const e = p && F.get(p); if (!e) { s.writeHead(404); return s.end() } s.writeHead(200, {'content-type': 'application/octet-stream'}); return s.end(e.b) }
-    if (u.startsWith('/api/')) return api(u, qs, body, s).catch(e => E(s, 500, e.message));
+    if (u.startsWith('/api/')) return api(u, qs, body, s, q.method).catch(e => E(s, 500, e.message));
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
     s.writeHead(200, {'content-type': MT[path.extname(f)] || 'application/octet-stream'}); fs.createReadStream(f).pipe(s) }) }).listen(PORT, '127.0.0.1');
 const wait = ms => new Promise(r => setTimeout(r, ms));

@@ -71,7 +71,7 @@ async function xfRWrite(path,src,size,mtime,j,onBytes){const q='fs/write?path='+
   const rr=r.body.getReader();let buf=[],bl=0;for(;;){const {done,value}=await rr.read();if(value){buf.push(value);bl+=value.length}
    if(bl>=XF_PIECE||done){const b=new Uint8Array(bl);let o=0;buf.forEach(x=>{b.set(x,o);o+=x.length});buf=[];bl=0;await put(b,done)}if(done)break}}
  return last&&last.size!=null?last.size:off}
-async function xfRDeleteTree(path,isDir){if(isDir){let t=null;try{t=await rd('fs/tree?path='+encodeURIComponent(path))}catch(e){}
+async function xfRDeleteTree(path,isDir){if(isDir){let t=null;try{t=await rd('fs/tree?path='+encodeURIComponent(path),{method:'POST'})}catch(e){}
   const it=(t&&t.items)||[];for(const f of it.filter(x=>!x.dir))await rdPost('fs/delete?path='+encodeURIComponent(xfRJoin(path,f.p)));
   for(const d of it.filter(x=>x.dir).sort((a,b)=>b.p.length-a.p.length))await rdPost('fs/delete?path='+encodeURIComponent(xfRJoin(path,d.p)))}
  await rdPost('fs/delete?path='+encodeURIComponent(path))}
@@ -115,7 +115,7 @@ async function xfRun(srcs,dest,mode,cx){cx=cx||{};const say=cx.say||(()=>{}),mov
     if(isDir(v)){item.dir=true;const walk=(o,parts,cp)=>{for(const k in o){const x=o[k],np=[...parts,dest.s=='R'?xfRName(k):k];if(isDir(x)){item.dirs.push(np);walk(x,np,[...cp,k])}else item.files.push({cp:[...cp,k],parts:np,v:x,size:Math.max(0,sizeOf(x)),mtime:(fileMeta([...cp,k])||{}).m||0})}};walk(v,[],s.p)}
     else item.files.push({cp:s.p,parts:[],v,size:Math.max(0,sizeOf(v)),mtime:(fileMeta(s.p)||{}).m||0})}
    else{const base=xfRJoin(s.base,s.name);if(s.dir){item.dir=true;j.set('Counting what is in '+s.name+'…');say('Counting what is in '+s.name+'…');
-     const tr=await rd('fs/tree?path='+encodeURIComponent(base));
+     const tr=await rd('fs/tree?path='+encodeURIComponent(base),{method:'POST'});
      for(const e of tr.items||[]){const ps=e.p.split('/'),np=dest.s=='C'?ps.map(xfCName):ps;if(e.dir)item.dirs.push(np);else item.files.push({src:xfRJoin(base,e.p),rel:s.name+'/'+e.p,parts:np,size:e.size,mtime:e.mtime})}}
     else item.files.push({src:base,rel:s.name,parts:[],size:s.size||0,mtime:s.mtime||0})}}}
  catch(e){j.finish(false,'Could not read the drive',[e.message]);say('Could not read the drive: '+e.message,true);return res}

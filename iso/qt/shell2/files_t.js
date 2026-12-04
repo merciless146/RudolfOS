@@ -14,12 +14,12 @@ addF(`${MP}/Trip/locked.txt`, 'secret'); BAD.add(`${MP}/Trip/locked.txt`);
 addF(`${MP}/Small/one.txt`, 'one\n'); addF(`${MP}/Small/two.txt`, 'two\n');
 const size = p => BIG.get(p) || FILES.get(p).length;
 const kids = d => [...new Set([...FILES.keys(), ...DIRS].filter(k => path.dirname(k) == d && k != d))];
-const api = (a, q) => { const p = new URLSearchParams(q || '');
+const api = (a, q, m) => { const p = new URLSearchParams(q || '');
   if (a == 'info') return {ok: true, mediaDev: '/dev/sda1', live: false, media: 'usb', boot: 'uefi'};
   if (a == 'disks') return {ok: true, disks: [{name: 'sdb', bytes: 32e9, removable: true, model: 'SanDisk Ultra', partitions: [{name: 'sdb1', bytes: 32e9, fs: 'vfat', label: 'PHOTOS', mount: MP}]}]};
   if (a == 'fs/list') { const d = p.get('path'); if (!DIRS.has(d)) return {__status: 404, ok: false, error: 'no such folder'};
     return {ok: true, items: kids(d).map(k => ({name: path.basename(k), dir: DIRS.has(k), size: DIRS.has(k) ? 0 : size(k), mtime: 1}))} }
-  if (a == 'fs/tree') { const d = p.get('path'); if (!DIRS.has(d)) return {__status: 404, ok: false, error: 'no such folder'};
+  if (a == 'fs/tree') { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; const d = p.get('path'); if (!DIRS.has(d)) return {__status: 404, ok: false, error: 'no such folder'};
     const items = []; const walk = x => kids(x).forEach(k => { items.push({p: k.slice(d.length + 1), dir: DIRS.has(k), size: DIRS.has(k) ? 0 : size(k), mtime: 1}); if (DIRS.has(k)) walk(k) }); walk(d);
     return {ok: true, items} }
   return {ok: true};
@@ -31,7 +31,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u == '/api/fs/read') { const f = new URLSearchParams(qs).get('path'); M.reads++; if (M.slow) await new Promise(r => setTimeout(r, M.slow));
       if (!FILES.has(f) || BAD.has(f)) { s.writeHead(403, {'content-type': 'application/json'}); return s.end('{"ok":false,"error":"permission denied"}') }
       s.writeHead(200, {'content-type': 'application/octet-stream'}); return s.end(FILES.get(f)) }
-    if (u.startsWith('/api/')) { const r = api(u.slice(5), qs); s.writeHead(r.__status || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(r)) }
+    if (u.startsWith('/api/')) { const r = api(u.slice(5), qs, q.method); s.writeHead(r.__status || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(r)) }
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
     s.writeHead(200, {'content-type': T[path.extname(f)] || 'application/octet-stream'}); fs.createReadStream(f).pipe(s) }) }).listen(8093, '127.0.0.1');
 const wait = ms => new Promise(r => setTimeout(r, ms));
