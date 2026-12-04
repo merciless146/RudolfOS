@@ -38,11 +38,11 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
         if (sp.get('keep') == '1') M.kept = true;
         const sh1 = {id: '0123456789abcdef', server: srvn, share: sh, user: us || '-', ver: '3', encrypted: true, guest: false, ip: sp.get('ip') || '', path: SP};
         M.open = [sh1]; return J({ok: true, id: sh1.id, path: SP, server: srvn, share: sh, ip: sh1.ip, ver: '3', encrypted: true, kept: M.kept, already: false}) }
-      if (a == 'shares/close') { M.open = []; return J({ok: true, message: 'disconnected'}) }
+      if (a == 'shares/close') { if (q.method != 'POST') return J({ok: false, error: 'use POST'}, 400); M.open = []; return J({ok: true, message: 'disconnected'}) }
       if (a == 'fs/list') { const p = sp.get('path'); const items = Object.keys(M.files).filter(f => f.startsWith(p + '/') && !f.slice(p.length + 1).includes('/')).map(f => ({name: f.slice(p.length + 1), dir: false, size: M.files[f].length, mtime: 1795000000000}));
         return J({ok: true, items}) }
       if (a == 'fs/read') { const f = M.files[sp.get('path')]; if (f == null) return J({ok: false, error: 'not found'}, 404); s.writeHead(200, {'content-type': 'application/octet-stream'}); return s.end(f) }
-      if (a == 'fs/write') { M.files[sp.get('path')] = body; return J({ok: true, message: 'saved', mtime: Date.now(), size: body.length}) }
+      if (a == 'fs/write') { if (q.method != 'POST') return J({ok: false, error: 'use POST'}, 400); M.files[sp.get('path')] = body; return J({ok: true, message: 'saved', mtime: Date.now(), size: body.length}) }
       if (a == 'fs/hash') { const f = M.files[sp.get('path')] || ''; return J({ok: true, sha256: require('crypto').createHash('sha256').update(f).digest('hex'), size: f.length}) }
       if (a == 'fs/tree') { if (q.method != 'POST') return J({ok: false, error: 'use POST'}, 400); return J({ok: true, items: []}) }
       if (a == 'home') return J({ok: true, supported: false, accounts: []});

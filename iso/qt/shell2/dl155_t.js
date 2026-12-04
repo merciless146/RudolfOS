@@ -12,11 +12,11 @@ const DL = '/home/rudolf/Downloads', DISK = new Map(), CALLS = [];   // full pat
 const dirOf = (from, acct) => from == 'incoming' ? DL + '/.incoming' : from == 'quarantine' ? DL + '/.quarantine' : from == 'root' ? DL : acct ? DL + '/.accounts/' + acct : DL;
 const ls = d => [...DISK].filter(([p]) => p.startsWith(d + '/') && !p.slice(d.length + 1).includes('/')).map(([p, v]) => ({name: p.slice(d.length + 1), size: v.length, mtime: 1, partial: /\.crdownload$/.test(p)}));
 const uniq = (d, n) => { let p = d + '/' + n, i = 2; while (DISK.has(p)) { const m = /^(.*?)(\.[^.]*)?$/.exec(n); p = d + '/' + m[1] + ' (' + i++ + ')' + (m[2] || '') } return p };
-const api = (a, q) => { const p = new URLSearchParams(q || ''); CALLS.push(a + '?' + (q || ''));
+const api = (a, q, m) => { const p = new URLSearchParams(q || ''); CALLS.push(a + '?' + (q || ''));
   if (a == 'dl/incoming') return {ok: true, items: ls(DL + '/.incoming')};
   if (a == 'dl/quarantine') return {ok: true, items: ls(DL + '/.quarantine')};
   if (a == 'dl/home') return {ok: true, items: ls(dirOf('home', p.get('acct')))};
-  if (a == 'dl/file') { const n = p.get('name'), to = p.get('to'), from = p.get('from') || (to == 'release' ? 'quarantine' : 'incoming'), acct = p.get('acct');
+  if (a == 'dl/file') { if (m != 'POST') return {ok: false, error: 'use POST', _code: 400}; const n = p.get('name'), to = p.get('to'), from = p.get('from') || (to == 'release' ? 'quarantine' : 'incoming'), acct = p.get('acct');
     const src = dirOf(from, acct) + '/' + n; if (!DISK.has(src)) return {ok: false, error: 'the file is not there any more', _code: 404};
     const mv = dst => { DISK.set(dst, DISK.get(src)); DISK.delete(src); return {ok: true, path: dst, name: dst.split('/').pop(), size: DISK.get(dst).length} };
     if (to == 'del') { DISK.delete(src); return {ok: true} }
@@ -33,7 +33,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
       return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
     if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200); s.end('{"ok":true,"events":""}') }, 20000);
     if (u == '/api/dl/read') { const p = new URLSearchParams(qs), b = Buffer.from(DISK.get(dirOf(p.get('from'), p.get('acct')) + '/' + p.get('name')) || ''); s.writeHead(200, {'content-type': 'application/octet-stream'}); return s.end(b) }
-    if (u.startsWith('/api/')) { const j = api(u.slice(5), qs); s.writeHead(j._code || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(j)) }
+    if (u.startsWith('/api/')) { const j = api(u.slice(5), qs, q.method); s.writeHead(j._code || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(j)) }
     s.writeHead(404); s.end() }) }).listen(8089, '127.0.0.1');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {

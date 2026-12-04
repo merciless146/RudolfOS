@@ -11,7 +11,7 @@ const DISKS = [
   {name: 'sdb', bytes: 32e9, removable: true, model: 'SanDisk Ultra', partitions: [{name: 'sdb1', bytes: 32e9, fs: 'vfat', label: 'BACKUPS', mount: ''}]},
   {name: 'sdc', bytes: 512e9, removable: false, model: 'Samsung SSD', partitions: [{name: 'sdc1', bytes: 512e9, fs: 'ntfs', label: 'Windows', mount: ''}]},
   {name: 'sdd', bytes: 1e9, removable: true, model: 'Tiny stick', partitions: []}];
-const api = (a, q, body) => {
+const api = (a, q, body, m) => {
   M.calls.push(a + (q ? '?' + q : '')); const p = new URLSearchParams(q || '');
   if (a == 'info') return {ok: true, mediaDev: '/dev/sda1', live: false, updateInstalled: true, media: 'usb', boot: 'uefi', bootSecure: M.bs};
   if (a == 'secureboot/status') return {ok: true, efi: true, on: false, firmware: true, enrolled: false, pending: false, certificate: true, lockdown: '', unverified: ''};
@@ -21,8 +21,8 @@ const api = (a, q, body) => {
   if (a == 'job') return {ok: true, running: false, status: 0, name: 'mkstick', log: 'Step 1/5: copying\nStep 2/5: checking the copy ...\nThe copy matches\nDone: the Rudolf OS USB stick is ready on /dev/sdb. You can remove it now.\n'};
   if (a == 'mount') { M.mounted.add(p.get('dev')); return {ok: true, message: 'mounted'} }
   if (a == 'umount') { M.mounted.delete(p.get('dev')); return {ok: true, message: 'safe to remove'} }
-  if (a == 'fs/mkdir') return {ok: true};
-  if (a == 'fs/write') { FILES.set(p.get('path'), body); return {ok: true, message: 'saved'} }
+  if (a == 'fs/mkdir') { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; return {ok: true}; }
+  if (a == 'fs/write') { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; FILES.set(p.get('path'), body); return {ok: true, message: 'saved'} }
   if (a == 'fs/list') { const d = p.get('path') + '/'; const items = [...FILES.keys()].filter(k => k.startsWith(d) && !k.slice(d.length).includes('/')).map(k => ({name: k.slice(d.length), dir: false, size: FILES.get(k).length, mtime: 1}));
     return items.length ? {ok: true, items} : {__status: 404, ok: false, error: 'no such folder'} }
   return {ok: true};
@@ -34,7 +34,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u == '/api/fs/read') { const f = FILES.get(new URLSearchParams(qs).get('path')); if (!f) { s.writeHead(404); return s.end() }
       let b = Buffer.from(f); if (M.corrupt && /\.zip$/.test(new URLSearchParams(qs).get('path'))) { b = Buffer.from(b); b[b.length >> 1] ^= 0xff }
       s.writeHead(200, {'content-type': 'application/octet-stream'}); return s.end(b) }
-    if (u.startsWith('/api/')) { const r = api(u.slice(5), qs, body); s.writeHead(r.__status || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(r)) }
+    if (u.startsWith('/api/')) { const r = api(u.slice(5), qs, body, q.method); s.writeHead(r.__status || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(r)) }
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
     s.writeHead(200, {'content-type': T[path.extname(f)] || 'application/octet-stream'}); fs.createReadStream(f).pipe(s) }) }).listen(8094, '127.0.0.1');
 const wait = ms => new Promise(r => setTimeout(r, ms));

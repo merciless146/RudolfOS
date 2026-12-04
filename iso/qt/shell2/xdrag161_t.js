@@ -32,21 +32,21 @@ async function api(u, qs, body, s, m) { const q = new URLSearchParams(qs || ''),
     const walk = d => kids(d).forEach(k => { const e = F.get(k); items.push({p: k.slice(p.length + 1), dir: !!e.dir, size: e.dir ? 0 : e.b.length, mtime: e.mtime}); if (e.dir) walk(k) }); walk(p); return J(s, {items}) }
   if (a == 'fs/read') { if (M.slow) await later(M.slow); const e = F.get(p); if (!e || e.dir) return E(s, 404, 'not found'); s.writeHead(200, {'content-type': 'application/octet-stream'}); return s.end(e.b) }
   if (a == 'fs/hash') { const e = F.get(p); if (!e || e.dir) return E(s, 404, 'not found'); return J(s, {sha256: M.badHash && p.includes(M.badHash) ? '0'.repeat(64) : sha(e.b), size: e.b.length}) }
-  if (a == 'fs/mkdir') { if (!F.has(par(p))) return E(s, 500, 'No such file or directory'); mkdirs(p); return J(s, {message: 'created'}) }
-  if (a == 'fs/delete') { const e = F.get(p); if (!e) return E(s, 404, 'not found'); if (e.dir && kids(p).length) return E(s, 500, 'Directory not empty'); F.delete(p); return J(s, {message: 'deleted'}) }
-  if (a == 'fs/write') { if (M.slow) await later(M.slow); if (M.failWrite && p.includes(M.failWrite)) return E(s, 500, 'write failed (drive full?)');
+  if (a == 'fs/mkdir') { if (m != 'POST') return E(s, 400, 'use POST'); if (!F.has(par(p))) return E(s, 500, 'No such file or directory'); mkdirs(p); return J(s, {message: 'created'}) }
+  if (a == 'fs/delete') { if (m != 'POST') return E(s, 400, 'use POST'); const e = F.get(p); if (!e) return E(s, 404, 'not found'); if (e.dir && kids(p).length) return E(s, 500, 'Directory not empty'); F.delete(p); return J(s, {message: 'deleted'}) }
+  if (a == 'fs/write') { if (m != 'POST') return E(s, 400, 'use POST'); if (M.slow) await later(M.slow); if (M.failWrite && p.includes(M.failWrite)) return E(s, 500, 'write failed (drive full?)');
     if (!F.has(par(p))) return E(s, 500, 'cannot write here (read-only drive?)');
     const part = q.get('part'), fin = q.get('final') == '1';
     if (part != null) { const off = +part, cur = M.tmp.get(p) || Buffer.alloc(0); if (off && cur.length != off) return E(s, 409, 'a piece is missing: start again');
       const nb = Buffer.concat([off ? cur : Buffer.alloc(0), body]); if (!fin) { M.tmp.set(p, nb); return J(s, {message: 'piece', size: nb.length}) } M.tmp.delete(p); put(p, nb, +q.get('mtime') || 0); return J(s, {message: 'saved', size: nb.length}) }
     put(p, body, +q.get('mtime') || 0); return J(s, {message: 'saved', size: body.length}) }
-  if (a == 'fs/copy' || a == 'fs/move') { const f = q.get('from'), t = q.get('to'); if (M.slow) await later(M.slow); const e = F.get(f); if (!e) return E(s, 404, 'not found'); if (F.has(t)) return E(s, 409, 'something with that name is already there');
+  if (a == 'fs/copy' || a == 'fs/move') { if (m != 'POST') return E(s, 400, 'use POST'); const f = q.get('from'), t = q.get('to'); if (M.slow) await later(M.slow); const e = F.get(f); if (!e) return E(s, 404, 'not found'); if (F.has(t)) return E(s, 409, 'something with that name is already there');
     if ((t + '/').startsWith(f + '/')) return E(s, 400, 'a folder cannot go inside itself');
     if (a == 'fs/copy') { if (e.dir) return E(s, 400, 'only a file is copied at a time'); if (M.failWrite && t.includes(M.failWrite)) return E(s, 500, 'the drive is full'); put(t, e.b, e.mtime); return J(s, {message: 'copied', size: e.b.length}) }
     if (store(f) != store(t)) return E(s, 409, 'another drive: copy it, then delete it');
     for (const k of [...F.keys()].filter(k => k == f || k.startsWith(f + '/')).sort((x, y) => x.length - y.length)) { F.set(t + k.slice(f.length), F.get(k)); F.delete(k) } return J(s, {message: 'moved'}) }
-  if (a == 'dl/file' && q.get('to') == 'copy') { const dir = '/home/rudolf/Downloads/.accounts/' + q.get('acct') + '/', src = dir + q.get('name'); if (q.get('from') != 'home' || !F.has(src)) return E(s, 404, 'the file is not there any more');
-    const as = q.get('as') || q.get('name'); let dst = dir + as; const m = /^(.*?)(\.[^.]*)?$/.exec(as); for (let i = 2; F.has(dst); i++) dst = dir + m[1] + ' (' + i + ')' + (m[2] || '');
+  if (a == 'dl/file' && q.get('to') == 'copy') { if (m != 'POST') return E(s, 400, 'use POST'); const dir = '/home/rudolf/Downloads/.accounts/' + q.get('acct') + '/', src = dir + q.get('name'); if (q.get('from') != 'home' || !F.has(src)) return E(s, 404, 'the file is not there any more');
+    const as = q.get('as') || q.get('name'); let dst = dir + as; const rn = /^(.*?)(\.[^.]*)?$/.exec(as); for (let i = 2; F.has(dst); i++) dst = dir + rn[1] + ' (' + i + ')' + (rn[2] || '');
     put(dst, F.get(src).b); M.calls.push('dl/file copy ' + src + ' > ' + dst); return J(s, {path: dst, name: path.basename(dst), size: F.get(src).b.length}) }
   if (a == 'dl/link') { if (!F.has(p)) return E(s, 404, 'the file is not there any more'); const id = crypto.randomBytes(8).toString('hex'); M.links.set(id, p); return J(s, {url: '/dlf/' + id}) }
   if (a == 'dl/home') return J(s, {items: []});

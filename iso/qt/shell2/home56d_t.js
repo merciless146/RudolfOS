@@ -17,7 +17,7 @@ function api(method, a, q, body) { const p = new URLSearchParams(q || ''); CALLS
   if (a == 'home/lock') { if (SESSION == acct) SESSION = ''; return [200, {ok: true}] }
   if (a == 'dl/home') return [200, {ok: true, items: p.get('acct') ? [] : [...TOP].map(([name, b]) => ({name, size: b.length, mtime: 1, partial: /\.crdownload$/.test(name)}))}];
   if (a == 'dl/read') { const b = TOP.get(p.get('name')); return b ? [200, b] : [404, {ok: false, error: 'not there'}] }
-  if (a == 'dl/file') { if (p.get('from') == 'root' && p.get('to') == 'del') { TOP.delete(p.get('name')); return [200, {ok: true}] } return [400, {ok: false, error: 'to?'}] }
+  if (a == 'dl/file') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; if (p.get('from') == 'root' && p.get('to') == 'del') { TOP.delete(p.get('name')); return [200, {ok: true}] } return [400, {ok: false, error: 'to?'}] }
   if (a == 'dl/incoming' || a == 'dl/quarantine') return [200, {ok: true, items: []}];
   if (a.startsWith('fs/')) return [200, {ok: true, items: []}];
   if (a == 'events/wait') return [200, {ok: true, events: ''}];
@@ -25,8 +25,8 @@ function api(method, a, q, body) { const p = new URLSearchParams(q || ''); CALLS
   const rel = p.get('path') || '';
   if (a == 'home/tree') return [200, {ok: true, items: [...m].map(([k, x]) => x.d ? {p: k, d: 1, s: 0, m: 0, v: 'd'} : {p: k, d: 0, s: x.b.length, m: 0, v: x.v})}];
   if (a == 'home/read') { const x = m.get(rel); return x && !x.d ? [200, x.b] : [404, {ok: false, error: 'not found'}] }
-  if (a == 'home/write') { const v = ver(); m.set(rel, {b: Buffer.from(body), v}); return [200, {ok: true, v}] }
-  if (a == 'home/adopt') { const f = p.get('from'), t = p.get('to'); const n = f.replace(/^\/home\/rudolf\/Downloads\//, '');
+  if (a == 'home/write') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; const v = ver(); m.set(rel, {b: Buffer.from(body), v}); return [200, {ok: true, v}] }
+  if (a == 'home/adopt') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; const f = p.get('from'), t = p.get('to'); const n = f.replace(/^\/home\/rudolf\/Downloads\//, '');
     if (n.includes('/') || !TOP.has(n)) return [404, {ok: false, error: 'the download is not there'}];
     const b = TOP.get(n); TOP.delete(n); const v = ver(); m.set(t, {b, v}); return [200, {ok: true, v}] }
   return [200, {ok: true}] }
