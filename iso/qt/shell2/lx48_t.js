@@ -14,10 +14,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
                        {id: 'wine', name: 'Wine Windows Program Loader', wmclass: '', mime: 'application/x-ms-dos-executable;application/x-msi;application/x-ms-shortcut;', categories: '', icon: '', menu: false}],
                 launched: [], appsCalls: 0};
     const f0 = window.fetch;
-    window.fetch = (u, o) => { u = String(u); const J = x => Promise.resolve(new Response(JSON.stringify(Object.assign({ok: true}, x)), {headers: {'content-type': 'application/json'}}));
+    window.fetch = (u, o) => { u = String(u); const J = (x, st) => Promise.resolve(new Response(JSON.stringify(Object.assign({ok: !st}, x)), {status: st || 200, headers: {'content-type': 'application/json'}}));
       if (u.includes('/api/debian/status')) return J({installed: 1, version: '13.7', running: 1});
       if (u.includes('/api/debian/apps')) { T.appsCalls++; return J({apps: T.apps}) }
-      if (u.includes('/api/debian/launch')) { const q = new URL(u, location.href).searchParams; T.launched.push([q.get('id'), q.get('file')]); return J({}) }
+      if (u.includes('/api/debian/launch')) { if ((o && o.method) != 'POST') return J({error: 'use POST'}, 400); const q = new URL(u, location.href).searchParams; T.launched.push([q.get('id'), q.get('file')]); return J({}) }
       if (u.includes('/api/dl/link')) return J({url: '/x'});
       if (u.includes('/api/')) return J({items: [], apps: []});
       return f0(u, o) } });

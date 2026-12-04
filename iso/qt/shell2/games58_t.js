@@ -13,11 +13,11 @@ const AV = {'rudolf-faultlines': {name: 'rudolf-faultlines', version: '1.0.0', k
 const M = {inst: {}, calls: [], job: {running: false, status: 0, log: ''}};
 const status = () => ({ok: true, persistent: true, sources: [{loc: LIB, type: 'web', ok: true, library: true, count: 1}],
 	installed: Object.values(M.inst), available: Object.values(AV).map(a => ({...a, installed: M.inst[a.name] ? M.inst[a.name].version : null}))});
-const api = (a, q) => {
+const api = (a, q, m) => {
 	M.calls.push(a + (q ? '?' + q : ''));
 	const n = new URLSearchParams(q || '').get('name');
 	if (a == 'pkg/status') return status();
-	if (a == 'pkg/install') { const x = AV[n]; M.inst[n] = {name: n, version: x.version, kind: x.kind, title: x.title, summary: x.summary, icon: x.icon, license: x.license, signed: 'library', mounted: true, update: null}; M.job = {running: false, status: 0, log: 'Installed ' + n}; return {ok: true} }
+	if (a == 'pkg/install') { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; const x = AV[n]; M.inst[n] = {name: n, version: x.version, kind: x.kind, title: x.title, summary: x.summary, icon: x.icon, license: x.license, signed: 'library', mounted: true, update: null}; M.job = {running: false, status: 0, log: 'Installed ' + n}; return {ok: true} }
 	if (a == 'job') return {ok: true, ...M.job};
 	if (a == 'net') return {ok: true, interfaces: [{name: 'eth0', state: 'up', ip: '10.0.2.15', default: true}]};
 	if (a == 'apps/status') return {ok: true, flatpak: true, persistent: true};
@@ -32,7 +32,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
 		/* (1.6.3 Part 20, item 3d: the stray frame is a file of the test's own, not a srcdoc frame, which would have the page's policy) */
 		if (u == '/t-stray.html') { s.writeHead(200, {'content-type': 'text/html'}); return s.end('<!doctype html><script>let got=0;addEventListener("message",e=>{if(e.data&&e.data.op=="reply")got=1});parent.postMessage({rudolfGame:1,op:"load",id:1,game:"fault-lines"},"*");setTimeout(()=>parent.postMessage({strayGot:got},"*"),700)</script>') }
 		if (u.startsWith('/api/')) { if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200, {'content-type': 'application/json'}); s.end('{"ok":true,"events":[]}') }, 20000);
-			s.writeHead(200, {'content-type': 'application/json'}); return s.end(JSON.stringify(api(u.slice(5), qs))) }
+			const r = api(u.slice(5), qs, q.method); s.writeHead(r.__status || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(r)) }
 		/* the package as tools/publish.sh lays it out (the kit copied into www/) */
 		const m = u.match(/^\/pkg\/rudolf-faultlines\/www\/([a-z.]+)$/);
 		if (m && M.inst['rudolf-faultlines']) { const f = m[1] == 'gamekit.js' ? KIT : path.join(GW, m[1]);

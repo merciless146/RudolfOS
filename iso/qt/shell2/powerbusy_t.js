@@ -11,7 +11,8 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html'});
       return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
     if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200); s.end('{"ok":true,"events":[]}') }, 20000);
-    if (u == '/api/power') { const sp = new URLSearchParams(qs); calls.push({a: sp.get('action'), force: sp.get('force')});
+    if (u == '/api/power') { if (q.method != 'POST') { s.writeHead(400, {'content-type': 'application/json'}); return s.end('{"ok":false,"error":"use POST"}') }
+      const sp = new URLSearchParams(qs); calls.push({a: sp.get('action'), force: sp.get('force')});
       if (busy && sp.get('force') != '1') { s.writeHead(409, {'content-type': 'application/json'}); return s.end(JSON.stringify({ok: false, error: 'busy: Rudolf OS is still making a Rudolf OS USB stick. Wait until it says it is finished: stopping it now would leave it half done.'})) }
       s.writeHead(200, {'content-type': 'application/json'}); return s.end('{"ok":true,"message":"' + sp.get('action') + '"}') }
     if (u.startsWith('/api/')) { s.writeHead(200, {'content-type': 'application/json'}); return s.end('{"ok":true}') }

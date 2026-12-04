@@ -41,7 +41,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u == '/api/print/usb') return J({ok: true, printers: []});
     if (u == '/api/print/jobs') return J({ok: true, printers: [], jobs: []});
     if (u == '/api/print/find') return J({ok: true, printers: []});
-    if (u == '/api/print/pdf') { s.writeHead(200, {'content-type': 'application/pdf'}); return s.end('%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n') }
+    if (u == '/api/print/pdf') { if (q.method != 'POST') return J({ok: false, error: 'use POST'}, 400); s.writeHead(200, {'content-type': 'application/pdf'}); return s.end('%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n') }
     if (u.startsWith('/api/')) return J({ok: true});
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
     s.writeHead(200); fs.createReadStream(f).pipe(s) }) }).listen(8642, '127.0.0.1');

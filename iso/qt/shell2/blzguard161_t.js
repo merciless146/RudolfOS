@@ -56,7 +56,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u.startsWith('/exfil')) { M.exfil.push(q.url); return J({}) }
     if (u == '/api/events/wait') return setTimeout(() => J({ok: true, events: []}), 20000);
     if (u == '/api/desktop/session') return M.session ? J(M.session) : J({ok: false, error: 'no native session'}, 404);
-    if (u.startsWith('/api/say')) { if (process.env.BGDEBUG) console.log('SAY', q.url.slice(0, 80)); M.say.push(new URLSearchParams(qs || '').get('text') || ''); s.writeHead(200, {'content-type': 'audio/wav'}); return s.end() }
+    if (u.startsWith('/api/say')) { if (q.method != 'POST') return J({ok: false, error: 'use POST'}, 400); if (process.env.BGDEBUG) console.log('SAY', q.url.slice(0, 80)); M.say.push(new URLSearchParams(qs || '').get('text') || ''); s.writeHead(200, {'content-type': 'audio/wav'}); return s.end() }
     if (u == '/api/ai/status') return J({ok: true, installed: true, persistent: true, cpu: 2, model: 'stand-in', loaded: true, debian: true, python: true});
     if (u == '/api/ai/know/search') return J({ok: true, items: []});
     if (u == '/api/ai/know/web') return J({ok: true, items: WEB});

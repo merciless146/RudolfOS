@@ -20,9 +20,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
         {name: 'sda', removable: false, model: 'HP disk', partitions: [{name: 'sda1', fs: 'ntfs', label: 'System Reserved', bytes: 5e8, mount: ''}, {name: 'sda2', fs: 'ntfs', label: '', bytes: 4.6e11, mount: '/media/sda2'}]},
         {name: 'sdb', removable: true, model: 'Rudolf stick', partitions: [{name: 'sdb1', fs: 'iso9660', label: 'RUDOLF', bytes: 2e9, mount: '/live/media'}, {name: 'sdb3', fs: 'ext4', label: 'RUDOLFDATA', bytes: 3e10, mount: '/persist'}]},
         {name: 'sdc', removable: true, model: 'SanDisk', partitions: [{name: 'sdc1', fs: 'vfat', label: 'STICK2', bytes: 6.4e10, mount: ''}]}]});
-      if (q.pathname == '/api/mount') return J({});
-      if (q.pathname == '/api/umount') return J({});
-      if (q.pathname == '/api/fs/xcopy') { T.bodies.push(o.body); T.job = {n: 0}; return J({message: 'started'}) }
+      const m = (o && o.method) || 'GET';   /* (rudolfd answers mount, umount and fs/xcopy POST only) */
+      if (q.pathname == '/api/mount') return m == 'POST' ? J({}) : J({error: 'use POST'}, 400);
+      if (q.pathname == '/api/umount') return m == 'POST' ? J({}) : J({error: 'use POST'}, 400);
+      if (q.pathname == '/api/fs/xcopy') { if (m != 'POST') return J({error: 'use POST'}, 400); T.bodies.push(o.body); T.job = {n: 0}; return J({message: 'started'}) }
       if (q.pathname == '/api/fs/list') return J({items: [{name: 'Users', dir: true, size: 0, mtime: 0}, {name: 'Windows', dir: true, size: 0, mtime: 0}, {name: 'IMG_2041.JPG', dir: false, size: 0, mtime: 0, bad: 'unreadable'}, {name: 'My Music', dir: true, size: 0, mtime: 0, bad: 'link'}]});
       if (q.pathname == '/api/job') { const j = T.job; if (!j) return J({name: '', running: false, status: 0, log: ''}); j.n++;
         const head = 'Counting what to copy…\n1200 files, 30.0 GB, to copy into /media/sdc1/x (64.0 GB free there).\n';

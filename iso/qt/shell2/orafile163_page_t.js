@@ -18,10 +18,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     window.__answers = []; window.__held = []; window.__xss = 0;
     const f0 = window.fetch;
     /* (the portal keeps a request until it is answered: the desktop looks again while its chooser is open) */
-    window.fetch = (u, o) => { u = String(u); const J = x => Promise.resolve(new Response(JSON.stringify(Object.assign({ok: true}, x)), {headers: {'content-type': 'application/json'}}));
+    window.fetch = (u, o) => { u = String(u); const J = (x, st) => Promise.resolve(new Response(JSON.stringify(Object.assign({ok: !st}, x)), {status: st || 200, headers: {'content-type': 'application/json'}}));
       const body = o && typeof o.body == 'string' ? o.body : '';
       if (u.includes('/api/portal/poll')) return J({requests: __held.filter(r => !r.answered)});
-      if (u.includes('/api/portal/answer')) { const id = decodeURIComponent(u.split('id=')[1].split('&')[0]); __answers.push([id, JSON.parse(body)]); const h = __held.find(r => r.id == id); if (h) h.answered = 1; return J({}) }
+      if (u.includes('/api/portal/answer')) { if ((o && o.method) != 'POST') return J({error: 'use POST'}, 400); const id = decodeURIComponent(u.split('id=')[1].split('&')[0]); __answers.push([id, JSON.parse(body)]); const h = __held.find(r => r.id == id); if (h) h.answered = 1; return J({}) }
       if (u.includes('/api/')) return J({apps: [], items: [], windows: [], disks: []});
       return f0(u, o) } });
   await p.goto('http://127.0.0.1:' + PORT + '/');

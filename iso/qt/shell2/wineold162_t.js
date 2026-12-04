@@ -18,9 +18,9 @@ const FAIL2 = {kind: 'lxfail', app: 'starport-ge', fill: true, of: null,
 const WO0 = () => ({ok: true, on: true, offer: true, pending: true, declined: false, several: false, accounts: 1, count: 2, launchers: 1, bytes: 1288490188, free: 40e9, room: true, mode: 'replace', own: false, cut: false, brought: false, running: false, programs: ['StarportGE', 'Notepad2'], job: null});
 const M = {calls: [], reqs: [], wo: WO0(), body: null, session: null, engine: null};
 const j = (s, o, c) => { s.writeHead(c || 200, {'content-type': 'application/json'}); s.end(JSON.stringify(o)) };
-const answer = (a, qs, body, s) => {
+const answer = (a, qs, body, s, m) => {
   if (a == 'portal/poll') return j(s, {ok: true, requests: M.reqs});
-  if (a == 'portal/answer') { const id = new URLSearchParams(qs).get('id'); M.reqs = M.reqs.filter(r => r.id != id); return j(s, {ok: true}) }
+  if (a == 'portal/answer') { if (m != 'POST') return j(s, {ok: false, error: 'use POST'}, 400); const id = new URLSearchParams(qs).get('id'); M.reqs = M.reqs.filter(r => r.id != id); return j(s, {ok: true}) }
   if (a == 'wine/old') { const o = Object.assign({}, M.wo); if (new URLSearchParams(qs).get('dir')) o.inOld = new URLSearchParams(qs).get('dir') == FAIL.dir; return j(s, o) }
   if (a == 'wine/bring') { M.body = body; if (M.wo.room === false) return j(s, {ok: false, error: 'not enough room'}, 507);
     M.wo.running = true; M.wo.pending = false; let k = 0; M.wo.job = {id: 'uAnn', running: true, phase: 'copy', copied: 0, total: 1288490188, files: 0, mode: M.wo.mode, own: '', error: '', alive: true};
@@ -43,7 +43,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u.startsWith('/api/')) { const a = u.slice(5); M.calls.push(q.method + ' ' + a + (qs ? '?' + qs : ''));
       if (a == 'events/wait') return setTimeout(() => j(s, {ok: true, events: []}), 20000);
       if (a == 'desktop/session') return M.session ? j(s, M.session) : j(s, {ok: false, error: 'no native session'}, 404);
-      return answer(a, qs || '', Buffer.concat(bs).toString(), s) }
+      return answer(a, qs || '', Buffer.concat(bs).toString(), s, q.method) }
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
     s.writeHead(200, {'content-type': T[path.extname(f)] || 'application/octet-stream'}); fs.createReadStream(f).pipe(s) }) }).listen(PORT, '127.0.0.1');
 const wait = ms => new Promise(r => setTimeout(r, ms)); const NOW = () => Math.floor(Date.now() / 1000);
