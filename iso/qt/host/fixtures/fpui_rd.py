@@ -48,6 +48,9 @@ class H(BaseHTTPRequestHandler):
             self.out(200, json.dumps({"ok": True, "ready": MODE != "noready", "why": "", "signed": True, "fails": 0,
                                       "fingers": ["right-index"], "disk": True, "open": True,
                                       "readers": [{"name": "Virtual device", "driver": "virtual_image"}], "unsupported": []}))
+        elif self.path == "/api/fp/cancel":
+            self.rec("cancel refused")
+            self.out(405, '{"error":"POST"}')      # (rudolfd-fprint.inc:223: fp/cancel is POST only)
         else:
             self.out(404, '{"error":"?"}')
 

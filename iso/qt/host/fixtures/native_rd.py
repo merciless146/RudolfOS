@@ -143,7 +143,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if w == 'desktop/lock': s['locked'] = True; return self.j({'ok': True})
         if w == 'fp/status':   # (1.6.3 Part 2, nativefp163_t.sh: D/fpready when a finger is taken now)
             return self.j({'ok': True, 'helper': True, 'readers': [{'name': 'Reader'}], 'ready': rd('fpready') is not None})
-        if w == 'fp/cancel': open(os.path.join(D, 'fpcalls'), 'a').write('cancel\n'); return self.j({'ok': True})
+        if w == 'fp/cancel':
+            if m != 'POST': return self.err(405, 'POST')   # (rudolfd-fprint.inc:223: POST, and after fp/progress)
+            open(os.path.join(D, 'fpcalls'), 'a').write('cancel\n'); return self.j({'ok': True})
         if w == 'desktop/unlock' and (b'"f"' in (b or b'') or b'"ft"' in (b or b'')):
             o = json.loads(b or b'{}'); open(os.path.join(D, 'fpcalls'), 'a').write(('ft %s' % o.get('c') if o.get('ft') else 'f') + '\n')
             if o.get('ft'):

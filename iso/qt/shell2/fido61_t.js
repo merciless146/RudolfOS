@@ -22,7 +22,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     window.fetch = async (u, o) => { u = String(u); const q = new URL(u, location.href), J = (x, st) => new Response(JSON.stringify(Object.assign({ok: !st}, x)), {status: st || 200, headers: {'content-type': 'application/json'}});
       const pth = q.pathname.replace('/api/', '');
       if (pth == 'desktop/keys') { const id = q.searchParams.get('acct'); return J({lib: true, devs: 1, req: !!T.req[id], bad: false, keys: (T.keys[id] || []).map((n, i) => ({i, name: n, added: 1, last: 0}))}) }
-      if (pth.startsWith('desktop/keys/')) { const b = JSON.parse(o.body), w = pth.slice(13); T.calls.push(w + (b.k ? '+k' : ''));
+      if (pth.startsWith('desktop/keys/')) { if ((o && o.method || 'GET') != 'POST') return J({error: 'use POST'}, 405);   // (rudolfd-fido.inc:405; desktop/keys itself is the GET list)
+        const b = JSON.parse(o.body), w = pth.slice(13); T.calls.push(w + (b.k ? '+k' : ''));
         const a = ACCTS.find(x => x.n == b.n); if (!a || !(await pwCheck(a, b.p))) return J({error: 'The user name or password is incorrect.'}, 403);
         const id = a.id, ks = T.keys[id] || (T.keys[id] = []);
         if (w == 'add') { if (ks.length && !b.k && T.req[id]) return J({need: 'key', error: 'Touch one of your security keys first.'}, 401);
