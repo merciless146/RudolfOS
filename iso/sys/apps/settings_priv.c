@@ -322,8 +322,19 @@ static void oblock_sec(void)
 	p_put(a->e); p_put(a->b); OBIN = a->e; p_label_named("obin", a->e); p_label_named("obadd", a->b); p_custom(add_lay, a, 6, 0); if (OBMSG) p_msg(OBMSG, 0);
 }
 
+/* ================================================================== Networks that ask you to sign in (1.6.3 Part 24: netportal63.js np63Panel;
+   rudolfd's net/portal: its "check", and on=0|1, the whole computer's: an administrator's) */
+static void on_np(int on, void *d) { (void)d; char e[200]; RuiJ *j = post(on ? "net/portal?on=1" : "net/portal?on=0", e, sizeof e); rui_jfree(j); redraw(); }
+static void netportal_sec(void)
+{
+	RuiJ *j = get("net/portal"); RuiJ *c = j ? rui_jprop(j, "check") : NULL; int on = !(c && rui_jtype(c) == 1 && !rui_jval(c)), admin = set_admin(); rui_jfree(j);
+	p_h4("Networks that ask you to sign in"); GtkWidget *w = p_check("Check whether a network asks you to sign in first", on, on_np, NULL); p_label_named("np63on", w); if (!admin) gtk_widget_set_sensitive(w, FALSE);
+	char *t = g_strdup_printf("When this computer joins a network, it asks detectportal.firefox.com (Mozilla's check; connectivity-check.ubuntu.com when that does not answer) for a known short answer, with no cookies and nothing that names this computer or you. A hotel's, school's or café's network that wants you to sign in first answers instead, and the network icon offers its sign-in page. Turned off, nothing is asked, and such a network's page shows only when you open a website.%s", admin ? "" : " Only an administrator can change this: it is the whole computer's.");
+	p_msg_m(t, 0, 10, 13); g_free(t);
+}
+
 void page_priv(void)
 {
 	p_h3("Privacy"); p_link("Rudolf OS keeps your data on this device. Apps must ask before using the camera, microphone, location, clipboard or your files. ", "Read the privacy statement", 10, 13, "pl");
-	camera_sec(); if (ACCT[0]) { keyring_sec(); appnet_sec(); } perms_sec(); oblock_sec();
+	camera_sec(); if (ACCT[0]) { keyring_sec(); appnet_sec(); } perms_sec(); netportal_sec(); oblock_sec();   /* (1.6.3: netportal63.js's before orablock61.js's, as the page) */
 }

@@ -12,7 +12,7 @@ on:
     paths: ['iso/sys/rudolfd-netportal.inc', 'iso/sys/rudolfd.c', 'iso/qt/host/netportal163_t.sh', 'iso/qt/host/fixtures/netportal.c',
       '.github/workflows/netportal-check.yml', 'iso/sys/root/etc/chromium/policies/managed/rudolf.json', 'iso/qt/native/crportal163_t.sh',
       'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'desktop/tabs26.js', 'iso/qt/shell2/signin163_t.js', 'iso/qt/webkit/signin163_ci.py',
-      'desktop/netportal63.js', 'desktop/base_v24.html', 'desktop/oneapp59.js', 'desktop/oraenc60.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/netportal163_page_t.js', 'iso/qt/host/nativesignin163_t.sh']
+      'desktop/netportal63.js', 'desktop/base_v24.html', 'desktop/oneapp59.js', 'desktop/oraenc60.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/netportal163_page_t.js', 'iso/qt/host/nativesignin163_t.sh', 'iso/sys/apps/settings_priv.c']
 permissions: {contents: read}
 jobs:
   rudolfd:
@@ -33,7 +33,7 @@ jobs:
       - name: Chromium (Playwright's)
         run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
       - name: Chromium's own check, through the proxy and then off by the policy (root, private network and mount namespaces)
-        run: sudo env NODE_PATH=$PWD/node_modules sh iso/qt/native/crportal163_t.sh
+        run: sudo env NODE_PATH=$PWD/node_modules PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright sh iso/qt/native/crportal163_t.sh   # (root's own cache has no Chromium: the runner's)
 
   signin-window:
     runs-on: ubuntu-24.04
@@ -63,3 +63,25 @@ jobs:
         run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd .. && NODE_PATH=$PWD/node_modules node iso/qt/shell2/netportal163_page_t.js
       - name: The native desktop's way to the sign-in window (rudolf-native.c open_extra)
         run: sh iso/qt/host/nativesignin163_t.sh
+
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core faketime >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "Native as Chromium: the network icon's mark and the pop-up's Sign in… (same_t.js tray-portal, fly-net-portal; fly-net beside them)"
+        run: mkdir -p out && NODE_PATH=$PWD/node_modules SAME_PORT=8751 SAME_DSP=:94 sh iso/qt/native/same_t.sh $PWD/out tray-portal,fly-net-portal,fly-net
+      - name: rudolf-settings's Privacy page as the page's (the new row; settings_t.sh priv)
+        run: |
+          cd iso && . systools/hardflags.sh && RUI_WERROR=1 sh sys/ui/build.sh $RUNNER_TEMP/ui $RUNNER_TEMP/rudolf-settings settings $HARD && cd ..
+          mkdir -p out/set && NODE_PATH=$PWD/node_modules SET_PORT=8752 SET_DSP=:95 sh iso/qt/native/settings_t.sh $PWD/out/set priv $RUNNER_TEMP/rudolf-settings
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: {name: netportal-native, path: out, retention-days: 7}

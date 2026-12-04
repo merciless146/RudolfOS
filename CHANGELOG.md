@@ -12,7 +12,7 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   arrow mark, one notification says so, and the network pop-up has **Sign in…**. That opens the network's sign-in page in a
   window of its own (marked 🔑 Network sign-in, kept in memory, given nothing of this computer), which closes by itself once the
   network lets you through ("You are online"). The same on the native desktop. Settings › Privacy can turn the check off
-  (administrators), and the Help's privacy statement says what is asked.
+  (administrators; in the native Settings too), and the Help's privacy statement says what is asked.
 - New (second part): the window in which a network's sign-in page will open has its own cookies and storage, in memory only,
   and gives the page nothing of this computer: no downloads, no camera, microphone or location, no full screen, no saved
   passwords (and on Lite no file). Its button and notification come next.
