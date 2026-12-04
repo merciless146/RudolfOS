@@ -740,7 +740,7 @@ static void lp_sync(void)
 }
 static void on_trs(const char *v, void *d) { (void)d; set("trs", g_strdup_printf("\"%s\"", v)); lp_sync(); }
 static void on_trm(const char *v, void *d) { (void)d; set("trm", g_strdup_printf("\"%s\"", v)); }
-static char *tr_cur(const char *k) { char *v = gs(k); return strcmp(v, "lp") && strcmp(v, "fade") ? (g_free(v), g_strdup("lp")) : v; }
+static char *tr_cur(const char *k) { char *v = gs(k); return strcmp(v, "lp") && strcmp(v, "fade") && strcmp(v, "none") ? (g_free(v), g_strdup("lp")) : v; }
 static void on_acck(int on, void *d) { const char *k = d; set(k, g_strdup(on ? "true" : "false")); int i = !strcmp(k, "tbac") ? 0 : !strcmp(k, "icac") ? 1 : 2; if (ACSEL[i]) gtk_widget_set_sensitive(ACSEL[i], on); if (i == 2) lp_sync(); }
 /* (.icprev: the desktop's background, 8 px around the eight 32 px icons, 6 px apart) */
 static gboolean icprev_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; double z = s_z(), W = gtk_widget_get_allocated_width(w) / z;
@@ -750,9 +750,9 @@ static double icprev_lay(void *d, double x, double y, double w) { p_place(d, x, 
 static void sec_colours(void)
 {
 	p_h4("Colours and theme");
-	{ Cell *c = p_r2("Window transitions"); char *cur = tr_cur("trs"); TRWS = dsel_cb("dtrs", cur, on_trs); g_free(cur); s_select_label(TRWS, 1, "Fade (not on the native desktop yet)");
+	{ Cell *c = p_r2("Window transitions"); char *cur = tr_cur("trs"); TRWS = dsel_cb("dtrs", cur, on_trs); g_free(cur); s_select_label(TRWS, 1, "Fade (not on the native desktop yet)"); s_select_label(TRWS, 2, "None (not on the native desktop yet)");
 		c_add(c, TRWS, 0, 0, 1); p_r2_more(c); }
-	{ Cell *c = p_r2("Menu transitions"); char *cur = tr_cur("trm"); TRMS = dsel_cb("dtrm", cur, on_trm); g_free(cur); s_select_label(TRMS, 1, "Fade (not on the native desktop yet)");
+	{ Cell *c = p_r2("Menu transitions"); char *cur = tr_cur("trm"); TRMS = dsel_cb("dtrm", cur, on_trm); g_free(cur); s_select_label(TRMS, 1, "Fade (not on the native desktop yet)"); s_select_label(TRMS, 2, "None (not on the native desktop yet)");
 		c_add(c, TRMS, 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Accent colour"); SWA = colour("accent", 50); c_add(c, SWA, 0, 0, 0); GtkWidget *sw = gtk_drawing_area_new(); gtk_widget_add_events(sw, GDK_BUTTON_PRESS_MASK);
 		gtk_widget_set_size_request(sw, (int)lround((16 * 24.7 - 4) * s_z()), (int)lround(20.7 * s_z())); g_signal_connect(sw, "draw", G_CALLBACK(sw_draw), NULL); g_signal_connect(sw, "button-press-event", G_CALLBACK(sw_press), NULL);
@@ -761,7 +761,7 @@ static void sec_colours(void)
 		for (int i = 0; i < 3; i++) { GtkWidget *k = rui_check(K[i][1], !strcmp(g(K[i][0]), "true"), on_acck, (gpointer)K[i][0]); p_label_named(K[i][0], k); if (i == 2) LPACK = k; g_object_set_data_full(G_OBJECT(k), "set-label", g_strdup(rui_tr(K[i][1])), g_free); c_add(c, k, 0, 3, 0); ACSEL[i] = dsel(K[i][2], K[i][3]); gtk_widget_set_sensitive(ACSEL[i], !strcmp(g(K[i][0]), "true")); c_add(c, ACSEL[i], 10, 0, 0); c_line(c, 0); }
 		{ GtkWidget *l = c_label(c, "Window transitions' light", 2.5); (void)l; GtkWidget *r = s_range(0, 100, 5, gn("lpbr"), on_lpbr, NULL); LPBRR = r; gtk_widget_set_size_request(r, (int)lround(180 * s_z()), (int)lround(16 * s_z())); c_add(c, r, 12, 2, 0); p_label_named("lpbr", r);
 			char t[16]; snprintf(t, sizeof t, "%g%%", gn("lpbr")); LPV = c_text(c, t, 400); c_gap(LPV, 12); c_dy(LPV, 2.5); }
-		c_msg(c, "Normal is the accent colour; Negative is its negative; Complementary is the colour opposite it on the colour wheel. The desktop icons are Rudolf's own icons (apps' own pictures stay as they are). Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).", 2); p_r2_more(c); }
+		c_msg(c, "Normal is the accent colour; Negative is its negative; Complementary is the colour opposite it on the colour wheel. The desktop icons are Rudolf's own icons (apps' own pictures stay as they are). Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %; None leaves a window or menu as it is. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).", 2); p_r2_more(c); }
 	{ Cell *c = p_r2("Windows and menus"); dck(c, "darkui", "Use a dark theme when dark mode is on"); p_r2_more(c); }
 	{ Cell *c = p_r2("Icons"); c_add(c, dsel("dic", "icons"), 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Icon style"); c_add(c, dsel("dis", "icstyle"), 0, 0, 0); c_line(c, 6); GtkWidget *a = PV[1] = gtk_drawing_area_new(); g_signal_connect(a, "destroy", G_CALLBACK(gtk_widget_destroyed), &PV[1]); gtk_widget_set_size_request(a, -1, (int)lround(48 * s_z())); g_signal_connect(a, "draw", G_CALLBACK(icprev_draw), NULL); c_add(c, a, 0, 0, 1); p_label_named("icprev", a); p_r2_more(c); }

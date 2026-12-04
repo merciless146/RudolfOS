@@ -15,6 +15,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   the start menu, the taskbar's pop-ups and right-click menus in place; closing them fades too, the menu staying on screen until
   the fade has run instead of being hidden first; LitePoint's own colour and light rows go while Fade is chosen for windows. The native desktop lists both choices but draws LitePoint alone: Fade is named "not on the native desktop
   yet" there, and an account that chose Fade elsewhere gets LitePoint until Native's Fade is built and measured (item 5).
+- New: **None, the transitions' fourth choice** (docs/plan-1.6.3.md Part 18): Window transitions and Menu transitions in
+  Display Properties › Colours and theme also offer **None**: a window opens, closes, minimizes, maximizes and restores at
+  once, and the start menu, the taskbar's pop-ups and right-click menus appear and go at once, with no frame, fade, zoom or
+  clip drawn. It is a choice of its own, apart from Reduce motion, which still turns every suite off wherever it is chosen.
+  The native desktop lists it too, named "not on the native desktop yet", and still draws LitePoint alone.
 - New: **Rudolf OS's own emoji font, Twemoji Mozilla, so Chromium, Lite and Native draw every emoji the same** (the VPN check's
   two network pop-up pictures, 2.86 % and 2.46 % against its 2 % limit): the image, every update and the check's own runners carry
   it, and it is in the repository with its licences (Apache-2.0 for its build, CC-BY-4.0 for Twemoji's art, the credit in Help ›
