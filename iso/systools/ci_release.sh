@@ -178,6 +178,7 @@ BSRC=$( (echo "$BSRC"; cat sys/rudolf-webkey.c sys/rudolfd-webkey.inc) | sha256s
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-confine.inc sys/rudolf-confine.h sys/rudolfd-confine-tables.h sys/rudolfd-confine-narrow.h sys/rudolfd-confine-pure.h sys/rudolfd-winapi.h sys/rudolf-rootd-confine.h) | sha256sum | cut -c1-16)   # (1.6.1 Part 20: the confinement)
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-secrets.h sys/rudolfd-guard.inc) | sha256sum | cut -c1-16)   # (1.6.1 Part 26: Blitzen's guards, the secret detector)
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-fmtcheck.h sys/rudolfd-format.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 16: Format a USB stick's rule)
+BSRC=$( (echo "$BSRC"; cat sys/rudolfd-netportal.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 24: networks that ask you to sign in first)
 BSRC=$( (echo "$BSRC"; cat systools/mkfprint.sh systools/mkpipewire.sh systools/pwconf/51-no-alsa.lua systools/pwconf/51-no-alsa.conf systools/addgpu.sh) | sha256sum | cut -c1-16)   # (1.6.3 Part 2: fingerprint readers' libraries)
 BSRC=$( (echo "$BSRC"; cat sys/ui/*.c sys/ui/*.h sys/ui/*.py sys/ui/*.sh $(ls sys/apps/*.c sys/apps/*.h sys/apps/*.py 2>/dev/null); python3 sys/ui/mkui.py /dev/stdout) | sha256sum | cut -c1-16)   # (1.6.2 Part 39: librudolf-ui and the native apps, with what they take from the page)
 if [ "$BSRC" != "$PBSRC" ]; then

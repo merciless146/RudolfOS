@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- New (first part): **networks that ask you to sign in first** (hotels, schools, libraries, cafés, guest networks; the owner,
+  2026-12-04, prioritized after Oracle showed Chromium's "Connect to network" with nowhere to go): Rudolf OS now notices them.
+  When a network is joined, and every 5 minutes while a sign-in is waiting, one plain request is made to Firefox's check
+  (Ubuntu's when Firefox's gives no answer), with no cookies or identifiers, from a process that is not root; the state
+  (online, sign-in needed with the page the network sent it to, or no internet) is in the network's status and told to the
+  desktop at once. It can be turned off (the switch in Settings › Privacy comes with the taskbar's mark and the sign-in window,
+  next).
 - Fixed (release): the release stopped after making the Linux terminal's new Debian image (its clean-up's unmount, already done,
   failed and ended the script), so the 2026-12-04 beta was not built.
 - Fixed: closing a Linux Terminal tab or window ends what it was running, including programs that detach themselves (a tmux or

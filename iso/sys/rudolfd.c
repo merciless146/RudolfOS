@@ -801,8 +801,11 @@ static void api_net(struct req *r)
 	char *dns = run_out("awk '/nameserver/{print $2}' /etc/resolv.conf 2>/dev/null | head -2 | tr '\\n' ' '"); trim(dns);
 	sadd(&s, "],\"gateway\":"); sjson(&s, gw);
 	sadd(&s, ",\"dns\":"); sjson(&s, dns);
-	sadd(&s, ",\"wifiTools\":%s}", access("/usr/sbin/wpa_supplicant", X_OK) ? "false" : "true");
-	free(gw); free(dns); free(defif);
+	sadd(&s, ",\"wifiTools\":%s", access("/usr/sbin/wpa_supplicant", X_OK) ? "false" : "true");
+	/* 1.6.3 (plan-1.6.3 Part 24): whether this network asks you to sign in first (rudolfd-netportal.inc) */
+	char *np = slurp(RUN "/netportal.json", NULL); if (np) trim(np);
+	sadd(&s, ",\"portal\":%s}", np && *np == '{' && np[strlen(np) - 1] == '}' ? np : "{\"state\":\"none\",\"url\":\"\",\"since\":0,\"network\":\"\"}");
+	free(np); free(gw); free(dns); free(defif);
 	reply_json(r->fd, &s);
 }
 
@@ -5043,6 +5046,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-shares.inc"    /* 1.6.2: network shares in File Explorer (plan-1.6.2 Part 35) */
 #include "rudolfd-wineold.inc"   /* 1.6.2: the Windows programs from before 1.5.9, brought into the account (plan-1.6.2 Part 40) */
 #include "rudolfd-format.inc"    /* 1.6.3: Format a USB stick (plan-1.6.3 Part 16) */
+#include "rudolfd-netportal.inc"   /* 1.6.3: networks that ask you to sign in first (plan-1.6.3 Part 24) */
 /* 1.5.6: the downloads store at RUN/dl at start, then the account's binds again if rudolfd restarted during a session */
 static void dl_home_boot(void)
 {
@@ -5327,6 +5331,7 @@ static void api(struct req *r)
 		str j = {0}; sadd(&j, "{\"ok\":false,\"locked\":true,\"error\":\"Your Linux programs are in the encrypted folder. Sign in to an account with its password to unlock it.\"}"); reply(r->fd, 423, "application/json", j.b, j.n, NULL); free(j.b); return;
 	}
 	if (!strcmp(p, "net")) { api_net(r); return; }
+	if (!strcmp(p, "net/portal")) { api_netportal(r); return; }   /* 1.6.3 Part 24 */
 	if (!strcmp(p, "vpn")) { api_vpn(r, "", post); return; }   /* 1.6.2 (plan-1.6.2 Part 33: rudolfd-vpn.inc) */
 	if (!strncmp(p, "vpn/", 4)) { api_vpn(r, p + 4, post); return; }
 	/* 1.6.2 (plan-1.6.2 Part 40: rudolfd-wineold.inc): what there is and "don't ask again" start nothing (narrow); the copy is a child */
@@ -6533,6 +6538,7 @@ int main(int argc, char **argv)
 		know_tick();
 		confine_tick();   /* 1.6.1 (plan Part 20) */
 		vpn_tick();   /* 1.6.2 (plan-1.6.2 Part 33) */
+		netportal_tick();   /* 1.6.3 (plan-1.6.3 Part 24) */
 		if (poll(pf, sx >= 0 ? 2 : 1, 1000) <= 0) continue;
 		if (sx >= 0 && pf[1].revents) {
 			int c2 = accept4(sx, NULL, NULL, SOCK_CLOEXEC);
