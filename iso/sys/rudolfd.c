@@ -5799,7 +5799,7 @@ static void api(struct req *r)
 		return;
 	}
 	if (!strncmp(p, "duel/", 5)) { api_duel(r, p + 5, post); return; }   /* 1.6.2 (plan-1.6.2 Part 30: GET status and find too) */
-	if (!strncmp(p, "scan/", 5)) { api_scan(r, p + 5, post); return; }   /* 1.6.2 (plan-1.6.2 Part 34: GET find, caps and page too) */
+	if (!strncmp(p, "scan/", 5)) { api_scan(r, p + 5, post); return; }   /* 1.6.2 (plan-1.6.2 Part 34: GET find and caps too) */
 	/* (1.6.3, N39) these answer GETs too (keyring/list, oracle/pw/list, sysext/status, gpu/driver and its licence, game/status),
 	   each refusing its actions without POST itself: after the line below, every GET of theirs was answered 400 "use POST" */
 	if (!strncmp(p, "keyring/", 8)) { api_keyring(r, p + 8, post); return; }   /* 1.6.0 (plan Part 14) */

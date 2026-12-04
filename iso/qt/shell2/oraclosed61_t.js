@@ -70,7 +70,8 @@ const prep = "(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=
   await q(`${W}.close()`); await p.waitForTimeout(300);
   await q(`${W}.body.querySelector('.mn').click()`); await p.waitForTimeout(100); await q(`[...${W}.body.querySelectorAll('.odd>div')].find(d=>d.textContent=='Recently closed…').click()`); await p.waitForTimeout(150);
   const rc2 = await q(`[...${W}.body.querySelectorAll('.odd.ocl>div')].map(d=>d.textContent)`);
-  ok('12. the closed window is one entry ("Window: …, 2 tabs")', rc2.length == 1 && /^🗗 Window: .*\(2 tabs\)$/.test(rc2[0]), rc2);
+  // (the window's icon is 🖥 (U+1F5A5): the owner swapped it from 🗗, which no font in the image has; Twemoji has 🖥)
+  ok('12. the closed window is one entry ("🖥 Window: …, 2 tabs")', rc2.length == 1 && /^🖥 Window: .*\(2 tabs\)$/.test(rc2[0]), rc2);
   await q(`${W}.body.querySelector('.odd.ocl>div').click()`); await p.waitForTimeout(600);
   const nw = await q(`${OW}.length`); const wt = await tabsOf();
   ok('13. ...reopened: a window of its own with both tabs', nw == 2 && wt.length == 2 && wt.every(x => /win\.example/.test(x)), [nw, wt]);

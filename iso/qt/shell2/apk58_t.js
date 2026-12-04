@@ -34,6 +34,7 @@ const APK = zip([['classes.dex', Buffer.alloc(5000, 7)], ['AndroidManifest.xml',
 const M = {deb: {ok: true, installed: true, scrcpy: false}, posts: []};
 const api = (a, method) => {
   if (method == 'POST') M.posts.push(a);
+  if (a == 'debian/launch' && method != 'POST') return {__status: 400, ok: false, error: 'use POST'};   /* (rudolfd: every debian/* action is POST only) */
   if (a == 'debian/status') return M.deb;
   if (a == 'debian/scrcpy') { M.deb.scrcpy = true; return {ok: true} }
   if (a == 'job') return {ok: true, running: false, status: 0, log: 'done\n'};
@@ -47,7 +48,7 @@ const srv = http.createServer((q, s) => { const [u0] = q.url.split('?'); const u
     if (u == '/big.apk') { const r = /bytes=(\d+)-(\d+)/.exec(q.headers.range || ''); if (q.method == 'HEAD') { s.writeHead(200, {'content-length': APK.length}); return s.end() }
       if (r) { s.writeHead(206, {'content-range': `bytes ${r[1]}-${r[2]}/${APK.length}`}); return s.end(APK.subarray(+r[1], +r[2] + 1)) } s.writeHead(200); return s.end(APK) }
     if (u == '/api/events/wait') await new Promise(r => setTimeout(r, 800));
-    if (u.startsWith('/api/')) { s.writeHead(200, {'content-type': 'application/json'}); return s.end(JSON.stringify(api(u.slice(5) == 'events/wait' ? 'events' : u.slice(5).replace(/\?.*/, ''), q.method))) }
+    if (u.startsWith('/api/')) { const r = api(u.slice(5) == 'events/wait' ? 'events' : u.slice(5).replace(/\?.*/, ''), q.method); s.writeHead(r.__status || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(r)) }
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
     s.writeHead(200); fs.createReadStream(f).pipe(s) }) }).listen(8182, '127.0.0.1');
 (async () => {

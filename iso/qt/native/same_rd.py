@@ -393,7 +393,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if w == 'debian/status': return self.j({'ok': True, 'installed': True, 'running': False})
             if w == 'debian/apps': return self.j({'ok': True, 'apps': [{'id': 'starport-ge', 'name': 'Starport GE', 'icon': '/usr/share/pixmaps/starport-ge.png', 'mime': '', 'wmclass': 'starport.exe', 'categories': 'Game;', 'menu': True}]})
             if w in ('apps/icon', 'debian/icon'): return self.send(200, square_png((200, 40, 160) if w == 'apps/icon' else (40, 160, 200)), 'image/png')
-            if w in ('apps/run', 'debian/launch', 'pkg/run'): return self.j({'ok': True})
+            if w in ('apps/run', 'debian/launch', 'pkg/run'): return self.j({'ok': True}) if m == 'POST' else self.err(400, 'use POST')   # (rudolfd: every one of them is POST only)
         # (1.6.1 Part 1) DIR/monitors: the monitors as rudolf-display --monitors writes them (/run/rudolf/monitors); screen/arrange
         # does what screenctl arrange and rudolf-display do: the main one first, the others to its right in that order, their workspaces
         if w == 'screen':

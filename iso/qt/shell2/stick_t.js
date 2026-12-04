@@ -17,10 +17,10 @@ const api = (a, q, body, m) => {
   if (a == 'secureboot/status') return {ok: true, efi: true, on: false, firmware: true, enrolled: false, pending: false, certificate: true, lockdown: '', unverified: ''};
   if (a == 'disks') return {ok: true, disks: DISKS.map(d => ({...d, partitions: d.partitions.map(x => ({...x, mount: M.mounted.has(x.name) ? '/media/' + x.name : x.mount}))}))};
   if (a == 'install/images') return {ok: true, images: M.parts ? [{path: '/home/rudolf/Downloads/rudolf-os-1.2.6.iso', name: 'rudolf-os-1.2.6.iso', bytes: 547356672, parts: 18}] : [{path: '/home/rudolf/Downloads/rudolf-os-1.2.6.iso', name: 'rudolf-os-1.2.6.iso', bytes: 6e8}]};
-  if (a == 'mkstick') { M.mk = Object.fromEntries(p); return {ok: true, message: 'making the stick'} }
+  if (a == 'mkstick') { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; M.mk = Object.fromEntries(p); return {ok: true, message: 'making the stick'} }
   if (a == 'job') return {ok: true, running: false, status: 0, name: 'mkstick', log: 'Step 1/5: copying\nStep 2/5: checking the copy ...\nThe copy matches\nDone: the Rudolf OS USB stick is ready on /dev/sdb. You can remove it now.\n'};
-  if (a == 'mount') { M.mounted.add(p.get('dev')); return {ok: true, message: 'mounted'} }
-  if (a == 'umount') { M.mounted.delete(p.get('dev')); return {ok: true, message: 'safe to remove'} }
+  if (a == 'mount') { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; M.mounted.add(p.get('dev')); return {ok: true, message: 'mounted'} }
+  if (a == 'umount') { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; M.mounted.delete(p.get('dev')); return {ok: true, message: 'safe to remove'} }
   if (a == 'fs/mkdir') { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; return {ok: true}; }
   if (a == 'fs/write') { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; FILES.set(p.get('path'), body); return {ok: true, message: 'saved'} }
   if (a == 'fs/list') { const d = p.get('path') + '/'; const items = [...FILES.keys()].filter(k => k.startsWith(d) && !k.slice(d.length).includes('/')).map(k => ({name: k.slice(d.length), dir: false, size: FILES.get(k).length, mtime: 1}));

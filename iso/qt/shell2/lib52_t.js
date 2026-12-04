@@ -14,11 +14,11 @@ const AV = {
 const M = {inst: {}, calls: [], dsGames: ['Mario.nds'], job: {running: false, status: 0, log: ''}};
 const status = () => ({ok: true, persistent: true, sources: [{loc: '/live/media/rudolf/pkg', type: 'disc', ok: true, library: false}, {loc: LIB, type: 'web', ok: true, library: true, count: Object.values(AV).filter(a => a.library).length, serial: M.serial || 202611111321, checked: M.checked || 1794445320}],
   installed: Object.values(M.inst), available: Object.values(AV).map(a => ({...a, installed: M.inst[a.name] ? M.inst[a.name].version : null}))});
-const api = (a, q) => {
+const api = (a, q, m) => {
   M.calls.push(a + (q ? '?' + q : ''));
   const n = new URLSearchParams(q || '').get('name');
   if (a == 'pkg/status') return status();
-  if (a == 'pkg/install') { const x = AV[n]; M.inst[n] = {name: n, version: x.version, kind: x.kind, title: x.title, summary: x.summary, icon: x.icon, license: x.license, signed: x.library ? 'library' : 'system', mounted: true, update: null}; M.job = {running: false, status: 0, log: 'Installed ' + n + ' ' + x.version}; return {ok: true} }
+  if (a == 'pkg/install') { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; const x = AV[n]; M.inst[n] = {name: n, version: x.version, kind: x.kind, title: x.title, summary: x.summary, icon: x.icon, license: x.license, signed: x.library ? 'library' : 'system', mounted: true, update: null}; M.job = {running: false, status: 0, log: 'Installed ' + n + ' ' + x.version}; return {ok: true} }
   /* 1.6.0: Refresh: a newer list with one more app */
   if (a == 'pkg/refresh') { M.serial = 202611150640; M.checked = Math.floor(Date.now() / 1000); AV['rudolf-emberreach'] = {name: 'rudolf-emberreach', version: '0.3.3', kind: 'webapp', size: 254024, title: 'Ember Reach', summary: 'A galaxy', icon: '🌌', license: 'GPL-3.0-or-later', source: LIB, library: true, installed: null}; M.job = {running: false, status: 0, log: 'Checking ' + LIB + '\n  3 packages'}; return {ok: true} }
   if (a == 'pkg/remove') { delete M.inst[n]; M.job = {running: false, status: 0, log: 'Removed ' + n}; return {ok: true} }
@@ -37,7 +37,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html'});
       return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
     if (u.startsWith('/api/')) { if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200, {'content-type': 'application/json'}); s.end('{"ok":true,"events":[]}') }, 20000);
-      s.writeHead(200, {'content-type': 'application/json'}); return s.end(JSON.stringify(api(u.slice(5), qs))) }
+      const r = api(u.slice(5), qs, q.method); s.writeHead(r.__status || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(r)) }
     // installed packages are served at /pkg/<name>/www/
     let m = u.match(/^\/pkg\/(rudolf-emu|rudolf-quake)\/www\/(.+)$/);
     if (m && M.inst[m[1]]) {

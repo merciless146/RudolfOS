@@ -29,6 +29,7 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
     window.__fails = 0; window.__calls = 0;
     window.__writes = [];
     window.lxApi = async (u, body) => {
+      /* (rudolfd answers term/write POST only; this replaces the page's own POST helper lxApi, which never sends a GET, so a non-POST cannot reach it here) */
       if (u.startsWith('term/write')) { window.__writes.push(new TextDecoder().decode(body)); return {ok: true} }
       if (u.startsWith('debian/status')) { window.__calls++; if (window.__fails > 0) { window.__fails--; throw new Error('rudolfd is not ready') } return {...window.__st} }
       if (u.startsWith('debian/apps')) return {apps: []};
