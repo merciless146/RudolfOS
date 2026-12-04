@@ -192,8 +192,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   /* Display Properties' two choices */
   await q("settings('disp');1"); await wait(800);
   const TROWS = await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm'),r=document.querySelector('.lprow');return a&&b&&r?{a:[...a.options].map(o=>[o.value,o.textContent]),b:[...b.options].map(o=>o.value),v:[a.value,b.value],hid:getComputedStyle(r).display}:null})()");
-  ok('39. Display Properties › Colours and theme: a suite for windows and one for menus, LitePoint and Fade, LitePoint by default',
-    TROWS && JSON.stringify(TROWS.a) == JSON.stringify([['lp', 'LitePoint'], ['fade', 'Fade']]) && TROWS.b.join() == 'lp,fade' && TROWS.v.join() == 'lp,lp' && TROWS.hid != 'none', TROWS);
+  ok('39. Display Properties › Colours and theme: a suite for windows and one for menus, LitePoint, Fade and Reveal, LitePoint by default',
+    TROWS && JSON.stringify(TROWS.a) == JSON.stringify([['lp', 'LitePoint'], ['fade', 'Fade'], ['reveal', 'Reveal']]) && TROWS.b.join() == 'lp,fade,reveal' && TROWS.v.join() == 'lp,lp' && TROWS.hid != 'none', TROWS);
   await q("(()=>{const a=document.querySelector('#dtrs');a.value='fade';a.onchange({target:a});return 1})()"); await wait(80);
   const TROWS2 = await q("({k:S.trs,hid:getComputedStyle(document.querySelector('.lprow')).display,br:getComputedStyle(document.querySelector('.lpbrrow')).display})");
   ok('40. choosing Fade keeps it with the account and puts LitePoint\'s own colour and light rows away', TROWS2.k == 'fade' && TROWS2.hid == 'none' && TROWS2.br == 'none', TROWS2);
@@ -204,6 +204,88 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('22. the native desktop uses the same scenes (litepoint.h), and reads the same keys', /#include "litepoint.h"/.test(nsrc) && /jbool\(s, "lpac"\)/.test(nsrc) && /"lpacm"/.test(nsrc) && /"lpbr"/.test(nsrc));
   const dsrc = fs.readFileSync(path.join(ROOT, 'iso/sys/apps/settings_disp.c'), 'utf8');
   ok('43. Native Settings lists the same two choices, with Fade named as not on the native desktop yet', /dsel_cb\("dtrs"/.test(dsrc) && /dsel_cb\("dtrm"/.test(dsrc) && /Fade \(not on the native desktop yet\)/.test(dsrc) && /"trs"/.test(dsrc) && /"trm"/.test(dsrc));
+  /* (1.6.3 Part 18, step 2) Reveal: its scenes at every kind, then real windows and menus with it chosen */
+  const RV = await p.evaluate(() => { const g = {f: {x: 100, y: 80, w: 420, h: 300}, s: {x: 0, y: 0, w: 1274, h: 748}, b: [262, 777]}, o = {};
+    for (const k of ['c2c', 's2s', 'max', 'min', 'res', 'cls', 'smo', 'smc', 'pop', 'ctx', 'tbb']) o[k] = [0, .25, .5, .75, 1].map(t => trScene(TR_REVEAL, k, t, {f: g.f, s: g.s, b: g.b, dir: 0, corner: 2}));
+    return o });
+  const ctr = c => c ? [c.x + c.w / 2, c.y + c.h / 2] : null;
+  ok('44. Reveal: a window is uncovered from its own middle outward by a widening clip -- nothing faded, no lines, no scale',
+    RV.c2c[0].clip.w == 0 && near(ctr(RV.c2c[0].clip)[0], 310) && RV.c2c[2].clip.w > 0 && RV.c2c[2].clip.w < 420 && RV.c2c[4].clip.w == 420 &&
+    RV.c2c.every(x => !x.L.length && !x.P.length && x.op == null && x.zoom == null), [RV.c2c[0].clip, RV.c2c[2].clip]);
+  ok('45. ...and closing covers it back into that middle (no frame folded, no spark)',
+    RV.cls[0].clip.w == 420 && RV.cls[2].clip.w > 0 && RV.cls[2].clip.w < 420 && RV.cls[4].clip.w == 0 && near(ctr(RV.cls[4].clip)[0], 310) && !RV.cls[2].L.length && !RV.cls[2].P.length, [RV.cls[2].clip, RV.cls[4].clip]);
+  ok('46. Reveal: minimizing covers it into its taskbar button (the clip moves there as it shrinks), restoring backward',
+    RV.min[0].clip.w == 420 && ctr(RV.min[2].clip)[1] > 230 && RV.min[4].clip.w == 0 && near(ctr(RV.min[4].clip)[0], 262) && near(ctr(RV.min[4].clip)[1], 777), [ctr(RV.min[2].clip), RV.min[4].clip]);
+  ok('47. Reveal: maximizing covers the old box into its middle, changes its size once, then uncovers the new one from its middle',
+    RV.max[1].geo == 'from' && RV.max[1].clip.w < 420 && near(ctr(RV.max[1].clip)[0], 310) && RV.max[2].geo == 'to' && RV.max[2].clip.w < 1274 && RV.max[4].clip.w == 1274 &&
+    RV.res[1].geo == 'from' && RV.res[1].clip.w < 1274 && RV.res[3].geo == 'to' && RV.res[3].clip.w < 420 && near(ctr(RV.res[3].clip)[0], 310), [RV.max[1].clip, RV.max[2].clip, RV.res[3].clip]);
+  ok('48. Reveal: the start menu, the taskbar\'s pop-ups and right-click menus are uncovered from their middle, covered back inward; a taskbar button has no transition of its own',
+    RV.smo[0].clip.w == 0 && near(ctr(RV.smo[0].clip)[0], 310) && RV.smo[4].clip.w == 420 && RV.smc[4].clip.w == 0 && RV.pop[0].clip.w == 0 && RV.ctx[0].clip.w == 0 &&
+    RV.tbb[2].clip == null && !RV.tbb[2].L.length, [RV.smo[0].clip, RV.tbb[2]]);
+  await q("S.trs='reveal';S.trm='reveal';applySet();1");
+  await q("launch('notepad');1"); await wait(70);
+  const rv1 = await q("(()=>{const e=wins.at(-1).el,s=getComputedStyle(e);return {clip:s.clipPath,tr:s.transform,op:s.opacity,r:[...LPT.runs].map(x=>x.kind+':'+x.suite)}})()");
+  await wait(300);
+  const rv2 = await q("(()=>{const e=wins.at(-1).el;return {clip:e.style.clipPath,tr:e.style.transform,op:e.style.opacity}})()");
+  ok('49. opened with Reveal chosen: a clip widening from its middle while it is on screen, all of it after (nothing scaled or faded)',
+    /inset/.test(rv1.clip) && rv1.tr == 'none' && rv1.op == '1' && rv1.r.includes('c2c:2') && rv2.clip == '' && rv2.tr == '' && rv2.op == '', [rv1, rv2]);
+  const RW = "wins.find(w=>w.app=='notepad')";
+  await q(RW + ".el.querySelector('.mn').click();1"); await wait(80);
+  const rv3 = await q(`(()=>{const e=${RW}.el,s=getComputedStyle(e);return {clip:s.clipPath,d:e.style.display,r:[...LPT.runs].map(r=>r.kind)}})()`);
+  await wait(280);
+  const rv4 = await q(`${RW}.el.style.display`);
+  ok('50. Reveal minimizing: its clip shrinks toward its taskbar button while it is still shown, then hidden', /inset/.test(rv3.clip) && rv3.d != 'none' && rv3.r.includes('min') && rv4 == 'none', [rv3, rv4]);
+  await q(RW + ".focus();1"); await wait(80);
+  const rv5 = await q(`(()=>{const e=${RW}.el,s=getComputedStyle(e);return {clip:s.clipPath,d:e.style.display,r:[...LPT.runs].map(r=>r.kind)}})()`); await wait(280);
+  const rv6 = await q(`(()=>{const e=${RW}.el;return {clip:e.style.clipPath,d:e.style.display}})()`);
+  ok('51. restoring plays it backward: uncovered out of the button, whole after', /inset/.test(rv5.clip) && rv5.d == 'flex' && rv5.r.includes('min') && rv6.clip == '' && rv6.d == 'flex', [rv5, rv6]);
+  const g0r = await q(`(()=>{const e=${RW}.el;return [e.offsetWidth,e.offsetHeight]})()`);
+  await q(RW + ".el.querySelector('.mx').click();1"); await wait(40);
+  const rv7 = await q(`(()=>{const e=${RW}.el;return {w:e.offsetWidth,max:e.classList.contains('max'),geo:[...LPT.runs].map(r=>r.geo),clip:getComputedStyle(e).clipPath}})()`);
+  await wait(280);
+  const rv8 = await q(`(()=>{const e=${RW}.el;return {w:e.offsetWidth,dw:$('#desk').clientWidth,clip:e.style.clipPath}})()`);
+  ok('52. Reveal maximizing: its size as it was while the old box is covered in, the whole screen after', rv7.max && rv7.w == g0r[0] && rv7.geo.includes('from') && /inset/.test(rv7.clip) && rv8.w >= rv8.dw - 10 && rv8.clip == '', [g0r, rv7, rv8]);
+  await q(RW + ".el.querySelector('.mx').click();1"); await wait(40);
+  const rv9 = await q(`(()=>{const e=${RW}.el;return {w:e.offsetWidth,geo:[...LPT.runs].map(r=>r.geo)}})()`); await wait(280);
+  const rvA = await q(`(()=>{const e=${RW}.el;return {w:e.offsetWidth,h:e.offsetHeight,clip:e.style.clipPath}})()`);
+  ok('53. ...restoring: maximized while it is covered in, its own size and place after', rv9.geo.includes('from') && rv9.w > g0r[0] && rvA.w == g0r[0] && rvA.h == g0r[1] && rvA.clip == '', [g0r, rv9, rvA]);
+  const n0r = await q("document.querySelectorAll('#desk > .win').length");
+  await q(`(()=>{window.__r=${RW}.el;${RW}.close();return 1})()`); await wait(80);
+  const rvB = await q("(()=>{const e=window.__r,s=e?getComputedStyle(e):null;return {on:!!e&&e.isConnected,clip:s?s.clipPath:null,r:[...LPT.runs].map(x=>x.kind)}})()");
+  await wait(280);
+  const rvC = await q("({on:!!(window.__r&&window.__r.isConnected),n:document.querySelectorAll('#desk > .win').length})");
+  ok('54. Reveal closing: the window is covered into its middle where it stood, then gone', rvB.on && /inset/.test(rvB.clip) && rvB.r.includes('cls') && !rvC.on && rvC.n == n0r - 1, [rvB, rvC, n0r]);
+  await q("$('#start').click();1"); await wait(60);
+  const rvM1 = await q("(()=>{const m=$('#menu'),s=getComputedStyle(m);return {clip:s.clipPath,tr:s.transform,r:[...LPT.runs].filter(x=>x.page).map(x=>x.kind+':'+x.suite)}})()");
+  await wait(240);
+  const rvM2 = await q("({clip:$('#menu').style.clipPath,d:getComputedStyle($('#menu')).display})");
+  ok('55. Reveal: the start menu is uncovered from its middle (no scale, no fade), all of it after', /inset/.test(rvM1.clip) && rvM1.tr == 'none' && rvM1.r.includes('smo:2') && rvM2.clip == '' && rvM2.d != 'none', [rvM1, rvM2]);
+  await q("$('#start').click();1"); await wait(60);
+  const rvM3 = await q("(()=>{const m=$('#menu'),s=getComputedStyle(m);return {d:s.display,clip:s.clipPath,r:[...LPT.runs].filter(x=>x.page).map(x=>x.kind+':'+x.suite)}})()");
+  await wait(220);
+  const rvM4 = await q("({d:getComputedStyle($('#menu')).display,clip:$('#menu').style.clipPath})");
+  ok('56. ...closing it is covered back into its middle, kept on screen until that has run, then hidden', rvM3.d != 'none' && /inset/.test(rvM3.clip) && rvM3.r.includes('smc:2') && rvM4.d == 'none' && rvM4.clip == '', [rvM3, rvM4]);
+  await q("qsToggle();1"); await wait(250);
+  await q("window.__rq=$('#qsp');qsToggle();1"); await wait(50);
+  const rp = await q("(()=>{const p=window.__rq,s=getComputedStyle(p);return {on:p.isConnected,clip:s.clipPath,r:[...LPT.runs].filter(x=>x.page).map(x=>x.kind+':'+x.suite+(x.back?':back':''))}})()");
+  await wait(220);
+  const rp2 = await q("!!(window.__rq&&window.__rq.isConnected)");
+  ok('57. Reveal: a taskbar pop-up closing is covered back into its middle, then taken away', rp.on && /inset/.test(rp.clip) && rp.r.some(x => /^pop:2:back$/.test(x)) && !rp2, [rp, rp2]);
+  await q("cmenu(300,200,[['One',()=>0]]);1"); await wait(250);
+  await q("window.__rc=document.querySelector('.ctx');cmenuClose();1"); await wait(50);
+  const rc1 = await q("(()=>{const m=window.__rc,s=getComputedStyle(m);return {on:m.isConnected,clip:s.clipPath,r:[...LPT.runs].filter(x=>x.page).map(x=>x.kind+':'+x.suite+(x.back?':back':''))}})()");
+  await wait(220);
+  const rc2 = await q("({on:!!(window.__rc&&window.__rc.isConnected),n:document.querySelectorAll('.ctx').length})");
+  ok('58. ...and so is a right-click menu, from its middle', rc1.on && /inset/.test(rc1.clip) && rc1.r.some(x => /^ctx:2:back$/.test(x)) && !rc2.on && rc2.n == 0, [rc1, rc2]);
+  await q("S.trs='lp';S.trm='lp';applySet();settings('disp');1"); await wait(800);
+  const rr = await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm');return a&&b?{a:[...a.options].map(o=>[o.value,o.textContent]),b:[...b.options].map(o=>o.value),v:[a.value,b.value]}:null})()");
+  ok('59. Display Properties › Colours and theme: Reveal is offered for windows and for menus', rr && JSON.stringify(rr.a) == JSON.stringify([['lp', 'LitePoint'], ['fade', 'Fade'], ['reveal', 'Reveal']]) && rr.b.join() == 'lp,fade,reveal' && rr.v.join() == 'lp,lp', rr);
+  await q("(()=>{const a=document.querySelector('#dtrs');a.value='reveal';a.onchange({target:a});return 1})()"); await wait(80);
+  const rr2 = await q("({k:S.trs,lp:getComputedStyle(document.querySelector('.lprow')).display,br:getComputedStyle(document.querySelector('.lpbrrow')).display})");
+  ok('60. choosing Reveal keeps it with the account and puts LitePoint\'s own colour and light rows away', rr2.k == 'reveal' && rr2.lp == 'none' && rr2.br == 'none', rr2);
+  ok('61. Native Settings lists Reveal too, named as not on the native desktop yet, and still draws LitePoint alone until it is',
+    /Reveal \(not on the native desktop yet\)/.test(dsrc) && /strcmp\(v, "reveal"\)/.test(dsrc) && /enum \{ TR_LP, TR_SUITES \}/.test(nsrc));
+  await q("S.trs='lp';S.trm='lp';applySet();1");
   ok('22b. the native desktop still draws LitePoint alone (its suite table has one entry until Fade is drawn there)', /enum \{ TR_LP, TR_SUITES \}/.test(nsrc));
   ok('no page errors', !errs.length, errs);
   await b.close(); srv.close();

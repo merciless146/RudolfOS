@@ -581,6 +581,34 @@
     "Complementary"
    ]
   ],
+  "dtrs": [
+   [
+    "lp",
+    "LitePoint"
+   ],
+   [
+    "fade",
+    "Fade"
+   ],
+   [
+    "reveal",
+    "Reveal"
+   ]
+  ],
+  "dtrm": [
+   [
+    "lp",
+    "LitePoint"
+   ],
+   [
+    "fade",
+    "Fade"
+   ],
+   [
+    "reveal",
+    "Reveal"
+   ]
+  ],
   "dtbacm": [
    [
     "normal",
@@ -607,26 +635,6 @@
    [
     "comp",
     "Complementary"
-   ]
-  ],
-  "dtrs": [
-   [
-    "lp",
-    "LitePoint"
-   ],
-   [
-    "fade",
-    "Fade"
-   ]
-  ],
-  "dtrm": [
-   [
-    "lp",
-    "LitePoint"
-   ],
-   [
-    "fade",
-    "Fade"
    ]
   ],
   "dlpacm": [
