@@ -34,7 +34,7 @@ const LOG = ['Step 1/5: copying Rudolf OS (3000 MiB) to /dev/sdb ...', 'Step 2/5
     calls.push(w + u.search);
     if (w == 'info') return j(r, {persistent: true, mediaDev: '/dev/sda1', bootSecure: 1, updateInstalled: true});
     if (w == 'disks') return j(r, DISKS); if (w == 'install/images') return j(r, IMGS); if (w == 'sys/status') return j(r, {booted: 'disc'});
-    if (w == 'mkstick') { jobAt = 0; jobT = Date.now(); return j(r, {}) }
+    if (w == 'mkstick') { if (r.request().method() != 'POST') return r.fulfill({status: 400, contentType: 'application/json', body: '{"ok":false,"error":"use POST"}'}); jobAt = 0; jobT = Date.now(); return j(r, {}) }
     if (w == 'job') { const n = Math.min(LOG.length, 1 + Math.floor((Date.now() - jobT) / 1500)); jobAt = n; return j(r, {running: n < LOG.length, status: n < LOG.length ? -1 : 0, log: LOG.slice(0, n).join('\n') + '\n'}) }
     return j(r, {}) });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message + ' ' + String(e.stack || '').split('\n').slice(1, 3).join(' ')));

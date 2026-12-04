@@ -23,8 +23,8 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u == '/api/print/cancel') { const id = +new URLSearchParams(qs).get('id'); M.cancel.push(id); const j = M.jobs.find(x => x.id == id); if (j) { j.state = 'canceled'; j.cancel = false } return J({ok: true, message: 'Canceled.'}) }
     if (u == '/api/print/find') return J({ok: true, printers: [{name: 'Office printer', uri: 'ipp://192.168.1.20/ipp/print', model: 'X', location: ''}]});
     if (u == '/api/print/info') return J({ok: true, uri: new URLSearchParams(qs).get('uri'), name: 'Office printer', state: 3, formats: ['application/pdf'], sides: ['one-sided'], colorModes: ['color', 'monochrome'], color: true});
-    if (u == '/api/print/job') { M.job = Object.fromEntries(new URLSearchParams(qs)); return J({ok: true, job: 8, queued: true, state: 'waiting', message: 'In the print queue (Settings › Devices).'}) }
-    if (u == '/api/print/pdf') { s.writeHead(200, {'content-type': 'application/pdf'}); return s.end(fs.readFileSync(path.join(__dirname, 'printq61_t.pdf'))) }
+    if (u == '/api/print/job') { if (q.method != 'POST') return J({ok: false, error: 'use POST'}, 400); M.job = Object.fromEntries(new URLSearchParams(qs)); return J({ok: true, job: 8, queued: true, state: 'waiting', message: 'In the print queue (Settings › Devices).'}) }
+    if (u == '/api/print/pdf') { if (q.method != 'POST') return J({ok: false, error: 'use POST'}, 400); s.writeHead(200, {'content-type': 'application/pdf'}); return s.end(fs.readFileSync(path.join(__dirname, 'printq61_t.pdf'))) }
     if (u.startsWith('/api/')) return J({ok: true});
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
     s.writeHead(200); fs.createReadStream(f).pipe(s) }) }).listen(8747, '127.0.0.1');

@@ -8,12 +8,12 @@ const {chromium} = require('playwright'); const http = require('http'), fs = req
 const ROOT = path.join(__dirname, '../../..'), WWW = path.join(ROOT, 'iso/www');
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 500) : '')) };
 const M = {idle: 0, delay: 0, mode: 'desktop', suspends: 0};
-const api = a => {
+const api = (a, m) => {
   if (a == 'idle') return {ok: true, idle: M.idle};
   if (a == 'media') return {ok: true, playing: 0};
   if (a == 'apps/windows') return {ok: true, windows: [], mode: M.mode};
   if (a == 'apps/desktop') { M.mode = 'desktop'; return {ok: true} }
-  if (a.startsWith('power')) { M.suspends++; return {ok: true} }
+  if (a.startsWith('power')) { if (m != 'POST') return {__status: 400, ok: false, error: 'use POST'}; M.suspends++; return {ok: true} }
   if (a == 'info') return {ok: true, backlight: false, live: 0, boot: 'uefi', kernel: 'test'};
   if (a == 'events') return {ok: true, events: ''};
   return {ok: true};
@@ -23,7 +23,7 @@ const srv = http.createServer((q, s) => { const [u0] = q.url.split('?'); const u
     if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html'}); return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
     if (u == '/api/events/wait') await new Promise(r => setTimeout(r, 1500));
     if (u == '/api/idle' && M.delay) await new Promise(r => setTimeout(r, M.delay));
-    if (u.startsWith('/api/')) { s.writeHead(200, {'content-type': 'application/json'}); return s.end(JSON.stringify(api(u.slice(5) == 'events/wait' ? 'events' : u.slice(5)))) }
+    if (u.startsWith('/api/')) { const r = api(u.slice(5) == 'events/wait' ? 'events' : u.slice(5), q.method); s.writeHead(r.__status || 200, {'content-type': 'application/json'}); return s.end(JSON.stringify(r)) }
     const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }
     s.writeHead(200); fs.createReadStream(f).pipe(s) }) }).listen(8180, '127.0.0.1');
 (async () => {

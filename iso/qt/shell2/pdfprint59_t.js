@@ -9,6 +9,8 @@ const srv = http.createServer((q, s) => { const [u, qs] = q.url.split('?'); cons
   if (u.startsWith('/lib/') || u.startsWith('/a/')) { const f = path.join(WWW, u); if (fs.existsSync(f)) { s.writeHead(200, {'content-type': f.endsWith('.mjs') || f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream'}); return s.end(fs.readFileSync(f)) } }
   if (u == '/api/print/find') { s.writeHead(200, J); return s.end(JSON.stringify({ok: true, printers: [{name: 'Office Laser', uri: 'ipp://10.0.0.9/ipp/print'}]})) }
   if (u == '/api/print/info') { s.writeHead(200, J); return s.end(JSON.stringify({ok: true, name: 'Office Laser', model: 'Laser 9', state: 'idle', formats: ['application/pdf'], color: true, sides: ['one-sided', 'two-sided-long-edge'], media: ['na_letter_8.5x11in', 'iso_a4_210x297mm']})) }
+  if (u == '/api/print/job' && q.method != 'POST') { s.writeHead(400, J); return s.end('{"ok":false,"error":"use POST"}') }
+  if (u == '/api/print/pdf' && q.method != 'POST') { s.writeHead(400, J); return s.end('{"ok":false,"error":"use POST"}') }
   if (u == '/api/print/job') { jobs.push({q: Object.fromEntries(new URLSearchParams(qs)), body: Buffer.concat(body)}); s.writeHead(200, J); return s.end('{"ok":true,"job":42}') }
   if (u == '/api/print/pdf') { htmlPdf.push(1); s.writeHead(500, J); return s.end('{"ok":false,"error":"not used"}') }
   if (u.startsWith('/api/')) { if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200, J); s.end('{"ok":true,"events":[]}') }, 20000); s.writeHead(200, J); return s.end('{"ok":true}') }

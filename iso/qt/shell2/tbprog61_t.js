@@ -18,6 +18,7 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
     if (u == '/api/desktop/session') { if (!M.session) { s.writeHead(404, J); return s.end('{"ok":false,"error":"no native session"}') } s.writeHead(200, J); return s.end(JSON.stringify(M.session)) }
     if (u == '/api/job') { s.writeHead(200, J); return s.end(JSON.stringify({ok: true, name: 'pkg', running: M.job > 0, status: M.job > 0 ? -1 : 0, log: 'working\n'})) }
     if (u == '/api/mobile/status') { s.writeHead(200, J); return s.end(JSON.stringify({ok: true, modems: [{id: 0, sim: true, locked: 'none', state: 'registered'}]})) }
+    if (u == '/api/pkg/install' && q.method != 'POST') { s.writeHead(400, J); return s.end('{"ok":false,"error":"use POST"}') }   /* (rudolfd: pkg/* POST only) */
     if (u == '/api/mobile/sms/send') return setTimeout(() => { s.writeHead(200, J); s.end('{"ok":true,"id":7}') }, 1500);
     s.writeHead(200, J); return s.end('{"ok":true}') }
   const f = path.join(WWW, path.normalize(u)); if (!f.startsWith(WWW) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end() }

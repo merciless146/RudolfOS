@@ -13,8 +13,8 @@ const mk = a => { if (!DISK.has(a)) { const m = new Map(); ['Desktop', 'Document
 function api(method, a, q, body) { const p = new URLSearchParams(q || ''); CALLS.push(method + ' ' + a + '?' + (q || ''));
   const acct = p.get('acct'), m = acct && DISK.get(acct);
   if (a == 'home') return [200, {ok: true, supported: true, accounts: [...DISK.keys()].map(id => ({id, unlocked: true})), session: SESSION, downloadsBound: DLB && !!SESSION}];
-  if (a == 'home/unlock') { mk(acct); if (p.get('session') == '1') SESSION = acct; return [200, {ok: true, message: 'unlocked'}] }
-  if (a == 'home/lock') { if (SESSION == acct) SESSION = ''; return [200, {ok: true}] }
+  if (a == 'home/unlock') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; mk(acct); if (p.get('session') == '1') SESSION = acct; return [200, {ok: true, message: 'unlocked'}] }
+  if (a == 'home/lock') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; if (SESSION == acct) SESSION = ''; return [200, {ok: true}] }
   if (a == 'dl/home') return [200, {ok: true, items: p.get('acct') ? [] : [...TOP].map(([name, b]) => ({name, size: b.length, mtime: 1, partial: /\.crdownload$/.test(name)}))}];
   if (a == 'dl/read') { const b = TOP.get(p.get('name')); return b ? [200, b] : [404, {ok: false, error: 'not there'}] }
   if (a == 'dl/file') { if (p.get('from') == 'root' && p.get('to') == 'del') { TOP.delete(p.get('name')); return [200, {ok: true}] } return [400, {ok: false, error: 'to?'}] }
