@@ -17,6 +17,7 @@ mods=['hooks61.js', 'frames63.js', 'core25.js', 'origin60.js', 'clock31.js', 'sh
 mods.insert(mods.index('blzdev60.js')+1,'blzguard61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 26): Blitzen's guards in the page (after Blitzen's modules)
 mods.insert(mods.index('desk54.js')+1,'deskxfer61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 28): File Explorer to the desktop, dragging and Paste
 mods.insert(mods.index('hotspot59.js')+1,'vpn62.js')   # 1.6.2 (docs/plan-1.6.2.md Part 33): the VPN (Settings › Network, after Share this connection; the network pop-up)
+mods.insert(mods.index('vpn62.js')+1,'netportal63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 24): networks that ask you to sign in first (the icon's mark, the pop-up, the sign-in window, Settings › Privacy)
 mods.insert(mods.index('printq61.js')+1,'scan62.js')   # 1.6.2 (docs/plan-1.6.2.md Part 34): Scan (after print25.js, files25.js, devices26.js, filedlg59.js and printq61.js, which it adds to)
 mods.append('oraclosed61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 10): Oracle's closed tabs (after oracle58.js: it adds to __oracleMenu)
 if os.path.exists(os.path.join(here,'i18n25.js')):mods.append('i18n25.js')

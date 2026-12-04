@@ -4046,6 +4046,13 @@ only what comes in, and Oracle does not force encrypted DNS, so the network's pa
 
 **Decided (the owner, 2026-12-04 07:11 CST):** Firefox's check, Ubuntu's as its back-up.
 
+#### Done (2026-12-04)
+- rudolfd's check, net/portal and net/status's `portal`, its event (#977); Chromium's own check off by the policy, measured (#978);
+  the sign-in window's partition, given nothing (#979); the desktop's side (desktop/netportal63.js: the icon's mark, the
+  notification, the pop-up's Sign in…, the sign-in window closing itself, Settings › Privacy, the Help's privacy statement) and the
+  native desktop's (rudolf-native.c: the mark, the pop-up's words and Sign in…, Oracle's window with `&signin=PART`): Part 24's
+  page PR. Left for the owner: a real sign-in network on the Vivobook and the Dell (item 8's checklist).
+
 ## Not in 1.6.3 (rewritten for the final beta, 2026-12-03; the first version was written for the beta of 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
 "Before a beta", item 5). Everything below is either moved to a later version, waiting on the owner, or a part that ships

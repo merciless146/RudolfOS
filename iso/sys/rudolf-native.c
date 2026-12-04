@@ -107,6 +107,7 @@ static char WEB_DIR[400];   /* (1.6.0 Part 22) the account's encrypted folder fo
 static int LOCKED;
 /* the tray */
 static int NET_CELL, NET_SIG = -1;   /* (1.6.0 Part 5: mobile data in use, its signal 0-100: net31.js's bars) */
+static int NET_PORTAL; static char NET_PURL[1024];   /* 1.6.3 (Part 24): the network asks you to sign in first (net/status's portal: netportal63.js), and its page */
 static int NET_RSSI = 1, NET_UP = -1, NET_WIFI, VOL = -1, MUTED, BAT = -1, CHARGING, MIC_N = 0, MIC_MUTED;   /* (MIC_N: apps using a microphone, call59.js) */ static char NET_DESC[200];   /* (net31.js net31Desc of the network used) */
 
 /* where windows go: below the development link's banner, beside the taskbar */
@@ -672,7 +673,7 @@ static GPid OR_PID; static int OR_RUN; static char OR_CTL[300]; static const cha
 static void oracle_tell(const char *line); static void oracle_only(const char *line);
 static void mirror_to_webkit(const char *id); static void settings_changed(const char *id, AppWin *from);
 static void osd_show(const char *k, const char *lv, const char *label, const char *n);
-static char *open_extra(const char *url, const char *priv);
+static char *open_extra(const char *url, const char *priv, const char *signin);
 static int id_ok(const char *s) { return strspn(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == strlen(s) && strlen(s) < 64; }
 static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpointer d)
 {
@@ -703,7 +704,7 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 	else if (!strcmp(op, "note")) nt_note(v);   /* (a notification kept: in the centre at once, before the page's storage reaches rudolfd) */
 	else if (!strcmp(op, "open")) { jsstr(v, "app", x, sizeof x); jsstr(v, "file", f, sizeof f); char pg[48] = ""; jsstr(v, "page", pg, sizeof pg);
 		if (!(f[0] && !strcmp(a->k, "explorer"))) LP_S2S_T = g_get_monotonic_time();   /* (Part 17: opened by another window) */
-		char u[1024] = "", pv[4] = ""; jsstr(v, "url", u, sizeof u); jsstr(v, "priv", pv, sizeof pv); char *ex = open_extra(u, pv);
+		char u[1024] = "", pv[4] = "", sg[40] = ""; jsstr(v, "url", u, sizeof u); jsstr(v, "priv", pv, sizeof pv); jsstr(v, "signin", sg, sizeof sg); char *ex = open_extra(u, pv, sg);
 		if (!strcmp(x, "settings") && pg[0]) tb_settings(pg);
 		else if (!strcmp(x, "help") && pg[0] && id_ok(pg)) { char hx[96]; snprintf(hx, sizeof hx, "&page=%s", pg); app_open_ex("help", NULL, hx, 0); }   /* (Help at a topic: What's new, 1.6.0) */
 		else if (x[0]) app_open_ex(x, f[0] ? f : NULL, ex, 0); g_free(ex); }   /* (Settings at a page: its own window there; Oracle at an address) */
@@ -1219,11 +1220,11 @@ static gboolean oracle_msgs(GIOChannel *ch, GIOCondition c, gpointer d)
 		g_strchomp(l); char *o = g_strdup_printf("{\"t\":%s}", l + nn); JV *v = jparse(o); char tt[256] = ""; if (v) { jstr(v, "t", tt, sizeof tt); jfree(v); }
 		g_free(o); if (tt[0]) oracle_title(hx, hy, hw, hh, tt); g_free(l); return G_SOURCE_CONTINUE; } }
 	if (l && !strncmp(l, "msg ", 4)) { const char *b = strchr(l + 4, ' '); if (b && b - (l + 4) < (long)sizeof sid && l[4] != '{') { memcpy(sid, l + 4, b - (l + 4)); sid[b - (l + 4)] = 0; js = b + 1; } }
-	if (js && js[0] == '{' && strspn(sid, "0123456789ABCDEFabcdef") == strlen(sid)) { JV *v = jparse(js); char op[16] = "", app[KN] = "", file[1024] = "", pg[48] = "", jp[64] = "", u[1024] = "", pv[4] = "";
-		if (v) { jstr(v, "op", op, sizeof op); jstr(v, "app", app, sizeof app); jstr(v, "file", file, sizeof file); jstr(v, "page", pg, sizeof pg); jstr(v, "jump", jp, sizeof jp); jstr(v, "url", u, sizeof u); jstr(v, "priv", pv, sizeof pv); }
+	if (js && js[0] == '{' && strspn(sid, "0123456789ABCDEFabcdef") == strlen(sid)) { JV *v = jparse(js); char op[16] = "", app[KN] = "", file[1024] = "", pg[48] = "", jp[64] = "", u[1024] = "", pv[4] = "", sg[40] = "";
+		if (v) { jstr(v, "op", op, sizeof op); jstr(v, "app", app, sizeof app); jstr(v, "file", file, sizeof file); jstr(v, "page", pg, sizeof pg); jstr(v, "jump", jp, sizeof jp); jstr(v, "url", u, sizeof u); jstr(v, "priv", pv, sizeof pv); jstr(v, "signin", sg, sizeof sg); }
 		/* (an app's jump, as its taskbar button's menu: Oracle's New private tab, a window of its own) */
 		if (!strcmp(op, "open") && app[0] && jp[0] && USER_ID[0] && !LOCKED) { tb_jump(app, jp); }   /* (the page knows its jumps; one it does not know closes its window) */
-		else if (!strcmp(op, "open") && app[0] && USER_ID[0] && !LOCKED) { char *ex = open_extra(u, pv); if (!strcmp(app, "settings") && pg[0]) tb_settings(pg); else app_open_ex(app, file[0] ? file : NULL, ex, 0); g_free(ex); }
+		else if (!strcmp(op, "open") && app[0] && USER_ID[0] && !LOCKED) { char *ex = open_extra(u, pv, sg); if (!strcmp(app, "settings") && pg[0]) tb_settings(pg); else app_open_ex(app, file[0] ? file : NULL, ex, 0); g_free(ex); }
 		else if (!strcmp(op, "sfx") && v) { char k[16] = "", vv[24] = "", pj[4096] = ""; jstr(v, "k", k, sizeof k); jstr(v, "v", vv, sizeof vv); jstr(v, "p", pj, sizeof pj); snd_page(k, g_ascii_strtod(vv, NULL), pj); }   /* (2026-11-16: Oracle's window's sounds) */
 		else if (!strcmp(op, "mirror") && v) { char id[64] = ""; jstr(v, "id", id, sizeof id); if (id_ok(id)) mirror_to_webkit(id); }   /* (the files Oracle's page saved: the app windows take them) */
 		else if (!strcmp(op, "set") && v) { char id[64] = ""; jstr(v, "id", id, sizeof id); if (id_ok(id)) settings_changed(id, NULL); }   /* (Oracle's page saved its settings) */
@@ -1275,13 +1276,21 @@ static void settings_changed(const char *id, AppWin *from)
 	for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; if (a != from && a->view && !a->closing) webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), js, -1, NULL, NULL, NULL, NULL, NULL); }
 	char ln[100]; snprintf(ln, sizeof ln, "set %s\n", id); oracle_tell(ln);
 }
-/* (12.3c) Oracle's new window at an address, or a private one at an address: more of its address (#app=browser&url=...&priv=1) */
-static char *open_extra(const char *url, const char *priv)
+/* (12.3c) Oracle's new window at an address, or a private one at an address: more of its address (#app=browser&url=...&priv=1);
+   1.6.3 (Part 24): a network's sign-in window, &signin=PART ("priv-signin-" and 4 to 20 letters or digits: netportal63.js) */
+static int signin_part_ok(const char *p)
+{
+	if (!p || strncmp(p, "priv-signin-", 12)) return 0; size_t n = strlen(p + 12); if (n < 4 || n > 20) return 0;
+	for (const char *c = p + 12; *c; c++) if (!((*c >= 'a' && *c <= 'z') || (*c >= '0' && *c <= '9'))) return 0;
+	return 1;
+}
+static char *open_extra(const char *url, const char *priv, const char *signin)
 {
 	GString *e = g_string_new(NULL);
 	if (url && url[0] && (!strncmp(url, "http://", 7) || !strncmp(url, "https://", 8) || !strncmp(url, "about:", 6) || !strncmp(url, "file:///", 8))) {
 		char *x = g_uri_escape_string(url, NULL, FALSE); g_string_append_printf(e, "&url=%s", x); g_free(x);
-		if (priv && !strcmp(priv, "1")) g_string_append(e, "&priv=1"); }
+		if (signin_part_ok(signin)) g_string_append_printf(e, "&signin=%s", signin);
+		else if (priv && !strcmp(priv, "1")) g_string_append(e, "&priv=1"); }
 	if (!e->len) { g_string_free(e, TRUE); return NULL; }
 	return g_string_free(e, FALSE);
 }
@@ -2445,6 +2454,10 @@ static void ic_net(cairo_t *cr, double x, double y, int filt)
 		for (int k = 0; k < 3; k++) { cairo_move_to(cr, 9 + 3 * k, 7); cairo_line_to(cr, 9 + 3 * k, 9); } cairo_stroke(cr);
 	}
 	if (st == 0) { cairo_set_line_width(cr, 2.4); cairo_move_to(cr, 3, 3); cairo_line_to(cr, 21, 21); filt_src(cr, cx("#ef4444", 1), filt); cairo_stroke(cr); }
+	else if (NET_PORTAL) {   /* 1.6.3 (Part 24, netportal63.js NP63_MARK): the network asks you to sign in: a blue mark, an arrow */
+		cairo_arc(cr, 19, 5, 4.6, 0, 2 * M_PI); filt_src(cr, cx("#2563eb", 1), filt); cairo_fill(cr);
+		cairo_set_line_width(cr, 1.4); cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND); cairo_move_to(cr, 16.6, 5); cairo_line_to(cr, 21, 5); cairo_move_to(cr, 19.3, 3.2); cairo_line_to(cr, 21, 5); cairo_line_to(cr, 19.3, 6.8);
+		filt_src(cr, cx("#ffffff", 1), filt); cairo_stroke(cr); }
 	cairo_restore(cr);
 }
 static void ic_vol(cairo_t *cr, double x, double y, int filt)
@@ -3965,6 +3978,10 @@ static void tray_load(void)
 			snprintf(ct, sizeof ct, "%s%s%s", ca, ca[0] && te[0] ? " · " : "", te); snprintf(NET_DESC, sizeof NET_DESC, "Mobile data — connected%s%s%s", ct[0] ? " (" : "", ct, ct[0] ? ")" : ""); }
 		else if (wifi) snprintf(NET_DESC, sizeof NET_DESC, "Wi-Fi — connected%s%s%s", dec[0] ? " (" : "", dec, dec[0] ? ")" : ""); else snprintf(NET_DESC, sizeof NET_DESC, "Ethernet — connected (%s%s)", nm, spd); }
 	else { wifi = anywifi || !n; NET_DESC[0] = 0; }
+	/* 1.6.3 (Part 24): the network asks you to sign in first (netportal63.js: the mark, the tooltip's words) */
+	{ JV *pt = jprop(v, "portal"); char ps[12] = ""; jstr(pt, "state", ps, sizeof ps); NET_PORTAL = up && !strcmp(ps, "signin"); NET_PURL[0] = 0; if (NET_PORTAL) jstr(pt, "url", NET_PURL, sizeof NET_PURL);
+		char *c = NET_PORTAL ? strstr(NET_DESC, " — connected") : NULL;
+		if (c) { char t[200]; snprintf(t, sizeof t, "%.*s — connected, the network asks you to sign in%s", (int)(c - NET_DESC), NET_DESC, c + strlen(" — connected")); snprintf(NET_DESC, sizeof NET_DESC, "%s", t); } }
 	NET_UP = v ? up : -1; NET_WIFI = wifi; jfree(v);
 	v = jget("/api/volume"); if (v && jbool(v, "ok")) { VOL = (int)jnum(v, "volume", -1); MUTED = jbool(v, "muted"); } else VOL = -1; jfree(v);
 	/* the battery as the page reads it (power31.js: rudolfd's power/status, its "battery" and "ac") */
@@ -6352,7 +6369,7 @@ static void fl_net(cairo_t *cr, int draw, int dark, int top)
 	Box b; memset(&b, 0, sizeof b); b.bg = cx("#ffffff", 1); b.bw = 1; b.bc = cx(dark ? "#334155" : "#d1d5db", 1); b.rad = 10; shd_add(&b, 0, 10, 26, cx("#000000", .3), 0); box_paint(cr, FLX, FLY, FLW, FLH, &b);
 	RGBA ink = cx("#111111", 1); double x = FLX + 13, y = FLY + 11;
 	css_text(cr, "Network", UIFAM, 700, 12, x, y, l12, ink, 0); y += l12 + 2;
-	{ char st[200]; snprintf(st, sizeof st, "%s", NCUR >= 0 ? "Connected" : "Not connected");
+	{ char st[200]; snprintf(st, sizeof st, "%s", NCUR >= 0 ? (NET_PORTAL ? "Connected — this network asks you to sign in" : "Connected") : "Not connected");   /* (1.6.3: netportal63.js np63Fill) */
 		for (int i = 0; i < NVPN; i++) if (VPNR[i].on) { size_t L = strlen(st); snprintf(st + L, sizeof st - L, " · VPN: %s", VPNR[i].name); break; }   /* (vpnRows: the header says so) */
 		css_text(cr, st, UIFAM, 400, 12, x, y, l12, cx("#4b5563", 1), 330); } y += l12 + 6;
 	if (!NNIF) { css_text(cr, "No network adapter was found.", UIFAM, 400, 12, x, y, l12, cx("#6b7280", 1), 0); y += l12; }
@@ -6377,7 +6394,17 @@ static void fl_net(cairo_t *cr, int draw, int dark, int top)
 		css_text(cr, st, UIFAM, 400, 11, x + 330 - 6 - sw, y + 5 + (l12 - l11) / 2, l11, c2, 0); fl_btn(key, x, y, 330, rh); y += rh; }
 	if (nm) { RGBA mc = dark ? cx("#94a3b8", 1) : ink;   /* (the page's .msg: html.dark .msg's grey, else the pop-up's own ink) */
 		y += 10; for (int i = 0; i < nm; i++) css_text(cr, ml[i], UIFAM, 400, 13, x, y + i * l13, l13, mc, 0); y += mh; }
-	y += 8; { double tw = css_width(cr, "Network Settings…", UIFAM, 400, 12) + 22; fl_button_px(cr, "Network Settings…", 12, x + 330 - tw, y, tw, bh, fl_hov("npo"), 0); fl_btn("npo", x + 330 - tw, y, tw, bh); }
+	y += 8; { double tw = css_width(cr, "Network Settings…", UIFAM, 400, 12) + 22; fl_button_px(cr, "Network Settings…", 12, x + 330 - tw, y, tw, bh, fl_hov("npo"), 0); fl_btn("npo", x + 330 - tw, y, tw, bh);
+		if (NET_PORTAL && NCUR >= 0) { double sw = css_width(cr, "Sign in…", UIFAM, 400, 12) + 22, sx = x + 330 - tw - 6 - sw; fl_button_px(cr, "Sign in…", 12, sx, y, sw, bh, fl_hov("npsg"), 0); fl_btn("npsg", sx, y, sw, bh); } }   /* (1.6.3: Sign in…, before Network Settings…) */
+}
+/* 1.6.3 (Part 24, netportal63.js np63Signin): the network's sign-in window: Oracle's window at the page the network sent the check to
+   (else Firefox's own, which such a network sends to its own), with a part of its own, new each time (in memory, given nothing) */
+static void portal_signin(void)
+{
+	const char *u = NET_PURL; int ok = (!strncmp(u, "http://", 7) || !strncmp(u, "https://", 8)) && strlen(u) <= 1000;
+	for (const unsigned char *c = (const unsigned char *)u; ok && *c; c++) if (*c <= 0x20 || *c >= 0x7f || *c == '"' || *c == '\\' || *c == '<' || *c == '>' || *c == '\'') ok = 0;
+	char part[40] = "priv-signin-"; for (int i = 0; i < 10; i++) part[12 + i] = "abcdefghijklmnopqrstuvwxyz0123456789"[g_random_int_range(0, 36)]; part[22] = 0;
+	char *ex = open_extra(ok ? u : "http://detectportal.firefox.com/canonical.html", "", part); app_open_ex("browser", NULL, ex, 0); g_free(ex);
 }
 /* the CSS border of a notification: 1 px, the left one 4 px red for an error (the corners split between the sides) */
 static void nc_rr(cairo_t *cr, double x, double y, double w, double h, double rxl, double ryl, double rxr, double ryr)
@@ -6582,6 +6609,7 @@ static void fl_act(const char *k, int dbl)
 	else if (!strcmp(k, "mute")) { char q[16]; snprintf(q, sizeof q, "muted=%d", !FLMUTE); fl_volume_set(q); }
 	else if (!strcmp(k, "sounds")) { fl_close(); tb_settings("vol"); return; }
 	else if (!strcmp(k, "npo")) { fl_close(); tb_settings("net"); return; }   /* (the network's Network Settings…) */
+	else if (!strcmp(k, "npsg")) { fl_close(); portal_signin(); return; }   /* (1.6.3: the network's Sign in…) */
 	else if (!strncmp(k, "vpn:", 4)) { vpn_click(atoi(k + 4)); return; }   /* (1.6.2 Part 33: a VPN's row) */
 	else if (!strcmp(k, "qs:8")) { air_set(!AIR_ON); }
 	else if (!strcmp(k, "qs:9")) { mob_set(!MOB_ON); }
@@ -6631,7 +6659,7 @@ static gboolean fl_release(GtkWidget *w, GdkEventButton *e, gpointer d)
 		/* (2026-11-16) the pop-ups' buttons sound, as Standard's: ◀ ▶, Open Calendar, the tiles, Lock, Settings, Power, Clear all, a ✕, Why,
 		   Network Settings; not a day, Mute's or Do not disturb's box, or the Desktop sounds link */
 		if (!strcmp(k, "prev") || !strcmp(k, "next") || !strcmp(k, "open") || !strncmp(k, "qs:", 3) || !strcmp(k, "lock") || !strcmp(k, "settings") || !strcmp(k, "power")
-			|| !strcmp(k, "clear") || !strncmp(k, "nx:", 3) || !strncmp(k, "why:", 4) || !strcmp(k, "npo")) snd_click();
+			|| !strcmp(k, "clear") || !strncmp(k, "nx:", 3) || !strncmp(k, "why:", 4) || !strcmp(k, "npo") || !strcmp(k, "npsg")) snd_click();
 		fl_act(k, 0); if (FLK) fl_resize(); }
 	return TRUE;
 }
