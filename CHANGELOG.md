@@ -8,6 +8,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed (release): the release stopped after making the Linux terminal's new Debian image (its clean-up's unmount, already done,
+  failed and ended the script), so the 2026-12-04 beta was not built.
 - Fixed: closing a Linux Terminal tab or window ends what it was running, including programs that detach themselves (a tmux or
   screen server, setsid, nohup, sudo): Debian's `hollywood` kept starting programs that failed at once, dozens a minute, after its
   window had closed (the owner, 2026-12-03). The same when the shell exits, and when a Terminal's window goes without closing its
