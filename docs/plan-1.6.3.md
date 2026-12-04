@@ -3826,6 +3826,14 @@ makes it, typed at in a login shell on a pseudo-terminal (`qt/host/debterm163_t.
   asks once, then a second `sudo whoami` within 15 minutes does not ask; `curl -I https://debian.org` answers; `nano` and `less`
   open. (Debian's sudo inside Rudolf OS's user namespace is only checked here: CI runs it as real root in a chroot.)
 
+**Status (2026-12-04, Claude): a tab's programs end with it** (the owner, 2026-12-03: `hollywood` kept running after its
+window closed, its tmux server starting cmatrix after cmatrix, each failing at once). rudolf-debian marks each tab's shell
+(`RUDOLF_TERM=ID`, kept through sudo by `/etc/sudoers.d/rudolf-term`) and ends every process of the sandbox carrying that mark when
+the tab closes, when its shell ends, or after ten minutes with nothing asking for the tab (a window gone without closing it).
+iso/qt/host/debtermend163_t.sh 7/7 (background, setsid and nohup programs; another tab's and a Linux app's untouched).
+Known: a program that clears its environment (`env -i`) loses the mark and is not ended. A Debian set up before this release
+gets the sudo line when it is set up again; until then a program started with Debian's own sudo there is not ended.
+
 ### Part 22. One file chooser: File Explorer, for the desktop's apps, Oracle's pages and Linux apps (the owner, 2026-12-03 06:55 CST; both editions)
 The owner saved a picture from the Claude desktop app (a Linux app, Electron) and got GTK's own dialog on Debian's home folder: "Why does
 trying to save objects go to a place other than the desktop's own file explorer app?" Then: "Yes, add the fix to 1.6.3. Also, options in

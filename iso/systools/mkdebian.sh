@@ -57,6 +57,8 @@ grep -q '^rudolf:' $R/etc/passwd || {
 }
 for g in sudo audio video plugdev users; do sed -i "s/^\($g:x:[0-9]*:\)\(.*\)$/\1\2,rudolf/;s/:,rudolf$/:rudolf/" $R/etc/group; done
 mkdir -p $R/etc/sudoers.d; echo 'rudolf ALL=(ALL:ALL) ALL' > $R/etc/sudoers.d/rudolf; chmod 440 $R/etc/sudoers.d/rudolf
+# (1.6.3) a Terminal tab's mark kept through sudo, so what a tab started with sudo ends with the tab too (rudolf-debian.c term_end_all)
+echo 'Defaults env_keep += "RUDOLF_TERM"' > $R/etc/sudoers.d/rudolf-term; chmod 440 $R/etc/sudoers.d/rudolf-term
 mkdir -p $R/home/rudolf
 # "sudo" before Debian's sudo package is installed: su to root (same password as the user); Rudolf OS's own file
 # (1.6.3: asks on the terminal, so a command given input of its own works; rudolf-debian keeps it current in an installed Debian)

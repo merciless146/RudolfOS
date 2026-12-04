@@ -687,6 +687,42 @@ static void send_from(int fd, long long off, int done, int code)
 		ssize_t w = write(fd, tb + s, n); if (w <= 0) break; o += w;
 	}
 }
+/* 1.6.3 (the owner, 2026-12-03: Debian's `hollywood` run in a Terminal kept going after its window closed, its tmux server, no
+   longer drawn anywhere, starting cmatrix after cmatrix, each failing at once, ~20 a minute and dozens left behind): a Terminal
+   tab's programs end with the tab. Each tab's shell carries RUDOLF_TERM=ID, which every program started from it inherits, also
+   those that leave its session (setsid, nohup, a tmux or screen server, a daemon). When the tab closes (K), when its shell ends,
+   or when nothing has asked for the tab for TERM_IDLE seconds (ten minutes) (its window went without saying so), every process of the Debian
+   sandbox (its PID namespace, nothing else) carrying this tab's mark is ended: SIGHUP and SIGTERM, then SIGKILL 3 s later for
+   what is left. Another tab's programs, and the graphical apps (started without a mark), are never touched. */
+static int TERM_IDLE = 600;   /* (ten minutes: an open Terminal asks every 20 s, minimized or not) */
+static int term_marked(pid_t pid, const char *id, ino_t ns)
+{
+	char p[64]; struct stat st; snprintf(p, sizeof p, "/proc/%d/ns/pid", (int)pid); if (stat(p, &st) || st.st_ino != ns) return 0;
+	snprintf(p, sizeof p, "/proc/%d/environ", (int)pid); int f = open(p, O_RDONLY | O_CLOEXEC); if (f < 0) return 0;
+	static char b[65536]; ssize_t n = read(f, b, sizeof b - 1); close(f); if (n <= 0) return 0; b[n] = 0;
+	char want[64]; int wl = snprintf(want, sizeof want, "RUDOLF_TERM=%s", id);
+	for (ssize_t i = 0; i < n; i += strlen(b + i) + 1) if (!strncmp(b + i, want, wl) && b[i + wl] == 0) return 1;
+	return 0;
+}
+static int term_signal(const char *id, int sig)
+{
+	pid_t k = keeper_pid(); if (!k) return 0;
+	char p[64]; struct stat st; snprintf(p, sizeof p, "/proc/%d/ns/pid", (int)k); if (stat(p, &st)) return 0;
+	DIR *d = opendir("/proc"); if (!d) return 0; struct dirent *e; int n = 0;
+	while ((e = readdir(d))) { if (!isdigit((unsigned char)e->d_name[0])) continue; pid_t pid = atoi(e->d_name);
+		if (pid <= 1 || pid == getpid() || pid == k) continue;
+		/* (held by a pidfd before it is looked at, so the signal reaches the process checked, never another given its number since) */
+		int pf = (int)syscall(SYS_pidfd_open, pid, 0); if (pf < 0) continue;
+		if (term_marked(pid, id, st.st_ino)) { n++; if (sig) { syscall(SYS_pidfd_send_signal, pf, sig, NULL, 0); if (sig == SIGTERM) syscall(SYS_pidfd_send_signal, pf, SIGHUP, NULL, 0); } }
+		close(pf); }
+	closedir(d); return n;
+}
+static void term_end_all(const char *id)
+{
+	if (!term_signal(id, SIGTERM)) return;
+	for (int i = 0; i < 30; i++) { struct timespec ts = {0, 100000000}; nanosleep(&ts, NULL); if (!term_signal(id, 0)) return; }
+	term_signal(id, SIGKILL);
+}
 static int cmd_pty(const char *id, int root)
 {
 	for (const char *c = id; *c; c++) if (!isalnum((unsigned char)*c)) die("bad terminal id");
@@ -718,6 +754,7 @@ static int cmd_pty(const char *id, int root)
 		ioctl(s, TIOCSCTTY, 0); close(m);
 		dup2(s, 0); dup2(s, 1); dup2(s, 2); if (s > 2) close(s);
 		struct winsize ws = {30, 100, 0, 0}; ioctl(0, TIOCSWINSZ, &ws);
+		setenv("RUDOLF_TERM", id, 1);   /* (1.6.3: this tab's mark, inherited by all it starts: term_end_all) */
 		if (!root && !access("/etc/motd", R_OK)) { char *t = slurp("/etc/motd", NULL); if (t) { if (write(1, t, strlen(t)) < 0) {} free(t); } }
 		execl("/bin/bash", "-bash", NULL); _exit(127);
 	}
@@ -729,7 +766,8 @@ static int cmd_pty(const char *id, int root)
 	close(sv[0]);
 	if (m < 0) { unlink(sp); _exit(1); }
 	t_m = m;
-	waiter w[32]; int nw = 0, done = 0, code = 0; time_t ended = 0;
+	waiter w[32]; int nw = 0, done = 0, code = 0, ended_all = 0; time_t ended = 0, asked = time(NULL);
+	{ const char *ti = getenv("RUDOLF_TERM_IDLE"); if (ti && atoi(ti) >= 2) TERM_IDLE = atoi(ti); }   /* (shorter in tests) */
 	signal(SIGPIPE, SIG_IGN);
 	for (;;) {
 		struct pollfd p[34]; int np = 0;
@@ -740,7 +778,7 @@ static int cmd_pty(const char *id, int root)
 		if (!done && (p[1].revents & (POLLIN | POLLHUP | POLLERR))) {
 			char b[16384]; ssize_t n = read(m, b, sizeof b);
 			if (n > 0) tadd(b, n);
-			else { int st; done = 1; ended = now; if (waitpid(sh, &st, WNOHANG) > 0) code = WIFEXITED(st) ? WEXITSTATUS(st) : 1; }
+			else { int st; done = 1; ended = now; if (sh > 0 && waitpid(sh, &st, WNOHANG) > 0) { code = WIFEXITED(st) ? WEXITSTATUS(st) : 1; sh = -1; } }
 		}
 		if (p[0].revents & POLLIN) {
 			int cfd = accept4(ls, NULL, NULL, SOCK_CLOEXEC);
@@ -749,6 +787,7 @@ static int cmd_pty(const char *id, int root)
 				struct timeval tv = {5, 0}; setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
 				while (ln < 63 && read(cfd, &ch, 1) == 1 && ch != '\n') line[ln++] = ch;
 				line[ln] = 0;
+				if (line[0] == 'R' || line[0] == 'W' || line[0] == 'S') asked = now;
 				if (line[0] == 'R') {
 					long long off = 0; int wait = 20; sscanf(line + 2, "%lld %d", &off, &wait); if (wait < 0 || wait > 25) wait = 20;
 					if (off < tend || done || nw >= 32 || !wait) { send_from(cfd, off, done, code); close(cfd); }
@@ -762,8 +801,9 @@ static int cmd_pty(const char *id, int root)
 					if (rows > 0 && cols > 0 && rows < 500 && cols < 1000) { struct winsize ws = {rows, cols, 0, 0}; ioctl(m, TIOCSWINSZ, &ws); }
 					if (write(cfd, "ok\n", 3) < 0) {} close(cfd);
 				} else if (line[0] == 'K') {
-					if (!done) { pid_t pg = tcgetpgrp(m); if (pg > 0) kill(-pg, SIGHUP); kill(sh, SIGHUP); }
+					if (!done) { pid_t pg = tcgetpgrp(m); if (pg > 0) kill(-pg, SIGHUP); if (sh > 0) kill(sh, SIGHUP); }
 					if (write(cfd, "ok\n", 3) < 0) {} close(cfd);
+					if (!ended_all) { ended_all = 1; term_end_all(id); }
 				} else close(cfd);
 			}
 		}
@@ -771,7 +811,12 @@ static int cmd_pty(const char *id, int root)
 			if (w[i].off < tend || done || now >= w[i].until) { send_from(w[i].fd, w[i].off, done, code); close(w[i].fd); w[i] = w[--nw]; }
 			else i++;
 		}
-		if (done) { int st; if (waitpid(sh, &st, WNOHANG) > 0) code = WIFEXITED(st) ? WEXITSTATUS(st) : 1; if (now - ended > 30) break; }
+		/* (1.6.3: the shell itself ended, though a program it left still holds the terminal open, so its master never reads an end) */
+		if (!done) { int st; if (waitpid(sh, &st, WNOHANG) > 0) { code = WIFEXITED(st) ? WEXITSTATUS(st) : 1; done = 1; ended = now; sh = -1; } }
+		/* (the window went without closing its tab: nobody has asked for a while) */
+		if (!done && !nw && now - asked > TERM_IDLE) { pid_t pg = tcgetpgrp(m); if (pg > 0) kill(-pg, SIGHUP); if (sh > 0) kill(sh, SIGHUP); if (!ended_all) { ended_all = 1; term_end_all(id); } }
+		if (done && !ended_all) { ended_all = 1; term_end_all(id); }
+		if (done) { int st; if (sh > 0 && waitpid(sh, &st, WNOHANG) > 0) { code = WIFEXITED(st) ? WEXITSTATUS(st) : 1; sh = -1; } if (now - ended > 30) break; }
 	}
 	unlink(sp); _exit(0);
 }
