@@ -14,7 +14,7 @@
  *                                      scanner of SANE's drivers (sane:usb:VVVV:PPPP, step 3: the devices helper's "scanusb
  *                                      allow|done UID", its device node given to that user and back). One scan at a time.
  *   POST scan/cancel                   the running scan stopped (it keeps nothing of the page it was on)
- *   GET  scan/page?session=S&name=N    a page of the session (page-N.png, preview.png), read as that user
+ *   POST scan/page?session=S&name=N    a page of the session (page-N.png, preview.png), read as that user
  *   POST scan/save?session=S&format=pdf|png|jpeg&pages=N,N,...[&to=REL]
  *                                      the pages into one file (rudolf-scan save, as that user): with to= into the account's
  *                                      own folder (REL: Documents/Scan 1.pdf, below one of its folders; never over a file;
