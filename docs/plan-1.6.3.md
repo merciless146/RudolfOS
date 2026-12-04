@@ -3989,8 +3989,9 @@ partly built. None of them makes the beta wrong. What a promotion to stable wait
 - **Part 14 and Part 15:** built. Game mode does not yet cover the lock screen and the sign-in prompts.
 - **Part 16:** built (#899, #919), with the page's test in `format-check.yml`. Left: the QEMU check with a USB stick device,
   and whether the typed confirmation is the stick's own name rather than the new one (the owner's).
-- **Part 18:** LitePoint and Fade are in on Chromium and Lite; Zoom, Reveal and None, and each suite's small preview, are
-  not. Native draws LitePoint alone (item 7, "not at first"): Fade is named "not on the native desktop yet" there.
+- **Part 18:** LitePoint and Fade are in on Chromium and Lite, and the panel's small preview is in on both editions (LitePoint
+  on Native, whose desktop draws that alone); Zoom, Reveal and None are not, and neither is the rest of item 4/6's frames for
+  every suite. Native draws LitePoint alone (item 7, "not at first"): Fade is named "not on the native desktop yet" there.
 - **Part 19:** items 1 to 4 are built. The Drivers page and its "held" box, and item 5 (older cards), are not. No release has
   been built with an extension yet, and no NVIDIA computer has checked it.
 - **Part 20:** items 1, 2, 3a to 3d, 6 and 7 are in; 3e and WebRTC moved to 1.6.4. Find in page and reader mode on saved

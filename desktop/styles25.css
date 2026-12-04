@@ -134,7 +134,8 @@ html.dark .stat{background:#0b1220;color:#94a3b8}html.dark .term{background:#000
 .oob label.ck{display:flex;gap:8px;align-items:center;padding:4px 0}
 .dark .win a[href],.dark .rmodal a[href]{color:#93c5fd}.dark .win a[href]:visited{color:#c4b5fd}
 .wn-m.pop{animation:none}.wn2{overflow:visible}
-.icprev{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;padding:8px;border-radius:8px;background:var(--prevbg,#0f766e)}.icprev img{width:32px;height:32px}
+.icprev{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;padding:8px;border-radius:8px;background:var(--prevbg,#0f766e)}
+.trpv{display:flex;align-items:center;gap:10px}.trpv canvas{display:block;width:160px;height:64px}.icprev img{width:32px;height:32px}
 .icsw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;border:1px solid #0005}
 .ics-bare #desk .ic img.ico{filter:drop-shadow(0 1px 2px #000a)}
 .icdyn-light #desk .ic span{color:#111827!important;text-shadow:0 0 3px #fff,0 0 2px #fff!important}.icdyn-dark #desk .ic span{color:#fff!important;text-shadow:0 1px 3px #000,0 0 2px #000!important}
