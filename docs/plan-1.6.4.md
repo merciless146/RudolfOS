@@ -663,6 +663,76 @@ base layer.
 6. **Who:** Freebuff (page and native drawing, with the page's own as the model); Claude reviews the colour function's
    contrast checks.
 
+### Part 14. A new file key, and the development link never sends a session's keys (the owner, 2026-12-04; all three engines)
+**Why.** On 2026-12-03, a read-only development-link command (`res/000700.json` in the owner's private devlink repository) printed
+`/run/rudolf/native-session`. That file holds the signed-in account's **password key** and **file key**, one per line. The
+command's redaction matched lines by a word they don't contain, so both values for the owner's account were committed to the
+repository. The branch's history was rewritten on 2026-12-04.
+
+A new password replaces the password key, because the file key is sealed again under a new salt. It does **not** replace the
+file key: `acRekey` (acct50.js) and rudolfd only seal the same file key again. The account's home folder key is made from the
+file key (HKDF-SHA-512, rudolfd-home.inc, fscrypt v2), so a copy of the disk still opens with the leaked value. Rudolf OS has
+no way to make a new file key. This part adds one, and closes the hole the value left through.
+
+Claude's: rudolfd, the keys and the account's files. Settings' page and rows may go to Freebuff once the request is there.
+
+1. **What the file key seals, listed from the code first.** Before any code changes, list every place the file key is used or
+   made into another key. Known today:
+   - the home folder's fscrypt key (rudolfd-home.inc);
+   - the page's records sealed with it (core25.js, home56.js; C:\'s files and each account's Downloads since 1.5.5);
+   - Oracle's and Tor's stored data (oraenc60.js, tor59.js);
+   - the one-app records (oneapp59.js);
+   - the fingerprints (PERSIST/fprint/ACCOUNT, Part 7);
+   - the security keys' copies (fido61.js, rudolfd-fido.inc);
+   - the administrators' copies (acct50.js).
+
+   The list goes into this part before item 2 starts. Anything left off the list would stay sealed under the old key and be
+   lost.
+2. **Make a new file key: User Settings › Sign-in options › "Make a new file key…"**, for the signed-in account only.
+   - **Asked for:** the password, and one of the account's security keys when keys are required.
+   - **Said first:**
+     - what it does: copies of the disk made from now on need the new key;
+     - what it can't do: copies already made still open with the old key, and on an SSD the old encrypted blocks can stay
+       until they are overwritten;
+     - how much free space it needs: as much as the home folder holds, because fscrypt can't change a folder's key in
+       place.
+   - **What rudolfd then does, as root:**
+     - a. makes a new random file key;
+     - b. makes a new home folder beside the old one with the new key's policy, and copies the files in as the account's
+       user, keeping owners, modes, times and links;
+     - c. seals again everything item 1 lists, under the new key;
+     - d. makes new copies for the password, each security key, and the administrators;
+     - e. swaps the folders, then removes the old key from the kernel and deletes the old folder.
+   - **A journal (`/persist/etc/rekey/ID`) makes it safe against power loss:**
+     - until step e, the old key and folder are untouched and the account opens as before;
+     - after a stop, the next sign-in finishes the change or rolls it back, and never mixes the two;
+     - System health records it, with no value in it.
+   - **Never offered:** on Guest; to an administrator for another account (that needs the account's own files open); while
+     a Linux, Windows or Debian program of the account is running (it is asked to close them first).
+3. **The development link never sends a session's keys.** A devlink `sh` command runs as root and its output becomes a git
+   commit. Redacting by words in the script is not enough, as `res/000700.json` showed. rudolf-devlink therefore does three
+   things itself:
+   - it refuses `get` of the files that hold secrets: `/run/rudolf/native-session`, `native-locked`, rudolfd's token, the
+     keyring, `/persist/etc/fido/` and `/persist/etc/rekey/`, the devlink's own token, and the release keys' files;
+   - before writing a result, it replaces any exact copy of the values those files hold (the session's password key and
+     file key, in hex and base64, and rudolfd's token) in `stdout`, `stderr` and sent files with "(a secret, removed)";
+   - it notes in the result that it did, without saying where.
+
+   This is a last check, not permission to read those files: `docs/DEVLINK.md` says not to, for people and agents alike.
+- **Tests:**
+  - a host test of item 2's request on a loop-mounted ext4 with fscrypt: files, modes, links and a 1 GB file kept; the old
+    key and its folder gone; the old value opening nothing in the new folder;
+  - power cut at each step, with the next sign-in finishing or rolling back;
+  - too little free space refused before anything changes;
+  - the page's records and the copies (password, two simulated keys via `vfido.py`, an administrator) all opening with the
+    new key;
+  - for item 3: `cat /run/rudolf/native-session` and `get` of it, run through the link against a stand-in, give no value in
+    the result.
+- **Not here:**
+  - "Encrypt my data"'s own key (each account's copy opens with its password, docs/security-keys.md);
+  - the release and Secure Boot keys (1.6.3 Part 0);
+  - making a disk copy taken before the change unreadable, which no software can do.
+
 ## The order
 The owner's list is the gap analysis' ranking, and this plan keeps that numbering: Part 1 is a security gap, Part 5
 continues code that is in review today, Part 6 is the one part a person feels every day, and Parts 2, 3 and 4 are the
@@ -689,6 +759,8 @@ longest (Part 4 needs a Windows computer to test on).
     a drive kind of its own), item 5 as they land.
 13. **Part 13** — security keys with a real key: whenever the owner has the ThinkPad and the key at hand. Nothing else
     waits on it, and a fault it finds is fixed before anything else in rudolfd's key code.
+14. **Part 14** — a new file key and the link's own check: item 3 first, as it is small and stops the next leak. Then item 1's
+    list, then item 2, before Part 8 and Part 9 change how the account's folder is encrypted.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
@@ -711,6 +783,7 @@ per-part figures the plans already record:
 | 11. Debian's setup, starting tools | 0 (chosen tools downloaded at setup: about 6 MB, about 20 MB on disk with the defaults) | 0 |
 | 12. File Explorer's reach | to be measured (libmtp, obexd small; rclone ~60 MB if chosen) | 0 (nothing runs until a device or a cloud is opened) |
 | 13. Security keys, a real key | 0 (libfido2 is in the base since 1.6.1) | 0 |
+| 14. A new file key; the link's check | 0 (rudolfd and rudolf-devlink code) | 0 (free space equal to the home folder, only while the change runs) |
 
 1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
 signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.
