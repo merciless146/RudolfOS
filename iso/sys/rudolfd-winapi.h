@@ -596,6 +596,7 @@ static const char *const WINAPI_APPS[] = {   /* (1.6.2 Part 39) the native apps 
 	"net/dhcp",
 	"net/hotspot",
 	"net/metered",
+	"net/portal",
 	"net/static",
 	"oracle/ext",
 	"oracle/extwin",
