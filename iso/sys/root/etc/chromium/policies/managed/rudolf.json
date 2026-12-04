@@ -4,6 +4,7 @@
   "PromptForDownloadLocation": false,
   "DownloadRestrictions": 0,
   "SafeBrowsingProtectionLevel": 0,
+  "AlternateErrorPagesEnabled": false,
   "InsecureContentAllowedForUrls": [
     "http://*"
   ],

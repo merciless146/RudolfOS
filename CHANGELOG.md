@@ -8,6 +8,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Changed: Oracle's Chromium no longer asks Google whether a network wants you to sign in (its "Connect to network" page, whose
+  Connect could not open anything in Oracle): Rudolf OS's own check does that now. Measured first: from a Tor window, Chromium's
+  check had gone through Tor, never straight from this computer.
 - New (first part): **networks that ask you to sign in first** (hotels, schools, libraries, cafés, guest networks; the owner,
   2026-12-04, prioritized after Oracle showed Chromium's "Connect to network" with nowhere to go): Rudolf OS now notices them.
   When a network is joined, and every 5 minutes while a sign-in is waiting, one plain request is made to Firefox's check

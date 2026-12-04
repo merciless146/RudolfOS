@@ -4035,6 +4035,10 @@ only what comes in, and Oracle does not force encrypted DNS, so the network's pa
    `www.gstatic.com`): Rudolf OS's check replaces it, so Google is no longer asked at all, and a window that reaches a portal
    gets item 2's note and Sign in…, not Chromium's page. Whether Chromium's own check from a **Tor** window went outside Tor
    (straight to Google from this computer's address) is measured first and said in the PR; with the detection off it cannot.
+   **Measured (2026-12-04, iso/qt/native/crportal163_t.sh):** it did not: behind a SOCKS proxy (a Tor window's
+   `--proxy-server`), Chromium's check (`connectivitycheck.gstatic.com/generate_204`, made on a certificate error) went
+   through the proxy, and nothing went straight from this computer. Turned off by the policy `AlternateErrorPagesEnabled`
+   false (rudolf.json), which also ends Chromium's other "resolve network errors" requests to Google.
 10. **Tor windows never make the check, and the check never goes through Tor.** It is made once per network by rudolfd,
    outside every browser window, because behind a portal Tor cannot even start; a Tor window, like Tor itself, waits for the
    sign-in (item 4). Using a different check address for Tor windows would hide nothing: the network sees this computer either

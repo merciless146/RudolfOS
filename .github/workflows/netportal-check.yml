@@ -3,12 +3,14 @@ name: Sign-in networks check
 # network that asks you to sign in first (rudolfd-netportal.inc), compiled from rudolfd.c, in a network namespace of its own with
 # a stand-in network answering as Firefox's check (the main one) and Ubuntu's (its back-up) would, or as a portal does
 # (iso/qt/host/netportal163_t.sh: online, a redirect, another page, a private address, no internet, the addresses refused,
-# the request itself and its child's uid, the main loop's events and timing, Settings' switch, net/status). Nothing is published.
+# the request itself and its child's uid, the main loop's events and timing, Settings' switch, net/status). And Chromium's own
+# check off by the policy (items 9 and 10; iso/qt/native/crportal163_t.sh: measured with Playwright's Chromium behind a stand-in
+# SOCKS proxy, as a Tor window is). Nothing is published.
 on:
   workflow_dispatch:
   push:
     paths: ['iso/sys/rudolfd-netportal.inc', 'iso/sys/rudolfd.c', 'iso/qt/host/netportal163_t.sh', 'iso/qt/host/fixtures/netportal.c',
-      '.github/workflows/netportal-check.yml']
+      '.github/workflows/netportal-check.yml', 'iso/sys/root/etc/chromium/policies/managed/rudolf.json', 'iso/qt/native/crportal163_t.sh']
 permissions: {contents: read}
 jobs:
   rudolfd:
@@ -20,3 +22,13 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev libssl-dev >/dev/null
       - name: rudolfd's check on a stand-in network (root, private network and mount namespaces)
         run: sudo sh iso/qt/host/netportal163_t.sh
+
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Chromium (Playwright's)
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: Chromium's own check, through the proxy and then off by the policy (root, private network and mount namespaces)
+        run: sudo env NODE_PATH=$PWD/node_modules sh iso/qt/native/crportal163_t.sh
