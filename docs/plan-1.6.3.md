@@ -4375,6 +4375,8 @@ The short, agent-only work of 1.6.4, moved (the owner, 2026-12-05 18:10 UTC, "Ye
 ### Part 30. The development link never sends a session's keys (from 1.6.4 Part 15, item 3)
 **Moved here from 1.6.4 (its Part 15, item 3) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). The item's text is as 1.6.4 had it; the rest of that part stays in 1.6.4.
 
+**Status (2026-12-05, Claude): merged (#1012, 19:03 UTC).** `get` of the files that hold secrets refused (their real path); the session's password key and file key (hex either case; base64 padded, unpadded, URL-safe), rudolfd's token and the link's own token replaced with "(a secret, removed)" in stdout, stderr and sent files; the result's `secretsRemoved` says so, never where. Test: `iso/qt/host/devlink163_t.py`. **Waiting on the owner's check** (in #1012): on the Vivobook with the link on, `cat /run/rudolf/native-session` comes back with the keys removed, `get` of it refused, ordinary files and screenshots unchanged.
+
 1. **The development link never sends a session's keys.** A devlink `sh` command runs as root and its output becomes a git
    commit. Redacting by words in the script is not enough, as `res/000700.json` showed. rudolf-devlink therefore does three
    things itself:
