@@ -880,6 +880,51 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
   and mirrored again after removing it; another Windows program or two unchanged; `rudolf-wine` installed and removed on the
   Dell.
 
+### Part 19. One title bar: the app's own bar and its ⋮ menu folded into Rudolf's (the owner, 2026-12-05)
+**The owner, 2026-12-05 (16:45 UTC), with a photo of Oracle on the ThinkPad:** "In 1.6.4, This options button and menu needs
+to be merged with the regular Oracle taskbar on all three engines by default. The same needs to be done for other
+applications. Add a button with the same three-vertical-dot format on applications that need it which allow you to either
+see the applications properties or toggle the application's own proprietary taskbar. Whenever this option is toggled on or
+off its session state persists so that if the user closes the application's window and re-opens it later, it uses either the
+Rudolf taskbar or the application's own. Rudolf's own taskbar still always appears, though."
+
+**Words:** the owner's "taskbar" here is a window's **bar along its top**: Rudolf's own (the window's title, ─ □ ✕, which
+every window keeps, always) and an app's own (the extra bar an app draws itself, as Chromium does for an installed web app:
+its ⋮ with App info, Copy URL, Uninstall…, Zoom, Print, Find and edit). Rudolf OS's taskbar along the bottom of the screen
+is not changed by this part.
+
+**What the photo shows:** Oracle's window on Native carries **two bars**: Rudolf's, and under it Chromium's own bar for the
+shell (an Isolated Web App), with Chromium's ⋮ menu. That menu repeats what Oracle's ≡ menu already has and adds
+**"Uninstall Rudolf OS…"**, which removes the desktop's own shell from Chromium: it must not be one click away.
+
+1. **Oracle, on all three engines, by default:** Chromium's own bar is gone (the shell's web app asks for no frame of its
+   own: its manifest's display mode, where the shell's bundle is built, so Chromium draws only the page), and what its ⋮
+   menu had moves into Oracle's ≡ menu: App info (as "About Oracle"), Copy address, Zoom (− 100 % + and full screen), Print…,
+   Find and edit. **Uninstall… is not carried over** (the shell is part of the system and is updated with it). Lite and
+   Chromium mode show the same single bar and the same menu (Chromium is the baseline: Native and Lite are compared with it).
+2. **A ⋮ on Rudolf's bar, for apps that need it:** an app that draws a bar of its own (Chromium's and Electron's own frames,
+   GTK's header bars, a Windows program's own title bar through Wine, Qt's) gets a ⋮ on Rudolf's bar, left of ─ □ ✕, in the
+   same style as Oracle's, with:
+   - **Properties…**: the app's properties, as the desktop already shows them (its name, kind, where it comes from, its
+     version, its permissions where Rudolf OS keeps any);
+   - **Use the app's own bar** (a switch): off, the app's own bar is hidden wherever the app allows it (Chromium and
+     Electron: no frame of their own; GTK: its header bar kept from drawing as a title bar; Wine: Rudolf's frame only; Qt:
+     no client-side frame), and the app's own menu, if it has one Rudolf OS can reach, is listed under ⋮; on, the app draws
+     its own bar under Rudolf's as it does today. An app that cannot hide its own bar shows the switch greyed, saying why.
+   - Apps that draw no bar of their own (Rudolf's own apps) get no ⋮.
+3. **Remembered:** the switch is kept per app and per account, beside the account's other settings (not in the browser's
+   storage), and used the next time the app's window opens, after a restart too. Default: **off** (one bar), as the owner
+   asked for Oracle. Settings › Apps lists each app's choice and can change it.
+4. **Rudolf's own bar always stays:** no choice hides it, on any engine, for any app (the window's title, ─ □ ✕ and the ⋮).
+- **Tests:** per engine, Oracle's window has one bar and its ≡ menu has the moved items and no Uninstall (compared with
+  Chromium's pictures under the usual limit); an app fixture of each kind (a Chromium app, a GTK app with a header bar, a Wine
+  program) gets the ⋮, Properties opens, the switch hides and shows its own bar, and is remembered after the window is
+  closed and opened again and after a restart; Rudolf's bar is there in every case.
+- **Who:** Freebuff (the page, Native and Lite, with the page's own as the model); Claude reviews the shell's manifest change
+  (the shell's web app is part of the system's trust: its permissions must not widen) and where the choice is stored.
+- **The owner's checklist:** Oracle on all three engines with one bar and its menu; Claude, Freebuff and a Wine program with
+  the ⋮, its switch both ways, and the choice kept after closing the window and after a restart.
+
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
@@ -918,13 +963,16 @@ Part 4 moved back to 1.6.3 as its Part 12 on 2026-11-29, so it is in neither sta
    Stage B, item 1.
 11. **Part 16, items 1, 3, 6, 4 and 7** -- the workspace buttons' menu, + and -, the preview, priority and dragging (Freebuff).
     Item 5 (suspend and restore) is built once it is measured in QEMU; item 2 (phones and TVs) waits on Stage B, item 1.
-12. **Part 10** -- Oracle for web developers: item 3 (the tab's memory) first, then item 1 (View source, Freebuff), then item 2
+12. **Part 19** -- one title bar: Oracle's own bar and Chromium's ⋮ folded into Oracle's ≡ on all three engines (no
+   Uninstall there), then the ⋮ on Rudolf's bar for apps with a bar of their own, its switch remembered per app (Freebuff;
+   Claude reviews the shell's manifest and where the choice is kept).
+13. **Part 10** -- Oracle for web developers: item 3 (the tab's memory) first, then item 1 (View source, Freebuff), then item 2
     (Inspect) once its first step shows how Chromium's DevTools opens for a tab.
-13. **Part 11** -- Debian's setup, starting tools: the page to Freebuff, the setup request and its fixed list Claude's.
-14. **Part 14** -- windows coloured by the theme (Freebuff; Claude reviews the colour function's contrast).
-15. **Part 3** -- device firmware, seen and not touched: `fwupd` read-only, its page (Freebuff; Claude reviews that nothing
+14. **Part 11** -- Debian's setup, starting tools: the page to Freebuff, the setup request and its fixed list Claude's.
+15. **Part 14** -- windows coloured by the theme (Freebuff; Claude reviews the colour function's contrast).
+16. **Part 3** -- device firmware, seen and not touched: `fwupd` read-only, its page (Freebuff; Claude reviews that nothing
     can write firmware).
-16. **Part 17** -- the four transition suites held from 1.6.3: `main` merged into #955, #956, #961 and #964, their checks rerun
+17. **Part 17** -- the four transition suites held from 1.6.3: `main` merged into #955, #956, #961 and #964, their checks rerun
     (Freebuff). Last, as nothing waits on them.
 
 ### Stage B: with the owner, by priority
@@ -946,7 +994,8 @@ Part 4 moved back to 1.6.3 as its Part 12 on 2026-11-29, so it is in neither sta
 8. **Part 2** -- a real signed extension installed from a file, removed, and the next start.
 9. **Part 16** -- two monitors on the Dell, a phone or TV over USB or Bluetooth, and item 5's suspend and restore measured on the
    owner's devices.
-10. **Parts 10, 11, 14, 17, 18 and 3** -- their checklists (Part 18: Starport GE's titles with Rudolf's Wine): Ctrl+U and Inspect; Debian set up on the Dell with the defaults; the theme's
+10. **Parts 10, 11, 14, 17, 18, 19 and 3** -- their checklists (Part 18: Starport GE's titles with Rudolf's Wine; Part 19: one
+    bar for Oracle, the ⋮ and its switch kept): Ctrl+U and Inspect; Debian set up on the Dell with the defaults; the theme's
     colours and the transition suites on all three engines; the firmware page listing the ThinkPad's and the Vivobook's devices.
 11. **Part 7** -- fingerprints with a real reader, whenever one is at hand. Nothing else waits on it.
 
@@ -976,6 +1025,7 @@ per-part figures the plans already record:
 | 16. The workspace buttons | 0–1 MB (the page and Native's menu and previews) | 0 at idle; a suspended workspace gives its memory back (to be measured, item 5) |
 | 17. The transition suites | 0 (the page's CSS and Native's tables) | 0 |
 | 18. Rudolf OS's own Wine (Library) | 0 in the system image; a ~150-250 MB download, only if installed | 0 (it replaces Debian's Wine, not beside it) |
+| 19. One title bar, the app's ⋮ | 0 (the page, Native's frame, a setting per app) | 0; Oracle's window a bar shorter |
 
 1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
 signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.
