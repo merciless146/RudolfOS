@@ -635,6 +635,14 @@ device open, so the switch stops it before unloading the camera's driver and sta
   the library and the offset now, as the App Store's crash list already did ("… stopped (segmentation fault in
   libc.so.6+7f3c1a200000+1a0000)"): only that, never memory contents, a program's arguments or a register dump
   (crashwhere163_t.sh).
+- Fixed: **Chromium mode's 90-second white screen at every start** (the owner's ThinkPad, 2026-12-05: every Chromium start took
+  about 105 s). The shell (an Isolated Web App) failed 6 s in and its window went away (the session's log: "the shown window
+  (RudolfDesktop) went away"; Chromium: "isolated_web_apps/url_loading/utils.cc: Failed to parse integrity block:
+  FILE_ERROR_FAILED"), and the session still waited 90 s for a heartbeat that could not come. The display now notes the desktop's
+  window gone (/run/rudolf/desktop-window-gone, cleared when the window is back), and the session falls back to the desktop page
+  as soon as the note is 2 s old with no heartbeat (~10 s, not 90), and remembers the shell's failure with that bundle's own sha
+  under /persist, so later starts go straight to the desktop page until a new shell arrives (an update writes a new shell.sha).
+  Never by weakening anything: Secure Boot, signing and the integrity checks are as they were (shellfast163_t.sh).
 - Fixed: **on the native desktop, a sign-in page opened in a plain Chromium window** (the owner: "a regular occurrence for a
   while": `gh auth login`'s github.com/login/device, and "Sign in with Google" from a site in Oracle, in a window with
   Chromium's own tab strip and address bar). The page still sent the sites that sign in, and every `window.open` pop-up, to the

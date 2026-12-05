@@ -1271,6 +1271,9 @@ static void fit_windows(void)
 		if (!chromium && !is_web(kids[i]) && class_has(kids[i], "chrom", NULL)) chromium = kids[i];
 	}
 	if (!desktop) desktop = chromium;
+	/* 1.6.3 (Part 2): the desktop's window is back: the session's note that it had gone is cleared */
+	static int gone_noted;
+	if (desktop && gone_noted) { unlink("/run/rudolf/desktop-window-gone"); gone_noted = 0; }
 	/* XQueryTree lists children bottom to top */
 	for (unsigned i = 0; i < n; i++) {
 		XWindowAttributes wa;
@@ -1323,7 +1326,11 @@ static void fit_windows(void)
 		if (!want) {
 			/* the shown window went away: another window of the same app, else the desktop */
 			for (int k = napps; k-- > 0;) { XClassHint ch = {0}; if (XGetClassHint(dpy, apps[k], &ch)) { if (ch.res_class && wm_last_class[0] && !strcmp(ch.res_class, wm_last_class)) want = apps[k]; if (ch.res_name) XFree(ch.res_name); if (ch.res_class) XFree(ch.res_class); } if (want) break; }
-			if (want) wm_show(want); else { fprintf(stderr, "display: the shown window (%s) went away - back to the desktop\n", wm_last_class[0] ? wm_last_class : "?"); wm_write("desktop"); }
+			if (want) wm_show(want); else {
+				/* 1.6.3 (Part 2): the desktop's own window went away (the shell's, on Chromium mode): noted for the session,
+				   which falls back to the desktop page at once instead of waiting 90 s for a heartbeat that cannot come */
+				if (wm_last_class[0] && !strcasecmp(wm_last_class, "RudolfDesktop")) { int f = open("/run/rudolf/desktop-window-gone", O_WRONLY | O_CREAT | O_TRUNC, 0644); if (f >= 0) close(f); gone_noted = 1; }
+				fprintf(stderr, "display: the shown window (%s) went away - back to the desktop\n", wm_last_class[0] ? wm_last_class : "?"); wm_write("desktop"); }
 		} else { XClassHint ch = {0}; if (XGetClassHint(dpy, want, &ch)) { if (ch.res_class) snprintf(wm_last_class, sizeof wm_last_class, "%s", ch.res_class); if (ch.res_name) XFree(ch.res_name); if (ch.res_class) XFree(ch.res_class); } }
 	} else if (!strcmp(wm_mode, "game") || !strcmp(wm_mode, "web")) {
 		int webm = !strcmp(wm_mode, "web");
