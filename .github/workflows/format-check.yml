@@ -15,7 +15,7 @@ name: Format a USB stick check
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/sys/rudolf-drives.c', 'iso/sys/rudolf-fmtcheck.h', 'iso/sys/rudolfd-format.inc', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/format.sh',
+    paths: ['iso/sys/rudolf-drives.c', 'iso/sys/rudolf-fmtcheck.h', 'iso/sys/rudolfd-format.inc', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/format.sh', 'iso/sys/root/usr/lib/rudolf/devplug',
       'iso/qt/host/formathelper163_t.sh', 'iso/qt/host/formatapi163_t.sh', 'iso/qt/host/fixtures/formatapi.c', '.github/workflows/format-check.yml',
       'desktop/format163.js', 'desktop/files25.js', 'desktop/storage56.js', 'desktop/stick30.js', 'desktop/build19.py', 'iso/qt/shell2/format163_t.js',
       'iso/qt/host/formatusb163_t.py']

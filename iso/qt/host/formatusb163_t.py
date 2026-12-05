@@ -13,6 +13,8 @@
 # what .github/workflows/format-check.yml downloads). A release before 1.6.3 (no drives/format: 404) is SKIPPED: the check
 # starts with the beta that has the request. Not run: the page's own dialogs (iso/qt/shell2/format163_t.js, the stand-in
 # rudolfd), and the refusals that need a real kernel re-read or a private mount namespace (qt/host/formatapi163_t.sh).
+# This tree's format.sh and devplug are put in place of the release's before the checks (each said: the same or changed),
+# so a branch's change to Format or to devplug's mount is what is checked.
 import os, sys, time, re, json, subprocess, shutil, struct, base64
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE); ISO = os.path.dirname(QT)
 sys.path.insert(0, os.path.join(QT, 'sb')); sys.path.insert(0, QT); sys.path.insert(0, ISO)
@@ -137,6 +139,13 @@ try:
     if not (isinstance(TOK, str) and len(TOK) > 20): raise SystemExit
     open(os.path.join(W, 'tok'), 'w').write(TOK)
     f = os.path.join(W, 'tok'); g.put(f, '/tmp/tok163usb', '600')
+    # this tree's Format and devplug put in place of the release's (each said: the same or not), so a branch's change to
+    # them is what is checked here, as beside63_q.py does with the install scripts; the release's own when they are the same
+    LIBR = os.path.join(ISO, 'sys', 'root', 'usr', 'lib', 'rudolf')
+    for n in ('format.sh', 'devplug'):
+        g.put(os.path.join(LIBR, n), f'/tmp/{n}.tree', '755')
+        out(run(g, f"cmp -s /tmp/{n}.tree /usr/lib/rudolf/{n} && s=same || s=changed; {{ {{ cp /tmp/{n}.tree /usr/lib/rudolf/{n}.new && mv -f /usr/lib/rudolf/{n}.new /usr/lib/rudolf/{n}; }} 2>/dev/null || "
+                   f"mount --bind /tmp/{n}.tree /usr/lib/rudolf/{n}; }} && cmp -s /tmp/{n}.tree /usr/lib/rudolf/{n} && echo \"this tree's {n}: $s\"", 60).strip())
     # the sticks: sizes from the kernel (the new one 256 MiB, the shop's 512 MiB)
     o = run(g, "for d in /dev/sd?; do [ -r /sys/block/${d#/dev/}/size ] && echo ${d#/dev/} $(cat /sys/block/${d#/dev/}/size); done; echo; findfs LABEL=RUDOLFDATA", 60)
     out(o)
@@ -162,7 +171,8 @@ try:
     # test asks the kernel itself, so a failure says why -- never mounts it for the product)
     o2 = run(g, f"for _i in $(seq 1 30); do mount | grep -q ' /media/{NEW}1 ' && break; sleep 1; done; ls -d /media/{NEW}1 2>&1; "
                 f"echo again > /media/{NEW}1/AGAIN.TXT && sync && cat /media/{NEW}1/AGAIN.TXT; echo; mount | grep /media/{NEW}1; blkid /dev/{NEW}1; "
-                f"grep -i exfat /proc/filesystems; mkdir -p /mnt/x; mount -t exfat -o ro /dev/{NEW}1 /mnt/x 2>&1; umount /mnt/x 2>/dev/null; dmesg | tail -5", 240)
+                f"grep -i exfat /proc/filesystems; mkdir -p /mnt/x; mount -t exfat -o ro /dev/{NEW}1 /mnt/x 2>&1; umount /mnt/x 2>/dev/null; cat /run/rudolf/devices; tail -4 /run/rudolf/udev-run.log; "
+                f"dmesg | grep -i -E 'exfat|{NEW}' | tail -8", 240)
     i = api(g, 'drives/format-info?dev=' + NEW)
     ok('3. exFAT: formatted, the system mounts it again, a file written and read back, the name as given', code(o) == '200' and j.get('status') == 0
        and 'again' in o2 and 'exfat' in o2 and 'Photos' in o2 + i and '"exfat"' in i, [code(o), j.get('log'), o2, i])
