@@ -733,6 +733,96 @@ Claude's: rudolfd, the keys and the account's files. Settings' page and rows may
   - the release and Secure Boot keys (1.6.3 Part 0);
   - making a disk copy taken before the change unreadable, which no software can do.
 
+### Part 15. The taskbar's workspace buttons: a menu, more workspaces, priority, suspending, previews (the owner, 2026-12-05; all three engines)
+The owner: "Right-click menu for the three workspace buttons on the taskbar, showing "set workspace priority...", "set
+workspace to... (Monitor 1/2/3/etc, Phone 1/2/3/etc, TV 1/2/3/etc)", "suspend/restore workspace (halts all memory-intensive
+processes and soft-closes the workspace, keeping a memory of the workspace's status at time of suspension)", and "open/close
+workspace". Suspending or closing a workspace changes the user's desktop for the assigned monitor to whatever workspace that
+monitor was previously displaying that is still open. Restoring or opening a workspace changes the user's desktop/monitor view
+to that workspace instead. Setting a workspace to an available monitor/phone/tv automatically opens it there or moves it from
+where it previously was. A small workspace button with a "+" instead of a number shows next to the third button, which opens a
+fourth/fifth/sixth workspace in succession. Each workspace opened creates its button rightmost on the workspace list, with the
+others being moved to the left. A workspace button with a "-" appears leftmost on the workspace button list when four or more
+workspaces are created/opened, which removes the highest numbered workspace when left-clicked and when right-clicked lets the
+user select which workspace to close. Three workspace windows is the minimum for the workspace list on the taskbar, with one
+workspace being open the bare minimum. Workspaces with priority (up to 3 workspaces) will show in the workspace list as colored
+bright red by default (different colors can be set for priority workspace buttons in the display properties), with suspended
+workspace buttons showing as faded. Setting a workspace as a priority workspace restores it automatically if it's suspended, and
+suspending a workspace removes priority status. Instead of a tooltip, hovering the mouse over a workspace button shows a small
+preview window above/below/next to the taskbar and centered above/below/next to the workspace button (above/below/next being
+dependent on which taskbar orientation the user has selected for the desktop). Moving the mouse inside of the workspace preview
+shows the tooltip with the calculated memory being used within that workspace, and clicking it selects and changes the monitor's
+view to the workspace. Right-clicking the preview gives the same right-click menu as right-clicking the workspace's button
+directly."
+
+Today: three workspaces, fixed (`NWS=3`, desktop/shell25.js); the taskbar's buttons are drawn by `wswDraw` with a plain
+`title` tooltip ("Workspace N", "(empty)"); `wsGo(n)` shows a workspace; each monitor shows one workspace (desktop/mon61.js:
+`MONS[k].ws`, `monShow`, Display Properties › Displays); Ctrl+Alt+←/→ and the touch swipe step between them. The native
+shell keeps its own workspaces (iso/sys/rudolf-native.c). Chromium is the baseline: each item is built in the page first,
+then the same in Native's shell and checked against Chromium's pictures (Lite runs the page).
+
+1. **The menu** (right-click on a workspace button, and on its preview, item 6): **Set workspace priority…**, **Set workspace
+   to…** (a submenu: Monitor 1, 2, 3…; Phone 1, 2, 3…; TV 1, 2, 3…, each only when it is there; the one it is on ticked),
+   **Suspend workspace** / **Restore workspace** (one or the other, as it is), **Open workspace** / **Close workspace**. Keyboard
+   reachable (the menu key, Shift+F10), as the taskbar's other menus are.
+2. **Where a monitor's view goes.**
+   - Suspending or closing a workspace: each monitor that showed it goes back to the workspace it showed before that is still
+     open (a per-monitor history of workspaces shown; when none is left, the lowest-numbered open one).
+   - Restoring or opening a workspace: the monitor it is assigned to (or the one the menu was opened on) shows it.
+   - Set workspace to…: opens it on that monitor, phone or TV if it is closed, or moves it there from where it was (the
+     monitor it left goes back as above). **Phones and TVs (the owner, 2026-12-05): "Any connected device via Bluetooth or USB
+     that Rudolf recognizes is compatible for desktop viewing."** The submenu lists the monitors, and each phone or TV Rudolf OS
+     recognises over Bluetooth or USB (rudolfd's bt and devices lists), by its kind and number. Showing a workspace on a phone or
+     TV is new: how its picture gets there (a display it offers over USB, a Bluetooth link's own) is this item's first step,
+     measured on the owner's devices, and a device that offers no way to show a picture is listed but greyed, saying why.
+3. **More workspaces: + and -.**
+   - A small **+** button after the last numbered one opens the next workspace (4, then 5, then 6). **Six at most** (the owner,
+     2026-12-05: "until decided otherwise in future updates with user feedback"); at six the + is greyed. Its button appears
+     rightmost; the others move left.
+   - With four or more open, a small **-** button appears leftmost: left-click closes the highest-numbered workspace; right-click
+     lists the workspaces to choose which to close.
+   - The list always shows at least three buttons; at least one workspace is always open (the last one cannot be closed or
+     suspended). **Closing a workspace closes its windows and ends its processes** (the owner, 2026-12-05). Each window is closed
+     as its own ✕ would close it, so a window with unsaved work asks as it does today; its Linux apps, games and Emu are ended
+     (asked to end, then ended after a few seconds).
+   - `NWS` becomes the number open; Ctrl+Alt+←/→, the swipe, panels61.js and mon61.js follow it; the choice is kept per
+     account, as the monitors' workspaces are.
+4. **Priority.**
+   - Up to three workspaces may have priority (Set workspace priority… on a fourth says so and offers to take it from one).
+   - A priority workspace's button is bright red by default; Display Properties gets the colour (one colour for the priority
+     buttons, a swatch and a picker, previewed at once like the other Display settings).
+   - Setting priority on a suspended workspace restores it first; suspending a workspace removes its priority.
+5. **Suspend and restore.**
+   - Suspending halts the workspace's memory-intensive processes and soft-closes the workspace, keeping what it was at that
+     moment (its windows, their places and sizes, each app's state where the app can keep it), so Restore brings it back as it
+     was. Its button is drawn faded while suspended.
+   - Memory-intensive: to be measured, not guessed. The pages of the workspace's windows (Oracle's tabs given back as 1.6.3 does),
+     Linux apps (SIGSTOP and their memory pushed to swap/zram where there is some, SIGCONT on Restore), games and Emu paused. A
+     window that cannot be held (a call, a recording, a download) is named before suspending and the person chooses.
+   - The memory freed is shown in the preview's tooltip (item 6) before and after.
+6. **The preview instead of the tooltip.**
+   - Hovering a workspace button shows a small live preview of that workspace (its windows as they are, scaled) above the
+     taskbar, below it or beside it, by the taskbar's position, centred on the button; it goes when the pointer leaves both.
+   - Inside the preview, the tooltip: the memory the workspace uses, worked out from its windows' processes (rudolfd's per-process
+     figures, the tabs' memory from Part 10, item 3), e.g. "Workspace 2 · 1.4 GB".
+   - Clicking the preview shows that workspace on the monitor; right-clicking it gives item 1's menu.
+   - A suspended workspace's preview is its picture at suspension, faded.
+7. **Dragging into another workspace (the owner, 2026-12-05).**
+   - The previews still show while the mouse is dragging an icon or a window: dragging over a workspace button shows its preview.
+   - Releasing the left button with the item inside a preview moves it to that workspace:
+     - an icon lands in that workspace's icon map, in the next free grid space;
+     - a window appears there centred on the desktop, normal size (not maximised).
+   - A minimised window's taskbar button dragged onto a workspace button and released there moves it to that workspace. It stays
+     minimised, and its button goes rightmost in the taskbar's window list.
+   - The workspace the drag started in stays shown; Esc during the drag cancels it.
+8. **Tests:** a page test (the menu, +/-, priority colours, suspend/restore and the monitor's view, the preview by taskbar
+   position) and Native's against Chromium's pictures (same_t.sh); the memory figures against rudolfd's in a QEMU check; the
+   owner's checklist with two monitors on the Dell and a phone or TV over USB or Bluetooth; the drags of item 7 (an icon, a
+   window, a minimised window's button) in the page test and on Native.
+
+The owner's answers (2026-12-05): any phone or TV Rudolf OS recognises over Bluetooth or USB (item 2); six workspaces at most
+for now (item 3); a closed workspace's windows close and its processes end (item 3).
+
 ## The order
 The owner's list is the gap analysis' ranking, and this plan keeps that numbering: Part 1 is a security gap, Part 5
 continues code that is in review today, Part 6 is the one part a person feels every day, and Parts 2, 3 and 4 are the
@@ -761,6 +851,8 @@ longest (Part 4 needs a Windows computer to test on).
     waits on it, and a fault it finds is fixed before anything else in rudolfd's key code.
 14. **Part 14** — a new file key and the link's own check: item 3 first, as it is small and stops the next leak. Then item 1's
     list, then item 2, before Part 8 and Part 9 change how the account's folder is encrypted.
+15. **Part 15** — the workspace buttons: items 1, 3 and 6 first (the menu, + and -, the preview), then 4 (priority), then 5
+    (suspend and restore, after its measurement) and 7 (dragging); item 2's phones and TVs after its first step's measurement.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
