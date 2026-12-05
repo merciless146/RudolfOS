@@ -8,6 +8,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **a stick just formatted as exFAT came back read-only, or not at all** (Format, plan Part 16): the device manager's
+  own event for the new file system and Format's mount ran at the same moment, each trying every kind of file system in turn,
+  so one found the stick held ("Can't open blockdev"). Format now waits for those events while the stick is still marked busy,
+  devplug mounts one partition at a time and as the kind it read, and the stick is mounted once, writable
+  (formatusb163_t.py 11/11 in QEMU, with this tree's Format and devplug laid over the release's).
 - Fixed: **Display Properties' rows shifted a column after "Colour the windows with the accent colour"** (Chromium mode and
   Lite): the row was one cell in the panel's label/control grid, so every label after it sat where the controls go. It is now a
   label and a control, as on the native desktop, whose Display pictures match again (19 of 19 under 2 %).

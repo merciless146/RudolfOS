@@ -172,7 +172,7 @@ try:
     o2 = run(g, f"for _i in $(seq 1 30); do mount | grep -q ' /media/{NEW}1 ' && break; sleep 1; done; ls -d /media/{NEW}1 2>&1; "
                 f"echo again > /media/{NEW}1/AGAIN.TXT && sync && cat /media/{NEW}1/AGAIN.TXT; echo; mount | grep /media/{NEW}1; blkid /dev/{NEW}1; "
                 f"grep -i exfat /proc/filesystems; mkdir -p /mnt/x; mount -t exfat -o ro /dev/{NEW}1 /mnt/x 2>&1; umount /mnt/x 2>/dev/null; cat /run/rudolf/devices; tail -4 /run/rudolf/udev-run.log; "
-                f"dmesg | grep -i -E 'blockdev|exfat|{NEW}' | tail -8", 240)
+                f"dmesg | grep -i -E 'exfat|{NEW}' | tail -8", 240)
     i = api(g, 'drives/format-info?dev=' + NEW)
     ok('3. exFAT: formatted, the system mounts it again, a file written and read back, the name as given', code(o) == '200' and j.get('status') == 0
        and 'again' in o2 and 'exfat' in o2 and 'Photos' in o2 + i and '"exfat"' in i, [code(o), j.get('log'), o2, i])
