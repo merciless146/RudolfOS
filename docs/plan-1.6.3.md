@@ -4173,6 +4173,10 @@ what a person notices next; each item its own PR, as `docs/plan-1.6.3.md` writes
 - **6. A damaged archive is named as damaged, before anything is written.** `unzip -t` in the list step, the count of
   files that fail their checksum in the window, and an extraction into a new folder that is all-or-nothing (its hidden
   folder removed when it stops).
+  **Status (2026-12-05): built, in #1014** (Claude's; after #1013). BusyBox's unzip ends with 1 at a checksum failure, which
+  was taken for a warning (partial extractions); every failure is now noted as it unpacks and the extraction stops before
+  anything leaves its hidden folder, naming the files. The list tests archives up to 128 MB (`dl/zip`'s `damaged`,
+  `damagedNames`), and the window keeps Extract off. Known limit: BusyBox checks compressed files only, never stored ones.
 - **7. The window's small things.** Sort and a filter box, Select all/Select none, the ticked files' count and size in
   the status line, `Extract selected` disabled until something is ticked, Enter extracting, `Add a folder…` and
   `Remove` inside the ZIP, and the archive's own packed and unpacked totals in its title.
