@@ -16,6 +16,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   answers `damaged` and `damagedNames`), says so in its window and keeps Extract off. (BusyBox's unzip checks compressed
   files only; a stored file's checksum is checked where Info-ZIP's unzip is used.) (dlzip161_t.sh, dlzip161api_t.sh 57, 58,
   dlzip61_t.js 41.)
+- Security: the development link never sends a session's keys (Part 30). `get` of the files that hold them (the native
+  session, the screen lock, FIDO and re-key records, the developer's tokens, keyrings, private keys' files, a process's
+  environment) is refused, and every exact copy of the session's password key and file key (hex and base64), rudolfd's
+  token and the link's own token is replaced with "(a secret, removed)" in stdout, stderr and sent files before a result
+  is written; the result says that it was done, never where. Test: `iso/qt/host/devlink163_t.py`.
 - Fixed: Oracle without its real tabs ("github.com opened in a browser window": sign-ins sent to a separate window) on a
   computer whose browser profile had lost its copy of the shell (the owner's ThinkPad: Default/iwa empty while Chromium still
   had the shell installed, so "Failed to parse integrity block" at every start, and Chromium started with the shell's file does
