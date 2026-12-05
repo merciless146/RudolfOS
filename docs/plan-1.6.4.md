@@ -770,16 +770,21 @@ then the same in Native's shell and checked against Chromium's pictures (Lite ru
      open (a per-monitor history of workspaces shown; when none is left, the lowest-numbered open one).
    - Restoring or opening a workspace: the monitor it is assigned to (or the one the menu was opened on) shows it.
    - Set workspace to…: opens it on that monitor, phone or TV if it is closed, or moves it there from where it was (the
-     monitor it left goes back as above). Phones and TVs: what is "there" comes from what Rudolf OS already pairs or casts to
-     (to be confirmed with the owner before this item is built: a phone or TV as a workspace's screen is new).
+     monitor it left goes back as above). **Phones and TVs (the owner, 2026-12-05): "Any connected device via Bluetooth or USB
+     that Rudolf recognizes is compatible for desktop viewing."** The submenu lists the monitors, and each phone or TV Rudolf OS
+     recognises over Bluetooth or USB (rudolfd's bt and devices lists), by its kind and number. Showing a workspace on a phone or
+     TV is new: how its picture gets there (a display it offers over USB, a Bluetooth link's own) is this item's first step,
+     measured on the owner's devices, and a device that offers no way to show a picture is listed but greyed, saying why.
 3. **More workspaces: + and -.**
-   - A small **+** button after the last numbered one opens the next workspace (4, then 5, then 6…; the owner names six; the
-     upper limit to be agreed). Its button appears rightmost; the others move left.
+   - A small **+** button after the last numbered one opens the next workspace (4, then 5, then 6). **Six at most** (the owner,
+     2026-12-05: "until decided otherwise in future updates with user feedback"); at six the + is greyed. Its button appears
+     rightmost; the others move left.
    - With four or more open, a small **-** button appears leftmost: left-click closes the highest-numbered workspace; right-click
      lists the workspaces to choose which to close.
    - The list always shows at least three buttons; at least one workspace is always open (the last one cannot be closed or
-     suspended). Closing a workspace with windows asks first, as closing those windows would (unsaved work is never lost
-     silently); where the windows go when it closes (closed, or moved to the workspace shown next) is the owner's to choose.
+     suspended). **Closing a workspace closes its windows and ends its processes** (the owner, 2026-12-05). Each window is closed
+     as its own ✕ would close it, so a window with unsaved work asks as it does today; its Linux apps, games and Emu are ended
+     (asked to end, then ended after a few seconds).
    - `NWS` becomes the number open; Ctrl+Alt+←/→, the swipe, panels61.js and mon61.js follow it; the choice is kept per
      account, as the monitors' workspaces are.
 4. **Priority.**
@@ -802,12 +807,21 @@ then the same in Native's shell and checked against Chromium's pictures (Lite ru
      figures, the tabs' memory from Part 10, item 3), e.g. "Workspace 2 · 1.4 GB".
    - Clicking the preview shows that workspace on the monitor; right-clicking it gives item 1's menu.
    - A suspended workspace's preview is its picture at suspension, faded.
-7. **Tests:** a page test (the menu, +/-, priority colours, suspend/restore and the monitor's view, the preview by taskbar
+7. **Dragging into another workspace (the owner, 2026-12-05).**
+   - The previews still show while the mouse is dragging an icon or a window: dragging over a workspace button shows its preview.
+   - Releasing the left button with the item inside a preview moves it to that workspace:
+     - an icon lands in that workspace's icon map, in the next free grid space;
+     - a window appears there centred on the desktop, normal size (not maximised).
+   - A minimised window's taskbar button dragged onto a workspace button and released there moves it to that workspace. It stays
+     minimised, and its button goes rightmost in the taskbar's window list.
+   - The workspace the drag started in stays shown; Esc during the drag cancels it.
+8. **Tests:** a page test (the menu, +/-, priority colours, suspend/restore and the monitor's view, the preview by taskbar
    position) and Native's against Chromium's pictures (same_t.sh); the memory figures against rudolfd's in a QEMU check; the
-   owner's checklist with two monitors on the Dell (and a phone or TV once item 2's question is answered).
+   owner's checklist with two monitors on the Dell and a phone or TV over USB or Bluetooth; the drags of item 7 (an icon, a
+   window, a minimised window's button) in the page test and on Native.
 
-**Questions for the owner before building:** what counts as a phone or a TV a workspace can be set to (item 2); the most
-workspaces (item 3); where a closed workspace's windows go (item 3).
+The owner's answers (2026-12-05): any phone or TV Rudolf OS recognises over Bluetooth or USB (item 2); six workspaces at most
+for now (item 3); a closed workspace's windows close and its processes end (item 3).
 
 ## The order
 The owner's list is the gap analysis' ranking, and this plan keeps that numbering: Part 1 is a security gap, Part 5
@@ -838,7 +852,7 @@ longest (Part 4 needs a Windows computer to test on).
 14. **Part 14** — a new file key and the link's own check: item 3 first, as it is small and stops the next leak. Then item 1's
     list, then item 2, before Part 8 and Part 9 change how the account's folder is encrypted.
 15. **Part 15** — the workspace buttons: items 1, 3 and 6 first (the menu, + and -, the preview), then 4 (priority), then 5
-    (suspend and restore, after its measurement), item 2's phones and TVs once the owner has answered.
+    (suspend and restore, after its measurement) and 7 (dragging); item 2's phones and TVs after its first step's measurement.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
