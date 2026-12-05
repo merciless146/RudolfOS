@@ -188,11 +188,11 @@ function wsIcApply(){const D=$('#desk');if(!D)return;const s=wsShownMain();let c
 /* ---- Display Properties › Taskbar: the priority workspaces' colour */
 (function(){dispPanelS=__after(dispPanelS,function(c,W){const tg=c.querySelector('.tbgrp');if(!tg||c.querySelector('#dwspri'))return;
  const l=document.createElement('label');l.htmlFor='dwspri';l.textContent='Priority workspaces';const d=document.createElement('div');
- d.innerHTML=`<div class='wsprow'><input type='color' id='dwspri' aria-label='Priority workspaces colour'> ${['#ff2020','#f59e0b','#16a34a','#2563eb','#9333ea','#db2777'].map(x=>`<button class='swb' data-c='${x}' style='background:${x}' aria-label='Priority colour ${x}'></button>`).join('')}</div>
+ d.innerHTML=`<input type='color' id='dwspri' aria-label='Priority workspaces colour'>
   <div class='msg'>The colour of a workspace's button when it has priority (its menu: Set workspace priority…). Up to three workspaces have it.</div>`;
  tg.append(l,d);const cc=d.querySelector('#dwspri');cc.value=wsPriColour();
  const set=v=>{liveSet(c,'wspri',v);cc.value=wsPriColour();document.documentElement.style.setProperty('--wspri',wsPriColour());tbRefresh()};
- cc.oninput=()=>set(cc.value);d.querySelectorAll('.swb').forEach(b=>b.onclick=()=>set(b.dataset.c))},'ws163.js')})();
+ cc.oninput=()=>set(cc.value)},'ws163.js')})();
 applySet=__after(applySet,function(){document.documentElement.style.setProperty('--wspri',wsPriColour())},'ws163.js');
 /* ---- the looks */
 (function(){const st=document.createElement('style');st.id='ws163';st.textContent=`
@@ -207,6 +207,5 @@ html.tablet #bar #wsw button.wsplus,html.tablet #bar #wsw button.wsminus{flex-ba
 .wsprev .wspvp{overflow:hidden;border-radius:4px;position:relative}
 .wsprev.wss .wspvp{opacity:.45}
 .wsprev .wspvn{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 64px system-ui,sans-serif;color:#fffc;text-shadow:0 2px 8px #000}
-#desk > .ic.wsoff{display:none!important}
-.wsprow{display:flex;gap:4px;align-items:center;flex-wrap:wrap}`;document.head.appendChild(st)})();
+#desk > .ic.wsoff{display:none!important}`;document.head.appendChild(st)})();
 setTimeout(()=>{try{tbRefresh()}catch(e){}},0);

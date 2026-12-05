@@ -98,8 +98,8 @@ const srv = http.createServer((q, s) => { s.writeHead(200, {'content-type': 'tex
   await closeMenu();
   await q("(()=>{settings&&0;S.wspri='#2563eb';applySet();tbRefresh();return 1})()"); await p.waitForTimeout(100);
   const blue = await q("getComputedStyle(document.querySelector('#wsw > button[data-ws=\"1\"]')).backgroundColor");
-  const dp = await q("(async()=>{const W=win('Display Properties','🖥️',600,500);const c=document.createElement('div');c.innerHTML=\"<div class='r2 tbgrp'></div>\";W.body.appendChild(c);dispPanelS.__hooks.filter(h=>h[1]=='ws163.js').forEach(h=>h[0](c,W));const i=c.querySelector('#dwspri');const r={has:!!i,v:i&&i.value,sw:c.querySelectorAll('.wsprow .swb').length};W.close();return r})()");
-  ok("22. the colour is Display Properties' (Taskbar › Priority workspaces: a picker and swatches), shown at once", blue == 'rgb(37, 99, 235)' && dp.has && dp.v == '#2563eb' && dp.sw >= 4, {blue, dp});
+  const dp = await q("(async()=>{const W=win('Display Properties','🖥️',600,500);const c=document.createElement('div');c.innerHTML=\"<div class='r2 tbgrp'></div>\";W.body.appendChild(c);dispPanelS.__hooks.filter(h=>h[1]=='ws163.js').forEach(h=>h[0](c,W));const i=c.querySelector('#dwspri');const r={has:!!i,v:i&&i.value,lab:(c.querySelector('label[for=dwspri]')||{}).textContent};W.close();return r})()");
+  ok("22. the colour is Display Properties' (Taskbar › Priority workspaces, a picker), shown at once", blue == 'rgb(37, 99, 235)' && dp.has && dp.v == '#2563eb' && dp.lab == 'Priority workspaces', {blue, dp});
   await q("(()=>{S.wspri='#ff2020';applySet();tbRefresh();return 1})()");
 
   // 23-28. the preview
