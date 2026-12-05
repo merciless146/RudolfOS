@@ -28,6 +28,7 @@
 #include <webkit2/webkit2.h>
 #include <libsoup/soup.h>
 #include <X11/Xlib.h>
+#include "ui/wtint.h"
 #include <X11/Xatom.h>
 #include <X11/Xutil.h>
 #include <X11/cursorfont.h>
@@ -91,8 +92,10 @@ typedef struct {
 	int fs; char tx[16], cb[12];   /* (the title bars: the Font size, the Window text colour, the colour vision filter) */
 	int idlerest, idlemin;   /* (1.6.1 Part 23 C: idle windows give their memory back: -1 not chosen (on under 6 GB), 0, 1; after how many minutes, 0: 10) */
 	int lpac, lpbr; char lpacm[12];   /* (1.6.0 Part 17: the window transitions' colour, its shade, their light 0 to 100) */
+	int wtint;   /* (1.6.3 Part 36: Display Properties' "Colour the windows with the accent colour", off by default and off with high contrast) */
 } Settings;
 static Settings S;
+static void wt_names(const char **base, const char **tb, const char **bd);   /* (1.6.3 Part 36: the window colours, defined with the frames) */
 static gint64 LP_S2S_T;   /* (1.6.0 Part 17: when an app window's page last asked for another window: it opens side to side) */
 typedef struct { char k[KN], name[80], icon[48], kw[200], ic[24]; int x, menu; } App;   /* (x: it opens no window of the page's: a Linux or Windows program, a Library app run by rudolfd; menu: 0, a launcher kept out of the menus (Wine's loader: Open with only), which the start menu's search leaves out) */
 static App *APPS; static int NAPPS; static GHashTable *BG;   /* key -> "dark\nlight" */
@@ -2083,7 +2086,7 @@ static void appwin_probe(AppWin *a)
 	webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), js, -1, NULL, NULL, NULL, NULL, NULL);
 }
 /* (an app's window's own colour: html.dark .win's background, else the page's white) */
-static unsigned long app_bg_pixel(void) { RGB bg = hexc(is_dark() ? "#0f172a" : "#ffffff", NULL); return ((unsigned long)lround(bg.r * 255) << 16) | ((unsigned long)lround(bg.g * 255) << 8) | (unsigned long)lround(bg.b * 255); }
+static unsigned long app_bg_pixel(void) { const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd); RGB bg = hexc(wb, NULL);   /* (1.6.3 Part 36: behind the page, the theme's window colour when it colours the windows) */ return ((unsigned long)lround(bg.r * 255) << 16) | ((unsigned long)lround(bg.g * 255) << 8) | (unsigned long)lround(bg.b * 255); }
 static void cover_gone(Client *c) { if (c && c->cover) { XDestroyWindow(DPY, c->cover); c->cover = 0; } }
 static void appwin_reveal(AppWin *a)
 {
@@ -2991,6 +2994,15 @@ static void cb_filter(cairo_surface_t *sf)
 	cairo_surface_mark_dirty(sf);
 }
 static int menu_dark(void);
+/* (1.6.3 Part 36) the window colours: today's, or the theme's (iso/sys/ui/wtint.h, the page's themeTint)
+   base: the window's frame and its body behind the page; tb: the other windows' title bars; bd: its edge */
+static void wt_names(const char **base, const char **tb, const char **bd)
+{
+	static char b[8], t[8], d[8];
+	if (!S.wtint) { int dk = menu_dark(); *base = dk ? "#0f172a" : "#ffffff"; *tb = dk ? "#1e293b" : "#e5e7eb"; *bd = dk ? "#334155" : "#9ca3af"; return; }
+	WTTint w = wt_tint(S.accent[0] ? S.accent : "#2563eb", menu_dark());
+	wt_hex(w.base, b); wt_hex(w.tb, t); wt_hex(w.border, d); *base = b; *tb = t; *bd = d;
+}
 static void frame_draw(Client *c)
 {
 	if (!c->frame || c->full) return;
@@ -3001,14 +3013,14 @@ static void frame_draw(Client *c)
 	/* the window: its edge and its white */
 	/* (second run, N27) the page's html.dark .win: #0f172a with a #334155 edge, the other windows' bars #1e293b with #cbd5e1 writing;
 	   (the owner's photo) Oracle's window too, which is the page's window on Standard; high contrast: a 2 px white edge (html.hc .win) */
-	int dk = menu_dark();
-	srca(cr, cx(dk ? "#0f172a" : "#ffffff", 1)); cairo_paint(cr);
-	Box win; memset(&win, 0, sizeof win); win.bg = cx(dk ? "#0f172a" : "#ffffff", 1); win.bw = eb; win.bc = S.hc ? cx("#ffffff", 1) : cx(dk ? "#334155" : "#9ca3af", 1); win.rad = R; box_paint(cr, 0, 0, W, H, &win);
+	int dk = menu_dark(); const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd);
+	srca(cr, cx(wb, 1)); cairo_paint(cr);
+	Box win; memset(&win, 0, sizeof win); win.bg = cx(wb, 1); win.bw = eb; win.bc = S.hc ? cx("#ffffff", 1) : cx(wbd, 1); win.rad = R; box_paint(cr, 0, 0, W, H, &win);
 	/* the title bar (inside the edge: 34 px or as tall as its writing, its top corners 7 px) */
 	Box tb; memset(&tb, 0, sizeof tb); RGBA fg; double tbo = 1;   /* (tbo: the bar's opacity: .72 for the other windows in Wireframe, Candy, Retro) */
 	/* (the other windows' bar, html.dark's where no style rule of !important sets it; Wireframe's writing is the window's own: the
 	   Window text colour, or html.dark .win's) */
-	RGBA ibg = cx(dk ? "#1e293b" : "#e5e7eb", 1), ifg = cx(dk ? "#cbd5e1" : "#6b7280", 1), wtx = dk ? cx("#e2e8f0", 1) : cx(S.tx[0] == '#' ? S.tx : "#000000", 1);
+	RGBA ibg = cx(wtb, 1), ifg = cx(dk ? "#cbd5e1" : "#6b7280", 1), wtx = dk ? cx("#e2e8f0", 1) : cx(S.tx[0] == '#' ? S.tx : "#000000", 1);
 	if (!V.on) { tb.bg = act ? ca(accent(), 1) : ibg; fg = act ? cx("#ffffff", 1) : ifg; }
 	else if (!strcmp(st, "wire")) { tb.bg = cmix(V.bg, .14, CLEAR); fg = wtx; shd_add(&tb, 0, -2, 0, V.bg, 1); if (act) shd_add(&tb, 0, 0, 0, V.bg, 2); else tbo = .72; }
 	else if (!strcmp(st, "mono")) { tb.bg = act ? V.bg : cmix(V.bg, .35, cx("#9ca3af", 1)); fg = act ? V.fg : cx("#ffffff", 1); }
@@ -3067,10 +3079,10 @@ static void frame_draw(Client *c)
 /* the frame of a window drawing its own title bar: the window's edge alone (its white, or html.dark's, behind) */
 static void csd_frame_draw(Client *c)
 {
-	int fw = fw_of(c), fh = fh_of(c), dk = menu_dark(); double eb = BW / Z;
+	int fw = fw_of(c), fh = fh_of(c); double eb = BW / Z; const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd);   /* (1.6.3 Part 36: the theme's colours when it colours the windows) */
 	cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, fw, fh); cairo_t *cr = cairo_create(sf); cairo_scale(cr, Z, Z);
-	srca(cr, cx(dk ? "#0f172a" : "#ffffff", 1)); cairo_paint(cr);
-	Box win; memset(&win, 0, sizeof win); win.bg = cx(dk ? "#0f172a" : "#ffffff", 1); win.bw = eb; win.bc = S.hc ? cx("#ffffff", 1) : cx(dk ? "#334155" : "#9ca3af", 1); win.rad = tw_rad();
+	srca(cr, cx(wb, 1)); cairo_paint(cr);
+	Box win; memset(&win, 0, sizeof win); win.bg = cx(wb, 1); win.bw = eb; win.bc = S.hc ? cx("#ffffff", 1) : cx(wbd, 1); win.rad = tw_rad();
 	box_paint(cr, 0, 0, fw / Z, fh / Z, &win); cairo_destroy(cr); cb_filter(sf);
 	cairo_surface_t *xs = cairo_xlib_surface_create(DPY, c->frame, DefaultVisual(DPY, DefaultScreen(DPY)), fw, fh); cairo_t *xc = cairo_create(xs);
 	cairo_set_operator(xc, CAIRO_OPERATOR_SOURCE); cairo_set_source_surface(xc, sf, 0, 0); cairo_paint(xc); cairo_destroy(xc); cairo_surface_destroy(xs); cairo_surface_destroy(sf);
@@ -3325,7 +3337,7 @@ static gboolean menu_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	{ int pad = 48, sw = (int)ceil((MBW + 2 * pad) * Z), sh = (int)ceil((MBH + 2 * pad) * Z); cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_A8, sw, sh); cairo_t *mc = cairo_create(m);
 		cairo_scale(mc, Z, Z); rrect(mc, pad, pad, MBW, MBH, 10); cairo_set_source_rgba(mc, 0, 0, 0, 1); cairo_fill(mc); cairo_destroy(mc); a8_blur(m, 16 * Z);
 		cairo_save(cr); cairo_scale(cr, 1 / Z, 1 / Z); cairo_set_source_rgba(cr, 0, 0, 0, .3); cairo_mask_surface(cr, m, -pad * Z, (12 - pad) * Z); cairo_restore(cr); cairo_surface_destroy(m); }
-	Box b; memset(&b, 0, sizeof b); b.bg = cx(dark ? "#0f172a" : "#ffffff", 1); b.bw = 1; b.bc = cx(dark ? "#334155" : "#d1d5db", 1); b.rad = 10; hc_edge(&b); box_paint(cr, 0, 0, MBW, MBH, &b);
+	const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd); Box b; memset(&b, 0, sizeof b); b.bg = cx(wb, 1); b.bw = 1; b.bc = cx(S.hc ? (dark ? "#ffffff" : "#d1d5db") : wbd, 1); b.rad = 10; hc_edge(&b); box_paint(cr, 0, 0, MBW, MBH, &b);
 	RGBA ink = cx(dark ? "#e2e8f0" : "#000000", 1);
 	cairo_save(cr); rrect(cr, 1, 1, MBW - 2, MBH - 2, 9); cairo_clip(cr);
 	double cx0 = 7, y = 7 - MSCROLL, cw = MBW - 14 - menu_sb();
@@ -3878,6 +3890,7 @@ static void settings_load(void)
 	n.nl = jbool(s, "nl"); n.dnd = jbool(s, "dnd"); n.nmute = jbool(s, "nmute"); n.sr = jbool(s, "sr"); n.mag = jbool(s, "mag"); n.vk = jbool(s, "vk"); n.touch = jbool(s, "touch"); n.vc = jbool(s, "vc"); { char cb[16] = ""; jstr(s, "cb", cb, sizeof cb); n.hc = !strcmp(cb, "contrast"); }
 	{ JV *dk = jprop(s, "darkui"); n.darkui = !(dk && dk->t == 1 && !dk->n); }   /* (S.darkui!==false) */
 	{ JV *au = jprop(s, "aur"); n.aur = !(au && au->t == 1 && !au->n); } n.rmotion = jbool(s, "rmotion"); jstr(s, "aurm", n.aurm, sizeof n.aurm); jstr(s, "lnm", n.lnm, sizeof n.lnm);   /* (DEFS.disp aur:true) */
+	n.wtint = jbool(s, "wtint") && !n.hc;   /* (1.6.3 Part 36: high contrast always wins) */
 	n.tbac = jbool(s, "tbac"); n.tbbac = jbool(s, "tbbac"); n.h24 = jbool(s, "h24"); n.doff = jnum(s, "doff", 0); n.lat = jnum(s, "lat", NAN);
 	{ JV *ir = jprop(s, "idlerest"); n.idlerest = ir && ir->t == 1 ? (ir->n ? 1 : 0) : -1; } n.idlemin = (int)jnum(s, "idlemin", 0); if (n.idlemin < 1 || n.idlemin > 240) n.idlemin = 0;
 	n.fs = (int)jnum(s, "fs", 13); jstr(s, "tx", n.tx, sizeof n.tx); jstr(s, "cb", n.cb, sizeof n.cb);   /* (the title bars' writing: the page's body font size and colour) */
@@ -4038,7 +4051,7 @@ static gboolean cm_draw(GtkWidget *wd, cairo_t *cr, gpointer d)
 	(void)wd; (void)d; if (CMBG) { gdk_cairo_set_source_pixbuf(cr, CMBG, 0, 0); cairo_paint(cr); }
 	lp_draw_clip(cr, CMWIN, CMWX, CMWY);   /* (Part 17b: opening) */
 	cairo_translate(cr, -CMWX, -CMWY); cairo_scale(cr, Z, Z); int dark = menu_dark();
-	Box b; memset(&b, 0, sizeof b); b.bg = cx(dark ? "#0f172a" : "#ffffff", 1); b.bw = 1; b.bc = cx(bdcol(), 1); b.rad = 8; shd_add(&b, 0, 10, 26, cx("#000000", .3), 0);
+	const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd); Box b; memset(&b, 0, sizeof b); b.bg = cx(wb, 1); b.bw = 1; b.bc = cx(S.hc ? bdcol() : wbd, 1); b.rad = 8; shd_add(&b, 0, 10, 26, cx("#000000", .3), 0);
 	box_paint(cr, CMX, CMY, CMBW, CMBH, &b);
 	/* (focused, as the page's menu: outline 2px, 2px out; Chromium shows it only when nothing took the focus by the mouse first, so not for an icon's menu) */
 	if (CM_RING) { double x = CMX - 4, y = CMY - 4, w = CMBW + 8, h = CMBH + 8; snap(&x, &y, &w, &h); rrect(cr, x, y, w, h, 12); rrect(cr, x + 2, y + 2, w - 4, h - 4, 10);

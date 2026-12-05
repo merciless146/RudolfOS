@@ -1,6 +1,6 @@
 /*
  * rudolf-settings: Display Properties (base_v24.html dispPanel0 and dispPanelS, with its modules: wallpaper31.js, aurora58.js, statue58.js,
- * lock58.js, settings25.js, settings31.js, accent56.js, litepoint60.js, native25.js, gpudrv61.js, saver31.js, tablet58.js, mon61.js,
+ * lock58.js, settings25.js, settings31.js, accent56.js, wtint163.js, litepoint60.js, native25.js, gpudrv61.js, saver31.js, tablet58.js, mon61.js,
  * tbbtn59.js, tbprog61.js, titlebar59.js). 1.6.3, docs/plan-1.6.3.md Part 3, PR 5: IN PROGRESS (not yet in the test's pages, not yet
  * the page's whole). As the page: a working copy of DKEYS (the keys and defaults the live page has after every module:
  * desktop/settings-disp.json, read by mksettings.py) until Apply (secFooter), saved as persistS saves them (bd95set:ACCT).
@@ -762,6 +762,7 @@ static void sec_colours(void)
 		{ GtkWidget *l = c_label(c, "Window transitions' light", 2.5); (void)l; GtkWidget *r = s_range(0, 100, 5, gn("lpbr"), on_lpbr, NULL); LPBRR = r; gtk_widget_set_size_request(r, (int)lround(180 * s_z()), (int)lround(16 * s_z())); c_add(c, r, 12, 2, 0); p_label_named("lpbr", r);
 			char t[16]; snprintf(t, sizeof t, "%g%%", gn("lpbr")); LPV = c_text(c, t, 400); c_gap(LPV, 12); c_dy(LPV, 2.5); }
 		c_msg(c, "Normal is the accent colour; Negative is its negative; Complementary is the colour opposite it on the colour wheel. The desktop icons are Rudolf's own icons (apps' own pictures stay as they are). Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).", 2); p_r2_more(c); }
+	{ Cell *c = p_r2("Colour the windows with the accent colour"); dck(c, "wtint", "Colour the windows with the accent colour"); c_msg(c, "The window colour is a pastel of the accent colour in the light theme and a deep tint in the dark one; the writing on windows stays as it is. High contrast turns it off. What a document, a spreadsheet, a picture or a website shows is never tinted.", 2); p_r2_more(c); }   /* (1.6.3 Part 36) */
 	{ Cell *c = p_r2("Windows and menus"); dck(c, "darkui", "Use a dark theme when dark mode is on"); p_r2_more(c); }
 	{ Cell *c = p_r2("Icons"); c_add(c, dsel("dic", "icons"), 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Icon style"); c_add(c, dsel("dis", "icstyle"), 0, 0, 0); c_line(c, 6); GtkWidget *a = PV[1] = gtk_drawing_area_new(); g_signal_connect(a, "destroy", G_CALLBACK(gtk_widget_destroyed), &PV[1]); gtk_widget_set_size_request(a, -1, (int)lround(48 * s_z())); g_signal_connect(a, "draw", G_CALLBACK(icprev_draw), NULL); c_add(c, a, 0, 0, 1); p_label_named("icprev", a); p_r2_more(c); }
