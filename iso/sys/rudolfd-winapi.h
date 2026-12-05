@@ -180,6 +180,7 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"health",
 	"heartbeat",
 	"home",
+	"home/admit",
 	"home/adopt",
 	"home/append",
 	"home/copy",

@@ -3507,11 +3507,15 @@ static int dl_acct_ok(const char *a)
 	for (const char *c = a; *c; c++) if (!((*c >= 'a' && *c <= 'z') || (*c >= '0' && *c <= '9') || *c == '-')) return 0;
 	return 1;
 }
+static int dl_acct_twins(const char *lower);   /* rudolfd-desktop.inc (1.6.3 Part 25, item 3) */
 /* the folder for acct (made, owned by the desktop user), or DLHOME itself without one; 0 when acct is not valid */
 static int dl_acct_dir(const char *acct, char *out, size_t n)
 {
 	if (!acct || !*acct) { snprintf(out, n, "%s", DLHOME); return 1; }
 	if (!dl_acct_ok(acct)) return 0;
+	/* (1.6.3 Part 25, item 3) the store's folder is the id in lower case (dlAcct): asked of the account list, never trusted to
+	   that lower-casing alone, so two accounts whose ids differ only in case never share one folder (an older computer's) */
+	if (strcmp(acct, "shared") && strcmp(acct, "guest") && dl_acct_twins(acct) > 1) return 0;
 	/* (1.6.1: an account's folder that is a link is never followed, its target never given to the desktop user; 1.6.3:
 	   by descriptor, so a link on the way to it is not followed either) */
 	dl_mkdir_own(DLACCTS, 0700);

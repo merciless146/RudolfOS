@@ -4063,6 +4063,474 @@ only what comes in, and Oracle does not force encrypted DNS, so the network's pa
   native desktop's (rudolf-native.c: the mark, the pop-up's words and Sign in…, Oracle's window with `&signin=PART`): Part 24's
   page PR. Left for the owner: a real sign-in network on the Vivobook and the Dell (item 8's checklist).
 
+## Parts 25 to 29, moved from 1.6.4 on 2026-12-05: the order
+The owner, 2026-12-05 (18:04 UTC): "Move the file explorer and file management work to 1.6.3 and set up the scheduled tasks
+for it. Move the workspace overhaul to 1.6.3 as well and set up the scheduled tasks for it." Two tracks, each run by a
+scheduled task of its own (the same rules as every session: AGENTS.md; one PR per part or sensible step, base `main`; no
+development link; the owner merges), side by side:
+- **Files:** Part 25 (the account's own folders: a hole, small; first, as Part 27 meets its check) → Part 26 (the Archive
+  Manager, items 2 to 8) → Part 27 (File Explorer as a native program, step 1) → Part 28, items 2 to 5 (phones and cameras,
+  Bluetooth, cloud storage, the one sidebar). Part 28, item 1 (what "This computer" and C:\ become) waits on the owner's
+  decision, asked once, in the task's first notification.
+- **Workspaces:** Part 29, items 1, 3, 6, 4 and 7 (the menu, + and -, the preview, priority, dragging), then item 5 (suspend
+  and restore) once it is measured in QEMU. Item 2 (which phones and TVs show a workspace) waits on the owner's decision.
+- **The owner's checks** (each PR's checklist; `docs/plan-1.6.2.md` gathers them): Part 25 on the Vivobook or the Dell (nothing an
+  account uses refused); Part 27 against Chromium mode's File Explorer; Part 28 with the owner's phone, a Bluetooth device and a
+  cloud account; Part 29 with two monitors on the Dell.
+- **Who:** the scheduled tasks are Claude's (the owner asked for them). Part 25 is security-critical (accounts and their files):
+  Claude's own; the rest may be handed to Freebuff when it is free, with Claude reviewing what touches accounts' permissions.
+
+### Part 25. The account's own folders (gap 1; the first part of 1.6.4 after Part 0)
+**Moved here from 1.6.4 (its Part 1) on 2026-12-05** (the owner, 18:04 UTC: "Move the file explorer and file management work to 1.6.3 and set up the scheduled tasks for it. Move the workspace overhaul to 1.6.3 as well and set up the scheduled tasks for it."; Part 27's native File Explorer meets this part's session check, so it moves with it). Its text is as 1.6.4 had it; its references are 1.6.3's.
+
+`dl/*`'s `acct=` was compared with the signed-in account in the Archive Manager's PRs (#754, #755, #757): the list, the
+bytes, the ZIP, the extraction, the quarantine and the clear all belong to the account that signed in (with nobody signed
+in nothing is refused, the sign-in screen's moment), with the guest's and the shared store open to nobody's own. `home/*` was not, and there is no administrator's way to open another
+account's folder on purpose.
+- **1. `home/*`'s account is the session's.** `home/list`, `home/read`, `home/tree`, `home/write`, `home/delete`,
+  `home/copy` and every other request that takes `acct=` compare it with the session (`/run/rudolf/home-session`), as
+  `dl/*` does: the account signed in, or nothing is answered (`{ok:false}` 403, `"another account's folder"`). `home` —
+  the list the sign-in screen's own pages and the session need before anyone has signed in — stays as it is, and so does
+  every request while nobody is signed in, which is what keeps the sign-in housekeeping and the host checks working.
+- **2. One administrator's way in, and only that.** An administrator opening an account's folder deliberately (the
+  Storage page's "Open another account's files", the system report's collection) goes through the one-time answer
+  `desk_admin_check` already gives the native apps: `home/*` also accepts `t=<the one-time answer>` in place of the
+  session, and the answer names the account it was given for. A standard user has no such answer, and no answer is
+  accepted for the vault: the folder is still locked until its account signs in.
+- **3. The downloads store's account ids are the account's own.** `dlAcct()` lower-cases the id and `dl_acct_ok` takes
+  lower case only, so two accounts whose ids differ in case would share one folder under
+  `/home/rudolf/Downloads/.accounts/`. Accounts are made with lower-case ids already (`au_add`), and a request keeps
+  refusing anything else; this item makes the store ask the account list when it makes a folder rather than trusting its
+  own lower-casing, and says so in the security log when it finds a collision (an older computer's store).
+- **4. `home/list` says what it is for.** It names every account and which folders are open, which any page of the
+  desktop can read. It is the sign-in screen's and the session's list; it gains the caller's own session in its answer
+  and Settings › Users stops asking it for anything but its own account. (Narrowing it to the sign-in window is the
+  item after it, if the owner wants it: the desktop's own pages read it today.)
+- **The tests:** `iso/qt/host/home164_t.sh` (new): `home/read?acct=`, `home/write?acct=`, `home/tree?acct=`,
+  `home/delete?acct=` and `home/copy?acct=` for another account refused while one is signed in; the same allowed for the
+  account signed in; `home/list` unchanged for the sign-in screen and for nobody signed in; the one-time answer from an
+  administrator letting one account's folder through once and not twice; a standard user's answer refused; a store with
+  two ids differing in case made once and named in the log. The existing `home*` cases of `rudolfd_t.sh` and of the
+  desktop's own checks stay green (they run with nobody signed in).
+- **Never weakened:** each account's files stay under its own fscrypt key, unreadable while it is signed out, root
+  included; the guest's files stay in memory only; nothing here widens what a page can name without the session.
+- **Status (2026-12-05): built, in #1009** (Claude's; waiting on the owner's merge and the checklist in the PR). Items 1-3 as
+  written: every request that names a folder answers the signed-in account (the exact id), an account an administrator let
+  through, or anyone while nobody is signed in; `POST home/admit` (the administrator's own password, checked by rudolfd, only
+  for the administrator who is signed in) gives a one-time answer sent once as `t=`, lasting until that folder's lock or the
+  session's end; the downloads store refuses ids that differ only in case. Item 4 needed no change (`GET home` answers
+  `session`; no page asks for another account). Test: `iso/qt/host/homesess163_t.sh` (the plan's `home164_t.sh`). Known
+  limit: an administrator signed in with a finger only, or with a security key, gets no permission at that sign-in.
+
+- **From Part 19, item 4 (the owner, 2026-12-02):** the Library as the host of the signed system extensions, switched on
+  here: the owner creates `LIBRARY_RELEASE_TOKEN` (fine-grained, `rudolfos-library` only, Contents read and write) as a secret
+  of the "release" environment; the next release then publishes the extensions there too and `sysext-source` names the Library
+  first. The code is in 1.6.3 (`iso/systools/libhost.sh`); 1.6.3's releases host them with the release only.
+
+### Part 26. The Archive Manager, items 2 to 8 (gap 7; 1.6.3's Part 10, items 2 to 8, moved here)
+**Moved here from 1.6.4 (its Part 5) on 2026-12-05** (the owner, 18:04 UTC: "Move the file explorer and file management work to 1.6.3 and set up the scheduled tasks for it. Move the workspace overhaul to 1.6.3 as well and set up the scheduled tasks for it."; it was this plan's Part 10, items 2 to 8, until 2026-11-28). Its text is as 1.6.4 had it; its references are 1.6.3's.
+
+Item 1 is the PRs of 2026-11-28 (#754, #757; #755 merged into it): one path for every archive on the disk, whatever its
+size, with the antivirus by path and the guard that only ever touches the folder the extraction made. What is left is
+what a person notices next; each item its own PR, as `docs/plan-1.6.3.md` writes them (kept there as written).
+- **1. Choose where it goes, and merge when asked.** `Extract here`, `Extract to…` (a folder picker over the account's
+  files and the drives) and "Extract into this folder" with the question when a name is already there (Replace, Keep
+  both, Cancel for all); `dlzip.sh` takes the destination as a line of its request file.
+
+  **Done, step 1 (2026-12-02), Freebuff's:** the disk ZIP's window has *Extract to…* beside *Extract here*. The folder is
+  chosen in the account's own files (for a ZIP of its Downloads) or on a drive (the drives from `disks`, their folders through
+  `fs/list`, as File Explorer reads them); when a name is already there the window asks once — *Replace*, *Keep both* or
+  *Cancel*, which extracts nothing. `dl/unzip` takes `dest=` and `same=replace|keep`, and rudolfd allows a destination only
+  where a ZIP may be read from (the desktop user's own places, a drive, /tmp; no hidden part of a path, never a link).
+  `dlzip.sh extract`'s request has the destination on line 4 and the answer on line 5: the script moves each of the ZIP's own
+  top-level names into it, one rename each, so a second extraction into the same folder updates it instead of making
+  "Game (2)", and says what it put there with `top NAME` — the page's antivirus may read, quarantine or delete only inside
+  one of those names, never another file of a folder the person chose. A folder of the account's own files takes the ZIP's
+  folder there, updated in place. Tests: `iso/qt/shell2/dlzip61_t.js` 40/40 (cases 31–38: the picker, the drive, the
+  question's three answers, and a second extraction into one folder), and the new `into` cases of `dlzip161_t.sh` (the
+  names, the keep and replace answers, a folder that is not there) on Info-ZIP's unzip and on BusyBox's.
+  **Next:** File Explorer's own *Extract here* still makes a new folder in the account's own files (the in-memory path), and
+  item 2's summary should name these extractions' changed names too.
+- **2. Say what was changed.** A summary line after extraction ("12 names were changed"), names kept as they are
+  otherwise (no upper-casing, no 60-character cut), cut only what the filesystem refuses.
+- **3. One file, and the ones you ticked, from a big archive.** `dl/zip` gains entry contents (one entry, a range of
+  bytes for a preview) and `dl/unzip` a list of names, so `Extract selected` and a preview work on the disk path as they
+  do in memory.
+- **4. Install from the archive.** When an archive holds an installer (`.RAPP`, `.DEB`, `.EXE`, `.MSI`, `.AppImage`,
+  `.bin`, `.run`, an `install.sh`, a folder with a `.desktop` file) the window names them above the list and offers
+  `Install…`, which hands the file to what already exists (`rappInstall`, `installWizard`, with the administrator prompt
+  they use from Explorer); an app's own update is named as one.
+- **5. Read more, and say what is not read.** TAR.GZ, and whatever Info-ZIP already does (a password field for an
+  encrypted ZIP, through the request file so it never appears in a command line); `7z` through a Linux app if one is
+  there, or a plain sentence for the formats it cannot read; the TAR reader learns GNU long names and pax and drops
+  links rather than following them.
+- **6. A damaged archive is named as damaged, before anything is written.** `unzip -t` in the list step, the count of
+  files that fail their checksum in the window, and an extraction into a new folder that is all-or-nothing (its hidden
+  folder removed when it stops).
+- **7. The window's small things.** Sort and a filter box, Select all/Select none, the ticked files' count and size in
+  the status line, `Extract selected` disabled until something is ticked, Enter extracting, `Add a folder…` and
+  `Remove` inside the ZIP, and the archive's own packed and unpacked totals in its title.
+- **The tests, item by item:** `iso/qt/host/dlzip164_t.sh` (new) for rudolfd's half (a destination from the request
+  file, a name that is there with each answer, an entry's bytes and a range, a list of names to extract, a TAR.GZ with
+  long names, an encrypted ZIP's password never in a command line, a ZIP with one byte flipped) and
+  `iso/qt/shell2/dlzip164_t.js` (new) for the page's half (one folder from a second extraction, the changed names said,
+  tick two of 5,000 and extract exactly those, the installers named, the filter and the disabled button). The
+  antivirus, the sandbox and the administrator prompts stay exactly as they are and are used, never widened; item 1's
+  guard (`dlz_in_dest`, the `acct=` check) is what every item here builds on.
+
+#### Decision (2026-11-29): the path mode does not reach an account's Linux home
+
+An account's Linux user is `acct<uid>`, and `/home/acct<uid>` is its home; the path mode's roots are the desktop user's
+places (`docs/api.md`'s `dl/zip?path=`, and the gap analysis). The open question was whether a signed-in account should be
+able to open a ZIP kept in its own Linux home through `dl/zip?path=`. **It should not, and it cannot without undoing the
+split:**
+
+- **That home is its user's own, and only its user's.** `accounts` makes it with `mkdir`, `chown <uid>`, `chmod 0700`
+  (`iso/sys/rudolfd-users.inc`), and `dl/zip?path=` reads as the desktop user: the request would stop at `EACCES` before
+  the root list mattered. Making it readable would mean loosening the mode on every account's home — the one thing the
+  per-account Linux user exists to prevent.
+- **The person's files are not there.** Each account's folders are `/persist/accounts/<id>`, and `Documents`, `Pictures`,
+  `Music`, `Videos` and `Downloads` are bound from there into `/home/rudolf` (`HOME_BIND`, `iso/sys/rudolfd-home.inc`). A
+  ZIP the Archive Manager shows is under a root already, and a file a Linux app saves lands in the bound `Downloads`.
+- **What is left there is the Linux user's own**: dot-files, caches, the keyring. Every path with a hidden part is refused
+  anyway, so the reachable part of that home is empty by the same rule.
+- **A root cannot depend on who signed in.** `DLZIP_ROOTS` is the process's environment, set by root at start and by the
+  checks in their own runs; it is not something a page can widen. A per-account root would make the answer depend on the
+  session as well as the path, which is the shape 1.6.3 took out of the API.
+
+**If an account ever needs a file only its Linux user can see**, that file belongs in one of the bound folders, or in a bind
+of its own: the path mode keeps its rule — the desktop user's places, nothing hidden — and does not learn a second one.
+
+**The test it needs:** `iso/qt/host/dlzip164_t.sh` (new; root, on `fixtures/dlzipapi.c` as `dlzip161api_t.sh` uses it), with
+the account's home made and 0700 in the fixture: `dl/zip?path=/home/acct1001/x.zip`, and a path under a second made-up
+account's home, are 403; a link under a root pointing into `/home/acct1001` is 403 (the `realpath()` is what is tested); the
+same ZIP under `/home/rudolf/Documents` is 200; with `DLZIP_ROOTS` naming a temporary folder a ZIP there is 200 and one
+outside it is 403; and `/home/acct1001` is asserted 0700 owned by its uid, so a change to the account helper's mode fails
+this case too.
+
+### Part 27. File Explorer as a native program, step 1 (gap 8; taken from 3.0's wave 2)
+**Moved here from 1.6.4 (its Part 6) on 2026-12-05** (the owner, 18:04 UTC: "Move the file explorer and file management work to 1.6.3 and set up the scheduled tasks for it. Move the workspace overhaul to 1.6.3 as well and set up the scheduled tasks for it."). Its text is as 1.6.4 had it; its references are 1.6.3's.
+
+On the native desktop File Explorer is a page of the whole desktop in a WebKit window: about 100 MB for a window that
+should cost 15 to 40 MB — it is the desktop's most-used window, which is why this one step comes forward out of 3.0's
+wave 2 (`docs/plan-3.0.md`, "The order"), and 3.0 keeps the rest of the wave.
+- **1. The window and the folders.** `/usr/bin/rudolf-files` on librudolf-ui, as the native Settings and the Office
+  apps are built: the page's window (its sizes and its two panes), the sidebar (Quick access, This PC, the drives and
+  what is plugged in), the folder view (icons and details, the columns the page shows, sort by column, the tick and the
+  status line), the address bar with its own places, back/forward/up, New folder and the context menu's own rows.
+- **2. The same requests the page makes, and no new ones.** `home/*` and `file/*` through rudolfd exactly as
+  `files25.js` asks them (so Part 25's session check is what the native app meets too), the drives from `disk/*`, the
+  trash as the page has it. The checklist is the page's own, made from its code and its tests.
+- **3. What it does not do yet, said as such:** copy, move, rename and delete in bulk (the page's own drag), the
+  preview pane's viewers, search inside files, ZIP and extraction (Archive Manager's, and Part 26's when it lands),
+  Wine's and Linux apps' own folders beyond what the page shows, and the drive tools. Each is drawn as the page draws a
+  row it cannot choose, or left out of the native window's menu, and the page stays the way to them.
+- **4. The switch.** Native opens `rudolf-files` for File Explorer (the Start menu, the taskbar, the desktop's `This
+  PC`, `open explorer` asked of the shell, an app's "Show in folder") only once the whole step passes its checklist;
+  Chromium and Lite keep the page.
+- **The tests:** `iso/qt/native/files164_t.sh` (new) as `settings_t.sh` is: built with `RUI_WERROR=1`, checked
+  hardened, used under Xvfb with a stand-in rudolfd (a home with folders, files, a drive, an empty folder, a file it
+  cannot read): the window and its title, the sidebar's places, opening a folder and going back, the details' columns
+  and a sort, the address bar, New folder, the context menu's rows, and a folder of 5,000 entries drawn and scrolled;
+  every view compared with the web File Explorer **under 2 %** (light and dark, two accent colours); the memory at idle
+  with a folder open against the page's (expected 15-40 MB against ~100 MB), recorded in the PR.
+- **The owner's checklist:** File Explorer on the Vivobook against Chromium mode's — the folders he uses, a USB drive,
+  a folder of photos, and Task Manager's memory for both.
+
+### Part 28. File Explorer reaches everything the computer can, with each account's permissions (the owner, 2026-12-03; both editions)
+**Moved here from 1.6.4 (its Part 12) on 2026-12-05** (the owner, 18:04 UTC: "Move the file explorer and file management work to 1.6.3 and set up the scheduled tasks for it. Move the workspace overhaul to 1.6.3 as well and set up the scheduled tasks for it."). Its text is as 1.6.4 had it; its references are 1.6.3's.
+
+The owner: "The file explorer is intended to be the default method that Rudolf's desktop environment uses to see whatever is stored on
+the computer that it can reach - disk, USB, cloud, bluetooth devices, everything. It should work the same way that a file manager on any
+other desktop works and the view permissions for user/admin should be appropriately set as well." Split by the owner: File Explorer as
+the one chooser is Part 22; the reach is this part. **Today** File Explorer shows the account's folders and C:\ (the desktop's own
+storage, mirrored to disk), the drives under /media (USB sticks, cards, other partitions, Emu's library) and network shares (1.6.2 Part
+35); rudolfd's fs requests refuse everything else (rudolfd.c safe_media_path). Claude's (rudolfd's reach, the accounts' Linux users and
+encrypted homes, administrator prompts), with File Explorer's pages to Freebuff once each request is there.
+1. **The computer's own files, as the account may see them.** A "This computer" view of the real file system: the account's home (its
+   own files, read and write), the system's folders read only (/usr, /etc and the like: what a file manager on another desktop shows),
+   Debian's files (read only, and its home), the apps' folders; **another account's folders never** for a standard account, and for
+   an administrator only after an administrator prompt, read only, and never an account's encrypted folder (fscrypt, Oracle's) while it
+   is locked; the places that hold secrets never (rudolfd's token, the keyring, the keys, /persist/etc's records), whoever asks. The
+   permissions are the files' own (each account is a Linux user since 1.5.9): rudolfd reads as the signed-in account's user, never as
+   root, so what is shown is what that user may read, and a change needs that user's right or an administrator prompt (as a file
+   manager's "Open as administrator"). What C:\ is then (the desktop's storage as one place among the others, or folded into the
+   account's home) is the first decision of this part, the owner's.
+2. **Phones and cameras by USB** (MTP and PTP: libmtp, gphoto2's library, or gvfs's backends): a drive in the sidebar while plugged in,
+   its photos and files copied in and out; the phone's "allow access" asked on the phone, as on any desktop.
+3. **Bluetooth file transfer** (OBEX: bluez's obexd): "Send to › Bluetooth device…" from File Explorer, and a file sent to the computer
+   asked first ("Accept a file from Phone?"), then in Downloads.
+4. **Cloud storage**: WebDAV and Nextcloud first (open standards), then Google Drive, OneDrive and Dropbox where they can be reached
+   without a client of their own (rclone's backends, mounted as the account's user, signed in through Oracle); in the sidebar as drives,
+   their sign-ins in the account's keyring, never in a file.
+5. **One way to see it all:** the sidebar as other file managers have it (Home, Favourites, This computer, Drives, Phones, Network, Cloud,
+   Trash), search across what is reachable, and every chooser (Part 22) offering the same places.
+- **Tests:** each account's view (standard, administrator, Guest) of the real file system with rudolfd reading as that user: what is
+  shown, refused and prompted; secrets never listed; a phone (a stand-in MTP device), Bluetooth's transfer (obexd with a stand-in peer),
+  a WebDAV server on the runner.
+- **Weight:** to be measured per item (libmtp and obexd are small; rclone about 60 MB, if chosen).
+
+### Part 29. The taskbar's workspace buttons: a menu, more workspaces, priority, suspending, previews (the owner, 2026-12-05; all three engines)
+**Moved here from 1.6.4 (its Part 16) on 2026-12-05** (the owner, 18:04 UTC: "Move the file explorer and file management work to 1.6.3 and set up the scheduled tasks for it. Move the workspace overhaul to 1.6.3 as well and set up the scheduled tasks for it."). Its text is as 1.6.4 had it; its references are 1.6.3's.
+
+The owner: "Right-click menu for the three workspace buttons on the taskbar, showing "set workspace priority...", "set
+workspace to... (Monitor 1/2/3/etc, Phone 1/2/3/etc, TV 1/2/3/etc)", "suspend/restore workspace (halts all memory-intensive
+processes and soft-closes the workspace, keeping a memory of the workspace's status at time of suspension)", and "open/close
+workspace". Suspending or closing a workspace changes the user's desktop for the assigned monitor to whatever workspace that
+monitor was previously displaying that is still open. Restoring or opening a workspace changes the user's desktop/monitor view
+to that workspace instead. Setting a workspace to an available monitor/phone/tv automatically opens it there or moves it from
+where it previously was. A small workspace button with a "+" instead of a number shows next to the third button, which opens a
+fourth/fifth/sixth workspace in succession. Each workspace opened creates its button rightmost on the workspace list, with the
+others being moved to the left. A workspace button with a "-" appears leftmost on the workspace button list when four or more
+workspaces are created/opened, which removes the highest numbered workspace when left-clicked and when right-clicked lets the
+user select which workspace to close. Three workspace windows is the minimum for the workspace list on the taskbar, with one
+workspace being open the bare minimum. Workspaces with priority (up to 3 workspaces) will show in the workspace list as colored
+bright red by default (different colors can be set for priority workspace buttons in the display properties), with suspended
+workspace buttons showing as faded. Setting a workspace as a priority workspace restores it automatically if it's suspended, and
+suspending a workspace removes priority status. Instead of a tooltip, hovering the mouse over a workspace button shows a small
+preview window above/below/next to the taskbar and centered above/below/next to the workspace button (above/below/next being
+dependent on which taskbar orientation the user has selected for the desktop). Moving the mouse inside of the workspace preview
+shows the tooltip with the calculated memory being used within that workspace, and clicking it selects and changes the monitor's
+view to the workspace. Right-clicking the preview gives the same right-click menu as right-clicking the workspace's button
+directly."
+
+Today: three workspaces, fixed (`NWS=3`, desktop/shell25.js); the taskbar's buttons are drawn by `wswDraw` with a plain
+`title` tooltip ("Workspace N", "(empty)"); `wsGo(n)` shows a workspace; each monitor shows one workspace (desktop/mon61.js:
+`MONS[k].ws`, `monShow`, Display Properties › Displays); Ctrl+Alt+←/→ and the touch swipe step between them. The native
+shell keeps its own workspaces (iso/sys/rudolf-native.c). Chromium is the baseline: each item is built in the page first,
+then the same in Native's shell and checked against Chromium's pictures (Lite runs the page).
+
+1. **The menu** (right-click on a workspace button, and on its preview, item 6): **Set workspace priority…**, **Set workspace
+   to…** (a submenu: Monitor 1, 2, 3…; Phone 1, 2, 3…; TV 1, 2, 3…, each only when it is there; the one it is on ticked),
+   **Suspend workspace** / **Restore workspace** (one or the other, as it is), **Open workspace** / **Close workspace**. Keyboard
+   reachable (the menu key, Shift+F10), as the taskbar's other menus are.
+2. **Where a monitor's view goes.**
+   - Suspending or closing a workspace: each monitor that showed it goes back to the workspace it showed before that is still
+     open (a per-monitor history of workspaces shown; when none is left, the lowest-numbered open one).
+   - Restoring or opening a workspace: the monitor it is assigned to (or the one the menu was opened on) shows it.
+   - Set workspace to…: opens it on that monitor, phone or TV if it is closed, or moves it there from where it was (the
+     monitor it left goes back as above). **Phones and TVs (the owner, 2026-12-05): "Any connected device via Bluetooth or USB
+     that Rudolf recognizes is compatible for desktop viewing."** The submenu lists the monitors, and each phone or TV Rudolf OS
+     recognises over Bluetooth or USB (rudolfd's bt and devices lists), by its kind and number. Showing a workspace on a phone or
+     TV is new: how its picture gets there (a display it offers over USB, a Bluetooth link's own) is this item's first step,
+     measured on the owner's devices, and a device that offers no way to show a picture is listed but greyed, saying why.
+3. **More workspaces: + and -.**
+   - A small **+** button after the last numbered one opens the next workspace (4, then 5, then 6). **Six at most** (the owner,
+     2026-12-05: "until decided otherwise in future updates with user feedback"); at six the + is greyed. Its button appears
+     rightmost; the others move left.
+   - With four or more open, a small **-** button appears leftmost: left-click closes the highest-numbered workspace; right-click
+     lists the workspaces to choose which to close.
+   - The list always shows at least three buttons; at least one workspace is always open (the last one cannot be closed or
+     suspended). **Closing a workspace closes its windows and ends its processes** (the owner, 2026-12-05). Each window is closed
+     as its own ✕ would close it, so a window with unsaved work asks as it does today; its Linux apps, games and Emu are ended
+     (asked to end, then ended after a few seconds).
+   - `NWS` becomes the number open; Ctrl+Alt+←/→, the swipe, panels61.js and mon61.js follow it; the choice is kept per
+     account, as the monitors' workspaces are.
+4. **Priority.**
+   - Up to three workspaces may have priority (Set workspace priority… on a fourth says so and offers to take it from one).
+   - A priority workspace's button is bright red by default; Display Properties gets the colour (one colour for the priority
+     buttons, a swatch and a picker, previewed at once like the other Display settings).
+   - Setting priority on a suspended workspace restores it first; suspending a workspace removes its priority.
+5. **Suspend and restore.**
+   - Suspending halts the workspace's memory-intensive processes and soft-closes the workspace, keeping what it was at that
+     moment (its windows, their places and sizes, each app's state where the app can keep it), so Restore brings it back as it
+     was. Its button is drawn faded while suspended.
+   - Memory-intensive: to be measured, not guessed. The pages of the workspace's windows (Oracle's tabs given back as 1.6.3 does),
+     Linux apps (SIGSTOP and their memory pushed to swap/zram where there is some, SIGCONT on Restore), games and Emu paused. A
+     window that cannot be held (a call, a recording, a download) is named before suspending and the person chooses.
+   - The memory freed is shown in the preview's tooltip (item 6) before and after.
+6. **The preview instead of the tooltip.**
+   - Hovering a workspace button shows a small live preview of that workspace (its windows as they are, scaled) above the
+     taskbar, below it or beside it, by the taskbar's position, centred on the button; it goes when the pointer leaves both.
+   - Inside the preview, the tooltip: the memory the workspace uses, worked out from its windows' processes (rudolfd's per-process
+     figures, the tabs' memory from 1.6.4 Part 10, item 3), e.g. "Workspace 2 · 1.4 GB".
+   - Clicking the preview shows that workspace on the monitor; right-clicking it gives item 1's menu.
+   - A suspended workspace's preview is its picture at suspension, faded.
+7. **Dragging into another workspace (the owner, 2026-12-05).**
+   - The previews still show while the mouse is dragging an icon or a window: dragging over a workspace button shows its preview.
+   - Releasing the left button with the item inside a preview moves it to that workspace:
+     - an icon lands in that workspace's icon map, in the next free grid space;
+     - a window appears there centred on the desktop, normal size (not maximised).
+   - A minimised window's taskbar button dragged onto a workspace button and released there moves it to that workspace. It stays
+     minimised, and its button goes rightmost in the taskbar's window list.
+   - The workspace the drag started in stays shown; Esc during the drag cancels it.
+8. **Tests:** a page test (the menu, +/-, priority colours, suspend/restore and the monitor's view, the preview by taskbar
+   position) and Native's against Chromium's pictures (same_t.sh); the memory figures against rudolfd's in a QEMU check; the
+   owner's checklist with two monitors on the Dell and a phone or TV over USB or Bluetooth; the drags of item 7 (an icon, a
+   window, a minimised window's button) in the page test and on Native.
+
+The owner's answers (2026-12-05): any phone or TV Rudolf OS recognises over Bluetooth or USB (item 2); six workspaces at most
+for now (item 3); a closed workspace's windows close and its processes end (item 3).
+
+## Parts 30 to 36, moved from 1.6.4 on 2026-12-05: the order
+The short, agent-only work of 1.6.4, moved (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief).
+- **Claude's scheduled task, in this order:** Part 30 (the development link never sends a session's keys: it stops the next leak
+  like 2026-12-03's) → Part 31 (Oracle's own Chromium with one bar: the shell's new permission is Claude's) → Part 32's rudolfd
+  request (the firmware list, read-only) → Part 33's setup request and its fixed package list (apt as root inside Debian).
+- **Freebuff's brief:** Part 34 (the four held transition suites: `main` merged into #955, #956, #961 and #964, their checks run
+  again) → Part 35 (View source) → Part 36 (windows coloured by the theme; Claude reviews the colours' contrast) → the pages of
+  Parts 32 and 33 once Claude's requests for them are merged. Claude reviews Freebuff's PRs that touch the security-critical parts.
+- **The owner's checks** stay in each part's checklist and each PR.
+
+### Part 30. The development link never sends a session's keys (from 1.6.4 Part 15, item 3)
+**Moved here from 1.6.4 (its Part 15, item 3) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). The item's text is as 1.6.4 had it; the rest of that part stays in 1.6.4.
+
+1. **The development link never sends a session's keys.** A devlink `sh` command runs as root and its output becomes a git
+   commit. Redacting by words in the script is not enough, as `res/000700.json` showed. rudolf-devlink therefore does three
+   things itself:
+   - it refuses `get` of the files that hold secrets: `/run/rudolf/native-session`, `native-locked`, rudolfd's token, the
+     keyring, `/persist/etc/fido/` and `/persist/etc/rekey/`, the devlink's own token, and the release keys' files;
+   - before writing a result, it replaces any exact copy of the values those files hold (the session's password key and
+     file key, in hex and base64, and rudolfd's token) in `stdout`, `stderr` and sent files with "(a secret, removed)";
+   - it notes in the result that it did, without saying where.
+
+   This is a last check, not permission to read those files: `docs/DEVLINK.md` says not to, for people and agents alike.
+### Part 31. Oracle's own Chromium shows one bar: the shell's window borderless, Chromium's ⋮ (and its "Uninstall Rudolf OS…") gone (from 1.6.4 Part 19, item 1)
+**Moved here from 1.6.4 (its Part 19, item 1) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). The item's text is as 1.6.4 had it; the rest of that part stays in 1.6.4.
+
+**Found since** (devlink 000792-000795, 2026-12-05): the second bar is in Oracle's own Chromium (encrypted pages on; Tor windows), whose profile already has `custom_chrome_frame` false: the strip with ⋮ is Chromium's own for an installed web app's window, which that setting does not remove. The shell asks for a **borderless** window (its manifest's display mode; Isolated Web Apps only) and is given the "window-management" permission it needs, as `rudolf-launch` already gives it pointer-lock; nothing else of the shell's permissions widens (Claude: the shell is part of the system's trust). With encrypted pages off and the shell in the desktop there is one bar already. The rest of 1.6.4 Part 19 (the ⋮ on Rudolf's bar for other apps, its switch) stays in 1.6.4.
+
+1. **Oracle, on all three engines, by default:** Chromium's own bar is gone (the shell's web app asks for no frame of its
+   own: its manifest's display mode, where the shell's bundle is built, so Chromium draws only the page), and what its ⋮
+   menu had moves into Oracle's ≡ menu: App info (as "About Oracle"), Copy address, Zoom (− 100 % + and full screen), Print…,
+   Find and edit. **Uninstall… is not carried over** (the shell is part of the system and is updated with it). Lite and
+   Chromium mode show the same single bar and the same menu (Chromium is the baseline: Native and Lite are compared with it).
+### Part 32. Device firmware, seen and not touched (gap 4)
+**Moved here from 1.6.4 (its Part 3) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). Its text is as 1.6.4 had it.
+
+Nothing here lists or updates firmware; a mainstream system does. The machines this is tested on — the Vivobook, the
+Asus desktop — have firmware that occasionally needs it, and today it is a manual job on another computer.
+- **1. `fwupd`, read-only, in the base layer.** `fwupd` with what it needs (libxmlb, libjcat, gusb, glib, libarchive,
+  libcurl's own copy already there), built by `iso/systools/mkfwupd.sh` the way `mkfprint.sh` builds libfprint: dpkg/ldd
+  discovery, named failures, its own budget, `ci_release.sh` failing over it. Two ways to run it, both narrow: the
+  daemon as a root helper asked by rudolfd (as `fprint` is), or `fwupdtool` run per request with its cache in
+  PERSIST — chosen by the size and by whether the daemon's D-Bus is worth it, with the answer written here when the
+  first PR is made. Either way: **CAP_DAC_READ_SEARCH and no more**, dropped before it reads a device, Landlock with
+  the confinement switch on, and nothing listens.
+- **2. Settings › Devices shows them.** Each device `fwupd` knows: its name, its vendor, its current firmware version,
+  and "Update available: VERSION" where there is one, with the update's vendor and its own notes' first lines. Nothing
+  is downloaded or written; the row says plainly what updating needs ("Update it on another computer with the vendor's
+  tool", or the vendor's own instructions) — and the flashing itself is not this part.
+- **3. The system report says them too,** so a report from a computer in trouble carries what its firmware is.
+- **4. Off unless asked.** The daemon (or the tool) is started only when the page is opened or the report is made;
+  nothing polls the firmware at idle or at start-up.
+- **The tests:** `iso/qt/host/fwupd164_t.sh` (new), with a stand-in `fwupdtool`'s own JSON (a laptop with three devices,
+  one having an update, one not supported): the page's rows, the report's section, the request refused for a standard
+  user when the daemon is the route, and the tool not started at idle (the process list before and after a session).
+  The screenshots against the web Settings under 2 %, light and dark.
+
+- **Where (2026-12-01):** beside 1.6.3 Part 19's Drivers page in Settings › Display, so a computer's drivers and its
+  firmware are found in one place; the same administrator check and the same way of saying what each would download.
+
+### Part 33. Debian's setup: starting tools chosen on its page (the owner, 2026-12-03 05:37 CST; both editions)
+**Moved here from 1.6.4 (its Part 11) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). Its text is as 1.6.4 had it.
+
+**Status (2026-12-05, Claude): item 2 built, PR #1025 (`p33-debian-tools`), waiting on the owner's merge.** The one list is rudolf-debian.c's `TOOLS` (`rudolf-debian tools`; rudolfd's `GET debian/tools` for the page); `POST debian/setup?tools=ID,...` hands setup the ids in a file of their own (short [a-z0-9-] words only, else 400); `setup PW --tools FILE` refuses any id not on the list before setup starts, so apt is only given the list's own package names; "Installing your starting tools" after "Setting up your account" (apt-get update, install -y --no-install-recommends of what Debian lacks), Debian ready whatever happens, what was not installed said with its `sudo apt install` line. Found: Part 21 already put sudo, curl, ca-certificates, nano and less in the image, so the ticked defaults need no apt and no network. Test: `iso/qt/host/debtools163_t.sh` (21/21, real Debian 13). **Open:** the page (item 1, Freebuff, after the merge).
+
+The owner, after 1.6.3 Part 21 (the Linux terminal's sudo stand-in, and "command not found" saying what to install): "Is there a way to
+make it and other choices as selectable options during the first-time setup wizard?" Then: "1.6.4 is fine." Debian's minimal image
+has no sudo of its own (Rudolf OS's stand-in asks for the password every time; Debian's remembers it 15 minutes), no curl, no
+ca-certificates, no editor, no less; the setup page (term26.js debSetupPage) asks only for the Linux password.
+1. **The page** (Freebuff: a page and its tests): under the password, "Starting tools", each a checkbox with one line of what it is
+   and about what it adds (download, space), the total updated as they are ticked:
+   - ticked: **Debian's own sudo** (remembers your password for 15 minutes), **curl and ca-certificates** (downloads, HTTPS), **nano**
+     (a simple text editor), **less** (long output a page at a time; man and git use it);
+   - not ticked: git, wget, openssh-client (ssh), python3 and python3-pip, build-essential (gcc, make), htop, man-db (manual pages).
+   Shown only where Debian is being set up (an administrator, the installed system), as the password is.
+2. **Setup installs them** (Claude: the setup request and rudolf-debian, which run apt as root inside Debian). debian/setup takes the
+   choices beside the password, as names from **one fixed list in Rudolf OS** (rudolf-debian.c, the page's list made from the same
+   one): anything not on it refused, never passed to apt, so a page cannot have setup install something else as root. After "Setting
+   up your account", a step "Installing your starting tools" (apt-get update, then apt-get install -y of the chosen ones, its
+   progress in the page's bar as apt's own lines), inside Debian as root (run_in), with the network Debian already has.
+   **Never a half-set-up Debian:** if there is no network, or a package fails, Debian is still set up and ready; the last step says
+   what was not installed and the one line that adds it later (`sudo apt install ...`; 1.6.3's command-not-found says so too), and
+   the page shows it. Debian's sudo installed this way replaces the stand-in in use at once (it runs /usr/bin/sudo first).
+3. **A Debian already set up** is not changed: it was set up without these; the terminal's command-not-found already says what to
+   install. (Settings › Apps › Linux may offer the same list later, for an installed Debian: not in this part.)
+4. **Tests:** the page (each box, the total, the list as sent, an administrator only); rudolf-debian with real Debian 13 as 1.6.3's
+   debterm163_t.sh makes it (a name not on the list refused before apt; the chosen ones installed from a stand-in APT repository on
+   the runner, so the test does not need Debian's mirrors; no network: Debian ready, the message and the line; Debian's sudo then
+   remembering the password: a second sudo within the minute asks nothing).
+- **Weight:** 0 in the images; the chosen tools are downloaded at setup (the defaults about 6 MB, about 20 MB on disk).
+- **The owner's checklist:** set Debian up on the Dell with the defaults: `sudo` twice in a row asks once; `curl https://example.com`
+  works; `nano` opens. And once with the network off: Debian is ready and says what to install later.
+- **The same idea in Rudolf OS's own first-start wizard** (its own choices, such as the desktop engine) is a separate piece of work,
+  not in this part.
+
+### Part 34. The transition suites held from 1.6.3 (1.6.3 Part 18; the owner, 2026-12-04 04:05 UTC: "wait for 1.6.4")
+**Moved here from 1.6.4 (its Part 17) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). Its text is as 1.6.4 had it.
+
+1.6.3's Part 18 (`docs/plan-1.6.3.md`) gave the transitions a choice of suites. Its first steps are in 1.6.3: the suite
+chooser (#879), Fade (#948) and menus closing with a Fade (#949). The owner stopped the rest on 2026-12-04 and held four built
+PRs for 1.6.4, each carrying a comment that says so:
+1. **#955 Zoom**, the third suite (the page, its tests and Settings' rows).
+2. **#956 Reveal**, the clip suite (the page, its tests and Settings' rows).
+3. **#961 None**, the fourth choice: no animation at all.
+4. **#964 The previews:** the panel's short preview of each suite.
+- **What is left:** merge `main` into each (they have stood since 2026-12-04, so expect conflicts in CHANGELOG and the built
+  page; CHANGELOG lines move under 1.6.4's heading), rerun their checks against Chromium's pictures, and the native side of each
+  suite where its PR left it to a later step (`iso/sys/litepoint.h`'s tables, as Fade's was). Freebuff (page and native drawing);
+  no security part.
+- **The owner's checklist:** each suite on all three engines, opening, closing, minimizing and maximizing a window and a menu,
+  with None leaving nothing animated.
+
+### Part 35. View page source in Oracle (from 1.6.4 Part 10, item 1)
+**Moved here from 1.6.4 (its Part 10, item 1) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). The item's text is as 1.6.4 had it; the rest of that part stays in 1.6.4.
+
+1. **View page source** (Freebuff: a page and its tests, with a model to follow). Ctrl+U, the page's right-click menu ("View page
+   source") and Oracle's menu open a new tab beside it, "view-source: ADDRESS", read only: the page's HTML as the server sent it,
+   with line numbers, colours for tags, attributes and comments, long lines wrapped (a switch), Find (Ctrl+F), and links in it
+   that open in a new tab (only http, https and relative addresses; never javascript:). The text is fetched again through the
+   tab's own session (its cookies, its proxy: Tor's in a Tor window, so nothing leaves outside Tor), from the cache when it is
+   there, as Chrome does; a page reached by a form's POST says it cannot be fetched again rather than sending the form a second
+   time. Shown only as text (textContent, never as HTML: Part 0's Trusted Types and htmlsinks.py stay clean); more than 10 MB is
+   cut, and says so. The same on the three engines (Chromium's baseline): the tab is Oracle's own page, not the engine's
+   view-source: (which a Controlled Frame may not navigate to, and which Lite's WebKit draws its own way). Tests: a stand-in site
+   (a page with a script, a comment, a link, a 12 MB page, a POST result), each case on Chromium and on Lite's WebKit.
+### Part 36. Windows coloured by the theme (the owner, 2026-12-03 21:51 CST; both editions)
+**Moved here from 1.6.4 (its Part 14) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). Its text is as 1.6.4 had it.
+
+The owner: "color theme selection in display properties should be able to change the color of the window's base-layer as
+well ... a checkbox should be enabled for that part of the desktop's windows to have theme-based colors instead of the
+defaults. Light-mode colors would be more pastel versions of the selected colors, where dark-mode colors would be fittingly
+dark similar to how the blue default window background currently is."
+
+Today a window's base layer is fixed: white in light mode (`--wbg:#fff`), dark navy in dark mode (`--wbg:#0f172a`, with
+`#111827` under the window's body and `#1e293b`/`#334155` for its panels and borders: desktop/styles25.css). Display
+Properties' Accent colour (`S.accent`: the picker and its swatches) colours buttons, selections and title bars, never the
+base layer.
+
+1. **The setting.** Under Accent colour, a checkbox: **"Colour the windows with the accent colour"** (`S.wtint`, off by
+   default, so nothing changes for anyone who does not choose it). Previewed at once like the other Display settings;
+   Apply and Revert as they are. Settings' search finds it ("window colour", "tint", "theme").
+2. **The colours, worked out from the accent, one function used everywhere** (`themeTint(accent, dark)`, in the page and
+   the same numbers in C for Native's shell and apps):
+   - **Light mode: a pastel of the accent.** The base layer the accent mixed far towards white (in OKLCH: lightness about
+     0.97, the accent's hue, chroma kept low, about 0.02-0.03); the body and panels a step deeper; borders a step deeper
+     again. Text stays the light theme's.
+   - **Dark mode: dark, like today's navy.** Lightness about 0.20 (today's `#0f172a` is about 0.21), the accent's hue,
+     chroma kept low (about 0.03-0.05, as the navy's), with the body, panels and borders in the same steps as today's
+     `#111827`/`#1e293b`/`#334155`.
+   - **Readable always:** each colour is checked against the text drawn on it (at least 4.5:1, 7:1 for body text in dark
+     mode), and moved in lightness until it passes. A grey or near-black accent gives a neutral tint; a very light or very
+     dark one is handled the same way.
+   - The default accent (`#2563eb`) in dark mode gives about today's navy, so switching it on with the default looks
+     almost the same.
+3. **What is tinted:** every window's frame and body, the dialogs (`.rmbox`), and the inactive title bar. What is **not**:
+   what a person writes or looks at (a document's page in WordPro, a spreadsheet's cells, Notepad's text area, a picture,
+   a website in Oracle), the Start menu, the taskbar and the flyouts (they keep theirs; if the owner wants them too, a
+   step of its own). High contrast always wins: with it on, the tint is off.
+4. **The three engines alike** (Chromium is the baseline): the page's CSS variables on Chromium and Lite; on Native,
+   rudolf-native's windows and the native apps through librudolf-ui (its colours from the same settings), drawn the same.
+5. **Tests:**
+   - the function: the five swatches and a set of hard accents (pure yellow, white, black, grey, a dark red), in light and
+     dark: the hue kept, the lightness in range, every contrast passing;
+   - Playwright pictures of Display Properties, File Explorer and a dialog with it off (unchanged from today's references)
+     and on, light and dark, two accents, on Chromium; Lite's and Native's against Chromium's;
+   - off by default: a fresh account's windows are exactly today's.
+6. **Who:** Freebuff (page and native drawing, with the page's own as the model); Claude reviews the colour function's
+   contrast checks.
+
 ## Not in 1.6.3 (rewritten for the final beta, 2026-12-03; the first version was written for the beta of 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
 "Before a beta", item 5). Everything below is either moved to a later version, waiting on the owner, or a part that ships
