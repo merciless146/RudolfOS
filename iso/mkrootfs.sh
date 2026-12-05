@@ -146,6 +146,8 @@ gcc -O2 $HARD -o usr/lib/rudolf/root/drives-home "$SYS/rudolf-drives-home.c" -Wl
 sh "$HERE/systools/mkfprint.sh" "$OUT" >/dev/null   # (libfprint-2-dev installed on the build machine when missing)
 gcc -O2 $HARD -o usr/lib/rudolf/root/fprint "$SYS/rudolf-fprint.c" $(pkg-config --cflags --libs libfprint-2) && chmod 700 usr/lib/rudolf/root/fprint
 copy_deps usr/lib/rudolf/root/fprint
+# 1.6.3 (docs/plan-1.6.3.md Part 32): the firmware list's helper, read-only (fwupdtool's get-devices and get-updates)
+gcc -O2 $HARD -o usr/lib/rudolf/root/fwupd "$SYS/rudolf-fwupd.c" && chmod 700 usr/lib/rudolf/root/fwupd
 gcc -O2 $HARD -o usr/bin/rpk "$SYS/rpk.c" -lcrypto
 gcc -O2 $HARD -o usr/bin/rudolf-update "$SYS/rudolf-update.c" -lcrypto -ldl
 gcc -O2 $HARD -o usr/bin/rudolf-print "$SYS/rudolf-print.c" -ldl

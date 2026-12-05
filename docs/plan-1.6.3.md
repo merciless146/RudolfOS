@@ -4385,6 +4385,8 @@ The short, agent-only work of 1.6.4, moved (the owner, 2026-12-05 18:10 UTC, "Ye
 ### Part 30. The development link never sends a session's keys (from 1.6.4 Part 15, item 3)
 **Moved here from 1.6.4 (its Part 15, item 3) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). The item's text is as 1.6.4 had it; the rest of that part stays in 1.6.4.
 
+**Status (2026-12-05, Claude): merged (#1012, 19:03 UTC).** `get` of the files that hold secrets refused (their real path); the session's password key and file key (hex either case; base64 padded, unpadded, URL-safe), rudolfd's token and the link's own token replaced with "(a secret, removed)" in stdout, stderr and sent files; the result's `secretsRemoved` says so, never where. Test: `iso/qt/host/devlink163_t.py`. **Waiting on the owner's check** (in #1012): on the Vivobook with the link on, `cat /run/rudolf/native-session` comes back with the keys removed, `get` of it refused, ordinary files and screenshots unchanged.
+
 1. **The development link never sends a session's keys.** A devlink `sh` command runs as root and its output becomes a git
    commit. Redacting by words in the script is not enough, as `res/000700.json` showed. rudolf-devlink therefore does three
    things itself:
@@ -4409,6 +4411,8 @@ The short, agent-only work of 1.6.4, moved (the owner, 2026-12-05 18:10 UTC, "Ye
    Chromium mode show the same single bar and the same menu (Chromium is the baseline: Native and Lite are compared with it).
 ### Part 32. Device firmware, seen and not touched (gap 4)
 **Moved here from 1.6.4 (its Part 3) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). Its text is as 1.6.4 had it.
+
+**Status (2026-12-05, Claude): rudolfd's request built, PR #1024 (`p32-firmware-list`), waiting on the owner's merge.** **The route: fwupdtool run per request, no daemon** (nothing listens, nothing at idle or start-up, no D-Bus). `GET fw/list[?fresh=1]`: each device's name, vendor, version, updatable, and the update fwupd knows of (version, vendor, its notes' first lines as plain text). The root helper `fwupd` (`iso/sys/rudolf-fwupd.c`) takes only `list` and runs fwupdtool only as `get-devices --json` and `get-updates --json`, with no capability (rudolf-rootd: CAP_DAC_READ_SEARCH alone, dropped), no environment but its own folder in PERSIST, and Landlock with the switch on (its folder written, devices read, no TCP); one run at a time, kept 10 minutes. Test: `iso/qt/host/fwupd163_t.sh` (31/31). **Open:** `iso/systools/mkfwupd.sh` (fwupd in the base layer: until then the request answers "tool": false), the page (Freebuff, after the merge; its PR runs `winapi.py --update`), the system report's section, and whether to offer an administrator's LVFS metadata refresh (metadata only, never firmware).
 
 Nothing here lists or updates firmware; a mainstream system does. The machines this is tested on — the Vivobook, the
 Asus desktop — have firmware that occasionally needs it, and today it is a manual job on another computer.

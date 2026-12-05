@@ -1,0 +1,24 @@
+name: The firmware list (read-only)
+# 1.6.3 (docs/plan-1.6.3.md Part 32): the fwupd root helper (iso/sys/rudolf-fwupd.c) and rudolfd's fw/list (iso/sys/rudolfd-fw.inc)
+# with a stand-in fwupdtool: only get-devices and get-updates, never a word from the request; no capability, Landlock with the
+# confinement switch on; the page's fields only; one run at a time, kept 10 minutes (iso/qt/host/fwupd163_t.sh). Nothing published.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/sys/rudolf-fwupd.c', 'iso/sys/rudolfd-fw.inc', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-rootd.c', 'iso/sys/rudolf-rootd-confine.h',
+      'iso/qt/host/fwupd163_t.sh', 'iso/qt/host/fixtures/fwapi.c', '.github/workflows/fwupd163-check.yml']
+permissions: {contents: read}
+jobs:
+  fwupd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: zlib
+        run: sudo apt-get install -y -qq zlib1g-dev >/dev/null
+      - name: The helper builds as the release builds it
+        run: . iso/systools/hardflags.sh; gcc -O2 $HARD -Wall -Werror -o /tmp/fwupd iso/sys/rudolf-fwupd.c && python3 iso/systools/hardcheck.py /tmp/fwupd
+      - name: The firmware list (fwupd163_t.sh)
+        run: sudo sh iso/qt/host/fwupd163_t.sh | tee fw.txt; grep -q ' passed$' fw.txt && ! grep -q '^FAIL' fw.txt
+      - name: rudolfd's confinement lists are current
+        run: python3 iso/systools/confinepure.py && python3 iso/systools/winapi.py

@@ -16,6 +16,13 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   Debian does not have yet; nothing, and no network, when all is there); Debian is ready whatever happens, and what could not
   be installed is said with the `sudo apt install ...` line that adds it later. The page is next (Freebuff). Test:
   `iso/qt/host/debtools163_t.sh` (real Debian 13, a stand-in APT repository).
+- Device firmware, seen and not touched (Part 32, rudolfd's side): `GET fw/list` gives each device fwupd knows (name, vendor,
+  firmware version, whether it can be updated) and the update fwupd knows of (version, vendor, its notes' first lines as plain
+  text). Read-only all the way down: a new root helper, `fwupd` (rudolf-fwupd.c), runs fwupdtool with two fixed verbs
+  (get-devices, get-updates) and nothing from the request, with no capability, no environment but its own folder in PERSIST,
+  and Landlock (its own folder written, no network) with the confinement switch on; fwupdtool runs only when asked, one run at
+  a time, its answer kept 10 minutes. confinepure/winapi lists updated. Settings' page is next (Freebuff), and fwupd itself
+  goes into the base layer with mkfwupd.sh. Test: `iso/qt/host/fwupd163_t.sh`.
 - Oracle's own Chromium (encrypted pages on, Tor windows, Native's Oracle) shows one bar, Rudolf's (Part 31): the shell asks for
   an unframed window (its manifest's display_override, "unframed" by Chromium 158's name) and rudolf-launch grants the shell's
   origin "window-management", which Chromium needs before it drops its own strip (with its ⋮ and "Uninstall Rudolf OS…"), as it
