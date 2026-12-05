@@ -520,7 +520,10 @@ mkdir -p "$W/ds/usr/share/rudolf"; cp -a www "$W/ds/usr/share/rudolf/www"
 # shell's files did not change (the layer stays byte-identical), else VERSION.SERIAL, higher than any before it.
 if [ -d shell ]; then
 	I="$W/ds/usr/share/rudolf/www/iwa"; mkdir -p "$I"
-	SH=$(cd shell && find . -type f ! -path ./.well-known/manifest.webmanifest | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-32)
+	# (1.6.3 Part 31: the manifest counts too, all but its version, which is set below: a change to it alone, such as its
+	# display mode, must reach the computers as a new shell)
+	SH=$( { cd shell && find . -type f ! -path ./.well-known/manifest.webmanifest | LC_ALL=C sort | xargs sha256sum
+		python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); m.pop("version",None); print(json.dumps(m,sort_keys=True))' .well-known/manifest.webmanifest; } | sha256sum | cut -c1-32)
 	PSH=$(unsquashfs -cat "$PREV/desktop.sfs" usr/share/rudolf/www/iwa/shell.sha 2>/dev/null || true)
 	PSV=$(unsquashfs -cat "$PREV/desktop.sfs" usr/share/rudolf/www/iwa/update.json 2>/dev/null | python3 -c 'import json,sys
 try: print(json.load(sys.stdin)["versions"][0]["version"])

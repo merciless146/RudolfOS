@@ -19,6 +19,12 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   buttons are bright red, or the colour chosen in Display Properties › Taskbar › Priority workspaces. A window (by its title bar), a
   minimised window's taskbar button or a desktop icon dragged over a workspace button and let go in its preview moves there; Esc
   cancels. Kept per account. The native desktop's own taskbar follows in its own step (ws163_t.js).
+- Oracle's own Chromium (encrypted pages on, Tor windows, Native's Oracle) shows one bar, Rudolf's (Part 31): the shell asks for
+  an unframed window (its manifest's display_override, "unframed" by Chromium 158's name) and rudolf-launch grants the shell's
+  origin "window-management", which Chromium needs before it drops its own strip (with its ⋮ and "Uninstall Rudolf OS…"), as it
+  grants pointer-lock; nothing else of the shell's permissions widens, and Chromium mode's desktop is unchanged. The release's
+  shell fingerprint now counts the manifest (all but its version), so a change to it alone reaches the computers as a new shell.
+  Test: `iso/qt/native/onebar163_t.js`.
 - Changed: an extraction says what it changed (1.6.3 Part 26, item 2). Archive Manager's window and its notification end with
   "3 names were changed: readme.txt → readme (2).txt, …", and with how many names (no free name, a new line or a tab in them)
   and links were left out (rudolfd's `dl/unzipped` now answers `skipped` and `links`). On the disk a name is kept as it is
