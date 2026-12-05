@@ -8,7 +8,8 @@
  * private pipe on file descriptors 3 and 4 that only this process holds; no network port), then over that pipe:
  *   - opens isolated-app://SHELL-ID/ as a window and makes it fullscreen,
  *   - closes the starting tab,
- *   - lets the shell capture the pointer (games) without a prompt,
+ *   - lets the shell capture the pointer (games) without a prompt, and (1.6.3 Part 31) have its unframed window
+ *     (window-management: Oracle's own Chromium shows one bar, Rudolf's),
  *   - opens the shell again whenever its window is closed.
  * It exits with Chromium. If the shell never brings the desktop up, the session's watchdog notices (no
  * heartbeat) and starts the desktop page without the shell.
@@ -953,6 +954,13 @@ int main(int argc, char **argv)
 	{
 		char p[256];
 		snprintf(p, sizeof p, "{\"permission\":{\"name\":\"pointer-lock\"},\"setting\":\"granted\",\"origin\":\"isolated-app://%s\"}", id);
+		send_cmd("Browser.setPermission", p);
+		/* 1.6.3 (Part 31): Oracle's own Chromium shows one bar. The shell's manifest asks for an unframed window
+		   (display_override "unframed", the mode the plan calls "borderless"; Isolated Web Apps only), which
+		   Chromium gives only to an app granted "window-management": without it the window keeps Chromium's own
+		   strip (with its ⋮ and "Uninstall Rudolf OS…") under Rudolf's title bar. Granted here, to the shell's origin
+		   alone, as pointer-lock is; nothing else of the shell's permissions widens (shellbar163_t.sh checks). */
+		snprintf(p, sizeof p, "{\"permission\":{\"name\":\"window-management\"},\"setting\":\"granted\",\"origin\":\"isolated-app://%s\"}", id);
 		send_cmd("Browser.setPermission", p);
 	}
 	tp_oracle = oracle;
