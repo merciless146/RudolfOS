@@ -1,0 +1,33 @@
+name: The transitions' suites and their preview (1.6.3 Part 34)
+# The five transition suites, combined (#1015-#1018 in one): LitePoint 0, Fade 1, Zoom 2, Reveal 3, None 4
+# (desktop/litepoint60.js TR_SUITES), each chosen apart for windows and for menus in Display Properties, found by Settings'
+# search, and played by the panel's preview. Native draws LitePoint, Reveal (iso/sys/litepoint.h's lp_reveal_scene, compared
+# with the page's at every moment) and None; it names Fade and Zoom "not on the native desktop yet"; rudolfd's desktop/settings
+# gives the shell trs and trm.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/litepoint60.js', 'desktop/setsearch59.js', 'desktop/settings-disp.json', 'desktop/settings-index.json',
+      'desktop/styles25.css', 'iso/sys/litepoint.h', 'iso/sys/rudolf-native.c', 'iso/sys/rudolfd-desktop.inc',
+      'iso/sys/apps/settings_disp.c', 'iso/qt/host/litepoint_dump.c', 'iso/qt/shell2/litepoint60_t.js',
+      'iso/qt/shell2/setsearch59_t.js', 'iso/www/index.html', '.github/workflows/litepoint34-check.yml']
+permissions: {contents: read}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc xvfb libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+      - name: "rudolf-native builds, reading trs/trm and drawing Reveal and None"
+        run: gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm
+      - name: "litepoint60_t.js: the five suites on the page, Reveal's moments against litepoint.h, and the preview"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/litepoint60_t.js
+      - name: "setsearch59_t.js: Settings' search finds every suite"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/setsearch59_t.js
