@@ -11,6 +11,8 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - Fixed: a Windows game whose launcher hands it to Wine and ends with an error code (Starport GE) no longer brings up "did not
   start" while the game itself is starting: what the launch started is followed, and the message comes only when nothing of it
   runs on.
+- Fixed: Desktop icons… › Restore the standard icons also took the apps you had put on the desktop away (installed apps such as
+  Steam, Discord, Claude): it now only brings back the standard icons you had hidden.
 - Fixed: **on the native desktop, the saved settings could not be read at all** (since 1.6.0): rudolfd answered every read of the
   storage copy by the native programs with "use POST". So the native Settings showed defaults (the time zone as UTC) and, before
   the last fix, saved over everything; the native quick settings and title-bar colours were never read back. They are read now; the
