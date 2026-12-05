@@ -35,7 +35,7 @@ const hdRef=(rel,s,acct)=>dlMkRef(HD_ROOT+(acct||HD.acct)+'/'+rel,s,'none');
 const hdRefRel=(v,acct)=>{const i=isDlRef(v)&&dlRefInfo(v);const P=HD_ROOT+(acct||HD.acct)+'/';return i&&i.p.startsWith(P)?i.p.slice(P.length):null};
 async function hdRead(rel,acct){const r=await rd('home/read?acct='+encodeURIComponent(acct||HD.acct)+'&path='+encodeURIComponent(rel));return new Uint8Array(await r.arrayBuffer())}
 /* the home from the disk's tree: folders, small files loaded, large ones as references; versions into the snapshot */
-async function hdLoadTree(acct){acct=acct||HD.acct;const t=await rd('home/tree?acct='+encodeURIComponent(acct));const obj={},snap=new Map();
+async function hdLoadTree(acct,adm){acct=acct||HD.acct;const t=await rd('home/tree?acct='+encodeURIComponent(acct)+(adm?'&t='+encodeURIComponent(adm):''));const obj={},snap=new Map();
  const items=(t.items||[]).filter(i=>!i.p.split('/').some(x=>x.startsWith('.')));
  items.sort((a,b)=>a.p.length-b.p.length);
  const put=(parts,v)=>{let o=obj;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v};
@@ -214,9 +214,16 @@ async function hdTrashSweep(){if(!hdOn())return;const acct=HD.acct;
   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,new TextEncoder().encode(json));await kvPutNow('home:'+uid(),{v:1,k:'f',iv,ct});
   /* (the record is the backup's copy; a newer one than the move's, which is fine: the disk is what is used) */}
   return _bb.apply(this,arguments)}}
-/* administrators: another account's home on the disk, opened with its file key (unwrapped by acct50.js) */
+/* administrators: another account's home on the disk, opened with its file key (unwrapped by acct50.js). 1.6.3 Part 25: rudolfd
+   answers another account's folder only with an administrator's permission (home/admit: the administrator's own password, checked
+   by rudolfd, gives a one-time answer for that account, sent once as t=; it lasts until the folder is locked or the session ends).
+   The password is the one just typed at this sign-in (acctKeys, below), held only while acctKeys runs; an administrator who signed
+   in without one (a finger) does not see the other accounts' folders on the disk this time. */
+{const _ak=acctKeys;acctKeys=async function(a,pw){HD.adm=a&&a.r=='admin'&&pw?{n:a.n,p:pw}:null;try{return await _ak.apply(this,arguments)}finally{HD.adm=null}}}
 {const _oh=acOpenHome;acOpenHome=async function(o,f){if(!(RD&&o&&o.disk&&o.id))return _oh.apply(this,arguments);
- try{await rd('home/unlock?acct='+encodeURIComponent(o.id),{method:'POST',body:await hdKeyHex(f,o.id)});const t=await hdLoadTree(o.id);
+ try{if(!HD.adm)throw new Error('no administrator password at this sign-in');
+  const ad=await rdPost('home/admit?acct='+encodeURIComponent(o.id),JSON.stringify(HD.adm));
+  await rd('home/unlock?acct='+encodeURIComponent(o.id),{method:'POST',body:await hdKeyHex(f,o.id)});const t=await hdLoadTree(o.id,ad&&ad.t);
   const nm=acUname(o);fs['C:'].USERS[nm]=t.obj;AC_OTHERS.set(o.id,{a:o,key:await acFkKey(f),name:nm,disk:1,snap:t.snap})}catch(e){console.warn('home (other)',e)}}}
 {const _so=acSaveOthers;acSaveOthers=function(){const keep=[];for(const[id,x]of AC_OTHERS)if(x.disk){keep.push([id,x]);AC_OTHERS.delete(id)}
  try{_so.apply(this,arguments)}finally{keep.forEach(([id,x])=>AC_OTHERS.set(id,x))}
