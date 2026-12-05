@@ -11,12 +11,23 @@ const ver = () => 'v' + (VN++);
 const mk = a => { if (!DISK.has(a)) { const m = new Map(); ['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', '.Trash', '.rudolf'].forEach(x => m.set(x, {d: 1})); DISK.set(a, m) } return DISK.get(a) };
 const parents = (m, rel) => { const p = rel.split('/'); for (let i = 1; i < p.length; i++) { const k = p.slice(0, i).join('/'); if (!m.has(k)) m.set(k, {d: 1}) } };
 const DLFILES = new Map();
+// 1.6.3 Part 25: rudolfd's rule, as rudolfd-home.inc has it: with an account signed in (SESS), another account's folder only with
+// an administrator's permission (home/admit: the administrator's name and password give a one-time answer, sent once as t=)
+let SESS = ''; const TICKETS = new Map(), ADMITTED = new Set(), ADMITS = [];
 function api(method, a, q, body) { const p = new URLSearchParams(q || ''); CALLS.push(method + ' ' + a + '?' + (q || ''));
   const acct = p.get('acct'), m = acct && DISK.get(acct);
-  if (a == 'home') return [200, {ok: true, supported: SUP, accounts: [...DISK.keys()].map(id => ({id, unlocked: OPEN.has(id)})), session: ''}];
+  if (a == 'home') return [200, {ok: true, supported: SUP, accounts: [...DISK.keys()].map(id => ({id, unlocked: OPEN.has(id)})), session: SESS}];
   if (a == 'home/unlock') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; const k = body.toString(); if (!/^[0-9a-f]{128}$/.test(k)) return [400, {ok: false, error: 'bad key'}];
-    if (KEYS.has(acct) && KEYS.get(acct) != k) return [403, {ok: false, error: 'that key does not open this account\'s folder'}]; KEYS.set(acct, k); const made = !DISK.has(acct); mk(acct); OPEN.add(acct); return [200, {ok: true, message: made ? 'made' : 'unlocked'}] }
-  if (a == 'home/lock') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; OPEN.delete(acct); return [200, {ok: true}] }
+    if (KEYS.has(acct) && KEYS.get(acct) != k) return [403, {ok: false, error: 'that key does not open this account\'s folder'}]; KEYS.set(acct, k); const made = !DISK.has(acct); mk(acct); OPEN.add(acct);
+    if (p.get('session') == '1') { SESS = acct; ADMITTED.clear() } return [200, {ok: true, message: made ? 'made' : 'unlocked'}] }
+  if (a == 'home/admit') { if (method != 'POST') return [405, {ok: false, error: 'use POST'}]; let j = {}; try { j = JSON.parse(body.toString()) } catch (e) {} ADMITS.push({acct, n: j.n, p: j.p});
+    if (!SESS) return [409, {ok: false, error: 'nobody is signed in'}]; if (acct == SESS) return [400, {ok: false, error: 'that is your own folder'}];
+    if (j.n != 'boss' || j.p != 'b1') return [403, {ok: false, error: 'only an administrator can do this'}];
+    const t = require('crypto').randomBytes(16).toString('hex'); TICKETS.set(acct, t); return [200, {ok: true, t}] }
+  if (a.startsWith('home/') && acct) { const t = p.get('t');
+    if (t) { const w = TICKETS.get(acct); TICKETS.delete(acct); if (w != t || !SESS) return [403, {ok: false, error: 'the administrator\'s permission was not accepted'}]; ADMITTED.add(acct) }
+    else if (SESS && acct != SESS && !ADMITTED.has(acct)) return [403, {ok: false, error: 'another account\'s folder'}] }
+  if (a == 'home/lock') { if (method != 'POST') return [400, {ok: false, error: 'use POST'}]; ADMITTED.delete(acct); if (acct == SESS) { SESS = ''; ADMITTED.clear() } OPEN.delete(acct); return [200, {ok: true}] }
   if (a == 'dl/incoming' || a == 'dl/quarantine' || a == 'dl/home') return [200, {ok: true, items: []}];
   if (a == 'events/wait') return [200, {ok: true, events: ''}];
   if (!a.startsWith('home/')) return [200, {ok: true}];
@@ -90,6 +101,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("IN('boss','b1')"); await q("SETTLE()"); await wait(800);
   const other = await q("JSON.stringify({open:!!AC_OTHERS.get('u-kid'),disk:AC_OTHERS.get('u-kid')&&AC_OTHERS.get('u-kid').disk,f:fs['C:'].USERS[acUname(ACCTS[1])]&&fs['C:'].USERS[acUname(ACCTS[1])].DOCUMENTS['KID.TXT']})");
   ok('8. an administrator opens another account\'s home on the disk', /"open":true,"disk":1,"f":"mine"/.test(other), other);
+  // 1.6.3 Part 25: ...with an administrator's permission asked of rudolfd (the password typed at this sign-in), sent once
+  ok('8b. ...asked with home/admit (the administrator\'s own name and password), before the folder is unlocked, then sent once as t=', ADMITS.some(x => x.acct == 'u-kid' && x.n == 'boss' && x.p == 'b1')
+    && CALLS.findIndex(c => /^POST home\/admit\?acct=u-kid/.test(c)) < CALLS.findLastIndex(c => /^POST home\/unlock\?acct=u-kid/.test(c)) && CALLS.filter(c => /acct=u-kid.*&t=/.test(c)).length == 1, CALLS.filter(c => /u-kid/.test(c)).slice(-6));
+  ok('8c. ...and kid\'s own sign-in asked for no permission', !ADMITS.some(x => x.n == 'kid'), ADMITS);
   const n0 = CALLS.length; await q("(()=>{fs['C:'].USERS[acUname(ACCTS[1])].DOCUMENTS['FROM-BOSS.TXT']='hi';fsSave();return 1})()"); await q("SETTLE()"); await wait(300); await q("HD.chain");
   ok('9. ...a change there is written to that account\'s folder', DISK.get('u-kid').get('Documents/FROM-BOSS.TXT') && DISK.get('u-kid').get('Documents/FROM-BOSS.TXT').b.toString() == 'hi', CALLS.slice(n0).filter(c => /home/.test(c)));
   await q("(()=>{userLogout();USER=null;return 1})()"); await wait(800);

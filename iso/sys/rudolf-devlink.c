@@ -12,7 +12,8 @@
  * starts this program), with an administrator's password, only when "Allow the development link on this computer" is
  * ticked (2026-11-14; it was Developer mode), for 1 to 8 hours; a banner shows
  * while it runs, and with "Ask first" (on again at every start) every command waits for Allow on the screen. 1.5.9:
- * it ends itself after 4 hours without a command. See docs/plan-1.4.0.md.
+ * it ends itself after 4 hours without a command. See docs/plan-1.4.0.md. 1.6.3 (Part 30): a session's keys and the
+ * computer's secrets are never sent: "get" of their files is refused and their values are taken out of every result.
  *
  *   rudolf-devlink run                      the link (started by rudolfd; RUDOLF_TOKEN: rudolfd's API token)
  *   rudolf-devlink check REPO TOKEN-FILE    can the token write to that private repository? ("ok" or why not)
@@ -347,16 +348,117 @@ static int ro_enter(const char *workdir, const char *sp, const char *op, const c
 	return 0;
 }
 
+/* ---------------- 1.6.3 Part 30: a session's keys are never sent
+   A command runs as root (or reads everything) and its output becomes a commit in a repository: redacting by words in
+   the script was not enough (2026-12-03, res/000700.json). So the link itself (1) refuses "get" of the files that hold
+   secrets, (2) replaces every exact copy of the values they hold (the signed-in session's password key and file key,
+   in hex and base64; rudolfd's token; the link's own token) in stdout, stderr and sent files with "(a secret,
+   removed)" before a result is written, and (3) says in the result that it did, never where. A last check, not
+   permission to read those files (docs/DEVLINK.md). Tests: SROOT (RUDOLF_DEVLINK_SROOT) is where stand-ins are. */
+#define REMOVED "(a secret, removed)"
+static char SROOT[256];
+static const char *const SECRET_FILES[] = { "/run/rudolf/native-session", "/run/rudolf/native-session.tmp", "/run/rudolf/native-locked", NULL };
+static const char *const SECRET_DIRS[] = { "/persist/etc/fido", "/persist/etc/rekey", "/persist/os/dev", NULL };
+static const char *const KEY_NAMES[] = { "rudolf-signing.pem", "rudolf-sb.key", "rudolf-library.pem", NULL };
+/* the real path of SROOT+P (P itself when it does not exist) */
+static void spath(char *o, size_t n, const char *p)
+{
+	char a[600]; snprintf(a, sizeof a, "%s%s", SROOT, p);
+	char r[4096]; if (realpath(a, r)) snprintf(o, n, "%s", r); else snprintf(o, n, "%s", a);
+}
+/* RP (a real path): one of the files that hold secrets? */
+static int secret_path(const char *rp)
+{
+	char s[4096];
+	for (int i = 0; SECRET_FILES[i]; i++) { spath(s, sizeof s, SECRET_FILES[i]); if (!strcmp(rp, s)) return 1; }
+	for (int i = 0; SECRET_DIRS[i]; i++) { spath(s, sizeof s, SECRET_DIRS[i]); size_t l = strlen(s); if (!strncmp(rp, s, l) && (rp[l] == '/' || !rp[l])) return 1; }
+	{ const char *t[] = { "token", "token.new", NULL }; for (int i = 0; t[i]; i++) { char p[300]; path2(p, sizeof p, DIR_, t[i]); if (realpath(p, s) && !strcmp(s, rp)) return 1; } }
+	const char *b = strrchr(rp, '/'); b = b ? b + 1 : rp; size_t bl = strlen(b);
+	for (int i = 0; KEY_NAMES[i]; i++) if (!strcmp(b, KEY_NAMES[i])) return 1;
+	if ((bl > 4 && !strcmp(b + bl - 4, ".pem")) || (bl > 4 && !strcmp(b + bl - 4, ".key"))) return 1;   /* (private keys' files) */
+	if (strstr(rp, "/keyrings/") || strstr(rp, "/keys/")) return 1;   /* (the accounts' keyrings; a keys folder) */
+	if (!strncmp(rp, "/proc/", 6) && (!strcmp(b, "environ") || !strcmp(b, "mem"))) return 1;   /* (rudolfd's token is in the link's) */
+	return 0;
+}
+typedef struct { char *v; size_t n; } sval;
+static sval SV[24]; static int NSV; static unsigned char SV1[256];
+static void sv_add(const char *v, size_t n)
+{
+	if (n < 16 || NSV >= (int)(sizeof SV / sizeof *SV)) return;
+	for (int i = 0; i < NSV; i++) if (SV[i].n == n && !memcmp(SV[i].v, v, n)) return;
+	SV[NSV].v = malloc(n); if (!SV[NSV].v) return; memcpy(SV[NSV].v, v, n); SV[NSV].n = n; SV1[(unsigned char)*v] = 1; NSV++;
+}
+static int ishex(const char *s, size_t n) { if (!n || n % 2) return 0; for (size_t i = 0; i < n; i++) if (!isxdigit((unsigned char)s[i])) return 0; return 1; }
+/* a value and its other spellings: hex in both cases, and, for hex, its bytes in base64 (padded or not, and URL-safe) */
+static void sv_value(const char *v)
+{
+	size_t n = strlen(v); if (n < 16) return;
+	sv_add(v, n);
+	if (!ishex(v, n)) return;
+	char *u = strdup(v), *l = strdup(v); if (!u || !l) { free(u); free(l); return; }
+	for (size_t i = 0; i < n; i++) { u[i] = toupper((unsigned char)u[i]); l[i] = tolower((unsigned char)l[i]); }
+	sv_add(u, n); sv_add(l, n); free(u); free(l);
+	unsigned char by[128]; size_t bn = n / 2; if (bn > sizeof by) return;
+	for (size_t i = 0; i < bn; i++) { unsigned x; sscanf(v + 2 * i, "%2x", &x); by[i] = x; }
+	char *e = b64(by, bn); explicit_bzero(by, sizeof by); if (!e) return;
+	size_t el = strlen(e); sv_add(e, el);
+	size_t np = el; while (np && e[np - 1] == '=') np--; sv_add(e, np);
+	for (size_t i = 0; i < el; i++) { if (e[i] == '+') e[i] = '-'; else if (e[i] == '/') e[i] = '_'; }
+	sv_add(e, el); sv_add(e, np);
+	explicit_bzero(e, el); free(e);
+}
+static void secrets_clear(void) { for (int i = 0; i < NSV; i++) { explicit_bzero(SV[i].v, SV[i].n); free(SV[i].v); } NSV = 0; memset(SV1, 0, sizeof SV1); }
+/* read the values afresh (before each command: the session may have changed) */
+static void secrets_load(void)
+{
+	secrets_clear();
+	char p[4096]; spath(p, sizeof p, "/run/rudolf/native-session");
+	size_t tn = 0; char *t = slurp(p, &tn);
+	if (t) {   /* (id, name, role, password key, file key: one a line) */
+		char *l[5] = {0}; int k = 0; char *c = t; while (k < 5 && c) { l[k++] = c; c = strchr(c, '\n'); if (c) *c++ = 0; }
+		for (int i = 3; i < k; i++) if (l[i]) { trim(l[i]); sv_value(l[i]); }
+		explicit_bzero(t, tn); free(t);
+	}
+	const char *rt = getenv("RUDOLF_TOKEN"); if (rt) sv_value(rt);
+	if (*TOKEN) sv_value(TOKEN);
+	/* longest first, so a longer spelling is taken whole before a shorter one inside it */
+	for (int i = 1; i < NSV; i++) for (int j = i; j > 0 && SV[j].n > SV[j - 1].n; j--) { sval x = SV[j]; SV[j] = SV[j - 1]; SV[j - 1] = x; }
+}
+/* every copy of a secret's value in B replaced; how many */
+static int redact_n(char **bp, size_t *np)
+{
+	char *b = *bp; size_t n = *np; if (!b || !n || !NSV) return 0;
+	buf o = {0}; size_t i = 0, from = 0; int hits = 0;
+	while (i < n) {
+		if (SV1[(unsigned char)b[i]]) {
+			int m = -1; for (int k = 0; k < NSV; k++) if (SV[k].n <= n - i && !memcmp(b + i, SV[k].v, SV[k].n)) { m = k; break; }
+			if (m >= 0) { badd(&o, b + from, i - from); badd(&o, REMOVED, strlen(REMOVED)); i += SV[m].n; from = i; hits++; continue; }
+		}
+		i++;
+	}
+	if (!hits) return 0;
+	badd(&o, b + from, n - from);
+	explicit_bzero(b, n); free(b); *bp = o.b; *np = o.n; return hits;
+}
+static int redact(buf *b) { int h = redact_n(&b->b, &b->n); if (h) b->cap = b->n + 1; return h; }
+
 /* ---------------- running a command */
 typedef struct { char id[8], kind[16]; char *json; } cmd;
-typedef struct { buf out, err; int status; char statustxt[64], files[4][120]; int nfiles; char error[300]; } result;
+typedef struct { buf out, err; int status; char statustxt[64], files[4][120]; int nfiles; char error[300]; int removed; } result;
 
-static void read_capped(const char *p, buf *b)
+/* a little more than 1 MB is read, so that a secret across the cut is still whole when it is taken out; cut after */
+#define OUTREAD (OUTMAX + 1024)
+static int read_capped(const char *p, buf *b)
 {
-	FILE *f = fopen(p, "rb"); if (!f) return; char t[65536]; size_t k, tot = 0;
-	while ((k = fread(t, 1, sizeof t, f)) > 0) { if (tot + k > OUTMAX) { badd(b, t, OUTMAX - tot); tot = OUTMAX; break; } badd(b, t, k); tot += k; }
-	if (tot >= OUTMAX && fgetc(f) != EOF) bfmt(b, "\n[... cut: more than 1 MB of output]");
-	fclose(f);
+	FILE *f = fopen(p, "rb"); if (!f) return 0; char t[65536]; size_t k, tot = 0; int more = 0;
+	while ((k = fread(t, 1, sizeof t, f)) > 0) { if (tot + k > OUTREAD) { badd(b, t, OUTREAD - tot); tot = OUTREAD; break; } badd(b, t, k); tot += k; }
+	if (tot >= OUTREAD && fgetc(f) != EOF) more = 1;
+	fclose(f); return more;
+}
+static void cap_out(buf *b, int more)
+{
+	if (b->n > OUTMAX) { b->n = OUTMAX; b->b[b->n] = 0; more = 1; }
+	if (more) bfmt(b, "\n[... cut: more than 1 MB of output]");
 }
 static void run_sh(cmd *c, result *r)
 {
@@ -392,8 +494,10 @@ static void run_sh(cmd *c, result *r)
 		usleep(200000);
 	}
 	if (done) { if (WIFEXITED(st)) r->status = WEXITSTATUS(st); else { r->status = 128 + WTERMSIG(st); snprintf(r->statustxt, sizeof r->statustxt, "ended by signal %d", WTERMSIG(st)); } }
-	read_capped(op, &r->out); read_capped(ep, &r->err);
+	int mo = read_capped(op, &r->out), me = read_capped(ep, &r->err);
 	unlink(sp); unlink(op); unlink(ep);
+	r->removed += redact(&r->out) + redact(&r->err);   /* (Part 30) */
+	cap_out(&r->out, mo); cap_out(&r->err, me);
 }
 static void add_file(result *r, const char *name) { if (r->nfiles < 4) snprintf(r->files[r->nfiles++], 120, "%s", name); }
 static void run_screenshot(cmd *c, result *r)
@@ -419,9 +523,11 @@ static void run_get(cmd *c, result *r)
 	if (!homeok && (!strncmp(rp, "/home/", 6) || !strncmp(rp, "/persist/home/", 14) || !strcmp(rp, "/home"))) { snprintf(r->error, sizeof r->error, "files in home folders are not sent (the owner did not allow it when switching the link on)"); r->status = -1; free(p); return; }
 	char tk[300]; path2(tk, sizeof tk, DIR_, "token"); char tr[4096];
 	if (realpath(tk, tr) && !strcmp(tr, rp)) { snprintf(r->error, sizeof r->error, "the link's token is never sent"); r->status = -1; free(p); return; }
+	if (secret_path(rp)) { snprintf(r->error, sizeof r->error, "%s holds secrets (a session's keys, a token, a keyring or a private key): it is never sent", p); r->status = -1; free(p); return; }   /* (Part 30) */
 	if (stat(rp, &st) || !S_ISREG(st.st_mode)) { snprintf(r->error, sizeof r->error, "%s is not a file", p); r->status = -1; free(p); return; }
 	if ((unsigned long long)st.st_size > GETMAX) { snprintf(r->error, sizeof r->error, "%s is %lld bytes; at most 25 MB is sent", p, (long long)st.st_size); r->status = -1; free(p); return; }
-	size_t n; char *d = slurp(rp, &n); const char *bn = strrchr(rp, '/') + 1; char name[120]; snprintf(name, sizeof name, "%s", name_ok(bn) ? bn : "file");
+	size_t n; char *d = slurp(rp, &n); if (d) r->removed += redact_n(&d, &n);   /* (Part 30) */
+	const char *bn = strrchr(rp, '/') + 1; char name[120]; snprintf(name, sizeof name, "%s", name_ok(bn) ? bn : "file");
 	char gp[200]; snprintf(gp, sizeof gp, "res/%s/%s", c->id, name);
 	if (!d || gh_put(gp, d, n, "file")) { snprintf(r->error, sizeof r->error, "%s could not be sent: %s", p, NETERR); r->status = -1; }
 	else { add_file(r, name); r->status = 0; bfmt(&r->out, "%s: %zu bytes\n", rp, n); }
@@ -515,6 +621,8 @@ static int report(cmd *c, result *r, time_t t0, const char *approved)
 	if (*r->error) { bfmt(&s, ",\"error\":"); bjs(&s, r->error); }
 	bfmt(&s, ",\"approved\":"); bjs(&s, approved);
 	if (*SYSTEM) { bfmt(&s, ",\"system\":"); bjs(&s, SYSTEM); }
+	/* (Part 30) that something was taken out, never where or how often */
+	if (r->removed) { bfmt(&s, ",\"secretsRemoved\":"); bjs(&s, "this computer's secrets were taken out of this result and replaced with \"" REMOVED "\""); }
 	bfmt(&s, "}\n");
 	char gp[64]; snprintf(gp, sizeof gp, "res/%s.json", c->id);
 	int rc = -1;
@@ -553,6 +661,7 @@ static int execute(cmd *c)
 	{ char p[300]; path2(p, sizeof p, DIR_, "state"); char l[80]; char *old = slurp(p, NULL); char last[16] = "000000"; if (old) { char *q = strstr(old, "last="); if (q) snprintf(last, sizeof last, "%.6s", q + 5); free(old); }
 	  snprintf(l, sizeof l, "last=%s\nrunning=%s\n", last, c->id); write_file(p, l, strlen(l), 0600); }
 	time_t t0 = time(NULL); int go = 1; LASTACT = t0;
+	secrets_load();   /* (Part 30: the values to take out, read afresh) */
 	if (!strcmp(c->kind, "sh")) run_sh(c, &r);
 	else if (!strcmp(c->kind, "screenshot")) run_screenshot(c, &r);
 	else if (!strcmp(c->kind, "get")) run_get(c, &r);
@@ -567,7 +676,9 @@ static int execute(cmd *c)
 	logline(c->id, c->kind, w.b, res, approved); free(w.b);
 	done_upto(c->id); LASTACT = time(NULL);
 	if (report(c, &r, t0, approved)) status("on", c->id, "the result could not be sent to GitHub");
-	free(r.out.b); free(r.err.b);
+	if (r.out.b) explicit_bzero(r.out.b, r.out.n);
+	if (r.err.b) explicit_bzero(r.err.b, r.err.n);
+	free(r.out.b); free(r.err.b); secrets_clear();
 	if (!strcmp(c->kind, "end")) { cfg_set("on", "0"); status("ended (an end command)", c->id, ""); }
 	if (!strcmp(c->kind, "restart") && !*r.error) { status("restarting", c->id, ""); sync(); rd_post("power?action=reboot"); sleep(30); }
 	return go;
@@ -721,6 +832,7 @@ static void setup(void)
 		if ((v = getenv("RUDOLF_DEVLINK_HBWAIT"))) HBWAIT = atoi(v);
 		if ((v = getenv("RUDOLF_DEVLINK_IDLE")) && atol(v) > 0) IDLE = atol(v);
 		if ((v = getenv("RUDOLF_DEVLINK_UPDATE"))) snprintf(UPDBIN, sizeof UPDBIN, "%s", v);
+		if ((v = getenv("RUDOLF_DEVLINK_SROOT"))) snprintf(SROOT, sizeof SROOT, "%s", v);   /* (Part 30: stand-in secret files) */
 	}
 	mkdir(DIR_, 0700); chmod(DIR_, 0700);
 	if (!TESTMODE && dbg) {

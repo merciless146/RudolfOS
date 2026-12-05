@@ -495,6 +495,40 @@ static int dpw_check(const char *h, const char *pw)
 static char *dbody_field(struct req *r, const char *k) { return r->body && r->blen ? dj_str(dj_get(r->body, k)) : NULL; }
 static void dfree_secret(char *p) { if (p) { explicit_bzero(p, strlen(p)); free(p); } }
 
+/* 1.6.3 Part 25, item 3: how many accounts' ids are LOWER once lower-cased: the page's accounts and the folders on the disk (ids
+   are mixed case; the downloads store names its folders in lower case). Two or more: said in the security log, and the store
+   gives none of them the shared folder. */
+static void dl_twin_add(char seen[][80], int *k, const char *id, const char *lower)
+{
+	if (!id || !*id || strlen(id) >= 80 || strlen(id) != strlen(lower)) return;
+	for (size_t i = 0; id[i]; i++) if (tolower((unsigned char)id[i]) != lower[i]) return;
+	for (int i = 0; i < *k; i++) if (!strcmp(seen[i], id)) return;
+	if (*k < 8) snprintf(seen[(*k)++], 80, "%s", id);
+}
+static int dl_acct_twins(const char *lower)
+{
+	char seen[8][80]; int k = 0;
+	dls l;
+	if (dls_open(&l)) {
+		char *list = dls_accounts(&l);
+		for (int i = 0; list; i++) { const char *a = dj_at(list, i); if (!a) break; char id[80] = ""; dacct_id(a, id, sizeof id); dl_twin_add(seen, &k, id, lower); }
+		free(list); dls_close(&l);
+	}
+	DIR *d = opendir(home_root); struct dirent *e;
+	while (d && (e = readdir(d))) if (home_acct_ok(e->d_name)) dl_twin_add(seen, &k, e->d_name, lower);
+	if (d) closedir(d);
+	if (k > 1) health_add("security", "the accounts %.80s and %.80s have ids that differ only in case: the downloads store gives neither of them the folder %.80s", seen[0], seen[1], lower);
+	return k;
+}
+/* 1.6.3 Part 25: the id of the administrator called NAME (1), or 0 when there is none */
+static int dls_admin_id(const char *n, char *id, size_t idn)
+{
+	dls l; if (!n || !dls_open(&l)) return 0;
+	char *list = dls_accounts(&l); const char *a = list ? dacct_find(list, n) : NULL; int ok = 0;
+	char *role = a ? dj_str(dj_get(a, "r")) : NULL;
+	if (a && role && !strcmp(role, "admin")) { dacct_id(a, id, idn); ok = 1; }
+	free(role); free(list); dls_close(&l); return ok;
+}
 /* 1.5.9 (plan 15.4): is NAME an administrator and PW its password? 0 yes; else 403 (or 429 after five failures in a row,
    as the sign-in) with the reason in why. For what needs an administrator checked by rudolfd itself (the development link) */
 static int desk_admin_check(const char *n, const char *pw, char *why, size_t wn)
