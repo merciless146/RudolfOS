@@ -49,6 +49,7 @@
   "trs",
   "trm",
   "tbpcol",
+  "wspri",
   "wtint"
  ],
  "DEFS": {
@@ -100,6 +101,7 @@
   "trs": "lp",
   "trm": "lp",
   "tbpcol": "green",
+  "wspri": "#ff2020",
   "wtint": false
  },
  "ACMODES": [

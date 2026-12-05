@@ -4281,6 +4281,18 @@ encrypted homes, administrator prompts), with File Explorer's pages to Freebuff 
 - **Weight:** to be measured per item (libmtp and obexd are small; rclone about 60 MB, if chosen).
 
 ### Part 29. The taskbar's workspace buttons: a menu, more workspaces, priority, suspending, previews (the owner, 2026-12-05; all three engines)
+**Status (2026-12-05, the scheduled task):** items 1, 3, 6, 4 and 7 built in the page (Chromium mode and Lite): PR "1.6.3 Part 29,
+step 1" (branch `ws163-menu`, desktop/ws163.js, iso/qt/shell2/ws163_t.js 44/44; after #1008). The decisions made in building it,
+for the owner to overrule: a workspace closed while it is one of the first three keeps its button, faded and dashed (a click or Open
+workspace opens it again); a button past the third goes with its workspace; Ctrl+Alt+←/→ and a window moved by its menu into a closed
+workspace open it; a closed workspace's icons go back to every workspace; with several monitors, as many workspaces as monitors stay
+open; an icon moved into a workspace shows only there (on the main monitor, where the icons are), the others in every one as before;
+Suspend workspace is in the menu, greyed, until item 5. **Step 1b (Native, items 1, 3 and 4):** PR "1.6.3 Part 29, step 1b"
+(branch `ws163-native`, after step 1): rudolf-native.c draws the same buttons and menus, closes and opens workspaces as the page does
+and keeps the account's choice through the page (rudolfd's desktop/settings "ws", the hidden page's do-ws); iso/qt/native/ws163_t.js
+21/21 + 1 (each step's outcome the same on both engines; the buttons' pictures against Chromium's under 2 %). **Left:** Native's
+preview and dragging (items 6 and 7 on Native, step 1c); item 5 (measured in QEMU first); item 2 (phones and TVs) waits on the owner.
+
 **Moved here from 1.6.4 (its Part 16) on 2026-12-05** (the owner, 18:04 UTC: "Move the file explorer and file management work to 1.6.3 and set up the scheduled tasks for it. Move the workspace overhaul to 1.6.3 as well and set up the scheduled tasks for it."). Its text is as 1.6.4 had it; its references are 1.6.3's.
 
 The owner: "Right-click menu for the three workspace buttons on the taskbar, showing "set workspace priority...", "set
@@ -4385,6 +4397,8 @@ The short, agent-only work of 1.6.4, moved (the owner, 2026-12-05 18:10 UTC, "Ye
 ### Part 30. The development link never sends a session's keys (from 1.6.4 Part 15, item 3)
 **Moved here from 1.6.4 (its Part 15, item 3) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). The item's text is as 1.6.4 had it; the rest of that part stays in 1.6.4.
 
+**Status (2026-12-05, Claude): merged (#1012, 19:03 UTC).** `get` of the files that hold secrets refused (their real path); the session's password key and file key (hex either case; base64 padded, unpadded, URL-safe), rudolfd's token and the link's own token replaced with "(a secret, removed)" in stdout, stderr and sent files; the result's `secretsRemoved` says so, never where. Test: `iso/qt/host/devlink163_t.py`. **Waiting on the owner's check** (in #1012): on the Vivobook with the link on, `cat /run/rudolf/native-session` comes back with the keys removed, `get` of it refused, ordinary files and screenshots unchanged.
+
 1. **The development link never sends a session's keys.** A devlink `sh` command runs as root and its output becomes a git
    commit. Redacting by words in the script is not enough, as `res/000700.json` showed. rudolf-devlink therefore does three
    things itself:
@@ -4398,6 +4412,8 @@ The short, agent-only work of 1.6.4, moved (the owner, 2026-12-05 18:10 UTC, "Ye
 ### Part 31. Oracle's own Chromium shows one bar: the shell's window borderless, Chromium's ⋮ (and its "Uninstall Rudolf OS…") gone (from 1.6.4 Part 19, item 1)
 **Moved here from 1.6.4 (its Part 19, item 1) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). The item's text is as 1.6.4 had it; the rest of that part stays in 1.6.4.
 
+**Status (2026-12-05, Claude): item 1's first half built, PR #1022 (`p31-oracle-onebar`), waiting on the owner's merge.** The shell's manifest asks for an unframed window (`display_override: ["unframed"]`, Chromium 158's name for borderless) and rudolf-launch grants the shell's origin window-management (as pointer-lock); the shell's permissions policy is unchanged; the release's shell fingerprint now counts the manifest so the change reaches the computers. Test: `iso/qt/native/onebar163_t.js` (5/9 on main, 9/9). **Not done:** the ⋮ menu's items moved into Oracle's ≡ menu (About Oracle, Copy address, Zoom, Print…, Find and edit): page work, open.
+
 **Found since** (devlink 000792-000795, 2026-12-05): the second bar is in Oracle's own Chromium (encrypted pages on; Tor windows), whose profile already has `custom_chrome_frame` false: the strip with ⋮ is Chromium's own for an installed web app's window, which that setting does not remove. The shell asks for a **borderless** window (its manifest's display mode; Isolated Web Apps only) and is given the "window-management" permission it needs, as `rudolf-launch` already gives it pointer-lock; nothing else of the shell's permissions widens (Claude: the shell is part of the system's trust). With encrypted pages off and the shell in the desktop there is one bar already. The rest of 1.6.4 Part 19 (the ⋮ on Rudolf's bar for other apps, its switch) stays in 1.6.4.
 
 1. **Oracle, on all three engines, by default:** Chromium's own bar is gone (the shell's web app asks for no frame of its
@@ -4407,6 +4423,8 @@ The short, agent-only work of 1.6.4, moved (the owner, 2026-12-05 18:10 UTC, "Ye
    Chromium mode show the same single bar and the same menu (Chromium is the baseline: Native and Lite are compared with it).
 ### Part 32. Device firmware, seen and not touched (gap 4)
 **Moved here from 1.6.4 (its Part 3) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). Its text is as 1.6.4 had it.
+
+**Status (2026-12-05, Claude): rudolfd's request built, PR #1024 (`p32-firmware-list`), waiting on the owner's merge.** **The route: fwupdtool run per request, no daemon** (nothing listens, nothing at idle or start-up, no D-Bus). `GET fw/list[?fresh=1]`: each device's name, vendor, version, updatable, and the update fwupd knows of (version, vendor, its notes' first lines as plain text). The root helper `fwupd` (`iso/sys/rudolf-fwupd.c`) takes only `list` and runs fwupdtool only as `get-devices --json` and `get-updates --json`, with no capability (rudolf-rootd: CAP_DAC_READ_SEARCH alone, dropped), no environment but its own folder in PERSIST, and Landlock with the switch on (its folder written, devices read, no TCP); one run at a time, kept 10 minutes. Test: `iso/qt/host/fwupd163_t.sh` (31/31). **Open:** `iso/systools/mkfwupd.sh` (fwupd in the base layer: until then the request answers "tool": false), the page (Freebuff, after the merge; its PR runs `winapi.py --update`), the system report's section, and whether to offer an administrator's LVFS metadata refresh (metadata only, never firmware).
 
 Nothing here lists or updates firmware; a mainstream system does. The machines this is tested on — the Vivobook, the
 Asus desktop — have firmware that occasionally needs it, and today it is a manual job on another computer.
@@ -4434,6 +4452,8 @@ Asus desktop — have firmware that occasionally needs it, and today it is a man
 
 ### Part 33. Debian's setup: starting tools chosen on its page (the owner, 2026-12-03 05:37 CST; both editions)
 **Moved here from 1.6.4 (its Part 11) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). Its text is as 1.6.4 had it.
+
+**Status (2026-12-05, Claude): item 2 built, PR #1025 (`p33-debian-tools`), waiting on the owner's merge.** The one list is rudolf-debian.c's `TOOLS` (`rudolf-debian tools`; rudolfd's `GET debian/tools` for the page); `POST debian/setup?tools=ID,...` hands setup the ids in a file of their own (short [a-z0-9-] words only, else 400); `setup PW --tools FILE` refuses any id not on the list before setup starts, so apt is only given the list's own package names; "Installing your starting tools" after "Setting up your account" (apt-get update, install -y --no-install-recommends of what Debian lacks), Debian ready whatever happens, what was not installed said with its `sudo apt install` line. Found: Part 21 already put sudo, curl, ca-certificates, nano and less in the image, so the ticked defaults need no apt and no network. Test: `iso/qt/host/debtools163_t.sh` (21/21, real Debian 13). **Open:** the page (item 1, Freebuff, after the merge).
 
 The owner, after 1.6.3 Part 21 (the Linux terminal's sudo stand-in, and "command not found" saying what to install): "Is there a way to
 make it and other choices as selectable options during the first-time setup wizard?" Then: "1.6.4 is fine." Debian's minimal image

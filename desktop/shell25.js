@@ -14,7 +14,7 @@ let LAUNCHING=null;
 function launch(k){const a=APPS[k];if(!a)return;LAUNCHING=k;try{return a.open()}catch(e){console.warn(e);notify('Could not open '+a.name,String(e.message||e),{kind:'error'})}finally{LAUNCHING=null}}
 const appOfTitle=t=>{for(const k in APPS){const a=APPS[k];if(a.re&&a.re.test(t))return k}return null};
 /* ---------- window tagging, MRU order, workspaces, remembered geometry ---------- */
-let MRU=[],WS=1;const NWS=3;
+let MRU=[],WS=1,NWS=3;   /* (NWS: the workspaces' buttons, 3 to 6: ws163.js, 1.6.3 Part 29) */
 const geoK=()=>'bd95geo:'+uid();
 (function(){const _w=win;win=function(title,icon,w,h,...r){const W=_w(title,icon,w,h,...r);W.app=LAUNCHING||appOfTitle(String(title))||null;W.ws=WS;W.icon=icon;
  W.el.setAttribute('role','dialog');W.el.setAttribute('aria-label',String(title));

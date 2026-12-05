@@ -30,6 +30,7 @@
 ["Button colours","Taskbar"],
 ["Match the theme colours","Taskbar"],
 ["Progress colour","Taskbar"],
+["Priority workspaces","Taskbar"],
 ["Title bars","",1],
 ["Style","Title bars"],
 ["Colour","Title bars"],
@@ -185,11 +186,7 @@
 ["Apps","Language"],
 ["Share my language with apps","Language"],
 ["Clock from the internet","",1],
-["Internet time","Clock from the internet"],
-["Desktop engine","",1],
-["Idle windows","",1],
-["Give an app's memory back when its window has been minimized or covered for a while","Idle windows"],
-["After","Idle windows"]],"kbd":
+["Internet time","Clock from the internet"]],"kbd":
 [["Layouts","",1],
 ["Add a layout","Layouts"],
 ["Input methods","",1],

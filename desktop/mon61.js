@@ -91,7 +91,7 @@ function monShow(k,n){if(!MON_ON||!MONS[k])return wsGo(n);n=Math.max(1,Math.min(
  const tr=tbRefreshNow;tbRefreshNow=function(){if(!MON_ON)return tr();const w=WS;WS=MONS[0].ws;try{tr()}finally{WS=w}monBars()};
  const _w=win;win=function(...a){const W=_w(...a);if(MON_ON){monWin(W);setTimeout(()=>{monKeep();tbRefresh()},0)}return W};
  /* the main taskbar's workspaces: shown on the main monitor */
- document.addEventListener('click',e=>{if(!MON_ON)return;const b=e.target.closest&&e.target.closest('#wsw > button');if(!b||!/^[1-3]$/.test(b.textContent))return;e.stopImmediatePropagation();e.preventDefault();monShow(0,+b.textContent)},true);
+ document.addEventListener('click',e=>{if(!MON_ON)return;const b=e.target.closest&&e.target.closest('#wsw > button');if(!b||!b.dataset.ws&&!/^[1-6]$/.test(b.textContent))return;e.stopImmediatePropagation();e.preventDefault();monShow(0,+b.textContent)},true);
  /* a window brought from one monitor onto another by its title bar: into that monitor's workspace, where it was let go */
  document.addEventListener('pointerup',e=>{if(!MON_ON)return;const el=e.target.closest&&e.target.closest('.win');if(!el||!e.target.closest('.tb'))return;const W=wins.find(o=>o.el===el);if(W)setTimeout(()=>monDrop(W),0)},true);
  /* the start button on another monitor: the menu there; the main one's: back on the main monitor */
@@ -142,7 +142,7 @@ function monBars(){if(!MON_ON)return;monMaxCss();const B=$('#bar');for(let k=1;k
    b.onclick=()=>{if(o.min||!o.el.classList.contains('act'))o.focus();else o.el.querySelector('.mn').click();tbRefresh()};
    b.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();monAt(k,()=>winMenu(o,e.clientX-box.x,e.clientY-box.y))};T.appendChild(b)});
   /* the workspaces: this monitor's lit */
-  const Wv=bar.querySelector('#mwsw'+k);Wv.innerHTML='';for(let i=1;i<=NWS;i++){const b=document.createElement('button');b.textContent=i;b.title='Workspace '+i+(wins.some(o=>o.ws==i)?'':' (empty)');b.setAttribute('aria-label','Workspace '+i);
+  const Wv=bar.querySelector('#mwsw'+k);Wv.innerHTML='';if(typeof wsBtns=='function')wsBtns(Wv,k);else for(let i=1;i<=NWS;i++){const b=document.createElement('button');b.textContent=i;b.title='Workspace '+i+(wins.some(o=>o.ws==i)?'':' (empty)');b.setAttribute('aria-label','Workspace '+i);
    if(i==n)b.classList.add('on');if(wins.some(o=>o.ws==i))b.classList.add('has');b.onclick=()=>monShow(k,i);Wv.appendChild(b)}
   {const ov=document.createElement('button');ov.textContent='▦';ov.title='Show all windows (Super+Tab)';ov.setAttribute('aria-label','Show all windows');ov.onclick=()=>{WS=n;overview()};Wv.appendChild(ov)}
   /* the clock, as the tray's */

@@ -2281,7 +2281,9 @@ static void api_games(struct req *r, const char *what)
 }
 /* ------------------------------------------------------------- Debian 13 (rudolf-debian) and its terminal
  * The terminal is a long-poll: term/read waits up to 20 s for output; term/write sends keys. */
-#define DEBIAN_BIN "/usr/bin/rudolf-debian"
+#ifndef DEBIAN_BIN
+#define DEBIAN_BIN "/usr/bin/rudolf-debian"   /* (a host test gives a stand-in: debtools163_t.sh) */
+#endif
 static int term_id_ok(const char *id) { if (!id || !*id || strlen(id) > 32) return 0; for (const char *c = id; *c; c++) if (!isalnum((unsigned char)*c)) return 0; return 1; }
 static int term_conn(const char *id)
 {
@@ -2411,8 +2413,26 @@ static void api_debian(struct req *r, const char *what)
 			int f = open(RUN "/debian.pw", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
 			if (f < 0 || write(f, r->body, r->blen) != (ssize_t)r->blen) { if (f >= 0) close(f); reply_err(r->fd, 500, "could not write the request"); return; }
 			close(f);
+			/* 1.6.3 Part 33: the starting tools ticked on the setup page (?tools=ID,ID...): ids of rudolf-debian's one fixed
+			   list (debian/tools), one a line in a file of their own; rudolf-debian refuses any that is not on it before setup
+			   starts, and gives apt only the list's own package names. Checked here too: short words of [a-z0-9-] only. */
+			const char *tl = !strcmp(what, "setup") ? qparam(r->query, "tools") : NULL; int tn = 0;
+			if (tl && *tl) {
+				char tb[600]; size_t k = 0; int bad = strlen(tl) > 400, wl = 0;
+				for (const char *c = tl; !bad && *c; c++) {
+					if (*c == ',') { if (!wl) bad = 1; tb[k++] = '\n'; wl = 0; tn++; continue; }
+					if (!(islower((unsigned char)*c) || isdigit((unsigned char)*c) || *c == '-') || ++wl > 32) bad = 1; else tb[k++] = *c;
+				}
+				if (!bad && wl) { tb[k++] = '\n'; tn++; } else if (!wl) bad = 1;
+				if (bad || tn > 16) { unlink(RUN "/debian.pw"); reply_err(r->fd, 400, "the starting tools are names from Debian's setup list"); return; }
+				unlink(RUN "/debian.tools");
+				int tf = open(RUN "/debian.tools", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+				if (tf < 0 || write(tf, tb, k) != (ssize_t)k) { if (tf >= 0) close(tf); unlink(RUN "/debian.pw"); reply_err(r->fd, 500, "could not write the request"); return; }
+				close(tf);
+			}
 			/* 1.3.0: passwd sets a new Linux password (the same file, the same checks) */
 			if (!strcmp(what, "passwd")) start_job("debian-passwd", DEBIAN_BIN " passwd " RUN "/debian.pw");
+			else if (tn) start_job("debian-setup", DEBIAN_BIN " setup " RUN "/debian.pw --tools " RUN "/debian.tools");
 			else start_job("debian-setup", DEBIAN_BIN " setup " RUN "/debian.pw");
 		} else if (!strcmp(what, "update")) start_job("debian-update", DEBIAN_BIN " update");
 		else if (!strcmp(what, "wine")) start_job("debian-wine", DEBIAN_BIN " wine");   /* 1.4.9: Settings > Apps > Linux > Install Wine */
@@ -2423,6 +2443,8 @@ static void api_debian(struct req *r, const char *what)
 		reply_ok(r->fd, "started"); return;
 	}
 	if (!strcmp(what, "apps")) { reply_cmd_json(r, DEBIAN_BIN " apps 2>/dev/null", "could not list the Debian apps"); return; }
+	/* 1.6.3 Part 33: the starting tools Debian's setup can install (rudolf-debian's one fixed list), for the setup page */
+	if (!strcmp(what, "tools")) { reply_cmd_json(r, DEBIAN_BIN " tools 2>/dev/null", "could not list the starting tools"); return; }
 	if (!strcmp(what, "where")) { const char *id = qparam(r->query, "id"); int ok = id && *id && strlen(id) < 200 && id[0] != '-' && id[0] != '.';
 		for (const char *c = id; ok && *c; c++) if (!isalnum((unsigned char)*c) && !strchr("._-+", *c)) ok = 0;
 		if (!ok) { reply_err(r->fd, 400, "bad program"); return; }
@@ -5077,6 +5099,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-desktop.inc"   /* 1.5.9: the native desktop's API (plan Part 12) */
 #include "rudolfd-fido.inc"      /* 1.6.1: security keys that unlock the files (plan-1.6.1 Part 18) */
 #include "rudolfd-fprint.inc"    /* 1.6.3: fingerprint readers (plan-1.6.3 Part 2) */
+#include "rudolfd-fw.inc"        /* 1.6.3: device firmware, seen and not touched (plan-1.6.3 Part 32) */
 #include "rudolfd-peer.inc"      /* 1.5.9: only the desktop gets the page and the API (plan Part 15.1) */
 #include "rudolfd-users.inc"     /* 1.5.9: each account is its own Linux user (plan Part 15.3) */
 #include "rudolfd-mobile.inc"    /* 1.6.0: cellular modems (plan Parts 1 to 6) */
@@ -5563,6 +5586,7 @@ static void api(struct req *r)
 	if (!strcmp(p, "desktop/dropped")) { if (post) reply_err(r->fd, 405, "GET"); else api_desktop_dropped(r); return; }   /* 1.6.1: rudolfd-drop.inc */
 	if (!strncmp(p, "desktop/keys", 12) && (!p[12] || p[12] == '/')) { api_keys(r, p + 12, post); return; }   /* 1.6.1: rudolfd-fido.inc */
 	if (!strncmp(p, "fp/", 3)) { api_fp(r, p + 3, post); return; }   /* 1.6.3: rudolfd-fprint.inc */
+	if (!strncmp(p, "fw/", 3)) { api_fw(r, p + 3, post); return; }   /* 1.6.3 Part 32: rudolfd-fw.inc (the firmware list, read-only) */
 	if (!strncmp(p, "desktop/", 8) && api_desktop(r, p + 8, post)) return;   /* 1.5.9: rudolfd-desktop.inc */
 	if (!strcmp(p, "desktop/engine")) {
 		int have = !access("/usr/bin/rudolf-webkit", X_OK), native = !access("/usr/bin/rudolf-native", X_OK);   /* 1.5.9: Native (test), plan Part 12 */
