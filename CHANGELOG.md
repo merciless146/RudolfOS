@@ -8,6 +8,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: a Windows program whose launcher names a folder that is not there (its `Path=`) is started in the account's home, as one
+  with no folder named, instead of Debian's root: there it cannot find its files, and it ends at once with nothing useful said.
+  A launcher whose folder is there is started in it, as before -- Starport GE's own names the account's Wine prefix, which Debian
+  has at `/home/rudolf/.wine` and the host does not have at all, so it is entered inside Debian, never checked from outside.
 - Fixed: **"Wine Windows Program Loader" from the Start menu opened with no file** (the owner's ThinkPad, 2026-12-05: Wine's own
   `start: /unix option with arg missing argument for L"/unix"` (exit 1), and closing that left a blank white window). Debian's
   `wine.desktop` is a launcher kept out of the menus (`NoDisplay=true`, `Exec=wine start /unix %f`), listed for the file types it

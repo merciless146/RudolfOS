@@ -499,7 +499,12 @@ static pid_t enter(int root, const char *cwd)
 		if (setgroups(5, gs) || setresgid(1000, 1000, 1000) || setresuid(1000, 1000, 1000)) { fprintf(stderr, "rudolf-debian: cannot become the user\n"); _exit(1); }
 	} else setgroups(0, NULL);
 	env_for(root, root ? "/root" : "/home/rudolf");
-	if (chdir(cwd && *cwd ? cwd : (root ? "/root" : "/home/rudolf"))) if (chdir("/")) {}
+	/* 1.6.3 (the owner's ThinkPad, 2026-12-05: Starport GE's own launcher, read there, has
+	   Path=/home/rudolf/.wine/dosdevices/c:/users/rudolf/StarportGE -- the account's Wine prefix, which rudolfd binds at
+	   /home/rudolf inside Debian and which the host has nowhere: a folder that exists inside Debian and only there). A folder
+	   that is not there at all (the prefix of another account, or one deleted) starts the program in the account's home, as a
+	   launcher with no Path= does, never in Debian's / (which no program was installed to expect as its own). */
+	if (chdir(cwd && *cwd ? cwd : (root ? "/root" : "/home/rudolf"))) if (chdir(root ? "/root" : "/home/rudolf")) {}
 	return 0;
 }
 
