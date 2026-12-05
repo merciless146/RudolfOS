@@ -134,6 +134,14 @@ static void on_role(const char *v, void *d)
 }
 static void on_del(GtkButton *b, gpointer d) { (void)b; int i = GPOINTER_TO_INT(d); if (!set_admin()) return; PDEL[i] = !PDEL[i]; set_note("remove %s %d", an(i), PDEL[i]); p_footer_update(); redraw(); }
 static void say(const char *t, int ok) { g_free(UM); UM = g_strdup(t); UM_OK = ok; set_note("say %s", t); }
+/* (the page of one action's answer: its words under the form; done, the form cleared as the page clears it) */
+static char *HOID; static guint HOW; static int HOT;
+static gboolean ho_wait(gpointer d)
+{
+	(void)d; char p[100]; snprintf(p, sizeof p, "desktop/handoff?id=%s&r=1", HOID ? HOID : ""); int st = 0; RuiJ *j = req(p, NULL, &st);
+	if (j && st == 200 && jb(j, "done")) { RuiJ *r = rui_jprop(j, "res"); int ok = jb(r, "ok"); say(set_jstr(r, "msg", ""), ok); if (ok) { char *m = g_strdup(UM); clear_all(); UM = m; UM_OK = 1; } rui_jfree(j); HOW = 0; redraw(); return G_SOURCE_REMOVE; }
+	rui_jfree(j); if (st == 404 || ++HOT > 240) { say("The change could not be made.", 0); HOW = 0; redraw(); return G_SOURCE_REMOVE; } return G_SOURCE_CONTINUE;
+}
 /* Apply: the page's doApply (its checks first, as the page makes them, before anything); the change itself, which needs the page's
    own cryptography and stores, is the page's (a page of one action, "storgo usrapply") */
 static void foot(int what)
@@ -150,7 +158,15 @@ static void foot(int what)
 		int dup = *nn && !g_ascii_strcasecmp(nn, cn); for (int i = 0; i < NACC; i++) if (!g_ascii_strcasecmp(an(i), cn)) dup = 1; if (dup) { say("Another account already uses that name.", 0); redraw(); return; } }
 	int adm = 0; for (int i = 0; i < NACC; i++) if (!PDEL[i] && !strcmp(PR[i] ? PR[i] : set_jstr(ac_at(i), "r", "user"), "admin")) adm = 1; if (wc && !strcmp(s_select_get(CR), "admin")) adm = 1;
 	if (!adm) { say("At least one administrator account must remain.", 0); redraw(); return; }
-	ask("storgo usrapply"); clear_all(); redraw();
+	/* (the words to rudolfd, kept there for the page of one action to take once; the answer awaited, the form kept until then as the page's) */
+	GString *b = g_string_new("{\"v\":{"); const char *K[7] = { "op", "nn", "p1", "p2", "cn", "c1", "c2" }; const char *V[7] = { etext(OP), nn, p1, p2, cn, c1, c2 };
+	for (int i = 0; i < 7; i++) { char *e = jstr_esc(V[i]); g_string_append_printf(b, "%s\"%s\":%s", i ? "," : "", K[i], e); explicit_bzero(e, strlen(e)); g_free(e); }
+	g_string_append_printf(b, ",\"cr\":\"%s\",\"pr\":[", wc && !strcmp(s_select_get(CR), "admin") ? "admin" : "user"); int f = 1;
+	for (int i = 0; i < NACC && i < 16; i++) if (PR[i]) { char *e = jstr_esc(set_jstr(ac_at(i), "id", "")); g_string_append_printf(b, "%s[%s,\"%s\"]", f ? "" : ",", e, !strcmp(PR[i], "admin") ? "admin" : "user"); g_free(e); f = 0; }
+	g_string_append(b, "],\"del\":["); f = 1; for (int i = 0; i < NACC && i < 16; i++) if (PDEL[i]) { char *e = jstr_esc(set_jstr(ac_at(i), "id", "")); g_string_append_printf(b, "%s%s", f ? "" : ",", e); g_free(e); f = 0; }
+	g_string_append(b, "]}}"); int st = 0; RuiJ *j = req("desktop/handoff", b->str, &st); explicit_bzero(b->str, b->len); g_string_free(b, TRUE);
+	const char *id = j && st == 200 ? set_jstr(j, "id", "") : ""; if (strlen(id) != 32) { say(j ? set_jstr(j, "error", "The change could not be made.") : "rudolfd did not answer.", 0); rui_jfree(j); redraw(); return; }
+	g_free(HOID); HOID = g_strdup(id); rui_jfree(j); char a[60]; snprintf(a, sizeof a, "storgo usrapply %s", HOID); ask(a); HOT = 0; if (!HOW) HOW = g_timeout_add(500, ho_wait, NULL);
 }
 static void account_secs(int adm)
 {
@@ -258,7 +274,8 @@ static void on_otpr(GtkButton *b, gpointer d)
 	(void)b; (void)d; if (otp_required()) { set_notify("Two-step sign-in", "An administrator requires two-step sign-in for this account, so it cannot be turned off.", 1); return; }
 	char *r = g_strdup_printf("Turn off authenticator codes for %s", ME); set_note("elevate %s", r); rui_elevate(SW, r, otp_off_go, NULL); g_free(r);
 }
-static void on_otpa(GtkButton *b, gpointer d) { (void)b; (void)d; ask("storgo otpsetup"); }   /* (the page's otpSetup: the secret made, shown and sealed there) */
+static void go_page(const char *w, const char *arg);
+static void on_otpa(GtkButton *b, gpointer d) { (void)b; (void)d; go_page("otpsetup", NULL); }   /* (the page's otpSetup: the secret made, shown and sealed there) */
 static void otp_row(void)
 {
 	int on = ac_at(MEI) && rui_jprop(ac_at(MEI), "otp"); Cell *c = p_r2("Authenticator app"); GtkWidget *t = c_text(c, on ? "On." : "Off.", 400); c_dy(t, 4); p_label_named("otps", t);
@@ -268,7 +285,7 @@ static void otp_row(void)
 }
 
 /* ================================================================== Security keys (fido61.js fidoRow: rudolfd's desktop/keys...) */
-static RuiJ *FST;
+static RuiJ *FST; static GtkWidget *FKQ;
 void usr_fido_add(void); void usr_fido_remove(int i); void usr_fido_require(int on);
 static void on_fka(GtkButton *b, gpointer d) { (void)b; (void)d; usr_fido_add(); }
 static void on_fkr(GtkButton *b, gpointer d) { (void)b; usr_fido_remove(GPOINTER_TO_INT(d)); }
@@ -284,7 +301,7 @@ static void fido_row(void)
 		char *t = g_strdup_printf("🔑 %s%s%s", set_jstr(k, "name", ""), lt ? " · last used " : "", lt ? lt : ""); g_free(lt); c_line(c, 0); GtkWidget *x = c_text(c, t, 400); c_dy(x, 4); g_free(t);
 		GtkWidget *b = rui_button("Remove", 0); g_signal_connect(b, "clicked", G_CALLBACK(on_fkr), GINT_TO_POINTER((int)jnum(k, "i", i))); c_add(c, b, tw(" ", 13, 400), 0, 0); char nm[16]; snprintf(nm, sizeof nm, "fkr%d", i); p_label_named(nm, b); }
 	c_line(c, 0); GtkWidget *a = rui_button("Add a security key…", 0); g_signal_connect(a, "clicked", G_CALLBACK(on_fka), NULL); gtk_widget_set_sensitive(a, ok && jb(FST, "lib") && n < 5); c_add(c, a, 0, 0, 0); p_label_named("fka", a);
-	c_line(c, 0); GtkWidget *q = c_check(c, "Require a security key (protects your files)", req_, on_fkq, NULL); gtk_widget_set_sensitive(q, ok && !(n < 2 && !req_)); p_label_named("fkq", q);
+	c_line(c, 0); GtkWidget *q = c_check(c, "Require a security key (protects your files)", req_, on_fkq, NULL); gtk_widget_set_sensitive(q, ok && !(n < 2 && !req_)); p_label_named("fkq", q); FKQ = q;
 	RuiJ *me = ac_at(MEI); const char *w = n < 2 ? "Add two keys (one as a spare, kept somewhere safe) to be able to require one: then a copy of your disk opens nothing without one of your keys and your password. A code from an authenticator app guards the sign-in only."
 		: req_ ? (allowed(MEI) ? "Administrators can still open your files with their own copy (if you lose all your keys, that is the way back: docs/security-keys.md); with that turned off for your account, nobody can open them without one of your keys." : "If you lose all your keys, nobody can open your files.")
 		: "Your files are still opened by your password alone until you require a key.";
@@ -353,19 +370,19 @@ static gboolean acrow_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	char *t = g_strdup_printf("👤 %s%s", an(r->i), r->i == MEI ? " (you)" : ""); s_col(cr, "fg", 1); s_text(cr, t, pos[0], pos[1], 13, 400, 0, 15); g_free(t);
 	if (r->as && *r->as) { cairo_set_source_rgb(cr, 107 / 255.0, 114 / 255.0, 128 / 255.0); s_text(cr, r->as, pos[2], pos[3], 12, 400, 0, 14); } return FALSE;
 }
-static int AAI, AAON;
+static int AAI, AAON; static GtkWidget *AAME;
 static void aa_go(int ok, void *d)
 {
 	(void)d; if (!ok) { redraw(); return; } int i = AAI, on = AAON;
-	if (on && i == MEI) { ask("storgo usraa"); redraw(); return; }   /* (its own copies for the administrators: made by the page, which holds the file key) */
 	acct_set(i, "aa", on ? "true" : "false"); if (!on) acct_set(i, "ak", NULL);
-	char *l = g_strdup_printf("%s turned %s administrator access to %s's files", ME, on ? "on" : "off", an(i)); set_log_evt("sys", l); g_free(l); redraw();
+	char *l = g_strdup_printf("%s turned %s administrator access to %s's files", ME, on ? "on" : "off", an(i)); set_log_evt("sys", l); g_free(l);
+	l = g_strdup_printf("{\"k\":\"account\",\"m\":\"administrator access to an account's files turned %s\"}", on ? "on" : "off"); int c = rui_post("/api/health", l, NULL, 0); set_note("POST health %d", c); g_free(l); redraw();   /* (hlNote) */
 }
 static void on_aa(int on, void *d)
 {
-	AAI = GPOINTER_TO_INT(d); AAON = on; char *r = g_strdup_printf("%s%s", on ? "Let administrators open the files of " : "Stop administrators from opening the files of ", an(AAI)); set_note("elevate %s", r); rui_elevate(SW, r, aa_go, NULL); g_free(r);
+	AAI = GPOINTER_TO_INT(d); AAON = on; if (on && AAI == MEI) { rui_check_set(AAME, 0); go_page("usraa", NULL); return; }   /* (the page asks, as its own) */ char *r = g_strdup_printf("%s%s", on ? "Let administrators open the files of " : "Stop administrators from opening the files of ", an(AAI)); set_note("elevate %s", r); rui_elevate(SW, r, aa_go, NULL); g_free(r);
 }
-static void on_rp(GtkButton *b, gpointer d) { (void)b; char a[120]; snprintf(a, sizeof a, "storgo usrreset %s", set_jstr(ac_at(GPOINTER_TO_INT(d)), "id", "")); ask(a); }   /* (acResetDlg: the page's, with its keys) */
+static void on_rp(GtkButton *b, gpointer d) { (void)b; go_page("usrreset", set_jstr(ac_at(GPOINTER_TO_INT(d)), "id", "")); }   /* (acResetDlg: the page's, with its keys) */
 static void files_sec(int adm)
 {
 	p_h4("Files and administrators"); char *t = g_strdup_printf("Your files: %s%s", allowed(MEI) ? "you and the administrators of this computer can open them." : "only you can open them.", adm ? "" : " Only an administrator can change this.");
@@ -373,16 +390,16 @@ static void files_sec(int adm)
 	for (int i = 0; i < NACC; i++) { AcRow *r = g_new0(AcRow, 1); r->i = i; RuiJ *a = ac_at(i), *ak = rui_jprop(a, "ak"); int self = i == MEI, has = ak && rui_jprop(ak, ACCT);
 		r->as = g_strdup(self || !allowed(i) ? "" : has ? "" : "from their next sign-in");
 		r->a = gtk_drawing_area_new(); g_signal_connect(r->a, "draw", G_CALLBACK(acrow_draw), r); p_put(r->a);
-		r->ck = rui_check("Administrators can open this account's files", allowed(i), on_aa, GINT_TO_POINTER(i)); p_put(r->ck); char nm[16]; snprintf(nm, sizeof nm, "aa%d", i); p_label_named(nm, r->ck);
+		r->ck = rui_check("Administrators can open this account's files", allowed(i), on_aa, GINT_TO_POINTER(i)); p_put(r->ck); if (self) AAME = r->ck; char nm[16]; snprintf(nm, sizeof nm, "aa%d", i); p_label_named(nm, r->ck);
 		if (!self) { r->rp = rui_button("Reset password…", 0); g_signal_connect(r->rp, "clicked", G_CALLBACK(on_rp), GINT_TO_POINTER(i)); p_put(r->rp); snprintf(nm, sizeof nm, "rp%d", i); p_label_named(nm, r->rp); }
 		p_custom(acrow_lay, r, 0, 0); if (i == 0) p_custom_more("Administrators can open this account's files"); }
 }
 
 /* ================================================================== Developer: publisher key (devkey59.js; pubkey:NAME) */
 /* (dkMakeUI, dkImportUI, dkShowPrivate: the page's, in a page of one action: the private half is never here) */
-static void on_dkm(GtkButton *b, gpointer d) { (void)b; (void)d; ask("storgo dkmake"); }
-static void on_dki(GtkButton *b, gpointer d) { (void)b; (void)d; ask("storgo dkuse"); }
-static void on_dks(GtkButton *b, gpointer d) { (void)b; (void)d; ask("storgo dkshow"); }
+static void on_dkm(GtkButton *b, gpointer d) { (void)b; (void)d; go_page("dkmake", NULL); }
+static void on_dki(GtkButton *b, gpointer d) { (void)b; (void)d; go_page("dkuse", NULL); }
+static void on_dks(GtkButton *b, gpointer d) { (void)b; (void)d; go_page("dkshow", NULL); }
 static void on_dkc(GtkButton *b, gpointer d) { (void)d; gtk_clipboard_set_text(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), g_object_get_data(G_OBJECT(b), "pub"), -1); set_notify("Copied", "The public key", 0); set_note("copied the public key"); }
 static char *uname_(void);
 static void on_dkf(GtkButton *b, gpointer d) { (void)b; (void)d; char *u = uname_(), k[120]; snprintf(k, sizeof k, "pubkey:%s", u); g_free(u); set_ls_del(k); set_note("svj %s (removed)", k); redraw(); }
@@ -407,10 +424,23 @@ void page_usr(void)
 	p_footer(usr_dirty, foot); p_footer_noreset();
 }
 
-/* (the actions that ask rudolfd with the account's password: next) */
-void usr_fido_add(void) { set_note("todo fido add"); }
-void usr_fido_remove(int i) { set_note("todo fido remove %d", i); }
-void usr_fido_require(int on) { set_note("todo fido require %d", on); }
-void usr_fp_add(int who) { set_note("todo fp add %d", who); }
-void usr_fp_remove(int who, const char *f) { set_note("todo fp remove %d %s", who, f ? f : "all"); }
-void usr_fp_other(int who) { set_note("todo fp other %d", who); }
+/* (the security keys' and the fingerprints' changes: the page's own dialogs (its password asked there, the key touched, the reader's
+   scans followed, the account's record kept as its own), in a page of one action; this page drawn again as their answers come) */
+static guint RFW; static int RFN; static char *RFSIG;
+static char *sig_now(void)
+{
+	RuiJ *u = set_ls_get("bd95user"); GString *b = g_string_new(NULL); set_jw(b, X(u)); rui_jfree(u); char p[200]; char *e = g_uri_escape_string(ACCT, NULL, FALSE);
+	snprintf(p, sizeof p, "/api/desktop/keys?acct=%s", e); char *o = NULL; rui_http("GET", p, NULL, 0, &o, NULL); g_string_append(b, o ? o : ""); g_free(o);
+	snprintf(p, sizeof p, "/api/fp/status?acct=%s", e); o = NULL; rui_http("GET", p, NULL, 0, &o, NULL); g_string_append(b, o ? o : ""); g_free(o); g_free(e); return g_string_free(b, FALSE);
+}
+static gboolean rf_tick(gpointer d) { (void)d; char *n = sig_now(); int ch = RFSIG && strcmp(n, RFSIG); g_free(RFSIG); RFSIG = n; if (ch) { set_note("changed: drawn again"); redraw(); } if (++RFN > 60) { RFW = 0; return G_SOURCE_REMOVE; } return G_SOURCE_CONTINUE; }
+static void go_page(const char *w, const char *arg)
+{
+	char a[200]; snprintf(a, sizeof a, "storgo %s%s%s", w, arg ? " " : "", arg ? arg : ""); ask(a); g_free(RFSIG); RFSIG = sig_now(); RFN = 0; if (!RFW) RFW = g_timeout_add(2000, rf_tick, NULL);
+}
+void usr_fido_add(void) { go_page("fidoadd", NULL); }
+void usr_fido_remove(int i) { char a[16]; snprintf(a, sizeof a, "%d", i); go_page("fidorm", a); }
+void usr_fido_require(int on) { rui_check_set(FKQ, !on); go_page("fidoreq", on ? "1" : "0"); }
+void usr_fp_add(int who) { (void)who; go_page("fpadd", NULL); }
+void usr_fp_remove(int who, const char *f) { (void)who; go_page("fprm", f ? f : ""); }
+void usr_fp_other(int who) { go_page("fpother", set_jstr(ac_at(who), "id", "")); }

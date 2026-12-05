@@ -197,6 +197,28 @@ if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||
    report:()=>sysReportDialog(),bzall:()=>bzWhy("What's wrong with this computer?",{all:1}),selftest:()=>selftestShow(),starts:()=>startsShow(),
    hlwhy:async()=>{const h=await hlGet(500),e=h&&h.events[+p];if(!e)return;const k=HL_KIND[e.k]||['•',e.k];bzWhy((k[1]+': '+e.m).slice(0,300),{detail:k[1]+': '+e.m,when:e.t*1000})}};
   if(sec[w]){try{return sec[w]()}catch(e){console.warn('storgo '+w,e)}return}
+  /* (1.6.3 Part 3, PR 8: User Settings: the page's own dialogs, with its own cryptography: codes set up, another account's password reset,
+     administrators' copies of this account's files, the publisher key; and the account form's Apply, its words taken once from rudolfd's
+     desktop/handoff (the native page's, typed there) and applied by the page's own usrPanelS, unseen, the page's words under the form sent back) */
+  const usr={otpsetup:()=>otpSetup(USER),usrreset:()=>{const o=ACCTS.find(a=>a.id&&a.id==p&&a!==USER);if(o&&isAdmin())acResetDlg(o,()=>{})},
+   usraa:async()=>{if(!isAdmin()||acAllowed(USER))return;if(!await elevate('Let administrators open the files of '+USER.n))return;await acSetAllowed(USER,true);logEvt('sys',`${USER.n} turned on administrator access to ${USER.n}'s files`);try{hlNote('account',"administrator access to an account's files turned on")}catch(e){}},
+   dkmake:()=>dkMakeUI(()=>{}),dkuse:()=>dkImportUI(()=>{}),dkshow:()=>dkShowPrivate(),
+   fidoadd:async()=>{let st={};try{st=await fidoReq('desktop/keys?acct='+encodeURIComponent(USER.id||''))}catch(e){}await fidoAdd(st)},
+   fidorm:async()=>{let st={};try{st=await fidoReq('desktop/keys?acct='+encodeURIComponent(USER.id||''))}catch(e){}const k=(st.keys||[]).find(x=>String(x.i)===p);if(k)await fidoRemove(k)},
+   fidoreq:()=>fidoRequire(p=='1'),fpadd:()=>fpEnroll(USER),fprm:()=>{if(!p||FP_FINGERS.some(x=>x[0]==p))return fpRemove(USER,p||null)},
+   fpother:()=>{const o=ACCTS.find(a=>a.id&&a.id==p&&a!==USER);if(o&&isAdmin())fpOther(o)},
+   usrapply:async()=>{let v=null,res={ok:false,msg:'The change could not be made.'};try{const j=await rd('desktop/handoff?id='+encodeURIComponent(p));v=j&&j.v}catch(e){}if(!v){oaFin({});return}
+    const host=document.createElement('div');host.style.display='none';document.body.appendChild(host);const c=document.createElement('div');c.className='sc';host.appendChild(c);
+    try{usrPanelS(c,{body:host,el:host,show:()=>{}});const q=s=>c.querySelector(s);
+     const put=(id,x)=>{const e=q('#'+id);if(!e||x==null||x==='')return;e.value=String(x);e.dispatchEvent(new Event('input',{bubbles:true}))};
+     put('op',v.op);put('nn',v.nn);put('np1',v.p1);put('np2',v.p2);put('cn',v.cn);put('cp1',v.c1);put('cp2',v.c2);if(v.cr=='admin'||v.cr=='user')q('#cr').value=v.cr;
+     (v.pr||[]).forEach(([id,r])=>{const i=ACCTS.findIndex(a=>a.id==id),s=q(`#acl select[data-i='${i}']`);if(i>=0&&s&&(r=='admin'||r=='user')){s.value=r;s.dispatchEvent(new Event('change',{bubbles:true}))}});
+     (v.del||[]).forEach(id=>{const i=ACCTS.findIndex(a=>a.id==id),b=q(`#acl button[data-d='${i}']`);if(i>=0&&b)b.click()});
+     v=null;const um=q('#um');await new Promise(r=>setTimeout(r,0));q('.sfa').disabled=false;q('.sfa').click();const ok=host.querySelector('.sdlg button:last-child');if(ok)ok.click();
+     for(let i=0;i<600&&!um.textContent;i++)await new Promise(r=>setTimeout(r,50));res={ok:/\bok\b/.test(um.className),msg:um.textContent}}catch(e){console.warn('usrapply',e)}
+    host.remove();try{await rd('desktop/handoff?id='+encodeURIComponent(p),{method:'POST',body:JSON.stringify(res)})}catch(e){}
+    try{if(window.__rudolfLsFlush)await window.__rudolfLsFlush()}catch(e){}oaFin({})}};
+  if(usr[w]){try{return usr[w]()}catch(e){console.warn('storgo '+w,e)}return}
   if(w=='stkbak'&&p)return (async()=>{let part=null;try{const d=(await rd('disks')).disks||[],i=await rd('info');stkBackupParts(d,i).forEach(x=>{if(x.part.name==p)part=x.part})}catch(e){}
    if(!part)return notify('Backup','That drive is not plugged in.',{kind:'error'});notify('Backup','Making the backup…');
    try{const n=await stkBackupTo(part);notify('Backup saved',`${part.label||part.name}: ${STK.BDIR}/${n}`)}catch(x){notify('Backup','The backup could not be saved: '+x.message,{kind:'error'})}})()}}
@@ -344,8 +366,8 @@ html.oawk.dark select:not([multiple]):not([size]){background-image:url("data:ima
 html.oamwait .rmodal,html.oamwait .natdlg,html.oamwait #oamodalbg{opacity:0!important}`;document.head.appendChild(ms)}
  /* the windows of the last session stay closed; the notifications' list is still read (the count) */
  window.__sessionRestore=()=>{try{NC=ld(NCK(),[]);ncUnread=0;ncBadge()}catch(e){}};
- /* only Settings writes the accounts */
- if(ONEAPP.k!='settings'){const _su=saveUser;saveUser=function(){if(OA.opened)return;return _su.apply(this,arguments)}}
+ /* only Settings writes the accounts (and, 1.6.3 Part 3, the native Settings' User Settings' page of one action for what changes them) */
+ if(ONEAPP.k!='settings'&&!(ONEAPP.k=='do-storgo'&&/^(usrapply|usrreset|usraa|otpsetup|fidoadd|fidorm|fidoreq)$/.test(ONEAPP.q.get('w')||''))){const _su=saveUser;saveUser=function(){if(OA.opened)return;return _su.apply(this,arguments)}}
  /* the first window made for the app is its main window: it fills the page and gives the page its title */
  {const _w=win;win=function(...a){const W=_w.apply(this,a);if(OA.want&&!OA.main&&W&&W.el){W.__oaReq=[a[2],a[3]];oaMain(W)}return W}}
  /* another app: a window of its own when the native shell is there */

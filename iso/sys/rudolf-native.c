@@ -5690,12 +5690,16 @@ static int native_open_page(const char *q)
 	/* (Settings › Storage and backup, 1.6.3 PR 7b) "stor OP [ARG]": the page's own figures worked out again by the hidden page (do-stor:
 	   storDo, kept in bd95stor:ACCT), after Empty the Trash, the old items' rule or a download's Delete; "storgo W [ARG]": what the page
 	   opens, in a page of one action (do-storgo). OP and W only those named; ARG (a download's place in Downloads, a drive's partition)
-	   escaped into the address, at most 150 bytes, no control characters */
+	   escaped into the address, at most 150 bytes, no control characters. (PR 8) User Settings' account form: "storgo usrapply ID", the id
+	   of what rudolfd's desktop/handoff keeps (32 hex), which the page of one action takes once and applies as the page's Apply */
 	{ int st = !strncmp(q, "stor ", 5), go = !strncmp(q, "storgo ", 7);
 	  if (st || go) { char w[16] = ""; const char *a = q + (go ? 7 : 5); size_t n = strcspn(a, " "); if (n == 0 || n >= sizeof w) return 1; memcpy(w, a, n); a += n; if (*a == ' ') a++;
-		static const char *const OPS[] = { "measure", "emptytrash", "trauto", "dldel", "clipclear", "avscan", "avquar", "qrestore", NULL }, *const WS[] = { "home", "dl", "dups", "trash", "backup", "restore", "applinux", "steam", "emu", "dlopen", "stkbak", "keep", "vsetup", "vrecover", "vmove", "restart", "sbprepare", "bootfiles", "devmon", "devmoff", "devmreturn", "devllog", "dodinstall", "report", "bzall", "selftest", "starts", "hlwhy", NULL };
+		static const char *const OPS[] = { "measure", "emptytrash", "trauto", "dldel", "clipclear", "avscan", "avquar", "qrestore", NULL }, *const WS[] = { "home", "dl", "dups", "trash", "backup", "restore", "applinux", "steam", "emu", "dlopen", "stkbak", "keep", "vsetup", "vrecover", "vmove", "restart", "sbprepare", "bootfiles", "devmon", "devmoff", "devmreturn", "devllog", "dodinstall", "report", "bzall", "selftest", "starts", "hlwhy",
+			"otpsetup", "usrreset", "usraa", "dkmake", "dkuse", "dkshow", "usrapply", "fidoadd", "fidorm", "fidoreq", "fpadd", "fprm", "fpother", NULL };   /* (1.6.3 PR 8: User Settings' page-only parts; usrapply's ARG a handoff's id) */
 		int ok = 0; for (const char *const *o = go ? WS : OPS; *o; o++) if (!strcmp(*o, w)) ok = 1; if (!ok || strlen(a) > 150) return 1;
 		for (const char *p = a; *p; p++) if ((unsigned char)*p < ' ' || *p == 127) return 1;
+		if (go && !strcmp(w, "usrapply") && (strlen(a) != 32 || strspn(a, "0123456789abcdef") != 32)) return 1;
+		if (go && (!strcmp(w, "usrreset") || !strcmp(w, "fpother")) && strspn(a, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789") != strlen(a)) return 1;
 		char *e = g_uri_escape_string(a, NULL, FALSE), *ex = g_strdup_printf(go ? "&w=%s&p=%s" : "&op=%s&p=%s", w, e); app_open_ex(go ? "do-storgo" : "do-stor", NULL, ex, go ? 0 : 1); g_free(e); g_free(ex); return 1; } }
 	/* (Settings › Apps' Calls to phones: "browser https://…", the address in Oracle, as the page's webOpen) */
 	if (!strncmp(q, "browser https://", 16) && strlen(q) < 190) { const char *u = q + 8; for (const char *p = u; *p; p++) if ((unsigned char)*p <= ' ' || *p == 127 || *p == '"' || *p == '<' || *p == '>' || *p == '\\') return 1;

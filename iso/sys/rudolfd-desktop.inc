@@ -8,6 +8,7 @@
  *   POST desktop/logout        locks the home folder, ends the session
  *   POST desktop/lock          the lock screen is up: desktop/session answers 423 until desktop/unlock
  *   POST desktop/unlock        body {"p":PASSWORD}, the session's account's
+ *   GET/POST desktop/handoff   (1.6.3 Part 3) User Settings' account form, from the native Settings to a page of one action (below)
  *   POST desktop/admin         (1.6.2 Part 39) body {"n":NAME,"p":PASSWORD}: an administrator's permission for a native app (the
  *                              page's elevate, which checks the password in the page: a native app holds no hash); 403 when NAME is
  *                              no administrator or the password is wrong, counted with the lock screen's (429 while waiting)
@@ -38,6 +39,7 @@
 static int dfido_native(struct req *r, const char *a, const char *id, const uint8_t pk[32], uint8_t *fk, int *fl);   /* 1.6.1: rudolfd-fido.inc */
 static int dfido_unlock(struct req *r, const char *a, const char *id, const char *pw);
 static int dfido_count(const char *id);
+static void drandom(uint8_t *b, size_t n);   /* (rudolfd-fido.inc) */
 static char desk_ls[256] = LSFILE, desk_dir[256] = "/home/rudolf", desk_run[256] = RUN;
 static int desk_uid = 1000;
 
@@ -762,6 +764,61 @@ static void api_desktop_admin(struct req *r)
 	dfail_note(1); free(n); reply_ok(r->fd, "allowed");
 }
 
+/* 1.6.3 Part 3 (PR 8): the native Settings' User Settings hands what was typed in its account form (Your account, All accounts, Create new
+   account: the current password, a new name or password, a new account, roles changed, accounts removed) to a page of one action, which
+   applies it as the web page's Apply does (doApply, with the page's own cryptography and stores: the hashes, the file keys, the
+   administrators' copies, the encrypted folders), so the native app holds no hash and does none of the page's sealing. The words are kept
+   here only in RUN (memory), root-only, for that page to take once within 60 s; the page's answer (the page's own words under the form)
+   for the native page, once. Only while an account is signed in on the native desktop.
+ *   POST desktop/handoff               body {"v":{...}} (8 KB at most): {"id"}
+ *   GET  desktop/handoff?id=ID         {"v"}, once
+ *   POST desktop/handoff?id=ID         body {"ok","msg"}: the page's answer, once the words were taken
+ *   GET  desktop/handoff?id=ID&r=1     {"done":false} until the answer; then {"done":true,"res":{...}} once, and the handoff ends */
+#define HO_TTL 60
+static void ho_prune(void)
+{
+	DIR *d = opendir(desk_run); if (!d) return; struct dirent *e; time_t now = time(NULL);
+	while ((e = readdir(d))) { if (strncmp(e->d_name, "ho-", 3)) continue; char p[600]; snprintf(p, sizeof p, "%s/%s", desk_run, e->d_name); struct stat st;
+		if (!lstat(p, &st) && now - st.st_mtime > HO_TTL) { size_t n = 0; char *b = slurp(p, &n); if (b) { explicit_bzero(b, n); free(b); } unlink(p); } }
+	closedir(d);
+}
+static int ho_id_ok(const char *id) { if (!id || strlen(id) != 32) return 0; for (const char *c = id; *c; c++) if (!((*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'f'))) return 0; return 1; }
+static int ho_write(const char *p, const char *b, size_t n, int excl)
+{
+	int f = open(p, O_WRONLY | O_CREAT | (excl ? O_EXCL : O_TRUNC) | O_CLOEXEC | O_NOFOLLOW, 0600); if (f < 0) return -1;
+	int ok = write(f, b, n) == (ssize_t)n; close(f); return ok ? 0 : -1;
+}
+static void api_desktop_handoff(struct req *r, int post)
+{
+	dsess s; if (!dsess_read(&s)) { reply_err(r->fd, 404, "no native session"); return; } explicit_bzero(&s, sizeof s);
+	ho_prune(); char *q = qparam(r->query, "id"), id[40] = "", p[400], pr[420];   /* (desk_run: 255 bytes at most) */
+	if (q && *q) { if (!ho_id_ok(q)) { reply_err(r->fd, 400, "id?"); return; } snprintf(id, sizeof id, "%s", q); }
+	if (*id) { snprintf(p, sizeof p, "%s/ho-%s", desk_run, id); snprintf(pr, sizeof pr, "%s/ho-%s.r", desk_run, id); }
+	if (post && !*id) {   /* (the native page's words) */
+		const char *v = r->body && r->blen ? dj_get(r->body, "v") : NULL; if (!v || *dj_ws(v) != '{' || r->blen > 8192) { reply_err(r->fd, 400, "v?"); return; }
+		uint8_t rb[16]; drandom(rb, sizeof rb); dhex(rb, sizeof rb, id); snprintf(p, sizeof p, "%s/ho-%s", desk_run, id);
+		if (ho_write(p, r->body, r->blen, 1)) { reply_err(r->fd, 500, "could not keep it"); return; }
+		str o = {0}; sadd(&o, "{\"ok\":true,\"id\":\"%s\"}", id); reply_json(r->fd, &o); return; }
+	if (!*id) { reply_err(r->fd, 400, "id?"); return; }
+	if (post) {   /* (the page's answer: only for words that were taken, once) */
+		size_t n = 0; char *b = slurp(p, &n); int taken = b && n == 2 && !memcmp(b, "{}", 2); if (b) { explicit_bzero(b, n); free(b); }
+		if (!taken || !access(pr, F_OK)) { reply_err(r->fd, 409, "not waiting for an answer"); return; }
+		const char *okv = r->body ? dj_get(r->body, "ok") : NULL; char *m = dbody_field(r, "msg"); str o = {0};
+		sadd(&o, "{\"ok\":%s,\"msg\":", okv && !strncmp(dj_ws(okv), "true", 4) ? "true" : "false"); sjson(&o, m ? m : ""); sadd(&o, "}"); free(m);
+		int bad = ho_write(pr, o.b, o.n, 1); free(o.b); if (bad) reply_err(r->fd, 500, "could not keep it"); else reply_ok(r->fd, "kept"); return; }
+	if (qparam(r->query, "r") && *qparam(r->query, "r")) {   /* (the native page asks for the answer) */
+		if (access(p, F_OK)) { reply_err(r->fd, 404, "no such handoff"); return; }
+		size_t n = 0; char *b = slurp(pr, &n); str o = {0};
+		if (!b) { sadd(&o, "{\"ok\":true,\"done\":false}"); reply_json(r->fd, &o); return; }
+		sadd(&o, "{\"ok\":true,\"done\":true,\"res\":%s}", b); free(b); unlink(pr); unlink(p); reply_json(r->fd, &o); return; }
+	/* (the page takes the words, once: the file then only says that they were taken) */
+	size_t n = 0; char *b = slurp(p, &n); if (!b) { reply_err(r->fd, 404, "no such handoff"); return; }
+	if (n == 2 && !memcmp(b, "{}", 2)) { free(b); reply_err(r->fd, 410, "taken already"); return; }
+	if (ho_write(p, "{}", 2, 0)) { explicit_bzero(b, n); free(b); reply_err(r->fd, 500, "could not take it"); return; }
+	const char *v = dj_get(b, "v"); str o = {0}; sadd(&o, "{\"ok\":true,\"v\":"); dj_raw(&o, v, "null"); sadd(&o, "}");
+	explicit_bzero(b, n); free(b); reply(r->fd, 200, "application/json", o.b, o.n, NULL); explicit_bzero(o.b, o.n); free(o.b);
+}
+
 /* desktop/...: 1 when handled (engine and priority are rudolfd.c's) */
 static int api_desktop(struct req *r, const char *w, int post)
 {
@@ -769,6 +826,7 @@ static int api_desktop(struct req *r, const char *w, int post)
 	if (!strcmp(w, "settings")) { api_desktop_settings(r); return 1; }
 	if (!strcmp(w, "login")) { if (!post) reply_err(r->fd, 405, "POST"); else api_desktop_login(r); return 1; }
 	if (!strcmp(w, "admin")) { if (!post) reply_err(r->fd, 405, "POST"); else api_desktop_admin(r); return 1; }   /* (1.6.2 Part 39) */
+	if (!strcmp(w, "handoff")) { api_desktop_handoff(r, post); return 1; }   /* (1.6.3 Part 3, PR 8) */
 	if (!strcmp(w, "session")) {
 		dsess s; char lp[300]; dpath(lp, sizeof lp, "native-locked");
 		if (!dsess_read(&s)) { reply_err(r->fd, 404, "no native session"); return 1; }
