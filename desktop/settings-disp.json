@@ -589,6 +589,10 @@
    [
     "fade",
     "Fade"
+   ],
+   [
+    "none",
+    "None"
    ]
   ],
   "dtrm": [
@@ -599,6 +603,10 @@
    [
     "fade",
     "Fade"
+   ],
+   [
+    "none",
+    "None"
    ]
   ],
   "dtbacm": [

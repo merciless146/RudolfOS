@@ -75,6 +75,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const fd = await type('fade'), an = await type('animation'), tr2 = await type('transitions');
   ok('14. "fade" and "animation" find Display Properties (1.6.3 Part 18, its window and menu transitions)', fd.some(x => x[1] == 'Settings' && /Display Properties/.test(x[0])) && an.some(x => x[1] == 'Settings' && /Display Properties/.test(x[0])), {fd: fd.slice(0, 4), an: an.slice(0, 4)});
   ok('15. ...and "transitions" lists the two choices themselves', tr2.some(x => /Window transitions/.test(x[0])) && tr2.some(x => /Menu transitions/.test(x[0])), tr2.slice(0, 6));
+  const nn2 = await type('none');
+  ok('16. "none" finds Display Properties too (Part 18, its suite)', nn2.some(x => x[1] == 'Settings' && /Display Properties/.test(x[0])), nn2.slice(0, 4));
   await b.close(); srv.close();
   console.log(R.filter(Boolean).length + '/' + R.length + ' passed'); process.exit(R.every(Boolean) ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1) });
