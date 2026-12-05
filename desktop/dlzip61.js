@@ -24,6 +24,19 @@ function dlzOf(path){const v=node(path),i=isDlRef(v)&&dlRefInfo(v);if(!i||ext(pa
 const dlzQ=z=>z.acct?'name='+encodeURIComponent(z.name)+'&acct='+encodeURIComponent(z.acct):'path='+encodeURIComponent(z.p);
 const dlzC=s=>String(s).toUpperCase().replace(/[\\\/:*?"<>|]/g,'_').slice(0,60)||'_';
 const dlzWait=ms=>new Promise(r=>setTimeout(r,ms));
+/* 1.6.3 Part 26, item 2: what an extraction changed, said after it -- the names given another one ([in the ZIP, as it is now]: a
+   free name, a cut, a character a name on C: cannot hold; C:'s capitals are its own rule, not a change), the names left out and
+   the links left out (rudolfd's dl/unzipped "skipped" and "links") */
+function dlzSaid(ch,r){const k=ch.length,sk=+(r&&r.skipped)||0,lk=+(r&&r.links)||0,pl=(n,a,b)=>n==1?a:b;let t='';
+ if(k)t+=` ${k.toLocaleString()} ${pl(k,'name was','names were')} changed: ${ch.slice(0,3).map(([a,b])=>a+' → '+b).join(', ')}${k>3?'…':''}.`;
+ if(sk)t+=` ${sk.toLocaleString()} ${pl(sk,'name was','names were')} left out (no free name, or a new line or a tab in ${pl(sk,'it','them')}).`;
+ if(lk)t+=` ${lk.toLocaleString()} ${pl(lk,'link was','links were')} left out: only files and folders are extracted.`;
+ return t}
+/* on the disk: where a file's name in the ZIP and its name there first differ, once per name */
+function dlzDiskChanged(files){const ch=[],seen=new Set();
+ for(const f of files){if(!f.disk)continue;const a=String(f.path||'').split('/'),b=String(f.disk).split('/');
+  for(let i=0;i<Math.min(a.length,b.length);i++)if(a[i]!==b[i]){const key=a.slice(0,i+1).join('/');if(!seen.has(key)){seen.add(key);ch.push([a[i],b[i]])}break}}
+ return ch}
 /* the window: what is inside (the first 3,000 rows drawn; all are extracted) */
 async function dlZipWin(path){const nm=path.at(-1),z=dlzOf(path);
  if(!z)return dlInfo(path,'Archive Manager opens archives up to 1.5 MB, and larger ones kept on the disk (in your home, on a drive, or in /tmp).'+(isDlRef(node(path))?' This one is not on the disk yet.':''));
@@ -89,14 +102,16 @@ async function dlZipExtract(path,into,same){const nm=path.at(-1),z=dlzOf(path),p
    const stopped=/^stopped/.test(end),n=Math.max(0,files.length-quar.length-blocked.length);
    const bad=(quar.length?` The antivirus quarantined ${quar.length}: ${quar.slice(0,3).join(', ')}${quar.length>3?'…':''}.`:'')+(blocked.length?` The antivirus blocked and deleted ${blocked.length}: ${blocked.slice(0,3).join(', ')}${blocked.length>3?'…':''}.`:'')+
     (unchecked.length?` ${unchecked.length} could not be checked and ${unchecked.length==1?'is':'are'} left as ${unchecked.length==1?'it is':'they are'}.`:'');
-   show(stopped?'Stopped':'Extracted',`${n.toLocaleString()} file(s) in ${dest}.${bad}`,100);
-   notify(stopped?'Extraction stopped':'Extracted',`${stopped?'Stopped: ':''}${n.toLocaleString()} file(s) from ${nm} are in ${dest}.${bad}`,{kind:quar.length||blocked.length?'error':''});
+   const said=dlzSaid(dlzDiskChanged(files),r);
+   show(stopped?'Stopped':'Extracted',`${n.toLocaleString()} file(s) in ${dest}.${said}${bad}`,100);
+   notify(stopped?'Extraction stopped':'Extracted',`${stopped?'Stopped: ':''}${n.toLocaleString()} file(s) from ${nm} are in ${dest}.${said}${bad}`,{kind:quar.length||blocked.length?'error':''});
    setTimeout(()=>{try{W.close()}catch(e){}},quar.length||blocked.length?0:1500);return}
   /* the folder beside the ZIP, its sub-folders as in the ZIP */
   /* 1.6.4 Part 5, item 1: into the folder the person chose, or (as before) a new folder beside the ZIP */
   const dst=into&&into.vfs?into.vfs:null,P=node(dst||parent);if(!isDir(P)){no('The folder of '+nm+' is not there any more.');return}
   const fn=dst?null:dlUniq(P,dlzC(nm.replace(/\.ZIP$/i,''))),root=dst?P:{},dm=new Map([['',root]]),rep=same=='replace';
-  const dirFor=parts=>{let d=root,key='';for(const p of parts){key=key?key+'/'+p:p;if(dm.has(key)){d=dm.get(key);continue}let c=dlzC(p);if(!isDir(d[c])){if(c in d&&!rep)c=dlUniq(d,c);d[c]={}}d=d[c];dm.set(key,d)}return d};
+  const CH=[];   /* (1.6.3 Part 26, item 2) */
+  const dirFor=parts=>{let d=root,key='';for(const p of parts){key=key?key+'/'+p:p;if(dm.has(key)){d=dm.get(key);continue}let c=dlzC(p);if(!isDir(d[c])){if(c in d&&!rep)c=dlUniq(d,c);d[c]={}}if(c!==String(p).toUpperCase())CH.push([p,c]);d=d[c];dm.set(key,d)}return d};
   dirs.forEach(x=>dirFor(String(x).split('/').filter(Boolean)));
   const base=DLADIR(),blocked=[],quar=[],unchecked=[];let n=0,done=0;
   for(const f of files){const parts=String(f.path).split('/').filter(Boolean);if(!parts.length)continue;const d=dirFor(parts.slice(0,-1)),NM=dlzC(parts.at(-1));let av='off';
@@ -107,13 +122,14 @@ async function dlZipExtract(path,into,same){const nm=path.at(-1),z=dlzOf(path),p
      try{if(qm){const q=await rdPost('dl/file?name='+encodeURIComponent(f.disk)+'&from=home&to=quar'+DLAQ());QUAR.push({id:Date.now()+Math.random(),n:NM,from:[...parent,fn,...parts.slice(0,-1).map(dlzC)],th,t:Date.now(),data:dlMkRef(q.path,f.size,av),src:'download'});saveQ();quar.push(NM)}
       else{await rdPost('dl/file?name='+encodeURIComponent(f.disk)+'&from=home&to=del'+DLAQ());blocked.push(NM)}}catch(e){unchecked.push(NM)}
      continue}}
-   const n2=rep&&NM in d?NM:dlUniq(d,NM);d[n2]=dlMkRef(base+f.disk,f.size,av);dlRefsAdd(base+f.disk);n++}
+   const n2=rep&&NM in d?NM:dlUniq(d,NM);d[n2]=dlMkRef(base+f.disk,f.size,av);dlRefsAdd(base+f.disk);n++;if(n2!==String(parts.at(-1)).toUpperCase())CH.push([parts.at(-1),n2])}
   if(fn)P[fn]=root;fsSave();try{EXPL.forEach(x=>x())}catch(e){}
   const where=(dst||[...parent,fn]).join('\\'),stopped=/^stopped/.test(end);
   const bad=(quar.length?` The antivirus quarantined ${quar.length}: ${quar.slice(0,3).join(', ')}${quar.length>3?'…':''}.`:'')+(blocked.length?` The antivirus blocked and deleted ${blocked.length}: ${blocked.slice(0,3).join(', ')}${blocked.length>3?'…':''}.`:'')+
    (unchecked.length?` ${unchecked.length} could not be checked and ${unchecked.length==1?'is':'are'} left in Downloads, to be checked again.`:'');
-  show(stopped?'Stopped':'Extracted',`${n.toLocaleString()} file(s) in ${where}.${bad}`,100);
-  notify(stopped?'Extraction stopped':'Extracted',`${stopped?'Stopped: ':''}${n.toLocaleString()} file(s) from ${nm} are in ${where}.${bad}`,{kind:quar.length||blocked.length?'error':'',action:()=>explorer(dst||[...parent,fn])});
+  const said=dlzSaid(CH,r);
+  show(stopped?'Stopped':'Extracted',`${n.toLocaleString()} file(s) in ${where}.${said}${bad}`,100);
+  notify(stopped?'Extraction stopped':'Extracted',`${stopped?'Stopped: ':''}${n.toLocaleString()} file(s) from ${nm} are in ${where}.${said}${bad}`,{kind:quar.length||blocked.length?'error':'',action:()=>explorer(dst||[...parent,fn])});
   if(!bad)setTimeout(()=>{try{W.close()}catch(e){}},1500)}
  catch(e){console.warn('extract',e);show('Not extracted',e&&e.message||'',100);no(nm+' was not extracted: '+(e&&e.message||'it stopped unexpectedly.'))}
  finally{DLZ.run=null;if(typeof winProgress=='function')winProgress(W,null,'zip');
