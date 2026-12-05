@@ -145,8 +145,10 @@ if [ "$k" != 0 ]; then
 	find "$U" ! -type f ! -type d -exec rm -f {} \;
 	echo "removed $k links or special files (only files and folders are extracted)"
 fi
-# names the lines cannot carry (a new line or a tab in them) are left out, said so
-find "$U" -mindepth 1 \( -name "*$NL*" -o -name "*$TAB*" \) -prune -exec rm -rf {} \; -exec echo "skip a name with a new line or a tab in it" \; | sort -u
+# names the lines cannot carry (a new line or a tab in them) are left out, said so with how many ("left N", 1.6.3 Part 26, item 2:
+# the window's summary counts them)
+k=$(find "$U" -mindepth 1 \( -name "*$NL*" -o -name "*$TAB*" \) -prune -exec rm -rf {} \; -exec echo x \; | wc -l)
+[ "$k" = 0 ] || echo "left $k names with a new line or a tab in them"
 if [ "$M" = beside ] || [ "$M" = into ]; then
 	chmod -R go= "$U" 2>/dev/null
 	rm -f "$U.paths" "$U.out" "$U.st"
@@ -227,13 +229,16 @@ find "$U" -mindepth 1 -type d | sort | while IFS= read -r d; do echo "dir ${d#"$
 chmod -R go= "$U" 2>/dev/null
 n=0; b=0
 find "$U" -type f -exec stat -c '%s %n' {} + > "$U.out"
+fits() { [ ${#1} -le 63 ] || [ "$(printf %s "$1" | wc -c)" -le 255 ]; }   # (63 letters of 4 bytes at most: no need to count)
 while IFS= read -r l; do
 	[ -e "$STOP" ] && { echo "stopped $n $b"; exit 0; }
 	s=${l%% *}; f=${l#* }; r=${f#"$U"/}; nm=${f##*/}; case "$nm" in .*) nm="_$nm";; esac
-	[ ${#nm} -lt 200 ] || { e=${nm##*.}; [ "$e" != "$nm" ] && [ ${#e} -le 10 ] && nm="file.$e" || nm=file; }
+	# (1.6.3 Part 26, item 2) the name kept as it is, however long: cut only where the file system refuses it (255 bytes, with
+	# the free name's " (2)"), and then to "file" with its extension, as before
 	case "$nm" in ?*.*) stem=${nm%.*}; ext=.${nm##*.};; *) stem=$nm; ext="";; esac
-	to=$nm; k=2
-	until ln "$f" "$D/$to" 2>/dev/null; do [ $k -lt 10000 ] || { to=""; break; }; to="$stem ($k)$ext"; k=$((k+1)); done
+	[ ${#ext} -le 16 ] || { stem=$nm; ext=""; }
+	to=$nm; k=2; fits "$to" || to="file$ext"
+	until ln "$f" "$D/$to" 2>/dev/null; do [ $k -lt 10000 ] || { to=""; break; }; to="$stem ($k)$ext"; fits "$to" || to="file ($k)$ext"; k=$((k+1)); done
 	[ -n "$to" ] || { echo "skip $r: no free name"; continue; }
 	n=$((n+1)); b=$((b+s))
 	printf 'file %s\t%s\t%s\n' "$r" "$to" "$s"
