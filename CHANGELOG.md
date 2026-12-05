@@ -28,6 +28,13 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   and the screen reader's "open …", on all three engines, and stays in Open with for .exe, .msi and .bat files. Started with a file
   it runs as before; started with none, it is refused and the desktop says **Choose a Windows program (.exe, .msi) to open with the
   Wine Program Loader** instead of starting Wine on nothing (wineloader163_t.sh, winemenu163_t.js, native59_t.sh).
+- Fixed: **on the native desktop, a Wine message box over a full-screen game showed its title bar and a blank inside** (the owner's
+  ThinkPad, 2026-12-05: Starport GE's "bitmap load fail" box over the game, full screen; Chromium mode drew the same kind of box's
+  text and OK, and Notepad draws fully). A window's opening transition shapes its frame while it appears, and the X server tells a
+  window's children nothing when a parent is shaped: the box's own drawing, asked for once over DirectDraw's exclusive full screen,
+  was never seen again once the frame was whole. The client is now asked to draw itself when the frame stops being shaped; a box
+  over the same full-screen window without DirectDraw, and over an ordinary window, drew before and after (winebox163_t.sh: the
+  box's own face and text, none on main and 5,809 pixels on the branch).
 - Fixed: a Windows game whose launcher hands it to Wine and ends with an error code (Starport GE) no longer brings up "did not
   start" while the game itself is starting: what the launch started is followed, and the message comes only when nothing of it
   runs on.

@@ -1,0 +1,40 @@
+name: A Wine message box over a full-screen game (Native)
+# 1.6.3 (the owner's photo, 2026-12-05 13:18 UTC): Starport GE, full screen, showed Wine's "bitmap load fail" box with its title
+# bar drawn and a blank inside on Native, while Chromium mode drew the same kind of box with its text and OK. A small Windows
+# program of our own (iso/qt/host/fixtures/winbox163.c) makes the same shape with nothing of the game -- a window full screen
+# through DirectDraw (exclusive), its primary surface filled, then MessageBoxA -- and iso/qt/host/winebox163_t.sh runs it in
+# Debian's Wine under rudolf-native as the window manager on Xvfb and photographs the box: its inside must hold its face and its
+# text. The same full-screen window without DirectDraw, and a 400x300 window, are the controls.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['winebox*']
+  pull_request:
+    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/winebox163_t.sh', 'iso/qt/host/fixtures/winbox163.c',
+      '.github/workflows/winebox163-check.yml']
+permissions: {contents: read}
+jobs:
+  box:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Wine, the fixture's compiler and rudolf-native's headers
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          dpkg --add-architecture i386 && apt-get update -qq
+          apt-get install -y -qq --install-recommends wine wine32:i386 wine64 >/dev/null
+          apt-get install -y -qq --no-install-recommends gcc libc6-dev pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libx11-dev \
+            gcc-mingw-w64-i686 binutils-mingw-w64-i686 xvfb xdotool x11-utils imagemagick python3 python3-pil nodejs >/dev/null
+          wine --version; pkg-config --modversion gtk+-3.0 webkit2gtk-4.1
+      - name: "winebox163_t.sh: the box over a full-screen DirectDraw window draws its text"
+        run: SHOTS=/tmp/shots sh iso/qt/host/winebox163_t.sh
+      - name: rudolf-native builds without a new warning
+        run: |
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -fsyntax-only iso/sys/rudolf-native.c \
+            $(pkg-config --cflags gtk+-3.0 webkit2gtk-4.1) 2>cc.txt; cat cc.txt
+          ! grep -q 'warning:' cc.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: winebox-shots, path: /tmp/shots, if-no-files-found: ignore}
