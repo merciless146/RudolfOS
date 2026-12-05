@@ -629,6 +629,12 @@ device open, so the switch stops it before unloading the camera's driver and sta
   opening a window" for every failure, though the launcher reports only the name, how it ended, how long it ran and the
   log's own lines; and when the program's log is empty, that place is filled from its diag file -- what it runs with --
   instead of leaving "(its log is empty)" with the readings in a second block (the owner's Asus desktop, Dead Frontier).
+- Fixed: **a crash's entry in System health kept only the program's name** ("rudolf-settings stopped (segmentation fault)"),
+  while the kernel's own line -- where it was, the library and the offset -- is rotated out of the log after 4 starts:
+  rudolf-settings segfaulted at least 8 times (2026-12-03, and 2026-12-05 01:22:37) and nothing said where. The entry keeps
+  the library and the offset now, as the App Store's crash list already did ("… stopped (segmentation fault in
+  libc.so.6+7f3c1a200000+1a0000)"): only that, never memory contents, a program's arguments or a register dump
+  (crashwhere163_t.sh).
 - Fixed: **Chromium mode's 90-second white screen at every start** (the owner's ThinkPad, 2026-12-05: every Chromium start took
   about 105 s). The shell (an Isolated Web App) failed 6 s in and its window went away (the session's log: "the shown window
   (RudolfDesktop) went away"; Chromium: "isolated_web_apps/url_loading/utils.cc: Failed to parse integrity block:

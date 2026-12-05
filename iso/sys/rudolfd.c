@@ -1201,6 +1201,16 @@ static void time_tick(void)
 	pid_t p = fork();
 	if (p == 0) { setsid(); _exit(time_sync() ? 1 : 0); }
 }
+/* 1.6.3 (docs/plan-1.6.3.md Part 3): where a crash was, from the kernel's own line ("rudolf-settings[9979]: segfault at 0
+ * ip ... in libc.so.6[7f3c1a200000+1a0000]"): the library and the offset inside it, "libc.so.6+7f3c1a200000+1a0000".
+ * Only that: never the memory's contents, a program's arguments or a register dump. b: the line after its "[name]:". */
+static void crash_where(const char *b, char *o, size_t n)
+{
+	o[0] = 0;
+	const char *in = strstr(b, " in "); if (!in) return;
+	in += 4; size_t w = strcspn(in, "[ "); const char *off = in[w] == '[' ? in + w + 1 : NULL;
+	snprintf(o, n, "%.*s%s%.*s", (int)w, in, off ? "+" : "", off ? (int)strcspn(off, ",]") : 0, off ? off : "");
+}
 /* 1.3.0: crashes of Rudolf OS's own programs, from the kernel's log ("rudolf-apps[9979]: segfault at 0 ip ... in
  * libc.so.6[18badd,...]"): program, seconds after start-up, and where (library + offset). after: only lines that come
  * after this one (the last crash line when a job started). Other programs' crashes are not reported. */
@@ -1215,8 +1225,7 @@ static int crash_list(str *s, const char *after, int max)
 		if (!strncmp(b, "traps: ", 7)) b += 7;
 		size_t k = strcspn(b, "["); if (k == 0 || k >= sizeof prog) continue; snprintf(prog, sizeof prog, "%.*s", (int)k, b);
 		if (strncmp(prog, "rudolf", 6) && strcmp(prog, "rpk") && strcmp(prog, "cdp-eval")) continue;
-		char where[160] = ""; const char *in = strstr(b, " in "); if (in) { in += 4; size_t w = strcspn(in, "[ "); const char *o = in[w] == '[' ? in + w + 1 : NULL;
-			snprintf(where, sizeof where, "%.*s%s%.*s", (int)w, in, o ? "+" : "", o ? (int)strcspn(o, ",]") : 0, o ? o : ""); }
+		char where[160] = ""; crash_where(b, where, sizeof where);
 		const char *kind = strstr(b, "segfault") ? "segmentation fault" : strstr(b, "general protection") ? "general protection fault" : "trap";
 		if (n < max) { sadd(s, "%s{\"program\":", n ? "," : ""); sjson(s, prog); sadd(s, ",\"at\":%.0f,\"kind\":", t); sjson(s, kind); sadd(s, ",\"where\":"); sjson(s, where); sadd(s, "}"); }
 		n++;
@@ -4704,6 +4713,15 @@ static void api_health(struct req *r, int post)
 	}
 	sadd(&s, "]}"); reply_json(r->fd, &s);
 }
+/* 1.6.3 (docs/plan-1.6.3.md Part 3): the entry kept for one of the kernel's crash lines (what follows its "[name]:"),
+   with where it was -- crash_where's library and offset -- as crash_list's entries have it. The kernel's own line is
+   rotated out after 4 starts, and nothing else kept where it was (rudolf-settings segfaulted at least 8 times). */
+static void crash_entry(const char *b)
+{
+	size_t k = strcspn(b, "["); if (!k || k > 60) return;
+	char where[160] = ""; crash_where(b, where, sizeof where);
+	health_add("crash", "%.*s stopped (%s%s%s)", (int)k, b, strstr(b, "segfault") ? "segmentation fault" : strstr(b, "general protection") ? "general protection fault" : "trap", where[0] ? " in " : "", where);
+}
 /* once a minute: new memory-guard events, crashes in the kernel's log, disk nearly full, heat; once an hour: how many
    incoming connections the firewall blocked */
 static void health_tick(void)
@@ -4737,8 +4755,7 @@ static void health_tick(void)
 		else from = nl;   /* the first look after start-up: those happened before rudolfd, not reported twice */
 		for (int i = from; i < nl; i++) {
 			const char *b = strchr(lines[i], ']'); if (!b) continue; b++; while (*b == ' ') b++; if (!strncmp(b, "traps: ", 7)) b += 7;
-			size_t k = strcspn(b, "["); if (!k || k > 60) continue;
-			health_add("crash", "%.*s stopped (%s)", (int)k, b, strstr(b, "segfault") ? "segmentation fault" : strstr(b, "general protection") ? "general protection fault" : "trap");
+			crash_entry(b);
 		}
 		if (nl) snprintf(ck, sizeof ck, "%s", lines[nl - 1]); else if (!ck[0]) snprintf(ck, sizeof ck, "-");
 		free(d);
