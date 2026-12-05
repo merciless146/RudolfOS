@@ -675,6 +675,14 @@ device open, so the switch stops it before unloading the camera's driver and sta
   its Oracle is Rudolf's Chromium with real tabs already. On Native they open in Oracle now (a window of its own, as any Oracle
   link there, the firewall asked first); Lite (WebKit without real tabs) keeps the browser window, and Chromium mode is unchanged
   (nativesignin163_t.js).
+- New: **View page source in Oracle** (Ctrl+U, the page's right-click menu, and ☰ › View source): a tab beside the page,
+  "view-source: ADDRESS", read only, with line numbers, tags, attributes and comments coloured, long lines wrapped behind a
+  switch, Find (Ctrl+F), and links in it that open in a new tab (http, https and relative addresses only, never `javascript:`).
+  The text is fetched again through the tab's own session, so it carries that tab's cookies, its HTTP cache and its proxy (a
+  Tor window's request goes through Tor and nothing leaves outside it); a page that cannot be fetched again, such as a form's
+  POST result, says so instead of sending the form a second time, and more than 10 MB is cut with a note. Oracle's own pages
+  and files have no session to ask, and show the text they already have. The tab is Oracle's own page, so Chromium, Lite and
+  Native show the same one, and the page's HTML is only ever put in as text: nothing of a page runs in it (viewsource163_t.js).
 
 ## 1.6.2 (in progress)
 Summary: In progress.
