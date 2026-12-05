@@ -41,7 +41,10 @@ async function lxAfterSignIn(){LX.ok=0;for(let i=0;i<30&&!LX.ok;i++){await lxIns
 (function(){const o=userLogin;userLogin=async function(){const r=await o.apply(this,arguments);if(RD)setTimeout(lxAfterSignIn,1500);return r}})();
 function lxLaunchers(){const l=LX.inst||ld(LXK,[]);const out=[];l.forEach(a=>(a.launchers&&a.launchers.length?a.launchers:[{desktop:a.id,name:a.name,icon:a.id,mime:'',wmclass:'',cats:''}]).forEach(x=>out.push({...x,app:a.id})));return out}
 function lxRegister(){Object.keys(APPS).filter(k=>k.startsWith('lx:')).forEach(k=>delete APPS[k]);
- lxLaunchers().forEach(x=>regApp('lx:'+x.desktop,{name:x.name,icon:'🐧',img:el=>lxImg(el,x.app,x.icon),lxUninstall:x.deb?null:()=>lxUninstall(x),lxApp:x.app,kw:'linux app '+(x.comment||'')+' '+(x.cats||'').replace(/;/g,' '),open:()=>lxRun(x),re:/^\u0000/}));
+ /* (1.6.3) menu:false: a launcher kept out of the menus (Wine's "Windows Program Loader": Open with only) is in no Start
+    menu list, search or apps list (shell25.js startSearch, apps25a.js, apps25b.js, desk54.js, a11y25.js), and the native
+    desktop is told so in its catalogue (oneapp59.js) */
+ lxLaunchers().forEach(x=>regApp('lx:'+x.desktop,{name:x.name,icon:'🐧',img:el=>lxImg(el,x.app,x.icon),lxUninstall:x.deb?null:()=>lxUninstall(x),lxApp:x.app,menu:x.menu!==false,kw:'linux app '+(x.comment||'')+' '+(x.cats||'').replace(/;/g,' '),open:()=>lxRun(x),re:/^\u0000/}));
  try{startMenuApps()}catch(e){}try{pinDraw()}catch(e){}lxOpeners()}
 /* 1.5.6: Uninstall from the Start menu's right-click menu (a Flathub app; as the App Store's Installed list does) */
 async function lxUninstall(x){const a=(LX.inst||[]).find(i=>i.id==x.app);const n=a?a.name:x.name;if(!await elevate('Uninstall '+n))return;

@@ -12,6 +12,15 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   with no folder named, instead of Debian's root: there it cannot find its files, and it ends at once with nothing useful said.
   A launcher whose folder is there is started in it, as before -- Starport GE's own names the account's Wine prefix, which Debian
   has at `/home/rudolf/.wine` and the host does not have at all, so it is entered inside Debian, never checked from outside.
+- Fixed: **"Wine Windows Program Loader" from the Start menu opened with no file** (the owner's ThinkPad, 2026-12-05: Wine's own
+  `start: /unix option with arg missing argument for L"/unix"` (exit 1), and closing that left a blank white window). Debian's
+  `wine.desktop` is a launcher kept out of the menus (`NoDisplay=true`, `Exec=wine start /unix %f`), listed for the file types it
+  opens and not in the Start menu's list; the Start menu's search still found it on Chromium and Lite, and the native desktop's own
+  search found it too (the page's search, and the catalogue of apps it searches from until that page is ready). A launcher marked
+  `"menu":false` is now left out of the Start menu's search, the App Store's Built-in apps, Help's app list, the desktop icons' list
+  and the screen reader's "open …", on all three engines, and stays in Open with for .exe, .msi and .bat files. Started with a file
+  it runs as before; started with none, it is refused and the desktop says **Choose a Windows program (.exe, .msi) to open with the
+  Wine Program Loader** instead of starting Wine on nothing (wineloader163_t.sh, winemenu163_t.js, native59_t.sh).
 - Fixed: a Windows game whose launcher hands it to Wine and ends with an error code (Starport GE) no longer brings up "did not
   start" while the game itself is starting: what the launch started is followed, and the message comes only when nothing of it
   runs on.
@@ -77,10 +86,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   2026-12-03, after some menu choices). Wine draws such pages with Wine Gecko, which Debian's Wine neither includes nor downloads.
   Install Wine and Debian's updates now add it (about 110 MB from WineHQ, each file checked against Wine's own checksum), and
   Settings › Apps › Linux offers **Add Wine Gecko…** where Wine is already installed without it.
-- Fixed: **a 64-bit Windows program's web pages stayed white with Wine Gecko's 32-bit file already there** (docs/plan-1.6.3.md
-  Part 23, the owner's ThinkPad 2026-12-05: `/usr/share/wine/gecko` held only `wine-gecko-…-x86.msi`): the fetch now says which
-  of the two files failed and why, and a Windows program's start fetches the missing one again beside it, so it mends itself
-  without choosing Install Wine again; a file the checksum refused is no longer reported as added.
+- Fixed: **a 64-bit Windows program's web pages stayed white while only the first of Wine Gecko's two files was on disk** (docs/plan-1.6.3.md
+  Part 23, the owner's ThinkPad 2026-12-05: `/usr/share/wine/gecko` had no file at all after Install Wine — that ran 2026-12-03
+  13:08 UTC, before #929 added the fetch — and both files arrived together with Debian's update at 02:10 UTC): the fetch now says
+  which of the two files failed and why, a file the checksum refused is no longer reported as added, and a Windows program's
+  start fetches the missing one again beside it, so it mends itself without choosing Install Wine again.
 - Fixed: **web pages saved to C: in Oracle, since Part 20 item 7** (the Oracle file check's QEMU 3a and 3c): shown from their own
   address (`/sp/ID/`), their frame no longer had the 1.6.0 owner refresh (Rudolf's Chromium 158 could leave a fresh window on
   "Opening PAGE.HTML…", a white page) nor Oracle's `tel:` and hover scripts (a phone number clicked asked nothing). Both are back:

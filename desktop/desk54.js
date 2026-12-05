@@ -62,7 +62,7 @@ function deskIconsDlg(){if(!USER)return;const W=win('Desktop icons','🖥️',38
  /* 1.5.5: the desktop's own icons by their own names (My Computer, Programs, Notepad…) first, then the apps that have
    none; before, My Computer was only there as "File Explorer" */
  const own=()=>deskBuiltins().map(d=>({d,name:d.querySelector('span').textContent.trim(),icon:(d.querySelector('b')||{}).textContent||'',k:deskAppOf(d)})).sort((a,b)=>a.name.localeCompare(b.name));
- const keys=()=>{const taken=new Set(own().map(o=>o.k).filter(Boolean));return Object.keys(APPS).filter(k=>APPS[k]&&APPS[k].name&&k!='trash'&&!taken.has(k)).sort((a,b)=>APPS[a].name.localeCompare(APPS[b].name))};
+ const keys=()=>{const taken=new Set(own().map(o=>o.k).filter(Boolean));return Object.keys(APPS).filter(k=>APPS[k]&&APPS[k].name&&APPS[k].menu!==false&&k!='trash'&&!taken.has(k)).sort((a,b)=>APPS[a].name.localeCompare(APPS[b].name))};
  function row(icon,name,on,set){const r=document.createElement('label');r.className='dsr';r.style.cssText='display:flex;gap:8px;align-items:center;padding:5px 8px;border-bottom:1px solid #f3f4f6;cursor:pointer';
   r.innerHTML=`<input type='checkbox'><span style='width:22px;text-align:center'></span><span style='flex:1'></span>`;const c=r.querySelector('input');c.checked=on();r.children[1].textContent=icon;r.children[2].textContent=name;
   c.onchange=()=>{set(c.checked);c.checked=on()};L.appendChild(r)}

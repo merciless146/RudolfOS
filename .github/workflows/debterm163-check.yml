@@ -5,8 +5,10 @@ name: Linux terminal (sudo, command not found, paste)
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['iso/sys/root/usr/lib/rudolf/debian-sudo', 'iso/sys/root/usr/lib/rudolf/debian-cnf', 'iso/systools/mkdebian.sh', 'iso/sys/rudolf-debian.c',
-      'desktop/term26.js', 'iso/qt/host/debterm163_t.sh', 'iso/qt/host/debtermend163_t.sh', 'iso/qt/host/deblaunchgo163_t.sh', 'iso/qt/shell2/termtabs63_t.js', '.github/workflows/debterm163-check.yml']
+    paths: ['iso/sys/root/usr/lib/rudolf/debian-sudo', 'iso/sys/root/usr/lib/rudolf/debian-cnf', 'iso/systools/mkdebian.sh', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolfd.c',
+      'desktop/term26.js', 'desktop/linux26.js', 'desktop/shell25.js', 'desktop/oneapp59.js', 'desktop/apps25a.js', 'desktop/apps25b.js', 'desktop/desk54.js', 'desktop/a11y25.js',
+      'iso/qt/host/debterm163_t.sh', 'iso/qt/host/debtermend163_t.sh', 'iso/qt/host/deblaunchgo163_t.sh', 'iso/qt/host/wineloader163_t.sh',
+      'iso/qt/shell2/termtabs63_t.js', 'iso/qt/shell2/winemenu163_t.js', '.github/workflows/debterm163-check.yml']
 permissions: {contents: read}
 jobs:
   debian:
@@ -20,6 +22,8 @@ jobs:
         run: sudo sh iso/qt/host/debtermend163_t.sh
       - name: "A launcher that hands its program over: no \"did not start\" (deblaunchgo163_t.sh)"
         run: sudo sh iso/qt/host/deblaunchgo163_t.sh
+      - name: "Wine's loader with no file is refused, with a file it runs (wineloader163_t.sh)"
+        run: sudo sh iso/qt/host/wineloader163_t.sh
       - name: rudolf-debian builds without a new warning
         run: gcc -O2 -Wall -Wno-misleading-indentation -Wno-sequence-point -fsyntax-only iso/sys/rudolf-debian.c 2>cc.txt; cat cc.txt; ! grep -q warning cc.txt
   paste:
@@ -31,3 +35,5 @@ jobs:
       - run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
       - name: "termtabs63_t.js: the Terminal's tabs and paste"
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/termtabs63_t.js
+      - name: "winemenu163_t.js: a launcher kept out of the menus is in no Start menu list or search"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/winemenu163_t.js
