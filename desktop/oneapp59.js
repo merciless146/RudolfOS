@@ -719,8 +719,11 @@ function oaSrchRun(){if(typeof startSearch!='function')return;window.__oaSrch=qq
    oaAppsReady().then(()=>oaPost({op:'srch'}));}
 /* the shell's single actions (#app=do-pin, do-qs, do-short, do-nc, do-mute): done with q (the address's or __oaDo's), told with fin (oaFin
    closes the page; the hidden page's fin does not); true when handled */
-function oaAct(da,q,fin,bg){if(!/^(pin|qs|short|nc|mute)$/.test(da))return false;oaAct1(da,q,fin,bg);return true}
+function oaAct(da,q,fin,bg){if(!/^(pin|qs|short|nc|mute|ws)$/.test(da))return false;oaAct1(da,q,fin,bg);return true}
 function oaAct1(da,q,fin,bg){
+  /* (1.6.3 Part 29) the native taskbar's workspace buttons kept for the account, as ws163.js keeps them (#app=do-ws&v={n,closed,pri}) */
+  if(da=='ws'){try{const v=JSON.parse(q.get('v')||'{}'),n=Math.max(WS_MIN,Math.min(WS_MAX,+v.n||WS_MIN)),ok=a=>[...new Set((Array.isArray(a)?a:[]).map(Number).filter(i=>i>=1&&i<=n))];
+    if(USER){const c=ok(v.closed);svj(wsK(),{n,closed:c,pri:ok(v.pri).filter(i=>!c.includes(i)).slice(0,WS_PRI_MAX)});WSX.u=undefined}}catch(e){}fin({});return true}
   if(da=='pin'){try{pinSet(q.get('k')||'',q.get('on')=='1')}catch(e){}fin({});return true}
   /* (1.6.0 Part 12, item 3) quick settings' switches and the notifications' centre as the native shell draws them: the page's own
      panels made unseen and the same button pressed (#app=do-qs&item=WORDS; #app=do-nc&op=clear|dnd&on=0|1|mute&on=0|1|dismiss&i=N|why&i=N) */

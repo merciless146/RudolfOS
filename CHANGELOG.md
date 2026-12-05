@@ -19,6 +19,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   buttons are bright red, or the colour chosen in Display Properties › Taskbar › Priority workspaces. A window (by its title bar), a
   minimised window's taskbar button or a desktop icon dragged over a workspace button and let go in its preview moves there; Esc
   cancels. Kept per account. The native desktop's own taskbar follows in its own step (ws163_t.js).
+- Added: **the native desktop's workspace buttons do the same** (Part 29, items 1, 3 and 4 on Native): the + and −, three to six
+  buttons, a closed workspace faded with a dashed edge, the menu (priority, Set workspace to… the monitors, Suspend greyed, Open and
+  Close), closing a workspace's windows as their ✕ does and each monitor back to the workspace it showed before, priority in the
+  same colour; the account's choice is the page's (rudolfd's desktop settings give it, the shell's changes are kept through its
+  hidden page), so both engines show the same buttons (iso/qt/native/ws163_t.js). The preview and dragging follow on Native.
 - Fixed: Oracle without its real tabs ("github.com opened in a browser window": sign-ins sent to a separate window) on a
   computer whose browser profile had lost its copy of the shell (the owner's ThinkPad: Default/iwa empty while Chromium still
   had the shell installed, so "Failed to parse integrity block" at every start, and Chromium started with the shell's file does
