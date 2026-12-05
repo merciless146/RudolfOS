@@ -1219,6 +1219,16 @@ static int cmd_launch(const char *id, const char *file)
 	for (const char *c = id; *c; c++) if (!isalnum((unsigned char)*c) && !strchr("._-+", *c)) die("bad app id");
 	char p[900]; desk k; int found = 0;
 	if (!strncmp(id, "u-", 2)) { char rel[700]; if (unhexid(id, rel, sizeof rel)) die("bad app id"); who(); snprintf(p, sizeof p, "%s/%s.desktop", uapps_out(), rel); found = !read_desk(p, &k); }
+	/* 1.6.3 (the owner's ThinkPad, 2026-12-05): a launcher of the account's own Desktop folder, shown there as its program and
+	   opened through here (never by its Exec= line run from the page). Its id is "d-" and the file's name in hex, as the
+	   person's own launchers' are "u-": only a .desktop directly in that folder, and one that runs as a program. */
+	else if (!strncmp(id, "d-", 2)) { char rel[700]; size_t rl;
+		if (unhexid(id, rel, sizeof rel)) die("bad app id");
+		rl = strlen(rel);
+		if (strchr(rel, '/') || rl < 10 || strcmp(rel + rl - 8, ".desktop")) die("bad app id");
+		who(); snprintf(p, sizeof p, "%s/Desktop/%s", out_home(), rel);
+		found = !read_desk(p, &k) && !k.hidden && !k.term;
+	}
 	for (int di = 0; APPDIRS[di] && !found; di++) { snprintf(p, sizeof p, ROOT "%s/%s.desktop", APPDIRS[di], id); found = !read_desk(p, &k); }
 	if (!found) die("no such app");
 	/* Exec= split into words; %f %F %u %U become the file (if any), other field codes are dropped */

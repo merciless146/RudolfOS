@@ -16,7 +16,10 @@ async function oaDeskQuick(){if(!ONEAPP||typeof oaNative!='function'||!oaNative(
  const dt=Date.now(),key=e=>typeof EMO2IC=='object'&&S.icons!=='emoji'?EMO2IC[e]||EMO2IC[e.replace(/️/g,'')]||'':'';
  const desk=[];try{const D=document.getElementById('desk');if(D&&typeof icTarget=='function')for(const d of D.querySelectorAll(':scope > .ic')){
   if(d.style.display=='none')continue;const im=d.querySelector('img.ico'),e=im?im.dataset.emo||'':((d.querySelector('b')||{}).textContent||'').trim();
-  if(d.classList.contains('fic')){const fn=d.dataset.fn,v=(deskFiles()||{})[fn];desk.push({n:fn,k:'',kind:isDir(v)?'dir':'file',ic:key(e),icon:e,cell:'file:'+fn,fp:homePath('DESKTOP').concat(fn).join('\\')});continue}
+  /* (1.6.3: a launcher or a shortcut shows as its program, as the page draws it: its name, and the Start menu's own picture of it when it has one) */
+  if(d.classList.contains('fic')){const fn=d.dataset.fn,v=(deskFiles()||{})[fn],la=d.dataset.lx||'',nm=(d.querySelector('span')||{}).textContent||fn;
+   const own=la&&APPS[la]&&typeof APPS[la].img=='function'&&typeof oaImgKey=='function'?oaImgKey(la):'';
+   desk.push({n:nm,k:'',kind:isDir(v)?'dir':'file',ic:own||key(e),icon:e,cell:'file:'+fn,fp:homePath('DESKTOP').concat(fn).join('\\')});continue}
   const T=icTarget(d),k=T.k&&APPS[T.k]?T.k:'',own=k&&typeof APPS[k].img=='function'&&typeof oaImgKey=='function'?oaImgKey(k):'';
   desk.push({n:T.name,k,kind:d.classList.contains('tr')?'trash':T.kind,full:d.classList.contains('full')?1:0,own:d.classList.contains('dapp')?1:0,ic:own||key(e),icon:e,cell:d.dataset.n||T.name})}}catch(e){console.warn('desk at once',e);return}
  let cells={};try{cells=JSON.parse(localStorage.getItem(typeof cellKey=='function'?cellKey():'bd95cells')||'{}')}catch(e){}
