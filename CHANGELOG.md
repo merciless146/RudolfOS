@@ -8,6 +8,17 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Added: **the taskbar's workspace buttons, a menu, more workspaces, priority and previews** (Chromium mode and Lite; the owner,
+  2026-12-05; plan Part 29, items 1, 3, 6, 4 and 7). A right-click on a workspace's button (or Shift+F10, the menu key) gives Set
+  workspace priority…, Set workspace to… (the monitors), Suspend workspace (greyed until Part 29's next step) and Open/Close
+  workspace. A small + after the last button opens a fourth, fifth and sixth workspace; with four or more a small − comes first: a
+  click closes the highest-numbered one, a right-click chooses which. Closing a workspace closes its windows as their ✕ does (one
+  with unsaved work asks, and the workspace stays open), and each monitor that showed it goes back to the one it showed before.
+  Hovering a button shows the workspace small, its windows as they are, beside the taskbar on whichever side it is, with the memory
+  its windows use in the tooltip; a click there shows it, a right-click gives the menu. Up to three workspaces have priority: their
+  buttons are bright red, or the colour chosen in Display Properties › Taskbar › Priority workspaces. A window (by its title bar), a
+  minimised window's taskbar button or a desktop icon dragged over a workspace button and let go in its preview moves there; Esc
+  cancels. Kept per account. The native desktop's own taskbar follows in its own step (ws163_t.js).
 - Changed: an extraction says what it changed (1.6.3 Part 26, item 2). Archive Manager's window and its notification end with
   "3 names were changed: readme.txt → readme (2).txt, …", and with how many names (no free name, a new line or a tab in them)
   and links were left out (rudolfd's `dl/unzipped` now answers `skipped` and `links`). On the disk a name is kept as it is
