@@ -52,6 +52,9 @@ static const struct { const char *name; uint64_t keep; } HELPER_CAPS[] = {
 	   the helper drops even that before it opens the reader (rudolf-fprint.c), and needs no other: the prints are its own
 	   (root's), the reader's device node is root's */
 	{ "fprint", CB(CAP_DAC_READ_SEARCH) },
+	/* the firmware list (1.6.3 Part 32): fwupdtool's get-devices and get-updates, read-only; the helper drops even this before
+	   it runs fwupdtool (rudolf-fwupd.c), which reads root's device nodes as their owner, and writes only its own folder */
+	{ "fwupd", CB(CAP_DAC_READ_SEARCH) },
 	{ NULL, 0 }
 };
 /* the system calls of CF_HELPER_DENY a helper may still make, by name: the power helper restarts and sets the clock */

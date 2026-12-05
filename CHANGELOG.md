@@ -8,6 +8,43 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Added: **the taskbar's workspace buttons, a menu, more workspaces, priority and previews** (Chromium mode and Lite; the owner,
+  2026-12-05; plan Part 29, items 1, 3, 6, 4 and 7). A right-click on a workspace's button (or Shift+F10, the menu key) gives Set
+  workspace priority…, Set workspace to… (the monitors), Suspend workspace (greyed until Part 29's next step) and Open/Close
+  workspace. A small + after the last button opens a fourth, fifth and sixth workspace; with four or more a small − comes first: a
+  click closes the highest-numbered one, a right-click chooses which. Closing a workspace closes its windows as their ✕ does (one
+  with unsaved work asks, and the workspace stays open), and each monitor that showed it goes back to the one it showed before.
+  Hovering a button shows the workspace small, its windows as they are, beside the taskbar on whichever side it is, with the memory
+  its windows use in the tooltip; a click there shows it, a right-click gives the menu. Up to three workspaces have priority: their
+  buttons are bright red, or the colour chosen in Display Properties › Taskbar › Priority workspaces. A window (by its title bar), a
+  minimised window's taskbar button or a desktop icon dragged over a workspace button and let go in its preview moves there; Esc
+  cancels. Kept per account. The native desktop's own taskbar follows in its own step (ws163_t.js).
+- Added: **the native desktop's workspace buttons do the same** (Part 29, items 1, 3 and 4 on Native): the + and −, three to six
+  buttons, a closed workspace faded with a dashed edge, the menu (priority, Set workspace to… the monitors, Suspend greyed, Open and
+  Close), closing a workspace's windows as their ✕ does and each monitor back to the workspace it showed before, priority in the
+  same colour; the account's choice is the page's (rudolfd's desktop settings give it, the shell's changes are kept through its
+  hidden page), so both engines show the same buttons (iso/qt/native/ws163_t.js). The preview and dragging follow on Native.
+- Debian's setup installs starting tools (Part 33, the request and rudolf-debian): one fixed list in Rudolf OS (rudolf-debian's
+  TOOLS: Debian's own sudo, curl and ca-certificates, nano and less ticked; git, wget, openssh-client, python3 and pip,
+  build-essential, htop and man-db), given to the page by `debian/tools`; `debian/setup?tools=ID,...` hands setup the ids, and
+  anything not on the list is refused before setup starts, so apt is only ever given the list's own package names. After
+  "Setting up your account", "Installing your starting tools" (apt-get update, then install --no-install-recommends of what
+  Debian does not have yet; nothing, and no network, when all is there); Debian is ready whatever happens, and what could not
+  be installed is said with the `sudo apt install ...` line that adds it later. The page is next (Freebuff). Test:
+  `iso/qt/host/debtools163_t.sh` (real Debian 13, a stand-in APT repository).
+- Device firmware, seen and not touched (Part 32, rudolfd's side): `GET fw/list` gives each device fwupd knows (name, vendor,
+  firmware version, whether it can be updated) and the update fwupd knows of (version, vendor, its notes' first lines as plain
+  text). Read-only all the way down: a new root helper, `fwupd` (rudolf-fwupd.c), runs fwupdtool with two fixed verbs
+  (get-devices, get-updates) and nothing from the request, with no capability, no environment but its own folder in PERSIST,
+  and Landlock (its own folder written, no network) with the confinement switch on; fwupdtool runs only when asked, one run at
+  a time, its answer kept 10 minutes. confinepure/winapi lists updated. Settings' page is next (Freebuff), and fwupd itself
+  goes into the base layer with mkfwupd.sh. Test: `iso/qt/host/fwupd163_t.sh`.
+- Oracle's own Chromium (encrypted pages on, Tor windows, Native's Oracle) shows one bar, Rudolf's (Part 31): the shell asks for
+  an unframed window (its manifest's display_override, "unframed" by Chromium 158's name) and rudolf-launch grants the shell's
+  origin "window-management", which Chromium needs before it drops its own strip (with its ⋮ and "Uninstall Rudolf OS…"), as it
+  grants pointer-lock; nothing else of the shell's permissions widens, and Chromium mode's desktop is unchanged. The release's
+  shell fingerprint now counts the manifest (all but its version), so a change to it alone reaches the computers as a new shell.
+  Test: `iso/qt/native/onebar163_t.js`.
 - Changed: an extraction says what it changed (1.6.3 Part 26, item 2). Archive Manager's window and its notification end with
   "3 names were changed: readme.txt → readme (2).txt, …", and with how many names (no free name, a new line or a tab in them)
   and links were left out (rudolfd's `dl/unzipped` now answers `skipped` and `links`). On the disk a name is kept as it is

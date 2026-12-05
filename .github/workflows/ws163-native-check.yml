@@ -1,0 +1,34 @@
+name: The native desktop's workspace buttons (1.6.3 Part 29)
+# Part 29, items 1, 3 and 4 on Native: the same steps (+, -, the menu, Close workspace, priority, a fourth's menu) done on Chromium
+# mode and on rudolf-native, each step's outcome compared and the buttons' pictures compared against Chromium's (the baseline).
+# Fails on main: Native has no + there.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ws163-native']
+  pull_request:
+    paths: ['iso/sys/rudolf-native.c', 'iso/sys/rudolfd-desktop.inc', 'desktop/ws163.js', 'desktop/oneapp59.js', 'iso/qt/native/ws163_t.js', 'iso/qt/native/same_rd.py', '.github/workflows/ws163-native-check.yml']
+permissions: {contents: read}
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          sudo mkdir -p /usr/local/share/fonts/twemoji && sudo cp libs/twemoji/TwemojiMozilla.ttf /usr/local/share/fonts/twemoji/ && sudo fc-cache -f >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page and rudolf-native
+        run: |
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm
+      - name: "ws163_t.js: the workspace buttons on both engines"
+        run: mkdir -p out && NODE_PATH=$PWD/node_modules SAME_SCRIPT=ws163_t.js SAME_PORT=8747 SAME_DSP=:94 sh iso/qt/native/same_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-native
+      - name: "wsbeh_t.js: the workspaces as before"
+        run: mkdir -p out2 && NODE_PATH=$PWD/node_modules SAME_SCRIPT=wsbeh_t.js SAME_PORT=8748 SAME_DSP=:95 sh iso/qt/native/same_t.sh $PWD/out2 "" $RUNNER_TEMP/rudolf-native
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: ws163-native, retention-days: 7, path: out}

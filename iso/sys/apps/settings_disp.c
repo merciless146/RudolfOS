@@ -642,6 +642,9 @@ static void sec_taskbar(void)
 	{ Cell *c = p_r2("Progress colour"); char *cur = gs("tbpcol"); int listed = tbp_listed(cur); TBPC = dsel_cb("dtbpc", listed ? cur : "custom", on_tbpc); c_add(c, TBPC, 0, 0, 0);
 		TBPCC = colour("tbpcol", 50); c_add(c, TBPCC, wordw("a a") - wordw("aa"), -1, 0); if (listed) gtk_widget_set_no_show_all(TBPCC, TRUE);
 		c_msg(c, "The fill on a minimized window's taskbar button while it is doing something (a download, a page loading, a copy, an installation).", 2); g_free(cur); }
+	/* (1.6.3 Part 29, item 4: ws163.js's Priority workspaces, S.wspri: a workspace's button when it has priority) */
+	{ Cell *c = p_r2("Priority workspaces"); c_add(c, colour("wspri", 50), 0, 0, 0);
+		c_msg(c, "The colour of a workspace's button when it has priority (its menu: Set workspace priority…). Up to three workspaces have it.", 2); }
 }
 
 

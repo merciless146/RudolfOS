@@ -81,6 +81,7 @@ static int key_ok(const char *k) { size_t n = k ? strlen(k) : 0; return n && n <
 typedef struct {
 	char bs[16], b1[16], b2[16], dyn[48], dm[8], wpfit[12], tb[8], tbstyle[12], tbacm[12], tbbstyle[12], tbbacm[12];
 	char twstyle[12], twacm[12], accent[16], df[8], tz[64], acct[80], wpacct[80], icons[12], ff[48];
+	char wspri[16];   /* (1.6.3 Part 29: the priority workspaces' buttons, ws163.js S.wspri) */
 	char tbpcol[16];   /* (1.6.1 Part 25: the progress fill's colour on a minimized window's taskbar button, tbprog61.js S.tbpcol) */
 	int tbac, tbbac, h24, wpimg, wallpaper, notes, npins, scale, darkui; double lat, doff, gen; char pins[24][KN];
 	int nl, dnd, sr, mag, hc, vk, touch;   /* (quick settings' switches: item 3) */
@@ -1026,7 +1027,11 @@ static void send_proto(Window w, Atom p, Time t)
 	XEvent e = {0}; e.xclient.type = ClientMessage; e.xclient.window = w; e.xclient.message_type = A_PROTO; e.xclient.format = 32;
 	e.xclient.data.l[0] = p; e.xclient.data.l[1] = t; XSendEvent(DPY, w, False, NoEventMask, &e);
 }
-#define NWS 3
+static int NWS = 3;   /* (1.6.3 Part 29: the workspaces' buttons, 3 to 6, as ws163.js's NWS) */
+#define WS_MAX 6
+#define WS_MIN 3
+static int WS_CL[WS_MAX + 1], WS_PRI[3], WS_NPRI, WS_H[3][12], WS_NH[3]; static char WS_LAST[200]; static gint64 WS_SAVED_T;   /* (closed, priority, each monitor's history) */
+static void ws_reopen(int n); static void ws_hist(void);
 #define BARWS (NMON > 1 ? MON[MONK_CUR].ws : WSC)   /* (1.6.1 Part 1: the workspace this taskbar's monitor shows) */
 static int WSC = 1;   /* (the workspace shown: item 4) */
 static void toast_text(const char *t, const char *b, int ms); static void fget_tt(void *v, const char *k, char *o, size_t n);
@@ -1084,11 +1089,101 @@ static gboolean ws_said(gpointer d) { char t[32]; snprintf(t, sizeof t, "Workspa
 static void ws_go(int n)
 {
 	if (NMON > 1) { mon_go(n); return; }   /* (1.6.1 Part 1) */
-	if (n < 1) n = 1; if (n > NWS) n = NWS; if (n == WSC) { bar_redraw(); return; }
-	WSC = n; ws_apply(); wm_focus(top_client()); bar_redraw(); state_write();
+	if (n < 1) n = 1; if (n > NWS) n = NWS; ws_reopen(n); if (n == WSC) { bar_redraw(); return; }
+	WSC = n; ws_apply(); wm_focus(top_client()); bar_redraw(); ws_hist(); state_write();
 	g_timeout_add(80, ws_said, GINT_TO_POINTER(WSC));
 }
-static void ws_move(Client *c, int n) { if (!c) return; if (NMON > 1) { mon_move(c, n); return; } if (n < 1) n = 1; if (n > NWS) n = NWS; c->ws = n; ws_apply(); if (!FOCUS) wm_focus(top_client()); bar_redraw(); state_write(); }
+static void ws_move(Client *c, int n) { if (!c) return; if (NMON > 1) { mon_move(c, n); return; } if (n < 1) n = 1; if (n > NWS) n = NWS; ws_reopen(n); c->ws = n; ws_apply(); if (!FOCUS) wm_focus(top_client()); bar_redraw(); state_write(); }
+/* ---- 1.6.3 (docs/plan-1.6.3.md Part 29, items 1, 3 and 4; the owner, 2026-12-05): the taskbar's workspace buttons, as the page's
+   (ws163.js): three to six buttons (NWS), + after the last opens the next, a − first (with four or more) closes the highest-numbered
+   one, a closed workspace among the first three keeps its button (faded, dashed); up to three with priority (S.wspri, bright red by
+   default); each monitor's workspaces shown, for where it goes back to when one is closed. Kept per account by the page
+   (bd163ws:ID, rudolfd's desktop/settings "ws"; the shell's changes through the hidden page, do-ws) */
+static void tb_page(const char *k, const char *extra, int hidden); static char *qesc(const char *v); static int mon_of_ws(int n);
+static void mon_keep(void); static void wm_close(Client *c); static void mon_show(int k, int n, int focus); static void bar_measure(void);
+static void bar_place(void); static void wm_relayout(void); static Client *top_client(void);
+static int ws_isopen(int n) { return n >= 1 && n <= NWS && !WS_CL[n]; }
+static int ws_nopen(void) { int k = 0; for (int i = 1; i <= NWS; i++) k += ws_isopen(i); return k; }
+static int ws_need(void) { return NMON > 1 ? NMON : 1; }
+static int ws_ispri(int n) { for (int i = 0; i < WS_NPRI; i++) if (WS_PRI[i] == n) return 1; return 0; }
+static void ws_unpri(int n) { int j = 0; for (int i = 0; i < WS_NPRI; i++) if (WS_PRI[i] != n) WS_PRI[j++] = WS_PRI[i]; WS_NPRI = j; }
+static int ws_shown(int n) { if (NMON > 1) { for (int k = 0; k < NMON; k++) if (MON[k].ws == n) return 1; return 0; } return WSC == n; }
+/* (as the page's JSON.stringify of {n, closed, pri}) */
+static void ws_json(char *o, size_t sz)
+{
+	GString *s = g_string_new(NULL); g_string_append_printf(s, "{\"n\":%d,\"closed\":[", NWS); int f = 0;
+	for (int i = 1; i <= NWS; i++) if (WS_CL[i]) { g_string_append_printf(s, "%s%d", f++ ? "," : "", i); }
+	g_string_append(s, "],\"pri\":["); for (int i = 0; i < WS_NPRI; i++) g_string_append_printf(s, "%s%d", i ? "," : "", WS_PRI[i]);
+	g_string_append(s, "]}"); snprintf(o, sz, "%s", s->str); g_string_free(s, TRUE);
+}
+static void ws_save(void)
+{
+	char j[200]; ws_json(j, sizeof j); if (!strcmp(j, WS_LAST)) return; snprintf(WS_LAST, sizeof WS_LAST, "%s", j);
+	if (!USER_ID[0]) return; WS_SAVED_T = g_get_monotonic_time(); char *e = qesc(j), ex[400]; snprintf(ex, sizeof ex, "&v=%s", e); g_free(e); tb_page("do-ws", ex, 1);
+}
+static void ws_trim(void) { while (NWS > WS_MIN && WS_CL[NWS]) { WS_CL[NWS] = 0; NWS--; } }
+/* the bar's width at the left or the right follows the buttons */
+static void ws_relayout(void) { int ow = BARW; bar_measure(); if (BARW != ow) { bar_place(); if (WM_OK) wm_relayout(); di_layout(); } bar_redraw(); state_write(); }
+/* the account's, from desktop/settings: taken when the page's copy changed (not the shell's own, just saved) */
+static void ws_load(JV *o)
+{
+	int n = (int)jnum(o, "n", WS_MIN); if (n < WS_MIN) n = WS_MIN; if (n > WS_MAX) n = WS_MAX;
+	int cl[WS_MAX + 1] = {0}, pr[3], np = 0; JV *a = jprop(o, "closed");
+	for (int i = 0; a && i < a->len; i++) { JV *x = jat(a, i); int k = x && x->t == 2 ? (int)x->n : 0; if (k >= 1 && k <= n) cl[k] = 1; }
+	a = jprop(o, "pri"); for (int i = 0; a && i < a->len && np < 3; i++) { JV *x = jat(a, i); int k = x && x->t == 2 ? (int)x->n : 0; int dup = 0; for (int j = 0; j < np; j++) dup |= pr[j] == k; if (k >= 1 && k <= n && !cl[k] && !dup) pr[np++] = k; }
+	int on = NWS; NWS = n; memcpy(WS_CL, cl, sizeof WS_CL); memcpy(WS_PRI, pr, sizeof pr); WS_NPRI = np;
+	/* (what is shown, and where windows are, is open) */
+	if (WSC > NWS) WSC = 1; WS_CL[WSC] = 0; for (int k = 0; NMON > 1 && k < NMON; k++) if (MON[k].ws >= 1 && MON[k].ws <= WS_MAX) { if (MON[k].ws > NWS) NWS = MON[k].ws; WS_CL[MON[k].ws] = 0; }
+	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->ws > NWS) NWS = c->ws > WS_MAX ? WS_MAX : c->ws; if (c->ws >= 1 && c->ws <= WS_MAX) WS_CL[c->ws] = 0; }
+	if (!ws_nopen()) memset(WS_CL, 0, sizeof WS_CL); ws_trim(); ws_json(WS_LAST, sizeof WS_LAST); if (on != NWS) ws_relayout();
+}
+static void ws_hist(void)
+{
+	int nk = NMON > 1 ? NMON : 1; for (int k = 0; k < nk && k < 3; k++) { int n = NMON > 1 ? MON[k].ws : WSC; if (n < 1) continue; int j = 0;
+		for (int i = 0; i < WS_NH[k]; i++) if (WS_H[k][i] != n) WS_H[k][j++] = WS_H[k][i]; WS_NH[k] = j;
+		if (WS_NH[k] >= 12) { memmove(WS_H[k], WS_H[k] + 1, 11 * sizeof(int)); WS_NH[k] = 11; } WS_H[k][WS_NH[k]++] = n; }
+}
+/* showing or moving into a closed workspace opens it first */
+static void ws_reopen(int n) { int on = NWS; if (n > NWS && n <= WS_MAX) NWS = n; if (n >= 1 && n <= WS_MAX && WS_CL[n]) WS_CL[n] = 0; ws_save(); if (on != NWS) ws_relayout(); }
+static void ws_show_on(int k, int n) { ws_reopen(n); if (NMON > 1 && k >= 0 && k < NMON) mon_show(k, n, 1); else ws_go(n); ws_hist(); bar_redraw(); state_write(); }
+static void ws_add(int k) { if (NWS >= WS_MAX) return; NWS++; WS_CL[NWS] = 0; ws_save(); ws_relayout(); ws_show_on(k, NWS); }
+/* close workspace N: its windows closed as their ✕ does (their pages asked: one with unsaved work asks); once they are gone, each
+   monitor that showed it goes back to the one it showed before that is still open */
+static int WS_CLOSING;
+static void ws_close_end(int n)
+{
+	int ks[3], nk = 0; if (NMON > 1) { for (int k = 0; k < NMON; k++) if (MON[k].ws == n) ks[nk++] = k; } else if (WSC == n) ks[nk++] = 0;
+	for (int i = 0; i < nk; i++) { int k = ks[i], t = 0;
+		for (int j = WS_NH[k] - 1; j >= 0 && !t; j--) { int x = WS_H[k][j]; if (x != n && ws_isopen(x) && !ws_shown(x)) t = x; }
+		for (int x = 1; x <= NWS && !t; x++) if (x != n && ws_isopen(x) && !ws_shown(x)) t = x;
+		if (!t) continue;
+		if (NMON > 1) { MON[k].ws = t; if (WSC == n) WSC = t; } else WSC = t; }
+	WS_CL[n] = 1; ws_unpri(n);
+	for (int k = 0; k < 3; k++) { int j = 0; for (int i = 0; i < WS_NH[k]; i++) if (WS_H[k][i] != n) WS_H[k][j++] = WS_H[k][i]; WS_NH[k] = j; }
+	ws_apply(); if (NMON > 1) mon_keep(); if (!FOCUS || FOCUS->off) wm_focus(top_client());
+	ws_trim(); ws_save(); ws_hist(); ws_relayout();
+	char t[48]; snprintf(t, sizeof t, "Workspace %d closed", n); if (!S.dnd && !S.nmute) toast_text(t, "", 1200);
+}
+static int ws_left(int n) { int k = 0; for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (!c->trans && c->ws == n) k++; } return k; }
+static gboolean ws_close_check(gpointer d)
+{
+	int n = GPOINTER_TO_INT(d), left = ws_left(n); WS_CLOSING = 0;
+	if (left) { char t[48], b[160]; snprintf(t, sizeof t, "Workspace %d stays open", n);
+		snprintf(b, sizeof b, left == 1 ? "A window there is asking before it closes. Close the workspace again once it has." : "%d windows there are asking before they close. Close the workspace again once they have.", left);
+		toast_text(t, b, 6000); return G_SOURCE_REMOVE; }
+	if (ws_isopen(n) && ws_nopen() > ws_need()) ws_close_end(n); return G_SOURCE_REMOVE;
+}
+static int ws_close(int n)
+{
+	if (!ws_isopen(n) || WS_CLOSING) return 0;
+	if (ws_nopen() <= ws_need()) { char t[48], b[96]; snprintf(t, sizeof t, "Workspace %d stays open", n);
+		if (ws_need() > 1) snprintf(b, sizeof b, "Each display shows a workspace, so %d stay open.", ws_need()); else snprintf(b, sizeof b, "At least one workspace stays open.");
+		toast_text(t, b, 4000); return 0; }
+	if (!ws_left(n)) { ws_close_end(n); return 1; }
+	GList *L = g_list_copy(CLIENTS); for (GList *l = L; l; l = l->next) { Client *c = l->data; if (g_list_find(CLIENTS, c) && !c->trans && c->ws == n) wm_close(c); } g_list_free(L);
+	WS_CLOSING = n; g_timeout_add(1500, ws_close_check, GINT_TO_POINTER(n)); return 1;
+}
+static int ws_highest(void) { for (int i = NWS; i >= 1; i--) if (ws_isopen(i)) return i; return 0; }
 /* ---- 1.6.1 (docs/plan-1.6.1.md Part 2): the mobile build's three panels, the groundwork only, as the page's (panels61.js).
    On the mobile build only (/etc/rudolf/build-kind is "mobile"; RUDOLF_NATIVE_BUILD_KIND names another file for the tests):
    a panel is a workspace shown full screen (each window maximised as it comes, its title bar kept), and a horizontal
@@ -2610,6 +2705,51 @@ static void pin_line(cairo_t *cr, const char *k, double x, double y, double w, d
 	box_paint(cr, x + 1 + in, y + h - 1 - 2 - 3, w - 2 - 2 * in, 3, &b);
 }
 static void bar_paint_v(cairo_t *cr, double W, double H);
+/* ---- (1.6.3 Part 29) the workspaces' buttons, as ws163.js wsBtns draws them (#wsw: 22 px, 2 px apart; the − and the + 14 px, bold;
+   a closed workspace's faded (.45) with a dashed edge; a priority one in S.wspri with white text, the shown one ringed in white;
+   the + greyed (.35) at six), then ▦ */
+static const char *ws_pri_hex(void) { const char *v = S.wspri; if (v[0] == '#' && strlen(v) == 7 && strspn(v + 1, "0123456789abcdefABCDEF") == 6) return v; return "#ff2020"; }
+static int ws_row_n(void) { return NWS + 2 + (NWS >= 4); }
+static double ws_row_w(void) { return NWS * 22 + 22 + 14 + (NWS >= 4 ? 14 : 0) + 2 * (ws_row_n() - 1); }
+/* (Chromium's 1 px dashed border with 4 px corners: each side 3 px dashes 2 px apart, centred on it, a dot on each corner's curve) */
+static void ws_dashed(cairo_t *cr, double x, double y, int w, int h, RGBA c)
+{
+	cairo_save(cr); srca(cr, c); int nx = MAX(1, (w - 6) / 5), ny = MAX(1, (h - 6) / 5), lx = 5 * nx - 2, ly = 5 * ny - 2;
+	for (int i = 0; i < nx; i++) { cairo_rectangle(cr, x + (w - lx) / 2 + 5 * i, y, 3, 1); cairo_rectangle(cr, x + (w - lx + 1) / 2 + 5 * i, y + h - 1, 3, 1); }
+	for (int i = 0; i < ny; i++) { cairo_rectangle(cr, x, y + (h - ly + 1) / 2 + 5 * i, 1, 3); cairo_rectangle(cr, x + w - 1, y + (h - ly) / 2 + 5 * i, 1, 3); }
+	cairo_rectangle(cr, x + 1, y + 1, 1, 1); cairo_rectangle(cr, x + w - 2, y + 1, 1, 1); cairo_rectangle(cr, x + 1, y + h - 2, 1, 1); cairo_rectangle(cr, x + w - 2, y + h - 2, 1, 1);
+	cairo_fill(cr); cairo_restore(cr);
+}
+static void ws_paint_row(cairo_t *cr, double wx, double y)
+{
+	char lab[WS_MAX + 3][8]; int n = 0;
+	if (NWS >= 4) snprintf(lab[n++], 8, "-");
+	for (int i = 1; i <= NWS && i <= WS_MAX; i++) { lab[n][0] = (char)('0' + i); lab[n++][1] = 0; }
+	snprintf(lab[n++], 8, "+"); snprintf(lab[n++], 8, "▦");
+	for (int k = 0; k < n; k++) {
+		const char *L = lab[k]; int num = L[0] >= '1' && L[0] <= '9', i = num ? atoi(L) : 0, small = !strcmp(L, "-") || !strcmp(L, "+");
+		int dis = !strcmp(L, "+") && NWS >= WS_MAX, on = num && i == BARWS, pri = num && ws_ispri(i), cl = num && !ws_isopen(i);
+		int hv = !dis && HOV_BAR == MONK_CUR && !strcmp(HOV_K, "ws") && !strcmp(HOV_A, L), pr = !dis && PRS_BAR == MONK_CUR && !strcmp(PRS_K, "ws") && !strcmp(PRS_A, L);
+		double w = small ? 14 : 22; Box b = tb_box(on ? TB_WSON : TB_WS, hv, pr);
+		if (num && !on && ws_has(i) && !tb_vars().on) b.fg = cx("#e5e7eb", 1);   /* (#wsw button.has) */
+		if (pri) { b.bg = cx(ws_pri_hex(), 1); b.ng = 0; b.gl0 = 0; b.fg = cx("#ffffff", 1); }
+		if (cl) b.bc = CLEAR;
+		double al = dis ? .35 : cl ? .45 : 1; if (al < 1) cairo_push_group(cr);
+		box_paint(cr, wx, y, w, 22, &b);
+		if (cl) ws_dashed(cr, round(wx * Z) / Z, round(y * Z) / Z, (int)w, 22, b.fg);
+		if (pri && on) { double X = round(wx * Z) / Z, Y = round(y * Z) / Z; cairo_save(cr); rrect(cr, X + 2, Y + 2, w - 4, 18, 2); srca(cr, cx("#ffffff", 1)); cairo_set_line_width(cr, 2); cairo_stroke(cr); rrect(cr, X - .5, Y - .5, w + 1, 23, 4.5); srca(cr, cx(ws_pri_hex(), 1)); cairo_set_line_width(cr, 1); cairo_stroke(cr); cairo_restore(cr); }
+		const char *T = !strcmp(L, "-") ? "−" : L; int fw = small ? 700 : 400; double tw = css_width(cr, T, UIFAM, fw, 11);
+		css_text(cr, T, UIFAM, fw, 11, wx + (w - tw) / 2, y + b.bw, 22 - 2 * b.bw, b.fg, 0);
+		if (al < 1) { cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, al); }
+		hit_add(wx, y, w, 22, "ws", L); wx += w + 2; }
+}
+/* (the tests' view: the main taskbar's buttons as ws163_t.js reads them: * shown, c closed, p priority, ! greyed) */
+static void ws_state(GString *s)
+{
+	int shown = NMON > 1 ? MON[0].ws : WSC; g_string_append(s, "wsb "); if (NWS >= 4) g_string_append(s, "-,");
+	for (int i = 1; i <= NWS; i++) g_string_append_printf(s, "%d%s%s%s,", i, i == shown ? "*" : "", ws_isopen(i) ? "" : "c", ws_ispri(i) ? "p" : "");
+	g_string_append_printf(s, "+%s\nwspri %s\n", NWS >= WS_MAX ? "!" : "", ws_pri_hex());
+}
 static void bar_paint(cairo_t *cr, double W, double H, int top)
 {
 	(void)H; NHITS = 0; double mid = bar_mid(); int hv = HOVER, pr = PRESS;
@@ -2680,12 +2820,7 @@ static void bar_paint(cairo_t *cr, double W, double H, int top)
 	if (!MONK_CUR) { Box b = tb_box(TB_NET, HV("net", ""), PR("net", "")); double w = 34 + 2 * b.bw, y = mid - th26 / 2; rx -= w; box_paint(cr, rx, y, w, th26, &b); hit_add(rx, y, w, th26, "net", NULL); NETB[0] = rx; NETB[1] = y; NETB[2] = w; NETB[3] = th26;
 		ic_net(cr, rx + b.bw + 6, y + (th26 - 22) / 2, b.filt); rx -= 4; ri++; }
 	/* the workspaces (as the page's: the first is the one shown; the native shell has one until item 4) */
-	rx -= 4 + 4 * 22 + 3 * 2;
-	{ static const char *const WT[4] = {"1", "2", "3", "▦"}; double wx = rx;
-		for (int k = 0; k < 4; k++, ri++) { Box b = tb_box(k + 1 == BARWS ? TB_WSON : TB_WS, HV("ws", WT[k]), PR("ws", WT[k])); double y = mid - 11;
-			if (k < 3 && k + 1 != BARWS && ws_has(k + 1) && !tb_vars().on) b.fg = cx("#e5e7eb", 1);   /* (#wsw button.has: windows there) */
-			box_paint(cr, wx, y, 22, 22, &b); hit_add(wx, y, 22, 22, "ws", WT[k]);
-			double tw = css_width(cr, WT[k], UIFAM, 400, 11); css_text(cr, WT[k], UIFAM, 400, 11, wx + (22 - tw) / 2, y + b.bw, 22 - 2 * b.bw, b.fg, 0); wx += 24; } }
+	rx -= 4 + ws_row_w(); ws_paint_row(cr, rx, mid - 11); ri += ws_row_n();   /* (1.6.3 Part 29: ws163.js's buttons) */
 	rx -= 4 + 4;
 	if (BAT >= 0 && !MONK_CUR) { Box b = tb_box(TB_BAT, HV("bat", ""), PR("bat", "")); char t[16]; snprintf(t, sizeof t, "%d%%", BAT); double tw = css_width(cr, t, SYSUI, 600, 12), w = 2 * b.bw + 6 + 26 + 3 + tw + 6, y = mid - 13;
 		rx -= w; box_paint(cr, rx, y, w, 26, &b); hit_add(rx, y, w, 26, "bat", NULL);
@@ -2725,7 +2860,7 @@ static double bar_v_cw(cairo_t *cr)
 	double w = fmax(30, css_width(cr, sl, SYSUI, 600, 10)) + 8 + 2 * bs.bw;
 	if (S.npins) w = fmax(w, S.npins * 34 + (S.npins - 1) * 2);
 	if (BAT >= 0) { char t[16]; snprintf(t, sizeof t, "%d%%", BAT); w = fmax(w, 2 * bb.bw + 6 + 26 + 3 + css_width(cr, t, SYSUI, 600, 12) + 6); }
-	w = fmax(w, 4 + 4 * 22 + 3 * 2 + 4); w = fmax(w, 22 + 12 + 2 * bn.bw); w = fmax(w, 22 + 14 + 2 * bn.bw);
+	w = fmax(w, 4 + ws_row_w() + 4); w = fmax(w, 22 + 12 + 2 * bn.bw); w = fmax(w, 22 + 14 + 2 * bn.bw);
 	w = fmax(w, fmax(30, 12 + css_width(cr, "🔔", UIFAM, 400, 15) + 2 * bq.bw));
 	w = fmax(w, 2 * bt.bw + 20 + css_width(cr, CLOCK_T, UIFAM, 400, 13));
 	return ceil(w);
@@ -2785,12 +2920,7 @@ static void bar_paint_v(cairo_t *cr, double W, double H)
 		ic_vol(cr, x + (cw - 22) / 2, by + 2, b.filt); by -= 4; }
 	if (!MONK_CUR) { Box b = tb_box(TB_NET, HV("net", ""), PR("net", "")); by -= 26; box_paint(cr, x, by, cw, 26, &b); hit_add(x, by, cw, 26, "net", NULL); NETB[0] = x; NETB[1] = by; NETB[2] = cw; NETB[3] = 26;
 		ic_net(cr, x + (cw - 22) / 2, by + 2, b.filt); by -= 4; }
-	{ static const char *const WT[4] = {"1", "2", "3", "▦"}; by -= 22; double wx = x + 4;
-		for (int k = 0; k < 4; k++) { Box b = tb_box(k + 1 == BARWS ? TB_WSON : TB_WS, HV("ws", WT[k]), PR("ws", WT[k]));
-			if (k < 3 && k + 1 != BARWS && ws_has(k + 1) && !tb_vars().on) b.fg = cx("#e5e7eb", 1);   /* (#wsw button.has) */
-			box_paint(cr, wx, by, 22, 22, &b); hit_add(wx, by, 22, 22, "ws", WT[k]);
-			double tw = css_width(cr, WT[k], UIFAM, 400, 11); css_text(cr, WT[k], UIFAM, 400, 11, wx + (22 - tw) / 2, by + b.bw, 22 - 2 * b.bw, b.fg, 0); wx += 24; }
-		by -= 4; }
+	{ by -= 22; ws_paint_row(cr, x + 4, by); by -= 4; }   /* (1.6.3 Part 29: ws163.js's buttons) */
 	if (BAT >= 0 && !MONK_CUR) { Box b = tb_box(TB_BAT, HV("bat", ""), PR("bat", "")); char t[16]; snprintf(t, sizeof t, "%d%%", BAT); by -= 26;
 		box_paint(cr, x, by, cw, 26, &b); hit_add(x, by, cw, 26, "bat", NULL);
 		ic_bat(cr, x + b.bw + 6, by + 6, b.filt); css_text(cr, t, SYSUI, 600, 12, x + b.bw + 6 + 26 + 3, by + b.bw, 26 - 2 * b.bw, b.fg, 0); by -= 4; }
@@ -2866,7 +2996,8 @@ static void bar_click(int h)
 	else if (!strcmp(t->kind, "qs")) fl_open(3);   /* (quick settings) */
 	else if (!strcmp(t->kind, "notes")) fl_open(4);   /* (the notifications' centre) */
 	else if (!strcmp(t->kind, "bat")) { char ex[24]; snprintf(ex, sizeof ex, "&page=health"); app_open_ex("settings", NULL, ex, 0); }   /* (power31.js pwrShow: System health) */
-	else if (!strcmp(t->kind, "ws")) { if (t->arg[0] >= '1' && t->arg[0] <= '0' + NWS) { if (NMON > 1) mon_show(MONK_CUR, t->arg[0] - '0', 1); else ws_go(t->arg[0] - '0'); } return; }   /* (1.6.1 Part 1: shown on this taskbar's monitor) */   /* (the workspaces: item 4; ▦, all windows, is item 5's) */
+	else if (!strcmp(t->kind, "ws")) { if (!strcmp(t->arg, "+")) ws_add(MONK_CUR); else if (!strcmp(t->arg, "-")) { int h = ws_highest(); if (h) ws_close(h); }   /* (1.6.3 Part 29: + and −) */
+		else if (t->arg[0] >= '1' && t->arg[0] <= '0' + NWS) ws_show_on(MONK_CUR, t->arg[0] - '0'); return; }   /* (1.6.1 Part 1: shown on this taskbar's monitor) */   /* (the workspaces: item 4; ▦, all windows, is item 5's) */
 	else app_open("settings", NULL);
 }
 static void hk_set(int h, char *k, char *a) { if (h >= 0) { snprintf(k, 12, "%s", HITS[h].kind); snprintf(a, 80, "%s", HITS[h].arg); } else k[0] = a[0] = 0; }
@@ -3881,7 +4012,7 @@ static void settings_load(void)
 	jstr(s, "bs", n.bs, sizeof n.bs); jstr(s, "b1", n.b1, sizeof n.b1); jstr(s, "b2", n.b2, sizeof n.b2); jstr(s, "dyn", n.dyn, sizeof n.dyn); jstr(s, "dm", n.dm, sizeof n.dm);
 	jstr(s, "wpfit", n.wpfit, sizeof n.wpfit); jstr(s, "tb", n.tb, sizeof n.tb); jstr(s, "tbstyle", n.tbstyle, sizeof n.tbstyle); jstr(s, "tbacm", n.tbacm, sizeof n.tbacm);
 	jstr(s, "tbbstyle", n.tbbstyle, sizeof n.tbbstyle); jstr(s, "tbbacm", n.tbbacm, sizeof n.tbbacm); jstr(s, "twstyle", n.twstyle, sizeof n.twstyle); jstr(s, "twacm", n.twacm, sizeof n.twacm);
-	jstr(s, "tbpcol", n.tbpcol, sizeof n.tbpcol); jstr(s, "accent", n.accent, sizeof n.accent); jstr(s, "df", n.df, sizeof n.df); jstr(s, "tz", n.tz, sizeof n.tz); jstr(s, "ff", n.ff, sizeof n.ff);
+	jstr(s, "tbpcol", n.tbpcol, sizeof n.tbpcol); jstr(s, "wspri", n.wspri, sizeof n.wspri); jstr(s, "accent", n.accent, sizeof n.accent); jstr(s, "df", n.df, sizeof n.df); jstr(s, "tz", n.tz, sizeof n.tz); jstr(s, "ff", n.ff, sizeof n.ff);
 	char wp[64] = ""; jstr(s, "wpimg", wp, sizeof wp); n.wpimg = wp[0] != 0;
 	jstr(s, "icons", n.icons, sizeof n.icons); n.scale = (int)jnum(s, "scale", 100); if (n.scale < 75 || n.scale > 250) n.scale = 100;
 	n.lpac = jbool(s, "lpac"); jstr(s, "lpacm", n.lpacm, sizeof n.lpacm); n.lpbr = (int)jnum(s, "lpbr", 100);   /* (DEFS.disp lpac false, lpacm normal, lpbr 100) */
@@ -3910,6 +4041,7 @@ static void settings_load(void)
 	nt_load(v);   /* (the notifications' list: item 3) */
 	sc_load(v);   /* (the account's own keys: item 5) */
 	sys_load(v);   /* (the screen saver's and the lock's settings: item 6) */
+	if (g_get_monotonic_time() - WS_SAVED_T > 8000000) ws_load(jprop(v, "ws"));   /* (1.6.3 Part 29: the account's workspace buttons; not over the shell's own change on its way) */
 	  jfree(v); jfree(ps);
 	/* the page's display scaling: the taskbar, the title bars and the start menu at the page's size (1.5.9 step 7) */
 	Z = S.scale / 100.0; BARH = (int)lround(46 * Z);
@@ -5917,8 +6049,62 @@ static int app_running(const char *k) { for (GList *l = WINS; l; l = l->next) { 
 static void tb_page(const char *k, const char *extra, int hidden) { app_open_ex(k, NULL, extra, hidden); }
 static void tb_settings(const char *page) { char *e = qesc(page), ex[96]; snprintf(ex, sizeof ex, "&page=%s", e); g_free(e); tb_page("settings", ex, 0); }
 static void tb_jump(const char *k, const char *label) { char *e = qesc(label), ex[300]; snprintf(ex, sizeof ex, "&jump=%s", e); g_free(e); tb_page(k, ex, 0); }
+static void tb_menu_show(const char *title, CMI *m, int n, int ring, const char *what);
+/* priority: a fourth asks which to take it from */
+static void ws_pri_set(int n)
+{
+	if (ws_ispri(n)) return; ws_reopen(n);
+	if (WS_NPRI >= 3) { CMI m[5]; int k = 0; memset(m, 0, sizeof m);
+		for (int i = 0; i < WS_NPRI; i++) { snprintf(m[k].label, sizeof m[k].label, "Take priority from workspace %d", WS_PRI[i]); snprintf(m[k].act, sizeof m[k].act, "wsx:take:%d:%d", WS_PRI[i], n); k++; }
+		m[k++].sep = 1; snprintf(m[k].label, sizeof m[k].label, "Cancel"); snprintf(m[k].act, sizeof m[k].act, "wsx:none"); k++;
+		tb_menu_show("Three workspaces have priority already", m, k, 1, "wspri"); return; }
+	WS_PRI[WS_NPRI++] = n; ws_save(); bar_redraw(); state_write();
+}
+/* the menu (item 1) on workspace N's button, opened on monitor K's taskbar: Set workspace priority…, Set workspace to…, Suspend
+   workspace (item 5: greyed until it is built), Open/Close workspace */
+static int WSM_K;
+static void ws_menu(int n, int k)
+{
+	CMI m[6]; int i = 0, open = ws_isopen(n), last = open && ws_nopen() <= ws_need(); memset(m, 0, sizeof m); WSM_K = k;
+	if (ws_ispri(n)) { snprintf(m[i].label, sizeof m[i].label, "Remove workspace priority"); snprintf(m[i].act, sizeof m[i].act, "wsx:unpri:%d", n); i++; }
+	else { snprintf(m[i].label, sizeof m[i].label, "Set workspace priority…"); snprintf(m[i].icon, sizeof m[i].icon, "★"); snprintf(m[i].act, sizeof m[i].act, "wsx:pri:%d", n); i++; }
+	snprintf(m[i].label, sizeof m[i].label, "Set workspace to…"); snprintf(m[i].act, sizeof m[i].act, "wsx:to:%d", n); i++;
+	m[i++].sep = 1;
+	snprintf(m[i].label, sizeof m[i].label, "Suspend workspace"); snprintf(m[i].act, sizeof m[i].act, "wsx:none"); m[i].dis = 1; i++;
+	if (open) { snprintf(m[i].label, sizeof m[i].label, "Close workspace"); snprintf(m[i].act, sizeof m[i].act, "wsx:close:%d", n); m[i].dis = last; i++; }
+	else { snprintf(m[i].label, sizeof m[i].label, "Open workspace"); snprintf(m[i].act, sizeof m[i].act, "wsx:open:%d", n); i++; }
+	char t[32]; snprintf(t, sizeof t, "Workspace %d", n); tb_menu_show(t, m, i, 0, "ws");
+}
+/* Set workspace to…: the monitors, the one showing it ticked (phones and TVs: Part 29, item 2, the owner's decision) */
+static gboolean ws_to_menu(gpointer d)
+{
+	int n = GPOINTER_TO_INT(d), N = NMON > 1 ? NMON : 1, on = NMON > 1 ? mon_of_ws(n) : (WSC == n ? 0 : -1); CMI m[3]; memset(m, 0, sizeof m);
+	for (int j = 0; j < N && j < 3; j++) { snprintf(m[j].label, sizeof m[j].label, "Monitor %d%s", j + 1, N > 1 && !j ? " (main)" : ""); snprintf(m[j].act, sizeof m[j].act, "wsx:on:%d:%d", n, j); if (on == j) snprintf(m[j].icon, sizeof m[j].icon, "✓"); }
+	char t[40]; snprintf(t, sizeof t, "Set workspace %d to", n); tb_menu_show(t, m, N, 0, "wsto"); return G_SOURCE_REMOVE;
+}
+/* the −'s right-click: the open workspaces, to choose which to close */
+static void ws_minus_menu(void)
+{
+	CMI m[WS_MAX]; int i = 0, can = ws_nopen() > ws_need(); memset(m, 0, sizeof m);
+	for (int n = 1; n <= NWS; n++) if (ws_isopen(n)) { snprintf(m[i].label, sizeof m[i].label, "Close workspace %d", n); snprintf(m[i].act, sizeof m[i].act, "wsx:close:%d", n); m[i].dis = !can; i++; }
+	tb_menu_show("Close a workspace", m, i, 0, "wsminus");
+}
+static gboolean ws_pri_later(gpointer d) { ws_pri_set(GPOINTER_TO_INT(d)); return G_SOURCE_REMOVE; }
+/* the menu's rows (on_tb_act: "wsx:...") */
+static void ws_act(const char *a)
+{
+	int n = 0, j = 0;
+	if (sscanf(a, "wsx:pri:%d", &n) == 1) g_idle_add(ws_pri_later, GINT_TO_POINTER(n));   /* (a fourth: its own menu, once this one has gone) */
+	else if (sscanf(a, "wsx:unpri:%d", &n) == 1) { ws_unpri(n); ws_save(); bar_redraw(); state_write(); }
+	else if (sscanf(a, "wsx:take:%d:%d", &j, &n) == 2) { ws_unpri(j); if (WS_NPRI < 3 && !ws_ispri(n)) WS_PRI[WS_NPRI++] = n; ws_save(); bar_redraw(); state_write(); }
+	else if (sscanf(a, "wsx:to:%d", &n) == 1) g_idle_add(ws_to_menu, GINT_TO_POINTER(n));
+	else if (sscanf(a, "wsx:on:%d:%d", &n, &j) == 2) ws_show_on(j, n);
+	else if (sscanf(a, "wsx:open:%d", &n) == 1) ws_show_on(WSM_K, n);
+	else if (sscanf(a, "wsx:close:%d", &n) == 1) ws_close(n);
+}
 static void on_tb_act(const char *a)
 {
+	if (!strncmp(a, "wsx:", 4)) { ws_act(a); return; }   /* (1.6.3 Part 29) */
 	if (!strcmp(a, "showdesk")) { for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (tb_win(c) && !c->min) wm_minimise(c); } }
 	else if (!strcmp(a, "restoreall")) { GList *L = g_list_copy(CLIENTS); for (GList *l = L; l; l = l->next) { Client *c = l->data; if (g_list_find(CLIENTS, c) && tb_win(c) && c->min) wm_focus(c); } g_list_free(L); }
 	else if (!strcmp(a, "cascade")) { int i = 0; GList *L = g_list_copy(CLIENTS); double dy = !strcmp(S.tb, "top") ? 2 : 0;   /* (the page's: 20 + 28 px a window, from the desktop's corner) */
@@ -6057,6 +6243,7 @@ static void bar_menu(GdkEventButton *e, int h)
 		if (c->app && c->app->view) webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(c->app->view), "window.__oaWinMenu?__oaWinMenu():''", -1, NULL, NULL, NULL, win_menu_got, GSIZE_TO_POINTER(c->w));
 		else win_menu_build(c, NULL);
 		return; }
+	if (!strcmp(k, "ws") && (!strcmp(arg, "-") || (arg[0] >= '1' && arg[0] <= '9'))) { if (!strcmp(arg, "-")) ws_minus_menu(); else ws_menu(atoi(arg), MONK_CUR); return; }   /* (1.6.3 Part 29: the workspace's menu) */
 	if (!strcmp(k, "vol")) { CMI m[2] = { CM("", "", "", "mute"), CM("Volume controls…", "", "", "set:vol") }; snprintf(m[0].label, sizeof m[0].label, "%s", MUTED ? "Unmute" : "Mute"); tb_menu_show("Sound", m, 2, 0, "vol"); return; }
 	if (!strcmp(k, "net")) { CMI m[1] = { CM("Network settings…", "", "", "set:net") }; tb_menu_show("Network", m, 1, 0, "net"); return; }
 	if (!strcmp(k, "clock")) { CMI m[2] = { CM("Adjust date and time…", "", "", "set:sys"), CM("Language and accessibility…", "", "", "set:acc") }; tb_menu_show("Clock", m, 2, 1, "clock"); return; }
@@ -7418,7 +7605,7 @@ static void bg_tick(void)
 /* a single action for the hidden page: K, the rest of its address and its file as its own page (#app=K) would have had them, run there
    (oneapp59.js __oaDo, which tells the shell when it is done, op "done", as that page did); a page of its own when the hidden page is
    not ready yet or did not take it */
-static const char *const BG_DO[] = {"do-qs", "do-nc", "do-pin", "do-mute", "do-desk", "do-fs", "do-short", "do-stor", NULL};
+static const char *const BG_DO[] = {"do-qs", "do-nc", "do-pin", "do-mute", "do-desk", "do-fs", "do-short", "do-stor", "do-ws", NULL};
 typedef struct { char k[KN]; char *file, *extra; } BgJob;
 static int BG_NOROUTE;
 static void bg_done(GObject *src, GAsyncResult *res, gpointer d)
@@ -8697,24 +8884,24 @@ static void mon_redraw(void) { bar_redraw(); desk_shadows(); state_write(); }
 /* workspace N shown on monitor K (its taskbar's button): the monitor that showed it takes K's (monShow); FOCUS: its last used window */
 static void mon_show(int k, int n, int focus)
 {
-	if (NMON < 2 || k < 0 || k >= NMON) { ws_go(n); return; } if (n < 1) n = 1; if (n > NWS) n = NWS;
+	if (NMON < 2 || k < 0 || k >= NMON) { ws_go(n); return; } if (n < 1) n = 1; if (n > NWS) n = NWS; ws_reopen(n);
 	int j = mon_of_ws(n), was = MON[k].ws;
 	if (j < 0) MON[k].ws = n; else if (j != k) { MON[j].ws = was; MON[k].ws = n; }
 	WSC = n; ws_apply(); mon_keep();
 	if (focus) { Client *t = mon_top(n); wm_focus(t); }
-	mon_redraw(); if (j != k) g_timeout_add(80, ws_said, GINT_TO_POINTER(n));
+	ws_hist(); mon_redraw(); if (j != k) g_timeout_add(80, ws_said, GINT_TO_POINTER(n));
 }
 /* Ctrl+Alt+arrows and the like (wsGo): a workspace shown on a monitor is the one in use; else shown on the monitor in use */
 static void mon_go(int n)
 {
-	if (n < 1) n = 1; if (n > NWS) n = NWS; if (n == WSC) { bar_redraw(); return; }
-	if (mon_of_ws(n) >= 0) { WSC = n; wm_focus(mon_top(n)); mon_redraw(); return; }
+	if (n < 1) n = 1; if (n > NWS) n = NWS; ws_reopen(n); if (n == WSC) { bar_redraw(); return; }
+	if (mon_of_ws(n) >= 0) { WSC = n; wm_focus(mon_top(n)); ws_hist(); mon_redraw(); return; }
 	mon_show(MAX(0, mon_of_ws(WSC)), n, 1);
 }
 /* "Move to workspace N": the window goes to the monitor showing it (wsMove) */
 static void mon_move(Client *c, int n)
 {
-	if (n < 1) n = 1; if (n > NWS) n = NWS; int k0 = mon_of_ws(c->ws); c->ws = n; ws_apply();
+	if (n < 1) n = 1; if (n > NWS) n = NWS; ws_reopen(n); int k0 = mon_of_ws(c->ws); c->ws = n; ws_apply();
 	if (k0 >= 0 && mon_of_ws(n) >= 0) mon_keep();
 	if (FOCUS && FOCUS->off) FOCUS = NULL; if (!FOCUS) wm_focus(top_client()); mon_redraw();
 }
@@ -8899,7 +9086,7 @@ static void state_write(void)
 	g_string_append_printf(s, "screen %d %d\nuser %s\nlocked %d\nsignin %d\nmenu %d\nbar %d %d %d %d %d\nclock %s|%s\n", SW, SH, USER_ID[0] ? USER_N : "-", LOCKED,
 		SIGN && gtk_widget_get_visible(SIGN), MENU && gtk_widget_get_visible(MENU), BAR && gtk_widget_get_visible(BAR), bx, by, bar_w(), bar_h(), CLOCK_T, CLOCK_D);
 	g_string_append_printf(s, "xdrop %d %s %u\n", XD_N, XD_LAST, g_queue_get_length(&XD_Q) + !!XD_CUR);   /* (1.6.1 Part 13: drops finished, the last one's end, waiting) */
-	g_string_append_printf(s, "ws %d\n", WSC);
+	g_string_append_printf(s, "ws %d\n", WSC); ws_state(s);
 	g_string_append_printf(s, "snd %d %d %d %d sink=%s vflash=%d vc=%d prevn=%d\n", SND_MON, SND_MV, SND_ON[3], SND_V[3], SND_SINK[0] ? SND_SINK : "-", VF_N, S.vc, PREV_NW ? 1 : 0);   /* (1.6.3 Part 3, PR 4: the desktop's sounds as played now: the master, button clicks') */   /* (item 4: the workspace shown) */
 	mon_state(s);   /* (1.6.1 Part 1: the monitors, their taskbars) */
 	{ AppWin *pp = pt_page(); g_string_append_printf(s, "portal %s %u\nportalshown %lld\n", pp ? (pp->pready ? "ready" : "starting") : "-", PT_GIVEN ? g_hash_table_size(PT_GIVEN) : 0, (long long)PT_SHOWN); }
