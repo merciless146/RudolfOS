@@ -15,6 +15,16 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   is cut. File Explorer's own Extract here for a small ZIP says the same, and a second file whose name differs from another
   only in case gets a free name ("A - COPY.TXT") instead of overwriting the first. C:'s capitals stay its own rule, not counted
   as a change. (dlzip161_t.sh, dlzip161api_t.sh 55, 56, dlzip61_t.js 39, 40, zipnames163_t.js.)
+- Security: an account's folder on the disk answers only the account signed in (1.6.3 Part 25). rudolfd's `home/*` requests
+  compared `acct=` with nothing, so once a folder was open any page of the desktop could read or change it by naming it; now
+  every request that names a folder is refused (403) unless it is the signed-in account's own (the very same id: ids that differ
+  only in case are two accounts), or nobody is signed in (the sign-in screen's moment, as `dl/*` has it). An administrator still
+  sees the other accounts' folders in C:\USERS: at the administrator's sign-in the page asks rudolfd for a permission for each
+  (`home/admit`: the administrator's own password, checked by rudolfd, only for the administrator who is signed in) and gets a
+  one-time answer, used once; it lasts until that folder is locked or the session ends, never opens a locked folder, and is
+  said in the security log. Guest is never let into an account's folder. The downloads store, which names its folders by the id
+  in lower case, now asks the account list first and gives no folder to two accounts whose ids differ only in case (said in
+  the security log). (homesess163_t.sh 44, home56r_t.js 8b, 8c; homeapi_t.sh, home56*_t.js, dlzip161*_t.sh unchanged.)
 - Security: the development link never sends a session's keys (Part 30). `get` of the files that hold them (the native
   session, the screen lock, FIDO and re-key records, the developer's tokens, keyrings, private keys' files, a process's
   environment) is refused, and every exact copy of the session's password key and file key (hex and base64), rudolfd's
