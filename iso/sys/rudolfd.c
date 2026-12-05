@@ -1577,18 +1577,28 @@ static void api_apps(struct req *r, const char *what)
  * window that asked comes back. */
 #define PORTALD RUN "/portal"
 static void api_lxprog(struct req *r);   /* 1.6.2 (plan-1.6.2 Part 25b): the apps' progress (rudolfd-lxprog.inc) */
+static void health_add(const char *kind, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 static void api_portal(struct req *r, const char *what)
 {
 	if (!strcmp(what, "progress")) { api_lxprog(r); return; }
 	if (!strcmp(what, "poll")) {
-		DIR *d = opendir(PORTALD "/req"); str s = {0}; sadd(&s, "{\"ok\":true,\"requests\":["); int n = 0; struct dirent *e;
+		DIR *d = opendir(PORTALD "/req"); str s = {0}; sadd(&s, "{\"ok\":true,\"requests\":["); int n = 0, old = 0; struct dirent *e; time_t now = time(NULL);
 		while (d && (e = readdir(d)) && n < 20) {
 			size_t l = strlen(e->d_name); if (l < 6 || strcmp(e->d_name + l - 5, ".json")) continue;
 			char f[400]; snprintf(f, sizeof f, PORTALD "/req/%s", e->d_name);
+			/* 1.6.3 (the owner's ThinkPad, 2026-12-04 19:41 CST: the desktop's hidden page could not start for half an hour, then fifteen
+			   of the Linux apps' requests that had waited all that time were handed over at once and opened fifteen Oracle windows): a
+			   request nobody took for 5 minutes is answered as cancelled (the app goes on; the person asks again), never shown late */
+			struct stat qs; if (!stat(f, &qs) && now - qs.st_mtime > 300 && strncmp(e->d_name, "lxfail-", 7)) {
+				char rf[400], rt[420]; snprintf(rf, sizeof rf, PORTALD "/resp/%.*s.json", (int)(l - 5), e->d_name); snprintf(rt, sizeof rt, "%s.tmp", rf);
+				int w = open(rt, O_WRONLY | O_CREAT | O_EXCL | O_TRUNC | O_CLOEXEC, 0600); static const char C[] = "{\"response\":1}";
+				if (w >= 0) { int ok = write(w, C, sizeof C - 1) == (ssize_t)(sizeof C - 1); if (fchown(w, qs.st_uid, qs.st_gid)) {} close(w); if (ok && !rename(rt, rf)) { unlink(f); old++; } else unlink(rt); }
+				continue; }
 			char *t = slurp(f, NULL); if (!t || t[0] != '{') { free(t); continue; }
 			sadd(&s, "%s{\"id\":", n++ ? "," : ""); char id[64]; snprintf(id, sizeof id, "%.*s", (int)(l - 5), e->d_name); sjson(&s, id); sadd(&s, ",\"req\":%s}", t); free(t);
 		}
 		if (d) closedir(d);
+		if (old) health_add("apps", "%d of the Linux apps' requests (a file to choose, a link to open) waited more than 5 minutes for the desktop: answered as cancelled", old);
 		sadd(&s, "]}"); reply_json(r->fd, &s); return;
 	}
 	if (!strcmp(what, "answer")) {

@@ -1,0 +1,27 @@
+name: Settings kept (1.6.3)
+# The owner's ThinkPad, 2026-12-04: the native Settings, unable to read the account's settings, saved its one change over all of them
+# (the desktop back to its defaults, the time zone UTC); fifteen of the Linux apps' requests, held while the desktop's hidden page could
+# not start, opened fifteen Oracle windows at once. iso/qt/native/setkeep163_t.sh (rudolf-settings against a stand-in rudolfd, Apply
+# pressed for real), iso/qt/host/portalold163_t.sh (rudolfd's portal/poll). Nothing is published.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['iso/sys/apps/settings.c', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-native.c', 'iso/qt/native/setkeep163_t.sh', 'iso/qt/host/portalold163_t.sh',
+      'iso/qt/host/fixtures/portalold.c', '.github/workflows/settings-keep-check.yml']
+permissions: {contents: read}
+jobs:
+  keep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc xvfb xdotool libgtk-3-dev zlib1g-dev libssl-dev >/dev/null
+      - name: rudolf-settings never saves over settings it could not read
+        run: |
+          cd iso && . systools/hardflags.sh && RUI_WERROR=1 sh sys/ui/build.sh $RUNNER_TEMP/ui $RUNNER_TEMP/rudolf-settings settings $HARD && cd ..
+          sh iso/qt/native/setkeep163_t.sh $RUNNER_TEMP/rudolf-settings
+      - name: rudolfd answers a portal request that waited too long as cancelled
+        run: sudo sh iso/qt/host/portalold163_t.sh
+      - name: rudolf-native builds
+        run: sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libx11-dev >/dev/null && gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm
