@@ -185,6 +185,13 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   The native desktop draws it too (docs/plan-1.6.3.md Part 34): with None chosen there, a window opens, closes, minimizes,
   maximizes and restores at once and its start menu, pop-ups and right-click menus appear and go at once, so the choice means
   the same on all three engines; Fade is still named "not on the native desktop yet" there.
+- New: **a short preview of the transitions in Display Properties** (docs/plan-1.6.3.md Part 18, item 3): Colours and theme's
+  two choices now have a **Preview** row with a Play button. Pressing it opens a small window in the panel, minimizes it into
+  a small taskbar button, brings it back and closes it, then opens and closes a small start menu beside it -- the window in the
+  suite chosen for windows, the menu in the suite chosen for menus. The page draws it in a 160 x 64 stage; the native Settings
+  draws the same (LitePoint where that is the suite chosen, and Reveal and None where the native desktop draws them), and the
+  stage is empty at rest, so its pictures of the
+  page still match.
 - New: **Rudolf OS's own emoji font, Twemoji Mozilla, so Chromium, Lite and Native draw every emoji the same** (the VPN check's
   two network pop-up pictures, 2.86 % and 2.46 % against its 2 % limit): the image, every update and the check's own runners carry
   it, and it is in the repository with its licences (Apache-2.0 for its build, CC-BY-4.0 for Twemoji's art, the credit in Help ›

@@ -435,6 +435,45 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       /"trs", "trm", NULL \}/.test(rsrc)); }
   await q("S.trs='lp';S.trm='lp';applySet();1");
 
+  /* (1.6.3 Part 18, item 3) the panel's short preview of the suites */
+  const pvr = await q("(()=>{const b=document.querySelector('#dtrpv'),c=document.querySelector('#dtrpvc'),r=document.querySelector('.trpvrow');return b&&c?{btn:b.textContent.trim(),lab:r?r.querySelector('label').textContent:null,w:c.width,h:c.height,cw:c.getBoundingClientRect().width,blank:[...c.getContext('2d').getImageData(0,0,160,64).data].filter((v,i)=>i%4==3&&v>0).length}:null})()");
+  ok('94. Display Properties › Colours and theme: a short preview under the two choices -- a Play button and an empty 160×64 stage', pvr && pvr.btn == 'Play' && pvr.lab == 'Preview' && pvr.w == 160 && pvr.h == 64 && pvr.cw == 160 && pvr.blank == 0, pvr);
+  const alphaAt = (x, y) => q(`(()=>{const d=document.getElementById('dtrpvc').getContext('2d').getImageData(${x},${y},1,1).data;return d[3]})()`);
+  const nonBlank = () => q("(()=>{const d=document.getElementById('dtrpvc').getContext('2d').getImageData(0,0,160,64).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>0)n++;return n})()");
+  const waitPhase = async (k, lo) => { try { await p.waitForFunction(([k, lo]) => TRPV.on && TRPV.kind == k && TRPV.t >= lo, [k, lo], {timeout: 4000}); return true } catch (e) { return false } };
+  await q("S.trs='fade';S.trm='lp';applySet();document.getElementById('dtrpv').click();1");
+  const fdOK = await waitPhase('c2c', .5); const fdA = await alphaAt(66, 30), fdCorner = await alphaAt(18, 8);
+  ok('95. pressed with Fade chosen: the small window fades in at once -- part-way through it is drawn at a part opacity, with nothing on the frame', fdOK && fdA > 20 && fdA < 240 && fdCorner == 0, [fdOK, fdA, fdCorner]);
+  await p.waitForFunction(() => !TRPV.on, null, {timeout: 6000}); await wait(50);
+  const restPix = await nonBlank();
+  ok('96. ...and the stage is empty again when the short preview has run (open, minimize, restore, close, the start menu, its close)', restPix == 0, restPix);
+  await q("S.trs='lp';S.trm='lp';applySet();document.getElementById('dtrpv').click();1");
+  const lpOK = await waitPhase('c2c', .3); await wait(20);
+  const lpIn = await alphaAt(66, 30), lpLine = await alphaAt(28, 8), lpNon = await nonBlank();
+  ok('97. with LitePoint chosen: the frame is drawn while the window is still hidden (the light on its top edge, the middle empty)', lpOK && lpIn == 0 && lpLine > 40 && lpNon > 0, [lpOK, lpIn, lpLine, lpNon]);
+  await p.waitForFunction(() => !TRPV.on, null, {timeout: 6000}); await wait(30);
+  await q("S.trm='fade';S.trs='lp';applySet();document.getElementById('dtrpv').click();1");
+  const smOK = await waitPhase('smo', .5); const smA = await alphaAt(120, 28);
+  ok('98. the small start menu runs with the menus\' own choice (Fade here): part-way it is faded in place', smOK && smA > 20 && smA < 240, [smOK, smA]);
+  await p.waitForFunction(() => !TRPV.on, null, {timeout: 6000}); await wait(30);
+  const endA = await nonBlank();
+  await q("document.getElementById('dtrpv').click();1"); const again = await waitPhase('c2c', 0);
+  ok('99. ...and a second press runs it again from its start', again && await q('TRPV.on'), [again, await q('TRPV.on')]);
+  await p.waitForFunction(() => !TRPV.on, null, {timeout: 6000});
+  ok('100. the preview draws nothing at the end (the stage the native Settings compares with is empty)', endA == 0, endA);
+  /* (Part 34, combined) the preview runs every suite chosen: Reveal uncovers the small window from its middle (its corner
+     still empty part-way), None draws it whole at once (its corner drawn from the start) */
+  await q("S.trs='reveal';S.trm='lp';applySet();document.getElementById('dtrpv').click();1");
+  const rvpOK = await waitPhase('c2c', .3); const rvpMid = await alphaAt(66, 30), rvpCorner = await alphaAt(22, 12);
+  ok('101. pressed with Reveal chosen: part-way the small window is uncovered from its middle, its corner still empty', rvpOK && rvpMid > 200 && rvpCorner == 0, [rvpOK, rvpMid, rvpCorner]);
+  await p.waitForFunction(() => !TRPV.on, null, {timeout: 6000}); await wait(30);
+  await q("S.trs='none';applySet();document.getElementById('dtrpv').click();1");
+  const nnpOK = await waitPhase('c2c', 0); const nnpCorner = await alphaAt(22, 12);
+  ok('102. ...and with None: the small window is there whole from the start (its corner drawn)', nnpOK && nnpCorner > 200, [nnpOK, nnpCorner]);
+  await p.waitForFunction(() => !TRPV.on, null, {timeout: 6000}); await wait(30);
+  ok('103. Native Settings\' preview draws the suites its desktop draws (Reveal, None) and LitePoint for Fade and Zoom', /lp_reveal_scene\(TRPV_K/.test(dsrc) && /trpv_suite\(/.test(dsrc));
+  await q("S.trs='lp';S.trm='lp';applySet();1");
+
   ok('no page errors', !errs.length, errs);
   await b.close(); srv.close();
   const n = R.filter(x => x).length; console.log(`\n${n}/${R.length} passed`); process.exit(n == R.length ? 0 : 1);
