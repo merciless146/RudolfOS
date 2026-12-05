@@ -15,6 +15,14 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   is cut. File Explorer's own Extract here for a small ZIP says the same, and a second file whose name differs from another
   only in case gets a free name ("A - COPY.TXT") instead of overwriting the first. C:'s capitals stay its own rule, not counted
   as a change. (dlzip161_t.sh, dlzip161api_t.sh 55, 56, dlzip61_t.js 39, 40, zipnames163_t.js.)
+- Fixed: a damaged ZIP kept on the disk is named as damaged, and nothing of it is extracted (1.6.3 Part 26, item 6). Rudolf
+  OS's unzip (BusyBox's) ends with 1 at a file that fails its checksum, which was taken for a warning: the files before it were
+  kept and the rest silently missing. Now every checksum failure is noted as it unpacks, and the extraction stops with "This ZIP
+  is damaged: 1 file(s) in it fail their checksum (first.txt). Nothing was extracted." Its hidden folder goes, and no file of it
+  is moved into place. Archive Manager also tests an archive up to 128 MB as it lists it (`unzip -t`; rudolfd's `dl/zip`
+  answers `damaged` and `damagedNames`), says so in its window and keeps Extract off. (BusyBox's unzip checks compressed
+  files only; a stored file's checksum is checked where Info-ZIP's unzip is used.) (dlzip161_t.sh, dlzip161api_t.sh 57, 58,
+  dlzip61_t.js 41.)
 - Security: an account's folder on the disk answers only the account signed in (1.6.3 Part 25). rudolfd's `home/*` requests
   compared `acct=` with nothing, so once a folder was open any page of the desktop could read or change it by naming it; now
   every request that names a folder is refused (403) unless it is the signed-in account's own (the very same id: ids that differ
