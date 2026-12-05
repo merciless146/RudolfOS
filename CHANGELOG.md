@@ -24,6 +24,13 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   Close), closing a workspace's windows as their ✕ does and each monitor back to the workspace it showed before, priority in the
   same colour; the account's choice is the page's (rudolfd's desktop settings give it, the shell's changes are kept through its
   hidden page), so both engines show the same buttons (iso/qt/native/ws163_t.js). The preview and dragging follow on Native.
+- Device firmware, seen and not touched (Part 32, rudolfd's side): `GET fw/list` gives each device fwupd knows (name, vendor,
+  firmware version, whether it can be updated) and the update fwupd knows of (version, vendor, its notes' first lines as plain
+  text). Read-only all the way down: a new root helper, `fwupd` (rudolf-fwupd.c), runs fwupdtool with two fixed verbs
+  (get-devices, get-updates) and nothing from the request, with no capability, no environment but its own folder in PERSIST,
+  and Landlock (its own folder written, no network) with the confinement switch on; fwupdtool runs only when asked, one run at
+  a time, its answer kept 10 minutes. confinepure/winapi lists updated. Settings' page is next (Freebuff), and fwupd itself
+  goes into the base layer with mkfwupd.sh. Test: `iso/qt/host/fwupd163_t.sh`.
 - Oracle's own Chromium (encrypted pages on, Tor windows, Native's Oracle) shows one bar, Rudolf's (Part 31): the shell asks for
   an unframed window (its manifest's display_override, "unframed" by Chromium 158's name) and rudolf-launch grants the shell's
   origin "window-management", which Chromium needs before it drops its own strip (with its ⋮ and "Uninstall Rudolf OS…"), as it
