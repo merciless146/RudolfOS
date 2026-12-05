@@ -51,7 +51,7 @@ const api = (a, q, post, body) => { const p = new URLSearchParams(q || ''); CALL
     const head = `total ${N} ${J.zip.reduce((s, x) => s + x[1].length, 0)}\n`;
     if (J.stopReq) { const files = j.files.slice(0, 1); j.files.slice(1).forEach(f => DISK.delete(dirOf('home', j.acct) + '/' + f.disk)); J.result = {dirs: ZDIRS.slice(0, 1), files, end: 'stopped 1 ' + files[0].size}; J.job = null; J.last = 'dl-unzip'; return {ok: true, name: 'dl-unzip', running: false, status: 0, log: head + 'stopped 1'} }
     if (j.n < J.slow) return {ok: true, name: 'dl-unzip', running: true, status: -1, log: head + `progress 1 ${N} Made Up Game/readme.txt\nprogress 2 ${N} Made Up Game/data/level 1.dat\n`};
-    const files = j.files; J.result = Object.assign({dirs: zdirs(), files, end: `done ${N} ${files.reduce((s, f) => s + f.size, 0)}`}, j.path ? {dest: j.dest} : j.destArg ? {dest: j.destArg} : {}); J.job = null; J.last = 'dl-unzip';
+    const files = j.files; J.result = Object.assign({dirs: zdirs(), files, end: `done ${N} ${files.reduce((s, f) => s + f.size, 0)}`}, j.path ? {dest: j.dest} : j.destArg ? {dest: j.destArg} : {}, J.extra || {});   // (1.6.3 Part 26, item 2: J.extra, what dlzip.sh left out) J.job = null; J.last = 'dl-unzip';
     return {ok: true, name: 'dl-unzip', running: false, status: 0, log: head + (j.tops ? j.tops.map(t => `top ${t}`).join('\n') + '\n' : '') + files.map(f => `file ${f.path}\t${f.disk}\t${f.size}`).join('\n') + '\n' + J.result.end + '\n'} }
   if (a == 'dl/file') { if (!post) return {ok: false, error: 'use POST', _code: 400}; const zf = p.get('path');
     if (zf) { const to2 = p.get('to'); if (!DISK.has(zf)) return {ok: false, error: 'the file is not there any more', _code: 404};
@@ -123,6 +123,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const after = CALLS.slice(before);
   f = await q(`(()=>{const D=node(downloadsPath());return {top:Object.keys(D).sort(),lvl:dlRefInfo(D.GAME['MADE UP GAME'].DATA['LEVEL 1.DAT'])}})()`);
   ok('11. dlScope leaves references in sub-folders of Downloads where they are (not moved to the top)', f.top.join() == 'GAME,GAME.ZIP,README.TXT' && f.lvl && f.lvl.p == AD + 'level 1.dat', f);
+  // 1.6.3 Part 26, item 2: the summary after an extraction says what was changed and what was left out
+  await q("(async()=>{for(let i=0;i<40&&DLZ.run;i++)await new Promise(r=>setTimeout(r,250));return 1})()");
+  // (the stand-in's job of case 5 can still count itself running after the page has taken its result -- why 17-19 fail here on
+  // main too: "busy with another task"; this case starts from no job)
+  J.job = null; J.pending = '';
+  await q(`dlZipExtract(${ZP},{vfs:homePath('PICTURES')},'keep')`); await wait(500); J.job = null; J.pending = '';
+  J.extra = {skipped: 2, links: 1}; const nt0 = (await q('NT')).length;
+  await q(`dlZipExtract(${ZP},{vfs:homePath('PICTURES')},'keep')`); await wait(500); J.extra = null; J.job = null; J.pending = '';
+  const ntS = (await q('NT')).slice(nt0);
+  ok('39. the summary says what changed (a name given a free one: in the ZIP → now) and what was left out (names, links)', ntS.some(x => /\d+ names? (was|were) changed: [^→]+ → [^,.]+ \(2\)/.test(x) && / 2 names were left out \(no free name, or a new line or a tab in them\)\./.test(x) && / 1 link was left out: only files and folders are extracted\./.test(x)), ntS);
+  ok('40. ...and an extraction that changed nothing says nothing of it (10\'s message is as it was)', nt.every(x => !/changed|left out/.test(x)), nt);
   ok('12. ...not renamed on the disk, nothing deleted, nothing taken in again (dlAdopt knows them)', !after.some(c => /to=rename|to=del/.test(c)) && DISK.has(AD + 'level 1.dat') && DISK.has(AD + 'x.bin') && !(await q("Object.keys(node(downloadsPath())).some(k=>/LEVEL|X\\.BIN/.test(k))")), after.filter(c => /dl\/file/.test(c)));
   // 13. a nested file deleted, the Trash emptied: its file deleted from the disk after two looks, the others kept
   await q(`(()=>{trashPut([[...downloadsPath(),'GAME','MADE UP GAME','DATA','LEVEL 1.DAT']]);return 1})()`); await q("dlReconcile()"); await wait(200);

@@ -19,6 +19,13 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   buttons are bright red, or the colour chosen in Display Properties › Taskbar › Priority workspaces. A window (by its title bar), a
   minimised window's taskbar button or a desktop icon dragged over a workspace button and let go in its preview moves there; Esc
   cancels. Kept per account. The native desktop's own taskbar follows in its own step (ws163_t.js).
+- Changed: an extraction says what it changed (1.6.3 Part 26, item 2). Archive Manager's window and its notification end with
+  "3 names were changed: readme.txt → readme (2).txt, …", and with how many names (no free name, a new line or a tab in them)
+  and links were left out (rudolfd's `dl/unzipped` now answers `skipped` and `links`). On the disk a name is kept as it is
+  however long: it was cut to "file.ext" past 200 letters, and now only a free name that would pass the file system's 255 bytes
+  is cut. File Explorer's own Extract here for a small ZIP says the same, and a second file whose name differs from another
+  only in case gets a free name ("A - COPY.TXT") instead of overwriting the first. C:'s capitals stay its own rule, not counted
+  as a change. (dlzip161_t.sh, dlzip161api_t.sh 55, 56, dlzip61_t.js 39, 40, zipnames163_t.js.)
 - Security: an account's folder on the disk answers only the account signed in (1.6.3 Part 25). rudolfd's `home/*` requests
   compared `acct=` with nothing, so once a folder was open any page of the desktop could read or change it by naming it; now
   every request that names a folder is refused (403) unless it is the signed-in account's own (the very same id: ids that differ
