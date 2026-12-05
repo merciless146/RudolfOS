@@ -7,7 +7,7 @@
  *
  *   rudolf-verity check MANIFEST SIG KEYS              exit 0: signed by a trusted key
  *   rudolf-verity open MANIFEST SIG KEYS NAME LOOPDEV  prints /dev/dm-N, the checked device
- *   rudolf-verity close NAME                           removes that checked device again (2.0, the kryptonite branch:
+ *   rudolf-verity close NAME                           removes that checked device again (3.0, the kryptonite branch:
  *     the start-up script's unchecked start with Secure Boot off, which mounts the loop device itself, found it held
  *     by a checked device that had been set up and then failed: "Device or resource busy")
  * Exit codes: 0 ok, 2 not signed, 3 no V line for that layer (an older release), 4 the device could not be

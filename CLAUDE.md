@@ -34,8 +34,8 @@ finishing, it updates that file. Neither this file nor the handoff ever holds a 
 - Other sessions may be working at the same time: check open PRs and branches first; never redo their work or push to
   their branches (a push that is rejected means someone else pushed: fetch and look, never force). When `main` moves and a
   PR conflicts, merge `main` in: CHANGELOG keeps both sides; rebuild the page; regenerate the generated lists.
-- **2.0 (Rudolf Kryptonite)** work goes to the long-lived `kryptonite` branch (PRs with base `kryptonite`), held there until
-  2.0 development starts. Nothing of it reaches `main`, the 1.6.x releases or the update channels.
+- **3.0 (Rudolf Kryptonite)** work goes to the long-lived `kryptonite` branch (PRs with base `kryptonite`), held there until
+  3.0 development starts. Nothing of it reaches `main`, the 1.6.x releases or the update channels.
 - When a release is promoted to stable, it is published with the ISO, the boot files and the install guide
   (INSTALL.TXT, README.TXT; `rudolf-release.yml` does this).
 - **Recovery Mode always boots the official build's most recent stable version.**

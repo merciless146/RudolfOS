@@ -1,4 +1,4 @@
-# WendigOS (2.0, docs/plan-2.0.md "The newest kernel"): Linux 7.3.y for x86-64, checked on the kryptonite branch
+# WendigOS (3.0, docs/plan-3.0.md "The newest kernel"): Linux 7.3.y for x86-64, checked on the kryptonite branch
 # only. Nothing is published: no release, no gh-pages, no channel, no secret; the kernel is built with a TEST Secure Boot
 # key made in the job and thrown away with it. Runs on pushes to kryptonite and on pull requests into kryptonite (the
 # branches of its work, kryp-*), never on main.

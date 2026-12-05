@@ -1001,7 +1001,7 @@ static void ws_move(Client *c, int n) { if (!c) return; if (NMON > 1) { mon_move
    swipe (a finger, which X gives as the pointer, or the pointer itself) on the desktop or on a window's title bar
    switches to the next workspace (to the left) or the one before (to the right), decided as the page decides it
    (pn_swipe = pnSwipe); the keys (Ctrl+Alt+arrows) as before. On the desktop builds nothing here does anything. The
-   phone's own interface (its status bar, shade, app grid) is 2.0's. */
+   phone's own interface (its status bar, shade, app grid) is 3.0's. */
 static int pn_on(void)
 {
 	static int on = -1;
