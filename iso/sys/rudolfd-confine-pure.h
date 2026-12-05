@@ -44,6 +44,7 @@ static const char *const CONFINE_PURE[] = {
 static const char *const CONFINE_ROOTD[] = {
 	"eject",
 	"fp/*",
+	"fw/*",
 	"heartbeat",
 	"memory/dropcache",
 	"mount",
