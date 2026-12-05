@@ -1,6 +1,6 @@
 /* ===== 1.6.1 (docs/plan-1.6.1.md Part 2): the mobile build's three panels: the groundwork only =====
-   The phone's home screen will be the three workspaces as three panels, swiped left and right as on Android (2.0's
-   phone build: docs/plan-2.0.md, "The phone build"). What is here, on the mobile build only:
+   The phone's home screen will be the three workspaces as three panels, swiped left and right as on Android (3.0's
+   phone build: docs/plan-3.0.md, "The phone build"). What is here, on the mobile build only:
    - the flag: rudolfd's RUDOLFD.mobile, which it sets when the system layer says it is the mobile build
      (/etc/rudolf/build-kind is "mobile"; no build writes it yet). Without it nothing here runs: the desktop builds (and
      a plain browser) look and work as before;
@@ -12,7 +12,7 @@
      (Ctrl+Alt+arrows) as before; the panel slides in from the side it comes from. A finger, a pen or the pointer alike:
      rudolf-display gives a touch screen to X as the pointer (XTest), so on Rudolf OS a finger's swipe reaches the page as
      the mouse's (a browser with touch gives it as touch).
-   Not here (2.0's): the status bar, the notification shade, the app grid, the panels' own home screen, the lock screen. */
+   Not here (3.0's): the status bar, the notification shade, the app grid, the panels' own home screen, the lock screen. */
 const PANELS=(()=>{try{return !ONEAPP&&!!(window.RUDOLFD&&RUDOLFD.mobile)}catch(e){return false}})();
 /* the model (pure: also used by the tests) */
 const PN_EDGE=24;

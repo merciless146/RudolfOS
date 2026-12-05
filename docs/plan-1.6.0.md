@@ -303,7 +303,7 @@ Decided on 2026-11-13 from 1.5.9's measurements (docs/plan-1.5.9.md 12.3a: at id
 1,110 MB and Lite's 952 MB; the desktop up 9 s sooner than Standard). The shell (rudolf-native) gets everything the
 web desktop's shell has, and Native becomes the engine a new installation and an update start with; Standard and Lite
 stay, chosen in Settings › System health › Desktop engine, and Standard stays what a Native that gives up falls back
-to. The apps stay web pages in one-app WebKit windows (1.5.9 Part 12) until 2.0 moves them (docs/plan-2.0.md).
+to. The apps stay web pages in one-app WebKit windows (1.5.9 Part 12) until 2.0 moves them (docs/plan-3.0.md).
 
 **The rule (the owner, 2026-11-14): on Native, Rudolf OS appears and works exactly as it does on Standard
 (Chromium).** Native is a cheaper way of drawing the same desktop, not a different desktop:
@@ -742,7 +742,7 @@ ran its own (an alarm rang once per window; the cellular notices were shown by t
 - **For the owner on the Vivobook:** docs/native-vivobook-checklist.md V51-V56 (an alarm with no window open, a call or message
   with no window open, two windows open: rings once; a Clock timer after its window is closed; nothing extra in Task Manager).
 
-**Next:** items 9 to 12 in order, one PR each, based on main, each passing same_t.sh for its part, and docs/plan-2.0.md
+**Next:** items 9 to 12 in order, one PR each, based on main, each passing same_t.sh for its part, and docs/plan-3.0.md
 after them. Native is not
 the default yet. The security line's next steps (as of 2026-11-14): docs/plan-1.5.9.md 15.3's third step (the QEMU check
 with two accounts, needing a host with QEMU and a built disc) and 12.3c's second part (Oracle on Native: step 5's rest).
@@ -2095,7 +2095,7 @@ root work split into helpers (Part 11), with files dropped from outside onto the
 ## After 1.6.0: the native desktop decision (added on 2026-11-12)
 (2026-11-13: the prototype moved into 1.5.9 as a third desktop engine, Native (test): docs/plan-1.5.9.md Part 12.
 **Decided on 2026-11-13 after its measurements: native.** The shell in 1.6.0 (Part 12 above), the apps in 2.0
-(docs/plan-2.0.md). The reasoning below is kept as it was written.)
+(docs/plan-3.0.md). The reasoning below is kept as it was written.)
 Before the first phone (1.6.x), decide whether Rudolf OS's shell becomes native (drawn by its own program, not by a
 web engine). Not before 1.6.0: its work is mostly the system's (modems, the SIM, ARM64), its desktop parts (Messages,
 the taskbar's signal, Settings › Mobile network) are planned in the desktop page and would otherwise be built twice,

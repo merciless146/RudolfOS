@@ -1,12 +1,12 @@
 # Rudolf OS 1.6.4: the account's own folders, an extension from a file, firmware seen, installing beside Windows, the Archive Manager's rest, File Explorer made native, and optional full-disk encryption
 
 1.6.4 follows 1.6.3. The owner, 2026-11-28: **"Add gaps 1, 2, 4, 6, 7, and 8 from the list above to the plan for 1.6.4.
-Gap numbers 3, 5, and 9 will be addressed as part of the 2.0 WendigOS project."** The list is
+Gap numbers 3, 5, and 9 will be addressed as part of the 2.0 WendigOS project."** (WendigOS has been 3.0 since 2026-12-05.) The list is
 `docs/gap-analysis-1.6.3.md`'s nine ranked gaps; this plan takes six of them, in its order, and the other three are
-2.0's (`docs/plan-2.0.md`: the newest kernel and the "next" channel, Wayland, and Waydroid in the phone build).
+3.0's (`docs/plan-3.0.md`: the newest kernel and the "next" channel, Wayland, and Waydroid in the phone build).
 
 **Where the six come from.** Three are new work (gap 1, gap 2, gap 4), two are parts already written for 1.6.3 that
-nothing of was built (gap 6 is 1.6.3's Part 6, gap 7 is 1.6.3's Part 10, items 2 to 8), and one is a piece of 2.0's
+nothing of was built (gap 6 is 1.6.3's Part 6, gap 7 is 1.6.3's Part 10, items 2 to 8), and one is a piece of 3.0's
 wave 2 pulled forward because it is the desktop's most-used window (gap 8, File Explorer, step 1). **A seventh part has
 no gap of its own:** the fingerprint readers (1.6.3's Part 2) are built, its last code step (#750) merged the day the
 owner moved them here; what is left is the owner's checklist with a real reader, and it is Part 7 so that whatever that
@@ -246,10 +246,10 @@ same ZIP under `/home/rudolf/Documents` is 200; with `DLZIP_ROOTS` naming a temp
 outside it is 403; and `/home/acct1001` is asserted 0700 owned by its uid, so a change to the account helper's mode fails
 this case too.
 
-### Part 6. File Explorer as a native program, step 1 (gap 8; taken from 2.0's wave 2)
+### Part 6. File Explorer as a native program, step 1 (gap 8; taken from 3.0's wave 2)
 On the native desktop File Explorer is a page of the whole desktop in a WebKit window: about 100 MB for a window that
-should cost 15 to 40 MB — it is the desktop's most-used window, which is why this one step comes forward out of 2.0's
-wave 2 (`docs/plan-2.0.md`, "The order"), and 2.0 keeps the rest of the wave.
+should cost 15 to 40 MB — it is the desktop's most-used window, which is why this one step comes forward out of 3.0's
+wave 2 (`docs/plan-3.0.md`, "The order"), and 3.0 keeps the rest of the wave.
 - **1. The window and the folders.** `/usr/bin/rudolf-files` on librudolf-ui, as the native Settings and the Office
   apps are built: the page's window (its sizes and its two panes), the sidebar (Quick access, This PC, the drives and
   what is plugged in), the folder view (icons and details, the columns the page shows, sort by column, the tick and the
@@ -329,7 +329,7 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
 - **Never weakened:** each account's files stay under its own fscrypt key and are unreadable while it is signed out, root
   included; the guest's files stay in memory only; Secure Boot, lockdown, module signing and the signature checks are
   untouched; and a computer that does not choose encryption is exactly the computer of today.
-- **Not here:** a passphrase step on 2.0's Wayland path before that path exists, a TPM-sealed key per account (today each
+- **Not here:** a passphrase step on 3.0's Wayland path before that path exists, a TPM-sealed key per account (today each
   account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
   themselves -- they are signed, not secret.
 
@@ -982,16 +982,16 @@ signed system extension (~205 MB) downloaded only on a computer with an NVIDIA c
 
 So **1.6.4 lands the images at roughly 590–605 MB** (from 578), and an update still wants about 1 GB free while the new
 image set downloads. Idle memory does not move: nothing in these parts runs at idle, and the one saving is a window
-that is open (Part 6). 2.0's under-700 MB target stays 2.0's, with its trimming work.
+that is open (Part 6). 3.0's under-700 MB target stays 3.0's, with its trimming work.
 
 ## Not in 1.6.4
-- **Gaps 3, 5 and 9 are 2.0's** (the owner, 2026-11-28): the newest kernel and the "next" channel on `kryptonite`
-  (`docs/plan-2.0.md`), Wayland with W0 (B)'s stick before W1, and Waydroid with the phone build — Waydroid alone is
+- **Gaps 3, 5 and 9 are 3.0's** (the owner, 2026-11-28): the newest kernel and the "next" channel on `kryptonite`
+  (`docs/plan-3.0.md`), Wayland with W0 (B)'s stick before W1, and Waydroid with the phone build — Waydroid alone is
   1.5–2.5 GB on the disk and 1–1.5 GB while Android runs, against the Vivobook's 3.3 GB of memory, which is why it is
   measured before it is offered and never part of a 1.6.x image.
 - **1.6.3's own unfinished parts stay in 1.6.3:** the Office apps' remaining steps (Part 1), the native Settings' pages
   and its switch (Part 3), Oracle's encrypted websites in the page (Part 5, which waits on its proof), Oracle's extensions
   and password manager (Part 7, step 2 waiting on the owner's decision), PipeWire's capture (Part 9), and Part 8's own
   list. (Part 2, the fingerprint readers, is here now: Part 7.)
-- **Anything of 2.0's waves beyond File Explorer's step 1:** the App Store, Packages, the archive window's own native
+- **Anything of 3.0's waves beyond File Explorer's step 1:** the App Store, Packages, the archive window's own native
   version, and the rest of wave 2.
