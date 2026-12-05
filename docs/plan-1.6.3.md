@@ -3411,8 +3411,11 @@ drew it from Composite pictures.
     colour" and LitePoint's own rows hidden while `trs!='lp'`; Native's `settings_disp.c` the same rows (greying LitePoint's, since
     a settings cell cannot be hidden), Fade's option named "Fade (not on the native desktop yet)", `trs`/`trm` kept with the account;
     Search in Settings finds them (`animation fade litepoint zoom reveal transitions` in Display's keywords).
-  - Native draws `TR_LP` alone still (`TR_SUITES=1`): item 5's "not at first", until Fade's picture-held drawing is built and the
-    owner has seen its frames and memory.
+  - Native drew `TR_LP` alone until Part 34 (`TR_SUITES=1`): item 5's "not at first", until Fade's picture-held drawing is built and
+    the owner has seen its frames and memory. **Part 34 (its native side):** Reveal is drawn there too -- `lp_reveal_scene` in
+    `iso/sys/litepoint.h` is the page's `revealSceneRaw` one for one (the same clip at the same moment: 5 046 moments compared in
+    `litepoint60_t.js` 22c-22d), `rudolf-native.c` picks it from `trs`/`trm` (read from Settings with the rest), and Native's
+    Settings names only Fade "not on the native desktop yet". Fade, Zoom and None still wait on the shell's picture-held drawing.
   - Menus closing with Fade (its own PR, after #948): the page now keeps the menu on screen for the closing instead of hiding it
     first. `#menu`'s `display:none` (written by the start button, a click outside, a chosen item, the search box) is taken back
     before the page paints and the menu shown `inline-flex` -- seen, but still not "flex" to the code that asks whether it is
@@ -3425,8 +3428,8 @@ drew it from Composite pictures.
     19/19 (the page and Native's Display page, light and dark, every scroll step, and the same searchable rows). Native Settings
     hardened: 1 123 480 bytes (main's 1 119 072 + about 4 KB; the 1 MB figure of Part 1 is already exceeded on main, not by this).
   - Not done, as the plan has it: the panel's small preview of each suite (item 3) and the rest of item 4/6's frames for every
-    suite come with the other suites; Native still draws LitePoint alone, so its menus close at once as before (the same "not on
-    the native desktop yet").
+    suite come with the other suites; Native draws Reveal's clips as the page does, and LitePoint for Fade, Zoom and None (the
+    same "not on the native desktop yet").
 
 ### Part 19. NVIDIA's driver, there when it is wanted: built with every release, kept with every update, chosen in one driver manager, hosted by the Library (the owner, 2026-12-01 21:05 CST; both editions)
 The owner: "Would it make sense to add the downloadable files for the drivers to the rudolfOS-library, with a driver management
@@ -4093,8 +4096,9 @@ partly built. None of them makes the beta wrong. What a promotion to stable wait
 - **Part 14 and Part 15:** built. Game mode does not yet cover the lock screen and the sign-in prompts.
 - **Part 16:** built (#899, #919), with the page's test in `format-check.yml`. Left: the QEMU check with a USB stick device,
   and whether the typed confirmation is the stick's own name rather than the new one (the owner's).
-- **Part 18:** LitePoint and Fade are in on Chromium and Lite; Zoom, Reveal and None, and each suite's small preview, are
-  not. Native draws LitePoint alone (item 7, "not at first"): Fade is named "not on the native desktop yet" there.
+- **Part 18:** LitePoint, Fade and Reveal are in on Chromium and Lite; Zoom and None, and each suite's small preview, are
+  not. Native draws LitePoint and Reveal (item 7, "not at first", and Part 34): Fade and Zoom are named "not on the native
+  desktop yet" there.
 - **Part 19:** items 1 to 4 are built. The Drivers page and its "held" box, and item 5 (older cards), are not. No release has
   been built with an extension yet, and no NVIDIA computer has checked it.
 - **Part 20:** items 1, 2, 3a to 3d, 6 and 7 are in; 3e and WebRTC moved to 1.6.4. Find in page and reader mode on saved

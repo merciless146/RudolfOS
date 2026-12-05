@@ -589,6 +589,10 @@
    [
     "fade",
     "Fade"
+   ],
+   [
+    "reveal",
+    "Reveal"
    ]
   ],
   "dtrm": [
@@ -599,6 +603,10 @@
    [
     "fade",
     "Fade"
+   ],
+   [
+    "reveal",
+    "Reveal"
    ]
   ],
   "dtbacm": [
