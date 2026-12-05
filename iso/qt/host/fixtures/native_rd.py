@@ -184,7 +184,6 @@ class H(http.server.BaseHTTPRequestHandler):
         if w in ('debian/status', 'debian/apps', 'debian/icon') and rd('deb-apps') is None: return self.err(404, 'no Debian')
         if w == 'debian/status': return self.j({'ok': True, 'installed': 1, 'version': '13.7', 'running': 1})
         if w == 'debian/apps': return self.j({'ok': True, 'apps': [
-            {'id': 'starport-ge', 'name': 'Starport GE', 'wmclass': 'launcher.exe', 'mime': '', 'categories': 'Game;', 'icon': '', 'menu': True},
             {'id': 'wine', 'name': 'Wine Windows Program Loader', 'wmclass': '', 'mime': 'application/x-ms-dos-executable;application/x-msi;application/x-ms-shortcut;application/x-bat;', 'categories': '', 'icon': '', 'menu': False}]})
         if w == 'debian/icon': return self.err(404, 'no picture')
         if w == 'desktop/apps':
