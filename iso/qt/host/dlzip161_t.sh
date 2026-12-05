@@ -35,6 +35,9 @@ with zipfile.ZipFile(d + '/big.zip', 'w', zipfile.ZIP_DEFLATED) as z:
 with zipfile.ZipFile(d + '/many.zip', 'w') as z:
     for k in range(20005): z.writestr('f/%05d.txt' % k, '')
 open(d + '/notzip.zip', 'w').write('this is not a zip archive\n')
+# 1.6.3 Part 26, item 2: a long name kept whole on the disk, one past the file system's 255 bytes with a free name, a tab in a name
+with zipfile.ZipFile(d + '/names.zip', 'w') as z:
+    z.writestr('L' * 250 + '.txt', 'long'); z.writestr('tab\there.txt', 'tab'); z.writestr('ok.txt', 'ok')
 EOF
 mkdir -p $T/z/outside
 for U in infozip busybox; do
@@ -62,6 +65,13 @@ for U in infozip busybox; do
 	ok "$U: the hidden folder is gone, nothing else left" "$([ -z "$(ls -A $A | grep '^\.')" ] && echo 1)" "$(ls -A $A)"
 	ok "$U: the lines kept for rudolfd (no progress lines)" "$(grep -q '^file Made Up Game/readme.txt	' $DLZIP_OUT && ! grep -q '^progress' $DLZIP_OUT && tail -1 $DLZIP_OUT | grep -qx 'done 6 8042' && echo 1)" "$(cat $DLZIP_OUT)"
 	[ $ROOT = 1 ] && ok "$U: unpacked as the desktop user, not as root" "$([ "$(stat -c %U "$A/level 1.dat")" = $ME ] && [ "$(find $A -user root | wc -l)" = 0 ] && echo 1)" "$(ls -ln $A)"
+	# 1.6.3 Part 26, item 2: names kept as they are, cut only where the file system refuses them; what is left out said with a count
+	L240=$(printf 'L%.0s' $(seq 250)); : > "$A/$L240.txt"; [ $ROOT = 1 ] && chown $ME "$A/$L240.txt"
+	o=$(run names.zip)
+	ok "$U: a 254-letter name taken already: its free name would pass 255 bytes, so it is cut to file (2).txt (only then), said in its line" "$(echo "$o" | grep -q "^file $L240.txt	file (2).txt	4$" && [ "$(cat "$A/file (2).txt")" = long ] && [ ! -s "$A/$L240.txt" ] && echo 1)" "$(echo "$o" | grep -v progress | cut -c1-120)"
+	if [ $U = busybox ]; then ok "$U: a name with a tab in it is left out and counted (left 1)" "$(echo "$o" | grep -qx 'left 1 names with a new line or a tab in them' && grep -qx 'left 1 names with a new line or a tab in them' $DLZIP_OUT && [ -f $A/ok.txt ] && echo 1)" "$o"
+	else ok "$U: a tab in a name is written by Info-ZIP itself as ^I (nothing left out)" "$(! echo "$o" | grep -q '^left ' && echo 1)" "$o"; fi
+	rm -f "$A/$L240.txt" "$A/file (2).txt" "$A/ok.txt" $A/tab*
 	# refused
 	# (BusyBox's unzip drops ".." and a leading "/" from the names itself, also in its list: those land inside the folder)
 	o=$(run dotdot.zip); if [ $U = busybox ]; then ok "$U: an entry with .. lands inside (BusyBox drops the ..)" "$(echo "$o" | grep -q '^file escape.txt	escape.txt	7$' && echo 1)" "$o"

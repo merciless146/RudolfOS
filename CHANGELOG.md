@@ -24,6 +24,13 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   Close), closing a workspace's windows as their ✕ does and each monitor back to the workspace it showed before, priority in the
   same colour; the account's choice is the page's (rudolfd's desktop settings give it, the shell's changes are kept through its
   hidden page), so both engines show the same buttons (iso/qt/native/ws163_t.js). The preview and dragging follow on Native.
+- Changed: an extraction says what it changed (1.6.3 Part 26, item 2). Archive Manager's window and its notification end with
+  "3 names were changed: readme.txt → readme (2).txt, …", and with how many names (no free name, a new line or a tab in them)
+  and links were left out (rudolfd's `dl/unzipped` now answers `skipped` and `links`). On the disk a name is kept as it is
+  however long: it was cut to "file.ext" past 200 letters, and now only a free name that would pass the file system's 255 bytes
+  is cut. File Explorer's own Extract here for a small ZIP says the same, and a second file whose name differs from another
+  only in case gets a free name ("A - COPY.TXT") instead of overwriting the first. C:'s capitals stay its own rule, not counted
+  as a change. (dlzip161_t.sh, dlzip161api_t.sh 55, 56, dlzip61_t.js 39, 40, zipnames163_t.js.)
 - Security: an account's folder on the disk answers only the account signed in (1.6.3 Part 25). rudolfd's `home/*` requests
   compared `acct=` with nothing, so once a folder was open any page of the desktop could read or change it by naming it; now
   every request that names a folder is refused (403) unless it is the signed-in account's own (the very same id: ids that differ
