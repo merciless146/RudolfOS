@@ -635,6 +635,13 @@ device open, so the switch stops it before unloading the camera's driver and sta
   the library and the offset now, as the App Store's crash list already did ("… stopped (segmentation fault in
   libc.so.6+7f3c1a200000+1a0000)"): only that, never memory contents, a program's arguments or a register dump
   (crashwhere163_t.sh).
+- Fixed: **on the native desktop, a sign-in page opened in a plain Chromium window** (the owner: "a regular occurrence for a
+  while": `gh auth login`'s github.com/login/device, and "Sign in with Google" from a site in Oracle, in a window with
+  Chromium's own tab strip and address bar). The page still sent the sites that sign in, and every `window.open` pop-up, to the
+  1.2 browser window, and stepped aside only for Oracle's own real tabs, which the native desktop's pages never have although
+  its Oracle is Rudolf's Chromium with real tabs already. On Native they open in Oracle now (a window of its own, as any Oracle
+  link there, the firewall asked first); Lite (WebKit without real tabs) keeps the browser window, and Chromium mode is unchanged
+  (nativesignin163_t.js).
 
 ## 1.6.2 (in progress)
 Summary: In progress.

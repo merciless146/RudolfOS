@@ -1,0 +1,23 @@
+name: Native sign-in pages in Oracle (1.6.3)
+# The owner: on Native, gh auth login's page (github.com/login/device) and "Sign in with Google" from a site in Oracle opened in a
+# plain Chromium window ("… - Chromium", its own tab strip and address bar). desktop/web25.js sent the sites that sign in, and every
+# window.open pop-up, to the 1.2 browser window, and stepped aside only for Oracle's real tabs (rtOn), which Native's pages never have
+# although Native's Oracle is Rudolf's Chromium with real tabs. nativesignin163_t.js: on Native they open in Oracle (a window of its
+# own, the firewall asked first); Lite keeps the browser window; Chromium mode is unchanged (with the shell, and without it).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['nativesignin163']
+  pull_request:
+    paths: ['desktop/web25.js', 'iso/qt/shell2/nativesignin163_t.js', '.github/workflows/nativesignin163-check.yml']
+permissions: {contents: read}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "nativesignin163_t.js: Native opens sign-in pages and pop-ups in Oracle, Lite and Chromium as before"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/nativesignin163_t.js
