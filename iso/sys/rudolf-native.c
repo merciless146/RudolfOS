@@ -7336,6 +7336,8 @@ static char *PT_IDS;           /* the requests rudolfd listed last: id,id,... */
 #define BG_K "do-bg"
 static gint64 BG_OPEN_T;   /* (when it was asked for, or its process stopped and it loads again) */
 static gint64 BG_BUSY_T;   /* (since when another page has been starting, while it is not there) */
+static int BG_WAIT = 90;   /* 1.6.3 (the owner's ThinkPad, 2026-12-04: closed at 90 s and opened again, every 90 s for half an hour, a page that needed longer
+                              never started): how long it is given, twice as long each time it did not start (up to 10 minutes), 90 s again once it has */
 /* 1.6.1 (the owner's Vivobook, 2026-11-20: the memory rose at the start, every page loading the whole desktop at once, 400-470 MB
    each at its peak): a page still loading, or opened in the last 4 s (its scripts still starting after the load), keeps the
    hidden pages the shell opens by itself (the portal's, the desktop's service page) waiting, so their peaks do not come together */
@@ -7363,7 +7365,10 @@ static void bg_tick(void)
 	AppWin *p = bg_page(); gint64 now = g_get_monotonic_time(); int busy = page_starting(now);
 	if (p || !busy) BG_BUSY_T = 0; else if (!BG_BUSY_T) BG_BUSY_T = now;
 	if (!p) { if ((!BG_OPEN_T || now - BG_OPEN_T > 10 * G_USEC_PER_SEC) && (!busy || now - BG_BUSY_T >= 10 * G_USEC_PER_SEC)) bg_open(); }
-	else if ((!p->sready || !p->pready) && BG_OPEN_T && now - BG_OPEN_T > 90 * G_USEC_PER_SEC) { fprintf(stderr, "rudolf-native: the shell's hidden page did not start: again\n"); appwin_close_now(p); BG_OPEN_T = 0; }
+	else if ((!p->sready || !p->pready) && BG_OPEN_T && now - BG_OPEN_T > (gint64)BG_WAIT * G_USEC_PER_SEC) {
+		fprintf(stderr, "rudolf-native: the shell's hidden page did not start in %d s (%s%s): again, given %d s\n", BG_WAIT, p->sready ? "" : "no service page", p->sready || p->pready ? (p->pready ? "" : "no portal page") : ", no portal page", BG_WAIT * 2 > 600 ? 600 : BG_WAIT * 2);
+		BG_WAIT = BG_WAIT * 2 > 600 ? 600 : BG_WAIT * 2; appwin_close_now(p); BG_OPEN_T = 0; }
+	else if (p->sready && p->pready) BG_WAIT = 90;
 }
 /* a single action for the hidden page: K, the rest of its address and its file as its own page (#app=K) would have had them, run there
    (oneapp59.js __oaDo, which tells the shell when it is done, op "done", as that page did); a page of its own when the hidden page is

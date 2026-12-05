@@ -30,6 +30,7 @@
 #pragma GCC diagnostic pop
 
 RuiWin *SW; char ACCT[80], ME[64], ROLE[16];
+extern int SET_UNREAD;   /* (1.6.3: set_stored) */
 static const SetLook *L_(void) { return &LOOK[RUI.dark ? 1 : 0]; }
 #define LK (L_())
 static double Z(void) { return RUI.z; }
@@ -47,15 +48,29 @@ const char *set_engine_now(void)
 
 /* ------------------------------------------------------------------ the page's storage (rudolfd's copy, lsync) */
 const char *set_jstr(RuiJ *o, const char *k, const char *d) { const char *v = rui_jstr(o, k); return v ? v : d; }
-static RuiJ *ls_get(const char *k)
+/* a value of rudolfd's copy: the object, NULL when there is none; *bad set when it could not be read (rudolfd did not answer, or
+   the value is there and is not an object this reader takes) */
+static RuiJ *ls_get(const char *k, int *bad)
 {
 	char *e = g_uri_escape_string(k, NULL, TRUE), p[300]; snprintf(p, sizeof p, "/api/lsync?key=%s", e); g_free(e);
-	RuiJ *r = rui_get(p); const char *v = rui_jstr(r, "v"); RuiJ *o = v ? rui_jparse(v) : NULL; rui_jfree(r); return o;
+	char *t = NULL; size_t tn = 0; int c = rui_http("GET", p, NULL, 0, &t, &tn); RuiJ *r = c == 200 && t ? rui_jparse(t) : NULL; g_free(t);
+	/* (said where the native desktop's log keeps it, so the next time it happens it says why) */
+	if (!r) { *bad = 1; set_note("read failed %s: %d", k, c); fprintf(stderr, "rudolf-settings: the saved settings could not be read (HTTP %d, %zu bytes): nothing will be saved\n", c, tn); return NULL; }
+	const char *v = rui_jstr(r, "v"); RuiJ *o = v ? rui_jparse(v) : NULL;
+	if (v && !o) { *bad = 1; set_note("unreadable %s (%zu bytes)", k, strlen(v)); fprintf(stderr, "rudolf-settings: the saved settings (%zu bytes) are not an object this reader takes: nothing will be saved\n", strlen(v)); }
+	rui_jfree(r); return o;
 }
+/* 1.6.3 (the owner, 2026-12-04: on Native, Dark mode (locked) applied in Settings put the whole desktop back to its defaults, and System
+   Settings showed GMT+0 for the time zone): when the account's settings could not be read, they were taken as empty, and Apply then
+   saved only the page's own keys over all of them. Now an account's settings are only ever taken from its own key (bd95set:ACCT; the
+   last settings, bd95set, only when the account has none yet, as the page does), and nothing is saved while they cannot be read
+   (SET_UNREAD: set_store refuses, and says so). */
+int SET_UNREAD;
 RuiJ *set_stored(void)
 {
-	char k[120]; snprintf(k, sizeof k, "bd95set:%s", ACCT); RuiJ *o = ACCT[0] ? ls_get(k) : NULL; if (!o) o = ls_get("bd95set");
-	return o ? o : rui_jparse("{}");
+	char k[120]; snprintf(k, sizeof k, "bd95set:%s", ACCT); int bad = 0; RuiJ *o = ACCT[0] ? ls_get(k, &bad) : NULL;
+	if (!o && !bad) o = ls_get("bd95set", &bad);
+	SET_UNREAD = bad; return o ? o : rui_jparse("{}");
 }
 static void jesc(GString *b, const char *s) { for (; *s; s++) { unsigned char c = *s; if (c == '"' || c == '\\') g_string_append_printf(b, "\\%c", c); else if (c < 32) g_string_append_printf(b, "\\u%04x", c); else g_string_append_c(b, c); } }
 char *set_jesc(const char *s) { GString *b = g_string_new(NULL); jesc(b, s ? s : ""); return g_string_free(b, FALSE); }
@@ -107,6 +122,7 @@ int set_store(const char *const *keys, const char *const *vals, int n)
 {
 	/* (persistS: the whole settings object, the keys changed, under bd95set and bd95set:ACCT, as one part of rudolfd's copy) */
 	GString *s = set_merged(keys, vals, n);
+	if (SET_UNREAD) { set_note("store refused: the settings could not be read"); g_string_free(s, TRUE); return 0; }   /* (never all of them replaced by a few) */
 	GString *b = g_string_new("{\"part\":1,\"set\":{\"bd95set\":\""); jesc(b, s->str); g_string_append(b, "\"");
 	if (ACCT[0]) { g_string_append(b, ",\"bd95set:"); jesc(b, ACCT); g_string_append(b, "\":\""); jesc(b, s->str); g_string_append(b, "\""); }
 	g_string_append(b, "}}"); int c = rui_post("/api/lsync", b->str, NULL, 0); set_note("store %d %s", c, s->str); g_string_free(b, TRUE); g_string_free(s, TRUE); return c;
@@ -455,7 +471,10 @@ void p_footer_update(void)
 }
 void p_footer_note(const char *t)
 {
-	if (!FOOT) return; char b[160]; snprintf(b, sizeof b, "✓ %s", rui_tr(t)); gtk_label_set_text(GTK_LABEL(FOOTST), b); gtk_style_context_add_class(gtk_widget_get_style_context(FOOTST), "ok");
+	if (!FOOT) return; char b[200];
+	if (SET_UNREAD) { snprintf(b, sizeof b, "%s", rui_tr("Your settings could not be read, so nothing was saved: close Settings and open it again."));   /* (1.6.3: set_store refused) */
+		gtk_label_set_text(GTK_LABEL(FOOTST), b); set_note("footer refused %s", t); return; }
+	snprintf(b, sizeof b, "✓ %s", rui_tr(t)); gtk_label_set_text(GTK_LABEL(FOOTST), b); gtk_style_context_add_class(gtk_widget_get_style_context(FOOTST), "ok");
 	if (FNOTE) g_source_remove(FNOTE); FNOTE = g_timeout_add(2500, fnote_end, NULL); set_note("footer %s", t);
 }
 static void foot_do(int i, void *d) { int what = GPOINTER_TO_INT(d); if (i == 1 && FACT) FACT(what); else set_note("footer %d cancelled", what); p_footer_update(); }
