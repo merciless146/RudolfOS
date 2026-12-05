@@ -70,7 +70,9 @@ function deskIconsDlg(){if(!USER)return;const W=win('Desktop icons','🖥️',38
  function draw(){const q=Q.value.trim().toLowerCase(),hit=n=>!q||n.toLowerCase().includes(q);L.innerHTML='';
   const o=own().filter(x=>hit(x.name));if(o.length){head('The desktop\'s icons');o.forEach(x=>row(x.icon,x.name,()=>deskVisible(x.d),v=>v?deskRestore(x.d):deskRemove(x.d)))}
   const a=keys().filter(k=>hit(APPS[k].name));if(a.length){head('Other apps');a.forEach(k=>row(APPS[k].icon||'',APPS[k].name,()=>deskHasApp(k),v=>{if(v)deskAdd(k);else{const d=deskIconFor(k);d&&deskRemove(d)}}))}}
- W.body.querySelector('.rst').onclick=()=>{svj(DESKHIDE(),[]);svj(DESKADD(),[]);deskApply();draw()};
+ /* 1.6.3 (the owner, 2026-12-04: Restore the standard icons took Steam, Discord, Claude and Freebuff off the desktop): the standard icons
+    hidden are shown again; the apps' shortcuts this account put on the desktop (installed apps, Add to desktop) stay */
+ W.body.querySelector('.rst').onclick=()=>{svj(DESKHIDE(),[]);deskApply();draw()};
  Q.oninput=draw;W.body.querySelector('.ok').onclick=()=>W.close();draw();return W}
 /* the desktop icon's menu: Remove from desktop for app shortcuts */
 {const _im=iconMenu;iconMenu=function(d,x,y){const sel=deskIcons().filter(i=>i.classList.contains('sel'));

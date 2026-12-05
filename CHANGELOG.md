@@ -8,6 +8,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: Desktop icons… › Restore the standard icons also took the apps you had put on the desktop away (installed apps such as
+  Steam, Discord, Claude): it now only brings back the standard icons you had hidden.
 - Fixed: **the native Settings could put the whole desktop back to its defaults.** When it could not read the account's saved
   settings, it took them as empty, and Apply then saved only its own change over all of them (on the owner's ThinkPad: the
   background, the picture and the time zone gone). It now saves nothing while they cannot be read, says so in its footer, and
