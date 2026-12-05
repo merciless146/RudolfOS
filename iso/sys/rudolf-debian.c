@@ -2,7 +2,10 @@
  * Run by rudolfd as root. GPL-2.0-or-later.
  *
  *   rudolf-debian status                    installed=, version=, running=, size= (key=value lines)
- *   rudolf-debian setup PASSWORD-FILE       download, check, unpack /persist/debian; set the Linux password
+ *   rudolf-debian setup PASSWORD-FILE [--tools FILE]   download, check, unpack /persist/debian; set the Linux password;
+ *                                           (1.6.3 Part 33) then install the starting tools named in FILE (ids of TOOLS, one
+ *                                           a line; anything else refused before setup starts)
+ *   rudolf-debian tools                     (1.6.3 Part 33) the starting tools setup can install (JSON): the page's list
  *   rudolf-debian start | stop              the namespaces' first process (started by any command on demand)
  *   rudolf-debian run [--root] [--cwd D] [--log FILE] [--bg] [--nonet] [--only D] -- CMD ARGS...   (--nonet: no network;
  *                                           1.6.1 --only D: nothing of the person's but the folder D, for Blitzen's programs)
@@ -579,12 +582,107 @@ static void base_url(char *u, size_t n)
 	free(t);
 }
 static int run_in(int root, const char *in, char *const argv[]);
-static int cmd_setup(const char *pwfile)
+
+/* ------------------------------------------------------------------ 1.6.3 Part 33: the starting tools
+   The owner (2026-12-03): Debian's setup offers starting tools to tick. ONE fixed list, here: the page's list is this one
+   (rudolf-debian tools, through rudolfd's debian/tools), and setup takes only ids from it (tools_parse), so a page cannot
+   have setup install anything else as root: the packages apt is given are this list's, never a word of the request's.
+   "def": ticked at first. Sizes (KB) are about what apt downloads and what it takes on the disk, without Debian's
+   "Recommends" (setup installs with --no-install-recommends, so the sizes hold). mkdebian.sh puts sudo, curl,
+   ca-certificates, nano and less in the image already (1.6.3 Part 21): ticked, they cost nothing; setup installs only what
+   Debian does not have yet, and needs no network when that is nothing. */
+static const struct tool { const char *id, *pkgs[3], *label, *line; int def, down_kb, disk_kb; } TOOLS[] = {
+	{ "sudo", { "sudo" }, "Debian's own sudo", "Remembers your password for 15 minutes", 1, 1900, 6300 },
+	{ "curl", { "curl", "ca-certificates" }, "curl and ca-certificates", "Downloads, and HTTPS", 1, 600, 1500 },
+	{ "nano", { "nano" }, "nano", "A simple text editor", 1, 700, 2900 },
+	{ "less", { "less" }, "less", "Long output a page at a time; man and git use it", 1, 200, 500 },
+	{ "git", { "git" }, "git", "Version control", 0, 9500, 46000 },
+	{ "wget", { "wget" }, "wget", "Downloads from the command line", 0, 1000, 3900 },
+	{ "ssh", { "openssh-client" }, "openssh-client (ssh)", "Connect to other computers", 0, 1100, 5300 },
+	{ "python3", { "python3", "python3-pip" }, "python3 and python3-pip", "Python and its package installer", 0, 8800, 37000 },
+	{ "build-essential", { "build-essential" }, "build-essential (gcc, make)", "To build programs from their source", 0, 60000, 250000 },
+	{ "htop", { "htop" }, "htop", "See what is running", 0, 200, 500 },
+	{ "man", { "man-db" }, "man-db (manual pages)", "Manual pages: man ls", 0, 1500, 4000 },
+};
+#define NTOOLS ((int)(sizeof TOOLS / sizeof *TOOLS))
+static int tools_cmd(void)
 {
+	printf("{\"tools\":[");
+	for (int i = 0; i < NTOOLS; i++) {
+		printf("%s{\"id\":\"%s\",\"packages\":[", i ? "," : "", TOOLS[i].id);
+		for (int k = 0; k < 3 && TOOLS[i].pkgs[k]; k++) printf("%s\"%s\"", k ? "," : "", TOOLS[i].pkgs[k]);
+		printf("],\"label\":\"%s\",\"line\":\"%s\",\"default\":%s,\"download\":%d,\"disk\":%d}", TOOLS[i].label, TOOLS[i].line, TOOLS[i].def ? "true" : "false", TOOLS[i].down_kb, TOOLS[i].disk_kb);
+	}
+	printf("]}\n"); return 0;
+}
+static int tool_find(const char *id) { for (int i = 0; i < NTOOLS; i++) if (!strcmp(TOOLS[i].id, id)) return i; return -1; }
+/* the ids in FILE (one a line, at most one of each): their places in TOOLS in *sel; dies on anything not on the list, before
+   anything else of setup is done */
+static int tools_parse(const char *file, int sel[])
+{
+	int n = 0; size_t len = 0; char *t = slurp(file, &len); unlink(file);
+	if (!t) die("the starting tools could not be read");
+	if (len > 4096 || strlen(t) != len) die("refused: the starting tools are not a list of names");
+	for (char *sv, *l = strtok_r(t, "\n", &sv); l; l = strtok_r(NULL, "\n", &sv)) {
+		size_t k = strlen(l); while (k && (l[k - 1] == '\r' || l[k - 1] == ' ')) l[--k] = 0;
+		if (!k) continue;
+		int i = tool_find(l);
+		if (i < 0) { char safe[40]; size_t j = 0; for (const char *c = l; *c && j < sizeof safe - 1; c++) safe[j++] = isalnum((unsigned char)*c) || *c == '-' ? *c : '?'; safe[j] = 0;
+			die("refused: \"%s\" is not one of the starting tools (nothing was installed)", safe); }
+		int dup = 0; for (int m = 0; m < n; m++) if (sel[m] == i) dup = 1;
+		if (!dup) sel[n++] = i;
+	}
+	free(t); return n;
+}
+/* 1.6.3 Part 33: how a command runs inside Debian as its root (the host test runs it in a chroot instead) */
+static int (*tools_run)(int root, const char *in, char *const argv[]) = run_in;
+/* is the package installed in Debian already? */
+static int pkg_have(const char *pkg)
+{
+	/* (the name is one of TOOLS's, never the request's) */
+	char cmd[300]; snprintf(cmd, sizeof cmd, "[ \"$(dpkg-query -W -f='${db:Status-Status}' '%s' 2>/dev/null)\" = installed ]", pkg);
+	char *b[] = { "/bin/sh", "-c", cmd, NULL };
+	return tools_run(1, NULL, b) == 0;
+}
+/* apt-get install -y --no-install-recommends PKGS..., as Debian's root, non-interactive; its own lines go to the log */
+static int apt_install(const char *const pk[], int n)
+{
+	char *a[40]; int k = 0;
+	a[k++] = "/usr/bin/env"; a[k++] = "DEBIAN_FRONTEND=noninteractive"; a[k++] = "/usr/bin/apt-get"; a[k++] = "install"; a[k++] = "-y"; a[k++] = "--no-install-recommends";
+	for (int i = 0; i < n && k < 38; i++) a[k++] = (char *)pk[i];
+	a[k] = NULL; return tools_run(1, NULL, a);
+}
+/* "Installing your starting tools": what Debian does not have yet of the chosen ones, from the network Debian has. Never a
+   half-set-up Debian: Debian is set up and ready before this, and stays so whatever happens here; what could not be
+   installed is said, with the one line that adds it later. 0: all there; 1: some missing (said). */
+static int tools_install(const int sel[], int n)
+{
+	const char *want[40]; int nw = 0;
+	for (int i = 0; i < n; i++) for (int k = 0; k < 3 && TOOLS[sel[i]].pkgs[k]; k++) if (nw < 40 && !pkg_have(TOOLS[sel[i]].pkgs[k])) want[nw++] = TOOLS[sel[i]].pkgs[k];
+	if (!nw) { say("tools all there"); return 0; }
+	say("step Installing your starting tools");
+	char *up[] = { "/usr/bin/env", "DEBIAN_FRONTEND=noninteractive", "/usr/bin/apt-get", "update", NULL };
+	tools_run(1, NULL, up);
+	if (apt_install(want, nw)) for (int i = 0; i < nw; i++) { const char *one[] = { want[i] }; apt_install(one, 1); }   /* (one at a time: which ones failed) */
+	char miss[600] = "", line[700] = "sudo apt install"; int nm = 0;
+	for (int i = 0; i < n; i++) {
+		int all = 1; for (int k = 0; k < 3 && TOOLS[sel[i]].pkgs[k]; k++) if (!pkg_have(TOOLS[sel[i]].pkgs[k])) all = 0;
+		if (all) continue;
+		snprintf(miss + strlen(miss), sizeof miss - strlen(miss), "%s%s", nm++ ? ", " : "", TOOLS[sel[i]].label);
+		for (int k = 0; k < 3 && TOOLS[sel[i]].pkgs[k]; k++) snprintf(line + strlen(line), sizeof line - strlen(line), " %s", TOOLS[sel[i]].pkgs[k]);
+	}
+	if (!nm) { say("tools installed"); return 0; }
+	say("tools missing %s", miss); say("tools later %s", line);
+	return 1;
+}
+
+static int cmd_setup(const char *pwfile, const char *toolsfile)
+{
+	char *pw = slurp(pwfile, NULL); unlink(pwfile);   /* (taken at once: never left behind, whatever is refused below) */
+	int sel[NTOOLS], nsel = toolsfile ? tools_parse(toolsfile, sel) : 0;   /* (1.6.3 Part 33: refused here, before anything) */
 	if (getuid()) die("run as root");
 	if (access("/persist", W_OK) || system("mountpoint -q /persist")) die("Debian needs an installed Rudolf OS (a data partition); it cannot be kept on a live disc");
 	struct statvfs v; if (!statvfs("/persist", &v) && (unsigned long long)v.f_bavail * v.f_frsize < 600ull << 20) die("not enough free space: Debian needs at least 600 MB");
-	char *pw = slurp(pwfile, NULL); unlink(pwfile);
 	if (!pw) die("no password given");
 	char *nl = strchr(pw, '\n'); if (nl) *nl = 0;
 	if (strlen(pw) < 4 || strchr(pw, ':')) die("the password needs at least 4 characters and no ':'");
@@ -626,6 +724,12 @@ static int cmd_setup(const char *pwfile)
 	char *a2[] = {"/bin/sh", "-c", "for f in .bashrc .profile .bash_logout; do [ -e \"$HOME/$f\" ] || cp /etc/skel/$f \"$HOME/\"; done", NULL};
 	run_in(0, NULL, a2);
 	write_str(RUND "/apps-changed", "1");
+	/* 1.6.3 Part 33: the starting tools, once Debian is ready (it stays ready whatever happens here) */
+	if (nsel && tools_install(sel, nsel)) {
+		char line[700] = "sudo apt install"; for (int i = 0; i < nsel; i++) for (int k = 0; k < 3 && TOOLS[sel[i]].pkgs[k]; k++) if (!pkg_have(TOOLS[sel[i]].pkgs[k])) snprintf(line + strlen(line), sizeof line - strlen(line), " %s", TOOLS[sel[i]].pkgs[k]);
+		say("done Debian %s is ready; some starting tools could not be installed (no network?): add them later with %s", ver, line);
+		return 0;
+	}
 	say("done Debian %s is ready", ver);
 	return 0;
 }
@@ -1514,7 +1618,7 @@ static int wine_addons(void)
 #ifndef RUDOLF_DEBIAN_NO_MAIN   /* (a test builds run_only alone: iso/qt/host/blzrun161_t.sh) */
 int main(int argc, char **argv)
 {
-	if (argc < 2) { fprintf(stderr, "usage: rudolf-debian status|setup|passwd|start|stop|run|pty|apps|launch|update|remove\n"); return 1; }
+	if (argc < 2) { fprintf(stderr, "usage: rudolf-debian status|setup|tools|passwd|start|stop|run|pty|apps|launch|update|remove\n"); return 1; }
 	const char *c = argv[1];
 	if (getuid() != 0) die("run as root");
 	umask(022);
@@ -1528,7 +1632,8 @@ int main(int argc, char **argv)
 		printf("gecko=%d\n", installed() && gecko_there());   /* 1.6.3 Part 23 */
 		return 0;
 	}
-	if (!strcmp(c, "setup")) { if (argc < 3) die("setup PASSWORD-FILE"); return cmd_setup(argv[2]); }
+	if (!strcmp(c, "setup")) { if (argc != 3 && !(argc == 5 && !strcmp(argv[3], "--tools"))) die("setup PASSWORD-FILE [--tools FILE]"); return cmd_setup(argv[2], argc == 5 ? argv[4] : NULL); }
+	if (!strcmp(c, "tools")) return tools_cmd();   /* 1.6.3 Part 33 */
 	if (!strcmp(c, "start")) { printf("%d\n", start()); return 0; }
 	if (!strcmp(c, "rebind")) return cmd_rebind();
 	/* 1.5.6: installing a downloaded package (the installation wizard). The file is one of the person's own
