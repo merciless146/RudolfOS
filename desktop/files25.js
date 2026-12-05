@@ -44,9 +44,12 @@ const MIMEX={PNG:'image/png',JPG:'image/jpeg',JPEG:'image/jpeg',GIF:'image/gif',
 const TEXTE=/^(TXT|LUA|MD|CSV|JSON|HTML?|CSS|JS|BAT|CFG|INI|XML|LOG|RSHEET|RDECK|SVG|DOC)$/;
 async function vfsToZip(paths){const z=new JSZip();const add=(p,v,pre)=>{if(isDir(v)){const f=z.folder(pre+p.at(-1));for(const k in v)add([...p,k],v[k],pre+p.at(-1)+'/')}else if(typeof v=='string'&&v.startsWith('rudolfdisk:')){}else{if(typeof v=='string'&&v.startsWith('data:'))z.file(pre+p.at(-1),dataToBlob(v));else z.file(pre+p.at(-1),String(v))}};paths.forEach(p=>add(p,node(p),''));return z.generateAsync({type:'blob',compression:'DEFLATE'})}
 async function blobToDataURL(b){return new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}
-async function zipToVfs(zipData,dest){const z=await JSZip.loadAsync(typeof zipData=='string'?dataToBlob(zipData):zipData);let n=0;
- for(const name of Object.keys(z.files)){const f=z.files[name];const parts=name.split('/').filter(Boolean).map(x=>x.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60));if(!parts.length)continue;let d=dest;for(const p of parts.slice(0,-1)){if(!isDir(d[p]))d[p]={};d=d[p]}
-  const last=parts.at(-1);if(f.dir){if(!isDir(d[last]))d[last]={};continue}const e=ext(last);
+/* (1.6.3 Part 26, item 2) the names it changed, [in the ZIP, on C:], kept in zipToVfs.changed for the message: a cut, a character a
+   name on C: cannot hold, or a free name for a second file whose name differs only in case (it overwrote the first before) */
+async function zipToVfs(zipData,dest){const z=await JSZip.loadAsync(typeof zipData=='string'?dataToBlob(zipData):zipData);let n=0;const ch=zipToVfs.changed=[];
+ for(const name of Object.keys(z.files)){const f=z.files[name];const raw=name.split('/').filter(Boolean),parts=raw.map(x=>x.toUpperCase().replace(/[\\:*?"<>|]/g,'_').slice(0,60));if(!parts.length)continue;let d=dest;for(const p of parts.slice(0,-1)){if(!isDir(d[p]))d[p]={};d=d[p]}
+  let last=parts.at(-1);if(f.dir){if(!isDir(d[last]))d[last]={};continue}const e=ext(last);
+  if(last in d)last=uniq(d,last);if(last!==raw.at(-1).toUpperCase())ch.push([raw.at(-1),last]);
   if(TEXTE.test(e)&&e!='SVG')d[last]=await f.async('string');else{const b=await f.async('blob');d[last]=await blobToDataURL(new Blob([b],{type:MIMEX[e]||'application/octet-stream'}))}n++}
  fsSave();return n}
 /* ---------- the File Explorer window ---------- */
@@ -254,7 +257,7 @@ function wire(pn,el,r){const k=pkey(r.p);
   if(typeof dlZipExtract=='function'&&isDlRef(node(p)))return dlZipExtract(p);
   /* 1.6.3 (plan Part 10, item 1): a ZIP in the page larger than 1.5 MB goes to the disk first, then the same (dlzip61.js dlzToDisk) */
   if(typeof dlzToDisk=='function'&&await dlzToDisk(p))return dlZipExtract(p);
-  say('Extracting…');try{const d=node(p.slice(0,-1));const nm=uniq(d,p.at(-1).replace(/\.ZIP$/i,''));d[nm]={};const n=await zipToVfs(node(p),d[nm]);undo.push({t:'create',items:[{to:[...p.slice(0,-1),nm]}]});EXPL.forEach(f=>f());say(`Extracted ${n} file(s) to ${nm}.`)}catch(e){say('This ZIP file could not be read.',true)}}
+  say('Extracting…');try{const d=node(p.slice(0,-1));const nm=uniq(d,p.at(-1).replace(/\.ZIP$/i,''));d[nm]={};const n=await zipToVfs(node(p),d[nm]);undo.push({t:'create',items:[{to:[...p.slice(0,-1),nm]}]});EXPL.forEach(f=>f());say(`Extracted ${n} file(s) to ${nm}.${typeof dlzSaid=='function'?dlzSaid(zipToVfs.changed||[]):''}`)}catch(e){say('This ZIP file could not be read.',true)}}
  async function doDown(){const s=selPaths();if(!s.length)return say('Select a file to download.',true);if(s.length==1&&!isDir(node(s[0])))return saveOut(s[0].at(-1),node(s[0]));const b=await vfsToZip(s);saveOut((s.length==1?s[0].at(-1):'files')+'.zip',b)}
  async function doShare(){const s=selPaths().filter(p=>!isDir(node(p)));if(!s.length)return say('Select a file to share.',true);const files=s.map(p=>new File([dataToBlob(node(p))],p.at(-1).toLowerCase()));
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:s[0].at(-1)});return}}catch(e){if(e.name=='AbortError')return}
