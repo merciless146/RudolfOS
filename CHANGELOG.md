@@ -8,6 +8,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: Oracle without its real tabs ("github.com opened in a browser window": sign-ins sent to a separate window) on a
+  computer whose browser profile had lost its copy of the shell (the owner's ThinkPad: Default/iwa empty while Chromium still
+  had the shell installed, so "Failed to parse integrity block" at every start, and Chromium started with the shell's file does
+  not put it back). The session now puts it back with rudolf-shellfix, once per shell bundle, and forgets the remembered failure
+  when that works: Native's Oracle has its real tabs at once, Chromium mode's desktop at the next start (shellfix58_t.sh 6, 7).
 - Changed: WendigOS (the gaming and mobile edition: the newest kernel and Wayland) is now designated **3.0**, not 2.0 (the owner,
   2026-12-05), since Rudolf OS goes on past 1.x on its own numbers: its plan is `docs/plan-3.0.md` (was `plan-2.0.md`), and the
   living plans, AGENTS.md and the code's comments say 3.0. Released history and the owner's quoted words are kept as written.

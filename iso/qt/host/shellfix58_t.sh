@@ -29,4 +29,14 @@ ok "2. rudolf-shellfix: the new shell in the profile (exit $r)" $(inst $W/2.0.0.
 timeout 100 $W/fix "$CHROME" $W/prof $W/2.0.0.swbn $ID $NS >$W/log 2>&1; ok "3. again (already current): still fine" $(inst $W/2.0.0.swbn && [ $? = 0 ]; echo $?)
 timeout 100 $W/fix "$CHROME" $W/prof /bad/../x $ID $NS >/dev/null 2>&1; ok "4. a bad bundle path: refused (2)" $([ $? = 2 ]; echo $?)
 grep -q 'rudolf-shellfix' $ISO/sys/root/usr/lib/rudolf/session; ok "5. the session runs it when the profile's copy differs" $?
+# 1.6.3 (the owner's ThinkPad, 2026-12-05): the profile's copy of the shell gone (Default/iwa empty) while Chromium still has
+# it installed: at every start "Failed to parse integrity block: FILE_ERROR_FAILED", the shell's window gone 6 s in, and
+# starting Chromium with the file again does not bring it back ("App is already installed"), so Oracle had no real tabs
+rm -rf $W/prof/Default/iwa/*
+timeout 20 "$CHROME" $NS --user-data-dir=$W/prof --no-first-run --enable-features=IsolatedWebApps,IsolatedWebAppDevMode --install-isolated-web-app-from-file=$W/2.0.0.swbn about:blank >/dev/null 2>&1
+inst $W/2.0.0.swbn && echo "     (this Chromium put a missing copy back by itself)" || echo "     (this Chromium leaves the copy missing when started with the file: the ThinkPad's state)"
+timeout 100 $W/fix "$CHROME" $W/prof $W/2.0.0.swbn $ID $NS >$W/log 2>&1; r=$?
+ok "6. rudolf-shellfix: the shell back in a profile whose copy had gone (exit $r)" $(inst $W/2.0.0.swbn && [ $r = 0 ]; echo $?) "$(grep shellfix $W/log | tail -2)"
+grep -q 'shell_repair_tried' $ISO/sys/root/usr/lib/rudolf/session && grep -q 'copy has gone' $ISO/sys/root/usr/lib/rudolf/session
+ok "7. the session runs it when the profile's copy has gone too (once per bundle), and forgets the remembered failure when it works" $?
 echo "$P/$((P+F)) passed"; [ $F = 0 ]
