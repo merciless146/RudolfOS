@@ -37,6 +37,7 @@ Agents' time costs money, Claude's especially; waiting must not spend it.
   that touch them before the owner merges, and for plans and hard diagnosis.
   **The hardware checks** that wait on the owner's computers go to one Claude Code session of their own, in a
   conversation with the owner (the owner, 2026-11-29): its brief is [docs/hardware-session.md](docs/hardware-session.md).
+  Freebuff may also use the development link (the owner, 2026-12-04), under the rules for it below.
 - Every pull request's base is `main` (or `kryptonite` for WendigOS's held work), never another work branch: merging a
   PR into a work branch puts nothing in `main`.
 
@@ -138,6 +139,11 @@ Claude.
 - The development link to the laptop (the private `rudolfos-devlink` repository, whose own README describes it) is used
   only in a conversation with the owner, never by a scheduled task. Another session may be using it: take the next free
   command number. Read-only commands unless the owner asked for a change.
+- Freebuff may use the development link too (the owner, 2026-12-04), on the same terms: only in a conversation with the
+  owner, never by a scheduled task; read-only commands unless the owner asked for a change in that conversation (the owner
+  keeps the link in read-only mode while Freebuff uses it, so each command is shown to them first); the next free command
+  number. Its access is the link's own token on the owner's computer, given to git for the link's commands only: no
+  session sets up a credential helper or changes global git settings for it, and none prints, copies or moves the token.
 - Secure Boot on the Vivobook: never the firmware's Key Management, F9, or clearing keys.
 - Recovery (`recovery.efi`) is tested only with the owner present. The owner does the calls testing.
 - Nothing on a phone is flashed or unlocked without the owner's decision; the LG phone's diagnostic-port attempt is not
