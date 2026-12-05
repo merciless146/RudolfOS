@@ -4355,6 +4355,173 @@ then the same in Native's shell and checked against Chromium's pictures (Lite ru
 The owner's answers (2026-12-05): any phone or TV Rudolf OS recognises over Bluetooth or USB (item 2); six workspaces at most
 for now (item 3); a closed workspace's windows close and its processes end (item 3).
 
+## Parts 30 to 36, moved from 1.6.4 on 2026-12-05: the order
+The short, agent-only work of 1.6.4, moved (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief).
+- **Claude's scheduled task, in this order:** Part 30 (the development link never sends a session's keys: it stops the next leak
+  like 2026-12-03's) → Part 31 (Oracle's own Chromium with one bar: the shell's new permission is Claude's) → Part 32's rudolfd
+  request (the firmware list, read-only) → Part 33's setup request and its fixed package list (apt as root inside Debian).
+- **Freebuff's brief:** Part 34 (the four held transition suites: `main` merged into #955, #956, #961 and #964, their checks run
+  again) → Part 35 (View source) → Part 36 (windows coloured by the theme; Claude reviews the colours' contrast) → the pages of
+  Parts 32 and 33 once Claude's requests for them are merged. Claude reviews Freebuff's PRs that touch the security-critical parts.
+- **The owner's checks** stay in each part's checklist and each PR.
+
+### Part 30. The development link never sends a session's keys (from 1.6.4 Part 15, item 3)
+**Moved here from 1.6.4 (its Part 15, item 3) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). The item's text is as 1.6.4 had it; the rest of that part stays in 1.6.4.
+
+1. **The development link never sends a session's keys.** A devlink `sh` command runs as root and its output becomes a git
+   commit. Redacting by words in the script is not enough, as `res/000700.json` showed. rudolf-devlink therefore does three
+   things itself:
+   - it refuses `get` of the files that hold secrets: `/run/rudolf/native-session`, `native-locked`, rudolfd's token, the
+     keyring, `/persist/etc/fido/` and `/persist/etc/rekey/`, the devlink's own token, and the release keys' files;
+   - before writing a result, it replaces any exact copy of the values those files hold (the session's password key and
+     file key, in hex and base64, and rudolfd's token) in `stdout`, `stderr` and sent files with "(a secret, removed)";
+   - it notes in the result that it did, without saying where.
+
+   This is a last check, not permission to read those files: `docs/DEVLINK.md` says not to, for people and agents alike.
+### Part 31. Oracle's own Chromium shows one bar: the shell's window borderless, Chromium's ⋮ (and its "Uninstall Rudolf OS…") gone (from 1.6.4 Part 19, item 1)
+**Moved here from 1.6.4 (its Part 19, item 1) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). The item's text is as 1.6.4 had it; the rest of that part stays in 1.6.4.
+
+**Found since** (devlink 000792-000795, 2026-12-05): the second bar is in Oracle's own Chromium (encrypted pages on; Tor windows), whose profile already has `custom_chrome_frame` false: the strip with ⋮ is Chromium's own for an installed web app's window, which that setting does not remove. The shell asks for a **borderless** window (its manifest's display mode; Isolated Web Apps only) and is given the "window-management" permission it needs, as `rudolf-launch` already gives it pointer-lock; nothing else of the shell's permissions widens (Claude: the shell is part of the system's trust). With encrypted pages off and the shell in the desktop there is one bar already. The rest of 1.6.4 Part 19 (the ⋮ on Rudolf's bar for other apps, its switch) stays in 1.6.4.
+
+1. **Oracle, on all three engines, by default:** Chromium's own bar is gone (the shell's web app asks for no frame of its
+   own: its manifest's display mode, where the shell's bundle is built, so Chromium draws only the page), and what its ⋮
+   menu had moves into Oracle's ≡ menu: App info (as "About Oracle"), Copy address, Zoom (− 100 % + and full screen), Print…,
+   Find and edit. **Uninstall… is not carried over** (the shell is part of the system and is updated with it). Lite and
+   Chromium mode show the same single bar and the same menu (Chromium is the baseline: Native and Lite are compared with it).
+### Part 32. Device firmware, seen and not touched (gap 4)
+**Moved here from 1.6.4 (its Part 3) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). Its text is as 1.6.4 had it.
+
+Nothing here lists or updates firmware; a mainstream system does. The machines this is tested on — the Vivobook, the
+Asus desktop — have firmware that occasionally needs it, and today it is a manual job on another computer.
+- **1. `fwupd`, read-only, in the base layer.** `fwupd` with what it needs (libxmlb, libjcat, gusb, glib, libarchive,
+  libcurl's own copy already there), built by `iso/systools/mkfwupd.sh` the way `mkfprint.sh` builds libfprint: dpkg/ldd
+  discovery, named failures, its own budget, `ci_release.sh` failing over it. Two ways to run it, both narrow: the
+  daemon as a root helper asked by rudolfd (as `fprint` is), or `fwupdtool` run per request with its cache in
+  PERSIST — chosen by the size and by whether the daemon's D-Bus is worth it, with the answer written here when the
+  first PR is made. Either way: **CAP_DAC_READ_SEARCH and no more**, dropped before it reads a device, Landlock with
+  the confinement switch on, and nothing listens.
+- **2. Settings › Devices shows them.** Each device `fwupd` knows: its name, its vendor, its current firmware version,
+  and "Update available: VERSION" where there is one, with the update's vendor and its own notes' first lines. Nothing
+  is downloaded or written; the row says plainly what updating needs ("Update it on another computer with the vendor's
+  tool", or the vendor's own instructions) — and the flashing itself is not this part.
+- **3. The system report says them too,** so a report from a computer in trouble carries what its firmware is.
+- **4. Off unless asked.** The daemon (or the tool) is started only when the page is opened or the report is made;
+  nothing polls the firmware at idle or at start-up.
+- **The tests:** `iso/qt/host/fwupd164_t.sh` (new), with a stand-in `fwupdtool`'s own JSON (a laptop with three devices,
+  one having an update, one not supported): the page's rows, the report's section, the request refused for a standard
+  user when the daemon is the route, and the tool not started at idle (the process list before and after a session).
+  The screenshots against the web Settings under 2 %, light and dark.
+
+- **Where (2026-12-01):** beside 1.6.3 Part 19's Drivers page in Settings › Display, so a computer's drivers and its
+  firmware are found in one place; the same administrator check and the same way of saying what each would download.
+
+### Part 33. Debian's setup: starting tools chosen on its page (the owner, 2026-12-03 05:37 CST; both editions)
+**Moved here from 1.6.4 (its Part 11) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). Its text is as 1.6.4 had it.
+
+The owner, after 1.6.3 Part 21 (the Linux terminal's sudo stand-in, and "command not found" saying what to install): "Is there a way to
+make it and other choices as selectable options during the first-time setup wizard?" Then: "1.6.4 is fine." Debian's minimal image
+has no sudo of its own (Rudolf OS's stand-in asks for the password every time; Debian's remembers it 15 minutes), no curl, no
+ca-certificates, no editor, no less; the setup page (term26.js debSetupPage) asks only for the Linux password.
+1. **The page** (Freebuff: a page and its tests): under the password, "Starting tools", each a checkbox with one line of what it is
+   and about what it adds (download, space), the total updated as they are ticked:
+   - ticked: **Debian's own sudo** (remembers your password for 15 minutes), **curl and ca-certificates** (downloads, HTTPS), **nano**
+     (a simple text editor), **less** (long output a page at a time; man and git use it);
+   - not ticked: git, wget, openssh-client (ssh), python3 and python3-pip, build-essential (gcc, make), htop, man-db (manual pages).
+   Shown only where Debian is being set up (an administrator, the installed system), as the password is.
+2. **Setup installs them** (Claude: the setup request and rudolf-debian, which run apt as root inside Debian). debian/setup takes the
+   choices beside the password, as names from **one fixed list in Rudolf OS** (rudolf-debian.c, the page's list made from the same
+   one): anything not on it refused, never passed to apt, so a page cannot have setup install something else as root. After "Setting
+   up your account", a step "Installing your starting tools" (apt-get update, then apt-get install -y of the chosen ones, its
+   progress in the page's bar as apt's own lines), inside Debian as root (run_in), with the network Debian already has.
+   **Never a half-set-up Debian:** if there is no network, or a package fails, Debian is still set up and ready; the last step says
+   what was not installed and the one line that adds it later (`sudo apt install ...`; 1.6.3's command-not-found says so too), and
+   the page shows it. Debian's sudo installed this way replaces the stand-in in use at once (it runs /usr/bin/sudo first).
+3. **A Debian already set up** is not changed: it was set up without these; the terminal's command-not-found already says what to
+   install. (Settings › Apps › Linux may offer the same list later, for an installed Debian: not in this part.)
+4. **Tests:** the page (each box, the total, the list as sent, an administrator only); rudolf-debian with real Debian 13 as 1.6.3's
+   debterm163_t.sh makes it (a name not on the list refused before apt; the chosen ones installed from a stand-in APT repository on
+   the runner, so the test does not need Debian's mirrors; no network: Debian ready, the message and the line; Debian's sudo then
+   remembering the password: a second sudo within the minute asks nothing).
+- **Weight:** 0 in the images; the chosen tools are downloaded at setup (the defaults about 6 MB, about 20 MB on disk).
+- **The owner's checklist:** set Debian up on the Dell with the defaults: `sudo` twice in a row asks once; `curl https://example.com`
+  works; `nano` opens. And once with the network off: Debian is ready and says what to install later.
+- **The same idea in Rudolf OS's own first-start wizard** (its own choices, such as the desktop engine) is a separate piece of work,
+  not in this part.
+
+### Part 34. The transition suites held from 1.6.3 (1.6.3 Part 18; the owner, 2026-12-04 04:05 UTC: "wait for 1.6.4")
+**Moved here from 1.6.4 (its Part 17) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). Its text is as 1.6.4 had it.
+
+1.6.3's Part 18 (`docs/plan-1.6.3.md`) gave the transitions a choice of suites. Its first steps are in 1.6.3: the suite
+chooser (#879), Fade (#948) and menus closing with a Fade (#949). The owner stopped the rest on 2026-12-04 and held four built
+PRs for 1.6.4, each carrying a comment that says so:
+1. **#955 Zoom**, the third suite (the page, its tests and Settings' rows).
+2. **#956 Reveal**, the clip suite (the page, its tests and Settings' rows).
+3. **#961 None**, the fourth choice: no animation at all.
+4. **#964 The previews:** the panel's short preview of each suite.
+- **What is left:** merge `main` into each (they have stood since 2026-12-04, so expect conflicts in CHANGELOG and the built
+  page; CHANGELOG lines move under 1.6.4's heading), rerun their checks against Chromium's pictures, and the native side of each
+  suite where its PR left it to a later step (`iso/sys/litepoint.h`'s tables, as Fade's was). Freebuff (page and native drawing);
+  no security part.
+- **The owner's checklist:** each suite on all three engines, opening, closing, minimizing and maximizing a window and a menu,
+  with None leaving nothing animated.
+
+### Part 35. View page source in Oracle (from 1.6.4 Part 10, item 1)
+**Moved here from 1.6.4 (its Part 10, item 1) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). The item's text is as 1.6.4 had it; the rest of that part stays in 1.6.4.
+
+1. **View page source** (Freebuff: a page and its tests, with a model to follow). Ctrl+U, the page's right-click menu ("View page
+   source") and Oracle's menu open a new tab beside it, "view-source: ADDRESS", read only: the page's HTML as the server sent it,
+   with line numbers, colours for tags, attributes and comments, long lines wrapped (a switch), Find (Ctrl+F), and links in it
+   that open in a new tab (only http, https and relative addresses; never javascript:). The text is fetched again through the
+   tab's own session (its cookies, its proxy: Tor's in a Tor window, so nothing leaves outside Tor), from the cache when it is
+   there, as Chrome does; a page reached by a form's POST says it cannot be fetched again rather than sending the form a second
+   time. Shown only as text (textContent, never as HTML: Part 0's Trusted Types and htmlsinks.py stay clean); more than 10 MB is
+   cut, and says so. The same on the three engines (Chromium's baseline): the tab is Oracle's own page, not the engine's
+   view-source: (which a Controlled Frame may not navigate to, and which Lite's WebKit draws its own way). Tests: a stand-in site
+   (a page with a script, a comment, a link, a 12 MB page, a POST result), each case on Chromium and on Lite's WebKit.
+### Part 36. Windows coloured by the theme (the owner, 2026-12-03 21:51 CST; both editions)
+**Moved here from 1.6.4 (its Part 14) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). Its text is as 1.6.4 had it.
+
+The owner: "color theme selection in display properties should be able to change the color of the window's base-layer as
+well ... a checkbox should be enabled for that part of the desktop's windows to have theme-based colors instead of the
+defaults. Light-mode colors would be more pastel versions of the selected colors, where dark-mode colors would be fittingly
+dark similar to how the blue default window background currently is."
+
+Today a window's base layer is fixed: white in light mode (`--wbg:#fff`), dark navy in dark mode (`--wbg:#0f172a`, with
+`#111827` under the window's body and `#1e293b`/`#334155` for its panels and borders: desktop/styles25.css). Display
+Properties' Accent colour (`S.accent`: the picker and its swatches) colours buttons, selections and title bars, never the
+base layer.
+
+1. **The setting.** Under Accent colour, a checkbox: **"Colour the windows with the accent colour"** (`S.wtint`, off by
+   default, so nothing changes for anyone who does not choose it). Previewed at once like the other Display settings;
+   Apply and Revert as they are. Settings' search finds it ("window colour", "tint", "theme").
+2. **The colours, worked out from the accent, one function used everywhere** (`themeTint(accent, dark)`, in the page and
+   the same numbers in C for Native's shell and apps):
+   - **Light mode: a pastel of the accent.** The base layer the accent mixed far towards white (in OKLCH: lightness about
+     0.97, the accent's hue, chroma kept low, about 0.02-0.03); the body and panels a step deeper; borders a step deeper
+     again. Text stays the light theme's.
+   - **Dark mode: dark, like today's navy.** Lightness about 0.20 (today's `#0f172a` is about 0.21), the accent's hue,
+     chroma kept low (about 0.03-0.05, as the navy's), with the body, panels and borders in the same steps as today's
+     `#111827`/`#1e293b`/`#334155`.
+   - **Readable always:** each colour is checked against the text drawn on it (at least 4.5:1, 7:1 for body text in dark
+     mode), and moved in lightness until it passes. A grey or near-black accent gives a neutral tint; a very light or very
+     dark one is handled the same way.
+   - The default accent (`#2563eb`) in dark mode gives about today's navy, so switching it on with the default looks
+     almost the same.
+3. **What is tinted:** every window's frame and body, the dialogs (`.rmbox`), and the inactive title bar. What is **not**:
+   what a person writes or looks at (a document's page in WordPro, a spreadsheet's cells, Notepad's text area, a picture,
+   a website in Oracle), the Start menu, the taskbar and the flyouts (they keep theirs; if the owner wants them too, a
+   step of its own). High contrast always wins: with it on, the tint is off.
+4. **The three engines alike** (Chromium is the baseline): the page's CSS variables on Chromium and Lite; on Native,
+   rudolf-native's windows and the native apps through librudolf-ui (its colours from the same settings), drawn the same.
+5. **Tests:**
+   - the function: the five swatches and a set of hard accents (pure yellow, white, black, grey, a dark red), in light and
+     dark: the hue kept, the lightness in range, every contrast passing;
+   - Playwright pictures of Display Properties, File Explorer and a dialog with it off (unchanged from today's references)
+     and on, light and dark, two accents, on Chromium; Lite's and Native's against Chromium's;
+   - off by default: a fresh account's windows are exactly today's.
+6. **Who:** Freebuff (page and native drawing, with the page's own as the model); Claude reviews the colour function's
+   contrast checks.
+
 ## Not in 1.6.3 (rewritten for the final beta, 2026-12-03; the first version was written for the beta of 2026-11-29)
 What a 1.6.3 beta built from `main` today does not have, so that its limits are known before it goes out (docs/testing.md,
 "Before a beta", item 5). Everything below is either moved to a later version, waiting on the owner, or a part that ships
