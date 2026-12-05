@@ -38,6 +38,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("document.querySelector('#wwc .dwi').click();1"); await wait(2500);
   const m3 = await q("document.getElementById('wwm').textContent");
   ok('4. a download that failed is said (web pages stay white until it works)', /could not be downloaded/.test(m3) && /stay white/.test(m3), m3);
+  // 4a. a file the checksum refused: a failure too, never "Wine Gecko is added"
+  await q("window.fetch=window.fetch0;window.fetch0=window.fetch;const f3=window.fetch;window.fetch=(u,o)=>String(u).includes('/api/debian/wine')?(T.calls.push('debian/wine'),T.job={running:false,status:0,log:'Wine Gecko 2.47.4 (x86_64): the download did not match its checksum, not kept\\ndone Wine is installed\\n'},Promise.resolve(new Response('{\"ok\":true}',{headers:{'content-type':'application/json'}}))):f3(u,o);1");
+  await q("(()=>{const c=document.createElement('div'),m=document.createElement('p');c.id='wwd';m.id='wwdm';document.body.append(c,m);debWineCell(c,{wine:1,gecko:0},m,()=>{});document.querySelector('#wwd .dwi').click();return 1})()"); await wait(2500);
+  const m4a = await q("document.getElementById('wwdm').textContent");
+  ok('4a. a file the checksum refused is said as a failure, not as Wine Gecko added', /could not be downloaded/.test(m4a) && /stay white/.test(m4a) && !/Wine Gecko is added/.test(m4a), m4a);
   await q("window.fetch=window.fetch0;window.fetch0=window.fetch;const f2=window.fetch;window.fetch=(u,o)=>String(u).includes('/api/debian/wine')?(T.calls.push('debian/wine'),T.job={running:false,status:0,log:'Wine Gecko: this Wine wants Gecko 9.9.9, which Rudolf OS does not know yet\\ndone Wine is installed, but this Wine needs a Wine Gecko (web pages inside Windows programs) that this Rudolf OS does not know: it comes with an update of Rudolf OS\\n'},Promise.resolve(new Response('{\"ok\":true}',{headers:{'content-type':'application/json'}}))):f2(u,o);1");
   await q("(()=>{const c=document.createElement('div'),m=document.createElement('p');c.id='wwn';m.id='wwnm';document.body.append(c,m);debWineCell(c,{wine:1,gecko:0},m,()=>{});document.querySelector('#wwn .dwi').click();return 1})()"); await wait(2500);
   const m4 = await q("document.getElementById('wwnm').textContent");

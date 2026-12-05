@@ -73,6 +73,10 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   2026-12-03, after some menu choices). Wine draws such pages with Wine Gecko, which Debian's Wine neither includes nor downloads.
   Install Wine and Debian's updates now add it (about 110 MB from WineHQ, each file checked against Wine's own checksum), and
   Settings › Apps › Linux offers **Add Wine Gecko…** where Wine is already installed without it.
+- Fixed: **a 64-bit Windows program's web pages stayed white with Wine Gecko's 32-bit file already there** (docs/plan-1.6.3.md
+  Part 23, the owner's ThinkPad 2026-12-05: `/usr/share/wine/gecko` held only `wine-gecko-…-x86.msi`): the fetch now says which
+  of the two files failed and why, and a Windows program's start fetches the missing one again beside it, so it mends itself
+  without choosing Install Wine again; a file the checksum refused is no longer reported as added.
 - Fixed: **web pages saved to C: in Oracle, since Part 20 item 7** (the Oracle file check's QEMU 3a and 3c): shown from their own
   address (`/sp/ID/`), their frame no longer had the 1.6.0 owner refresh (Rudolf's Chromium 158 could leave a fresh window on
   "Opening PAGE.HTML…", a white page) nor Oracle's `tel:` and hover scripts (a phone number clicked asked nothing). Both are back:

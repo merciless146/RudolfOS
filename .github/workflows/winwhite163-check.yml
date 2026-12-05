@@ -10,8 +10,8 @@ on:
     branches: ['wine-gecko*']
   pull_request:
     paths: ['iso/sys/rudolf-debian.c', 'iso/sys/rudolf-wineaddons.h', 'iso/qt/host/winwhite163_t.sh', 'iso/qt/host/fixtures/winwhite.c',
-      'iso/qt/host/fixtures/wineaddons_sh.c', 'desktop/term26.js', 'iso/qt/shell2/winwhite163_t.js',
-      '.github/workflows/winwhite163-check.yml']
+      'iso/qt/host/fixtures/wineaddons_sh.c', 'iso/qt/host/fixtures/geckosrv.py', 'desktop/term26.js',
+      'iso/qt/shell2/winwhite163_t.js', '.github/workflows/winwhite163-check.yml']
 permissions: {contents: read}
 jobs:
   wine:
@@ -25,7 +25,7 @@ jobs:
           export DEBIAN_FRONTEND=noninteractive
           dpkg --add-architecture i386 && apt-get update -qq
           apt-get install -y -qq --install-recommends wine wine32:i386 wine64 >/dev/null
-          apt-get install -y -qq --no-install-recommends curl ca-certificates xvfb x11-apps imagemagick gcc libc6-dev libssl-dev gcc-mingw-w64-i686 binutils >/dev/null
+          apt-get install -y -qq --no-install-recommends curl ca-certificates xvfb x11-apps imagemagick gcc libc6-dev libssl-dev gcc-mingw-w64-i686 binutils python3 openssl >/dev/null
           wine --version; dpkg-query -W 'wine*' 'libwine*'
       - name: "winwhite163_t.sh: which is white, and Wine Gecko mends it"
         run: SHOTS=/tmp/shots sh iso/qt/host/winwhite163_t.sh

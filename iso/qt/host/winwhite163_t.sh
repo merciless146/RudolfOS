@@ -3,7 +3,8 @@
 # after a menu choice comes out as a plain white rectangle in Debian's Wine, as Rudolf OS installs it (rudolf-debian wine:
 # wine wine32:i386 wine64 with their recommends; Debian's own downloader of Wine Gecko is turned off), and that Wine Gecko put
 # where rudolf-debian puts it (/usr/share/wine/gecko) mends the embedded web page, in a new prefix and in one made before it.
-# Run as root in Debian trixie (winwhite163-check.yml's container), with Xvfb, mingw-w64, gcc, curl and ImageMagick installed;
+# Run as root in Debian trixie (winwhite163-check.yml's container), with Xvfb, mingw-w64, gcc, curl, python3, openssl and
+# ImageMagick installed;
 # it fetches Wine Gecko itself with rudolf-debian's own script (rudolf-wineaddons.h), from WineHQ: it needs the network.
 # Its own user (winwhite, as an account's own Linux user) and its own Xvfb (:96); it stops only what it started.
 set -u
@@ -56,6 +57,32 @@ echo damaged > $G86; sh $T/addons.sh > $T/a3.txt 2>&1; R3=$?
 ok "6. a damaged file is not taken as there: fetched again, and right" "$([ $R3 = 0 ] && grep -q 'x86): downloading' $T/a3.txt && [ "$(sha256sum < $G86 | cut -d' ' -f1)" = "$S86" ] && echo 1)" "$(cat $T/a3.txt)"
 ok "...and no partial download left beside it" "$([ -z "$(ls -A $GD | grep part)" ] && echo 1)" "$(ls -A $GD)"
 ok "...and the version fetched is noted for rudolf-debian's status (.rudolf-gecko)" "$([ "$(cat $GD/.rudolf-gecko 2>/dev/null)" = "$(basename "$G86" | sed 's/^wine-gecko-//; s/-x86.msi$//')" ] && echo 1)" "$(cat $GD/.rudolf-gecko 2>&1)"
+# 6a-6c (the owner's ThinkPad, 2026-12-05: /usr/share/wine/gecko held only wine-gecko-...-x86.msi, so 64-bit Windows programs
+# got no web pages): the fetch against a stand-in server, not WineHQ: whichever of the two files is missing is the only one
+# asked for; a file that fails its checksum is refused and said; with both there nothing is asked. RUDOLF_GECKO_URL is a test's
+# own (rudolf-debian clears the environment before it runs the fetch, so nothing on a computer can change where it comes from).
+PORT=${GECKO_PORT:-8633}; GE=https://127.0.0.1:$PORT; GV=$(cat $GD/.rudolf-gecko)
+V86=$(ls $GD/wine-gecko-*-x86.msi); V64=$(ls $GD/wine-gecko-*-x86_64.msi); B64=$(basename "$V64")
+mkdir -p $T/ok/wine/wine-gecko/$GV $T/bad/wine/wine-gecko/$GV
+cp "$V86" "$V64" $T/ok/wine/wine-gecko/$GV/; cp "$V86" $T/bad/wine/wine-gecko/$GV/
+echo damaged > $T/bad/wine/wine-gecko/$GV/$B64
+openssl req -x509 -newkey rsa:2048 -nodes -keyout $T/key.pem -out $T/cert.pem -days 1 -subj /CN=127.0.0.1 \
+	-addext subjectAltName=IP:127.0.0.1 2>/dev/null
+python3 $H/fixtures/geckosrv.py $T $T/cert.pem $T/key.pem $PORT > $T/srv.log 2>$T/srv.err & GP=$!
+timeout 10 sh -c "until grep -q ready $T/srv.log 2>/dev/null; do :; done"
+rm -f "$GD/$B64"
+RUDOLF_GECKO_URL=$GE/ok/wine/wine-gecko CURL_CA_BUNDLE=$T/cert.pem sh $T/addons.sh > $T/a6a.txt 2>&1; RA=$?
+QA=$(grep -c '^GET ' $T/srv.log)
+ok "6a. one file missing (the 32-bit one there): only the 64-bit one is asked for, and it is installed" "$([ $RA = 0 ] && grep -qx "Wine Gecko $GV (x86): already there" $T/a6a.txt && grep -qx "Wine Gecko $GV (x86_64): downloading, about 55 MB" $T/a6a.txt && [ "$QA" = 1 ] && grep -qx "GET /ok/wine/wine-gecko/$GV/$B64" $T/srv.log && [ "$(sha256sum < $GD/$B64 | cut -d' ' -f1)" = "$S64" ] && echo 1)" "$RA / $QA $(cat $T/a6a.txt)"
+rm -f "$GD/$B64"
+RUDOLF_GECKO_URL=$GE/bad/wine/wine-gecko CURL_CA_BUNDLE=$T/cert.pem sh $T/addons.sh > $T/a6b.txt 2>&1; RB=$?
+QB=$(( $(grep -c '^GET ' $T/srv.log) - QA ))
+ok "6b. a 64-bit file that fails Wine's checksum: refused and said, not kept, the note gone" "$([ $RB = 1 ] && grep -qx "Wine Gecko $GV (x86_64): the download did not match its checksum, not kept" $T/a6b.txt && grep -qx "Wine Gecko $GV: still missing: x86_64 (said above why): web pages inside those Windows programs stay blank; the next Windows program's start tries again" $T/a6b.txt && [ ! -e "$GD/$B64" ] && [ -z "$(ls -A $GD | grep part)" ] && [ ! -e $GD/.rudolf-gecko ] && [ "$QB" = 1 ] && echo 1)" "$RB / $QB $(cat $T/a6b.txt)"
+cp $T/ok/wine/wine-gecko/$GV/$B64 $GD/
+RUDOLF_GECKO_URL=$GE/ok/wine/wine-gecko CURL_CA_BUNDLE=$T/cert.pem sh $T/addons.sh > $T/a6c.txt 2>&1; RC=$?
+QC=$(( $(grep -c '^GET ' $T/srv.log) - QA - QB ))
+ok "6c. both files there and right: nothing is asked for, and the note is back" "$([ $RC = 0 ] && [ "$(grep -c 'already there' $T/a6c.txt)" = 2 ] && ! grep -q 'downloading' $T/a6c.txt && [ "$QC" = 0 ] && [ "$(cat $GD/.rudolf-gecko)" = "$GV" ] && echo 1)" "$RC / $QC $(cat $T/a6c.txt)"
+kill $GP 2>/dev/null; wait $GP 2>/dev/null
 # rudolf-debian status's gecko= (gecko_there), on a copy of the folder (the review of #929: any pair of files was taken as there)
 mkdir -p $T/deb/usr/share/wine && cp -a $GD $T/deb/usr/share/wine/
 printf '#define RUDOLF_DEBIAN_NO_MAIN\n#define ROOT "%s/deb"\n#include "%s/../../sys/rudolf-debian.c"\nint main(void) { printf("%%d\\n", gecko_there()); return 0; }\n' $T $H > $T/gt.c
@@ -65,6 +92,15 @@ echo 2.47.3 > $TG/.rudolf-gecko; g2=$($T/gt); cat $GD/.rudolf-gecko > $TG/.rudol
 mv $TG/wine-gecko-*-x86_64.msi $T/; g3=$($T/gt); mv $T/wine-gecko-*-x86_64.msi $TG/
 echo ../../x > $TG/.rudolf-gecko; g4=$($T/gt); rm -f $TG/.rudolf-gecko; g5=$($T/gt)
 ok "9. status's gecko=: 1 with both files of the version noted; 0 for another version's note, a missing file, a note that is not a version, or no note" "$([ "$g1$g2$g3$g4$g5" = 10000 ] && echo 1)" "$g1$g2$g3$g4$g5"
+# 9b (Part 23 follow-up, the ThinkPad): a Windows program's start is where a missing Wine Gecko is tried again, and only then
+mkdir -p $T/deb/etc $T/deb/usr/bin; : > $T/deb/etc/rudolf-debian; : > $T/deb/.rudolf-ready
+printf '#!/bin/sh\n' > $T/deb/usr/bin/wine-stable; chmod 755 $T/deb/usr/bin/wine-stable
+cp -a $GD/.rudolf-gecko $TG/.rudolf-gecko
+printf '#define RUDOLF_DEBIAN_NO_MAIN\n#define ROOT "%s/deb"\n#include "%s/../../sys/rudolf-debian.c"\nint main(void) { printf("%%d%%d%%d%%d\\n", wine_start_needs_gecko("env WINEPREFIX=/home/rudolf/.wine wine start /unix x.exe", ""), wine_start_needs_gecko("starport-ge", "/home/rudolf/.wine/drive_c/users/rudolf/StarportGE"), wine_start_needs_gecko("discord", "/home/rudolf"), wine_start_needs_gecko("Rudolf Guard", "/home/rudolf")); return 0; }\n' $T $H > $T/ws.c
+gcc -O1 -w -o $T/ws $T/ws.c -lcrypto -ldl || echo "FAIL the start-up harness did not build"
+w1=$($T/ws 2>/dev/null); mv $TG/wine-gecko-*-x86_64.msi $T/w64; w2=$($T/ws 2>/dev/null); mv $T/w64 $TG/
+chmod -x $T/deb/usr/bin/wine-stable; w3=$($T/ws 2>/dev/null); chmod +x $T/deb/usr/bin/wine-stable
+ok "9b. a Windows program's start tries a missing Wine Gecko again (and only then: not for other apps, not with both files, not without Wine)" "$([ "$w1$w2$w3" = 000011000000 ] && echo 1)" "$w1 $w2 $w3"
 # a Wine that wants a Gecko this table does not know (its appwiz.cpl stood in for, then put back)
 A=/usr/lib/i386-linux-gnu/wine/i386-windows/appwiz.cpl; cp -a $A $T/appwiz.keep
 printf '%s' 'wine-gecko-9.9.9-x86.msi' | sed 's/./&\x00/g' > $A
