@@ -838,6 +838,48 @@ PRs for 1.6.4, each carrying a comment that says so:
 - **The owner's checklist:** each suite on all three engines, opening, closing, minimizing and maximizing a window and a menu,
   with None leaving nothing animated.
 
+### Part 18. Rudolf OS's own Wine, with game fixes, from the Library (the owner, 2026-12-05)
+**The owner, 2026-12-05 (13:57 UTC):** "If possible, add the patched version of Wine to Rudolf's own library", after: "It might
+be more worthwhile to run the proprietary fix only for Rudolf. Wine working properly with Rudolf where it fails on other
+operating systems gives the OS an edge over its competitors."
+
+**Why:** Starport GE's window titles ("Galaxy Map", "Player Rankings") were drawn mirror-image on the ThinkPad (devlink
+000785-000791). The game draws them as text in its own font, Venacti Bold (hidden in `data\ship5.dat`), asking for a set
+width (lfWidth 5). That font's OS/2 table stores its average character width as **-363** (0xfe95): Wine works out the
+width's scale from it and the negative number flips the text; Windows does not. No mirror flags, transforms or right-to-left
+layout were involved. Fixing one game's file fixes one game; fixing Wine fixes every program with such a font.
+
+**What it is:** Debian's own Wine (the version Debian 13 ships), rebuilt with Rudolf OS's patches, offered in the Library as
+`rudolf-wine` ("Wine with Rudolf OS's game fixes"). It is optional: Debian's Wine stays the default, and removing the package
+puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full source are published with it (the Library's
+`source/`), and each patch is also sent upstream to WineHQ: Rudolf OS has the fixes first, but they cannot be kept secret.
+
+1. **The patches** (`iso/wine/patches/`, one file per fix, each with its reason and the game that showed it):
+   - **0001, the negative average width:** in win32u's font code, a font whose OS/2 `xAvgCharWidth` is zero or negative has
+     its average width measured from its glyphs (as when the table has none), so a width asked for scales and never flips.
+   - Each patch has a test: a font made for the test (generated with fontTools in the test itself, never a game's font) with
+     a negative average width, drawn with a set width under Xvfb: Debian's Wine draws it mirrored (the test fails), Rudolf's
+     draws it upright; and Wine's own font tests (`dlls/gdi32/tests/font.c`) still pass.
+   - Later fixes join the same list when a game turns one up; the list is shown in the package's description.
+2. **The build** (`.github/workflows/wine-build.yml`): Debian 13's Wine source package (`apt-get source wine`), the patches
+   applied, built for amd64 and i386 (the 32-bit part old games need) on GitHub's runners, the version marked `+rudolf1`. A
+   weekly check rebuilds it when Debian's Wine changes (security updates included), so Rudolf's never falls behind Debian's;
+   a patch that no longer applies fails the build and says which, and nothing is published.
+3. **The package** (rudolfos-library, `apps/rudolf-wine/`): the built .debs in a signed rpk like every Library package (the
+   Library's key; its index holds the rpk's SHA-256, so where it is hosted does not matter). About 150-250 MB: if it would take
+   the Library's GitHub Pages site past its limit, the rpk is a release asset of rudolfos-library instead, found through the
+   same signed index. Its `source/` holds Debian's source package and the patches.
+4. **Installing it** (rudolf-debian): installing `rudolf-wine` from the App Store hands its .debs, only once rpk has checked
+   the package's signature, to Debian's apt as a local source pinned above Debian's Wine for the same version; Debian's newer
+   Wine is not taken until the next `+rudolf` build follows it. Removing the package unpins and reinstalls Debian's. Nothing
+   else in Debian changes; Wine's prefixes and the programs in them are kept. Install Wine offers both, Debian's by default.
+5. **Settings > Apps > Linux** and Install Wine say which Wine is in use and list Rudolf's fixes.
+- **Who:** Claude writes patch 0001 and its test and does item 4 (a signed package installing system software); Freebuff
+  builds item 2's workflow (Claude reviews it); the Library package and its page, Freebuff with Claude's review.
+- **The owner's checklist:** with `ship5.dat` restored from `ship5.dat.orig`, Starport GE's titles upright with Rudolf's Wine
+  and mirrored again after removing it; another Windows program or two unchanged; `rudolf-wine` installed and removed on the
+  Dell.
+
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
@@ -869,18 +911,20 @@ Part 4 moved back to 1.6.3 as its Part 12 on 2026-11-29, so it is in neither sta
 7. **Part 5** -- the Archive Manager's items 2 to 8 (Freebuff; Claude reviews anything that touches the extraction's guard).
 8. **Part 6** -- File Explorer as a native program, step 1 (Freebuff, the page's own as the model), compared with Chromium's
    pictures under the usual limit.
-9. **Part 12, items 2 to 5** -- phones and cameras by USB, Bluetooth file transfer, cloud storage and the one sidebar, built
+9. **Part 18** -- Rudolf OS's own Wine with game fixes, in the Library: patch 0001 and its test, the build workflow, the
+   package and its install path (Claude for the patch and the signed install; Freebuff for the build, with Claude's review).
+10. **Part 12, items 2 to 5** -- phones and cameras by USB, Bluetooth file transfer, cloud storage and the one sidebar, built
    with emulated devices and test servers (Freebuff; Claude reviews the permissions). Item 1 waits on the owner's decision:
    Stage B, item 1.
-10. **Part 16, items 1, 3, 6, 4 and 7** -- the workspace buttons' menu, + and -, the preview, priority and dragging (Freebuff).
+11. **Part 16, items 1, 3, 6, 4 and 7** -- the workspace buttons' menu, + and -, the preview, priority and dragging (Freebuff).
     Item 5 (suspend and restore) is built once it is measured in QEMU; item 2 (phones and TVs) waits on Stage B, item 1.
-11. **Part 10** -- Oracle for web developers: item 3 (the tab's memory) first, then item 1 (View source, Freebuff), then item 2
+12. **Part 10** -- Oracle for web developers: item 3 (the tab's memory) first, then item 1 (View source, Freebuff), then item 2
     (Inspect) once its first step shows how Chromium's DevTools opens for a tab.
-12. **Part 11** -- Debian's setup, starting tools: the page to Freebuff, the setup request and its fixed list Claude's.
-13. **Part 14** -- windows coloured by the theme (Freebuff; Claude reviews the colour function's contrast).
-14. **Part 3** -- device firmware, seen and not touched: `fwupd` read-only, its page (Freebuff; Claude reviews that nothing
+13. **Part 11** -- Debian's setup, starting tools: the page to Freebuff, the setup request and its fixed list Claude's.
+14. **Part 14** -- windows coloured by the theme (Freebuff; Claude reviews the colour function's contrast).
+15. **Part 3** -- device firmware, seen and not touched: `fwupd` read-only, its page (Freebuff; Claude reviews that nothing
     can write firmware).
-15. **Part 17** -- the four transition suites held from 1.6.3: `main` merged into #955, #956, #961 and #964, their checks rerun
+16. **Part 17** -- the four transition suites held from 1.6.3: `main` merged into #955, #956, #961 and #964, their checks rerun
     (Freebuff). Last, as nothing waits on them.
 
 ### Stage B: with the owner, by priority
@@ -902,7 +946,7 @@ Part 4 moved back to 1.6.3 as its Part 12 on 2026-11-29, so it is in neither sta
 8. **Part 2** -- a real signed extension installed from a file, removed, and the next start.
 9. **Part 16** -- two monitors on the Dell, a phone or TV over USB or Bluetooth, and item 5's suspend and restore measured on the
    owner's devices.
-10. **Parts 10, 11, 14, 17 and 3** -- their checklists: Ctrl+U and Inspect; Debian set up on the Dell with the defaults; the theme's
+10. **Parts 10, 11, 14, 17, 18 and 3** -- their checklists (Part 18: Starport GE's titles with Rudolf's Wine): Ctrl+U and Inspect; Debian set up on the Dell with the defaults; the theme's
     colours and the transition suites on all three engines; the firmware page listing the ThinkPad's and the Vivobook's devices.
 11. **Part 7** -- fingerprints with a real reader, whenever one is at hand. Nothing else waits on it.
 
@@ -931,6 +975,7 @@ per-part figures the plans already record:
 | 15. A new file key; the link's check | 0 (rudolfd and rudolf-devlink code) | 0 (free space equal to the home folder, only while the change runs) |
 | 16. The workspace buttons | 0–1 MB (the page and Native's menu and previews) | 0 at idle; a suspended workspace gives its memory back (to be measured, item 5) |
 | 17. The transition suites | 0 (the page's CSS and Native's tables) | 0 |
+| 18. Rudolf OS's own Wine (Library) | 0 in the system image; a ~150-250 MB download, only if installed | 0 (it replaces Debian's Wine, not beside it) |
 
 1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
 signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.
