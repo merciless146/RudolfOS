@@ -1,0 +1,47 @@
+name: Windows coloured by the theme (1.6.3)
+# Display Properties' "Colour the windows with the accent colour" (S.wtint, off by default): one colour function, themeTint in
+# desktop/wtint163.js and the same numbers in iso/sys/ui/wtint.h, gives every window's frame and body, the dialogs and the other
+# windows' title bars a pastel of the accent in the light theme and a deep colour in the dark one, each readable against its
+# writing. Native draws the same (rudolf-native's frames and dialogs, librudolf-ui's windows through mkui's colours).
+# iso/qt/shell2/wtint163_t.js is the page's own checks (Chromium; Lite's colours through the page's webkit class);
+# iso/qt/host/wtint163_t.sh checks that the C header and the page are the same numbers and that both desktops read the setting.
+# Fails on main: there is no themeTint, no wtint.h and no tick box there.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['wtint163']
+  pull_request:
+    paths: ['desktop/wtint163.js', 'desktop/build19.py', 'desktop/setsearch59.js', 'desktop/settings-index.json',
+      'desktop/settings-disp.json', 'iso/sys/ui/wtint.h', 'iso/sys/ui/rudolf-ui.c', 'iso/sys/ui/rudolf-ui.h', 'iso/sys/ui/mkui.py',
+      'iso/sys/rudolf-native.c', 'iso/sys/apps/settings_disp.c', 'iso/qt/shell2/wtint163_t.js', 'iso/qt/host/wtint163_t.sh',
+      'iso/qt/host/wtint163.json', 'iso/qt/host/fixtures/wtint_dump.c', '.github/workflows/wtint163-check.yml']
+permissions: {contents: read}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html
+      - name: "wtint163_t.js: the colour function, the tick box, the windows, the dialogs, the dark theme, high contrast, Lite"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/wtint163_t.js
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc libgtk-3-dev libwebkit2gtk-4.1-dev >/dev/null
+      - name: "wtint163_t.sh: wtint.h is the page's numbers, and Native and the native apps read the setting"
+        run: sh iso/qt/host/wtint163_t.sh
+      - name: rudolf-native and librudolf-ui compile with the new colours
+        run: |
+          gcc -fsyntax-only -Wall -Werror -Wno-misleading-indentation -Wno-deprecated-declarations iso/sys/rudolf-native.c $(pkg-config --cflags webkit2gtk-4.1 gtk+-3.0)
+          sh iso/sys/ui/build.sh $RUNNER_TEMP/ui $RUNNER_TEMP/sample ui-sample

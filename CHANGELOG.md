@@ -75,6 +75,7 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   environment) is refused, and every exact copy of the session's password key and file key (hex and base64), rudolfd's
   token and the link's own token is replaced with "(a secret, removed)" in stdout, stderr and sent files before a result
   is written; the result says that it was done, never where. Test: `iso/qt/host/devlink163_t.py`.
+- New: windows can be coloured by the theme (the owner, 2026-12-03): Display Properties gets "Colour the windows with the accent colour" under Accent colour, off by default, previewed as the other display settings are. One colour function works the colours out from the accent in OKLCH: a pastel in the light theme (lightness 0.97, the accent's hue, low chroma) and a deep colour about today's navy in the dark one (0.208), with a window's body, its panels, its borders and the other windows' title bars a step from it; every colour is checked against the writing on it (7:1 for a window and its body, 4.5:1 for a panel, a border and the other bars) and moved until it passes. A grey accent gives a neutral tint; with the default blue in the dark theme it looks about as it does today. Only windows are tinted: a document's page, a spreadsheet's cells, Notepad's text, a picture and a website keep their own paper, as do the Start menu, the taskbar and the flyouts, and high contrast turns the tint off. Native draws the same (its window frames and dialogs, and the native apps' windows through librudolf-ui), from the same numbers in C (the page's and C's colours are compared check by check; wtint163_t.js 22 checks, wtint163_t.sh 11).
 - Fixed: Oracle without its real tabs ("github.com opened in a browser window": sign-ins sent to a separate window) on a
   computer whose browser profile had lost its copy of the shell (the owner's ThinkPad: Default/iwa empty while Chromium still
   had the shell installed, so "Failed to parse integrity block" at every start, and Chromium started with the shell's file does
@@ -742,6 +743,14 @@ device open, so the switch stops it before unloading the camera's driver and sta
   its Oracle is Rudolf's Chromium with real tabs already. On Native they open in Oracle now (a window of its own, as any Oracle
   link there, the firewall asked first); Lite (WebKit without real tabs) keeps the browser window, and Chromium mode is unchanged
   (nativesignin163_t.js).
+- New: **View page source in Oracle** (Ctrl+U, the page's right-click menu, and ☰ › View source): a tab beside the page,
+  "view-source: ADDRESS", read only, with line numbers, tags, attributes and comments coloured, long lines wrapped behind a
+  switch, Find (Ctrl+F), and links in it that open in a new tab (http, https and relative addresses only, never `javascript:`).
+  The text is fetched again through the tab's own session, so it carries that tab's cookies, its HTTP cache and its proxy (a
+  Tor window's request goes through Tor and nothing leaves outside it); a page that cannot be fetched again, such as a form's
+  POST result, says so instead of sending the form a second time, and more than 10 MB is cut with a note. Oracle's own pages
+  and files have no session to ask, and show the text they already have. The tab is Oracle's own page, so Chromium, Lite and
+  Native show the same one, and the page's HTML is only ever put in as text: nothing of a page runs in it (viewsource163_t.js).
 
 ## 1.6.2 (in progress)
 Summary: In progress.

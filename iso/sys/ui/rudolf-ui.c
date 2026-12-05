@@ -23,6 +23,7 @@
 #include <unistd.h>
 #include <fontconfig/fontconfig.h>
 #include "rudolf-ui.h"
+#include "wtint.h"
 
 /* what rudolf-native's code (below, from rui-gen.h) reads: the settings it was written for */
 static struct { char dm[16]; double doff, lat; } S = { "auto", 0, NAN };
@@ -141,9 +142,13 @@ static void theme_apply(void)
 	RGB ac = hexc(RUI.accent, "#2563eb"); char sel[32]; snprintf(sel, sizeof sel, "rgba(%d,%d,%d,0.3)", (int)lround(ac.r * 255), (int)lround(ac.g * 255), (int)lround(ac.b * 255));
 	char fs[16], ls[16]; snprintf(fs, sizeof fs, "%g", RUI.fs * 1.0); snprintf(ls, sizeof ls, "%.2f", RUI_PAGE[0].h4_ls[0] * 13 * RUI.z);
 	char fam[160]; { GString *f = g_string_new(NULL); char **v = g_strsplit(RUI.family, ",", -1); for (int i = 0; v[i]; i++) { char *x = g_strstrip(v[i]); g_string_append_printf(f, "%s\"%s\"", i ? ", " : "", x); } g_strfreev(v); snprintf(fam, sizeof fam, "%s", f->str); g_string_free(f, TRUE); }
+	/* (1.6.3 Part 36) the window colours: the page's, or the theme's when Display Properties colours the windows (wtint163.js) */
+	const char *wbg = RUI.dark ? RUI_WBG_DARK : RUI_WBG_LIGHT, *wdlg = RUI.dark ? RUI_WDLG_DARK : RUI_WDLG_LIGHT, *wbd = RUI.dark ? RUI_WBD_DARK : RUI_WBD_LIGHT;
+	static char twb[8], twd[8], twbd[8];
+	if (RUI.wtint) { WTTint t = wt_tint(RUI.accent, RUI.dark); wt_hex(t.body, twb); wt_hex(t.base, twd); wt_hex(t.border, twbd); wbg = twb; wdlg = twd; wbd = twbd; }
 	for (const char *p = src; *p;) {
 		if (*p == '@') { const char *e = strchr(p + 1, '@'); if (e) { char k[16]; snprintf(k, sizeof k, "%.*s", (int)(e - p - 1), p + 1);
-			const char *v = !strcmp(k, "AC") ? RUI.accent : !strcmp(k, "ACFG") || !strcmp(k, "PRIFG") ? (!strcmp(k, "PRIFG") ? "#fff" : RUI.acfg) : !strcmp(k, "FONT") ? fam : !strcmp(k, "TX") ? RUI.tx : !strcmp(k, "SELBG") ? sel : !strcmp(k, "SELFG") ? "inherit" : !strcmp(k, "LS") ? ls : NULL;
+			const char *v = !strcmp(k, "AC") ? RUI.accent : !strcmp(k, "ACFG") || !strcmp(k, "PRIFG") ? (!strcmp(k, "PRIFG") ? "#fff" : RUI.acfg) : !strcmp(k, "FONT") ? fam : !strcmp(k, "TX") ? RUI.tx : !strcmp(k, "SELBG") ? sel : !strcmp(k, "SELFG") ? "inherit" : !strcmp(k, "LS") ? ls : !strcmp(k, "WBG") ? wbg : !strcmp(k, "WDLG") ? wdlg : !strcmp(k, "WBD") ? wbd : NULL;
 			if (!strcmp(k, "FS")) { g_string_append_printf(o, "%g", RUI.fs * RUI.z); p = e + 1; continue; }
 			if (v) { g_string_append(o, v); p = e + 1; continue; } } }
 		/* a length: NUMBERpx, scaled */
@@ -175,6 +180,7 @@ static int settings_read(void)
 	n.scale = (int)jnum(s, "scale", 100); if (n.scale < 75 || n.scale > 250) n.scale = 100; n.z = n.scale / 100.0;
 	jstr(s, "lang", n.lang, sizeof n.lang); if (!n.lang[0]) snprintf(n.lang, sizeof n.lang, "en");
 	{ char cb[16] = ""; jstr(s, "cb", cb, sizeof cb); n.hc = !strcmp(cb, "contrast"); }
+	n.wtint = jbool(s, "wtint") && !n.hc;   /* (1.6.3 Part 36: high contrast always wins) */
 	jstr(s, "tx", n.tx, sizeof n.tx); { RGB c; if (!hex2rgb(n.tx, &c)) snprintf(n.tx, sizeof n.tx, "#000000"); }
 	snprintf(n.acfg, sizeof n.acfg, "%s", ink_black(hexc(n.accent, "#2563eb")) ? "#000000" : "#ffffff");   /* (acFg) */
 	n.gen = RUI.gen; int changed = memcmp(&n, &RUI, sizeof n) != 0;   /* (what the look depends on: not every change of the page's settings) */

@@ -150,7 +150,7 @@ const SUB={F20:'w',F21:'t',F22:'n',F23:'q'};
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.shiftKey&&!e.altKey&&(e.code=='KeyT'||e.code=='F21')){e.preventDefault();e.stopImmediatePropagation();say({k:'cst'})}},true);
 const UI=new Set(['CKeyH','CKeyJ','CKeyD','CKeyU','CKeyS','CKeyO','CSKeyN','CSKeyT','CSKeyW','CSKeyO','CSKeyB','CSDelete','CSKeyA','CSKeyM','ASKeyI','SEscape','F1','F7','AHome']);
 addEventListener('keydown',e=>{const c=e.ctrlKey||e.metaKey,k=SUB[e.code]&&e.ctrlKey?SUB[e.code]:e.key;let a='';
- if(c&&e.shiftKey&&!e.altKey&&e.code=='KeyN')a='cpn';else if(c&&!e.altKey&&!e.shiftKey&&/^[twlrn]$/i.test(k))a='c'+k.toLowerCase();else if(c&&k=='q')a='none';else if(k=='F5')a='f5';
+ if(c&&e.shiftKey&&!e.altKey&&e.code=='KeyN')a='cpn';else if(c&&!e.altKey&&!e.shiftKey&&/^[twlrn]$/i.test(k))a='c'+k.toLowerCase();else if(c&&!e.altKey&&!e.shiftKey&&e.code=='KeyU')a='cu';else if(c&&k=='q')a='none';else if(k=='F5')a='f5';
  else if(e.altKey&&!c&&(k=='ArrowLeft'||k=='ArrowRight'))a=k=='ArrowLeft'?'back':'fwd';else if(e.altKey&&!c&&(k=='F4'||e.code=='F20'))a='af4';
  else if(c&&!e.altKey&&(k=='+'||k=='='||k=='-'||k=='0'))a='z'+(k=='='?'+':k);else if(c&&k=='Tab')a=e.shiftKey?'ptab':'ntab';
  else if((c&&(e.code=='KeyR'||e.code=='F5'))||(e.shiftKey&&!c&&e.code=='F5'))a='f5';
@@ -162,6 +162,8 @@ addEventListener('keydown',e=>{const c=e.ctrlKey||e.metaKey,k=SUB[e.code]&&e.ctr
 addEventListener('keydown',e=>{if(!e.isTrusted)return;const c=e.ctrlKey||e.metaKey;let a='';if(c&&!e.shiftKey&&!e.altKey&&e.code=='KeyF')a='cf';else if(!c&&!e.altKey&&e.code=='F3')a=e.shiftKey?'sf3':'f3';else if(c&&!e.altKey&&e.code=='KeyG')a=e.shiftKey?'sf3':'f3';
  if(a){e.preventDefault();e.stopImmediatePropagation();say({k:a})}},true);
 addEventListener('click',e=>{if(!e.isTrusted)return;const a=e.target&&e.target.closest&&e.target.closest('a[href^="tel:" i]');if(!a)return;e.preventDefault();e.stopImmediatePropagation();say({tel:String(a.getAttribute('href')).slice(4,80)})},true);
+/* 1.6.3 (Part 35): the page's right-click menu is Oracle's (View page source among it); the page's own is not shown */
+addEventListener('contextmenu',e=>{if(!e.isTrusted)return;e.preventDefault();e.stopImmediatePropagation();say({ctx:[e.clientX|0,e.clientY|0]})},true);
 let t=null;const tt=()=>{if(document.title!==t){t=document.title;say({title:t})}};
 /* 1.6.1 (Part 10): F9 shows the page's article in Oracle's reader mode (and back), before the page sees it */
 addEventListener('keydown',e=>{if(e.isTrusted&&e.key=='F9'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();say({k:'f9'})}},true);
@@ -248,6 +250,16 @@ const L=new Set(document.querySelectorAll('p,pre,article'));document.querySelect
 for(const n of L){if(n.checkVisibility&&!n.checkVisibility({visibilityProperty:true}))continue;const m=(n.getAttribute('class')||'')+' '+(n.id||'');if(U.test(m)&&!C.test(m))continue;if(n.matches('li p'))continue;
  const l=(n.textContent||'').trim().length;if(l<140)continue;sc+=Math.sqrt(l-140);if(sc>20)return true}}catch(e){}return false})()`;
 const READHTML_JS = `JSON.stringify({u:location.href,t:document.title,h:(document.documentElement?document.documentElement.outerHTML:'').slice(0,4000000)})`;
+/* 1.6.3 (docs/plan-1.6.3.md Part 35): View page source. The page's HTML as the server sends it again, asked from inside
+   the tab's own page, so the request carries the tab's cookies, its proxy (a Tor window's through Tor: nothing leaves
+   outside it) and its HTTP cache, and a cached copy is used when it is there. A plain GET, never the form's POST again:
+   a page that answers only to a POST refuses (405), and Oracle says it cannot be fetched again. At most 10 MB. */
+const VS_JS = `(async()=>{try{const r=await fetch(location.href,{credentials:'include',cache:'default',redirect:'follow'});
+ if(!r.ok)return JSON.stringify({ok:false,status:r.status});
+ const ct=String(r.headers.get('content-type')||'').toLowerCase();
+ if(ct&&!/html|xml|text\\/plain/.test(ct))return JSON.stringify({ok:false,why:'type',status:r.status});
+ let s=await r.text();const cut=s.length>10485760;if(cut)s=s.slice(0,10485760);
+ return JSON.stringify({ok:true,u:r.url||location.href,text:s,cut})}catch(e){return JSON.stringify({ok:false,why:String(e&&e.message||e).slice(0,120)})}})()`;
 function tabReadable(t) { if (/^https?:/i.test(t.url || '')) t.f.executeScript({code: READABLE_JS}).then(r => toTab(t.tid, 'readable', {on: !!(r && r[0])})).catch(() => {}) }
 function tabEvents(t) {
   const f = t.f;
@@ -286,7 +298,8 @@ function tabEvents(t) {
     else if (typeof o.notice == 'number') toTab(t.tid, 'notice', {id: o.notice});
     else if (typeof o.pws == 'string') pwSent(t, o.pws);   // (1.6.3, plan Part 7: a sign-in sent, under its pad)
     else if (o.pwf === 1 || o.pwf === 2) pwFocus(t, o.pwf);   // (1.6.3: a password field has the keyboard)
-    else if (typeof o.tel == 'string') toTab(t.tid, 'tel', {num: o.tel.slice(0, 80)});   // (1.5.9, plan 7.3: a phone number clicked)   // (1.5.9: its button was pressed, by a person: isTrusted)
+    else if (typeof o.tel == 'string') toTab(t.tid, 'tel', {num: o.tel.slice(0, 80)});   // (1.5.9, plan 7.3: a phone number clicked)
+    else if (Array.isArray(o.ctx)) toTab(t.tid, 'ctx', {x: o.ctx[0] | 0, y: o.ctx[1] | 0});   // (1.6.3 Part 35: the page's right-click menu)
   });
   f.addEventListener('focus', () => toTab(t.tid, 'focus'));
   f.addEventListener('close', () => toTab(t.tid, 'close'));
@@ -532,6 +545,9 @@ const TAB_OPS = {
     toTab(t.tid, 'busy', {id: m.id, m: a || !!r.m, f: !!r.f, y: Math.max(0, Math.min(1e7, Math.round(num(r.y, 0))))});
   },
   readhtml: (m, t) => { t.f.executeScript({code: READHTML_JS}).then(r => { let o = {}; try { o = JSON.parse((r && r[0]) || '{}') } catch (e) {} toTab(t.tid, 'readhtml', {id: m.id | 0, html: String(o.h || ''), url: String(o.u || ''), title: String(o.t || '').slice(0, 300)}) }).catch(() => toTab(t.tid, 'readhtml', {id: m.id | 0, html: ''})) },   // (1.6.1: reader mode)
+  source: (m, t) => { t.f.executeScript({code: VS_JS}).then(r => { let o = {}; try { o = JSON.parse((r && r[0]) || '{}') } catch (e) {}
+      toTab(t.tid, 'source', {id: m.id | 0, ok: !!o.ok, text: typeof o.text == 'string' ? o.text : '', cut: !!o.cut, status: o.status | 0, why: String(o.why || '').slice(0, 120)}) })
+    .catch(() => toTab(t.tid, 'source', {id: m.id | 0, ok: false, why: 'failed'})) },   // (1.6.3 Part 35: View page source)
   find: (m, t) => tabFind(t, m),   // (1.6.1: find in page)
   findstop: (m, t) => tabFindStop(t),
   /* 1.6.3 (plan Part 7): Oracle's bar's Fill (or a strong password), after the person's click there: into the page's top frame, only

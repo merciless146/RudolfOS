@@ -149,7 +149,7 @@ static const char *PAGE_JS =
 	/* 1.6.1 (Part 10): Ctrl+Shift+T reopens Oracle's last closed tab */
 	"addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.shiftKey&&!e.altKey&&(e.code=='KeyT'||e.code=='F21')){e.preventDefault();e.stopImmediatePropagation();say({k:'cst'})}},true);"
 	"addEventListener('keydown',e=>{const c=e.ctrlKey||e.metaKey,k=SUB[e.code]&&e.ctrlKey?SUB[e.code]:e.key;let a='';"
-	" if(c&&e.shiftKey&&!e.altKey&&e.code=='KeyN')a='cpn';else if(c&&!e.altKey&&!e.shiftKey&&/^[twlrn]$/i.test(k))a='c'+k.toLowerCase();else if(c&&k=='q')a='none';else if(k=='F5')a='f5';"
+	" if(c&&e.shiftKey&&!e.altKey&&e.code=='KeyN')a='cpn';else if(c&&!e.altKey&&!e.shiftKey&&/^[twlrn]$/i.test(k))a='c'+k.toLowerCase();else if(c&&!e.altKey&&!e.shiftKey&&e.code=='KeyU')a='cu';else if(c&&k=='q')a='none';else if(k=='F5')a='f5';"
 	" else if(e.altKey&&!c&&(k=='ArrowLeft'||k=='ArrowRight'))a=k=='ArrowLeft'?'back':'fwd';else if(e.altKey&&!c&&(k=='F4'||e.code=='F20'))a='af4';"
 	" else if(c&&!e.altKey&&(k=='+'||k=='='||k=='-'||k=='0'))a='z'+(k=='='?'+':k);else if(c&&k=='Tab')a=e.shiftKey?'ptab':'ntab';"
 	" if(a){e.preventDefault();e.stopImmediatePropagation();if(a!='none')say({k:a})}},true);"
@@ -158,6 +158,8 @@ static const char *PAGE_JS =
 	"addEventListener('keydown',e=>{if(!e.isTrusted)return;const c=e.ctrlKey||e.metaKey;let a='';if(c&&!e.shiftKey&&!e.altKey&&e.code=='KeyF')a='cf';else if(!c&&!e.altKey&&e.code=='F3')a=e.shiftKey?'sf3':'f3';else if(c&&!e.altKey&&e.code=='KeyG')a=e.shiftKey?'sf3':'f3';"
 	" if(a){e.preventDefault();e.stopImmediatePropagation();say({k:a})}},true);"
 	"addEventListener('click',e=>{if(!e.isTrusted)return;const a=e.target&&e.target.closest&&e.target.closest('a[href^=\"tel:\" i]');if(!a)return;e.preventDefault();e.stopImmediatePropagation();say({tel:String(a.getAttribute('href')).slice(4,80)})},true);"
+	/* 1.6.3 (Part 35): the page's right-click menu is Oracle's (View page source among it) */
+	"addEventListener('contextmenu',e=>{if(!e.isTrusted)return;e.preventDefault();e.stopImmediatePropagation();say({ctx:[e.clientX|0,e.clientY|0]})},true);"
 	/* 1.6.1 (Part 10): F9 shows the page's article in Oracle's reader mode (and back), before the page sees it */
 	"addEventListener('keydown',e=>{if(e.isTrusted&&e.key=='F9'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();say({k:'f9'})}},true);"
 	"let done=false,mo=null;const go=()=>{if(done)return;done=true;if(mo)mo.disconnect();say({flash:location.href})};"
@@ -534,6 +536,12 @@ static void on_tab_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, g
 {
 	(void)m; tab *t = d; JSCValue *o = webkit_javascript_result_get_js_value(r); if (!jsc_value_is_object(o)) return;
 	if (pw_msg(t, o)) return;   /* (1.6.3: Oracle's passwords) */
+	/* 1.6.3 (Part 35): the page's right-click, for Oracle's menu */
+	{ JSCValue *cx = jsc_value_object_get_property(o, "ctx");
+	  if (cx && jsc_value_is_array(cx)) { JSCValue *a = jsc_value_object_get_property_at_index(cx, 0), *b = jsc_value_object_get_property_at_index(cx, 1);
+		char x[64]; snprintf(x, sizeof x, "\"x\":%d,\"y\":%d", a && jsc_value_is_number(a) ? (int)jsc_value_to_double(a) : 0, b && jsc_value_is_number(b) ? (int)jsc_value_to_double(b) : 0);
+		tabev(t, "ctx", x); if (a) g_object_unref(a); if (b) g_object_unref(b); g_object_unref(cx); return; }
+	  if (cx) g_object_unref(cx); }
 	if (jsc_value_object_has_property(o, "blk")) { char x[32]; snprintf(x, sizeof x, "\"n\":%d", (int)jnum(o, "blk", 0)); tabev(t, "adblock", x); return; }   /* (1.6.1: ads and trackers blocked) */
 	if (jsc_value_object_has_property(o, "notice")) { char x[32]; snprintf(x, sizeof x, "\"id\":%d", (int)jnum(o, "notice", 0)); tabev(t, "notice", x); return; }   /* 1.5.9 */
 	/* 1.5.9 (plan 7.3): a phone number clicked (tel:): the desktop asks how to call it */
@@ -552,6 +560,16 @@ static const char READABLE_JS[] = "(()=>{try{const U=/-ad-|ai2html|banner|breadc
 	"for(const n of L){if(n.checkVisibility&&!n.checkVisibility({visibilityProperty:true}))continue;const m=(n.getAttribute('class')||'')+' '+(n.id||'');if(U.test(m)&&!C.test(m))continue;if(n.matches('li p'))continue;"
 	"const l=(n.textContent||'').trim().length;if(l<140)continue;sc+=Math.sqrt(l-140);if(sc>20)return true}}catch(e){}return false})()";
 static const char READHTML_JS[] = "JSON.stringify({u:location.href,t:document.title,h:(document.documentElement?document.documentElement.outerHTML:'').slice(0,4000000)})";
+/* 1.6.3 (docs/plan-1.6.3.md Part 35): View page source, as the Chromium shell's VS_JS: the page's HTML as the server sends
+   it again, asked from inside the tab's own page (its cookies, its proxy, its HTTP cache). A plain GET, never the form's
+   POST again: a page that answers only to a POST refuses, and the desktop says it cannot be fetched again. At most 10 MB. */
+static const char VS_JS[] =
+	"(async()=>{try{const r=await fetch(location.href,{credentials:'include',cache:'default',redirect:'follow'});"
+	"if(!r.ok)return JSON.stringify({ok:false,status:r.status});"
+	"const ct=String(r.headers.get('content-type')||'').toLowerCase();"
+	"if(ct&&!/html|xml|text\\/plain/.test(ct))return JSON.stringify({ok:false,why:'type',status:r.status});"
+	"let s=await r.text();const cut=s.length>10485760;if(cut)s=s.slice(0,10485760);"
+	"return JSON.stringify({ok:true,u:r.url||location.href,text:s,cut})}catch(e){return JSON.stringify({ok:false,why:String(e&&e.message||e).slice(0,120)})}})()";
 typedef struct { char tid[64]; int id; } trd;
 static void rd_readable_done(GObject *o, GAsyncResult *res, gpointer p)
 {
@@ -579,8 +597,31 @@ static void rd_html_done(GObject *o, GAsyncResult *res, gpointer p)
 		tabev(t, "readhtml", x->str); g_string_free(x, TRUE); g_free(h); g_free(u); g_free(ti); g_free(s); if (j) g_object_unref(j); }
 	if (v) g_object_unref(v); if (e) g_error_free(e); g_free(q);
 }
+/* (1.6.3 Part 35) the source's answer: {ok, text, cut, status, why}, as the Chromium shell's tabev source */
+static void rd_source_done(GObject *o, GAsyncResult *res, gpointer p)
+{
+	trd *q = p; GError *e = NULL; JSCValue *v = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(o), res, &e);
+	tab *t = TABS ? g_hash_table_lookup(TABS, q->tid) : NULL;
+	if (t) {
+		GString *x = g_string_new(""); g_string_append_printf(x, "\"id\":%d,", q->id);
+		JSCValue *j = NULL; char *s = v && jsc_value_is_string(v) ? jsc_value_to_string(v) : NULL;
+		if (s) { JSCContext *cx = jsc_value_get_context(v); j = jsc_value_new_from_json(cx, s); }
+		g_string_append(x, "\"ok\":"); g_string_append(x, j && jbool(j, "ok") ? "true" : "false");
+		char *h = j ? jstr(j, "text") : NULL; if (h) { g_string_append(x, ",\"text\":"); json_str(x, h); g_free(h); }
+		if (j && jbool(j, "cut")) g_string_append(x, ",\"cut\":true");
+		int st = j ? (int)jnum(j, "status", 0) : 0; if (st) g_string_append_printf(x, ",\"status\":%d", st);
+		char *wy = j ? jstr(j, "why") : NULL; if (wy) { if (strlen(wy) > 120) wy[120] = 0; g_string_append(x, ",\"why\":"); json_str(x, wy); g_free(wy); }
+		tabev(t, "source", x->str); g_string_free(x, TRUE); g_free(s); if (j) g_object_unref(j);
+	}
+	if (v) g_object_unref(v); if (e) g_error_free(e); g_free(q);
+}
 static int tab_reader_op(tab *t, const char *op, JSCValue *m)
 {
+	if (!strcmp(op, "source")) {   /* (1.6.3 Part 35: View page source, in the tab's own session) */
+		trd *q = g_new0(trd, 1); snprintf(q->tid, sizeof q->tid, "%s", t->tid); q->id = (int)jnum(m, "id", 0);
+		webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(t->view), VS_JS, -1, "rudolf", NULL, NULL, rd_source_done, q);
+		return 1;
+	}
 	if (strcmp(op, "readhtml")) return 0;
 	trd *q = g_new0(trd, 1); snprintf(q->tid, sizeof q->tid, "%s", t->tid); q->id = (int)jnum(m, "id", 0);
 	webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(t->view), READHTML_JS, -1, "rudolf", NULL, NULL, rd_html_done, q);
