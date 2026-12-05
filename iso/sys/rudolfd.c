@@ -5073,6 +5073,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-desktop.inc"   /* 1.5.9: the native desktop's API (plan Part 12) */
 #include "rudolfd-fido.inc"      /* 1.6.1: security keys that unlock the files (plan-1.6.1 Part 18) */
 #include "rudolfd-fprint.inc"    /* 1.6.3: fingerprint readers (plan-1.6.3 Part 2) */
+#include "rudolfd-fw.inc"        /* 1.6.3: device firmware, seen and not touched (plan-1.6.3 Part 32) */
 #include "rudolfd-peer.inc"      /* 1.5.9: only the desktop gets the page and the API (plan Part 15.1) */
 #include "rudolfd-users.inc"     /* 1.5.9: each account is its own Linux user (plan Part 15.3) */
 #include "rudolfd-mobile.inc"    /* 1.6.0: cellular modems (plan Parts 1 to 6) */
@@ -5559,6 +5560,7 @@ static void api(struct req *r)
 	if (!strcmp(p, "desktop/dropped")) { if (post) reply_err(r->fd, 405, "GET"); else api_desktop_dropped(r); return; }   /* 1.6.1: rudolfd-drop.inc */
 	if (!strncmp(p, "desktop/keys", 12) && (!p[12] || p[12] == '/')) { api_keys(r, p + 12, post); return; }   /* 1.6.1: rudolfd-fido.inc */
 	if (!strncmp(p, "fp/", 3)) { api_fp(r, p + 3, post); return; }   /* 1.6.3: rudolfd-fprint.inc */
+	if (!strncmp(p, "fw/", 3)) { api_fw(r, p + 3, post); return; }   /* 1.6.3 Part 32: rudolfd-fw.inc (the firmware list, read-only) */
 	if (!strncmp(p, "desktop/", 8) && api_desktop(r, p + 8, post)) return;   /* 1.5.9: rudolfd-desktop.inc */
 	if (!strcmp(p, "desktop/engine")) {
 		int have = !access("/usr/bin/rudolf-webkit", X_OK), native = !access("/usr/bin/rudolf-native", X_OK);   /* 1.5.9: Native (test), plan Part 12 */
