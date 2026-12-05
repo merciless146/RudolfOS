@@ -1,0 +1,24 @@
+name: Debian's setup, its starting tools
+# 1.6.3 (docs/plan-1.6.3.md Part 33): Debian's setup installs the starting tools ticked on its page as names from one fixed list
+# (rudolf-debian.c's TOOLS): anything else refused before apt; rudolfd's debian/setup?tools= and debian/tools; the install step
+# with real Debian 13 in a chroot and a stand-in APT repository, the network gone too (iso/qt/host/debtools163_t.sh). Nothing published.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/sys/rudolf-debian.c', 'iso/sys/rudolfd.c', 'iso/qt/host/debtools163_t.sh', 'iso/qt/host/fixtures/debtools.c',
+      'iso/qt/host/fixtures/debtoolsapi.c', '.github/workflows/debtools163-check.yml']
+permissions: {contents: read}
+jobs:
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build tools
+        run: sudo apt-get install -y -qq libssl-dev zlib1g-dev >/dev/null
+      - name: rudolf-debian builds as the release builds it
+        run: . iso/systools/hardflags.sh; gcc -O2 $HARD -o /tmp/rd iso/sys/rudolf-debian.c -lcrypto -ldl && python3 iso/systools/hardcheck.py /tmp/rd
+      - name: The starting tools (debtools163_t.sh)
+        run: sudo sh iso/qt/host/debtools163_t.sh | tee t.txt; grep -q ' passed$' t.txt && ! grep -q '^FAIL' t.txt
+      - name: rudolfd's confinement lists are current
+        run: python3 iso/systools/confinepure.py && python3 iso/systools/winapi.py

@@ -8,6 +8,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Debian's setup installs starting tools (Part 33, the request and rudolf-debian): one fixed list in Rudolf OS (rudolf-debian's
+  TOOLS: Debian's own sudo, curl and ca-certificates, nano and less ticked; git, wget, openssh-client, python3 and pip,
+  build-essential, htop and man-db), given to the page by `debian/tools`; `debian/setup?tools=ID,...` hands setup the ids, and
+  anything not on the list is refused before setup starts, so apt is only ever given the list's own package names. After
+  "Setting up your account", "Installing your starting tools" (apt-get update, then install --no-install-recommends of what
+  Debian does not have yet; nothing, and no network, when all is there); Debian is ready whatever happens, and what could not
+  be installed is said with the `sudo apt install ...` line that adds it later. The page is next (Freebuff). Test:
+  `iso/qt/host/debtools163_t.sh` (real Debian 13, a stand-in APT repository).
 - Device firmware, seen and not touched (Part 32, rudolfd's side): `GET fw/list` gives each device fwupd knows (name, vendor,
   firmware version, whether it can be updated) and the update fwupd knows of (version, vendor, its notes' first lines as plain
   text). Read-only all the way down: a new root helper, `fwupd` (rudolf-fwupd.c), runs fwupdtool with two fixed verbs
