@@ -699,7 +699,7 @@ static void api_desktop_settings(struct req *r)
 	char *set = dls_get(&l, k); if (!set && in) set = dls_get(&l, "bd95set");
 	static const char *const KEYS[] = { "bs", "b1", "b2", "dyn", "dm", "lat", "wpimg", "wpfit", "tb", "tbstyle", "tbac", "tbacm", "tbbstyle", "tbbac",
 		"tbbacm", "twstyle", "twacm", "accent", "darkui", "ck", "h24", "df", "tz", "doff", "ff", "fs", "lang", "scale", "icons", "icstyle",
-		"nl", "dnd", "sr", "mag", "cb", "vk", "touch", "tx", "snd", "tbpcol", NULL };   /* (1.6.0: quick settings' switches; tx: the Window text colour, Wireframe's title bars; the desktop's sounds, the owner's report 2; 1.6.1 Part 25: tbpcol, the progress fill's colour) */
+		"nl", "dnd", "sr", "mag", "cb", "vk", "touch", "tx", "snd", "tbpcol", "wspri", NULL };   /* (1.6.0: quick settings' switches; tx: the Window text colour, Wireframe's title bars; the desktop's sounds, the owner's report 2; 1.6.1 Part 25: tbpcol, the progress fill's colour) */
 	str o = {0}; sadd(&o, "{\"ok\":true,\"gen\":%.0f,\"acct\":", l.file ? dj_num(dj_get(l.file, "gen"), 0) : 0); sjson(&o, in ? s.id : "");
 	sadd(&o, ",\"s\":{"); int n = 0;
 	for (int i = 0; KEYS[i]; i++) { const char *v = set ? dj_get(set, KEYS[i]) : NULL; if (!v || !dj_end(v, 0)) continue; sadd(&o, "%s\"%s\":", n++ ? "," : "", KEYS[i]); dj_raw(&o, v, "null"); }
@@ -738,6 +738,9 @@ static void api_desktop_settings(struct req *r)
 	sadd(&o, ",\"kb\":"); if (kb && *dj_ws(kb) == '{' && dj_end(kb, 0)) dj_raw(&o, kb, "{}"); else sadd(&o, "{}");
 	/* (item 6: the computer's screen saver, lock and sleep settings, core25.js SYSK: bd95sys) */
 	char *sy = dls_get(&l, "bd95sys"); sadd(&o, ",\"sys\":"); if (sy && *dj_ws(sy) == '{' && dj_end(sy, 0)) dj_raw(&o, sy, "{}"); else sadd(&o, "{}"); free(sy);
+	/* 1.6.3 (Part 29): the account's workspace buttons (ws163.js wsK: bd163ws:ID, {n, closed, pri}), for the native taskbar */
+	char *wx = NULL; if (in) { snprintf(k, sizeof k, "bd163ws:%s", s.id); wx = dls_get(&l, k); }
+	sadd(&o, ",\"ws\":"); if (wx && *dj_ws(wx) == '{' && dj_end(wx, 0)) dj_raw(&o, wx, "{}"); else sadd(&o, "{}"); free(wx);
 	sadd(&o, "}");
 	free(wg); free(own); free(wl); free(wu); free(ce); free(kb);
 	free(set); free(pins); free(nt); dls_close(&l); explicit_bzero(&s, sizeof s); reply_json(r->fd, &o);
