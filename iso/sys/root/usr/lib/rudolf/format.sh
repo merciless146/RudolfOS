@@ -44,6 +44,12 @@ table_of() {
 	[ "$(dd if="$1" bs=1 skip=510 count=2 2>/dev/null | od -An -tx1 | tr -d ' \n')" = 55aa ] && { echo dos; return; }
 	echo none; }
 have() { command -v "$1" >/dev/null 2>&1; }
+# (1.6.3) the device manager's events for what was just written handled while the drive is still marked busy: udev's "watch"
+# sends a change event when sfdisk or mkfs closes what it wrote (for the whole drive, udev has the kernel read its table
+# again), and devplug, run for each, mounts nothing while the mark is there. Without this the event for mkfs's close could
+# come after the mark was gone and mount the new partition at the same moment as Format's own devplug below (an exFAT stick
+# came back read-only, "Can't open blockdev"); devplug also takes one partition at a time now. No udev (mdev): nothing waited.
+settle() { have udevadm && [ -e /run/udev/control ] && udevadm settle --timeout=15 >/dev/null 2>&1; return 0; }
 mkfat() { if have mkfs.fat; then echo mkfs.fat; elif have mkfs.vfat; then echo mkfs.vfat; fi; }
 mkntfs_() { if have mkntfs; then echo mkntfs; elif have mkfs.ntfs; then echo mkfs.ntfs; fi; }
 kinds() { _k=""; [ -n "$(mkfat)" ] && _k="$_k,\"fat32\""; have mkfs.exfat && _k="$_k,\"exfat\""; [ -n "$(mkntfs_)" ] && _k="$_k,\"ntfs\""; have mke2fs && _k="$_k,\"ext4\""; echo "[${_k#,}]"; }
@@ -129,6 +135,7 @@ printf 'label: %s\nstart=2048, type=%s\n' $TBL $TY | sfdisk -q --wipe always --w
 # (sfdisk has the kernel read the new table; where that is refused or not done, partx tells it the partition: util-linux's, when
 #  there, as on the build machine's tests)
 sync; blockdev --rereadpt "$D" 2>/dev/null; have partx && { partx -u "$D" 2>/dev/null; partx -a "$D" 2>/dev/null; }
+settle
 case $N in *[0-9]) P=${N}p1;; *) P=${N}1;; esac
 _i=0; while [ ! -e /sys/block/$N/$P ] && [ $_i -lt 20 ]; do sleep 0.5; _i=$((_i + 1)); done
 node $P || fail "The new partition ($P) did not appear." 10
@@ -140,7 +147,7 @@ exfat) $MK -L "$LABEL" /dev/$P >/dev/null 2>&1;;
 ntfs) $MK -Q -q -L "$LABEL" /dev/$P >/dev/null 2>&1;;
 ext4) $MK -q -F -t ext4 -m 0 -L "$LABEL" -E root_owner=1000:1000 /dev/$P >/dev/null 2>&1;;
 esac || fail "$KIND could not be made on $P." 11
-sync
+sync; settle
 echo "Step 3/3: checking it ..."
 probe /dev/$P
 [ "$FS_T" = "$WANT" ] || fail "Read back, $P is \"${FS_T:-nothing}\", not $KIND." 12

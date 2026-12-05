@@ -63,7 +63,13 @@ mount_part() {
 	fs=$(blkid /dev/$p 2>/dev/null | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p')
 	[ -n "$fs" ] || return 1
 	case $fs in swap|crypto_LUKS|LVM2_member|linux_raid_member|BitLocker) return 1;; esac
-	t=""; [ "$fs" = ntfs ] && t="-t ntfs3"
+	# (1.6.3: mounted as the kind blkid read, not by BusyBox's mount trying each kind the kernel knows in turn: each wrong
+	#  kind opened the partition for a moment, and a second mount of it at the same time -- the device manager's event and
+	#  Format's own, an exFAT stick just made -- found it held, "Can't open blockdev", and gave up or fell back to read-only.
+	#  A kind the kernel does not know (even after modprobe) is still left to BusyBox to find, as before)
+	t=$fs; [ "$fs" = ntfs ] && t=ntfs3
+	grep -q "[[:space:]]$t\$" /proc/filesystems || modprobe -q "$t" 2>/dev/null
+	if grep -q "[[:space:]]$t\$" /proc/filesystems; then t="-t $t"; else t=""; fi
 	mkdir -p $mp
 	if [ "$ro" = ro ]; then mount $t -o ro,nosuid,nodev,noexec /dev/$p $mp 2>/dev/null || { rmdir $mp; return 1; }
 	else mount $t -o rw,nosuid,nodev,noexec /dev/$p $mp 2>/dev/null || mount $t -o ro,nosuid,nodev,noexec /dev/$p $mp 2>/dev/null || { rmdir $mp; return 1; }; fi
@@ -81,8 +87,16 @@ drive_json() {
 	printf '{"t":"drive","dev":"%s","label":"%s","bytes":%s,"fs":"%s","path":"/media/%s","model":"%s","readonly":%s}' "$p" "$lb" "$sz" "$fs" "$p" "$model" "$ro"
 }
 
+# one at a time for a partition (1.6.3): udev's "watch" sends a change event when a program that wrote the partition closes
+# it (mkfs), so a stick just formatted had two block_adds at once -- that event's and Format's own (format.sh) -- both
+# finding it not mounted yet and both mounting it: one got "Can't open blockdev" and the stick came back read-only, or not
+# at all (formatusb163_t.py step 3). The second now waits for the first and finds it mounted and announced.
+plug_lock() { command -v flock >/dev/null 2>&1 || return 0; exec 8>$RUN/plug-$1.lock && flock -w 60 8; }
+
 block_add() {
 	local p=$MDEV d j; d=$(disk_of $p)
+	case "$p" in ""|*[!a-z0-9]*) return 0;; esac
+	plug_lock $p || return 0
 	[ -f $RUN/drives/$p ] && return 0   # already mounted and announced (a "change" event)
 	[ -e $RUN/busy/$d ] && return 0     # being written (a stick being made, Install here)
 	removable $d || return 0
@@ -315,6 +329,7 @@ mount)
 	# (a click in the File Explorer's Drives: the same rules as a drive plugged in, block_add: never Rudolf OS's own
 	# disk, never another Rudolf OS's start-up parts, its RUDOLFDATA only read)
 	p=$2; case "$p" in ""|*[!a-z0-9]*) echo "bad device" >&2; exit 2;; esac
+	plug_lock $p || { echo "$p is being mounted already" >&2; exit 1; }
 	system_disk $(disk_of $p) && { echo "this is Rudolf OS's own disk" >&2; exit 1; }
 	k=$(rudolf_part $p); [ "$k" = boot ] && { echo "the start-up files of another Rudolf OS are not opened" >&2; exit 1; }
 	if [ "$k" = data ]; then mount_part $p ro || { echo "could not mount $p" >&2; exit 1; }; else mount_part $p || { echo "could not mount $p" >&2; exit 1; }; fi
