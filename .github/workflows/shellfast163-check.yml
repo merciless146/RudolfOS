@@ -1,0 +1,26 @@
+name: Chromium mode's fast shell fallback (1.6.3 Part 2, item a)
+# The owner's ThinkPad: every Chromium start took ~105 s, 90 of them waiting for the shell (an Isolated Web App) that failed 6 s in
+# (its window gone; Chromium: "Failed to parse integrity block: FILE_ERROR_FAILED"). The session now falls back as soon as
+# rudolf-display notes the desktop's window gone (no heartbeat yet), and remembers the failure by the shell bundle's own sha under
+# /persist until a new shell arrives. shellfast163_t.sh runs the session's own functions with stand-ins; no root needed.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['shellfast163']
+  pull_request:
+    paths: ['iso/sys/root/usr/lib/rudolf/session', 'iso/sys/rudolf-display.c', 'iso/qt/host/shellfast163_t.sh',
+      '.github/workflows/shellfast163-check.yml']
+permissions: {contents: read}
+jobs:
+  session:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libx11-dev >/dev/null
+      - name: "shellfast163_t.sh: the fallback in ~10 s, remembered across starts until a new shell"
+        run: sh iso/qt/host/shellfast163_t.sh
+      - name: the session and rudolf-display parse and build
+        run: |
+          sh -n iso/sys/root/usr/lib/rudolf/session
+          gcc -fsyntax-only -Wno-misleading-indentation -Werror=implicit-function-declaration iso/sys/rudolf-display.c

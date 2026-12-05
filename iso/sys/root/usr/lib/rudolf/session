@@ -304,11 +304,34 @@ native_give_up() {
 native_trial_check() { [ "$FIRST" = 1 ] && [ -e /persist/etc/rudolf-desktop-engine.trying ] && native_usable && native_give_up "it did not reach the sign-in screen at the last start"; return 0; }
 native_trial_mark() { [ $ENGINE = native ] && [ -e /run/rudolf/persistent ] && [ ! -e /persist/etc/rudolf-desktop-engine.trying ] && date -u +%FT%TZ > /persist/etc/rudolf-desktop-engine.trying; return 0; }
 native_trial_ok() { [ $ENGINE = native ] && [ -e /run/rudolf/heartbeat ] && [ -e /persist/etc/rudolf-desktop-engine.trying ] && rm -f /persist/etc/rudolf-desktop-engine.trying; return 0; }
+# 1.6.3 (the owner's ThinkPad: every Chromium start took ~105 s, and 90 of them were this wait, at every start): the
+# shell failed at an earlier start with this very bundle (Chromium's own log: "isolated_web_apps/url_loading/utils.cc:
+# Failed to parse integrity block: FILE_ERROR_FAILED", the window gone 6 s in). The desktop page is used until a new shell
+# arrives (an update writes a new /usr/share/rudolf/www/iwa/shell.sha): the wait is remembered, never a check turned off.
+shell_sha() { cat /usr/share/rudolf/www/iwa/shell.sha 2>/dev/null; }
+shell_failed_same() {
+	[ -s /persist/etc/rudolf-shell.failed ] || return 1
+	[ "$(cat /persist/etc/rudolf-shell.failed 2>/dev/null)" = "$(shell_sha)" ]
+}
+shell_remember() {
+	[ -e /run/rudolf/persistent ] || return 0
+	printf '%s\n' "$(shell_sha)" > /persist/etc/rudolf-shell.failed.t && mv /persist/etc/rudolf-shell.failed.t /persist/etc/rudolf-shell.failed
+	return 0
+}
+shell_forget() { rm -f /persist/etc/rudolf-shell.failed /persist/etc/rudolf-shell.failed.t; }
+# (1.6.3, Part 2) the shell's window has gone and the desktop has not answered yet: rudolf-display notes it in
+# /run/rudolf/desktop-window-gone when the desktop's window goes away, and removes it when the window is back
+shell_window_gone() {
+	[ -e /run/rudolf/desktop-window-gone ] || return 1
+	m=$(stat -c %Y /run/rudolf/desktop-window-gone 2>/dev/null) || return 1
+	[ $(( $(date +%s) - m )) -ge 2 ]
+}
 shell_usable() {
 	[ ${#SHELLID} = 56 ] || return 1
 	grep -q 'rudolf.recovery=1' $RCMD && return 1
 	[ "$(cat /etc/rudolf-shell 2>/dev/null)" = off ] && return 1
 	[ -e /run/rudolf/shell-failed ] && return 1
+	shell_failed_same && return 1
 	[ -e /home/rudolf/.rudolf-shell-ready ] || return 1
 	grep -lqs "$SHELLID" $PROFILE/Default/iwa/*/main.swbn || return 1
 }
@@ -482,7 +505,7 @@ desk_exited() {
 	[ $FAST -ge 3 ] || return 0
 	if [ $ENGINE = webkit ]; then webkit_give_up "it closed $FAST times in a row as it started"; FAST=0
 	elif [ $ENGINE = native ]; then native_give_up "it closed $FAST times in a row as it started"; FAST=0
-	elif [ $SHELLON = 1 ]; then echo "$(date) the shell closed $FAST times as it started - using the desktop page directly"; touch /run/rudolf/shell-failed; FAST=0
+	elif [ $SHELLON = 1 ]; then echo "$(date) the shell closed $FAST times as it started - using the desktop page directly"; touch /run/rudolf/shell-failed; shell_remember; FAST=0
 	elif [ $FAST = 3 ]; then rudolfd --health browser "the desktop browser closed 3 times in a row as it started"; fi
 	return 0
 }
@@ -621,6 +644,10 @@ while :; do
 	START=http://127.0.0.1:8080/; SHELLON=0; LAUNCH=""
 	# Chromium opens the shell only when the browser itself asks: rudolf-launch does that over a private pipe
 	if shell_usable && [ -x /usr/bin/rudolf-launch ]; then START=""; SHELLON=1; LAUNCH="/usr/bin/rudolf-launch $SHELLID"; fi
+	# 1.6.3 (Part 2): the shell failed with this bundle at an earlier start: the desktop page, said once a start, until a new
+	# shell arrives; one that is new is tried again, and the record goes (an update's shell may well work)
+	if [ $SHELLON = 0 ] && shell_failed_same; then echo "$(date) the shell failed with this bundle ($(shell_sha)) at an earlier start - the desktop page until a new one arrives"; fi
+	if [ $SHELLON = 1 ] && [ -e /persist/etc/rudolf-shell.failed ]; then echo "$(date) a new shell bundle ($(shell_sha)) - trying the shell again"; shell_forget; fi
 	echo "${START:-isolated-app://$SHELLID/}" > /run/rudolf/desktop-url
 	# 1.5.7 (plan Part 4, step 2): Settings › System health › Desktop engine: WebKit (WebKitGTK, in Debian), with Chromium
 	# kept for browsing. Only when Debian has it and it has not failed this start (then Chromium, as before)
@@ -774,9 +801,11 @@ while :; do
 			kill $B 2>/dev/null; pkill -f '[-]-rudolf-kiosk'; sleep 3; pkill -9 -f '[-]-rudolf-kiosk'; break
 		fi
 		# the shell did not bring the desktop up: use the desktop page by itself from now on (until restart)
-		if [ $SHELLON = 1 ] && [ $((NOW - START_T)) -gt 90 ] && [ ! -e /run/rudolf/heartbeat ]; then
+		# 1.6.3 (Part 2): at once when its window has gone and no heartbeat came (rudolf-display's note), not after 90 s:
+		# on the ThinkPad every Chromium start was ~105 s, and 90 of them were this wait
+		if [ $SHELLON = 1 ] && [ ! -e /run/rudolf/heartbeat ] && { [ $((NOW - START_T)) -gt 90 ] || shell_window_gone; }; then
 			echo "$(date) the shell did not start the desktop - using the desktop page directly"
-			touch /run/rudolf/shell-failed; pkill -f '[-]-rudolf-kiosk'; sleep 3; pkill -9 -f '[-]-rudolf-kiosk'
+			touch /run/rudolf/shell-failed; shell_remember; pkill -f '[-]-rudolf-kiosk'; sleep 3; pkill -9 -f '[-]-rudolf-kiosk'
 		fi
 		if [ $((NOW - START_T)) -gt 120 ]; then
 			if [ -e /run/rudolf/heartbeat ]; then
