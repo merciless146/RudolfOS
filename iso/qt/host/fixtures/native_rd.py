@@ -177,8 +177,11 @@ class H(http.server.BaseHTTPRequestHandler):
             if not s['session']: o.update({'pins': [], 'notes': 0, 'wallpaper': False})
             o['wpacct'] = s['session']['id'] if s['session'] and o.get('wallpaper') else ''
             return self.j(o)
-        # (1.6.3) Debian's programs: a Windows program's own launcher (in the Start menu) and Wine's loader (a launcher kept out of
-        # the menus, "menu": false: Open with only). The page puts both among its apps; the start menu's search leaves the loader out.
+        # (1.6.3) Debian's programs, for the tests that ask for them (DIR/deb-apps, as DIR/apps-fixed): a Windows program's own
+        # launcher (in the Start menu) and Wine's loader (a launcher kept out of the menus, "menu": false: Open with only). The
+        # page puts both among its apps, and the start menu's search leaves the loader out. Without the marker a test's desktop
+        # has no Debian, as before.
+        if w in ('debian/status', 'debian/apps', 'debian/icon') and rd('deb-apps') is None: return self.err(404, 'no Debian')
         if w == 'debian/status': return self.j({'ok': True, 'installed': 1, 'version': '13.7', 'running': 1})
         if w == 'debian/apps': return self.j({'ok': True, 'apps': [
             {'id': 'starport-ge', 'name': 'Starport GE', 'wmclass': 'launcher.exe', 'mime': '', 'categories': 'Game;', 'icon': '', 'menu': True},
