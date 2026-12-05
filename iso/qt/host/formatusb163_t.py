@@ -158,7 +158,11 @@ try:
     ok('...read back with its name (FAT32\'s in capitals; exFAT is for over 4 GB, so not suggested here)', 'BOB\'S STICK' in i.upper() and '"suggest":"exfat"' not in i and '"labelMax"' in i, i)
     o = api(g, 'drives/format?dev=' + NEW + '&fs=exfat&label=Photos', post=True)
     j = job(g)
-    o2 = run(g, f"ls -d /media/{NEW}1 2>&1; sleep 2; echo again > /media/{NEW}1/AGAIN.TXT && sync && cat /media/{NEW}1/AGAIN.TXT; echo; mount | grep /media/{NEW}1; blkid /dev/{NEW}1", 180)
+    # (devplug's mount is made in the background by the format job: it is given a moment, and if it is not there the
+    # test asks the kernel itself, so a failure says why -- never mounts it for the product)
+    o2 = run(g, f"for _i in $(seq 1 30); do mount | grep -q ' /media/{NEW}1 ' && break; sleep 1; done; ls -d /media/{NEW}1 2>&1; "
+                f"echo again > /media/{NEW}1/AGAIN.TXT && sync && cat /media/{NEW}1/AGAIN.TXT; echo; mount | grep /media/{NEW}1; blkid /dev/{NEW}1; "
+                f"grep -i exfat /proc/filesystems; mkdir -p /mnt/x; mount -t exfat -o ro /dev/{NEW}1 /mnt/x 2>&1; umount /mnt/x 2>/dev/null; dmesg | tail -5", 240)
     i = api(g, 'drives/format-info?dev=' + NEW)
     ok('3. exFAT: formatted, the system mounts it again, a file written and read back, the name as given', code(o) == '200' and j.get('status') == 0
        and 'again' in o2 and 'exfat' in o2 and 'Photos' in o2 + i and '"exfat"' in i, [code(o), j.get('log'), o2, i])
