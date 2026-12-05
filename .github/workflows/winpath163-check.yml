@@ -1,0 +1,29 @@
+name: Windows launchers' folder (a launcher's Path=)
+# 1.6.3 (the owner's ThinkPad, 2026-12-05: Starport GE's own launcher, read there, has
+# Path=/home/rudolf/.wine/dosdevices/c:/users/rudolf/StarportGE -- the account's own Wine prefix, which rudolfd binds at
+# /home/rudolf inside Debian and which the host does not have, so a check made outside Debian would call it missing).
+# rudolf-debian launch enters that folder inside Debian; when a launcher's folder is not there at all, it starts the program in
+# the account's home, never in Debian's / (iso/qt/host/winpath163_t.sh).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['winepath*']
+  pull_request:
+    paths: ['iso/sys/rudolf-debian.c', 'iso/qt/host/winpath163_t.sh', '.github/workflows/winpath163-check.yml']
+permissions: {contents: read}
+jobs:
+  launch:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: the test's tools
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends gcc libc6-dev libssl-dev >/dev/null
+      - name: "winpath163_t.sh: a launcher's folder, inside Debian"
+        run: sh iso/qt/host/winpath163_t.sh
+      - name: rudolf-debian builds without a new warning
+        run: |
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-sequence-point -fsyntax-only iso/sys/rudolf-debian.c 2>cc.txt; cat cc.txt; ! grep -q warning cc.txt
