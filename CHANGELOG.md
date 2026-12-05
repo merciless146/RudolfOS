@@ -629,6 +629,13 @@ device open, so the switch stops it before unloading the camera's driver and sta
   opening a window" for every failure, though the launcher reports only the name, how it ended, how long it ran and the
   log's own lines; and when the program's log is empty, that place is filled from its diag file -- what it runs with --
   instead of leaving "(its log is empty)" with the readings in a second block (the owner's Asus desktop, Dead Frontier).
+- Fixed: **on the native desktop, a sign-in page opened in a plain Chromium window** (the owner: "a regular occurrence for a
+  while": `gh auth login`'s github.com/login/device, and "Sign in with Google" from a site in Oracle, in a window with
+  Chromium's own tab strip and address bar). The page still sent the sites that sign in, and every `window.open` pop-up, to the
+  1.2 browser window, and stepped aside only for Oracle's own real tabs, which the native desktop's pages never have although
+  its Oracle is Rudolf's Chromium with real tabs already. On Native they open in Oracle now (a window of its own, as any Oracle
+  link there, the firewall asked first); Lite (WebKit without real tabs) keeps the browser window, and Chromium mode is unchanged
+  (nativesignin163_t.js).
 
 ## 1.6.2 (in progress)
 Summary: In progress.
