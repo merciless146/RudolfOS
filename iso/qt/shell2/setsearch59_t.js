@@ -77,6 +77,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('15. ...and "transitions" lists the two choices themselves', tr2.some(x => /Window transitions/.test(x[0])) && tr2.some(x => /Menu transitions/.test(x[0])), tr2.slice(0, 6));
   const zm = await type('zoom');
   ok('16. "zoom" finds Display Properties too (Part 18, its third suite)', zm.some(x => x[1] == 'Settings' && /Display Properties/.test(x[0])), zm.slice(0, 4));
+  const rv = await type('reveal');
+  ok('17. "reveal" finds Display Properties too (Part 18, its suite)', rv.some(x => x[1] == 'Settings' && /Display Properties/.test(x[0])), rv.slice(0, 4));
+
   await b.close(); srv.close();
   console.log(R.filter(Boolean).length + '/' + R.length + ' passed'); process.exit(R.every(Boolean) ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1) });
