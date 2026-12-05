@@ -20,6 +20,7 @@
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-const-variable"
 #pragma GCC diagnostic ignored "-Wunused-variable"
+#include "../litepoint.h"   /* (1.6.3 Part 18, item 3: the preview's scenes, the page's litepoint60.js in C) */
 #include "settings-gen.h"
 #pragma GCC diagnostic pop
 
@@ -747,6 +748,90 @@ static gboolean icprev_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; do
 	cairo_save(cr); cairo_scale(cr, z, z); s_rrect(cr, 0, 0, W, 48, 8); cairo_clip(cr); desk_bg(cr, W, 48, 0); icdyn_now(); int st = dsi("dis", "icstyle");
 	for (int i = 0; i < 8; i++) icon(cr, i, 8 + i * 38, 8, 32, st); cairo_restore(cr); return TRUE; }
 static double icprev_lay(void *d, double x, double y, double w) { p_place(d, x, y, w, 48); return 48; }
+/* (1.6.3 Part 18, item 3) the panel's preview of the suites: the page's trpvDraw (desktop/litepoint60.js), a small window
+   opening, minimizing, coming back and closing, then a small start menu opening and closing beside it, from litepoint.h's
+   scenes. The native desktop draws LitePoint alone (item 7), so its preview draws that; at rest the stage is empty, as the
+   page's is, which is what the picture comparison sees. */
+static const struct { int kind, back, hold; } TRPV_SEQ[] = {
+	{ LP_C2C, 0, 0 }, { -1, 0, 140 }, { LP_MIN, 0, 0 }, { -1, 0, 120 }, { LP_MIN, 1, 0 }, { -1, 0, 160 },
+	{ LP_CLS, 0, 0 }, { -1, 0, 140 }, { LP_SMO, 0, 0 }, { -1, 0, 220 }, { LP_SMC, 0, 0 } };
+static GtkWidget *TRPVA;
+static gint64 TRPV_T0;
+static guint TRPV_SRC;
+static int TRPV_ON, TRPV_K = -2, TRPV_B;
+static double TRPV_T;
+static void trpv_box(cairo_t *cr, double x, double y, double w, double h, double r, const double *fill, const double *line)
+{
+	if (w <= 0 || h <= 0) return;
+	s_rrect(cr, x, y, w, h, r);
+	cairo_set_source_rgba(cr, fill[0], fill[1], fill[2], fill[3]); cairo_fill_preserve(cr);
+	if (line) { cairo_set_source_rgba(cr, line[0], line[1], line[2], line[3]); cairo_set_line_width(cr, .6); cairo_stroke(cr); }
+	else cairo_new_path(cr);
+}
+/* (the taskbar's two buttons: the window's, lit as it drops in, and the start button) */
+static void trpv_btn(cairo_t *cr, double x, double y, double w, double h, double lit)
+{
+	const double a[4] = { 0x22 / 255.0, 0x39 / 255.0, 0x4d / 255.0, 1 }, b[4] = { 0x33 / 255.0, 0x50 / 255.0, 0x6a / 255.0, 1 };
+	const double f[4] = { 242 / 255.0, 247 / 255.0, 1, .55 * lit }, l[4] = { 205 / 255.0, 228 / 255.0, 1, lit };
+	if (lit > 0) trpv_box(cr, x, y, w, h, 2, f, l); else trpv_box(cr, x, y, w, h, 2, a, b);
+}
+static gboolean trpv_draw(GtkWidget *w, cairo_t *cr, gpointer d)
+{
+	(void)w; (void)d;
+	if (!TRPV_ON || TRPV_K < 0) return TRUE;
+	cairo_scale(cr, s_z(), s_z());
+	const LPRect W = { 18, 8, 96, 44 }, M = { 88, 6, 64, 44 }, ST = { 0, 0, 160, 64 };
+	int menu = TRPV_K == LP_SMO || TRPV_K == LP_SMC;
+	LPGeo G; G.f = menu ? M : W; G.s = ST; G.bx = menu ? 12 : 56; G.by = 58; G.dir = 0; G.corner = 0;
+	LPScene sc; lp_scene(TRPV_K, TRPV_B ? 1 - TRPV_T : TRPV_T, &G, &sc);
+	trpv_btn(cr, 49, 54, 14, 8, TRPV_K == LP_MIN ? sc.lit : 0);
+	trpv_btn(cr, 6, 54, 12, 8, 0);
+	cairo_save(cr);
+	if (sc.clip) { cairo_rectangle(cr, sc.cr.x, sc.cr.y, sc.cr.w, sc.cr.h); cairo_clip(cr); }
+	if (menu) {
+		const double f[4] = { 0x10 / 255.0, 0x1f / 255.0, 0x2b / 255.0, 1 }, l[4] = { 0x2b / 255.0, 0x42 / 255.0, 0x56 / 255.0, 1 };
+		trpv_box(cr, M.x, M.y, M.w, M.h, 3, f, l);
+		cairo_set_source_rgba(cr, 0x26 / 255.0, 0x38 / 255.0, 0x4a / 255.0, 1); cairo_set_line_width(cr, .8);
+		for (int i = 0; i < 3; i++) { double y = M.y + 11 + i * 10; cairo_move_to(cr, M.x + 8, y); cairo_line_to(cr, M.x + M.w - 10, y); cairo_stroke(cr); }
+	} else {
+		const double f[4] = { 0x12 / 255.0, 0x21 / 255.0, 0x2e / 255.0, 1 }, l[4] = { 0x2b / 255.0, 0x42 / 255.0, 0x56 / 255.0, 1 }, t[4] = { 0x1b / 255.0, 0x35 / 255.0, 0x50 / 255.0, 1 };
+		const double dot[3][3] = { { 0xe0 / 255.0, 0x6c / 255.0, 0x75 / 255.0 }, { 0xe5 / 255.0, 0xc0 / 255.0, 0x7b / 255.0 }, { 0x98 / 255.0, 0xc3 / 255.0, 0x79 / 255.0 } };
+		trpv_box(cr, W.x, W.y, W.w, W.h, 4, f, l); trpv_box(cr, W.x + 1, W.y + 1, W.w - 2, 10, 3, t, NULL);
+		for (int i = 0; i < 3; i++) { cairo_set_source_rgb(cr, dot[i][0], dot[i][1], dot[i][2]); cairo_arc(cr, W.x + 8 + i * 7, W.y + 6, 1.7, 0, 7); cairo_fill(cr); }
+	}
+	cairo_restore(cr);
+	/* (LitePoint's frame and its points, on the same stage -- the other suites draw none) */
+	for (int i = 0; i < sc.nl; i++) { const double *L = sc.L[i];
+		cairo_save(cr);
+		cairo_set_line_width(cr, 3); cairo_set_source_rgba(cr, 205 / 255.0, 228 / 255.0, 1, L[4] * .35); cairo_move_to(cr, L[0], L[1]); cairo_line_to(cr, L[2], L[3]); cairo_stroke(cr);
+		cairo_set_line_width(cr, 1.2); cairo_set_source_rgba(cr, 1, 1, 1, L[4]); cairo_move_to(cr, L[0], L[1]); cairo_line_to(cr, L[2], L[3]); cairo_stroke(cr);
+		cairo_restore(cr); }
+	for (int i = 0; i < sc.np; i++) { const double *P = sc.P[i]; if (P[2] <= 0) continue; double r = 7 * P[2];
+		cairo_save(cr); cairo_pattern_t *g = cairo_pattern_create_radial(P[0], P[1], 0, P[0], P[1], r);
+		cairo_pattern_add_color_stop_rgba(g, 0, 205 / 255.0, 228 / 255.0, 1, .95 * fmin(1, P[2]));
+		cairo_pattern_add_color_stop_rgba(g, .25, 205 / 255.0, 228 / 255.0, 1, .55 * fmin(1, P[2]));
+		cairo_pattern_add_color_stop_rgba(g, 1, 205 / 255.0, 228 / 255.0, 1, 0);
+		cairo_set_source(cr, g); cairo_arc(cr, P[0], P[1], r, 0, 7); cairo_fill(cr); cairo_pattern_destroy(g);
+		cairo_set_source_rgb(cr, 1, 1, 1); cairo_arc(cr, P[0], P[1], 1.6 * fmax(.4, P[2]), 0, 7); cairo_fill(cr); cairo_restore(cr); }
+	return TRUE;
+}
+static gboolean trpv_tick(gpointer d)
+{
+	(void)d; gint64 e = (g_get_monotonic_time() - TRPV_T0) / 1000; size_t j = 0;
+	for (; j < G_N_ELEMENTS(TRPV_SEQ); j++) { gint64 dur = TRPV_SEQ[j].kind < 0 ? TRPV_SEQ[j].hold : LP_MS[TRPV_SEQ[j].kind]; if (e <= dur) break; e -= dur; }
+	if (j >= G_N_ELEMENTS(TRPV_SEQ)) { TRPV_ON = 0; TRPV_K = -2; TRPV_SRC = 0; if (TRPVA) gtk_widget_queue_draw(TRPVA); return G_SOURCE_REMOVE; }
+	if (TRPV_SEQ[j].kind < 0) TRPV_T = 1;
+	else { TRPV_K = TRPV_SEQ[j].kind; TRPV_B = TRPV_SEQ[j].back; TRPV_T = (double)e / LP_MS[TRPV_K]; }
+	if (TRPVA) gtk_widget_queue_draw(TRPVA);
+	return G_SOURCE_CONTINUE;
+}
+static void trpv_play(GtkButton *b, gpointer d)
+{
+	(void)b; (void)d; if (!TRPVA) return;
+	if (TRPV_SRC) g_source_remove(TRPV_SRC);
+	TRPV_ON = 1; TRPV_K = -1; TRPV_B = 0; TRPV_T = 0; TRPV_T0 = g_get_monotonic_time();
+	TRPV_SRC = g_timeout_add(16, trpv_tick, NULL); gtk_widget_queue_draw(TRPVA);
+}
 static void sec_colours(void)
 {
 	p_h4("Colours and theme");
@@ -754,6 +839,9 @@ static void sec_colours(void)
 		c_add(c, TRWS, 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Menu transitions"); char *cur = tr_cur("trm"); TRMS = dsel_cb("dtrm", cur, on_trm); g_free(cur); s_select_label(TRMS, 1, "Fade (not on the native desktop yet)");
 		c_add(c, TRMS, 0, 0, 1); p_r2_more(c); }
+	{ Cell *c = p_r2("Preview"); GtkWidget *b = rui_button("Play", 0); g_signal_connect(b, "clicked", G_CALLBACK(trpv_play), NULL); c_add(c, b, 0, 0, 0); p_label_named("dtrpv", b);
+		TRPVA = gtk_drawing_area_new(); gtk_widget_set_size_request(TRPVA, (int)lround(160 * s_z()), (int)lround(64 * s_z())); g_signal_connect(TRPVA, "draw", G_CALLBACK(trpv_draw), NULL);
+		c_add(c, TRPVA, 10, 0, 0); p_label_named("dtrpvc", TRPVA); p_r2_more(c); }
 	{ Cell *c = p_r2("Accent colour"); SWA = colour("accent", 50); c_add(c, SWA, 0, 0, 0); GtkWidget *sw = gtk_drawing_area_new(); gtk_widget_add_events(sw, GDK_BUTTON_PRESS_MASK);
 		gtk_widget_set_size_request(sw, (int)lround((16 * 24.7 - 4) * s_z()), (int)lround(20.7 * s_z())); g_signal_connect(sw, "draw", G_CALLBACK(sw_draw), NULL); g_signal_connect(sw, "button-press-event", G_CALLBACK(sw_press), NULL);
 		c_add(c, sw, 6, 3.2, 0); p_label_named("acsw", sw); p_r2_more(c); }

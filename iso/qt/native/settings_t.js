@@ -465,6 +465,41 @@ const DG = [{icstyle: 'rudolf', twstyle: 'standard', twacm: 'normal'}, {icstyle:
   {icstyle: 'retro', twstyle: 'wire', twacm: 'normal'}, {icstyle: 'sticker', twstyle: 'candy', twacm: 'comp', accent: '#fde047'},
   {dm: 'dark', icstyle: 'rudolf', twstyle: 'retro', twacm: 'normal', icdyn: true}, {dm: 'dark', icstyle: 'flat', twstyle: 'mono', twacm: 'negative', icdyn: true, dyn: 'stag'},
   {dm: 'dark', icstyle: 'circle', twstyle: 'wire', twacm: 'comp', icdyn: true, bs: 'gradient', b1: '#f5f5dc', b2: '#fde68a'}];
+/* (1.6.3 Part 18, item 3) the transitions' own preview in the panel: Play draws into its stage on both sides, and the
+   stage is empty again when the short sequence (open, minimize, restore, close, the start menu, its close) has run */
+async function checkDispTrpv() {
+  MODES.trpv = MODES.light;
+  const {ctx, p} = await signin('trpv');
+  await p.evaluate(() => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings('disp'); SW.el.style.left = '120px'; SW.el.style.top = '60px' });
+  for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) }
+  await p.evaluate(() => document.querySelector('.trpvrow').scrollIntoView({block: 'center'})); await p.clock.runFor(300); await wait(400); await p.mouse.move(5, 5);
+  const box = await p.evaluate(() => { const r = document.getElementById('dtrpvc').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] });
+  const shot = async n => { const f = path.join(OUT, `trpv.page.${n}.png`); await p.screenshot({path: f}); return f };
+  const rest = await shot('rest');
+  const inked = () => p.evaluate(() => { const d = document.getElementById('dtrpvc').getContext('2d').getImageData(0, 0, 160, 64).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n });
+  await p.click('#dtrpv'); let most = 0, at = null;
+  for (let i = 0; i < 24; i++) { await p.clock.runFor(40); await wait(30); const n = await inked(); if (n > most) { most = n; at = await p.evaluate(() => ({kind: TRPV.kind, t: TRPV.t})) } }
+  await p.clock.runFor(4000); await wait(200);
+  const end = await shot('end');
+  await ctx.close(); delete MODES.trpv;
+  const d2 = px(rest, end, box, box, path.join(OUT, 'trpv-page-end'));
+  ok(`G1. the transitions' preview: Play draws into the stage on the page (up to ${most} of its 10,240 pixels inked while it runs), and it is empty again after ${(2.1).toFixed(1)} s (${d2.pct}% differ from the empty stage)`, most > 500 && d2.pct < 2, {box, most, at, left: d2.pct});
+  ST.state(D, MODES.light, MORE); natStart('disp'); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+  try {
+    const bd = rect('body');
+    for (let k = 0; k < 120; k++) { const r = rect('dtrpvc'); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 520) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 520 ? 5 : 4}`); await wait(150) }
+    xdo('mousemove 5 5'); await wait(600);
+    const nr = rect('dtrpvc');
+    const nshot = async n => { const f = path.join(OUT, `trpv.nat.${n}.png`); sh(`import -window root ${f}`); return f };
+    const nrest = await nshot('rest');
+    click(rect('dtrpv')); await wait(300);
+    const nmid = await nshot('mid');
+    await wait(2600);
+    const nend = await nshot('end');
+    const e1 = px(nrest, nmid, nr, nr, path.join(OUT, 'trpv-nat-mid')), e2 = px(nrest, nend, nr, nr, path.join(OUT, 'trpv-nat-end'));
+    ok(`G2. ...and the native Settings draws it too (${e1.pct}% of the stage's pixels change), empty again after its 2.1 s (${e2.pct}%)`, e1.pct > 5 && e2.pct < 2, {native: nr, changed: e1.pct, left: e2.pct});
+  } finally { natStop(); await wait(300) }
+}
 async function checkDispPrev() {
   for (let i = 0; i < DG.length; i++) { const set = Object.assign({}, DG[i].dm == 'dark' ? MODES.dark : MODES.light, DG[i]), nm = `G${i + 1}`; if (process.env.SET_DG && !process.env.SET_DG.split(',').includes(String(i + 1))) continue;
     MODES[nm] = set; const {ctx, p} = await signin(nm); const P = {};
@@ -1079,6 +1114,7 @@ const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')
   if (only('checklist') || only('vam-checklist')) await checkVolAccMm();
   if (only('checklist') || only('disp-checklist')) await checkDisp();
   if (only('checklist') || only('dispgaps-checklist') || only('dispprev-checklist')) await checkDispPrev();
+  if (only('checklist') || only('disp-checklist') || only('dispprev-checklist') || only('trpv-checklist')) await checkDispTrpv();
   if (only('checklist') || only('dispgaps-checklist') || only('lockprev-checklist')) await checkLockPrev();
   if (only('checklist') || only('dispgaps-checklist') || only('saver-checklist')) await checkSaver();
   if (only('checklist') || only('dispgaps-checklist') || only('mon-checklist')) await checkMonitors();
