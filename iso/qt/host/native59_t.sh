@@ -21,6 +21,7 @@ D=$T/d; mkdir -p $D; node $HERE/fixtures/deskls.js $D/ls.json $D/keys.json || { 
 PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)")
 set_s() { printf '%s\n' "$1" > $D/settings.json.t; mv $D/settings.json.t $D/settings.json; }
 touch $D/apps-fixed   # (the stand-in's small catalogue for the checks of the pins and the icons' places, 48 to 60: the pages give theirs at once since 2026-11-17)
+touch $D/deb-apps     # (1.6.3: the stand-in's Debian programs, for 19b and 19c: Wine's loader, kept out of the menus, and Starport GE)
 set_s '{"s":{"bs":"solid","b1":"#112233","b2":"#000080","tb":"bottom","accent":"#2563eb","h24":true,"df":"ymd"},"pins":["notepad","calc","settings"],"notes":2,"wallpaper":false}'
 python3 $HERE/fixtures/native_rd.py $PORT $D > $T/rd.log 2>&1 & RDP=$!
 Xvfb $DSP -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & XV=$!
@@ -153,6 +154,16 @@ click $(hit start -); w8 '[ "$(st menu)" = 1 ]' 20; ok "18. the start button ope
 xdotool type --delay 20 'calcul'; timeout 0.3 tail -f /dev/null; MQS="menuq=$(st menuq) focus=$(xdotool getwindowfocus getwindowname 2>/dev/null) apps=$(grep -c '^app ' $D/state)"; xdotool key Return
 w8 'grep -q "^app calc .* Calculator$" $D/state' 80
 ok "19. ...searching and Enter: the app in a window of its own, signed in, its title from the page (one-app mode)" "$(grep -q '^app calc [0-9a-f]* 1 Calculator$' $D/state && [ "$(st menu)" = 0 ] && echo 1)" "$MQS / $(grep '^app' $D/state; tail -3 $T/native.log)"
+# 1.6.3 (the owner's ThinkPad, 2026-12-05: "Wine Windows Program Loader" started from the Start menu with no file): Wine's loader,
+# a launcher kept out of the menus (menu:false, Open with only), is not found by the start menu's search -- while the search itself
+# works: other apps, whose launchers are in the Start menu, are found (fixtures/native_rd.py gives the loader among Debian's apps)
+click $(hit start -); w8 '[ "$(st menu)" = 1 ]' 20; xdotool type --delay 20 'w'; w8 '[ "$(st menuq)" = w ]' 20
+w8 '[ -n "$(grep "^srch " $D/state)" ]' 80; SW=$(grep '^srch ' $D/state)
+xdotool key BackSpace; xdotool type --delay 20 'word'; w8 '[ "$(st menuq)" = word ]' 20
+w8 'grep "^srch " $D/state | grep -q "WordLite"' 80; SS=$(grep '^srch ' $D/state)
+xdotool key Escape; w8 '[ "$(st menu)" = 0 ]' 20 || { click $(hit start -); w8 '[ "$(st menu)" = 0 ]' 20; }
+ok "19b. ...the search leaves out a launcher kept out of the menus (Wine's loader: Open with only), while other apps are found" "$([ -n "$SW" ] && ! echo "$SW" | grep -q 'Wine Windows Program Loader' && echo 1)" "$(echo "$SW" | grep 'Wine Windows Program Loader')"
+ok "19c. ...and the search still finds an app that is in the Start menu (WordLite)" "$(echo "$SS" | grep -q 'WordLite' && echo 1)" "$SS"
 click $(hit pin notepad); w8 'grep -q "^app notepad .* Notepad$" $D/state' 80
 ok "20. a pinned app opens its window" "$(grep -q '^app notepad [0-9a-f]* 1' $D/state && echo 1)" "$(grep '^app' $D/state)"
 # (test finding N19) this rudolf-native's own web processes only (the processes under it), not every WebKit page on the computer: a host

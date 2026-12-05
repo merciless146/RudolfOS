@@ -850,7 +850,9 @@ function oaClosed(why){if(document.getElementById('oaclosed'))return;const d=doc
      already made of it, whenever it is loaded or changed (once per picture). ===== */
 async function oaCatalog(){if(typeof RD=='undefined'||!RD||!USER)return;
  const sig=oaCatSig(),t0=performance.now();
- try{const apps=Object.values(APPS).filter(a=>a&&a.k&&a.name&&typeof a.open=='function').map(a=>Object.assign({k:a.k,name:String(a.name),icon:String(a.icon||''),kw:String(a.kw||'')},oaExt(a.k)?{x:1}:{}));
+ /* (1.6.3) menu: a launcher kept out of the menus (Wine's loader) is marked so the shell's search from the catalogue
+    leaves it out too (rudolf-native srch_local); it is still there, for Open with */
+ try{const apps=Object.values(APPS).filter(a=>a&&a.k&&a.name&&typeof a.open=='function').map(a=>Object.assign({k:a.k,name:String(a.name),icon:String(a.icon||''),kw:String(a.kw||''),menu:a.menu===false?0:1},oaExt(a.k)?{x:1}:{}));
   const bg={};if(typeof DYN=='object')for(const k in DYN){const d=DYN[k];bg[k]={n:d.n||k,d:d.d||'',l:d.l||'',am:d.am||''}}
   /* (1.6.0 Part 12, test finding N12) Spirit Falls' statue as this page draws it (statue58.js: its animal, light or dark, its glow), a
      picture at the screen's size for the native shell, which draws the background's moving parts itself (N11) */
@@ -951,7 +953,7 @@ const oaImgKey=k=>{let h=5381;for(const c of k)h=(h*33+c.codePointAt(0))>>>0;ret
    removed (Desktop icons…, Add to desktop): Standard's one page shows such a change at once; the shell read the catalogue only when a page
    signed in, so an icon came when the next window opened) */
 let OA_CSIG=null,OA_CT=0;
-function oaCatSig(){try{const a=Object.keys(APPS).filter(k=>APPS[k]&&APPS[k].name&&typeof APPS[k].open=='function').sort();
+function oaCatSig(){try{const a=Object.keys(APPS).filter(k=>APPS[k]&&APPS[k].name&&typeof APPS[k].open=='function').sort().map(k=>k+(APPS[k].menu===false?'=0':''));   /* (1.6.3: a launcher kept out of the menus is given again when that changes) */
  let df=null;try{const d=USER?deskFiles():null;df=d?Object.keys(d).sort().map(k=>(isDir(d[k])?'d:':'f:')+k):null}catch(e){}
  return JSON.stringify([a,USER?ld(DESKADD(),[]):0,USER?ld(DESKHIDE(),[]):0,USER?ld(HIDEK(),[]):0,Object.keys(OA_IMG).length,df])}catch(e){return ''}}
 function oaCatPush(){if(!ONEAPP||!oaNative()||!USER||OA.done)return;clearTimeout(OA_CT);OA_CT=setTimeout(()=>{if((OA_CSIG===null&&!OA.main)||oaCatSig()===OA_CSIG)return;   /* (before the first one, at sign-in, that one has it; unless this page's window changed it) */oaCatalog().then(()=>oaPost({op:'cat'}))},150)}
