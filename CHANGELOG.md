@@ -8,6 +8,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **"Wine Windows Program Loader" from the Start menu opened with no file** (the owner's ThinkPad, 2026-12-05: Wine's own
+  `start: /unix option with arg missing argument for L"/unix"` (exit 1), and closing that left a blank white window). Debian's
+  `wine.desktop` is a launcher kept out of the menus (`NoDisplay=true`, `Exec=wine start /unix %f`), listed for the file types it
+  opens and not in the Start menu's list; the Start menu's search still found it on Chromium and Lite, and the native desktop's own
+  search found it too (the page's search, and the catalogue of apps it searches from until that page is ready). A launcher marked
+  `"menu":false` is now left out of the Start menu's search, the App Store's Built-in apps, Help's app list, the desktop icons' list
+  and the screen reader's "open …", on all three engines, and stays in Open with for .exe, .msi and .bat files. Started with a file
+  it runs as before; started with none, it is refused and the desktop says **Choose a Windows program (.exe, .msi) to open with the
+  Wine Program Loader** instead of starting Wine on nothing (wineloader163_t.sh, winemenu163_t.js, native59_t.sh).
 - Fixed: a Windows game whose launcher hands it to Wine and ends with an error code (Starport GE) no longer brings up "did not
   start" while the game itself is starting: what the launch started is followed, and the message comes only when nothing of it
   runs on.

@@ -2294,6 +2294,27 @@ static void spawn_debian(char *const argv[])
 	if (!p) { int n = open("/dev/null", O_RDWR); dup2(n, 0); dup2(n, 1); dup2(n, 2); execv(DEBIAN_BIN, argv); _exit(127); }
 	if (p > 0) waitpid(p, NULL, 0);
 }
+/* 1.6.3: rudolf-debian's own words when it refuses a launch (Wine's loader started with no file says what to choose),
+   for the page to show in place of a program's own error. Its stderr goes to a file of ours -- a pipe would wait for
+   whatever else still holds it -- and a status other than 0 means it did not start. Answers 1 when it did not. */
+static int spawn_debian_why(char *const argv[], char *why, size_t n)
+{
+	why[0] = 0;
+	char tp[] = RUN "/deblaunch.XXXXXX"; int f = mkstemp(tp);
+	if (f < 0) { spawn_debian(argv); return 0; }   /* (nowhere to keep its words: as before) */
+	pid_t p = fork();
+	if (!p) {
+		dup2(f, 2);
+		int nul = open("/dev/null", O_RDWR); if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); }
+		execv(DEBIAN_BIN, argv); _exit(127);
+	}
+	int st = 1; if (p > 0) waitpid(p, &st, 0); else st = 1;
+	close(f);
+	int bad = p < 0 || !WIFEXITED(st) || WEXITSTATUS(st);
+	if (bad) { int r = open(tp, O_RDONLY | O_CLOEXEC); if (r >= 0) { ssize_t k = read(r, why, n - 1); close(r); why[k > 0 ? k : 0] = 0; } trim(why); }
+	unlink(tp);
+	return bad ? 1 : 0;
+}
 static void api_term(struct req *r, const char *what)
 {
 	if (access(DEBIAN_BIN, X_OK)) { reply_err(r->fd, 404, "this Rudolf OS has no Linux terminal"); return; }
@@ -2459,7 +2480,11 @@ static void api_debian(struct req *r, const char *what)
 			if (!r->body || !link_ok(r->body, r->blen) || !(lk = strndup(r->body, r->blen))) { reply_err(r->fd, 400, "not a link an app can be given"); return; }
 		}
 		char *argv[] = {a0, a1, idb, lk ? lk : *fb ? fb : NULL, NULL};
-		spawn_debian(argv); free(lk); reply_ok(r->fd, "started"); return;
+		/* (1.6.3: a refusal of rudolf-debian's own is the page's answer, which shows it) */
+		char why[600] = ""; int bad = spawn_debian_why(argv, why, sizeof why);
+		free(lk);
+		if (bad) { reply_err(r->fd, 409, why[0] ? why : "the app did not start"); return; }
+		reply_ok(r->fd, "started"); return;
 	}
 	if (!strcmp(what, "icon")) {
 		const char *pth = qparam(r->query, "path");

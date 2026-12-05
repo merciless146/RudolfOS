@@ -104,7 +104,7 @@ let VOICE=null;function voiceControl(on){if(!on){VOICE&&VOICE.stop();VOICE=null;
  const r=new R();r.continuous=true;r.lang=(LANGS.find(l=>l[0]==(S.lang||'en'))||[])[2]||'en-US';let dict=false;trayAdd('voice',{icon:'🎤',title:'Voice control is listening. Say “help voice” for commands.',onclick:()=>{S.voice=false;voiceControl(false)}});
  r.onresult=e=>{const t=e.results[e.results.length-1][0].transcript.trim();const l=t.toLowerCase();announce('Heard: '+t);
   if(dict){if(/^(stop dictation|stop typing)$/.test(l)){dict=false;return}insertText((insertTarget&&insertTarget.value?' ':'')+t);return}
-  let m;if(m=/^open (.+)$/.exec(l)){const k=Object.keys(APPS).find(k=>APPS[k].name.toLowerCase().includes(m[1]));k?launch(k):announce('No app called '+m[1])}
+     let m;if(m=/^open (.+)$/.exec(l)){const k=Object.keys(APPS).find(k=>APPS[k].menu!==false&&APPS[k].name.toLowerCase().includes(m[1]));k?launch(k):announce('No app called '+m[1])}
   else if(/^close( window)?$/.test(l)){const w=actWin();w&&w.close()}else if(/^minimi[sz]e/.test(l))APPS&&actWin()&&actWin().el.querySelector('.mn').click();else if(/^maximi[sz]e/.test(l)){const w=actWin();w&&maxToggle(w)}
   else if(/^(show desktop|desktop)$/.test(l))showDesktop();else if(/^(start|start menu)$/.test(l))startToggle();else if(/^switch window/.test(l)){const w=MRU.filter(o=>wins.includes(o))[1];w&&w.focus()}
   else if(m=/^scroll (up|down)$/.exec(l)){const el=document.activeElement&&document.activeElement.closest('.body')||actWin()&&actWin().body;el&&el.querySelectorAll('*').forEach(x=>{if(x.scrollHeight>x.clientHeight+10)x.scrollBy(0,m[1]=='up'?-300:300)})}

@@ -94,7 +94,7 @@ typedef struct {
 } Settings;
 static Settings S;
 static gint64 LP_S2S_T;   /* (1.6.0 Part 17: when an app window's page last asked for another window: it opens side to side) */
-typedef struct { char k[KN], name[80], icon[48], kw[200], ic[24]; int x; } App;   /* (x: it opens no window of the page's: a Linux or Windows program, a Library app run by rudolfd) */
+typedef struct { char k[KN], name[80], icon[48], kw[200], ic[24]; int x, menu; } App;   /* (x: it opens no window of the page's: a Linux or Windows program, a Library app run by rudolfd; menu: 0, a launcher kept out of the menus (Wine's loader: Open with only), which the start menu's search leaves out) */
 static App *APPS; static int NAPPS; static GHashTable *BG;   /* key -> "dark\nlight" */
 static GHashTable *ICONS;                     /* an app's picture (App.ic) -> GdkPixbuf, as the page draws it (desktop/apps) */
 static GdkPixbuf *pix_from_bytes(GByteArray *b);
@@ -3235,7 +3235,8 @@ static int srch_sb(void) { return SRCH > SRRH + .5; }
 static void srch_local(void)
 {
 	NSRI = 0; char *q = g_utf8_strdown(MQ, -1); g_strstrip(q); if (!q[0]) { g_free(q); return; }
-	for (int i = 0; i < NAPPS && NSRI < 24; i++) { char *n = g_utf8_strdown(APPS[i].name, -1); int m = strstr(n, q) || strstr(APPS[i].kw, q); g_free(n); if (!m) continue;
+	for (int i = 0; i < NAPPS && NSRI < 24; i++) { if (!APPS[i].menu) continue;   /* (1.6.3: a launcher kept out of the menus: Wine's loader, Open with only) */
+		char *n = g_utf8_strdown(APPS[i].name, -1); int m = strstr(n, q) || strstr(APPS[i].kw, q); g_free(n); if (!m) continue;
 		SItem *it = &SRI[NSRI++]; memset(it, 0, sizeof *it); snprintf(it->g, sizeof it->g, "Apps"); snprintf(it->t, sizeof it->t, "%s", APPS[i].name); snprintf(it->i, sizeof it->i, "%s", APPS[i].icon); snprintf(it->a, sizeof it->a, "app"); snprintf(it->arg, sizeof it->arg, "%s", APPS[i].k); }
 	g_free(q);
 }
@@ -3928,7 +3929,8 @@ static void apps_load(void)
 	if (!v) v = jget("/api/desktop/apps"); if (!v) return;
 	JV *a = jprop(v, "apps"); App *L = NULL; int n = 0;
 	for (int i = 0; i < 400; i++) { JV *o = jat(a, i); if (!o) break; L = realloc(L, sizeof *L * (n + 1)); App *x = &L[n++]; memset(x, 0, sizeof *x);
-		jstr(o, "k", x->k, sizeof x->k); jstr(o, "name", x->name, sizeof x->name); jstr(o, "icon", x->icon, sizeof x->icon); jstr(o, "kw", x->kw, sizeof x->kw); jstr(o, "ic", x->ic, sizeof x->ic); x->x = jbool(o, "x"); }
+		jstr(o, "k", x->k, sizeof x->k); jstr(o, "name", x->name, sizeof x->name); jstr(o, "icon", x->icon, sizeof x->icon); jstr(o, "kw", x->kw, sizeof x->kw); jstr(o, "ic", x->ic, sizeof x->ic); x->x = jbool(o, "x");
+		x->menu = jprop(o, "menu") ? jbool(o, "menu") : 1;   /* (1.6.3: absent in a catalogue given before: shown, as before) */ }
 	/* the apps' pictures (PNG, as data: addresses) and the version */
 	if (ICONS) g_hash_table_destroy(ICONS); ICONS = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_object_unref);
 	JV *ics = jprop(v, "icons");
