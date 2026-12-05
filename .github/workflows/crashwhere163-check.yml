@@ -1,0 +1,22 @@
+name: Where a crash was, in System health (1.6.3 Part 3)
+# rudolf-settings segfaulted at least 8 times (health.log, 2026-12-03 and 2026-12-05 01:22:37), and the entry kept only the program's
+# name ("rudolf-settings stopped (segmentation fault)"); the kernel's line with the library and the offset is rotated out after 4
+# starts. crash_entry (rudolfd.c, what health_tick keeps for each crash line) now keeps the place, as crash_list's entries do.
+# crashwhere163_t.sh builds rudolfd.c itself with fixture kernel lines and reads health.log back.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['crashwhere163']
+  pull_request:
+    paths: ['iso/sys/rudolfd.c', 'iso/qt/host/crashwhere163_t.sh', 'iso/qt/host/fixtures/crashwhere163.c',
+      '.github/workflows/crashwhere163-check.yml']
+permissions: {contents: read}
+jobs:
+  health:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev >/dev/null
+      - name: "crashwhere163_t.sh: the entry keeps the library and the offset, and nothing else"
+        run: sh iso/qt/host/crashwhere163_t.sh
