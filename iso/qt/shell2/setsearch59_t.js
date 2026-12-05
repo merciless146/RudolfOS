@@ -80,6 +80,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const rv = await type('reveal');
   ok('17. "reveal" finds Display Properties too (Part 18, its suite)', rv.some(x => x[1] == 'Settings' && /Display Properties/.test(x[0])), rv.slice(0, 4));
 
+  const nn2 = await type('none');
+  ok('18. "none" finds Display Properties too (Part 18, its suite)', nn2.some(x => x[1] == 'Settings' && /Display Properties/.test(x[0])), nn2.slice(0, 4));
+
   await b.close(); srv.close();
   console.log(R.filter(Boolean).length + '/' + R.length + ' passed'); process.exit(R.every(Boolean) ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1) });

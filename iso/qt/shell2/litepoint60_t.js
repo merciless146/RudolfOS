@@ -193,8 +193,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   /* Display Properties' two choices */
   await q("settings('disp');1"); await wait(800);
   const TROWS = await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm'),r=document.querySelector('.lprow');return a&&b&&r?{a:[...a.options].map(o=>[o.value,o.textContent]),b:[...b.options].map(o=>o.value),v:[a.value,b.value],hid:getComputedStyle(r).display}:null})()");
-  ok('39. Display Properties › Colours and theme: a suite for windows and one for menus, LitePoint, Fade, Zoom and Reveal, LitePoint by default',
-    TROWS && JSON.stringify(TROWS.a) == JSON.stringify([['lp', 'LitePoint'], ['fade', 'Fade'], ['zoom', 'Zoom'], ['reveal', 'Reveal']]) && TROWS.b.join() == 'lp,fade,zoom,reveal' && TROWS.v.join() == 'lp,lp' && TROWS.hid != 'none', TROWS);
+  ok('39. Display Properties › Colours and theme: a suite for windows and one for menus, LitePoint, Fade, Zoom, Reveal and None, LitePoint by default',
+    TROWS && JSON.stringify(TROWS.a) == JSON.stringify([['lp', 'LitePoint'], ['fade', 'Fade'], ['zoom', 'Zoom'], ['reveal', 'Reveal'], ['none', 'None']]) && TROWS.b.join() == 'lp,fade,zoom,reveal,none' && TROWS.v.join() == 'lp,lp' && TROWS.hid != 'none', TROWS);
   await q("(()=>{const a=document.querySelector('#dtrs');a.value='fade';a.onchange({target:a});return 1})()"); await wait(80);
   const TROWS2 = await q("({k:S.trs,hid:getComputedStyle(document.querySelector('.lprow')).display,br:getComputedStyle(document.querySelector('.lpbrrow')).display})");
   ok('40. choosing Fade keeps it with the account and puts LitePoint\'s own colour and light rows away', TROWS2.k == 'fade' && TROWS2.hid == 'none' && TROWS2.br == 'none', TROWS2);
@@ -374,6 +374,64 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('77. choosing Reveal keeps it with the account and puts LitePoint\'s own colour and light rows away', rr2.k == 'reveal' && rr2.lp == 'none' && rr2.br == 'none', rr2);
   ok('78. Native Settings lists Reveal as a suite it draws (no "not on the native desktop yet"), and keeps it with the account',
     /strcmp\(v, "reveal"\)/.test(dsrc) && !/Reveal \(not on the native desktop yet\)/.test(dsrc) && /"trs", n\.trs/.test(nsrc) && /!strcmp\(v, "reveal"\) \? TR_REVEAL : TR_LP/.test(nsrc));
+  await q("S.trs='lp';S.trm='lp';applySet();1");
+  /* (1.6.3 Part 18) None: nothing at all, but still a choice beside LitePoint and Fade */
+  const NONE = await p.evaluate(() => { const g = {f: {x: 100, y: 80, w: 420, h: 300}, s: {x: 0, y: 0, w: 1274, h: 748}, b: [262, 777]}, o = {};
+    for (const k of ['c2c', 's2s', 'max', 'min', 'res', 'cls', 'smo', 'smc', 'pop', 'ctx', 'tbb']) o[k] = [0, .25, .5, .75, 1].map(t => trScene(TR_NONE, k, t, {f: g.f, s: g.s, b: g.b, dir: 0, corner: 0}));
+    return o });
+  ok('44. None: no transition at any moment -- nothing clipped, faded or scaled, no lines or points, the element where it will be',
+    Object.values(NONE).every(a => a.every(x => x.clip == null && !x.L.length && !x.P.length && x.geo == 'to' && x.op == null && x.zoom == null && x.lit == 0)), NONE.c2c[2]);
+  await q("S.trs='none';S.trm='none';applySet();1");
+  await q("launch('notepad');1"); await wait(40);
+  const nz1 = await q("(()=>{const e=wins.at(-1).el;return {r:LPT.runs.size,cv:!!document.getElementById('lpcv'),clip:e.style.clipPath,op:e.style.opacity,tr:e.style.transform,d:e.style.display}})()");
+  ok('45. opened with None chosen: no run, no layer, nothing clipped or faded -- all of it at once', nz1.r == 0 && !nz1.cv && nz1.clip == '' && nz1.op == '' && nz1.tr == '' && nz1.d != 'none', nz1);
+  const nzw = "wins.find(w=>w.app=='notepad')";
+  await q(nzw + ".el.querySelector('.mn').click();1"); await wait(30);
+  const nz2 = await q(`({d:${nzw}.el.style.display,min:${nzw}.min,r:LPT.runs.size,cv:!!document.getElementById('lpcv')})`);
+  ok('46. minimizing with None: gone at once (no 240 ms of it clipped into its button)', nz2.d == 'none' && nz2.min && nz2.r == 0 && !nz2.cv, nz2);
+  await q(nzw + ".focus();1"); await wait(30);
+  const nz3 = await q(`({d:${nzw}.el.style.display,r:LPT.runs.size,clip:${nzw}.el.style.clipPath})`);
+  ok('47. restoring it: back at once, whole', nz3.d == 'flex' && nz3.r == 0 && nz3.clip == '', nz3);
+  const nzg = await q(`(()=>{const e=${nzw}.el;return [e.offsetWidth,e.offsetHeight]})()`);
+  await q(nzw + ".el.querySelector('.mx').click();1"); await wait(30);
+  const nz4 = await q(`(()=>{const e=${nzw}.el;return {w:e.offsetWidth,dw:$('#desk').clientWidth,r:LPT.runs.size,clip:e.style.clipPath}})()`);
+  ok('48. maximizing with None: the whole screen at once, nothing covered in first', nz4.w >= nz4.dw - 10 && nz4.r == 0 && nz4.clip == '', [nzg, nz4]);
+  await q(nzw + ".el.querySelector('.mx').click();1"); await wait(30);
+  const nz5 = await q(`(()=>{const e=${nzw}.el;return {w:e.offsetWidth,h:e.offsetHeight,r:LPT.runs.size}})()`);
+  ok('49. ...and restoring: its own size at once', nz5.w == nzg[0] && nz5.h == nzg[1] && nz5.r == 0, [nzg, nz5]);
+  const nzn = await q("document.querySelectorAll('#desk > .win').length");
+  await q(nzw + ".close();1"); await wait(30);
+  const nz6 = await q("({n:document.querySelectorAll('#desk > .win').length,r:LPT.runs.size,cv:!!document.getElementById('lpcv')})");
+  ok('50. closing with None: gone at once, no frame folding away after it', nz6.n == nzn - 1 && nz6.r == 0 && !nz6.cv, [nzn, nz6]);
+  await q("$('#start').click();1"); await wait(40);
+  const nz7 = await q("({d:getComputedStyle($('#menu')).display,clip:$('#menu').style.clipPath,r:LPT.runs.size})");
+  ok('51. the start menu with None: there at once, nothing clipped', nz7.d != 'none' && nz7.clip == '' && nz7.r == 0, nz7);
+  await q("$('#start').click();1"); await wait(30);
+  const nz8 = await q("({d:getComputedStyle($('#menu')).display,r:LPT.runs.size,pv:!!document.getElementById('lppv')})");
+  ok('52. ...and gone at once when it closes', nz8.d == 'none' && nz8.r == 0 && !nz8.pv, nz8);
+  await q("cmenu(300,200,[['One',()=>0]]);1"); await wait(40);
+  const nz9 = await q("({n:document.querySelectorAll('.ctx').length,clip:(document.querySelector('.ctx')||{style:{}}).style.clipPath,r:LPT.runs.size})");
+  await q("cmenuClose();1"); await wait(30);
+  const nzA = await q("({n:document.querySelectorAll('.ctx').length,r:LPT.runs.size})");
+  ok('53. a right-click menu with None: opened and closed at once, nothing clipped', nz9.n == 1 && nz9.clip == '' && nz9.r == 0 && nzA.n == 0 && nzA.r == 0, [nz9, nzA]);
+  await q("settings('disp');1"); await wait(800);
+  const nzr = await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm');return a&&b?{a:[...a.options].map(o=>[o.value,o.textContent]),b:[...b.options].map(o=>o.value),v:[a.value,b.value]}:null})()");
+  ok('54. Display Properties › Colours and theme: None is offered for windows and for menus too', nzr && JSON.stringify(nzr.a) == JSON.stringify([['lp', 'LitePoint'], ['fade', 'Fade'], ['none', 'None']]) && nzr.b.join() == 'lp,fade,none' && nzr.v.join() == 'none,none', nzr);
+  await q("(()=>{const a=document.querySelector('#dtrs');a.value='none';a.onchange({target:a});return 1})()"); await wait(80);
+  const nzr2 = await q("({k:S.trs,lp:getComputedStyle(document.querySelector('.lprow')).display,br:getComputedStyle(document.querySelector('.lpbrrow')).display})");
+  ok('55. choosing None keeps it with the account and puts LitePoint\'s own rows away', nzr2.k == 'none' && nzr2.lp == 'none' && nzr2.br == 'none', nzr2);
+  ok('56. Native Settings lists None too, as a choice this desktop draws (no "not there yet" beside it), and keeps Fade named',
+    !/None \(not on the native desktop yet\)/.test(dsrc) && /strcmp\(v, "none"\)/.test(dsrc) && /Fade \(not on the native desktop yet\)/.test(dsrc));
+  /* (1.6.3 Part 34, the native side) None drawn by the native desktop: the shell reads the two choices, takes the menus' kinds
+     from trm and the rest from trs as the page's TR_MENUK does, and refuses every transition with none -- so a window and a menu
+     are where they will be at once, as Chromium's are. */
+  ok('57. the native desktop carries the two choices and draws None: it reads trs and trm, and refuses every transition when the kind\'s suite is none',
+    /jstr\(s, "trs"/.test(nsrc) && /jstr\(s, "trm"/.test(nsrc) && /S\.trs/.test(nsrc) && /S\.trm/.test(nsrc)
+    && /static int lp_no_suite\(int kind\)/.test(nsrc) && /LP_SMO \|\| kind == LP_SMC \|\| kind == LP_POP \|\| kind == LP_CTX \|\| kind == LP_TBB \? S\.trm : S\.trs/.test(nsrc)
+    && /if \(lp_no_suite\(kind\)\) return 0;/.test(nsrc) && /snprintf\(n\.trs, sizeof n\.trs, "lp"\)/.test(nsrc) && /snprintf\(n\.trm, sizeof n\.trm, "lp"\)/.test(nsrc));
+  { const rsrc = fs.readFileSync(path.join(ROOT, 'iso/sys/rudolfd-desktop.inc'), 'utf8');
+    ok('58. ...and rudolfd\'s desktop/settings gives the shell the two choices (its allowlist carries trs and trm, and nothing else new)',
+      /"trs", "trm", NULL \}/.test(rsrc)); }
   await q("S.trs='lp';S.trm='lp';applySet();1");
 
   ok('no page errors', !errs.length, errs);

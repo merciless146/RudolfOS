@@ -91,7 +91,9 @@ typedef struct {
 	int fs; char tx[16], cb[12];   /* (the title bars: the Font size, the Window text colour, the colour vision filter) */
 	int idlerest, idlemin;   /* (1.6.1 Part 23 C: idle windows give their memory back: -1 not chosen (on under 6 GB), 0, 1; after how many minutes, 0: 10) */
 	int lpac, lpbr; char lpacm[12];   /* (1.6.0 Part 17: the window transitions' colour, its shade, their light 0 to 100) */
-	char trs[12], trm[12];   /* (1.6.3 Part 18; Part 34: the transitions' suite for windows and for menus, as Display Properties keeps it: lp, fade, zoom, reveal, none; the ones this desktop does not draw fall back to LitePoint) */
+	char trs[12], trm[12];   /* (1.6.3 Part 18; Part 34: the transitions' suite for windows and for menus, as Display
+	                            Properties keeps it: lp, fade, zoom, reveal, none; the ones this desktop does not draw fall
+	                            back to LitePoint) */
 } Settings;
 static Settings S;
 /* (1.6.3 Part 34) the suite chosen for a transition: windows and menus apart, as the page's lpSuite. Reveal draws only clips,
@@ -3883,7 +3885,13 @@ static void settings_load(void)
 	char wp[64] = ""; jstr(s, "wpimg", wp, sizeof wp); n.wpimg = wp[0] != 0;
 	jstr(s, "icons", n.icons, sizeof n.icons); n.scale = (int)jnum(s, "scale", 100); if (n.scale < 75 || n.scale > 250) n.scale = 100;
 	n.lpac = jbool(s, "lpac"); jstr(s, "lpacm", n.lpacm, sizeof n.lpacm); n.lpbr = (int)jnum(s, "lpbr", 100);   /* (DEFS.disp lpac false, lpacm normal, lpbr 100) */
-	jstr(s, "trs", n.trs, sizeof n.trs); jstr(s, "trm", n.trm, sizeof n.trm);   /* (1.6.3 Part 18: the transitions' suites; Part 34: Reveal drawn here) */
+	/* (1.6.3 Part 18, item 3) the suites: LitePoint, Fade, Zoom, Reveal or None; anything else, and an account that has not
+	   chosen, is LitePoint. This desktop draws LitePoint, Reveal (its clips) and None (nothing at all, so it is a choice it
+	   can keep); Fade's and Zoom's pictures need a compositor, so a fade or a zoom chosen elsewhere gets LitePoint here, as
+	   Settings says. */
+	jstr(s, "trs", n.trs, sizeof n.trs); jstr(s, "trm", n.trm, sizeof n.trm);
+	if (strcmp(n.trs, "lp") && strcmp(n.trs, "fade") && strcmp(n.trs, "zoom") && strcmp(n.trs, "reveal") && strcmp(n.trs, "none")) snprintf(n.trs, sizeof n.trs, "lp");
+	if (strcmp(n.trm, "lp") && strcmp(n.trm, "fade") && strcmp(n.trm, "zoom") && strcmp(n.trm, "reveal") && strcmp(n.trm, "none")) snprintf(n.trm, sizeof n.trm, "lp");
 	n.nlv = (int)jnum(s, "nlv", 40); n.nlsched = jbool(s, "nlsched"); n.magz = jnum(s, "magz", 2);
 	n.nl = jbool(s, "nl"); n.dnd = jbool(s, "dnd"); n.nmute = jbool(s, "nmute"); n.sr = jbool(s, "sr"); n.mag = jbool(s, "mag"); n.vk = jbool(s, "vk"); n.touch = jbool(s, "touch"); n.vc = jbool(s, "vc"); { char cb[16] = ""; jstr(s, "cb", cb, sizeof cb); n.hc = !strcmp(cb, "contrast"); }
 	{ JV *dk = jprop(s, "darkui"); n.darkui = !(dk && dk->t == 1 && !dk->n); }   /* (S.darkui!==false) */
@@ -6917,6 +6925,10 @@ static LPRun LPR[LP_RUNS]; static guint LP_TICK; static int LP_DONE; static LPRu
 static Window LPLW[LP_PL], LPPW[LP_PP]; static GdkWindow *LPLG[LP_PL], *LPPG[LP_PP]; static int LPLM[LP_PL], LPPM[LP_PP];
 static void wm_maximise_now(Client *c, int on);
 static int lp_off(Client *c) { return !DPY || S.rmotion || LOCKED || (c && (c->full || c->hidden || c->off || (c->app && !strncmp(c->app->k, "do-", 3)))); }
+/* (1.6.3 Part 18, item 3) None, the suites' fourth choice: nothing drawn at all, so there is no transition -- a window and a menu
+   are where they will be at once. The menus' kinds take the menus' choice (trm), the others the windows' (trs), as the page's
+   TR_MENUK does. Fade is not drawn by this desktop yet: a fade chosen here is drawn as LitePoint, as Settings says. */
+static int lp_no_suite(int kind) { return !strcmp(kind == LP_SMO || kind == LP_SMC || kind == LP_POP || kind == LP_CTX || kind == LP_TBB ? S.trm : S.trs, "none"); }
 static RGB lp_mix(RGB a, RGB b, double t) { RGB o = { a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t }; return o; }
 /* white, or the accent colour (Normal, Negative, Complementary) lifted to glow on a dark desktop; the line's core toward white */
 static void lp_cols(RGB *glow, RGB *core)
@@ -7098,6 +7110,9 @@ static void lp_stop(Client *c) { for (int r = 0; r < LP_RUNS; r++) if (LPR[r].on
 static int lp_start(Client *c, int kind, int back, const LPGeo *g, int max_on)
 {
 	if (c) lp_stop(c);
+	/* (1.6.3 Part 18, item 3) None: at once, with nothing drawn. Every caller treats 0 as "no transition": whole at once
+	   (wopen_start), gone at once (lp_gone, lp_min), the new size at once (lp_maxi), the menu as it is (lp_menu_open and closed). */
+	if (lp_no_suite(kind)) return 0;
 	LPRun *R = NULL; for (int r = 0; r < LP_RUNS; r++) if (!LPR[r].on) { R = &LPR[r]; break; } if (!R) return 0;
 	memset(R, 0, sizeof *R); R->on = 1; R->kind = kind; R->back = back; R->c = c; R->g = *g; R->max_on = max_on; R->t0 = g_get_monotonic_time(); LP_LAST = R;
 	if (c) { LPScene sc; tr_scene(tr_suite(kind), kind, back ? 1 : 0, g, &sc); c->lpclip = sc.clip; c->lpcr = sc.cr; frame_shape(c); desk_shadows(); }   /* (its first moment at once; its shadow with it) */

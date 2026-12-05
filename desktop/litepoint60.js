@@ -26,9 +26,9 @@ const LP_MS={c2c:240,s2s:240,max:200,min:240,res:200,cls:240,smo:200,smc:160,pop
 const LP_W={c2c:[.07,.29,.29,.35],s2s:[.06,.2,.22,.2,.32],max:[.07,.3,.3,.33],min:[.3,.22,.18,.3],res:[.3,.36,.34],cls:[.32,.3,.38],
  smo:[.15,.22,.24,.14,.25],smc:[.3,.22,.18,.3],pop:[.26,.28,.16,.3],ctx:[.07,.29,.29,.35],tbb:[.3,.3,.4]};
 /* (1.6.3 Part 18) the suites' table; later steps append entries, and the index order is the C enum's */
-const TR_LP=0,TR_FADE=1,TR_ZOOM=2,TR_REVEAL=3;
-const TR_SUITES=['lp','fade','zoom','reveal'];
-const TR_SCENE=[lpSceneRaw,fadeSceneRaw,zoomSceneRaw,revealSceneRaw];
+const TR_LP=0,TR_FADE=1,TR_ZOOM=2,TR_REVEAL=3,TR_NONE=4;
+const TR_SUITES=['lp','fade','zoom','reveal','none'];
+const TR_SCENE=[lpSceneRaw,fadeSceneRaw,zoomSceneRaw,revealSceneRaw,noneSceneRaw];
 function trScene(suite,kind,t,G){return TR_SCENE[suite](kind,t,G)}
 /* (Part 18, item 3) the suite chosen for a transition: Display Properties' two choices, windows and menus apart */
 const TR_MENUK=/^(smo|smc|pop|ctx|tbb)$/;
@@ -166,6 +166,12 @@ function revealSceneRaw(kind,t,G){
  if(kind=='smc'){o.clip=grow(G.f,1-e,mid);return o}
  return o   /* (a taskbar button: no transition of its own) */
 }
+/* (Part 18) None: no transition at all -- the element is where it will be, at once, with nothing drawn, faded or clipped.
+   A choice of its own, kept apart from Reduce motion (which turns every suite off wherever it is chosen). */
+function noneSceneRaw(kind,t,G){return {L:[],P:[],geo:'to',clip:null,lit:0}}
+/* (Part 18) the suites that keep an element on screen for a closing: Fade fades it away, Zoom shrinks it where it stands
+   and Reveal covers it in; LitePoint folds its frame after the element has gone, and None has nothing to keep it for */
+const trHold=s=>s!=TR_LP&&s!=TR_NONE;
 function lpScene(kind,t,G){return trScene(TR_LP,kind,t,G)}   /* the dump harness and litepoint60_t.js */
 /* ---------- the colours: white, or the accent colour (lifted to glow on a dark desktop) ---------- */
 function lpCols(){if(!S.lpac||typeof acVariant!='function')return{glow:[205,228,255],core:'#f2f7ff'};
@@ -213,8 +219,8 @@ function lpEnd(R){if(!LPT.runs.delete(R))return;const el=R.el;if(R.page){if(el){
  if(R.tb){R.tb.classList.remove('lplit');R.tb.style.removeProperty('--lplit')}LPT.n++;try{R.done&&R.done()}catch(e){console.warn(e)}}
 /* (a window's transition still running when another starts: the old one ends at once) */
 function lpStop(el){if(el)for(const R of[...LPT.runs])if(R.el===el)lpEnd(R)}
-function lpRun(kind,el,G,o={}){lpStop(el);if(lpOff()){o.done&&o.done();return null}
- const R=Object.assign({kind,el,G,t0:performance.now(),geo:'to',suite:lpSuite(kind)},o);if(R.css){R.geo='from';el.style.cssText=R.css.from}
+function lpRun(kind,el,G,o={}){lpStop(el);const suite=lpSuite(kind);if(lpOff()||suite==TR_NONE){o.done&&o.done();return null}
+ const R=Object.assign({kind,el,G,t0:performance.now(),geo:'to',suite},o);if(R.css){R.geo='from';el.style.cssText=R.css.from}
  if(R.still){R.pe=el.style.pointerEvents;el.style.pointerEvents='none'}
  const sc=trScene(R.suite,kind,R.back?1:0,G);if(el){lpClip(el,sc.clip);lpShown(el,sc)}LPT.runs.add(R);if(!LPT.raf)LPT.raf=requestAnimationFrame(lpFrame);return R}
 /* where things are, in #desk's pixels */
@@ -254,15 +260,15 @@ function lpHook(W){const el=W.el,tb=W.el.querySelector('.tb');if(!tb||el.__lp)re
     native desktop (where the window has gone by then too) */
  el.remove=function(){const f=el.isConnected&&el.style.display!='none'?lpBox(el):null;lpStop(el);
   /* (Part 18: Fade fades the window away where it is; LitePoint folds its frame away after the window has gone) */
-  if(f&&f.w>0&&!lpOff()&&lpSuite('cls')!=TR_LP){el.style.pointerEvents='none';lpRun('cls',el,{f},{done:()=>Element.prototype.remove.call(el)});return}
+  if(f&&f.w>0&&!lpOff()&&trHold(lpSuite('cls'))){el.style.pointerEvents='none';lpRun('cls',el,{f},{done:()=>Element.prototype.remove.call(el)});return}
   Element.prototype.remove.call(el);if(f&&f.w>0)lpRun('cls',null,{f})}}
 /* the taskbar button lit as the point lands in it */
 {const st=document.createElement('style');st.textContent=`#bar button.lplit{box-shadow:inset 0 0 0 999px rgba(242,247,255,calc(var(--lplit,1)*.55)),0 2px 0 0 rgba(205,228,255,var(--lplit,1))!important}`;document.head.appendChild(st)}
 /* ---------- Display Properties › Colours and theme: the transitions among the accent colour's places; their brightness ---------- */
 (function(){dispPanelS=__after(dispPanelS,function(c,W){const d=c.querySelector('.acplaces');if(!d)return;const m=d.querySelector('.acmsg');
- /* (1.6.3 Part 18, item 3) two choices: the suite for windows and the suite for menus (LitePoint, Fade, Zoom, Reveal) */
- const suites=[['lp','LitePoint'],['fade','Fade'],['zoom','Zoom'],['reveal','Reveal']];
-
+ /* (1.6.3 Part 18, item 3) two choices: the suite for windows and the suite for menus (LitePoint, Fade, Zoom,
+    Reveal, None) */
+ const suites=[['lp','LitePoint'],['fade','Fade'],['zoom','Zoom'],['reveal','Reveal'],['none','None']];
  const tr=(lab,id,aria,k)=>{const r=document.createElement('div');r.className='r2';
   r.innerHTML=`<label for='${id}'>${lab}</label><select id='${id}' aria-label='${aria}'>${suites.map(([k2,n])=>optH(k2,n,S[k]||'lp')).join('')}</select>`;return r};
  const trs=tr('Window transitions','dtrs','How windows open, close, minimize and maximize','trs'), trm=tr('Menu transitions','dtrm','How the start menu, pop-ups and right-click menus open','trm');
@@ -278,7 +284,7 @@ function lpHook(W){const el=W.el,tb=W.el.querySelector('.tb');if(!tb||el.__lp)re
  q('#dtrs').onchange=e=>{liveSet(c,'trs',e.target.value);sync()};q('#dtrm').onchange=e=>liveSet(c,'trm',e.target.value);
  q('#dlpac').onchange=e=>{liveSet(c,'lpac',e.target.checked);sync()};q('#dlpacm').onchange=e=>liveSet(c,'lpacm',e.target.value);
  q('#dlpbr').oninput=e=>{liveSet(c,'lpbr',+e.target.value);out()};sync();out();
- if(m)m.textContent+=' Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %; Zoom grows it out of where it was opened and shrinks it back into its taskbar button; Reveal uncovers it from its middle outward and covers it back inward. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).'},"litepoint60.js");})();
+ if(m)m.textContent+=' Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %; Zoom grows it out of where it was opened and shrinks it back into its taskbar button; Reveal uncovers it from its middle outward and covers it back inward; None leaves a window or menu as it is. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).'},"litepoint60.js");})();
 /* ---------- (Part 17b, the owner, 2026-11-18) the start menu, the taskbar's pop-ups, right-click menus and its buttons ----------
    "Keep the positions/alignment for the start menu and other taskbar menus the way they currently are, but implement the
    transitions in an upward-moving direction if the taskbar is on the bottom, downward-moving if the taskbar is on the top,
@@ -297,7 +303,9 @@ function lpClipBox(el,B,R){if(!R){el.style.clipPath='';return}if(R.w<=.5||R.h<=.
  const p=v=>lpC(v,0,1)*100+'%';el.style.clipPath=`inset(${p((R.y-B.y)/B.h)} ${p((B.x+B.w-R.x-R.w)/B.w)} ${p((B.y+B.h-R.y-R.h)/B.h)} ${p((R.x-B.x)/B.w)})`}
 /* the taskbar's side: 0 bottom, 1 top, 2 left, 3 right */
 const lpDir=()=>{const b=document.body.classList;return b.contains('top')?1:b.contains('left')?2:b.contains('right')?3:0};
-function lpPageRun(kind,el,G,o={}){if(lpOff())return null;const R=Object.assign({kind,el,G,t0:performance.now(),page:1,suite:lpSuite(kind)},o);
+function lpPageRun(kind,el,G,o={}){if(lpOff())return null;const suite=lpSuite(kind);
+ if(suite==TR_NONE){if(LPT.pv&&![...LPT.runs].some(R=>R.page))LPT.pv.remove();return null}   /* (measuring it made the layer) */
+ const R=Object.assign({kind,el,G,t0:performance.now(),page:1,suite},o);
  for(const x of[...LPT.runs])if(x.page&&(el?x.el===el:x.kind==kind))lpEnd(x);
  if(el){const sc=trScene(R.suite,kind,R.back?1:0,G);lpClipBox(el,G.f,sc.clip);lpShown(el,sc,G.f)}LPT.runs.add(R);if(!LPT.raf)LPT.raf=requestAnimationFrame(lpFrame);return R}
 const lpMid=el=>{const b=lpPageBox(el);return[b.x+b.w/2,b.y+b.h/2]};
@@ -317,7 +325,7 @@ addEventListener('contextmenu',e=>{LPPTR.x=e.clientX;LPPTR.y=e.clientY;LPPTR.t=p
  new MutationObserver(()=>{const on=M.style.display!='none'&&getComputedStyle(M).display!='none';if(on==was)return;
   if(on){was=true;box=lpPageBox(M);if(box.w<2)return;lpPageRun('smo',M,{f:box,b:mid(box),dir:lpDir()});return}
   if(held){M.style.display='inline-flex';return}   /* (another close while it fades: it stays for the fade) */
-  if(!lpOff()&&lpSuite('smc')!=TR_LP){const off=M.style.display;M.style.display='inline-flex';
+  if(!lpOff()&&trHold(lpSuite('smc'))){const off=M.style.display;M.style.display='inline-flex';
    if(getComputedStyle(M).display!='none'){const f=lpPageBox(M);   /* (oneapp, the lock screen: not ours to keep) */
     if(f.w>1){held=1;M.style.pointerEvents='none';box=f;
      if(lpPageRun('smc',M,{f,b:mid(f),dir:lpDir()},{done:()=>{held=0;if(M.style.display=='flex')M.style.pointerEvents='';else hide()}}))return;
@@ -328,7 +336,7 @@ addEventListener('contextmenu',e=>{LPPTR.x=e.clientX;LPPTR.y=e.clientY;LPPTR.t=p
    keeps it where it is for the closing (the transition played backward), out of the way of clicks and of the code that looks for it by id (so
    a second press opens a new one), and takes it away when the fade has run. */
 function lpMenuGo(n,kind){const rm=n.remove;
- n.remove=function(){if(n.__trcl||!n.isConnected||lpOff()||lpSuite(kind)==TR_LP||getComputedStyle(n).display=='none')return rm.call(n);
+ n.remove=function(){if(n.__trcl||!n.isConnected||lpOff()||!trHold(lpSuite(kind))||getComputedStyle(n).display=='none')return rm.call(n);
   const f=lpPageBox(n);if(f.w<2)return rm.call(n);
   n.__trcl=1;n.style.pointerEvents='none';if(n.id)n.removeAttribute('id');n.setAttribute('aria-hidden','true');
   if(!lpPageRun(kind,n,{f,b:[f.x+f.w/2,f.y+f.h/2],dir:lpDir()},{back:1,done:()=>rm.call(n)}))rm.call(n)}}
