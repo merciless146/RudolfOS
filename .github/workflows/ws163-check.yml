@@ -1,0 +1,26 @@
+name: The taskbar's workspace buttons (1.6.3 Part 29)
+# The workspace buttons' menu, + and -, the preview instead of the tooltip, priority and dragging into another workspace
+# (docs/plan-1.6.3.md Part 29, items 1, 3, 6, 4 and 7), in the page (Chromium mode and Lite). Fails on main: there is no + there.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ws163-menu']
+  pull_request:
+    paths: ['desktop/ws163.js', 'desktop/shell25.js', 'desktop/mon61.js', 'iso/qt/shell2/ws163_t.js', '.github/workflows/ws163-check.yml']
+permissions: {contents: read}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html
+      - name: "ws163_t.js: the menu, + and -, priority, the preview, dragging"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/ws163_t.js
+      - name: "The taskbar's other checks still pass"
+        run: for t in panels61_t.js tbside62_t.js tb_t.js deskicons_t.js; do NODE_PATH=$PWD/node_modules node iso/qt/shell2/$t || exit 1; done
