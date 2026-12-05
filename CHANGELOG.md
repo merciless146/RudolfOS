@@ -8,6 +8,17 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Added: **the taskbar's workspace buttons, a menu, more workspaces, priority and previews** (Chromium mode and Lite; the owner,
+  2026-12-05; plan Part 29, items 1, 3, 6, 4 and 7). A right-click on a workspace's button (or Shift+F10, the menu key) gives Set
+  workspace priority…, Set workspace to… (the monitors), Suspend workspace (greyed until Part 29's next step) and Open/Close
+  workspace. A small + after the last button opens a fourth, fifth and sixth workspace; with four or more a small − comes first: a
+  click closes the highest-numbered one, a right-click chooses which. Closing a workspace closes its windows as their ✕ does (one
+  with unsaved work asks, and the workspace stays open), and each monitor that showed it goes back to the one it showed before.
+  Hovering a button shows the workspace small, its windows as they are, beside the taskbar on whichever side it is, with the memory
+  its windows use in the tooltip; a click there shows it, a right-click gives the menu. Up to three workspaces have priority: their
+  buttons are bright red, or the colour chosen in Display Properties › Taskbar › Priority workspaces. A window (by its title bar), a
+  minimised window's taskbar button or a desktop icon dragged over a workspace button and let go in its preview moves there; Esc
+  cancels. Kept per account. The native desktop's own taskbar follows in its own step (ws163_t.js).
 - Fixed: Oracle without its real tabs ("github.com opened in a browser window": sign-ins sent to a separate window) on a
   computer whose browser profile had lost its copy of the shell (the owner's ThinkPad: Default/iwa empty while Chromium still
   had the shell installed, so "Failed to parse integrity block" at every start, and Chromium started with the shell's file does

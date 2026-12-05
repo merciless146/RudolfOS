@@ -4264,6 +4264,15 @@ encrypted homes, administrator prompts), with File Explorer's pages to Freebuff 
 - **Weight:** to be measured per item (libmtp and obexd are small; rclone about 60 MB, if chosen).
 
 ### Part 29. The taskbar's workspace buttons: a menu, more workspaces, priority, suspending, previews (the owner, 2026-12-05; all three engines)
+**Status (2026-12-05, the scheduled task):** items 1, 3, 6, 4 and 7 built in the page (Chromium mode and Lite): PR "1.6.3 Part 29,
+step 1" (branch `ws163-menu`, desktop/ws163.js, iso/qt/shell2/ws163_t.js 44/44; after #1008). The decisions made in building it,
+for the owner to overrule: a workspace closed while it is one of the first three keeps its button, faded and dashed (a click or Open
+workspace opens it again); a button past the third goes with its workspace; Ctrl+Alt+←/→ and a window moved by its menu into a closed
+workspace open it; a closed workspace's icons go back to every workspace; with several monitors, as many workspaces as monitors stay
+open; an icon moved into a workspace shows only there (on the main monitor, where the icons are), the others in every one as before;
+Suspend workspace is in the menu, greyed, until item 5. **Left:** Native's taskbar (rudolf-native.c) the same, checked against
+Chromium's pictures (step 1b); item 5 (measured in QEMU first); item 2 (phones and TVs) waits on the owner.
+
 **Moved here from 1.6.4 (its Part 16) on 2026-12-05** (the owner, 18:04 UTC: "Move the file explorer and file management work to 1.6.3 and set up the scheduled tasks for it. Move the workspace overhaul to 1.6.3 as well and set up the scheduled tasks for it."). Its text is as 1.6.4 had it; its references are 1.6.3's.
 
 The owner: "Right-click menu for the three workspace buttons on the taskbar, showing "set workspace priority...", "set

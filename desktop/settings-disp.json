@@ -48,7 +48,8 @@
   "lpbr",
   "trs",
   "trm",
-  "tbpcol"
+  "tbpcol",
+  "wspri"
  ],
  "DEFS": {
   "bs": "solid",
@@ -98,7 +99,8 @@
   "lpbr": 100,
   "trs": "lp",
   "trm": "lp",
-  "tbpcol": "green"
+  "tbpcol": "green",
+  "wspri": "#ff2020"
  },
  "ACMODES": [
   [
