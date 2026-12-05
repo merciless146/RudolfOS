@@ -663,7 +663,7 @@ base layer.
 6. **Who:** Freebuff (page and native drawing, with the page's own as the model); Claude reviews the colour function's
    contrast checks.
 
-### Part 14. A new file key, and the development link never sends a session's keys (the owner, 2026-12-04; all three engines)
+### Part 15. A new file key, and the development link never sends a session's keys (the owner, 2026-12-04; all three engines)
 **Why.** On 2026-12-03, a read-only development-link command (`res/000700.json` in the owner's private devlink repository) printed
 `/run/rudolf/native-session`. That file holds the signed-in account's **password key** and **file key**, one per line. The
 command's redaction matched lines by a word they don't contain, so both values for the owner's account were committed to the
@@ -733,7 +733,7 @@ Claude's: rudolfd, the keys and the account's files. Settings' page and rows may
   - the release and Secure Boot keys (1.6.3 Part 0);
   - making a disk copy taken before the change unreadable, which no software can do.
 
-### Part 15. The taskbar's workspace buttons: a menu, more workspaces, priority, suspending, previews (the owner, 2026-12-05; all three engines)
+### Part 16. The taskbar's workspace buttons: a menu, more workspaces, priority, suspending, previews (the owner, 2026-12-05; all three engines)
 The owner: "Right-click menu for the three workspace buttons on the taskbar, showing "set workspace priority...", "set
 workspace to... (Monitor 1/2/3/etc, Phone 1/2/3/etc, TV 1/2/3/etc)", "suspend/restore workspace (halts all memory-intensive
 processes and soft-closes the workspace, keeping a memory of the workspace's status at time of suspension)", and "open/close
@@ -824,35 +824,70 @@ The owner's answers (2026-12-05): any phone or TV Rudolf OS recognises over Blue
 for now (item 3); a closed workspace's windows close and its processes end (item 3).
 
 ## The order
-The owner's list is the gap analysis' ranking, and this plan keeps that numbering: Part 1 is a security gap, Part 5
-continues code that is in review today, Part 6 is the one part a person feels every day, and Parts 2, 3 and 4 are the
-longest (Part 4 needs a Windows computer to test on).
-0. **Part 0** — Trusted Types (the owner, 2026-12-02: at the start of 1.6.4); its conversions can run beside the parts after it.
-1. **Part 1** — the account's own folders (a hole, and small).
-2. **Part 5** — the Archive Manager's items 2 to 8 (its item 1 is in review).
-3. **Part 6** — File Explorer, step 1.
-4. **Part 2** — an extension from a file.
-5. **Part 3** — firmware, seen and not touched.
-6. **Part 4** — installing beside Windows.
-7. **Part 7** — fingerprints' last two pieces, the prompt first and the owner's checklist with a reader when one is
-   here (nothing else waits on it).
-8. **Part 8** — full-disk encryption, optional, when the owner wants it: nothing changes for a computer that does not choose
-   it, and its measurement waits on the Vivobook. Built on Part 9's one helper (item 4), so the two go together.
-9. **Part 9** — Rudolf OS's own partition: the one encryption helper first (Bring your files moved onto it), then growing,
-   then encryption beside another system (with Part 8), shrinking last (from Recovery); after 1.6.3 Part 12's install beside.
-10. **Part 10** — Oracle for web developers: item 3 (the tab's memory, working on Chromium, confirmed on Native and Lite) first,
-    as it is small; item 1 (View source) beside the other parts (Freebuff); item 2 (Inspect) after its first
-    step shows how Chromium's DevTools opens for a tab over the pipe.
-11. **Part 11** — Debian's setup, starting tools: beside the other parts (the page to Freebuff; the setup request and its fixed list
-    Claude's).
-12. **Part 12** — File Explorer's reach: item 1's decision (what C:\ becomes) first, with the owner; then item 1, then 2 to 4 (each
-    a drive kind of its own), item 5 as they land.
-13. **Part 13** — security keys with a real key: whenever the owner has the ThinkPad and the key at hand. Nothing else
-    waits on it, and a fault it finds is fixed before anything else in rudolfd's key code.
-14. **Part 14** — a new file key and the link's own check: item 3 first, as it is small and stops the next leak. Then item 1's
-    list, then item 2, before Part 8 and Part 9 change how the account's folder is encrypted.
-15. **Part 15** — the workspace buttons: items 1, 3 and 6 first (the menu, + and -, the preview), then 4 (priority), then 5
-    (suspend and restore, after its measurement) and 7 (dragging); item 2's phones and TVs after its first step's measurement.
+**The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
+needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
+priority in the same fashion."** So the plan runs in two stages. **Stage A** is everything an agent can build and test alone, in
+QEMU and on GitHub's runners: it starts at once and never waits on the owner. **Stage B** is everything that needs the owner (a
+decision, a real device, a look at the screen), gathered after it. In each stage the order is by priority: security first, then
+what other items build on, then what a person feels every day, then the rest. A Stage A item that ends in a hardware check is
+built, tested and merged in Stage A; its check waits in Stage B, so it never holds up the next item. Who builds what follows
+AGENTS.md: Claude for the security-critical parts (keys, start-up, disks and encryption, rudolfd's requests and confinement,
+accounts and their files), Freebuff for the rest, and Claude reviews any Freebuff PR that touches the security-critical parts.
+(Renumbered the same day: the second "Part 14", the new file key, is **Part 15**, and the workspace buttons are **Part 16**.
+Part 4 moved back to 1.6.3 as its Part 12 on 2026-11-29, so it is in neither stage.)
+
+### Stage A: agent-only, by priority
+1. **Part 15, item 3** -- the development link never sends a session's keys (Claude). It is small and stops the next leak like
+   2026-12-03's, so it comes before everything else.
+2. **Part 1** -- the account's own folders (Claude): a hole, and small.
+3. **Part 15, items 1 and 2** -- what the file key seals, listed from the code first; then "Make a new file key…" built and
+   tested on test accounts (Claude). It comes before Parts 8 and 9 change how an account's folder is encrypted. Using it on
+   the owner's own account is Stage B, item 2.
+4. **Part 0** -- Trusted Types (Claude writes and reviews the one policy; Freebuff converts the places, file by file, as
+   `htmlsinks.json` lists them). The conversions run beside the items below.
+5. **Part 9, item 4, then Part 8, items 1 to 4, with Part 9, items 1 and 3** -- the one encryption helper first, then
+   full-disk encryption at install (off by default), growing Rudolf OS's partition from Settings, and encryption beside
+   another system, all built and tested in QEMU (Claude). Settings' pages for them go to Freebuff once the helper's requests
+   exist. Shrinking (Part 9, item 2) waits until growing and encryption have had a release: Stage B, item 5.
+6. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
+   it is signing).
+7. **Part 5** -- the Archive Manager's items 2 to 8 (Freebuff; Claude reviews anything that touches the extraction's guard).
+8. **Part 6** -- File Explorer as a native program, step 1 (Freebuff, the page's own as the model), compared with Chromium's
+   pictures under the usual limit.
+9. **Part 12, items 2 to 5** -- phones and cameras by USB, Bluetooth file transfer, cloud storage and the one sidebar, built
+   with emulated devices and test servers (Freebuff; Claude reviews the permissions). Item 1 waits on the owner's decision:
+   Stage B, item 1.
+10. **Part 16, items 1, 3, 6, 4 and 7** -- the workspace buttons' menu, + and -, the preview, priority and dragging (Freebuff).
+    Item 5 (suspend and restore) is built once it is measured in QEMU; item 2 (phones and TVs) waits on Stage B, item 1.
+11. **Part 10** -- Oracle for web developers: item 3 (the tab's memory) first, then item 1 (View source, Freebuff), then item 2
+    (Inspect) once its first step shows how Chromium's DevTools opens for a tab.
+12. **Part 11** -- Debian's setup, starting tools: the page to Freebuff, the setup request and its fixed list Claude's.
+13. **Part 14** -- windows coloured by the theme (Freebuff; Claude reviews the colour function's contrast).
+14. **Part 3** -- device firmware, seen and not touched: `fwupd` read-only, its page (Freebuff; Claude reviews that nothing
+    can write firmware).
+
+### Stage B: with the owner, by priority
+1. **The owner's decisions, asked together as soon as Stage A starts** (a few answers, which unblock items later in both
+   stages): Part 12, item 1 (what "This computer" and C:\ become); Part 8, item 5 (whether the TPM may skip the passphrase:
+   built only if yes); Part 16, item 2 (which phones and TVs to show a workspace on).
+2. **Part 15, item 2 on the owner's own account** -- a new file key for the account whose keys leaked on 2026-12-03, once Stage
+   A, item 3 is in a beta (in a conversation with the owner, the owner at the keyboard).
+3. **Part 13** -- security keys with the owner's real YubiKey, on the ThinkPad, on a test account made for it. A fault it finds
+   is fixed before anything else in rudolfd's key code.
+4. **Part 1 and Part 0 on hardware** -- a look on the Vivobook or the Dell that nothing an account uses was refused, and no page
+   refused to draw, once both are in a beta.
+5. **Parts 8 and 9 on hardware** -- the first install and first boot measured on the Vivobook; the owner's checklist on the Asus
+   desktop or the Dell with Windows (installed beside, grown, encrypted beside); then Part 9, item 2 (shrinking, from Recovery,
+   with the owner present, as AGENTS.md has Recovery tested).
+6. **Part 6** -- File Explorer on the Vivobook against Chromium mode's (the folders the owner uses, a USB drive).
+7. **Part 12** -- item 1, built after the owner's decision (Claude: accounts' permissions), then the owner's phone, a Bluetooth
+   device and a cloud account.
+8. **Part 2** -- a real signed extension installed from a file, removed, and the next start.
+9. **Part 16** -- two monitors on the Dell, a phone or TV over USB or Bluetooth, and item 5's suspend and restore measured on the
+   owner's devices.
+10. **Parts 10, 11, 14 and 3** -- their checklists: Ctrl+U and Inspect; Debian set up on the Dell with the defaults; the theme's
+    colours on all three engines; the firmware page listing the ThinkPad's and the Vivobook's devices.
+11. **Part 7** -- fingerprints with a real reader, whenever one is at hand. Nothing else waits on it.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
@@ -875,7 +910,7 @@ per-part figures the plans already record:
 | 11. Debian's setup, starting tools | 0 (chosen tools downloaded at setup: about 6 MB, about 20 MB on disk with the defaults) | 0 |
 | 12. File Explorer's reach | to be measured (libmtp, obexd small; rclone ~60 MB if chosen) | 0 (nothing runs until a device or a cloud is opened) |
 | 13. Security keys, a real key | 0 (libfido2 is in the base since 1.6.1) | 0 |
-| 14. A new file key; the link's check | 0 (rudolfd and rudolf-devlink code) | 0 (free space equal to the home folder, only while the change runs) |
+| 15. A new file key; the link's check | 0 (rudolfd and rudolf-devlink code) | 0 (free space equal to the home folder, only while the change runs) |
 
 1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
 signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.

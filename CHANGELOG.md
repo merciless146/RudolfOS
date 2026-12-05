@@ -637,6 +637,13 @@ device open, so the switch stops it before unloading the camera's driver and sta
   as soon as the note is 2 s old with no heartbeat (~10 s, not 90), and remembers the shell's failure with that bundle's own sha
   under /persist, so later starts go straight to the desktop page until a new shell arrives (an update writes a new shell.sha).
   Never by weakening anything: Secure Boot, signing and the integrity checks are as they were (shellfast163_t.sh).
+- Fixed: **on the native desktop, a sign-in page opened in a plain Chromium window** (the owner: "a regular occurrence for a
+  while": `gh auth login`'s github.com/login/device, and "Sign in with Google" from a site in Oracle, in a window with
+  Chromium's own tab strip and address bar). The page still sent the sites that sign in, and every `window.open` pop-up, to the
+  1.2 browser window, and stepped aside only for Oracle's own real tabs, which the native desktop's pages never have although
+  its Oracle is Rudolf's Chromium with real tabs already. On Native they open in Oracle now (a window of its own, as any Oracle
+  link there, the firewall asked first); Lite (WebKit without real tabs) keeps the browser window, and Chromium mode is unchanged
+  (nativesignin163_t.js).
 
 ## 1.6.2 (in progress)
 Summary: In progress.
