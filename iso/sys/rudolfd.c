@@ -5837,6 +5837,13 @@ static void api(struct req *r)
 		int rd_ok = 0;
 		for (int i = 0; reads[i]; i++) if (!strcmp(p, reads[i])) rd_ok = 1;
 		if (!strcmp(p, "audio") && !qparam(r->query, "card")) rd_ok = 1;
+		/* 1.6.3 (the owner's ThinkPad, 2026-12-04: the native Settings' "could not be read (HTTP 400)"): lsync's GET (one value of the page's
+		   storage copy, 1.6.0 Part 12) has been below this line since it was added, so every read of it on a real computer was answered
+		   400 "use POST": the native Settings took the account's settings as none (and saved its one change over all of them), the native
+		   shell's quick settings and title-bar colours were never read, Oracle's pages fell back to their own older copy. It passes as a
+		   read now; the accounts' own record (bd95user: the password hashes, the sealed file keys) and the password vault are not given
+		   by it (api_lsync_get), as desktop/accounts gives no hash */
+		if (!strcmp(p, "lsync")) rd_ok = 1;
 		if (!rd_ok) { reply_err(r->fd, 400, "use POST"); return; }
 	}
 	/* ---- actions ---- */

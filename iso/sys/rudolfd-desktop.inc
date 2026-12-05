@@ -984,6 +984,8 @@ static void lsync_merge(struct req *r)
 }
 static void api_lsync_get(struct req *r, const char *key)
 {
+	/* (1.6.3: never the accounts' record or the password vault: a hash and the sealed keys stay with the page, which has its storage) */
+	if (!strcmp(key, "bd95user") || !strncmp(key, "bd95vault", 9)) { reply_err(r->fd, 403, "not given by lsync"); return; }
 	dls l; dls_open(&l); const char *v = l.data ? dj_get(l.data, key) : NULL;
 	str o = {0}; sadd(&o, "{\"ok\":true,\"gen\":%.0f,\"v\":", l.file ? dj_num(dj_get(l.file, "gen"), 0) : 0);
 	if (v && *dj_ws(v) == '"') dj_raw(&o, v, "null"); else sadd(&o, "null");
