@@ -4146,6 +4146,12 @@ what a person notices next; each item its own PR, as `docs/plan-1.6.3.md` writes
   item 2's summary should name these extractions' changed names too.
 - **2. Say what was changed.** A summary line after extraction ("12 names were changed"), names kept as they are
   otherwise (no upper-casing, no 60-character cut), cut only what the filesystem refuses.
+  **Status (2026-12-05): built, in #1013** (Claude's; waiting on the owner's merge). The window and its notification say what
+  changed ("3 names were changed: a → b, …") and how many names and links were left out (`dl/unzipped`'s `skipped`, `links`);
+  on the disk a name is kept whole, cut only where a free name would pass 255 bytes. **Not done:** "no upper-casing" for the
+  account's own files on C:, whose names are kept in capitals as File Explorer's rule (rename56.js) — the owner's call; C:'s
+  60-letter cut stays with it. File Explorer's in-page Extract here says the same, and no longer overwrites a name that
+  differs from another only in case.
 - **3. One file, and the ones you ticked, from a big archive.** `dl/zip` gains entry contents (one entry, a range of
   bytes for a preview) and `dl/unzip` a list of names, so `Extract selected` and a preview work on the disk path as they
   do in memory.
