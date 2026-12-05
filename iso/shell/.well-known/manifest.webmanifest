@@ -5,6 +5,7 @@
  "version": "1.5.9",
  "start_url": "/",
  "display": "standalone",
+ "display_override": ["unframed"],
  "icons": [{"src": "/icon.png", "sizes": "256x256", "type": "image/png"}],
  "permissions_policy": {
   "controlled-frame": ["self"], "cross-origin-isolated": ["self"], "camera": ["self"], "microphone": ["self"], "fullscreen": ["self", "*"],

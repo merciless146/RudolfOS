@@ -8,6 +8,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Oracle's own Chromium (encrypted pages on, Tor windows, Native's Oracle) shows one bar, Rudolf's (Part 31): the shell asks for
+  an unframed window (its manifest's display_override, "unframed" by Chromium 158's name) and rudolf-launch grants the shell's
+  origin "window-management", which Chromium needs before it drops its own strip (with its ⋮ and "Uninstall Rudolf OS…"), as it
+  grants pointer-lock; nothing else of the shell's permissions widens, and Chromium mode's desktop is unchanged. The release's
+  shell fingerprint now counts the manifest (all but its version), so a change to it alone reaches the computers as a new shell.
+  Test: `iso/qt/native/onebar163_t.js`.
 - Fixed: Oracle without its real tabs ("github.com opened in a browser window": sign-ins sent to a separate window) on a
   computer whose browser profile had lost its copy of the shell (the owner's ThinkPad: Default/iwa empty while Chromium still
   had the shell installed, so "Failed to parse integrity block" at every start, and Chromium started with the shell's file does
