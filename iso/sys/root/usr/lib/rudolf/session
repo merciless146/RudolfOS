@@ -314,7 +314,7 @@ shell_failed_same() {
 	[ "$(cat /persist/etc/rudolf-shell.failed 2>/dev/null)" = "$(shell_sha)" ]
 }
 shell_remember() {
-	[ -e /run/rudolf/persistent ] || return 0
+	[ -e /run/rudolf/persistent ] && [ -d /persist/etc ] || return 0
 	printf '%s\n' "$(shell_sha)" > /persist/etc/rudolf-shell.failed.t && mv /persist/etc/rudolf-shell.failed.t /persist/etc/rudolf-shell.failed
 	return 0
 }
