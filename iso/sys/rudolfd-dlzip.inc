@@ -15,7 +15,8 @@
  *   answer; the result says where the folder is ("dest"). No account is marked as unzipping then, as nothing of a Downloads
  *   folder changes.
  *   GET  dl/unzipped              the last extraction's result, all of it (the job's log the page reads is only its end):
- *                                 {"ok","running","acct","dest","dirs":[...],"files":[{"path","disk","size"}],"end"}
+ *                                 {"ok","running","acct","dest","dirs":[...],"files":[{"path","disk","size"}],"end"}; (1.6.3 Part 26,
+ *                                 item 2) "skipped": names left out (no free name, a new line or a tab), "links": links removed
  *   POST dl/unzipped              the page has taken it (its references are saved): forgotten
  * While an extraction is running, or its result has not been taken (for at most 15 minutes), dl/home says "unzip" for that
  * account, so the page does not take the files it moves there in as downloads of their own (dl27.js dlAdopt).
@@ -361,6 +362,7 @@ static void api_dl_zip(struct req *r, const char *what, int post)
 		char *o = slurp(DLZIP_OUT, NULL), *a = slurp(DLZIP_ACCT, NULL); if (a) trim(a);
 		str s = {0}; sadd(&s, "{\"ok\":true,\"running\":%s,\"acct\":", dlzip_job_running() ? "true" : "false"); sjson(&s, a ? a : "");
 		str dirs = {0}, files = {0}, tops = {0}; sadd(&dirs, "%s", ""); sadd(&files, "%s", ""); int nd = 0, nf = 0, nt = 0; char *end = NULL, *dest = NULL;
+		long long skipped = 0, links = 0;   /* (1.6.3 Part 26, item 2: what was left out, for the window's summary) */
 		for (char *sv, *l = o ? strtok_r(o, "\n", &sv) : NULL; l; l = strtok_r(NULL, "\n", &sv)) {
 			if (!strncmp(l, "dir ", 4)) { sadd(&dirs, "%s", nd++ ? "," : ""); sjson(&dirs, l + 4); }
 			else if (!strncmp(l, "file ", 5)) {
@@ -374,6 +376,9 @@ static void api_dl_zip(struct req *r, const char *what, int post)
 				int bad = 0; for (const unsigned char *c = (const unsigned char *)t; *c; c++) if (*c < 0x20 || *c == 0x7f) bad = 1;
 				if (!bad) sadd(&tops, "%s%s", nt++ ? "\n" : "", t);
 			}
+			else if (!strncmp(l, "skip ", 5)) skipped++;
+			else if (!strncmp(l, "left ", 5)) { long long k = atoll(l + 5); if (k > 0) skipped += k; }
+			else if (!strncmp(l, "removed ", 8)) { long long k = atoll(l + 8); if (k > 0) links += k; }
 			else if (!strncmp(l, "done ", 5) || !strncmp(l, "stopped ", 8) || !strncmp(l, "error ", 6)) end = l;
 		}
 		/* where the page will read, quarantine and delete its files by path: kept for its antivirus, with the names this
@@ -384,7 +389,7 @@ static void api_dl_zip(struct req *r, const char *what, int post)
 			write_str(DLZIP_DEST, b.b); chmod(DLZIP_DEST, 0600); free(b.b);
 		}
 		free(tops.b);
-		sadd(&s, ",\"dest\":"); sjson(&s, dest ? dest : "");
+		sadd(&s, ",\"skipped\":%lld,\"links\":%lld,\"dest\":", skipped, links); sjson(&s, dest ? dest : "");
 		sadd(&s, ",\"dirs\":[%s],\"files\":[%s],\"end\":", dirs.b, files.b); sjson(&s, end ? end : ""); sadd(&s, "}");
 		free(dirs.b); free(files.b); free(o); free(a); reply_json(r->fd, &s); return;
 	}

@@ -183,4 +183,20 @@ ok "53. a Downloads that is a per-account Linux user's (1001): listed and kept f
 chown 0:0 $L4; ln -s /etc $T/etclink; o=$(DLZIPAPI_X=1 $T/t $T/etclink $T/dlzip.sh 'GET incoming')
 ok "54. ...while a system folder reached through a link is still refused" "$(! echo "$o" | grep -q '"name":' && echo 1)" "$o"
 rm -f /run/rudolf/home-session
+# 1.6.3 Part 26, item 2: what an extraction left out, for the window's summary -- a link -- and a long
+# name kept whole on the disk (it was "file.ext" past 200 letters)
+t 'POST unzipped' >/dev/null
+LONG=$(python3 -c "print('a very long name ' * 13 + 'end')")
+python3 -I - $A "$LONG" <<'EOF2'
+import sys, zipfile
+d, long = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(d + '/said.zip', 'w') as z:
+    z.writestr('ok.txt', 'fine'); z.writestr(long + '.txt', 'long')
+    i = zipfile.ZipInfo('a link'); i.create_system = 3; i.external_attr = (0o120777 << 16); z.writestr(i, '/etc/passwd')
+EOF2
+chown 1000:1000 $A/said.zip
+o=$(t 'POST unzip?name=said.zip&acct=u-ann' wait 'GET unzipped')
+ok "55. dl/unzipped says what was left out: one link (and none skipped: the names left out are dlzip161_t.sh's, BusyBox's)" "$(echo "$o" | tail -1 | grep -q '"skipped":0,"links":1,' && echo 1)" "$(echo "$o" | tail -1 | head -c 300) $(grep -v "^file" /run/rudolf/dlzip.files 2>/dev/null)"
+ok "56. ...and a name of $(printf %s "$LONG.txt" | wc -c) letters is kept whole on the disk" "$([ -f "$A/$LONG.txt" ] && echo "$o" | tail -1 | grep -q "\"disk\":\"$LONG.txt\"" && echo 1)" "$(ls $A | head -20)"
+t 'POST unzipped' >/dev/null
 echo "$((N-F))/$N passed"; [ $F = 0 ]
