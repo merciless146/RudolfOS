@@ -7022,12 +7022,29 @@ static void lp_stat(LPRun *R)
 	snprintf(l, sizeof LPSTAT[0], "%s%s %d %d %d %d", LP_NAME[R->kind], R->back ? "<" : "", R->nf, (int)((now - R->t0) / 1000), (int)(R->gmax / 1000), (int)(R->work / 1000));
 	if (getenv("RUDOLF_LP_LOG")) fprintf(stderr, "rudolf-native: litepoint %s\n", l);
 }
+/* (1.6.3, the owner's photo of 2026-12-05: Starport GE's "bitmap load fail" box over the game, full screen, kept its title bar
+   and a blank inside on Native while Chromium mode drew its text and OK; the box is Wine's own dialog, which draws itself once and
+   keeps what it drew) a window's opening transition shapes its frame, and the client inside it: the X server tells a window's
+   children nothing when a parent is shaped, so once the frame is whole again a client that draws once never hears that the rest of
+   it is there. It is asked to draw the whole of itself, as a look that uncovers a window does. */
+static void lp_expose(Client *c)
+{
+	if (!c || !c->w || c->hidden || c->min) return;
+	XEvent e = {0}; e.xexpose.type = Expose; e.xexpose.display = DPY; e.xexpose.window = c->w; e.xexpose.count = 0;
+	e.xexpose.x = 0; e.xexpose.y = 0; e.xexpose.width = c->cw; e.xexpose.height = c->ch;
+	XSendEvent(DPY, c->w, False, ExposureMask, &e);
+}
+static void lp_unclip(Client *c)
+{
+	if (!c || !c->lpclip) return;
+	c->lpclip = 0; frame_shape(c); lp_expose(c);
+}
 static void lp_finish(LPRun *R)
 {
 	if (!R->on) return; lp_stat(R); if (R->pw) { lp_pw_shape(R, NULL); R->pw = NULL; } R->on = 0; LP_DONE++; Client *c = R->c; if (!c || !g_list_find(CLIENTS, c)) return;
-	lp_switch(R); c->lpclip = 0; desk_shadows();
+	lp_switch(R); desk_shadows();
 	if (R->kind == LP_MIN && !R->back && c->min) XUnmapWindow(DPY, c->frame);   /* (minimized: gone once it has dropped into its button) */
-	frame_shape(c); state_write();
+	lp_unclip(c); state_write();
 }
 static void lp_state(GString *s)
 {
@@ -7093,7 +7110,7 @@ static void wopen_start(Client *c)
 {
 	if (!c || c->opened) return; c->opened = 1;
 	LPGeo g; memset(&g, 0, sizeof g);
-	if (lp_off(c) || c->min || !lp_viewable(c, &g.f) || !lp_start(c, c->trans || (c->app && c->app->s2s) ? LP_S2S : LP_C2C, 0, &g, 0)) { if (c->lpclip) { c->lpclip = 0; frame_shape(c); } }   /* (no transition: whole, as before) */
+	if (lp_off(c) || c->min || !lp_viewable(c, &g.f) || !lp_start(c, c->trans || (c->app && c->app->s2s) ? LP_S2S : LP_C2C, 0, &g, 0)) lp_unclip(c);   /* (no transition: whole, as before) */
 }
 /* (1.6.3 Part 8, item 2) an app's window about to be shown for the first time: nothing of it shown until its transition starts (wopen_start, at
    once after: its first moment then; whole again if there is none), so it does not show whole for a moment first */
