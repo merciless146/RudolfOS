@@ -593,6 +593,18 @@
    [
     "fade",
     "Fade"
+   ],
+   [
+    "zoom",
+    "Zoom"
+   ],
+   [
+    "reveal",
+    "Reveal"
+   ],
+   [
+    "none",
+    "None"
    ]
   ],
   "dtrm": [
@@ -603,6 +615,18 @@
    [
     "fade",
     "Fade"
+   ],
+   [
+    "zoom",
+    "Zoom"
+   ],
+   [
+    "reveal",
+    "Reveal"
+   ],
+   [
+    "none",
+    "None"
    ]
   ],
   "dtbacm": [

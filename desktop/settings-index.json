@@ -37,6 +37,7 @@
 ["Colours and theme","",1],
 ["Window transitions","Colours and theme"],
 ["Menu transitions","Colours and theme"],
+["Preview","Colours and theme"],
 ["Accent colour","Colours and theme"],
 ["Accent colour on","Colours and theme"],
 ["The taskbar","Colours and theme"],
@@ -186,7 +187,11 @@
 ["Apps","Language"],
 ["Share my language with apps","Language"],
 ["Clock from the internet","",1],
-["Internet time","Clock from the internet"]],"kbd":
+["Internet time","Clock from the internet"],
+["Desktop engine","",1],
+["Idle windows","",1],
+["Give an app's memory back when its window has been minimized or covered for a while","Idle windows"],
+["After","Idle windows"]],"kbd":
 [["Layouts","",1],
 ["Add a layout","Layouts"],
 ["Input methods","",1],
