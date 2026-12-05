@@ -592,9 +592,13 @@
    ],
    [
     "zoom",
-    "Zoom",
+    "Zoom"
+   ],
+   [
     "reveal",
-    "Reveal",
+    "Reveal"
+   ],
+   [
     "none",
     "None"
    ]
@@ -610,9 +614,13 @@
    ],
    [
     "zoom",
-    "Zoom",
+    "Zoom"
+   ],
+   [
     "reveal",
-    "Reveal",
+    "Reveal"
+   ],
+   [
     "none",
     "None"
    ]

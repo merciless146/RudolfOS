@@ -751,8 +751,10 @@ static gboolean icprev_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; do
 static double icprev_lay(void *d, double x, double y, double w) { p_place(d, x, y, w, 48); return 48; }
 /* (1.6.3 Part 18, item 3) the panel's preview of the suites: the page's trpvDraw (desktop/litepoint60.js), a small window
    opening, minimizing, coming back and closing, then a small start menu opening and closing beside it, from litepoint.h's
-   scenes. The native desktop draws LitePoint alone (item 7), so its preview draws that; at rest the stage is empty, as the
-   page's is, which is what the picture comparison sees. */
+   scenes -- the suite chosen for windows (trs) or for menus (trm), as far as this desktop draws it: LitePoint, Reveal (its
+   clips) and None (nothing at all, so the window and the menu are whole at once); a fade or a zoom chosen elsewhere gets
+   LitePoint here, as the desktop draws it. At rest the stage is empty, as the page's is, which is what the picture
+   comparison sees. */
 static const struct { int kind, back, hold; } TRPV_SEQ[] = {
 	{ LP_C2C, 0, 0 }, { -1, 0, 140 }, { LP_MIN, 0, 0 }, { -1, 0, 120 }, { LP_MIN, 1, 0 }, { -1, 0, 160 },
 	{ LP_CLS, 0, 0 }, { -1, 0, 140 }, { LP_SMO, 0, 0 }, { -1, 0, 220 }, { LP_SMC, 0, 0 } };
@@ -776,6 +778,15 @@ static void trpv_btn(cairo_t *cr, double x, double y, double w, double h, double
 	const double f[4] = { 242 / 255.0, 247 / 255.0, 1, .55 * lit }, l[4] = { 205 / 255.0, 228 / 255.0, 1, lit };
 	if (lit > 0) trpv_box(cr, x, y, w, h, 2, f, l); else trpv_box(cr, x, y, w, h, 2, a, b);
 }
+/* the suite this preview draws: the kind's own choice, as the desktop's tr_suite and lp_no_suite have it (a fade or a zoom
+   chosen here is drawn as LitePoint; None draws nothing, so its window and menu are whole at once) */
+static void trpv_scene(int kind, double t, const LPGeo *G, LPScene *o)
+{
+	const char *v = kind == LP_SMO || kind == LP_SMC || kind == LP_POP || kind == LP_CTX || kind == LP_TBB ? g("trm") : g("trs");
+	if (!strcmp(v, "none")) { memset(o, 0, sizeof *o); o->geo_to = 1; return; }
+	if (!strcmp(v, "reveal")) { lp_reveal_scene(kind, t, G, o); return; }
+	lp_scene(kind, t, G, o);
+}
 static gboolean trpv_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	(void)w; (void)d;
@@ -784,7 +795,7 @@ static gboolean trpv_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	const LPRect W = { 18, 8, 96, 44 }, M = { 88, 6, 64, 44 }, ST = { 0, 0, 160, 64 };
 	int menu = TRPV_K == LP_SMO || TRPV_K == LP_SMC;
 	LPGeo G; G.f = menu ? M : W; G.s = ST; G.bx = menu ? 12 : 56; G.by = 58; G.dir = 0; G.corner = 0;
-	LPScene sc; lp_scene(TRPV_K, TRPV_B ? 1 - TRPV_T : TRPV_T, &G, &sc);
+	LPScene sc; trpv_scene(TRPV_K, TRPV_B ? 1 - TRPV_T : TRPV_T, &G, &sc);
 	trpv_btn(cr, 49, 54, 14, 8, TRPV_K == LP_MIN ? sc.lit : 0);
 	trpv_btn(cr, 6, 54, 12, 8, 0);
 	cairo_save(cr);

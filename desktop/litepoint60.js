@@ -266,9 +266,9 @@ function lpHook(W){const el=W.el,tb=W.el.querySelector('.tb');if(!tb||el.__lp)re
 {const st=document.createElement('style');st.textContent=`#bar button.lplit{box-shadow:inset 0 0 0 999px rgba(242,247,255,calc(var(--lplit,1)*.55)),0 2px 0 0 rgba(205,228,255,var(--lplit,1))!important}`;document.head.appendChild(st)}
 /* ---------- (1.6.3 Part 18, item 3) the panel's own preview of the suites ----------
    A small window opens, minimizes, comes back and closes, then a small start menu opens and closes beside it: the window
-   with the suite chosen for windows (trs) or the menu with the one chosen for menus (trm). Pressing Play runs it; at rest
-   the stage is empty, so the native Settings' picture of the page still matches (its own preview draws LitePoint, the one
-   suite the native desktop draws). */
+   with the suite chosen for windows (trs) or the menu with the one chosen for menus (trm) -- all five: None leaves the window
+   and the menu as they are at once. Pressing Play runs it; at rest the stage is empty, so the native Settings' picture of the
+   page still matches (its own preview draws the suite chosen, as far as the native desktop draws it). */
 const TRPV={on:false,kind:'',t:0,i:0,el:0,last:null,raf:0};
 const TRPV_SEQ=[['c2c',0],['wait',140],['min',0],['wait',120],['min',1],['wait',160],['cls',0],['wait',140],['smo',0],['wait',220],['smc',0]];
 const TRPV_R={w:{x:18,y:8,w:96,h:44},m:{x:88,y:6,w:64,h:44},b:[56,58],s:[12,58],st:{x:0,y:0,w:160,h:64}};
