@@ -264,6 +264,50 @@ function lpHook(W){const el=W.el,tb=W.el.querySelector('.tb');if(!tb||el.__lp)re
   Element.prototype.remove.call(el);if(f&&f.w>0)lpRun('cls',null,{f})}}
 /* the taskbar button lit as the point lands in it */
 {const st=document.createElement('style');st.textContent=`#bar button.lplit{box-shadow:inset 0 0 0 999px rgba(242,247,255,calc(var(--lplit,1)*.55)),0 2px 0 0 rgba(205,228,255,var(--lplit,1))!important}`;document.head.appendChild(st)}
+/* ---------- (1.6.3 Part 18, item 3) the panel's own preview of the suites ----------
+   A small window opens, minimizes, comes back and closes, then a small start menu opens and closes beside it: the window
+   with the suite chosen for windows (trs) or the menu with the one chosen for menus (trm). Pressing Play runs it; at rest
+   the stage is empty, so the native Settings' picture of the page still matches (its own preview draws LitePoint, the one
+   suite the native desktop draws). */
+const TRPV={on:false,kind:'',t:0,i:0,el:0,last:null,raf:0};
+const TRPV_SEQ=[['c2c',0],['wait',140],['min',0],['wait',120],['min',1],['wait',160],['cls',0],['wait',140],['smo',0],['wait',220],['smc',0]];
+const TRPV_R={w:{x:18,y:8,w:96,h:44},m:{x:88,y:6,w:64,h:44},b:[56,58],s:[12,58],st:{x:0,y:0,w:160,h:64}};
+function trpvRR(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function trpvBox(c,R,r,fill,line){if(!R||R.w<=0||R.h<=0)return;trpvRR(c,R.x,R.y,R.w,R.h,r);if(fill){c.fillStyle=fill;c.fill()}if(line){c.strokeStyle=line;c.lineWidth=1;c.stroke()}}
+function trpvDraw(c,kind,t,back){const R=TRPV_R,menu=kind=='smo'||kind=='smc';
+ const G=menu?{f:R.m,s:R.st,b:R.s,dir:0,corner:0}:{f:R.w,s:R.st,b:R.b,dir:0,corner:0};
+ const sc=trScene(lpSuite(kind),kind,back?1-t:t,G);
+ c.clearRect(0,0,160,64);
+ /* (the taskbar's two buttons: the window's, lit as it drops in, and the start button) */
+ const btn=(x,y,w,h,lit)=>{trpvBox(c,{x,y,w,h},2,lit>0?`rgba(242,247,255,${(.55*lit).toFixed(3)})`:'#22394d',lit>0?`rgba(205,228,255,${lit.toFixed(3)})`:'#33506a')};
+ btn(R.b[0]-7,R.b[1]-4,14,8,kind=='min'?(sc.lit||0):0);btn(R.s[0]-6,R.s[1]-4,12,8,0);
+ c.save();
+ if(sc.clip){c.beginPath();c.rect(sc.clip.x,sc.clip.y,Math.max(0,sc.clip.w),Math.max(0,sc.clip.h));c.clip()}
+ if(sc.op!=null)c.globalAlpha=sc.op;
+ if(sc.zoom!=null){const at=sc.at||[menu?R.m.x+R.m.w/2:R.w.x+R.w.w/2,menu?R.m.y+R.m.h/2:R.w.y+R.w.h/2];c.translate(at[0],at[1]);c.scale(sc.zoom,sc.zoom);c.translate(-at[0],-at[1])}
+ if(menu){trpvBox(c,R.m,3,'#101f2b','#2b4256');c.strokeStyle='#26384a';c.lineWidth=1;
+  for(let i=0;i<3;i++){const y=R.m.y+11+i*10;c.beginPath();c.moveTo(R.m.x+8,y);c.lineTo(R.m.x+R.m.w-10,y);c.stroke()}}
+ else{trpvBox(c,R.w,4,'#12212e','#2b4256');trpvBox(c,{x:R.w.x+1,y:R.w.y+1,w:R.w.w-2,h:10},3,'#1b3550',null);
+  ['#e06c75','#e5c07b','#98c379'].forEach((col,i)=>{c.fillStyle=col;c.beginPath();c.arc(R.w.x+8+i*7,R.w.y+6,1.7,0,7);c.fill()})}
+ c.restore();
+ /* (LitePoint's frame and its points, on the same stage -- the other suites draw none) */
+ for(const L of sc.L){c.save();c.globalAlpha=L[4];c.strokeStyle='rgba(205,228,255,.35)';c.lineWidth=3;c.beginPath();c.moveTo(L[0],L[1]);c.lineTo(L[2],L[3]);c.stroke();
+  c.strokeStyle='#f2f7ff';c.lineWidth=1.2;c.beginPath();c.moveTo(L[0],L[1]);c.lineTo(L[2],L[3]);c.stroke();c.restore()}
+ for(const P of sc.P){if(P[2]<=0)continue;const rr=7*P[2];c.save();c.globalAlpha=Math.min(1,P[2]);
+  const g=c.createRadialGradient(P[0],P[1],0,P[0],P[1],rr);g.addColorStop(0,'rgba(205,228,255,.95)');g.addColorStop(.25,'rgba(205,228,255,.55)');g.addColorStop(1,'rgba(205,228,255,0)');
+  c.fillStyle=g;c.beginPath();c.arc(P[0],P[1],rr,0,7);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(P[0],P[1],1.6*Math.max(.4,P[2]),0,7);c.fill();c.restore()}}
+function trpvTick(){const cv=document.getElementById('dtrpvc');if(!cv||!TRPV.on){TRPV.on=false;TRPV.raf=0;return}
+ /* (elapsed added up frame by frame: a test's fake clock can jump between two frames, and a bad step is one frame) */
+ const now=performance.now();if(TRPV.last==null)TRPV.last=now;const dt=now-TRPV.last;TRPV.last=now;TRPV.el+=dt>=0&&dt<100?dt:16;
+ let e=TRPV.el,i=0;
+ for(;i<TRPV_SEQ.length;i++){const s=TRPV_SEQ[i],d=s[0]=='wait'?s[1]:LP_MS[s[0]];if(e<=d)break;e-=d}
+ if(i>=TRPV_SEQ.length){cv.getContext('2d').clearRect(0,0,160,64);TRPV.on=false;TRPV.raf=0;return}
+ const s=TRPV_SEQ[i];TRPV.i=i;TRPV.kind=s[0];TRPV.t=s[0]=='wait'?1:lpC(e/LP_MS[s[0]]);
+ if(s[0]!='wait')trpvDraw(cv.getContext('2d'),s[0],TRPV.t,s[1]==1);
+ TRPV.raf=requestAnimationFrame(trpvTick)}
+function trpvPlay(){const cv=document.getElementById('dtrpvc');if(!cv||TRPV.on)return;
+ cv.getContext('2d').clearRect(0,0,160,64);TRPV.on=true;TRPV.el=0;TRPV.last=null;TRPV.i=0;TRPV.kind='';TRPV.t=0;
+ TRPV.raf=requestAnimationFrame(trpvTick)}
 /* ---------- Display Properties › Colours and theme: the transitions among the accent colour's places; their brightness ---------- */
 (function(){dispPanelS=__after(dispPanelS,function(c,W){const d=c.querySelector('.acplaces');if(!d)return;const m=d.querySelector('.acmsg');
  /* (1.6.3 Part 18, item 3) two choices: the suite for windows and the suite for menus (LitePoint, Fade, Zoom,
@@ -284,6 +328,10 @@ function lpHook(W){const el=W.el,tb=W.el.querySelector('.tb');if(!tb||el.__lp)re
  q('#dtrs').onchange=e=>{liveSet(c,'trs',e.target.value);sync()};q('#dtrm').onchange=e=>liveSet(c,'trm',e.target.value);
  q('#dlpac').onchange=e=>{liveSet(c,'lpac',e.target.checked);sync()};q('#dlpacm').onchange=e=>liveSet(c,'lpacm',e.target.value);
  q('#dlpbr').oninput=e=>{liveSet(c,'lpbr',+e.target.value);out()};sync();out();
+ /* (1.6.3 Part 18, item 3) the short preview of the suites, under the two choices */
+ const prv=document.createElement('div');prv.className='r2 trpvrow';
+ prv.innerHTML=`<label>Preview</label><div class='trpv'><button type='button' id='dtrpv'>Play</button><canvas id='dtrpvc' width='160' height='64' aria-hidden='true'></canvas></div>`;
+ trm.after(prv);q('#dtrpv').onclick=trpvPlay;
  if(m)m.textContent+=' Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %; Zoom grows it out of where it was opened and shrinks it back into its taskbar button; Reveal uncovers it from its middle outward and covers it back inward; None leaves a window or menu as it is. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).'},"litepoint60.js");})();
 /* ---------- (Part 17b, the owner, 2026-11-18) the start menu, the taskbar's pop-ups, right-click menus and its buttons ----------
    "Keep the positions/alignment for the start menu and other taskbar menus the way they currently are, but implement the

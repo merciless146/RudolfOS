@@ -1,0 +1,31 @@
+name: The transitions' preview in Display Properties (1.6.3 Part 34)
+# The panel's short preview of the suites (desktop/litepoint60.js TRPV, iso/qt/shell2/litepoint60_t.js's checks 44 to 50): Play
+# opens a small window, minimizes it, brings it back and closes it, then opens and closes a small start menu -- in the suite
+# chosen for windows and the one chosen for menus -- and the 160 x 64 stage is empty at rest and at the end (the native Settings
+# compares its own picture of it with the page's). Settings' search still finds the transitions.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['p34prev163']
+  pull_request:
+    paths: ['desktop/litepoint60.js', 'desktop/styles25.css', 'desktop/settings-disp.json', 'desktop/settings-index.json',
+      'iso/sys/apps/settings_disp.c', 'iso/qt/shell2/litepoint60_t.js', 'iso/qt/shell2/setsearch59_t.js',
+      'iso/qt/native/settings_t.js', 'iso/www/index.html', '.github/workflows/litepoint34prev-check.yml']
+permissions: {contents: read}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+      - name: "litepoint60_t.js: the preview draws each suite, and leaves its stage empty"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/litepoint60_t.js
+      - name: "setsearch59_t.js: Settings' search still finds the transitions"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/setsearch59_t.js

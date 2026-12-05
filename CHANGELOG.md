@@ -131,20 +131,29 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   The start menu and the taskbar's pop-ups grow out of their button and a right-click menu out of its corner, and closing them
   shrinks them back into it, the menu staying on screen until that has run. Nothing fades, and LitePoint's colour and light rows
   go while Zoom is chosen for windows. The native desktop lists Zoom as it lists Fade, "not on the native desktop yet", and still
-  draws LitePoint until Zoom's picture-held drawing is built and measured (item 5).- New: **Reveal, a transitions suite** (docs/plan-1.6.3.md Part 18, step 2): Settings › Display Properties › Colours and theme
+  draws LitePoint until Zoom's picture-held drawing is built and measured (item 5).
+- New: **Reveal, a transitions suite** (docs/plan-1.6.3.md Part 18, step 2): Settings › Display Properties › Colours and theme
   offers **Reveal** beside LitePoint and Fade, for windows and for menus. A window is uncovered from its own middle outward by a
   widening clip and covered back into it; minimizing covers it into its taskbar button (restoring uncovers it from there), and
   maximizing and restoring cover the old box in, change its size once, then uncover the new one from its middle. The start menu,
   the taskbar's pop-ups and right-click menus are uncovered from their middle too, and closing them covers them back inward, kept
   on screen until that has run. Nothing is faded, scaled or drawn, so the native desktop draws it too: its windows and menus are
   uncovered and covered by the same clip as the page's, at the same moment (Fade and Zoom still wait there for their
-  pictures).- New: **None, the transitions' fourth choice** (docs/plan-1.6.3.md Part 18): Window transitions and Menu transitions in
+  pictures).
+- New: **None, the transitions' fourth choice** (docs/plan-1.6.3.md Part 18): Window transitions and Menu transitions in
   Display Properties › Colours and theme also offer **None**: a window opens, closes, minimizes, maximizes and restores at
   once, and the start menu, the taskbar's pop-ups and right-click menus appear and go at once, with no frame, fade, zoom or
   clip drawn. It is a choice of its own, apart from Reduce motion, which still turns every suite off wherever it is chosen.
   The native desktop draws it too (docs/plan-1.6.3.md Part 34): with None chosen there, a window opens, closes, minimizes,
   maximizes and restores at once and its start menu, pop-ups and right-click menus appear and go at once, so the choice means
   the same on all three engines; Fade is still named "not on the native desktop yet" there.
+- New: **a short preview of the transitions in Display Properties** (docs/plan-1.6.3.md Part 18, item 3): Colours and theme's
+  two choices now have a **Preview** row with a Play button. Pressing it opens a small window in the panel, minimizes it into
+  a small taskbar button, brings it back and closes it, then opens and closes a small start menu beside it -- the window in the
+  suite chosen for windows, the menu in the suite chosen for menus. The page draws it in a 160 x 64 stage; the native Settings
+  draws the same (LitePoint where that is the suite chosen, and Reveal and None where the native desktop draws them), and the
+  stage is empty at rest, so its pictures of the
+  page still match.
 - New: **Rudolf OS's own emoji font, Twemoji Mozilla, so Chromium, Lite and Native draw every emoji the same** (the VPN check's
   two network pop-up pictures, 2.86 % and 2.46 % against its 2 % limit): the image, every update and the check's own runners carry
   it, and it is in the repository with its licences (Apache-2.0 for its build, CC-BY-4.0 for Twemoji's art, the credit in Help ›
