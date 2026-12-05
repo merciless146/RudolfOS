@@ -25,6 +25,10 @@
  *   POST home/delete?acct=ID&path=P[&recover=WHY]   (for good; with recover, kept in .Recovered for 7 days: 1.5.7)
  *   GET  home/recovered?acct=ID        POST home/restore?acct=ID&id=X   POST home/forget?acct=ID&id=X   (1.5.7)
  *   POST home/adopt?acct=ID&from=D&to=P   a large download (stage 2) moved from Downloads into the folder
+ *   POST home/admit?acct=ID            (1.6.3 Part 25) body {"n":ADMINISTRATOR,"p":PASSWORD}: {"t":ANSWER}, a one-time answer (60 s)
+ *                                      that lets ID's folder through for the signed-in administrator's session, sent once as t=
+ *   (1.6.3 Part 25) Every request above but the list, unlock and admit answers only the account signed in (RUN/home-session),
+ *   an account an administrator let through (t=, then for the session), or anyone while nobody is signed in: else 403.
  * Downloads and the Linux apps' Downloads folder stay as in 1.5.5 until stage 4 (Chromium's .incoming lives there). */
 #define HOME_ROOT_DEF PERSIST "/accounts"
 #define HOME_KEYS RUN "/home-keys"
@@ -126,8 +130,10 @@ static void home_debian_rebind(void)
 	if (home_nobind || access("/usr/bin/rudolf-debian", X_OK)) return;
 	if (run("/usr/bin/rudolf-debian rebind >/dev/null 2>&1")) fprintf(stderr, "rudolfd: Debian could not be given the account's folders\n");
 }
+static void home_admit_end(const char *acct);   /* (1.6.3 Part 25, below) */
 static void home_unbind(void)
 {
+	home_admit_end(NULL);   /* (1.6.3 Part 25: an administrator's permissions end with the session) */
 	char *cur = slurp(HOME_SESSION, NULL); if (!cur) return; trim(cur);
 	au_session_stop(cur); free(cur);   /* 1.5.9 (15.3): every program of the account's Linux user stops */
 	for (int i = 0; HOME_BIND[i]; i++) { char t[200]; snprintf(t, sizeof t, "/home/rudolf/%s", HOME_BIND[i]); umount2(t, MNT_DETACH); }
@@ -138,6 +144,7 @@ static void dl_store_tidy(const char *acct);
 static int au_keep;
 static int home_bind(const char *acct, char *err, size_t en)
 {
+	home_admit_end(NULL);   /* (1.6.3 Part 25: a new sign-in: no administrator's permission is carried into it) */
 	if (root_home_fwd()) return root_home_bind(acct, home_uid, err, en);   /* (1.6.1 Part 11) */
 	/* 1.5.9 (15.3): the account already signed in (rudolfd started again): its own Linux user's programs go on */
 	{ char *was = slurp(HOME_SESSION, NULL); if (was) trim(was); au_keep = was && !strcmp(was, acct); free(was); }
@@ -472,6 +479,104 @@ static long long rec_bytes(int dfd, const char *n)
 	close(c); return t;
 }
 
+/* ---- 1.6.3 Part 25: whose folder a request may name
+   An account's folder opens with its own key, but once it is open any page of the desktop could name it: the home requests' acct= was a
+   name of the right shape, never compared with who is signed in, as the downloads' has been since Part 10 (rudolfd-dlzip.inc). So every
+   request that names an account's folder (all but the list, unlock and the guest's marker) is answered only for:
+   - nobody signed in: the sign-in screen's moment (it paints and unlocks the account it is signing in before a session exists),
+     its housekeeping and the host checks, as the downloads allow it;
+   - the account signed in (RUN/home-session), the very same id: ids are mixed case and two that differ in case are two folders;
+   - an account an administrator let through on purpose (home/admit below), for this session only.
+   Guest is signed in when its marker is there (GUEST_SESSION): it has no folder and is never let into one. */
+#include <sys/random.h>
+#define HOME_ADMIT RUN "/home-admit"
+static const char *dj_get(const char *o, const char *key);   /* rudolfd-desktop.inc */
+static char *dj_str(const char *p);
+/* the session's own mark: the account, and the session file's inode and time, so an answer given in one session is gone with
+   it -- whoever writes the file (rudolfd, or drives-home through the root helper) writes a new one at each sign-in */
+static int home_sess_mark(char *o, size_t n)
+{
+	o[0] = 0; char s[80]; dlz_sess(s, sizeof s); if (!*s || !strcmp(s, "guest")) return 0;
+	struct stat st; if (stat(HOME_SESSION, &st)) return 0;
+	snprintf(o, n, "%s %llu %lld.%09ld", s, (unsigned long long)st.st_ino, (long long)st.st_mtim.tv_sec, st.st_mtim.tv_nsec); return 1;
+}
+static int home_admitted(const char *acct)
+{
+	char m[200], p[400]; if (!home_sess_mark(m, sizeof m) || !home_acct_ok(acct)) return 0;
+	snprintf(p, sizeof p, HOME_ADMIT "/%s", acct); char *c = slurp(p, NULL); if (!c) return 0;
+	trim(c); int ok = !strcmp(c, m); free(c); return ok;
+}
+static void home_admit_end(const char *acct)
+{
+	char p[400];
+	if (!acct) {
+		DIR *d = opendir(HOME_ADMIT); struct dirent *e;
+		while (d && (e = readdir(d))) if (e->d_name[0] != '.') { snprintf(p, sizeof p, HOME_ADMIT "/%s", e->d_name); unlink(p); }
+		if (d) closedir(d);
+		return;
+	}
+	if (!home_acct_ok(acct)) return;
+	snprintf(p, sizeof p, HOME_ADMIT "/%s", acct); unlink(p); snprintf(p, sizeof p, HOME_ADMIT "/%s.t", acct); unlink(p);
+}
+/* the request's account is the session's own, or nobody is signed in, or an administrator let it through in this session */
+static int home_mine(const char *acct)
+{
+	char s[80]; dlz_sess(s, sizeof s);
+	if (!*s) return 1;
+	if (!strcmp(s, "guest")) return 0;
+	if (acct && !strcmp(acct, s)) return 1;
+	return home_admitted(acct);
+}
+/* an administrator's one-time answer for ACCT (32 hex digits, 60 s, used once, kept in RUN only): taking it lets ACCT's folder
+   through for the rest of this session (until its lock, a sign-out or another sign-in). Taken whether it matches or not. */
+static int home_ticket_take(const char *acct, const char *t)
+{
+	char p[400], m[200]; if (!home_acct_ok(acct)) return 0;
+	snprintf(p, sizeof p, HOME_ADMIT "/%s.t", acct); char *c = slurp(p, NULL); unlink(p); if (!c) return 0;
+	char hx[40] = "", who[200] = ""; long long until = 0; unsigned long long ino = 0; char tm[40] = "";
+	int ok = sscanf(c, "%39s %lld %79s %llu %39s", hx, &until, who, &ino, tm) == 5; explicit_bzero(c, strlen(c)); free(c);
+	if (ok) snprintf(who + strlen(who), sizeof who - strlen(who), " %llu %s", ino, tm);
+	unsigned d = 1; if (t && strlen(t) == 32 && strlen(hx) == 32) { d = 0; for (int i = 0; i < 32; i++) d |= (unsigned)(hx[i] ^ t[i]); }
+	ok = ok && !d && until >= (long long)time(NULL) && home_sess_mark(m, sizeof m) && !strcmp(who, m);
+	explicit_bzero(hx, sizeof hx);
+	if (!ok) return 0;
+	snprintf(p, sizeof p, HOME_ADMIT "/%s", acct); return !write_str(p, m) && !chmod(p, 0600);
+}
+/* the administrator NAME is the account signed in (MARK is home_sess_mark's: its id, then a space): a permission is given to the
+   administrator's own session only, never to a standard account's session where an administrator typed a password */
+static int dls_admin_id(const char *n, char *id, size_t idn);   /* rudolfd-desktop.inc */
+static int home_sess_is_admin(const char *n, const char *mark)
+{
+	char id[80] = ""; if (!dls_admin_id(n, id, sizeof id) || !*id) return 0;
+	size_t l = strlen(id); return !strncmp(mark, id, l) && mark[l] == ' ';
+}
+/* POST home/admit?acct=ID  body {"n":ADMINISTRATOR,"p":PASSWORD}: an administrator's permission to open another account's folder
+   (the administrator's own copy of its key still opens it: this only lets the requests through). {"ok":true,"t":ANSWER}, to be
+   sent once as t= with that account's requests. Only while an account is signed in (with nobody nothing is refused anyway), and
+   only to the administrator who is signed in; never for Guest, never for the session's own folder; the password checked by rudolfd (desk_admin_check: an administrator, its
+   lockout and log), said in the security log. */
+static void home_admit(struct req *r, const char *acct)
+{
+	char m[200]; if (!home_sess_mark(m, sizeof m)) { char s[80]; dlz_sess(s, sizeof s); reply_err(r->fd, *s ? 403 : 409, *s ? "Guest cannot open another account's folder" : "nobody is signed in"); return; }
+	if (!strncmp(m, acct, strlen(acct)) && m[strlen(acct)] == ' ') { reply_err(r->fd, 400, "that is your own folder"); return; }
+	int rt = home_root_fd(acct); if (rt < 0) { reply_err(r->fd, 404, "no folder for that account"); return; } close(rt);
+	char *n = r->body && r->blen ? dj_str(dj_get(r->body, "n")) : NULL, *pw = r->body && r->blen ? dj_str(dj_get(r->body, "p")) : NULL, why[200] = "";
+	int adm = n && pw ? desk_admin_check(n, pw, why, sizeof why) : 403;
+	if (pw) { explicit_bzero(pw, strlen(pw)); free(pw); }
+	if (adm) { free(n); reply_err(r->fd, adm, why[0] ? why : "only an administrator can do this"); return; }
+	if (!home_sess_is_admin(n, m)) { free(n); reply_err(r->fd, 403, "only the administrator who is signed in can open another account's folder"); return; }
+	unsigned char b[16]; char hx[33], p[400], l[400];
+	if (getrandom(b, sizeof b, 0) != (ssize_t)sizeof b) { free(n); reply_err(r->fd, 500, "no answer could be made"); return; }
+	for (int i = 0; i < 16; i++) sprintf(hx + 2 * i, "%02x", b[i]);
+	explicit_bzero(b, sizeof b);
+	mkdir(HOME_ADMIT, 0700); snprintf(p, sizeof p, HOME_ADMIT "/%s.t", acct);
+	snprintf(l, sizeof l, "%s %lld %s\n", hx, (long long)time(NULL) + 60, m);
+	int bad = write_str(p, l) || chmod(p, 0600); explicit_bzero(l, sizeof l);
+	if (bad) { explicit_bzero(hx, sizeof hx); free(n); reply_err(r->fd, 500, "no answer could be made"); return; }
+	health_add("security", "the administrator %.100s opened the folder of the account %.80s (signed in: %.*s)", n, acct, (int)strcspn(m, " "), m); free(n);
+	str s = {0}; sadd(&s, "{\"ok\":true,\"t\":\"%s\"}", hx); explicit_bzero(hx, sizeof hx); reply_json(r->fd, &s);
+}
+
 static void api_home(struct req *r, const char *what, int post)
 {
 	if (!*what && !post) {
@@ -499,13 +604,15 @@ static void api_home(struct req *r, const char *what, int post)
 	}
 	char acct[80]; { const char *a = qparam(r->query, "acct"); snprintf(acct, sizeof acct, "%s", a ? a : ""); }
 	if (!home_acct_ok(acct)) { reply_err(r->fd, 400, "bad account"); return; }
-	/* 1.6.3 (Part 10, item 1's rule) does not apply here, and must not: this folder has a secret of its own. "unlock" opens it
+	/* 1.6.3 (Part 10, item 1's rule) does not apply to unlock, and must not: this folder has a secret of its own. "unlock" opens it
 	   with the account's 256-bit key, which the page has only for the account that is signing in or signed in (the sign-in
 	   screen names it before a session exists), and every request after it asks home_unlocked(acct) -- so a folder that was
 	   never opened with its own key stays shut whatever a page names, and a second account on the same computer (an
-	   administrator's, or another one of the family's) can be opened by whoever holds its key, as it always could. */
+	   administrator's, or another one of the family's) can be opened by whoever holds its key, as it always could. What is read
+	   and written once it is open is the signed-in account's own (1.6.3 Part 25: home_mine, below unlock). */
 	/* 1.5.9 (15.3): what is made in the account's folder belongs to its own Linux user (each request is a process) */
 	{ unsigned u = au_uid(acct); if (u) home_uid = (int)u; }
+	if (!strcmp(what, "admit")) { if (!post) reply_err(r->fd, 405, "use POST"); else home_admit(r, acct); return; }   /* (1.6.3 Part 25) */
 	if (!strcmp(what, "unlock")) {
 		if (!post) { reply_err(r->fd, 400, "use POST"); return; }
 		const char *sq = qparam(r->query, "session"); int session = sq && !strcmp(sq, "1");
@@ -520,8 +627,14 @@ static void api_home(struct req *r, const char *what, int post)
 		{ int rt = home_root_fd(acct); if (rt >= 0) { rec_sweep(rt); close(rt); } }   /* 1.5.7: recovered items older than 7 days */
 		reply_ok(r->fd, made ? "made" : "unlocked"); return;
 	}
+	/* (1.6.3 Part 25) everything below names the account's folder: the session's own, nobody signed in, or let through by an
+	   administrator's answer (t=, taken once; a used or wrong one is refused even where the session would have been enough) */
+	{ const char *t = qparam(r->query, "t");
+	  if (t && *t) { if (!home_ticket_take(acct, t)) { health_add("security", "an administrator's answer for the folder of %.80s was not accepted (used, out of date or wrong)", acct); reply_err(r->fd, 403, "the administrator's permission was not accepted: ask for it again"); return; } }
+	  else if (!home_mine(acct)) { reply_err(r->fd, 403, "another account's folder"); return; } }
 	if (!strcmp(what, "lock")) {
 		if (!post) { reply_err(r->fd, 400, "use POST"); return; }
+		home_admit_end(acct);   /* (1.6.3 Part 25: an administrator's permission ends with the folder's lock) */
 		int busy = 0, st = home_lock(acct, &busy);
 		if (st == 404) { reply_ok(r->fd, "not open"); return; }
 		if (st) { reply_err(r->fd, 500, "the folder could not be locked"); return; }
@@ -737,7 +850,7 @@ static void home_serve_link(struct req *r, const char *spec)
 	char acct[80]; const char *c = strchr(spec, ':');
 	if (!c || (size_t)(c - spec) >= sizeof acct) { reply_err(r->fd, 404, "not found"); return; }
 	memcpy(acct, spec, c - spec); acct[c - spec] = 0; const char *rel = c + 1;
-	if (!home_acct_ok(acct) || !*rel || !home_rel_ok(rel) || !home_unlocked(acct)) { reply_err(r->fd, 404, "not found"); return; }
+	if (!home_acct_ok(acct) || !*rel || !home_rel_ok(rel) || !home_unlocked(acct) || !home_mine(acct)) { reply_err(r->fd, 404, "not found"); return; }   /* (1.6.3 Part 25: home_mine) */
 	int root = home_root_fd(acct); if (root < 0) { reply_err(r->fd, 404, "not found"); return; }
 	char last[256]; int pf = home_parent(root, rel, last, sizeof last, 0); close(root);
 	if (pf < 0) { reply_err(r->fd, 404, "not found"); return; }

@@ -1,10 +1,11 @@
 # 1.6.0 (docs/plan-1.6.0.md Part 22): Oracle's websites encrypted with the account. rudolfd's home folders and the Oracle
 # folder beside them on a real ext4 drive with the encrypt feature (homeapi_t.sh, as root: a loop device), rudolfd's desktop
-# API (deskapi59_t.sh), and the page's side (oraacct60_t.js, Settings › Oracle, Lite and Standard).
+# API (deskapi59_t.sh), and the page's side (oraacct60_t.js, Settings › Oracle, Lite and Standard). 1.6.3 Part 25: each folder
+# answers the account signed in, and another only with an administrator's permission (homesess163_t.sh, home56r_t.js).
 name: Oracle encrypted check
 on:
   push:
-    paths: ['iso/sys/rudolfd-home.inc', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd.c', 'desktop/oneapp59.js', 'iso/qt/host/homeapi_t.sh', 'iso/qt/host/fixtures/homeapi.c', 'desktop/oraenc60.js', 'iso/qt/shell2/oraacct60_t.js', 'iso/qt/native/oraencpart63_t.js', 'iso/shell/shell.js', 'iso/sys/rudolfd-webmount.inc', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-drives-home.c', 'iso/qt/host/webmount163_t.sh', 'iso/qt/host/fixtures/webmount163.c', 'iso/qt/native/oraencmount63_t.sh', 'iso/qt/host/encweb163_t.py', '.github/workflows/oracle-encrypted-check.yml']
+    paths: ['iso/sys/rudolfd-home.inc', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd.c', 'desktop/oneapp59.js', 'iso/qt/host/homeapi_t.sh', 'iso/qt/host/fixtures/homeapi.c', 'desktop/oraenc60.js', 'iso/qt/shell2/oraacct60_t.js', 'iso/qt/native/oraencpart63_t.js', 'iso/shell/shell.js', 'iso/sys/rudolfd-webmount.inc', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-drives-home.c', 'iso/qt/host/webmount163_t.sh', 'iso/qt/host/fixtures/webmount163.c', 'iso/qt/native/oraencmount63_t.sh', 'iso/qt/host/encweb163_t.py', 'iso/qt/host/homesess163_t.sh', 'iso/qt/host/fixtures/homesessapi.c', 'desktop/home56.js', 'iso/qt/shell2/home56r_t.js', '.github/workflows/oracle-encrypted-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
@@ -16,12 +17,13 @@ jobs:
       - name: rudolfd's folders on an encrypted drive, and its desktop API
         run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq zlib1g-dev >/dev/null
-          for t in homeapi_t.sh deskapi59_t.sh webmount163_t.sh; do echo "== $t"; sudo sh iso/qt/host/$t || exit 1; done
+          for t in homeapi_t.sh homesess163_t.sh deskapi59_t.sh webmount163_t.sh; do echo "== $t"; sudo sh iso/qt/host/$t || exit 1; done
           echo "== webmount163_t.sh through the drives helper (1.6.3 Part 5)"; sudo env WM_VIA=helper sh iso/qt/host/webmount163_t.sh
       - name: The page's side
         run: |
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           node iso/qt/shell2/oraacct60_t.js
+          node iso/qt/shell2/home56r_t.js   # (1.6.3 Part 25: an administrator's permission for another account's folder)
   # 1.6.3 (docs/plan-1.6.3.md Part 5): where an account's websites are when Oracle's tabs are Controlled Frames -- one folder
   # an account, its name computable, nothing of it in the profile's shared files, no password store of its own (oraencpart63_t.js).
   partitions:
