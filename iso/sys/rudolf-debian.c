@@ -695,12 +695,15 @@ static void send_from(int fd, long long off, int done, int code)
    sandbox (its PID namespace, nothing else) carrying this tab's mark is ended: SIGHUP and SIGTERM, then SIGKILL 3 s later for
    what is left. Another tab's programs, and the graphical apps (started without a mark), are never touched. */
 static int TERM_IDLE = 600;   /* (ten minutes: an open Terminal asks every 20 s, minimized or not) */
-static int term_marked(pid_t pid, const char *id, ino_t ns)
+static int env_marked(pid_t pid, const char *var, const char *id, ino_t ns);
+static int term_marked(pid_t pid, const char *id, ino_t ns) { return env_marked(pid, "RUDOLF_TERM", id, ns); }
+/* a process of the sandbox (the keeper's pid namespace) whose environment holds VAR=ID */
+static int env_marked(pid_t pid, const char *var, const char *id, ino_t ns)
 {
 	char p[64]; struct stat st; snprintf(p, sizeof p, "/proc/%d/ns/pid", (int)pid); if (stat(p, &st) || st.st_ino != ns) return 0;
 	snprintf(p, sizeof p, "/proc/%d/environ", (int)pid); int f = open(p, O_RDONLY | O_CLOEXEC); if (f < 0) return 0;
 	static char b[65536]; ssize_t n = read(f, b, sizeof b - 1); close(f); if (n <= 0) return 0; b[n] = 0;
-	char want[64]; int wl = snprintf(want, sizeof want, "RUDOLF_TERM=%s", id);
+	char want[96]; int wl = snprintf(want, sizeof want, "%s=%s", var, id);
 	for (ssize_t i = 0; i < n; i += strlen(b + i) + 1) if (!strncmp(b + i, want, wl) && b[i + wl] == 0) return 1;
 	return 0;
 }
@@ -1130,6 +1133,26 @@ static void launch_report(const char *id, const desk *k, int status, double secs
 	}
 	free(t);
 }
+/* 1.6.3 (the owner's ThinkPad, 2026-12-04 21:11 CST: "Starport GE did not start", exit status 3, and a moment later its window was
+   there, minimized, and the game played): a Windows game's launcher may hand the game to Wine and end with a status of its own.
+   The programs a launch started carry its mark (RUDOLF_LAUNCH); one still running a few seconds after the launcher ended (Wine's
+   server apart, which stays a moment after any program) is the program going on: no "did not start" */
+static int launch_alive(const char *mark)
+{
+	pid_t k = keeper_pid(); if (!k) return 0;
+	char p[64]; struct stat st; snprintf(p, sizeof p, "/proc/%d/ns/pid", (int)k); if (stat(p, &st)) return 0;
+	DIR *d = opendir("/proc"); if (!d) return 0; struct dirent *e; int n = 0;
+	while (!n && (e = readdir(d))) { if (!isdigit((unsigned char)e->d_name[0])) continue; pid_t pid = atoi(e->d_name);
+		if (pid <= 1 || pid == getpid() || pid == k || !env_marked(pid, "RUDOLF_LAUNCH", mark, st.st_ino)) continue;
+		char c[64] = ""; snprintf(p, sizeof p, "/proc/%d/comm", (int)pid); int f = open(p, O_RDONLY | O_CLOEXEC);
+		if (f >= 0) { ssize_t r = read(f, c, sizeof c - 1); close(f); c[r > 0 ? r : 0] = 0; c[strcspn(c, "\n")] = 0; }
+		char sp[64], sb[512] = ""; snprintf(sp, sizeof sp, "/proc/%d/stat", (int)pid); f = open(sp, O_RDONLY | O_CLOEXEC);
+		if (f >= 0) { ssize_t r = read(f, sb, sizeof sb - 1); close(f); sb[r > 0 ? r : 0] = 0; }
+		char *rp = strrchr(sb, ')'); if (rp && (rp[2] == 'Z' || rp[2] == 'X')) continue;   /* (gone, not yet reaped) */
+		if (!strcmp(c, "wineserver") || !strcmp(c, "wineserver64")) continue;
+		n = 1; }
+	closedir(d); return n;
+}
 static int cmd_launch(const char *id, const char *file)
 {
 	for (const char *c = id; *c; c++) if (!isalnum((unsigned char)*c) && !strchr("._-+", *c)) die("bad app id");
@@ -1162,13 +1185,17 @@ static int cmd_launch(const char *id, const char *file)
 	setsid();
 	/* 1.4.9: in the launcher's own folder (Path=), as Windows programs' launchers and updaters expect */
 	struct timespec t0, t1; clock_gettime(CLOCK_MONOTONIC, &t0);
+	char mark[48]; snprintf(mark, sizeof mark, "%d-%ld", (int)getpid(), (long)time(NULL));
 	pid_t c = enter(0, k.path[0] == '/' && !strstr(k.path, "..") ? k.path : "/home/rudolf");
 	if (!c) {
+		setenv("RUDOLF_LAUNCH", mark, 1);   /* (1.6.3: this launch's mark, inherited by what it starts: launch_alive) */
 		int nul = open("/dev/null", O_RDWR); dup2(nul, 0); if (lf >= 0) { dup2(lf, 1); dup2(lf, 2); }
 		execvp(argv[0], argv); fprintf(stderr, "%s: %s\n", argv[0], strerror(errno)); _exit(127);
 	}
 	int st; waitpid(c, &st, 0); clock_gettime(CLOCK_MONOTONIC, &t1);
 	if (lf >= 0) close(lf);
+	/* (ended with an error quickly: what it started still running within 4 s is the program itself, not a failure) */
+	if (st && (t1.tv_sec - t0.tv_sec) <= LR_QUICK) for (int i = 0; i < 8; i++) { if (launch_alive(mark)) _exit(0); struct timespec z = { 0, 500000000 }; nanosleep(&z, NULL); }
 	launch_report(id, &k, WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st), (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) / 1e9, log);   /* (1.6.2 Part 40) */
 	_exit(0);
 }
