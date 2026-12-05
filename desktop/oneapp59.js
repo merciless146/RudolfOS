@@ -755,7 +755,8 @@ function oaAct1(da,q,fin,bg){
 function oaCatSoon(){return oaCatalog()}
 function oaFin(m){(async()=>{try{if(OA_QST)await OA_QST}catch(e){}try{fsFlush()}catch(e){}try{await oaCatalog()}catch(e){}oaPost(Object.assign({op:'done'},m||{}));oaDone()})()}
 function oaDesk(q=ONEAPP.q,fin=oaFin){const on=q.get('on')||'',item=(q.get('item')||'').trim(),D=document.getElementById('desk');
- const el=on?[...D.querySelectorAll(':scope > .ic')].find(e=>(e.dataset.fn||((e.querySelector('span')||{}).textContent||'').trim())==on):null;
+ /* (1.6.3: the shell names an icon by what it shows -- a launcher's or a shortcut's program name, which is not its file's) */
+ const el=on?[...D.querySelectorAll(':scope > .ic')].find(e=>e.dataset.fn==on||((e.querySelector('span')||{}).textContent||'').trim()==on):null;
  if(on&&!el)return fin({err:'There is no “'+on+'” on the desktop.'});
  if(el&&el.dataset.fn&&/^open with/i.test(item)){const p=homePath('DESKTOP').concat(el.dataset.fn),L=openersFor(p);
   return fin({ask:'openwith',file:p.join('\\'),ext:ext(p.at(-1))||'',apps:JSON.stringify((L.length?L:OPENERS.slice(0,2)).map(x=>[x[0],x[1],x[2]]))})}
@@ -874,9 +875,11 @@ async function oaCatalog(){if(typeof RD=='undefined'||!RD||!USER)return;
   const desk=[],dt=Date.now();try{const D=document.getElementById('desk');if(D&&typeof icTarget=='function')for(const d of D.querySelectorAll(':scope > .ic')){
    if(d.style.display=='none')continue;
    /* (1.6.0 Part 12, item 1's second part) the files and folders in the Desktop folder: their names, pictures, places */
+   /* (1.6.3: a launcher or a shortcut shows as its program: its own name, and the Start menu's picture of it when it has one) */
    if(d.classList.contains('fic')){const im=d.querySelector('img.ico'),e=im?im.dataset.emo||'':((d.querySelector('b')||{}).textContent||'').trim(),fn=d.dataset.fn,v=(deskFiles()||{})[fn];
     const k=typeof EMO2IC=='object'?EMO2IC[e]||EMO2IC[e.replace(/\uFE0F/g,'')]:'';if(k&&!icons[k]&&S.icons!=='emoji')try{icons[k]=await oaPng(icSvg(k),48)}catch(x){}
-    desk.push({n:fn,k:'',kind:isDir(v)?'dir':'file',ic:k&&icons[k]?k:'',icon:e,cell:'file:'+fn,fp:homePath('DESKTOP').concat(fn).join('\\')});continue}
+    const la=d.dataset.lx||'',ik=la&&APPS[la]?await own(la):'';
+    desk.push({n:(d.querySelector('span')||{}).textContent||fn,k:'',kind:isDir(v)?'dir':'file',ic:ik||(k&&icons[k]?k:''),icon:e,cell:'file:'+fn,fp:homePath('DESKTOP').concat(fn).join('\\')});continue}
    const T=icTarget(d),im=d.querySelector('img.ico'),e=im?im.dataset.emo||'':((d.querySelector('b')||{}).textContent||'').trim();
    const k=typeof EMO2IC=='object'?EMO2IC[e]||EMO2IC[e.replace(/\uFE0F/g,'')]:'';if(k&&!icons[k]&&S.icons!=='emoji')try{icons[k]=await oaPng(icSvg(k),48)}catch(x){}
    const ik=T.k&&APPS[T.k]?await own(T.k):'';

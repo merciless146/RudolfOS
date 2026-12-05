@@ -33,6 +33,12 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   runs on.
 - Fixed: Desktop icons… › Restore the standard icons also took the apps you had put on the desktop away (installed apps such as
   Steam, Discord, Claude): it now only brings back the standard icons you had hidden.
+- Fixed: **Wine's shortcuts on the desktop showed as documents, and did not start anything** (the owner's ThinkPad: Starport GE's
+  installer puts "Starport GE.desktop" and "Starport GE.lnk" into the account's Desktop folder, and both were plain file icons).
+  A Linux launcher now shows as its program — its own name and icon, and opening it starts it the way the Start menu does —,
+  and a Windows shortcut beside a launcher of the same name is not shown; a shortcut on its own shows with its program's name
+  and opens with Wine. They stay files: Rename, Delete, Copy and Move act on the file, and File Explorer lists them as they are.
+  A .desktop that is not a program stays a plain file. The same on the native desktop.
 - Fixed: **on the native desktop, the saved settings could not be read at all** (since 1.6.0): rudolfd answered every read of the
   storage copy by the native programs with "use POST". So the native Settings showed defaults (the time zone as UTC) and, before
   the last fix, saved over everything; the native quick settings and title-bar colours were never read back. They are read now; the

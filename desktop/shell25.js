@@ -215,14 +215,61 @@ window.__sessionRestore=()=>{pinDraw();try{NC=ld(NCK(),[]);ncUnread=0;ncBadge()}
 setInterval(()=>{try{window.__sessionSave()}catch(e){}},20000);
 /* ---------- desktop files and folders (C:\USERS\<you>\DESKTOP) ---------- */
 function deskFiles(){const d=node(homePath('DESKTOP'));return isDir(d)?d:null}
-function deskSync(){if(!USER)return;const d=deskFiles();const want=new Set(d?Object.keys(d):[]);
+/* ===== Rudolf OS 1.6.3: Wine's shortcuts on the desktop =====
+   Wine's installer puts a Linux launcher (X.desktop, Type=Application) and a Windows shortcut (X.lnk) into the account's
+   Desktop folder, which is Debian's ~/Desktop (linux26.js LX_SHARED). They are files there, so the desktop drew them as
+   documents, by their file names, and opening one did nothing (the owner's ThinkPad, 2026-12-05: "Starport GE.desktop"
+   and "Starport GE.lnk"). Each now shows as its program -- the launcher's Name= (the language's own first) and its Icon=,
+   resolved as the Start menu resolves Linux apps' icons -- and opens the way the Start menu opens that app: rudolf-debian's
+   launch, by the launcher's id or its file (never its Exec= line run from the page). A Windows shortcut beside a launcher
+   for the same program (the same name, as Wine writes them) is not shown; one on its own shows with the program's name and
+   opens with Wine's own launcher on it, as wine.desktop's Open with does. Both stay files: Rename, Delete, Copy and Move act
+   on the file itself, File Explorer lists them as they are, and nothing is written into them. A .desktop that is not
+   Type=Application, or cannot be read, stays a plain file. */
+function deskEntryText(fn){const v=(deskFiles()||{})[fn];return typeof v=='string'&&v.slice(0,5)!='data:'?v:null}
+/* one launcher's keys, of its [Desktop Entry] group alone (the desktop entry rules' own) */
+function deskEntry(fn){const t=deskEntryText(fn);if(t==null)return null;const o={},lang=(typeof S=='object'&&S&&S.lang)||'en';let inG=0;
+ for(const l of t.split(/\r?\n/)){if(/^\s*\[/.test(l)){inG=/^\s*\[Desktop Entry\]\s*$/.test(l);continue}if(!inG||/^\s*#/.test(l))continue;const i=l.indexOf('=');if(i<1)continue;const k=l.slice(0,i).trim();if(!(k in o))o[k]=l.slice(i+1).trimRight()}
+ return {type:o.Type||'',name:o['Name['+lang+']']||o.Name||'',icon:o.Icon||'',exec:o.Exec||'',hidden:/^true$/i.test(o.Hidden||''),term:/^true$/i.test(o.Terminal||'')}}
+/* the Start menu's own entry for a Desktop launcher: the same launcher's id, or the same name */
+function deskLxOf(fn,e){if(typeof lxLaunchers!='function')return null;const b=String(fn).replace(/\.desktop$/i,'');
+ try{return lxLaunchers().find(x=>x.desktop==b||x.desktop=='deb-'+b||(e&&e.name&&x.name==e.name))||null}catch(x){return null}}
+/* Wine's own launcher, its icon the Windows programs' (the Start menu has it: kept out of menus, for Open with) */
+function deskWine(){if(typeof lxLaunchers!='function')return null;try{return lxLaunchers().find(x=>x.deb&&/wine/i.test(x.name)&&x.icon)||null}catch(e){return null}}
+/* a launcher's picture, as the Start menu shows it (else Wine's, else the program's own sign: the caller's) */
+function deskLxIcon(b,x,e){if(x){if(x.deb&&x.icon)return lxImg(b,'deb:'+x.icon,x.icon);if(!x.deb&&x.app)return lxImg(b,x.app,x.icon)}
+ const ic=(e&&e.icon)||'';if(/^\//.test(ic)&&!/\.\./.test(ic))return lxImg(b,'deb:'+ic,'/persist/debian'+ic);
+ const w=deskWine();if(w)return lxImg(b,'deb:'+w.icon,w.icon);return 0}
+/* a Desktop file's name as rudolf-debian's "d-" id (its hex, as its u- ids are) */
+function deskHex(s){return [...new TextEncoder().encode(String(s))].map(b=>b.toString(16).padStart(2,'0')).join('')}
+/* what a Desktop folder file is: its program (a Linux launcher, or a Windows shortcut), or null for a plain file */
+function deskProg(fn){if(/^.+\.lnk$/i.test(fn))return {lnk:1,name:String(fn).replace(/\.lnk$/i,''),x:null,e:null};
+ if(!/\.desktop$/i.test(fn))return null;const e=deskEntry(fn);
+ if(!e||e.hidden||e.term||e.type!='Application'||!e.name||!e.exec)return null;
+ return {lnk:0,name:e.name,e,x:deskLxOf(fn,e)}}
+/* a Windows shortcut beside its launcher (Wine writes both, the same name) is not shown (its file stays) */
+function deskPaired(fn){if(!/\.lnk$/i.test(fn))return 0;const b=String(fn).replace(/\.lnk$/i,'').toLowerCase(),d=deskFiles()||{};
+ const k=Object.keys(d).find(n=>/\.desktop$/i.test(n)&&n.slice(0,-8).toLowerCase()==b);return !!(k&&deskProg(k))}
+/* opening one: the Start menu's own way (lxRun: apps/run or debian/launch), else rudolf-debian's launch of its own file */
+function deskOpenProg(p,fn){if(p.lnk){const ls=typeof lxLaunchers=='function'?lxLaunchers():[];
+  const x=ls.find(y=>typeof lxHandles=='function'&&lxHandles(y,'lnk')),r=typeof lxRealPath=='function'?lxRealPath(homePath('DESKTOP').concat(fn)):null;
+  if(!x||!r)return notify(p.name,'It is a Windows shortcut, and there is no Wine here to open it.',{kind:'error'});return lxRun(x,r)}
+ if(p.x)return lxRun(p.x);
+ lxApi('debian/launch?id=d-'+deskHex(fn)).catch(e=>notify(p.name,e.message,{kind:'error'}))}
+function openDeskIcon(el){const fn=el&&el.dataset.fn;if(!fn)return;const p=deskProg(fn);if(p)return deskOpenProg(p,fn);openPath(homePath('DESKTOP').concat(fn))}
+function deskSync(){if(!USER)return;const d=deskFiles(),want=new Set(d?Object.keys(d):[]);
+ [...want].forEach(n=>{if(deskPaired(n))want.delete(n)});
  [...DESK.querySelectorAll(':scope > .ic.fic')].forEach(el=>{if(!want.has(el.dataset.fn)){el.remove();IC=IC.filter(x=>x!==el);delete cells[el.dataset.n]}});
  want.forEach(n=>{let el=DESK.querySelector(`:scope > .ic.fic[data-fn="${CSS.escape(n)}"]`);const v=d[n];
   if(!el){el=document.createElement('div');el.className='ic fic';el.dataset.fn=n;el.dataset.n='file:'+n;el.innerHTML='<b></b><span></span>';el.style.cssText+=';position:absolute;margin:0;touch-action:none;transition:left .1s,top .1s';DESK.appendChild(el);IC.push(el);
-   let t=0;el.onclick=e=>{if(e.ctrlKey)return;DESK.querySelectorAll('.ic').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');if(Date.now()-t<dblMs()||S.msingle)openPath(homePath('DESKTOP').concat(el.dataset.fn));t=Date.now()};
-   el.onkeydown=e=>{if(e.key=='Enter')openPath(homePath('DESKTOP').concat(el.dataset.fn));if(e.key=='Delete')trashPut([homePath('DESKTOP').concat(el.dataset.fn)])&&EXPL.forEach(f=>f())};
+   let t=0;el.onclick=e=>{if(e.ctrlKey)return;DESK.querySelectorAll('.ic').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');if(Date.now()-t<dblMs()||S.msingle)openDeskIcon(el);t=Date.now()};
+   el.onkeydown=e=>{if(e.key=='Enter')openDeskIcon(el);if(e.key=='Delete')trashPut([homePath('DESKTOP').concat(el.dataset.fn)])&&EXPL.forEach(f=>f())};
    deskIconDrag(el)}
-  el.querySelector('b').textContent=fIcon(n,v);el.querySelector('span').textContent=n;el.title=n+' — '+fType(n,v)});
+  /* 1.6.3: a launcher or a shortcut shows as its program; every other file as before (its own name and picture) */
+  const p=deskProg(n),b=el.querySelector('b');
+  if(p){delete el.dataset.lx;if(p.x)el.dataset.lx=p.x.deb?'lx:deb-'+p.x.deb:'lx:'+p.x.desktop;if(!deskLxIcon(b,p.x,p.e))b.textContent='🖥️';
+   el.querySelector('span').textContent=p.name;el.title=p.name+' — '+(p.lnk?'Windows shortcut':'Program')}
+  else{b.textContent=fIcon(n,v);el.querySelector('span').textContent=n;el.title=n+' — '+fType(n,v)}});
  try{layIcons()}catch(e){}}
 function deskIconDrag(d){let sx,sy,ox,oy,mv=0,dn=0;d.addEventListener('pointerdown',e=>{if(e.button!==0)return;dn=1;mv=0;sx=e.clientX;sy=e.clientY;ox=d.offsetLeft;oy=d.offsetTop;d.setPointerCapture(e.pointerId)});
  d.addEventListener('pointermove',e=>{if(!dn)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!mv&&Math.hypot(dx,dy)<5)return;mv=1;d.style.transition='none';d.style.zIndex=5;d.style.left=ox+dx+'px';d.style.top=oy+dy+'px'});
@@ -237,7 +284,7 @@ EXPL.add(deskSync);
 DESK.addEventListener('contextmenu',e=>{const el=e.target.closest&&e.target.closest('#desk > .ic.fic');if(!el||e.shiftKey)return;e.preventDefault();e.stopImmediatePropagation();const p=homePath('DESKTOP').concat(el.dataset.fn);
  /* (1.6.1 Part 28: Cut and Copy take the chosen files, File Explorer's clipboard; Paste into folder on a folder) */
  if(!el.classList.contains('sel')){DESK.querySelectorAll('.ic').forEach(x=>x.classList.remove('sel'));el.classList.add('sel')}const fs2=typeof dkSelFiles=='function'?dkSelFiles(el):[p],dir=isDir((deskFiles()||{})[el.dataset.fn]);
- cmenu(e.clientX,e.clientY,[['Open',()=>openPath(p),true,{icon:'↗'}],['Open with…',()=>window.openWith&&openWith(p)],'-',['Cut',()=>dkClipPut('cut',fs2),true,{key:'Ctrl+X'}],['Copy',()=>dkClipPut('copy',fs2),true,{key:'Ctrl+C'}],dir?['Paste into folder',()=>dkPaste(p,null),dkClip()]:null,'-',['Rename',()=>renameDlg(p),true,{key:'F2'}],['Move to Trash',()=>{trashPut([p]);EXPL.forEach(f=>f())},true,{key:'Del'}],'-',['Properties',()=>window.fileProps&&fileProps(p)]],{title:el.dataset.fn})},true);
+ cmenu(e.clientX,e.clientY,[['Open',()=>openDeskIcon(el),true,{icon:'↗'}],['Open with…',()=>window.openWith&&openWith(p)],'-',['Cut',()=>dkClipPut('cut',fs2),true,{key:'Ctrl+X'}],['Copy',()=>dkClipPut('copy',fs2),true,{key:'Ctrl+C'}],dir?['Paste into folder',()=>dkPaste(p,null),dkClip()]:null,'-',['Rename',()=>renameDlg(p),true,{key:'F2'}],['Move to Trash',()=>{trashPut([p]);EXPL.forEach(f=>f())},true,{key:'Del'}],'-',['Properties',()=>window.fileProps&&fileProps(p)]],{title:el.querySelector('span').textContent||el.dataset.fn})},true);
 /* (1.6.3, FreeBuff's second round: naming a new file said "Rename", and a name typed without .TXT left a file no app would open. Now, for a new item
    (o.create): "Name your new file" / "folder" and Create, and a name typed without its .TXT gets it, so the file still
    opens in Notepad when double-clicked. It is not opened by itself, as on Windows. newName() is the rule the native desktop's dialog uses too, through oneapp59.js) */

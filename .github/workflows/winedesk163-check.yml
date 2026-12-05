@@ -1,0 +1,47 @@
+name: Wine's shortcuts on the desktop (1.6.3)
+# Wine's installer puts a Linux launcher (X.desktop) and a Windows shortcut (X.lnk) into the account's Desktop folder (Debian's
+# ~/Desktop: linux26.js LX_SHARED). The desktop drew them as documents by their file names, and opening one did nothing. They now
+# show as their programs (the launcher's Name= and Icon=, the Start menu's own way of drawing and starting them) and stay files
+# for Rename, Delete, Copy and Move. iso/qt/shell2/winedesk163_t.js is the page's own checks (Chromium); iso/qt/native's is the
+# native desktop's, run under rudolf-native as the window manager. Fails on main: there is no launcher there.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['winedesk163']
+  pull_request:
+    paths: ['desktop/shell25.js', 'desktop/deskquick63.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-debian.c',
+      'iso/qt/shell2/winedesk163_t.js', 'iso/qt/native/winedesk163_t.js', '.github/workflows/winedesk163-check.yml']
+permissions: {contents: read}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html
+      - name: "winedesk163_t.js: the launcher, the shortcut beside it, the shortcut of its own, the link"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/winedesk163_t.js
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page and rudolf-native
+        run: |
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm
+      - name: "winedesk163_t.js: the same cases on the native desktop"
+        run: mkdir -p out && NODE_PATH=$PWD/node_modules SAME_SCRIPT=winedesk163_t.js SAME_PORT=8746 SAME_DSP=:93 sh iso/qt/native/same_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-native
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: winedesk163, retention-days: 7, path: out}
