@@ -81,7 +81,18 @@ Examples:
 
 `get` never sends:
 - the link's own token;
-- files in home folders, unless the owner allowed it.
+- files in home folders, unless the owner allowed it;
+- (1.6.3) the files that hold a session's keys and the computer's secrets: `/run/rudolf/native-session` and
+  `native-locked`, `/persist/etc/fido/`, `/persist/etc/rekey/`, `/persist/os/dev/`, any keyring (`.../keyrings/`), any
+  `keys/` folder, `*.pem` and `*.key` files (the release keys' among them), and a process's `environ` or `mem` (rudolfd's
+  token is in the link's own).
+
+**Secrets are taken out of every result (1.6.3).** Before a result is written, the link replaces every exact copy of
+the signed-in session's password key and file key (in hex, either case, and in base64, padded or not, standard or
+URL-safe), of rudolfd's token and of its own token with `(a secret, removed)`, in `stdout`, `stderr` and files sent with
+`get`. The result then has a `secretsRemoved` field that says so, never where. This is a last check, **not permission to
+read those files**: do not read them, whether you are a person or an agent. A command that needs to know whether a key
+is there asks for its length or its first characters' absence, not its value.
 
 `sh` output is cut at 1 MB for stdout and 1 MB for stderr.
 
@@ -100,6 +111,7 @@ Examples:
 | `error` | why it did not run: refused on the computer, not allowed within 10 minutes, read-only, a bad path, too large… |
 | `approved` | `allowed on the computer`, `refused`, `no answer`, `no desktop to ask` or `not asked (Ask first was off)` |
 | `system` | the computer's Rudolf OS: version, serial, and whether it is official or a custom build |
+| `secretsRemoved` | (1.6.3) only when secrets were taken out of `stdout`, `stderr` or a sent file and replaced with `(a secret, removed)` |
 
 ## 5. Ask first, read-only, and when it ends
 
@@ -123,6 +135,8 @@ Examples:
 - **Read before you change.** Most diagnosis needs nothing more than read-only.
 - **Ask the owner before you restart**, and before running anything that could lose their work. The owner may be using the computer.
 - **No secrets in commands.** Everything in the repository is kept in its history.
+- **Never read a session's keys or the computer's secrets**, not even to check them: the link takes their values out of
+  results and refuses to send their files, but that is the last check, not the first.
 - **When the owner is not there:** with Ask first on, nothing runs, and that is intended.
 
 ## 7. The reference client
