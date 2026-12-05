@@ -319,6 +319,13 @@ shell_remember() {
 	return 0
 }
 shell_forget() { rm -f /persist/etc/rudolf-shell.failed /persist/etc/rudolf-shell.failed.t; }
+# (the repair of a copy that has gone: tried once per bundle, kept beside the remembered failure)
+shell_repair_tried() { [ -s /persist/etc/rudolf-shell.repaired ] && [ "$(cat /persist/etc/rudolf-shell.repaired 2>/dev/null)" = "$(shell_sha)" ]; }
+shell_repair_mark() {
+	[ -e /run/rudolf/persistent ] && [ -d /persist/etc ] || return 0
+	printf '%s\n' "$(shell_sha)" > /persist/etc/rudolf-shell.repaired.t && mv /persist/etc/rudolf-shell.repaired.t /persist/etc/rudolf-shell.repaired
+	return 0
+}
 # (1.6.3, Part 2) the shell's window has gone and the desktop has not answered yet: rudolf-display notes it in
 # /run/rudolf/desktop-window-gone when the desktop's window goes away, and removes it when the window is back
 shell_window_gone() {
@@ -381,10 +388,21 @@ shell_fix() {
 	if [ -n "$SHELLINST" ] && [ ! -e /run/rudolf/shellfix-done ]; then
 		touch /run/rudolf/shellfix-done; SAME=0; HAVE=0
 		for f in $PROFILE/Default/iwa/*/main.swbn; do [ -f "$f" ] || continue; HAVE=1; cmp -s "$f" /usr/share/rudolf/www/iwa/shell.swbn && SAME=1; done
-		if [ $HAVE = 1 ] && [ $SAME = 0 ]; then
-			echo "$(date) the shell in the profile is not the system's: replacing it"
+		# 1.6.3 (the owner's ThinkPad, 2026-12-05): the profile's copy has gone (Default/iwa empty) while Chromium still has the
+		# shell installed: "Failed to parse integrity block: FILE_ERROR_FAILED" at every start, and Chromium started with the
+		# file does not put it back ("App is already installed"), so the shell failed, was remembered as failed (1.6.3) and
+		# Oracle had no real tabs. When the shell was handed over before (.rudolf-shell-ready) and its copy has gone, it is put
+		# back the same way, once per bundle (shell_repair_tried: a repair that fails does not cost every start its 90 s);
+		# once it works, the remembered failure is forgotten: Native's Oracle has its real tabs at once, Standard's desktop at the
+		# next start (this start has already chosen the desktop page).
+		WHY=""
+		if [ $HAVE = 1 ] && [ $SAME = 0 ]; then WHY="the shell in the profile is not the system's: replacing it"
+		elif [ $HAVE = 0 ] && [ -e /home/rudolf/.rudolf-shell-ready ] && ! shell_repair_tried; then
+			WHY="the shell's copy has gone from the profile: putting it back"; shell_repair_mark; fi
+		if [ -n "$WHY" ]; then
+			echo "$(date) $WHY"
 			if su -s /bin/sh rudolf -c "exec env RUDOLF_PASSWORD_STORE=$PWSTORE /usr/bin/rudolf-shellfix /opt/chromium/chrome $PROFILE /usr/share/rudolf/www/iwa/shell.swbn $SHELLID" >>/run/rudolf/shellfix.log 2>&1; then
-				echo "$(date) shell replaced"; echo "shell 1" >> /run/rudolf/events
+				echo "$(date) shell replaced"; echo "shell 1" >> /run/rudolf/events; shell_forget
 			else echo "$(date) the shell was not replaced (see /run/rudolf/shellfix.log)"; fi
 		fi
 	fi
