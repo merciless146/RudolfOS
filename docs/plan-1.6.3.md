@@ -4114,6 +4114,13 @@ account's folder on purpose.
   desktop's own checks stay green (they run with nobody signed in).
 - **Never weakened:** each account's files stay under its own fscrypt key, unreadable while it is signed out, root
   included; the guest's files stay in memory only; nothing here widens what a page can name without the session.
+- **Status (2026-12-05): built, in #1009** (Claude's; waiting on the owner's merge and the checklist in the PR). Items 1-3 as
+  written: every request that names a folder answers the signed-in account (the exact id), an account an administrator let
+  through, or anyone while nobody is signed in; `POST home/admit` (the administrator's own password, checked by rudolfd, only
+  for the administrator who is signed in) gives a one-time answer sent once as `t=`, lasting until that folder's lock or the
+  session's end; the downloads store refuses ids that differ only in case. Item 4 needed no change (`GET home` answers
+  `session`; no page asks for another account). Test: `iso/qt/host/homesess163_t.sh` (the plan's `home164_t.sh`). Known
+  limit: an administrator signed in with a finger only, or with a security key, gets no permission at that sign-in.
 
 - **From Part 19, item 4 (the owner, 2026-12-02):** the Library as the host of the signed system extensions, switched on
   here: the owner creates `LIBRARY_RELEASE_TOKEN` (fine-grained, `rudolfos-library` only, Contents read and write) as a secret

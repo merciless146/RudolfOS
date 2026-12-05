@@ -42,12 +42,13 @@ const DESK = ['[Desktop Entry]', 'Type=Application', 'Name=Game', 'Name[de]=Spie
     fsSave();EXPL.forEach(f=>f());return 1})()`);
   // three files' icons: the launcher, the shortcut of its own and the link; the shortcut beside the launcher is not shown
   await p.waitForFunction(() => document.querySelectorAll('#desk > .ic.fic').length >= 3, null, {timeout: 10000});
-  const info = await q(`(()=>{const ic=n=>{const e=DESK.querySelector(':scope > .ic.fic[data-fn="'+CSS.escape(n)+'"]');if(!e)return null;const b=e.querySelector('b');return {span:e.querySelector('span').textContent,title:e.title,img:!!b.querySelector('img'),txt:b.textContent,fn:e.dataset.fn,n:e.dataset.n,lx:e.dataset.lx||''}};
+  const info = await q(`(()=>{const ic=n=>{const e=DESK.querySelector(':scope > .ic.fic[data-fn="'+CSS.escape(n)+'"]');if(!e)return null;const b=e.querySelector('b'),im=b.querySelector('img');return {span:e.querySelector('span').textContent,title:e.title,img:!!im,txt:b.textContent,emo:im?(im.getAttribute('data-emo')||''):'',fn:e.dataset.fn,n:e.dataset.n,lx:e.dataset.lx||''}};
     return {game:ic('Game.desktop'),lnk:ic('Game.lnk'),other:ic('Other.lnk'),plain:ic('Plain.desktop'),files:Object.keys(deskFiles()).sort()}})()`);
   ok("1. the launcher shows as its program: the launcher's own Name= (not the file's), with a program's picture", info.game && info.game.span === 'Game' && /^Game — Program$/.test(info.game.title) && (info.game.img || info.game.txt === '🖥️'), info.game);
   ok('2. the Windows shortcut beside it (Wine writes both, the same name) is not shown, and its file is still in the folder', !info.lnk && info.files.includes('Game.lnk') && info.files.includes('Game.desktop'), info.files);
   ok("3. a Windows shortcut on its own shows with its program's name, as a file (the program's name without .lnk)", info.other && info.other.span === 'Other' && info.other.n === 'file:Other.lnk', info.other);
-  ok('4. a .desktop that is not Type=Application stays a plain file, by its own name and picture', info.plain && info.plain.span === 'Plain.desktop' && info.plain.txt === '📃' && !info.plain.lx, info.plain);
+  /* (the page draws an emoji as its own picture after a moment: the plain file's picture is 📃, as text or as that picture) */
+  ok('4. a .desktop that is not Type=Application stays a plain file, by its own name and picture', info.plain && info.plain.span === 'Plain.desktop' && (info.plain.txt === '📃' || info.plain.emo === '📃') && !info.plain.lx, info.plain);
   ok("5. the launcher and the shortcut keep their file for Rename, Copy and Move (the icon is the file's)", info.game.n === 'file:Game.desktop' && info.other.n === 'file:Other.lnk' && info.game.fn === 'Game.desktop', {g: info.game.n, o: info.other.n});
   // 5. opening the launcher: rudolf-debian's launch of that file (never its Exec=), the Start menu's own path
   const hex = Buffer.from('Game.desktop', 'utf8').toString('hex');
