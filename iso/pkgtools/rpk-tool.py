@@ -67,6 +67,9 @@ def check_info(info, where):
     if info['kind'] == 'sysext' and not info.get('base'): die(f'{where}: a system extension needs base (the base ABI it is built for)')
     for k, v in info.items():
         if '\t' in v or '\n' in v: die(f'{where}: {k} has a tab or newline')
+    # (1.6.2) replaces: the old names of a renamed package, each a package name other than its own
+    for old in info.get('replaces', '').replace(',', ' ').split():
+        if not NAME.match(old) or old == info['name']: die(f'{where}: replaces: bad name {old!r}')
 
 def elf(path):
     try:
@@ -176,7 +179,10 @@ def index(repo, key, serial, days):
         i = pkg_info(p); check_info(i, p)
         h = hashlib.sha256(open(p, 'rb').read()).hexdigest()
         rows.append('\t'.join(['P', i['name'], i['version'], i['kind'], str(os.path.getsize(p)), h, os.path.basename(p),
-                               i['title'], i['summary'], i.get('icon', ''), i['license']]))
+                               i['title'], i['summary'], i.get('icon', ''), i['license']]
+                              # (1.6.2) a renamed package's old names: an 11th field, only when it has some (rpk before
+                              # 1.6.2 reads ten and leaves the rest)
+                              + ([' '.join(i['replaces'].replace(',', ' ').split())] if i.get('replaces', '').strip() else [])))
     head = ['rpk-index 1', f'serial {serial}']
     if days: head.append('expires ' + (datetime.date.today() + datetime.timedelta(days=days)).isoformat())
     rv = os.path.join(repo, 'revoked.txt')   # (1.5.9) revocations, signed with the list

@@ -58,11 +58,11 @@ function pkgApp(){
   list.innerHTML=rows.length?'':`<div class='pkempty'>${tab=='upd'?'Everything is up to date.':tab=='inst'?'Nothing installed yet.':q?'Nothing matches.':'No packages. Check the sources (⋯ → Sources).'}</div>`;
   rows.forEach(r=>{const d=document.createElement('div');d.className='pkrow';d.setAttribute('role','listitem');
    const up=r.inst&&r.inst.update;
-   d.innerHTML=`<div class='pkic'>${pkgEsc(r.icon||'📦')}</div><div class='pkmain'><div><b>${pkgEsc(r.title||r.name)}</b> <span class='pkmeta'>${(r.title||r.name)!=r.name?pkgEsc(r.name)+' ':''}${pkgEsc(r.inst?r.inst.version:r.version)}${up?' → '+pkgEsc(up):''}</span></div><div class='pksum'>${pkgEsc(r.summary||'')}</div>
+   d.innerHTML=`<div class='pkic'>${pkgEsc(r.icon||'📦')}</div><div class='pkmain'><div><b>${pkgEsc(r.title||r.name)}</b> <span class='pkmeta'>${(r.title||r.name)!=r.name?pkgEsc(r.name)+' ':''}${pkgEsc(r.inst?r.inst.version:r.version)}${up?' → '+(r.inst.renamed?pkgEsc(r.inst.renamedTitle||r.inst.renamed)+' ':'')+pkgEsc(up):''}</span></div><div class='pksum'>${pkgEsc(r.summary||'')}</div>
 <div class='pkmeta'><span class='pkkind'>${pkgEsc(PKGKIND[r.kind]||r.kind)}</span>${r.size?' · '+pkgFmt(r.size):''}${r.license?' · '+pkgEsc(r.license):''}${r.kind=='cli'&&r.inst?' · in Command Prompt: '+pkgEsc(r.inst.commands||r.name):''}</div></div><div class='pkbtns'></div>`;
    const B=d.querySelector('.pkbtns'),btn=(t,f,cls)=>{const b=document.createElement('button');b.textContent=t;if(cls)b.className=cls;b.disabled=busy;b.onclick=f;B.appendChild(b)};
    if(!r.inst)btn('Install',()=>run('pkg/install?name='+encodeURIComponent(r.name),'Install '+(r.title||r.name),(r.title||r.name)+' is installed.'),'pkpri');
-   else{if(up)btn('Update',()=>run('pkg/install?name='+encodeURIComponent(r.name),'Update '+(r.title||r.name),(r.title||r.name)+' is up to date.'),'pkpri');
+   else{if(up)btn('Update',()=>run('pkg/install?name='+encodeURIComponent(r.name),'Update '+(r.title||r.name),r.inst.renamed?(r.title||r.name)+' is now '+(r.inst.renamedTitle||r.inst.renamed)+'.':(r.title||r.name)+' is up to date.'),'pkpri');
     if(r.kind!='addon')btn(r.kind=='cli'?'Try it':'Open',()=>r.kind=='cli'?prompt('rpk info '+r.name):pkgOpen(r.name));
     btn('Remove',()=>run('pkg/remove?name='+encodeURIComponent(r.name),'Remove '+(r.title||r.name),(r.title||r.name)+' was removed.'))}
    list.appendChild(d)})}
