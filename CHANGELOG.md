@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Changed: an extraction says what it changed (1.6.3 Part 26, item 2). Archive Manager's window and its notification end with
+  "3 names were changed: readme.txt → readme (2).txt, …", and with how many names (no free name, a new line or a tab in them)
+  and links were left out (rudolfd's `dl/unzipped` now answers `skipped` and `links`). On the disk a name is kept as it is
+  however long: it was cut to "file.ext" past 200 letters, and now only a free name that would pass the file system's 255 bytes
+  is cut. File Explorer's own Extract here for a small ZIP says the same, and a second file whose name differs from another
+  only in case gets a free name ("A - COPY.TXT") instead of overwriting the first. C:'s capitals stay its own rule, not counted
+  as a change. (dlzip161_t.sh, dlzip161api_t.sh 55, 56, dlzip61_t.js 39, 40, zipnames163_t.js.)
 - Fixed: Oracle without its real tabs ("github.com opened in a browser window": sign-ins sent to a separate window) on a
   computer whose browser profile had lost its copy of the shell (the owner's ThinkPad: Default/iwa empty while Chromium still
   had the shell installed, so "Failed to parse integrity block" at every start, and Chromium started with the shell's file does
