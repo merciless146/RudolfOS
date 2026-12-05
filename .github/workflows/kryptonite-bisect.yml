@@ -1,4 +1,4 @@
-# WendigOS (2.0): a parallel bisect of the 7.x start-up finding (.github/kryptonite-bisect.txt says what). Each point is
+# WendigOS (3.0): a parallel bisect of the 7.x start-up finding (.github/kryptonite-bisect.txt says what). Each point is
 # a mainline commit built by systools/testkernel.sh (this tree's kconfig.sh, a TEST certificate made in its job) and started
 # after the kexec handover at 1.5 GB in QEMU with Secure Boot on (qt/sb/recovery_sb_t.sh, RECSB_ONLY1). Nothing is published,
 # no secret is read, the test keys are deleted with each job. Pull requests into kryptonite that change the list only.

@@ -1,12 +1,17 @@
-# Rudolf OS 2.0: the apps become native (added on 2026-11-13)
+# Rudolf OS 3.0: the apps become native (added on 2026-11-13)
+
+**Now 3.0** (the owner, 2026-12-05 16:28 UTC: "Re-designate the WendigOS 2.0's plan as 3.0, since the development of Rudolf
+will likely continue beyond 1.x version designations"): this plan was 2.0's, `docs/plan-2.0.md`, until then. Where it said 2.0
+it says 3.0, except in the owner's own words, which are quoted as they were said. The `kryptonite` branch, its workflows and
+the logo folder keep their names. (main's copy, from #1002, says the same.)
 
 Asked for on 2026-11-13: the whole of Rudolf OS as built so far converted to the native desktop. The shell first
 (docs/plan-1.6.0.md Part 12: everything the web desktop's shell has, Native the default), then every app rewritten as a
-native program, one at a time, in this plan. 2.0 is released when the apps in waves 1 to 3 are native.
+native program, one at a time, in this plan. 3.0 is released when the apps in waves 1 to 3 are native.
 **Its name: Rudolf Kryptonite** (the owner, 2026-11-20: "Rudolf's 2.0 version with the 7.3 kernel and Wayland will be
 called Rudolf Kryptonite"): 2.0 on the newest kernel (7.3 and later) with Wayland. 1.6.x on the 6.18 LTS with X11 keeps
 the name Rudolf OS.
-2.0 also brings the phone's own build, on the hardware 1.6.1 proves ("The phone build", below).
+3.0 also brings the phone's own build, on the hardware 1.6.1 proves ("The phone build", below).
 
 Why (1.5.9's measurements, docs/plan-1.5.9.md 12.3a): with nothing open Native uses 854 MB against Standard's 1,110 MB,
 because no web page runs; each app opened today loads a WebKit page with the desktop's code (Settings: 195 MB). A native
@@ -36,7 +41,7 @@ app of the same kind is typically 15 to 40 MB.
   shortcuts, its files, its settings, what its browser tests check), screenshots compared side by side under Xvfb.
 - **Until an app is native, its web version opens** in a one-app WebKit window as in 1.6.0. When the native version
   passes, the start menu, the pins, file associations and Open with point to it; its web version stays in the page for
-  Standard and Lite until 2.0 decides their future (below).
+  Standard and Lite until 3.0 decides their future (below).
 
 ## The order
 Small and much used first, so the way of building is proved on easy apps before the large ones.
@@ -70,21 +75,21 @@ associations switched once it passes, a CHANGELOG line, and its memory at idle w
 web version (the PR says both). The release build compiles every native app and fails if one is missing from the base
 layer or over its budget.
 
-## What 2.0 decides when wave 3 is done
+## What 3.0 decides when wave 3 is done
 - Whether Standard and Lite (the web desktop) stay in the system layer as fallbacks, or move to a recovery-only role,
   or go. Until then they stay, and Native gives up to Standard as in 1.5.9.
 - Whether the web desktop is kept as the browser build (Rudolf OS in a browser tab) and the phone web app, or retired.
 - Wayland (docs/plan-1.5.9.md 12.2: X11 for now): planned below ("Wayland", added on 2026-11-15); its switch for
   new installations is decided at its stage W5.
 
-## Measurements that close 2.0
+## Measurements that close 3.0
 On the Vivobook, at idle and with the five most used apps open: memory used, start to the desktop, power on battery;
 against 1.5.9's table. Target: idle under 700 MB used, five apps open under 1 GB.
 
 ## Wayland (added on 2026-11-15)
 Asked for on 2026-11-15: "Plan the Wayland migration for 2.0", after comparing Wayland with X11 for Rudolf OS. The
 recommendation then: X11 through 1.6.x (Native finished, several monitors with RandR as docs/plan-1.6.1.md Part 1
-says, cellular), Wayland in 2.0 with the native apps and the mobile build.
+says, cellular), Wayland in 3.0 with the native apps and the mobile build.
 
 **Why:** apps of one account can no longer read each other's windows and keystrokes or send each other input (on X11
 any client of the display can); tear-free drawing; per-display and fractional scaling; touch, gestures and the
@@ -154,17 +159,17 @@ the security model do not change. Standard, Lite and Native all run on it; X11 s
 - **W5, the switch:** decided by the owner after the betas; X11 kept as the fallback session for at least two releases,
   then reconsidered. The mobile build is Wayland from its start.
 
-### Order with the rest of 2.0
+### Order with the rest of 3.0
 W0 can run at any time (it changes nothing). W1 to W3 come after wave 1 (librudolf-ui proved), so the native apps are
-written once for both sessions, and alongside wave 2. W4 and W5 with wave 3's end, before 2.0's closing measurements.
+written once for both sessions, and alongside wave 2. W4 and W5 with wave 3's end, before 3.0's closing measurements.
 
 ## The newest kernel and the "next" channel (added on 2026-11-20)
 The owner, 2026-11-20, after asking which kernel suits a high-end machine with Wayland, and whether mobile development can
 be done on 1.6's 6.18 LTS with X11 and also on a 7.3 build with Wayland: "Keep the 7.3 kernel development and Wayland as
-2.0 items. Add everything else to 1.6.1."
+3.0 items. Add everything else to 1.6.1."
 
 - **Two kernel tracks.** 1.6.x stays on the 6.18 longterm kernel (the newest LTS, `grep '^6\.18\.'` in
-  rudolf-release.yml): everyday and older computers, the recovery system. 2.0's work runs on the newest stable kernel
+  rudolf-release.yml): everyday and older computers, the recovery system. 3.0's work runs on the newest stable kernel
   (7.3.x on 2026-11-20, then 7.4 once it has settled): newer graphics drivers (7.2: AMD HDMI 2.1 FRL, Intel Arc; 7.3: NVK
   video decode, Valve's AMD reset and memory work), new hardware earlier, the 2026 Steam Controller and MSI Claw drivers,
   and the Wayland compositors' HDR and variable-refresh needs.
@@ -187,11 +192,11 @@ be done on 1.6's 6.18 LTS with X11 and also on a 7.3 build with Wayland: "Keep t
 - **The cost:** two release builds and two versions to test; the owner's rule for every session (same_t.sh's screenshots
   and the behaviour scripts) runs on both tracks.
 - **Order:** the channel and the kernel switch first (nothing else changes for stable and beta); W0 measured on it; then
-  the Wayland stages as above. When 2.0 (Rudolf Kryptonite) is released, "next" becomes stable and 1.6.x keeps the LTS for older computers
+  the Wayland stages as above. When 3.0 (Rudolf Kryptonite) is released, "next" becomes stable and 1.6.x keeps the LTS for older computers
   for at least two releases.
 
 ### Status: the 7.3 kernel (2026-11-22, the kryptonite branch)
-Asked for on 2026-11-21: the 7.3 kernel built now and held in reserve until 2.0 development starts. All of it is on the
+Asked for on 2026-11-21: the 7.3 kernel built now and held in reserve until 3.0 development starts. All of it is on the
 long-lived `kryptonite` branch (pull requests based on it), never on main, the 1.6.x releases or the update channels.
 - **Which kernel:** Linux **7.3.5** (the newest 7.3.y on 2026-11-22), pinned in `.github/kryptonite-kernel.txt`. Each newer
   7.3.y is taken by changing that line (the check warns when a newer point release is out); 7.4 once it has settled, as
@@ -270,7 +275,7 @@ people can carry: Rudolf OS's own phone interface, built once for Wayland and th
 for X11 and the web pages first and then again. The owner's rule holds: the phone's apps look and work as their
 desktop versions do, laid out for a small touch screen.
 
-**Why it waits for 2.0:** Wayland handles what a phone needs (touch gestures, rotation, scaling for a small sharp
+**Why it waits for 3.0:** Wayland handles what a phone needs (touch gestures, rotation, scaling for a small sharp
 screen, the input method for the on-screen keyboard, drawing only what changes, which saves power), and the native apps
 fit a phone's memory and battery (a web app today: Settings 195 MB; a native one 15 to 40 MB). The phone build is
 Wayland from its start (W1 to W3 below) and uses the native apps as each wave makes them.
@@ -300,13 +305,13 @@ Wayland from its start (W1 to W3 below) and uses the native apps as each wave ma
   list of apps that work and that refuse kept in the docs.
 - **Oracle** on the phone (WebKit or Chromium on Wayland, chosen by W0's measurements), with the phone's layout.
 
-### Order with the rest of 2.0
+### Order with the rest of 3.0
 1. 1.6.1's stage 1 done (the phone's hardware proven, its standby measured).
 2. W1 to W3 (the compositor, the system around it, the apps on Wayland) on the desktop, with the phone layout's shell
    started alongside W1 on the phone itself.
 3. Wave 1's native apps, then the phone's Phone, Messages and Contacts, then wave 2 with touch layouts.
 4. The first phone beta: the shell, the phone's apps and wave 1 and 2's apps with touch layouts, Waydroid, the camera.
-5. Whether the phone build is released with desktop 2.0 or after it: the owner's decision after its betas.
+5. Whether the phone build is released with desktop 3.0 or after it: the owner's decision after its betas.
 
 ### Tests
 - **QEMU (aarch64)** with a phone-sized screen, a touch screen and the stand-in modem (1.6.0's): the shell's gestures,
@@ -322,6 +327,6 @@ a day's mixed use; start to the lock screen; each against the same phone on Andr
 
 ## Oracle: website passwords, and perhaps blocking (added on 2026-11-16)
 docs/plan-oracle.md: item 4 (a password manager for websites, in the account's keyring, with its own security review) is
-suggested for 2.0, and item 5 (ad and tracker blocking) if it is not done in 1.6.1. Item 6 (Oracle's
-extensions, from a reviewed list in the Library, signed with its key) is suggested for 2.0 too; its first stage could
+suggested for 3.0, and item 5 (ad and tracker blocking) if it is not done in 1.6.1. Item 6 (Oracle's
+extensions, from a reviewed list in the Library, signed with its key) is suggested for 3.0 too; its first stage could
 start in 1.6.1. The owner decides.
