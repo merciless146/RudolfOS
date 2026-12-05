@@ -3,7 +3,9 @@
  * Downloads holds a reference to it, so a large ZIP could not be opened or extracted (Archive Manager and Extract here read
  * the archive into the page). Here, with dlzip.sh:
  *   GET  dl/zip?name=&acct=       what is inside: {"ok", "items":[{"name","size","dir"}], "more", "total", "bytes"}, at most
- *                                 20,000 entries ("more": there are others); read as the desktop user, never as root
+ *                                 20,000 entries ("more": there are others); read as the desktop user, never as root; (1.6.3
+ *                                 Part 26, item 6) "damaged": how many files fail their checksum, "damagedNames" the first three,
+ *                                 when it is damaged (archives up to 128 MB are tested here; larger ones as they are extracted)
  *   POST dl/unzip?name=&acct=     Extract here: a job (dl-unzip) that unpacks it as the desktop user and moves each file
  *                                 flat into the account's folder (dlzip.sh says how); POST dl/unzip?stop=1: Cancel
  *   1.6.4 Part 5, item 1: &dest=/absolute/folder&same=replace|keep with either request -- Extract to… -- unpacks into the folder
@@ -314,7 +316,7 @@ static void api_dl_zip(struct req *r, const char *what, int post)
 		int st; char *o = dlzip_list_out(zp, &st);
 		if (!o || st == -1) { free(o); reply_err(r->fd, 504, "reading the archive took too long"); return; }
 		if (!strncmp(o, "error ", 6) || strstr(o, "\nerror ")) { free(o); reply_err(r->fd, 422, "This file is not a ZIP archive, or it is damaged."); return; }
-		str s = {0}; sadd(&s, "{\"ok\":true,\"items\":["); int n = 0, more = 0; long long tot = 0, bytes = 0;
+		str s = {0}; sadd(&s, "{\"ok\":true,\"items\":["); int n = 0, more = 0; long long tot = 0, bytes = 0, damaged = -1; const char *dnames = "";
 		for (char *sv, *l = strtok_r(o, "\n", &sv); l; l = strtok_r(NULL, "\n", &sv)) {
 			if (!strncmp(l, "entry ", 6)) {
 				char *e; long long sz = strtoll(l + 6, &e, 10); if (e == l + 6 || *e != ' ' || n >= 20000) continue;
@@ -322,9 +324,11 @@ static void api_dl_zip(struct req *r, const char *what, int post)
 				sadd(&s, "%s{\"name\":", n ? "," : ""); sjson(&s, nm); sadd(&s, ",\"size\":%lld,\"dir\":%s}", sz, nm[L - 1] == '/' ? "true" : "false"); n++;
 			} else if (!strcmp(l, "more")) more = 1;
 			else if (!strncmp(l, "total ", 6)) sscanf(l + 6, "%lld %lld", &tot, &bytes);
+			else if (!strncmp(l, "damaged ", 8)) { char *e; damaged = strtoll(l + 8, &e, 10); if (damaged < 0) damaged = 0; dnames = *e == ' ' ? e + 1 : ""; }   /* (1.6.3 Part 26, item 6) */
 		}
-		free(o);
-		sadd(&s, "],\"more\":%s,\"total\":%lld,\"bytes\":%lld}", more ? "true" : "false", tot, bytes); reply_json(r->fd, &s); return;
+		sadd(&s, "],\"more\":%s,\"total\":%lld,\"bytes\":%lld", more ? "true" : "false", tot, bytes);
+		if (damaged >= 0) { sadd(&s, ",\"damaged\":%lld,\"damagedNames\":", damaged); sjson(&s, dnames); }
+		sadd(&s, "}"); free(o); reply_json(r->fd, &s); return;
 	}
 	if (!strcmp(what, "unzip")) {
 		if (!post) { reply_err(r->fd, 400, "use POST"); return; }

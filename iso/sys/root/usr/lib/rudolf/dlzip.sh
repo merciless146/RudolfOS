@@ -2,7 +2,8 @@
 # 1.6.1 (the owner, 2026-11-20): ZIP files kept on the disk (downloads larger than 1.5 MB, in the account's folder
 # /home/rudolf/Downloads/.accounts/<id>/): what is inside them, and Extract here. Run by rudolfd (rudolfd-dlzip.inc).
 #   dlzip.sh list ZIP        "entry SIZE NAME" per entry (NAME ends in / for a folder), at most 20000, then "more";
-#                            then "total ENTRIES BYTES"; "error ..." when it is not a ZIP
+#                            then "total ENTRIES BYTES"; "error ..." when it is not a ZIP; (1.6.3 Part 26, item 6) then "damaged N
+#                            NAMES" when N files fail their checksum (tested up to DLZIP_TEST_MAX bytes; the extraction checks the rest)
 #   dlzip.sh extract LIST    (rudolfd's job) LIST: line 1 the ZIP, line 2 the folder it is in, line 3 its way (1.6.3 Part 10,
 #                            item 1: "flat" -- the account's Downloads folder, as before, or nothing -- or "beside"); for "into"
 #                            (1.6.4 Part 5, item 1) line 4 the folder the person chose and line 5 what happens to a name already
@@ -32,6 +33,13 @@ MAX=20000; TAB=$(printf '\t'); NL='
 entries() { { unzip -l "$1" 2>/dev/null; echo "rc $?"; } | awk '
 	$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9][0-9-]*[0-9]$/ && $3 ~ /^[0-9][0-9]*:[0-9][0-9]$/ && NF >= 4 { s = $1; sub(/^ *[0-9]+ +[^ ]+ +[^ ]+ +/, ""); print "e " s " " $0; next }
 	/^rc [0-9]+$/ { print }'; }
+# (1.6.3 Part 26, item 6) a ZIP's checksums, read with unzip -t: "damaged N NAMES" (the first three, ", " between) when N files
+# fail theirs (Info-ZIP names each; BusyBox's stops at the first, so 1) or the archive itself is broken; nothing when it is whole
+tested() { { unzip -t "$1" </dev/null 2>&1; echo "rc $?"; } | awk '
+	/ bad CRC / { n++; x = $0; sub(/^ *testing: */, "", x); sub(/ +bad CRC .*$/, "", x); if (n <= 3) w = w (w == "" ? "" : ", ") x; next }
+	/crc error/ { n++; next }
+	/^rc [0-9]+$/ { rc = $2 }
+	END { if (n) print "damaged " n " " w; else if (rc == 2 || rc == 3) print "damaged 0" }'; }
 as_user() {   # verb args...: this script again as the desktop user (never as root)
 	if [ "$(id -u)" = 0 ]; then su -s /bin/sh "${DLZIP_USER:-rudolf}" -c 'PATH=$1; export PATH; shift; exec /bin/sh "$0" "$@"' "$0" "$PATH" "$@" </dev/null
 	else /bin/sh "$0" "$@" </dev/null; fi; }
@@ -42,8 +50,11 @@ list) [ "$(id -u)" = 0 ] && { as_user list "$2"; exit $?; }
 	entries "$2" | awk -v max=$MAX '
 		/^e / { n++; s = $2; b += s; if (n <= max) { sub(/^e [0-9]+ /, ""); print "entry " s " " $0 } else more = 1; next }
 		/^rc / { rc = $2 }
-		END { if (!n && rc) { print "error This file is not a ZIP archive, or it is damaged."; exit 3 } if (more) print "more"; printf "total %d %.0f\n", n, b }'
-	exit $? ;;
+		END { if (!n && rc) { print "error This file is not a ZIP archive, or it is damaged."; exit 3 } if (more) print "more"; printf "total %d %.0f\n", n, b }' || exit $?
+	# (1.6.3 Part 26, item 6) its checksums too, for an archive up to DLZIP_TEST_MAX (128 MB: a second or two, within rudolfd's
+	# time for a list); a larger one is tested as it is extracted, which keeps nothing of a damaged one either
+	[ "$(stat -c %s "$2" 2>/dev/null || echo 0)" -le "${DLZIP_TEST_MAX:-134217728}" ] && tested "$2"
+	exit 0 ;;
 extract)
 	[ "$(id -u)" = 0 ] || fail "This is rudolfd's."
 	L=$2; [ -f "$L" ] && [ ! -L "$L" ] || fail "No request."
@@ -76,7 +87,7 @@ if [ "$M" = into ]; then
 	[ -w "$I" ] || fail "That folder cannot be written."
 fi
 [ -f "$Z" ] || fail "The ZIP is not there any more."
-U=""; trap '[ -n "$U" ] && rm -rf "$U" "$U.paths" "$U.out" "$U.st" "$U".tops-* "$U".roots-* 2>/dev/null' EXIT; trap 'exit 5' INT TERM HUP
+U=""; trap '[ -n "$U" ] && rm -rf "$U" "$U.paths" "$U.out" "$U.st" "$U.bad" "$U".tops-* "$U".roots-* 2>/dev/null' EXIT; trap 'exit 5' INT TERM HUP
 W=$(mktemp "$D/.unzip-list-XXXXXX") || fail "$FOLD cannot be written."
 entries "$Z" > "$W"
 rc=$(sed -n 's/^rc //p' "$W"); N=$(awk '/^e / && !/\/$/ {n++} END {print n+0}' "$W")
@@ -101,13 +112,25 @@ rm -f "$U.st"
 { cd "$U" && (ulimit -f $LIM 2>/dev/null; exec unzip -o "$Z" -d "$U") 2>&1; echo "rc $?"; } | { i=0; while IFS= read -r l; do
 	case "$l" in
 	*"inflating: "*|*"extracting: "*)
-		f=${l#*ing: }; f=${f%"${f##*[! ]}"}; f=${f#"$RU"/}; f=${f#"$U"/}; f=${f#./}
+		f=${l#*ing: }; f=${f%"${f##*[! ]}"}
+		# (1.6.3 Part 26, item 6) Info-ZIP says a file's checksum failed on its own line: kept, the line's tail taken off
+		case "$f" in *" bad CRC "*) f=${f%% bad CRC *}; f=${f%"${f##*[! ]}"}; bc=1;; *) bc=0;; esac
+		f=${f#"$RU"/}; f=${f#"$U"/}; f=${f#./}
+		[ $bc = 1 ] && printf '%s\n' "$f" >> "$U.bad"; last=$f
 		case "$f" in /*|../*|*/../*|..) echo "outside $f" > "$U.st"; exit 4;; esac
 		printf '%s\n' "$f" >> "$U.paths"; i=$((i+1)); echo "progress $i $N $f"
 		[ -e "$STOP" ] && { echo stopped > "$U.st"; exit 5; } ;;
+	*"crc error"*) printf '%s\n' "${last:-?}" >> "$U.bad";;   # (BusyBox's, after the file it was writing; it stops there)
 	"rc "*) exit "${l#rc }";; esac
 done; }; urc=$?
 st=$(cat "$U.st" 2>/dev/null)
+# (1.6.3 Part 26, item 6) a damaged archive is named as damaged, and nothing of it is kept: it was unpacked into the hidden folder
+# only, which goes with it (BusyBox's unzip ends with 1 then, which was taken for a warning, and the files before it were kept)
+if [ -s "$U.bad" ]; then
+	nb=$(wc -l < "$U.bad"); w=$(head -3 "$U.bad" | awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $0 }')
+	[ "$nb" -gt 3 ] && w="$w, ..."
+	fail "This ZIP is damaged: $nb file(s) in it fail their checksum ($w). Nothing was extracted."
+fi
 case "$st" in outside\ *) fail "unzip wrote ${st#outside } outside the folder: the ZIP is not extracted.";; stopped) echo "stopped 0 0"; exit 0;; esac
 [ "$urc" -le 1 ] 2>/dev/null || fail "The ZIP could not be unpacked (unzip stopped with $urc): it may be damaged, protected by a password, or a file in it larger than it says."
 # links (and anything else that is not a file or a folder) are removed, never followed; a file unzip wrote through a link that was

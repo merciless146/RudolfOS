@@ -4173,6 +4173,10 @@ what a person notices next; each item its own PR, as `docs/plan-1.6.3.md` writes
 - **6. A damaged archive is named as damaged, before anything is written.** `unzip -t` in the list step, the count of
   files that fail their checksum in the window, and an extraction into a new folder that is all-or-nothing (its hidden
   folder removed when it stops).
+  **Status (2026-12-05): built, in #1014** (Claude's; after #1013). BusyBox's unzip ends with 1 at a checksum failure, which
+  was taken for a warning (partial extractions); every failure is now noted as it unpacks and the extraction stops before
+  anything leaves its hidden folder, naming the files. The list tests archives up to 128 MB (`dl/zip`'s `damaged`,
+  `damagedNames`), and the window keeps Extract off. Known limit: BusyBox checks compressed files only, never stored ones.
 - **7. The window's small things.** Sort and a filter box, Select all/Select none, the ticked files' count and size in
   the status line, `Extract selected` disabled until something is ticked, Enter extracting, `Add a folder…` and
   `Remove` inside the ZIP, and the archive's own packed and unpacked totals in its title.
@@ -4393,6 +4397,8 @@ The short, agent-only work of 1.6.4, moved (the owner, 2026-12-05 18:10 UTC, "Ye
    This is a last check, not permission to read those files: `docs/DEVLINK.md` says not to, for people and agents alike.
 ### Part 31. Oracle's own Chromium shows one bar: the shell's window borderless, Chromium's ⋮ (and its "Uninstall Rudolf OS…") gone (from 1.6.4 Part 19, item 1)
 **Moved here from 1.6.4 (its Part 19, item 1) on 2026-12-05** (the owner, 2026-12-05 18:10 UTC, "Yes" to moving the short agent-only work of 1.6.4 into 1.6.3, sorted into Claude's scheduled task and Freebuff's brief). The item's text is as 1.6.4 had it; the rest of that part stays in 1.6.4.
+
+**Status (2026-12-05, Claude): item 1's first half built, PR #1022 (`p31-oracle-onebar`), waiting on the owner's merge.** The shell's manifest asks for an unframed window (`display_override: ["unframed"]`, Chromium 158's name for borderless) and rudolf-launch grants the shell's origin window-management (as pointer-lock); the shell's permissions policy is unchanged; the release's shell fingerprint now counts the manifest so the change reaches the computers. Test: `iso/qt/native/onebar163_t.js` (5/9 on main, 9/9). **Not done:** the ⋮ menu's items moved into Oracle's ≡ menu (About Oracle, Copy address, Zoom, Print…, Find and edit): page work, open.
 
 **Found since** (devlink 000792-000795, 2026-12-05): the second bar is in Oracle's own Chromium (encrypted pages on; Tor windows), whose profile already has `custom_chrome_frame` false: the strip with ⋮ is Chromium's own for an installed web app's window, which that setting does not remove. The shell asks for a **borderless** window (its manifest's display mode; Isolated Web Apps only) and is given the "window-management" permission it needs, as `rudolf-launch` already gives it pointer-lock; nothing else of the shell's permissions widens (Claude: the shell is part of the system's trust). With encrypted pages off and the shell in the desktop there is one bar already. The rest of 1.6.4 Part 19 (the ⋮ on Rudolf's bar for other apps, its switch) stays in 1.6.4.
 
