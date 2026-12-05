@@ -98,7 +98,8 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   two choices now have a **Preview** row with a Play button. Pressing it opens a small window in the panel, minimizes it into
   a small taskbar button, brings it back and closes it, then opens and closes a small start menu beside it -- the window in the
   suite chosen for windows, the menu in the suite chosen for menus. The page draws it in a 160 x 64 stage; the native Settings
-  draws the same (LitePoint, the one suite the native desktop draws), and the stage is empty at rest, so its pictures of the
+  draws the same (LitePoint where that is the suite chosen, and Reveal and None where the native desktop draws them), and the
+  stage is empty at rest, so its pictures of the
   page still match.
 - New: **Rudolf OS's own emoji font, Twemoji Mozilla, so Chromium, Lite and Native draw every emoji the same** (the VPN check's
   two network pop-up pictures, 2.86 % and 2.46 % against its 2 % limit): the image, every update and the check's own runners carry
