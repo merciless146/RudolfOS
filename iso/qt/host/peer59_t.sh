@@ -69,7 +69,10 @@ ok "...and the last one that answered is remembered (tried first next time), roo
 o=$(run x6 /api/ping no)
 ok "8. a program that is not the desktop is still refused after the remembered one" "$([ "$(code "$o")" = 403 ] && echo 1)" "$o"
 H=$(cat /run/rudolf/health.log 2>/dev/null)
-ok "9. the health log says so (Security, the user), once a minute at most, without the token" "$(echo "$H" | grep -c 'security.*not the desktop (Linux user 65534)' | grep -qx 1 && ! echo "$H" | grep -q "$TOK" && echo 1)" "$H"
+ok "9. the health log says so (Security, the user), once a minute at most, without the token" "$(echo "$H" | grep -c 'security.*not the desktop (Linux user 65534[,)]' | grep -qx 1 && ! echo "$H" | grep -q "$TOK" && echo 1)" "$H"
+# 1.6.3 (the owner's ThinkPad: "Linux user 1000 ... refused" every ~90 s, and nothing said which program): the refusal names
+# the program holding the socket and its memory group (the first one refused this minute: x7's)
+ok "9a. ...naming the program, its process and its memory group" "$(echo "$H" | grep -q "not the desktop (Linux user 65534, python3, process $(cat $T/pid.x7), memory group /[^)]*)" && echo 1)" "$H"
 kill $RDP; wait $RDP 2>/dev/null
 # 1.5.9 (15.3): the second check: the desktop's user too. A process in the desktop's group, but of another user (an
 # account's own Linux user), is refused

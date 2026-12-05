@@ -27,6 +27,7 @@
 #endif
 static int peer_cached = -2;   /* per connection (each is its own process): -2 not looked at yet */
 static unsigned peer_uid_seen = (unsigned)-1;
+static unsigned long peer_ino_seen;   /* (1.6.3: the refused socket, for peer_who) */
 static int peer_pid_seen;   /* (1.6.1 Part 20: the desktop's process found holding the connection, for rudolfd-confine.inc's windows) */
 
 static const char *peer_cg(void) { const char *e = getenv("RUDOLFD_DESKTOP_CG"); return e && *e ? e : PEER_CG_DEFAULT; }
@@ -74,7 +75,7 @@ static int peer_desktop(int fd)
 	char cp[300]; snprintf(cp, sizeof cp, "%s/cgroup.procs", peer_cg());
 	unsigned uid; unsigned long ino;
 	if (peer_sock(fd, &uid, &ino)) return peer_cached = access(cp, R_OK) ? -1 : 0;   /* (not a loopback TCP peer: not the desktop) */
-	peer_uid_seen = uid;
+	peer_uid_seen = uid; peer_ino_seen = ino;
 	if (uid == 0) return peer_cached = 1;
 	FILE *f = fopen(cp, "r"); if (!f) return peer_cached = -1;
 	int pids[4096], n = 0, pid;
@@ -105,6 +106,31 @@ static int peer_desktop(int fd)
 	return peer_cached = 0;
 }
 
+/* 1.6.3 (the owner's ThinkPad, 2026-12-03 to 05: "a program that is not the desktop (Linux user 1000) asked for the system
+   API: refused" every ~90 s, and nothing said which program): the process holding the refused socket, by name and memory
+   group, for the health log. Only processes of the socket's own user are looked at, and only when the refusal is said
+   (once a minute at most). The name is the program's own (/proc/PID/comm, which a program can set): only letters,
+   digits and ._-+ are kept, so nothing it chose can shape the log line. "" when it has gone. */
+static void peer_clean(char *s, size_t keep) { size_t o = 0; for (size_t i = 0; s[i] && o < keep; i++) { char c = s[i]; if (isalnum((unsigned char)c) || strchr("._-+/:", c)) s[o++] = c; } s[o] = 0; }
+static void peer_who(char *o, size_t n)
+{
+	o[0] = 0; if (!peer_ino_seen) return;
+	DIR *D = opendir("/proc"); if (!D) return;
+	struct dirent *e; int pid = 0;
+	while ((e = readdir(D))) {
+		int p = atoi(e->d_name); if (p <= 0) continue;
+		char d[48]; struct stat st; snprintf(d, sizeof d, "/proc/%d", p);
+		if (stat(d, &st) || st.st_uid != peer_uid_seen) continue;
+		if (peer_holds(p, peer_ino_seen)) { pid = p; break; }
+	}
+	closedir(D); if (!pid) return;
+	char f[64], comm[64] = "", cg[300] = ""; FILE *c;
+	snprintf(f, sizeof f, "/proc/%d/comm", pid); if ((c = fopen(f, "r"))) { if (!fgets(comm, sizeof comm, c)) comm[0] = 0; fclose(c); }
+	snprintf(f, sizeof f, "/proc/%d/cgroup", pid); if ((c = fopen(f, "r"))) { char l[400]; while (fgets(l, sizeof l, c)) if (!strncmp(l, "0::", 3)) { snprintf(cg, sizeof cg, "%s", l + 3); break; } fclose(c); }
+	peer_clean(comm, 32); { char *z = strchr(cg, '\n'); if (z) *z = 0; } peer_clean(cg, 120);
+	snprintf(o, n, ", %s, process %d, memory group %s", comm[0] ? comm : "?", pid, cg[0] ? cg : "?");
+}
+
 /* refused: said in the health log at most once a minute (with the uid), never with anything the page holds */
 static void peer_refused(int fd, const char *path)
 {
@@ -113,7 +139,8 @@ static void peer_refused(int fd, const char *path)
 	/* (not while the computer is shutting down: the desktop is stopped first, and what is left asks once more) */
 	if (access(RUN "/power", F_OK) && (stat(T, &st) || now - st.st_mtime >= 60)) {
 		int w = open(T, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600); if (w >= 0) close(w);
-		health_add("security", "a program that is not the desktop (Linux user %u) asked for %s: refused", peer_uid_seen, strncmp(path, "/api/", 5) ? "the desktop's page" : "the system API");
+		char who[220]; peer_who(who, sizeof who);
+		health_add("security", "a program that is not the desktop (Linux user %u%s) asked for %s: refused", peer_uid_seen, who, strncmp(path, "/api/", 5) ? "the desktop's page" : "the system API");
 	}
 	reply_err(fd, 403, "only Rudolf OS's desktop may use this");
 }
