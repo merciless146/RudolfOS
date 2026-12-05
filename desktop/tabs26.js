@@ -205,6 +205,10 @@ addEventListener('message', e => {
     else if (ev == 'gone') h.gone(String(m.why || ''));
     else if (ev == 'readable') { if (h.readable) h.readable(!!m.on) }   /* (1.6.1: reader mode, orareader61.js) */
     else if (ev == 'readhtml') { if (h.readhtml) h.readhtml({id: +m.id || 0, html: typeof m.html == 'string' ? m.html.slice(0, 4e6) : '', title: String(m.title || '').slice(0, 300)}) }
+    /* 1.6.3 (plan-1.6.3 Part 35): View page source: the page's HTML as it was sent again, fetched in the tab's own
+       session; and the page's right-click, for Oracle's menu (View page source among it) */
+    else if (ev == 'source') { if (h.source) h.source({id: +m.id || 0, ok: !!m.ok, text: typeof m.text == 'string' ? m.text.slice(0, 10 * 1024 * 1024) : '', cut: !!m.cut, status: +m.status || 0, why: String(m.why || '').slice(0, 120)}) }
+    else if (ev == 'ctx') { if (h.ctx) h.ctx(+m.x || 0, +m.y || 0) }
     else if (ev == 'notice') { const w = RT_NOTICE.get(+m.id); if (w) { RT_NOTICE.delete(+m.id); w(m.tid) } }   // 1.5.9: a notice's button
     else if (ev == 'tel') { if (typeof telOpen == 'function') telOpen(m.num) }   // 1.5.9 (plan 7.3): a phone number clicked in a tab
     else if (ev == 'pwsave' || ev == 'pwfocus' || ev == 'pwfilled') { if (typeof opwEvent == 'function') opwEvent(m.tid, t, ev, m) }   // 1.6.3 (plan Part 7): Oracle's passwords (orapw63.js)
