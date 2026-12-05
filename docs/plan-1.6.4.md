@@ -141,7 +141,7 @@ Asus desktop — have firmware that occasionally needs it, and today it is a man
 - **Where (2026-12-01):** beside 1.6.3 Part 19's Drivers page in Settings › Display, so a computer's drivers and its
   firmware are found in one place; the same administrator check and the same way of saying what each would download.
 
-### Part 4. Installing beside Windows on the same drive (gap 6; 1.6.3's Part 6, moved here whole)
+### Part 4. Installing beside Windows on the same drive (gap 6; moved back to 1.6.3 as its Part 12 on 2026-11-29: not 1.6.4's, kept here only as written)
 **Moved back to 1.6.3 on 2026-11-29, widened to every other system** (the owner: "made to cover dual/multi-boot for
 whatever other operating systems are on the computer"): `docs/plan-1.6.3.md` Part 12. What follows is kept as written.
 Nothing of it was built. Written in `docs/plan-1.6.3.md` under "Part 6", kept there as written; the substance, with its
@@ -823,6 +823,21 @@ then the same in Native's shell and checked against Chromium's pictures (Lite ru
 The owner's answers (2026-12-05): any phone or TV Rudolf OS recognises over Bluetooth or USB (item 2); six workspaces at most
 for now (item 3); a closed workspace's windows close and its processes end (item 3).
 
+### Part 17. The transition suites held from 1.6.3 (1.6.3 Part 18; the owner, 2026-12-04 04:05 UTC: "wait for 1.6.4")
+1.6.3's Part 18 (`docs/plan-1.6.3.md`) gave the transitions a choice of suites. Its first steps are in 1.6.3: the suite
+chooser (#879), Fade (#948) and menus closing with a Fade (#949). The owner stopped the rest on 2026-12-04 and held four built
+PRs for 1.6.4, each carrying a comment that says so:
+1. **#955 Zoom**, the third suite (the page, its tests and Settings' rows).
+2. **#956 Reveal**, the clip suite (the page, its tests and Settings' rows).
+3. **#961 None**, the fourth choice: no animation at all.
+4. **#964 The previews:** the panel's short preview of each suite.
+- **What is left:** merge `main` into each (they have stood since 2026-12-04, so expect conflicts in CHANGELOG and the built
+  page; CHANGELOG lines move under 1.6.4's heading), rerun their checks against Chromium's pictures, and the native side of each
+  suite where its PR left it to a later step (`iso/sys/litepoint.h`'s tables, as Fade's was). Freebuff (page and native drawing);
+  no security part.
+- **The owner's checklist:** each suite on all three engines, opening, closing, minimizing and maximizing a window and a menu,
+  with None leaving nothing animated.
+
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
@@ -865,6 +880,8 @@ Part 4 moved back to 1.6.3 as its Part 12 on 2026-11-29, so it is in neither sta
 13. **Part 14** -- windows coloured by the theme (Freebuff; Claude reviews the colour function's contrast).
 14. **Part 3** -- device firmware, seen and not touched: `fwupd` read-only, its page (Freebuff; Claude reviews that nothing
     can write firmware).
+15. **Part 17** -- the four transition suites held from 1.6.3: `main` merged into #955, #956, #961 and #964, their checks rerun
+    (Freebuff). Last, as nothing waits on them.
 
 ### Stage B: with the owner, by priority
 1. **The owner's decisions, asked together as soon as Stage A starts** (a few answers, which unblock items later in both
@@ -885,8 +902,8 @@ Part 4 moved back to 1.6.3 as its Part 12 on 2026-11-29, so it is in neither sta
 8. **Part 2** -- a real signed extension installed from a file, removed, and the next start.
 9. **Part 16** -- two monitors on the Dell, a phone or TV over USB or Bluetooth, and item 5's suspend and restore measured on the
    owner's devices.
-10. **Parts 10, 11, 14 and 3** -- their checklists: Ctrl+U and Inspect; Debian set up on the Dell with the defaults; the theme's
-    colours on all three engines; the firmware page listing the ThinkPad's and the Vivobook's devices.
+10. **Parts 10, 11, 14, 17 and 3** -- their checklists: Ctrl+U and Inspect; Debian set up on the Dell with the defaults; the theme's
+    colours and the transition suites on all three engines; the firmware page listing the ThinkPad's and the Vivobook's devices.
 11. **Part 7** -- fingerprints with a real reader, whenever one is at hand. Nothing else waits on it.
 
 ## What 1.6.4 weighs
@@ -910,7 +927,10 @@ per-part figures the plans already record:
 | 11. Debian's setup, starting tools | 0 (chosen tools downloaded at setup: about 6 MB, about 20 MB on disk with the defaults) | 0 |
 | 12. File Explorer's reach | to be measured (libmtp, obexd small; rclone ~60 MB if chosen) | 0 (nothing runs until a device or a cloud is opened) |
 | 13. Security keys, a real key | 0 (libfido2 is in the base since 1.6.1) | 0 |
+| 14. Windows coloured by the theme | 0 (the page's CSS and one function; Native's drawing) | 0 |
 | 15. A new file key; the link's check | 0 (rudolfd and rudolf-devlink code) | 0 (free space equal to the home folder, only while the change runs) |
+| 16. The workspace buttons | 0–1 MB (the page and Native's menu and previews) | 0 at idle; a suspended workspace gives its memory back (to be measured, item 5) |
+| 17. The transition suites | 0 (the page's CSS and Native's tables) | 0 |
 
 1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
 signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.
