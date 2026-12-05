@@ -192,8 +192,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   /* Display Properties' two choices */
   await q("settings('disp');1"); await wait(800);
   const TROWS = await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm'),r=document.querySelector('.lprow');return a&&b&&r?{a:[...a.options].map(o=>[o.value,o.textContent]),b:[...b.options].map(o=>o.value),v:[a.value,b.value],hid:getComputedStyle(r).display}:null})()");
-  ok('39. Display Properties › Colours and theme: a suite for windows and one for menus, LitePoint and Fade, LitePoint by default',
-    TROWS && JSON.stringify(TROWS.a) == JSON.stringify([['lp', 'LitePoint'], ['fade', 'Fade']]) && TROWS.b.join() == 'lp,fade' && TROWS.v.join() == 'lp,lp' && TROWS.hid != 'none', TROWS);
+  ok('39. Display Properties › Colours and theme: a suite for windows and one for menus, LitePoint, Fade and Zoom, LitePoint by default',
+    TROWS && JSON.stringify(TROWS.a) == JSON.stringify([['lp', 'LitePoint'], ['fade', 'Fade'], ['zoom', 'Zoom']]) && TROWS.b.join() == 'lp,fade,zoom' && TROWS.v.join() == 'lp,lp' && TROWS.hid != 'none', TROWS);
   await q("(()=>{const a=document.querySelector('#dtrs');a.value='fade';a.onchange({target:a});return 1})()"); await wait(80);
   const TROWS2 = await q("({k:S.trs,hid:getComputedStyle(document.querySelector('.lprow')).display,br:getComputedStyle(document.querySelector('.lpbrrow')).display})");
   ok('40. choosing Fade keeps it with the account and puts LitePoint\'s own colour and light rows away', TROWS2.k == 'fade' && TROWS2.hid == 'none' && TROWS2.br == 'none', TROWS2);
@@ -205,6 +205,88 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const dsrc = fs.readFileSync(path.join(ROOT, 'iso/sys/apps/settings_disp.c'), 'utf8');
   ok('43. Native Settings lists the same two choices, with Fade named as not on the native desktop yet', /dsel_cb\("dtrs"/.test(dsrc) && /dsel_cb\("dtrm"/.test(dsrc) && /Fade \(not on the native desktop yet\)/.test(dsrc) && /"trs"/.test(dsrc) && /"trm"/.test(dsrc));
   ok('22b. the native desktop still draws LitePoint alone (its suite table has one entry until Fade is drawn there)', /enum \{ TR_LP, TR_SUITES \}/.test(nsrc));
+  /* (1.6.3 Part 18, step 2) Zoom: its scenes at every kind, then real windows and menus with it chosen */
+  const ZM = await p.evaluate(() => { const g = {f: {x: 100, y: 80, w: 420, h: 300}, s: {x: 0, y: 0, w: 1274, h: 748}, b: [262, 777], o: [180, 650]}, o = {};
+    for (const k of ['c2c', 's2s', 'max', 'min', 'res', 'cls', 'smo', 'smc', 'pop', 'ctx', 'tbb']) o[k] = [0, .25, .5, .75, 1].map(t => trScene(TR_ZOOM, k, t, {f: g.f, s: g.s, b: g.b, o: g.o, dir: 0, corner: 2}));
+    return o });
+  ok('44. Zoom: a window grows out of where it was opened (from 10 % about the thing clicked to all of it), with no fading and no lines',
+    ZM.c2c[0].zoom == .1 && JSON.stringify(ZM.c2c[0].at) == JSON.stringify([180, 650]) && ZM.c2c[4].zoom == 1 && ZM.c2c[4].op == 1 && !ZM.c2c[2].L.length && !ZM.c2c[2].P.length && ZM.s2s[0].zoom == .1, [ZM.c2c[0], ZM.c2c[4]]);
+  ok('45. Zoom: minimizing shrinks it into its taskbar button (restoring backward), closing into its own middle; a taskbar button has no transition of its own',
+    ZM.min[0].zoom == 1 && ZM.min[4].zoom <= .07 && JSON.stringify(ZM.min[4].at) == JSON.stringify([262, 777]) && ZM.cls[0].zoom == 1 && ZM.cls[4].zoom <= .11 && ZM.tbb[2].zoom == null && !ZM.tbb[2].L.length, [ZM.min[4], ZM.cls[4]]);
+  ok('46. Zoom: maximizing and restoring pull the window in to 90 % and grow the other box out of it (its size changed once, at the half-way point)',
+    ZM.max[1].geo == 'from' && ZM.max[2].geo == 'to' && ZM.max[2].zoom > .85 && ZM.max[2].zoom < .95 && ZM.max[4].zoom == 1 && ZM.res[1].geo == 'from' && ZM.res[3].zoom > .9, [ZM.max[1], ZM.max[2], ZM.res[3]]);
+  ok('47. Zoom: menus grow out of their button, a right-click menu out of its corner; the start menu shrinks back into its button',
+    ZM.smo[0].zoom == .08 && JSON.stringify(ZM.smo[0].at) == JSON.stringify([262, 777]) && ZM.smo[4].zoom == 1 && ZM.smc[4].zoom <= .09 && ZM.pop[0].zoom == .08 &&
+    JSON.stringify(ZM.ctx[0].at) == JSON.stringify([520, 380]) && ZM.ctx[4].zoom == 1, [ZM.smo[0], ZM.ctx[0], ZM.smc[4]]);
+  await q("S.trs='zoom';S.trm='zoom';applySet();1");
+  await q("launch('notepad');1"); await wait(60);
+  const zo1 = await q("(()=>{const e=wins.at(-1).el,s=getComputedStyle(e);return {tr:s.transform,o:e.style.transformOrigin,op:e.style.opacity,r:[...LPT.runs].map(x=>x.kind+':'+x.suite)}})()");
+  await wait(340);
+  const zo2 = await q("(()=>{const e=wins.at(-1).el;return {tr:e.style.transform,op:e.style.opacity,c:e.style.clipPath}})()");
+  ok('48. opened with Zoom chosen: drawn small and grown to all of it, no fading at all (its scale and origin put back after)',
+    /matrix/.test(zo1.tr) && zo1.op == '' && !/%/.test(zo1.o) && zo1.r.includes('c2c:2') && zo2.tr == '' && zo2.op == '' && zo2.c == '', [zo1, zo2]);
+  await q(`(()=>{const W=wins.find(w=>w.app=='notepad'),b=document.createElement('button');b.style.cssText='position:absolute;left:40px;top:50px;width:60px;height:20px';W.body.appendChild(b);b.onclick=()=>calc();
+    const r=b.getBoundingClientRect(),D=$('#desk'),d=D.getBoundingClientRect(),k=D.clientWidth/(d.width||1);window.__exp=[(r.left+r.width/2-d.left)*k,(r.top+r.height/2-d.top)*k];b.click();b.remove();return 1})()`);
+  await wait(50);
+  const zo3 = await q("(()=>{const run=[...LPT.runs].at(-1);return {kind:run.kind,suite:run.suite,o:run.G.o,exp:window.__exp}})()");
+  ok('49. ...its scale centred on the thing clicked (a button in the parent window), not on the new window\'s own middle',
+    zo3.kind == 's2s' && zo3.suite == 2 && zo3.o && Math.abs(zo3.o[0] - zo3.exp[0]) < 1.5 && Math.abs(zo3.o[1] - zo3.exp[1]) < 1.5, zo3);
+  await wait(300);
+  const ZW = "wins.find(w=>w.app=='notepad')";
+  await q(ZW + ".el.querySelector('.mn').click();1"); await wait(120);
+  const zo4 = await q(`(()=>{const e=${ZW}.el,s=getComputedStyle(e);return {tr:s.transform,d:e.style.display}})()`);
+  await wait(300);
+  const zo5 = await q(`${ZW}.el.style.display`);
+  ok('50. Zoom minimizing: scaled toward its taskbar button while it goes (no fading), then hidden', /matrix/.test(zo4.tr) && zo4.d != 'none' && zo5 == 'none', [zo4, zo5]);
+  await q(ZW + ".focus();1"); await wait(120);
+  const zo6 = await q(`(()=>{const e=${ZW}.el,s=getComputedStyle(e);return {tr:s.transform,d:e.style.display}})()`); await wait(300);
+  const zo7 = await q(`(()=>{const e=${ZW}.el;return {tr:e.style.transform,d:e.style.display}})()`);
+  ok('51. restoring it plays that backward: grown out of the button, whole after', /matrix/.test(zo6.tr) && zo6.d == 'flex' && zo7.tr == '' && zo7.d == 'flex', [zo6, zo7]);
+  const g0z = await q(`(()=>{const e=${ZW}.el;return [e.offsetWidth,e.offsetHeight]})()`);
+  await q(ZW + ".el.querySelector('.mx').click();1"); await wait(40);
+  const zo8 = await q(`(()=>{const e=${ZW}.el;return {w:e.offsetWidth,max:e.classList.contains('max'),geo:[...LPT.runs].map(r=>r.geo)}})()`);
+  await wait(300);
+  const zo9 = await q(`(()=>{const e=${ZW}.el;return {w:e.offsetWidth,dw:$('#desk').clientWidth,tr:e.style.transform,c:e.style.clipPath}})()`);
+  ok('52. Zoom maximizing: its size as it was while the window is pulled in, the whole screen after (its scale put back)',
+    zo8.max && zo8.w == g0z[0] && zo8.geo.includes('from') && zo9.w >= zo9.dw - 10 && zo9.tr == '' && zo9.c == '', [g0z, zo8, zo9]);
+  await q(ZW + ".el.querySelector('.mx').click();1"); await wait(40);
+  const zoA = await q(`(()=>{const e=${ZW}.el;return {w:e.offsetWidth,geo:[...LPT.runs].map(r=>r.geo)}})()`);
+  await wait(300);
+  const zoB = await q(`(()=>{const e=${ZW}.el;return {w:e.offsetWidth,h:e.offsetHeight,tr:e.style.transform}})()`);
+  ok('53. ...restoring: maximized while it gathers, its own size and place after', zoA.geo.includes('from') && zoA.w > g0z[0] && zoB.w == g0z[0] && zoB.h == g0z[1] && zoB.tr == '', [g0z, zoA, zoB]);
+  const n0z = await q("document.querySelectorAll('#desk > .win').length");
+  await q(`(()=>{window.__z=${ZW}.el;${ZW}.close();return 1})()`); await wait(60);
+  const zoC = await q("(()=>{const e=window.__z,s=e?getComputedStyle(e):null;return {on:!!e&&e.isConnected,tr:s?s.transform:null,r:[...LPT.runs].map(x=>x.kind)}})()");
+  await wait(300);
+  const zoD = await q("({on:!!(window.__z&&window.__z.isConnected),n:document.querySelectorAll('#desk > .win').length})");
+  ok('54. Zoom closing: the window shrinks where it stood and is gone after its 240 ms', zoC.on && /matrix/.test(zoC.tr) && zoC.r.includes('cls') && !zoD.on && zoD.n == n0z - 1, [zoC, zoD, n0z]);
+  await q("$('#start').click();1"); await wait(40);
+  const zm1 = await q("(()=>{const m=$('#menu'),s=getComputedStyle(m);return {tr:s.transform,o:s.transformOrigin,op:m.style.opacity,r:[...LPT.runs].filter(x=>x.page).map(x=>x.kind+':'+x.suite)}})()");
+  await wait(240);
+  const zm2 = await q("(()=>{const m=$('#menu');return {tr:m.style.transform,d:getComputedStyle(m).display}})()");
+  ok('55. Zoom: the start menu grows out of the start button, all of it after (the menus\' own choice is the one used)',
+    zm1.r.includes('smo:2') && /matrix/.test(zm1.tr) && zm1.op == '' && !/%/.test(zm1.o) && zm2.tr == '' && zm2.d != 'none', [zm1, zm2]);
+  await q("$('#start').click();1"); await wait(40);
+  const zm3 = await q("(()=>{const m=$('#menu'),s=getComputedStyle(m);return {d:s.display,tr:s.transform,r:[...LPT.runs].filter(x=>x.page).map(x=>x.kind+':'+x.suite)}})()");
+  await wait(220);
+  const zm4 = await q("({d:getComputedStyle($('#menu')).display,tr:$('#menu').style.transform})");
+  ok('56. Zoom: the start menu closing is kept on screen while it shrinks into the start button, gone after its 160 ms',
+    zm3.d != 'none' && /matrix/.test(zm3.tr) && zm3.r.includes('smc:2') && zm4.d == 'none' && zm4.tr == '', [zm3, zm4]);
+  await q("qsToggle();1"); await wait(250);
+  await q("window.__q2=$('#qsp');qsToggle();1"); await wait(40);
+  const zp = await q("(()=>{const p=window.__q2,s=getComputedStyle(p);return {on:p.isConnected,op:p.style.opacity,tr:s.transform,r:[...LPT.runs].filter(x=>x.page).map(x=>x.kind+':'+x.suite+(x.back?':back':''))}})()");
+  await wait(200);
+  ok('57. Zoom: a taskbar pop-up closing shrinks away (the transition played backward) and is taken away after',
+    zp.on && /matrix/.test(zp.tr) && zp.r.some(x => /^pop:2:back$/.test(x)) && !(await q("!!(window.__q2&&window.__q2.isConnected)")), zp);
+  await q("S.trs='lp';S.trm='lp';applySet();settings('disp');1"); await wait(800);
+  const zr = await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm');return a&&b?{a:[...a.options].map(o=>[o.value,o.textContent]),b:[...b.options].map(o=>o.value),v:[a.value,b.value]}:null})()");
+  ok('58. Display Properties › Colours and theme: Zoom is the third suite for windows and for menus', zr && JSON.stringify(zr.a) == JSON.stringify([['lp', 'LitePoint'], ['fade', 'Fade'], ['zoom', 'Zoom']]) && zr.b.join() == 'lp,fade,zoom' && zr.v.join() == 'lp,lp', zr);
+  await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm');a.value='zoom';a.onchange({target:a});b.value='zoom';b.onchange({target:b});return 1})()"); await wait(80);
+  const zr2 = await q("({k:[S.trs,S.trm],lp:getComputedStyle(document.querySelector('.lprow')).display,br:getComputedStyle(document.querySelector('.lpbrrow')).display})");
+  ok('59. choosing Zoom keeps it with the account and puts LitePoint\'s own colour and light rows away', zr2.k.join() == 'zoom,zoom' && zr2.lp == 'none' && zr2.br == 'none', zr2);
+  ok('60. Native Settings lists Zoom too, named as not on the native desktop yet, and still draws LitePoint alone until it is',
+    /Zoom \(not on the native desktop yet\)/.test(dsrc) && /strcmp\(v, "zoom"\)/.test(dsrc) && /enum \{ TR_LP, TR_SUITES \}/.test(nsrc));
+  await q("S.trs='lp';S.trm='lp';applySet();1");
   ok('no page errors', !errs.length, errs);
   await b.close(); srv.close();
   const n = R.filter(x => x).length; console.log(`\n${n}/${R.length} passed`); process.exit(n == R.length ? 0 : 1);

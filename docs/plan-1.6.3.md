@@ -3400,16 +3400,23 @@ drew it from Composite pictures.
   menu and a pin, a dialog, minimize and restore, maximize and restore, close, the start menu, a pop-up and a right-click
   menu; the speed the same as LitePoint's; Reduce motion turns every suite off.
 
-#### Status (2026-12-03, session): Fade is in (step 2), the page and Native's rows; Zoom, Reveal and None remain
+#### Status (2026-12-03, session): Fade and Zoom are in (step 2), the page and Native's rows; Reveal and None remain
 
   - `desktop/litepoint60.js`: `TR_FADE` and `TR_SUITES=['lp','fade']` (the one table, `TR_SCENE`), `lpSuite(kind)` reading `trs`/`trm`,
     `fadeSceneRaw` answering all eleven at `LP_MS`'s times (open 0→1 fading and 96 %→100 %, minimising to the taskbar button's
     middle and back, max/restore cross-fading the old box out and the new one in at the half-way point, `smo`/`pop`/`ctx` in place,
     `tbb` nothing), and `lpShown(el,sc)` for the scene's opacity, zoom and shrink point. Closing fades the real window (240 ms,
     no clicks) instead of removing it at once, which LitePoint keeps doing with its frame.
-  - Settings (both editions): `trs`/`trm` in `DEFS.disp` and `DKEYS` (`'lp'|'fade'` for now); the page's two rows above "Accent
+  - Zoom (its own PR, after #949): `TR_ZOOM` and `TR_SUITES=['lp','fade','zoom']`, `zoomSceneRaw` answering all eleven at
+    `LP_MS`'s times: a window scales out of the middle of what opened it (`G.o`, where the click was: the start menu's item, the
+    pin, the file, the parent window's button) from 10 % to all of it, closes into its own middle, shrinks into its taskbar button
+    (and back out of it), and pulls in to 90 % and grows the other box out of that at the half-way point when maximizing and
+    restoring. The start menu and the taskbar's pop-ups grow out of their button and a right-click menu out of its corner, and
+    closing them shrinks them back into it (the same keep-on-screen for the closing Fade uses). No fading and no lines: the
+    element's own scale, `lpShown`'s zoom about a point, which for a menu is measured from its box on the page's layer.
+  - Settings (both editions): `trs`/`trm` in `DEFS.disp` and `DKEYS` (`'lp'|'fade'|'zoom'`); the page's two rows above "Accent
     colour" and LitePoint's own rows hidden while `trs!='lp'`; Native's `settings_disp.c` the same rows (greying LitePoint's, since
-    a settings cell cannot be hidden), Fade's option named "Fade (not on the native desktop yet)", `trs`/`trm` kept with the account;
+    a settings cell cannot be hidden), Fade's and Zoom's options named "... (not on the native desktop yet)", `trs`/`trm` kept with the account;
     Search in Settings finds them (`animation fade litepoint zoom reveal transitions` in Display's keywords).
   - Native draws `TR_LP` alone still (`TR_SUITES=1`): item 5's "not at first", until Fade's picture-held drawing is built and the
     owner has seen its frames and memory.
@@ -3424,6 +3431,9 @@ drew it from Composite pictures.
     with it (38a-38d), Display's rows, keys and hiding, Native's source), `setsearch59_t.js` 16/16 ("fade", "animation", "transitions"), `settings_t.sh … disp`
     19/19 (the page and Native's Display page, light and dark, every scroll step, and the same searchable rows). Native Settings
     hardened: 1 123 480 bytes (main's 1 119 072 + about 4 KB; the 1 MB figure of Part 1 is already exceeded on main, not by this).
+  - Tests (Zoom): `litepoint60_t.js` 72/72 (the four Zoom scene cases (44-47), real windows, menus and a pop-up with it chosen
+    (48-57), Display's three suites, its hiding and Native's source (58-60)), `setsearch59_t.js` 17/17 ("zoom" finds Display too),
+    `settings_t.sh … disp` (the Native page, its rows and searchable ones).
   - Not done, as the plan has it: the panel's small preview of each suite (item 3) and the rest of item 4/6's frames for every
     suite come with the other suites; Native still draws LitePoint alone, so its menus close at once as before (the same "not on
     the native desktop yet").
@@ -4589,8 +4599,8 @@ partly built. None of them makes the beta wrong. What a promotion to stable wait
 - **Part 14 and Part 15:** built. Game mode does not yet cover the lock screen and the sign-in prompts.
 - **Part 16:** built (#899, #919), with the page's test in `format-check.yml`. Left: the QEMU check with a USB stick device,
   and whether the typed confirmation is the stick's own name rather than the new one (the owner's).
-- **Part 18:** LitePoint and Fade are in on Chromium and Lite; Zoom, Reveal and None, and each suite's small preview, are
-  not. Native draws LitePoint alone (item 7, "not at first"): Fade is named "not on the native desktop yet" there.
+- **Part 18:** LitePoint, Fade and Zoom are in on Chromium and Lite; Reveal and None, and each suite's small preview, are
+  not. Native draws LitePoint alone (item 7, "not at first"): Fade and Zoom are named "not on the native desktop yet" there.
 - **Part 19:** items 1 to 4 are built. The Drivers page and its "held" box, and item 5 (older cards), are not. No release has
   been built with an extension yet, and no NVIDIA computer has checked it.
 - **Part 20:** items 1, 2, 3a to 3d, 6 and 7 are in; 3e and WebRTC moved to 1.6.4. Find in page and reader mode on saved

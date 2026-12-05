@@ -732,8 +732,8 @@ static gboolean sw_press(GtkWidget *w, GdkEventButton *e, gpointer d)
 static void on_lpbr(double v, void *d) { (void)d; char b[16]; snprintf(b, sizeof b, "%g", v); set("lpbr", g_strdup(b)); char t[16]; snprintf(t, sizeof t, "%g%%", v); p_text_set(LPV, t); }
 /* (1.6.3 Part 18, item 3) the two transitions' choices, as Display Properties has them (litepoint60.js): the suite for
    windows and the suite for menus; LitePoint's own colour and light apply only while it is the windows' suite (the page
-   hides those rows then too). Fade is not drawn by this desktop yet, so it is named as not there, and LitePoint is what a
-   fade chosen elsewhere gets here. */
+   hides those rows then too). Fade and Zoom are not drawn by this desktop yet, so they are named as not there, and
+   LitePoint is what either chosen elsewhere gets here. */
 static void lp_sync(void)
 {
 	int lp = !strcmp(g("trs"), "lp");
@@ -743,7 +743,7 @@ static void lp_sync(void)
 }
 static void on_trs(const char *v, void *d) { (void)d; set("trs", g_strdup_printf("\"%s\"", v)); lp_sync(); }
 static void on_trm(const char *v, void *d) { (void)d; set("trm", g_strdup_printf("\"%s\"", v)); }
-static char *tr_cur(const char *k) { char *v = gs(k); return strcmp(v, "lp") && strcmp(v, "fade") ? (g_free(v), g_strdup("lp")) : v; }
+static char *tr_cur(const char *k) { char *v = gs(k); return strcmp(v, "lp") && strcmp(v, "fade") && strcmp(v, "zoom") ? (g_free(v), g_strdup("lp")) : v; }
 static void on_acck(int on, void *d) { const char *k = d; set(k, g_strdup(on ? "true" : "false")); int i = !strcmp(k, "tbac") ? 0 : !strcmp(k, "icac") ? 1 : 2; if (ACSEL[i]) gtk_widget_set_sensitive(ACSEL[i], on); if (i == 2) lp_sync(); }
 /* (.icprev: the desktop's background, 8 px around the eight 32 px icons, 6 px apart) */
 static gboolean icprev_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; double z = s_z(), W = gtk_widget_get_allocated_width(w) / z;
@@ -753,9 +753,9 @@ static double icprev_lay(void *d, double x, double y, double w) { p_place(d, x, 
 static void sec_colours(void)
 {
 	p_h4("Colours and theme");
-	{ Cell *c = p_r2("Window transitions"); char *cur = tr_cur("trs"); TRWS = dsel_cb("dtrs", cur, on_trs); g_free(cur); s_select_label(TRWS, 1, "Fade (not on the native desktop yet)");
+	{ Cell *c = p_r2("Window transitions"); char *cur = tr_cur("trs"); TRWS = dsel_cb("dtrs", cur, on_trs); g_free(cur); s_select_label(TRWS, 1, "Fade (not on the native desktop yet)"); s_select_label(TRWS, 2, "Zoom (not on the native desktop yet)");
 		c_add(c, TRWS, 0, 0, 1); p_r2_more(c); }
-	{ Cell *c = p_r2("Menu transitions"); char *cur = tr_cur("trm"); TRMS = dsel_cb("dtrm", cur, on_trm); g_free(cur); s_select_label(TRMS, 1, "Fade (not on the native desktop yet)");
+	{ Cell *c = p_r2("Menu transitions"); char *cur = tr_cur("trm"); TRMS = dsel_cb("dtrm", cur, on_trm); g_free(cur); s_select_label(TRMS, 1, "Fade (not on the native desktop yet)"); s_select_label(TRMS, 2, "Zoom (not on the native desktop yet)");
 		c_add(c, TRMS, 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Accent colour"); SWA = colour("accent", 50); c_add(c, SWA, 0, 0, 0); GtkWidget *sw = gtk_drawing_area_new(); gtk_widget_add_events(sw, GDK_BUTTON_PRESS_MASK);
 		gtk_widget_set_size_request(sw, (int)lround((16 * 24.7 - 4) * s_z()), (int)lround(20.7 * s_z())); g_signal_connect(sw, "draw", G_CALLBACK(sw_draw), NULL); g_signal_connect(sw, "button-press-event", G_CALLBACK(sw_press), NULL);
@@ -764,7 +764,7 @@ static void sec_colours(void)
 		for (int i = 0; i < 3; i++) { GtkWidget *k = rui_check(K[i][1], !strcmp(g(K[i][0]), "true"), on_acck, (gpointer)K[i][0]); p_label_named(K[i][0], k); if (i == 2) LPACK = k; g_object_set_data_full(G_OBJECT(k), "set-label", g_strdup(rui_tr(K[i][1])), g_free); c_add(c, k, 0, 3, 0); ACSEL[i] = dsel(K[i][2], K[i][3]); gtk_widget_set_sensitive(ACSEL[i], !strcmp(g(K[i][0]), "true")); c_add(c, ACSEL[i], 10, 0, 0); c_line(c, 0); }
 		{ GtkWidget *l = c_label(c, "Window transitions' light", 2.5); (void)l; GtkWidget *r = s_range(0, 100, 5, gn("lpbr"), on_lpbr, NULL); LPBRR = r; gtk_widget_set_size_request(r, (int)lround(180 * s_z()), (int)lround(16 * s_z())); c_add(c, r, 12, 2, 0); p_label_named("lpbr", r);
 			char t[16]; snprintf(t, sizeof t, "%g%%", gn("lpbr")); LPV = c_text(c, t, 400); c_gap(LPV, 12); c_dy(LPV, 2.5); }
-		c_msg(c, "Normal is the accent colour; Negative is its negative; Complementary is the colour opposite it on the colour wheel. The desktop icons are Rudolf's own icons (apps' own pictures stay as they are). Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).", 2); p_r2_more(c); }
+		c_msg(c, "Normal is the accent colour; Negative is its negative; Complementary is the colour opposite it on the colour wheel. The desktop icons are Rudolf's own icons (apps' own pictures stay as they are). Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %; Zoom grows it out of where it was opened and shrinks it back into its taskbar button. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).", 2); p_r2_more(c); }
 	{ Cell *c = p_r2("Colour the windows with the accent colour"); dck(c, "wtint", "Colour the windows with the accent colour"); c_msg(c, "The window colour is a pastel of the accent colour in the light theme and a deep tint in the dark one; the writing on windows stays as it is. High contrast turns it off. What a document, a spreadsheet, a picture or a website shows is never tinted.", 2); p_r2_more(c); }   /* (1.6.3 Part 36) */
 	{ Cell *c = p_r2("Windows and menus"); dck(c, "darkui", "Use a dark theme when dark mode is on"); p_r2_more(c); }
 	{ Cell *c = p_r2("Icons"); c_add(c, dsel("dic", "icons"), 0, 0, 1); p_r2_more(c); }
