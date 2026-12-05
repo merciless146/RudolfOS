@@ -589,6 +589,10 @@
    [
     "fade",
     "Fade"
+   ],
+   [
+    "zoom",
+    "Zoom"
    ]
   ],
   "dtrm": [
@@ -599,6 +603,10 @@
    [
     "fade",
     "Fade"
+   ],
+   [
+    "zoom",
+    "Zoom"
    ]
   ],
   "dtbacm": [

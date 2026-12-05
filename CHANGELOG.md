@@ -94,6 +94,14 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   the start menu, the taskbar's pop-ups and right-click menus in place; closing them fades too, the menu staying on screen until
   the fade has run instead of being hidden first; LitePoint's own colour and light rows go while Fade is chosen for windows. The native desktop lists both choices but draws LitePoint alone: Fade is named "not on the native desktop
   yet" there, and an account that chose Fade elsewhere gets LitePoint until Native's Fade is built and measured (item 5).
+- New: **Zoom, the transitions' third suite** (docs/plan-1.6.3.md Part 18, step 2): Settings › Display Properties › Colours and
+  theme offers **Zoom** for windows and for menus beside LitePoint and Fade. A window grows out of the middle of whatever opened
+  it -- the start menu's item, the pin, the file, the parent window's button -- and closes into itself; minimizing shrinks it into
+  its taskbar button and restoring grows it back out of it; maximizing and restoring pull it in and grow the other size out of it.
+  The start menu and the taskbar's pop-ups grow out of their button and a right-click menu out of its corner, and closing them
+  shrinks them back into it, the menu staying on screen until that has run. Nothing fades, and LitePoint's colour and light rows
+  go while Zoom is chosen for windows. The native desktop lists Zoom as it lists Fade, "not on the native desktop yet", and still
+  draws LitePoint until Zoom's picture-held drawing is built and measured (item 5).
 - New: **Rudolf OS's own emoji font, Twemoji Mozilla, so Chromium, Lite and Native draw every emoji the same** (the VPN check's
   two network pop-up pictures, 2.86 % and 2.46 % against its 2 % limit): the image, every update and the check's own runners carry
   it, and it is in the repository with its licences (Apache-2.0 for its build, CC-BY-4.0 for Twemoji's art, the credit in Help ›
