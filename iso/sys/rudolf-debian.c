@@ -1158,6 +1158,32 @@ static int launch_alive(const char *mark)
 		n = 1; }
 	closedir(d); return n;
 }
+/* 1.6.3 Part 23 follow-up (the owner's ThinkPad, 2026-12-05: /usr/share/wine/gecko held only wine-gecko-...-x86.msi, so 64-bit
+   Windows programs' web pages stayed blank): Wine Gecko is fetched at Install Wine and at Debian's update; a download that failed
+   or an update that interrupted it after the first file is tried again when a Windows program starts, so it mends itself without
+   the person choosing Install Wine again. The program is not kept waiting: the fetch runs beside it, as Debian's root, and says
+   what it did in /run/rudolf/debian/wine-gecko.log (rudolf-wineaddons.h names the file and the reason). */
+static int gecko_there(void);
+static int wine_addons(void);
+/* a program Wine runs (its launcher names Wine, opens a .exe, or starts in a prefix) whose Gecko is not complete */
+static int wine_start_needs_gecko(const char *exec, const char *path)
+{
+	if (!(strstr(exec, "wine") || strstr(exec, ".exe") || strstr(path, "/.wine/"))) return 0;
+	if (!installed() || access(ROOT "/usr/bin/wine-stable", X_OK)) return 0;
+	return !gecko_there();
+}
+static void wine_gecko_retry(void)
+{
+	pid_t p = fork(); if (p) return;
+	setsid(); mkdirs(RUND, 0755);
+	int f = open(RUND "/wine-gecko.log", O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
+	int n = open("/dev/null", O_RDWR | O_CLOEXEC);
+	if (n >= 0) dup2(n, 0);
+	if (f >= 0) { dup2(f, 1); dup2(f, 2); } else if (n >= 0) { dup2(n, 1); dup2(n, 2); }
+	dprintf(1, "--- a Windows program started while Wine Gecko was incomplete: fetching what is missing\n");
+	wine_addons();
+	_exit(0);
+}
 static int cmd_launch(const char *id, const char *file)
 {
 	for (const char *c = id; *c; c++) if (!isalnum((unsigned char)*c) && !strchr("._-+", *c)) die("bad app id");
@@ -1197,6 +1223,9 @@ static int cmd_launch(const char *id, const char *file)
 		int nul = open("/dev/null", O_RDWR); dup2(nul, 0); if (lf >= 0) { dup2(lf, 1); dup2(lf, 2); }
 		execvp(argv[0], argv); fprintf(stderr, "%s: %s\n", argv[0], strerror(errno)); _exit(127);
 	}
+	/* 1.6.3 Part 23 follow-up: Debian is up (enter started it), so a Wine Gecko file that is still missing is fetched
+	   beside the program, not before it */
+	if (wine_start_needs_gecko(k.exec, k.path)) wine_gecko_retry();
 	int st; waitpid(c, &st, 0); clock_gettime(CLOCK_MONOTONIC, &t1);
 	if (lf >= 0) close(lf);
 	/* (ended with an error quickly: what it started still running within 4 s is the program itself, not a failure) */
@@ -1519,7 +1548,7 @@ int main(int argc, char **argv)
 		if (!r) { int g = wine_addons();
 			say(!g ? "done Wine is installed" : g == 2 ? "done Wine is installed, but this Wine needs a Wine Gecko (web pages inside Windows "
 				"programs) that this Rudolf OS does not know: it comes with an update of Rudolf OS" :
-				"done Wine is installed, but Wine Gecko (web pages inside Windows programs) could not be downloaded: choose Install Wine again to retry"); }
+				"done Wine is installed, but Wine Gecko (web pages inside Windows programs) could not be downloaded: it is tried again when a Windows program starts, or choose Install Wine again"); }
 		return r;
 	}
 	if (!strcmp(c, "remove")) {
