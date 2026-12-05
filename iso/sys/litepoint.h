@@ -176,4 +176,25 @@ static void lp_scene(int kind, double t, const LPGeo *G, LPScene *o)
 	}
 #undef Q
 }
+/* (1.6.3 Part 18, step 2; 1.6.3 Part 34, its native side) Reveal: the window, menu or pop-up is uncovered from its own middle
+   outward by a widening clip and covered back into it -- nothing faded, nothing scaled, nothing drawn. A window minimizing is
+   covered into its taskbar button instead of its middle (and restoring uncovers it from there); maximizing and restoring cover
+   the old box in, change its size once at the half-way point, then uncover the new one from its middle. The page's
+   revealSceneRaw (desktop/litepoint60.js) is this function's, one for one; a taskbar button has no transition of its own. */
+static void lp_reveal_scene(int kind, double t, const LPGeo *G, LPScene *o)
+{
+	memset(o, 0, sizeof *o); o->geo_to = 1;
+	LPRect f = G->f; double mx = f.x + f.w / 2, my = f.y + f.h / 2, e = lp_e(lp_c(t));
+#define RV(R, k, X, Y) do { o->clip = 1; o->cr.x = (X) - (R).w * (k) / 2; o->cr.y = (Y) - (R).h * (k) / 2; o->cr.w = (R).w * (k); o->cr.h = (R).h * (k); } while (0)
+	if (kind == LP_C2C || kind == LP_S2S || kind == LP_SMO || kind == LP_POP || kind == LP_CTX) { RV(f, e, mx, my); return; }
+	if (kind == LP_CLS || kind == LP_SMC) { RV(f, 1 - e, mx, my); return; }
+	if (kind == LP_MIN) { double px = lp_l(mx, G->bx, e), py = lp_l(my, G->by, e); RV(f, 1 - e, px, py); return; }
+	if (kind == LP_MAX || kind == LP_RES) { LPRect A = kind == LP_MAX ? G->f : G->s, N = kind == LP_MAX ? G->s : G->f;
+		double h = lp_e(lp_c(t < .5 ? t * 2 : (t - .5) * 2));
+		if (t < .5) { o->geo_to = 0; RV(A, 1 - h, A.x + A.w / 2, A.y + A.h / 2); }
+		else RV(N, h, N.x + N.w / 2, N.y + N.h / 2);
+		return; }
+#undef RV
+	/* (a taskbar button: no transition of its own: no clip, as the page's empty scene) */
+}
 #endif

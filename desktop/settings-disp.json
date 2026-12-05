@@ -597,6 +597,10 @@
    [
     "zoom",
     "Zoom"
+    ],
+    [
+    "reveal",
+    "Reveal"
    ]
   ],
   "dtrm": [
@@ -611,6 +615,10 @@
    [
     "zoom",
     "Zoom"
+    ],
+    [
+    "reveal",
+    "Reveal"
    ]
   ],
   "dtbacm": [

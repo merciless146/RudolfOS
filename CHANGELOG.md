@@ -170,6 +170,14 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   shrinks them back into it, the menu staying on screen until that has run. Nothing fades, and LitePoint's colour and light rows
   go while Zoom is chosen for windows. The native desktop lists Zoom as it lists Fade, "not on the native desktop yet", and still
   draws LitePoint until Zoom's picture-held drawing is built and measured (item 5).
+- New: **Reveal, a transitions suite** (docs/plan-1.6.3.md Part 18, step 2): Settings › Display Properties › Colours and theme
+  offers **Reveal** beside LitePoint and Fade, for windows and for menus. A window is uncovered from its own middle outward by a
+  widening clip and covered back into it; minimizing covers it into its taskbar button (restoring uncovers it from there), and
+  maximizing and restoring cover the old box in, change its size once, then uncover the new one from its middle. The start menu,
+  the taskbar's pop-ups and right-click menus are uncovered from their middle too, and closing them covers them back inward, kept
+  on screen until that has run. Nothing is faded, scaled or drawn, so the native desktop draws it too: its windows and menus are
+  uncovered and covered by the same clip as the page's, at the same moment (Fade and Zoom still wait there for their
+  pictures).
 - New: **Rudolf OS's own emoji font, Twemoji Mozilla, so Chromium, Lite and Native draw every emoji the same** (the VPN check's
   two network pop-up pictures, 2.86 % and 2.46 % against its 2 % limit): the image, every update and the check's own runners carry
   it, and it is in the repository with its licences (Apache-2.0 for its build, CC-BY-4.0 for Twemoji's art, the credit in Help ›

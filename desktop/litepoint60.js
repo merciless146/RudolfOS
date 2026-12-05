@@ -26,9 +26,9 @@ const LP_MS={c2c:240,s2s:240,max:200,min:240,res:200,cls:240,smo:200,smc:160,pop
 const LP_W={c2c:[.07,.29,.29,.35],s2s:[.06,.2,.22,.2,.32],max:[.07,.3,.3,.33],min:[.3,.22,.18,.3],res:[.3,.36,.34],cls:[.32,.3,.38],
  smo:[.15,.22,.24,.14,.25],smc:[.3,.22,.18,.3],pop:[.26,.28,.16,.3],ctx:[.07,.29,.29,.35],tbb:[.3,.3,.4]};
 /* (1.6.3 Part 18) the suites' table; later steps append entries, and the index order is the C enum's */
-const TR_LP=0,TR_FADE=1,TR_ZOOM=2;
-const TR_SUITES=['lp','fade','zoom'];
-const TR_SCENE=[lpSceneRaw,fadeSceneRaw,zoomSceneRaw];
+const TR_LP=0,TR_FADE=1,TR_ZOOM=2,TR_REVEAL=3;
+const TR_SUITES=['lp','fade','zoom','reveal'];
+const TR_SCENE=[lpSceneRaw,fadeSceneRaw,zoomSceneRaw,revealSceneRaw];
 function trScene(suite,kind,t,G){return TR_SCENE[suite](kind,t,G)}
 /* (Part 18, item 3) the suite chosen for a transition: Display Properties' two choices, windows and menus apart */
 const TR_MENUK=/^(smo|smc|pop|ctx|tbb)$/;
@@ -145,6 +145,26 @@ function zoomSceneRaw(kind,t,G){
  if(kind=='ctx'){const f=G.f,c=G.corner|0;o.zoom=lpL(.08,1,e);o.at=f?[c==1||c==2?f.x+f.w:f.x,c>=2?f.y+f.h:f.y]:mid;return o}
  return o   /* (a taskbar button: no transition of its own) */
 }
+/* (Part 18, step 2) Reveal: the element is uncovered from its own middle outward by a widening clip and covered back into
+   it -- nothing faded, nothing scaled, nothing drawn, so the cheapest on Native (an X shape clip, as LitePoint's fill).
+   A window minimizing is covered into its taskbar button instead of its middle (and restoring uncovers it from there);
+   maximizing and restoring cover the old box in, change its size once at the half-way point, then uncover the new one
+   from its middle. The start menu, the taskbar's pop-ups and right-click menus are uncovered from their middle too. A
+   taskbar button has no transition of its own. */
+function revealSceneRaw(kind,t,G){
+ const o={L:[],P:[],geo:'to',clip:null,lit:0},e=lpE(lpC(t)),mid=G.f?[G.f.x+G.f.w/2,G.f.y+G.f.h/2]:[0,0];
+ /* k of the box, about a point: at k=1 about its own middle it is the box itself; at k=0, nothing */
+ const grow=(R,k,C)=>({x:C[0]-R.w*k/2,y:C[1]-R.h*k/2,w:R.w*k,h:R.h*k}),c=R=>[R.x+R.w/2,R.y+R.h/2];
+ if(kind=='c2c'||kind=='s2s'){o.clip=grow(G.f,e,mid);return o}                     /* (from its middle outward) */
+ if(kind=='cls'){o.clip=grow(G.f,1-e,mid);return o}                                 /* (back into it) */
+ if(kind=='min'){const B=G.b||mid;o.clip=grow(G.f,1-e,[lpL(mid[0],B[0],e),lpL(mid[1],B[1],e)]);return o}   /* (into its taskbar button) */
+ if(kind=='max'||kind=='res'){const A=kind=='max'?G.f:G.s,N=kind=='max'?G.s:G.f,h=lpE(lpC(t<.5?t*2:(t-.5)*2));
+  if(t<.5){o.geo='from';o.clip=grow(A,1-h,c(A));return o}
+  o.geo='to';o.clip=grow(N,h,c(N));return o}
+ if(kind=='smo'||kind=='pop'||kind=='ctx'){o.clip=grow(G.f,e,mid);return o}
+ if(kind=='smc'){o.clip=grow(G.f,1-e,mid);return o}
+ return o   /* (a taskbar button: no transition of its own) */
+}
 function lpScene(kind,t,G){return trScene(TR_LP,kind,t,G)}   /* the dump harness and litepoint60_t.js */
 /* ---------- the colours: white, or the accent colour (lifted to glow on a dark desktop) ---------- */
 function lpCols(){if(!S.lpac||typeof acVariant!='function')return{glow:[205,228,255],core:'#f2f7ff'};
@@ -239,8 +259,8 @@ function lpHook(W){const el=W.el,tb=W.el.querySelector('.tb');if(!tb||el.__lp)re
 {const st=document.createElement('style');st.textContent=`#bar button.lplit{box-shadow:inset 0 0 0 999px rgba(242,247,255,calc(var(--lplit,1)*.55)),0 2px 0 0 rgba(205,228,255,var(--lplit,1))!important}`;document.head.appendChild(st)}
 /* ---------- Display Properties › Colours and theme: the transitions among the accent colour's places; their brightness ---------- */
 (function(){dispPanelS=__after(dispPanelS,function(c,W){const d=c.querySelector('.acplaces');if(!d)return;const m=d.querySelector('.acmsg');
- /* (1.6.3 Part 18, item 3) two choices: the suite for windows and the suite for menus (LitePoint, Fade, Zoom) */
- const suites=[['lp','LitePoint'],['fade','Fade'],['zoom','Zoom']];
+ /* (1.6.3 Part 18, item 3) two choices: the suite for windows and the suite for menus (LitePoint, Fade, Zoom, Reveal) */
+ const suites=[['lp','LitePoint'],['fade','Fade'],['zoom','Zoom'],['reveal','Reveal']];
  const tr=(lab,id,aria,k)=>{const r=document.createElement('div');r.className='r2';
   r.innerHTML=`<label for='${id}'>${lab}</label><select id='${id}' aria-label='${aria}'>${suites.map(([k2,n])=>optH(k2,n,S[k]||'lp')).join('')}</select>`;return r};
  const trs=tr('Window transitions','dtrs','How windows open, close, minimize and maximize','trs'), trm=tr('Menu transitions','dtrm','How the start menu, pop-ups and right-click menus open','trm');
@@ -256,7 +276,7 @@ function lpHook(W){const el=W.el,tb=W.el.querySelector('.tb');if(!tb||el.__lp)re
  q('#dtrs').onchange=e=>{liveSet(c,'trs',e.target.value);sync()};q('#dtrm').onchange=e=>liveSet(c,'trm',e.target.value);
  q('#dlpac').onchange=e=>{liveSet(c,'lpac',e.target.checked);sync()};q('#dlpacm').onchange=e=>liveSet(c,'lpacm',e.target.value);
  q('#dlpbr').oninput=e=>{liveSet(c,'lpbr',+e.target.value);out()};sync();out();
- if(m)m.textContent+=' Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %; Zoom grows it out of where it was opened and shrinks it back into its taskbar button. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).'},"litepoint60.js");})();
+ if(m)m.textContent+=' Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %; Zoom grows it out of where it was opened and shrinks it back into its taskbar button; Reveal uncovers it from its middle outward and covers it back inward. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).'},"litepoint60.js");})();
 /* ---------- (Part 17b, the owner, 2026-11-18) the start menu, the taskbar's pop-ups, right-click menus and its buttons ----------
    "Keep the positions/alignment for the start menu and other taskbar menus the way they currently are, but implement the
    transitions in an upward-moving direction if the taskbar is on the bottom, downward-moving if the taskbar is on the top,

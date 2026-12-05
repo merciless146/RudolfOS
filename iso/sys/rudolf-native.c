@@ -58,9 +58,9 @@
 #include "capfix.h"     /* (1.6.3.261129: a sample rate for the microphone, without which MediaRecorder records nothing) */
 
 /* (1.6.3 Part 18) the transition suites' table, as the page's TR_SCENE; later steps append entries in the page's order */
-enum { TR_LP, TR_SUITES };
+enum { TR_LP, TR_REVEAL, TR_SUITES };
 static void (*const TR_SCENE[TR_SUITES])(int, double, const LPGeo *, LPScene *) = {
-	lp_scene
+	lp_scene, lp_reveal_scene
 };
 static void tr_scene(int suite, int kind, double t, const LPGeo *G, LPScene *S)
 {
@@ -94,9 +94,18 @@ typedef struct {
 	int idlerest, idlemin;   /* (1.6.1 Part 23 C: idle windows give their memory back: -1 not chosen (on under 6 GB), 0, 1; after how many minutes, 0: 10) */
 	int lpac, lpbr; char lpacm[12];   /* (1.6.0 Part 17: the window transitions' colour, its shade, their light 0 to 100) */
 	int wtint;   /* (1.6.3 Part 36: Display Properties' "Colour the windows with the accent colour", off by default and off with high contrast) */
+	char trs[12], trm[12];   /* (1.6.3 Part 18; Part 34: the transitions' suite for windows and for menus, as Display Properties keeps it: lp, fade, zoom, reveal, none; the ones this desktop does not draw fall back to LitePoint) */
 } Settings;
 static Settings S;
 static void wt_names(const char **base, const char **tb, const char **bd);   /* (1.6.3 Part 36: the window colours, defined with the frames) */
+/* (1.6.3 Part 34) the suite chosen for a transition: windows and menus apart, as the page's lpSuite. Reveal draws only clips,
+   which this desktop has (X's shape); Fade's and Zoom's pictures need a compositor it does not have, so those, and None, are
+   LitePoint here until the shell draws them. */
+static int tr_suite(int kind)
+{
+	const char *v = (kind == LP_SMO || kind == LP_SMC || kind == LP_POP || kind == LP_CTX || kind == LP_TBB) ? S.trm : S.trs;
+	return v && !strcmp(v, "reveal") ? TR_REVEAL : TR_LP;
+}
 static gint64 LP_S2S_T;   /* (1.6.0 Part 17: when an app window's page last asked for another window: it opens side to side) */
 typedef struct { char k[KN], name[80], icon[48], kw[200], ic[24]; int x, menu; } App;   /* (x: it opens no window of the page's: a Linux or Windows program, a Library app run by rudolfd; menu: 0, a launcher kept out of the menus (Wine's loader: Open with only), which the start menu's search leaves out) */
 static App *APPS; static int NAPPS; static GHashTable *BG;   /* key -> "dark\nlight" */
@@ -4017,6 +4026,7 @@ static void settings_load(void)
 	char wp[64] = ""; jstr(s, "wpimg", wp, sizeof wp); n.wpimg = wp[0] != 0;
 	jstr(s, "icons", n.icons, sizeof n.icons); n.scale = (int)jnum(s, "scale", 100); if (n.scale < 75 || n.scale > 250) n.scale = 100;
 	n.lpac = jbool(s, "lpac"); jstr(s, "lpacm", n.lpacm, sizeof n.lpacm); n.lpbr = (int)jnum(s, "lpbr", 100);   /* (DEFS.disp lpac false, lpacm normal, lpbr 100) */
+	jstr(s, "trs", n.trs, sizeof n.trs); jstr(s, "trm", n.trm, sizeof n.trm);   /* (1.6.3 Part 18: the transitions' suites; Part 34: Reveal drawn here) */
 	n.nlv = (int)jnum(s, "nlv", 40); n.nlsched = jbool(s, "nlsched"); n.magz = jnum(s, "magz", 2);
 	n.nl = jbool(s, "nl"); n.dnd = jbool(s, "dnd"); n.nmute = jbool(s, "nmute"); n.sr = jbool(s, "sr"); n.mag = jbool(s, "mag"); n.vk = jbool(s, "vk"); n.touch = jbool(s, "touch"); n.vc = jbool(s, "vc"); { char cb[16] = ""; jstr(s, "cb", cb, sizeof cb); n.hc = !strcmp(cb, "contrast"); }
 	{ JV *dk = jprop(s, "darkui"); n.darkui = !(dk && dk->t == 1 && !dk->n); }   /* (S.darkui!==false) */
@@ -4027,6 +4037,7 @@ static void settings_load(void)
 	n.fs = (int)jnum(s, "fs", 13); jstr(s, "tx", n.tx, sizeof n.tx); jstr(s, "cb", n.cb, sizeof n.cb);   /* (the title bars' writing: the page's body font size and colour) */
 	if (!n.bs[0]) snprintf(n.bs, sizeof n.bs, "solid"); if (!n.b1[0]) snprintf(n.b1, sizeof n.b1, "#008080"); if (!n.b2[0]) snprintf(n.b2, sizeof n.b2, "#000080");
 	if (!n.tb[0]) snprintf(n.tb, sizeof n.tb, "bottom"); if (!n.wpfit[0]) snprintf(n.wpfit, sizeof n.wpfit, "fill"); if (!n.dm[0]) snprintf(n.dm, sizeof n.dm, "auto");
+	if (!n.trs[0]) snprintf(n.trs, sizeof n.trs, "lp"); if (!n.trm[0]) snprintf(n.trm, sizeof n.trm, "lp");
 	jstr(v, "acct", n.acct, sizeof n.acct); jstr(v, "wpacct", n.wpacct, sizeof n.wpacct); n.gen = jnum(v, "gen", 0); n.notes = (int)jnum(v, "notes", 0); n.wallpaper = jbool(v, "wallpaper");
 	JV *p = jprop(v, "pins"); for (int i = 0; i < 24; i++) { JV *o = jat(p, i); if (!o) break; if (o->t == 3) snprintf(n.pins[n.npins++], KN, "%s", o->s);  }
 	int moved = strcmp(n.tb, S.tb) != 0 || n.scale != S.scale; S = n; qs_keep(); ui_family(S.ff); snd_set(s);   /* (the desktop's sounds: report 2) */
@@ -7265,7 +7276,7 @@ static gboolean lp_tick(gpointer d)
 		if (R->c && !g_list_find(CLIENTS, R->c)) { R->on = 0; continue; }
 		if (R->pw && !gtk_widget_get_visible(R->pw)) { lp_finish(R); continue; }   /* (its menu closed meanwhile) */
 		double t = (now - R->t0) / (LP_MS[R->kind] * 1000.0); t = t < 0 ? 0 : t > 1 ? 1 : t; if (R->back) t = 1 - t;
-		LPScene sc; tr_scene(TR_LP, R->kind, t, &R->g, &sc);
+		LPScene sc; tr_scene(tr_suite(R->kind), R->kind, t, &R->g, &sc);
 		if (R->c && sc.geo_to && !R->sw) lp_switch(R);
 		if (R->back ? t <= 0 : t >= 1) { lp_finish(R); continue; }
 		any = 1;
@@ -7289,7 +7300,7 @@ static int lp_start(Client *c, int kind, int back, const LPGeo *g, int max_on)
 	if (c) lp_stop(c);
 	LPRun *R = NULL; for (int r = 0; r < LP_RUNS; r++) if (!LPR[r].on) { R = &LPR[r]; break; } if (!R) return 0;
 	memset(R, 0, sizeof *R); R->on = 1; R->kind = kind; R->back = back; R->c = c; R->g = *g; R->max_on = max_on; R->t0 = g_get_monotonic_time(); LP_LAST = R;
-	if (c) { LPScene sc; tr_scene(TR_LP, kind, back ? 1 : 0, g, &sc); c->lpclip = sc.clip; c->lpcr = sc.cr; frame_shape(c); desk_shadows(); }   /* (its first moment at once; its shadow with it) */
+	if (c) { LPScene sc; tr_scene(tr_suite(kind), kind, back ? 1 : 0, g, &sc); c->lpclip = sc.clip; c->lpcr = sc.cr; frame_shape(c); desk_shadows(); }   /* (its first moment at once; its shadow with it) */
 	if (!LP_TICK) LP_TICK = g_timeout_add(16, lp_tick, NULL);
 	state_write(); return 1;
 }
@@ -7366,7 +7377,7 @@ static void lp_menu_open(GtkWidget *pw, int wx, int wy, int kind, double x, doub
 	for (int r = 0; r < LP_RUNS; r++) if (LPR[r].on && LPR[r].pw == pw) lp_finish(&LPR[r]);
 	LPGeo g; memset(&g, 0, sizeof g); g.f.x = x; g.f.y = y; g.f.w = w; g.f.h = h; g.bx = bx; g.by = by; g.dir = lp_dir(); g.corner = corner;
 	if (!lp_start(NULL, kind, 0, &g, 0) || !LP_LAST) return;
-	LP_LAST->pw = pw; LP_LAST->wx = wx; LP_LAST->wy = wy; { LPScene sc; tr_scene(TR_LP, kind, 0, &g, &sc); lp_pw_shape(LP_LAST, &sc); }
+	LP_LAST->pw = pw; LP_LAST->wx = wx; LP_LAST->wy = wy; { LPScene sc; tr_scene(tr_suite(kind), kind, 0, &g, &sc); lp_pw_shape(LP_LAST, &sc); }
 }
 /* the start menu closing (gone at once): its frame folds back into the start button */
 static void lp_menu_closed(GtkWidget *pw, double x, double y, double w, double h)
