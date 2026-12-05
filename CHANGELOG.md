@@ -8,6 +8,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Changed: when rudolfd refuses a program that is not the desktop, the health log now names it: its program name, process and
+  memory group, beside its Linux user (the owner's ThinkPad logged "a program that is not the desktop (Linux user 1000) asked for
+  the system API: refused" every ~90 s from 2026-12-03 on, and nothing said which program). The name keeps only letters, digits
+  and `._-+/:`, so a program cannot shape the line with the name it gives itself; nothing about the refusal changes (peer59_t.sh 9a).
 - Fixed: a Windows program whose launcher names a folder that is not there (its `Path=`) is started in the account's home, as one
   with no folder named, instead of Debian's root: there it cannot find its files, and it ends at once with nothing useful said.
   A launcher whose folder is there is started in it, as before -- Starport GE's own names the account's Wine prefix, which Debian
