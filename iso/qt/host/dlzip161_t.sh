@@ -35,6 +35,11 @@ with zipfile.ZipFile(d + '/big.zip', 'w', zipfile.ZIP_DEFLATED) as z:
 with zipfile.ZipFile(d + '/many.zip', 'w') as z:
     for k in range(20005): z.writestr('f/%05d.txt' % k, '')
 open(d + '/notzip.zip', 'w').write('this is not a zip archive\n')
+# 1.6.3 Part 26, item 6: a damaged ZIP -- one byte of its first file's data flipped, so that file fails its checksum (compressed:
+# BusyBox's unzip checks the checksums of compressed files only, never of stored ones)
+with zipfile.ZipFile(d + '/damaged.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    z.writestr('first.txt', 'hello world ' * 100); z.writestr('sub/second.txt', 'second'); z.writestr('third.txt', 'third')
+b = bytearray(open(d + '/damaged.zip', 'rb').read()); b[30 + len('first.txt') + 10] ^= 1; open(d + '/damaged.zip', 'wb').write(bytes(b))
 EOF
 mkdir -p $T/z/outside
 for U in infozip busybox; do
@@ -62,6 +67,17 @@ for U in infozip busybox; do
 	ok "$U: the hidden folder is gone, nothing else left" "$([ -z "$(ls -A $A | grep '^\.')" ] && echo 1)" "$(ls -A $A)"
 	ok "$U: the lines kept for rudolfd (no progress lines)" "$(grep -q '^file Made Up Game/readme.txt	' $DLZIP_OUT && ! grep -q '^progress' $DLZIP_OUT && tail -1 $DLZIP_OUT | grep -qx 'done 6 8042' && echo 1)" "$(cat $DLZIP_OUT)"
 	[ $ROOT = 1 ] && ok "$U: unpacked as the desktop user, not as root" "$([ "$(stat -c %U "$A/level 1.dat")" = $ME ] && [ "$(find $A -user root | wc -l)" = 0 ] && echo 1)" "$(ls -ln $A)"
+	# 1.6.3 Part 26, item 6: a damaged archive named as damaged, before anything is written
+	o=$($SH $P list $T/z/damaged.zip 2>&1)
+	if [ $U = busybox ]; then ok "$U: list: a damaged ZIP says so (damaged 1: BusyBox stops at the first)" "$(echo "$o" | grep -q '^damaged 1' && echo "$o" | grep -q '^total 3 ' && echo 1)" "$o"
+	else ok "$U: list: a damaged ZIP says so, naming the file (damaged 1 first.txt)" "$(echo "$o" | grep -qx 'damaged 1 first.txt' && echo "$o" | grep -q '^total 3 ' && echo 1)" "$o"; fi
+	o=$($SH $P list $T/z/game.zip 2>&1); ok "$U: list: a whole ZIP says nothing of it" "$(! echo "$o" | grep -q '^damaged' && echo 1)" "$o"
+	o=$(DLZIP_TEST_MAX=10 $SH $P list $T/z/damaged.zip 2>&1); ok "$U: list: past DLZIP_TEST_MAX it is not tested there (the extraction does)" "$(! echo "$o" | grep -q '^damaged' && echo 1)" "$o"
+	before=$(ls -A $A | sort | tr '\n' ' ')
+	o=$(run damaged.zip); ok "$U: extract: refused as damaged, the file named, nothing extracted (no file of it, no hidden folder)" "$(echo "$o" | tail -1 | grep -q '^error This ZIP is damaged: 1 file(s) in it fail their checksum (first.txt)\. Nothing was extracted\.$' && [ "$(ls -A $A | grep -v '^damaged.zip$' | sort | tr '\n' ' ')" = "$before" ] && echo 1)" "$o $(ls -A $A)"
+	B2=$T/dmg; rm -rf $B2; mkdir -p $B2; [ $ROOT = 1 ] && chown $ME $B2; cp $T/z/damaged.zip $B2/; [ $ROOT = 1 ] && chown $ME $B2/damaged.zip
+	o=$(printf '%s\n%s\n%s\n' "$B2/damaged.zip" "$B2" beside > $T/list; $SH $P extract $T/list 2>&1)
+	ok "$U: beside: no folder made for a damaged ZIP, nothing hidden left" "$(echo "$o" | tail -1 | grep -q '^error This ZIP is damaged' && [ "$(ls -A $B2)" = damaged.zip ] && echo 1)" "$o $(ls -A $B2)"
 	# refused
 	# (BusyBox's unzip drops ".." and a leading "/" from the names itself, also in its list: those land inside the folder)
 	o=$(run dotdot.zip); if [ $U = busybox ]; then ok "$U: an entry with .. lands inside (BusyBox drops the ..)" "$(echo "$o" | grep -q '^file escape.txt	escape.txt	7$' && echo 1)" "$o"

@@ -8,6 +8,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: a damaged ZIP kept on the disk is named as damaged, and nothing of it is extracted (1.6.3 Part 26, item 6). Rudolf
+  OS's unzip (BusyBox's) ends with 1 at a file that fails its checksum, which was taken for a warning: the files before it were
+  kept and the rest silently missing. Now every checksum failure is noted as it unpacks, and the extraction stops with "This ZIP
+  is damaged: 1 file(s) in it fail their checksum (first.txt). Nothing was extracted." Its hidden folder goes, and no file of it
+  is moved into place. Archive Manager also tests an archive up to 128 MB as it lists it (`unzip -t`; rudolfd's `dl/zip`
+  answers `damaged` and `damagedNames`), says so in its window and keeps Extract off. (BusyBox's unzip checks compressed
+  files only; a stored file's checksum is checked where Info-ZIP's unzip is used.) (dlzip161_t.sh, dlzip161api_t.sh 57, 58,
+  dlzip61_t.js 41.)
 - Fixed: Oracle without its real tabs ("github.com opened in a browser window": sign-ins sent to a separate window) on a
   computer whose browser profile had lost its copy of the shell (the owner's ThinkPad: Default/iwa empty while Chromium still
   had the shell installed, so "Failed to parse integrity block" at every start, and Chromium started with the shell's file does

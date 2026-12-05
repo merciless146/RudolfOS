@@ -40,7 +40,7 @@ const api = (a, q, post, body) => { const p = new URLSearchParams(q || ''); CALL
   if (a == 'dl/home') { const r = {ok: true, items: ls(dirOf('home', p.get('acct')))}; if (J.pending && J.pending == p.get('acct')) r.unzip = true; return r }
   if (a == 'dl/zip') { if (!DISK.has(p.get('path') || dirOf('home', p.get('acct')) + '/' + p.get('name'))) return {ok: false, error: 'the file is not there any more', _code: 404};
     const items = [{name: 'Made Up Game/', size: 0, dir: true}, ...J.zip.map(([n, c]) => ({name: n, size: c.length, dir: false})), {name: 'Made Up Game/empty/', size: 0, dir: true}];
-    return {ok: true, items, more: false, total: items.length, bytes: J.zip.reduce((s, x) => s + x[1].length, 0)} }
+    return Object.assign({ok: true, items, more: false, total: items.length, bytes: J.zip.reduce((s, x) => s + x[1].length, 0)}, J.damaged || {}) }   // (1.6.3 Part 26, item 6: J.damaged)
   if (a == 'dl/unzip') { if (!post) return {ok: false, error: 'use POST', _code: 400};
     if (p.get('stop') == '1') { J.stopReq = 1; return {ok: true, message: 'stopping'} }
     if (J.job) return {ok: false, error: 'another task is still running, try again in a moment', _code: 409};
@@ -123,6 +123,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const after = CALLS.slice(before);
   f = await q(`(()=>{const D=node(downloadsPath());return {top:Object.keys(D).sort(),lvl:dlRefInfo(D.GAME['MADE UP GAME'].DATA['LEVEL 1.DAT'])}})()`);
   ok('11. dlScope leaves references in sub-folders of Downloads where they are (not moved to the top)', f.top.join() == 'GAME,GAME.ZIP,README.TXT' && f.lvl && f.lvl.p == AD + 'level 1.dat', f);
+  // 1.6.3 Part 26, item 6: a damaged archive is named as damaged in its window, and its Extract buttons stay off
+  J.job = null; J.pending = ''; J.damaged = {damaged: 1, damagedNames: 'first.txt'};
+  await q(`(()=>{const o=openersFor(${ZP}).find(x=>x[1]=='Archive Manager');o[4](${ZP});return 1})()`); await wait(900);
+  const dw = await q("(()=>{const st=[...document.querySelectorAll('.dlzs')].at(-1);return {s:st.textContent,x:[...document.querySelectorAll('.dlzx')].at(-1).disabled,t:[...document.querySelectorAll('.dlzt')].at(-1).disabled}})()");
+  J.damaged = null;
+  ok('41. a damaged archive: named as damaged in its window (how many files, which); Extract here and Extract to… stay off', /^This archive is damaged: 1 file\(s\) in it fail their checksum \(first\.txt\)\. It cannot be extracted; download it again\.$/.test(dw.s) && dw.x && dw.t, dw);
   ok('12. ...not renamed on the disk, nothing deleted, nothing taken in again (dlAdopt knows them)', !after.some(c => /to=rename|to=del/.test(c)) && DISK.has(AD + 'level 1.dat') && DISK.has(AD + 'x.bin') && !(await q("Object.keys(node(downloadsPath())).some(k=>/LEVEL|X\\.BIN/.test(k))")), after.filter(c => /dl\/file/.test(c)));
   // 13. a nested file deleted, the Trash emptied: its file deleted from the disk after two looks, the others kept
   await q(`(()=>{trashPut([[...downloadsPath(),'GAME','MADE UP GAME','DATA','LEVEL 1.DAT']]);return 1})()`); await q("dlReconcile()"); await wait(200);

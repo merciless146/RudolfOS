@@ -39,6 +39,11 @@ async function dlZipWin(path){const nm=path.at(-1),z=dlzOf(path);
  list.textContent='';list.appendChild(t);
  const nf=j.more?j.total-items.filter(x=>x.dir).length:files.length;
  stat.textContent=`${nf.toLocaleString()} file(s), ${fmtB(j.bytes||0)} unpacked, in ${nm}`+(j.more||items.length>3000?` (the first ${Math.min(3000,items.length).toLocaleString()} of ${j.total.toLocaleString()} entries are shown; Extract here unpacks them all)`:'');
+ /* 1.6.3 Part 26, item 6: a damaged archive is named as damaged before anything is written, and not offered for extraction (rudolfd
+    tests archives up to 128 MB as it lists them; a larger one is tested as it is extracted, which then stops and keeps nothing) */
+ if(j.damaged!=null){const k=+j.damaged||0,w=String(j.damagedNames||'');
+  stat.textContent=`This archive is damaged: ${k?k.toLocaleString()+' file(s) in it fail their checksum'+(w?' ('+w+')':''):'it could not be read to its end'}. It cannot be extracted; download it again.`;
+  stat.style.color='#b91c1c';return W}
  bx.disabled=tx.disabled=false;return W}
 /* Extract here */
 async function dlZipExtract(path,into,same){const nm=path.at(-1),z=dlzOf(path),parent=path.slice(0,-1),acct=!!(z&&z.acct);

@@ -183,4 +183,19 @@ ok "53. a Downloads that is a per-account Linux user's (1001): listed and kept f
 chown 0:0 $L4; ln -s /etc $T/etclink; o=$(DLZIPAPI_X=1 $T/t $T/etclink $T/dlzip.sh 'GET incoming')
 ok "54. ...while a system folder reached through a link is still refused" "$(! echo "$o" | grep -q '"name":' && echo 1)" "$o"
 rm -f /run/rudolf/home-session
+# 1.6.3 Part 26, item 6: a damaged ZIP named as damaged in its list, and its extraction refused with nothing written
+t 'POST unzipped' >/dev/null
+python3 -I - $A <<'EOF2'
+import sys, zipfile
+d = sys.argv[1]
+with zipfile.ZipFile(d + '/dmg.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    z.writestr('first.txt', 'hello world ' * 100); z.writestr('second.txt', 'second')
+b = bytearray(open(d + '/dmg.zip', 'rb').read()); b[30 + len('first.txt') + 10] ^= 1; open(d + '/dmg.zip', 'wb').write(bytes(b))
+EOF2
+chown 1000:1000 $A/dmg.zip; ls $A > $T/before
+o=$(t 'GET zip?name=dmg.zip&acct=u-ann' 'GET zip?name=game.zip&acct=u-ann')
+ok "57. dl/zip names a damaged ZIP as damaged (how many, which); a whole one says nothing of it" "$(echo "$o" | sed -n 1p | grep -q '"damaged":1,"damagedNames":"first.txt"}$' && ! echo "$o" | sed -n 2p | grep -q damaged && echo 1)" "$o"
+o=$(t 'POST unzip?name=dmg.zip&acct=u-ann' wait 'GET unzipped'); ls $A > $T/after
+ok "58. ...its extraction ends in an error naming it, and nothing of it is in the folder" "$(echo "$o" | tail -1 | grep -q '"end":"error This ZIP is damaged: 1 file(s) in it fail their checksum (first.txt). Nothing was extracted."' && cmp -s $T/before $T/after && echo 1)" "$o $(diff $T/before $T/after)"
+t 'POST unzipped' >/dev/null
 echo "$((N-F))/$N passed"; [ $F = 0 ]
