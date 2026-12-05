@@ -24,5 +24,5 @@ jobs:
         run: |
           (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
           for t in viewsource163_t.js oracle58_t.js engine57_t.js orareader61_t.js; do echo "== $t"; node iso/qt/shell2/$t $CHROME_BIN || exit 1; done
-      - name: Lite's shell (rudolf-webkit: op source)
+      - name: "Lite's shell (rudolf-webkit, op source)"
         run: gcc -O2 -Wall -Wno-deprecated-declarations -o /tmp/rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
