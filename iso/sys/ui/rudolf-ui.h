@@ -29,6 +29,7 @@
 typedef struct {
 	char accent[16], acfg[8], ff[64], lang[8], tx[16], dm[16];
 	int dark, fs, hc, scale;   /* dark: the page's html.dark (S.darkui and light or dark); fs: Display Properties' font size (px) */
+	int wtint;   /* (1.6.3 Part 36) Display Properties' "Colour the windows with the accent colour" (and never with high contrast) */
 	double z, gen;             /* z: the display scaling (scale / 100) */
 	char family[96];           /* the Font setting's family as the page writes it (uiFontStack) */
 } RuiSettings;
