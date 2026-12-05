@@ -1,6 +1,6 @@
 /*
  * librudolf-ui - what every native app of Rudolf OS needs and the desktop page already has (1.6.2, docs/plan-1.6.2.md Part 39
- * step 1; docs/plan-2.0.md "How a native app is built"). C and GTK 3, as rudolf-native; linked into each app (/usr/bin/rudolf-APP).
+ * step 1; docs/plan-3.0.md "How a native app is built"). C and GTK 3, as rudolf-native; linked into each app (/usr/bin/rudolf-APP).
  *
  *   - the look: a GTK 3 CSS theme made at build time from the page's own styles (mkui.py: buttons, fields, the tabs, headings,
  *     the message line, dialogs; light and dark; the accent colour by the page's rules, acVariant and acInk; Display Properties'

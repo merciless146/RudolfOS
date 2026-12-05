@@ -1,17 +1,23 @@
-# Rudolf OS 2.0: the apps become native (added on 2026-11-13)
+# Rudolf OS 3.0: the apps become native (added on 2026-11-13)
+
+**Now 3.0** (the owner, 2026-12-05 16:28 UTC: "Re-designate the WendigOS 2.0's plan as 3.0, since the development of Rudolf
+will likely continue beyond 1.x version designations"): this plan was 2.0's, `docs/plan-2.0.md`, until then. Its contents are
+unchanged; where it said 2.0 it says 3.0, except in the owner's own words, which are quoted as they were said. Rudolf OS goes
+on past 1.x on its own numbers, so 2.x is Rudolf OS's (the 6.18 longterm kernel and X11 line), not WendigOS's. The `kryptonite`
+branch, its workflows and the logo folder keep their names.
 
 Asked for on 2026-11-13: the whole of Rudolf OS as built so far converted to the native desktop. The shell first
 (docs/plan-1.6.0.md Part 12: everything the web desktop's shell has, Native the default), then every app rewritten as a
-native program, one at a time, in this plan. 2.0 is released when the apps in waves 1 to 3 are native.
+native program, one at a time, in this plan. 3.0 is released when the apps in waves 1 to 3 are native.
 **Its name: WendigOS** (the owner, 2026-11-22: "Rudolf Kryptonite is going to receive a name-change. WendigOS will be the
-new name, standing for Wayland-ENhanced Driver-Integrated Gaming Operating System"): Rudolf OS 2.0, code-named WendigOS.
+new name, standing for Wayland-ENhanced Driver-Integrated Gaming Operating System"): Rudolf OS 3.0, code-named WendigOS.
 The `kryptonite` branch, its workflows and the logo folder keep their names; a new logo comes in a step of its own.
 Before: (the owner, 2026-11-20: "Rudolf's 2.0 version with the 7.3 kernel and Wayland will be
-called Rudolf Kryptonite"): 2.0 on the newest kernel (7.3 and later) with Wayland. 1.6.x on the 6.18 LTS with X11 keeps
+called Rudolf Kryptonite"): 3.0 on the newest kernel (7.3 and later) with Wayland. 1.6.x on the 6.18 LTS with X11 keeps
 the name Rudolf OS.
-2.0 also brings the phone's own build, on the hardware 1.6.1 proves ("The phone build", below).
+3.0 also brings the phone's own build, on the hardware 1.6.1 proves ("The phone build", below).
 
-**What 2.0 owns, from the gap analysis (the owner, 2026-11-28):** gaps 3, 5 and 9 of `docs/gap-analysis-1.6.3.md` are
+**What 3.0 owns, from the gap analysis (the owner, 2026-11-28):** gaps 3, 5 and 9 of `docs/gap-analysis-1.6.3.md` are
 this plan's — the newest kernel and the "next" channel (below), Wayland (below), and Waydroid, which the phone build
 carries. Gaps 1, 2, 4, 6, 7 and 8 are `docs/plan-1.6.4.md`'s; File Explorer's step 1 (the window, the folders, the
 drives) comes forward out of wave 2 into 1.6.4, Part 6, and the rest of that app stays here.
@@ -68,7 +74,7 @@ app of the same kind is typically 15 to 40 MB.
   shortcuts, its files, its settings, what its browser tests check), screenshots compared side by side under Xvfb.
 - **Until an app is native, its web version opens** in a one-app WebKit window as in 1.6.0. When the native version
   passes, the start menu, the pins, file associations and Open with point to it; its web version stays in the page for
-  Chromium and Lite until 2.0 decides their future (below).
+  Chromium and Lite until 3.0 decides their future (below).
 
 ## The order
 Small and much used first, so the way of building is proved on easy apps before the large ones.
@@ -103,21 +109,21 @@ associations switched once it passes, a CHANGELOG line, and its memory at idle w
 web version (the PR says both). The release build compiles every native app and fails if one is missing from the base
 layer or over its budget.
 
-## What 2.0 decides when wave 3 is done
+## What 3.0 decides when wave 3 is done
 - Whether Chromium and Lite (the web desktop) stay in the system layer as fallbacks, or move to a recovery-only role,
   or go. Until then they stay, and Native gives up to Chromium as in 1.5.9.
 - Whether the web desktop is kept as the browser build (Rudolf OS in a browser tab) and the phone web app, or retired.
 - Wayland (docs/plan-1.5.9.md 12.2: X11 for now): planned below ("Wayland", added on 2026-11-15); its switch for
   new installations is decided at its stage W5.
 
-## Measurements that close 2.0
+## Measurements that close 3.0
 On the Vivobook, at idle and with the five most used apps open: memory used, start to the desktop, power on battery;
 against 1.5.9's table. Target: idle under 700 MB used, five apps open under 1 GB.
 
 ## Wayland (added on 2026-11-15)
 Asked for on 2026-11-15: "Plan the Wayland migration for 2.0", after comparing Wayland with X11 for Rudolf OS. The
 recommendation then: X11 through 1.6.x (Native finished, several monitors with RandR as docs/plan-1.6.1.md Part 1
-says, cellular), Wayland in 2.0 with the native apps and the mobile build.
+says, cellular), Wayland in 3.0 with the native apps and the mobile build.
 
 **Why:** apps of one account can no longer read each other's windows and keystrokes or send each other input (on X11
 any client of the display can); tear-free drawing; per-display and fractional scaling; touch, gestures and the
@@ -227,17 +233,17 @@ the security model do not change. Native, Chromium and Lite all run on it; X11 s
 - **W5, the switch:** decided by the owner after the betas; X11 kept as the fallback session for at least two releases,
   then reconsidered. The mobile build is Wayland from its start.
 
-### Order with the rest of 2.0
+### Order with the rest of 3.0
 W0 can run at any time (it changes nothing). W1 to W3 come after wave 1 (librudolf-ui proved), so the native apps are
-written once for both sessions, and alongside wave 2. W4 and W5 with wave 3's end, before 2.0's closing measurements.
+written once for both sessions, and alongside wave 2. W4 and W5 with wave 3's end, before 3.0's closing measurements.
 
 ## The newest kernel and the "next" channel (added on 2026-11-20)
 The owner, 2026-11-20, after asking which kernel suits a high-end machine with Wayland, and whether mobile development can
 be done on 1.6's 6.18 LTS with X11 and also on a 7.3 build with Wayland: "Keep the 7.3 kernel development and Wayland as
-2.0 items. Add everything else to 1.6.1."
+3.0 items. Add everything else to 1.6.1."
 
 - **Two kernel tracks.** 1.6.x stays on the 6.18 longterm kernel (the newest LTS, `grep '^6\.18\.'` in
-  rudolf-release.yml): everyday and older computers, the recovery system. 2.0's work runs on the newest stable kernel
+  rudolf-release.yml): everyday and older computers, the recovery system. 3.0's work runs on the newest stable kernel
   (7.3.x on 2026-11-20, then 7.4 once it has settled): newer graphics drivers (7.2: AMD HDMI 2.1 FRL, Intel Arc; 7.3: NVK
   video decode, Valve's AMD reset and memory work), new hardware earlier, the 2026 Steam Controller and MSI Claw drivers,
   and the Wayland compositors' HDR and variable-refresh needs.
@@ -255,12 +261,12 @@ be done on 1.6's 6.18 LTS with X11 and also on a 7.3 build with Wayland: "Keep t
 - **NVIDIA's own driver (docs/plan-1.6.1.md Part 19), on "next":** its module must build against each new kernel; the
   channel takes a new kernel only once it does (as Bazzite does), and says so in the build's notes.
 - **Its logo** (the owner, 2026-11-20): Rudolf's logo in carbon-fibre off-black instead of white, the glowing nose green
-  instead of red (made while 2.0 was Rudolf Kryptonite; WendigOS's own logo is a later step): iso/systools/kryptonite/ (kryptonite_logo.py draws it from the logo's own paths). Used wherever
+  instead of red (made while 3.0 was Rudolf Kryptonite; WendigOS's own logo is a later step): iso/systools/kryptonite/ (kryptonite_logo.py draws it from the logo's own paths). Used wherever
   WendigOS shows its own logo (its boot splash, About, the "next" channel's page); 1.6.x keeps the white logo.
 - **The cost:** two release builds and two versions to test; the owner's rule for every session (same_t.sh's screenshots
   and the behaviour scripts) runs on both tracks.
 - **Order:** the channel and the kernel switch first (nothing else changes for stable and beta); W0 measured on it; then
-  the Wayland stages as above. When 2.0 (WendigOS) is released, "next" becomes stable and 1.6.x keeps the LTS for older computers
+  the Wayland stages as above. When 3.0 (WendigOS) is released, "next" becomes stable and 1.6.x keeps the LTS for older computers
   for at least two releases.
 
 ## The phone build (added on 2026-11-15)
@@ -271,7 +277,7 @@ people can carry: Rudolf OS's own phone interface, built once for Wayland and th
 for X11 and the web pages first and then again. The owner's rule holds: the phone's apps look and work as their
 desktop versions do, laid out for a small touch screen.
 
-**Why it waits for 2.0:** Wayland handles what a phone needs (touch gestures, rotation, scaling for a small sharp
+**Why it waits for 3.0:** Wayland handles what a phone needs (touch gestures, rotation, scaling for a small sharp
 screen, the input method for the on-screen keyboard, drawing only what changes, which saves power), and the native apps
 fit a phone's memory and battery (a web app today: Settings 195 MB; a native one 15 to 40 MB). The phone build is
 Wayland from its start (W1 to W3 below) and uses the native apps as each wave makes them.
@@ -301,13 +307,13 @@ Wayland from its start (W1 to W3 below) and uses the native apps as each wave ma
   list of apps that work and that refuse kept in the docs.
 - **Oracle** on the phone (WebKit or Chromium on Wayland, chosen by W0's measurements), with the phone's layout.
 
-### Order with the rest of 2.0
+### Order with the rest of 3.0
 1. 1.6.1's stage 1 done (the phone's hardware proven, its standby measured).
 2. W1 to W3 (the compositor, the system around it, the apps on Wayland) on the desktop, with the phone layout's shell
    started alongside W1 on the phone itself.
 3. Wave 1's native apps, then the phone's Phone, Messages and Contacts, then wave 2 with touch layouts.
 4. The first phone beta: the shell, the phone's apps and wave 1 and 2's apps with touch layouts, Waydroid, the camera.
-5. Whether the phone build is released with desktop 2.0 or after it: the owner's decision after its betas.
+5. Whether the phone build is released with desktop 3.0 or after it: the owner's decision after its betas.
 
 ### Tests
 - **QEMU (aarch64)** with a phone-sized screen, a touch screen and the stand-in modem (1.6.0's): the shell's gestures,
@@ -323,8 +329,8 @@ a day's mixed use; start to the lock screen; each against the same phone on Andr
 
 ## Oracle: website passwords, and perhaps blocking (added on 2026-11-16)
 docs/plan-oracle.md: item 4 (a password manager for websites, in the account's keyring, with its own security review) is
-suggested for 2.0, and item 5 (ad and tracker blocking) if it is not done in 1.6.1. Item 6 (Oracle's
-extensions, from a reviewed list in the Library, signed with its key) is suggested for 2.0 too; its first stage could
+suggested for 3.0, and item 5 (ad and tracker blocking) if it is not done in 1.6.1. Item 6 (Oracle's
+extensions, from a reviewed list in the Library, signed with its key) is suggested for 3.0 too; its first stage could
 start in 1.6.1. The owner decides.
 
 ## Moved from 1.6.2: the mobile and gaming parts (added on 2026-11-22)
@@ -343,7 +349,7 @@ switches, or on the `kryptonite` branch while they cannot share main.
 hardware is there. 19b with the owner whenever games are measured, on WendigOS's kernel too.
 
 #### 4. The first phone, stage 1: the hardware (from 1.6.0 "Not in 1.6.0", and docs/plan-1.5.8.md 8.3)
-The phone's hardware made to work, on today's native desktop; its interface is 2.0's (stage 2).
+The phone's hardware made to work, on today's native desktop; its interface is 3.0's (stage 2).
 - **One well-supported phone first:** a used PinePhone Pro (discontinued in August 2025, but its hardware is the best
   supported by mainline Linux and its modem, the Quectel EG25-G, has working VoLTE: Part 7), with the OnePlus 6/6T
   after it (its VoLTE does not work yet in postmarketOS). Bought and chosen by the owner.
@@ -369,7 +375,7 @@ The phone's hardware made to work, on today's native desktop; its interface is 2
   and receives texts, sleeps and wakes for a call, and its standby battery drain is measured (Part 6), all written in
   docs/testing.md.
 - **On 1.6's kernel and X11 (2026-11-20):** stage 1 is built on 1.6.x (the 6.18 LTS, X11, ARM64); the phone's own build
-  and interface move to 2.0's "next" channel (the newest kernel, Wayland). A phone with 8 GB for the full desktop and
+  and interface move to 3.0's "next" channel (the newest kernel, Wayland). A phone with 8 GB for the full desktop and
   Wayland testing: the OnePlus 6T (8 GB), Snapdragon 845 as the OnePlus 6, started through U-Boot's UEFI from its boot
   partition; its VoLTE (needed for calls on T-Mobile) does not work yet, so the PinePhone Pro stays the phone for calls.
   The Fairphone 5 (8 GB) to watch as its mainline support matures. Phones running on Android's drivers (Furi Labs FLX1s+,
@@ -387,9 +393,9 @@ modem.
 Asked for on 2026-11-15, after comparing 1.6.1 with Android: the items that decide whether someone could carry a
 Rudolf phone every day. Each is measured on the first phone (Part 4) and compared with the same phone on Android
 where it can be. **Split (owner, 2026-11-15):** 1.6.1 does what the hardware decides (marked *1.6.1* below: the
-measurements, calls with the carrier, the modem's sleep); the parts people use every day are 2.0's phone build
-(marked *2.0*), since they are built on Wayland and the native apps.
-- *2.0, measured in 1.6.1.* **Android apps through Waydroid, made dependable:** set up from Settings, apps from F-Droid and an app store the
+measurements, calls with the carrier, the modem's sleep); the parts people use every day are 3.0's phone build
+(marked *3.0*), since they are built on Wayland and the native apps.
+- *3.0, measured in 1.6.1.* **Android apps through Waydroid, made dependable:** set up from Settings, apps from F-Droid and an app store the
   owner chooses, their windows and notifications in Rudolf's own; a list of apps that work and that refuse (banking
   apps that check the device), kept in the docs. Measured on the Vivobook first (docs/plan-1.6.0.md: "Waydroid
   measured on the Vivobook with Lite before it is offered").
@@ -399,9 +405,9 @@ measurements, calls with the carrier, the modem's sleep); the parts people use e
 - *1.6.1.* **Calls with the carrier:** voice calls over 4G (VoLTE) where the modem and carrier allow, Wi-Fi calling if the
   carrier offers it, a call to a real phone and an emergency-call check on each device (Part 4), the call's sound
   through the earpiece, speaker and a headset.
-- *2.0 (the cameras detected in 1.6.1).* **The camera:** photos and video with the phone's cameras (libcamera), in a Camera app; quality compared with
+- *3.0 (the cameras detected in 1.6.1).* **The camera:** photos and video with the phone's cameras (libcamera), in a Camera app; quality compared with
   Android's on the same phone.
-- *2.0 (readable in 1.6.1).* **The phone's sensors and hardware:** auto-rotation, proximity (the screen off at the ear), brightness, GPS for maps
+- *3.0 (readable in 1.6.1).* **The phone's sensors and hardware:** auto-rotation, proximity (the screen off at the ear), brightness, GPS for maps
   and weather, the fingerprint reader where the phone has one, vibration.
 - *2.0.* **Messaging apps people need:** what works through Waydroid or the web (Signal, WhatsApp Web), and what does not,
   said plainly in the docs.
@@ -651,8 +657,8 @@ leaving them to fail:
 - **Never:** anything that hides Linux, a virtual machine or a changed kernel from an anti-cheat.
 
 
-## Shelved beyond 2.0: Windows beside WendigOS, offered at first boot (added on 2026-11-29)
-**WendigOS's work, not in 2.0** (the owner, 2026-11-29 13:40 CST: "Shelve this as a possibility beyond 2.0's release.
+## Shelved beyond 3.0: Windows beside WendigOS, offered at first boot (added on 2026-11-29)
+**WendigOS's work, not in 3.0** (the owner, 2026-11-29 13:40 CST: "Shelve this as a possibility beyond 2.0's release.
 Research on it will continue after licensing and copyright can be confirmed to be a non-issue. If I can get confirmation,
 we will go ahead with the side-by-side as an optional install/implementation at WendigOS's first boot setup wizard.").
 - **Why:** no small or rebuilt Windows kernel satisfies kernel anti-cheat. It checks for Microsoft's own signed kernel, a

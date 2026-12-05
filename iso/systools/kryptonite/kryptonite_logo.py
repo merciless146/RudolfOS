@@ -1,4 +1,4 @@
-# Rudolf Kryptonite's logo (2.0): Rudolf's logo in carbon-fibre off-black with a glowing green nose.
+# Rudolf Kryptonite's logo (3.0): Rudolf's logo in carbon-fibre off-black with a glowing green nose.
 # The owner, 2026-11-20: "Rudolf's logo, but ... carbon-fibre off-black instead of white. The glowing red nose will be
 # green instead." Drawn here from ../backgrounds59/rudolf-logo.json (the logo's own traced paths); nothing else is used.
 # python3 kryptonite_logo.py ../backgrounds59/rudolf-logo.json OUTDIR [SIZE]

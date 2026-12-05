@@ -694,7 +694,7 @@ Native at idle runs no WebKit page at all (the shell is drawn by rudolf-native).
 once, just after Settings opened (its animated previews): to be read again. Still to read: Lite with an app open, FNF
 on each engine. **The decision (2026-11-13, the owner): Rudolf OS goes native**: the shell reaches the web desktop's
 features and becomes the default in 1.6.0 (docs/plan-1.6.0.md Part 12), then the apps are rewritten natively one by
-one for Rudolf OS 2.0 (docs/plan-2.0.md).
+one for Rudolf OS 2.0 (docs/plan-3.0.md).
 
 ### 12.3b Step 7: Native (test)'s bugs seen on the Vivobook (2026-11-13), fixed in 1.5.9
 1. At the first start the wallpaper is the colours (teal): the copy of a picture of your own

@@ -1,5 +1,5 @@
 /*
- * rudolf-taskmgr - Task Manager, native (1.6.2, docs/plan-1.6.2.md Part 39 step 2; docs/plan-2.0.md wave 1), with librudolf-ui.
+ * rudolf-taskmgr - Task Manager, native (1.6.2, docs/plan-1.6.2.md Part 39 step 2; docs/plan-3.0.md wave 1), with librudolf-ui.
  * The web Task Manager (desktop/tm26.js, tmtop57.js, apps57.js's tmApps57, tools56.js's Developer Console) as a program of its own:
  * every tab (Apps, Processes, Performance, System, Hardware, Startup), column, sort, search box, action and footer button, from the
  * same rudolfd requests (stats, processes, net, system, memory/breakdown, apps/running, proc/end, service/restart, memory/dropcache,

@@ -410,7 +410,7 @@ static void pattern_bg(cairo_t *cr, int w, int h)
 		cairo_set_source(cr, g); cairo_paint(cr); cairo_pattern_destroy(g); return;
 	}
 	if (!strcmp(bs, "radial")) {
-		double r = sqrt((double)w * w + (double)h * h) / 2; cairo_pattern_t *g = cairo_pattern_create_radial(w / 2.0, h * .4, 0, w / 2.0, h * .4, r);
+		double r = sqrt((double)w * w + (double)h * h) / 2; cairo_pattern_t *g = cairo_pattern_create_radial(w / 3.0, h * .4, 0, w / 3.0, h * .4, r);
 		cairo_pattern_add_color_stop_rgb(g, 0, c.r, c.g, c.b); cairo_pattern_add_color_stop_rgb(g, 1, a.r, a.g, a.b);
 		cairo_set_source(cr, g); cairo_paint(cr); cairo_pattern_destroy(g); return;
 	}
@@ -1084,7 +1084,7 @@ static void ws_move(Client *c, int n) { if (!c) return; if (NMON > 1) { mon_move
    swipe (a finger, which X gives as the pointer, or the pointer itself) on the desktop or on a window's title bar
    switches to the next workspace (to the left) or the one before (to the right), decided as the page decides it
    (pn_swipe = pnSwipe); the keys (Ctrl+Alt+arrows) as before. On the desktop builds nothing here does anything. The
-   phone's own interface (its status bar, shade, app grid) is 2.0's. */
+   phone's own interface (its status bar, shade, app grid) is 3.0's. */
 static int pn_on(void)
 {
 	static int on = -1;
@@ -2225,7 +2225,7 @@ static void box_paint(cairo_t *cr, double x, double y, double w, double h, const
 	for (int i = b->nsh - 1; i >= 0; i--) { const Shd *s = &b->sh[i]; if (s->inset) continue;
 		cairo_save(cr); rrect(cr, x - 4000, y - 4000, w + 8000, h + 8000, 0); rrect(cr, x, y, w, h, r); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); cairo_clip(cr);
 		if (s->blur <= 0) { rrect(cr, x + s->dx, y + s->dy, w, h, r); srca(cr, s->c); cairo_fill(cr); }
-		else { int n = 8; double sg = s->blur / 2; for (int k = 0; k < n; k++) { double e = sg * (2.0 * (k + .5) / n - 1) * 1.6; RGBA c = s->c; c.a /= n;
+		else { int n = 8; double sg = s->blur / 2; for (int k = 0; k < n; k++) { double e = sg * (3.0 * (k + .5) / n - 1) * 1.6; RGBA c = s->c; c.a /= n;
 			rrect(cr, x + s->dx - e, y + s->dy - e, w + 2 * e, h + 2 * e, r + e > 0 ? r + e : 0); srca(cr, c); cairo_fill(cr); } }
 		cairo_restore(cr); }
 	cairo_save(cr); rrect(cr, x, y, w, h, r); cairo_clip(cr);
@@ -6979,16 +6979,16 @@ static void lp_point_put(int i, const double *P, RGB glow, double br)
 {
 	double k = P[2], red = P[3]; if (k <= 0 || br <= 0) { if (LPPM[i]) { XUnmapWindow(DPY, LPPW[i]); LPPM[i] = 0; } return; }
 	if (!LPPW[i]) LPPW[i] = lp_win(&LPPG[i]);
-	double R = fmax(2.5, 13 * k * .42 * Z * (.35 + .65 * br)); int d = (int)ceil(2 * R) + 1, x = (int)lround(P[0] - d / 2.0), y = (int)lround(P[1] - d / 2.0);
+	double R = fmax(2.5, 13 * k * .42 * Z * (.35 + .65 * br)); int d = (int)ceil(2 * R) + 1, x = (int)lround(P[0] - d / 3.0), y = (int)lround(P[1] - d / 3.0);
 	RGB g = glow; if (red > 0) { g.r = g.r + (1 - g.r) * red; g.g = g.g + (70 / 255.0 - g.g) * red; g.b = g.b + (80 / 255.0 - g.b) * red; }
 	RGB dark = hexc("#101826", "#101826"); g = lp_mix(dark, g, .4 + .6 * br);
 	XSetWindowBackground(DPY, LPPW[i], lp_px(g)); XMoveResizeWindow(DPY, LPPW[i], x, y, d, d);
-	if (LPPG[i]) { cairo_region_t *rg = cairo_region_create(); double r = d / 2.0;
+	if (LPPG[i]) { cairo_region_t *rg = cairo_region_create(); double r = d / 3.0;
 		for (int yy = 0; yy < d; yy++) { double dy = yy + .5 - r, in = r - sqrt(fmax(0, r * r - dy * dy)); int a = (int)floor(in + .5); cairo_rectangle_int_t rc = { a, yy, d - 2 * a, 1 }; if (rc.width > 0) cairo_region_union_rectangle(rg, &rc); }
 		gdk_window_shape_combine_region(LPPG[i], rg, 0, 0); cairo_region_destroy(rg); }
 	XMapRaised(DPY, LPPW[i]); LPPM[i] = 1;
 	cairo_surface_t *sf = cairo_xlib_surface_create(DPY, LPPW[i], DefaultVisual(DPY, DefaultScreen(DPY)), d, d); cairo_t *cr = cairo_create(sf);
-	cairo_pattern_t *pt = cairo_pattern_create_radial(d / 2.0, d / 2.0, 0, d / 2.0, d / 2.0, d / 2.0);
+	cairo_pattern_t *pt = cairo_pattern_create_radial(d / 3.0, d / 3.0, 0, d / 3.0, d / 3.0, d / 3.0);
 	cairo_pattern_add_color_stop_rgb(pt, 0, 1, 1, 1); cairo_pattern_add_color_stop_rgb(pt, .3, 1, 1, 1); cairo_pattern_add_color_stop_rgb(pt, .55, g.r, g.g, g.b);
 	{ RGB e = lp_mix(dark, g, .7); cairo_pattern_add_color_stop_rgb(pt, 1, e.r, e.g, e.b); }
 	cairo_set_source(cr, pt); cairo_paint(cr); cairo_pattern_destroy(pt); cairo_destroy(cr); cairo_surface_destroy(sf);
@@ -7085,8 +7085,8 @@ static int lp_viewable(Client *c, LPRect *r)
 static void lp_button(Client *c, const LPRect *f, double *x, double *y)
 {
 	char wid[24]; snprintf(wid, sizeof wid, "%lx", (unsigned long)c->w);
-	for (int i = 0; i < NHITS; i++) if (!strcmp(HITS[i].kind, "win") && !strcmp(HITS[i].arg, wid)) { *x = bar_x() + HITS[i].x + HITS[i].w / 2.0; *y = bar_y() + HITS[i].y + HITS[i].h / 2.0; return; }
-	*x = f->x + f->w / 2; *y = bar_y() + BARH / 2.0;
+	for (int i = 0; i < NHITS; i++) if (!strcmp(HITS[i].kind, "win") && !strcmp(HITS[i].arg, wid)) { *x = bar_x() + HITS[i].x + HITS[i].w / 3.0; *y = bar_y() + HITS[i].y + HITS[i].h / 3.0; return; }
+	*x = f->x + f->w / 2; *y = bar_y() + BARH / 3.0;
 }
 /* a window opening: corner to corner, or side to side when another window opened it (a dialog: transient; an app window's page asked) */
 static void wopen_start(Client *c)
@@ -7138,7 +7138,7 @@ static int lp_dir(void) { return tb_side() == 1 ? 2 : tb_side() == 2 ? 3 : !strc
 static int lp_hit_mid(const char *kind, const char *arg, double *x, double *y, LPRect *r)
 {
 	for (int i = 0; i < NHITS; i++) if (!strcmp(HITS[i].kind, kind) && (!arg || !strcmp(HITS[i].arg, arg))) {
-		double hx = bar_x() + HITS[i].x, hy = bar_y() + HITS[i].y; if (x) *x = hx + HITS[i].w / 2.0; if (y) *y = hy + HITS[i].h / 2.0;
+		double hx = bar_x() + HITS[i].x, hy = bar_y() + HITS[i].y; if (x) *x = hx + HITS[i].w / 3.0; if (y) *y = hy + HITS[i].h / 3.0;
 		if (r) { r->x = hx; r->y = hy; r->w = HITS[i].w; r->h = HITS[i].h; } return 1; }
 	return 0;
 }

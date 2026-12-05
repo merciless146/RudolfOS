@@ -27,7 +27,7 @@ What is written down, and where. The disc's own files are for someone building o
 
 ## Plans
 
-`plan-1.2.5.md` to `plan-2.0.md` are the plans for 1.2.5 to 2.0: one file per version, each written before the work
+`plan-1.2.5.md` to `plan-3.0.md` are the plans for 1.2.5 to 3.0: one file per version, each written before the work
 (what was wrong, what would be changed, what would be tested) and marked afterwards with "As built. …" where it was
 built differently. They are kept as written, so a plan can be older than the code it describes; `CHANGELOG.md` is the
 list of what shipped.

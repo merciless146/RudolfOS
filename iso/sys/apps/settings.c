@@ -1,5 +1,5 @@
 /*
- * rudolf-settings - Settings, native (1.6.2, docs/plan-1.6.2.md Part 39; docs/plan-2.0.md wave 3), with librudolf-ui.
+ * rudolf-settings - Settings, native (1.6.2, docs/plan-1.6.2.md Part 39; docs/plan-3.0.md wave 3), with librudolf-ui.
  * The web Settings (desktop/settings25.js's window, setsearch59.js's Search in Settings, and each page with the modules that add to
  * it) as a program of its own: the same window (the search box above the sidebar of the 22 pages and the page), each page's rows,
  * controls, buttons, dialogs and administrator's prompts, the values saved as the page saves them (its settings in the page's
