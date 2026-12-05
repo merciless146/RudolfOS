@@ -24,6 +24,12 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   Close), closing a workspace's windows as their ✕ does and each monitor back to the workspace it showed before, priority in the
   same colour; the account's choice is the page's (rudolfd's desktop settings give it, the shell's changes are kept through its
   hidden page), so both engines show the same buttons (iso/qt/native/ws163_t.js). The preview and dragging follow on Native.
+- Oracle's own Chromium (encrypted pages on, Tor windows, Native's Oracle) shows one bar, Rudolf's (Part 31): the shell asks for
+  an unframed window (its manifest's display_override, "unframed" by Chromium 158's name) and rudolf-launch grants the shell's
+  origin "window-management", which Chromium needs before it drops its own strip (with its ⋮ and "Uninstall Rudolf OS…"), as it
+  grants pointer-lock; nothing else of the shell's permissions widens, and Chromium mode's desktop is unchanged. The release's
+  shell fingerprint now counts the manifest (all but its version), so a change to it alone reaches the computers as a new shell.
+  Test: `iso/qt/native/onebar163_t.js`.
 - Changed: an extraction says what it changed (1.6.3 Part 26, item 2). Archive Manager's window and its notification end with
   "3 names were changed: readme.txt → readme (2).txt, …", and with how many names (no free name, a new line or a tab in them)
   and links were left out (rudolfd's `dl/unzipped` now answers `skipped` and `links`). On the disk a name is kept as it is
