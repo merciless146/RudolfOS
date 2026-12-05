@@ -19,6 +19,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   buttons are bright red, or the colour chosen in Display Properties › Taskbar › Priority workspaces. A window (by its title bar), a
   minimised window's taskbar button or a desktop icon dragged over a workspace button and let go in its preview moves there; Esc
   cancels. Kept per account. The native desktop's own taskbar follows in its own step (ws163_t.js).
+- Added: **the native desktop's workspace buttons do the same** (Part 29, items 1, 3 and 4 on Native): the + and −, three to six
+  buttons, a closed workspace faded with a dashed edge, the menu (priority, Set workspace to… the monitors, Suspend greyed, Open and
+  Close), closing a workspace's windows as their ✕ does and each monitor back to the workspace it showed before, priority in the
+  same colour; the account's choice is the page's (rudolfd's desktop settings give it, the shell's changes are kept through its
+  hidden page), so both engines show the same buttons (iso/qt/native/ws163_t.js). The preview and dragging follow on Native.
 - Changed: an extraction says what it changed (1.6.3 Part 26, item 2). Archive Manager's window and its notification end with
   "3 names were changed: readme.txt → readme (2).txt, …", and with how many names (no free name, a new line or a tab in them)
   and links were left out (rudolfd's `dl/unzipped` now answers `skipped` and `links`). On the disk a name is kept as it is

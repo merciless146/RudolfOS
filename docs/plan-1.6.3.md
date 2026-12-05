@@ -4287,8 +4287,11 @@ for the owner to overrule: a workspace closed while it is one of the first three
 workspace opens it again); a button past the third goes with its workspace; Ctrl+Alt+←/→ and a window moved by its menu into a closed
 workspace open it; a closed workspace's icons go back to every workspace; with several monitors, as many workspaces as monitors stay
 open; an icon moved into a workspace shows only there (on the main monitor, where the icons are), the others in every one as before;
-Suspend workspace is in the menu, greyed, until item 5. **Left:** Native's taskbar (rudolf-native.c) the same, checked against
-Chromium's pictures (step 1b); item 5 (measured in QEMU first); item 2 (phones and TVs) waits on the owner.
+Suspend workspace is in the menu, greyed, until item 5. **Step 1b (Native, items 1, 3 and 4):** PR "1.6.3 Part 29, step 1b"
+(branch `ws163-native`, after step 1): rudolf-native.c draws the same buttons and menus, closes and opens workspaces as the page does
+and keeps the account's choice through the page (rudolfd's desktop/settings "ws", the hidden page's do-ws); iso/qt/native/ws163_t.js
+21/21 + 1 (each step's outcome the same on both engines; the buttons' pictures against Chromium's under 2 %). **Left:** Native's
+preview and dragging (items 6 and 7 on Native, step 1c); item 5 (measured in QEMU first); item 2 (phones and TVs) waits on the owner.
 
 **Moved here from 1.6.4 (its Part 16) on 2026-12-05** (the owner, 18:04 UTC: "Move the file explorer and file management work to 1.6.3 and set up the scheduled tasks for it. Move the workspace overhaul to 1.6.3 as well and set up the scheduled tasks for it."). Its text is as 1.6.4 had it; its references are 1.6.3's.
 
