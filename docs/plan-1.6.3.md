@@ -3951,6 +3951,14 @@ pointer still moves. Which options is not known yet. Investigated unattended by 
    "Wine is installed, but without Wine Gecko: web pages inside Windows programs … show as a white rectangle" with **Add Wine
    Gecko…** (the same request as Install Wine, which fetches only what is missing; an administrator's, as before;
    `qt/shell2/winwhite163_t.js`). No rudolfd request changed; nothing of the per-account users or the confinement changed.
+   **Follow-up (the owner's ThinkPad, 2026-12-05: `/usr/share/wine/gecko` held only `wine-gecko-VERSION-x86.msi`, so 64-bit Windows
+   programs' pages stayed blank):** whatever of the two is missing is fetched on its own (the script already did), a failure is now
+   said with the file and its reason and leaves no partial file, and a Windows program's start fetches the missing one again
+   beside the program (the program is not held up; `/run/rudolf/debian/wine-gecko.log`), so a failed or interrupted download mends
+   itself without choosing Install Wine again. A file the checksum refused is no longer reported as added. The host test runs the
+   fetch against a stand-in https server (`qt/host/fixtures/geckosrv.py`, `RUDOLF_GECKO_URL`, which rudolf-debian's cleared
+   environment keeps out of a real one): one file missing → only it is asked for; a bad 64-bit file → refused and said; both there
+   → nothing asked (`winwhite163_t.sh`, cases 6a-6c and 9b).
    **Licence and weight:** Wine Gecko is Mozilla's Gecko built by the Wine project, under the Mozilla Public License 2.0, which allows
    shipping it; it is fetched rather than put on the disc because it is 105 MB (55 187 968 + 53 898 752 bytes) that only people who
    install Wine need. Wine Mono (.NET, wine-mono-9.4.0, about 80 MB) is not fetched: nothing has asked for it yet; the same
