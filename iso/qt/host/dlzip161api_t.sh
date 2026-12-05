@@ -198,5 +198,19 @@ chown 1000:1000 $A/said.zip
 o=$(t 'POST unzip?name=said.zip&acct=u-ann' wait 'GET unzipped')
 ok "55. dl/unzipped says what was left out: one link (and none skipped: the names left out are dlzip161_t.sh's, BusyBox's)" "$(echo "$o" | tail -1 | grep -q '"skipped":0,"links":1,' && echo 1)" "$(echo "$o" | tail -1 | head -c 300) $(grep -v "^file" /run/rudolf/dlzip.files 2>/dev/null)"
 ok "56. ...and a name of $(printf %s "$LONG.txt" | wc -c) letters is kept whole on the disk" "$([ -f "$A/$LONG.txt" ] && echo "$o" | tail -1 | grep -q "\"disk\":\"$LONG.txt\"" && echo 1)" "$(ls $A | head -20)"
+# 1.6.3 Part 26, item 6: a damaged ZIP named as damaged in its list, and its extraction refused with nothing written
+t 'POST unzipped' >/dev/null
+python3 -I - $A <<'EOF2'
+import sys, zipfile
+d = sys.argv[1]
+with zipfile.ZipFile(d + '/dmg.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    z.writestr('first.txt', 'hello world ' * 100); z.writestr('second.txt', 'second')
+b = bytearray(open(d + '/dmg.zip', 'rb').read()); b[30 + len('first.txt') + 10] ^= 1; open(d + '/dmg.zip', 'wb').write(bytes(b))
+EOF2
+chown 1000:1000 $A/dmg.zip; ls $A > $T/before
+o=$(t 'GET zip?name=dmg.zip&acct=u-ann' 'GET zip?name=game.zip&acct=u-ann')
+ok "57. dl/zip names a damaged ZIP as damaged (how many, which); a whole one says nothing of it" "$(echo "$o" | sed -n 1p | grep -q '"damaged":1,"damagedNames":"first.txt"}$' && ! echo "$o" | sed -n 2p | grep -q damaged && echo 1)" "$o"
+o=$(t 'POST unzip?name=dmg.zip&acct=u-ann' wait 'GET unzipped'); ls $A > $T/after
+ok "58. ...its extraction ends in an error naming it, and nothing of it is in the folder" "$(echo "$o" | tail -1 | grep -q '"end":"error This ZIP is damaged: 1 file(s) in it fail their checksum (first.txt). Nothing was extracted."' && cmp -s $T/before $T/after && echo 1)" "$o $(diff $T/before $T/after)"
 t 'POST unzipped' >/dev/null
 echo "$((N-F))/$N passed"; [ $F = 0 ]
