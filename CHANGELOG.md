@@ -178,6 +178,13 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   on screen until that has run. Nothing is faded, scaled or drawn, so the native desktop draws it too: its windows and menus are
   uncovered and covered by the same clip as the page's, at the same moment (Fade and Zoom still wait there for their
   pictures).
+- New: **None, the transitions' fourth choice** (docs/plan-1.6.3.md Part 18): Window transitions and Menu transitions in
+  Display Properties › Colours and theme also offer **None**: a window opens, closes, minimizes, maximizes and restores at
+  once, and the start menu, the taskbar's pop-ups and right-click menus appear and go at once, with no frame, fade, zoom or
+  clip drawn. It is a choice of its own, apart from Reduce motion, which still turns every suite off wherever it is chosen.
+  The native desktop draws it too (docs/plan-1.6.3.md Part 34): with None chosen there, a window opens, closes, minimizes,
+  maximizes and restores at once and its start menu, pop-ups and right-click menus appear and go at once, so the choice means
+  the same on all three engines; Fade is still named "not on the native desktop yet" there.
 - New: **Rudolf OS's own emoji font, Twemoji Mozilla, so Chromium, Lite and Native draw every emoji the same** (the VPN check's
   two network pop-up pictures, 2.86 % and 2.46 % against its 2 % limit): the image, every update and the check's own runners carry
   it, and it is in the repository with its licences (Apache-2.0 for its build, CC-BY-4.0 for Twemoji's art, the credit in Help ›
