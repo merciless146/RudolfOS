@@ -66,7 +66,7 @@
 static char ROOT[256], MNT[256];
 
 
-typedef struct { char *name, *version, *kind, *file, *sha, *title, *summary, *icon, *license; long long size; int src; } pkg_t;
+typedef struct { char *name, *version, *kind, *file, *sha, *title, *summary, *icon, *license, *replaces; long long size; int src; } pkg_t;   /* (1.6.2) replaces: the old names of a renamed package, from the list's 11th field (lists before 1.6.2 have none) */
 typedef struct { char loc[512], type[8]; long long serial; int ok, count, lib; char err[160]; } src_t;
 static pkg_t AV[MAXP]; static int NAV;
 static src_t SRC[16]; static int NSRC;
@@ -306,7 +306,7 @@ static int parse_index(char *t, int src, long long *serial, char *expires)
 			char *p = l + 2; pkg_t *k = &AV[NAV];
 			k->name = strdup(field(&p)); k->version = strdup(field(&p)); k->kind = strdup(field(&p)); k->size = atoll(field(&p));
 			k->sha = strdup(field(&p)); k->file = strdup(field(&p)); k->title = strdup(field(&p)); k->summary = strdup(field(&p));
-			k->icon = strdup(field(&p)); k->license = strdup(field(&p)); k->src = src;
+			k->icon = strdup(field(&p)); k->license = strdup(field(&p)); k->replaces = strdup(field(&p)); k->src = src;
 			if (valid_name(k->name) && strlen(k->sha) == 64 && !strchr(k->file, '/') && k->file[0] != '.') { NAV++; n++; }
 		}
 	}
@@ -347,6 +347,25 @@ static pkg_t *best(const char *name)
 	pkg_t *b = NULL;
 	for (int i = 0; i < NAV; i++) if (!strcmp(AV[i].name, name) && (!b || strverscmp(AV[i].version, b->version) > 0)) b = &AV[i];
 	return b;
+}
+/* (1.6.2) a renamed package (Ember Reach became Rifthelm, rudolf-emberreach rudolf-rifthelm, 2026-12-05): the Library
+   lists the new name with the old one in its "replaces" field (and the package's own PKGINFO says the same). NAME is
+   in a list of names separated by commas or spaces */
+static int lists_name(const char *list, const char *name)
+{
+	size_t n = strlen(name);
+	for (const char *s = list; s && *s; ) { while (*s == ',' || *s == ' ') s++; const char *e = s; while (*e && *e != ',' && *e != ' ') e++; if ((size_t)(e - s) == n && n && !strncmp(s, name, n)) return 1; s = e; }
+	return 0;
+}
+/* the Library's newest package that replaces OLD: only a Library source's, only an app's files (never a system
+   package or an outside developer's: those are never renamed this way), never OLD itself */
+static pkg_t *replacement(const char *old)
+{
+	pkg_t *r = NULL;
+	for (int i = 0; i < NAV; i++) { pkg_t *k = &AV[i];
+		if (!SRC[k->src].lib || (strcmp(k->kind, "webapp") && strcmp(k->kind, "addon")) || !strcmp(k->name, old) || !lists_name(k->replaces, old) || best(k->name) != k) continue;
+		if (!r || strverscmp(k->version, r->version) > 0) r = k; }
+	return r;
 }
 static int list_installed(char names[][48], int max);
 static void umount_pkg(const char *name);
@@ -563,10 +582,34 @@ static int install_file(const char *path, const char *want_name, const char *wan
 		else lib_health("installed %s %s, signed by the Rudolf OS Library", name, iget(&in, "version")); }
 	return 0;
 }
+static int remove_pkg(const char *name);
+static int install_name(const char *name);
+/* (1.6.2) OLD (installed, from the Library) is now R: R is installed (a Library key signed it, and its own PKGINFO
+   says it replaces OLD), then OLD removed. The saves stay (the desktop keeps them, by package: it moves them to R's
+   the first time R loads, desktop/pkgren62.js) */
+static int rename_to(const char *old, pkg_t *r)
+{
+	say("%s is now %s: getting it in its place", old, r->name);
+	info_t t; int had = !installed_info(r->name, &t);
+	if (install_name(r->name)) { say("  %s is kept until %s can be installed", old, r->name); return -1; }
+	/* the new package itself must be the Library's (an outside developer's package listed by the Library is not) and
+	   say so in its own signed PKGINFO; if not, it goes again (unless it was there before) and OLD stays */
+	info_t n; if (installed_info(r->name, &n) || strcmp(iget(&n, "signed"), "library") || !lists_name(iget(&n, "replaces"), old)) {
+		say("  %s is not the Library's own package replacing %s: %s is kept", r->name, old, old); if (!had) remove_pkg(r->name); return -1; }
+	info_t o; char ov[64] = ""; if (!installed_info(old, &o)) snprintf(ov, sizeof ov, "%s", iget(&o, "version"));
+	if (remove_pkg(old)) return -1;
+	lib_health("renamed %s %s to %s %s, signed by the Rudolf OS Library", old, ov, r->name, iget(&n, "version"));
+	return 0;
+}
 static int install_name(const char *name)
 {
-	pkg_t *k = best(name);
-	if (!k) { static int again; if (!again) { again = 1; refresh(); load_available(); k = best(name); } }   /* a new source (the Library) not fetched yet */
+	pkg_t *k = best(name), *rp = replacement(name);
+	if (!k && !rp) { static int again; if (!again) { again = 1; refresh(); load_available(); k = best(name); rp = replacement(name); } }   /* a new source (the Library) not fetched yet */
+	/* (1.6.2) a renamed package: installed from the Library, it is replaced by its new name; not installed, and no
+	   longer listed under its old name, its new name is installed */
+	if (rp) { info_t oi;
+		if (!installed_info(name, &oi)) { if (!strcmp(iget(&oi, "signed"), "library")) return rename_to(name, rp) ? -1 : 0; }
+		else if (!k) { say("%s is now called %s", name, rp->name); return install_name(rp->name); } }
 	if (!k) { say("No package called \"%s\". Try: rpk search", name); return -1; }
 	info_t cur; if (!installed_info(name, &cur) && strverscmp(iget(&cur, "version"), k->version) >= 0) { say("%s %s is already installed", name, iget(&cur, "version")); return 0; }
 	say("Getting %s %s (%lld KB) from %s", name, k->version, (k->size + 1023) / 1024, SRC[k->src].loc);
@@ -655,7 +698,9 @@ static void print_status(void)
 		for (int j = 0; j < in.n; j++) { jstr(in.k[j]); putchar(':'); jstr(in.v[j]); putchar(','); }
 		{ char dis[400]; snprintf(dis, sizeof dis, "%s/db/%s.disabled", ROOT, names[i]); char *w = slurp(dis, NULL); if (w) { char *nl = strchr(w, '\n'); if (nl) *nl = 0; printf("\"disabled\":"); jstr(w); putchar(','); free(w); } }
 		printf("\"mounted\":%s,\"update\":", is_mounted(dir) ? "true" : "false");
-		if (b && strverscmp(b->version, iget(&in, "version")) > 0) jstr(b->version); else printf("null");
+		pkg_t *rp = !strcmp(iget(&in, "signed"), "library") ? replacement(names[i]) : NULL;   /* (1.6.2) renamed: its update is its new name */
+		if (rp) { jstr(rp->version); printf(",\"renamed\":"); jstr(rp->name); printf(",\"renamedTitle\":"); jstr(rp->title); }
+		else if (b && strverscmp(b->version, iget(&in, "version")) > 0) jstr(b->version); else printf("null");
 		putchar('}');
 	}
 	printf("],\"available\":[");
@@ -665,7 +710,7 @@ static void print_status(void)
 		pkg_t *k = &AV[i]; info_t in; int inst = !installed_info(k->name, &in);
 		printf("%s{\"name\":", first ? "" : ","); first = 0; jstr(k->name); printf(",\"version\":"); jstr(k->version); printf(",\"kind\":"); jstr(k->kind);
 		printf(",\"size\":%lld,\"title\":", k->size); jstr(k->title); printf(",\"summary\":"); jstr(k->summary); printf(",\"icon\":"); jstr(k->icon);
-		printf(",\"license\":"); jstr(k->license); printf(",\"source\":"); jstr(SRC[k->src].loc); printf(",\"library\":%s,\"installed\":", SRC[k->src].lib ? "true" : "false"); if (inst) jstr(iget(&in, "version")); else printf("null");
+		printf(",\"license\":"); jstr(k->license); if (*k->replaces) { printf(",\"replaces\":"); jstr(k->replaces); } printf(",\"source\":"); jstr(SRC[k->src].loc); printf(",\"library\":%s,\"installed\":", SRC[k->src].lib ? "true" : "false"); if (inst) jstr(iget(&in, "version")); else printf("null");
 		putchar('}');
 	}
 	printf("]}\n");
@@ -861,7 +906,9 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "update")) {
 		lock(); refresh(); load_available();
 		char n[MAXP][48]; int k = list_installed(n, MAXP), done = 0, bad = 0;
-		for (int i = 0; i < k; i++) { info_t in; pkg_t *b = best(n[i]); if (installed_info(n[i], &in) || !b || strverscmp(b->version, iget(&in, "version")) <= 0) continue; done++;
+		for (int i = 0; i < k; i++) { info_t in; pkg_t *b = best(n[i]);
+			{ pkg_t *rp = replacement(n[i]); if (rp && !installed_info(n[i], &in) && !strcmp(iget(&in, "signed"), "library")) { done++; if (rename_to(n[i], rp)) bad++; continue; } }   /* (1.6.2: renamed) */
+			if (installed_info(n[i], &in) || !b || strverscmp(b->version, iget(&in, "version")) <= 0) continue; done++;
 			SXOK = !strcmp(iget(&in, "kind"), "sysext");   /* (1.6.0: an extension an administrator installed gets its updates as the apps do) */
 			if (install_name(n[i])) bad++; SXOK = 0; }
 		say(done ? "Updated %d package(s)." : "Everything is up to date.", done - bad);

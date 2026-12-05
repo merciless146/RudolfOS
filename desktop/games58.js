@@ -5,7 +5,8 @@
    - The games use the game kit (rudolfos-library lib/gamekit), which runs in the package's sandboxed frame and talks
      to the desktop with messages {rudolfGame: 1, op, id, game}. Any web-app package frame may use them:
        hello  -> {dark, reduceFlash, maxSave}    the desktop's theme and Reduce motion, and (1.6.2) a save's limit
-       load   -> {data}                          the game's save, for this account
+       load   {formerly?} -> {data}              the game's save, for this account (1.6.2: found nothing, the save
+                                                 of the package it replaces, or of its old game ids, is moved: pkgren62.js)
        save   {data} -> {}                       kept in the desktop's database (mirrored by rudolfd, backed up),
                                                  one record per package, game and account; up to 6 MB
                                                  (1.6.2: was 256 KB; a game may keep several records)
@@ -57,7 +58,9 @@ addEventListener('message',async e=>{const m=e.data;if(!m||m.rudolfGame!==1||typ
  if(m.op=='hello')return reply(Object.assign({ok:true,maxSave:GAME_MAX},gameSet()));   /* (1.6.2: maxSave, so the kit knows; older desktops say nothing, and the kit takes 256 KB) */
  /* 1.5.9 (plan 8.2): an outside developer's app keeps saves only when the person allowed it (pkgbox59.js) */
  if((m.op=='load'||m.op=='save')&&at.f.dataset.dev=='1'&&!(at.f.dataset.grants||'').split(' ').includes('saves'))return reply({ok:false,error:'saves were not allowed for this app'});
- if(m.op=='load'){let v;try{v=await kvGet(gameKey(at.pkg,m.game))}catch(x){}return reply({ok:true,data:v===undefined?null:v})}
+ if(m.op=='load'){let v;try{v=await kvGet(gameKey(at.pkg,m.game))}catch(x){}
+  if(v===undefined&&typeof pkgRenamedFrom=='function')try{v=await pkgRenamedFrom(at,m)}catch(x){}   /* 1.6.2: a renamed package's or game id's save, moved (pkgren62.js) */
+  return reply({ok:true,data:v===undefined?null:v})}
  if(m.op=='save'){let s;try{s=JSON.stringify(m.data===undefined?null:m.data)}catch(x){return reply({ok:false,error:'not JSON'})}
   if(s.length>GAME_MAX)return reply({ok:false,error:'too large'});
   if(typeof USER!='undefined'&&USER&&USER.r=='guest')return reply({ok:true,kept:'session'});   /* (a guest's things go when they sign out) */

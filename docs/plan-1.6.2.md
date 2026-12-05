@@ -1442,6 +1442,25 @@ those panels are done; no Cancel while copying (it can be cut off and started ag
 5. (Optional) the time of /home/acct1001/.wine.fresh-20261123/system.reg's making, in UTC: about 08:30 UTC on 2026-11-22 is the Wine
    Notepad test.
 
+### 41. A renamed Library package keeps its saves (added on 2026-12-05)
+The owner renamed the Library's space game, Ember Reach, to **Rifthelm** (another game already has the old name) and chose
+the full rename: the package `rudolf-emberreach` becomes `rudolf-rifthelm`. The desktop keeps a game's saves by package
+(`game:PACKAGE:GAME:ACCOUNT`, games58.js) and installs update by name, so a rename needs Rudolf OS's help:
+- **rpk** (`iso/sys/rpk.c`): the Library's list may carry an 11th field, `replaces` (old names; the package's own signed
+  PKGINFO says the same; `rpk-tool.py` writes it only when there is one, and rpk before 1.6.2 reads ten fields and leaves
+  the rest). Update, and Install of the old name (Packages' Update button), install the new package, check that it is
+  the Library's own (signed library) and names the old one in its PKGINFO, then remove the old; not, the new one goes
+  again and the old stays. Status gives the installed old package its new name as its update (`renamed`). Never a
+  system package, never an outside developer's. The health log records the rename.
+- **The desktop** (`desktop/pkgren62.js`): a game's first load that finds nothing moves the save of the package it
+  replaces (and of the game ids it says it had, `formerly`) to its own; only for the Library's own package naming the old
+  one, never a developer's app frame. Taskbar pins and the desktop's app icons (and where they stood) follow. Packages
+  shows the old one's update as "→ Rifthelm 0.9.0".
+- Tests: `iso/qt/host/pkgrename62_t.sh` (11), `iso/qt/shell2/pkgren62_t.js` (12).
+- **For the owner:** update the Vivobook to a 1.6.2 beta with this before updating Ember Reach; then Packages › Update
+  (or Update all) turns it into Rifthelm, and its pilots are there on its first start. On 1.6.1, Rifthelm installs as a
+  new game beside Ember Reach and starts empty: the pilots are not lost, they stay under the old name until the update.
+
 ### The checks made green (added on 2026-11-23)
 
 The owner's item of 2026-11-22: the seven checks that had been red for days, each case found to be the test or a real bug,
@@ -1487,3 +1506,5 @@ out sunrise and sunset from the time zone's city, so the two engines disagree ar
 16. Part 38 (smaller pages for app windows): the measurements, then Task Manager in one PR, then the simple apps one at a time.
 17. Part 39 (native apps for Rudolf OS too): librudolf-ui, then native Task Manager in 1.6.2; Settings and the Office apps after.
 18. Part 40 (Windows programs from before 1.5.9, no silent failure): one PR; then the owner's checklist on the Vivobook.
+19. Part 41 (a renamed Library package keeps its saves): one PR here, before the Library's rename (Rifthelm); then the
+    owner's update of Ember Reach on the Vivobook.

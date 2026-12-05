@@ -754,6 +754,8 @@ device open, so the switch stops it before unloading the camera's driver and sta
 
 ## 1.6.2 (in progress)
 Summary: In progress.
+- New: a Library app that is renamed keeps its saves, taskbar pin and desktop icon. Packages shows the update as the new
+  name (Ember Reach becomes Rifthelm), and updating installs it in the old one's place.
 - Changed: the plans: native Settings, the native Office apps, fingerprint readers and Oracle's memory go to 1.6.3
   (docs/plan-1.6.3.md), with Oracle's encrypted websites back in the page on Chromium at its end, so 1.6.2 goes stable sooner; what of native Settings is merged stays switched off. The hidden
   page's trimming is dropped.
