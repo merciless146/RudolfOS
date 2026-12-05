@@ -2496,7 +2496,7 @@ then: "Add it as 1.6.3's next step and begin the necessary work to implement it.
    - System health's Self-test window shows every line of the self-test, failures first (`desktop/sec50.js`), so the `gpu`
      line is there with no change to the page. A row of its own in System health's summary, beside the hardware check's
      frames per second, is left for when that page next changes.
-5. **WendigOS:** the same script in its builds (docs/plan-2.0.md). `addgpu.sh` is in `ci_release.sh`, so a WendigOS release
+5. **WendigOS:** the same script in its builds (docs/plan-3.0.md). `addgpu.sh` is in `ci_release.sh`, so a WendigOS release
    built from `main` carries it with nothing more; the `kryptonite` branch gets it when `main` is next merged into it. Vulkan matters most there, for games outside Flatpak
    and for Wine.
 

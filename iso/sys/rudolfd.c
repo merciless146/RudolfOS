@@ -541,7 +541,7 @@ static char *oa_page(struct req *r, const char *root, size_t *n)
 	return h;
 }
 /* 1.6.1 (docs/plan-1.6.1.md Part 2): the mobile build's flag. The system layer of the mobile build says what it is in
-   /etc/rudolf/build-kind ("mobile"; no build writes it yet: 2.0's phone build will); the page's panels (panels61.js)
+   /etc/rudolf/build-kind ("mobile"; no build writes it yet: 3.0's phone build will); the page's panels (panels61.js)
    and the native shell's (pn_on) are on only there, and the desktop builds stay as they are. */
 #ifndef BUILD_KIND
 #define BUILD_KIND "/etc/rudolf/build-kind"

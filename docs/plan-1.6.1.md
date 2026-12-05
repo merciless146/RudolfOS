@@ -61,7 +61,7 @@ the hardest part: making Rudolf OS run on one particular phone. So the phone com
   the battery. It runs today's native desktop (X11) as it is: proving the hardware, not the phone's interface (Parts 2,
   4, 6 and 7 below).
 - **Stage 2, in 2.0: the phone build.** The phone's own interface on Wayland, the three swipe panels, and native apps
-  laid out for touch, on the hardware stage 1 proved (docs/plan-2.0.md, "The phone build").
+  laid out for touch, on the hardware stage 1 proved (docs/plan-3.0.md, "The phone build").
 Nothing on a phone is flashed or unlocked without the owner's decision.
 
 ### 2. The mobile build's three panels (from the same decision): the groundwork only
@@ -291,7 +291,7 @@ had pointed RP_MDNS at a stand-in by unicast, which never meets the firewall.
 ### 10. Oracle: find, closed tabs, reader mode and blocking (added on 2026-11-16)
 docs/plan-oracle.md, asked for by the owner on 2026-11-16. Suggested for 1.6.1: item 1 (find in page), item 2 (reopen a
 closed tab, restore the session) and item 7 (reader mode); item 5 (ad and tracker blocking) here or in 2.0. Item 4
-(website passwords) and item 6 (extensions from the Library) are suggested for 2.0 (docs/plan-2.0.md); item 6's
+(website passwords) and item 6 (extensions from the Library) are suggested for 2.0 (docs/plan-3.0.md); item 6's
 stage 1 could start here. The owner decides.
 
 **Built (2026-11-21, branch oracle-block): item 5, ad and tracker blocking: the mechanism, with Rudolf's own starter list**
@@ -1219,7 +1219,7 @@ authenticator codes were built there (desktop/otp60.js, rudolfd's `desktop/secon
 Asked on 2026-11-20 how Rudolf OS games on high-end hardware. Found then: AMD and Intel graphics use Mesa (close to
 Windows through Steam and Proton); NVIDIA cards have only NVK (iso/systools/addnvk.sh), well behind NVIDIA's own driver
 on recent GeForce cards (no DLSS frame generation, weaker ray tracing); no game mode; Standard's whole desktop stays
-behind a full-screen game. (The newest-kernel track and Wayland, for HDR and variable refresh, are docs/plan-2.0.md's.)
+behind a full-screen game. (The newest-kernel track and Wayland, for HDR and variable refresh, are docs/plan-3.0.md's.)
 - **NVIDIA's own driver, by choice:** Settings › Display › Graphics driver: "Open (NVK)" (the default) or "NVIDIA's
   driver", for GeForce 16 and newer (the open kernel modules NVIDIA publishes), downloaded and signed for Secure Boot as a
   package from the Library with Rudolf's key, built in CI for the release's own kernel; switched back by itself (and
@@ -1883,9 +1883,9 @@ On Standard, Native and Lite alike (desktop/deskxfer61.js; rudolf-native's deskt
   prompts cover what apps ask. Taken up again only if an app or a later part needs them.
 - **Native as the default for new installations** (#384): still 1.6.0's, for the owner's decision after the week of
   betas.
-- **The apps moved to native code:** docs/plan-2.0.md.
+- **The apps moved to native code:** docs/plan-3.0.md.
 - **The phone's own interface** (stage 2: the home screen's panels, the dialler, the lock screen, the shade, the
-  touch layouts, Waydroid integrated, the camera and sensor apps): docs/plan-2.0.md, "The phone build".
+  touch layouts, Waydroid integrated, the camera and sensor apps): docs/plan-3.0.md, "The phone build".
 
 ## Steps
 1. Part 1, several monitors, after the 1.6.0 beta.

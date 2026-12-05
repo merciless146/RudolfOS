@@ -21,10 +21,10 @@ function exactly as it does in Chromium mode."
   tuning: the owner's checklist), 21b (the checks after each beta).
 
 ## Parts
-**Moved to docs/plan-2.0.md on 2026-11-22:** Parts 4, 5, 6, 7 and 8 (the phone, eSIM and 5G, closing the gap with
+**Moved to docs/plan-3.0.md on 2026-11-22:** Parts 4, 5, 6, 7 and 8 (the phone, eSIM and 5G, closing the gap with
 Android, T-Mobile prepaid, mobile data and the SIM), 9b (the first ARM64 release) and 19b (gaming measured). The owner
 decided on 2026-11-22 that Rudolf OS 1.6.x is the home and office edition and WendigOS (2.0) the gaming and
-mobile edition ("Two editions, one repository" in docs/plan-2.0.md), then said "Yes" to moving them. Their numbers are
+mobile edition ("Two editions, one repository" in docs/plan-3.0.md), then said "Yes" to moving them. Their numbers are
 kept so references still point the right way.
 
 ### 12. Kernel tuning (added on 2026-11-16; proposed on 2026-11-12)
@@ -1146,7 +1146,7 @@ its one page.
    page, so a small page per panel (Sound, Display, Network...) rather than one for all of it, each with its comparison test.
 5. **Oracle's Chromium apart: moved to 1.6.3** (docs/plan-1.6.3.md Part 4; the owner, 2026-11-23 18:51 CST: "Move the Oracle
    trimming to 1.6.3").
-5b. **Longer term (WendigOS, docs/plan-2.0.md):** the core apps rewritten natively (GTK, 10 to 40 MB a window instead of a
+5b. **Longer term (WendigOS, docs/plan-3.0.md):** the core apps rewritten natively (GTK, 10 to 40 MB a window instead of a
    whole page each): the lean end of this, too large for 1.6.x; the owner's WendigOS session reads this part.
 6. **The sign-in screen's flash:** each app window loading the whole page showed the desktop's sign-in screen for a moment
    before its app (the owner saw it early in Native's work; it was hidden since); a small page has no sign-in screen at all.
@@ -1218,7 +1218,7 @@ small page all the same: the branch `lean-taskmgr-small`, then Task Manager's ow
 The owner, 2026-11-22, after the per-window readings (Part 38: Task Manager ~130 MB, Settings ~170 MB, WordPro ~130 MB, each
 app window a whole copy of the desktop page): "If native re-writes of the core apps is suitable for Rudolf as well as Rudolf
 WendigOS, then make it a core fix for 1.6.2 as well as 2.0."
-**Suitable for Rudolf OS:** yes. docs/plan-2.0.md's "How a native app is built" needs nothing of 2.0's: C and GTK 3 as
+**Suitable for Rudolf OS:** yes. docs/plan-3.0.md's "How a native app is built" needs nothing of 2.0's: C and GTK 3 as
 rudolf-native (already in the system layer, on X11 as Rudolf OS is), one program per app, `librudolf-ui` (`iso/sys/ui/`) for
 the look and rudolfd's client, files and settings through rudolfd. A native app is not WendigOS-only, so it needs no build
 switch: both editions build the same apps from main. The owner's rule holds as that plan already says: each native app is
@@ -1240,7 +1240,7 @@ account's own Linux user, nothing new opened up.
    includes native settings"). ~130 MB each today; Part 38's small pages measured too little to be made.
 5. **Then 2.0's waves in their order** for the rest (Calculator, Notepad and the other small apps cost little, about 15 MB, so
    they come after the heavy ones here).
-Each app's PR as docs/plan-2.0.md "Each app's pull request" says (its program, its host test under Xvfb, its screenshots
+Each app's PR as docs/plan-3.0.md "Each app's pull request" says (its program, its host test under Xvfb, its screenshots
 against the web version, its memory at idle against the web version, the Start menu switched once it passes).
 **The owner's checks:** each native app on the Vivobook against its web version (Chromium mode), every action, and its memory
 in Task Manager.
