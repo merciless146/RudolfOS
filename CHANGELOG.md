@@ -10,6 +10,10 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   account's data kept to its own.
 - Fixed: Desktop icons… › Restore the standard icons also took the apps you had put on the desktop away (installed apps such as
   Steam, Discord, Claude): it now only brings back the standard icons you had hidden.
+- Fixed: **on the native desktop, the saved settings could not be read at all** (since 1.6.0): rudolfd answered every read of the
+  storage copy by the native programs with "use POST". So the native Settings showed defaults (the time zone as UTC) and, before
+  the last fix, saved over everything; the native quick settings and title-bar colours were never read back. They are read now; the
+  accounts' record (password hashes) and the password vault are still never given out that way.
 - Fixed: **the native Settings could put the whole desktop back to its defaults.** When it could not read the account's saved
   settings, it took them as empty, and Apply then saved only its own change over all of them (on the owner's ThinkPad: the
   background, the picture and the time zone gone). It now saves nothing while they cannot be read, says so in its footer, and

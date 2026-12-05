@@ -7,7 +7,8 @@ on:
   workflow_dispatch:
   push:
     paths: ['iso/sys/apps/settings.c', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-native.c', 'iso/qt/native/setkeep163_t.sh', 'iso/qt/host/portalold163_t.sh',
-      'iso/qt/host/fixtures/portalold.c', '.github/workflows/settings-keep-check.yml']
+      'iso/qt/host/fixtures/portalold.c', 'iso/sys/rudolfd-desktop.inc', 'iso/qt/host/lsyncget163_t.sh', 'iso/qt/host/fixtures/lsyncget.c',
+      '.github/workflows/settings-keep-check.yml']
 permissions: {contents: read}
 jobs:
   keep:
@@ -23,5 +24,7 @@ jobs:
           sh iso/qt/native/setkeep163_t.sh $RUNNER_TEMP/rudolf-settings
       - name: rudolfd answers a portal request that waited too long as cancelled
         run: sudo sh iso/qt/host/portalold163_t.sh
+      - name: rudolfd gives the native desktop's programs a value of the storage copy (GET lsync), never the accounts' record
+        run: sudo sh iso/qt/host/lsyncget163_t.sh
       - name: rudolf-native builds
         run: sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libx11-dev >/dev/null && gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm
