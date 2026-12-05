@@ -81,7 +81,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const dl = await q("(()=>{const W=wins.find(w=>/Desktop icons/.test(w.el.textContent));const rows=[...W.body.querySelectorAll('.dsr')];const paint=rows.find(r=>/Paint/.test(r.textContent));return {n:rows.length,paint:paint&&paint.querySelector('input').checked}})()");
   ok('17. Desktop icons… lists the apps, with what is on the desktop ticked', dl.n > 10 && dl.paint === false, dl);
   await q("(()=>{const W=wins.find(w=>/Desktop icons/.test(w.el.textContent));W.body.querySelector('.rst').click()})()"); await wait(300);
-  ok('18. Restore the standard icons', await vis('Paint') && await vis('Notepad') && await vis('Board Games') && await q(`!DESK.querySelector(':scope > .ic[data-app="${k}"]')`));
+  ok('18. Restore the standard icons: the hidden ones shown again, the app this account added kept (1.6.3: the owner\'s Steam, Discord, Claude and Freebuff went)', await vis('Paint') && await vis('Notepad') && await vis('Board Games') && await q(`!!DESK.querySelector(':scope > .ic[data-app="${k}"]')`));
   // 1.5.5: My Computer (found on the Vivobook: dropped on the Trash, then no obvious way back)
   await q("wins.slice().forEach(w=>w.close())");
   await q("(()=>{const d=[...DESK.querySelectorAll(':scope > .ic')].find(x=>x.querySelector('span').textContent=='My Computer');const t=document.querySelector('#desk > .ic.tr').getBoundingClientRect();d.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,clientX:t.left+t.width/2,clientY:t.top+t.height/2,button:0}));return 1})()"); await wait(300);

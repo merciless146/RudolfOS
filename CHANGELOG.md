@@ -8,6 +8,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: Desktop icons… › Restore the standard icons also took the apps you had put on the desktop away (installed apps such as
+  Steam, Discord, Claude): it now only brings back the standard icons you had hidden.
 - Fixed: **on the native desktop, the saved settings could not be read at all** (since 1.6.0): rudolfd answered every read of the
   storage copy by the native programs with "use POST". So the native Settings showed defaults (the time zone as UTC) and, before
   the last fix, saved over everything; the native quick settings and title-bar colours were never read back. They are read now; the
