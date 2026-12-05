@@ -8,6 +8,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **Display Properties' rows shifted a column after "Colour the windows with the accent colour"** (Chromium mode and
+  Lite): the row was one cell in the panel's label/control grid, so every label after it sat where the controls go. It is now a
+  label and a control, as on the native desktop, whose Display pictures match again (19 of 19 under 2 %).
 - Added: **the taskbar's workspace buttons, a menu, more workspaces, priority and previews** (Chromium mode and Lite; the owner,
   2026-12-05; plan Part 29, items 1, 3, 6, 4 and 7). A right-click on a workspace's button (or Shift+F10, the menu key) gives Set
   workspace priority…, Set workspace to… (the monitors), Suspend workspace (greyed until Part 29's next step) and Open/Close

@@ -87,10 +87,13 @@ window.wtApply=wtApply;
 (function(){dispPanelS=__after(dispPanelS,function(c,W){
  const box=c.querySelector('.acsw');if(!box)return;
  const places=c.querySelector('.acplaces');
- const r=document.createElement('div');r.className='acrow wtrow';
+ /* (a row of the panel's label/control grid: its label, then the tick box with its note under it, as Native's p_r2 row; one cell
+    alone shifted every row after it a column over) */
+ const lab=document.createElement('label');lab.htmlFor='dwtint';lab.textContent='Colour the windows with the accent colour';
+ const r=document.createElement('div');r.className='wtrow';
  r.innerHTML=ckH('dwtint','Colour the windows with the accent colour',!!S.wtint)+
-  `<span class='msg wthint'>The window colour is a pastel of the accent colour in the light theme and a deep tint in the dark one; the writing on windows stays as it is. High contrast turns it off. What a document, a spreadsheet, a picture or a website shows is never tinted.</span>`;
- (places||box).after(r);
+  `<div class='msg wthint'>The window colour is a pastel of the accent colour in the light theme and a deep tint in the dark one; the writing on windows stays as it is. High contrast turns it off. What a document, a spreadsheet, a picture or a website shows is never tinted.</div>`;
+ (places||box).after(lab,r);
  const q=r.querySelector('#dwtint');q.onchange=e=>liveSet(c,'wtint',e.target.checked);
 },"wtint163.js");})();
 try{wtApply()}catch(e){}
