@@ -31,7 +31,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await p.goto('http://127.0.0.1:8613/'); await p.waitForFunction(() => typeof emuPickFile == 'function' && typeof rfPick == 'function', null, {timeout: 30000});
   const q = s => p.evaluate(s);
   await q("(()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});USER=USER||ACCTS[0];USER.r='admin';window.__played=[];emuOpenReal=x=>__played.push(x);emuPlay=g=>__played.push('play:'+g.name+':'+(g.bytes?g.bytes.length:0));return 1})()");
-  const pick = async name => { await q('emuPickFile()'); await p.waitForSelector('.rfpick .pkr'); await p.check('.rfpick .rfall').catch(() => {});
+  /* (1.6.3 Part 22 made emuPickFile async: it now awaits explorerPick, which resolves when the file is picked. Awaiting it here
+     waits for a pick the next lines must make: the page's promise is left running (void) and the picker driven below, as before
+     Part 22, when emuPickFile returned at once) */
+  const pick = async name => { await q('void emuPickFile()'); await p.waitForSelector('.rfpick .pkr'); await p.check('.rfpick .rfall').catch(() => {});
     await wait(300); await p.locator('.rfpick .pkr', {hasText: name}).first().dblclick(); await wait(500) };
   // 1. the large ZIP
   await pick('MADE UP RACER.ZIP');
