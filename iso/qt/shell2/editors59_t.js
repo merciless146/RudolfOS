@@ -27,18 +27,23 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('2. Notepad: New, Open, Save, Save As; a tab row under the buttons with one Untitled tab', await q(`(()=>{const W=${np};const mb=W.body.querySelector('.menubar'),tb=W.body.querySelector('.dtabs');return !!mb&&mb.nextElementSibling===tb&&[...mb.querySelectorAll('button')].slice(0,4).map(b=>b.textContent).join()=='New,Open,Save,Save As'&&tb.querySelectorAll('.dtab').length==1&&/Untitled/.test(tb.textContent)})()`));
   await p.locator('.win textarea').last().click(); await p.keyboard.type('first doc');
   await q(`${np}.body.querySelector('.sv').click()`); await wait(300);
-  ok('3. Save on a new document: the Save dialog (folders, a name to type, the type list)', await q("(()=>{const o=document.querySelector('.fdlg');return !!o&&!!o.querySelector('.fdname')&&o.querySelector('.fdtype').options.length>=7&&/Text/.test(o.querySelector('.fdtype').options[0].textContent)})()"));
-  await q("(()=>{for(let i=0;i<6;i++)document.querySelector('.fdlg .fdup').click();const r=[...document.querySelectorAll('.fdlg .fdr')].find(x=>x.dataset.n=='DOCS');r?r.click():0;return 1})()"); await wait(150);
-  const nm = p.locator('.fdlg .fdname'); await nm.click(); await nm.press('Control+a'); await p.keyboard.type('plan');
-  await q("(()=>{const s=document.querySelector('.fdlg .fdtype');s.value=[...s.options].findIndex(o=>/^Markdown/.test(o.textContent));s.dispatchEvent(new Event('change'));return 1})()");
+  /* 1.6.3 Part 22, items 1-2: the Save and Open dialogs are File Explorer's own chooser (desktop/xpick63.js: the name
+     `.xpk-nm`, the types `.xpk-ty`, Save/Open `.xpk-ok`, Cancel `.xpk-c`, a folder through the address bar `.ad`, rows by
+     their `data-k`), so this drives those; what it asks of Notepad and WordLite is unchanged. */
+  const goDocs = async () => { await q("(()=>{const w=document.querySelector('.xpk').closest('.win'),ad=w.querySelector('.ad');ad.value='C:\\\\DOCS';ad.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return 1})()"); await wait(350) };
+  ok('3. Save on a new document: the Save dialog (folders, a name to type, the type list)', await q("(()=>{const b=document.querySelector('.xpk');return !!b&&!!b.querySelector('.xpk-nm')&&b.querySelector('.xpk-ty').options.length>=7&&b.querySelector('.xpk-ty').options[0].textContent=='Text'})()"));
+  await goDocs();
+  const nm = p.locator('.xpk-nm'); await nm.click(); await nm.press('Control+a'); await p.keyboard.type('plan');
+  await q("(()=>{const s=document.querySelector('.xpk-ty');s.value=[...s.options].findIndex(o=>/^Markdown/.test(o.textContent));s.dispatchEvent(new Event('change',{bubbles:true}));return 1})()");
   ok('...typing works in it, and the type puts its extension on the name', (await nm.inputValue()).toLowerCase() == 'plan.md', await nm.inputValue());
-  await p.keyboard.press('Enter'); await wait(300);
+  await nm.press('Enter'); await wait(400);
   ok('4. saved where chosen, with the type chosen; the tab and title named', await q("node(['C:','DOCS','PLAN.MD'])=='first doc'") && /PLAN\.MD - Notepad/.test(await q(`${np}.el.querySelector('.t').textContent`)), [await q("JSON.stringify(node(['C:','DOCS']))"), await q(`${np}.el.querySelector('.t').textContent`)]);
   // a second tab, Open
   await q("node(['C:','DOCS'])['OTHER.TXT']='other text';save()");
   await q(`${np}.body.querySelector('.op').click()`); await wait(300);
-  await q("(()=>{const s=document.querySelector('.fdlg .fdtype');s.value=[...s.options].findIndex(o=>/^All files/.test(o.textContent));s.dispatchEvent(new Event('change'));for(let i=0;i<6;i++)document.querySelector('.fdlg .fdup').click();const r=[...document.querySelectorAll('.fdlg .fdr')].find(x=>x.dataset.n=='DOCS');r&&r.click();return 1})()"); await wait(150);
-  await q("(()=>{const r=[...document.querySelectorAll('.fdlg .fdr')].find(x=>x.dataset.n=='OTHER.TXT');r.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));return 1})()"); await wait(300);
+  await q("(()=>{const s=document.querySelector('.xpk-ty');s.value=[...s.options].findIndex(o=>/^All files/.test(o.textContent));s.dispatchEvent(new Event('change',{bubbles:true}));return 1})()"); await wait(150);
+  await goDocs();
+  await q("(()=>{const w=document.querySelector('.xpk').closest('.win');const r=[...w.querySelectorAll('[data-k]')].find(x=>x.getAttribute('data-k').split('/').pop()=='OTHER.TXT');if(!r)return 0;r.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));return 1})()"); await wait(400);
   ok('5. Open: the file in a second tab, the first kept', await q(`(()=>{const W=${np};return W.body.querySelectorAll('.dtab').length==2&&W.body.querySelector('textarea').value=='other text'})()`));
   await q(`${np}.body.querySelectorAll('.dtab')[0].click()`); await wait(100);
   ok('...switching back shows the first document', (await q(`${np}.body.querySelector('textarea').value`)) == 'first doc');
@@ -54,17 +59,19 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // an existing file: asked before replacing
   await q(`${np}.dtabs.newTab()`); await wait(100); await p.locator('.win textarea').last().click(); await p.keyboard.type('x');
   await q(`${np}.body.querySelector('.sv').click()`); await wait(300);
-  await q("(()=>{for(let i=0;i<6;i++)document.querySelector('.fdlg .fdup').click();const r=[...document.querySelectorAll('.fdlg .fdr')].find(x=>x.dataset.n=='DOCS');r&&r.click();const n=document.querySelector('.fdlg .fdname');n.value='PLAN.MD';document.querySelector('.fdlg .fdok').click();return 1})()"); await wait(150);
-  ok('8. saving over an existing file asks first', /already exists/.test(await q("document.querySelector('.fdlg .fderr').textContent")) && (await q("node(['C:','DOCS','PLAN.MD'])")) == 'first doc');
-  await q("document.querySelector('.fdlg .fdx').click()"); await wait(100);
+  await goDocs();
+  await q("(()=>{const b=document.querySelector('.xpk'),n=b.querySelector('.xpk-nm');n.value='PLAN.MD';n.dispatchEvent(new Event('input',{bubbles:true}));b.querySelector('.xpk-ok').click();return 1})()"); await wait(400);
+  ok('8. saving over an existing file asks first', /already exists here\. Replace it\?/.test(await q("(document.querySelector('.rmbox')||{}).textContent||''")) && (await q("node(['C:','DOCS','PLAN.MD'])")) == 'first doc', await q("(document.querySelector('.rmbox')||{}).textContent||''"));
+  await q("(()=>{const n=document.querySelector('.rmbox .xpk-no');n&&n.click();const c=document.querySelector('.xpk .xpk-c');c&&c.click();return 1})()"); await wait(150);
   // WordLite
   await q("wordpad()"); await wait(400);
   const wl = "wins.find(w=>w.dtabs&&w.dtabs.app=='wordlite')";
   await p.locator('.win .ed').last().click(); await p.keyboard.type('Hello world');
   await q(`${wl}.body.querySelector('.sv').click()`); await wait(300);
-  const wt = await q("[...document.querySelectorAll('.fdlg .fdtype option')].map(o=>o.textContent)");
+  const wt = await q("[...document.querySelectorAll('.xpk-ty option')].map(o=>o.textContent)");
   ok('9. WordLite: the same dialog, its types (rich document, web page, text)', /Rich document/.test(wt[0]) && wt.some(t => /Web page/.test(t)) && wt.some(t => /^Text/.test(t)), wt);
-  await q("(()=>{for(let i=0;i<6;i++)document.querySelector('.fdlg .fdup').click();const r=[...document.querySelectorAll('.fdlg .fdr')].find(x=>x.dataset.n=='DOCS');r&&r.click();const n=document.querySelector('.fdlg .fdname');n.value='letter';const s=document.querySelector('.fdlg .fdtype');s.value=[...s.options].findIndex(o=>/^Text/.test(o.textContent));s.dispatchEvent(new Event('change'));document.querySelector('.fdlg .fdok').click();return 1})()"); await wait(300);
+  await goDocs();
+  await q("(()=>{const b=document.querySelector('.xpk');b.querySelector('.xpk-nm').value='letter';const s=b.querySelector('.xpk-ty');s.value=[...s.options].findIndex(o=>/^Text/.test(o.textContent));s.dispatchEvent(new Event('change',{bubbles:true}));b.querySelector('.xpk-ok').click();return 1})()"); await wait(400);
   ok('...saved as text: no markup in the file', (await q("node(['C:','DOCS','LETTER.TXT'])")) == 'Hello world', await q("JSON.stringify(node(['C:','DOCS']))"));
   await q("node(['C:','DOCS'])['EVIL.DOC']='<p>ok</p><img src=x onerror=\"window.__pwn=1\">';save()"); await q("wordpad(['C:','DOCS','EVIL.DOC'])"); await wait(500);
   ok('10. a document opened in WordLite: a new tab, its script never runs', (await q(`${wl}.body.querySelectorAll('.dtab').length`)) == 2 && !(await q('window.__pwn')));

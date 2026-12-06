@@ -54,6 +54,20 @@ const [port, pre, expr, one] = process.argv.slice(1);
 targets() { node -e 'fetch("http://127.0.0.1:'$PORT'/json/list").then(r=>r.json()).then(l=>console.log(l.map(t=>t.type+" "+t.url).join("\n"))).catch(()=>{})' 2>/dev/null; }
 PG=http://127.0.0.1:8080/
 pg() { evp $PORT $PG "$1" one; }
+# (where the page's own top-left is on the screen: Chromium's window cuts its own edges away for its title strip and borders --
+#  28 px above and 4 px at the sides while it draws that strip; nothing at all in the shell's unframed window (1.6.3 Part 31,
+#  "Oracle's own Chromium shows one bar"). Read from the window's size and the page's viewport, never assumed: a fixed 4 and
+#  28 put every click in these tests 28 px below what they meant to press once the strip was gone.)
+pageoff() { _ID=$1
+	set -- $(xdotool getwindowgeometry $_ID | sed -n 's/.*Geometry: \([0-9]*\)x\([0-9]*\).*/\1 \2/p'); _W=$1; _H=$2
+	set -- $($T/xabs $_ID); _X=$1; _Y=$2
+	set -- $(pg '(()=>[innerWidth,innerHeight].join(" "))()' | tr -d '"')
+	case ${1:-x} in ""|*[!0-9]*) _W2=$_W; _H2=$_H;; *) _W2=$1; _H2=$2;; esac
+	case $_X in ""|*[!0-9]*) return 0;; esac
+	_B=$(( (_W - _W2) / 2 )); [ $_B -ge 0 ] || _B=0
+	OY=$(( _Y + _H - _H2 - _B )); [ $OY -ge $_Y ] || OY=$_Y
+	OX=$(( _X + _B ))
+}
 # (Oracle's window in the page: the one-app page's own on Native, the front browser window of the desktop's on Standard)
 OW='(()=>(typeof ONEAPP=="object"&&ONEAPP&&OA.main)||wins.filter(w=>w.app=="browser"&&w.el.isConnected).sort((a,b)=>(+a.el.style.zIndex||0)-(+b.el.style.zIndex||0)).pop())()'
 ow() { pg "(()=>{const W=$OW;if(!W)return null;return $1})()"; }
@@ -121,7 +135,7 @@ geo() {
 	if [ $E = std ] && [ -n "$SO60_GEO" ] && [ -z "$FX" ]; then set -- $SO60_GEO; FX=$1; FY=$2; FW=$3; FH=$4; fi
 	if [ $E = nat ]; then set -- $(grep "^client .* app=browser" $D/state | head -1); CW=0x$2; FR=0x$3
 		set -- $($T/xabs $FR); FX=$1; FY=$2; set -- $(xdotool getwindowgeometry $FR | sed -n 's/.*Geometry: \([0-9]*\)x\([0-9]*\).*/\1 \2/p'); FW=$1; FH=$2
-		set -- $($T/xabs $CW); OX=$(($1 + 4)); OY=$(($2 + 28))
+		pageoff $CW
 	else
 		pg "(()=>{const W=$OW,e=W.el;e.classList.remove('max');e.style.left='${FX}px';e.style.top='${FY}px';e.style.width='${FW}px';e.style.height='${FH}px';const r=e.getBoundingClientRect();e.style.width=(2*$FW-r.width)+'px';e.style.height=(2*$FH-r.height)+'px';dispatchEvent(new Event('resize'));return 1})()" >/dev/null
 		timeout 1 tail -f /dev/null; OX=0; OY=0; echo "geo: $FX $FY $FW $FH -> $(ow '[W.el.getBoundingClientRect()].map(r=>[r.left,r.top,r.width,r.height].join(" "))[0]')"

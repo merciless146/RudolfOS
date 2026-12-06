@@ -1,4 +1,4 @@
-# Rudolf OS 1.6.4: the account's own folders, an extension from a file, firmware seen, installing beside Windows, the Archive Manager's rest, File Explorer made native, and optional full-disk encryption
+# Rudolf OS 1.6.4: the account's own folders, an extension from a file, firmware seen, installing beside Windows, the Archive Manager's rest, File Explorer made native, optional full-disk encryption, and security hardening
 
 1.6.4 follows 1.6.3. The owner, 2026-11-28: **"Add gaps 1, 2, 4, 6, 7, and 8 from the list above to the plan for 1.6.4.
 Gap numbers 3, 5, and 9 will be addressed as part of the 2.0 WendigOS project."** (WendigOS has been 3.0 since 2026-12-05.) The list is
@@ -14,6 +14,17 @@ checklist finds is fixed in one place. **An eighth part has no gap either:** opt
 question of 2026-11-29, answered in 1.6.3's PR #776 -- is a choice at install time, off by default, and it is Part 8 so
 that the boot, the update, Recovery Mode and the installer's half of it are decided and tested together rather than one at
 a time.
+**The security hardening (the owner, 2026-12-06, 00:32 CST)** answers a comparison of Rudolf OS with Fedora Silverblue,
+Ubuntu Core, Qubes and secureblue that ranked six changes (P0 to P2). The owner's decisions, item by item: rudolfd's
+confinement on by default "so long as it does not violate the cardinal rule concerning breaking userspace", with every
+breakage found and fixed first (**Part 20**); Trusted Types (Part 0) and a fresh confirmation for the requests that reach the
+system, with a switch in Security settings (**Part 21**), the admin override of what Trusted Types refuses waiting on the
+owner's decision (Part 0, item 5); new USB devices held while the screen is locked and a new keyboard asked about, and
+firmware updates only with Recovery kept able to start (**Part 22**); full-disk encryption with a passphrase and then the TPM
+with a PIN (Part 8, item 5), full measured boot in 1.6.5; Wine kept to its own folder (Part 18, item 6); and a security
+routine: a full check of every workflow on a schedule and before each beta, the penetration-test benchmark re-run each release,
+both by Freebuff, and a SECURITY.md (**Part 23**), the outside penetration test in 1.6.5 (`docs/plan-1.6.5.md`).
+
 This plan is the
 whole of them: the parts below are their items, and 1.6.3's plan keeps what was written there with a line saying where
 it went, as `plan-1.6.3.md` does for the parts it took from 1.6.2.
@@ -45,6 +56,16 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    page-test suite reports nothing; a test that an `innerHTML` with a plain string is refused. Lite and Native (WebKit) have no
    Trusted Types: `htmlsinks.py` stays their check, and a new unconverted sink fails `deadcheck.py` on every engine.
 4. **Frames of their own** (Ruffle, Blitzen, `.RAPP`, saved pages) keep their own policies; Trusted Types is the desktop page's.
+5. **(The owner's decision, waiting: 2026-12-06, "Items that are caught by A can be overridden and manually approved by an
+   admin. (I'd want to know more about how trusted types and review policies work before deciding concretely on this one)".)**
+   The proposal, if the owner chooses it: Trusted Types refuses a plain string at an HTML sink and reports it (file, place, the
+   first characters of what was refused). The refusal is listed in **Settings › Security › Refused by the page's HTML check**;
+   an administrator (the administrator prompt, checked by rudolfd) may approve **that one place**, which adds it to a list kept
+   by rudolfd (not in the page's storage, so a script in the page cannot add to it), read when the page loads, shown with who
+   approved it and when, and removable. What the owner should weigh: an approved place is a place without the third wall, and
+   a script that got in could provoke a refusal hoping for an approval, so the approval is never offered at the moment of the
+   refusal (no pop-up), only in Settings; each approval is also reported so the place gets converted properly in the next
+   release, after which the approval is dropped. Not built until the owner decides.
 - **Who builds it:** the policies, `htmlsinks.py`'s check and the enforcement are Claude's (the page's security). The file-by-file
   conversions are well-defined and long: Freebuff's, a file or a few per PR, each reviewed by Claude before the owner merges.
 - **For the owner:** nothing to see when it works; the desktop, the Office apps, mail and Oracle on Chromium as before.
@@ -161,9 +182,14 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
   (no second prompt, and an interrupted update leaves a volume that still opens); the USB installer can install to an
   encrypted disk; `recovery.efi` asks for the passphrase before its own tools start and boots the official build's most
   recent stable version from the encrypted volume as it does now from a plain one.
-- **5. The TPM, only if the owner wants the passphrase skipped.** Bound to Secure Boot's measurements after the machine is
-  set up, with the passphrase always accepted as well, and a firmware or Secure Boot update that changes the measurements
-  falling back to the passphrase with a line saying why rather than refusing to boot. Not in this part's first step.
+- **5. The TPM with a PIN (the owner, 2026-12-06: in 1.6.4, after items 1 to 4).** A choice after setup, off by default: the
+  volume's key sealed to the TPM against **PCR 7 only** (Secure Boot on, with Rudolf's key and the current revocation list),
+  so Rudolf's own signed updates do not change it, released only with a short PIN (the TPM's own dictionary-attack lockout
+  counting wrong ones). The passphrase and the recovery key are always accepted as well; a firmware or Secure Boot change that
+  moves PCR 7 falls back to the passphrase with a line saying why, never refusing to boot, and offers to seal again once
+  unlocked. Binding to the kernel and initramfs as well (signed PCR 11 policies, as systemd does) is **1.6.5's** (the owner,
+  2026-12-06): it has to be re-signed with every release, the riskiest part of an update. Tests in QEMU with `swtpm`: sealed,
+  PIN right and wrong, the lockout, a changed Secure Boot key falling back to the passphrase, an update not asking.
 - **The tests:** a host test of the installer's plan (the choice off makes today's layout; on makes the volume, the image
   set inside it, and the recovery key's keyslot, with the key opening it); the update's handover and Recovery Mode's prompt;
   a QEMU boot with a passphrase typed at the boot prompt and the desktop coming up, and with a wrong one refused and nothing
@@ -505,6 +531,13 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
    Wine is not taken until the next `+rudolf` build follows it. Removing the package unpins and reinstalls Debian's. Nothing
    else in Debian changes; Wine's prefixes and the programs in them are kept. Install Wine offers both, Debian's by default.
 5. **Settings > Apps > Linux** and Install Wine say which Wine is in use and list Rudolf's fixes.
+6. **Wine kept to its own folder (the owner, 2026-12-06).** A Windows program run through Rudolf's Wine can read and write
+   only its own Wine folder (the prefix), the folders the account picks for it (a game's install folder, Documents if asked),
+   and what Wine itself needs read-only; the rest of the account's files are refused (Landlock, the same kernel feature as
+   rudolfd's confinement, applied by rudolf-debian when it starts the program, as the account's own user; no new privilege).
+   Settings › Apps › Linux lists each program's folders and changes them. A program that needs more says so in a line, and
+   the account adds the folder. Tests: a Windows program in the test prefix reads its own folder and a picked one, and is
+   refused another account folder and `~/.ssh`-style files; Starport GE and Notepad++ run as before.
 - **Who:** Claude writes patch 0001 and its test and does item 4 (a signed package installing system software); Freebuff
   builds item 2's workflow (Claude reviews it); the Library package and its page, Freebuff with Claude's review.
 - **The owner's checklist:** with `ship5.dat` restored from `ship5.dat.orig`, Starport GE's titles upright with Rudolf's Wine
@@ -552,6 +585,83 @@ shell (an Isolated Web App), with Chromium's ⋮ menu. That menu repeats what Or
 - **The owner's checklist:** Oracle on all three engines with one bar and its menu; Claude, Freebuff and a Wine program with
   the ⋮, its switch both ways, and the choice kept after closing the window and after a restart.
 
+### Part 20. rudolfd's confinement on by default, without breaking anything (the owner, 2026-12-06)
+**The owner:** "The item 1 suggestions can be implemented so long as it does not violate the cardinal rule concerning breaking
+userspace - and preferably if it can be done with any and all resulting feature breakage identified and properly resolved."
+rudolfd's per-request confinement (seccomp, Landlock, capabilities: `rudolfd-confine.inc`, 26/26 in `confine161_t`) is built
+and off by default (`RUDOLFD_CONFINE "off"`; benchmark register F-1). Its **log** mode decides every request as "on" would and
+only writes down what "on" would refuse. The rule here is the kernel's: **no feature that works today may stop working**.
+1. **The lists made complete first.** `winapi.py` and `confinepure.py` audited against every request rudolfd has (the 2026-12-01
+   audit found ~40 paths missing); every request's narrow list derived from its code, with a test per request that runs it
+   confined and checks it does what it did unconfined.
+2. **Log mode by default in the first 1.6.4 beta.** The build's default becomes `log`. Every refusal "on" would have made goes
+   to the health log and `confine.log` (program, request, call or path); a QEMU check walks the desktop's features in log mode
+   (the page tests, the native apps, the Linux apps, Wine, the Library, updates, Recovery's hand-off) and fails on any entry.
+3. **Every entry fixed, then on.** Each logged refusal is either a list that was too narrow (widened to exactly what the request
+   needs) or a request doing something it should not (fixed in the request). Only when a whole beta cycle on the owner's
+   computers and the QEMU check log nothing does the default become `on`, betas first, then stable.
+4. **Never a dead end.** `rudolf.confine=off` and `/persist/etc/rudolf-confine` keep working (Recovery Mode can set it); a
+   request refused under `on` says so in the health log and on the screen in a line ("this was blocked by rudolfd's
+   confinement"), never failing silently.
+- **Who:** Claude (rudolfd's requests and confinement). **Owner's checklist:** a week on a log-mode beta on the Vivobook and the
+  ThinkPad with Task Manager's health log checked; then the same on `on`.
+
+### Part 21. A fresh confirmation for the requests that reach the system (the owner, 2026-12-06)
+**The owner:** "For item 2, A and B should suffice. B should include an enable/disable option that can be toggled in the
+security settings." Code running in the desktop page holds rudolfd's token (benchmark F-2), so it could make any request.
+Trusted Types (Part 0) keeps scripts out; this part limits what one could do if it got in.
+1. **The requests that need it:** accounts (make, remove, change a password or an administrator), disks and installing
+   (format, partition, encrypt, install, erase), keys (security keys, the file key, Secure Boot's), the development link
+   (turning it on, read-only off), Recovery and update settings (channel, roll back), confinement's own setting, and this
+   part's switch. rudolfd checks itself that an administrator answered the prompt within the last 2 minutes for that request
+   (a one-time grant rudolfd issues after the prompt, bound to the request's name), whatever the token says.
+2. **The switch:** **Settings › Security › Ask again before system changes**, on by default. Turning it **off** needs the
+   administrator prompt and is a request on the list itself (so a script cannot turn it off quietly); turning it on needs
+   nothing. Off, the requests behave as in 1.6.3 (many already ask for the administrator password).
+3. **Native and Lite** get the same prompt (Native's own administrator dialog); Wine, Debian and the native apps never get
+   these requests at all (winapi).
+- **Tests:** each listed request refused without a fresh grant, accepted with one, refused with another request's grant or an
+  expired one; the switch's off refused without the prompt. **Who:** Claude (rudolfd's requests); Settings' row Freebuff.
+
+### Part 22. USB devices held while locked, a new keyboard asked about, firmware updates that keep Recovery able to start (the owner, 2026-12-06)
+**The owner:** "For item 3, a and b. C may be necessary if a firmware update can also prevent the built-in recovery boot rescue
+method, but if not then this can be postponed." Thunderbolt devices are authorized already (`usr/lib/rudolf/thunderbolt`).
+1. **While the screen is locked**, a USB device plugged in waits (the kernel's `authorized_default` for new devices, set while
+   locked) and is let in when the account unlocks, with a line saying what it was. Devices already in are untouched;
+   keyboards and mice already in keep working, so unlocking always works.
+2. **A new keyboard-type device asks** (a device that says it is a keyboard, as a "BadUSB" stick does): "A new keyboard was
+   plugged in: allow it?", answered with the pointer or the keyboards already allowed; remembered per device (vendor, product,
+   serial). The first keyboard on a computer with none, and every device at the sign-in screen with no keyboard yet, are let
+   in (so setup and a broken keyboard never lock anyone out).
+3. **Firmware updates, kept from breaking Recovery.** A firmware update **can** stop Recovery from starting, in two known ways:
+   a Secure Boot revocation update (the UEFI `dbx`, or shim's SBAT level) that revokes the shim Rudolf OS and `recovery.efi`
+   start through, and a firmware (BIOS) update that resets Secure Boot's keys or the boot entries. So, by the owner's
+   condition, this item is in 1.6.4: before any UEFI firmware or revocation update is applied (through fwupd from 1.6.3 Part
+   32's page, which stays read-only until this item), Rudolf OS checks its own shim, kernel and `recovery.efi` against the new
+   revocation list and refuses an update that would revoke them, saying why; each release ships a shim current with the
+   revocation lists; after a firmware update, the next start checks that Rudolf's boot entry and MOK key are still there and
+   puts back what it can (the entry), saying what the owner must do for what it cannot (the MOK, through MokManager).
+   Updates to other devices' firmware (docks, touchpads, drives) are left for 1.6.5.
+- **Who:** Claude (start-up, Secure Boot, Recovery; the device authorization in rudolfd); the dialogs Freebuff.
+- **Owner's checklist:** a keyboard and a USB stick plugged in while locked on the Vivobook; a new keyboard asked about; a
+  firmware or revocation update on the Dell with Recovery started afterwards (with the owner present, as AGENTS.md has
+  Recovery tested).
+
+### Part 23. A security routine (the owner, 2026-12-06)
+**The owner:** "For item 6, the first three in 1.6.4 and the outside pentest in 1.6.5, but the full sweep and benchmark tests
+both being done by FreeBuff." On 2026-12-06 a full run of every check workflow on `main` found 24 failing that nobody had seen,
+because a check runs only when its own files change.
+1. **The full sweep, on a schedule and before every beta** (Freebuff): a workflow that dispatches every check workflow (not the
+   publishing ones) on a branch at `main`'s head, weekly and on demand, and writes one summary (passed, failed with the first
+   failing step, still running); the beta is built only after a sweep of the commit it is built from is green. The runs of
+   superseded commits are cancelled so the queue never holds days of stale runs; every check workflow gets a `timeout-minutes`.
+2. **The penetration-test benchmark re-run each release** (Freebuff): `docs/pentest-benchmark.md`'s section 6 suites run on the
+   release's commit, the results, the request lists' and the HTML sinks' counts updated, and any new request of rudolfd's added
+   to the test matrix (Claude reviews the update before it is merged).
+3. **SECURITY.md** (Freebuff): how to report a vulnerability privately (GitHub's private vulnerability reporting, which the owner
+   turns on in the repository's settings), what is in scope (the benchmark's section 2), and what the reporter can expect.
+- The outside penetration test is 1.6.5's (`docs/plan-1.6.5.md`).
+
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
@@ -566,29 +676,37 @@ accounts and their files), Freebuff for the rest, and Claude reviews any Freebuf
 Part 4 moved back to 1.6.3 as its Part 12 on 2026-11-29, so it is in neither stage.)
 
 ### Stage A: agent-only, by priority
-1. **Part 15, items 1 and 2** -- what the file key seals, listed from the code first; then "Make a new file key…" built and
+1. **Part 23, items 1 and 3** -- the full sweep on a schedule and before every beta, and SECURITY.md (Freebuff): first, since
+   it protects everything after it.
+2. **Part 20, items 1 and 2** -- the request lists completed, then log mode by default in the first 1.6.4 beta (Claude). Item 3
+   (on by default) follows once a beta cycle logs nothing.
+3. **Part 21** -- the fresh confirmation and its switch (Claude; Settings' row Freebuff).
+4. **Part 15, items 1 and 2** -- what the file key seals, listed from the code first; then "Make a new file key…" built and
    tested on test accounts (Claude). It comes before Parts 8 and 9 change how an account's folder is encrypted. Using it on
    the owner's own account is Stage B, item 2.
-2. **Part 0** -- Trusted Types (Claude writes and reviews the one policy; Freebuff converts the places, file by file, as
+5. **Part 0** -- Trusted Types (Claude writes and reviews the one policy; Freebuff converts the places, file by file, as
    `htmlsinks.json` lists them). The conversions run beside the items below.
-3. **Part 9, item 4, then Part 8, items 1 to 4, with Part 9, items 1 and 3** -- the one encryption helper first, then
+6. **Part 9, item 4, then Part 8, items 1 to 4, with Part 9, items 1 and 3** -- the one encryption helper first, then
    full-disk encryption at install (off by default), growing Rudolf OS's partition from Settings, and encryption beside
    another system, all built and tested in QEMU (Claude). Settings' pages for them go to Freebuff once the helper's requests
-   exist. Shrinking (Part 9, item 2) waits until growing and encryption have had a release: Stage B, item 5.
-4. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
+   exist. Shrinking (Part 9, item 2) waits until growing and encryption have had a release: Stage B, item 5. Part 8, item 5 (the TPM with a PIN, PCR 7) follows items 1 to 4.
+7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing).
-5. **Part 18** -- Rudolf OS's own Wine with game fixes, in the Library: patch 0001 and its test, the build workflow, the
-   package and its install path (Claude for the patch and the signed install; Freebuff for the build, with Claude's review).
-6. **Part 19, items 2 to 4** -- the ⋮ on Rudolf's bar for apps with a bar of their own, its switch remembered per app
+8. **Part 22, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
+   for Recovery (Claude; the dialogs Freebuff).
+9. **Part 18** -- Rudolf OS's own Wine with game fixes in the Library, and item 6 (Wine kept to its own folder, Claude): patch
+   0001 and its test, the build workflow, the package and its install path (Claude for the patch and the signed install; Freebuff for the build, with Claude's review).
+10. **Part 19, items 2 to 4** -- the ⋮ on Rudolf's bar for apps with a bar of their own, its switch remembered per app
    (Freebuff; Claude reviews where the choice is kept). Item 1 (Oracle's one bar) is 1.6.3's Part 31.
-7. **Part 10, item 2** -- Inspect (Claude), once its first step shows how Chromium's DevTools opens for a tab. Item 1
+11. **Part 10, item 2** -- Inspect (Claude), once its first step shows how Chromium's DevTools opens for a tab. Item 1
    (View source) is 1.6.3's Part 35; item 3 was built in 1.6.3.
 (2026-12-05: Parts 1, 5, 6, 12 and 16 moved to 1.6.3 as its Parts 25 to 29, with their decisions and checks; then Parts 3, 11, 14 and 17,
 Part 10 item 1, Part 15 item 3 and Part 19 item 1 as its Parts 30 to 36: see `docs/plan-1.6.3.md`.)
 
 ### Stage B: with the owner, by priority
 1. **The owner's decisions, asked together as soon as Stage A starts** (a few answers, which unblock items later in both
-   stages): Part 8, item 5 (whether the TPM may skip the passphrase: built only if yes).
+   stages): Part 0, item 5 (the admin override of what Trusted Types refuses); turning on GitHub's private vulnerability
+   reporting for Part 23, item 3. (Part 8, item 5 was decided on 2026-12-06: the TPM with a PIN, in 1.6.4.)
 2. **Part 15, item 2 on the owner's own account** -- a new file key for the account whose keys leaked on 2026-12-03, once Stage
    A, item 1 is in a beta (in a conversation with the owner, the owner at the keyboard).
 3. **Part 13** -- security keys with the owner's real YubiKey, on the ThinkPad, on a test account made for it. A fault it finds
@@ -602,7 +720,9 @@ Part 10 item 1, Part 15 item 3 and Part 19 item 1 as its Parts 30 to 36: see `do
 7. **Parts 10, 18 and 19** -- their checklists (Part 18: Starport GE's titles with Rudolf's Wine; Part 19: the ⋮ and its
     switch kept): Ctrl+U and Inspect; Debian set up on the Dell with the defaults; the theme's
     colours and the transition suites on all three engines; the firmware page listing the ThinkPad's and the Vivobook's devices.
-8. **Part 7** -- fingerprints with a real reader, whenever one is at hand. Nothing else waits on it.
+8. **Parts 20, 21 and 22 on hardware** -- a log-mode beta, then an "on" beta, on the Vivobook and the ThinkPad; the fresh
+   confirmation; USB while locked and a new keyboard; a firmware update on the Dell with Recovery started after it (owner present).
+9. **Part 7** -- fingerprints with a real reader, whenever one is at hand. Nothing else waits on it.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
@@ -631,6 +751,10 @@ per-part figures the plans already record:
 | 17. The transition suites (in 1.6.3 now: its Part 34) | 0 (the page's CSS and Native's tables) | 0 |
 | 18. Rudolf OS's own Wine (Library) | 0 in the system image; a ~150-250 MB download, only if installed | 0 (it replaces Debian's Wine, not beside it) |
 | 19. One title bar, the app's ⋮ | 0 (the page, Native's frame, a setting per app) | 0; Oracle's window a bar shorter |
+| 20. rudolfd's confinement on | 0 (built in 1.6.1) | 0 (a filter per request; under 1 ms each, measured in `confine161_t`) |
+| 21. A fresh confirmation | 0 (rudolfd code and a Settings row) | 0 |
+| 22. USB held while locked; firmware updates' guard | 0–1 MB (the revocation check reads fwupd's and shim's own data) | 0 |
+| 23. The security routine | 0 (workflows and documents) | 0 |
 
 1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
 signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.

@@ -163,9 +163,22 @@ w8 'grep -q "^client .* full=0 .* app=browser" $D/state' 60
 ok "...and back in its frame when it leaves" "$(grep -q '^client .* full=0 .* app=browser .*Oracle' $D/state && echo 1)" "$(grep '^client' $D/state)"
 # ==== (step 5's rest) what the page in Chromium needs from the native desktop, each as on Standard
 PG=http://127.0.0.1:8080/
-# (where things are on the screen: Oracle's page starts 4, 28 px inside Chromium's window (its own edges cut away); a point in the
+# (where the page starts inside Chromium's window: the window cuts its own edges away for its title strip and borders -- 28 px
+#  above and 4 px at the sides while it draws that strip; nothing at all in the shell's unframed window, 1.6.3 Part 31. Read
+#  from the window's size and the page's viewport, never assumed.)
+pageoff() { _ID=$1
+	set -- $(xdotool getwindowgeometry $_ID | sed -n 's/.*Geometry: \([0-9]*\)x\([0-9]*\).*/\1 \2/p'); _W=$1; _H=$2
+	set -- $($T/xabs $_ID); _X=$1; _Y=$2
+	set -- $(ev $PG '(()=>[innerWidth,innerHeight].join(" "))()' one | tr -d '"')
+	case ${1:-x} in ""|*[!0-9]*) _W2=$_W; _H2=$_H;; *) _W2=$1; _H2=$2;; esac
+	case $_X in ""|*[!0-9]*) return 0;; esac
+	_B=$(( (_W - _W2) / 2 )); [ $_B -ge 0 ] || _B=0
+	OY=$(( _Y + _H - _H2 - _B )); [ $OY -ge $_Y ] || OY=$_Y
+	OX=$(( _X + _B ))
+}
+# (where things are on the screen: the page's own origin inside Chromium's window, pageoff; a point in the
 # front website tab, in the tab's own pixels; the front Oracle window's address box, in the page)
-corg() { set -- $(grep "^client .* app=browser" $D/state | head -1); set -- $($T/xabs 0x$2); echo $(($1 + 4)) $(($2 + 28)); }
+corg() { set -- $(grep "^client .* app=browser" $D/state | head -1); pageoff 0x$2; echo $OX $OY; }
 tabxy() { a=$1; b=$2; set -- $(corg); o=$(ev $PG '(()=>{let b=null;for(const[,t]of RT)if(t.shown()&&(!b||t.z()>=b.z()))b=t;if(!b)return"";const r=b.el.getBoundingClientRect();return Math.round(r.left)+" "+Math.round(r.top)})()' one | tr -d '"'); set -- $1 $2 $o; echo $(($1 + $3 + a)) $(($2 + $4 + b)); }
 adxy() { set -- $(corg); o=$(ev $PG '(()=>{const W=wins.filter(W=>W.app=="browser"&&W.el.isConnected).sort((a,b)=>(+a.el.style.zIndex||0)-(+b.el.style.zIndex||0)).pop();const r=W.el.querySelector("input.ad").getBoundingClientRect();return Math.round(r.left+20)+" "+Math.round(r.top+r.height/2)})()' one | tr -d '"'); set -- $1 $2 $o; echo $(($1 + $3)) $(($2 + $4)); }
 ntabs() { ev $PG 'document.querySelectorAll(".otab").length' one; }
