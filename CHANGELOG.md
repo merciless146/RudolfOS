@@ -39,6 +39,17 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   failed at its second case on every run ("waiting for locator('.vpnf') to be visible"). It now writes the VPN's file into the
   account's Documents and chooses it in File Explorer's own window (`.xpk`, as the Part 22 checks do); 24/24 here, with the same
   checks of the file's name, its key never in the page and the administrator's password.
+- Fixed: **the VPN check's capture outside the tunnel was stopped inside tcpdump's read timeout** (case 13, `vpn162_t.sh`, and
+  `vpnovpn162_t.sh`'s O9): the kernel had seen the packets ("59 packets received by filter") but tcpdump had not yet been given
+  them when it was killed, so it wrote none ("0 packets captured") and the case failed on a capture that proved nothing, on every
+  run since 2026-11-23. The test now waits for the savefile to hold more than its header (up to six seconds) before stopping
+  tcpdump; the packets it reads, the "only the tunnel's packets" comparison and its limits are unchanged.
+- Fixed: **the network pop-up's picture comparison was the last one that did not pass `pxdiff.py`'s anti-aliasing rule** (Part 33,
+  `same_t.js`, the `fly` parts): every other Native and Lite picture check passes `PXDIFF_AA` (`ui_t.js`, `taskmgr_t.js`,
+  `settings_t.js`, `ws163_t.js`, `litesame163_t.sh`), which does not count a differing pixel that is an anti-aliased edge in either
+  picture; without it Chromium's and Pango's text rasterisers counted as faults -- 4.613 %, 4.753 % and 3.348 % of the pop-up's
+  pictures on GitHub's runner; with it, 1.699 % and 1.508 % of those same pictures (0.45 % and 0.79 % here), at the same 2 % limit,
+  the same 32-per-colour tolerance and the same one-pixel shift.
 - Fixed: **the native Task Manager's pictures could be taken while its page was being built again** (Part 39's comparison with the
   web one): the tab is rebuilt as each sample arrives, every second, so an X screenshot can fall between the old widgets' destruction
   and the repaint -- light's Performance picture showed half-built widgets, an old heading left behind and a two-line card measured
