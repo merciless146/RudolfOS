@@ -8,6 +8,9 @@ on:
     paths: ['iso/shell/shell.js', 'desktop/tabs26.js', 'desktop/base_v24.html', 'desktop/build19.py', 'iso/sys/rudolf-webkit.c', 'iso/qt/shell2/orahover61_t.js', 'iso/qt/shell2/litestill61_t.js', '.github/workflows/oracle-hover-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   page:
     runs-on: ubuntu-24.04

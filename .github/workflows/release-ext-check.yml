@@ -14,6 +14,9 @@ on:
     paths: ['iso/systools/ci_exts.sh', 'iso/systools/extpromote.sh', 'iso/systools/mkext.sh', 'iso/ext/**', 'iso/sys/rpk.c',
       'iso/qt/host/extrel163_t.sh', 'iso/qt/host/extupdate163_t.sh', 'iso/sys/rudolf-update.c', 'iso/sys/root/usr/lib/rudolf/sysext', '.github/workflows/release-ext-check.yml', '.github/workflows/rudolf-release.yml', '.github/workflows/extensions.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

@@ -5,6 +5,9 @@ on:
     paths: [iso/firmware-extra.txt, iso/systools/fwextra.py, iso/systools/ci_release.sh, iso/systools/testkernel.sh, .github/workflows/firmware-pin-check.yml]
   push:
     branches: [fw-pin]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest

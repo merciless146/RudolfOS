@@ -9,6 +9,9 @@ on:
       'iso/sys/root/usr/lib/rudolf/oscopy.sh', 'iso/sys/root/usr/lib/rudolf/install.sh', 'desktop/sysupd25.js', 'desktop/stick30.js',
       'iso/www/index.html', 'iso/qt/host/ownbuilds60_t.sh', 'iso/qt/host/recefi60_t.sh', 'iso/qt/shell2/ownbuilds60_t.js', '.github/workflows/ownbuilds-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04

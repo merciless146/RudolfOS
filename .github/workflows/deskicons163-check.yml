@@ -10,6 +10,9 @@ on:
     paths: ['iso/sys/rudolf-native.c', 'desktop/oneapp59.js', 'desktop/deskquick63.js', 'desktop/home56.js', 'desktop/lean61.js',
       'iso/qt/native/deskicons163_t.js', 'iso/qt/native/same_rd.py', '.github/workflows/deskicons163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   native:
     runs-on: ubuntu-24.04

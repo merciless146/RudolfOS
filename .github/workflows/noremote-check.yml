@@ -7,6 +7,9 @@ on:
     paths: ['desktop/**', 'iso/www/index.html', 'iso/www/a/**', 'iso/www/lib/**', 'iso/systools/noremote.py', 'iso/qt/shell2/noremote162_t.js', '.github/workflows/noremote-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04

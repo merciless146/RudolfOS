@@ -12,6 +12,9 @@ on:
       'iso/sys/apps/settings_disp.c', 'iso/qt/host/litepoint_dump.c', 'iso/qt/shell2/litepoint60_t.js',
       'iso/qt/shell2/setsearch59_t.js', 'iso/www/index.html', '.github/workflows/litepoint34-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   page:
     runs-on: ubuntu-24.04

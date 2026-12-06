@@ -10,6 +10,9 @@ on:
       'iso/qt/host/debterm163_t.sh', 'iso/qt/host/debtermend163_t.sh', 'iso/qt/host/deblaunchgo163_t.sh', 'iso/qt/host/wineloader163_t.sh',
       'iso/qt/shell2/termtabs63_t.js', 'iso/qt/shell2/winemenu163_t.js', '.github/workflows/debterm163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   debian:
     runs-on: ubuntu-24.04

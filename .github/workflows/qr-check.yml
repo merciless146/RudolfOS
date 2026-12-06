@@ -8,6 +8,9 @@ on:
     paths: ['desktop/qr61.js', 'desktop/otp60.js', 'iso/www/index.html', 'iso/qt/shell2/qr61_t.py', 'iso/qt/webkit/qr61_ci.py',
       'iso/sys/rudolf-webkit.c', '.github/workflows/qr-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   chromium:
     runs-on: ubuntu-24.04

@@ -9,6 +9,9 @@ on:
     paths: ['iso/sys/rudolf-launch.c', 'desktop/linux26.js', 'iso/qt/native/orafile163_t.js', 'iso/qt/shell2/orafile163_page_t.js',
       '.github/workflows/orafile163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   filechooser:
     runs-on: ubuntu-24.04

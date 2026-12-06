@@ -8,6 +8,9 @@ on:
     paths: ['iso/sys/rudolf-native.c', 'desktop/remote50.js', 'desktop/bt51.js', 'iso/sys/apps/settings_bt.c', 'iso/qt/host/nprompts163_t.sh',
       'iso/qt/host/fixtures/native_rd.py', 'iso/qt/shell2/remote50d_t.js', 'iso/qt/shell2/bt51_t.js', '.github/workflows/nprompts163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   prompts:
     runs-on: ubuntu-24.04

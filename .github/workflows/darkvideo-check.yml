@@ -10,6 +10,9 @@ on:
     branches: [oracle-dark-video]
     paths: ['iso/shell/shell.js', 'desktop/web46.js', 'iso/qt/host/darkvideo60*', '.github/workflows/darkvideo-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   darkvideo:
     runs-on: ubuntu-24.04

@@ -12,6 +12,9 @@ on:
       'iso/qt/host/sysext60_t.sh', 'iso/qt/host/extrel163_t.sh', 'iso/qt/host/extupdate163_t.sh', 'iso/sys/rudolf-update.c', 'iso/sys/rudolf-updates.c', 'iso/qt/host/gpudrv163_t.sh', 'iso/qt/host/fixtures/gpuapi.c', 'iso/sys/root/usr/lib/rudolf/gpudriver', 'iso/qt/host/usbprint60_t.sh', 'iso/qt/host/fixtures/sysextapi.c', 'iso/qt/host/fixtures/printuri.c', '.github/workflows/sysext-check.yml',
       'iso/sys/rudolfd.c', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd-webpw.inc', 'iso/sys/rudolfd-gpu.inc', 'iso/sys/rudolfd-game.inc', 'iso/qt/host/getgate163_t.sh', 'iso/qt/host/fixtures/apiroute.c']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04

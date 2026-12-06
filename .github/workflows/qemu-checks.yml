@@ -10,6 +10,9 @@ on:
   pull_request:
     paths: ['iso/qt/sb/t160_t.py', 'iso/qt/sb/sbvm.py', '.github/workflows/qemu-checks.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   qemu:
     runs-on: ubuntu-24.04

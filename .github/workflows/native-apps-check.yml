@@ -14,6 +14,9 @@ on:
       'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-confine.inc', 'iso/sys/rudolf-native.c', 'desktop/oneapp59.js', 'iso/qt/host/fixtures/tmdata.js', 'iso/sys/rudolfd-winapi.h', 'iso/systools/winapi.py', 'iso/qt/host/nativeasks163_t.sh', 'iso/qt/shell2/storgo163_t.js', 'desktop/tm26.js', 'desktop/tmtop57.js',
       'desktop/styles25.css', 'desktop/base_v24.html', 'libs/twemoji/**', '.github/workflows/native-apps-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   look:
     runs-on: ubuntu-24.04

@@ -9,6 +9,9 @@ on:
   pull_request:
     paths: ['desktop/game51.js', 'desktop/games30.js', 'desktop/games58.js', 'iso/qt/native/cloudgames163_t.js', '.github/workflows/cloudgames163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   engines:
     runs-on: ubuntu-24.04

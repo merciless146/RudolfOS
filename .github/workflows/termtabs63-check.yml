@@ -11,6 +11,9 @@ on:
             'iso/qt/shell2/terminal56_t.js', 'iso/sys/rudolf-debian.c', 'iso/qt/host/termbusy164_t.sh', 'desktop/tbprog61.js',
             '.github/workflows/termtabs63-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   tabs:
     runs-on: ubuntu-24.04

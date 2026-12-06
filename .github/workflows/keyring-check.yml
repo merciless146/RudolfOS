@@ -10,6 +10,9 @@ on:
       'iso/qt/host/keyprompt60_t.sh', 'iso/qt/host/fixtures/sxpeer.py', 'iso/qt/host/fixtures/krapp.py', 'iso/qt/host/fixtures/krdesk.py', 'iso/sys/rudolfd.c',
       '.github/workflows/keyring-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04

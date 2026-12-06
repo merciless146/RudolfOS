@@ -16,7 +16,9 @@ on:
     branches: ['start-hang-qemu']
     paths: ['iso/qt/sb/t163h_t.py', '.github/workflows/start-hang-qemu.yml']
 permissions: {contents: read}
-concurrency: {group: 'start-hang-qemu-${{ github.ref }}', cancel-in-progress: true}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   qemu:
     runs-on: ubuntu-24.04

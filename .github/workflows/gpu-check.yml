@@ -11,6 +11,9 @@ on:
   pull_request:
     paths: ['iso/systools/addgpu.sh', 'iso/systools/addnvk.sh', 'iso/qt/host/gpu163_t.sh', 'iso/qt/host/gpudec163_t.sh', 'iso/qt/host/gfxauto163_t.sh', 'iso/sys/rudolf-screen.c', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/selftest', 'iso/qt/host/selftest_t.sh', '.github/workflows/gpu-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   drivers:
     runs-on: ubuntu-24.04

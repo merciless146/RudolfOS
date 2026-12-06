@@ -8,6 +8,9 @@ on:
     paths: ['desktop/viewsource63.js', 'desktop/frames63/viewsource63.js', 'desktop/frames63/oracle-ctx.js', 'desktop/base_v24.html', 'desktop/tabs26.js', 'desktop/build19.py', 'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'iso/qt/shell2/viewsource163_t.js', '.github/workflows/viewsource163-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   viewsource:
     runs-on: ubuntu-24.04

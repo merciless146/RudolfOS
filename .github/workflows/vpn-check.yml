@@ -16,6 +16,9 @@ on:
     paths: ['iso/sys/rudolf-vpn.c', 'iso/sys/rudolfd-vpn.inc', 'iso/qt/host/vpn162_t.sh', 'iso/qt/host/vpnovpn162_t.sh', 'iso/qt/host/fixtures/vpn*', 'iso/qt/host/fuzz/vpn_fuzz.c',
       'desktop/vpn62.js', 'iso/qt/shell2/vpn62_t.js', 'iso/qt/native/same_t.js', 'iso/qt/native/same_rd.py', 'iso/sys/rudolf-native.c', 'iso/sys/root/usr/lib/rudolf/udhcpc.sh', 'libs/twemoji/**', '.github/workflows/vpn-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

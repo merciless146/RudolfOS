@@ -8,6 +8,9 @@ on:
     paths: ['desktop/xframe62.js', 'desktop/linux26.js', 'desktop/web25.js', 'desktop/shell25.js', 'desktop/titlebar59.js', 'iso/sys/rudolf-display.c', 'iso/sys/rudolfd.c', 'iso/qt/host/xframe162_t.sh', 'iso/qt/host/xframe162_t.js', 'iso/qt/host/xfask162_t.sh', 'iso/qt/host/xfask162_t.js', 'iso/sys/rudolf-native.c', 'iso/qt/host/fixtures/xwmclient.c', '.github/workflows/std-titlebars-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04

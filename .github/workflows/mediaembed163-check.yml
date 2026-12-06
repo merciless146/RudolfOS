@@ -7,6 +7,9 @@ on:
   pull_request:
     paths: ['iso/sys/rudolf-native.c', 'iso/qt/native/mediaembed163_t.js', '.github/workflows/mediaembed163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   native:
     runs-on: ubuntu-24.04

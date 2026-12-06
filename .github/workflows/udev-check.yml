@@ -8,6 +8,9 @@ on:
     paths: ['iso/sys/root/usr/lib/udev/**', 'iso/sys/root/usr/lib/rudolf/udev-run', 'iso/sys/root/sbin/rudolf-init', 'iso/sys/root/etc/mdev.conf',
       'iso/sys/root/usr/lib/rudolf/modem', 'iso/qt/host/udev60_t.sh', '.github/workflows/udev-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04

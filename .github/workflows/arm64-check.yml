@@ -18,6 +18,9 @@ on:
       'iso/systools/mklayers.sh', 'iso/systools/mkpipewire.sh', 'iso/systools/layercheck.sh', 'iso/systools/addwebkit.sh',
       '.github/workflows/arm64-check.yml']
 permissions: {contents: read, actions: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   arm64:
     if: inputs.reuse == '' || inputs.reuse == null
