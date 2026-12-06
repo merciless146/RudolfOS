@@ -10,6 +10,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   account's data kept to its own.
 
 - Fixed: **a hung check can no longer hold a runner for six hours** (2026-12-06: Emu runs sat "in progress" for 4 to 8 hours, past GitHub's own 6-hour job cap, and stalled every other check): every job of every check workflow now has a `timeout-minutes` a little above its longest successful run (minutes of the same job's recent green runs), so a stuck step ends and frees the runner. The Emu check's own hang is fixed too: its "Open a file…" step ran `emuPickFile()`, which since File Explorer became the one file chooser (Part 22) returns a promise that settles only once the file is picked, and the test awaited that promise before opening the picker: it waited for a pick only its own next lines could make. The test no longer awaits it.
+- Fixed: **Oracle's window on the native desktop was 8 px smaller than Standard's inside a frame of the same size**
+  (the sweep's "Oracle on Native and Standard" run of 2026-12-06, after the crop was removed: Standard's page 896x469, Native's
+  888x461, every other part's height equal). Chromium's window keeps 4 px of its own edge around the shell on every side, and
+  Part 31's fix stopped cutting them along with the 28 px strip that hid Oracle's tabs. The edges are cut again and the strip is
+  still not, so Oracle's page is the frame's client as on Standard. The check's 2 % limit and its Chromium side are unchanged.
 - Changed: **Negative is now clearly different from Complementary** (the owner, 2026-12-06), wherever the accent colour has
   Normal, Negative and Complementary (the taskbar and its buttons, title bars, the window tint, icons, the Aurora, the statue,
   the lanterns, the transitions). Negative was each of red, green and blue turned over, which for most accents is almost exactly
