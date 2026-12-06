@@ -158,18 +158,9 @@ static const char *PAGE_JS =
 	"addEventListener('keydown',e=>{if(!e.isTrusted)return;const c=e.ctrlKey||e.metaKey;let a='';if(c&&!e.shiftKey&&!e.altKey&&e.code=='KeyF')a='cf';else if(!c&&!e.altKey&&e.code=='F3')a=e.shiftKey?'sf3':'f3';else if(c&&!e.altKey&&e.code=='KeyG')a=e.shiftKey?'sf3':'f3';"
 	" if(a){e.preventDefault();e.stopImmediatePropagation();say({k:a})}},true);"
 	"addEventListener('click',e=>{if(!e.isTrusted)return;const a=e.target&&e.target.closest&&e.target.closest('a[href^=\"tel:\" i]');if(!a)return;e.preventDefault();e.stopImmediatePropagation();say({tel:String(a.getAttribute('href')).slice(4,80)})},true);"
-	/* 1.6.3 (Part 35): the page's right-click menu is Oracle's (View page source among it).
-	   1.6.4 (Part 25): it also says what was clicked, for a person's own click only: the link, resolved (http, https, mailto,
-	   tel and ftp only; never javascript: or data:), at most 2,048 characters and its text (at most 200); an image's address;
-	   whether a selection is not empty. A website can fake none of it: only a trusted click is read here. */
-	"addEventListener('contextmenu',e=>{if(!e.isTrusted)return;e.preventDefault();e.stopImmediatePropagation();"
-	" const m={ctx:[e.clientX|0,e.clientY|0]},ok=u=>typeof u=='string'&&u.length<=2048&&/^(https?|mailto|tel|ftp):/i.test(u);"
-	" const a=e.target&&e.target.closest&&e.target.closest('a[href],area[href]');"
-	" if(a){let h='';try{h=String(a.href||'')}catch(x){}if(ok(h)){m.lk=h;const t=String(a.textContent||'').replace(/\\s+/g,' ').trim().slice(0,200);if(t)m.lt=t}}"
-	" const im=e.target&&e.target.closest&&e.target.closest('img');"
-	" if(im){const s=String(im.currentSrc||im.src||'');if(s.length<=2048&&/^https?:\\/\\//i.test(s))m.im=s}"
-	" try{if(String(getSelection()||'').trim())m.sel=1}catch(x){}"
-	" say(m)},true);"
+	/* 1.6.3 (Part 35): the page's right-click menu is Oracle's; 1.6.4 (Part 25): not from here. A listener that calls
+	   preventDefault() stops WebKit's own context-menu signal, and that signal's hit test is where the link, the image and
+	   the selection (and the link's text) are read: on_tab_ctx below. */
 	/* 1.6.1 (Part 10): F9 shows the page's article in Oracle's reader mode (and back), before the page sees it */
 	"addEventListener('keydown',e=>{if(e.isTrusted&&e.key=='F9'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();say({k:'f9'})}},true);"
 	"let done=false,mo=null;const go=()=>{if(done)return;done=true;if(mo)mo.disconnect();say({flash:location.href})};"
@@ -582,12 +573,6 @@ static void on_tab_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, g
 {
 	(void)m; tab *t = d; JSCValue *o = webkit_javascript_result_get_js_value(r); if (!jsc_value_is_object(o)) return;
 	if (pw_msg(t, o)) return;   /* (1.6.3: Oracle's passwords) */
-	/* 1.6.3 (Part 35): the page's right-click, for Oracle's menu */
-	{ JSCValue *cx = jsc_value_object_get_property(o, "ctx");
-	  if (cx && jsc_value_is_array(cx)) { JSCValue *a = jsc_value_object_get_property_at_index(cx, 0), *b = jsc_value_object_get_property_at_index(cx, 1);
-		char x[64]; snprintf(x, sizeof x, "\"x\":%d,\"y\":%d", a && jsc_value_is_number(a) ? (int)jsc_value_to_double(a) : 0, b && jsc_value_is_number(b) ? (int)jsc_value_to_double(b) : 0);
-		tabev(t, "ctx", x); if (a) g_object_unref(a); if (b) g_object_unref(b); g_object_unref(cx); return; }
-	  if (cx) g_object_unref(cx); }
 	if (jsc_value_object_has_property(o, "blk")) { char x[32]; snprintf(x, sizeof x, "\"n\":%d", (int)jnum(o, "blk", 0)); tabev(t, "adblock", x); return; }   /* (1.6.1: ads and trackers blocked) */
 	if (jsc_value_object_has_property(o, "notice")) { char x[32]; snprintf(x, sizeof x, "\"id\":%d", (int)jnum(o, "notice", 0)); tabev(t, "notice", x); return; }   /* 1.5.9 */
 	/* 1.5.9 (plan 7.3): a phone number clicked (tel:): the desktop asks how to call it */

@@ -7,18 +7,18 @@
    The page says what was clicked (iso/shell/shell.js's PAGE_JS on Chromium and Native's Oracle window, the same in
    rudolf-webkit for Lite; Oracle's own pages send it from desktop/frames63/oracle-ctx.js): the link resolved (http, https,
    mailto, tel and ftp only; never javascript: or data:), its text, an image's address, and whether a selection is not
-   empty. Only trusted clicks count, and the address is checked again here (lmOk) before it is used.
+   empty. Only trusted clicks count, and the address is checked again here (lmUrl) before it is used.
    A private or Tor window opens the link in its own profile, so nothing of the window it came from goes with it (no cookies;
    no referrer: its frames ask for none, mkTab in base_v24.html), and a Tor window stays Tor for a new tab. In a Tor window
    "Open in new window" is a normal window, and asks first. A Guest account's windows open it the same way, and keep nothing.
    browser()'s viewsource63.js menu (VS.menu) hands every right-click here first, with the tab it came from. */
 const LM_N = {n: 0}; const LM_WAIT = new Map();   // a selection asked of a real tab: id -> what to do with the text
-/* the address as it may be used: the schemes the page may send, at most 2,048 characters; a second check, here */
-const lmOk = u => typeof u == 'string' && u.length <= 2048 && /^(https?|mailto|tel|ftp):/i.test(u);
-const lmImgOk = u => typeof u == 'string' && u.length <= 2048 && /^https?:\/\//i.test(u);
+/* the address as it may be used, at most 2,048 characters: a link's schemes and an image's, a second check here */
+const LM_LK = /^(https?|mailto|tel|ftp):/i, LM_IM = /^https?:\/\//i;
+const lmUrl = (u, re) => typeof u == 'string' && u.length <= 2048 && re.test(u);
 function lmInfo(o) {
   o = o && typeof o == 'object' ? o : {};
-  return {lk: lmOk(o.lk) ? o.lk : '', lt: typeof o.lt == 'string' ? o.lt.slice(0, 200) : '', im: lmImgOk(o.im) ? o.im : '', sel: !!o.sel};
+  return {lk: lmUrl(o.lk, LM_LK) ? o.lk : '', lt: typeof o.lt == 'string' ? o.lt.slice(0, 200) : '', im: lmUrl(o.im, LM_IM) ? o.im : '', sel: !!o.sel};
 }
 function lmCopy(t) {
   t = String(t == null ? '' : t);
@@ -58,17 +58,19 @@ function lmMail(u) {
   let to = m[1] || ''; try { to = decodeURIComponent(to) } catch (e) {}
   emailCompose({to: to, subject: q.get('subject') || ''});
 }
+/* a selection's words, the menu's labels being one line: at most 200 characters */
+const lmSelT = t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, 200);
 /* the selection's text: read where it is (Oracle's own page, a frame) or asked of the tab (its page holds it) */
 function lmSelAsk(tab, info, cb) {
   if (!info.sel) return cb('');
   if (!tab || !tab.real) {
     let s = '';
     try { if (tab && tab.fr && tab.fr.contentWindow) s = String(tab.fr.contentWindow.getSelection() || '') } catch (e) {}
-    return cb(s.replace(/\s+/g, ' ').trim().slice(0, 200));
+    return cb(lmSelT(s));
   }
   if (!tab.rt || typeof rtSend != 'function') return cb('');
-  const id = ++LM_N.n, tm = setTimeout(() => { if (LM_WAIT.has(id)) { LM_WAIT.delete(id); cb('') } }, 1500);
-  LM_WAIT.set(id, t => { clearTimeout(tm); cb(String(t || '').replace(/\s+/g, ' ').trim().slice(0, 200)) });
+  const id = ++LM_N.n, tm = setTimeout(() => { LM_WAIT.delete(id); cb('') }, 1500);
+  LM_WAIT.set(id, t => { clearTimeout(tm); cb(lmSelT(t)) });
   try { rtSend('seltext', tab.rt, {id}) } catch (e) { clearTimeout(tm); LM_WAIT.delete(id); cb('') }
 }
 /* the tab's answer (tabs26.js: tabev sel, base_v24.html's rtH.sel) */
