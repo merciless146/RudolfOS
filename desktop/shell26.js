@@ -135,8 +135,13 @@ async function shellOffer() {
      and never with the wizard on the screen. The move waits for a start after setup, or Settings' "Restart the desktop now" */
   if (!ld('bd95setup', 0) || document.getElementById('oobe')) return;
   let st; try { st = await rd('shell') } catch (e) { return }
-  if (!st.id || !st.on || st.failed || st.active || !st.ready) return;
-  if (!st.installed) { if ((shellOffer.n = (shellOffer.n || 0) + 1) < 20) setTimeout(shellOffer, 10000); return }   // still installing
+  if (!st.id || !st.on || st.failed || st.active) return;
+  /* 1.6.3 (the sweep's App links check: kErrorAppNotInAllowlist, and no shell at all): the first look is ~6 s after the page
+     loads, and rudolfd's handover of the page's data ("ready", .rudolf-shell-ready) or Chromium's install of the shell from
+     its file can still be finishing then; one look that found either missing returned for good, so on a computer whose first
+     start is slower than that the shell never came until the next start. Keep asking, a few seconds apart and for a bounded
+     time (the next start would offer it anyway); never before setup, as above. */
+  if (!st.ready || !st.installed) { if ((shellOffer.n = (shellOffer.n || 0) + 1) < 20) setTimeout(shellOffer, 5000); return }
   const quiet = performance.now() < 120000 && !(typeof wins != 'undefined' && wins.length);
   const go = () => { try { if (typeof fsFlush == 'function') fsFlush() } catch (e) {} ; setTimeout(() => rdPost('shell/switch').catch(() => {}), 600) };
   if (quiet) {
