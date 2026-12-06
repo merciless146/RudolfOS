@@ -110,12 +110,34 @@ def run(g, c, t=60, show=True):
     if show: out('$', c[:160].replace('\n', ' ; ')); out(o.rstrip()[-2500:])
     return o
 TOK = "$(busybox wget -q -O- http://127.0.0.1:8080/ | grep -o 'token\"*:\"[0-9a-f]*' | grep -o '[0-9a-f]*$\')"
+# (1.6.3 Part 10, the owner 2026-12-06: a refusal's own words have to reach the test) One API call whose reply is kept
+# whole -- the body of a refusal too. The image is BusyBox's: its wget prints "server returned error: HTTP/1.1 403 Forbidden"
+# and throws the body away, so "another account's files are not yours to bring in" never arrived and test 13 could only see
+# that something went wrong, not why. curl keeps the body when the image has curl; otherwise the request goes through
+# BusyBox's nc (busybox.config: CONFIG_NC=y), which hands back the reply as the server sends it -- status line, headers and
+# body -- and ends when the server closes (rudolfd closes each connection after its one request); -w bounds a silent one.
+# The helper is a script in the guest so each call stays one short line on the serial console.
+API_SH = '''#!/bin/sh
+# (b62 api) sh /tmp/b62.api.sh METHOD PATH [BODYFILE]: the reply whole, the body of an error too
+M=$1; P=$2; B=${3:-}; T=''' + TOK + '''
+if command -v curl >/dev/null; then
+  if [ -n "$B" ]; then curl -s -w ' HTTP%{http_code}' -X "$M" --data-binary @"$B" -H "X-Rudolf-Token: $T" "http://127.0.0.1:8080/api/$P"
+  else curl -s -w ' HTTP%{http_code}' -X "$M" -H "X-Rudolf-Token: $T" "http://127.0.0.1:8080/api/$P"; fi
+  echo; exit 0
+fi
+[ -n "$B" ] || B=/tmp/b62.nobody; [ -f "$B" ] || : > "$B"; L=$(wc -c < "$B" | tr -d ' ')
+{ printf '%s /api/%s HTTP/1.0\\r\\nHost: 127.0.0.1:8080\\r\\nX-Rudolf-Token: %s\\r\\nContent-Length: %s\\r\\n\\r\\n' "$M" "$P" "$T" "$L"
+  [ -s "$B" ] && cat "$B"; } | busybox nc -w 5 127.0.0.1 8080
+echo
+'''
+_api_put = [False]
 def api(sh, p, post=False, body=None, t=60):
     if body is not None:
         f = os.path.join(W, 'body'); open(f, 'w').write(body); g.put(f, '/tmp/b62.body', '644')
-    pd = '--data-binary @/tmp/b62.body' if body is not None else ''
-    return sh(f"T={TOK}; if command -v curl >/dev/null; then curl -s -w ' HTTP%{{http_code}}' {'-X POST' if post else ''} {pd} -H \"X-Rudolf-Token: $T\" 'http://127.0.0.1:8080/api/{p}'; "
-              f"else busybox wget -q -O- --header \"X-Rudolf-Token: $T\" {('--post-file=/tmp/b62.body' if body is not None else '--post-data= ') if post else ''} 'http://127.0.0.1:8080/api/{p}' 2>&1; fi; echo", t)
+    if not _api_put[0]:
+        f = os.path.join(W, 'api.sh'); open(f, 'w').write(API_SH); g.put(f, '/tmp/b62.api.sh', '755'); _api_put[0] = True
+        sh('echo api-ready', 20)   # (the upload's own md5sum line read here, not into the first call's reply)
+    return sh("sh /tmp/b62.api.sh %s '%s'%s" % ('POST' if post else 'GET', p, ' /tmp/b62.body' if body is not None else ''), t)
 def job(sh, name, t=900):
     for _ in range(3):   # (a command that did not arrive whole over the serial line: asked again)
         o = sh(f"for i in $(seq 1 {t // 2}); do [ \"$(cat /run/rudolf/job.name 2>/dev/null)\" = {name} ] && [ -e /run/rudolf/job.status ] && break; sleep 2; done; echo STATUS=$(cat /run/rudolf/job.status); tail -c 3000 /run/rudolf/job.log", t + 30)
