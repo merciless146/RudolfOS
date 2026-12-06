@@ -1,0 +1,112 @@
+# The weight benchmark: Rudolf OS and its Linux near-peers in QEMU
+
+*Measured 2026-12-06. Nothing in this page is estimated: every number is one a run produced, and a system that could
+not be measured says so.*
+
+What it asks: how much memory and disk does each system's live desktop actually occupy when it is doing nothing? The
+same QEMU machine boots each one, waits for the desktop, leaves it alone for five minutes and then reads the guest's
+own memory figures from QEMU, so the numbers are one machine's view of each system rather than each system's idea of
+itself.
+
+## The machine
+
+Every system boots on exactly this, from `iso/qt/bench/weight_q.py`:
+
+| | |
+|---|---|
+| Machine | QEMU `q35`, UEFI (OVMF, Secure Boot off) |
+| CPU | 2 vCPU |
+| Memory | 4096 MB |
+| Disk | none: the image boots live, nothing is installed |
+| Display | virtio-gpu at 1280x800 (see "The display" below) |
+| Balloon | `virtio-balloon,id=balloon0,guest-stats-polling-interval=2` |
+| Network | virtio-net on QEMU's user network (no traffic in the measurement) |
+| Accelerator | KVM when `/dev/kvm` exists, else `tcg,thread=multi`. Each result's JSON says which |
+
+**The display.** The brief asks for virtio-gpu at 1280x800, and that is what the machine defines. QEMU 10.0.13 cannot,
+however, screendump a virtio-gpu whose guest drives it through KMS: with the desktop plainly up (`chromium` and `Xorg`
+running, the DRM connector `connected`, `virtio_gpudrmfb` bound), every dump came back a single colour — with
+`-display none`, with a VNC display, with `virtio-gpu-pci` and with `virtio-vga` alike. The desktop cannot be said to
+be up without a picture, so a run that needs the picture uses `-vga std` at 1280x800, the display the repository's own
+QEMU tests screenshot with (`iso/qt/sb/sbvm.py`). `weight_q.py --display vga` is that run; `--display virtio-gpu` is
+the machine as specified. Each result's JSON records which was used.
+
+## The timings
+
+1. Boot with the image's own default entry. No typing: a menu that waits is passed by pressing Enter on its default
+   entry, nothing is chosen or typed.
+2. Wait for the desktop: a screenshot every 10 s, compared pixel by pixel; a minute (six samples) in which fewer than
+   0.05 % of the pixels change counts as the desktop being up, so a clock or a CPU graph ticking does not hold it off.
+   A screen of one colour is never the desktop.
+3. Five minutes idle.
+4. Twelve samples 10 s apart of `qom-get /machine/peripheral/balloon0 guest-stats`.
+
+**used** = `stat-total-memory` − `stat-available-memory`: what the system holds, cache included (it is what Task
+Manager and GNOME System Monitor call "used"). **used without cache** = `stat-total-memory` − `stat-free-memory` −
+`stat-disk-caches`: what it holds with the page cache taken out. Both are the **median of the twelve samples**. The
+figure the table shows is used, in MB (1 MB = 1,000,000 bytes).
+
+**When a kernel brings no `virtio_balloon` driver**, QEMU has no statistics and the run records "not measurable this
+way" after three minutes — it does not estimate the figure from the image's size or from another system. Rudolf OS's
+kernel is one such case: it has no virtio-balloon statistics, so its figure comes from its own `/proc/meminfo`, read the
+way its QEMU tests read it, over the serial console (`MemTotal` − `MemAvailable`, and `MemTotal` − `MemFree` −
+`Cached` − `SReclaimable`). That is a different method and the table marks it.
+
+## The numbers
+
+| System | Version | ISO MB | System image, compressed MB | unpacked MB | Idle used MB | Idle used without cache MB |
+|---|---|---|---|---|---|---|
+| Rudolf OS, Chromium (Standard) | 1.6.3.261205 | — (no ISO) | 654.8 | 2005.3 | 708 * | 383 * |
+| Rudolf OS, Native | 1.6.3.261205 | — (no ISO) | 654.8 | 2005.3 | not measured | not measured |
+| Rudolf OS, Lite | 1.6.3.261205 | — (no ISO) | 654.8 | 2005.3 | not measured | not measured |
+
+\* Rudolf OS's figure is `/proc/meminfo` over the serial console, not the balloon (its kernel has no virtio-balloon
+statistics); the other systems' figures are the balloon's.
+
+Rudolf OS publishes no ISO: it is a kernel and four squashfs layers (`vmlinuz`, `base.sfs`, `chromium.sfs`,
+`desktop.sfs`, `modules.sfs`), 654.8 MB compressed and 2005.3 MB unpacked, and it starts from a small drive holding
+them. Its run is therefore the only one whose "ISO MB" is empty by nature, and the only one started from a drive.
+
+**The peers are not measured yet.** Their jobs exist in `.github/workflows/weight-bench.yml` and run the same script
+with the same numbers; this machine cannot start that workflow (its token is refused by GitHub's Actions API, 403
+"Resource not accessible by personal access token"), and measuring eleven systems twice under TCG here — no KVM on this
+laptop — is not the same measurement the workflow would make. Rather than fill the rows with numbers from a different
+machine or a different method, the rows stay empty until the workflow has run twice.
+
+## Published minimums, beside what was measured
+
+| System | Published minimum RAM | Published minimum disk | Source |
+|---|---|---|---|
+| Rudolf OS 1.6.3 | 2 GB (4 GB recommended) | no installed-space figure: the install target must be "more than 4 GB" | `iso/README.TXT`, `iso/INSTALL.TXT` |
+| antiX 26.1 (full) | 512 MB "recommended minimum" (256 MB with swap) | 7.0 GB (about page); 10 GB (antiX-26 FAQ) | antixlinux.com/about; the antiX-26 FAQ |
+| Linux Mint 22.3 Xfce | 2 GB (4 GB recommended) | 20 GB (100 GB recommended) | the 22.3 release announcement; Mint's FAQ |
+| Linux Mint 22.3 Cinnamon | 2 GB (4 GB recommended) | 20 GB (100 GB recommended) | the 22.3 release announcement; Mint's FAQ |
+| Zorin OS 18.1 Core | 2 GB | 15 GB (Core) | Zorin Help, System Requirements |
+| Zorin OS 18.1 Lite | 2 GB | not published for Lite (Zorin's page names Core, Education and Pro only) | Zorin Help, System Requirements |
+| Lubuntu 26.04 | 1024 MiB "to install from this image" | not published | cdimage.ubuntu.com's Lubuntu 26.04 page |
+| Xubuntu 26.04 | 1 GB (2 GB recommended) | 8.6 GB (20 GB recommended) | xubuntu.org/download |
+| Ubuntu Desktop 26.04 LTS | 6 GB | 25 GB | the 26.04 release notes |
+| Windows 11 | 4 GB | 64 GB | Microsoft Learn, Windows 11 requirements |
+| ChromeOS Flex | 4 GB | 16 GB | Google's "Prepare for installation" and Flex FAQ |
+
+Windows 11 and ChromeOS Flex are in the table with their published requirements only, marked **not measured**: both
+need a licence and an installation, and neither is a live image that can be booted and left idle. They stay here as the
+requirements the measured systems are meant to be lighter than.
+
+## Running it
+
+    python3 iso/qt/bench/weight_q.py IMAGE.iso --label "Lubuntu 26.04.1 LTS"      # an ISO, live
+    python3 iso/qt/bench/weight_q.py REL-DIR --label "Rudolf OS 1.6.3 Native" --engine native
+    python3 iso/qt/bench/weight_table.py results/                                 # the JSON as one table
+
+The workflow is `.github/workflows/weight-bench.yml`: started by hand (`workflow_dispatch`), never on a push or a pull
+request, one job per system (45-minute limit each), each uploading its JSON and its screenshot, and a last job gathering
+them into one table. Run it twice: the two runs' numbers belong in this page, and where a system's two runs differ by
+more than 10 % the page says so rather than picking one.
+
+Images come from each project's own download site and are checked against the project's published SHA256; a mismatch
+stops the job, and the same check is in `dl.sh` when the images are fetched for a local run. Downloads are antiX 26.1 full,
+`linuxmint-22.3-xfce-64bit.iso`, `linuxmint-22.3-cinnamon-64bit.iso`, `Zorin-OS-18.1-Core-64-bit.iso`,
+`Zorin-OS-18.1-Lite-64-bit.iso`, `lubuntu-26.04.1-desktop-amd64.iso`, `xubuntu-26.04.1-desktop-amd64.iso` and
+`ubuntu-26.04.1-desktop-amd64.iso`, and for Rudolf OS its newest beta's five files against the release's own signed
+list. Nothing else is downloaded, and nothing from a mirror whose checksum cannot be checked.

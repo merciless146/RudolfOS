@@ -1,0 +1,429 @@
+#!/usr/bin/env python3
+# Rudolf OS weight benchmark (docs/weight-benchmark.md): one live image, one QEMU machine, its idle weight.
+#
+# The same machine for every system: q35 with UEFI (OVMF, no Secure Boot), 2 vCPU, 4096 MB, no disk (the image is
+# booted live, nothing installed), virtio-gpu at 1280x800, a virtio-balloon whose statistics are polled every 2 s,
+# KVM when /dev/kvm exists and TCG (tcg,thread=multi) when it does not (the results say which).
+#
+#   python3 weight_q.py IMAGE.iso --label "Lubuntu 26.04.1" [--out DIR]      an ISO: booted live from the CD
+#   python3 weight_q.py REL-DIR   --label "Rudolf OS ... Native" --engine native
+#        (Rudolf OS has no live ISO: it is started from its release files the way its own QEMU tests start it -- the
+#         kernel with its sfs layers in slot a of a small drive -- and --engine writes /persist/etc/rudolf-desktop-engine
+#         before the first boot, as qt/sb/kt161_t.py does: chromium (default), native, or lite for the WebKit desktop)
+#   python3 weight_q.py IMAGE --sizes-only     the disk numbers alone (no boot)
+#
+# Boot: wait for the desktop (the screen stops changing for 60 s: samples every 10 s, differing over 0.05 % of the
+# pixels counts as a change, so a clock or a CPU graph tick does not hold it off), then 5 minutes idle, then twelve
+# samples 10 s apart of qom-get /machine/peripheral/balloon0 guest-stats. used = total - available, used without cache
+# = total - free - disk-caches; the median of each is reported. No statistics after 3 minutes is "not measurable this
+# way" and nothing is estimated. One screenshot of the idle desktop is saved as proof.
+import argparse, json, os, re, shutil, statistics, subprocess, sys, time
+HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE)
+sys.path.insert(0, QT)
+from qmp import QMP
+from PIL import Image, ImageChops
+
+W, H = 1280, 800
+MEM, SMP = 4096, 2
+IDLE = int(os.environ.get('WB_IDLE', '300'))          # five minutes idle once the desktop has settled
+SETTLE_NEED = int(os.environ.get('WB_SETTLE', '6'))   # ...after a minute (6 x 10 s) with no change
+SAMPLE_EVERY, SAMPLES = 10, 12                        # two minutes of samples
+BALLOON_WAIT = int(os.environ.get('WB_BALLOON_WAIT', '180'))
+BOOT_MAX = int(os.environ.get('WB_BOOT_MAX', '3600'))
+
+
+def log(*a):
+    print(' '.join(str(x) for x in a), flush=True)
+
+
+def qemu_bin():
+    q = os.environ.get('QEMU')
+    c = []
+    if q:
+        c += [os.path.join(q, 'build', 'qemu-system-x86_64'), os.path.join(q, 'qemu-system-x86_64')]
+    c.append(shutil.which('qemu-system-x86_64') or '')
+    for p in c:
+        if p and os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+    raise SystemExit('weight_q: no qemu-system-x86_64 (set QEMU)')
+
+
+def firmware():
+    for p in (os.environ.get('OVMF_CODE'), os.path.join(os.environ.get('SB_PARTS', '/nonexistent'), 'OVMF_CODE_4M.fd'),
+              '/usr/share/OVMF/OVMF_CODE_4M.fd', '/usr/share/OVMF/OVMF_CODE.fd',
+              '/usr/share/edk2/x64/OVMF_CODE.4m.fd', '/usr/share/edk2/ovmf/OVMF_CODE.fd'):
+        if p and os.path.isfile(p):
+            return p
+    raise SystemExit('weight_q: no OVMF firmware (set OVMF_CODE to an OVMF code image)')
+
+
+def accel():
+    return 'kvm' if os.path.exists('/dev/kvm') else 'tcg,thread=multi'
+
+
+# --- disk: the system image inside an image, its size compressed and unpacked -------------------------------------
+def squashfs_at(f, off):
+    """the squashfs superblock at off, if there is a sound one there: (bytes_used, block_size)"""
+    f.seek(off); h = f.read(96)
+    if len(h) < 96 or h[:4] != b'hsqs':
+        return None
+    import struct
+    used, = struct.unpack('<Q', h[40:48])
+    block, = struct.unpack('<I', h[12:16])
+    if not (1 << 12) <= block <= (1 << 20) or used < 4096 or used > (1 << 40):
+        return None
+    return used, block
+
+
+def find_squash(f, size):
+    """every squashfs image in a file, 4 KiB aligned: the largest is the system's"""
+    found, off = [], 0
+    f.seek(0)
+    chunk = 1 << 22
+    while off < size:
+        f.seek(off); b = f.read(chunk)
+        if not b:
+            break
+        i = b.find(b'hsqs')
+        while i >= 0:
+            at = off + i
+            if at % 4096 == 0:
+                s = squashfs_at(f, at)
+                if s:
+                    found.append((at, s[0]))
+            i = b.find(b'hsqs', i + 1)
+        off += chunk - 4096
+    return sorted(found, key=lambda t: -t[1])
+
+
+def unsquashfs():
+    return shutil.which('unsquashfs')
+
+
+def squash_sizes(path):
+    """compressed = the image's bytes on disk; unpacked = what unsquashfs -ll lists"""
+    if not unsquashfs():
+        return {'compressed_mb': None, 'unpacked_mb': None,
+                'note': 'unsquashfs is not installed here (squashfs-tools): the unpacked size was not measured'}
+    try:
+        ll = subprocess.run([unsquashfs(), '-ll', path], capture_output=True, text=True, timeout=1800).stdout
+    except Exception as e:
+        return {'compressed_mb': None, 'unpacked_mb': None, 'note': f'unsquashfs -ll failed: {e}'}
+    total = 0
+    for line in ll.splitlines():
+        p = line.split()
+        if p and p[0][:1] == '-' and len(p) > 4:
+            try:
+                total += int(p[2])
+            except ValueError:
+                pass
+    return {'compressed_mb': round(os.path.getsize(path) / 1e6, 1), 'unpacked_mb': round(total / 1e6, 1),
+            'files': sum(1 for l in ll.splitlines() if l.startswith('-'))}
+
+
+def image_sizes(image):
+    """the ISO's own size and its system image's compressed and unpacked size"""
+    r = {'image': os.path.basename(image),
+         'image_mb': None if os.path.isdir(image) else round(os.path.getsize(image) / 1e6, 1)}
+    if os.path.isdir(image):
+        r['kind'] = 'rudolf release (no ISO: the release\'s own files)'
+        tot = 0
+        for n in ('base.sfs', 'chromium.sfs', 'modules.sfs', 'desktop.sfs', 'vmlinuz'):
+            p = os.path.join(image, n)
+            if not os.path.exists(p):
+                continue
+            tot += os.path.getsize(p)
+            r[n] = squash_sizes(p) if n.endswith('.sfs') else {'mb': round(os.path.getsize(p) / 1e6, 1)}
+        r['system_image_compressed_mb'] = round(tot / 1e6, 1)
+        r['system_image_unpacked_mb'] = round(sum(v.get('unpacked_mb') or 0 for k, v in r.items()
+                                                   if isinstance(v, dict) and 'unpacked_mb' in v), 1)
+        return r
+    with open(image, 'rb') as f:
+        got = find_squash(f, os.path.getsize(image))
+    if not got:
+        r['note'] = 'no squashfs image found in the ISO'
+        return r
+    at, used = got[0]
+    tmp = os.path.abspath('_sysimage.squashfs')
+    with open(image, 'rb') as f, open(tmp, 'wb') as o:
+        f.seek(at); left = used
+        while left > 0:
+            b = f.read(min(1 << 20, left))
+            if not b:
+                break
+            o.write(b); left -= len(b)
+    s = squash_sizes(tmp)
+    os.remove(tmp)
+    r.update({'squashfs_offset': at, 'squashfs_images': len(got), 'system_image_compressed_mb': s.get('compressed_mb'),
+              'system_image_unpacked_mb': s.get('unpacked_mb')})
+    if s.get('note'):
+        r['note'] = s['note']
+    return r
+
+
+# --- the VM -------------------------------------------------------------------------------------------------------
+class Bench:
+    def __init__(self, name, args, ser_path=None):
+        self.dir = os.path.abspath(name)
+        os.makedirs(self.dir, exist_ok=True)
+        self.qmp = f'/tmp/wb-{name}.sock'
+        self.ser = ser_path or f'/tmp/wb-{name}.ser'
+        for p in (self.qmp, self.ser):
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+        self.log = open(os.path.join(self.dir, 'qemu.log'), 'w')
+        self.p = subprocess.Popen(args, stdout=self.log, stderr=subprocess.STDOUT, start_new_session=True)
+        for _ in range(100):
+            if os.path.exists(self.qmp):
+                break
+            time.sleep(0.2)
+        time.sleep(0.5)
+        self.q = QMP(self.qmp)
+        self.n = 0
+
+    def shot(self, tag='screen'):
+        self.n += 1
+        f = os.path.join(self.dir, f'{self.n:02d}_{tag}.png')
+        r = self.q.shot(f)
+        if 'error' in r:
+            raise SystemExit(f'weight_q: screendump failed ({r["error"]}): no screenshot, so no way to say the '
+                             f'desktop came up')
+        time.sleep(0.5)
+        return f
+
+    def key(self, k='ret', gap=0.6):
+        try:
+            self.q.key(k)
+        except Exception:
+            pass
+        time.sleep(gap)
+
+    def stop(self):
+        try:
+            self.q.cmd('quit')
+        except Exception:
+            pass
+        try:
+            self.p.wait(15)
+        except Exception:
+            self.p.kill()
+
+
+def changed(a, b):
+    """the share of pixels that differ between two screenshots"""
+    i1 = Image.open(a).convert('RGB'); i2 = Image.open(b).convert('RGB')
+    if i1.size != i2.size:
+        return 1.0
+    d = ImageChops.difference(i1, i2).convert('L').histogram()
+    return sum(d[8:]) / float(i1.size[0] * i1.size[1])
+
+
+def blank(path):
+    """a screen of one colour: nothing is up yet"""
+    g = Image.open(path).convert('L').histogram()
+    return max(g) / float(sum(g)) > 0.995
+
+
+def wait_desktop(vm, cap):
+    t0 = time.time(); prev = None; still = 0
+    while time.time() - t0 < cap:
+        f = vm.shot('boot')
+        if time.time() - t0 < 40:            # a menu or a countdown: take the default entry
+            vm.key()
+        if prev is not None and not blank(f):
+            if changed(prev, f) < 0.0005:
+                still += 1
+            else:
+                still = 0
+            if still >= SETTLE_NEED:
+                log(f'desktop settled after {int(time.time() - t0)} s')
+                return f, int(time.time() - t0)
+        prev = f
+        time.sleep(10)
+    return prev, None
+
+
+def stats(q):
+    r = q.cmd('qom-get', path='/machine/peripheral/balloon0', property='guest-stats')
+    if 'error' in r:
+        return None, r['error'].get('desc', str(r['error']))
+    return r.get('return', {}), None
+
+
+def measure(vm):
+    t0 = time.time(); last = None
+    while time.time() - t0 < BALLOON_WAIT:
+        s, err = stats(vm.q)
+        if s and s.get('stat-total-memory'):
+            break
+        last = err or 'all zero'
+        time.sleep(5)
+    else:
+        return {'state': 'not measurable this way', 'why': last}
+    s, err = stats(vm.q)
+    if not s or not s.get('stat-total-memory'):
+        return {'state': 'not measurable this way', 'why': err or 'all zero'}
+    log(f"idle {IDLE} s, then {SAMPLES} samples every {SAMPLE_EVERY} s")
+    time.sleep(IDLE)
+    rows = []
+    for i in range(SAMPLES):
+        s, err = stats(vm.q)
+        if s and s.get('stat-total-memory'):
+            rows.append(s)
+        time.sleep(SAMPLE_EVERY)
+    if not rows:
+        return {'state': 'not measurable this way', 'why': 'no statistics while sampling'}
+    used = [(r['stat-total-memory'] - r.get('stat-available-memory', 0)) / 1e6 for r in rows]
+    nocache = [(r['stat-total-memory'] - r.get('stat-free-memory', 0) - r.get('stat-disk-caches', 0)) / 1e6
+               for r in rows]
+    return {'state': 'ok', 'samples': len(rows),
+            'total_mb': round(rows[-1]['stat-total-memory'] / 1e6, 1),
+            'used_mb': round(statistics.median(used), 1),
+            'used_without_cache_mb': round(statistics.median(nocache), 1),
+            'raw_last': rows[-1]}
+
+
+def rudolf_serial(vm, vmname):
+    """Rudolf OS's own serial test path, only when its kernel has no virtio-balloon: its /proc/meminfo"""
+    sys.path.insert(0, os.path.join(QT, 'sb'))
+    from guest import Guest
+    from ser import Ser
+    g = Guest.__new__(Guest); g.N = vmname; g.s = Ser(vm.ser); g.q = vm.q; g.s.read(1.0)
+    o = None
+    for _ in range(20):
+        try:
+            o = g.sh('cat /proc/meminfo | head -20', 20)
+            if 'MemTotal' in o:
+                break
+        except OSError:
+            pass
+        time.sleep(3)
+    if not o or 'MemTotal' not in o:
+        return None
+    k = {}
+    for line in o.splitlines():
+        m = re.match(r'(\w+):\s+(\d+) kB', line.strip())
+        if m:
+            k[m.group(1)] = int(m.group(2)) / 1000.0
+    tot, avail, free = k.get('MemTotal'), k.get('MemAvailable'), k.get('MemFree')
+    cached = k.get('Cached', 0) + k.get('SReclaimable', 0)
+    if tot is None:
+        return None
+    return {'state': 'ok, other method (/proc/meminfo over the serial console, not the balloon)',
+            'total_mb': round(tot, 1),
+            'used_mb': round(tot - (avail or 0), 1),
+            'used_without_cache_mb': round(tot - (free or 0) - cached, 1),
+            'meminfo': k}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('image', help='a live ISO, or a Rudolf OS release directory (the five files)')
+    ap.add_argument('--label', required=False, help='the system and version, as the table shows it')
+    ap.add_argument('--engine', choices=('chromium', 'native', 'lite'), default='chromium')
+    ap.add_argument('--out', default='.')
+    ap.add_argument('--sizes-only', action='store_true')
+    ap.add_argument('--display', choices=('virtio-gpu', 'vga'), default='virtio-gpu',
+                    help='virtio-gpu (the benchmark\'s machine) or vga (the only one QEMU can screendump here)')
+    a = ap.parse_args()
+    image = os.path.abspath(a.image)
+    label = a.label or os.path.basename(image)
+    name = re.sub(r'[^A-Za-z0-9]+', '-', label).strip('-').lower()[:40] or 'image'
+    sizes = image_sizes(image)
+    log(json.dumps(sizes, indent=1)[:600])
+    if a.sizes_only:
+        json.dump({'label': label, 'sizes': sizes}, open(os.path.join(a.out, f'{name}.sizes.json'), 'w'), indent=1)
+        return 0
+    qb = qemu_bin(); code = firmware(); ac = accel()
+    args = [qb, '-machine', 'q35', '-accel', ac, '-m', str(MEM), '-smp', str(SMP), '-display', 'none',
+            '-drive', f'if=pflash,format=raw,unit=0,readonly=on,file={code}']
+    # The display: virtio-gpu at 1280x800 as the benchmark asks, or plain VGA. QEMU 10's screendump of a virtio-gpu
+    # whose guest drives it through KMS (virtio_gpudrmfb) comes back black -- the desktop is plainly up (chromium and
+    # Xorg running, the DRM connector "connected") and every dump is one colour, with -display none, with a VNC
+    # display, with virtio-gpu-pci and with virtio-vga alike. VGA is the one the repo's own QEMU tests screenshot with
+    # (iso/qt/sb/sbvm.py: -vga std -display none), so --display vga is there for a run that needs the picture.
+    if a.display == 'vga':
+        args += ['-vga', 'std']
+    else:
+        args += ['-vga', 'none', '-device', 'virtio-gpu-pci,xres=%d,yres=%d' % (W, H)]
+    args += [
+            '-device', 'virtio-balloon,id=balloon0,guest-stats-polling-interval=2',
+            '-device', 'qemu-xhci', '-device', 'usb-tablet',
+            '-device', 'virtio-net-pci,netdev=n0', '-netdev', 'user,id=n0',
+            '-qmp', 'x', '-serial', 'x']
+    args = [x for x in args if x not in ('-qmp', 'x', '-serial', 'x')]
+    ser = None
+    if os.path.isdir(image):
+        # Rudolf OS: its own kernel and its release's sfs in slot a of a small drive, as its QEMU tests start it
+        drive = os.path.abspath(f'{name}-drive.img')
+        tree = os.path.abspath(f'{name}-tree')
+        shutil.rmtree(tree, ignore_errors=True)
+        d = f'{tree}/os/system/a'; os.makedirs(d); os.makedirs(f'{tree}/etc'); os.makedirs(f'{tree}/home/rudolf')
+        for n in ('vmlinuz', 'base.sfs', 'chromium.sfs', 'desktop.sfs', 'modules.sfs'):
+            shutil.copy(os.path.join(image, n), f'{d}/{n}')
+        open(f'{d}/complete', 'w').write('1\n')
+        open(f'{tree}/os/system/state', 'w').write('good=a\nprev=\nnext=\ntries=0\nfailed=\n')
+        open(f'{tree}/etc/rudolf-desktop-engine', 'w').write(a.engine + '\n')
+        man = os.path.join(image, 'manifest.txt')
+        if os.path.exists(man):
+            open(f'{d}/RELEASE', 'w').write(open(man).read())
+        mk = shutil.which('mkfs.ext4') or '/sbin/mkfs.ext4'
+        # an MBR with one partition at 1 MiB holding RUDOLFDATA (as qt/host/formatusb163_t.py makes the drive: the
+        # release's init looks for that partition, not for a file system on the whole disk)
+        import struct
+        START, DMB = 2048, 3000
+        data = os.path.abspath(f'{name}-data.img')
+        subprocess.run(['truncate', '-s', f'{DMB}M', data], check=True)
+        subprocess.run([mk, '-q', '-F', '-O', 'encrypt', '-L', 'RUDOLFDATA', '-m', '1', '-d', tree, data], check=True)
+        shutil.rmtree(tree)
+        with open(drive, 'wb') as f:
+            f.truncate((START + DMB * 2048 + 2048) * 512); f.seek(510); f.write(b'\x55\xAA')
+        with open(drive, 'r+b') as f:
+            f.seek(446); f.write(struct.pack('<B3sB3sII', 0, b'\xfe\xff\xff', 0x83, b'\xfe\xff\xff', START, DMB * 2048))
+            f.seek(START * 512)
+            with open(data, 'rb') as x: shutil.copyfileobj(x, f)
+        os.remove(data)
+        args += ['-drive', f'file={drive},format=raw,if=none,id=nv', '-device', 'nvme,drive=nv,serial=rudolfweight',
+                 '-kernel', os.path.join(image, 'vmlinuz'),
+                 '-append', 'quiet loglevel=3 consoleblank=0 rudolf.slot=a rudolf.debug=1']
+    else:
+        args += ['-drive', f'file={image},media=cdrom,readonly=on']
+    vmname = f'wb{name[:20]}'
+    # a serial socket, not a file: Rudolf OS's own tests read their shell through it (and the fallback measurement of
+    # its /proc/meminfo needs it)
+    args += ['-qmp', f'unix:/tmp/wb-{vmname}.sock,server,nowait', '-serial', f'unix:/tmp/wb-{vmname}.ser,server,nowait']
+    vm = Bench(vmname, args)
+    out = {'label': label, 'engine': a.engine if os.path.isdir(image) else None, 'accel': ac,
+           'machine': f'q35, UEFI (OVMF, no Secure Boot), {SMP} vCPU, {MEM} MB, '
+                      f'{"virtio-gpu" if a.display != "vga" else "VGA"} {W}x{H}, no disk',
+           'measured_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'sizes': sizes}
+    try:
+        f, secs = wait_desktop(vm, BOOT_MAX)
+        out['desktop_settled'] = secs is not None
+        out['boot_seconds'] = secs
+        out['screenshot'] = os.path.basename(f) if f else None
+        if secs is None:
+            out['idle'] = {'state': 'no desktop: the screen never settled'}
+        else:
+            out['idle'] = measure(vm)
+            if out['idle'].get('state') != 'ok' and os.path.isdir(image):
+                out['idle_serial'] = rudolf_serial(vm, vmname)
+        vm.shot('idle')
+    finally:
+        try:
+            s = vm.shot('final')
+            out['screenshot'] = os.path.basename(s)
+        except SystemExit:
+            pass
+        vm.stop()
+    p = os.path.join(a.out, f'{name}.json')
+    json.dump(out, open(p, 'w'), indent=1)
+    log(json.dumps({k: v for k, v in out.items() if k != 'sizes'}, indent=1))
+    log('written', p)
+    return 0 if out.get('desktop_settled') else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
