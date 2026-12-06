@@ -38,6 +38,9 @@ K=$(cat /run/rudolf/cellkey/wwan0)
 $NP tick; ping -c 60 -i 0.01 -s 8000 -W 2 203.0.113.1 >/dev/null 2>&1; $NP tick
 B=$(( $(cat /sys/class/net/wwan0/statistics/rx_bytes) + $(cat /sys/class/net/wwan0/statistics/tx_bytes) ))
 o=$(a "GET mobile/settings?id=0")
+# (the month's total is what the last tick counted, and the counters below are read after it: a packet or two that went
+#  on the link in between -- the runner's own IPv6 says hello -- is counted by the next tick, not this one, so these allow
+#  4000 bytes, as cell60_q.py's restart check does. A lost or double-counted month is megabytes out and still fails.)
 ok "2. what the link sent and received (about 1 MB) counted from its counters, by the day, for the SIM" "$(grep -q "^2026-11-16 $K [0-9]" $T/var/netusage && js "$o" "u.used>=900000&&Math.abs(u.used-$B)<4000&&u.start=='2026-11-01'&&u.next=='2026-12-01'&&u.limit==0" | grep -q 1 && echo 1)" "$B $(cat $T/var/netusage) $o"
 U1=$(echo "$o" | sed 's/.*"used":\([0-9]*\).*/\1/')
 # a restart: the link and its counters start again from 0, the run folder is empty again; the persistent count stays
@@ -48,7 +51,7 @@ ok "3. across a restart (the counters from 0 again): the month's count kept, wha
 U3=$(echo "$o" | sed 's/.*"used":\([0-9]*\).*/\1/')
 printf '2026-10-25 %s 3000000\n2026-10-10 %s 7000000\n2026-11-20 %s 0\n' "$K" "$K" "$K" >> $T/var/netusage
 a "POST mobile/settings?id=0&k=startday&v=20" >/dev/null; o=$(a "GET mobile/settings?id=0")
-ok "4. the month from the start day chosen (the 20th): from 20 October to 20 November" "$(js "$o" "u.startday==20&&u.start=='2026-10-20'&&u.next=='2026-11-20'&&u.used==$U3+3000000" | grep -q 1 && echo 1)" "$o"
+ok "4. the month from the start day chosen (the 20th): from 20 October to 20 November" "$(js "$o" "u.startday==20&&u.start=='2026-10-20'&&u.next=='2026-11-20'&&Math.abs(u.used-($U3+3000000))<4000" | grep -q 1 && echo 1)" "$o"
 o=$(a "POST mobile/settings?id=0&k=startday&v=31"); o2=$(a "POST mobile/settings?id=0&k=limit&v=-5"); ok "...(a day after the 28th, a limit that is not a number of MB: refused)" "$(printf '%s\n' "$o" "$o2" | grep -c '^HTTP/1.1 400' | grep -qx 2 && echo 1)" "$o $o2"
 a "POST mobile/settings?id=0&k=startday&v=1" >/dev/null
 # the limit: 10 MB; this month 8.5 MB
@@ -66,5 +69,5 @@ ok "...Connect by the person: connected (the limit no longer holds it off this m
 a "POST mobile/settings?id=0&k=dataoff&v=0" >/dev/null; sed -i '/warned100/d' $(ls $T/p/mobile/*.conf); : > $MMS_D/calls; sh $M limits; o=$(a "GET mobile/notes?since=0")
 ok "7. 100 % without it: only the notice; still connected" "$(echo "$o" | grep -q 'This month.s mobile data limit is reached' && ! grep -q Disconnect $MMS_D/calls && ip route | grep -q wwan0 && echo 1)" "$o"
 o=$(RUDOLF_DAY=2026-12-02 a "GET mobile/settings?id=0")
-ok "8. the next month: from 0 again" "$(js "$o" "u.start=='2026-12-01'&&u.used==0&&u.pct==0")" "$o"
+ok "8. the next month: from 0 again" "$(js "$o" "u.start=='2026-12-01'&&u.used<4000&&u.pct==0")" "$o"
 echo "$((N-F))/$N passed"; [ $F = 0 ]
