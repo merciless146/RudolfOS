@@ -341,7 +341,7 @@ function win(title,icon,w,h,opts={}){
  const tb=document.createElement('button');tb.textContent=icon+' '+title;tb.title=title;$('#tasks').appendChild(tb);
  const W={el,body:el.querySelector('.body'),tb,min:false,onclose:null,setTitle(t){el.querySelector('.t').textContent=t;tb.textContent=icon+' '+t}};
  W.focus=()=>{wins.forEach(o=>{o.el.classList.toggle('act',o==W);o.tb.classList.toggle('on',o==W)});el.style.zIndex=++z;W.min=false;el.style.display='flex'};
- W.close=()=>{try{if(W.onclose&&W.onclose()===false)return}catch(err){console.warn('onclose',err)}el.remove();tb.remove();wins=wins.filter(o=>o!=W);const l=wins.filter(o=>!o.min).pop();l&&l.focus()};
+ W.close=()=>{try{if(W.onclose&&W.onclose()===false)return}catch(err){console.warn('onclose',err)}el.remove();tb.remove();wins=wins.filter(o=>o!=W);const l=wins.filter(o=>!o.min&&!(typeof wsSusp=='object'&&wsSusp[o.ws])).pop();l&&l.focus()};   /* (1.6.3 Part 29, item 5: never one of a suspended workspace) */
  let pre;
  el.querySelector('.mx').onclick=()=>{if(el.classList.toggle('max')){pre=el.style.cssText;el.style.cssText=`left:0;top:0;width:${$('#desk').clientWidth-6}px;height:${$('#desk').clientHeight-6}px;z-index:${z}`}else el.style.cssText=pre;};
  el.querySelector('.mn').onclick=()=>{W.min=true;el.style.display='none';tb.classList.remove('on')};
@@ -1148,7 +1148,9 @@ table.wikitable{border-collapse:collapse;background:#f8f9fa;border:1px solid #a2
   /* for Task Manager */W,title:()=>t.title,url:()=>t.h[t.i],show:()=>{W.focus();const k=tabs.indexOf(t);if(k>=0){ci=k;sync()}},end:()=>{const k=tabs.indexOf(t);if(k>=0)closeTab(k)},
   /* 1.5.9 game mode (plan 9.2): a tab other than its window's current one sleeps: its page is closed, its address and
      title kept (💤 on the tab); selecting it loads it again */
-  sleep:y=>{if(!t.rt||!t.real||t===T())return false;rtClose(t.rt);t.rt=null;t.slept=true;t.sy=y>0?y:0;sync();return true}});   /* (1.6.3, plan Part 4: y, how far it was scrolled) */
+  sleep:(y,all)=>{if(!t.rt||!t.real||(t===T()&&!all))return false;rtClose(t.rt);t.rt=null;t.slept=true;t.sy=y>0?y:0;if(t!==T())sync();return true},   /* (1.6.3, plan Part 4: y, how far it was scrolled) */
+  /* 1.6.3 (plan Part 29, item 5): a suspended workspace's window sleeps its current tab too (all), and wakes it when it is restored */
+  wake:()=>{if(t===T()&&t.slept&&W.el.isConnected)sync()}});
  const rtH=t=>({
   nav:(u,b,f)=>{t.rb=b;t.rf=f;t.ru=u;if(t.h[t.i]!==u){t.h[t.i]=u;hadd(t.title,u)}if(t===T())sync()},
   load:(on,err)=>{t.loading=on;if(t===T()&&!(t.blk>Date.now()-3000))st.textContent=on?'Loading…':err?'This page could not be loaded ('+err.replace(/^net::/,'')+').':'Done'},

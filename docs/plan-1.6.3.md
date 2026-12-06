@@ -4304,7 +4304,52 @@ Suspend workspace is in the menu, greyed, until item 5. **Step 1b (Native, items
 (branch `ws163-native`, after step 1): rudolf-native.c draws the same buttons and menus, closes and opens workspaces as the page does
 and keeps the account's choice through the page (rudolfd's desktop/settings "ws", the hidden page's do-ws); iso/qt/native/ws163_t.js
 21/21 + 1 (each step's outcome the same on both engines; the buttons' pictures against Chromium's under 2 %). **Left:** Native's
-preview and dragging (items 6 and 7 on Native, step 1c); item 5 (measured in QEMU first); item 2 (phones and TVs) waits on the owner.
+preview and dragging (items 6 and 7 on Native, step 1c); item 2 (phones and TVs) waits on the owner.
+
+**Item 5 (2026-12-06, the scheduled task): designed, measured in QEMU, built on all three engines.** PR "1.6.3 Part 29, item 5: rudolfd
+and the page" (branch `ws163-suspend`: rudolfd's apps/hold, rudolf-memguard's hold, the page for Chromium mode and Lite), then PR
+"item 5 on Native" (branch `ws163-suspend-native`, built on it: rudolf-native.c and rudolf-launch.c). The design, from what exists:
+- *What "halt" means, per kind of window.* Linux apps, Windows (Wine) and Debian programs: rudolfd's new **apps/hold?ws=N** (the
+  page's or the shell's list of window ids with their class and instance: "I" for the workspace's, "O" for every other's) runs
+  rudolf-memguard --hold as root. It finds the apps as Task Manager's apps/running does (Flatpak sandboxes, Wine and Debian programs),
+  holds each one whose windows are all in workspace N (one with a window elsewhere runs on, named), moves its processes into a group
+  of their own (/sys/fs/cgroup/rudolf-hold/uUID-wsN) and freezes it with the kernel's freezer (the program does not see it, as it
+  would SIGSTOP; without cgroup v2: SIGSTOP), then pushes their memory out with process_madvise(MADV_PAGEOUT) on each mapping:
+  anonymous memory to the compressed swap (zram), a file's pages dropped. memory.reclaim on the group was not usable: cgroup v2 does
+  not move a process's memory with it, so the group would reclaim nothing. **apps/release?ws=N|all** puts each process back in the
+  group it came from (thawed) and removes the group; its memory comes back as the program touches it. **apps/held** lists them.
+  Oracle's tabs: every tab of the workspace's Oracle windows sleeps as orasleep63.js's do (page closed, address, title and scroll
+  kept), the shown one too (its window's `sleep(y, all)`), and the shown one wakes on Restore (`wake`); a tab playing sound or video,
+  holding typed text, or full screen stays awake. The desktop's own windows: on Chromium mode and Lite they are the desktop page's
+  (hidden, as any workspace not shown; their weight is the preview's figure, small); on Native each is a page of its own, and those
+  that can rest (1.6.1 Part 23 C: Notepad, File Explorer, by their own __oaRest) rest at once, waking when shown.
+- *What soft-close keeps.* The windows themselves are not closed: their places, sizes, minimised and maximised state, the workspace's
+  icons and its windows' order are kept in wsSusp[N] (Native: the shell's own) and put back on Restore. Its priority goes (the plan),
+  each monitor showing it goes back to the one it showed before that is still in use. The button is faded (.5) and the preview
+  shows ⏸; its tooltip says what it used before and uses now.
+- *What is never suspended*, and the menu says why ("Suspend workspace (the only one in use)"): a closed workspace, the last one in use
+  (with several monitors, one each), while a question of the desktop's is open (an administrator's or two-step prompt, any dialog of
+  the desktop's), while another is being suspended. What keeps running or stops is named first in a menu, Suspend or Cancel: a tab
+  playing sound or holding typed text (stays awake), a game full screen, a download (goes on), the microphone or sound in use by a
+  program of the workspace (paused with it).
+- *Restoring*: its menu, a click on its button, a window there brought forward (W.focus), moving a window into it, setting priority on
+  it, closing it (its programs let go first so they can be asked to close). A window closing elsewhere never brings a suspended
+  workspace's window forward (base_v24.html's close). The desktop started again, or another account signed in, lets every hold go
+  (apps/release?ws=all): nothing stays frozen with nobody to restore it; signing out ends the account's processes as before.
+- *The confinement* (security-critical; rudolfd-wshold.inc, rudolf-memguard.c): only the signed-in account's own Linux user (from the
+  session, never the request; Guest and nobody signed in: 403), only its sandboxes (/run/user/UID), and every process of an app must be
+  wholly that user's (real, effective, saved, file-system uid), outside the desktop's memory group, not pid 1: an app with one that is
+  not is left alone. Let go: only what memguard held for that user and workspace (its own 0600 root file). The request's lines are
+  checked (hex id, printable class and instance, 64 lines at most) and given to memguard in a root-only file, never on a command line.
+  The requests run a program, so they are never in the narrow confinement (rudolfd-confine-pure.h).
+- *Measured in QEMU first* (iso/qt/host/wshold163_q.py on beta r2026120518, kernel 6.18.66-rudolf, 3 GB, no KVM; the check workflow
+  wshold-check.yml runs it): an account signed in, three heavy programs as its user (300, 250 and 200 MiB, each a third random, a
+  third text, a third mostly empty), two with their windows in workspace 2. Before: used 1,404 MB of 2,913 (the desktop's group 635).
+  Held: the two went from 551 MB in memory to 1 MB; used 1,097 MB (**307 MB given back**); the compressed swap holds 550 MB in 191 MB;
+  the desktop's group unchanged; holding took 20 s under QEMU's emulation (11 s of it the kernel compressing). Let go and used again:
+  1,404 MB, each program reading its 250-300 MB back in about 8 s (emulated). The third (a window in workspace 3) was kept.
+  The same on this host's 6.18 kernel with zram (lzo-rle): 315 MB in memory -> 8 MB, MemAvailable +184 MB.
+  Tests: iso/qt/host/memhold163_t.sh (20 as root, 19 as a user), iso/qt/shell2/ws163_t.js 45-58 (58 of 58), Native's in its PR.
 
 **Moved here from 1.6.4 (its Part 16) on 2026-12-05** (the owner, 18:04 UTC: "Move the file explorer and file management work to 1.6.3 and set up the scheduled tasks for it. Move the workspace overhaul to 1.6.3 as well and set up the scheduled tasks for it."). Its text is as 1.6.4 had it; its references are 1.6.3's.
 

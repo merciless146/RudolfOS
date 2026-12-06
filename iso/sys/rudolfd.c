@@ -5114,6 +5114,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-webmount.inc"  /* 1.6.3: an account's websites in its encrypted folder in the page's own tabs (plan-1.6.3 Part 5) */
 #include "rudolfd-extwin.inc"    /* 1.6.3: the Chromium window opened from Oracle, where extensions run (plan-1.6.3 Part 7, step 3) */
 #include "rudolfd-game.inc"      /* 1.6.1: game mode (plan-1.6.1 Part 19) */
+#include "rudolfd-wshold.inc"    /* 1.6.3: a suspended workspace's programs held (plan-1.6.3 Part 29, item 5) */
 #include "rudolfd-lxprog.inc"    /* 1.6.2: Linux apps' progress on their taskbar buttons (plan-1.6.2 Part 25b) */
 #include "rudolfd-gpu.inc"       /* 1.6.1: Settings › Display › Graphics driver (plan-1.6.1 Part 19) */
 #include "rudolfd-csp.inc"       /* 1.6.3: the desktop page's Content-Security-Policy reports (plan-1.6.3 Part 20) */
@@ -5968,6 +5969,7 @@ static void api(struct req *r)
 	if (!strncmp(p, "native/", 7)) { api_native(r, p + 7); return; }
 	if (!strncmp(p, "pkg/", 4)) { api_pkg(r, p + 4); return; }
 	if (!strncmp(p, "print/", 6)) { api_print(r, p + 6); return; }
+	if (!strcmp(p, "apps/hold") || !strcmp(p, "apps/release") || !strcmp(p, "apps/held")) { api_wshold(r, p + 5, post); return; }   /* 1.6.3 Part 29, item 5 */
 	if (!strncmp(p, "apps/", 5)) { api_apps(r, p + 5); return; }
 	if (!strncmp(p, "debian/", 7)) { api_debian(r, p + 7); return; }
 	if (!strncmp(p, "ai/", 3)) { api_ai(r, p + 3); return; }

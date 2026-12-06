@@ -1,9 +1,12 @@
 // 1.6.3 (docs/plan-1.6.3.md Part 29, items 1, 3, 6, 4 and 7; the owner, 2026-12-05): the taskbar's workspace buttons.
-// The menu (right-click, Shift+F10; Set workspace priority…, Set workspace to… with the monitors, Suspend greyed until item 5,
+// The menu (right-click, Shift+F10; Set workspace priority…, Set workspace to… with the monitors, Suspend/Restore (item 5),
 // Open/Close), + and − (four to six workspaces; at least three buttons and one open; a closed workspace's windows closed and the
 // monitor back to the one shown before), the preview instead of the tooltip (by the taskbar's side, centred on the button, its
 // memory tooltip, a click shows it, a right-click gives the menu), priority (three at most, bright red, Display Properties'
 // colour), and dragging a window, a minimised window's button and an icon into another workspace (Esc cancels).
+// Item 5: Suspend and Restore (45-58): the menu's reasons, the faded button, the monitor's view back to the one before, Oracle's tabs
+// asleep (the shown one too, a busy one awake and named first), rudolfd's apps/hold with the workspace's windows from outside the
+// page (stand-ins for rudolfd), priority gone and setting it restoring, Restore putting each window back and showing it.
 //   node ws163_t.js [CHROME]  (build iso/www first; WWWDIR=another page to run the same checks against, e.g. main's)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const WWW = process.env.WWWDIR || path.join(__dirname, '../../../iso/www');
@@ -59,7 +62,7 @@ const srv = http.createServer((q, s) => { s.writeHead(200, {'content-type': 'tex
   // 9-12. the menu
   await p.click('#wsw > button[data-ws="2"]', {button: 'right'}); await p.waitForTimeout(200);
   M = await menu();
-  ok('9. the menu: priority, Set workspace to…, Suspend (greyed until Part 29 item 5), Close', M && M.title == 'Workspace 2' && JSON.stringify(M.rows) == JSON.stringify(['Set workspace priority…', 'Set workspace to…', '~Suspend workspace', 'Close workspace']), M);
+  ok('9. the menu: priority, Set workspace to…, Suspend, Close', M && M.title == 'Workspace 2' && JSON.stringify(M.rows) == JSON.stringify(['Set workspace priority…', 'Set workspace to…', 'Suspend workspace', 'Close workspace']), M);
   await pick('Set workspace to…'); M = await menu();
   ok('10. Set workspace to…: the monitors (one here), the one showing it ticked (2 is not shown: none)', M && M.title == 'Set workspace 2 to' && JSON.stringify(M.rows) == JSON.stringify(['Monitor 1']), M);
   await pick('Monitor 1');
@@ -174,6 +177,61 @@ const srv = http.createServer((q, s) => { s.writeHead(200, {'content-type': 'tex
   ok("42. the other monitor's taskbar has the same buttons (+, the priority colour)", await q("(()=>{const m=document.querySelector('#mwsw1');return !!m&&!!m.querySelector('button.wsplus')&&!!m.querySelector('button.wspri')})()"));
   await q("(()=>{monSet([{name:'A',x:0,y:0,w:1280,h:760,main:1}],'A');return 1})()");
 
+
+  // 45-58. item 5: suspend and restore
+  await closeMenu(); await q("(()=>{monSet&&MON_ON&&monSet([{name:'A',x:0,y:0,w:1280,h:760,main:1}],'A');wsGo(1);WSX.pri=[];wsSave();tbRefresh();return 1})()"); await p.waitForTimeout(200);
+  // stand-ins: rudolfd's apps/hold and apps/release, a Linux app's window framed in workspace 2 and one in 3, Oracle's tabs in 2
+  await q(`(()=>{window.__wsreq=[];wsRd=()=>true;wsApi=async(p,b)=>{__wsreq.push([p,b||'']);if(p.startsWith('apps/hold'))return {ok:true,held:[{id:'flatpak:org.ex.Painter',name:'Painter',kind:'flatpak',processes:2,before:300<<20}],kept:[{id:'flatpak:org.ex.Chat',name:'Chat',why:'it has windows in another workspace'}],before:300<<20,after:8<<20,swap:290<<20,pagedOut:true,frozen:true};return {ok:true,processes:2}};
+    rd=async p=>{if(p=='media')return {ok:true,mic:0,playing:0};throw new Error('no rudolfd')};
+    wsGo(2);const a=notepad();const W2=win('Painter','🐧',500,300);W2.xf={id:'1c00003'};XF.map.set('1c00003',{id:'1c00003',W:W2});
+    wsGo(3);const W3=win('Chat','🐧',400,300);W3.xf={id:'1e00005'};XF.map.set('1e00005',{id:'1e00005',W:W3});
+    LX.wins=[{win:'1c00003',class:'Painter',instance:'painter',web:false},{win:'1e00005',class:'Chat',instance:'chat',web:false},{win:'1e00009',class:'Unframed',instance:'u',web:false}];
+    wsGo(2);const OW=win('Oracle','🌐',600,400);window.__tabs=[];['a','b','busy'].forEach((k,i)=>{const t={k,asleep:0,woke:0};__tabs.push(t);RT.set('t'+k,{W:OW,el:OW.body,title:()=>'Tab '+k,url:()=>'https://'+k+'.example/',shown:()=>i==0,z:()=>1,
+      sleep:(y,all)=>{if(i==0&&!all)return false;t.asleep=1;return true},wake:()=>{if(i==0&&t.asleep){t.asleep=0;t.woke=1}}})});
+    rtBusy=async tid=>tid=='tbusy'?{m:true}:{};wsPri=1;WSX.pri=[2];wsSave();
+    window.__geo=[...wins.filter(o=>o.ws==2)].map(o=>[o.el.style.left,o.el.style.top,o.el.style.width,o.el.style.height]);wsGo(1);wsGo(2);tbRefresh();return wins.filter(o=>o.ws==2).length})()`);
+  await p.click('#wsw > button[data-ws="2"]', {button: 'right'}); await p.waitForTimeout(200); M = await menu();
+  ok('45. the menu of a workspace in use (with another to go back to): Suspend workspace, not greyed', M && M.rows.includes('Suspend workspace'), M);
+  await pick('Suspend workspace'); await p.waitForTimeout(400);
+  const ask = await menu();
+  ok('46. what keeps running is named first (a tab playing sound stays awake); the person chooses: Suspend or Cancel', ask && /^Suspend workspace 2\?/.test(ask.title) && ask.rows.includes('~Tab busy (sound or video) stays awake') && ask.rows.slice(-2).join() == 'Suspend,Cancel', ask);
+  await pick('Suspend'); await p.waitForTimeout(3200);
+  B = await btns();
+  const st = await q("(()=>({s:!!wsSusp[2],WS,pri:WSX.pri,tabs:__tabs.map(t=>t.asleep),req:__wsreq,b:document.querySelector('#wsw > button[data-ws=\"2\"]').className}))()");
+  ok('47. suspended: its button faded (wss), not shown any more: the view goes back to the one shown before (1)', st.s && /\bwss\b/.test(st.b) && st.WS == 1, st);
+  ok('48. ...its priority removed', JSON.stringify(st.pri) == '[]', st.pri);
+  ok("49. ...Oracle's tabs there asleep, the shown one too; the busy one awake", JSON.stringify(st.tabs) == '[1,1,0]', st.tabs);
+  const hr = st.req.find(r => r[0].startsWith('apps/hold'));
+  ok("50. ...rudolfd's apps/hold for workspace 2 with its framed window as I, the others (another workspace's, one with no frame) as O", hr && hr[0] == 'apps/hold?ws=2' && hr[1] == 'I\t1c00003\tPainter\tpainter\nO\t1e00005\tChat\tchat\nO\t1e00009\tUnframed\tu', hr);
+  await p.click('#wsw > button[data-ws="2"]', {button: 'right'}); await p.waitForTimeout(200); M = await menu();
+  ok('51. its menu: Restore workspace instead of Suspend', M && M.rows.includes('Restore workspace') && !M.rows.some(r => /Suspend/.test(r)), M);
+  await closeMenu(); await p.mouse.move(5, 5); await p.waitForTimeout(300);
+  await p.hover('#wsw > button[data-ws="2"]'); await p.waitForTimeout(700);
+  const pv2 = await q("(()=>{const e=document.querySelector('.wsprev');return e?{s:e.classList.contains('wss'),z:!!e.querySelector('.wspvz'),m:e.dataset.mem||e.title}:null})()");
+  ok("52. its preview faded with ⏸, the tooltip says suspended, before and now", pv2 && pv2.s && pv2.z && /^Workspace 2 · suspended · .+ before, .+ now$/.test(pv2.m), pv2);
+  await p.mouse.move(5, 5); await p.waitForTimeout(400);
+  // the last one in use cannot be suspended; nor while another is
+  await q("(()=>{for(const i of [3,4,5,6])if(wsIsOpen(i)&&i!=1)wsClose(i);return 1})()"); await p.waitForTimeout(300);
+  await p.click('#wsw > button[data-ws="1"]', {button: 'right'}); await p.waitForTimeout(200); M = await menu();
+  ok('53. the only workspace in use: Suspend greyed, saying why', M && M.rows.includes('~Suspend workspace (the only one in use)'), M);
+  await closeMenu();
+  // Restore from its menu: its programs let go, the shown tab awake, its windows where they were, shown
+  await q("(()=>{wsOpenWs(3,0);wsGo(1);return 1})()");
+  await q("(()=>{const o=wins.filter(o=>o.ws==2)[0];o.el.style.left='3px';return 1})()");
+  await p.click('#wsw > button[data-ws="2"]', {button: 'right'}); await pick('Restore workspace'); await p.waitForTimeout(400);
+  const rs = await q("(()=>({s:!!wsSusp[2],WS,req:__wsreq.map(r=>r[0]),tabs:__tabs.map(t=>[t.asleep,t.woke]),geo:JSON.stringify(wins.filter(o=>o.ws==2).map(o=>[o.el.style.left,o.el.style.top,o.el.style.width,o.el.style.height]))==JSON.stringify(__geo)}))()");
+  ok('54. Restore: not suspended, shown (workspace 2)', !rs.s && rs.WS == 2, rs);
+  ok("55. ...rudolfd's apps/release for workspace 2", rs.req.includes('apps/release?ws=2'), rs.req);
+  ok("56. ...each Oracle window's shown tab awake (the others wake when chosen), each window where it was", JSON.stringify(rs.tabs[0]) == '[0,1]' && rs.tabs[1][0] == 1 && rs.geo, rs);
+  // priority on a suspended workspace restores it; showing one restores it
+  await q("(()=>{wsGo(1);return 1})()"); await p.click('#wsw > button[data-ws="2"]', {button: 'right'}); await pick('Suspend workspace'); await p.waitForTimeout(300);
+  await pick('Suspend'); await p.waitForTimeout(3000);
+  const s2 = await q('!!wsSusp[2]'); await q("(()=>{wsPriSet(2,true);return 1})()"); await p.waitForTimeout(300);
+  ok('57. setting priority on a suspended workspace restores it (and shows it)', s2 && await q('!wsSusp[2]&&WSX.pri.includes(2)&&WS==2'), {s2, now: await q('({s:!!wsSusp[2],pri:WSX.pri,WS})')});
+  await q("(()=>{wsGo(1);WSX.pri=[];return 1})()"); await p.click('#wsw > button[data-ws="2"]', {button: 'right'}); await pick('Suspend workspace'); await p.waitForTimeout(300);
+  await pick('Suspend'); await p.waitForTimeout(3000);
+  const s3 = await q('!!wsSusp[2]'); await p.click('#wsw > button[data-ws="2"]'); await p.waitForTimeout(300);
+  ok("58. a click on a suspended workspace's button restores it and shows it", s3 && await q('!wsSusp[2]&&WS==2'), {s3});
   // 43. kept per account
   const before = await q("JSON.stringify({n:NWS,closed:WSX.closed,pri:WSX.pri})");
   await q("(()=>{WSX.u=undefined;NWS=3;WSX.pri=[];wsLoad();return 1})()");

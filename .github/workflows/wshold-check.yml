@@ -1,0 +1,76 @@
+name: Suspend and restore a workspace (1.6.3 Part 29, item 5)
+# docs/plan-1.6.3.md Part 29, item 5: a suspended workspace's programs held and let go.
+#   host:  rudolf-memguard --hold/--release/--held on stand-in apps, as root (the kernel's freezer, the memory pushed out to swap)
+#          and as an ordinary user (stopped), and the confinement: only the account's own user's processes, never another's or the
+#          system's; rudolfd's apps/hold, apps/release and apps/held (fixtures/wsholdapi.c: rudolfd.c's own code) with the
+#          account's user from the session, Guest and nobody signed in refused, every window line checked (memhold163_t.sh).
+#   page:  the page's Suspend and Restore (ws163_t.js 45-58, with stand-ins for rudolfd), and the rest of Part 29.
+#   qemu:  the measurement (wshold163_q.py): the newest beta in QEMU, an account signed in, three heavy programs as its user, this
+#          tree's memguard holding two of them as rudolfd's apps/hold does; the System monitor's used, the compressed swap, the
+#          desktop's memory group and each program's own, before, held, let go and used again. Its numbers are in its artifact.
+# Nothing is published. Runnable by hand (workflow_dispatch).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ws163-suspend', 'ws163-suspend-native']
+    paths: ['iso/sys/rudolf-memguard.c', 'iso/sys/rudolfd-wshold.inc', 'iso/sys/rudolfd.c', 'desktop/ws163.js', 'desktop/base_v24.html',
+      'iso/qt/host/memhold163_t.sh', 'iso/qt/host/fixtures/wsholdapi.c', 'iso/qt/host/fixtures/memhog.c', 'iso/qt/host/wshold163_q.py',
+      'iso/qt/shell2/ws163_t.js', '.github/workflows/wshold-check.yml']
+permissions: {contents: read}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev >/dev/null
+      - name: 'memhold163_t.sh as root (the freezer; zram as swap, so the memory pushed out is seen)'
+        run: |
+          sudo modprobe zram num_devices=1 && echo 1G | sudo tee /sys/block/zram0/disksize >/dev/null && sudo mkswap /dev/zram0 >/dev/null && sudo swapon -p 100 /dev/zram0 || echo "no zram here: 2b is not run"
+          sudo sh iso/qt/host/memhold163_t.sh
+      - name: memhold163_t.sh as an ordinary user (stopped, no freezer)
+        if: ${{ !cancelled() }}
+        run: sh iso/qt/host/memhold163_t.sh
+      - name: Built hardened
+        run: cd iso && . systools/hardflags.sh && gcc -O2 $HARD -o /tmp/mg sys/rudolf-memguard.c && python3 systools/hardcheck.py /tmp/mg
+
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Chromium (Playwright's) and the page
+        run: |
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: 'ws163_t.js: Part 29 with Suspend and Restore'
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/ws163_t.js
+
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs bzip2 >/dev/null
+          [ -e /dev/kvm ] && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
+          Q=$PWD/qemu-tree; mkdir -p $Q/build $Q/pc-bios; ln -s /usr/bin/qemu-system-x86_64 $Q/build/qemu-system-x86_64
+          for f in /usr/share/qemu/*; do ln -sf "$(readlink -f "$f")" "$Q/pc-bios/$(basename "$f")"; done
+          bzip2 -c /usr/share/OVMF/OVMF_CODE_4M.fd > $Q/pc-bios/edk2-x86_64-code.fd.bz2
+          echo "QEMU=$Q" >> $GITHUB_ENV
+          mkdir -p parts && cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd parts/ && echo "SB_PARTS=$PWD/parts" >> $GITHUB_ENV
+      - name: The release
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
+          mkdir -p rel; gh release download "r$S" -D rel -p vmlinuz -p 'base.sfs' -p 'chromium.sfs' -p 'desktop.sfs' -p 'modules.sfs'
+          git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
+      - name: 'wshold163_q.py (the measurement: what suspending a workspace gives back)'
+        run: sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 iso/qt/host/wshold163_q.py rel
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: wshold163, retention-days: 14, path: "wshold163.txt\nw163ws*/qemu.log"}
