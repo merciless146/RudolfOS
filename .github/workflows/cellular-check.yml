@@ -63,7 +63,16 @@ jobs:
         run: |
           git fetch -q --depth 1 origin gh-pages
           S='${{ inputs.serial }}'; [ -n "$S" ] || S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
-          mkdir -p rel; gh release download "r$S" -D rel -p vmlinuz -p 'base.sfs' -p 'chromium.sfs' -p 'desktop.sfs' -p 'modules.sfs'
+          mkdir -p rel
+          # (a GitHub 5xx part way through the download says nothing about the release -- 2026-12-06: "HTTP 502: Server
+          #  Error" on one asset skipped the whole QEMU suite -- so ask once more, and fail only if that also fails)
+          dl() { gh release download "r$S" -D rel -p vmlinuz -p 'base.sfs' -p 'chromium.sfs' -p 'desktop.sfs' -p 'modules.sfs'; }
+          if ! dl 2>rel/dl.err; then
+            grep -qE 'HTTP 5[0-9][0-9]' rel/dl.err || { cat rel/dl.err; exit 1; }
+            echo "::warning title=Cellular in QEMU::the release download hit $(grep -oE 'HTTP 5[0-9][0-9]' rel/dl.err | head -1); asking once more"
+            sleep 20; rm -f rel/vmlinuz rel/base.sfs rel/chromium.sfs rel/desktop.sfs rel/modules.sfs; dl
+          fi
+          rm -f rel/dl.err
           if [ "$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')" = "$S" ]; then git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
           else git show origin/gh-pages:files/$S/manifest.txt > rel/manifest.txt; git show origin/gh-pages:files/$S/manifest.sig > rel/manifest.sig; fi
           echo "::notice title=Cellular in QEMU::release $S ($(sed -n 's/^version //p' rel/manifest.txt))"
