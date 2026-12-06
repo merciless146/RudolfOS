@@ -93,6 +93,11 @@ def jsf(g):
             time.sleep(15)
         return r
     return js
+def cdp_up(g):
+    """Chromium's DevTools port in the guest, which every js() is made through (cdp-eval): a boot says ready before
+    Chromium has started, and 'connect to the DevTools port: Connection refused' is a page not up yet, not a failure"""
+    try: return 'rc=0' in g.sh('busybox wget -q -O- http://127.0.0.1:9222/json/version 2>&1; echo rc=$?', 30)
+    except OSError: return False
 def signin(js, n, pw, secs=900):
     r = js(f"(()=>{{if(window.__si=='wait')return 'already';const a=ACCTS.find(x=>x.n=={json.dumps(n)});if(!a)return 'no account';window.__si='wait';"
            f"(async()=>{{try{{if(!(await pwCheck(a,{json.dumps(pw)}))){{__si='bad';return}}if(USER)userLogout();const L=document.getElementById('login');USER=a;"
@@ -128,15 +133,23 @@ vm = None
 try:
     vm, g, up = boot('a'); js = jsf(g)
     ok('the release starts (its own kernel, slot a)', up)
-    if not up: raise SystemExit
-    end = time.time() + 600
+    if not up: raise SystemExit(1)
+    # the DevTools port is waited for here once, before the account and the sign-in ask for it (the 600 s below is for
+    # the page's own JS, which is only there once the port listens)
+    end = time.time() + 420; T = False
+    while time.time() < end:
+        T = cdp_up(g)
+        if T: break
+        time.sleep(5)
+    out("Chromium's DevTools port:", 'up' if T else 'not up 420 s after the boot said ready')
+    end = time.time() + (600 if T else 0)
     while time.time() < end and js("typeof acctNew=='function'&&typeof userLogin=='function'", 20) is not True: time.sleep(5)
     js(INIT_JS)
     r = js("(async()=>{ACCTS.length=0;const b=await acctNew('boss','b1','admin');ACCTS.push(b);saveUser();return b.id})()", 180)
     out('account:', r); out('sign-in:', signin(js, 'boss', 'b1'))
     TOK = js("RUDOLFD.token", 60)
     ok('an administrator is signed in (the page has its token)', isinstance(TOK, str) and len(TOK) > 20, [TOK])
-    if not (isinstance(TOK, str) and len(TOK) > 20): raise SystemExit
+    if not (isinstance(TOK, str) and len(TOK) > 20): raise SystemExit(1)
     open(os.path.join(W, 'tok'), 'w').write(TOK)
     f = os.path.join(W, 'tok'); g.put(f, '/tmp/tok163usb', '600')
     # this tree's Format and devplug put in place of the release's (each said: the same or not), so a branch's change to

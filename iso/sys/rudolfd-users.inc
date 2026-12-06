@@ -296,12 +296,88 @@ static void au_session_stop(const char *id)
 	au_steam_quit(uid);   /* (1.6.2 Part 14: while its session is there to run it in) */
 	shares_stop_uid(uid);   /* (1.6.2 Part 35: its network shares closed first) */
 	unlink(AU_ENV);
+	{ char c[200]; snprintf(c, sizeof c, "rm -rf " RUN "/cursor " RUN "/cursor.size"); if (run(c)) {} }   /* (1.6.4 Part 24: the desktop's copy of its cursor theme) */
 	char xn[32]; au_name(uid, xn, sizeof xn); au_xaccess(xn, 0);
 	int left = au_kill_user(uid);
 	if (left) health_add("account", "%d programs of the account %.80s did not stop at sign-out", left, id);
 	char nm[32], h[300], rd[300]; au_name(uid, nm, sizeof nm); snprintf(h, sizeof h, "%s/%s", au_homes, nm); snprintf(rd, sizeof rd, "%s/%u", au_runuser, uid);
 	if (!home_nobind) umount2(h, MNT_DETACH);
 	char c[400]; snprintf(c, sizeof c, "rm -rf '%s'", rd); run(c);
+}
+/* ---- 1.6.4 (docs/plan-1.6.4.md Part 24): the session's cursors ------------------------------------------------
+ * The account's cursor settings (cpst, cwait, ccol, ctip, ctipm, csize, accent) are the page's, in the lsync copy; the theme is
+ * drawn from the same shapes into the account's own ~/.local/share/icons/rudolf-cursor by rudolf-cursor, run as that account's
+ * user (its own Xcursor files, nothing downloaded), and a copy of it is made for the desktop: rudolf-native, which runs as the
+ * desktop user and cannot read the account's 0700 home, draws its root, edge and busy cursors from it by name, and GTK the rest.
+ * XCURSOR_THEME and XCURSOR_SIZE go into the session's environment for the account's Linux apps; Flatpak gets the folder
+ * read-only and the theme's name. All of them today's (Classic, black, system size) and there is no theme, as before. */
+#ifndef AU_CURSOR
+#define AU_CURSOR "/usr/bin/rudolf-cursor"
+#endif
+static void au_pick(const char *set, const char *key, const char *const *ok, int n, char *out, size_t on, const char *def)
+{
+	snprintf(out, on, "%s", def);
+	const char *v = set ? dj_get(set, key) : NULL; if (!v) return;
+	if (*dj_ws(v) == '"') { char *t = dj_str(v); if (t) { for (int i = 0; i < n; i++) if (!strcmp(t, ok[i])) snprintf(out, on, "%s", t); free(t); } return; }
+	int k = atoi(dj_ws(v)); if (k >= 16 && k <= 96) snprintf(out, on, "%d", k);
+}
+static void au_env_cursor(int on, int size)
+{
+	char *ev = slurp(AU_ENV, NULL); if (!ev) return;
+	str n = {0};
+	for (char *p = ev; *p; ) {
+		char *q = strchr(p, '\n'); size_t L = q ? (size_t)(q - p) : strlen(p);
+		if (!(L > 8 && !strncmp(p, "XCURSOR_", 8))) sadd(&n, "%.*s\n", (int)L, p);
+		p += L; if (*p == '\n') p++;
+	}
+	if (on) sadd(&n, "XCURSOR_THEME=rudolf-cursor\nXCURSOR_SIZE=%d\n", size > 0 ? size : 24);
+	free(ev);
+	char t[300]; snprintf(t, sizeof t, "%s.tmp", AU_ENV); int f = open(t, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+	if (f >= 0) { if (write(f, n.b, n.n) < 0) {} close(f); rename(t, AU_ENV); }
+	free(n.b);
+}
+static void au_cursor_theme(const char *id)
+{
+	unsigned uid = au_uid(id); if (!uid || home_nobind) { au_env_cursor(0, 0); return; }
+	char nm[32], h[300]; au_name(uid, nm, sizeof nm); snprintf(h, sizeof h, "%s/%s", au_homes, nm);
+	char style[16] = "classic", wait[16] = "hourglass", col[8] = "black", tip[8] = "red", mode[10] = "normal", size[8] = "system", accent[8] = "#000000";
+	if (access(AU_CURSOR, X_OK)) return;   /* (a root without the writer: today's cursors) */
+	dls l;
+	if (dls_open(&l)) {
+		char key[160]; snprintf(key, sizeof key, "bd95set:%s", id);
+		char *set = dls_get(&l, key);
+		if (set) {
+			static const char *const st[] = { "classic", "slim", "rounded", "outline" };
+			static const char *const wt[] = { "hourglass", "ring", "dots", "prog" };
+			static const char *const cl[] = { "black", "white", "yellow", "tip" };
+			static const char *const tp[] = { "red", "theme" };
+			static const char *const md[] = { "normal", "negative", "comp" };
+			au_pick(set, "cpst", st, 4, style, sizeof style, "classic");
+			au_pick(set, "cwait", wt, 4, wait, sizeof wait, "hourglass");
+			au_pick(set, "ccol", cl, 4, col, sizeof col, "black");
+			au_pick(set, "ctip", tp, 2, tip, sizeof tip, "red");
+			au_pick(set, "ctipm", md, 3, mode, sizeof mode, "normal");
+			au_pick(set, "csize", NULL, 0, size, sizeof size, "system");
+			const char *a = dj_get(set, "accent"); char *s = a ? dj_str(a) : NULL;
+			if (s && s[0] == '#' && strlen(s) == 7) { int ok = 1; for (int i = 1; i < 7; i++) if (!isxdigit((unsigned char)s[i])) ok = 0; if (ok) snprintf(accent, sizeof accent, "%s", s); }
+			free(s); free(set);
+		}
+		dls_close(&l);
+	}
+	int custom = strcmp(style, "classic") || strcmp(wait, "hourglass") || strcmp(col, "black") || strcmp(tip, "red") || strcmp(mode, "normal") || strcmp(size, "system");
+	char c[1300];
+	snprintf(c, sizeof c, "su -s /bin/sh %s -c 'set -a; . " AU_ENV "; set +a; exec " AU_CURSOR " write --style %s --wait %s --col %s --tip %s --mode %s --accent %s --size %s' </dev/null >>" RUN "/cursor.log 2>&1",
+		nm, style, wait, col, tip, mode, accent, size);
+	if (run(c)) health_add("account", "the cursor theme could not be written for the account %.80s", id);
+	/* (the desktop's copy of it; also the size Native gives GTK, 0 when it is the system's) */
+	snprintf(c, sizeof c, "rm -rf " RUN "/cursor " RUN "/cursor.size; if [ -f '%s/.local/share/icons/rudolf-cursor/cursors/left_ptr' ]; then mkdir -p " RUN "/cursor && cp -a '%s/.local/share/icons/rudolf-cursor/.' " RUN "/cursor/ && chmod -R a+rX " RUN "/cursor" && printf '%%d' %d > " RUN "/cursor.size; fi",
+		h, h, strcmp(size, "system") ? atoi(size) : 0);
+	if (run(c)) {}
+	au_env_cursor(!access(RUN "/cursor/left_ptr", R_OK), atoi(size));
+	if (custom && !access("/usr/bin/flatpak", F_OK)) {
+		char f[400]; snprintf(f, sizeof f, "flatpak override --system --filesystem=xdg-data/icons/rudolf-cursor:ro --env=XCURSOR_THEME=rudolf-cursor --env=XCURSOR_SIZE=%d >/dev/null 2>&1", atoi(size) ? atoi(size) : 24);
+		if (run(f)) {}
+	}
 }
 static int au_session_start(const char *id)
 {
@@ -336,6 +412,7 @@ static int au_session_start(const char *id)
 	if (f >= 0) { if (write(f, e.b, e.n) < 0) {} close(f); rename(t, AU_ENV); }
 	int bus = strstr(e.b, "DBUS_SESSION_BUS_ADDRESS") != NULL; free(e.b);
 	au_xaccess(nm, 1);   /* (its programs may use the display: the Linux apps' windows) */
+	au_cursor_theme(id);   /* (1.6.4 Part 24: its cursor theme, for its programs and for the desktop) */
 	if (!home_nobind && bus && !access("/usr/bin/rudolf-portal", X_OK)) {
 		/* 1.6.0: its portal leaves its questions for the desktop beside the desktop user's: the folders take every user's
 		   files (sticky and not listable; each request is its owner's only, 0600; rudolfd answers each to the user whose

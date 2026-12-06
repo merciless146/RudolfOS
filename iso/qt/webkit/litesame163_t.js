@@ -73,6 +73,14 @@ async function lite(mode, cases) {
         if (!(await luntil('signed', 60000))) { why = 'the sign-in never reached the desktop'; return {out, why} } await wait(5000) }
       await lrun('clean'); await wait(1200);
       for (const s of c.steps) { await lrun(s[0], s[1]); await wait(2000) }
+      /* 1.6.3 (the sweep's run of 2026-12-06: the Volume part scrolled to its end was not scrolled at all -- 10 %, its heading
+         still in the window). A settings page fills itself in a moment after it opens (Volume's sound card, microphones and
+         apps), and this scrolled it once, against a page shorter than its window: the scroll was lost when the content
+         arrived. Scrolled again now that it has, until the scroll stops moving (at its end, or at the top of a short page). */
+      if (c.steps.some(s => s[0] == 'end')) {
+        let prev = null;
+        for (let i = 0; i < 6; i++) { const v = await lrun('end'); if (v === prev && v != null) break; prev = v; await wait(900) }
+      }
       await lrun('toasts', c.n == 'start' ? 1 : 0); sh(`xdotool mousemove ${W - 3} 3`); await wait(1200);
       const rr = await lrun('rects');
       /* 1.6.3 (the sweep's run of 2026-12-06: the Volume page's part was the desktop's, the window not yet painted when the
