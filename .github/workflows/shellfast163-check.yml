@@ -8,7 +8,7 @@ on:
   push:
     branches: ['shellfast163']
   pull_request:
-    paths: ['iso/sys/root/usr/lib/rudolf/session', 'iso/sys/rudolf-display.c', 'iso/qt/host/shellfast163_t.sh',
+    paths: ['iso/sys/root/usr/lib/rudolf/session', 'iso/sys/rudolf-display.c', 'iso/sys/rrcompat.h', 'iso/qt/host/shellfast163_t.sh',
       '.github/workflows/shellfast163-check.yml']
 permissions: {contents: read}
 jobs:
