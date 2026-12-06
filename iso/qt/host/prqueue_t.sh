@@ -1,8 +1,9 @@
 #!/bin/bash
 # prqueue.py (the owner, 2026-12-06): the merge order and the updater, in a throwaway repository it makes -- no network
 # (a stub gh stands in for the GitHub API), no real PRs. Each case: CHANGELOG keeps both sides under the version in
-# progress (a hunk under a released version is moved up), one entry per **title** (the fuller line kept, a copy branch
-# re-adding a line dropped); the page takes main's and is rebuilt; a code conflict is
+# progress (a hunk under a released version is moved up), one entry per opening **title** (the fuller line kept, a copy
+# branch re-adding a line dropped -- on a clean merge too, never only on a conflict); the page takes main's and is
+# rebuilt; a code conflict is
 # refused and the merge aborted; a non-Freebuff PR goes to a copy branch and a replacement PR, never to its own branch;
 # the order's rules a-e, and a draft or a failing check listed apart.
 cd "$(dirname "$0")/../../.."; R=0; n=0
@@ -64,6 +65,10 @@ Summary: the summary line
   its second line.
 
 - base line.
+- second base line.
+- third base line.
+- fourth base line.
+- fifth base line.
 
 ## 1.6.2
 
@@ -304,5 +309,52 @@ g=$(git -C "$T/work" cat-file -p origin/feat-dup:CHANGELOG.md)
 ok "6a. one entry with that title survives: the fuller line, and the shorter entry's tail is gone too" $?
 [ "$(git -C "$T/work" cat-file -p origin/feat-dup:iso/www/index.html | grep -c 'a hung check can no longer hold a runner')" = 1 ]
 ok "6b. the rebuilt page has it once" $?
+
+# ---- 7. a clean merge (no conflict) that changes CHANGELOG: the same opening title added twice is still dropped -----
+git checkout -q main
+git checkout -qb feat-clean main
+python3 - <<'PY'
+p='CHANGELOG.md'; s=open(p).read()
+s=s.replace('\n## 1.6.2\n',
+            '\n- NVIDIA\'s driver is **kept with every update** (branch, Part 19).\n'
+            '- Fixed: **the updater no longer doubles a line** Our sentence.\n'
+            '\n## 1.6.2\n', 1)
+open(p,'w').write(s)
+PY
+git commit -qam 'ours: the title at the end of the section'; git push -q origin feat-clean; E1=$(git rev-parse HEAD)
+git checkout -q main
+python3 - <<'PY'
+p='CHANGELOG.md'; s=open(p).read()
+s=s.replace('- base line.\n',
+            '- base line.\n'
+            '- Fixed: **the updater no longer doubles a line** Our sentence, and main says why it doubled: the copy branch added it again.\n'
+            "- NVIDIA's driver is **kept with every update** (main, Part 19, item 2).\n", 1)
+open(p,'w').write(s)
+PY
+git commit -qam 'theirs: the title after the base line' && git push -q origin main
+git checkout -q feat-clean
+freebody "$T/body-e"; pr 106 'Fix the updater line' feat-clean "$E1" "$T/body-e" ready CHANGELOG.md | setfixture --append
+out7=$(python3 "$PQ" -v --repo "$T/work" fix 106 2>&1); rc7=$?
+printf '%s' "$out7" | grep -q 'merge pushed to feat-clean' && [ $rc7 = 0 ] &&
+  ! printf '%s' "$out7" | grep -q 'kept both sides of'
+ok "7. fix 106 merges a CHANGELOG-changing branch with no conflict at all" $([ $? = 0 ] && echo 0 || { echo "$out7"; echo 1; })
+printf '%s' "$out7" | grep -q '1 duplicate entry dropped'
+ok "7a. the clean merge's doubled opening title is dropped too" $([ $? = 0 ] && echo 0 || { echo "$out7"; echo 1; })
+h=$(git -C "$T/work" cat-file -p origin/feat-clean:CHANGELOG.md)
+[ "$(printf '%s' "$h" | grep -c '^- Fixed: \*\*the updater no longer doubles a line\*\*')" = 1 ] &&
+  printf '%s' "$h" | grep -q 'main says why it doubled' && ! printf '%s' "$h" | grep -q 'Our sentence\.$'
+ok "7b. one entry survives: main's fuller line, the branch's shorter one gone" $?
+[ "$(printf '%s' "$h" | grep -c 'kept with every update')" = 2 ]
+ok "7c. a bold word mid-sentence is no title: both NVIDIA entries stay" $?
+[ "$(git -C "$T/work" cat-file -p origin/feat-clean:iso/www/index.html | grep -c 'the updater no longer doubles a line')" = 1 ]
+ok "7d. the page has it once (rebuilt after the drop)" $?
+[ "$(git -C "$T/work" rev-list --parents -n1 origin/feat-clean | wc -w)" = 3 ] && clean
+ok "7e. the merge commit has two parents and the checkout is clean" $?
+F1=$(git -C "$T/work" rev-parse origin/feat-clean)
+freebody "$T/body-f"; pr 107 'Up to date already' feat-clean "$F1" "$T/body-f" ready CHANGELOG.md | setfixture --append
+out7b=$(python3 "$PQ" --repo "$T/work" fix 107 2>&1); rc7b=$?
+printf '%s' "$out7b" | grep -q 'current: already up to date with main' && [ $rc7b = 0 ] &&
+  [ "$(git -C "$T/work" rev-parse origin/feat-clean)" = "$F1" ]
+ok "7f. a PR already up to date says so, and nothing is pushed" $([ $? = 0 ] && echo 0 || { echo "$out7b"; echo 1; })
 
 echo "$R/$n passed"; [ $R = $n ]
