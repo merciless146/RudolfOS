@@ -45,7 +45,9 @@ const api = (a, q, post, body) => { const p = new URLSearchParams(q || ''); CALL
     if (p.get('stop') == '1') { J.stopReq = 1; return {ok: true, message: 'stopping'} }
     if (J.job) return {ok: false, error: 'another task is still running, try again in a moment', _code: 409};
     J.job = {n: 0, acct: p.get('acct'), name: p.get('name') || 'x.zip', path: p.get('path'), dest: p.get('path') ? p.get('path').replace(/\.zip$/i, '') : '', destArg: p.get('dest') || '', same: p.get('same') || 'keep'}; J.pending = p.get('acct') || ''; J.result = null; J.stopReq = 0; return {ok: true, message: 'started'} }
-  if (a == 'dl/unzipped') { if (post) { J.result = null; J.pending = ''; return {ok: true} } const r = J.result || {dirs: [], files: [], end: ''}; return Object.assign({ok: true, running: !!J.job, acct: J.pending}, r) }
+  /* (the page takes its result with this POST and stops polling: a finished job left standing in the stand-in refused every later
+     extraction as "busy with another task" -- cases 19, 20, 21b and 33. rudolfd ends a job when dl/unzipped takes its result) */
+  if (a == 'dl/unzipped') { if (post) { J.result = null; J.pending = ''; J.job = null; return {ok: true} } const r = J.result || {dirs: [], files: [], end: ''}; return Object.assign({ok: true, running: !!J.job, acct: J.pending}, r) }
   if (a == 'job') { const j = J.job; if (!j) return {ok: true, name: J.last || '', running: false, status: 0, log: ''}; j.n++; const N = J.zip.length;
     if (j.n == 1 && j.name) { if (j.destArg) { const r = unpackI(j.destArg, j.same); j.files = r.files; j.tops = r.tops } else j.files = j.path ? unpackB(j.dest) : unpack(j.acct, N) }   // (as dlzip.sh: flat into the account's folder, beside the ZIP for a path, or into the folder chosen)
     const head = `total ${N} ${J.zip.reduce((s, x) => s + x[1].length, 0)}\n`;
@@ -128,9 +130,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // (the stand-in's job of case 5 can still count itself running after the page has taken its result -- why 17-19 fail here on
   // main too: "busy with another task"; this case starts from no job)
   J.job = null; J.pending = '';
-  await q(`dlZipExtract(${ZP},{vfs:homePath('PICTURES')},'keep')`); await wait(500); J.job = null; J.pending = '';
+  /* (into a folder in the page's own files, as Extract to... "Your files" does: a sub-folder of Downloads, where case 11's rule keeps a
+     reference. A folder outside Downloads (Pictures was here) is not where a reference may stay: dlScope brings it back to Downloads'
+     top under C:'s capitals (case 15), and the extraction would be taken in again, which case 12 forbids.) */
+  await q(`(()=>{if(!isDir(node(downloadsPath()).SUMMARY))node(downloadsPath()).SUMMARY={};fsSave();return 1})()`);
+  await q(`dlZipExtract(${ZP},{vfs:[...downloadsPath(),'SUMMARY']},'keep')`); await wait(500); J.job = null; J.pending = '';
   J.extra = {skipped: 2, links: 1}; const nt0 = (await q('NT')).length;
-  await q(`dlZipExtract(${ZP},{vfs:homePath('PICTURES')},'keep')`); await wait(500); J.extra = null; J.job = null; J.pending = '';
+  await q(`dlZipExtract(${ZP},{vfs:[...downloadsPath(),'SUMMARY']},'keep')`); await wait(500); J.extra = null; J.job = null; J.pending = '';
   const ntS = (await q('NT')).slice(nt0);
   ok('39. the summary says what changed (a name given a free one: in the ZIP → now) and what was left out (names, links)', ntS.some(x => /\d+ names? (was|were) changed: [^→]+ → [^,.]+ \(2\)/.test(x) && / 2 names were left out \(no free name, or a new line or a tab in them\)\./.test(x) && / 1 link was left out: only files and folders are extracted\./.test(x)), ntS);
   ok('40. ...and an extraction that changed nothing says nothing of it (10\'s message is as it was)', nt.every(x => !/changed|left out/.test(x)), nt);
