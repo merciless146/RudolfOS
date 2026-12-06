@@ -8,6 +8,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **the native Task Manager's pictures could be taken while its page was being built again** (Part 39's comparison with the
+  web one): the tab is rebuilt as each sample arrives, every second, so an X screenshot can fall between the old widgets' destruction
+  and the repaint -- light's Performance picture showed half-built widgets, an old heading left behind and a two-line card measured
+  as three, 41.761 % of the window's pixels differing, while dark's, a second later, differed by 1.046 %. The comparison now takes
+  two shots a moment apart and only compares a frame the window showed whole (the graphs move a few pixels a second, a rebuild by
+  tens of per cent); the 2 % limit and `pxdiff.py`'s rules are unchanged.
 - Fixed: **a stick just formatted as exFAT came back read-only, or not at all** (Format, plan Part 16): the device manager's
   own event for the new file system and Format's mount ran at the same moment, each trying every kind of file system in turn,
   so one found the stick held ("Can't open blockdev"). Format now waits for those events while the stick is still marked busy,
