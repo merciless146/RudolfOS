@@ -15,6 +15,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   conflicts that have an answer: CHANGELOG keeps both sides (under the version in progress), the page and the generated
   lists are rebuilt, and a code conflict stops that PR instead of being guessed. Anyone else's PR gets a copy branch and
   a replacement PR, never a push to its own branch. Its test is iso/qt/host/prqueue_t.sh.
+- Fixed: **Standard's Chromium is given the screen's size after the desktop starts again, not the watchdog's clock** (the
+  Native areas check's empty Standard frames): the session keeps its clock in `W`, and a browser started a second time (the move
+  into the shell, a crashed page) was launched with `--window-size=1796560850,800` — the time as its width. Chromium clamps that
+  to 22,528 px wide, so the desktop's centred furniture lay outside the 1280 px screen and the screen held one colour while the
+  page still answered; Native and Lite already took their size from `/run/rudolf/screen`.
 - Fixed: **Oracle's tabs cut off on the native desktop** (1.6.3 Part 31): since Oracle's own Chromium draws no strip of its own
   (its window unframed), the native desktop still cut 28 px from the top and 4 px from the sides of its window, as it did to hide
   Chromium's strip and edges, and so hid Oracle's own tab row. Nothing is cut now (Oracle's Tor windows too).
