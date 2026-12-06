@@ -20,6 +20,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   moment afterwards, so the key went to the page and the bar stayed open ("shown 2 of 17"; the same test passed 16/16 on main's
   next run, and neither the bar nor Native's focus had changed). It now clicks until the caret is in the box and only then sends
   Escape; the check itself -- Escape closes the bar -- is unchanged.
+- Fixed: **the VPN check's page job drove a file picker the desktop no longer has** (Part 22, items 1-2: File Explorer is the one
+  file chooser): `vpn62_t.js` clicked "Choose a file…" and then waited 30 s for the old `<input type=file class=vpnf>`, so the job
+  failed at its second case on every run ("waiting for locator('.vpnf') to be visible"). It now writes the VPN's file into the
+  account's Documents and chooses it in File Explorer's own window (`.xpk`, as the Part 22 checks do); 24/24 here, with the same
+  checks of the file's name, its key never in the page and the administrator's password.
 - Fixed: **the native Task Manager's pictures could be taken while its page was being built again** (Part 39's comparison with the
   web one): the tab is rebuilt as each sample arrives, every second, so an X screenshot can fall between the old widgets' destruction
   and the repaint -- light's Performance picture showed half-built widgets, an old heading left behind and a two-line card measured

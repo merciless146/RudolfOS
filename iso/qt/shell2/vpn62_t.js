@@ -54,7 +54,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   let t = await q("document.querySelector('.vpn62').innerText");
   ok('1. Settings › Network › VPN: what it is (and that Oracle\'s Tor windows then run inside it), none yet, Add a VPN for an administrator', /A VPN for the whole computer/.test(t) && /Oracle's Tor windows then run inside the VPN/.test(t) && /No VPN yet/.test(t) && !(await q("document.querySelector('.vpna').disabled")), t);
   // the add dialog: a file that is not WireGuard's, then the real one from a file
-  await p.click('.vpna'); await p.waitForSelector('.vpnf');
+  await p.click('.vpna'); await p.waitForSelector('.rmodal .vpnn');
   await q("document.querySelector('.vpnpd').open=true"); await p.fill('.vpnt', 'server 10.8.0.0 255.255.255.0\nport 1194\n'); await p.fill('.vpnn', 'X'); M.posts = [];
   await p.click('.rmbox .y'); await wait(300);
   ok('2. a file that is not WireGuard\'s or an OpenVPN client\'s is refused in the page (nothing sent)', /not a WireGuard file/.test(await q("document.querySelector('.vpnm').textContent")) && !M.posts.length, await q("document.querySelector('.vpnm').textContent"));
@@ -63,8 +63,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await p.click('.rmbox .y'); await wait(300);
   ok('2c. ...and says so when they are not typed (nothing sent)', /username and password/.test(await q("document.querySelector('.vpnm').textContent")) && !M.posts.length);
   await p.fill('.vpnt', ''); await p.fill('.vpnn', '');
-  const cf = path.join(require('os').tmpdir(), 'Home VPN.conf'); fs.writeFileSync(cf, CONF); await p.setInputFiles('.vpnf', cf); await wait(300);
-  ok('3. ...its name taken from the file\'s', await q("document.querySelector('.vpnn').value") == 'Home VPN', await q("document.querySelector('.vpnn').value"));
+  /* 1.6.3 Part 22, items 1-2: File Explorer is the one file chooser (explorerPick, xpick63.js); the page's own Documents
+     hold the file, and the window is opened by "Choose a file…" */
+  await q(`(()=>{const p=homePath('DOCUMENTS');let d=fs['C:'];for(const k of p.slice(1))d=d[k]=d[k]||{};d['Home VPN.conf']=${JSON.stringify(CONF)};fsSave();return 1})()`);
+  await p.click('.rmodal .vpnb'); await p.waitForSelector('.xpk', {timeout: 8000}); await wait(300);
+  const picked = await q("(()=>{const w=document.querySelector('.xpk').closest('.win');const r=[...w.querySelectorAll('[data-k]')].find(x=>/Home VPN\\.conf$/.test(x.getAttribute('data-k')));if(!r)return 0;r.click();document.querySelector('.xpk .xpk-ok').click();return 1})()");
+  await wait(500);
+  ok('3. ...chosen in File Explorer, its name taken from the file\'s', picked == 1 && await q("document.querySelector('.vpnn').value") == 'Home VPN', [picked, await q("document.querySelector('.vpnn').value")]);
   await p.click('.rmbox .y'); await p.waitForSelector('.vpnc', {timeout: 5000}); await wait(300);
   const ab = JSON.parse(M.bodies[M.bodies.length - 1] || '{}');
   ok('4. added: POST vpn/add with the administrator\'s name and password for rudolfd to check, the name and the file', M.posts.includes('vpn/add') && ab.n == 'Ann' && ab.p == 'pw-ann' && ab.name == 'Home VPN' && ab.conf.includes('[Interface]') && (await q("__el.join('|')")).includes('Add the VPN Home VPN'), ab);
@@ -113,6 +118,6 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await p.click('.vpnx'); await p.waitForSelector('.vpnatx'); await p.click('.rmbox .y'); await wait(1000);
   ok('20. removed (asked first, then the password)', M.posts.includes('vpn/remove') && !M.vpns.length && /No VPN yet/.test(await q("document.querySelector('.vpn62').innerText")), M.posts);
   ok('21. no page error', !errs.length, errs);
-  await b.close(); srv.close(); try { fs.unlinkSync(cf) } catch (e) {}
+  await b.close(); srv.close();
   const k = R.filter(Boolean).length; console.log(`${k}/${R.length} passed`); process.exit(k == R.length ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1) });
