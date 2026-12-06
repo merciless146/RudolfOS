@@ -175,6 +175,12 @@ class H(http.server.BaseHTTPRequestHandler):
                 import urllib.parse; v = (L.get('data') or {}).get(urllib.parse.unquote(q[4:]))
                 return self.j({'ok': True, 'gen': L.get('gen') or 0, 'v': v if isinstance(v, str) else None})
             return self.j({'ok': True, 'message': 'saved'})
+        # (1.6.3 Part 29, item 5: rudolfd's apps/hold and apps/release, as rudolfd-wshold.inc answers; the body kept in DIR/apps-hold)
+        if w in ('apps/hold', 'apps/release') and m == 'POST':
+            with LOCK: open(os.path.join(D, 'apps-hold'), 'ab').write(('%s?%s\n' % (w, q)).encode() + b + b'\n--\n')
+            if w == 'apps/release': return self.j({'ok': True, 'processes': 1})
+            held = [{'id': 'debian:4242', 'name': 'TestGame', 'kind': 'debian', 'processes': 1, 'before': 52428800}] if b'\ttestgame' in b.lower() else []
+            return self.j({'ok': True, 'tag': 'ws' + q[3:4], 'held': held, 'kept': [], 'before': 52428800 if held else 0, 'after': 1048576 if held else 0, 'swap': 0, 'pagedOut': bool(held), 'frozen': bool(held)})
         # (1.6.2 Part 39, taskmgr_t.js) DIR/tm: Task Manager's requests answered from a JSON file ({"processes": {...}, "system": {...}, ...}: the
         # same for the page's Task Manager and the native one); the actions taken answered as rudolfd answers them (and noted in DIR/calls)
         if rd('tm') is not None:

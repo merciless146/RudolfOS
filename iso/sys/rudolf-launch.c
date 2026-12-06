@@ -716,7 +716,7 @@ static void o_prog(int k, const char *v)
    closes): that window goes from the screen, and its page closes once they have finished and it has filed them */
 static struct { char guid[64]; } o_dl[32]; static int o_ndl, o_hide_id; static char o_defer[80];
 /* (a window's frame ✕ on the native desktop: its page asked to close, found by the window's place: "close X Y W H") */
-static struct { int x, y, w, h; } o_cl; static struct { char target[64]; int id; } o_clq[64]; static int o_ncl;
+static struct { int x, y, w, h, act; } o_cl;   /* (act: 0 close; 1.6.3 Part 29, item 5: 1 hold, 2 wake) */ static struct { char target[64]; int id; } o_clq[64]; static int o_ncl;
 static void o_send(int i) { o_q[i].id = next_id; o_q[i].tries++; send_cmd("Target.createTarget", o_q[i].params); }
 static void o_line(char *l)
 {
@@ -751,9 +751,14 @@ static void o_line(char *l)
 		for (int i = 0; i < o_npg; i++) if (o_pg[i].session[0]) { int k; send_session(o_pg[i].session, "Runtime.evaluate", p, &k); }
 		return;
 	}
-	int cx, cy, cw, ch;
-	if (sscanf(l, "close %d %d %d %d", &cx, &cy, &cw, &ch) == 4) {
-		o_cl.x = cx; o_cl.y = cy; o_cl.w = cw; o_cl.h = ch; o_ncl = 0;
+	int cx, cy, cw, ch, act = -1;
+	/* (1.6.3, docs/plan-1.6.3.md Part 29, item 5: "hold X Y W H" / "wake X Y W H": the window at that place is in a workspace being
+	   suspended or restored; its page's tabs sleep (__oaWsHold(1)), or its shown tab wakes (__oaWsHold(0)), found as "close" finds it) */
+	if (sscanf(l, "close %d %d %d %d", &cx, &cy, &cw, &ch) == 4) act = 0;
+	else if (sscanf(l, "hold %d %d %d %d", &cx, &cy, &cw, &ch) == 4) act = 1;
+	else if (sscanf(l, "wake %d %d %d %d", &cx, &cy, &cw, &ch) == 4) act = 2;
+	if (act >= 0) {
+		o_cl.x = cx; o_cl.y = cy; o_cl.w = cw; o_cl.h = ch; o_cl.act = act; o_ncl = 0;
 		for (int i = 0; i < o_n && o_ncl < 64; i++) { char p[128]; snprintf(p, sizeof p, "{\"targetId\":\"%.63s\"}", o_win[i].target);
 			memcpy(o_clq[o_ncl].target, o_win[i].target, sizeof o_clq[0].target); o_clq[o_ncl++].id = next_id; send_cmd("Browser.getWindowForTarget", p); }
 		return;
@@ -839,9 +844,11 @@ static int o_handle(const char *msg)
 		o_clq[i].id = 0; const char *b = strstr(msg, "\"bounds\"");
 		if (b && labs(num_field(b, "left") - o_cl.x) <= 2 && labs(num_field(b, "top") - o_cl.y) <= 2 && labs(num_field(b, "width") - o_cl.w) <= 2 && labs(num_field(b, "height") - o_cl.h) <= 2) {
 			int done = 0;
+			const char *ex = o_cl.act == 1 ? "{\"expression\":\"window.__oaWsHold&&__oaWsHold(1)\"}" : o_cl.act == 2 ? "{\"expression\":\"window.__oaWsHold&&__oaWsHold(0)\"}"
+				: "{\"expression\":\"window.__oneAppClose?(window.__oneAppClose(),1):window.close()\",\"userGesture\":true}";
 			for (int k = 0; k < o_npg; k++) if (!strcmp(o_pg[k].parent, o_clq[i].target) && o_pg[k].session[0]) { int q;
-				send_session(o_pg[k].session, "Runtime.evaluate", "{\"expression\":\"window.__oneAppClose?(window.__oneAppClose(),1):window.close()\",\"userGesture\":true}", &q); done = 1; }
-			if (!done) { char p[128]; snprintf(p, sizeof p, "{\"targetId\":\"%.63s\"}", o_clq[i].target); send_cmd("Target.closeTarget", p); }
+				send_session(o_pg[k].session, "Runtime.evaluate", ex, &q); done = 1; }
+			if (!done && o_cl.act == 0) { char p[128]; snprintf(p, sizeof p, "{\"targetId\":\"%.63s\"}", o_clq[i].target); send_cmd("Target.closeTarget", p); }
 			o_ncl = 0; }
 		return 1;
 	}

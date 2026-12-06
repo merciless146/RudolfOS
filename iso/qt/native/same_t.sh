@@ -20,7 +20,8 @@ python3 -c 'import PIL' 2>/dev/null || { echo "SKIP: needs python3's PIL"; exit 
 if [ -z "$BIN" ]; then BIN=$T/rudolf-native
 	gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $BIN $HERE/../../sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
 fi
-D=$T/d; mkdir -p $D; node $HERE/../host/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
+D=$T/d; mkdir -p $D; gcc -O2 -o $D/xwin $HERE/../xwin.c -lX11 2>/dev/null;   # (1.6.3 Part 29 item 5: a Linux window for ws163_t.js)
+ node $HERE/../host/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
 # (the test's media for the video cases: a 6 s picture with a 440 Hz tone, served by same_rd.py at /tm/)
 command -v ffmpeg >/dev/null && mkdir -p $D/tm && ffmpeg -loglevel error -f lavfi -i testsrc2=size=640x360:rate=30 -f lavfi -i sine=frequency=440 -t 6 -c:v libvpx-vp9 -b:v 600k -c:a libopus $D/tm/t.webm </dev/null 2>/dev/null
 FT=$(ls /usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 /usr/lib/*/faketime/libfaketime.so.1 2>/dev/null | head -1)

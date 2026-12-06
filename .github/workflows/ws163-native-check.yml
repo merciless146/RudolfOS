@@ -1,13 +1,14 @@
 name: The native desktop's workspace buttons (1.6.3 Part 29)
 # Part 29, items 1, 3 and 4 on Native: the same steps (+, -, the menu, Close workspace, priority, a fourth's menu) done on Chromium
 # mode and on rudolf-native, each step's outcome compared and the buttons' pictures compared against Chromium's (the baseline).
-# Fails on main: Native has no + there.
+# Fails on main: Native has no + there. (1.6.3 Part 29, item 5) Suspend and Restore too: the faded button, the menu, a Linux window's
+# apps/hold and apps/release (the stand-in rudolfd keeps them), Notepad resting at once in the suspended workspace.
 on:
   workflow_dispatch:
   push:
-    branches: ['ws163-native']
+    branches: ['ws163-native', 'ws163-suspend-native']
   pull_request:
-    paths: ['iso/sys/rudolf-native.c', 'iso/sys/rudolfd-desktop.inc', 'desktop/ws163.js', 'desktop/oneapp59.js', 'iso/qt/native/ws163_t.js', 'iso/qt/native/same_rd.py', '.github/workflows/ws163-native-check.yml']
+    paths: ['iso/sys/rudolf-native.c', 'iso/sys/rudolfd-desktop.inc', 'desktop/ws163.js', 'desktop/oneapp59.js', 'iso/qt/native/ws163_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/native/same_t.sh', 'iso/sys/rudolf-launch.c', '.github/workflows/ws163-native-check.yml']
 permissions: {contents: read}
 jobs:
   native:

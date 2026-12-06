@@ -27,6 +27,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   that showed it goes back to the one before; the last workspace in use, a closed one or one while a question is open cannot be
   suspended, and the menu says why. Restore (its menu, its button, priority set, a window there brought forward) lets its programs go,
   wakes each window's shown tab and shows it. The preview's tooltip says what it used before and uses now.
+- Added: **Suspend and Restore on the native desktop too** (plan Part 29, item 5 on Native): the same menu rows, reasons and question,
+  the faded button (its picture as Chromium's), the monitors' view and priority as on Chromium mode; its Linux windows held through
+  rudolfd's apps/hold and let go on Restore; its Oracle windows' tabs asleep (rudolf-launch's new "hold" and "wake", found by the
+  window's place as its ✕ is); and its Notepad and File Explorer windows rest at once (1.6.1's idle windows' rest, their own checks),
+  waking when the workspace is shown again.
 - Added: **the taskbar's workspace buttons, a menu, more workspaces, priority and previews** (Chromium mode and Lite; the owner,
   2026-12-05; plan Part 29, items 1, 3, 6, 4 and 7). A right-click on a workspace's button (or Shift+F10, the menu key) gives Set
   workspace priority…, Set workspace to… (the monitors), Suspend workspace (item 5, above) and Open/Close

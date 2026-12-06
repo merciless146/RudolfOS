@@ -473,7 +473,7 @@ static void wall_make(void)
 static gboolean desk_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)w; (void)d; if (WALL) { cairo_set_source_surface(cr, WALL, 0, 0); cairo_paint(cr); } return TRUE; }
 
 /* ------------------------------------------------------------------ app windows (WebKit, one-app mode) */
-typedef struct AppWin { GtkWidget *win, *view; char k[KN], title[256], icon[48]; int closing, id, sized, hidden, reveal, modal, pw, ph, wasontop, mfull, pready, sready, s2s; gint64 close_t, born; GdkPixbuf *pix; guint wait_t; int rest, rasking; gint64 idle_t; char *rurl; char rwhy[80]; } AppWin;   /* (rest: 1.6.1 Part 23 C, resting: its page unloaded; rurl: its address to load again, with &rest=; rwhy: why it may not rest now) */   /* (wait_t: its window's upper bound before it is shown anyway, the owner's Vivobook report 1 of 2026-11-16) */   /* (pready: the portal's page (do-portal) is signed in and takes requests, 1.6.0) */   /* (hidden: a page doing something for the shell unseen; modal: a page's dialog over the screen, 2 when the page has no window of its own yet: test findings N2, N4) */
+typedef struct AppWin { GtkWidget *win, *view; char k[KN], title[256], icon[48]; int closing, id, sized, hidden, reveal, modal, pw, ph, wasontop, mfull, pready, sready, s2s; gint64 close_t, born; GdkPixbuf *pix; guint wait_t; int rest, rasking, wsrest, wstries; gint64 idle_t; char *rurl; char rwhy[80]; } AppWin;   /* (rest: 1.6.1 Part 23 C, resting: its page unloaded; rurl: its address to load again, with &rest=; rwhy: why it may not rest now) */   /* (wait_t: its window's upper bound before it is shown anyway, the owner's Vivobook report 1 of 2026-11-16) */   /* (pready: the portal's page (do-portal) is signed in and takes requests, 1.6.0) */   /* (hidden: a page doing something for the shell unseen; modal: a page's dialog over the screen, 2 when the page has no window of its own yet: test findings N2, N4) */
 static void ev_flush(AppWin *a);   /* (1.6.0: rudolfd's events that waited for a page) */
 static GList *WINS;   /* AppWin*, oldest first */
 static AppWin *ACTIVE;
@@ -1032,7 +1032,7 @@ static int NWS = 3;   /* (1.6.3 Part 29: the workspaces' buttons, 3 to 6, as ws1
 #define WS_MAX 6
 #define WS_MIN 3
 static int WS_CL[WS_MAX + 1], WS_PRI[3], WS_NPRI, WS_H[3][12], WS_NH[3]; static char WS_LAST[200]; static gint64 WS_SAVED_T;   /* (closed, priority, each monitor's history) */
-static void ws_reopen(int n); static void ws_hist(void);
+static void ws_reopen(int n); static void ws_hist(void); static void ws_restore(int n, int k); static void ws_susp_reset(void); static int WS_SUS[WS_MAX + 1];   /* (1.6.3 Part 29, item 5: suspended) */
 #define BARWS (NMON > 1 ? MON[MONK_CUR].ws : WSC)   /* (1.6.1 Part 1: the workspace this taskbar's monitor shows) */
 static int WSC = 1;   /* (the workspace shown: item 4) */
 static void toast_text(const char *t, const char *b, int ms); static void fget_tt(void *v, const char *k, char *o, size_t n);
@@ -1089,12 +1089,13 @@ static void ws_apply(void)
 static gboolean ws_said(gpointer d) { char t[32]; snprintf(t, sizeof t, "Workspace %d", GPOINTER_TO_INT(d)); if (!S.dnd && !S.nmute) toast_text(t, "", 1200); return G_SOURCE_REMOVE; }
 static void ws_go(int n)
 {
+	if (n >= 1 && n <= WS_MAX && WS_SUS[n]) ws_restore(n, -1);   /* (1.6.3 Part 29, item 5: showing it restores it) */
 	if (NMON > 1) { mon_go(n); return; }   /* (1.6.1 Part 1) */
 	if (n < 1) n = 1; if (n > NWS) n = NWS; ws_reopen(n); if (n == WSC) { bar_redraw(); return; }
 	WSC = n; ws_apply(); wm_focus(top_client()); bar_redraw(); ws_hist(); state_write();
 	g_timeout_add(80, ws_said, GINT_TO_POINTER(WSC));
 }
-static void ws_move(Client *c, int n) { if (!c) return; if (NMON > 1) { mon_move(c, n); return; } if (n < 1) n = 1; if (n > NWS) n = NWS; ws_reopen(n); c->ws = n; ws_apply(); if (!FOCUS) wm_focus(top_client()); bar_redraw(); state_write(); }
+static void ws_move(Client *c, int n) { if (!c) return; if (n >= 1 && n <= WS_MAX && WS_SUS[n]) ws_restore(n, -1); if (NMON > 1) { mon_move(c, n); return; } if (n < 1) n = 1; if (n > NWS) n = NWS; ws_reopen(n); c->ws = n; ws_apply(); if (!FOCUS) wm_focus(top_client()); bar_redraw(); state_write(); }
 /* ---- 1.6.3 (docs/plan-1.6.3.md Part 29, items 1, 3 and 4; the owner, 2026-12-05): the taskbar's workspace buttons, as the page's
    (ws163.js): three to six buttons (NWS), + after the last opens the next, a − first (with four or more) closes the highest-numbered
    one, a closed workspace among the first three keeps its button (faded, dashed); up to three with priority (S.wspri, bright red by
@@ -1105,6 +1106,8 @@ static void mon_keep(void); static void wm_close(Client *c); static void mon_sho
 static void bar_place(void); static void wm_relayout(void); static Client *top_client(void);
 static int ws_isopen(int n) { return n >= 1 && n <= NWS && !WS_CL[n]; }
 static int ws_nopen(void) { int k = 0; for (int i = 1; i <= NWS; i++) k += ws_isopen(i); return k; }
+static int ws_usable(int n) { return ws_isopen(n) && !WS_SUS[n]; }   /* (1.6.3 Part 29, item 5: open and not suspended: one that can be shown) */
+static int ws_nusable(int but) { int k = 0; for (int i = 1; i <= NWS; i++) k += i != but && ws_usable(i); return k; }
 static int ws_need(void) { return NMON > 1 ? NMON : 1; }
 static int ws_ispri(int n) { for (int i = 0; i < WS_NPRI; i++) if (WS_PRI[i] == n) return 1; return 0; }
 static void ws_unpri(int n) { int j = 0; for (int i = 0; i < WS_NPRI; i++) if (WS_PRI[i] != n) WS_PRI[j++] = WS_PRI[i]; WS_NPRI = j; }
@@ -1155,8 +1158,8 @@ static void ws_close_end(int n)
 {
 	int ks[3], nk = 0; if (NMON > 1) { for (int k = 0; k < NMON; k++) if (MON[k].ws == n) ks[nk++] = k; } else if (WSC == n) ks[nk++] = 0;
 	for (int i = 0; i < nk; i++) { int k = ks[i], t = 0;
-		for (int j = WS_NH[k] - 1; j >= 0 && !t; j--) { int x = WS_H[k][j]; if (x != n && ws_isopen(x) && !ws_shown(x)) t = x; }
-		for (int x = 1; x <= NWS && !t; x++) if (x != n && ws_isopen(x) && !ws_shown(x)) t = x;
+		for (int j = WS_NH[k] - 1; j >= 0 && !t; j--) { int x = WS_H[k][j]; if (x != n && ws_usable(x) && !ws_shown(x)) t = x; }
+		for (int x = 1; x <= NWS && !t; x++) if (x != n && ws_usable(x) && !ws_shown(x)) t = x;
 		if (!t) continue;
 		if (NMON > 1) { MON[k].ws = t; if (WSC == n) WSC = t; } else WSC = t; }
 	WS_CL[n] = 1; ws_unpri(n);
@@ -1177,9 +1180,10 @@ static gboolean ws_close_check(gpointer d)
 static int ws_close(int n)
 {
 	if (!ws_isopen(n) || WS_CLOSING) return 0;
-	if (ws_nopen() <= ws_need()) { char t[48], b[96]; snprintf(t, sizeof t, "Workspace %d stays open", n);
+	if (ws_nusable(n) + 1 <= ws_need()) { char t[48], b[96]; snprintf(t, sizeof t, "Workspace %d stays open", n);
 		if (ws_need() > 1) snprintf(b, sizeof b, "Each display shows a workspace, so %d stay open.", ws_need()); else snprintf(b, sizeof b, "At least one workspace stays open.");
 		toast_text(t, b, 4000); return 0; }
+	if (WS_SUS[n]) ws_restore(n, -1);   /* (1.6.3 Part 29, item 5: its programs let go first, so they can be asked to close) */
 	if (!ws_left(n)) { ws_close_end(n); return 1; }
 	GList *L = g_list_copy(CLIENTS); for (GList *l = L; l; l = l->next) { Client *c = l->data; if (g_list_find(CLIENTS, c) && !c->trans && c->ws == n) wm_close(c); } g_list_free(L);
 	WS_CLOSING = n; g_timeout_add(1500, ws_close_check, GINT_TO_POINTER(n)); return 1;
@@ -2729,13 +2733,13 @@ static void ws_paint_row(cairo_t *cr, double wx, double y)
 	snprintf(lab[n++], 8, "+"); snprintf(lab[n++], 8, "▦");
 	for (int k = 0; k < n; k++) {
 		const char *L = lab[k]; int num = L[0] >= '1' && L[0] <= '9', i = num ? atoi(L) : 0, small = !strcmp(L, "-") || !strcmp(L, "+");
-		int dis = !strcmp(L, "+") && NWS >= WS_MAX, on = num && i == BARWS, pri = num && ws_ispri(i), cl = num && !ws_isopen(i);
+		int dis = !strcmp(L, "+") && NWS >= WS_MAX, on = num && i == BARWS, pri = num && ws_ispri(i), cl = num && !ws_isopen(i), su = num && !cl && WS_SUS[i];
 		int hv = !dis && HOV_BAR == MONK_CUR && !strcmp(HOV_K, "ws") && !strcmp(HOV_A, L), pr = !dis && PRS_BAR == MONK_CUR && !strcmp(PRS_K, "ws") && !strcmp(PRS_A, L);
 		double w = small ? 14 : 22; Box b = tb_box(on ? TB_WSON : TB_WS, hv, pr);
 		if (num && !on && ws_has(i) && !tb_vars().on) b.fg = cx("#e5e7eb", 1);   /* (#wsw button.has) */
 		if (pri) { b.bg = cx(ws_pri_hex(), 1); b.ng = 0; b.gl0 = 0; b.fg = cx("#ffffff", 1); }
 		if (cl) b.bc = CLEAR;
-		double al = dis ? .35 : cl ? .45 : 1; if (al < 1) cairo_push_group(cr);
+		double al = dis ? .35 : cl ? .45 : su ? .5 : 1; if (al < 1) cairo_push_group(cr);   /* (#wsw button.wss: .5, 1.6.3 Part 29 item 5) */
 		box_paint(cr, wx, y, w, 22, &b);
 		if (cl) ws_dashed(cr, round(wx * Z) / Z, round(y * Z) / Z, (int)w, 22, b.fg);
 		if (pri && on) { double X = round(wx * Z) / Z, Y = round(y * Z) / Z; cairo_save(cr); rrect(cr, X + 2, Y + 2, w - 4, 18, 2); srca(cr, cx("#ffffff", 1)); cairo_set_line_width(cr, 2); cairo_stroke(cr); rrect(cr, X - .5, Y - .5, w + 1, 23, 4.5); srca(cr, cx(ws_pri_hex(), 1)); cairo_set_line_width(cr, 1); cairo_stroke(cr); cairo_restore(cr); }
@@ -2748,7 +2752,7 @@ static void ws_paint_row(cairo_t *cr, double wx, double y)
 static void ws_state(GString *s)
 {
 	int shown = NMON > 1 ? MON[0].ws : WSC; g_string_append(s, "wsb "); if (NWS >= 4) g_string_append(s, "-,");
-	for (int i = 1; i <= NWS; i++) g_string_append_printf(s, "%d%s%s%s,", i, i == shown ? "*" : "", ws_isopen(i) ? "" : "c", ws_ispri(i) ? "p" : "");
+	for (int i = 1; i <= NWS; i++) g_string_append_printf(s, "%d%s%s%s%s,", i, i == shown ? "*" : "", ws_isopen(i) ? "" : "c", ws_ispri(i) ? "p" : "", WS_SUS[i] ? "s" : "");
 	g_string_append_printf(s, "+%s\nwspri %s\n", NWS >= WS_MAX ? "!" : "", ws_pri_hex());
 }
 static void bar_paint(cairo_t *cr, double W, double H, int top)
@@ -4051,6 +4055,7 @@ static void settings_load(void)
 	nt_load(v);   /* (the notifications' list: item 3) */
 	sc_load(v);   /* (the account's own keys: item 5) */
 	sys_load(v);   /* (the screen saver's and the lock's settings: item 6) */
+	ws_susp_reset();   /* (1.6.3 Part 29, item 5: another account, or the shell started again: nothing stays held) */
 	if (g_get_monotonic_time() - WS_SAVED_T > 8000000) ws_load(jprop(v, "ws"));   /* (1.6.3 Part 29: the account's workspace buttons; not over the shell's own change on its way) */
 	  jfree(v); jfree(ps);
 	/* the page's display scaling: the taskbar, the title bars and the start menu at the page's size (1.5.9 step 7) */
@@ -4175,7 +4180,7 @@ static gboolean tick_heart(gpointer d) { (void)d; http("POST", "/api/heartbeat",
    key in a grey pill; lines between groups; the pointer's row on the accent colour; greyed rows), and the page's
    Rename and Open with dialogs (.rmodal .rmbox). What they do is the page's own: done by the page (#app=do-desk and
    do-fs, oneapp59.js), unseen when it has no window of its own. */
-typedef struct { char label[96], icon[24], key[32], act[96]; int sep, dis; } CMI;
+typedef struct { char label[128], icon[24], key[32], act[96]; int sep, dis; } CMI;
 static GtkWidget *CMWIN, *CMAREA; static GdkPixbuf *CMBG; static CMI CMIT[24]; static int NCMI, CMHOV = -1; static char CMTITLE[160];
 static double CMX, CMY, CMBW, CMBH, CMIW; static int CMWX, CMWY;   /* the box (the page's units, on the screen), its inside's width; the window's place */
 static void (*CM_CB)(const char *act);
@@ -6063,24 +6068,138 @@ static void tb_menu_show(const char *title, CMI *m, int n, int ring, const char 
 /* priority: a fourth asks which to take it from */
 static void ws_pri_set(int n)
 {
-	if (ws_ispri(n)) return; ws_reopen(n);
+	if (ws_ispri(n)) return; if (WS_SUS[n]) ws_restore(n, 0); ws_reopen(n);   /* (1.6.3 Part 29, item 5: restored first, and shown) */
 	if (WS_NPRI >= 3) { CMI m[5]; int k = 0; memset(m, 0, sizeof m);
 		for (int i = 0; i < WS_NPRI; i++) { snprintf(m[k].label, sizeof m[k].label, "Take priority from workspace %d", WS_PRI[i]); snprintf(m[k].act, sizeof m[k].act, "wsx:take:%d:%d", WS_PRI[i], n); k++; }
 		m[k++].sep = 1; snprintf(m[k].label, sizeof m[k].label, "Cancel"); snprintf(m[k].act, sizeof m[k].act, "wsx:none"); k++;
 		tb_menu_show("Three workspaces have priority already", m, k, 1, "wspri"); return; }
 	WS_PRI[WS_NPRI++] = n; ws_save(); bar_redraw(); state_write();
 }
+/* ---- 1.6.3 (docs/plan-1.6.3.md Part 29, item 5): suspend and restore, as the page's (ws163.js wsSuspend, wsRestore, wsSuspWhy):
+   suspending N keeps its windows where they are (not closed: places, sizes, minimised state), takes its priority, sends each monitor
+   that showed it back to the one before, and gives its memory back: its Oracle windows' tabs sleep (rudolf-launch "hold X Y W H":
+   that window's page's __oaWsHold, the shown tab too, a busy one awake), its Rudolf windows that can rest rest at once (1.6.1 Part 23
+   C's rest, __oaRest's own checks), and its Linux apps and Windows and Debian programs are held by rudolfd (apps/hold: frozen, their
+   memory pushed out; rudolfd-wshold.inc), with the windows from outside the shell's pages as I (this workspace's) and O (the others').
+   Restoring (its menu, its button, a window there brought forward, priority, moving a window there, closing it): apps/release,
+   "wake" for its Oracle windows, its resting windows wake as they are shown (rest_tick), and it is shown. Never suspended (the menu
+   says why): a closed one, the last in use, while a question of the desktop's is open, while another is being suspended. */
+static int WS_SBUSY, WS_HELD[WS_MAX + 1], WSM_K;
+static const char *ws_susp_why(int n)
+{
+	if (!ws_isopen(n)) return "it is closed"; if (WS_SUS[n]) return "suspended already"; if (WS_SBUSY) return "one is being suspended";
+	if (ws_nusable(n) < ws_need()) return ws_need() > 1 ? "each display shows one" : "the only one in use";
+	for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; if (a->modal && !a->closing) return "a question is open"; }
+	return "";
+}
+/* what the notification says, as the page's wsSuspSaid (JSON of apps/hold, or NULL) */
+static void ws_susp_said(JV *h, const char *err, char *o, size_t on)
+{
+	GString *g = g_string_new(NULL); JV *H = h ? jprop(h, "held") : NULL, *K = h ? jprop(h, "kept") : NULL;
+	if (H && H->t == 4 && H->len) { for (int i = 0; i < H->len; i++) { char nm[96] = ""; jstr(jat(H, i), "name", nm, sizeof nm); g_string_append_printf(g, "%s%s", i ? ", " : "", nm); }
+		g_string_append(g, " paused"); double b = jnum(h, "before", 0), a = jnum(h, "after", 0);
+		if (b > a) { double d = b - a; if (d < 1024) g_string_append_printf(g, ", %.0f B of memory given back", d); else if (d < 1048576) g_string_append_printf(g, ", %.1f KB of memory given back", d / 1024);
+			else if (d < 1073741824) g_string_append_printf(g, ", %.2f MB of memory given back", d / 1048576); else g_string_append_printf(g, ", %.1f GB of memory given back", d / 1073741824); }
+		g_string_append(g, ". "); }
+	if (K && K->t == 4 && K->len) { for (int i = 0; i < K->len; i++) { char nm[96] = "", wy[96] = ""; jstr(jat(K, i), "name", nm, sizeof nm); jstr(jat(K, i), "why", wy, sizeof wy); g_string_append_printf(g, "%s%s runs on (%s)", i ? "; " : "", nm, wy); }
+		g_string_append(g, ". "); }
+	if (err && *err) g_string_append_printf(g, "Its programs were not paused: %s. ", err);
+	g_string_append(g, "Restore it from its button's menu."); snprintf(o, on, "%s", g->str); g_string_free(g, TRUE);
+}
+typedef struct { int n; char *lines; char *reply; int code; } WsHold;
+static gboolean ws_hold_done(gpointer d)
+{
+	WsHold *h = d; JV *v = h->reply && h->reply[0] == '{' ? jparse(h->reply) : NULL; char b[600], t[48], err[160] = "";
+	if (h->code != 200 || !v || !jbool(v, "ok")) { if (v) jstr(v, "error", err, sizeof err); if (!err[0]) snprintf(err, sizeof err, "rudolfd did not answer"); }
+	else { JV *H = jprop(v, "held"); WS_HELD[h->n] = H && H->t == 4 && H->len > 0; }
+	if (!WS_SUS[h->n] && WS_HELD[h->n]) { char p[48]; snprintf(p, sizeof p, "/api/apps/release?ws=%d", h->n); http("POST", p, NULL, 0, NULL); WS_HELD[h->n] = 0; }   /* (restored meanwhile) */
+	ws_susp_said(err[0] ? NULL : v, err, b, sizeof b); snprintf(t, sizeof t, "Workspace %d suspended", h->n); if (!S.dnd && !S.nmute) toast_text(t, b, 4000);
+	if (v) jfree(v); g_free(h->lines); g_free(h->reply); g_free(h); return G_SOURCE_REMOVE;
+}
+static gpointer ws_hold_thread(gpointer d)
+{
+	WsHold *h = d; char p[48]; snprintf(p, sizeof p, "/api/apps/hold?ws=%d", h->n); GByteArray *b = NULL;
+	h->code = http("POST", p, h->lines, strlen(h->lines), &b); if (b) { g_byte_array_append(b, (const guint8 *)"", 1); h->reply = (char *)g_byte_array_free(b, FALSE); }
+	g_idle_add(ws_hold_done, h); return NULL;
+}
+static gpointer ws_release_thread(gpointer d) { char p[48]; snprintf(p, sizeof p, "/api/apps/release?ws=%s", (char *)d); http("POST", p, NULL, 0, NULL); g_free(d); return NULL; }
+/* an Oracle window's line for rudolf-launch, found by its place as "close" finds it */
+static void ws_oracle_line(Client *c, const char *what)
+{
+	int x = 0, y = 0; Window ch; XWindowAttributes wa;
+	if (c->ak[0] && !c->trans && XTranslateCoordinates(DPY, c->w, ROOT, 0, 0, &x, &y, &ch) && XGetWindowAttributes(DPY, c->w, &wa)) { char l[96]; snprintf(l, sizeof l, "%s %d %d %d %d\n", what, x, y, wa.width, wa.height); oracle_tell(l); }
+}
+static void rest_got(GObject *src, GAsyncResult *res, gpointer d); static const char *rest_no(AppWin *a, Client *c);
+static void ws_suspend(int n, int k, int asked)
+{
+	const char *why = ws_susp_why(n);
+	if (why[0]) { char t[48], b[96]; snprintf(t, sizeof t, "Workspace %d is not suspended", n); snprintf(b, sizeof b, "%c%s.", g_ascii_toupper(why[0]), why + 1); toast_text(t, b, 4000); return; }
+	/* what keeps running or stops, named first (as the page's: a menu, Suspend or Cancel) */
+	if (!asked) { CMI m[12]; int i = 0; memset(m, 0, sizeof m);
+		for (GList *l = CLIENTS; l && i < 8; l = l->next) { Client *c = l->data; AppWin *a = c->app; if (c->trans || c->ws != n || !a || !a->view || a->hidden) continue;
+			if (webkit_web_view_is_playing_audio(WEBKIT_WEB_VIEW(a->view))) { snprintf(m[i].label, sizeof m[i].label, "%.60s is playing sound or video", c->title); m[i].dis = 1; i++; } }
+		{ int xw = 0; for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (!c->trans && c->ws == n && !c->app && !c->ak[0]) xw = 1; }
+			JV *md = xw ? jget("/api/media") : NULL;
+			if (md && jnum(md, "mic", 0) > 0 && i < 9) { snprintf(m[i].label, sizeof m[i].label, "The microphone is in use (a call or a recording): a program of this workspace using it is paused"); m[i].dis = 1; i++; }
+			if (md && jnum(md, "playing", 0) > 0 && i < 9) { snprintf(m[i].label, sizeof m[i].label, "Sound is playing: a program of this workspace playing it is paused"); m[i].dis = 1; i++; }
+			if (md) jfree(md); }
+		if (i) { m[i++].sep = 1; snprintf(m[i].label, sizeof m[i].label, "Suspend"); snprintf(m[i].icon, sizeof m[i].icon, "⏸"); snprintf(m[i].act, sizeof m[i].act, "wsx:suspnow:%d", n); i++;
+			snprintf(m[i].label, sizeof m[i].label, "Cancel"); snprintf(m[i].act, sizeof m[i].act, "wsx:none"); i++;
+			char t[80]; snprintf(t, sizeof t, "Suspend workspace %d? This keeps running or stops:", n); WSM_K = k; tb_menu_show(t, m, i, 0, "wssusp"); return; } }
+	WS_SBUSY = 1;
+	/* its Oracle windows' tabs, its Rudolf windows that can rest; the lines for its programs (before it leaves the screen) */
+	GString *L = g_string_new(NULL); int in = 0;
+	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->trans || !c->ws) continue;
+		if (c->ak[0]) { if (c->ws == n) ws_oracle_line(c, "hold"); continue; }
+		if (c->app) { AppWin *a = c->app; if (c->ws == n && a->view && !a->rest && !a->rasking && !rest_no(a, c)) { a->wsrest = 1; a->wstries = 0; a->rasking = 1;
+				webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), "window.__oaRest?__oaRest():''", -1, NULL, NULL, NULL, rest_got, GINT_TO_POINTER(a->id)); } continue; }
+		XClassHint ch = {0}; if (!XGetClassHint(DPY, c->w, &ch)) continue;
+		char cl[65] = "", ins[65] = ""; snprintf(cl, sizeof cl, "%s", ch.res_class ? ch.res_class : ""); snprintf(ins, sizeof ins, "%s", ch.res_name ? ch.res_name : "");
+		if (ch.res_name) XFree(ch.res_name); if (ch.res_class) XFree(ch.res_class);
+		for (char *q = cl; *q; q++) if ((unsigned char)*q < 32 || (unsigned char)*q > 126) *q = '?'; for (char *q = ins; *q; q++) if ((unsigned char)*q < 32 || (unsigned char)*q > 126) *q = '?';
+		if (!cl[0] && !ins[0]) continue;
+		g_string_append_printf(L, "%s%c\t%lx\t%s\t%s", L->len ? "\n" : "", c->ws == n ? 'I' : 'O', (unsigned long)c->w, cl, ins); in += c->ws == n; }
+	WS_SUS[n] = 1; ws_unpri(n); ws_save();
+	/* each monitor that showed it: the one it showed before that is still in use (as ws_close_end) */
+	int ks[3], nk = 0; if (NMON > 1) { for (int j = 0; j < NMON; j++) if (MON[j].ws == n) ks[nk++] = j; } else if (WSC == n) ks[nk++] = 0;
+	for (int i = 0; i < nk; i++) { int j = ks[i], t = 0;
+		for (int h = WS_NH[j] - 1; h >= 0 && !t; h--) { int x = WS_H[j][h]; if (x != n && ws_usable(x) && !ws_shown(x)) t = x; }
+		for (int x = 1; x <= NWS && !t; x++) if (x != n && ws_usable(x) && !ws_shown(x)) t = x;
+		if (!t) continue; if (NMON > 1) { MON[j].ws = t; if (WSC == n) WSC = t; } else WSC = t; }
+	for (int j = 0; j < 3; j++) { int q = 0; for (int i = 0; i < WS_NH[j]; i++) if (WS_H[j][i] != n) WS_H[j][q++] = WS_H[j][i]; WS_NH[j] = q; }
+	ws_apply(); if (NMON > 1) mon_keep(); if (!FOCUS || FOCUS->off) wm_focus(top_client()); ws_hist(); bar_redraw(); state_write();
+	if (in) { WsHold *h = g_new0(WsHold, 1); h->n = n; h->lines = g_string_free(L, FALSE); g_thread_unref(g_thread_new("wshold", ws_hold_thread, h)); }
+	else { g_string_free(L, TRUE); char b[200], t[48]; ws_susp_said(NULL, NULL, b, sizeof b); snprintf(t, sizeof t, "Workspace %d suspended", n); if (!S.dnd && !S.nmute) toast_text(t, b, 4000); }
+	WS_SBUSY = 0; bar_redraw();
+}
+static gboolean ws_susp_later(gpointer d) { ws_suspend(GPOINTER_TO_INT(d), WSM_K, 0); return G_SOURCE_REMOVE; }
+/* restore N: its programs let go, its Oracle windows' shown tabs awake, its resting windows wake as shown; shown on monitor K (-1: not) */
+static void ws_restore(int n, int k)
+{
+	if (n < 1 || n > WS_MAX || !WS_SUS[n]) return; WS_SUS[n] = 0;
+	if (WS_HELD[n]) { WS_HELD[n] = 0; g_thread_unref(g_thread_new("wsrel", ws_release_thread, g_strdup_printf("%d", n))); }
+	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->ws == n && c->ak[0]) ws_oracle_line(c, "wake"); if (c->ws == n && c->app) c->app->wsrest = 0; }
+	if (k != -1) ws_show_on(k >= 0 ? k : 0, n); bar_redraw(); state_write();
+}
+/* the account signing in: nothing the shell held before stays held (the shell, or the desktop's page, started again) */
+static void ws_susp_reset(void)
+{
+	static char last[sizeof USER_ID]; if (!strcmp(last, USER_ID)) return; snprintf(last, sizeof last, "%s", USER_ID);
+	memset(WS_SUS, 0, sizeof WS_SUS); memset(WS_HELD, 0, sizeof WS_HELD);
+	if (USER_ID[0]) g_thread_unref(g_thread_new("wsrel", ws_release_thread, g_strdup("all")));
+}
 /* the menu (item 1) on workspace N's button, opened on monitor K's taskbar: Set workspace priority…, Set workspace to…, Suspend
-   workspace (item 5: greyed until it is built), Open/Close workspace */
-static int WSM_K;
+   workspace (item 5), Open/Close workspace */
 static void ws_menu(int n, int k)
 {
-	CMI m[6]; int i = 0, open = ws_isopen(n), last = open && ws_nopen() <= ws_need(); memset(m, 0, sizeof m); WSM_K = k;
+	CMI m[6]; int i = 0, open = ws_isopen(n), last = open && ws_nusable(n) + 1 <= ws_need(); memset(m, 0, sizeof m); WSM_K = k; const char *why = ws_susp_why(n);
 	if (ws_ispri(n)) { snprintf(m[i].label, sizeof m[i].label, "Remove workspace priority"); snprintf(m[i].act, sizeof m[i].act, "wsx:unpri:%d", n); i++; }
 	else { snprintf(m[i].label, sizeof m[i].label, "Set workspace priority…"); snprintf(m[i].icon, sizeof m[i].icon, "★"); snprintf(m[i].act, sizeof m[i].act, "wsx:pri:%d", n); i++; }
 	snprintf(m[i].label, sizeof m[i].label, "Set workspace to…"); snprintf(m[i].act, sizeof m[i].act, "wsx:to:%d", n); i++;
 	m[i++].sep = 1;
-	snprintf(m[i].label, sizeof m[i].label, "Suspend workspace"); snprintf(m[i].act, sizeof m[i].act, "wsx:none"); m[i].dis = 1; i++;
+	if (WS_SUS[n]) { snprintf(m[i].label, sizeof m[i].label, "Restore workspace"); snprintf(m[i].icon, sizeof m[i].icon, "▶"); snprintf(m[i].act, sizeof m[i].act, "wsx:rest:%d", n); i++; }
+	else { if (open && why[0]) snprintf(m[i].label, sizeof m[i].label, "Suspend workspace (%s)", why); else snprintf(m[i].label, sizeof m[i].label, "Suspend workspace");
+		snprintf(m[i].icon, sizeof m[i].icon, "⏸"); snprintf(m[i].act, sizeof m[i].act, "wsx:susp:%d", n); m[i].dis = !open || why[0]; i++; }
 	if (open) { snprintf(m[i].label, sizeof m[i].label, "Close workspace"); snprintf(m[i].act, sizeof m[i].act, "wsx:close:%d", n); m[i].dis = last; i++; }
 	else { snprintf(m[i].label, sizeof m[i].label, "Open workspace"); snprintf(m[i].act, sizeof m[i].act, "wsx:open:%d", n); i++; }
 	char t[32]; snprintf(t, sizeof t, "Workspace %d", n); tb_menu_show(t, m, i, 0, "ws");
@@ -6111,6 +6230,9 @@ static void ws_act(const char *a)
 	else if (sscanf(a, "wsx:on:%d:%d", &n, &j) == 2) ws_show_on(j, n);
 	else if (sscanf(a, "wsx:open:%d", &n) == 1) ws_show_on(WSM_K, n);
 	else if (sscanf(a, "wsx:close:%d", &n) == 1) ws_close(n);
+	else if (sscanf(a, "wsx:susp:%d", &n) == 1) g_idle_add(ws_susp_later, GINT_TO_POINTER(n));   /* (1.6.3 Part 29, item 5: its question is a menu of its own) */
+	else if (sscanf(a, "wsx:suspnow:%d", &n) == 1) ws_suspend(n, WSM_K, 1);
+	else if (sscanf(a, "wsx:rest:%d", &n) == 1) ws_restore(n, WSM_K);
 }
 static void on_tb_act(const char *a)
 {
@@ -8894,6 +9016,7 @@ static void mon_redraw(void) { bar_redraw(); desk_shadows(); state_write(); }
 /* workspace N shown on monitor K (its taskbar's button): the monitor that showed it takes K's (monShow); FOCUS: its last used window */
 static void mon_show(int k, int n, int focus)
 {
+	if (n >= 1 && n <= WS_MAX && WS_SUS[n]) ws_restore(n, -1);   /* (1.6.3 Part 29, item 5) */
 	if (NMON < 2 || k < 0 || k >= NMON) { ws_go(n); return; } if (n < 1) n = 1; if (n > NWS) n = NWS; ws_reopen(n);
 	int j = mon_of_ws(n), was = MON[k].ws;
 	if (j < 0) MON[k].ws = n; else if (j != k) { MON[j].ws = was; MON[k].ws = n; }
@@ -8911,6 +9034,7 @@ static void mon_go(int n)
 /* "Move to workspace N": the window goes to the monitor showing it (wsMove) */
 static void mon_move(Client *c, int n)
 {
+	if (n >= 1 && n <= WS_MAX && WS_SUS[n]) ws_restore(n, -1);   /* (1.6.3 Part 29, item 5) */
 	if (n < 1) n = 1; if (n > NWS) n = NWS; ws_reopen(n); int k0 = mon_of_ws(c->ws); c->ws = n; ws_apply();
 	if (k0 >= 0 && mon_of_ws(n) >= 0) mon_keep();
 	if (FOCUS && FOCUS->off) FOCUS = NULL; if (!FOCUS) wm_focus(top_client()); mon_redraw();
@@ -9265,6 +9389,13 @@ static void appwin_wake(AppWin *a)
 	else webkit_web_view_load_uri(WEBKIT_WEB_VIEW(a->view), u);
 	g_free(u); state_write();
 }
+static void rest_got(GObject *src, GAsyncResult *res, gpointer d);
+static gboolean ws_rest_again(gpointer d)
+{
+	int id = GPOINTER_TO_INT(d); for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; Client *c = a->id == id && WM_OK ? client_of_app(a) : NULL;
+		if (c && a->wsrest && WS_SUS[c->ws] && a->view && !a->rest && !a->rasking) { a->rasking = 1; webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), "window.__oaRest?__oaRest():''", -1, NULL, NULL, NULL, rest_got, GINT_TO_POINTER(a->id)); } }
+	return G_SOURCE_REMOVE;
+}
 static void rest_got(GObject *src, GAsyncResult *res, gpointer d)
 {
 	int id = GPOINTER_TO_INT(d); JSCValue *v = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(src), res, NULL); char *t = v && jsc_value_is_string(v) ? jsc_value_to_string(v) : NULL; if (v) g_object_unref(v);
@@ -9272,8 +9403,12 @@ static void rest_got(GObject *src, GAsyncResult *res, gpointer d)
 	if (!a) { g_free(t); return; } a->rasking = 0; Client *c = WM_OK ? client_of_app(a) : NULL;
 	JV *j = t && t[0] == '{' ? jparse(t) : NULL; char st[6000] = "", why[80] = "";
 	int ok = j && jbool(j, "ok"); if (j) { jstr(j, "st", st, sizeof st); jstr(j, "why", why, sizeof why); jfree(j); } g_free(t);
-	if (!ok) { snprintf(a->rwhy, sizeof a->rwhy, "%s", why[0] ? why : "its page cannot be restored"); a->idle_t = g_get_monotonic_time(); state_write(); return; }   /* (asked again after the same time) */
-	if (!c || a->rest || !rest_on() || rest_no(a, c) || !(c->min || covered(c))) return;
+	if (!ok) { snprintf(a->rwhy, sizeof a->rwhy, "%s", why[0] ? why : "its page cannot be restored"); a->idle_t = g_get_monotonic_time();
+		/* (1.6.3 Part 29, item 5: a suspended workspace's window asked again, every 2 s, a few times: a request still going ends soon) */
+		if (a->wsrest && c && WS_SUS[c->ws] && a->wstries++ < 8) { fprintf(stderr, "rudolf-native: %s does not rest yet (%s)\n", a->k, a->rwhy); g_timeout_add(2000, ws_rest_again, GINT_TO_POINTER(a->id)); }
+		state_write(); return; }   /* (asked again after the same time) */
+	if (!c || a->rest || rest_no(a, c) || (!a->wsrest && (!rest_on() || !(c->min || covered(c))))) return;   /* (1.6.3 Part 29, item 5: a suspended workspace's rests now) */
+	if (a->wsrest && !WS_SUS[c->ws]) { a->wsrest = 0; return; }   /* (restored meanwhile) */
 	a->rwhy[0] = 0; appwin_rest(a, st);
 }
 static gboolean rest_tick(gpointer d)
