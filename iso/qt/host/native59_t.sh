@@ -132,7 +132,7 @@ xdotool key Escape; xdotool key Escape; for w in $(grep '^client .* app=\(notepa
 set_s '{"s":{"bs":"gradient","b1":"#ff0000","b2":"#0000ff","tb":"top","accent":"#16a34a","tbac":true,"tbacm":"negative","h24":false,"df":"dmy"},"pins":["calc"],"notes":0,"wallpaper":false}'
 w8 '[ "$(st bar | cut -d" " -f3)" = 0 ]' 40; timeout 1 tail -f /dev/null; shot
 ok "11. settings changed in the page: the taskbar moves to the top" "$([ "$(st bar)" = "1 0 0 1280 46" ] && echo 1)" "$(st bar)"
-ok "12. ...in the accent colour's negative (tbac, tbacm), as the page draws it" "$(close "$(px 800 3)" "233 92 181" 3 && echo 1)" "$(px 800 3)"
+ok "12. ...in the accent colour's negative (tbac, tbacm), as the page draws it (1.6.3: the opposite hue made pale, #f4aeda for #16a34a)" "$(close "$(px 800 3)" "244 174 218" 3 && echo 1)" "$(px 800 3)"
 ok "13. ...the wallpaper a gradient from the first colour to the second" "$(close "$(px 3 60)" "250 0 5" 12 && close "$(px 1276 796)" "0 0 255" 12 && echo 1)" "$(px 3 60) $(px 1276 796)"
 ok "14. ...the clock in 12 hours, the date day/month/year; the pins as now" "$(st clock | grep -qE '^1?[0-9]:[0-5][0-9] (AM|PM)\|[0-3][0-9]/[01][0-9]/20[0-9][0-9]$' && [ "$(grep -c '^hit pin' $D/state)" = 1 ] && echo 1)" "$(st clock) $(grep -c '^hit pin' $D/state)"
 set_s '{"s":{"bs":"solid","b1":"#000000","tb":"bottom","dyn":"alpine","dm":"dark","accent":"#2563eb","tbstyle":"retro"},"pins":["notepad","calc","settings"],"notes":0,"wallpaper":false}'
