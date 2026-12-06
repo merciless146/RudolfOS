@@ -8,6 +8,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **the native Task Manager's pictures could be taken while its page was being built again** (Part 39's comparison with the
+  web one): the tab is rebuilt as each sample arrives, every second, so an X screenshot can fall between the old widgets' destruction
+  and the repaint -- light's Performance picture showed half-built widgets, an old heading left behind and a two-line card measured
+  as three, 41.761 % of the window's pixels differing, while dark's, a second later, differed by 1.046 %. The comparison now takes
+  two shots a moment apart and only compares a frame the window showed whole (the graphs move a few pixels a second, a rebuild by
+  tens of per cent); the 2 % limit and `pxdiff.py`'s rules are unchanged.
 - Fixed: **the native workspace buttons' picture comparison held Native to a rule no other engine comparison uses** (Part 29:
   `ws163_t.js`, "the buttons drawn as on Chromium"): it was the one comparison against Chromium that did not pass `pxdiff.py`'s
   anti-aliasing rule (`PXDIFF_AA`: a differing pixel that is an anti-aliased edge in either picture does not count), which every

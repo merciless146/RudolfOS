@@ -71,7 +71,19 @@ async function native(mode, tabs) {
   natStart(); await until(() => rect('body') && line('procs') != '' , 20000); await wait(1500); xdo('mousemove 5 5');
   const out = {};
   for (const t of tabs) { await natTab(TABS.indexOf(t)); xdo('mousemove 5 5'); await wait(2600);
-    const f = path.join(OUT, `${mode}-${t}.nat.png`); sh(`import -window root ${f}`); out[t] = {f, b: rect('body')} }
+    const f = path.join(OUT, `${mode}-${t}.nat.png`), b = rect('body'), g = f.replace(/\.png$/, '.settle.png');
+    /* (1.6.3, the pre-beta sweep 2026-12-05: a settled frame. The tab is built again as each sample arrives -- every second --
+       so an X screenshot can be taken between the old widgets' destruction and the window's repaint: light perf at 41.761 %
+       once showed half-built widgets, a two-line card measured as three and an old heading left in place (the dark one, a
+       second later, 1.046 %). Two shots a moment apart that agree are a frame the window showed whole: the graphs move by a
+       few pixels a second, a rebuild by tens of per cent.) */
+    for (let k = 0; k < 8; k++) {
+      sh(`import -window root ${f}`); await wait(250); sh(`import -window root ${g}`);
+      let d = null; try { d = JSON.parse(cp.execSync(`python3 ${path.join(__dirname, 'pxdiff.py')} ${f} ${g} ${(b || [0, 0, 1, 1]).join(',')} ${(b || [0, 0, 1, 1]).join(',')} ${TOL} ${path.join(OUT, `${mode}-${t}.settle`)} 1`, {env: Object.assign({}, process.env, {PXDIFF_AA: '1'})}).toString()) } catch (x) {}
+      if (!b || (d && d.pct < 2)) break
+    }
+    try { fs.unlinkSync(g) } catch (x) {}
+    out[t] = {f, b} }
   natStop(); return out;
 }
 // ---- the checklist on the native one
