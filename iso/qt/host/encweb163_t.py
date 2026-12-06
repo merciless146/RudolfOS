@@ -188,8 +188,18 @@ vm = None
 try:
     vm, g, up = boot('a'); js = jsf(g)
     ok('1. the release starts (its own kernel, slot a)', up)
-    if not up: raise SystemExit
-    end = time.time() + 600
+    if not up: raise SystemExit(1)
+    # Chromium's DevTools port, which every js() below is made through (cdp-eval): a boot says ready before Chromium has
+    # started, and 'connect to the DevTools port: Connection refused' is a page not up yet, not a page that failed -- so
+    # it is waited for here once, before the account and the sign-in ask for it (the 600 s below is for the page's own JS)
+    end = time.time() + 420; T = []
+    while time.time() < end:
+        try: T = targets(g)
+        except Exception: T = []
+        if T: break
+        time.sleep(5)
+    out("Chromium's DevTools port:", ('%d targets' % len(T)) if T else 'not up 420 s after the boot said ready')
+    end = time.time() + (600 if T else 0)
     while time.time() < end and js("typeof acctNew=='function'&&typeof userLogin=='function'&&typeof browser=='function'", 20) is not True: time.sleep(5)
     js(INIT_JS)
     r = js("(async()=>{ACCTS.length=0;const b=await acctNew('boss','b1','admin');ACCTS.push(b);saveUser();return b.id})()", 180)
