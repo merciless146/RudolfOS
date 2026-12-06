@@ -662,6 +662,52 @@ because a check runs only when its own files change.
    turns on in the repository's settings), what is in scope (the benchmark's section 2), and what the reporter can expect.
 - The outside penetration test is 1.6.5's (`docs/plan-1.6.5.md`).
 
+### Part 24. Cursor styles, and the native desktop applying the cursor settings (the owner, 2026-12-06)
+**The owner:** "Can a few more cursor styles be added for the base cursor and the loading cursor? A good custom one to add
+would be one which is the basic white cursor but with the tip set to either a default bright red color or toggled to be
+whatever the selected color theme is (with the same selection options if normal/negative/complementary)." Chose 1.6.4, and
+the styles: Slim and Rounded pointers, an Outline-only pointer, Spinning ring and Pulsing dots, and Arrow + small spinner.
+**Found first:** the native desktop applies neither Cursor size nor Cursor color (Settings › Mouse): the page draws its own
+cursors (`base_v24.html`: `CURS`, `CURCOL`, `curUrl`, `curApply`, as SVG data URLs in CSS), and `rudolf-native.c` uses X's
+font cursors (`XCreateFontCursor`) and GTK's named ones. Chromium mode's custom cursor also stops at other programs' windows
+(Oracle's own Chromium, Wine, Linux apps). This part fixes both.
+1. **The shapes, one source.** Every pointer and loading shape stays a 24×24 SVG path set in `CURS` (one place), so the page,
+   Native and the cursor theme (item 4) draw the same shapes. New pointer shapes: **Slim** (a narrower arrow), **Rounded**
+   (the arrow with soft corners), **Outline** (the arrow's outline only, no fill). New loading shapes: **Spinning ring** and
+   **Pulsing dots** (animated: 8 to 12 frames at about 15 per second), and **Arrow + small spinner** (the "working in the
+   background" cursor: Chromium's `progress`; a ring beside the arrow). The hand, text, resize and other cursors keep their
+   shapes and take the chosen colours.
+2. **The red tip.** A colour choice beside Black, White and High-contrast yellow: **White with a coloured tip**. The arrow's
+   white body with a black outline, its tip (the first ~6 px of the point) filled in **bright red (#ff2020)** by default, or
+   **Theme colour** with the same **Normal / Negative / Complementary** choice the taskbar's and windows' accent colours have
+   (`accent56.js`'s `acVariant`). Following the accent: changing the accent changes the tip at once.
+3. **Settings › Mouse and pointer:** "Pointer style" (Classic, Slim, Rounded, Outline), "Loading cursor" (Hourglass,
+   Spinning ring, Pulsing dots, Arrow + small spinner), "Cursor color" (as now, plus White with a coloured tip), and, for the
+   coloured tip, "Tip colour" (Red, Theme colour) with "Normal / Negative / Complementary". The Preview row shows them all,
+   the animated ones moving. The same rows in native Settings (`settings_acc.c`), and Settings' search finds them
+   (`setsearch59_t.js --write`). Saved per account (`cpst`, `cwait`, `ccol`, `ctip`, `ctipm`); an old account keeps Classic
+   and Hourglass.
+4. **One cursor theme for the whole session.** When the account signs in, and whenever a cursor setting or the accent
+   changes, Rudolf OS writes an Xcursor theme of these shapes, sizes and colours into the account's own
+   `~/.local/share/icons/rudolf-cursor/` (each shape and size as an Xcursor file, the animated ones with their frames;
+   made by a small program from the same SVGs, through cairo, never a file from elsewhere) and makes it the session's theme
+   (`Xcursor.theme`/`Xcursor.size` in the X resources, `XCURSOR_THEME`/`XCURSOR_SIZE` for programs started after, GTK's
+   `gtk-cursor-theme-name`). Every program then shows the same cursor: the desktop on every engine, Oracle's Chromium, Wine,
+   Linux and Flatpak apps (Flatpak gets the theme folder read-only). Native's own cursors (the root, its frames' resize edges,
+   the busy cursor in `rudolf-native.c`) load from that theme by name, instead of X's font cursors. "System default" keeps
+   today's behaviour everywhere.
+5. **Chromium and Lite** keep drawing the page's cursor in CSS (it follows the page's own `cursor:` values at once), now from
+   the same shapes and with the new styles; the busy cursor's frames swap on a timer only while the page shows it.
+- **Tests:** the page (shell2): each style and colour in the Preview and as the page's cursor, the tip's colour following the
+  accent in each mode, the animated cursor's frames changing; the theme writer: every shape and size written, frames for the
+  animated ones, the tip's pixels red or the accent's variant; Native: its root and edge cursors loaded from the theme (an X
+  test reading the cursor's image with XFixes), compared with the page's pixels under the 2 % limit; Settings search.
+- **Who:** Freebuff (the shapes, Settings, the page, the theme writer, Native's loading); Claude reviews the session's
+  environment change and the theme writer (it writes into the account's home, run as the account's own user).
+- **Owner's checklist:** on the Vivobook and the ThinkPad, on Native, Chromium mode and Lite: the red-tip cursor, then Theme
+  colour in each mode with two accents; each pointer and loading style; the cursor over Oracle, a Wine program and a Flatpak
+  app; Cursor size Large on Native.
+
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
@@ -700,6 +746,8 @@ Part 4 moved back to 1.6.3 as its Part 12 on 2026-11-29, so it is in neither sta
    (Freebuff; Claude reviews where the choice is kept). Item 1 (Oracle's one bar) is 1.6.3's Part 31.
 11. **Part 10, item 2** -- Inspect (Claude), once its first step shows how Chromium's DevTools opens for a tab. Item 1
    (View source) is 1.6.3's Part 35; item 3 was built in 1.6.3.
+12. **Part 24** -- cursor styles and the session's cursor theme, Native applying the cursor settings (Freebuff; Claude
+   reviews the session's environment and the theme writer).
 (2026-12-05: Parts 1, 5, 6, 12 and 16 moved to 1.6.3 as its Parts 25 to 29, with their decisions and checks; then Parts 3, 11, 14 and 17,
 Part 10 item 1, Part 15 item 3 and Part 19 item 1 as its Parts 30 to 36: see `docs/plan-1.6.3.md`.)
 
@@ -722,7 +770,8 @@ Part 10 item 1, Part 15 item 3 and Part 19 item 1 as its Parts 30 to 36: see `do
     colours and the transition suites on all three engines; the firmware page listing the ThinkPad's and the Vivobook's devices.
 8. **Parts 20, 21 and 22 on hardware** -- a log-mode beta, then an "on" beta, on the Vivobook and the ThinkPad; the fresh
    confirmation; USB while locked and a new keyboard; a firmware update on the Dell with Recovery started after it (owner present).
-9. **Part 7** -- fingerprints with a real reader, whenever one is at hand. Nothing else waits on it.
+9. **Part 24** -- the cursors on the Vivobook and the ThinkPad, on all three engines and over Oracle, Wine and a Flatpak app.
+10. **Part 7** -- fingerprints with a real reader, whenever one is at hand. Nothing else waits on it.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
@@ -755,6 +804,7 @@ per-part figures the plans already record:
 | 21. A fresh confirmation | 0 (rudolfd code and a Settings row) | 0 |
 | 22. USB held while locked; firmware updates' guard | 0–1 MB (the revocation check reads fwupd's and shim's own data) | 0 |
 | 23. The security routine | 0 (workflows and documents) | 0 |
+| 24. Cursor styles and the session's theme | about 1–2 MB in the account's home (the theme's files, written at sign-in) | 0 |
 
 1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
 signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.
