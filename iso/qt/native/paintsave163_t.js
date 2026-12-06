@@ -106,17 +106,25 @@ async function native() {
   const lg = fs.openSync(path.join(OUT, 'native.log'), 'a'); NP = cp.spawn(BIN, ['--size=' + W + 'x' + H, '--draw=soft', '--base=' + BASE], {env, stdio: ['ignore', lg, lg], cwd: D});
   await until(() => nst('signin') == '1', 40000); await wait(2000); xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return');
   await until(() => nst('user') == 'Ann' && nst('signin') == '0', 30000); await wait(3000);
-  const open = async () => { nclick(await menuRow('paint')); return until(() => client(), 30000).then(r => wait(2500).then(() => r)) };
+  /* (the start menu's row click does not always land right after the last window closed -- the menu redraws under the pointer:
+     on the sweep's run the second Paint never started, 05:17 UTC. A fresh menu and click again, up to three times, says so in
+     the log when it happens; the check is the same -- Paint's window has to be there.) */
+  const open = async () => { for (let i = 0; i < 3; i++) {
+      const r = await menuRow('paint'); if (!r) { await wait(800); continue }
+      nclick(r); if (await until(() => client(), 12000)) { await wait(2500); return true }
+      console.log('(the start menu did not start Paint: tried again)'); await wait(1000) }
+    return false };
+  const xclick = () => { const c = client(); if (!c) return false; nclick(frameX(c)); return true };
   // 1. unchanged: the frame's ✕ closes it
-  let o = await open(); nclick(frameX(client())); const g1 = await until(() => !client(), 10000);
-  ok('Native: 1. Paint unchanged: the frame\'s ✕ closes it without a question', o && g1);
+  let o = await open(); const hit1 = xclick(); const g1 = await until(() => !client(), 10000);
+  ok('Native: 1. Paint unchanged: the frame\'s ✕ closes it without a question', o && hit1 && g1);
   // 2. changed: asked; Cancel keeps it; Don't save closes it
-  o = await open(); await neval('paint', FILL); await wait(300); nclick(frameX(client())); await wait(1500); const q2 = await neval('paint', ASKED);
-  ok('Native: 2. changed, the frame\'s ✕ asks "Save changes to Untitled?" and the window stays', o && q2 == 'Save changes to Untitled?' && !!client(), {q2});
+  o = await open(); await neval('paint', FILL); await wait(300); const hit2 = xclick(); await wait(1500); const q2 = await neval('paint', ASKED);
+  ok('Native: 2. changed, the frame\'s ✕ asks "Save changes to Untitled?" and the window stays', o && hit2 && q2 == 'Save changes to Untitled?' && !!client(), {q2, hit2});
   await neval('paint', `(()=>{document.querySelector('.pask .c').click();return 1})()`); await wait(800);
   ok('Native: 3. ...Cancel keeps the window', !!client() && (await neval('paint', ASKED)) == '-');
   await wait(5500);   /* (a second ✕ within 5 s is the same request; after, rudolf-native asks again) */
-  nclick(frameX(client())); await wait(1500); await neval('paint', `(()=>{const b=document.querySelector('.pask .n');if(b)b.click();return b?1:0})()`);
+  xclick(); await wait(1500); await neval('paint', `(()=>{const b=document.querySelector('.pask .n');if(b)b.click();return b?1:0})()`);
   ok('Native: 4. ...✕ again › Don\'t save closes it', await until(() => !client(), 10000));
   // 3. New asks
   o = await open(); await neval('paint', FILL); await wait(300); await neval('paint', `(()=>{wins[wins.length-1].body.querySelector('.pt .cl').click();return 1})()`); await wait(600);
