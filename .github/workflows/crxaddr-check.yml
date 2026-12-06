@@ -7,6 +7,9 @@ on:
     paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-dlzip.inc', 'iso/qt/host/crxaddr63_t.sh', '.github/workflows/crxaddr-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   address:
     runs-on: ubuntu-24.04

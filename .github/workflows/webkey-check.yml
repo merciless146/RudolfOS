@@ -10,6 +10,9 @@ on:
   push:
     paths: ['.github/webkey-run.txt']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

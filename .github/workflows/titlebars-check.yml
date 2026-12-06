@@ -6,6 +6,9 @@ on:
     paths: ['iso/sys/rudolf-apps.c', 'iso/sys/rudolf-debian.c', 'iso/sys/root/usr/share/rudolf/titlebars', 'iso/qt/host/titlebars161_t.sh', '.github/workflows/titlebars-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04

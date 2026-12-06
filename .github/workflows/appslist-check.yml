@@ -7,6 +7,9 @@ on:
     paths: ['iso/sys/rudolf-apps.c', 'desktop/oneapp59.js', 'desktop/linux26.js', 'iso/qt/host/appsinst162_t.sh', 'iso/qt/shell2/oalx162_t.js', '.github/workflows/appslist-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04

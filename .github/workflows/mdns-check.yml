@@ -13,6 +13,9 @@ on:
     paths: ['iso/sys/rudolf-print.c', 'iso/sys/root/usr/lib/rudolf/firewall', 'iso/sys/root/usr/share/rudolf/listeners', 'iso/qt/host/mdns161_t.sh',
       'iso/qt/host/fixtures/mdnsnet.py', 'iso/qt/host/fuzz/mdns_fuzz.c', 'iso/qt/sb/m161_t.py', '.github/workflows/mdns-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

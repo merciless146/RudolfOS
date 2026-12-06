@@ -9,6 +9,9 @@ on:
     paths: ['iso/sys/rudolf-native.c', 'iso/sys/ui/**', 'iso/sys/apps/settings_usr.c', 'desktop/oneapp59.js', 'desktop/base_v24.html', 'desktop/build19.py',
       'iso/qt/host/usrhand163_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/shell2/storgo163_t.js', '.github/workflows/usrhand163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   usrhand:
     runs-on: ubuntu-24.04

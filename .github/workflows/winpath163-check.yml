@@ -11,6 +11,9 @@ on:
   pull_request:
     paths: ['iso/sys/rudolf-debian.c', 'iso/qt/host/winpath163_t.sh', '.github/workflows/winpath163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   launch:
     runs-on: ubuntu-24.04

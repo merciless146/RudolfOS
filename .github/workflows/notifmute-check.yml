@@ -8,6 +8,9 @@ on:
   pull_request:
     paths: ['desktop/shell25.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/qsbeh_t.js', '.github/workflows/notifmute-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   engines:
     runs-on: ubuntu-24.04

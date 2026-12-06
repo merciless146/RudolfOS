@@ -13,6 +13,9 @@ on:
     paths: ['iso/systools/**', 'iso/trusted-keys.txt', 'iso/qt/host/keyswitch_t.sh', 'docs/secure-boot.md',
             'docs/plan-1.6.3.md', '.github/workflows/keyswitch-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   tool:
     runs-on: ubuntu-24.04

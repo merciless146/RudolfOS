@@ -14,6 +14,9 @@ on:
       'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'desktop/tabs26.js', 'iso/qt/shell2/signin163_t.js', 'iso/qt/webkit/signin163_ci.py',
       'desktop/netportal63.js', 'desktop/base_v24.html', 'desktop/oneapp59.js', 'desktop/oraenc60.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/netportal163_page_t.js', 'iso/qt/host/nativesignin163_t.sh', 'iso/sys/apps/settings_priv.c']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   rudolfd:
     runs-on: ubuntu-24.04

@@ -11,7 +11,9 @@ on:
       'iso/qt/host/admincheck163_t.sh', 'iso/qt/host/fixtures/admincheckapi.c', 'iso/qt/host/fixtures/deskls.js',
       'iso/qt/shell2/devmode59_t.js', '.github/workflows/admincheck-check.yml']
 permissions: {contents: read}
-concurrency: {group: 'admincheck-${{ github.ref }}', cancel-in-progress: true}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

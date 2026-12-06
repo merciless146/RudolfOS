@@ -23,6 +23,9 @@ on:
       - 'desktop/base_v24.html'
       - '.github/workflows/wordpro-check.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   wordpro:
     runs-on: ubuntu-24.04

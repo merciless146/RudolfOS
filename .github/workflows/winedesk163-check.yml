@@ -12,6 +12,9 @@ on:
     paths: ['desktop/shell25.js', 'desktop/deskquick63.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-debian.c',
       'iso/qt/shell2/winedesk163_t.js', 'iso/qt/native/winedesk163_t.js', '.github/workflows/winedesk163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   page:
     runs-on: ubuntu-24.04

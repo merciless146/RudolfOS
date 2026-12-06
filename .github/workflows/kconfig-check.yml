@@ -6,6 +6,9 @@ on:
   push:
     paths: ['iso/kconfig.sh', 'iso/kconfig-required.txt', 'iso/systools/kreq.sh', 'iso/qt/host/kreq161_t.sh', '.github/kconfig-run.txt', '.github/workflows/kconfig-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   kconfig:
     runs-on: ubuntu-24.04

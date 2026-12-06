@@ -7,6 +7,9 @@ on:
   push:
     paths: ['.github/k160-run.txt']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   native:
     runs-on: ubuntu-24.04

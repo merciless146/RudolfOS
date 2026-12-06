@@ -10,6 +10,9 @@ on:
       'iso/qt/host/fixtures/portalold.c', 'iso/sys/rudolfd-desktop.inc', 'iso/qt/host/lsyncget163_t.sh', 'iso/qt/host/fixtures/lsyncget.c',
       '.github/workflows/settings-keep-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   keep:
     runs-on: ubuntu-24.04

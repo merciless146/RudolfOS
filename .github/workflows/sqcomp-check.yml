@@ -13,7 +13,9 @@ on:
   pull_request:
     paths: ['iso/qt/host/sqcomp162_t.sh', 'iso/qt/host/updsize162_t.sh', 'iso/qt/shell2/updsize162_t.js', 'desktop/sysupd25.js', 'iso/qt/host/zsswitch162_t.sh', 'iso/systools/sqopts.sh', 'iso/systools/mklayers.sh', 'iso/systools/ci_release.sh', 'iso/sys/rudolf-update.c', 'iso/systools/make_release.py', '.github/workflows/sqcomp-check.yml']
 permissions: {contents: read}
-concurrency: {group: 'sqcomp-check-${{ github.ref }}', cancel-in-progress: true}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

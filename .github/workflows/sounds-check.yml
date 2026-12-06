@@ -11,6 +11,9 @@ on:
     paths: ['desktop/sndrs60.js', 'desktop/sound58.js', 'desktop/oneapp59.js', 'iso/sys/rsynth.h', 'iso/sys/rudolf-native.c', 'iso/www/index.html',
       'iso/qt/shell2/sounds60_t.js', 'iso/qt/shell2/sound58_t.js', 'iso/qt/host/rsynth60_t.sh', 'iso/qt/host/sndnative60_t.sh', '.github/workflows/sounds-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   native:
     runs-on: ubuntu-24.04

@@ -9,6 +9,9 @@ on:
   pull_request:
     paths: ['iso/sys/rudolf-native.c', 'iso/qt/native/cmclose163_t.js', '.github/workflows/menus163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   native:
     runs-on: ubuntu-24.04

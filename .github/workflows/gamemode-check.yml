@@ -15,6 +15,9 @@ on:
       'desktop/gamemode61.js', 'desktop/gamemode63.js', 'desktop/sndrs60.js', 'desktop/linux26.js', 'desktop/office45.js', 'iso/sys/root/usr/lib/rudolf/session', 'desktop/game51.js', 'desktop/gamesleep59.js', 'desktop/power31.js', 'iso/qt/host/gamemode161*', 'iso/qt/host/gamemodeportal161_t.sh',
       'iso/qt/host/fixtures/gmclient.c', 'iso/qt/host/fixtures/fsgame.c', 'iso/qt/shell2/gamemode61_t.js', 'iso/qt/shell2/gamemode63_t.js', 'iso/qt/host/notifurgent163_t.sh', 'iso/qt/sb/t161g_t.py', 'iso/qt/host/fixtures/xkeys.py', '.github/workflows/gamemode-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

@@ -15,7 +15,9 @@ on:
   pull_request:
     paths: ['iso/qt/sb/t160r_t.py', '.github/workflows/rollback-check.yml', 'iso/sys/rudolf-update.c']
 permissions: {contents: read}
-concurrency: {group: 'rollback-check-${{ github.ref }}', cancel-in-progress: true}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   qemu:
     runs-on: ubuntu-24.04

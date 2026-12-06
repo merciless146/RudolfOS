@@ -7,6 +7,9 @@ on:
     paths: ['desktop/base_v24.html', 'desktop/wp25.js', 'desktop/filedlg59.js', 'desktop/files25.js', 'desktop/settings25.js',
       'desktop/office45.js', 'desktop/bmadd59.js', 'iso/qt/shell2/rdoc163_t.js', '.github/workflows/wordpro-files-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04

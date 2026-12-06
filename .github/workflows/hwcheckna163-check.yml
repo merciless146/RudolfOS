@@ -9,6 +9,9 @@ on:
     paths: ['desktop/hwcheck30.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/hwcheckna163_t.js',
       'iso/qt/native/hwcheckna163n_t.js', 'iso/qt/shell2/fsrace164_t.js', '.github/workflows/hwcheckna163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04

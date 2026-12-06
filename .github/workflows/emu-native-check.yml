@@ -9,6 +9,9 @@ on:
     paths: ['iso/qt/emu/**', 'iso/qt/host/emunat162_t.py', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-display.c', 'iso/sys/root/usr/lib/rudolf/games-import.sh',
       'iso/sys/root/usr/lib/rudolf/emu-native-setup', '.github/workflows/emu-native-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04

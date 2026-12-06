@@ -8,6 +8,9 @@ on:
     paths: ['desktop/orareader61.js', 'libs/readability/**', 'desktop/sanitize59.js', 'desktop/tabs26.js', 'desktop/base_v24.html', 'desktop/build19.py', 'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'iso/qt/shell2/orareader61_t.js', 'iso/qt/webkit/reader61_ci.py', 'iso/qt/native/orareader61_t.sh', '.github/workflows/oracle-reader-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   reader:
     runs-on: ubuntu-24.04

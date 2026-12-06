@@ -8,6 +8,9 @@ on:
     paths: ['desktop/oraclosed61.js', 'desktop/tabs26.js', 'desktop/base_v24.html', 'desktop/build19.py', 'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'iso/qt/shell2/oraclosed61_t.js', 'iso/qt/webkit/closed61_ci.py', 'iso/qt/native/oraclosed61_t.sh', '.github/workflows/oracle-closed-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   closed:
     runs-on: ubuntu-24.04

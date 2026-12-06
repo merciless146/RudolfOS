@@ -18,6 +18,9 @@ on:
       'desktop/bring62.js', 'desktop/keep29.js', 'desktop/settings25.js', 'iso/qt/shell2/install163_t.js', 'iso/qt/host/bringfiles62_t.sh', 'iso/qt/host/bringhelper62_t.sh', 'iso/qt/host/crypthelper164_t.sh', 'iso/sys/rudolfd-crypt.inc', 'iso/sys/rudolf-drives-home.c', 'iso/qt/shell2/bring62_t.js', 'iso/qt/sb/bring62_q.py',
       '.github/workflows/bring-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

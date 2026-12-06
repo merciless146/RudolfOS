@@ -13,6 +13,9 @@ on:
   pull_request:
     paths: ['iso/qt/host/betachrome.sh', 'iso/qt/native/same_oracle_t.sh', 'iso/qt/native/same_oracle.py', 'iso/qt/native/pxdiff.py', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/shell/**', '.github/workflows/oracle-same-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   same:
     runs-on: ubuntu-24.04

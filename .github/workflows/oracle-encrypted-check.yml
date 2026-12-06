@@ -8,6 +8,9 @@ on:
     paths: ['iso/sys/rudolfd-home.inc', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd.c', 'desktop/oneapp59.js', 'iso/qt/host/homeapi_t.sh', 'iso/qt/host/fixtures/homeapi.c', 'desktop/oraenc60.js', 'iso/qt/shell2/oraacct60_t.js', 'iso/qt/native/oraencpart63_t.js', 'iso/shell/shell.js', 'iso/sys/rudolfd-webmount.inc', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-drives-home.c', 'iso/qt/host/webmount163_t.sh', 'iso/qt/host/fixtures/webmount163.c', 'iso/qt/native/oraencmount63_t.sh', 'iso/qt/host/encweb163_t.py', 'iso/qt/host/homesess163_t.sh', 'iso/qt/host/fixtures/homesessapi.c', 'desktop/home56.js', 'iso/qt/shell2/home56r_t.js', '.github/workflows/oracle-encrypted-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

@@ -28,6 +28,9 @@ on:
       - 'desktop/office45.js'
       - '.github/workflows/sheetpro-check.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   sheetpro:
     runs-on: ubuntu-24.04

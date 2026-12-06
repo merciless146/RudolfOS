@@ -7,6 +7,9 @@ on:
   pull_request:
     paths: ['desktop/a11y25.js', 'desktop/base_v24.html', 'iso/qt/shell2/oobe63_t.js', '.github/workflows/oobe63-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   wizard:
     runs-on: ubuntu-24.04

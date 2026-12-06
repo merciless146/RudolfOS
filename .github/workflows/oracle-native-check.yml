@@ -12,6 +12,9 @@ on:
   pull_request:
     paths: ['iso/qt/native/oracle_native_t.sh', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-launch.c', 'iso/sys/rudolf-display.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/shell/**', 'iso/www/index.html', 'iso/sys/root/etc/chromium/policies/**', 'iso/qt/host/fixtures/**', '.github/workflows/oracle-native-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   # (not a gate yet. Until 2026-12-03 11 of the test's 41 cases failed here, thought to be this runner's: they were one fault of
   #  the test's -- 4g closed an edited Notepad without answering its "Close anyway?" question, which then covered the screen and

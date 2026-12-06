@@ -10,6 +10,9 @@ on:
       'iso/qt/shell2/dlzip61_t.js', 'iso/qt/shell2/zipnames163_t.js', 'iso/qt/shell2/guestsess163_t.js', 'desktop/core25.js', 'iso/qt/host/acctiso163_t.sh', 'iso/qt/host/images163_t.sh', 'iso/sys/rudolfd-home.inc', 'iso/sys/rudolf-debian.c', 'iso/qt/host/debfiles_t.sh', 'iso/qt/host/fixtures/debfiles.c', 'iso/sys/rudolfd-desktop.inc',
       'iso/sys/rudolfd-fido.inc', 'iso/sys/rudolfd-fprint.inc', 'iso/sys/rudolfd-bring.inc', '.github/workflows/dlzip-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   script:
     runs-on: ubuntu-24.04

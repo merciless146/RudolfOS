@@ -7,6 +7,9 @@ on:
     paths: ['desktop/orasession61.js', 'desktop/base_v24.html', 'desktop/build19.py', 'desktop/oracle58.js', 'desktop/home56.js', 'iso/qt/shell2/orasession61_t.js', '.github/workflows/oracle-session-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   session:
     runs-on: ubuntu-24.04

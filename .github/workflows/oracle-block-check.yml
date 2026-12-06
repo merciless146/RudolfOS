@@ -8,6 +8,9 @@ on:
     paths: ['desktop/orablock61.js', 'desktop/orablock61.json', 'iso/systools/blocklist.py', 'iso/systools/blocklists/**', 'desktop/tabs26.js', 'desktop/base_v24.html', 'desktop/build19.py', 'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'iso/qt/shell2/orablock61_t.js', 'iso/qt/webkit/block61_ci.py', 'iso/qt/native/orablock61_t.sh', '.github/workflows/oracle-block-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   block:
     runs-on: ubuntu-24.04

@@ -18,6 +18,9 @@ on:
     paths: ['iso/sys/rudolf-shares.c', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolfd-shares.inc', 'iso/qt/host/shares62_t.sh', 'iso/sys/root/usr/lib/rudolf/firewall',
       'desktop/shares62.js', 'desktop/files25.js', 'iso/qt/shell2/shares62_t.js', '.github/workflows/shares-check.yml']
 permissions: {contents: read, actions: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   module:
     if: github.event_name != 'pull_request'

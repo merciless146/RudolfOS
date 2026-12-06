@@ -17,6 +17,9 @@ on:
            'iso/sys/root/usr/lib/rudolf/frames/**', '.github/workflows/oracle-extensions-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   packer:
     runs-on: ubuntu-24.04

@@ -11,6 +11,9 @@ on:
     paths: ['iso/sys/root/usr/lib/rudolf/session', 'iso/sys/rudolf-display.c', 'iso/sys/rrcompat.h', 'iso/qt/host/shellfast163_t.sh',
       '.github/workflows/shellfast163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   session:
     runs-on: ubuntu-24.04

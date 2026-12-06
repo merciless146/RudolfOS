@@ -8,6 +8,9 @@ on:
     paths: ['iso/sys/rudolf-fwupd.c', 'iso/sys/rudolfd-fw.inc', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-rootd.c', 'iso/sys/rudolf-rootd-confine.h',
       'iso/qt/host/fwupd163_t.sh', 'iso/qt/host/fixtures/fwapi.c', '.github/workflows/fwupd163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   fwupd:
     runs-on: ubuntu-24.04
