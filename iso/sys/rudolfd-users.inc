@@ -375,13 +375,12 @@ static void au_cursor_theme(const char *id)
 	   holding this one is root's, so this one cannot be swapped for a link either) */
 	snprintf(c, sizeof c, "rm -rf " RUN "/cursor " RUN "/cursor.size && mkdir -p " RUN "/cursor/" AU_CURSOR_THEME " && chown %u:%u " RUN "/cursor/" AU_CURSOR_THEME, uid, uid);
 	if (run(c)) health_add("account", "the desktop's cursor folder could not be made for the account %.80s", id);
-	snprintf(c, sizeof c, "su -s /bin/sh %s -c 'set -a; . " AU_ENV "; set +a; exec " AU_CURSOR " write --out " RUN "/cursor/" AU_CURSOR_THEME " --style %s --wait %s --col %s --tip %s --mode %s --accent %s --size %s' </dev/null >>" RUN "/cursor.log 2>&1",
+	snprintf(c, sizeof c, "su -s /bin/sh %s -c 'umask 022; set -a; . " AU_ENV "; set +a; exec " AU_CURSOR " write --out " RUN "/cursor/" AU_CURSOR_THEME " --style %s --wait %s --col %s --tip %s --mode %s --accent %s --size %s' </dev/null >>" RUN "/cursor.log 2>&1",
 		nm, style, wait, col, tip, mode, accent, size);
 	if (run(c)) health_add("account", "the cursor theme could not be written for the account %.80s", id);
-	/* (the desktop's own copy is the account's files: they must be readable by the user that runs the desktop, whatever the
-	   account's umask was) */
-	snprintf(c, sizeof c, "chmod -R a+rX " RUN "/cursor");
-	if (run(c)) {}
+	/* (the desktop's own copy is the account's files: readable by the user that runs the desktop through the writer's own
+	   umask 022 above, never through root: a root "chmod -R" over a folder the account owns would make world-readable any
+	   file the account hard-links into it, rudolfd's own files on /run among them -- Claude's review, 2026-12-06) */
 	int have = !access(RUN "/cursor/" AU_CURSOR_THEME "/cursors/left_ptr", R_OK);
 	/* (the size Native gives GTK's cursors, 0 when it is the system's) */
 	if (have) {
