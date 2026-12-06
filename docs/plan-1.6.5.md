@@ -1,7 +1,7 @@
 # Rudolf OS 1.6.5: started with what 1.6.4's security hardening left for later
 
 1.6.5 follows 1.6.4. This plan was started on 2026-12-06 with the two items the owner moved past 1.6.4 when deciding the
-security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 8 and 20 to 23). The rest of 1.6.5 is still to be written.
+security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 8 and 20 to 23). Part 4 (performance limits with Secure Boot off) was added the same day. The rest of 1.6.5 is still to be written.
 
 ## Parts
 A part's numbered bullet points are its **items**: a reference reads "Part 1, item 2" (AGENTS.md, Terms).
@@ -38,3 +38,39 @@ physical access.
 ### Part 3. Firmware updates for other devices (from 1.6.4's Part 22, item 3)
 Docks, touchpads, drives and other devices' firmware through fwupd. 1.6.4 updates only the UEFI firmware and the revocation
 list, and only with Recovery's guard. To be written in full when 1.6.5 is planned.
+
+### Part 4. Performance limits, only with Secure Boot off (the owner, 2026-12-06: "Yes, add it to 1.6.5")
+An advanced setting that raises the processor's power and temperature limits for games, offered only on a computer started
+without Secure Boot. Rudolf already starts differently there: the start-up adds `lockdown=integrity` only when Secure Boot is
+on (`iso/initramfs/init`, `rudolf.sb=1`). This part changes nothing about a computer with Secure Boot on: its defaults, its
+lockdown and its signature checks stay as they are. It is not overclocking in the multiplier sense: the owner's computers (the
+Vivobook's Ryzen 3 7320U, the ThinkPad T14's AMD, the Dell Latitude 5400's Intel) have locked processors, and only their
+power limits can be moved. Expect a few percent to perhaps 10-15 % in long, processor-bound games, where the cooling allows.
+1. **Hidden first, then greyed out.** Settings › Power shows a "Performance limits" row only with Settings › System ›
+   Advanced on. On a computer started with Secure Boot on, the row shows the current limits with its control greyed out and
+   one line: "Available only when Secure Boot is off. Turning it off removes protection against tampering at start-up."
+   Nothing in Rudolf suggests turning Secure Boot off, or offers to.
+2. **rudolfd enforces it.** New requests `power/limits` (read) and `power/limits/set` (administrator prompt, as every system
+   change). The set request refuses (403) whenever the kernel started with `rudolf.sb=1` or with any lockdown in force
+   (`/sys/kernel/security/lockdown` not `[none]`), whatever the page says, and refuses Guest. Values are checked against
+   the processor's own reported range (never above its maker's maximum), and the request lists go through `confinepure.py`
+   and `winapi.py`.
+3. **Nothing survives a restart.** Limits changed are kept only until the next start; the setting is not reapplied by
+   itself. "Back to the defaults" puts them back at once. A crash, or the processor reporting a thermal trip while the
+   limits are raised, puts them back too, and the event goes into System health.
+4. **The ways in:** Intel: the kernel's own powercap (`intel_rapl`) long and short power limits, no register writes.
+   AMD (Ryzen mobile): the sustained, fast and slow power limits and the temperature limit that `ryzenadj` sets. It needs
+   either raw access to the processor's registers or a small driver for the system management unit. Whichever is chosen is
+   built from source, signed as every Rudolf module is (MODULE_SIG_FORCE holds with Secure Boot off too), loaded only for
+   this request, and reviewed by Claude. No downloaded tool. Other processors: the row says the processor is not supported.
+5. **Clear warnings.** Before the first change, a dialog says what changes (heat, fan noise, battery life, possible
+   instability, possibly the maker's warranty) and that everything goes back at the next start. Game mode's own
+   performance preference (`gamemode`, 1.6.1) is unchanged and still the recommended way.
+6. **Tests:** rudolfd refuses the set request under Secure Boot (QEMU with OVMF's Secure Boot keys) and with lockdown on; the
+   page's row is greyed out there and absent without Advanced; a value outside the processor's range refused; the limits
+   back after a restart and after "Back to the defaults"; on QEMU without Secure Boot, the Intel route through a stand-in
+   powercap tree.
+- **Who:** Claude (rudolfd's requests, the driver or register access, the Secure Boot and lockdown checks); Freebuff the
+  Settings row and the tests. **Owner's decision before it is built:** whether to offer it at all once it is written (it
+  gives a reason to turn Secure Boot off), and which AMD route. **Owner's checklist:** on a computer with Secure Boot off,
+  limits raised and a game measured before and after; with Secure Boot on, the row greyed out.
