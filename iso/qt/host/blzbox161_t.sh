@@ -35,7 +35,7 @@ if ! command -v Xvfb >/dev/null || ! command -v xdotool >/dev/null || ! pkg-conf
 	echo "SKIP Native: needs Xvfb, xdotool and WebKitGTK's headers"; echo "$((N-F))/$N passed"; [ $F = 0 ]; exit; fi
 BIN=$1
 if [ -z "$BIN" ]; then BIN=$T/rudolf-native
-	gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $BIN $HERE/../../sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
+	gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $BIN $HERE/../../sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
 fi
 Xvfb $DSP -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & XV=$!
 export DISPLAY=$DSP LIBGL_ALWAYS_SOFTWARE=1

@@ -11,7 +11,7 @@ command -v xdotool >/dev/null && command -v import >/dev/null && command -v xran
 SUDO=; [ "$(id -u)" = 0 ] || { sudo -n true 2>/dev/null && SUDO="sudo -n" || { echo "SKIP: Xorg needs root"; exit 0; }; }
 python3 -c 'import PIL' 2>/dev/null || { echo "SKIP: needs python3's PIL"; exit 0; }
 if [ -z "$BIN" ]; then BIN=$T/rudolf-native
-	gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $BIN $HERE/../../sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
+	gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $BIN $HERE/../../sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
 fi
 gcc -O2 -o $T/rudolf-display $HERE/../../sys/rudolf-display.c -lX11 -lXtst -lXfixes -lXrandr -lm 2>$T/cc2 || { cat $T/cc2; echo "FAIL build rudolf-display"; exit 1; }
 cat > $T/xorg.conf <<X

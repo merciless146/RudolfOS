@@ -25,7 +25,7 @@ jobs:
       - name: The page and rudolf-native
         run: |
           cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
-          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
       - name: "newfile63_t.js: the page"
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/newfile63_t.js
       - name: "native59_t.sh: the native desktop (61-62: the naming dialog)"

@@ -64,7 +64,7 @@ jobs:
         if: env.S_fix == '1'
         run: |
           sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgtk-3-dev >/dev/null
-          mkdir -p fix && gcc -O2 -Wno-deprecated-declarations -o fix/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm
+          mkdir -p fix && gcc -O2 -Wno-deprecated-declarations -o fix/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
           cp iso/www/index.html fix/ && ls -la fix && echo "S160_FIX=$PWD/fix" >> $GITHUB_ENV
       - name: s160
         run: |

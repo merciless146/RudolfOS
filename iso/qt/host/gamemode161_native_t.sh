@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d /tmp/gmn161.XXXXXX); PORT=${G
 command -v Xvfb >/dev/null && command -v xdotool >/dev/null || { echo "SKIP: needs Xvfb and xdotool"; exit 0; }
 BIN=$1
 if [ -z "$BIN" ]; then BIN=$T/rudolf-native
-	gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $BIN $HERE/../../sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
+	gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $BIN $HERE/../../sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
 	grep -q warning $T/cc && { cat $T/cc; echo "FAIL build warnings"; exit 1; }
 fi
 gcc -O2 -o $T/fsgame $HERE/fixtures/fsgame.c -lX11 || { echo "FAIL build fsgame"; exit 1; }

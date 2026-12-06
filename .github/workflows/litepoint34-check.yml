@@ -29,7 +29,7 @@ jobs:
       - name: The page
         run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
       - name: "rudolf-native builds, reading trs/trm and drawing Reveal and None"
-        run: gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm
+        run: gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
       - name: "litepoint60_t.js: the five suites on the page, Reveal's moments against litepoint.h, and the preview"
         run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/litepoint60_t.js
       - name: "setsearch59_t.js: Settings' search finds every suite"

@@ -30,7 +30,7 @@ XA_T=$T XA_XC=$XC XA_OUT=$OUT node $HERE/xfask162_t.js; r=$?
 kill $RDS $XV 2>/dev/null; wait $RDS $XV 2>/dev/null
 # ---- Native: the same requests, as csd161_t.sh makes them
 NAT=0
-if pkg-config --exists webkit2gtk-4.1 gtk+-3.0 && gcc -O2 -w -o $T/rudolf-native $SYS/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm 2>$T/cc; then NAT=1
+if pkg-config --exists webkit2gtk-4.1 gtk+-3.0 && gcc -O2 -w -o $T/rudolf-native $SYS/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm 2>$T/cc; then NAT=1
 	D=$T/d; mkdir -p $D; node $HERE/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
 	PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)")
 	printf '%s\n' '{"s":{"dm":"light","bs":"solid","b1":"#112233","b2":"#000080","tb":"bottom","accent":"#2563eb","h24":true,"df":"ymd"},"pins":["notepad","calc","settings"],"notes":2,"wallpaper":false}' > $D/settings.json

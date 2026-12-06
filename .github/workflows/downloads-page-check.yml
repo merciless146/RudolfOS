@@ -24,4 +24,4 @@ jobs:
       - name: rudolf-native builds
         run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libx11-dev >/dev/null
-          gcc -O2 -Wno-deprecated-declarations -o /tmp/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm
+          gcc -O2 -Wno-deprecated-declarations -o /tmp/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm

@@ -145,7 +145,7 @@ if [ -z "$LXP_NO_PAGE" ] && node -e "require('playwright')" 2>/dev/null; then
 	say 9 "u $U1 0.42 1"
 else echo "SKIP 17: no Playwright"; fi
 if [ -z "$LXP_NO_NATIVE" ] && command -v Xvfb >/dev/null && command -v xdotool >/dev/null && command -v import >/dev/null && pkg-config --exists webkit2gtk-4.1; then
-	NB=$T/bin/rudolf-native; gcc -O2 -w -o $NB $SYS/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm 2>$T/ncc && gcc -O2 -o $T/bin/lxwin $HERE/fixtures/lxwin.c -lX11 || { cat $T/ncc; echo "FAIL build native"; exit 1; }
+	NB=$T/bin/rudolf-native; gcc -O2 -w -o $NB $SYS/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm 2>$T/ncc && gcc -O2 -o $T/bin/lxwin $HERE/fixtures/lxwin.c -lX11 || { cat $T/ncc; echo "FAIL build native"; exit 1; }
 	D=$T/d; mkdir -p $D; node $HERE/fixtures/deskls.js $D/ls.json $D/keys.json || { echo "FAIL node"; exit 1; }
 	PW=$(node -e "console.log(require('$D/keys.json').Ann.pw)"); printf '%s\t%s\n' $T/bin/lxprogapi $UA > $D/lxprog-fix
 	printf '%s\n' '{"s":{"bs":"solid","b1":"#112233","b2":"#000080","tb":"bottom","accent":"#2563eb"},"pins":["notepad"],"notes":0,"wallpaper":false}' > $D/settings.json

@@ -18,7 +18,7 @@ command -v Xvfb >/dev/null && command -v xdotool >/dev/null && command -v conver
 mount --make-rprivate / 2>/dev/null; mount -t tmpfs none /run; mkdir -p /run/rudolf   # (rudolf-display's files: this namespace's own)
 BIN=$1
 if [ -z "$BIN" ]; then BIN=$T/rudolf-native
-	gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $BIN $SYS/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
+	gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $BIN $SYS/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm 2>$T/cc || { cat $T/cc; echo "FAIL build"; exit 1; }
 	grep -q warning $T/cc && { cat $T/cc; echo "FAIL build warnings"; exit 1; }
 fi
 XC=$T/xc; gcc -O2 -Wall -o $XC $HERE/fixtures/xwmclient.c -lX11 2>$T/cc || { cat $T/cc; echo "FAIL build xwmclient"; exit 1; }
