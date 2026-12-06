@@ -8,6 +8,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **Oracle's tabs cut off on the native desktop** (1.6.3 Part 31): since Oracle's own Chromium draws no strip of its own
+  (its window unframed), the native desktop still cut 28 px from the top and 4 px from the sides of its window, as it did to hide
+  Chromium's strip and edges, and so hid Oracle's own tab row. Nothing is cut now (Oracle's Tor windows too).
 - Fixed: **Oracle's find check could press Escape before the find box had the keyboard on Native** (QEMU,
   `orafind61_t.sh`): the check clicked the box and sent Escape at once, and on a loaded runner Native's window took the click a
   moment afterwards, so the key went to the page and the bar stayed open ("shown 2 of 17"; the same test passed 16/16 on main's
