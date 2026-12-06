@@ -19,8 +19,9 @@ it will need fixing after.
 fix merges origin/main into each PR's head -- never a rebase, never a force-push -- and resolves only these
 conflicts:
   - CHANGELOG.md: both sides kept, under the version in progress, below its Summary: line (never under a released
-    version), except an entry whose **title** that version already has: the fuller line stays and the duplicate is
-    dropped (a copy branch re-adding a line must not double it);
+    version); and on any merge that changes it -- a clean one as much as a conflict -- one entry per opening **title**
+    under that version: the fuller line stays and the duplicate is dropped (a copy branch re-adding a line must not
+    double it);
   - the page: iso/www/index.html and iso/www/a/* (a rename/rename too) take main's, then are rebuilt;
   - the generated lists (desktop/settings-disp.json, desktop/settings-index.json, iso/systools/htmlsinks.json,
     iso/sys/rudolfd-confine-pure.h, iso/sys/rudolfd-winapi.h): main's, then regenerated.
@@ -415,12 +416,20 @@ def summary_end(lines, head):
     return i
 
 
+LABEL = re.compile(r'^[A-Za-z][^*:]{0,60}: ')  # "Fixed: ", "New (first part): ", "Security: "
+
+
 def entry_title(line):
-    """an entry's title: the first **...** of a line that starts "- ", lowercased; None when it has none
-    (an entry without a title cannot be told from a different one, so it is never dropped)"""
+    """an entry's opening title: the **...** its text starts with, after an optional "Fixed: "/"New: " label,
+    lowercased; a bold word further into the sentence is not a title, and an entry with none is never dropped (two
+    entries that cannot be told apart must not be)"""
     if not line.startswith('- '):
         return None
-    m = re.search(r'\*\*(.+?)\*\*', line)
+    rest = line[2:]
+    m = LABEL.match(rest)
+    if m:
+        rest = rest[m.end():]
+    m = re.match(r'\*\*(.+?)\*\*', rest)
     return ' '.join(m.group(1).lower().split()) if m else None
 
 
@@ -434,8 +443,8 @@ def entry_span(lines, start, end):
 
 
 def drop_duplicate_entries(lines):
-    """one entry per title under the version in progress: of two with the same **title**, the fuller entry stays and
-    the shorter is dropped whole (a copy branch re-adding a line must not double it); (lines, dropped)"""
+    """one entry per opening **title** under the version in progress: of two with the same title, the fuller entry
+    stays and the shorter is dropped whole (a copy branch re-adding a line must not double it); (lines, dropped)"""
     head = in_progress_heading(lines)
     if head is None:
         return lines, 0
@@ -469,6 +478,21 @@ def drop_duplicate_entries(lines):
     if not drop:
         return lines, 0
     return [l for k, l in enumerate(lines) if k not in drop], dropped
+
+
+def dedupe_changelog(path):
+    """one entry per opening title under the version in progress, on any merge that changes CHANGELOG: a clean merge
+    doubles the same line as surely as a conflict does; (error, dropped)"""
+    try:
+        text = open(path, encoding='utf-8').read()
+    except OSError as e:
+        return 'cannot read %s: %s' % (path, e), 0
+    lines, dropped = drop_duplicate_entries(text.splitlines(keepends=True))
+    if dropped:
+        open(path, 'w', encoding='utf-8').write(''.join(lines))
+        out('%s: %d duplicate entr%s dropped (same title; the fuller line kept)'
+            % (path, dropped, 'y' if dropped == 1 else 'ies'))
+    return None, dropped
 
 
 def resolve_changelog(path):
@@ -537,15 +561,11 @@ def resolve_changelog(path):
             add = add + ['\n']
         lines2[at:at] = add
         kept_out = lines2
-    kept_out, dropped = drop_duplicate_entries(kept_out)
     text = ''.join(kept_out)
     if re.search(r'^(<<<<<<<|>>>>>>>|\|\|\|\|\|\|\|)', text, re.M):
         return '%s: a conflict marker is left after resolving' % path
     open(path, 'w', encoding='utf-8').write(text)
     note('%s: kept both sides of %d hunk%s' % (path, hunks, '' if hunks == 1 else 's'))
-    if dropped:
-        out('%s: %d duplicate entr%s dropped (same title; the fuller line kept)'
-            % (path, dropped, 'y' if dropped == 1 else 'ies'))
     return None
 
 
@@ -650,7 +670,9 @@ def fix_one(repo, d):
         return 'skipped', 'base is %s, not main' % d['base']
     wt = worktree_for(repo, n, sha)
     try:
-        r = git(wt, '-c', 'merge.conflictStyle=diff3', 'merge', '--no-ff', 'origin/main', check=False)
+        # --no-commit: a merge with no conflict is committed by itself otherwise, and then MERGE_HEAD is gone -- it
+        # could not be told from "already up to date", and no line of it could be dropped before the commit
+        r = git(wt, '-c', 'merge.conflictStyle=diff3', 'merge', '--no-ff', '--no-commit', 'origin/main', check=False)
         conflicted = git(wt, 'diff', '--name-only', '--diff-filter=U', check=False).stdout.split()
         if r.returncode == 0 and not conflicted:
             if git(wt, 'rev-parse', '-q', '--verify', 'MERGE_HEAD', check=False).returncode != 0:
@@ -658,6 +680,7 @@ def fix_one(repo, d):
         if r.returncode != 0 and not conflicted:
             git(wt, 'merge', '--abort', check=False)
             return 'failed', 'the merge failed: ' + (r.stderr or r.stdout).strip()[-500:]
+        changelog, page, gen = [], [], []
         if conflicted:
             changelog = [p for p in conflicted if p == 'CHANGELOG.md']
             page = [p for p in conflicted if PAGE.match(p)]
@@ -676,39 +699,50 @@ def fix_one(repo, d):
                     git(wt, 'merge', '--abort', check=False)
                     return 'refused', err
                 git(wt, 'add', '--', p)
-            if page:
-                for p in page:
-                    take_main(wt, p)
-                if not rebuild_page(wt):
-                    git(wt, 'merge', '--abort', check=False)
-                    return 'failed', 'the page could not be rebuilt (desktop/build19.py)'
+        # one entry per opening title, whichever way the merge went -- a clean merge doubles a line as surely as a
+        # conflict -- and before the page is rebuilt from the file, or the page would keep the dropped line
+        merged = git(wt, 'diff', '--cached', '--name-only', check=False).stdout.split()
+        dropped = 0
+        if 'CHANGELOG.md' in merged:
+            err, dropped = dedupe_changelog(os.path.join(wt, 'CHANGELOG.md'))
+            if err:
+                git(wt, 'merge', '--abort', check=False)
+                return 'refused', err
+            if dropped:
+                git(wt, 'add', '--', 'CHANGELOG.md')
+        if page:
+            for p in page:
+                take_main(wt, p)
+            if not rebuild_page(wt):
+                git(wt, 'merge', '--abort', check=False)
+                return 'failed', 'the page could not be rebuilt (desktop/build19.py)'
+            git(wt, 'add', '-A', 'iso/www')
+        if gen:
+            need = set()
+            for p in gen:
+                take_main(wt, p)
+                if p.startswith('desktop/settings-'):
+                    need.add('settings')
+                elif p.endswith('htmlsinks.json'):
+                    need.add('htmlsinks')
+                elif 'confine-pure' in p:
+                    need.add('confinepure')
+                elif 'winapi' in p:
+                    need.add('winapi')
+            for what in ('settings', 'htmlsinks', 'confinepure', 'winapi'):
+                if what in need:
+                    ok, msg = regenerate(wt, what)
+                    if not ok:
+                        git(wt, 'merge', '--abort', check=False)
+                        return 'failed', msg
+            git(wt, 'add', '-A', 'desktop', 'iso/systools', 'iso/sys')
+            if 'settings' in need:
                 git(wt, 'add', '-A', 'iso/www')
-            if gen:
-                need = set()
-                for p in gen:
-                    take_main(wt, p)
-                    if p.startswith('desktop/settings-'):
-                        need.add('settings')
-                    elif p.endswith('htmlsinks.json'):
-                        need.add('htmlsinks')
-                    elif 'confine-pure' in p:
-                        need.add('confinepure')
-                    elif 'winapi' in p:
-                        need.add('winapi')
-                for what in ('settings', 'htmlsinks', 'confinepure', 'winapi'):
-                    if what in need:
-                        ok, msg = regenerate(wt, what)
-                        if not ok:
-                            git(wt, 'merge', '--abort', check=False)
-                            return 'failed', msg
-                git(wt, 'add', '-A', 'desktop', 'iso/systools', 'iso/sys')
-                if 'settings' in need:
-                    git(wt, 'add', '-A', 'iso/www')
-            if changelog and not page:
-                if not rebuild_page(wt):
-                    git(wt, 'merge', '--abort', check=False)
-                    return 'failed', 'CHANGELOG changed but the page could not be rebuilt'
-                git(wt, 'add', '-A', 'iso/www')
+        if 'CHANGELOG.md' in merged and not page and (changelog or dropped):
+            if not rebuild_page(wt):
+                git(wt, 'merge', '--abort', check=False)
+                return 'failed', 'CHANGELOG changed but the page could not be rebuilt'
+            git(wt, 'add', '-A', 'iso/www')
         changed = git(wt, 'diff', '--cached', '--name-only', check=False).stdout.split()
         if any(p.startswith('iso/sys/rudolfd') for p in changed):
             for what in ('confinepure', 'winapi'):
