@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **the native Settings grew 8 KB past its 1 MB budget** (1,031 KB stripped on GitHub's runner, over the release's 1 MB per
+  native app; ci_release.sh step 12 would have stopped there and made no beta): Display Properties' preview of the transitions
+  (Part 18, item 3) draws the page's Litepoint scenes in C, 16 KB of the page's code brought into the app. The preview is kept --
+  this desktop draws the suites, so Settings must show them -- and the bytes are given back by the build: Settings is linked with
+  LTO (the whole program seen at once, so -Os inlines less and drops what nothing calls) and without the padding that puts code's
+  and data's pages apart (-z noseparate-code). The same tree, hardened and stripped: 1,043,792 bytes before, 1,027,440 after
+  (text 562,312 -> 552,381); the hardening flags are untouched and hardcheck.py checks every build of it.
 - Fixed: **a stick just formatted as exFAT came back read-only, or not at all** (Format, plan Part 16): the device manager's
   own event for the new file system and Format's mount ran at the same moment, each trying every kind of file system in turn,
   so one found the stick held ("Can't open blockdev"). Format now waits for those events while the stick is still marked busy,
