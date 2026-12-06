@@ -144,7 +144,7 @@ geo() {
 # (the parts of Oracle's window on the screen, as JSON: x, y, w, h each; Native's title bar is the frame's own, Standard's the window's)
 PARTS="(()=>{const W=$OW,b=W.body.getBoundingClientRect(),q=s=>W.body.querySelector(s);const r=e=>{if(!e||!e.isConnected)return null;const k=e.getBoundingClientRect();return [k.left,k.top,k.width,k.height].map(Math.round)};
  const t=W.el.querySelector('.tb'),tv=t&&getComputedStyle(t).display!='none';let tab=null;for(const[,x]of (typeof RT=='object'?RT:[]))if(x.shown()&&(!tab||x.z()>=tab.z()))tab=x;
- return JSON.stringify({title:tv?r(t):null,win:tv?r(W.el):null,tabs:r(q('.otabs')),toolbar:r(q('.ob')),address:r(q('.ad')),bookmarks:r(q('.obm')),page:r(q('.fh')),status:r(q('.stat')),menu:r(q('.odd')),plus:r(q('.otabs > button')),tabx:r(q('.otab.on u')),back:r(q('.ob .bk')),fwd:r(q('.ob .fw')),menubtn:r(q('.ob .mn')),tab:tab?r(tab.el):null})})()"
+ return JSON.stringify({title:tv?r(t):null,win:tv?r(W.el):null,tabs:r(q('.otabs')),toolbar:r(q('.ob')),address:r(q('.ad')),bookmarks:r(q('.obm')),page:r(q('.fh')), status:r(q('.stat')),menu:r(q('.odd')),plus:r(q('.otabs > button')),tabx:r(q('.otab.on u')),back:r(q('.ob .bk')),fwd:r(q('.ob .fw')),menubtn:r(q('.ob .mn')),ctx:r(document.querySelector('.ctx.cmenu')),tab:tab?r(tab.el):null})})()"
 snap() {   # snap CASE: the screen and the parts (in screen pixels)
 	timeout ${2:-1.5} tail -f /dev/null; import -window root $OUT/$E-$1.png
 	# (the title bar's words: Standard's window's; Native's frame's, with Chromium's own name for its window, for a failure's details)
@@ -175,6 +175,10 @@ run() {
 	snap home 3
 	ad=$(mid address); click $ad; xdotool type --delay 20 "http://127.0.0.1:8333/"; xdotool key Return
 	w8 '[ "$(evp $PORT http://127.0.0.1:8333/ "document.title" one)" = "\"Test site\"" ]' 60; snap site 3
+	# (1.6.4 Part 25) Oracle's menu on a link: the site's "The second page" right-clicked (the same items, the same menu, on
+	#  both engines: the shell's message from the page, Oracle's menu, and on Native rudolf-native's Oracle window drawing it)
+	lmxy() { set -- $(mid tab 0.0001 0.0001); o=$(evp $PORT "http://127.0.0.1:8333/" "(()=>{const r=document.querySelector('#next').getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2)})()" one | tr -d '"'); set -- $1 $2 $o; echo $(($1 + $3)) $(($2 + $4)); }
+	xdotool mousemove $(lmxy) click 3; snap linkmenu 1.5; xdotool key Escape; timeout 0.5 tail -f /dev/null
 	click $(mid menubtn); snap menu 1; xdotool key Escape; click $(mid address .3 .5); xdotool key Escape
 	evp $PORT http://127.0.0.1:8333/ 'document.getElementById("dl").click(),1' one >/dev/null; timeout 3 tail -f /dev/null
 	click $(mid address); xdotool key ctrl+a; xdotool type --delay 20 "about:downloads"; xdotool key Return; snap download 3

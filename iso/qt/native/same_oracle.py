@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CASES = [
     ('home', ['title', 'tabs', 'toolbar', 'address', 'bookmarks', 'page', 'status', 'win'], 'the title bar, the tabs, the toolbar, the address box, the bookmarks bar, the Home page'),
     ('site', ['tabs', 'toolbar', 'page', 'win'], 'a local test site in a real tab'),
+    ('linkmenu', ['ctx'], "Oracle's menu on a link (the site's 'The second page')"),
     ('menu', ['menu'], "Oracle's menu (☰)"),
     ('download', ['page', 'win'], 'a download, in about:downloads'),
     ('dark', ['title', 'tabs', 'toolbar', 'bookmarks', 'page', 'status', 'win'], 'dark mode'),

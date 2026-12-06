@@ -158,8 +158,18 @@ static const char *PAGE_JS =
 	"addEventListener('keydown',e=>{if(!e.isTrusted)return;const c=e.ctrlKey||e.metaKey;let a='';if(c&&!e.shiftKey&&!e.altKey&&e.code=='KeyF')a='cf';else if(!c&&!e.altKey&&e.code=='F3')a=e.shiftKey?'sf3':'f3';else if(c&&!e.altKey&&e.code=='KeyG')a=e.shiftKey?'sf3':'f3';"
 	" if(a){e.preventDefault();e.stopImmediatePropagation();say({k:a})}},true);"
 	"addEventListener('click',e=>{if(!e.isTrusted)return;const a=e.target&&e.target.closest&&e.target.closest('a[href^=\"tel:\" i]');if(!a)return;e.preventDefault();e.stopImmediatePropagation();say({tel:String(a.getAttribute('href')).slice(4,80)})},true);"
-	/* 1.6.3 (Part 35): the page's right-click menu is Oracle's (View page source among it) */
-	"addEventListener('contextmenu',e=>{if(!e.isTrusted)return;e.preventDefault();e.stopImmediatePropagation();say({ctx:[e.clientX|0,e.clientY|0]})},true);"
+	/* 1.6.3 (Part 35): the page's right-click menu is Oracle's (View page source among it).
+	   1.6.4 (Part 25): it also says what was clicked, for a person's own click only: the link, resolved (http, https, mailto,
+	   tel and ftp only; never javascript: or data:), at most 2,048 characters and its text (at most 200); an image's address;
+	   whether a selection is not empty. A website can fake none of it: only a trusted click is read here. */
+	"addEventListener('contextmenu',e=>{if(!e.isTrusted)return;e.preventDefault();e.stopImmediatePropagation();"
+	" const m={ctx:[e.clientX|0,e.clientY|0]},ok=u=>typeof u=='string'&&u.length<=2048&&/^(https?|mailto|tel|ftp):/i.test(u);"
+	" const a=e.target&&e.target.closest&&e.target.closest('a[href],area[href]');"
+	" if(a){let h='';try{h=String(a.href||'')}catch(x){}if(ok(h)){m.lk=h;const t=String(a.textContent||'').replace(/\\s+/g,' ').trim().slice(0,200);if(t)m.lt=t}}"
+	" const im=e.target&&e.target.closest&&e.target.closest('img');"
+	" if(im){const s=String(im.currentSrc||im.src||'');if(s.length<=2048&&/^https?:\\/\\//i.test(s))m.im=s}"
+	" try{if(String(getSelection()||'').trim())m.sel=1}catch(x){}"
+	" say(m)},true);"
 	/* 1.6.1 (Part 10): F9 shows the page's article in Oracle's reader mode (and back), before the page sees it */
 	"addEventListener('keydown',e=>{if(e.isTrusted&&e.key=='F9'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();say({k:'f9'})}},true);"
 	"let done=false,mo=null;const go=()=>{if(done)return;done=true;if(mo)mo.disconnect();say({flash:location.href})};"
@@ -449,6 +459,42 @@ static void on_tab_hover(WebKitWebView *v, WebKitHitTestResult *h, guint mods, g
 	g_hash_table_insert(HOVER, t, g_strdup(u));
 	char cut[2001]; g_strlcpy(cut, u, sizeof cut); GString *x = g_string_new("\"url\":"); json_str(x, cut); tabev(t, "hover", x->str); g_string_free(x, TRUE);
 }
+/* 1.6.4 (docs/plan-1.6.4.md Part 25): the page's right-click menu is Oracle's on Lite too, as in the Chromium shell's
+   tabs: WebKit's hit test says what is under the pointer (the link, an image, whether a selection is not empty) and the
+   link's text is read from the page. The link's address is kept only for http, https, mailto, tel and ftp (never
+   javascript: or data:), at most 2,048 characters; an image's only for http and https. WebKit's own menu is never shown. */
+typedef struct { char tid[64]; int x, y; char lk[2049], im[2049]; int sel; } lm_ctx;
+static void lm_text_done(GObject *o, GAsyncResult *res, gpointer p)
+{
+	lm_ctx *q = p; GError *e = NULL; JSCValue *v = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(o), res, &e);
+	tab *t = TABS ? g_hash_table_lookup(TABS, q->tid) : NULL;
+	if (t) { char *s = v && jsc_value_is_string(v) ? jsc_value_to_string(v) : NULL;
+		if (s && strlen(s) > 200) s[200] = 0;
+		GString *x = g_string_new(""); g_string_append_printf(x, "\"x\":%d,\"y\":%d,\"lk\":", q->x, q->y); json_str(x, q->lk);
+		g_string_append(x, ",\"lt\":"); json_str(x, s ? s : ""); g_string_append(x, ",\"im\":"); json_str(x, q->im);
+		g_string_append_printf(x, ",\"sel\":%s", q->sel ? "true" : "false");
+		tabev(t, "ctx", x->str); g_string_free(x, TRUE); g_free(s); }
+	if (v) g_object_unref(v); if (e) g_error_free(e); g_free(q);
+}
+static gboolean on_tab_ctx(WebKitWebView *v, WebKitContextMenu *cm, GdkEvent *ev, WebKitHitTestResult *h, gpointer d)
+{
+	(void)cm; tab *t = d; lm_ctx *q = g_new0(lm_ctx, 1); snprintf(q->tid, sizeof q->tid, "%s", t->tid);
+	if (ev && ev->type == GDK_BUTTON_PRESS) { GdkEventButton *b = (GdkEventButton *)ev; q->x = (int)b->x; q->y = (int)b->y; }
+	const char *lk = h && webkit_hit_test_result_context_is_link(h) ? webkit_hit_test_result_get_link_uri(h) : NULL;
+	if (lk && strlen(lk) <= 2048 && (!g_ascii_strncasecmp(lk, "http://", 7) || !g_ascii_strncasecmp(lk, "https://", 8) ||
+		!g_ascii_strncasecmp(lk, "mailto:", 7) || !g_ascii_strncasecmp(lk, "tel:", 4) || !g_ascii_strncasecmp(lk, "ftp://", 6))) g_strlcpy(q->lk, lk, sizeof q->lk);
+	const char *im = h && webkit_hit_test_result_context_is_image(h) ? webkit_hit_test_result_get_image_uri(h) : NULL;
+	if (im && strlen(im) <= 2048 && (!g_ascii_strncasecmp(im, "http://", 7) || !g_ascii_strncasecmp(im, "https://", 8))) g_strlcpy(q->im, im, sizeof q->im);
+	q->sel = h && webkit_hit_test_result_context_is_selection(h);
+	/* the link's text, from the page: the first link that goes where the hit test says (no pointer arithmetic, so the
+	   display's own scaling cannot make it miss) */
+	GString *js = g_string_new("(()=>{const u="); json_str(js, q->lk);
+	g_string_append(js, ";const a=u&&[...document.querySelectorAll('a[href],area[href]')].find(x=>x.href===u);"
+		"return a?String(a.textContent||'').replace(/\\s+/g,' ').trim().slice(0,200):''})()");
+	webkit_web_view_evaluate_javascript(v, js->str, -1, "rudolf", NULL, NULL, lm_text_done, q);
+	g_string_free(js, TRUE);
+	return TRUE;   /* WebKit's own menu is never shown */
+}
 /* ------------------------------------------------------------------ 1.6.3 (docs/plan-1.6.3.md Part 7, step 1): Oracle's own password manager
    As the Chromium shell's (iso/shell/shell.js PW_JS, PW_FILL), in the "rudolf" world of the tab's top frame (the page's own scripts
    cannot reach it), https: pages only, never a private window's or Guest's tab: {pwf} when a password field has the keyboard, {pws}
@@ -615,11 +661,29 @@ static void rd_source_done(GObject *o, GAsyncResult *res, gpointer p)
 	}
 	if (v) g_object_unref(v); if (e) g_error_free(e); g_free(q);
 }
+/* 1.6.4 (docs/plan-1.6.4.md Part 25): the page's selected text, for its menu (Copy, Search the web for "…"): at most 200
+   characters, as the Chromium shell's op seltext */
+static const char SEL_JS[] = "String((getSelection() && getSelection().toString()) || \"\")";
+static void rd_sel_done(GObject *o, GAsyncResult *res, gpointer p)
+{
+	trd *q = p; GError *e = NULL; JSCValue *v = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(o), res, &e);
+	tab *t = TABS ? g_hash_table_lookup(TABS, q->tid) : NULL;
+	if (t) { char *s = v && jsc_value_is_string(v) ? jsc_value_to_string(v) : NULL;
+		if (s && strlen(s) > 200) s[200] = 0;
+		GString *x = g_string_new(""); g_string_append_printf(x, "\"id\":%d,\"text\":", q->id); json_str(x, s ? s : "");
+		tabev(t, "sel", x->str); g_string_free(x, TRUE); g_free(s); }
+	if (v) g_object_unref(v); if (e) g_error_free(e); g_free(q);
+}
 static int tab_reader_op(tab *t, const char *op, JSCValue *m)
 {
 	if (!strcmp(op, "source")) {   /* (1.6.3 Part 35: View page source, in the tab's own session) */
 		trd *q = g_new0(trd, 1); snprintf(q->tid, sizeof q->tid, "%s", t->tid); q->id = (int)jnum(m, "id", 0);
 		webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(t->view), VS_JS, -1, "rudolf", NULL, NULL, rd_source_done, q);
+		return 1;
+	}
+	if (!strcmp(op, "seltext")) {   /* (1.6.4 Part 25: the page's selected text) */
+		trd *q = g_new0(trd, 1); snprintf(q->tid, sizeof q->tid, "%s", t->tid); q->id = (int)jnum(m, "id", 0);
+		webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(t->view), SEL_JS, -1, "rudolf", NULL, NULL, rd_sel_done, q);
 		return 1;
 	}
 	if (strcmp(op, "readhtml")) return 0;
@@ -652,6 +716,7 @@ static tab *tab_new(const char *tid, const char *part, WebKitWebView *related)
 	g_signal_connect(t->view, "notify::uri", G_CALLBACK(on_tab_uri), t);
 	g_signal_connect(t->view, "notify::title", G_CALLBACK(on_tab_title), t);
 	g_signal_connect(t->view, "mouse-target-changed", G_CALLBACK(on_tab_hover), t);   /* (1.6.1) */
+	g_signal_connect(t->view, "context-menu", G_CALLBACK(on_tab_ctx), t);   /* (1.6.4 Part 25: the page's right-click menu, with what was clicked) */
 	g_signal_connect(t->view, "load-changed", G_CALLBACK(on_tab_rdload), t);   /* (1.6.1: reader mode) */
 	g_signal_connect(t->view, "close", G_CALLBACK(on_tab_close), t);
 	g_signal_connect(t->view, "web-process-terminated", G_CALLBACK(on_tab_gone), t);
