@@ -65,6 +65,10 @@ jobs:
           else git show origin/gh-pages:files/$S/manifest.txt > rel/manifest.txt; git show origin/gh-pages:files/$S/manifest.sig > rel/manifest.sig; fi
           ls -la rel; echo "::notice title=Oracle file check::release $S ($(sed -n 's/^version //p' rel/manifest.txt))"
       - name: Oracle's file:/// pages
+        # SETTLE: seconds a frame is given to paint before it is called blank (the harness's own wait; the whiteness it
+        # judges at the end of it, 0.5 % of the frame, is unchanged). TCG's llvmpipe on a loaded runner drew one page
+        # of the thirty in more than the 20 s it allowed, while the same page passed minutes earlier on another branch.
+        env: {SETTLE: '45'}
         run: |
           mkdir -p run && cd run && sudo -E env TREE_PAGE=$PWD/../iso/www/index.html QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 ../iso/qt/sb/oracle_file_t.py ../rel
       - if: always()
