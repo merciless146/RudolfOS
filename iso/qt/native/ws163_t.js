@@ -3,6 +3,8 @@
 // pictures compared against Chromium's (the baseline): + twice (4, 5), workspace 5's menu, Close workspace there, priority on 2, 1 and 3
 // (bright red), a fourth's menu (three have it: take it from one), the − (closes the highest-numbered), closing the workspace shown
 // (back to the one shown before; its button faded and dashed), a click on it (open again), and the account's copy (bd163ws:ID) kept.
+// Item 5 (1.6.3 Part 29): workspace 2 suspended from its menu (its button faded, s; its priority gone; the view stays on 1), its menu
+// then (Restore workspace), and Restore (shown, priority not back); the faded button's picture against Chromium's.
 // Run by same_t.sh with SAME_SCRIPT=ws163_t.js.   node ws163_t.js RUDOLF-NATIVE DIR OUT PORT DISPLAY
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path'), cp = require('child_process');
 const [BIN, D, OUT, PORT, DSP] = process.argv.slice(2);
@@ -14,8 +16,8 @@ const xdo = a => cp.execSync('xdotool ' + a, {env: Object.assign({}, process.env
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + JSON.stringify(d).slice(0, 700) : '')) };
 fs.mkdirSync(OUT, {recursive: true});
 const PINS = ['explorer', 'notepad', 'calc', 'settings'], OUTS = {std: {}, nat: {}}, BOX = {std: {}, nat: {}};
-const STEPS = ['start', 'plus', 'plus2', 'menu5', 'close5', 'pri2', 'pri1', 'pri3', 'menu4', 'take1', 'minus', 'go2', 'go3', 'close3', 'open3'];
-const PICS = ['pri3', 'take1', 'close3'];
+const STEPS = ['start', 'plus', 'plus2', 'menu5', 'close5', 'pri2', 'pri1', 'pri3', 'menu4', 'take1', 'minus', 'go2', 'go3', 'close3', 'open3', 'go1', 'susp2', 'menu2s', 'rest2'];
+const PICS = ['pri3', 'take1', 'close3', 'susp2'];
 async function run(e) {
   const O = {};
   for (const s of STEPS) {
@@ -30,7 +32,11 @@ async function run(e) {
     else if (s == 'go3') await e.click('3');
     else if (s == 'close3') await e.row('3', 'Close workspace');
     else if (s == 'open3') await e.click('3');
-    await wait(/close|minus/.test(s) ? 2600 : 900); O[s] = await e.report();
+    else if (s == 'go1') await e.click('1');
+    else if (s == 'susp2') await e.row('2', 'Suspend workspace');
+    else if (s == 'menu2s') { O['menu2s:rows'] = await e.rows('2') }
+    else if (s == 'rest2') await e.row('2', 'Restore workspace');
+    await wait(/close|minus/.test(s) ? 2600 : s == 'susp2' ? 4800 : 900);   /* (susp2: its notification gone from over the menus first) */ O[s] = await e.report();
     if (PICS.includes(s)) await e.pic(s);
   }
   O.kept = await e.kept();
@@ -51,13 +57,13 @@ async function standard() {
     click: async l => { const q = await at(l); if (q) await p.mouse.click(q[0], q[1]); await p.mouse.move(W / 2, H / 3); await wait(300) },
     rows: async (l, then) => { const q = await at(l); await p.mouse.click(q[0], q[1], {button: 'right'}); await wait(400); if (then) await pickRow(then); const r = await menuRows(); await p.keyboard.press('Escape'); await wait(300); return r },
     row: async (l, a, b) => { const q = await at(l); await p.mouse.click(q[0], q[1], {button: 'right'}); await wait(400); await pickRow(a); if (b) await pickRow(b); await p.mouse.move(W / 2, H / 3); await wait(300) },
-    report: () => p.evaluate(() => 'wsb ' + [...document.querySelectorAll('#wsw > button')].filter(b => b.textContent != '▦').map(b => (b.classList.contains('wsplus') ? '+' : b.classList.contains('wsminus') ? '-' : b.textContent) + (b.disabled ? '!' : '') + (b.classList.contains('on') ? '*' : '') + (b.classList.contains('wsc') ? 'c' : '') + (b.classList.contains('wspri') ? 'p' : '')).join(',') + ' · ws ' + WS),
+    report: () => p.evaluate(() => 'wsb ' + [...document.querySelectorAll('#wsw > button')].filter(b => b.textContent != '▦').map(b => (b.classList.contains('wsplus') ? '+' : b.classList.contains('wsminus') ? '-' : b.textContent) + (b.disabled ? '!' : '') + (b.classList.contains('on') ? '*' : '') + (b.classList.contains('wsc') ? 'c' : '') + (b.classList.contains('wspri') ? 'p' : '') + (b.classList.contains('wss') ? 's' : '')).join(',') + ' · ws ' + WS),
     pic: async s => { const r = await p.evaluate(() => { const r = document.getElementById('wsw').getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round) }); BOX.std[s] = r; await p.screenshot({path: path.join(OUT, 'ws163-' + s + '.std.png')}) },
     kept: () => p.evaluate(() => JSON.stringify(ld('bd163ws:' + uid(), {})))
   };
   OUTS.std = await run(e); await br.close();
 }
-let NP = null;
+let NP = null; const O_HOLD = {};
 function nlines(k) { try { return fs.readFileSync(path.join(D, 'state'), 'utf8').split('\n').filter(x => x.startsWith(k + ' ')) } catch (e) { return [] } }
 const nst = k => { const l = nlines(k)[0]; return l ? l.slice(k.length + 1) : null };
 const nhitr = k => { const l = nlines('hit').find(x => x.startsWith('hit ' + k + ' ')); if (!l) return null; return l.split(' ').slice(3).map(Number) };
@@ -65,6 +71,7 @@ const nhit = k => { const a = nhitr(k); return a ? [a[0] + a[2] / 2, a[1] + a[3]
 async function until(f, ms) { const t = Date.now(); while (Date.now() - t < (ms || 20000)) { if (await f()) return true; await wait(200) } return false }
 async function native() {
   ST.state(D, {}, {['bd95pins:' + ACCT]: PINS}); try { fs.unlinkSync(path.join(D, 'session')) } catch (e) {}
+  fs.writeFileSync(path.join(D, 'wm-native'), '');   /* (as rudolfd on the native desktop: its pages' events are the shell's, so a page has no request always going: Notepad may rest) */
   const env = Object.assign({}, process.env, {DISPLAY: DSP, HOME: D, RUDOLF_NATIVE_STATE: path.join(D, 'state'), LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'});
   const lg = fs.openSync(path.join(OUT, 'native.log'), 'a'); NP = cp.spawn(BIN, ['--size=' + W + 'x' + H, '--draw=soft', '--base=' + BASE], {env, stdio: ['ignore', lg, lg], cwd: D});
   await until(() => nst('signin') == '1', 40000); await wait(2000); xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return');
@@ -81,20 +88,34 @@ async function native() {
       BOX.nat[s] = [x0, y0, x1 - x0, y1 - y0]; cp.execSync('import -window root ' + path.join(OUT, 'ws163-' + s + '.nat.png'), {env: Object.assign({}, process.env, {DISPLAY: DSP})}) },
     kept: async () => { await wait(2500); try { const L = JSON.parse(fs.readFileSync(path.join(D, 'ls.json'), 'utf8')); const d = L.data || L; const v = d['bd163ws:' + ACCT]; return JSON.stringify(typeof v == 'string' ? JSON.parse(v) : v || {}) } catch (x) { return 'unread: ' + x.message } }
   };
-  OUTS.nat = await run(e); NP.kill();
+  OUTS.nat = await run(e);
+  // (item 5, the native shell's own part) a Linux window in workspace 2: suspending 2 sends rudolfd's apps/hold with it as I; Restore, apps/release
+  // and Notepad there (a Rudolf window that can rest: it rests at once, its page closed, and wakes when the workspace is shown again)
+  const XW = cp.spawn(path.join(D, 'xwin'), [], {env: Object.assign({}, process.env, {DISPLAY: DSP}), stdio: 'ignore'}); await wait(2500);
+  click(nhit('pin notepad')); await until(() => nlines('rest').some(l => l.startsWith('rest notepad ')), 20000); await wait(4000);
+  await e.click('1'); await e.row('2', 'Suspend workspace'); await until(() => nlines('rest').some(l => l.startsWith('rest notepad 1 ')), 15000); await wait(1000);
+  O_HOLD.rest = nlines('rest').filter(l => l.startsWith('rest notepad')).join(';');
+  let hb = ''; try { hb = fs.readFileSync(path.join(D, 'apps-hold'), 'utf8') } catch (x) {}
+  O_HOLD.hold = hb; O_HOLD.wsb = nst('wsb'); await wait(2500); await e.row('2', 'Restore workspace'); await wait(1500);
+  try { O_HOLD.after = fs.readFileSync(path.join(D, 'apps-hold'), 'utf8') } catch (x) {} O_HOLD.wsb2 = nst('wsb') + ' · ws ' + nst('ws'); XW.kill();
+  await until(() => nlines('rest').some(l => l.startsWith('rest notepad 0 ')), 15000); O_HOLD.rest2 = nlines('rest').filter(l => l.startsWith('rest notepad')).join(';');
+  NP.kill();
 }
 (async () => {
   try { await standard() } catch (e) { ok('Chromium mode did the steps', 0, e.stack) }
   try { await native() } catch (e) { ok('Native did the steps', 0, e.stack); if (NP) NP.kill() }
   fs.writeFileSync(path.join(OUT, 'ws163.json'), JSON.stringify({OUTS, BOX}, null, 1));
-  let i = 1; for (const s of STEPS.concat(['menu5:rows', 'menu4:rows', 'kept'])) ok((i++) + '. ' + s + ': ' + OUTS.std[s], OUTS.std[s] !== undefined && OUTS.std[s] == OUTS.nat[s], {std: OUTS.std[s], nat: OUTS.nat[s]});
+  let i = 1; for (const s of STEPS.concat(['menu5:rows', 'menu4:rows', 'menu2s:rows', 'kept'])) ok((i++) + '. ' + s + ': ' + OUTS.std[s], OUTS.std[s] !== undefined && OUTS.std[s] == OUTS.nat[s], {std: OUTS.std[s], nat: OUTS.nat[s]});
   // the buttons' pictures against Chromium's (the baseline): the row from the − or 1 to ▦
   for (const s of PICS) { const a = BOX.std[s], b = BOX.nat[s]; if (!a || !b) { ok((i++) + '. ' + s + ': the buttons drawn as on Chromium', 0, {a, b}); continue }
     // (the native row's hits end at ▦; the page's #wsw has its 4 px margins outside its box: both cut from the first button)
     let r = null; try { r = JSON.parse(cp.execSync(['python3', path.join(__dirname, 'pxdiff.py'), path.join(OUT, 'ws163-' + s + '.std.png'), path.join(OUT, 'ws163-' + s + '.nat.png'), a.join(','), b.join(','), TOL, path.join(OUT, 'ws163-' + s + '-cmp'), 1].join(' ')).toString()) } catch (x) { r = {err: String(x.message).slice(0, 200)} }
     ok((i++) + '. ' + s + ': the buttons drawn as on Chromium (' + (r && r.pct) + ' % differ, at most ' + LIMIT + ')', r && r.pct <= LIMIT, {r, a, b}) }
+  ok((i++) + ". the shell's apps/hold for workspace 2 with its Linux window as I (class TestGame, instance testgame), the button faded", /^apps\/hold\?ws=2\n(.*\n)*I\t[0-9a-f]+\tTestGame\ttestgame\n/m.test(O_HOLD.hold || '') && /2s/.test(O_HOLD.wsb || ''), O_HOLD);
+  ok((i++) + '. Restore: apps/release for workspace 2, and it is shown', /apps\/release\?ws=2/.test(O_HOLD.after || '') && /^1,2\*,/.test(O_HOLD.wsb2 || ''), O_HOLD);
+  ok((i++) + '. Notepad in the suspended workspace rests at once (its page closed); it wakes when the workspace is shown again', /^rest notepad 1 /.test(O_HOLD.rest || '') && /^rest notepad 0 /.test(O_HOLD.rest2 || ''), O_HOLD);
   // rudolfd gives the native shell the account's copy and the colour, as its stand-in here does (rudolfd-desktop.inc, same_rd.py)
   const rdi = fs.readFileSync(path.join(__dirname, '../../sys/rudolfd-desktop.inc'), 'utf8'), srd = fs.readFileSync(path.join(__dirname, 'same_rd.py'), 'utf8');
-  ok((i++) + '. rudolfd\'s desktop/settings gives "ws" (bd163ws:ID) and "wspri", as its stand-in does', /"bd163ws:%s"/.test(rdi) && /"tbpcol", "wspri", NULL/.test(rdi) && /'ws': \(sget\(data, 'bd163ws:' \+ sid\)/.test(srd) && /"tbpcol", "wspri"\]/.test(srd));
+  ok((i++) + '. rudolfd\'s desktop/settings gives "ws" (bd163ws:ID) and "wspri", as its stand-in does', /"bd163ws:%s"/.test(rdi) && /"tbpcol", "wspri"(, "[a-z]+")*, NULL/.test(rdi) && /'ws': \(sget\(data, 'bd163ws:' \+ sid\)/.test(srd) && /"tbpcol", "wspri"\]/.test(srd));
   console.log(R.filter(x => x).length + '/' + R.length + ' passed'); process.exit(R.every(x => x) ? 0 : 1);
 })();

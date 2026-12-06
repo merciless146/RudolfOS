@@ -439,6 +439,8 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	NULL
 };
 static const char *const WINAPI_SHELL[] = {   /* the native shell, rudolf-native itself */
+	"apps/hold",
+	"apps/release",
 	"bootmenu",
 	"brightness",
 	"brightness/step",
