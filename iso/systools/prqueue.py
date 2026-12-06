@@ -19,7 +19,8 @@ it will need fixing after.
 fix merges origin/main into each PR's head -- never a rebase, never a force-push -- and resolves only these
 conflicts:
   - CHANGELOG.md: both sides kept, under the version in progress, below its Summary: line (never under a released
-    version);
+    version), except an entry whose **title** that version already has: the fuller line stays and the duplicate is
+    dropped (a copy branch re-adding a line must not double it);
   - the page: iso/www/index.html and iso/www/a/* (a rename/rename too) take main's, then are rebuilt;
   - the generated lists (desktop/settings-disp.json, desktop/settings-index.json, iso/systools/htmlsinks.json,
     iso/sys/rudolfd-confine-pure.h, iso/sys/rudolfd-winapi.h): main's, then regenerated.
@@ -414,6 +415,62 @@ def summary_end(lines, head):
     return i
 
 
+def entry_title(line):
+    """an entry's title: the first **...** of a line that starts "- ", lowercased; None when it has none
+    (an entry without a title cannot be told from a different one, so it is never dropped)"""
+    if not line.startswith('- '):
+        return None
+    m = re.search(r'\*\*(.+?)\*\*', line)
+    return ' '.join(m.group(1).lower().split()) if m else None
+
+
+def entry_span(lines, start, end):
+    """the entry at start: its "- " line and the indented lines that belong to it (an entry wraps over several
+    lines in this file, so a duplicate is dropped with all of them, never leaving a tail behind)"""
+    j = start + 1
+    while j < end and lines[j].strip() and (lines[j].startswith('  ') or lines[j].startswith('\t')):
+        j += 1
+    return j
+
+
+def drop_duplicate_entries(lines):
+    """one entry per title under the version in progress: of two with the same **title**, the fuller entry stays and
+    the shorter is dropped whole (a copy branch re-adding a line must not double it); (lines, dropped)"""
+    head = in_progress_heading(lines)
+    if head is None:
+        return lines, 0
+    end = len(lines)
+    for i in range(head + 1, len(lines)):
+        if lines[i].startswith('## '):
+            end = i
+            break
+    kept, drop, dropped = {}, set(), 0
+    i = head + 1
+    while i < end:
+        if not lines[i].startswith('- '):
+            i += 1
+            continue
+        stop = entry_span(lines, i, end)
+        t = entry_title(lines[i])
+        if t is None:  # an entry without a **title** cannot be told from another one: never dropped
+            i = stop
+            continue
+        size = sum(len(l.strip()) for l in lines[i:stop])
+        if t not in kept:
+            kept[t] = (i, stop, size)
+        elif size > kept[t][2]:
+            drop.update(range(*kept[t][:2]))
+            kept[t] = (i, stop, size)
+            dropped += 1
+        else:
+            drop.update(range(i, stop))
+            dropped += 1
+        i = stop
+    if not drop:
+        return lines, 0
+    return [l for k, l in enumerate(lines) if k not in drop], dropped
+
+
 def resolve_changelog(path):
     """both sides of every hunk, under the version in progress; refuse anything but added lines on both sides"""
     try:
@@ -480,11 +537,15 @@ def resolve_changelog(path):
             add = add + ['\n']
         lines2[at:at] = add
         kept_out = lines2
+    kept_out, dropped = drop_duplicate_entries(kept_out)
     text = ''.join(kept_out)
     if re.search(r'^(<<<<<<<|>>>>>>>|\|\|\|\|\|\|\|)', text, re.M):
         return '%s: a conflict marker is left after resolving' % path
     open(path, 'w', encoding='utf-8').write(text)
     note('%s: kept both sides of %d hunk%s' % (path, hunks, '' if hunks == 1 else 's'))
+    if dropped:
+        out('%s: %d duplicate entr%s dropped (same title; the fuller line kept)'
+            % (path, dropped, 'y' if dropped == 1 else 'ies'))
     return None
 
 

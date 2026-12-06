@@ -1,7 +1,8 @@
 #!/bin/bash
 # prqueue.py (the owner, 2026-12-06): the merge order and the updater, in a throwaway repository it makes -- no network
 # (a stub gh stands in for the GitHub API), no real PRs. Each case: CHANGELOG keeps both sides under the version in
-# progress (a hunk under a released version is moved up); the page takes main's and is rebuilt; a code conflict is
+# progress (a hunk under a released version is moved up), one entry per **title** (the fuller line kept, a copy branch
+# re-adding a line dropped); the page takes main's and is rebuilt; a code conflict is
 # refused and the merge aborted; a non-Freebuff PR goes to a copy branch and a replacement PR, never to its own branch;
 # the order's rules a-e, and a draft or a failing check listed apart.
 cd "$(dirname "$0")/../../.."; R=0; n=0
@@ -271,5 +272,37 @@ printf '%s' "$out5" | grep -q '#207 -- draft' && printf '%s' "$out5" | grep -q '
 ok "5b. a draft and a failing check are listed apart, not in the order" $?
 printf '%s' "$out5" | grep -q 'depends on: #202'
 ok "5c. a body's \"merge #N first\" is a dependency" $?
+
+# ---- 6. a copy branch re-adding a title: one entry per title, the fuller line kept, never both -------------------
+git checkout -q main
+git checkout -qb feat-dup main
+python3 - <<'PY'
+p='CHANGELOG.md'; s=open(p).read()
+s=s.replace('- base line.\n',
+            '- base line.\n- Fixed: **a hung check can no longer hold a runner** The test no longer awaits it,\n'
+            '  so it ran on for hours.\n')
+open(p,'w').write(s)
+PY
+git commit -qam 'ours: the short line'; git push -q origin feat-dup; D1=$(git rev-parse HEAD)
+git checkout -q main
+python3 - <<'PY'
+p='CHANGELOG.md'; s=open(p).read()
+s=s.replace('- base line.\n',
+            '- base line.\n- Fixed: **a hung check can no longer hold a runner** The test no longer awaits it, every run\n'
+            '  has a timeout, and File Explorer\'s chooser stops at 512 MB.\n')
+open(p,'w').write(s)
+PY
+git commit -qam 'theirs: the fuller line' && git push -q origin main
+git checkout -q feat-dup
+freebody "$T/body-d"; pr 105 'Rework the hung check test' feat-dup "$D1" "$T/body-d" ready CHANGELOG.md | setfixture --append
+out6=$(python3 "$PQ" --repo "$T/work" fix 105 2>&1); rc6=$?
+printf '%s' "$out6" | grep -q '1 duplicate entry dropped' && [ $rc6 = 0 ]
+ok "6. fix 105 merges a re-added title and says the duplicate was dropped" $([ $? = 0 ] && echo 0 || { echo "$out6"; echo 1; })
+g=$(git -C "$T/work" cat-file -p origin/feat-dup:CHANGELOG.md)
+[ "$(printf '%s' "$g" | grep -c '^- Fixed: \*\*a hung check can no longer hold a runner\*\*')" = 1 ] &&
+  printf '%s' "$g" | grep -q '512 MB' && ! printf '%s' "$g" | grep -q 'so it ran on for hours'
+ok "6a. one entry with that title survives: the fuller line, and the shorter entry's tail is gone too" $?
+[ "$(git -C "$T/work" cat-file -p origin/feat-dup:iso/www/index.html | grep -c 'a hung check can no longer hold a runner')" = 1 ]
+ok "6b. the rebuilt page has it once" $?
 
 echo "$R/$n passed"; [ $R = $n ]
