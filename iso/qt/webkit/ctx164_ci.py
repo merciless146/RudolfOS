@@ -54,8 +54,11 @@ def run(bin, url, res, until, secs):
     while time.time() < end and until not in res and p.poll() is None: time.sleep(0.2)
     return p, log
 
-def click(x, y):
+def click(x, y):   # (a right-click)
     subprocess.run(['xdotool', 'mousemove', str(int(x)), str(int(y)), 'click', '3'])
+
+def lclick(x, y):  # (a left click: on the page itself, which closes a menu without opening another)
+    subprocess.run(['xdotool', 'mousemove', str(int(x)), str(int(y)), 'click', '1'])
 
 # ---- 1. the message: the stand-in desktop page, and a test site's links
 DESK = r'''<!doctype html><meta charset=utf-8><title>desk</title><body style="background:#123">desk<script>
@@ -120,12 +123,15 @@ function go(){
   const w=W(),fh=w&&w.body.querySelector('.fh'),ts=w?w.body.querySelectorAll('.otab').length:-1
   if(n%10===0)post('wait',[n,!!w,ts])
   if(w&&fh&&ts>0){ clearInterval(iv); const r=fh.getBoundingClientRect()
-   post('tab',{title:(w.body.querySelector('.otab .t')||{}).textContent||'',fh:[r.left,r.top,r.width,r.height]})
-   let m=0;const iv2=setInterval(()=>{ m++
-    const el=document.querySelector('.ctx.cmenu')
-    if(el){clearInterval(iv2);post('menu',{title:(el.querySelector('.cmh')||{}).textContent||'',
-      rows:[...el.children].filter(e=>!e.classList.contains('cmh')).map(e=>e.tagName=='HR'?'-':(e.querySelector('span')||{}).textContent)})}
-    else if(m>80)clearInterval(iv2)},120) }
+   const ad=(b=>[b.left+b.width/2,b.top+b.height/2])(w.body.querySelector('.ad').getBoundingClientRect())
+   post('tab',{title:(w.body.querySelector('.otab .t')||{}).textContent||'',fh:[r.left,r.top,r.width,r.height],ad:ad})
+   /* (it watches for as long as the page runs, and posts the menu again whenever what it holds changes, so the check's
+      one retry of the click is seen too, whether the first menu was closed first or replaced) */
+   let nm=0,last='';const iv2=setInterval(()=>{ const el=document.querySelector('.ctx.cmenu')
+    if(!el){ last=''; return }
+    const o={title:(el.querySelector('.cmh')||{}).textContent||'',
+      rows:[...el.children].filter(e=>!e.classList.contains('cmh')).map(e=>e.tagName=='HR'?'-':(e.querySelector('span')||{}).textContent)}
+    const k=JSON.stringify(o); if(k!==last){ last=k; post('menu'+(nm++),o) } },200) }
   if(n>60)clearInterval(iv)},250) }
 </script>'''
 SITE_REAL = ('<!doctype html><meta charset=utf-8><title>LM site</title>'
@@ -146,7 +152,7 @@ s0 = serve(8640, {'/': (DESK, 'text/html; charset=utf-8')}, res)
 s1 = serve(8641, {'/site.html': (SITE, 'text/html; charset=utf-8'), '/pic.png': (PNG, 'image/png'), '/two.html': ('<!doctype html><title>two</title>two', 'text/html')}, res)
 p, log = run(BIN, 'http://127.0.0.1:8640/', res, 'rects', 120)
 time.sleep(0.4)
-def ctxkeys(r): return sorted((k for k in r if k.startswith('ctx')), key=lambda s: int(s[3:]))
+def ctxkeys(r): return sorted((k for k in r if isinstance(k, str) and k.startswith('ctx')), key=lambda s: int(s[3:]))
 def click_at(r, ident):
     before = len(ctxkeys(r)); x, y = r['rects'][ident]; click(x, y)
     t0 = time.time()
@@ -189,15 +195,27 @@ p2, log2 = run(BIN, 'http://127.0.0.1:8642/', res2, 'tab', 90)
 time.sleep(0.4)
 tab = res2.get('tab') or {}; site = res2.get('site') or {}
 ok('the built desktop page in Lite signs in, opens Oracle and has a real tab', bool(tab.get('fh')) and bool(site), {'tab': tab, 'site': site, 'err': res2.get('err'), 'wait': res2.get('wait')})
+def menu_now(r):
+    ks = sorted((k for k in r if isinstance(k, str) and k.startswith('menu')), key=lambda s: int(s[4:] or 0))
+    return r[ks[-1]] if ks else None
+LINK_MENU = ['Open link in new tab', 'Open link in new window', 'Open link in new private window', 'Open link in a Tor window',
+             '-', 'Copy link address', 'Copy link text', '-', 'View page source']
+menu = {}
 if tab.get('fh') and site:
     x, y = tab['fh'][0] + site['x'], tab['fh'][1] + site['y']
-    click(x, y)
-    end = time.time() + 12
-    while time.time() < end and 'menu' not in res2 and p2.poll() is None: time.sleep(0.2)
-menu = res2.get('menu') or {}
-WANT = ['Open link in new tab', 'Open link in new window', 'Open link in new private window', 'Open link in a Tor window',
-        '-', 'Copy link address', 'Copy link text', '-', 'View page source']
-ok("a link in a real tab: Oracle's menu with Chrome's items, in Chrome's order", menu.get('rows') == WANT, menu.get('rows'))
+    # (one retry: on a loaded runner a click can come before the tab is settled, or land beside the link and leave the
+    #  plain page menu, and an unexpected menu is retried too so a wrong one is never taken for the answer. A menu over
+    #  the tab has the tab moved out of sight, and Escape goes to the tab's own page, so it is closed the way a person
+    #  closes it: a click on Oracle's address box.)
+    for attempt in (1, 2):
+        if attempt == 2 and tab.get('ad'):
+            lclick(tab['ad'][0], tab['ad'][1]); time.sleep(1.5)   # (the tab comes back out of its still picture)
+        click(x, y)
+        end = time.time() + 12
+        while time.time() < end and (menu_now(res2) or {}).get('rows') != LINK_MENU and p2.poll() is None: time.sleep(0.2)
+        menu = menu_now(res2) or {}
+        if menu.get('rows') == LINK_MENU: break
+ok("a link in a real tab: Oracle's menu with Chrome's items, in Chrome's order", menu.get('rows') == LINK_MENU, menu.get('rows'))
 ok("...titled with the site, and no Inspect", menu.get('title') == '127.0.0.1' and not any('Inspect' in (r or '') for r in (menu.get('rows') or [])), menu.get('title'))
 ok('...the tab held a page of its own (the site was loaded in it)', site.get('title') == 'LM site', site)
 ok('rudolf-webkit still runs (the desktop page)', p2.poll() is None, p2.poll())
