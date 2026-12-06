@@ -25,7 +25,7 @@ jobs:
       - name: The page and rudolf-native
         run: |
           cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
-          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm 2>cc.txt; cat cc.txt; ! grep -q warning cc.txt
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm 2>cc.txt; cat cc.txt; ! grep -q warning cc.txt
       - name: "nprompts163_t.sh: the shell's remote access question and marker, Bluetooth's pairing question"
         run: mkdir -p out && NPROMPTS_PORT=8612 NPROMPTS_DSP=:86 NPROMPTS_SHOTS=$PWD/out sh iso/qt/host/nprompts163_t.sh $RUNNER_TEMP/rudolf-native
       - name: "remote50d_t.js and bt51_t.js: the desktop page's own, unchanged"

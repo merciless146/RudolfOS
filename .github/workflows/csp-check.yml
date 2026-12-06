@@ -93,7 +93,7 @@ jobs:
       - name: Build rudolf-webkit and rudolf-native, and the page
         run: |
           gcc -O2 -Wall -Wno-deprecated-declarations -o rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
-          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
           cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
       - name: The WebKit page tests with the strict policy reported
         run: |

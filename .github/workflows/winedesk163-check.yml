@@ -42,7 +42,7 @@ jobs:
       - name: The page and rudolf-native
         run: |
           cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..
-          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
       - name: "winedesk163_t.js: the same cases on the native desktop"
         run: mkdir -p out && NODE_PATH=$PWD/node_modules SAME_SCRIPT=winedesk163_t.js SAME_PORT=8746 SAME_DSP=:93 sh iso/qt/native/same_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-native
       - if: always()

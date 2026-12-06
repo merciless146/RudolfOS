@@ -24,7 +24,7 @@ jobs:
       - name: Build rudolf-webkit
         run: gcc -O2 -Wall -Wno-deprecated-declarations -o rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
       - name: Build rudolf-native (1.5.9, plan Part 12)
-        run: gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm
+        run: gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
       - name: What addwebkit.sh adds (into an empty tree)
         run: |
           R=$RUNNER_TEMP/root; mkdir -p $R/usr/lib/x86_64-linux-gnu $R/usr/bin
