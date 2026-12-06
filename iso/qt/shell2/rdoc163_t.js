@@ -32,12 +32,15 @@ const OLD = '<!--wp:' + encodeURIComponent(JSON.stringify({size: 'A4', land: fal
   await q(`(()=>{const X=${W};return 1})()`);
   await q("wordpro()"); await wait(500);
   await q(`${W}.X.ed.innerHTML='<p>New</p>';${W}.X.doSave()`); await wait(200);
-  const st = await q("[...document.querySelectorAll('.fdlg .fdtype option')].map(o=>o.textContent)");
-  const nm = await q("(document.querySelector('.fdlg .fdname')||{}).value");
-  ok('...and the Save dialog shows them (with All files last), a new document named LETTER.RDOC', st.length == 5 && /^WordPro document \(\.rdoc\)$/.test(st[0]) && /^Word document \(\.docx\)$/.test(st[1]) && /^Web page/.test(st[2]) && /^Text \(\.txt\)$/.test(st[3]) && nm == 'LETTER.RDOC', [st, nm]);
+  /* 1.6.3 Part 22, items 1-2: the Save and Open dialogs are File Explorer's own chooser (desktop/xpick63.js: the types in its
+     `.xpk-ty` list, the name in `.xpk-nm`, Save/Open `.xpk-ok`, Cancel `.xpk-c`, a folder reached through the address bar `.ad`
+     and its rows chosen by their `data-k`), so this reads and drives those. What it asks of WordPro is what it always asked. */
+  const st = await q("[...document.querySelectorAll('.xpk .xpk-ty option')].map(o=>o.textContent)");
+  const nm = await q("(document.querySelector('.xpk .xpk-nm')||{}).value");
+  ok('...and the Save dialog shows them (with All files last), a new document named LETTER.RDOC', st.length == 5 && st[0] == 'WordPro document' && st[1] == 'Word document' && /^Web page/.test(st[2]) && st[3] == 'Text' && st[4] == 'All files' && nm == 'LETTER.RDOC', [st, nm]);
   // a .DOCX chosen in this step: refused out loud, nothing written
-  await q("(()=>{const d=document.querySelector('.fdlg');for(let i=0;i<6;i++)d.querySelector('.fdup').click();const r=[...d.querySelectorAll('.fdr')].find(x=>x.dataset.n=='DOCS');r&&r.click();const s=d.querySelector('.fdtype');s.value=1;s.dispatchEvent(new Event('change'));d.querySelector('.fdok').click();return 1})()"); await wait(300);
-  ok('2. saving as .DOCX is refused with a clear message, nothing written, the document still unnamed', /Word document \(\.DOCX\) comes in a later update/.test(await q(dlgText)) && (await q("node(['C:','DOCS','LETTER.DOCX'])")) === undefined && (await q(`${W}.X.path`)) === null, [await q(dlgText), await q(`${W}.X.path`)]);
+  await q("(()=>{const b=document.querySelector('.xpk'),s=b.querySelector('.xpk-ty');s.value=1;s.dispatchEvent(new Event('change',{bubbles:true}));b.querySelector('.xpk-ok').click();return 1})()"); await wait(300);
+  ok('2. saving as .DOCX is refused with a clear message, nothing written, the document still unnamed', /Word document \(\.DOCX\) comes in a later update/.test(await q(dlgText)) && (await q("node(['C:','DOCS','LETTER.DOCX'])")) === undefined && (await q("node([...homePath('DOCUMENTS'),'LETTER.DOCX'])")) === undefined && (await q(`${W}.X.path`)) === null, [await q(dlgText), await q(`${W}.X.path`)]);
   await q(closeDlgs); await q(`wins.filter(w=>w.X&&w.X.doSave).forEach(w=>{w.__force=1;w.close()})`); await wait(200);
   ok('...WordLite: its own three types, unchanged', JSON.stringify(await q("FD_LITE.map(t=>t[0])")) == JSON.stringify(['Rich document', 'Web page', 'Text (no formatting)']));
   // 3. an old .DOC (WordPro's own HTML) opens, by its content
@@ -71,22 +74,30 @@ const OLD = '<!--wp:' + encodeURIComponent(JSON.stringify({size: 'A4', land: fal
   await tryOpen('PACK.DOCX', /PACK\.DOCX is a ZIP archive, not a document/, '9. a zip that holds no word/document.xml, named .DOCX: "a ZIP archive, not a document"');
   // 10. the Open dialog: every document WordPro reads listed first, the old .DOC among them
   await q("wordpro()"); await wait(400); await q(`${W}.X.openDlg()`); await wait(200);
-  await q("(()=>{const d=document.querySelector('.fdlg');for(let i=0;i<6;i++)d.querySelector('.fdup').click();const r=[...d.querySelectorAll('.fdr')].find(x=>x.dataset.n=='DOCS');r&&r.click();return 1})()"); await wait(100);
-  const ol = await q("[[...document.querySelectorAll('.fdlg .fdtype option')].map(o=>o.textContent)[0],[...document.querySelectorAll('.fdlg .fdr')].map(r=>r.dataset.n)]");
-  ok('10. Open lists Documents first (.rdoc, .doc, .docx, .htm, .html, .txt), the old .DOC among them', /^Documents \(\.rdoc, \.doc, \.docx, \.htm, \.html, \.txt\)$/.test(ol[0]) && ol[1].includes('OLD.DOC') && ol[1].includes('OLD.RDOC') && ol[1].includes('REAL.DOCX'), ol);
+  await q("(()=>{const w=document.querySelector('.xpk').closest('.win'),ad=w.querySelector('.ad');ad.value='C:\\\\DOCS';ad.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return 1})()"); await wait(400);
+  const ol = await q("[document.querySelector('.xpk .xpk-ty').options[0].textContent,[...document.querySelector('.xpk').closest('.win').querySelectorAll('[data-k]')].map(r=>r.getAttribute('data-k').split('/').pop())]");
+  ok('10. Open lists Documents first (.rdoc, .doc, .docx, .htm, .html, .txt), the old .DOC among them', ol[0] == 'Documents' && ol[1].includes('OLD.DOC') && ol[1].includes('OLD.RDOC') && ol[1].includes('REAL.DOCX'), ol);
   // opening a Word file through the dialog: said, and the open document is kept
-  await q("(()=>{const d=document.querySelector('.fdlg');d.querySelector('.fdname').value='REAL.DOCX';d.querySelector('.fdok').click();return 1})()"); await wait(500);
+  await q("(()=>{const b=document.querySelector('.xpk'),w=b.closest('.win');const r=[...w.querySelectorAll('[data-k]')].find(x=>/REAL\\.DOCX$/.test(x.getAttribute('data-k')));r.click();b.querySelector('.xpk-ok').click();return 1})()"); await wait(500);
   ok('...REAL.DOCX chosen there: the message, and the window keeps what it had', /REAL\.DOCX is a Word document/.test(await q(dlgText)) && (await q(`${W}.X.path`)) === null);
   await q(closeDlgs); await q(`wins.filter(w=>w.X&&w.X.doSave).forEach(w=>{w.__force=1;w.close()})`); await wait(200);
   // 11. Import… reads a file's bytes too (an OLE file brought in as .txt), and a WordPro document still imports
   await q("wordpro()"); await wait(400);
-  const imp = async (name, buf) => { const fc = p.waitForEvent('filechooser', {timeout: 5000});
+  /* (1.6.3 Part 22: Import… asks File Explorer's own chooser now (importFile calls explorerPick), not a browser file input, so
+     the file is put on C: and chosen there -- what the test asks of WordPro, its bytes read and the same messages, is the same.) */
+  const imp = async (name, buf) => {
+    await q(`(()=>{node(['C:','DOCS'])[${JSON.stringify(name)}]='data:application/octet-stream;base64,${buf.toString('base64')}';save();return 1})()`);
     await q(`(()=>{const X=${W};X.el.querySelectorAll('.wp-mb button').forEach(b=>{if(b.textContent=='File')b.click()});setTimeout(()=>{const it=[...document.querySelectorAll('*')].filter(e=>e.children.length<3&&/^Import text or HTML file/.test(e.textContent)).at(-1);it&&it.click()},100);return 1})()`);
-    const c = await fc; await c.setFiles({name, mimeType: 'application/octet-stream', buffer: buf}); await wait(500) };
-  let impOk = true; try { await imp('notes.txt', ole) } catch (e) { impOk = false; console.log('import menu:', e.message.slice(0, 200)) }
+    await wait(700);
+    const there = await q("(()=>{const b=document.querySelector('.xpk');if(!b)return 'no chooser';const w=b.closest('.win'),ad=w.querySelector('.ad');ad.value='C:\\\\DOCS';ad.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return 1})()");
+    await wait(500);
+    const picked = await q(`(()=>{const b=document.querySelector('.xpk');if(!b)return 'gone';const w=b.closest('.win');const r=[...w.querySelectorAll('[data-k]')].find(x=>(x.getAttribute('data-k')||'').split('/').pop()==${JSON.stringify(name)});if(!r)return 'no row';r.click();b.querySelector('.xpk-ok').click();return 1})()`);
+    await wait(700); if (there !== 1 || picked !== 1) console.log('import:', name, JSON.stringify({there, picked}));
+    return there === 1 && picked === 1 };
+  let impOk = await imp('notes.txt', ole);
   ok('11. Import…: an OLE file named notes.txt is the older Word format, not imported as text', impOk && /notes\.txt is in the older Word format/.test(await q(dlgText)) && !/ÐÏ/.test(await q(`${W}.X.ed.textContent`)), [await q(dlgText), await q(`${W}.X.ed.textContent`)]);
   await q(closeDlgs);
-  try { await imp('min.doc', Buffer.from(OLD)) } catch (e) { impOk = false }
+  impOk = impOk && await imp('min.doc', Buffer.from(OLD));
   ok('...an old WordPro .DOC imports as before (its heading and bold)', impOk && (await q(`${W}.X.ed.querySelector('h1')&&${W}.X.ed.querySelector('h1').textContent`)) == 'Minutes' && (await q(`!!${W}.X.ed.querySelector('b')`)));
   await q(closeDlgs); await q(`wins.filter(w=>w.X&&w.X.doSave).forEach(w=>{w.__force=1;w.close()})`); await wait(200);
   // 12. .RDOC, .DOC and .DOCX open with WordPro; the names File Explorer shows; Settings' Default apps; the Office line

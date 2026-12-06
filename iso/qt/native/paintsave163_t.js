@@ -49,15 +49,17 @@ async function chromiumMode() {
   ok('Chromium mode: 4. ...✕ again › Don\'t save closes it', (await nwin()) == n0 - 1);
   // 3. drawn: Save writes the file and closes
   await open(); await draw(); g = await pw(); n0 = await nwin(); await p.mouse.click(g.x[0], g.x[1]); await wait(500); if (await asked()) { await answer('save'); await wait(500) }
-  // #708 gave Save the file dialog Notepad and WordPro use (filedlg59.js: ".fdlg"), in the account's Pictures; this used to
-  // look for the old "Save As" name box, which nothing opens any more -- and for the file at C:\, where nothing writes it now
-  const fd = await p.evaluate(() => { const o = document.querySelector('.fdlg'); if (!o) return null;
-    return {title: (o.querySelector('.fdt') || {}).textContent || '', dir: (o.querySelector('.fdpath') || {}).value || '',
-            name: (o.querySelector('.fdname') || {}).value || '', ok: (o.querySelector('.fdok') || {}).textContent || ''} });
-  if (fd) { await p.fill('.fdlg .fdname', 'PAINT163.PNG'); await p.click('.fdlg .fdok'); await wait(900) }
+  // #708 gave Save the file dialog Notepad and WordPro use, in the account's Pictures; this used to look for the old "Save As"
+  // name box, which nothing opens any more -- and for the file at C:\, where nothing writes it now. (1.6.3 Part 22, items 1-2:
+  // that dialog is File Explorer's own chooser, explorerPick in desktop/xpick63.js -- the window's title "Save picture for
+  // Rudolf OS", its address bar `.ad`, the name `.xpk-nm`, Save `.xpk-ok`.)
+  const fd = await p.evaluate(() => { const bar = document.querySelector('.xpk'); if (!bar) return null; const w = bar.closest('.win');
+    return {title: w.querySelector('.tb .t').textContent, dir: w.querySelector('.ad').value,
+            name: bar.querySelector('.xpk-nm').value || '', ok: bar.querySelector('.xpk-ok').textContent || ''} });
+  if (fd) { await p.fill('.xpk-nm', 'PAINT163.PNG'); await p.click('.xpk-ok'); await wait(900) }
   const saved = await p.evaluate(() => { const v = node(homePath('PICTURES').concat('PAINT163.PNG')); return typeof v == 'string' && v.startsWith('data:image/png') });
   ok('Chromium mode: 5. drawn, ✕ › Save asks the name (in Pictures), writes the picture and closes the window',
-     !!fd && fd.title == 'Save picture' && /PICTURES$/.test(fd.dir) && fd.ok == 'Save' && saved && (await nwin()) == n0 - 1,
+     !!fd && fd.title == 'Save picture for Rudolf OS' && /PICTURES$/.test(fd.dir) && fd.ok == 'Save' && saved && (await nwin()) == n0 - 1,
      {fd, saved, n: await nwin(), n0});
   // 4. New: asked; Cancel keeps the drawing; Don't save clears it
   await open(); await draw(); g = await pw(); await p.mouse.click(g.nw[0], g.nw[1]); await wait(400); const q4 = await asked();
@@ -104,17 +106,25 @@ async function native() {
   const lg = fs.openSync(path.join(OUT, 'native.log'), 'a'); NP = cp.spawn(BIN, ['--size=' + W + 'x' + H, '--draw=soft', '--base=' + BASE], {env, stdio: ['ignore', lg, lg], cwd: D});
   await until(() => nst('signin') == '1', 40000); await wait(2000); xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return');
   await until(() => nst('user') == 'Ann' && nst('signin') == '0', 30000); await wait(3000);
-  const open = async () => { nclick(await menuRow('paint')); return until(() => client(), 30000).then(r => wait(2500).then(() => r)) };
+  /* (the start menu's row click does not always land right after the last window closed -- the menu redraws under the pointer:
+     on the sweep's run the second Paint never started, 05:17 UTC. A fresh menu and click again, up to three times, says so in
+     the log when it happens; the check is the same -- Paint's window has to be there.) */
+  const open = async () => { for (let i = 0; i < 3; i++) {
+      const r = await menuRow('paint'); if (!r) { await wait(800); continue }
+      nclick(r); if (await until(() => client(), 12000)) { await wait(2500); return true }
+      console.log('(the start menu did not start Paint: tried again)'); await wait(1000) }
+    return false };
+  const xclick = () => { const c = client(); if (!c) return false; nclick(frameX(c)); return true };
   // 1. unchanged: the frame's ✕ closes it
-  let o = await open(); nclick(frameX(client())); const g1 = await until(() => !client(), 10000);
-  ok('Native: 1. Paint unchanged: the frame\'s ✕ closes it without a question', o && g1);
+  let o = await open(); const hit1 = xclick(); const g1 = await until(() => !client(), 10000);
+  ok('Native: 1. Paint unchanged: the frame\'s ✕ closes it without a question', o && hit1 && g1);
   // 2. changed: asked; Cancel keeps it; Don't save closes it
-  o = await open(); await neval('paint', FILL); await wait(300); nclick(frameX(client())); await wait(1500); const q2 = await neval('paint', ASKED);
-  ok('Native: 2. changed, the frame\'s ✕ asks "Save changes to Untitled?" and the window stays', o && q2 == 'Save changes to Untitled?' && !!client(), {q2});
+  o = await open(); await neval('paint', FILL); await wait(300); const hit2 = xclick(); await wait(1500); const q2 = await neval('paint', ASKED);
+  ok('Native: 2. changed, the frame\'s ✕ asks "Save changes to Untitled?" and the window stays', o && hit2 && q2 == 'Save changes to Untitled?' && !!client(), {q2, hit2});
   await neval('paint', `(()=>{document.querySelector('.pask .c').click();return 1})()`); await wait(800);
   ok('Native: 3. ...Cancel keeps the window', !!client() && (await neval('paint', ASKED)) == '-');
   await wait(5500);   /* (a second ✕ within 5 s is the same request; after, rudolf-native asks again) */
-  nclick(frameX(client())); await wait(1500); await neval('paint', `(()=>{const b=document.querySelector('.pask .n');if(b)b.click();return b?1:0})()`);
+  xclick(); await wait(1500); await neval('paint', `(()=>{const b=document.querySelector('.pask .n');if(b)b.click();return b?1:0})()`);
   ok('Native: 4. ...✕ again › Don\'t save closes it', await until(() => !client(), 10000));
   // 3. New asks
   o = await open(); await neval('paint', FILL); await wait(300); await neval('paint', `(()=>{wins[wins.length-1].body.querySelector('.pt .cl').click();return 1})()`); await wait(600);
