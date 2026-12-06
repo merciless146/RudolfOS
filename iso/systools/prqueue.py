@@ -20,8 +20,8 @@ fix merges origin/main into each PR's head -- never a rebase, never a force-push
 conflicts:
   - CHANGELOG.md: both sides kept, under the version in progress, below its Summary: line (never under a released
     version); and on any merge that changes it -- a clean one as much as a conflict -- one entry per opening **title**
-    under that version: the fuller line stays and the duplicate is dropped (a copy branch re-adding a line must not
-    double it);
+    under that version, or -- for an entry with no bold title at all -- one per exact text: one of them stays and the
+    duplicate is dropped (a copy branch re-adding a line must not double it);
   - the page: iso/www/index.html and iso/www/a/* (a rename/rename too) take main's, then are rebuilt;
   - the generated lists (desktop/settings-disp.json, desktop/settings-index.json, iso/systools/htmlsinks.json,
     iso/sys/rudolfd-confine-pure.h, iso/sys/rudolfd-winapi.h): main's, then regenerated.
@@ -444,7 +444,8 @@ def entry_span(lines, start, end):
 
 def drop_duplicate_entries(lines):
     """one entry per opening **title** under the version in progress: of two with the same title, the fuller entry
-    stays and the shorter is dropped whole (a copy branch re-adding a line must not double it); (lines, dropped)"""
+    stays and the shorter is dropped whole; an entry with no bold title has no key but its own text, so one whose text
+    is the same word for word (a copy branch re-adding it) is dropped too; (lines, dropped)"""
     head = in_progress_heading(lines)
     if head is None:
         return lines, 0
@@ -461,15 +462,15 @@ def drop_duplicate_entries(lines):
             continue
         stop = entry_span(lines, i, end)
         t = entry_title(lines[i])
-        if t is None:  # an entry without a **title** cannot be told from another one: never dropped
-            i = stop
-            continue
+        # two entries with the same **title** are the same entry; one with no title can be told from another only by
+        # its exact text, so a word-for-word re-add is dropped and a different entry is left alone
+        key = ('title', t) if t is not None else ('text', ''.join(lines[i:stop]).rstrip('\n'))
         size = sum(len(l.strip()) for l in lines[i:stop])
-        if t not in kept:
-            kept[t] = (i, stop, size)
-        elif size > kept[t][2]:
-            drop.update(range(*kept[t][:2]))
-            kept[t] = (i, stop, size)
+        if key not in kept:
+            kept[key] = (i, stop, size)
+        elif size > kept[key][2]:
+            drop.update(range(*kept[key][:2]))
+            kept[key] = (i, stop, size)
             dropped += 1
         else:
             drop.update(range(i, stop))
@@ -490,7 +491,7 @@ def dedupe_changelog(path):
     lines, dropped = drop_duplicate_entries(text.splitlines(keepends=True))
     if dropped:
         open(path, 'w', encoding='utf-8').write(''.join(lines))
-        out('%s: %d duplicate entr%s dropped (same title; the fuller line kept)'
+        out('%s: %d duplicate entr%s dropped (the same title, or the same text where there is no title)'
             % (path, dropped, 'y' if dropped == 1 else 'ies'))
     return None, dropped
 

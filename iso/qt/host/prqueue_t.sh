@@ -2,8 +2,8 @@
 # prqueue.py (the owner, 2026-12-06): the merge order and the updater, in a throwaway repository it makes -- no network
 # (a stub gh stands in for the GitHub API), no real PRs. Each case: CHANGELOG keeps both sides under the version in
 # progress (a hunk under a released version is moved up), one entry per opening **title** (the fuller line kept, a copy
-# branch re-adding a line dropped -- on a clean merge too, never only on a conflict); the page takes main's and is
-# rebuilt; a code conflict is
+# branch re-adding a line dropped -- on a clean merge too, never only on a conflict -- and, for an entry with no bold
+# title, one per exact text); the page takes main's and is rebuilt; a code conflict is
 # refused and the merge aborted; a non-Freebuff PR goes to a copy branch and a replacement PR, never to its own branch;
 # the order's rules a-e, and a draft or a failing check listed apart.
 cd "$(dirname "$0")/../../.."; R=0; n=0
@@ -356,5 +356,41 @@ out7b=$(python3 "$PQ" --repo "$T/work" fix 107 2>&1); rc7b=$?
 printf '%s' "$out7b" | grep -q 'current: already up to date with main' && [ $rc7b = 0 ] &&
   [ "$(git -C "$T/work" rev-parse origin/feat-clean)" = "$F1" ]
 ok "7f. a PR already up to date says so, and nothing is pushed" $([ $? = 0 ] && echo 0 || { echo "$out7b"; echo 1; })
+
+# ---- 8. an entry with no bold title (the Part 19 lines, WendigOS 3.0): its exact text is the key ------------------
+git checkout -q main
+git checkout -qb feat-notext main
+python3 - <<'PY'
+p='CHANGELOG.md'; s=open(p).read()
+s=s.replace('- base line.\n',
+            '- base line.\n- Part 19, item 2, word for word: the same entry on both sides.\n', 1)
+open(p,'w').write(s)
+PY
+git commit -qam 'ours: the entry, after the base line'; git push -q origin feat-notext; G1=$(git rev-parse HEAD)
+git checkout -q main
+python3 - <<'PY'
+p='CHANGELOG.md'; s=open(p).read()
+s=s.replace('- base line.\n',
+            '- base line.\n- Fixed: **another entry entirely** (ours differs, so the conflict keeps both).\n', 1)
+s=s.replace('\n## 1.6.2\n',
+            '\n- Part 19, item 2, word for word: the same entry on both sides.\n\n## 1.6.2\n', 1)
+open(p,'w').write(s)
+PY
+git commit -qam 'theirs: another entry there, the same one at the end' && git push -q origin main
+git checkout -q feat-notext
+freebody "$T/body-g"; pr 107 'The same untitled line twice' feat-notext "$G1" "$T/body-g" ready CHANGELOG.md | setfixture --append
+out8=$(python3 "$PQ" --repo "$T/work" fix 107 2>&1); rc8=$?
+printf '%s' "$out8" | grep -q 'merge pushed to feat-notext' && [ $rc8 = 0 ]
+ok "8. fix 107 merges an untitled entry added on both sides" $([ $? = 0 ] && echo 0 || { echo "$out8"; echo 1; })
+printf '%s' "$out8" | grep -q '1 duplicate entry dropped'
+ok "8a. one with the same exact text is dropped, though it has no bold title" $([ $? = 0 ] && echo 0 || { echo "$out8"; echo 1; })
+k=$(git -C "$T/work" cat-file -p origin/feat-notext:CHANGELOG.md)
+[ "$(printf '%s' "$k" | grep -c '^- Part 19, item 2, word for word: the same entry on both sides\.$')" = 1 ] &&
+  printf '%s' "$k" | grep -q 'another entry entirely'
+ok "8b. one entry survives, and the other side of the conflict is still there" $?
+[ "$(git -C "$T/work" cat-file -p origin/feat-notext:iso/www/index.html | grep -c 'word for word: the same entry on both sides')" = 1 ]
+ok "8c. the rebuilt page has it once" $?
+[ "$(git -C "$T/work" rev-list --parents -n1 origin/feat-notext | wc -w)" = 3 ] && clean
+ok "8d. the merge commit has two parents and the checkout is clean" $?
 
 echo "$R/$n passed"; [ $R = $n ]
