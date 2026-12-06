@@ -102,7 +102,10 @@ run() {
 	clickin 'W.body.querySelector(".fh")'; key ctrl+shift+t
 	w8 '[ "$(evp $PORT ${SITE}A.html "document.readyState" one)" = "\"complete\"" ]' 40
 	ok "Ctrl+Shift+T typed inside Page B: Page A back, a real tab at its address" "$([ "$(evp $PORT ${SITE}A.html "document.readyState" one)" = '"complete"' ] && echo 1)" "$(alltabs)"
-	PLACE='[ "$(ow '"'"'[...W.body.querySelectorAll(".otab")].slice(1).map(d=>d.title).join("+")'"'"' | tr -d '"'"'"'"'"')" = "Page A+Page B" ]'; w8 "$PLACE" 20
+	# (which tabs are where, by the name each page gives itself now: a site can see the key -- the shell's page script reaches a tab at
+	#  its first commit, which can come after the page's own listener -- and rename its own tab, so a title is not identity)
+	AT=$(evp $PORT ${SITE}A.html document.title one | tr -d '"'); BT=$(evp $PORT ${SITE}B.html document.title one | tr -d '"')
+	PLACE='[ "$(ow '"'"'[...W.body.querySelectorAll(".otab")].slice(1).map(d=>d.title).join("+")'"'"' | tr -d '"'"'"'"'"')" = "'"$AT+$BT"'" ]'; w8 "$PLACE" 20
 	ok "...at its place (second)" "$(eval "$PLACE" && echo 1)" "$(alltabs)"
 	# (whether Page B's own handler saw the key too: said, not checked. The shell's page script reaches a tab that is not an account's first
 	# at its first commit (executeScript, tabEvents' loadcommit), which can come after the page's own script has put its listener first)
@@ -110,7 +113,7 @@ run() {
 	# a second window with two tabs, closed; Ctrl+Shift+T in the first brings it back as a window
 	pg "browser('${SITE}C.html'),1" >/dev/null
 	w8 '[ "$(evp $PORT ${SITE}C.html "document.readyState" one)" = "\"complete\"" ]' 60
-	if [ $E = nat ]; then evp $PORT $PG "(()=>{const W=OA.main;if(W&&[...W.body.querySelectorAll('.otab')].some(d=>d.title=='Page C')){W.oNewTab('${SITE}D.html')}return 1})()" >/dev/null
+	if [ $E = nat ]; then evp $PORT $PG "(()=>{const W=OA.main;if(W&&[...W.body.querySelectorAll('.otab')].some(d=>d.title=='Page C')){W.oNewTab('${SITE}D.html')}return 1})()" >/dev/null   # (every page of the shell: on the native desktop the second window is a page of its own)
 	else pg "(()=>{const W=wins.find(w=>w.app=='browser'&&[...w.body.querySelectorAll('.otab')].some(d=>d.title=='Page C'));W.oNewTab('${SITE}D.html');return 1})()" >/dev/null; fi
 	w8 '[ "$(evp $PORT ${SITE}D.html "document.readyState" one)" = "\"complete\"" ]' 60; timeout 1.5 tail -f /dev/null
 	ok "a second window: Page C and Page D" "$(alltabs | grep -q 'Page C+Page D' && echo 1)" "$(alltabs)"
