@@ -9,6 +9,16 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
 
+- Fixed: **the Lite engine's picture check failed on the runner over its text's pixels, not its layout** (the sweep's run of
+  2026-12-06, 30/64: every Settings page 2-5 % of its pixels apart with its boxes in the same places, the desk icons 2.969 %
+  -- their labels). Ubuntu's fontconfig asks for subpixel (RGB) antialiasing: Chromium drew both pages' text with coloured
+  fringes, WebKitGTK drew it grayscale, so every glyph differed where nothing had moved (a Debian desktop with the same
+  fonts draws grayscale and passes). The check now asks fontconfig for grayscale text, with the hinting both engines already
+  used, so the same text is the same pixels; the 2 % limit and Chromium's side are untouched.
+- Fixed: **a Settings page that fills itself in after it opens could be scrolled to its end before its content arrived**
+  (the sweep's set-vol-end, 10 %: Lite still showed the page's top). Volume's sound card, microphones and apps arrive a
+  moment after the page opens; the check scrolled once, against a page shorter than its window, and lost it. It now scrolls
+  again once the page has settled, until the scroll stops moving.
 - Fixed: **the notifications' heading overlapped** (the owner, 2026-12-06): Mute's box was drawn over "Notifications" on the
   native desktop, and "Do not disturb" was squeezed on the others. The centre is 340 px or, when its heading needs more (a
   wider font), just as wide as the heading, on every engine.
