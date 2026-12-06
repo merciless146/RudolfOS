@@ -100,22 +100,25 @@ I8=$T/icons; O4=$I8/rudolf-cursor; H4=$T/h-out; mkdir -p $I8 $H4
   || no "7. the desktop's copy: --out, from the settings alone and with no home, the same theme" "$(cat $T/o.log)"
 
 # (and it is where Xcursor looks a theme up: XCURSOR_PATH's icons folder, then the theme's name, then cursors/ -- the same files
-#  rudolf-native reads by absolute path, and what GTK and the session's programs ask for by name; libXcursor itself resolves it)
-cat > $T/xcl.c <<'C'
-#include <X11/Xcursor/Xcursor.h>
-#include <stdio.h>
-#include <stdlib.h>
-int main(void)
-{
-	XcursorImages *im = XcursorLibraryLoadImages("left_ptr", getenv("XCURSOR_THEME"), atoi(getenv("XCURSOR_SIZE")));
-	if (!im) return 1;
-	printf("%d images, %d px\n", im->nimage, im->images[0]->size);
-	XcursorImagesDestroy(im);
-	return 0;
-}
-C
-gcc -O2 -w -o $T/xcl $T/xcl.c -lXcursor 2>$T/xclcc \
-  && XCURSOR_PATH=$I8 XCURSOR_THEME=rudolf-cursor XCURSOR_SIZE=48 $T/xcl >$T/xcl.out 2>&1 \
-  && ok "8. the name resolves as XCURSOR_PATH's icons folder + the theme's name ($(cat $T/xcl.out))" \
-  || no "8. the name resolves as XCURSOR_PATH's icons folder + the theme's name" "$(cat $T/xcl.out $T/xclcc 2>/dev/null)"
+#  rudolf-native reads by absolute path, and what GTK and the session's programs ask for by name. The load is the Native suite's
+#  own program, xcurname.c, which needs no display: one loader for both suites)
+gcc -O2 -w -o $T/xcurname "$TOP/iso/qt/native/xcurname.c" -lXcursor 2>$T/xclcc \
+  && XCURSOR_PATH=$I8 XCURSOR_THEME=rudolf-cursor XCURSOR_SIZE=48 $T/xcurname left_ptr $T/xcurname.raw 2>$T/xcl.out \
+  && python3 - "$T" <<'PY' && ok "8. the name resolves through XCURSOR_PATH and XCURSOR_THEME: the theme's own 48 px arrow" || no "8. the name resolves through XCURSOR_PATH and XCURSOR_THEME: the theme's own 48 px arrow" "$(cat $T/xcl.out $T/xclcc 2>/dev/null)"
+import struct, sys, os
+t = sys.argv[1]
+def raw(p):
+    b = open(p, 'rb').read(); nl = b.index(b'\n'); w, h, xh, yh = map(int, b[:nl].split()); return w, h, xh, yh, b[nl + 1:]
+def theme_img(path, size):
+    b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]
+    for i in range(n):
+        ty, s, pos = struct.unpack('<III', b[16 + i * 12:28 + i * 12])
+        if s != size: continue
+        hd, ty, sub, ver, w, h, xh, yh, delay = struct.unpack('<9I', b[pos:pos + 36])
+        return w, h, xh, yh, b[pos + 36:pos + 36 + w * h * 4]
+w, h, xh, yh, px = raw(os.path.join(t, 'xcurname.raw'))
+tw, th, txh, tyh, tpx = theme_img(os.path.join(t, 'icons/rudolf-cursor/cursors/left_ptr'), 48)
+assert (w, h, xh, yh) == (tw, th, txh, tyh), ((w, h, xh, yh), (tw, th, txh, tyh))
+assert px == tpx, '%d of %d pixels differ' % (sum(1 for i in range(0, len(px), 4) if px[i:i + 4] != tpx[i:i + 4]), w * h)
+PY
 exit $R

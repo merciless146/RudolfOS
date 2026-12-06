@@ -12,6 +12,7 @@ on:
       'iso/sys/cursor24.h', 'iso/sys/rudolf-cursor.c', 'iso/sys/rudolf-native.c', 'iso/sys/rudolfd-users.inc',
       'iso/sys/rudolfd-desktop.inc', 'iso/sys/apps/settings_acc.c', 'iso/sys/apps/mksettings.py',
       'iso/systools/mkcursor.py', 'iso/qt/host/curs24_t.sh', 'iso/qt/native/curs24_t.sh', 'iso/qt/native/xfixcur.c',
+      'iso/qt/native/xcurname.c',
       'iso/qt/shell2/curs24_t.js', 'iso/www/index.html', '.github/workflows/cursors24-check.yml']
 permissions: {contents: read}
 jobs:
