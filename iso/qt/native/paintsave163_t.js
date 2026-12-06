@@ -49,15 +49,17 @@ async function chromiumMode() {
   ok('Chromium mode: 4. ...✕ again › Don\'t save closes it', (await nwin()) == n0 - 1);
   // 3. drawn: Save writes the file and closes
   await open(); await draw(); g = await pw(); n0 = await nwin(); await p.mouse.click(g.x[0], g.x[1]); await wait(500); if (await asked()) { await answer('save'); await wait(500) }
-  // #708 gave Save the file dialog Notepad and WordPro use (filedlg59.js: ".fdlg"), in the account's Pictures; this used to
-  // look for the old "Save As" name box, which nothing opens any more -- and for the file at C:\, where nothing writes it now
-  const fd = await p.evaluate(() => { const o = document.querySelector('.fdlg'); if (!o) return null;
-    return {title: (o.querySelector('.fdt') || {}).textContent || '', dir: (o.querySelector('.fdpath') || {}).value || '',
-            name: (o.querySelector('.fdname') || {}).value || '', ok: (o.querySelector('.fdok') || {}).textContent || ''} });
-  if (fd) { await p.fill('.fdlg .fdname', 'PAINT163.PNG'); await p.click('.fdlg .fdok'); await wait(900) }
+  // #708 gave Save the file dialog Notepad and WordPro use, in the account's Pictures; this used to look for the old "Save As"
+  // name box, which nothing opens any more -- and for the file at C:\, where nothing writes it now. (1.6.3 Part 22, items 1-2:
+  // that dialog is File Explorer's own chooser, explorerPick in desktop/xpick63.js -- the window's title "Save picture for
+  // Rudolf OS", its address bar `.ad`, the name `.xpk-nm`, Save `.xpk-ok`.)
+  const fd = await p.evaluate(() => { const bar = document.querySelector('.xpk'); if (!bar) return null; const w = bar.closest('.win');
+    return {title: w.querySelector('.tb .t').textContent, dir: w.querySelector('.ad').value,
+            name: bar.querySelector('.xpk-nm').value || '', ok: bar.querySelector('.xpk-ok').textContent || ''} });
+  if (fd) { await p.fill('.xpk-nm', 'PAINT163.PNG'); await p.click('.xpk-ok'); await wait(900) }
   const saved = await p.evaluate(() => { const v = node(homePath('PICTURES').concat('PAINT163.PNG')); return typeof v == 'string' && v.startsWith('data:image/png') });
   ok('Chromium mode: 5. drawn, ✕ › Save asks the name (in Pictures), writes the picture and closes the window',
-     !!fd && fd.title == 'Save picture' && /PICTURES$/.test(fd.dir) && fd.ok == 'Save' && saved && (await nwin()) == n0 - 1,
+     !!fd && fd.title == 'Save picture for Rudolf OS' && /PICTURES$/.test(fd.dir) && fd.ok == 'Save' && saved && (await nwin()) == n0 - 1,
      {fd, saved, n: await nwin(), n0});
   // 4. New: asked; Cancel keeps the drawing; Don't save clears it
   await open(); await draw(); g = await pw(); await p.mouse.click(g.nw[0], g.nw[1]); await wait(400); const q4 = await asked();
