@@ -11,6 +11,7 @@ permissions: {contents: read, issues: write}
 jobs:
   check:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with: {sparse-checkout: iso/systools/seccheck.py, sparse-checkout-cone-mode: false}

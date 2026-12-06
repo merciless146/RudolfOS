@@ -13,6 +13,7 @@ permissions: {contents: read}
 jobs:
   check:
     runs-on: ubuntu-24.04
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - name: Packages (as the release workflow installs them)

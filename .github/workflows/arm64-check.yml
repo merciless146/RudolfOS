@@ -22,6 +22,7 @@ jobs:
   arm64:
     if: inputs.reuse == '' || inputs.reuse == null
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
     env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
     steps:
       - uses: actions/checkout@v5

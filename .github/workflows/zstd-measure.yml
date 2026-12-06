@@ -23,6 +23,7 @@ concurrency: {group: 'zstd-measure-${{ github.ref }}', cancel-in-progress: true}
 jobs:
   setup:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     outputs: {variants: '${{ steps.m.outputs.variants }}', cells: '${{ steps.m.outputs.cells }}', serial: '${{ steps.m.outputs.serial }}', kv: '${{ steps.m.outputs.kv }}', starts: '${{ steps.m.outputs.starts }}'}
     steps:
       - uses: actions/checkout@v5
@@ -129,6 +130,7 @@ jobs:
     needs: [measure, layers]
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4

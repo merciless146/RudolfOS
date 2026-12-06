@@ -19,6 +19,7 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   (the sweep's set-vol-end, 10 %: Lite still showed the page's top). Volume's sound card, microphones and apps arrive a
   moment after the page opens; the check scrolled once, against a page shorter than its window, and lost it. It now scrolls
   again once the page has settled, until the scroll stops moving.
+- Fixed: **a hung check can no longer hold a runner for six hours** (2026-12-06: Emu runs sat "in progress" for 4 to 8 hours, past GitHub's own 6-hour job cap, and stalled every other check): every job of every check workflow now has a `timeout-minutes` a little above its longest successful run (minutes of the same job's recent green runs), so a stuck step ends and frees the runner. The Emu check's own hang is fixed too: its "Open a file…" step ran `emuPickFile()`, which since File Explorer became the one file chooser (Part 22) returns a promise that settles only once the file is picked, and the test awaited that promise before opening the picker: it waited for a pick only its own next lines could make. The test no longer awaits it.
 - Fixed: **Oracle's window on the native desktop was 8 px smaller than Standard's inside a frame of the same size**
   (the sweep's "Oracle on Native and Standard" run of 2026-12-06, after the crop was removed: Standard's page 896x469, Native's
   888x461, every other part's height equal). Chromium's window keeps 4 px of its own edge around the shell on every side, and
@@ -64,6 +65,14 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   case failed without comparing anything. It now names the picker's window and compares it (0.5 % apart here). And a window a
   loaded runner is still painting is waited for (two shots 400 ms apart agree), not photographed: the sweep's Volume part was
   the desktop, the window not yet drawn.
+- Fixed: **the Bring your files check could not read why a request was refused** (QEMU, `bring62_q.py` test 13): the check
+  asks rudolfd for another account's files and requires its 403, its reason ("another account's files are not yours to bring
+  in") and that no job started. rudolfd answered all three; the reason never reached the check: the helper that makes the
+  request preferred `curl` and fell back to BusyBox's `wget`, which on an error prints "server returned error: HTTP/1.1 403
+  Forbidden" and throws the body away, and the release's image has no `curl`. The helper is now a script in the guest: `curl`
+  where the image has it, otherwise a raw HTTP/1.0 request through BusyBox's `nc` (`CONFIG_NC=y`), whose reply comes whole --
+  status line, headers and body -- and ends when rudolfd closes the connection. The check itself is unchanged: the 403, the
+  words "not yours" and the job's untouched name, status and log are all still required.
 - Fixed: **the desktop's one-time move into the shell could be missed on a start** (the App links check, QEMU: the desktop came
   up without its shell, `shell:false`, while Chromium logged `kErrorAppNotInAllowlist`): `shell26.js` looked once, about 6 s
   after the page loaded, for rudolfd's handover of the page's data (`ready`) and Chromium's install of the shell from its file;
