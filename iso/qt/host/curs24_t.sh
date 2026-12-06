@@ -88,4 +88,14 @@ c = os.path.join(sys.argv[1], '.local/share/icons/rudolf-cursor/cursors')
 for n in ('default', 'hand2', 'xterm', 'watch', 'sb_v_double_arrow', 'crosshair', 'fleur'):
     assert os.path.exists(os.path.join(c, n)), n
 PY
+
+# (rudolfd's copy for the desktop: --out draws the theme again from the settings alone, with no home folder of the account's
+#  read for it, into the folder root made empty and gave the account; the same files as the home's)
+O4=$T/desk; H4=$T/h-out; mkdir -p $H4
+( unset HOME; $T/rudolf-cursor write --out $O4 --style rounded --wait dots --col tip --tip red --accent '#2563eb' --size 48 --no-x >$T/o.log 2>&1 ) \
+  && [ -f $O4/cursors/left_ptr ] && [ -f $O4/index.theme ] && grep -q 'Inherits=Adwaita' $O4/index.theme \
+  && $T/rudolf-cursor write --home $H4 --style rounded --wait dots --col tip --tip red --accent '#2563eb' --size 48 --no-x >/dev/null 2>&1 \
+  && cmp -s $O4/cursors/left_ptr $H4/.local/share/icons/rudolf-cursor/cursors/left_ptr \
+  && ok "7. the desktop's copy: --out, from the settings alone and with no home, the same theme" \
+  || no "7. the desktop's copy: --out, from the settings alone and with no home, the same theme" "$(cat $T/o.log)"
 exit $R

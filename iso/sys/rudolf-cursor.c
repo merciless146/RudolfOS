@@ -9,7 +9,9 @@
  *
  *   rudolf-cursor write --style classic|slim|rounded|outline --wait hourglass|ring|dots|prog
  *                       --col black|white|yellow|tip [--tip red|theme] [--mode normal|negative|comp]
- *                       [--accent #rrggbb] [--size 24|32|48|64|96|system] [--home DIR] [--no-x]
+ *                       [--accent #rrggbb] [--size 24|32|48|64|96|system] [--home DIR] [--out DIR] [--no-x]
+ *                       (--out DIR draws the same theme again into DIR: rudolfd's copy for the desktop, made from these
+ *                        settings alone, so root never reads a file of the account's home)
  *   rudolf-cursor tip --tip red|theme --mode normal|negative|comp --accent #rrggbb     (the point's colour)
  *   rudolf-cursor names                                                               (the theme's cursors, a line each)
  *
@@ -191,7 +193,7 @@ static int rm_rf(const char *p)
 int main(int argc, char **argv)
 {
 	const char *style = "classic", *wait = "hourglass", *col = "black", *ctip = "red", *ctipm = "normal", *accent = "#2563eb";
-	int size = 0; const char *home = getenv("HOME"); int nox = 0;
+	int size = 0; const char *home = getenv("HOME"), *out = NULL; int nox = 0;
 	if (argc < 2) return die("usage: rudolf-cursor write|tip|names ...", 0);
 	const char *cmd = argv[1];
 	for (int i = 2; i < argc; i++) {
@@ -206,6 +208,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(a, "--accent")) accent = argv[++i];
 		else if (!strcmp(a, "--size")) { const char *v = argv[++i]; size = !strcmp(v, "system") ? 0 : atoi(v); if (size && size != 24 && size != 32 && size != 48 && size != 64 && size != 96) return die("size", v); }
 		else if (!strcmp(a, "--home")) home = argv[++i];
+		else if (!strcmp(a, "--out")) out = argv[++i];
 		else return die("unknown option", a);
 	}
 	char tiphex[8] = "#ff2020", bodyhex[8] = "#111", linehex[8] = "#fff";
@@ -218,24 +221,31 @@ int main(int argc, char **argv)
 	double fill[3], line[3], tipc[3], *tipp = NULL;
 	cur_rgb(bodyhex, fill); cur_rgb(linehex, line); cur_rgb(tiphex, tipc);
 	if (!strcmp(col, "tip")) tipp = tipc;
-	if (!home || !*home) return die("no home folder", 0);
-	char dir[4096], cur[8300], idx[8300];
-	snprintf(dir, sizeof dir, "%s/.local/share/icons/%s", home, THEME);
-	snprintf(cur, sizeof cur, "%s/cursors", dir);
+	if (!out && (!home || !*home)) return die("no home folder", 0);
+	char dir[4096] = "", cur[8300], idx[8300];
+	if (home && *home) snprintf(dir, sizeof dir, "%s/.local/share/icons/%s", home, THEME);
 	int custom = strcmp(col, "black") || strcmp(style, "classic") || strcmp(wait, "hourglass");
 	if (!custom) {
 		/* ("System default": today's behaviour, so the theme goes and the resources name the image's own) */
-		rm_rf(dir);
-		if (!nox) xresources(FALLBACK, 0);
-		gtk_ini(home, FALLBACK, 24);
+		if (dir[0]) { rm_rf(dir); if (!nox) xresources(FALLBACK, 0); gtk_ini(home, FALLBACK, 24); }
 		return 0;
 	}
-	if (mkdir_p(cur)) return die("cannot make", cur);
-	snprintf(idx, sizeof idx, "%s/index.theme", dir);
-	FILE *f = fopen(idx, "w"); if (f) { fprintf(f, "[Icon Theme]\nName=Rudolf Cursor\nComment=Rudolf OS's cursors, drawn from the desktop's own shapes\nInherits=%s\n", FALLBACK); fclose(f); }
-	for (int d = 0; CURDEFS[d].shape; d++) if (write_cursor(cur, &CURDEFS[d], style, wait, fill, line, tipp)) return die("cannot write the theme in", cur);
-	if (!nox) xresources(THEME, size);
-	gtk_ini(home, THEME, size > 0 ? size : 24);
+	/* (the theme: in the account's home, and with --out drawn a second time into that folder, from these settings only. The
+	   folder may be one root made empty and gave the account's own user, for the desktop's copy: the home's files, and what
+	   they link to, are never read by root) */
+	const char *dst[2] = { dir, out };
+	for (int k = 0; k < 2; k++) {
+		if (!dst[k] || !*dst[k]) continue;
+		snprintf(cur, sizeof cur, "%s/cursors", dst[k]);
+		if (mkdir_p(cur)) return die("cannot make", cur);
+		snprintf(idx, sizeof idx, "%s/index.theme", dst[k]);
+		FILE *f = fopen(idx, "w"); if (f) { fprintf(f, "[Icon Theme]\nName=Rudolf Cursor\nComment=Rudolf OS's cursors, drawn from the desktop's own shapes\nInherits=%s\n", FALLBACK); fclose(f); }
+		for (int d = 0; CURDEFS[d].shape; d++) if (write_cursor(cur, &CURDEFS[d], style, wait, fill, line, tipp)) return die("cannot write the theme in", cur);
+	}
+	if (dir[0]) {
+		if (!nox) xresources(THEME, size);
+		gtk_ini(home, THEME, size > 0 ? size : 24);
+	}
 	printf("%s %s %s %s%s%s%s\n", THEME, style, wait, col, tipp ? " tip " : "", tipp ? tiphex : "", size > 0 ? "" : " (system size)");
 	return 0;
 }

@@ -339,7 +339,7 @@ static void au_env_cursor(int on, int size)
 static void au_cursor_theme(const char *id)
 {
 	unsigned uid = au_uid(id); if (!uid || home_nobind) { au_env_cursor(0, 0); return; }
-	char nm[32], h[300]; au_name(uid, nm, sizeof nm); snprintf(h, sizeof h, "%s/%s", au_homes, nm);
+	char nm[32]; au_name(uid, nm, sizeof nm);
 	char style[16] = "classic", wait[16] = "hourglass", col[8] = "black", tip[8] = "red", mode[10] = "normal", size[8] = "system", accent[8] = "#000000";
 	if (access(AU_CURSOR, X_OK)) return;   /* (a root without the writer: today's cursors) */
 	dls l;
@@ -365,17 +365,32 @@ static void au_cursor_theme(const char *id)
 		dls_close(&l);
 	}
 	int custom = strcmp(style, "classic") || strcmp(wait, "hourglass") || strcmp(col, "black") || strcmp(tip, "red") || strcmp(mode, "normal") || strcmp(size, "system");
-	char c[1300];
-	snprintf(c, sizeof c, "su -s /bin/sh %s -c 'set -a; . " AU_ENV "; set +a; exec " AU_CURSOR " write --style %s --wait %s --col %s --tip %s --mode %s --accent %s --size %s' </dev/null >>" RUN "/cursor.log 2>&1",
+	char c[1500];
+	/* (the desktop's copy: root makes its folder and gives it to the account's own user, who draws the theme into it again
+	   with the settings above. Root never reads the account's home, so a link the account puts there, between a check and a
+	   copy, is no way to root's files or to /run's room) */
+	snprintf(c, sizeof c, "rm -rf " RUN "/cursor " RUN "/cursor.size && mkdir -p " RUN "/cursor && chown %u:%u " RUN "/cursor", uid, uid);
+	if (run(c)) health_add("account", "the desktop's cursor folder could not be made for the account %.80s", id);
+	snprintf(c, sizeof c, "su -s /bin/sh %s -c 'set -a; . " AU_ENV "; set +a; exec " AU_CURSOR " write --out " RUN "/cursor --style %s --wait %s --col %s --tip %s --mode %s --accent %s --size %s' </dev/null >>" RUN "/cursor.log 2>&1",
 		nm, style, wait, col, tip, mode, accent, size);
 	if (run(c)) health_add("account", "the cursor theme could not be written for the account %.80s", id);
-	/* (the desktop's copy of it; also the size Native gives GTK, 0 when it is the system's) */
-	snprintf(c, sizeof c, "rm -rf " RUN "/cursor " RUN "/cursor.size; if [ -f '%s/.local/share/icons/rudolf-cursor/cursors/left_ptr' ]; then mkdir -p " RUN "/cursor && cp -a '%s/.local/share/icons/rudolf-cursor/.' " RUN "/cursor/ && chmod -R a+rX " RUN "/cursor && printf '%%d' %d > " RUN "/cursor.size; fi",
-		h, h, strcmp(size, "system") ? atoi(size) : 0);
+	/* (the desktop's own copy is the account's files: they must be readable by the user that runs the desktop, whatever the
+	   account's umask was) */
+	snprintf(c, sizeof c, "chmod -R a+rX " RUN "/cursor");
 	if (run(c)) {}
-	au_env_cursor(!access(RUN "/cursor/left_ptr", R_OK), atoi(size));
-	if (custom && !access("/usr/bin/flatpak", F_OK)) {
-		char f[400]; snprintf(f, sizeof f, "flatpak override --system --filesystem=xdg-data/icons/rudolf-cursor:ro --env=XCURSOR_THEME=rudolf-cursor --env=XCURSOR_SIZE=%d >/dev/null 2>&1", atoi(size) ? atoi(size) : 24);
+	/* (the size Native gives GTK's cursors, 0 when it is the system's) */
+	if (!access(RUN "/cursor/cursors/left_ptr", R_OK)) {
+		char v[16]; int n = snprintf(v, sizeof v, "%d", strcmp(size, "system") ? atoi(size) : 0);
+		int f = open(RUN "/cursor.size", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+		if (f >= 0) { if (write(f, v, (size_t)n) < 0) {} close(f); }
+	}
+	au_env_cursor(!access(RUN "/cursor/cursors/left_ptr", R_OK), atoi(size));
+	/* (1.6.4 Part 24: its own Flatpak apps get the theme folder and Xcursor's names for it, as the account's own setting
+	   (--user, run as the account): no one else's apps, and gone again with all of the settings the system's) */
+	if (!access("/usr/bin/flatpak", F_OK)) {
+		char f[800];
+		if (custom) snprintf(f, sizeof f, "su -s /bin/sh %s -c 'set -a; . " AU_ENV "; set +a; exec /usr/bin/flatpak override --user --filesystem=xdg-data/icons/rudolf-cursor:ro --env=XCURSOR_THEME=rudolf-cursor --env=XCURSOR_SIZE=%d' </dev/null >/dev/null 2>&1", nm, atoi(size) ? atoi(size) : 24);
+		else snprintf(f, sizeof f, "su -s /bin/sh %s -c 'set -a; . " AU_ENV "; set +a; exec /usr/bin/flatpak override --user --nofilesystem=xdg-data/icons/rudolf-cursor --unset-env=XCURSOR_THEME --unset-env=XCURSOR_SIZE' </dev/null >/dev/null 2>&1", nm);
 		if (run(f)) {}
 	}
 }
