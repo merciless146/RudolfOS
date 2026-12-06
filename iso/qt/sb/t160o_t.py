@@ -40,6 +40,9 @@ def out(*a):
 def ok(n, c, d=''):
     R.append(bool(c)); out(('PASS ' if c else 'FAIL ') + n + (' - ' + str(d)[-2000:] if d != '' and not c else ''))
 man = open(f'{REL}/manifest.txt').read(); mv = lambda k: re.search(rf'^{k} (.*)$', man, re.M).group(1)
+# (1.6.2 Part 31: the compressions the release's kernel reads, carried from its signed list: the custom build below takes
+#  this release's own layers, which are zstd, and make_release.py would otherwise take the kernel not to read them)
+SQ = (re.search(r'^squashfs (.*)$', man, re.M) or [None, ''])[1]
 MEM = int(os.environ.get('MEM', '3072')); W = os.path.abspath('w160r'); SER = int(mv('serial'))
 shutil.rmtree(W, ignore_errors=True); os.makedirs(W)
 def run_(a, **k): return subprocess.run(a, check=True, **k)
@@ -61,7 +64,8 @@ run_([sys.executable, f'{ISO}/pkgtools/rpk-tool.py', 'keygen', f'{W}/dev'], stdo
 DEVPUB = open(f'{W}/dev/rpk-signing.pub').read().strip()
 os.makedirs(f'{W}/cl'); [os.link(f'{REL}/{n}.sfs', f'{W}/cl/{n}.sfs') for n in ('base', 'chromium', 'desktop', 'modules')]
 run_([sys.executable, f'{ISO}/systools/make_release.py', '--layers', f'{W}/cl', '--kernel', f'{REL}/vmlinuz', '--out', f'{W}/cust', '--key', f'{W}/dev/rpk-signing.key',
-      '--serial', str(SER + 1), '--version', mv('version') + '-dev', '--chromium', mv('chromium'), '--kernel-version', mv('kernel')], stdout=subprocess.DEVNULL)
+      '--serial', str(SER + 1), '--version', mv('version') + '-dev', '--chromium', mv('chromium'), '--kernel-version', mv('kernel')]
+     + (['--squashfs', SQ] if SQ else []), stdout=subprocess.DEVNULL)
 CUST = f'{W}/cust/channel'
 # the custom build's own rudolf.efi: the official one without its signature (it starts with Secure Boot off)
 run_(['mcopy', '-n', '-i', f'{BOOT}@@{EOFF}', '::/EFI/rudolf/rudolf.efi', f'{W}/rudolf-off.efi'])
