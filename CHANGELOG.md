@@ -11,11 +11,34 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - Fixed: **Oracle's tabs cut off on the native desktop** (1.6.3 Part 31): since Oracle's own Chromium draws no strip of its own
   (its window unframed), the native desktop still cut 28 px from the top and 4 px from the sides of its window, as it did to hide
   Chromium's strip and edges, and so hid Oracle's own tab row. Nothing is cut now (Oracle's Tor windows too).
+- Fixed: **the Lite engine's picture check compared fonts, not the desktop** (the sweep's run of 2026-12-06: 39 of its 64
+  parts red, every text a few pixels narrower in Lite). The release ships DejaVu Sans and Liberation Sans and sets
+  `gtk-font-name=DejaVu Sans 10` (`iso/mkrootfs.sh`), but the check's runner installed only `fonts-dejavu-core`: with neither
+  Tahoma nor Arial there, Chromium drew the bar's 12 px bold text from DejaVu Sans Bold (105 px wide) and Lite from DejaVu Sans
+  Regular (93 px), and each Settings page and table inherited the difference. The check now installs the release's fonts and its
+  GTK font; with them it passes 32/32 here, light.
+- Fixed: **the Lite picture check's Save dialog was the one Part 22 replaced** (`litesame163_drv.js` still looked for
+  `.rmodal .rmbox`, but Notepad's Save is File Explorer's own picker now): its part was never found on Chromium's side, so the
+  case failed without comparing anything. It now names the picker's window and compares it (0.5 % apart here). And a window a
+  loaded runner is still painting is waited for (two shots 400 ms apart agree), not photographed: the sweep's Volume part was
+  the desktop, the window not yet drawn.
+- Fixed: **the desktop's one-time move into the shell could be missed on a start** (the App links check, QEMU: the desktop came
+  up without its shell, `shell:false`, while Chromium logged `kErrorAppNotInAllowlist`): `shell26.js` looked once, about 6 s
+  after the page loaded, for rudolfd's handover of the page's data (`ready`) and Chromium's install of the shell from its file;
+  on a start where either was still finishing it returned for good, so the shell waited for the next start. It now asks again,
+  a few seconds apart and for a bounded time, and still never before Rudolf OS is set up (Part 8, item 12). The policy's
+  allowlist refusal is unchanged and expected: newer Chromium force-installs an Isolated Web App by policy only when Google
+  lists it, so the shell is installed from its own file in developer mode, as the session already does.
 - Fixed: **Oracle's find check could press Escape before the find box had the keyboard on Native** (QEMU,
   `orafind61_t.sh`): the check clicked the box and sent Escape at once, and on a loaded runner Native's window took the click a
   moment afterwards, so the key went to the page and the bar stayed open ("shown 2 of 17"; the same test passed 16/16 on main's
   next run, and neither the bar nor Native's focus had changed). It now clicks until the caret is in the box and only then sends
   Escape; the check itself -- Escape closes the bar -- is unchanged.
+- Fixed: **the VPN check's page job drove a file picker the desktop no longer has** (Part 22, items 1-2: File Explorer is the one
+  file chooser): `vpn62_t.js` clicked "Choose a file…" and then waited 30 s for the old `<input type=file class=vpnf>`, so the job
+  failed at its second case on every run ("waiting for locator('.vpnf') to be visible"). It now writes the VPN's file into the
+  account's Documents and chooses it in File Explorer's own window (`.xpk`, as the Part 22 checks do); 24/24 here, with the same
+  checks of the file's name, its key never in the page and the administrator's password.
 - Fixed: **the native Task Manager's pictures could be taken while its page was being built again** (Part 39's comparison with the
   web one): the tab is rebuilt as each sample arrives, every second, so an X screenshot can fall between the old widgets' destruction
   and the repaint -- light's Performance picture showed half-built widgets, an old heading left behind and a two-line card measured

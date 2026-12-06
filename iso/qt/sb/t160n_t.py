@@ -9,6 +9,13 @@
 # rule: Native draws everything where Standard does). Pictures are compared with ../native/pxdiff.py; each is also
 # printed in the log as a small PNG in base64 (between "PNG name" and "END"), as the run's pictures cannot always be
 # downloaded.
+# The drive is set up before Standard starts (the page's "bd95setup", the wizard's last step, in the storage copy rudolfd
+# hands the page): 1.6.3 (Part 8, item 12) the move into the shell waits until Rudolf OS is set up, so on a drive that had
+# never been set up Standard stays the plain page for the whole run. That page answers (it is driven through its own port)
+# but its screen holds nothing here: from 2026-11-30 on, every frame of Standard is empty, so each area "differed" from a
+# black screen (99.995 %) -- while Native is drawn. This check's first pass (2026-11-16) had Standard in the shell, whose
+# restart carried the picture; a used computer is in the shell too, which is what Chromium mode is and what this compares
+# Native with. A frame that holds one colour is named as such in the log rather than scored.
 #   python3 t160n_t.py REL-DIR   (SB_PARTS and QEMU as for t160; root; QEMU_ACCEL=kvm where it can)
 import os, sys, time, re, subprocess, shutil, struct, json, base64, io
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE); ISO = os.path.dirname(QT)
@@ -31,6 +38,9 @@ def make_drive(path):
     start = 2048
     with open(path, 'wb') as f: f.truncate((start + DMB * 2048 + 2048) * 512); f.seek(510); f.write(b'\x55\xaa')
     T = os.path.abspath(path + '.tree'); shutil.rmtree(T, ignore_errors=True); os.makedirs(f'{T}/home/rudolf'); os.makedirs(f'{T}/etc')
+    # (set up: the wizard's last step, as a used computer has it -- see the note at the top; the page takes the copy
+    # rudolfd hands it at its start, and the session's shell_switch_setup_ok reads the same file)
+    open(f'{T}/home/rudolf/.rudolf-ls.json', 'w').write('{"gen":1,"data":{"bd95setup":"1"}}\n')
     d = f'{T}/os/system/a'; os.makedirs(d)
     for n in ('vmlinuz', 'base.sfs', 'chromium.sfs', 'desktop.sfs', 'modules.sfs', 'manifest.txt', 'manifest.sig'): shutil.copy(f'{REL}/{n}', f'{d}/{n}')
     open(f'{d}/RELEASE', 'w').write(f"serial {mv('serial')}\nversion {mv('version')}\nreleased {mv('released')}\nchromium {mv('chromium')}\nkernel {mv('kernel')}\nnotes test\n"); open(f'{d}/complete', 'w').write('1\n')
@@ -72,6 +82,11 @@ def boot(tag, std=True):
         o = sh_(g, "last=; same=0; i=0; while [ $i -lt 40 ]; do i=$((i+1)); v=$(timeout 20 cdp-eval 'Math.round(performance.timeOrigin)' 2>/dev/null | grep -o '\"value\":[0-9]*' | head -1); "
                    "if [ -n \"$v\" ] && [ \"$v\" = \"$last\" ]; then same=$((same+5)); else same=0; last=$v; fi; [ $same -ge 20 ] && break; sleep 5; done; echo \"SETTLED $same\"", 1100)
         js(INIT_JS)
+        # (set up, the page moves the browser into the shell by itself, a few seconds in: the desktop in the shell is what
+        # Chromium mode is on a used computer, and what this check compares Native with)
+        end = time.time() + 300
+        while time.time() < end and js("typeof SHELL!='undefined'&&!!SHELL", 30) is not True: time.sleep(5)
+        out('Standard: the desktop in the shell', js("JSON.stringify({shell:typeof SHELL!='undefined'&&!!SHELL,url:location.href})", 30))
     return vm, g, up, js
 def sh_(g, c, t=60):
     f = os.path.join(W, 'c.sh'); open(f, 'w').write(c + '\n'); g.put(f, '/tmp/c.sh', '644')
@@ -129,6 +144,12 @@ try:
     P['set'] = js("(()=>{const e=[...document.querySelectorAll('#pins > *')].find(b=>b.title=='Settings');if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.left+r.width/2),Math.round(r.top+r.height/2)]})()"); out('Settings pin:', P['set'])
     sv_s = sysview(g)
     std_desk = shot(vm, 'std-desktop'); std_h1 = shot(vm, 'std-second-screen', 1)
+    # (a baseline that holds nothing is named as such: every area would "differ" from a frame QEMU could not show)
+    try:
+        from PIL import Image as _Im
+        _c = _Im.open(std_desk).convert('RGB').getcolors(3) if std_desk else None
+        if _c is not None and len(_c) == 1: note('Standard\'s frame is one colour (nothing drawn into the screen)', _c[0])
+    except Exception as e: note('Standard\'s frame could not be read', e)
     js("settings('bt')"); time.sleep(12)
     P['win'] = js("(()=>{const w=[...document.querySelectorAll('.win')].filter(e=>e.offsetParent).pop();if(!w)return null;const r=w.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)]})()")
     P['nav'] = {k: js(f"(()=>{{const w=[...document.querySelectorAll('.win')].filter(e=>e.offsetParent).pop();if(!w)return null;const W=w.getBoundingClientRect();const l=[...w.querySelectorAll('*')].filter(x=>{{const r=x.getBoundingClientRect();return r.width&&r.right<W.left+260&&r.height<60&&x.textContent.includes({json.dumps(k)})}});if(!l.length)return null;const e=l.sort((a,b)=>{{const p=a.getBoundingClientRect(),q=b.getBoundingClientRect();return p.width*p.height-q.width*q.height}})[0];const r=e.getBoundingClientRect();return [Math.round(r.left+r.width/2),Math.round(r.top+r.height/2)]}})()") for k in ('Bluetooth', 'Volume Controls', 'Devices')}
