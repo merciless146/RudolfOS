@@ -197,7 +197,7 @@ addEventListener('message', e => {
       else h.load(!!m.loading, m.error || '') }
     else if (ev == 'title') h.title(String(m.title || ''));
     else if (ev == 'hover') { if (h.hover) h.hover(String(m.url || '').slice(0, 2000)) }   /* (1.6.1: where a link goes: "Goes To: …") */
-    else if (ev == 'focus') h.focus();
+    else if (ev == 'focus') { RT_KB = m.tid; h.focus() }
     else if (ev == 'find') { if (h.find) h.find({id: +m.id || 0, n: +m.n || 0, i: +m.i || 0, sel: typeof m.sel == 'string' ? m.sel.slice(0, 200) : undefined}) }   /* (1.6.1: find in page, orafind61.js) */
     else if (ev == 'close') h.close();
     else if (ev == 'keys') h.keys(String(m.k || ''));
@@ -234,8 +234,17 @@ function rtStill(t, img) {
   const ok = typeof img == 'string' && img.length < 8e6 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img);
   el.style.backgroundImage = ok ? 'url("' + img + '")' : ''; el.style.backgroundSize = ok ? '100% 100%' : ''; el.style.backgroundRepeat = ok ? 'no-repeat' : '';
 }
+/* 1.6.4 (docs/plan-1.6.4.md Part 25): with a real tab focused the keyboard stayed with the tab's page, so Oracle's menu
+   (a link's, from linkmenu64.js) could not be dismissed with Escape or driven with the arrows: they never reached it. While
+   one of the desktop's menus is open the desktop's page takes the keyboard (rtKBTake: rudolf-webkit's op blur), and the
+   real tab that had it gets it back when the menu closes (rtKBBack: op focus), as Chromium does. */
+let RT_KB = '';   /* the real tab whose page had the keyboard; '' when the desktop's own page has it */
+/* the desktop's own page takes the keyboard (a menu, the address bar, find in page); the tab that had it is handed back
+   by rtKBBack when that is done */
+function rtKBTake() { const t = RT_KB; RT_KB = ''; if (SHELL) shellSend({rudolfShell: 'tab', op: 'blur'}); return SHELL ? t : '' }
+function rtKBBack(tid) { if (SHELL && tid && RT.has(tid)) rtSend('focus', tid) }
 /* keyboard focus back to the desktop (Ctrl+L in a real tab goes to Oracle's address bar) */
-function rtBlur() { if (SHELL) shellSend({rudolfShell: 'tab', op: 'blur'}) }
+function rtBlur() { RT_KB = ''; if (SHELL) shellSend({rudolfShell: 'tab', op: 'blur'}) }
 /* 1.6.0 (plan-1.6.0 Part 21, the owner: everyone starts fresh): once on this computer, the websites every account had
    before (their name-keyed partitions) are forgotten; each account that had them is told once, in Oracle's words */
 function rtFresh160() {
