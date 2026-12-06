@@ -135,8 +135,9 @@ run() {
 	#  the click reaches Native's window a moment after xdotool returns. Click until the caret is in the box, as a person
 	#  would see it; the check itself is unchanged -- Escape closes the bar)
 	i=0
-	while [ "$(ow 'document.activeElement===W.body.querySelector(".ofq")' | tr -d '"')" != true ] && [ $i -lt 12 ]; do
-		set -- $(ow '(()=>{const r=W.body.querySelector(".ofq").getBoundingClientRect();return Math.round(r.left+r.width/2)+" "+Math.round(r.top+r.height/2)})()' | tr -d '"'); xdotool mousemove $(($1 + OX)) $(($2 + OY)) click 1; timeout 0.3 tail -f /dev/null; i=$((i+1))
+	while [ $i -lt 12 ]; do
+		set -- $(ow '(()=>{const r=W.body.querySelector(".ofq").getBoundingClientRect();return Math.round(r.left+r.width/2)+" "+Math.round(r.top+r.height/2)})()' | tr -d '"'); xdotool mousemove $(($1 + OX)) $(($2 + OY)) click 1; timeout 0.4 tail -f /dev/null; i=$((i+1))
+		[ "$(ow 'document.activeElement===W.body.querySelector(".ofq")' | tr -d '"')" = true ] && break
 	done
 	xdotool key Escape; w8 '[ "$(bar | cut -d" " -f1)" = hidden ]' 12
 	ok 'Escape: the bar closes' "$([ "$(bar | cut -d' ' -f1)" = hidden ] && echo 1)" "$(bar); focus: $(ow '(()=>{const a=document.activeElement;return a&&(a.className||a.tagName)})()' | tr -d '"')"
