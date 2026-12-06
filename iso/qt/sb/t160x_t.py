@@ -33,6 +33,7 @@ def out(*a):
 def ok(n, c, d=''):
     R.append(bool(c)); out(('PASS ' if c else 'FAIL ') + n + (' - ' + str(d)[-1500:] if d != '' and not c else ''))
 man = open(f'{REL}/manifest.txt').read(); mv = lambda k: re.search(rf'^{k} (.*)$', man, re.M).group(1)
+SQ = (re.search(r'^squashfs (.*)$', man, re.M) or [None, ''])[1]   # (1.6.2 Part 31: the compressions the release's kernel reads, carried as ci_release.sh and t161g_t.py do)
 DMB = 3400; DRV = os.path.abspath('int160x.img'); MEM = int(os.environ.get('MEM', '3072')); W = os.path.abspath('w160x')
 TOOL = f'{ISO}/pkgtools/rpk-tool.py'
 shutil.rmtree(W, ignore_errors=True); os.makedirs(W)
@@ -64,7 +65,8 @@ def build(n, abi, serial):
     run_([sys.executable, f'{ISO}/systools/verity.py', 'add', f'{L}/desktop.sfs', 'desktop'], stdout=subprocess.DEVNULL)
     shutil.rmtree(d)
     run_([sys.executable, f'{ISO}/systools/make_release.py', '--layers', L, '--kernel', f'{REL}/vmlinuz', '--out', f'{W}/o{n}', '--key', f'{W}/dev/rpk-signing.key',
-          '--serial', str(serial), '--version', mv('version') + f'-ext{n}', '--chromium', mv('chromium'), '--kernel-version', mv('kernel')], stdout=subprocess.DEVNULL)
+          '--serial', str(serial), '--version', mv('version') + f'-ext{n}', '--chromium', mv('chromium'), '--kernel-version', mv('kernel')]
+         + (['--squashfs', SQ] if SQ else []), stdout=subprocess.DEVNULL)
     return L, f'{W}/o{n}/channel', serial
 B1 = build(1, ABI1, SER + 1); B2 = build(2, ABI2, SER + 2)
 # ---- the extensions

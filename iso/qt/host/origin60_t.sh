@@ -51,7 +51,7 @@ gcc -w -o $T/p $T/p.c -lcrypto -ldl && o=$(RUDOLF_ORIGIN_FILE=$T/fork $T/p)
 ok "11. the devlink's put --url: the official releases and this build's own, nobody else's" "$([ "${o:-}" = 1100 ] && echo 0)" "${o:-not built}"
 ok "12. rudolfd and the updates helper refuse the fork's beta as a plain address too" "$(grep -q 'strstr(v, ob)' $I/sys/rudolfd.c && grep -q 'strstr(a\[1\], ob)' $I/sys/rudolf-updates.c && echo 0)"
 ok "13. rudolfd's origin: repo, repo_id, pages, official, library" "$(sed -n '/if (!strcmp(p, "origin"))/,/return; }/p' $I/sys/rudolfd.c | grep -q '"official' && grep -q 'rpk-sources' <(sed -n '/if (!strcmp(p, "origin"))/,/reply_json/p' $I/sys/rudolfd.c) && echo 0)"
-ok "14. written into every build (ci_release.sh and mkrootfs.sh), and part of base-src" "$(grep -q 'sh systools/origin.sh | sudo tee "$W/broot/etc/rudolf/origin"' $I/systools/ci_release.sh && grep -q 'origin.sh" > etc/rudolf/origin' $I/mkrootfs.sh && grep -q 'sys/origin.h systools/origin.sh' $I/systools/ci_release.sh && echo 0)"
+ok "14. written into every build (ci_release.sh and mkrootfs.sh), and part of base-src" "$(grep -q 'sh systools/origin.sh | sudo tee "$W/broot/etc/rudolf/origin"' $I/systools/ci_release.sh && grep -q 'origin.sh" > etc/rudolf/origin' $I/mkrootfs.sh && grep -E '^BSRC=' $I/systools/ci_release.sh | grep -q ' sys/origin.h ' && grep -E '^BSRC=' $I/systools/ci_release.sh | grep -q ' systools/origin.sh ' && echo 0)"
 
 # ---- nothing else names the official repository in a string (outside the recovery path and the official constants)
 L=$(grep -rn 'merciless146' $I/sys/*.c $I/sys/*.inc $R/desktop/*.js 2>/dev/null | grep -v ':[0-9]*:\s*\(#\|//\|/\*\| \*\)' | grep "[\"'\`][^\"'\`]*merciless146" \
