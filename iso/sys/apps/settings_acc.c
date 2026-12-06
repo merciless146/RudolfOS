@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "settings.h"
+#include "../cursor24.h"   /* 1.6.4 Part 24: the page's cursor shapes themselves (mkcursor.py, from base_v24.html CURS) */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-const-variable"
 #pragma GCC diagnostic ignored "-Wunused-variable"
@@ -96,22 +97,34 @@ static void rgb_of(const char *h, double *r, double *g2, double *b)
 	*r = (v >> 16 & 255) / 255.0; *g2 = (v >> 8 & 255) / 255.0; *b = (v & 255) / 255.0;
 }
 static double prev_px(void) { char *c = gs("csize"); double px = atof(c); g_free(c); if (!(px > 0)) px = gn("csize"); return fmin(48, px > 0 ? px : 24); }
+/* (1.6.4 Part 24: the Preview is the page's own shapes: the four pointer styles, then the four loading cursors, the animated
+   ones moving on a timer that runs only while the Preview is there) */
+static int PREV_FR; static guint CURS_T;
+static int prev_shape(int tile, const char *st, const char *wt)
+{
+	if (tile == 0) return !strcmp(st, "slim") ? CURSH_SLIM : !strcmp(st, "rounded") ? CURSH_ROUNDED : !strcmp(st, "outline") ? CURSH_OUTLINE : CURSH_ARROW;
+	if (tile == 4) return !strcmp(wt, "ring") ? CURSH_RING : !strcmp(wt, "dots") ? CURSH_DOTS : !strcmp(wt, "prog") ? CURSH_PROG : CURSH_WAIT;
+	return (int[]){ CURSH_ARROW, CURSH_SLIM, CURSH_ROUNDED, CURSH_OUTLINE, CURSH_WAIT, CURSH_RING, CURSH_DOTS, CURSH_PROG }[tile];
+}
 static gboolean prev_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
-	(void)w; (void)d; double z = s_z(), px = prev_px(), t = px + 6; char *col = gs("ccol"); const char *f = "#111", *st = "#fff";
-	for (guint i = 0; i < G_N_ELEMENTS(CURCOL); i++) if (!strcmp(CURCOL[i][0], col)) { f = CURCOL[i][1]; st = CURCOL[i][2]; }
-	double sc = px / 24, lw = fmax(1.1, 1.4 / fmax(1, sc / 2)), r, gg, b;
-	for (guint k = 0; k < G_N_ELEMENTS(CURS7); k++) { double x = k * (t + 6);
-		cairo_save(cr); cairo_scale(cr, z, z); if (!strcmp(col, "black")) cairo_set_source_rgb(cr, 0xe5 / 255.0, 0xe7 / 255.0, 0xeb / 255.0); else cairo_set_source_rgb(cr, 0x37 / 255.0, 0x41 / 255.0, 0x51 / 255.0);
+	(void)w; (void)d; double z = s_z(), px = prev_px(), t = px + 6;
+	char *col = gs("ccol"), *st = gs("cpst"), *wt = gs("cwait"), *tip = gs("ctip"), *tm = gs("ctipm"), *ac = gs("accent");
+	double body[3] = { 0x11 / 255.0, 0x11 / 255.0, 0x11 / 255.0 }, line[3] = { 1, 1, 1 }, tipc[3];
+	for (guint i = 0; i < G_N_ELEMENTS(CURCOL24); i++) if (!strcmp(CURCOL24[i][0], col)) { cur_rgb(CURCOL24[i][1], body); cur_rgb(CURCOL24[i][2], line); }
+	char th[8]; cur_tip_colour(tip, tm, ac, th); cur_rgb(th, tipc);
+	const double *tipp = !strcmp(col, "tip") ? tipc : NULL;
+	for (int k = 0; k < 8; k++) { double x = k * (t + 6); int sh = prev_shape(k, st, wt);
+		cairo_save(cr); cairo_scale(cr, z, z);
+		if (!strcmp(col, "black") || !strcmp(col, "tip")) cairo_set_source_rgb(cr, 0xe5 / 255.0, 0xe7 / 255.0, 0xeb / 255.0); else cairo_set_source_rgb(cr, 0x37 / 255.0, 0x41 / 255.0, 0x51 / 255.0);
 		s_rrect(cr, x, 0, t, t, 4); cairo_fill(cr);
-		/* (the picture, px by px, shown "contain" in the tile: t / 24 a unit of its viewBox) */
-		cairo_translate(cr, x, 0); cairo_scale(cr, t / 24, t / 24); const SetCur *c = &CURS7[k];
-		for (int o = 0; o < c->n; o++) { const double *p = c->p + o * 7; switch ((int)p[0]) { case 0: cairo_move_to(cr, p[1], p[2]); break; case 1: cairo_line_to(cr, p[1], p[2]); break; case 2: cairo_curve_to(cr, p[1], p[2], p[3], p[4], p[5], p[6]); break; default: cairo_close_path(cr); } }
-		cairo_set_fill_rule(cr, c->evenodd ? CAIRO_FILL_RULE_EVEN_ODD : CAIRO_FILL_RULE_WINDING); rgb_of(f, &r, &gg, &b); cairo_set_source_rgb(cr, r, gg, b); cairo_fill_preserve(cr);
-		rgb_of(st, &r, &gg, &b); cairo_set_source_rgb(cr, r, gg, b); cairo_set_line_width(cr, lw * 24 / px); cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND); cairo_stroke(cr); cairo_restore(cr); }
-	g_free(col); return TRUE;
+		cairo_translate(cr, x, 0); cairo_scale(cr, t / 24, t / 24);
+		cur_draw_frame(cr, &CURSHAPES[sh], PREV_FR % CURSHAPES[sh].frames, body, line, tipp);
+		cairo_restore(cr); }
+	g_free(col); g_free(st); g_free(wt); g_free(tip); g_free(tm); g_free(ac); return TRUE;
 }
-static void prev_size(void) { if (!PREV) return; double t = prev_px() + 6; gtk_widget_set_size_request(PREV, (int)lround((7 * (t + 6) - 6) * s_z()), (int)lround(t * s_z())); gtk_widget_queue_draw(PREV); p_relayout(); }
+static gboolean curs_tick(gpointer d) { (void)d; if (!PREV) { CURS_T = 0; return G_SOURCE_REMOVE; } PREV_FR++; gtk_widget_queue_draw(PREV); return G_SOURCE_CONTINUE; }
+static void prev_size(void) { if (!PREV) return; double t = prev_px() + 6; gtk_widget_set_size_request(PREV, (int)lround((8 * (t + 6) - 6) * s_z()), (int)lround(t * s_z())); gtk_widget_queue_draw(PREV); p_relayout(); }
 
 /* ================================================================== the link to Mouse and touchpad (settings31.js .mvmoved) */
 static const char MV1[] = "Pointer speed, the primary button, double-click speed, scroll speed and single-click opening are in ", MV2[] = "Mouse and touchpad", MV3[] = ".";
@@ -210,7 +223,7 @@ static gboolean sw_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	cairo_restore(cr); return TRUE;
 }
 /* ================================================================== the changes */
-static void on_sel(const char *v, void *d) { const char *k = d; if (!strcmp(k, "csize") && strcmp(v, "system")) set(k, g_strdup(v)); else if (!strcmp(k, "slowk") || !strcmp(k, "bounce") || !strcmp(k, "dwell") || !strcmp(k, "magz")) set(k, g_strdup(v)); else sets(k, v); if (!strcmp(k, "csize") || !strcmp(k, "ccol")) prev_size(); }
+static void on_sel(const char *v, void *d) { const char *k = d; if (!strcmp(k, "csize") && strcmp(v, "system")) set(k, g_strdup(v)); else if (!strcmp(k, "slowk") || !strcmp(k, "bounce") || !strcmp(k, "dwell") || !strcmp(k, "magz")) set(k, g_strdup(v)); else sets(k, v); if (!strcmp(k, "csize") || !strcmp(k, "ccol") || !strcmp(k, "cpst") || !strcmp(k, "cwait") || !strcmp(k, "ctip") || !strcmp(k, "ctipm")) prev_size(); }
 static void on_ck(int on, void *d)
 {
 	const char *k = d; setb(k, on); char *l = lang_now();
@@ -240,7 +253,7 @@ static void act(int what)
 	else if (what == 1) { for (int i = 0; i < NA; i++) { g_free(W_[i]); W_[i] = C_[i] ? g_strdup(C_[i]) : NULL; } KEEP = 1; set_show("acc"); p_footer_note("Changes reverted."); }
 	else { for (int i = 0; i < NA; i++) { g_free(W_[i]); W_[i] = g_strdup(ACCDEF[i][1]); } commit(1); char *l = lang_now(); snprintf(RUI.lang, sizeof RUI.lang, "%s", l); g_free(l); KEEP = 1; set_show("acc"); p_footer_note("Defaults restored."); }
 }
-static void gone(GtkWidget *w, gpointer d) { (void)w; (void)d; prev_end(); PREV = NULL; CAP.fx = NULL; TT.fx = NULL; }
+static void gone(GtkWidget *w, gpointer d) { (void)w; (void)d; prev_end(); if (CURS_T) { g_source_remove(CURS_T); CURS_T = 0; } PREV = NULL; CAP.fx = NULL; TT.fx = NULL; }
 
 void page_acc(void)
 {
@@ -252,7 +265,19 @@ void page_acc(void)
 		Cell *c = p_r2("Cursor size"); c_add(c, sel("csize", sv, sl, 6), 0, 0, 1); p_r2_more(c); }
 	{ static const char *const cv[] = { "black", "white", "yellow" }, *const cl[] = { "Black with white outline", "White with black outline", "High-contrast yellow" };
 		Cell *c = p_r2("Cursor color"); c_add(c, sel("ccol", cv, cl, 3), 0, 0, 1); p_r2_more(c); }
-	{ Cell *c = p_r2("Preview"); PREV = gtk_drawing_area_new(); g_signal_connect(PREV, "draw", G_CALLBACK(prev_draw), NULL); g_signal_connect(PREV, "destroy", G_CALLBACK(gone), NULL); prev_size(); c_add(c, PREV, 0, 0, 0); p_label_named("curprev", PREV); p_r2_more(c); }
+	/* (1.6.4 Part 24: the coloured tip, the pointer style and the loading cursor, as the page's Mouse and pointer rows) */
+	{ static const char *const cv[] = { "black", "white", "yellow", "tip" }, *const cl[] = { "Black with white outline", "White with black outline", "High-contrast yellow", "White with a coloured tip" };
+		Cell *c = p_r2("Cursor color"); c_add(c, sel("ccol", cv, cl, 4), 0, 0, 1); p_r2_more(c); }
+	{ static const char *const v[] = { "red", "theme" }, *const l[] = { "Bright red (#ff2020)", "Theme colour" };
+		Cell *c = p_r2("Tip colour"); c_add(c, sel("ctip", v, l, 2), 0, 0, 1); p_r2_more(c); }
+	{ static const char *const v[] = { "normal", "negative", "comp" }, *const l[] = { "Normal", "Negative", "Complementary" };
+		Cell *c = p_r2("Tip's theme mode"); c_add(c, sel("ctipm", v, l, 3), 0, 0, 1); p_r2_more(c); }
+	{ static const char *const v[] = { "classic", "slim", "rounded", "outline" }, *const l[] = { "Classic", "Slim", "Rounded", "Outline" };
+		Cell *c = p_r2("Pointer style"); c_add(c, sel("cpst", v, l, 4), 0, 0, 1); p_r2_more(c); }
+	{ static const char *const v[] = { "hourglass", "ring", "dots", "prog" }, *const l[] = { "Hourglass", "Spinning ring", "Pulsing dots", "Arrow + small spinner" };
+		Cell *c = p_r2("Loading cursor"); c_add(c, sel("cwait", v, l, 4), 0, 0, 1); p_r2_more(c); }
+	{ Cell *c = p_r2("Preview"); PREV = gtk_drawing_area_new(); g_signal_connect(PREV, "draw", G_CALLBACK(prev_draw), NULL); g_signal_connect(PREV, "destroy", G_CALLBACK(gone), NULL); prev_size();
+		if (!CURS_T) CURS_T = g_timeout_add(67, curs_tick, NULL); c_add(c, PREV, 0, 0, 0); p_label_named("curprev", PREV); p_r2_more(c); }
 	{ Cell *c = p_r2("Pointer helpers"); p_r2_top(c, 4); ck(c, "clocate", "Show where the pointer is when I press Ctrl"); c_line(c, 6); ck(c, "chide", "Hide the pointer while I type"); c_line(c, 6);
 		ck(c, "cclick", "Highlight clicks (blue = primary, orange = secondary)"); }
 	{ Mv *m = g_new0(Mv, 1); m->a = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(m->a), "mv", m, g_free); gtk_widget_add_events(m->a, GDK_BUTTON_PRESS_MASK);
