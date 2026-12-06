@@ -114,6 +114,7 @@ document.addEventListener('wheel', e => { if (captured) toDesk({rudolfShell: 'mw
      unfs                       (1.5.8) leave full screen, whichever tab has it (Task Manager and the power dialog come first)
      ruffle {cfg}               Ruffle for Flash content in pages: {on, urls, config} (as the extension's settings)
      find {text, mc, back, again, id} | findstop | findsel {id}   (1.6.1) find in page; answered by tabev find {id, n, i} or {id, sel}
+     seltext {id}               (1.6.4) the page's selected text: tabev sel {id, text} (at most 200 characters)
    shell -> desktop {rudolfShell: 'tabev', tid, ev, ...}
      nav {url, back, fwd}       the page's address changed (also inside the page); back/fwd: its own history
      load {loading}             title {title}       focus       close (the page closed itself)
@@ -126,7 +127,10 @@ document.addEventListener('wheel', e => { if (captured) toDesk({rudolfShell: 'mw
      flash                      Ruffle was loaded for Flash content in the page
      download {url, started}    the page started a download (Chromium saves it; the desktop files it)
      busy {id, m, f}            (1.5.9) m: sound or video is playing; f: text is typed into the page and not sent
-     notice {id}                (1.5.9) the button of a notice was pressed */
+     notice {id}                (1.5.9) the button of a notice was pressed
+     ctx {x, y, lk, lt, im, sel}  (1.6.3 Part 35; 1.6.4 Part 25) the page's right-click: where, and what was under
+                                it: the link (lk: its resolved address; http, https, mailto, tel and ftp only), its text
+                                (lt), an image's address (im), and whether a selection is not empty (sel) */
 const TABS = new Map();
 const NONCE = 'rudolf' + crypto.getRandomValues(new Uint32Array(2)).join('');
 let FW = {on: false}, RUFFLE = {on: false, urls: [], config: {}};
@@ -162,8 +166,18 @@ addEventListener('keydown',e=>{const c=e.ctrlKey||e.metaKey,k=SUB[e.code]&&e.ctr
 addEventListener('keydown',e=>{if(!e.isTrusted)return;const c=e.ctrlKey||e.metaKey;let a='';if(c&&!e.shiftKey&&!e.altKey&&e.code=='KeyF')a='cf';else if(!c&&!e.altKey&&e.code=='F3')a=e.shiftKey?'sf3':'f3';else if(c&&!e.altKey&&e.code=='KeyG')a=e.shiftKey?'sf3':'f3';
  if(a){e.preventDefault();e.stopImmediatePropagation();say({k:a})}},true);
 addEventListener('click',e=>{if(!e.isTrusted)return;const a=e.target&&e.target.closest&&e.target.closest('a[href^="tel:" i]');if(!a)return;e.preventDefault();e.stopImmediatePropagation();say({tel:String(a.getAttribute('href')).slice(4,80)})},true);
-/* 1.6.3 (Part 35): the page's right-click menu is Oracle's (View page source among it); the page's own is not shown */
-addEventListener('contextmenu',e=>{if(!e.isTrusted)return;e.preventDefault();e.stopImmediatePropagation();say({ctx:[e.clientX|0,e.clientY|0]})},true);
+/* 1.6.3 (Part 35): the page's right-click menu is Oracle's (View page source among it); the page's own is not shown.
+   1.6.4 (Part 25): it also says what was clicked, for a person's own click only: the link, resolved (http, https, mailto,
+   tel and ftp only; never javascript: or data:), at most 2,048 characters and its text (at most 200); an image's address;
+   whether a selection is not empty. A website can fake none of it: only a trusted click is read here. */
+addEventListener('contextmenu',e=>{if(!e.isTrusted)return;e.preventDefault();e.stopImmediatePropagation();
+ const m={ctx:[e.clientX|0,e.clientY|0]},ok=u=>typeof u=='string'&&u.length<=2048&&/^(https?|mailto|tel|ftp):/i.test(u);
+ const a=e.target&&e.target.closest&&e.target.closest('a[href],area[href]');
+ if(a){let h='';try{h=String(a.href||'')}catch(x){}if(ok(h)){m.lk=h;const t=String(a.textContent||'').replace(/\\s+/g,' ').trim().slice(0,200);if(t)m.lt=t}}
+ const im=e.target&&e.target.closest&&e.target.closest('img');
+ if(im){const s=String(im.currentSrc||im.src||'');if(s.length<=2048&&/^https?:\\/\\//i.test(s))m.im=s}
+ try{if(String(getSelection()||'').trim())m.sel=1}catch(x){}
+ say(m)},true);
 let t=null;const tt=()=>{if(document.title!==t){t=document.title;say({title:t})}};
 /* 1.6.1 (Part 10): F9 shows the page's article in Oracle's reader mode (and back), before the page sees it */
 addEventListener('keydown',e=>{if(e.isTrusted&&e.key=='F9'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();say({k:'f9'})}},true);
@@ -299,7 +313,7 @@ function tabEvents(t) {
     else if (typeof o.pws == 'string') pwSent(t, o.pws);   // (1.6.3, plan Part 7: a sign-in sent, under its pad)
     else if (o.pwf === 1 || o.pwf === 2) pwFocus(t, o.pwf);   // (1.6.3: a password field has the keyboard)
     else if (typeof o.tel == 'string') toTab(t.tid, 'tel', {num: o.tel.slice(0, 80)});   // (1.5.9, plan 7.3: a phone number clicked)
-    else if (Array.isArray(o.ctx)) toTab(t.tid, 'ctx', {x: o.ctx[0] | 0, y: o.ctx[1] | 0});   // (1.6.3 Part 35: the page's right-click menu)
+    else if (Array.isArray(o.ctx)) toTab(t.tid, 'ctx', {x: o.ctx[0] | 0, y: o.ctx[1] | 0, lk: typeof o.lk == 'string' ? o.lk.slice(0, 2048) : '', lt: typeof o.lt == 'string' ? o.lt.slice(0, 200) : '', im: typeof o.im == 'string' ? o.im.slice(0, 2048) : '', sel: o.sel ? 1 : 0});   // (1.6.3 Part 35: the page's right-click menu; 1.6.4 Part 25: the link, its text, an image, a selection)
   });
   f.addEventListener('focus', () => toTab(t.tid, 'focus'));
   f.addEventListener('close', () => toTab(t.tid, 'close'));
@@ -557,6 +571,7 @@ const TAB_OPS = {
     t.f.executeScript({code: '(' + PW_FILL.toString() + ')(' + JSON.stringify({o: origin, u: typeof m.user == 'string' ? m.user.slice(0, 200) : '', p: m.pw, g: !!m.gen}) + ')'})
       .then(r => toTab(t.tid, 'pwfilled', {id: m.id | 0, r: String(r && r[0] || 'none')})).catch(() => toTab(t.tid, 'pwfilled', {id: m.id | 0, r: 'none'})) },
   findsel: (m, t) => { t.f.executeScript({code: '(' + FIND_FN.toString() + ')({sel:1})'}).then(r => { const x = r && r[0]; if (x && typeof x.sel == 'string') toTab(t.tid, 'find', {id: m.id | 0, sel: x.sel.slice(0, 200)}) }).catch(() => {}) },
+  seltext: (m, t) => { t.f.executeScript({code: 'String((getSelection() && getSelection().toString()) || "")'}).then(r => { const x = r && r[0]; if (typeof x == 'string') toTab(t.tid, 'sel', {id: m.id | 0, text: x.slice(0, 200)}) }).catch(() => {}) },   // (1.6.4 Part 25: the selected text, for Copy and Search in the page's menu)
   place: (m, t) => place(t, rect(m.r), Array.isArray(m.vis) ? m.vis.map(rect).filter(Boolean) : null, m.z),
 };
 function onTab(m) {

@@ -208,7 +208,10 @@ addEventListener('message', e => {
     /* 1.6.3 (plan-1.6.3 Part 35): View page source: the page's HTML as it was sent again, fetched in the tab's own
        session; and the page's right-click, for Oracle's menu (View page source among it) */
     else if (ev == 'source') { if (h.source) h.source({id: +m.id || 0, ok: !!m.ok, text: typeof m.text == 'string' ? m.text.slice(0, 10 * 1024 * 1024) : '', cut: !!m.cut, status: +m.status || 0, why: String(m.why || '').slice(0, 120)}) }
-    else if (ev == 'ctx') { if (h.ctx) h.ctx(+m.x || 0, +m.y || 0) }
+    /* 1.6.4 (plan-1.6.4.md Part 25): the page's right-click says what was under it too: the link (its resolved
+       address), its text, an image's address, whether a selection is not empty */
+    else if (ev == 'ctx') { if (h.ctx) h.ctx(+m.x || 0, +m.y || 0, {lk: typeof m.lk == 'string' ? m.lk.slice(0, 2048) : '', lt: typeof m.lt == 'string' ? m.lt.slice(0, 200) : '', im: typeof m.im == 'string' ? m.im.slice(0, 2048) : '', sel: !!m.sel}) }
+    else if (ev == 'sel') { if (h.sel) h.sel(+m.id || 0, typeof m.text == 'string' ? m.text.slice(0, 200) : '') }   // 1.6.4 (Part 25): the selected text the page's menu asked for
     else if (ev == 'notice') { const w = RT_NOTICE.get(+m.id); if (w) { RT_NOTICE.delete(+m.id); w(m.tid) } }   // 1.5.9: a notice's button
     else if (ev == 'tel') { if (typeof telOpen == 'function') telOpen(m.num) }   // 1.5.9 (plan 7.3): a phone number clicked in a tab
     else if (ev == 'pwsave' || ev == 'pwfocus' || ev == 'pwfilled') { if (typeof opwEvent == 'function') opwEvent(m.tid, t, ev, m) }   // 1.6.3 (plan Part 7): Oracle's passwords (orapw63.js)

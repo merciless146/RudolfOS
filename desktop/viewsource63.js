@@ -119,15 +119,17 @@ function vsSource(c) {
     if (!/^(https?|file|about):/i.test(u)) { say('There is no source to look at here.'); return 0 }
     open(u, t); return 1;
   }
-  /* the page's right-click menu: the tab's keys, and View page source */
-  function menu(x, y) {
+  /* the page's right-click menu: on a link, an image or a selection the items of 1.6.4's Part 25 (linkmenu64.js);
+     elsewhere the tab's keys, and View page source */
+  function menu(x, y, o, tab) {
     if (typeof cmenu != 'function') return;
+    if (typeof oraCtxMenu == 'function' && oraCtxMenu(x, y, o, tab, win)) return;   /* (1.6.4 Part 25) */
     cmenu(x, y, [['Back', () => key_(c.back), c.canBack && c.canBack()], ['Forward', () => key_(c.fwd), c.canFwd && c.canFwd()],
       ['Reload', () => key_('f5')], '-', ['Copy address', () => { try { navigator.clipboard.writeText(cur()) } catch (e) {} }],
       ['View page source', here]], {title: 'Page'});
   }
   const key_ = a => { try { c.keyTab && c.keyTab(a) } catch (e) {} };
-  const win = {here, open, load: vsLoad, menu, tabs, newTab, T, cur};
+  const win = {here, open, load: vsLoad, menu, tabs, newTab, T, cur, W: c.W, say};
   VS_WINS.add(win);
   return win;
 }
@@ -143,8 +145,11 @@ addEventListener('message', e => {
   if (d.vsready) { const k = vsKey(String(d.u || w.cur())); if (VS_STATE.has(k)) { const s = VS_STATE.get(k); if (typeof s.text != 'string' && !s.loading) w.load(k); vsPush(w.tabs, k) } }
   else if (typeof d.vsopen == 'string') { if (/^https?:\/\//i.test(d.vsopen) && !/^\s*javascript:/i.test(d.vsopen)) w.newTab(d.vsopen) }
   else if (Array.isArray(d.ctx)) {
+    /* (1.6.4 Part 25, Claude's review of it, item 5: the menu is for Oracle's own page only -- a website loaded in a frame can
+       post this too, and it got Oracle's menu (the page's, or a link's of its choosing) with no click at all) */
+    if (!owner.t || owner.t.real || !owner.t.fr || !owner.t.fr.hasAttribute('srcdoc')) return;
     let x = +d.ctx[0] || 0, y = +d.ctx[1] || 0;
-    if (owner.t && owner.t.fr) { const r = owner.t.fr.getBoundingClientRect(); x += r.left; y += r.top }
-    w.menu(x, y);
+    { const r = owner.t.fr.getBoundingClientRect(); x += r.left; y += r.top }
+    w.menu(x, y, {lk: d.lk, lt: d.lt, im: d.im, sel: d.sel}, owner.t);
   }
 });

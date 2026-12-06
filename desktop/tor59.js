@@ -39,6 +39,11 @@ function torBar(W,text,err,cancel){let d=W.body.querySelector('.otorbar');
 /* the tabs to take along (a new tab's start page as itself) */
 const torUrls=ctx=>{const L=(ctx.urls()||[]).filter(TOR_URL_OK).map(u=>/^about:home/.test(u)?'about:home':u);return L.length?L.slice(0,12):['about:home']};
 const torQs=L=>L.map(u=>'url='+encodeURIComponent(u)).join('&');
+/* (1.6.4 Part 25, Claude's review of it, item 4) the one window outside Tor that Oracle's "Open outside Tor?" was answered yes
+   to: a token, made here and used once by browser(). Before, any caller's browser(u,{norm:1}) left Tor without a word; now
+   that alone does nothing (the window stays in Tor), and only an answer does. */
+let TOR_OUT = 0;
+function torOutWin(u, priv) { TOR_OUT = (Math.random() * 1e9 | 0) + 1; browser(u, {norm: TOR_OUT, priv: priv ? 1 : 0}) }
 /* a Tor window with these tabs: the native desktop's, or on Standard rudolfd's */
 async function torOpenWin(L){if(torNative()){oaPost({op:'tor',url:L.join('\n')});return}
  if(!torWin())await torHand();await rdPost('torwin/open?'+torQs(L));torBackPoll()}
@@ -88,7 +93,10 @@ if(torWin()){
  {let said=0;const bye=()=>{if(said)return;said=1;try{rdPost('tor/stop').catch(()=>{})}catch(e){}};
   const mo=new MutationObserver(()=>{if(OA.main&&!OA.main.el.isConnected){mo.disconnect();bye()}});mo.observe(document.documentElement,{childList:true,subtree:true});addEventListener('pagehide',bye)}
  /* new windows from it stay Tor windows (Ctrl+N, a link opened in a new window, New private tab) */
- if(typeof browser=='function'){const _b=browser;browser=function(u,bo){if(OA.main&&OA.main.el&&OA.main.el.isConnected){torOpenWin([TOR_URL_OK(u)?u:'about:home']).catch(()=>{});return null}
+ if(typeof browser=='function'){const _b=browser;browser=function(u,bo){if(bo&&bo.norm){const t=TOR_OUT;TOR_OUT=0;
+   if(t&&bo.norm===t)return _b.call(this,u,bo.priv?{priv:1}:{});   /* (1.6.4 Part 25: the answered question's one window outside Tor) */
+   bo=Object.assign({},bo,{norm:0})}   /* (not that answer: everything else here stays in Tor) */
+  if(OA.main&&OA.main.el&&OA.main.el.isConnected){torOpenWin([TOR_URL_OK(u)?u:'about:home']).catch(()=>{});return null}
   return _b.call(this,u,Object.assign({},bo||{},{priv:1,tor:1}))}}
  if(typeof oraclePrivate=='function'){const _p=oraclePrivate;oraclePrivate=function(u){if(OA.main&&OA.main.el&&OA.main.el.isConnected){if(OA.main.oNewTab)OA.main.oNewTab(u||null);return OA.main}return _p.apply(this,arguments)}}
  /* (Standard) no native desktop reads this window's messages: it is an Oracle page of its own (its notifications in it), and
