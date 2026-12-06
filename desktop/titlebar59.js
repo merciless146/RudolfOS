@@ -46,7 +46,7 @@ html.tws-retro .win>.body{border-radius:0!important}
  const d=document.createElement('div');
  d.innerHTML=`<h4 class='sh4'>Title bars</h4><div class='r2 twgrp'><label for='dtws'>Style</label><select id='dtws'>${TB_STYLES.map(([k,n])=>optH(k,n,S.twstyle||'standard')).join('')}</select>
   <label for='dtwm'>Colour</label><div><select id='dtwm' aria-label='Which colour'>${ACMODES.map(([k,n])=>optH(k,n,S.twacm||'normal')).join('')}</select>
-  <div class='msg'>The title bar of the window you are using takes the accent colour: Normal is the accent colour; Negative is its negative; Complementary is the colour opposite it on the colour wheel. The styles are the taskbar's.</div>
+  <div class='msg'>The title bar of the window you are using takes the accent colour: Normal is the accent colour; Negative is the opposite colour made pale (or deep, for a light accent); Complementary is the colour opposite it on the colour wheel. The styles are the taskbar's.</div>
   <div class='twprev' aria-hidden='true'><div class='win act'><div class='tb'><span>⚙️</span><span class='t'>Active window</span><button class='mn' tabindex='-1'>_</button><button class='mx' tabindex='-1'>□</button><button class='cl' tabindex='-1'>✕</button></div><div class='body'></div></div>
   <div class='win'><div class='tb'><span>📝</span><span class='t'>Another window</span><button class='mn' tabindex='-1'>_</button><button class='mx' tabindex='-1'>□</button><button class='cl' tabindex='-1'>✕</button></div><div class='body'></div></div></div></div></div>`;
  tg.after(...d.children);

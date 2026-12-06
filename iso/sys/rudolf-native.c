@@ -271,7 +271,8 @@ static RGB hsl2rgb(double h, double s, double l)
 }
 static RGB variant(RGB c, const char *mode)
 {
-	if (mode && !strcmp(mode, "negative")) { RGB o = { 1 - c.r, 1 - c.g, 1 - c.b }; return o; }
+	/* (1.6.3, the owner 2026-12-06) Negative: the opposite hue, its lightness moved to the other end (accent56.js acVariant) */
+	if (mode && !strcmp(mode, "negative")) { double h, s, l; rgb2hsl(c, &h, &s, &l); return hsl2rgb(h + 180, s, l < 62 ? 82 : 26); }
 	if (mode && !strcmp(mode, "comp")) { double h, s, l; rgb2hsl(c, &h, &s, &l); return hsl2rgb(h + 180, s, l); }
 	return c;
 }

@@ -1,7 +1,7 @@
 /* ===== Rudolf OS 1.5.6: the accent colour on the taskbar and the desktop icons; 16 accent colours =====
    Settings › Display Properties › Colours and theme. Each place has its own tick box and its own choice of colour:
    - Normal: the accent colour itself;
-   - Negative: its negative (each of red, green and blue turned over: 255 minus the value);
+   - Negative: the opposite hue, pale (deep for a light accent) (1.6.3: was the RGB negative, too near Complementary);
    - Complementary: the colour opposite it on the colour wheel (the hue turned by 180°, the same saturation and
      lightness).
    The taskbar takes the colour as its background, with white or black writing, whichever reads better. The desktop
@@ -23,7 +23,10 @@ const ACCENTS=[['#dc2626','Red'],['#ea580c','Orange'],['#d97706','Amber'],['#ca8
  ['#0284c7','Sky'],['#2563eb','Blue'],['#4f46e5','Indigo'],['#9333ea','Purple'],['#c026d3','Fuchsia'],['#db2777','Pink'],['#92400e','Brown'],['#475569','Slate']];
 const ACMODES=[['normal','Normal'],['negative','Negative'],['comp','Complementary']];
 function acVariant(hex,mode){const o=icHex2rgb(hex);if(!o)return hex;
- if(mode=='negative')return'#'+o.map(v=>(255-v).toString(16).padStart(2,'0')).join('');
+ /* (1.6.3, the owner 2026-12-06: Negative and Complementary must differ) Negative is the opposite hue with its lightness moved to
+    the other end: pale for an accent of ordinary lightness, deep for a light one. The plain RGB negative landed on almost the
+    same colour as Complementary for most accents (blue: #da9c14 against #ebad25); this one stays clearly apart for all 16 */
+ if(mode=='negative'){const[h,s,l]=icRgb2hsl(...o);return icHsl2hex(h+180,s,l<62?82:26)}
  if(mode=='comp'){const[h,s,l]=icRgb2hsl(...o);return icHsl2hex(h+180,s,l)}
  return'#'+o.map(v=>v.toString(16).padStart(2,'0')).join('')}
 /* white or black writing on a colour: whichever has the higher contrast (WCAG relative luminance) */
@@ -91,7 +94,7 @@ html.tbs-retro #bar #wsw button.on{background:var(--tbbt)!important}
  const lab=document.createElement('label');lab.textContent='Accent colour on';const d=document.createElement('div');d.className='acplaces';
  d.innerHTML=`<div class='acrow'>${ckH('dtbac','The taskbar',!!S.tbac)} ${sel('dtbacm',S.tbacm||'normal')}</div>
   <div class='acrow'>${ckH('dicac','The desktop icons',!!S.icac)} ${sel('dicacm',S.icacm||'normal')}</div>
-  <div class='msg acmsg'>Normal is the accent colour; Negative is its negative; Complementary is the colour opposite it on the colour wheel. The desktop icons are Rudolf's own icons (apps' own pictures stay as they are).</div>`;
+  <div class='msg acmsg'>Normal is the accent colour; Negative is the opposite colour made pale (or deep, for a light accent); Complementary is the colour opposite it on the colour wheel. The desktop icons are Rudolf's own icons (apps' own pictures stay as they are).</div>`;
  box.after(lab);lab.after(d);
  const q=s=>d.querySelector(s),sync=()=>{q('#dtbacm').disabled=!q('#dtbac').checked;q('#dicacm').disabled=!q('#dicac').checked;
   const m=q('.acmsg');if(m)m.dataset.emoji=S.icons==='emoji'?'1':'';if(q('#dicac').checked&&S.icons==='emoji')m.textContent='The desktop icons take the colour with Rudolf icons (Icons, below); Emoji keep their own colours.'};
