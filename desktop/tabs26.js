@@ -243,6 +243,9 @@ let RT_KB = '';   /* the real tab whose page had the keyboard; '' when the deskt
    by rtKBBack when that is done */
 function rtKBTake() { const t = RT_KB; RT_KB = ''; if (SHELL) shellSend({rudolfShell: 'tab', op: 'blur'}); return SHELL ? t : '' }
 function rtKBBack(tid) { if (SHELL && tid && RT.has(tid)) rtSend('focus', tid) }
+/* a pointer on the desktop's own page means the person has left the tab (a click in a tab never reaches this page), so a
+   menu opened here cannot hand the keyboard back to a tab they are no longer in */
+addEventListener('pointerdown', () => { RT_KB = '' }, true);
 /* keyboard focus back to the desktop (Ctrl+L in a real tab goes to Oracle's address bar) */
 function rtBlur() { RT_KB = ''; if (SHELL) shellSend({rudolfShell: 'tab', op: 'blur'}) }
 /* 1.6.0 (plan-1.6.0 Part 21, the owner: everyone starts fresh): once on this computer, the websites every account had
