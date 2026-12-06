@@ -90,8 +90,8 @@ for n in ('default', 'hand2', 'xterm', 'watch', 'sb_v_double_arrow', 'crosshair'
 PY
 
 # (rudolfd's copy for the desktop: --out draws the theme again from the settings alone, with no home folder of the account's
-#  read for it, into the folder root made empty and gave the account; the same files as the home's)
-O4=$T/desk; H4=$T/h-out; mkdir -p $H4
+#  read for it, into the theme's own folder in an icons folder, which root made and gave the account; the same files as the home's)
+I8=$T/icons; O4=$I8/rudolf-cursor; H4=$T/h-out; mkdir -p $I8 $H4
 ( unset HOME; $T/rudolf-cursor write --out $O4 --style rounded --wait dots --col tip --tip red --accent '#2563eb' --size 48 --no-x >$T/o.log 2>&1 ) \
   && [ -f $O4/cursors/left_ptr ] && [ -f $O4/index.theme ] && grep -q 'Inherits=Adwaita' $O4/index.theme \
   && $T/rudolf-cursor write --home $H4 --style rounded --wait dots --col tip --tip red --accent '#2563eb' --size 48 --no-x >/dev/null 2>&1 \
@@ -114,13 +114,8 @@ int main(void)
 	return 0;
 }
 C
-I8=$T/icons
-if gcc -O2 -w -o $T/xcl $T/xcl.c -lXcursor 2>$T/xclcc && mkdir -p $I8 \
-  && $T/rudolf-cursor write --out $I8/rudolf-cursor --style rounded --size 48 --no-x >/dev/null 2>&1; then
-  XCURSOR_PATH=$I8 XCURSOR_THEME=rudolf-cursor XCURSOR_SIZE=48 $T/xcl >$T/xcl.out 2>&1 \
-    && ok "8. the name resolves as XCURSOR_PATH's icons folder + the theme's name ($(cat $T/xcl.out))" \
-    || no "8. the name resolves as XCURSOR_PATH's icons folder + the theme's name" "$(cat $T/xcl.out)"
-else
-  no "8. the name resolves as XCURSOR_PATH's icons folder + the theme's name" "$(cat $T/xclcc 2>/dev/null)"
-fi
+gcc -O2 -w -o $T/xcl $T/xcl.c -lXcursor 2>$T/xclcc \
+  && XCURSOR_PATH=$I8 XCURSOR_THEME=rudolf-cursor XCURSOR_SIZE=48 $T/xcl >$T/xcl.out 2>&1 \
+  && ok "8. the name resolves as XCURSOR_PATH's icons folder + the theme's name ($(cat $T/xcl.out))" \
+  || no "8. the name resolves as XCURSOR_PATH's icons folder + the theme's name" "$(cat $T/xcl.out $T/xclcc 2>/dev/null)"
 exit $R
