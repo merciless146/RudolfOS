@@ -31,7 +31,7 @@ env:
   CSP_ENFORCE: ${{ (github.event_name != 'workflow_dispatch' || inputs.enforce) && '1' || '0' }}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   wall:
     runs-on: ubuntu-24.04
