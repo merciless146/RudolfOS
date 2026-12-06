@@ -7,7 +7,7 @@
 name: Lite engine check
 on:
   push:
-    paths: ['iso/sys/rudolf-webkit.c', 'iso/qt/webkit/links60_ci.py', 'iso/qt/webkit/files61_ci.py', 'iso/sys/rudolf-portal.c', 'desktop/linux26.js', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/qt/host/native59_t.sh', 'iso/qt/host/bgpage161_t.sh', 'iso/qt/host/chunks161_t.sh', 'iso/qt/host/rest161_t.sh', 'desktop/rest61.js', 'iso/qt/host/lean161_t.sh', 'desktop/lean61.js', 'iso/qt/host/apppage161_t.sh', 'desktop/oapage61.py', 'desktop/build19.py', 'desktop/svc60.js', 'iso/qt/host/hwcnative160_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/xwmclient.c', 'iso/qt/host/csd161_t.sh', 'iso/sys/rudolf-display.c', 'desktop/oneapp59.js', 'iso/qt/webkit/webrtc59_ci.py', 'iso/systools/addwebkit.sh', 'iso/qt/host/vagst163_t.sh', '.github/workflows/webkit-check.yml', 'iso/qt/webkit/**', 'iso/sys/capfix.h', 'iso/systools/mkpipewire.sh', 'iso/systools/pwconf/**', 'iso/sys/root/usr/lib/rudolf/sound', 'iso/sys/root/usr/lib/rudolf/camera', 'desktop/oneapp59.js', 'desktop/engine57.js', 'desktop/styles25.css', 'iso/qt/native/same_rd.py', 'iso/qt/native/pxdiff.py']
+    paths: ['iso/sys/rudolf-webkit.c', 'iso/qt/webkit/links60_ci.py', 'iso/qt/webkit/ctx164_ci.py', 'iso/qt/webkit/files61_ci.py', 'iso/sys/rudolf-portal.c', 'desktop/linux26.js', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/qt/host/native59_t.sh', 'iso/qt/host/bgpage161_t.sh', 'iso/qt/host/chunks161_t.sh', 'iso/qt/host/rest161_t.sh', 'desktop/rest61.js', 'iso/qt/host/lean161_t.sh', 'desktop/lean61.js', 'iso/qt/host/apppage161_t.sh', 'desktop/oapage61.py', 'desktop/build19.py', 'desktop/svc60.js', 'iso/qt/host/hwcnative160_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/xwmclient.c', 'iso/qt/host/csd161_t.sh', 'iso/sys/rudolf-display.c', 'desktop/oneapp59.js', 'iso/qt/webkit/webrtc59_ci.py', 'iso/systools/addwebkit.sh', 'iso/qt/host/vagst163_t.sh', '.github/workflows/webkit-check.yml', 'iso/qt/webkit/**', 'iso/sys/capfix.h', 'iso/systools/mkpipewire.sh', 'iso/systools/pwconf/**', 'iso/sys/root/usr/lib/rudolf/sound', 'iso/sys/root/usr/lib/rudolf/camera', 'desktop/oneapp59.js', 'desktop/engine57.js', 'desktop/styles25.css', 'iso/qt/native/same_rd.py', 'iso/qt/native/pxdiff.py']
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
@@ -113,6 +113,13 @@ jobs:
           export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 HOME=$RUNNER_TEMP/home3; mkdir -p $HOME
           python3 iso/qt/webkit/links60_ci.py ./rudolf-webkit | tee links-result.txt; r=${PIPESTATUS[0]}
           echo "::notice title=App links in WebKit::$(tail -1 links-result.txt) — $(grep -E '^FAIL' links-result.txt | tr '\n' '|' | sed 's/::/: /g')"; exit $r
+      - name: Oracle's menu on a right-click in Lite (1.6.4, docs/plan-1.6.4.md Part 25)
+        run: |
+          # (a page script's contextmenu listener that calls preventDefault() stops WebKit's context-menu signal: then Lite sent
+          #  {x, y} only and a link's menu had none of Part 25's items. This one right-clicks for real and reads the message.)
+          export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 HOME=$RUNNER_TEMP/home5; mkdir -p $HOME
+          python3 iso/qt/webkit/ctx164_ci.py ./rudolf-webkit | tee ctx-result.txt; r=${PIPESTATUS[0]}
+          echo "::notice title=Oracle's right-click menu in Lite::$(tail -1 ctx-result.txt) — $(grep -E '^FAIL' ctx-result.txt | cut -c1-200 | tr '\n' '|' | sed 's/::/: /g')"; exit $r
       - name: File dialogs in rudolf-webkit (1.6.1, the owner's Vivobook freeze of 2026-11-17)
         run: |
           sudo apt-get install -y -qq xdotool x11-utils >/dev/null
