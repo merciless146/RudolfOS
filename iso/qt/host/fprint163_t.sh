@@ -101,6 +101,14 @@ ok "17. a waiting finger cancelled (409 cancelled), not counted" "$(has "$o" '40
 mv $T/fpstate $T/fpstate.was
 o=$(v 11 uBobC3d4); ok "18. the first sign-in after a restart: no finger, the password (423 restart), the reader not even asked" "$(has "$o" '423')$(has "$o" '"why":"restart"')" "$o"
 mv $T/fpstate.was $T/fpstate
+# (1.6.3 Part 25: the page signs out the account whose session it is, and another account's folder is refused while one is signed
+# in: Ann signed in above, as the page does when she adds her own fingers, so Bob's folder is another account's here and this
+# sign-out is refused. Bob then signs in again as the page's own session (its home/unlock with session=1) before signing out. The
+# refusal is checked too: it is Part 25's rule, not a fault of the lock.)
+o=$(api "POST home/lock?acct=uBobC3d4")
+ok "18c. another account's folder: its sign-out is refused while Ann is the desktop's session (1.6.3 Part 25)" "$(has "$o" '403')$(has "$o" 'another account')" "$o"
+o=$(api "POST home/unlock?acct=uBobC3d4&session=1 <$T/bobkey.b")
+ok "18d. Bob signs in again, the desktop's own session, before signing out" "$(has "$o" '200 OK')" "$o"
 o=$(api "POST home/lock?acct=uBobC3d4")
 ok "19. Bob signs out: his prints are unreadable, even to root (their names encrypted)" "$(has "$o" '200 OK')$(ls $M/fprint/uBobC3d4 | grep -qx right-index || echo 1)$(cat $M/fprint/uBobC3d4/* 2>/dev/null | grep -c . | grep -qx 0 && echo 1)" "$(ls $M/fprint/uBobC3d4)"
 o=$(v 11 uBobC3d4); ok "...and a finger is refused (423 restart: signing out ended it)" "$(has "$o" '423')$(has "$o" '"why":"restart"')" "$o"
