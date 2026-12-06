@@ -113,11 +113,14 @@ run() {
 	# a second window with two tabs, closed; Ctrl+Shift+T in the first brings it back as a window
 	pg "browser('${SITE}C.html'),1" >/dev/null
 	w8 '[ "$(evp $PORT ${SITE}C.html "document.readyState" one)" = "\"complete\"" ]' 60
-	if [ $E = nat ]; then evp $PORT $PG "(()=>{const W=OA.main;if(W&&[...W.body.querySelectorAll('.otab')].some(d=>d.title=='Page C')){W.oNewTab('${SITE}D.html')}return 1})()" >/dev/null   # (every page of the shell: on the native desktop the second window is a page of its own)
+	# (on the native desktop the window that holds Page C is a page of its own, and OA.main is each page's own window: every
+	#  page is asked, and the one that holds Page C opens Page D in it. Asking the first page alone opened nothing, which is
+	#  why the second window had Page C alone below.)
+	if [ $E = nat ]; then evp $PORT $PG "(()=>{const W=OA.main;if(!W)return 0;const T=[...W.body.querySelectorAll('.otab')];if(!T.some(d=>d.title=='Page C'))return 0;if(!T.some(d=>d.title=='Page D'))W.oNewTab('${SITE}D.html');return 1})()" >/dev/null
 	else pg "(()=>{const W=wins.find(w=>w.app=='browser'&&[...w.body.querySelectorAll('.otab')].some(d=>d.title=='Page C'));W.oNewTab('${SITE}D.html');return 1})()" >/dev/null; fi
 	w8 '[ "$(evp $PORT ${SITE}D.html "document.readyState" one)" = "\"complete\"" ]' 60; timeout 1.5 tail -f /dev/null
 	ok "a second window: Page C and Page D" "$(alltabs | grep -q 'Page C+Page D' && echo 1)" "$(alltabs)"
-	if [ $E = nat ]; then evp $PORT $PG "(()=>{const W=OA.main;if(W&&[...W.body.querySelectorAll('.otab')].some(d=>d.title=='Page C')){W.close()}return 1})()" >/dev/null
+	if [ $E = nat ]; then evp $PORT $PG "(()=>{const W=OA.main;if(!W)return 0;if(![...W.body.querySelectorAll('.otab')].some(d=>d.title=='Page C'))return 0;W.close();return 1})()" >/dev/null   # (the same: the page that holds Page C closes its own window)
 	else pg "(()=>{const W=wins.find(w=>w.app=='browser'&&[...w.body.querySelectorAll('.otab')].some(d=>d.title=='Page C'));W.close();return 1})()" >/dev/null; fi
 	w8 '[ "$(evp $PORT ${SITE}C.html 1 one)" = "NO TARGET" ]' 40; timeout 1 tail -f /dev/null
 	ok "...closed" "$([ "$(evp $PORT ${SITE}C.html 1 one)" = "NO TARGET" ] && ! alltabs | grep -q 'Page C' && echo 1)" "$(alltabs)"
