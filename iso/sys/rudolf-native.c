@@ -1303,7 +1303,7 @@ static void wm_close(Client *c)
    the program and its arguments, one a line). Chromium starts with the first Oracle window and goes with the last; its windows
    are framed here as the others, as Oracle (its picture, its title, the page's), with Chromium's own title bar and edges cut
    away (an Isolated Web App's window always has them: neither the "use system title bar" setting nor "borderless" applies).
-   RUDOLF_ORACLE_CMD and RUDOLF_LAUNCH change the files (tests); RUDOLF_ORACLE_INSET="TOP LEFT RIGHT BOTTOM" Chromium's edges, cut away (none by default since 1.6.3 Part 31). */
+   RUDOLF_ORACLE_CMD and RUDOLF_LAUNCH change the files (tests); RUDOLF_ORACLE_INSET="TOP LEFT RIGHT BOTTOM" Chromium's edges, cut away (4 px each by default: its strip is gone since 1.6.3 Part 31, its edges are not). */
 static guint OR_BUSY;
 static void oracle_busy(int on)
 {
@@ -1621,12 +1621,15 @@ static void oracle_client(Client *c, XWindowAttributes *wa)
 	int is = ch.res_class && (!strcmp(ch.res_class, "RudolfOracle") || !strcmp(ch.res_class, "RudolfTor"));   /* (and Oracle's Tor windows: Part 16) */ if (ch.res_name) XFree(ch.res_name); if (ch.res_class) XFree(ch.res_class);
 	if (!is || c->trans) return;
 	snprintf(c->ak, sizeof c->ak, "browser");
-	/* (1.6.3 Part 31) what of Chromium's window is cut away: nothing. Until Part 31 Chromium drew its own strip (28 px, with its ⋮)
-	   and 4 px edges around the shell, and the frame cut them so Rudolf's title bar was the only one; the shell's window is now
-	   unframed (its manifest's display_override, rudolf-launch granting window-management), so the window is the page alone, and
-	   cutting 28 px hid Oracle's tabs (same_oracle_t: "title 888x10", the page 24 px taller). RUDOLF_ORACLE_INSET still sets
-	   another cut (tests, or a Chromium that keeps its strip). */
-	const char *in = getenv("RUDOLF_ORACLE_INSET"); int t = 0, l = 0, r = 0, b = 0; if (in) sscanf(in, "%d %d %d %d", &t, &l, &r, &b);
+	/* (1.6.3 Part 31, then this) what of Chromium's window is cut away: its 4 px edges, and no strip. Until Part 31 Chromium drew
+	   its own strip (28 px, with its ⋮) and 4 px edges around the shell, and the frame cut both so Rudolf's title bar was the only
+	   one; the shell's window is now unframed (its manifest's display_override, rudolf-launch granting window-management), so the
+	   strip is gone and cutting 28 px hid Oracle's tabs (same_oracle_t: "title 888x10", the page 24 px taller). Its 4 px edges stay:
+	   same_oracle_t on 2026-12-06 (after Part 31) read Standard's page 896x469 and Native's 888x461 inside frames of one size and
+	   with every other part's height equal (title 34, tabs 28, toolbar 38, bookmarks 33), the 8 px each way Chromium keeps inside
+	   its window around the page. Cut, the page is the frame's client and the two engines' pictures line up part for part.
+	   RUDOLF_ORACLE_INSET still sets another cut (tests, or a Chromium that keeps its strip). */
+	const char *in = getenv("RUDOLF_ORACLE_INSET"); int t = 4, l = 4, r = 4, b = 4; if (in) sscanf(in, "%d %d %d %d", &t, &l, &r, &b);
 	c->it = t; c->il = l; c->ir = r; c->ib = b; c->cw = wa->width - l - r; c->ch = wa->height - t - b; if (c->cw < 100) c->cw = 100; if (c->ch < 100) c->ch = 100;
 	oracle_keys(c->w);
 	oracle_busy(0);

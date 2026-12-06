@@ -9,6 +9,23 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
 
+- Fixed: **a hung check can no longer hold a runner for six hours** (2026-12-06: Emu runs sat "in progress" for 4 to 8 hours, past GitHub's own 6-hour job cap, and stalled every other check): every job of every check workflow now has a `timeout-minutes` a little above its longest successful run (minutes of the same job's recent green runs), so a stuck step ends and frees the runner. The Emu check's own hang is fixed too: its "Open a file…" step ran `emuPickFile()`, which since File Explorer became the one file chooser (Part 22) returns a promise that settles only once the file is picked, and the test awaited that promise before opening the picker: it waited for a pick only its own next lines could make. The test now opens File Explorer's own chooser, goes to the account's Downloads in it, lists all files and double-clicks the file, as the Part 22 tests do; the Emu check passes again (iso/qt/shell2/emuopen61_t.js: 10/10 here), and the old .rfpick dialog is left to the one place it still is, the `<input type=file>` picker whose 512 MB limit the same test checks.
+- Fixed: **the Lite engine's picture check failed on the runner over its text's pixels, not its layout** (the sweep's run of
+  2026-12-06, 30/64: every Settings page 2-5 % of its pixels apart with its boxes in the same places, the desk icons 2.969 %
+  -- their labels). Ubuntu's fontconfig asks for subpixel (RGB) antialiasing: Chromium drew both pages' text with coloured
+  fringes, WebKitGTK drew it grayscale, so every glyph differed where nothing had moved (a Debian desktop with the same
+  fonts draws grayscale and passes). The check now asks fontconfig for grayscale text, with the hinting both engines already
+  used, so the same text is the same pixels; the 2 % limit and Chromium's side are untouched.
+- Fixed: **a Settings page that fills itself in after it opens could be scrolled to its end before its content arrived**
+  (the sweep's set-vol-end, 10 %: Lite still showed the page's top). Volume's sound card, microphones and apps arrive a
+  moment after the page opens; the check scrolled once, against a page shorter than its window, and lost it. It now scrolls
+  again once the page has settled, until the scroll stops moving.
+- Fixed: **a hung check can no longer hold a runner for six hours** (2026-12-06: Emu runs sat "in progress" for 4 to 8 hours, past GitHub's own 6-hour job cap, and stalled every other check): every job of every check workflow now has a `timeout-minutes` a little above its longest successful run (minutes of the same job's recent green runs), so a stuck step ends and frees the runner. The Emu check's own hang is fixed too: its "Open a file…" step ran `emuPickFile()`, which since File Explorer became the one file chooser (Part 22) returns a promise that settles only once the file is picked, and the test awaited that promise before opening the picker: it waited for a pick only its own next lines could make. The test no longer awaits it.
+- Fixed: **Oracle's window on the native desktop was 8 px smaller than Standard's inside a frame of the same size**
+  (the sweep's "Oracle on Native and Standard" run of 2026-12-06, after the crop was removed: Standard's page 896x469, Native's
+  888x461, every other part's height equal). Chromium's window keeps 4 px of its own edge around the shell on every side, and
+  Part 31's fix stopped cutting them along with the 28 px strip that hid Oracle's tabs. The edges are cut again and the strip is
+  still not, so Oracle's page is the frame's client as on Standard. The check's 2 % limit and its Chromium side are unchanged.
 - Changed: **Negative is now clearly different from Complementary** (the owner, 2026-12-06), wherever the accent colour has
   Normal, Negative and Complementary (the taskbar and its buttons, title bars, the window tint, icons, the Aurora, the statue,
   the lanterns, the transitions). Negative was each of red, green and blue turned over, which for most accents is almost exactly
@@ -49,6 +66,14 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   case failed without comparing anything. It now names the picker's window and compares it (0.5 % apart here). And a window a
   loaded runner is still painting is waited for (two shots 400 ms apart agree), not photographed: the sweep's Volume part was
   the desktop, the window not yet drawn.
+- Fixed: **the Bring your files check could not read why a request was refused** (QEMU, `bring62_q.py` test 13): the check
+  asks rudolfd for another account's files and requires its 403, its reason ("another account's files are not yours to bring
+  in") and that no job started. rudolfd answered all three; the reason never reached the check: the helper that makes the
+  request preferred `curl` and fell back to BusyBox's `wget`, which on an error prints "server returned error: HTTP/1.1 403
+  Forbidden" and throws the body away, and the release's image has no `curl`. The helper is now a script in the guest: `curl`
+  where the image has it, otherwise a raw HTTP/1.0 request through BusyBox's `nc` (`CONFIG_NC=y`), whose reply comes whole --
+  status line, headers and body -- and ends when rudolfd closes the connection. The check itself is unchanged: the 403, the
+  words "not yours" and the job's untouched name, status and log are all still required.
 - Fixed: **the desktop's one-time move into the shell could be missed on a start** (the App links check, QEMU: the desktop came
   up without its shell, `shell:false`, while Chromium logged `kErrorAppNotInAllowlist`): `shell26.js` looked once, about 6 s
   after the page loaded, for rudolfd's handover of the page's data (`ready`) and Chromium's install of the shell from its file;

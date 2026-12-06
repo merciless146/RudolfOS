@@ -46,6 +46,7 @@ jobs:
             NODE_PATH=$PWD/node_modules timeout 600 node iso/qt/shell2/$t > $t.log 2>&1 || r=1; echo "$t: $(tail -1 $t.log)"; grep '^FAIL' $t.log || true; done; exit $r
   host:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - name: Tools
