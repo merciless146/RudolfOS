@@ -3,3 +3,4 @@
 serial=
 bitlocker=1
 run=6
+# (a run asked for by the owner, 2026-12-06: test 13 can read the refusal's own words)
