@@ -54,7 +54,15 @@ jobs:
         run: |
           sudo apt-get install -y -qq squashfs-tools >/dev/null
           T=$(gh release list -R ${{ github.repository }} -L 20 --json tagName -q '[.[]|select(.tagName|startswith("r"))][0].tagName')
-          gh release download "$T" -R ${{ github.repository }} -p base.sfs -D $RUNNER_TEMP/prev
+          # (a GitHub 5xx part way through the download says nothing about the release: ask once more, as the Cellular
+          #  check's release step does, and fail only if that also fails)
+          dl() { gh release download "$T" -R ${{ github.repository }} -p base.sfs -D $RUNNER_TEMP/prev; }
+          if ! dl 2>$RUNNER_TEMP/dl.err; then
+            grep -qE 'HTTP 5[0-9][0-9]' $RUNNER_TEMP/dl.err || { cat $RUNNER_TEMP/dl.err; exit 1; }
+            echo "::warning title=The latest release's base layer::the release download hit $(grep -oE 'HTTP 5[0-9][0-9]' $RUNNER_TEMP/dl.err | head -1); asking once more"
+            sleep 20; rm -f $RUNNER_TEMP/prev/base.sfs; dl
+          fi
+          rm -f $RUNNER_TEMP/dl.err
           B=$RUNNER_TEMP/base; sudo unsquashfs -q -d $B $RUNNER_TEMP/prev/base.sfs >/dev/null
           S0=$(stat -c %s $RUNNER_TEMP/prev/base.sfs)
           iso/systools/addwebkit.sh $B ./rudolf-webkit ./rudolf-native | tee add2.txt

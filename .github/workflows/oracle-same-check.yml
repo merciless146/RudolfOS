@@ -36,7 +36,16 @@ jobs:
           else
             git fetch -q --depth 1 origin gh-pages
             S='${{ inputs.serial }}'; [ -n "$S" ] || S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
-            mkdir -p rel && gh release download "r$S" -D rel -p chromium.sfs
+            mkdir -p rel
+            # (a GitHub 5xx part way through the download says nothing about the release: ask once more, as the Cellular
+            #  check's release step does, and fail only if that also fails)
+            dl() { gh release download "r$S" -D rel -p chromium.sfs; }
+            if ! dl 2>rel/dl.err; then
+              grep -qE 'HTTP 5[0-9][0-9]' rel/dl.err || { cat rel/dl.err; exit 1; }
+              echo "::warning title=Oracle same::the release download hit $(grep -oE 'HTTP 5[0-9][0-9]' rel/dl.err | head -1); asking once more"
+              sleep 20; rm -f rel/chromium.sfs; dl
+            fi
+            rm -f rel/dl.err
             # (its own glibc's loader by absolute path, /opt/chromium/glibc: linked there; iso/qt/host/betachrome.sh)
             echo "CHROME_BIN=$(sh iso/qt/host/betachrome.sh rel/chromium.sfs rel)" >> $GITHUB_ENV; echo "::notice title=Oracle same::the beta's Chromium from release $S"
           fi
