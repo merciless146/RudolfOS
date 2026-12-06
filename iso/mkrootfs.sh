@@ -132,9 +132,6 @@ done
 # ---------- Rudolf OS system programs and scripts
 gcc -O2 $HARD -o usr/bin/rudolf-display "$SYS/rudolf-display.c" -lX11 /usr/lib/$MA/libXtst.so.6 /usr/lib/$MA/libXfixes.so.3 /usr/lib/$MA/libXrandr.so.2 -lm
 gcc -O2 $HARD -o usr/bin/rudolf-launch "$SYS/rudolf-launch.c"
-# 1.6.4 (docs/plan-1.6.4.md Part 24): the account's cursor theme, drawn from the page's shapes (cairo, as Settings draws them)
-python3 "$HERE/systools/mkcursor.py" --check "$SYS/cursor24.h" || exit 1
-gcc -O2 $HARD -o usr/bin/rudolf-cursor "$SYS/rudolf-cursor.c" $(pkg-config --cflags --libs cairo) -lm || exit 1
 gcc -O2 $HARD -o usr/bin/rudolf-memguard "$SYS/rudolf-memguard.c"
 gcc -O2 $HARD -o usr/bin/rudolf-remote "$SYS/rudolf-remote.c" -lssl -lcrypto -lX11 -lXext /usr/lib/$MA/libXtst.so.6 -lz   # 1.5.0: remote access
 gcc -O2 $HARD -o usr/bin/rudolfd "$SYS/rudolfd.c" -Wl,-Bstatic -lz -Wl,-Bdynamic
@@ -200,7 +197,7 @@ cp -a "$SYS/root/." .
 if pkg-config --exists webkit2gtk-4.1 gtk+-3.0 2>/dev/null; then
 	# (1.5.9, plan Part 12: and rudolf-native, the native desktop engine's prototype)
 	gcc -O2 $HARD -Wno-deprecated-declarations -o /tmp/rudolf-webkit.$$ "$SYS/rudolf-webkit.c" $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) &&
-	gcc -O2 $HARD -Wno-deprecated-declarations -o /tmp/rudolf-native.$$ "$SYS/rudolf-native.c" $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm &&
+	gcc -O2 $HARD -Wno-deprecated-declarations -o /tmp/rudolf-native.$$ "$SYS/rudolf-native.c" $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm &&
 	{ "$HERE/systools/addwebkit.sh" "$OUT" /tmp/rudolf-webkit.$$ /tmp/rudolf-native.$$ || exit 1; }; rm -f /tmp/rudolf-webkit.$$ /tmp/rudolf-native.$$
 	# (1.6.2, docs/plan-1.6.2.md Part 39: the native apps, with librudolf-ui: GTK 3, which WebKitGTK brought)
 	for a in "$SYS"/apps/*.c; do n=$(basename "$a" .c); case "$n" in *_*) continue;; esac; sh "$SYS/ui/build.sh" /tmp/rui.$$ usr/bin/rudolf-$n $n $HARD || exit 1; done; rm -rf /tmp/rui.$$

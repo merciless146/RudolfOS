@@ -1001,37 +1001,12 @@ static void dls_put(const char *k, size_t kl, const char *v, size_t vl, void *d)
 	sadd(m->o, "%s%.*s:%.*s", m->n++ ? "," : "", (int)kl, k, (int)vl, v);
 }
 #include <sys/file.h>
-/* ---- 1.6.4 (docs/plan-1.6.4.md Part 24): the cursor settings changed, the theme drawn again ---------------------
- * Only these seven keys make a theme; any other setting saved (the volume, the wallpaper) leaves it alone, so the writer is run
- * for them at sign-in, when one of them changes, and nothing else. It runs detached (as the signed-in account's user, through
- * rudolf-cursor) so that saving a setting is still answered at once. */
-static int cur_set_changed(const char *oa, const char *na)
-{
-	static const char *const k[] = { "cpst", "cwait", "ccol", "ctip", "ctipm", "csize", "accent" };
-	for (int i = 0; i < 7; i++) {
-		const char *x = oa ? dj_ws(dj_get(oa, k[i])) : NULL, *y = na ? dj_ws(dj_get(na, k[i])) : NULL;
-		const char *xe = x ? dj_end(x, 0) : NULL, *ye = y ? dj_end(y, 0) : NULL;
-		if (!xe != !ye) return 1;
-		if (xe && ((xe - x) != (ye - y) || memcmp(x, y, (size_t)(xe - x)))) return 1;
-	}
-	return 0;
-}
-static void cur_theme_later(void)
-{
-	char *id = slurp(HOME_SESSION, NULL); if (!id) return; trim(id);
-	if (!*id || !au_uid(id) || home_nobind) { free(id); return; }
-	char exe[300]; ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1); if (n <= 0) { free(id); return; } exe[n] = 0;
-	char c[700]; snprintf(c, sizeof c, "setsid '%s' --cursor-theme '%s' </dev/null >>" RUN "/cursor.log 2>&1 &", exe, id);
-	if (run(c)) {} free(id);
-}
 static void lsync_merge(struct req *r)
 {
 	const char *set = dj_get(r->body, "set"), *del = dj_get(r->body, "del");
 	if (!set || *dj_ws(set) != '{' || !dj_end(set, 0) || (del && (*dj_ws(del) != '[' || !dj_end(del, 0)))) { reply_err(r->fd, 400, "bad data"); return; }
 	char lk[300]; snprintf(lk, sizeof lk, "%s.lock", desk_ls); int lf = open(lk, O_RDWR | O_CREAT | O_CLOEXEC, 0600); if (lf >= 0) flock(lf, LOCK_EX);
 	char *old = slurp(desk_ls, NULL); const char *od = old ? dj_get(old, "data") : NULL;
-	int cur = 0;
-	{ char *sid = slurp(HOME_SESSION, NULL); if (sid) { trim(sid); if (*sid) { char ck[160]; snprintf(ck, sizeof ck, "bd95set:%s", sid); if (au_uid(sid)) cur = cur_set_changed(od ? dj_get(od, ck) : NULL, dj_get(set, ck)); } free(sid); } }
 	double og = old ? dj_num(dj_get(old, "gen"), 0) : 0, pg = dj_num(dj_get(r->body, "gen"), 0), ng = og + 1 > pg ? og + 1 : pg;
 	str o = {0}; sadd(&o, "{\"gen\":%.0f,\"data\":{", ng); dls_mg m = { &o, 0, set, del };
 	if (od) dj_members(od, dls_keep, &m);
@@ -1042,7 +1017,6 @@ static void lsync_merge(struct req *r)
 	if (bad || rename(tp, desk_ls)) { unlink(tp); free(o.b); if (lf >= 0) close(lf); reply_err(r->fd, 500, "could not save"); return; }
 	free(o.b); if (lf >= 0) close(lf);
 	au_sync();
-	if (cur) cur_theme_later();
 	str a = {0}; sadd(&a, "{\"ok\":true,\"message\":\"saved\",\"gen\":%.0f}", ng); reply_json(r->fd, &a);
 }
 static void api_lsync_get(struct req *r, const char *key)

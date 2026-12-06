@@ -4911,8 +4911,8 @@ BT.quakecmd=['Quake command',['command'],f=>`quake.cmd(${f[0]})`];DV.quakecmd=['
 window.__quake=1;
 
 /* ===== v24: pointer, clicks, context menus, handedness and cursor options ===== */
-['mhand','msens','mscroll','mdbl','msingle','csize','ccol','clocate','chide','cclick','cpst','cwait','ctip','ctipm'].forEach(k=>{if(!AKEYS.includes(k))AKEYS.push(k)});
-Object.assign(DEFS.acc,{mhand:'right',msens:5,mscroll:5,mdbl:450,msingle:false,csize:'system',ccol:'black',clocate:false,chide:false,cclick:false,cpst:'classic',cwait:'hourglass',ctip:'red',ctipm:'normal'});
+['mhand','msens','mscroll','mdbl','msingle','csize','ccol','clocate','chide','cclick'].forEach(k=>{if(!AKEYS.includes(k))AKEYS.push(k)});
+Object.assign(DEFS.acc,{mhand:'right',msens:5,mscroll:5,mdbl:450,msingle:false,csize:'system',ccol:'black',clocate:false,chide:false,cclick:false});
 for(const k in DEFS.acc){if(S[k]===undefined)S[k]=DEFS.acc[k];if(SC&&SC[k]===undefined)SC[k]=cln(S[k])}
 const dblMs=()=>Math.max(150,Math.min(1000,+S.mdbl||450));
 const ptrF=()=>Math.pow(2,((+S.msens||5)-5)/2.5);
@@ -5059,16 +5059,9 @@ const LH_EXEMPT='input,textarea,select,option,[contenteditable=""],[contentedita
 document.addEventListener('wheel',e=>{if(e.defaultPrevented||e.ctrlKey)return;const f=scrF();if(Math.abs(f-1)<0.05)return;
  let el=e.target;while(el&&el!==document.body){if(el.nodeType==1){const cs=getComputedStyle(el);const oy=/(auto|scroll)/.test(cs.overflowY)&&el.scrollHeight>el.clientHeight,ox=/(auto|scroll)/.test(cs.overflowX)&&el.scrollWidth>el.clientWidth;if(oy||ox)break}el=el.parentElement}
  if(!el||el===document.body)return;const k=e.deltaMode==1?16:e.deltaMode==2?el.clientHeight:1;e.preventDefault();el.scrollBy({left:e.deltaX*k*f,top:e.deltaY*k*f})},{passive:false});
-/* ---------- cursors: size, colour, style, the loading cursor, locate, hide while typing, click highlight ----------
-   1.6.4 (docs/plan-1.6.4.md Part 24): the shapes are one place, here: the page draws them, the native Settings' Preview
-   (mksettings.py), Native and the session's cursor theme (mkcursor.py, cmake's own cursor24.h) read this same block. A
-   pointer is its points (poly), optionally rounded at the corners (r) or drawn as an outline only (o); a loading shape is
-   its ring, dots or arrow-and-ring parameters, 8 or 12 frames at 15 a second. */
+/* ---------- cursors: size, colour, locate, hide while typing, click highlight ---------- */
 const CURS={
- arrow:{h:[2,1],poly:[[2,1],[2,21],[7,16.5],[10.5,24],[13.5,22.6],[10.1,15.3],[16.5,15.3]]},
- slim:{h:[2,1],poly:[[2.6,1],[2.6,20.6],[6.7,16.8],[9.5,23.2],[11.5,22.4],[8.9,16.1],[14.2,16.1]]},
- rounded:{h:[2,1],r:1.7,poly:[[2,1],[2,21],[7,16.5],[10.5,24],[13.5,22.6],[10.1,15.3],[16.5,15.3]]},
- outline:{h:[2,1],o:1,poly:[[2,1],[2,21],[7,16.5],[10.5,24],[13.5,22.6],[10.1,15.3],[16.5,15.3]]},
+ arrow:{h:[2,1],p:'<path d="M2 1 L2 21 L7 16.5 L10.5 24 L13.5 22.6 L10.1 15.3 L16.5 15.3 Z"/>'},
  hand:{h:[9,1],p:'<path d="M9 1.5c1.2 0 2 .9 2 2v7.2c.4-.6 1.1-.9 1.8-.9 1 0 1.7.6 1.9 1.4.4-.4 1-.7 1.6-.7 1.1 0 1.9.8 2 1.8.4-.3.9-.5 1.4-.5 1.2 0 2.1.9 2.1 2.1V19c0 3.2-2.5 5-5.3 5h-3c-1.9 0-3.3-.8-4.4-2.3L3.4 15.6c-.6-.9-.3-2 .6-2.5.8-.4 1.8-.2 2.3.5L7 14.8V3.5c0-1.1.8-2 2-2z"/>'},
  text:{h:[12,12],p:'<path d="M8 2.5h3c.5 0 .8.2 1 .5.2-.3.5-.5 1-.5h3v2h-2.6v15h2.6v2h-3c-.5 0-.8-.2-1-.5-.2.3-.5.5-1 .5H8v-2h2.6v-15H8z"/>'},
  move:{h:[12,12],p:'<path d="M12 1l4 4h-3v6h6V8l4 4-4 4v-3h-6v6h3l-4 4-4-4h3v-6H5v3l-4-4 4-4v3h6V5H8z"/>'},
@@ -5079,42 +5072,10 @@ const CURS={
  no:{h:[12,12],p:'<path fill-rule="evenodd" d="M12 2a10 10 0 110 20 10 10 0 010-20zm-5.6 6.1A7 7 0 0015.9 17.6zM8.1 6.4l9.5 9.5A7 7 0 008.1 6.4z"/>'},
  wait:{h:[12,12],p:'<path d="M6 2h12v2h-1.5c0 3.2-2 5-3.6 6 1.6 1 3.6 2.8 3.6 6H18v2H6v-2h1.5c0-3.2 2-5 3.6-6-1.6-1-3.6-2.8-3.6-6H6z"/>'},
  cross:{h:[12,12],p:'<path d="M11 1h2v9h-2zM11 14h2v9h-2zM1 11h9v2H1zM14 11h9v2h-9z"/>'},
- grab:{h:[12,10],p:'<path d="M7 9.5c0-1 .8-1.6 1.6-1.6.4 0 .7.1 1 .3V5.5c0-.9.7-1.6 1.6-1.6s1.6.7 1.6 1.6v-.6c0-.9.7-1.6 1.6-1.6.9 0 1.6.7 1.6 1.6v1.3c.3-.2.6-.3 1-.3.9 0 1.6.7 1.6 1.6v7.8c0 3.3-2.4 5.7-5.6 5.7h-1.6c-2 0-3.5-.9-4.6-2.6L4.5 13c-.5-.8-.2-1.8.6-2.2.7-.4 1.6-.2 2 .5V9.5z"/>'},
- ring:{h:[12,12],fr:8,ring:[8.2,2.5,250]},
- dots:{h:[12,12],fr:12,dots:[2.6,7.4]},
- prog:{h:[2,1],fr:8,prog:[4.4,1.8,16.2,18],poly:[[2,1],[2,21],[7,16.5],[10.5,24],[13.5,22.6],[10.1,15.3],[16.5,15.3]]}};
-const CURCOL={black:['#111','#fff'],white:['#fff','#111'],yellow:['#ffe600','#111'],tip:['#fff','#111']};
-/* the point's colour: bright red, or the theme colour through the accent's own Normal / Negative / Complementary */
-function curTipColour(){if(S.ctip!='theme')return'#ff2020';const a=String(S.accent||'#2563eb');try{return typeof acVariant=='function'?acVariant(a,S.ctipm||'normal'):a}catch(e){return a}}
-/* (a pointer's points as its path: straight, or rounded at every corner by r) */
-function curPoly(pts,r){const n=pts.length;if(!r)return'M'+pts.map(p=>p[0]+' '+p[1]).join(' L')+' Z';
- const d=i=>{const q=pts[(i+n-1)%n],p=pts[i],s=pts[(i+1)%n],l1=Math.hypot(q[0]-p[0],q[1]-p[1])||1,l2=Math.hypot(s[0]-p[0],s[1]-p[1])||1,m=Math.min(r,l1/2,l2/2);
-  return{a:[p[0]+(q[0]-p[0])/l1*m,p[1]+(q[1]-p[1])/l1*m],b:[p[0]+(s[0]-p[0])/l2*m,p[1]+(s[1]-p[1])/l2*m],p}};
- const c=pts.map((_,i)=>d(i)),m=[(c[0].a[0]+c[n-1].b[0])/2,(c[0].a[1]+c[n-1].b[1])/2];
- return'M'+m[0].toFixed(2)+' '+m[1].toFixed(2)+c.map(v=>' L'+v.a[0].toFixed(2)+' '+v.a[1].toFixed(2)+' Q'+v.p[0]+' '+v.p[1]+' '+v.b[0].toFixed(2)+' '+v.b[1].toFixed(2)).join('')+' Z'}
-/* (the tip: the first ~6 px of the point, as a wedge between its two edges) */
-function curTip(pts){const p=pts[0],u=(a,b)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[(b[0]-a[0])/l,(b[1]-a[1])/l]};
- const a=u(p,pts[1]),b=u(p,pts[pts.length-1]),la=Math.min(6,Math.hypot(pts[1][0]-p[0],pts[1][1]-p[1])*.8),lb=Math.min(6,Math.hypot(pts[pts.length-1][0]-p[0],pts[pts.length-1][1]-p[1])*.8);
- return'M'+p[0]+' '+p[1]+' L'+(p[0]+a[0]*la).toFixed(2)+' '+(p[1]+a[1]*la).toFixed(2)+' L'+(p[0]+b[0]*lb).toFixed(2)+' '+(p[1]+b[1]*lb).toFixed(2)+' Z'}
-/* (an arc of the loading ring: degrees, clockwise, from 0 = right) */
-function curArc(cx,cy,r,a0,a1){const R=Math.PI/180,f=a=>[(cx+r*Math.cos(a*R)).toFixed(2),(cy+r*Math.sin(a*R)).toFixed(2)],s=f(a0),e=f(a1);
- return'M'+s[0]+' '+s[1]+' A'+r+' '+r+' 0 '+(Math.abs(a1-a0)>180?1:0)+' '+(a1>a0?1:0)+' '+e[0]+' '+e[1]}
-/* the shape a cursor key is drawn as: the chosen pointer style, the chosen loading cursor */
-function curShapeOf(k){if(k=='wait')return S.cwait&&S.cwait!='hourglass'?S.cwait:'wait';if(k=='arrow')return S.cpst&&S.cpst!='classic'?S.cpst:'arrow';return k}
-function curFrames(k){return CURS[curShapeOf(k)].fr||1}
-const curUrl=(k,px,col,fr=0)=>{const c=CURS[curShapeOf(k)],[f,s]=CURCOL[col]||CURCOL.black,sc=px/24,sw=Math.max(1.1,1.4/Math.max(1,sc/2)),tip=col=='tip'?curTipColour():'',g=[];
- const halo=(d,w)=>`<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
- const ring=(r,w,cx,cy,n)=>{const a0=-90+fr*(360/n);return halo(curArc(cx,cy,r,a0,a0+250),w+sw)+`<path d="${curArc(cx,cy,r,a0,a0+250)}" fill="none" stroke="${f}" stroke-width="${w}" stroke-linecap="round"/>`};
- if(c.ring)g.push(ring(c.ring[0],c.ring[1],12,12,c.fr));
- else if(c.dots){const[r,rad]=c.dots;for(let i=0;i<3;i++){const ph=((fr/c.fr)+i/3)%1,k=.5+.5*Math.max(0,Math.sin(ph*Math.PI*2)),a=i*2*Math.PI/3-Math.PI/2;
-  g.push(`<circle cx="${(12+rad*Math.cos(a)).toFixed(2)}" cy="${(12+rad*Math.sin(a)).toFixed(2)}" r="${(r*k).toFixed(2)}" fill="${f}" stroke="${s}" stroke-width="${(sw*.6).toFixed(2)}"/>`)}}
- else if(c.prog){const[r,w,cx,cy]=c.prog,d=curPoly(c.poly,0);
-  g.push(`<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${sw}" stroke-linejoin="round"/>`);if(tip)g.push(`<path d="${curTip(c.poly)}" fill="${tip}" stroke="${s}" stroke-width="${(sw*.8).toFixed(2)}"/>`);g.push(ring(r,w,cx,cy,c.fr))}
- else if(c.poly){const d=curPoly(c.poly,c.r);
-  if(c.o)g.push(halo(d,sw*3.4),`<path d="${d}" fill="none" stroke="${f}" stroke-width="${sw*1.7}" stroke-linejoin="round"/>`);
-  else{g.push(`<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${sw}" stroke-linejoin="round"/>`);if(tip)g.push(`<path d="${curTip(c.poly)}" fill="${tip}" stroke="${s}" stroke-width="${(sw*.8).toFixed(2)}"/>`)}}
- else g.push(`<g fill="${f}" stroke="${s}" stroke-width="${sw}" stroke-linejoin="round">${c.p}</g>`);
- const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 24 24">${g.join('')}</svg>`;
+ grab:{h:[12,10],p:'<path d="M7 9.5c0-1 .8-1.6 1.6-1.6.4 0 .7.1 1 .3V5.5c0-.9.7-1.6 1.6-1.6s1.6.7 1.6 1.6v-.6c0-.9.7-1.6 1.6-1.6.9 0 1.6.7 1.6 1.6v1.3c.3-.2.6-.3 1-.3.9 0 1.6.7 1.6 1.6v7.8c0 3.3-2.4 5.7-5.6 5.7h-1.6c-2 0-3.5-.9-4.6-2.6L4.5 13c-.5-.8-.2-1.8.6-2.2.7-.4 1.6-.2 2 .5V9.5z"/>'}};
+const CURCOL={black:['#111','#fff'],white:['#fff','#111'],yellow:['#ffe600','#111']};
+const curUrl=(k,px,col)=>{const c=CURS[k],[f,s]=CURCOL[col]||CURCOL.black;const sc=px/24;
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 24 24"><g fill="${f}" stroke="${s}" stroke-width="${Math.max(1.1,1.4/Math.max(1,sc/2))}" stroke-linejoin="round">${c.p}</g></svg>`;
  return`url("data:image/svg+xml,${encodeURIComponent(svg)}") ${Math.round(c.h[0]*sc)} ${Math.round(c.h[1]*sc)}`};
 const NATIVE2K=v=>{v=String(v||'auto');if(/^url\(/.test(v))return null;
  if(v=='pointer')return'hand';if(v=='text'||v=='vertical-text')return'text';if(v=='move'||v=='all-scroll')return'move';if(v=='crosshair'||v=='cell')return'cross';if(v=='not-allowed'||v=='no-drop')return'no';if(v=='wait'||v=='progress')return'wait';
@@ -5122,18 +5083,10 @@ const NATIVE2K=v=>{v=String(v||'auto');if(/^url\(/.test(v))return null;
 const curCache=new WeakMap();let curLast=null;
 function curFor(el){if(!el||el.nodeType!=1)return'arrow';let k=curCache.get(el);if(k!==undefined)return k;const H=document.documentElement;const on=H.classList.contains('ccur');if(on)H.classList.remove('ccur');let v='auto';try{v=getComputedStyle(el).cursor}catch(e){}if(on)H.classList.add('ccur');
  k=NATIVE2K(v);if(k=='arrow'&&v=='auto'&&isEditable(el))k='text';if(k===null)k='url:'+v;curCache.set(el,k);return k}
-function curCustom(){return S.csize!='system'||S.ccol!='black'||S.cpst!='classic'||S.cwait!='hourglass'}
-/* the animated loading cursor: its frames swap on a timer that runs only while the page shows it (Part 24, item 5) */
-const curAn={t:0,fr:0,key:''};
-function curPaint(k,fr){const H=document.documentElement,px=+S.csize||24;
- H.style.setProperty('--cur',k=='none'?'none':k.startsWith('url:')?k.slice(4):curUrl(k,px,S.ccol,fr)+', auto')}
-function curAnStop(){if(curAn.t){clearInterval(curAn.t);curAn.t=0}}
-function curShow(k){curAn.key=k;curAn.fr=0;curPaint(k,0);curAnStop();
- if(CURS[curShapeOf(k)].fr&&!document.hidden){const n=curFrames(k);curAn.t=setInterval(()=>{if(!document.documentElement.classList.contains('ccur')){curAnStop();return}curAn.fr=(curAn.fr+1)%n;curPaint(curAn.key,curAn.fr)},Math.round(1000/15))}}
-function curApply(){const H=document.documentElement;H.classList.toggle('ccur',curCustom());curLast=null;
- if(!curCustom()){H.style.removeProperty('--cur');curAnStop();return}curShow('arrow')}
-document.addEventListener('pointermove',e=>{const H=document.documentElement;if(H.classList.contains('cnone'))H.classList.remove('cnone');if(!H.classList.contains('ccur'))return;const k=curFor(e.target);if(k!==curLast||k!=curAn.key){curLast=k;curShow(k)}},{passive:true});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)curAnStop();else if(curLast&&document.documentElement.classList.contains('ccur'))curShow(curLast)});
+function curApply(){const H=document.documentElement;const custom=S.csize!='system'||S.ccol!='black';H.classList.toggle('ccur',custom);if(!custom){H.style.removeProperty('--cur');return}
+ curLast=null;H.style.setProperty('--cur',curUrl('arrow',+S.csize||24,S.ccol)+', auto')}
+document.addEventListener('pointermove',e=>{const H=document.documentElement;if(H.classList.contains('cnone'))H.classList.remove('cnone');if(!H.classList.contains('ccur'))return;const k=curFor(e.target);if(k===curLast)return;curLast=k;
+ const px=+S.csize||24;H.style.setProperty('--cur',k=='none'?'none':k.startsWith('url:')?k.slice(4):curUrl(k,px,S.ccol)+', auto')},{passive:true});
 let ctrlOnly=false,lastPt=[innerWidth/2,innerHeight/2];
 document.addEventListener('pointermove',e=>{lastPt=[e.clientX,e.clientY]},{passive:true,capture:true});
 document.addEventListener('keydown',e=>{ctrlOnly=e.key=='Control'&&!e.repeat;if(S.chide&&isEditable(e.target)&&e.key.length==1&&!e.ctrlKey&&!e.metaKey)document.documentElement.classList.add('cnone')},true);
@@ -5151,31 +5104,21 @@ function mouseApply(){curApply();document.documentElement.classList.toggle('left
  <label for='mdbl'>Double-click speed</label><div><input type='range' id='mdbl' min='200' max='900' step='50' value='${S.mdbl}'> <span id='mdblv'></span><div class='dbltest' tabindex='0' title='Double-click to test'>📁 <span>Double-click this folder to test</span></div></div>
  <label>Opening items</label><div><label class='ck'><input type='checkbox' id='msingle'${S.msingle?' checked':''}> Open files and folders with a single click</label></div>
  <label for='csize'>Cursor size</label><select id='csize'>${opt('system','System default',S.csize)}${opt(24,'Normal (24 px)',S.csize)}${opt(32,'Medium (32 px)',S.csize)}${opt(48,'Large (48 px)',S.csize)}${opt(64,'Extra large (64 px)',S.csize)}${opt(96,'Huge (96 px)',S.csize)}</select>
- <label for='ccol'>Cursor color</label><select id='ccol'>${opt('black','Black with white outline',S.ccol)}${opt('white','White with black outline',S.ccol)}${opt('yellow','High-contrast yellow',S.ccol)}${opt('tip','White with a coloured tip',S.ccol)}</select>
- <label for='ctip'>Tip colour</label><select id='ctip'>${opt('red','Bright red (#ff2020)',S.ctip)}${opt('theme','Theme colour',S.ctip)}</select>
- <label for='ctipm'>Tip's theme mode</label><select id='ctipm'>${opt('normal','Normal',S.ctipm)}${opt('negative','Negative',S.ctipm)}${opt('comp','Complementary',S.ctipm)}</select>
- <label for='cpst'>Pointer style</label><select id='cpst'>${opt('classic','Classic',S.cpst)}${opt('slim','Slim',S.cpst)}${opt('rounded','Rounded',S.cpst)}${opt('outline','Outline',S.cpst)}</select>
- <label for='cwait'>Loading cursor</label><select id='cwait'>${opt('hourglass','Hourglass',S.cwait)}${opt('ring','Spinning ring',S.cwait)}${opt('dots','Pulsing dots',S.cwait)}${opt('prog','Arrow + small spinner',S.cwait)}</select>
+ <label for='ccol'>Cursor color</label><select id='ccol'>${opt('black','Black with white outline',S.ccol)}${opt('white','White with black outline',S.ccol)}${opt('yellow','High-contrast yellow',S.ccol)}</select>
  <label>Preview</label><div class='curprev'></div>
  <label style='align-self:start;margin-top:4px'>Pointer helpers</label><div class='mhelp'><label class='ck'><input type='checkbox' id='clocate'${S.clocate?' checked':''}> Show where the pointer is when I press Ctrl</label><label class='ck'><input type='checkbox' id='chide'${S.chide?' checked':''}> Hide the pointer while I type</label><label class='ck'><input type='checkbox' id='cclick'${S.cclick?' checked':''}> Highlight clicks (blue = primary, orange = secondary)</label></div></div>
  <div class='msg' style='color:#6b7280'>Left-handed mode swaps the buttons on the desktop, windows, menus, lists and icons. Inside text boxes, sliders and games the browser keeps the physical buttons. Shift + right-click shows the browser's own menu.</div>`;
  const foot=c.querySelector('.sfoot,.secfoot')||[...c.children].reverse().find(x=>x.querySelector&&x.querySelector('button'));if(foot&&foot.parentNode===c)c.insertBefore(box,foot);else c.appendChild(box);
  const q=s=>box.querySelector('#'+s);
- const pv=()=>{const p=box.querySelector('.curprev'),px=Math.min(40,+S.csize||24),bg=(S.ccol=='black'||S.ccol=='tip')?'#e5e7eb':'#374151',T=[['arrow','Classic'],['slim','Slim'],['rounded','Rounded'],['outline','Outline'],['wait','Hourglass'],['ring','Spinning ring'],['dots','Pulsing dots'],['prog','Arrow + spinner']];
-  if(!p.dataset.k||p.dataset.n!=String(px)+S.ccol||p.dataset.g!=String(S.cpst)+S.cwait)p.innerHTML=T.map(([k,t])=>`<span data-k='${k}' title='${t}' style='display:inline-block;width:${px+6}px;height:${px+6}px;margin-right:4px;border-radius:4px'></span>`).join('');
-  p.dataset.k=T.map(x=>x[0]).join();p.dataset.n=String(px)+S.ccol;p.dataset.g=String(S.cpst)+S.cwait;
-  p.querySelectorAll('span').forEach((sp,i)=>{const k=sp.dataset.k,fr=p.dataset.fr?+p.dataset.fr:0;
-   sp.style.background=`${curUrl(k=='wait'&&S.cwait=='hourglass'?'wait':k,px,S.ccol,fr).replace(/\)\s+\d+\s+\d+$/,')')} center/contain no-repeat ${bg}`})};
- const curTick=setInterval(()=>{if(!box.isConnected){clearInterval(curTick);return}const p=box.querySelector('.curprev');if(!p)return;p.dataset.fr=String(((+(p.dataset.fr||0))+1)%12);pv()},67);
  const lab=()=>{q('msensv').textContent=['','Slowest','','','','Default','','','','','Fastest'][S.msens]||('×'+ptrF().toFixed(2));q('mscrollv').textContent=S.mscroll==5?'Default':'×'+scrF().toFixed(2);q('mdblv').textContent=S.mdbl+' ms'+(S.mdbl==450?' (default)':'');
-  q('ctipm').disabled=S.ctip!='theme';pv()};
+  const p=box.querySelector('.curprev');const px=Math.min(48,+S.csize||24),bg=S.ccol=='black'?'#e5e7eb':'#374151';
+  p.innerHTML=['arrow','hand','text','move','ew','wait','no'].map(k=>`<span title='${k}' style='display:inline-block;width:${px+6}px;height:${px+6}px;margin-right:4px;border-radius:4px;background:${curUrl(k,px,S.ccol).replace(/\)\s+\d+\s+\d+$/,')')} center/contain no-repeat ${bg}'></span>`).join('')};
  const set=(k,v)=>{S[k]=v;mouseApply();lab();c.dispatchEvent(new Event('input',{bubbles:true}))};
  q('mhand').onchange=e=>set('mhand',e.target.value);q('msens').oninput=e=>set('msens',+e.target.value);q('mscroll').oninput=e=>set('mscroll',+e.target.value);q('mdbl').oninput=e=>set('mdbl',+e.target.value);
  q('msingle').onchange=e=>set('msingle',e.target.checked);q('csize').onchange=e=>set('csize',e.target.value=='system'?'system':+e.target.value);q('ccol').onchange=e=>set('ccol',e.target.value);
- q('cpst').onchange=e=>set('cpst',e.target.value);q('cwait').onchange=e=>set('cwait',e.target.value);q('ctip').onchange=e=>set('ctip',e.target.value);q('ctipm').onchange=e=>set('ctipm',e.target.value);
  ['clocate','chide','cclick'].forEach(k=>q(k).onchange=e=>set(k,e.target.checked));
  const dt=box.querySelector('.dbltest');dt.ondblclick=()=>{const op=dt.classList.toggle('open');dt.firstChild.textContent=op?'📂 ':'📁 ';dt.querySelector('span').textContent=op?'Opened! Double-click again to close':'Double-click this folder to test'};dt.onkeydown=e=>{if(e.key=='Enter')dt.ondblclick()};
- lab();window.__cur={shape:k=>curShapeOf(k||curAn.key),frame:()=>curAn.fr,timer:()=>!!curAn.t,url:(k,px,col,fr)=>curUrl(k,px,col,fr),tip:()=>curTipColour(),frames:k=>curFrames(k)}}})();
+ lab()}})();
 window.__mouse=1;
 
 (function(){const d=document.createElement('div');d.className='ic tr';d.innerHTML='<b>🗑️</b><span>Trash</span>';let t=0;
