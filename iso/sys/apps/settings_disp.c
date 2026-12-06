@@ -190,7 +190,8 @@ static void rgbd(unsigned c, double *v) { for (int i = 0; i < 3; i++) v[i] = (c 
 static void cu(cairo_t *cr, unsigned c, double a) { double v[3]; rgbd(c, v); cairo_set_source_rgba(cr, v[0], v[1], v[2], a); }
 static void stop(cairo_pattern_t *p, double o, unsigned c, double a) { double v[3]; rgbd(c, v); cairo_pattern_add_color_stop_rgba(p, o, v[0], v[1], v[2], a); }
 static unsigned mixu(unsigned a, unsigned b, double p) { unsigned c = 0; for (int s = 16; s >= 0; s -= 8) c |= (unsigned)lround((a >> s & 255) * p + (b >> s & 255) * (1 - p)) << s; return c; }
-static unsigned acv(unsigned c, int m) { if (m == 1) return c ^ 0xffffff; if (m == 2) { double h, s, l; hsl(c, &h, &s, &l); return hslu(h + 180, s, l); } return c; }
+/* 1.6.3: Negative is the opposite hue made pale (lightness 82), or deep (26) for a light accent: accent56.js acVariant, rudolf-native.c variant */
+static unsigned acv(unsigned c, int m) { if (m == 1) { double h, s, l; hsl(c, &h, &s, &l); return hslu(h + 180, s, l < 62 ? 82 : 26); } if (m == 2) { double h, s, l; hsl(c, &h, &s, &l); return hslu(h + 180, s, l); } return c; }
 static unsigned ink(unsigned c) { double L[3]; rgbd(c, L); for (int i = 0; i < 3; i++) L[i] = L[i] <= .03928 ? L[i] / 12.92 : pow((L[i] + .055) / 1.055, 2.4); double Y = .2126 * L[0] + .7152 * L[1] + .0722 * L[2]; return 1.05 / (Y + .05) >= (Y + .05) / .05 ? 0xffffff : 0; }
 /* (which of a drop-down's options a key holds: its place in the page's list) */
 static int dsi(const char *id, const char *k) { char *v = gs(k); int r = 0; for (guint i = 0; i < G_N_ELEMENTS(DSELS); i++) if (!strcmp(DSELS[i].id, id)) for (int j = 0; j < DSELS[i].n; j++) if (!strcmp(DSELS[i].o[j][0], v)) r = j; g_free(v); return r; }
