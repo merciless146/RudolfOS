@@ -1,0 +1,143 @@
+# The weight benchmark (docs/weight-benchmark.md): one live image per job, the same QEMU machine for every system, its
+# idle weight and its disk footprint. Started by hand only -- never on a push and never on a pull request, so a branch
+# or a PR costs nothing: Actions -> Weight benchmark -> Run workflow (run it twice: the benchmark wants two runs to
+# compare, and the doc says so where they differ by more than 10 %).
+name: Weight benchmark
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  measure:
+    name: ${{ matrix.label }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Rudolf OS 1.6.3 Chromium
+            short: rudolf-chromium
+            engine: chromium
+            rudolf: 1
+          - label: Rudolf OS 1.6.3 Native
+            short: rudolf-native
+            engine: native
+            rudolf: 1
+          - label: Rudolf OS 1.6.3 Lite
+            short: rudolf-lite
+            engine: lite
+            rudolf: 1
+          - label: antiX 26.1 (full)
+            short: antix
+            iso: antiX-26.1_x64-full.iso
+            url: https://sourceforge.net/projects/antix-linux/files/Final/antiX-26.1/antiX-26.1_x64-full.iso/download
+            sha: 293381af0b7c48399abe015da8f67d41fd34372b73c4aafcf53747fbaed22371
+          - label: Linux Mint 22.3 Xfce
+            short: mint-xfce
+            iso: linuxmint-22.3-xfce-64bit.iso
+            url: https://pub.linuxmint.io/stable/22.3/linuxmint-22.3-xfce-64bit.iso
+            sha: 45a835b5dddaf40e84d776549e0b19b3fbd49673b6cc6434ebddbfcd217df776
+          - label: Linux Mint 22.3 Cinnamon
+            short: mint-cinnamon
+            iso: linuxmint-22.3-cinnamon-64bit.iso
+            url: https://pub.linuxmint.io/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso
+            sha: a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4
+          - label: Zorin OS 18.1 Core
+            short: zorin-core
+            iso: Zorin-OS-18.1-Core-64-bit.iso
+            url: https://mirrors.edge.kernel.org/zorinos-isos/18/Zorin-OS-18.1-Core-64-bit.iso
+            sha: 44649b97bd307fc4c8529205d098ebbf98575a1e1ba2ee7d7005b697af1721d5
+          - label: Zorin OS 18.1 Lite
+            short: zorin-lite
+            iso: Zorin-OS-18.1-Lite-64-bit.iso
+            url: https://mirrors.edge.kernel.org/zorinos-isos/18/Zorin-OS-18.1-Lite-64-bit.iso
+            sha: b29ff7674cabb3d0698bdd0b39c1dbfc9def15f84d4a396de1ace1454c1e7a6d
+          - label: Lubuntu 26.04.1 LTS
+            short: lubuntu
+            iso: lubuntu-26.04.1-desktop-amd64.iso
+            url: https://cdimage.ubuntu.com/lubuntu/releases/26.04.1/release/lubuntu-26.04.1-desktop-amd64.iso
+            sha: a8038585420f2270845549c6f493e0ec98e68d4b2c49571cbe500a4b5fab3062
+          - label: Xubuntu 26.04.1 LTS
+            short: xubuntu
+            iso: xubuntu-26.04.1-desktop-amd64.iso
+            url: https://cdimages.ubuntu.com/xubuntu/releases/26.04.1/release/xubuntu-26.04.1-desktop-amd64.iso
+            sha: 0cd5160f72ae6b7a26be7a29248b60cbd579b9e6aa8fbd274e95264da0ade43d
+          - label: Ubuntu Desktop 26.04.1 LTS
+            short: ubuntu
+            iso: ubuntu-26.04.1-desktop-amd64.iso
+            url: https://releases.ubuntu.com/resolute/ubuntu-26.04.1-desktop-amd64.iso
+            sha: 601e30fbf5d97759367c632e2c33630665039b7e2158fd068403da3ccf1bda1f
+    steps:
+      - uses: actions/checkout@v4
+      - name: QEMU, its firmware, squashfs and mkfs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf squashfs-tools e2fsprogs python3-pil
+          qemu-system-x86_64 --version | head -1
+          ls -l /dev/kvm || echo "no /dev/kvm: this run measures under TCG (tcg,thread=multi); the JSON says which"
+      - name: The image, checked against its published SHA256
+        env:
+          ISO: ${{ matrix.iso }}
+          URL: ${{ matrix.url }}
+          SHA: ${{ matrix.sha }}
+        run: |
+          mkdir -p images
+          if [ -n "$ISO" ]; then
+            curl -sSL --retry 3 -o "images/$ISO" "$URL"
+            echo "$SHA  images/$ISO" | sha256sum -c - || { echo "SHA256 mismatch: refusing to measure it"; exit 1; }
+          fi
+      - name: Rudolf OS's own files (its newest beta, checked against the release's signed list)
+        if: matrix.rudolf
+        run: |
+          mkdir -p images/rel
+          curl -sSL -o images/rel/manifest.txt https://raw.githubusercontent.com/merciless146/RudolfOS/gh-pages/beta/manifest.txt
+          echo "Rudolf OS beta r$(sed -n 's/^serial //p' images/rel/manifest.txt)"
+          for n in vmlinuz base.sfs chromium.sfs desktop.sfs modules.sfs; do
+            line=$(grep -P "^L\t$n\t" images/rel/manifest.txt) || { echo "$n: not in the release's list"; exit 1; }
+            size=$(echo "$line" | cut -f3); sha=$(echo "$line" | cut -f4); url=$(echo "$line" | cut -f5)
+            curl -sSL --retry 3 -o "images/rel/$n" "$url"
+            got=$(sha256sum "images/rel/$n" | cut -d' ' -f1)
+            [ "$got" = "$sha" ] || { echo "$n: SHA256 mismatch ($got, want $sha): refusing to measure it"; exit 1; }
+            [ "$(stat -c%s "images/rel/$n")" = "$size" ] || { echo "$n: not the size the release lists"; exit 1; }
+          done
+          ls -l images/rel
+      - name: Measure
+        timeout-minutes: 40
+        run: |
+          mkdir -p out
+          if [ "${{ matrix.rudolf }}" = "1" ]; then
+            python3 iso/qt/bench/weight_q.py images/rel --label "${{ matrix.label }}" \
+              --engine "${{ matrix.engine }}" --out out
+          else
+            python3 iso/qt/bench/weight_q.py "images/${{ matrix.iso }}" --label "${{ matrix.label }}" --out out
+          fi
+      - name: The numbers and the screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weight-${{ matrix.short }}
+          path: |
+            out/*.json
+            out/*.png
+          if-no-files-found: warn
+  table:
+    name: One table
+    needs: measure
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: numbers
+          pattern: weight-*
+      - name: Gather them
+        run: python3 iso/qt/bench/weight_table.py numbers | tee table.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weight-table
+          path: table.md
