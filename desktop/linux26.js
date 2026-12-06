@@ -147,7 +147,7 @@ function lxAppName(id){const a=(LX.inst||[]).find(x=>x.id==id);return a?a.name:(
 async function lxAnswer(id,obj,back){await lxApi('portal/answer?id='+encodeURIComponent(id)+(back?'&back='+back:''),JSON.stringify(obj)).catch(()=>{})}
 /* (1.6.3 Part 22, item 3: a website's file chooser in Oracle, asked by rudolf-launch, says which site asks: r.site) */
 async function lxPortal(id,r){const name=r.from=='oracle'&&r.site?String(r.site).slice(0,200):lxAppName(r.app),back=LX.shown;
- if(r.kind=='notify'){notify(r.title||name,r.body||'',r.urgent?{urgent:true}:{});await lxAnswer(id,{});return}
+ if(r.kind=='notify'){notify(r.title||name,r.body||'',{urgent:!!r.urgent,app:r.app?'lx:'+String(r.app):'sys',ic:r.icon?String(r.icon):''});await lxAnswer(id,{});return}
  if(r.kind=='url'){await lxAnswer(id,{response:0});const u=String(r.uri||'');
   if(/^mailto:/i.test(u)){await lxApi('apps/desktop');emailCompose({to:decodeURIComponent(u.slice(7).split('?')[0])})}
   else if(/^https?:/i.test(u)){if(webWants(u))webOpen(u);else{await lxApi('apps/desktop');browser(u)}}
