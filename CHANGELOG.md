@@ -55,6 +55,14 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   case failed without comparing anything. It now names the picker's window and compares it (0.5 % apart here). And a window a
   loaded runner is still painting is waited for (two shots 400 ms apart agree), not photographed: the sweep's Volume part was
   the desktop, the window not yet drawn.
+- Fixed: **the Bring your files check could not read why a request was refused** (QEMU, `bring62_q.py` test 13): the check
+  asks rudolfd for another account's files and requires its 403, its reason ("another account's files are not yours to bring
+  in") and that no job started. rudolfd answered all three; the reason never reached the check: the helper that makes the
+  request preferred `curl` and fell back to BusyBox's `wget`, which on an error prints "server returned error: HTTP/1.1 403
+  Forbidden" and throws the body away, and the release's image has no `curl`. The helper is now a script in the guest: `curl`
+  where the image has it, otherwise a raw HTTP/1.0 request through BusyBox's `nc` (`CONFIG_NC=y`), whose reply comes whole --
+  status line, headers and body -- and ends when rudolfd closes the connection. The check itself is unchanged: the 403, the
+  words "not yours" and the job's untouched name, status and log are all still required.
 - Fixed: **the desktop's one-time move into the shell could be missed on a start** (the App links check, QEMU: the desktop came
   up without its shell, `shell:false`, while Chromium logged `kErrorAppNotInAllowlist`): `shell26.js` looked once, about 6 s
   after the page loaded, for rudolfd's handover of the page's data (`ready`) and Chromium's install of the shell from its file;
