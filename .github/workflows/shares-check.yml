@@ -20,7 +20,7 @@ on:
 permissions: {contents: read, actions: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   module:
     if: github.event_name != 'pull_request'

@@ -14,7 +14,7 @@ on:
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   # (not a gate yet. Until 2026-12-03 11 of the test's 41 cases failed here, thought to be this runner's: they were one fault of
   #  the test's -- 4g closed an edited Notepad without answering its "Close anyway?" question, which then covered the screen and
@@ -23,7 +23,9 @@ jobs:
   oracle:
     continue-on-error: true
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 60 since 2026-12-06: a full run reached test 5 at 30 minutes under the runner's load and was cut there (its
+    # green runs take about 20); a stuck one still ends inside GitHub's 6-hour cap.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - name: Tools, headers and Playwright's Chromium
