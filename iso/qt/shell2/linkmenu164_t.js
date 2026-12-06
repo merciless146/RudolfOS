@@ -114,6 +114,17 @@ const hit = (pg, l) => pg.evaluate(l => { const e = [...document.querySelectorAl
     window.dispatchEvent(new MessageEvent('message', {data: {ctx: [10, 10], lk: u}, source: f.contentWindow}));
     return document.querySelector('.ctx') ? 'menu' : 'none' }, 'https://example.com/ok');
   ok('...Oracle\'s own page still gets it', wf2 == 'menu', wf2);
+  // ---- ...and the same for {vsopen} (viewsource63.js): a frame cannot make Oracle open a tab, the source view's own link can
+  await q("document.querySelectorAll('.ctx').forEach(c=>c.remove());wins.slice().forEach(w=>w.close())"); await p.waitForTimeout(200);
+  await q("browser('http://127.0.0.1:8620/page')"); await p.waitForTimeout(700);
+  const vo1 = await p.evaluate(u => { const W = wins.find(w => w.app == 'browser'); const t0 = W.body.querySelectorAll('.otab').length; const f = [...W.body.querySelectorAll('iframe')].pop();
+    window.dispatchEvent(new MessageEvent('message', {data: {vsopen: u}, source: f.contentWindow})); return {t0, t1: W.body.querySelectorAll('.otab').length} }, 'https://evil.example/open');
+  ok('...a website\'s frame cannot post {vsopen} and make Oracle open a tab', vo1.t1 == vo1.t0, vo1);
+  await q("wins.slice().forEach(w=>w.close())"); await q("browser('view-source:http://127.0.0.1:8620/page')"); await p.waitForTimeout(900);
+  const vo2 = await p.evaluate(u => { const W = wins.find(w => w.app == 'browser'); const t0 = W.body.querySelectorAll('.otab').length;
+    const f = [...W.body.querySelectorAll('iframe')].find(x => x.getAttribute('srcdoc')); if (!f) return 'noframe';
+    window.dispatchEvent(new MessageEvent('message', {data: {vsopen: u}, source: f.contentWindow})); return {t0, t1: W.body.querySelectorAll('.otab').length} }, 'https://example.com/src');
+  ok('...but the source view\'s own page still opens its links', vo2.t1 == vo2.t0 + 1, vo2);
   // ---- a Tor window: a new tab stays in Tor; a new window is outside Tor, and asks first
   await q("wins.slice().forEach(w=>w.close());__out.length=0"); await q(`browser('http://127.0.0.1:8620/page',{tor:1})`); await p.waitForTimeout(700);
   const ttid = await q("[...RT.keys()].pop()"), tw0 = await q("wins.filter(w=>w.app=='browser').length"), tg0 = await q("(()=>{const W=wins.find(w=>w.app=='browser');return W.body.querySelectorAll('.otab').length})()");

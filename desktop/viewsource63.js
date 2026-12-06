@@ -143,7 +143,11 @@ addEventListener('message', e => {
   if (!owner) owner = {w: VS_WINS.size ? [...VS_WINS][VS_WINS.size - 1] : null, t: null};
   const w = owner.w; if (!w) return;
   if (d.vsready) { const k = vsKey(String(d.u || w.cur())); if (VS_STATE.has(k)) { const s = VS_STATE.get(k); if (typeof s.text != 'string' && !s.loading) w.load(k); vsPush(w.tabs, k) } }
-  else if (typeof d.vsopen == 'string') { if (/^https?:\/\//i.test(d.vsopen) && !/^\s*javascript:/i.test(d.vsopen)) w.newTab(d.vsopen) }
+  else if (typeof d.vsopen == 'string') {
+    /* (1.6.4 Part 25, Claude's review of it: the same check as {ctx} below -- the source view's own page is a tab of Oracle's,
+       with the text as its srcdoc; a website loaded in a frame must not make Oracle open a tab of its choosing) */
+    if (!owner.t || owner.t.real || !owner.t.fr || !owner.t.fr.hasAttribute('srcdoc')) return;
+    if (/^https?:\/\//i.test(d.vsopen) && !/^\s*javascript:/i.test(d.vsopen)) w.newTab(d.vsopen) }
   else if (Array.isArray(d.ctx)) {
     /* (1.6.4 Part 25, Claude's review of it, item 5: the menu is for Oracle's own page only -- a website loaded in a frame can
        post this too, and it got Oracle's menu (the page's, or a link's of its choosing) with no click at all) */
