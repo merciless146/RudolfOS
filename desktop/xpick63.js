@@ -58,11 +58,6 @@ function xpickAsk(text){return new Promise(res=>{const o=document.createElement(
  o.querySelector('.msg').textContent=text;document.body.appendChild(o);typeof promptFront=='function'&&promptFront(o);
  const end=v=>{o.remove();res(v)};o.querySelector('.xpk-no').onclick=()=>end(false);o.querySelector('.xpk-yes').onclick=()=>end(true);
  o.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')end(false);else if(e.key=='Enter')end(true)});o.querySelector('.xpk-yes').focus()})}
-/* a folder the disk itself holds: a drive, or (with the account's folder unlocked) a folder under its home -- there a name keeps its
-   own capitals, as every other file written there does */
-function xpickOnDisk(P){try{if(!P)return false;if(P.remote)return true;
- return typeof hdOn=='function'&&hdOn()&&typeof homePath=='function'&&Array.isArray(P.path)&&
-  homePath().every((x,i)=>P.path[i]==x)&&P.path.length>=homePath().length}catch(e){return false}}
 /* ---------- the chooser's bar, mounted into a File Explorer window (files25.js's explorer(start,{pick:...})) ---------- */
 function xpickMount(W,o){const mode=o.mode=='save'?'save':'open',save=mode=='save',types=xpickTypes(o),multiple=!!o.multiple&&!save;
  const st={o,mode,save,multiple,types,ty:0,done:false,res:o.resolve};
@@ -88,10 +83,7 @@ function xpickMount(W,o){const mode=o.mode=='save'?'save':'open',save=mode=='sav
  const okName=()=>{let v=(nm.value||'').trim();if(!v)return setMsg(save?'Type a name for the file.':'Choose a file.');
   if(/[\\/]/.test(v))return setMsg('A name cannot contain \\ or /.');
   if(save&&!/\.[A-Za-z0-9]{1,5}$/.test(v))v=withExt(v);
-  /* (1.6.3 Part 22: C:'s own names are upper-case; a Linux app's Save keeps the name typed. A folder that is on the disk -- the
-     signed-in account's own, or a drive -- is the disk's: it keeps the name as it was typed, as a download or an extraction there
-     does, and the file the person looks for is named as they typed it) */
-  if(!o.outside&&!xpickOnDisk(P()))v=v.toUpperCase();
+  if(!o.outside)v=v.toUpperCase();   /* (1.6.3 Part 22: C:'s own names are upper-case; a Linux app's Save keeps the name typed) */
   if(!(typeof validName=='function'?validName(v):v.length<=60))return setMsg('That name is not allowed (no \\ / : * ? " < > |, at most 60 characters).');
   const p=[...P().path,v],n=node(p);
   if(n!==undefined){xpickAsk('“'+v+'” already exists here. Replace it?').then(yes=>{if(!yes)return;xpickTake(p)});return}

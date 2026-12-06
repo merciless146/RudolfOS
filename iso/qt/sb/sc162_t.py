@@ -232,16 +232,11 @@ if up and FIX and os.path.exists(os.path.join(FIX, 'rudolfd')):
     if r is not True: out(run("tail -30 /run/rudolf/rudolfd.log", 30))
     CLICK(f"const s={q_('.scsrc')};s.value='adf';s.dispatchEvent(new Event('change'));{q_('.scres')}.value='75';", 2); r2 = wait_for(f"{W_}.scan.pages.length==4&&!{W_}.scan.busy", 300, 3)
     ps = run(f"ls -lan /home/{AU}/.cache/rudolf-scan/*/ 2>&1; ps -o user,comm 2>/dev/null | grep rudolf-scan", 30)
-    ok('A3. a page from the glass, then the feeder\'s three: four pages listed; scanned as the account\'s own user (its session\'s folder, its own, 0700)', r is True and r2 is True and re.search(rf'\b{AUID}\s+{AUID}\b', ps) is not None and 'page-4.png' in ps, (r, r2, m1, ps, js(f"{q_('.scm')}.textContent")))
+    ok('A3. a page from the glass, then the feeder\'s three: four pages listed; scanned as the account\'s own user (its session\'s folder, its own, 0700)', r is True and r2 is True and f' {AUID} {AUID} ' in ps and 'page-4.png' in ps, (r, r2, m1, ps, js(f"{q_('.scm')}.textContent")))
     js(f"(()=>{{if(window.__sc162s)return 'again';window.__sc162s=1;{q_('.scl')}.querySelectorAll('button[title=\"Remove\"]')[0].click();{q_('.scsave')}.click();return 1}})()")
-    # (1.6.3 Part 22, item 2: the Save dialog is File Explorer's picker -- its bar's name box .xpk-nm, Save .xpk-ok -- where the
-    #  .fdlg box was; a name typed for a folder on the disk keeps its capitals)
-    r0 = wait_for("!!document.querySelector('.xpk-nm')", 90, 3)
-    if r0 is True:
-        js("(()=>{const B=[...document.querySelectorAll('.xpk')].at(-1),n=B.querySelector('.xpk-nm');n.value='QEMU scan.pdf';"
-           "n.dispatchEvent(new Event('input'));B.querySelector('.xpk-ok').click();return 1})()")
+    wait_for("!!document.querySelector('.fdlg .fdok')", 30)
+    js("(()=>{const d=document.querySelector('.fdlg');d.querySelector('.fdname').value='QEMU scan.pdf';d.querySelector('.fdname').dispatchEvent(new Event('input'));d.querySelector('.fdok').click();return 1})()")
     r = wait_for(f"!{W_}.scan.busy&&/saved/.test({q_('.scm')}.textContent)", 240, 3)
-    r = r is True and r0 is True
     o = run(f"ls -ln /home/{AU}/Documents/; stat -c '%u %a %s' '/home/{AU}/Documents/QEMU scan.pdf'", 30)
     fetch(f"'/home/{AU}/Documents/QEMU scan.pdf'", f'{W}/app.pdf'); pi = subprocess.run(['pdfinfo', f'{W}/app.pdf'], capture_output=True, text=True).stdout
     cs = [check(f'{W}/app.pdf', f'pdfpage={k}', f'page={k}', 'dpi=75', 'tol=10') for k in (1, 2, 3)]
