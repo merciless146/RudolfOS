@@ -370,7 +370,7 @@ static void au_cursor_theme(const char *id)
 		nm, style, wait, col, tip, mode, accent, size);
 	if (run(c)) health_add("account", "the cursor theme could not be written for the account %.80s", id);
 	/* (the desktop's copy of it; also the size Native gives GTK, 0 when it is the system's) */
-	snprintf(c, sizeof c, "rm -rf " RUN "/cursor " RUN "/cursor.size; if [ -f '%s/.local/share/icons/rudolf-cursor/cursors/left_ptr' ]; then mkdir -p " RUN "/cursor && cp -a '%s/.local/share/icons/rudolf-cursor/.' " RUN "/cursor/ && chmod -R a+rX " RUN "/cursor" && printf '%%d' %d > " RUN "/cursor.size; fi",
+	snprintf(c, sizeof c, "rm -rf " RUN "/cursor " RUN "/cursor.size; if [ -f '%s/.local/share/icons/rudolf-cursor/cursors/left_ptr' ]; then mkdir -p " RUN "/cursor && cp -a '%s/.local/share/icons/rudolf-cursor/.' " RUN "/cursor/ && chmod -R a+rX " RUN "/cursor && printf '%%d' %d > " RUN "/cursor.size; fi",
 		h, h, strcmp(size, "system") ? atoi(size) : 0);
 	if (run(c)) {}
 	au_env_cursor(!access(RUN "/cursor/left_ptr", R_OK), atoi(size));
