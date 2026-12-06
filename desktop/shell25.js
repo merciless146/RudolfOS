@@ -159,21 +159,36 @@ function startSearch(q){q=q.trim().toLowerCase();const out=[];if(!q)return out;
   cmenu(e.clientX,e.clientY,[['Open',()=>{M.style.display='none';launch(k)},true,{icon:'↗'}],[pinList().includes(k)?'Unpin from taskbar':'Pin to taskbar',()=>pinSet(k,!pinList().includes(k))],typeof deskMenuItem=='function'?deskMenuItem(k):null],{title:APPS[k].name})},true)})();
 /* ---------- notification centre ---------- */
 const NCK=()=>'bd95notif:'+uid();let NC=[],ncUnread=0;
+/* 1.6.3 (the owner, 2026-12-06: "the notifications do not show which application is sending them"): a notification says
+   which app sent it (n.app: a Rudolf app's key, 'lx:'+a Linux app's id, 'oracle' for a website, 'sys' or '' for the
+   system) and the centre and each pop-up draw that app's 20 px picture left of the title and text, 8 px from it. The id
+   and the icon's name come from another program: they are only ever a key, never markup, and a Linux app's picture only
+   through rudolfd's apps/icon request (lxImg), as the Start menu draws it. */
+function ncSender(){try{if(typeof ONEAPP!='undefined'&&ONEAPP)return String(ONEAPP)}catch(e){}
+ try{const f=(typeof wins!='undefined'?wins:[]).find(w=>w.el&&w.el.classList&&w.el.classList.contains('act'));if(f&&f.app)return f.app}catch(e){}return 'sys'}
+function ncAppKey(a){if(!a||typeof APPS=='undefined')return '';if(APPS[a])return a;const l=String(a).toLowerCase();if(APPS[l])return l;for(const k in APPS)if(String(APPS[k].name||'').toLowerCase()==l)return k;return ''}
+function ncSysIcon(i){const s=document.querySelector('#start img');if(s&&s.src){const m=document.createElement('img');m.src=s.src;m.alt='';i.appendChild(m);return i}i.textContent='🔔';return i}
+function ncImg(n){const i=document.createElement('i');i.className='nic';i.setAttribute('aria-hidden','true');const a=String((n&&n.app)||'');
+ if(a.indexOf('lx:')==0){const id=a.slice(3);if(typeof lxImg=='function'&&id)lxImg(i,id,String((n&&n.ic)||''));if(!i.childNodes.length)i.textContent='🐧';return i}   /* (its picture from rudolfd; a penguin until it comes, as the Start menu shows an app it has no picture for) */
+ if(a=='oracle'){i.textContent=((typeof APPS!='undefined'&&APPS.browser&&APPS.browser.icon)||'🌐');return i}
+ const ak=ncAppKey(a);if(ak){const ic=APPS[ak].icon||'';if(typeof icImg=='function'&&typeof S!='undefined'&&S.icons!=='emoji'){const m=icImg(ic);if(m){i.appendChild(m);return i}}i.textContent=ic||'🔔';return i}
+ if(!a) { i.textContent='🔔'; return i }   /* (1.6.3: saved before 1.6.3, with no app: a plain bell) */
+ return ncSysIcon(i)}
 const NCB=document.createElement('button');NCB.id='ncb';NCB.title='Notifications (Super+N)';NCB.setAttribute('aria-label','Notifications');NCB.textContent='🔔';
 const QSB=document.createElement('button');QSB.id='qsb';QSB.title='Quick settings (Super+A)';QSB.setAttribute('aria-label','Quick settings');QSB.textContent='☰';
 $('#tray').before(QSB);$('#tray').before(NCB);
 function ncBadge(){const q=!!(S.dnd||S.nmute);NCB.dataset.n=ncUnread||'';NCB.classList.toggle('dnd',q);NCB.textContent=q?'🔕':'🔔';NCB.title=S.nmute?'Notifications: muted (Super+N)':'Notifications (Super+N)'}
-window.__notifCentre={add(title,body,opt){opt=opt||{};const n={id:Date.now()+Math.random(),t:String(title),b:String(body||''),k:opt.kind||'info',app:opt.app||'',at:Date.now(),act:opt.action||null};if(opt.blitz){n.bz=opt.blitz;n.wl='Ask Blitzen'}   /* (1.6.1: its own Blitzen button, blitzdiag57.js bzWhyBtn; kept with it) */
+window.__notifCentre={add(title,body,opt){opt=opt||{};const n={id:Date.now()+Math.random(),t:String(title),b:String(body||''),k:opt.kind||'info',app:opt.app||(typeof ncSender=='function'?ncSender():''),at:Date.now(),act:opt.action||null};if(opt.blitz){n.bz=opt.blitz;n.wl='Ask Blitzen'}   /* (1.6.1: its own Blitzen button, blitzdiag57.js bzWhyBtn; kept with it) */
  if(!opt.quiet){NC.unshift(n);NC=NC.slice(0,60);ncUnread++;ncBadge();try{USER&&svj(NCK(),NC.map(x=>({...x,act:null})))}catch(e){}}
  /* (1.6.3, the owner: Mute holds back every pop-up and sound, an error's too; the centre still keeps them) */
- if(!S.nmute&&(!S.dnd||n.k=='error')){const d=document.createElement('div');d.className='ntoast '+n.k;d.setAttribute('role',n.k=='error'?'alert':'status');d.innerHTML=`<b></b><div></div>`;d.querySelector('b').textContent=n.t;d.querySelector('div').textContent=n.b;
+ if(!S.nmute&&(!S.dnd||n.k=='error')){ const d=document.createElement('div');d.className='ntoast '+n.k;d.setAttribute('role',n.k=='error'?'alert':'status');d.innerHTML=`<i class='nic' aria-hidden='true'></i><div class='ntx'><b></b><div></div></div>`;d.querySelector('i.nic').replaceWith(ncImg(n));d.querySelector('.ntx > b').textContent=n.t;d.querySelector('.ntx > div').textContent=n.b;
   d.onclick=()=>{d.remove();n.act?n.act():ncToggle(true)};typeof bzWhyBtn=='function'&&bzWhyBtn(d,n);let host=$('#ntoasts');if(!host){host=document.createElement('div');host.id='ntoasts';document.body.appendChild(host)}host.appendChild(d);setTimeout(()=>d.classList.add('out'),opt.toast||5000);setTimeout(()=>d.remove(),(opt.toast||5000)+400);
   try{if(S.sr||S.tts)speak(n.t+'. '+n.b)}catch(e){}}
  /* (1.6.0: a notification may name its own sound, opt.snd: Update ready, Battery low, a device; a quiet one sounds only then) */
  const snd=opt.snd||(opt.quiet?null:'notify');if(snd&&!S.dnd&&!S.nmute&&opt.sound!==false)try{sfx(snd)}catch(e){}return n}};
 function ncToggle(force){let p=$('#ncp');if(p&&!force){p.remove();return}if(p)p.remove();qsClose();p=document.createElement('div');p.id='ncp';p.className='flyout';p.setAttribute('role','dialog');p.setAttribute('aria-label','Notifications');
  p.innerHTML=`<div class='fh'><b>Notifications</b><span style='flex:1'></span><label class='ck' title='No pop-ups or sounds at all, errors included'><input type='checkbox' class='nmute'> Mute</label><label class='ck'><input type='checkbox' class='dnd'> Do not disturb</label><button class='clr'>Clear all</button></div><div class='nl'></div>`;
- const nl=p.querySelector('.nl');const draw=()=>{nl.innerHTML='';if(!NC.length){nl.innerHTML=`<div class='nempty'>No new notifications</div>`;return}NC.forEach(n=>{const d=document.createElement('div');d.className='nitem '+n.k;d.innerHTML=`<div class='nt'><b></b><small></small><button class='nx' aria-label='Dismiss'>✕</button></div><div class='nb'></div>`;d.querySelector('b').textContent=n.t;d.querySelector('small').textContent=clockParts(new Date(n.at)).time;d.querySelector('.nb').textContent=n.b;typeof bzWhyBtn=='function'&&bzWhyBtn(d.querySelector('.nb'),n);
+ const nl=p.querySelector('.nl');const draw=()=>{nl.innerHTML='';if(!NC.length){nl.innerHTML=`<div class='nempty'>No new notifications</div>`;return}NC.forEach(n=>{const d=document.createElement('div');d.className='nitem '+n.k;d.innerHTML=`<div class='ncrow'><i class='nic' aria-hidden='true'></i><div class='nct'><div class='nt'><b></b><small></small><button class='nx' aria-label='Dismiss'>✕</button></div><div class='nb'></div></div></div>`;d.querySelector('i.nic').replaceWith(ncImg(n));d.querySelector('.nct > .nt > b').textContent=n.t;d.querySelector('small').textContent=clockParts(new Date(n.at)).time;d.querySelector('.nb').textContent=n.b;typeof bzWhyBtn=='function'&&bzWhyBtn(d.querySelector('.nb'),n);
   d.querySelector('.nx').onclick=e=>{e.stopPropagation();NC=NC.filter(x=>x!==n);svj(NCK(),NC);draw()};d.onclick=()=>{n.act&&n.act()};nl.appendChild(d)})};draw();
  p.querySelector('.dnd').checked=!!S.dnd;p.querySelector('.dnd').onchange=e=>{S.dnd=e.target.checked;if(SC)SC.dnd=S.dnd;persistS();ncBadge()};
  p.querySelector('.nmute').checked=!!S.nmute;p.querySelector('.nmute').onchange=e=>{S.nmute=e.target.checked;if(SC)SC.nmute=S.nmute;persistS();ncBadge()};

@@ -11,6 +11,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 
 - New: **Lock in the power menu** (the owner, 2026-12-06): Power's choices now have 🔒 Lock after Sleep when someone is
   signed in. The native desktop's power menu also gets Sign out, which only the other engines had.
+- New: **each notification shows the icon of the app that sent it** (the owner, 2026-12-06: "the notifications do not show
+  which application is sending them"): the centre and every pop-up draw the sending app's 20 px icon left of the title and
+  text, 8 px from it -- a Rudolf app's own icon as on the taskbar (emoji or the SVG set, tinted), a Linux or Flatpak app's
+  through the desktop's own icon request, a website's in Oracle, the deer for the system's news, and a bell for one saved
+  before this version. Native draws the same pictures in its centre and pop-ups.
 - Fixed: **the notifications' heading overlapped** (the owner, 2026-12-06): Mute's box was drawn over "Notifications" on the
   native desktop, and "Do not disturb" was squeezed on the others. The centre is 340 px or, when its heading needs more (a
   wider font), just as wide as the heading, on every engine.
