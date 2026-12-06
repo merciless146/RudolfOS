@@ -38,7 +38,10 @@ static const char *const TOOLS[] = {
 #ifdef FW_TOOL
 	FW_TOOL,
 #endif
-	"/usr/libexec/fwupd/fwupdtool", "/usr/bin/fwupdtool", NULL };
+#ifndef FW_NO_SYS_TOOLS   /* (a test's: the computer has fwupdtool where the test runs; its "none on this computer" case builds this) */
+	"/usr/libexec/fwupd/fwupdtool", "/usr/bin/fwupdtool",
+#endif
+	NULL };
 
 static const char *tool(void) { for (int i = 0; TOOLS[i]; i++) if (!access(TOOLS[i], X_OK)) return TOOLS[i]; return NULL; }
 static char STATE[256];

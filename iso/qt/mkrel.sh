@@ -12,7 +12,8 @@ import sys;p,m=sys.argv[1],sys.argv[2];s=open(p,encoding='utf-8').read();i=s.ind
 P
 	$MK $R/d$s $R/l$s/desktop.sfs -comp xz -Xbcj x86 -b 1M -noappend -all-root -quiet -no-progress
 	python3 $I/systools/make_release.py --layers $R/l$s --kernel $I/src/linux/arch/x86/boot/bzImage --out $R/srv$s --key $I/keys/rpk-signing.key \
-		--serial 202610111$s --version 1.1.$s --chromium 141.0.7390.37 --kernel-version 6.18.55-rudolf --notes "test release $s" >/dev/null
+		--kernel-config $I/src/linux/.config --serial 202610111$s --version 1.1.$s --chromium 141.0.7390.37 --kernel-version 6.18.55-rudolf \
+		--notes "test release $s" >/dev/null   # (1.6.2 Part 31: the disc's layers are zstd; the kernel config says what it reads)
 done
 rm -rf $R/srv; cp -a $R/srv1 $R/srv; cp -a $R/srv2/files/2026101112 $R/srv/files/
 ls -la $R/srv/files/*/ | head -20

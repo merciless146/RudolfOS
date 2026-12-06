@@ -29,6 +29,13 @@ CF="-O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno
 # unwind tables (.eh_frame: what a C++ exception or a debugger's backtrace walks; Settings is C, throws nothing, and cancels no thread)
 # it is 90 KB smaller: 2026-12-03, the same tree, 1,093,032 bytes with them and 1,002,920 without. The hardening (hardflags.sh) is all kept:
 # the stack protector, FORTIFY_SOURCE, CET's branch protection, PIE, RELRO and BIND_NOW, as hardcheck.py checks)
-[ "$SRC" = settings ] && CF="$CF -Os -ffunction-sections -fdata-sections -Wl,--gc-sections -fno-asynchronous-unwind-tables -fno-unwind-tables"
+# (1.6.3, the pre-beta sweep 2026-12-05: the Display Properties' preview of the transitions -- the page's trpvDraw, Part 18 item 3
+# and Part 34 -- is the page's Litepoint scene code in C, and it took Settings from 1,027,408 bytes stripped to 1,043,792 here:
+# on GitHub's runner, 1,011 KB to 1,031 KB, over the 1 MB budget (ci_release.sh step 12, native-apps-check.yml). The preview stays
+# (Display Properties' suites are drawn on this desktop, so Settings must show them); the build gives the bytes back instead: linked
+# with LTO (the whole program seen at once: -Os inlines less and dead code goes) and without the padding that puts code's and
+# data's pages apart (-z noseparate-code). Measured the same day, the same tree, hardened and stripped: 1,043,792 bytes before,
+# 1,027,440 after (text 562,312 -> 552,381 bytes). The hardening flags are untouched, and hardcheck.py checks them on every build.)
+[ "$SRC" = settings ] && CF="$CF -Os -ffunction-sections -fdata-sections -Wl,--gc-sections -fno-asynchronous-unwind-tables -fno-unwind-tables -flto -Wl,-z,noseparate-code"
 gcc $CF "$@" -I"$W" -I"$HERE" -c -o "$W/rudolf-ui.o" "$HERE/rudolf-ui.c" $(pkg-config --cflags gtk+-3.0 fontconfig)
 gcc $CF "$@" -I"$W" -I"$HERE" -o "$OUT" $S "$W/rudolf-ui.o" $(pkg-config --cflags --libs gtk+-3.0 fontconfig) -lX11 -lm

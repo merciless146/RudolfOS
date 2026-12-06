@@ -120,10 +120,24 @@ w8 '[ "$(evt http://keys59.test/ document.title one)" = "\"Keys 59\"" ]' 80
 ntab() { evt "$PGT" 'OA.main.body.querySelectorAll(".otab").length' one; }
 torw() { targets 9336 | grep -c "^webview $PGT"; }
 # (the Keys 59 tab in front, then a click in its text box: the Tor window's page starts 4, 28 px inside Chromium's window)
+# (where the Tor window's page starts on the screen: Chromium's window cuts its own edges away for its title strip and borders --
+#  28 px above and 4 px at the sides while it draws that strip; nothing at all in the shell's unframed window (1.6.3 Part 31).
+#  Read from the window's size and the page's viewport, never assumed: a fixed 4 and 28 put this test's click into the website
+#  28 px below its text box, so the keys typed next went nowhere near the site.)
+pageoff() { _ID=$1
+	set -- $(xdotool getwindowgeometry $_ID | sed -n 's/.*Geometry: \([0-9]*\)x\([0-9]*\).*/\1 \2/p'); _W=$1; _H=$2
+	set -- $($T/xabs $_ID); _X=$1; _Y=$2
+	set -- $(evt "$PGT" '(()=>[innerWidth,innerHeight].join(" "))()' one | tr -d '"')
+	case ${1:-x} in ""|*[!0-9]*) _W2=$_W; _H2=$_H;; *) _W2=$1; _H2=$2;; esac
+	case $_X in ""|*[!0-9]*) return 0;; esac
+	_B=$(( (_W - _W2) / 2 )); [ $_B -ge 0 ] || _B=0
+	OY=$(( _Y + _H - _H2 - _B )); [ $OY -ge $_Y ] || OY=$_Y
+	OX=$(( _X + _B ))
+}
 keyson() { evt "$PGT" '(()=>{const o=[...OA.main.body.querySelectorAll(".otab")].find(t=>/Keys 59/.test(t.textContent));o&&o.click();return !!o})()' one >/dev/null; timeout 0.5 tail -f /dev/null
-  set -- $(grep "^client .* app=browser" $D/state | head -1); set -- $($T/xabs 0x$2)
+  set -- $(grep "^client .* app=browser" $D/state | head -1); pageoff 0x$2
   o=$(evt "$PGT" '(()=>{let b=null;for(const[,t]of RT)if(t.shown()&&(!b||t.z()>=b.z()))b=t;if(!b)return"";const r=b.el.getBoundingClientRect();return Math.round(r.left)+" "+Math.round(r.top)})()' one | tr -d '"')
-  set -- $1 $2 $o; xdotool mousemove $(($1 + 4 + $3 + 60)) $(($2 + 28 + $4 + 30)) click 1; timeout 0.5 tail -f /dev/null; }
+  set -- $OX $OY $o; xdotool mousemove $(($1 + $3 + 60)) $(($2 + $4 + 30)) click 1; timeout 0.5 tail -f /dev/null; }
 keyson; n0=$(ntab); xdotool type --delay 40 wtnq; timeout 0.5 tail -f /dev/null
 o=$(evt http://keys59.test/ 'document.getElementById("i").value' one)
 ok "8. keys typed in a website in the Tor window reach the site as they are (w, t, n, q)" "$([ "$o" = '"wtnq"' ] && [ "$(ntab)" = $n0 ] && echo 1)" "$o tabs $n0 $(ntab) | $(grep '^client' $D/state)"

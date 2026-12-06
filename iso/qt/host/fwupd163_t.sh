@@ -51,6 +51,9 @@ chmod 755 $T/fwupdtool
 gcc -O2 -Wall -Werror -DFW_TOOL="\"$T/fwupdtool\"" -DFW_STATE="\"$T/state\"" -o $T/root/fwupd $SYS/rudolf-fwupd.c 2>$T/cc || { cat $T/cc; echo "FAIL build the helper"; exit 1; }
 gcc -O2 -w -DFW_TOOL="\"$T/fwupdtool\"" -DFW_STATE="\"$T/state\"" -DRUDOLFD_CONFINE='"on"' -o $T/fwupd-on $SYS/rudolf-fwupd.c 2>$T/cc || { cat $T/cc; echo "FAIL build the helper (confinement on)"; exit 1; }
 gcc -O2 -D_FORTIFY_SOURCE=2 -fstack-protector-strong -Wall -Werror -o $T/fwupd-release $SYS/rudolf-fwupd.c 2>$T/cc || { cat $T/cc; echo "FAIL build the helper (as the release builds it)"; exit 1; }
+# (1.6.3 Part 32: "no fwupdtool on the computer" as a helper built without the two places fwupdtool is installed in:
+#  the computer this check runs on HAS fwupdtool, so moving the stand-in away was never enough)
+gcc -O2 -Wall -Werror -DFW_NO_SYS_TOOLS -DFW_TOOL="\"$T/fwupdtool.away\"" -DFW_STATE="\"$T/state\"" -o $T/fwupd-notool $SYS/rudolf-fwupd.c 2>$T/cc || { cat $T/cc; echo "FAIL build the helper (no fwupdtool)"; exit 1; }
 gcc -O1 -w -DRD_ROOT_DIR="\"$T/root\"" -o $T/api $HERE/fixtures/fwapi.c -lz 2>$T/cc || { cat $T/cc; echo "FAIL build rudolfd"; exit 1; }
 
 # ---- 1. the helper
@@ -67,7 +70,7 @@ for a in "install /tmp/x.cab" "update" "refresh" "list --force" "get-devices" "a
 done
 echo garbage > $T/mode; o=$($T/root/fwupd list)
 ok "1. fwupdtool answering something that is not JSON: not passed on, and said" $(has "$o" '"devices":null' && has "$o" 'could not list'; echo $?) "$o"
-rm -f $T/mode; mv $T/fwupdtool $T/fwupdtool.away; o=$($T/root/fwupd list); mv $T/fwupdtool.away $T/fwupdtool
+rm -f $T/mode; o=$($T/fwupd-notool list)
 ok "1. no fwupdtool on the computer: said so" $(has "$o" '"tool":false' && has "$o" 'not on this computer'; echo $?) "$o"
 
 # ---- 2. the confinement switch on: Landlock

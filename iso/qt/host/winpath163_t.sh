@@ -25,9 +25,16 @@ D=/persist/debian; mkdir -p $D/bin $D/usr/bin $D/usr/local/bin $D/etc $D/proc $D
   $D/usr/share/applications
 for b in sh bash sleep setsid cat env; do p=$(command -v $b); cp -L "$p" $D/bin/$b; for l in $(ldd "$p" 2>/dev/null | grep -o '/[^ ]*'); do mkdir -p $D$(dirname $l); cp -L $l $D$l; done; done
 echo 'rudolf:x:1000:1000::/home/rudolf:/bin/sh' > $D/etc/passwd; echo test > $D/etc/rudolf-debian; touch $D/.rudolf-ready
+# (the case's premise is the account signed in, as on the ThinkPad: rudolf-debian's acct_binds puts the account's own folder at
+#  Debian's /home/rudolf -- /run/rudolf/acct-session.env, rudolfd's file -- so a prefix named /home/rudolf/.wine is the account's,
+#  which the host's /home/rudolf has nowhere. Without that file rudolf-debian runs as the desktop's own user, whose /home/rudolf
+#  the host has, and the folder is there after all: the case then measured nothing.)
+AH=/persist/accounts/1001/acct1001; mkdir -p "$AH" /run/account/1001
+printf 'USER=acct1001\nHOME=%s\nXDG_RUNTIME_DIR=/run/account/1001\nXDG_CURRENT_DESKTOP=Rudolf\n' "$AH" > /run/rudolf/acct-session.env
+chown 1001:1001 "$AH"
 # the account's own prefix, inside Debian only: Starport GE's folder, reached the way its launcher names it (Wine's c: link)
-mkdir -p "$D/home/rudolf/.wine/drive_c/users/rudolf/StarportGE" $D/home/rudolf/.wine/dosdevices
-ln -s ../drive_c "$D/home/rudolf/.wine/dosdevices/c:"
+mkdir -p "$AH/.wine/drive_c/users/rudolf/StarportGE" "$AH/.wine/dosdevices"
+ln -s ../drive_c "$AH/.wine/dosdevices/c:"
 # a stand-in for Wine where the launcher's own command finds it (in /usr/local/bin, not /usr/bin, so that the Wine Gecko check --
 # which asks whether Debian has /usr/bin/wine-stable -- stays out of this test): it says the folder it was started in, and what
 # it was given
@@ -67,6 +74,7 @@ Name=No Path
 Exec=/usr/local/bin/wine-stable x
 DESK
 chown -R 200000:200000 $D; chown 1000:1000 $D/home/rudolf; chmod 1777 $D/tmp
+chown -R 1001:1001 "$AH"
 R="$W/rudolf-debian"; A=$($R pty k0 2>&1)   # (the sandbox started, as a Terminal tab does)
 w8() { i=0; while [ $i -lt ${2:-50} ]; do eval "$1" && return 0; timeout 0.2 tail -f /dev/null; i=$((i+1)); done; return 1; }
 w8 '[ -S /run/rudolf/term/k0.sock ]' 50

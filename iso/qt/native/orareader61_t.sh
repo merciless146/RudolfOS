@@ -43,6 +43,20 @@ const [port, pre, expr, one] = process.argv.slice(1);
   console.log(JSON.stringify(r.length == 1 ? r[0] : r)) })().catch(e => console.log("ERR " + e.message))' "$@" 2>&1; }
 PG=http://127.0.0.1:8080/
 pg() { evp $PORT $PG "$1" one; }
+# (where the page's own top-left is on the screen: Chromium's window cuts its own edges away for its title strip and borders --
+#  28 px above and 4 px at the sides while it draws that strip; nothing at all in the shell's unframed window (1.6.3 Part 31).
+#  Read from the window's size and the page's viewport, never assumed.)
+pageoff() { _ID=$1
+	set -- $(xdotool getwindowgeometry $_ID | sed -n 's/.*Geometry: \([0-9]*\)x\([0-9]*\).*/\1 \2/p'); _W=$1; _H=$2
+	set -- $($T/xabs $_ID); _X=$1; _Y=$2
+	set -- $(pg '(()=>[innerWidth,innerHeight].join(" "))()' | tr -d '"')
+	case ${1:-x} in ""|*[!0-9]*) _W2=$_W; _H2=$_H;; *) _W2=$1; _H2=$2;; esac
+	case $_X in ""|*[!0-9]*) return 0;; esac
+	_B=$(( (_W - _W2) / 2 )); [ $_B -ge 0 ] || _B=0
+	OY=$(( _Y + _H - _H2 - _B )); [ $OY -ge $_Y ] || OY=$_Y
+	OX=$(( _X + _B ))
+}
+
 OW='(()=>(typeof ONEAPP=="object"&&ONEAPP&&OA.main)||wins.filter(w=>w.app=="browser"&&w.el.isConnected).sort((a,b)=>(+a.el.style.zIndex||0)-(+b.el.style.zIndex||0)).pop())()'
 ow() { pg "(()=>{const W=$OW;if(!W)return null;return $1})()"; }
 N=0; F=0
@@ -94,7 +108,7 @@ key() { for k in "$@"; do xdotool key $k; done; }   # (F9 is not among the keys 
 # (every Oracle window's tabs, by title: Native's windows are pages of their own, Standard's are windows of one page)
 alltabs() { evp $PORT $PG '(()=>{const L=typeof ONEAPP=="object"&&ONEAPP?[OA.main]:wins.filter(w=>w.app=="browser");return L.filter(w=>w&&w.el&&w.el.isConnected).map(W=>[...W.body.querySelectorAll(".otab")].map(d=>d.title||d.textContent).join("+")).join(" | ")})()' | tr -d '"[]' | sed 's/,/ | /g'; }
 xy() { ow "(()=>{const r=$1.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2)})()" | tr -d '"'; }
-offs() { OX=0; OY=0; if [ $E = nat ]; then set -- $(grep "^client .* app=browser" $D/state | head -1); CW=0x$2; set -- $($T/xabs $CW); OX=$(($1 + 4)); OY=$(($2 + 28)); fi; }
+offs() { OX=0; OY=0; if [ $E = nat ]; then set -- $(grep "^client .* app=browser" $D/state | head -1); pageoff 0x$2; fi; }
 clickin() { set -- $(xy "$1"); xdotool mousemove $(($1 + OX)) $(($2 + OY)) click 1; timeout 0.6 tail -f /dev/null; }
 rdr() { ow '(()=>{const f=[...W.body.querySelectorAll(".fh iframe[srcdoc]")].find(x=>x.style.display!="none"&&/Content-Security-Policy/.test(x.srcdoc));if(!f)return "none";const m=/<h1 id="t">([^<]*)<\/h1>/.exec(f.srcdoc);return (m?m[1]:"?")+(/hooves change/.test(f.srcdoc)?" +text":"")+(/Menu items/.test(f.srcdoc)?" +menu":"")})()' | tr -d '"'; }
 vis() { evp $PORT isolated-app:// '[...TABS.values()].filter(t=>/a\.html/.test(t.url)).map(t=>t.f.style.visibility).join(",")' one | tr -d '"'; }

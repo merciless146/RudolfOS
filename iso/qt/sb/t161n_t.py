@@ -28,6 +28,10 @@ def ok(n, c, d=''):
 man = open(f'{REL}/manifest.txt').read(); mv = lambda k: re.search(rf'^{k} (.*)$', man, re.M).group(1)
 DMB = 3400; DRV = os.path.abspath('int161n.img'); MEM = int(os.environ.get('MEM', '3072')); W = os.path.abspath('w161n')
 TOOL = f'{ISO}/pkgtools/rpk-tool.py'; KV = mv('kernel')
+# (1.6.2 Part 31: the compressions the release's kernel reads, carried from its signed list: the build below takes this
+#  release's own base, chromium and modules layers, zstd since 1.6.2, and make_release.py takes an unlisted kernel to
+#  read xz and zlib only)
+SQ = (re.search(r'^squashfs (.*)$', man, re.M) or [None, ''])[1]
 shutil.rmtree(W, ignore_errors=True); os.makedirs(W)
 def run_(a, **k): return subprocess.run(a, check=True, **k)
 for k in ('dev', 'sys'): run_([sys.executable, TOOL, 'keygen', f'{W}/{k}'], stdout=subprocess.DEVNULL)
@@ -51,7 +55,8 @@ def build():
     run_([sys.executable, f'{ISO}/systools/verity.py', 'add', f'{L}/desktop.sfs', 'desktop'], stdout=subprocess.DEVNULL)
     shutil.rmtree(d)
     run_([sys.executable, f'{ISO}/systools/make_release.py', '--layers', L, '--kernel', f'{REL}/vmlinuz', '--out', f'{W}/o', '--key', f'{W}/dev/rpk-signing.key',
-          '--serial', str(SER + 1), '--version', mv('version') + '-nv', '--chromium', mv('chromium'), '--kernel-version', KV], stdout=subprocess.DEVNULL)
+          '--serial', str(SER + 1), '--version', mv('version') + '-nv', '--chromium', mv('chromium'), '--kernel-version', KV]
+         + (['--squashfs', SQ] if SQ else []), stdout=subprocess.DEVNULL)
     return L, f'{W}/o/channel', SER + 1
 B = build()
 # ---- the extension: NVIDIA's real modules built for this kernel (not signed by a trusted key), or a stand-in

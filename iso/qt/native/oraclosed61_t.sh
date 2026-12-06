@@ -39,6 +39,20 @@ const [port, pre, expr, one] = process.argv.slice(1);
   console.log(JSON.stringify(r.length == 1 ? r[0] : r)) })().catch(e => console.log("ERR " + e.message))' "$@" 2>&1; }
 PG=http://127.0.0.1:8080/
 pg() { evp $PORT $PG "$1" one; }
+# (where the page's own top-left is on the screen: Chromium's window cuts its own edges away for its title strip and borders --
+#  28 px above and 4 px at the sides while it draws that strip; nothing at all in the shell's unframed window (1.6.3 Part 31).
+#  Read from the window's size and the page's viewport, never assumed.)
+pageoff() { _ID=$1
+	set -- $(xdotool getwindowgeometry $_ID | sed -n 's/.*Geometry: \([0-9]*\)x\([0-9]*\).*/\1 \2/p'); _W=$1; _H=$2
+	set -- $($T/xabs $_ID); _X=$1; _Y=$2
+	set -- $(pg '(()=>[innerWidth,innerHeight].join(" "))()' | tr -d '"')
+	case ${1:-x} in ""|*[!0-9]*) _W2=$_W; _H2=$_H;; *) _W2=$1; _H2=$2;; esac
+	case $_X in ""|*[!0-9]*) return 0;; esac
+	_B=$(( (_W - _W2) / 2 )); [ $_B -ge 0 ] || _B=0
+	OY=$(( _Y + _H - _H2 - _B )); [ $OY -ge $_Y ] || OY=$_Y
+	OX=$(( _X + _B ))
+}
+
 OW='(()=>(typeof ONEAPP=="object"&&ONEAPP&&OA.main)||wins.filter(w=>w.app=="browser"&&w.el.isConnected).sort((a,b)=>(+a.el.style.zIndex||0)-(+b.el.style.zIndex||0)).pop())()'
 ow() { pg "(()=>{const W=$OW;if(!W)return null;return $1})()"; }
 N=0; F=0
@@ -90,7 +104,7 @@ key() { if [ $E = std ]; then $T/dispkeys feed 0 "$@"; else for k in "$@"; do xd
 # (every Oracle window's tabs, by title: Native's windows are pages of their own, Standard's are windows of one page)
 alltabs() { evp $PORT $PG '(()=>{const L=typeof ONEAPP=="object"&&ONEAPP?[OA.main]:wins.filter(w=>w.app=="browser");return L.filter(w=>w&&w.el&&w.el.isConnected).map(W=>[...W.body.querySelectorAll(".otab")].map(d=>d.title||d.textContent).join("+")).join(" | ")})()' | tr -d '"[]' | sed 's/,/ | /g'; }
 xy() { ow "(()=>{const r=$1.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2)})()" | tr -d '"'; }
-offs() { OX=0; OY=0; if [ $E = nat ]; then set -- $(grep "^client .* app=browser" $D/state | head -1); CW=0x$2; set -- $($T/xabs $CW); OX=$(($1 + 4)); OY=$(($2 + 28)); fi; }
+offs() { OX=0; OY=0; if [ $E = nat ]; then set -- $(grep "^client .* app=browser" $D/state | head -1); pageoff 0x$2; fi; }
 clickin() { set -- $(xy "$1"); xdotool mousemove $(($1 + OX)) $(($2 + OY)) click 1; timeout 0.6 tail -f /dev/null; }
 run() {
 	ow "W.oNewTab('${SITE}A.html'),W.oNewTab('${SITE}B.html'),1" >/dev/null
@@ -102,7 +116,10 @@ run() {
 	clickin 'W.body.querySelector(".fh")'; key ctrl+shift+t
 	w8 '[ "$(evp $PORT ${SITE}A.html "document.readyState" one)" = "\"complete\"" ]' 40
 	ok "Ctrl+Shift+T typed inside Page B: Page A back, a real tab at its address" "$([ "$(evp $PORT ${SITE}A.html "document.readyState" one)" = '"complete"' ] && echo 1)" "$(alltabs)"
-	PLACE='[ "$(ow '"'"'[...W.body.querySelectorAll(".otab")].slice(1).map(d=>d.title).join("+")'"'"' | tr -d '"'"'"'"'"')" = "Page A+Page B" ]'; w8 "$PLACE" 20
+	# (which tabs are where, by the name each page gives itself now: a site can see the key -- the shell's page script reaches a tab at
+	#  its first commit, which can come after the page's own listener -- and rename its own tab, so a title is not identity)
+	AT=$(evp $PORT ${SITE}A.html document.title one | tr -d '"'); BT=$(evp $PORT ${SITE}B.html document.title one | tr -d '"')
+	PLACE='[ "$(ow '"'"'[...W.body.querySelectorAll(".otab")].slice(1).map(d=>d.title).join("+")'"'"' | tr -d '"'"'"'"'"')" = "'"$AT+$BT"'" ]'; w8 "$PLACE" 20
 	ok "...at its place (second)" "$(eval "$PLACE" && echo 1)" "$(alltabs)"
 	# (whether Page B's own handler saw the key too: said, not checked. The shell's page script reaches a tab that is not an account's first
 	# at its first commit (executeScript, tabEvents' loadcommit), which can come after the page's own script has put its listener first)
@@ -110,11 +127,14 @@ run() {
 	# a second window with two tabs, closed; Ctrl+Shift+T in the first brings it back as a window
 	pg "browser('${SITE}C.html'),1" >/dev/null
 	w8 '[ "$(evp $PORT ${SITE}C.html "document.readyState" one)" = "\"complete\"" ]' 60
-	if [ $E = nat ]; then evp $PORT $PG "(()=>{const W=OA.main;if(W&&[...W.body.querySelectorAll('.otab')].some(d=>d.title=='Page C')){W.oNewTab('${SITE}D.html')}return 1})()" >/dev/null
+	# (on the native desktop the window that holds Page C is a page of its own, and OA.main is each page's own window: every
+	#  page is asked, and the one that holds Page C opens Page D in it. Asking the first page alone opened nothing, which is
+	#  why the second window had Page C alone below.)
+	if [ $E = nat ]; then evp $PORT $PG "(()=>{const W=OA.main;if(!W)return 0;const T=[...W.body.querySelectorAll('.otab')];if(!T.some(d=>d.title=='Page C'))return 0;if(!T.some(d=>d.title=='Page D'))W.oNewTab('${SITE}D.html');return 1})()" >/dev/null
 	else pg "(()=>{const W=wins.find(w=>w.app=='browser'&&[...w.body.querySelectorAll('.otab')].some(d=>d.title=='Page C'));W.oNewTab('${SITE}D.html');return 1})()" >/dev/null; fi
 	w8 '[ "$(evp $PORT ${SITE}D.html "document.readyState" one)" = "\"complete\"" ]' 60; timeout 1.5 tail -f /dev/null
 	ok "a second window: Page C and Page D" "$(alltabs | grep -q 'Page C+Page D' && echo 1)" "$(alltabs)"
-	if [ $E = nat ]; then evp $PORT $PG "(()=>{const W=OA.main;if(W&&[...W.body.querySelectorAll('.otab')].some(d=>d.title=='Page C')){W.close()}return 1})()" >/dev/null
+	if [ $E = nat ]; then evp $PORT $PG "(()=>{const W=OA.main;if(!W)return 0;if(![...W.body.querySelectorAll('.otab')].some(d=>d.title=='Page C'))return 0;W.close();return 1})()" >/dev/null   # (the same: the page that holds Page C closes its own window)
 	else pg "(()=>{const W=wins.find(w=>w.app=='browser'&&[...w.body.querySelectorAll('.otab')].some(d=>d.title=='Page C'));W.close();return 1})()" >/dev/null; fi
 	w8 '[ "$(evp $PORT ${SITE}C.html 1 one)" = "NO TARGET" ]' 40; timeout 1 tail -f /dev/null
 	ok "...closed" "$([ "$(evp $PORT ${SITE}C.html 1 one)" = "NO TARGET" ] && ! alltabs | grep -q 'Page C' && echo 1)" "$(alltabs)"
