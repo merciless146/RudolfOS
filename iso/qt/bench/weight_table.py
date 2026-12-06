@@ -18,10 +18,16 @@ def rows(dirs):
                     continue
                 j = json.load(open(os.path.join(root, f)))
                 s = j.get('sizes', {}) or {}; idle = j.get('idle', {}) or {}
+                # a kernel without virtio-balloon statistics: the run reads /proc/meminfo over the serial console
+                # instead, and the table says so with a star rather than hiding the figure or mixing the two
+                other = idle.get('state') != 'ok' and (j.get('idle_serial') or {}).get('state', '').startswith('ok')
+                if other:
+                    idle = j['idle_serial']
                 out.append({'file': f, 'label': j.get('label', f), 'version': j.get('version') or s.get('version') or '',
                             'iso_mb': s.get('image_mb'), 'compressed': s.get('system_image_compressed_mb'),
                             'unpacked': s.get('system_image_unpacked_mb'),
                             'used': idle.get('used_mb'), 'nocache': idle.get('used_without_cache_mb'),
+                            'other_method': idle.get('state', '').startswith('ok, other method'),
                             'state': idle.get('state'), 'accel': (j.get('accel') or '').split(',')[0],
                             'settled': j.get('desktop_settled'), 'boot': j.get('boot_seconds')})
 
@@ -42,10 +48,14 @@ def main():
     print('| ' + ' | '.join(c for c, _ in COLS) + ' |')
     print('|' + '|'.join('-' * (w + 2) for _, w in COLS) + '|')
     for r in rs:
+        star = ' *' if r['other_method'] else ''
         print('| ' + ' | '.join([r['label'], cell(r['iso_mb']), cell(r['compressed']), cell(r['unpacked']),
-                                 cell(r['used']), cell(r['nocache']), cell(r['accel'])]) + ' |')
+                                 cell(r['used']) + star, cell(r['nocache']) + star, cell(r['accel'])]) + ' |')
     print()
-    bad = [r for r in rs if r['state'] and r['state'] != 'ok']
+    if any(r['other_method'] for r in rs):
+        print('\\* measured from /proc/meminfo over the serial console, not from the balloon (no virtio-balloon '
+              'statistics in that kernel)')
+    bad = [r for r in rs if r['state'] and r['state'] != 'ok' and not r['other_method']]
     if bad:
         print('Not measurable this way (no balloon statistics in 3 minutes): ' + ', '.join(r['label'] for r in bad))
     nosettle = [r['label'] for r in rs if r['settled'] is False]

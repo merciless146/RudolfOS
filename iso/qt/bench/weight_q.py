@@ -123,7 +123,8 @@ def squash_sizes(path):
 
 def image_sizes(image):
     """the ISO's own size and its system image's compressed and unpacked size"""
-    r = {'image': os.path.basename(image), 'image_mb': round(os.path.getsize(image) / 1e6, 1)}
+    r = {'image': os.path.basename(image),
+         'image_mb': None if os.path.isdir(image) else round(os.path.getsize(image) / 1e6, 1)}
     if os.path.isdir(image):
         r['kind'] = 'rudolf release (no ISO: the release\'s own files)'
         tot = 0
