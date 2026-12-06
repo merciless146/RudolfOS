@@ -21,8 +21,14 @@ REPORT = r'''<script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",
   const D=node(downloadsPath());Object.keys(D).forEach(k=>delete D[k]);for(let i=1;i<=5;i++)D['PIC-'+i+'.TXT']='picture '+i;D['NOTE.TXT']='a note';fsSave();
   wins.slice().forEach(w=>w.close());const A=explorer(downloadsPath());A.el.style.cssText='left:0;top:0;width:620px;height:520px';
   const B=explorer(downloadsPath());B.el.style.cssText='left:640px;top:0;width:620px;height:520px';B.openRemote({dev:'games',root:'/home/rudolf/Games',path:'/home/rudolf/Games/DC',label:'Games'});
-  window.WA=A;window.WB=B;await new Promise(r=>setTimeout(r,1500));
+  window.WA=A;window.WB=B;
   const dk=downloadsPath().join('/'),q=(w,k)=>w.body.querySelector('[data-k="'+k+'"]');
+  /* (the two windows' rows drawn before their places are taken: a fixed 1.5 s was waited for, and in WebKit under a loaded
+     runner the Games drive's listing came after it, so no row was there to measure -- the page was right, the wait too short.
+     It waits for the rows themselves now, and says which window never drew if one does not.) */
+  try{await until(()=>q(A,dk+'/PIC-1.TXT')&&q(A,dk+'/NOTE.TXT')&&q(B,'R:manual.pdf'),30000)}
+  catch(e){post('error','the windows did not draw their rows: '+JSON.stringify({downloads:!q(A,dk+'/PIC-1.TXT'),games:!q(B,'R:manual.pdf')}));throw e}
+  await new Promise(r=>setTimeout(r,600));
   post('rects',{desk:rc(DESK),pic2:rc(q(A,dk+'/PIC-2.TXT')),pic3:rc(q(A,dk+'/PIC-3.TXT')),pic4:rc(q(A,dk+'/PIC-4.TXT')),A:rc(A.body.querySelector('.xc')),B:rc(B.body.querySelector('.xc')),pic1:rc(q(A,dk+'/PIC-1.TXT')),pic5:rc(q(A,dk+'/PIC-5.TXT')),note:rc(q(A,dk+'/NOTE.TXT')),pdf:rc(q(B,'R:manual.pdf'))});
   /* what is selected, what Downloads holds, a progress window, every 150 ms */
   setInterval(()=>{const xw=wins.find(w=>w.xfer);post('state',{sel:[...A.body.querySelectorAll('.xc [data-k].s')].map(e=>e.dataset.k.split('/').pop()),marq:!!A.body.querySelector('.xmarq'),
