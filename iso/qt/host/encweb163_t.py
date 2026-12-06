@@ -188,7 +188,7 @@ vm = None
 try:
     vm, g, up = boot('a'); js = jsf(g)
     ok('1. the release starts (its own kernel, slot a)', up)
-    if not up: raise SystemExit
+    if not up: raise SystemExit(1)
     # Chromium's DevTools port, which every js() below is made through (cdp-eval): a boot says ready before Chromium has
     # started, and 'connect to the DevTools port: Connection refused' is a page not up yet, not a page that failed -- so
     # it is waited for here once, before the account and the sign-in ask for it (the 600 s below is for the page's own JS)

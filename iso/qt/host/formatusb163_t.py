@@ -133,7 +133,7 @@ vm = None
 try:
     vm, g, up = boot('a'); js = jsf(g)
     ok('the release starts (its own kernel, slot a)', up)
-    if not up: raise SystemExit
+    if not up: raise SystemExit(1)
     # the DevTools port is waited for here once, before the account and the sign-in ask for it (the 600 s below is for
     # the page's own JS, which is only there once the port listens)
     end = time.time() + 420; T = False
@@ -149,7 +149,7 @@ try:
     out('account:', r); out('sign-in:', signin(js, 'boss', 'b1'))
     TOK = js("RUDOLFD.token", 60)
     ok('an administrator is signed in (the page has its token)', isinstance(TOK, str) and len(TOK) > 20, [TOK])
-    if not (isinstance(TOK, str) and len(TOK) > 20): raise SystemExit
+    if not (isinstance(TOK, str) and len(TOK) > 20): raise SystemExit(1)
     open(os.path.join(W, 'tok'), 'w').write(TOK)
     f = os.path.join(W, 'tok'); g.put(f, '/tmp/tok163usb', '600')
     # this tree's Format and devplug put in place of the release's (each said: the same or not), so a branch's change to
