@@ -74,7 +74,19 @@ async function lite(mode, cases) {
       await lrun('clean'); await wait(1200);
       for (const s of c.steps) { await lrun(s[0], s[1]); await wait(2000) }
       await lrun('toasts', c.n == 'start' ? 1 : 0); sh(`xdotool mousemove ${W - 3} 3`); await wait(1200);
-      out[c.n] = {f: path.join(OUT, `${mode}-${c.n}.lite.png`), r: await lrun('rects'), b: {}}; for (const k of c.parts) if (k != 'screen') out[c.n].b[k] = await lrun('boxes', k);
+      const rr = await lrun('rects');
+      /* 1.6.3 (the sweep's run of 2026-12-06: the Volume page's part was the desktop's, the window not yet painted when the
+         fixed wait was over — a loaded runner paints a window later than a fast one). The part's own pixels are taken
+         again until two shots 400 ms apart agree (or 5 s pass), so a slow first paint is waited for, not photographed. */
+      { const k0 = c.parts.find(p => p != 'screen'), pr = k0 && rr && rr[k0], f0 = path.join(OUT, '.settle.png');
+        let prev = '';
+        for (let i = 0; i < 12; i++) {
+          sh(`import -window root ${f0}`);
+          const sig = sh(`convert ${f0} ${pr ? `-crop ${pr[2]}x${pr[3]}+${pr[0]}+${pr[1]} +repage` : ''} -format '%#' info:`);
+          if (i && sig == prev) break;
+          prev = sig; await wait(400);
+        } }
+      out[c.n] = {f: path.join(OUT, `${mode}-${c.n}.lite.png`), r: rr, b: {}}; for (const k of c.parts) if (k != 'screen') out[c.n].b[k] = await lrun('boxes', k);
       sh(`import -window root ${out[c.n].f}`);
     }
   } finally { P.kill(); await wait(800); try { P.kill('SIGKILL') } catch (e) {} }

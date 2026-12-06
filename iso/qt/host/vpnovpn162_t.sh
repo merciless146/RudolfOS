@@ -142,6 +142,8 @@ ok "O6. all traffic through the tunnel: the internet sees the tunnel's address (
 ok "O7. name lookups through the VPN's name server (pushed by the server), the network's own not asked" "$([ "$(look who.test)" = 10.67.0.53 ] && [ ! -s $T/dns-isp ] && grep -qx 'nameserver 10.67.0.1' /etc/resolv.conf && echo 1)" "$(look who.test) / $(cat /etc/resolv.conf) / isp: $(cat $T/dns-isp)"
 W6=$(who '[2001:db8::5]:8631' 2)
 ok "O8. IPv6 does not go round it (the server gives none): unreachable while it is on" "$([ "$W6" = none ] && echo 1)" "$W6 $(ip -6 route)"
+# (as vpn162_t.sh: tcpdump's read timeout is a second, so a capture stopped before its block comes back is empty)
+i=0; while [ $i -lt 24 ] && [ "$(stat -c %s $T/cap.pcap 2>/dev/null || echo 0)" -le 24 ]; do sleep 0.25; i=$((i+1)); done
 kill $TD 2>/dev/null; wait $TD 2>/dev/null
 CAP=$($TCPD -n -r $T/cap.pcap 2>/dev/null | grep -v -i 'ARP\|ICMP6\|IP6 fe80')
 OUT=$(echo "$CAP" | grep -v '192.168.77.1.[0-9]* > 192.168.77.2.1194: UDP\|192.168.77.2.1194 > 192.168.77.1.[0-9]*: UDP\|192.168.77.1.[0-9]* > 192.168.77.2.53: \|192.168.77.2.53 > 192.168.77.1.[0-9]*: ' | grep -v '^$')

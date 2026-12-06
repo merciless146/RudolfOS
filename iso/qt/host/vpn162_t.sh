@@ -135,6 +135,10 @@ ok "10. name lookups through the VPN's name server (10.66.0.1, in the tunnel), t
 ok "11. the local network still reached directly (192.168.77.2 from 192.168.77.1)" "$([ "$(who 192.168.77.2:8632)" = 192.168.77.1 ] && echo 1)" "$(who 192.168.77.2:8632)"
 W6=$(who '[2001:db8::5]:8631' 2); R6=$(ip -6 route 2>&1)
 ok "12. IPv6 does not go round the tunnel (the file has no IPv6): the internet's IPv6 address unreachable, the local network's still there" "$([ "$W6" = none ] && echo "$R6" | grep -q '^unreachable ::/1' && echo "$R6" | grep -q '^unreachable 8000::/1' && ping -6 -c1 -W2 fd77::2 >/dev/null 2>&1 && echo 1)" "$W6 / $R6"
+# (tcpdump's read timeout is a second: the packets the kernel has seen are still its buffer, and a capture killed before
+#  that block comes back is empty -- the runner's said "0 packets captured 59 packets received by filter". Wait for the
+#  file to hold more than its header, then stop it.)
+i=0; while [ $i -lt 24 ] && [ "$(stat -c %s $T/cap.pcap 2>/dev/null || echo 0)" -le 24 ]; do sleep 0.25; i=$((i+1)); done
 kill $TD 2>/dev/null; wait $TD 2>/dev/null
 CAP=$($TCPD -n -r $T/cap.pcap 2>/dev/null | grep -v -i 'ARP\|ICMP6\|IP6 fe80' )
 OUT=$(echo "$CAP" | grep -v '192.168.77.1.[0-9]* > 192.168.77.2.51820: UDP\|192.168.77.2.51820 > 192.168.77.1.[0-9]*: UDP\|192.168.77.1.[0-9]* > 192.168.77.2.53: \|192.168.77.2.53 > 192.168.77.1.[0-9]*: \|192.168.77.1.[0-9]* > 192.168.77.2.8632\|192.168.77.2.8632 > 192.168.77.1\|fd77::1 > fd77::2: ICMP6\|fd77::2 > fd77::1: ICMP6' | grep -v '^$')

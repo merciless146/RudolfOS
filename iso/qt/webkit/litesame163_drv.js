@@ -32,7 +32,8 @@
       case 'end': { const w = shown().pop(), c = w && w.querySelector('.sc'); if (c) c.scrollTop = c.scrollHeight; return c ? c.scrollTop : -1 }
       case 'boxes': {   /* (each shown element of a part, its place and size: on a failure, the first that differ are said) */
         const v = shown(), w = v.find(e => e.classList.contains('act')) || v[v.length - 1];
-        const root = {menu: q('#menu'), win: w, dlg: q('.rmodal .rmbox'), signbox: q('#lockov .lkbox') || q('#login .lb'), bar: q('#bar')}[a];
+        /* (1.6.3 Part 22: Notepad's Save is File Explorer itself now — its picker's window, not the old modal box) */
+        const root = {menu: q('#menu'), win: w, dlg: q('.rmodal .rmbox') || (q('.xpk') && q('.xpk').closest('.win')), signbox: q('#lockov .lkbox') || q('#login .lb'), bar: q('#bar')}[a];
         if (!root) return [];
         return [...root.querySelectorAll('*')].filter(e => e.getClientRects().length).slice(0, 600).map(e => { const r = e.getBoundingClientRect();
           return [e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className == 'string' && e.className ? '.' + e.className.trim().split(/\s+/).join('.') : ''), Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] });
@@ -42,7 +43,7 @@
         const l = [...document.querySelectorAll('#desk > .ic')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect());
         const x = l.length ? Math.min(...l.map(r => r.left)) : 0, y = l.length ? Math.min(...l.map(r => r.top)) : 0;
         return {bar: R(q('#bar')), menu: R(q('#menu')), win: R(w), title: w && t ? (r => [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(t.getBoundingClientRect().bottom - r.top)])(w.getBoundingClientRect()) : null,
-          dlg: R(q('.rmodal .rmbox')), signbox: R(q('#lockov .lkbox')) || R(q('#login .lb')),
+          dlg: R(q('.rmodal .rmbox')) || R(q('.xpk') && q('.xpk').closest('.win')), signbox: R(q('#lockov .lkbox')) || R(q('#login .lb')),
           icons: l.length ? [Math.round(x), Math.round(y), Math.round(Math.max(...l.map(r => r.right)) - x), Math.round(Math.max(...l.map(r => r.bottom)) - y)] : null,
           dark: document.body.className, page: window.SW && SW.k || ''};
       }
