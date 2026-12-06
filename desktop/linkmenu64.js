@@ -10,7 +10,9 @@
    empty. Only trusted clicks count, and the address is checked again here (lmOk) before it is used.
    A private or Tor window opens the link in its own profile, so nothing of the window it came from goes with it (no cookies;
    no referrer: its frames ask for none, mkTab in base_v24.html), and a Tor window stays Tor for a new tab. In a Tor window
-   "Open in new window" is a normal window, and asks first. A Guest account's windows open it the same way, and keep nothing.
+   "Open in new window" and "Open in new private window" are windows outside Tor, and ask first (Claude's review of 1.6.4
+   Part 25: the private one used to leave Tor unasked), and there is no "Save image as…" (it fetches outside Tor); a private
+   window says its saved image is kept. A Guest account's windows open it the same way, and keep nothing.
    browser()'s viewsource63.js menu (VS.menu) hands every right-click here first, with the tab it came from. */
 const LM_N = {n: 0}; const LM_WAIT = new Map();   // a selection asked of a real tab: id -> what to do with the text
 /* the address as it may be used: the schemes the page may send, at most 2,048 characters; a second check, here */
@@ -30,15 +32,18 @@ function lmCopyBox(t) {   // (no clipboard API: the old way, over the page's own
     document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove() } catch (e) {}
 }
 const lmTorWin = W => !!(W && (W.tor || (W.el && W.el.classList.contains('otorw'))));
-/* a new Oracle window with the link: its own profile when private (nothing of this window goes with it) */
+/* a new Oracle window with the link: its own profile when private (nothing of this window goes with it). In a Tor window it
+   never makes a window outside Tor, whatever it is asked: tor59.js keeps its new windows in Tor, and lmOut below is the only
+   way out -- the answer yes to the question, once. */
 function lmOpen(u, priv) {
-  /* (on the native desktop a window of its own, as Oracle's other windows: tor59.js keeps new windows in Tor, so its
-     "open outside Tor" is asked of the shell directly) */
+  /* (on the native desktop a window of its own, as Oracle's other windows) */
   if (typeof oaOut == 'function' && oaOut() && typeof oaPost == 'function') { oaPost({op: 'open', app: 'browser', url: u, priv: priv ? '1' : ''}); return }
   if (typeof browser != 'function') return;
-  /* (in a Tor window, tor59.js keeps new windows in Tor: norm asks it for the window outside Tor that was asked about) */
-  browser(u, typeof torWin == 'function' && torWin() ? {norm: 1, priv: priv ? 1 : 0} : priv ? {priv: 1} : {});
+  browser(u, priv ? {priv: 1} : {});
 }
+/* the answer yes to "Open outside Tor?": the one window outside Tor, through tor59.js's one-shot token (a page without tor59
+   has no Tor window to leave, so the plain window) */
+function lmOut(u, priv) { if (typeof torOutWin == 'function') torOutWin(u, priv); else lmOpen(u, priv) }
 /* a Tor window with the link (a fresh one if none is open; Tor is asked for first, as the bookmarks bar's onion does) */
 async function lmTorLink(u, say) {
   try { if (typeof rdPost == 'function') await rdPost('tor/start') } catch (e) {}
@@ -47,8 +52,11 @@ async function lmTorLink(u, say) {
 }
 /* the address asked about itself: a prompt over Oracle's window, as its other questions */
 function lmAsk(W, title, msg, yes, label) {
-  if (typeof sdlg != 'function') { yes(); return }
+  /* (Claude's review of 1.6.4 Part 25: without the dialog there is no question, so there is no yes either -- a window outside
+     Tor was opened by a question nobody was asked; it is not opened now) */
+  if (typeof sdlg != 'function') { try { W && W.say && W.say('That question cannot be asked here, so nothing was opened.') } catch (e) {} return 0 }
   sdlg(W, title, msg, [['Cancel', null], [label || 'Continue', yes, 1]]);
+  return 1;
 }
 function lmHost(u) { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.hostname : x.protocol.replace(':', '') + ' link' } catch (e) { return 'Link' } }
 /* mailto: the account's mail app (mail25.js: Rudolf OS has no e-mail program of its own) */
@@ -81,15 +89,20 @@ function oraCtxMenu(x, y, o, tab, win) {
   const W = win.W, say = s => { try { if (win.say) win.say(s) } catch (e) {} };
   lmSelAsk(tab, info, stxt => {
     const it = [], link = info.lk, sch = link ? link.slice(0, link.indexOf(':') + 1).toLowerCase() : '', tor = lmTorWin(W);
+    const priv = !tor && !!(W && W.priv);   /* (a private window's downloads are kept: its item says so) */
     if (link) {
       if (sch == 'mailto:' || sch == 'tel:') {
         it.push(['Open with the ' + (sch == 'tel:' ? 'phone' : 'mail') + ' app', () => sch == 'tel:' ? (typeof telOpen == 'function' && telOpen(link)) : lmMail(link)]);
       } else {
         it.push(['Open link in new tab', () => { try { win.newTab(link) } catch (e) {} }]);
         it.push(['Open link in new window', () => {
-          if (tor) lmAsk(W, 'Open outside Tor?', 'The site will see your address.', () => lmOpen(link, false), 'Open in a normal window');
+          if (tor) lmAsk(W, 'Open outside Tor?', 'The site will see your address.', () => lmOut(link, false), 'Open in a normal window');
           else lmOpen(link, false) }]);
-        it.push(['Open link in new private window', () => lmOpen(link, true)]);
+        /* (Claude's review of 1.6.4 Part 25, item 1: a private window from a Tor window is outside Tor too, so it is asked about,
+           as the normal one; before, it left Tor without a word) */
+        it.push(['Open link in new private window', () => {
+          if (tor) lmAsk(W, 'Open outside Tor?', 'The site will see your address.', () => lmOut(link, true), 'Open in a private window');
+          else lmOpen(link, true) }]);
         it.push(['Open link in a Tor window', () => lmTorLink(link, say)]);
       }
       it.push('-');
@@ -100,7 +113,10 @@ function oraCtxMenu(x, y, o, tab, win) {
       if (it.length) it.push('-');
       it.push(['Open image in new tab', () => { try { win.newTab(info.im) } catch (e) {} }]);
       it.push(['Copy image address', () => lmCopy(info.im)]);
-      it.push(['Save image as…', () => { if (typeof dlStart == 'function') dlStart(info.im); else say('This image cannot be saved here.') }]);
+      /* (Claude's review of 1.6.4 Part 25, item 2: this page fetches the image, not the window's own session, so a Tor window
+         has no Save image at all -- the site would see this computer's address; and a private window's download stays in the
+         account's list, which its item says plainly) */
+      if (!tor) it.push([priv ? 'Save image as… (kept in Downloads)' : 'Save image as…', () => { if (typeof dlStart == 'function') dlStart(info.im); else say('This image cannot be saved here.') }]);
     }
     if (stxt) {
       if (it.length) it.push('-');

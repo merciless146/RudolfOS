@@ -102,6 +102,18 @@ const hit = (pg, l) => pg.evaluate(l => { const e = [...document.querySelectorAl
   ok('...a tel: link: Copy phone number, Open with the phone app', m && JSON.stringify(m.rows) == JSON.stringify(['Open with the phone app', '-', 'Copy phone number', '-', 'View page source']), m);
   await ctx2({lk: 'tel:+15551234', lt: 'call'}); await hit(p, 'Copy phone number'); await p.waitForTimeout(120);
   ok('...Copy phone number copies it', (await q('__clip.slice(-1)'))[0] == 'tel:+15551234', await q('__clip'));
+  // ---- Claude's review of Part 25, item 5: Oracle's menu on a frame's word alone -- from Oracle's own pages only
+  await q("document.querySelectorAll('.ctx').forEach(c=>c.remove());wins.slice().forEach(w=>w.close());__out.length=0");
+  await q("browser('http://127.0.0.1:8620/page')"); await p.waitForTimeout(700);
+  const wf = await p.evaluate(u => { const W = wins.find(w => w.app == 'browser'); const f = [...W.body.querySelectorAll('iframe')].pop(); if (!f) return 'noframe';
+    window.dispatchEvent(new MessageEvent('message', {data: {ctx: [10, 10], lk: u}, source: f.contentWindow}));
+    return document.querySelector('.ctx') ? 'menu' : 'none' }, 'https://evil.example/x');
+  ok('10b. a website\'s frame cannot post a link and get Oracle\'s menu (a frame, no click, no menu)', wf == 'none', wf);
+  await q("wins.slice().forEach(w=>w.close())"); await q("browser('about:bookmarks')"); await p.waitForTimeout(600);
+  const wf2 = await p.evaluate(u => { const W = wins.find(w => w.app == 'browser'); const f = [...W.body.querySelectorAll('iframe')].find(x => x.getAttribute('srcdoc')); if (!f) return 'noframe';
+    window.dispatchEvent(new MessageEvent('message', {data: {ctx: [10, 10], lk: u}, source: f.contentWindow}));
+    return document.querySelector('.ctx') ? 'menu' : 'none' }, 'https://example.com/ok');
+  ok('...Oracle\'s own page still gets it', wf2 == 'menu', wf2);
   // ---- a Tor window: a new tab stays in Tor; a new window is outside Tor, and asks first
   await q("wins.slice().forEach(w=>w.close());__out.length=0"); await q(`browser('http://127.0.0.1:8620/page',{tor:1})`); await p.waitForTimeout(700);
   const ttid = await q("[...RT.keys()].pop()"), tw0 = await q("wins.filter(w=>w.app=='browser').length"), tg0 = await q("(()=>{const W=wins.find(w=>w.app=='browser');return W.body.querySelectorAll('.otab').length})()");
@@ -122,6 +134,49 @@ const hit = (pg, l) => pg.evaluate(l => { const e = [...document.querySelectorAl
   await ctxT(); m = await mq(p);
   ok('13. a Guest account gets the same menu', m && m.rows[0] == 'Open link in new tab' && m.rows.includes('Open link in a Tor window'), m);
   await q("USER=ACCTS[0];USER.r='admin';document.querySelectorAll('.ctx').forEach(c=>c.remove())");
+  // ---- Claude's review of Part 25, items 1 and 2: in a Tor window the private item asks first (it used to leave Tor
+  //      unasked), and there is no Save image (this page would fetch it outside Tor); a private window says its image is kept
+  await q("document.querySelectorAll('.ctx').forEach(c=>c.remove());(()=>{const l=wins.filter(w=>w.app=='browser');l.slice(1).forEach(w=>w.close())})()"); await p.waitForTimeout(300);
+  const torW0 = await q("wins.filter(w=>w.app=='browser').length");
+  await ctxT(); await hit(p, 'Open link in new private window'); await p.waitForTimeout(300);
+  const askp = await p.evaluate(() => { const d = document.querySelector('.dlg.sdlg'); return d ? {t: d.querySelector('h3').textContent, m: d.querySelector('.sdm').textContent, b: [...d.querySelectorAll('button')].map(x => x.textContent)} : null });
+  const afterAsk = await q("wins.filter(w=>w.app=='browser').length");
+  ok('13b. a Tor window: Open link in new private window asks first too (nothing opens before the answer)', askp && askp.t == 'Open outside Tor?' && /The site will see your address/.test(askp.m) && afterAsk == torW0, {askp, afterAsk, torW0});
+  await p.evaluate(() => [...document.querySelectorAll('.dlg.sdlg button')].find(x => /private window/.test(x.textContent)).click()); await p.waitForTimeout(700);
+  const outsideP = await q("(()=>{const l=wins.filter(w=>w.app=='browser');const W=l[l.length-1];return{n:l.length,tor:!!W.tor,priv:!!W.priv,ad:W.body.querySelector('.ad').value}})()");
+  ok('...and the window it opens is a private one outside Tor', outsideP.n == torW0 + 1 && !outsideP.tor && outsideP.priv && outsideP.ad == LINK, outsideP);
+  await q("document.querySelectorAll('.ctx').forEach(c=>c.remove());(()=>{const l=wins.filter(w=>w.app=='browser');l.slice(1).forEach(w=>w.close())})()"); await p.waitForTimeout(300);
+  const ctxI = async o => { await p.evaluate(([tid, o]) => __rwkIn({rudolfShell: 'tabev', tid: tid, ev: 'ctx', x: 120, y: 90, lk: o.lk, lt: o.lt, im: o.im}), [ttid, o]); await p.waitForTimeout(250) };
+  await ctxI({im: IMG}); m = await mq(p);
+  ok('...and a Tor window has no Save image as… (this page would fetch it outside Tor)', m && m.rows.includes('Open image in new tab') && m.rows.includes('Copy image address') && !m.rows.some(x => /Save image/.test(x || '')), m);
+  await q("document.querySelectorAll('.ctx').forEach(c=>c.remove());wins.slice().forEach(w=>w.close());__out.length=0"); await p.waitForTimeout(250);
+  await q(`browser('http://127.0.0.1:8620/page',{priv:1})`); await p.waitForTimeout(700);
+  const ptid = await q("[...RT.keys()].pop()");
+  await p.evaluate(([tid, u]) => __rwkIn({rudolfShell: 'tabev', tid: tid, ev: 'ctx', x: 120, y: 90, im: u}), [ptid, IMG]); await p.waitForTimeout(300);
+  m = await mq(p);
+  ok('...a private window: Save image as… says the file is kept in Downloads', m && m.rows.includes('Save image as… (kept in Downloads)'), m);
+  await q("document.querySelectorAll('.ctx').forEach(c=>c.remove());wins.slice().forEach(w=>w.close())");
+  // ---- Claude's review of Part 25, items 3 and 4: lmAsk without its dialog refuses; browser(u,{norm:1}) alone no longer
+  //      leaves Tor -- only the question's yes does, once
+  const p5 = await (await b.newContext({viewport: {width: 800, height: 600}})).newPage();
+  await p5.setContent('<!doctype html><title>t</title>');
+  await p5.evaluate(src => { const s = document.createElement('script'); s.textContent = src; document.head.appendChild(s) }, fs.readFileSync(path.join(ROOT, 'desktop/linkmenu64.js'), 'utf8'));
+  const lm5 = await p5.evaluate(() => { window.__yes = 0; window.__said = []; const r = lmAsk({say: m => __said.push(m)}, 'Open outside Tor?', 'The site will see your address.', () => { window.__yes = 1 }, 'Open in a normal window'); return {r, yes: __yes, said: __said, hasSdlg: typeof sdlg == 'function'} });
+  ok('13c. lmAsk without sdlg refuses (no yes nobody gave), and says so', !lm5.hasSdlg && lm5.yes == 0 && lm5.said.length == 1, lm5);
+  const p6 = await (await b.newContext({viewport: {width: 800, height: 600}})).newPage();
+  await p6.setContent('<!doctype html><title>t</title>');
+  await p6.evaluate(() => { window.__b = []; window.__rd = [];
+    window.browser = function (u, bo) { __b.push([u, bo || {}]) };
+    window.OA = {main: {el: {isConnected: true}, oNewTab() {}}};
+    window.ONEAPP = {k: 'browser', q: new URLSearchParams('tor=1')};
+    window.RD = {}; window.rdPost = u => { __rd.push(u); return Promise.resolve() }; window.rd = () => Promise.resolve({state: 'on'}) });
+  await p6.evaluate(src => { const s = document.createElement('script'); s.textContent = src; document.head.appendChild(s) }, fs.readFileSync(path.join(ROOT, 'desktop/tor59.js'), 'utf8'));
+  const t4 = await p6.evaluate(() => { const b = __b.length, r = __rd.length; browser('https://ex.example/one', {norm: 1}); browser('https://ex.example/two', {norm: 1}); return {base: __b.slice(b), rd: __rd.slice(r)} });
+  ok('...browser(u,{norm:1}) without the answered question stays in Tor (no window outside it opens)', t4.base.length == 0 && t4.rd.some(u => /^torwin\/open\?/.test(u)), t4);
+  const t4b = await p6.evaluate(() => { const b = __b.length; torOutWin('https://ex.example/priv', 1); return __b.slice(b) });
+  ok('...the question\'s yes (torOutWin) opens one window outside Tor, private', t4b.length == 1 && t4b[0][0] == 'https://ex.example/priv' && t4b[0][1].priv == 1 && !('norm' in t4b[0][1]), t4b);
+  const t4c = await p6.evaluate(() => { const b = __b.length; browser('https://ex.example/after', {norm: 1}); return __b.slice(b) });
+  ok('...and its token is used once: the next {norm:1} stays in Tor', t4c.length == 0, t4c);
   ok('14. no page error was raised', errs.length == 0, errs);
   // ---- Part 2: Oracle's own page, a real right-click (frames63/oracle-ctx.js)
   const p2 = await (await b.newContext({viewport: {width: 1280, height: 800}})).newPage(); p2.on('pageerror', e => errs.push(String(e.stack).slice(0, 300)));
