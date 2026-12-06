@@ -19,6 +19,23 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   (the sweep's set-vol-end, 10 %: Lite still showed the page's top). Volume's sound card, microphones and apps arrive a
   moment after the page opens; the check scrolled once, against a page shorter than its window, and lost it. It now scrolls
   again once the page has settled, until the scroll stops moving.
+- Fixed: **Oracle's window on the native desktop was 8 px smaller than Standard's inside a frame of the same size**
+  (the sweep's "Oracle on Native and Standard" run of 2026-12-06, after the crop was removed: Standard's page 896x469, Native's
+  888x461, every other part's height equal). Chromium's window keeps 4 px of its own edge around the shell on every side, and
+  Part 31's fix stopped cutting them along with the 28 px strip that hid Oracle's tabs. The edges are cut again and the strip is
+  still not, so Oracle's page is the frame's client as on Standard. The check's 2 % limit and its Chromium side are unchanged.
+- Changed: **Negative is now clearly different from Complementary** (the owner, 2026-12-06), wherever the accent colour has
+  Normal, Negative and Complementary (the taskbar and its buttons, title bars, the window tint, icons, the Aurora, the statue,
+  the lanterns, the transitions). Negative was each of red, green and blue turned over, which for most accents is almost exactly
+  the opposite colour Complementary already gives (blue: #da9c14 and #ebad25). Negative is now that opposite colour made pale,
+  or deep for a light accent (blue: #f7dfab).
+- New: **Lock in the power menu** (the owner, 2026-12-06): Power's choices now have 🔒 Lock after Sleep when someone is
+  signed in. The native desktop's power menu also gets Sign out, which only the other engines had.
+- New: **each notification shows the icon of the app that sent it** (the owner, 2026-12-06: "the notifications do not show
+  which application is sending them"): the centre and every pop-up draw the sending app's 20 px icon left of the title and
+  text, 8 px from it -- a Rudolf app's own icon as on the taskbar (emoji or the SVG set, tinted), a Linux or Flatpak app's
+  through the desktop's own icon request, a website's in Oracle, the deer for the system's news, and a bell for one saved
+  before this version. Native draws the same pictures in its centre and pop-ups.
 - Fixed: **the notifications' heading overlapped** (the owner, 2026-12-06): Mute's box was drawn over "Notifications" on the
   native desktop, and "Do not disturb" was squeezed on the others. The centre is 340 px or, when its heading needs more (a
   wider font), just as wide as the heading, on every engine.

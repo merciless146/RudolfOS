@@ -177,6 +177,15 @@ the security model do not change. Native, Chromium and Lite all run on it; X11 s
 - Each part's checks run on both sessions until X11 is retired.
 
 ### Stages
+- **Shelved here from 1.6.4 (the owner, 2026-12-06): Wayfire as the compositor's base.** Wayfire is a Wayland compositor on
+  wlroots with animations, workspaces and plugins built in. It is the shortcut beside "rudolf-native becomes the compositor":
+  a mature compositor instead of writing one. W0's decision weighs it:
+  - **for it:** less to write; the animations (fade, zoom and others) already done;
+  - **against it:** Native's frames, workspaces and transitions must stay identical to Chromium's pictures inside Wayfire's
+    own model; Rudolf's display authorization, game mode and the lock screen (which must survive a hung desktop) patched
+    into it; its C++ plugin interface beside Rudolf's C; its memory on the Vivobook. Its animation code is worth reading
+    either way.
+  On X11, Rudolf OS gets its compositor inside rudolf-native in 1.6.4 (`docs/plan-1.6.4.md`, Part 26).
 - **W0, measure and decide (before any code):** on the Vivobook, a wlroots compositor with the desktop in it against
   today's X11: memory at idle, with Oracle, with a Wine program (Xwayland), start to the desktop, battery; Chromium,
   WebKitGTK, Steam, Wine, Flatpak apps and the calls sites checked on Wayland; written into this plan with a

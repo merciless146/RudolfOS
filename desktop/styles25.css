@@ -26,7 +26,12 @@ body.top .flyout{top:52px;bottom:auto}
 #ntoasts{position:fixed;right:12px;bottom:56px;z-index:100001;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
 body.top #ntoasts{top:56px;bottom:auto}
 .ntoast{pointer-events:auto;width:320px;background:var(--wbg);color:var(--fg);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:10px;padding:10px 12px;box-shadow:0 10px 26px rgba(0,0,0,.3);animation:ntin .25s ease-out;cursor:pointer;font-size:13px}
-.ntoast.error{border-left-color:#ef4444}.ntoast div{color:var(--mut);margin-top:2px}.ntoast.out{opacity:0;transform:translateX(30px);transition:.35s}@keyframes ntin{from{opacity:0;transform:translateX(30px)}}
+.ntoast.error{border-left-color:#ef4444}.ntoast .ntx{color:var(--fg);margin-top:0;flex:1;min-width:0}.ntoast .ntx div{color:var(--mut);margin-top:2px}.ntoast.out{opacity:0;transform:translateX(30px);transition:.35s}@keyframes ntin{from{opacity:0;transform:translateX(30px)}}
+/* 1.6.3 (the owner, 2026-12-06): each notification's pop-up and centre row show the sending app's 20 px icon left of the
+   title and text, 8 px from them (rudolf-native.c nc_layout and its pop-up measure the same) */
+.ntoast{display:flex;gap:8px;align-items:flex-start}
+.nitem .ncrow{display:flex;gap:8px;align-items:flex-start}.nitem .nct{flex:1;min-width:0}
+i.nic{flex:0 0 20px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:15px;line-height:20px;font-style:normal}i.nic img{width:20px;height:20px;object-fit:contain;display:block}i.nic svg{width:20px;height:20px;display:block}
 #qsp{width:340px}.qsg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.qst{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px!important;border:1px solid var(--bd)!important;border-radius:10px!important;background:var(--bg2)!important;color:var(--fg)!important;font-size:11px!important;text-align:center!important}
 .qst i{font-style:normal;font-size:20px}.qst.on{background:var(--ac)!important;color:#fff!important;border-color:var(--ac)!important}
 .qsr{display:flex;gap:8px;align-items:center;margin-top:10px}.qsr input{flex:1}.qsinfo{margin-top:8px;font-size:12px;color:var(--mut)}.qsf{display:flex;gap:6px;margin-top:10px}.qsf button{flex:1}

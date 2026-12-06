@@ -271,7 +271,8 @@ static RGB hsl2rgb(double h, double s, double l)
 }
 static RGB variant(RGB c, const char *mode)
 {
-	if (mode && !strcmp(mode, "negative")) { RGB o = { 1 - c.r, 1 - c.g, 1 - c.b }; return o; }
+	/* (1.6.3, the owner 2026-12-06) Negative: the opposite hue, its lightness moved to the other end (accent56.js acVariant) */
+	if (mode && !strcmp(mode, "negative")) { double h, s, l; rgb2hsl(c, &h, &s, &l); return hsl2rgb(h + 180, s, l < 62 ? 82 : 26); }
 	if (mode && !strcmp(mode, "comp")) { double h, s, l; rgb2hsl(c, &h, &s, &l); return hsl2rgb(h + 180, s, l); }
 	return c;
 }
@@ -1299,7 +1300,7 @@ static void wm_close(Client *c)
    the program and its arguments, one a line). Chromium starts with the first Oracle window and goes with the last; its windows
    are framed here as the others, as Oracle (its picture, its title, the page's), with Chromium's own title bar and edges cut
    away (an Isolated Web App's window always has them: neither the "use system title bar" setting nor "borderless" applies).
-   RUDOLF_ORACLE_CMD and RUDOLF_LAUNCH change the files (tests); RUDOLF_ORACLE_INSET="TOP LEFT RIGHT BOTTOM" Chromium's edges, cut away (none by default since 1.6.3 Part 31). */
+   RUDOLF_ORACLE_CMD and RUDOLF_LAUNCH change the files (tests); RUDOLF_ORACLE_INSET="TOP LEFT RIGHT BOTTOM" Chromium's edges, cut away (4 px each by default: its strip is gone since 1.6.3 Part 31, its edges are not). */
 static guint OR_BUSY;
 static void oracle_busy(int on)
 {
@@ -1616,12 +1617,15 @@ static void oracle_client(Client *c, XWindowAttributes *wa)
 	int is = ch.res_class && (!strcmp(ch.res_class, "RudolfOracle") || !strcmp(ch.res_class, "RudolfTor"));   /* (and Oracle's Tor windows: Part 16) */ if (ch.res_name) XFree(ch.res_name); if (ch.res_class) XFree(ch.res_class);
 	if (!is || c->trans) return;
 	snprintf(c->ak, sizeof c->ak, "browser");
-	/* (1.6.3 Part 31) what of Chromium's window is cut away: nothing. Until Part 31 Chromium drew its own strip (28 px, with its ⋮)
-	   and 4 px edges around the shell, and the frame cut them so Rudolf's title bar was the only one; the shell's window is now
-	   unframed (its manifest's display_override, rudolf-launch granting window-management), so the window is the page alone, and
-	   cutting 28 px hid Oracle's tabs (same_oracle_t: "title 888x10", the page 24 px taller). RUDOLF_ORACLE_INSET still sets
-	   another cut (tests, or a Chromium that keeps its strip). */
-	const char *in = getenv("RUDOLF_ORACLE_INSET"); int t = 0, l = 0, r = 0, b = 0; if (in) sscanf(in, "%d %d %d %d", &t, &l, &r, &b);
+	/* (1.6.3 Part 31, then this) what of Chromium's window is cut away: its 4 px edges, and no strip. Until Part 31 Chromium drew
+	   its own strip (28 px, with its ⋮) and 4 px edges around the shell, and the frame cut both so Rudolf's title bar was the only
+	   one; the shell's window is now unframed (its manifest's display_override, rudolf-launch granting window-management), so the
+	   strip is gone and cutting 28 px hid Oracle's tabs (same_oracle_t: "title 888x10", the page 24 px taller). Its 4 px edges stay:
+	   same_oracle_t on 2026-12-06 (after Part 31) read Standard's page 896x469 and Native's 888x461 inside frames of one size and
+	   with every other part's height equal (title 34, tabs 28, toolbar 38, bookmarks 33), the 8 px each way Chromium keeps inside
+	   its window around the page. Cut, the page is the frame's client and the two engines' pictures line up part for part.
+	   RUDOLF_ORACLE_INSET still sets another cut (tests, or a Chromium that keeps its strip). */
+	const char *in = getenv("RUDOLF_ORACLE_INSET"); int t = 4, l = 4, r = 4, b = 4; if (in) sscanf(in, "%d %d %d %d", &t, &l, &r, &b);
 	c->it = t; c->il = l; c->ir = r; c->ib = b; c->cw = wa->width - l - r; c->ch = wa->height - t - b; if (c->cw < 100) c->cw = 100; if (c->ch < 100) c->ch = 100;
 	oracle_keys(c->w);
 	oracle_busy(0);
@@ -3639,11 +3643,13 @@ static void menu_toggle(void)
    focus, Enter or a click chooses. Shut down and Restart end the session first, Sleep locks the screen. */
 /* (1.6.0) and, as boot30.js adds it, "⊞ Restart into Windows" after Restart when the firmware has a Windows entry (the Vivobook):
    the page's own steps (#app=do-pwr: the administrator's password, the firmware asked to start Windows once), then the restart */
-static GtkWidget *PWRA; static GdkPixbuf *PWRBG; static int PWRF, PWRH = -1, NPWR = 4; static double PWRB[5][4]; static char PWRWN[16], PWRWT[128], PWRWL[180]; static int PWRWK = 1;
-static const char *PWRT[5] = {"⏻ Shut down", "↻ Restart", "☾ Sleep", "Cancel"}, *PWRK[5] = {"poweroff", "reboot", "suspend", "x"};
+static GtkWidget *PWRA; static GdkPixbuf *PWRBG; static int PWRF, PWRH = -1, NPWR = 4; static double PWRB[8][4]; static char PWRWN[16], PWRWT[128], PWRWL[180]; static int PWRWK = 1;
+static const char *PWRT[8] = {"⏻ Shut down", "↻ Restart", "☾ Sleep", "Cancel"}, *PWRK[8] = {"poweroff", "reboot", "suspend", "x"};
 static void pwr_rows(void)
 {
-	static const char *const T4[4] = {"⏻ Shut down", "↻ Restart", "☾ Sleep", "Cancel"}, *const K4[4] = {"poweroff", "reboot", "suspend", "x"};
+	/* (1.6.3, the owner 2026-12-06: "lock screen" in the power menu) Lock and Sign out after Sleep when someone is signed in, as
+	   core25.js shutdownDlg has them (Sign out was the page's only) */
+	static const char *const T4[6] = {"⏻ Shut down", "↻ Restart", "☾ Sleep", "🔒 Lock", "🚪 Sign out", "Cancel"}, *const K4[6] = {"poweroff", "reboot", "suspend", "lock", "logout", "x"};
 	/* 1.6.3 (Part 12): the first other system in the firmware's order ("systems"; "windows" from a rudolfd before it), labelled
 	   as boot30.js bootNextLabel labels it: "⊞ Restart into Windows", or "↻ Restart into <its title, first letter upper case>" */
 	PWRWN[0] = 0; PWRWK = 1; JV *m = jget("/api/bootmenu"), *w = jbool(m, "uefi") ? jprop(m, "systems") : NULL; int sys = w && w->t == 4;
@@ -3654,7 +3660,7 @@ static void pwr_rows(void)
 	jfree(m); NPWR = 0;
 	if (PWRWN[0]) { if (PWRWK && !strcasecmp(PWRWT, "Windows Boot Manager")) snprintf(PWRWL, sizeof PWRWL, "⊞ Restart into Windows");
 		else { char nm[128]; snprintf(nm, sizeof nm, "%s", PWRWT); if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] -= 32; snprintf(PWRWL, sizeof PWRWL, "%s Restart into %s", PWRWK ? "⊞" : "↻", nm); } }
-	for (int i = 0; i < 4; i++) { PWRT[NPWR] = T4[i]; PWRK[NPWR++] = K4[i]; if (i == 1 && PWRWN[0]) { PWRT[NPWR] = PWRWL; PWRK[NPWR++] = "windows"; } }
+	for (int i = 0; i < 6; i++) { if ((i == 3 || i == 4) && !USER_ID[0]) continue; PWRT[NPWR] = T4[i]; PWRK[NPWR++] = K4[i]; if (i == 1 && PWRWN[0]) { PWRT[NPWR] = PWRWL; PWRK[NPWR++] = "windows"; } }
 }
 static void pwr_geom(cairo_t *cr, double *bx, double *by, double *bw, double *bh)
 {
@@ -6428,7 +6434,7 @@ static double fl_lh(cairo_t *cr, int wt, double px) { double d, a = css_ascent(c
    Settings and Power) and the notifications' centre (#ncp: Do not disturb, Clear all, each notification with its time,
    its ✕ and, for a failure, Blitzen's ⚡ Why?). A switch, Do not disturb, ✕ and Clear all are the page's own: done by a
    page unseen (#app=do-qs&item=WORDS, #app=do-nc&op=...), shown at once here and read back from rudolfd after. */
-typedef struct { char t[160], b[300], k[12], wl[24]; double at; } Note;   /* (wl, 1.6.1: its Blitzen button's own words, "Ask Blitzen"; "": ⚡ Why? for a failure) */
+typedef struct { char t[160], b[300], k[12], wl[24], ap[80], ic[24]; double at; } Note;   /* (ap, ic: 1.6.3, the app that sent it and its icon's name, as the page's n.app/n.ic) */   /* (wl, 1.6.1: its Blitzen button's own words, "Ask Blitzen"; "": ⚡ Why? for a failure) */
 static Note NT[60]; static int NNT;
 /* (dismissed or cleared here: an answer of rudolfd's from before the page's own storage had them gone does not bring them back,
    for 15 s; told by a page (op "note") and not in rudolfd's answer yet: kept in the list 15 s) */
@@ -6442,7 +6448,7 @@ static void nt_load(JV *v)
 	NNT = 0; JV *a = jprop(v, "notif"); gint64 now = g_get_monotonic_time();
 	{ int k = 0; for (int i = 0; i < NNTX; i++) if (now - NTX[i].when < 15000000) NTX[k++] = NTX[i]; NNTX = k; }
 	for (int i = 0; a && a->t == 4 && i < a->len && NNT < 60; i++) { JV *o = jat(a, i); if (!o || o->t != 5) continue; Note *n = &NT[NNT++]; memset(n, 0, sizeof *n);
-		jstr(o, "t", n->t, sizeof n->t); jstr(o, "b", n->b, sizeof n->b); jstr(o, "k", n->k, sizeof n->k); jstr(o, "wl", n->wl, sizeof n->wl); n->at = jnum(o, "at", 0);
+		jstr(o, "t", n->t, sizeof n->t); jstr(o, "b", n->b, sizeof n->b); jstr(o, "k", n->k, sizeof n->k); jstr(o, "wl", n->wl, sizeof n->wl); jstr(o, "app", n->ap, sizeof n->ap); jstr(o, "ic", n->ic, sizeof n->ic); n->at = jnum(o, "at", 0);
 		int gone = NT_CLRT && now - NT_CLRT < 15000000 && n->at <= NT_CLR; for (int j = 0; j < NNTX && !gone; j++) gone = NTX[j].at == n->at && !strcmp(NTX[j].t, n->t);
 		if (gone) NNT--; }
 	{ int k = 0; for (int i = 0; i < NNTP; i++) { int there = 0; for (int j = 0; j < NNT && !there; j++) there = NT[j].at == NTP[i].at && !strcmp(NT[j].t, NTP[i].t);
@@ -6453,11 +6459,31 @@ static void nt_load(JV *v)
 	if (FLK && FLAREA) gtk_widget_queue_draw(FLAREA);
 }
 /* (a page's notification, oneapp59.js op "note": in the centre and counted at once) */
+/* (1.6.3, the owner 2026-12-06: "the notifications do not show which application is sending them") a notification's app,
+   20 px at (x, y) as the page's i.nic: "lx:"+a Linux app's id (rudolfd's apps/icon picture), a page app's key (its picture,
+   else its emoji), "oracle", or "sys"/"" for the system's own (the deer, the start button's picture). The name is another
+   program's: only ever looked up here, never a path or markup. */
+static void nt_icon(cairo_t *cr, const char *app, const char *icn, double x, double y, int dark)
+{
+	double d = 20; const char *k = app; int lx = !strncmp(app, "lx:", 3); if (lx) k = app + 3;
+	const App *ap = (!*k || !strcmp(k, "sys") || !strcmp(k, "oracle")) ? NULL : app_find(k);
+	GdkPixbuf *px = ap ? app_pix(ap) : NULL;
+	if (px) { int w = gdk_pixbuf_get_width(px), h = gdk_pixbuf_get_height(px); double sc = d / MAX(w, h);
+		cairo_save(cr); cairo_translate(cr, x + (d - w * sc) / 2, y + (d - h * sc) / 2); cairo_scale(cr, sc, sc); gdk_cairo_set_source_pixbuf(cr, px, 0, 0); cairo_paint(cr); cairo_restore(cr); return; }
+	const char *em;
+	if (ap && ap->icon[0]) em = ap->icon;
+	else if (lx) em = "\xF0\x9F\x90\xA7";   /* a Linux app without a picture */
+	else if (!*app || !strcmp(app, "sys")) em = "\xF0\x9F\xA6\x8C";   /* the deer (the page's #start picture is not there) */
+	else em = "\xF0\x9F\x94\x94";   /* an app the page does not know, and an old notification with none: a bell */
+	(void)icn; (void)dark;
+	double as, ds; as = css_ascent(cr, UIFAM, 400, 15, &ds);
+	css_text(cr, em, UIFAM, 400, 15, x + (d - css_width(cr, em, UIFAM, 400, 15)) / 2, y + (d - (as + ds)) / 2, as + ds, cx(dark ? "#e2e8f0" : "#111827", 1), 0);
+}
 static void nt_note(JSCValue *v) { nt_notef(fget_js, v); }
 static void nt_notef(FGet g, void *v)
 {
 	if (NNT == 60) NNT--; memmove(&NT[1], &NT[0], NNT * sizeof NT[0]); NNT++; Note *n = &NT[0]; memset(n, 0, sizeof *n); char at[40] = "";
-	g(v, "t", n->t, sizeof n->t); g(v, "b", n->b, sizeof n->b); g(v, "k", n->k, sizeof n->k); g(v, "wl", n->wl, sizeof n->wl); g(v, "at", at, sizeof at); n->at = g_ascii_strtod(at, NULL);
+	g(v, "t", n->t, sizeof n->t); g(v, "b", n->b, sizeof n->b); g(v, "k", n->k, sizeof n->k); g(v, "wl", n->wl, sizeof n->wl); g(v, "app", n->ap, sizeof n->ap); g(v, "ic", n->ic, sizeof n->ic); g(v, "at", at, sizeof at); n->at = g_ascii_strtod(at, NULL);
 	if (NNTP == 8) { memmove(&NTP[0], &NTP[1], 7 * sizeof NTP[0]); memmove(&NTPT[0], &NTPT[1], 7 * sizeof NTPT[0]); NNTP--; } NTP[NNTP] = *n; NTPT[NNTP++] = g_get_monotonic_time();
 	bar_redraw(); if (FLK == FL_NC && FLAREA) fl_resize();
 }
@@ -6580,6 +6606,9 @@ static void nc_layout(cairo_t *cr, int draw, int dark, double vw, double vh, int
 		Box it; memset(&it, 0, sizeof it); it.bw = 1; it.bc = bd; it.rad = 8; box_paint(cr, x, y, W, h, &it);
 		if (err) { cairo_save(cr); rrect(cr, x, y, W, h, 8); cairo_clip(cr); cairo_rectangle(cr, x, y, 4, h); srca(cr, cx("#ef4444", 1)); cairo_fill(cr); cairo_restore(cr); }
 		double ix = x + (err ? 4 : 1) + 8, iw = W - (err ? 4 : 1) - 1 - 16, iy = y + 9;
+		/* (1.6.3: the app's 20 px icon, then an 8 px gap, then the title and the text, as .nitem's i.nic and .ncrow; the row's
+		   height is its text's (2 + 16 + lb + 2 + the body), taller than 20 px, so the icon never makes a row taller) */
+		nt_icon(cr, n->ap, n->ic, ix, iy, dark); ix += 28; iw -= 28;
 		/* the title, its time (smaller), ✕ */
 		char tm[32]; { GTimeZone *tz = S.tz[0] ? g_time_zone_new_identifier(S.tz) : NULL; if (!tz) tz = g_time_zone_new_local(); GDateTime *d = g_date_time_new_from_unix_utc((gint64)(n->at / 1000)), *l = d ? g_date_time_to_timezone(d, tz) : NULL;
 			int hh = l ? g_date_time_get_hour(l) : 0, mm = l ? g_date_time_get_minute(l) : 0; if (S.h24) snprintf(tm, sizeof tm, "%02d:%02d", hh, mm); else snprintf(tm, sizeof tm, "%d:%02d %s", hh % 12 ? hh % 12 : 12, mm, hh < 12 ? "AM" : "PM");
@@ -7138,7 +7167,7 @@ static void comp_release(GPtrArray *held) { for (guint k = 0; k < held->len; k++
    App windows' pages send theirs here (oneapp59.js, op "toast") rather than drawing them in their own window. A click
    does what the page's does: the notification's own action in its page, else the notifications' centre; ⚡ Why? asks
    Blitzen (as the centre's ⚡ Why?). Drawn in a window of its own over a copy of what is behind, as the pop-ups. */
-typedef struct { char t[200], b[600], k[12], nid[40], sid[80], wl[24]; int why, act, win; gint64 born, ms; double h; } Toast;   /* (sid: Oracle's page in Chromium that sent it, 12.3c) */
+typedef struct { char t[200], b[600], k[12], nid[40], sid[80], wl[24], ap[80], ic[24]; int why, act, win; gint64 born, ms; double h; } Toast;   /* (sid: Oracle's page in Chromium that sent it, 12.3c) */
 static Toast TST[8]; static int NTST; static GtkWidget *TWIN, *TAREA; static GdkPixbuf *TBG; static int TWX, TWY, TWW, TWH; static guint TTICK;
 static GPtrArray *THELD; static guint TLIVE;   /* (the windows behind redirected for their pictures; the timer drawing them again) */
 static double TSX[8], TSY[8], TWHY[8][4];   /* (each one's place as drawn, the page's units on the screen; its ⚡ Why?) */
@@ -7154,8 +7183,12 @@ static double ease_css(double t) { return bezier(.25, .1, .25, 1, t); }
 static double toast_lay(cairo_t *cr, const Toast *t, char (*tl)[320], int *ntl, char (*bl)[320], int *nbl)
 {
 	double l13 = fl_lh(cr, 400, 13), l11 = fl_lh(cr, 400, 11);
-	*ntl = css_wrap(cr, t->t, UIFAM, 700, 13, 320, tl, 4); *nbl = t->b[0] ? css_wrap(cr, t->b, UIFAM, 400, 13, 320, bl, 8) : 0;
-	return 1 + 10 + *ntl * l13 + 2 + *nbl * l13 /* the body (an empty one still has its 2px margin) */ + (t->why ? fmax(l13, l11 + 3) : 0) + 10 + 1;
+	/* (1.6.3: the app's icon and its 8 px gap take 28 px from the text, as .ntoast's i.nic and .ntx; the pop-up is as tall as
+	   the taller of the icon and the text) */
+	double th;
+	*ntl = css_wrap(cr, t->t, UIFAM, 700, 13, 292, tl, 4); *nbl = t->b[0] ? css_wrap(cr, t->b, UIFAM, 400, 13, 292, bl, 8) : 0;
+	th = *ntl * l13 + 2 + *nbl * l13 /* the body (an empty one still has its 2px margin) */ + (t->why ? fmax(l13, l11 + 3) : 0);
+	return 1 + 10 + fmax(20, th) + 10 + 1;
 }
 /* its state now: how far in (0 to 1), how far out (0 to 1); 0 when gone */
 static int toast_at(const Toast *t, gint64 now, double *in, double *out)
@@ -7179,6 +7212,7 @@ static void toast_paint(cairo_t *cr)
 			cairo_new_path(cr); cairo_move_to(cr, x - 30, yy - 7.5); cairo_line_to(cr, x + 4, yy + 1); cairo_line_to(cr, x + 4, yy + h - 1); cairo_line_to(cr, x - 30, yy + h + 7.5); cairo_close_path(cr); cairo_clip(cr);
 			cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); nc_rr(cr, x, yy, 349, h, 10, 10, 10, 10); nc_rr(cr, x + 4, yy + 1, 344, h - 2, 6, 9, 9, 9); srca(cr, lc); cairo_fill(cr); cairo_restore(cr); }
 		double tx = x + 16, ty = TSY[i] + 11;
+		nt_icon(cr, t->ap, t->ic, tx, ty, dark); tx += 28;   /* (1.6.3: the app's icon left of the title and text) */
 		for (int k = 0; k < ntl[i]; k++) css_text(cr, tl[i][k], UIFAM, 700, 13, tx, ty + k * l13, l13, fg, 0); ty += ntl[i] * l13;
 		{ ty += 2; for (int k = 0; k < nbl[i]; k++) css_text(cr, bl[i][k], UIFAM, 400, 13, tx, ty + k * l13, l13, mut, 0); ty += nbl[i] * l13; }
 		char wlb[48]; snprintf(wlb, sizeof wlb, "⚡︎ %s", t->wl[0] ? t->wl : "Why?");
@@ -8668,7 +8702,7 @@ static void toast_addf(AppWin *from, const char *sid, FGet g, void *v)
 	if (!USER_ID[0]) return; if (NTST == 8) { memmove(&TST[0], &TST[1], 7 * sizeof TST[0]); NTST--; }
 	Toast *t = &TST[NTST++]; memset(t, 0, sizeof *t); char x[32] = "";
 	g(v, "t", t->t, sizeof t->t); g(v, "b", t->b, sizeof t->b); g(v, "k", t->k, sizeof t->k); g(v, "id", t->nid, sizeof t->nid);
-	g(v, "ms", x, sizeof x); t->ms = atoi(x) > 0 ? atoi(x) : 5000; g(v, "why", x, sizeof x); t->why = !strcmp(x, "true") || !strcmp(x, "1"); g(v, "act", x, sizeof x); t->act = !strcmp(x, "true") || !strcmp(x, "1"); g(v, "wl", t->wl, sizeof t->wl);
+	g(v, "ms", x, sizeof x); t->ms = atoi(x) > 0 ? atoi(x) : 5000; g(v, "why", x, sizeof x); t->why = !strcmp(x, "true") || !strcmp(x, "1"); g(v, "act", x, sizeof x); t->act = !strcmp(x, "true") || !strcmp(x, "1"); g(v, "wl", t->wl, sizeof t->wl); g(v, "app", t->ap, sizeof t->ap); g(v, "ic", t->ic, sizeof t->ic);
 	if (sid) snprintf(t->sid, sizeof t->sid, "%s", sid);
 	if (!t->k[0]) snprintf(t->k, sizeof t->k, "info"); t->win = from ? from->id : 0; t->born = g_get_monotonic_time();
 	if (STATEF) { TLOG_N++; snprintf(TLOG[TLOG_N % 32], sizeof TLOG[0], "%s|%s", from ? from->k : "-", t->t); }   /* (the tests count them, item 12: only with RUDOLF_NATIVE_STATE) */

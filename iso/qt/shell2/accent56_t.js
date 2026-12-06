@@ -18,7 +18,7 @@ const SHOT = process.argv[3];
     ACCTS.length=0;ACCTS.push({n:'ann',h:await pwMake('a1'),r:'admin'});saveUser();USER=ACCTS[0];await userLogin(USER,'a1');S.icons='rudolf';S.accent='#2563eb';applySet();return 1})()`);
   await wait(400);
   // the functions
-  ok('1. Negative turns each of red, green and blue over', await q("acVariant('#2563eb','negative')") == '#da9c14', await q("acVariant('#2563eb','negative')"));
+  ok('1. Negative: the opposite hue made pale (1.6.3), and deep for a light accent', await q("acVariant('#2563eb','negative')") == '#f7dfab' && await q("acVariant('#93c5fd','negative')") == await q("icHsl2hex(icRgb2hsl(...icHex2rgb('#93c5fd'))[0]+180,icRgb2hsl(...icHex2rgb('#93c5fd'))[1],26)"), [await q("acVariant('#2563eb','negative')"), await q("acVariant('#93c5fd','negative')")]);
   const comp = await q("acVariant('#2563eb','comp')");
   ok('2. Complementary is the opposite hue (the same saturation and lightness)', await q(`(()=>{const a=icRgb2hsl(...icHex2rgb('#2563eb')),b=icRgb2hsl(...icHex2rgb('${comp}'));return Math.abs(((b[0]-a[0]+360)%360)-180)<2&&Math.abs(a[1]-b[1])<2&&Math.abs(a[2]-b[2])<2})()`), comp);
   ok('3. Normal is the accent itself', await q("acVariant('#2563eb','normal')") == '#2563eb');
@@ -35,7 +35,11 @@ const SHOT = process.argv[3];
   await q("(()=>{const c=document.querySelector('#dtbac');c.checked=true;c.onchange({target:c});return 1})()"); await wait(200);
   ok('8. ticked: the taskbar is the accent colour, with white writing', hex(await barBg()) == '#2563eb' && await q("getComputedStyle(document.getElementById('bar')).color") == 'rgb(255, 255, 255)' && !(await q("document.querySelector('#dtbacm').disabled")), hex(await barBg()));
   await q("(()=>{const s=document.querySelector('#dtbacm');s.value='negative';s.onchange({target:s});return 1})()"); await wait(200);
-  ok('9. Negative: the taskbar is the negative, with black writing (it is light)', hex(await barBg()) == '#da9c14' && await q("getComputedStyle(document.getElementById('bar')).color") == 'rgb(0, 0, 0)', hex(await barBg()));
+  ok('9. Negative: the taskbar is the opposite colour made pale (1.6.3: #f7dfab for blue), with black writing', hex(await barBg()) == '#f7dfab' && await q("getComputedStyle(document.getElementById('bar')).color") == 'rgb(0, 0, 0)', hex(await barBg()));
+  /* (1.6.3, the owner 2026-12-06) Negative and Complementary never land on near the same colour: for each of the 16 accents their
+     colours differ by more than 20 in CIELAB (the plain RGB negative was within 1 to 6 for most) */
+  const apart = await q(`ACCENTS.map(([a])=>{const lab=h=>{const f=c=>{c/=255;return c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4)},[r,g,b]=icHex2rgb(h).map(f),X=(r*.4124+g*.3576+b*.1805)/.95047,Y=r*.2126+g*.7152+b*.0722,Z=(r*.0193+g*.1192+b*.9505)/1.08883,F=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;return[116*F(Y)-16,500*(F(X)-F(Y)),200*(F(Y)-F(Z))]},n=lab(acVariant(a,'negative')),c=lab(acVariant(a,'comp'));return Math.round(Math.hypot(n[0]-c[0],n[1]-c[1],n[2]-c[2]))})`);
+  ok('9b. Negative and Complementary clearly apart for every accent (all over 20)', apart.length == 16 && apart.every(d => d > 20), apart);
   await q("(()=>{const s=document.querySelector('#dtbacm');s.value='comp';s.onchange({target:s});return 1})()"); await wait(200);
   ok('10. Complementary: the taskbar is the opposite colour', hex(await barBg()) == comp, [hex(await barBg()), comp]);
   // a new accent from the swatches follows

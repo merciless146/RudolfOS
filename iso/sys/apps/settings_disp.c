@@ -281,7 +281,7 @@ static char *st_text(void)
 	if (!an) { double r, gg, b, bd = 1e9; rgb_of(*a == '#' ? a : "#2563eb", &r, &gg, &b); an = "dog";
 		for (guint i = 0; i < G_N_ELEMENTS(STOF); i++) { double r2, g2, b2; rgb_of(STOF[i][0], &r2, &g2, &b2); double d = pow((r - r2) * 255, 2) + pow((gg - g2) * 255, 2) + pow((b - b2) * 255, 2); if (d < bd) { bd = d; an = STOF[i][1]; } } }
 	const char *nm = an; for (guint i = 0; i < G_N_ELEMENTS(STNAMES); i++) if (!strcmp(STNAMES[i][0], an)) nm = STNAMES[i][1]; g_free(a);
-	return g_strdup_printf("The %s stands on the right bank. Each accent colour has its own statue: the twelve animals of the Chinese zodiac, a panda, an elephant, a leopard and a deer. Its carvings glow faintly in the accent colour, and at night paper lanterns rise into the sky in it: Normal is the accent colour; Negative is its negative; Complementary is the colour opposite it on the colour wheel.", nm);
+	return g_strdup_printf("The %s stands on the right bank. Each accent colour has its own statue: the twelve animals of the Chinese zodiac, a panda, an elephant, a leopard and a deer. Its carvings glow faintly in the accent colour, and at night paper lanterns rise into the sky in it: Normal is the accent colour; Negative is the opposite colour made pale (or deep, for a light accent); Complementary is the colour opposite it on the colour wheel.", nm);
 }
 static gboolean ext_msg_draw(GtkWidget *w, cairo_t *cr, gpointer d) { Ext *e = d; s_col(cr, "msg", 1); s_text(cr, e->t, 0, 0, 13, 400, gtk_widget_get_allocated_width(w) / s_z(), 0); return TRUE; }
 static gboolean word_draw(GtkWidget *w, cairo_t *cr, gpointer d) { s_col(cr, "fg", 1); s_text(cr, rui_tr(d), 0, (gtk_widget_get_allocated_height(w) / s_z() - s_lh(13, 400)) / 2, 13, 400, 0, 0); return TRUE; }
@@ -301,7 +301,7 @@ static GtkWidget *msgw(Ext *e) { GtkWidget *a = gtk_drawing_area_new(); g_signal
 static double zero_lay(void *d, double x, double y, double w) { (void)d; (void)x; (void)y; (void)w; return 0; }
 static void rows_ext(void)
 {
-	g_free(AUR.t); memset(&AUR, 0, sizeof AUR); AUR.t = g_strdup(rui_tr("The lights take the accent colour: Normal is the accent colour; Negative is its negative; Complementary is the colour opposite it on the colour wheel."));
+	g_free(AUR.t); memset(&AUR, 0, sizeof AUR); AUR.t = g_strdup(rui_tr("The lights take the accent colour: Normal is the accent colour; Negative is the opposite colour made pale (or deep, for a light accent); Complementary is the colour opposite it on the colour wheel."));
 	AUR.ck = rui_check("At night, with Glacier Lake", !strcmp(g("aur"), "true"), on_aur, NULL); AUR.sel = dsel("daurm", "aurm"); gtk_widget_set_sensitive(AUR.sel, !strcmp(g("aur"), "true")); AUR.msg = msgw(&AUR);
 	p_put(AUR.ck); p_put(AUR.sel); p_put(AUR.msg); p_label_named("daur", AUR.ck); row("Northern lights", ext_lay, &AUR, 10); p_custom(zero_lay, NULL, 0, 0); p_custom_find("At night, with Glacier Lake", 0);
 	g_free(STA.t); memset(&STA, 0, sizeof STA); STA.statue = 1; STA.t = st_text(); STA.ck = word("Glow"); STA.sel = dsel("dstm", "stm"); STA.msg = msgw(&STA); STA.lab2 = word("Sky lanterns at night"); STA.sel2 = dsel("dlnm", "lnm");
@@ -708,7 +708,7 @@ static void sec_titlebars(void)
 	p_h4("Title bars");
 	{ Cell *c = p_r2("Style"); c_add(c, dsel("dtws", "twstyle"), 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Colour"); c_add(c, dsel("dtwm", "twacm"), 0, 0, 0);
-		c_msg(c, "The title bar of the window you are using takes the accent colour: Normal is the accent colour; Negative is its negative; Complementary is the colour opposite it on the colour wheel. The styles are the taskbar's.", 2);
+		c_msg(c, "The title bar of the window you are using takes the accent colour: Normal is the accent colour; Negative is the opposite colour made pale (or deep, for a light accent); Complementary is the colour opposite it on the colour wheel. The styles are the taskbar's.", 2);
 		c_line(c, 6); GtkWidget *a = PV[0] = gtk_drawing_area_new(); g_signal_connect(a, "destroy", G_CALLBACK(gtk_widget_destroyed), &PV[0]); gtk_widget_set_size_request(a, (int)lround(320 * s_z()), (int)lround(76 * s_z())); g_signal_connect(a, "draw", G_CALLBACK(twprev_draw), NULL); c_add(c, a, 0, 0, 0); p_label_named("twprev", a); }
 }
 
@@ -862,7 +862,7 @@ static void sec_colours(void)
 		for (int i = 0; i < 3; i++) { GtkWidget *k = rui_check(K[i][1], !strcmp(g(K[i][0]), "true"), on_acck, (gpointer)K[i][0]); p_label_named(K[i][0], k); if (i == 2) LPACK = k; g_object_set_data_full(G_OBJECT(k), "set-label", g_strdup(rui_tr(K[i][1])), g_free); c_add(c, k, 0, 3, 0); ACSEL[i] = dsel(K[i][2], K[i][3]); gtk_widget_set_sensitive(ACSEL[i], !strcmp(g(K[i][0]), "true")); c_add(c, ACSEL[i], 10, 0, 0); c_line(c, 0); }
 		{ GtkWidget *l = c_label(c, "Window transitions' light", 2.5); (void)l; GtkWidget *r = s_range(0, 100, 5, gn("lpbr"), on_lpbr, NULL); LPBRR = r; gtk_widget_set_size_request(r, (int)lround(180 * s_z()), (int)lround(16 * s_z())); c_add(c, r, 12, 2, 0); p_label_named("lpbr", r);
 			char t[16]; snprintf(t, sizeof t, "%g%%", gn("lpbr")); LPV = c_text(c, t, 400); c_gap(LPV, 12); c_dy(LPV, 2.5); }
-		c_msg(c, "Normal is the accent colour; Negative is its negative; Complementary is the colour opposite it on the colour wheel. The desktop icons are Rudolf's own icons (apps' own pictures stay as they are). Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %; Zoom grows it out of where it was opened and shrinks it back into its taskbar button; Reveal uncovers it from its middle outward and covers it back inward; None leaves a window or menu as it is. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).", 2); p_r2_more(c); }
+		c_msg(c, "Normal is the accent colour; Negative is the opposite colour made pale (or deep, for a light accent); Complementary is the colour opposite it on the colour wheel. The desktop icons are Rudolf's own icons (apps' own pictures stay as they are). Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %; Zoom grows it out of where it was opened and shrinks it back into its taskbar button; Reveal uncovers it from its middle outward and covers it back inward; None leaves a window or menu as it is. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).", 2); p_r2_more(c); }
 	{ Cell *c = p_r2("Colour the windows with the accent colour"); dck(c, "wtint", "Colour the windows with the accent colour"); c_msg(c, "The window colour is a pastel of the accent colour in the light theme and a deep tint in the dark one; the writing on windows stays as it is. High contrast turns it off. What a document, a spreadsheet, a picture or a website shows is never tinted.", 2); p_r2_more(c); }   /* (1.6.3 Part 36) */
 	{ Cell *c = p_r2("Windows and menus"); dck(c, "darkui", "Use a dark theme when dark mode is on"); p_r2_more(c); }
 	{ Cell *c = p_r2("Icons"); c_add(c, dsel("dic", "icons"), 0, 0, 1); p_r2_more(c); }

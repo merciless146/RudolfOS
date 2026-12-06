@@ -708,6 +708,103 @@ font cursors (`XCreateFontCursor`) and GTK's named ones. Chromium mode's custom 
   colour in each mode with two accents; each pointer and loading style; the cursor over Oracle, a Wine program and a Flatpak
   app; Cursor size Large on Native.
 
+### Part 25. Oracle's right-click menu on a link (the owner, 2026-12-06)
+**The owner:** "Right-clicking links in Oracle with the cursor should show expanded options such as \"copy link\", \"open in new
+tab\", \"open in new private tab\", \"open with Tor window\", and \"inspect\"." His photo (a YouTube comment's link, in Oracle on
+the native desktop) showed a menu with Inspect alone. Since 1.6.3's Part 35 a page's right-click is Oracle's own menu: the
+script the shell adds to every page (`iso/shell/shell.js`, its `contextmenu` listener) sends only where the click was
+(`{ctx:[x,y]}`), and `viewsource63.js` opens Oracle's menu there (`w.menu`), so the menu cannot know a link was under it.
+1. **The page says what was clicked.** The same listener also sends, when the click was on or inside a link (`closest('a[href]')`,
+   and an `<area href>`), the link's resolved address (`a.href`, only `http:`, `https:`, `mailto:`, `tel:` and `ftp:` kept; never
+   `javascript:` or `data:`; at most 2,048 characters) and its text (at most 200 characters); on an image, the image's address
+   too; with a selection, that the selection is not empty. Websites can fake neither: only `isTrusted` clicks count, and the
+   address is checked again where it is used.
+2. **Oracle's menu on a link** (Chrome's order): Open link in new tab · Open link in new window · **Open link in new private
+   window** · **Open link in a Tor window** (as Oracle's Tor window opens: a fresh one if none is open) · separator · **Copy link
+   address** · Copy link text · separator · then the page's own items (View page source, from 1.6.3's Part 35) and **Inspect**
+   (Part 10, item 2: until it is built, the menu has no Inspect rather than an item that does nothing). On an image: Open image
+   in new tab · Copy image address · Save image as… (to Downloads, through Oracle's download path). With a selection: Copy ·
+   Search the web for "…" (Oracle's search engine). `mailto:` and `tel:` links: Copy email address / Copy phone number, and Open
+   with the account's mail or phone app.
+3. **Every engine:** Chromium mode's real tabs (the shell), Native (rudolf-native's Oracle window: the same menu drawn as the
+   page's, compared with Chromium's picture), and Lite (rudolf-webkit's tabs send the same message from WebKit's context-menu
+   signal, `WebKitHitTestResult` giving the link, image and selection). Oracle's own pages (about:, srcdoc) and the frames
+   fallback get the same items where they can know the link.
+4. **Private and Tor:** a link opened in a private or Tor window carries nothing from the window it came from (no referrer,
+   no cookies: the window's own profile, as private59.js and tor59.js already do). In a Tor window, "Open in new tab" stays in
+   Tor, and "Open in new window" (a normal one) asks first ("Open outside Tor? The site will see your address"). A Guest
+   account gets the same menu; its windows keep nothing.
+- **Tests:** shell2 (a stand-in shell sending the message): each item does what it says, the link's address checked
+  (`javascript:` refused), the private and Tor windows opened with the link and without a referrer; the real shell (a local test
+  page with a link, an image and text) right-clicked: the menu's items for each; Native's menu compared with Chromium's under the
+  2 % limit; Lite through rudolf-webkit.
+- **Who:** Freebuff (the menu, the three engines); Claude reviews the message from the page (it comes from websites) and the
+  Tor item.
+- **Owner's checklist:** right-click a link on YouTube and on a news site, on Native and Chromium mode: copy it, open it in a
+  new tab, a private window and a Tor window.
+
+### Part 26. A compositor for the native desktop, on X11 (the owner, 2026-12-06)
+**The owner:** "Write the X11 compositor as part of the 1.6.4 plan, and shelve the Wayfire choice to be considered for 3.0."
+Rudolf OS stays on X11 (AGENTS.md: Wayland is WendigOS's). Today the native desktop has no compositor: each window draws
+straight to the screen. So Native cannot draw see-through pictures, and it falls short of Chromium in four places:
+- **Fade and Zoom:** the window and menu transitions are named "not on the native desktop yet" (1.6.3's Part 34;
+  `rudolf-native.c`, the transition suites);
+- **Menus tear:** a pop-up replacing another tears (the 2026-11-16 note at `rudolf-native.c` line ~347);
+- **Shadows and see-through:** pop-up shadows and see-through areas are copies of what was behind, taken once ("what is
+  behind copied, there being no compositor"), so they go stale when what is behind moves;
+- **No vsync:** video and scrolling can tear.
+This part gives Native its own compositor, built into rudolf-native, not a separate program. It then draws its transitions
+with the same code and numbers as the page's (`litepoint60.js`), as the owner's rule wants: "Rudolf OS on the native desktop
+should appear and function exactly as it does in Chromium mode."
+1. **Measure first (before building).** On the Vivobook (3.4 GB, Intel) and the ThinkPad (AMD), a prototype that redirects
+   every window (XComposite) and paints the screen from their pictures (XDamage for what changed, XRender through cairo, the
+   X Present extension for vsync). Record:
+   - **memory:** each window's offscreen picture costs its width × height × 4 bytes (about 8 MB for a full-screen window at
+     1920×1080), and the budget is at most 60 MB extra with five windows open;
+   - **CPU and battery** while idle, while scrolling Oracle, and during a video;
+   - **latency:** a key typed to the letter drawn.
+   The result decides go or no-go for items 2 to 6, and is written into this part.
+2. **The compositor in rudolf-native.** Every top-level window is redirected; the root is painted only where something
+   changed, once per screen refresh. The frames, the taskbar and the shell's pop-ups are drawn into the same picture, so
+   menus never tear. **GL if the driver is good, XRender otherwise:** OpenGL (EGL, texture-from-pixmap) where the GPU
+   driver is known good (Intel and AMD with Mesa); XRender through cairo where it is not, or under `RUDOLF_NO_GL`.
+3. **What it unlocks, matched to Chromium's pictures:**
+   - **Transitions:** Fade and Zoom for windows and menus, drawn from the page's own numbers (curves, times, scale), so
+     "not on the native desktop yet" goes away from Settings (page and native) and the suites' notes;
+   - **Shadows and see-through:** real shadows under windows and pop-ups, see-through where the page has it, no longer
+     copies;
+   - **the Pulse and LitePoint lights** see-through as the page draws them.
+4. **Games and full screen never pay for it.** A full-screen window (games, Wine, video full screen, Emu) is left
+   unredirected, drawn straight to the screen, as today. Game mode turns compositing off for its whole time. The
+   compositor never changes what a game sees.
+5. **Never a dead end.** Settings › Display › "Use the desktop's compositor" (on by default after item 1's go), and
+   `rudolf.nocomp` on the kernel's command line or `/persist/etc/rudolf-nocomp` (Recovery Mode can set it) for a computer
+   where it misbehaves. A crash in the compositor's drawing falls back to drawing without it and says so in the health log,
+   never a black screen. The display authorization (who may connect to the X server), the lock screen staying above
+   everything, and screenshots (Print Screen and the portal) keep working, and are tested.
+6. **Lite and Chromium mode:** unchanged. Each is one full-screen browser window that draws its own transitions; it is
+   left unredirected (item 4's rule) unless the measure in item 1 shows a reason.
+- **Tests:**
+  - **Pictures:** Native's transition pictures (Fade, Zoom) compared with Chromium's at each moment, under the 2 % limit,
+    as `litepoint60_t.js` compares Reveal;
+  - **Drawing:** no tearing in a pop-up switch (pictures taken between two pop-ups); a video's frames in step;
+  - **Full screen:** a full-screen window unredirected (XComposite's own query), and game mode's off;
+  - **Fallback and security:** the off switch; a forced compositor failure leaving the desktop drawn; the lock screen over
+    everything; screenshots;
+  - **Memory:** with five windows, against item 1's budget.
+- **Who:** Claude (the compositor's core, the display authorization and the lock screen staying sound, game mode's
+  switch); Freebuff (Fade and Zoom drawn from the page's numbers, the shadows, Settings' row and its search entry).
+- **Owner's checklist:** on the Vivobook, the ThinkPad and the Dell:
+  - Fade and Zoom on Native, against Chromium mode;
+  - a menu switch, a YouTube video and a scroll in Oracle;
+  - a full-screen game and Wine at full speed;
+  - the lock screen;
+  - the off switch.
+- **Considered and not taken:** Wayfire (a Wayland compositor, wlroots-based, with these animations built in) would mean
+  leaving X11, which is WendigOS's road, and rebuilding Native as Wayfire's C++ plugins. Shelved to 3.0's Wayland
+  decision (`docs/plan-3.0.md`, Wayland, W0). picom (a separate X11 compositor) was also weighed: its animations are its
+  own, not the page's, and it would be a second program over Native's windows, so the compositor goes inside rudolf-native.
+
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
@@ -748,6 +845,10 @@ Part 4 moved back to 1.6.3 as its Part 12 on 2026-11-29, so it is in neither sta
    (View source) is 1.6.3's Part 35; item 3 was built in 1.6.3.
 12. **Part 24** -- cursor styles and the session's cursor theme, Native applying the cursor settings (Freebuff; Claude
    reviews the session's environment and the theme writer).
+13. **Part 25** -- Oracle's right-click menu on a link, image or selection, on all three engines (Freebuff; Claude reviews
+   the page's message and the Tor item). Its Inspect item follows Part 10, item 2.
+14. **Part 26, item 1** -- the compositor's measure in QEMU first (Claude); items 2 to 6 only after the Vivobook and ThinkPad
+   measure (Stage B) says go.
 (2026-12-05: Parts 1, 5, 6, 12 and 16 moved to 1.6.3 as its Parts 25 to 29, with their decisions and checks; then Parts 3, 11, 14 and 17,
 Part 10 item 1, Part 15 item 3 and Part 19 item 1 as its Parts 30 to 36: see `docs/plan-1.6.3.md`.)
 
@@ -771,7 +872,10 @@ Part 10 item 1, Part 15 item 3 and Part 19 item 1 as its Parts 30 to 36: see `do
 8. **Parts 20, 21 and 22 on hardware** -- a log-mode beta, then an "on" beta, on the Vivobook and the ThinkPad; the fresh
    confirmation; USB while locked and a new keyboard; a firmware update on the Dell with Recovery started after it (owner present).
 9. **Part 24** -- the cursors on the Vivobook and the ThinkPad, on all three engines and over Oracle, Wine and a Flatpak app.
-10. **Part 7** -- fingerprints with a real reader, whenever one is at hand. Nothing else waits on it.
+10. **Part 25** -- right-clicking links on real sites on Native and Chromium mode: copy, new tab, private and Tor windows.
+11. **Part 26** -- the compositor measured on the Vivobook and the ThinkPad (go or no-go), then its checklist on all three
+    computers.
+12. **Part 7** -- fingerprints with a real reader, whenever one is at hand. Nothing else waits on it.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
@@ -805,6 +909,8 @@ per-part figures the plans already record:
 | 22. USB held while locked; firmware updates' guard | 0–1 MB (the revocation check reads fwupd's and shim's own data) | 0 |
 | 23. The security routine | 0 (workflows and documents) | 0 |
 | 24. Cursor styles and the session's theme | about 1–2 MB in the account's home (the theme's files, written at sign-in) | 0 |
+| 25. Oracle's menu on a link | 0 (the menu's code) | 0 |
+| 26. Native's compositor | 0 (in rudolf-native) | up to 60 MB with five windows (each window's offscreen picture; item 1 measures it) |
 
 1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
 signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.
