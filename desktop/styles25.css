@@ -22,7 +22,7 @@ html.rtrans .flyout,html.rtrans #menu,html.rtrans .ctx{backdrop-filter:none!impo
 .flyout{position:fixed;right:8px;bottom:52px;z-index:100000;background:var(--wbg);color:var(--fg);border:1px solid var(--bd);border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.35);padding:10px;max-height:70vh;overflow:auto}
 body.top .flyout{top:52px;bottom:auto}
 .fh{display:flex;gap:6px;align-items:center;margin-bottom:8px}
-#ncp{width:340px}.nitem{border:1px solid var(--bd);border-radius:8px;padding:8px;margin-bottom:6px;cursor:default}.nitem.error{border-left:4px solid #ef4444}.nitem .nt{display:flex;gap:6px;align-items:center}.nitem .nt b{flex:1}.nitem .nb{color:var(--mut);font-size:12px;margin-top:2px}.nx{border:0!important;background:transparent!important;padding:0 4px!important}.nempty{opacity:.65;text-align:center;padding:14px}
+#ncp{width:min-content;min-width:340px}#ncp .nl{width:0;min-width:100%}#ncp .fh label.ck{flex:none;white-space:nowrap}.nitem{border:1px solid var(--bd);border-radius:8px;padding:8px;margin-bottom:6px;cursor:default}.nitem.error{border-left:4px solid #ef4444}.nitem .nt{display:flex;gap:6px;align-items:center}.nitem .nt b{flex:1}.nitem .nb{color:var(--mut);font-size:12px;margin-top:2px}.nx{border:0!important;background:transparent!important;padding:0 4px!important}.nempty{opacity:.65;text-align:center;padding:14px}
 #ntoasts{position:fixed;right:12px;bottom:56px;z-index:100001;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
 body.top #ntoasts{top:56px;bottom:auto}
 .ntoast{pointer-events:auto;width:320px;background:var(--wbg);color:var(--fg);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:10px;padding:10px 12px;box-shadow:0 10px 26px rgba(0,0,0,.3);animation:ntin .25s ease-out;cursor:pointer;font-size:13px}
@@ -123,7 +123,7 @@ html.dark .sg,html.dark .sn,html.dark .sc{background:#0f172a;color:#e2e8f0}html.
 html.dark .dlg>div,html.dark .sdlg>div{background:#1e293b;color:#e2e8f0}html.dark .sdm{color:#cbd5e1!important}
 html.dark .xp25 th,html.dark .tmt th,html.dark .sht th{background:#1e293b}html.dark .sht td{border-color:#334155}html.dark .calbig td.sel{background:#1e3a8a}
 html.dark .stat{background:#0b1220;color:#94a3b8}html.dark .term{background:#000}
-@media (max-width:700px){.xside{display:none}.xprev{display:none!important}#qsp,#ncp,#calp{left:8px;right:8px;width:auto}}
+@media (max-width:700px){.xside{display:none}.xprev{display:none!important}#qsp,#ncp,#calp{left:8px;right:8px;width:auto;min-width:0}}
 .xp25 .xb label.ck{display:flex;gap:4px;align-items:center;white-space:nowrap;flex:none}
 /* layers that must also cover the sign-in screen (z-index 1000001) */
 #ntoasts{z-index:1000002}.rmodal{z-index:1000003}#saver{z-index:1000006}#lockov{z-index:1000007}#livecap{z-index:1000008}
