@@ -11,6 +11,7 @@ permissions: {contents: write}
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 40
     env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
     steps:
       - uses: actions/checkout@v5

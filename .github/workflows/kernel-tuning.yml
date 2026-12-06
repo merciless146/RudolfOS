@@ -13,6 +13,7 @@ permissions: {contents: read}
 jobs:
   setup:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     outputs: {kernels: '${{ steps.m.outputs.kernels }}', rel: '${{ steps.m.outputs.rel }}', built: '${{ steps.m.outputs.built }}', serial: '${{ steps.m.outputs.serial }}', repro: '${{ steps.m.outputs.repro }}', bases: '${{ steps.m.outputs.bases }}'}
     steps:
       - uses: actions/checkout@v5
