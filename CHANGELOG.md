@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **the desktop's one-time move into the shell could be missed on a start** (the App links check, QEMU: the desktop came
+  up without its shell, `shell:false`, while Chromium logged `kErrorAppNotInAllowlist`): `shell26.js` looked once, about 6 s
+  after the page loaded, for rudolfd's handover of the page's data (`ready`) and Chromium's install of the shell from its file;
+  on a start where either was still finishing it returned for good, so the shell waited for the next start. It now asks again,
+  a few seconds apart and for a bounded time, and still never before Rudolf OS is set up (Part 8, item 12). The policy's
+  allowlist refusal is unchanged and expected: newer Chromium force-installs an Isolated Web App by policy only when Google
+  lists it, so the shell is installed from its own file in developer mode, as the session already does.
 - Fixed: **Oracle's find check could press Escape before the find box had the keyboard on Native** (QEMU,
   `orafind61_t.sh`): the check clicked the box and sent Escape at once, and on a loaded runner Native's window took the click a
   moment afterwards, so the key went to the page and the bar stayed open ("shown 2 of 17"; the same test passed 16/16 on main's
