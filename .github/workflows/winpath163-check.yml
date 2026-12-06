@@ -14,7 +14,12 @@ permissions: {contents: read}
 jobs:
   launch:
     runs-on: ubuntu-24.04
-    container: debian:trixie
+    # (1.6.3: the test makes a mount namespace of its own -- unshare -m, then tmpfs and bind mounts, its own
+    # "this computer" -- and a container that may not unshare stopped it at its first line ("unshare: Operation not
+    # permitted"); privileged is what gives it that one capability, nothing of the network.)
+    container:
+      image: debian:trixie
+      options: --privileged
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
