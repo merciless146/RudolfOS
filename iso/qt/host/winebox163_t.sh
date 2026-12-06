@@ -30,7 +30,7 @@ asuser() { if [ -n "$WUSER" ]; then su "$WUSER" -s /bin/sh -c "$*"; else sh -c "
 mkdir -p "$D"
 echo "- building rudolf-native and the fixture"
 gcc -O2 -Wall -Wno-misleading-indentation -Wno-deprecated-declarations -o "$T/rudolf-native" "$R/iso/sys/rudolf-native.c" \
-	$(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm 2>"$T/cc" || { cat "$T/cc"; echo "FAIL build"; rm -rf "$T"; exit 1; }
+	$(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm 2>"$T/cc" || { cat "$T/cc"; echo "FAIL build"; rm -rf "$T"; exit 1; }
 "$MINGW" -O2 -o "$T/winbox163.exe" "$H/fixtures/winbox163.c" -lddraw -lgdi32 -luser32 -mwindows || { echo "FAIL fixture's build"; rm -rf "$T"; exit 1; }
 node "$R/iso/qt/host/fixtures/deskls.js" "$D/ls.json" "$D/keys.json" >/dev/null || { echo "FAIL fixtures/deskls.js"; rm -rf "$T"; exit 1; }
 python3 - "$D" <<'PY' || { echo "FAIL the session"; rm -rf "$T"; exit 1; }

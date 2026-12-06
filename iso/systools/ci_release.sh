@@ -448,7 +448,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# 1.5.7 (plan Part 4): the Lite desktop engine, WebKitGTK, with what it needs (systools/addwebkit.sh)
 	gcc -O2 $HARD -Wno-deprecated-declarations -o "$B/rudolf-webkit" sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) || { echo "rudolf-webkit did not build (apt-get install libwebkit2gtk-4.1-dev)"; exit 1; }
 	# 1.5.9 (plan Part 12): the native desktop engine's prototype, with WebKit
-	gcc -O2 $HARD -Wno-deprecated-declarations -o "$B/rudolf-native" sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lm || { echo "rudolf-native did not build"; exit 1; }
+	gcc -O2 $HARD -Wno-deprecated-declarations -o "$B/rudolf-native" sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm || { echo "rudolf-native did not build"; exit 1; }
 	python3 systools/hardcheck.py "$B/rudolf-webkit" "$B/rudolf-native" || { echo "rudolf-webkit or rudolf-native was built without the hardening flags (plan 15.5)"; exit 1; }
 	systools/addwebkit.sh "$W/broot" "$B/rudolf-webkit" "$B/rudolf-native"
 	# 1.6.2 (docs/plan-1.6.2.md Part 39): librudolf-ui, linked into each native app (sys/ui; its theme and translations made from the
