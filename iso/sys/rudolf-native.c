@@ -28,6 +28,7 @@
 #include <webkit2/webkit2.h>
 #include <libsoup/soup.h>
 #include <X11/Xlib.h>
+#include <X11/Xcursor/Xcursor.h>   /* 1.6.4 (plan-1.6.4.md Part 24): the account's cursor theme, its pointers loaded by name */
 #include "ui/wtint.h"
 #include <X11/Xatom.h>
 #include <X11/Xutil.h>
@@ -922,7 +923,9 @@ static void native_kbcap(Client *c, int on); static void native_kbcap_gone(Clien
 static Client *FOCUS;
 static Display *DPY; static Window ROOT; static int WM_OK;
 static Atom A_PROTO, A_DEL, A_TAKE, A_WMSTATE, A_NSTATE, A_NFULL, A_NACTIVE, A_NLIST, A_NNAME, A_UTF8, A_NSUP, A_NCHECK, A_CHANGE, A_NHIDDEN;
-static Cursor CUR[9];
+static Cursor CUR[9]; static Cursor CURW; static char CUR_SIG[400];   /* (1.6.4 Part 24: CURW is the busy cursor, from the theme too) */
+static void cur_reload(int force); static Cursor cur_watch(void);
+static gboolean cur_reload_later(gpointer d) { (void)d; cur_reload(0); return G_SOURCE_REMOVE; }
 static int wm_err;
 static int wm_errh(Display *d, XErrorEvent *e) { (void)d; if (e->error_code == BadAccess) wm_err = 1; return 0; }
 static void clients_forget(AppWin *a) { for (GList *l = CLIENTS; l; l = l->next) if (((Client *)l->data)->app == a) ((Client *)l->data)->app = NULL; }
@@ -1305,8 +1308,8 @@ static guint OR_BUSY;
 static void oracle_busy(int on)
 {
 	if (!WM_OK) return;
-	static Cursor watch; if (!watch) watch = XCreateFontCursor(DPY, XC_watch);
-	XDefineCursor(DPY, ROOT, on ? watch : CUR[0]); XFlush(DPY);
+	if (!CURW) CURW = cur_watch();
+	XDefineCursor(DPY, ROOT, on ? CURW : CUR[0]); XFlush(DPY);
 	if (OR_BUSY) { g_source_remove(OR_BUSY); OR_BUSY = 0; }
 }
 static gboolean oracle_busy_end(gpointer d) { (void)d; OR_BUSY = 0; oracle_busy(0); return G_SOURCE_REMOVE; }
@@ -1384,6 +1387,7 @@ static void settings_changed(const char *id, AppWin *from)
 	if (!USER_ID[0] || strcmp(id, USER_ID)) return;
 	if (PREV_KEEP) prev_end();   /* (Settings' choices applied: the saved ones now, the same) */
 	double g0 = S.gen; settings_load(); if (S.gen != g0) apps_load();
+	cur_reload(0);   /* (1.6.4 Part 24: the theme rudolfd has just drawn for the new settings) */
 	char js[160]; snprintf(js, sizeof js, "window.__oaSetIn&&__oaSetIn('%s')", id);
 	for (GList *l = WINS; l; l = l->next) { AppWin *a = l->data; if (a != from && a->view && !a->closing) webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), js, -1, NULL, NULL, NULL, NULL, NULL); }
 	char ln[100]; snprintf(ln, sizeof ln, "set %s\n", id); oracle_tell(ln);
@@ -1761,6 +1765,69 @@ static int edge_at(Client *c, int x, int y)
 	return e;
 }
 static int btn_at(Client *c, int x, int y) { if (c->csd) return 0; int r[3][4]; btn_rects(c, r); for (int i = 0; i < 3; i++) if (x >= r[i][0] && x < r[i][0] + r[i][2] && y >= r[i][1] && y < r[i][1] + r[i][3]) return i + 1; return 0; }
+/* ---- 1.6.4 (docs/plan-1.6.4.md Part 24): the account's cursor theme --------------------------------------------------
+ * rudolf-cursor draws the theme from the page's shapes into the account's own ~/.local/share/icons/rudolf-cursor (as its user);
+ * rudolfd copies it where this desktop can read it (RUN/cursor, the account's home being 0700) and its size into
+ * RUN/cursor.size. The arrow, the eight edges and the busy cursor are the theme's own files, loaded by name; GTK's (the window
+ * frames' borders, its menus) are the theme's too, by its name and size. With all of the cursor settings the system's, there is
+ * no theme and X's own cursors are used, as before. RUDOLF_CURSOR_DIR and RUDOLF_CURSOR_SIZE change them (tests). */
+static void cur_dir(char *out, size_t n)
+{
+	const char *e = getenv("RUDOLF_CURSOR_DIR");
+	snprintf(out, n, "%s", e && *e ? e : "/run/rudolf/cursor");
+}
+static int cur_size(void)
+{
+	if (getenv("RUDOLF_CURSOR_SIZE")) return atoi(getenv("RUDOLF_CURSOR_SIZE"));
+	char *v = NULL; if (!g_file_get_contents("/run/rudolf/cursor.size", &v, NULL, NULL)) return 0;
+	int n = atoi(v); g_free(v);
+	return n >= 16 && n <= 96 ? n : 0;
+}
+static Cursor cur_load(const char *name, unsigned fb)
+{
+	char d[300], p[400]; cur_dir(d, sizeof d); snprintf(p, sizeof p, "%s/cursors/%s", d, name);
+	/* (the size chosen in Settings, not whatever the display's defaults are: the theme's files carry 24 to 96 px) */
+	int sz = cur_size(); if (sz <= 0) sz = 24;
+	XcursorImages *im = XcursorFilenameLoadImages(p, sz);
+	if (im) { Cursor c = XcursorImagesLoadCursor(DPY, im); XcursorImagesDestroy(im); if (c) return c; }
+	return XCreateFontCursor(DPY, fb);
+}
+static Cursor cur_watch(void)
+{
+	char d[300], p[400]; cur_dir(d, sizeof d); snprintf(p, sizeof p, "%s/cursors/wait", d);
+	if (!access(p, R_OK)) return cur_load("wait", XC_watch);
+	return XCreateFontCursor(DPY, XC_watch);
+}
+static void cur_reload(int force)
+{
+	if (!WM_OK) return;
+	static const char *const NAME[9] = { "left_ptr", "left_side", "right_side", "top_side", "bottom_side", "top_left_corner", "top_right_corner", "bottom_left_corner", "bottom_right_corner" };
+	static const unsigned FB[9] = { XC_left_ptr, XC_left_side, XC_right_side, XC_top_side, XC_bottom_side, XC_top_left_corner, XC_top_right_corner, XC_bottom_left_corner, XC_bottom_right_corner };
+	char d[300], p[400]; cur_dir(d, sizeof d); snprintf(p, sizeof p, "%s/cursors/left_ptr", d);
+	struct stat st; int have = !stat(p, &st);
+	int sz = cur_size();
+	char sig[400]; snprintf(sig, sizeof sig, "%s|%d|%ld|%ld|%d", d, have, have ? (long)st.st_mtim.tv_sec : 0L, have ? (long)st.st_size : 0L, sz);
+	if (!force && !strcmp(sig, CUR_SIG)) return;
+	snprintf(CUR_SIG, sizeof CUR_SIG, "%s", sig);
+	for (int i = 0; i < 9; i++) {
+		Cursor nw = have ? cur_load(NAME[i], FB[i]) : XCreateFontCursor(DPY, FB[i]);
+		if (CUR[i]) XFreeCursor(DPY, CUR[i]);
+		CUR[i] = nw;
+	}
+	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->frame) XDefineCursor(DPY, c->frame, None); }   /* (a frame's edge: its old cursor was freed; the next motion puts the new one) */
+	if (CURW) { XFreeCursor(DPY, CURW); CURW = 0; }
+	XDefineCursor(DPY, ROOT, CUR[0]);
+	GtkSettings *gs = gtk_settings_get_default();
+	if (gs) {
+		g_object_set(gs, "gtk-cursor-theme-name", have ? "rudolf-cursor" : "Adwaita", NULL);
+		g_object_set(gs, "gtk-cursor-theme-size", sz > 0 ? sz : 24, NULL);
+	}
+	if (have) {
+		char b[16]; snprintf(b, sizeof b, "%d", sz > 0 ? sz : 24);
+		setenv("XCURSOR_THEME", "rudolf-cursor", 1); setenv("XCURSOR_SIZE", b, 1);
+	}
+	XFlush(DPY);
+}
 static Cursor cursor_for(int e) { int i = e == 1 ? 1 : e == 2 ? 2 : e == 4 ? 3 : e == 8 ? 4 : e == 5 ? 5 : e == 6 ? 6 : e == 9 ? 7 : e == 10 ? 8 : 0; return CUR[i]; }
 static void win_menu_at(Client *c, int x, int y);
 /* (base_v24.html, a middle-click on a title bar) the window behind every other, the one now in front in use */
@@ -2146,10 +2213,9 @@ static void wm_init(void)
 	XChangeProperty(DPY, ROOT, A_NCHECK, XA_WINDOW, 32, PropModeReplace, (unsigned char *)&chk, 1);
 	XChangeProperty(DPY, chk, A_NCHECK, XA_WINDOW, 32, PropModeReplace, (unsigned char *)&chk, 1);
 	XChangeProperty(DPY, chk, A_NNAME, A_UTF8, 8, PropModeReplace, (unsigned char *)"rudolf-native", 13);
-	static const unsigned SH_[9] = {XC_left_ptr, XC_left_side, XC_right_side, XC_top_side, XC_bottom_side, XC_top_left_corner, XC_top_right_corner, XC_bottom_left_corner, XC_bottom_right_corner};
-	for (int i = 0; i < 9; i++) CUR[i] = XCreateFontCursor(DPY, SH_[i]);
+	/* (1.6.4 Part 24: the account's cursors, when it has a theme; X's own else) */
+	cur_reload(1);
 	/* the screen itself (where no window is, and while windows start) shows the arrow, not X's bare "✕" (1.5.9 step 7) */
-	XDefineCursor(DPY, ROOT, CUR[0]);
 	gdk_window_add_filter(NULL, wm_filter, NULL);
 	xi_raw_init(); sc_grab();   /* (the page's shortcuts, the switcher and Super: item 5) */
 	/* windows already there (rudolf-native started again): framed */
@@ -3860,7 +3926,7 @@ static gboolean signin_done(gpointer p)
 		fp_lock_stop();   /* (1.6.3: the reader given up) */
 		LOCKED = 0; gtk_widget_hide(SIGN); explicit_bzero(SN_PASS, sizeof SN_PASS); sn_code_off(); SN_MSG[0] = 0; if (SCARET_T) { g_source_remove(SCARET_T); SCARET_T = 0; }
 		if (!SIGN_LOCK) { ICONS_SINCE = g_get_monotonic_time(); DI_T = 0; }
-		settings_load(); apps_load(); if (BAR) gtk_widget_show_all(BAR); wm_restack();
+		settings_load(); apps_load(); if (BAR) gtk_widget_show_all(BAR); wm_restack(); g_timeout_add(600, cur_reload_later, NULL);   /* (1.6.4 Part 24: rudolfd draws the theme at sign-in) */
 		if (!SIGN_LOCK) { svc_reset(); SVC_SIGNIN = g_get_real_time() / 1000; start_page(); }   /* (1.6.1: the time first: the hidden page's since=) */
 		if (WM_OK) wm_hide_all(0); else for (GList *l = WINS; l; l = l->next) gtk_widget_show(((AppWin *)l->data)->win);
 	} else {
@@ -9554,6 +9620,11 @@ int main(int argc, char **argv)
 	   WebKit: addwebkit.sh) */
 	if (!getenv("WEBKIT_GST_ENABLE_AUDIO_MIXER")) g_setenv("WEBKIT_GST_ENABLE_AUDIO_MIXER", "1", TRUE);
 	g_set_prgname("RudolfNative"); gdk_set_program_class("RudolfNative");
+	{ /* (1.6.4 Part 24: where libXcursor looks for the account's theme: GTK's cursors, and the programs this desktop starts) */
+		const char *p = getenv("XCURSOR_PATH"); char b[700];
+		snprintf(b, sizeof b, "%s%s%s", "/run/rudolf/cursor", p && *p ? ":" : "", p && *p ? p : "");
+		setenv("XCURSOR_PATH", b, 1);
+	}
 	gtk_init(&argc, &argv);
 	/* (1.6.0 Part 12, item 8) the apps' text as Chromium draws it: grey anti-aliasing, slight hinting (the shell's own Pango
 	   text is drawn so already); without XSETTINGS, GTK would give WebKit full hinting, its letters wider than Chromium's */
