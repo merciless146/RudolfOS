@@ -109,7 +109,12 @@ async function native() {
   // the buttons' pictures against Chromium's (the baseline): the row from the − or 1 to ▦
   for (const s of PICS) { const a = BOX.std[s], b = BOX.nat[s]; if (!a || !b) { ok((i++) + '. ' + s + ': the buttons drawn as on Chromium', 0, {a, b}); continue }
     // (the native row's hits end at ▦; the page's #wsw has its 4 px margins outside its box: both cut from the first button)
-    let r = null; try { r = JSON.parse(cp.execSync(['python3', path.join(__dirname, 'pxdiff.py'), path.join(OUT, 'ws163-' + s + '.std.png'), path.join(OUT, 'ws163-' + s + '.nat.png'), a.join(','), b.join(','), TOL, path.join(OUT, 'ws163-' + s + '-cmp'), 1].join(' ')).toString()) } catch (x) { r = {err: String(x.message).slice(0, 200)} }
+    /* (1.6.3, the pre-beta sweep 2026-12-05: like every other picture comparison of an engine against Chromium in this
+       repository -- ui_t.js, taskmgr_t.js, settings_t.js -- the buttons are compared with pxdiff.py's anti-aliasing rule: a
+       differing pixel that is an anti-aliased one in either picture (a glyph's or a rounded corner's edge) does not count.
+       Without it the digits' and the buttons' 1 px edges counted as faults: pri3 2.576 %, take1 2.788 %, close3 2.397 % on
+       GitHub's runner, 1.152 %, 1.364 % and 1.116 % with it, at the same 2 % limit and the same one-pixel shift.) */
+    let r = null; try { r = JSON.parse(cp.execSync(['python3', path.join(__dirname, 'pxdiff.py'), path.join(OUT, 'ws163-' + s + '.std.png'), path.join(OUT, 'ws163-' + s + '.nat.png'), a.join(','), b.join(','), TOL, path.join(OUT, 'ws163-' + s + '-cmp'), 1].join(' '), {env: Object.assign({}, process.env, {PXDIFF_AA: '1'})}).toString()) } catch (x) { r = {err: String(x.message).slice(0, 200)} }
     ok((i++) + '. ' + s + ': the buttons drawn as on Chromium (' + (r && r.pct) + ' % differ, at most ' + LIMIT + ')', r && r.pct <= LIMIT, {r, a, b}) }
   ok((i++) + ". the shell's apps/hold for workspace 2 with its Linux window as I (class TestGame, instance testgame), the button faded", /^apps\/hold\?ws=2\n(.*\n)*I\t[0-9a-f]+\tTestGame\ttestgame\n/m.test(O_HOLD.hold || '') && /2s/.test(O_HOLD.wsb || ''), O_HOLD);
   ok((i++) + '. Restore: apps/release for workspace 2, and it is shown', /apps\/release\?ws=2/.test(O_HOLD.after || '') && /^1,2\*,/.test(O_HOLD.wsb2 || ''), O_HOLD);

@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **the native workspace buttons' picture comparison held Native to a rule no other engine comparison uses** (Part 29:
+  `ws163_t.js`, "the buttons drawn as on Chromium"): it was the one comparison against Chromium that did not pass `pxdiff.py`'s
+  anti-aliasing rule (`PXDIFF_AA`: a differing pixel that is an anti-aliased edge in either picture does not count), which every
+  Native and Lite picture check in the repository does -- `ui_t.js`, `taskmgr_t.js`, `settings_t.js`, `litesame163_t.sh`. Without it
+  the 1 px edges of the digits and of the buttons' rounded corners counted as faults: 2.576 %, 2.788 % and 2.397 % of the
+  buttons' pictures on GitHub's runner; with it, 1.152 %, 1.364 % and 1.116 %, at the same 2 % limit, the same one-pixel shift
+  and the same 32-per-colour tolerance.
 - Fixed: **a stick just formatted as exFAT came back read-only, or not at all** (Format, plan Part 16): the device manager's
   own event for the new file system and Format's mount ran at the same moment, each trying every kind of file system in turn,
   so one found the stick held ("Can't open blockdev"). Format now waits for those events while the stick is still marked busy,
