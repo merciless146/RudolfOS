@@ -10,7 +10,8 @@
 #      rudolfd's answers; the test signs the page in as its other tests do, opens Oracle, and Oracle's real tab holds a
 #      page with a link (port 8642). A real right-click on the link must leave Oracle's own menu (.ctx.cmenu, from
 #      viewsource63.js and linkmenu64.js) with Chrome's items in Chrome's order, titled with the site -- not the page's
-#      plain menu.
+#      plain menu; and the keyboard, with a real tab focused, reaches it: an arrow key highlights a row, Escape closes it,
+#      and the tab gets the keyboard back (tabs26.js's rtKBTake/rtKBBack, around cmenu).
 #   The regression both stages are here for: the page script's own contextmenu listener calls preventDefault(), which
 #   stops WebKit's context-menu signal; with one, on_tab_ctx never ran, Lite sent {x, y} only, and a link's right-click
 #   got the plain page menu. rudolf-webkit must not carry that listener.
@@ -56,9 +57,6 @@ def run(bin, url, res, until, secs):
 
 def click(x, y):   # (a right-click)
     subprocess.run(['xdotool', 'mousemove', str(int(x)), str(int(y)), 'click', '3'])
-
-def lclick(x, y):  # (a left click: on the page itself, which closes a menu without opening another)
-    subprocess.run(['xdotool', 'mousemove', str(int(x)), str(int(y)), 'click', '1'])
 
 # ---- 1. the message: the stand-in desktop page, and a test site's links
 DESK = r'''<!doctype html><meta charset=utf-8><title>desk</title><body style="background:#123">desk<script>
@@ -123,14 +121,14 @@ function go(){
   const w=W(),fh=w&&w.body.querySelector('.fh'),ts=w?w.body.querySelectorAll('.otab').length:-1
   if(n%10===0)post('wait',[n,!!w,ts])
   if(w&&fh&&ts>0){ clearInterval(iv); const r=fh.getBoundingClientRect()
-   const ad=(b=>[b.left+b.width/2,b.top+b.height/2])(w.body.querySelector('.ad').getBoundingClientRect())
-   post('tab',{title:(w.body.querySelector('.otab .t')||{}).textContent||'',fh:[r.left,r.top,r.width,r.height],ad:ad})
-   /* (it watches for as long as the page runs, and posts the menu again whenever what it holds changes, so the check's
-      one retry of the click is seen too, whether the first menu was closed first or replaced) */
-   let nm=0,last='';const iv2=setInterval(()=>{ const el=document.querySelector('.ctx.cmenu')
-    if(!el){ last=''; return }
-    const o={title:(el.querySelector('.cmh')||{}).textContent||'',
-      rows:[...el.children].filter(e=>!e.classList.contains('cmh')).map(e=>e.tagName=='HR'?'-':(e.querySelector('span')||{}).textContent)}
+   post('tab',{title:(w.body.querySelector('.otab .t')||{}).textContent||'',fh:[r.left,r.top,r.width,r.height]})
+   /* (it watches for as long as the page runs, and posts the menu again whenever what it holds changes -- a highlighted
+      row too, so the check's arrow key is seen; a menu closed after one was open is said once) */
+   let nm=0,last='',had=0;const iv2=setInterval(()=>{ const el=document.querySelector('.ctx.cmenu')
+    if(!el){ if(had){had=0;post('closed',1)} last=''; return } had=1
+    const ch=[...el.children].filter(e=>!e.classList.contains('cmh'))
+    const o={title:(el.querySelector('.cmh')||{}).textContent||'',hi:ch.findIndex(e=>e.classList.contains('hi')),
+      rows:ch.map(e=>e.tagName=='HR'?'-':(e.querySelector('span')||{}).textContent)}
     const k=JSON.stringify(o); if(k!==last){ last=k; post('menu'+(nm++),o) } },200) }
   if(n>60)clearInterval(iv)},250) }
 </script>'''
@@ -138,6 +136,7 @@ SITE_REAL = ('<!doctype html><meta charset=utf-8><title>LM site</title>'
              '<body style="margin:0;background:#fff;font:16px sans-serif"><p style="margin:0">'
              '<a id=a href="/two.html">The second page</a></p><p>some text under it</p><script>'
              'const post=(k,v)=>fetch("/result",{method:"POST",body:JSON.stringify({k,v})});'
+             'addEventListener("keydown",e=>post("key",e.key));'
              'setTimeout(()=>{const r=document.getElementById("a").getBoundingClientRect();'
              'post("site",{title:document.title,x:r.left+r.width/2,y:r.top+r.height/2,lk:document.getElementById("a").href})},300)'
              '</script>')
@@ -204,19 +203,34 @@ menu = {}
 if tab.get('fh') and site:
     x, y = tab['fh'][0] + site['x'], tab['fh'][1] + site['y']
     # (one retry: on a loaded runner a click can come before the tab is settled, or land beside the link and leave the
-    #  plain page menu, and an unexpected menu is retried too so a wrong one is never taken for the answer. A menu over
-    #  the tab has the tab moved out of sight, and Escape goes to the tab's own page, so it is closed the way a person
-    #  closes it: a click on Oracle's address box.)
+    #  plain page menu, and an unexpected menu is retried too so a wrong one is never taken for the answer. Escape closes a
+    #  menu -- while it is open Oracle's page has the keyboard (tabs26.js's rtKBTake) -- and the tab comes back out of its
+    #  still picture, so the second click lands on the link.)
     for attempt in (1, 2):
-        if attempt == 2 and tab.get('ad'):
-            lclick(tab['ad'][0], tab['ad'][1]); time.sleep(1.5)   # (the tab comes back out of its still picture)
         click(x, y)
         end = time.time() + 12
         while time.time() < end and (menu_now(res2) or {}).get('rows') != LINK_MENU and p2.poll() is None: time.sleep(0.2)
         menu = menu_now(res2) or {}
         if menu.get('rows') == LINK_MENU: break
+        subprocess.run(['xdotool', 'key', 'Escape']); time.sleep(1.2)
 ok("a link in a real tab: Oracle's menu with Chrome's items, in Chrome's order", menu.get('rows') == LINK_MENU, menu.get('rows'))
 ok("...titled with the site, and no Inspect", menu.get('title') == '127.0.0.1' and not any('Inspect' in (r or '') for r in (menu.get('rows') or [])), menu.get('title'))
+# the keyboard, with that real tab still focused: the arrows and Escape reach the menu, and the tab gets it back
+def keydown(k): subprocess.run(['xdotool', 'key', k])
+keydown('Down')
+t0 = time.time()
+while time.time() - t0 < 5 and (menu_now(res2) or {}).get('hi', -1) < 0: time.sleep(0.1)
+hi = (menu_now(res2) or {}).get('hi', -1)
+ok('...a real tab focused: the arrow keys reach it (Down highlights the first item)', hi == 0, hi)
+keydown('Escape')
+t0 = time.time()
+while time.time() - t0 < 5 and 'closed' not in res2: time.sleep(0.1)
+ok('...and Escape closes it', 'closed' in res2, {k: res2.get(k) for k in list(res2)[-3:]})
+time.sleep(1.0)
+keydown('a')
+t0 = time.time()
+while time.time() - t0 < 4 and res2.get('key') != 'a': time.sleep(0.1)
+ok('...and the tab has the keyboard back (a key pressed reaches its page)', res2.get('key') == 'a', res2.get('key'))
 ok('...the tab held a page of its own (the site was loaded in it)', site.get('title') == 'LM site', site)
 ok('rudolf-webkit still runs (the desktop page)', p2.poll() is None, p2.poll())
 p2.terminate(); log2.close(); s2.shutdown()
