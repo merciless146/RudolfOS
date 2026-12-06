@@ -42,7 +42,7 @@ cmixy() { cmi "$1" | awk '{print $2, $3}'; }
 cmidis() { cmi "$1" | awk '{print $4}'; }
 cl() { grep "^client .* app=$1 " $D/state | head -1; }
 fcn() { st deskxfer | cut -d' ' -f1; }
-openw() { ev do-bg "oaPost({op:'open',app:'$1'});1" >/dev/null; w8 "cl $1 | grep -q ." 120 && w8 "[ \"\$(ev $1 '(()=>{try{return String(!!(OA.main&&OA.main.el&&document.title))}catch(e){return String(false)}})()')\" = true ]" 80; }
+openw() { k=0; while [ $k -lt 3 ] && ! cl $1 | grep -q .; do k=$((k+1)); ev do-bg "oaPost({op:'open',app:'$1'});1" >/dev/null; w8 "cl $1 | grep -q ." 60; done; cl $1 | grep -q . && w8 "[ \"\$(ev $1 '(()=>{try{return String(!!(OA.main&&OA.main.el&&document.title))}catch(e){return String(false)}})()')\" = true ]" 80; }
 # the Desktop folder and Downloads as the pages keep them (read in the Explorer window's page)
 LS="JSON.stringify({desk:Object.fromEntries(Object.keys(deskFiles()).sort().map(n=>[n,isDir(deskFiles()[n])?Object.keys(deskFiles()[n]).sort():deskFiles()[n]])),dl:Object.keys(node(downloadsPath())).sort(),docs:Object.keys(node(homePath('DOCUMENTS'))).sort(),tr:TR.map(t=>t.n)})"
 # a row of the Explorer window on the screen: its page's rect moved by the window's place
@@ -56,8 +56,16 @@ drag() { xdotool mousemove $1 $2; timeout 0.3 tail -f /dev/null; xdotool mousedo
 	xdotool mousemove $((x1 + 1)) $((y1 + 1)); timeout 0.3 tail -f /dev/null; xdotool mouseup 1; timeout 0.2 tail -f /dev/null; [ "$5" = ctrl ] && xdotool keyup ctrl; }
 dn() { st deskxfer | cut -d' ' -f2; }
 # ---- signed in; an Explorer window at the screen's right, showing Downloads
-waitpw; w8 '[ "$(st signin)" = 1 ]' 160; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
-w8 '[ "$(st user)" = Ann ] && [ -n "$(di Trash)" ]' 200; timeout 2 tail -f /dev/null
+# (the sign-in the other native host tests make: the field, then the account; a keyboard that went nowhere is tried again, and a
+#  session that never came is said here, not left to make every check below report "NO WINDOW")
+waitpw; w8 '[ "$(st signin)" = 1 ]' 160
+k=0; while ! { [ "$(st user)" = Ann ] && [ -n "$(di Trash)" ]; } && [ $k -lt 3 ]; do k=$((k+1))
+	[ $k -gt 1 ] && xdotool key ctrl+a BackSpace
+	waitpw; LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return
+	w8 '[ "$(st user)" = Ann ] && [ -n "$(di Trash)" ]' 160; done
+[ "$(st user)" = Ann ] || { echo "FAIL signing in (Native): user $(st user), $(st signmsg); nothing else was tried"; tail -5 $T/native.log; exit 1; }
+# (the hidden page (do-bg) does the shell's opens: its page's scripts must have signed in before it can post one)
+w8 '[ "$(st svc | cut -d" " -f1)" = ready ]' 240; timeout 2 tail -f /dev/null
 # (the desktop folder and the Trash where the window leaves them uncovered: the shell's own places, as if moved there)
 printf '%s' '{"file:BOX":[13,6],"Trash":[14,7]}' > $D/cells.json
 openw explorer

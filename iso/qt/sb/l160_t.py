@@ -34,6 +34,10 @@ def make_drive(path):
     start = 2048
     with open(path, 'wb') as f: f.truncate((start + DMB * 2048 + 2048) * 512); f.seek(510); f.write(b'\x55\xaa')
     T = os.path.abspath(path + '.tree'); shutil.rmtree(T, ignore_errors=True); os.makedirs(f'{T}/home/rudolf'); os.makedirs(f'{T}/etc')
+    # (set up, as a used computer is: 1.6.3 Part 8 item 12 keeps the move into the shell until "bd95setup", the wizard's
+    # last step, is there; a drive that had never been set up stayed on the plain page for the whole run, and the check's
+    # own notice-click was rightly dropped by the session's shell_switch_setup_ok)
+    open(f'{T}/home/rudolf/.rudolf-ls.json', 'w').write('{"gen":1,"data":{"bd95setup":"1"}}\n')
     d = f'{T}/os/system/a'; os.makedirs(d)
     for n in ('vmlinuz', 'base.sfs', 'chromium.sfs', 'desktop.sfs', 'modules.sfs', 'manifest.txt', 'manifest.sig'): shutil.copy(f'{REL}/{n}', f'{d}/{n}')
     open(f'{d}/RELEASE', 'w').write(f"serial {mv('serial')}\nversion {mv('version')}\nreleased {mv('released')}\nchromium {mv('chromium')}\nkernel {mv('kernel')}\nnotes test\n"); open(f'{d}/complete', 'w').write('1\n')
@@ -203,6 +207,13 @@ try:
         wait_for(js, "typeof acctNew=='function'&&typeof userLogin=='function'", 600)
         o = sh(APPLY, 240); sh(DEBIAN, 120)
         js("(()=>{setTimeout(()=>location.reload(),300);return 1})()", 30); time.sleep(20)
+        # (the page moves the browser into the shell by itself a few seconds in: wait for it on the serial side --
+        # /run/rudolf/desktop-url -- and then choose the desktop's page, which in the shell is the frame inside it; asking
+        # Chromium's target list before the move picks the plain page and leaves a stale target behind)
+        end = time.time() + 180
+        while time.time() < end and not sh('cat /run/rudolf/desktop-url 2>/dev/null', 20, False).strip().startswith('isolated-app://'):
+            time.sleep(5)
+        pick(g, js)
         r = wait_for(js, "typeof acctNew=='function'&&typeof userLogin=='function'&&typeof lkOpen=='function'", 600)
         ok('S0b. this tree\'s page, rudolfd and Debian programs in place', (not FIX) or (r is True and 'rudolfd ' in o), [r, o[-600:]])
         # the desktop's one-time move into the shell (Oracle's real tabs) first, before anyone signs in: by itself right
