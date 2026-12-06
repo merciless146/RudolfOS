@@ -181,8 +181,11 @@ cat /tmp/c3; nsenter -t $FP -n ip link 2>&1 | grep -o '^[0-9]*: [^:]*'""", 60)
     vm, g, up = boot('b'); sh = lambda c, t=60: g.sh(c, t)
     o = sh("mkdir -p /mnt/cx; for d in /dev/nvme*n1; do mount -o ro $d /mnt/cx 2>/dev/null && [ -e /mnt/cx/setup.sh ] && break; umount /mnt/cx 2>/dev/null; done; sh /mnt/cx/setup.sh; /usr/lib/rudolf/modem start >/dev/null 2>&1; /usr/lib/rudolf/modem stop; "
            "printf 'add 0 iccid=8901260123456789012 enabled=1\\n' > /tmp/mminit; (DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket MMSTUB_TEST_MACHINE=1 setsid /mnt/cx/bin/ModemManager --init /tmp/mminit </dev/null >/tmp/mmstub.out 2>&1 &); sleep 3; /usr/lib/rudolf/modem usage 0", 240) if up else 'not up'
-    um = re.search(r'"used":(\d+)', o)
-    ok(f'16. started again: the month\'s mobile data still counted for the SIM ({um.group(1) if um else "?"} bytes)', up and um and int(um.group(1)) == USED, o)
+    um = re.search(r'"used":(\d+)', o); AFTER = int(um.group(1)) if um else 0
+    # (within a few packets, as data60_t.sh compares the same counters: the runner's own stack says hello on the link -- an
+    #  ARP or IPv6 packet or two -- between the count read above and the restart, and that is counted too. What must not
+    #  happen is the month's data being lost, or counted twice.)
+    ok(f'16. started again: the month\'s mobile data still counted for the SIM ({AFTER} bytes, {AFTER - USED} more than before the restart)', up and um and USED <= AFTER < USED + 4000, o)
 finally:
     try: vm and vm.stop()
     except Exception: pass
