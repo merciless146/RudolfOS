@@ -136,7 +136,11 @@ run() {
 		#  again until one answers that it holds Page C, and that one opens Page D in its window)
 		askd() { evp $PORT $PG "(()=>{const W=OA.main;if(!W)return 0;const T=[...W.body.querySelectorAll('.otab')];if(!T.some(d=>d.title=='Page C'))return 0;if(!T.some(d=>d.title=='Page D'))W.oNewTab('${SITE}D.html');return 1})()"; }
 		k=0; while [ $k -lt 60 ]; do k=$((k+1)); askd | grep -q 1 && break; timeout 0.25 tail -f /dev/null; done
-	else pg "(()=>{const W=wins.find(w=>w.app=='browser'&&[...w.body.querySelectorAll('.otab')].some(d=>d.title=='Page C'));W.oNewTab('${SITE}D.html');return 1})()" >/dev/null; fi
+	else
+		# (Standard's Oracle windows live in the page's own `wins`; the window that holds Page C is found there, again until it is)
+		askd() { pg "(()=>{const W=wins.find(w=>w.app=='browser'&&[...w.body.querySelectorAll('.otab')].some(d=>d.title=='Page C'));if(!W)return 0;if(![...W.body.querySelectorAll('.otab')].some(d=>d.title=='Page D'))W.oNewTab('${SITE}D.html');return 1})()"; }
+		k=0; while [ $k -lt 60 ]; do k=$((k+1)); askd | grep -q 1 && break; timeout 0.25 tail -f /dev/null; done
+	fi
 	w8 '[ "$(evp $PORT ${SITE}D.html "document.readyState" one)" = "\"complete\"" ]' 60; timeout 1.5 tail -f /dev/null
 	ok "a second window: Page C and Page D" "$(alltabs | grep -q 'Page C+Page D' && echo 1)" "$(alltabs)"
 	if [ $E = nat ]; then evp $PORT $PG "(()=>{const W=OA.main;if(!W)return 0;if(![...W.body.querySelectorAll('.otab')].some(d=>d.title=='Page C'))return 0;W.close();return 1})()" >/dev/null   # (the same: the page that holds Page C closes its own window)
