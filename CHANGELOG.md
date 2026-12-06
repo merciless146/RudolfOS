@@ -9,6 +9,8 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
 
+- New: **Lock in the power menu** (the owner, 2026-12-06): Power's choices now have 🔒 Lock after Sleep when someone is
+  signed in. The native desktop's power menu also gets Sign out, which only the other engines had.
 - Fixed: **the notifications' heading overlapped** (the owner, 2026-12-06): Mute's box was drawn over "Notifications" on the
   native desktop, and "Do not disturb" was squeezed on the others. The centre is 340 px or, when its heading needs more (a
   wider font), just as wide as the heading, on every engine.
