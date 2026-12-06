@@ -19,6 +19,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   case failed without comparing anything. It now names the picker's window and compares it (0.5 % apart here). And a window a
   loaded runner is still painting is waited for (two shots 400 ms apart agree), not photographed: the sweep's Volume part was
   the desktop, the window not yet drawn.
+- Fixed: **Oracle's find check could press Escape before the find box had the keyboard on Native** (QEMU,
+  `orafind61_t.sh`): the check clicked the box and sent Escape at once, and on a loaded runner Native's window took the click a
+  moment afterwards, so the key went to the page and the bar stayed open ("shown 2 of 17"; the same test passed 16/16 on main's
+  next run, and neither the bar nor Native's focus had changed). It now clicks until the caret is in the box and only then sends
+  Escape; the check itself -- Escape closes the bar -- is unchanged.
 - Fixed: **the native Task Manager's pictures could be taken while its page was being built again** (Part 39's comparison with the
   web one): the tab is rebuilt as each sample arrives, every second, so an X screenshot can fall between the old widgets' destruction
   and the repaint -- light's Performance picture showed half-built widgets, an old heading left behind and a two-line card measured

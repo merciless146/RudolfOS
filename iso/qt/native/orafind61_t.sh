@@ -131,8 +131,16 @@ run() {
 	ow '(()=>{const c=W.body.querySelector(".ofc");c.checked=false;c.dispatchEvent(new Event("change"));return 1})()' >/dev/null; w8 '[ "$(bar)" = "shown 1 of 17" ]' 16
 	set -- $(sitept); xdotool mousemove $(($1 + OX)) $(($2 + OY)) click 1; timeout 0.6 tail -f /dev/null
 	key F3; w8 '[ "$(bar)" = "shown 2 of 17" ]' 16; ok 'F3 inside the website: the next, "2 of 17"' "$([ "$(bar)" = 'shown 2 of 17' ] && echo 1)" "$(bar)"
-	set -- $(ow '(()=>{const r=W.body.querySelector(".ofq").getBoundingClientRect();return Math.round(r.left+r.width/2)+" "+Math.round(r.top+r.height/2)})()' | tr -d '"'); xdotool mousemove $(($1 + OX)) $(($2 + OY)) click 1; timeout 0.4 tail -f /dev/null; xdotool key Escape; w8 '[ "$(bar | cut -d" " -f1)" = hidden ]' 12
-	ok 'Escape: the bar closes' "$([ "$(bar | cut -d' ' -f1)" = hidden ] && echo 1)" "$(bar)"
+	# (the box has to have the keyboard before Escape, or the key goes to the page and the bar stays: on a loaded runner
+	#  the click reaches Native's window a moment after xdotool returns. Click until the caret is in the box, as a person
+	#  would see it; the check itself is unchanged -- Escape closes the bar)
+	i=0
+	while [ $i -lt 12 ]; do
+		set -- $(ow '(()=>{const r=W.body.querySelector(".ofq").getBoundingClientRect();return Math.round(r.left+r.width/2)+" "+Math.round(r.top+r.height/2)})()' | tr -d '"'); xdotool mousemove $(($1 + OX)) $(($2 + OY)) click 1; timeout 0.4 tail -f /dev/null; i=$((i+1))
+		[ "$(ow 'document.activeElement===W.body.querySelector(".ofq")' | tr -d '"')" = true ] && break
+	done
+	xdotool key Escape; w8 '[ "$(bar | cut -d" " -f1)" = hidden ]' 12
+	ok 'Escape: the bar closes' "$([ "$(bar | cut -d' ' -f1)" = hidden ] && echo 1)" "$(bar); focus: $(ow '(()=>{const a=document.activeElement;return a&&(a.className||a.tagName)})()' | tr -d '"')"
 }
 [ $# -gt 0 ] || set -- std nat
 for e in "$@"; do start $e && run; stop; done
