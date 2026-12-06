@@ -214,7 +214,29 @@ jobs:
         run: |
           # Chromium is the baseline: each part (the desktop, the Start menu, File Explorer, Notepad, a dialog, Settings' pages, the
           # lock screen) at most 2 % of its pixels apart, as Native's tests compare; a difference is fixed in Lite, never the limit
-          sudo apt-get install -y -qq python3-pil faketime fonts-dejavu-core >/dev/null
+          # the fonts the release itself ships (iso/mkrootfs.sh: dejavu, liberation, freefont's symbols) and the GTK font it
+          # sets there: without them each engine picked its own fallback for the page's Tahoma/Arial (Chromium's bold DejaVu,
+          # Lite's regular), and the pictures differed by fonts, not by the desktop. Chromium stays the baseline.
+          sudo apt-get install -y -qq python3-pil faketime fonts-dejavu-core fonts-liberation fonts-freefont-ttf fonts-noto-color-emoji >/dev/null
+          sudo mkdir -p /etc/gtk-3.0 && printf '[Settings]\ngtk-font-name=DejaVu Sans 10\n' | sudo tee /etc/gtk-3.0/settings.ini >/dev/null
+          # The page asks for Tahoma, "MS Sans Serif", Arial. This runner has no Tahoma, and with Liberation installed too the two
+          # engines' own fallbacks disagreed: Chromium drew the bar's bold text from DejaVu Sans, WebKitGTK from Liberation Sans
+          # (the sweep's and this check's 105 px against 84 px, 21 px narrower wherever text sat). Both engines read this same
+          # fontconfig, so the page's three families are pinned to the release's own DejaVu Sans for both alike. The page's CSS
+          # is not touched and Chromium stays the baseline.
+          sudo tee /etc/fonts/local.conf >/dev/null <<'FC'
+          <?xml version="1.0"?>
+          <fontconfig>
+            <match target="pattern"><test qual="any" name="family"><string>Tahoma</string></test>
+              <edit name="family" mode="assign" binding="strong"><string>DejaVu Sans</string></edit></match>
+            <match target="pattern"><test qual="any" name="family"><string>MS Sans Serif</string></test>
+              <edit name="family" mode="assign" binding="strong"><string>DejaVu Sans</string></edit></match>
+            <match target="pattern"><test qual="any" name="family"><string>Arial</string></test>
+              <edit name="family" mode="assign" binding="strong"><string>DejaVu Sans</string></edit></match>
+            <alias binding="strong"><family>sans-serif</family><prefer><family>DejaVu Sans</family></prefer></alias>
+          </fontconfig>
+          FC
+          sudo fc-cache -f >/dev/null; for f in Tahoma "MS Sans Serif" Arial sans-serif; do echo "font: $f -> $(fc-match "$f")"; done
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           mkdir -p litesame; NODE_PATH=$PWD/node_modules sh iso/qt/webkit/litesame163_t.sh $PWD/litesame "" ./rudolf-webkit | tee litesame-result.txt; r=${PIPESTATUS[0]}
           echo "::notice title=Lite against Chromium::$(grep -E '^[0-9]+/[0-9]+ passed' litesame-result.txt) — $(grep -E '^FAIL' litesame-result.txt | cut -c1-200 | tr '\n' '|' | sed 's/::/: /g')"

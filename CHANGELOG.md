@@ -8,6 +8,17 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Fixed: **the Lite engine's picture check compared fonts, not the desktop** (the sweep's run of 2026-12-06: 39 of its 64
+  parts red, every text a few pixels narrower in Lite). The release ships DejaVu Sans and Liberation Sans and sets
+  `gtk-font-name=DejaVu Sans 10` (`iso/mkrootfs.sh`), but the check's runner installed only `fonts-dejavu-core`: with neither
+  Tahoma nor Arial there, Chromium drew the bar's 12 px bold text from DejaVu Sans Bold (105 px wide) and Lite from DejaVu Sans
+  Regular (93 px), and each Settings page and table inherited the difference. The check now installs the release's fonts and its
+  GTK font; with them it passes 32/32 here, light.
+- Fixed: **the Lite picture check's Save dialog was the one Part 22 replaced** (`litesame163_drv.js` still looked for
+  `.rmodal .rmbox`, but Notepad's Save is File Explorer's own picker now): its part was never found on Chromium's side, so the
+  case failed without comparing anything. It now names the picker's window and compares it (0.5 % apart here). And a window a
+  loaded runner is still painting is waited for (two shots 400 ms apart agree), not photographed: the sweep's Volume part was
+  the desktop, the window not yet drawn.
 - Fixed: **the desktop's one-time move into the shell could be missed on a start** (the App links check, QEMU: the desktop came
   up without its shell, `shell:false`, while Chromium logged `kErrorAppNotInAllowlist`): `shell26.js` looked once, about 6 s
   after the page loaded, for rudolfd's handover of the page's data (`ready`) and Chromium's install of the shell from its file;
