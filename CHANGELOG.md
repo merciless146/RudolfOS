@@ -9,6 +9,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
 
+- Changed: **Negative is now clearly different from Complementary** (the owner, 2026-12-06), wherever the accent colour has
+  Normal, Negative and Complementary (the taskbar and its buttons, title bars, the window tint, icons, the Aurora, the statue,
+  the lanterns, the transitions). Negative was each of red, green and blue turned over, which for most accents is almost exactly
+  the opposite colour Complementary already gives (blue: #da9c14 and #ebad25). Negative is now that opposite colour made pale,
+  or deep for a light accent (blue: #f7dfab).
 - New: **Lock in the power menu** (the owner, 2026-12-06): Power's choices now have 🔒 Lock after Sleep when someone is
   signed in. The native desktop's power menu also gets Sign out, which only the other engines had.
 - New: **each notification shows the icon of the app that sent it** (the owner, 2026-12-06: "the notifications do not show

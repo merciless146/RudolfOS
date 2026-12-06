@@ -3,7 +3,7 @@
    sky behind the peaks and the clouds, and the lake reflects it. Its colour is the desktop's accent colour, by the
    same rules as the taskbar and the icons (Display Properties › Dynamic Backgrounds):
    - Normal: the accent colour;
-   - Negative: its negative (red, green and blue each turned over);
+   - Negative: the opposite hue, pale (deep for a light accent);
    - Complementary: the colour opposite it on the colour wheel.
    The curtains' tops shade off to a neighbouring hue, as real aurorae do.
    How: a small canvas (400×267, a quarter of the picture) laid over the background exactly where the picture is
@@ -81,7 +81,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AUR.on)au
 (function(){dispPanelS=__after(dispPanelS,function(c,W){const m=c.querySelector('#dynm');if(!m)return;
  const d=document.createElement('div');d.className='aurrow';
  d.innerHTML=`<div class='acrow'>${ckH('daur','At night, with Glacier Lake',!!S.aur)} <select id='daurm' aria-label='Northern lights colour'>${ACMODES.map(([k,n])=>optH(k,n,S.aurm||'normal')).join('')}</select></div>
-  <div class='msg'>The lights take the accent colour: Normal is the accent colour; Negative is its negative; Complementary is the colour opposite it on the colour wheel.</div>`;
+  <div class='msg'>The lights take the accent colour: Normal is the accent colour; Negative is the opposite colour made pale (or deep, for a light accent); Complementary is the colour opposite it on the colour wheel.</div>`;
  const lab=document.createElement('label');lab.textContent='Northern lights';m.after(lab);lab.after(d);const q=s=>d.querySelector(s),sync=()=>{q('#daurm').disabled=!q('#daur').checked};
  q('#daur').onchange=e=>{liveSet(c,'aur',e.target.checked);sync();aurUpdate()};
  q('#daurm').onchange=e=>{liveSet(c,'aurm',e.target.value);AUR.col='';aurUpdate()};sync()},"aurora58.js");})();
