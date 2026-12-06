@@ -9,6 +9,11 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
 
+- Fixed: **Oracle's window on the native desktop was 8 px smaller than Standard's inside a frame of the same size**
+  (the sweep's "Oracle on Native and Standard" run of 2026-12-06, after the crop was removed: Standard's page 896x469, Native's
+  888x461, every other part's height equal). Chromium's window keeps 4 px of its own edge around the shell on every side, and
+  Part 31's fix stopped cutting them along with the 28 px strip that hid Oracle's tabs. The edges are cut again and the strip is
+  still not, so Oracle's page is the frame's client as on Standard. The check's 2 % limit and its Chromium side are unchanged.
 - Changed: **Negative is now clearly different from Complementary** (the owner, 2026-12-06), wherever the accent colour has
   Normal, Negative and Complementary (the taskbar and its buttons, title bars, the window tint, icons, the Aurora, the statue,
   the lanterns, the transitions). Negative was each of red, green and blue turned over, which for most accents is almost exactly
