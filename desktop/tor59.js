@@ -88,7 +88,8 @@ if(torWin()){
  {let said=0;const bye=()=>{if(said)return;said=1;try{rdPost('tor/stop').catch(()=>{})}catch(e){}};
   const mo=new MutationObserver(()=>{if(OA.main&&!OA.main.el.isConnected){mo.disconnect();bye()}});mo.observe(document.documentElement,{childList:true,subtree:true});addEventListener('pagehide',bye)}
  /* new windows from it stay Tor windows (Ctrl+N, a link opened in a new window, New private tab) */
- if(typeof browser=='function'){const _b=browser;browser=function(u,bo){if(OA.main&&OA.main.el&&OA.main.el.isConnected){torOpenWin([TOR_URL_OK(u)?u:'about:home']).catch(()=>{});return null}
+ if(typeof browser=='function'){const _b=browser;browser=function(u,bo){if(bo&&bo.norm)return _b.call(this,u,bo.priv?{priv:1}:{});   /* (1.6.4 Part 25: a window outside Tor, after Oracle asked) */
+  if(OA.main&&OA.main.el&&OA.main.el.isConnected){torOpenWin([TOR_URL_OK(u)?u:'about:home']).catch(()=>{});return null}
   return _b.call(this,u,Object.assign({},bo||{},{priv:1,tor:1}))}}
  if(typeof oraclePrivate=='function'){const _p=oraclePrivate;oraclePrivate=function(u){if(OA.main&&OA.main.el&&OA.main.el.isConnected){if(OA.main.oNewTab)OA.main.oNewTab(u||null);return OA.main}return _p.apply(this,arguments)}}
  /* (Standard) no native desktop reads this window's messages: it is an Oracle page of its own (its notifications in it), and
