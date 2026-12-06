@@ -9,6 +9,9 @@ on:
     paths: ['desktop/orasafe63.js', 'iso/qt/shell2/orasafe63_t.js', '.github/workflows/oracle-safety-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   page:
     runs-on: ubuntu-24.04

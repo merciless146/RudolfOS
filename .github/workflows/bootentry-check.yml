@@ -9,6 +9,9 @@ on:
   push:
     paths: ['.github/b160-run.txt']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   qemu:
     runs-on: ubuntu-24.04

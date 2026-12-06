@@ -7,6 +7,9 @@ on:
     paths: ['desktop/dlrm61.js', 'desktop/dl27.js', 'desktop/shell25.js', 'desktop/blitzdiag57.js', 'desktop/oneapp59.js', 'desktop/base_v24.html', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/dlpage61_t.js', '.github/workflows/downloads-page-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04

@@ -10,6 +10,9 @@ on:
       'iso/qt/shell2/orasleep63_t.js', 'iso/qt/shell2/oratip63_t.js', '.github/workflows/oracle-memory-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   memory:
     runs-on: ubuntu-24.04

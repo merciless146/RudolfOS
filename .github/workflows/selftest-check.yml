@@ -12,6 +12,9 @@ on:
     paths: ['iso/sys/root/usr/lib/rudolf/selftest', 'iso/sys/root/usr/bin/rudolf-selftest', 'iso/sys/rudolfd.c',
       'iso/qt/host/selftest_t.sh', '.github/workflows/selftest-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

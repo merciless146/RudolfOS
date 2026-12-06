@@ -20,6 +20,9 @@ on:
     paths: ['iso/ext/nvidia-driver/**', 'iso/sys/root/usr/lib/rudolf/gpudriver', 'iso/sys/rudolfd-gpu.inc', 'desktop/gpudrv61.js', 'iso/systools/mkext.sh',
       'iso/qt/host/gpudriver161_t.sh', 'iso/qt/shell2/gpudrv61_t.js', 'iso/qt/sb/t161n_t.py', '.github/workflows/nvidia-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

@@ -17,6 +17,9 @@ on:
       'iso/qt/host/memhold163_t.sh', 'iso/qt/host/fixtures/wsholdapi.c', 'iso/qt/host/fixtures/memhog.c', 'iso/qt/host/wshold163_q.py',
       'iso/qt/shell2/ws163_t.js', '.github/workflows/wshold-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

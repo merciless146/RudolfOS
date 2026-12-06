@@ -8,6 +8,9 @@ on:
     paths: ['iso/sys/rudolf-debian.c', 'iso/sys/rudolfd.c', 'iso/qt/host/debtools163_t.sh', 'iso/qt/host/fixtures/debtools.c',
       'iso/qt/host/fixtures/debtoolsapi.c', '.github/workflows/debtools163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   tools:
     runs-on: ubuntu-24.04

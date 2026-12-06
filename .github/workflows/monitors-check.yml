@@ -9,6 +9,9 @@ on:
       'iso/www/index.html', 'iso/qt/host/monitors161_t.sh', 'iso/qt/native/monbeh_t.sh', 'iso/qt/native/monbeh_t.js', 'iso/qt/native/same_rd.py',
       '.github/workflows/monitors-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   monitors:
     runs-on: ubuntu-24.04

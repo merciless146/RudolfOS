@@ -13,6 +13,9 @@ on:
     paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/winebox163_t.sh', 'iso/qt/host/fixtures/winbox163.c',
       '.github/workflows/winebox163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   box:
     runs-on: ubuntu-24.04

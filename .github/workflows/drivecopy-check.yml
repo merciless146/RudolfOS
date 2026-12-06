@@ -7,6 +7,9 @@ on:
     paths: ['iso/sys/root/usr/lib/rudolf/drivecopy.sh', 'desktop/drivecopy60.js', 'desktop/files25.js', 'iso/sys/rudolfd.c', 'iso/www/index.html',
       'iso/qt/host/drivecopy60_t.sh', 'iso/qt/shell2/drivecopy60_t.js', '.github/workflows/drivecopy-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   script:
     runs-on: ubuntu-24.04

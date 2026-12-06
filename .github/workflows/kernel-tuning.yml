@@ -10,6 +10,9 @@ on:
     branches: ['ktune-*']
     paths: ['.github/ktune-run.txt', '.github/workflows/kernel-tuning.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   setup:
     runs-on: ubuntu-24.04
@@ -94,6 +97,7 @@ jobs:
     needs: [setup, kernels]
     if: always() && needs.setup.outputs.repro == '1'
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/download-artifact@v4
         with: {pattern: 'kernel-*', path: k}

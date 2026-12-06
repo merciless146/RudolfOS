@@ -24,6 +24,9 @@ on:
       'iso/sys/root/usr/lib/rudolf/scanusb', 'iso/systools/mkscan.sh', 'iso/sys/rudolf-devices.c', 'iso/qt/host/scanusb162_t.sh',
       'iso/sys/rudolf-scanconf.h', 'iso/sys/rudolf-debian.c', 'iso/qt/host/debscan162_t.sh']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

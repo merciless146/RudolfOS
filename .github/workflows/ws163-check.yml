@@ -8,6 +8,9 @@ on:
   pull_request:
     paths: ['desktop/ws163.js', 'desktop/shell25.js', 'desktop/mon61.js', 'iso/qt/shell2/ws163_t.js', '.github/workflows/ws163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   page:
     runs-on: ubuntu-24.04

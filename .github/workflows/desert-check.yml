@@ -8,6 +8,9 @@ on:
     paths: ['desktop/desert62.js', 'desktop/base_v24.html', 'desktop/lean61.js', 'iso/sys/rudolf-native.c', 'iso/systools/backgrounds62/**',
       'iso/qt/shell2/desert62_t.js', '.github/workflows/desert-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04

@@ -7,6 +7,9 @@ on:
     paths: ['iso/qt/native/oraframes63_t.js', '.github/workflows/oracle-frames-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   frames:
     runs-on: ubuntu-24.04

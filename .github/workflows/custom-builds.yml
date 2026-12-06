@@ -9,9 +9,13 @@ on:
       'iso/systools/make_release.py', 'iso/sys/rudolf-update.c', 'iso/sys/origin.h', 'iso/systools/origin.sh', 'iso/qt/host/origin60_t.sh', 'desktop/origin60.js',
       '.github/workflows/custom-builds.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - name: Tools

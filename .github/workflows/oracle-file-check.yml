@@ -17,6 +17,9 @@ on:
   pull_request:
     paths: ['iso/qt/host/betachrome.sh', 'iso/qt/sb/oracle_file_t.py', 'iso/qt/shell2/oraclefile60_t.js', 'iso/qt/shell2/oload60_t.js', 'iso/www/index.html', '.github/workflows/oracle-file-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   page:
     runs-on: ubuntu-24.04

@@ -20,6 +20,9 @@ on:
       'desktop/format163.js', 'desktop/files25.js', 'desktop/storage56.js', 'desktop/stick30.js', 'desktop/build19.py', 'iso/qt/shell2/format163_t.js',
       'iso/qt/host/formatusb163_t.py']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   format:
     runs-on: ubuntu-24.04

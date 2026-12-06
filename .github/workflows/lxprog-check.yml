@@ -15,6 +15,9 @@ on:
       'iso/qt/shell2/tbprog61_t.js', 'iso/qt/host/lxenv162_t.sh', 'iso/sys/root/usr/lib/rudolf/appprogress', 'iso/sys/rudolf-apps.c',
       '.github/workflows/lxprog-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

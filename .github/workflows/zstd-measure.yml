@@ -19,7 +19,9 @@ on:
   pull_request:
     paths: ['.github/workflows/zstd-measure.yml', '.github/zs162-run.txt', 'iso/qt/sb/zs162_t.py', 'iso/qt/sb/zs162_layers.sh', 'iso/qt/sb/zs162_table.py']
 permissions: {contents: read, actions: read}
-concurrency: {group: 'zstd-measure-${{ github.ref }}', cancel-in-progress: true}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   setup:
     runs-on: ubuntu-24.04

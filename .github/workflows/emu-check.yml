@@ -14,10 +14,13 @@ on:
       'iso/qt/host/emunatrun162_t.sh', 'iso/qt/shell2/emugb_t.js', 'iso/qt/shell2/emunative61_t.js', 'iso/qt/shell2/emuopen61_t.js', 'desktop/picker26.js', 'iso/qt/shell2/emulr61_t.js', 'desktop/styles25.css',
       '.github/workflows/emu-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v4

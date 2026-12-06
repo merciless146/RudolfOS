@@ -13,6 +13,9 @@ on:
   pull_request:
     paths: ['iso/qt/host/betachrome.sh', 'iso/qt/host/torwin59_t.sh', 'iso/qt/native/tor_native_t.sh', 'iso/qt/host/fixtures/dispkeys.c', 'iso/sys/rudolf-display.c', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/sys/rudolf-launch.c', 'iso/shell/**', '.github/workflows/tor-keys-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   keys:
     runs-on: ubuntu-24.04

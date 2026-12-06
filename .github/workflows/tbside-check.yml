@@ -8,6 +8,9 @@ on:
     paths: ['desktop/tbside62.js', 'desktop/shell25.js', 'desktop/osd31.js', 'desktop/styles25.css', 'desktop/base_v24.html', 'iso/sys/rudolf-native.c',
       'iso/qt/shell2/tbside62_t.js', '.github/workflows/tbside-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-24.04

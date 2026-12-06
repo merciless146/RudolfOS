@@ -9,6 +9,9 @@ on:
       'desktop/build19.py', 'iso/qt/shell2/xpick63_t.js', 'iso/qt/shell2/orafile163_page_t.js',
       '.github/workflows/xpick-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   xpick:
     runs-on: ubuntu-24.04

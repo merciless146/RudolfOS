@@ -8,6 +8,9 @@ on:
   pull_request:
     paths: ['iso/sys/rudolf-launch.c', 'iso/shell/**', 'iso/systools/mkiwa.py', 'iso/qt/native/onebar163_t.js', '.github/workflows/onebar163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   onebar:
     runs-on: ubuntu-24.04

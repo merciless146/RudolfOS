@@ -8,6 +8,9 @@ on:
   pull_request:
     paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/native59_t.sh', 'iso/sys/litepoint.h', 'iso/qt/native/trans163_t.js', 'iso/qt/native/trans163_an.py', 'iso/qt/native/same_t.sh', 'iso/qt/host/fixtures/xkeys.py', '.github/workflows/trans163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   native:
     runs-on: ubuntu-24.04

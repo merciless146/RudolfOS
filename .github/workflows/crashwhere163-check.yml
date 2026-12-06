@@ -11,6 +11,9 @@ on:
     paths: ['iso/sys/rudolfd.c', 'iso/qt/host/crashwhere163_t.sh', 'iso/qt/host/fixtures/crashwhere163.c',
       '.github/workflows/crashwhere163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   health:
     runs-on: ubuntu-24.04

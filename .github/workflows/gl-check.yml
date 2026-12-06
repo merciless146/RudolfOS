@@ -17,6 +17,9 @@ on:
   pull_request:
     paths: ['iso/qt/sb/t160g_t.py', 'iso/qt/sb/glxq/**', 'iso/qt/host/glx60_t.sh', 'iso/xshim.sh', 'iso/xbuild.sh', 'iso/sys/root/usr/lib/rudolf/selftest', '.github/workflows/gl-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   host:
     runs-on: ubuntu-24.04

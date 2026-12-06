@@ -9,6 +9,9 @@ on:
     paths: ['iso/sys/rudolf-portal.c', 'iso/sys/rudolf-debian.c', 'iso/qt/gtkchooser.c', 'iso/qt/host/debportal163_t.sh',
       '.github/workflows/debportal163-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   portal:
     runs-on: ubuntu-24.04

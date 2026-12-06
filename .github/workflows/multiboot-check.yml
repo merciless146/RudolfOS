@@ -7,6 +7,9 @@ on:
   push:
     paths: ['iso/sys/rudolfd.c', 'iso/qt/host/multiboot163_t.sh', 'iso/qt/host/fixtures/bootapi.c', 'desktop/boot30.js', 'iso/www/index.html', 'iso/qt/shell2/boot_t.js', '.github/workflows/multiboot-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   rudolfd:
     runs-on: ubuntu-24.04
