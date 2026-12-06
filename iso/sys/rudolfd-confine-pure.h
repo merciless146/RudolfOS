@@ -59,6 +59,9 @@ static const char *const CONFINE_ROOTD[] = {
 static const char *const CONFINE_START[] = {
 	"ai/*",
 	"apps/*",
+	"apps/held",
+	"apps/hold",
+	"apps/release",
 	"audio",
 	"audio/mic",
 	"audio/mics",

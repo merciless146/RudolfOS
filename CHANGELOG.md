@@ -16,9 +16,20 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
 - Fixed: **Display Properties' rows shifted a column after "Colour the windows with the accent colour"** (Chromium mode and
   Lite): the row was one cell in the panel's label/control grid, so every label after it sat where the controls go. It is now a
   label and a control, as on the native desktop, whose Display pictures match again (19 of 19 under 2 %).
+- Added: **Suspend workspace and Restore workspace** (Chromium mode and Lite; the owner, 2026-12-05; plan Part 29, item 5). A workspace's
+  menu suspends it: its windows stay where they are (places, sizes, minimised and maximised), its button is faded and its preview shows
+  ⏸, and its memory is given back: Oracle's tabs there sleep (the one shown too; one playing sound or holding typed text stays awake),
+  and its Linux apps and Windows and Debian programs are held by rudolfd's new apps/hold: frozen by the kernel's freezer and their
+  memory pushed out to the compressed swap (measured in QEMU on the beta with 3 GB: two programs of 551 MB went to 1 MB, the System
+  monitor's used fell by 307 MB, the compressed swap took 191 MB to hold them). An app with a window in another workspace runs on and
+  is named. Only the signed-in account's own Linux user's processes are ever held, never another account's or the system's. What keeps
+  running (sound, the microphone, a game full screen, a download) is named first. Suspending takes its priority away and each monitor
+  that showed it goes back to the one before; the last workspace in use, a closed one or one while a question is open cannot be
+  suspended, and the menu says why. Restore (its menu, its button, priority set, a window there brought forward) lets its programs go,
+  wakes each window's shown tab and shows it. The preview's tooltip says what it used before and uses now.
 - Added: **the taskbar's workspace buttons, a menu, more workspaces, priority and previews** (Chromium mode and Lite; the owner,
   2026-12-05; plan Part 29, items 1, 3, 6, 4 and 7). A right-click on a workspace's button (or Shift+F10, the menu key) gives Set
-  workspace priority…, Set workspace to… (the monitors), Suspend workspace (greyed until Part 29's next step) and Open/Close
+  workspace priority…, Set workspace to… (the monitors), Suspend workspace (item 5, above) and Open/Close
   workspace. A small + after the last button opens a fourth, fifth and sixth workspace; with four or more a small − comes first: a
   click closes the highest-numbered one, a right-click chooses which. Closing a workspace closes its windows as their ✕ does (one
   with unsaved work asks, and the workspace stays open), and each monitor that showed it goes back to the one it showed before.

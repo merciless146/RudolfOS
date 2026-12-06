@@ -627,7 +627,7 @@ per-part figures the plans already record:
 | 13. Security keys, a real key | 0 (libfido2 is in the base since 1.6.1) | 0 |
 | 14. Windows coloured by the theme (in 1.6.3 now: its Part 36) | 0 (the page's CSS and one function; Native's drawing) | 0 |
 | 15. A new file key; the link's check | 0 (rudolfd and rudolf-devlink code) | 0 (free space equal to the home folder, only while the change runs) |
-| 16. The workspace buttons (in 1.6.3 now: its Part 29) | 0–1 MB (the page and Native's menu and previews) | 0 at idle; a suspended workspace gives its memory back (to be measured, item 5) |
+| 16. The workspace buttons (in 1.6.3 now: its Part 29) | 0–1 MB (the page and Native's menu and previews) | 0 at idle; a suspended workspace gives its memory back (measured in QEMU, 1.6.3 Part 29 item 5: two programs of 551 MB held went to 1 MB in memory; the System monitor's used fell by 307 MB of 1,404; the compressed swap took 191 MB to hold them; holding took 20 s under QEMU's own processor emulation) |
 | 17. The transition suites (in 1.6.3 now: its Part 34) | 0 (the page's CSS and Native's tables) | 0 |
 | 18. Rudolf OS's own Wine (Library) | 0 in the system image; a ~150-250 MB download, only if installed | 0 (it replaces Debian's Wine, not beside it) |
 | 19. One title bar, the app's ⋮ | 0 (the page, Native's frame, a setting per app) | 0; Oracle's window a bar shorter |

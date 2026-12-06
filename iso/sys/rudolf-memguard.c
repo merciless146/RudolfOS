@@ -238,12 +238,14 @@ static long long proc_mem(int pid)
 	const char *r = strstr(buf, "\nVmRSS:"), *w = strstr(buf, "\nVmSwap:");
 	return ((r ? atoll(r + 8) : 0) + (w ? atoll(w + 9) : 0)) * 1024;
 }
+static long scan_only = -1;   /* (1.6.3 Part 29: --hold looks at one account's sandboxes only) */
 static void scan_apps(const char *base)
 {
 	napps = 0;
 	DIR *u = opendir(base); struct dirent *e;
 	while (u && (e = readdir(u))) {
 		if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
+		if (scan_only >= 0 && atol(e->d_name) != scan_only) continue;
 		char dir[600]; snprintf(dir, sizeof dir, "%s/%s/.flatpak", base, e->d_name);
 		DIR *d = opendir(dir); struct dirent *i;
 		while (d && (i = readdir(d))) {
@@ -438,6 +440,224 @@ static int end_app(const char *id, int force)
 	return 0;
 }
 
+/* ---------- 1.6.3 (docs/plan-1.6.3.md Part 29, item 5): a suspended workspace's programs held, and let go ----------
+   rudolfd's apps/hold and apps/release (rudolfd-wshold.inc) run these as root for the signed-in account's own Linux user:
+     --hold UID TAG FILE   FILE: the workspace's windows ("I<TAB>" and a line as /run/rudolf/windows has them: id, web,
+                           class, instance, full screen, title) and every other workspace's ("O<TAB>..."). An app (as --apps
+                           finds them: Flatpak sandboxes, Wine and Debian programs) with a window among the I lines and none
+                           among the O lines is held; one with windows in both is kept ("its windows in another workspace").
+                           Held: every process of it moved into a group of its own (/sys/fs/cgroup/rudolf-hold/uUID-TAG) and
+                           that group frozen (the kernel's freezer: the program does not see it, as it would SIGSTOP), and
+                           its memory pushed out (process_madvise MADV_PAGEOUT on each mapping: anonymous memory to the
+                           compressed swap, a file's pages dropped; they come back as the program touches them). Without
+                           the freezer: SIGSTOP, and SIGCONT to let go.
+     --release UID TAG     every process held under TAG let go: back into the group it came from, and the group removed.
+                           TAG "all": every one of UID's.
+     --held UID            the TAGs held for UID (JSON).
+   The confinement (never another account's or the system's): UID is an account's own user (1001 to 59999, as rudolfd's
+   accounts get them; never root or the desktop's 1000); only /run/user/UID's sandboxes are looked at; and every process of
+   an app must belong to UID wholly (real, effective, saved and file-system uid), be outside the desktop's memory group
+   (/sys/fs/cgroup/desktop: the desktop and what rudolfd's peer check trusts), and not be pid 1 or this program: an app with
+   one process that is not is not held at all ("not this account's"). Let go: only the processes this program held for that
+   UID and TAG (its file in /run/rudolf/hold, root's; a process whose start time changed is another process, left alone). */
+#include <sys/syscall.h>
+#include <sys/uio.h>
+#ifndef SYS_pidfd_open
+#define SYS_pidfd_open 434
+#endif
+#ifndef SYS_process_madvise
+#define SYS_process_madvise 440
+#endif
+#ifndef MADV_PAGEOUT
+#define MADV_PAGEOUT 21
+#endif
+#define HOLD_RUN RUN "/hold"
+static const char *hold_dir(void) { return getenv("MG_TEST") && getenv("MG_HOLDDIR") ? getenv("MG_HOLDDIR") : HOLD_RUN; }
+/* the cgroup v2 tree (its own mount, or the unified one beside cgroup v1), "" without one */
+static const char *cg_root(void)
+{
+	static char r[64]; static int done; if (done) return r; done = 1;
+	if (getenv("MG_TEST") && getenv("MG_NOCG")) return r;
+	if (!access("/sys/fs/cgroup/cgroup.controllers", F_OK)) snprintf(r, sizeof r, "/sys/fs/cgroup");
+	else if (!access("/sys/fs/cgroup/unified/cgroup.controllers", F_OK)) snprintf(r, sizeof r, "/sys/fs/cgroup/unified");
+	return r;
+}
+static int uid_ok(long u) { if (getenv("MG_TEST")) return u >= 0 && u < 60000; return u >= 1001 && u <= 59999; }
+static int tag_ok(const char *t) { return t && strlen(t) == 3 && !strncmp(t, "ws", 2) && t[2] >= '1' && t[2] <= '9'; }
+/* the process belongs to UID wholly (real, effective, saved, file system) */
+static int proc_uid_is(int pid, long uid)
+{
+	char path[64]; snprintf(path, sizeof path, "/proc/%d/status", pid); if (readf(path, buf, sizeof buf) <= 0) return 0;
+	const char *u = strstr(buf, "\nUid:"); long a, b, c, d; if (!u || sscanf(u + 5, "%ld %ld %ld %ld", &a, &b, &c, &d) != 4) return 0;
+	return a == uid && b == uid && c == uid && d == uid;
+}
+/* its cgroup v2 path ("/" for the root), "" when unknown */
+static void proc_cg(int pid, char *o, size_t on)
+{
+	char path[64]; o[0] = 0; snprintf(path, sizeof path, "/proc/%d/cgroup", pid); if (readf(path, buf, sizeof buf) <= 0) return;
+	const char *l = !strncmp(buf, "0::", 3) ? buf : strstr(buf, "\n0::"); if (!l) return; l += l[0] == '\n' ? 4 : 3;
+	size_t n = strcspn(l, "\n"); if (n >= on) return; memcpy(o, l, n); o[n] = 0;
+}
+static int in_desktop(int pid) { char c[512]; proc_cg(pid, c, sizeof c); return !strcmp(c, "/desktop") || !strncmp(c, "/desktop/", 9); }
+static unsigned long long proc_start(int pid)
+{
+	char path[64]; snprintf(path, sizeof path, "/proc/%d/stat", pid); if (readf(path, buf, sizeof buf) <= 0) return 0;
+	char *b = strrchr(buf, ')'); unsigned long long s = 0; if (!b) return 0;
+	if (sscanf(b + 2, "%*c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %*u %*u %*d %*d %*d %*d %*d %*d %llu", &s) != 1) return 0;
+	return s;
+}
+/* its memory in kB: in memory (VmRSS) and in the swap (VmSwap) */
+static void proc_kb(int pid, long long *rss, long long *swp)
+{
+	char path[64]; snprintf(path, sizeof path, "/proc/%d/status", pid); *rss = *swp = 0; if (readf(path, buf, sizeof buf) <= 0) return;
+	const char *r = strstr(buf, "\nVmRSS:"), *w = strstr(buf, "\nVmSwap:"); *rss = r ? atoll(r + 8) : 0; *swp = w ? atoll(w + 9) : 0;
+}
+/* its memory pushed out: each mapping it can read (not the kernel's own, not a device's), MADV_PAGEOUT; 0 when the kernel
+   cannot (too old, or not allowed) */
+static int page_out(int pid)
+{
+	int fd = (int)syscall(SYS_pidfd_open, pid, 0); if (fd < 0) return 0;
+	char path[64]; snprintf(path, sizeof path, "/proc/%d/maps", pid); FILE *f = fopen(path, "re"); if (!f) { close(fd); return 0; }
+	static struct iovec iv[256]; int n = 0, ok = 0, tried = 0; char l[600];
+	while (1) {
+		int more = fgets(l, sizeof l, f) != NULL;
+		if (more) { unsigned long a, b; char perm[8] = "", dev[16] = ""; long off; unsigned long ino; int pos = 0;
+			if (sscanf(l, "%lx-%lx %7s %lx %15s %lu %n", &a, &b, perm, &off, dev, &ino, &pos) < 6) continue;
+			const char *name = pos > 0 ? l + pos : ""; if (perm[0] != 'r' || strstr(name, "[vvar") || strstr(name, "[vdso]") || strstr(name, "[vsyscall]") || !strncmp(name, "/dev/", 5)) continue;
+			iv[n].iov_base = (void *)a; iv[n].iov_len = b - a; n++; }
+		if (n && (n == 256 || !more)) { tried = 1;
+			if (syscall(SYS_process_madvise, fd, iv, (size_t)n, MADV_PAGEOUT, 0) >= 0) ok = 1;
+			else if (errno != ENOSYS && errno != EPERM) for (int i = 0; i < n; i++) if (syscall(SYS_process_madvise, fd, &iv[i], (size_t)1, MADV_PAGEOUT, 0) >= 0) ok = 1;
+			n = 0; }
+		if (!more) break;
+	}
+	fclose(f); close(fd); return tried && ok;
+}
+static int hold_state(long uid, const char *tag, char *o, size_t on) { return snprintf(o, on, "%s/u%ld-%s", hold_dir(), uid, tag) < (int)on; }
+static int hold_cgdir(long uid, const char *tag, char *o, size_t on) { const char *r = cg_root(); if (!*r) return 0; return snprintf(o, on, "%s/rudolf-hold/u%ld-%s", r, uid, tag) < (int)on; }
+static int cg_write(const char *dir, const char *file, const char *v)
+{
+	char p[700]; snprintf(p, sizeof p, "%s/%s", dir, file); int f = open(p, O_WRONLY | O_CLOEXEC); if (f < 0) return -1;
+	ssize_t w = write(f, v, strlen(v)); close(f); return w == (ssize_t)strlen(v) ? 0 : -1;
+}
+static int cg_frozen(const char *dir) { char p[700], b[256]; snprintf(p, sizeof p, "%s/cgroup.events", dir); return readf(p, b, sizeof b) > 0 && strstr(b, "frozen 1") != NULL; }
+/* the window lines of the request: I (the workspace's) and O (the others'), as /run/rudolf/windows has them */
+static char hold_in[16384], hold_out[16384];
+static int hold_read(const char *file)
+{
+	static char t[40000]; if (readf(file, t, sizeof t) < 0) return -1; hold_in[0] = hold_out[0] = 0; size_t ni = 0, no = 0;
+	for (char *l = t; *l; ) { char *e = strchr(l, '\n'); size_t L = e ? (size_t)(e - l) : strlen(l);
+		if (L > 2 && (l[0] == 'I' || l[0] == 'O') && l[1] == '\t') { char *d = l[0] == 'I' ? hold_in : hold_out; size_t *k = l[0] == 'I' ? &ni : &no;
+			if (*k + L + 1 < sizeof hold_in) { memcpy(d + *k, l + 2, L - 2); *k += L - 2; d[(*k)++] = '\n'; d[*k] = 0; } }
+		l = e ? e + 1 : l + L; }
+	return 0;
+}
+static void jkey(const char *k, const char *v) { printf("\"%s\":", k); jstr(v); }
+/* (a string for JSON, into o: quotes, backslashes and control characters escaped, cut to fit) */
+static void jesc(const char *v, char *o, size_t on)
+{
+	size_t k = 0; for (const unsigned char *c = (const unsigned char *)v; *c && k + 7 < on; c++) {
+		if (*c == '"' || *c == '\\') { o[k++] = '\\'; o[k++] = *c; } else if (*c < 32) k += snprintf(o + k, on - k, "\\u%04x", *c); else o[k++] = *c; }
+	o[k] = 0;
+}
+static int hold(long uid, const char *tag, const char *file)
+{
+	if (!uid_ok(uid) || !tag_ok(tag)) { printf("{\"ok\":false,\"error\":\"not an account's own user\"}\n"); return 2; }
+	if (hold_read(file)) { printf("{\"ok\":false,\"error\":\"no windows given\"}\n"); return 2; }
+	char sf[300], cgd[400] = ""; hold_state(uid, tag, sf, sizeof sf); mkdir(hold_dir(), 0700);
+	if (!access(sf, F_OK)) { printf("{\"ok\":false,\"error\":\"that workspace is held already\"}\n"); return 1; }
+	/* the apps: only this account's sandboxes */
+	char ru[300]; const char *base = getenv("MG_RUNUSER") && once ? getenv("MG_RUNUSER") : "/run/user"; snprintf(ru, sizeof ru, "%s", base);
+	scan_only = uid; scan(); scan_apps(ru);
+	scan_debian();
+	int use_cg = hold_cgdir(uid, tag, cgd, sizeof cgd);
+	if (use_cg) { char p[400]; snprintf(p, sizeof p, "%s/rudolf-hold", cg_root()); mkdir(p, 0755); if (mkdir(cgd, 0755) && errno != EEXIST) use_cg = 0; if (use_cg && access(cgd, W_OK)) use_cg = 0; }
+	FILE *st = fopen(sf, "we"); if (!st) { printf("{\"ok\":false,\"error\":\"could not keep what was held\"}\n"); if (use_cg) rmdir(cgd); return 1; }
+	fchmod(fileno(st), 0600); fprintf(st, "mode %s\n", use_cg ? "freeze" : "stop");
+	static int pids[MAXP]; long long tb = 0, ta = 0, tsw = 0; int nh = 0, nk = 0, paged = 0;
+	printf("{\"ok\":true,"); jkey("tag", tag); printf(",\"mode\":\"%s\",\"held\":[", use_cg ? "freeze" : "stop");
+	static char kept[8192]; size_t kl = 0; kept[0] = 0;
+	int nall = napps + ndapps;
+	for (int i = 0; i < nall; i++) {
+		struct app *a = i < napps ? &apps[i] : NULL; struct dapp *d = a ? NULL : &dapps[i - napps];
+		int hin = a ? has_window(a, hold_in) : dapp_window(d, hold_in), hout = a ? has_window(a, hold_out) : dapp_window(d, hold_out);
+		if (!hin) continue;
+		char id[200], nm[128]; if (a) { snprintf(id, sizeof id, "flatpak:%s", a->id); snprintf(nm, sizeof nm, "%s", app_name(a)); } else { snprintf(id, sizeof id, "%s:%d", d->kind == 'w' ? "wine" : "debian", d->root); snprintf(nm, sizeof nm, "%s", d->name); }
+		const char *why = NULL; int n = 0;
+		if (hout) why = "it has windows in another workspace";
+		else { n = app_pids(id, pids, MAXP); if (!n) why = "it is not running any more";
+			for (int k = 0; k < n && !why; k++) if (pids[k] <= 1 || pids[k] == getpid() || !proc_uid_is(pids[k], uid) || in_desktop(pids[k])) why = "not this account's"; }
+		if (why) { if (kl < sizeof kept - 700) { char e1[300], e2[300]; jesc(id, e1, sizeof e1); jesc(nm, e2, sizeof e2);
+				kl += snprintf(kept + kl, sizeof kept - kl, "%s{\"id\":\"%s\",\"name\":\"%s\",\"why\":\"%s\"}", nk ? "," : "", e1, e2, why); } nk++; continue; }
+		long long b = 0, sw0 = 0, r, s;
+		for (int k = 0; k < n; k++) { proc_kb(pids[k], &r, &s); b += r; sw0 += s; fprintf(st, "%d %llu ", pids[k], proc_start(pids[k])); char c[512]; proc_cg(pids[k], c, sizeof c); fprintf(st, "%s\n", c[0] == '/' ? c : "/"); }
+		if (use_cg) { char v[24]; for (int k = 0; k < n; k++) { snprintf(v, sizeof v, "%d", pids[k]); cg_write(cgd, "cgroup.procs", v); } }
+		else for (int k = 0; k < n; k++) kill(pids[k], SIGSTOP);
+		/* (any started meanwhile: held too; at most twice) */
+		for (int pass = 0; pass < 2; pass++) { static int now[MAXP]; int m = app_pids(id, now, MAXP), added = 0;
+			for (int k = 0; k < m; k++) { int seen = 0; for (int j = 0; j < n; j++) if (pids[j] == now[k]) seen = 1; if (seen || n >= MAXP) continue;
+				if (now[k] <= 1 || !proc_uid_is(now[k], uid) || in_desktop(now[k])) continue;
+				char c[512]; proc_cg(now[k], c, sizeof c); fprintf(st, "%d %llu %s\n", now[k], proc_start(now[k]), c[0] == '/' ? c : "/");
+				if (use_cg) { char v[24]; snprintf(v, sizeof v, "%d", now[k]); cg_write(cgd, "cgroup.procs", v); } else kill(now[k], SIGSTOP);
+				pids[n++] = now[k]; added = 1; }
+			if (!added) break; }
+		fflush(st);
+		printf("%s{", nh++ ? "," : ""); jkey("id", id); printf(","); jkey("name", nm); printf(",\"kind\":\"%s\",\"processes\":%d,\"before\":%lld", a ? "flatpak" : d->kind == 'w' ? "wine" : "debian", n, b * 1024);
+		printf("}"); tb += b; (void)sw0;
+	}
+	printf("]");
+	if (use_cg && nh) { cg_write(cgd, "cgroup.freeze", "1"); for (int w = 0; w < 30 && !cg_frozen(cgd); w++) usleep(100000); }
+	fclose(st);
+	/* the memory pushed out, each held process (the state file lists them) */
+	{ FILE *f = fopen(sf, "re"); char l[700]; while (f && fgets(l, sizeof l, f)) { int p; unsigned long long s0; if (sscanf(l, "%d %llu", &p, &s0) != 2) continue;
+			if (proc_start(p) != s0) continue;
+			if (page_out(p)) paged = 1;
+			long long r, s; proc_kb(p, &r, &s); ta += r; tsw += s; }
+		if (f) fclose(f); }
+	if (!nh) { unlink(sf); if (use_cg) rmdir(cgd); }
+	printf(",\"kept\":[%s],\"before\":%lld,\"after\":%lld,\"swap\":%lld,\"pagedOut\":%s,\"frozen\":%s}\n", kept, tb * 1024, ta * 1024, tsw * 1024, paged ? "true" : "false", use_cg && nh && cg_frozen(cgd) ? "true" : "false");
+	return 0;
+}
+static int release_one(long uid, const char *tag)
+{
+	char sf[300], cgd[400] = ""; hold_state(uid, tag, sf, sizeof sf);
+	FILE *f = fopen(sf, "re"); if (!f) return -1;
+	struct stat sst; if (fstat(fileno(f), &sst) || sst.st_uid != geteuid() || (sst.st_mode & 077)) { fclose(f); return -1; }   /* (this program's own file only) */
+	char l[700], mode[16] = "stop"; int n = 0, cg = hold_cgdir(uid, tag, cgd, sizeof cgd);
+	while (fgets(l, sizeof l, f)) {
+		if (sscanf(l, "mode %15s", mode) == 1) continue;
+		int p; unsigned long long s0; char c[600] = "/"; if (sscanf(l, "%d %llu %599s", &p, &s0, c) < 2 || p <= 1) continue;
+		if (proc_start(p) != s0 || !proc_uid_is(p, uid)) continue;   /* (gone, or another process now) */
+		if (!strcmp(mode, "freeze") && cg) { char to[800], v[24]; snprintf(v, sizeof v, "%d", p);
+			if (c[0] != '/' || strstr(c, "..") || !strncmp(c, "/rudolf-hold", 12) || !strcmp(c, "/desktop") || !strncmp(c, "/desktop/", 9)) snprintf(c, sizeof c, "/");
+			snprintf(to, sizeof to, "%s%s", cg_root(), strcmp(c, "/") ? c : "");
+			if (cg_write(to, "cgroup.procs", v)) cg_write(cg_root(), "cgroup.procs", v); }
+		else kill(p, SIGCONT);
+		n++;
+	}
+	fclose(f);
+	if (cg) { cg_write(cgd, "cgroup.freeze", "0"); char p[700]; snprintf(p, sizeof p, "%s/cgroup.procs", cgd); char b[4096];
+		/* (what is left: back to the root, never kept frozen) */
+		if (readf(p, b, sizeof b) > 0) for (char *s = b; *s; ) { int q = atoi(s); if (q > 1) { char v[24]; snprintf(v, sizeof v, "%d", q); cg_write(cg_root(), "cgroup.procs", v); } s = strchr(s, '\n'); if (!s) break; s++; }
+		rmdir(cgd); }
+	unlink(sf); return n;
+}
+static int release(long uid, const char *tag)
+{
+	if (!uid_ok(uid) || (strcmp(tag, "all") && !tag_ok(tag))) { printf("{\"ok\":false,\"error\":\"not an account's own user\"}\n"); return 2; }
+	int n = 0;
+	if (!strcmp(tag, "all")) { for (int i = 1; i <= 9; i++) { char t[4] = { 'w', 's', (char)('0' + i), 0 }; int k = release_one(uid, t); if (k > 0) n += k; } }
+	else { int k = release_one(uid, tag); if (k > 0) n = k; }
+	printf("{\"ok\":true,\"processes\":%d}\n", n); return 0;
+}
+static int held(long uid)
+{
+	if (!uid_ok(uid)) { printf("{\"ok\":false,\"error\":\"not an account's own user\"}\n"); return 2; }
+	printf("{\"ok\":true,\"held\":["); int k = 0;
+	for (int i = 1; i <= 9; i++) { char t[4] = { 'w', 's', (char)('0' + i), 0 }, sf[300]; hold_state(uid, t, sf, sizeof sf); if (!access(sf, F_OK)) printf("%s\"%s\"", k++ ? "," : "", t); }
+	printf("]}\n"); return 0;
+}
+
 /* 1.4.8: two kernel stall reports within 2.5 s with under 8% of the memory left count as thrashing at once.
    1.5.8: only when the stalls are real, not a moment's: the 10-second stall average at 5% or more, or the swap nearly
    full, or under 4% left. On the Vivobook a game loading a song (Friday Night Funkin' on Newgrounds, 1.6 GB) briefly
@@ -459,6 +679,16 @@ int main(int argc, char **argv)
 	/* 1.5.8 (test): --thrash TOTAL AVAIL SWAPTOTAL SWAPFREE FULL GAP (MiB, %, s) prints 1 if that counts as thrashing */
 	if (argc == 6 && !strcmp(argv[1], "--warn")) { printf("%d\n", warn_due(atoll(argv[2]) << 20, atoll(argv[3]) << 20, atoll(argv[4]) << 20, atoll(argv[5]) << 20)); return 0; }
 	if (argc == 8 && !strcmp(argv[1], "--thrash")) { printf("%d\n", thrashing(atoll(argv[2]) << 20, atoll(argv[3]) << 20, atoll(argv[4]) << 20, atoll(argv[5]) << 20, atof(argv[6]), atof(argv[7]))); return 0; }
+	/* 1.6.3 (Part 29, item 5): a suspended workspace's programs held and let go (rudolfd's apps/hold, apps/release, apps/held) */
+	if (argc > 1 && (!strcmp(argv[1], "--hold") || !strcmp(argv[1], "--release") || !strcmp(argv[1], "--held"))) {
+		once = getenv("MG_TEST") != NULL; hz = sysconf(_SC_CLK_TCK); pagesz = sysconf(_SC_PAGESIZE);
+		char *e = NULL; long uid = argc > 2 ? strtol(argv[2], &e, 10) : -1; if (argc > 2 && (!*argv[2] || *e)) uid = -1;
+		if (!strcmp(argv[1], "--held")) return held(uid);
+		if (argc < 4) { printf("{\"ok\":false,\"error\":\"which workspace?\"}\n"); return 2; }
+		if (!strcmp(argv[1], "--release")) return release(uid, argv[3]);
+		if (argc < 5) { printf("{\"ok\":false,\"error\":\"no windows given\"}\n"); return 2; }
+		return hold(uid, argv[3], argv[4]);
+	}
 	/* 1.5.7: (the host test sets MG_TEST to move the places, as --once does) */
 	if (argc > 1 && (!strcmp(argv[1], "--apps") || !strcmp(argv[1], "--end"))) {
 		once = getenv("MG_TEST") != NULL; hz = sysconf(_SC_CLK_TCK); pagesz = sysconf(_SC_PAGESIZE);
