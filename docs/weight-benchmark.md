@@ -105,7 +105,7 @@ them into one table. Run it twice: the two runs' numbers belong in this page, an
 more than 10 % the page says so rather than picking one.
 
 Images come from each project's own download site and are checked against the project's published SHA256; a mismatch
-stops the job (the workflow does the check, and so does `bench/dl.sh`). Downloads are antiX 26.1 full,
+stops the job, and the same check is in `dl.sh` when the images are fetched for a local run. Downloads are antiX 26.1 full,
 `linuxmint-22.3-xfce-64bit.iso`, `linuxmint-22.3-cinnamon-64bit.iso`, `Zorin-OS-18.1-Core-64-bit.iso`,
 `Zorin-OS-18.1-Lite-64-bit.iso`, `lubuntu-26.04.1-desktop-amd64.iso`, `xubuntu-26.04.1-desktop-amd64.iso` and
 `ubuntu-26.04.1-desktop-amd64.iso`, and for Rudolf OS its newest beta's five files against the release's own signed
