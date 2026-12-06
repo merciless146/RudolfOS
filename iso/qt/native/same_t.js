@@ -496,7 +496,10 @@ const PICPY = "import sys\nfrom PIL import Image\nd=Image.open(sys.argv[1]).conv
   "n=sum(1 for i in range(0,len(d),3) if any(abs(d[i]-b[0])<48 and abs(d[i+1]-b[1])<48 and abs(d[i+2]-b[2])<48 for b in B))\nprint(round(100*n/(480*270)))";
 function cmp(name, a, b, ra, rb, shift) {
   const o = path.join(OUT, name);
-  try { const r = JSON.parse(cp.execFileSync('python3', [path.join(__dirname, 'pxdiff.py'), a, b, ra.join(','), (rb || ra).join(','), String(TOL), o, String(shift || 0)]).toString()); return r }
+  /* (1.6.2 Part 39's rule, as every other engine comparison uses it: a pixel that differs only because a letter's edge is
+     anti-aliased in one picture and not in the other is text anti-aliasing, not a difference in what was drawn -- Chromium's
+     and Pango's rasterisers differ by the runner's versions; the limit is unchanged) */
+  try { const r = JSON.parse(cp.execFileSync('python3', [path.join(__dirname, 'pxdiff.py'), a, b, ra.join(','), (rb || ra).join(','), String(TOL), o, String(shift || 0)], {env: Object.assign({}, process.env, {PXDIFF_AA: '1'})}).toString()); return r }
   catch (e) { return {pct: 100, err: String(e.message).slice(0, 300)} }
 }
 (async () => {
