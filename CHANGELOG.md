@@ -922,6 +922,8 @@ device open, so the switch stops it before unloading the camera's driver and sta
   and files have no session to ask, and show the text they already have. The tab is Oracle's own page, so Chromium, Lite and
   Native show the same one, and the page's HTML is only ever put in as text: nothing of a page runs in it (viewsource163_t.js).
 
+- Developers: `iso/systools/prqueue.py fix` drops an entry that has no bold title when a copy branch re-adds its text word for word: two entries with no title can be told apart only by their exact text, and one of them stays (`iso/qt/host/prqueue_t.sh`, case 8).
+
 ## 1.6.2 (in progress)
 Summary: In progress.
 - New: a Library app that is renamed keeps its saves, taskbar pin and desktop icon. Packages shows the update as the new
