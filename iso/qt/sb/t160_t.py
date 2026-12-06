@@ -29,6 +29,9 @@ def out(*a):
 def ok(n, c, d=''):
     R.append(bool(c)); out(('PASS ' if c else 'FAIL ') + n + (' - ' + str(d)[:500] if d != '' and not c else ''))
 man = open(f'{REL}/manifest.txt').read(); mv = lambda k: re.search(rf'^{k} (.*)$', man, re.M).group(1)
+# (1.6.2 Part 31: the compressions the release's kernel reads, carried from its signed list: the layers this release's
+#  builds take are its own, and 1.6.2's are zstd, which make_release.py otherwise takes the kernel not to read)
+SQ = (re.search(r'^squashfs (.*)$', man, re.M) or [None, ''])[1]
 DMB = 3000; DRV = os.path.abspath('int160.img'); MEM = int(os.environ.get('MEM', '3072')); W = os.path.abspath('w160')
 
 # a throwaway developer key and a release signed by it (the same layers, another serial): slot b
@@ -45,7 +48,8 @@ for n in ('base', 'chromium', 'desktop', 'modules'): os.link(f'{REL}/{n}.sfs', f
 os.link(f'{REL}/vmlinuz', f'{W}/l/vmlinuz')
 DSER = int(mv('serial')) + 1
 subprocess.run([sys.executable, f'{ISO}/systools/make_release.py', '--layers', f'{W}/l', '--kernel', f'{W}/l/vmlinuz', '--out', f'{W}/out',
-                '--key', f'{W}/dev.key', '--serial', str(DSER), '--version', mv('version') + '-dev', '--chromium', mv('chromium'), '--kernel-version', mv('kernel')], check=True, stdout=subprocess.DEVNULL)
+                '--key', f'{W}/dev.key', '--serial', str(DSER), '--version', mv('version') + '-dev', '--chromium', mv('chromium'), '--kernel-version', mv('kernel')]
+               + (['--squashfs', SQ] if SQ else []), check=True, stdout=subprocess.DEVNULL)
 DEVPUB = open(f'{W}/dev.pub').read().strip()
 # REL/release-kernel/ (confine-check's "built" runs: the release's own vmlinuz and modules.sfs, kept there when a kernel
 # built from this tree took their place in REL): the system that starts is then not the signed release (its kernel is
