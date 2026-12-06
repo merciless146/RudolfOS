@@ -7,7 +7,11 @@
 #include <X11/extensions/Xrandr.h>
 #else
 #include <X11/Xlib.h>
-#include <X11/extensions/Xrender.h>
+/* (1.6.3 Part 2: XTransform and XFixed were Xrender.h's, and Xrender.h is libxrender-dev's: a computer with
+   libx11-dev alone (the check workflow's runner, a plain build machine) has neither header. They are two lines,
+   and the header's whole point is to build without the extension packages, so it declares them itself.) */
+typedef long XFixed;
+typedef struct { XFixed matrix[3][3]; } XTransform;
 typedef XID RROutput;
 typedef XID RRCrtc;
 typedef XID RRMode;
