@@ -11,6 +11,7 @@
 #   python3 ctx164_ci.py ./rudolf-webkit     (DISPLAY set; xdotool)
 import base64, http.server, json, shutil, subprocess, sys, threading, time
 BIN = sys.argv[1]; RES = {}
+if not shutil.which('xdotool'): print('SKIP: needs xdotool'); sys.exit(0)
 DESK = r'''<!doctype html><meta charset=utf-8><title>desk</title><body style="background:#123">desk<script>
 const post=(k,v)=>fetch('/result',{method:'POST',body:JSON.stringify({k,v})});
 const send=m=>window.webkit.messageHandlers.rudolfShell.postMessage(m);
@@ -87,7 +88,6 @@ for i in ('a', 'js', 'ml', 'tl', 'ft', 'lg', 'im', 'plain', 'sel'):
     time.sleep(0.4)
 p.terminate(); log.close()
 A = 'http://127.0.0.1:8641/two.html'
-if not shutil.which('xdotool'): print('SKIP: needs xdotool'); sys.exit(0)
 checks = [
     ('one ctx for one right-click, not two', bool(per) and all(len(v) == 1 for v in per.values()), per),
     ('a link: its address, resolved, and its text', (got.get('a') or {}).get('lk') == A and (got.get('a') or {}).get('lt') == 'The second page', got.get('a')),
