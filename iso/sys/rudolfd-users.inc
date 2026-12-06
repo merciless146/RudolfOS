@@ -309,6 +309,8 @@ static void au_session_stop(const char *id)
  * drawn from the same shapes into the account's own ~/.local/share/icons/rudolf-cursor by rudolf-cursor, run as that account's
  * user (its own Xcursor files, nothing downloaded), and a copy of it is made for the desktop: rudolf-native, which runs as the
  * desktop user and cannot read the account's 0700 home, draws its root, edge and busy cursors from it by name, and GTK the rest.
+ * That copy is RUN/cursor/rudolf-cursor, a theme named as Xcursor looks one up (XCURSOR_PATH's entry RUN/cursor, the name
+ * rudolf-cursor, then cursors/), so both the desktop's and the session's own lookups find the same files.
  * XCURSOR_THEME and XCURSOR_SIZE go into the session's environment for the account's Linux apps; Flatpak gets the folder
  * read-only and the theme's name. All of them today's (Classic, black, system size) and there is no theme, as before. */
 #ifndef AU_CURSOR
@@ -366,12 +368,13 @@ static void au_cursor_theme(const char *id)
 	}
 	int custom = strcmp(style, "classic") || strcmp(wait, "hourglass") || strcmp(col, "black") || strcmp(tip, "red") || strcmp(mode, "normal") || strcmp(size, "system");
 	char c[1500];
-	/* (the desktop's copy: root makes its folder and gives it to the account's own user, who draws the theme into it again
-	   with the settings above. Root never reads the account's home, so a link the account puts there, between a check and a
-	   copy, is no way to root's files or to /run's room) */
-	snprintf(c, sizeof c, "rm -rf " RUN "/cursor " RUN "/cursor.size && mkdir -p " RUN "/cursor && chown %u:%u " RUN "/cursor", uid, uid);
+	/* (the desktop's copy: root makes the theme's own folder, under the icons folder its path names it in, and gives it to the
+	   account's own user, who draws the theme into it again with the settings above. Root never reads the account's home, so a
+	   link the account puts there, between a check and a copy, is no way to root's files or to /run's room; and the folder
+	   itself is root's, so it cannot be swapped for a link either) */
+	snprintf(c, sizeof c, "rm -rf " RUN "/cursor " RUN "/cursor.size && mkdir -p " RUN "/cursor/rudolf-cursor && chown %u:%u " RUN "/cursor/rudolf-cursor", uid, uid);
 	if (run(c)) health_add("account", "the desktop's cursor folder could not be made for the account %.80s", id);
-	snprintf(c, sizeof c, "su -s /bin/sh %s -c 'set -a; . " AU_ENV "; set +a; exec " AU_CURSOR " write --out " RUN "/cursor --style %s --wait %s --col %s --tip %s --mode %s --accent %s --size %s' </dev/null >>" RUN "/cursor.log 2>&1",
+	snprintf(c, sizeof c, "su -s /bin/sh %s -c 'set -a; . " AU_ENV "; set +a; exec " AU_CURSOR " write --out " RUN "/cursor/rudolf-cursor --style %s --wait %s --col %s --tip %s --mode %s --accent %s --size %s' </dev/null >>" RUN "/cursor.log 2>&1",
 		nm, style, wait, col, tip, mode, accent, size);
 	if (run(c)) health_add("account", "the cursor theme could not be written for the account %.80s", id);
 	/* (the desktop's own copy is the account's files: they must be readable by the user that runs the desktop, whatever the
@@ -379,12 +382,12 @@ static void au_cursor_theme(const char *id)
 	snprintf(c, sizeof c, "chmod -R a+rX " RUN "/cursor");
 	if (run(c)) {}
 	/* (the size Native gives GTK's cursors, 0 when it is the system's) */
-	if (!access(RUN "/cursor/cursors/left_ptr", R_OK)) {
+	if (!access(RUN "/cursor/rudolf-cursor/cursors/left_ptr", R_OK)) {
 		char v[16]; int n = snprintf(v, sizeof v, "%d", strcmp(size, "system") ? atoi(size) : 0);
 		int f = open(RUN "/cursor.size", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 		if (f >= 0) { if (write(f, v, (size_t)n) < 0) {} close(f); }
 	}
-	au_env_cursor(!access(RUN "/cursor/cursors/left_ptr", R_OK), atoi(size));
+	au_env_cursor(!access(RUN "/cursor/rudolf-cursor/cursors/left_ptr", R_OK), atoi(size));
 	/* (1.6.4 Part 24: its own Flatpak apps get the theme folder and Xcursor's names for it, as the account's own setting
 	   (--user, run as the account): no one else's apps, and gone again with all of the settings the system's) */
 	if (!access("/usr/bin/flatpak", F_OK)) {

@@ -1770,14 +1770,15 @@ static int edge_at(Client *c, int x, int y)
 static int btn_at(Client *c, int x, int y) { if (c->csd) return 0; int r[3][4]; btn_rects(c, r); for (int i = 0; i < 3; i++) if (x >= r[i][0] && x < r[i][0] + r[i][2] && y >= r[i][1] && y < r[i][1] + r[i][3]) return i + 1; return 0; }
 /* ---- 1.6.4 (docs/plan-1.6.4.md Part 24): the account's cursor theme --------------------------------------------------
  * rudolf-cursor draws the theme from the page's shapes into the account's own ~/.local/share/icons/rudolf-cursor (as its user);
- * rudolfd copies it where this desktop can read it (RUN/cursor, the account's home being 0700) and its size into
- * RUN/cursor.size. The arrow, the eight edges and the busy cursor are the theme's own files, loaded by name; GTK's (the window
+ * rudolfd has it drawn again where this desktop can read it (RUN/cursor/rudolf-cursor, an icons folder and the theme named in it,
+ * the account's home being 0700) and its size into RUN/cursor.size; XCURSOR_PATH names the icons folder below, so Xcursor finds
+ * the same theme by the same name. The arrow, the eight edges and the busy cursor are the theme's own files, loaded by name; GTK's (the window
  * frames' borders, its menus) are the theme's too, by its name and size. With all of the cursor settings the system's, there is
  * no theme and X's own cursors are used, as before. RUDOLF_CURSOR_DIR and RUDOLF_CURSOR_SIZE change them (tests). */
 static void cur_dir(char *out, size_t n)
 {
 	const char *e = getenv("RUDOLF_CURSOR_DIR");
-	snprintf(out, n, "%s", e && *e ? e : "/run/rudolf/cursor");
+	snprintf(out, n, "%s", e && *e ? e : "/run/rudolf/cursor/rudolf-cursor");
 }
 static int cur_size(void)
 {
@@ -9623,7 +9624,8 @@ int main(int argc, char **argv)
 	   WebKit: addwebkit.sh) */
 	if (!getenv("WEBKIT_GST_ENABLE_AUDIO_MIXER")) g_setenv("WEBKIT_GST_ENABLE_AUDIO_MIXER", "1", TRUE);
 	g_set_prgname("RudolfNative"); gdk_set_program_class("RudolfNative");
-	{ /* (1.6.4 Part 24: where libXcursor looks for the account's theme: GTK's cursors, and the programs this desktop starts) */
+	{ /* (1.6.4 Part 24: where libXcursor looks for the account's theme -- the icons folder holding the folder named rudolf-cursor,
+	     which is what XCURSOR_THEME names: GTK's cursors, and the programs this desktop starts) */
 		const char *p = getenv("XCURSOR_PATH"); char b[700];
 		snprintf(b, sizeof b, "%s%s%s", "/run/rudolf/cursor", p && *p ? ":" : "", p && *p ? p : "");
 		setenv("XCURSOR_PATH", b, 1);

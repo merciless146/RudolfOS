@@ -98,4 +98,29 @@ O4=$T/desk; H4=$T/h-out; mkdir -p $H4
   && cmp -s $O4/cursors/left_ptr $H4/.local/share/icons/rudolf-cursor/cursors/left_ptr \
   && ok "7. the desktop's copy: --out, from the settings alone and with no home, the same theme" \
   || no "7. the desktop's copy: --out, from the settings alone and with no home, the same theme" "$(cat $T/o.log)"
+
+# (and it is where Xcursor looks a theme up: XCURSOR_PATH's icons folder, then the theme's name, then cursors/ -- the same files
+#  rudolf-native reads by absolute path, and what GTK and the session's programs ask for by name; libXcursor itself resolves it)
+cat > $T/xcl.c <<'C'
+#include <X11/Xcursor/Xcursor.h>
+#include <stdio.h>
+#include <stdlib.h>
+int main(void)
+{
+	XcursorImages *im = XcursorLibraryLoadImages("left_ptr", getenv("XCURSOR_THEME"), atoi(getenv("XCURSOR_SIZE")));
+	if (!im) return 1;
+	printf("%d images, %d px\n", im->nimage, im->images[0]->size);
+	XcursorImagesDestroy(im);
+	return 0;
+}
+C
+I8=$T/icons
+if gcc -O2 -w -o $T/xcl $T/xcl.c -lXcursor 2>$T/xclcc && mkdir -p $I8 \
+  && $T/rudolf-cursor write --out $I8/rudolf-cursor --style rounded --size 48 --no-x >/dev/null 2>&1; then
+  XCURSOR_PATH=$I8 XCURSOR_THEME=rudolf-cursor XCURSOR_SIZE=48 $T/xcl >$T/xcl.out 2>&1 \
+    && ok "8. the name resolves as XCURSOR_PATH's icons folder + the theme's name ($(cat $T/xcl.out))" \
+    || no "8. the name resolves as XCURSOR_PATH's icons folder + the theme's name" "$(cat $T/xcl.out)"
+else
+  no "8. the name resolves as XCURSOR_PATH's icons folder + the theme's name" "$(cat $T/xclcc 2>/dev/null)"
+fi
 exit $R
