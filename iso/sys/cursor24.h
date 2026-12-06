@@ -121,7 +121,7 @@ static const CurShape CURSHAPES[] = {
 	{ "prog", 8, 2, 1, 0, CURSOPS_prog, CURTIPR_prog, CURSOPS_prog_ring },
 };
 #define NCURSHAPES 18
-static int cur_shape_index(const char *k) { for (int i = 0; i < NCURSHAPES; i++) if (!strcmp(CURSHAPES[i].k, k)) return i; return -1; }
+static inline int cur_shape_index(const char *k) { for (int i = 0; i < NCURSHAPES; i++) if (!strcmp(CURSHAPES[i].k, k)) return i; return -1; }
 /* the shapes as cairo draws them: the page's CURS, frame by frame (1.6.4 Part 24) */
 static void cur_path(cairo_t *cr, const CurOps *o) { for (int i = 0; i < o->n; i++) { const double *p = o->p + i * 7; switch ((int)p[0]) {
 	case 0: cairo_move_to(cr, p[1], p[2]); break; case 1: cairo_line_to(cr, p[1], p[2]); break;
