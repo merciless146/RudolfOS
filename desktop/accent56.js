@@ -45,7 +45,7 @@ function acApply(){const H=document.documentElement,ac=S.accent||'#2563eb',st=TB
      and Candy */
   H.style.setProperty('--tbbt',sh(l>50?-10:10));H.style.setProperty('--tbbh',sh(l>50?-18:18));
   H.style.setProperty('--tbhi',sh(Math.min(30,96-l)));H.style.setProperty('--tblo',sh(-Math.min(30,l-6)));H.style.setProperty('--tbsh',sh(-Math.min(50,l-2)))}
- acIcons()}
+ acIcons();if(typeof curApply=='function')curApply()}   /* (1.6.4 Part 24: the tip's theme colour follows the accent at once) */
 function acIcons(){const col=S.icac&&S.icons!=='emoji'?acVariant(S.accent||'#2563eb',S.icacm):'';
  document.querySelectorAll('#desk > .ic > b img.ico').forEach(i=>{const e=i.dataset.emo||'',k=EMO2IC[e]||EMO2IC[e.replace(/️/g,'')];if(!k)return;
   const u=col?icSvg(k,col):icSvg(k);if(i.getAttribute('src')!==u)i.src=u})}

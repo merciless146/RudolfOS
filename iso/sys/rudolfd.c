@@ -6549,6 +6549,8 @@ int main(int argc, char **argv)
 	if (argc == 4 && !strcmp(argv[1], "--boot-entry") && !strcmp(argv[2], "beside") && !strncmp(argv[3], "/dev/", 5) && !strchr(argv[3] + 5, '/')) {
 		be_part = argv[3]; str rep = {0}; int rc = boot_entry_run(1, &rep); if (rep.b) fputs(rep.b, stdout); free(rep.b); return rc; }
 	if (argc == 4 && !strcmp(argv[1], "--health")) { if (!health_kind_ok(argv[2])) return 2; health_add(argv[2], "%s", argv[3]); return 0; }
+	/* 1.6.4 (plan-1.6.4.md Part 24): the signed-in account's cursor theme drawn again, detached from the save that changed it */
+	if (argc == 3 && !strcmp(argv[1], "--cursor-theme")) { mkdir(RUN, 0755); au_cursor_theme(argv[2]); return 0; }
 	signal(SIGPIPE, SIG_IGN);
 	mkdir(RUN, 0755);
 	boottime_note();   /* 1.6.1: the firmware's and boot loader's time, read while root (rudolfd-boottime.inc) */
