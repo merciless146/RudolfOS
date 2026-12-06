@@ -6552,8 +6552,14 @@ static double nc_check(cairo_t *cr, const char *t, int on, const char *key, doub
 }
 static void nc_layout(cairo_t *cr, int draw, int dark, double vw, double vh, int top)
 {
-	RGBA fg = cx(dark ? "#e2e8f0" : "#111827", 1), mut = cx(dark ? "#94a3b8" : "#6b7280", 1), bd = cx(dark ? "#334155" : "#d1d5db", 1); double W = 340;
+	RGBA fg = cx(dark ? "#e2e8f0" : "#111827", 1), mut = cx(dark ? "#94a3b8" : "#6b7280", 1), bd = cx(dark ? "#334155" : "#d1d5db", 1);
 	double l13 = fl_lh(cr, 400, 13), lb = fl_lh(cr, 700, 13), l12 = fl_lh(cr, 400, 12), bh = 3 + l13 + 3 + 2, sm = 13 * 5 / 6.0, xw = css_width(cr, "✕", UIFAM, 400, 13) + 8;
+	/* (1.6.3, the owner 2026-12-06: Mute's box sat over "Notifications", and the page squeezed Do not disturb) the centre is 340
+	   px, or wider when its heading needs it,
+	   as #ncp's min-width:340px and width:min-content: the title, Mute, Do not disturb and Clear all with the heading's 6 px gaps
+	   (four, the spacer between the title and Mute adding none) and each check's 20 px box and 4 px gap */
+	double W = fmax(340, css_width(cr, "Notifications", UIFAM, 700, 13) + 4 * 6 + (24 + css_width(cr, " Mute", UIFAM, 400, 13))
+		+ (24 + css_width(cr, " Do not disturb", UIFAM, 400, 13)) + css_width(cr, "Clear all", UIFAM, 400, 13) + 22);
 	double ih[60], list = 0;
 	for (int i = 0; i < NNT; i++) { ih[i] = 2 + 16 + lb + 2 + (nt_why(&NT[i]) ? fmax(l12, 2 + fl_lh(cr, 400, 11)) : l12); list += ih[i] + 6; }
 	if (!NNT) list = 28 + l13;

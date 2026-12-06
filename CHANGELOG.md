@@ -9,6 +9,9 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
 
+- Fixed: **the notifications' heading overlapped** (the owner, 2026-12-06): Mute's box was drawn over "Notifications" on the
+  native desktop, and "Do not disturb" was squeezed on the others. The centre is 340 px or, when its heading needs more (a
+  wider font), just as wide as the heading, on every engine.
 - New: **the open pull requests in one merge order, and up to date with `main`**: `iso/systools/prqueue.py plan`
   lists every open PR with its state and prints the merge order (PRs that touch no shared file first, a dependency before
   what depends on it, a fix for a failing check before plans and docs), and `fix` merges `main` in, resolving only the
