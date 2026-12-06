@@ -221,8 +221,12 @@ try:
     ok('11. brought in (0): Documents, Pictures, Desktop; the rest in Documents/From the old computer; the account\'s user\'s; the list for the antivirus', st == 0 and 'Documents/Taxes/return.pdf' in o2 and 'Pictures/Trip/IMG_0040.JPG' in o2 and 'Documents/From the old computer/Saved Games/save1.sav' in o2 and re.search(r'^1000 Documents/Taxes/return\.pdf', o2, re.M) and re.search(r'^45$', o2, re.M), [st, lg[-600:], o2[-1500:]])
     o = api(sh, f'bring/import?acct={ACC}&dir={DEST.replace(" ", "%20")}&person=Ann', True); st, lg = job(sh, 'bring-import', 600)
     ok('12. brought in again: nothing twice (45 already there)', st == 0 and '45 already there' in lg, lg[-500:])
-    o = api(sh, f'bring/import?acct=uOther000&dir={DEST.replace(" ", "%20")}&person=Ann', True); st, lg = job(sh, 'bring-import', 120)
-    ok('13. another account than the one signed in: refused by the helper', st == 2 or 'refused' in lg, [st, lg[-300:]])
+    # a request naming another account: refused by rudolfd itself (403, "not yours"), and no job started -- the job's own last
+    # answer (12's, "45 already there") must still be the one the status file and the log hold, never a new run's
+    was = sh("cat /run/rudolf/job.name /run/rudolf/job.status 2>/dev/null; md5sum /run/rudolf/job.log 2>/dev/null")
+    o = api(sh, f'bring/import?acct=uOther000&dir={DEST.replace(" ", "%20")}&person=Ann', True); st, lg = job(sh, 'bring-import', 30)
+    now = sh("cat /run/rudolf/job.name /run/rudolf/job.status 2>/dev/null; md5sum /run/rudolf/job.log 2>/dev/null")
+    ok('13. another account than the one signed in: refused by the helper (403, nothing started)', 'not yours' in o and ('403' in o or 'refused' in o) and now == was, [o[-300:], st, was, now])
     # the installation goes ahead now (past the guard; the old disk closed first)
     o = api(sh, f'install?disk={OD}&confirm={OD}', True); st, lg = job(sh, 'install', 900)
     o2 = sh("grep -c '/run/rudolf/bring/m/' /proc/mounts")
