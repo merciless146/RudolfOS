@@ -13,6 +13,12 @@ Summary: Native Settings' every page and the native Office apps' first windows, 
   moment afterwards, so the key went to the page and the bar stayed open ("shown 2 of 17"; the same test passed 16/16 on main's
   next run, and neither the bar nor Native's focus had changed). It now clicks until the caret is in the box and only then sends
   Escape; the check itself -- Escape closes the bar -- is unchanged.
+- Fixed: **the network pop-up's picture comparison was the last one that did not pass `pxdiff.py`'s anti-aliasing rule** (Part 33,
+  `same_t.js`, the `fly` parts): every other Native and Lite picture check passes `PXDIFF_AA` (`ui_t.js`, `taskmgr_t.js`,
+  `settings_t.js`, `ws163_t.js`, `litesame163_t.sh`), which does not count a differing pixel that is an anti-aliased edge in either
+  picture; without it Chromium's and Pango's text rasterisers counted as faults -- 4.613 %, 4.753 % and 3.348 % of the pop-up's
+  pictures on GitHub's runner; with it, 1.699 % and 1.508 % of those same pictures (0.45 % and 0.79 % here), at the same 2 % limit,
+  the same 32-per-colour tolerance and the same one-pixel shift.
 - Fixed: **the native Task Manager's pictures could be taken while its page was being built again** (Part 39's comparison with the
   web one): the tab is rebuilt as each sample arrives, every second, so an X screenshot can fall between the old widgets' destruction
   and the repaint -- light's Performance picture showed half-built widgets, an old heading left behind and a two-line card measured
