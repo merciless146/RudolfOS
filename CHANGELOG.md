@@ -8,6 +8,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+
+- New: **the open pull requests in one merge order, and up to date with `main`**: `iso/systools/prqueue.py plan`
+  lists every open PR with its state and prints the merge order (PRs that touch no shared file first, a dependency before
+  what depends on it, a fix for a failing check before plans and docs), and `fix` merges `main` in, resolving only the
+  conflicts that have an answer: CHANGELOG keeps both sides (under the version in progress), the page and the generated
+  lists are rebuilt, and a code conflict stops that PR instead of being guessed. Anyone else's PR gets a copy branch and
+  a replacement PR, never a push to its own branch. Its test is iso/qt/host/prqueue_t.sh.
 - Fixed: **Oracle's find check could press Escape before the find box had the keyboard on Native** (QEMU,
   `orafind61_t.sh`): the check clicked the box and sent Escape at once, and on a loaded runner Native's window took the click a
   moment afterwards, so the key went to the page and the bar stayed open ("shown 2 of 17"; the same test passed 16/16 on main's
