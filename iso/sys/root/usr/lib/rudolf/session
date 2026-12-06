@@ -756,7 +756,7 @@ while :; do
 	# oracle-chrome too, which was written on Native only. Its key store and shell fix are the ones just done (once a start).
 	oracle_chrome
 	$POLNS su -s /bin/sh rudolf -c "exec $LAUNCH /opt/chromium/chrome --rudolf-kiosk --class=RudolfDesktop --kiosk --start-fullscreen \
-		--window-position=0,0 --window-size=$W,$H --user-data-dir=$PROFILE \
+		--window-position=0,0 --window-size=$SCW,$SCH --user-data-dir=$PROFILE \
 		--no-first-run --no-default-browser-check --noerrdialogs --disable-infobars \
 		--disable-session-crashed-bubble --disable-translate --password-store=$PWSTORE \
 		--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel$FEDCM_OFF --disable-vulkan-surface \
