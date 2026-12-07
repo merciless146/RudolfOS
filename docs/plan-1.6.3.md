@@ -2536,7 +2536,7 @@ made to cover dual/multi-boot for whatever other operating systems are on the co
      can select the amount of disk space they want to partition and encrypt for Rudolf? If so, can this value be changed
      later?" then "Write them in with your recommendations"). The installer asks how much of the free area Rudolf OS takes:
      at least 16 GB, at most the whole area, in whole GB, the whole area offered first. RUDOLFDATA ends there and the rest of
-     the area stays unallocated, **right after Rudolf OS's partition**, so it can grow into it later (1.6.4 Part 9). Under
+     the area stays unallocated, **right after Rudolf OS's partition**, so it can grow into it later (1.6.4 Part 5; Part 9 before 2026-12-07). Under
      the choice, one line: "Make all the room you want in Windows first. Rudolf OS can grow later only into free space left
      right after it; space you free in Windows later lands before it and cannot be used." The dry run takes the size
      (`install.sh beside --dry-run DISK [--size GB]`), prints the two partitions' exact ends, and refuses a size under 16 GB

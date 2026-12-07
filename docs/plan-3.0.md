@@ -20,7 +20,7 @@ the name Rudolf OS.
 **What 3.0 owns, from the gap analysis (the owner, 2026-11-28):** gaps 3, 5 and 9 of `docs/gap-analysis-1.6.3.md` are
 this plan's — the newest kernel and the "next" channel (below), Wayland (below), and Waydroid, which the phone build
 carries. Gaps 1, 2, 4, 6, 7 and 8 are `docs/plan-1.6.4.md`'s; File Explorer's step 1 (the window, the folders, the
-drives) comes forward out of wave 2 into 1.6.4, Part 6, and the rest of that app stays here.
+drives) comes forward out of wave 2 into 1.6.4, Part 6 (moved on to 1.6.3 as its Part 27 on 2026-12-05), and the rest of that app stays here.
 
 **Two editions, one repository (the owner, 2026-11-22):** "The 6.18 kernel version with X11 is going to continue being
 developed as the main version of the operating system", and "Rudolf Kryptonite is going to be a version of Rudolf
@@ -85,7 +85,7 @@ Image Viewer, Screenshot, Characters & Emoji, Font Viewer, Trash.
 
 **Wave 2: the everyday tools**
 File Explorer (its drag and drop with the shell's desktop and windows; its step 1, the window and the folders, is
-`docs/plan-1.6.4.md` Part 6 and comes first), Media Player (GStreamer), PDF Viewer (with
+`docs/plan-1.6.3.md` Part 27 (it was 1.6.4's Part 6) and comes first), Media Player (GStreamer), PDF Viewer (with
 printing, as 1.5.9's: a PDF renderer is the wave's one new library, poppler-glib, about 5 MB, budget checked), Archive
 Manager, Command Prompt and Terminal (VTE if it fits the budget, else a terminal of our own on a pty), Code Editor,
 Event Viewer, Calendar, Contacts, Weather, Voice Recorder, Camera, Help.
@@ -185,7 +185,7 @@ the security model do not change. Native, Chromium and Lite all run on it; X11 s
     own model; Rudolf's display authorization, game mode and the lock screen (which must survive a hung desktop) patched
     into it; its C++ plugin interface beside Rudolf's C; its memory on the Vivobook. Its animation code is worth reading
     either way.
-  On X11, Rudolf OS gets its compositor inside rudolf-native in 1.6.4 (`docs/plan-1.6.4.md`, Part 26).
+  On X11, Rudolf OS gets its compositor inside rudolf-native in 1.6.4 (`docs/plan-1.6.4.md`, Part 15; Part 26 before 2026-12-07).
 - **W0, measure and decide (before any code):** on the Vivobook, a wlroots compositor with the desktop in it against
   today's X11: memory at idle, with Oracle, with a Wine program (Xwayland), start to the desktop, battery; Chromium,
   WebKitGTK, Steam, Wine, Flatpak apps and the calls sites checked on Wayland; written into this plan with a

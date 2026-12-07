@@ -9,21 +9,21 @@ Gap numbers 3, 5, and 9 will be addressed as part of the 2.0 WendigOS project."*
 nothing of was built (gap 6 is 1.6.3's Part 6, gap 7 is 1.6.3's Part 10, items 2 to 8), and one is a piece of 3.0's
 wave 2 pulled forward because it is the desktop's most-used window (gap 8, File Explorer, step 1). **A seventh part has
 no gap of its own:** the fingerprint readers (1.6.3's Part 2) are built, its last code step (#750) merged the day the
-owner moved them here; what is left is the owner's checklist with a real reader, and it is Part 7 so that whatever that
+owner moved them here; what is left is the owner's checklist with a real reader, and it is Part 3 so that whatever that
 checklist finds is fixed in one place. **An eighth part has no gap either:** optional full-disk encryption -- the owner's
-question of 2026-11-29, answered in 1.6.3's PR #776 -- is a choice at install time, off by default, and it is Part 8 so
+question of 2026-11-29, answered in 1.6.3's PR #776 -- is a choice at install time, off by default, and it is Part 4 so
 that the boot, the update, Recovery Mode and the installer's half of it are decided and tested together rather than one at
 a time.
 **The security hardening (the owner, 2026-12-06, 00:32 CST)** answers a comparison of Rudolf OS with Fedora Silverblue,
 Ubuntu Core, Qubes and secureblue that ranked six changes (P0 to P2). The owner's decisions, item by item: rudolfd's
 confinement on by default "so long as it does not violate the cardinal rule concerning breaking userspace", with every
-breakage found and fixed first (**Part 20**); Trusted Types (Part 0) and a fresh confirmation for the requests that reach the
-system, with a switch in Security settings (**Part 21**), the admin override of what Trusted Types refuses waiting on the
-owner's decision (Part 0, item 5); new USB devices held while the screen is locked and a new keyboard asked about, and
-firmware updates only with Recovery kept able to start (**Part 22**); full-disk encryption with a passphrase and then the TPM
-with a PIN (Part 8, item 5), full measured boot in 1.6.5; Wine kept to its own folder (Part 18, item 6); and a security
+breakage found and fixed first (**Part 11**); Trusted Types (Part 1) and a fresh confirmation for the requests that reach the
+system, with a switch in Security settings (**Part 12**), the admin override of what Trusted Types refuses waiting on the
+owner's decision (Part 1, item 5); new USB devices held while the screen is locked and a new keyboard asked about, and
+firmware updates only with Recovery kept able to start (**Part 13**); full-disk encryption with a passphrase and then the TPM
+with a PIN (Part 4, item 5), full measured boot in 1.6.5; Wine kept to its own folder (Part 9, item 6); and a security
 routine: a full check of every workflow on a schedule and before each beta, the penetration-test benchmark re-run each release,
-both by Freebuff, and a SECURITY.md (**Part 23**), the outside penetration test in 1.6.5 (`docs/plan-1.6.5.md`).
+both by Freebuff, and a SECURITY.md (**Part 14**), the outside penetration test in 1.6.5 (`docs/plan-1.6.5.md`).
 
 This plan is the
 whole of them: the parts below are their items, and 1.6.3's plan keeps what was written there with a line saying where
@@ -32,7 +32,33 @@ it went, as `plan-1.6.3.md` does for the parts it took from 1.6.2.
 ## Parts
 A part's numbered bullet points are its **items**: a reference reads "Part 5, item 2" (AGENTS.md, Terms).
 
-### Part 0. Trusted Types: every place that writes HTML into the desktop page goes through a reviewed policy (1.6.3 Part 20, item 3e, moved here; the owner, 2026-12-02: "Move it to the start of 1.6.4")
+**The numbers (renumbered 2026-12-07, the owner: "The numbers need to be re-adjusted on the plan's items since some were done
+in 1.6.3").** The parts moved to 1.6.3 on 2026-12-05 (old 1, 3, 5, 6, 11, 12, 14, 16 and 17, and 4 on 2026-11-29) are no longer
+listed here, and the two built early in 1.6.3's betas (old 24, the cursors, and 25, Oracle's menu on a link) are at the end,
+under "Built in 1.6.3". The rest are numbered again in the same order. Code comments, PRs and the handoff written before
+this date use the old numbers:
+
+| Old | New | Part |
+|---|---|---|
+| 0 | 1 | Trusted Types |
+| 2 | 2 | An extension from a file |
+| 7 | 3 | Fingerprint readers, finished |
+| 8 | 4 | Full-disk encryption, optional |
+| 9 | 5 | Rudolf OS's own partition: grown, shrunk, encrypted beside |
+| 10 | 6 | Oracle for web developers |
+| 13 | 7 | Security keys, checked with a real key |
+| 15 | 8 | A new file key; the development link's check |
+| 18 | 9 | Rudolf OS's own Wine |
+| 19 | 10 | One title bar |
+| 20 | 11 | rudolfd's confinement on by default |
+| 21 | 12 | A fresh confirmation |
+| 22 | 13 | USB held while locked; firmware updates' guard |
+| 23 | 14 | A security routine |
+| 26 | 15 | A compositor for the native desktop |
+| 24, 25 | — | Built in 1.6.3 (end of this plan) |
+| 1, 3, 4, 5, 6, 11, 12, 14, 16, 17 | — | Moved to 1.6.3 (its Parts 25, 32, 12, 26, 27, 33, 28, 36, 29, 34) |
+
+### Part 1. Trusted Types: every place that writes HTML into the desktop page goes through a reviewed policy (1.6.3 Part 20, item 3e, moved here; the owner, 2026-12-02: "Move it to the start of 1.6.4")
 The desktop page's strict Content-Security-Policy is enforced since 1.6.3 (Part 20, item 3d, #895): a document's script cannot run
 even if the sanitizer missed it. **Trusted Types** is the third wall: Chromium refuses any string written into an HTML sink
 (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `srcdoc`, `DOMParser.parseFromString`, a script's `src`, a
@@ -70,9 +96,6 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
   conversions are well-defined and long: Freebuff's, a file or a few per PR, each reviewed by Claude before the owner merges.
 - **For the owner:** nothing to see when it works; the desktop, the Office apps, mail and Oracle on Chromium as before.
 
-### Part 1. (moved to 1.6.3 as its Part 25 on 2026-12-05)
-The account's own folders (gap 1; the first part of 1.6.4 after Part 0) now in `docs/plan-1.6.3.md`, Part 25 (the owner, 2026-12-05: the file explorer and file management work, and the workspace overhaul, moved to 1.6.3). The number is kept here so the other parts' references stay right.
-
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this
 project can publish, because the extension's signature is checked against the release key in `iso/trusted-keys.txt` and
@@ -102,42 +125,7 @@ therefore waits for a release.
   `nvidia-driver` from the first release built with 1.6.3 Part 19 item 1 (it has never been published before that, and
   neither the Vivobook nor the Dell has an NVIDIA card).
 
-### Part 3. (moved to 1.6.3 as its Part 32 on 2026-12-05)
-Device firmware, seen and not touched (gap 4) now in `docs/plan-1.6.3.md`, Part 32. The number is kept here so the other parts' references stay right.
-
-### Part 4. Installing beside Windows on the same drive (gap 6; moved back to 1.6.3 as its Part 12 on 2026-11-29: not 1.6.4's, kept here only as written)
-**Moved back to 1.6.3 on 2026-11-29, widened to every other system** (the owner: "made to cover dual/multi-boot for
-whatever other operating systems are on the computer"): `docs/plan-1.6.3.md` Part 12. What follows is kept as written.
-Nothing of it was built. Written in `docs/plan-1.6.3.md` under "Part 6", kept there as written; the substance, with its
-own numbering here:
-- **1. Room, made in Windows first.** The person shrinks Windows' partition in Windows' own Disk Management, which knows
-  NTFS, BitLocker, the page file and hibernation; Rudolf OS uses only unallocated space and never resizes or writes to a
-  Windows partition. The installer shows the disk's partitions by name, size and kind (EFI system, Microsoft reserved,
-  Windows, recovery, free) and offers only a free area of at least 16 GB; Rudolf OS's guide and Settings' text say how,
-  with the BitLocker recovery key and Windows' Fast Startup named.
-- **2. What Rudolf OS writes, and nothing else.** One new partition in that free space, RUDOLFDATA, and Rudolf OS's
-  start-up files in the disk's existing EFI system partition in their own folder only (`\EFI\rudolf\`), never touching
-  `\EFI\Microsoft\` or `\EFI\Boot\`; if the EFI system partition is too small for them, it stops and says so.
-- **3. Choosing at start-up.** A UEFI boot entry "Rudolf OS" (shim), put first; Rudolf's start-up menu gets a "Windows"
-  entry that starts Windows Boot Manager from the same EFI system partition, so the person picks each time, with a short
-  wait and Rudolf OS as the default (changeable in Settings › Update and recovery). A Windows update that puts Windows
-  Boot Manager first again: Rudolf OS puts its entry back at its next start, and System health says so.
-- **4. Secure Boot stays on for both,** Rudolf OS through Microsoft-signed shim as now, nothing enrolled on Windows'
-  behalf.
-- **The checks:** the installer's own host tests against a made-up GPT (partitions found, the free area chosen, the
-  files written where they belong, a Windows partition never opened for writing); QEMU with Windows and Rudolf OS on one
-  disk (both start, the menu, the entry put back); the owner's checklist on the Asus desktop, with Windows still
-  starting afterwards.
-- **Not in this part:** resizing or shrinking anything from Rudolf OS, a BIOS/MBR disk (whole-disk only), repairing an
-  unbootable Windows, and Windows' own files' access from Rudolf OS (the partition is not mounted).
-
-### Part 5. (moved to 1.6.3 as its Part 26 on 2026-12-05)
-The Archive Manager, items 2 to 8 (gap 7; 1.6.3's Part 10, items 2 to 8, moved here) now in `docs/plan-1.6.3.md`, Part 26 (the owner, 2026-12-05: the file explorer and file management work, and the workspace overhaul, moved to 1.6.3). The number is kept here so the other parts' references stay right.
-
-### Part 6. (moved to 1.6.3 as its Part 27 on 2026-12-05)
-File Explorer as a native program, step 1 (gap 8; taken from 3.0's wave 2) now in `docs/plan-1.6.3.md`, Part 27 (the owner, 2026-12-05: the file explorer and file management work, and the workspace overhaul, moved to 1.6.3). The number is kept here so the other parts' references stay right.
-
-### Part 7. Fingerprint readers, finished (no gap of the nine; 1.6.3's Part 2, moved here)
+### Part 3. Fingerprint readers, finished (no gap of the nine; 1.6.3's Part 2, moved here)
 **All of 1.6.3's Part 2 is built and in main**, including its last code step: #750 (merged 2026-11-28) gave the
 native apps' administrator prompt a finger (`librudolf-ui`'s `rui_elevate`, so every native app that asks for an
 administrator has it at once: the reader's line, the finger's one-time answer in place of the password, never for a
@@ -160,7 +148,7 @@ images. What is left is the owner's own hardware, and it is this part's one item
   opens it: the TPM, a part of its own if ever), a finger instead of two-step sign-in's code, and Android's own
   fingerprint use.
 
-### Part 8. Full-disk encryption, optional (no gap of the nine; the owner's question, 2026-11-29)
+### Part 4. Full-disk encryption, optional (no gap of the nine; the owner's question, 2026-11-29)
 1.6.3 encrypts what matters most per account -- each home is fscrypt, opened only by its key, and a locked one cannot be read
 at all -- and leaves the rest of the disk as it is: `/persist`, the logs, the caches, swap, temporary files, and the metadata
 of who used the computer and when. Whole-disk encryption closes that, and it costs an unlock at every start and a key that
@@ -202,7 +190,7 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
   account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
   themselves -- they are signed, not secret.
 
-### Part 9. Rudolf OS's own partition: grown, shrunk, and encrypted beside another system (the owner, 2026-12-01 16:19 CST)
+### Part 5. Rudolf OS's own partition: grown, shrunk, and encrypted beside another system (the owner, 2026-12-01 16:19 CST)
 "Is it possible to set it up so that the user can select the amount of disk space they want to partition and encrypt for
 Rudolf? If so, can this value be changed later?", then "Write them in with your recommendations from above", and "be sure
 to take account of Rudolf's existing disk encryption tools and if it simplifies things to just integrate them as one function
@@ -232,7 +220,7 @@ never another system's, never Windows' recovery partition, and it never moves a 
   - **The requests:** the drives helper's `grow-plan` and `grow-apply` (no drive is named: the one Rudolf OS runs from),
     and rudolfd's `install/grow-plan` (GET) and `install/grow?size=GB|max` (POST, an administrator always).
   - **The base layer:** `resize2fs` is added.
-  - **An encrypted RUDOLFDATA** is refused, unchanged, until Part 8 brings `crypt-resize`.
+  - **An encrypted RUDOLFDATA** is refused, unchanged, until Part 4 brings `crypt-resize`.
   - **Tests:** `grow164_t.sh`. Its online cases need a kernel that grows a mounted ext4: GitHub's runner does, and CI
     requires it. Also `admincheck163_t.sh` 20–23, and besideinst's 10b on CI.
   - **Done, the page (2026-12-02), Freebuff's:** Settings › Storage and backup shows "Rudolf OS's partition: X GB"
@@ -246,7 +234,7 @@ never another system's, never Windows' recovery partition, and it never moves a 
     the window's own question, as in Chromium — the same removal for Install beside… and Remove Rudolf OS from this drive…,
     which #862's review left (#861, #863). Tests: `iso/qt/shell2/grow64_t.js` (12/12, the row read again after a grow being
     case 11), `beside63_t.js` 10/10 and `storgo163_t.js` 11/11 on the same tree.
-  - **Next:** the encryption's `crypt-resize`, with Part 8: 1.6.3 Part 12's install-beside PRs are merged (2026-12-02), so
+  - **Next:** the encryption's `crypt-resize`, with Part 4: 1.6.3 Part 12's install-beside PRs are merged (2026-12-02), so
     nothing waits on it now. Item 2, shrinking (Recovery's), follows once growing and encryption have had a release, as its
     own item says.
 - **2. Shrink, later, from Recovery or the USB stick only.** ext4 cannot shrink while it is in use, so *Make Rudolf OS
@@ -259,9 +247,9 @@ never another system's, never Windows' recovery partition, and it never moves a 
   The space freed lands after Rudolf OS's partition. As in 1.6.3 Part 12, Windows' Extend Volume reaches it only when
   nothing lies between, which is rarely so. **Not this part's first step:** growing and encryption come first, and shrinking
   follows once they have had a release.
-- **3. Encryption when installed beside another system** (Part 8's choice, extended). Part 8 is written for a whole-disk
+- **3. Encryption when installed beside another system** (Part 4's choice, extended). Part 4 is written for a whole-disk
   install. Beside another system, *Encrypt Rudolf OS's partition* encrypts RUDOLFDATA only, with LUKS2 and the same
-  passphrase prompt and recovery key as Part 8. RUDOLFBOOT (the 256 MiB start-up partition) stays unencrypted, as it must:
+  passphrase prompt and recovery key as Part 4. RUDOLFBOOT (the 256 MiB start-up partition) stays unencrypted, as it must:
   the firmware reads it before anything is unlocked. It holds only signed files and the public certificate, never a key.
   Each account's fscrypt folder stays inside, two layers. The other system's partitions are never read to do it.
 - **4. Rudolf OS's existing encryption tools, made one where it is safe** (the owner's 16:20 message). What exists:
@@ -291,7 +279,7 @@ never another system's, never Windows' recovery partition, and it never moves a 
   `iso/qt/host/crypthelper164_t.sh` (strace: the key in no execve), and `bringfiles62_t.sh` unchanged on the new helper.
   **Next:** the writing modes, each for RUDOLFDATA alone by the GPT partition GUID recorded at install. `crypt-resize` comes
   with growing (item 1) and is unblocked now: 1.6.3 Part 12's install-beside PRs are merged (2026-12-02). That step also adds
-  the GUID's record to both installs (beside, and Install here). `crypt-make`, `crypt-passphrase` and `crypt-test-recovery` come with Part 8. The page gets one place, **Settings › Security ›
+  the GUID's record to both installs (beside, and Install here). `crypt-make`, `crypt-passphrase` and `crypt-test-recovery` come with Part 4. The page gets one place, **Settings › Security ›
   Encryption**, saying what is encrypted and with what: each account's folder (always, its own key); Rudolf OS's partition
   (on or off, *Change the passphrase*, *Check the recovery key*); 1.5.0's encrypted folder. The passphrase prompt at start
   and Bring your files' BitLocker dialog share one way of asking (a password or a recovery key, the same wording for
@@ -303,7 +291,7 @@ never another system's, never Windows' recovery partition, and it never moves a 
     lose "a locked account cannot be read, root included", the thing fscrypt gives that LUKS does not. The partition opens
     before anyone signs in, for every account at once. Each account's folder opens only with its own password.
   - **fscrypt does not replace LUKS2.** It cannot cover swap, the logs and caches before sign-in, or the names, sizes and
-    times of files (metadata): the reason Part 8 exists.
+    times of files (metadata): the reason Part 4 exists.
   - **The boot-time unlock is its own small static program in the initramfs** (it runs before rudolfd and the base layer
     exist). It shares the helper's rules and the prompt's wording, not its code.
   - **The recovery key is never kept on the computer:** not in the security-key list (which is on the encrypted disk), not
@@ -327,7 +315,7 @@ never another system's, never Windows' recovery partition, and it never moves a 
   4. Bring your files still opening a BitLocker disk;
   5. Windows still starting throughout.
 
-### Part 10. Oracle for web developers: View source, Inspect, and each tab's memory (the owner, 2026-12-03 04:37 CST; both editions)
+### Part 6. Oracle for web developers: View source, Inspect, and each tab's memory (the owner, 2026-12-03 04:37 CST; both editions)
 The owner: "Does Oracle have the ability to 'inspect' or 'view source' on pages like Chrome does?" It does not: on the Chromium
 desktop, Settings › Developer › "Show developer tools in the Start menu" lets F12 and Ctrl+Shift+I through to Chromium's own developer
 tools, but those inspect Rudolf OS's desktop page (Oracle's tabs are frames inside it, Controlled Frames); Lite's WebKit has its
@@ -365,13 +353,7 @@ Chromium on the Chromium desktop and on Native (its own Chromium, 1.6.3 Part 4),
   websites" on, F12 on a website (its tools, not the desktop's) and nothing in a Tor window; off, nothing; the mouse on a tab: its
   memory on the Dell (Native) and on Lite (Chromium: confirmed by the owner, 2026-12-03).
 
-### Part 11. (moved to 1.6.3 as its Part 33 on 2026-12-05)
-Debian's setup: starting tools chosen on its page (the owner, 2026-12-03 05:37 CST; both editions) now in `docs/plan-1.6.3.md`, Part 33. The number is kept here so the other parts' references stay right.
-
-### Part 12. (moved to 1.6.3 as its Part 28 on 2026-12-05)
-File Explorer reaches everything the computer can, with each account's permissions (the owner, 2026-12-03; both editions) now in `docs/plan-1.6.3.md`, Part 28 (the owner, 2026-12-05: the file explorer and file management work, and the workspace overhaul, moved to 1.6.3). The number is kept here so the other parts' references stay right.
-
-### Part 13. Security keys, checked with a real key (the owner, 2026-12-04; all three engines)
+### Part 7. Security keys, checked with a real key (the owner, 2026-12-04; all three engines)
 The owner plugged a YubiKey into the ThinkPad and chose this check for 1.6.4. Security keys were built in 1.6.1, in
 plan-1.6.1 Part 18 (#519): `iso/sys/rudolfd-fido.inc`, `desktop/fido61.js` and `iso/sys/rudolf-native.c`. They are
 described in `docs/security-keys.md`. Only simulated keys have ever tested them: `iso/qt/host/vfido.py`, on the host
@@ -411,7 +393,7 @@ hands and laboratory equipment. It doesn't change this check, and the firmware c
    - System health's lines for the key;
    - the account's record in `/persist/etc/fido/` (its fields only: it holds no secret in the clear).
    Claude never asks for the PIN, never reads the key's secrets, and runs no command that changes the account.
-3. **If the check finds anything,** it is fixed here, as Part 7 does for the fingerprint readers. Any fault the
+3. **If the check finds anything,** it is fixed here, as Part 3 does for the fingerprint readers. Any fault the
    simulation missed is then added to `vfido.py`, so `fido-check.yml` catches it from then on. rudolfd's side is Claude's,
    because it holds the account's file key; the page's side may go to Freebuff.
 - **Not here:** #519's "Not covered" stays as it was:
@@ -425,10 +407,7 @@ hands and laboratory equipment. It doesn't change this check, and the firmware c
   - release signing with a hardware key (1.6.3 Part 0, "Later");
   - two-step sign-in on GitHub with the key (1.6.3 Part 0, item 4), which the owner sets up on github.com with no code.
 
-### Part 14. (moved to 1.6.3 as its Part 36 on 2026-12-05)
-Windows coloured by the theme (the owner, 2026-12-03 21:51 CST; both editions) now in `docs/plan-1.6.3.md`, Part 36. The number is kept here so the other parts' references stay right.
-
-### Part 15. A new file key, and the development link never sends a session's keys (the owner, 2026-12-04; all three engines)
+### Part 8. A new file key, and the development link never sends a session's keys (the owner, 2026-12-04; all three engines)
 **Why.** On 2026-12-03, a read-only development-link command (`res/000700.json` in the owner's private devlink repository) printed
 `/run/rudolf/native-session`. That file holds the signed-in account's **password key** and **file key**, one per line. The
 command's redaction matched lines by a word they don't contain, so both values for the owner's account were committed to the
@@ -447,7 +426,7 @@ Claude's: rudolfd, the keys and the account's files. Settings' page and rows may
    - the page's records sealed with it (core25.js, home56.js; C:\'s files and each account's Downloads since 1.5.5);
    - Oracle's and Tor's stored data (oraenc60.js, tor59.js);
    - the one-app records (oneapp59.js);
-   - the fingerprints (PERSIST/fprint/ACCOUNT, Part 7);
+   - the fingerprints (PERSIST/fprint/ACCOUNT, Part 3);
    - the security keys' copies (fido61.js, rudolfd-fido.inc);
    - the administrators' copies (acct50.js).
 
@@ -489,13 +468,7 @@ Claude's: rudolfd, the keys and the account's files. Settings' page and rows may
   - the release and Secure Boot keys (1.6.3 Part 0);
   - making a disk copy taken before the change unreadable, which no software can do.
 
-### Part 16. (moved to 1.6.3 as its Part 29 on 2026-12-05)
-The taskbar's workspace buttons: a menu, more workspaces, priority, suspending, previews (the owner, 2026-12-05; all three engines) now in `docs/plan-1.6.3.md`, Part 29 (the owner, 2026-12-05: the file explorer and file management work, and the workspace overhaul, moved to 1.6.3). The number is kept here so the other parts' references stay right.
-
-### Part 17. (moved to 1.6.3 as its Part 34 on 2026-12-05)
-The transition suites held from 1.6.3 (1.6.3 Part 18; the owner, 2026-12-04 04:05 UTC: "wait for 1.6.4") now in `docs/plan-1.6.3.md`, Part 34. The number is kept here so the other parts' references stay right.
-
-### Part 18. Rudolf OS's own Wine, with game fixes, from the Library (the owner, 2026-12-05)
+### Part 9. Rudolf OS's own Wine, with game fixes, from the Library (the owner, 2026-12-05)
 **The owner, 2026-12-05 (13:57 UTC):** "If possible, add the patched version of Wine to Rudolf's own library", after: "It might
 be more worthwhile to run the proprietary fix only for Rudolf. Wine working properly with Rudolf where it fails on other
 operating systems gives the OS an edge over its competitors."
@@ -544,7 +517,7 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
   and mirrored again after removing it; another Windows program or two unchanged; `rudolf-wine` installed and removed on the
   Dell.
 
-### Part 19. One title bar: the app's own bar and its ⋮ menu folded into Rudolf's (the owner, 2026-12-05)
+### Part 10. One title bar: the app's own bar and its ⋮ menu folded into Rudolf's (the owner, 2026-12-05)
 **The owner, 2026-12-05 (16:45 UTC), with a photo of Oracle on the ThinkPad:** "In 1.6.4, This options button and menu needs
 to be merged with the regular Oracle taskbar on all three engines by default. The same needs to be done for other
 applications. Add a button with the same three-vertical-dot format on applications that need it which allow you to either
@@ -585,7 +558,7 @@ shell (an Isolated Web App), with Chromium's ⋮ menu. That menu repeats what Or
 - **The owner's checklist:** Oracle on all three engines with one bar and its menu; Claude, Freebuff and a Wine program with
   the ⋮, its switch both ways, and the choice kept after closing the window and after a restart.
 
-### Part 20. rudolfd's confinement on by default, without breaking anything (the owner, 2026-12-06)
+### Part 11. rudolfd's confinement on by default, without breaking anything (the owner, 2026-12-06)
 **The owner:** "The item 1 suggestions can be implemented so long as it does not violate the cardinal rule concerning breaking
 userspace - and preferably if it can be done with any and all resulting feature breakage identified and properly resolved."
 rudolfd's per-request confinement (seccomp, Landlock, capabilities: `rudolfd-confine.inc`, 26/26 in `confine161_t`) is built
@@ -606,10 +579,10 @@ only writes down what "on" would refuse. The rule here is the kernel's: **no fea
 - **Who:** Claude (rudolfd's requests and confinement). **Owner's checklist:** a week on a log-mode beta on the Vivobook and the
   ThinkPad with Task Manager's health log checked; then the same on `on`.
 
-### Part 21. A fresh confirmation for the requests that reach the system (the owner, 2026-12-06)
+### Part 12. A fresh confirmation for the requests that reach the system (the owner, 2026-12-06)
 **The owner:** "For item 2, A and B should suffice. B should include an enable/disable option that can be toggled in the
 security settings." Code running in the desktop page holds rudolfd's token (benchmark F-2), so it could make any request.
-Trusted Types (Part 0) keeps scripts out; this part limits what one could do if it got in.
+Trusted Types (Part 1) keeps scripts out; this part limits what one could do if it got in.
 1. **The requests that need it:** accounts (make, remove, change a password or an administrator), disks and installing
    (format, partition, encrypt, install, erase), keys (security keys, the file key, Secure Boot's), the development link
    (turning it on, read-only off), Recovery and update settings (channel, roll back), confinement's own setting, and this
@@ -623,7 +596,7 @@ Trusted Types (Part 0) keeps scripts out; this part limits what one could do if 
 - **Tests:** each listed request refused without a fresh grant, accepted with one, refused with another request's grant or an
   expired one; the switch's off refused without the prompt. **Who:** Claude (rudolfd's requests); Settings' row Freebuff.
 
-### Part 22. USB devices held while locked, a new keyboard asked about, firmware updates that keep Recovery able to start (the owner, 2026-12-06)
+### Part 13. USB devices held while locked, a new keyboard asked about, firmware updates that keep Recovery able to start (the owner, 2026-12-06)
 **The owner:** "For item 3, a and b. C may be necessary if a firmware update can also prevent the built-in recovery boot rescue
 method, but if not then this can be postponed." Thunderbolt devices are authorized already (`usr/lib/rudolf/thunderbolt`).
 1. **While the screen is locked**, a USB device plugged in waits (the kernel's `authorized_default` for new devices, set while
@@ -647,7 +620,7 @@ method, but if not then this can be postponed." Thunderbolt devices are authoriz
   firmware or revocation update on the Dell with Recovery started afterwards (with the owner present, as AGENTS.md has
   Recovery tested).
 
-### Part 23. A security routine (the owner, 2026-12-06)
+### Part 14. A security routine (the owner, 2026-12-06)
 **The owner:** "For item 6, the first three in 1.6.4 and the outside pentest in 1.6.5, but the full sweep and benchmark tests
 both being done by FreeBuff." On 2026-12-06 a full run of every check workflow on `main` found 24 failing that nobody had seen,
 because a check runs only when its own files change.
@@ -662,88 +635,7 @@ because a check runs only when its own files change.
    turns on in the repository's settings), what is in scope (the benchmark's section 2), and what the reporter can expect.
 - The outside penetration test is 1.6.5's (`docs/plan-1.6.5.md`).
 
-### Part 24. Cursor styles, and the native desktop applying the cursor settings (the owner, 2026-12-06)
-**The owner:** "Can a few more cursor styles be added for the base cursor and the loading cursor? A good custom one to add
-would be one which is the basic white cursor but with the tip set to either a default bright red color or toggled to be
-whatever the selected color theme is (with the same selection options if normal/negative/complementary)." Chose 1.6.4, and
-the styles: Slim and Rounded pointers, an Outline-only pointer, Spinning ring and Pulsing dots, and Arrow + small spinner.
-**Found first:** the native desktop applies neither Cursor size nor Cursor color (Settings › Mouse): the page draws its own
-cursors (`base_v24.html`: `CURS`, `CURCOL`, `curUrl`, `curApply`, as SVG data URLs in CSS), and `rudolf-native.c` uses X's
-font cursors (`XCreateFontCursor`) and GTK's named ones. Chromium mode's custom cursor also stops at other programs' windows
-(Oracle's own Chromium, Wine, Linux apps). This part fixes both.
-1. **The shapes, one source.** Every pointer and loading shape stays a 24×24 SVG path set in `CURS` (one place), so the page,
-   Native and the cursor theme (item 4) draw the same shapes. New pointer shapes: **Slim** (a narrower arrow), **Rounded**
-   (the arrow with soft corners), **Outline** (the arrow's outline only, no fill). New loading shapes: **Spinning ring** and
-   **Pulsing dots** (animated: 8 to 12 frames at about 15 per second), and **Arrow + small spinner** (the "working in the
-   background" cursor: Chromium's `progress`; a ring beside the arrow). The hand, text, resize and other cursors keep their
-   shapes and take the chosen colours.
-2. **The red tip.** A colour choice beside Black, White and High-contrast yellow: **White with a coloured tip**. The arrow's
-   white body with a black outline, its tip (the first ~6 px of the point) filled in **bright red (#ff2020)** by default, or
-   **Theme colour** with the same **Normal / Negative / Complementary** choice the taskbar's and windows' accent colours have
-   (`accent56.js`'s `acVariant`). Following the accent: changing the accent changes the tip at once.
-3. **Settings › Mouse and pointer:** "Pointer style" (Classic, Slim, Rounded, Outline), "Loading cursor" (Hourglass,
-   Spinning ring, Pulsing dots, Arrow + small spinner), "Cursor color" (as now, plus White with a coloured tip), and, for the
-   coloured tip, "Tip colour" (Red, Theme colour) with "Normal / Negative / Complementary". The Preview row shows them all,
-   the animated ones moving. The same rows in native Settings (`settings_acc.c`), and Settings' search finds them
-   (`setsearch59_t.js --write`). Saved per account (`cpst`, `cwait`, `ccol`, `ctip`, `ctipm`); an old account keeps Classic
-   and Hourglass.
-4. **One cursor theme for the whole session.** When the account signs in, and whenever a cursor setting or the accent
-   changes, Rudolf OS writes an Xcursor theme of these shapes, sizes and colours into the account's own
-   `~/.local/share/icons/rudolf-cursor/` (each shape and size as an Xcursor file, the animated ones with their frames;
-   made by a small program from the same SVGs, through cairo, never a file from elsewhere) and makes it the session's theme
-   (`Xcursor.theme`/`Xcursor.size` in the X resources, `XCURSOR_THEME`/`XCURSOR_SIZE` for programs started after, GTK's
-   `gtk-cursor-theme-name`). Every program then shows the same cursor: the desktop on every engine, Oracle's Chromium, Wine,
-   Linux and Flatpak apps (Flatpak gets the theme folder read-only). Native's own cursors (the root, its frames' resize edges,
-   the busy cursor in `rudolf-native.c`) load from that theme by name, instead of X's font cursors. "System default" keeps
-   today's behaviour everywhere.
-5. **Chromium and Lite** keep drawing the page's cursor in CSS (it follows the page's own `cursor:` values at once), now from
-   the same shapes and with the new styles; the busy cursor's frames swap on a timer only while the page shows it.
-- **Tests:** the page (shell2): each style and colour in the Preview and as the page's cursor, the tip's colour following the
-  accent in each mode, the animated cursor's frames changing; the theme writer: every shape and size written, frames for the
-  animated ones, the tip's pixels red or the accent's variant; Native: its root and edge cursors loaded from the theme (an X
-  test reading the cursor's image with XFixes), compared with the page's pixels under the 2 % limit; Settings search.
-- **Who:** Freebuff (the shapes, Settings, the page, the theme writer, Native's loading); Claude reviews the session's
-  environment change and the theme writer (it writes into the account's home, run as the account's own user).
-- **Owner's checklist:** on the Vivobook and the ThinkPad, on Native, Chromium mode and Lite: the red-tip cursor, then Theme
-  colour in each mode with two accents; each pointer and loading style; the cursor over Oracle, a Wine program and a Flatpak
-  app; Cursor size Large on Native.
-
-### Part 25. Oracle's right-click menu on a link (the owner, 2026-12-06)
-**The owner:** "Right-clicking links in Oracle with the cursor should show expanded options such as \"copy link\", \"open in new
-tab\", \"open in new private tab\", \"open with Tor window\", and \"inspect\"." His photo (a YouTube comment's link, in Oracle on
-the native desktop) showed a menu with Inspect alone. Since 1.6.3's Part 35 a page's right-click is Oracle's own menu: the
-script the shell adds to every page (`iso/shell/shell.js`, its `contextmenu` listener) sends only where the click was
-(`{ctx:[x,y]}`), and `viewsource63.js` opens Oracle's menu there (`w.menu`), so the menu cannot know a link was under it.
-1. **The page says what was clicked.** The same listener also sends, when the click was on or inside a link (`closest('a[href]')`,
-   and an `<area href>`), the link's resolved address (`a.href`, only `http:`, `https:`, `mailto:`, `tel:` and `ftp:` kept; never
-   `javascript:` or `data:`; at most 2,048 characters) and its text (at most 200 characters); on an image, the image's address
-   too; with a selection, that the selection is not empty. Websites can fake neither: only `isTrusted` clicks count, and the
-   address is checked again where it is used.
-2. **Oracle's menu on a link** (Chrome's order): Open link in new tab · Open link in new window · **Open link in new private
-   window** · **Open link in a Tor window** (as Oracle's Tor window opens: a fresh one if none is open) · separator · **Copy link
-   address** · Copy link text · separator · then the page's own items (View page source, from 1.6.3's Part 35) and **Inspect**
-   (Part 10, item 2: until it is built, the menu has no Inspect rather than an item that does nothing). On an image: Open image
-   in new tab · Copy image address · Save image as… (to Downloads, through Oracle's download path). With a selection: Copy ·
-   Search the web for "…" (Oracle's search engine). `mailto:` and `tel:` links: Copy email address / Copy phone number, and Open
-   with the account's mail or phone app.
-3. **Every engine:** Chromium mode's real tabs (the shell), Native (rudolf-native's Oracle window: the same menu drawn as the
-   page's, compared with Chromium's picture), and Lite (rudolf-webkit's tabs send the same message from WebKit's context-menu
-   signal, `WebKitHitTestResult` giving the link, image and selection). Oracle's own pages (about:, srcdoc) and the frames
-   fallback get the same items where they can know the link.
-4. **Private and Tor:** a link opened in a private or Tor window carries nothing from the window it came from (no referrer,
-   no cookies: the window's own profile, as private59.js and tor59.js already do). In a Tor window, "Open in new tab" stays in
-   Tor, and "Open in new window" (a normal one) asks first ("Open outside Tor? The site will see your address"). A Guest
-   account gets the same menu; its windows keep nothing.
-- **Tests:** shell2 (a stand-in shell sending the message): each item does what it says, the link's address checked
-  (`javascript:` refused), the private and Tor windows opened with the link and without a referrer; the real shell (a local test
-  page with a link, an image and text) right-clicked: the menu's items for each; Native's menu compared with Chromium's under the
-  2 % limit; Lite through rudolf-webkit.
-- **Who:** Freebuff (the menu, the three engines); Claude reviews the message from the page (it comes from websites) and the
-  Tor item.
-- **Owner's checklist:** right-click a link on YouTube and on a news site, on Native and Chromium mode: copy it, open it in a
-  new tab, a private window and a Tor window.
-
-### Part 26. A compositor for the native desktop, on X11 (the owner, 2026-12-06)
+### Part 15. A compositor for the native desktop, on X11 (the owner, 2026-12-06)
 **The owner:** "Write the X11 compositor as part of the 1.6.4 plan, and shelve the Wayfire choice to be considered for 3.0."
 Rudolf OS stays on X11 (AGENTS.md: Wayland is WendigOS's). Today the native desktop has no compositor: each window draws
 straight to the screen. So Native cannot draw see-through pictures, and it falls short of Chromium in four places:
@@ -815,67 +707,62 @@ what other items build on, then what a person feels every day, then the rest. A 
 built, tested and merged in Stage A; its check waits in Stage B, so it never holds up the next item. Who builds what follows
 AGENTS.md: Claude for the security-critical parts (keys, start-up, disks and encryption, rudolfd's requests and confinement,
 accounts and their files), Freebuff for the rest, and Claude reviews any Freebuff PR that touches the security-critical parts.
-(Renumbered the same day: the second "Part 14", the new file key, is **Part 15**, and the workspace buttons are **Part 16**.
-Part 4 moved back to 1.6.3 as its Part 12 on 2026-11-29, so it is in neither stage.)
+(The parts were renumbered on 2026-12-07: see "The numbers" under Parts. Installing beside Windows moved back to 1.6.3 as its
+Part 12 on 2026-11-29, so it is in neither stage.)
 
 ### Stage A: agent-only, by priority
-1. **Part 23, items 1 and 3** -- the full sweep on a schedule and before every beta, and SECURITY.md (Freebuff): first, since
+1. **Part 14, items 1 and 3** -- the full sweep on a schedule and before every beta, and SECURITY.md (Freebuff): first, since
    it protects everything after it.
-2. **Part 20, items 1 and 2** -- the request lists completed, then log mode by default in the first 1.6.4 beta (Claude). Item 3
+2. **Part 11, items 1 and 2** -- the request lists completed, then log mode by default in the first 1.6.4 beta (Claude). Item 3
    (on by default) follows once a beta cycle logs nothing.
-3. **Part 21** -- the fresh confirmation and its switch (Claude; Settings' row Freebuff).
-4. **Part 15, items 1 and 2** -- what the file key seals, listed from the code first; then "Make a new file key…" built and
-   tested on test accounts (Claude). It comes before Parts 8 and 9 change how an account's folder is encrypted. Using it on
+3. **Part 12** -- the fresh confirmation and its switch (Claude; Settings' row Freebuff).
+4. **Part 8, items 1 and 2** -- what the file key seals, listed from the code first; then "Make a new file key…" built and
+   tested on test accounts (Claude). It comes before Parts 4 and 5 change how an account's folder is encrypted. Using it on
    the owner's own account is Stage B, item 2.
-5. **Part 0** -- Trusted Types (Claude writes and reviews the one policy; Freebuff converts the places, file by file, as
+5. **Part 1** -- Trusted Types (Claude writes and reviews the one policy; Freebuff converts the places, file by file, as
    `htmlsinks.json` lists them). The conversions run beside the items below.
-6. **Part 9, item 4, then Part 8, items 1 to 4, with Part 9, items 1 and 3** -- the one encryption helper first, then
+6. **Part 5, item 4, then Part 4, items 1 to 4, with Part 5, items 1 and 3** -- the one encryption helper first, then
    full-disk encryption at install (off by default), growing Rudolf OS's partition from Settings, and encryption beside
    another system, all built and tested in QEMU (Claude). Settings' pages for them go to Freebuff once the helper's requests
-   exist. Shrinking (Part 9, item 2) waits until growing and encryption have had a release: Stage B, item 5. Part 8, item 5 (the TPM with a PIN, PCR 7) follows items 1 to 4.
+   exist. Shrinking (Part 5, item 2) waits until growing and encryption have had a release: Stage B, item 5. Part 4, item 5 (the TPM with a PIN, PCR 7) follows items 1 to 4.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing).
-8. **Part 22, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
+8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
    for Recovery (Claude; the dialogs Freebuff).
-9. **Part 18** -- Rudolf OS's own Wine with game fixes in the Library, and item 6 (Wine kept to its own folder, Claude): patch
+9. **Part 9** -- Rudolf OS's own Wine with game fixes in the Library, and item 6 (Wine kept to its own folder, Claude): patch
    0001 and its test, the build workflow, the package and its install path (Claude for the patch and the signed install; Freebuff for the build, with Claude's review).
-10. **Part 19, items 2 to 4** -- the ⋮ on Rudolf's bar for apps with a bar of their own, its switch remembered per app
+10. **Part 10, items 2 to 4** -- the ⋮ on Rudolf's bar for apps with a bar of their own, its switch remembered per app
    (Freebuff; Claude reviews where the choice is kept). Item 1 (Oracle's one bar) is 1.6.3's Part 31.
-11. **Part 10, item 2** -- Inspect (Claude), once its first step shows how Chromium's DevTools opens for a tab. Item 1
+11. **Part 6, item 2** -- Inspect (Claude), once its first step shows how Chromium's DevTools opens for a tab. Item 1
    (View source) is 1.6.3's Part 35; item 3 was built in 1.6.3.
-12. **Part 24** -- cursor styles and the session's cursor theme, Native applying the cursor settings (Freebuff; Claude
-   reviews the session's environment and the theme writer).
-13. **Part 25** -- Oracle's right-click menu on a link, image or selection, on all three engines (Freebuff; Claude reviews
-   the page's message and the Tor item). Its Inspect item follows Part 10, item 2.
-14. **Part 26, item 1** -- the compositor's measure in QEMU first (Claude); items 2 to 6 only after the Vivobook and ThinkPad
+12. **Part 15, item 1** -- the compositor's measure in QEMU first (Claude); items 2 to 6 only after the Vivobook and ThinkPad
    measure (Stage B) says go.
 (2026-12-05: Parts 1, 5, 6, 12 and 16 moved to 1.6.3 as its Parts 25 to 29, with their decisions and checks; then Parts 3, 11, 14 and 17,
-Part 10 item 1, Part 15 item 3 and Part 19 item 1 as its Parts 30 to 36: see `docs/plan-1.6.3.md`.)
+Part 10 item 1, Part 15 item 3 and Part 19 item 1 as its Parts 30 to 36: see `docs/plan-1.6.3.md`. These are the numbers the
+parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.)
 
 ### Stage B: with the owner, by priority
 1. **The owner's decisions, asked together as soon as Stage A starts** (a few answers, which unblock items later in both
-   stages): Part 0, item 5 (the admin override of what Trusted Types refuses); turning on GitHub's private vulnerability
-   reporting for Part 23, item 3. (Part 8, item 5 was decided on 2026-12-06: the TPM with a PIN, in 1.6.4.)
-2. **Part 15, item 2 on the owner's own account** -- a new file key for the account whose keys leaked on 2026-12-03, once Stage
+   stages): Part 1, item 5 (the admin override of what Trusted Types refuses); turning on GitHub's private vulnerability
+   reporting for Part 14, item 3. (Part 4, item 5 was decided on 2026-12-06: the TPM with a PIN, in 1.6.4.)
+2. **Part 8, item 2 on the owner's own account** -- a new file key for the account whose keys leaked on 2026-12-03, once Stage
    A, item 1 is in a beta (in a conversation with the owner, the owner at the keyboard).
-3. **Part 13** -- security keys with the owner's real YubiKey, on the ThinkPad, on a test account made for it. A fault it finds
+3. **Part 7** -- security keys with the owner's real YubiKey, on the ThinkPad, on a test account made for it. A fault it finds
    is fixed before anything else in rudolfd's key code.
-4. **Part 0 on hardware** -- a look on the Vivobook or the Dell that no page refused to draw, once it is in a
+4. **Part 1 on hardware** -- a look on the Vivobook or the Dell that no page refused to draw, once it is in a
    beta.
-5. **Parts 8 and 9 on hardware** -- the first install and first boot measured on the Vivobook; the owner's checklist on the Asus
-   desktop or the Dell with Windows (installed beside, grown, encrypted beside); then Part 9, item 2 (shrinking, from Recovery,
+5. **Parts 4 and 5 on hardware** -- the first install and first boot measured on the Vivobook; the owner's checklist on the Asus
+   desktop or the Dell with Windows (installed beside, grown, encrypted beside); then Part 5, item 2 (shrinking, from Recovery,
    with the owner present, as AGENTS.md has Recovery tested).
 6. **Part 2** -- a real signed extension installed from a file, removed, and the next start.
-7. **Parts 10, 18 and 19** -- their checklists (Part 18: Starport GE's titles with Rudolf's Wine; Part 19: the ⋮ and its
+7. **Parts 6, 9 and 10** -- their checklists (Part 9: Starport GE's titles with Rudolf's Wine; Part 10: the ⋮ and its
     switch kept): Ctrl+U and Inspect; Debian set up on the Dell with the defaults; the theme's
     colours and the transition suites on all three engines; the firmware page listing the ThinkPad's and the Vivobook's devices.
-8. **Parts 20, 21 and 22 on hardware** -- a log-mode beta, then an "on" beta, on the Vivobook and the ThinkPad; the fresh
+8. **Parts 11, 12 and 13 on hardware** -- a log-mode beta, then an "on" beta, on the Vivobook and the ThinkPad; the fresh
    confirmation; USB while locked and a new keyboard; a firmware update on the Dell with Recovery started after it (owner present).
-9. **Part 24** -- the cursors on the Vivobook and the ThinkPad, on all three engines and over Oracle, Wine and a Flatpak app.
-10. **Part 25** -- right-clicking links on real sites on Native and Chromium mode: copy, new tab, private and Tor windows.
-11. **Part 26** -- the compositor measured on the Vivobook and the ThinkPad (go or no-go), then its checklist on all three
+9. **Part 15** -- the compositor measured on the Vivobook and the ThinkPad (go or no-go), then its checklist on all three
     computers.
-12. **Part 7** -- fingerprints with a real reader, whenever one is at hand. Nothing else waits on it.
+10. **Part 3** -- fingerprints with a real reader, whenever one is at hand. Nothing else waits on it.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
@@ -885,39 +772,39 @@ per-part figures the plans already record:
 
 | Part | Disk | At idle |
 |---|---|---|
-| 1. The account's own folders (in 1.6.3 now: its Part 25) | 0 | 0 |
+| — The account's own folders (in 1.6.3 now: its Part 25) | 0 | 0 |
 | 2. An extension from a file | 0–2 MB (`rpk` and the settings' rows) | 0 |
-| 3. Firmware, seen (in 1.6.3 now: its Part 32) | +8–15 MB (`fwupd`, libxmlb, libjcat, gusb, libarchive) | 0 (nothing runs until the page is opened); +15–25 MB while it is |
-| 4. Installing beside Windows | 0–2 MB (the installer's own code; `sfdisk` and `blkid` are in the base) | 0 |
-| 5. The Archive Manager, items 2 to 8 (in 1.6.3 now: its Part 26) | 0–2 MB (7z only if a Linux app is there; TAR.GZ uses what ships) | 0 |
-| 6. File Explorer, native (in 1.6.3 now: its Part 27) | +1–3 MB (one program; native Settings is 587 KB stripped) | 0 at idle; **about −80 MB** with a window open (15–40 MB instead of ~100 MB) |
-| 7. Fingerprints, finished | 0 (the 972 KB layer shipped in 1.6.3) | 0 |
-| 8. Full-disk encryption, optional | +1.5–3 MB packed (corrected 2026-12-01: cryptsetup is in the base, but the unlock is "before the base layer is mounted", so a static unlock program goes into the initramfs, which is built into both start-up programs, `rudolf.efi` and `recovery.efi`); a LUKS2 header is 16 MiB of the volume, only when chosen | 0 (dm-crypt with AES-NI: a few MB of kernel memory) |
-| 9. Rudolf OS's partition grown, shrunk, encrypted beside; one encryption helper | +0.3–0.5 MB (`resize2fs` 72 KB, `e2fsck` 368 KB; `libext2fs` and `cryptsetup` are in the base already; the helper's new modes a few KB) | 0 |
-| 10. Oracle: View source, Inspect, the tab's memory | 0 (the engines' own tools; a page) | 0 |
-| 11. Debian's setup, starting tools (in 1.6.3 now: its Part 33) | 0 (chosen tools downloaded at setup: about 6 MB, about 20 MB on disk with the defaults) | 0 |
-| 12. File Explorer's reach (in 1.6.3 now: its Part 28) | to be measured (libmtp, obexd small; rclone ~60 MB if chosen) | 0 (nothing runs until a device or a cloud is opened) |
-| 13. Security keys, a real key | 0 (libfido2 is in the base since 1.6.1) | 0 |
-| 14. Windows coloured by the theme (in 1.6.3 now: its Part 36) | 0 (the page's CSS and one function; Native's drawing) | 0 |
-| 15. A new file key; the link's check | 0 (rudolfd and rudolf-devlink code) | 0 (free space equal to the home folder, only while the change runs) |
-| 16. The workspace buttons (in 1.6.3 now: its Part 29) | 0–1 MB (the page and Native's menu and previews) | 0 at idle; a suspended workspace gives its memory back (measured in QEMU, 1.6.3 Part 29 item 5: two programs of 551 MB held went to 1 MB in memory; the System monitor's used fell by 307 MB of 1,404; the compressed swap took 191 MB to hold them; holding took 20 s under QEMU's own processor emulation) |
-| 17. The transition suites (in 1.6.3 now: its Part 34) | 0 (the page's CSS and Native's tables) | 0 |
-| 18. Rudolf OS's own Wine (Library) | 0 in the system image; a ~150-250 MB download, only if installed | 0 (it replaces Debian's Wine, not beside it) |
-| 19. One title bar, the app's ⋮ | 0 (the page, Native's frame, a setting per app) | 0; Oracle's window a bar shorter |
-| 20. rudolfd's confinement on | 0 (built in 1.6.1) | 0 (a filter per request; under 1 ms each, measured in `confine161_t`) |
-| 21. A fresh confirmation | 0 (rudolfd code and a Settings row) | 0 |
-| 22. USB held while locked; firmware updates' guard | 0–1 MB (the revocation check reads fwupd's and shim's own data) | 0 |
-| 23. The security routine | 0 (workflows and documents) | 0 |
-| 24. Cursor styles and the session's theme | about 1–2 MB in the account's home (the theme's files, written at sign-in) | 0 |
-| 25. Oracle's menu on a link | 0 (the menu's code) | 0 |
-| 26. Native's compositor | 0 (in rudolf-native) | up to 60 MB with five windows (each window's offscreen picture; item 1 measures it) |
+| — Firmware, seen (in 1.6.3 now: its Part 32) | +8–15 MB (`fwupd`, libxmlb, libjcat, gusb, libarchive) | 0 (nothing runs until the page is opened); +15–25 MB while it is |
+| — Installing beside Windows (in 1.6.3: its Part 12) | 0–2 MB (the installer's own code; `sfdisk` and `blkid` are in the base) | 0 |
+| — The Archive Manager, items 2 to 8 (in 1.6.3 now: its Part 26) | 0–2 MB (7z only if a Linux app is there; TAR.GZ uses what ships) | 0 |
+| — File Explorer, native (in 1.6.3 now: its Part 27) | +1–3 MB (one program; native Settings is 587 KB stripped) | 0 at idle; **about −80 MB** with a window open (15–40 MB instead of ~100 MB) |
+| 3. Fingerprints, finished | 0 (the 972 KB layer shipped in 1.6.3) | 0 |
+| 4. Full-disk encryption, optional | +1.5–3 MB packed (corrected 2026-12-01: cryptsetup is in the base, but the unlock is "before the base layer is mounted", so a static unlock program goes into the initramfs, which is built into both start-up programs, `rudolf.efi` and `recovery.efi`); a LUKS2 header is 16 MiB of the volume, only when chosen | 0 (dm-crypt with AES-NI: a few MB of kernel memory) |
+| 5. Rudolf OS's partition grown, shrunk, encrypted beside; one encryption helper | +0.3–0.5 MB (`resize2fs` 72 KB, `e2fsck` 368 KB; `libext2fs` and `cryptsetup` are in the base already; the helper's new modes a few KB) | 0 |
+| 6. Oracle: View source, Inspect, the tab's memory | 0 (the engines' own tools; a page) | 0 |
+| — Debian's setup, starting tools (in 1.6.3 now: its Part 33) | 0 (chosen tools downloaded at setup: about 6 MB, about 20 MB on disk with the defaults) | 0 |
+| — File Explorer's reach (in 1.6.3 now: its Part 28) | to be measured (libmtp, obexd small; rclone ~60 MB if chosen) | 0 (nothing runs until a device or a cloud is opened) |
+| 7. Security keys, a real key | 0 (libfido2 is in the base since 1.6.1) | 0 |
+| — Windows coloured by the theme (in 1.6.3 now: its Part 36) | 0 (the page's CSS and one function; Native's drawing) | 0 |
+| 8. A new file key; the link's check | 0 (rudolfd and rudolf-devlink code) | 0 (free space equal to the home folder, only while the change runs) |
+| — The workspace buttons (in 1.6.3 now: its Part 29) | 0–1 MB (the page and Native's menu and previews) | 0 at idle; a suspended workspace gives its memory back (measured in QEMU, 1.6.3 Part 29 item 5: two programs of 551 MB held went to 1 MB in memory; the System monitor's used fell by 307 MB of 1,404; the compressed swap took 191 MB to hold them; holding took 20 s under QEMU's own processor emulation) |
+| — The transition suites (in 1.6.3 now: its Part 34) | 0 (the page's CSS and Native's tables) | 0 |
+| 9. Rudolf OS's own Wine (Library) | 0 in the system image; a ~150-250 MB download, only if installed | 0 (it replaces Debian's Wine, not beside it) |
+| 10. One title bar, the app's ⋮ | 0 (the page, Native's frame, a setting per app) | 0; Oracle's window a bar shorter |
+| 11. rudolfd's confinement on | 0 (built in 1.6.1) | 0 (a filter per request; under 1 ms each, measured in `confine161_t`) |
+| 12. A fresh confirmation | 0 (rudolfd code and a Settings row) | 0 |
+| 13. USB held while locked; firmware updates' guard | 0–1 MB (the revocation check reads fwupd's and shim's own data) | 0 |
+| 14. The security routine | 0 (workflows and documents) | 0 |
+| — Cursor styles and the session's theme (built in 1.6.3) | about 1–2 MB in the account's home (the theme's files, written at sign-in) | 0 |
+| — Oracle's menu on a link (built in 1.6.3) | 0 (the menu's code) | 0 |
+| 15. Native's compositor | 0 (in rudolf-native) | up to 60 MB with five windows (each window's offscreen picture; item 1 measures it) |
 
 1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
 signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.
 
 So **1.6.4 lands the images at roughly 590–605 MB** (from 578), and an update still wants about 1 GB free while the new
 image set downloads. Idle memory does not move: nothing in these parts runs at idle, and the one saving is a window
-that is open (Part 6). 3.0's under-700 MB target stays 3.0's, with its trimming work.
+that is open (File Explorer made native, 1.6.3's Part 27). 3.0's under-700 MB target stays 3.0's, with its trimming work.
 
 ## Not in 1.6.4
 - **Gaps 3, 5 and 9 are 3.0's** (the owner, 2026-11-28): the newest kernel and the "next" channel on `kryptonite`
@@ -927,6 +814,94 @@ that is open (Part 6). 3.0's under-700 MB target stays 3.0's, with its trimming 
 - **1.6.3's own unfinished parts stay in 1.6.3:** the Office apps' remaining steps (Part 1), the native Settings' pages
   and its switch (Part 3), Oracle's encrypted websites in the page (Part 5, which waits on its proof), Oracle's extensions
   and password manager (Part 7, step 2 waiting on the owner's decision), PipeWire's capture (Part 9), and Part 8's own
-  list. (Part 2, the fingerprint readers, is here now: Part 7.)
+  list. (Part 2, the fingerprint readers, is here now: Part 3.)
 - **Anything of 3.0's waves beyond File Explorer's step 1:** the App Store, Packages, the archive window's own native
   version, and the rest of wave 2.
+
+## Built in 1.6.3
+These two were written as 1.6.4 Parts 24 and 25 on 2026-12-06 and merged early; they shipped in 1.6.3's beta of
+2026-12-07 (r2026120706). Kept as written, with the fixes that review found (#1099, #1118, #1122, #1124, #1126, #1127 for the
+cursors; #1092's review, #1098 and #1128 for the menu). Their owner's checks: the cursors on the Vivobook and the ThinkPad, on
+all three engines and over Oracle, Wine and a Flatpak app; right-clicking links on real sites on Native and Chromium mode.
+
+### Cursor styles, and the native desktop applying the cursor settings (was Part 24; the owner, 2026-12-06; built in 1.6.3's beta of 2026-12-07)
+**The owner:** "Can a few more cursor styles be added for the base cursor and the loading cursor? A good custom one to add
+would be one which is the basic white cursor but with the tip set to either a default bright red color or toggled to be
+whatever the selected color theme is (with the same selection options if normal/negative/complementary)." Chose 1.6.4, and
+the styles: Slim and Rounded pointers, an Outline-only pointer, Spinning ring and Pulsing dots, and Arrow + small spinner.
+**Found first:** the native desktop applies neither Cursor size nor Cursor color (Settings › Mouse): the page draws its own
+cursors (`base_v24.html`: `CURS`, `CURCOL`, `curUrl`, `curApply`, as SVG data URLs in CSS), and `rudolf-native.c` uses X's
+font cursors (`XCreateFontCursor`) and GTK's named ones. Chromium mode's custom cursor also stops at other programs' windows
+(Oracle's own Chromium, Wine, Linux apps). This part fixes both.
+1. **The shapes, one source.** Every pointer and loading shape stays a 24×24 SVG path set in `CURS` (one place), so the page,
+   Native and the cursor theme (item 4) draw the same shapes. New pointer shapes: **Slim** (a narrower arrow), **Rounded**
+   (the arrow with soft corners), **Outline** (the arrow's outline only, no fill). New loading shapes: **Spinning ring** and
+   **Pulsing dots** (animated: 8 to 12 frames at about 15 per second), and **Arrow + small spinner** (the "working in the
+   background" cursor: Chromium's `progress`; a ring beside the arrow). The hand, text, resize and other cursors keep their
+   shapes and take the chosen colours.
+2. **The red tip.** A colour choice beside Black, White and High-contrast yellow: **White with a coloured tip**. The arrow's
+   white body with a black outline, its tip (the first ~6 px of the point) filled in **bright red (#ff2020)** by default, or
+   **Theme colour** with the same **Normal / Negative / Complementary** choice the taskbar's and windows' accent colours have
+   (`accent56.js`'s `acVariant`). Following the accent: changing the accent changes the tip at once.
+3. **Settings › Mouse and pointer:** "Pointer style" (Classic, Slim, Rounded, Outline), "Loading cursor" (Hourglass,
+   Spinning ring, Pulsing dots, Arrow + small spinner), "Cursor color" (as now, plus White with a coloured tip), and, for the
+   coloured tip, "Tip colour" (Red, Theme colour) with "Normal / Negative / Complementary". The Preview row shows them all,
+   the animated ones moving. The same rows in native Settings (`settings_acc.c`), and Settings' search finds them
+   (`setsearch59_t.js --write`). Saved per account (`cpst`, `cwait`, `ccol`, `ctip`, `ctipm`); an old account keeps Classic
+   and Hourglass.
+4. **One cursor theme for the whole session.** When the account signs in, and whenever a cursor setting or the accent
+   changes, Rudolf OS writes an Xcursor theme of these shapes, sizes and colours into the account's own
+   `~/.local/share/icons/rudolf-cursor/` (each shape and size as an Xcursor file, the animated ones with their frames;
+   made by a small program from the same SVGs, through cairo, never a file from elsewhere) and makes it the session's theme
+   (`Xcursor.theme`/`Xcursor.size` in the X resources, `XCURSOR_THEME`/`XCURSOR_SIZE` for programs started after, GTK's
+   `gtk-cursor-theme-name`). Every program then shows the same cursor: the desktop on every engine, Oracle's Chromium, Wine,
+   Linux and Flatpak apps (Flatpak gets the theme folder read-only). Native's own cursors (the root, its frames' resize edges,
+   the busy cursor in `rudolf-native.c`) load from that theme by name, instead of X's font cursors. "System default" keeps
+   today's behaviour everywhere.
+5. **Chromium and Lite** keep drawing the page's cursor in CSS (it follows the page's own `cursor:` values at once), now from
+   the same shapes and with the new styles; the busy cursor's frames swap on a timer only while the page shows it.
+- **Tests:** the page (shell2): each style and colour in the Preview and as the page's cursor, the tip's colour following the
+  accent in each mode, the animated cursor's frames changing; the theme writer: every shape and size written, frames for the
+  animated ones, the tip's pixels red or the accent's variant; Native: its root and edge cursors loaded from the theme (an X
+  test reading the cursor's image with XFixes), compared with the page's pixels under the 2 % limit; Settings search.
+- **Who:** Freebuff (the shapes, Settings, the page, the theme writer, Native's loading); Claude reviews the session's
+  environment change and the theme writer (it writes into the account's home, run as the account's own user).
+- **Owner's checklist:** on the Vivobook and the ThinkPad, on Native, Chromium mode and Lite: the red-tip cursor, then Theme
+  colour in each mode with two accents; each pointer and loading style; the cursor over Oracle, a Wine program and a Flatpak
+  app; Cursor size Large on Native.
+
+
+### Oracle's right-click menu on a link (was Part 25; the owner, 2026-12-06; built in 1.6.3's beta of 2026-12-07)
+**The owner:** "Right-clicking links in Oracle with the cursor should show expanded options such as \"copy link\", \"open in new
+tab\", \"open in new private tab\", \"open with Tor window\", and \"inspect\"." His photo (a YouTube comment's link, in Oracle on
+the native desktop) showed a menu with Inspect alone. Since 1.6.3's Part 35 a page's right-click is Oracle's own menu: the
+script the shell adds to every page (`iso/shell/shell.js`, its `contextmenu` listener) sends only where the click was
+(`{ctx:[x,y]}`), and `viewsource63.js` opens Oracle's menu there (`w.menu`), so the menu cannot know a link was under it.
+1. **The page says what was clicked.** The same listener also sends, when the click was on or inside a link (`closest('a[href]')`,
+   and an `<area href>`), the link's resolved address (`a.href`, only `http:`, `https:`, `mailto:`, `tel:` and `ftp:` kept; never
+   `javascript:` or `data:`; at most 2,048 characters) and its text (at most 200 characters); on an image, the image's address
+   too; with a selection, that the selection is not empty. Websites can fake neither: only `isTrusted` clicks count, and the
+   address is checked again where it is used.
+2. **Oracle's menu on a link** (Chrome's order): Open link in new tab · Open link in new window · **Open link in new private
+   window** · **Open link in a Tor window** (as Oracle's Tor window opens: a fresh one if none is open) · separator · **Copy link
+   address** · Copy link text · separator · then the page's own items (View page source, from 1.6.3's Part 35) and **Inspect**
+   (Part 6, item 2: until it is built, the menu has no Inspect rather than an item that does nothing). On an image: Open image
+   in new tab · Copy image address · Save image as… (to Downloads, through Oracle's download path). With a selection: Copy ·
+   Search the web for "…" (Oracle's search engine). `mailto:` and `tel:` links: Copy email address / Copy phone number, and Open
+   with the account's mail or phone app.
+3. **Every engine:** Chromium mode's real tabs (the shell), Native (rudolf-native's Oracle window: the same menu drawn as the
+   page's, compared with Chromium's picture), and Lite (rudolf-webkit's tabs send the same message from WebKit's context-menu
+   signal, `WebKitHitTestResult` giving the link, image and selection). Oracle's own pages (about:, srcdoc) and the frames
+   fallback get the same items where they can know the link.
+4. **Private and Tor:** a link opened in a private or Tor window carries nothing from the window it came from (no referrer,
+   no cookies: the window's own profile, as private59.js and tor59.js already do). In a Tor window, "Open in new tab" stays in
+   Tor, and "Open in new window" (a normal one) asks first ("Open outside Tor? The site will see your address"). A Guest
+   account gets the same menu; its windows keep nothing.
+- **Tests:** shell2 (a stand-in shell sending the message): each item does what it says, the link's address checked
+  (`javascript:` refused), the private and Tor windows opened with the link and without a referrer; the real shell (a local test
+  page with a link, an image and text) right-clicked: the menu's items for each; Native's menu compared with Chromium's under the
+  2 % limit; Lite through rudolf-webkit.
+- **Who:** Freebuff (the menu, the three engines); Claude reviews the message from the page (it comes from websites) and the
+  Tor item.
+- **Owner's checklist:** right-click a link on YouTube and on a news site, on Native and Chromium mode: copy it, open it in a
+  new tab, a private window and a Tor window.
