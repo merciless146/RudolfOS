@@ -46,7 +46,7 @@
 #include <fprint.h>
 
 #ifndef RUDOLFD_CONFINE
-#define RUDOLFD_CONFINE "off"
+#define RUDOLFD_CONFINE "log"   /* (1.6.4 Part 11, item 2: rudolfd's default, rudolfd-confine.inc) */
 #endif
 static const char *P_ACCTS, *P_STORE, *P_RUN, *P_UNSUP, *P_USB;
 #define NFINGERS 10

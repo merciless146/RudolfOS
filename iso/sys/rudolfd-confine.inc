@@ -4,13 +4,14 @@
  * Part 11 moves its root work into rudolf-rootd's helpers; this puts what is left in the kernel's own confinement
  * (rudolf-confine.h: seccomp, Landlock, capabilities), behind a switch while it is new:
  *
- *   off  (the default): nothing changes.
- *   log  everything below is decided as with "on", but a system call the narrow list does not have is only written to
+ *   off  nothing changes (the default until 1.6.3).
+ *   log  (the default from 1.6.4: plan-1.6.4 Part 11, item 2) everything below is decided as with "on", but a system
+ *        call the narrow list does not have is only written to
  *        the kernel's audit log (rudolfd puts it in the health log: Security), Landlock and the capabilities' cut are
  *        left out (they cannot only log), and a request a window does not make is answered and noted. For a beta's
  *        first run: what "on" would refuse, without refusing it.
  *   on   refused (EPERM), and said in the health log.
- * Chosen by, the last one given winning: the build (RUDOLFD_CONFINE, "off"); the file /persist/etc/rudolf-confine
+ * Chosen by, the last one given winning: the build (RUDOLFD_CONFINE, "log"); the file /persist/etc/rudolf-confine
  * (one word; root's, so only an administrator's change from outside rudolfd or the owner's own beta sets it); the
  * start-up option rudolf.confine=WORD; RUDOLFD_CONFINE=WORD in the environment (the host tests).
  *
@@ -49,8 +50,13 @@
 #include "rudolf-confine.h"
 #include "rudolfd-confine-pure.h"
 #include "rudolfd-winapi.h"
+/* 1.6.4 Part 11, item 2: "log" by default from the first 1.6.4 beta (it refuses nothing: it writes down in the health log
+   and confine.log what "on" would refuse, so a beta cycle on the owner's computers and the QEMU check find every list too
+   narrow before item 3 makes it "on"). "off" stays one word away: /persist/etc/rudolf-confine (Recovery Mode can write it)
+   or rudolf.confine=off at the start. rudolf-rootd, rudolf-fprint and rudolf-fwupd read the same switch with the same
+   default (iso/qt/host/confine164_t.sh checks all four say the same). */
 #ifndef RUDOLFD_CONFINE
-#define RUDOLFD_CONFINE "off"
+#define RUDOLFD_CONFINE "log"
 #endif
 #ifndef CONFINE_FILE
 #define CONFINE_FILE PERSIST "/etc/rudolf-confine"
@@ -113,7 +119,7 @@ static int confine_request(int fd, const char *path)
 	if (cf_mode == CF_OFF || cf_narrow_on || !confine_is_narrow(path)) return 0;
 	/* the peer check reads the desktop's processes' /proc/PID/fd and /proc/PID/exe, which a Landlock domain may not
 	   (as ptrace): done now, its answer kept for this connection (peer_desktop keeps it), and the window found */
-	if (!strncmp(path, "/api/", 5) || !strcmp(path, "/") || !strcmp(path, "/index.html") || !strncmp(path, "/sp/", 4)) { peer_desktop(fd); cf_kind = confine_window_kind(); }   /* (/sp/: 1.6.3 Part 20 item 7, a saved page, the desktop's only) */
+	if (!strncmp(path, "/api/", 5) || !strcmp(path, "/") || !strcmp(path, "/index.html") || !strncmp(path, "/sp/", 4)) { peer_desktop(fd); peer_who_early(); cf_kind = confine_window_kind(); }   /* (/sp/: 1.6.3 Part 20 item 7, a saved page, the desktop's only) */
 	cf_narrow_on = 1;
 	int n = 0; while (CONFINE_NARROW[n] >= 0) n++;
 	if (cf_mode == CF_LOG) { if (cf_seccomp(CONFINE_NARROW, n, NULL, 0, 1, CF_LOG)) {} return 0; }

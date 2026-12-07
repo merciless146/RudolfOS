@@ -53,7 +53,7 @@ static pid_t prog_pid;
    No Landlock: both helpers mount (the drives; rudolf-update a release's layer, to read its keys), which a Landlock
    domain refuses. In "log" mode the calls are logged, not refused, and the capabilities are kept. */
 #ifndef RUDOLFD_CONFINE
-#define RUDOLFD_CONFINE "off"
+#define RUDOLFD_CONFINE "log"   /* (1.6.4 Part 11, item 2: rudolfd's default, rudolfd-confine.inc) */
 #endif
 #include "rudolf-rootd-confine.h"   /* HELPER_CAPS, CF_HELPER_DENY */
 static int confine_m = CF_OFF;

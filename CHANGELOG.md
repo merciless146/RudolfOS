@@ -15,6 +15,14 @@ Summary: Security hardening: every check run each week and before each beta, and
   started by hand, every job has a time limit, and every workflow names its token's permissions.
 - Added: **SECURITY.md** (1.6.4 Part 14, item 3): how to report a security problem privately (GitHub's private vulnerability
   reporting), what is in scope, the rules for testing, and what a reporter can expect.
+- Security: **rudolfd's confinement in log mode by default** (1.6.4 Part 11, items 1 and 2). The system service's
+  per-request confinement (seccomp, Landlock, capabilities), built in 1.6.1 and off until now, starts in **log** mode: it
+  refuses nothing, and writes down in System health (Security) and `confine.log` anything it would refuse when on, so a beta
+  cycle finds every list that is too narrow before it is switched on. `rudolf.confine=off` at the start or
+  `/persist/etc/rudolf-confine` still turn it off. Before this, the lists were made complete: every request the service has,
+  down to its sub-requests (467), is checked against what each window's code asks for (`winapi.py --audit`), and every narrow
+  request was run confined and unconfined with the same answers (`iso/qt/host/confine164_t.sh`); with it on, a refused program is
+  named in System health again (its name was read after the confinement, which no longer lets it read other processes).
 
 ## 1.6.3 (in progress)
 

@@ -131,6 +131,10 @@ static void peer_who(char *o, size_t n)
 	snprintf(o, n, ", %s, process %d, memory group %s", comm[0] ? comm : "?", pid, cg[0] ? cg : "?");
 }
 
+/* (1.6.4 Part 11: with the confinement "on", a narrow request's process may no longer read another process's /proc/PID/fd,
+   so the refused program is named before the narrow confinement, when peer_desktop has just refused it: peer_who_early) */
+static char peer_who_kept[220]; static int peer_who_have;
+static void peer_who_early(void) { if (peer_cached == 0 && !peer_who_have) { peer_who(peer_who_kept, sizeof peer_who_kept); peer_who_have = 1; } }
 /* refused: said in the health log at most once a minute (with the uid), never with anything the page holds */
 static void peer_refused(int fd, const char *path)
 {
@@ -139,7 +143,7 @@ static void peer_refused(int fd, const char *path)
 	/* (not while the computer is shutting down: the desktop is stopped first, and what is left asks once more) */
 	if (access(RUN "/power", F_OK) && (stat(T, &st) || now - st.st_mtime >= 60)) {
 		int w = open(T, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600); if (w >= 0) close(w);
-		char who[220]; peer_who(who, sizeof who);
+		char who[220]; if (peer_who_have) snprintf(who, sizeof who, "%s", peer_who_kept); else peer_who(who, sizeof who);
 		health_add("security", "a program that is not the desktop (Linux user %u%s) asked for %s: refused", peer_uid_seen, who, strncmp(path, "/api/", 5) ? "the desktop's page" : "the system API");
 	}
 	reply_err(fd, 403, "only Rudolf OS's desktop may use this");

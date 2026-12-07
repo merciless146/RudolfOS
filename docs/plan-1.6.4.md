@@ -569,9 +569,23 @@ only writes down what "on" would refuse. The rule here is the kernel's: **no fea
 1. **The lists made complete first.** `winapi.py` and `confinepure.py` audited against every request rudolfd has (the 2026-12-01
    audit found ~40 paths missing); every request's narrow list derived from its code, with a test per request that runs it
    confined and checks it does what it did unconfined.
+   **Built** (PR #1133, branch `confine164-log`, 2026-12-07): `winapi.py --audit` reads every request rudolfd has down to its
+   prefixes' sub-requests (467) and fails on one no window asks for unless it is named with who does (16: root, the tests, a
+   page not built yet), on a window's path that is none of rudolfd's requests (5 such, the .xlsx/.pptx readers' own `rd`,
+   dropped from the page's list), and on a call in the page whose path is a variable and is not reviewed (34 reviewed);
+   `iso/qt/host/confine164_t.sh` runs every narrow request (CONFINE_PURE, and CONFINE_ROOTD through rudolf-rootd) off, on and
+   log with the same answers, and each window's narrow requests as that window with "on", its lists read again from the
+   code. The narrow list is still one list of system calls for all narrow requests (each request's own list would be a
+   change to rudolfd-confine.inc's layer 2, left to item 3 if the beta cycle shows a need).
 2. **Log mode by default in the first 1.6.4 beta.** The build's default becomes `log`. Every refusal "on" would have made goes
    to the health log and `confine.log` (program, request, call or path); a QEMU check walks the desktop's features in log mode
    (the page tests, the native apps, the Linux apps, Wine, the Library, updates, Recovery's hand-off) and fails on any entry.
+   **Built** (#1133): the build's default is `log` in rudolfd, rudolf-rootd, rudolf-fprint and rudolf-fwupd; the
+   Confinement check (`confine-check.yml`) compares rudolfd's host tests off, on and log, and its QEMU runs in log mode
+   (t160 on the release's kernel and on one with Landlock, r161's walk of the root helpers' requests) fail on any line of
+   what "on" would refuse. Not yet in that walk: the page tests, native apps, Linux apps, Wine and the Library inside QEMU
+   (the first 1.6.4 beta's log on the owner's computers is item 3's measure). Landlock cannot only log, so in log mode a
+   write outside a narrow request's folders is not written down; the host test's "on" run of every narrow request covers it.
 3. **Every entry fixed, then on.** Each logged refusal is either a list that was too narrow (widened to exactly what the request
    needs) or a request doing something it should not (fixed in the request). Only when a whole beta cycle on the owner's
    computers and the QEMU check log nothing does the default become `on`, betas first, then stable.
@@ -820,7 +834,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 ### Stage A: agent-only, by priority
 1. **Part 14, items 1 and 3** -- the full sweep on a schedule and before every beta, and SECURITY.md (Freebuff): first, since
    it protects everything after it. **Built** (PR on branch `fullsweep-security`, by Claude in Freebuff's place, the owner 2026-12-07).
-2. **Part 11, items 1 and 2** -- the request lists completed, then log mode by default in the first 1.6.4 beta (Claude). Item 3
+2. **Part 11, items 1 and 2** -- the request lists completed, then log mode by default in the first 1.6.4 beta (Claude).
+   **Built** (#1133). Item 3
    (on by default) follows once a beta cycle logs nothing.
 3. **Part 12** -- the fresh confirmation and its switch (Claude; Settings' row Freebuff).
 4. **Part 8, items 1 and 2** -- what the file key seals, listed from the code first; then "Make a new file key…" built and
