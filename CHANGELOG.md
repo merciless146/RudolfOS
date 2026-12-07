@@ -21,7 +21,8 @@ Summary: Security hardening: every check run each week and before each beta, and
   cycle finds every list that is too narrow before it is switched on. `rudolf.confine=off` at the start or
   `/persist/etc/rudolf-confine` still turn it off. Before this, the lists were made complete: every request the service has,
   down to its sub-requests (467), is checked against what each window's code asks for (`winapi.py --audit`), and every narrow
-  request was run confined and unconfined with the same answers (`iso/qt/host/confine164_t.sh`).
+  request was run confined and unconfined with the same answers (`iso/qt/host/confine164_t.sh`); with it on, a refused program is
+  named in System health again (its name was read after the confinement, which no longer lets it read other processes).
 
 ## 1.6.3 (in progress)
 

@@ -84,8 +84,12 @@ except Exception: print(re.sub(r"[0-9]+", "N", s.strip())[:160].replace("\n", " 
 walk() { # mode kinds -> $T/ans.MODE
 	: > $T/ans.$1; while read -r k mt p b; do case " $2 " in *" $k "*) ;; *) continue;; esac; echo "$k $mt $p => $(ask $k $mt $p $b)" >> $T/ans.$1; done < $T/reqs; }
 # (a narrow request's process: the connection's, a child of rudolfd; its filters read while it waits on events/wait)
-narrowed() { rm -f /run/rudolf/events; curl -s -m 30 -H "X-Rudolf-Token: $TOK" "http://127.0.0.1:8080/api/events/wait" > /dev/null & HP=$!; M=$RDP
-	w8 "[ -n \"\$(pgrep -P $M rudolfd)\" ]" 40; C=$(pgrep -P $M rudolfd | head -1); grep '^Seccomp_filters:' /proc/$C/status | cut -f2; kill $HP 2>/dev/null; wait $HP 2>/dev/null; }
+narrowed() { M=$RDP; for try in 1 2 3; do rm -f /run/rudolf/events
+	curl -s -m 30 -H "X-Rudolf-Token: $TOK" "http://127.0.0.1:8080/api/events/wait" > /dev/null & HP=$!
+	# (the wait ends at once when an event is already there, as rudolfd's own start may leave one: then asked again)
+	w8 "[ -n \"\$(pgrep -P $M rudolfd)\" ] || ! kill -0 $HP 2>/dev/null" 40; f=
+	for C in $(pgrep -P $M rudolfd); do f=$(grep '^Seccomp_filters:' /proc/$C/status 2>/dev/null | cut -f2); [ -n "$f" ] && break; done
+	kill $HP 2>/dev/null; wait $HP 2>/dev/null; [ -n "$f" ] && { echo "$f"; return; }; done; }
 
 for md in off on log; do start "RUDOLFD_CONFINE=$md" "$T/rudolfd"; [ $md = on ] && NF=$(narrowed); walk $md pure; stop; done
 d=$(diff $T/ans.off $T/ans.on)
