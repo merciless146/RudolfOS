@@ -72,7 +72,7 @@ win() { rm -f $T/w.pid $T/w.pid.go; env PYTHONHOME=/usr $1 $T/cl.py "$2" "$TOK" 
 # off
 start "RUDOLFD_CONFINE=off" "$T/rudolfd"; M=$(rdpid)
 c1=$(api ping); held; s=$(st $C Seccomp); kill $HP 2>/dev/null
-ok "8. off (the default): no filter on rudolfd or its requests, no word of it in the health log" "$([ "$(st $M Seccomp)" = 0 ] && [ "$s" = 0 ] && [ "$c1" = 200 ] && ! health | grep -q confinement && echo 1)" "main=$(st $M Seccomp) req=$s ping=$c1 $(health | tail -2)"
+ok "8. off: no filter on rudolfd or its requests, no word of it in the health log" "$([ "$(st $M Seccomp)" = 0 ] && [ "$s" = 0 ] && [ "$c1" = 200 ] && ! health | grep -q confinement && echo 1)" "main=$(st $M Seccomp) req=$s ping=$c1 $(health | tail -2)"
 stop
 
 # on

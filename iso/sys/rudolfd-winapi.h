@@ -196,6 +196,9 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"home/mkdir",
 	"home/read",
 	"home/recovered",
+	"home/rekey",
+	"home/rekey/cancel",
+	"home/rekey/commit",
 	"home/rename",
 	"home/restore",
 	"home/tree",
@@ -293,7 +296,6 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"power",
 	"power/set",
 	"power/status",
-	"ppt/presentation.xml",
 	"print/cancel",
 	"print/find",
 	"print/info",
@@ -432,10 +434,6 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"wine/decline",
 	"wine/old",
 	"wine/old*",
-	"xl/_rels/workbook.xml.rels",
-	"xl/sharedStrings.xml",
-	"xl/styles.xml",
-	"xl/workbook.xml",
 	NULL
 };
 static const char *const WINAPI_SHELL[] = {   /* the native shell, rudolf-native itself */

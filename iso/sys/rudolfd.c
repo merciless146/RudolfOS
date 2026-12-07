@@ -50,6 +50,7 @@
 #include <sys/vfs.h>
 #include <sys/mman.h>
 #include <sys/statvfs.h>
+#include <sys/xattr.h>
 #include <sys/sysinfo.h>
 #include <sys/utsname.h>
 #include <sys/reboot.h>
@@ -5108,6 +5109,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-desktop.inc"   /* 1.5.9: the native desktop's API (plan Part 12) */
 #include "rudolfd-fido.inc"      /* 1.6.1: security keys that unlock the files (plan-1.6.1 Part 18) */
 #include "rudolfd-fprint.inc"    /* 1.6.3: fingerprint readers (plan-1.6.3 Part 2) */
+#include "rudolfd-rekey.inc"     /* 1.6.4: a new file key for the signed-in account (plan-1.6.4 Part 8, item 2) */
 #include "rudolfd-fw.inc"        /* 1.6.3: device firmware, seen and not touched (plan-1.6.3 Part 32) */
 #include "rudolfd-peer.inc"      /* 1.5.9: only the desktop gets the page and the API (plan Part 15.1) */
 #include "rudolfd-users.inc"     /* 1.5.9: each account is its own Linux user (plan Part 15.3) */

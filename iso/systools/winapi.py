@@ -65,7 +65,10 @@ def page_paths():
             v = m.group(2)
             if v in exact: found.setdefault(v, rel + ' (a string)')
             elif any(v.startswith(x) and len(v) > len(x) for x in pre): found.setdefault(v, rel + ' (a string)')
-    return found
+    # (1.6.4 Part 11) only rudolfd's own requests: the page has functions of its own named rd (the .xlsx and .pptx readers' rd
+    # reads a file in the zip: rd('xl/workbook.xml')), which are no request and would only widen the list
+    ex, px, _ = requests_all()
+    return {p: w for p, w in found.items() if is_request(p, ex, px)}
 
 def shell_paths():
     s = open(os.path.join(TOP, 'iso', 'sys', 'rudolf-native.c')).read(); found = {}
@@ -154,7 +157,158 @@ static const char *const WINAPI_APPS_EXE[] = {{   /* their programs (/usr/bin/ru
 }};
 '''
 
+# ---- 1.6.4 Part 11, item 1 (was Part 20): the lists made complete, and kept so (--audit; confine164_t.sh runs it)
+# rudolfd's requests down to the sub-requests of its prefixes (api()'s `strncmp(p, "vault/", 6)` hands on to api_vault(r,
+# p + 6, ...), which compares its own `what` with "list", "unlock" ...): each prefix's handler, or its block in api(), read
+# for what it compares the rest of the path with. A prefix whose handler reads the rest in another way is read as a whole.
+def subrequests():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import confinepure as C
+    raw = C.load(); src = C.strip(raw); fns = C.functions(src, raw)
+    sig = {}
+    for m in re.finditer(r'^(?:static\s+|inline\s+)*[A-Za-z_][\w \t\*]*?\b([A-Za-z_]\w*)\s*\(([^;{}]*)\)\s*\{', src, re.M):
+        sig[m.group(1)] = [a.strip() for a in raw[m.start(2):m.end(2)].split(',')]
+    api = fns['api']; sapi = C.strip(api); lines = api.split('\n'); slines = sapi.split('\n')
+    lit = lambda var, body: set(re.findall(r'str(?:n?)cmp\(\s*' + re.escape(var) + r'\s*,\s*"([a-z0-9_/.-]*)"', body))
+    subs = {}; i = 0
+    while i < len(lines):
+        pm = re.findall(r'!strncmp\(p, "([^"]*)"', lines[i])
+        if not pm: i += 1; continue
+        blk = lines[i]; d = slines[i].count('{') - slines[i].count('}'); j = i
+        while d > 0 and j + 1 < len(lines):
+            j += 1; blk += '\n' + lines[j]; d += slines[j].count('{') - slines[j].count('}')
+        got = set()   # (what is compared, where in the path it starts: the N of p + N, or 0 for the whole path)
+        # handlers given the rest of the path (p + N, or p[K] ? p + N : "") or the whole of it (p)
+        for f, arg in re.findall(r'\b(\w+)\(r, (p(?:\[\d+\] \? p \+ \d+ : "")?(?: \+ \d+)?)[,)]', blk):
+            if f not in sig or len(sig[f]) < 2 or f not in fns: continue
+            par = re.findall(r'(\w+)\s*$', sig[f][1])[0]; n = re.findall(r'p \+ (\d+)', arg); n = int(n[-1]) if n else 0
+            if n and re.search(r'\b' + par + r'\+\+', fns[f]): n += 1   # (api_keys: "/" checked, then w++)
+            got |= {(x, n) for x in lit(par, fns[f])}
+        # a block of its own: a variable set from p + N, and p + N compared directly
+        for v, n in re.findall(r'\b(\w+) = p \+ (\d+);', blk): got |= {(x, int(n)) for x in lit(v, blk)}
+        got |= {(x, int(n)) for n, x in re.findall(r'str(?:n?)cmp\(p \+ (\d+), "([a-z0-9_/.-]*)"', blk)}
+        got |= {(x, 0) for x in lit('p', blk)}
+        for pre in pm:
+            s = subs.setdefault(pre, set())
+            for x, n in got:
+                if not n:
+                    if x.startswith(pre) and x != pre: s.add(x)
+                elif x and n <= len(pre) + 1: s.add((pre + '/')[:n] + x)
+        i = j + 1
+    return subs
+
+def requests_all():
+    """(exact names, prefix names) of every request rudolfd has: api()'s own, and its prefixes' sub-requests"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import confinepure as C
+    names = {n for n, _ in C.classify()[0]}; subs = subrequests()
+    exact = {n for n in names if not n.endswith('*')}
+    for s in subs.values(): exact |= s
+    return exact, sorted(n[:-1] for n in names if n.endswith('*')), subs
+
+def is_request(p, exact=None, pre=None):
+    """is a window's path (a prefix when it ends in *) one of rudolfd's requests?"""
+    if exact is None: exact, pre = api_names()
+    q = p[:-1] if p.endswith('*') else p
+    if q in exact or any(q.startswith(x) for x in pre): return True
+    return p.endswith('*') and any(n.startswith(q) for n in exact)
+
+# the requests no window of the desktop asks for, each with who does (the audit fails on one that is in neither, so a request
+# a window asks for in a way the readers above cannot see is found here, before "on" refuses it)
+ASKED_BY_NONE = {
+    'csp/report': "the browser itself (the page's Content-Security-Policy report-uri; its GET, the counts, by the host tests)",
+    'download/*': 'kept for 1.4-era links into Downloads (/api/download/NAME); no window of 1.6 asks for it',
+    'fw/*': "1.6.3 Part 32's firmware list, read-only; its Settings page (Freebuff's) is not built yet",
+    'fw/list': "(as fw/*)",
+    'ai/load': 'the QEMU update test (iso/qt/upd_t.py) and root; no window',
+    'ai/settings': 'the QEMU update test (iso/qt/upd_t.py) and root; no window',
+    'debian/settings': 'rudolf-debian (root, iso/sys/rudolf-debian.c)',
+    'debian/tools': 'rudolf-debian tools (root, iso/sys/rudolf-debian.c)',
+    'dl/quarantine': "the quarantine's listing; the page reads it through dl/file's from=quarantine",
+    'duel/status': "the host test duel162_t.sh; the page's Duel asks host, find and stop",
+    'orawin/state': "the QEMU test of Oracle's encrypted windows; the page asks orawin/session and orawin/open",
+    'shares/kept': 'the QEMU test shares62_q.py; the page asks shares/list, open, close, found and forget',
+    'home/stat': "the host test homesess163_t.sh; the page's files ask home/list, read and tree",
+    'gpu/driver/install': "the host test gpudrv163_t.sh (1.6.3 Part 19: NVIDIA's driver); the page asks gpu/driver/set",
+    'gpu/driver/use-open': '(as gpu/driver/install)', 'gpu/driver/offered': '(as gpu/driver/install)',
+}
+# the places in the page whose path is a variable (or made in a way the reader above cannot follow), each reviewed: where the
+# path comes from, and that every value it can take is in WINAPI_PAGE (the audit fails on a new one, and on one that is gone)
+PAGE_VAR_SITES = {
+    ('core25.js', 'rd(p'): "rdPost's own body: rdPost(p, body) is read as rd's (WRAP)",
+    ('core25.js', "rd(wait?'events/wait':'events'"): 'events, events/wait (PAGE_DYNAMIC)',
+    ('core25.js', "fetch('/api/'+path"): "rd itself (WRAP: every rd('...') is read)",
+    ('fido61.js', 'fidoReq(path'): 'fidoTouchReq passes its own path on: its callers are read (WRAP)',
+    ('fido61.js', "fetch('/api/'+path"): 'fidoReq itself (WRAP)',
+    ('format163.js', "fetch('/api/'+p"): "fmtApi: drives/format (PAGE_DYNAMIC) and its literal callers ('drives/...' strings)",
+    ('linux26.js', "lxApi(cur&&cur.shown?'apps/desktop':'apps/show?w"): 'apps/desktop, apps/show (PAGE_DYNAMIC)',
+    ('linux26.js', "fetch('/api/'+path"): 'lxApi itself (WRAP)',
+    ('print25.js', "fetch('/api/'+path"): 'prJSON itself (WRAP)',
+    ('shares62.js', "fetch('/api/'+p"): "shApi: its callers' 'shares/...' strings (read as strings: shares/* is a prefix of rudolfd's)",
+    ('blzdev60.js', "blzdApi(path+(path.includes('?'"): "blzdApi's retry of its own path: ai/dev/* (WRAP's prefix)",
+    ('boot30.js', "rdPost(w.kind=='windows'?'bootmenu/windows?n='+w"): 'bootmenu/windows, bootmenu/next (strings)',
+    ('oneapp59.js', "rdPost((wn?'bootmenu/windows?n=':'bootmenu/next?"): 'bootmenu/windows, bootmenu/next (strings)',
+    ('pkg25.js', 'rdPost(path'): "pkgJob: pkg/install, remove, refresh, update (strings; lib52.js's `pkg/${what}`: install or remove)",
+    ('scan62.js', 'rd(path'): 'scanBlob: scan/page, scan/save (strings)',
+    ('tm26.js', 'rd(p'): "Task Manager's get(): clientlog, info, processes, stats, system, wifi/status (strings)",
+    ('vpn62.js', 'rdPost(path'): 'vpn/on, vpn/off (the ternary above it: strings)',
+    ('vpn62.js', "rdPost(what=='remove'?'vpn/remove':'vpn/set'"): 'vpn/remove, vpn/set (strings)',
+    ('vpn62.js', "rdPost(v.on?'vpn/off':'vpn/on?id='+encodeURIComp"): 'vpn/off, vpn/on (strings)',
+    ('web25.js', "rdPost(WEB_SHOWN?'web/hide':'web/show'"): 'web/hide, web/show (PAGE_DYNAMIC)',
+    ('ws163.js', 'rdPost(p'): 'wsApi: apps/hold, apps/release (strings; apps/* is a prefix of the page)',
+    ('xfer61.js', 'rd(q'): "fs/write (q = 'fs/write?path=...': a string)",
+    ('xfer61.js', "rd(q+'&part='+off+(fin?'&final=1':''"): 'fs/write in pieces (as above)',
+    ('xframe62.js', 'lxApi(q'): 'apps/show, apps/desktop (strings)',
+    # (functions of the page's own that are named rd and are not rudolfd's: never a request)
+    ('base_v24.html', 'rd(s[0]'): "Solitaire's rd (a red card), not rudolfd's", ('base_v24.html', 'rd(t.c'): "Solitaire's rd",
+    ('base_v24.html', 'rd(a'): "a class's own rd method, not rudolfd's",
+    ('office45.js', 'rd(o'): "the chart dialog's own rd (reads its fields)", ('ppro45.js', 'rd(d'): "the dialogs' own rd (their fields)",
+    ('spro45.js', 'rd(d'): "the chart dialog's own rd", ('pprof45.js', 'rd(path'): "the .pptx reader's rd (a file in the zip)",
+    ('pprof45.js', "rd(dir+'_rels/'+name+'.rels'"): "the .pptx reader's rd", ('pprof45.js', 'rd(nr.t'): "the .pptx reader's rd",
+    ('sprof45.js', 'rd(p'): "the .xlsx reader's rd (a file in the zip)",
+}
+PAGE_WRAPPERS = ('rd', 'rdPost', 'fidoReq', 'fidoTouchReq', 'prJSON', 'lxApi', 'blzdApi')
+
+def page_var_sites():
+    out = {}
+    for f in sorted(glob.glob(os.path.join(TOP, 'desktop', '*.js')) + glob.glob(os.path.join(TOP, 'desktop', '*.html'))):
+        s = open(f, errors='replace').read(); b = os.path.basename(f)
+        for m in re.finditer(r'(?<![\w.$])(' + '|'.join(PAGE_WRAPPERS) + r')\(\s*(?![\'"`)])([^,)]{0,60})', s):
+            if re.search(r'function\s*$', s[max(0, m.start() - 20):m.start()]): continue   # (a definition)
+            out.setdefault((b, (m.group(1) + '(' + m.group(2).strip())[:48]), s.count('\n', 0, m.start()) + 1)
+        for m in re.finditer(r"""fetch\(\s*['"`]/api/['"`]\s*\+\s*(\w+)""", s):
+            out.setdefault((b, "fetch('/api/'+" + m.group(1)), s.count('\n', 0, m.start()) + 1)
+    return out
+
+def audit():
+    exact, pre, subs = requests_all()
+    h = open(OUT).read()
+    lst = lambda n: re.findall(r'"([^"]+)"', h.split(n + '[]')[1].split('NULL')[0])
+    W = {'page': lst('WINAPI_PAGE'), 'shell': lst('WINAPI_SHELL'), 'apps': lst('WINAPI_APPS')}
+    allw = sum(W.values(), [])
+    def asked(n):
+        q = n[:-1] if n.endswith('*') else n
+        return any(w == q or (w.endswith('*') and q.startswith(w[:-1])) or (n.endswith('*') and w.startswith(q)) for w in allw)
+    bad = []
+    names = sorted(exact | {x + '*' for x in pre})
+    for n in names:
+        if not asked(n) and n not in ASKED_BY_NONE: bad.append(f'  asked for by no window, and not named in ASKED_BY_NONE: {n}')
+    for n in sorted(ASKED_BY_NONE):
+        if n not in names: bad.append(f'  ASKED_BY_NONE names {n}, which rudolfd no longer has')
+        elif asked(n): bad.append(f'  ASKED_BY_NONE names {n}, which a window now asks for (take it out)')
+    for w, L in W.items():
+        for p in L:
+            if not is_request(p, exact, pre): bad.append(f'  the {w} list has {p}, which is none of rudolfd\'s requests')
+    sites = page_var_sites()
+    for k, line in sorted(sites.items()):
+        if k not in PAGE_VAR_SITES: bad.append(f'  desktop/{k[0]}:{line}: {k[1]}... has a path the reader cannot follow: review it (PAGE_VAR_SITES)')
+    for k in sorted(set(PAGE_VAR_SITES) - set(sites)): bad.append(f'  PAGE_VAR_SITES has {k}, which is no longer in the page')
+    nsub = sum(len(v) for v in subs.values())
+    return bad, f'{len(names)} requests ({nsub} of them sub-requests of {len(subs)} prefixes), {len(names) - len(ASKED_BY_NONE)} asked for by a window, {len(ASKED_BY_NONE)} by root or no one; {len(sites)} page calls with a variable path, reviewed'
+
 if __name__ == '__main__':
+    if '--audit' in sys.argv:
+        bad, what = audit()
+        if bad: print('\n'.join(bad)); print(f'winapi audit: {len(bad)} to see to ({what})'); sys.exit(1)
+        print(f'winapi audit: complete: {what}'); sys.exit(0)
     page, shell = page_paths(), shell_paths()
     if '--list' in sys.argv:
         for p, w in sorted(page.items()): print('page ', p, w)

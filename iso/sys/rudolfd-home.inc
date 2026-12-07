@@ -242,9 +242,13 @@ static int owm_umount(const char *acct, int *held);
 static int owm_unseal(const char *acct);
 static void owm_restart(const char *acct);
 static void exw_close(const char *acct);   /* 1.6.3 (Part 7 step 3, rudolfd-extwin.inc): its Chromium window closed at sign-out */
+/* 1.6.4 (Part 8, item 2: rudolfd-rekey.inc) a new file key: the change settled at the account's next sign-in */
+static int rk_unlock(const char *acct, const unsigned char *key, const uint8_t id[16], int session, uint8_t use[16], char *err, size_t en);
+static void rk_promote(const char *acct);
 /* 0 ok; otherwise an HTTP status and err */
 static int home_unlock(const char *acct, const unsigned char *key, int session, char *err, size_t en, int *made)
 {
+	if (!root_home_here && home_acct_ok(acct)) rk_promote(acct);   /* (1.6.4 Part 8: a new file key the account's record has already is kept) */
 	if (root_home_fwd()) return root_home_unlock(acct, key, session, home_uid, err, en, made);   /* (1.6.1 Part 11: rudolfd-roothome.inc) */
 	if (made) *made = 0;
 	if (!home_acct_ok(acct) || !strcmp(acct, "guest") || !strcmp(acct, "shared")) { snprintf(err, en, "bad account"); return 400; }
@@ -258,6 +262,10 @@ static int home_unlock(const char *acct, const unsigned char *key, int session, 
 	unsigned char id[FSCRYPT_KEY_IDENTIFIER_SIZE]; memcpy(id, a->key_spec.u.identifier, sizeof id);
 	explicit_bzero(a, sizeof *a + 64); free(a);
 	if (rc) { close(rfd); snprintf(err, en, "the key could not be added (%s)", er == ENOTTY || er == EOPNOTSUPP ? "the drive is not prepared for encryption" : strerror(er)); return er == ENOTTY || er == EOPNOTSUPP ? 409 : 500; }
+	/* (1.6.4 Part 8, item 2) a new file key being made: settled here, before the folder is opened (rudolfd-rekey.inc) */
+	{ uint8_t use[16]; int rs = rk_unlock(acct, key, id, session, use, err, en);
+	  if (rs) { close(rfd); home_key_remove(id, NULL); return rs; }
+	  memcpy(id, use, sizeof id); }
 	int d = openat(rfd, acct, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	if (d < 0 && errno == ENOENT) {
 		/* the first time: the folder, with this key's policy, and the usual folders inside */
@@ -577,6 +585,8 @@ static void home_admit(struct req *r, const char *acct)
 	str s = {0}; sadd(&s, "{\"ok\":true,\"t\":\"%s\"}", hx); explicit_bzero(hx, sizeof hx); reply_json(r->fd, &s);
 }
 
+static void rk_api(struct req *r, const char *acct, const char *sub, int post);   /* (1.6.4 Part 8, item 2: rudolfd-rekey.inc) */
+static void rk_reply_replaced(struct req *r, const char *acct, const char *err);
 static void api_home(struct req *r, const char *what, int post)
 {
 	if (!*what && !post) {
@@ -613,6 +623,7 @@ static void api_home(struct req *r, const char *what, int post)
 	/* 1.5.9 (15.3): what is made in the account's folder belongs to its own Linux user (each request is a process) */
 	{ unsigned u = au_uid(acct); if (u) home_uid = (int)u; }
 	if (!strcmp(what, "admit")) { if (!post) reply_err(r->fd, 405, "use POST"); else home_admit(r, acct); return; }   /* (1.6.3 Part 25) */
+	if (!strcmp(what, "rekey") || !strncmp(what, "rekey/", 6)) { rk_api(r, acct, what + 5, post); return; }   /* (1.6.4 Part 8, item 2) */
 	if (!strcmp(what, "unlock")) {
 		if (!post) { reply_err(r->fd, 400, "use POST"); return; }
 		const char *sq = qparam(r->query, "session"); int session = sq && !strcmp(sq, "1");
@@ -621,7 +632,9 @@ static void api_home(struct req *r, const char *what, int post)
 		for (int i = 0; i < 64; i++) { int a = hexval(h[2 * i]), b = hexval(h[2 * i + 1]); if (a < 0 || b < 0) { explicit_bzero(key, sizeof key); reply_err(r->fd, 400, "bad key"); return; } key[i] = a << 4 | b; }
 		explicit_bzero(r->body, r->blen);
 		char err[200] = ""; int made = 0, st = home_unlock(acct, key, session, err, sizeof err, &made); explicit_bzero(key, sizeof key);
-		if (st) { if (st == 403) health_add("vault", "an account's folder was not opened: the key did not match"); reply_err(r->fd, st, err); return; }
+		if (st) { if (st == 403) health_add("vault", "an account's folder was not opened: the key did not match");
+			if (st == 409 && strstr(err, "file key was replaced")) { rk_reply_replaced(r, acct, err); return; }   /* (1.6.4 Part 8: the new key's box, for the page) */
+			reply_err(r->fd, st, err); return; }
 		if (session) fp_signed_in(acct);   /* (1.6.3 Part 2: the sign-in, with the password: a finger may unlock from now on) */
 		/* stage 4: "made" when the folder is new (the desktop then fills it from a restored backup, if it has one) */
 		{ int rt = home_root_fd(acct); if (rt >= 0) { rec_sweep(rt); close(rt); } }   /* 1.5.7: recovered items older than 7 days */

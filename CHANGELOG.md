@@ -5,16 +5,30 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
-Summary: Security hardening: every check run each week and before each beta, and a private way to report a
-  vulnerability.
+Summary: Security hardening: every check run each week and before each beta, a private way to report a
+  vulnerability, and a new file key for an account.
 - Developers: **the full sweep** (1.6.4 Part 14, item 1): `.github/workflows/full-sweep.yml` runs every check workflow on a
   branch at main's head, on Saturdays and by hand, and writes one summary (passed; failed with its first failing step; still
   running) as the run's summary and an artifact; a beta is built only from a commit whose sweep is green. What it runs is read
   from each workflow (`iso/systools/fullsweep.py classify`): never the release workflow, and only workflows whose token can
   write nothing. Every three hours it also cancels queued runs of commits their branch has moved past. Every check can now be
   started by hand, every job has a time limit, and every workflow names its token's permissions.
+- Added: **a new file key** (1.6.4 Part 8, items 1 and 2; rudolfd's and the page's half, Settings' row to follow): an account can
+  replace the key its files are encrypted with, so a copy of the disk made from then on does not open with the old one. Its
+  files, websites and fingerprints move under the new key at its next sign-in, before anything of it runs; a power cut at any
+  step is finished or undone at the next sign-in, never mixed. The password's, the administrators' and the security keys'
+  copies are made for the new key. It needs the password (and a security key when they are required) and as much free space
+  as the files take.
 - Added: **SECURITY.md** (1.6.4 Part 14, item 3): how to report a security problem privately (GitHub's private vulnerability
   reporting), what is in scope, the rules for testing, and what a reporter can expect.
+- Security: **rudolfd's confinement in log mode by default** (1.6.4 Part 11, items 1 and 2). The system service's
+  per-request confinement (seccomp, Landlock, capabilities), built in 1.6.1 and off until now, starts in **log** mode: it
+  refuses nothing, and writes down in System health (Security) and `confine.log` anything it would refuse when on, so a beta
+  cycle finds every list that is too narrow before it is switched on. `rudolf.confine=off` at the start or
+  `/persist/etc/rudolf-confine` still turn it off. Before this, the lists were made complete: every request the service has,
+  down to its sub-requests (467), is checked against what each window's code asks for (`winapi.py --audit`), and every narrow
+  request was run confined and unconfined with the same answers (`iso/qt/host/confine164_t.sh`); with it on, a refused program is
+  named in System health again (its name was read after the confinement, which no longer lets it read other processes).
 - Security: **Trusted Types, reported** (1.6.4 Part 1, item 1): the desktop page's third wall. The page makes its three policies
   first (`desktop/tt64.js`: `rudolf-doc`, only through the sanitizer; `rudolf-ui`, the page's own templates with every value
   escaped, `ttUi`; `rudolf-url`, only the page's own scripts and workers), and rudolfd sends Trusted Types as

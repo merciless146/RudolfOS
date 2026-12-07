@@ -451,6 +451,34 @@ Claude's: rudolfd, the keys and the account's files. Settings' page and rows may
 
    The list goes into this part before item 2 starts. Anything left off the list would stay sealed under the old key and be
    lost.
+   **Listed from the code (2026-12-07, before item 2's code; Claude, the scheduled task's track B).** The file key (FK, 32 random
+   bytes) is used in three ways, and nothing else of the system is made from it:
+   - **Made into the folders' key.** One fscrypt v2 key, HKDF-SHA-512(FK, salt "rudolf-os home folder", info the account's id)
+     (home56.js `hdKeyHex`; rudolfd-desktop.inc's native sign-in does the same), opens three folders, all under the same policy:
+     - the home folder, `PERSIST/accounts/ID` (rudolfd-home.inc `home_unlock`): Documents, Pictures, Music, Videos, Desktop,
+       Downloads (the account's own; the large downloads' store is the vault's, not this), `.Trash`, `.Recovered` and `.rudolf`
+       (the account's own settings there, "Keep my websites encrypted" among them), and, because it is the account's Linux
+       user's home (rudolfd-users.inc `au_session_start`), its Linux apps' files and its keyring (Oracle's saved passwords,
+       rudolfd-webpw.inc, and the apps' secrets, keyring60.js);
+     - its Oracle folder, `PERSIST/oracle/ID` (rudolfd-home.inc `oweb_open`): Oracle's own window's profile (`chromium`,
+       oraenc60.js, rudolfd-desktop.inc `orawin`) and the page's tabs' websites (`inpage`, rudolfd-webmount.inc);
+     - its fingerprints, `PERSIST/fprint/ID` (rudolf-fprint.c).
+   - **Used as a key itself** (AES-256-GCM, the page's `KEY`, records marked `k:'f'`): the `home:ID` record in the page's database
+     (C:'s files of an account from before 1.5.6; for one on the disk, the copy kept 7 days after the move, `a.oldHome`):
+     core25.js `homeSave`, oneapp59.js `oaHomeNow` (the one-app pages), home56.js `backupBlob` (written into a backup), acct50.js
+     `acOpenHome`/`acSaveOthers` (an administrator's view of it).
+   - **Sealed for the ways in:** the password's copy, `a.fk` (with the password's key: acct50.js, core25.js); each administrator's
+     copy, `a.ak[ADMIN]` (ECDH to the administrator's public key: acct50.js `acWrapAll`); the security keys' copy, `fk` in
+     `PERSIST/etc/fido/ID.json` (with the keys' secret and the password's: rudolfd-fido.inc).
+   - **Held only while signed in** (memory and RUN, gone at a restart): the page's `FKRAW`; `RUN/native-session` (Native's session,
+     given to the one-app pages: rudolfd-desktop.inc); `RUN/orawin-session` and the Tor window's session (Standard's Oracle and Tor
+     windows: oraenc60.js, tor59.js); `RUN/home-keys/ID` (the key's identifier only).
+   Not sealed with the file key, so unchanged by a new one: the administrator's private key (`a.priv`, the password's key; `pv`
+   in the keys' record, the keys' secret), the keys' boxes (`fks`, `kp`), the authenticator's secret (`a.otp`), the vault's data
+   key (Debian, Flatpak apps, the large downloads: each account's password), "Encrypt my data". **One copy item 2 cannot reach:**
+   a backup made before the change has the old `a.fk` and the old `home:` record; restored over the account after the change, the
+   old key no longer opens its folder (the files are not lost: the new key still opens them, but the restored record does not
+   have it). Left for the owner's decision (a kept note of the new key's box for such a restore, or a warning at the restore).
 2. **Make a new file key: User Settings › Sign-in options › "Make a new file key…"**, for the signed-in account only.
    - **Asked for:** the password, and one of the account's security keys when keys are required.
    - **Said first:**
@@ -472,6 +500,16 @@ Claude's: rudolfd, the keys and the account's files. Settings' page and rows may
      - System health records it, with no value in it.
    - **Never offered:** on Guest; to an administrator for another account (that needs the account's own files open); while
      a Linux, Windows or Debian program of the account is running (it is asked to close them first).
+   - **Built (2026-12-07, PR #1134, branch `rekey164`; Claude's half): rudolfd's requests `home/rekey`, `home/rekey/commit`,
+     `home/rekey/cancel` (iso/sys/rudolfd-rekey.inc) and the page's records (desktop/rekey64.js `rkMake`, `rkInfo`).** One
+     change from the steps above, for safety: the files are moved at the account's **next sign-in**, before anything of the
+     account runs (no program, no Linux user's session, no Oracle window has a file open then), not while it is signed in; so
+     nothing has to be closed first, and the dialog signs the account out once the change is kept. Steps a, c and d happen at
+     the request (the old key opened from the account's own copies with the password, never taken from the page; the space
+     checked first); b and e at the sign-in. A journal holds the old key sealed under the new one only. Tested on test
+     accounts (iso/qt/host/rekey164_t.sh). **Freebuff's half:** the row in User Settings › Sign-in options and its dialog
+     (what it says first: `rkInfo()`'s `need`/`free`; the password and, when asked, a touch: `rkMake(pw, {touch})`; then
+     `userLogout()`); the same row on Native's Settings.
 3. **(Moved to 1.6.3 as its Part 30 on 2026-12-05.)**
 - **Tests:**
   - a host test of item 2's request on a loop-mounted ext4 with fscrypt: files, modes, links and a 1 GB file kept; the old
@@ -586,9 +624,23 @@ only writes down what "on" would refuse. The rule here is the kernel's: **no fea
 1. **The lists made complete first.** `winapi.py` and `confinepure.py` audited against every request rudolfd has (the 2026-12-01
    audit found ~40 paths missing); every request's narrow list derived from its code, with a test per request that runs it
    confined and checks it does what it did unconfined.
+   **Built** (PR #1133, branch `confine164-log`, 2026-12-07): `winapi.py --audit` reads every request rudolfd has down to its
+   prefixes' sub-requests (467) and fails on one no window asks for unless it is named with who does (16: root, the tests, a
+   page not built yet), on a window's path that is none of rudolfd's requests (5 such, the .xlsx/.pptx readers' own `rd`,
+   dropped from the page's list), and on a call in the page whose path is a variable and is not reviewed (34 reviewed);
+   `iso/qt/host/confine164_t.sh` runs every narrow request (CONFINE_PURE, and CONFINE_ROOTD through rudolf-rootd) off, on and
+   log with the same answers, and each window's narrow requests as that window with "on", its lists read again from the
+   code. The narrow list is still one list of system calls for all narrow requests (each request's own list would be a
+   change to rudolfd-confine.inc's layer 2, left to item 3 if the beta cycle shows a need).
 2. **Log mode by default in the first 1.6.4 beta.** The build's default becomes `log`. Every refusal "on" would have made goes
    to the health log and `confine.log` (program, request, call or path); a QEMU check walks the desktop's features in log mode
    (the page tests, the native apps, the Linux apps, Wine, the Library, updates, Recovery's hand-off) and fails on any entry.
+   **Built** (#1133): the build's default is `log` in rudolfd, rudolf-rootd, rudolf-fprint and rudolf-fwupd; the
+   Confinement check (`confine-check.yml`) compares rudolfd's host tests off, on and log, and its QEMU runs in log mode
+   (t160 on the release's kernel and on one with Landlock, r161's walk of the root helpers' requests) fail on any line of
+   what "on" would refuse. Not yet in that walk: the page tests, native apps, Linux apps, Wine and the Library inside QEMU
+   (the first 1.6.4 beta's log on the owner's computers is item 3's measure). Landlock cannot only log, so in log mode a
+   write outside a narrow request's folders is not written down; the host test's "on" run of every narrow request covers it.
 3. **Every entry fixed, then on.** Each logged refusal is either a list that was too narrow (widened to exactly what the request
    needs) or a request doing something it should not (fixed in the request). Only when a whole beta cycle on the owner's
    computers and the QEMU check log nothing does the default become `on`, betas first, then stable.
@@ -837,12 +889,13 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 ### Stage A: agent-only, by priority
 1. **Part 14, items 1 and 3** -- the full sweep on a schedule and before every beta, and SECURITY.md (Freebuff): first, since
    it protects everything after it. **Built** (PR on branch `fullsweep-security`, by Claude in Freebuff's place, the owner 2026-12-07).
-2. **Part 11, items 1 and 2** -- the request lists completed, then log mode by default in the first 1.6.4 beta (Claude). Item 3
+2. **Part 11, items 1 and 2** -- the request lists completed, then log mode by default in the first 1.6.4 beta (Claude).
+   **Built** (#1133). Item 3
    (on by default) follows once a beta cycle logs nothing.
 3. **Part 12** -- the fresh confirmation and its switch (Claude; Settings' row Freebuff).
 4. **Part 8, items 1 and 2** -- what the file key seals, listed from the code first; then "Make a new file key…" built and
    tested on test accounts (Claude). It comes before Parts 4 and 5 change how an account's folder is encrypted. Using it on
-   the owner's own account is Stage B, item 2.
+   the owner's own account is Stage B, item 2. **Built** (Claude's half: PR #1134, the scheduled task's track B, 2026-12-07; Settings' row Freebuff's).
 5. **Part 1** -- Trusted Types (Claude writes and reviews the one policy; Freebuff converts the places, file by file, as
    `htmlsinks.json` lists them). The conversions run beside the items below. **Item 1 built, reported only** (PR on branch
    `tt164-policy`); item 5 waits on the owner's decision.

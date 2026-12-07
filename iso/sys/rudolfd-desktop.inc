@@ -38,6 +38,7 @@
 static int dfido_native(struct req *r, const char *a, const char *id, const uint8_t pk[32], uint8_t *fk, int *fl);   /* 1.6.1: rudolfd-fido.inc */
 static int dfido_unlock(struct req *r, const char *a, const char *id, const char *pw);
 static int dfido_count(const char *id);
+static void rk_native_fk(const char *acct, const uint8_t pk[32], uint8_t *fk, int *fl);   /* 1.6.4: rudolfd-rekey.inc */
 static char desk_ls[256] = LSFILE, desk_dir[256] = "/home/rudolf", desk_run[256] = RUN;
 static int desk_uid = 1000;
 
@@ -620,7 +621,7 @@ static void api_desktop_login(struct req *r)
 		else if (box && *dj_ws(box) == '{') {
 			char *iv = dj_str(dj_get(box, "iv")), *ct = dj_str(dj_get(box, "ct")); uint8_t ivb[16], ctb[128];
 			int il = iv ? db64d(iv, ivb, sizeof ivb) : -1, cl = ct ? db64d(ct, ctb, sizeof ctb) : -1; free(iv); free(ct);
-			if (il == 12 && cl > 16 && cl - 16 <= (int)sizeof fk && !daes_gcm_open(pk, ivb, ctb, cl, fk)) { fl = cl - 16; dhex(fk, fl, s.fk); }
+			if (il == 12 && cl > 16 && cl - 16 <= (int)sizeof fk && !daes_gcm_open(pk, ivb, ctb, cl, fk)) { fl = cl - 16; if (fl == 32) rk_native_fk(s.id, pk, fk, &fl); dhex(fk, fl, s.fk); }   /* (1.6.4 Part 8: a new file key kept, the record from before) */
 			else { explicit_bzero(pk, sizeof pk); free(list); dls_close(&l); health_add("signin", "the file key of the account %.100s did not open (native sign-in)", s.n); reply_err(r->fd, 500, "This account's key did not open: sign in with the Chromium desktop engine."); return; }
 		}
 		explicit_bzero(pk, sizeof pk);
