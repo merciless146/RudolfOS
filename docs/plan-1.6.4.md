@@ -483,7 +483,7 @@ Claude's: rudolfd, the keys and the account's files. Settings' page and rows may
      - System health records it, with no value in it.
    - **Never offered:** on Guest; to an administrator for another account (that needs the account's own files open); while
      a Linux, Windows or Debian program of the account is running (it is asked to close them first).
-   - **Built (2026-12-07, PR on branch `rekey164`; Claude's half): rudolfd's requests `home/rekey`, `home/rekey/commit`,
+   - **Built (2026-12-07, PR #1134, branch `rekey164`; Claude's half): rudolfd's requests `home/rekey`, `home/rekey/commit`,
      `home/rekey/cancel` (iso/sys/rudolfd-rekey.inc) and the page's records (desktop/rekey64.js `rkMake`, `rkInfo`).** One
      change from the steps above, for safety: the files are moved at the account's **next sign-in**, before anything of the
      account runs (no program, no Linux user's session, no Oracle window has a file open then), not while it is signed in; so
@@ -863,7 +863,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 3. **Part 12** -- the fresh confirmation and its switch (Claude; Settings' row Freebuff).
 4. **Part 8, items 1 and 2** -- what the file key seals, listed from the code first; then "Make a new file key…" built and
    tested on test accounts (Claude). It comes before Parts 4 and 5 change how an account's folder is encrypted. Using it on
-   the owner's own account is Stage B, item 2. **Built** (Claude's half: PR on branch `rekey164`, the scheduled task's track B, 2026-12-07; Settings' row Freebuff's).
+   the owner's own account is Stage B, item 2. **Built** (Claude's half: PR #1134, the scheduled task's track B, 2026-12-07; Settings' row Freebuff's).
 5. **Part 1** -- Trusted Types (Claude writes and reviews the one policy; Freebuff converts the places, file by file, as
    `htmlsinks.json` lists them). The conversions run beside the items below.
 6. **Part 5, item 4, then Part 4, items 1 to 4, with Part 5, items 1 and 3** -- the one encryption helper first, then
