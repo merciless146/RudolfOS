@@ -27,7 +27,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #ifndef RUDOLFD_CONFINE
-#define RUDOLFD_CONFINE "off"
+#define RUDOLFD_CONFINE "log"   /* (1.6.4 Part 11, item 2: rudolfd's default, rudolfd-confine.inc) */
 #endif
 #ifndef FW_STATE
 #define FW_STATE ""   /* (chosen below: PERSIST's, or RUN's without a data partition) */
