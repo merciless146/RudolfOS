@@ -7,6 +7,8 @@
  *   drives-home lock ACCT
  *   drives-home bind ACCT UID         (rudolfd's start, the account signed in: its folders bound again)
  *   drives-home store                 (rudolfd's start, nobody signed in: the downloads' store bound)
+ *   drives-home usage ACCT            1.6.4 (Part 8, item 2): "BYTES HEX", the blocks of ACCT's three folders under its key and its
+ *                                     home folder's key identifier (rk_usage_local, rudolfd-rekey.inc): what a new file key needs
  *   drives-home vault-unlock          1.5.0's encrypted folder opened (vault_add_key): its key on standard input
  *   drives-home vault-feature         1 or 0: the drive that keeps the files has ext4's encrypt feature (vault_feature)
  *   drives-home vault-prepare         the feature added (vault/setup), what tune2fs says in RUN/vault.err as before
@@ -71,6 +73,7 @@ int main(int argc, char **argv)
 	snprintf(au_runuser, sizeof au_runuser, "%s", rr_env("RR_TEST_RUNUSER", "/run/user")); snprintf(au_etc, sizeof au_etc, "%s", rr_env("RR_TEST_ETC", "/etc"));
 	snprintf(au_display, sizeof au_display, "%s", rr_env("RR_TEST_DISPLAY", "/usr/bin/rudolf-display")); au_on = !strcmp(rr_env("RR_TEST_AUON", "1"), "1");
 	snprintf(owm_prof, sizeof owm_prof, "%s", rr_env("RR_TEST_WEBPROF", owm_prof)); owm_uid_v = atoi(rr_env("RR_TEST_WEBUID", "-1"));
+	snprintf(rk_dir, sizeof rk_dir, "%s", rr_env("RR_TEST_REKEYDIR", rk_dir));   /* (1.6.4 Part 8) */
 #endif
 	/* the answer on its own descriptor; standard output for what the programs started print: standard error */
 	{ int d = fcntl(1, F_DUPFD_CLOEXEC, 3); if (d < 0 || dup2(2, 1) < 0) return answer(500, "the helper could not start"); res_fd = d; }
@@ -93,6 +96,11 @@ int main(int argc, char **argv)
 		return home_bind(argv[2], err, sizeof err) ? answer(500, err) : 0;
 	}
 	if (!strcmp(op, "store") && argc == 2) { dl_store_bind(); return 0; }
+	if (!strcmp(op, "usage") && argc == 3) {   /* (1.6.4 Part 8, item 2) */
+		long long b = 0; uint8_t id[16]; char hx[33], o[80];
+		if (rk_usage_local(argv[2], &b, id)) return answer(404, "no encrypted folder for that account");
+		dhex(id, 16, hx); snprintf(o, sizeof o, "%lld %s", b, hx); return answer(0, o);
+	}
 	if (!strcmp(op, "vault-unlock") && argc == 2) {
 		unsigned char key[64]; if (read_key(key)) return answer(400, "bad key");
 		char m[200] = ""; int code = vault_add_key(key, m, sizeof m); explicit_bzero(key, sizeof key);
@@ -117,6 +125,6 @@ int main(int argc, char **argv)
 		char why[300] = ""; int st = exw_open(argv[2], argv[3][0] == '1', argv[4], why, sizeof why);
 		return answer(st, st ? why : "");
 	}
-	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | vault-unlock | vault-feature | vault-prepare | web-mount ACCT | ext-window ACCT 0|1 URL | crypt-open PART | crypt-close PART\n");
+	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | usage ACCT | vault-unlock | vault-feature | vault-prepare | web-mount ACCT | ext-window ACCT 0|1 URL | crypt-open PART | crypt-close PART\n");
 	return answer(400, "unknown action");
 }

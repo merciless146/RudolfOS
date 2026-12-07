@@ -1,0 +1,30 @@
+# A new file key (1.6.4, docs/plan-1.6.4.md Part 8, item 2). Nothing is published.
+#   host: rudolfd's requests and the move under the new key (iso/sys/rudolfd-rekey.inc, built from rudolfd.c with its test stops)
+#         and the page's records (desktop/rekey64.js with acct50.js, under Node's WebCrypto), on a real ext4 drive with the encrypt
+#         feature (a loop device: root), test accounts only: iso/qt/host/rekey164_t.sh. The security keys' part uses libfido2 with
+#         software keys (iso/qt/host/vfido.py), as fido-check's host job does.
+name: New file key check
+on:
+  pull_request:
+    paths: ['iso/sys/rudolfd-rekey.inc', 'iso/sys/rudolfd-home.inc', 'iso/sys/rudolfd-fido.inc', 'iso/sys/rudolfd-desktop.inc',
+      'iso/sys/rudolfd.c', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-drives-home.c', 'desktop/rekey64.js', 'desktop/acct50.js',
+      'iso/qt/host/rekey164_t.sh', 'iso/qt/host/fixtures/rekeyapi.c', 'iso/qt/host/fixtures/rekeypage.js', 'iso/qt/host/vfido.py',
+      '.github/workflows/rekey-check.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libfido2-1 libfido2-dev python3-cryptography attr e2fsprogs >/dev/null
+      - name: A new file key, on test accounts
+        run: sudo sh iso/qt/host/rekey164_t.sh | tee rekey164.txt; grep -q ' passed$' rekey164.txt && ! grep -q '^FAIL' rekey164.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: rekey164, retention-days: 7, path: rekey164.txt}
