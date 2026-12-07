@@ -264,8 +264,6 @@ void page_acc(void)
 	p_h4("Pointer and cursor");
 	{ static const char *const sv[] = { "system", "24", "32", "48", "64", "96" }, *const sl[] = { "System default", "Normal (24 px)", "Medium (32 px)", "Large (48 px)", "Extra large (64 px)", "Huge (96 px)" };
 		Cell *c = p_r2("Cursor size"); c_add(c, sel("csize", sv, sl, 6), 0, 0, 1); p_r2_more(c); }
-	{ static const char *const cv[] = { "black", "white", "yellow" }, *const cl[] = { "Black with white outline", "White with black outline", "High-contrast yellow" };
-		Cell *c = p_r2("Cursor color"); c_add(c, sel("ccol", cv, cl, 3), 0, 0, 1); p_r2_more(c); }
 	/* (1.6.4 Part 24: the coloured tip, the pointer style and the loading cursor, as the page's Mouse and pointer rows) */
 	{ static const char *const cv[] = { "black", "white", "yellow", "tip" }, *const cl[] = { "Black with white outline", "White with black outline", "High-contrast yellow", "White with a coloured tip" };
 		Cell *c = p_r2("Cursor color"); c_add(c, sel("ccol", cv, cl, 4), 0, 0, 1); p_r2_more(c); }
