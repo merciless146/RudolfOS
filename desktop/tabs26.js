@@ -241,7 +241,12 @@ function rtStill(t, img) {
 let RT_KB = '';   /* the real tab whose page had the keyboard; '' when the desktop's own page has it */
 /* the desktop's own page takes the keyboard (a menu, the address bar, find in page); the tab that had it is handed back
    by rtKBBack when that is done */
-function rtKBTake() { const t = RT_KB; RT_KB = ''; if (SHELL) shellSend({rudolfShell: 'tab', op: 'blur'}); return SHELL ? t : '' }
+/* (Taking the keyboard from a real tab makes the shell blur and refocus the desktop's own view, and that blur reaches this page's
+   window, where a menu just opened would take it for the person leaving and close: 1.6.3's beta, the right-click menu in Chromium
+   opening only some of the time. So the shell is asked only when a real tab had the keyboard, and the blur it causes is marked
+   for cmenu to ignore; RT_SELFBLUR is when it was asked.) */
+let RT_SELFBLUR = 0;
+function rtKBTake() { const t = RT_KB; RT_KB = ''; if (SHELL && t) { RT_SELFBLUR = performance.now(); shellSend({rudolfShell: 'tab', op: 'blur'}) } return SHELL ? t : '' }
 function rtKBBack(tid) { if (SHELL && tid && RT.has(tid)) rtSend('focus', tid) }
 /* a pointer on the desktop's own page means the person has left the tab (a click in a tab never reaches this page), so a
    menu opened here cannot hand the keyboard back to a tab they are no longer in */
