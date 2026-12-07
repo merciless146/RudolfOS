@@ -913,7 +913,7 @@ typedef struct Client { Window w, frame, rz[4]; int x, y, cw, ch, min, max, full
 static void wopen_start(Client *c); static void wopen_pre(Client *c);
 static void tbp_set(Client *c, const char *v); static int oracle_at(Client *c, int x, int y, int w, int h);   /* (1.6.1 Part 25, below) */
 static int mon_k(Client *c), mon_ox(Client *c), mon_oy(Client *c), mon_of_ws(int n); static void mon_go(int n), mon_move(Client *c, int n), mon_show(int k, int n, int focus), mon_keep(void), mon_drop(Client *c);
-static void csd_extents(Client *c); static void csd_read(Client *c, XWindowAttributes *wa); static void tb_cut_apply(Client *c); static void csd_update(Client *c); static void net_state_sync(Client *c); static void csd_max_first(Client *c); static void csd_frame_draw(Client *c);   /* (1.6.1 Part 15, below) */
+static void csd_extents(Client *c); static void csd_read(Client *c, XWindowAttributes *wa); static void tb_cut_apply(Client *c); static void csd_update(Client *c); static void net_state_sync(Client *c); static void csd_max_first(Client *c); /* (1.6.1 Part 15, below) */
 static int lp_min(Client *c); static void lp_unmin(Client *c); static int lp_maxi(Client *c, int on); static void lp_gone(Client *c);   /* (1.6.0 Part 17) */
 static void lp_menu_open(GtkWidget *pw, int wx, int wy, int kind, double x, double y, double w, double h, double bx, double by, int corner);
 static void lp_menu_closed(GtkWidget *pw, double x, double y, double w, double h); static void lp_tbb(Client *c); static int lp_dir(void); static void lp_draw_clip(cairo_t *cr, GtkWidget *pw, int wx, int wy); static int lp_hit_mid(const char *kind, const char *arg, double *x, double *y, LPRect *r);   /* (Part 17b) */
@@ -1080,9 +1080,17 @@ static Client *top_client(void)
 static int ws_has(int n) { for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (!c->trans && c->ws == n) return 1; } return 0; }
 static int ws_of(Client *c) { Client *o = c->trans ? client_of(c->trans) : NULL; return o && o != c ? o->ws : c->ws; }
 static void max_geom_ext(Client *c); static void frame_draw(Client *c);
+static void ws_prev_hover(int h); static void ws_prev_state(GString *s); static void ws_prev_leave(void); static void ws_prev_hide(void); /* (1.6.3 Part 29, items 6 and 7: below) */
+#define WSD_WIN 1
+#define WSD_MIN 2
+#define WSD_ICON 3
+static int ws_drag_kind(void); static void ws_drag_end_win(void);
+static void ws_mem_susp(int n);
+static void ws_drag_arm(int kind, Client *c, int ic, int rx, int ry); static void ws_drag_move(int rx, int ry); static int ws_drag_release(int rx, int ry, Time t); static int ws_drag_key(XKeyEvent *e);
+static GHashTable *WSIC; static void wsic_apply(void); static void wsic_load(int force);   /* (1.6.3 Part 29, item 7: the icons' workspaces, below) */
 static void ws_apply(void)
 {
-	desk_shadows();
+	desk_shadows(); wsic_apply();   /* (1.6.3 Part 29, item 7: the icons of the workspace shown) */
 	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; int off = NMON > 1 ? mon_of_ws(ws_of(c)) < 0 : ws_of(c) != WSC;   /* (1.6.1 Part 1: shown on any monitor) */
 		if (NMON > 1 && !off && c->mk != mon_k(c)) { if (c->max) { c->max = 0; max_geom_ext(c); c->max = 1; } place(c); frame_draw(c); }
 		if (off && !c->off) { c->off = 1; if (!c->min && !c->hidden) XUnmapWindow(DPY, c->frame); }
@@ -1131,6 +1139,7 @@ static void ws_save(void)
 }
 static void ws_trim(void) { while (NWS > WS_MIN && WS_CL[NWS]) { WS_CL[NWS] = 0; NWS--; } }
 /* the bar's width at the left or the right follows the buttons */
+static void wsic_closed(int n);
 static void ws_relayout(void) { int ow = BARW; bar_measure(); if (BARW != ow) { bar_place(); if (WM_OK) wm_relayout(); di_layout(); } bar_redraw(); state_write(); }
 /* the account's, from desktop/settings: taken when the page's copy changed (not the shell's own, just saved) */
 static void ws_load(JV *o)
@@ -1166,7 +1175,7 @@ static void ws_close_end(int n)
 		for (int x = 1; x <= NWS && !t; x++) if (x != n && ws_usable(x) && !ws_shown(x)) t = x;
 		if (!t) continue;
 		if (NMON > 1) { MON[k].ws = t; if (WSC == n) WSC = t; } else WSC = t; }
-	WS_CL[n] = 1; ws_unpri(n);
+	WS_CL[n] = 1; ws_unpri(n); wsic_closed(n);   /* (its icons back in every workspace) */
 	for (int k = 0; k < 3; k++) { int j = 0; for (int i = 0; i < WS_NH[k]; i++) if (WS_H[k][i] != n) WS_H[k][j++] = WS_H[k][i]; WS_NH[k] = j; }
 	ws_apply(); if (NMON > 1) mon_keep(); if (!FOCUS || FOCUS->off) wm_focus(top_client());
 	ws_trim(); ws_save(); ws_hist(); ws_relayout();
@@ -1729,7 +1738,7 @@ static void wm_manage(Window w, AppWin *own)
 }
 static void wm_unmanage(Client *c, int gone)
 {
-	if (DRAG.c == c) { XUngrabPointer(DPY, CurrentTime); if (DRAG.kbd) XUngrabKeyboard(DPY, CurrentTime); DRAG.c = NULL; DRAG.kbd = 0; }   /* (1.6.1 Part 15: a window going while moved) */
+	if (DRAG.c == c) { ws_drag_end_win(); XUngrabPointer(DPY, CurrentTime); if (DRAG.kbd) XUngrabKeyboard(DPY, CurrentTime); DRAG.c = NULL; DRAG.kbd = 0; }   /* (1.6.1 Part 15: a window going while moved) */
 	lp_gone(c);   /* (Part 17: its frame folding away where it was) */
 	native_kbcap_gone(c);
 	desk_shadows();
@@ -1947,13 +1956,14 @@ static void drag_motion(int rx, int ry);
 static int drag_begin(Client *c, int ed, int rx, int ry, Time t, int kbd)
 {
 	DRAG.c = c; DRAG.edge = ed; DRAG.px = rx; DRAG.py = ry; DRAG.x = c->x; DRAG.y = c->y; DRAG.w = c->cw; DRAG.h = c->ch; DRAG.kbd = kbd; DRAG.kx = rx; DRAG.ky = ry;
+	if (!ed && !kbd) ws_drag_arm(WSD_WIN, c, -1, rx, ry);   /* (1.6.3 Part 29, item 7: by its title bar, into another workspace) */
 	if (XGrabPointer(DPY, c->frame, False, ButtonReleaseMask | PointerMotionMask | (kbd ? ButtonPressMask : 0), GrabModeAsync, GrabModeAsync, None, cursor_for(ed), t) != GrabSuccess) { DRAG.c = NULL; DRAG.kbd = 0; return 0; }
 	if (kbd && XGrabKeyboard(DPY, c->frame, False, GrabModeAsync, GrabModeAsync, t) != GrabSuccess) { XUngrabPointer(DPY, t); DRAG.c = NULL; DRAG.kbd = 0; return 0; }
 	return 1;
 }
 static void drag_end(Time t, int cancel)
 {
-	Client *c = DRAG.c; if (!c) return;
+	Client *c = DRAG.c; ws_drag_end_win(); if (!c) return;
 	XUngrabPointer(DPY, t); if (DRAG.kbd) XUngrabKeyboard(DPY, t);
 	DRAG.c = NULL; DRAG.kbd = 0;
 	if (!g_list_find(CLIENTS, c)) return;
@@ -2084,6 +2094,7 @@ static void frame_press(Client *c, XButtonEvent *e)
 static void drag_motion(int rx, int ry)
 {
 	Client *c = DRAG.c; int dx = rx - DRAG.px, dy = ry - DRAG.py;
+	if (!DRAG.edge && ws_drag_kind() == WSD_WIN) ws_drag_move(rx, ry);   /* (1.6.3 Part 29, item 7: over a workspace's button) */
 	if (!DRAG.edge) { c->x = DRAG.x + dx; c->y = DRAG.y + dy; if (c->y < desk_top()) c->y = desk_top(); XMoveWindow(DPY, c->frame, mon_ox(c) + c->x, mon_oy(c) + c->y); return; }
 	/* (the owner's photo: as the page's addResize, shell25.js: the window's new size from its size with its edges (offsetWidth,
 	   offsetHeight) and the pointer's way, at least 200 by 120, its top not above the desktop's) */
@@ -2097,7 +2108,7 @@ static void drag_motion(int rx, int ry)
 static void frame_release(Client *c, XButtonEvent *e)
 {
 	if (pn_release(e)) return;   /* (1.6.1 Part 2) */
-	if (DRAG.c) { drag_end(e->time, 0); return; }
+	if (DRAG.c) { if (ws_drag_release(e->x_root, e->y_root, e->time) == 1) { desk_shadows(); return; } drag_end(e->time, 0); return; }   /* (1.6.3 Part 29, item 7: let go on a workspace's button or its preview) */
 	int b = c->press; c->press = 0; frame_draw(c);
 	if (b && b == btn_at(c, e->x, e->y)) { if (b == 1) wm_minimise(c); else if (b == 2) wm_maximise(c, !c->max); else wm_close(c); }
 }
@@ -2109,12 +2120,14 @@ static GdkFilterReturn wm_filter(GdkXEvent *xev, GdkEvent *ev, gpointer d)
 	(void)ev; (void)d; XEvent *e = xev; Client *c;
 	switch (e->type) {
 	case KeyPress:   /* (the page's global shortcuts: item 5, sc_key) */
+		if (ws_drag_key(&e->xkey)) return GDK_FILTER_REMOVE;   /* (1.6.3 Part 29, item 7: Esc while dragging into a workspace) */
 		if (DRAG.c && DRAG.kbd) { drag_key(&e->xkey); return GDK_FILTER_REMOVE; }   /* (1.6.1 Part 15: an app's own Move or Size) */
 		if (cm_xkey(&e->xkey)) return GDK_FILTER_REMOVE;   /* (1.6.3 Part 8, item 6: a menu's keys, wherever the focus is) */
 		if ((c = client_of(e->xkey.window)) && c->ak[0] && e->xkey.window == c->w && oracle_key(&e->xkey)) return GDK_FILTER_REMOVE;   /* (Oracle's keys, as on Standard: 12.3c) */
 		if (sc_key(&e->xkey)) return GDK_FILTER_REMOVE;
 		break;
 	case KeyRelease:
+		if (ws_drag_key(&e->xkey)) return GDK_FILTER_REMOVE;
 		if (DRAG.c && DRAG.kbd) return GDK_FILTER_REMOVE;
 		if (sc_key(&e->xkey)) return GDK_FILTER_REMOVE;
 		break;
@@ -3105,15 +3118,21 @@ static gboolean bar_press(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)w
 	/* (the page's start menu closes on any press outside it but its button (base_v24.html: document's pointerdown); a right-click on the
 	   taskbar left the shell's open, under the taskbar's menu) */
 	{ int h = hit_at(e->x, e->y); if (e->type == GDK_BUTTON_PRESS && MENU && gtk_widget_get_visible(MENU) && !(h >= 0 && !strcmp(HITS[h].kind, "start"))) menu_hide(); }
-	if (fl_bar_press(e, hit_at(e->x, e->y))) return TRUE; if (e->type == GDK_BUTTON_PRESS && e->button == 3) { bar_menu(e, hit_at(e->x, e->y)); return TRUE; } if (e->type == GDK_BUTTON_PRESS && e->button == 1) { PRESS = hit_at(e->x, e->y); hk_set(PRESS, PRS_K, PRS_A); bar_redraw(); } return TRUE; }
+	{ int h = hit_at(e->x, e->y); if (e->type == GDK_BUTTON_PRESS && h >= 0 && !strcmp(HITS[h].kind, "ws")) ws_prev_hide(); }   /* (1.6.3 Part 29, item 6: a click or a right-click on a workspace's button: its preview goes) */
+	if (fl_bar_press(e, hit_at(e->x, e->y))) return TRUE; if (e->type == GDK_BUTTON_PRESS && e->button == 3) { bar_menu(e, hit_at(e->x, e->y)); return TRUE; } if (e->type == GDK_BUTTON_PRESS && e->button == 1) { PRESS = hit_at(e->x, e->y); hk_set(PRESS, PRS_K, PRS_A); bar_redraw();
+		if (PRESS >= 0 && WM_OK && !strcmp(HITS[PRESS].kind, "win")) { Client *c = client_of((Window)strtoul(HITS[PRESS].arg, NULL, 16)); if (c && c->min) ws_drag_arm(WSD_MIN, c, -1, (int)e->x_root, (int)e->y_root); } }   /* (1.6.3 Part 29, item 7: a minimised window's button, into another workspace) */
+	return TRUE; }
 static gboolean bar_release(GtkWidget *w, GdkEventButton *e, gpointer d)
 {
 	(void)w; (void)d; if (e->button != 1) return TRUE; int h = hit_at(e->x, e->y); int was = PRESS; PRESS = -1; PRS_K[0] = PRS_A[0] = 0; bar_redraw();
+	if (ws_drag_kind() == WSD_MIN && ws_drag_release((int)e->x_root, (int)e->y_root, e->time)) return TRUE;   /* (1.6.3 Part 29, item 7: dragged, not clicked) */
 	if (h >= 0 && h == was) bar_click(h);
 	return TRUE;
 }
-static gboolean bar_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { (void)w; (void)d; if (HOV_BAR != MONK_CUR) { HOVER = -1; HOV_K[0] = HOV_A[0] = 0; HOV_BAR = MONK_CUR; } int h = hit_at(e->x, e->y); if (h != HOVER) { HOVER = h; hk_set(h, HOV_K, HOV_A); bar_redraw(); } return FALSE; }
-static gboolean bar_leave(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)w; (void)e; (void)d; if (HOVER != -1) { HOVER = -1; HOV_K[0] = HOV_A[0] = 0; bar_redraw(); } return FALSE; }
+static gboolean bar_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { (void)w; (void)d; if (HOV_BAR != MONK_CUR) { HOVER = -1; HOV_K[0] = HOV_A[0] = 0; HOV_BAR = MONK_CUR; }
+	if (ws_drag_kind() == WSD_MIN && (e->state & GDK_BUTTON1_MASK)) ws_drag_move((int)e->x_root, (int)e->y_root);   /* (1.6.3 Part 29, item 7) */
+	int h = hit_at(e->x, e->y); if (h != HOVER) { HOVER = h; hk_set(h, HOV_K, HOV_A); bar_redraw(); ws_prev_hover(h); } return FALSE; }   /* (1.6.3 Part 29, item 6: a workspace's button shows its preview) */
+static gboolean bar_leave(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)w; (void)e; (void)d; if (HOVER != -1) { HOVER = -1; HOV_K[0] = HOV_A[0] = 0; bar_redraw(); } ws_prev_leave(); return FALSE; }
 static void bar_place(void)
 {
 	if (!BAR) return; int top = !strcmp(S.tb, "top");
@@ -3231,11 +3250,14 @@ static void wt_names(const char **base, const char **tb, const char **bd)
 	WTTint w = wt_tint(S.accent[0] ? S.accent : "#2563eb", menu_dark());
 	wt_hex(w.base, b); wt_hex(w.tb, t); wt_hex(w.border, d); *base = b; *tb = t; *bd = d;
 }
-static void frame_draw(Client *c)
+static cairo_surface_t *csd_frame_surface(Client *c);
+static int FS_INACT;   /* (the preview's: every window drawn as one not in use, as the page's copies of them: ws163.js wsWinCopy) */
+/* the frame as drawn (its edge, its white and its title bar), the screen's pixels: frame_draw puts it on the window; the workspace's
+   preview (1.6.3 Part 29, item 6) draws it, small, for a window it has no picture of */
+static cairo_surface_t *frame_surface(Client *c)
 {
-	if (!c->frame || c->full) return;
-	if (c->csd) { csd_frame_draw(c); return; }   /* (1.6.1 Part 15: the app's own title bar; Rudolf's frame its edge alone) */
-	int fw = fw_of(c), fh = fh_of(c), act = c == FOCUS; TwVars V = tw_vars(); const char *st = V.st; TwGeom G = tw_geom(); double eb = BW / Z, TB = (TH - BW) / Z;   /* (the edge and the bar on whole pixels of the screen, as Chromium snaps them under the display scaling) */
+	if (c->csd) return csd_frame_surface(c);
+	int fw = fw_of(c), fh = fh_of(c), act = c == FOCUS && !FS_INACT; TwVars V = tw_vars(); const char *st = V.st; TwGeom G = tw_geom(); double eb = BW / Z, TB = (TH - BW) / Z;   /* (the edge and the bar on whole pixels of the screen, as Chromium snaps them under the display scaling) */
 	cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, fw, fh); cairo_t *cr = cairo_create(sf);   /* (drawn aside, then filtered as the page is: cb_filter) */
 	cairo_scale(cr, Z, Z); double W = fw / Z, H = fh / Z, R = tw_rad();   /* (maximised too: the page's .win.max keeps its corners) */
 	/* the window: its edge and its white */
@@ -3299,21 +3321,28 @@ static void frame_draw(Client *c)
 		for (int y = 0; y < cairo_image_surface_get_height(g); y++) for (int x = 0; x < fw; x++) { unsigned char *p = d + y * stw + x * 4; int l = (int)lround(.0722 * p[0] + .7152 * p[1] + .2126 * p[2]); p[0] = p[1] = p[2] = l > p[3] ? p[3] : l; }
 		cairo_surface_mark_dirty(g); cairo_save(cr); cairo_identity_matrix(cr); cairo_set_source_surface(cr, g, 0, 0); cairo_paint_with_alpha(cr, tbo); cairo_restore(cr); cairo_surface_destroy(g);
 	} else cairo_paint_with_alpha(cr, tbo);
-	cairo_destroy(cr); cb_filter(sf);
+	cairo_destroy(cr); cb_filter(sf); return sf;
+}
+static void frame_put(Client *c, cairo_surface_t *sf)
+{
+	int fw = cairo_image_surface_get_width(sf), fh = cairo_image_surface_get_height(sf);
 	cairo_surface_t *xs = cairo_xlib_surface_create(DPY, c->frame, DefaultVisual(DPY, DefaultScreen(DPY)), fw, fh); cairo_t *xc = cairo_create(xs);
 	cairo_set_operator(xc, CAIRO_OPERATOR_SOURCE); cairo_set_source_surface(xc, sf, 0, 0); cairo_paint(xc); cairo_destroy(xc); cairo_surface_destroy(xs); cairo_surface_destroy(sf);
 }
+static void frame_draw(Client *c)
+{
+	if (!c->frame || c->full) return;
+	frame_put(c, frame_surface(c));   /* (1.6.1 Part 15: a window drawing its own title bar: Rudolf's frame its edge alone) */
+}
 /* (1.6.1 Part 15) */
 /* the frame of a window drawing its own title bar: the window's edge alone (its white, or html.dark's, behind) */
-static void csd_frame_draw(Client *c)
+static cairo_surface_t *csd_frame_surface(Client *c)
 {
 	int fw = fw_of(c), fh = fh_of(c); double eb = BW / Z; const char *wb, *wtb, *wbd; wt_names(&wb, &wtb, &wbd);   /* (1.6.3 Part 36: the theme's colours when it colours the windows) */
 	cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, fw, fh); cairo_t *cr = cairo_create(sf); cairo_scale(cr, Z, Z);
 	srca(cr, cx(wb, 1)); cairo_paint(cr);
 	Box win; memset(&win, 0, sizeof win); win.bg = cx(wb, 1); win.bw = eb; win.bc = S.hc ? cx("#ffffff", 1) : cx(wbd, 1); win.rad = tw_rad();
-	box_paint(cr, 0, 0, fw / Z, fh / Z, &win); cairo_destroy(cr); cb_filter(sf);
-	cairo_surface_t *xs = cairo_xlib_surface_create(DPY, c->frame, DefaultVisual(DPY, DefaultScreen(DPY)), fw, fh); cairo_t *xc = cairo_create(xs);
-	cairo_set_operator(xc, CAIRO_OPERATOR_SOURCE); cairo_set_source_surface(xc, sf, 0, 0); cairo_paint(xc); cairo_destroy(xc); cairo_surface_destroy(xs); cairo_surface_destroy(sf);
+	box_paint(cr, 0, 0, fw / Z, fh / Z, &win); cairo_destroy(cr); cb_filter(sf); return sf;
 }
 /* the windows' shadows, on the desktop beneath them (0 10px 28px rgba(0,0,0,.28)) */
 static void frames_shadow(cairo_t *cr)
@@ -4143,6 +4172,7 @@ static void settings_load(void)
 	sys_load(v);   /* (the screen saver's and the lock's settings: item 6) */
 	ws_susp_reset();   /* (1.6.3 Part 29, item 5: another account, or the shell started again: nothing stays held) */
 	if (g_get_monotonic_time() - WS_SAVED_T > 8000000) ws_load(jprop(v, "ws"));   /* (1.6.3 Part 29: the account's workspace buttons; not over the shell's own change on its way) */
+	{ int was = WSIC ? (int)g_hash_table_size(WSIC) : 0; wsic_load(1); if (was || (WSIC && g_hash_table_size(WSIC))) { di_layout(); if (DESKAREA) desk_dirty(); } }   /* (1.6.3 Part 29, item 7: the icons' workspaces) */
 	  jfree(v); jfree(ps);
 	/* the page's display scaling: the taskbar, the title bars and the start menu at the page's size (1.5.9 step 7) */
 	Z = S.scale / 100.0; BARH = (int)lround(46 * Z);
@@ -4773,7 +4803,40 @@ static const char *di_kind(int i) { return i >= 0 && i < NDI ? DI[i].kind : ""; 
 static const char *di_name(int i) { return i >= 0 && i < NDI ? DI[i].n : ""; }
 static void di_grid(int *nc, int *nr) { *nc = (desk_w() - 8) / di_w(); *nr = (work_h() - 8) / di_h(); if (*nc < 1) *nc = 1; if (*nr < 1) *nr = 1; }
 static void di_xy(const DIcon *d, int *x, int *y) { *x = desk_left() + (int)lround(8 * Z) + d->c * di_w(); *y = work_top() + (int)lround(((!strcmp(S.tb, "top") ? 2 : 0) + 8) * Z) + d->r * di_h(); }   /* (the page's #desk: 2 px below a taskbar at the top) */
-static int di_used(int c, int r, int skip) { for (int i = 0; i < NDI; i++) if (i != skip && DI[i].c == c && DI[i].r == r) return 1; return 0; }
+/* ---- 1.6.3 (Part 29, item 7) the icons' workspaces, as the page's (ws163.js WSX.ic, kept as bd163wsic:ID {"CELL": N}): an icon dragged
+   into a workspace shows only there (the main monitor's workspace), the others in every one; a closed workspace's go back to every
+   one. Read and kept through rudolfd's copy of the page's storage (lsync), where the page reads them too */
+static GHashTable *WSIC; static char WSIC_FOR[80]; static gint64 WSIC_SAVED_T;
+static int wsic_n(const char *cell) { int n = WSIC && cell ? GPOINTER_TO_INT(g_hash_table_lookup(WSIC, cell)) : 0; return n >= 1 && n <= NWS && ws_isopen(n) ? n : 0; }
+static int wsic_shown(void) { return NMON > 1 ? MON[0].ws : WSC; }
+static int di_off(int i) { if (i < 0 || i >= NDI || !WSIC || !g_hash_table_size(WSIC)) return 0; int n = wsic_n(DI[i].cell); return n && n != wsic_shown(); }
+static void wsic_load(int force)
+{
+	if (!USER_ID[0] || !id_ok(USER_ID)) { if (WSIC) g_hash_table_remove_all(WSIC); WSIC_FOR[0] = 0; return; }
+	if (!force && !strcmp(WSIC_FOR, USER_ID)) return; if (g_get_monotonic_time() - WSIC_SAVED_T < 8000000 && !strcmp(WSIC_FOR, USER_ID)) return;
+	if (!WSIC) WSIC = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL); g_hash_table_remove_all(WSIC); snprintf(WSIC_FOR, sizeof WSIC_FOR, "%s", USER_ID);
+	char p[160]; snprintf(p, sizeof p, "/api/lsync?key=bd163wsic%%3A%s", USER_ID); JV *r = jget(p), *v = jprop(r, "v"), *o = v && v->t == 3 && v->s[0] == '{' ? jparse(v->s) : NULL;
+	for (int i = 0; o && o->t == 5 && i < o->len && i < 256; i++) { JV *x = o->v[i]; int n = x && x->t == 2 ? (int)x->n : 0; if (n >= 1 && n <= WS_MAX && o->k[i][0] && strlen(o->k[i]) < 96) g_hash_table_insert(WSIC, g_strdup(o->k[i]), GINT_TO_POINTER(n)); }
+	jfree(o); jfree(r);
+}
+static void wsic_save(void)
+{
+	if (!USER_ID[0] || !id_ok(USER_ID) || !WSIC) return; WSIC_SAVED_T = g_get_monotonic_time();
+	GString *js = g_string_new("{"); GHashTableIter it; gpointer k, v; int n = 0; g_hash_table_iter_init(&it, WSIC);
+	while (g_hash_table_iter_next(&it, &k, &v)) { if (n++) g_string_append_c(js, ','); json_esc(js, k); g_string_append_printf(js, ":%d", GPOINTER_TO_INT(v)); }
+	g_string_append_c(js, '}');
+	/* (through the page, as the workspaces' buttons are kept: ws_save's do-ws, &ic=) */
+	char *e = qesc(js->str); GString *ex = g_string_new("&ic="); g_string_append(ex, e); g_free(e); tb_page("do-ws", ex->str, 1); g_string_free(ex, TRUE); g_string_free(js, TRUE);
+}
+static void wsic_apply(void) { static int last = -1; int sh = wsic_shown(); if (!WSIC || !g_hash_table_size(WSIC)) { last = sh; return; } if (sh != last) { last = sh; di_layout(); desk_dirty(); } }
+/* a closed workspace's icons: back in every one */
+static void wsic_closed(int n)
+{
+	if (!WSIC) return; GHashTableIter it; gpointer k, v; int ch = 0; g_hash_table_iter_init(&it, WSIC);
+	while (g_hash_table_iter_next(&it, &k, &v)) if (GPOINTER_TO_INT(v) == n) { g_hash_table_iter_remove(&it); ch = 1; }
+	if (ch) wsic_save();
+}
+static int di_used(int c, int r, int skip) { for (int i = 0; i < NDI; i++) if (i != skip && !di_off(i) && DI[i].c == c && DI[i].r == r) return 1; return 0; }
 /* the nearest free cell to (c, r), as the page's freeCell */
 static void di_free(int c, int r, int skip, int *oc, int *orr)
 {
@@ -4789,8 +4852,9 @@ static void di_layout(void)
 	int nc, nr; di_grid(&nc, &nr);
 	for (int i = 0; i < NDI; i++) DI[i].c = DI[i].r = -1;
 	for (int i = 0; i < NDI; i++) { const char *p = DI_CELLS ? g_hash_table_lookup(DI_CELLS, DI[i].cell) : NULL; int c, r;
+		if (di_off(i)) { if (p && sscanf(p, "%d,%d", &c, &r) == 2) { DI[i].c = c; DI[i].r = r; } continue; }   /* (1.6.3 Part 29: another workspace's icon keeps its place there) */
 		if (p && sscanf(p, "%d,%d", &c, &r) == 2) { int fc, fr; di_free(c < nc ? c : nc - 1, r < nr ? r : nr - 1, i, &fc, &fr); DI[i].c = fc; DI[i].r = fr; } }
-	for (int i = 0; i < NDI; i++) if (DI[i].c < 0) { int done = 0;
+	for (int i = 0; i < NDI; i++) if (DI[i].c < 0 && !di_off(i)) { int done = 0;
 		for (int c = 0; c < nc && !done; c++) for (int r = 0; r < nr && !done; r++) if (!di_used(c, r, i)) { DI[i].c = c; DI[i].r = r; done = 1; }
 		if (!done) DI[i].c = DI[i].r = 0; }
 }
@@ -4798,7 +4862,7 @@ static void di_save(void)
 {
 	if (!USER_ID[0]) return;
 	GString *b = g_string_new("{");
-	for (int i = 0; i < NDI; i++) { if (i) g_string_append_c(b, ','); json_esc(b, DI[i].cell); g_string_append_printf(b, ":[%d,%d]", DI[i].c, DI[i].r);
+	for (int i = 0, k = 0; i < NDI; i++) { if (DI[i].c < 0 || DI[i].r < 0) continue; if (k++) g_string_append_c(b, ','); json_esc(b, DI[i].cell); g_string_append_printf(b, ":[%d,%d]", DI[i].c, DI[i].r);
 		char v[24]; snprintf(v, sizeof v, "%d,%d", DI[i].c, DI[i].r); g_hash_table_insert(DI_CELLS, g_strdup(DI[i].cell), g_strdup(v)); }
 	g_string_append_c(b, '}'); char *a = g_uri_escape_string(USER_ID, NULL, FALSE), p[200]; snprintf(p, sizeof p, "/api/desktop/cells?acct=%s", a); g_free(a);
 	http("POST", p, b->str, b->len, NULL); g_string_free(b, TRUE);
@@ -4870,6 +4934,7 @@ static void di_draw(cairo_t *cr)
 	double fa, fd; fa = css_ascent(cr, UIFAM, 400, fpx, &fd);
 	int drag = DID.on && DID.moved && DID.i >= 0 && DID.i < NDI;
 	for (int j = 0; j < NDI; j++) { int i = !drag ? j : j == NDI - 1 ? DID.i : j < DID.i ? j : j + 1;   /* (the one dragged drawn last, over the others: z-index 5) */
+		if (di_off(i)) continue;   /* (1.6.3 Part 29: another workspace's icon) */
 		DIcon *d = &DI[i]; int sx, sy; di_xy(d, &sx, &sy); if (drag && i == DID.i) { sx += (int)lround(DID.dx); sy += (int)lround(DID.dy); } double X = sx / Z, Y = sy / Z;
 		cairo_save(cr); cairo_scale(cr, Z, Z);
 		/* the picture and its drop shadow (0 2px 3px rgba(0,0,0,.35)) */
@@ -5144,7 +5209,7 @@ static void fx_draw(cairo_t *cr)
 static int di_at(double x, double y)
 {
 	if (!di_shown()) return -1;
-	for (int i = 0; i < NDI; i++) { int ix, iy; di_xy(&DI[i], &ix, &iy); if (x >= ix && x < ix + di_w() && y >= iy && y < iy + di_h()) return i; }
+	for (int i = 0; i < NDI; i++) { if (di_off(i)) continue; int ix, iy; di_xy(&DI[i], &ix, &iy); if (x >= ix && x < ix + di_w() && y >= iy && y < iy + di_h()) return i; }
 	return -1;
 }
 static void di_page(const char *on, const char *item, int hidden);
@@ -5248,14 +5313,14 @@ static gboolean desk_press(GtkWidget *w, GdkEventButton *e, gpointer d)
 	if (e->type == GDK_2BUTTON_PRESS && e->button == 1) { if (i >= 0) di_open(i); return TRUE; }
 	if (e->type != GDK_BUTTON_PRESS) return TRUE;
 	if (e->button == 3) { if (!USER_ID[0] || LOCKED) return TRUE; di_select(i); di_menu(e, i >= 0); return TRUE; }
-	if (e->button == 1) { di_select(i); DID.i = i; DID.on = i >= 0; DID.moved = 0; DID.sx = e->x; DID.sy = e->y; }
+	if (e->button == 1) { di_select(i); DID.i = i; DID.on = i >= 0; DID.moved = 0; DID.sx = e->x; DID.sy = e->y; if (i >= 0) ws_drag_arm(WSD_ICON, NULL, i, (int)e->x_root, (int)e->y_root); }   /* (1.6.3 Part 29, item 7) */
 	return TRUE;
 }
 static gboolean desk_motion(GtkWidget *w, GdkEventMotion *e, gpointer d)
 {
 	(void)w; (void)d; if (!DID.on) { wg_motion(e); return FALSE; }
 	if (!DID.moved && hypot(e->x - DID.sx, e->y - DID.sy) < 5) return FALSE;
-	DID.moved = 1; DID.dx = e->x - DID.sx; DID.dy = e->y - DID.sy; desk_dirty(); return FALSE;   /* (the icon follows the pointer, as the page's) */
+	DID.moved = 1; DID.dx = e->x - DID.sx; DID.dy = e->y - DID.sy; desk_dirty(); if (ws_drag_kind() == WSD_ICON) ws_drag_move((int)e->x_root, (int)e->y_root); return FALSE;   /* (the icon follows the pointer, as the page's) */
 }
 /* the window seen at X Y (the screen's pixels): the top one whose frame is there */
 static Client *client_at(int x, int y)
@@ -5268,6 +5333,7 @@ static Client *client_at(int x, int y)
 static gboolean desk_release(GtkWidget *w, GdkEventButton *e, gpointer d)
 {
 	(void)w; (void)d; if (wg_release(e)) return TRUE;
+	if (e->button == 1 && ws_drag_kind() == WSD_ICON) { int r = ws_drag_release((int)e->x_root, (int)e->y_root, e->time); if (r == 1) { DID.on = 0; DID.moved = 0; desk_dirty(); state_write(); return TRUE; } }   /* (1.6.3 Part 29, item 7: into a workspace) */
 	if (e->button != 1 || !DID.on) return TRUE; DID.on = 0;
 	if (DID.moved && DID.i >= 0 && DID.i < NDI) {
 		DIcon *dd = &DI[DID.i]; DID.moved = 0; desk_dirty();
@@ -6232,7 +6298,7 @@ static void ws_suspend(int n, int k, int asked)
 		if (i) { m[i++].sep = 1; snprintf(m[i].label, sizeof m[i].label, "Suspend"); snprintf(m[i].icon, sizeof m[i].icon, "⏸"); snprintf(m[i].act, sizeof m[i].act, "wsx:suspnow:%d", n); i++;
 			snprintf(m[i].label, sizeof m[i].label, "Cancel"); snprintf(m[i].act, sizeof m[i].act, "wsx:none"); i++;
 			char t[80]; snprintf(t, sizeof t, "Suspend workspace %d? This keeps running or stops:", n); WSM_K = k; tb_menu_show(t, m, i, 0, "wssusp"); return; } }
-	WS_SBUSY = 1;
+	WS_SBUSY = 1; ws_mem_susp(n);   /* (the preview's tooltip: what it used before, and uses now) */
 	/* its Oracle windows' tabs, its Rudolf windows that can rest; the lines for its programs (before it leaves the screen) */
 	GString *L = g_string_new(NULL); int in = 0;
 	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->trans || !c->ws) continue;
@@ -9192,6 +9258,372 @@ static gboolean mb_press(GtkWidget *w, GdkEventButton *e, gpointer d) { int k = 
 static gboolean mb_release(GtkWidget *w, GdkEventButton *e, gpointer d) { int k = GPOINTER_TO_INT(d); if (k >= NMON) return TRUE; mb_enter(k); gboolean r = bar_release(w, e, NULL); mb_leave(k); return r; }
 static gboolean mb_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { int k = GPOINTER_TO_INT(d); if (k >= NMON) return FALSE; mb_enter(k); gboolean r = bar_motion(w, e, NULL); mb_leave(k); return r; }
 static gboolean mb_leave_ev(GtkWidget *w, GdkEventCrossing *e, gpointer d) { int k = GPOINTER_TO_INT(d); if (k >= NMON) return FALSE; if (HOV_BAR != k) return FALSE; mb_enter(k); gboolean r = bar_leave(w, e, NULL); mb_leave(k); return r; }
+/* ---- 1.6.3 (docs/plan-1.6.3.md Part 29, items 6 and 7; the owner, 2026-12-05): the workspace's preview and dragging into a workspace,
+   on the native taskbar, as the page's (desktop/ws163.js wsPrevShow, wsPrevFill, wsPrevPlace, wsMemText, WSD, wsDrop):
+   - Hovering a workspace's button (250 ms; at once while another's preview is up) shows that workspace small, instead of a tooltip, in a
+     pop-up above the taskbar (below one at the top, beside one at the left or the right), 6 px from it and centred on the button: 4 px
+     of padding, 8 px corners, #111827 at .95 with a #475569 edge, the shadow 0 8px 24px #0008; the picture 200 px wide (as high as that
+     workspace's desktop is, scaled), 4 px corners: the wallpaper, then its windows (not minimised; the last ten, the front one last),
+     each with its shadow and drawn as one not in use: a window on the screen from its own picture (Composite, as the overview's), any
+     other its frame (the title bar and its white: the page's copies show a page's frames white too); "No windows", "Closed", and ⏸
+     over a suspended one's picture, faded (.45). It goes 220 ms after the pointer leaves both; drawn again every 1.5 s.
+   - Inside it, the tooltip: the memory the workspace's windows use ("Workspace 2 · 14.20 MB": each Rudolf window's estimate from its
+     own page, oneapp59.js __oaMe, as Task Manager makes it; each Linux program whose windows are all there, rudolfd's apps/running),
+     "· no windows", "· closed", "· suspended".
+   - A click shows the workspace on that taskbar's monitor; a right-click gives its button's menu (ws_menu). With several monitors,
+     each taskbar's buttons preview that monitor's workspaces.
+   - Dragging (item 7): a window by its title bar, a minimised window's taskbar button or a desktop icon, once 8 px from where it was
+     pressed: a workspace's button under the pointer opens its preview; let go on the button or inside the preview and it moves there
+     (ws_move): a window centred on that workspace's desktop at its normal size, a minimised one still minimised with its button last,
+     an icon at the next free place among that workspace's icons. The workspace shown stays; Esc cancels (the keyboard held by the
+     shell while dragging). */
+static struct { GtkWidget *win, *area; GdkPixbuf *bg; int on, n, k, wx, wy, ww, wh; double X, Y, W, H, PH; guint ts, th, tiv; char mem[160]; int memgen; GPtrArray *held; } WSP;
+static struct { int arm, on, esc, kind, ic, sx, sy, kgrab; Client *c; } WSD;
+/* a taskbar's places (with this monitor's in HITS while its handlers run: mb_enter) */
+static Hit *ws_hits(int k, int *nh)
+{
+	if (k == MONK_CUR) { *nh = NHITS; return HITS; }
+	if (k == 0) { *nh = MON_SAVEN; return MON_SAVE; }
+	if (k < NMON) { *nh = MON[k].nhits; return MON[k].hits; }
+	*nh = 0; return HITS;
+}
+static GtkWidget *ws_bar_area(int k) { return k == 0 ? BARAREA : k < NMON ? MON[k].barea : NULL; }
+/* the taskbar K's place on the screen (its pixels) */
+static int ws_bar_rect(int k, int r[4])
+{
+	GtkWidget *a = ws_bar_area(k); if (!a || !gtk_widget_get_visible(a)) return 0;
+	/* (where the shell put it, as the tests' view reads it: GDK's own idea of a moved pop-up's place can be late) */
+	if (k == 0) { r[0] = bar_x(); r[1] = bar_y(); r[2] = bar_w(); r[3] = bar_h(); return 1; }
+	int side = tb_side(), top = !strcmp(S.tb, "top"); r[0] = MON[k].x + (side == 2 ? MON[k].w - BARW : 0); r[1] = MON[k].y + (side || top ? TOPRES : MON[k].h - BARH);
+	r[2] = side ? BARW : MON[k].w; r[3] = side ? MON[k].h - TOPRES : BARH; return 1;
+}
+/* workspace N's button on taskbar K (the screen's pixels) */
+static int ws_btn_rect(int k, int n, double r[4])
+{
+	int b[4], nh; if (!ws_bar_rect(k, b)) return 0; Hit *h = ws_hits(k, &nh); char a[8]; snprintf(a, sizeof a, "%d", n);
+	for (int i = 0; i < nh; i++) if (!strcmp(h[i].kind, "ws") && !strcmp(h[i].arg, a)) { r[0] = b[0] + h[i].x; r[1] = b[1] + h[i].y; r[2] = h[i].w; r[3] = h[i].h; return 1; }
+	return 0;
+}
+/* the workspace's button at RX RY (any taskbar), its taskbar in K */
+static int ws_btn_at(int rx, int ry, int *k)
+{
+	for (int j = 0; j < (NMON > 1 ? NMON : 1); j++) { int b[4], nh; if (!ws_bar_rect(j, b)) continue; Hit *h = ws_hits(j, &nh);
+		for (int i = 0; i < nh; i++) { int n = h[i].arg[0] >= '1' && h[i].arg[0] <= '9' && !h[i].arg[1] ? h[i].arg[0] - '0' : 0;
+			if (n && n <= NWS && !strcmp(h[i].kind, "ws") && rx >= b[0] + h[i].x && rx < b[0] + h[i].x + h[i].w && ry >= b[1] + h[i].y && ry < b[1] + h[i].y + h[i].h) { if (k) *k = j; return n; } } }
+	return 0;
+}
+static int ws_in_prev(int rx, int ry) { return WSP.on && rx >= WSP.X * Z && rx < (WSP.X + WSP.W) * Z && ry >= WSP.Y * Z && ry < (WSP.Y + WSP.H) * Z; }
+/* the desktop of workspace N (the screen's pixels): the monitor showing it, the main one's for one not shown (wsDeskSize) */
+static void ws_desk(int n, int *j, double *dw, double *dh)
+{
+	int k = NMON > 1 ? mon_of_ws(n) : -1; *j = k > 0 ? k : 0;
+	*dw = desk_w() + (k > 0 ? MON[k].w - SW : 0); *dh = work_h() + (k > 0 ? MON[k].h - SH : 0);
+}
+/* workspace N's windows in the picture: shown or not, not minimised, the front one last (the X server's stacking order) */
+static int ws_prev_wins(int n, Client **o, int max)
+{
+	Window r, p, *k = NULL; unsigned m = 0; int c0 = 0; Client *all[256];
+	if (XQueryTree(DPY, ROOT, &r, &p, &k, &m)) for (unsigned i = 0; i < m && c0 < 256; i++) { Client *c = client_of(k[i]);
+		if (!c || c->frame != k[i] || !c->ws || c->min || c->hidden || c->wait == 1 || ws_of(c) != n) continue; all[c0++] = c; }
+	if (k) XFree(k);
+	int from = c0 > max ? c0 - max : 0; for (int i = from; i < c0; i++) o[i - from] = all[i]; return c0 - from;
+}
+/* the text the page draws over the picture (.wspvn: 600 64px system-ui, centred, a 0 2px 8px #000 shadow), at the picture's scale */
+static void ws_prev_text(cairo_t *cr, const char *t, double px, double W, double H, RGBA c, double alpha)
+{
+	double d, a = css_ascent(cr, SYSUI, 600, px, &d), tw = css_width(cr, t, SYSUI, 600, px), x = (W - tw) / 2, y = (H - (a + d)) / 2;
+	/* (the shadow: the words' shape blurred, 2 px down, at the scale) */
+	double sc = 1; { double dx = 1, dy = 0; cairo_user_to_device_distance(cr, &dx, &dy); sc = hypot(dx, dy); }
+	int mw = (int)ceil(W * sc) + 2, mh = (int)ceil(H * sc) + 2;
+	cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_A8, mw, mh); cairo_t *mc = cairo_create(m); cairo_scale(mc, sc, sc);
+	css_text(mc, t, SYSUI, 600, px, x, y + px * 2 / 64, a + d, (RGBA){0, 0, 0, 1}, 0); cairo_destroy(mc); a8_blur(m, 4 * px / 64 * sc);
+	cairo_save(cr); cairo_scale(cr, 1 / sc, 1 / sc); cairo_set_source_rgba(cr, 0, 0, 0, alpha); cairo_mask_surface(cr, m, 0, 0); cairo_restore(cr); cairo_surface_destroy(m);
+	RGBA cc = c; cc.a *= alpha; css_text(cr, t, SYSUI, 600, px, x, y, a + d, cc, 0);
+}
+/* the picture: CR in the page's units, its corner at 0 0, PW by PH */
+static void ws_prev_pic(cairo_t *cr, int n, double PW, double PH)
+{
+	int j; double dw, dh; ws_desk(n, &j, &dw, &dh); double s = PW / (dw / Z);   /* (the page's units of the desktop to the picture's) */
+	int open = ws_isopen(n), sus = open && WS_SUS[n];
+	cairo_save(cr); rrect(cr, 0, 0, PW, PH, 4); cairo_clip(cr);
+	if (sus) cairo_push_group(cr);
+	cairo_save(cr); cairo_scale(cr, s, s);   /* (the desktop's units: the page's) */
+	{ cairo_surface_t *wl = j > 0 ? MON[j].wsurf : WALL; cairo_save(cr); cairo_scale(cr, 1 / Z, 1 / Z);
+		if (wl) { cairo_set_source_surface(cr, wl, -desk_left(), -work_top()); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD); }
+		else cairo_set_source_rgb(cr, 0, .5, .5);
+		cairo_paint(cr); cairo_restore(cr); }
+	Client *L[10]; int nl = open ? ws_prev_wins(n, L, 10) : 0;
+	GdkDisplay *gd = gdk_display_get_default(); gdk_x11_display_error_trap_push(gd);
+	for (int i = 0; i < nl; i++) { Client *c = L[i]; int fw = fw_of(c), fh = fh_of(c); double x = (c->x - desk_left()) / Z, y = (c->y - work_top()) / Z, w = fw / Z, h = fh / Z;
+		if (c->full) { x = -BW / Z; y = -th_of(c) / Z; }
+		double R = c->max || c->full ? 0 : tw_rad();
+		if (!c->full) { Box b; memset(&b, 0, sizeof b); b.rad = R; shd_add(&b, 0, 10, 28, cx("#000000", .28), 0); box_paint(cr, x, y, w, h, &b); }   /* (.win's box-shadow) */
+		cairo_save(cr); cairo_translate(cr, x, y); if (R > 0) { rrect(cr, 0, 0, w, h, R); cairo_clip(cr); } cairo_scale(cr, 1 / Z, 1 / Z);
+		int drawn = 0; XWindowAttributes wa;
+		if (xc_ok() && !c->off && XGetWindowAttributes(DPY, c->frame, &wa) && wa.map_state == IsViewable) { Pixmap pm = XC_NAME(DPY, c->frame);
+			if (pm) { cairo_surface_t *xs = cairo_xlib_surface_create(DPY, pm, wa.visual, wa.width, wa.height);
+				cairo_set_source_surface(cr, xs, 0, 0); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD); cairo_paint(cr);
+				cairo_surface_flush(cairo_get_target(cr)); cairo_surface_finish(xs); cairo_surface_destroy(xs); XFreePixmap(DPY, pm); drawn = 1; } }
+		if (!c->full) { FS_INACT = 1; cairo_surface_t *fs = frame_surface(c); FS_INACT = 0;   /* (its frame not in use; over its picture, its title bar only) */
+			cairo_save(cr); if (drawn) { cairo_rectangle(cr, 0, 0, fw, c->csd ? 0 : th_of(c)); cairo_clip(cr); }
+			if (!drawn || !c->csd) { cairo_set_source_surface(cr, fs, 0, 0); cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD); cairo_paint(cr); }
+			cairo_restore(cr); cairo_surface_destroy(fs); }
+		cairo_restore(cr); }
+	XSync(DPY, False); gdk_x11_display_error_trap_pop_ignored(gd);
+	cairo_restore(cr);
+	/* (the words, at the picture's scale: 64 px of the desktop's) */
+	if (!open) ws_prev_text(cr, "Closed", 64 * s, PW, PH, cx("#ffffff", .8), 1);
+	else if (!nl) ws_prev_text(cr, "No windows", 64 * s, PW, PH, cx("#ffffff", .8), 1);
+	if (sus) { ws_prev_text(cr, "⏸", 96 * s, PW, PH, cx("#ffffff", 1), .85); cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .45); }
+	cairo_restore(cr);
+}
+static gboolean ws_prev_draw(GtkWidget *w, cairo_t *cr, gpointer d)
+{
+	(void)w; (void)d; if (!WSP.on) return TRUE;
+	if (WSP.bg) { gdk_cairo_set_source_pixbuf(cr, WSP.bg, 0, 0); cairo_paint(cr); }
+	cairo_translate(cr, -WSP.wx, -WSP.wy); cairo_scale(cr, Z, Z);
+	/* (its shadow, 0 8px 24px #0008: Chromium's, a Gaussian of half the blur, not under the box) */
+	{ int mw = WSP.ww, mh = WSP.wh; cairo_surface_t *m = cairo_image_surface_create(CAIRO_FORMAT_A8, mw, mh); cairo_t *mc = cairo_create(m);
+	  cairo_translate(mc, -WSP.wx, -WSP.wy); cairo_scale(mc, Z, Z); rrect(mc, WSP.X, WSP.Y + 8, WSP.W, WSP.H, 8); cairo_set_source_rgba(mc, 0, 0, 0, 1); cairo_fill(mc); cairo_destroy(mc); a8_blur(m, 12 * Z);
+	  cairo_save(cr); rrect(cr, WSP.X - 4000, WSP.Y - 4000, WSP.W + 8000, WSP.H + 8000, 0); rrect(cr, WSP.X, WSP.Y, WSP.W, WSP.H, 8); cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD); cairo_clip(cr);
+	  cairo_scale(cr, 1 / Z, 1 / Z); cairo_set_source_rgba(cr, 0, 0, 0, 136 / 255.0); cairo_mask_surface(cr, m, WSP.wx, WSP.wy); cairo_restore(cr); cairo_surface_destroy(m); }
+	Box b; memset(&b, 0, sizeof b); b.bg = cx("#111827", 242 / 255.0); b.bw = 1; b.bc = cx("#475569", 1); b.rad = 8;
+	box_paint(cr, WSP.X, WSP.Y, WSP.W, WSP.H, &b);
+	cairo_save(cr); cairo_translate(cr, WSP.X + 5, WSP.Y + 5); ws_prev_pic(cr, WSP.n, 200, WSP.PH); cairo_restore(cr);
+	return TRUE;
+}
+/* where (wsPrevPlace): above a taskbar at the bottom, below one at the top, beside one at the left or the right, centred on the button;
+   kept on the main monitor's screen (another monitor's taskbar's: where it falls). The pop-up's window takes the shadow's room too, but
+   never the taskbar's (whose buttons stay its own) */
+static int ws_prev_geom(void)
+{
+	double r[4]; int b[4]; if (!ws_btn_rect(WSP.k, WSP.n, r) || !ws_bar_rect(WSP.k, b)) return 0;
+	int j; double dw, dh; ws_desk(WSP.n, &j, &dw, &dh); WSP.PH = round(dh / Z * 200 / (dw / Z)); WSP.W = 210; WSP.H = WSP.PH + 10;
+	double bx = r[0] / Z, by = r[1] / Z, bw = r[2] / Z, bh = r[3] / Z, L = b[0] / Z, T = b[1] / Z, Rr = (b[0] + b[2]) / Z, B = (b[1] + b[3]) / Z, x, y, g = 6; int side = tb_side(), top = !strcmp(S.tb, "top");
+	if (side == 1) { x = Rr + g; y = by + bh / 2 - WSP.H / 2; } else if (side == 2) { x = L - WSP.W - g; y = by + bh / 2 - WSP.H / 2; }
+	else if (top) { x = bx + bw / 2 - WSP.W / 2; y = B + g; } else { x = bx + bw / 2 - WSP.W / 2; y = T - WSP.H - g; }
+	if (WSP.k == 0) { double vw = SW / Z, vh = SH / Z; x = fmax(4, fmin(vw - WSP.W - 4, x)); y = fmax(4, fmin(vh - WSP.H - 4, y)); }
+	WSP.X = round(x); WSP.Y = round(y);
+	/* (the window: the box and its shadow, on that monitor, off its taskbar) */
+	int mx = 0, my = 0, mw = SW, mh = SH; if (WSP.k > 0 && WSP.k < NMON) { mx = MON[WSP.k].x - MON[0].x; my = MON[WSP.k].y - MON[0].y; mw = MON[WSP.k].w; mh = MON[WSP.k].h; }
+	int x0 = (int)fmax(mx, floor((WSP.X - 30) * Z)), y0 = (int)fmax(my, floor((WSP.Y - 30) * Z)), x1 = (int)fmin(mx + mw, ceil((WSP.X + WSP.W + 30) * Z)), y1 = (int)fmin(my + mh, ceil((WSP.Y + WSP.H + 50) * Z));
+	if (side == 1) x0 = MAX(x0, b[0] + b[2]); else if (side == 2) x1 = MIN(x1, b[0]); else if (top) y0 = MAX(y0, b[1] + b[3]); else y1 = MIN(y1, b[1]);
+	WSP.wx = x0; WSP.wy = y0; WSP.ww = MAX(1, x1 - x0); WSP.wh = MAX(1, y1 - y0); return 1;
+}
+/* ---- the memory its windows use (wsMemBytes, wsMemText) */
+static void ws_fmt_b(double b, char *o, size_t n)
+{
+	if (b < 1024) snprintf(o, n, "%.0f B", b); else if (b < 1048576) snprintf(o, n, "%.1f KB", b / 1024); else if (b < 1073741824) snprintf(o, n, "%.2f MB", b / 1048576); else snprintf(o, n, "%.1f GB", b / 1073741824);
+}
+typedef struct { int gen, n, left, into; double b; guint t; int done; } WsMem;
+/* (item 5: what a suspended workspace's windows used before, and use now: -1 not known yet) */
+static double WS_MBB[WS_MAX + 1] = {-1, -1, -1, -1, -1, -1, -1}, WS_MBA[WS_MAX + 1] = {-1, -1, -1, -1, -1, -1, -1};
+static void ws_mem_susp_text(int n)
+{
+	char b[32], a[32]; snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d · suspended", n);
+	if (WS_MBB[n] >= 0) { ws_fmt_b(WS_MBB[n], b, sizeof b); if (WS_MBA[n] >= 0) { ws_fmt_b(WS_MBA[n], a, sizeof a); snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d · suspended · %s before, %s now", n, b, a); }
+		else snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d · suspended · %s before, …", n, b); }
+}
+static void ws_mem_end(WsMem *m)
+{
+	if (m->done) return; m->done = 1; if (m->t) { g_source_remove(m->t); m->t = 0; }
+	if (m->into == 1) { if (WS_SUS[m->n]) WS_MBB[m->n] = round(m->b); }
+	else if (m->into == 2) { if (WS_SUS[m->n] && WS_MBB[m->n] >= 0) WS_MBA[m->n] = fmin(round(m->b), WS_MBB[m->n]); }
+	if (m->into && WSP.on && WSP.n == m->n && WS_SUS[m->n]) { ws_mem_susp_text(m->n); if (WSP.area) gtk_widget_set_tooltip_text(WSP.area, WSP.mem); state_write(); }
+	if (!m->into && WSP.on && WSP.memgen == m->gen) { char v[32]; ws_fmt_b(round(m->b), v, sizeof v); snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d · %s", m->n, v);
+		if (WSP.area) gtk_widget_set_tooltip_text(WSP.area, WSP.mem); state_write(); }
+}
+static void ws_mem_unref(WsMem *m) { if (--m->left <= 0) { ws_mem_end(m); g_free(m); } }
+static void ws_mem_got(GObject *src, GAsyncResult *res, gpointer d)
+{
+	WsMem *m = d; JSCValue *v = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(src), res, NULL);
+	if (v && jsc_value_is_string(v) && !m->done) { char *t = jsc_value_to_string(v); JV *o = t && t[0] == '{' ? jparse(t) : NULL; JV *mb = jprop(o, "mb"); if (mb && mb->t == 2) m->b += mb->n * 1048576; jfree(o); g_free(t); }
+	if (v) g_object_unref(v); ws_mem_unref(m);
+}
+typedef struct { WsMem *m; char *reply; } WsRun;
+static gboolean ws_run_done(gpointer d)
+{
+	WsRun *r = d; WsMem *m = r->m; JV *v = r->reply && r->reply[0] == '{' ? jparse(r->reply) : NULL, *a = jprop(v, "apps");
+	for (int i = 0; !m->done && a && a->t == 4 && i < a->len; i++) { JV *x = jat(a, i), *w = jprop(x, "wins"); int all = w && w->t == 4 && w->len > 0;
+		for (int k = 0; all && k < w->len; k++) { JV *id = jat(w, k); Client *c = id && id->t == 3 ? client_of((Window)strtoul(id->s, NULL, 16)) : NULL; if (!c || ws_of(c) != m->n) all = 0; }
+		if (all) m->b += jnum(x, "rss", 0); }
+	jfree(v); g_free(r->reply); g_free(r); ws_mem_unref(m); return G_SOURCE_REMOVE;
+}
+static gpointer ws_run_thread(gpointer d)
+{
+	WsRun *r = d; GByteArray *b = NULL; if (http("POST", "/api/apps/running", NULL, 0, &b) == 200 && b) { g_byte_array_append(b, (const guint8 *)"", 1); r->reply = (char *)g_byte_array_free(b, FALSE); } else if (b) g_byte_array_free(b, TRUE);
+	g_idle_add(ws_run_done, r); return NULL;
+}
+static gboolean ws_mem_late(gpointer d) { WsMem *m = d; m->t = 0; ws_mem_end(m); return G_SOURCE_REMOVE; }
+/* workspace N's windows' memory, counted: for the tooltip (INTO 0), or a suspended one's before (1) and after (2) */
+static void ws_mem_calc(int n, int into, int gen)
+{
+	{ int xw = 0; for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->ws && !c->trans && !c->hidden && ws_of(c) == n && !c->app && !c->ak[0] && !c->nk[0]) xw = 1; }
+	  WsMem *m = g_new0(WsMem, 1); m->gen = gen; m->n = n; m->left = 1; m->into = into;
+	  for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; AppWin *a = c->app; if (!c->ws || c->trans || ws_of(c) != n || !a || !a->view || a->rest) continue; m->left++;
+		webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(a->view), "window.__oaMe?JSON.stringify(__oaMe()):''", -1, NULL, NULL, NULL, ws_mem_got, m); }
+	  if (xw) { WsRun *r = g_new0(WsRun, 1); r->m = m; m->left++; g_thread_unref(g_thread_new("wsmem", ws_run_thread, r)); }   /* (a Linux program's: rudolfd's apps/running) */
+	  m->t = g_timeout_add(1200, ws_mem_late, m); ws_mem_unref(m); }
+}
+static gboolean ws_mem_after(gpointer d) { int n = GPOINTER_TO_INT(d); if (WS_SUS[n]) ws_mem_calc(n, 2, 0); return G_SOURCE_REMOVE; }
+/* (ws_suspend: what it uses before; 2.5 s later, what it uses now, as the page's) */
+static void ws_mem_susp(int n) { WS_MBB[n] = WS_MBA[n] = -1; ws_mem_calc(n, 1, 0); g_timeout_add(2500, ws_mem_after, GINT_TO_POINTER(n)); }
+static void ws_mem_start(int n)
+{
+	int gen = ++WSP.memgen;
+	if (!ws_isopen(n)) { snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d · closed", n); goto said; }
+	if (WS_SUS[n]) { ws_mem_susp_text(n); goto said; }
+	{ int any = 0; for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->ws && !c->trans && !c->hidden && ws_of(c) == n) any = 1; }
+	  if (!any) { snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d · no windows", n); goto said; }
+	  if (!WSP.mem[0] || strncmp(WSP.mem, "Workspace", 9) || atoi(WSP.mem + 10) != n) snprintf(WSP.mem, sizeof WSP.mem, "Workspace %d", n); }
+	ws_mem_calc(n, 0, gen); return;
+said: if (WSP.area) gtk_widget_set_tooltip_text(WSP.area, WSP.mem); state_write();
+}
+/* ---- showing it, and when it goes */
+static void ws_prev_hide(void)
+{
+	if (WSP.ts) { g_source_remove(WSP.ts); WSP.ts = 0; } if (WSP.th) { g_source_remove(WSP.th); WSP.th = 0; } if (WSP.tiv) { g_source_remove(WSP.tiv); WSP.tiv = 0; }
+	if (!WSP.on) return; WSP.on = 0; WSP.memgen++;
+	if (WSP.win) gtk_widget_hide(WSP.win); if (WSP.bg) { pop_gone(WSP.bg, WSP.wx, WSP.wy); g_object_unref(WSP.bg); WSP.bg = NULL; }
+	if (WSP.held) comp_release(WSP.held); state_write();
+}
+/* (the windows on the screen in its picture: their own pictures kept up to date by the X server while it is up, as the overview's) */
+static void ws_prev_hold(void)
+{
+	if (!xc_ok()) return; if (!WSP.held) WSP.held = g_ptr_array_new();
+	Client *L[10]; int nl = ws_prev_wins(WSP.n, L, 10);
+	for (int i = 0; i < nl; i++) { Client *c = L[i]; XWindowAttributes wa; int had = 0; if (c->off || !XGetWindowAttributes(DPY, c->frame, &wa) || wa.map_state != IsViewable) continue;
+		for (guint k = 0; k < WSP.held->len; k++) if ((Window)GPOINTER_TO_SIZE(g_ptr_array_index(WSP.held, k)) == c->frame) had = 1;
+		if (!had) { comp_ref(c->frame); g_ptr_array_add(WSP.held, GSIZE_TO_POINTER(c->frame)); } }
+}
+static gboolean ws_prev_tick(gpointer d);
+static gboolean ws_prev_enter(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)w; (void)e; (void)d; if (WSP.th) { g_source_remove(WSP.th); WSP.th = 0; } return FALSE; }
+static gboolean ws_prev_leave_ev(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)w; (void)d; if (e->detail != GDK_NOTIFY_INFERIOR && !WSD.on) ws_prev_leave(); return FALSE; }
+static gboolean ws_prev_press(GtkWidget *w, GdkEventButton *e, gpointer d)
+{
+	(void)w; (void)d; if (e->type != GDK_BUTTON_PRESS || !WSP.on) return TRUE; int n = WSP.n, k = WSP.k;
+	if (!ws_in_prev((int)e->x_root, (int)e->y_root)) { ws_prev_hide(); return TRUE; }   /* (its shadow's room: not the preview) */
+	if (e->button == 1) { snd_click(); ws_prev_hide(); ws_show_on(k, n); return TRUE; }   /* (shown on that taskbar's monitor) */
+	if (e->button == 3) { ws_prev_hide(); if (!USER_ID[0] || LOCKED) return TRUE; TBM_X = e->x_root; TBM_Y = e->y_root; ws_menu(n, k); }   /* (its button's menu, at the pointer) */
+	return TRUE;
+}
+static void ws_prev_show(int n, int k)
+{
+	ws_prev_hide(); if (!USER_ID[0] || LOCKED || n < 1 || n > NWS) return;
+	WSP.n = n; WSP.k = k; if (!ws_prev_geom()) return; WSP.on = 1; WSP.mem[0] = 0;
+	if (!WSP.win) { WSP.win = gtk_window_new(GTK_WINDOW_POPUP); gtk_window_set_title(GTK_WINDOW(WSP.win), "Workspace preview"); WSP.area = gtk_drawing_area_new();
+		gtk_widget_add_events(WSP.area, GDK_BUTTON_PRESS_MASK | GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK | GDK_POINTER_MOTION_MASK); gtk_container_add(GTK_CONTAINER(WSP.win), WSP.area);
+		g_signal_connect(WSP.area, "draw", G_CALLBACK(ws_prev_draw), NULL); g_signal_connect(WSP.area, "button-press-event", G_CALLBACK(ws_prev_press), NULL);
+		g_signal_connect(WSP.area, "enter-notify-event", G_CALLBACK(ws_prev_enter), NULL); g_signal_connect(WSP.area, "leave-notify-event", G_CALLBACK(ws_prev_leave_ev), NULL); }
+	WSP.bg = screen_copy(WSP.wx, WSP.wy, WSP.ww, WSP.wh); ws_prev_hold();
+	gtk_widget_set_size_request(WSP.area, WSP.ww, WSP.wh); gtk_window_resize(GTK_WINDOW(WSP.win), WSP.ww, WSP.wh); gtk_window_move(GTK_WINDOW(WSP.win), WSP.wx, WSP.wy);
+	gtk_widget_show_all(WSP.win); XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(WSP.win)));
+	ws_mem_start(n); WSP.tiv = g_timeout_add(1500, ws_prev_tick, NULL); state_write();
+}
+/* (every 1.5 s: drawn again where its button is now; gone with its button) */
+static gboolean ws_prev_tick(gpointer d)
+{
+	(void)d; if (!WSP.on) { WSP.tiv = 0; return G_SOURCE_REMOVE; }
+	if (!USER_ID[0] || LOCKED) { WSP.tiv = 0; ws_prev_hide(); return G_SOURCE_REMOVE; }
+	int ox = WSP.wx, oy = WSP.wy, ow = WSP.ww, oh = WSP.wh;
+	if (!ws_prev_geom()) { WSP.tiv = 0; ws_prev_hide(); return G_SOURCE_REMOVE; }
+	if (ox != WSP.wx || oy != WSP.wy || ow != WSP.ww || oh != WSP.wh) { int n = WSP.n, k = WSP.k; WSP.tiv = 0; ws_prev_show(n, k); return G_SOURCE_REMOVE; }
+	ws_prev_hold(); gtk_widget_queue_draw(WSP.area); XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(WSP.win))); ws_mem_start(WSP.n); return G_SOURCE_CONTINUE;
+}
+static gboolean ws_prev_show_t(gpointer d) { int v = GPOINTER_TO_INT(d); WSP.ts = 0; ws_prev_show(v & 15, v >> 4); return G_SOURCE_REMOVE; }
+/* the pointer on workspace N's button of taskbar K */
+static void ws_prev_soon(int n, int k)
+{
+	if (WSP.th) { g_source_remove(WSP.th); WSP.th = 0; } if (WSP.on && WSP.n == n && WSP.k == k) return;
+	if (WSP.ts) { g_source_remove(WSP.ts); WSP.ts = 0; } WSP.ts = g_timeout_add(WSP.on ? 0 : 250, ws_prev_show_t, GINT_TO_POINTER(n | k << 4));
+}
+static gboolean ws_prev_leave_t(gpointer d)
+{
+	(void)d; WSP.th = 0; if (!WSP.on || WSD.on) return G_SOURCE_REMOVE;
+	Window r, c; int rx, ry, wx, wy; unsigned m; if (XQueryPointer(DPY, ROOT, &r, &c, &rx, &ry, &wx, &wy, &m)) { int k; if (ws_in_prev(rx, ry) || (ws_btn_at(rx, ry, &k) == WSP.n && k == WSP.k)) return G_SOURCE_REMOVE; }
+	ws_prev_hide(); return G_SOURCE_REMOVE;
+}
+static void ws_prev_leave(void)
+{
+	if (WSP.ts) { g_source_remove(WSP.ts); WSP.ts = 0; } if (WSP.th) { g_source_remove(WSP.th); WSP.th = 0; }
+	if (WSP.on) WSP.th = g_timeout_add(220, ws_prev_leave_t, NULL);
+}
+/* (bar_motion, with the hovered place's index in this taskbar's HITS) */
+static void ws_prev_hover(int h)
+{
+	int n = h >= 0 && !strcmp(HITS[h].kind, "ws") && HITS[h].arg[0] >= '1' && HITS[h].arg[0] <= '9' && !HITS[h].arg[1] ? HITS[h].arg[0] - '0' : 0;
+	if (WSD.on) return;   /* (while dragging, ws_drag_move's) */
+	if (n && n <= NWS) ws_prev_soon(n, MONK_CUR); else if (WSP.on || WSP.ts) ws_prev_leave();
+}
+/* ---- dragging into another workspace (item 7) */
+static void ws_drag_reset(void) { if (WSD.kgrab) XUngrabKeyboard(DPY, CurrentTime); memset(&WSD, 0, sizeof WSD); state_write(); }
+static void ws_drag_arm(int kind, Client *c, int ic, int rx, int ry) { if (WSD.kgrab) XUngrabKeyboard(DPY, CurrentTime); memset(&WSD, 0, sizeof WSD); WSD.arm = 1; WSD.kind = kind; WSD.c = c; WSD.ic = ic; WSD.sx = rx; WSD.sy = ry; }
+static gboolean ws_drag_hide_t(gpointer d) { (void)d; WSP.th = 0; Window r, c; int rx, ry, wx, wy; unsigned m; if (WSD.on && WSP.on && XQueryPointer(DPY, ROOT, &r, &c, &rx, &ry, &wx, &wy, &m) && !ws_in_prev(rx, ry) && !ws_btn_at(rx, ry, NULL)) ws_prev_hide(); return G_SOURCE_REMOVE; }
+/* the pointer moved while dragging (the screen's pixels) */
+static void ws_drag_move(int rx, int ry)
+{
+	if (!WSD.arm) return;
+	if (!WSD.on) { if (hypot(rx - WSD.sx, ry - WSD.sy) < 8) return; WSD.on = 1;
+		WSD.kgrab = XGrabKeyboard(DPY, ROOT, False, GrabModeAsync, GrabModeAsync, CurrentTime) == GrabSuccess; state_write(); }   /* (Esc: the shell's while it drags) */
+	if (WSD.esc) return; int k = 0, n = ws_btn_at(rx, ry, &k);
+	if (n) { if (WSP.th) { g_source_remove(WSP.th); WSP.th = 0; } if (!WSP.on || WSP.n != n || WSP.k != k) { if (WSP.ts) { g_source_remove(WSP.ts); WSP.ts = 0; } ws_prev_show(n, k); } }
+	else if (WSP.on && !ws_in_prev(rx, ry) && !WSP.th) WSP.th = g_timeout_add(400, ws_drag_hide_t, NULL);
+}
+/* Esc while dragging: put back, nothing moved */
+static void ws_drag_esc(Time t)
+{
+	if (!WSD.on || WSD.esc) return; WSD.esc = 1; ws_prev_hide();
+	if (WSD.kind == WSD_WIN && DRAG.c && DRAG.c == WSD.c) drag_end(t, 1);
+	else if (WSD.kind == WSD_ICON) { DID.on = 0; DID.moved = 0; desk_dirty(); }
+	else if (WSD.kind == WSD_MIN) { PRESS = -1; PRS_K[0] = PRS_A[0] = 0; bar_redraw(); }
+	ws_drag_reset();
+}
+static int ws_drag_key(XKeyEvent *e)
+{
+	if (!WSD.kgrab) return 0; if (e->type == KeyPress && XLookupKeysym(e, 0) == XK_Escape) ws_drag_esc(e->time);
+	return 1;   /* (the keyboard is the drag's while it is held) */
+}
+/* into workspace N (wsDrop) */
+static int ws_drop(int kind, Client *c, int ic, int n)
+{
+	if (n < 1 || n > NWS) return 0;
+	if (kind == WSD_ICON) { if (ic < 0 || ic >= NDI) return 0; DIcon *d = &DI[ic];
+		if (!WSIC) WSIC = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL); g_hash_table_insert(WSIC, g_strdup(d->cell), GINT_TO_POINTER(n)); snprintf(WSIC_FOR, sizeof WSIC_FOR, "%s", USER_ID);
+		/* (the next free place among that workspace's icons and those in every one: the columns, top to bottom) */
+		int nc, nr, done = 0; di_grid(&nc, &nr);
+		for (int cc = 0; cc < nc && !done; cc++) for (int r = 0; r < nr && !done; r++) { int used = 0;
+			for (int i = 0; i < NDI && !used; i++) { int m = wsic_n(DI[i].cell); if (i != ic && (!m || m == n) && DI[i].c == cc && DI[i].r == r) used = 1; }
+			if (!used) { d->c = cc; d->r = r; done = 1; } }
+		if (!done) d->c = d->r = 0;
+		wsic_save(); di_save(); di_layout(); desk_dirty(); state_write(); return 1; }
+	if (!c || !g_list_find(CLIENTS, c) || c->ws == n) return 0;
+	if (kind == WSD_MIN) { ws_move(c, n); CLIENTS = g_list_remove(CLIENTS, c); CLIENTS = g_list_append(CLIENTS, c); client_list(); bar_redraw(); state_write(); return 1; }   /* (still minimised, its button last) */
+	/* a window: centred on that workspace's desktop, its normal size */
+	if (c->max) wm_maximise(c, 0);
+	int j; double dw, dh; ws_desk(n, &j, &dw, &dh); int fw = fw_of(c), fh = fh_of(c);
+	c->x = desk_left() + MAX(0, (int)lround((dw - fw) / 2)); c->y = work_top() + MAX(0, (int)lround((dh - fh) / 2));
+	ws_move(c, n); place(c); frame_draw(c); tell_geom(c); desk_shadows(); state_write(); return 1;
+}
+/* let go (the screen's pixels): 0 no drag of this kind went on; 1 the drag's (moved into a workspace, or cancelled); 2 dragged, not into a workspace */
+static int ws_drag_release(int rx, int ry, Time t)
+{
+	int on = WSD.on, esc = WSD.esc, kind = WSD.kind, ic = WSD.ic; Client *c = WSD.c; if (!WSD.arm) return 0; ws_drag_reset();
+	if (!on) return 0; if (esc) { ws_prev_hide(); return 1; }
+	int k = 0, n = ws_btn_at(rx, ry, &k); if (!n && ws_in_prev(rx, ry)) n = WSP.n;
+	ws_prev_hide(); if (!n) return 2;
+	if (kind != WSD_ICON && (!c || !g_list_find(CLIENTS, c) || c->ws == n)) return 2;
+	if (kind == WSD_WIN && DRAG.c == c) { XUngrabPointer(DPY, t); DRAG.c = NULL; DRAG.kbd = 0; }   /* (the move ends here: not on another monitor's desktop) */
+	return ws_drop(kind, c, ic, n) ? 1 : 2;
+}
+/* (the tests' view) */
+static void ws_prev_state(GString *s)
+{
+	if (WSP.on) g_string_append_printf(s, "wsprev %d %d %d %d %d %d|%s\n", WSP.n, WSP.k, (int)lround(WSP.X * Z), (int)lround(WSP.Y * Z), (int)lround(WSP.W * Z), (int)lround(WSP.H * Z), WSP.mem);
+	else g_string_append(s, "wsprev -\n");
+	g_string_append_printf(s, "wsdrag %d %d %d\n", WSD.on, WSD.kind, WSD.esc);
+}
+static int ws_drag_kind(void) { return WSD.arm ? WSD.kind : 0; }
+static void ws_drag_end_win(void) { if (WSD.arm && WSD.kind == WSD_WIN) { int on = WSD.on; ws_drag_reset(); if (on) ws_prev_hide(); } }
 /* the covers: the sign-in screen's background (the page's .mcover: radial-gradient(circle at 30% 20%, #1e3a8a, #0b1020 70%)), black for the screen saver */
 static int MON_DARK;
 static gboolean mon_cov_draw(GtkWidget *w, cairo_t *cr, gpointer d)
@@ -9371,6 +9803,7 @@ static void state_write(void)
 	for (GList *l = CLIENTS; l; l = l->next) { Client *c = l->data; if (c->ontop) g_string_append_printf(s, "ontop %s\n", c->app ? c->app->k : c->ak[0] ? c->ak : "-"); }
 	g_string_append_printf(s, "notes %d %d %d\nmic %d %d\nnmute %d\n", S.dnd, nt_unread(), NNT, MIC_N, MIC_MUTED, S.nmute);   /* (the bell: do not disturb, its count, the list's length) */   /* (item 3: the call's 🎙️; the notifications' pop-ups) */
 	for (int i = 0; i < NTST; i++) g_string_append_printf(s, "toast %d %d %d %d %d|%s\n", TST[i].why, (int)lround(TSX[i] * Z), (int)lround(TSY[i] * Z), (int)lround(349 * Z), (int)lround(TST[i].h * Z), TST[i].t);
+	ws_prev_state(s);   /* (1.6.3 Part 29, items 6 and 7) */
 	for (int i = 0; i < NHITS; i++) g_string_append_printf(s, "hit %s %s %d %d %d %d\n", HITS[i].kind, HITS[i].arg[0] ? HITS[i].arg : "-", HITS[i].x + bx, HITS[i].y + by, HITS[i].w, HITS[i].h);
 	/* the start menu's rows on the screen (mrow ACTION x y w h) */
 	for (int i = 0; MENU && gtk_widget_get_visible(MENU) && !MQ[0] && i < NMR; i++) { MRow *r = &MR[i]; if (!r->shown || r->t != 'l' || strstr(r->cls, "offh")) continue;
@@ -9398,7 +9831,9 @@ static void state_write(void)
 		if (c->hidden) g_string_append_printf(s, "clienthidden %lx\n", (unsigned long)c->w);   /* (1.6.0: out of sight, as the portal's page between its dialogs) */
 		if (c->app && c->app->win && c->app->view && GTK_IS_WIDGET(c->app->view)) { GtkAllocation al; gtk_widget_get_allocation(c->app->view, &al); g_string_append_printf(s, "view %lx %d %d\n", (unsigned long)c->w, al.width, al.height); } }   /* (the page's own size: its window's) */
 	g_string_append_printf(s, "wm %d\nicons %u %s\n", WM_OK, ICONS ? g_hash_table_size(ICONS) : 0, VER[0] ? VER : "-");
-	for (int i = 0; di_shown() && i < NDI; i++) { int x, y; di_xy(&DI[i], &x, &y); g_string_append_printf(s, "dicon %d %d %d %d %d %d %s|%s|%s\n", DI[i].c, DI[i].r, x, y, di_w(), DI[i].sel, DI[i].k, DI[i].kind, DI[i].n); g_string_append_printf(s, "dicpic %d %s\n", DI[i].ic[0] && ICONS && g_hash_table_lookup(ICONS, DI[i].ic) ? 1 : DI[i].icon[0] ? 2 : 0, DI[i].n);   /* (its picture: 1 the page's, 2 its emoji, 0 none: blank) */ if (strchr(DI[i].k, ':')) g_string_append_printf(s, "diconic %s %s %d\n", DI[i].k, DI[i].ic[0] ? DI[i].ic : "-", DI[i].ic[0] && ICONS && g_hash_table_lookup(ICONS, DI[i].ic) ? 1 : 0); }
+	if (WSIC) { GHashTableIter it; gpointer k, v; g_hash_table_iter_init(&it, WSIC); while (g_hash_table_iter_next(&it, &k, &v)) if (wsic_n(k)) g_string_append_printf(s, "diws %d %s\n", GPOINTER_TO_INT(v), (char *)k); }   /* (1.6.3 Part 29: the icons' workspaces) */
+	for (int i = 0; di_shown() && i < NDI; i++) if (!di_off(i) && WSIC && g_hash_table_size(WSIC)) g_string_append_printf(s, "dicell %d %d %s\n", DI[i].c, DI[i].r, DI[i].cell);   /* (1.6.3 Part 29: the icons shown, by the page's key, while some are a workspace's) */
+	for (int i = 0; di_shown() && i < NDI; i++) { if (di_off(i)) continue; int x, y; di_xy(&DI[i], &x, &y); g_string_append_printf(s, "dicon %d %d %d %d %d %d %s|%s|%s\n", DI[i].c, DI[i].r, x, y, di_w(), DI[i].sel, DI[i].k, DI[i].kind, DI[i].n); g_string_append_printf(s, "dicpic %d %s\n", DI[i].ic[0] && ICONS && g_hash_table_lookup(ICONS, DI[i].ic) ? 1 : DI[i].icon[0] ? 2 : 0, DI[i].n);   /* (its picture: 1 the page's, 2 its emoji, 0 none: blank) */ if (strchr(DI[i].k, ':')) g_string_append_printf(s, "diconic %s %s %d\n", DI[i].k, DI[i].ic[0] ? DI[i].ic : "-", DI[i].ic[0] && ICONS && g_hash_table_lookup(ICONS, DI[i].ic) ? 1 : 0); }
 	g_string_append_printf(s, "dmenu %s\n", DI_MENU);
 	g_string_append_printf(s, "deskxfer %d %d %s\n", FC_N, DXD_N, DXD_LAST);   /* (1.6.1 Part 28: the clipboard's items, Explorer drops on the desktop, the last one's target) */
 	/* (item 2) the widgets on the screen: widget N TYPE X Y W H (the screen's pixels) PAGE-X PAGE-Y|TEXT; the note typed in; the weather */

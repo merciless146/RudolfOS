@@ -4303,8 +4303,16 @@ open; an icon moved into a workspace shows only there (on the main monitor, wher
 Suspend workspace is in the menu, greyed, until item 5. **Step 1b (Native, items 1, 3 and 4):** PR "1.6.3 Part 29, step 1b"
 (branch `ws163-native`, after step 1): rudolf-native.c draws the same buttons and menus, closes and opens workspaces as the page does
 and keeps the account's choice through the page (rudolfd's desktop/settings "ws", the hidden page's do-ws); iso/qt/native/ws163_t.js
-21/21 + 1 (each step's outcome the same on both engines; the buttons' pictures against Chromium's under 2 %). **Left:** Native's
-preview and dragging (items 6 and 7 on Native, step 1c); item 2 (phones and TVs) waits on the owner.
+21/21 + 1 (each step's outcome the same on both engines; the buttons' pictures against Chromium's under 2 %). **Step 1c (Native,
+items 6 and 7): done** (2026-12-07, the scheduled task): PR "1.6.3 Part 29 step 1c: the workspace preview and dragging on Native"
+(branch `ws163-native-preview`): rudolf-native.c shows the preview on its own taskbars (each monitor's its own workspaces), its
+tooltip's memory (each window's page's __oaMe, rudolfd's apps/running for Linux programs; a suspended one's before and now), a click
+and a right-click there, and the three drags with Esc; the icons' workspaces kept as bd163wsic through the hidden page (do-ws &ic=).
+iso/qt/native/ws163_t.js compares it with Chromium mode for each taskbar position (the preview's place within 2 px, its picture
+under 2 %). Found in the page while comparing, for the owner (not changed: Chromium is the baseline): an icon dropped into a
+workspace gets no place of its own there (wsDrop lays the icons through the wrapped layIcons, which leaves out an icon of a
+workspace not shown), so it stays where it was let go; Native puts it at the next free place, as item 7 says. **Left:** item 2
+(phones and TVs) waits on the owner.
 
 **Item 5 (2026-12-06, the scheduled task): designed, measured in QEMU, built on all three engines.** PR "1.6.3 Part 29, item 5: rudolfd
 and the page" (branch `ws163-suspend`: rudolfd's apps/hold, rudolf-memguard's hold, the page for Chromium mode and Lite), then PR

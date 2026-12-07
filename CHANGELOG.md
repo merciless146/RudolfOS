@@ -8,6 +8,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that
   unlock the lock screen and answer administrator prompts, Oracle's own passwords and its tabs' memory given back, and each
   account's data kept to its own.
+- Added: **the workspace preview and dragging into a workspace on the native desktop** (plan Part 29 step 1c: items 6 and 7 on
+  Native, as Chromium mode has them). Hovering a workspace's button shows that workspace small above the taskbar (below, or beside
+  it, by where the taskbar is), centred on the button, at the page's size, corners, shadow and delays: its windows as they are (a
+  window on the screen from its own picture, any other its frame), "No windows", "Closed", and ⏸ over a suspended one, faded; inside
+  it the tooltip says the memory its windows use ("Workspace 2 · 14.20 MB"; a suspended one's before and now). A click there shows
+  the workspace on that taskbar's monitor, a right-click gives its button's menu; with several monitors each taskbar previews its
+  own. A window dragged by its title bar, a minimised window's taskbar button or a desktop icon dragged over a workspace's button
+  opens its preview; let go there and it moves into that workspace (a window centred at its normal size, a minimised one still
+  minimised with its button last, an icon at the next free place among that workspace's icons, shown only there); the workspace
+  shown stays, Esc cancels. The icons' workspaces are the account's, kept as the page keeps them (iso/qt/native/ws163_t.js).
 - Fixed: **the right-click menu in Chromium mode opened only some of the time** (1.6.3 beta r2026120706). Taking the keyboard back from a website's tab (1.6.4 Part 25) asked Chromium's shell, on every menu, to blur and refocus the desktop's view, and that blur closed the menu just opened. The shell is now asked only when a website's tab had the keyboard, and the blur it makes no longer closes the menu. Native and Lite were never affected.
 - Fixed: **with a real tab focused, Oracle's menu in Lite could not be closed or used from the keyboard** (2026-12-06, Part 25: a right-click on a link in a tab opened the menu, but Escape, the arrows and Enter went to the tab's own page, so only a click closed it, and a menu over the tab had the tab taken out of sight meanwhile). While one of the desktop's menus is open the desktop's page takes the keyboard, and the real tab that had it gets it back when the menu closes, as Chromium does (`desktop/tabs26.js`'s `rtKBTake`/`rtKBBack`, around `base_v24.html`'s `cmenu`); a pointer on the desktop itself forgets that tab, so a menu opened on the desktop never hands the keyboard to a tab the person has left. Nothing else about the menus changed. The Lite menu check drives it with a real arrow key, Escape and a key pressed afterwards (`iso/qt/webkit/ctx164_ci.py`, 23/23).
 - Fixed: **native Settings' title-bar previews in Negative** drew the old Negative (the accent inverted) while the page draws the new one (the opposite hue made pale, or deep for a light accent): `settings_disp.c` now draws it as `accent56.js` does. The native desktop check's taskbar test expects the new Negative too.
