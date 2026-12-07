@@ -1,6 +1,7 @@
 name: firmware-pin-check
 # 1.6.1: the release build takes linux-firmware at firmware-extra.txt's "R" commit; this runs the same fetch and copy
 on:
+  workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
   pull_request:
     paths: [iso/firmware-extra.txt, iso/systools/fwextra.py, iso/systools/ci_release.sh, iso/systools/testkernel.sh, .github/workflows/firmware-pin-check.yml]
   push:
@@ -8,6 +9,7 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+permissions: {contents: read}
 jobs:
   check:
     runs-on: ubuntu-latest

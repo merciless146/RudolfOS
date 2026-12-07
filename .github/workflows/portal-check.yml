@@ -9,6 +9,7 @@
 #         its keyring prompt, file dialog and link, with no app window and with two open (iso/qt/sb/p160_t.py)
 name: Native portal check
 on:
+  workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
   push:
     paths: ['.github/p160-run.txt']
 permissions: {contents: read}

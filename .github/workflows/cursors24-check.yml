@@ -15,6 +15,9 @@ on:
       'iso/qt/native/xcurname.c',
       'iso/qt/shell2/curs24_t.js', 'iso/www/index.html', '.github/workflows/cursors24-check.yml']
 permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   cursors:
     runs-on: ubuntu-24.04

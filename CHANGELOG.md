@@ -3,6 +3,19 @@
 Each version's first line after "Summary:" is what Settings shows before an update is installed; the list is what
 "What's new" and the notification after an update show. The newest version comes first.
 
+## 1.6.4 (in progress)
+
+Summary: Security hardening: every check run each week and before each beta, and a private way to report a
+  vulnerability.
+- Developers: **the full sweep** (1.6.4 Part 14, item 1): `.github/workflows/full-sweep.yml` runs every check workflow on a
+  branch at main's head, on Saturdays and by hand, and writes one summary (passed; failed with its first failing step; still
+  running) as the run's summary and an artifact; a beta is built only from a commit whose sweep is green. What it runs is read
+  from each workflow (`iso/systools/fullsweep.py classify`): never the release workflow, and only workflows whose token can
+  write nothing. Every three hours it also cancels queued runs of commits their branch has moved past. Every check can now be
+  started by hand, every job has a time limit, and every workflow names its token's permissions.
+- Added: **SECURITY.md** (1.6.4 Part 14, item 3): how to report a security problem privately (GitHub's private vulnerability
+  reporting), what is in scope, the rules for testing, and what a reporter can expect.
+
 ## 1.6.3 (in progress)
 
 Summary: Native Settings' every page and the native Office apps' first windows, fingerprint readers that

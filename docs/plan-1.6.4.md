@@ -630,11 +630,31 @@ because a check runs only when its own files change.
    publishing ones) on a branch at `main`'s head, weekly and on demand, and writes one summary (passed, failed with the first
    failing step, still running); the beta is built only after a sweep of the commit it is built from is green. The runs of
    superseded commits are cancelled so the queue never holds days of stale runs; every check workflow gets a `timeout-minutes`.
+   **Built (PR on branch `fullsweep-security`; built by Claude in Freebuff's place, the owner 2026-12-07):**
+   `.github/workflows/full-sweep.yml` with `iso/systools/fullsweep.py`. Saturdays 07:37 UTC and by hand (Run workflow, mode
+   start) it makes `full-sweep-YYYYMMDD-HHMM-SHA12` at main's head and dispatches every check on it; every three hours it
+   writes the newest sweep's summary (passed; failed with its first failing step; still running) as the run's summary and
+   the artifact `full-sweep-SHA12` (`-final` once nothing runs), cancels queued runs (over an hour old) of commits their
+   branch has moved past, and keeps the newest three sweep branches. What is swept is read from each workflow's text, never a
+   hand list: never `rudolf-release.yml`, only workflows whose token can write nothing and that use no secret on a dispatch
+   (so nothing the sweep starts can publish), 149 of 162 today, each left-out one named with its reason in the summary.
+   Every swept job has a `timeout-minutes` (Blitzen for Windows' three jobs were the last without one: 5, 20 and 10 minutes,
+   from its successful runs' longest, 13 s, 6 min 47 s and 22 s, with a margin); the 16 checks without `workflow_dispatch`
+   got it, and the four with no `permissions` block got `contents: read`. Test: `iso/qt/host/fullsweep164_t.py`
+   (`fullsweep-check.yml`, on any workflow's change).
+   **Before a beta:** the beta is built only from a commit whose sweep is green: Run workflow (Full sweep, mode start) on
+   main at that commit, wait for the summary's "Green: every check passed on SHA12: a beta may be built from this
+   commit", then build. A red or still-running sweep means no beta from that commit.
 2. **The penetration-test benchmark re-run each release** (Freebuff): `docs/pentest-benchmark.md`'s section 6 suites run on the
    release's commit, the results, the request lists' and the HTML sinks' counts updated, and any new request of rudolfd's added
    to the test matrix (Claude reviews the update before it is merged).
 3. **SECURITY.md** (Freebuff): how to report a vulnerability privately (GitHub's private vulnerability reporting, which the owner
    turns on in the repository's settings), what is in scope (the benchmark's section 2), and what the reporter can expect.
+   **Built (the same PR; built by Claude in Freebuff's place, the owner 2026-12-07):** `SECURITY.md` at the root: private
+   reporting through GitHub's private vulnerability reporting, the scope from the benchmark's section 2 (and what is never
+   in scope: the private keys and tokens), the rules for testing (a fork with its own keys), the versions fixed, and what a
+   reporter can expect (acknowledged within 7 days, assessed within 14, an advisory after the fix, up to 90 days). Waiting
+   on the owner: turning on private vulnerability reporting, and the timescales.
 - The outside penetration test is 1.6.5's (`docs/plan-1.6.5.md`).
 
 ### Part 15. A compositor for the native desktop, on X11 (the owner, 2026-12-06)
@@ -799,7 +819,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 
 ### Stage A: agent-only, by priority
 1. **Part 14, items 1 and 3** -- the full sweep on a schedule and before every beta, and SECURITY.md (Freebuff): first, since
-   it protects everything after it.
+   it protects everything after it. **Built** (PR on branch `fullsweep-security`, by Claude in Freebuff's place, the owner 2026-12-07).
 2. **Part 11, items 1 and 2** -- the request lists completed, then log mode by default in the first 1.6.4 beta (Claude). Item 3
    (on by default) follows once a beta cycle logs nothing.
 3. **Part 12** -- the fresh confirmation and its switch (Claude; Settings' row Freebuff).

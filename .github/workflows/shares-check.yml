@@ -12,6 +12,7 @@
 # instead of building one) or this workflow; the host and page jobs also by pull requests. Nothing is published.
 name: Network shares check
 on:
+  workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
   push:
     paths: ['.github/shares62-run.txt', '.github/workflows/shares-check.yml']
   pull_request:

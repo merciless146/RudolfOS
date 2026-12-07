@@ -1,0 +1,29 @@
+# The full sweep's own check (1.6.4, docs/plan-1.6.4.md Part 14, item 1): iso/qt/host/fullsweep164_t.py -- which workflows
+# the sweep starts (never rudolf-release.yml, never one whose token can write or that uses a secret on a dispatch; every
+# swept job with its timeout), and start, report and tidy against a stand-in GitHub. Runs whenever any workflow changes,
+# since a new or changed workflow changes what is swept. Publishes nothing, no secrets, no network calls to GitHub's API.
+name: Full sweep check
+on:
+  pull_request:
+    paths: ['.github/workflows/**', 'iso/systools/fullsweep.py', 'iso/qt/host/fullsweep164_t.py']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/**', 'iso/systools/fullsweep.py', 'iso/qt/host/fullsweep164_t.py']
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -c 'import yaml' 2>/dev/null || pip install --user -q pyyaml
+      - name: fullsweep164_t.py
+        run: |
+          python3 iso/qt/host/fullsweep164_t.py | tee result.txt
+          echo "::notice title=Full sweep check::$(tail -1 result.txt)"
+          grep -q ' passed$' result.txt && ! grep -q '^FAIL' result.txt
