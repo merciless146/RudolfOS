@@ -5,6 +5,7 @@
 # release. That job sees only whether the key is empty: nothing here prints, writes or uses it.
 name: Release key switch check
 on:
+  workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
   pull_request:
     paths: ['iso/systools/**', 'iso/trusted-keys.txt', 'iso/qt/host/keyswitch_t.sh', 'docs/secure-boot.md',
             'docs/plan-1.6.3.md', '.github/workflows/keyswitch-check.yml']

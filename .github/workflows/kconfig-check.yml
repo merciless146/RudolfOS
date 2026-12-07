@@ -3,6 +3,7 @@
 # .github/kconfig-run.txt (whose line kernel=VERSION picks another 6.18.y).
 name: Kernel configuration check
 on:
+  workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
   push:
     paths: ['iso/kconfig.sh', 'iso/kconfig-required.txt', 'iso/systools/kreq.sh', 'iso/qt/host/kreq161_t.sh', '.github/kconfig-run.txt', '.github/workflows/kconfig-check.yml']
 permissions: {contents: read}

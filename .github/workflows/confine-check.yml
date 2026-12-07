@@ -8,6 +8,7 @@
 # published: the kernel is an artifact of this run only.
 name: Confinement check
 on:
+  workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
   push:
     paths: ['.github/confine-run.txt']
 permissions: {contents: read}

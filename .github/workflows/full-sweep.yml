@@ -1,0 +1,73 @@
+name: Full sweep (every check on main's head)
+# 1.6.4 (docs/plan-1.6.4.md Part 14, item 1). A check runs only when its own files change, so on 2026-12-06 a run of every
+# check on main found 24 failing that nobody had seen. This starts every check workflow on a branch at main's head
+# (full-sweep-YYYYMMDD-HHMM-SHA12), weekly and by hand, and writes one summary -- passed, failed with its first failing
+# step, still running -- as the run's summary and its artifact full-sweep-SHA12. A beta is built only from a commit whose
+# sweep is green (the plan, Part 14). Every three hours it writes the newest sweep's summary again until nothing is
+# running, and cancels the queued runs of commits their branch has moved past (superseded), so the queue never holds
+# days of stale runs.
+# What is swept is decided by iso/systools/fullsweep.py from each workflow's own text: never rudolf-release.yml, and only
+# workflows whose token can write nothing and that use no secret on a dispatch, so nothing it starts can publish.
+# Its own token can create and delete only full-sweep-* branches (fullsweep.py's code), dispatch checks and cancel runs.
+# Run workflow: mode start (sweep main's head now), report (the newest sweep's summary, or SHA's), tidy.
+on:
+  schedule:
+    - cron: '37 7 * * 6'    # start: Saturdays, 07:37 UTC
+    - cron: '13 */3 * * *'  # report and tidy: every three hours
+  workflow_dispatch:
+    inputs:
+      mode: {description: 'start (sweep main''s head now), report or tidy', type: choice, options: [start, report, tidy], default: start}
+      sha: {description: 'report only: the commit whose newest sweep to summarise (empty: the newest sweep)', required: false, default: ''}
+permissions: {}
+concurrency: {group: full-sweep, cancel-in-progress: false}
+jobs:
+  start:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' && inputs.mode == 'start' || github.event.schedule == '37 7 * * 6')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {contents: write, actions: write}
+    env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}'}
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -c 'import yaml' 2>/dev/null || pip install --user -q pyyaml
+      - name: Every check, dispatched on a branch at main's head
+        run: python3 iso/systools/fullsweep.py start --repo "$GH_REPO" --sha "$GITHUB_SHA"
+  report:
+    needs: [start]
+    if: always() && github.ref == 'refs/heads/main' && (needs.start.result == 'success' || needs.start.result == 'skipped') && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'tidy')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {contents: read, actions: read}
+    env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', SHA: '${{ inputs.sha }}'}
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -c 'import yaml' 2>/dev/null || pip install --user -q pyyaml
+      - name: The summary
+        id: sum
+        run: |
+          python3 iso/systools/fullsweep.py report --repo "$GH_REPO" --sha "$SHA" --out full-sweep > report.log || { cat report.log; exit 0; }
+          tail -1 report.log
+      - name: Already written whole? (a scheduled report of a sweep whose final summary exists writes nothing new)
+        id: done
+        if: steps.sum.outputs.sha12 != '' && github.event_name == 'schedule'
+        run: |
+          n=$(gh api "repos/$GH_REPO/actions/artifacts?name=full-sweep-${{ steps.sum.outputs.sha12 }}-final&per_page=1" --jq .total_count)
+          echo "have=$([ "$n" -gt 0 ] && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.sum.outputs.sha12 != '' && steps.done.outputs.have != '1'
+        with:
+          name: full-sweep-${{ steps.sum.outputs.sha12 }}${{ steps.sum.outputs.final == 'true' && '-final' || '' }}
+          path: full-sweep/
+          retention-days: 90
+          overwrite: true
+  tidy:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' && inputs.mode == 'tidy' || github.event_name == 'schedule' && github.event.schedule != '37 7 * * 6')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: {contents: write, actions: write}
+    env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}'}
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -c 'import yaml' 2>/dev/null || pip install --user -q pyyaml
+      - name: Superseded runs cancelled, old sweep branches deleted
+        run: python3 iso/systools/fullsweep.py tidy --repo "$GH_REPO"

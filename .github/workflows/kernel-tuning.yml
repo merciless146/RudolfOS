@@ -6,6 +6,7 @@
 # Nothing is published and no release, channel or secret is used. What runs is listed in .github/ktune-run.txt.
 name: Kernel tuning
 on:
+  workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
   push:
     branches: ['ktune-*']
     paths: ['.github/ktune-run.txt', '.github/workflows/kernel-tuning.yml']

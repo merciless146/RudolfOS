@@ -4,6 +4,7 @@
 # branch's rudolf-native and page put in place of the release's). Nothing is published.
 name: Native keys QEMU check
 on:
+  workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
   push:
     paths: ['.github/k160-run.txt']
 permissions: {contents: read}

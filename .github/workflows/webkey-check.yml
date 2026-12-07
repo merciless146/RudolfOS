@@ -7,6 +7,7 @@
 # published.
 name: Website data key check
 on:
+  workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
   push:
     paths: ['.github/webkey-run.txt']
 permissions: {contents: read}
