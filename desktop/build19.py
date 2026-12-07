@@ -50,7 +50,7 @@ for _g,(_fs,_fn,_nm) in LAZY.items():
         _c+=_t+'\n'
     LAZY_CODE[_g]=_c+'LAZY_DONE.'+_g+'=1;\n'
 _lz='const LAZY_DONE={},LAZY_P={};let LAZY={};\n'
-_lz+="""function lazyApp(g){if(LAZY_DONE[g])return Promise.resolve();return LAZY_P[g]||(LAZY_P[g]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=LAZY[g];s.async=false;
+_lz+="""function lazyApp(g){if(LAZY_DONE[g])return Promise.resolve();return LAZY_P[g]||(LAZY_P[g]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=ttUrl(LAZY[g]);s.async=false;
  s.onload=()=>LAZY_DONE[g]?res():(delete LAZY_P[g],rej(new Error('incomplete')));s.onerror=()=>{delete LAZY_P[g];s.remove();rej(new Error('not found'))};document.head.appendChild(s)}))}
 function aBytes(u){const x=new XMLHttpRequest();x.open('GET',u,false);x.overrideMimeType('text/plain; charset=x-user-defined');x.send();if(x.status!=200)throw new Error(u+': '+(x.status||'not found'));
  const t=x.responseText,b=new Uint8Array(t.length);for(let i=0;i<t.length;i++)b[i]=t.charCodeAt(i)&255;return b}
@@ -88,7 +88,8 @@ anchor="(function(){const d=document.createElement('div');d.className='ic tr';"
 rep(anchor,code+'\n'+anchor)
 # 1.6.0 (plan Part 12, item 12): svc60.js before the page's own code (it holds back the timers a native app window's page starts while it
 # loads; nothing on Standard), and the page's code's end marked
-rep('<script>\nconst $=s=>document.querySelector(s);','<script>\n'+L('svc60.js')+'\nconst $=s=>document.querySelector(s);')
+rep('<script>\nconst $=s=>document.querySelector(s);','<script>\n'+L('svc60.js')+'\n'+L('tt64.js')+'\nconst $=s=>document.querySelector(s);')
+# 1.6.4 (docs/plan-1.6.4.md Part 1, item 1): tt64.js, the page's Trusted Types policies, right after svc60.js: made before any other code of the page runs
 rep("(async()=>{await loadUser();showLogin()})();\n</script></body>","(async()=>{await loadUser();showLogin()})();\n__svcEnd();\n</script></body>")
 css=L('styles25.css')+"\n@font-face{font-family:'OpenDyslexic';src:url(data:font/woff2;base64,"+od+") format('woff2');font-weight:400}@font-face{font-family:'OpenDyslexic';src:url(data:font/woff2;base64,"+odb+") format('woff2');font-weight:700}\n"
 # 1.4.7: the desktop's own fonts for Display Properties (fonts47.js): Gelasio, Fira Sans, Comic Neue (SIL OFL 1.1)

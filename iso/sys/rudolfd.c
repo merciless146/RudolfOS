@@ -212,6 +212,14 @@ static char *run_out(const char *cmd)
 #define CSP_REST "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; " \
 	"form-action 'self'; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data: blob:; worker-src 'self' blob:"
 #define CSP_STRICT CSP_SCRIPT "; " CSP_REST
+/* 1.6.4 (docs/plan-1.6.4.md Part 1, item 1): Trusted Types, the third wall, REPORTED ONLY for now (a second header,
+   Content-Security-Policy-Report-Only, beside the enforced policy above, which it does not loosen): every place of the page that
+   still hands an HTML sink (innerHTML, srcdoc, parseFromString, a script's src, a worker's address...) a plain string is reported
+   to csp/report, where rudolfd-csp.inc keeps each place once (the file, line and column, and the sink's name, never what was
+   written: it can be a document's text); only the three policies desktop/tt64.js makes may exist (no 'allow-duplicates', no
+   default policy). Enforced (in the policy above, and the page's own copy) once every place is converted and nothing is reported:
+   Part 1, item 3. The page tests report the same (iso/qt/csp, CSP_TT=1). */
+#define CSP_TT "require-trusted-types-for 'script'; trusted-types rudolf-doc rudolf-ui rudolf-url"
 /* 1.6.3 (Part 20, item 3b): the page's own inline scripts, by hash: build19.py lists them in the page itself
    (<meta name="rudolf-script-hashes" content="'sha256-…' …">, desktop/csphash.py); the page served is read for them, each checked
    to be a sha256 source (base64 between quotes) and the list kept to 8 KB, and they are added to the policy's script-src */
@@ -593,8 +601,9 @@ static void serve_index(struct req *r, const char *root)
 	   more unsafe-inline or unsafe-eval (reported first, item 3a; the page made to need neither, items 3b and 3c). What it
 	   still stops is reported to csp/report (rudolfd-csp.inc). The page's own copy (base_v24.html's meta, made by csphash.py)
 	   says the same, so the page has it on every engine and on the web too. */
-	{ char hs[8192], hd[9216]; csp_hashes(html, n, hs, sizeof hs);
+	{ char hs[8192], hd[9472]; csp_hashes(html, n, hs, sizeof hs);
 	  snprintf(hd, sizeof hd, "Content-Security-Policy: " CSP_SCRIPT "%s; " CSP_REST "; report-uri /api/csp/report; report-to rudolf-csp\r\n"
+		"Content-Security-Policy-Report-Only: " CSP_TT "; report-uri /api/csp/report; report-to rudolf-csp\r\n"   /* (1.6.4 Part 1: Trusted Types, reported) */
 		"Reporting-Endpoints: rudolf-csp=\"/api/csp/report\"\r\n", hs);
 	  reply(r->fd, 200, "text/html; charset=utf-8", out, n + il, hd); }
 	free(out); free(html); free(inj);

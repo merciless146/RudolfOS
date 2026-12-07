@@ -19,7 +19,7 @@ let ORA_RDB_P = null;
 function oraRdbLoad() {
   if (typeof Readability == 'function') return Promise.resolve();
   return ORA_RDB_P || (ORA_RDB_P = new Promise((res, rej) => { if (!ORA_RDB_URL) { ORA_RDB_P = null; return rej(new Error('Readability is not in this build')) }
-    const s = document.createElement('script'); s.src = ORA_RDB_URL; s.async = false;
+    const s = document.createElement('script'); s.src = ttUrl(ORA_RDB_URL); s.async = false;
     s.onload = () => typeof Readability == 'function' ? res() : (ORA_RDB_P = null, rej(new Error('incomplete')));
     s.onerror = () => { ORA_RDB_P = null; s.remove(); rej(new Error('not found')) }; document.head.appendChild(s) }));
 }
