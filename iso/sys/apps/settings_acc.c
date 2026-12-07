@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "settings.h"
+#define CUR24_PREVIEW_ONLY   /* (only the eight shapes its Preview draws: a native app's 1 MB budget) */
 #include "../cursor24.h"   /* 1.6.4 Part 24: the page's cursor shapes themselves (mkcursor.py, from base_v24.html CURS) */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-const-variable"
