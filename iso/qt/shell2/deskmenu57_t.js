@@ -43,6 +43,19 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('5b. rudolf-display: Ctrl+Shift+Esc too, and both put the desktop first', /c == KEY_ESC && mod_ctrl && shift_down/.test(C) && /desktop-priority", "on"/.test(C));
   const D = fs.readFileSync(path.join(__dirname, '../../sys/rudolfd.c'), 'utf8');
   ok('5c. rudolfd: desktop/priority runs desktop-priority on or off', /"desktop\/priority"[\s\S]{0,1200}desktop-priority on[\s\S]{0,100}desktop-priority off/.test(D));
+  // 6. 1.6.3's beta: in Chromium mode the right-click menu opened only some of the time. Taking the keyboard from a real tab
+  //    (1.6.4 Part 25) made the shell blur and refocus the desktop's view on every menu, and that blur closed the menu.
+  //    A stand-in shell does what shell.js does on {tab, op: blur}: the page's window blurs, then gets focus back.
+  await q(`(()=>{[...wins].forEach(w=>{try{w.close()}catch(e){}});document.querySelectorAll('.ctx').forEach(c=>c.remove());window.__SB=0;SHELL={postMessage(m){if(m&&m.rudolfShell=='tab'&&m.op=='blur'){__SB++;setTimeout(()=>{dispatchEvent(new Event('blur'));dispatchEvent(new Event('focus'))},3)}}};return 1})()`);
+  let open6 = 0; const at = [[200, 150], [900, 200], [300, 600], [1000, 650], [640, 700], [100, 720], [1200, 120], [640, 400]];
+  for (const [x, y] of at) { await p.mouse.click(x, y, {button: 'right'}); await wait(250); if (await q("!!document.querySelector('.cmenu')")) open6++; await p.keyboard.press('Escape'); await q("cmenuClose();1"); await wait(100) }
+  ok('6. with the shell there, the desktop\'s right-click menu opens and stays open every time, top and bottom (' + open6 + '/' + at.length + ')', open6 == at.length);
+  ok('6b. ...and the shell is not asked to blur when no real tab had the keyboard', await q('__SB') == 0, await q('__SB'));
+  await q("RT_KB='t1';cmenu(640,400,[['Copy link address',()=>{}]]);1"); await wait(250);   // (as Oracle's menu for a real tab opens it: the tab had the keyboard)
+  ok('6c. when a real tab had the keyboard, the shell is asked once, and the blur it makes does not close the menu', await q("__SB==1&&!!document.querySelector('.cmenu')"), await q('[__SB,!!document.querySelector(".cmenu")]'));
+  await q("cmenuClose();1"); await wait(1100); await p.mouse.click(640, 400, {button: 'right'}); await wait(250); await q("dispatchEvent(new Event('blur'));1"); await wait(100);
+  ok('6d. a real blur later (the person going to another window) still closes it', await q("!document.querySelector('.cmenu')"));
+  await q("SHELL=null;1");
   ok('no page error', !errs.length, errs);
   await b.close(); srv.close(); console.log(R.filter(x => x).length + '/' + R.length + ' passed'); process.exit(R.every(x => x) ? 0 : 1);
 })();
