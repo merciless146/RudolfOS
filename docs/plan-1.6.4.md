@@ -55,6 +55,8 @@ this date use the old numbers:
 | 22 | 13 | USB held while locked; firmware updates' guard |
 | 23 | 14 | A security routine |
 | 26 | 15 | A compositor for the native desktop |
+| — | 16 | "Connected, no internet" (added 2026-12-07) |
+| — | 17 | Oracle's fingerprinting protection (added 2026-12-07) |
 | 24, 25 | — | Built in 1.6.3 (end of this plan) |
 | 1, 3, 4, 5, 6, 11, 12, 14, 16, 17 | — | Moved to 1.6.3 (its Parts 25, 32, 12, 26, 27, 33, 28, 36, 29, 34) |
 
@@ -697,6 +699,91 @@ should appear and function exactly as it does in Chromium mode."
   decision (`docs/plan-3.0.md`, Wayland, W0). picom (a separate X11 compositor) was also weighed: its animations are its
   own, not the page's, and it would be a second program over Native's windows, so the compositor goes inside rudolf-native.
 
+### Part 16. "Connected, no internet" (the owner, 2026-12-07)
+On 2026-12-07 the ThinkPad joined the owner's phone hotspot (an address, a default route and DNS from the phone) and the
+network pop-up said "Connected", but nothing reached the internet: the phone answered every connection beyond itself with
+"network unreachable" (its carrier's tethering refused, as a plan without hotspot data does). Finding that took four
+photos and a terminal. 1.6.3's network check (`rudolfd-netportal.inc`, Part 24 there) already knows: its answer was
+"none" (no connection, no answer in 8 s), but the desktop only shows its "signin" answer. This part says what it found, in
+plain words, everywhere the network is shown.
+1. **The check tells more** (`rudolfd-netportal.inc`): with "none", one reason, found the same way the owner's terminal
+   found it, by the check's own child (still "nobody", still nothing followed or run): `nodns` (the network's DNS gave no
+   answer), `refused` (the gateway answered "unreachable" at once: the network itself refuses to pass traffic: a phone's
+   hotspot or a network that blocks this computer), `noroute` (no default route: an address but no way out), or `timeout`
+   (nothing answered in 8 s: weak signal, or a network that drops traffic). Kept in `RUN/netportal.json` beside the state
+   (`"why"`), said in the health log; still every 2 minutes while there is no internet, and on demand.
+2. **The desktop says it** (all three engines; Native's taskbar and pop-up are its own, as with the sign-in mark):
+   - the network's taskbar icon gets a mark (an amber "!" over the bars) and its tooltip "Connected to NAME, no internet";
+   - the network pop-up's line reads "Connected, no internet" (not "Connected"), with one plain line for the reason:
+     `refused` "This network is not passing traffic to the internet. On a phone's hotspot, check that its plan allows hotspot
+     data." `nodns` "This network's name service is not answering." `noroute` "This network gave no way out to the internet."
+     `timeout` "Nothing is answering: the signal may be weak, or the network may be blocking this computer.";
+   - and a "Check again" button beside Network Settings… (POST `net/portal?check=1`, as Oracle's sign-in window uses);
+   - one notification when a network that had internet loses it, or one is joined without it (not repeated every 2 minutes;
+     "Do not disturb" and Mute as for every notification); none while the sign-in window is open (that is Part 24's).
+   - Widgets that say "needs an internet connection" (Weather) say the same reason in their own line.
+3. **Settings › Network** shows the same line under the network, with "Check again".
+4. **Nothing changes in what reaches the network:** the check is the same one request to the same two addresses, still
+   off with Settings › Privacy's switch (then the pop-up says "Connected" and no reason, as now).
+- **Tests:** rudolfd's check with each reason, from stand-in networks in a network namespace (a gateway that answers
+  "unreachable", a DNS that does not answer, no default route, a gateway that drops everything; `RUDOLFD_NETCHECK` as Part
+  24's tests use it): the reason kept and said; the desktop's icon, tooltip, pop-up line, notification (once) and "Check
+  again" on all three engines, Native's pictures against Chromium's under 2 %; the check off: no reason, "Connected".
+- **Who:** Claude (rudolfd's check: it runs as root's child that becomes "nobody"); Freebuff (the desktop's icon, pop-up,
+  notification, widgets and Settings line on the three engines, with the page as the model). **Owner's checklist:** the
+  ThinkPad on a phone's hotspot with no hotspot data (refused), and with the phone's mobile data off (timeout or refused).
+
+### Part 17. Oracle's fingerprinting protection (the owner, 2026-12-07)
+**The owner:** "Add the fingerprint protection for Oracle to 1.6.4", after comparing Oracle with Brave the same day: Oracle
+blocks ads and trackers and keeps each account's websites encrypted, but a site can still recognise it by its fingerprint
+(the canvas, WebGL and audio it draws, its hardware, screen and fonts), in its Tor windows too, which say so
+(`desktop/tor59.js`, "What it does not do"). Brave answers with "farbling": small changes, different for each site and each
+session, so the same browser looks different to different sites and to the same site tomorrow. This part does the same in
+Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window alike, as Tor Browser does).
+1. **Measured first:** a local fingerprint test page in the repository (no outside service), drawn from the published
+   surfaces (canvas, WebGL's readback and its renderer strings, AudioContext's output, `navigator` (hardwareConcurrency,
+   deviceMemory, plugins, languages, platform), the screen and window sizes, the time zone, the fonts that measure as
+   present, media devices' labels, WebRTC's local addresses): what each of Oracle's three engines gives today, in normal,
+   private and Tor windows, written in the plan before anything is changed.
+2. **Chromium's own first:** Rudolf's Chromium (the snap's, unpatched) may already carry some of it (its Incognito
+   fingerprinting protections and canvas noise behind features and flags, WebRTC's IP handling policy). What it offers is
+   turned on by the shell's start (`iso/shell/`), and only what it does not do is added in item 3. No patched Chromium.
+3. **Standard (the default) in normal and private windows:** for each site (its registrable domain) and each session, a
+   random key (made at Oracle's start, in memory only, a new one for every private window); from it, small changes that are
+   stable for that site in that session and different elsewhere:
+   - canvas readback (`toDataURL`, `toBlob`, `getImageData`, OffscreenCanvas): a few pixels' lowest bits changed;
+   - WebGL: `readPixels` the same way, its renderer and vendor strings generalised (the graphics family, not the model);
+   - AudioContext and OfflineAudioContext: the output's lowest bits;
+   - `hardwareConcurrency` (2, 4 or 8, never more than the real one), `deviceMemory` (at most 8), plugins and MIME types
+     the standard short list, media devices' labels hidden until the site is given the camera or microphone;
+   - WebRTC: no local addresses to a site (only the public one, through the proxy in Tor windows: there, none at all).
+   Built as one script run before the page's own, in the page's world, in every frame (Chromium: the desktop's own
+   extension, a content script with `world: "MAIN"`, `run_at: document_start`, `all_frames`, `match_origin_as_fallback`;
+   Lite: rudolf-webkit's user script in the page's world at document start), and its workers' own copies where the engine
+   allows; what it cannot reach (some workers) is written down, not pretended.
+4. **Tor windows: uniform, not random:** every Rudolf OS Tor window gives the same answers: the time zone UTC, the language
+   en-US, the window's inner size in steps of 200 × 100 px (letterboxing, as Tor Browser), canvas and WebGL readback blank
+   (white) unless the person allows it for the site, WebGL's strings fixed, `hardwareConcurrency` 2, `deviceMemory` 8, the
+   fonts limited to Rudolf's own bundled set, no WebRTC. The Tor window's "What it does not do" is rewritten to say what is
+   now done and what is still not (Tor Browser's full anonymity, a site you sign in to).
+5. **Strict (an opt-in) and per-site off:** Strict also blocks canvas and audio readback (blank) and limits the fonts in
+   normal windows; any site can be set to "Off" from the site menu beside the address (a page that breaks: drawing apps,
+   maps, games), remembered per account beside its other site settings.
+6. **Settings › Oracle › Fingerprinting:** Standard (the default), Strict, Off; the sites set to Off listed, each
+   removable; its search entry.
+- **Tests:** the local test page on all three engines: each surface's answer differs between two sites and between two
+  sessions, and is the same within one site in one session; private windows differ from normal ones; two fresh Tor windows
+  (two profiles) give identical answers; Strict's blanks; a site set to Off gives the real values; the script runs before a
+  page's first script (a page that reads the canvas in its first line) and in an iframe and a worker where claimed; no
+  site can read the session key or tell the changes from the real values by drawing twice; pages that draw (a canvas app, a
+  WebGL map, Emu) still work under Standard; the cost on a page load measured (under 5 ms).
+- **Who:** Claude (the injected script runs in every page of every site: its key, what it changes, the Tor windows'
+  uniform answers, and the review of every change to it); Freebuff (the test page, Settings' row and the site menu's
+  switch on the three engines). **Owner's checklist:** a few everyday sites and a game in Oracle on the ThinkPad with
+  Standard; a public fingerprint test site in a normal and a Tor window, before and after.
+- **Not this part:** a patched Chromium (Brave's way inside the browser: Rudolf ships the snap's Chromium as it is), and
+  Tor Browser's anonymity (Oracle's Tor windows still say they are not that).
+
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
@@ -737,6 +824,10 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    (View source) is 1.6.3's Part 35; item 3 was built in 1.6.3.
 12. **Part 15, item 1** -- the compositor's measure in QEMU first (Claude); items 2 to 6 only after the Vivobook and ThinkPad
    measure (Stage B) says go.
+13. **Part 16** -- "Connected, no internet": rudolfd's check's reason first (Claude), then the desktop's mark, line,
+   notification and "Check again" on the three engines (Freebuff).
+14. **Part 17** -- Oracle's fingerprinting protection: the measure (item 1, Freebuff's test page) and Chromium's own (item 2)
+   first, then the script (items 3 and 4, Claude), then Strict, the site switch and Settings (items 5 and 6, Freebuff).
 (2026-12-05: Parts 1, 5, 6, 12 and 16 moved to 1.6.3 as its Parts 25 to 29, with their decisions and checks; then Parts 3, 11, 14 and 17,
 Part 10 item 1, Part 15 item 3 and Part 19 item 1 as its Parts 30 to 36: see `docs/plan-1.6.3.md`. These are the numbers the
 parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.)
