@@ -148,13 +148,14 @@ jobs:
       # list too narrow or a request doing what it should not, and is fixed before the default becomes "on" (item 3)
       - if: always() && matrix.r.confine == 'log'
         name: Nothing "on" would refuse
+        # (read from fix161.sh's own count at each start in the guest, which reads /persist/var/log/confine.log there; the
+        # test drive's copy read above is shown too, when the drive is still there to read)
         run: |
-          n=$(cat run/confine-log.txt 2>/dev/null | grep -cE 'logged system call|asked for' || true)
-          s=$(cat run/confine-log.txt 2>/dev/null | grep -c 'confinement log' || true)
-          echo "confine.log: $s starts in log mode, $n lines of what \"on\" would refuse"
-          grep -E 'logged system call|asked for' run/confine-log.txt 2>/dev/null | head -40
-          [ "$s" -ge 1 ] || { echo "::error::no start in log mode was written down (the switch did not reach rudolfd)"; exit 1; }
-          [ "$n" = 0 ] || { echo "::error::${{ matrix.r.id }}: $n things \"on\" would refuse (above)"; exit 1; }
+          L=$(grep -h 'confine.log:' run/${{ matrix.r.test }}.txt 2>/dev/null | tail -1)
+          echo "last start: $L"; grep -E 'logged system call|asked for' run/confine-log.txt 2>/dev/null | head -40
+          s=$(echo "$L" | sed -n 's/.*confine.log: \([0-9]*\) starts.*/\1/p'); c=$(echo "$L" | sed -n 's/.* \([0-9]*\) calls.*/\1/p'); q=$(echo "$L" | sed -n 's/.* \([0-9]*\) requests.*/\1/p')
+          [ "${s:-0}" -ge 1 ] || { echo "::error::no start in log mode was written down (the switch did not reach rudolfd)"; exit 1; }
+          [ "${c:-1}" = 0 ] && [ "${q:-1}" = 0 ] || { echo "::error::${{ matrix.r.id }}: $c system calls and $q requests \"on\" would refuse ($L)"; exit 1; }
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: '${{ matrix.r.id }}', retention-days: 7, path: "run/${{ matrix.r.test }}.txt\nrun/confine-health.txt\nrun/confine-log.txt\nrun/${{ matrix.r.test }}*/qemu.log\nrun/${{ matrix.r.test }}*/*.png"}
