@@ -55,6 +55,7 @@ this date use the old numbers:
 | 22 | 13 | USB held while locked; firmware updates' guard |
 | 23 | 14 | A security routine |
 | 26 | 15 | A compositor for the native desktop |
+| — | 16 | "Connected, no internet" (added 2026-12-07) |
 | 24, 25 | — | Built in 1.6.3 (end of this plan) |
 | 1, 3, 4, 5, 6, 11, 12, 14, 16, 17 | — | Moved to 1.6.3 (its Parts 25, 32, 12, 26, 27, 33, 28, 36, 29, 34) |
 
@@ -697,6 +698,40 @@ should appear and function exactly as it does in Chromium mode."
   decision (`docs/plan-3.0.md`, Wayland, W0). picom (a separate X11 compositor) was also weighed: its animations are its
   own, not the page's, and it would be a second program over Native's windows, so the compositor goes inside rudolf-native.
 
+### Part 16. "Connected, no internet" (the owner, 2026-12-07)
+On 2026-12-07 the ThinkPad joined the owner's phone hotspot (an address, a default route and DNS from the phone) and the
+network pop-up said "Connected", but nothing reached the internet: the phone answered every connection beyond itself with
+"network unreachable" (its carrier's tethering refused, as a plan without hotspot data does). Finding that took four
+photos and a terminal. 1.6.3's network check (`rudolfd-netportal.inc`, Part 24 there) already knows: its answer was
+"none" (no connection, no answer in 8 s), but the desktop only shows its "signin" answer. This part says what it found, in
+plain words, everywhere the network is shown.
+1. **The check tells more** (`rudolfd-netportal.inc`): with "none", one reason, found the same way the owner's terminal
+   found it, by the check's own child (still "nobody", still nothing followed or run): `nodns` (the network's DNS gave no
+   answer), `refused` (the gateway answered "unreachable" at once: the network itself refuses to pass traffic: a phone's
+   hotspot or a network that blocks this computer), `noroute` (no default route: an address but no way out), or `timeout`
+   (nothing answered in 8 s: weak signal, or a network that drops traffic). Kept in `RUN/netportal.json` beside the state
+   (`"why"`), said in the health log; still every 2 minutes while there is no internet, and on demand.
+2. **The desktop says it** (all three engines; Native's taskbar and pop-up are its own, as with the sign-in mark):
+   - the network's taskbar icon gets a mark (an amber "!" over the bars) and its tooltip "Connected to NAME, no internet";
+   - the network pop-up's line reads "Connected, no internet" (not "Connected"), with one plain line for the reason:
+     `refused` "This network is not passing traffic to the internet. On a phone's hotspot, check that its plan allows hotspot
+     data." `nodns` "This network's name service is not answering." `noroute` "This network gave no way out to the internet."
+     `timeout` "Nothing is answering: the signal may be weak, or the network may be blocking this computer.";
+   - and a "Check again" button beside Network Settings… (POST `net/portal?check=1`, as Oracle's sign-in window uses);
+   - one notification when a network that had internet loses it, or one is joined without it (not repeated every 2 minutes;
+     "Do not disturb" and Mute as for every notification); none while the sign-in window is open (that is Part 24's).
+   - Widgets that say "needs an internet connection" (Weather) say the same reason in their own line.
+3. **Settings › Network** shows the same line under the network, with "Check again".
+4. **Nothing changes in what reaches the network:** the check is the same one request to the same two addresses, still
+   off with Settings › Privacy's switch (then the pop-up says "Connected" and no reason, as now).
+- **Tests:** rudolfd's check with each reason, from stand-in networks in a network namespace (a gateway that answers
+  "unreachable", a DNS that does not answer, no default route, a gateway that drops everything; `RUDOLFD_NETCHECK` as Part
+  24's tests use it): the reason kept and said; the desktop's icon, tooltip, pop-up line, notification (once) and "Check
+  again" on all three engines, Native's pictures against Chromium's under 2 %; the check off: no reason, "Connected".
+- **Who:** Claude (rudolfd's check: it runs as root's child that becomes "nobody"); Freebuff (the desktop's icon, pop-up,
+  notification, widgets and Settings line on the three engines, with the page as the model). **Owner's checklist:** the
+  ThinkPad on a phone's hotspot with no hotspot data (refused), and with the phone's mobile data off (timeout or refused).
+
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
@@ -737,6 +772,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    (View source) is 1.6.3's Part 35; item 3 was built in 1.6.3.
 12. **Part 15, item 1** -- the compositor's measure in QEMU first (Claude); items 2 to 6 only after the Vivobook and ThinkPad
    measure (Stage B) says go.
+13. **Part 16** -- "Connected, no internet": rudolfd's check's reason first (Claude), then the desktop's mark, line,
+   notification and "Check again" on the three engines (Freebuff).
 (2026-12-05: Parts 1, 5, 6, 12 and 16 moved to 1.6.3 as its Parts 25 to 29, with their decisions and checks; then Parts 3, 11, 14 and 17,
 Part 10 item 1, Part 15 item 3 and Part 19 item 1 as its Parts 30 to 36: see `docs/plan-1.6.3.md`. These are the numbers the
 parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.)
