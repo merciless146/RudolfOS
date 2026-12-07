@@ -60,8 +60,10 @@ DEPS = {  # what a script asks for -> the package that provides it (None: glibc'
  'pkg-config gio-unix-2.0': 'libglib2.0-dev',
  'pkg-config gtk+-3.0': 'libgtk-3-dev',
  'pkg-config fontconfig': 'libfontconfig-dev',
+ 'pkg-config cairo': 'libcairo2-dev',          # (1.6.4 Part 24: rudolf-cursor, mkrootfs.sh)
  'pkg-config webkit2gtk-4.1': 'libwebkit2gtk-4.1-dev',
  '-lX11': 'libx11-dev',
+ '-lXcursor': 'libxcursor-dev',              # (1.6.4 Part 24: rudolf-native's cursors from the theme)
  '-lXext': 'libxext-dev',
  '-lssl': 'libssl-dev',
  '-lcrypto': 'libssl-dev',
@@ -70,7 +72,9 @@ DEPS = {  # what a script asks for -> the package that provides it (None: glibc'
  '-ldl': None,
 }
 VIA = {'libgtk-3-dev': 'libwebkit2gtk-4.1-dev',      # apt-cache show libwebkit2gtk-4.1-dev: Depends: libgtk-3-dev
-       'libfontconfig-dev': 'libgtk-3-dev'}          # apt-cache depends libgtk-3-dev: Depends: libfontconfig-dev
+       'libfontconfig-dev': 'libgtk-3-dev',          # apt-cache depends libgtk-3-dev: Depends: libfontconfig-dev
+       'libcairo2-dev': 'libgtk-3-dev',              # apt-cache depends libgtk-3-dev: Depends: libcairo2-dev
+       'libxcursor-dev': 'libgtk-3-dev'}             # apt-cache depends libgtk-3-dev: Depends: libxcursor-dev
 def installed(pkg):                                     # the chain, until a package the runner installs
     seen = []
     while pkg not in apt:
