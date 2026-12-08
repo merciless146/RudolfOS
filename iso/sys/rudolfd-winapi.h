@@ -573,6 +573,7 @@ static const char *const WINAPI_APPS[] = {   /* (1.6.2 Part 39) the native apps 
 	"health",
 	"home/delete",
 	"home/read",
+	"home/rekey",
 	"home/tree",
 	"idbm/del",
 	"idbm/get",

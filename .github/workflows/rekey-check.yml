@@ -3,13 +3,15 @@
 #         and the page's records (desktop/rekey64.js with acct50.js, under Node's WebCrypto), on a real ext4 drive with the encrypt
 #         feature (a loop device: root), test accounts only: iso/qt/host/rekey164_t.sh. The security keys' part uses libfido2 with
 #         software keys (iso/qt/host/vfido.py), as fido-check's host job does.
+#   page: User Settings › Sign-in options › File key and its dialog (desktop/rekey64.js rkRow, rkOpen), with Trusted Types reported,
+#         and the native Settings' row's words (iso/qt/shell2/rekey164row_t.js).
 name: New file key check
 on:
   pull_request:
     paths: ['iso/sys/rudolfd-rekey.inc', 'iso/sys/rudolfd-home.inc', 'iso/sys/rudolfd-fido.inc', 'iso/sys/rudolfd-desktop.inc',
       'iso/sys/rudolfd.c', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-drives-home.c', 'desktop/rekey64.js', 'desktop/acct50.js',
       'iso/qt/host/rekey164_t.sh', 'iso/qt/host/fixtures/rekeyapi.c', 'iso/qt/host/fixtures/rekeypage.js', 'iso/qt/host/vfido.py',
-      '.github/workflows/rekey-check.yml']
+      'iso/qt/shell2/rekey164row_t.js', 'iso/sys/apps/settings_usr.c', 'desktop/oneapp59.js', '.github/workflows/rekey-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
@@ -28,3 +30,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: rekey164, retention-days: 7, path: rekey164.txt}
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Chromium (Playwright's)
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The row and its dialog
+        run: node iso/qt/shell2/rekey164row_t.js

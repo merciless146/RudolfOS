@@ -359,6 +359,21 @@ static void fp_row(int adm)
 				g_signal_connect(b, "clicked", G_CALLBACK(on_fpo), GINT_TO_POINTER(i)); c_add(c, b, k++ ? tw(" ", 13, 400) : 0, 0, 0); char nm[16]; snprintf(nm, sizeof nm, "fpo%d", i); p_label_named(nm, b); } } }
 }
 
+/* ================================================================== File key (rekey64.js rkRow, rkSays: rudolfd's home/rekey) */
+static void on_rkb(GtkButton *b, gpointer d) { (void)b; (void)d; ask("storgo rekey"); }   /* (rekey64.js rkOpen: the page holds the keys) */
+static void rekey_row(void)
+{
+	char p[200]; char *e = g_uri_escape_string(ACCT, NULL, FALSE); snprintf(p, sizeof p, "home/rekey?acct=%s", e); g_free(e);
+	int st = 0, dk = jb(ac_at(MEI), "disk"), can = 0; RuiJ *s = dk ? req(p, NULL, &st) : NULL; const char *k = set_jstr(s, "state", ""), *t;
+	if (!dk) t = "Your files are not on this computer’s disk yet: they move there at a sign-in.";
+	else if (!s || st != 200 || !jb(s, "ok")) t = "Needs the installed Rudolf OS.";
+	else if (!strcmp(k, "committed")) t = "A new file key is made: your files move under it when you next sign in.";
+	else if (!strcmp(k, "damaged")) t = "The record of an earlier new file key is damaged: see System health.";
+	else { t = "A new key for your files: copies of your disk made from now on need it."; can = 1; }
+	Cell *c = p_r2("File key"); p_label_named("rks", c_msg_m(c, t, 5, 0, 0)); rui_jfree(s);
+	c_line(c, 0); GtkWidget *a = rui_button("Make a new file key…", 0); g_signal_connect(a, "clicked", G_CALLBACK(on_rkb), NULL); gtk_widget_set_sensitive(a, can); c_add(c, a, 0, 0, 0); p_label_named("rkb", a);
+}
+
 /* ================================================================== Files and administrators (acct50.js acSection) */
 typedef struct { GtkWidget *a, *ck, *rp; int i; char *as; } AcRow;
 /* (.acr: flex, wrapping, gap 8, 3px 0, align-items center; the name's min-width 140) */
@@ -444,7 +459,7 @@ void page_usr(void)
 	accts_load(); usr_watch_focus(); p_h3("User Settings");
 	if (!strcmp(ROLE, "guest")) { p_msg_m("\x03You are using a <b>guest session</b>. Nothing you do is kept after you sign out. Ask an administrator for an account to keep your files.", 5, 0, 0); return; }
 	int adm = set_admin(); Who *w = g_new0(Who, 1); w->a = gtk_drawing_area_new(); g_signal_connect(w->a, "draw", G_CALLBACK(who_draw), w); p_put(w->a); p_custom(who_lay, w, 0, 6);
-	account_secs(adm); signin_sec(adm); if (adm) family_sec(); otp_row(); fido_row(); fp_row(adm); files_sec(adm); usr_moved("Your publisher key is now in");
+	account_secs(adm); signin_sec(adm); if (adm) family_sec(); otp_row(); fido_row(); fp_row(adm); rekey_row(); files_sec(adm); usr_moved("Your publisher key is now in");
 	p_footer(usr_dirty, foot); p_footer_noreset();
 }
 
