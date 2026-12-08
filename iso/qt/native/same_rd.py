@@ -108,7 +108,9 @@ class H(http.server.BaseHTTPRequestHandler):
             if self.headers.get('X-Rudolf-Token') != TOK: return self.err(403, 'missing token')
             return self.api(m, u[5:], q, b)
         if u == '/v1/forecast':   # (Open-Meteo for Native: RUDOLF_WX_BASE; Standard's page gets the same through Playwright)
-            note('WX ' + q); return self.send(200, open(os.path.join(HERE, 'same_rd_wx.json'), 'rb').read())
+            note('WX ' + q)
+            if rd('wxfail'): return self.send(502, b'')   # (1.6.4 Part 16: a case where Open-Meteo is not reached)
+            return self.send(200, open(os.path.join(HERE, 'same_rd_wx.json'), 'rb').read())
         if u == '/v1/search':
             note('GEO ' + q); return self.j({'results': [{'name': 'Berlin', 'latitude': 52.52, 'longitude': 13.41, 'country_code': 'DE', 'timezone': 'Europe/Berlin', 'admin1': 'Land Berlin', 'country': 'Germany'}]})
         if u in ('/', '/index.html'):
@@ -348,7 +350,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if w == 'shell' and m == 'GET' and rd('shell'): return self.j(json.loads(rd('shell')))   # (1.6.3 Part 3: DIR/shell, rudolfd's real tabs' status for a case: active, the desktop in the shell)
         if w == 'vpn' and rd('vpn'): return self.j(json.loads(rd('vpn')))   # (1.6.2 Part 33: DIR/vpn, a case's VPNs, as rudolfd's GET vpn)
         if w == 'net/portal' and m == 'GET':   # (1.6.3 Part 24: rudolfd's GET net/portal, from DIR/net's "portal" when a case gives one)
-            n = json.loads(rd('net')) if rd('net') else {}
+            n = json.loads(rd('net')) if rd('net') else json.loads(rd('tm')).get('net') or {} if rd('tm') else {}   # (1.6.4 Part 16: else settings_rd.json's net, settings_t.js's SET_NOINET)
             return self.j({'ok': True, 'check': True, 'portal': n.get('portal') or {'state': 'none', 'url': '', 'since': 0, 'network': ''}})
         if w == 'net' and rd('net'): return self.j(json.loads(rd('net')))   # (1.6.0 Part 5: DIR/net, a case's own network list: mobile data)
         if w == 'net': return self.j({'ok': True, 'interfaces': [{'name': 'wlan0', 'ip': '192.168.1.5/24', 'state': 'up', 'wireless': True, 'virtual': False, 'default': True, 'ssid': 'Home', 'rssi': -55}]})

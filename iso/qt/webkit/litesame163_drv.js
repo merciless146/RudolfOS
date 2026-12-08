@@ -13,7 +13,7 @@
       case 'focus': { const e = q(a); if (e) e.focus(); return !!e && document.activeElement === e }
       case 'signed': return typeof USER != 'undefined' && !!USER && getComputedStyle(q('#login')).display == 'none';
       case 'clean': {   /* (between cases: no window, menu, dialog or notification left) */
-        document.querySelectorAll('.rmodal,.ctx').forEach(e => e.remove());
+        document.querySelectorAll('.rmodal,.ctx,.np').forEach(e => e.remove());
         if (window.SW) { try { SW._ok = 1; SW.close() } catch (e) {} }
         if (typeof wins != 'undefined') wins.slice().forEach(w => { try { w.close() } catch (e) {} });
         const m = q('#menu'); if (m && m.offsetParent && q('#start')) q('#start').click();
@@ -25,6 +25,7 @@
       case 'launch': launch(a); return 1;
       case 'settings': settings(a); return 1;
       case 'start': q('#start').click(); return 1;
+      case 'netpop': net31Pop(); return 1;   /* (1.6.4 Part 16: the network's pop-up) */
       case 'lock': (typeof lockScreen == 'function' ? lockScreen : showLogin)(); return 1;
       case 'ask': docAsk('1 document has changes that are not saved. Close anyway?', 'Close', 'Keep open'); return 1;
       case 'save': fileDlg({mode: 'save', name: 'NOTES.TXT'}); return 1;
@@ -33,7 +34,7 @@
       case 'boxes': {   /* (each shown element of a part, its place and size: on a failure, the first that differ are said) */
         const v = shown(), w = v.find(e => e.classList.contains('act')) || v[v.length - 1];
         /* (1.6.3 Part 22: Notepad's Save is File Explorer itself now — its picker's window, not the old modal box) */
-        const root = {menu: q('#menu'), win: w, dlg: q('.rmodal .rmbox') || (q('.xpk') && q('.xpk').closest('.win')), signbox: q('#lockov .lkbox') || q('#login .lb'), bar: q('#bar')}[a];
+        const root = {menu: q('#menu'), win: w, dlg: q('.rmodal .rmbox') || (q('.xpk') && q('.xpk').closest('.win')), signbox: q('#lockov .lkbox') || q('#login .lb'), bar: q('#bar'), fly: q('.np31')}[a];
         if (!root) return [];
         return [...root.querySelectorAll('*')].filter(e => e.getClientRects().length).slice(0, 600).map(e => { const r = e.getBoundingClientRect();
           return [e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className == 'string' && e.className ? '.' + e.className.trim().split(/\s+/).join('.') : ''), Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] });
@@ -45,7 +46,7 @@
         return {bar: R(q('#bar')), menu: R(q('#menu')), win: R(w), title: w && t ? (r => [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(t.getBoundingClientRect().bottom - r.top)])(w.getBoundingClientRect()) : null,
           dlg: R(q('.rmodal .rmbox')) || R(q('.xpk') && q('.xpk').closest('.win')), signbox: R(q('#lockov .lkbox')) || R(q('#login .lb')),
           icons: l.length ? [Math.round(x), Math.round(y), Math.round(Math.max(...l.map(r => r.right)) - x), Math.round(Math.max(...l.map(r => r.bottom)) - y)] : null,
-          dark: document.body.className, page: window.SW && SW.k || ''};
+          fly: R(q('.np31')), dark: document.body.className, page: window.SW && SW.k || ''};
       }
     }
     return 'no such step: ' + op;

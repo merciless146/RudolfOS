@@ -10,7 +10,7 @@
 //     rudolfd (the stand-in's calls) and what it saved (the page's storage, ls.json), against what the page saves for the same steps;
 //   - the memory at idle with a page open (RssAnon and PSS) against the web one's (Chromium's renderer for the page as an app window,
 //     #app=settings, as Part 38 measured on the host).
-// node settings_t.js RUDOLF-SETTINGS DIR OUT PORT DISPLAY [CASES]        (run by settings_t.sh)
+// node settings_t.js RUDOLF-SETTINGS DIR OUT PORT DISPLAY [CASES]        (run by settings_t.sh; SET_NOINET=REASON: the network connected, no internet)
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path'), cp = require('child_process');
 const [BIN, D, OUT, PORT, DSP, ONLY] = process.argv.slice(2);
 const LIMIT = +(process.env.SET_LIMIT || 2), TOL = +(process.env.SET_TOL || 32), BASE = 'http://127.0.0.1:' + PORT;
@@ -1083,6 +1083,9 @@ async function checkHealth() {
   natStop();
 }
 const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')));
+/* 1.6.4 (plan-1.6.4 Part 16, item 3): SET_NOINET=refused|nodns|noroute|timeout: rudolfd says connected, no internet (net's and net/portal's
+   "portal": "none" with that reason): Settings › Network's line at its top, with Check again (noinet64.js, settings_net.c noinet_part) */
+if (process.env.SET_NOINET) SETD.net = Object.assign({}, SETD.net, {portal: {state: 'none', url: '', since: 1, network: 'wlan0 192.168.1.5', why: process.env.SET_NOINET}});
 (async () => {
   fs.writeFileSync(path.join(D, 'tm'), JSON.stringify(SETD));
   BR = await chromium.launch({ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--font-render-hinting=none']});

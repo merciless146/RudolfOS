@@ -68,13 +68,13 @@ function weatherApp(){const W=appWin('weather','Weather','⛅',520,460);W.body.s
   box.textContent='Loading…';try{const f=wxF(loc);const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&wind_speed_unit=${f?'mph':'kmh'}`);const j=await r.json();
   const ic=c=>c==0?'☀️':c<=2?'🌤️':c==3?'☁️':c<50?'🌫️':c<60?'🌦️':c<70?'🌧️':c<80?'🌨️':c<90?'🌦️':'⛈️';const d=x=>f?Math.round(x*9/5+32)+'°':Math.round(x)+'°';
   box.innerHTML=`<h2 style='margin:4px 0'></h2><div style='font-size:48px'>${ic(j.current.weather_code)} ${wxT(j.current.temperature_2m,f)}</div><div>Wind ${Math.round(j.current.wind_speed_10m)} ${f?'mph':'km/h'} · Humidity ${j.current.relative_humidity_2m}%</div><table class='tmt' style='margin-top:10px'>${j.daily.time.map((dd,i)=>`<tr><td>${new Date(dd+'T12:00').toLocaleDateString([], {weekday:'long'})}</td><td>${ic(j.daily.weather_code[i])}</td><td>${d(j.daily.temperature_2m_max[i])} / ${d(j.daily.temperature_2m_min[i])}</td></tr>`).join('')}</table>`;box.querySelector('h2').textContent=loc.name}
-  catch(e){box.textContent='Weather is not available right now (no internet connection?).'}}
+  catch(e){box.textContent=(typeof np64Wx=='function'?np64Wx('Weather is not available right now (no internet connection?).'):'Weather is not available right now (no internet connection?).')}}
  q('.go').onclick=async()=>{const n=q('.c').value.trim();if(!n)return;ch.textContent='Searching…';try{const res=await wxSearch(n,6);ch.textContent='';if(!res.length){ch.textContent='City not found.';return}
   if(res.length==1){wxSet(res[0]);show(res[0]);return}
   ch.innerHTML="<div style='color:#374151;margin-bottom:4px'>Which one?</div>";res.forEach(g=>{const b=document.createElement('button');b.textContent=g.name;b.style.cssText='display:block;margin:2px 0;text-align:left;width:100%';b.onclick=()=>{ch.textContent='';wxSet(g);show(g)};ch.appendChild(b)})}catch(e){ch.textContent='No internet connection.'}};
  q('.c').onkeydown=e=>{e.stopPropagation();if(e.key=='Enter')q('.go').click()};
  q('.un').onclick=()=>{svj('bd95wunit',wxF(cur)?'C':'F');show(cur);try{dispatchEvent(new Event('rudolf-wloc'))}catch(e){}};
- box.textContent='Loading…';weatherLoc().then(show,()=>{box.textContent='Weather is not available right now (no internet connection?).'});return W}
+ box.textContent='Loading…';weatherLoc().then(show,()=>{box.textContent=(typeof np64Wx=='function'?np64Wx('Weather is not available right now (no internet connection?).'):'Weather is not available right now (no internet connection?).')});return W}
 /* ===================== Characters & Emoji ===================== */
 regApp('charmap',{name:'Characters & Emoji',icon:'😀',kw:'emoji characters symbols unicode charmap special',open:()=>charmapApp(),re:/^Characters/});
 const EMOJI={Smileys:'😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😋 😛 😜 🤪 🤨 🧐 🤓 😎 🥳 😏 😒 😞 😔 😟 😕 🙁 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🤭 🤫 🤥 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕',

@@ -49,6 +49,14 @@ Summary: Security hardening: every check run each week and before each beta, a p
   only (or the administrator's password the request carries, as many always have; the account's own password for its own keys).
   So a script that got into the desktop page can no longer do any of them with the page's token alone. The prompt always asks
   for the password, even right after another approval. On by default; turning it off needs the prompt too.
+- Added: **"Connected, no internet"** (1.6.4 Part 16, items 2 and 3; on all three engines): when rudolfd's check finds this
+  computer on a network that does not reach the internet, the network's taskbar icon gets an amber "!" over its bars and the
+  tooltip "Connected to NAME, no internet"; the network pop-up says "Connected, no internet" with one plain line for the
+  reason (a network not passing traffic, as a phone's hotspot without hotspot data; its name service not answering; no way
+  out; nothing answering) and a **Check again** button beside Network Settings…; one notification when a network loses the
+  internet or is joined without it (not again every 2 minutes; none while a network's sign-in window is open); the Weather
+  widget and app say the reason in their line; and Settings › Network shows the same line at its top, with Check again.
+  With the check off in Settings › Privacy nothing of it shows, as before.
 - Added: **why there is no internet** (1.6.4 Part 16, item 1; rudolfd's half, the desktop's to follow): when a network
   gives this computer an address but nothing reaches the internet (a phone's hotspot whose plan has no hotspot data said
   "Connected" on the ThinkPad), rudolfd's network check now says why, from what its own request met: `refused` (the network

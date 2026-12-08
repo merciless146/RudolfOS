@@ -18,6 +18,7 @@ mods.insert(mods.index('blzdev60.js')+1,'blzguard61.js')   # 1.6.1 (docs/plan-1.
 mods.insert(mods.index('desk54.js')+1,'deskxfer61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 28): File Explorer to the desktop, dragging and Paste
 mods.insert(mods.index('hotspot59.js')+1,'vpn62.js')   # 1.6.2 (docs/plan-1.6.2.md Part 33): the VPN (Settings › Network, after Share this connection; the network pop-up)
 mods.insert(mods.index('vpn62.js')+1,'netportal63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 24): networks that ask you to sign in first (the icon's mark, the pop-up, the sign-in window, Settings › Privacy)
+mods.insert(mods.index('netportal63.js')+1,'noinet64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 16, items 2 and 3): "Connected, no internet" (the icon's mark and tooltip, the pop-up's line and Check again, one notification, Weather, Settings › Network)
 mods.insert(mods.index('printq61.js')+1,'scan62.js')   # 1.6.2 (docs/plan-1.6.2.md Part 34): Scan (after print25.js, files25.js, devices26.js, filedlg59.js and printq61.js, which it adds to)
 mods.insert(mods.index('tbside62.js')+1,'ws163.js')   # 1.6.3 (docs/plan-1.6.3.md Part 29): the taskbar's workspace buttons (after shell25.js, mon61.js and panels61.js, whose wsGo, monShow and monBars it adds to)
 mods.insert(mods.index('xframe62.js')+1,'onebar64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 10, items 2 to 4): the ⋮ on Rudolf's title bar for apps that draw a bar of their own (after xframe62.js, appprops56.js, settings25.js, oneapp59.js)

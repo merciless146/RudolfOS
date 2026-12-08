@@ -12,7 +12,7 @@
    - Settings › Privacy: the check can be turned off (administrators: the whole computer's).
    On the native desktop the taskbar and its pop-up are rudolf-native's own (the same mark, words and button); this page's part runs
    in the desktop's page and its service page only (np63Mine), and in the sign-in window's own page for its window. ===== */
-let NP63 = {state: '', url: '', since: 0, check: true};
+let NP63 = {state: '', url: '', since: 0, check: true, why: '', network: ''};
 const np63Mine = () => !(typeof ONEAPP != 'undefined' && ONEAPP) || (typeof OA_SVC != 'undefined' && OA_SVC);
 const NP63_PAGE = 'http://detectportal.firefox.com/canonical.html';
 const NP63_SAY = 'This network asks you to sign in';
@@ -23,8 +23,10 @@ async function np63Poll() {
   if (typeof RD == 'undefined' || !RD) return;
   let r; try { r = await rd('net/portal') } catch (e) { return }
   const p = r && r.portal || {}, was = NP63.state;
-  NP63 = {state: ['online', 'signin', 'none', 'off'].includes(p.state) ? p.state : 'none', url: String(p.url || ''), since: +p.since || 0, check: r.check !== false};
-  if (NP63.state != was) np63Changed(was);
+  const ww = NP63.why, wn = NP63.network;   /* (1.6.4 Part 16: with "none" on a network, the reason: refused, nodns, noroute, timeout; noinet64.js says it) */
+  NP63 = {state: ['online', 'signin', 'none', 'off'].includes(p.state) ? p.state : 'none', url: String(p.url || ''), since: +p.since || 0, check: r.check !== false,
+    why: ['refused', 'nodns', 'noroute', 'timeout'].includes(p.why) ? p.why : '', network: String(p.network || '')};
+  if (NP63.state != was || NP63.why != ww || NP63.network != wn) np63Changed(was);
 }
 function np63Changed(was) {
   try { if (typeof net31Upd == 'function') net31Upd() } catch (e) {}
