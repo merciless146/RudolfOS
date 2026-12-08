@@ -1048,6 +1048,69 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
 - **Not this part:** a patched Chromium (Brave's way inside the browser: Rudolf ships the snap's Chromium as it is), and
   Tor Browser's anonymity (Oracle's Tor windows still say they are not that).
 
+### Part 18. Discs: a DVD or CD is recognized and plays (the HP desktop's report, 2026-12-08)
+**The report** (the HP desktop's user, 2026-12-08): "DvD player isn't supported. It would be nice if you put in a disk and it
+would recognize it and start the appropriate player and play it. It doesn't play at all in the media player currently, also
+the device doesn't seem to be recognized." The kernel already has the drive and its filesystems (`iso/kconfig.sh`:
+`BLK_DEV_SR`, `CDROM`, `ISO9660_FS`, `UDF_FS`) and the root filesystem has the `cdrom` group (24), but nothing in the
+desktop shows a drive, notices a disc going in, or plays one. Built by track H (Claude's scheduled task).
+**The owner, 2026-12-08:** commercial DVDs (CSS-encrypted) play through **libdvdcss built on the person's own computer,
+Debian's way** (`libdvd-pkg`), with a tiny C compiler instead of a full toolchain. Rudolf OS never ships, hosts or signs
+libdvdcss itself.
+**Checked first (Claude, 2026-12-08):** TinyCC (git `79ba990`, 2026-11-27) builds libdvdcss (Kodi's copy of its source)
+into a working shared library from a self-contained bundle (TinyCC itself, its own headers, 157 glibc and Linux headers, `crti.o`,
+`crtn.o`, `libc_nonshared.a`; with the system's `/usr/include` and `crti.o` hidden): **about 2.5 MB in all**. Every CSS routine
+(the key ciphers, the title-key recovery and the unscrambling) gives byte-for-byte the output of GCC's `-O2` build over 20,000
+random inputs, and the library loads with `dlopen` and descrambles the same. TinyCC's code is slower but far faster than a
+disc needs: unscrambling about 240 MB/s (GCC 360; a DVD reads at about 1.4 MB/s), a disc-key search 1.7 s (GCC 0.6 s).
+Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 copy), and a real encrypted disc.
+1. **The drive recognized (Claude):** why the HP's drive is not seen. Check the controller path (SATA through AHCI, or USB),
+   udev's `cdrom_id` and `60-cdrom_id.rules` in the image, `/dev/sr*`'s owner and the `cdrom` group, and the media-change
+   events (the `sr` driver's polling; `block.events_dfl_poll_msecs` if the drive does not report them). An account reads a
+   disc through rudolfd (a new request, kept to the optical drives, in its request lists and confinement), never by being
+   put in the `cdrom` group.
+2. **The drive in the desktop (Freebuff; Claude reviews the requests):** File Explorer and Computer show the drive, the
+   disc's label and kind, and Eject (the button and the menu); a data disc opens like a USB stick, read-only.
+3. **Insert, recognize, offer (Freebuff; Claude reviews):** on a disc going in, its kind is told (DVD-Video: `VIDEO_TS`;
+   audio CD: CD-DA tracks, no filesystem; a disc of pictures, music or videos; another data disc) and an AutoPlay prompt
+   offers the fitting app, with "Always do this", kept per account in Settings › Devices › AutoPlay (default: Ask).
+4. **Playing (Claude, then Freebuff for the player's controls):** a confined reader (`rudolf-discread`) reads the disc with
+   libdvdread and libdvdnav (Debian's, in the image) and paranoia for audio CDs. It has no network, sees only the drive
+   rudolfd hands it, and gives the media player a stream. Chromium cannot decode a DVD's MPEG-2 video or its AC-3 sound, so
+   item 4a measures the two ways first: FFmpeg's decoders in the reader handing over decoded frames, or a stream remuxed for
+   Chromium. Then titles, chapters, audio and subtitle tracks, and the disc's menus where libdvdnav allows (otherwise the
+   main title and a chapter list); for an audio CD, its tracks and their CD-Text names. Native matches Chromium (AGENTS.md).
+5. **An encrypted disc without the package:** a plain message ("This DVD is protected (CSS). Rudolf OS can get what it
+   needs to play it: …") that offers item 6. Never a crash, a blank window or a silent failure.
+6. **"DVD playback (libdvdcss)" in the Library, Debian's way (Claude: security-critical):**
+   - **The package** is signed by the Library like any other, and holds no CSS code: TinyCC's bundle above (built in CI
+     from TinyCC's source and the image's own glibc headers, so they match), the libdvdcss version to fetch, the
+     SHA-256 that VideoLAN publishes for it (pinned), and the small `config.h` that replaces libdvdcss's configure script.
+   - **Installing** shows what it fetches, from where (VideoLAN's `download.videolan.org`), that it decrypts DVDs, and that
+     the law differs from country to country; nothing is fetched until the person agrees. An administrator's prompt
+     (AGENTS.md's), since it adds code that runs for every account.
+   - **Fetch, then build:** the source is downloaded and refused unless its SHA-256 matches. The build runs confined:
+     a user of its own, no network, only its work folder, with TinyCC from the bundle, which is on no one's `PATH` and is
+     usable by nothing else. The result goes to `/var/lib/rudolf/dvdcss/` (root's, read-only to the reader), and its
+     SHA-256 is recorded.
+   - **Loading:** only `rudolf-discread` loads it, only after checking it against the recorded hash, with its key cache
+     kept in the reader's own folder (or off). Nothing else (the desktop, rudolfd, apps, Wine) loads it or any other
+     unsigned library. This is the only place unsigned code runs, so its confinement gets its own tests (a library with
+     another hash refused; the reader's network, files and system calls refused outside its list).
+   - **Updates and removal:** a new libdvdcss version is a new package version with a new pin, rebuilt on update; removing
+     the package removes the built library, and protected discs go back to item 5's message.
+   - **Checked in CI:** VideoLAN's current release builds with the bundle and passes the same byte-for-byte comparison with
+     GCC. Only the CI job downloads it, and nothing from it is kept or published.
+7. **Tests:** host tests for the disc kinds and the AutoPlay choice; a QEMU test with an emulated SATA drive holding media
+   made in CI from scratch (FFmpeg test patterns authored with dvdauthor into an unencrypted DVD-Video ISO, and a generated
+   CD-DA image): the drive appears, inserting and ejecting are seen, AutoPlay offers the right app, and both discs play on
+   the three engines. Item 6's confinement tests. No copyrighted content anywhere.
+- **Who:** Claude (items 1, 4's reader, 6, and the review of every request and confinement change); Freebuff (items 2, 3,
+  4's controls, 5). **Owner's checklist (Stage B):** the HP desktop with its drive: a data disc, a music CD, a home-made
+  DVD, then the package installed and a store-bought DVD; the same on any other computer with a drive.
+- **Not this part:** Blu-ray (AACS), burning discs, and any DVD region-code work around (a drive's region is left as the
+  drive has it).
+
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
@@ -1101,6 +1164,9 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    first, then the script (items 3 and 4, Claude), then Strict, the site switch and Settings (items 5 and 6, Freebuff).
 15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
    reader: any fault found is fixed before the owner's hardware check.
+16. **Part 18** -- discs (track H, Claude; the owner, 2026-12-08): the drive recognized and its rudolfd request first (item 1),
+   then the reader and playing (item 4) with the desktop's items 2, 3 and 5, then the Library's libdvdcss package (item 6),
+   with the QEMU test (item 7) throughout.
 (2026-12-05: Parts 1, 5, 6, 12 and 16 moved to 1.6.3 as its Parts 25 to 29, with their decisions and checks; then Parts 3, 11, 14 and 17,
 Part 10 item 1, Part 15 item 3 and Part 19 item 1 as its Parts 30 to 36: see `docs/plan-1.6.3.md`. These are the numbers the
 parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.)
@@ -1127,6 +1193,8 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
 9. **Part 15** -- the compositor measured on the Vivobook and the ThinkPad (go or no-go), then its checklist on all three
     computers.
 10. **Part 3** -- fingerprints with a real reader, whenever one is at hand. Nothing else waits on it.
+11. **Part 18** -- the HP desktop's drive: a data disc, a music CD, a home-made DVD, then the libdvdcss package and a
+    store-bought DVD.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
