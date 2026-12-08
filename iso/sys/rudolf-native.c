@@ -3485,6 +3485,27 @@ static double menu_layout(cairo_t *cr)
 /* (second run, N30; N22) the start menu scrolls: Chromium's classic scrollbar on #menu's right, inside its edge, its content 15 px
    narrower (Rudolf's Chromium shows it; same_t.sh now does too) */
 static double menu_sb(void) { return !MQ[0] && MCONT + 14 > MBH + .5 ? 15 : 0; }
+/* (1.6.4, the HP desktop's report, 2026-12-08: "the scroll bars on the start menu don't work, and don't slide at all") the scrollbar
+   was only drawn: a press on it reached menu_click as no row. Now it works as Chromium's on #menu: an arrow moves 40 px, the track
+   a page (the list's height less 12.5%) towards the press, and the thumb drags (menu_sb_press, menu_motion, menu_release). */
+static int MSBDRAG; static double MSBY, MSBS;
+static void menu_sb_geom(double *ty, double *th, double *track, double *mx)
+{
+	double h = MBH - 2, tot = MCONT + 14; *track = h - 30; *th = fmax(17, *track * MBH / tot); *mx = fmax(1, tot - MBH);
+	*ty = 1 + 15 + (*track - *th) * fmin(1, MSCROLL / *mx);
+}
+static void menu_sb_set(double v) { double mx = fmax(0, MCONT + 14 - MBH); MSCROLL = fmin(mx, fmax(0, v)); MHOV = -1; gtk_widget_queue_draw(MAREA); state_write(); }
+/* a press at (x, y) in the menu's own coordinates: TRUE when it was on the scrollbar */
+static gboolean menu_sb_press(double x, double y)
+{
+	if (MQ[0] || !menu_sb() || x < MBW - 1 - 15 || x > MBW - 1 || y < 1 || y > MBH - 1) return FALSE;
+	double ty, th, track, mx; menu_sb_geom(&ty, &th, &track, &mx);
+	if (y < 1 + 15) menu_sb_set(MSCROLL - 40);
+	else if (y > MBH - 1 - 15) menu_sb_set(MSCROLL + 40);
+	else if (y >= ty && y < ty + th) { MSBDRAG = 1; MSBY = y; MSBS = MSCROLL; }
+	else menu_sb_set(MSCROLL + (y < ty ? -1 : 1) * MBH * .875);
+	return TRUE;
+}
 static void menu_sb_draw(cairo_t *cr)
 {
 	if (!menu_sb()) return; double x = MBW - 1 - 15, y0 = 1, h = MBH - 2, track = h - 30, tot = MCONT + 14, th = fmax(17, track * MBH / tot), mx = fmax(1, tot - MBH), ty = y0 + 15 + (track - th) * fmin(1, MSCROLL / mx);
@@ -3684,13 +3705,18 @@ static void menu_do(int i)
 	/* (the page's other actions, in a one-app window: oneapp59.js "do-NAME") */
 	char k[KN + 4]; snprintf(k, sizeof k, "do-%s", a); app_open(k, NULL);
 }
-static gboolean menu_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { (void)w; (void)d; if (MQ[0]) { int s = srch_at(e->x, e->y); if (s != SRHOV) { SRHOV = s; gtk_widget_queue_draw(MAREA); } return TRUE; } int h = menu_row_at(e->x, e->y); if (h != MHOV) { MHOV = h; gtk_widget_queue_draw(MAREA); } return TRUE; }
+static gboolean menu_release(GtkWidget *w, GdkEventButton *e, gpointer d) { (void)w; (void)e; (void)d; MSBDRAG = 0; return TRUE; }
+static gboolean menu_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { (void)w; (void)d;
+	if (MSBDRAG) { if (!(e->state & GDK_BUTTON1_MASK)) MSBDRAG = 0; else { double ty, th, track, mx; menu_sb_geom(&ty, &th, &track, &mx);
+		menu_sb_set(MSBS + (e->y / Z - (MBY - MY / Z) - MSBY) * mx / fmax(1, track - th)); return TRUE; } }
+	if (MQ[0]) { int s = srch_at(e->x, e->y); if (s != SRHOV) { SRHOV = s; gtk_widget_queue_draw(MAREA); } return TRUE; } int h = menu_row_at(e->x, e->y); if (h != MHOV) { MHOV = h; gtk_widget_queue_draw(MAREA); } return TRUE; }
 static gboolean menu_leave(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)w; (void)e; (void)d; if (SRHOV != -1) { SRHOV = -1; gtk_widget_queue_draw(MAREA); } if (MHOV != -1) { MHOV = -1; gtk_widget_queue_draw(MAREA); } return TRUE; }
 static gboolean menu_click(GtkWidget *w, GdkEventButton *e, gpointer d)
 {
 	(void)w; (void)d; if (e->type != GDK_BUTTON_PRESS || e->button != 1) return TRUE;
 	double x = e->x / Z - (MBX - MX / Z), y = e->y / Z - (MBY - MY / Z);
 	if (x < 0 || y < 0 || x > MBW || y > MBH) { menu_hide(); return TRUE; }   /* (outside: the shadow) */
+	if (menu_sb_press(x, y)) return TRUE;   /* (the scrollbar: an arrow, the track or the thumb, not a row) */
 	if (MQ[0]) { srch_do(srch_at(e->x, e->y)); return TRUE; }   /* (the search's rows are not the list's li: no sound, as Standard's .ssi) */
 	{ int r = menu_row_at(e->x, e->y); if (r >= 0) snd_click(); menu_do(r); } return TRUE;
 }
@@ -3735,7 +3761,8 @@ static void menu_make(void)
 	gtk_window_set_type_hint(GTK_WINDOW(MENU), GDK_WINDOW_TYPE_HINT_DIALOG); gtk_window_set_keep_above(GTK_WINDOW(MENU), TRUE);
 	gtk_window_set_skip_taskbar_hint(GTK_WINDOW(MENU), TRUE); gtk_window_set_title(GTK_WINDOW(MENU), "Start");
 	MAREA = gtk_drawing_area_new(); gtk_container_add(GTK_CONTAINER(MENU), MAREA); gtk_widget_set_can_focus(MAREA, TRUE);
-	gtk_widget_add_events(MAREA, GDK_BUTTON_PRESS_MASK | GDK_POINTER_MOTION_MASK | GDK_LEAVE_NOTIFY_MASK | GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK | GDK_KEY_PRESS_MASK);
+	gtk_widget_add_events(MAREA, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK | GDK_LEAVE_NOTIFY_MASK | GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK | GDK_KEY_PRESS_MASK);
+	g_signal_connect(MAREA, "button-release-event", G_CALLBACK(menu_release), NULL);
 	g_signal_connect(MAREA, "draw", G_CALLBACK(menu_draw), NULL); g_signal_connect(MAREA, "button-press-event", G_CALLBACK(menu_click), NULL);
 	g_signal_connect(MAREA, "motion-notify-event", G_CALLBACK(menu_motion), NULL); g_signal_connect(MAREA, "leave-notify-event", G_CALLBACK(menu_leave), NULL);
 	g_signal_connect(MAREA, "scroll-event", G_CALLBACK(menu_scroll), NULL);
@@ -9925,6 +9952,7 @@ static void state_write(void)
 		for (int i = 0; i < NCMI; i++) { if (!CMIT[i].sep) g_string_append_printf(s, "cmitem %d %d %d %s|%s\n", (int)lround((CMX + 5 + 50) * Z), (int)lround((ry + 12) * Z), CMIT[i].dis, CMIT[i].act, CMIT[i].label); ry += cm_row_h(&CMIT[i]); } }
 	g_string_append_printf(s, "dialog %s %s|%s\n", DGK == DLG_RENAME ? "rename" : DGK == DLG_OPENWITH ? "openwith" : "-", DGK ? DGNAME : "-", DGMSG); g_string_append_printf(s, "dialognew %s\ndialogval %s|%d\n", DGK == DLG_RENAME && DGNEW[0] ? DGNEW : "-", DGK == DLG_RENAME ? DGVAL : "-", DGBUSY);
 	for (int i = 0; DGK && i < NDGB; i++) g_string_append_printf(s, "dgbtn %d %d %d\n", i, (int)lround((DGB[i].x + DGB[i].w / 2) * Z), (int)lround((DGB[i].y + DGB[i].h / 2) * Z));
+	if (MENU && gtk_widget_get_visible(MENU)) g_string_append_printf(s, "mscroll %d %d\n", (int)lround(MSCROLL), (int)lround(fmax(0, MCONT + 14 - MBH)));   /* (the list's scroll and its most: smscroll164_t.js) */
 	if (MENU && gtk_widget_get_visible(MENU)) g_string_append_printf(s, "mbox %d %d %d %d\n", (int)lround(MBX * Z), (int)lround(MBY * Z), (int)lround(MBW * Z), (int)lround(MBH * Z));   /* (the start menu's box, for the tests) */
 	if (NET_NOINET) g_string_append_printf(s, "noinet %s %s%s\n", NET_WHY, NET_TIP, net_checking() ? " (checking)" : "");   /* (1.6.4 Part 16: no internet, the reason, the icon's tooltip) */
 	if (FLK) { g_string_append_printf(s, "fly %s %d %d %d %d %d-%02d %d %d\n", FLK == FL_CAL ? "cal" : FLK == FL_VOL ? "vol" : FLK == FL_NET ? "net" : FLK == FL_QS ? "qs" : FLK == FL_BRI ? "bri" : "nc", (int)lround(FLX * Z), (int)lround(FLY * Z), (int)lround(FLW * Z), (int)lround(FLH * Z), FL_Y, FL_M, FLVOL, FLMUTE);

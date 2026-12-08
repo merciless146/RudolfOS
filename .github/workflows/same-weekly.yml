@@ -26,6 +26,7 @@ jobs:
           - {name: appsbeh_t.js, script: appsbeh_t.js}
           - {name: cloudgames163_t.js, script: cloudgames163_t.js}
           - {name: cmclose163_t.js, script: cmclose163_t.js}
+          - {name: smscroll164_t.js, script: smscroll164_t.js}
           - {name: deskicons163_t.js, script: deskicons163_t.js}
           - {name: 'deskicons163_t.js (files on the disk)', script: deskicons163_t.js, disk: '1'}
           - {name: 'deskicons163_t.js (on the disk, busy)', script: deskicons163_t.js, disk: '1', slow: '500'}
