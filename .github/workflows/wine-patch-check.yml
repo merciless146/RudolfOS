@@ -53,16 +53,13 @@ jobs:
           echo "--- the recipe (each line in its own shell, as make runs them; lines using make's own variables left out: our configure is the next step):"; cat /tmp/regen.sh
           sh -e /tmp/regen.sh
           [ -x configure ] || autoreconf -fi
-          mkdir -p /build && cd /build
-          "$(cat /tmp/srcdir)/configure" --enable-win64 --without-x --without-gstreamer --without-pulse --without-alsa \
+          # in the source tree, as Debian builds it: its patches assume that (server_tmpdir.h, version.h)
+          ln -sfn "$(cat /tmp/srcdir)" /build && cd /build
+          ./configure --enable-win64 --without-x --without-gstreamer --without-pulse --without-alsa \
             --without-cups --without-sane --without-gphoto --without-v4l2 --without-krb5 --without-netapi --without-opencl \
             --without-pcap --without-usb --without-vulkan --without-wayland --without-dbus --without-gnutls --without-capi \
             --without-udev --without-unwind --without-sdl --without-osmesa --without-opengl --without-xcomposite >/tmp/configure.log 2>&1 \
             || { tail -40 /tmp/configure.log; exit 1; }
-          # Debian's temporary-directory.patch has makedep name include/wine/server_tmpdir.h in the build tree, which an
-          # in-tree build has from the source; out of tree, put the source's copy there
-          f=$(find "$(cat /tmp/srcdir)" -name server_tmpdir.h | head -1); echo "server_tmpdir.h: ${f:-none}"
-          [ -z "$f" ] || { mkdir -p include/wine && cp "$f" include/wine/; }
           make -j"$(nproc)" >/tmp/make.log 2>&1 || { grep -n 'error' /tmp/make.log | head -40; tail -40 /tmp/make.log; exit 1; }
           ./wine --version
       - name: "negavg_t.sh: patch 0001, upright with Rudolf's Wine"
