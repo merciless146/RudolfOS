@@ -17,4 +17,6 @@ each patch is also sent upstream to WineHQ.
 
 Running a test against a Wine: `WINE=/path/to/wine sh tests/negavg_t.sh` (`EXPECT=mirrored` against an unpatched Wine,
 to see the fault). `.github/workflows/wine-patch-check.yml` applies the patches to Debian 13's Wine source, builds it, runs
-each test both ways and Wine's own font tests. Building the package (`wine-build.yml`) is item 2.
+each test both ways and Wine's own font tests: Debian's Wine first, then Rudolf's, its built packages installed over
+Debian's (as the Library's package will put them). `tests/fonttests.sh run …` and `… compare DIR` run the font tests one
+Wine at a time for that. Building the package (`wine-build.yml`) is item 2.
