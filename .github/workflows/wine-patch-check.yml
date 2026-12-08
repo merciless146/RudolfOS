@@ -52,6 +52,9 @@ jobs:
           [ -s /tmp/regen.sh ] || { echo "::error::no debian/rules target runs tools/make_requests"; cat debian/rules; exit 1; }
           echo "--- the recipe (each line in its own shell, as make runs them; lines using make's own variables left out: our configure is the next step):"; cat /tmp/regen.sh
           sh -e /tmp/regen.sh
+          # files Debian's own patches include and its rules write elsewhere (seen: include/wine/server_tmpdir.h)
+          grep -n 'server_tmpdir\|_tmpdir' debian/rules debian/*.mk 2>/dev/null || true
+          grep -rln 'server_tmpdir' debian/patches 2>/dev/null | head -3 | while read -r f; do echo "--- $f"; grep -n -B2 -A8 'server_tmpdir' "$f" | head -40; done
           [ -x configure ] || autoreconf -fi
           mkdir -p /build && cd /build
           "$(cat /tmp/srcdir)/configure" --enable-win64 --without-x --without-gstreamer --without-pulse --without-alsa \
