@@ -237,7 +237,7 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
 - **Never weakened:** each account's files stay under its own fscrypt key and are unreadable while it is signed out, root
   included; the guest's files stay in memory only; Secure Boot, lockdown, module signing and the signature checks are
   untouched; and a computer that does not choose encryption is exactly the computer of today.
-- **Done, step 1 (2026-12-08, the scheduled task's track B; branch `fde164-start`): the start-up's unlock and Install here's
+- **Done, step 1 (2026-12-08, the scheduled task's track B; PR #1165, branch `fde164-start`): the start-up's unlock and Install here's
   choice**, nothing of it offered on a page yet:
   - **The installer:** `install.sh --encrypt DISK [IMAGE]`, the passphrase on standard input (at least 8 characters; never for
     Make a stick). After the image and the table, RUDOLFDATA is made a LUKS2 volume by the one helper (`drives-home crypt-make`,
@@ -1243,7 +1243,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    another system, all built and tested in QEMU (Claude). Settings' pages for them go to Freebuff once the helper's requests
    exist. Shrinking (Part 5, item 2) waits until growing and encryption have had a release: Stage B, item 5. Part 4, item 5 (the TPM with a PIN, PCR 7) follows items 1 to 4.
    **Part 5, item 4 built** (the helper's writing modes: PR #1144, track B, 2026-12-08). **Part 4, items 1 to 4, step 1 built**
-   (the start-up's unlock, install.sh --encrypt, the handover's key: branch `fde164-start`, track B, 2026-12-08); step 2 (the
+   (the start-up's unlock, install.sh --encrypt, the handover's key: PR #1165, track B, 2026-12-08); step 2 (the
    running system, rudolfd's requests, a QEMU start of the real kernel) next.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing).
