@@ -693,7 +693,7 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
      `.github/workflows/wine-patch-check.yml` against Debian 13's Wine source. Here, on Wine 10.0 built from its source:
      unpatched MIRRORED (both sizes), patched upright with tmAveCharWidth 24 and 5; font tests 108,769 checks, 0 failures in
      both. Sending it upstream to WineHQ waits on the owner (it goes out under the owner's name or account).
-     **Follow-up** (track C, 2026-12-08; branch `wine164-pkgtest`): the check never passed on `main`: Wine run from Debian's build
+     **Follow-up** (PR #1166, track C, 2026-12-08; branch `wine164-pkgtest`): the check never passed on `main`: Wine run from Debian's build
      tree timed out on every program (exit 124, the control too). Rudolf's Wine is now tested installed (the built .debs over
      Debian's, win32u's hash checked to have changed), Debian's own Wine is tested before the build, and both tests report
      what Wine said and what was running when a step fails.
