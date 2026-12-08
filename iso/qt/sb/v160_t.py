@@ -59,6 +59,9 @@ while [ ! -e /tmp/vw.stop ]; do
 done
 ''')
     FIXIMG = os.path.abspath('v160fix.img'); subprocess.run(['truncate', '-s', '64M', FIXIMG], check=True)
+    # (1.6.4) the page's files beside it (www/a: the lazy apps' scripts, the app windows' page, the pictures), named by
+    # their contents: the release's own are older, so the app windows found nothing ("NO WINDOW"); the guest merges them in
+    if os.path.isfile(os.path.join(FD, 'index.html')) and not os.path.isdir(os.path.join(FD, 'a')): shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'www', 'a'), os.path.join(FD, 'a'))
     subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'K160FIX', '-d', FD, FIXIMG], check=True)
 INIT_JS = "(()=>{const o=document.getElementById('oobe');if(o)o.remove();try{svj('bd95setup',1)}catch(e){};return 1})()"
 def boot(tag):
@@ -141,7 +144,7 @@ try:
     o = sh("for i in $(seq 1 60); do pgrep -x rudolf-native >/dev/null && break; sleep 3; done; cat /run/rudolf/desktop-engine; pgrep -x rudolf-native", 240)
     ok('0c. the Native desktop runs', 'native' in o, o)
     o = sh("FX=; for d in /dev/nvme*n1; do blkid $d 2>/dev/null | grep -q K160FIX && FX=$d; done; echo fix=$FX; mkdir -p /tmp/fx; [ -n \"$FX\" ] && mount -o ro $FX /tmp/fx; ls -la /tmp/fx; "
-           "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; [ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; "
+           "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; [ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); "
            "rm -f /tmp/teval /tmp/teval.out /tmp/vw.log /tmp/vw.stop; mkfifo -m 666 /tmp/teval; "
            "mount --bind /tmp/fx/rn /usr/bin/rudolf-native; "
            "P0=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk'); echo before $P0; kill $P0; sleep 3; kill -9 $P0 2>/dev/null; sleep 1; ls -la /usr/bin/rudolf-native; for i in $(seq 1 90); do [ -s /tmp/nstate ] && break; sleep 2; done; head -3 /tmp/nstate; "

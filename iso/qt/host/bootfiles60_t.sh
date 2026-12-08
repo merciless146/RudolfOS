@@ -56,7 +56,8 @@ drive "$OLDBOOT"; A0=$(area)
 o=$(run 2>&1; echo "rc=$?")
 ok "4. 1.4.1's drive: its EFI system partition (15 MiB) has no room for 1.6.0's files: refused, said, nothing written" \
 	"$(echo "$o" | grep -q 'has no room' && echo "$o" | grep -q 'rc=10' && [ "$(area)" = "$A0" ] && echo 1)" "$o"
-# ---- 5. the scripts that wrote the whole area
+# ---- 5. the scripts that wrote the whole area (1.6.3 Part 17 moved the expert rebuild into area_into, which keeps the old
+#      area as area-DISK.old: the check follows it)
 ok "5. bootfiles.sh stage and write, and the start-up's staged write, never write the area (no dd over the drive outside the expert rebuild)" \
-	"$(! sed -n '/^stage)/,/^esac/p' $BF | grep -q 'write_area\|dd if=' && ! grep -q 'dd if=\$BI/boot.iso of=\$BD' $HERE/../../initramfs/init && sed -n '/^cmd_area()/,/^}/p' $BF | grep -q 'area.old' && echo 1)" ""
+	"$(! sed -n '/^stage)/,/^esac/p' $BF | grep -q 'write_area\|dd if=' && ! grep -q 'dd if=\$BI/boot.iso of=\$BD' $HERE/../../initramfs/init && sed -n '/^cmd_area()/,/^}/p' $BF | grep -q 'area_into' && sed -n '/^area_into()/,/^}/p' $BF | grep -q 'area-.*\.old' && echo 1)" ""
 echo "$P/$((P+F)) passed"; [ $F = 0 ]

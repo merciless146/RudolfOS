@@ -58,6 +58,9 @@ FD = os.path.join(W, 'fix'); os.makedirs(FD)
 if FIX:
     for n in os.listdir(FIX): shutil.copy(f'{FIX}/{n}', f'{FD}/{n}')
 FIXIMG = os.path.abspath('fido161fix.img'); subprocess.run(['truncate', '-s', '64M', FIXIMG], check=True)
+# (1.6.4) the page's files beside it (www/a: the lazy apps' scripts, the app windows' page, the pictures), named by
+# their contents: the release's own are older, so the app windows found nothing ("NO WINDOW"); the guest merges them in
+if os.path.isfile(os.path.join(FD, 'index.html')) and not os.path.isdir(os.path.join(FD, 'a')): shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'www', 'a'), os.path.join(FD, 'a'))
 subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'FIDOFIX', '-d', FD, FIXIMG], check=True)
 
 # ---- the keys on the host, and the serial line to the guest's relay
@@ -164,7 +167,7 @@ try:
     while time.time() < end and js("typeof acctNew=='function'&&typeof userLogin=='function'", 20) is not True: time.sleep(5)
     o = sh("FX=; for d in /dev/nvme*n1; do blkid $d 2>/dev/null | grep -q FIDOFIX && FX=$d; done; echo fix=$FX; mkdir -p /tmp/fx; mount -o ro $FX /tmp/fx; ls -la /tmp/fx; "
            "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; "
-           "[ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html && echo page; "
+           "[ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R) && echo page; "
            "L=/usr/lib/x86_64-linux-gnu; for f in /tmp/fx/lib*.so*; do [ -f $f ] && { [ -e $L/$(basename $f) ] || { cp $f $L/ && chmod 644 $L/$(basename $f) && echo lib $(basename $f); }; }; done; "
            # (this tree's rudolfd bound over the release's, so whatever starts it again starts this one; then the old one stopped)
            "if [ -x /tmp/fx/rudolfd ]; then cp /tmp/fx/rudolfd /tmp/rudolfd.fix; chmod 755 /tmp/rudolfd.fix; B=$(command -v rudolfd || echo /usr/bin/rudolfd); mount --bind /tmp/rudolfd.fix $B; "

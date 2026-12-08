@@ -55,6 +55,9 @@ def make_drive(path):
 FIXIMG = ''
 if FIX:
     FIXIMG = os.path.abspath('n160fix.img'); subprocess.run(['truncate', '-s', '64M', FIXIMG], check=True)
+    # (1.6.4) the page's files beside it (www/a: the lazy apps' scripts, the app windows' page, the pictures), named by
+    # their contents: the release's own are older, so the app windows found nothing ("NO WINDOW"); the guest merges them in
+    if os.path.isfile(os.path.join(FIX, 'index.html')) and not os.path.isdir(os.path.join(FIX, 'a')): shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'www', 'a'), os.path.join(FIX, 'a'))
     subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'N160FIX', '-d', FIX, FIXIMG], check=True)
 
 INIT_JS = "(()=>{const o=document.getElementById('oobe');if(o)o.remove();try{svj('bd95setup',1)}catch(e){};return 1})()"
@@ -178,7 +181,7 @@ try:
     o = sh("FX=$(blkid | grep 'LABEL=\"N160FIX\"' | cut -d: -f1 | head -1); echo fix=$FX; mkdir -p /tmp/fx; [ -n \"$FX\" ] && mount -o ro $FX /tmp/fx; ls -la /tmp/fx; "
            "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; echo www=$WWW; "
            "if [ -f /tmp/fx/index.html ]; then cp /tmp/fx/index.html /tmp/page.html; else cp $WWW/index.html /tmp/page.html; fi; "
-           "awk 'BEGIN{while((getline l < \"/tmp/probe.html\")>0)p=p l} {if(!d&&(i=index($0,\"<head>\"))>0){print substr($0,1,i+5) p substr($0,i+6);d=1}else print}' /tmp/page.html > /tmp/page2.html; grep -c __lgSeen /tmp/page2.html; chmod 644 /tmp/page2.html; mount --bind /tmp/page2.html $WWW/index.html; "
+           "awk 'BEGIN{while((getline l < \"/tmp/probe.html\")>0)p=p l} {if(!d&&(i=index($0,\"<head>\"))>0){print substr($0,1,i+5) p substr($0,i+6);d=1}else print}' /tmp/page.html > /tmp/page2.html; grep -c __lgSeen /tmp/page2.html; chmod 644 /tmp/page2.html; mount --bind /tmp/page2.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); "
            "X=/run/n160x; mkdir -p $X; mount -t tmpfs -o exec,mode=755 none $X; "
            # (this tree's rudolfd: started in place of the release's, with its log; its new token is the one the pages get)
            "if [ -f /tmp/fx/rudolfd ]; then cp /tmp/fx/rudolfd $X/rudolfd; chmod 755 $X/rudolfd; mount --bind $X/rudolfd /usr/bin/rudolfd; P=$(pidof rudolfd | tr ' ' '\\n' | sort -n | head -1); kill $P; sleep 2; (setsid /usr/bin/rudolfd >> /run/rudolf/rudolfd.log 2>&1 < /dev/null &); sleep 3; pidof rudolfd; fi; "
