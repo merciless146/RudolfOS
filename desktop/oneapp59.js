@@ -396,6 +396,8 @@ if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||
    fpadd:async()=>{const o=((typeof ACCTS!='undefined'&&ACCTS)||[]).find(a=>String(a.id)===String(p))||USER;if(o)await fpEnroll(o,()=>{})},
    fprm:async()=>{if(USER)await fpRemove(USER,p||null)},
    fpother:async()=>{const o=((typeof ACCTS!='undefined'&&ACCTS)||[]).find(a=>String(a.id)===String(p));if(o)fpOther(o)},
+   /* (1.6.4 Part 8, item 2) Make a new file key…: rekey64.js's dialog (the page holds the account's keys); signed out once it is made */
+   rekey:async()=>{if(USER&&USER.r!='guest'&&typeof rkOpen=='function')await rkOpen()},
    /* (1.6.3, the Dell: User Settings' and Developer's own, which no page of one action had) the authenticator app (otp60.js otpSetup),
       another account's password reset (acct50.js acResetDlg; p its id), administrators allowed to open your own files (acSetAllowed:
       the administrator's prompt is here, as the page's check box asks it), the publisher key (devkey59.js), and Apply's password and
@@ -509,7 +511,7 @@ html.oamwait .rmodal,html.oamwait .natdlg,html.oamwait #oamodalbg{opacity:0!impo
  /* (1.6.3, the Dell: and the page of one action that does an account's change for the native Settings, "storgo W" of User Settings:
     the authenticator app, a security key, a finger, a password reset, administrators' access, Apply's changes; it reads the accounts
     as it opens and writes them once, for the native Settings, which draws them again when it closes) */
- const OA_ACCTW=ONEAPP.k=='do-storgo'&&['otpsetup','usrreset','usraa','usrapply','usrhand','fidoadd','fidorm','fidoreq','fpadd','fprm','fpother'].includes(oaW());
+ const OA_ACCTW=ONEAPP.k=='do-storgo'&&['otpsetup','usrreset','usraa','usrapply','usrhand','fidoadd','fidorm','fidoreq','fpadd','fprm','fpother','rekey'].includes(oaW());
  if(ONEAPP.k!='settings'){const _su=saveUser;saveUser=function(){if(OA.opened&&!OA_ACCTW)return;return _su.apply(this,arguments)}}
  /* the first window made for the app is its main window: it fills the page and gives the page its title */
  {const _w=win;win=function(...a){const W=_w.apply(this,a);if(OA.want&&!OA.main&&W&&W.el){W.__oaReq=[a[2],a[3]];oaMain(W)}return W}}

@@ -317,6 +317,33 @@ never another system's, never Windows' recovery partition, and it never moves a 
   (on or off, *Change the passphrase*, *Check the recovery key*); 1.5.0's encrypted folder. The passphrase prompt at start
   and Bring your files' BitLocker dialog share one way of asking (a password or a recovery key, the same wording for
   wrong ones).
+  **Done, step 2 (2026-12-08, the scheduled task's track B; PR #1144, branch `crypt164-write`): the writing modes**, in
+  `rudolfd-crypt.inc`, nothing of them used yet (Part 4 and Part 5, item 1's encryption use them):
+  - `drives-home crypt-make PART` (the installer): LUKS2, labelled RUDOLFDATA; the passphrase (at least 8 characters) in
+    keyslot 0; a recovery key made by the helper (48 random digits, 8 groups of 6) in keyslot 1; each tried once against its
+    own keyslot; the answer is `recovery KEY` once, then `made`. The installer's record of the new partition's GUID is
+    `/run/rudolf/install/rudolfdata.guid` (root's; Part 4 writes it from rudolf-gptadd's answer).
+  - `drives-home crypt-resize`, `crypt-passphrase`, `crypt-test-recovery`: no partition is named; it is the one under the
+    LUKS2 mapping `/persist` is mounted from, checked against `/persist/etc/rudolfdata.guid`.
+  - **How RUDOLFDATA is known**, for all four: the drive's own GPT read by the helper (header and entries' CRC32 checked),
+    the entry named RUDOLFDATA whose unique GUID is the record's, and the kernel's partition exactly that entry (first sector
+    and length). Anything else is refused before cryptsetup starts.
+  - A passphrase change with the passphrase is cryptsetup's `luksChangeKey` in keyslot 0; with the recovery key (a forgotten
+    passphrase), keyslot 0 is emptied and the new passphrase put there, the recovery key opening the volume throughout. No
+    mode removes keyslot 1, and a volume without it has its passphrase left alone.
+  - The new key reaches cryptsetup on a second pipe named `/proc/self/fd/3`: QEMU showed `/dev/fd` is missing where only
+    devtmpfs is mounted (a start-up's case), and `luksAddKey` then failed after `luksFormat` had run.
+  - **Found, for Part 5, item 1's encryption step:** with the volume key in the kernel's keyring (cryptsetup's default, and
+    the better choice: root cannot read it back from the device mapper's table), `cryptsetup resize` needs the passphrase
+    or the recovery key (QEMU: "Nothing to read on input" without one). So growing an encrypted RUDOLFDATA asks for it:
+    `install/grow` gets the key in its body and the grow window a field for it (Freebuff's, once the request has it).
+  - **For Part 4:** Install here makes an MBR drive, whose partitions have no GUID or name. An encrypted install needs
+    RUDOLFDATA's identity as the helper checks it, so the recommendation is that Install here writes a GPT when encryption
+    is chosen (it fills the drive either way); the choice off keeps today's MBR layout.
+  - Tests: `iso/qt/host/cryptwrite164_t.sh` (16 cases on a stand-in /dev and /sys: the refusals, the keyslots, the two
+    ways of changing the passphrase, no key in any execve or error output under strace) and `cryptwrite164_q.sh` (QEMU on the
+    host's kernel with dm-crypt: made, opened, mounted as /persist, grown twice with crypt-resize and resize2fs online, the
+    passphrase changed both ways while in use, closed and opened again with the newest one). bring-check.yml runs both.
 
   **Kept apart, because joining them would weaken something:**
   - **The partition's key and the accounts' keys stay separate.** Deriving the accounts' fscrypt keys from the partition's
@@ -539,6 +566,18 @@ Claude's: rudolfd, the keys and the account's files. Settings' page and rows may
      accounts (iso/qt/host/rekey164_t.sh). **Freebuff's half:** the row in User Settings › Sign-in options and its dialog
      (what it says first: `rkInfo()`'s `need`/`free`; the password and, when asked, a touch: `rkMake(pw, {touch})`; then
      `userLogout()`); the same row on Native's Settings.
+     **Built (2026-12-08, branch `rekey164-row`; Freebuff's half, built by Claude in Freebuff's place, the owner 2026-12-07; the
+     scheduled task's track F):** User Settings › Sign-in options › **File key**, "Make a new file key…" (desktop/rekey64.js `rkRow`,
+     `rkOpen`): the row says the state (`rkInfo`: nothing waiting; a new key made and the files moving at the next sign-in; an
+     earlier change's record damaged; the files not on the disk yet) and offers the button only for the signed-in account with its
+     files on the disk and nothing waiting (never on Guest, never for another account). The dialog says first what it does, what it
+     cannot do (copies already made, an SSD's old blocks) and the space it needs beside what is free (too little: said, and the
+     button greyed), asks for the password (and "Touch one of your security keys." when the keys are required), says when it is made,
+     and signs the account out (the page's own Sign out; a page of one action asks the native shell, `"pwr"` `"logout"`). Native
+     Settings draws the same row with the same words (iso/sys/apps/settings_usr.c `rekey_row`) and opens the page's own dialog in a
+     page of one action (`storgo rekey`, oneapp59.js), as the security keys' and fingerprints' are. Its templates are `ttUi` (Trusted
+     Types: nothing to convert). Tests: iso/qt/shell2/rekey164row_t.js (26, in rekey-check.yml), the native Settings' User Settings
+     against Chromium's (settings_t.sh, usr: 9/9), rekey164_t.sh 48/48.
 3. **(Moved to 1.6.3 as its Part 30 on 2026-12-05.)**
 - **Tests:**
   - a host test of item 2's request on a loop-mounted ext4 with fscrypt: files, modes, links and a 1 GB file kept; the old
@@ -1005,7 +1044,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    every request but the accounts' record; step 2, the accounts' record, next.
 4. **Part 8, items 1 and 2** -- what the file key seals, listed from the code first; then "Make a new file key…" built and
    tested on test accounts (Claude). It comes before Parts 4 and 5 change how an account's folder is encrypted. Using it on
-   the owner's own account is Stage B, item 2. **Built** (Claude's half: PR #1134, the scheduled task's track B, 2026-12-07; Settings' row Freebuff's).
+   the owner's own account is Stage B, item 2. **Built** (Claude's half: PR #1134, the scheduled task's track B, 2026-12-07; Settings' row: branch `rekey164-row`, by Claude in Freebuff's place, track F, 2026-12-08).
 5. **Part 1** -- Trusted Types (Claude writes and reviews the one policy; Freebuff converts the places, file by file, as
    `htmlsinks.json` lists them). The conversions run beside the items below. **Item 1 built, reported only** (PR #1135, branch
    `tt164-policy`); item 5 waits on the owner's decision.
@@ -1013,6 +1052,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    full-disk encryption at install (off by default), growing Rudolf OS's partition from Settings, and encryption beside
    another system, all built and tested in QEMU (Claude). Settings' pages for them go to Freebuff once the helper's requests
    exist. Shrinking (Part 5, item 2) waits until growing and encryption have had a release: Stage B, item 5. Part 4, item 5 (the TPM with a PIN, PCR 7) follows items 1 to 4.
+   **Part 5, item 4 built** (the helper's writing modes: PR #1144, track B, 2026-12-08); Part 4, items 1 to 4 next.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing).
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard

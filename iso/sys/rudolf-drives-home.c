@@ -17,6 +17,10 @@
  *   drives-home crypt-open PART       1.6.4 (Part 9, item 4): another system's volume (BitLocker, a LUKS volume not Rudolf OS's
  *                                     own) opened read-only as /dev/mapper/rbl-PART, the key on standard input; crypt-close PART
  *                                     removes that mapping (rudolfd-crypt.inc: the one encryption helper; Bring your files' unlock)
+ *   drives-home crypt-make PART | crypt-resize | crypt-passphrase | crypt-test-recovery
+ *                                     1.6.4 (Part 5, item 4, step 2): RUDOLFDATA's LUKS2 volume, and only it, matched by the GPT
+ *                                     partition GUID recorded at install: made (the installer), made as large as its partition,
+ *                                     its passphrase changed, its recovery key tried; every key on standard input (rudolfd-crypt.inc)
  *   drives-home ext-window ACCT 0|1 URL   1.6.3 (Part 7 step 3): the signed-in account's Chromium window, where extensions run
  *                                     (exw_open, rudolfd-extwin.inc: its policy mounted for it alone, Chromium as the desktop's
  *                                     user; ACCT must be RUN/home-session's account, never Guest; 1: incognito)
@@ -117,6 +121,11 @@ int main(int argc, char **argv)
 	}
 	if (!strcmp(op, "crypt-open") && argc == 3) { cr_init(); return crypt_open(argv[2]); }   /* (1.6.4 Part 9, item 4) */
 	if (!strcmp(op, "crypt-close") && argc == 3) { cr_init(); return crypt_close(argv[2]); }
+	/* (1.6.4 Part 5, item 4, step 2: the modes that write a volume, RUDOLFDATA's alone; rudolfd-crypt.inc) */
+	if (!strcmp(op, "crypt-make") && argc == 3) { cr_init_w(); return crypt_make(argv[2]); }
+	if (!strcmp(op, "crypt-resize") && argc == 2) { cr_init_w(); return crypt_resize(); }
+	if (!strcmp(op, "crypt-passphrase") && argc == 2) { cr_init_w(); return crypt_passphrase(); }
+	if (!strcmp(op, "crypt-test-recovery") && argc == 2) { cr_init_w(); return crypt_test_recovery(); }
 	if (!strcmp(op, "web-mount") && argc == 3) {   /* (1.6.3 Part 5) */
 		char why[300] = ""; int st = owm_mount_rec(argv[2], why, sizeof why);
 		return answer(st, st ? why : "");
@@ -125,6 +134,6 @@ int main(int argc, char **argv)
 		char why[300] = ""; int st = exw_open(argv[2], argv[3][0] == '1', argv[4], why, sizeof why);
 		return answer(st, st ? why : "");
 	}
-	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | usage ACCT | vault-unlock | vault-feature | vault-prepare | web-mount ACCT | ext-window ACCT 0|1 URL | crypt-open PART | crypt-close PART\n");
+	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | usage ACCT | vault-unlock | vault-feature | vault-prepare | web-mount ACCT | ext-window ACCT 0|1 URL | crypt-open PART | crypt-close PART | crypt-make PART | crypt-resize | crypt-passphrase | crypt-test-recovery\n");
 	return answer(400, "unknown action");
 }

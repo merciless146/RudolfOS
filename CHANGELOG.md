@@ -7,6 +7,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Accounts: **User Settings › Sign-in options › File key, "Make a new file key…"** (1.6.4 Part 8, item 2), on the page and in
+  the native Settings: what it does and cannot do, the space it needs, your password (and a touch when your keys are required),
+  then you are signed out and your files move under the new key at your next sign-in.
 - Developers: **the full sweep** (1.6.4 Part 14, item 1): `.github/workflows/full-sweep.yml` runs every check workflow on a
   branch at main's head, on Saturdays and by hand, and writes one summary (passed; failed with its first failing step; still
   running) as the run's summary and an artifact; a beta is built only from a commit whose sweep is green. What it runs is read
@@ -69,6 +72,14 @@ Summary: Security hardening: every check run each week and before each beta, a p
   titles were drawn mirror-image: its font stores -363), by measuring the average from the font's glyphs. Its test
   (`iso/wine/tests/negavg_t.sh`) makes a font of its own and checks the text both ways; `wine-patch-check.yml` applies the
   patches to Debian 13's Wine source, builds it, and runs the test and Wine's own font tests.
+- Security: **the one encryption helper's writing modes** (1.6.4 Part 5, item 4, step 2; for Part 4's encryption at install
+  and Part 5's growing, nothing of it used yet). The drives helper's `drives-home` gains `crypt-make` (the installer: Rudolf
+  OS's partition made a LUKS2 volume, a recovery key of 48 digits made here in its own keyslot, each tried once),
+  `crypt-resize` (the volume made as large as its partition after a grow), `crypt-passphrase` (with the passphrase, or with the
+  recovery key when it is forgotten; the recovery key is always kept) and `crypt-test-recovery`. Each acts on RUDOLFDATA alone,
+  found by what it is: the drive's own GPT read (its checksums checked), the entry named RUDOLFDATA whose unique GUID is the
+  one recorded at install, and the kernel's partition that entry; for the running system, the partition under /persist's
+  LUKS2 mapping. Every key on standard input only, never in an argument, the environment or a log (strace in the tests).
 
 ## 1.6.3 (in progress)
 
