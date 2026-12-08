@@ -48,9 +48,9 @@ jobs:
           # Debian's repacked source has no generated files (configure, the server protocol, spec files, the Vulkan and
           # OpenGL thunks, config.sub, icons' links): run the recipe of the debian/rules target that makes them, as Debian does
           S=$(cat /tmp/srcdir); cd "$S"
-          awk '/^[^\t#][^=]*:/{t=$0; body=""; next} /^\t/{body=body substr($0,2) "\n"; if ($0 ~ /tools\/make_requests/) hit=t} /^$/{if (hit!="" && !done){print body; done=1}} END{if (hit!="" && !done) print body}' debian/rules | sed 's/\$\$/$/g' > /tmp/regen.sh
+          awk '/^[^\t#][^=]*:/{t=$0; body=""; next} /^\t/{body=body substr($0,2) "\n"; if ($0 ~ /tools\/make_requests/) hit=t} /^$/{if (hit!="" && !done){print body; done=1}} END{if (hit!="" && !done) print body}' debian/rules | grep -v '\$(' | sed 's/\$\$/$/g' > /tmp/regen.sh
           [ -s /tmp/regen.sh ] || { echo "::error::no debian/rules target runs tools/make_requests"; cat debian/rules; exit 1; }
-          echo "--- the recipe:"; cat /tmp/regen.sh
+          echo "--- the recipe (lines using make's own variables left out: our configure is the next step):"; cat /tmp/regen.sh
           sh -e /tmp/regen.sh
           [ -x configure ] || autoreconf -fi
           mkdir -p /build && cd /build
