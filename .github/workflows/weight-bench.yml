@@ -78,6 +78,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq qemu-system-x86 ovmf squashfs-tools e2fsprogs python3-pil
           qemu-system-x86_64 --version | head -1
+          # (2026-12-08: GitHub's runner image of 2026-11-29 leaves /dev/kvm root:kvm 0660, so QEMU could not open it and never
+          # started: every job stopped at QMP. Opened as the other QEMU checks do)
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm || true
           ls -l /dev/kvm || echo "no /dev/kvm: this run measures under TCG (tcg,thread=multi); the JSON says which"
       - name: The image, checked against its published SHA256
         env:
@@ -97,7 +100,7 @@ jobs:
           curl -sSL -o images/rel/manifest.txt https://raw.githubusercontent.com/merciless146/RudolfOS/gh-pages/beta/manifest.txt
           echo "Rudolf OS beta r$(sed -n 's/^serial //p' images/rel/manifest.txt)"
           for n in vmlinuz base.sfs chromium.sfs desktop.sfs modules.sfs; do
-            line=$(grep -P "^L\t$n\t" images/rel/manifest.txt) || { echo "$n: not in the release's list"; exit 1; }
+            line=$(grep -P "^L\t(${n%.sfs}|$n)\t" images/rel/manifest.txt | head -1); [ -n "$line" ] || { echo "$n: not in the release's list"; exit 1; }   # (the manifest names the layers without .sfs)
             size=$(echo "$line" | cut -f3); sha=$(echo "$line" | cut -f4); url=$(echo "$line" | cut -f5)
             curl -sSL --retry 3 -o "images/rel/$n" "$url"
             got=$(sha256sum "images/rel/$n" | cut -d' ' -f1)
