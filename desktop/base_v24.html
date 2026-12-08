@@ -788,7 +788,7 @@ function dispPanel0(c){const tl=tzList();let cs=tl.find(x=>x.z==S.tz);if(!cs){le
  c.oninput=()=>{S.is=+q('is').value;q('isv').textContent=S.is+'%';S.bs=q('bs').value;S.b1=q('b1').value;S.b2=q('b2').value;S.ff=q('ff').value;S.fs=+q('fs').value;S.tx=q('tx').value;S.ic=q('ic').value;S.tb=q('tb').value;applySet()}}
 function volPanel(c){const m=S.snd.master;
  c.innerHTML=ttUi`<h3>Volume Controls</h3><div class='vr' style='border-bottom:1px solid var(--bd);padding-bottom:10px'><label><input type='checkbox' data-k='master' data-t='on'${m.on?' checked':''}> <b>Master volume</b></label><input type='range' min='0' max='100' data-k='master' data-t='vol' value='${m.vol}'${m.on?'':' disabled'}><span>${m.vol}%</span><span></span></div>
-${SNDS.map(([k,n])=>{const s=S.snd[k];return`<div class='vr'><label><input type='checkbox' data-k='${k}' data-t='on'${s.on?' checked':''}> ${n}</label><input type='range' min='0' max='100' data-k='${k}' data-t='vol' value='${s.vol}'${s.on?'':' disabled'}><span>${s.vol}%</span><button data-k='${k}' data-t='test' title='Play sample'>▶</button></div>`}).join('')}
+${SNDS.map(([k,n])=>{const s=S.snd[k];return ttUi`<div class='vr'><label><input type='checkbox' data-k='${k}' data-t='on'${s.on?' checked':''}> ${n}</label><input type='range' min='0' max='100' data-k='${k}' data-t='vol' value='${s.vol}'${s.on?'':' disabled'}><span>${s.vol}%</span><button data-k='${k}' data-t='test' title='Play sample'>▶</button></div>`})}
 <div style='margin-top:12px'><button id='vrst'>Reset to defaults</button></div><div class='msg' style='color:#6b7280'>Each sound can be turned on or off and set from 0% to 100%. The master volume scales all of them.</div>`;
  c.oninput=c.onchange=e=>{const t=e.target,k=t.dataset.k;if(!k)return;const s=S.snd[k];if(t.dataset.t=='on'){s.on=t.checked;const r=t.closest('.vr').querySelector('input[type=range]');r.disabled=!t.checked}else if(t.dataset.t=='vol'){s.vol=+t.value;t.nextElementSibling.textContent=s.vol+'%';if(e.type=='change')sfx(k=='master'?'notify':k)}applySet()};
  c.onclick=e=>{const t=e.target;if(t.dataset.t=='test'){const k=t.dataset.k;if(S.snd[k].on&&S.snd.master.on)sfx(k);else t.title='Turn the sound on to hear it'}if(t.id=='vrst'){S.snd={};S.snd.master={on:true,vol:70};SNDS.forEach(([k,,v])=>S.snd[k]={on:true,vol:v});applySet();volPanel(c)}}}
@@ -1032,7 +1032,7 @@ function browser(url,bo){bo=bo||{};const SG=typeof bo.signin=='string'&&/^priv-s
  if(!localStorage.getItem('bd95bmsafe')&&Array.isArray(bms)&&!bms.some(b=>b[1]=='about:safety')){const i=bms.findIndex(b=>b[0]=='About');bms.splice(i<0?bms.length:i,0,['Safety','about:safety']);store('bd95bm',bms)}try{localStorage.setItem('bd95bmsafe','1')}catch(e){}
  let hist=load('bd95hist')||[];const hadd=(ti,u)=>{if(PV)return;hist.push([ti,u]);hist=hist.slice(-200);store('bd95hist',hist)};   /* (a private window keeps no history) */const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;').replace(/"/g,'&quot;');
  W.body.style.background='#fff';W.el.tabIndex=-1;
- W.body.innerHTML=ttUi`<div class='otabs'></div><div class='ob'><button class='bk' title='Back (Alt+←)'>◀</button><button class='fw' title='Forward (Alt+→)'>▶</button><button class='rl' title='Reload (F5)'>⟳</button><button class='hm' title='Home'>🏠</button><input class='ad' spellcheck='false' placeholder='Search your files or enter an address'><button class='st' title='Bookmark this page'>☆</button><button class='ex' title='Open in a real browser tab' style='display:none'>↗</button>${SG?`<span class='opsg' title='The network&#39;s sign-in page: in a window of its own, kept in memory and given nothing of this computer (no downloads, camera, microphone, location or saved passwords)'>🔑 Network sign-in</span>`:PV?`<span class='opv' title='Private: Oracle forgets the pages you visit, and their cookies and site data when you close the last private window'>🕶️ Private</span>`:''}<button class='mn' title='Menu'>☰</button></div><div class='obm'></div><div class='fh' style='flex:1;position:relative;min-height:0;background:#fff'></div><div class='stat ostat'>Ready</div>`;if(bo.tor&&typeof torDress=='function')torDress(W);
+ W.body.innerHTML=ttUi`<div class='otabs'></div><div class='ob'><button class='bk' title='Back (Alt+←)'>◀</button><button class='fw' title='Forward (Alt+→)'>▶</button><button class='rl' title='Reload (F5)'>⟳</button><button class='hm' title='Home'>🏠</button><input class='ad' spellcheck='false' placeholder='Search your files or enter an address'><button class='st' title='Bookmark this page'>☆</button><button class='ex' title='Open in a real browser tab' style='display:none'>↗</button>${SG?ttUi`<span class='opsg' title='The network&#39;s sign-in page: in a window of its own, kept in memory and given nothing of this computer (no downloads, camera, microphone, location or saved passwords)'>🔑 Network sign-in</span>`:PV?ttUi`<span class='opv' title='Private: Oracle forgets the pages you visit, and their cookies and site data when you close the last private window'>🕶️ Private</span>`:''}<button class='mn' title='Menu'>☰</button></div><div class='obm'></div><div class='fh' style='flex:1;position:relative;min-height:0;background:#fff'></div><div class='stat ostat'>Ready</div>`;if(bo.tor&&typeof torDress=='function')torDress(W);
  const q=s=>W.body.querySelector(s),ad=q('.ad'),st=q('.stat'),fh=q('.fh');let tabs=[],ci=0,nid=0,src='';
  const OC=typeof oraClosed=='function'?oraClosed({W,priv:PV,tor:!!bo.tor||!!SG,tabs:()=>tabs,say:x=>{st.textContent=x},   /* 1.6.1 (docs/plan-1.6.1.md Part 10): closed tabs (oraclosed61.js) */
   add:(h,i,ti,z,pos)=>{if(tabs.length>=12){st.textContent='Too many tabs open.';return}const t=mkTab(h[i]);t.h=h.slice();t.i=i;t.zoom=z||1;t.title=ti||t.title;tabs.splice(tabs.indexOf(t),1);const k=Math.max(0,Math.min(pos|0,tabs.length));tabs.splice(k,0,t);ci=k;loadTab(t)}}):null;
@@ -1819,7 +1819,7 @@ function wordpro(path,seed){
  return W}
 
 /* ===== Notey: the sticky-note writing assistant for WordPro ===== */
-const NOTEY_SVG=ttUi`<svg viewBox='0 0 130 140' width='100%' height='100%' class='wn-svg'>
+const NOTEY_SVG=`<svg viewBox='0 0 130 140' width='100%' height='100%' class='wn-svg'>
 <ellipse cx='62' cy='132' rx='36' ry='5' fill='#0003'/>
 <g class='wn-body'>
 <g transform='rotate(-4 62 66)'>
@@ -1850,7 +1850,7 @@ function noteyInit(W){
  const X=W.X,root=X.root,esc=X.esc;
  const sget=()=>{try{return JSON.parse(localStorage.getItem('bd95wp'))||{}}catch(e){return{}}},sset=o=>{try{localStorage.setItem('bd95wp',JSON.stringify(Object.assign(sget(),o)))}catch(e){}};
  const S0=sget();let enabled=!S0.noteyOff,tips=S0.noteyTips!==false,snooze={},lastTip=0,idleT=0,hideT=0,mode='',greeted=false,miles={},sinceDirty=0,boxLeft=null;
- const box=document.createElement('div');box.className='wn';box.innerHTML=ttUi`<div class='wn-bub' style='display:none'></div><div class='wn-m' title='Notey — click for help'>${NOTEY_SVG}</div>`;root.appendChild(box);
+ const box=document.createElement('div');box.className='wn';box.innerHTML=ttUi`<div class='wn-bub' style='display:none'></div><div class='wn-m' title='Notey — click for help'>${ttDoc(NOTEY_SVG)}</div>`;root.appendChild(box);
  const bub=box.querySelector('.wn-bub'),m=box.querySelector('.wn-m');
  const mood=(c,ms)=>{box.classList.remove('alert','happy','think','sleep','wave');if(c){box.classList.add(c);if(ms)setTimeout(()=>box.classList.remove(c),ms)}};
  function hide(){bub.style.display='none';bub.replaceChildren();mode='';clearTimeout(hideT);if(!box.classList.contains('sleep'))mood('')}
@@ -2521,7 +2521,7 @@ function usrPanelS(c,W){const adm=isAdmin();let pr=new Map(),pdel=new Set();
  const OP=maskInput(q('op')),N1=maskInput(q('np1')),N2=maskInput(q('np2')),C1=maskInput(q('cp1')),C2=maskInput(q('cp2')),um=q('um'),acl=q('acl');
  const say=(t,ok)=>{um.textContent=t;um.className='msg '+(ok?'ok':'bad');sfx(ok?'notify':'error')};
  const drawAcl=()=>{acl.replaceChildren();ACCTS.forEach((a,i)=>{const del=pdel.has(a),self=a===USER,r=document.createElement('div');r.className='acr'+(del?' del':'');
-  r.innerHTML=ttUi`<span class='acn'></span><select data-i='${i}'${adm&&!del?'':' disabled'}><option value='user'>User</option><option value='admin'>Admin</option></select>${adm&&!self?`<button data-d='${i}'></button>`:'<span></span>'}`;
+  r.innerHTML=ttUi`<span class='acn'></span><select data-i='${i}'${adm&&!del?'':' disabled'}><option value='user'>User</option><option value='admin'>Admin</option></select>${adm&&!self?ttUi`<button data-d='${i}'></button>`:ttUi`<span></span>`}`;
   r.querySelector('.acn').textContent='👤 '+a.n+(self?' (you)':'');r.querySelector('select').value=pr.get(a)||a.r;const b=r.querySelector('button');if(b)b.textContent=del?'Undo':'Remove';acl.appendChild(r)})};drawAcl();
  acl.addEventListener('change',e=>{const i=e.target.dataset.i;if(i==null||!adm)return;const a=ACCTS[+i];if(e.target.value==a.r)pr.delete(a);else pr.set(a,e.target.value);setTimeout(()=>c.querySelector('.sfoot')?.upd(),0)});
  acl.addEventListener('click',e=>{const d=e.target.dataset&&e.target.dataset.d;if(d==null||!adm)return;const a=ACCTS[+d];pdel.has(a)?pdel.delete(a):pdel.add(a);drawAcl();c.querySelector('.sfoot').upd()});
@@ -2533,7 +2533,7 @@ function usrPanelS(c,W){const adm=isAdmin();let pr=new Map(),pdel=new Set();
  secFooter(c,W,'usr',()=>{},{dirty,apply:doApply,revert:clearAll,noReset:true})}
 function secPanelS(c,W){const adm=isAdmin();if(!(CUST.sec&&CUST.sec.dirty()))SECW=cln(SECC);const D=adm?'':' disabled';
  const fmtT=t=>{const d=new Date(t);return sysDateStr(d)+' '+d.toLocaleTimeString(window.__a11y?LOC():[],{hour:'numeric',minute:'2-digit',timeZone:S.tz})};
- c.innerHTML=ttUi`<h3>Security Settings</h3>${adm?'':`<div class='lockbar'>🔒 Only administrators can change security settings. You can see the current status below.</div>`}
+ c.innerHTML=ttUi`<h3>Security Settings</h3>${adm?'':ttUi`<div class='lockbar'>🔒 Only administrators can change security settings. You can see the current status below.</div>`}
 <div class='stat'><div><b>Firewall</b><span id='s1'></span></div><div><b>Antivirus</b><span id='s2'></span></div><div><b>Quarantine</b><span id='s3'></span></div></div>
 <h4 class='sh4'>Firewall</h4><div class='r2'><label>Firewall</label><label class='ck'><input type='checkbox' id='fwo'${D}> Turn on the firewall</label>
 <label>Web access</label><select id='fwm'${D}><option value='open'>Allow all sites except blocked ones</option><option value='trusted'>Trusted sites only</option><option value='lock'>Block all internet access</option></select>
@@ -2544,7 +2544,7 @@ function secPanelS(c,W){const adm=isAdmin();if(!(CUST.sec&&CUST.sec.dirty()))SEC
 <label>Virus scan</label><div><button id='scn'${D}>Scan now</button> <span style='color:#6b7280;font-size:12px'>Definitions ${AVDEF_VER}</span><div id='scr' style='margin-top:6px'></div></div></div>
 <h4 class='sh4'>System protection</h4><div class='r2'><label>File types</label><label class='ck'><input type='checkbox' id='pu'${D}> Allow saving file types Rudolf OS does not recognize (programs and installers such as .EXE stay blocked)</label>
 <label>Scripts</label><label class='ck'><input type='checkbox' id='ps'${D}> Let standard users run Lua scripts and BlockLua programs</label></div>
-${adm?`<h4 class='sh4'>Confirm</h4><div class='r2'><label>Your admin password</label><input id='sp' placeholder='required to apply changes'></div>`:''}
+${adm?ttUi`<h4 class='sh4'>Confirm</h4><div class='r2'><label>Your admin password</label><input id='sp' placeholder='required to apply changes'></div>`:''}
 <div class='msg' id='sm'></div>
 <h4 class='sh4'>Quarantine</h4><div id='ql'></div>
 <h4 class='sh4'>Activity log</h4><div id='lg2'></div>`;
@@ -2559,7 +2559,7 @@ ${adm?`<h4 class='sh4'>Confirm</h4><div class='r2'><label>Your admin password</l
  q('fwba').onclick=()=>adm&&addH('fwbi',SECW.fw.block,'fwb');q('fwta').onclick=()=>adm&&addH('fwti',SECW.fw.trust,'fwt');
  ['fwbi','fwti'].forEach(i=>q(i).onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();q(i=='fwbi'?'fwba':'fwta').click()}});
  const drawQ=()=>{const el=q('ql');el.replaceChildren();if(!QUAR.length){el.innerHTML=ttUi`<i style="color:#6b7280">No quarantined files.</i>`;status();return}
-  QUAR.forEach((it,i)=>{const r=document.createElement('div');r.className='acr qr';r.innerHTML=ttUi`<span class='acn'></span>${adm?`<button data-r='${i}'>Restore</button><button data-x='${i}'>Delete</button>`:''}`;r.querySelector('.acn').textContent='☣️ '+it.n+' — '+it.th.join(', ');el.appendChild(r)});status()};
+  QUAR.forEach((it,i)=>{const r=document.createElement('div');r.className='acr qr';r.innerHTML=ttUi`<span class='acn'></span>${adm?ttUi`<button data-r='${i}'>Restore</button><button data-x='${i}'>Delete</button>`:''}`;r.querySelector('.acn').textContent='☣️ '+it.n+' — '+it.th.join(', ');el.appendChild(r)});status()};
  q('ql').addEventListener('click',e=>{if(!adm)return;const r=e.target.dataset.r,x=e.target.dataset.x;
   if(x!=null){const it=QUAR[+x];sdlg(W,'Delete',`Permanently delete ${it.n}?`,[['Cancel'],['Confirm',()=>{QUAR.splice(+x,1);saveQ();logEvt('av','Deleted '+it.n+' from quarantine');drawQ();drawLog()},1]])}
   if(r!=null){const it=QUAR[+r];sdlg(W,'Restore',`Restore ${it.n}? It was flagged as ${it.th.join(', ')}.`,[['Cancel'],['Confirm',()=>{const d=node(it.from)||fs['C:'];let n2=it.n;if(n2 in d){for(let i=2;;i++){n2=it.n.replace(/(\.[^.]*)?$/,' ('+i+')$1');if(!(n2 in d))break}}d[n2]=it.data;fsSave();QUAR.splice(+r,1);saveQ();logEvt('av','Restored '+n2+' from quarantine');drawQ();drawLog()},1]])}});
@@ -3175,8 +3175,8 @@ function mmApplied(old,quiet){for(const id in MMI){const n=MMC.plug[id],o=old.pl
  if(!quiet&&SW&&wins.includes(SW)&&SW.sec=='mm'&&!(CUST.mm&&CUST.mm.dirty()))SW.show('mm',1)}
 /* --- Settings panel --- */
 function mmPanelS(c,W){const adm=isAdmin();if(!(CUST.mm&&CUST.mm.dirty()))MMW=mmClone(MMC);const D=adm?'':' disabled';
- const sel=(k,opts)=>`<select data-k='${k}'>${opts.map(([v,t])=>`<option value='${v}'>${t}</option>`).join('')}</select>`;
- const ck=(k,t)=>`<label class='ck'><input type='checkbox' data-k='${k}'> ${t}</label>`;
+ const sel=(k,opts)=>ttUi`<select data-k='${k}'>${opts.map(([v,t])=>ttUi`<option value='${v}'>${t}</option>`)}</select>`;
+ const ck=(k,t)=>ttUi`<label class='ck'><input type='checkbox' data-k='${k}'> ${t}</label>`;
  c.innerHTML=ttUi`<h3>Multimedia Settings</h3>${adm?'':ttUi`<div class='lockbar'>🔒 Only administrators can install, remove, enable or disable plugins. You can still change the playback preferences below.</div>`}
 <h4 class='sh4'>Plugins</h4><div id='mmpl'></div>
 <h4 class='sh4'>Folders and players</h4><div class='mmrow'><button id='mmf1'>📁 INSTALLERS folder</button><button id='mmf2'>📁 EMUZIPS folder</button><button id='mmp1'>🦤 Emu</button><button id='mmp2'>⚡ Flash Player</button></div>
@@ -3318,7 +3318,7 @@ function netOpenGuard(path,e){if(!HIGHRISK.has(e))return false;mmToast('Rudolf O
 /* --- Settings panel --- */
 let NETPR=null;function netPanelRefresh(){if(NETPR)try{NETPR()}catch(e){}}
 function netPanelS(c,W){const adm=isAdmin();if(!(CUST.net&&CUST.net.dirty()))NETW=netClone(NETC);const D=adm?'':' disabled';let editing=null;
- const sel=(k,opts)=>`<select data-k='${k}'${D}>${opts.map(([v,t])=>`<option value='${v}'>${t}</option>`).join('')}</select>`;
+ const sel=(k,opts)=>ttUi`<select data-k='${k}'${D}>${opts.map(([v,t])=>ttUi`<option value='${v}'>${t}</option>`)}</select>`;
  c.innerHTML=ttUi`<h3>Network Settings</h3>${adm?'':ttUi`<div class='lockbar'>🔒 Only administrators can add, change or remove connections and network options. You can see the status and switch between saved connections.</div>`}
 <div class='stat'><div><b>Status</b><span id='ns1'></span></div><div><b>Connection</b><span id='ns2'></span></div><div><b>Internet</b><span id='ns3'></span></div></div>
 <div style='margin:6px 0'><button id='nchk'>Check connection</button></div>
