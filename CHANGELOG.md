@@ -13,6 +13,10 @@ Summary: Security hardening: every check run each week and before each beta, a p
   hand their markup to the page's three reviewed policies (desktop/tt64.js, #1135) instead of plain strings: 1,048 places
   to convert, 928 left. Behaviour is unchanged on the three engines. Oracle's reader keeps one place (its frame's own
   document, built with its own nonce'd scripts) until a helper for it exists; `htmlsinks.py --tt` names it.
+- The page: **Trusted Types, Settings, Task Manager and the shell** (1.6.4 Part 1, item 2): every Settings page, the
+  Start menu, the notification centre, quick settings, Alt+Tab and the widgets, and Task Manager's tables and dialogs
+  build their markup with the page's reviewed policies instead of plain strings (91 places). Process names, command
+  lines and calendar/weather text stay data and are escaped.
 - Accounts: **User Settings › Sign-in options › File key, "Make a new file key…"** (1.6.4 Part 8, item 2), on the page and in
   the native Settings: what it does and cannot do, the space it needs, your password (and a touch when your keys are required),
   then you are signed out and your files move under the new key at your next sign-in.
