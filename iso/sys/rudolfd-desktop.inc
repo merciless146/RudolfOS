@@ -535,6 +535,7 @@ static int dls_admin_id(const char *n, char *id, size_t idn)
 static uint8_t dac_seen[32]; static int dac_have;   /* (1.6.4 Part 12) */
 static int desk_admin_check1(const char *n, const char *pw, char *why, size_t wn);
 struct fresh_ent; static const struct fresh_ent *fresh_find(const char *name); static void fresh_reply_grant(struct req *r, const char *name, const char *who);   /* (rudolfd-fresh.inc) */
+static int fresh_acct(struct req *r, const char *od, const char *nv, char *fname, char *why, size_t wn); static void fresh_acct_reply(struct req *r, double gen, const char *fname, const char *why);   /* (rudolfd-fresh.inc: the accounts' record) */
 static int desk_admin_check(const char *n, const char *pw, char *why, size_t wn)
 {
 	/* 1.6.4 (Part 12, rudolfd-fresh.inc): a name and password this connection's process found right already (the check that the
@@ -816,7 +817,7 @@ static void api_desktop_admin(struct req *r)
 	/* 1.6.4 (Part 12: rudolfd-fresh.inc): "for": the request the prompt was for, whose one-time permission is given with the answer
 	   (rui_elevate_for) */
 	char *fr = dbody_field(r, "for");
-	if (fr && *fr) { if (!fresh_find(fr)) reply_err(r->fd, 400, "for: a request that asks again before system changes"); else fresh_reply_grant(r, fr, n); free(fr); free(n); return; }
+	if (fr && *fr) { if (!fresh_find(fr) || !strcmp(fr, "accounts/own")) reply_err(r->fd, 400, "for: a request that asks again before system changes"); else fresh_reply_grant(r, fr, n); free(fr); free(n); return; }
 	free(fr); free(n); reply_ok(r->fd, "allowed");
 }
 
@@ -998,7 +999,8 @@ static void dj_members(const char *o, void (*f)(const char *k, size_t kl, const 
 		p = dj_ws(ve); if (*p != ',') return; p = dj_ws(p + 1);
 	}
 }
-typedef struct { str *o; int n; const char *set, *del; } dls_mg;
+typedef struct { str *o; int n; const char *set, *del; int hold; } dls_mg;   /* (hold: the accounts' record kept as it was: rudolfd-fresh.inc) */
+#define DLS_UKEY "\"bd95user\""
 static int dj_has_key(const char *o, const char *k, size_t kl)   /* (the key's text with its quotes, as written) */
 {
 	o = dj_ws(o); if (!o || *o != '{') return 0;
@@ -1013,12 +1015,14 @@ static int dj_arr_has(const char *a, const char *k, size_t kl)
 }
 static void dls_keep(const char *k, size_t kl, const char *v, size_t vl, void *d)
 {
-	dls_mg *m = d; if (dj_has_key(m->set, k, kl) || (m->del && dj_arr_has(m->del, k, kl))) return;
+	dls_mg *m = d; int uk = m->hold && kl == sizeof DLS_UKEY - 1 && !memcmp(k, DLS_UKEY, kl);
+	if (!uk && (dj_has_key(m->set, k, kl) || (m->del && dj_arr_has(m->del, k, kl)))) return;
 	sadd(m->o, "%s%.*s:%.*s", m->n++ ? "," : "", (int)kl, k, (int)vl, v);
 }
 static void dls_put(const char *k, size_t kl, const char *v, size_t vl, void *d)
 {
 	dls_mg *m = d; if (*v != '"') return;   /* (the storage's values are strings) */
+	if (m->hold && kl == sizeof DLS_UKEY - 1 && !memcmp(k, DLS_UKEY, kl)) return;
 	sadd(m->o, "%s%.*s:%.*s", m->n++ ? "," : "", (int)kl, k, (int)vl, v);
 }
 #include <sys/file.h>
@@ -1053,8 +1057,13 @@ static void lsync_merge(struct req *r)
 	char *old = slurp(desk_ls, NULL); const char *od = old ? dj_get(old, "data") : NULL;
 	int cur = 0;
 	{ char *sid = slurp(HOME_SESSION, NULL); if (sid) { trim(sid); if (*sid) { char ck[160]; snprintf(ck, sizeof ck, "bd95set:%s", sid); if (au_uid(sid)) cur = cur_set_changed(od ? dj_get(od, ck) : NULL, dj_get(set, ck)); } free(sid); } }
+	/* 1.6.4 (Part 12, step 2): a change to the accounts' record, kept only with the permission it needs (rudolfd-fresh.inc) */
+	int hold = 0; char fname[40] = "", fwhy[240] = "";
+	{ const char *nv = dj_get(set, "bd95user"); int gone = !nv && del && dj_arr_has(del, DLS_UKEY, sizeof DLS_UKEY - 1);
+	  if ((nv || gone) && !fresh_acct(r, od, nv, fname, fwhy, sizeof fwhy)) hold = 1; }
 	double og = old ? dj_num(dj_get(old, "gen"), 0) : 0, pg = dj_num(dj_get(r->body, "gen"), 0), ng = og + 1 > pg ? og + 1 : pg;
-	str o = {0}; sadd(&o, "{\"gen\":%.0f,\"data\":{", ng); dls_mg m = { &o, 0, set, del };
+	if (hold && ng <= pg) ng = pg + 1;   /* (past the page's, so its next start takes the copy's record back) */
+	str o = {0}; sadd(&o, "{\"gen\":%.0f,\"data\":{", ng); dls_mg m = { &o, 0, set, del, hold };
 	if (od) dj_members(od, dls_keep, &m);
 	dj_members(set, dls_put, &m); sadd(&o, "}}");
 	free(old);
@@ -1064,6 +1073,7 @@ static void lsync_merge(struct req *r)
 	free(o.b); if (lf >= 0) close(lf);
 	au_sync();
 	if (cur) cur_theme_later();
+	if (hold) { fresh_acct_reply(r, ng, fname, fwhy); return; }
 	str a = {0}; sadd(&a, "{\"ok\":true,\"message\":\"saved\",\"gen\":%.0f}", ng); reply_json(r->fd, &a);
 }
 static void api_lsync_get(struct req *r, const char *key)

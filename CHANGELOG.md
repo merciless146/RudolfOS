@@ -7,6 +7,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Security: **Ask again before system changes now covers the accounts** (1.6.4 Part 12, step 2). rudolfd checks every
+  administrator's password against its copy of the accounts' record, so a script that got into the desktop page could have added an
+  administrator of its own with a password it knew, and then allowed itself anything. Now rudolfd compares each save of the record
+  with its copy: an account made or removed, an account made an administrator or a standard account, or another account's password
+  changed is kept only with an administrator's permission, and an account's own new password with that account's own current
+  password (no administrator, as decided). Without it the rest is saved, the accounts stay as they were, and the desktop asks an
+  administrator once; not allowed, the accounts are put back on the desktop too. User Settings' Apply, Reset password and restoring
+  a backup get the permission with the password they already ask for, so nothing new is asked; the first account at setup, a
+  name, a picture and a sign-in's own updates need nothing. Found and fixed with it: the check's own test let a failed file check
+  pass silently (its own case 18 had been wrong since step 1).
 - Security: **Settings › Security › "Ask again before system changes"**, on all three desktops (1.6.4 Part 12, item 2): a switch,
   on by default, with a line under it saying what it does. Turning it off asks an administrator for that very change (so a script
   cannot turn it off quietly); turning it on asks nothing; a standard account sees it but cannot change it. Search in Settings finds

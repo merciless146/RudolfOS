@@ -6134,11 +6134,31 @@ static void api(struct req *r)
 		if (!strcmp(r->method, "GET")) { char *k = qparam(r->query, "key"); if (!k || !*k || strlen(k) > 200) { reply_err(r->fd, 400, "key"); return; } api_lsync_get(r, k); return; }
 		if (r->blen < 2 || r->blen > (16u << 20) || r->body[0] != '{' || r->body[r->blen - 1] != '}') { reply_err(r->fd, 400, "bad data"); return; }
 		if (lsync_part(r->body)) { lsync_merge(r); return; }
-		int f = open(LSFILE ".tmp", O_WRONLY | O_CREAT | O_TRUNC, 0600);
-		if (f < 0 || write(f, r->body, r->blen) != (ssize_t)r->blen || fsync(f)) { if (f >= 0) close(f); unlink(LSFILE ".tmp"); reply_err(r->fd, 500, "could not save"); return; }
-		close(f);
-		if (rename(LSFILE ".tmp", LSFILE)) { reply_err(r->fd, 500, "could not save"); return; }
+		/* 1.6.4 (Part 12, step 2: rudolfd-fresh.inc): a change to the accounts' record is kept only with the permission it needs;
+		   without it the rest is saved and the record kept as it was, numbered past the page's */
+		const char *nd = dj_get(r->body, "data"); if (!nd || *dj_ws(nd) != '{' || !dj_end(nd, 0)) { reply_err(r->fd, 400, "bad data"); return; }
+		char lk[300]; snprintf(lk, sizeof lk, "%s.lock", desk_ls); int lf = open(lk, O_RDWR | O_CREAT | O_CLOEXEC, 0600); if (lf >= 0) flock(lf, LOCK_EX);
+		char *oldf = slurp(desk_ls, NULL); const char *od = oldf ? dj_get(oldf, "data") : NULL;
+		char fname[40] = "", fwhy[240] = ""; int hold = !fresh_acct(r, od, dj_get(nd, "bd95user"), fname, fwhy, sizeof fwhy);
+		str hb = {0}; double hg = 0;
+		if (hold) {
+			double og = oldf ? dj_num(dj_get(oldf, "gen"), 0) : 0, pg = dj_num(dj_get(r->body, "gen"), 0); hg = (og > pg ? og : pg) + 1;
+			sadd(&hb, "{\"gen\":%.0f,\"data\":{", hg); dls_mg m = { &hb, 0, "{}", NULL, 1 };
+			const char *ov = od ? dj_get(od, "bd95user") : NULL;
+			dj_members(nd, dls_put, &m);
+			if (ov) { sadd(&hb, "%s\"bd95user\":", m.n++ ? "," : ""); dj_raw(&hb, ov, "\"\""); }
+			sadd(&hb, "}}");
+		}
+		free(oldf);
+		const char *wb = hold ? hb.b : r->body; size_t wl = hold ? hb.n : r->blen;
+		char tp[300]; snprintf(tp, sizeof tp, "%s.tmp", desk_ls);
+		int f = open(tp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+		if (f < 0 || write(f, wb, wl) != (ssize_t)wl || fsync(f)) { if (f >= 0) close(f); unlink(tp); free(hb.b); if (lf >= 0) close(lf); reply_err(r->fd, 500, "could not save"); return; }
+		close(f); free(hb.b);
+		if (rename(tp, desk_ls)) { if (lf >= 0) close(lf); reply_err(r->fd, 500, "could not save"); return; }
+		if (lf >= 0) close(lf);
 		au_sync();   /* 1.5.9 (15.3): a Linux user for each account, made and removed with it */
+		if (hold) { fresh_acct_reply(r, hg, fname, fwhy); return; }
 		reply_ok(r->fd, "saved"); return;
 	}
 	if (!strcmp(p, "clientlog")) {   /* desktop errors, kept for the Event Viewer and diagnostics */
