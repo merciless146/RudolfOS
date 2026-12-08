@@ -39,7 +39,10 @@ jobs:
       - name: The ⋮ on Rudolf's title bar
         if: always()
         run: |
-          NODE_PATH=$PWD/pw/node_modules node iso/qt/shell2/onebar64_t.js "$(command -v google-chrome || command -v chromium)" | tee result-dots.txt
+          # (Playwright's own Chromium, as the other page checks use: the runner's Google Chrome does not start headless under
+          #  playwright-core, its crash handler stopping it at once)
+          mkdir -p pw2 && cd pw2 && npm init -y >/dev/null && npm i -s playwright@1.63.0 >/dev/null && PLAYWRIGHT_BROWSERS_PATH=$PWD/b npx playwright install --with-deps chromium >/dev/null && cd ..
+          NODE_PATH=$PWD/pw2/node_modules node iso/qt/shell2/onebar64_t.js "$(ls -d $PWD/pw2/b/chromium-*/chrome-linux*/chrome | tail -1)" | tee result-dots.txt
           ! grep -q '^FAIL' result-dots.txt && grep -q ' passed$' result-dots.txt
       - if: always()
         uses: actions/upload-artifact@v4
