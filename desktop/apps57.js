@@ -22,8 +22,8 @@ evOn(t=>{for(const m of String(t).matchAll(/^memory closed (.+) (\d+)$/gm)){cons
 function tmApps57(B,list,redraw){if(!RD||!list)return;const box=document.createElement('div');box.className='tma57';
  const h=document.createElement('h4');h.className='sh4';h.textContent='Apps and programs running';box.appendChild(h);
  if(!list.length){const m=document.createElement('div');m.className='msg';m.textContent='No Linux apps or Windows programs are running.';box.appendChild(m);B.appendChild(box);return}
- const t=document.createElement('table');t.className='tmt';t.innerHTML='<thead><tr><th>App</th><th>Kind</th><th>Window</th><th style="text-align:right">Memory</th><th></th></tr></thead><tbody></tbody>';
- list.slice().sort((a,b)=>b.rss-a.rss).forEach(x=>{const r=t.tBodies[0].insertRow();r.innerHTML=`<td></td><td></td><td></td><td style='text-align:right'></td><td><button class='et'>End</button> <button class='fq'>Force quit</button></td>`;
+ const t=document.createElement('table');t.className='tmt';t.innerHTML=ttUi`<thead><tr><th>App</th><th>Kind</th><th>Window</th><th style="text-align:right">Memory</th><th></th></tr></thead><tbody></tbody>`;
+ list.slice().sort((a,b)=>b.rss-a.rss).forEach(x=>{const r=t.tBodies[0].insertRow();r.innerHTML=ttUi`<td></td><td></td><td></td><td style='text-align:right'></td><td><button class='et'>End</button> <button class='fq'>Force quit</button></td>`;
   r.cells[0].textContent=appName57(x);r.cells[1].textContent=APP57_KIND[x.kind]||x.kind;r.cells[2].textContent=x.window?'Open':'None (in the background)';r.cells[3].textContent=fmtB(x.rss);
   const b=r.querySelector('.et');b.title='Asks it to quit; if it has not quit after 5 seconds, it is stopped';b.onclick=async()=>{b.disabled=true;b.textContent='Ending…';await appEnd57(x);redraw&&redraw()};
   const f=r.querySelector('.fq');f.title='Ends it and all its background processes at once, without asking it to quit';f.onclick=async()=>{f.disabled=true;await forceQuit57(x,appName57(x));redraw&&redraw()}});
@@ -32,16 +32,16 @@ function tmApps57(B,list,redraw){if(!RD||!list)return;const box=document.createE
 async function gameMem57(name,appId){if(!RD)return true;try{const s=await rd('stats');if(!s.memTotal||s.memAvailable/s.memTotal>=0.35)return true}catch(e){return true}
  const list=(await apps57())||[];const bg=list.filter(x=>!x.window&&x.app!==appId&&x.rss>=100*1048576).sort((a,b)=>b.rss-a.rss);if(!bg.length)return true;
  const names=bg.map(appName57),tot=bg.reduce((a,x)=>a+x.rss,0),lst=names.length==1?names[0]:names.slice(0,-1).join(', ')+' and '+names.at(-1);
- return new Promise(res=>{const o=document.createElement('div');o.className='rmodal gm57';o.innerHTML=`<div class='rmbox' role='alertdialog'><h3>Close apps for the game?</h3><p></p><div class='rmrow'><button class='no'>Play anyway</button><button class='ok pri'></button></div></div>`;
+ return new Promise(res=>{const o=document.createElement('div');o.className='rmodal gm57';o.innerHTML=ttUi`<div class='rmbox' role='alertdialog'><h3>Close apps for the game?</h3><p></p><div class='rmrow'><button class='no'>Play anyway</button><button class='ok pri'></button></div></div>`;
   o.querySelector('p').textContent=`${lst} ${bg.length==1?'is':'are'} running in the background and use${bg.length==1?'s':''} ${fmtB(tot)}. Little memory is free, so ${name} may run slowly or be closed. Close ${bg.length==1?'it':'them'} for the game?`;
   o.querySelector('.ok').textContent=bg.length==1?'Close '+names[0]+' and play':'Close them and play';
   const done=async c=>{o.remove();if(c)for(const x of bg)await appEnd57(x);res(true)};o.querySelector('.no').onclick=()=>done(false);o.querySelector('.ok').onclick=()=>done(true);document.body.appendChild(o);o.querySelector('.ok').focus()})}
 {const _r=lxRun;lxRun=async function(x,file){try{const a=(LX.inst||ld(LXK,[])).find(i=>i.id==x.app);if(a&&lxIsGame(a))await gameMem57(x.name,x.app)}catch(e){}return _r.apply(this,arguments)}}
 /* Settings › System health › Memory */
 async function memPanel57(c){if(!RD)return;const d=document.createElement('div');d.className='mem57';const at=c.querySelector(':scope > .hlev');if(at)at.before(d);else c.appendChild(d);
- const draw=async()=>{let m;try{m=await rd('memory/settings')}catch(e){d.innerHTML='';return}const h=await hlGet(500);const wk=(h&&h.events||[]).filter(e=>e.k=='memory'&&h.now-e.t<7*86400);
+ const draw=async()=>{let m;try{m=await rd('memory/settings')}catch(e){d.replaceChildren();return}const h=await hlGet(500);const wk=(h&&h.events||[]).filter(e=>e.k=='memory'&&h.now-e.t<7*86400);
   const used=m.total-m.available,cz=m.compressed||{},adm=isAdmin();
-  d.innerHTML=`<h4 class='sh4 sgrp' style='font-size:15px;margin-top:18px'>Memory</h4><div class='r2'><label>In use now</label><div class='mnow'></div><label>Compressed memory</label><div class='mcz'></div>
+  d.innerHTML=ttUi`<h4 class='sh4 sgrp' style='font-size:15px;margin-top:18px'>Memory</h4><div class='r2'><label>In use now</label><div class='mnow'></div><label>Compressed memory</label><div class='mcz'></div>
 <label>Size of compressed memory</label><div><select class='mzs'${adm&&m.persistent?'':' disabled'}><option value='auto'>Automatic (recommended)</option><option value='small'>Smaller</option><option value='off'>Off</option></select><div class='msg mzn'></div></div>
 <label>When memory runs out</label><label class='ck'><input type='checkbox' class='mca'${adm&&m.persistent?'':' disabled'}> Close apps with no window open (such as Discord in the tray)</label>
 <label>Closed to free memory</label><div class='mcl'></div>
