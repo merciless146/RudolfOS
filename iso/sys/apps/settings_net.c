@@ -1022,36 +1022,23 @@ static void wifi_part(void)
 }
 
 /* 1.6.4 (docs/plan-1.6.4.md Part 16, item 3; noinet64.js np64Set): connected, no internet (net's "portal": rudolfd's "none" with a reason, on
-   the network in use, as net31.js picks it): the line at the page's top, with Check again (POST net/portal?check=1; net read again every
-   2 s while it checks, 8 s at most; "Checking…" meanwhile) */
-static gint64 NPCK;
-static int npck_on(void) { return NPCK && g_get_monotonic_time() - NPCK < 12 * G_USEC_PER_SEC; }
+   a network): the line at the page's top, with Check again (POST net/portal?check=1; net read again every
+   2 s while it checks, 8 s at most; "Checking…" meanwhile). (Kept small: rudolf-settings is within 1 KB of its 1 MB budget.) */
+static int NPCK;   /* (the reads left while it checks) */
 static gboolean npck_tick(gpointer d)
 {
-	int n = GPOINTER_TO_INT(d); if (!ALIVE) { NPCK = 0; return G_SOURCE_REMOVE; } nfetch(N_NET);
-	if (n >= 6) { NPCK = 0; redraw(); return G_SOURCE_REMOVE; } g_timeout_add_seconds(2, npck_tick, GINT_TO_POINTER(n + 1)); return G_SOURCE_REMOVE;
+	(void)d; if (!ALIVE) NPCK = 0; if (!NPCK) return G_SOURCE_REMOVE; nfetch(N_NET); if (!--NPCK) redraw(); return NPCK ? G_SOURCE_CONTINUE : G_SOURCE_REMOVE;
 }
-static void on_npck(GtkButton *b, gpointer d) { (void)b; (void)d; if (npck_on()) return; char m[200]; post("/api/net/portal?check=1", NULL, m, sizeof m); NPCK = g_get_monotonic_time(); set_note("npck"); redraw(); g_timeout_add_seconds(2, npck_tick, GINT_TO_POINTER(1)); }
+static void on_npck(GtkButton *b, gpointer d) { (void)b; (void)d; char m[200]; if (NPCK) return; post("/api/net/portal?check=1", NULL, m, sizeof m); NPCK = 6; redraw(); g_timeout_add_seconds(2, npck_tick, NULL); }
 static void noinet_part(void)
 {
-	RuiJ *pt = rui_jprop(NET, "portal"); const char *st = set_jstr(pt, "state", ""), *w = set_jstr(pt, "why", "");
+	RuiJ *pt = rui_jprop(NET, "portal"); const char *w = set_jstr(pt, "why", "");   /* (noinet64.js NP64_WHY's words; no table of pointers: none of it in the relocated data) */
 	const char *line = !strcmp(w, "refused") ? "This network is not passing traffic to the internet. On a phone's hotspot, check that its plan allows hotspot data." :
-	                   !strcmp(w, "nodns") ? "This network's name service is not answering." : !strcmp(w, "noroute") ? "This network gave no way out to the internet." :
-	                   !strcmp(w, "timeout") ? "Nothing is answering: the signal may be weak, or the network may be blocking this computer." : NULL;
-	if (strcmp(st, "none") || !line) { if (NPCK && !npck_on()) NPCK = 0; return; }
-	/* (net31Pick: the real adapters, the one with the default route and an address, else the first one up with an address) */
-	RuiJ *ifs = rui_jprop(NET, "interfaces"), *cur = NULL; int clat = 0;
-	for (int i = 0; i < rui_jlen(ifs); i++) { RuiJ *x = rui_jat(ifs, i); if (!strcmp(set_jstr(x, "name", ""), "clat") && rui_jbool(x, "default")) clat = 1; }
-	for (int i = 0; i < rui_jlen(ifs) && !cur; i++) { RuiJ *x = rui_jat(ifs, i); if ((!rui_jbool(x, "virtual") || rui_jbool(x, "cellular")) && rui_jbool(x, "default") && *set_jstr(x, "ip", "")) cur = x; }
-	for (int i = 0; i < rui_jlen(ifs) && !cur && clat; i++) { RuiJ *x = rui_jat(ifs, i); if (rui_jbool(x, "cellular")) cur = x; }
-	for (int i = 0; i < rui_jlen(ifs) && !cur; i++) { RuiJ *x = rui_jat(ifs, i); if ((!rui_jbool(x, "virtual") || rui_jbool(x, "cellular")) && *set_jstr(x, "ip", "") && !strcmp(set_jstr(x, "state", ""), "up")) cur = x; }
-	if (!cur) return;
-	char *nm; if (rui_jbool(cur, "cellular")) { const char *ca = set_jstr(cur, "carrier", ""), *te = set_jstr(cur, "tech", ""); nm = g_strdup_printf("mobile data%s%s%s%s%s", *ca || *te ? " (" : "", ca, *ca && *te ? " · " : "", te, *ca || *te ? ")" : ""); }
-	else if (rui_jbool(cur, "wireless")) nm = *set_jstr(cur, "ssid", "") ? wf_decode(set_jstr(cur, "ssid", "")) : g_strdup("Wi-Fi");
-	else nm = g_strdup_printf("Ethernet (%s)", set_jstr(cur, "name", ""));
-	char *t = g_markup_printf_escaped("\x03<b>Connected to %s, no internet.</b> %s", nm, line); p_label_named("npw", p_msg(t, 2)); g_free(t); g_free(nm);   /* (a .msg of settings25.js's sections: 12 px, muted) */
-	const char *L[1] = { npck_on() ? "Checking…" : "Check again" }; GCallback C[1] = { G_CALLBACK(on_npck) }; GtkWidget *b = p_buttons(L, 1, C, NULL); gtk_widget_set_sensitive(b, !npck_on()); p_label_named("npck", b);
-	set_note("noinet %s", w);
+		!strcmp(w, "nodns") ? "This network's name service is not answering." : !strcmp(w, "noroute") ? "This network gave no way out to the internet." :
+		!strcmp(w, "timeout") ? "Nothing is answering: the signal may be weak, or the network may be blocking this computer." : NULL;
+	if (strcmp(set_jstr(pt, "state", ""), "none") || !line) return;   /* (rudolfd's reason is "" unless this computer is on a network) */
+	char *t = g_strconcat("\x03<b>Connected, no internet.</b> ", line, NULL); p_msg(t, 2); g_free(t);   /* (a .msg of settings25.js's sections: 12 px, muted; the reasons have no markup) */
+	const char *L[1] = { NPCK ? "Checking…" : "Check again" }; GCallback C[1] = { G_CALLBACK(on_npck) }; gtk_widget_set_sensitive(p_buttons(L, 1, C, NULL), !NPCK);
 }
 
 void page_net(void)

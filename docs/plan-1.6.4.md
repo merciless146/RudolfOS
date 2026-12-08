@@ -976,8 +976,11 @@ plain words, everywhere the network is shown.
    #1146, branch `noinet164-desk`): the page's `desktop/noinet64.js` (with `net31.js`'s "limited" look for the icon, its amber "!"
    over amber bars, and `netportal63.js` keeping `why` and the network), Native's taskbar, pop-up and Weather widget in
    `rudolf-native.c` (the same words; Check again posts `net/portal?check=1` and reads the network again every 2 s), and
-   rudolf-settings' Network page (`settings_net.c` `noinet_part`): the line "Connected to NAME, no internet." and the reason at the
-   page's top, with Check again. The notification is the page's (the desktop page, or Native's service page, as netportal63.js's),
+   rudolf-settings' Network page (`settings_net.c` `noinet_part`): the line "Connected, no internet." and the reason at the
+   page's top, with Check again (the network itself is named just below it, in Wi-Fi). **Follow-up PR** (track E's re-check,
+   2026-12-08): #1146 put rudolf-settings 4 KB over its 1 MB budget (the Native apps check's settings job: 1,052,104 bytes stripped;
+   it was 1,048,008, 568 bytes under, before). The Settings line no longer names the network, on the page as in rudolf-settings, and
+   `noinet_part` keeps its words out of the relocated data: 1,048,008 bytes again, the code 72 bytes short of the next page. The notification is the page's (the desktop page, or Native's service page, as netportal63.js's),
    once per network that loses the internet or is joined without it (said again only after the internet came back or for another
    network), opening Settings › Network. Tests: `iso/qt/shell2/noinet164_page_t.js` 13/13 (the page: icon, tooltip, one
    notification, the four reasons' lines, Check again, the check off, no reason, the sign-in window open, Weather, Settings);

@@ -8,7 +8,7 @@
    - one notification when a network that had internet loses it, or one is joined without it (not again every 2 minutes while it
      stays so; none while the network's sign-in window is open: that is netportal63.js's);
    - the Weather widget and app: the same reason in their own line;
-   - Settings › Network: the same line at its top, with "Check again".
+   - Settings › Network: the same line at its top ("Connected, no internet." and the reason), with "Check again".
    With the check off (Settings › Privacy) rudolfd says "off" and no reason: "Connected", as before. On the native desktop the
    taskbar, its pop-up, the widgets and Settings are rudolf-native's and rudolf-settings' own (the same words and look); this page's
    notification runs where netportal63.js's does (np63Mine). ===== */
@@ -50,7 +50,7 @@ if (typeof net31Fill == 'function') { const _f = net31Fill; net31Fill = function
 /* Settings › Network: the same line at its top, with Check again */
 function np64Set(box) {
   box.replaceChildren(); box.hidden = !np64No(); if (box.hidden) return;
-  const m = document.createElement('div'), t = document.createElement('b'); m.className = 'msg'; t.textContent = np64Tip(N31.cur) + '.'; m.append(t, ' ' + np64Line());
+  const m = document.createElement('div'), t = document.createElement('b'); m.className = 'msg'; t.textContent = 'Connected, no internet.'; m.append(t, ' ' + np64Line());   /* (the pop-up's words: the network itself is named just below, in Wi-Fi) */
   const r = document.createElement('div'); r.className = 'rmrow'; r.style.justifyContent = 'flex-start'; r.append(np64Btn('np64ck'));
   box.append(m, r);
 }
