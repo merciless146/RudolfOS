@@ -54,9 +54,10 @@ s = open(sys.argv[1]).read()
 def L(n): return re.findall(r'"([^"]+)"', s.split(n + '[]')[1].split('NULL')[0])
 # a prefix's request: one of its real sub-requests (rudolfd's own code), so the request goes past the prefix's check
 SUB = {'download/*': 'download/x.txt', 'oracle/saved/*': 'oracle/saved/list', 'portal/*': 'portal/status', 'rapp/net/*': 'rapp/net/list',
-       'fp/*': 'fp/status', 'fw/*': 'fw/list'}
+       'fp/*': 'fp/status', 'fw/*': 'fw/list', 'fresh/*': 'fresh/switch'}
 POST = {'clientlog': 'cf164 from a narrow request', 'memory/iam': '{"pid":1}', 'desktop/engine': '', 'apps/run': '{}', 'wine/decline': '{}',
-        'native/run': '{}', 'events': '{"e":"cf164"}', 'heartbeat': '', 'speedtest': '', 'check': ''}
+        'native/run': '{}', 'events': '{"e":"cf164"}', 'heartbeat': '', 'speedtest': '', 'check': '',
+        'fresh/*': ''}   # (1.6.4 Part 12: POST fresh/switch is the switch off, refused without an administrator's permission: nothing changes)
 for k, kind in (('CONFINE_PURE', 'pure'), ('CONFINE_ROOTD', 'rootd')):
     for n in L(k):
         p = SUB.get(n, n)

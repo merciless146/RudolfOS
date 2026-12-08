@@ -127,3 +127,37 @@ system uses (mounted outside /media, swap, an opened encrypted partition): check
 |---|---|
 | `GET drives/format-info?dev=DISK` | `{"ok":true,"can","why","guest","busy","stick"}`: `can` false with `why` (a sentence to show) when it may not be formatted; `busy` the job running now, in words ("" when none: Format waits for it); `stick` the drives helper's look at it: `{"dev","bytes","model","can","why","table":"dos"\|"gpt"\|"none","rudolf","image","parts":[{"dev","bytes","fs","label","mounted"}],"kinds":["fat32","exfat","ntfs","ext4"],"suggest","labelMax":{"fat32":11,"exfat":11,"ntfs":32,"ext4":16}}` (`rudolf`: a Rudolf OS stick, its question first; `image`: a disc image another program wrote; `kinds`: what this Rudolf OS can make; `suggest`: FAT32 up to 32 GiB, else exFAT). |
 | `POST drives/format?dev=DISK&fs=fat32\|exfat\|ntfs\|ext4&label=NAME&mode=quick\|zero[&confirm=rescue]` | The job `format` (`GET job`): its log has `Step N/3` lines, with `mode=zero` first `PROGRESS DONE TOTAL SECONDS` lines (bytes), and at the end `READY PART` and `"NAME" is ready: KIND, SIZE.`; status 0 made, 4 in use (a file still open), 7 a tool missing, 9 a Rudolf OS stick, 10 the table, 11 the file system, 12 the read-back, 13 the zeros (from 10 on the stick is left without a file system: format it again). `label` (default `USB STICK`): 1 to `labelMax` characters, A–Z, 0–9, space and `- _ ! # $ % & ' ( ) @ ^ { } ~` (and `.` for NTFS and ext4), no space at either end, not starting with `-`; FAT32's in capitals. 400 a bad argument; 403 Guest, or a drive that may not be formatted (`error` says why); 405 GET; 409 another job running (which), or a Rudolf OS stick without `confirm=rescue`: `{"ok":false,"need":"rescue","error":QUESTION}`. |
+
+## Ask again before system changes (1.6.4, docs/plan-1.6.4.md Part 12; rudolfd-fresh.inc)
+
+The requests that reach the system are answered only with an administrator's answer to the prompt for that request, given within
+the last 2 minutes, which rudolfd checks itself, whatever the token says. On by default; Settings › Security › Ask again before
+system changes turns it off (with the administrator's prompt). Off, the requests behave as in 1.6.3.
+
+The list (any method but GET; each acts only on POST): `install`, `install/beside`, `install/beside-remove`, `install/grow`, `mkstick`,
+`keepfiles`, `bootfiles`, `factory-reset`; `desktop/keys/add`, `desktop/keys/remove`, `desktop/keys/require`, `desktop/keys/reset`,
+`home/rekey`, `secureboot/prepare`, `secureboot/cancel`, `pkg/key`, `sys/developer` (unless `on=0`); `devlink/on`, `devlink/allow`
+and `devlink/change` (with `on=1`); `sys/beta` (with `on=1`), `sys/set`, `sys/rollback`, `sys/tostable`, `sys/return`,
+`sys/startup-check`, `sys/startup-files`, `bootmenu/set`, `update`, `rollback`; `fresh/switch` (unless `on=1`).
+
+Such a request counts as confirmed when it carries one of:
+- the header `X-Rudolf-Fresh: GRANT`, a one-time permission rudolfd gave for that request's name within 2 minutes (taken by the
+  request whatever it was for: a permission given for another request, or an ended one, is used up and refused);
+- an administrator's `{"n","p"}` in its JSON body (the requests that have always carried them), checked as the request checks them;
+- for `desktop/keys/add`, `remove`, `require` and `home/rekey`: the account's own `{"n","p"}`, which the request itself checks.
+
+Without one: `403 {"ok":false,"error":SENTENCE,"fresh":NAME,"why":WHAT}` (WHAT: what the request does, for the prompt), nothing done.
+
+| Request | What it does |
+|---|---|
+| `GET fresh/switch` | `{"ok":true,"on":true\|false}` |
+| `POST fresh/switch?on=1` | On again: needs nothing. |
+| `POST fresh/switch?on=0` | Off: on the list itself (a permission for `fresh/switch`). Said in the health log with who. |
+| `POST fresh/grant?for=NAME` | Body `{"n","p"}`: an administrator's name and password (or `fp:` and a finger's one-time answer). `{"ok":true,"grant":64 hex,"for":NAME,"ttl":120}`; 400 NAME not on the list; 403 not an administrator, a wrong password (counted as the sign-in counts); 429 while waiting after failures; 500 more than 16 waiting. |
+| `POST desktop/admin` with `"for":NAME` | (the native apps' prompt) as before, and the answer has `"grant"` for NAME. |
+
+The switch is `/persist/etc/rudolf-fresh` (`off`; missing or anything else: on), root's. The permissions are root-only files in
+`/run/rudolf/fresh`, named by the SHA-256 of the permission (which is written nowhere), with the request's name, when it ends
+(CLOCK_BOOTTIME) and who gave it. Not on the list: Format a USB stick (any account, the owner's decision of 2026-12-02); the
+confinement's switch (a file only). The accounts' record (made, removed, a password or an administrator changed) is Part 12's
+next step.

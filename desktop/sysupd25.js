@@ -50,8 +50,8 @@ ${s.recoveryVersion?`<p class='msg'>Recovery mode (in the start-up menu) starts 
   q('.udl')&&(q('.udl').onclick=()=>job('download'));
   q('.urs')&&(q('.urs').onclick=sysuRestart);
   q('.ustable')&&(q('.ustable').onclick=()=>sysuToStable(s,job,draw));
-  q('.urb')&&(q('.urb').onclick=async()=>{if(!await elevate('Go back to the previous version of Rudolf OS'))return;try{const r=await rdPost('sys/rollback');notify('Roll back',(r.message||'').trim()||'Done.')}catch(e){notify('Roll back',e.message,{kind:'error'})}draw()});
-  q('.uauto').onchange=async e=>{const v=e.target.checked;if(!await elevate(v?'Turn on automatic security updates':'Turn off automatic security updates')){e.target.checked=!v;return}try{await rdPost('sys/set?k=auto&v='+(v?1:0))}catch(er){notify('Updates',er.message,{kind:'error'})}draw()};
+  q('.urb')&&(q('.urb').onclick=async()=>{if(!await elevate('Go back to the previous version of Rudolf OS',{fresh:'sys/rollback'}))return;try{const r=await rdPost('sys/rollback');notify('Roll back',(r.message||'').trim()||'Done.')}catch(e){notify('Roll back',e.message,{kind:'error'})}draw()});
+  q('.uauto').onchange=async e=>{const v=e.target.checked;if(!await elevate(v?'Turn on automatic security updates':'Turn off automatic security updates',{fresh:'sys/set'})){e.target.checked=!v;return}try{await rdPost('sys/set?k=auto&v='+(v?1:0))}catch(er){notify('Updates',er.message,{kind:'error'})}draw()};
   /* 1.6.0 (owner, 2026-11-15): beta versions are opt-in: on needs an administrator's name and password (checked by
      rudolfd); off brings the latest stable release at the next update */
   q('.ubeta').onchange=async e=>{const v=e.target.checked;

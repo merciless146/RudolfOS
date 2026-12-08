@@ -13,10 +13,28 @@ function verCmp(a,b){const p=v=>String(v||'').trim().replace(/^v/i,'').split(/[.
 /* ---------- rudolfd (only present on the bootable build) ---------- */
 const RD=window.RUDOLFD||null;
 async function rd(path,opt){opt=opt||{};if(!RD)throw new Error('This needs the installed Rudolf OS (bootable disc or USB).');
- const r=await fetch('/api/'+path,{method:opt.method||(opt.body!=null?'POST':'GET'),headers:{'X-Rudolf-Token':RD.token},body:opt.body});
+ const m=opt.method||(opt.body!=null?'POST':'GET'),h={'X-Rudolf-Token':RD.token},nm=String(path).split('?')[0];
+ /* 1.6.4 (docs/plan-1.6.4.md Part 12): a request that reaches the system carries the administrator's one-time permission for it
+    (elevate(reason,{fresh:NAME}) asked rudolfd for it); without one rudolfd answers 403 with "fresh", and the administrator is
+    asked here, once, and the request sent again with the answer (rudolfd-fresh.inc) */
+ if(FRESH&&FRESH.n==nm&&m!='GET'){if(Date.now()-FRESH.t<115000)h['X-Rudolf-Fresh']=FRESH.g;FRESH=null}
+ let r=await fetch('/api/'+path,{method:m,headers:h,body:opt.body});
+ if(r.status==403&&m!='GET'&&!opt.noFresh){const j=await r.clone().json().catch(()=>null);
+  if(j&&j.fresh){const g=await freshGrant(j.fresh,j.why);if(!g)throw new Error('An administrator did not allow it.');h['X-Rudolf-Fresh']=g;r=await fetch('/api/'+path,{method:m,headers:h,body:opt.body})}}
  const ct=r.headers.get('content-type')||'';if(ct.includes('json')){const j=await r.json();if(!j.ok)throw new Error(j.error||'Request failed');return j}
  if(!r.ok)throw new Error('HTTP '+r.status);return r}
 const rdPost=(p,body)=>rd(p,{method:'POST',body});
+/* 1.6.4 (Part 12): the administrator's one-time permission for the request NAME (Settings › Security › Ask again before system
+   changes): the prompt, always with the password (never a recent approval), then rudolfd's permission, which it checks itself and
+   takes back after one request or 2 minutes. '' when rudolfd gives none (the switch off), null when nobody allowed it */
+let FRESH=null;
+async function freshGrant(name,reason){const cr=await elevate(reason||'Allow this change to the system',{cred:true});if(!cr)return null;
+ const j=await rd('fresh/grant?for='+encodeURIComponent(name),{method:'POST',body:JSON.stringify({n:cr.n,p:cr.p}),noFresh:1});return j.grant||''}
+/* elevate(reason,{fresh:NAME}): the prompt for a request on rudolfd's list; its permission kept for that request (rd sends it) */
+async function freshElevate(name,reason){let on=false;try{on=(await rd('fresh/switch')).on===true}catch(e){}   /* (an older rudolfd: as before) */
+ if(!on)return elevate(reason);
+ try{const g=await freshGrant(name,reason);if(g==null)return false;FRESH=g?{n:name,g,t:Date.now()}:null;return true}
+ catch(e){notify('Administrator permission',e.message,{kind:'error'});return false}}
 /* events from rudolfd: the power button, drives, (1.4.4) the volume and brightness keys, the charger, Wi-Fi. events/wait
    answers as soon as there is something (up to 25 s); without it (an older rudolfd), every 2.5 s as before
    (1.6.0) On the native desktop the shell hears them and gives a page what is the page's (oneapp59.js __oaEv): a page asking
@@ -242,7 +260,7 @@ function shutdownDlg(){const o=document.createElement('div');o.className='rmodal
 /* ---------- administrator permission (UAC / polkit style) ---------- */
 /* (1.5.9, plan 15.4: elevate(reason,{cred:1}) answers {n,p}, the administrator and the password, for rudolfd to check
    itself, and never trusts a recent approval) */
-function elevate(reason,opt){const cred=opt&&opt.cred;return new Promise(res=>{if(!cred&&window.__elevTrust&&isAdmin()&&Date.now()-__elevTrust<120000)return res(true);
+function elevate(reason,opt){if(opt&&opt.fresh&&RD)return freshElevate(opt.fresh,reason);const cred=opt&&opt.cred;return new Promise(res=>{if(!cred&&window.__elevTrust&&isAdmin()&&Date.now()-__elevTrust<120000)return res(true);
  const admins=ACCTS.filter(a=>a.r=='admin');const o=document.createElement('div');o.className='rmodal';
  o.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Administrator permission'><h3>🛡️ Administrator permission</h3><p class='rmr'></p><div class='r2'><label>Account</label><select class='ea'></select><label>Password</label><input class='ep' autocomplete='off'></div><div class='rmmsg'></div><div class='rmrow'><button class='en'>Cancel</button><button class='ey pri'>Allow</button></div></div>`;
  o.querySelector('.rmr').textContent=reason;const sel=o.querySelector('.ea');admins.forEach(a=>{const op=document.createElement('option');op.textContent=a.n;op.value=a.n;sel.appendChild(op)});if(isAdmin())sel.value=USER.n;

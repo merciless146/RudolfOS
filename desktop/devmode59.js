@@ -42,7 +42,7 @@ function devmReturn(after){if(!isAdmin())return notify('Return to official Rudol
 <div class='rmrow'><button class='n'>Cancel</button><button class='y pri'>Return to official</button></div></div>`;
  document.body.appendChild(o);o.querySelector('.n').onclick=()=>o.remove();
  o.querySelector('.y').onclick=async()=>{const er=o.querySelector('input[name=dre]:checked').value=='1';o.remove();window.__elevTrust=0;
-  if(!await elevate('Return to the official Rudolf OS'+(er?', erasing every account, file and setting':', keeping accounts, files and apps')))return;
+  if(!await elevate('Return to the official Rudolf OS'+(er?', erasing every account, file and setting':', keeping accounts, files and apps'),{fresh:'sys/return'}))return;
   try{const st=await sysuJob('return?erase='+(er?1:0));const j=await rd('job');const msg=((j.log||'').trim().split('\n').pop()||'');
    if(st===0)notify('Return to official Rudolf OS',msg+' Restart when you are ready.',{action:()=>typeof sysuRestart=='function'&&sysuRestart()});else notify('Return to official Rudolf OS',msg||'It did not work.',{kind:'error'})}catch(e){notify('Return to official Rudolf OS',e.message,{kind:'error'})}
   after&&after()}}

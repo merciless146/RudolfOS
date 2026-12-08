@@ -38,6 +38,14 @@ Summary: Security hardening: every check run each week and before each beta, a p
   left. The policy's own scripts and workers, the sanitizer's parse and the documents' boxes already go through it.
   `htmlsinks.py --tt` lists the places to convert. Also fixed: rudolfd counted Chromium's CSP reports twice and could mix the
   fields of a batch's reports.
+- Security: **Ask again before system changes** (1.6.4 Part 12, step 1; rudolfd's, the page's and the native apps' half, Settings'
+  switch to follow): installing, making a stick, keeping files, boot files, a factory reset, Secure Boot, the security keys, a new
+  file key, package keys, Developer mode, the development link, beta versions, the update settings, rolling back, the boot menu
+  and the desktop page from a file are done only when an administrator answered the prompt for that very request within the
+  last 2 minutes, which the system service checks itself: a one-time permission it gives after the prompt, good for that request
+  only (or the administrator's password the request carries, as many always have; the account's own password for its own keys).
+  So a script that got into the desktop page can no longer do any of them with the page's token alone. The prompt always asks
+  for the password, even right after another approval. On by default; turning it off needs the prompt too.
 - Added: **why there is no internet** (1.6.4 Part 16, item 1; rudolfd's half, the desktop's to follow): when a network
   gives this computer an address but nothing reaches the internet (a phone's hotspot whose plan has no hotspot data said
   "Connected" on the ThinkPad), rudolfd's network check now says why, from what its own request met: `refused` (the network

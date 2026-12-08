@@ -138,6 +138,9 @@ void rui_pick(RuiWin *w, const char *title, const char *const *cells, int n, int
 int rui_pick_click(GtkWidget *box, const char *cell);   /* (the tests: the cell whose own character is this, pressed) */
 /* the page's elevate: an administrator's account and password, checked by rudolfd; cb(1) allowed, cb(0) not */
 void rui_elevate(RuiWin *w, const char *reason, void (*cb)(int ok, void *d), void *d);
+/* (1.6.4, docs/plan-1.6.4.md Part 12) the same, for a request on rudolfd's list of those that reach the system (NAME: its path after
+   /api/, "factory-reset"): rudolfd's one-time permission for it comes with the answer and goes with that request, made within 2 minutes */
+void rui_elevate_for(RuiWin *w, const char *reason, const char *name, void (*cb)(int ok, void *d), void *d);
 /* the page's elevate(reason, {cred:true}): cred(name, password) once they are right (rudolfd checks them again with the request: send
    them in its body, then forget them), cred(NULL, NULL) when cancelled */
 void rui_elevate_cred(RuiWin *w, const char *reason, void (*cred)(const char *n, const char *p, void *d), void *d);

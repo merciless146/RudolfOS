@@ -76,7 +76,7 @@ async function stkSection(c,mode){if(!RD)return;const box=document.createElement
     if(!ck.good&&ck.key!='other'){notify('Make a stick','The update address is not set up properly (see the lines above), so no stick is made from it.',{kind:'error'});return}
     if((ck.lines||[]).some(([lv,t])=>/no boot image/.test(t))){notify('Make a stick','That release has no boot image, so a stick cannot be made from it.',{kind:'error'});return}
     if(ck.key=='other'&&!await elevate(`This is another build of Rudolf OS (Rudolf OS ${ck.version}, key ${ck.fpr}), from ${ust.url}. The stick will get its updates from there, not from this computer's. With Secure Boot on it starts only where its maker's Secure Boot key is trusted. Its Recovery mode is the official Rudolf OS. Make the stick with it?`))return}
-   if(!await elevate(`Make a Rudolf OS USB stick on ${k.name} (${k.model||''}, ${stkGB(k.bytes)}). Everything on it is erased.`))return;if(!await stkConfirm(k))return;
+   if(!await elevate(`Make a Rudolf OS USB stick on ${k.name} (${k.model||''}, ${stkGB(k.bytes)}). Everything on it is erased.`,{fresh:'mkstick'}))return;if(!await stkConfirm(k))return;
    L.querySelectorAll('button').forEach(x=>x.disabled=true);pre.hidden=false;pre.textContent='';const P=stkProgress(q('.stkp'),q('.stkok'));
    try{await rdPost(`mkstick?disk=${k.name}&confirm=${k.name}&image=${encodeURIComponent(q('.stks').value)}&files=${q('.stkf').checked?1:0}${imgSha(q('.stks').value)?'&sha='+imgSha(q('.stks').value):''}`)}catch(e){pre.textContent=e.message;L.querySelectorAll('button').forEach(x=>x.disabled=!adm);return}
    const j=await stkJob(pre,P.line);const ok=j.status==0;P.end(j);
@@ -169,6 +169,6 @@ async function bootFilesDlg(done){
  const note=()=>{const v=sel.value,x=im.find(y=>y.path==v);M.textContent=!x?'':(x.boot?'A boot image: the system keeps coming from the installed update.':'A whole disc image: it is used only if it fits in front of your files (the boot image always does).')+(imgSha(v)?' Its .sha256 is in Downloads and is checked.':' No .sha256 was found in Downloads: its signature is still checked.')};sel.onchange=note;note();
  if(inf.bootFiles&&inf.bootFiles.result){const p=document.createElement('p');p.className='msg';p.textContent='Last time: '+inf.bootFiles.result;B.appendChild(p)}
  btn('Cancel',close);btn('Open the releases in Oracle',()=>{close();try{browser(typeof ORIGIN=='object'?'https://github.com/'+ORIGIN.repo+'/releases':BF_RELEASES)}catch(e){}});
- const go=btn('Prepare the new boot files',async()=>{if(!sel.value)return;if(!await elevate('Replace this drive\'s boot files at the next start (your files are kept)'))return;
+ const go=btn('Prepare the new boot files',async()=>{if(!sel.value)return;if(!await elevate('Replace this drive\'s boot files at the next start (your files are kept)',{fresh:'bootfiles'}))return;
   R.innerHTML='';try{await rdPost('bootfiles?image='+encodeURIComponent(sel.value)+(imgSha(sel.value)?'&sha='+imgSha(sel.value):''))}catch(e){M.textContent=e.message;btn('Close',close);return}
   const st=await bfJob(L);if(st==0)ready();else{M.textContent='Nothing was changed: see the messages above.';btn('Close',close,1)}},1);go.disabled=!im.length}

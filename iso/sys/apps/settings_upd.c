@@ -130,7 +130,7 @@ static void on_download(GtkButton *b, gpointer d) { (void)b; (void)d; sys_job("d
 static void reboot_do(int i, void *d) { (void)d; if (i == 1) { char m[200]; if (post("/api/power?action=reboot", NULL, m, sizeof m) != 200) set_notify("Restart", m, 1); } }
 static void on_restart(GtkButton *b, gpointer d) { (void)b; (void)d; const char *B[2] = { "Later", "Restart now" }; dlg("Restart to finish the update", "Rudolf OS restarts now and starts the updated system. Save your work first.", B, 2, reboot_do, NULL); }
 static void rb_go(int ok, void *d) { (void)d; if (ok != 1) return; char m[300]; int c = post("/api/sys/rollback", NULL, m, sizeof m); g_strstrip(m); set_notify("Roll back", c == 200 ? (*m ? m : "Done.") : m, c != 200); redraw(); }
-static void on_rollback(GtkButton *b, gpointer d) { (void)b; (void)d; rui_elevate(SW, "Go back to the previous version of Rudolf OS", rb_go, NULL); set_note("ask rollback system"); }
+static void on_rollback(GtkButton *b, gpointer d) { (void)b; (void)d; rui_elevate_for(SW, "Go back to the previous version of Rudolf OS", "sys/rollback", rb_go, NULL); set_note("ask rollback system"); }
 /* ---- Roll back to last stable version (sysuToStable) */
 static RuiJ *STABLE;
 static void ts_restart(int i, void *d) { reboot_do(i, d); }
@@ -170,7 +170,7 @@ static void on_tostable(GtkButton *b, gpointer d)
 	char m[300]; if (post("/api/sys/check", NULL, m, sizeof m) != 200) { set_notify(T, m, 1); return; } job_follow(ts_checked, NULL); redraw();
 }
 static void auto_go(int ok, void *d) { int v = GPOINTER_TO_INT(d); if (ok == 1) { char p[64], m[200]; snprintf(p, sizeof p, "/api/sys/set?k=auto&v=%d", v); if (post(p, NULL, m, sizeof m) != 200) set_notify("Updates", m, 1); } redraw(); }
-static void on_auto(int on, void *d) { (void)d; rui_elevate(SW, on ? "Turn on automatic security updates" : "Turn off automatic security updates", auto_go, GINT_TO_POINTER(on)); set_note("ask auto %d", on); }
+static void on_auto(int on, void *d) { (void)d; rui_elevate_for(SW, on ? "Turn on automatic security updates" : "Turn off automatic security updates", "sys/set", auto_go, GINT_TO_POINTER(on)); set_note("ask auto %d", on); }
 static void beta_on(const char *n, const char *p, void *d)
 {
 	(void)d; if (!n) { redraw(); return; } char *b = cred_body(n, p), m[300]; int c = post("/api/sys/beta?on=1", b, m, sizeof m); explicit_bzero(b, strlen(b)); g_free(b);
@@ -470,11 +470,11 @@ static void inst_confirm(int ok, void *d)
 }
 /* bring62.js's bringStep: before the disk is erased, an offer to keep the old computer's files (Part 39, PR 2b) */
 static void inst_elev(int ok, void *d) { if (ok != 1 || !IDISK) return; if (BOOTONLY) inst_confirm(1, d); else bring_step(IDISK->name, inst_confirm, d); }
-static void on_install(GtkButton *b, gpointer d) { (void)b; Disk *k = d; if (isrc_boot()) { set_notify("Install here", INST_BOOTIMG, 1); return; } IDISK = k; BOOTONLY = 0; char *bb = fmtb(k->bytes), *r = g_strdup_printf("Install Rudolf OS on %s (%s, %s). EVERYTHING on this disk will be erased.", k->name, k->model, bb); rui_elevate(SW, r, inst_elev, NULL); set_note("ask install %s", k->name); g_free(r); g_free(bb); }
-static void on_bootonly(GtkButton *b, gpointer d) { (void)b; Disk *k = d; IDISK = k; BOOTONLY = 1; char *r = g_strdup_printf("Replace the boot files on %s (%s). Its files are kept.", k->name, k->model); rui_elevate(SW, r, inst_elev, NULL); set_note("ask bootonly %s", k->name); g_free(r); }
+static void on_install(GtkButton *b, gpointer d) { (void)b; Disk *k = d; if (isrc_boot()) { set_notify("Install here", INST_BOOTIMG, 1); return; } IDISK = k; BOOTONLY = 0; char *bb = fmtb(k->bytes), *r = g_strdup_printf("Install Rudolf OS on %s (%s, %s). EVERYTHING on this disk will be erased.", k->name, k->model, bb); rui_elevate_for(SW, r, "install", inst_elev, NULL); set_note("ask install %s", k->name); g_free(r); g_free(bb); }
+static void on_bootonly(GtkButton *b, gpointer d) { (void)b; Disk *k = d; IDISK = k; BOOTONLY = 1; char *r = g_strdup_printf("Replace the boot files on %s (%s). Its files are kept.", k->name, k->model); rui_elevate_for(SW, r, "install", inst_elev, NULL); set_note("ask bootonly %s", k->name); g_free(r); }
 static void fr_go(int i, void *d) { (void)d; if (i != 1) return; char m[300]; int c = post("/api/factory-reset", NULL, m, sizeof m); set_notify(c == 200 ? "Factory reset scheduled" : "Factory reset failed", m, c != 200); }
 static void fr_elev(int ok, void *d) { (void)d; if (ok != 1) return; const char *B[2] = { "Cancel", "Erase at restart" }; dlg("Factory reset", "All accounts, files, settings and updates on this computer will be erased at the next start.", B, 2, fr_go, NULL); }
-static void on_factory(GtkButton *b, gpointer d) { (void)b; (void)d; rui_elevate(SW, "Erase all saved data on this computer (factory reset)", fr_elev, NULL); set_note("ask factory reset"); }
+static void on_factory(GtkButton *b, gpointer d) { (void)b; (void)d; rui_elevate_for(SW, "Erase all saved data on this computer (factory reset)", "factory-reset", fr_elev, NULL); set_note("ask factory reset"); }
 /* settings25.js's instStartDisk: the whole drive a live Rudolf OS started from, by info's mediaDev ("/dev/sdb1" -> "sdb") */
 static void inst_start_disk(char *o, size_t n)
 {
@@ -571,7 +571,7 @@ static void bm_save_go(int ok, void *d)
 	(void)d; if (ok != 1) return; char *a = g_uri_escape_string(s_select_get(BMD), NULL, TRUE), *b = g_uri_escape_string(s_select_get(BMT), NULL, TRUE), p[300], m[300]; snprintf(p, sizeof p, "/api/bootmenu/set?default=%s&timeout=%s", a, b); g_free(a); g_free(b);
 	int c = post(p, NULL, m, sizeof m); g_free(BMMT); BMMT = c == 200 ? g_strdup(" Saved. It applies from the next start.") : g_strdup_printf(" %s", m); if (BMM) gtk_widget_queue_draw(BMM);
 }
-static void bm_save(GtkButton *b, gpointer d) { (void)b; (void)d; rui_elevate(SW, "Change the boot menu: what starts by default and how long it waits.", bm_save_go, NULL); set_note("ask bootmenu"); }
+static void bm_save(GtkButton *b, gpointer d) { (void)b; (void)d; rui_elevate_for(SW, "Change the boot menu: what starts by default and how long it waits.", "bootmenu/set", bm_save_go, NULL); set_note("ask bootmenu"); }
 static gboolean reboot_late(gpointer d) { (void)d; post("/api/power?action=reboot", NULL, NULL, 0); return G_SOURCE_REMOVE; }
 static void win_go(int ok, void *d)
 {

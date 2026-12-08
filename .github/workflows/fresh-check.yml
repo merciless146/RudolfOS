@@ -1,0 +1,36 @@
+# 1.6.4 (docs/plan-1.6.4.md Part 12): "Ask again before system changes": rudolfd answers the requests that reach the system only with
+# an administrator's one-time permission for that request (iso/qt/host/fresh164_t.sh, through rudolfd's own api()), and the page
+# asks for it and sends it (iso/qt/shell2/fresh164_t.js, a stand-in rudolfd). Checks only, nothing published.
+name: Fresh confirmation (Ask again before system changes)
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main, gh-pages]
+    paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-fresh.inc', 'iso/sys/rudolfd-desktop.inc', 'desktop/core25.js',
+      'iso/qt/host/fresh164_t.sh', 'iso/qt/host/fixtures/freshapi.c', 'iso/qt/host/fixtures/deskls.js',
+      'iso/qt/shell2/fresh164_t.js', 'iso/www/index.html', '.github/workflows/fresh-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev libssl-dev >/dev/null
+      - name: rudolfd's own check (root, a private mount namespace)
+        run: sudo sh iso/qt/host/fresh164_t.sh
+      - name: The administrator checks of 1.6.3, as before
+        run: sudo sh iso/qt/host/admincheck163_t.sh
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Chromium (Playwright's)
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page's prompt and permission
+        run: node iso/qt/shell2/fresh164_t.js

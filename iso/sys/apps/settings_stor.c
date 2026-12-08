@@ -447,7 +447,7 @@ static RuiJ *SKK;   /* (the drive being asked about) */
 static void stk_allowed(int ok, void *d) { (void)d; if (!ok || !SKK) return; if (!stk_confirm(SKK)) return; stk_go(SKK); }
 static void stk_make(RuiJ *k)
 {
-	SKK = k; char *g = gb(jnum(k, "bytes")), *r = g_strdup_printf("Make a Rudolf OS USB stick on %s (%s, %s). Everything on it is erased.", set_jstr(k, "name", ""), set_jstr(k, "model", ""), g); set_note("elevate %s", r); rui_elevate(SW, r, stk_allowed, NULL); g_free(g); g_free(r);
+	SKK = k; char *g = gb(jnum(k, "bytes")), *r = g_strdup_printf("Make a Rudolf OS USB stick on %s (%s, %s). Everything on it is erased.", set_jstr(k, "name", ""), set_jstr(k, "model", ""), g); set_note("elevate %s", r); rui_elevate_for(SW, r, "mkstick", stk_allowed, NULL); g_free(g); g_free(r);
 }
 static void other_ok(int ok, void *d) { (void)d; if (ok && SKK) stk_make(SKK); }
 static void on_stkmake(GtkButton *b, gpointer d)
