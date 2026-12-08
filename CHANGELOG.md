@@ -131,6 +131,26 @@ Summary: Security hardening: every check run each week and before each beta, a p
   titles were drawn mirror-image: its font stores -363), by measuring the average from the font's glyphs. Its test
   (`iso/wine/tests/negavg_t.sh`) makes a font of its own and checks the text both ways; `wine-patch-check.yml` applies the
   patches to Debian 13's Wine source, builds it, and runs the test and Wine's own font tests.
+- Security: **full-disk encryption at install, step 1: the start-up's unlock and Install here's choice** (1.6.4 Part 4,
+  items 1 to 4; off by default, and not yet offered on the installer's page: Settings and the installer's page come once the
+  running system's step 2 is done). `install.sh --encrypt` (the passphrase on standard input) makes RUDOLFDATA a LUKS2
+  volume through the one encryption helper (`drives-home crypt-make`; the system slots, the saved data and the logs are all
+  inside it; the signed disc image in front of it and the EFI system partition stay as they are), fills it through the new
+  `crypt-open-new`, and checks it where partition 3 is by its UUID. The recovery key goes to no output and no drive: only
+  `/run/rudolf/install/recovery-key` (memory, root's), for the last page to show once and have typed back once
+  (`crypt-test-recovery PART`). Install here's MBR has no partition GUID, so the helper knows its RUDOLFDATA by records of its
+  own, as strict: the installer's `mbr:3:START:SIZE` (entry 3, type 0x83, where the table and the kernel both put it) and the
+  running system's `luks:UUID` (that entry, holding the LUKS2 volume made at install); `crypt-open` never opens it. At the
+  start, **`rudolf-unlock`** (iso/sys/rudolf-unlock.c, a static program in the initramfs: LUKS2 read by itself, Argon2id and
+  PBKDF2, the anti-forensic merge, the digest checked, the volume mapped through dm-crypt with its key in the kernel's
+  keyring, as cryptsetup maps it) asks on the console for the passphrase or the recovery key, as often as it takes; a wrong one
+  opens and mounts nothing. Only the start drive's volume is asked about (Recovery mode from a stick asks for the computer's
+  own). A kernel the start-up hands over to (an update's, Recovery mode's, the official recovery system's) gets the volume key
+  in an extra initramfs of its own, checked against the volume's header before use, so it starts with no second prompt; no
+  copy of the key is left when the system starts. Tests: `unlock164_t.sh` (9: every key derivation cryptsetup writes, the
+  header's two copies, a keyslot it cannot read never taken for a wrong key, the key handed over), `initcrypt164_t.sh` (12:
+  the start-up's own functions), `cryptwrite164_t.sh` (22, 6 new: Install here's MBR records), `unlock164_q.sh` (QEMU:
+  install.sh --encrypt on a blank drive, the prompt typed into, the mapping as cryptsetup makes it, the handover).
 - Security: **the one encryption helper's writing modes** (1.6.4 Part 5, item 4, step 2; for Part 4's encryption at install
   and Part 5's growing, nothing of it used yet). The drives helper's `drives-home` gains `crypt-make` (the installer: Rudolf
   OS's partition made a LUKS2 volume, a recovery key of 48 digits made here in its own keyslot, each tried once),

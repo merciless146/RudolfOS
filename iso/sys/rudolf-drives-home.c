@@ -21,6 +21,9 @@
  *                                     1.6.4 (Part 5, item 4, step 2): RUDOLFDATA's LUKS2 volume, and only it, matched by the GPT
  *                                     partition GUID recorded at install: made (the installer), made as large as its partition,
  *                                     its passphrase changed, its recovery key tried; every key on standard input (rudolfd-crypt.inc)
+ *   drives-home crypt-open-new PART | crypt-test-recovery PART
+ *                                     1.6.4 (Part 4): the installer's new RUDOLFDATA (its record: the GPT GUID, or Install here's
+ *                                     MBR entry) opened read-write as rdnew-PART to be filled, and its recovery key tried once
  *   drives-home ext-window ACCT 0|1 URL   1.6.3 (Part 7 step 3): the signed-in account's Chromium window, where extensions run
  *                                     (exw_open, rudolfd-extwin.inc: its policy mounted for it alone, Chromium as the desktop's
  *                                     user; ACCT must be RUN/home-session's account, never Guest; 1: incognito)
@@ -126,6 +129,8 @@ int main(int argc, char **argv)
 	if (!strcmp(op, "crypt-resize") && argc == 2) { cr_init_w(); return crypt_resize(); }
 	if (!strcmp(op, "crypt-passphrase") && argc == 2) { cr_init_w(); return crypt_passphrase(); }
 	if (!strcmp(op, "crypt-test-recovery") && argc == 2) { cr_init_w(); return crypt_test_recovery(); }
+	if (!strcmp(op, "crypt-test-recovery") && argc == 3) { cr_init_w(); return crypt_test_recovery_new(argv[2]); }   /* (1.6.4 Part 4: the installer's) */
+	if (!strcmp(op, "crypt-open-new") && argc == 3) { cr_init_w(); return crypt_open_new(argv[2]); }
 	if (!strcmp(op, "web-mount") && argc == 3) {   /* (1.6.3 Part 5) */
 		char why[300] = ""; int st = owm_mount_rec(argv[2], why, sizeof why);
 		return answer(st, st ? why : "");
@@ -134,6 +139,6 @@ int main(int argc, char **argv)
 		char why[300] = ""; int st = exw_open(argv[2], argv[3][0] == '1', argv[4], why, sizeof why);
 		return answer(st, st ? why : "");
 	}
-	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | usage ACCT | vault-unlock | vault-feature | vault-prepare | web-mount ACCT | ext-window ACCT 0|1 URL | crypt-open PART | crypt-close PART | crypt-make PART | crypt-resize | crypt-passphrase | crypt-test-recovery\n");
+	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | usage ACCT | vault-unlock | vault-feature | vault-prepare | web-mount ACCT | ext-window ACCT 0|1 URL | crypt-open PART | crypt-close PART | crypt-make PART | crypt-open-new PART | crypt-resize | crypt-passphrase | crypt-test-recovery [PART]\n");
 	return answer(400, "unknown action");
 }
