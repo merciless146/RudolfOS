@@ -913,7 +913,7 @@ typedef struct Client { Window w, frame, rz[4]; int x, y, cw, ch, min, max, full
 static void wopen_start(Client *c); static void wopen_pre(Client *c);
 static void tbp_set(Client *c, const char *v); static int oracle_at(Client *c, int x, int y, int w, int h);   /* (1.6.1 Part 25, below) */
 static int mon_k(Client *c), mon_ox(Client *c), mon_oy(Client *c), mon_of_ws(int n); static void mon_go(int n), mon_move(Client *c, int n), mon_show(int k, int n, int focus), mon_keep(void), mon_drop(Client *c);
-static void csd_extents(Client *c); static void csd_read(Client *c, XWindowAttributes *wa); static void tb_cut_apply(Client *c); static void csd_update(Client *c); static void net_state_sync(Client *c); static void csd_max_first(Client *c); /* (1.6.1 Part 15, below) */
+static void tbch_forget(void); static void csd_extents(Client *c); static void csd_read(Client *c, XWindowAttributes *wa); static void tb_cut_apply(Client *c); static void csd_update(Client *c); static void net_state_sync(Client *c); static void csd_max_first(Client *c); /* (1.6.1 Part 15, below) */
 static int lp_min(Client *c); static void lp_unmin(Client *c); static int lp_maxi(Client *c, int on); static void lp_gone(Client *c);   /* (1.6.0 Part 17) */
 static void lp_menu_open(GtkWidget *pw, int wx, int wy, int kind, double x, double y, double w, double h, double bx, double by, int corner);
 static void lp_menu_closed(GtkWidget *pw, double x, double y, double w, double h); static void lp_tbb(Client *c); static int lp_dir(void); static void lp_draw_clip(cairo_t *cr, GtkWidget *pw, int wx, int wy); static int lp_hit_mid(const char *kind, const char *arg, double *x, double *y, LPRect *r);   /* (Part 17b) */
@@ -997,7 +997,7 @@ static void place(Client *c)
 	frame_shape(c); rz_place(c); tell_geom(c); csd_extents(c); if (!DRAG.c) desk_shadows();
 }
 static void frame_draw(Client *c);
-static void btn_rects(Client *c, int r[3][4]);
+static void btn_rects(Client *c, int r[4][4]);
 static void frames_redraw(void) { for (GList *l = CLIENTS; l; l = l->next) frame_draw(l->data); }
 /* our own windows above the frames: the taskbar (unless a window is full screen), the start menu, the sign-in screen */
 static void mon_restack(int part);
@@ -1692,7 +1692,7 @@ static void wm_manage(Window w, AppWin *own)
 	if (!own && !c->ak[0]) csd_read(c, &wa);   /* (1.6.1 Part 15: an app drawing its own title bar) */
 	wm_title(c);
 	int ay = work_top(), ah = work_h(), TH = th_of(c);
-	int big = c->csd && !c->trans && wa.width >= SW && wa.height >= SH;   /* (a borderless window the screen's size: a game's full screen, as rudolf-display takes it) */
+	int big = c->nodeco && !c->trans && wa.width >= SW && wa.height >= SH;   /* (a borderless window the screen's size: a game's full screen, as rudolf-display takes it) */
 	if (c->cw > SW - 2 * BW) c->cw = SW - 2 * BW; if (c->ch > ah - TH - BW) c->ch = ah - TH - BW;
 	Client *owner = c->trans ? client_of(c->trans) : NULL;
 	if (owner) { c->x = owner->x + (fw_of(owner) - fw_of(c)) / 2; c->y = owner->y + (fh_of(owner) - fh_of(c)) / 2; }
@@ -1776,7 +1776,7 @@ static int edge_at(Client *c, int x, int y)
 	if (e & 3) { if (y < k) e |= 4; if (y >= fh - k) e |= 8; } if (e & 12) { if (x < k) e |= 1; if (x >= fw - k) e |= 2; }   /* (the corners' handles) */
 	return e;
 }
-static int btn_at(Client *c, int x, int y) { if (c->csd) return 0; int r[3][4]; btn_rects(c, r); for (int i = 0; i < 3; i++) if (x >= r[i][0] && x < r[i][0] + r[i][2] && y >= r[i][1] && y < r[i][1] + r[i][3]) return i + 1; return 0; }
+static int btn_at(Client *c, int x, int y) { if (c->csd) return 0; int r[4][4]; btn_rects(c, r); for (int i = 0; i < 4; i++) if (r[i][2] && x >= r[i][0] && x < r[i][0] + r[i][2] && y >= r[i][1] && y < r[i][1] + r[i][3]) return i + 1; return 0; }   /* (4: the ⋮, 1.6.4 Part 10) */
 /* ---- 1.6.4 (docs/plan-1.6.4.md Part 24): the account's cursor theme --------------------------------------------------
  * rudolf-cursor draws the theme from the page's shapes into the account's own ~/.local/share/icons/rudolf-cursor (as its user);
  * rudolfd has it drawn again where this desktop can read it (CUR_ICONS/CUR_NAME, an icons folder and the theme's own folder in
@@ -1870,7 +1870,11 @@ static void wm_lower(Client *c)
    double-click on their bar): Rudolf's maximize and restore, with its transition; _NET_FRAME_EXTENTS on their windows;
    _GTK_FRAME_EXTENTS (GTK's invisible margins, its shadows, cut away by the clip window as Oracle's own bar is: 1.5.9 12.3c);
    _GTK_SHOW_WINDOW_MENU (a right-click on a GTK header bar: the window's menu, as the taskbar button's). Rudolf's own app
-   windows and Oracle's are framed as before. */
+   windows and Oracle's are framed as before.
+   1.6.4 (docs/plan-1.6.4.md Part 10, item 4; the owner, 2026-12-05: "Rudolf's own taskbar still always appears, though"): such a
+   window gets Rudolf's title bar above its own, as the Chromium desktop frames it (xframe62.js), with a ⋮ for its Properties and
+   the switch for its own bar (has_dots, dots_menu); the edge-only frame (csd) is no longer chosen. What it asks above works as
+   before, from its own bar under Rudolf's. */
 static Atom A_MOTIF, A_GTKFE, A_NFE, A_NREQFE, A_NMOVERESIZE, A_NMAXV, A_NMAXH, A_GTKMENU;
 static void csd_atoms(void)
 {
@@ -1898,9 +1902,11 @@ static void csd_gtk(Window w, int *l, int *r, int *t, int *b)
 /* (wm_manage, before the frame is made) another program's window that draws its own title bar */
 static void csd_read(Client *c, XWindowAttributes *wa)
 {
-	c->nodeco = c->csd = !c->app && !c->ak[0] && csd_nodeco(c->w); if (!c->csd) return;
+	/* (1.6.4 Part 10, item 4: Rudolf's title bar always, above the app's own, as the Chromium desktop frames it; csd stays 0) */
+	c->csd = 0; c->nodeco = !c->app && !c->ak[0] && csd_nodeco(c->w); if (!c->nodeco) return;
 	csd_gtk(c->w, &c->gl, &c->gr, &c->gt, &c->gb); c->il = c->gl; c->ir = c->gr; c->it = c->gt; c->ib = c->gb;
-	tb_cut_apply(c);   /* (item 3: Rudolf's title bar chosen for it) */
+	tbch_forget();   /* (the account's choices read again for each window: one changed in Settings or on another engine holds at once) */
+	tb_cut_apply(c);   /* (its own bar cut away where it can be: Part 10's switch off) */
 	c->cw = MAX(1, wa->width - c->il - c->ir); c->ch = MAX(1, wa->height - c->it - c->ib);
 }
 /* (a window already framed whose hints change: Chromium's "Use system title bar and borders" turned on or off; GTK's margins
@@ -1920,7 +1926,7 @@ static void csd_update(Client *c)
 	int now = csd_nodeco(c->w), l = 0, r = 0, t = 0, b = 0; if (now) csd_gtk(c->w, &l, &r, &t, &b);
 	if (now == c->nodeco && l == c->gl && r == c->gr && t == c->gt && b == c->gb) return;
 	int ocut = c->tbcut;
-	c->nodeco = c->csd = now; c->gl = l; c->gr = r; c->gt = t; c->gb = b; c->il = l; c->ir = r; c->it = t; c->ib = b;
+	c->nodeco = now; c->csd = 0; c->gl = l; c->gr = r; c->gt = t; c->gb = b; c->il = l; c->ir = r; c->it = t; c->ib = b;
 	tb_cut_apply(c);   /* (item 3) */
 	if (!c->max && !c->full) c->ch = MAX(1, c->ch + ocut - c->tbcut);   /* (item 3: the app's window keeps its height; what is cut is taken from what shows) */
 	if (now || l || r || t || b) csd_clip(c);
@@ -2004,7 +2010,7 @@ static int csd_message(XClientMessageEvent *m)
 	csd_atoms(); Client *c = client_of(m->window);
 	if (m->message_type == A_NREQFE) {   /* (before it is shown: what its frame will be) */
 		if (c) { csd_extents(c); return 1; }
-		long v[4] = { BW, BW, csd_nodeco(m->window) ? BW : TH, BW }; XChangeProperty(DPY, m->window, A_NFE, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)v, 4); return 1; }
+		long v[4] = { BW, BW, TH, BW }; XChangeProperty(DPY, m->window, A_NFE, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)v, 4); return 1; }
 	if (!c || c->w != m->window) return 0;
 	if (m->message_type == A_NMOVERESIZE) { csd_moveresize(c, m); return 1; }
 	if (m->message_type == A_GTKMENU) { if (!c->full) win_menu_at(c, (int)m->data.l[1], (int)m->data.l[2]); return 1; }
@@ -2015,7 +2021,9 @@ static int csd_message(XClientMessageEvent *m)
 	}
 	return 0;
 }
-/* ---- (1.6.1, docs/plan-1.6.1.md Part 15, item 3) Rudolf's title bar instead, by choice, per app. The window's menu (its taskbar
+/* ---- (1.6.4 Part 10: Rudolf's title bar is there for every window now; what follows is the cut of the app's own bar under it, and
+   since 1.6.4 its switch is the ⋮'s "Use the app's own bar", off by default: "own" kept when chosen, "rudolf" or nothing for off)
+   (1.6.1, docs/plan-1.6.1.md Part 15, item 3) Rudolf's title bar instead, by choice, per app. The window's menu (its taskbar
    button's, Rudolf's title bar's, a GTK header bar's right-click) on a window that draws its own bar has "Title bar: the app's own" and
    "Title bar: Rudolf's". With Rudolf's, the app's own bar is cut away as Oracle's Chromium bar is (the clip window and its top inset), at
    its height from the list (/usr/share/rudolf/titlebars, "ID<TAB>cut<TAB>N": N the bar's height in the app's pixels at 100 %, scaled
@@ -2050,23 +2058,29 @@ static void tbch_load(void)
 	char p[160]; snprintf(p, sizeof p, "/api/lsync?key=bd95titlebar%%3A%s", USER_ID); JV *r = jget(p); JV *v = jprop(r, "v");
 	snprintf(TBCH, sizeof TBCH, "%s", v && v->t == 3 && v->s[0] == '{' ? v->s : "{}"); snprintf(TBCH_FOR, sizeof TBCH_FOR, "%s", USER_ID); jfree(r);
 }
-static int tb_rudolf(Client *c)
+static void tbch_forget(void) { TBCH_FOR[0] = 0; }
+/* 1.6.4 (docs/plan-1.6.4.md Part 10, items 2 and 3): the switch "Use the app's own bar": on when the account chose the app's own
+   ("own"); off by default and for "rudolf" (1.6.1's word for Rudolf's title bar alone, which is what off is) */
+static int tb_own(Client *c)
 {
 	char k[64]; if (!tb_key(c, k, sizeof k)) return 0; tbch_load(); JV *o = jparse(TBCH), *v = jprop(o, k);
-	int r = v && v->t == 3 && !strcmp(v->s, "rudolf"); jfree(o); return r;
+	int r = v && v->t == 3 && !strcmp(v->s, "own"); jfree(o); return r;
 }
-/* (csd_read, csd_update) the cut, when Rudolf's title bar is chosen for an app on the list: the window framed as any other */
+/* (csd_read, csd_update) the cut, for an app on the list whose own bar is not chosen: the window framed as any other, its own bar
+   cut away beneath Rudolf's; Rudolf's title bar is there either way (item 4) */
 static void tb_cut_apply(Client *c)
 {
-	int h = c->nodeco ? tbcut_of(c) : 0; c->tbcut = h && tb_rudolf(c) ? (int)lround(h * Z) : 0;
-	if (c->tbcut) { c->csd = 0; c->it = c->gt + c->tbcut; }
+	int h = c->nodeco ? tbcut_of(c) : 0; c->tbcut = h && !tb_own(c) ? (int)lround(h * Z) : 0;
+	c->csd = 0; c->it = c->gt + c->tbcut;
 }
-static void tb_choose(Client *c, int rudolf)
+/* the switch set for the window's app, kept for the account (bd95titlebar:ACCOUNT, beside its settings), and every window of that
+   app framed again for it now */
+static void tb_set(Client *c, int own)
 {
-	char k[64]; if (!tb_key(c, k, sizeof k) || !USER_ID[0] || !id_ok(USER_ID) || (rudolf && !tbcut_of(c))) return;
-	tbch_load(); JV *o = jparse(TBCH); GString *js = g_string_new("{"); int n = 0;
+	char k[64]; if (!tb_key(c, k, sizeof k) || !USER_ID[0] || !id_ok(USER_ID) || !tbcut_of(c)) return;
+	TBCH_FOR[0] = 0; tbch_load(); JV *o = jparse(TBCH); GString *js = g_string_new("{"); int n = 0;
 	for (int i = 0; o && o->t == 5 && i < o->len; i++) { if (!strcmp(o->k[i], k) || o->v[i]->t != 3) continue; if (n++) g_string_append_c(js, ','); json_esc(js, o->k[i]); g_string_append_c(js, ':'); json_esc(js, o->v[i]->s); }
-	if (rudolf) { if (n++) g_string_append_c(js, ','); json_esc(js, k); g_string_append(js, ":\"rudolf\""); }
+	if (n++) g_string_append_c(js, ','); json_esc(js, k); g_string_append(js, own ? ":\"own\"" : ":\"rudolf\"");
 	g_string_append_c(js, '}'); jfree(o);
 	GString *b = g_string_new("{\"gen\":0,\"part\":1,\"set\":{"); char key[100]; snprintf(key, sizeof key, "bd95titlebar:%s", USER_ID); json_esc(b, key); g_string_append_c(b, ':'); json_esc(b, js->str); g_string_append(b, "},\"del\":[]}");
 	if (http("POST", "/api/lsync", b->str, b->len, NULL) == 200) snprintf(TBCH, sizeof TBCH, "%s", js->str);
@@ -2074,6 +2088,9 @@ static void tb_choose(Client *c, int rudolf)
 	/* every window of that app, now */
 	for (GList *l = CLIENTS; l; l = l->next) { Client *o2 = l->data; char k2[64]; if (o2->nodeco && tb_key(o2, k2, sizeof k2) && !strcmp(k2, k)) { o2->gt = -1; csd_update(o2); } }
 }
+/* (item 2) the ⋮ on Rudolf's title bar: for another program's window that draws a bar of its own (not Rudolf's own windows, nor
+   Oracle's, nor full screen); the page's frames have it for the same windows (onebar64.js: apps/windows' ownbar) */
+static int has_dots(Client *c) { return c && c->nodeco && !c->app && !c->ak[0] && !c->full; }
 static void frame_press(Client *c, XButtonEvent *e)
 {
 	if (c != FOCUS && e->button != 2) wm_focus(c);
@@ -2105,12 +2122,13 @@ static void drag_motion(int rx, int ry)
 	if (DRAG.edge & 8) h = MAX(mh, oh + dy) - tbh;
 	c->x = x; c->y = y; c->cw = w; c->ch = h; place(c); frame_draw(c);
 }
+static void dots_menu(Client *c); static void dots_props(Client *c);   /* (1.6.4 Part 10, below) */
 static void frame_release(Client *c, XButtonEvent *e)
 {
 	if (pn_release(e)) return;   /* (1.6.1 Part 2) */
 	if (DRAG.c) { if (ws_drag_release(e->x_root, e->y_root, e->time) == 1) { desk_shadows(); return; } drag_end(e->time, 0); return; }   /* (1.6.3 Part 29, item 7: let go on a workspace's button or its preview) */
 	int b = c->press; c->press = 0; frame_draw(c);
-	if (b && b == btn_at(c, e->x, e->y)) { if (b == 1) wm_minimise(c); else if (b == 2) wm_maximise(c, !c->max); else wm_close(c); }
+	if (b && b == btn_at(c, e->x, e->y)) { if (b == 1) wm_minimise(c); else if (b == 2) wm_maximise(c, !c->max); else if (b == 4) dots_menu(c); else wm_close(c); }
 }
 static double snd_play(const char *k); static void snd_set(JV *s); static void snd_cat(JV *v);   /* (the desktop's sounds, below: report 2) */
 static void power(const char *what); static int sc_key(XKeyEvent *e); static void sc_grab(void); static void xi_raw_init(void); static void kb_sync(void);
@@ -3178,10 +3196,13 @@ static TwGeom tw_geom(void)
 static double tw_tbh(void) { return tw_geom().tbh; }
 static int tw_th(void) { TwGeom g = tw_geom(); return (int)lround((g.b + g.tbh) * Z); }
 static int tw_bw(void) { return S.hc ? (int)fmax(1, lround(2 * Z)) : 1; }
-static void btn_rects(Client *c, int r[3][4])
+static int has_dots(Client *c);
+/* ─ □ ✕ (0 to 2) and, for a window that draws a bar of its own, its ⋮ left of them (3: 1.6.4 Part 10, as the page's .tbdots before .mn) */
+static void btn_rects(Client *c, int r[4][4])
 {
 	TwGeom g = tw_geom(); int candy = !strcmp(tw_vars().st, "candy"); double eb = BW / Z, fw = fw_of(c) / Z, x = fw - eb - 8 - g.bw - (candy ? 1 : 0);
 	for (int i = 2; i >= 0; i--) { r[i][0] = (int)lround(x * Z); r[i][1] = (int)lround((eb + g.by) * Z); r[i][2] = (int)lround(g.bw * Z); r[i][3] = (int)lround(g.bh * Z); x -= g.bw + 3 + (candy ? 2 : 0); }
+	if (has_dots(c)) { r[3][0] = (int)lround(x * Z); r[3][1] = r[0][1]; r[3][2] = r[0][2]; r[3][3] = r[0][3]; } else r[3][0] = r[3][1] = r[3][2] = r[3][3] = 0;
 }
 /* the frame's outline: round corners (X's shape: no compositor needed) */
 /* 1.6.3 Part 8, item 2 ("Transitions on Native are rough/blocky"): GDK does not shape a window it did not make (a foreign one, as the frames
@@ -3294,7 +3315,7 @@ static cairo_surface_t *frame_surface(Client *c)
 	int wt = !strcmp(st, "retro") && V.on ? 700 : 600; AppWin *a = c->app; const App *ap = a ? app_find(a->k) : c->ak[0] || c->nk[0] ? app_find(c->ak[0] ? c->ak : c->nk) : NULL; GdkPixbuf *px = a && a->pix ? a->pix : app_pix(ap);
 	int filt = V.on && !strcmp(st, "mono") ? 1 : 0; double fs = S.fs >= 6 && S.fs <= 72 ? S.fs : 13, ix = eb + 8, ty = eb + G.ty;
 	if (px) pix_at(cr, px, ix, eb + G.iy, 16, filt); else if (a && a->icon[0]) css_text(cr, a->icon, UIFAM, wt, fs, ix, ty, G.lh, fg, 0); else if (!a && ap && ap->icon[0]) css_text(cr, ap->icon, UIFAM, wt, fs, ix, ty, G.lh, fg, 0);
-	int r[3][4]; btn_rects(c, r); double tx = ix + 16 + 3, tmax = r[0][0] / Z - (!strcmp(st, "candy") ? 1 : 0) - 3 - tx;
+	int r[4][4]; btn_rects(c, r); double tx = ix + 16 + 3, tmax = r[r[3][2] ? 3 : 0][0] / Z - (!strcmp(st, "candy") ? 1 : 0) - 3 - tx;
 	const char *tt = a ? a->title : c->title;
 	if (c->ontop) {   /* (Always on top: .win.ontop>.tb .t::after, " 📌" at 11 px on the title's line) */
 		double pa, pd; pa = css_ascent(cr, UIFAM, wt, 11, &pd); double tw = css_width(cr, tt, UIFAM, wt, fs), pw = css_width(cr, " 📌", UIFAM, wt, 11);
@@ -3302,7 +3323,7 @@ static cairo_surface_t *frame_surface(Client *c)
 		else css_text(cr, tt, UIFAM, wt, fs, tx, ty, G.lh, fg, tmax);
 	} else css_text(cr, tt, UIFAM, wt, fs, tx, ty, G.lh, fg, tmax);
 	static const char *const GL[3] = {"_", "□", "✕"};
-	for (int i = 0; i < 3; i++) { double bx = r[i][0] / Z, by = r[i][1] / Z, bw = G.bw, bh = G.bh; int hv = c->hover == i + 1, pr = c->press == i + 1, cl = i == 2;
+	for (int i = 0; i < 4; i++) { if (!r[i][2]) continue; double bx = r[i][0] / Z, by = r[i][1] / Z, bw = G.bw, bh = G.bh; int hv = c->hover == i + 1, pr = c->press == i + 1, cl = i == 2;
 		Box b; memset(&b, 0, sizeof b); b.rad = 4; RGBA bf = fg;
 		if (!V.on || !strcmp(st, "mono")) { if (hv) b.bg = cl ? cx("#e11d48", 1) : cx("#000000", .15); if (hv && cl) bf = cx("#ffffff", 1); }
 		else if (!strcmp(st, "wire")) { b.rad = 3; b.bw = 1; b.bc = cmix(fg, .55, CLEAR); if (hv) { b.bg = cl ? cx("#e11d48", 1) : cmix(V.bg, .22, CLEAR); if (cl) { bf = cx("#ffffff", 1); b.bc = cx("#e11d48", 1); } } }
@@ -3312,6 +3333,8 @@ static cairo_surface_t *frame_surface(Client *c)
 			else { shd_add(&b, -1, -1, 0, cx("#404040", 1), 1); shd_add(&b, 1, 1, 0, cx("#ffffff", 1), 1); shd_add(&b, -2, -2, 0, cx("#808080", 1), 1); shd_add(&b, 2, 2, 0, cx("#dfdfdf", 1), 1); } }
 		else { if (hv) b.bg = cl ? cx("#e11d48", 1) : cx("#000000", .15); if (hv && cl) bf = cx("#ffffff", 1); }
 		box_paint(cr, bx, by, bw, bh, &b);
+		if (i == 3) {   /* (1.6.4 Part 10: the ⋮ as the page draws it, three dots (onebar64.js .tbdd: 3 by 12 px in the button's line, its middle) */
+			cairo_set_source_rgba(cr, bf.r, bf.g, bf.b, bf.a); for (int k = -1; k <= 1; k++) { cairo_new_sub_path(cr); cairo_arc(cr, bx + bw / 2, by + bh / 2 + .5 + k * 4.5, 1.35, 0, 2 * M_PI); } cairo_fill(cr); continue; }
 		const char *g = GL[i];   /* (□ maximised too, as the page's) */ double gw = css_width(cr, g, "Arial", 600, 12);
 		css_text(cr, g, "Arial", 600, 12, bx + (bw - gw) / 2, by + b.bw, bh - 2 * b.bw, bf, 0); }
 	cairo_pop_group_to_source(cr);
@@ -6416,7 +6439,8 @@ static void on_tb_act(const char *a)
 		else if (!strcmp(a, "wn:top")) { c->ontop = !c->ontop; wm_focus(c); }
 		else if (!strcmp(a, "wn:center")) { if (c->max) wm_maximise(c, 0); wm_focus(c); c->x = desk_left() + MAX(0, (desk_w() - fw_of(c)) / 2); c->y = work_top() + MAX(0, (work_h() - fh_of(c)) / 2); place(c); state_write(); }
 		else if (!strcmp(a, "wn:close")) { if (c->app) appwin_ask_close(c->app); else wm_close(c); }
-		else if (!strcmp(a, "wn:tbown") || !strcmp(a, "wn:tbrudolf")) tb_choose(c, a[5] == 'r');   /* (1.6.1 Part 15, item 3) */
+		else if (!strcmp(a, "wn:tbown")) tb_set(c, !tb_own(c));   /* (1.6.4 Part 10: the ⋮'s switch) */
+		else if (!strcmp(a, "wn:props")) dots_props(c);
 		else if (!strcmp(a, "wn:fq")) { if (c->app) { char k[KN]; snprintf(k, sizeof k, "%s", c->app->k); GList *L = g_list_copy(WINS);   /* (the page's: every window of the app, without asking) */
 				for (GList *l = L; l; l = l->next) { AppWin *w = l->data; if (g_list_find(WINS, w) && !w->hidden && !strcmp(w->k, k)) appwin_close_now(w); } g_list_free(L); } else XKillClient(DPY, c->w); }
 		else if (!strncmp(a, "wp:", 3) && c->app && c->app->view) { GString *js = g_string_new("window.__oaWinMenuDo&&__oaWinMenuDo("); json_esc(js, a + 3); g_string_append_c(js, ')');
@@ -6427,6 +6451,26 @@ static void on_tb_act(const char *a)
 static void tb_menu_show(const char *title, CMI *m, int n, int ring, const char *what)
 {
 	CM_RING = ring; cm_open(TBM_X, TBM_Y, title, m, n, on_tb_act); snprintf(DI_MENU, sizeof DI_MENU, "%s", what); state_write();
+}
+/* its menu, below the ⋮: Properties… (the page's, a window of its own: #app=do-appprops), and the switch, greyed with why where
+   the app's own bar cannot be hidden (onebar64.js obMenu: the same rows) */
+static void dots_menu(Client *c)
+{
+	if (!c || !USER_ID[0] || LOCKED) return; int r[4][4]; btn_rects(c, r);
+	TBM_X = mon_ox(c) + c->x + r[3][0]; TBM_Y = mon_oy(c) + c->y + r[3][1] + r[3][3]; TBM_W = c->w;
+	CMI m[5]; int n = 0, can = tbcut_of(c) > 0, own = can ? tb_own(c) : 1; memset(m, 0, sizeof m);
+	snprintf(m[n].label, sizeof m[n].label, "Properties…"); snprintf(m[n++].act, sizeof m[0].act, "wn:props");
+	m[n++].sep = 1;
+	snprintf(m[n].label, sizeof m[n].label, "Use the app's own bar"); snprintf(m[n].act, sizeof m[0].act, "wn:tbown"); snprintf(m[n].icon, sizeof m[0].icon, "%s", own ? "✓" : ""); m[n++].dis = !can;
+	if (!can) { snprintf(m[n].label, sizeof m[n].label, "Its buttons and menus are in it: it cannot be hidden"); snprintf(m[n].act, sizeof m[0].act, "wn:tbno"); m[n++].dis = 1; }
+	tb_menu_show(c->title, m, n, 0, "dots");
+}
+/* Properties…: the page's window for the app (appprops56.js), or the window's own where it is no app Rudolf OS installed */
+static void dots_props(Client *c)
+{
+	XClassHint ch = {0}; XGetClassHint(DPY, c->w, &ch);
+	char *cl = qesc(ch.res_class ? ch.res_class : ""), *in = qesc(ch.res_name ? ch.res_name : ""), *t = qesc(c->title), *ex = g_strdup_printf("&cls=%s&inst=%s&t=%s", cl, in, t);
+	app_open_ex("do-appprops", NULL, ex, 0); g_free(cl); g_free(in); g_free(t); g_free(ex); if (ch.res_name) XFree(ch.res_name); if (ch.res_class) XFree(ch.res_class);
 }
 /* a window's menu, from its page */
 static int jump_of(const char *k, const char *label) { for (int i = 0; i < NJUMPS; i++) if (!strcmp(JUMPS[i].k, k) && !strcmp(JUMPS[i].label, label)) return i; return -1; }
@@ -6457,17 +6501,6 @@ static void ctx_msg(AppWin *a, JSCValue *v)
 	char rg[4] = ""; jsstr(v, "ring", rg, sizeof rg);   /* (the menu's focus ring as Chromium shows it after that click: the page says) */
 	CTX_A = a; CTX_GEN = atoi(gs); CM_RING = rg[0] == '1'; cm_open(cx + atof(xs), cy + atof(ys), title, m, n, ctx_chosen);
 }
-/* (win_menu_build) its rows, after the others: a window drawing its own title bar */
-static int tb_menu_rows(Client *c, CMI *m, int n, int max)
-{
-	if (c->app || c->ak[0] || !c->nodeco || n + 3 > max) return n;
-	memset(&m[n], 0, sizeof m[n]); m[n++].sep = 1;
-	if (tbcut_of(c)) {
-		CMI *a = &m[n++]; memset(a, 0, sizeof *a); snprintf(a->label, sizeof a->label, "Title bar: the app's own"); snprintf(a->act, sizeof a->act, "wn:tbown"); snprintf(a->icon, sizeof a->icon, "%s", c->tbcut ? "" : "✓");
-		CMI *b = &m[n++]; memset(b, 0, sizeof *b); snprintf(b->label, sizeof b->label, "Title bar: Rudolf's"); snprintf(b->act, sizeof b->act, "wn:tbrudolf"); snprintf(b->icon, sizeof b->icon, "%s", c->tbcut ? "✓" : "");
-	} else { CMI *a = &m[n++]; memset(a, 0, sizeof *a); a->dis = 1; snprintf(a->label, sizeof a->label, "Title bar: the app's own (Rudolf's would hide its menus and buttons)"); snprintf(a->act, sizeof a->act, "wn:tbno"); }
-	return n;
-}
 static void win_menu_build(Client *c, JV *pm)
 {
 	CMI m[24]; int n = 0; memset(m, 0, sizeof m); char title[256] = ""; jstr(pm, "title", title, sizeof title); if (!title[0]) snprintf(title, sizeof title, "%s", c->title);
@@ -6494,7 +6527,6 @@ static void win_menu_build(Client *c, JV *pm)
 		else if (c->app && jump_of(c->app->k, L) >= 0) snprintf(x->act, sizeof x->act, "jump:%.38s|%.50s", c->app->k, L);
 		else snprintf(x->act, sizeof x->act, "wp:%.90s", L); }
 	for (int i = 0; i < n; i++) if (!strcmp(m[i].label, "Print / Save as PDF…")) CM_LATE = 1;
-	n = tb_menu_rows(c, m, n, 24);   /* (1.6.1 Part 15, item 3) */
 	tb_menu_show(title, m, n, 0, "win");
 }
 static void win_menu_got(GObject *src, GAsyncResult *res, gpointer d)
@@ -9827,6 +9859,7 @@ static void state_write(void)
 		g_string_append_printf(s, "clientws %lx %d %d\n", (unsigned long)c->w, c->ws, c->off);
 		if (c->pg) g_string_append_printf(s, "clientprog %lx %d %.0f\n", (unsigned long)c->w, c->pg, c->pg == 1 ? c->pgt : 0);   /* (1.6.1 Part 25: its progress: 1 a percentage, 2 busy, 3 ending) */
 		if (c->csd || c->clip) g_string_append_printf(s, "clientcsd %lx %d %d %d %d %d %d\n", (unsigned long)c->w, c->csd, c->il, c->it, c->ir, c->ib, c->tbcut);   /* (1.6.1 Part 15: its own title bar, its cut) */   /* (item 4: its workspace, shown or not) */
+		if (has_dots(c) && !c->min && !c->off) { int r[4][4]; btn_rects(c, r); g_string_append_printf(s, "clientdots %lx %d %d %d %d\n", (unsigned long)c->w, mon_ox(c) + c->x + r[3][0], mon_oy(c) + c->y + r[3][1], r[3][2], r[3][3]); }   /* (1.6.4 Part 10: its ⋮, on the screen) */
 		if (c->ontop) g_string_append_printf(s, "clienttop %lx\n", (unsigned long)c->w);   /* (Always on top: the title bars' test) */
 		if (c->hidden) g_string_append_printf(s, "clienthidden %lx\n", (unsigned long)c->w);   /* (1.6.0: out of sight, as the portal's page between its dialogs) */
 		if (c->app && c->app->win && c->app->view && GTK_IS_WIDGET(c->app->view)) { GtkAllocation al; gtk_widget_get_allocation(c->app->view, &al); g_string_append_printf(s, "view %lx %d %d\n", (unsigned long)c->w, al.width, al.height); } }   /* (the page's own size: its window's) */

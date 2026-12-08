@@ -593,6 +593,42 @@ every window keeps, always) and an app's own (the extra bar an app draws itself,
 its ⋮ with App info, Copy URL, Uninstall…, Zoom, Print, Find and edit). Rudolf OS's taskbar along the bottom of the screen
 is not changed by this part.
 
+**Status (2026-12-08, Claude, the scheduled task's track D; built by Claude in Freebuff's place, the owner 2026-12-07): items 2 to 4
+built, PR "One title bar: the ⋮ on Rudolf's" (branch `onebar164`), waiting on the owner's merge.**
+- **Which windows get the ⋮:** a window from outside the desktop that asks for no decorations (`_MOTIF_WM_HINTS`: Chromium's and
+  Electron's own frames, GTK's header bars, a Windows program drawing its own bar). rudolf-display says so in the window list
+  (`/run/rudolf/windows`' fifth field: 1 full screen, 2 a bar of its own; rudolfd's apps/windows `ownbar`: no new request), and
+  the page's frames (`desktop/onebar64.js`, after xframe62.js: Chromium and Lite) put the ⋮ before ─; rudolf-native reads the same
+  hint (`has_dots`) and draws the ⋮ as the fourth button. It is three dots on both (no font is needed: the same pixels).
+- **Item 4 changed Native:** since 1.6.1 Part 15 such an app had its own bar alone on Native (Rudolf's frame its edge only), while
+  the Chromium desktop framed it with Rudolf's bar above its own. Native now does as Chromium does (the baseline): Rudolf's title
+  bar above every window; everything the app asks of its own bar (moving, sizing, maximizing, the keyboard's move and size, GTK's
+  window menu, its margins) works as before from under Rudolf's (`csd161_t.sh` 60/60, rewritten for it).
+- **Properties…:** the app's (appprops56.js) when the window is one of an app Rudolf OS installed (Flathub, Debian, the App Store);
+  otherwise the window's own (name, kind, class, title bar). On Native, the page's window for it (`#app=do-appprops`).
+- **The switch, "Use the app's own bar":** kept per account and app in `bd95titlebar:ACCOUNT` (rudolfd's copy of the account's
+  settings, beside `bd95set:ACCOUNT`; the key the native desktop already used since 1.6.1), `{"CLASS":"own"|"rudolf"}`, the
+  class lower case; off by default (nothing kept, or "rudolf"). Read again for every window that opens. Settings › Apps › Title
+  bars (the page and native Settings) lists each app's choice, changes it and forgets it; shown once an app has one.
+- **What "off" can hide, measured:** only an app whose bar holds nothing but its title and the three buttons can be cut away
+  under Rudolf's (1.6.1 Part 15's cut, `/usr/share/rudolf/titlebars`' `cut` lines; still none listed: each needs its bar measured
+  on the app). GTK 3 keeps its header bar as its title bar even with `GTK_CSD=0` (gtk3-widget-factory 3.24.41, this run: the window
+  still asks for no decorations), and an Electron app's `frame: false` is its own code: their bars hold their buttons and menus,
+  so their switch shows on and greyed, saying so. Qt on X11 and Wine's managed windows draw no bar of their own (Rudolf's frame
+  only already): no ⋮.
+- **Not done, and why:** (a) the app's own setting as the switch for the Chromium-based browsers and VS Code (Part 15 item 1's list,
+  asked once at their first start to use the system's bar: they then draw no bar of their own and get no ⋮; turning their own back
+  on from the ⋮ needs rudolf-apps to be given the account's choice at launch, by the Flatpak ID the native desktop does not know):
+  a follow-up, if the owner wants it; (b) the cut on the Chromium and Lite desktops (rudolf-display places the app's window, it
+  does not clip it): built when the first app goes on the cut list, so both engines cut the same apps; (c) an app's own menu under
+  ⋮: none is reachable (no application-menu service on Rudolf OS's X11 desktop).
+- **Tests:** `iso/qt/shell2/onebar64_t.js` 21/21 (the page: ⋮ only where the window draws its own bar, its menu, both Properties,
+  the choice kept in rudolfd's copy, Settings › Apps, after the window is closed and opened again and after the page is loaded
+  again, Rudolf's bar whatever is chosen); `iso/qt/host/csd161_t.sh` 60/60 (Native: Rudolf's bar above, the ⋮, its menu, the cut
+  both ways and kept, another window of the app, the greyed switch and why, Properties' page window, real GTK 3 and Chromium);
+  `xframe162_t.sh` 38/38 (Standard with rudolf-display: the ⋮ from the window list), `xfask162_t.sh` 22/22 and 6/6, `wmfocus_t.sh`
+  20/20. rudolf-settings stays under its 1 MB budget (1,048,008 bytes stripped: 568 left).
+
 **What the photo shows:** Oracle's window on Native carries **two bars**: Rudolf's, and under it Chromium's own bar for the
 shell (an Isolated Web App), with Chromium's ⋮ menu. That menu repeats what Oracle's ≡ menu already has and adds
 **"Uninstall Rudolf OS…"**, which removes the desktop's own shell from Chromium: it must not be one click away.
@@ -617,9 +653,12 @@ shell (an Isolated Web App), with Chromium's ⋮ menu. That menu repeats what Or
   program) gets the ⋮, Properties opens, the switch hides and shows its own bar, and is remembered after the window is
   closed and opened again and after a restart; Rudolf's bar is there in every case.
 - **Who:** Freebuff (the page, Native and Lite, with the page's own as the model); Claude reviews the shell's manifest change
-  (the shell's web app is part of the system's trust: its permissions must not widen) and where the choice is stored.
+  (the shell's web app is part of the system's trust: its permissions must not widen) and where the choice is stored. **Built by
+  Claude in Freebuff's place** (the owner, 2026-12-07); no manifest change was needed (Oracle's one bar was 1.6.3's Part 31).
 - **The owner's checklist:** Oracle on all three engines with one bar and its menu; Claude, Freebuff and a Wine program with
-  the ⋮, its switch both ways, and the choice kept after closing the window and after a restart.
+  the ⋮, its switch both ways, and the choice kept after closing the window and after a restart. (2026-12-08: on Native, Discord,
+  Steam, VS Code and GTK apps now show Rudolf's title bar above their own, as on Chromium: look whether any of them loses
+  something, and which apps' bars hold only their title and buttons, for the cut list.)
 
 ### Part 11. rudolfd's confinement on by default, without breaking anything (the owner, 2026-12-06)
 **The owner:** "The item 1 suggestions can be implemented so long as it does not violate the cardinal rule concerning breaking
@@ -923,7 +962,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 9. **Part 9** -- Rudolf OS's own Wine with game fixes in the Library, and item 6 (Wine kept to its own folder, Claude): patch
    0001 and its test, the build workflow, the package and its install path (Claude for the patch and the signed install; Freebuff for the build, with Claude's review).
 10. **Part 10, items 2 to 4** -- the ⋮ on Rudolf's bar for apps with a bar of their own, its switch remembered per app
-   (Freebuff; Claude reviews where the choice is kept). Item 1 (Oracle's one bar) is 1.6.3's Part 31.
+   (Freebuff; Claude reviews where the choice is kept). Item 1 (Oracle's one bar) is 1.6.3's Part 31. **Built** (branch `onebar164`,
+   by Claude in Freebuff's place, the owner 2026-12-07).
 11. **Part 6, item 2** -- Inspect (Claude), once its first step shows how Chromium's DevTools opens for a tab. Item 1
    (View source) is 1.6.3's Part 35; item 3 was built in 1.6.3.
 12. **Part 15, item 1** -- the compositor's measure in QEMU first (Claude); items 2 to 6 only after the Vivobook and ThinkPad

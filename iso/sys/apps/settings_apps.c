@@ -603,7 +603,36 @@ static void phones_sec(void)
 	rui_jfree(st);
 }
 
+/* ================================================================== 1.6.4 (docs/plan-1.6.4.md Part 10, item 3) Title bars (onebar64.js obSection):
+   each app's choice of the ⋮'s "Use the app's own bar", kept for the account (bd95titlebar:ACCT, {"CLASS":"own"|"rudolf"}), changed
+   here as from its ⋮; shown once an app has one. The native desktop reads it again for each window it opens. */
+static void tb_save(const char *k, const char *v)
+{
+	char key[120]; snprintf(key, sizeof key, "bd95titlebar:%s", ACCT); RuiJ *o = set_ls_get(key); RuiJ *x = o ? rui_jprop(o, "x") : NULL;
+	GString *b = g_string_new("{"); int n = 0;
+	for (int i = 0; x && rui_jtype(x) == 5 && i < rui_jlen(x); i++) { const char *kk = rui_jkey(x, i), *vv = rui_jstr(x, kk); if (!vv || !strcmp(kk, k)) continue;
+		char *ek = set_jesc(kk), *ev = set_jesc(vv); g_string_append_printf(b, "%s\"%s\":\"%s\"", n++ ? "," : "", ek, ev); g_free(ek); g_free(ev); }
+	if (v) { char *ek = set_jesc(k); g_string_append_printf(b, "%s\"%s\":\"%s\"", n++ ? "," : "", ek, v); g_free(ek); }
+	g_string_append_c(b, '}'); set_ls_set(key, b->str); set_note("titlebar %s %s", k, v ? v : "forgotten"); g_string_free(b, TRUE); rui_jfree(o);
+}
+static void on_tbown(int on, void *d) { tb_save(d, on ? "own" : "rudolf"); }
+static void on_tbforget(GtkWidget *w, void *d) { (void)w; tb_save(d, NULL); set_show_keep("apps"); }
+static int tb_ok(const char *k) { size_t n = strlen(k); return n && n < 60 && strspn(k, "abcdefghijklmnopqrstuvwxyz0123456789._-") == n; }
+static void titlebars_sec(void)
+{
+	if (!ACCT[0]) return; char key[120]; snprintf(key, sizeof key, "bd95titlebar:%s", ACCT); RuiJ *o = set_ls_get(key); RuiJ *x = o ? rui_jprop(o, "x") : NULL;
+	GPtrArray *ks = g_ptr_array_new_with_free_func(g_free);
+	for (int i = 0; x && rui_jtype(x) == 5 && i < rui_jlen(x); i++) { const char *k = rui_jkey(x, i); if (tb_ok(k)) g_ptr_array_add(ks, g_strdup(k)); }
+	if (ks->len) { g_ptr_array_sort(ks, pstrcmp);
+		p_h4("Title bars");
+		p_msg("Every window keeps Rudolf’s title bar. An app that draws a bar of its own has ⋮ on Rudolf’s: there you choose whether its own bar shows under Rudolf’s. Your choices:", 2);
+		for (guint i = 0; i < ks->len; i++) { const char *k = g_ptr_array_index(ks, i); const char *v = rui_jstr(x, k); Cell *c = p_r2(k);
+			GtkWidget *ck = c_check(c, "Use the app’s own bar", v && !strcmp(v, "own"), on_tbown, g_strdup(k)); char nm[80]; snprintf(nm, sizeof nm, "tb_%s", k); p_label_named(nm, ck);
+			const char *L[1] = { "Forget" }; GCallback cb[1] = { G_CALLBACK(on_tbforget) }; GtkWidget *bx = c_buttons(c, L, 1, cb, g_strdup(k)); snprintf(nm, sizeof nm, "tbf_%s", k); p_label_named(nm, bx); } }
+	g_ptr_array_unref(ks); rui_jfree(o);
+}
+
 void page_apps(void)
 {
-	lx_load(); p_h3("Apps"); defapps(); links(); installed(); linux_sec(); blitzen_sec(); knows_sec(); phones_sec(); usr_moved("The Developer Console in the Start menu and Blitzen’s developer settings are now in");
+	lx_load(); p_h3("Apps"); defapps(); links(); installed(); linux_sec(); blitzen_sec(); knows_sec(); phones_sec(); titlebars_sec(); usr_moved("The Developer Console in the Start menu and Blitzen’s developer settings are now in");
 }

@@ -22,7 +22,7 @@ const srv = http.createServer((rq, s) => { const [u0, qs] = rq.url.split('?'); c
   if (u.startsWith('/api/')) { const a = u.slice(5);
     if (a == 'events/wait') return setTimeout(() => { s.writeHead(200, J); s.end('{"ok":true,"events":[]}') }, 20000);
     if (a == 'apps/windows') { const m = rf('/run/rudolf/wm').replace(/\n.*/s, ''), sm = /^win ([0-9a-f]+)/.exec(m), shown = sm ? parseInt(sm[1], 16) : 0;
-      const w = rf('/run/rudolf/windows').split('\n').filter(Boolean).map(l => { const f = l.split('\t'); return f.length < 5 ? null : {win: f[0], web: f[1] == '1', shown: parseInt(f[0], 16) == shown, fullscreen: f[4] == '1', class: f[2], instance: f[3], title: f.slice(5).join('\t')} }).filter(Boolean);
+      const w = rf('/run/rudolf/windows').split('\n').filter(Boolean).map(l => { const f = l.split('\t'); return f.length < 5 ? null : {win: f[0], web: f[1] == '1', shown: parseInt(f[0], 16) == shown, fullscreen: !!(+f[4] & 1), ownbar: !!(+f[4] & 2), class: f[2], instance: f[3], title: f.slice(5).join('\t')} }).filter(Boolean);
       s.writeHead(200, J); return s.end(JSON.stringify({ok: true, windows: w, mode: m || 'desktop', asks: asks()})) }
     if (/^apps\/(show|close|kill)$/.test(a)) { const what = a.slice(5), x = parseInt(q.get('win') || '', 16); if (!x || !/^[0-9a-fA-F]+$/.test(q.get('win') || '')) { s.writeHead(400, J); return s.end('{"ok":false,"error":"bad window"}') }
       let b = `${what == 'show' ? 'win' : what} ${x.toString(16)}\n`; if (what == 'show') b = showPlace(q, x.toString(16)) || b;
