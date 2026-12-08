@@ -317,7 +317,7 @@ never another system's, never Windows' recovery partition, and it never moves a 
   (on or off, *Change the passphrase*, *Check the recovery key*); 1.5.0's encrypted folder. The passphrase prompt at start
   and Bring your files' BitLocker dialog share one way of asking (a password or a recovery key, the same wording for
   wrong ones).
-  **Done, step 2 (2026-12-08, the scheduled task's track B; PR on branch `crypt164-write`): the writing modes**, in
+  **Done, step 2 (2026-12-08, the scheduled task's track B; PR #1144, branch `crypt164-write`): the writing modes**, in
   `rudolfd-crypt.inc`, nothing of them used yet (Part 4 and Part 5, item 1's encryption use them):
   - `drives-home crypt-make PART` (the installer): LUKS2, labelled RUDOLFDATA; the passphrase (at least 8 characters) in
     keyslot 0; a recovery key made by the helper (48 random digits, 8 groups of 6) in keyslot 1; each tried once against its
@@ -1032,7 +1032,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    full-disk encryption at install (off by default), growing Rudolf OS's partition from Settings, and encryption beside
    another system, all built and tested in QEMU (Claude). Settings' pages for them go to Freebuff once the helper's requests
    exist. Shrinking (Part 5, item 2) waits until growing and encryption have had a release: Stage B, item 5. Part 4, item 5 (the TPM with a PIN, PCR 7) follows items 1 to 4.
-   **Part 5, item 4 built** (the helper's writing modes: branch `crypt164-write`, track B, 2026-12-08); Part 4, items 1 to 4 next.
+   **Part 5, item 4 built** (the helper's writing modes: PR #1144, track B, 2026-12-08); Part 4, items 1 to 4 next.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing).
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
