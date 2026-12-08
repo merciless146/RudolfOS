@@ -83,7 +83,8 @@ static int cr_held(const char *p)
 	while ((e = readdir(d))) { if (e->d_name[0] == '.') continue;
 		char np[PATH_MAX], nm[80] = "", want[48]; snprintf(np, sizeof np, "%s/class/block/%s/dm/name", cr_sys, e->d_name); snprintf(want, sizeof want, "rbl-%s", p);
 		FILE *f = fopen(np, "re"); if (f) { if (!fgets(nm, sizeof nm, f)) nm[0] = 0; fclose(f); nm[strcspn(nm, "\n")] = 0; }
-		if (!strcmp(nm, want) && r < 1) r = 1; else r = 2; }
+		char want2[48]; snprintf(want2, sizeof want2, "rdnew-%s", p);   /* (1.6.4 Part 4: the installer's new RUDOLFDATA) */
+		if ((!strcmp(nm, want) || !strcmp(nm, want2)) && r < 1) r = 1; else r = 2; }
 	closedir(d); return r;
 }
 /* the key from standard input: its first line, without CR, at most 1024 bytes; standard input is /dev/null after */
@@ -143,6 +144,22 @@ static int cr_say(int code, const char *fmt, ...)
 	size_t n = strlen(l); if (write(res_fd, l, n) < 0 || write(res_fd, "\n", 1) < 0) {}
 	return code;
 }
+/* a LUKS2 volume's label is LABEL (the binary header's, at 24) */
+static int cr_luks_label_is(const char *dev, const char *label)
+{
+	unsigned char h[256]; int f = open(dev, O_RDONLY | O_CLOEXEC); if (f < 0) return 0;
+	ssize_t n = pread(f, h, sizeof h, 0); close(f); if (n < (ssize_t)sizeof h || memcmp(h, "LUKS\xba\xbe", 6) || h[7] != 2) return 0;
+	char l[49]; memcpy(l, h + 24, 48); l[48] = 0; return !strcmp(l, label);
+}
+/* a LUKS2 volume's UUID (the binary header's, at 168), or -1 */
+static int cr_luks_uuid(const char *dev, char *out, size_t on)
+{
+	unsigned char h[256]; int f = open(dev, O_RDONLY | O_CLOEXEC); if (f < 0) return -1;
+	ssize_t n = pread(f, h, sizeof h, 0); close(f); if (n < (ssize_t)sizeof h || memcmp(h, "LUKS\xba\xbe", 6) || h[7] != 2) return -1;
+	char u[41]; memcpy(u, h + 168, 40); u[40] = 0; if (strlen(u) != 36 || on < 37) return -1;
+	for (int i = 0; i < 36; i++) { char c = u[i]; if (i == 8 || i == 13 || i == 18 || i == 23) { if (c != '-') return -1; } else if (!isxdigit((unsigned char)c)) return -1; }
+	snprintf(out, on, "%s", u); return 0;
+}
 static int crypt_open(const char *p)
 {
 	char dev[PATH_MAX], pn[256], k[1025], err[240] = "", map[48], mp[PATH_MAX];
@@ -156,6 +173,8 @@ static int crypt_open(const char *p)
 		if (!strcmp(pn, "RUDOLFBOOT") || !strcmp(pn, "RUDOLFMEDIA") || !strcmp(pn, "RUDOLFDATA")) code = cr_say(2, "%s is Rudolf OS's own partition: it is not opened here.", p); }
 	const char *kind = code ? NULL : cr_kind(dev);
 	if (!code && !kind) code = cr_say(2, "%s is not locked with BitLocker.", p);
+	/* (1.6.4 Part 4: an encrypted RUDOLFDATA on an MBR drive, Install here's, has no partition name: known by its LUKS2 label) */
+	if (!code && !strcmp(kind, "luks") && cr_luks_label_is(dev, "RUDOLFDATA")) code = cr_say(2, "%s is Rudolf OS's own partition: it is not opened here.", p);
 	if (!code && cr_mounted(p)) code = cr_say(2, "%s is in use: it is not opened here.", p);
 	int held = code ? 0 : cr_held(p);
 	if (!code && held == 2) code = cr_say(2, "%s is in use: it is not opened here.", p);
@@ -179,6 +198,8 @@ static int crypt_close(const char *p)
 {
 	if (!cr_name_ok(p)) return cr_say(2, "No such partition: %s", p);
 	char map[48], mp[PATH_MAX], err[240] = ""; snprintf(map, sizeof map, "rbl-%s", p); snprintf(mp, sizeof mp, "%s/mapper/%s", cr_dev, map);
+	/* (1.6.4 Part 4: or the installer's new RUDOLFDATA, rdnew-PART, crypt-open-new's) */
+	if (access(mp, F_OK)) { snprintf(map, sizeof map, "rdnew-%s", p); snprintf(mp, sizeof mp, "%s/mapper/%s", cr_dev, map); }
 	if (access(mp, F_OK)) return cr_say(0, "not open");
 	if (!cr_bin[0]) return cr_say(5, "cryptsetup is missing");
 	char *c[] = { cr_bin, "close", map, NULL }; int r = cr_run(c, NULL, 0, err, sizeof err);
@@ -199,6 +220,7 @@ static int crypt_close(const char *p)
  *   drives-home crypt-passphrase        its passphrase changed: on standard input the current passphrase or the recovery key,
  *                                       a newline, the new passphrase. The recovery key's keyslot is kept as it is.
  *   drives-home crypt-test-recovery     the recovery key on standard input tried against its own keyslot only (nothing changed)
+ *   (1.6.4 Part 4: crypt-make, crypt-open-new and crypt-test-recovery PART for Install here's MBR drive too: cr_is_mbrdata)
  *
  * Rudolf OS's partition is found by what it is, never by a name or a number from the caller alone: the partition the kernel
  * has must be the GPT entry named RUDOLFDATA (the drive's own table read here, its two checksums checked, the entry's first
@@ -233,7 +255,7 @@ static int cr_guid_ok(const char *g)
 }
 static unsigned long long cr_le(const unsigned char *b, int n) { unsigned long long v = 0; for (int i = n - 1; i >= 0; i--) v = v << 8 | b[i]; return v; }
 /* 0: partition P (as the kernel has it) is the GPT entry named RUDOLFDATA whose unique GUID is GUID; else WHY says what it is not */
-static int cr_is_rudolfdata(const char *p, const char *guid, char *why, size_t wn)
+static int cr_is_gptdata(const char *p, const char *guid, char *why, size_t wn)
 {
 	char sp[PATH_MAX], real[PATH_MAX], v[64], disk[64];
 	snprintf(sp, sizeof sp, "%s/class/block/%s", cr_sys, p);
@@ -270,6 +292,58 @@ static int cr_is_rudolfdata(const char *p, const char *guid, char *why, size_t w
 out:
 	free(ents); close(fd); return r;
 }
+/* 1.6.4 (docs/plan-1.6.4.md Part 4, items 1 to 3): Install here lays its drive out with an MBR (the disc image's own table,
+ * which the firmware, the boot files' replacement and the start-up all read), whose partitions have no name and no GUID. An
+ * encrypted Install here is known by records of its own, as strict as the GPT's:
+ *   the installer's (cr_rec_inst)  "mbr:N:START:SIZE": the partition the installer just wrote, entry N of the drive's MBR,
+ *                                  of type 0x83, START and SIZE (512-byte sectors) as the table and the kernel both have them;
+ *   the running system's           "luks:UUID": the same kind of entry, the kernel's partition exactly the entry, and on it a
+ *   (cr_rec_own, on RUDOLFDATA)    LUKS2 volume labelled RUDOLFDATA whose UUID is the one made at install (the disk signature
+ *                                  is not used: Replace the boot files gives the drive a new one).
+ * A GUID record is the GPT's, as before (install beside another system). */
+static int cr_is_mbrdata(const char *p, const char *rec, char *why, size_t wn)
+{
+	char sp[PATH_MAX], real[PATH_MAX], v[64], disk[64], f[PATH_MAX + 16];
+	unsigned long rn = 0; unsigned long long rs = 0, rz = 0; char ru[64] = "";
+	if (!strncmp(rec, "mbr:", 4)) { char tail; if (sscanf(rec + 4, "%lu:%llu:%llu%c", &rn, &rs, &rz, &tail) != 3 || rn < 1 || rn > 4 || !rz) { snprintf(why, wn, "The installer's record of its partition is not readable."); return -1; } }
+	else if (!strncmp(rec, "luks:", 5) && cr_guid_ok(rec + 5)) snprintf(ru, sizeof ru, "%s", rec + 5);
+	else { snprintf(why, wn, "The record of Rudolf OS's partition is not readable."); return -1; }
+	snprintf(sp, sizeof sp, "%s/class/block/%s", cr_sys, p);
+	if (!realpath(sp, real)) { snprintf(why, wn, "No such partition: %s", p); return -1; }
+	snprintf(f, sizeof f, "%s/partition", real); if (cr_readfile(f, v, sizeof v)) { snprintf(why, wn, "%s is not a partition.", p); return -1; }
+	unsigned long n = strtoul(v, NULL, 10);
+	snprintf(f, sizeof f, "%s/start", real); if (cr_readfile(f, v, sizeof v)) { snprintf(why, wn, "%s's place on its drive is not known.", p); return -1; }
+	unsigned long long kstart = strtoull(v, NULL, 10);
+	snprintf(f, sizeof f, "%s/size", real); if (cr_readfile(f, v, sizeof v)) { snprintf(why, wn, "%s's size is not known.", p); return -1; }
+	unsigned long long ksize = strtoull(v, NULL, 10);
+	char *sl = strrchr(real, '/'); if (!sl) return -1; *sl = 0; sl = strrchr(real, '/');
+	snprintf(disk, sizeof disk, "%s", sl ? sl + 1 : ""); if (!cr_name_ok(disk)) { snprintf(why, wn, "%s's drive was not found.", p); return -1; }
+	unsigned ss = 512; snprintf(f, sizeof f, "%s/class/block/%s/queue/logical_block_size", cr_sys, disk);
+	if (!cr_readfile(f, v, sizeof v)) { ss = (unsigned)strtoul(v, NULL, 10); if (ss != 512 && ss != 4096) ss = 512; }
+	char dd[PATH_MAX]; snprintf(dd, sizeof dd, "%s/%s", cr_dev, disk);
+	int fd = open(dd, O_RDONLY | O_CLOEXEC); if (fd < 0) { snprintf(why, wn, "%s's drive cannot be read.", p); return -1; }
+	unsigned char m[512]; ssize_t got = pread(fd, m, sizeof m, 0); close(fd);
+	if (got != (ssize_t)sizeof m || m[510] != 0x55 || m[511] != 0xaa) { snprintf(why, wn, "%s's drive has no partition table Rudolf OS made.", p); return -1; }
+	if (n < 1 || n > 4) { snprintf(why, wn, "%s is not one of its drive's four partitions.", p); return -1; }
+	for (int i = 0; i < 4; i++) if (m[446 + 16 * i + 4] == 0xee) { snprintf(why, wn, "%s is on a GPT drive: its record is not Install here's.", p); return -1; }
+	const unsigned char *e = m + 446 + 16 * (n - 1); unsigned long long a = cr_le(e + 8, 4), b = cr_le(e + 12, 4), sec = ss / 512;
+	if (e[4] != 0x83) { snprintf(why, wn, "%s is not Rudolf OS's partition (RUDOLFDATA).", p); return -1; }
+	if (a * sec != kstart || b * sec != ksize) { snprintf(why, wn, "%s as the kernel has it is not its table's entry (the table changed and the kernel was not told).", p); return -1; }
+	if (rn && (n != rn || a * sec != rs || b * sec != rz)) { snprintf(why, wn, "%s is not the partition the installer just made.", p); return -1; }
+	if (ru[0]) {
+		char pd[PATH_MAX], u[64]; snprintf(pd, sizeof pd, "%s/%s", cr_dev, p);
+		if (!cr_luks_label_is(pd, "RUDOLFDATA") || cr_luks_uuid(pd, u, sizeof u)) { snprintf(why, wn, "%s is not Rudolf OS's encrypted partition.", p); return -1; }
+		if (strcasecmp(u, ru)) { snprintf(why, wn, "%s is a RUDOLFDATA, but not the one made when Rudolf OS was installed.", p); return -1; }
+	}
+	return 0;
+}
+static int cr_is_rudolfdata(const char *p, const char *rec, char *why, size_t wn)
+{
+	if (rec && (!strncmp(rec, "mbr:", 4) || !strncmp(rec, "luks:", 5))) return cr_is_mbrdata(p, rec, why, wn);
+	return cr_is_gptdata(p, rec, why, wn);
+}
+/* the record's form: a GPT unique GUID, Install here's "mbr:..." (the installer's) or "luks:UUID" (the running system's) */
+static int cr_rec_ok(const char *g) { return cr_guid_ok(g) || !strncmp(g, "mbr:", 4) || (!strncmp(g, "luks:", 5) && cr_guid_ok(g + 5)); }
 /* the running system's encrypted RUDOLFDATA: the mapping /persist is mounted from (a LUKS2 one), its one partition below it,
    checked as RUDOLFDATA by the recorded GUID. 0, or a status and its words already said. */
 static int cr_own(char *part, size_t pn, char *map, size_t mn, char *dmn, size_t dn)
@@ -292,7 +366,7 @@ static int cr_own(char *part, size_t pn, char *map, size_t mn, char *dmn, size_t
 	while (d && (e = readdir(d))) { if (e->d_name[0] == '.') continue; k++; snprintf(part, pn, "%s", e->d_name); }
 	if (d) closedir(d);
 	if (k != 1 || !cr_name_ok(part)) return cr_say(2, "The encrypted volume is not on one partition.");
-	char g[64]; if (cr_readfile(cr_rec_own, g, sizeof g) || !cr_guid_ok(g)) return cr_say(2, "Rudolf OS's partition was installed before its identity was recorded: it is not changed here.");
+	char g[64]; if (cr_readfile(cr_rec_own, g, sizeof g) || !cr_rec_ok(g)) return cr_say(2, "Rudolf OS's partition was installed before its identity was recorded: it is not changed here.");
 	if (cr_is_rudolfdata(part, g, why, sizeof why)) return cr_say(2, "%s", why);
 	return 0;
 }
@@ -360,8 +434,9 @@ static int crypt_make(const char *p)
 	int code = 0;
 	if (!cr_name_ok(p)) code = cr_say(2, "No such partition: %s", p);
 	snprintf(dev, sizeof dev, "%s/%s", cr_dev, p);
-	if (!code) { cr_uevent(p, "PARTNAME", pn, sizeof pn); if (strcmp(pn, "RUDOLFDATA")) code = cr_say(2, "%s is not Rudolf OS's partition (RUDOLFDATA): only it is encrypted here.", p); }
-	if (!code && (cr_readfile(cr_rec_inst, g, sizeof g) || !cr_guid_ok(g))) code = cr_say(2, "The installer did not record which partition it made: nothing is encrypted.");
+	if (!code && (cr_readfile(cr_rec_inst, g, sizeof g) || !(cr_guid_ok(g) || !strncmp(g, "mbr:", 4)))) code = cr_say(2, "The installer did not record which partition it made: nothing is encrypted.");
+	/* (a GPT entry has its name; Install here's MBR entry has none, and is known by the installer's "mbr:" record alone) */
+	if (!code && cr_guid_ok(g)) { cr_uevent(p, "PARTNAME", pn, sizeof pn); if (strcmp(pn, "RUDOLFDATA")) code = cr_say(2, "%s is not Rudolf OS's partition (RUDOLFDATA): only it is encrypted here.", p); }
 	if (!code && cr_is_rudolfdata(p, g, why, sizeof why)) code = cr_say(2, "%s", why);
 	if (!code && (cr_mounted(p) || cr_held(p))) code = cr_say(2, "%s is in use: it is not encrypted here.", p);
 	if (!code && kl < 8) code = cr_say(2, "The passphrase is too short: at least 8 characters.");
@@ -381,7 +456,59 @@ static int crypt_make(const char *p)
 	explicit_bzero(k, sizeof k);
 	if (r || t0 || t1) { explicit_bzero(rk, sizeof rk); return cr_say(5, "Rudolf OS's partition was encrypted, but its %s did not open it: it must be made again. %.160s", t0 ? "passphrase" : "recovery key", err); }
 	cr_say(0, "recovery %s", rk); explicit_bzero(rk, sizeof rk);
+	/* (1.6.4 Part 4: the volume's UUID, which the installer records on it as "luks:UUID" for the running system) */
+	char u[64]; if (!cr_luks_uuid(dev, u, sizeof u)) cr_say(0, "uuid %s", u);
 	return cr_say(0, "made");
+}
+/* 1.6.4 (docs/plan-1.6.4.md Part 4, items 1 and 3): the installer's two steps after crypt-make, on the partition its record
+ * names (cr_rec_inst, as crypt-make checks it) and nothing else:
+ *   drives-home crypt-open-new PART           the new RUDOLFDATA opened read-write as /dev/mapper/rdnew-PART, the passphrase (or
+ *                                             the recovery key) on standard input, for its file system to be made and filled;
+ *                                             closed with crypt-close PART
+ *   drives-home crypt-test-recovery PART      the recovery key, as the person typed it on the installer's last page, tried
+ *                                             against its own keyslot (keyslot 1) only. */
+static int cr_new(const char *p, char *dev, size_t dn)
+{
+	char g[64], why[200];
+	if (!cr_name_ok(p)) return cr_say(2, "No such partition: %s", p);
+	snprintf(dev, dn, "%s/%s", cr_dev, p);
+	if (cr_readfile(cr_rec_inst, g, sizeof g) || !(cr_guid_ok(g) || !strncmp(g, "mbr:", 4))) return cr_say(2, "The installer did not record which partition it made.");
+	if (cr_is_rudolfdata(p, g, why, sizeof why)) return cr_say(2, "%s", why);
+	if (!cr_luks_label_is(dev, "RUDOLFDATA")) return cr_say(2, "%s is not Rudolf OS's encrypted partition.", p);
+	if (!cr_bin[0]) return cr_say(5, "cryptsetup is missing");
+	return 0;
+}
+static int crypt_open_new(const char *p)
+{
+	char dev[PATH_MAX], k[1025], err[240] = "", map[48], mp[PATH_MAX];
+	size_t kl = cr_read_key(k, sizeof k);
+	int code = cr_new(p, dev, sizeof dev);
+	snprintf(map, sizeof map, "rdnew-%s", p); snprintf(mp, sizeof mp, "%s/mapper/%s", cr_dev, map);
+	if (!code && cr_mounted(p)) code = cr_say(2, "%s is in use.", p);
+	int held = code ? 0 : cr_held(p);
+	if (!code && held == 2) code = cr_say(2, "%s is in use.", p);
+	if (!code && (held == 1 || !access(mp, F_OK))) code = cr_say(0, "already open") + 100;
+	if (!code && !kl) code = cr_say(2, "No key.");
+	if (code) { explicit_bzero(k, sizeof k); return code == 100 ? 0 : code; }
+	if (cr_try(dev, -1, k, err, sizeof err)) { cr_recovery_form(k, sizeof k); kl = strlen(k); }
+	char *o[] = { cr_bin, "open", "--type", "luks2", "--key-file=-", dev, map, NULL }, *t[] = { cr_bin, "open", "--type", "luks2", "--test-passphrase", "--key-file=-", dev, NULL };
+	int r = cr_run(cr_checkonly ? t : o, k, kl, err, sizeof err); explicit_bzero(k, sizeof k);
+	if (r == 1 || r == 2) return cr_say(3, "That key does not open it.");
+	if (r) return cr_say(5, "The new partition could not be opened: %.200s", err);
+	return cr_say(0, "opened %s", map);
+}
+static int crypt_test_recovery_new(const char *p)
+{
+	char dev[PATH_MAX], k[1025], err[240] = "";
+	size_t kl = cr_read_key(k, sizeof k);
+	int code = cr_new(p, dev, sizeof dev);
+	if (!code && !kl) code = cr_say(2, "No key.");
+	if (code) { explicit_bzero(k, sizeof k); return code; }
+	cr_recovery_form(k, sizeof k);
+	int t = cr_try(dev, 1, k, err, sizeof err); explicit_bzero(k, sizeof k);
+	if (t == 3) return cr_say(3, "That is not the recovery key just made: check it against what was written down.");
+	if (t) return cr_say(5, "The recovery key could not be tried here: %.200s", err);
+	return cr_say(0, "The recovery key opens the new partition.");
 }
 static int crypt_resize(void)
 {

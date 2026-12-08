@@ -99,6 +99,15 @@ layout_verify() {
 	[ "$(dd if="$1" bs=1 skip=510 count=2 2>/dev/null | od -An -tx1 | tr -d ' \n')" = 55aa ] || { LAYOUT_WHY="the drive has no partition table"; return 1; }
 	[ "$(dd if="$1" bs=1 skip=466 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n')" = ef ] || { LAYOUT_WHY="partition 2 is not the EFI system partition"; return 1; }
 	[ "$(dd if="$1" bs=1 skip=482 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n')" = 83 ] && [ "$(layout_u32 "$1" 486)" = "$2" ] && [ "$(layout_u32 "$1" 490)" = "$3" ] || { LAYOUT_WHY="the partition table's third entry is not RUDOLFDATA's"; return 1; }
+	# (1.6.4, docs/plan-1.6.4.md Part 4: an encrypted install, UUID "luks:LUUID": at START the LUKS2 volume labelled RUDOLFDATA
+	#  made, with that UUID; the file system inside was checked by its UUID while it was filled)
+	case "$4" in luks:*)
+		_o=$(($2 * 512)); [ "$(dd if="$1" bs=1 skip=$_o count=6 2>/dev/null | od -An -tx1 | tr -d ' \n')" = 4c554b53babe ] || { LAYOUT_WHY="where the table puts partition 3 there is no encrypted RUDOLFDATA"; return 1; }
+		[ "$(dd if="$1" bs=1 skip=$((_o + 24)) count=48 2>/dev/null | tr -d '\000')" = RUDOLFDATA ] || { LAYOUT_WHY="the encrypted volume where partition 3 is is not labelled RUDOLFDATA"; return 1; }
+		[ "$(dd if="$1" bs=1 skip=$((_o + 168)) count=36 2>/dev/null)" = "${4#luks:}" ] || { LAYOUT_WHY="the encrypted volume where partition 3 is is not the one just made"; return 1; }
+		_q=$(layout_part3 "$1"); _q=${_q##*/}
+		[ "$(cat "$LAYOUT_SYS/class/block/$_q/start" 2>/dev/null)" = "$2" ] || { LAYOUT_WHY="the kernel's partition 3 is elsewhere"; return 1; }
+		return 0;; esac
 	_s=$(layout_sb "$1" "$2")
 	[ "${_s% *}" = RUDOLFDATA ] || { LAYOUT_WHY="where the table puts partition 3 there is no RUDOLFDATA file system ($([ -n "$_s" ] && echo "an ext4 one labelled ${_s% *}" || echo none))"; return 1; }
 	[ "${_s#* }" = "$4" ] || { LAYOUT_WHY="the RUDOLFDATA file system where partition 3 is is not the one just filled"; return 1; }

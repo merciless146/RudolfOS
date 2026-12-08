@@ -26,6 +26,7 @@ done
 cp systools/busybox.config "$W/bb/.config"; make -C "$W/bb" -s -j$(nproc) >/dev/null 2>&1; mkdir -p initramfs/bin; cp "$W/bb/busybox" initramfs/bin/
 gcc -Os -static -nostdlib -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -o initramfs/bin/rudolf-kexec sys/rudolf-kexec.c && strip initramfs/bin/rudolf-kexec
 . systools/hardflags.sh; gcc -Os $HARD_STATIC -o initramfs/bin/rudolf-verity sys/rudolf-verity.c && strip initramfs/bin/rudolf-verity
+gcc -O2 $HARD_STATIC -o initramfs/bin/rudolf-unlock sys/rudolf-unlock.c -lpthread && strip initramfs/bin/rudolf-unlock   # (1.6.4 Part 4)
 cp trusted-keys.txt initramfs/etc/rudolf-keys
 file initramfs/bin/busybox initramfs/bin/rudolf-kexec | grep -q "ARM aarch64" || { echo "the initramfs programs are not ARM64"; exit 1; }
 export SB_CERT=$(realpath boot/sb/rudolf-sb.crt)

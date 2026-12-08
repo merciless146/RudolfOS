@@ -77,7 +77,7 @@ SB_CERT=$(realpath "${SB_CERT:-boot/sb/rudolf-sb.crt}"); export SB_CERT
 [ -n "$SB_KEY" ] && [ -f "$SB_KEY" ] || { echo "SB_KEY: the Secure Boot signing key is needed"; exit 1; }
 python3 systools/sbkeycheck.py "$SB_KEY" "$SB_CERT"
 SBSIGN=${SBSIGN:-sbsign}
-KSRC=$(cat kconfig.sh firmware-extra.txt firmware-sof.txt systools/fwextra.py initramfs.list initramfs/init initramfs/etc/rudolf-id sys/rudolf-kexec.c sys/rudolf-verity.c trusted-keys.txt "$SB_CERT" ${RUDOLF_TEST_KEYS:+"$RUDOLF_TEST_KEYS"} | sha256sum | cut -c1-16)
+KSRC=$(cat kconfig.sh firmware-extra.txt firmware-sof.txt systools/fwextra.py initramfs.list initramfs/init initramfs/etc/rudolf-id sys/rudolf-kexec.c sys/rudolf-verity.c sys/rudolf-unlock.c trusted-keys.txt "$SB_CERT" ${RUDOLF_TEST_KEYS:+"$RUDOLF_TEST_KEYS"} | sha256sum | cut -c1-16)
 PKSRC=$(unsquashfs -cat "$PREV/modules.sfs" "usr/lib/modules/$KV/rudolf-ksrc" 2>/dev/null || true)
 [ -n "$KERNEL_VERSION" ] || KERNEL_VERSION=${KV%-rudolf}
 if [ "$KERNEL_VERSION-rudolf" != "$KV" ] || [ "$KSRC" != "$PKSRC" ]; then
@@ -109,6 +109,8 @@ if [ "$KERNEL_VERSION-rudolf" != "$KV" ] || [ "$KSRC" != "$PKSRC" ]; then
 	fi
 	gcc -Os -static -nostdlib -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -o initramfs/bin/rudolf-kexec sys/rudolf-kexec.c && strip initramfs/bin/rudolf-kexec
 	gcc -Os $HARD_STATIC -o initramfs/bin/rudolf-verity sys/rudolf-verity.c && strip initramfs/bin/rudolf-verity
+	# (1.6.4, docs/plan-1.6.4.md Part 4: the start-up's own unlock of an encrypted RUDOLFDATA; -O2: its Argon2 is what the person waits for)
+	gcc -O2 $HARD_STATIC -o initramfs/bin/rudolf-unlock sys/rudolf-unlock.c -lpthread && strip initramfs/bin/rudolf-unlock
 	cp trusted-keys.txt initramfs/etc/rudolf-keys
 	# local test builds only (never set in the workflow): also trust the test release key, so that a test
 	# release's layers pass the start-up check

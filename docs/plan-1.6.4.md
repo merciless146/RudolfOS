@@ -237,6 +237,57 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
 - **Never weakened:** each account's files stay under its own fscrypt key and are unreadable while it is signed out, root
   included; the guest's files stay in memory only; Secure Boot, lockdown, module signing and the signature checks are
   untouched; and a computer that does not choose encryption is exactly the computer of today.
+- **Done, step 1 (2026-12-08, the scheduled task's track B; branch `fde164-start`): the start-up's unlock and Install here's
+  choice**, nothing of it offered on a page yet:
+  - **The installer:** `install.sh --encrypt DISK [IMAGE]`, the passphrase on standard input (at least 8 characters; never for
+    Make a stick). After the image and the table, RUDOLFDATA is made a LUKS2 volume by the one helper (`drives-home crypt-make`,
+    keyslot 0 the passphrase, keyslot 1 the recovery key it makes), opened read-write by the new `crypt-open-new PART` as
+    `rdnew-PART`, ext4 made and filled inside it, closed, and checked where partition 3 is by the volume's UUID (layout.sh
+    `layout_verify` with `luks:UUID`). The disc image in front of it and its EFI system partition stay as they are: signed,
+    not secret, and the firmware reads them before anything is unlocked. The record `luks:UUID` goes in the volume's
+    `etc/rudolfdata.guid`.
+  - **The recovery key** goes to no output and no drive: only `/run/rudolf/install/recovery-key` (memory, root's, 0600), for
+    the installer's last page to show once and have typed back once (`drives-home crypt-test-recovery PART`: keyslot 1 only),
+    then remove.
+  - **Install here's MBR, decided here rather than a GPT** (the recommendation of step 2 above): the disc image's own MBR is what
+    the firmware, Replace the boot files (bootfiles.sh, which writes the image's start again) and the start-up all read, so a
+    GPT would have changed all three for the encrypted case alone. The helper knows an MBR RUDOLFDATA by records of its own,
+    as strict as the GPT's: the installer's `mbr:3:START:SIZE` (entry 3, type 0x83, START and SIZE where the table and the
+    kernel both put them; a GPT's protective MBR refused) and the running system's `luks:UUID` (that entry, holding the LUKS2
+    volume made at install, labelled RUDOLFDATA; the disk signature is not used, since Replace the boot files makes a new one).
+    `crypt-open` refuses a LUKS2 volume labelled RUDOLFDATA, so it never opens this one either.
+  - **The start-up** (`initramfs/init`): `rudolf-unlock` (iso/sys/rudolf-unlock.c), a static program in the initramfs as
+    the plan's Part 5, item 4 asked: it reads the LUKS2 header itself (both copies, their checksums), derives the keyslot's key
+    (Argon2id or Argon2i, RFC 9106, on all its lanes; PBKDF2-SHA256), merges the anti-forensic stripes, checks the volume key
+    against the header's digest, and maps the volume through dm-crypt with its key in the kernel's keyring (logon, as
+    cryptsetup does: root cannot read it back), named as cryptsetup names it (`CRYPT-LUKS2-<uuid>-rudolfdata`), so the helper's
+    running-system modes find it under /persist. It asks on the console for the passphrase or the recovery key (with or
+    without its dashes), as often as it takes; a wrong one is said and nothing is mapped or mounted; an unreadable header or a
+    stopped prompt ends the start (`fail`) rather than choosing another drive's files. Only the start drive's volume is
+    asked about (partition 3 first, then any other: beside another system); Recovery mode from a USB stick asks for the
+    computer's own.
+  - **No second prompt after a handover:** each of the three handovers (an update's, Recovery mode's, the official recovery
+    system's: recovery.efi runs the same start-up) passes the volume key in an extra initramfs (`etc/rudolf-volkey`, 0400,
+    after recovery.efi's own empty one), which the next kernel's start-up checks against the header before use (a forged
+    key opens nothing) and removes; `ho_forget` leaves no copy when the system starts or a start stops.
+  - **Measured here:** the program's Argon2id takes 2.5 s where cryptsetup takes 2.0 s for the same keyslot (one try at the
+    prompt), at -O2 (it is built so); 1 MB static.
+  - **Tests:** `iso/qt/host/unlock164_t.sh` (9: every key derivation cryptsetup writes, one to four lanes, XTS-256 and -512,
+    keyslots anywhere, the header's second copy, a changed JSON refused, a keyslot cipher it does not read never taken for a
+    wrong key, the key handed over checked), `initcrypt164_t.sh` (12: the start-up's own functions on a stand-in /dev and
+    /sys: which volume, the key handed over or the prompt, the saved data chosen, the handover's file, nothing left; where the
+    steps are), `cryptwrite164_t.sh` (22; 17 to 22 new: the MBR records), and `unlock164_q.sh` (QEMU on the host's kernel:
+    install.sh --encrypt on a blank drive, the prompt on the guest's console typed into with a wrong passphrase and then the
+    right one, the mapping compared with cryptsetup's own, the running system's helper on it, the handover's key, the recovery
+    key at the prompt). bring-check.yml runs them.
+  - **Step 2, next (the running system and the requests):** what in the running system takes the drive from /persist's device
+    (`/etc/rudolf/persist` is now the mapping; `/etc/rudolf/persist-raw` names its partition): espcheck, grow.sh, bootfiles.sh
+    (Replace the boot files on an encrypted drive), keepfiles.sh, besiderm.sh, rudolfd's and the drives helper's seven readers;
+    then rudolfd's requests (`install` with the passphrase in its body, the recovery key read once, its test), the
+    confinement lists, and a QEMU start of this tree's kernel (testkernel.sh) on an encrypted install with the desktop coming
+    up. Then the installer's page and Settings › Security › Encryption are Freebuff's. **Known, to decide in step 2:** the
+    restart through the firmware that puts an update's own start-up file in place (1.6.3 Part 13, item 8, `fw_switch`) asks
+    for the passphrase once more, on that one restart.
 - **Not here:** a passphrase step on 3.0's Wayland path before that path exists, a TPM-sealed key per account (today each
   account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
   themselves -- they are signed, not secret.
@@ -1191,7 +1242,9 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    full-disk encryption at install (off by default), growing Rudolf OS's partition from Settings, and encryption beside
    another system, all built and tested in QEMU (Claude). Settings' pages for them go to Freebuff once the helper's requests
    exist. Shrinking (Part 5, item 2) waits until growing and encryption have had a release: Stage B, item 5. Part 4, item 5 (the TPM with a PIN, PCR 7) follows items 1 to 4.
-   **Part 5, item 4 built** (the helper's writing modes: PR #1144, track B, 2026-12-08); Part 4, items 1 to 4 next.
+   **Part 5, item 4 built** (the helper's writing modes: PR #1144, track B, 2026-12-08). **Part 4, items 1 to 4, step 1 built**
+   (the start-up's unlock, install.sh --encrypt, the handover's key: branch `fde164-start`, track B, 2026-12-08); step 2 (the
+   running system, rudolfd's requests, a QEMU start of the real kernel) next.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing).
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard

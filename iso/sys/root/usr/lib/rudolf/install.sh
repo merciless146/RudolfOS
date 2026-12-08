@@ -11,6 +11,23 @@ set -e
 . ${RUDOLF_LIB:-/usr/lib/rudolf}/oscopy.sh
 #   install.sh DISK [IMAGE]   IMAGE (1.2.4): a downloaded rudolf-os-*.iso to install instead of the running
 #                             drive's own image, so an older stick can install a newer, Secure Boot ready system
+# 1.6.4 (docs/plan-1.6.4.md Part 4, items 1 to 3): install.sh --encrypt DISK [IMAGE], the passphrase on standard input (its
+# first line; at least 8 characters; never in an argument): RUDOLFDATA, all of it -- the system slots, the saved data, the
+# logs -- in a LUKS2 volume (the one encryption helper, drives-home crypt-make: the passphrase in keyslot 0, a recovery key it
+# makes in keyslot 1); the disc image in front of it (signed, not secret) and its EFI system partition as before. The start-up
+# opens it (rudolf-unlock). The recovery key is never written to this script's output or to any drive: it goes to
+# /run/rudolf/install/recovery-key (memory only, root's), for the installer's last page to show once and have typed back once
+# (drives-home crypt-test-recovery PART), then remove. Off by default: without --encrypt, exactly today's install.
+ENC=""; PASS=""
+if [ "$1" = --encrypt ]; then
+	ENC=1; shift
+	IFS= read -r PASS || true; exec 0</dev/null
+	PASS=$(printf '%s' "$PASS" | tr -d '\r')
+	[ -n "$MKSTICK" ] && { PASS=; echo "Make a USB stick does not encrypt the stick. Nothing was changed."; exit 2; }
+	[ ${#PASS} -ge 8 ] || { PASS=; echo "The passphrase is too short: at least 8 characters. Nothing was changed."; exit 2; }
+	CRYPT=${RUDOLF_CRYPT:-/usr/lib/rudolf/root/drives-home}
+	[ -x "$CRYPT" ] && command -v cryptsetup >/dev/null 2>&1 || { PASS=; echo "This Rudolf OS cannot encrypt a drive (its encryption tools are missing). Nothing was changed."; exit 2; }
+fi
 DEV="$1"
 [ -b "$DEV" ] || { echo "No such disk: $DEV"; exit 2; }
 MEDIA=$(cat ${RUDOLF_ETC:-/etc/rudolf}/media 2>/dev/null)
@@ -115,17 +132,37 @@ if [ -n "$MKSTICK" ]; then layout_stick "$DEV" "$BLOCKS"; else layout_apply "$DE
 # 1.6.3 (Part 13, item 6): the kernel's partition 3 must be the one just written (its start and size), not an old one kept
 # because the table could not be re-read ("|| true" let that through, and RUDOLFDATA was made in the old partition 3)
 # (any failure from here on: the drive's start is cleared, so a half-made drive is never taken for an installed Rudolf OS)
-not_installed() { _f=$(set +e; layout_diag "$DEV" "$2"); layout_spoil "$DEV" "$1"; echo "Rudolf OS was NOT installed on $DEV: $2. The start of $DEV was cleared, so it does not start and is never taken for an installed Rudolf OS. Restart the computer from the USB stick and press Install here again. (What the computer saw is kept in $_f and named in System health.)"; exit "$3"; }
+not_installed() { enc_close; _f=$(set +e; layout_diag "$DEV" "$2"); layout_spoil "$DEV" "$1"; echo "Rudolf OS was NOT installed on $DEV: $2. The start of $DEV was cleared, so it does not start and is never taken for an installed Rudolf OS. Restart the computer from the USB stick and press Install here again. (What the computer saw is kept in $_f and named in System health.)"; exit "$3"; }
+enc_close() { [ -n "$ENC" ] && [ -n "$P" ] && "$CRYPT" crypt-close "${P##*/}" >/dev/null 2>&1; return 0; }
 layout_reread "$DEV" "$START" "$SIZE" || not_installed "" "its new partition table could not be taken into use ($LAYOUT_WHY)" 6
 P=$LAYOUT_P
-echo "Step 4/5: creating the RUDOLFDATA partition ($((SIZE / 2048)) MiB) ..."
-mke2fs -q -F -t ext4 -O encrypt -L RUDOLFDATA -m 1 "$P" || not_installed "$P" "the RUDOLFDATA file system could not be made on $P" 6   # 1.5.0: -O encrypt: ready for data encryption
+# (1.6.4 Part 4: encrypted, the file system is made inside the volume, /dev/mapper/rdnew-PART; FSD is where it is made)
+FSD=$P; LUUID=
+if [ -n "$ENC" ]; then
+	echo "Step 4/5: encrypting the RUDOLFDATA partition ($((SIZE / 2048)) MiB) ..."
+	# (the helper encrypts only the partition this record names: Install here's MBR entry 3, where the table and the kernel put it)
+	mkdir -p /run/rudolf/install && chmod 700 /run/rudolf/install && echo "mbr:3:$START:$SIZE" > /run/rudolf/install/rudolfdata.guid
+	rm -f /run/rudolf/install/recovery-key
+	_o=$(printf '%s\n' "$PASS" | "$CRYPT" crypt-make "${P##*/}" 2>/dev/null) && _r=0 || _r=$?
+	_rk=$(printf '%s\n' "$_o" | sed -n 's/^recovery //p'); LUUID=$(printf '%s\n' "$_o" | sed -n 's/^uuid //p')
+	if [ $_r != 0 ] || [ -z "$_rk" ] || [ -z "$LUUID" ]; then _rk=; PASS=; not_installed "$P" "the RUDOLFDATA partition could not be encrypted ($(printf '%s\n' "$_o" | grep -v '^recovery ' | tail -1))" 6; fi
+	( umask 077; printf '%s\n' "$_rk" > /run/rudolf/install/recovery-key ); _rk=; _o=
+	_o=$(printf '%s\n' "$PASS" | "$CRYPT" crypt-open-new "${P##*/}" 2>/dev/null) && _r=0 || _r=$?; PASS=
+	[ $_r = 0 ] && [ -b "/dev/mapper/rdnew-${P##*/}" ] || not_installed "$P" "the new encrypted partition could not be opened ($_o)" 6
+	FSD=/dev/mapper/rdnew-${P##*/}
+	echo "Encrypted (LUKS2). A recovery key was made: it is shown once on the next page, to be written down and kept off this computer."
+fi
+[ -n "$ENC" ] && echo "Making its file system inside the encrypted volume ..." || echo "Step 4/5: creating the RUDOLFDATA partition ($((SIZE / 2048)) MiB) ..."
+mke2fs -q -F -t ext4 -O encrypt -L RUDOLFDATA -m 1 "$FSD" || not_installed "$P" "the RUDOLFDATA file system could not be made on $P" 6   # 1.5.0: -O encrypt: ready for data encryption
 echo "Step 5/5: finishing ..."
-mkdir -p /mnt/newdata && mount "$P" /mnt/newdata || not_installed "$P" "the new RUDOLFDATA partition ($P) could not be opened" 6
+mkdir -p /mnt/newdata && mount "$FSD" /mnt/newdata || not_installed "$P" "the new RUDOLFDATA partition ($P) could not be opened" 6
 # (1.6.3: the file system filled from here on, known by its UUID, is the one the final check finds where partition 3 is)
-UUID=$(layout_sb "$P" 0); UUID=${UUID#* }
+UUID=$(layout_sb "$FSD" 0); UUID=${UUID#* }
 mkdir -p /mnt/newdata/home/rudolf /mnt/newdata/os /mnt/newdata/etc
 chown 1000:1000 /mnt/newdata/home/rudolf
+# (1.6.4 Part 4: the running system's record of which volume is its own, for the helper's crypt-resize, crypt-passphrase and
+#  crypt-test-recovery: its LUKS2 UUID, checked with Install here's MBR entry)
+[ -n "$ENC" ] && echo "luks:$LUUID" > /mnt/newdata/etc/rudolfdata.guid
 # 1.6.0 (plan Part 12, "Becoming the default"): with NATIVE_DEFAULT=1 a new installation starts with the native desktop
 # (on trial: the session goes back to Standard if it does not start); an update keeps the engine the computer had.
 # The owner, 2026-11-17: "Make Standard the default in 1.6.0 with the transition to Native default in 1.6.1" (Discord and
@@ -144,21 +181,21 @@ echo 1 > /mnt/newdata/etc/rudolf-engine-default
 if [ -z "$MKSTICK" ] && [ -z "$2" ] && [ "$(os_running_bootonly)" = 1 ]; then
 	R=0; os_copy /mnt/newdata ${RUDOLF_OSD:-/persist/os} || R=$?
 	[ $R = 0 ] && { echo "Checking the installed system ..."; os_check /mnt/newdata 1 ${RUDOLF_OSD:-/persist/os} || R=$?; }
-	[ $R = 0 ] || { umount /mnt/newdata; layout_spoil "$DEV" "$P"; echo "Rudolf OS could not be installed on $DEV: see above. The drive Rudolf OS is running from was not changed; the start of $DEV was cleared, so it is never taken for an installed Rudolf OS."; exit $R; }
+	[ $R = 0 ] || { umount /mnt/newdata; enc_close; layout_spoil "$DEV" "$P"; echo "Rudolf OS could not be installed on $DEV: see above. The drive Rudolf OS is running from was not changed; the start of $DEV was cleared, so it is never taken for an installed Rudolf OS."; exit $R; }
 fi
 # 1.6.3 (the owner, 2026-11-29): from a drive whose disc image is whole but which has updates installed (a stick made by Make
 # a USB stick, or one updated in Settings), its updates come too: the new installation runs the system this one runs, not
 # its older disc image (os_running_updated, os_carry)
 if [ -z "$MKSTICK" ] && [ -z "$2" ] && [ "$(os_running_bootonly)" = 0 ] && os_running_updated; then
 	R=0; os_carry /mnt/newdata ${RUDOLF_OSD:-/persist/os} || R=$?
-	[ $R = 0 ] || { umount /mnt/newdata; layout_spoil "$DEV" "$P"; echo "Rudolf OS could not be installed on $DEV with this drive's updates: see above. The drive Rudolf OS is running from was not changed; the start of $DEV was cleared, so it is never taken for an installed Rudolf OS."; exit $R; }
+	[ $R = 0 ] || { umount /mnt/newdata; enc_close; layout_spoil "$DEV" "$P"; echo "Rudolf OS could not be installed on $DEV with this drive's updates: see above. The drive Rudolf OS is running from was not changed; the start of $DEV was cleared, so it is never taken for an installed Rudolf OS."; exit $R; }
 fi
 # (1.6.3: a drive given its system's own boot image has no system on its image: the official recovery system kept here comes
 #  too, checked as the start-up checks it, so Recovery mode can start at once)
 if [ -n "$OWNIMG" ] && [ "$(os_running_bootonly)" = 0 ] && [ -e "${RUDOLF_OSD:-/persist/os}/system/r/complete" ] && [ ! -e /mnt/newdata/os/system/r ]; then
 	echo "Copying the official recovery system ..."
 	cp -a "${RUDOLF_OSD:-/persist/os}/system/r" /mnt/newdata/os/system/ || { umount /mnt/newdata; not_installed "$P" "the recovery system could not be copied (the drive may be failing or was unplugged)" 13; }
-	os_check /mnt/newdata 1 ${RUDOLF_OSD:-/persist/os} || { R=$?; umount /mnt/newdata; layout_spoil "$DEV" "$P"; echo "Rudolf OS could not be installed on $DEV: see above; the start of $DEV was cleared."; exit $R; }
+	os_check /mnt/newdata 1 ${RUDOLF_OSD:-/persist/os} || { R=$?; umount /mnt/newdata; enc_close; layout_spoil "$DEV" "$P"; echo "Rudolf OS could not be installed on $DEV: see above; the start of $DEV was cleared."; exit $R; }
 fi
 echo "installed $(date)" > /mnt/newdata/etc/installed
 # 1.6.3 (Part 13, item 6): what the start-up will look for on this drive is there. A system copied onto RUDOLFDATA (from a drive
@@ -176,10 +213,12 @@ if [ -z "$MKSTICK" ] && [ -z "$2" ] && [ -z "$OWNIMG" ]; then
 fi
 umount /mnt/newdata
 sync
+# (1.6.4 Part 4: encrypted, the volume is closed first, and the check finds the volume made, by its UUID, where partition 3 is)
+if [ -n "$ENC" ]; then enc_close; [ -b "/dev/mapper/rdnew-${P##*/}" ] && not_installed "$P" "the new encrypted partition could not be closed" 10; UUID=luks:$LUUID; fi
 # 1.6.3 (Part 13, item 6): read back from the drive itself, as its next start will see it: the table's partition 3 is RUDOLFDATA,
 # and the file system there is the one just filled (layout.sh layout_verify); else not "installed", and said why
 layout_verify "$DEV" "$START" "$SIZE" "$UUID" || not_installed "$P" "the check after the copy found $LAYOUT_WHY" 10
-echo "Checked: $P is RUDOLFDATA, where the partition table puts it, with the system and settings just written."
+echo "Checked: $P is RUDOLFDATA, where the partition table puts it, with the system and settings just written${ENC:+ (encrypted)}."
 if [ -z "$MKSTICK" ] && [ -n "$WARN" ] && [ -z "$OWNIMG" ] && os_running_updated && ! cmp -s "${RUDOLF_MEDIA:-/live/media}/boot/vmlinuz" "${RUDOLF_OSD:-/persist/os}/system/$(sed -n 's/^good=//p' "${RUDOLF_OSD:-/persist/os}/system/state" 2>/dev/null)/vmlinuz" 2>/dev/null; then
 	echo "STARTUP-WARNING: Rudolf OS is installed on $DEV, but $WARN, so it starts its system by handing over from older start-up files, which does not work on every computer. Before restarting: connect to the internet and press Install here again, or after starting it, Settings > Update and recovery > Replace the boot files with the newest release's boot.iso."
 	exit 0

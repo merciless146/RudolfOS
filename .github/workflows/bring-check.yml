@@ -15,7 +15,7 @@ on:
     paths: ['.github/bring62-run.txt']
   pull_request:
     paths: ['iso/sys/root/usr/lib/rudolf/bringfiles.sh', 'iso/kconfig-required.txt', 'iso/sys/root/usr/lib/rudolf/install.sh', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolfd-bring.inc',
-      'desktop/bring62.js', 'desktop/keep29.js', 'desktop/settings25.js', 'iso/qt/shell2/install163_t.js', 'iso/qt/host/bringfiles62_t.sh', 'iso/qt/host/bringhelper62_t.sh', 'iso/qt/host/crypthelper164_t.sh', 'iso/sys/rudolfd-crypt.inc', 'iso/qt/host/cryptwrite164_t.sh', 'iso/qt/host/cryptwrite164_q.sh', 'iso/sys/rudolf-drives-home.c', 'iso/qt/shell2/bring62_t.js', 'iso/qt/sb/bring62_q.py',
+      'desktop/bring62.js', 'desktop/keep29.js', 'desktop/settings25.js', 'iso/qt/shell2/install163_t.js', 'iso/qt/host/bringfiles62_t.sh', 'iso/qt/host/bringhelper62_t.sh', 'iso/qt/host/crypthelper164_t.sh', 'iso/sys/rudolfd-crypt.inc', 'iso/qt/host/cryptwrite164_t.sh', 'iso/qt/host/cryptwrite164_q.sh', 'iso/sys/rudolf-drives-home.c', 'iso/sys/rudolf-unlock.c', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/layout.sh', 'iso/qt/host/unlock164_t.sh', 'iso/qt/host/unlock164_q.sh', 'iso/qt/host/initcrypt164_t.sh', 'iso/qt/shell2/bring62_t.js', 'iso/qt/sb/bring62_q.py',
       '.github/workflows/bring-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -43,6 +43,10 @@ jobs:
         run: sudo env BITLK_IMAGES=$PWD/bitlk/bitlk-images sh iso/qt/host/crypthelper164_t.sh
       - name: The one encryption helper's writing modes, RUDOLFDATA's alone (1.6.4 Part 5, item 4, step 2)
         run: sudo sh iso/qt/host/cryptwrite164_t.sh
+      - name: The start-up's own unlock, against volumes cryptsetup made (1.6.4 Part 4)
+        run: sh iso/qt/host/unlock164_t.sh
+      - name: The start-up's steps for an encrypted RUDOLFDATA (1.6.4 Part 4)
+        run: sudo sh iso/qt/host/initcrypt164_t.sh
   cryptwrite-qemu:
     # (1.6.4 Part 5, item 4, step 2: crypt-make, crypt-resize after a grow, crypt-passphrase and crypt-test-recovery on a real
     #  device mapper, in a small guest of the runner's own kernel; the volume key in the kernel's keyring, as Part 4 opens it)
@@ -56,6 +60,19 @@ jobs:
           [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm || echo "no KVM: QEMU's own (slow)"
       - name: The writing modes in QEMU
         run: sudo env KV=$(uname -r) sh iso/qt/host/cryptwrite164_q.sh
+  encrypted-install-qemu:
+    # (1.6.4 Part 4, items 1 to 4: install.sh --encrypt on a blank drive, then the start-up's prompt typed into on the guest's
+    #  console (a wrong passphrase, the right one, later the recovery key), the mapping as cryptsetup makes it, the handover's key)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 busybox-static cryptsetup-bin e2fsprogs zstd cpio dash >/dev/null
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm || echo "no KVM: QEMU's own (slow)"
+      - name: Full-disk encryption at install and at the start, in QEMU
+        run: sudo env KV=$(uname -r) sh iso/qt/host/unlock164_q.sh
   page:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
