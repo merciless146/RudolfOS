@@ -117,9 +117,6 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
   HTML from data `ttDoc(…)`; text `textContent`; an emptied element `replaceChildren()`; a script or worker address `ttUrl(…)`; a
   parse `ttParse(…)`. A file is done when `htmlsinks.py --tt desktop/F` lists nothing left in it and its tests report nothing.
 - **For the owner:** nothing to see when it works; the desktop, the Office apps, mail and Oracle on Chromium as before.
-   **In progress, Freebuff** (2026-12-08; branch `tt164-conv-3`): Settings' 43 places, Task Manager's 25 and the shell's 23 —
-   91 claimed, `htmlsinks.py --tt` 964 left before the batch, 873 after it. Claude reviews before the merge.
-   Claude reviews before the merge.
 
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this

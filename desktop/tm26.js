@@ -52,7 +52,7 @@ function taskmgr26() {
   let appsRun = null, tab = 'apps', iv, sys = null, procs = null, sel = null, sortK = 'rss', sortUp = false, filt = '', netPrev = null;
   const hist = {cpu: [], mem: [], net: []}, L = {};
   W.body.style.cssText = 'display:flex;flex-direction:column;background:var(--wbg,#fff)';
-  W.body.innerHTML = ttUi`<div class='tmtabs' role='tablist'>${[['apps', 'Apps'], ['procs', 'Processes'], ['perf', 'Performance'], ['system', 'System'], ['hw', 'Hardware'], ['start', 'Startup']].map(([k, n]) => ttUi`<button data-t='${k}' role='tab'>${n}</button>`)}</div>
+  W.body.innerHTML = `<div class='tmtabs' role='tablist'>${[['apps', 'Apps'], ['procs', 'Processes'], ['perf', 'Performance'], ['system', 'System'], ['hw', 'Hardware'], ['start', 'Startup']].map(([k, n]) => `<button data-t='${k}' role='tab'>${n}</button>`).join('')}</div>
     <div class='tmb' style='flex:1;overflow:auto;padding:8px'></div>
     <div class='rmrow tmfoot' style='justify-content:space-between;padding:4px 8px;border-top:1px solid var(--bd)'><span class='msg tmst'></span><span><button class='tmcopy'>Copy system report</button> <button class='tmrep pri'>Report a problem…</button></span></div>`;
   const B = W.body.querySelector('.tmb'), st = W.body.querySelector('.tmst');
@@ -88,7 +88,7 @@ function taskmgr26() {
   const h4 = t => { const h = document.createElement('h4'); h.className = 'sh4'; h.textContent = t; return h };
   const kv = rows => { const t = document.createElement('table'); t.className = 'tmt'; rows.filter(r => r).forEach(([k, v]) => { const r = t.insertRow(); const a = r.insertCell(); a.textContent = k; a.style.cssText = 'width:34%;color:var(--mut)'; const b = r.insertCell(); if (v instanceof Node) b.appendChild(v); else b.textContent = v == null || v === '' ? '—' : v }); return t };
   const needRD = () => { const m = document.createElement('div'); m.className = 'msg'; m.textContent = 'This needs Rudolf OS started from its disc, USB drive or hard disk.'; B.appendChild(m) };
-  const details = (sum, lines, empty) => { const d = document.createElement('details'); d.innerHTML = ttUi`<summary></summary><pre style='font:12px monospace;white-space:pre-wrap;max-height:260px;overflow:auto;margin:6px 0'></pre>`; d.firstChild.textContent = sum; d.querySelector('pre').textContent = lines.length ? lines.join('\n') : empty || '(none)'; return d };
+  const details = (sum, lines, empty) => { const d = document.createElement('details'); d.innerHTML = `<summary></summary><pre style='font:12px monospace;white-space:pre-wrap;max-height:260px;overflow:auto;margin:6px 0'></pre>`; d.firstChild.textContent = sum; d.querySelector('pre').textContent = lines.length ? lines.join('\n') : empty || '(none)'; return d };
   async function getSys(force) { if (RD && (!sys || force)) { try { sys = await rd('system') } catch (e) { sys = {error: e.message} } } return sys }
 
   /* ending a process: an administrator approves, except for the person's own apps */
@@ -114,16 +114,16 @@ function taskmgr26() {
   function drawApps() {
     const pages = procs && procs.pages && procs.pages.pages || [], tl = tmTabs(pages);
     const t = document.createElement('table'); t.className = 'tmt';
-    t.innerHTML = ttUi`<thead><tr><th>App</th><th>Window</th><th>Status</th><th>Workspace</th><th style="text-align:right">Memory</th><th></th></tr></thead><tbody></tbody>`;
+    t.innerHTML = '<thead><tr><th>App</th><th>Window</th><th>Status</th><th>Workspace</th><th style="text-align:right">Memory</th><th></th></tr></thead><tbody></tbody>';
     const tb = t.querySelector('tbody');
     tmWins().forEach(o => {
       const w = o.oaFake ? {mb: o.oaMb} : domWeight(o.el), tr = tb.insertRow();
-      tr.innerHTML = ttUi`<td></td><td></td><td>${o.rest ? 'Resting (no memory used)' : o.min ? 'Minimized' : o.el.classList.contains('act') ? 'Active' : 'Running'}</td><td>${o.ws || 1}</td><td style='text-align:right' title='estimated from the window'>${w.mb == null ? '—' : w.mb.toFixed(1) + ' MB'}</td><td><button class='sw'>Switch to</button> <button class='et'>End task</button></td>`;
+      tr.innerHTML = `<td></td><td></td><td>${o.rest ? 'Resting (no memory used)' : o.min ? 'Minimized' : o.el.classList.contains('act') ? 'Active' : 'Running'}</td><td>${o.ws || 1}</td><td style='text-align:right' title='estimated from the window'>${w.mb == null ? '—' : w.mb.toFixed(1) + ' MB'}</td><td><button class='sw'>Switch to</button> <button class='et'>End task</button></td>`;
       tr.children[0].textContent = (o.icon || '') + ' ' + (o.app && APPS[o.app] ? APPS[o.app].name : '—'); tr.children[1].textContent = o.el.querySelector('.t').textContent;
       tr.querySelector('.sw').onclick = () => o.focus();
       tr.querySelector('.et').onclick = () => { if (o === W) return; try { o.onclose = null } catch (e) {} o.close(); if (wins.includes(o)) { o.el.remove(); o.tb.remove(); wins.splice(wins.indexOf(o), 1) } notify('Task ended', o.el.querySelector('.t').textContent, {quiet: true}); draw() };
       tl.filter(x => x.t.W === o).forEach(x => {
-        const r = tb.insertRow(); r.innerHTML = ttUi`<td style='padding-left:22px'>🌐 Tab</td><td></td><td>Real tab</td><td></td><td style='text-align:right' title='JavaScript memory of the page'>${x.used == null ? '…' : fmtB(x.used)}</td><td><button class='sw'>Show</button> <button class='et'>End tab</button></td>`;
+        const r = tb.insertRow(); r.innerHTML = `<td style='padding-left:22px'>🌐 Tab</td><td></td><td>Real tab</td><td></td><td style='text-align:right' title='JavaScript memory of the page'>${x.used == null ? '…' : fmtB(x.used)}</td><td><button class='sw'>Show</button> <button class='et'>End tab</button></td>`;
         r.children[1].textContent = x.title + (x.url ? ' — ' + (webHost(x.url) || x.url) : '');
         r.querySelector('.sw').onclick = () => x.t.show(); r.querySelector('.et').onclick = () => { x.t.end(); setTimeout(draw, 200) };
       });
@@ -139,7 +139,7 @@ function taskmgr26() {
     if (!RD) return needRD();
     if (!procs) { B.textContent = 'Loading…'; return }
     const bar = document.createElement('div'); bar.className = 'rmrow'; bar.style.cssText = 'justify-content:flex-start;margin-bottom:6px';
-    bar.innerHTML = ttUi`<input class='tmf' placeholder='Find a process' aria-label='Find a process' style='flex:0 1 220px'><button class='tme' disabled>End process</button><button class='tmt2' disabled title='Ends it and every process it started (as in Windows XP)'>End process tree</button><button class='tmk' disabled title='Ends it at once, without letting it save or tidy up'>End now</button><span class='msg tmsel'></span>`;
+    bar.innerHTML = `<input class='tmf' placeholder='Find a process' aria-label='Find a process' style='flex:0 1 220px'><button class='tme' disabled>End process</button><button class='tmt2' disabled title='Ends it and every process it started (as in Windows XP)'>End process tree</button><button class='tmk' disabled title='Ends it at once, without letting it save or tidy up'>End now</button><span class='msg tmsel'></span>`;
     const f = bar.querySelector('.tmf'); f.value = filt; f.oninput = () => { filt = f.value; drawTable() };
     B.appendChild(bar);
     const wrap = document.createElement('div'); B.appendChild(wrap);
@@ -157,17 +157,17 @@ function taskmgr26() {
       const q = filt.trim().toLowerCase(), items = procs.items.filter(p => !q || (p.name + ' ' + p.cmd + ' ' + p.pid).toLowerCase().includes(q));
       const cols = [['name', 'Name'], ['pid', 'PID'], ['user', 'User'], ['cpu', 'CPU'], ['rss', 'Memory']];
       const t = document.createElement('table'); t.className = 'tmt tmp';
-      t.innerHTML = ttUi`<thead><tr>${cols.map(([k, n]) => ttUi`<th data-k='${k}' style='cursor:pointer${k != 'name' && k != 'user' ? ';text-align:right' : ''}'>${n}${sortK == k ? (sortUp ? ' ▲' : ' ▼') : ''}</th>`)}</tr></thead>`;
+      t.innerHTML = `<thead><tr>${cols.map(([k, n]) => `<th data-k='${k}' style='cursor:pointer${k != 'name' && k != 'user' ? ';text-align:right' : ''}'>${n}${sortK == k ? (sortUp ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>`;
       t.querySelectorAll('th').forEach(h => h.onclick = () => { if (sortK == h.dataset.k) sortUp = !sortUp; else { sortK = h.dataset.k; sortUp = sortK == 'name' || sortK == 'pid' } drawTable() });
       const cmp = (a, b) => { const x = a[sortK] == null ? -1 : a[sortK], y = b[sortK] == null ? -1 : b[sortK]; return (typeof x == 'string' ? x.localeCompare(y) : x - y) * (sortUp ? 1 : -1) };
       for (const k of TM_ORDER) {
         const g = items.filter(p => p.tag == k).sort(cmp); if (!g.length) continue;
         const tb = t.createTBody(), hr = tb.insertRow(), hc = hr.insertCell(); hc.colSpan = 5;
         const mem = g.reduce((a, p) => a + p.rss, 0), cpu = g.reduce((a, p) => a + (p.cpu || 0), 0);
-        hc.innerHTML = ttUi`<b></b> <span class='msg'></span>`; hc.firstChild.textContent = TM_KIND[k] || k; hc.lastChild.textContent = `${g.length} · ${cpu.toFixed(1)}% CPU · ${fmtB(mem)}`; hc.style.background = 'var(--bg2)';
+        hc.innerHTML = `<b></b> <span class='msg'></span>`; hc.firstChild.textContent = TM_KIND[k] || k; hc.lastChild.textContent = `${g.length} · ${cpu.toFixed(1)}% CPU · ${fmtB(mem)}`; hc.style.background = 'var(--bg2)';
         g.forEach(p => {
           const r = tb.insertRow(); r.dataset.pid = p.pid; r.style.cursor = 'pointer'; r.tabIndex = 0;
-          r.innerHTML = ttUi`<td></td><td style='text-align:right'>${p.pid}</td><td></td><td style='text-align:right'>${p.cpu == null ? '…' : p.cpu.toFixed(1) + '%'}</td><td style='text-align:right'>${p.rss ? fmtB(p.rss) : '—'}</td>`;
+          r.innerHTML = `<td></td><td style='text-align:right'>${p.pid}</td><td></td><td style='text-align:right'>${p.cpu == null ? '…' : p.cpu.toFixed(1) + '%'}</td><td style='text-align:right'>${p.rss ? fmtB(p.rss) : '—'}</td>`;
           const ty = p.name == 'chrome' && /--type=(\S+)/.exec(p.cmd);   /* Chromium's processes: say which kind */
           r.children[0].textContent = (p.prot ? '🔒 ' : '') + p.name + (ty ? ' · ' + ty[1].replace('-process', '') : p.tag == 'desktop' && p.name == 'chrome' ? ' · browser' : ''); r.children[2].textContent = p.user;
           r.onclick = () => pick(p); r.onkeydown = e => { if (e.key == 'Enter') pick(p); else if (e.key == 'Delete' && !p.prot) endProc(p, false, e.shiftKey) };
@@ -175,7 +175,7 @@ function taskmgr26() {
           r.oncontextmenu = e => { e.preventDefault(); pick(p); cmenu(e.clientX, e.clientY, [['End process', () => endProc(p, false), !p.prot], ['End process tree', () => endProc(p, false, true), !p.prot], ['End now', () => endProc(p, true), !p.prot]], {title: p.name + ' (' + p.pid + ')'}) };
         });
       }
-      wrap.replaceChildren(); wrap.appendChild(t); pick(procs.items.find(p => p.pid === sel));
+      wrap.innerHTML = ''; wrap.appendChild(t); pick(procs.items.find(p => p.pid === sel));
     }
     drawTable();
   }
@@ -191,20 +191,20 @@ function taskmgr26() {
       ['SSD buffer', m.ssd, 'An SSD without memory of its own borrows some of the computer\'s; it makes the drive faster.'],
       ['Compressed memory', m.compressed, 'What compressed memory itself takes to hold what was moved into it.'],
       ['Other drivers and kernel', m.other, 'Not itemised: mostly the graphics driver\'s spare pages (at most 64 MB), network buffers and what Linux takes while starting. Rudolf OS cannot measure these separately while the system is protected (Secure Boot).']];
-    el.replaceChildren();
+    el.innerHTML = '';
     for (const [n, v, why] of rows) { if (!v && n != 'Other drivers and kernel') continue;
       const r = document.createElement('div'); r.className = 'tmmrow'; r.title = why;
-      r.innerHTML = ttUi`<span></span><i><b></b></i><em></em>`; r.querySelector('span').textContent = n; r.querySelector('em').textContent = fmtB(v);
+      r.innerHTML = '<span></span><i><b></b></i><em></em>'; r.querySelector('span').textContent = n; r.querySelector('em').textContent = fmtB(v);
       r.querySelector('b').style.width = Math.max(1, Math.round(v * 100 / used)) + '%'; el.appendChild(r) }
     const f = document.createElement('div'); f.className = 'msg'; f.textContent = `${fmtB(used)} of ${fmtB(m.total)} is used; ${fmtB(m.available)} is available (free, and the file cache that can be given back). Point at a row for what it is.`; el.appendChild(f);
     /* 1.5.9: Clear cache, the same as game mode does at its start */
-    const cb = document.createElement('div'); cb.className = 'tmcc'; cb.innerHTML = ttUi`<button class='tmccb'>Clear cache</button> <span class='msg'></span>`; el.appendChild(cb);
+    const cb = document.createElement('div'); cb.className = 'tmcc'; cb.innerHTML = "<button class='tmccb'>Clear cache</button> <span class='msg'></span>"; el.appendChild(cb);
     const sp = cb.querySelector('span'); sp.textContent = Date.now() - tmCC.t < 15000 ? tmCC.msg : 'Frees the memory holding recently used files at once. Nothing is lost; files are read again when next used, so things may be a little slower for a moment.';
     cb.querySelector('button').onclick = async e => { e.target.disabled = true; try { const r = await rdPost('memory/dropcache'); tmCC = {t: Date.now(), msg: 'Cleared: ' + fmtB(r.freed) + ' more is free now.'}; sp.textContent = tmCC.msg } catch (x) { sp.textContent = x.message; e.target.disabled = false } };
   }
   function drawPerf() {
     const cards = document.createElement('div'); cards.className = 'tmcards';
-    const card = (t, v) => { const d = document.createElement('div'); d.className = 'tmcard'; d.innerHTML = ttUi`<small></small><b></b>`; d.querySelector('small').textContent = t; d.querySelector('b').textContent = v; cards.appendChild(d) };
+    const card = (t, v) => { const d = document.createElement('div'); d.className = 'tmcard'; d.innerHTML = '<small></small><b></b>'; d.querySelector('small').textContent = t; d.querySelector('b').textContent = v; cards.appendChild(d) };
     card(RD ? 'CPU' : 'Desktop load', L.cpu == null ? '—' : L.cpu.toFixed(0) + '%');
     card('Memory', L.mem == null ? '—' : fmtB(L.mem) + (L.memT ? ' of ' + fmtB(L.memT) : ''));
     if (RD) card('Network', fmtB(L.net || 0) + '/s');
@@ -218,10 +218,10 @@ function taskmgr26() {
     if (RD) { B.appendChild(h4('Network (received and sent, per second)')); B.appendChild(graph(hist.net, 'Network', '#34d399', 0, v => fmtB(v) + '/s')) }
   }
   async function drawSystem() {
-    const s = await getSys(); if (tab != 'system') return; B.replaceChildren();
+    const s = await getSys(); if (tab != 'system') return; B.innerHTML = '';
     const up = typeof sysuStatus == 'function' ? await sysuStatus().catch(() => null) : null;
     const sbs = typeof sbStatus == 'function' ? await sbStatus(true) : null;
-    const rb = document.createElement('div'); rb.className = 'rmrow'; rb.style.justifyContent = 'flex-end'; rb.innerHTML = ttUi`<button class='tmrf'>Refresh</button>`; rb.querySelector('.tmrf').onclick = () => getSys(true).then(() => draw(true)); B.appendChild(rb);
+    const rb = document.createElement('div'); rb.className = 'rmrow'; rb.style.justifyContent = 'flex-end'; rb.innerHTML = "<button class='tmrf'>Refresh</button>"; rb.querySelector('.tmrf').onclick = () => getSys(true).then(() => draw(true)); B.appendChild(rb);
     B.appendChild(h4('Rudolf OS'));
     B.appendChild(kv([['Version', RVER + ' (' + RVERDATE + ')'], up && ['Installed release', tmRel(up) || '—'],
       ['Started from', !RD ? 'a web browser' : s && s.kernel ? `${s.kernel.boot.toUpperCase()}, ${{cd: 'disc', usb: 'USB drive', sd: 'SD card', disk: 'internal disk or USB drive'}[s.kernel.media] || s.kernel.media}${s.kernel.live ? ' (live: changes are not kept)' : ''}${s.kernel.recovery ? ', recovery mode' : ''}` : '—'],
@@ -261,10 +261,10 @@ function taskmgr26() {
   }
   async function drawHw() {
     if (!RD) return needRD();
-    const s = await getSys(); if (tab != 'hw') return; B.replaceChildren();
+    const s = await getSys(); if (tab != 'hw') return; B.innerHTML = '';
     if (!s || s.error) { B.textContent = s ? s.error : '—'; return }
     /* 1.2.5: the guided check (hwcheck30.js) */
-    if (typeof hwCheck == 'function') { const d = document.createElement('div'); d.className = 'rmrow'; d.style.justifyContent = 'flex-start'; d.innerHTML = ttUi`<button class='pri hwcgo'>Check this computer…</button><span class='msg'></span>`;
+    if (typeof hwCheck == 'function') { const d = document.createElement('div'); d.className = 'rmrow'; d.style.justifyContent = 'flex-start'; d.innerHTML = `<button class='pri hwcgo'>Check this computer…</button><span class='msg'></span>`;
       d.lastChild.textContent = ' ' + (hwcLast() ? 'Last check: ' + hwcSummary() : 'Sound, microphone, network, USB, graphics and sleep, in about a minute.'); d.firstChild.onclick = () => hwCheck(); B.appendChild(d) }
     const c = s.cpu || {};
     B.appendChild(h4('Computer')); B.appendChild(kv([['Model', s.machine.trim() || 'not reported'], ['Firmware', s.firmware.trim() || 'not reported'], ['Started with', (s.kernel.boot || '').toUpperCase()]]));
@@ -277,18 +277,18 @@ function taskmgr26() {
     B.appendChild(details('Input devices (' + tmLines(s.input).length + ')', tmLines(s.input)));
   }
   function drawStart() {
-    const d = document.createElement('div'); d.innerHTML = ttUi`<label class='ck'><input type='checkbox' class='rs'> Reopen my apps when I sign in</label><h4 class='sh4'>Apps reopened at sign-in</h4><div class='sl'></div>`;
+    const d = document.createElement('div'); d.innerHTML = `<label class='ck'><input type='checkbox' class='rs'> Reopen my apps when I sign in</label><h4 class='sh4'>Apps reopened at sign-in</h4><div class='sl'></div>`;
     const rs = d.querySelector('.rs'); rs.checked = S.restore !== false; rs.onchange = () => { S.restore = rs.checked; if (SC) SC.restore = S.restore; persistS() };
     const list = ld(sessK(), []), sl = d.querySelector('.sl'); if (!list.length) sl.textContent = 'None yet.';
-    list.forEach(k => { const r = document.createElement('div'); r.className = 'acr'; r.innerHTML = ttUi`<span></span><button>Remove</button>`; r.firstChild.textContent = (APPS[k] ? APPS[k].icon + ' ' + APPS[k].name : k); r.lastChild.onclick = () => { svj(sessK(), ld(sessK(), []).filter(x => x != k)); draw() }; sl.appendChild(r) });
+    list.forEach(k => { const r = document.createElement('div'); r.className = 'acr'; r.innerHTML = '<span></span><button>Remove</button>'; r.firstChild.textContent = (APPS[k] ? APPS[k].icon + ' ' + APPS[k].name : k); r.lastChild.onclick = () => { svj(sessK(), ld(sessK(), []).filter(x => x != k)); draw() }; sl.appendChild(r) });
     B.appendChild(d);
   }
   function draw(full) {
     W.body.querySelectorAll('.tmtabs button').forEach(b => { b.classList.toggle('on', b.dataset.t == tab); b.setAttribute('aria-selected', b.dataset.t == tab) });
     /* the process list keeps its scroll position and the search box its focus while it refreshes */
-    if (tab == 'procs' && !full && B.querySelector('.tmp')) { const y = B.scrollTop, f = document.activeElement && document.activeElement.classList.contains('tmf'); B.replaceChildren(); drawProcs(); B.scrollTop = y; if (f) { const i = B.querySelector('.tmf'); i.focus(); i.setSelectionRange(i.value.length, i.value.length) } }
-    else if (tab == 'system' || tab == 'hw') { if (full) { B.textContent = 'Loading…'; (tab == 'system' ? drawSystem : drawHw)() } }
-    else { B.replaceChildren(); ({apps: drawApps, procs: drawProcs, perf: drawPerf, start: drawStart})[tab]() }
+    if (tab == 'procs' && !full && B.querySelector('.tmp')) { const y = B.scrollTop, f = document.activeElement && document.activeElement.classList.contains('tmf'); B.innerHTML = ''; drawProcs(); B.scrollTop = y; if (f) { const i = B.querySelector('.tmf'); i.focus(); i.setSelectionRange(i.value.length, i.value.length) } }
+    else if (tab == 'system' || tab == 'hw') { if (full) { B.innerHTML = 'Loading…'; (tab == 'system' ? drawSystem : drawHw)() } }
+    else { B.innerHTML = ''; ({apps: drawApps, procs: drawProcs, perf: drawPerf, start: drawStart})[tab]() }
     st.textContent = `${tmWins().length} window(s)${procs ? ' · ' + procs.items.length + ' processes' : ''} · ${RD ? 'Rudolf OS on this computer' : 'Rudolf OS in a browser'}`;
   }
   sample().then(() => draw(true));
@@ -383,7 +383,7 @@ async function sysReport(problem) {
 }
 function sysReportShow(text) {
   const o = document.createElement('div'); o.className = 'rmodal';
-  o.innerHTML = ttUi`<div class='rmbox' role='dialog' aria-label='System report' style='max-width:760px;width:90vw'><h3>System report</h3><textarea readonly style='width:100%;height:50vh;font:12px monospace;box-sizing:border-box'></textarea><div class='rmrow'><button class='sx'>Close</button></div></div>`;
+  o.innerHTML = `<div class='rmbox' role='dialog' aria-label='System report' style='max-width:760px;width:90vw'><h3>System report</h3><textarea readonly style='width:100%;height:50vh;font:12px monospace;box-sizing:border-box'></textarea><div class='rmrow'><button class='sx'>Close</button></div></div>`;
   o.querySelector('textarea').value = text; o.querySelector('.sx').onclick = () => o.remove(); document.body.appendChild(o); o.querySelector('textarea').select();
 }
 /* the address of a new issue on GitHub with the report filled in (the person reviews and submits it there). GitHub
@@ -407,12 +407,12 @@ function sysReportDialog(pre) {
   /* 1.5.7: pre {title, text, logs}: filled in by Blitzen's "Draft a report" (blitzdiag57.js) */
   pre = pre || {}; const logs = Array.isArray(pre.logs) ? pre.logs : [];
   const o = document.createElement('div'); o.className = 'rmodal';
-  o.innerHTML = ttUi`<div class='rmbox' role='dialog' aria-labelledby='srh' style='max-width:620px;width:92vw'>
+  o.innerHTML = `<div class='rmbox' role='dialog' aria-labelledby='srh' style='max-width:620px;width:92vw'>
     <h3 id='srh'>Report a problem</h3>
     <p class='msg'>Your report goes to the Rudolf OS issue tracker on GitHub, where it can be seen by anyone. You sign in to GitHub and send it there; nothing is sent before you do.</p>
     <label>Short title</label><input class='srt' maxlength='80' style='width:100%;box-sizing:border-box' placeholder='e.g. Sound stops after waking from sleep'>
     <label style='display:block;margin-top:8px'>What happened, and what were you doing?</label><textarea class='srw' style='width:100%;height:90px;box-sizing:border-box'></textarea>
-    ${logs.length ? ttUi`<label class='ck' style='margin-top:8px'><input type='checkbox' class='srl' checked> Include the ${logs.length} log line${logs.length > 1 ? 's' : ''} Blitzen read (account names, e-mail and network addresses are left out)</label>` : ''}
+    ${logs.length ? `<label class='ck' style='margin-top:8px'><input type='checkbox' class='srl' checked> Include the ${logs.length} log line${logs.length > 1 ? 's' : ''} Blitzen read (account names, e-mail and network addresses are left out)</label>` : ''}
     <label class='ck' style='margin-top:8px'><input type='checkbox' class='sri' checked> Include the system report (recommended: the state of the computer right now)</label>
     <div class='msg'>It contains the Rudolf OS version, how the computer started, the display, the hardware, memory, CPU, temperature, battery and storage figures, the services, the busiest processes, and recent warnings. It does not contain your name, files, passwords, web addresses, network addresses or network names. <a href='#' class='srv'>See the report</a></div>
     <div class='msg srm' style='color:#b45309'></div>
