@@ -7,6 +7,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Devices: **DVD and CD drives are recognized, and each disc going in is told** (1.6.4 Part 18, item 1; the HP desktop's report).
+  A disc with files opens read-only like a USB stick and its notification opens it in File Explorer; a DVD-Video, an audio CD and
+  a blank disc are told apart; ⏏ Eject (and the drive's own button) unmounts the disc first, then opens the tray, and never takes
+  the drive away as it does a USB drive. The drive stays root's and the cdrom group's, which no account is in: an account reads a
+  disc only through rudolfd, whose drives helper opens the drive read-only and hands it over. When no drive is seen, rudolfd's
+  `discs` says why, from what the disk ports answered (a port turned off in the firmware's setup, a cable, a controller without
+  a driver). Playing discs, the desktop's drive and AutoPlay follow in Part 18's next items. No new package: udev's cdrom_id was
+  already in the image (the build now stops without it).
 - Security: **Settings › Security › "Ask again before system changes"**, on all three desktops (1.6.4 Part 12, item 2): a switch,
   on by default, with a line under it saying what it does. Turning it off asks an administrator for that very change (so a script
   cannot turn it off quietly); turning it on asks nothing; a standard account sees it but cannot change it. Search in Settings finds

@@ -5142,6 +5142,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-wineold.inc"   /* 1.6.2: the Windows programs from before 1.5.9, brought into the account (plan-1.6.2 Part 40) */
 #include "rudolfd-format.inc"    /* 1.6.3: Format a USB stick (plan-1.6.3 Part 16) */
 #include "rudolfd-netportal.inc"   /* 1.6.3: networks that ask you to sign in first (plan-1.6.3 Part 24) */
+#include "rudolfd-discs.inc"     /* 1.6.4: DVD and CD drives and their discs (plan-1.6.4 Part 18, item 1) */
 /* 1.5.6: the downloads store at RUN/dl at start, then the account's binds again if rudolfd restarted during a session */
 static void dl_home_boot(void)
 {
@@ -5559,6 +5560,9 @@ static void api(struct req *r)
 	}
 	/* 1.5.3: every device no driver took (Settings > Devices > Not supported yet) */
 	if (!strcmp(p, "devices/unsupported")) { char *o = run_out("/usr/lib/rudolf/devplug unsupported json 2>/dev/null"); if (!o || o[0] != '{') { reply_err(r->fd, 500, "could not list the devices"); free(o); return; } reply(r->fd, 200, "application/json", o, strlen(o), NULL); free(o); return; }
+	/* 1.6.4 (plan-1.6.4 Part 18, item 1): the DVD and CD drives and their discs (rudolfd-discs.inc) */
+	if (!strcmp(p, "discs")) { char *o = run_out("/usr/lib/rudolf/devplug discs 2>/dev/null"); if (!o || o[0] != '{') { reply_err(r->fd, 500, "could not list the disc drives"); free(o); return; } reply(r->fd, 200, "application/json", o, strlen(o), NULL); free(o); return; }
+	if (!strncmp(p, "discs/", 6)) { api_discs(r, p + 6, post); return; }
 	if (!strcmp(p, "devices")) { char *o = run_out("/usr/lib/rudolf/devplug list 2>/dev/null"); if (!o || o[0] != '{') { reply_err(r->fd, 500, "could not list the devices"); free(o); return; } reply(r->fd, 200, "application/json", o, strlen(o), NULL); free(o); return; }
 	if (!strcmp(p, "job")) { api_job(r); return; }
 	if (!strncmp(p, "devlink", 7) && (!p[7] || p[7] == '/')) { api_devlink(r, p[7] ? p + 8 : "", post); return; }

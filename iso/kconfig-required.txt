@@ -78,6 +78,9 @@ BLK_DEV_NVME    y   start-up: NVMe drives
 VIRTIO_PCI      y   start-up: virtual machines' disks
 VIRTIO_BLK      y   start-up: virtio-blk disks
 SCSI_VIRTIO     y   start-up: virtio-scsi disks
+BLK_DEV_SR      y   discs: DVD and CD drives (/dev/srN; 1.6.4 Part 18, item 1)
+CDROM           y   discs: the drives' common layer (media changes, the tray, the TOC)
+UDF_FS          ym  discs: DVDs' file system (DVD-Video, data DVDs)
 USB_XHCI_HCD    y   start-up: USB 3 controllers (a start from a USB stick)
 USB_EHCI_HCD    y   start-up: USB 2 controllers
 USB_STORAGE     y   start-up: USB sticks

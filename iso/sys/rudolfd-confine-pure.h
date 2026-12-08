@@ -43,6 +43,7 @@ static const char *const CONFINE_PURE[] = {
 	NULL
 };
 static const char *const CONFINE_ROOTD[] = {
+	"discs/*",
 	"eject",
 	"fp/*",
 	"fw/*",
@@ -84,6 +85,7 @@ static const char *const CONFINE_START[] = {
 	"devices",
 	"devices/unsupported",
 	"devlink*",
+	"discs",
 	"disks",
 	"display",
 	"dl/*",

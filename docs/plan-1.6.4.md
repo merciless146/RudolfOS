@@ -1092,6 +1092,14 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    events (the `sr` driver's polling; `block.events_dfl_poll_msecs` if the drive does not report them). An account reads a
    disc through rudolfd (a new request, kept to the optical drives, in its request lists and confinement), never by being
    put in the `cdrom` group.
+   **Built** (branch `disc164-drive`, track H, 2026-12-08): udev's rule and mdev's line for `srN` (root's and the cdrom group's,
+   0660, no account in it), devplug's discs (the kinds: none, blank, audio, dvd-video, data; a disc with files mounted read-only;
+   the eject and the drive's button unmount first; the kernel's polling turned on where nothing else did), the build stopping
+   without `cdrom_id`, `60-cdrom_id.rules` or `60-block.rules`, rudolfd's `GET discs` (with why no drive is seen, from the disk
+   ports) and `GET discs/toc` through the drives helper's `disc-open` (the drive opened read-only and its descriptor handed over
+   a socket pair: Part 18's one way in, which item 4's reader will use). Tests: `discs164_t.sh`, `discopen164_t.sh`, and the
+   QEMU check `discs164_q.py` (item 7's first part: a SATA DVD drive, a data CD and a DVD-Video made in CI). The HP desktop's
+   missing `/dev/sr0` waits on its firmware setup and cables (Stage B, item 11); the `why` line says what to look at.
 2. **The drive in the desktop (Freebuff; Claude reviews the requests):** File Explorer and Computer show the drive, the
    disc's label and kind, and Eject (the button and the menu); a data disc opens like a USB stick, read-only.
 3. **Insert, recognize, offer (Freebuff; Claude reviews):** on a disc going in, its kind is told (DVD-Video: `VIDEO_TS`;
@@ -1218,7 +1226,9 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
     computers.
 10. **Part 3** -- fingerprints with a real reader, whenever one is at hand. Nothing else waits on it.
 11. **Part 18** -- the HP desktop's drive: a data disc, a music CD, a home-made DVD, then the libdvdcss package and a
-    store-bought DVD.
+    store-bought DVD. First (item 1, once a beta has it): whether `/dev/sr0` is there after the firmware's setup (F10: Storage ›
+    Device Configuration, Security › Device Security) and the cables are checked, and what `GET discs` says (its `ports` and
+    `why`) if it is still not.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and

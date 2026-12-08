@@ -34,6 +34,12 @@ KERNEL=="cdc-wdm[0-9]*|wwan[0-9]*|ttyUSB[0-9]*", GROUP="0", MODE="0660", ACTION!
 # plugged-in devices: USB devices identified, USB drives and SD cards mounted (devplug)
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", MODE="0660", ACTION=="add|remove", RUN+="/usr/lib/rudolf/udev-run /usr/lib/rudolf/devplug"
 SUBSYSTEM=="block", KERNEL=="sd[a-z]|sd[a-z][0-9]*|mmcblk[0-9]|mmcblk[0-9]p[0-9]*", GROUP="6", MODE="0660", ACTION=="add|change|remove", RUN+="/usr/lib/rudolf/udev-run /usr/lib/rudolf/devplug"
+# 1.6.4 (docs/plan-1.6.4.md Part 18, item 1): DVD and CD drives (SATA, IDE or USB) are root's and the cdrom group's (24: no
+# account is in it, so an account reads a disc only through rudolfd); a disc going in or coming out (change), the drive
+# plugged in or out, and its eject button (DISK_EJECT_REQUEST: 60-cdrom_id.rules locks the tray, so the button asks
+# instead of opening it, and its own cdrom_id --eject-media cannot open it while the disc is mounted): devplug mounts a
+# disc with files read-only under /media, tells its kind, and unmounts it before the tray opens
+SUBSYSTEM=="block", KERNEL=="sr[0-9]*", GROUP="24", MODE="0660", ACTION=="add|change|remove", RUN+="/usr/lib/rudolf/udev-run /usr/lib/rudolf/devplug"
 # Thunderbolt and USB4 devices: approved by themselves, kept, or asked about (1.5.4)
 SUBSYSTEM=="thunderbolt", ACTION!="bind|unbind", RUN+="/usr/lib/rudolf/udev-run /usr/lib/rudolf/thunderbolt plug"
 # a network adapter plugged in later gets an address as cables at start-up do (1.5.8)
