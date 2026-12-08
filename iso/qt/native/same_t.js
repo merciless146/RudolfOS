@@ -99,6 +99,13 @@ CASES.push({n: 'fly-net', set: {}, fly: 'net', parts: ['fly']});   /* (the netwo
 const PORTALNET = {ok: true, interfaces: [{name: 'wlan0', ip: '10.0.0.5/24', state: 'up', wireless: true, virtual: false, default: true, ssid: 'Cafe', rssi: -55}], portal: {state: 'signin', url: 'http://10.0.0.1/login', since: 1, network: 'wlan0 10.0.0.5'}};
 CASES.push({n: 'tray-portal', set: {}, rd: {net: PORTALNET}, parts: ['tray']});
 CASES.push({n: 'fly-net-portal', set: {}, rd: {net: PORTALNET}, fly: 'net', parts: ['fly']});
+/* 1.6.4 (plan-1.6.4 Part 16): connected, no internet (rudolfd's "none" with a reason): the icon's amber "!", the pop-up's "Connected, no
+   internet", its reason's line and Check again (noinet64.js); the Weather widget that cannot reach Open-Meteo, with the reason */
+const NOINET = {ok: true, interfaces: [{name: 'wlan0', ip: '192.168.43.7/24', state: 'up', wireless: true, virtual: false, default: true, ssid: 'Phone', rssi: -55}], portal: {state: 'none', url: '', since: 1, network: 'wlan0 192.168.43.7', why: 'refused'}};
+CASES.push({n: 'tray-noinet', set: {}, rd: {net: NOINET}, parts: ['bar', 'tray']});   /* (the network's icon is in the bar's part) */
+CASES.push({n: 'fly-net-noinet', set: {}, rd: {net: NOINET}, fly: 'net', parts: ['fly']});
+CASES.push({n: 'fly-net-noinet-dns', set: {}, rd: {net: Object.assign({}, NOINET, {portal: Object.assign({}, NOINET.portal, {why: 'nodns'})})}, fly: 'net', parts: ['fly']});
+CASES.push({n: 'widgets-noinet', set: {}, more: {['bd95widgets:' + ACCT]: [{t: 'weather', x: 1100, y: 30, txt: ''}], bd95wloc: {lat: 52.52, lon: 13.41, name: 'Berlin, Land Berlin, Germany', cc: 'DE'}}, rd: {net: NOINET, wxfail: 1}, wg: 1, parts: ['wg0']});
 /* (1.6.2 Part 33: the VPNs' rows after the adapters, vpn62.js vpnRows and rudolf-native.c fl_net: one on and connected, one off) */
 const VPNS = {ok: true, wireguard: true, active: 'v00000001', me: {name: 'Ann', admin: true, child: false, signedIn: true}, vpns: [
   {id: 'v00000001', name: 'Home', type: 'wireguard', policy: 'everyone', on: true, state: 'connected', by: 'Ann', mayOn: true, mayOff: true, why: ''},
@@ -257,7 +264,7 @@ const only = ONLY ? ONLY.split(',') : null;
 // ---- Standard: the page in Chromium
 let BR;
 const micSet = c => { fs.writeFileSync(path.join(D, 'mic'), JSON.stringify(c.mic || [])); if (c.mic) cp.execSync(`curl -s --noproxy '*' -X POST -H 'X-Rudolf-Token: tok160same' '${BASE}/api/mic?muted=${c.micmuted ? 1 : 0}'`) };
-const rdSet = c => { for (const k of ['deb', 'ai', 'net', 'engine', 'vpn']) { const f = path.join(D, k); if (c.rd && c.rd[k]) fs.writeFileSync(f, JSON.stringify(c.rd[k])); else try { fs.unlinkSync(f) } catch (e) {} } };
+const rdSet = c => { for (const k of ['deb', 'ai', 'net', 'engine', 'vpn', 'wxfail']) { const f = path.join(D, k); if (c.rd && c.rd[k]) fs.writeFileSync(f, JSON.stringify(c.rd[k])); else try { fs.unlinkSync(f) } catch (e) {} } };
 async function stdCase(c) {
   fs.writeFileSync(path.join(D, 'std-on'), '');   /* (rudolfd's events Standard's while its case runs: same_rd.py, the native shell's events thread since #410) */
   XTRA.std = {}; XTRA.nat = {};
@@ -266,7 +273,7 @@ async function stdCase(c) {
   await ctx.clock.install({time: new Date('2026-11-14T09:41:00Z')});
   /* (nothing from outside: the internet's check answers, as on a connected computer, the rest is refused) */
   await ctx.route(u => !/^https?:\/\/127\.0\.0\.1/.test(u.href), r => /generate_204/.test(r.request().url()) ? r.fulfill({status: 204, body: ''}) :
-    /api\.open-meteo\.com\/v1\/forecast/.test(r.request().url()) ? r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(WX)}) : r.abort());
+    /api\.open-meteo\.com\/v1\/forecast/.test(r.request().url()) && !(c.rd && c.rd.wxfail) ? r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(WX)}) : r.abort());
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(BASE + '/'); await p.waitForFunction(() => typeof userLogin == 'function' && document.getElementById('login') && getComputedStyle(document.getElementById('login')).display != 'none', null, {timeout: 60000});
   await p.clock.runFor(1500); await wait(500);
@@ -411,6 +418,8 @@ async function natCase(c, s) {
     await wait(2000); xdo("type --delay 40 '" + PW.replace(/'/g, "'\\''") + "'"); xdo('key Return');
     await until(() => nst('user') == 'Ann' && nst('signin') == '0', 30000); await wait(2500);
   } else await natSettle(c);
+  /* (1.6.4 Part 16: a case's own network read by the running shell's tray, every 10 s, before its pictures: noinet's cases one after another) */
+  if (c.rd && c.rd.net && NP) { const g = () => (calls().match(/^GET net$/mg) || []).length, n0 = g(); await until(() => g() > n0, 15000); await wait(600) }
   // (what is open from before goes)
   xdo('mousemove ' + W / 2 + ' ' + Math.round(H / 3)); await wait(300);
   if (c.act == 'menu') { const h = nhit('start'); if (h) xdo('mousemove ' + h.join(' ') + ' click 1'); await until(() => nst('menu') == '1', 5000); xdo('mousemove ' + W / 2 + ' ' + Math.round(H / 3)); await wait(800)

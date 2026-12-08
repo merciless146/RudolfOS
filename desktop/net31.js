@@ -15,7 +15,7 @@ async function net31Poll(){if(!RD)return;let n;try{n=await rd('net')}catch(e){re
 /* the icon (netUpd hands over to this once the real network is known) */
 function net31Upd(){const B=$('#net');if(!B)return;const i=N31.cur,type=i?(i.cellular?'cell':i.wireless?'wifi':'wired'):N31.ifs.some(x=>x.wireless)||!N31.ifs.length?'wifi':'wired';
  let st='off',txt='Not connected';
- if(i&&navigator.onLine!==false){if(NETST.inet===false){st='limited';txt=net31Desc(i).replace(' — connected',' — connected, no internet access detected')}else{st='on';txt=net31Desc(i)}}
+ if(i&&navigator.onLine!==false){if(typeof np64No=='function'&&np64No()){st='limited';txt=np64Tip(i)}else if(NETST.inet===false){st='limited';txt=net31Desc(i).replace(' — connected',' — connected, no internet access detected')}else{st='on';txt=net31Desc(i)}}
  else if(i){txt='The device is offline'}
  const col=st=='on'?'#34d399':st=='limited'?'#fbbf24':'#9ca3af',dim='#4b5563';
  let svg;
@@ -28,7 +28,7 @@ function net31Upd(){const B=$('#net');if(!B)return;const i=N31.cur,type=i?(i.cel
  B.title=txt+(i&&i.wireless&&i.rssi!=null?' · signal '+['weak','fair','good'][net31Bars(i.rssi)-1]:'')+(i&&i.cellular&&i.signal!=null?' · signal '+i.signal+' %':'')+(i&&i.ip?' · '+i.ip.replace(/\/\d+$/,''):'');B.setAttribute('aria-label',B.title);B.dataset.st=st;B.dataset.type=type;
  const p=document.querySelector('.np31');if(p)net31Fill(p)}
 /* the popup: the real adapters */
-function net31Fill(p){const i=N31.cur;p.querySelector('.nps').textContent=i?(NETST.inet===false?'Connected — no internet access detected':'Connected'):'Not connected';
+function net31Fill(p){const i=N31.cur;p.querySelector('.nps').textContent=i?(typeof np64No=='function'&&np64No()?'Connected, no internet':NETST.inet===false?'Connected — no internet access detected':'Connected'):'Not connected';
  const L=p.querySelector('.npl');L.innerHTML='';
  N31.ifs.forEach(a=>{const r=document.createElement('div');r.className='npr'+(a===i?' on':'');r.style.cursor='default';r.innerHTML="<span></span><b></b><i></i>";
   r.children[0].textContent=a.wireless||a.cellular?'📶':'🔌';r.children[1].textContent=a.cellular?'Mobile data'+(net31Cell(a)?' · '+net31Cell(a):''):a.wireless?'Wi-Fi'+(a.ssid&&a.ip?' · '+(typeof wfDecode=='function'?wfDecode(a.ssid):a.ssid):''):'Ethernet ('+a.name+')';

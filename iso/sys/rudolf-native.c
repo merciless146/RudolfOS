@@ -122,6 +122,8 @@ static int LOCKED;
 /* the tray */
 static int NET_CELL, NET_SIG = -1;   /* (1.6.0 Part 5: mobile data in use, its signal 0-100: net31.js's bars) */
 static int NET_PORTAL; static char NET_PURL[1024];   /* 1.6.3 (Part 24): the network asks you to sign in first (net/status's portal: netportal63.js), and its page */
+static int NET_NOINET; static char NET_WHY[12], NET_TIP[240]; static gint64 NET_CK;   /* 1.6.4 (Part 16, noinet64.js): no internet on the network in use (rudolfd's "none" and its reason), the icon's tooltip, Check again's start (µs) */
+static void wx_draw(void); static void fl_redraw_net(void); static const char *net_why_line(void);
 static int NET_RSSI = 1, NET_UP = -1, NET_WIFI, VOL = -1, MUTED, BAT = -1, CHARGING, MIC_N = 0, MIC_MUTED;   /* (MIC_N: apps using a microphone, call59.js) */ static char NET_DESC[200];   /* (net31.js net31Desc of the network used) */
 
 /* where windows go: below the development link's banner, beside the taskbar */
@@ -2664,7 +2666,7 @@ static void ic_net(cairo_t *cr, double x, double y, int filt)
 {
 	cairo_save(cr); cairo_translate(cr, x, y); cairo_scale(cr, 22 / 24.0, 22 / 24.0);
 	int st = NET_UP > 0 ? 2 : 0;   /* on, else off */
-	RGBA col = st == 2 ? cx("#34d399", 1) : cx("#9ca3af", 1), dim = cx("#4b5563", 1);
+	RGBA col = st == 2 ? cx(NET_NOINET ? "#fbbf24" : "#34d399", 1) : cx("#9ca3af", 1), dim = cx("#4b5563", 1);   /* (1.6.4 Part 16: no internet, net31.js's "limited": amber) */
 	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND); cairo_set_line_join(cr, CAIRO_LINE_JOIN_MITER); cairo_set_line_width(cr, 2);
 	if (NET_CELL) {   /* (1.6.0 Part 5: net31.js's four bars from the modem's signal) */
 		int bars = st != 2 ? 0 : NET_SIG < 0 ? 4 : NET_SIG > 75 ? 4 : NET_SIG > 50 ? 3 : NET_SIG > 25 ? 2 : NET_SIG > 0 ? 1 : 0;
@@ -2680,6 +2682,10 @@ static void ic_net(cairo_t *cr, double x, double y, int filt)
 		for (int k = 0; k < 3; k++) { cairo_move_to(cr, 9 + 3 * k, 7); cairo_line_to(cr, 9 + 3 * k, 9); } cairo_stroke(cr);
 	}
 	if (st == 0) { cairo_set_line_width(cr, 2.4); cairo_move_to(cr, 3, 3); cairo_line_to(cr, 21, 21); filt_src(cr, cx("#ef4444", 1), filt); cairo_stroke(cr); }
+	else if (NET_NOINET) {   /* 1.6.4 (Part 16, net31.js's "limited" mark): no internet: an amber "!" */
+		cairo_arc(cr, 19, 5, 4.2, 0, 2 * M_PI); filt_src(cr, cx("#f59e0b", 1), filt); cairo_fill(cr);
+		cairo_set_line_width(cr, 1.6); cairo_move_to(cr, 19, 3); cairo_line_to(cr, 19, 5.6); filt_src(cr, cx("#111111", 1), filt); cairo_stroke(cr);
+		cairo_arc(cr, 19, 7.2, .9, 0, 2 * M_PI); cairo_fill(cr); }
 	else if (NET_PORTAL) {   /* 1.6.3 (Part 24, netportal63.js NP63_MARK): the network asks you to sign in: a blue mark, an arrow */
 		cairo_arc(cr, 19, 5, 4.6, 0, 2 * M_PI); filt_src(cr, cx("#2563eb", 1), filt); cairo_fill(cr);
 		cairo_set_line_width(cr, 1.4); cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND); cairo_move_to(cr, 16.6, 5); cairo_line_to(cr, 21, 5); cairo_move_to(cr, 19.3, 3.2); cairo_line_to(cr, 21, 5); cairo_line_to(cr, 19.3, 6.8);
@@ -4289,6 +4295,17 @@ static void tray_load(void)
 	{ JV *pt = jprop(v, "portal"); char ps[12] = ""; jstr(pt, "state", ps, sizeof ps); NET_PORTAL = up && !strcmp(ps, "signin"); NET_PURL[0] = 0; if (NET_PORTAL) jstr(pt, "url", NET_PURL, sizeof NET_PURL);
 		char *c = NET_PORTAL ? strstr(NET_DESC, " — connected") : NULL;
 		if (c) { char t[200]; snprintf(t, sizeof t, "%.*s — connected, the network asks you to sign in%s", (int)(c - NET_DESC), NET_DESC, c + strlen(" — connected")); snprintf(NET_DESC, sizeof NET_DESC, "%s", t); } }
+	/* 1.6.4 (Part 16, noinet64.js np64No, np64Tip): "none" with a reason on the network in use: no internet */
+	{ JV *pt = jprop(v, "portal"); char ps[12] = "", w[12] = ""; jstr(pt, "state", ps, sizeof ps); jstr(pt, "why", w, sizeof w);
+		int ok = !strcmp(ps, "none") && (!strcmp(w, "refused") || !strcmp(w, "nodns") || !strcmp(w, "noroute") || !strcmp(w, "timeout"));
+		if (!up || !ok) w[0] = 0; int was = strcmp(w, NET_WHY) != 0; NET_NOINET = up && ok; snprintf(NET_WHY, sizeof NET_WHY, "%s", w); NET_TIP[0] = 0;
+		if (NET_NOINET && pick >= 0) { JV *o = jat(ifs, pick); char nm[64] = "", ss[160] = "", dec[160] = "", ca[64] = "", te[16] = ""; jstr(o, "name", nm, sizeof nm); jstr(o, "ssid", ss, sizeof ss); jstr(o, "carrier", ca, sizeof ca); jstr(o, "tech", te, sizeof te);
+			{ int j = 0; for (const char *c = ss; *c && j < (int)sizeof dec - 1; c++) { if (*c == '\\' && c[1]) { c++; if (*c == 'x' && g_ascii_isxdigit(c[1]) && g_ascii_isxdigit(c[2])) { dec[j++] = (char)(g_ascii_xdigit_value(c[1]) * 16 + g_ascii_xdigit_value(c[2])); c += 2; }
+					else dec[j++] = *c == 'n' ? '\n' : *c == 'r' ? '\r' : *c == 't' ? '\t' : *c == 'e' ? 27 : *c; } else dec[j++] = *c; } dec[j] = 0; }
+			if (jbool(o, "cellular")) snprintf(NET_TIP, sizeof NET_TIP, "Connected to mobile data%s%s%s%s%s, no internet", ca[0] || te[0] ? " (" : "", ca, ca[0] && te[0] ? " · " : "", te, ca[0] || te[0] ? ")" : "");
+			else if (jbool(o, "wireless")) snprintf(NET_TIP, sizeof NET_TIP, "Connected to %s, no internet", dec[0] ? dec : "Wi-Fi");
+			else snprintf(NET_TIP, sizeof NET_TIP, "Connected to Ethernet (%s), no internet", nm); }
+		if (was) { wx_draw(); fl_redraw_net(); } }
 	NET_UP = v ? up : -1; NET_WIFI = wifi; jfree(v);
 	v = jget("/api/volume"); if (v && jbool(v, "ok")) { VOL = (int)jnum(v, "volume", -1); MUTED = jbool(v, "muted"); } else VOL = -1; jfree(v);
 	/* the battery as the page reads it (power31.js: rudolfd's power/status, its "battery" and "ac") */
@@ -5550,7 +5567,8 @@ static void cal_month(int *y, int *mo, int *d, int *st, int *n)
 	*y = g_date_time_get_year(t); *mo = g_date_time_get_month(t); *d = g_date_time_get_day_of_month(t); g_date_time_unref(t); g_date_time_unref(n0); g_time_zone_unref(tz);
 	GDate *f = g_date_new_dmy(1, *mo, *y); *st = g_date_get_weekday(f) % 7; *n = g_date_get_days_in_month(*mo, *y); g_date_free(f);
 }
-static const char WXERR[] = "Weather needs an internet connection. Trying again…";
+/* (1.6.4 Part 16, noinet64.js np64Wx: with no internet on the network in use, the reason after it) */
+static const char *wx_err(void) { static char t[300]; const char *w = net_why_line(); snprintf(t, sizeof t, "Weather needs an internet connection. Trying again…%s%s", *w ? " " : "", w); return t; }
 static int wrap_lines(const char *t, const char *fam, int wt, double px, double w)
 {
 	PangoLayout *pl = css_layout(scr(), t, fam, wt, px); pango_layout_set_width(pl, (int)(w * PANGO_SCALE)); pango_layout_set_wrap(pl, PANGO_WRAP_WORD_CHAR);
@@ -5565,7 +5583,7 @@ static double wg_body(const Wg *w)
 	if (!strcmp(w->t, "mon")) return 3 * l13;
 	if (WX_ST == 2) return lh_of(UIFAM, 300, 34) + 2 * l13;
 	if (WX_ST == 1) return lh_of(UIFAM, 400, 15) + l13;
-	if (WX_ST == 3) return wrap_lines(WXERR, UIFAM, 400, 13, bw) * l13;
+	if (WX_ST == 3) return wrap_lines(wx_err(), UIFAM, 400, 13, bw) * l13;
 	return l13;
 }
 static double wg_h(const Wg *w) { return 6 + lh_of(UIFAM, 400, 11) + 6 + 4 + wg_body(w) + 12; }
@@ -5662,7 +5680,7 @@ static void wg_render(int i)
 		cairo_push_group(cr); css_text(cr, WX_L, UIFAM, 400, 13, cx0, cy0 + l34 + l13, l13, ink, 0); cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .75); }
 	else if (WX_ST == 1) { double l15 = lh_of(UIFAM, 400, 15); css_text(cr, "⛅ Where are you?", UIFAM, 400, 15, cx0, cy0, l15, ink, 0);
 		cairo_push_group(cr); css_text(cr, "Click to choose your city.", UIFAM, 400, 13, cx0, cy0 + l15, l13, ink, 0); cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, .8); }
-	else if (WX_ST == 3) { PangoLayout *pl = css_layout(cr, WXERR, UIFAM, 400, 13); pango_layout_set_width(pl, (int)(cw * PANGO_SCALE)); pango_layout_set_wrap(pl, PANGO_WRAP_WORD_CHAR);
+	else if (WX_ST == 3) { PangoLayout *pl = css_layout(cr, wx_err(), UIFAM, 400, 13); pango_layout_set_width(pl, (int)(cw * PANGO_SCALE)); pango_layout_set_wrap(pl, PANGO_WRAP_WORD_CHAR);
 		double a, d; css_metrics(pl, &a, &d); srca(cr, ink);
 		for (int l = 0; l < pango_layout_get_line_count(pl); l++) { cairo_move_to(cr, cx0, round(cy0 + l * l13 + a)); pango_cairo_show_layout_line(cr, pango_layout_get_line_readonly(pl, l)); }
 		g_object_unref(pl); }
@@ -6909,22 +6927,44 @@ static void fl_place_over(const double *B, int top)
 	if (tb_side() == 1) { FLX = bx + bw + 8; FLY = by; } else if (tb_side() == 2) { FLX = bx - FLW - 8; FLY = by; }   /* (flyPlace: beside a bar at the left or the right) */
 	FLX = fmax(4, fmin(vw - FLW - 4, FLX)); FLY = fmax(4, fmin(vh - FLH - 4, FLY));
 }
+/* 1.6.4 (Part 16, noinet64.js NP64_WHY): the reason's plain line */
+static const char *net_why_line(void)
+{
+	return !strcmp(NET_WHY, "refused") ? "This network is not passing traffic to the internet. On a phone's hotspot, check that its plan allows hotspot data." :
+	       !strcmp(NET_WHY, "nodns") ? "This network's name service is not answering." : !strcmp(NET_WHY, "noroute") ? "This network gave no way out to the internet." :
+	       !strcmp(NET_WHY, "timeout") ? "Nothing is answering: the signal may be weak, or the network may be blocking this computer." : "";
+}
+/* (noinet64.js np64Check: rudolfd checks now, 8 s at most; the answer read every 2 s for 12 s, "Checking…" meanwhile) */
+static int net_checking(void) { return NET_CK && g_get_monotonic_time() - NET_CK < 12 * G_USEC_PER_SEC; }
+static gboolean net_check_tick(gpointer d)
+{
+	int n = GPOINTER_TO_INT(d); tray_load(); int more = n < 6 && NET_NOINET; if (!more) NET_CK = 0;
+	fl_redraw_net(); if (more) g_timeout_add_seconds(2, net_check_tick, GINT_TO_POINTER(n + 1)); return G_SOURCE_REMOVE;
+}
+static void net_check(void)
+{
+	if (net_checking()) return; NET_CK = g_get_monotonic_time();
+	http("POST", "/api/net/portal?check=1", NULL, 0, NULL); fl_redraw_net(); g_timeout_add_seconds(2, net_check_tick, GINT_TO_POINTER(1));
+}
 /* the network (.np: 330 px of content, 10 px 12 px around it, 12 px type) */
 static void fl_net(cairo_t *cr, int draw, int dark, int top)
 {
 	double l12 = fl_lh(cr, 400, 12), l13 = fl_lh(cr, 400, 13), l11 = fl_lh(cr, 400, 11); const NetIf *wl = NULL; for (int i = 0; i < NNIF && !wl; i++) if (NIF[i].wireless) wl = &NIF[i];
 	char msg[200] = ""; if (wl && !NWTOOLS) snprintf(msg, sizeof msg, "This system has no Wi-Fi tools; update Rudolf OS or use a network cable.");
 	char ml[6][320]; int nm = msg[0] ? css_wrap(cr, msg, UIFAM, 400, 13, 330, ml, 6) : 0; double mh = nm ? fmax(18, nm * l13) : 0;
+	/* 1.6.4 (Part 16, noinet64.js np64Fill): no internet: the reason's line under "Connected, no internet" (.npw: 12 px, margin -2px 0 6px) */
+	int noi = NET_NOINET && NCUR >= 0; char wl2[4][320]; int nw = noi ? css_wrap(cr, net_why_line(), UIFAM, 400, 12, 330, wl2, 4) : 0; double wh = nw ? -2 + nw * l12 + 6 : 0;
 	double rows = (NNIF ? NNIF * (10 + l12) : l12) + NVPN * (10 + l12), bh = 2 + 6 + l12;   /* (1.6.2 Part 33: the VPNs' rows after the adapters) */
 	/* (placed as the page places it: by flyPlace before the Wi-Fi's part is filled in, so it grows downwards from there) */
-	FLW = 330 + 24 + 2; FLH = 1 + 10 + l12 + 2 + l12 + 6 + rows + 8 + bh + 10 + 1; fl_place_over(NETB, top); FLH += nm ? 10 + mh : 0;   /* (an empty Wi-Fi part: its margin and the buttons' one as one) */
+	FLW = 330 + 24 + 2; FLH = 1 + 10 + l12 + 2 + l12 + 6 + wh + rows + 8 + bh + 10 + 1; fl_place_over(NETB, top); FLH += nm ? 10 + mh : 0;   /* (an empty Wi-Fi part: its margin and the buttons' one as one) */
 	if (!draw) return;
 	Box b; memset(&b, 0, sizeof b); b.bg = cx("#ffffff", 1); b.bw = 1; b.bc = cx(dark ? "#334155" : "#d1d5db", 1); b.rad = 10; shd_add(&b, 0, 10, 26, cx("#000000", .3), 0); box_paint(cr, FLX, FLY, FLW, FLH, &b);
 	RGBA ink = cx("#111111", 1); double x = FLX + 13, y = FLY + 11;
 	css_text(cr, "Network", UIFAM, 700, 12, x, y, l12, ink, 0); y += l12 + 2;
-	{ char st[200]; snprintf(st, sizeof st, "%s", NCUR >= 0 ? (NET_PORTAL ? "Connected — this network asks you to sign in" : "Connected") : "Not connected");   /* (1.6.3: netportal63.js np63Fill) */
+	{ char st[200]; snprintf(st, sizeof st, "%s", NCUR >= 0 ? (noi ? "Connected, no internet" : NET_PORTAL ? "Connected — this network asks you to sign in" : "Connected") : "Not connected");   /* (1.6.3: netportal63.js np63Fill; 1.6.4: noinet64.js) */
 		for (int i = 0; i < NVPN; i++) if (VPNR[i].on) { size_t L = strlen(st); snprintf(st + L, sizeof st - L, " · VPN: %s", VPNR[i].name); break; }   /* (vpnRows: the header says so) */
 		css_text(cr, st, UIFAM, 400, 12, x, y, l12, cx("#4b5563", 1), 330); } y += l12 + 6;
+	if (nw) { y -= 2; for (int i = 0; i < nw; i++) css_text(cr, wl2[i], UIFAM, 400, 12, x, y + i * l12, l12, cx("#4b5563", 1), 0); y += nw * l12 + 6; }
 	if (!NNIF) { css_text(cr, "No network adapter was found.", UIFAM, 400, 12, x, y, l12, cx("#6b7280", 1), 0); y += l12; }
 	for (int i = 0; i < NNIF; i++) { const NetIf *f = &NIF[i]; int on = i == NCUR; char key[16]; snprintf(key, sizeof key, "row:%d", i); double rh = 10 + l12;
 		RGBA bg = on ? ca(accent(), 1) : fl_hov(key) ? ca(accent(), .18) : (RGBA){0, 0, 0, 0};
@@ -6948,7 +6988,9 @@ static void fl_net(cairo_t *cr, int draw, int dark, int top)
 	if (nm) { RGBA mc = dark ? cx("#94a3b8", 1) : ink;   /* (the page's .msg: html.dark .msg's grey, else the pop-up's own ink) */
 		y += 10; for (int i = 0; i < nm; i++) css_text(cr, ml[i], UIFAM, 400, 13, x, y + i * l13, l13, mc, 0); y += mh; }
 	y += 8; { double tw = css_width(cr, "Network Settings…", UIFAM, 400, 12) + 22; fl_button_px(cr, "Network Settings…", 12, x + 330 - tw, y, tw, bh, fl_hov("npo"), 0); fl_btn("npo", x + 330 - tw, y, tw, bh);
-		if (NET_PORTAL && NCUR >= 0) { double sw = css_width(cr, "Sign in…", UIFAM, 400, 12) + 22, sx = x + 330 - tw - 6 - sw; fl_button_px(cr, "Sign in…", 12, sx, y, sw, bh, fl_hov("npsg"), 0); fl_btn("npsg", sx, y, sw, bh); } }   /* (1.6.3: Sign in…, before Network Settings…) */
+		if (NET_PORTAL && NCUR >= 0) { double sw = css_width(cr, "Sign in…", UIFAM, 400, 12) + 22, sx = x + 330 - tw - 6 - sw; fl_button_px(cr, "Sign in…", 12, sx, y, sw, bh, fl_hov("npsg"), 0); fl_btn("npsg", sx, y, sw, bh); }
+		else if (noi) { int ck = net_checking(); const char *l = ck ? "Checking…" : "Check again"; double sw = css_width(cr, l, UIFAM, 400, 12) + 22, sx = x + 330 - tw - 6 - sw;   /* (1.6.4: Check again, before Network Settings…) */
+			fl_button_px(cr, l, 12, sx, y, sw, bh, !ck && fl_hov("npck"), 0); if (ck) { cairo_save(cr); cairo_rectangle(cr, sx, y, sw, bh); cairo_set_source_rgba(cr, 1, 1, 1, .5); cairo_fill(cr); cairo_restore(cr); } else fl_btn("npck", sx, y, sw, bh); } }   /* (1.6.3: Sign in…, before Network Settings…) */
 }
 /* 1.6.3 (Part 24, netportal63.js np63Signin): the network's sign-in window: Oracle's window at the page the network sent the check to
    (else Firefox's own, which such a network sends to its own), with a part of its own, new each time (in memory, given nothing) */
@@ -7094,6 +7136,7 @@ static void fl_close(void)
 	if (FLWIN && gtk_widget_get_visible(FLWIN)) { gdk_seat_ungrab(gdk_display_get_default_seat(gdk_display_get_default())); gtk_widget_hide(FLWIN); pop_gone(FLBG, FLWX, FLWY); }
 	FL_GRAB = 0; if (FLBG) { g_object_unref(FLBG); FLBG = NULL; } FLK = FL_NONE; FLHOV = FLPRESS = -1; FLDRAG = 0; state_write();
 }
+static void fl_redraw_net(void) { if (FLK == FL_NET && FLAREA) fl_resize(); state_write(); }   /* (1.6.4 Part 16: the network's pop-up again, its reason's line and Check again) */
 static void fl_volume_set(const char *q) { char p[80]; snprintf(p, sizeof p, "/api/volume?%s", q); JV *v = NULL; GByteArray *b; if (http("POST", p, NULL, 0, &b) == 200 && b) { v = jparse((char *)b->data); }
 	if (b) g_byte_array_free(b, TRUE); if (v && jbool(v, "ok")) { VOL = FLVOL = (int)jnum(v, "volume", FLVOL); MUTED = FLMUTE = jbool(v, "muted"); bar_redraw(); } jfree(v); }
 static void fl_range(double px) { double x = (px + FLWX) / Z; int v = FLVOL;
@@ -7163,6 +7206,7 @@ static void fl_act(const char *k, int dbl)
 	else if (!strcmp(k, "sounds")) { fl_close(); tb_settings("vol"); return; }
 	else if (!strcmp(k, "npo")) { fl_close(); tb_settings("net"); return; }   /* (the network's Network Settings…) */
 	else if (!strcmp(k, "npsg")) { fl_close(); portal_signin(); return; }   /* (1.6.3: the network's Sign in…) */
+	else if (!strcmp(k, "npck")) { net_check(); }   /* (1.6.4 Part 16: Check again) */
 	else if (!strncmp(k, "vpn:", 4)) { vpn_click(atoi(k + 4)); return; }   /* (1.6.2 Part 33: a VPN's row) */
 	else if (!strcmp(k, "qs:8")) { air_set(!AIR_ON); }
 	else if (!strcmp(k, "qs:9")) { mob_set(!MOB_ON); }
@@ -9882,6 +9926,7 @@ static void state_write(void)
 	g_string_append_printf(s, "dialog %s %s|%s\n", DGK == DLG_RENAME ? "rename" : DGK == DLG_OPENWITH ? "openwith" : "-", DGK ? DGNAME : "-", DGMSG); g_string_append_printf(s, "dialognew %s\ndialogval %s|%d\n", DGK == DLG_RENAME && DGNEW[0] ? DGNEW : "-", DGK == DLG_RENAME ? DGVAL : "-", DGBUSY);
 	for (int i = 0; DGK && i < NDGB; i++) g_string_append_printf(s, "dgbtn %d %d %d\n", i, (int)lround((DGB[i].x + DGB[i].w / 2) * Z), (int)lround((DGB[i].y + DGB[i].h / 2) * Z));
 	if (MENU && gtk_widget_get_visible(MENU)) g_string_append_printf(s, "mbox %d %d %d %d\n", (int)lround(MBX * Z), (int)lround(MBY * Z), (int)lround(MBW * Z), (int)lround(MBH * Z));   /* (the start menu's box, for the tests) */
+	if (NET_NOINET) g_string_append_printf(s, "noinet %s %s%s\n", NET_WHY, NET_TIP, net_checking() ? " (checking)" : "");   /* (1.6.4 Part 16: no internet, the reason, the icon's tooltip) */
 	if (FLK) { g_string_append_printf(s, "fly %s %d %d %d %d %d-%02d %d %d\n", FLK == FL_CAL ? "cal" : FLK == FL_VOL ? "vol" : FLK == FL_NET ? "net" : FLK == FL_QS ? "qs" : FLK == FL_BRI ? "bri" : "nc", (int)lround(FLX * Z), (int)lround(FLY * Z), (int)lround(FLW * Z), (int)lround(FLH * Z), FL_Y, FL_M, FLVOL, FLMUTE);
 		if (FLK == FL_QS) { g_string_append(s, "flyqs"); for (int i = 0; i < QSN; i++) if (qs_get(i)) g_string_append_printf(s, " %s", QSL[i]); g_string_append_c(s, '\n'); }
 		if (FLK == FL_NC) { g_string_append_printf(s, "flync %d %d", NNT, S.dnd); for (int i = 0; i < NNT; i++) g_string_append_printf(s, "|%s", NT[i].t); g_string_append_c(s, '\n'); }

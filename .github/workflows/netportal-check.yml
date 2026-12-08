@@ -6,14 +6,17 @@ name: Sign-in networks check
 # the request itself and its child's uid, the main loop's events and timing, Settings' switch, net/status). And Chromium's own
 # check off by the policy (items 9 and 10; iso/qt/native/crportal163_t.sh: measured with Playwright's Chromium behind a stand-in
 # SOCKS proxy, as a Tor window is). 1.6.4 (docs/plan-1.6.4.md Part 16, item 1): why there is no internet (iso/qt/host/noinet164_t.sh:
-# refused, timeout, nodns, noroute, from stand-in networks in a namespace of their own). Nothing is published.
+# refused, timeout, nodns, noroute, from stand-in networks in a namespace of their own); items 2 and 3, the desktop's "Connected, no
+# internet" (iso/qt/shell2/noinet164_page_t.js; rudolf-settings' Network page against the page's, settings_t.sh with SET_NOINET).
+# Nothing is published.
 on:
   workflow_dispatch:
   push:
     paths: ['iso/sys/rudolfd-netportal.inc', 'iso/sys/rudolfd.c', 'iso/qt/host/netportal163_t.sh', 'iso/qt/host/noinet164_t.sh', 'iso/qt/host/fixtures/netportal.c',
       '.github/workflows/netportal-check.yml', 'iso/sys/root/etc/chromium/policies/managed/rudolf.json', 'iso/qt/native/crportal163_t.sh',
       'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'desktop/tabs26.js', 'iso/qt/shell2/signin163_t.js', 'iso/qt/webkit/signin163_ci.py',
-      'desktop/netportal63.js', 'desktop/base_v24.html', 'desktop/oneapp59.js', 'desktop/oraenc60.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/netportal163_page_t.js', 'iso/qt/host/nativesignin163_t.sh', 'iso/sys/apps/settings_priv.c']
+      'desktop/netportal63.js', 'desktop/base_v24.html', 'desktop/oneapp59.js', 'desktop/oraenc60.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/netportal163_page_t.js', 'iso/qt/host/nativesignin163_t.sh', 'iso/sys/apps/settings_priv.c',
+      'desktop/noinet64.js', 'desktop/net31.js', 'desktop/shell25.js', 'iso/qt/shell2/noinet164_page_t.js', 'iso/sys/apps/settings_net.c']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -67,6 +70,8 @@ jobs:
         run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
       - name: The desktop's side (the icon's mark, the notification, the pop-up, the sign-in window, Settings › Privacy)
         run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd .. && NODE_PATH=$PWD/node_modules node iso/qt/shell2/netportal163_page_t.js
+      - name: '"Connected, no internet" (1.6.4 Part 16, items 2 and 3: the icon, the pop-up, the notification, Weather, Settings › Network)'
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/noinet164_page_t.js
       - name: The native desktop's way to the sign-in window (rudolf-native.c open_extra)
         run: sh iso/qt/host/nativesignin163_t.sh
 
@@ -89,6 +94,8 @@ jobs:
         run: |
           cd iso && . systools/hardflags.sh && RUI_WERROR=1 sh sys/ui/build.sh $RUNNER_TEMP/ui $RUNNER_TEMP/rudolf-settings settings $HARD && cd ..
           mkdir -p out/set && NODE_PATH=$PWD/node_modules SET_PORT=8752 SET_DSP=:95 sh iso/qt/native/settings_t.sh $PWD/out/set priv $RUNNER_TEMP/rudolf-settings
+      - name: rudolf-settings's Network page as the page's, connected with no internet (1.6.4 Part 16, item 3; settings_t.sh net, SET_NOINET)
+        run: mkdir -p out/noinet && SET_NOINET=refused NODE_PATH=$PWD/node_modules SET_PORT=8752 SET_DSP=:95 sh iso/qt/native/settings_t.sh $PWD/out/noinet net $RUNNER_TEMP/rudolf-settings
       - uses: actions/upload-artifact@v4
         if: failure()
         with: {name: netportal-native, path: out, retention-days: 7}

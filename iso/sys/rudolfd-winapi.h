@@ -480,6 +480,7 @@ static const char *const WINAPI_SHELL[] = {   /* the native shell, rudolf-native
 	"mobile/notes",
 	"mobile/status",
 	"net",
+	"net/portal",
 	"portal/poll",
 	"portal/progress",
 	"power",

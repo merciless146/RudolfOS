@@ -7,6 +7,7 @@
 // screen, the desktop, the Start menu, File Explorer, Notepad, a dialog over it (Close anyway?) and the Save dialog, Settings' pages (at
 // their top and scrolled to their end) and the lock screen. The pictures (each part from both and the difference) are kept in OUT.
 //   node litesame163_t.js RUDOLF-WEBKIT DIR OUT PORT DISPLAY [CASES]        (run by litesame163_t.sh, which starts same_rd.py and Xvfb)
+//   (1.6.4: LITE_NOINET=refused|nodns|noroute|timeout adds the cases of a network connected with no internet: noinet-bar, noinet-fly, noinet-set)
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path'), cp = require('child_process');
 const [BIN, D, OUT, PORT, DSP, ONLY] = process.argv.slice(2);
 const W = 1280, H = 800, LIMIT = +(process.env.LITE_LIMIT || 2), TOL = +(process.env.LITE_TOL || 32), BASE = 'http://127.0.0.1:' + PORT;
@@ -25,6 +26,10 @@ const CASES = [{n: 'signin', signin: 1, parts: ['screen', 'signbox']}, {n: 'desk
   {n: 'notepad', steps: [['launch', 'notepad']], parts: ['win']}, {n: 'dialog', steps: [['launch', 'notepad'], ['ask']], parts: ['dlg']},
   {n: 'save', steps: [['launch', 'notepad'], ['save']], parts: ['dlg']}];
 for (const k of PAGES) { CASES.push({n: 'set-' + k, steps: [['settings', k]], parts: ['win']}); CASES.push({n: 'set-' + k + '-end', steps: [['settings', k], ['end']], parts: ['win']}) }
+/* 1.6.4 (plan-1.6.4 Part 16): LITE_NOINET=REASON: rudolfd says connected, no internet (DIR/net's "portal": "none" with that reason): the
+   icon's amber mark, the network pop-up with the reason and Check again, Settings › Network's line (noinet64.js) */
+const NOINET = process.env.LITE_NOINET ? {ok: true, gateway: '192.168.43.1', dns: '192.168.43.1', wifiTools: false, interfaces: [{name: 'wlan0', ip: '192.168.43.7/24', state: 'up', wireless: true, virtual: false, default: true, ssid: 'Phone', rssi: -55, rx: 0, tx: 0}], portal: {state: 'none', url: '', since: 1, network: 'wlan0 192.168.43.7', why: process.env.LITE_NOINET}} : null;
+if (NOINET) CASES.push({n: 'noinet-bar', steps: [], parts: ['bar']}, {n: 'noinet-fly', steps: [['netpop']], parts: ['fly']}, {n: 'noinet-set', steps: [['settings', 'net']], parts: ['win']});
 CASES.push({n: 'lock', steps: [['lock']], parts: ['screen']});   /* (last: the page stays locked; its box comes at a key or click) */
 const only = c => !ONLY || ONLY.split(',').some(o => c.n == o || c.n.startsWith(o + '-'));
 // ---- Chromium (the reference)
@@ -118,6 +123,7 @@ function cmp(name, a, b, r) {
 (async () => {
   const BR = await chromium.launch({ignoreDefaultArgs: ['--hide-scrollbars']});
   fs.writeFileSync(path.join(D, 'tm'), fs.readFileSync(path.join(__dirname, '../native/settings_rd.json')));   /* (Settings' pages' answers) */
+  if (NOINET) fs.writeFileSync(path.join(D, 'net'), JSON.stringify(NOINET));
   for (const mode of Object.keys(MODES)) {
     if (!(process.env.LITE_MODES || 'light,dark').split(',').includes(mode)) continue;
     const cases = CASES.filter(c => c.signin || only(c));
