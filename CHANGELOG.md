@@ -45,6 +45,17 @@ Summary: Security hardening: every check run each week and before each beta, a p
   `timeout` (nothing answered in 8 s). Kept as `"why"` in net/portal's answer and net/status, said in the health log, and
   said to the desktop again when only the reason changes. Still the same one plain request by a child that is "nobody", to
   the same two addresses; off with Settings › Privacy's switch as before.
+- Changed: **one title bar for every window, Rudolf's, with a ⋮ for apps that draw a bar of their own** (1.6.4 Part 10, items 2
+  to 4; on all three engines). An app that draws its own bar (Discord, Steam, VS Code and other Electron and Chromium apps, GTK
+  apps with a header bar, a Windows program drawing its own title bar) now always has Rudolf's title bar above it on the native
+  desktop too, as on the Chromium and Lite desktops: until now Native showed such an app with its own bar alone. Its title bar
+  has a ⋮ left of ─ □ ✕ with **Properties…** (the app's, as the Start menu shows them; the window's own for an app Rudolf OS
+  did not install) and **Use the app's own bar**, off by default, kept for each account and app beside the account's
+  settings, and used each time the app's window opens, after a restart too: off, the app's own bar is cut away under Rudolf's
+  where Rudolf OS can do that without losing anything of it (the native desktop's list of such apps, none on it yet); every
+  other app keeps its own bar, its buttons and menus being in it, and the switch says so. No choice hides Rudolf's title bar.
+  Settings › Apps › Title bars lists each app's choice and can change or forget it. The window menu's "Title bar:" rows are now
+  the ⋮'s.
 
 ## 1.6.3 (in progress)
 

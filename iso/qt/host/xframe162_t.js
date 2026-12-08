@@ -18,7 +18,7 @@ const srv = http.createServer((rq, s) => { const [u0, qs] = rq.url.split('?'); c
   if (u.startsWith('/api/')) { const a = u.slice(5); CALLS.push(a + (qs ? '?' + qs : ''));
     if (a == 'events/wait') return setTimeout(() => { s.writeHead(200, J); s.end('{"ok":true,"events":[]}') }, 20000);
     if (a == 'apps/windows') { const m = rf('/run/rudolf/wm').replace(/\n.*/s, ''), sm = /^win ([0-9a-f]+)/.exec(m), shown = sm ? parseInt(sm[1], 16) : 0;
-      const w = rf('/run/rudolf/windows').split('\n').filter(Boolean).map(l => { const f = l.split('\t'); return f.length < 5 ? null : {win: f[0], web: f[1] == '1', shown: parseInt(f[0], 16) == shown, fullscreen: f[4] == '1', class: f[2], instance: f[3], title: f.slice(5).join('\t')} }).filter(Boolean);
+      const w = rf('/run/rudolf/windows').split('\n').filter(Boolean).map(l => { const f = l.split('\t'); return f.length < 5 ? null : {win: f[0], web: f[1] == '1', shown: parseInt(f[0], 16) == shown, fullscreen: !!(+f[4] & 1), ownbar: !!(+f[4] & 2), class: f[2], instance: f[3], title: f.slice(5).join('\t')} }).filter(Boolean);
       s.writeHead(200, J); return s.end(JSON.stringify({ok: true, windows: w, mode: m || 'desktop'})) }
     if (/^apps\/(show|close|kill)$/.test(a)) { const what = a.slice(5), x = parseInt(q.get('win') || '', 16); if (!x || !/^[0-9a-fA-F]+$/.test(q.get('win') || '')) { s.writeHead(400, J); return s.end('{"ok":false,"error":"bad window"}') }
       let b = `${what == 'show' ? 'win' : what} ${x.toString(16)}\n`; if (what == 'show') b = showPlace(q, x.toString(16)) || b;
@@ -165,6 +165,11 @@ const drag = async (x, y, dx, dy, steps) => { steps = steps || 6; xd(`mousemove 
   let ci, cg; for (let i = 0; i < 40; i++) { ci = await fc(); cg = xgeo(CID); if (ci && near(cg, ci, 1)) break; await wait(100) }
   shot(); keep('26-own-bar'); const cp1 = ci && px(ci[0] + 100, ci[1] + 4);
   ok('26. an app drawing its own title bar: Rudolf\'s frame around it too, its own bar below Rudolf\'s (both, as on Native for an app off the list)', ci && near(cg, ci, 1) && near(cp1, [31, 41, 55], 3), [ci, cg, cp1]);
+  // ---- 26b. (1.6.4 Part 10) rudolf-display's window list says it draws a bar of its own (apps/windows' ownbar): the ⋮ on Rudolf's
+  // title bar, left of ─ □ ✕; the frame of the window asking for one has none
+  const dts = await q(id => { const el = document.querySelector(`.xfr[data-xwin="${id}"]`); const o = [...document.querySelectorAll('.xfr')].filter(x => x != el).map(x => !!x.querySelector('.tb .tbdots'));
+    return el && {b: [...el.querySelectorAll('.tb button')].map(x => x.className), others: o} }, CID);
+  ok('26b. (1.6.4 Part 10) its ⋮ on Rudolf\'s title bar, left of ─ □ ✕, from rudolf-display\'s window list; none on a window without a bar of its own', dts && dts.b.join(',') == 'tbdots,mn,mx,cl' && !dts.others.some(x => x), dts);
   // ---- 27. full screen asked for: the whole screen, no frame; back: in its frame
   C.kill(); await wait(1500);
   // (on a window asking for a frame: the stand-in drawing its own stays the screen's size when it leaves full screen, so the

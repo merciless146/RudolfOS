@@ -1485,7 +1485,9 @@ static void api_apps(struct req *r, const char *what)
 			/* 1.5.4: "ID web class instance fullscreen title"; strtok_r skips empty fields, so the line is cut by hand */
 			char *f[6] = {0}; int k = 0; for (char *t = l; t && k < 6; k++) { f[k] = t; char *tab = k < 5 ? strchr(t, '\t') : NULL; if (tab) *tab = 0; t = tab ? tab + 1 : NULL; }
 			if (k < 5) continue;
-			sadd(&s, "%s{\"win\":", n++ ? "," : ""); sjson(&s, f[0]); sadd(&s, ",\"web\":%s,\"shown\":%s,\"fullscreen\":%s,\"class\":", !strcmp(f[1], "1") ? "true" : "false", strtoul(f[0], NULL, 16) == shown ? "true" : "false", !strcmp(f[4], "1") ? "true" : "false");
+			/* (1.6.4 Part 10: the fifth field is 1 full screen, 2 a bar of its own: ownbar, the ⋮ on Rudolf's title bar) */
+			int fl = atoi(f[4]) & 3;
+			sadd(&s, "%s{\"win\":", n++ ? "," : ""); sjson(&s, f[0]); sadd(&s, ",\"web\":%s,\"shown\":%s,\"fullscreen\":%s,\"ownbar\":%s,\"class\":", !strcmp(f[1], "1") ? "true" : "false", strtoul(f[0], NULL, 16) == shown ? "true" : "false", fl & 1 ? "true" : "false", fl & 2 ? "true" : "false");
 			sjson(&s, f[2]); sadd(&s, ",\"instance\":"); sjson(&s, f[3]); sadd(&s, ",\"title\":"); sjson(&s, k > 5 ? f[5] : ""); sadd(&s, "}");
 		}
 		sadd(&s, "],\"mode\":"); if (m) m[strcspn(m, "\n")] = 0; sjson(&s, m ? m : "desktop"); apps_asks(&s); sadd(&s, "}");

@@ -781,7 +781,7 @@ static void on_sig(int s) { (void)s; quit = 1; }
  *    (the topmost game or browser window). rudolfd writes it when the desktop asks; a new app window
  *    is shown by itself; Super+Esc goes to the desktop and Super+Tab steps through the windows; (1.5.7) Ctrl+Alt+Del
  *    and Ctrl+Shift+Esc go to the desktop and open Task Manager, with the desktop's processes put first.
- *  - /run/rudolf/windows lists the app windows (id, browser?, class, instance, full screen?, title) for the taskbar;
+ *  - /run/rudolf/windows lists the app windows (id, browser?, class, instance, full screen? (1) and its own bar? (2), title) for the taskbar;
  *    /run/rudolf/wmcmd "close <hex>" asks a window to close (WM_DELETE_WINDOW, as a close button does); "kill <hex>"
  *    (1.5.6) ends the program behind it.
  *  - 1.5.2: what window managers do for Windows games (Wine) and others: a window shown gets WM_TAKE_FOCUS as well as
@@ -1343,8 +1343,9 @@ static void fit_windows(void)
 		for (int k = 0; k < napps && o < sizeof buf - 600; k++) {
 			XClassHint ch = {0}; char t[256]; window_title(apps[k], t, sizeof t);
 			XGetClassHint(dpy, apps[k], &ch);
-			/* 1.5.4: and whether it is full screen (a game: the desktop holds notifications meanwhile) */
-			o += snprintf(buf + o, sizeof buf - o, "%lx\t%d\t%s\t%s\t%d\t%s\n", (unsigned long)apps[k], is_web(apps[k]), ch.res_class ? ch.res_class : "", ch.res_name ? ch.res_name : "", is_fullscreen(apps[k]), t);
+			/* 1.5.4: and whether it is full screen (a game: the desktop holds notifications meanwhile); 1.6.4 (docs/plan-1.6.4.md Part 10):
+			   2 added when it draws a bar of its own (no decorations asked: borderless), for the ⋮ on Rudolf's title bar */
+			o += snprintf(buf + o, sizeof buf - o, "%lx\t%d\t%s\t%s\t%d\t%s\n", (unsigned long)apps[k], is_web(apps[k]), ch.res_class ? ch.res_class : "", ch.res_name ? ch.res_name : "", is_fullscreen(apps[k]) | (borderless(apps[k]) ? 2 : 0), t);
 			if (ch.res_name) XFree(ch.res_name); if (ch.res_class) XFree(ch.res_class);
 		}
 		buf[o] = 0;
