@@ -202,7 +202,7 @@ disc_add() {
 		[ -n "$fs" ] && D_PRES=1
 	fi
 	sz=$(( $(cat $SYS/block/$p/size 2>/dev/null || echo 0) * 512 ))
-	if [ $D_PRES = 0 ]; then kind=none; D_MEDIA=""; D_AUDIO=0; D_DATA=0
+	if [ $D_PRES = 0 ]; then kind=none; D_MEDIA=""; D_AUDIO=0; D_DATA=0; sz=0   # (the kernel keeps the last disc's size a while)
 	elif [ "$D_STATE" = blank ]; then kind=blank
 	elif [ -z "$fs" ] && [ "$D_AUDIO" -gt 0 ]; then kind=audio
 	elif [ -n "$fs" ]; then kind=data
@@ -236,7 +236,17 @@ disc_eject() {
 	plug_lock $p
 	if disc_mounted $p; then umount $MEDIA/$p 2>/dev/null || { echo "a file on the disc is still open" >&2; return 1; }; fi
 	disc_gone $p
-	${RUDOLF_EJECT:-eject} /dev/$p 2>/dev/null || { [ -x "$CDROM_ID" ] && $CDROM_ID --eject-media /dev/$p >/dev/null 2>&1; } || { echo "the drive did not open" >&2; return 1; }
+	# (the kernel's eject unlocks the tray, which 60-cdrom_id.rules locked, then opens it; it says "busy" for a moment after
+	#  an unmount, as found in QEMU with a UDF DVD: tried again for up to 5 s. Then checked: the drive has no disc in reach)
+	local i=0 e=""
+	while :; do
+		e=$(${RUDOLF_EJECT:-eject} /dev/$p 2>&1) && break
+		i=$((i + 1)); [ $i -ge 5 ] && break; sleep 1
+	done
+	if [ -x "$CDROM_ID" ] && $CDROM_ID /dev/$p 2>/dev/null | grep -q '^ID_CDROM_MEDIA=1$'; then
+		$CDROM_ID --eject-media /dev/$p >/dev/null 2>&1; sleep 1
+		$CDROM_ID /dev/$p 2>/dev/null | grep -q '^ID_CDROM_MEDIA=1$' && { echo "the drive did not open${e:+ ($(echo "$e" | tail -1 | clean))}" >&2; return 1; }
+	fi
 	rm -f $RUN/discs/$p.sig; disc_record $p none "" "" "" "" 0 0 0 false
 	return 0
 }

@@ -59,7 +59,11 @@ grep -v " \$mp " $T/mounts > $T/m2; mv $T/m2 $T/mounts; rm -rf "\$mp"/* 2>/dev/n
 EOF
 cat > $B/eject <<EOF
 #!/bin/sh
-echo "eject \$*" >> $T/calls; exit 0
+echo "eject \$*" >> $T/calls
+# (T/ejectbusy N: busy N more times; T/ejectstuck: never opens)
+[ -f $T/ejectstuck ] && { echo "eject: \$1: Device or resource busy" >&2; exit 1; }
+n=\$(cat $T/ejectbusy 2>/dev/null || echo 0); [ "\$n" -gt 0 ] && { echo \$((n - 1)) > $T/ejectbusy; echo "eject: \$1: Device or resource busy" >&2; exit 1; }
+: > $T/disc; exit 0
 EOF
 chmod 755 $B/*
 export PATH=$B:$PATH RUDOLF_SYS=$S RUDOLF_RUN=$T/run RUDOLF_MEDIA=$T/media RUDOLF_MOUNTS=$T/mounts RUDOLF_CDROM_ID=$B/cdrom_id RUDOLF_EJECT=$B/eject RUDOLF_FG=1
@@ -111,9 +115,19 @@ ok "4b. another disc in its place: the old one unmounted and ejected for the des
 : > $T/run/events; o=$(sh $D eject sr0 2>&1); r=$?; c=$(calls); e=$(events)
 ok "5. eject: unmounted first, then the tray opened (eject /dev/sr0)" $([ $r = 0 ] && [ "$(echo "$c" | grep -n "umount $T/media/sr0" | cut -d: -f1)" -lt "$(echo "$c" | grep -n "eject /dev/sr0" | cut -d: -f1)" ] && echo 1 || echo 0) "$r $o $c"
 ok "5. eject: the drive is never taken away (device/delete untouched), the record says no disc, an eject told" $([ "$(cat $S/block/sr0/device/delete)" = 0 ] && [ "$(has "$(rec)" '"kind":"none"')" = 1 ] && [ "$(echo "$e" | grep -c '"a":"eject"')" = 1 ] && echo 1 || echo 0) "$(rec) $e"
+printf 'ID_CDROM_MEDIA=1\nID_CDROM_MEDIA_DVD=1\nID_CDROM_MEDIA_TRACK_COUNT_DATA=1\n' > $T/disc   # (the same disc pushed back in)
 ev add; touch $T/busy; o=$(sh $D eject sr0 2>&1); r=$?; c=$(calls)
 ok "5. eject while a file on the disc is open: refused, saying so, the tray not opened, still mounted" $([ $r != 0 ] && [ "$(has "$o" "a file on the disc is still open")" = 1 ] && [ "$(has "$c" "eject /dev/sr0")" = 0 ] && grep -q " $T/media/sr0 " $T/mounts && echo 1 || echo 0) "$r $o $c"
 rm -f $T/busy
+
+# 5b. the kernel's eject busy for a moment after the unmount: tried again; a tray that never opens: said, with why
+printf 'ID_CDROM_MEDIA=1\nID_CDROM_MEDIA_CD=1\nID_CDROM_MEDIA_TRACK_COUNT_DATA=1\n' > $T/disc; echo '/dev/sr0: LABEL="X" TYPE="iso9660"' > $T/blkid
+ev change; echo 2 > $T/ejectbusy; calls >/dev/null; o=$(sh $D eject sr0 2>&1); r=$?; c=$(calls)
+ok "5b. eject busy twice after the unmount: tried again, then open (third try), the record says no disc" $([ $r = 0 ] && [ "$(echo "$c" | grep -c "^eject /dev/sr0")" = 3 ] && [ "$(has "$(rec)" '"kind":"none"')" = 1 ] && echo 1 || echo 0) "$r $o $c"
+printf 'ID_CDROM_MEDIA=1\nID_CDROM_MEDIA_CD=1\nID_CDROM_MEDIA_TRACK_COUNT_DATA=1\n' > $T/disc; ev change; touch $T/ejectstuck; calls >/dev/null
+o=$(sh $D eject sr0 2>&1); r=$?; c=$(calls); rm -f $T/ejectstuck
+ok "5b. a tray that never opens (cdrom_id's own eject tried too, the disc still there): refused, saying why" $([ $r != 0 ] && [ "$(has "$o" "the drive did not open (eject: /dev/sr0: Device or resource busy)")" = 1 ] && [ "$(echo "$c" | grep -c "^eject /dev/sr0")" = 5 ] && [ "$(has "$c" "cdrom_id --eject-media /dev/sr0")" = 1 ] && echo 1 || echo 0) "$r $o $c"
+printf 'ID_CDROM_MEDIA=1\nID_CDROM_MEDIA_CD=1\nID_CDROM_MEDIA_TRACK_COUNT_DATA=1\n' > $T/disc; ev change
 
 # 6. the drive's button (udev: change with DISK_EJECT_REQUEST, the tray locked by 60-cdrom_id.rules): the same eject
 DISK_EJECT_REQUEST=1 ev change; c=$(calls)

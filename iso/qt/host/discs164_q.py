@@ -169,6 +169,8 @@ try:
 
     # f. File Explorer's eject
     run(g, ': > /run/rudolf/events.t164', 30)
+    # (who has the drive open just before, said for the log: a "busy" eject is the kernel's answer to another holder)
+    out(run(g, 'for f in /proc/[0-9]*/fd/*; do [ "$(readlink $f 2>/dev/null)" = /dev/sr0 ] && echo "sr0 held by $f ($(cat ${f%/fd/*}/comm 2>/dev/null))"; done; grep sr0 /proc/mounts; echo held-check-done', 60))
     o = run(g, '/usr/lib/rudolf/devplug eject sr0; echo rc=$?; sleep 2; grep -c " /media/sr0 " /proc/mounts; ls /sys/block/ | grep -c "^sr0$"; cat /run/rudolf/events.t164', 90)
     tb = tray(vm); out(o); out(json.dumps(tb))
     ok('f. File Explorer\'s eject (devplug eject sr0): unmounted, the tray open, the drive still there', 'rc=0' in o and re.search(r'rc=0\s+0\s+1\b', o) and tb.get('tray_open') is True, [o, tb])
