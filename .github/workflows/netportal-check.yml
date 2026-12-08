@@ -5,11 +5,12 @@ name: Sign-in networks check
 # (iso/qt/host/netportal163_t.sh: online, a redirect, another page, a private address, no internet, the addresses refused,
 # the request itself and its child's uid, the main loop's events and timing, Settings' switch, net/status). And Chromium's own
 # check off by the policy (items 9 and 10; iso/qt/native/crportal163_t.sh: measured with Playwright's Chromium behind a stand-in
-# SOCKS proxy, as a Tor window is). Nothing is published.
+# SOCKS proxy, as a Tor window is). 1.6.4 (docs/plan-1.6.4.md Part 16, item 1): why there is no internet (iso/qt/host/noinet164_t.sh:
+# refused, timeout, nodns, noroute, from stand-in networks in a namespace of their own). Nothing is published.
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/sys/rudolfd-netportal.inc', 'iso/sys/rudolfd.c', 'iso/qt/host/netportal163_t.sh', 'iso/qt/host/fixtures/netportal.c',
+    paths: ['iso/sys/rudolfd-netportal.inc', 'iso/sys/rudolfd.c', 'iso/qt/host/netportal163_t.sh', 'iso/qt/host/noinet164_t.sh', 'iso/qt/host/fixtures/netportal.c',
       '.github/workflows/netportal-check.yml', 'iso/sys/root/etc/chromium/policies/managed/rudolf.json', 'iso/qt/native/crportal163_t.sh',
       'iso/shell/shell.js', 'iso/sys/rudolf-webkit.c', 'desktop/tabs26.js', 'iso/qt/shell2/signin163_t.js', 'iso/qt/webkit/signin163_ci.py',
       'desktop/netportal63.js', 'desktop/base_v24.html', 'desktop/oneapp59.js', 'desktop/oraenc60.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/netportal163_page_t.js', 'iso/qt/host/nativesignin163_t.sh', 'iso/sys/apps/settings_priv.c']
@@ -27,6 +28,8 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev libssl-dev >/dev/null
       - name: rudolfd's check on a stand-in network (root, private network and mount namespaces)
         run: sudo sh iso/qt/host/netportal163_t.sh
+      - name: why there is no internet (1.6.4 Part 16, item 1; stand-in networks that refuse, drop, have no name service or no way out)
+        run: sudo sh iso/qt/host/noinet164_t.sh
 
   chromium:
     runs-on: ubuntu-24.04

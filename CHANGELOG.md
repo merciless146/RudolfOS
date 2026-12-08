@@ -38,6 +38,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
   left. The policy's own scripts and workers, the sanitizer's parse and the documents' boxes already go through it.
   `htmlsinks.py --tt` lists the places to convert. Also fixed: rudolfd counted Chromium's CSP reports twice and could mix the
   fields of a batch's reports.
+- Added: **why there is no internet** (1.6.4 Part 16, item 1; rudolfd's half, the desktop's to follow): when a network
+  gives this computer an address but nothing reaches the internet (a phone's hotspot whose plan has no hotspot data said
+  "Connected" on the ThinkPad), rudolfd's network check now says why, from what its own request met: `refused` (the network
+  answered "unreachable" at once), `nodns` (its name service gave no answer), `noroute` (an address, but no way out) or
+  `timeout` (nothing answered in 8 s). Kept as `"why"` in net/portal's answer and net/status, said in the health log, and
+  said to the desktop again when only the reason changes. Still the same one plain request by a child that is "nobody", to
+  the same two addresses; off with Settings › Privacy's switch as before.
 
 ## 1.6.3 (in progress)
 
