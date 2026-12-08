@@ -7,6 +7,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- The page: **Trusted Types, the first files converted** (1.6.4 Part 1, item 2): the desktop's HTML sinks in WordPro's
+  comments and reading view, WordPro's hyperlinks and bookmarks, Notey, mail's compose window, Oracle's saved passwords and
+  reader, File Explorer's previews, the Office apps (office45, spro45, ppro45, pprof45), Messages and Archive Manager now
+  hand their markup to the page's three reviewed policies (desktop/tt64.js, #1135) instead of plain strings: 1,048 places
+  to convert, 928 left. Behaviour is unchanged on the three engines. Oracle's reader keeps one place (its frame's own
+  document, built with its own nonce'd scripts) until a helper for it exists; `htmlsinks.py --tt` names it.
 - Accounts: **User Settings › Sign-in options › File key, "Make a new file key…"** (1.6.4 Part 8, item 2), on the page and in
   the native Settings: what it does and cannot do, the space it needs, your password (and a touch when your keys are required),
   then you are signed out and your files move under the new key at your next sign-in.

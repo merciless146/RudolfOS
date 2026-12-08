@@ -39,7 +39,7 @@ function wplLinkAt(X){const s=getSelection();if(!s.rangeCount)return null;let n=
 function wplDialog(X,cur){X.rs();const s=getSelection();const selText=s.rangeCount?s.toString():'';cur=cur||wplLinkAt(X);
  const h0=cur?cur.getAttribute('href')||'':'',k0=cur?(wplKind(h0)||'web'):'web';
  const o=document.createElement('div');o.className='rmodal wpldlg';
- o.innerHTML=`<div class='rmbox' role='dialog' style='max-width:560px;width:94vw'><h3 class='wplt'></h3>
+ o.innerHTML=ttUi`<div class='rmbox' role='dialog' style='max-width:560px;width:94vw'><h3 class='wplt'></h3>
 <div class='wplk' role='tablist' style='display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px'><button data-k='web'>🌐 Web address</button><button data-k='place'>📍 Place in this document</button><button data-k='file'>📄 File on this computer</button><button data-k='mail'>✉️ E-mail address</button></div>
 <div class='r2' style='grid-template-columns:auto 1fr;gap:6px 10px'><label>Text to show</label><input class='wpltx'>
 <label class='wk-web'>Address</label><input class='wk-web wplu' placeholder='https://example.com' spellcheck='false'>
@@ -49,7 +49,7 @@ function wplDialog(X,cur){X.rs();const s=getSelection();const selText=s.rangeCou
 <label class='wk-mail'>Subject</label><input class='wk-mail wpls'>
 <label>ScreenTip</label><input class='wpltip' placeholder='Shown when the pointer is on the link (optional)'></div>
 <p class='msg wplerr' style='color:#b91c1c;min-height:1em'></p>
-<div class='rmrow'>${cur?"<button class='wplrm'>Remove link</button>":''}<button class='wplx'>Cancel</button><button class='pri wplok'>OK</button></div></div>`;
+<div class='rmrow'>${cur?ttUi`<button class='wplrm'>Remove link</button>`:''}<button class='wplx'>Cancel</button><button class='pri wplok'>OK</button></div></div>`;
  document.body.appendChild(o);typeof promptFront=='function'&&promptFront(o);
  const $=c=>o.querySelector(c),er=t=>{$('.wplerr').textContent=t||''};let kind=k0,fileHref='';
  $('.wplt').textContent=cur?'Edit hyperlink':'Insert hyperlink';
@@ -82,11 +82,11 @@ function wplDialog(X,cur){X.rs();const s=getSelection();const selText=s.rangeCou
 function wplUnlink(X,a){const f=document.createDocumentFragment();while(a.firstChild)f.appendChild(a.firstChild);a.replaceWith(f);X.touch()}
 /* bookmarks */
 function wplBookmarkDlg(X){X.rs();const o=document.createElement('div');o.className='rmodal wplbm';
- o.innerHTML=`<div class='rmbox' role='dialog' style='max-width:440px;width:92vw'><h3>Bookmark</h3><div class='r2' style='grid-template-columns:auto 1fr'><label>Name</label><input class='wbn' maxlength='40' placeholder='for example chapter-2'></div>
+ o.innerHTML=ttUi`<div class='rmbox' role='dialog' style='max-width:440px;width:92vw'><h3>Bookmark</h3><div class='r2' style='grid-template-columns:auto 1fr'><label>Name</label><input class='wbn' maxlength='40' placeholder='for example chapter-2'></div>
 <p class='msg' style='margin:6px 0 2px'>Bookmarks in this document</p><div class='wbl' style='max-height:200px;overflow:auto;border:1px solid var(--bd);border-radius:3px'></div><p class='msg wberr' style='color:#b91c1c;min-height:1em'></p>
 <div class='rmrow'><button class='wbx'>Close</button><button class='pri wbadd'>Add here</button></div></div>`;
  document.body.appendChild(o);typeof promptFront=='function'&&promptFront(o);const $=c=>o.querySelector(c);
- const list=()=>{const L=$('.wbl');L.innerHTML='';const bs=[...X.ed.querySelectorAll('a.wp-bm[id]')];if(!bs.length){const p=document.createElement('p');p.className='msg';p.style.padding='6px';p.textContent='None yet.';L.appendChild(p)}
+ const list=()=>{const L=$('.wbl');L.replaceChildren();const bs=[...X.ed.querySelectorAll('a.wp-bm[id]')];if(!bs.length){const p=document.createElement('p');p.className='msg';p.style.padding='6px';p.textContent='None yet.';L.appendChild(p)}
   bs.forEach(b=>{const r=document.createElement('div');r.style.cssText='display:flex;gap:6px;align-items:center;padding:3px 6px';const n=document.createElement('span');n.style.flex='1';n.textContent='🔖 '+(b.dataset.name||b.id);
    const g=document.createElement('button');g.textContent='Go to';g.onclick=()=>{o.remove();b.scrollIntoView({behavior:'smooth',block:'center'})};const d=document.createElement('button');d.textContent='Delete';d.onclick=()=>{b.remove();X.touch();list()};r.append(n,g,d);L.appendChild(r)})};
  $('.wbadd').onclick=()=>{const n=$('.wbn').value.trim();if(!/^[A-Za-z][\w -]{0,39}$/.test(n))return $('.wberr').textContent='A name starts with a letter: letters, digits, spaces, - and _.';
@@ -95,11 +95,11 @@ function wplBookmarkDlg(X){X.rs();const o=document.createElement('div');o.classN
  $('.wbx').onclick=()=>o.remove();o.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')o.remove();if(e.key=='Enter'&&e.target.classList.contains('wbn'))$('.wbadd').click()});list();$('.wbn').focus();return o}
 /* every link */
 function wplList(X){const o=document.createElement('div');o.className='rmodal wplls';
- o.innerHTML=`<div class='rmbox' role='dialog' style='max-width:640px;width:94vw'><h3>Links in this document</h3><div class='wll' style='max-height:50vh;overflow:auto;border:1px solid var(--bd);border-radius:3px'></div>
+ o.innerHTML=ttUi`<div class='rmbox' role='dialog' style='max-width:640px;width:94vw'><h3>Links in this document</h3><div class='wll' style='max-height:50vh;overflow:auto;border:1px solid var(--bd);border-radius:3px'></div>
 <label style='display:block;margin-top:8px'><input type='checkbox' class='wlauto'> Turn typed web and e-mail addresses into links</label>
 <div class='rmrow'><button class='wlrmall'>Remove all links</button><button class='pri wlx'>Close</button></div></div>`;
  document.body.appendChild(o);typeof promptFront=='function'&&promptFront(o);const $=c=>o.querySelector(c);
- const draw=()=>{const L=$('.wll');L.innerHTML='';const as=[...X.ed.querySelectorAll('a[href]')].filter(a=>!a.classList.contains('wp-bm'));
+ const draw=()=>{const L=$('.wll');L.replaceChildren();const as=[...X.ed.querySelectorAll('a[href]')].filter(a=>!a.classList.contains('wp-bm'));
   if(!as.length){const p=document.createElement('p');p.className='msg';p.style.padding='8px';p.textContent='This document has no links.';L.appendChild(p)}
   as.forEach(a=>{const h=a.getAttribute('href')||'',k=wplKind(h);const bad=k=='place'?!wplTarget(X.ed,h):k=='file'?!(wplFile(h)&&node(wplFile(h))!==undefined):!k;
    const r=document.createElement('div');r.className='wlr';r.style.cssText='display:flex;gap:6px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--bd)';
