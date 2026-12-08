@@ -532,7 +532,22 @@ static int dls_admin_id(const char *n, char *id, size_t idn)
 }
 /* 1.5.9 (plan 15.4): is NAME an administrator and PW its password? 0 yes; else 403 (or 429 after five failures in a row,
    as the sign-in) with the reason in why. For what needs an administrator checked by rudolfd itself (the development link) */
+static uint8_t dac_seen[32]; static int dac_have;   /* (1.6.4 Part 12) */
+static int desk_admin_check1(const char *n, const char *pw, char *why, size_t wn);
+struct fresh_ent; static const struct fresh_ent *fresh_find(const char *name); static void fresh_reply_grant(struct req *r, const char *name, const char *who);   /* (rudolfd-fresh.inc) */
 static int desk_admin_check(const char *n, const char *pw, char *why, size_t wn)
+{
+	/* 1.6.4 (Part 12, rudolfd-fresh.inc): a name and password this connection's process found right already (the check that the
+	   request carries an administrator's answer, then the request's own code checking the same): right again, without the
+	   210 000 rounds a second time or a finger's one-time answer asked for twice. Each connection is a process of its own, so
+	   nothing is remembered past this one request; only a hash of the name and password is kept, and only while it lives. */
+	uint8_t hh[32]; { dsha256 s; dsha256_init(&s); dsha256_add(&s, n ? n : "", n ? strlen(n) + 1 : 1); dsha256_add(&s, pw ? pw : "", pw ? strlen(pw) : 0); dsha256_end(&s, hh); }
+	if (dac_have && !memcmp(hh, dac_seen, 32)) { explicit_bzero(hh, 32); return 0; }
+	int rc0 = desk_admin_check1(n, pw, why, wn);
+	if (!rc0) { memcpy(dac_seen, hh, 32); dac_have = 1; }
+	explicit_bzero(hh, 32); return rc0;
+}
+static int desk_admin_check1(const char *n, const char *pw, char *why, size_t wn)
 {
 	int w = dfail_wait();
 	if (w) { snprintf(why, wn, "Too many failed attempts. Please wait %d seconds and try again.", w); return 429; }
@@ -797,7 +812,12 @@ static void api_desktop_admin(struct req *r)
 		free(an); free(role); if (found) break; }
 	dfree_secret(pw); free(list); dls_close(&l);
 	if (!okk) { dfail_note(0); health_add("signin", "a wrong administrator's password in a native app%s", found ? "" : " (not an administrator's account)"); free(n); reply_err(r->fd, 403, "Wrong password."); return; }
-	dfail_note(1); free(n); reply_ok(r->fd, "allowed");
+	dfail_note(1);
+	/* 1.6.4 (Part 12: rudolfd-fresh.inc): "for": the request the prompt was for, whose one-time permission is given with the answer
+	   (rui_elevate_for) */
+	char *fr = dbody_field(r, "for");
+	if (fr && *fr) { if (!fresh_find(fr)) reply_err(r->fd, 400, "for: a request that asks again before system changes"); else fresh_reply_grant(r, fr, n); free(fr); free(n); return; }
+	free(fr); free(n); reply_ok(r->fd, "allowed");
 }
 
 /* desktop/...: 1 when handled (engine and priority are rudolfd.c's) */

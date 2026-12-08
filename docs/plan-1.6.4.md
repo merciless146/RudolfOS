@@ -711,6 +711,29 @@ Trusted Types (Part 1) keeps scripts out; this part limits what one could do if 
    these requests at all (winapi).
 - **Tests:** each listed request refused without a fresh grant, accepted with one, refused with another request's grant or an
   expired one; the switch's off refused without the prompt. **Who:** Claude (rudolfd's requests); Settings' row Freebuff.
+- **Step 1 built** (PR on branch `fresh164`, the scheduled task's track A, 2026-12-08): items 1 to 3 for every request but the
+  accounts' record. rudolfd (`iso/sys/rudolfd-fresh.inc`): the list (31 requests: disks and installing, keys, the development
+  link, Recovery and updates, the switch), checked in `api()` before anything else for every method but GET; a one-time
+  permission (`fresh/grant?for=NAME`, or the native prompt's `desktop/admin` with `"for"`) bound to the request's name, taken
+  by the first request that carries it and good for 2 minutes (CLOCK_BOOTTIME); the requests that always carried an
+  administrator's name and password count with them, checked the same way (no second prompt). The switch: `fresh/switch`
+  (GET; on with nothing; off on the list itself), `/persist/etc/rudolf-fresh`. The page (`core25.js`): `elevate(reason,
+  {fresh:NAME})` always asks for the password and gets the permission, `rd` sends it with that request only, and a request
+  refused with `"fresh"` is asked about once and sent again (so a place not converted still works, with its prompt); 14 places
+  converted. Native: `rui_elevate_for` (librudolf-ui), 10 places in Settings converted. Tests: `iso/qt/host/fresh164_t.sh`
+  (40), `iso/qt/shell2/fresh164_t.js` (12), the Fresh confirmation check (`fresh-check.yml`); the QEMU checks that drive
+  these requests with no prompt (r161, bring62, sb_t) turn it off as root first.
+  **Decisions made in the code, for the owner to confirm:** (a) a standard account's own security keys and new file key count
+  its own password as the confirmation (an administrator is not asked; the plan's item 1 lists keys without saying whose);
+  (b) Format a USB stick stays off the list (the owner, 2026-12-02: no administrator needed); (c) confinement's switch has no
+  request (only the root-owned file), so there is nothing to ask about.
+  **Next (step 2):** the accounts' record (made, removed, a password or an administrator changed): it lives in the page's
+  storage copy (`lsync`, `bd95user`), so rudolfd must compare the old and new record and ask for a permission only for those
+  changes (never for a sign-in's own updates, the first account at setup, or an account changing its own password, which the
+  owner should decide). **Freebuff's half:** Settings › Security › "Ask again before system changes" (on/off) on the three
+  engines: the page reads `GET fresh/switch`, turns it off with `elevate(reason,{fresh:'fresh/switch'})` then
+  `rdPost('fresh/switch?on=0')`, on with `rdPost('fresh/switch?on=1')`; the native Settings with `rui_elevate_for(...,
+  "fresh/switch", ...)` (add `fresh/switch` to the native apps' list: `winapi.py --update`).
 
 ### Part 13. USB devices held while locked, a new keyboard asked about, firmware updates that keep Recovery able to start (the owner, 2026-12-06)
 **The owner:** "For item 3, a and b. C may be necessary if a firmware update can also prevent the built-in recovery boot rescue
@@ -944,7 +967,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 2. **Part 11, items 1 and 2** -- the request lists completed, then log mode by default in the first 1.6.4 beta (Claude).
    **Built** (#1133). Item 3
    (on by default) follows once a beta cycle logs nothing.
-3. **Part 12** -- the fresh confirmation and its switch (Claude; Settings' row Freebuff).
+3. **Part 12** -- the fresh confirmation and its switch (Claude; Settings' row Freebuff). **Step 1 built** (branch `fresh164`):
+   every request but the accounts' record; step 2, the accounts' record, next.
 4. **Part 8, items 1 and 2** -- what the file key seals, listed from the code first; then "Make a new file key…" built and
    tested on test accounts (Claude). It comes before Parts 4 and 5 change how an account's folder is encrypted. Using it on
    the owner's own account is Stage B, item 2. **Built** (Claude's half: PR #1134, the scheduled task's track B, 2026-12-07; Settings' row Freebuff's).

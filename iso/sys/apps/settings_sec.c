@@ -320,7 +320,7 @@ static void quar_log_sec(void)
 
 /* ================================================================== Secure Boot (sb28.js sbSection) */
 static void sb_cancel_go(int ok, void *d) { (void)d; if (!ok) return; char er[200]; RuiJ *j = post_body("secureboot/cancel", NULL, er, sizeof er); rui_jfree(j); redraw(); }
-static void on_sbcancel(GtkButton *b, gpointer d) { (void)b; (void)d; set_note("elevate Cancel the Secure Boot request."); rui_elevate(SW, "Cancel the Secure Boot request.", sb_cancel_go, NULL); }
+static void on_sbcancel(GtkButton *b, gpointer d) { (void)b; (void)d; set_note("elevate Cancel the Secure Boot request."); rui_elevate_for(SW, "Cancel the Secure Boot request.", "secureboot/cancel", sb_cancel_go, NULL); }
 static void on_stor(GtkButton *b, gpointer d) { (void)b; (void)d; set_show("upd"); }   /* (1.6.3: Make a stick is in Update and recovery) */
 static void sb_sec(void)
 {

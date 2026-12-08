@@ -85,7 +85,7 @@ static void upd_file(GtkButton *b, gpointer d)
 	const char *pre = getenv("RUDOLF_SET_PICK");   /* (the tests: the file chosen) */
 	char *p = NULL; if (pre && *pre) p = g_strdup(pre); else if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) p = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(fc));
 	gtk_widget_destroy(fc); if (!p) return; g_free(PICKED); PICKED = p;
-	char *why = g_strdup_printf("Install a Rudolf OS update from %s", p); rui_elevate(SW, why, upd_go, NULL); g_free(why); set_note("ask update %s", p);
+	char *why = g_strdup_printf("Install a Rudolf OS update from %s", p); rui_elevate_for(SW, why, "update", upd_go, NULL); g_free(why); set_note("ask update %s", p);
 }
 static gboolean restart_late(gpointer d) { (void)d; rui_post("/api/restart-browser", NULL, NULL, 0); set_note("restart-browser"); return G_SOURCE_REMOVE; }
 static void rb_go(int ok, void *d)
@@ -96,7 +96,7 @@ static void rb_go(int ok, void *d)
 	else set_notify("Roll back failed", set_jstr(j, "error", "rudolfd did not answer"), 1);
 	set_note("rollback %d", c); rui_jfree(j); g_free(out);
 }
-static void rollback(GtkButton *b, gpointer d) { (void)b; (void)d; rui_elevate(SW, "Roll back Rudolf OS to the previous version", rb_go, NULL); set_note("ask rollback"); }
+static void rollback(GtkButton *b, gpointer d) { (void)b; (void)d; rui_elevate_for(SW, "Roll back Rudolf OS to the previous version", "rollback", rb_go, NULL); set_note("ask rollback"); }
 static void restart(GtkButton *b, gpointer d) { (void)b; (void)d; restart_late(NULL); }
 void page_about(void)
 {

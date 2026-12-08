@@ -347,6 +347,7 @@ struct req {
 	int fd;
 	char method[8], path[2048], query[2048];
 	char tok[64], range[64];
+	char fresh[80];   /* (1.6.4 Part 12: X-Rudolf-Fresh, an administrator's one-time permission: rudolfd-fresh.inc) */
 	char *body; size_t blen;
 };
 
@@ -5112,6 +5113,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-fido.inc"      /* 1.6.1: security keys that unlock the files (plan-1.6.1 Part 18) */
 #include "rudolfd-fprint.inc"    /* 1.6.3: fingerprint readers (plan-1.6.3 Part 2) */
 #include "rudolfd-rekey.inc"     /* 1.6.4: a new file key for the signed-in account (plan-1.6.4 Part 8, item 2) */
+#include "rudolfd-fresh.inc"     /* 1.6.4: a fresh confirmation for the requests that reach the system (plan-1.6.4 Part 12) */
 #include "rudolfd-fw.inc"        /* 1.6.3: device firmware, seen and not touched (plan-1.6.3 Part 32) */
 #include "rudolfd-peer.inc"      /* 1.5.9: only the desktop gets the page and the API (plan Part 15.1) */
 #include "rudolfd-users.inc"     /* 1.5.9: each account is its own Linux user (plan Part 15.3) */
@@ -5394,6 +5396,10 @@ static void api(struct req *r)
 	const char *p = r->path + 5;   /* after /api/ */
 	int post = !strcmp(r->method, "POST");
 	if (!strcmp(p, "ping")) { reply_ok(r->fd, "rudolfd"); return; }
+	/* 1.6.4 (docs/plan-1.6.4.md Part 12): the requests that reach the system, only with an administrator's permission given for
+	   that request within the last 2 minutes (rudolfd-fresh.inc), before anything else is done for them */
+	if (!fresh_gate(r, p)) return;
+	if (!strncmp(p, "fresh/", 6)) { api_fresh(r, p + 6, post); return; }
 	if (!strcmp(p, "csp/report") && !post) { api_csp_counts(r); return; }   /* 1.6.3 Part 20: the counts only (the reports: before the token) */
 	if (!strcmp(p, "info")) { api_info(r); return; }
 	if (!strcmp(p, "webkey")) { api_webkey(r); return; }   /* (1.6.1 Part 20: rudolfd-webkey.inc) */
@@ -6380,6 +6386,7 @@ static int req_head(char *hdr, struct req *r, size_t *clen)
 		}
 		else if (!strncasecmp(h, "X-Rudolf-Token:", 15)) { char *v = h + 15; while (*v == ' ') v++; snprintf(r->tok, sizeof r->tok, "%.*s", (int)strcspn(v, "\r"), v); }
 		else if (!strncasecmp(h, "Range:", 6)) { char *v = h + 6; while (*v == ' ') v++; snprintf(r->range, sizeof r->range, "%.*s", (int)strcspn(v, "\r"), v); }
+		else if (!strncasecmp(h, "X-Rudolf-Fresh:", 15)) { char *v = h + 15; while (*v == ' ') v++; snprintf(r->fresh, sizeof r->fresh, "%.*s", (int)strcspn(v, "\r"), v); }   /* (1.6.4 Part 12) */
 	}
 	return 0;
 }

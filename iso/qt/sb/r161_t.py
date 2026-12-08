@@ -98,6 +98,9 @@ try:
            "echo uids $(awk '/^Uid/{print $2}' /proc/$R/status) $(awk '/^Uid/{print $2}' /proc/$P/status); stat -c '%u:%g %a %n' /usr/bin/rudolf-rootd /usr/lib/rudolf/root /usr/lib/rudolf/root/*; "
            "grep -c rootd /proc/net/unix; ls -l /proc/$R/fd | grep -c socket")
     ok('1. rudolfd is rudolf-rootd\'s child; the helpers are root\'s, 0700; rudolf-rootd has no socket in the file system', re.search(r'rootd=\d+ rudolfd=\d+', o) and '0:0 700 /usr/lib/rudolf/root/drives' in o and re.search(r'^0$', o, re.M), o)
+    # (1.6.4 Part 12: this check drives rudolfd's install and update requests itself, with no one to answer the administrator's prompt:
+    # "Ask again before system changes" off, as root can set it; iso/qt/host/fresh164_t.sh checks the question itself)
+    sh("mkdir -p /persist/etc; echo off > /persist/etc/rudolf-fresh", 20, False)
     # the stick: its partition, as the desktop finds it
     o = sh("for i in $(seq 1 30); do D=$(for b in /sys/block/sd*; do [ -e $b ] && readlink -f $b/device | grep -q usb && echo ${b##*/}; done | head -1); [ -n \"$D\" ] && break; sleep 2; done; echo disk=$D; ls /sys/block/$D 2>/dev/null | grep $D")
     m = re.search(r'disk=(sd[a-z]+)', o); DSK = m.group(1) if m else 'sdX'; PART = DSK + '1'

@@ -207,6 +207,9 @@ try:
     ok('3. Ann\'s folders sized, only personal files: Documents 3 (with OneDrive\'s; no setup.exe), Pictures 40, Desktop 1, Other 1 (Saved Games)', af == {'Desktop': 1, 'Documents': 3, 'Pictures': 40, 'Other': 1}, af)
     o = sh(f"grep '/run/rudolf/bring/m/' /proc/mounts")
     ok('4. the old disk\'s partitions mounted read-only by the kernel\'s ntfs3 and ext4, without programs, device files or set-user-ID', re.search(rf'/dev/{OD}p1 /run/rudolf/bring/m/{OD}p1 ntfs3 ro,nosuid,nodev,noexec', o) and re.search(rf'/dev/{OD}p2 /run/rudolf/bring/m/{OD}p2 ext4 ro,nosuid,nodev,noexec', o), o)
+    # (1.6.4 Part 12: this check drives rudolfd's install and update requests itself, with no one to answer the administrator's prompt:
+    # "Ask again before system changes" off, as root can set it; iso/qt/host/fresh164_t.sh checks the question itself)
+    sh("mkdir -p /persist/etc; echo off > /persist/etc/rudolf-fresh", 20, False)
     # the installation refused before the copy
     o = api(sh, f'install?disk={OD}&confirm={OD}', True); st, lg = job(sh, 'install', 300)
     ok('5. Install here before the files are kept: refused by install.sh (12), nothing written', st == 12 and 'Nothing was erased' in lg and 'Step 1/5' not in lg, [o[-300:], st, lg[-600:]])

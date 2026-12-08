@@ -17,6 +17,7 @@ static const char *const CONFINE_PURE[] = {
 	"download/*",
 	"events",
 	"events/wait",
+	"fresh/*",
 	"health",
 	"idle",
 	"install/images",

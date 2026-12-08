@@ -7,7 +7,7 @@ window.__keep29=1;
 async function kfStatus(){if(!RD)return null;try{return await rd('keepfiles')}catch(e){return null}}
 function kfRestart(){try{fsFlush()}catch(e){}rdPost('power?action=reboot').catch(()=>{})}
 async function kfMake(W,done){
- if(!await elevate('Keep files on this drive: Rudolf OS adds a RUDOLFDATA partition in its free space.'))return;
+ if(!await elevate('Keep files on this drive: Rudolf OS adds a RUDOLFDATA partition in its free space.',{fresh:'keepfiles'}))return;
  const o=document.createElement('div');o.className='rmodal';
  o.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Keep files on this drive' style='max-width:540px'><h3>💾 Keeping your files on this drive</h3><pre class='kfl' style='max-height:180px;overflow:auto;white-space:pre-wrap;background:rgba(0,0,0,.25);padding:8px;font-size:12px'>Starting…</pre><div class='rmrow'><button class='c' disabled>Close</button><button class='pri rs' disabled>Restart now</button></div></div>`;
  document.body.appendChild(o);const L=o.querySelector('.kfl');

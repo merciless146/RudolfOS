@@ -229,6 +229,7 @@ ASKED_BY_NONE = {
     'home/stat': "the host test homesess163_t.sh; the page's files ask home/list, read and tree",
     'gpu/driver/install': "the host test gpudrv163_t.sh (1.6.3 Part 19: NVIDIA's driver); the page asks gpu/driver/set",
     'gpu/driver/use-open': '(as gpu/driver/install)', 'gpu/driver/offered': '(as gpu/driver/install)',
+    'home/rekey/': "the reader's name for rudolfd-rekey.inc's own prefix (rekey/: its commit and cancel, which the page asks by name, rekey64.js)",
 }
 # the places in the page whose path is a variable (or made in a way the reader above cannot follow), each reviewed: where the
 # path comes from, and that every value it can take is in WINAPI_PAGE (the audit fails on a new one, and on one that is gone)
@@ -254,6 +255,7 @@ PAGE_VAR_SITES = {
     ('vpn62.js', "rdPost(v.on?'vpn/off':'vpn/on?id='+encodeURIComp"): 'vpn/off, vpn/on (strings)',
     ('web25.js', "rdPost(WEB_SHOWN?'web/hide':'web/show'"): 'web/hide, web/show (PAGE_DYNAMIC)',
     ('ws163.js', 'rdPost(p'): 'wsApi: apps/hold, apps/release (strings; apps/* is a prefix of the page)',
+    ('rekey64.js', "fetch('/api/'+path"): "rkReq: home/rekey, home/rekey/commit, home/rekey/cancel (strings; 1.6.4 Part 8)",
     ('xfer61.js', 'rd(q'): "fs/write (q = 'fs/write?path=...': a string)",
     ('xfer61.js', "rd(q+'&part='+off+(fin?'&final=1':''"): 'fs/write in pieces (as above)',
     ('xframe62.js', 'lxApi(q'): 'apps/show, apps/desktop (strings)',

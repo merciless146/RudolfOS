@@ -168,6 +168,8 @@ sh("rm -rf /persist/os/system/a /persist/os/system/b; printf 'good=\\nprev=\\nne
 # ---------------------------------------------------------------- E: Prepare Secure Boot (another certificate)
 sh('mkdir -p /mnt/td && (mount -o ro LABEL=TESTDATA /mnt/td 2>/dev/null || mount -o ro $(findfs LABEL=TESTDATA) /mnt/td); cp /usr/share/rudolf/rudolf-sb.crt /tmp/own.crt; cp /mnt/td/other.crt /usr/share/rudolf/rudolf-sb.crt')
 wait_desktop(g)
+# (1.6.4 Part 12: nobody answers the administrator's prompt here: "Ask again before system changes" off, as root can set it)
+sh("mkdir -p /persist/etc; echo off > /persist/etc/rudolf-fresh")
 pw = g.js("rdPost('secureboot/prepare').then(r=>r.password,e=>'ERR '+e.message)", 60)
 ok('E: Prepare Secure Boot stores the request and gives a one-time password', isinstance(pw, str) and pw.isdigit() and len(pw) == 8, pw)
 ok('E: ...and the request is waiting', json.loads(g.js("rd('secureboot/status').then(s=>JSON.stringify(s))")).get('pending') is True)

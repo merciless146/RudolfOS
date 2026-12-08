@@ -39,15 +39,28 @@ static GArray *SETCB;
 /* ------------------------------------------------------------------ rudolfd over HTTP (as rudolf-native's http()) */
 int rui_http(const char *method, const char *path, const char *body, size_t blen, char **out, size_t *outn) { return rui_http_h(method, path, NULL, body, blen, out, outn); }
 /* (with headers of the caller's: "Range: bytes=0-99\r\n"; the answer's body kept whole, a file's bytes with their NULs, *outn long) */
+/* 1.6.4 (docs/plan-1.6.4.md Part 12): the administrator's one-time permission rudolfd gave for one request (rui_elevate_for),
+   sent with that request (X-Rudolf-Fresh) the next time it is made within its 2 minutes, then forgotten */
+static char FRESH_N[64], FRESH_G[80]; static gint64 FRESH_T;
+static void fresh_forget(void) { explicit_bzero(FRESH_G, sizeof FRESH_G); FRESH_N[0] = 0; }
 int rui_http_h(const char *method, const char *path, const char *hdrs, const char *body, size_t blen, char **out, size_t *outn)
 {
 	if (out) *out = NULL; if (outn) *outn = 0;
+	char fh[128] = "";
+	if (FRESH_N[0] && strcmp(method, "GET") && !strncmp(path, "/api/", 5)) {
+		size_t l = strlen(FRESH_N);
+		if (!strncmp(path + 5, FRESH_N, l) && (!path[5 + l] || path[5 + l] == '?')) {
+			if (g_get_monotonic_time() - FRESH_T < 115 * G_USEC_PER_SEC) snprintf(fh, sizeof fh, "X-Rudolf-Fresh: %s\r\n", FRESH_G);
+			fresh_forget();
+		}
+	}
 	int s = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0); if (s < 0) return 0;
 	struct timeval tv = { 30, 0 }; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
 	struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(PORT) }; inet_pton(AF_INET, HOST, &a.sin_addr);
 	if (connect(s, (struct sockaddr *)&a, sizeof a)) { close(s); return 0; }
 	GString *h = g_string_new(NULL);
-	g_string_printf(h, "%s %s HTTP/1.0\r\nHost: %s:%d\r\nX-Rudolf-Token: %s\r\nContent-Length: %zu\r\nConnection: close\r\n%s\r\n", method, path, HOST, PORT, TOKEN, blen, hdrs ? hdrs : "");
+	g_string_printf(h, "%s %s HTTP/1.0\r\nHost: %s:%d\r\nX-Rudolf-Token: %s\r\nContent-Length: %zu\r\nConnection: close\r\n%s%s\r\n", method, path, HOST, PORT, TOKEN, blen, fh, hdrs ? hdrs : "");
+	explicit_bzero(fh, sizeof fh);
 	int okw = send(s, h->str, h->len, MSG_NOSIGNAL) == (ssize_t)h->len; g_string_free(h, TRUE);
 	for (size_t o = 0; okw && o < blen;) { ssize_t w = send(s, body + o, blen - o, MSG_NOSIGNAL); if (w <= 0) { okw = 0; break; } o += w; }
 	GByteArray *b = g_byte_array_new(); char buf[16384]; ssize_t n;
@@ -723,12 +736,12 @@ GtkWidget *rui_menu_window(void) { return MENU ? MENU->win : NULL; }
 
 /* ------------------------------------------------------------------ dialogs over the window's body (the page's sdlg, .dlg) */
 typedef struct { GtkWidget *dim, *box; RuiWin *w; void (*cb)(int, void *); void *d; int n; GtkWidget *entry; GtkWidget *who; GtkWidget *err; char *reason; void (*cred)(const char *, const char *, void *);
-	GtkWidget *fpline; char fpacct[80]; char *fpname; } Dlg;   /* (cred: rui_elevate_cred's; fp*: the finger, 1.6.3) */
+	GtkWidget *fpline; char fpacct[80]; char *fpname; char *fresh; } Dlg;   /* (cred: rui_elevate_cred's; fp*: the finger, 1.6.3; fresh: rui_elevate_for's, 1.6.4) */
 static Dlg *DLG;
 static void fp_stop(void);
 static void dlg_end(int i)
 {
-	if (!DLG) return; Dlg *g = DLG; DLG = NULL; fp_stop(); gtk_widget_destroy(g->dim); void (*cb)(int, void *) = g->cb; void *d = g->d; void (*cr)(const char *, const char *, void *) = g->cred; g_free(g->reason); g_free(g->fpname); g_free(g); if (cb) cb(i, d); else if (cr && i != 1) cr(NULL, NULL, d);
+	if (!DLG) return; Dlg *g = DLG; DLG = NULL; fp_stop(); gtk_widget_destroy(g->dim); void (*cb)(int, void *) = g->cb; void *d = g->d; void (*cr)(const char *, const char *, void *) = g->cred; g_free(g->reason); g_free(g->fpname); g_free(g->fresh); g_free(g); if (cb) cb(i, d); else if (cr && i != 1) cr(NULL, NULL, d);
 }
 static void on_dlg_esc(void) { dlg_end(-1); }
 static void dlg_btn(GtkButton *b, gpointer d) { (void)d; dlg_end(GPOINTER_TO_INT(g_object_get_data(G_OBJECT(b), "rui-i"))); }
@@ -946,6 +959,22 @@ int rui_pick_click(GtkWidget *box, const char *cell)
 	return 1;
 }
 
+/* 1.6.4 (Part 12): the permission rudolfd gave with the prompt's answer, kept for its request (an older rudolfd, or the switch off:
+   none, and the request goes as before) */
+static void fresh_keep(const char *name, const char *grant)
+{
+	fresh_forget();
+	if (!grant || strlen(grant) != 64 || strspn(grant, "0123456789abcdef") != 64 || strlen(name) >= sizeof FRESH_N) return;
+	snprintf(FRESH_N, sizeof FRESH_N, "%s", name); snprintf(FRESH_G, sizeof FRESH_G, "%s", grant); FRESH_T = g_get_monotonic_time();
+}
+/* (a finger's answer to a prompt that is for a request on the list: its permission asked for with the finger's one-time answer) */
+static void fresh_by_finger(const char *name, const char *who, const char *pp)
+{
+	GString *j = g_string_new("{\"n\":\""); for (const char *s = who; *s; s++) { unsigned char c = *s; if (c == '"' || c == '\\') g_string_append_printf(j, "\\%c", c); else if (c >= 32) g_string_append_c(j, c); }
+	g_string_append_printf(j, "\",\"p\":\"%s\",\"why\":\"\",\"for\":\"%s\"}", pp, name);
+	char *ans = NULL; int c = rui_http("POST", "/api/desktop/admin", j->str, j->len, &ans, NULL); explicit_bzero(j->str, j->len); g_string_free(j, TRUE);
+	RuiJ *v = ans ? rui_jparse(ans) : NULL; if (c == 200) fresh_keep(name, rui_jstr(v, "grant")); rui_jfree(v); if (ans) { explicit_bzero(ans, strlen(ans)); g_free(ans); }
+}
 /* the administrator's permission (core25.js elevate): the account (an administrator), its password, Allow; rudolfd checks it
    (desktop/admin) as it checks a sign-in, so no app ever holds a password hash; refused attempts are counted there */
 static void el_allow(GtkWidget *b, gpointer d)
@@ -957,8 +986,11 @@ static void el_allow(GtkWidget *b, gpointer d)
 	g_string_append_printf(j, "\"%s\",\"p\":\"", q->str); g_string_free(q, TRUE);
 	for (const char *s = pw; *s; s++) { unsigned char c = *s; if (c == '"' || c == '\\') g_string_append_printf(j, "\\%c", c); else if (c < 32) g_string_append_printf(j, "\\u%04x", c); else g_string_append_c(j, c); }
 	g_string_append(j, "\",\"why\":"); { GString *r = g_string_new("\""); for (const char *s = g->reason ? g->reason : ""; *s; s++) { unsigned char c = *s; if (c == '"' || c == '\\') g_string_append_printf(r, "\\%c", c); else if (c >= 32) g_string_append_c(r, c); } g_string_append_c(r, '"'); g_string_append(j, r->str); g_string_free(r, TRUE); }
+	if (g->fresh) g_string_append_printf(j, ",\"for\":\"%s\"", g->fresh);   /* (1.6.4 Part 12: a name of rudolfd's list, plain) */
 	g_string_append(j, "}");
-	char err[200]; int c = rui_post("/api/desktop/admin", j->str, err, sizeof err); explicit_bzero(j->str, j->len); g_string_free(j, TRUE); g_free(n);
+	char err[200], *ans = NULL; int c = rui_http("POST", "/api/desktop/admin", j->str, j->len, &ans, NULL); explicit_bzero(j->str, j->len); g_string_free(j, TRUE); g_free(n);
+	{ RuiJ *v = ans ? rui_jparse(ans) : NULL; const char *e = rui_jstr(v, "error"); err[0] = 0; if (e) snprintf(err, sizeof err, "%s", e);
+	  if (c == 200 && g->fresh) fresh_keep(g->fresh, rui_jstr(v, "grant")); rui_jfree(v); if (ans) { explicit_bzero(ans, strlen(ans)); g_free(ans); } }
 	if (c == 200 && g->cred) {   /* (the page's elevate({cred:true}): the name and password, checked, handed on for rudolfd to check again with the request; wiped after) */
 		void (*cr)(const char *, const char *, void *) = g->cred; void *d = g->d; char *pn = gtk_combo_box_text_get_active_text(GTK_COMBO_BOX_TEXT(g->who)), *pp = g_strdup(gtk_entry_get_text(GTK_ENTRY(g->entry)));
 		gtk_entry_set_text(GTK_ENTRY(g->entry), ""); g->cb = NULL; dlg_end(1); cr(pn ? pn : "", pp, d); explicit_bzero(pp, strlen(pp)); g_free(pp); g_free(pn); return; }
@@ -1019,7 +1051,7 @@ static gboolean fp_done(gpointer p)
 		char *pp = g_strdup_printf("fp:%s", j->ticket);
 		if (g->cred) { void (*cr)(const char *, const char *, void *) = g->cred; void *d = g->d; char *nm = g_strdup(g->fpname ? g->fpname : "");
 			g->cb = NULL; dlg_end(1); cr(nm, pp, d); explicit_bzero(pp, strlen(pp)); g_free(pp); g_free(nm); }
-		else { dlg_end(1); g_free(pp); }
+		else { if (g->fresh) fresh_by_finger(g->fresh, g->fpname ? g->fpname : "", pp); explicit_bzero(pp, strlen(pp)); dlg_end(1); g_free(pp); }
 		g_free(j); return G_SOURCE_REMOVE;
 	}
 	if (j->code == 403 && j->left > 0) { char m[300];
@@ -1064,6 +1096,12 @@ void rui_elevate(RuiWin *w, const char *reason, void (*cb)(int, void *), void *d
 	gtk_box_pack_start(GTK_BOX(row), c, FALSE, FALSE, 0); gtk_box_pack_start(GTK_BOX(row), a, FALSE, FALSE, 0);
 	dlg_show(g, row); gtk_widget_grab_focus(g->entry);
 	if (g->fpline) g_timeout_add(80, fp_begin, NULL);   /* (after rui_elevate_cred has given the dialog its cred) */
+}
+/* 1.6.4 (Part 12): the prompt for a request on rudolfd's list (rudolfd-fresh.inc): as rui_elevate, and rudolfd's one-time permission
+   for NAME given with the answer, sent with that request when it is made (rui_http_h) */
+void rui_elevate_for(RuiWin *w, const char *reason, const char *name, void (*cb)(int, void *), void *d)
+{
+	fresh_forget(); rui_elevate(w, reason, cb, d); if (DLG && name) DLG->fresh = g_strdup(name);
 }
 /* (the page's elevate(reason, {cred:true}): cred(n, p) once an administrator's password is right, the request then sent with them;
    NULL, NULL when cancelled) */

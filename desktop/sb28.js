@@ -10,7 +10,7 @@ function sbSummary(s){if(!s)return'not reported';if(!s.efi)return'not available 
  const l=sbLock(s);return(s.on?'on':'off')+(s.on&&l&&l!='none'?', kernel locked down ('+l+')':'')+(s.enrolled?', Rudolf OS key enrolled':'')+(s.pending?', key waiting to be enrolled':'')+(s.unverified?', some layers unchecked':'')}
 function sbRestart(){try{fsFlush()}catch(e){}rdPost('power?action=reboot').catch(()=>{})}
 async function sbPrepare(W,redraw){
- if(!await elevate('Prepare Secure Boot: at the next start the computer asks to enroll the Rudolf OS key.'))return;
+ if(!await elevate('Prepare Secure Boot: at the next start the computer asks to enroll the Rudolf OS key.',{fresh:'secureboot/prepare'}))return;
  let r;try{r=await rdPost('secureboot/prepare')}catch(e){sdlg(W,'Secure Boot',e.message||'The request could not be stored.',[['OK']]);return}
  SBST=null;redraw&&redraw();
  const o=document.createElement('div');o.className='rmodal';
@@ -34,7 +34,7 @@ async function sbSection(c,W){
   if(!s.efi){t.textContent='This computer started in BIOS (legacy) mode, which has no Secure Boot. Start it in UEFI mode to use Secure Boot.';return}
   if(s.on)t.textContent='On. The computer started only software signed for Rudolf OS, the kernel is locked down'+(sbLock(s)&&sbLock(s)!='none'?'':' (lockdown is not reported)')+(s.unverified?'. Some system layers could not be checked: '+s.unverified.replace(/\n/g,'; '):', and every system layer is checked as it is read.');
   else if(s.enrolled)t.textContent='Off, but ready: the Rudolf OS key is enrolled. Turn Secure Boot on in the computer\'s firmware settings (often F2, F10, Del or Esc while it starts).';
-  else if(s.pending){t.textContent=old?'Off. A request to enroll the Rudolf OS key is waiting, but it cannot be acted on: '+OLD:'Off. The Rudolf OS key will be offered for enrolment at the next start (the blue MokManager screen); you need the one-time password that was shown.';if(!old)btn('Restart now',sbRestart,1);btn('Cancel the request',async()=>{if(!await elevate('Cancel the Secure Boot request.'))return;try{await rdPost('secureboot/cancel')}catch(e){}draw(true)})}
+  else if(s.pending){t.textContent=old?'Off. A request to enroll the Rudolf OS key is waiting, but it cannot be acted on: '+OLD:'Off. The Rudolf OS key will be offered for enrolment at the next start (the blue MokManager screen); you need the one-time password that was shown.';if(!old)btn('Restart now',sbRestart,1);btn('Cancel the request',async()=>{if(!await elevate('Cancel the Secure Boot request.',{fresh:'secureboot/cancel'}))return;try{await rdPost('secureboot/cancel')}catch(e){}draw(true)})}
   else if(old&&inf.bootFiles&&inf.bootFiles.pending){t.textContent='Off. New boot files are ready: they are written the next time the computer starts. Then prepare Secure Boot here.';btn('Restart now',sbRestart,1)}
   else if(old){t.textContent='Off. '+OLD;btn('Get new boot files…',()=>bootFilesDlg(()=>draw(true)),1);btn('Make a USB stick…',()=>typeof stkOpenMake=='function'?stkOpenMake():settings('upd'))}
   else{t.textContent='Off. With Secure Boot on, the computer starts only signed software, so nothing can be slipped in before Rudolf OS starts. Rudolf OS needs its key enrolled once: prepare it here, then confirm it at the next start. This works on every computer, also where the blue screen\'s “Enroll key from disk” does not accept rudolf.cer.';btn('Prepare Secure Boot…',()=>sbPrepare(W,()=>draw(true)),1)}

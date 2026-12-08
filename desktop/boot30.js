@@ -20,7 +20,7 @@ async function bootSection(c){if(!RD)return;const box=document.createElement('di
   <p class='msg'>These choices are kept in this computer's firmware, not on the disc or stick. They apply to every Rudolf OS disc or stick started on this computer. ${m.selected?'This time Rudolf OS started with “'+lxEsc(bootTitle(m.selected))+'”.':''}</p><div class='bmw'></div>`;
   const sd=b.querySelector('.bmd'),st=b.querySelector('.bmt'),sv=b.querySelector('.bms');sd.value=ch.includes(def)?def:'';st.value=/^(2|3|4|5|6|8|10)$/.test(to)?to:'';
   [sd,st,sv].forEach(x=>x.disabled=!adm);
-  sv.onclick=async()=>{if(!await elevate('Change the boot menu: what starts by default and how long it waits.'))return;
+  sv.onclick=async()=>{if(!await elevate('Change the boot menu: what starts by default and how long it waits.',{fresh:'bootmenu/set'}))return;
    try{await rdPost('bootmenu/set?default='+encodeURIComponent(sd.value)+'&timeout='+encodeURIComponent(st.value));b.querySelector('.bmm').textContent=' Saved. It applies from the next start.'}catch(e){b.querySelector('.bmm').textContent=' '+e.message}};
   const wb=b.querySelector('.bmw'),sy=bootSystems(m);
   /* 1.6.3 (plan Part 12): every other system the firmware can start, on any drive -- Windows, a Linux, another */
