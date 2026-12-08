@@ -131,6 +131,11 @@ Summary: Security hardening: every check run each week and before each beta, a p
   titles were drawn mirror-image: its font stores -363), by measuring the average from the font's glyphs. Its test
   (`iso/wine/tests/negavg_t.sh`) makes a font of its own and checks the text both ways; `wine-patch-check.yml` applies the
   patches to Debian 13's Wine source, builds it, and runs the test and Wine's own font tests.
+- Developers: **Rudolf's Wine is checked as it is installed** (1.6.4 Part 9, item 1, follow-up): `wine-patch-check.yml` had
+  never got past its first test, because Wine run from Debian's build tree started no program in the check (every case ran out
+  of time). It now tests Debian's own Wine first (before the twenty-minute build), then installs the packages it built over
+  Debian's, makes sure win32u is the patched one, and tests again; `negavg_t.sh` and `fonttests.sh` say what Wine reported and
+  what was still running when a step fails or runs out of time.
 - Security: **full-disk encryption at install, step 1: the start-up's unlock and Install here's choice** (1.6.4 Part 4,
   items 1 to 4; off by default, and not yet offered on the installer's page: Settings and the installer's page come once the
   running system's step 2 is done). `install.sh --encrypt` (the passphrase on standard input) makes RUDOLFDATA a LUKS2
