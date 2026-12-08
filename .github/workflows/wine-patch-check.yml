@@ -28,7 +28,7 @@ jobs:
           sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends wine64 dpkg-dev patch make gcc libc6-dev flex bison \
-            gcc-mingw-w64-x86-64 autoconf libfreetype-dev libfontconfig-dev libx11-dev libxext-dev libxrender-dev gettext \
+            gcc-mingw-w64-x86-64 autoconf automake perl libfreetype-dev libfontconfig-dev libx11-dev libxext-dev libxrender-dev gettext \
             xvfb xauth python3 python3-fonttools >/dev/null
           wine64 --version || /usr/lib/wine/wine64 --version
           mkdir -p /src && cd /src && apt-get source -qq wine >/dev/null
@@ -45,8 +45,11 @@ jobs:
       - name: Build (64-bit)
         run: |
           # Debian's repacked source has no generated configure (its rules run autoreconf): make it as they do
-          S=$(cat /tmp/srcdir); grep -n 'autoreconf\|make_requests\|make_specfiles\|make_makefiles' "$S/debian/rules" || true
-          [ -x "$S/configure" ] || (cd "$S" && autoreconf -f)
+          # and regenerates the server protocol and the spec files first
+          S=$(cat /tmp/srcdir); sed -n '/make_requests/,+12p' "$S/debian/rules"
+          if [ ! -x "$S/configure" ]; then
+            (cd "$S" && ./tools/make_requests && ./tools/make_specfiles && autoreconf -fi) || exit 1
+          fi
           mkdir -p /build && cd /build
           "$(cat /tmp/srcdir)/configure" --enable-win64 --without-x --without-gstreamer --without-pulse --without-alsa \
             --without-cups --without-sane --without-gphoto --without-v4l2 --without-krb5 --without-netapi --without-opencl \
