@@ -179,6 +179,7 @@ BSRC=$( (echo "$BSRC"; cat sys/rudolfd-confine.inc sys/rudolf-confine.h sys/rudo
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-secrets.h sys/rudolfd-guard.inc) | sha256sum | cut -c1-16)   # (1.6.1 Part 26: Blitzen's guards, the secret detector)
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-fmtcheck.h sys/rudolfd-format.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 16: Format a USB stick's rule)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-netportal.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 24: networks that ask you to sign in first)
+BSRC=$( (echo "$BSRC"; cat sys/rudolfd-discs.inc sys/rudolf-disc.h) | sha256sum | cut -c1-16)   # (1.6.4 Part 18: DVD and CD drives)
 BSRC=$( (echo "$BSRC"; cat systools/mkfprint.sh systools/mkpipewire.sh systools/pwconf/51-no-alsa.lua systools/pwconf/51-no-alsa.conf systools/addgpu.sh) | sha256sum | cut -c1-16)   # (1.6.3 Part 2: fingerprint readers' libraries)
 BSRC=$( (echo "$BSRC"; cat sys/ui/*.c sys/ui/*.h sys/ui/*.py sys/ui/*.sh $(ls sys/apps/*.c sys/apps/*.h sys/apps/*.py 2>/dev/null); python3 sys/ui/mkui.py /dev/stdout) | sha256sum | cut -c1-16)   # (1.6.2 Part 39: librudolf-ui and the native apps, with what they take from the page)
 if [ "$BSRC" != "$PBSRC" ]; then
@@ -400,6 +401,11 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	done
 	if command -v systemd-hwdb >/dev/null; then sudo systemd-hwdb --root="$W/broot" update --usr; else sudo udevadm hwdb --update --root="$W/broot" --usr; fi
 	[ -s "$W/broot/usr/lib/udev/hwdb.bin" ] || { echo "udev's hardware database (hwdb.bin) was not made"; exit 1; }
+	# 1.6.4 (docs/plan-1.6.4.md Part 18, item 1): a disc drive's media and its eject button are told by udev's cdrom_id
+	# (60-cdrom_id.rules), and the kernel's polling for a disc going in is turned on by 60-block.rules: all three, or no build
+	for x in /usr/lib/udev/cdrom_id /usr/lib/udev/rules.d/60-cdrom_id.rules /usr/lib/udev/rules.d/60-block.rules; do
+		[ -e "$W/broot$x" ] || { echo "$x is missing from udev's files (DVD and CD drives need it)"; exit 1; }
+	done
 	sudo rm -rf "$W/broot/usr/lib/udev/hwdb.d"   # (built into hwdb.bin)
 	for g in disk:6 lp:7 kmem:15 dialout:20 cdrom:24 tape:26 render:990 kvm:991 sgx:992; do grep -q "^${g%%:*}:" "$W/broot/etc/group" || echo "${g%%:*}:x:${g#*:}:" | sudo tee -a "$W/broot/etc/group" >/dev/null; done
 	grep -q '^lp:.*print' "$W/broot/etc/group" || sudo sed -i 's/^lp:x:7:$/lp:x:7:print/; s/^lp:x:7:\(..*\)$/lp:x:7:\1,print/' "$W/broot/etc/group"   # (1.6.1 Part 9: the print queue's user in lp)

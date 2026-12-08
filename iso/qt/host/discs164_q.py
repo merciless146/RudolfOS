@@ -1,0 +1,184 @@
+# Rudolf OS 1.6.4 (docs/plan-1.6.4.md Part 18, items 1 and 7) in QEMU: a DVD or CD drive recognized, and discs going in and
+# out told. UEFI, Secure Boot off, the release's own kernel with its system in slot a (as formatusb163_t.py), and a DVD drive
+# on q35's own SATA (AHCI) controller, as the HP EliteDesk's, empty at the start. This tree's devplug and 90-rudolf.rules are
+# put in place of the release's before the checks (each said: the same or changed), and udev told again, so a branch's change
+# to them is what is checked; the drives helper's disc-open is this tree's too (built by the workflow, run by fixtures/
+# discopen.c as rudolfd asks it).
+#   a. the drive: /dev/sr0, root's and the cdrom group's (24), 0660; the kernel looks for discs (polling on); devplug discs
+#      lists it with no disc and no reason to show;
+#   b. a data CD put in (QMP blockdev-change-medium: made in CI from scratch, a text file on it): told by udev, mounted
+#      read-only under /media/sr0, its file read, announced to the desktop (a drive added, the disc);
+#   c. the drive's eject button (QMP eject while the tray is locked by udev's 60-cdrom_id.rules: QEMU asks the system): the
+#      disc unmounted, then the tray opened by the system (QEMU says it is open), "eject" told, the record says no disc;
+#   d. a DVD-Video put in (FFmpeg's test pattern, authored with dvdauthor): kind dvd-video;
+#   e. the drives helper's disc-open: the drive handed over read-only (block device 11:0) and its table of contents read
+#      through it (one data track, as long as the image); sda refused;
+#   f. File Explorer's eject (devplug eject sr0): unmounted, the tray open, the drive still there (never device/delete).
+# An audio CD cannot be made in QEMU (its CD drive reads only data images): the audio paths are the host test's
+# (discs164_t.sh). Nothing copyrighted: both images are made by the workflow from nothing.
+#   python3 discs164_q.py REL-DIR DATA.ISO DVD.ISO DRIVES-HELPER DISCOPEN   (SB_PARTS, QEMU and QEMU_ACCEL as for t160; root)
+import os, sys, time, re, json, subprocess, shutil, struct
+HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE); ISO = os.path.dirname(QT)
+sys.path.insert(0, os.path.join(QT, 'sb')); sys.path.insert(0, QT); sys.path.insert(0, ISO)
+import sbvm
+from guest import Guest
+from ser import Ser
+REL, DATA, DVD, HELPER, DOPEN = [os.path.abspath(a) for a in sys.argv[1:6]]
+PARTS = os.environ.get('SB_PARTS', '/nonexistent'); MEM = int(os.environ.get('MEM', '3072'))
+LOG = open('discs164.txt', 'w'); R = []
+def out(*a):
+    s = ' '.join(str(x) for x in a); print(s, flush=True); LOG.write(s + '\n'); LOG.flush()
+def ok(n, c, d=''):
+    R.append(bool(c)); out(('PASS ' if c else 'FAIL ') + n + (' - ' + str(d)[:900] if d != '' and not c else ''))
+man = open(f'{REL}/manifest.txt').read(); mv = lambda k: re.search(rf'^{k} (.*)$', man, re.M).group(1)
+DMB = 3000; DRV = os.path.abspath('int164disc.img'); W = os.path.abspath('w164disc')
+shutil.rmtree(W, ignore_errors=True); os.makedirs(W)
+
+# a drive as Install here makes it: RUDOLFDATA (ext4) with the release in slot a (as formatusb163_t.py)
+def make_drive(path):
+    start = 2048
+    with open(path, 'wb') as f: f.truncate((start + DMB * 2048 + 2048) * 512); f.seek(510); f.write(b'\x55\xAA')
+    T = os.path.abspath('drive164disc.tree'); shutil.rmtree(T, ignore_errors=True)
+    d = f'{T}/os/system/a'; os.makedirs(d); os.makedirs(f'{T}/home/rudolf'); os.makedirs(f'{T}/etc')
+    for n in ('vmlinuz', 'base.sfs', 'chromium.sfs', 'desktop.sfs', 'modules.sfs', 'manifest.txt', 'manifest.sig'): shutil.copy(f'{REL}/{n}', f'{d}/{n}')
+    open(f'{d}/RELEASE', 'w').write(f"serial {mv('serial')}\nversion {mv('version')}\nreleased {mv('released')}\nchromium {mv('chromium')}\nkernel {mv('kernel')}\nnotes test\n")
+    open(f'{d}/complete', 'w').write('1\n'); open(f'{T}/os/system/state', 'w').write('good=a\nprev=\nnext=\ntries=0\nfailed=\n')
+    subprocess.run(['chown', '-R', '1000:1000', f'{T}/home/rudolf'], check=True)
+    D = path + '.data'; subprocess.run(['truncate', '-s', f'{DMB}M', D], check=True)
+    subprocess.run(['mkfs.ext4', '-q', '-F', '-O', 'encrypt', '-L', 'RUDOLFDATA', '-m', '1', '-d', T, D], check=True); shutil.rmtree(T)
+    with open(path, 'r+b') as f:
+        f.seek(478); f.write(bytes([0, 0xfe, 0xff, 0xff, 0x83, 0xfe, 0xff, 0xff]) + struct.pack('<II', start, DMB * 2048)); f.seek(start * 512)
+        with open(D, 'rb') as x: shutil.copyfileobj(x, f)
+    os.remove(D)
+make_drive(DRV)
+
+def boot():
+    extra = ['-drive', f'file={DRV},format=raw,if=none,id=nv', '-device', 'nvme,drive=nv,serial=rudolf164disc',
+             '-kernel', f'{REL}/vmlinuz', '-append', 'quiet loglevel=3 consoleblank=0 rudolf.slot=a rudolf.debug=1',
+             # (the DVD drive on q35's AHCI controller, its third port, empty)
+             '-drive', 'if=none,id=cd,media=cdrom', '-device', 'ide-cd,drive=cd,bus=ide.2,id=cdrom0']
+    vm = sbvm.VM('d164disc', PARTS, [], secure=False, mem=MEM, extra=extra)
+    g = Guest.__new__(Guest); g.N = vm.name; g.s = Ser(vm.ser_path); g.q = vm.q; g.s.read(0.3)
+    time.sleep(30); end = time.time() + 900; up = False
+    while time.time() < end:
+        try:
+            if 'ready' in g.sh('echo ready', 8): up = True; break
+        except OSError: pass
+        time.sleep(4)
+    return vm, g, up
+def run(g, c, t=180):
+    f = os.path.join(W, 'c164disc.sh'); open(f, 'w').write(c + '\n'); g.put(f, '/tmp/c164disc.sh', '644')
+    return g.sh('sh /tmp/c164disc.sh 2>&1', t)
+def tray(vm):
+    r = vm.q.cmd('query-block')
+    for b in r.get('return', []):
+        if b.get('qdev', '').endswith('cdrom0') or b.get('device') == 'cd': return b
+    return {}
+def rec(g):
+    o = run(g, 'cat /run/rudolf/discs/sr0 2>/dev/null', 30)
+    m = re.search(r'\{"t":"disc".*\}', o)
+    try: return json.loads(m.group(0)) if m else {}
+    except ValueError: return {}
+def wait_kind(g, kinds, t=90):
+    end = time.time() + t; j = {}
+    while time.time() < end:
+        j = rec(g)
+        if j.get('kind') in kinds: return j
+        time.sleep(3)
+    return j
+def put_iso(vm, f):
+    # (force: the tray is locked by udev's 60-cdrom_id.rules while the drive is empty; a person would open it with the button)
+    r = vm.q.cmd('blockdev-change-medium', id='cdrom0', filename=f, format='raw', force=True)
+    if 'error' in r: r = vm.q.cmd('blockdev-change-medium', id='cdrom0', filename=f, format='raw')
+    return r
+
+vm = None
+try:
+    vm, g, up = boot()
+    ok('the release starts (its own kernel, slot a)', up)
+    if not up: raise SystemExit(1)
+    o = run(g, 'cat /run/rudolf/devices 2>/dev/null; echo; ls /usr/lib/udev/cdrom_id /usr/lib/udev/rules.d/60-cdrom_id.rules /usr/lib/udev/rules.d/60-block.rules 2>&1', 60)
+    out(o)
+    ok("udev runs the devices (not mdev's fallback), with cdrom_id and its rules in the image", o.startswith('udev') and 'No such file' not in o, o)
+    # this tree's devplug and udev rules in place of the release's (each said: the same or changed), udev told again
+    LIBR = os.path.join(ISO, 'sys', 'root', 'usr', 'lib', 'rudolf'); RUL = os.path.join(ISO, 'sys', 'root', 'usr', 'lib', 'udev', 'rules.d', '90-rudolf.rules')
+    for src, dst in ((os.path.join(LIBR, 'devplug'), '/usr/lib/rudolf/devplug'), (RUL, '/usr/lib/udev/rules.d/90-rudolf.rules')):
+        n = os.path.basename(dst); g.put(src, f'/tmp/{n}.tree', '755' if n == 'devplug' else '644')
+        # (the desktop's page takes /run/rudolf/events away as it reads them: devplug's events are also kept in events.t164 here,
+        #  one line added to the guest's copy of event(), so the checks can read what was told)
+        tee = f'sed -i \'s|^event() {{ echo "dev $1" >> $RUN/events; }}$|event() {{ echo "dev $1" >> $RUN/events; echo "dev $1" >> $RUN/events.t164; }}|\' /tmp/{n}.tree; grep -c events.t164 /tmp/{n}.tree; ' if n == 'devplug' else ''
+        out(run(g, f"cmp -s /tmp/{n}.tree {dst} && s=same || s=changed; {tee}{{ {{ cp /tmp/{n}.tree {dst}.new && mv -f {dst}.new {dst}; }} 2>/dev/null || "
+                   f"mount --bind /tmp/{n}.tree {dst}; }} && cmp -s /tmp/{n}.tree {dst} && echo \"this tree's {n}: $s\"", 60).strip())
+    g.put(HELPER, '/tmp/drives.tree', '700'); g.put(DOPEN, '/tmp/discopen', '755')
+    o = run(g, 'udevadm control --reload; udevadm trigger --action=add --sysname-match="sr[0-9]*"; udevadm settle --timeout=20; sleep 3; '
+               'ls -ln /dev/sr0; cat /sys/block/sr0/events_poll_msecs /sys/module/block/parameters/events_dfl_poll_msecs; /usr/lib/rudolf/devplug discs', 120)
+    out(o)
+    m = re.search(r'^b\S+\s+\d+\s+(\d+)\s+(\d+)\s+11,\s*0', o, re.M)
+    ok('a. /dev/sr0: the sr driver\'s block device (11, 0), root\'s and the cdrom group\'s (24), read and written by them only (0660)',
+       m and m.group(1) == '0' and m.group(2) == '24' and re.search(r'^brw-rw----', o, re.M), o)
+    pol = re.findall(r'^(-?\d+)$', o, re.M)
+    ok('a. the kernel looks for a disc going in (the drive\'s own interval, or the kernel\'s default, is not off)',
+       len(pol) >= 2 and (int(pol[0]) > 0 or (int(pol[0]) == -1 and int(pol[1]) > 0)), pol)
+    jm = re.search(r'\{"ok":true,"drives".*\}', o)
+    try: dl = json.loads(jm.group(0)) if jm else {}
+    except ValueError: dl = {}
+    ok('a. devplug discs (GET discs): the drive, QEMU\'s DVD drive, no disc, on a SATA port (AHCI), no reason to show',
+       len(dl.get('drives', [])) == 1 and dl['drives'][0].get('dev') == 'sr0' and dl['drives'][0].get('kind') == 'none' and 'QEMU' in dl['drives'][0].get('model', '')
+       and dl.get('why') == '' and any(p.get('device') == 'atapi' and p.get('driver') == 'ahci' for p in dl.get('ports', [])), dl or o)
+
+    # b. a data CD
+    run(g, ': > /run/rudolf/events.t164', 30)
+    r = put_iso(vm, DATA); out('blockdev-change-medium (data):', r)
+    j = wait_kind(g, ('data', 'dvd-video'))
+    o = run(g, 'grep " /media/sr0 " /proc/mounts; cat /media/sr0/hello.txt /media/sr0/HELLO.TXT 2>/dev/null; echo; '
+               'cat /run/rudolf/events.t164', 60)
+    out(json.dumps(j)); out(o)
+    ok('b. a data CD put in: told (kind data, its name DATADISC, ISO 9660), mounted read-only under /media/sr0, without programs, device files or set-user-ID',
+       j.get('kind') == 'data' and j.get('label') == 'DATADISC' and j.get('path') == '/media/sr0' and re.search(r'/dev/sr0 /media/sr0 \S+ ro,[^ ]*nosuid,nodev,noexec', o), [j, o])
+    ok('b. its file read from the disc', 'made in CI from nothing' in o, o)
+    ok('b. the desktop told: a drive added (read-only) and the disc', '"a":"add","t":"drive","dev":"sr0"' in o and '"readonly":true' in o and '"a":"disc"' in o, o)
+
+    # c. the drive's button: QEMU asks the system to open the locked tray
+    run(g, ': > /run/rudolf/events.t164', 30)
+    r = vm.q.cmd('eject', id='cdrom0', force=False); out('eject (the button, not forced):', r)
+    end = time.time() + 60; tb = {}
+    while time.time() < end:
+        tb = tray(vm)
+        if tb.get('tray_open'): break
+        time.sleep(2)
+    j = wait_kind(g, ('none',), 40)
+    o = run(g, 'grep -c " /media/sr0 " /proc/mounts; ls -d /media/sr0 2>&1; cat /run/rudolf/events.t164; tail -5 /run/rudolf/udev-run.log 2>/dev/null', 60)
+    out(json.dumps(tb)); out(o)
+    ok('c. the drive\'s eject button: the system unmounted the disc and opened the tray (QEMU says it is open)', tb.get('tray_open') is True and re.match(r'\s*0\b', o), [tb, o])
+    ok('c. ...told as an eject (never a remove), the record says no disc', '"a":"eject","t":"drive","dev":"sr0"' in o and '"a":"remove"' not in o and j.get('kind') == 'none', [j, o])
+
+    # d. a DVD-Video
+    r = put_iso(vm, DVD); out('blockdev-change-medium (DVD-Video):', r)
+    j = wait_kind(g, ('dvd-video', 'data'))
+    out(json.dumps(j))
+    ok('d. a DVD-Video (FFmpeg\'s test pattern, dvdauthor): kind dvd-video, named HOMEMOVIE, mounted read-only', j.get('kind') == 'dvd-video' and j.get('label') == 'HOMEMOVIE' and j.get('path') == '/media/sr0', j)
+
+    # e. the drives helper's disc-open (this tree's), asked as rudolfd asks it
+    o = run(g, '/tmp/discopen /tmp/drives.tree sr0; /tmp/discopen /tmp/drives.tree sda; /tmp/discopen /tmp/drives.tree sr0 pipe', 60)
+    out(o)
+    sz = os.path.getsize(DVD) // 2048
+    mt = re.search(r'^toc 1 1 (\d+)$', o, re.M); tr = re.search(r'^track 1 data 0 (\d+)$', o, re.M)
+    ok('e. disc-open sr0: the drive handed over read-only (block device 11:0), its table of contents read through it: one data track, the image\'s length',
+       'handed blk 11:0 read-only' in o and mt and tr and abs(int(mt.group(1)) - sz) <= 2, [o, sz])
+    ok('e. ...sda (not a disc drive) and a pipe for an answer: refused, nothing handed', o.count('status 2') == 2 and o.count('handed none') == 2, o)
+
+    # f. File Explorer's eject
+    run(g, ': > /run/rudolf/events.t164', 30)
+    # (who has the drive open just before, said for the log: a "busy" eject is the kernel's answer to another holder)
+    out(run(g, 'for f in /proc/[0-9]*/fd/*; do [ "$(readlink $f 2>/dev/null)" = /dev/sr0 ] && echo "sr0 held by $f ($(cat ${f%/fd/*}/comm 2>/dev/null))"; done; grep sr0 /proc/mounts; echo held-check-done', 60))
+    o = run(g, '/usr/lib/rudolf/devplug eject sr0; echo rc=$?; sleep 2; grep -c " /media/sr0 " /proc/mounts; ls /sys/block/ | grep -c "^sr0$"; cat /run/rudolf/events.t164', 90)
+    tb = tray(vm); out(o); out(json.dumps(tb))
+    ok('f. File Explorer\'s eject (devplug eject sr0): unmounted, the tray open, the drive still there', 'rc=0' in o and re.search(r'rc=0\s+0\s+1\b', o) and tb.get('tray_open') is True, [o, tb])
+finally:
+    try: vm and vm.stop()
+    except Exception: pass
+    try: os.remove(DRV)
+    except OSError: pass
+    shutil.rmtree(W, ignore_errors=True)
+out(f'{sum(R)}/{len(R)} passed')
+sys.exit(0 if R and all(R) else 1)

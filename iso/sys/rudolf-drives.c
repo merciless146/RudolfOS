@@ -54,6 +54,11 @@
  *   drives format-info DISK           1.6.3 (docs/plan-1.6.3.md Part 16, Format a USB stick; format.sh --info): what DISK holds
  *                                     (its size, partitions, whether it is a Rudolf OS stick) and whether it may be formatted
  *                                     and why not (rudolf-fmtcheck.h, fmt_esp), one line of JSON
+ *   drives disc-open DEV              1.6.4 (docs/plan-1.6.4.md Part 18, item 1): a DVD or CD drive (srN, the kernel's CD/DVD
+ *                                     type, its block device) opened read-only, and the descriptor handed back on standard
+ *                                     output, which must be a socket (rudolfd's socket pair): the one way an account's request
+ *                                     reads a disc, as no account is in the drive's group (rudolfd's discs/toc; the confined
+ *                                     reader, Part 18 item 4). Nothing else is opened; the drive is not locked
  *   drives format DISK fat32|exfat|ntfs|ext4 quick|zero LABEL [rescue]   format.sh: DISK erased and made one empty drive
  *                                     (one partition, the file system named LABEL); only a removable drive, never the one
  *                                     Rudolf OS runs from or holding this computer's RUDOLFDATA or the EFI system partition it
@@ -468,9 +473,46 @@ static int share_action(const char *op, char **a, int n)
 	printf("mounted%s\n", enc ? " encrypted" : ""); return 0;
 }
 
+/* 1.6.4 (docs/plan-1.6.4.md Part 18, item 1): disc-open DEV. Only srN; only a drive the kernel says is a CD/DVD drive (its
+   SCSI type, 5); only that drive's block device (the sr driver's major, 11); only to a socket, never into a file or a pipe
+   something else could read on */
+#include <sys/sysmacros.h>
+#define DEVDIR rr_env("RR_TEST_DEV", "/dev")
+static int disc_name_ok(const char *d)
+{
+	if (!d || strncmp(d, "sr", 2) || !d[2] || strlen(d) > 4) return 0;
+	for (const char *c = d + 2; *c; c++) if (*c < '0' || *c > '9') return 0;
+	return 1;
+}
+static int disc_node_ok(const struct stat *st)
+{
+#ifdef RR_TEST
+	if (S_ISREG(st->st_mode) && *rr_env("RR_TEST_DISC_FILE", "")) return 1;   /* (the host test's stand-in drive: a file) */
+#endif
+	return S_ISBLK(st->st_mode) && major(st->st_rdev) == 11;
+}
+static int disc_open(const char *dev)
+{
+	char p[PATH_MAX], t[16] = ""; struct stat st;
+	if (!disc_name_ok(dev)) return refuse("a disc drive's name that is not one", dev);
+	snprintf(p, sizeof p, "%s/block/%s/device/type", SYSFS, dev);
+	FILE *f = fopen(p, "r"); if (!f) return gone("a disc drive the kernel does not have");
+	if (!fgets(t, sizeof t, f)) t[0] = 0;
+	fclose(f);
+	if (atoi(t) != 5 || t[0] != '5') return refuse("a drive that is not a DVD or CD drive", dev);
+	if (fstat(1, &st) || !S_ISSOCK(st.st_mode)) return refuse("a disc handed to something that is not a socket", dev);
+	snprintf(p, sizeof p, "%s/%s", DEVDIR, dev);
+	int fd = open(p, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW | O_NOCTTY);
+	if (fd < 0) { fprintf(stderr, "the drive could not be opened: %s\n", strerror(errno)); return 1; }
+	if (fstat(fd, &st) || !disc_node_ok(&st)) { close(fd); return refuse("a device file that is not a disc drive's", dev); }
+	int r = rr_send(1, "D", 1, &fd, 1); close(fd);
+	if (r) { fprintf(stderr, "the drive could not be handed over: %s\n", strerror(errno)); return 1; }
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
-	if (argc < 2) { fprintf(stderr, "usage: drives mount|umount|eject|info|format-info|format|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|home-usage|web-mount|bring-* ...\n"); return 2; }
+	if (argc < 2) { fprintf(stderr, "usage: drives mount|umount|eject|disc-open|info|format-info|format|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|home-usage|web-mount|bring-* ...\n"); return 2; }
 	const char *op = argv[1];
 	/* --sha=HEX, wherever it is; the other arguments in order */
 	const char *sha = NULL; char *a[9]; int n = 0;
@@ -494,6 +536,7 @@ int main(int argc, char **argv)
 		}
 		char *s[] = { (char *)op, a[0], NULL }; return run_script("devplug", s, NULL);
 	}
+	if (!strcmp(op, "disc-open")) { if (sha || n != 1) return refuse("arguments for a disc drive", op); return disc_open(a[0]); }   /* (1.6.4 Part 18) */
 	if (!strcmp(op, "ext-window")) {   /* (1.6.3 Part 7 step 3) */
 		if (sha) return refuse("a checksum for a Chromium window", op);
 		if (n != 3 || (strcmp(a[1], "0") && strcmp(a[1], "1"))) return refuse("the wrong arguments for a Chromium window", op);

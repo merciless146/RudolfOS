@@ -15,7 +15,10 @@
 #                            "bus|id|kind|name", or JSON (Settings > Devices > Not supported yet, system reports)
 #   devplug hwlog            1.5.3: one "hardware" line in the health log the first time Rudolf OS starts on a computer
 #   devplug mount DEV        mount a partition under /media/DEV (File Explorer)
-#   devplug eject DISK       unmount every partition of a disk and power it off, so it can be pulled out
+#   devplug eject DISK       unmount every partition of a disk and power it off, so it can be pulled out (1.6.4: a disc
+#                            drive's disc unmounted and its tray opened)
+#   devplug discs            1.6.4 (docs/plan-1.6.4.md Part 18): JSON of the DVD and CD drives and their discs, and why
+#                            none is seen (the disk controllers' ports and what answered on them)
 #   devplug release DISK     unmount what this script mounted from a disk (under /media), before the disk is written
 #                            (1.2.6). While /run/rudolf/busy/DISK exists, nothing on that disk is mounted.
 RUN=/run/rudolf
@@ -44,9 +47,9 @@ removable() {
 # the disk Rudolf OS runs from: a partition of it in use outside /media (its system, its RUDOLFDATA). 2026-11-14:
 # before, any disk with a RUDOLFDATA or an ISO 9660 partition counted, so another Rudolf OS stick (an older one, plugged
 # in) never showed in the File Explorer at all (found on the Vivobook with a 1.4.1 stick)
-MOUNTS=${RUDOLF_MOUNTS:-/proc/mounts}
+MOUNTS=${RUDOLF_MOUNTS:-/proc/mounts}; MEDIA=${RUDOLF_MEDIA:-/media}
 system_disk() {
-	grep -q "^/dev/$1" $MOUNTS && ! grep -q "^/dev/$1[^ ]* /media/" $MOUNTS && return 0
+	grep -q "^/dev/$1" $MOUNTS && ! grep -q "^/dev/$1[^ ]* $MEDIA/" $MOUNTS && return 0
 	# (its start-up image: the loop device's file on one of its partitions)
 	[ -n "$RUDOLF_SYS" ] || for l in /sys/block/loop*/loop/backing_file; do [ -f "$l" ] || continue; f=$(cat "$l"); m=$(df -P "$f" 2>/dev/null | awk 'NR==2{print $1}'); case "$m" in /dev/$1*) return 0;; esac; done
 	return 1
@@ -97,6 +100,7 @@ plug_lock() { command -v flock >/dev/null 2>&1 || return 0; exec 8>$RUN/plug-$1.
 block_add() {
 	local p=$MDEV d j; d=$(disk_of $p)
 	case "$p" in ""|*[!a-z0-9]*) return 0;; esac
+	is_disc $p && { disc_add $p; return 0; }   # (1.6.4 Part 18: a DVD or CD drive, below)
 	plug_lock $p
 	[ -f $RUN/drives/$p ] && return 0   # already mounted and announced (a "change" event)
 	[ -e $RUN/busy/$d ] && return 0     # being written (a stick being made, Install here)
@@ -114,10 +118,177 @@ block_add() {
 
 block_remove() {
 	local p=$MDEV j
+	is_disc $p && { disc_unplug $p; return 0; }
 	[ -f $RUN/drives/$p ] || return 0
 	j=$(cat $RUN/drives/$p); rm -f $RUN/drives/$p
 	umount -l /media/$p 2>/dev/null; rmdir /media/$p 2>/dev/null
 	event "{\"a\":\"remove\",${j#\{}"
+}
+
+# ---------------------------------------------------------------- discs
+# 1.6.4 (docs/plan-1.6.4.md Part 18, item 1): a DVD or CD drive (srN: on SATA, IDE or USB) and the disc in it. The drive is
+# root's and the cdrom group's (0660; no account is in that group): an account reads a disc only through rudolfd (its
+# discs requests and the drives helper's disc-open), never from the device itself. Each disc going in or coming out is
+# told here (udev's change event; the kernel is asked to look every 2 s when nothing else asked it to), recorded in
+# RUN/discs/srN and said to the desktop:
+#   dev {"a":"disc","t":"disc","dev":"sr0","model":"HL-DT-ST DVDRAM GHB0N","media":"dvd","kind":"dvd-video","label":"MOVIE",...}
+# kind: none (no disc), blank, audio (an audio CD: tracks, no file system), dvd-video (VIDEO_TS), data, unknown (a disc
+# read neither way). A disc with files (data, dvd-video) is mounted read-only under /media/srN as a USB stick is mounted,
+# and announced as a drive too ("add"; "eject" when it comes out, never "remove": nothing on a disc is half-written).
+# The disc Rudolf OS itself started from is recorded (boot) and never mounted again or ejected here.
+#   (test hooks, iso/qt/host/discs164_t.sh: RUDOLF_MEDIA, RUDOLF_CDROM_ID, RUDOLF_EJECT, RUDOLF_MOUNTS, RUDOLF_SYS, and
+#    RUDOLF_FG: an event's work done before devplug returns)
+CDROM_ID=${RUDOLF_CDROM_ID:-/usr/lib/udev/cdrom_id}
+is_disc() { case $1 in sr[0-9]|sr[0-9][0-9]) return 0;; esac; return 1; }
+num() { case $1 in ''|*[!0-9]*) echo 0;; *) echo $1;; esac; }
+# what the drive says of its disc (udev's cdrom_id: its KEY=VALUE lines read one by one, nothing in them run; without
+# cdrom_id, what udev gave this event): D_PRES (1: a disc), D_MEDIA (cd, dvd, bd), D_STATE (blank, appendable,
+# complete), D_AUDIO and D_DATA (its audio and data tracks)
+disc_probe() {
+	local o k v; D_PRES=0; D_MEDIA=""; D_STATE=""; D_AUDIO=0; D_DATA=0
+	if [ -x "$CDROM_ID" ]; then o=$($CDROM_ID /dev/$1 2>/dev/null); else o=$(env | grep '^ID_CDROM_MEDIA'); fi
+	while IFS='=' read -r k v; do
+		case "$k" in
+		ID_CDROM_MEDIA) [ "$v" = 1 ] && D_PRES=1;;
+		ID_CDROM_MEDIA_BD*) [ "$v" = 1 ] && D_MEDIA=bd;;
+		ID_CDROM_MEDIA_DVD*|ID_CDROM_MEDIA_HDDVD*) [ "$v" = 1 ] && [ "$D_MEDIA" != bd ] && D_MEDIA=dvd;;
+		ID_CDROM_MEDIA_CD*) [ "$v" = 1 ] && [ -z "$D_MEDIA" ] && D_MEDIA=cd;;
+		ID_CDROM_MEDIA_STATE) case "$v" in blank|appendable|complete) D_STATE=$v;; esac;;
+		ID_CDROM_MEDIA_TRACK_COUNT_AUDIO) D_AUDIO=$(num "$v");;
+		ID_CDROM_MEDIA_TRACK_COUNT_DATA) D_DATA=$(num "$v");;
+		esac
+	done <<EOF
+$o
+EOF
+	return 0
+}
+disc_model() { (cat $SYS/block/$1/device/vendor $SYS/block/$1/device/model 2>/dev/null) | tr '\n' ' ' | clean; }
+disc_usb() { case "$(readlink -f $SYS/block/$1/device 2>/dev/null)" in */usb*) echo true;; *) echo false;; esac; }
+disc_json() {   # dev kind media label fs path bytes audio data boot
+	printf '{"t":"disc","dev":"%s","model":"%s","usb":%s,"media":"%s","kind":"%s","label":"%s","fs":"%s","path":"%s","bytes":%s,"audio":%s,"datatracks":%s,"boot":%s}' \
+		"$1" "$(disc_model $1)" "$(disc_usb $1)" "$3" "$2" "$4" "$5" "$6" "$(num "$7")" "$(num "$8")" "$(num "$9")" "${10}"
+}
+# the record and the desktop told, only when something changed (udev sends change events that change nothing)
+disc_record() {
+	local p=$1 j; shift; j=$(disc_json $p "$@")
+	mkdir -p $RUN/discs 2>/dev/null
+	[ "$(cat $RUN/discs/$p 2>/dev/null)" = "$j" ] && return 0
+	echo "$j" > $RUN/discs/$p.t && mv -f $RUN/discs/$p.t $RUN/discs/$p
+	event "{\"a\":\"disc\",${j#\{}"
+}
+disc_mounted() { grep -q "^/dev/$1 $MEDIA/$1 " $MOUNTS; }
+# the disc that was in the drive is out (or another is in): its mount taken away, the desktop told it may be taken
+disc_gone() {
+	local p=$1
+	disc_mounted $p && { umount $MEDIA/$p 2>/dev/null || umount -l $MEDIA/$p 2>/dev/null; }
+	rmdir $MEDIA/$p 2>/dev/null
+	[ -f $RUN/drives/$p ] && { event "{\"a\":\"eject\",$(cut -c2- $RUN/drives/$p)"; rm -f $RUN/drives/$p; }
+	return 0
+}
+disc_add() {
+	local p=$1 f fs="" lb="" sz kind boot=false path="" sig old i
+	plug_lock $p
+	# media changes: polled every 2 s when neither the drive's own setting nor the kernel's default asks for it (udev's
+	# 60-block.rules sets the default; mdev does not)
+	f=$SYS/block/$p/events_poll_msecs
+	[ -w $f ] && [ "$(cat $f 2>/dev/null)" = -1 ] && [ "$(cat $SYS/module/block/parameters/events_dfl_poll_msecs 2>/dev/null)" = 0 ] && echo 2000 > $f 2>/dev/null
+	system_disk $p && boot=true
+	disc_probe $p
+	# (a disc going in can say "not ready" for a moment while it spins up)
+	for i in 1 2 3; do [ $D_PRES = 1 ] || [ -n "$D_STATE" ] || [ ! -x "$CDROM_ID" ] && break; [ "$ACTION" = change ] || break; sleep 1; disc_probe $p; done
+	if [ $D_PRES = 1 ] || [ ! -x "$CDROM_ID" ]; then
+		[ "$D_STATE" = blank ] || { b=$(blkid /dev/$p 2>/dev/null); fs=$(echo "$b" | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p'); lb=$(echo "$b" | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p' | clean); }
+		case "$fs" in *[!a-z0-9]*) fs="";; esac   # (a kind's name: letters and digits only, as it goes into mount -t)
+		[ -n "$fs" ] && D_PRES=1
+	fi
+	sz=$(( $(cat $SYS/block/$p/size 2>/dev/null || echo 0) * 512 ))
+	if [ $D_PRES = 0 ]; then kind=none; D_MEDIA=""; D_AUDIO=0; D_DATA=0; sz=0   # (the kernel keeps the last disc's size a while)
+	elif [ "$D_STATE" = blank ]; then kind=blank
+	elif [ -z "$fs" ] && [ "$D_AUDIO" -gt 0 ]; then kind=audio
+	elif [ -n "$fs" ]; then kind=data
+	else kind=unknown; fi
+	# another disc than the one mounted (it changed between two looks): the old one's mount goes first
+	sig="$fs|$lb|$sz"; old=$(cat $RUN/discs/$p.sig 2>/dev/null)
+	if [ $kind = none ] || [ "$sig" != "$old" ]; then disc_gone $p; fi
+	mkdir -p $RUN/discs 2>/dev/null; echo "$sig" > $RUN/discs/$p.sig
+	if [ -n "$fs" ] && [ $boot = false ]; then
+		if ! disc_mounted $p; then
+			mkdir -p $MEDIA/$p
+			# (as the kind blkid read; an ISO 9660 disc with a UDF part, or the other way round, either way)
+			mount -t $fs -o ro,nosuid,nodev,noexec /dev/$p $MEDIA/$p 2>/dev/null || mount -o ro,nosuid,nodev,noexec /dev/$p $MEDIA/$p 2>/dev/null || rmdir $MEDIA/$p 2>/dev/null
+		fi
+		if disc_mounted $p; then
+			path=$MEDIA/$p
+			{ [ -f $path/VIDEO_TS/VIDEO_TS.IFO ] || [ -f $path/video_ts/video_ts.ifo ]; } && kind=dvd-video
+			if [ ! -f $RUN/drives/$p ]; then
+				j=$(printf '{"t":"drive","dev":"%s","label":"%s","bytes":%s,"fs":"%s","path":"%s","model":"%s","readonly":true,"disc":"%s"}' "$p" "$lb" "$sz" "$fs" "$path" "$(disc_model $p)" "$kind")
+				echo "$j" > $RUN/drives/$p; event "{\"a\":\"add\",${j#\{}"
+			fi
+		fi
+	fi
+	disc_record $p $kind "$D_MEDIA" "$lb" "$fs" "$path" $sz $D_AUDIO $D_DATA $boot
+}
+# the drive's eject (File Explorer's ⏏, the eject request, the drive's own button through udev): the disc unmounted, then
+# the tray opened. Refused for the disc Rudolf OS started from, and while a file on the disc is open.
+disc_eject() {
+	local p=$1
+	system_disk $p && { echo "this is the disc Rudolf OS started from" >&2; return 1; }
+	plug_lock $p
+	if disc_mounted $p; then umount $MEDIA/$p 2>/dev/null || { echo "a file on the disc is still open" >&2; return 1; }; fi
+	disc_gone $p
+	# (the kernel's eject unlocks the tray, which 60-cdrom_id.rules locked, then opens it; it says "busy" for a moment after
+	#  an unmount, as found in QEMU with a UDF DVD: tried again for up to 5 s. Then checked: the drive has no disc in reach)
+	local i=0 e=""
+	while :; do
+		e=$(${RUDOLF_EJECT:-eject} /dev/$p 2>&1) && break
+		i=$((i + 1)); [ $i -ge 5 ] && break; sleep 1
+	done
+	if [ -x "$CDROM_ID" ] && $CDROM_ID /dev/$p 2>/dev/null | grep -q '^ID_CDROM_MEDIA=1$'; then
+		$CDROM_ID --eject-media /dev/$p >/dev/null 2>&1; sleep 1
+		$CDROM_ID /dev/$p 2>/dev/null | grep -q '^ID_CDROM_MEDIA=1$' && { echo "the drive did not open${e:+ ($(echo "$e" | tail -1 | clean))}" >&2; return 1; }
+	fi
+	rm -f $RUN/discs/$p.sig; disc_record $p none "" "" "" "" 0 0 0 false
+	return 0
+}
+# a USB disc drive unplugged: its disc's mount, its records
+disc_unplug() {
+	local p=$1 j
+	disc_mounted $p && umount -l $MEDIA/$p 2>/dev/null; rmdir $MEDIA/$p 2>/dev/null
+	[ -f $RUN/drives/$p ] && { event "{\"a\":\"remove\",$(cut -c2- $RUN/drives/$p)"; rm -f $RUN/drives/$p; }
+	[ -f $RUN/discs/$p ] && { j=$(cat $RUN/discs/$p); rm -f $RUN/discs/$p $RUN/discs/$p.sig; event "{\"a\":\"remove\",${j#\{}"; }
+	return 0
+}
+# why no drive is seen, from what the disk controllers say (the HP desktop's report, 2026-12-08: no /dev/sr0 at all):
+# each ATA port (a SATA or IDE connector), its controller and driver, its link and what answered on it; each SATA, IDE or
+# RAID controller and its driver; and, with no drive, one line saying what to check
+disc_diag() {
+	local n=$1 pc=0 disks=0 atapi=0 f=1 a d c drv spd cls x s nod="" cl mode
+	printf '"ports":['
+	for a in $SYS/class/ata_port/ata*; do
+		[ -e "$a" ] || continue
+		d=$(readlink -f $a/device 2>/dev/null); [ -d "$d" ] || continue
+		c=${d%/*}; pc=$((pc + 1)); spd=""; cls=""
+		for x in $d/link*/ata_link/link*/sata_spd; do [ -r "$x" ] || continue; s=$(rd $x); case "$s" in *Gbps) spd=$s;; esac; done
+		for x in $d/link*/dev*/ata_device/dev*/class; do [ -r "$x" ] || continue; case "$(cat $x)" in atapi) cls=atapi;; ata|zac) [ "$cls" = atapi ] || cls=disk;; esac; done
+		[ "$cls" = atapi ] && atapi=$((atapi + 1)); [ "$cls" = disk ] && disks=$((disks + 1))
+		drv=$(readlink $c/driver 2>/dev/null); drv=${drv##*/}
+		[ $f = 1 ] || printf ','; f=0
+		printf '{"port":"%s","controller":"%s","driver":"%s","link":"%s","device":"%s"}' "${a##*/}" "${c##*/}" "$drv" "$spd" "$cls"
+	done
+	printf '],"controllers":['; f=1
+	for c in $SYS/bus/pci/devices/*; do
+		cl=$(cat $c/class 2>/dev/null); case $cl in 0x0101*) mode=IDE;; 0x0104*) mode=RAID;; 0x0106*) mode=AHCI;; *) continue;; esac
+		drv=$(readlink $c/driver 2>/dev/null); drv=${drv##*/}; [ -n "$drv" ] || nod="$nod ${c##*/}"
+		[ $f = 1 ] || printf ','; f=0
+		printf '{"pci":"%s","id":"%s:%s","mode":"%s","driver":"%s"}' "${c##*/}" "$(sed 's/^0x//' $c/vendor 2>/dev/null)" "$(sed 's/^0x//' $c/device 2>/dev/null)" "$mode" "$drv"
+	done
+	printf ']'
+	if [ "$n" -gt 0 ]; then s=""
+	elif [ $atapi -gt 0 ]; then s="A disc drive answered on a disk port, but the system made no drive of it. Send the system report (Settings › System health) so it can be looked into."
+	elif [ -n "$nod" ]; then s="A disk controller of this computer (${nod# }) has no driver in Rudolf OS, so a disc drive on it cannot be seen."
+	elif [ $pc = 0 ]; then s="This computer has no SATA or IDE ports for a disc drive. A USB disc drive shows here when it is plugged in."
+	else s="No disc drive answered on this computer's $pc disk ports ($disks with a disk). If it has one, check in the firmware's setup that the drive's port is on (on an HP computer: F10, Storage › Device Configuration, and Security › Device Security) and that the drive's data and power cables are in."; fi
+	printf ',"atapi":%s,"why":"%s"' $atapi "$s"
 }
 
 # ---------------------------------------------------------------- USB devices
@@ -326,10 +497,21 @@ list)
 	[ -f $RUN/inputs ] && while IFS='|' read -r k n; do [ $f = 1 ] || printf ','; f=0; printf '{"kind":"%s","name":"%s"}' "$k" "$(echo "$n" | clean)"; done < $RUN/inputs
 	printf ']}\n'
 	exit 0;;
+discs)
+	# (1.6.4 Part 18, item 1: rudolfd's GET discs) the DVD and CD drives, each with its disc as last told, and why none is seen
+	printf '{"ok":true,"drives":['; f=1; n=0
+	for b in $SYS/block/sr*; do
+		p=${b##*/}; is_disc $p && [ -e "$b" ] || continue
+		[ $f = 1 ] || printf ','; f=0; n=$((n + 1))
+		if [ -s $RUN/discs/$p ]; then tr -d '\n' < $RUN/discs/$p; else disc_json $p unknown "" "" "" "" 0 0 0 false; fi
+	done
+	printf '],'; disc_diag $n; printf '}\n'
+	exit 0;;
 mount)
 	# (a click in the File Explorer's Drives: the same rules as a drive plugged in, block_add: never Rudolf OS's own
 	# disk, never another Rudolf OS's start-up parts, its RUDOLFDATA only read)
 	p=$2; case "$p" in ""|*[!a-z0-9]*) echo "bad device" >&2; exit 2;; esac
+	if is_disc $p; then disc_add $p; [ -f $RUN/drives/$p ] || { echo "no disc with files is in the drive" >&2; exit 1; }; exit 0; fi
 	plug_lock $p
 	system_disk $(disk_of $p) && { echo "this is Rudolf OS's own disk" >&2; exit 1; }
 	k=$(rudolf_part $p); [ "$k" = boot ] && { echo "the start-up files of another Rudolf OS are not opened" >&2; exit 1; }
@@ -337,6 +519,9 @@ mount)
 	j=$(drive_json $p); [ "$k" = data ] && j=$(echo "$j" | sed 's/"label":"[^"]*"/"label":"Rudolf OS data (another Rudolf OS, read-only)"/'); echo "$j" > $RUN/drives/$p; exit 0;;
 eject)
 	d=$2; case "$d" in ""|*[!a-z0-9]*) echo "bad device" >&2; exit 2;; esac
+	# (a disc drive: the tray opened, never the drive taken away as a USB drive is: device/delete would leave no drive
+	#  until the computer restarts)
+	is_disc $d && { disc_eject $d; exit $?; }
 	system_disk $d && { echo "this is Rudolf OS's own disk" >&2; exit 1; }
 	sync
 	for m in $(grep "^/dev/$d" /proc/mounts | awk '{print $2}'); do umount "$m" 2>/dev/null || { echo "a file on the drive is still open" >&2; exit 1; }; rmdir "$m" 2>/dev/null; done
@@ -357,7 +542,9 @@ esac
 [ -n "$MDEV$DEVPATH" ] || exit 0
 case "$SUBSYSTEM" in
 block)
-	case "$ACTION" in remove) block_remove;; add|change) ( block_add ) & ;; esac;;
+	# (1.6.4 Part 18: a disc drive's eject button, with its tray locked by udev's 60-cdrom_id.rules: unmounted, then opened)
+	[ -n "$DISK_EJECT_REQUEST" ] && is_disc "$MDEV" && { disc_eject $MDEV; exit 0; }
+	case "$ACTION" in remove) block_remove;; add|change) if [ -n "$RUDOLF_FG" ]; then block_add; else ( block_add ) & fi;; esac;;
 usb)
 	[ "$DEVTYPE" = usb_device ] || exit 0
 	# devices already there at start-up are recorded but not announced (the desktop also ignores events from before it started)
