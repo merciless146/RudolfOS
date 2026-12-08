@@ -317,6 +317,33 @@ never another system's, never Windows' recovery partition, and it never moves a 
   (on or off, *Change the passphrase*, *Check the recovery key*); 1.5.0's encrypted folder. The passphrase prompt at start
   and Bring your files' BitLocker dialog share one way of asking (a password or a recovery key, the same wording for
   wrong ones).
+  **Done, step 2 (2026-12-08, the scheduled task's track B; PR #1144, branch `crypt164-write`): the writing modes**, in
+  `rudolfd-crypt.inc`, nothing of them used yet (Part 4 and Part 5, item 1's encryption use them):
+  - `drives-home crypt-make PART` (the installer): LUKS2, labelled RUDOLFDATA; the passphrase (at least 8 characters) in
+    keyslot 0; a recovery key made by the helper (48 random digits, 8 groups of 6) in keyslot 1; each tried once against its
+    own keyslot; the answer is `recovery KEY` once, then `made`. The installer's record of the new partition's GUID is
+    `/run/rudolf/install/rudolfdata.guid` (root's; Part 4 writes it from rudolf-gptadd's answer).
+  - `drives-home crypt-resize`, `crypt-passphrase`, `crypt-test-recovery`: no partition is named; it is the one under the
+    LUKS2 mapping `/persist` is mounted from, checked against `/persist/etc/rudolfdata.guid`.
+  - **How RUDOLFDATA is known**, for all four: the drive's own GPT read by the helper (header and entries' CRC32 checked),
+    the entry named RUDOLFDATA whose unique GUID is the record's, and the kernel's partition exactly that entry (first sector
+    and length). Anything else is refused before cryptsetup starts.
+  - A passphrase change with the passphrase is cryptsetup's `luksChangeKey` in keyslot 0; with the recovery key (a forgotten
+    passphrase), keyslot 0 is emptied and the new passphrase put there, the recovery key opening the volume throughout. No
+    mode removes keyslot 1, and a volume without it has its passphrase left alone.
+  - The new key reaches cryptsetup on a second pipe named `/proc/self/fd/3`: QEMU showed `/dev/fd` is missing where only
+    devtmpfs is mounted (a start-up's case), and `luksAddKey` then failed after `luksFormat` had run.
+  - **Found, for Part 5, item 1's encryption step:** with the volume key in the kernel's keyring (cryptsetup's default, and
+    the better choice: root cannot read it back from the device mapper's table), `cryptsetup resize` needs the passphrase
+    or the recovery key (QEMU: "Nothing to read on input" without one). So growing an encrypted RUDOLFDATA asks for it:
+    `install/grow` gets the key in its body and the grow window a field for it (Freebuff's, once the request has it).
+  - **For Part 4:** Install here makes an MBR drive, whose partitions have no GUID or name. An encrypted install needs
+    RUDOLFDATA's identity as the helper checks it, so the recommendation is that Install here writes a GPT when encryption
+    is chosen (it fills the drive either way); the choice off keeps today's MBR layout.
+  - Tests: `iso/qt/host/cryptwrite164_t.sh` (16 cases on a stand-in /dev and /sys: the refusals, the keyslots, the two
+    ways of changing the passphrase, no key in any execve or error output under strace) and `cryptwrite164_q.sh` (QEMU on the
+    host's kernel with dm-crypt: made, opened, mounted as /persist, grown twice with crypt-resize and resize2fs online, the
+    passphrase changed both ways while in use, closed and opened again with the newest one). bring-check.yml runs both.
 
   **Kept apart, because joining them would weaken something:**
   - **The partition's key and the accounts' keys stay separate.** Deriving the accounts' fscrypt keys from the partition's
@@ -1017,6 +1044,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    full-disk encryption at install (off by default), growing Rudolf OS's partition from Settings, and encryption beside
    another system, all built and tested in QEMU (Claude). Settings' pages for them go to Freebuff once the helper's requests
    exist. Shrinking (Part 5, item 2) waits until growing and encryption have had a release: Stage B, item 5. Part 4, item 5 (the TPM with a PIN, PCR 7) follows items 1 to 4.
+   **Part 5, item 4 built** (the helper's writing modes: PR #1144, track B, 2026-12-08); Part 4, items 1 to 4 next.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing).
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
