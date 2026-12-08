@@ -817,10 +817,27 @@ Trusted Types (Part 1) keeps scripts out; this part limits what one could do if 
   so a standard account's own keys and new file key count its own password, as built; (b) Format a USB stick stays off the
   list ("Keep as-is"); (c) confinement's switch stays a root-owned file with no request ("Keep as-is"); (d) an account
   changing its own password needs no administrator ("Admin not needed").
-  **Next (step 2, track A):** the accounts' record (made, removed, an administrator made or unmade, another account's password
-  changed): it lives in the page's storage copy (`lsync`, `bd95user`), so rudolfd compares the old and new record and asks
-  for a permission only for those changes; never for a sign-in's own updates, the first account at setup, or an account
-  changing its own password (decision d). **The Settings row (Freebuff's in this plan; by Claude's track D while Freebuff is
+  **Step 2 built** (PR on branch `fresh164-acct`, track A, 2026-12-08): the accounts' record. rudolfd checks administrators'
+  passwords against its copy (`desk_admin_check`), so a script could have posted an administrator of its own through lsync and then
+  granted itself everything. `fresh_acct` (rudolfd-fresh.inc) compares each lsync's `bd95user` (the whole storage, or the keys
+  changed) with the copy's, accounts paired by id (then, for accounts without one, by password hash, then by name): made, removed,
+  made or unmade an administrator, or another account's password changed needs `accounts/change` (an administrator's); one account's
+  own password changed needs `accounts/own` (`fresh/grant?for=accounts/own` with that account's own name and current password, the
+  older SHA-256 hash too; bound to its id; never through the native administrator's prompt) or `accounts/change`. **Decision (d)
+  kept, with one guard:** no administrator for an account's own password, but its own current password, else a script could
+  replace the signed-in administrator's password with one it knows. Nothing asked: no record yet, the new computer's record (one
+  "admin"/"admin" with the older hash, which desk_admin_check never takes), names, pictures, keys wrapped again, a last sign-in;
+  roles read as the page reads them (administrator or not) and entries the page drops (no name or password) left out. Without the
+  permission the rest of the save is kept and the record held ("held", numbered past the page's). The page: User Settings' Apply
+  (`usrApplyCore`, so the native Settings' handed-over Apply too) and the older panel get the permission with the current password
+  the form has (`freshAcct`, no second prompt); acReset and restoreAll through `elevate(reason,{fresh:'accounts/change'})`; pwCheck's
+  move from the older hash with the account's own; the storage copy (base_v24.html) sends it with the save whose record changed;
+  a held record is asked about once (`__rudolfLsHeld`) and sent again, or, not allowed, put back (`__rudolfLsUndo`). Tests:
+  `iso/qt/host/fresh164_t.sh` 41-72 (73 in all; its `ok` now fails a check that printed nothing: case 18 had been wrong since step
+  1, heartbeat's `boot-ok`), `iso/qt/shell2/fresh164acct_t.js` (20: Standard's whole storage and the native desktop's keys), in
+  fresh-check.yml; pn161_t.py makes its account once (a retry would have been held). **The owner's checklist:** on each engine,
+  User Settings › create an account and change an account's role (one password, no second prompt), Reset password, your own
+  password as a standard account; a backup restored; Settings › Security › Ask again off, then an account made with no permission. **The Settings row (Freebuff's in this plan; by Claude's track D while Freebuff is
   unavailable, the owner 2026-12-08):** Settings › Security › "Ask again before system changes" (on/off) on the three
   engines: the page (Standard and Lite) reads `GET fresh/switch`, turns it off with `elevate(reason,{fresh:'fresh/switch'})`
   then `rdPost('fresh/switch?on=0')`, on with `rdPost('fresh/switch?on=1')`; the native Settings with `rui_elevate_for(...,
@@ -1154,7 +1171,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    **Built** (#1133). Item 3
    (on by default) follows once a beta cycle logs nothing.
 3. **Part 12** -- the fresh confirmation and its switch (Claude; Settings' row Freebuff). **Step 1 built** (branch `fresh164`):
-   every request but the accounts' record; step 2, the accounts' record, next. **Settings' row built** (branch `fresh164-row`,
+   every request but the accounts' record; **step 2 built** (the accounts' record: branch `fresh164-acct`, track A). **Settings' row built** (branch `fresh164-row`,
    track D, built by Claude in Freebuff's place).
 4. **Part 8, items 1 and 2** -- what the file key seals, listed from the code first; then "Make a new file key…" built and
    tested on test accounts (Claude). It comes before Parts 4 and 5 change how an account's folder is encrypted. Using it on
