@@ -163,6 +163,17 @@ images. What is left is the owner's own hardware, and it is this part's one item
   mode both: enrol a finger in Settings › Users; unlock the lock screen with it; answer an administrator's prompt with
   it (a native app's own prompt too, which is #750's); five wrong fingers and then the password; after a restart the
   password is asked; a reader libfprint does not support named plainly; Guest offered none.
+- **0. Before the real reader: the whole checklist in QEMU with libfprint's virtual reader (the owner, 2026-12-08: "the
+  virtual reader for fingerprint testing to catch any early failures before we do real hardware testing").** Today the
+  virtual reader (`virtual_image`, made-up fingerprints from `fixtures/vfinger.py`) tests the root helper and rudolfd on
+  the host only (`fprint163_t.sh`). This runs item 1's checklist end to end on the newest beta in QEMU: the guest's
+  libfprint given the virtual reader (its socket carried from the host over virtio-serial; nothing in the image changed
+  for it but a test-only start option, refused unless the test's kernel command line asks), then, on Native, Chromium
+  mode and Lite: enrol a finger in Settings › Users; unlock the lock screen with it; an administrator's prompt answered
+  with it (the page's and a native app's, #750's); five wrong fingers then the password; after a restart the password
+  asked first; Guest offered none; the prints unreadable while the account is signed out (its file key). Run in
+  `fprint-check.yml` as its `qemu` job. What it cannot prove (a real sensor's matching, USB timing, a reader's own
+  quirks) stays item 1's. Who: Claude (the prompts and the file key are the security).
 - **If the checklist finds anything,** it is fixed here rather than in 1.6.3: that is what the part is for now, and the
   tests it would start from are `iso/qt/host/fprint163_t.sh` (50/50, libfprint's virtual reader with made-up
   fingerprints), `iso/qt/shell2/fprint63_t.js`, `iso/qt/native/nativefp163_t.sh` and `iso/qt/host/fpuiprompt63_t.sh`.
@@ -387,6 +398,18 @@ and in QEMU as uhid devices (`fido-check.yml`). #519's checklist for the owner, 
 
 Firmware before 5.7 has Yubico's published ECDSA side channel (YSA-2024-03). Using it needs the key in an attacker's
 hands and laboratory equipment. It doesn't change this check, and the firmware can't be updated.
+
+**Before the real key: a CanoKey in QEMU (the owner, 2026-12-08: "the CanoKey test in QEMU ... to catch any early failures
+before we do real hardware testing").** QEMU's `canokey` device is a whole FIDO2 security key (CanoKey's open firmware, its
+own CTAP2, PIN and hmac-secret) on the guest's USB, closer to a YubiKey than `vfido.py`'s simulated keys, which answer
+from Rudolf's own test code. Ubuntu's QEMU is built without it (checked 2026-12-08): the workflow builds `canokey-qemu` and
+QEMU with `--enable-canokey` from their sources (versions pinned, cached by version). Then #519's checklist below runs in
+QEMU on the newest beta, on a test account, on Native, Chromium mode and Lite: the key added; signing in with it after a
+restart (the file key opens: hmac-secret gives the same value every time); a wrong PIN, then the key's own lockout; the key
+removed mid-sign-in and the password still working; two keys on one account; one key removed from the account and refused
+after; Guest offered none. Its state file is kept between the restarts of one run and thrown away after. First, check that
+CanoKey's firmware gives hmac-secret (Rudolf's keys need it); if it does not, say so in the plan and test what it can.
+Runs as `fido-check.yml`'s `canokey` job. Who: Claude (rudolfd's key code). It does not replace the YubiKey check below.
 
 **What the simulation can't prove:**
 - that a real key's hmac-secret gives the same value when the key is added and at every sign-in afterwards, so the
@@ -972,6 +995,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    notification and "Check again" on the three engines (Freebuff). **Item 1 built** (#1138, track E).
 14. **Part 17** -- Oracle's fingerprinting protection: the measure (item 1, Freebuff's test page) and Chromium's own (item 2)
    first, then the script (items 3 and 4, Claude), then Strict, the site switch and Settings (items 5 and 6, Freebuff).
+15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
+   reader: any fault found is fixed before the owner's hardware check.
 (2026-12-05: Parts 1, 5, 6, 12 and 16 moved to 1.6.3 as its Parts 25 to 29, with their decisions and checks; then Parts 3, 11, 14 and 17,
 Part 10 item 1, Part 15 item 3 and Part 19 item 1 as its Parts 30 to 36: see `docs/plan-1.6.3.md`. These are the numbers the
 parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.)
