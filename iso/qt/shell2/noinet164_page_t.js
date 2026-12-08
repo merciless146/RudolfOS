@@ -50,7 +50,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // 9b. Settings › Network: the line at the top, with Check again
   await wait(600);
   const sn = await q("(()=>{const x=SW.body.querySelector('.np64s');if(!x)return null;const d=x.parentElement;return {hidden:x.hidden,txt:x.textContent,btn:[...x.querySelectorAll('button')].map(b=>b.textContent),first:d.firstElementChild===x,afterH3:d.previousElementSibling&&d.previousElementSibling.tagName}})()");
-  ok('9b. Settings › Network: "Connected to Cafe, no internet." and the reason at its top, with Check again', sn && !sn.hidden && sn.first && /^Connected to Cafe, no internet\. Nothing is answering/.test(sn.txt) && sn.btn.join() == 'Check again', sn);
+  ok('9b. Settings › Network: "Connected, no internet." and the reason at its top, with Check again', sn && !sn.hidden && sn.first && /^Connected, no internet\. Nothing is answering/.test(sn.txt) && sn.btn.join() == 'Check again', sn);
   await q("SW._ok=1;SW.close()"); await wait(300);
   // 3. the pop-up, each reason
   const words = {refused: 'This network is not passing traffic to the internet. On a phone\'s hotspot, check that its plan allows hotspot data.', nodns: 'This network\'s name service is not answering.', noroute: 'This network gave no way out to the internet.', timeout: 'Nothing is answering: the signal may be weak, or the network may be blocking this computer.'};
