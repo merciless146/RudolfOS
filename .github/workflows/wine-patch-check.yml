@@ -1,0 +1,73 @@
+name: Rudolf's Wine patches
+# 1.6.4 Part 9, item 1 (docs/plan-1.6.4.md; iso/wine/README.md): Rudolf OS's patches to Debian 13's own Wine. In Debian trixie,
+# Debian's Wine source package (`apt-get source wine`) takes iso/wine/patches/ at the end of its own quilt series, in
+# series' order, and is built exactly as Debian builds it (dpkg-buildpackage; Debian's rules make the files its repack leaves
+# out and assume an in-tree build, so nothing of that is imitated here): a patch that no longer applies fails here and names
+# itself. Then
+#   - each patch's test runs against the patched build (EXPECT=upright) and against Debian's own installed Wine
+#     (EXPECT=mirrored: the test sees the fault the patch fixes);
+#   - Wine's own font tests (dlls/gdi32/tests/font.c, built from the same source) run in both, and the patched Wine may not
+#     fail a check that Debian's passes.
+# The package's build (wine-build.yml, amd64 and i386, +rudolf1, weekly) is Part 9, item 2; this check publishes nothing.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/wine/**', '.github/workflows/wine-patch-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  patches:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+      - name: Debian's Wine, its source and build dependencies, and the tests' tools
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends wine64 dpkg-dev devscripts patch quilt fakeroot \
+            gcc-mingw-w64-x86-64 xvfb python3 python3-fonttools >/dev/null
+          apt-get build-dep -y -qq wine >/dev/null
+          /usr/lib/wine/wine64 --version; dpkg-query -W wine64
+          mkdir -p /src && cd /src && apt-get source -qq wine >/dev/null
+          ls -d /src/wine-*/ | head -1 > /tmp/srcdir; cat /tmp/srcdir
+      - name: The patches join Debian's series, and apply, in series' order
+        run: |
+          cd "$(cat /tmp/srcdir)"
+          export QUILT_PATCHES=debian/patches
+          grep -v '^#' "$GITHUB_WORKSPACE/iso/wine/patches/series" | cut -f1 | while read -r p; do
+            [ -n "$p" ] || continue
+            mkdir -p debian/patches/rudolf && cp "$GITHUB_WORKSPACE/iso/wine/patches/$p" debian/patches/rudolf/
+            echo "rudolf/$p" >> debian/patches/series
+            quilt push >/tmp/patch.log 2>&1 \
+              || { cat /tmp/patch.log; echo "::error::$p no longer applies to $(basename "$(cat /tmp/srcdir)")"; exit 1; }
+            echo "applied $p"
+          done
+      - name: Build, as Debian builds it (amd64)
+        run: |
+          cd "$(cat /tmp/srcdir)"
+          DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" dpkg-buildpackage -b -uc -us >/tmp/build.log 2>&1 \
+            || { grep -n 'error' /tmp/build.log | head -40; tail -60 /tmp/build.log; exit 1; }
+          # the build tree: where Debian's rules ran configure (the wine wrapper beside server/wineserver)
+          B=$(dirname "$(find "$PWD" -path '*/server/wineserver' -type f | head -1)")/..; B=$(cd "$B" && pwd)
+          echo "$B" > /tmp/builddir; echo "build tree: $B"; "$B/wine" --version
+          T=$(find "$B" -path '*x86_64-windows/gdi32_test.exe' | head -1)
+          if [ -z "$T" ]; then
+            # Debian configures with --disable-tests: configure the same tree again with Debian's own options but that one,
+            # and make only the font tests' program (everything else it needs is built already)
+            cd "$B"; A=$(./config.status --config | sed "s/'\?--disable-tests'\?//g"); echo "configure $A"
+            eval "./configure $A" >/tmp/reconf.log 2>&1 || { tail -30 /tmp/reconf.log; exit 1; }
+            make -j"$(nproc)" dlls/gdi32/tests/x86_64-windows/gdi32_test.exe >/tmp/tests.log 2>&1 || { tail -30 /tmp/tests.log; exit 1; }
+            T=$B/dlls/gdi32/tests/x86_64-windows/gdi32_test.exe
+          fi
+          echo "$T" > /tmp/gdi32test; echo "font tests: $T"
+      - name: "negavg_t.sh: patch 0001, upright with Rudolf's Wine"
+        run: B=$(cat /tmp/builddir); WINE=$B/wine WINESERVER=$B/server/wineserver EXPECT=upright sh iso/wine/tests/negavg_t.sh
+      - name: "negavg_t.sh: mirrored with Debian's own (the test sees the fault)"
+        run: WINE=/usr/lib/wine/wine64 EXPECT=mirrored sh iso/wine/tests/negavg_t.sh
+      - name: Wine's own font tests, Debian's Wine and Rudolf's
+        run: sh iso/wine/tests/fonttests.sh "$(cat /tmp/gdi32test)" /usr/lib/wine/wine64 "$(cat /tmp/builddir)/wine"

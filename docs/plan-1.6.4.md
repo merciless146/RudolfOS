@@ -616,6 +616,14 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
      a negative average width, drawn with a set width under Xvfb: Debian's Wine draws it mirrored (the test fails), Rudolf's
      draws it upright; and Wine's own font tests (`dlls/gdi32/tests/font.c`) still pass.
    - Later fixes join the same list when a game turns one up; the list is shown in the package's description.
+   - **Built** (PR #1145, track C, 2026-12-08; branch `wine164-negavg`): `iso/wine/patches/0001-win32u-measure-a-zero-or-negative-average-width.patch`
+     (win32u's `get_avg_char_width`: a zero or negative `xAvgCharWidth` is replaced by the mean of the non-zero advances in `hmtx`,
+     as the OS/2 table defines it since version 3), `patches/series` (the order, and each fix's line for the package's
+     description), `iso/wine/tests/negavg_t.sh` (font by `negavg_font.py`, program `negavg.c`: "F" at lfWidth 24 and 5) and
+     `fonttests.sh` (Wine's own font tests in both Wines; Rudolf's may fail nothing the unpatched passes), run by
+     `.github/workflows/wine-patch-check.yml` against Debian 13's Wine source. Here, on Wine 10.0 built from its source:
+     unpatched MIRRORED (both sizes), patched upright with tmAveCharWidth 24 and 5; font tests 108,769 checks, 0 failures in
+     both. Sending it upstream to WineHQ waits on the owner (it goes out under the owner's name or account).
 2. **The build** (`.github/workflows/wine-build.yml`): Debian 13's Wine source package (`apt-get source wine`), the patches
    applied, built for amd64 and i386 (the 32-bit part old games need) on GitHub's runners, the version marked `+rudolf1`. A
    weekly check rebuilds it when Debian's Wine changes (security updates included), so Rudolf's never falls behind Debian's;
@@ -1051,6 +1059,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    for Recovery (Claude; the dialogs Freebuff).
 9. **Part 9** -- Rudolf OS's own Wine with game fixes in the Library, and item 6 (Wine kept to its own folder, Claude): patch
    0001 and its test, the build workflow, the package and its install path (Claude for the patch and the signed install; Freebuff for the build, with Claude's review).
+   **Patch 0001 and its test built** (PR #1145, branch `wine164-negavg`, track C); item 6 and the signed install (item 4) next.
 10. **Part 10, items 2 to 4** -- the ⋮ on Rudolf's bar for apps with a bar of their own, its switch remembered per app
    (Freebuff; Claude reviews where the choice is kept). Item 1 (Oracle's one bar) is 1.6.3's Part 31. **Built** (branch `onebar164`,
    by Claude in Freebuff's place, the owner 2026-12-07).

@@ -1,0 +1,20 @@
+# Rudolf OS's own Wine
+
+1.6.4 Part 9 (`docs/plan-1.6.4.md`): Debian 13's own Wine, rebuilt with the fixes below, offered in the Library as
+`rudolf-wine` ("Wine with Rudolf OS's game fixes"). It is optional: Debian's Wine stays the default, and removing the
+package puts Debian's back. Wine is LGPL-2.1-or-later: the patches and the full source are published with the package, and
+each patch is also sent upstream to WineHQ.
+
+- `patches/` — one file per fix, applied in the order `patches/series` gives (`patch -p1` from the top of Wine's source).
+  Each file says what it fixes, the program that showed it, and its test. `series` also holds the line the package's
+  description shows for each.
+- `tests/` — each patch's test. They make what they need themselves (fonts with fontTools, small Windows programs with
+  mingw-w64); nothing from a game is used.
+
+| Patch | Fixes | Test |
+|---|---|---|
+| 0001 | win32u: a font whose OS/2 average width is zero or negative (Starport GE's Venacti Bold: -363) drew text mirror-image at a set width; its average is now measured from its glyphs | `tests/negavg_t.sh` |
+
+Running a test against a Wine: `WINE=/path/to/wine sh tests/negavg_t.sh` (`EXPECT=mirrored` against an unpatched Wine,
+to see the fault). `.github/workflows/wine-patch-check.yml` applies the patches to Debian 13's Wine source, builds it, runs
+each test both ways and Wine's own font tests. Building the package (`wine-build.yml`) is item 2.
