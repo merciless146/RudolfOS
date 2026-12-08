@@ -64,6 +64,11 @@ Summary: Security hardening: every check run each week and before each beta, a p
   other app keeps its own bar, its buttons and menus being in it, and the switch says so. No choice hides Rudolf's title bar.
   Settings › Apps › Title bars lists each app's choice and can change or forget it. The window menu's "Title bar:" rows are now
   the ⋮'s.
+- Developers: **Rudolf OS's own Wine, its first fix** (1.6.4 Part 9, item 1; the package itself follows): `iso/wine/patches/0001`
+  makes Wine draw text upright in a font whose stored average character width is zero or negative (Starport GE's window
+  titles were drawn mirror-image: its font stores -363), by measuring the average from the font's glyphs. Its test
+  (`iso/wine/tests/negavg_t.sh`) makes a font of its own and checks the text both ways; `wine-patch-check.yml` applies the
+  patches to Debian 13's Wine source, builds it, and runs the test and Wine's own font tests.
 
 ## 1.6.3 (in progress)
 

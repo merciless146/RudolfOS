@@ -1,0 +1,3 @@
+# Rudolf OS's patches to Debian 13's Wine, applied in this order (1.6.4 Part 9; docs/plan-1.6.4.md).
+# One file per fix. Each line after the name is what the rudolf-wine package's description lists for it.
+0001-win32u-measure-a-zero-or-negative-average-width.patch	Text in a font whose average width is stored as zero or negative is drawn upright, not mirrored (Starport GE's window titles)

@@ -1,0 +1,95 @@
+From: Rudolf OS <https://github.com/merciless146/RudolfOS>
+Subject: [PATCH 0001] win32u: Measure the average width of a font whose OS/2 table gives zero or a negative one.
+Forwarded: to be sent to WineHQ (gitlab.winehq.org/wine/wine) with its test
+Last-Update: 2026-12-08
+
+The OS/2 table's xAvgCharWidth is a signed field, and some fonts store zero
+or a negative number in it. Starport GE's own font (Venacti Bold, kept in the
+game's data) stores -363. When a program asks for such a font with a set
+width (LOGFONT lfWidth; the game asks for 5), win32u divides the width asked
+for by tmAveCharWidth, which came straight from xAvgCharWidth: the ratio is
+negative and every string is drawn mirror-image (right to left, each glyph
+flipped). Windows draws the same text upright. With zero, tmAveCharWidth was
+forced to 1 and a set width drew the text absurdly wide.
+
+For such a font, measure the average from the glyphs, as the OS/2
+specification defines xAvgCharWidth since version 3: the mean of every
+non-zero advance width in hmtx (glyphs past numberOfHMetrics sharing the last
+advance). Fonts with a positive xAvgCharWidth are not changed.
+
+Test: Rudolf OS's iso/wine/tests/negavg_t.sh makes a font of its own with
+fontTools (xAvgCharWidth -363), draws "F" with lfWidth 24 and 5 into a DIB
+and checks that it is upright and that tmAveCharWidth is the width asked for.
+Wine's own dlls/gdi32/tests/font.c passes unchanged.
+
+--- a/dlls/win32u/freetype.c
++++ b/dlls/win32u/freetype.c
+@@ -1908,6 +1908,41 @@
+     return abs((SHORT)windescent);
+ }
+ 
++/* The OS/2 table's xAvgCharWidth is a signed field, and some fonts store zero or a negative
++   number in it (one game's font stores -363). The width a caller asks for (lfWidth) is
++   divided by the average width, so a negative one draws the text mirrored and zero draws it
++   at an absurd width. For such a font, measure the average from the glyphs, as the OS/2
++   specification defines it since version 3: the mean of every non-zero advance width. */
++static FT_Short get_avg_char_width( FT_Face ft_face, const TT_OS2 *os2, const TT_HoriHeader *hhea )
++{
++    FT_ULong len = 0, count = hhea->number_Of_HMetrics;
++    UINT64 sum = 0, used = 0;
++    FT_UShort advance = 0;
++    FT_Long i;
++    BYTE *hmtx;
++
++    if (os2->xAvgCharWidth > 0) return os2->xAvgCharWidth;
++
++    if (count && !pFT_Load_Sfnt_Table( ft_face, FT_MAKE_TAG('h','m','t','x'), 0, NULL, &len ) &&
++        len >= count * 4 && (hmtx = malloc( len )))
++    {
++        if (!pFT_Load_Sfnt_Table( ft_face, FT_MAKE_TAG('h','m','t','x'), 0, hmtx, &len ))
++        {
++            for (i = 0; i < ft_face->num_glyphs; i++)
++            {
++                /* glyphs past numberOfHMetrics share the last advance */
++                if (i < count) advance = (hmtx[i * 4] << 8) | hmtx[i * 4 + 1];
++                if (advance) { sum += advance; used++; }
++            }
++        }
++        free( hmtx );
++    }
++    if (used) sum = min( (sum + used / 2) / used, 0x7fff );
++    else sum = min( hhea->advance_Width_Max, 0x7fff );
++    TRACE( "xAvgCharWidth %d, measured %d from %u glyphs\n", os2->xAvgCharWidth, (int)sum, (unsigned int)used );
++    return sum;
++}
++
+ static int calc_ppem_for_height(FT_Face ft_face, int height)
+ {
+     TT_OS2 *pOS2;
+@@ -3672,6 +3707,7 @@
+     FT_Fixed em_scale;
+     INT ascent, descent;
+     USHORT windescent;
++    FT_Short avg_width;
+ 
+     TRACE("font=%p\n", font);
+ 
+@@ -3728,7 +3764,8 @@
+         descent = windescent;
+     }
+ 
+-    font->ntmAvgWidth = pOS2->xAvgCharWidth;
++    avg_width = get_avg_char_width( ft_face, pOS2, pHori );
++    font->ntmAvgWidth = avg_width;
+ 
+ #define SCALE_X(x) (pFT_MulFix(x, em_scale))
+ #define SCALE_Y(y) (pFT_MulFix(y, em_scale))
+@@ -3752,7 +3789,7 @@
+                                           ((ascent + descent) -
+                                            (pHori->Ascender - pHori->Descender))));
+ 
+-    TM.tmAveCharWidth = SCALE_X(pOS2->xAvgCharWidth);
++    TM.tmAveCharWidth = SCALE_X(avg_width);
+     if (TM.tmAveCharWidth == 0) {
+         TM.tmAveCharWidth = 1; 
+     }
