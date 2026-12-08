@@ -9,11 +9,11 @@
 function offNotey(W,X,A){if(typeof NOTEY_SVG!='string')return null;const root=X.root,esc=offEsc;
  const sget=()=>{try{return JSON.parse(localStorage.getItem('bd95wp'))||{}}catch(e){return{}}},sset=o=>{try{localStorage.setItem('bd95wp',JSON.stringify(Object.assign(sget(),o)))}catch(e){}};
  const S0=sget();let enabled=!S0.noteyOff,tips=S0.noteyTips!==false,snooze={},lastTip=0,mode='',hideT=0,idleT=0,sinceDirty=0;
- const box=document.createElement('div');box.className='wn';box.innerHTML=`<div class='wn-bub' style='display:none'></div><div class='wn-m' title='Notey — click for help'>${NOTEY_SVG}</div>`;root.appendChild(box);
+ const box=document.createElement('div');box.className='wn';box.replaceChildren(...[...ttParse(`<div class='wn-bub' style='display:none'></div><div class='wn-m' title='Notey — click for help'>${NOTEY_SVG}</div>`).body.childNodes].map(n=>document.importNode(n,true)));root.appendChild(box);
  const bub=box.querySelector('.wn-bub'),m=box.querySelector('.wn-m');
  const mood=(c,ms)=>{box.classList.remove('alert','happy','think','sleep','wave');if(c){box.classList.add(c);if(ms)setTimeout(()=>box.classList.remove(c),ms)}};
- function hide(){bub.style.display='none';bub.innerHTML='';mode='';clearTimeout(hideT);if(!box.classList.contains('sleep'))mood('')}
- function say(html,btns,o){o=o||{};clearTimeout(hideT);bub.innerHTML=`<u class='wn-x' title='Close'>✕</u><div class='wn-t'>${html}</div><div class='wn-b'></div>`;const bb=bub.querySelector('.wn-b');
+ function hide(){bub.style.display='none';bub.replaceChildren();mode='';clearTimeout(hideT);if(!box.classList.contains('sleep'))mood('')}
+ function say(html,btns,o){o=o||{};clearTimeout(hideT);bub.innerHTML=ttUi`<u class='wn-x' title='Close'>✕</u><div class='wn-t'>${ttDoc(html)}</div><div class='wn-b'></div>`;const bb=bub.querySelector('.wn-b');
   (btns||[]).forEach(([t,f,pri])=>{const b=document.createElement('button');b.textContent=t;if(pri)b.className='p';b.onclick=()=>{f&&f()};bb.appendChild(b)});
   bub.querySelector('.wn-x').onclick=()=>hide();bub.style.display='block';mode=o.passive?'passive':'open';mood(o.mood||'');if(o.mood=='happy')setTimeout(()=>{if(box.classList.contains('happy'))mood('')},1800);
   if(o.passive)hideT=setTimeout(()=>{if(mode=='passive')hide()},o.ms||22000);bub.scrollTop=0;return bub}
@@ -26,7 +26,7 @@ function offNotey(W,X,A){if(typeof NOTEY_SVG!='string')return null;const root=X.
   const sum=A.summary?`<div class='wn-sum'>${A.summary()}</div>`:'';
   if(!F.length){say(sum+'No problems found. Nice work!',[['Thanks!',hide]],{mood:'happy'});return}
   const el=say(sum+`I found <b>${F.length}</b> thing${F.length>1?'s':''} to look at:`,[],{});const L=document.createElement('div');L.className='wn-list';
-  F.forEach(f=>{const r=document.createElement('div');r.className='wn-fi';r.innerHTML=`<div>${f.msg}</div>`;const b=document.createElement('div');
+  F.forEach(f=>{const r=document.createElement('div');r.className='wn-fi';r.innerHTML=ttUi`<div>${ttDoc(f.msg)}</div>`;const b=document.createElement('div');
    if(f.fix){const x=document.createElement('button');x.className='p';x.textContent=f.fix;x.onclick=()=>{try{f.run()}catch(e){console.warn(e)}r.remove();if(!L.children.length){hide();say('All done! Nice and tidy.',[['Thanks!',hide]],{mood:'happy',passive:true,ms:8000})}};b.appendChild(x)}
    if(f.show){const x=document.createElement('button');x.textContent='Show me';x.onclick=()=>f.show();b.appendChild(x)}r.appendChild(b);L.appendChild(r)});
   el.querySelector('.wn-t').appendChild(L);const c=document.createElement('button');c.textContent='Close';c.onclick=hide;el.querySelector('.wn-b').appendChild(c)},450)}
@@ -39,13 +39,13 @@ function offNotey(W,X,A){if(typeof NOTEY_SVG!='string')return null;const root=X.
  /* ----- menus ----- */
  function menu(){say(`Hi! I’m <b>Notey</b>. What can I help you with?`,[[A.check||'✍️ Check my work',check,1],...(A.menu||[]).map(([t,f])=>[t,()=>{hide();f()}]),['❓ How do I…?',ask],['💡 Show me a tip',tip],[tips?'🔕 Pause automatic tips':'🔔 Resume automatic tips',()=>{tips=!tips;sset({noteyTips:tips});hide();say(tips?'I’ll point things out as you work.':'OK, I’ll stay quiet until you ask.',[['OK',hide]],{passive:true,ms:5000})}],['👋 Hide Notey',()=>show(false)]],{})}
  let ti=Math.floor(Math.random()*(A.tips||['']).length);function tip(){const T=A.tips||[];if(!T.length)return;ti=(ti+1)%T.length;say('<b>Tip:</b> '+T[ti],[['Another tip',tip],['Thanks!',hide]],{mood:'alert'})}
- function ask(){const el=say(`Ask me a question, like “${esc(A.example||'how do I make a chart?')}”`,[],{});const t=el.querySelector('.wn-t');t.insertAdjacentHTML('beforeend',`<input class='wn-q' placeholder='Type your question…'><div class='wn-res'></div>`);const inp=t.querySelector('.wn-q'),res=t.querySelector('.wn-res');inp.focus();
-  const run=()=>{const w=inp.value.toLowerCase().split(/[^a-z0-9.]+/).filter(x=>x.length>2&&!/^(how|can|the|and|you|for|what|does|with|make|get|want|use|add|do|to|my|i|this|that|into|from)$/.test(x));res.innerHTML='';if(!w.length)return;
+ function ask(){const el=say(`Ask me a question, like “${esc(A.example||'how do I make a chart?')}”`,[],{});const t=el.querySelector('.wn-t');const inp=document.createElement('input');inp.className='wn-q';inp.placeholder='Type your question…';const res=document.createElement('div');res.className='wn-res';t.append(inp,res);inp.focus();
+  const run=()=>{const w=inp.value.toLowerCase().split(/[^a-z0-9.]+/).filter(x=>x.length>2&&!/^(how|can|the|and|you|for|what|does|with|make|get|want|use|add|do|to|my|i|this|that|into|from)$/.test(x));res.replaceChildren();if(!w.length)return;
    const sc=(A.kb||[]).map(e=>{const k=e[0].split(' ');let s=0;w.forEach(x=>{k.forEach(y=>{if(y==x)s+=3;else if(y.startsWith(x)||x.startsWith(y)&&y.length>3)s+=1})});return[s,e]}).filter(a=>a[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,3);
    const extra=A.find?A.find(w):[];
-   if(!sc.length&&!extra.length){res.innerHTML=`<div class="wn-fi">I’m not sure about that one. Try words like ${esc(A.tryWords||'“chart”, “sort” or “print”')}.</div>`;return}
-   sc.forEach(([s,e])=>{const d=document.createElement('div');d.className='wn-fi';d.innerHTML=`<div>${e[1]}</div>`;if(e[2]){const b=document.createElement('button');b.textContent='Show me';b.onclick=()=>{hide();e[2]()};d.appendChild(b)}res.appendChild(d)});
-   extra.forEach(([html,label,f])=>{const d=document.createElement('div');d.className='wn-fi';d.innerHTML=`<div>${html}</div>`;if(f){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{hide();f()};d.appendChild(b)}res.appendChild(d)})};
+   if(!sc.length&&!extra.length){res.innerHTML=ttUi`<div class="wn-fi">I’m not sure about that one. Try words like ${A.tryWords||'“chart”, “sort” or “print”'}.</div>`;return}
+   sc.forEach(([s,e])=>{const d=document.createElement('div');d.className='wn-fi';d.innerHTML=ttUi`<div>${ttDoc(e[1])}</div>`;if(e[2]){const b=document.createElement('button');b.textContent='Show me';b.onclick=()=>{hide();e[2]()};d.appendChild(b)}res.appendChild(d)});
+   extra.forEach(([html,label,f])=>{const d=document.createElement('div');d.className='wn-fi';d.innerHTML=ttUi`<div>${ttDoc(html)}</div>`;if(f){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{hide();f()};d.appendChild(b)}res.appendChild(d)})};
   inp.onkeydown=e=>{if(e.key=='Enter')run();e.stopPropagation()};const b=document.createElement('button');b.textContent='Ask';b.className='p';b.onclick=run;el.querySelector('.wn-b').appendChild(b);const c=document.createElement('button');c.textContent='Close';c.onclick=hide;el.querySelector('.wn-b').appendChild(c)}
  /* ----- wiring: click for the menu, drag him anywhere, sleep when nothing happens ----- */
  let dragMoved=0;m.addEventListener('click',()=>{if(dragMoved){dragMoved=0;return}if(box.classList.contains('sleep'))mood('wave',1500);if(mode=='open')hide();else menu()});

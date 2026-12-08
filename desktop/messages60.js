@@ -36,7 +36,7 @@ async function msgSend(num,text){const s=await rd('mobile/status'),m=(s.modems||
  await msgSave();msgDraw();if(e.state=='failed')throw new Error(e.why||'The message was not sent.');return e}
 function messagesApp(to){if(MSG.W&&MSG.W.el.isConnected){MSG.W.focus();if(to)msgOpen(msgNum(to));return MSG.W}
  const W=win('Messages','💬',760,520);MSG.W=W;W.body.style.cssText+=';display:flex;padding:0;overflow:hidden';
- W.body.innerHTML=`<div class='msgl' style='width:240px;border-right:1px solid #d1d5db;display:flex;flex-direction:column'><div style='padding:8px;display:flex;gap:6px'><input class='msgto' placeholder='Phone number' inputmode='tel' style='flex:1;min-width:0'><button class='msgnew' title='New message'>✏️ New</button></div><div class='msgcl' style='flex:1;overflow:auto'></div><label class='ck' style='padding:6px 8px;font-size:12px'><input type='checkbox' class='msgprev'> Show the text in notices</label></div>
+ W.body.innerHTML=ttUi`<div class='msgl' style='width:240px;border-right:1px solid #d1d5db;display:flex;flex-direction:column'><div style='padding:8px;display:flex;gap:6px'><input class='msgto' placeholder='Phone number' inputmode='tel' style='flex:1;min-width:0'><button class='msgnew' title='New message'>✏️ New</button></div><div class='msgcl' style='flex:1;overflow:auto'></div><label class='ck' style='padding:6px 8px;font-size:12px'><input type='checkbox' class='msgprev'> Show the text in notices</label></div>
   <div class='msgr' style='flex:1;display:flex;flex-direction:column;min-width:0'><div class='msgh' style='padding:8px 10px;border-bottom:1px solid #d1d5db;font-weight:600'></div><div class='msgb' style='flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px'></div>
   <div class='msgc' style='border-top:1px solid #d1d5db;padding:8px;display:flex;gap:6px;align-items:flex-end'><textarea class='msgt' rows='2' style='flex:1;resize:none' placeholder='Text message'></textarea><div style='display:flex;flex-direction:column;gap:4px;align-items:flex-end'><span class='msgn' style='font-size:11px;color:#6b7280'></span><button class='msgs pri'>Send</button></div></div></div>`;
  const q=s=>W.body.querySelector(s);
@@ -55,15 +55,15 @@ const msgLast=()=>Object.keys(MSG.db.convs).sort((a,b)=>{const x=MSG.db.convs[a]
 function msgOpen(n){MSG.cur=n;const c=MSG.db&&MSG.db.convs[n];if(c&&c.some(e=>e.unread)){c.forEach(e=>delete e.unread);msgSave().catch(()=>{})}msgDraw()}
 const msgTime=t=>{const d=new Date(t),n=new Date();return d.toDateString()==n.toDateString()?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([],{month:'short',day:'numeric'})+' '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
 const MSG_ST={sending:'Sending…',sent:'Sent',delivered:'Delivered',failed:'Not sent'};
-function msgDraw(){const W=MSG.W;if(!W||!W.el.isConnected||!MSG.db)return;const q=s=>W.body.querySelector(s),L=q('.msgcl');L.innerHTML='';
- const ks=msgLast();if(!ks.length)L.innerHTML=`<div class='msg' style='padding:10px'>No messages yet. Texts sent to this computer's SIM card show here.</div>`;
+function msgDraw(){const W=MSG.W;if(!W||!W.el.isConnected||!MSG.db)return;const q=s=>W.body.querySelector(s),L=q('.msgcl');L.replaceChildren();
+ const ks=msgLast();if(!ks.length)L.innerHTML=ttUi`<div class='msg' style='padding:10px'>No messages yet. Texts sent to this computer's SIM card show here.</div>`;
  for(const k of ks){const c=MSG.db.convs[k],last=c[c.length-1]||{},u=c.filter(e=>e.unread).length,r=document.createElement('div');r.className='msgci'+(k==MSG.cur?' on':'');r.dataset.n=k;
-  r.style.cssText='padding:8px 10px;cursor:pointer;border-bottom:1px solid #e5e7eb'+(k==MSG.cur?';background:#dbeafe':'');r.innerHTML=`<div style='display:flex'><b style='flex:1'></b><span style='font-size:11px;color:#6b7280'></span></div><div class='msg' style='white-space:nowrap;overflow:hidden;text-overflow:ellipsis'></div>`;
+  r.style.cssText='padding:8px 10px;cursor:pointer;border-bottom:1px solid #e5e7eb'+(k==MSG.cur?';background:#dbeafe':'');r.innerHTML=ttUi`<div style='display:flex'><b style='flex:1'></b><span style='font-size:11px;color:#6b7280'></span></div><div class='msg' style='white-space:nowrap;overflow:hidden;text-overflow:ellipsis'></div>`;
   r.querySelector('b').textContent=k+(u?' ('+u+')':'');r.querySelector('span').textContent=last.time?msgTime(last.time):'';r.querySelector('.msg').textContent=(last.dir=='out'?'You: ':'')+(last.text||'');r.onclick=()=>msgOpen(k);L.appendChild(r)}
- q('.msgh').textContent=MSG.cur||'Messages';q('.msgc').style.display=MSG.cur?'':'none';const B=q('.msgb');B.innerHTML='';
+ q('.msgh').textContent=MSG.cur||'Messages';q('.msgc').style.display=MSG.cur?'':'none';const B=q('.msgb');B.replaceChildren();
  for(const e of (MSG.cur&&MSG.db.convs[MSG.cur])||[]){const b=document.createElement('div');b.className='msgm '+(e.dir=='out'?'msgo':'msgi');
   b.style.cssText='max-width:75%;padding:6px 10px;border-radius:12px;white-space:pre-wrap;word-break:break-word;'+(e.dir=='out'?'align-self:flex-end;background:#2563eb;color:#fff':'align-self:flex-start;background:#e5e7eb;color:#111');
-  b.innerHTML=`<div class='msgx'></div><div class='msgi2' style='font-size:10px;opacity:.75;text-align:right;margin-top:2px'></div>`;b.querySelector('.msgx').textContent=e.text;
+  b.innerHTML=ttUi`<div class='msgx'></div><div class='msgi2' style='font-size:10px;opacity:.75;text-align:right;margin-top:2px'></div>`;b.querySelector('.msgx').textContent=e.text;
   b.querySelector('.msgi2').textContent=msgTime(e.time)+(e.dir=='out'?' · '+(MSG_ST[e.state]||e.state):'');if(e.why)b.title=e.why;B.appendChild(b)}
  B.scrollTop=B.scrollHeight}
 regApp('messages',{name:'Messages',icon:'💬',kw:'sms text messages phone cellular mobile',open:()=>messagesApp(),re:/^Messages/});

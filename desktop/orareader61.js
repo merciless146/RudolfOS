@@ -26,7 +26,7 @@ function oraRdbLoad() {
 /* the article from a page's HTML (u: its address, for relative links and pictures): {title, byline, date, site, html, lang, dir} or null */
 async function oraArticle(html, u) {
   await oraRdbLoad();
-  const d = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  const d = ttParse(String(html || ''), 'text/html');
   /* (1.6.3 Part 20: its addresses made whole here, from the page's own address, rather than by a <base>, which the desktop page's
      policy (base-uri 'self') does not allow even in a parsed copy) */
   try { d.querySelectorAll('base').forEach(b => b.remove()); if (/^(https?|file):/i.test(u)) d.querySelectorAll('[href],[src]').forEach(x => { for (const k of ['href', 'src']) { const v = x.getAttribute(k);
@@ -34,7 +34,7 @@ async function oraArticle(html, u) {
   let a = null; try { a = new Readability(d, {charThreshold: 300, keepClasses: false}).parse() } catch (e) { a = null }
   if (!a || !a.content || (a.length || 0) < 200) return null;
   /* made safe, then what a reader has no use for left out: forms and their fields, styles, media that would play */
-  const box = new DOMParser().parseFromString('<!doctype html><body>' + safeHtml(a.content), 'text/html').body;
+  const box = ttParse('<!doctype html><body>' + safeHtml(a.content), 'text/html').body;
   box.querySelectorAll('form,input,button,select,textarea,style,audio,video,source,track,dialog,canvas').forEach(x => x.remove());
   box.querySelectorAll('[style],[class],[id],[width],[height],[srcset],[sizes],[loading],[target]').forEach(x => { ['style', 'class', 'id', 'width', 'height', 'srcset', 'sizes', 'loading', 'target'].forEach(n => x.removeAttribute(n)) });
   box.querySelectorAll('a[href]').forEach(x => { try { x.href = new URL(x.getAttribute('href'), u).href } catch (e) { x.removeAttribute('href') } });
@@ -100,7 +100,7 @@ function oraReader(c) {
   /* the button: shown when the page has an article, or the tab is in reader mode */
   const sync = () => { (c.tabs() || []).forEach(x => ORA_RD_TABS.set(x, api)); const t = T(); if (!t) return;
     if (t.rdr && t.rdr.u !== urlOf(t)) drop(t);
-    if (t.rdOkU !== urlOf(t)) { t.rdOk = false; t.rdOkU = urlOf(t); if (own(t) && /^file:\/\/\/.*\.html?$/i.test(urlOf(t)) && t.src) { try { t.rdOk = oraReadable(new DOMParser().parseFromString(t.src, 'text/html')) } catch (e) {} } }
+    if (t.rdOkU !== urlOf(t)) { t.rdOk = false; t.rdOkU = urlOf(t); if (own(t) && /^file:\/\/\/.*\.html?$/i.test(urlOf(t)) && t.src) { try { t.rdOk = oraReadable(ttParse(t.src, 'text/html')) } catch (e) {} } }
     btn.hidden = !(t.rdOk || t.rdr) || (!t.real && !own(t) && !t.rdr); btn.setAttribute('aria-pressed', t.rdr ? 'true' : 'false'); btn.classList.toggle('on', !!t.rdr);
     if (t.rdr) { t.fr.style.display = 'block'; if (c.say && t.rdr.say) { c.say(t.rdr.say); t.rdr.say = '' } } };
   /* leave reader mode: the page as it was (a real tab shown again; Oracle's own page loaded again) */
