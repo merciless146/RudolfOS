@@ -19,15 +19,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: Rudolf OS 1.6.3 Chromium
+          - label: Rudolf OS Chromium (the newest beta)
             short: rudolf-chromium
             engine: chromium
             rudolf: 1
-          - label: Rudolf OS 1.6.3 Native
+          - label: Rudolf OS Native (the newest beta)
             short: rudolf-native
             engine: native
             rudolf: 1
-          - label: Rudolf OS 1.6.3 Lite
+          - label: Rudolf OS Lite (the newest beta)
             short: rudolf-lite
             engine: lite
             rudolf: 1
