@@ -49,6 +49,9 @@ if FIX:
     for b in ('rudolf-native', 'rudolfd'):
         if os.path.exists(f'{FD}/{b}'): os.chmod(f'{FD}/{b}', 0o755)
     FIXIMG = os.path.abspath('hwc160fix.img'); subprocess.run(['truncate', '-s', '64M', FIXIMG], check=True)
+    # (1.6.4) the page's files beside it (www/a: the lazy apps' scripts, the app windows' page, the pictures), named by
+    # their contents: the release's own are older, so the app windows found nothing ("NO WINDOW"); the guest merges them in
+    if os.path.isfile(os.path.join(FD, 'index.html')) and not os.path.isdir(os.path.join(FD, 'a')): shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'www', 'a'), os.path.join(FD, 'a'))
     subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'HWCFIX', '-d', FD, FIXIMG], check=True)
 INIT_JS = "(()=>{const o=document.getElementById('oobe');if(o)o.remove();try{svj('bd95setup',1)}catch(e){};return 1})()"
 VMT = {}
@@ -133,7 +136,7 @@ try:
     while time.time() < end and js("typeof acctNew=='function'&&typeof userLogin=='function'", 20) is not True: time.sleep(5)
     if FIX:   # (this tree's page on Standard too: the same fixes in Chromium)
         sh("FX=; for d in /dev/nvme*n1; do blkid $d 2>/dev/null | grep -q HWCFIX && FX=$d; done; mkdir -p /tmp/fx; [ -n \"$FX\" ] && mount -o ro $FX /tmp/fx; "
-           "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; [ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; echo $WWW", 60)
+           "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; [ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); echo $WWW", 60)
         js("location.reload();1", 20); time.sleep(20); end = time.time() + 300
         while time.time() < end and js("typeof acctNew=='function'&&typeof userLogin=='function'&&typeof hwcToneEnd=='function'", 20) is not True: time.sleep(5)
     time.sleep(40); js(INIT_JS)
@@ -175,7 +178,7 @@ try:
     ok('0c. the Native desktop runs', 'native' in o, o)
     out('health log (before):', sh("tail -5 /persist/var/log/health.log", 30, False))
     o = sh("FX=; for d in /dev/nvme*n1; do blkid $d 2>/dev/null | grep -q HWCFIX && FX=$d; done; echo fix=$FX; mkdir -p /tmp/fx; [ -n \"$FX\" ] && mount -o ro $FX /tmp/fx; ls -la /tmp/fx; "
-           "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; [ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; "
+           "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; [ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); "
            "if [ -x /tmp/fx/rudolfd ]; then P=$(pgrep -x rudolfd); kill $P; sleep 2; kill -9 $P 2>/dev/null; setsid /tmp/fx/rudolfd >> /run/rudolf/rudolfd.log 2>&1 < /dev/null & sleep 4; echo rudolfd now $(pgrep -x rudolfd); fi; "
            "rm -f /tmp/teval /tmp/teval.out; mkfifo -m 666 /tmp/teval; mount --bind /tmp/fx/rn /usr/bin/rudolf-native; "
            "P0=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk'); kill $P0; sleep 3; kill -9 $P0 2>/dev/null; for i in $(seq 1 90); do [ -s /tmp/nstate ] && break; sleep 2; done; head -3 /tmp/nstate", 400)

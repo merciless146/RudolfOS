@@ -103,6 +103,8 @@ if FIX:
     # (the native shell started with the tests' views: the release's own program, run from here; RUDOLF_NATIVE_TEST_EVAL)
     open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval\nexec /run/r161x/rudolf-native.rel "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
     FIXIMG = os.path.abspath('p161fix.img'); subprocess.run(['truncate', '-s', '256M', FIXIMG], check=True)
+    # (1.6.4) the page's files beside it (www/a), named by their contents; fix161p.sh merges them over the release's
+    if os.path.isfile(os.path.join(FD, 'index.html')) and not os.path.isdir(os.path.join(FD, 'a')): shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'www', 'a'), os.path.join(FD, 'a'))
     subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'R161FIX', '-d', FD, FIXIMG], check=True)
 # (each connection the guest makes to 10.0.2.100-102:631 is a command QEMU starts: socat to the host's printer; sleep for the one
 # that never answers)

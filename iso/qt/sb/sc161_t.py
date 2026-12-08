@@ -70,6 +70,9 @@ if FIX:
         if os.path.exists(f'{FIX}/{n}'): shutil.copy(f'{FIX}/{n}', f'{FD}/{n}')
 shutil.copy(f'{K}/ca.der', f'{FD}/ca.der')
 FIXIMG = os.path.abspath('sc161fix.img'); subprocess.run(['truncate', '-s', '64M', FIXIMG], check=True)
+# (1.6.4) the page's files beside it (www/a: the lazy apps' scripts, the app windows' page, the pictures), named by
+# their contents: the release's own are older, so the app windows found nothing ("NO WINDOW"); the guest merges them in
+if os.path.isfile(os.path.join(FD, 'index.html')) and not os.path.isdir(os.path.join(FD, 'a')): shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'www', 'a'), os.path.join(FD, 'a'))
 subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'SC161FIX', '-d', FD, FIXIMG], check=True)
 
 # the test site: a TLS server that asks for a certificate from the test CA (each connection's certificate noted), reached
@@ -221,7 +224,7 @@ try:
     # the desktop's database). Then the desktop's Chromium started again so that it reads them.
     o = sh("FX=; for d in /dev/nvme*n1; do blkid $d 2>/dev/null | grep -q SC161FIX && FX=$d; done; echo fix=$FX; mkdir -p /tmp/fx; mount -o ro $FX /tmp/fx; ls -la /tmp/fx; "
            "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; "
-           "[ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html && echo page; "
+           "[ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R) && echo page; "
            "for n in smartcard devplug; do [ -f /tmp/fx/$n ] && cp /tmp/fx/$n /tmp/$n.fix && chmod 755 /tmp/$n.fix && mount --bind /tmp/$n.fix /usr/lib/rudolf/$n && echo $n; done; "
            "L=/usr/lib/x86_64-linux-gnu/libpcsclite.so.1; [ -e $L ] || { [ -f /tmp/fx/libpcsclite.so.1 ] && cp /tmp/fx/libpcsclite.so.1 $L && chmod 644 $L && echo libpcsclite; }; "
            "/usr/lib/rudolf/smartcard nss; echo nss=$?; "

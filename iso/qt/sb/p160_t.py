@@ -55,6 +55,9 @@ FD = os.path.join(W, 'fix'); shutil.copytree(FIX, FD) if FIX else os.makedirs(FD
 for n in ('rudolf-native', 'rudolf-portal', 'portalstand'):
     if os.path.exists(f'{FD}/{n}'): os.chmod(f'{FD}/{n}', 0o755)
 FIXIMG = os.path.abspath('p160fix.img'); subprocess.run(['truncate', '-s', '96M', FIXIMG], check=True)
+# (1.6.4) the page's files beside it (www/a: the lazy apps' scripts, the app windows' page, the pictures), named by
+# their contents: the release's own are older, so the app windows found nothing ("NO WINDOW"); the guest merges them in
+if os.path.isfile(os.path.join(FD, 'index.html')) and not os.path.isdir(os.path.join(FD, 'a')): shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'www', 'a'), os.path.join(FD, 'a'))
 subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'P160FIX', '-d', FD, FIXIMG], check=True)
 
 def boot(tag):
@@ -108,7 +111,7 @@ def api(sh, p, post=False):
 APPLY = ("FX=; for d in /dev/nvme*n1; do blkid $d 2>/dev/null | grep -q P160FIX && FX=$d; done; echo fix=$FX; mkdir -p /tmp/fx; mountpoint -q /tmp/fx || mount -o ro $FX /tmp/fx; ls -la /tmp/fx; "
          "X=/run/p160x; mkdir -p $X; mountpoint -q $X || mount -t tmpfs -o exec,mode=755 none $X; "
          "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; "
-         "if [ -f /tmp/fx/index.html ]; then cp /tmp/fx/index.html $X/page.html; chmod 644 $X/page.html; mountpoint -q $WWW/index.html || mount --bind $X/page.html $WWW/index.html; grep -c 'da0==.portal.' $WWW/index.html; fi; "
+         "if [ -f /tmp/fx/index.html ]; then cp /tmp/fx/index.html $X/page.html; chmod 644 $X/page.html; mountpoint -q $WWW/index.html || mount --bind $X/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); grep -c 'da0==.portal.' $WWW/index.html; fi; "
          "if [ -f /tmp/fx/rudolf-portal ]; then mountpoint -q /usr/bin/rudolf-portal || mount --bind /tmp/fx/rudolf-portal /usr/bin/rudolf-portal; cmp /tmp/fx/rudolf-portal /usr/bin/rudolf-portal && echo portal-bound; "
          # (the other half, from the branch linux-app-links (not on main yet): the account's portal, its own Linux user's, may leave
          # its questions in the desktop user's folders (sticky, 1733, as its session and rudolfd make them); without it every request

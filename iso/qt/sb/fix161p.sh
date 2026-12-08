@@ -19,8 +19,7 @@ QP=$(pgrep -f 'rudolf-printq serve' | grep -v "^$$\$" | while read p; do [ "$(se
 echo "queue $(stat -c '%a' /run/cups/cups.sock 2>&1) as uid $(awk '/^Uid/{print $2}' /proc/$QP/status 2>/dev/null)"; tail -2 /run/rudolf/printq.log
 if [ -f /tmp/fx/index.html ]; then
 	WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current
-	cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html; mountpoint -q $WWW/index.html || mount --bind /tmp/page.html $WWW/index.html
-	[ -d /tmp/fx/a ] && for f in /tmp/fx/a/*; do [ -e $WWW/a/${f##*/} ] || cp $f $WWW/a/ 2>/dev/null; done
+	cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html; mountpoint -q $WWW/index.html || mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R)
 fi
 if [ "$1" = reload ]; then pkill -f '[-]-rudolf-kiosk'; echo reloaded; fi
 exit 0
