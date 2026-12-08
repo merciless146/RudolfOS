@@ -56,8 +56,14 @@ jobs:
           B=$(dirname "$(find "$PWD" -path '*/server/wineserver' -type f | head -1)")/..; B=$(cd "$B" && pwd)
           echo "$B" > /tmp/builddir; echo "build tree: $B"; "$B/wine" --version
           T=$(find "$B" -path '*x86_64-windows/gdi32_test.exe' | head -1)
-          [ -n "$T" ] || { make -C "$B" -j"$(nproc)" dlls/gdi32/tests/x86_64-windows/gdi32_test.exe >/tmp/tests.log 2>&1 \
-            && T=$B/dlls/gdi32/tests/x86_64-windows/gdi32_test.exe; } || { tail -30 /tmp/tests.log; exit 1; }
+          if [ -z "$T" ]; then
+            # Debian configures with --disable-tests: configure the same tree again with Debian's own options but that one,
+            # and make only the font tests' program (everything else it needs is built already)
+            cd "$B"; A=$(./config.status --config | sed "s/'\?--disable-tests'\?//g"); echo "configure $A"
+            eval "./configure $A" >/tmp/reconf.log 2>&1 || { tail -30 /tmp/reconf.log; exit 1; }
+            make -j"$(nproc)" dlls/gdi32/tests/x86_64-windows/gdi32_test.exe >/tmp/tests.log 2>&1 || { tail -30 /tmp/tests.log; exit 1; }
+            T=$B/dlls/gdi32/tests/x86_64-windows/gdi32_test.exe
+          fi
           echo "$T" > /tmp/gdi32test; echo "font tests: $T"
       - name: "negavg_t.sh: patch 0001, upright with Rudolf's Wine"
         run: B=$(cat /tmp/builddir); WINE=$B/wine WINESERVER=$B/server/wineserver EXPECT=upright sh iso/wine/tests/negavg_t.sh
