@@ -30,7 +30,8 @@ jobs:
           apt-get install -y -qq --no-install-recommends wine64 dpkg-dev patch make gcc libc6-dev flex bison \
             gcc-mingw-w64-x86-64 autoconf automake perl libfreetype-dev libfontconfig-dev libx11-dev libxext-dev libxrender-dev gettext \
             xvfb xauth python3 python3-fonttools >/dev/null
-          wine64 --version || /usr/lib/wine/wine64 --version
+          apt-get build-dep -y -qq wine >/dev/null
+          /usr/lib/wine/wine64 --version
           mkdir -p /src && cd /src && apt-get source -qq wine >/dev/null
           ls -d /src/wine-*/ | head -1 > /tmp/srcdir; cat /tmp/srcdir; dpkg-query -W wine64
       - name: The patches apply, in series' order
@@ -44,12 +45,14 @@ jobs:
           done
       - name: Build (64-bit)
         run: |
-          # Debian's repacked source has no generated configure (its rules run autoreconf): make it as they do
-          # and regenerates the server protocol and the spec files first
-          S=$(cat /tmp/srcdir); sed -n '/make_requests/,+12p' "$S/debian/rules"
-          if [ ! -x "$S/configure" ]; then
-            (cd "$S" && ./tools/make_requests && ./tools/make_specfiles && autoreconf -fi) || exit 1
-          fi
+          # Debian's repacked source has no generated files (configure, the server protocol, spec files, the Vulkan and
+          # OpenGL thunks, config.sub, icons' links): run the recipe of the debian/rules target that makes them, as Debian does
+          S=$(cat /tmp/srcdir); cd "$S"
+          awk '/^[^\t#][^=]*:/{t=$0; body=""; next} /^\t/{body=body substr($0,2) "\n"; if ($0 ~ /tools\/make_requests/) hit=t} /^$/{if (hit!="" && !done){print body; done=1}} END{if (hit!="" && !done) print body}' debian/rules | sed 's/\$\$/$/g' > /tmp/regen.sh
+          [ -s /tmp/regen.sh ] || { echo "::error::no debian/rules target runs tools/make_requests"; cat debian/rules; exit 1; }
+          echo "--- the recipe:"; cat /tmp/regen.sh
+          sh -e /tmp/regen.sh
+          [ -x configure ] || autoreconf -fi
           mkdir -p /build && cd /build
           "$(cat /tmp/srcdir)/configure" --enable-win64 --without-x --without-gstreamer --without-pulse --without-alsa \
             --without-cups --without-sane --without-gphoto --without-v4l2 --without-krb5 --without-netapi --without-opencl \
