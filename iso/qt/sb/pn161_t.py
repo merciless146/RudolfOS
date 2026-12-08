@@ -110,7 +110,8 @@ try:
             end = time.time() + 600
             while time.time() < end and js(f"typeof acctNew=='function'&&typeof wsGo=='function'&&typeof pnSwipe=='function'&&typeof ACCTS=='object'&&({extra})", 20) is not True: time.sleep(5)
             time.sleep(20); js(INIT_JS)
-            if make or not js("ACCTS.some(x=>x.n=='boss')"): js("(async()=>{ACCTS.length=0;const b=await acctNew('boss','b1','admin');ACCTS.push(b);saveUser();return b.id})()", 120)
+            # (1.6.4 Part 12, step 2: made once; made again over its own record, rudolfd would hold that change for an administrator)
+            if (make and attempt == 0) or not js("ACCTS.some(x=>x.n=='boss')"): js("(async()=>{ACCTS.length=0;const b=await acctNew('boss','b1','admin');ACCTS.push(b);saveUser();return b.id})()", 120)
             r = js(LOGIN, 300); out('sign-in:', r)
             if str(r).startswith('ERR'): continue   # (the page loaded again meanwhile: from the start)
             if wait_for(js, "!!(USER&&USER.disk&&hdOn())", 300) is True: break

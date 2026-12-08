@@ -35,6 +35,26 @@ async function freshElevate(name,reason){let on=false;try{on=(await rd('fresh/sw
  if(!on)return elevate(reason);
  try{const g=await freshGrant(name,reason);if(g==null)return false;FRESH=g?{n:name,g,t:Date.now()}:null;return true}
  catch(e){notify('Administrator permission',e.message,{kind:'error'});return false}}
+/* 1.6.4 (Part 12, step 2): the accounts' record. rudolfd keeps a change to it (an account made or removed, an administrator made, another
+   account's password) only with "accounts/change", an administrator's, and an account's own new password with "accounts/own" (its own
+   current password) or that (rudolfd-fresh.inc fresh_acct). The permission is asked for with the password the change already has
+   (User Settings' Apply: freshAcct), or the prompt (elevate(reason,{fresh:'accounts/change'})), and kept in FRESH until the storage
+   copy sends the changed record (base_v24.html's first script takes it: __rudolfLsGrant). A record rudolfd held is asked about here,
+   once, and sent again; not allowed, the record rudolfd kept is put back (__rudolfLsUndo). */
+async function freshAcct(name,n,pw){if(!RD)return true;let on=false;try{on=(await rd('fresh/switch')).on===true}catch(e){}if(!on)return true;
+ try{const j=await rd('fresh/grant?for='+encodeURIComponent(name),{method:'POST',body:JSON.stringify({n,p:pw}),noFresh:1});FRESH=j.grant?{n:name,g:j.grant,t:Date.now()}:null;return true}
+ catch(e){return e.message||'rudolfd did not allow it'}}
+window.__rudolfLsGrant=()=>{if(!FRESH||!/^accounts\//.test(FRESH.n))return'';const g=Date.now()-FRESH.t<115000?FRESH.g:'';FRESH=null;return g};
+let LSHELD=false;
+window.__rudolfLsHeld=async j=>{if(LSHELD)return;LSHELD=true;
+ try{const g=await freshGrant(j.fresh=='accounts/own'?'accounts/change':j.fresh,j.why);   /* (an own password not asked for where it was changed: an administrator's) */
+  if(g!=null){FRESH=g?{n:'accounts/change',g,t:Date.now()}:null;await window.__rudolfLsAgain();return}}catch(e){}
+ finally{LSHELD=false}
+ /* not allowed: the record rudolfd kept is put back here too (the accounts as they were), so later saves do not send the change again */
+ try{const v=JSON.parse(window.__rudolfLsUndo()||'null'),id=USER&&USER.id;
+  if(v&&Array.isArray(v.accts)){ACCTS=v.accts.filter(a=>a&&a.n&&a.h).map(a=>({...a,n:String(a.n),h:a.h,r:a.r==='admin'?'admin':'user'}));
+   if(USER&&USER.r!='guest')USER=ACCTS.find(a=>id?a.id==id:a.n==USER.n)||USER;try{userUI()}catch(e){}}}catch(e){}
+ notify('Accounts','The change to the accounts was not kept: an administrator did not allow it ('+String(j.why||'')+').',{kind:'error'})};
 /* events from rudolfd: the power button, drives, (1.4.4) the volume and brightness keys, the charger, Wi-Fi. events/wait
    answers as soon as there is something (up to 25 s); without it (an older rudolfd), every 2.5 s as before
    (1.6.0) On the native desktop the shell hears them and gives a page what is the page's (oneapp59.js __oaEv): a page asking
@@ -162,7 +182,7 @@ async function pbkBits(pw,salt,bits){const k=await crypto.subtle.importKey('raw'
 async function pwMake(pw){const s=b64e(crypto.getRandomValues(new Uint8Array(16)));return'p2$'+s+'$'+b64e(await pbkBits(pw,s,256))}
 async function pwCheck(a,pw){if(!a||pw==null)return false;if(a.r=='guest')return true;
  if(String(a.h).startsWith('p2$')){const[,s,h]=a.h.split('$');try{return b64e(await pbkBits(pw,s,256))===h}catch(e){return false}}
- if(await hsh(pw)===a.h){a.h=await pwMake(pw);saveUser();return true}return false}
+ if(await hsh(pw)===a.h){await freshAcct('accounts/own',a.n,pw);a.h=await pwMake(pw);saveUser();return true}return false}   /* (1.6.4 Part 12: its own permission, from the older password) */
 async function pwFind(n,pw){const a=ACCTS.find(x=>x.n.toLowerCase()==String(n).toLowerCase());return a&&await pwCheck(a,pw)?a:null}
 async function deriveKey(pw,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64d(salt),iterations:PBK_IT,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function homeRekey(pw){if(!USER||USER.r=='guest')return;
@@ -386,7 +406,7 @@ async function backupBlob(){fsFlush();await homeChain;const keys={};for(let i=0;
  return z.generateAsync({type:'blob',compression:'DEFLATE'})}
 async function backupAll(){const blob=await backupBlob();const d=new Date();
  return saveOut(`rudolf-backup-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.zip`,blob)}
-async function restoreAll(file,firstStart){if(!firstStart&&!await elevate('Restore a backup. Everything on this Rudolf OS is replaced by the backup.'))return false;
+async function restoreAll(file,firstStart){if(!firstStart&&!await elevate('Restore a backup. Everything on this Rudolf OS is replaced by the backup.',{fresh:'accounts/change'}))return false;   /* (1.6.4 Part 12: the backup's accounts) */
  const z=await JSZip.loadAsync(file);const m=z.file('rudolf-backup.json');if(!m)throw new Error('This is not a Rudolf OS backup.');const meta=JSON.parse(await m.async('string'));
  const dec=s=>JSON.parse(s,(k,x)=>x&&x.__b?b64d(x.__b).buffer:x&&x.__u?b64d(x.__u):x);
  /* (1.6.4 Part 8: an account on the disk keeps its current sign-in and file key: rekey64.js) */

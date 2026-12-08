@@ -1,14 +1,17 @@
 # 1.6.4 (docs/plan-1.6.4.md Part 12): "Ask again before system changes": rudolfd answers the requests that reach the system only with
 # an administrator's one-time permission for that request (iso/qt/host/fresh164_t.sh, through rudolfd's own api()), and the page
 # asks for it and sends it (iso/qt/shell2/fresh164_t.js, a stand-in rudolfd); Settings › Security's switch on the page (item 2,
-# iso/qt/shell2/fresh164row_t.js; the native Settings' row: settings_t.js S9-S13, in native-apps-check.yml). Checks only, nothing published.
+# iso/qt/shell2/fresh164row_t.js; the native Settings' row: settings_t.js S9-S13, in native-apps-check.yml); step 2, the accounts' record:
+# rudolfd's copy (fresh164_t.sh 41 and on, fixtures/freshacct.js) and the page's half (iso/qt/shell2/fresh164acct_t.js). Checks only,
+# nothing published.
 name: Fresh confirmation (Ask again before system changes)
 on:
   workflow_dispatch:
   push:
     branches-ignore: [main, gh-pages]
     paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-fresh.inc', 'iso/sys/rudolfd-desktop.inc', 'desktop/core25.js',
-      'iso/qt/host/fresh164_t.sh', 'iso/qt/host/fixtures/freshapi.c', 'iso/qt/host/fixtures/deskls.js',
+      'iso/qt/host/fresh164_t.sh', 'iso/qt/host/fixtures/freshapi.c', 'iso/qt/host/fixtures/deskls.js', 'iso/qt/host/fixtures/freshacct.js',
+      'desktop/base_v24.html', 'desktop/acct50.js', 'iso/qt/shell2/fresh164acct_t.js',
       'iso/qt/shell2/fresh164_t.js', 'desktop/fresh64.js', 'iso/qt/shell2/fresh164row_t.js', 'iso/www/index.html', '.github/workflows/fresh-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -37,3 +40,5 @@ jobs:
         run: node iso/qt/shell2/fresh164_t.js
       - name: Settings › Security › Ask again before system changes (the page's row)
         run: node iso/qt/shell2/fresh164row_t.js
+      - name: The accounts' record (step 2) on Standard and the native desktop's way
+        run: node iso/qt/shell2/fresh164acct_t.js

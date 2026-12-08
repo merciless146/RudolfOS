@@ -36,9 +36,21 @@
  * SHA-256 of the grant (the grant itself is never written down), holding the request's name, the time it ends (CLOCK_BOOTTIME, so
  * setting the clock changes nothing) and the administrator's name; at most FRESH_MAX at once.
  * Not on the list, and why: Format a USB stick (the owner, 2026-12-02: "a regular Rudolf user may format a USB stick. Admin access
- * is not required for that"); confinement's own setting (no request changes it: the file /persist/etc/rudolf-confine, root's);
- * the accounts' record (make, remove, a password or an administrator changed: the page's storage copy, lsync) is the next step of
- * this part. Host test: iso/qt/host/fresh164_t.sh. */
+ * is not required for that"); confinement's own setting (no request changes it: the file /persist/etc/rudolf-confine, root's).
+ *
+ * The accounts' record (step 2). It is the page's (localStorage bd95user), and rudolfd keeps a copy (lsync), from which it checks
+ * every administrator's name and password (desk_admin_check, desktop/admin, the native sign-in). So a script holding the token could
+ * have posted an administrator of its own with a password it knows, and then given itself every permission above. Now each lsync
+ * that changes the copy's record is compared with it (fresh_acct): an account made or removed, an account's role changed, or another
+ * account's password changed needs the permission "accounts/change" (an administrator's; core25.js asks for it with the password
+ * User Settings' Apply already has, acReset and restoring a backup with their prompt); an account's own password changed needs
+ * "accounts/own", given with that account's own current password (the owner, 2026-12-08, answering #1141 (d): "Admin not needed")
+ * and bound to that account, or "accounts/change". Nothing is asked for the first accounts (no record yet, or the record a new
+ * computer starts with: one administrator "admin" whose password is "admin", which desk_admin_check never takes), a name, a picture
+ * or any other field, or a sign-in's own updates (keys wrapped again, the last sign-in). Without the permission, everything else the
+ * lsync carries is saved and the record is kept as it was ("held": the page asks, once, and sends it again: core25.js
+ * __rudolfLsHeld), with the copy's number past the page's, so the page takes the copy's record back at its next start. These two
+ * names are never a request's path (FQ_NEVER). Host test: iso/qt/host/fresh164_t.sh (41 and on). */
 #ifndef FRESH_FILE
 #define FRESH_FILE PERSIST "/etc/rudolf-fresh"
 #endif
@@ -53,7 +65,7 @@ enum { FR_ADMIN = 1, FR_OWN = 2 };
 /* when the request counts (as its own code decides what it does with the same query): always; only with on starting with 1 (what
    turns it on: sys/beta, devlink/allow and devlink/change read "on" so); only without on=0 exactly (sys/developer: anything else is
    "on"); only without on starting with 1 (this part's own switch: anything else is "off") */
-enum { FQ_ALL, FQ_ON1, FQ_NOT_ON0, FQ_NOT_ON1 };
+enum { FQ_ALL, FQ_ON1, FQ_NOT_ON0, FQ_NOT_ON1, FQ_NEVER };   /* (FQ_NEVER: a permission for the accounts' record, not a request) */
 typedef struct fresh_ent { const char *name; int when, who; const char *what; } fresh_ent;
 static const fresh_ent FRESH_LIST[] = {
 	/* disks and installing */
@@ -92,6 +104,9 @@ static const fresh_ent FRESH_LIST[] = {
 	{ "rollback", FQ_ALL, FR_ADMIN, "Roll back Rudolf OS's desktop page to the previous version" },
 	/* this part's own switch */
 	{ "fresh/switch", FQ_NOT_ON1, FR_ADMIN, "Stop asking again before system changes" },
+	/* the accounts' record (lsync: fresh_acct) */
+	{ "accounts/change", FQ_NEVER, FR_ADMIN, "Change the accounts (make, remove, an administrator, another account's password)" },
+	{ "accounts/own", FQ_NEVER, FR_OWN, "Change your own password" },
 	{ NULL, 0, 0, NULL }
 };
 static char fresh_who[128];   /* (the administrator who allowed the request being answered, for its line in the health log) */
@@ -111,7 +126,7 @@ static const fresh_ent *fresh_find(const char *name)
 static const fresh_ent *fresh_entry(struct req *r, const char *p)
 {
 	if (!strcmp(r->method, "GET")) return NULL;
-	const fresh_ent *e = fresh_find(p); if (!e) return NULL;
+	const fresh_ent *e = fresh_find(p); if (!e || e->when == FQ_NEVER) return NULL;
 	const char *on = qparam(r->query, "on");
 	if (e->when == FQ_ON1 && !(on && *on == '1')) return NULL;
 	if (e->when == FQ_NOT_ON0 && on && !strcmp(on, "0")) return NULL;
@@ -158,18 +173,24 @@ static int fresh_issue(const char *name, const char *who, char *g)
 }
 /* the grant this request carries, taken (whatever it was for): 0 when it was given for NAME and has not ended; 1 ended; 2 given
    for another request; -1 none, or not one of rudolfd's */
-static int fresh_take(const char *grant, const char *name)
+/* (the same, telling what it was for: 0 not ended, 1 ended, -1 none; nm and who, 100 bytes each) */
+static int fresh_take_any(const char *grant, char *nm, char *who)
 {
-	char p[300], t[340]; if (fresh_path(grant, p, sizeof p)) return -1;
+	char p[300], t[340]; nm[0] = who[0] = 0; if (fresh_path(grant, p, sizeof p)) return -1;
 	snprintf(t, sizeof t, "%s.taken.%d", p, (int)getpid());
 	if (rename(p, t)) return -1;   /* (only one request can take it: the second finds no file) */
 	char *v = slurp(t, NULL); unlink(t);
-	char nm[100] = "", who[100] = ""; long until = 0; int rc = -1;
-	if (v && sscanf(v, "%99s %ld %99s", nm, &until, who) >= 2) {
-		rc = strcmp(nm, name) ? 2 : until <= fresh_now() ? 1 : 0;
-		if (!rc) snprintf(fresh_who, sizeof fresh_who, "%s", who);
-	}
+	long until = 0; int rc = -1;
+	if (v && sscanf(v, "%99s %ld %99s", nm, &until, who) >= 2) rc = until <= fresh_now() ? 1 : 0;
 	free(v); return rc;
+}
+static int fresh_take(const char *grant, const char *name)
+{
+	char nm[100], who[100]; int t = fresh_take_any(grant, nm, who);
+	if (t < 0) return -1;
+	int rc = strcmp(nm, name) ? 2 : t;
+	if (!rc) snprintf(fresh_who, sizeof fresh_who, "%s", who);
+	return rc;
 }
 static void fresh_refuse(struct req *r, const fresh_ent *e, const char *m)
 {
@@ -210,6 +231,137 @@ static void fresh_reply_grant(struct req *r, const char *name, const char *who)
 	str s = {0}; sadd(&s, "{\"ok\":true,\"message\":\"allowed\",\"grant\":\"%s\",\"for\":", g); sjson(&s, name); sadd(&s, ",\"ttl\":%d}", FRESH_TTL);
 	explicit_bzero(g, sizeof g); reply_json(r->fd, &s);
 }
+/* ---- the accounts' record (see the top) ---- */
+static void fa_safe(const char *in, char *out)   /* (as fresh_issue writes "who": 99 bytes, no spaces) */
+{
+	size_t i = 0; for (; in && in[i] && i < 99; i++) out[i] = (unsigned char)in[i] > ' ' ? in[i] : '_'; out[i] = 0;
+}
+/* the page's older password (hsh in base_v24.html: SHA-256 of "bd95:" and the password, in hex), as rudolfd can check it */
+static int fa_legacy_is(const char *h, const char *pw)
+{
+	if (!h || !pw || strlen(h) != 64) return 0;
+	dsha256 s; uint8_t d[32]; char hx[65]; dsha256_init(&s); dsha256_add(&s, "bd95:", 5); dsha256_add(&s, pw, strlen(pw)); dsha256_end(&s, d);
+	fresh_hex(d, 32, hx); explicit_bzero(d, sizeof d);
+	uint8_t diff = 0; for (int i = 0; i < 64; i++) diff |= (uint8_t)(tolower((unsigned char)h[i]) ^ hx[i]);
+	return !diff;
+}
+/* POST fresh/grant?for=accounts/own {"n","p"}: an account's own name and current password (any account but a guest's), for its own
+   new password; the permission bound to that account (its id) */
+static void fresh_grant_own(struct req *r)
+{
+	int w = dfail_wait(); if (w) { char m[120]; snprintf(m, sizeof m, "Too many failed attempts. Please wait %d seconds and try again.", w); reply_err(r->fd, 429, m); return; }
+	char *n = dbody_field(r, "n"), *pw = dbody_field(r, "p"); int ok = 0; char id[100] = "", sid[100] = "";
+	dls l; char *list = n && pw && dls_open(&l) ? dls_accounts(&l) : NULL; const char *a = list ? dacct_find(list, n) : NULL;
+	if (a) {
+		char *role = dj_str(dj_get(a, "r")), *h = dj_str(dj_get(a, "h"));
+		if (!role || strcmp(role, "guest")) ok = (h && !strncmp(h, "p2$", 3)) ? dpw_check(h, pw) == 0 : fa_legacy_is(h, pw);
+		if (ok) { dacct_id(a, id, sizeof id); fa_safe(id, sid); }
+		free(role); dfree_secret(h);
+	}
+	if (list) { free(list); dls_close(&l); }
+	dfree_secret(pw);
+	if (!ok || !sid[0]) { dfail_note(0); health_add("signin", "a wrong password for an account's own new password (%.80s)", n ? n : "?"); free(n); reply_err(r->fd, 403, "Wrong password."); return; }
+	dfail_note(1); free(n); fresh_reply_grant(r, "accounts/own", sid);
+}
+typedef struct { char id[100]; int xid, pair; char *n, *r, *h; } fa_acct;
+static int fa_same(const char *x, const char *y);
+static int fa_admin(const char *r) { return r && !strcmp(r, "admin"); }
+#define FA_MAX 64
+/* the accounts of a record (its text), as dls_accounts reads them: how many, -1 when there are more than FA_MAX */
+static int fa_load(const char *u, fa_acct *A)
+{
+	if (!u) return 0;
+	const char *arr = dj_get(u, "accts"); char *one = NULL;
+	if (!arr) { if (!dj_get(u, "n")) return 0; str s = {0}; sadd(&s, "[%s]", u); one = s.b; arr = one; }
+	int k = 0;
+	for (int i = 0;; i++) {
+		const char *a = dj_at(arr, i); if (!a) break;
+		if (k == FA_MAX) { k = -1; break; }
+		fa_acct *x = &A[k]; memset(x, 0, sizeof *x);
+		x->n = dj_str(dj_get(a, "n")); x->r = dj_str(dj_get(a, "r")); x->h = dj_str(dj_get(a, "h"));
+		/* (the page drops an entry with no name or no password when it starts (base_v24.html loadUser), and no check here takes one:
+		   left out, so that is no change; one marked an administrator is still counted) */
+		if ((!x->n || !*x->n || !x->h || !*x->h) && !fa_same(x->r, "admin")) { free(x->n); free(x->r); dfree_secret(x->h); continue; }
+		char *eid = dj_str(dj_get(a, "id")); x->xid = eid && *eid; free(eid);
+		dacct_id(a, x->id, sizeof x->id); k++;
+	}
+	free(one); return k;
+}
+static void fa_free(fa_acct *A, int k) { for (int i = 0; i < k; i++) { free(A[i].n); free(A[i].r); dfree_secret(A[i].h); } }
+static int fa_same(const char *x, const char *y) { return !strcmp(x ? x : "", y ? y : ""); }
+/* the record a new computer starts with (base_v24.html: one administrator "admin", password "admin", the older hash) */
+static int fa_factory(fa_acct *A, int k) { return k == 1 && fa_same(A[0].n, "admin") && fa_same(A[0].r, "admin") && fa_legacy_is(A[0].h, "admin"); }
+/* What changing the copy's record from OU to NU (the records' text; NULL: none) needs: 0 nothing, 1 "accounts/change", 2 "accounts/own"
+   for the account own (its id, as fa_safe writes it). why: what changes, for the prompt and the health log. */
+static int fa_need(const char *ou, const char *nu, char *own, char *why, size_t wn)
+{
+	static fa_acct O[FA_MAX], N[FA_MAX];
+	int ko = fa_load(ou, O), kn = fa_load(nu, N), need = 0, owns = 0; why[0] = own[0] = 0;
+	str w = {0}; sadd(&w, "%s", "");
+#define FA_SAY(...) do { if (w.n < 160) { if (w.n) sadd(&w, "; "); sadd(&w, __VA_ARGS__); } } while (0)
+	if (ko == 0 || (ko > 0 && fa_factory(O, ko))) goto out;   /* (the first accounts: nothing to protect yet) */
+	if (ko < 0 || kn < 0) { need = 1; FA_SAY("more than %d accounts", FA_MAX); goto out; }
+	if (!nu) { need = 1; FA_SAY("remove every account"); goto out; }
+	/* the same account before and after: by its id; then, where one has no id of its own (accounts from before ids), by the same
+	   password hash, then by the same name */
+	for (int i = 0; i < ko; i++) for (int j = 0; j < kn; j++)
+		if (!O[i].pair && !N[j].pair && O[i].xid && N[j].xid && !strcmp(O[i].id, N[j].id)) { O[i].pair = j + 1; N[j].pair = i + 1; }
+	for (int i = 0; i < ko; i++) for (int j = 0; j < kn; j++)
+		if (!O[i].pair && !N[j].pair && (!O[i].xid || !N[j].xid) && O[i].h && *O[i].h && fa_same(O[i].h, N[j].h)) { O[i].pair = j + 1; N[j].pair = i + 1; }
+	for (int i = 0; i < ko; i++) for (int j = 0; j < kn; j++)
+		if (!O[i].pair && !N[j].pair && !O[i].xid && !N[j].xid && O[i].n && N[j].n && !strcasecmp(O[i].n, N[j].n)) { O[i].pair = j + 1; N[j].pair = i + 1; }
+	for (int i = 0; i < ko; i++) {
+		if (!O[i].pair) { need = 1; FA_SAY("remove the account %.40s", O[i].n ? O[i].n : "?"); continue; }
+		fa_acct *b = &N[O[i].pair - 1];
+		/* (roles as the page reads them: an administrator or not, base_v24.html loadUser) */
+		if (fa_admin(O[i].r) != fa_admin(b->r)) { need = 1; FA_SAY("make %.40s %s", O[i].n ? O[i].n : "?", fa_admin(b->r) ? "an administrator" : "a standard account"); }
+		if (!fa_same(O[i].h, b->h)) { owns++; fa_safe(O[i].id, own); FA_SAY("change the password of %.40s", O[i].n ? O[i].n : "?"); }
+	}
+	for (int j = 0; j < kn; j++) if (!N[j].pair) { need = 1; FA_SAY("make the account %.40s%s", N[j].n ? N[j].n : "?", fa_same(N[j].r, "admin") ? " (an administrator)" : ""); }
+	if (!need && owns > 1) need = 1;
+	else if (!need && owns == 1) need = 2;
+out:
+#undef FA_SAY
+	if (need != 2) own[0] = 0;
+	if (w.n) { w.b[0] = (char)toupper((unsigned char)w.b[0]); snprintf(why, wn, "%s", w.b); }
+	free(w.b); fa_free(O, ko > 0 ? ko : 0); fa_free(N, kn > 0 ? kn : 0); return need;
+}
+/* An lsync that changes the copy's record: OD the copy's data now (NULL: none), NV the new bd95user's value as sent (NULL: removed).
+   1: keep it; 0: hold the record as it was (fname, 40 bytes, the permission it needs; why, what it would have changed). */
+static int fresh_acct(struct req *r, const char *od, const char *nv, char *fname, char *why, size_t wn)
+{
+	fname[0] = why[0] = 0;
+	const char *ov = od ? dj_get(od, "bd95user") : NULL;
+	if (ov && nv) { const char *oe = dj_end(ov, 0), *ne = dj_end(nv, 0); if (oe && ne && oe - ov == ne - nv && !memcmp(ov, nv, oe - ov)) return 1; }
+	if (!ov && !nv) return 1;
+	char *ou = ov ? dj_str(ov) : NULL, *nu = nv ? dj_str(nv) : NULL, own[100];
+	if (nv && !nu) { free(ou); snprintf(why, wn, "The accounts' record sent is not one"); snprintf(fname, 40, "accounts/change"); health_add("security", "a change to the accounts was not kept: its record was not a record"); return 0; }
+	int need = fa_need(ou, nu, own, why, wn);
+	if (ou) explicit_bzero(ou, strlen(ou));
+	if (nu) explicit_bzero(nu, strlen(nu));
+	free(ou); free(nu);
+	if (!need || !fresh_on()) return 1;
+	snprintf(fname, 40, "%s", need == 1 ? "accounts/change" : "accounts/own");
+	const char *wrong = "no permission came with it";
+	if (r->fresh[0]) {
+		char nm[100], who[100]; int t = fresh_take_any(r->fresh, nm, who);
+		if (!t && (!strcmp(nm, "accounts/change") || (need == 2 && !strcmp(nm, "accounts/own") && !strcmp(who, own)))) {
+			health_add("security", "the accounts were changed (%.200s), allowed by %.80s", why, who); return 1;
+		}
+		wrong = t == 1 ? "the permission it carried had ended (it lasts 2 minutes)" : t < 0 ? "the permission it carried is not one rudolfd gave (or was used already)" :
+			!strcmp(nm, "accounts/own") ? (need == 2 ? "the permission it carried was for another account's own password" : "the permission it carried was for an account's own password, not an administrator's") :
+			"the permission it carried was given for another request";
+	}
+	health_add("security", "a change to the accounts was not kept (%.200s): %s", why, wrong);
+	return 0;
+}
+/* the answer to an lsync whose record was held */
+static void fresh_acct_reply(struct req *r, double gen, const char *fname, const char *why)
+{
+	const fresh_ent *e = fresh_find(fname);
+	str s = {0}; sadd(&s, "{\"ok\":true,\"message\":\"saved; the change to the accounts was not kept: an administrator must allow it\",\"gen\":%.0f,\"held\":true,\"fresh\":", gen);
+	sjson(&s, fname); sadd(&s, ",\"why\":"); sjson(&s, why[0] ? why : e ? e->what : fname); sadd(&s, "}"); reply_json(r->fd, &s);
+}
 static void api_fresh(struct req *r, const char *w, int post)
 {
 	if (!strcmp(w, "switch")) {
@@ -232,6 +384,7 @@ static void api_fresh(struct req *r, const char *w, int post)
 		if (!post) { reply_err(r->fd, 405, "POST"); return; }
 		const char *f = qparam(r->query, "for");
 		if (!fresh_find(f)) { reply_err(r->fd, 400, "for: a request that asks again before system changes"); return; }
+		if (!strcmp(f, "accounts/own")) { fresh_grant_own(r); return; }
 		char *n = dbody_field(r, "n"), *pw = dbody_field(r, "p"), why[200] = "";
 		int adm = n && pw ? desk_admin_check(n, pw, why, sizeof why) : 403; dfree_secret(pw);
 		if (adm) { free(n); reply_err(r->fd, adm == 429 ? 429 : 403, why[0] ? why : "an administrator's name and password are needed"); return; }
