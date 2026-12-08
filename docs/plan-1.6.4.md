@@ -961,7 +961,7 @@ plain words, everywhere the network is shown.
    - Widgets that say "needs an internet connection" (Weather) say the same reason in their own line.
 3. **Settings › Network** shows the same line under the network, with "Check again".
    **Items 2 and 3 built** (built by Claude in Freebuff's place, the owner 2026-12-07; the scheduled task's track E, 2026-12-08: PR
-   #NNNN, branch `noinet164-desk`): the page's `desktop/noinet64.js` (with `net31.js`'s "limited" look for the icon, its amber "!"
+   #1146, branch `noinet164-desk`): the page's `desktop/noinet64.js` (with `net31.js`'s "limited" look for the icon, its amber "!"
    over amber bars, and `netportal63.js` keeping `why` and the network), Native's taskbar, pop-up and Weather widget in
    `rudolf-native.c` (the same words; Check again posts `net/portal?check=1` and reads the network again every 2 s), and
    rudolf-settings' Network page (`settings_net.c` `noinet_part`): the line "Connected to NAME, no internet." and the reason at the
@@ -1081,7 +1081,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    measure (Stage B) says go.
 13. **Part 16** -- "Connected, no internet": rudolfd's check's reason first (Claude), then the desktop's mark, line,
    notification and "Check again" on the three engines (Freebuff). **Item 1 built** (#1138, track E). **Items 2 and 3 built**
-   (#NNNN, track E; built by Claude in Freebuff's place, the owner 2026-12-07).
+   (#1146, track E; built by Claude in Freebuff's place, the owner 2026-12-07).
 14. **Part 17** -- Oracle's fingerprinting protection: the measure (item 1, Freebuff's test page) and Chromium's own (item 2)
    first, then the script (items 3 and 4, Claude), then Strict, the site switch and Settings (items 5 and 6, Freebuff).
 15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
