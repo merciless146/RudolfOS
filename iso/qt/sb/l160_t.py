@@ -53,6 +53,9 @@ def make_drive(path):
 FIXIMG = ''
 if FIX:
     FIXIMG = os.path.abspath('l160fix.img'); subprocess.run(['truncate', '-s', '96M', FIXIMG], check=True)
+    # (1.6.4) the page's files beside it (www/a: the lazy apps' scripts, the app windows' page, the pictures), named by
+    # their contents: the release's own are older, so the app windows found nothing ("NO WINDOW"); the guest merges them in
+    if os.path.isfile(os.path.join(FIX, 'index.html')) and not os.path.isdir(os.path.join(FIX, 'a')): shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'www', 'a'), os.path.join(FIX, 'a'))
     subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'L160FIX', '-d', FIX, FIXIMG], check=True)
 
 def boot(tag):
@@ -134,7 +137,7 @@ def wait_for(js, expr, secs, every=5):
 APPLY = ("FX=$(blkid | grep 'LABEL=\"L160FIX\"' | cut -d: -f1 | head -1); echo fix=$FX; mkdir -p /tmp/fx; [ -n \"$FX\" ] && mount -o ro $FX /tmp/fx; ls -la /tmp/fx; "
          "X=/run/l160x; mkdir -p $X; mountpoint -q $X || mount -t tmpfs -o exec,mode=755 none $X; "
          "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; echo www=$WWW; "
-         "if [ -f /tmp/fx/index.html ]; then cp /tmp/fx/index.html $X/page.html; chmod 644 $X/page.html; mount --bind $X/page.html $WWW/index.html; grep -c 'function lkOpen' $WWW/index.html; fi; "
+         "if [ -f /tmp/fx/index.html ]; then cp /tmp/fx/index.html $X/page.html; chmod 644 $X/page.html; mount --bind $X/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); grep -c 'function lkOpen' $WWW/index.html; fi; "
          "if [ -f /tmp/fx/rudolf-debian ]; then rudolf-debian stop 2>/dev/null; cp /tmp/fx/rudolf-debian $X/rudolf-debian; chmod 755 $X/rudolf-debian; mount --bind $X/rudolf-debian /usr/bin/rudolf-debian; fi; "
          "if [ -f /tmp/fx/rudolf-open ]; then mkdir -p $X/lib; cp -a /usr/lib/rudolf/. $X/lib/; cp /tmp/fx/rudolf-open $X/lib/rudolf-open; chmod 755 $X/lib/rudolf-open; mount --bind $X/lib /usr/lib/rudolf; ls -l /usr/lib/rudolf/rudolf-open; fi; "
          "if [ -f /tmp/fx/cdp-eval ]; then cp /tmp/fx/cdp-eval $X/cdp-eval; chmod 755 $X/cdp-eval; fi; "

@@ -47,6 +47,9 @@ if FIX:
     FD = os.path.join(W, 'fix'); shutil.copytree(FIX, FD)
     open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval\nexec /run/r161x/rudolf-native "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
     FIXIMG = os.path.abspath('pn161fix.img'); subprocess.run(['truncate', '-s', '128M', FIXIMG], check=True)
+    # (1.6.4) the page's files beside it (www/a: the lazy apps' scripts, the app windows' page, the pictures), named by
+    # their contents: the release's own are older, so the app windows found nothing ("NO WINDOW"); the guest merges them in
+    if os.path.isfile(os.path.join(FD, 'index.html')) and not os.path.isdir(os.path.join(FD, 'a')): shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'www', 'a'), os.path.join(FD, 'a'))
     subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'R161FIX', '-d', FD, FIXIMG], check=True)
 INIT_JS = "(()=>{const o=document.getElementById('oobe');if(o)o.remove();try{svj('bd95setup',1)}catch(e){};return 1})()"
 def boot(tag):
@@ -99,7 +102,7 @@ try:
        "cat /run/rudolf/inputs 2>/dev/null | head; grep -l -i multitouch /sys/class/input/*/device/name 2>/dev/null; for d in /sys/class/input/event*; do echo \"$d $(cat $d/device/name) abs=$(cat $d/device/capabilities/abs)\"; done", 240)
     def fix(reload):
         g.put(os.path.join(HERE, 'fix161.sh'), '/tmp/fix161.sh', '644')
-        return sh("sh /tmp/fix161.sh; WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; cp /tmp/fx/index.html /tmp/page.html; chmod 644 /tmp/page.html; mountpoint -q $WWW/index.html || mount --bind /tmp/page.html $WWW/index.html; "
+        return sh("sh /tmp/fix161.sh; WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; cp /tmp/fx/index.html /tmp/page.html; chmod 644 /tmp/page.html; mountpoint -q $WWW/index.html || mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); "
                   + ("pkill -f '[-]-rudolf-kiosk'; echo reloaded" if reload else "echo placed"), 300)
     if FIX: o = fix(True); ok('S0b. this tree\'s rudolfd and page in place', 'through rudolf-rootd' in o and 'reloaded' in o, o)
     LOGIN = ("(async()=>{try{const a=ACCTS.find(x=>x.n=='boss');if(USER)userLogout();USER=a;await userLogin(a,'b1');lastInput=Date.now();"

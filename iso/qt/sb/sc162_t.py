@@ -110,6 +110,9 @@ def make_drive(path):
     os.remove(D)
 make_drive(DRV)
 FIXIMG = os.path.abspath('sc162fix.img'); subprocess.run(['truncate', '-s', '64M', FIXIMG], check=True)
+# (1.6.4) the page's files beside it (www/a: the lazy apps' scripts, the app windows' page, the pictures), named by
+# their contents: the release's own are older, so the app windows found nothing ("NO WINDOW"); the guest merges them in
+if os.path.isfile(os.path.join(FIX, 'index.html')) and not os.path.isdir(os.path.join(FIX, 'a')): shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'www', 'a'), os.path.join(FIX, 'a'))
 subprocess.run(['truncate', '-s', '256M', FIXIMG], check=True); subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'R161FIX', '-d', FIX, FIXIMG], check=True)
 # (each connection the guest makes is a command QEMU starts, socat to the stand-in: a tcp: target is one connection for the whole run,
 # and sane-airscan makes several a scan)
@@ -201,7 +204,7 @@ def wait_for(expr, secs, every=2):
 if up and FIX and os.path.exists(os.path.join(FIX, 'rudolfd')):
     g.put(os.path.join(HERE, 'fix161.sh'), '/tmp/fix161.sh', '644')
     o = run("WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html; "
-            "mountpoint -q $WWW/index.html || mount --bind /tmp/page.html $WWW/index.html; for f in /tmp/fx/a/*; do [ -e $WWW/a/${f##*/} ] || cp $f $WWW/a/ 2>/dev/null; done; "
+            "mountpoint -q $WWW/index.html || mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); for f in /tmp/fx/a/*; do [ -e $WWW/a/${f##*/} ] || cp $f $WWW/a/ 2>/dev/null; done; "
             "mountpoint -q /usr/bin/rudolf-scan || { [ -e /usr/bin/rudolf-scan ] && mount --bind /run/s162x/rudolf-scan /usr/bin/rudolf-scan; }; ls -la /usr/bin/rudolf-scan; sh /tmp/fix161.sh reload", 300)
     ok("A0. this tree's rudolfd (through rudolf-rootd, with its root helpers) and page in place", 'rudolfd ' in o and 'reloaded' in o, o)
     for attempt in range(3):
