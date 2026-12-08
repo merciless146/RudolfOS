@@ -41,13 +41,13 @@ function dlzDiskChanged(files){const ch=[],seen=new Set();
 async function dlZipWin(path){const nm=path.at(-1),z=dlzOf(path);
  if(!z)return dlInfo(path,'Archive Manager opens archives up to 1.5 MB, and larger ones kept on the disk (in your home, on a drive, or in /tmp).'+(isDlRef(node(path))?' This one is not on the disk yet.':''));
  const W=appWin('archive','Archive Manager - '+nm,'📦',640,440);W.body.style.cssText='display:flex;flex-direction:column';
- W.body.innerHTML=`<div class='xb'><button class='dlzx' disabled>Extract here</button><button class='dlzt' disabled>Extract to…</button></div><div class='al dlzl' style='flex:1;overflow:auto;background:var(--wbg,#fff)'></div><div class='stat dlzs'>Reading the archive…</div>`;
+ W.body.innerHTML=ttUi`<div class='xb'><button class='dlzx' disabled>Extract here</button><button class='dlzt' disabled>Extract to…</button></div><div class='al dlzl' style='flex:1;overflow:auto;background:var(--wbg,#fff)'></div><div class='stat dlzs'>Reading the archive…</div>`;
  const q=s=>W.body.querySelector(s),list=q('.dlzl'),stat=q('.dlzs'),bx=q('.dlzx'),tx=q('.dlzt');
  bx.onclick=()=>dlZipExtract(path);
  tx.onclick=()=>dlZipTo(path);
  let j;try{j=await rd('dl/zip?'+dlzQ(z))}catch(e){stat.textContent=/not a ZIP/.test(e.message)?e.message:'This archive could not be read ('+e.message+').';return W}
  const items=j.items||[],files=items.filter(x=>!x.dir),t=document.createElement('table');
- t.innerHTML='<thead><tr><th>Name</th><th style="text-align:right">Size</th></tr></thead><tbody></tbody>';const tb=t.querySelector('tbody');
+ t.innerHTML=ttUi`<thead><tr><th>Name</th><th style="text-align:right">Size</th></tr></thead><tbody></tbody>`;const tb=t.querySelector('tbody');
  items.slice(0,3000).forEach(x=>{const r=tb.insertRow(),a=r.insertCell(),b=r.insertCell();a.textContent=(x.dir?'📁 ':'📄 ')+x.name;b.style.textAlign='right';b.textContent=x.dir?'':fmtB(x.size)});
  list.textContent='';list.appendChild(t);
  const nf=j.more?j.total-items.filter(x=>x.dir).length:files.length;
@@ -73,7 +73,7 @@ async function dlZipExtract(path,into,same){const nm=path.at(-1),z=dlzOf(path),p
  try{await rdPost('dl/unzip?'+dlzQ(z)+dq)}catch(e){return no(/busy|another task/i.test(e.message)?'Rudolf OS is busy with another task. Try again in a moment.':nm+' could not be extracted: '+e.message)}
  DLZ.run={path};DLN.ing=(DLN.ing||0)+1;
  const W=win('Extracting '+nm,'📦',480,210);
- W.body.innerHTML=`<p class='msg dlzn'>Starting…</p><div class='dsbar'><i style='width:3%'></i></div><p class='msg dlzb' style='color:#6b7280'></p><div style='text-align:right'><button class='dlzc'>Cancel</button></div>`;
+ W.body.innerHTML=ttUi`<p class='msg dlzn'>Starting…</p><div class='dsbar'><i style='width:3%'></i></div><p class='msg dlzb' style='color:#6b7280'></p><div style='text-align:right'><button class='dlzc'>Cancel</button></div>`;
  const note=W.body.querySelector('.dlzn'),bar=W.body.querySelector('.dsbar i'),sub=W.body.querySelector('.dlzb'),cb=W.body.querySelector('.dlzc');
  const show=(t,s,pct)=>{note.textContent=t;sub.textContent=s||'';if(pct!=null){bar.style.width=Math.max(3,Math.min(100,pct))+'%';if(typeof winProgress=='function')winProgress(W,pct>=100?null:pct,'zip')}};   /* (1.6.1 Part 25: and on its minimized window's taskbar button) */
  let stop=false,tot=0,bytes=0;
@@ -169,7 +169,7 @@ async function dlzClash(z,into){const t=await dlzTops(z);
 /* the question: Replace, Keep both, or Cancel (which extracts nothing) */
 function dlzAsk(n,into){const where=into.disk||into.vfs.join('\\');
  return new Promise(res=>{const W=win('Names already there','📦',490,200);let done=false;
-  W.body.innerHTML=`<p class='msg'></p><div style='display:flex;gap:6px;justify-content:flex-end'><button class='dlzr pri'>Replace</button><button class='dlzk'>Keep both</button><button class='dlzc'>Cancel</button></div>`;
+  W.body.innerHTML=ttUi`<p class='msg'></p><div style='display:flex;gap:6px;justify-content:flex-end'><button class='dlzr pri'>Replace</button><button class='dlzk'>Keep both</button><button class='dlzc'>Cancel</button></div>`;
   W.body.querySelector('.msg').textContent=`${n==1?'One name':n+' names'} from this ZIP ${n==1?'is':'are'} already in ${where}. What should happen to ${n==1?'it':'them'}?`;
   const fin=v=>{if(done)return;done=true;W.onclose=null;try{W.close()}catch(e){}res(v)};
   W.body.querySelector('.dlzr').onclick=()=>fin('replace');W.body.querySelector('.dlzk').onclick=()=>fin('keep');
@@ -178,15 +178,15 @@ function dlzAsk(n,into){const where=into.disk||into.vfs.join('\\');
    Explorer reads it */
 function dlzPick(start,acct){return new Promise(res=>{
  const W=win('Extract to…','📦',560,440);W.body.style.cssText='display:flex;flex-direction:column';
- W.body.innerHTML=`<div class='xb'><select class='dlzpl' style='flex:0 0 auto' aria-label='Where'></select><button class='dlzu' title='Up one level' aria-label='Up'>⬆</button><input class='dlzpa' readonly style='flex:1'></div>${acct?'':`<p class='msg dlzpn' style='margin:4px 0'>A ZIP outside your Downloads folder is unpacked where it is: choose a folder on a drive.</p>`}<div class='dlzpli' style='flex:1;overflow:auto;border:1px solid var(--bd);background:var(--wbg,#fff);min-height:120px'></div><div class='xb' style='justify-content:flex-end'><button class='dlzpc'>Cancel</button><button class='dlzpo pri'>Choose this folder</button></div>`;
+ W.body.innerHTML=ttUi`<div class='xb'><select class='dlzpl' style='flex:0 0 auto' aria-label='Where'></select><button class='dlzu' title='Up one level' aria-label='Up'>⬆</button><input class='dlzpa' readonly style='flex:1'></div>${acct?'':ttUi`<p class='msg dlzpn' style='margin:4px 0'>A ZIP outside your Downloads folder is unpacked where it is: choose a folder on a drive.</p>`}<div class='dlzpli' style='flex:1;overflow:auto;border:1px solid var(--bd);background:var(--wbg,#fff);min-height:120px'></div><div class='xb' style='justify-content:flex-end'><button class='dlzpc'>Cancel</button><button class='dlzpo pri'>Choose this folder</button></div>`;
  const sel=W.body.querySelector('.dlzpl'),up=W.body.querySelector('.dlzu'),pb=W.body.querySelector('.dlzpa'),list=W.body.querySelector('.dlzpli');
  let at=acct&&isDir(node(start))?start:(USER?homePath():['C:']),drv=null,done=false;
  const fin=v=>{if(done)return;done=true;W.onclose=null;try{W.close()}catch(e){}res(v)};
- async function draw(){pb.value=drv?drv.path:at.join('\\');list.innerHTML='';let rows=[];
+ async function draw(){pb.value=drv?drv.path:at.join('\\');list.replaceChildren();let rows=[];
   if(drv){let r;try{r=await rd('fs/list?path='+encodeURIComponent(drv.path))}catch(e){const m=document.createElement('div');m.className='msg';m.style.padding='8px';m.textContent=e.message;list.textContent='';list.appendChild(m);return}
    rows=(r.items||[]).filter(x=>x.dir).map(x=>x.name)}
   else{const d=node(at)||{};rows=Object.keys(d).filter(k=>isDir(d[k])).sort()}
-  if(!rows.length)list.innerHTML=`<div class='msg' style='padding:8px'>No folders here.</div>`;
+  if(!rows.length)list.innerHTML=ttUi`<div class='msg' style='padding:8px'>No folders here.</div>`;
   rows.forEach(n=>{const r=document.createElement('div');r.className='pkr';r.tabIndex=0;r.textContent='📁 '+n;
    r.ondblclick=r.onkeydown=e=>{if(e.type=='keydown'&&e.key!='Enter')return;if(drv)drv={path:drv.path.replace(/\/+$/,'')+'/'+n,label:drv.label};else at=[...at,n];draw()};
    list.appendChild(r)})}

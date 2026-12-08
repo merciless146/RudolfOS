@@ -29,13 +29,13 @@ const ppId=()=>Math.random().toString(36).slice(2,9);
 /* ---- text: only these tags and styles survive, from files, the clipboard and the editor ---- */
 const PP_TAGS=new Set(['P','DIV','BR','B','STRONG','I','EM','U','S','STRIKE','SPAN','UL','OL','LI','SUB','SUP','FONT']);
 const PP_CSS=new Set(['color','background-color','font-size','font-family','font-weight','font-style','text-decoration','text-decoration-line','text-align','line-height','margin-left','padding-left']);
-function ppClean(html){const d=new DOMParser().parseFromString('<body>'+String(html||'')+'</body>','text/html');const out=document.createElement('div');
+function ppClean(html){const d=ttParse('<body>'+String(html||'')+'</body>','text/html');const out=document.createElement('div');
  const walk=(src,dst)=>{for(const n of src.childNodes){if(n.nodeType==3){dst.appendChild(document.createTextNode(n.nodeValue));continue}if(n.nodeType!=1)continue;
    if(/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT|IFRAME|OBJECT|EMBED|SVG|MATH|TITLE|HEAD|SELECT|TEXTAREA)$/i.test(n.tagName))continue;if(!PP_TAGS.has(n.tagName)){walk(n,dst);continue}const e=document.createElement(n.tagName=='FONT'?'SPAN':n.tagName);
    const st=[];if(n.style)for(let i=0;i<n.style.length;i++){const k=n.style[i];if(PP_CSS.has(k)){const v=n.style.getPropertyValue(k);if(v&&!/url\(|expression|javascript:|^(initial|inherit|unset|revert)$/i.test(v.trim()))st.push(k+':'+v)}}
    if(n.tagName=='FONT'){const c=n.getAttribute('color');if(c&&/^#?[\w]+$/.test(c))st.push('color:'+c);const f=n.getAttribute('face');if(f&&/^[\w ,'-]+$/.test(f))st.push('font-family:'+f)}
    if(st.length)e.setAttribute('style',st.join(';'));walk(n,e);dst.appendChild(e)}};walk(d.body,out);return out.innerHTML}
-const ppText=html=>{const d=document.createElement('div');d.innerHTML=ppClean(String(html||'').replace(/<\/(p|div|li)>/gi,'</$1>\n').replace(/<br\s*\/?>/gi,'\n'));return d.textContent.replace(/\n{2,}/g,'\n').trim()};
+const ppText=html=>{const d=document.createElement('div');d.replaceChildren(...ttParse(ppClean(String(html||'').replace(/<\/(p|div|li)>/gi,'</$1>\n').replace(/<br\s*\/?>/gi,'\n'))).body.childNodes);return d.textContent.replace(/\n{2,}/g,'\n').trim()};
 const ppEsc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const ppLines=t=>String(t||'').split('\n').map(l=>`<p>${ppEsc(l)||'<br>'}</p>`).join('');
 const ppBullets=t=>{const ls=String(t||'').split('\n').filter(l=>l.trim());return ls.length?'<ul>'+ls.map(l=>`<li>${ppEsc(l.replace(/^[-•*]\s*/,''))}</li>`).join('')+'</ul>':'<ul><li><br></li></ul>'};
@@ -75,22 +75,22 @@ function ppObjEl(D,s,o,opt){const th=PP_THEMES[D.theme]||PP_THEMES.office;const 
   else if(o.fill||o.line)el.style.cssText+=`background:${o.fill||'transparent'};${o.line?`border:${o.lw||1}px solid ${o.line};`:''}${shadow}`;
   const tc=document.createElement('div');tc.className='pp-tx';const pad=o.t=='shape'?8:6;
   tc.style.cssText=`padding:${pad}px ${pad+2}px;font-family:"${o.font||(o.ph=='title'?th.tf:th.bf)}",Calibri,Carlito,Arial,sans-serif;font-size:${o.fs||24}px;color:${o.color||(o.t=='shape'?'#fff':th.fg)};text-align:${o.align||(o.t=='shape'?'center':'left')};justify-content:${{top:'flex-start',middle:'center',bottom:'flex-end'}[o.valign||(o.t=='shape'?'middle':'top')]};${o.bold?'font-weight:bold;':''}${o.ls?`line-height:${o.ls};`:''}`;
-  const inner=document.createElement('div');inner.className='pp-ti';inner.innerHTML=ppClean(o.html||'');tc.appendChild(inner);
+  const inner=document.createElement('div');inner.className='pp-ti';inner.replaceChildren(...ttParse(ppClean(o.html||'')).body.childNodes);tc.appendChild(inner);
   if(opt&&opt.hints&&o.hint&&!ppText(o.html)){const h=document.createElement('div');h.className='pp-hint';h.textContent=o.hint;tc.appendChild(h)}
-  el.insertAdjacentHTML('afterbegin',svg);el.appendChild(tc)}
+  el.prepend(...ttParse(svg).body.childNodes);el.appendChild(tc)}
  else if(o.t=='img'){if(o.img){const im=document.createElement('img');im.src=o.img;im.draggable=false;const c=o.crop||{};
    if(c.l||c.t||c.r||c.b){const wf=1-(c.l||0)-(c.r||0),hf=1-(c.t||0)-(c.b||0);im.style.cssText=`position:absolute;width:${100/wf}%;height:${100/hf}%;left:${-100*(c.l||0)/wf}%;top:${-100*(c.t||0)/hf}%;max-width:none`;el.style.overflow='hidden'}else im.style.cssText=`width:100%;height:100%;object-fit:${o.fit||'fill'}`;
    if(o.br!=null&&o.br!=100||o.ct!=null&&o.ct!=100)im.style.filter=`brightness(${(o.br??100)/100}) contrast(${(o.ct??100)/100})`;el.appendChild(im)}
-  else if(opt&&opt.hints){el.innerHTML=`<div class='pp-imgph'>🖼<br>${ppEsc(o.hint||'Picture')}</div>`}
+  else if(opt&&opt.hints){el.innerHTML=ttUi`<div class='pp-imgph'>🖼<br>${o.hint||'Picture'}</div>`}
   if(o.line)el.style.cssText+=`outline:${o.lw||2}px solid ${o.line};outline-offset:-${o.lw||2}px;`;if(o.round)el.style.borderRadius=o.round+'px',el.style.overflow='hidden';if(o.shadow)el.style.boxShadow='4px 5px 10px rgba(0,0,0,.35)'}
  else if(o.t=='table'){const t=document.createElement('table');t.className='pp-tb';const acc=o.color||th.acc[0];const rows=(o.rows||[]).slice(0,60);
-  t.style.cssText=`font-family:"${th.bf}",Calibri,Arial,sans-serif;font-size:${o.fs||16}px;color:${th.fg}`;rows.forEach((r,i)=>{const tr=document.createElement('tr');r.slice(0,20).forEach(cv=>{const td=document.createElement(i==0&&o.hdr!==false?'th':'td');td.innerHTML=ppClean(cv);if(i==0&&o.hdr!==false){td.style.background=acc;td.style.color='#fff'}else if(o.band!==false&&i%2==0)td.style.background='rgba(127,127,127,.12)';tr.appendChild(td)});t.appendChild(tr)});
+  t.style.cssText=`font-family:"${th.bf}",Calibri,Arial,sans-serif;font-size:${o.fs||16}px;color:${th.fg}`;rows.forEach((r,i)=>{const tr=document.createElement('tr');r.slice(0,20).forEach(cv=>{const td=document.createElement(i==0&&o.hdr!==false?'th':'td');td.replaceChildren(...ttParse(ppClean(cv)).body.childNodes);if(i==0&&o.hdr!==false){td.style.background=acc;td.style.color='#fff'}else if(o.band!==false&&i%2==0)td.style.background='rgba(127,127,127,.12)';tr.appendChild(td)});t.appendChild(tr)});
   if(o.line!==false)t.style.setProperty('--pp-tl',o.line||'rgba(127,127,127,.5)');el.appendChild(t)}
- else if(o.t=='chart'){const spec={...(o.chart||{}),w:o.w,h:o.h,bg:'transparent',fg:th.fg};el.innerHTML=offChartSVG(spec);const sv=el.firstElementChild;if(sv){sv.style.width='100%';sv.style.height='100%';sv.setAttribute('preserveAspectRatio','none')}}
- else if(o.t=='icon'){el.innerHTML=`<div class='pp-ic' style='font-size:${Math.min(o.w,o.h)*.85}px'>${ppEsc(o.icon||'⭐')}</div>`}
+ else if(o.t=='chart'){const spec={...(o.chart||{}),w:o.w,h:o.h,bg:'transparent',fg:th.fg};el.replaceChildren(...ttParse(offChartSVG(spec)).body.childNodes);const sv=el.firstElementChild;if(sv){sv.style.width='100%';sv.style.height='100%';sv.setAttribute('preserveAspectRatio','none')}}
+ else if(o.t=='icon'){el.innerHTML=ttUi`<div class='pp-ic' style='font-size:${Math.min(o.w,o.h)*.85}px'>${o.icon||'⭐'}</div>`}
  return el}
 function ppRender(D,s,opt){opt=opt||{};const[W,H]=ppSize(D);const th=PP_THEMES[D.theme]||PP_THEMES.office;const el=document.createElement('div');el.className='pp-slide';el.style.cssText=`width:${W}px;height:${H}px;background:${ppBgCss(D,s)};color:${th.fg}`;
- if(th.band&&!(s.bg))el.insertAdjacentHTML('beforeend',`<div class='pp-band' style='background:${th.band}'></div>`);
+ if(th.band&&!(s.bg)){const bd=document.createElement('div');bd.className='pp-band';bd.style.background=th.band;el.prepend(bd)}
  for(const o of s.objs||[])el.appendChild(ppObjEl(D,s,o,opt));
  const M=D.master||{};const idx=D.slides.indexOf(s)+1;const foot=[];if(M.footer)foot.push(['pp-ff',M.footer]);if(M.date)foot.push(['pp-fd',new Date().toLocaleDateString()]);if(M.num&&!(s.layout=='title'&&M.numSkip!==false))foot.push(['pp-fn',String(idx)]);
  for(const[c,t]of foot){const f=document.createElement('div');f.className='pp-foot '+c;f.textContent=t;f.style.color=th.fg;el.appendChild(f)}
@@ -118,7 +118,7 @@ function ppFromJSON(text){const o=JSON.parse(text);if(!o||typeof o!='object')thr
 const PPX_SHAPE={rect:'rect',round:'roundRect',ellipse:'ellipse',tri:'triangle',rtri:'rtTriangle',diamond:'diamond',pent:'pentagon',hex:'hexagon',chevron:'chevron',rarrow:'rightArrow',larrow:'leftArrow',uarrow:'upArrow',darrow:'downArrow',star:'star5',callout:'wedgeRectCallout',bubble:'wedgeEllipseCallout',line:'line',arrow:'line',conn:'straightConnector1'};
 const PPX_TR={fade:'<p:fade/>',push:'<p:push dir="u"/>',wipe:'<p:wipe dir="r"/>',cover:'<p:cover dir="l"/>',zoom:'<p:zoom/>',morph:'<p:fade/>'};
 const ppHex=c=>{c=String(c||'').trim();let m=/^#([0-9a-f]{3})$/i.exec(c);if(m)return m[1].split('').map(x=>x+x).join('').toUpperCase();m=/^#([0-9a-f]{6})/i.exec(c);if(m)return m[1].toUpperCase();m=/rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c);if(m)return[m[1],m[2],m[3]].map(v=>(+v).toString(16).padStart(2,'0')).join('').toUpperCase();return null};
-function ppRunsXml(D,o,th){/* the text of an object as DrawingML paragraphs */const X=offX;const d=document.createElement('div');d.innerHTML=ppClean(o.html||'');const paras=[];
+function ppRunsXml(D,o,th){/* the text of an object as DrawingML paragraphs */const X=offX;const d=document.createElement('div');d.replaceChildren(...ttParse(ppClean(o.html||'')).body.childNodes);const paras=[];
  const base={sz:o.fs||24,b:!!o.bold,col:ppHex(o.color)||null,font:o.font||null};
  const walkRuns=(n,st,runs)=>{for(const c of n.childNodes){if(c.nodeType==3){if(c.nodeValue)runs.push([c.nodeValue,{...st}]);continue}if(c.nodeType!=1)continue;if(c.tagName=='BR'){runs.push(['\n',st]);continue}if(/^(UL|OL|LI|P|DIV)$/.test(c.tagName)){walkRuns(c,st,runs);continue}
    const s2={...st};if(/^(B|STRONG)$/.test(c.tagName))s2.b=true;if(/^(I|EM)$/.test(c.tagName))s2.i=true;if(c.tagName=='U')s2.u=true;if(/^(S|STRIKE)$/.test(c.tagName))s2.s=true;const cs=c.style;if(cs){if(cs.fontWeight&&(cs.fontWeight=='bold'||+cs.fontWeight>=600))s2.b=true;if(cs.fontStyle=='italic')s2.i=true;if(/underline/.test(cs.textDecoration||cs.textDecorationLine))s2.u=true;if(/line-through/.test(cs.textDecoration||cs.textDecorationLine))s2.s=true;if(cs.color&&ppHex(cs.color))s2.col=ppHex(cs.color);if(cs.backgroundColor&&ppHex(cs.backgroundColor))s2.hl=ppHex(cs.backgroundColor);if(/px|pt/.test(cs.fontSize))s2.sz=parseFloat(cs.fontSize);if(cs.fontFamily)s2.font=cs.fontFamily.split(',')[0].replace(/["']/g,'')}

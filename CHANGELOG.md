@@ -12,6 +12,12 @@ Summary: Security hardening: every check run each week and before each beta, a p
   Font Viewer and the app dialogs now build their markup with the page's reviewed policies (desktop/tt64.js) instead of
   plain strings: 84 places, `htmlsinks.py --tt` 1,048 → 964 on this branch. Two places in a `.RAPP` sample app's own
   source text stay as they are: that code runs in its own frame, which has no policies (Part 1, item 4).
+- The page: **Trusted Types, the first files converted** (1.6.4 Part 1, item 2): the desktop's HTML sinks in WordPro's
+  comments and reading view, WordPro's hyperlinks and bookmarks, Notey, mail's compose window, Oracle's saved passwords and
+  reader, File Explorer's previews, the Office apps (office45, spro45, ppro45, pprof45), Messages and Archive Manager now
+  hand their markup to the page's three reviewed policies (desktop/tt64.js, #1135) instead of plain strings: 1,048 places
+  to convert, 928 left. Behaviour is unchanged on the three engines. Oracle's reader keeps one place (its frame's own
+  document, built with its own nonce'd scripts) until a helper for it exists; `htmlsinks.py --tt` names it.
 - The page: **Trusted Types, Settings, Task Manager and the shell** (1.6.4 Part 1, item 2): every Settings page, the
   Start menu, the notification centre, quick settings, Alt+Tab and the widgets, and Task Manager's tables and dialogs
   build their markup with the page's reviewed policies instead of plain strings (91 places). Process names, command

@@ -94,6 +94,12 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    file's entries in `htmlsinks.json` marked converted, its tests passing with Trusted Types **reported** (`CSP_TT=1`) and
    reporting nothing for that file. The files touching documents and the network first (WordPro, mail, Oracle's reader,
    Notepad, File Explorer's previews, the Office apps), then the rest.
+   **In progress, Freebuff** (2026-12-08; PR #1147, branch `tt164-conv-1`): the first 120 places, in 14 files — WordPro
+   (`wp25`, `wplinks59`), Notey (`notey45`, `notey25`), mail (`mail25`), Oracle's saved passwords (`orapw63`) and reader
+   (`orareader61`: three of four; its frame's own document is left until a helper can make it, `ttParse`/`ttDoc` there
+   would drop its nonce'd scripts), File Explorer's previews (`files25`), the Office apps (`office45`, `spro45`, `ppro45`,
+   `pprof45`), Messages (`messages60`) and Archive Manager (`dlzip61`). `htmlsinks.py --tt`: 1,048 → 928 to convert;
+   `htmlsinks.py --update` ran (553 reviewed in 114 files). Claude reviews before the merge.
 3. **Enforced** in Chromium (`require-trusted-types-for 'script'` in the page's policy) once every file is converted and the whole
    page-test suite reports nothing; a test that an `innerHTML` with a plain string is refused. Lite and Native (WebKit) have no
    Trusted Types: `htmlsinks.py` stays their check, and a new unconverted sink fails `deadcheck.py` on every engine.
