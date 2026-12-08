@@ -746,16 +746,19 @@ Trusted Types (Part 1) keeps scripts out; this part limits what one could do if 
   converted. Native: `rui_elevate_for` (librudolf-ui), 10 places in Settings converted. Tests: `iso/qt/host/fresh164_t.sh`
   (40), `iso/qt/shell2/fresh164_t.js` (12), the Fresh confirmation check (`fresh-check.yml`); the QEMU checks that drive
   these requests with no prompt (r161, bring62, sb_t) turn it off as root first.
-  **Decisions made in the code, for the owner to confirm:** (a) a standard account's own security keys and new file key count
-  its own password as the confirmation (an administrator is not asked; the plan's item 1 lists keys without saying whose);
-  (b) Format a USB stick stays off the list (the owner, 2026-12-02: no administrator needed); (c) confinement's switch has no
-  request (only the root-owned file), so there is nothing to ask about.
-  **Next (step 2):** the accounts' record (made, removed, a password or an administrator changed): it lives in the page's
-  storage copy (`lsync`, `bd95user`), so rudolfd must compare the old and new record and ask for a permission only for those
-  changes (never for a sign-in's own updates, the first account at setup, or an account changing its own password, which the
-  owner should decide). **Freebuff's half:** Settings › Security › "Ask again before system changes" (on/off) on the three
-  engines: the page reads `GET fresh/switch`, turns it off with `elevate(reason,{fresh:'fresh/switch'})` then
-  `rdPost('fresh/switch?on=0')`, on with `rdPost('fresh/switch?on=1')`; the native Settings with `rui_elevate_for(...,
+  **The owner's decisions (2026-12-08), answering #1141:** (a) "If admins are already able to view other user's files or
+  toggle the ability to do so, then standard accounts can change their own security keys and file keys with their own
+  password": they can (Settings › User Settings › "Let administrators open the files of…", acct50.js, native settings_usr.c),
+  so a standard account's own keys and new file key count its own password, as built; (b) Format a USB stick stays off the
+  list ("Keep as-is"); (c) confinement's switch stays a root-owned file with no request ("Keep as-is"); (d) an account
+  changing its own password needs no administrator ("Admin not needed").
+  **Next (step 2, track A):** the accounts' record (made, removed, an administrator made or unmade, another account's password
+  changed): it lives in the page's storage copy (`lsync`, `bd95user`), so rudolfd compares the old and new record and asks
+  for a permission only for those changes; never for a sign-in's own updates, the first account at setup, or an account
+  changing its own password (decision d). **The Settings row (Freebuff's in this plan; by Claude's track D while Freebuff is
+  unavailable, the owner 2026-12-08):** Settings › Security › "Ask again before system changes" (on/off) on the three
+  engines: the page (Standard and Lite) reads `GET fresh/switch`, turns it off with `elevate(reason,{fresh:'fresh/switch'})`
+  then `rdPost('fresh/switch?on=0')`, on with `rdPost('fresh/switch?on=1')`; the native Settings with `rui_elevate_for(...,
   "fresh/switch", ...)` (add `fresh/switch` to the native apps' list: `winapi.py --update`).
 
 ### Part 13. USB devices held while locked, a new keyboard asked about, firmware updates that keep Recovery able to start (the owner, 2026-12-06)
