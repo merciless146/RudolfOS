@@ -12,6 +12,10 @@ Summary: Security hardening: every check run each week and before each beta, a p
   Font Viewer and the app dialogs now build their markup with the page's reviewed policies (desktop/tt64.js) instead of
   plain strings: 84 places, `htmlsinks.py --tt` 1,048 → 964 on this branch. Two places in a `.RAPP` sample app's own
   source text stay as they are: that code runs in its own frame, which has no policies (Part 1, item 4).
+- The page: **Trusted Types, Settings, Task Manager and the shell** (1.6.4 Part 1, item 2): every Settings page, the
+  Start menu, the notification centre, quick settings, Alt+Tab and the widgets, and Task Manager's tables and dialogs
+  build their markup with the page's reviewed policies instead of plain strings (91 places). Process names, command
+  lines and calendar/weather text stay data and are escaped.
 - Accounts: **User Settings › Sign-in options › File key, "Make a new file key…"** (1.6.4 Part 8, item 2), on the page and in
   the native Settings: what it does and cannot do, the space it needs, your password (and a touch when your keys are required),
   then you are signed out and your files move under the new key at your next sign-in.
