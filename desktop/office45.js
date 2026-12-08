@@ -8,12 +8,13 @@ const OFF_PALETTE=['#000000','#434343','#666666','#999999','#cccccc','#ffffff','
 var OFFCLIP=null,OFF_LIVE=new Set();   /* what was last copied in an Office app: {kind:'range',rows,html} or {kind:'chart',spec,png} */
 /* the window: menus is a function giving {File:[[label,shortcut,fn,checked]|'-',…],…} each time a menu opens */
 function offShell(W,o){
- W.body.innerHTML=`<div class='wp off ${o.cls||''}'><div class='wp-mb'></div><div class='wp-tb'>${o.tb||''}</div><div class='off-main'>${o.main||''}</div><div class='wp-sb'>${o.sb||''}</div></div>`;
+ W.body.innerHTML=ttUi`<div class='wp off ${o.cls||''}'><div class='wp-mb'></div><div class='wp-tb'></div><div class='off-main'></div><div class='wp-sb'></div></div>`;
+ const part=(sel,h)=>W.body.querySelector(sel).replaceChildren(...ttParse(h||'').body.childNodes);part('.wp-tb',o.tb);part('.off-main',o.main);part('.wp-sb',o.sb);
  const root=W.body.querySelector('.wp'),q=s=>root.querySelector(s),qa=s=>[...root.querySelectorAll(s)];let openM=null;
  const X={root,q,qa,esc:offEsc,W};
  function closeMenu(){if(openM){openM.remove();openM=null}}
  function popMenu(items,x,y,k){closeMenu();const d=document.createElement('div');d.className='wp-dd';if(k)d.dataset.k=k;
-  items.forEach(it=>{if(!it)return;if(it=='-'){d.appendChild(document.createElement('hr'));return}const r=document.createElement('div');r.className='wp-di'+(it[4]?' off-dis':'');r.innerHTML=`<span class='ck'>${it[3]?'✓':''}</span><span class='lb'></span><span class='sk'>${offEsc(it[1]||'')}</span>`;r.querySelector('.lb').textContent=it[0];
+  items.forEach(it=>{if(!it)return;if(it=='-'){d.appendChild(document.createElement('hr'));return}const r=document.createElement('div');r.className='wp-di'+(it[4]?' off-dis':'');r.innerHTML=ttUi`<span class='ck'>${it[3]?'✓':''}</span><span class='lb'></span><span class='sk'>${it[1]||''}</span>`;r.querySelector('.lb').textContent=it[0];
    r.onmousedown=e=>e.preventDefault();r.onclick=()=>{if(it[4])return;closeMenu();try{it[2]()}catch(e){console.warn(e);X.info('Something went wrong',offEsc(e.message||e))}};d.appendChild(r)});
   const rr=root.getBoundingClientRect();d.style.left=Math.max(0,Math.min(x-rr.left,rr.width-250))+'px';d.style.top=(y-rr.top)+'px';root.appendChild(d);openM=d;
   if(d.offsetTop+d.offsetHeight>root.clientHeight)d.style.top=Math.max(0,root.clientHeight-d.offsetHeight-4)+'px';
@@ -23,7 +24,7 @@ function offShell(W,o){
   b.onclick=e=>{e.stopPropagation();const was=openM&&openM.dataset.k==k;closeMenu();if(was)return;const bb=b.getBoundingClientRect();popMenu(o.menus()[k],bb.left,bb.bottom,k)};
   b.onmouseenter=()=>{if(openM&&openM.dataset.k&&openM.dataset.k!=k)b.click()};mb.appendChild(b)});
  /* dialogs: buttons [[label,fn,primary]]; fn returning false keeps the dialog open */
- X.dialog=(title,html,buttons,onopen)=>{const d=document.createElement('div');d.className='dlg wp-dlg';d.innerHTML=`<div><h3></h3><div class='wp-db'>${html}</div><div style='text-align:right;margin-top:12px' class='wp-dbt'></div></div>`;d.querySelector('h3').textContent=title;
+ X.dialog=(title,html,buttons,onopen)=>{const d=document.createElement('div');d.className='dlg wp-dlg';d.innerHTML=ttUi`<div><h3></h3><div class='wp-db'></div><div style='text-align:right;margin-top:12px' class='wp-dbt'></div></div>`;d.querySelector('.wp-db').replaceChildren(...ttParse(html||'').body.childNodes);d.querySelector('h3').textContent=title;
   const close=()=>{d.remove();o.refocus&&o.refocus()};const bt=d.querySelector('.wp-dbt');
   (buttons||[['OK',null,1]]).forEach(([t,f,pri])=>{const b=document.createElement('button');b.textContent=t;b.style.marginLeft='6px';if(pri){b.style.background='var(--ac)';b.style.color='#fff';b.dataset.pri=1}b.onclick=()=>{if(f&&f(d)===false)return;close()};bt.appendChild(b)});
   d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape'){close()}else if(e.key=='Enter'&&e.target.tagName!='TEXTAREA'&&e.target.tagName!='BUTTON'){const p=bt.querySelector('[data-pri]');if(p){e.preventDefault();p.click()}}});
@@ -85,7 +86,7 @@ function offSvgPng(svg,w,h,scale){return new Promise(res=>{const im=new Image();
 /* files: a VFS value (a data: URL or text) as bytes; bytes or a Blob as a data: URL */
 function offBytes(v){if(typeof v!='string')return null;const m=/^data:[^,]*?(;base64)?,/.exec(v);if(!m)return new TextEncoder().encode(v);const b=v.slice(m[0].length);if(!m[1])return new TextEncoder().encode(decodeURIComponent(b));const s=atob(b),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a}
 const offDataUrl=blob=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>res(null);r.readAsDataURL(blob)});
-const offXml=s=>new DOMParser().parseFromString(s,'application/xml');
+const offXml=s=>ttParse(s,'application/xml');
 const offX=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
 /* elements by local name, whatever their namespace prefix */
 const offEls=(n,name)=>n?[...n.getElementsByTagNameNS('*',name)]:[];
@@ -107,7 +108,7 @@ function offWordPro(W,MENUS,K){const esc=offEsc;
  async function chart(){if(OFFCLIP&&OFFCLIP.kind=='chart'&&OFFCLIP.png){K.rs();K.insertHTML(`<p><img src='${OFFCLIP.png}' style='max-width:100%' alt='${esc(OFFCLIP.spec&&OFFCLIP.spec.title||'Chart')}'></p>`);K.touch();return}
   const c={type:'column',title:'',cats:['Q1','Q2','Q3','Q4'],series:[{name:'Series 1',vals:[4,6,5,8]}],legend:true,w:480,h:300};
   K.dialog('Insert chart',`<label>Kind <select class='t'>${['column','bar','line','area','pie','doughnut'].map(t=>`<option>${t}</option>`).join('')}</select></label> <label>Title <input class='ti'></label><p style='font-size:12px;color:#555'>First row: the categories; then one row for each series (Tab or comma between values). Or copy a chart in SpreadsheetPro first.</p><textarea class='dt' rows='5' style='width:100%;font-family:monospace'>\tQ1\tQ2\tQ3\tQ4\nSeries 1\t4\t6\t5\t8</textarea><div class='pv' style='width:480px;height:300px'></div>`,
-   [['Cancel'],['Insert',async o=>{rd(o);const png=await offSvgPng(offChartSVG(c),c.w,c.h);K.rs();K.insertHTML(`<p><img src='${png}' style='max-width:100%' alt='${esc(c.title||'Chart')}'></p>`);K.touch()},1]],o=>{const pv=()=>{rd(o);o.querySelector('.pv').innerHTML=offChartSVG(c)};o.querySelectorAll('select,input,textarea').forEach(x=>x.addEventListener('input',pv));pv()});
+   [['Cancel'],['Insert',async o=>{rd(o);const png=await offSvgPng(offChartSVG(c),c.w,c.h);K.rs();K.insertHTML(`<p><img src='${png}' style='max-width:100%' alt='${esc(c.title||'Chart')}'></p>`);K.touch()},1]],o=>{const pv=()=>{rd(o);o.querySelector('.pv').replaceChildren(...ttParse(offChartSVG(c)).body.childNodes)};o.querySelectorAll('select,input,textarea').forEach(x=>x.addEventListener('input',pv));pv()});
   function rd(o){c.type=o.querySelector('.t').value;c.title=o.querySelector('.ti').value;const rows=o.querySelector('.dt').value.split('\n').filter(l=>l.trim()).map(l=>l.split(/\t|,/).map(x=>x.trim()));if(rows.length){c.cats=rows[0].slice(1);c.series=rows.slice(1).map(r=>({name:r[0],vals:r.slice(1).map(v=>isNaN(+v)||v===''?null:+v)}))}}}
  async function toPresentPro(){/* each Heading 1 or 2 starts a slide; what follows becomes its bullets */try{await lazyApp('deck')}catch(e){return}const D=ppDeckNew('office');D.slides=[];let s=null;const ed=K.ed;let first=true;
   for(const b of ed.children){const t=(b.innerText||b.textContent||'').trim();if(/^H[12]$/.test(b.tagName)){if(first&&b.tagName=='H1'){s=ppSlide(D,'title',{title:t});first=false;D.slides.push(s);continue}s=ppSlide(D,'content',{title:t});D.slides.push(s);first=false;continue}
