@@ -98,16 +98,19 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    page-test suite reports nothing; a test that an `innerHTML` with a plain string is refused. Lite and Native (WebKit) have no
    Trusted Types: `htmlsinks.py` stays their check, and a new unconverted sink fails `deadcheck.py` on every engine.
 4. **Frames of their own** (Ruffle, Blitzen, `.RAPP`, saved pages) keep their own policies; Trusted Types is the desktop page's.
-5. **(The owner's decision, waiting: 2026-12-06, "Items that are caught by A can be overridden and manually approved by an
-   admin. (I'd want to know more about how trusted types and review policies work before deciding concretely on this one)".)**
-   The proposal, if the owner chooses it: Trusted Types refuses a plain string at an HTML sink and reports it (file, place, the
+5. **(Decided 2026-12-07: the owner chose the proposal below, "B: approve one place". Before that, 2026-12-06: "Items that are
+   caught by A can be overridden and manually approved by an admin. (I'd want to know more about how trusted types and review
+   policies work before deciding concretely on this one)". Not offered: no override at all, or a whole-page switch back to
+   report-only.)** What is built, after item 3's enforcement (Claude): Trusted Types refuses a plain string at an HTML sink and reports it (file, place, the
    first characters of what was refused). The refusal is listed in **Settings › Security › Refused by the page's HTML check**;
    an administrator (the administrator prompt, checked by rudolfd) may approve **that one place**, which adds it to a list kept
    by rudolfd (not in the page's storage, so a script in the page cannot add to it), read when the page loads, shown with who
-   approved it and when, and removable. What the owner should weigh: an approved place is a place without the third wall, and
+   approved it and when, and removable. What the owner weighed: an approved place is a place without the third wall, and
    a script that got in could provoke a refusal hoping for an approval, so the approval is never offered at the moment of the
    refusal (no pop-up), only in Settings; each approval is also reported so the place gets converted properly in the next
-   release, after which the approval is dropped. Not built until the owner decides.
+   release, after which the approval is dropped. Tests: a refused place listed once; an approval only through the administrator prompt (refused
+   to a page script, to a non-administrator, and to Guest); the approved place passes and every other still refused; the list read
+   only from rudolfd; an approval for a place the new release converted dropped at its first start; no pop-up at a refusal.
 - **Who builds it:** the policies, `htmlsinks.py`'s check and the enforcement are Claude's (the page's security). The file-by-file
   conversions are well-defined and long: Freebuff's, a file or a few per PR, each reviewed by Claude before the owner merges.
   How a place is converted: a template becomes ``ttUi`…` `` (its values escaped; a value that must stay HTML is itself a `ttUi`/`ttDoc`);
