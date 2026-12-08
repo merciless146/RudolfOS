@@ -74,3 +74,13 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
   Settings row and the tests. **Owner's decision before it is built:** whether to offer it at all once it is written (it
   gives a reason to turn Secure Boot off), and which AMD route. **Owner's checklist:** on a computer with Secure Boot off,
   limits raised and a game measured before and after; with Secure Boot on, the row greyed out.
+
+### Part 5. A restored record mended at the sign-in (from 1.6.4's Part 8; the owner, 2026-12-07: "B first. We will see if A is worthwhile in 1.6.5")
+- **Why:** 1.6.4 keeps an account's current file key when a backup is restored through Settings (option B). A record put back
+  some other way (an older copy of the page's storage) would still have the old key's copy, and its files would not open.
+- **What (option A):** after a new file key's move, rudolfd keeps the new key's password box (as the account's record has it,
+  sealed with the password's key: it opens nothing without the password); a sign-in that brings the old key is answered with it,
+  and the page keeps it, as it already does while the move's journal is there. It mends only while the password is the one the
+  new key was made with.
+- **To decide first (the owner):** whether it is worth keeping that box at all, once 1.6.4's B has been in use.
+- **Who:** Claude (rudolfd-rekey.inc, rekey64.js).

@@ -461,7 +461,10 @@ Claude's: rudolfd, the keys and the account's files. Settings' page and rows may
    key (Debian, Flatpak apps, the large downloads: each account's password), "Encrypt my data". **One copy item 2 cannot reach:**
    a backup made before the change has the old `a.fk` and the old `home:` record; restored over the account after the change, the
    old key no longer opens its folder (the files are not lost: the new key still opens them, but the restored record does not
-   have it). Left for the owner's decision (a kept note of the new key's box for such a restore, or a warning at the restore).
+   have it). **The owner, 2026-12-07: "B first. We will see if A is worthwhile in 1.6.5."** So a restore never brings back an
+   older key: for an account whose files are on the disk, the sign-in's and the keys' fields of its record are kept as they are
+   now and the restore says so (desktop/rekey64.js `rkRestoreKeep`, core25.js `restoreAll`). A (rudolfd keeping the new key's
+   password box after the move, so a record put back some other way is mended at the sign-in) is in docs/plan-1.6.5.md's list.
 2. **Make a new file key: User Settings › Sign-in options › "Make a new file key…"**, for the signed-in account only.
    - **Asked for:** the password, and one of the account's security keys when keys are required.
    - **Said first:**

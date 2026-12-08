@@ -18,7 +18,8 @@ Summary: Security hardening: every check run each week and before each beta, a p
   files, websites and fingerprints move under the new key at its next sign-in, before anything of it runs; a power cut at any
   step is finished or undone at the next sign-in, never mixed. The password's, the administrators' and the security keys'
   copies are made for the new key. It needs the password (and a security key when they are required) and as much free space
-  as the files take.
+  as the files take. Restoring a backup never brings back an older file key: an account whose files are on the disk keeps the
+  password and file key it has now, and the restore says so.
 - Added: **SECURITY.md** (1.6.4 Part 14, item 3): how to report a security problem privately (GitHub's private vulnerability
   reporting), what is in scope, the rules for testing, and what a reporter can expect.
 - Security: **rudolfd's confinement in log mode by default** (1.6.4 Part 11, items 1 and 2). The system service's

@@ -56,3 +56,17 @@ if(typeof homeLoad=='function'){const _rk=homeLoad;homeLoad=async function(){con
    if(j.pb&&JSON.stringify(a.fk)!==JSON.stringify(j.pb)){try{const nf=await acDec(PKEY,j.pb);if(nf.length==32){a.fk=j.pb;FKRAW=nf;KEY=await acFkKey(nf);saveUser()}}catch(e){}}
    try{notify('Moving your files under your new file key','This can take a few minutes. Nothing is lost if it is stopped: it is finished at your next sign-in.',{quiet:true,toast:6000,tag:'rekey64'})}catch(e){}}}
  return _rk.apply(this,arguments)}}
+/* (1.6.4 Part 8, the owner 2026-12-07: "B first") a backup restored over this computer never brings back an older file key. An
+   account whose files are on the disk has them under the key its record names now; the backup's record of the same account may be
+   from before a new file key (or a password since changed), and restored as it is, its sign-in would no longer open the account's
+   folder. So for each account in both, whose files are on the disk, the sign-in's and the keys' fields are kept as they are now
+   (the password, the file key's copies, the administrator's key pair, the keys' boxes, the authenticator's secret); everything else
+   comes from the backup, and its "home:" record from before is not put back. Returns {user: the record to write, kept: [names]}. */
+const RK_KEEP=['h','ks','fk','ak','fks','priv','pub','pk','fido','otp','disk','oldHome'];
+function rkRestoreKeep(curJson,bakJson){let cur,bak;try{cur=JSON.parse(curJson||'null');bak=JSON.parse(bakJson||'null')}catch(e){return{user:bakJson,kept:[],skip:[]}}
+ if(!cur||!bak||!Array.isArray(cur.accts)||!Array.isArray(bak.accts))return{user:bakJson,kept:[],skip:[]};
+ const kept=[],skip=[];
+ for(const b of bak.accts){const c=b&&b.id&&cur.accts.find(x=>x&&x.id===b.id);if(!c||!c.disk)continue;
+  const same=RK_KEEP.every(k=>JSON.stringify(c[k])===JSON.stringify(b[k]));skip.push(b.id);if(same)continue;
+  for(const k of RK_KEEP){if(k in c)b[k]=c[k];else delete b[k]}kept.push(b.n||b.id)}
+ return{user:JSON.stringify(bak),kept,skip}}

@@ -8,6 +8,7 @@
 //   node rekeypage.js admin LS ADMIN PW TARGET     {"fk","home"}: TARGET's, from ADMIN's copy (null when there is none)
 //   node rekeypage.js rekey LS KV NAME PW [FKHEX]  rkMake as NAME signed in (FKHEX: its key when the password has no copy)
 //   node rekeypage.js kvopen KV ID FKHEX           the "home:" record opened with that file key
+//   node rekeypage.js restore LS BACKUP-LS          a backup's accounts put back as restoreAll does (rkRestoreKeep)
 //   node rekeypage.js heal LS NAME PW              the sign-in's step (homeLoad): {"fk": the key the page then has, "changed"}
 const {webcrypto} = require('crypto'), fs = require('fs'), vm = require('vm'), cp = require('child_process'), path = require('path'), os = require('os');
 const DESK = path.join(__dirname, '../../../../desktop');
@@ -73,6 +74,11 @@ function page(ls, kvf) {
       if(${cmd === 'heal'}){const was=JSON.stringify(USER.fk);await homeLoad();return {fk:FKRAW?[...FKRAW].map(x=>x.toString(16).padStart(2,'0')).join(''):null,changed:JSON.stringify(USER.fk)!==was,loaded:!!__homeLoaded,log:__log}}
       const res=await rkMake(pw,{touch(){__log.push('touch')}});return {...res,log:__log}})()`);
     console.log(JSON.stringify(r)); return;
+  }
+  if (cmd === 'restore') {   // restore CUR-LS BACKUP-LS: rkRestoreKeep's record written into CUR-LS; {"kept"}
+    const [ls, bakf] = A, P = page(ls, null), bak = JSON.parse(fs.readFileSync(bakf)); P.ctx.__a = [P.L.data.bd95user, bak.data.bd95user];
+    const r = P.run('rkRestoreKeep(__a[0],__a[1])'); P.L.data.bd95user = r.user; fs.writeFileSync(ls, JSON.stringify(P.L));
+    console.log(JSON.stringify({kept: r.kept, skip: r.skip})); return;
   }
   if (cmd === 'kvopen') {
     const [kvf, id, fkh] = A, KV = kvLoad(kvf), rec = KV['home:' + id]; if (!rec) { console.log('none'); return }

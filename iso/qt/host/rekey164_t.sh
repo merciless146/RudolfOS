@@ -34,6 +34,7 @@ pg() { node $HERE/fixtures/rekeypage.js "$@"; }
 jf() { node -e "let j;try{j=JSON.parse(process.argv[1])}catch(e){j=null};const v=(function(){return $2})();console.log(v===undefined?'':typeof v=='object'?JSON.stringify(v):v)" "$1"; }
 body() { node -e "process.stdout.write(JSON.stringify(JSON.parse(process.argv[1])))" "$1" > $T/b; }
 pg make $LS $T/keys.json $KV || { echo "FAIL node"; exit 1; }
+cp $LS $T/ls.backup   # (a backup made now, before any new file key)
 A=uAnnA1b2; B=uBobC3d4; C=uCatE5f6
 home() { pg keys $LS "$1" "$2" | node -e "console.log(JSON.parse(require('fs').readFileSync(0)).home)"; }
 BOBPW=bob-pass; KB0=$(home Bob $BOBPW); printf %s "$KB0" > $T/kb0
@@ -151,6 +152,13 @@ ok "32. Native's sign-in with the change kept opens the files (the new key from 
 signout $B; o=$(signin $B "$K3")
 ok "32a. ...and the account's own sign-in after it moves them" "$(has "$o" '"message":"unlocked"')$([ "$(api "POLICY $R/$B")" = "$I3n" ] && [ ! -e $T/rekey/$B ] && echo 1)$(manifest $R/$B | cmp -s $T/m0 - && echo 1)" "$o"
 signout $B
+# ---- 39-41: a backup from before the new keys, restored (the owner, 2026-12-07: "B first")
+node -e "const fs=require('fs'),f='$T/ls.backup',l=JSON.parse(fs.readFileSync(f)),u=JSON.parse(l.data.bd95user);u.accts.find(x=>x.n=='Bob').last=4242;u.accts.find(x=>x.n=='Cat').disk=0;l.data.bd95user=JSON.stringify(u);require('fs').writeFileSync(f,JSON.stringify(l))"
+cp $LS $T/ls.now; KNOW=$(home Bob $BOBPW); o=$(pg restore $LS $T/ls.backup); KAFT=$(home Bob $BOBPW)
+ok "39. a backup from before Bob's new keys, restored: Bob keeps the key he has now (said), the rest of his record is the backup's" "$(jf "$o" 'j.kept.includes("Bob")?1:0')$([ -n "$KNOW" ] && [ "$KAFT" = "$KNOW" ] && [ "$KAFT" != "$KB0" ] && echo 1)$(node -e "const u=JSON.parse(require('$LS').data.bd95user);console.log(u.accts.find(x=>x.n=='Bob').last==4242?1:0)")" "$o"
+o=$(signin $B "$KAFT"); ok "40. ...and his files open after it" "$(has "$o" '"message":"unlocked"')$([ "$(cat $R/$B/Documents/diary.txt)" = 'Dear diary' ] && echo 1)" "$o"; signout $B
+ok "41. ...a backup whose sign-in fields are the same as now: nobody named" "$(jf "$(pg restore $T/ls.now $T/ls.now)" 'j.kept.length==0?1:0')" ""
+cp $T/ls.now $LS
 # ---- 33-38: the security keys (Cat: two of vfido.py's keys, required)
 if python3 -c "import cryptography" 2>/dev/null && ldconfig -p | grep -q libfido2.so.1; then
 	for k in C1 C2; do python3 $HERE/vfido.py $T/$k --listen unix:$T/$k.sock --ctl $T/$k.ctl --log $T/$k.log >$T/$k.out 2>&1 & PIDS="$PIDS $!"; done

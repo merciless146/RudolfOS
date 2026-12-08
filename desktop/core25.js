@@ -371,6 +371,8 @@ async function backupAll(){const blob=await backupBlob();const d=new Date();
 async function restoreAll(file,firstStart){if(!firstStart&&!await elevate('Restore a backup. Everything on this Rudolf OS is replaced by the backup.'))return false;
  const z=await JSZip.loadAsync(file);const m=z.file('rudolf-backup.json');if(!m)throw new Error('This is not a Rudolf OS backup.');const meta=JSON.parse(await m.async('string'));
  const dec=s=>JSON.parse(s,(k,x)=>x&&x.__b?b64d(x.__b).buffer:x&&x.__u?b64d(x.__u):x);
- await IDB.ready;for(const f of Object.keys(z.files).filter(n=>n.startsWith('db/')&&n.endsWith('.json'))){await kvSet(decodeURIComponent(f.slice(3,-5)),dec(await z.file(f).async('string')))}
+ /* (1.6.4 Part 8: an account on the disk keeps its current sign-in and file key: rekey64.js) */
+ let rk={kept:[],skip:[]};if(typeof rkRestoreKeep=='function'&&meta.ls&&meta.ls.bd95user){rk=rkRestoreKeep(localStorage.getItem('bd95user'),meta.ls.bd95user);meta.ls.bd95user=rk.user}
+ await IDB.ready;for(const f of Object.keys(z.files).filter(n=>n.startsWith('db/')&&n.endsWith('.json'))){const key=decodeURIComponent(f.slice(3,-5));if(rk.skip.some(id=>key==='home:'+id))continue;await kvSet(key,dec(await z.file(f).async('string')))}
  Object.keys(localStorage).filter(k=>/^bd95|^blockdos/.test(k)).forEach(k=>localStorage.removeItem(k));for(const k in meta.ls)localStorage.setItem(k,meta.ls[k]);
- notify('Backup restored','Rudolf OS restarts now.');setTimeout(()=>location.reload(),1500);return true}
+ notify('Backup restored',rk.kept.length?`Rudolf OS restarts now. ${rk.kept.join(', ')} kept the password and file key they have now: their files on the disk are under that key, and the backup's older one would not open them.`:'Rudolf OS restarts now.');setTimeout(()=>location.reload(),1500);return true}
