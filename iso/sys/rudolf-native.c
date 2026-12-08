@@ -746,7 +746,7 @@ static void on_msg(WebKitUserContentManager *m, WebKitJavascriptResult *r, gpoin
 	else if (!strcmp(op, "winop")) { jsstr(v, "id", x, sizeof x); jsstr(v, "do", f, sizeof f); win_op(x, f); }
 	else if (!strcmp(op, "modal")) { jsstr(v, "on", x, sizeof x); appwin_modal(a, x[0] == '1'); }   /* (a page's dialog: over the whole screen, as Standard's) */
 	else if (!strcmp(op, "prog")) { jsstr(v, "v", x, sizeof x); tbp_app(a, x); }   /* (1.6.1 Part 25: its work in progress, for its minimized taskbar button) */
-	else if (!strcmp(op, "pwr")) { jsstr(v, "a", x, sizeof x); if (!strcmp(x, "reboot") || !strcmp(x, "poweroff")) power(x); }   /* (1.6.0: Restart into Windows, once the page has asked the firmware) */
+	else if (!strcmp(op, "pwr")) { jsstr(v, "a", x, sizeof x); if (!strcmp(x, "reboot") || !strcmp(x, "poweroff") || !strcmp(x, "logout")) power(x); }   /* (1.6.0: Restart into Windows, once the page has asked the firmware; 1.6.4 Part 8: signed out once a new file key is made, rekey64.js rkSignOut) */
 	else if (!strcmp(op, "size") && !a->sized) { a->sized = 1; ev_flush(a);
 		/* (a page doing something for the shell (#app=do-NAME) that made an app's window is that app's window now: the taskbar's
 		   button and what is dropped on it are the app's) */

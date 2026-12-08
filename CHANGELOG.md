@@ -7,6 +7,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Accounts: **User Settings › Sign-in options › File key, "Make a new file key…"** (1.6.4 Part 8, item 2), on the page and in
+  the native Settings: what it does and cannot do, the space it needs, your password (and a touch when your keys are required),
+  then you are signed out and your files move under the new key at your next sign-in.
 - Developers: **the full sweep** (1.6.4 Part 14, item 1): `.github/workflows/full-sweep.yml` runs every check workflow on a
   branch at main's head, on Saturdays and by hand, and writes one summary (passed; failed with its first failing step; still
   running) as the run's summary and an artifact; a beta is built only from a commit whose sweep is green. What it runs is read

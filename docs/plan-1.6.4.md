@@ -539,6 +539,18 @@ Claude's: rudolfd, the keys and the account's files. Settings' page and rows may
      accounts (iso/qt/host/rekey164_t.sh). **Freebuff's half:** the row in User Settings › Sign-in options and its dialog
      (what it says first: `rkInfo()`'s `need`/`free`; the password and, when asked, a touch: `rkMake(pw, {touch})`; then
      `userLogout()`); the same row on Native's Settings.
+     **Built (2026-12-08, branch `rekey164-row`; Freebuff's half, built by Claude in Freebuff's place, the owner 2026-12-07; the
+     scheduled task's track F):** User Settings › Sign-in options › **File key**, "Make a new file key…" (desktop/rekey64.js `rkRow`,
+     `rkOpen`): the row says the state (`rkInfo`: nothing waiting; a new key made and the files moving at the next sign-in; an
+     earlier change's record damaged; the files not on the disk yet) and offers the button only for the signed-in account with its
+     files on the disk and nothing waiting (never on Guest, never for another account). The dialog says first what it does, what it
+     cannot do (copies already made, an SSD's old blocks) and the space it needs beside what is free (too little: said, and the
+     button greyed), asks for the password (and "Touch one of your security keys." when the keys are required), says when it is made,
+     and signs the account out (the page's own Sign out; a page of one action asks the native shell, `"pwr"` `"logout"`). Native
+     Settings draws the same row with the same words (iso/sys/apps/settings_usr.c `rekey_row`) and opens the page's own dialog in a
+     page of one action (`storgo rekey`, oneapp59.js), as the security keys' and fingerprints' are. Its templates are `ttUi` (Trusted
+     Types: nothing to convert). Tests: iso/qt/shell2/rekey164row_t.js (26, in rekey-check.yml), the native Settings' User Settings
+     against Chromium's (settings_t.sh, usr: 9/9), rekey164_t.sh 48/48.
 3. **(Moved to 1.6.3 as its Part 30 on 2026-12-05.)**
 - **Tests:**
   - a host test of item 2's request on a loop-mounted ext4 with fscrypt: files, modes, links and a 1 GB file kept; the old
@@ -997,7 +1009,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    every request but the accounts' record; step 2, the accounts' record, next.
 4. **Part 8, items 1 and 2** -- what the file key seals, listed from the code first; then "Make a new file key…" built and
    tested on test accounts (Claude). It comes before Parts 4 and 5 change how an account's folder is encrypted. Using it on
-   the owner's own account is Stage B, item 2. **Built** (Claude's half: PR #1134, the scheduled task's track B, 2026-12-07; Settings' row Freebuff's).
+   the owner's own account is Stage B, item 2. **Built** (Claude's half: PR #1134, the scheduled task's track B, 2026-12-07; Settings' row: branch `rekey164-row`, by Claude in Freebuff's place, track F, 2026-12-08).
 5. **Part 1** -- Trusted Types (Claude writes and reviews the one policy; Freebuff converts the places, file by file, as
    `htmlsinks.json` lists them). The conversions run beside the items below. **Item 1 built, reported only** (PR #1135, branch
    `tt164-policy`); item 5 waits on the owner's decision.
