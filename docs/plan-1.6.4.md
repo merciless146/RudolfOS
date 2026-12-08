@@ -825,6 +825,23 @@ Trusted Types (Part 1) keeps scripts out; this part limits what one could do if 
   engines: the page (Standard and Lite) reads `GET fresh/switch`, turns it off with `elevate(reason,{fresh:'fresh/switch'})`
   then `rdPost('fresh/switch?on=0')`, on with `rdPost('fresh/switch?on=1')`; the native Settings with `rui_elevate_for(...,
   "fresh/switch", ...)` (add `fresh/switch` to the native apps' list: `winapi.py --update`).
+  **The Settings row built** (branch `fresh164-row`, track D, built by Claude in Freebuff's place, the owner 2026-12-07): the page
+  (`desktop/fresh64.js`, after Secure Boot's section; Standard and Lite) and the native Settings (`settings_sec.c` fresh_sec), the
+  same: "System changes", Ask again, "Ask again before system changes", a line under it saying what it does (or "Off ⚠ …", or "not
+  available" with an older rudolfd); off asks the administrator for `fresh/switch` itself, then `fresh/switch?on=0`; on sends
+  `fresh/switch?on=1` with no prompt; greyed for a standard account; in Search in Settings (`settings-index.json`); `fresh/switch`
+  in the native apps' list. Room for it: the native Settings was 8 bytes from a page of its file (RELRO), so Search in Settings'
+  index (`mksettings.py` SETIDX) names each row's page by its place in PAGES instead of a pointer (390 pointers and their
+  relocations): 1,048,008 bytes stripped before, 1,039,816 with the row (built here as native-apps-check builds it). Tests:
+  `iso/qt/shell2/fresh164row_t.js` (14, in fresh-check.yml) and the native `settings_t.js` S9-S13 (same_rd.py answers
+  `fresh/switch` and the permissions when the test asks, DIR/fresh). **The owner's checklist:** on each engine, an
+  administrator turns it off (the prompt, then off; a system change then accepts a recent approval) and on again (no prompt); a
+  standard account sees it greyed.
+  **Found while building it (fixed in the same PR):** librudolf-ui's administrator prompt ended with -1 on Escape, and the
+  callbacks written `if (!ok) return` (most of Settings': the firewall, Secure Boot's Cancel, the development link's Forget,
+  Debian's update and removal, Wine, Blitzen's removal, Thunderbolt, memory, the stick's) took it for Allow and went ahead without
+  a password; `rui_elevate`'s callback now gets 1 for Allow only, 0 otherwise, as rudolf-ui.h always said. Test: settings_t.js S1b
+  (fails on main: `POST firewall?on=0` after Escape).
 
 ### Part 13. USB devices held while locked, a new keyboard asked about, firmware updates that keep Recovery able to start (the owner, 2026-12-06)
 **The owner:** "For item 3, a and b. C may be necessary if a firmware update can also prevent the built-in recovery boot rescue
@@ -1137,7 +1154,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    **Built** (#1133). Item 3
    (on by default) follows once a beta cycle logs nothing.
 3. **Part 12** -- the fresh confirmation and its switch (Claude; Settings' row Freebuff). **Step 1 built** (branch `fresh164`):
-   every request but the accounts' record; step 2, the accounts' record, next.
+   every request but the accounts' record; step 2, the accounts' record, next. **Settings' row built** (branch `fresh164-row`,
+   track D, built by Claude in Freebuff's place).
 4. **Part 8, items 1 and 2** -- what the file key seals, listed from the code first; then "Make a new file key…" built and
    tested on test accounts (Claude). It comes before Parts 4 and 5 change how an account's folder is encrypted. Using it on
    the owner's own account is Stage B, item 2. **Built** (Claude's half: PR #1134, the scheduled task's track B, 2026-12-07; Settings' row: branch `rekey164-row`, by Claude in Freebuff's place, track F, 2026-12-08).

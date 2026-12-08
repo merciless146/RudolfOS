@@ -1,6 +1,7 @@
 # 1.6.4 (docs/plan-1.6.4.md Part 12): "Ask again before system changes": rudolfd answers the requests that reach the system only with
 # an administrator's one-time permission for that request (iso/qt/host/fresh164_t.sh, through rudolfd's own api()), and the page
-# asks for it and sends it (iso/qt/shell2/fresh164_t.js, a stand-in rudolfd). Checks only, nothing published.
+# asks for it and sends it (iso/qt/shell2/fresh164_t.js, a stand-in rudolfd); Settings › Security's switch on the page (item 2,
+# iso/qt/shell2/fresh164row_t.js; the native Settings' row: settings_t.js S9-S13, in native-apps-check.yml). Checks only, nothing published.
 name: Fresh confirmation (Ask again before system changes)
 on:
   workflow_dispatch:
@@ -8,7 +9,7 @@ on:
     branches-ignore: [main, gh-pages]
     paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-fresh.inc', 'iso/sys/rudolfd-desktop.inc', 'desktop/core25.js',
       'iso/qt/host/fresh164_t.sh', 'iso/qt/host/fixtures/freshapi.c', 'iso/qt/host/fixtures/deskls.js',
-      'iso/qt/shell2/fresh164_t.js', 'iso/www/index.html', '.github/workflows/fresh-check.yml']
+      'iso/qt/shell2/fresh164_t.js', 'desktop/fresh64.js', 'iso/qt/shell2/fresh164row_t.js', 'iso/www/index.html', '.github/workflows/fresh-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -34,3 +35,5 @@ jobs:
         run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
       - name: The page's prompt and permission
         run: node iso/qt/shell2/fresh164_t.js
+      - name: Settings › Security › Ask again before system changes (the page's row)
+        run: node iso/qt/shell2/fresh164row_t.js

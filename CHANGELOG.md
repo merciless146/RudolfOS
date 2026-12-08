@@ -7,6 +7,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Security: **Settings › Security › "Ask again before system changes"**, on all three desktops (1.6.4 Part 12, item 2): a switch,
+  on by default, with a line under it saying what it does. Turning it off asks an administrator for that very change (so a script
+  cannot turn it off quietly); turning it on asks nothing; a standard account sees it but cannot change it. Search in Settings finds
+  it. Native: Search in Settings' index takes 8 KB less room, which this row needed under Settings' 1 MB budget.
+- Native: **an administrator's prompt dismissed with Escape no longer counts as allowed.** Escape ended the native apps'
+  administrator prompt with an answer that many of Settings' actions took for Allow, so, for example, Security's firewall switch,
+  Secure Boot's Cancel the request, and Debian's or Wine's installs went ahead without the password. Now only Allow (the right
+  password, or the administrator's finger) lets an action go ahead (librudolf-ui).
 - Native: **the start menu's scrollbar works** (the HP desktop's report: "the scroll bars on the start menu don't work, and
   don't slide at all"): its arrows, its track and its thumb now scroll the list as on Chromium mode; it was only drawn.
 - The page: **Trusted Types, the desktop's own shell and the apps drawn in it** (1.6.4 Part 1, item 2): the page's

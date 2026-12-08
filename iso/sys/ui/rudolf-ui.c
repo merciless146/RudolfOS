@@ -736,12 +736,15 @@ GtkWidget *rui_menu_window(void) { return MENU ? MENU->win : NULL; }
 
 /* ------------------------------------------------------------------ dialogs over the window's body (the page's sdlg, .dlg) */
 typedef struct { GtkWidget *dim, *box; RuiWin *w; void (*cb)(int, void *); void *d; int n; GtkWidget *entry; GtkWidget *who; GtkWidget *err; char *reason; void (*cred)(const char *, const char *, void *);
-	GtkWidget *fpline; char fpacct[80]; char *fpname; char *fresh; } Dlg;   /* (cred: rui_elevate_cred's; fp*: the finger, 1.6.3; fresh: rui_elevate_for's, 1.6.4) */
+	GtkWidget *fpline; char fpacct[80]; char *fpname; char *fresh; int elev; } Dlg;   /* (cred: rui_elevate_cred's; fp*: the finger, 1.6.3; fresh: rui_elevate_for's, 1.6.4; elev: rui_elevate's) */
 static Dlg *DLG;
 static void fp_stop(void);
 static void dlg_end(int i)
 {
-	if (!DLG) return; Dlg *g = DLG; DLG = NULL; fp_stop(); gtk_widget_destroy(g->dim); void (*cb)(int, void *) = g->cb; void *d = g->d; void (*cr)(const char *, const char *, void *) = g->cred; g_free(g->reason); g_free(g->fpname); g_free(g->fresh); g_free(g); if (cb) cb(i, d); else if (cr && i != 1) cr(NULL, NULL, d);
+	if (!DLG) return; Dlg *g = DLG; DLG = NULL; fp_stop();
+	/* (1.6.4: the administrator's prompt answers 1 for Allow only. Escape ends a dialog with -1, which callbacks written "if (!ok) return"
+	   took for Allow: the firewall's switch, Secure Boot's Cancel and others went ahead with no password when the prompt was dismissed) */
+	if (g->elev && i != 1) i = 0; gtk_widget_destroy(g->dim); void (*cb)(int, void *) = g->cb; void *d = g->d; void (*cr)(const char *, const char *, void *) = g->cred; g_free(g->reason); g_free(g->fpname); g_free(g->fresh); g_free(g); if (cb) cb(i, d); else if (cr && i != 1) cr(NULL, NULL, d);
 }
 static void on_dlg_esc(void) { dlg_end(-1); }
 static void dlg_btn(GtkButton *b, gpointer d) { (void)d; dlg_end(GPOINTER_TO_INT(g_object_get_data(G_OBJECT(b), "rui-i"))); }
@@ -1065,7 +1068,7 @@ static gboolean fp_done(gpointer p)
 void rui_elevate(RuiWin *w, const char *reason, void (*cb)(int, void *), void *d)
 {
 	char t[120]; snprintf(t, sizeof t, "🛡️ %s", rui_tr("Administrator permission"));
-	Dlg *g = dlg_new(w, t, reason, 420); g->cb = cb; g->d = d; g->reason = g_strdup(reason);
+	Dlg *g = dlg_new(w, t, reason, 420); g->cb = cb; g->d = d; g->reason = g_strdup(reason); g->elev = 1;
 	GtkWidget *grid = gtk_grid_new(); gtk_grid_set_row_spacing(GTK_GRID(grid), (int)lround(rui_px(6))); gtk_grid_set_column_spacing(GTK_GRID(grid), (int)lround(rui_px(8)));
 	gtk_widget_set_margin_top(grid, (int)lround(rui_px(10)));
 	g->who = gtk_combo_box_text_new(); cls(g->who, "rui"); g->entry = rui_entry(NULL); gtk_entry_set_visibility(GTK_ENTRY(g->entry), FALSE); gtk_entry_set_input_purpose(GTK_ENTRY(g->entry), GTK_INPUT_PURPOSE_PASSWORD);

@@ -727,7 +727,7 @@ static GPtrArray *ss_all(void)
 		SE *e = g_new0(SE, 1); e->k = k; e->t = g_strdup(pg); e->ic = PAGES[i].icon; e->p = g_strdup("Settings"); e->kw = PAGES[i].kw; e->page = 1; g_ptr_array_add(L, e);
 		if (LIVE[i]) { for (guint q = 0; q < LIVE[i]->len; q++) { Harv *h = g_ptr_array_index(LIVE[i], q); if (!strcmp(h->t, pg)) continue;
 				SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(h->t); x->s = g_strdup(h->s); x->h = h->h; x->kw = ""; x->p = g_strdup_printf("Settings › %s%s%s", pg, h->s[0] && !h->h ? " › " : "", h->s[0] && !h->h ? h->s : ""); g_ptr_array_add(L, x); } }
-		else for (int q = 0; SETIDX[q].k; q++) { if (strcmp(SETIDX[q].k, k) || !strcmp(SETIDX[q].t, pg)) continue;
+		else for (int q = 0; q < NSETIDX; q++) { if (SETIDX[q].p != i || !strcmp(SETIDX[q].t, pg)) continue;
 				SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(SETIDX[q].t); x->s = g_strdup(SETIDX[q].s); x->h = SETIDX[q].h; x->kw = ""; x->p = g_strdup_printf("Settings › %s%s%s", pg, x->s[0] && !x->h ? " › " : "", x->s[0] && !x->h ? x->s : ""); g_ptr_array_add(L, x); }
 	}
 	return L;

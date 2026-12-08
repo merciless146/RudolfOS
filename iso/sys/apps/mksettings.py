@@ -38,12 +38,17 @@ out.append('};\n#define NPAGES %d' % len(SEC))
 
 # ---------------------------------------------------------------- Search in Settings' index
 IDX = json.load(open(os.path.join(DESK, 'settings-index.json'), encoding='utf-8'))
-out.append('typedef struct { const char *k, *t, *s; int h; } SetIdx;')
+# (1.6.4: each row's page is its place in PAGES, not a pointer to the page's key: a pointer in a table costs 8 bytes and a
+# 24-byte relocation each, so the 390 rows' keys were 12 KB of Settings' 1 MB budget; docs/plan-1.6.4.md Part 12's row needed the room)
+out.append('typedef struct { unsigned char p, h; const char *t, *s; } SetIdx;   /* p: the page, PAGES[p]; h: a heading */')
 out.append('static const SetIdx SETIDX[] = {')
-for k, _, _ in SEC:
+nidx = 0
+for i, (k, _, _) in enumerate(SEC):
     for row in IDX.get(k, []):
-        out.append('\t{ %s, %s, %s, %d },' % (cstr(k), cstr(row[0]), cstr(row[1] if len(row) > 1 else ''), 1 if len(row) > 2 and row[2] else 0))
-out.append('\t{ NULL, NULL, NULL, 0 }\n};')
+        out.append('\t{ %d, %d, %s, %s },' % (i, 1 if len(row) > 2 and row[2] else 0, cstr(row[0]), cstr(row[1] if len(row) > 1 else '')))
+        nidx += 1
+if len(SEC) > 255: die('more than 255 pages: SetIdx.p is one byte')
+out.append('};\n#define NSETIDX %d' % nidx)
 
 # ---------------------------------------------------------------- the look of Settings' own parts
 # name: (selector, property) for light, and the dark rule's (None: the same value in both, or a var resolved in each)

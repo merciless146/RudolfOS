@@ -1041,7 +1041,8 @@ async function checkSec() {
     xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300) };
   natStart('sec'); await until(() => rect('body') && line('page') == 'sec', 20000); await wait(1500);
   { click(rect('fwn')); await until(() => /elevate Turn off the firewall/.test(acts()), 3000);
-    ok('S1. Firewall off: the administrator\'s prompt first, nothing asked of rudolfd yet', /elevate Turn off the firewall/.test(acts()) && !/firewall\?on/.test(calls()), lines('act').slice(-2)); xdo('key Escape'); await wait(500) }
+    ok('S1. Firewall off: the administrator\'s prompt first, nothing asked of rudolfd yet', /elevate Turn off the firewall/.test(acts()) && !/firewall\?on/.test(calls()), lines('act').slice(-2)); xdo('key Escape'); await wait(800)
+    ok('S1b. ...the prompt dismissed with Escape: nothing sent (1.6.4: Escape was taken for Allow, and the firewall went off with no password)', !/firewall\?on/.test(calls()), calls().split('\n').filter(x => /firewall/.test(x))) }
   { await scrollTo('fwbi'); click(rect('fwbi')); xdo('type --delay 20 https://www.Bad-Site.example/x'); click(rect('fwba')); await wait(600); await scrollTo('ps'); click(rect('ps')); await wait(300);
     await scrollTo('sp'); click(rect('sp')); xdo('type --delay 20 wrong-password'); await wait(200); click(rect('apply')); await until(() => rect('dialog'), 3000); xdo('key Return'); await until(() => /say Enter your admin password/.test(acts()), 4000);
     const s0 = J('bd95sec'); ok('S2. Apply with a wrong password: refused ("Enter your admin password…"), nothing saved', /say Enter your admin password to apply/.test(acts()) && (!s0 || !((s0.fw || {}).block || []).length), [s0, lines('act').slice(-3)]) }
@@ -1051,8 +1052,29 @@ async function checkSec() {
     ok('S4. Scan now: the hidden page scans the files (stor avscan)', /stor avscan/.test(acts()), lines('act').slice(-2)) }
   { await scrollTo('otpq'); await pick('otpq', 1, 3); await until(() => /elevate Change who must use two-step sign-in/.test(acts()), 3000);
     ok('S8. Two-step sign-in required for administrators: the administrator\'s prompt first', /elevate Change who must use two-step sign-in/.test(acts()) && (J('bd95sys') || {}).mfa === undefined, lines('act').slice(-2)); xdo('key Escape'); await wait(400) }
+  // (1.6.4 Part 12, item 2) Ask again before system changes: off asks the administrator for this very request (rudolfd's one-time permission
+  // sent with it), on needs nothing, a standard account cannot change it (same_rd.py answers fresh/switch as rudolfd-fresh.inc, DIR/fresh)
+  { const FL = () => { try { return fs.readFileSync(path.join(D, 'fresh-log'), 'utf8') } catch (e) { return '' } }, off = () => fs.existsSync(path.join(D, 'fresh-off'));
+    const finger = on => fs.writeFileSync(path.join(D, 'tm'), JSON.stringify(on ? SETD : Object.assign({}, SETD, {'fp/status': Object.assign({}, SETD['fp/status'], {ready: false})})));
+    finger(false);   // (the stand-in's reader answers a finger at once: S9-S12 without one, so the password and Cancel are what answer)
+    await scrollTo('frsw'); mark = c0(); click(rect('frsw')); await until(() => /elevate Stop asking again before system changes/.test(acts()), 3000);
+    ok('S9. Ask again before system changes unticked: the administrator\'s prompt first ("Stop asking again before system changes"), nothing asked of rudolfd yet', /elevate Stop asking again before system changes/.test(acts()) && !/fresh\/switch/.test(since()) && !off(), [lines('act').slice(-2), since()]);
+    const d = rect('dialog'); if (d) xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo(`type --delay 30 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return'); await until(() => /POST fresh\/switch\?on=0/.test(since()), 5000); await wait(600);
+    ok('S10. ...the password: desktop/admin for "fresh/switch", then fresh/switch?on=0 with that permission: off', since().indexOf('POST desktop/admin') >= 0 && since().indexOf('POST desktop/admin') < since().indexOf('POST fresh/switch?on=0') && FL() == 'switch on=0 with fresh/switch\n' && off(), [since(), FL()]);
+    await scrollTo('frsw'); mark = c0(); const a0 = lines('act').length; click(rect('frsw')); await until(() => /POST fresh\/switch\?on=1/.test(since()), 4000); await wait(600);
+    ok('S11. ticked again: fresh/switch?on=1 at once, no prompt, no permission: on', /POST fresh\/switch\?on=1/.test(since()) && !/desktop\/admin/.test(since()) && !lines('act').slice(a0).some(x => /^elevate/.test(x)) && /switch on=1 without\n$/.test(FL()) && !off(), [since(), FL(), lines('act').slice(a0)]);
+    await scrollTo('frsw'); mark = c0(); click(rect('frsw')); await until(() => rect('dialog'), 3000); xdo('key Escape'); await wait(700);
+    ok('S12. unticked, the prompt cancelled: nothing sent, still on', !/fresh\/switch|desktop\/admin/.test(since()) && !off(), since());
+    finger(true); fs.writeFileSync(path.join(D, 'fpok'), '1'); await scrollTo('frsw'); mark = c0(); const f0 = FL(); click(rect('frsw')); await until(() => /POST fresh\/switch\?on=0/.test(since()), 6000); await wait(600);
+    ok('S12b. unticked, the administrator\'s finger answering the prompt: fp/verify, then fresh/switch?on=0 with the permission for it: off', /POST fp\/verify/.test(since()) && FL().slice(f0.length) == 'switch on=0 with fresh/switch\n' && off(), [since(), FL()]);
+    fs.unlinkSync(path.join(D, 'fpok')); await scrollTo('frsw'); click(rect('frsw')); await until(() => !off(), 4000) }
+  natStop();
+  { const sp = path.join(D, 'session'), s0 = fs.readFileSync(sp, 'utf8'); fs.writeFileSync(sp, JSON.stringify(Object.assign(JSON.parse(s0), {r: 'user'})));
+    natStart('sec'); await until(() => rect('body') && line('page') == 'sec', 20000); await wait(1500); await scrollTo('frsw'); mark = c0(); const a0 = lines('act').length; click(rect('frsw')); await wait(1200);
+    ok('S13. a standard account: the row shown, greyed; a click asks nothing and sends nothing', !!rect('frsw') && !lines('act').slice(a0).some(x => /^elevate/.test(x)) && !/fresh\/switch\?/.test(since()) && !fs.existsSync(path.join(D, 'fresh-off')), [lines('act').slice(a0), since()]);
+    natStop(); fs.writeFileSync(sp, s0) }
   // (Part 15) Developer mode and the development link moved to the Developer page: S5-S7 are checked there
-  natStop(); natStart('dev'); await until(() => rect('body') && line('page') == 'dev', 20000); await wait(1500);
+  natStart('dev'); await until(() => rect('body') && line('page') == 'dev', 20000); await wait(1500);
   { await scrollTo('dvb'); click(rect('dvb')); await until(() => /storgo devmon/.test(acts()), 3000);
     ok('S5. Turn on Developer mode…: the page\'s own dialog (storgo devmon)', /storgo devmon/.test(acts()), lines('act').slice(-2)) }
   { await scrollTo('dlon'); click(rect('dlon')); await until(() => /dlerr Write the repository/.test(acts()), 3000);
@@ -1088,6 +1110,7 @@ const SETD = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings_rd.json')
 if (process.env.SET_NOINET) SETD.net = Object.assign({}, SETD.net, {portal: {state: 'none', url: '', since: 1, network: 'wlan0 192.168.1.5', why: process.env.SET_NOINET}});
 (async () => {
   fs.writeFileSync(path.join(D, 'tm'), JSON.stringify(SETD));
+  fs.writeFileSync(path.join(D, 'fresh'), '1');   // (1.6.4 Part 12: same_rd.py answers fresh/switch, on, as rudolfd-fresh.inc: Security's row on both engines)
   BR = await chromium.launch({ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--font-render-hinting=none']});
   // (Storage and backup: the page's own figures, as the native desktop's hidden page works them out (storSnap) and keeps them in bd95stor:ACCT)
   if ((PAGES.includes('stor') || PAGES.includes('sec')) && (!ONLY || ONLY.split(',').some(x => ['stor', 'sec'].includes(x.split('-')[0]) || MODES[x] || x == 'checklist'))) { const {ctx, p} = await signin('light'); MORE['bd95stor:' + ST.ACCT] = await p.evaluate(() => storSnap()); await ctx.close() }
