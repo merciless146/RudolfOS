@@ -123,6 +123,12 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
   HTML from data `ttDoc(…)`; text `textContent`; an emptied element `replaceChildren()`; a script or worker address `ttUrl(…)`; a
   parse `ttParse(…)`. A file is done when `htmlsinks.py --tt desktop/F` lists nothing left in it and its tests report nothing.
 - **For the owner:** nothing to see when it works; the desktop, the Office apps, mail and Oracle on Chromium as before.
+   **In progress, Freebuff** (2026-12-08; branch `tt164-conv-4`): the page shell and the apps drawn in it --
+   `base_v24.html`'s 186 places (window frames, menus and dialogs, WordPro's editor and tables, Notey, the card games,
+   Paint, the media player, the emulator and Quake, the clock and the widgets) and Wi-Fi's 21, the hardware check's 30,
+   Blitzen's 25 and what it looks up (`blitzknow60`) 7: 269 claimed, `htmlsinks.py --tt` leaves 3 in `base_v24.html`
+   (Oracle's web frames and the note and saved-page previews, which wait for a reviewed frame helper, item 4). Claude
+   reviews before the merge.
    **In progress, Freebuff** (2026-12-08; branch `tt164-conv-2`): the app windows' 86 places — `apps25a`, `apps25b`,
    `apps57`, `apps30` — after the document and network files' 120 (`tt164-conv-1`). `htmlsinks.py --tt`: 928 left
    before this batch, 844 after it (86 claimed; 84 converted, 2 in `apps25a`'s `.RAPP` sample source text, which runs

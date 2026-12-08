@@ -19,4 +19,4 @@ function uiFontAlt(){return{'DejaVu Sans':'Verdana','DejaVu Sans Condensed':'Tah
 function uiFont(n){n=uiFontOld()[n]||n;return uiFonts().some(f=>f[0]==n)?n:'DejaVu Sans'}
 function uiFontStack(n){n=uiFont(n);const g=/Mono/.test(n)?'monospace':/Serif|Gelasio/.test(n)?'serif':'sans-serif';
  return n=='DejaVu Sans Condensed'?`'DejaVu Sans Condensed','DejaVu Sans',Tahoma,sans-serif`:`'${n}',${uiFontAlt()[n]||'Arial'},${g}`}
-function uiFontOptions(v){v=uiFont(v);return uiFonts().map(([n,l])=>`<option value="${n}"${n==v?' selected':''} style="font-family:${uiFontStack(n).replace(/"/g,'&quot;')}">${l}</option>`).join('')}
+function uiFontOptions(v){v=uiFont(v);return uiFonts().map(([n,l])=>ttUi`<option value="${n}"${n==v?' selected':''} style="font-family:${uiFontStack(n)}">${l}</option>`)}

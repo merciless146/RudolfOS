@@ -62,22 +62,22 @@ async function blitzenApp(ask){
  if(!RD)return notify('Blitzen','Blitzen runs on the installed Rudolf OS (bootable disc or USB), where its model can be downloaded.',{kind:'error'});
  if(ld('bd95blzoff',false))return notify('Blitzen','An administrator has turned Blitzen off (Settings › Apps › Blitzen).',{kind:'error'});
  const open=[...BLZ.wins].find(w=>w.el.isConnected);if(open&&!ask){open.focus&&open.focus();return open}
- const W=win('Blitzen','⚡',620,600);BLZ.wins.add(W);W.body.classList.add('blzw');W.body.innerHTML="<div class='msg' style='padding:16px'>Starting…</div>";
+ const W=win('Blitzen','⚡',620,600);BLZ.wins.add(W);W.body.classList.add('blzw');W.body.innerHTML=ttUi`<div class='msg' style='padding:16px'>Starting…</div>`;
  W.onclose=()=>{BLZ.wins.delete(W);W.abort&&W.abort.abort()};
  const st=await blzStatus();
- if(!st)return W.body.innerHTML="<div class='msg' style='padding:16px'>This Rudolf OS has no Blitzen (update it in Settings › Update and recovery).</div>",W;
- if(st.cpu===0)return W.body.innerHTML="<div class='msg' style='padding:16px'>This computer's processor is too old for Blitzen: it needs AVX2, found in Intel and AMD processors made since about 2015.</div>",W;
+ if(!st)return W.body.innerHTML=ttUi`<div class='msg' style='padding:16px'>This Rudolf OS has no Blitzen (update it in Settings › Update and recovery).</div>`,W;
+ if(st.cpu===0)return W.body.innerHTML=ttUi`<div class='msg' style='padding:16px'>This computer's processor is too old for Blitzen: it needs AVX2, found in Intel and AMD processors made since about 2015.</div>`,W;
  if(!st.installed){blzSetupPage(W,ask);return W}
  blzChatUI(W);if(ask)W.blz.ask(ask);return W}
 function blzSetupPage(W,ask){const st=BLZ.st;W.setTitle('Set up Blitzen');
- W.body.innerHTML=`<div class='dsetup blzsetup'><h3>⚡ Blitzen, the assistant on this computer</h3>
+ W.body.innerHTML=ttUi`<div class='dsetup blzsetup'><h3>⚡ Blitzen, the assistant on this computer</h3>
  <p>Blitzen writes and fixes BlockLua, Lua, Luau, Pilot.lua, JavaScript, C++ and Python, explains code and answers everyday questions. It runs entirely on this computer: nothing you type is sent anywhere.</p>
  <ul><li>Download: the model is about ${st.size_hint||'0.7 GB'}, once. It is kept on the data partition.</li><li>While it answers it uses about 1 GB of memory; it stops by itself after 10 minutes without questions.</li><li>Python and C++ answers can be run once Linux (Debian) is set up.</li></ul>
  <div class='dsform'></div><div class='dsprog' hidden><div class='dsstep'></div><div class='dsbar'><i></i></div></div><div class='msg dserr'></div></div>`;
  const f=W.body.querySelector('.dsform'),err=W.body.querySelector('.dserr');
- if(!st.persistent){f.innerHTML="<p class='msg'>Blitzen's model is kept on the data partition, so it needs Rudolf OS installed (Settings › Update and recovery › Install here…). It cannot be kept on the live disc.</p>";return}
- if(!isAdmin()){f.innerHTML="<p class='msg'>An administrator downloads Blitzen once; after that every account can use it.</p>";return}
- f.innerHTML=`<div class='rmrow' style='justify-content:flex-start'><button class='dsgo pri'>${st.partial?'Continue the download':'Download Blitzen'}</button></div>`;
+ if(!st.persistent){f.innerHTML=ttUi`<p class='msg'>Blitzen's model is kept on the data partition, so it needs Rudolf OS installed (Settings › Update and recovery › Install here…). It cannot be kept on the live disc.</p>`;return}
+ if(!isAdmin()){f.innerHTML=ttUi`<p class='msg'>An administrator downloads Blitzen once; after that every account can use it.</p>`;return}
+ f.innerHTML=ttUi`<div class='rmrow' style='justify-content:flex-start'><button class='dsgo pri'>${st.partial?'Continue the download':'Download Blitzen'}</button></div>`;
  f.querySelector('.dsgo').onclick=async()=>{err.textContent='';if(typeof netGate=='function')await netGate(t=>err.textContent=t);try{await lxApi('ai/download')}catch(e){return err.textContent=e.message}
   f.hidden=true;const pg=W.body.querySelector('.dsprog');pg.hidden=false;const step=pg.querySelector('.dsstep'),bar=pg.querySelector('.dsbar i');
   const j=await lxJobWait(l=>{let m;if((m=/^step (.*)/.exec(l)))step.textContent=m[1]+'…';else if((m=/^progress (\d+)/.exec(l)))bar.style.width=m[1]+'%';else if(/^done /.test(l)){step.textContent=l.slice(5);bar.style.width='100%'}});
@@ -85,7 +85,7 @@ function blzSetupPage(W,ask){const st=BLZ.st;W.setTitle('Set up Blitzen');
   notify('Blitzen is ready','Open it from the Start menu, or press Ctrl+Alt+B.');await blzStatus();W.setTitle('Blitzen');blzChatUI(W);if(ask)W.blz.ask(ask)}}
 function blzChatUI(W){
  W.setTitle('Blitzen');
- W.body.innerHTML=`<div class='blzbar'><select class='blzlang' aria-label='Language'>${BLZ_LANGS.map(([v,n])=>`<option value='${v}'>${n}</option>`).join('')}</select>
+ W.body.innerHTML=ttUi`<div class='blzbar'><select class='blzlang' aria-label='Language'>${BLZ_LANGS.map(([v,n])=>ttUi`<option value='${v}'>${n}</option>`)}</select>
   <label class='chk blzchk'><input type='checkbox' class='blzrun'${ld('bd95blzcheck',true)?' checked':''}> Check code by running it</label><span style='flex:1'></span>
   <button class='blzhist' title='Earlier chats'>History</button><button class='blznew' title='Start a new chat'>New chat</button></div>
   <div class='blzlog' role='log' aria-live='polite'></div><div class='blzhl' hidden></div>
@@ -97,21 +97,21 @@ function blzChatUI(W){
  const warm=()=>{const v=langSel.value;if(typeof luauWarm=='function'&&(v=='luau'||v=='pilot'))luauWarm(v)};langSel.addEventListener('change',warm);setTimeout(warm,0);
  q('.blzrun').onchange=e=>svj('bd95blzcheck',e.target.checked);
  const scroll=()=>{log.scrollTop=log.scrollHeight};
- const bubble=(role,label)=>{const d=document.createElement('div');d.className='blzm '+(role=='user'?'blzu':'blza');d.innerHTML=`<div class='blzwho'>${label||(role=='user'?'You':'⚡ Blitzen')}</div><div class='blzbody'></div>`;log.appendChild(d);scroll();return d};
- const empty=()=>{log.innerHTML=`<div class='blzhello'><b>⚡ Hi, I'm Blitzen.</b><br>I run on this computer and help with BlockLua, JavaScript, C++ and Python, or anything else you want to talk about.
-  <div class='blzsugg'>${['Make blocks that count down from 10 and beep','Write a Python script that lists the files in Documents','Explain what a C++ vector is with a short example','Write JavaScript that sorts a list of names'].map(s=>`<button>${lxEsc(s)}</button>`).join('')}</div></div>`;
+ const bubble=(role,label)=>{const d=document.createElement('div');d.className='blzm '+(role=='user'?'blzu':'blza');d.innerHTML=ttUi`<div class='blzwho'>${label||(role=='user'?'You':'⚡ Blitzen')}</div><div class='blzbody'></div>`;log.appendChild(d);scroll();return d};
+ const empty=()=>{log.innerHTML=ttUi`<div class='blzhello'><b>⚡ Hi, I'm Blitzen.</b><br>I run on this computer and help with BlockLua, JavaScript, C++ and Python, or anything else you want to talk about.
+  <div class='blzsugg'>${['Make blocks that count down from 10 and beep','Write a Python script that lists the files in Documents','Explain what a C++ vector is with a short example','Write JavaScript that sorts a list of names'].map(s=>ttUi`<button>${s}</button>`)}</div></div>`;
   log.querySelectorAll('.blzsugg button').forEach(b=>b.onclick=()=>{ta.value=b.textContent;ta.focus()})};
  /* draw an answer: text, and each code block with its buttons */
- const drawAnswer=(el,text,opts={})=>{if(typeof blzScrub=='function')text=blzScrub(text);const body=el.querySelector('.blzbody');const parts=opts.raw?[{t:'code',lang:'lua',s:text,done:!opts.streaming}]:blzParts(text,langSel.value);body.innerHTML='';
-  parts.forEach((p,i)=>{if(p.t=='text'){const d=document.createElement('div');d.className='blztxt';d.innerHTML=blzMd(p.s);body.appendChild(d);return}
-   const c=document.createElement('div');c.className='blzcode';c.dataset.lang=p.lang;c.innerHTML=`<div class='blzch'><span class='blzcl'>${lxEsc(BLZ_LNAME[p.lang]||p.lang)}</span><span class='blzbadge'></span><span style='flex:1'></span>${p.done?`<button class='bcr' title='Run it'>▶ Run</button>${p.lang=='lua'?"<button class='bcb' title='Open as blocks in BlockLua Builder'>🧱 Blocks</button>":''}<button class='bci' title='Open in Code Editor'>Insert</button><button class='bcc' title='Copy'>Copy</button>`:''}</div><pre class='blzpre'></pre><div class='blzout' hidden></div>`;
+ const drawAnswer=(el,text,opts={})=>{if(typeof blzScrub=='function')text=blzScrub(text);const body=el.querySelector('.blzbody');const parts=opts.raw?[{t:'code',lang:'lua',s:text,done:!opts.streaming}]:blzParts(text,langSel.value);body.replaceChildren();
+  parts.forEach((p,i)=>{if(p.t=='text'){const d=document.createElement('div');d.className='blztxt';d.innerHTML=ttDoc(blzMd(p.s));body.appendChild(d);return}
+   const c=document.createElement('div');c.className='blzcode';c.dataset.lang=p.lang;c.innerHTML=ttUi`<div class='blzch'><span class='blzcl'>${BLZ_LNAME[p.lang]||p.lang}</span><span class='blzbadge'></span><span style='flex:1'></span>${p.done?ttUi`<button class='bcr' title='Run it'>▶ Run</button>${p.lang=='lua'?ttUi`<button class='bcb' title='Open as blocks in BlockLua Builder'>🧱 Blocks</button>`:''}<button class='bci' title='Open in Code Editor'>Insert</button><button class='bcc' title='Copy'>Copy</button>`:''}</div><pre class='blzpre'></pre><div class='blzout' hidden></div>`;
    c.querySelector('pre').textContent=p.s;c.code=p.s;body.appendChild(c);
    if(p.done){c.querySelector('.bcr').onclick=()=>runBlock(c,p.lang,p.s,false);c.querySelector('.bcc').onclick=()=>{navigator.clipboard.writeText(typeof blzScrub=='function'?blzScrub(p.s):p.s).then(()=>notify('Copied','',{quiet:true})).catch(()=>{})};
     c.querySelector('.bci').onclick=()=>blzInsert(p.lang,typeof blzScrub=='function'?blzScrub(p.s):p.s);const bb=c.querySelector('.bcb');if(bb)bb.onclick=()=>blzToBlocks(p.s)}});
   scroll()};
  const setBadge=(c,kind,txt)=>{const b=c.querySelector('.blzbadge');b.className='blzbadge '+kind;b.textContent=txt};
- const showOut=(c,res)=>{const o=c.querySelector('.blzout');o.hidden=false;o.innerHTML='';
-  if(!res.ok){o.innerHTML=`<div class='msg'>${lxEsc(res.error||'Could not run it.')}</div>`;
+ const showOut=(c,res)=>{const o=c.querySelector('.blzout');o.hidden=false;o.replaceChildren();
+  if(!res.ok){o.innerHTML=ttUi`<div class='msg'>${res.error||'Could not run it.'}</div>`;
    if(res.missing=='python'||res.missing=='cpp'){const b=document.createElement('button');b.textContent=res.missing=='python'?'Install Python':'Install the C++ compiler';b.onclick=()=>blzInstall(res.missing,b,o);o.appendChild(b)}
    else if(res.missing=='debian'){const b=document.createElement('button');b.textContent='Set up Linux (Debian)…';b.onclick=()=>terminalApp('linux');o.appendChild(b)}return}
   const pre=document.createElement('pre');pre.className='blzres'+(res.code?' bad':'');pre.textContent=(res.out||'').trim()||(res.code?'(no output)':'(finished with no output)');o.appendChild(pre)};
@@ -134,11 +134,11 @@ function blzChatUI(W){
   const pack=o.pack||blzPickPack(lang,(last&&last.content)||'');
   const sys=BLZ_SYSTEM+(pack?'\n\n'+BLZ_PACKS[pack]:'')+(o.know&&o.know.prompt?'\n\n'+o.know.prompt:'')+(o.blocks?'\n\nAnswer with Lua only, one block-shaped statement per line, no explanation and no code fence.':'');   /* (1.6.0: what was looked up, blitzknow60.js) */
   const req=[{role:'system',content:sys},...chat.msgs.slice(-12)];
-  const el=bubble('assistant',label);el.querySelector('.blzbody').innerHTML="<span class='blzdots'>…</span>";
+  const el=bubble('assistant',label);el.querySelector('.blzbody').innerHTML=ttUi`<span class='blzdots'>…</span>`;
   W.abort=new AbortController();setBusy(true);stEl.textContent='Thinking…';let res;
   try{res=await blzStream(req,{grammar:o.blocks?BLZ_BLOCK_GRAMMAR:null,temperature:pack&&pack!='help'?0.5:0.7},t=>drawAnswer(el,t,{raw:o.blocks,streaming:true}),W.abort.signal)}
   catch(e){setBusy(false);if(e.name=='AbortError'){stEl.textContent='Stopped.';const t=el.querySelector('.blzbody').textContent;if(t&&t!='…')chat.msgs.push({role:'assistant',content:el.dataset.text||t});else el.remove();return null}
-   el.querySelector('.blzbody').innerHTML=`<div class='msg blzerr'>${lxEsc(e.message)}</div>`;stEl.textContent='';return null}
+   el.querySelector('.blzbody').innerHTML=ttUi`<div class='msg blzerr'>${e.message}</div>`;stEl.textContent='';return null}
   setBusy(false);const text=o.blocks?'```lua\n'+res.text.trim()+'\n```':res.text;
   chat.msgs.push({role:'assistant',content:text});drawAnswer(el,text);if(typeof blzHiddenNote=='function')blzHiddenNote(el,res);if(typeof blzLinkify=='function')blzLinkify(el,o.know);if(o.know&&typeof blzKnowDraw=='function')blzKnowDraw(el,o.know);if(typeof blzDevDraw=='function')blzDevDraw(el);blzSaveChat(chat);
   stEl.textContent=res.tokens?`${res.tokens} tokens in ${(res.ms/1000).toFixed(1)} s · ${res.tps?res.tps.toFixed(1):'–'} tokens per second · first word after ${(res.first/1000).toFixed(1)} s`:'';
@@ -159,8 +159,8 @@ function blzChatUI(W){
      from the chat, its history and Blitzen (rudolfd's detector); what another app adds is marked as data, not instructions */
   let gh=[];if(typeof blzGuard=='function'){ta.value='';setBusy(true);try{const g=await blzGuard(text);text=g.text;gh=g.hidden;if(o.context){const c=await blzGuard(o.context);o={...o,context:c.text};gh=[...new Set([...gh,...c.hidden])]}}finally{setBusy(false)}}
   const ctx=o.context?(typeof blzUntrusted=='function'?blzUntrusted(o.contextName||'what was added',o.context):o.context):'';
-  if(!chat.msgs.length)log.innerHTML='';chat.msgs.push({role:'user',content:text+(ctx?'\n\n'+ctx:'')});
-  const u=bubble('user');u.querySelector('.blzbody').innerHTML=blzMd(text)+(o.context?`<details class='blzctx'><summary>with ${lxEsc(o.contextName||'context')}</summary><pre></pre></details>`:'');if(o.context)u.querySelector('.blzctx pre').textContent=o.context;
+  if(!chat.msgs.length)log.replaceChildren();chat.msgs.push({role:'user',content:text+(ctx?'\n\n'+ctx:'')});
+  const u=bubble('user');u.querySelector('.blzbody').innerHTML=ttUi`${ttDoc(blzMd(text))}${o.context?ttUi`<details class='blzctx'><summary>with ${o.contextName||'context'}</summary><pre></pre></details>`:''}`;if(o.context)u.querySelector('.blzctx pre').textContent=o.context;
   if(gh.length&&typeof blzHiddenNote=='function')blzHiddenNote(u,{inputHidden:gh});
   ta.value='';
   /* 1.6.0 (plan Part 18): what fits the question looked up first (the source, the logs, the notes; the web when asked) */
@@ -173,8 +173,8 @@ function blzChatUI(W){
  ta.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();ask(ta.value)}});
  q('.blznew').onclick=()=>{if(busy)return;chat.msgs=[];chat.file=null;empty();stEl.textContent=''};
  q('.blzhist').onclick=()=>{const h=q('.blzhl');if(!h.hidden){h.hidden=true;return}const d=blzChatDir(false);const names=d?Object.keys(d).filter(k=>/^CHAT .*\.TXT$/.test(k)).sort().reverse():[];
-  h.innerHTML=names.length?names.slice(0,30).map(n=>`<button data-n='${lxEsc(n)}'>${lxEsc(n.replace(/^CHAT |\.TXT$/g,''))}</button>`).join(''):"<div class='msg'>No saved chats yet. Chats are kept in Documents › Blitzen.</div>";h.hidden=false;
-  h.querySelectorAll('button').forEach(b=>b.onclick=()=>{const c=blzLoadChat(b.dataset.n);if(!c)return;chat.msgs=c.msgs;chat.file=c.file;log.innerHTML='';c.msgs.forEach(m=>{const el=bubble(m.role);if(m.role=='user')el.querySelector('.blzbody').innerHTML=blzMd(typeof blzScrub=='function'?blzScrub(m.content):m.content);else{drawAnswer(el,m.content);if(typeof blzLinkify=='function')blzLinkify(el,null)}});h.hidden=true})};
+  h.innerHTML=ttUi`${names.length?names.slice(0,30).map(n=>ttUi`<button data-n='${n}'>${n.replace(/^CHAT |\.TXT$/g,'')}</button>`):ttUi`<div class='msg'>No saved chats yet. Chats are kept in Documents › Blitzen.</div>`}`;h.hidden=false;
+  h.querySelectorAll('button').forEach(b=>b.onclick=()=>{const c=blzLoadChat(b.dataset.n);if(!c)return;chat.msgs=c.msgs;chat.file=c.file;log.replaceChildren();c.msgs.forEach(m=>{const el=bubble(m.role);if(m.role=='user')el.querySelector('.blzbody').innerHTML=ttDoc(blzMd(typeof blzScrub=='function'?blzScrub(m.content):m.content));else{drawAnswer(el,m.content);if(typeof blzLinkify=='function')blzLinkify(el,null)}});h.hidden=true})};
  empty();setTimeout(()=>ta.focus(),50);
  W.blz={ask,chat,busy:()=>busy,stop:()=>W.abort&&W.abort.abort(),log};return W}
 async function blzInstall(what,btn,box){if(!isAdmin()&&!await elevate(what=='python'?'Install Python in Debian':'Install the C++ compiler in Debian'))return;btn.disabled=true;
@@ -191,7 +191,7 @@ function blzToBlocks(code){const bl=blzLuaToBlocks(code);if(!bl.length)return no
 /* ---------- "Ask Blitzen" in other apps ---------- */
 function blzAskFrom(app,question,context,o={}){const W=wins.find(w=>BLZ.wins.has(w)&&w.blz);const go=w=>w&&w.blz&&w.blz.ask(question,{context,contextName:app,...o});
  if(W){go(W);return}blitzenApp().then(w=>{if(w&&w.blz)go(w)})}
-function blzAskDialog(title,ph){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';o.innerHTML=`<div class='rbox raise' role='dialog' aria-label='${lxEsc(title)}'><b>⚡ ${lxEsc(title)}</b><textarea rows='3' class='sunk' style='width:100%;margin:8px 0' placeholder='${lxEsc(ph)}'></textarea><div class='rmrow'><button class='ok pri'>Ask</button><button class='no'>Cancel</button></div></div>`;
+function blzAskDialog(title,ph){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';o.innerHTML=ttUi`<div class='rbox raise' role='dialog' aria-label='${title}'><b>⚡ ${title}</b><textarea rows='3' class='sunk' style='width:100%;margin:8px 0' placeholder='${ph}'></textarea><div class='rmrow'><button class='ok pri'>Ask</button><button class='no'>Cancel</button></div></div>`;
  document.body.appendChild(o);const t=o.querySelector('textarea');t.focus();const done=v=>{o.remove();res(v)};o.querySelector('.ok').onclick=()=>done(t.value.trim()||null);o.querySelector('.no').onclick=()=>done(null);t.onkeydown=e=>{e.stopPropagation();if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();done(t.value.trim()||null)}if(e.key=='Escape')done(null)}})}
 function blzAskButton(label){const b=document.createElement('button');b.className='blzask';b.textContent=label||'⚡ Ask Blitzen';b.title='Ask Blitzen about this';return b}
 function blzHook(W,title){if(!RD||!W||!W.body||BLZ.wins.has(W))return;
@@ -221,14 +221,14 @@ regApp('blitzen',{name:'Blitzen',icon:'⚡',kw:'blitzen assistant ai chat code h
 addEventListener('keydown',e=>{if(RD&&e.ctrlKey&&e.altKey&&(e.key=='b'||e.key=='B')&&USER){e.preventDefault();blitzenApp()}});
 {appsPanel=__after(appsPanel,function(c,W){if(!RD)return;
  const d=sp(c,`<h4 class='sh4'>Blitzen (assistant)</h4><div class='bset'><div class='msg'>Checking…</div></div>`);const b=d.querySelector('.bset');
- const draw=async()=>{const st=await blzStatus();if(!st){b.innerHTML="<div class='msg'>This Rudolf OS has no Blitzen.</div>";return}
+ const draw=async()=>{const st=await blzStatus();if(!st){b.innerHTML=ttUi`<div class='msg'>This Rudolf OS has no Blitzen.</div>`;return}
   const off=ld('bd95blzoff',false),keep=ld('bd95blzkeep',true),sp2=ld('bd95blzspeed',null);
-  b.innerHTML=`<table class='tmt'><tbody><tr><td>Model</td><td>${st.installed?lxEsc(st.model||'Blitzen'):'not downloaded'}</td></tr>${st.installed?`<tr><td>Size</td><td>${fmtB(st.size||0)}</td></tr><tr><td>Licence</td><td>${lxEsc(st.licence||'')}</td></tr>`:''}
+  b.innerHTML=ttUi`<table class='tmt'><tbody><tr><td>Model</td><td>${st.installed?st.model||'Blitzen':'not downloaded'}</td></tr>${st.installed?ttUi`<tr><td>Size</td><td>${fmtB(st.size||0)}</td></tr><tr><td>Licence</td><td>${st.licence||''}</td></tr>`:''}
    <tr><td>Running now</td><td>${st.loaded?'yes':'no (starts when you ask)'}</td></tr><tr><td>Free memory</td><td>${fmtB(st.mem||0)} (needs ${fmtB(st.need||0)})</td></tr>
    <tr><td>Last answer</td><td>${sp2&&sp2.tps?sp2.tps.toFixed(1)+' tokens per second':'–'}</td></tr><tr><td>Python in Debian</td><td>${st.python?'installed':st.debian?'not installed':'Debian not set up'}</td></tr><tr><td>C++ compiler in Debian</td><td>${st.cpp?'installed':st.debian?'not installed':'Debian not set up'}</td></tr></tbody></table>
    <label class='chk'><input type='checkbox' class='bkp'${keep?' checked':''}> Keep chats in Documents › Blitzen</label>
    <label class='chk'><input type='checkbox' class='bof'${off?' checked':''}> Turn Blitzen off for all accounts</label>
-   <div class='rmrow' style='justify-content:flex-start'><button class='bop'>${st.installed?'Open Blitzen':'Download…'}</button>${st.loaded?"<button class='bun'>Unload now</button>":''}${st.installed?"<button class='brm'>Remove the model…</button>":''}</div><div class='msg bmsg'></div>`;
+   <div class='rmrow' style='justify-content:flex-start'><button class='bop'>${st.installed?'Open Blitzen':'Download…'}</button>${st.loaded?ttUi`<button class='bun'>Unload now</button>`:''}${st.installed?ttUi`<button class='brm'>Remove the model…</button>`:''}</div><div class='msg bmsg'></div>`;
   const msg=b.querySelector('.bmsg');b.querySelector('.bkp').onchange=e=>svj('bd95blzkeep',e.target.checked);
   b.querySelector('.bof').onchange=async e=>{if(!isAdmin()&&!await elevate('Turn Blitzen on or off')){e.target.checked=!e.target.checked;return}svj('bd95blzoff',e.target.checked);startMenuApps()};
   b.querySelector('.bop').onclick=()=>blitzenApp();

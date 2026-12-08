@@ -7,6 +7,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- The page: **Trusted Types, the desktop's own shell and the apps drawn in it** (1.6.4 Part 1, item 2): the page's
+  window frames, menus and dialogs, WordPro's editor and its tables, Notey, the card games, Paint, the media player, the
+  emulator and Quake windows, the clock and the widgets, Wi-Fi's network list and radios, the hardware check's steps,
+  Blitzen's chat and what it looks up, and the Settings pages they share now build their markup with the page's reviewed
+  policies instead of plain strings (269 places, `htmlsinks.py --tt` 1,048 → 691 in all). Three frames that show a
+  web page or a saved page (Oracle's, the note and saved-page previews) keep their own document until a reviewed frame
+  helper exists; `htmlsinks.py --tt` names them. In WordPro an insertion (a link, a footnote, a template, a paste) is
+  inserted as nodes rather than by the browser's insert command.
 - The page: **Trusted Types, the app windows** (1.6.4 Part 1, item 2): Task Manager, Startup, the image, PDF, Code
   Editor and Archive windows, the App Store, Calendar, Contacts, Clock, Weather, Camera, Characters, Help, Event Viewer,
   Font Viewer and the app dialogs now build their markup with the page's reviewed policies (desktop/tt64.js) instead of
