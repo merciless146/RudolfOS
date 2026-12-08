@@ -2991,6 +2991,8 @@ static void api_system(struct req *r)
 			running("[c]lass=RudolfWeb") ? "true" : "false", running("[r]udolf-debian") ? "true" : "false", running("X[v]fb|X[o]rg") ? "true" : "false");
 	}
 	jtext(&s, "session", run_out("tail -25 " RUN "/session.log 2>/dev/null"));
+	/* 1.6.4 (docs/plan-1.6.4.md Part 19, item 3): what the sound's start and its checks did (usr/lib/rudolf/sound's sound.log) */
+	jtext(&s, "sound", run_out("tail -20 " RUN "/sound.log 2>/dev/null"));
 	sadd(&s, "}");
 	reply_json(r->fd, &s);
 }

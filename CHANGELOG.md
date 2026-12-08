@@ -7,6 +7,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Sound: **sound starts every time** (1.6.4 Part 19, items 1 to 4; the owner: the computer sometimes started without sound).
+  The desktop waits at most 3 s for the sound server (5 s before, and PulseAudio's whole start-up with it) and the rest goes on
+  in the background: a server that is slow, fails or hangs on a card is waited for and started again (about a minute in all,
+  the third try without the cards, each opened after it); meanwhile ALSA's default device plays into nothing, so Chromium can
+  no longer hold the card the server is opening, and Chromium's sound, if it started before the server answered, is started
+  again through it. A check at 15, 30 and 60 s after the start and after sleep opens a card that came late or was busy, moves
+  the default output off an HDMI or DisplayPort output with nothing plugged in (headphones, then the speakers), unmutes it
+  after the start unless you set the volume, and starts a stopped server again (twice a start at most). What it did is in
+  the system report (Sound) and, when sound could not be brought up, in System health with what to try. Tests:
+  sound164_t.sh, and the Sound check's QEMU start with an emulated sound card, timed against main.
 - Devices: **DVD and CD drives are recognized, and each disc going in is told** (1.6.4 Part 18, item 1; the HP desktop's report).
   A disc with files opens read-only like a USB stick and its notification opens it in File Explorer; a DVD-Video, an audio CD and
   a blank disc are told apart; ⏏ Eject (and the drive's own button) unmounts the disc first, then opens the tray, and never takes

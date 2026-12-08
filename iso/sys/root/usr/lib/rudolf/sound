@@ -9,21 +9,49 @@
 #   sound hotplug     a sound card came or went (mdev, with ACTION and MDEV=snd/controlCN; 1.5.4)
 #   sound codec-check a chip that did not answer at start-up is reset, once (1.5.8; rudolf-init)
 #   sound echo on|off|status   the echo canceller (1.5.9, plan 7.2; Settings › Sound, off by default)
+#   sound check [start|resume]  the sound check (1.6.4 Part 19, item 2): the server answers, every card is open, the default
+#                     output is a real one with something to hear it, and not muted; run by `start` at 15, 30 and 60 s and by
+#                     the session after the computer wakes
+#   sound settle      (internal) what `start` leaves to the background: the server waited for and started again, then the rest
+# 1.6.4 (docs/plan-1.6.4.md Part 19, "Sound starts every time"; the owner, 2026-12-08: "The OS is still sometimes booting
+# on machines without the sound working"): `start` waits at most 3 s for the server (5 s before, and longer, since it
+# also waited for PulseAudio's whole start-up and PipeWire's), then returns so the desktop starts; everything after that
+# runs in the background. What it does is in /run/rudolf/sound.log (and pulse.log), which the system report shows.
 # GPL-2.0-or-later.
 export PATH=${RUDOLF_TEST_PATH:+$RUDOLF_TEST_PATH:}/usr/sbin:/usr/bin:/sbin:/bin
-# test hooks (iso/qt/host/soundplug_t.sh): RUDOLF_TEST_PATH, RUDOLF_TEST_ASOUND, RUDOLF_SOUND_WAIT, RUDOLF_SOUND_SETTLE
+# test hooks (iso/qt/host/soundplug_t.sh, sound164_t.sh): RUDOLF_TEST_PATH, RUDOLF_TEST_ASOUND, RUDOLF_SOUND_WAIT,
+# RUDOLF_SOUND_SETTLE, RUDOLF_SOUND_RUN, RUDOLF_SOUND_FIRST, RUDOLF_SOUND_BACKOFF, RUDOLF_SOUND_CHECKS, RUDOLF_SOUND_RESUME_WAIT,
+# RUDOLF_SOUND_PAUSE, RUDOLF_TEST_ALSAD, RUDOLF_TEST_PROC
 ASND=${RUDOLF_TEST_ASOUND:-/proc/asound}
+RUN=${RUDOLF_SOUND_RUN:-/run/rudolf}
+PROC=${RUDOLF_TEST_PROC:-/proc}
 RCMD=/etc/rudolf/cmdline; [ -s $RCMD ] || RCMD=/proc/cmdline   # the start-up options (1.2.8: not /proc/cmdline, see initramfs/init)
 export XDG_RUNTIME_DIR=/run/user/1000
 SOCK=${RUDOLF_PULSE_SOCK:-$XDG_RUNTIME_DIR/pulse/native}
-PA=/run/rudolf/pulse.pa
-LOG=/run/rudolf/pulse.log
+PA=$RUN/pulse.pa
+LOG=$RUN/pulse.log
+# 1.6.4 (Part 19): what the start and the checks did, a line each (uptime, then what), kept apart from PulseAudio's own log
+# (which PulseAudio may start again from empty); the state: starting, up or failed; the start's own times
+SLOG=$RUN/sound.log
+STATE=$RUN/sound-state
+# while the server starts, ALSA's default device plays into nothing, so a program that falls back to ALSA (Chromium,
+# whose sound is opened once, when its audio service starts) cannot hold the sound card that PulseAudio is opening
+GUARD=${RUDOLF_TEST_ALSAD:-/etc/alsa/conf.d}/99-rudolf-sound-starting.conf
 # (1.6.3: the desktop user's own home and folders, never the caller's: su keeps the caller's XDG_CONFIG_HOME and the
 #  rest, and PulseAudio makes its folder in XDG_CONFIG_HOME before HOME; a caller's, which the desktop user may not write
 #  (the Lite engine check's runner: "Failed to create secure directory (/home/runner/.config/pulse)"), stopped it, and
 #  PipeWire and WirePlumber, which start after it, with it)
 RHOME=$(awk -F: '$1=="rudolf"{print $6; exit}' /etc/passwd 2>/dev/null); RHOME=${RHOME:-/home/rudolf}
-asuser() { su -s /bin/sh rudolf -c "unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME PULSE_CONFIG_PATH PULSE_STATE_PATH PULSE_RUNTIME_PATH; export HOME=$RHOME; XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR PULSE_SERVER=unix:$SOCK $1"; }
+ASENV="unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME PULSE_CONFIG_PATH PULSE_STATE_PATH PULSE_RUNTIME_PATH; export HOME=$RHOME; XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR PULSE_SERVER=unix:$SOCK"
+asuser() { su -s /bin/sh rudolf -c "$ASENV $1"; }
+# (1.6.4 Part 19: the checks' questions, each given at most 8 s: a server that hangs is not answering)
+TMO=""; command -v timeout >/dev/null 2>&1 && TMO="timeout 8"
+q() { $TMO su -s /bin/sh rudolf -c "$ASENV $1"; }
+up_s() { cut -d' ' -f1 /proc/uptime; }
+slog() { l="$(up_s) $*"; echo "$l" >> $SLOG 2>/dev/null; echo "sound: $*" >> $LOG 2>/dev/null; }
+answers() { [ -S $SOCK ] && q "pactl info" >/dev/null 2>&1; }
+guard_on() { mkdir -p "$(dirname $GUARD)" 2>/dev/null; printf '%s\n' "# Rudolf OS (1.6.4 Part 19): while the sound server starts, ALSA's default device plays into nothing, so nothing" "# that falls back to ALSA holds the card the server is opening. Removed when it answers, or after a minute without it." 'pcm.!default { type null }' > $GUARD 2>/dev/null; }
+guard_off() { rm -f $GUARD; }
 # 1.5.9 (plan 7.2): the echo canceller, for Linux apps that have none of their own (Chromium cancels echo itself): the
 # speakers' sound is taken out of what the microphone hears, so the other side of a call does not hear itself.
 # PulseAudio's module-echo-cancel with Adrian's canceller (built in; no WebRTC or Speex library needed). It costs
@@ -78,10 +106,10 @@ add_card() {
 	a=$(cardargs "$1")
 	# 1.5.5: a card whose use case file does not work with it (the Vivobook's AMD microphones, acp6x: "Module
 	# initialization failed") is opened again with PulseAudio's own profiles, as before 1.5.4
-	if ! asuser "pactl load-module module-alsa-card $a" >/dev/null 2>&1; then
-		case "$a" in *use_ucm=0*) echo "sound: card $1 could not be opened" >> $LOG; return 1;; esac
-		asuser "pactl load-module module-alsa-card $a use_ucm=0" >/dev/null 2>&1 || { echo "sound: card $1 could not be opened" >> $LOG; return 1; }
-		echo "sound: card $1 opened without its use case file" >> $LOG
+	if ! q "pactl load-module module-alsa-card $a" >/dev/null 2>&1; then
+		case "$a" in *use_ucm=0*) slog "card $1 could not be opened$(held_by "$1")"; return 1;; esac
+		q "pactl load-module module-alsa-card $a use_ucm=0" >/dev/null 2>&1 || { slog "card $1 could not be opened$(held_by "$1")"; return 1; }
+		slog "card $1 opened without its use case file"
 	fi
 	open_outputs "$1"
 }
@@ -108,10 +136,114 @@ set_default() {
 	{ [ -f "$ECHOF" ] || [ -s $ECHOM ]; } && echo_apply >/dev/null
 	return 0
 }
-case "$1" in
-start)
-	command -v pulseaudio >/dev/null || exit 0
-	grep -q 'rudolf.nosound=1' $RCMD && exit 0
+# 1.6.4 (Part 19): who has card $1's sound devices open (": held by NAME (PID)"), PulseAudio left out
+held_by() {
+	for f in $PROC/[0-9]*/fd/*; do case "$(readlink "$f" 2>/dev/null)" in /dev/snd/pcmC$1D*) p=${f#$PROC/}; echo "${p%%/*}";; esac; done 2>/dev/null | sort -u | while read -r p; do
+		c=$(cat $PROC/$p/comm 2>/dev/null); [ "$c" = pulseaudio ] && continue; printf ' (held by %s, %s)' "${c:-?}" "$p"; done
+}
+# 1.6.4 (Part 19, item 1): Chromium opens its sound once, when its audio service starts: with the server, or else ALSA's
+# default device. An audio service that started while this start's server was not answering yet (or never did) is
+# started again (Chromium starts it again by itself, at the next sound), so it opens the server, or the card once the server
+# is given up on. $1: the uptime the server answered at (empty: it never did). Only Chromium's audio services, the desktop
+# user's; one that started before this start (a server restarted from Task Manager) reconnects by itself and is left alone.
+chrome_audio() {
+	S0=$(cat $RUN/sound-start-at 2>/dev/null); [ -n "$S0" ] || return 0
+	HZ=$(getconf CLK_TCK 2>/dev/null || echo 100)
+	for p in $(pgrep -u rudolf -f 'utility-sub-type=audio[.]mojom[.]AudioService' 2>/dev/null); do
+		t=$(awk -v hz="$HZ" '{printf "%.2f", $22 / hz}' $PROC/$p/stat 2>/dev/null); [ -n "$t" ] || continue
+		awk -v t="$t" -v s="$S0" -v u="${1:-999999999}" 'BEGIN{exit !(t + 0 >= s - 0.5 && t + 0 < u + 0)}' || continue
+		[ -e $RUN/sound-chrome-$p ] && continue; true > $RUN/sound-chrome-$p
+		kill "$p" 2>/dev/null && slog "Chromium's sound (its audio service, process $p) started before the server answered: started again$([ -n "$1" ] && echo ", now through the server" || echo ", now on the card itself")"
+	done
+}
+# the sinks: name TAB muted (yes/no) TAB volume (% of the first channel) TAB active port TAB its availability (yes, no,
+# unknown) TAB 1 for HDMI or DisplayPort
+sinks_info() {
+	q "pactl list sinks" 2>/dev/null | awk '
+	function flush() { if (n != "") { a = (ap in AV) ? AV[ap] : "unknown"; h = (n ~ /hdmi|displayport|iec958/ || ap ~ /hdmi|displayport|iec958/) ? 1 : 0
+		printf "%s\t%s\t%s\t%s\t%s\t%s\n", n, m, (v == "" ? 100 : v), (ap == "" ? "-" : ap), a, h }
+		n = ""; ap = ""; m = "no"; v = ""; ports = 0; split("", AV) }
+	/^Sink #/ { flush(); next }
+	/^\t[A-Za-z]/ { ports = 0 }
+	/^\tName: / { n = $2 }
+	/^\tMute: / { m = $2 }
+	/^\tVolume: / && v == "" { if (match($0, /[0-9]+%/)) v = substr($0, RSTART, RLENGTH - 1) }
+	/^\tActive Port: / { ap = $3 }
+	/^\tPorts:/ { ports = 1; next }
+	ports && /^\t\t[^\t]/ { p = $1; sub(/:$/, "", p); AV[p] = ($0 ~ /not available/) ? "no" : ($0 ~ /availability unknown/) ? "unknown" : ($0 ~ /available/) ? "yes" : "unknown" }
+	END { flush() }'
+}
+# how good an output is to hear: 0 nothing to hear it on (its port not available), 1-2 HDMI or DisplayPort (unknown, there),
+# 3-4 the computer's own outputs (unknown, there), 5 headphones plugged in
+sink_score() {   # $1 availability, $2 HDMI, $3 port
+	[ "$1" = no ] && { echo 0; return; }
+	if [ "$2" = 1 ]; then [ "$1" = yes ] && echo 2 || echo 1; return; fi
+	case "$3" in *headphone*|*headset*) [ "$1" = yes ] && { echo 5; return; };; esac
+	[ "$1" = yes ] && echo 4 || echo 3
+}
+real_sink() { case "$1" in ""|auto_null|echocancel*|*.monitor) return 1;; esac; return 0; }
+# the default output: what plays moves with it, and the echo canceller, when on
+use_sink() {
+	q "pactl set-default-sink $1" >/dev/null 2>&1 || return 1
+	for i in $(streams sink-inputs); do q "pactl move-sink-input $i $1" >/dev/null 2>&1; done
+	{ [ -f "$ECHOF" ] || [ -s $ECHOM ]; } && echo_apply >/dev/null
+	return 0
+}
+health_once() {   # $1 a word for the kind, $2 the text: once a start
+	[ -e $RUN/sound-health-$1 ] && return 0; true > $RUN/sound-health-$1
+	slog "System health: $2"; rudolfd --health hardware "$2" >/dev/null 2>&1; return 0
+}
+TRY="Try Task Manager's Restart sound; if it stays silent, shut the computer down fully (not Restart), wait 10 seconds and turn it on, and send a system report if it happens again"
+# 1.6.4 (Part 19, item 2): the sound check. $1: start (after the start: the mute and the volume are put right too, unless the
+# person has set them since) or resume (after sleep: the person's volume is theirs). Returns 2 when it started the server again.
+check() {
+	CK=${1:-start}
+	# (while the start's own job still waits for the server, the server is that job's: nothing to do here yet)
+	P=$(cat $RUN/sound-settle.pid 2>/dev/null)
+	[ "$(cat $STATE 2>/dev/null)" = starting ] && [ -n "$P" ] && [ "$P" != $$ ] && grep -qa sound $PROC/$P/cmdline 2>/dev/null && { slog "check ($CK): the start is still waiting for the server"; return 0; }
+	# 1. the server answers; one that does not is given 5 s more while it runs, then, once a start, started again
+	if ! answers; then
+		pgrep -u rudolf -x pulseaudio >/dev/null 2>&1 && sleep ${RUDOLF_SOUND_PAUSE:-5}
+		if ! answers; then
+			R=$(cat $RUN/sound-restarts 2>/dev/null); R=${R:-0}
+			if [ "$R" -lt 2 ]; then echo $((R + 1)) > $RUN/sound-restarts; slog "check ($CK): the server does not answer: started again"
+				sh "$0" restart </dev/null >/dev/null 2>&1 &
+				return 2; fi
+			health_once server "sound: the sound server stopped and could not be started again. $TRY."; return 1
+		fi
+	fi
+	# 2. every card has its module (one that came late, or was busy, or whose use case file failed)
+	for n in $(cards); do [ -n "$(cardmod "$n")" ] && continue
+		slog "check ($CK): card $n is not open: opening it"; add_card "$n" && slog "check ($CK): card $n open"; done
+	# 3. the default output: a real one with something to hear it on, if there is one
+	SI=$(sinks_info); I=$(q "pactl info" 2>/dev/null); D=$(echo "$I" | sed -n 's/^Default Sink: //p'); DD=$D
+	case "$D" in echocancel*) M=$(cat $ECHOM 2>/dev/null); D=${M%% *};; esac
+	B=""; BS=-1; DS=-1
+	while IFS='	' read -r nm mu vo po av hd; do real_sink "$nm" || continue; sc=$(sink_score "$av" "$hd" "$po")
+		[ "$nm" = "$D" ] && DS=$sc; [ "$sc" -gt "$BS" ] && { BS=$sc; B=$nm; }
+	done <<EOT
+$SI
+EOT
+	if [ -z "$B" ]; then
+		[ -n "$(cards)" ] && [ "$CK" != resume ] && [ -n "$LAST" ] && health_once nooutput "sound: the sound card$( [ "$(cards | wc -l)" -gt 1 ] && echo s) ($(sed -n 's/^ *[0-9][0-9]* \[[^]]*\]: //p' $ASND/cards 2>/dev/null | head -3 | tr '\n' ';' | sed 's/;$//')) gave no output to play on. $TRY."
+	elif [ "$DS" -le 0 ] && [ "$BS" -gt "$DS" ] && [ "$B" != "$D" ]; then
+		W="it is not there"; [ "$DS" = 0 ] && W="nothing is plugged into it"; [ -z "$D" ] || [ "$D" = auto_null ] && W="there was none"
+		use_sink "$B" && slog "check ($CK): the default output was ${D:-none} ($W): now $B"; D=$B
+	fi
+	# 4. not muted and not at nothing, after the start (not after sleep, and not once the person has set the volume)
+	if [ "$CK" = start ] && [ ! -e $RUN/volume-set ] && [ -n "$D" ]; then
+		T=$DD; [ -n "$T" ] && [ "$T" = "$D" ] || T=$(q "pactl info" 2>/dev/null | sed -n 's/^Default Sink: //p')
+		L=$(sinks_info | awk -F'\t' -v n="$T" '$1==n')
+		[ "$(echo "$L" | cut -f2)" = yes ] && q "pactl set-sink-mute $T 0" >/dev/null 2>&1 && slog "check ($CK): $T was muted: unmuted"
+		[ "$(echo "$L" | cut -f3)" = 0 ] && q "pactl set-sink-volume $T 100%" >/dev/null 2>&1 && slog "check ($CK): $T was at 0%: 100%"
+	fi
+	# 5. Chromium on the server, not on ALSA
+	chrome_audio "$(cat $RUN/sound-up-at 2>/dev/null)"
+	return 0
+}
+# PulseAudio's start-up file; $1 = nocards: without the cards (each is opened afterwards, so one that hangs or fails cannot
+# stop the server: the third try on, 1.6.4 Part 19)
+pa_conf() {
 	{
 		echo ".fail"
 		echo "load-module module-device-restore"
@@ -119,7 +251,7 @@ start)
 		echo "load-module module-card-restore"
 		echo "load-module module-augment-properties"
 		echo ".nofail"
-		for n in $(cards); do echo "load-module module-alsa-card $(cardargs $n)"; done
+		[ "$1" = nocards ] || for n in $(cards); do echo "load-module module-alsa-card $(cardargs $n)"; done
 		echo ".fail"
 		echo "load-module module-native-protocol-unix auth-anonymous=1"
 		# 1.5.9 (plan 15.3): the accounts' own Linux users play and record through the same sound server (one owns
@@ -136,11 +268,62 @@ start)
 		# 1.5.9 (plan 7.2): a headset plugged in (USB, Bluetooth) takes over what plays and records, during a call too
 		echo "load-module module-switch-on-connect"
 	} > $PA
-	: > $LOG; chown rudolf $LOG
-	mkdir -p /run/rudolf/pulse && chown rudolf:audio /run/rudolf/pulse && chmod 750 /run/rudolf/pulse
-	asuser "pulseaudio --daemonize=yes -n -F $PA --exit-idle-time=-1 --log-target=file:$LOG" || echo "pulseaudio failed to start" >> $LOG
-	for i in $(seq 50); do [ -S $SOCK ] && break; sleep 0.1; done
-	[ -S $SOCK ] || exit 1
+}
+pa_launch() {   # (in the background: --daemonize returns only once the daemon has started, every card's module included)
+	: > $LOG; chown rudolf $LOG 2>/dev/null
+	asuser "pulseaudio --daemonize=yes -n -F $PA --exit-idle-time=-1 --log-target=file:$LOG" || slog "pulseaudio failed to start"
+}
+pa_stop() {
+	pkill -u rudolf -x pulseaudio 2>/dev/null; for i in 1 2 3; do pgrep -u rudolf -x pulseaudio >/dev/null 2>&1 || break; sleep 1; done
+	pkill -9 -u rudolf -x pulseaudio 2>/dev/null; rm -f $SOCK
+}
+# 1.6.4 (Part 19, item 1): the rest of the start, in the background, never holding up the desktop: the server waited for and
+# started again with longer waits (about a minute in all), then PipeWire, the cards, the default output and the echo
+# canceller, then the checks (item 2) at 15, 30 and 60 s after the start
+settle() {
+	S0=$(cat $RUN/sound-start-at 2>/dev/null); S0=${S0:-$(up_s)}
+	echo $$ > $RUN/sound-settle.pid
+	# (PipeWire needs nothing of PulseAudio's: started beside the wait)
+	pipewire_start </dev/null >/dev/null 2>&1 &
+	k=1
+	if ! answers; then
+		for w in ${RUDOLF_SOUND_BACKOFF-5 10 15 25}; do
+			i=0; while [ $i -lt $((w * 5)) ]; do answers && break; sleep 0.2; i=$((i + 1)); done
+			answers && break
+			k=$((k + 1))
+			W="did not answer"; pgrep -u rudolf -x pulseaudio >/dev/null 2>&1 && W="was still starting (or hung)"
+			slog "the server $W after $(awk -v a="$(up_s)" -v b="$S0" 'BEGIN{printf "%.0f", a - b}') s: starting it again (try $k$([ $k -ge 3 ] && echo ", without the cards: each opened after it"))"
+			pa_stop; [ $k -ge 3 ] && pa_conf nocards; pa_launch </dev/null >/dev/null 2>&1 &
+		done
+		i=0; while [ $i -lt 25 ] && ! answers; do sleep 0.2; i=$((i + 1)); done
+	fi
+	if ! answers; then
+		echo failed > $STATE; guard_off
+		slog "the server did not answer after $k tries: given up (programs play on the card itself, as without it)"
+		chrome_audio ""
+		health_once server "sound: the sound server could not be started ($k tries in about a minute). $TRY."
+		rm -f $RUN/sound-settle.pid; exit 1
+	fi
+	U=$(up_s); echo "$U" > $RUN/sound-up-at; echo up > $STATE; guard_off
+	slog "the server answers ($(awk -v a="$U" -v b="$S0" 'BEGIN{printf "%.1f", a - b}') s after the start, try $k)"
+	chrome_audio "$U"
+	open_outputs
+	for n in $(cards); do add_card "$n"; done
+	N=$(sed -n 's/^defaults.pcm.card \([0-9]*\)/\1/p' /etc/asound.conf 2>/dev/null)
+	[ -n "$N" ] && set_default "$N" >/dev/null
+	[ -f "$ECHOF" ] && echo_apply >/dev/null
+	echo up > $STATE; true > $RUN/sound-ready
+	# the checks (item 2): at 15, 30 and 60 s after the start, light (the job runs niced), each repair said in sound.log
+	set -- ${RUDOLF_SOUND_CHECKS-15 30 60}; LAST=""
+	while [ $# -gt 0 ]; do
+		[ $# = 1 ] && LAST=1
+		d=$(awk -v a="$(up_s)" -v b="$S0" -v t="$1" 'BEGIN{d = b + t - a; printf "%d", (d > 0 ? d + 0.5 : 0)}'); [ "$d" -gt 0 ] && sleep "$d"
+		check start; [ $? = 2 ] && break
+		shift
+	done
+	rm -f $RUN/sound-settle.pid; exit 0
+}
+pipewire_start() {
 	# 1.6.3 (docs/plan-1.6.3.md Part 9): PipeWire beside PulseAudio, for the camera and the microphone: WebKitGTK 2.52
 	# captures only through PipeWire. WirePlumber's ALSA monitor is off (systools/pwconf), so the sound cards stay
 	# PulseAudio's; the daemon, its session manager and the camera's monitors are all that runs (no pipewire-pulse).
@@ -159,12 +342,35 @@ start)
 		# (said in the log, which the system report includes, rather than found out from a camera that never comes)
 		sleep 1; for p in pipewire wireplumber; do command -v $p >/dev/null 2>&1 && ! pgrep -u rudolf -x $p >/dev/null 2>&1 && echo "$p: not running a second after it was started (see above)" >> $PWL; done
 	fi
-	open_outputs
-	for n in $(cards); do add_card "$n"; done
-	N=$(sed -n 's/^defaults.pcm.card \([0-9]*\)/\1/p' /etc/asound.conf 2>/dev/null)
-	[ -n "$N" ] && set_default "$N"
-	[ -f "$ECHOF" ] && echo_apply >/dev/null
+}
+case "$1" in
+start)
+	command -v pulseaudio >/dev/null || exit 0
+	grep -q 'rudolf.nosound=1' $RCMD && exit 0
+	mkdir -p $RUN
+	# (a check or settle job of an earlier start, still running, is this start's to do now)
+	P=$(cat $RUN/sound-settle.pid 2>/dev/null); [ -n "$P" ] && grep -qa 'sound' $PROC/$P/cmdline 2>/dev/null && kill "$P" 2>/dev/null
+	up_s > $RUN/sound-start-at; echo starting > $STATE; rm -f $RUN/sound-up-at $RUN/sound-ready
+	slog "start"
+	guard_on
+	pa_conf
+	mkdir -p /run/rudolf/pulse && chown rudolf:audio /run/rudolf/pulse && chmod 750 /run/rudolf/pulse
+	pa_launch </dev/null >/dev/null 2>&1 &
+	# 1.6.4 (Part 19): the desktop waits for the server at most 3 s (5 s, and PulseAudio's whole start-up, before), then starts
+	# whatever happens; the session sets PULSE_SERVER either way, so Chromium asks the server first
+	for i in $(seq ${RUDOLF_SOUND_FIRST:-30}); do [ -S $SOCK ] && break; sleep 0.1; done
+	[ -S $SOCK ] && guard_off
+	slog "the desktop goes on: the server $([ -S $SOCK ] && echo "has its socket" || echo "is not there yet: waited for in the background")"
+	# (in the background, niced, with nothing of the caller's open: a caller reading `start`'s output is not kept waiting)
+	NICE=""; command -v nice >/dev/null 2>&1 && NICE="nice -n 10"
+	$NICE sh "$0" settle </dev/null >>$SLOG 2>&1 &
 	exit 0;;
+settle) settle;;
+check)
+	[ -S $SOCK ] || [ -s $RUN/sound-start-at ] || exit 0
+	# after sleep: the devices are given a moment to come back first
+	[ "$2" = resume ] && { slog "the computer woke: checking the sound"; sleep ${RUDOLF_SOUND_RESUME_WAIT:-5}; }
+	LAST=1; check "${2:-start}"; exit $?;;
 echo)
 	case "$2" in
 	on) mkdir -p "$(dirname "$ECHOF")"; : > "$ECHOF"; if [ -S $SOCK ]; then echo_apply || exit 1; else echo "echo canceller: on at the next start"; fi;;
@@ -185,7 +391,8 @@ hotplug)
 	(
 		for i in $(seq ${RUDOLF_SOUND_WAIT:-30}); do [ -n "$(ls $ASND/card$n 2>/dev/null | grep '^pcm')" ] && break; sleep 0.2; done
 		sleep ${RUDOLF_SOUND_SETTLE:-1}
-		add_card "$n"
+		# 1.6.4 (Part 19): a card that could not be opened (busy, or its firmware still starting) is tried twice more
+		add_card "$n" || { sleep ${RUDOLF_SOUND_PAUSE:-5}; add_card "$n"; } || { sleep $((${RUDOLF_SOUND_PAUSE:-5} * 3)); add_card "$n" && slog "card $n open at the third try"; }
 	) </dev/null >/dev/null 2>&1 &
 	exit 0;;
 default)
@@ -211,6 +418,7 @@ status)
 	echo; asuser "pactl list short cards"; echo; asuser "pactl list short sinks";;
 restart)
 	# Task Manager: the sound server stopped answering; Chromium reconnects by itself
+	mkdir -p $RUN; slog "restart"
 	pkill -u rudolf -x wireplumber 2>/dev/null; pkill -u rudolf -x pipewire 2>/dev/null
 	pkill -u rudolf -x pulseaudio; for i in 1 2 3 4 5; do pgrep -u rudolf -x pulseaudio >/dev/null || break; sleep 1; done
 	pkill -9 -u rudolf -x pulseaudio; rm -f $SOCK
@@ -231,5 +439,5 @@ codec-check)
 		else echo "sound: the chip at $a still does not answer"
 			rudolfd --health hardware "the sound chip did not answer at start-up: shut the computer down fully (not Restart), wait 10 seconds and turn it on" >/dev/null 2>&1; fi
 	done;;
-*) echo "usage: sound start|restart|default N|status|hotplug|codec-check"; exit 2;;
+*) echo "usage: sound start|restart|default N|status|hotplug|codec-check|check [start|resume]"; exit 2;;
 esac

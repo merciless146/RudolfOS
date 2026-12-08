@@ -195,7 +195,10 @@ mkdir -p $XDG_RUNTIME_DIR && chown 1000:1000 $XDG_RUNTIME_DIR && chmod 700 $XDG_
 if [ -x /usr/bin/dbus-daemon ]; then
 	su -s /bin/sh rudolf -c "dbus-daemon --session --fork --nopidfile --address=unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
 fi
-# sound server (PulseAudio) for the desktop and Linux apps; Chromium falls back to ALSA without it
+# sound server (PulseAudio) for the desktop and Linux apps. 1.6.4 (docs/plan-1.6.4.md Part 19): `start` waits at most 3 s and
+# leaves the rest to the background (the server waited for and started again, the cards, the checks), so PULSE_SERVER is set
+# whether or not it answered yet: Chromium asks the server first, and an audio service of Chromium's that found none is
+# started again once it answers (sound's chrome_audio)
 st "session bus"
 /usr/lib/rudolf/sound start && export PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native
 st "sound"
@@ -777,7 +780,10 @@ while :; do
 	LASTW=$(date +%s); GRACE=0; MF0=0; BUSY_T=0; FRONT_T=0; WM0=desktop; DC0=$(desk_cpu); DBUSY=0; BS0=$LASTW
 	while kill -0 $B 2>/dev/null; do
 		for i in 1 2 3 4 5; do sleep 2; [ -e /run/rudolf/screen-restart ] || [ -e /run/rudolf/shell-switch ] && break; done
-		W=$(date +%s); if [ $((W - LASTW)) -gt 40 ]; then echo "$(date) woke after $((W - LASTW)) s - the desktop has 90 s to answer"; GRACE=$((W + 90)); fi; LASTW=$W
+		W=$(date +%s); if [ $((W - LASTW)) -gt 40 ]; then echo "$(date) woke after $((W - LASTW)) s - the desktop has 90 s to answer"; GRACE=$((W + 90))
+			# 1.6.4 (Part 19, item 2): the sound checked after sleep (the server, the cards, the default output), in the background
+			/usr/lib/rudolf/sound check resume </dev/null >/dev/null 2>&1 &
+		fi; LASTW=$W
 		if [ -e /run/rudolf/screen-restart ]; then rm -f /run/rudolf/screen-restart; display_restart; break; fi
 		webkit_trial_ok; native_trial_ok; desk_up_mark; sysext_ok; gpu_ok; gfx_auto_ok; chrome_card_ok; shell_switch_limit
 		# the desktop has handed its data over (or Settings changed): start the browser again, with the shell if it can.
