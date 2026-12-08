@@ -7,6 +7,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Native: **the start menu's scrollbar works** (the HP desktop's report: "the scroll bars on the start menu don't work, and
+  don't slide at all"): its arrows, its track and its thumb now scroll the list as on Chromium mode; it was only drawn.
 - The page: **Trusted Types, the desktop's own shell and the apps drawn in it** (1.6.4 Part 1, item 2): the page's
   window frames, menus and dialogs, WordPro's editor and its tables, Notey, the card games, Paint, the media player, the
   emulator and Quake windows, the clock and the widgets, Wi-Fi's network list and radios, the hardware check's steps,
