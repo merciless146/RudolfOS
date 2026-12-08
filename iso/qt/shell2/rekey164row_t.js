@@ -92,7 +92,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const nat = fs.readFileSync(path.join(__dirname, '../../sys/apps/settings_usr.c'), 'utf8'), sh = fs.readFileSync(path.join(__dirname, '../../sys/rudolf-native.c'), 'utf8');
   const js = fs.readFileSync(path.join(__dirname, '../../../desktop/rekey64.js'), 'utf8'), words = [...js.matchAll(/return\[[01],'([^']+)'\]/g)].map(m => m[1]);
   ok('23. native Settings says the same words in its row (settings_usr.c rekey_row)', words.length == 5 && words.every(w => nat.includes('"' + w + '"')) && /p_r2\("File key"\)/.test(nat) && nat.includes('"Make a new file key…"') && nat.includes('ask("storgo rekey")'), words);
-  ok('24. the native shell signs out for a page of one action ("pwr" "logout")', /!strcmp\(x, "logout"\)\) power\(x\)/.test(sh));
+  ok('24. the native shell opens "storgo rekey" (native_open_page\'s list) and signs out for a page of one action ("pwr" "logout")', /!strcmp\(x, "logout"\)\) power\(x\)/.test(sh) && /"fpother", "rekey", /.test(sh));
   await wait(1500); const tt = reps.filter(r => /trusted-types/.test(r['effective-directive'] || r['violated-directive'] || '')), mine = tt.filter(r => /File key|rkt|rks|rkdlg|Make a new/.test(r['script-sample'] || ''));
   ok('25. Trusted Types reported (CSP_TT): the page\'s other places are reported, the row\'s and the dialog\'s never', TTP && tt.length > 0 && !mine.length, [TTP, tt.length, mine.map(r => r['script-sample'])]);
   ok('26. no page errors', !errs.length, errs);
