@@ -64,6 +64,14 @@ Summary: Security hardening: every check run each week and before each beta, a p
   other app keeps its own bar, its buttons and menus being in it, and the switch says so. No choice hides Rudolf's title bar.
   Settings › Apps › Title bars lists each app's choice and can change or forget it. The window menu's "Title bar:" rows are now
   the ⋮'s.
+- Security: **the one encryption helper's writing modes** (1.6.4 Part 5, item 4, step 2; for Part 4's encryption at install
+  and Part 5's growing, nothing of it used yet). The drives helper's `drives-home` gains `crypt-make` (the installer: Rudolf
+  OS's partition made a LUKS2 volume, a recovery key of 48 digits made here in its own keyslot, each tried once),
+  `crypt-resize` (the volume made as large as its partition after a grow), `crypt-passphrase` (with the passphrase, or with the
+  recovery key when it is forgotten; the recovery key is always kept) and `crypt-test-recovery`. Each acts on RUDOLFDATA alone,
+  found by what it is: the drive's own GPT read (its checksums checked), the entry named RUDOLFDATA whose unique GUID is the
+  one recorded at install, and the kernel's partition that entry; for the running system, the partition under /persist's
+  LUKS2 mapping. Every key on standard input only, never in an argument, the environment or a log (strace in the tests).
 
 ## 1.6.3 (in progress)
 
