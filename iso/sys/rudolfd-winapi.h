@@ -569,6 +569,7 @@ static const char *const WINAPI_APPS[] = {   /* (1.6.2 Part 39) the native apps 
 	"fp/cancel",
 	"fp/status",
 	"fp/verify",
+	"fresh/switch",
 	"game/set",
 	"game/status",
 	"health",

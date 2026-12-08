@@ -1,6 +1,6 @@
 /*
  * rudolf-settings: Security Settings (base_v24.html secPanelS, with sec50.js's Firewall, vault50.js's Data encryption, sb28.js's Secure
- * Boot, devmode59.js's Developer mode, devlink40.js's Development link, sc60.js's Smart cards and otp60.js's Two-step sign-in).
+ * Boot, fresh64.js's Ask again before system changes (1.6.4), devmode59.js's Developer mode, devlink40.js's Development link, sc60.js's Smart cards and otp60.js's Two-step sign-in).
  * 1.6.3, docs/plan-1.6.3.md Part 3 (PR 8). As the page:
  * - Website blocking, Antivirus, System protection: a working copy of bd95sec, applied with the administrator's own password typed in
  *   Confirm (checked by rudolfd, desktop/admin, as the page checks it) from the footer; the activity log (bd95seclog) and quarantine
@@ -341,6 +341,31 @@ static void sb_sec(void)
 	p_label_named("sbt", p_msg_m(t, 0, 10, 13)); p_custom(brow_lay, r, 14, 0); g_free(own); rui_jfree(s); rui_jfree(inf);
 }
 
+/* ================================================================== Ask again before system changes (fresh64.js freshRow; 1.6.4, docs/plan-1.6.4.md
+   Part 12, item 2): rudolfd's switch (rudolfd-fresh.inc). Off: the administrator's prompt for this very request (rui_elevate_for: rudolfd's
+   one-time permission for "fresh/switch", sent with it), then fresh/switch?on=0; on: fresh/switch?on=1, which needs nothing */
+static GtkWidget *FRN;
+static void fresh_done(int on, RuiJ *j, const char *er)
+{
+	if (j) { set_notify("Security", on ? "System changes ask for an administrator again." : "System changes no longer ask again.", !on); char *l = g_strdup_printf("%s turned %s asking again before system changes", ME, on ? "on" : "off"); set_log_evt("sys", l); g_free(l); }
+	else set_notify("Security", er && *er ? er : "It could not be changed.", 1);
+	rui_jfree(j); redraw();
+}
+static void fresh_off_go(int ok, void *d) { (void)d; if (ok != 1) return; char er[300] = ""; RuiJ *j = post_body("fresh/switch?on=0", NULL, er, sizeof er); fresh_done(0, j, er); }
+static void on_fresh(int on, void *d)
+{
+	(void)d; rui_check_set(FRN, !on); if (!set_admin()) return;
+	if (on) { char er[300] = ""; RuiJ *j = post_body("fresh/switch?on=1", NULL, er, sizeof er); fresh_done(1, j, er); return; }
+	set_note("elevate Stop asking again before system changes"); rui_elevate_for(SW, "Stop asking again before system changes", "fresh/switch", fresh_off_go, NULL);
+}
+static void fresh_sec(void)
+{
+	RuiJ *s = get("fresh/switch"); RuiJ *v = s ? rui_jprop(s, "on") : NULL; int have = v && rui_jtype(v) == 1, on = have && jb(s, "on");
+	p_h4("System changes"); Cell *c = p_r2("Ask again"); FRN = c_check(c, "Ask again before system changes", on, on_fresh, NULL); p_label_named("frsw", FRN); if (!set_admin() || !have) gtk_widget_set_sensitive(FRN, FALSE);
+	c_line(c, 0); p_label_named("frs", c_msg(c, !have ? "not available" : on ? "Installing, erasing a drive, keys, Secure Boot, updates and the development link each ask for an administrator's password again, even right after another change, and Rudolf OS checks the answer itself."
+		: "Off ⚠ a recent administrator's approval is enough for a system change, as before.", 0)); rui_jfree(s);
+}
+
 /* ================================================================== Developer mode (devmode59.js's): its card (.sysucard) */
 typedef struct { GtkWidget *a; char *b, *m; int warn; } Card;
 static double card_lay(void *d, double x, double y, double w) { Card *c = d; double h = 15 + 4 + s_lines(c->m, 13, 400, w - 4 - 1 - 20, NULL) * 15 + 18; p_place(c->a, x, y, w, h); return h; }
@@ -500,6 +525,6 @@ void page_sec(void)
 {
 	if (!SEC_LOADED || !sec_dirty()) { sec_load(&SECC); if (!SEC_LOADED || !sec_dirty()) sec_copy(&SECW, &SECC); SEC_LOADED = 1; }
 	rui_jfree(QUARO); QUARO = set_ls_get("bd95quar"); QN = X(QUARO) && rui_jtype(X(QUARO)) == 4 ? rui_jlen(X(QUARO)) : 0; rui_jfree(SLOGO); SLOGO = set_ls_get("bd95seclog");
-	p_h3("Security Settings"); top_sec(); fw_sec(); vault_sec(); web_sec(); av_sec(); quar_log_sec(); sb_sec(); sc_sec(); otp_sec(); dev_line();
+	p_h3("Security Settings"); top_sec(); fw_sec(); vault_sec(); web_sec(); av_sec(); quar_log_sec(); sb_sec(); fresh_sec(); sc_sec(); otp_sec(); dev_line();
 	if (set_admin()) p_footer(sec_dirty, foot);
 }

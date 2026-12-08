@@ -12,6 +12,8 @@ from urllib.parse import unquote as monunq
 PORT = int(sys.argv[1]); D = sys.argv[2]; HERE = os.path.dirname(os.path.abspath(__file__))
 WWW = os.path.join(HERE, '../../www'); TOK = 'tok160same'; LOCK = threading.Lock()
 ST = {'locked': False}
+FPT = {}   # (fp/verify's one-time answers given, DIR/fpok)
+FRESH = {}   # (1.6.4 Part 12: the one-time permissions given: grant -> the request it is for)
 def rd(n, d=None):
     try: return open(os.path.join(D, n), 'rb').read()
     except OSError: return d
@@ -266,9 +268,28 @@ class H(http.server.BaseHTTPRequestHandler):
                 if r and r.group(1).startswith('-'): x = x[int(r.group(1)):]
                 elif r: x = x[int(r.group(1)):(int(r.group(2)) + 1 if r.group(2) else None)]
                 return self.send(206 if r else 200, x, 'application/octet-stream')
-        if w == 'desktop/admin' and m == 'POST':   # (1.6.2 Part 39: an administrator's permission, as rudolfd-desktop.inc checks it)
-            o = json.loads(b or b'{}'); k = KEYS.get('Ann')
-            return self.j({'ok': True, 'message': 'allowed'}) if k and o.get('n') == 'Ann' and o.get('p') == k['pw'] else self.err(403, 'Wrong password.')
+        if w == 'fp/verify' and m == 'POST' and rd('fpok') is not None:   # (1.6.4 Part 12, settings_t.js S12b: DIR/fpok, a finger recognised, its one-time answer)
+            t = os.urandom(16).hex(); FPT[t] = 1; return self.j({'ok': True, 't': t})
+        if w in ('desktop/admin', 'fresh/grant') and m == 'POST':   # (1.6.2 Part 39: an administrator's permission, as rudolfd-desktop.inc checks it)
+            o = json.loads(b or b'{}'); k = KEYS.get('Ann'); f = o.get('for') if w == 'desktop/admin' else monunq(q.partition('for=')[2].split('&')[0])
+            fp = str(o.get('p') or '').startswith('fp:') and FPT.pop(o['p'][3:], None)   # (a finger's one-time answer, fp/verify's "t": once)
+            if not (k and o.get('n') == 'Ann' and (fp or o.get('p') == k['pw'])): return self.err(403, 'Wrong password.')
+            if not f: return self.j({'ok': True, 'message': 'allowed'})
+            # (1.6.4 Part 12: with "for", or fresh/grant?for=: rudolfd-fresh.inc's one-time permission for that request, kept in FRESH)
+            g = os.urandom(32).hex(); FRESH[g] = f; return self.j({'ok': True, 'message': 'allowed', 'grant': g, 'for': f, 'ttl': 120})
+        # (1.6.4 Part 12: Settings › Security › Ask again before system changes: the switch as rudolfd-fresh.inc keeps it (DIR/fresh-off when
+        # off); its off refused without a permission for "fresh/switch" itself, on needing nothing; DIR/fresh-log: what each change carried).
+        # Only with DIR/fresh (settings_t.js): without it, answered as an older rudolfd's, as before, so the other tests' prompts are unchanged)
+        if w == 'fresh/switch' and rd('fresh') is not None:
+            if m == 'GET': return self.j({'ok': True, 'on': rd('fresh-off') is None})
+            on = (re.findall(r'(?:^|&)on=([^&]*)', q) or [''])[0][:1] == '1'; g = self.headers.get('X-Rudolf-Fresh'); was = FRESH.pop(g, None) if g else None
+            with LOCK: open(os.path.join(D, 'fresh-log'), 'a').write('switch on=%d %s\n' % (on, ('with ' + (was or 'unknown')) if g else 'without'))
+            if not on and rd('fresh-off') is None and was != 'fresh/switch':
+                return self.j({'ok': False, 'error': 'An administrator must allow this first.', 'fresh': 'fresh/switch', 'why': 'Stop asking again before system changes'}, 403)
+            if on:
+                if rd('fresh-off') is not None: os.unlink(os.path.join(D, 'fresh-off'))
+            else: open(os.path.join(D, 'fresh-off'), 'w').write('off\n')
+            return self.j({'ok': True, 'message': 'on' if on else 'off'})
         if w == 'desktop/accounts':
             acc = (sget(data, 'bd95user') or {}).get('accts', [])
             last = max(acc, key=lambda a: a.get('last', 0))['id'] if acc else ''
