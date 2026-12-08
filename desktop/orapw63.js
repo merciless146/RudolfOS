@@ -40,11 +40,11 @@ function opwBar(w, tid) {
     const at = W.body.querySelector('.ofind') || W.body.querySelector('.obm'); if (at) at.after(b); else W.body.prepend(b);
     OPW.bars.set(W, b);
   }
-  clearInterval(b._iv); b.hidden = false; b.dataset.tid = tid; b.innerHTML = '';
+  clearInterval(b._iv); b.hidden = false; b.dataset.tid = tid; b.replaceChildren();
   b._iv = setInterval(() => { const t = RT.get(tid); let on = false; try { on = !!(t && t.shown()) } catch (e) {} if (!t || !b.isConnected) { opwHide(b); return } b.hidden = !on }, 500);
   return b;
 }
-function opwHide(b) { if (!b) return; clearInterval(b._iv); b.hidden = true; b.innerHTML = ''; delete b.dataset.tid }
+function opwHide(b) { if (!b) return; clearInterval(b._iv); b.hidden = true; b.replaceChildren(); delete b.dataset.tid }
 const opwBtn = (t, f, pri) => { const e = document.createElement('button'); e.textContent = t; if (pri) e.className = 'pri'; e.onclick = f; return e };
 const opwText = (t, cls) => { const e = document.createElement('span'); e.textContent = t; if (cls) e.className = cls; return e };
 /* a sign-in sent: "Save your password for HOST?" (or Update), unless it is kept already as it is, or the site is marked Never */
@@ -59,9 +59,9 @@ async function opwSave(tid, w, o) {
   b.append(opwText('🔑'), opwText((had ? 'Update your saved password for ' : 'Save your password for ') + host + (user ? ' (' + user + ')' : '') + '?', 'opwq'));
   if (opwPuny(o.origin)) b.append(opwText('This address is written with letters of other alphabets (' + host + '): check it is the site you meant.', 'opwwarn'));
   b.append(opwBtn(had ? 'Update' : 'Save', async () => {
-    try { await rdPost('oracle/pw/set', opwBody(o.origin, user, pw)); b.innerHTML = ''; b.append(opwText('🔑 Saved in your keyring, for ' + host + ' only.', 'opwq')); setTimeout(() => { if (b.dataset.tid == tid) opwHide(b) }, 3000);
+    try { await rdPost('oracle/pw/set', opwBody(o.origin, user, pw)); b.replaceChildren(); b.append(opwText('🔑 Saved in your keyring, for ' + host + ' only.', 'opwq')); setTimeout(() => { if (b.dataset.tid == tid) opwHide(b) }, 3000);
       try { logEvt('sys', `${USER.n} saved a password for ${host} in Oracle`) } catch (e) {} }
-    catch (e) { b.innerHTML = ''; b.append(opwText('🔑 Not saved: ' + e.message, 'opwerr'), opwBtn('Close', () => opwHide(b))) } }, true),
+    catch (e) { b.replaceChildren(); b.append(opwText('🔑 Not saved: ' + e.message, 'opwerr'), opwBtn('Close', () => opwHide(b))) } }, true),
     opwBtn('Never for this site', () => { if (!S.opwNever.includes(o.origin)) { S.opwNever.push(o.origin); S.opwNever = S.opwNever.slice(-500); persistS() } opwHide(b) }),
     opwBtn('Not now', () => opwHide(b)));
 }
@@ -81,11 +81,11 @@ async function opwFocus(tid, w, o) {
     L.forEach((x, i) => { const op = document.createElement('option'); op.value = i; op.textContent = x.user || '(no user name)'; sel.appendChild(op) });
     b.append(sel, opwBtn('Fill', async () => {
       const x = L[+sel.value]; if (!x) return;
-      let g; try { g = await rdPost('oracle/pw/get', opwBody(x.origin, x.user)) } catch (e) { b.innerHTML = ''; b.append(opwText('🔑 ' + e.message, 'opwerr'), opwBtn('Close', () => opwHide(b))); return }
+      let g; try { g = await rdPost('oracle/pw/get', opwBody(x.origin, x.user)) } catch (e) { b.replaceChildren(); b.append(opwText('🔑 ' + e.message, 'opwerr'), opwBtn('Close', () => opwHide(b))); return }
       opwFill(tid, x.origin, x.user, g.pw, false, b); g = null }, true));
   }
   if (o.newpw) b.append(opwBtn('Use a strong password', () => {
-    const p = opwStrong(); b.innerHTML = '';
+    const p = opwStrong(); b.replaceChildren();
     b.append(opwText('🔑 A strong password for ' + host + ':', 'opwq'), opwText(p, 'opwgen'),
       opwBtn('Use it', () => opwFill(tid, o.origin, '', p, true, b), true), opwBtn('Another', () => { opwHide(b); opwFocus(tid, w, Object.assign({}, o, {again: 1})) }), opwBtn('Not now', () => opwHide(b)));
   }));
@@ -101,7 +101,7 @@ function opwFill(tid, origin, user, pw, gen, b) {
 function opwFilled(o) {
   const b = OPW_FILL.get(+o.id); OPW_FILL.delete(+o.id); if (!b) return;
   if (o.r == 'ok') { opwHide(b); return }
-  b.innerHTML = ''; b.append(opwText(o.r == 'origin' ? '🔑 The page is no longer that site: nothing was filled.' : '🔑 No password field to fill on this page.', 'opwerr'), opwBtn('Close', () => opwHide(b)));
+  b.replaceChildren(); b.append(opwText(o.r == 'origin' ? '🔑 The page is no longer that site: nothing was filled.' : '🔑 No password field to fill on this page.', 'opwerr'), opwBtn('Close', () => opwHide(b)));
 }
 /* the shell's events for a tab (tabs26.js) */
 function opwEvent(tid, w, ev, m) {
@@ -113,7 +113,7 @@ function opwEvent(tid, w, ev, m) {
 function opwAsk(reason) {
   return new Promise(res => {
     const o = document.createElement('div'); o.className = 'rmodal';
-    o.innerHTML = `<div class='rmbox' role='alertdialog' aria-label='Your password'><h3>🔑 Your password</h3><p class='rmr'></p><div class='r2'><label>Password</label><input class='ep' autocomplete='off'></div><div class='rmmsg'></div><div class='rmb'><button class='en'>Cancel</button> <button class='ey pri'>OK</button></div></div>`;
+    o.innerHTML = ttUi`<div class='rmbox' role='alertdialog' aria-label='Your password'><h3>🔑 Your password</h3><p class='rmr'></p><div class='r2'><label>Password</label><input class='ep' autocomplete='off'></div><div class='rmmsg'></div><div class='rmb'><button class='en'>Cancel</button> <button class='ey pri'>OK</button></div></div>`;
     o.querySelector('.rmr').textContent = reason; o.querySelector('label').textContent = 'Password of ' + USER.n;
     const P = typeof maskInput == 'function' ? maskInput(o.querySelector('.ep')) : {get: () => o.querySelector('.ep').value};
     document.body.appendChild(o); setTimeout(() => o.querySelector('.ep').focus(), 30);
@@ -127,11 +127,11 @@ function opwAsk(reason) {
 async function opwWindow() {
   if (window.__opwW && wins.includes(__opwW)) { __opwW.focus(); __opwW.draw(); return __opwW }
   const W = window.__opwW = win('Passwords - Oracle', '🔑', 620, 440); W.body.classList.add('opwwin');
-  W.body.innerHTML = `<div class='opwtop'><b>Oracle's saved passwords</b><span class='msg'>Kept in your account's keyring, locked when you sign out. Each one is offered only on its own site, after you click Fill.</span></div><div class='opwl'></div><h4 class='sh4'>Never saved for</h4><div class='opwn'></div>`;
+  W.body.innerHTML = ttUi`<div class='opwtop'><b>Oracle's saved passwords</b><span class='msg'>Kept in your account's keyring, locked when you sign out. Each one is offered only on its own site, after you click Fill.</span></div><div class='opwl'></div><h4 class='sh4'>Never saved for</h4><div class='opwn'></div>`;
   const L = W.body.querySelector('.opwl'), Nv = W.body.querySelector('.opwn');
   const draw = W.draw = async () => {
     if (!opwAllowed({})) { L.textContent = typeof USER != 'undefined' && USER && USER.r == 'guest' ? 'Guest keeps no passwords.' : 'Saved passwords need Rudolf OS itself and a signed-in account.'; Nv.textContent = ''; return }
-    L.textContent = 'Loading…'; const items = await opwList(); L.innerHTML = '';
+    L.textContent = 'Loading…'; const items = await opwList(); L.replaceChildren();
     if (!items.length) L.textContent = 'No passwords saved yet. When you sign in to a site in Oracle, it asks whether to save the password.';
     items.sort((a, b) => a.origin.localeCompare(b.origin) || a.user.localeCompare(b.user)).forEach(x => {
       const r = document.createElement('div'); r.className = 'opwrow';
@@ -148,7 +148,7 @@ async function opwWindow() {
           try { await rdPost('oracle/pw/del', opwBody(x.origin, x.user)); draw() } catch (e) { notify('Oracle', e.message, {kind: 'error'}) } }));
       L.appendChild(r);
     });
-    Nv.innerHTML = ''; if (!S.opwNever.length) Nv.textContent = 'No sites.';
+    Nv.replaceChildren(); if (!S.opwNever.length) Nv.textContent = 'No sites.';
     S.opwNever.forEach(o => { const r = document.createElement('div'); r.className = 'opwrow'; r.append(opwText(opwHost(o), 'opwsite'), opwBtn('Remove', () => { S.opwNever = S.opwNever.filter(x => x != o); persistS(); draw() })); Nv.appendChild(r) });
   };
   draw(); return W;

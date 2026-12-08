@@ -35,10 +35,10 @@ function wpExtend(W,MENUS,K){const ed=()=>K.ed,root=()=>K.root,esc=s=>String(s).
  function showComments(on){const mid=K.q('.wp-mid');if(!mid)return;if(on===undefined)on=!st.cmp;if(!on){st.cmp&&st.cmp.remove();st.cmp=null;return}
   if(!st.cmp){st.cmp=document.createElement('div');st.cmp.className='wp-cmp';mid.appendChild(st.cmp)}drawComments()}
  function drawComments(){if(!st.cmp)return;const L=[...ed().querySelectorAll('.wp-cm')];
-  st.cmp.innerHTML=`<div class='wp-cmh'><b>Comments (${L.length})</b><button class='x' title='Close'>✕</button></div>`+(L.length?'':`<p class='msg'>No comments yet. Select some text and choose Review → New comment.</p>`);
+  st.cmp.innerHTML=ttUi`<div class='wp-cmh'><b>Comments (${L.length})</b><button class='x' title='Close'>✕</button></div>${L.length?'':ttUi`<p class='msg'>No comments yet. Select some text and choose Review → New comment.</p>`}`;
   st.cmp.querySelector('.x').onclick=()=>showComments(false);
   L.forEach(sp=>{const d=document.createElement('div');d.className='wp-cmi';const t=new Date(sp.dataset.t||Date.now());
-   d.innerHTML=`<div class='wp-cma'>${esc(sp.dataset.a||'')} · ${t.toLocaleDateString()}</div><div class='wp-cmq'>“${esc(sp.textContent.slice(0,60))}”</div><div class='wp-cmt'></div><div class='wp-cmb'><button class='e'>Edit</button><button class='d'>Resolve</button></div>`;
+   d.innerHTML=ttUi`<div class='wp-cma'>${sp.dataset.a||''} · ${t.toLocaleDateString()}</div><div class='wp-cmq'>“${sp.textContent.slice(0,60)}”</div><div class='wp-cmt'></div><div class='wp-cmb'><button class='e'>Edit</button><button class='d'>Resolve</button></div>`;
    d.querySelector('.wp-cmt').textContent=sp.dataset.c||'';
    d.onclick=e=>{if(e.target.tagName=='BUTTON')return;const r=document.createRange();r.selectNodeContents(sp);const s=getSelection();s.removeAllRanges();s.addRange(r);sp.scrollIntoView({block:'center'})};
    d.querySelector('.e').onclick=()=>dlg('Edit comment',`<textarea class='wpc-t' rows='4' style='width:100%;box-sizing:border-box'>${esc(sp.dataset.c||'')}</textarea>`,[['Cancel'],['Save',o=>{sp.dataset.c=o.querySelector('.wpc-t').value;sp.title=sp.dataset.c;K.touch();drawComments()},1]]);
@@ -58,7 +58,7 @@ function wpExtend(W,MENUS,K){const ed=()=>K.ed,root=()=>K.root,esc=s=>String(s).
  function goalDlg(){const m=K.meta;dlg('Word count goal',`<label>Target number of words <input type='number' class='g' min='0' step='50' value='${m.goal||''}' style='width:110px'></label><p class='msg'>Progress is shown in the status bar. Leave empty to remove the goal.</p>`,[['Cancel'],['Set goal',o=>{const v=+o.querySelector('.g').value||0;if(v)m.goal=v;else delete m.goal;st.goalHit=false;K.touch();goalUpd()},1]])}
  function goalUpd(){const sb=K.q('.wp-sb');if(!sb)return;let g=sb.querySelector('.wp-goal');const m=K.meta;if(!m.goal){g&&g.remove();return}
   if(!g){g=document.createElement('span');g.className='wp-goal';g.title='Word count goal (Review → Word count goal)';g.onclick=goalDlg;const ref=sb.querySelector('.sc');ref?ref.after(g):sb.appendChild(g)}
-  const n=K.words(K.docText()),pc=Math.min(100,Math.round(n/m.goal*100));g.innerHTML=`<i style='width:${pc}%'></i><span>${n} / ${m.goal}</span>`;g.classList.toggle('done',pc>=100);
+  const n=K.words(K.docText()),pc=Math.min(100,Math.round(n/m.goal*100));g.innerHTML=ttUi`<i style='width:${pc}%'></i><span>${n} / ${m.goal}</span>`;g.classList.toggle('done',pc>=100);
   if(pc>=100&&!st.goalHit){st.goalHit=true;try{W.notey&&W.notey.visible()&&W.notey.say(`You reached your goal of <b>${m.goal}</b> words!`,[['Thanks!',()=>W.notey.hide()]],{mood:'happy',passive:true,ms:8000})}catch(e){}}}
  /* ---------- version history (kept for every save) ---------- */
  const vkey=()=>'wpv:'+(K.path?K.path.join('\\'):'');
@@ -79,8 +79,8 @@ function wpExtend(W,MENUS,K){const ed=()=>K.ed,root=()=>K.root,esc=s=>String(s).
  /* ---------- view modes ---------- */
  let focusStyle=null;function focusMode(on){st.focus=on===undefined?!st.focus:on;root().classList.toggle('wp-focusm',st.focus);if(!focusStyle){focusStyle=document.createElement('style');root().appendChild(focusStyle)}if(!st.focus)focusStyle.textContent='';else focusCur();if(st.focus)K.say('Focus mode — press Esc to leave.');K.layout()}
  function focusCur(){if(!st.focus||!focusStyle)return;const r=selRange(),b=r&&topBlock(r.startContainer);const i=b?[...ed().children].indexOf(b)+1:1;focusStyle.textContent=`.wp-focusm .wp-ed>*:not(:nth-child(${i})){opacity:.28}`}
- function readingMode(){const o=document.createElement('div');o.className='wp-readm';o.innerHTML=`<div class='wp-readb'><button class='x'>✕ Close reading view</button><button class='a'>A−</button><button class='b'>A+</button></div><article></article>`;
-  const a=o.querySelector('article');a.innerHTML=ed().innerHTML;a.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));let fs=19;a.style.fontSize=fs+'px';
+ function readingMode(){const o=document.createElement('div');o.className='wp-readm';o.innerHTML=ttUi`<div class='wp-readb'><button class='x'>✕ Close reading view</button><button class='a'>A−</button><button class='b'>A+</button></div><article></article>`;
+  const a=o.querySelector('article');a.replaceChildren(...[...ed().childNodes].map(n=>n.cloneNode(true)));a.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));let fs=19;a.style.fontSize=fs+'px';
   o.querySelector('.a').onclick=()=>{fs=Math.max(13,fs-2);a.style.fontSize=fs+'px'};o.querySelector('.b').onclick=()=>{fs=Math.min(34,fs+2);a.style.fontSize=fs+'px'};
   const close=()=>{o.remove();ed().focus()};o.querySelector('.x').onclick=close;o.tabIndex=-1;o.addEventListener('keydown',e=>{if(e.key=='Escape'){e.stopPropagation();close()}});root().appendChild(o);o.focus()}
  const applyView=()=>{const sh=K.sheet;root().classList.toggle('wp-lnm',!!st.ln);if(sh){if(K.meta.wm)sh.dataset.wm=K.meta.wm;else delete sh.dataset.wm}};

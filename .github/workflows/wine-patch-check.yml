@@ -55,19 +55,26 @@ jobs:
           # the build tree: where Debian's rules ran configure (the wine wrapper beside server/wineserver)
           B=$(dirname "$(find "$PWD" -path '*/server/wineserver' -type f | head -1)")/..; B=$(cd "$B" && pwd)
           echo "$B" > /tmp/builddir; echo "build tree: $B"; "$B/wine" --version
-          T=$(find "$B" -path '*x86_64-windows/gdi32_test.exe' | head -1)
-          if [ -z "$T" ]; then
-            # Debian configures with --disable-tests: configure the same tree again with Debian's own options but that one,
-            # and make only the font tests' program (everything else it needs is built already)
-            cd "$B"; A=$(./config.status --config | sed "s/'\?--disable-tests'\?//g"); echo "configure $A"
-            eval "./configure $A" >/tmp/reconf.log 2>&1 || { tail -30 /tmp/reconf.log; exit 1; }
-            make -j"$(nproc)" dlls/gdi32/tests/x86_64-windows/gdi32_test.exe >/tmp/tests.log 2>&1 || { tail -30 /tmp/tests.log; exit 1; }
-            T=$B/dlls/gdi32/tests/x86_64-windows/gdi32_test.exe
-          fi
-          echo "$T" > /tmp/gdi32test; echo "font tests: $T"
       - name: "negavg_t.sh: patch 0001, upright with Rudolf's Wine"
         run: B=$(cat /tmp/builddir); WINE=$B/wine WINESERVER=$B/server/wineserver EXPECT=upright sh iso/wine/tests/negavg_t.sh
       - name: "negavg_t.sh: mirrored with Debian's own (the test sees the fault)"
         run: WINE=/usr/lib/wine/wine64 EXPECT=mirrored sh iso/wine/tests/negavg_t.sh
+      - name: Wine's own font tests' program, from the same upstream release
+        run: |
+          # Debian's repack builds no tests and has none of their makefile rules (configured again without --disable-tests,
+          # make still had no rule for dlls/gdi32/tests): build gdi32_test.exe from WineHQ's own release of the same version.
+          # It is a Windows program; the same one runs in both Wines.
+          apt-get install -y -qq --no-install-recommends curl ca-certificates >/dev/null
+          V=$(cd "$(cat /tmp/srcdir)" && dpkg-parsechangelog -S Version | sed 's/^[0-9]*://; s/~repack.*//; s/-[^-]*$//; s/~rc/-rc/')
+          echo "upstream: wine-$V"
+          mkdir -p /up && curl -fsSL "https://codeload.github.com/wine-mirror/wine/tar.gz/refs/tags/wine-$V" | tar xz -C /up
+          mkdir -p /upbuild && cd /upbuild
+          /up/wine-wine-$V/configure --enable-win64 --without-x --without-gstreamer --without-pulse --without-alsa --without-cups \
+            --without-sane --without-gphoto --without-v4l2 --without-krb5 --without-netapi --without-opencl --without-pcap \
+            --without-usb --without-vulkan --without-wayland --without-dbus --without-gnutls --without-capi --without-udev \
+            --without-unwind --without-sdl --without-osmesa --without-opengl --without-xcomposite >/tmp/upconf.log 2>&1 \
+            || { tail -30 /tmp/upconf.log; exit 1; }
+          make -j"$(nproc)" dlls/gdi32/tests/x86_64-windows/gdi32_test.exe >/tmp/uptests.log 2>&1 || { tail -30 /tmp/uptests.log; exit 1; }
+          ls -la dlls/gdi32/tests/x86_64-windows/gdi32_test.exe
       - name: Wine's own font tests, Debian's Wine and Rudolf's
-        run: sh iso/wine/tests/fonttests.sh "$(cat /tmp/gdi32test)" /usr/lib/wine/wine64 "$(cat /tmp/builddir)/wine"
+        run: sh iso/wine/tests/fonttests.sh /upbuild/dlls/gdi32/tests/x86_64-windows/gdi32_test.exe /usr/lib/wine/wine64 "$(cat /tmp/builddir)/wine"

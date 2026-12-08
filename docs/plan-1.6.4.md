@@ -94,6 +94,12 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    file's entries in `htmlsinks.json` marked converted, its tests passing with Trusted Types **reported** (`CSP_TT=1`) and
    reporting nothing for that file. The files touching documents and the network first (WordPro, mail, Oracle's reader,
    Notepad, File Explorer's previews, the Office apps), then the rest.
+   **In progress, Freebuff** (2026-12-08; PR #1147, branch `tt164-conv-1`): the first 120 places, in 14 files — WordPro
+   (`wp25`, `wplinks59`), Notey (`notey45`, `notey25`), mail (`mail25`), Oracle's saved passwords (`orapw63`) and reader
+   (`orareader61`: three of four; its frame's own document is left until a helper can make it, `ttParse`/`ttDoc` there
+   would drop its nonce'd scripts), File Explorer's previews (`files25`), the Office apps (`office45`, `spro45`, `ppro45`,
+   `pprof45`), Messages (`messages60`) and Archive Manager (`dlzip61`). `htmlsinks.py --tt`: 1,048 → 928 to convert;
+   `htmlsinks.py --update` ran (553 reviewed in 114 files). Claude reviews before the merge.
 3. **Enforced** in Chromium (`require-trusted-types-for 'script'` in the page's policy) once every file is converted and the whole
    page-test suite reports nothing; a test that an `innerHTML` with a plain string is refused. Lite and Native (WebKit) have no
    Trusted Types: `htmlsinks.py` stays their check, and a new unconverted sink fails `deadcheck.py` on every engine.
@@ -123,9 +129,12 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    Blitzen's 25 and what it looks up (`blitzknow60`) 7: 269 claimed, `htmlsinks.py --tt` leaves 3 in `base_v24.html`
    (Oracle's web frames and the note and saved-page previews, which wait for a reviewed frame helper, item 4). Claude
    reviews before the merge.
+   **In progress, Freebuff** (2026-12-08; branch `tt164-conv-2`): the app windows' 86 places — `apps25a`, `apps25b`,
+   `apps57`, `apps30` — after the document and network files' 120 (`tt164-conv-1`). `htmlsinks.py --tt`: 928 left
+   before this batch, 844 after it (86 claimed; 84 converted, 2 in `apps25a`'s `.RAPP` sample source text, which runs
+   in its own frame and keeps its own policy, Part 1 item 4). Claude reviews before the merge.
    **In progress, Freebuff** (2026-12-08; branch `tt164-conv-3`): Settings' 43 places, Task Manager's 25 and the shell's 23 —
    91 claimed, `htmlsinks.py --tt` 964 left before the batch, 873 after it. Claude reviews before the merge.
-   Claude reviews before the merge.
 
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this
@@ -973,8 +982,11 @@ plain words, everywhere the network is shown.
    #1146, branch `noinet164-desk`): the page's `desktop/noinet64.js` (with `net31.js`'s "limited" look for the icon, its amber "!"
    over amber bars, and `netportal63.js` keeping `why` and the network), Native's taskbar, pop-up and Weather widget in
    `rudolf-native.c` (the same words; Check again posts `net/portal?check=1` and reads the network again every 2 s), and
-   rudolf-settings' Network page (`settings_net.c` `noinet_part`): the line "Connected to NAME, no internet." and the reason at the
-   page's top, with Check again. The notification is the page's (the desktop page, or Native's service page, as netportal63.js's),
+   rudolf-settings' Network page (`settings_net.c` `noinet_part`): the line "Connected, no internet." and the reason at the
+   page's top, with Check again (the network itself is named just below it, in Wi-Fi). **Follow-up PR** (track E's re-check,
+   2026-12-08): #1146 put rudolf-settings 4 KB over its 1 MB budget (the Native apps check's settings job: 1,052,104 bytes stripped;
+   it was 1,048,008, 568 bytes under, before). The Settings line no longer names the network, on the page as in rudolf-settings, and
+   `noinet_part` keeps its words out of the relocated data: 1,048,008 bytes again, the code 72 bytes short of the next page. The notification is the page's (the desktop page, or Native's service page, as netportal63.js's),
    once per network that loses the internet or is joined without it (said again only after the internet came back or for another
    network), opening Settings › Network. Tests: `iso/qt/shell2/noinet164_page_t.js` 13/13 (the page: icon, tooltip, one
    notification, the four reasons' lines, Check again, the check off, no reason, the sign-in window open, Weather, Settings);
