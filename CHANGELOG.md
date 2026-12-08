@@ -7,6 +7,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- The page: **Trusted Types, the app windows** (1.6.4 Part 1, item 2): Task Manager, Startup, the image, PDF, Code
+  Editor and Archive windows, the App Store, Calendar, Contacts, Clock, Weather, Camera, Characters, Help, Event Viewer,
+  Font Viewer and the app dialogs now build their markup with the page's reviewed policies (desktop/tt64.js) instead of
+  plain strings: 84 places, `htmlsinks.py --tt` 1,048 → 964 on this branch. Two places in a `.RAPP` sample app's own
+  source text stay as they are: that code runs in its own frame, which has no policies (Part 1, item 4).
 - Accounts: **User Settings › Sign-in options › File key, "Make a new file key…"** (1.6.4 Part 8, item 2), on the page and in
   the native Settings: what it does and cannot do, the space it needs, your password (and a touch when your keys are required),
   then you are signed out and your files move under the new key at your next sign-in.

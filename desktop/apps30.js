@@ -15,7 +15,7 @@ function appDownloadNote(s,ssid,metered,free){if(!s||!s.ok)return null;const tot
  if(s.link=='wifi'&&total>APP_WIFI_ASK)return{text:`About ${appGB(total)} to download over Wi-Fi${ssid?' ('+ssid+')':''}${s.runtimeDownload?', including the '+appGB(s.runtimeDownload)+' runtime it shares with other apps':''}.${space} It can take a while; if the connection drops, the download continues when it comes back. Download it now?`};
  return null}
 function appAskDlg(title,text,goLabel,stop){return new Promise(res=>{const o=document.createElement('div');o.className='natdlg';
- o.innerHTML=`<div class='natbox' role='dialog' aria-modal='true' aria-labelledby='apdt'><h3 id='apdt'></h3><p class='apdp'></p><div class='stbtn' style='justify-content:flex-end'><button class='c'>${stop?'OK':'Not now'}</button>${stop?'':`<button class='pri g'>${goLabel}</button>`}</div></div>`;
+ o.innerHTML=ttUi`<div class='natbox' role='dialog' aria-modal='true' aria-labelledby='apdt'><h3 id='apdt'></h3><p class='apdp'></p><div class='stbtn' style='justify-content:flex-end'><button class='c'>${stop?'OK':'Not now'}</button>${stop?'':ttUi`<button class='pri g'>${goLabel}</button>`}</div></div>`;
  o.querySelector('h3').textContent=title;o.querySelector('.apdp').textContent=text;
  const done=v=>{o.remove();res(v)};o.querySelector('.c').onclick=()=>done(false);const g=o.querySelector('.g');if(g)g.onclick=()=>done(true);
  o.onkeydown=e=>{if(e.key=='Escape')done(false)};document.body.appendChild(o);(g||o.querySelector('.c')).focus()})}
