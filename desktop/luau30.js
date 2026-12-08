@@ -28,7 +28,7 @@ onmessage=async e=>{const m=e.data;try{
   if(m.warm){postMessage({id:m.id,warm:true});return}
   out='';const [s,n]=str(m.src);const k=inst.exports.rl_check(s,n,m.strict?1:0);inst.exports.rl_free(s);postMessage({id:m.id,count:k,out})}
 }catch(x){postMessage({id:m.id,crash:String(x&&x.message||x),out})}}`;
-function luauWorker(){return new Worker(URL.createObjectURL(new Blob([LUAU_WORKER],{type:'text/javascript'})))}
+function luauWorker(){return new Worker(ttUrl(URL.createObjectURL(new Blob([LUAU_WORKER],{type:'text/javascript'}))))}
 async function luauFetch(name,bin){if(LUAU.files[name])return LUAU.files[name];const r=await fetch(LUAU_LIB()+name);if(!r.ok)throw new Error(name+': HTTP '+r.status);
  return LUAU.files[name]=bin?await r.arrayBuffer():await r.text()}
 async function luauModule(){if(!LUAU.mod)LUAU.mod=luauFetch('luau.wasm',true).then(b=>WebAssembly.compile(b)).catch(e=>{LUAU.mod=null;throw e});return LUAU.mod}

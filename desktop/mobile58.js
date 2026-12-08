@@ -35,4 +35,4 @@ if(RD){setTimeout(mtrPoll,5000);setInterval(mtrPoll,120000)}
 /* 1.5.8 (plan 7.5): the browser build (no rudolfd) as a web app on a phone or tablet: "Add to home screen" opens it
    full screen, and it opens offline (rudolf-sw.js keeps the page and its files). Never on an installed Rudolf OS. */
 if(!RD&&'serviceWorker' in navigator&&(location.protocol=='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname)))
- addEventListener('load',()=>{navigator.serviceWorker.register('rudolf-sw.js').catch(e=>console.warn('web app:',e.message))});
+ addEventListener('load',()=>{navigator.serviceWorker.register(ttUrl('rudolf-sw.js')).catch(e=>console.warn('web app:',e.message))});

@@ -27,8 +27,9 @@ ok "3. a report carrying HTML, quotes, new lines and tabs: one line, five fields
 for i in $(seq 70); do $T/api post $T/r1 >/dev/null; done
 n=$(wc -l < $L); o=$($T/api get)
 ok "4. at most 60 logged in a minute; the rest counted as dropped" "$([ "$n" -le 61 ] && echo 1)$(has "$o" '"dropped":')$(echo "$o" | grep -q '"dropped":[1-9]' && echo 1)" "$n lines; $o"
-ok "5. GET csp/report: numbers only" "$(echo "$o" | grep -q '200 OK|{"ok":true,"count":[0-9]*,"dropped":[0-9]*}$' && echo 1)" "$o"
+ok "5. GET csp/report: numbers only (1.6.4: and Trusted Types' two counts)" "$(echo "$o" | grep -q '200 OK|{"ok":true,"count":[0-9]*,"dropped":[0-9]*,"tt":[0-9]*,"ttPlaces":[0-9]*}$' && echo 1)" "$o"
 ok "6. rudolfd.c: the only request without the token is POST /api/csp/report, and it is checked as the desktop's (peer check)" "$(awk '/strcmp\(r.path, "\/api\/csp\/report"\) && !strcmp\(r.method, "POST"\)/{f=NR} f && NR<=f+2 && /peer_desktop\(fd\)/{p=1} END{print p?1:0}' $D)"
 ok "7. the page's reply (1.6.3 item 3d): the strict policy ENFORCED as Content-Security-Policy (with the page's own scripts' hashes), its reports to /api/csp/report" "$(grep -q '"Content-Security-Policy: " CSP_SCRIPT "%s; " CSP_REST "; report-uri /api/csp/report; report-to rudolf-csp' $D && grep -q "#define CSP_SCRIPT \"script-src 'self' 'wasm-unsafe-eval' blob:\"" $D && grep -q "#define CSP_REST \"object-src 'none'; base-uri 'self'; frame-ancestors 'none'; \"" $D && echo 1)"
-ok "8. ...and no 'unsafe-inline' or 'unsafe-eval' left in rudolfd.c, no Report-Only policy beside it" "$(grep -q "'unsafe-inline'\|'unsafe-eval'\|Content-Security-Policy-Report-Only" $D || echo 1)"
+# (1.6.4 Part 1: the one Report-Only header beside it is Trusted Types' (CSP_TT), which adds a wall and loosens nothing: ttreport164_t.sh)
+ok "8. ...and no 'unsafe-inline' or 'unsafe-eval' left in rudolfd.c, no Report-Only policy beside it but Trusted Types'" "$(grep -q "'unsafe-inline'\|'unsafe-eval'" $D || echo 1)$([ "$(grep -c '"Content-Security-Policy-Report-Only' $D)" = 1 ] && grep -q '"Content-Security-Policy-Report-Only: " CSP_TT "; report-uri /api/csp/report; report-to rudolf-csp' $D && echo 1 || echo 0)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

@@ -75,6 +75,20 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    page builds, with every interpolated value escaped by `offEsc`/`esc`, checked by a test that feeds it data and expects the data
    to come out as text). Script URLs and worker URLs through a third, `rudolf-url` (only the page's own `/a/`, `/lib/` and `blob:`
    it made). No other policy may be created (`trusted-types rudolf-doc rudolf-ui rudolf-url`), none named `default`.
+   **Built, reported only** (2026-12-07, track C's scheduled task; PR #1135, branch `tt164-policy`): `desktop/tt64.js` makes the three
+   first in the page (after svc60.js) and keeps them in a closure; the page calls ``ttUi`…` `` (a tag only: data escaped, nested
+   `ttUi`/`ttDoc` and arrays of them kept as HTML; a call with a string refused), `ttDoc(html, opt)` (= safeHtml), `ttUrl(u)` (a/, lib/,
+   the web edition's rudolf-sw.js, a blob: of this origin; anything else thrown) and `ttParse(html, type)` (DOMParser's inert parse, for
+   the places that read HTML or XML as data: safeHtml's own parse is the first). rudolfd sends `CSP_TT` as
+   Content-Security-Policy-Report-Only beside the enforced policy; csp/report lists each Trusted Types place once in
+   `tt-reports.log` (directive, file:line:column, the sink's name; never the sample's text after its `|`) apart from the enforced
+   policy's reports. On WebKit the same functions give strings after the same checks. Converted in the same step: the policy's own
+   kind of places (lazyApp's, xterm's, Fengari's and Readability's script src, Luau's worker, the web edition's service worker),
+   safeHtml's parse, docShow (`ttDoc`) and Settings' Desktop engine section (`ttUi`, the first template). `htmlsinks.py` now fails a
+   PR that makes a policy outside tt64.js or calls `ttUi` with a string, and `htmlsinks.py --tt [desktop/F]` lists every place
+   Trusted Types will refuse, per file: 1,048 to convert at this step. Note for item 2: an **empty** string is refused too
+   (`el.innerHTML=''` becomes `el.textContent=''` or `el.replaceChildren()`). Tests: `iso/qt/shell2/tt164_t.js` (20),
+   `iso/qt/host/ttreport164_t.sh` (8); csp-check.yml runs both, and `tt: true` on dispatch reports Trusted Types in every page test.
 2. **Converted file by file**, with `iso/systools/htmlsinks.json` as the list (125 files, 609 places reviewed in 1.6.3): each
    sink rewritten to take a policy's output (or to build nodes with `textContent`/`createElement` where that is simpler), the
    file's entries in `htmlsinks.json` marked converted, its tests passing with Trusted Types **reported** (`CSP_TT=1`) and
@@ -96,6 +110,9 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    release, after which the approval is dropped. Not built until the owner decides.
 - **Who builds it:** the policies, `htmlsinks.py`'s check and the enforcement are Claude's (the page's security). The file-by-file
   conversions are well-defined and long: Freebuff's, a file or a few per PR, each reviewed by Claude before the owner merges.
+  How a place is converted: a template becomes ``ttUi`…` `` (its values escaped; a value that must stay HTML is itself a `ttUi`/`ttDoc`);
+  HTML from data `ttDoc(…)`; text `textContent`; an emptied element `replaceChildren()`; a script or worker address `ttUrl(…)`; a
+  parse `ttParse(…)`. A file is done when `htmlsinks.py --tt desktop/F` lists nothing left in it and its tests report nothing.
 - **For the owner:** nothing to see when it works; the desktop, the Office apps, mail and Oracle on Chromium as before.
 
 ### Part 2. An extension from a file (gap 2)
@@ -883,7 +900,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    tested on test accounts (Claude). It comes before Parts 4 and 5 change how an account's folder is encrypted. Using it on
    the owner's own account is Stage B, item 2. **Built** (Claude's half: PR #1134, the scheduled task's track B, 2026-12-07; Settings' row Freebuff's).
 5. **Part 1** -- Trusted Types (Claude writes and reviews the one policy; Freebuff converts the places, file by file, as
-   `htmlsinks.json` lists them). The conversions run beside the items below.
+   `htmlsinks.json` lists them). The conversions run beside the items below. **Item 1 built, reported only** (PR #1135, branch
+   `tt164-policy`); item 5 waits on the owner's decision.
 6. **Part 5, item 4, then Part 4, items 1 to 4, with Part 5, items 1 and 3** -- the one encryption helper first, then
    full-disk encryption at install (off by default), growing Rudolf OS's partition from Settings, and encryption beside
    another system, all built and tested in QEMU (Claude). Settings' pages for them go to Freebuff once the helper's requests

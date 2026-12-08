@@ -11,6 +11,10 @@
 #             (item 7) orasaved163_t: that page keeps Oracle's tel: and hover, its frame the 1.6.0 owner refresh; its own messages refused
 #   host:     (item 6) rappnet163_t.sh: rudolfd's record of the apps allowed, per account, and the frame's policy from it;
 #             (item 7) savedpage163_t.sh: a saved page's folder, kept and served back, nothing above it, no link followed
+# 1.6.4 (docs/plan-1.6.4.md Part 1, item 1): Trusted Types, reported only: wall runs tt164_t (the page's three policies, desktop/tt64.js,
+# reported on the desktop page, enforced on a page of their own, and WebKit's fallback), host runs ttreport164_t.sh (each place once,
+# never what was written, apart from the enforced policy's reports); the chromium run with tt: true adds CSP_TT=1 (every page test's
+# Trusted Types reports: the places item 2 converts).
 # Since item 3d the policy is ENFORCED (rudolfd's Content-Security-Policy and the page's own <meta http-equiv>), and the long runs
 # enforce it too (CSP_ENFORCE=1: the harness sends Content-Security-Policy, still reported), so a test that passes there passes
 # under the real policy; "enforce: false" reports only, as item 3a did.
@@ -21,14 +25,16 @@ on:
     inputs:
       full: {description: 'Also run every Chromium and WebKit page test with the strict policy', type: boolean, default: true}
       enforce: {description: 'Enforce the policy in those runs (false: report only)', type: boolean, default: true}
+      tt: {description: 'Also report Trusted Types in the Chromium run (1.6.4 Part 1: the places to convert)', type: boolean, default: false}
   push:
     branches: ['p20-*']
     paths: ['iso/qt/csp/**', '.github/workflows/csp-check.yml']
   pull_request:
-    paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-csp.inc', 'desktop/csphash.py', 'desktop/base_v24.html', 'desktop/sanitize59.js', 'desktop/build19.py', 'iso/qt/shell2/csp163*', 'iso/qt/shell2/sanitize59_t.js', 'iso/qt/host/cspreport163_t.sh', 'iso/qt/host/fixtures/cspapi.c', 'iso/sys/rudolfd-rappnet.inc', 'iso/www/lib/rapp-frame.html', 'desktop/apps25a.js', 'desktop/appnet63.js', 'iso/qt/shell2/rappnet163_t.js', 'iso/qt/host/rappnet163_t.sh', 'iso/qt/host/fixtures/rappnetapi.c', 'iso/sys/rudolfd-saved.inc', 'desktop/savedpage63.js', 'iso/qt/shell2/savedpage163_t.js', 'iso/qt/shell2/orasaved163_t.js', 'iso/qt/host/savedpage163_t.sh', 'iso/qt/host/fixtures/savedapi.c', 'iso/qt/csp/**', '.github/workflows/csp-check.yml']
+    paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-csp.inc', 'desktop/csphash.py', 'desktop/base_v24.html', 'desktop/sanitize59.js', 'desktop/tt64.js', 'iso/systools/htmlsinks.py', 'iso/qt/shell2/tt164_t.js', 'iso/qt/host/ttreport164_t.sh', 'desktop/build19.py', 'iso/qt/shell2/csp163*', 'iso/qt/shell2/sanitize59_t.js', 'iso/qt/host/cspreport163_t.sh', 'iso/qt/host/fixtures/cspapi.c', 'iso/sys/rudolfd-rappnet.inc', 'iso/www/lib/rapp-frame.html', 'desktop/apps25a.js', 'desktop/appnet63.js', 'iso/qt/shell2/rappnet163_t.js', 'iso/qt/host/rappnet163_t.sh', 'iso/qt/host/fixtures/rappnetapi.c', 'iso/sys/rudolfd-saved.inc', 'desktop/savedpage63.js', 'iso/qt/shell2/savedpage163_t.js', 'iso/qt/shell2/orasaved163_t.js', 'iso/qt/host/savedpage163_t.sh', 'iso/qt/host/fixtures/savedapi.c', 'iso/qt/csp/**', '.github/workflows/csp-check.yml']
 permissions: {contents: read}
 env:
   CSP_ENFORCE: ${{ (github.event_name != 'workflow_dispatch' || inputs.enforce) && '1' || '0' }}
+  CSP_TT: ${{ (github.event_name == 'workflow_dispatch' && inputs.tt) && '1' || '0' }}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -43,9 +49,9 @@ jobs:
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           sudo apt-get install -y -qq zlib1g-dev >/dev/null
           cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
-      - name: The policy's tests (the second wall, and the first alone; .RAPP apps and the internet; saved web pages)
+      - name: The policy's tests (the second wall, and the first alone; Trusted Types' policies; .RAPP apps and the internet; saved web pages)
         run: |
-          r=0; for t in csp163_t.js csp163b_t.js csp163c_t.js csp163d_t.js sanitize59_t.js rappnet163_t.js savedpage163_t.js orasaved163_t.js; do
+          r=0; for t in csp163_t.js csp163b_t.js csp163c_t.js csp163d_t.js sanitize59_t.js tt164_t.js rappnet163_t.js savedpage163_t.js orasaved163_t.js; do
             NODE_PATH=$PWD/node_modules timeout 600 node iso/qt/shell2/$t > $t.log 2>&1 || r=1; echo "$t: $(tail -1 $t.log)"; grep '^FAIL' $t.log || true; done; exit $r
   host:
     runs-on: ubuntu-24.04
@@ -56,6 +62,8 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev >/dev/null
       - name: cspreport163_t.sh
         run: sudo sh iso/qt/host/cspreport163_t.sh
+      - name: ttreport164_t.sh
+        run: sudo sh iso/qt/host/ttreport164_t.sh
       - name: rappnet163_t.sh
         run: sudo sh iso/qt/host/rappnet163_t.sh
       - name: savedpage163_t.sh

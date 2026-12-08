@@ -44,7 +44,7 @@ function safeClean(root) {
 function safeHtml(html, opt) {
   let h = String(html == null ? '' : html);
   for (let round = 0; round < 4; round++) {
-    const d = new DOMParser().parseFromString('<!doctype html><body>' + h, 'text/html');
+    const d = ttParse('<!doctype html><body>' + h, 'text/html');   /* (1.6.4 Part 1: tt64.js, an inert document) */
     const changed = safeClean(d.body), out = d.body.innerHTML;
     if (!changed && out == h) {
       /* (1.6.3 Part 20: document mode, below) */
@@ -179,7 +179,7 @@ function rdocPrepare(body, box) {
 /* the box made a document's own: contained, drawn in a layer of its own */
 function rdocBox(box) { box.style.contain = 'layout paint'; box.style.isolation = 'isolate' }
 /* the document's HTML into its box, made safe and kept to it; the internet asked first */
-function docShow(box, html) { box.innerHTML = safeHtml(html, {doc: box}); rdocBox(box); docBar(box); return box }
+function docShow(box, html) { box.innerHTML = ttDoc(html, {doc: box}); rdocBox(box); docBar(box); return box }
 /* "This document has pictures from the internet. [Show them] [Not now]", above the box, once for it */
 function docBar(box) {
   const old = box.__rdocBar; if (old) { old.remove(); box.__rdocBar = null }

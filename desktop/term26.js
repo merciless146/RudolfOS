@@ -12,7 +12,7 @@ async function debStatus(size){try{DEB.st=await lxApi('debian/status'+(size?'?si
 async function debStatus2(size){const a=await debStatus(size);if(a)return a;await new Promise(r=>setTimeout(r,400));return debStatus(size)}
 function debLib(){if(window.Terminal&&window.FitAddon)return Promise.resolve();
  if(!debLib.p)debLib.p=new Promise((res,rej)=>{const l=document.createElement('link');l.rel='stylesheet';l.href='/lib/xterm.css';document.head.appendChild(l);
-  const s=document.createElement('script');s.src='/lib/xterm.js';s.onload=()=>res();s.onerror=()=>{debLib.p=null;rej(new Error('The terminal could not be loaded.'))};document.head.appendChild(s)});return debLib.p}
+  const s=document.createElement('script');s.src=ttUrl('/lib/xterm.js');s.onload=()=>res();s.onerror=()=>{debLib.p=null;rej(new Error('The terminal could not be loaded.'))};document.head.appendChild(s)});return debLib.p}
 /* ---------- Debian's graphical apps, listed with the Flatpak ones ---------- */
 async function debApps(){if(!RD)return[];if(!DEB.st)await debStatus();if(!DEB.st||!DEB.st.installed){if(DEB.st&&DEB.apps.length){DEB.apps=[];svj(DEB_AK,[]);lxRegister()}return DEB.st?[]:(DEB.apps.length?DEB.apps:ld(DEB_AK,[]))}   /* 1.5.6: status not to be had (locked): keep what is known */
  try{const j=await lxApi('debian/apps');const a=j.apps||[];const ch=JSON.stringify(a)!=JSON.stringify(DEB.apps);DEB.apps=a;DEB.appsAt=Date.now();if(ch){svj(DEB_AK,a);lxRegister()}}catch(e){}return DEB.apps}
