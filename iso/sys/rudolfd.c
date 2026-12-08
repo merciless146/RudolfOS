@@ -814,7 +814,7 @@ static void api_net(struct req *r)
 	sadd(&s, ",\"wifiTools\":%s", access("/usr/sbin/wpa_supplicant", X_OK) ? "false" : "true");
 	/* 1.6.3 (plan-1.6.3 Part 24): whether this network asks you to sign in first (rudolfd-netportal.inc) */
 	char *np = slurp(RUN "/netportal.json", NULL); if (np) trim(np);
-	sadd(&s, ",\"portal\":%s}", np && *np == '{' && np[strlen(np) - 1] == '}' ? np : "{\"state\":\"none\",\"url\":\"\",\"since\":0,\"network\":\"\"}");
+	sadd(&s, ",\"portal\":%s}", np && *np == '{' && np[strlen(np) - 1] == '}' ? np : "{\"state\":\"none\",\"url\":\"\",\"since\":0,\"network\":\"\",\"why\":\"\"}");
 	free(np); free(gw); free(dns); free(defif);
 	reply_json(r->fd, &s);
 }

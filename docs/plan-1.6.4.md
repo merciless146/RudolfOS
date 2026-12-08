@@ -807,6 +807,13 @@ plain words, everywhere the network is shown.
    hotspot or a network that blocks this computer), `noroute` (no default route: an address but no way out), or `timeout`
    (nothing answered in 8 s: weak signal, or a network that drops traffic). Kept in `RUN/netportal.json` beside the state
    (`"why"`), said in the health log; still every 2 minutes while there is no internet, and on demand.
+   **Built** (Claude, the scheduled task's track E, 2026-12-08: PR #1138, branch `noinet164-why`; test `iso/qt/host/noinet164_t.sh`
+   11/11, in the Sign-in networks check). `refused` is an "unreachable" or a reset within 2.5 s (later: the gateway itself did
+   not answer, `timeout`); `noroute` also covers an adapter of this computer's own that is up with an address and no default
+   route (checked so that it can be said; bridges and other virtual adapters left out). What it cannot tell, written down: a
+   name server beyond a gateway that refuses everything gives `nodns`, not `refused` (the name is asked first, and nothing else
+   is sent to find out); the desktop's line for `nodns` stays true then. The event stays "netportal STATE" (said again when only
+   the reason changes); net/portal and net/status carry `"why"` ("" unless the state is none on a network).
 2. **The desktop says it** (all three engines; Native's taskbar and pop-up are its own, as with the sign-in mark):
    - the network's taskbar icon gets a mark (an amber "!" over the bars) and its tooltip "Connected to NAME, no internet";
    - the network pop-up's line reads "Connected, no internet" (not "Connected"), with one plain line for the reason:
@@ -922,7 +929,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 12. **Part 15, item 1** -- the compositor's measure in QEMU first (Claude); items 2 to 6 only after the Vivobook and ThinkPad
    measure (Stage B) says go.
 13. **Part 16** -- "Connected, no internet": rudolfd's check's reason first (Claude), then the desktop's mark, line,
-   notification and "Check again" on the three engines (Freebuff).
+   notification and "Check again" on the three engines (Freebuff). **Item 1 built** (#1138, track E).
 14. **Part 17** -- Oracle's fingerprinting protection: the measure (item 1, Freebuff's test page) and Chromium's own (item 2)
    first, then the script (items 3 and 4, Claude), then Strict, the site switch and Settings (items 5 and 6, Freebuff).
 (2026-12-05: Parts 1, 5, 6, 12 and 16 moved to 1.6.3 as its Parts 25 to 29, with their decisions and checks; then Parts 3, 11, 14 and 17,
