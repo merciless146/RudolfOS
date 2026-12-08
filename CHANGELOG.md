@@ -29,6 +29,14 @@ Summary: Security hardening: every check run each week and before each beta, a p
   down to its sub-requests (467), is checked against what each window's code asks for (`winapi.py --audit`), and every narrow
   request was run confined and unconfined with the same answers (`iso/qt/host/confine164_t.sh`); with it on, a refused program is
   named in System health again (its name was read after the confinement, which no longer lets it read other processes).
+- Security: **Trusted Types, reported** (1.6.4 Part 1, item 1): the desktop page's third wall. The page makes its three policies
+  first (`desktop/tt64.js`: `rudolf-doc`, only through the sanitizer; `rudolf-ui`, the page's own templates with every value
+  escaped, `ttUi`; `rudolf-url`, only the page's own scripts and workers), and rudolfd sends Trusted Types as
+  Content-Security-Policy-Report-Only beside the enforced policy: every place that still writes a plain string into the page's
+  HTML is reported (each place once, never what was written) while the places are converted; enforcing it comes once none is
+  left. The policy's own scripts and workers, the sanitizer's parse and the documents' boxes already go through it.
+  `htmlsinks.py --tt` lists the places to convert. Also fixed: rudolfd counted Chromium's CSP reports twice and could mix the
+  fields of a batch's reports.
 
 ## 1.6.3 (in progress)
 

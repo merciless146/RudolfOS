@@ -359,7 +359,7 @@ const KERNEL="local js = require('js')\nlocal G = _G\nlocal EXIT = {}\nlocal STD
 let KRUN=null,NATIVE_PROMPT=null;
 /* 1.6.2 (docs/plan-1.6.2.md Part 14): Lua's runtime is only Rudolf's own copy (www/lib/fengari-web.js, MIT: lib/fengari-LICENSE.txt), never a script from
    another site: this page holds rudolfd's token (the CDN tag and its jsDelivr/unpkg fallbacks are gone) */
-function loadFengari(){if(window.fengari)return Promise.resolve(true);return new Promise(res=>{const s=document.createElement('script');s.src=(typeof RD!='undefined'&&RD?'/':'')+'lib/fengari-web.js';s.onload=()=>res(!!window.fengari);s.onerror=()=>{s.remove();res(false)};document.head.appendChild(s)})}
+function loadFengari(){if(window.fengari)return Promise.resolve(true);return new Promise(res=>{const s=document.createElement('script');s.src=ttUrl((typeof RD!='undefined'&&RD?'/':'')+'lib/fengari-web.js');s.onload=()=>res(!!window.fengari);s.onerror=()=>{s.remove();res(false)};document.head.appendChild(s)})}
 function nativePrompt(){if(NATIVE_PROMPT===null){NATIVE_PROMPT=false;try{const f=document.createElement('iframe');f.style.display='none';document.body.appendChild(f);NATIVE_PROMPT=f.contentWindow.prompt.bind(f.contentWindow)}catch(e){}}return NATIVE_PROMPT}
 function makeSys(P){
  const rp=p=>resolve(String(p).replace(/\//g,'\\'),P.cwd),locked=a=>a[1]==='WINDOWS'||(window.__sys&&secLocked(a));

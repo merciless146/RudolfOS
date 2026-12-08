@@ -42,7 +42,8 @@ P.writeHead = function (code, a, b) {
 const MARK = '<meta name="rudolf-script-hashes"', own = b => String(b || '').slice(0, 65536).includes(MARK);   // (the desktop's own page only)
 // (1.6.3 Part 20, item 3e, measured only: CSP_TT=1 adds Trusted Types as Report-Only, require-trusted-types-for 'script', so the
 // reports list every place that hands a sink (innerHTML and the like) a plain string: what a policy would have to cover)
-const TT = process.env.CSP_TT == '1' ? "require-trusted-types-for 'script'; report-uri " + URI : '';
+// 1.6.4 (docs/plan-1.6.4.md Part 1, item 1): what rudolfd sends now, its CSP_TT (the three policies of desktop/tt64.js), read from rudolfd.c
+const TT = process.env.CSP_TT == '1' ? (def('CSP_TT') || "require-trusted-types-for 'script'") + '; report-uri ' + URI : '';
 const flush = (res, chunk) => { const w = res.__cspWh; delete res.__cspWh;
   try { if (own(chunk)) { res.setHeader(NAME, policy(String(chunk))); if (TT) res.setHeader('Content-Security-Policy-Report-Only', TT) } } catch (e) {}
   wh.apply(res, w) };
