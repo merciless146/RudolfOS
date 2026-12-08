@@ -65,14 +65,14 @@ function blzKnowDraw(el,k){if(!el||!k)return;const body=el.querySelector('.blzbo
 function blzkOpen(s){
  if(s.kind=='web')return typeof webOpen=='function'?webOpen(s.url):window.open(s.url,'_blank','noopener');
  if(s.kind=='activity')return blzkSeeWin();
- const W=win(s.label,s.kind=='source'?'📄':'📋',640,440);W.body.innerHTML="<pre class='blzview sunk'>…</pre>";const pre=W.body.querySelector('pre');
+ const W=win(s.label,s.kind=='source'?'📄':'📋',640,440);W.body.innerHTML=ttUi`<pre class='blzview sunk'>…</pre>`;const pre=W.body.querySelector('pre');
  if(s.kind=='source'){const line=parseInt(String(s.where).replace(/\D+/g,''))||1;
   blzkApi('show?src='+encodeURIComponent(s.src)+'&line='+line).then(j=>{pre.textContent=j.text}).catch(e=>{pre.textContent=s.text+'\n\n('+e.message+')'})}
  else pre.textContent=s.text}
 /* the chat's own switches: "Look it up first" (kept), "Search the web" (each question; off again after it) */
 {const _ui=blzChatUI;blzChatUI=function(W){const R=_ui(W);try{const bar=W.body.querySelector('.blzbar'),chk=bar&&bar.querySelector('.blzchk');if(!bar)return R;
   const s=document.createElement('span');s.className='blzk';
-  s.innerHTML=`<label class='chk blzchk' title='Before answering, Blitzen looks in Rudolf OS’s source, the logs${USER?' and your notes':''}'><input type='checkbox' class='blzlook'${ld('bd95blzlook',true)?' checked':''}> Look it up first</label>
+  s.innerHTML=ttUi`<label class='chk blzchk' title='Before answering, Blitzen looks in Rudolf OS’s source, the logs${USER?' and your notes':''}'><input type='checkbox' class='blzlook'${ld('bd95blzlook',true)?' checked':''}> Look it up first</label>
    <label class='chk blzchk' title='Only your question goes out (DuckDuckGo, as Oracle searches); Blitzen reads the first pages. Off again after the question.'><input type='checkbox' class='blzweb'> Search the web</label>
    <label class='chk blzchk blztor' hidden title='Through Tor: open a Tor window in Oracle first'><input type='checkbox' class='blztorc'> through Tor</label>`;
   if(chk)chk.after(s);else bar.prepend(s);
@@ -95,16 +95,16 @@ async function blzkFlush(){if(blzkSending||!BLZK_Q.length)return;blzkSending=tru
 {const _n=notify;notify=function(t,b,o){try{if(typeof bzIsError=='function'&&bzIsError((t||'')+' '+(b||''),o&&o.kind))blzkNote('error',(t||'')+(b?': '+b:''))}catch(e){}return _n.apply(this,arguments)}}
 if(typeof liveSet=='function'){const _s=liveSet;liveSet=function(c,k,v){const r=_s.apply(this,arguments);try{blzkNote('settings',`Changed the setting ${k} to ${typeof v=='boolean'?(v?'on':'off'):String(v).slice(0,40)}`)}catch(e){}return r}}
 /* ---------- "See what Blitzen knows" */
-function blzkSeeWin(){const W=win('What Blitzen knows','⚡',620,480);W.body.innerHTML="<div class='blzsee'><div class='msg'>Checking…</div></div>";const b=W.body.querySelector('.blzsee');
- const draw=async()=>{let st=null,items=[];try{st=await blzkApi('status')}catch(e){b.innerHTML=`<div class='msg'>${lxEsc(e.message)}</div>`;return}
+function blzkSeeWin(){const W=win('What Blitzen knows','⚡',620,480);W.body.innerHTML=ttUi`<div class='blzsee'><div class='msg'>Checking…</div></div>`;const b=W.body.querySelector('.blzsee');
+ const draw=async()=>{let st=null,items=[];try{st=await blzkApi('status')}catch(e){b.innerHTML=ttUi`<div class='msg'>${e.message}</div>`;return}
   if(st.account&&st.learn)try{items=(await blzkApi('list')).items||[]}catch(e){}
   const days=[...new Set(items.map(x=>new Date(x.t*1000).toLocaleDateString('sv')))];
-  b.innerHTML=`<table class='tmt'><tbody><tr><td>Rudolf OS's source and documents</td><td>${st.source?'release '+lxEsc(st.serial)+' ('+fmtB(st.source_bytes)+')':'not yet (fetched once, while the computer is idle on mains power)'}</td></tr>
+  b.innerHTML=ttUi`<table class='tmt'><tbody><tr><td>Rudolf OS's source and documents</td><td>${st.source?'release '+st.serial+' ('+fmtB(st.source_bytes)+')':'not yet (fetched once, while the computer is idle on mains power)'}</td></tr>
    <tr><td>The system's logs</td><td>${st.logs?'read '+new Date(st.built*1000).toLocaleString()+' ('+fmtB(st.logs_bytes)+'), passwords, tokens and keys left out':'not yet'}</td></tr>
    <tr><td>What you do on this computer</td><td>${!st.account?'not for this account (sign in)':st.learn?items.length+' things kept':'not kept (off)'}</td></tr>
    <tr><td>Your notes</td><td>${(await blzkNotesLoad(true)).length}</td></tr></tbody></table>
-   ${st.account&&st.learn?`<div class='rmrow' style='justify-content:flex-start'>${days.length?`<select class='bkday'>${days.map(d=>`<option>${d}</option>`).join('')}</select><button class='bkfd'>Forget that day</button>`:''}<button class='bkfa'>Forget everything</button></div>
-   <div class='blzseel'>${items.length?items.slice(0,300).map(x=>`<div class='blzsee1'><span>${lxEsc(new Date(x.t*1000).toLocaleString())}</span><span>${lxEsc(x.text)}</span><button data-i='${x.item}' title='Forget this'>✕</button></div>`).join(''):"<div class='msg'>Nothing kept yet.</div>"}</div>`:''}<div class='msg bkm'></div>`;
+   ${st.account&&st.learn?ttUi`<div class='rmrow' style='justify-content:flex-start'>${days.length?ttUi`<select class='bkday'>${days.map(d=>ttUi`<option>${d}</option>`)}</select><button class='bkfd'>Forget that day</button>`:''}<button class='bkfa'>Forget everything</button></div>
+   <div class='blzseel'>${items.length?items.slice(0,300).map(x=>ttUi`<div class='blzsee1'><span>${new Date(x.t*1000).toLocaleString()}</span><span>${x.text}</span><button data-i='${x.item}' title='Forget this'>✕</button></div>`):ttUi`<div class='msg'>Nothing kept yet.</div>`}</div>`:''}<div class='msg bkm'></div>`;
   const m=b.querySelector('.bkm'),go=async(q,what)=>{if(!await blzkConfirm('Forget '+what+'?','Blitzen will no longer know it. This cannot be undone.'))return;try{await blzkApi('forget?'+q);draw()}catch(e){m.textContent=e.message}};
   const fa=b.querySelector('.bkfa');if(fa)fa.onclick=()=>go('all=1','everything Blitzen kept of what you did');
   const fd=b.querySelector('.bkfd');if(fd)fd.onclick=()=>go('day='+b.querySelector('.bkday').value,'what you did on '+b.querySelector('.bkday').value);
@@ -112,17 +112,17 @@ function blzkSeeWin(){const W=win('What Blitzen knows','⚡',620,480);W.body.inn
  draw();return W}
 /* a question with Yes and No, in the desktop's own dialog (as blzAskDialog) */
 function blzkConfirm(title,text,yes){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rbox raise' role='dialog' aria-label='${lxEsc(title)}'><b>⚡ ${lxEsc(title)}</b><div class='msg' style='margin:8px 0'>${lxEsc(text)}</div><div class='rmrow'><button class='ok pri'>${lxEsc(yes||'Forget')}</button><button class='no'>Cancel</button></div></div>`;
+ o.innerHTML=ttUi`<div class='rbox raise' role='dialog' aria-label='${title}'><b>⚡ ${title}</b><div class='msg' style='margin:8px 0'>${text}</div><div class='rmrow'><button class='ok pri'>${yes||'Forget'}</button><button class='no'>Cancel</button></div></div>`;
  const end=v=>{o.remove();res(v)};o.querySelector('.ok').onclick=()=>end(true);o.querySelector('.no').onclick=()=>end(false);
  o.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')end(false)});document.body.appendChild(o);o.querySelector('.no').focus()})}
 /* ---------- Settings › Apps › Blitzen: what it knows */
 {appsPanel=__after(appsPanel,function(c,W){if(!RD)return;
  const d=sp(c,`<h4 class='sh4'>Blitzen: what it knows</h4><div class='bkset'></div>`);const b=d.querySelector('.bkset');
  const draw=async()=>{const on=USER?await blzkLearnOn():false,notes=USER?await blzkNotesLoad(true):[];
-  b.innerHTML=`<div class='msg'>Before answering, Blitzen looks in Rudolf OS's own source and documents and the system's logs (with passwords, tokens and keys left out), and in what you ask it to remember. It does not learn by changing its model: what it uses can always be seen and forgotten here. It is a small model: good at “where in the system is …” and “what does this log line mean”, less so at weighing several web pages against each other; an answer that reads the web takes about a minute.</div>
-   ${USER?`<label class='chk'><input type='checkbox' class='bklearn'${on?' checked':''}> Learn from what I do on this computer</label><div class='msg'>The apps and files you open (names and folders, not what is in them), the settings you change and the errors you meet. Kept on this computer, in your account’s own encrypted folder only (as your notes are); never sent anywhere, never seen by another account.</div>
-   <b>Memory</b><div class='bkmem'>${notes.length?notes.map((n,i)=>`<div class='blzsee1'><span>📝</span><span>${lxEsc(n)}</span><button data-i='${i}' title='Forget this note'>✕</button></div>`).join(''):"<div class='msg'>No notes. Say “Remember that …” to Blitzen, or add one here.</div>"}</div>
-   <div class='rmrow' style='justify-content:flex-start'><input class='bknew sunk' maxlength='300' placeholder='Something Blitzen should know about you' style='flex:1'><button class='bkadd'>Add</button></div>`:"<div class='msg'>Sign in to an account to have Blitzen learn what you do and keep notes.</div>"}
+  b.innerHTML=ttUi`<div class='msg'>Before answering, Blitzen looks in Rudolf OS's own source and documents and the system's logs (with passwords, tokens and keys left out), and in what you ask it to remember. It does not learn by changing its model: what it uses can always be seen and forgotten here. It is a small model: good at “where in the system is …” and “what does this log line mean”, less so at weighing several web pages against each other; an answer that reads the web takes about a minute.</div>
+   ${USER?ttUi`<label class='chk'><input type='checkbox' class='bklearn'${on?' checked':''}> Learn from what I do on this computer</label><div class='msg'>The apps and files you open (names and folders, not what is in them), the settings you change and the errors you meet. Kept on this computer, in your account’s own encrypted folder only (as your notes are); never sent anywhere, never seen by another account.</div>
+   <b>Memory</b><div class='bkmem'>${notes.length?notes.map((n,i)=>ttUi`<div class='blzsee1'><span>📝</span><span>${n}</span><button data-i='${i}' title='Forget this note'>✕</button></div>`):ttUi`<div class='msg'>No notes. Say “Remember that …” to Blitzen, or add one here.</div>`}</div>
+   <div class='rmrow' style='justify-content:flex-start'><input class='bknew sunk' maxlength='300' placeholder='Something Blitzen should know about you' style='flex:1'><button class='bkadd'>Add</button></div>`:ttUi`<div class='msg'>Sign in to an account to have Blitzen learn what you do and keep notes.</div>`}
    <div class='rmrow' style='justify-content:flex-start'><button class='bksee'>See what Blitzen knows…</button></div><div class='msg bkm'></div>`;
   const m=b.querySelector('.bkm');b.querySelector('.bksee').onclick=()=>blzkSeeWin();
   const l=b.querySelector('.bklearn');if(l)l.onchange=async()=>{try{const j=await blzkApi('learn?on='+(l.checked?1:0));blzkLearn={u:uid(),t:Date.now(),on:!!j.learn};
