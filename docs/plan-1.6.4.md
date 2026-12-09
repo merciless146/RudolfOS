@@ -57,6 +57,7 @@ this date use the old numbers:
 | 26 | 15 | A compositor for the native desktop |
 | — | 16 | "Connected, no internet" (added 2026-12-07) |
 | — | 17 | Oracle's fingerprinting protection (added 2026-12-07) |
+| — | 19 | Sound starts every time (added 2026-12-08) |
 | 24, 25 | — | Built in 1.6.3 (end of this plan) |
 | 1, 3, 4, 5, 6, 11, 12, 14, 16, 17 | — | Moved to 1.6.3 (its Parts 25, 32, 12, 26, 27, 33, 28, 36, 29, 34) |
 
@@ -1348,6 +1349,71 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
 - **Not this part:** Blu-ray (AACS), burning discs, and any DVD region-code work around (a drive's region is left as the
   drive has it).
 
+### Part 19. Sound starts every time (the owner, 2026-12-08)
+**The report** (the owner, 2026-12-08): "The OS is still sometimes booting on machines without the sound working. Is it possible to
+improve the reliability of it?" Built by Claude in a scheduled task (track I, the owner's choice). Rudolf OS's build only.
+**What Claude found** (2026-12-08) in `usr/lib/rudolf/sound` (`start`, `hotplug`, `codec-check`), the session (`sound start &&
+export PULSE_SERVER=...`) and `rudolf-init` (`sleep 12; sound codec-check`):
+- `sound start` waited 5 s for PulseAudio's socket, after `pulseaudio --daemonize` itself had returned (which waits for the
+  daemon's whole start-up, every card's module included, however long that takes), and gave up with no retry: the session
+  then ran without `PULSE_SERVER` for good.
+- Chromium opens its sound once, when its audio service starts (`AudioManagerLinux`: PulseAudio if it answers, else ALSA's
+  default device). Without the server it played on the card directly and could hold it, so a later PulseAudio could not open
+  it ("busy"); `add_card` tried once and never again. (The image has no ALSA pulse plugin, so ALSA's default cannot be routed
+  to the server: Rudolf's PulseAudio is built from source without alsa-plugins.)
+- A card that arrives late (Intel SOF and AMD ACP firmware, USB) got one `add_card` attempt through hotplug.
+- The default output could be an HDMI or DisplayPort output with nothing listening (a desktop with a graphics card, whose
+  HDMI card comes first; or one that came late and took over through `module-switch-on-connect`); `set_default` ran only when
+  `/etc/asound.conf` named a card.
+- `codec-check` only handled "no codecs initialized", once, 12 s after the start.
+- And PipeWire's start (up to 3 s and a second's look) was in the desktop's path too.
+
+**Startup time (the owner, 2026-12-08):** this work must not make the desktop start later. Everything after the first attempt
+runs in the background, after the desktop is up; the session never waits longer than it did (at most 5 s for the server), and
+preferably less. The time from the start to the desktop answering is measured on main and on each PR (the session's own
+`startup-times`, in the Sound check's QEMU start) and stated in the PR body; a PR that makes it slower is not opened until that
+is fixed.
+1. **Start (Claude):** the desktop waits at most 3 s for the server's socket (PulseAudio launched in the background, so its own
+   start-up no longer counts), then starts; the session sets `PULSE_SERVER` whatever happened. In the background (niced): the
+   server waited for and started again with longer waits (5, 10, 15, 25 s: about a minute in all; a server still starting,
+   slowly, is given the next wait once before it is stopped), from the third try without
+   the cards in its start-up file (each opened afterwards, so one card that hangs or fails cannot stop the server); then PipeWire
+   (beside it, needing nothing of PulseAudio's), the cards, the default output and the echo canceller. While the server starts,
+   `/etc/alsa/conf.d/99-rudolf-sound-starting.conf` makes ALSA's default device play into nothing, so nothing that falls back
+   to ALSA holds the card; it goes when the server answers, or after the last try (then programs play on the card itself, as
+   without the server). Chromium's audio services that started after this start but before the server answered are started
+   again (Chromium does it at its next sound), so they open the server, or the card once it is given up on. The desktop is told
+   through `/run/rudolf/sound-state` (starting, up, failed).
+   **Built** (branch `sound164-start`, track I).
+2. **A sound check after the start (Claude):** at 15, 30 and 60 s after it, and after the computer wakes (the session's watchdog),
+   light (a few `pactl` calls, each given at most 8 s, niced): the server answers (else 5 s more while it runs, then `sound
+   restart`, twice a start at most); every card in `/proc/asound/cards` has its `module-alsa-card` (`add_card` again, with
+   `use_ucm=0` after the use case file; a busy card says who holds it); the default output is a real one with something to hear
+   it on (headphones plugged in, then the computer's own outputs, then HDMI or DisplayPort; it is moved only off one whose port
+   is not available, or none, so a person's own choice stays), with what plays moved to it; after the start only, and only if
+   the person has not set the volume since (hotkey's `/run/rudolf/volume-set`), not muted and not at 0. Hotplug tries a busy
+   card twice more. Never a loop; each repair a line in `sound.log`. **Built** (with item 1).
+3. **Visible (Claude):** what happened goes to `/run/rudolf/sound.log` (and `pulse.log`), which the system report shows (rudolfd's
+   `system` gives its last 20 lines as `sound`; Task Manager's report on the page and in Native: "== Sound (the start and its
+   checks)"), and a System health note (`rudolfd --health hardware`, as `codec-check` does) when sound could not be brought up,
+   with what to try. Task Manager's sound restart keeps its button and what it does, and now does it: the system's `pgrep` and
+   `pkill` are BusyBox's, which have no `-u`, so `pkill -u rudolf -x pulseaudio` printed its usage and stopped nothing; the
+   restart took the running server's socket away and the new server would not start beside it ("already running"), so a
+   restart left the computer silent until it started again (found in the Sound check's QEMU run, 2026-12-09). The desktop
+   user's processes are now found with `pgrep` and their owner in `/proc`. **Built** (with item 1).
+4. **Tests (Claude):** `iso/qt/host/sound164_t.sh` (stand-ins for the server, pactl and Chromium's audio service: a slow
+   server, one that fails or hangs on its cards, one that never answers, a busy card, a late card, an HDMI default with an
+   analog card there, headphones, a muted default, a stopped server, the timed checks), `soundplug_t.sh` kept; and the QEMU
+   check `sound164_q.py` (the newest beta with an emulated `ich9-intel-hda` and `hda-duplex`, as two Developer-mode builds
+   signed by a TEST key made in the run: main's sound files and the tree's, each started cold twice): the start-up times
+   compared, then the tree's sound (the server, the default output, Chromium on the server, the checks, a stopped server
+   started again, Restart sound). The host test's `pgrep` and `pkill` are BusyBox's, without `-u`, as the system's. Workflow `sound-check.yml` (the full sweep finds it by itself). **Built** (with item 1).
+5. **The owner's checklist (hardware, Stage B):** cold boots on the HP desktop, the Dell, the ThinkPad and the Vivobook: sound
+   works each time; the start-up time as before (Settings › System health › Last starts); the system report from any start
+   without sound (its "Sound" section says what the start and the checks did).
+- **Not this part:** a new rudolfd request (none is needed: the check runs as root from the session and `sound`), PipeWire as
+  the sound server, WendigOS's sound (3.0's).
+
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
@@ -1409,6 +1475,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 16. **Part 18** -- discs (track H, Claude; the owner, 2026-12-08): the drive recognized and its rudolfd request first (item 1),
    then the reader and playing (item 4) with the desktop's items 2, 3 and 5, then the Library's libdvdcss package (item 6),
    with the QEMU test (item 7) throughout.
+17. **Part 19** -- sound starts every time (track I, Claude; the owner, 2026-12-08): items 1 to 4 together (the start, the check,
+   what is shown, the tests), timed against main in QEMU; item 5 is Stage B, item 12. **Items 1 to 4 built** (branch `sound164-start`).
 (2026-12-05: Parts 1, 5, 6, 12 and 16 moved to 1.6.3 as its Parts 25 to 29, with their decisions and checks; then Parts 3, 11, 14 and 17,
 Part 10 item 1, Part 15 item 3 and Part 19 item 1 as its Parts 30 to 36: see `docs/plan-1.6.3.md`. These are the numbers the
 parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.)
@@ -1439,6 +1507,8 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
     store-bought DVD. First (item 1, once a beta has it): whether `/dev/sr0` is there after the firmware's setup (F10: Storage ›
     Device Configuration, Security › Device Security) and the cables are checked, and what `GET discs` says (its `ports` and
     `why`) if it is still not.
+12. **Part 19, item 5** -- sound after cold starts on the HP desktop, the Dell, the ThinkPad and the Vivobook, the start-up time as
+    before, and the system report from any start without sound.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
@@ -1474,6 +1544,7 @@ per-part figures the plans already record:
 | — Cursor styles and the session's theme (built in 1.6.3) | about 1–2 MB in the account's home (the theme's files, written at sign-in) | 0 |
 | — Oracle's menu on a link (built in 1.6.3) | 0 (the menu's code) | 0 |
 | 15. Native's compositor | 0 (in rudolf-native) | up to 60 MB with five windows (each window's offscreen picture; item 1 measures it) |
+| 19. Sound starts every time | 0 (a script, a few KB) | 0 (a background job for a minute after the start; nothing at idle) |
 
 1.6.3's Part 19 (NVIDIA's driver built with every release and kept with every update) adds nothing to the images: it is a
 signed system extension (~205 MB) downloaded only on a computer with an NVIDIA card whose owner chooses it.

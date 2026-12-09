@@ -41,10 +41,13 @@ cat > $A/cards <<'X'
                       LENOVO-21AH
 X
 export RUDOLF_TEST_PATH=$B RUDOLF_TEST_ASOUND=$A RUDOLF_SOUND_WAIT=10 RUDOLF_SOUND_SETTLE=0
+# (1.6.4 Part 19: the cards are opened in the background once the server answers (sound-ready); no timed checks here, and
+#  ALSA's file for the start kept in the test's folder, never the computer's /etc)
+export RUDOLF_SOUND_CHECKS= RUDOLF_SOUND_PAUSE=0 RUDOLF_TEST_ALSAD=$T/alsa
 sh $S hotplug </dev/null; ok "no sound server: nothing to do" "$([ ! -s $ST/log ] && echo 1)" "$(cat $ST/log)"
 MDEV=snd/controlC1 ACTION=add sh $S hotplug; sleep 0.5
 ok "no sound server: hotplug does nothing" "$([ ! -s $ST/mods ] && echo 1)" "$(cat $ST/mods)"
-sh $S start >/dev/null 2>&1
+sh $S start >/dev/null 2>&1; for i in $(seq 50); do [ -e /run/rudolf/sound-ready ] && break; sleep 0.1; done
 M=$(cat $ST/mods); L=$(cat $ST/log)
 ok "start: the HD Audio card keeps PulseAudio's profiles" "$(has "$M" "device_id=0 name=card0 tsched=1 deferred_volume=0 use_ucm=0")" "$M"
 ok "start: the sound processor uses the use case files" "$(echo "$M" | grep 'device_id=1 ' | grep -vq use_ucm && echo 1)" "$M"

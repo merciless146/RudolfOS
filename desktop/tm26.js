@@ -375,6 +375,8 @@ async function sysReport(problem) {
   if (RD && typeof hlReportLines == 'function') { const hl = await hlReportLines(50); if (hl.length) out.push('== Health log (latest 50, newest first)', ...hl, '') }
   if (sys && tmLines(k.messages).length) out.push('== Kernel warnings and errors (latest)', ...tmLines(k.messages).slice(-20), '');
   if (sys && tmLines(sys.session).length) out.push('== Session log (latest)', ...tmLines(sys.session).slice(-15), '');
+  /* 1.6.4 (Part 19, item 3): the sound's start and its checks (usr/lib/rudolf/sound's sound.log) */
+  if (sys && tmLines(sys.sound).length) out.push('== Sound (the start and its checks)', ...tmLines(sys.sound).slice(-20), '');
   if (SHELL_LOG.length) out.push('== Shell notes', ...SHELL_LOG.slice(-15), '');
   const cl = RD ? await get('clientlog') : null;
   if (cl && tmLines(cl.log).length) out.push('== Desktop errors (latest)', ...tmLines(cl.log).slice(-15), '');

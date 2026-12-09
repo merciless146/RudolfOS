@@ -22,6 +22,9 @@ pa() {   # pactl in the desktop user's session (HOTKEY_PACTL: a stand-in for tes
 	su -s /bin/sh rudolf -c "XDG_RUNTIME_DIR=/run/user/1000 pactl $*" 2>/dev/null
 }
 ev() { echo "$*" >> "$EV" 2>/dev/null; }
+# 1.6.4 (docs/plan-1.6.4.md Part 19): the person set the volume or the mute this start, so the sound check after the start
+# leaves them as they are (sound check)
+vmark() { true > "${HOTKEY_VOLMARK:-/run/rudolf/volume-set}"; } 2>/dev/null   # (true, not ":": a special built-in whose redirection fails ends the script)
 vol_now() { pa get-sink-volume @DEFAULT_SINK@ | sed -n 's/.* \([0-9][0-9]*\)% .*/\1/p' | head -1; }
 mute_now() { pa get-sink-mute @DEFAULT_SINK@ | grep -q 'yes' && echo 1 || echo 0; }
 vol_report() { v=$(vol_now); [ -n "$v" ] || { ev "osd volume none"; echo none; return 1; }; if [ "$(mute_now)" = 1 ]; then ev "osd volume muted"; echo "$v muted"; else ev "osd volume $v"; echo "$v"; fi; }
@@ -40,13 +43,14 @@ bl_step() {
 
 case "$1 $2" in
 "volume up"|"volume down")
+	vmark
 	v=$(vol_now); [ -n "$v" ] || { ev "osd volume none"; exit 1; }
 	if [ "$2" = up ]; then n=$(( (v / STEP + 1) * STEP )); else n=$(( (v + STEP - 1) / STEP * STEP - STEP )); fi
 	pa set-sink-mute @DEFAULT_SINK@ 0; vol_set "$n"; vol_report >/dev/null; vol_now ;;
-"volume mute") pa set-sink-mute @DEFAULT_SINK@ toggle; vol_report ;;
+"volume mute") vmark; pa set-sink-mute @DEFAULT_SINK@ toggle; vol_report ;;
 "volume get") v=$(vol_now); [ -n "$v" ] || { echo none; exit 1; }; [ "$(mute_now)" = 1 ] && echo "$v muted" || echo "$v" ;;
-"volume set") case "$3" in ''|*[!0-9]*) echo "a number 0-100"; exit 2;; esac; vol_set "$3"; vol_report ;;
-"volume muted") case "$3" in 0|1) pa set-sink-mute @DEFAULT_SINK@ "$3"; vol_report;; *) echo "0 or 1"; exit 2;; esac ;;
+"volume set") vmark; case "$3" in ''|*[!0-9]*) echo "a number 0-100"; exit 2;; esac; vol_set "$3"; vol_report ;;
+"volume muted") vmark; case "$3" in 0|1) pa set-sink-mute @DEFAULT_SINK@ "$3"; vol_report;; *) echo "0 or 1"; exit 2;; esac ;;
 "mic users") pa list source-outputs | awk '/^Source Output #/{c="";n=""} /Corked: /{c=$2} /application.name = /{sub(/.*application.name = "/,"");sub(/"$/,"");n=$0} /^$/{if(c=="no"&&n!="")print n;c="";n=""} END{if(c=="no"&&n!="")print n}' | sort -u ;;
 "mic get") pa get-source-mute @DEFAULT_SOURCE@ | grep -q yes && echo muted || echo on ;;
 "mic muted") case "$3" in 0|1) pa set-source-mute @DEFAULT_SOURCE@ "$3"; [ "$3" = 1 ] && { ev "osd mic muted"; echo muted; } || { ev "osd mic on"; echo on; };; *) echo "0 or 1"; exit 2;; esac ;;

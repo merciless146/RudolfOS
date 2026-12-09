@@ -1,0 +1,77 @@
+name: Sound check
+# 1.6.4 (docs/plan-1.6.4.md Part 19, "Sound starts every time"; the owner, 2026-12-08).
+# host: usr/lib/rudolf/sound with stand-ins (iso/qt/host/sound164_t.sh: a slow server, one that fails or hangs on its cards,
+#   one that never answers, a busy card, a late card, an HDMI default with an analog card there, a muted default, a server
+#   that stopped, Chromium's audio service started again; soundplug_t.sh: cards that come and go), and the sound's other
+#   host tests (sound59_t, codec58_t, hotkey_t, micuse59_t).
+# qemu: the newest beta with an emulated sound card (ich9-intel-hda, hda-duplex), as two Developer-mode builds signed by a
+#   TEST key made in the run (iso/qt/host/sound164_q.py): main's sound files and this tree's, each started cold twice; the
+#   start-up times from the session's own startup-times (the desktop answered; the sound's step), and the tree's sound after
+#   the start: the server, the default output, Chromium on the server, the checks, a stopped server started again.
+#   Nothing is published; the TEST key is deleted with the run's work folder.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['iso/sys/root/usr/lib/rudolf/sound', 'iso/sys/root/usr/lib/rudolf/session', 'iso/sys/root/usr/lib/rudolf/hotkey',
+      'iso/qt/host/sound164_t.sh', 'iso/qt/host/sound164_q.py', 'iso/qt/host/soundplug_t.sh', '.github/workflows/sound-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: The start, the background and the checks (sound164_t.sh, root)
+        run: sudo sh iso/qt/host/sound164_t.sh
+      - name: Cards that come and go (soundplug_t.sh, root)
+        if: ${{ !cancelled() }}
+        run: sudo sh iso/qt/host/soundplug_t.sh
+      - name: The sound's other host tests
+        if: ${{ !cancelled() }}
+        run: |
+          sudo sh iso/qt/host/sound59_t.sh
+          sudo sh iso/qt/host/codec58_t.sh
+          sh iso/qt/host/hotkey_t.sh
+          sh iso/qt/host/micuse59_t.sh
+
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs squashfs-tools python3-cryptography libssl-dev bzip2 >/dev/null
+          [ -e /dev/kvm ] && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
+          Q=$PWD/qemu-tree; mkdir -p $Q/build $Q/pc-bios; ln -s /usr/bin/qemu-system-x86_64 $Q/build/qemu-system-x86_64
+          for f in /usr/share/qemu/*; do ln -sf "$(readlink -f "$f")" "$Q/pc-bios/$(basename "$f")"; done
+          bzip2 -c /usr/share/OVMF/OVMF_CODE_4M.fd > $Q/pc-bios/edk2-x86_64-code.fd.bz2
+          echo "QEMU=$Q" >> $GITHUB_ENV
+          mkdir -p parts && cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd parts/ && echo "SB_PARTS=$PWD/parts" >> $GITHUB_ENV
+      - name: main's sound files (the start-up time is compared with them)
+        run: |
+          git fetch -q --depth 1 origin main && mkdir -p mainf
+          for f in sound session hotkey; do git show FETCH_HEAD:iso/sys/root/usr/lib/rudolf/$f > mainf/$f; done
+          echo "main: $(git rev-parse FETCH_HEAD)"
+      - name: The release
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
+          mkdir -p rel; gh release download "r$S" -D rel -p vmlinuz -p 'base.sfs' -p 'chromium.sfs' -p 'desktop.sfs' -p 'modules.sfs'
+          git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
+      - name: 'sound164_q.py (main''s and this tree''s sound, each started cold twice: the start-up times, then the sound)'
+        run: |
+          mkdir -p run && cd run && sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 ../iso/qt/host/sound164_q.py ../rel ../mainf
+      - name: The start-up times
+        if: always()
+        run: |
+          [ -f run/sound164-times.txt ] || exit 0
+          { echo '### Start-up times (seconds after the kernel started: the desktop answered, mean of two cold starts; the sound step of each)'; echo '```'; cat run/sound164-times.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: sound164, retention-days: 7, path: "run/sound164.txt\nrun/sound164-times.txt"}

@@ -7,6 +7,17 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Sound: **sound starts every time** (1.6.4 Part 19, items 1 to 4; the owner: the computer sometimes started without sound).
+  The desktop waits at most 3 s for the sound server (5 s before, and PulseAudio's whole start-up with it) and the rest goes on
+  in the background: a server that is slow, fails or hangs on a card is waited for and started again (about a minute in all,
+  the third try without the cards, each opened after it); meanwhile ALSA's default device plays into nothing, so Chromium can
+  no longer hold the card the server is opening, and Chromium's sound, if it started before the server answered, is started
+  again through it. A check at 15, 30 and 60 s after the start and after sleep opens a card that came late or was busy, moves
+  the default output off an HDMI or DisplayPort output with nothing plugged in (headphones, then the speakers), unmutes it
+  after the start unless you set the volume, and starts a stopped server again (twice a start at most). Task Manager's Restart
+  sound works again: it never stopped the old server (the system's pkill has no -u), so it left the computer silent. What it did is in
+  the system report (Sound) and, when sound could not be brought up, in System health with what to try. Tests:
+  sound164_t.sh, and the Sound check's QEMU start with an emulated sound card, timed against main.
 - Tests: **Oracle's fingerprint, measured** (1.6.4 Part 17, item 1; built by Claude in Freebuff's place): Rudolf OS's own fingerprint
   test page (`iso/qt/fp/fptest164.html`, no outside service: canvas, WebGL, audio, navigator, screen, time zone, fonts, media devices,
   WebRTC, in the page, an iframe and a worker) and the Fingerprint check (`fp164_t.sh`), which opens it in Oracle's Chromium (normal,
