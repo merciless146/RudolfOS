@@ -1543,8 +1543,8 @@ static int tor_open(const char *urls)
 		snprintf(TOR_CTL, sizeof TOR_CTL, "%s/rudolf-tor.ctl", g_get_user_runtime_dir()); unlink(TOR_CTL);
 		snprintf(TOR_PROF, sizeof TOR_PROF, "%s/rudolf-tor-profile", g_get_user_runtime_dir()); tor_rmprof();
 		if (mkfifo(TOR_CTL, 0600) || mkdir(TOR_PROF, 0700)) { g_strfreev(L); fprintf(stderr, "rudolf-native: Tor window: %s\n", strerror(errno)); return 0; }
-		/* (WebRTC only through the proxy in its tabs too: the command line's --force-webrtc-ip-handling-policy reaches Chromium's own
-		   pages, not the shell's Controlled Frames, which read the profile's own setting) */
+		/* (WebRTC only through the proxy in its tabs too, in the profile's own setting as well as the command line's
+		   --webrtc-ip-handling-policy: 1.6.4 Part 17 found Chromium had never read the "--force-…" switch given before) */
 		{ char *dd = g_build_filename(TOR_PROF, "Default", NULL), *pf = g_build_filename(dd, "Preferences", NULL); mkdir(dd, 0700);
 		  g_file_set_contents(pf, "{\"webrtc\":{\"ip_handling_policy\":\"disable_non_proxied_udp\",\"multiple_routes_enabled\":false,\"nonproxied_udp_enabled\":false}}", -1, NULL); g_free(dd); g_free(pf); }
 		char *pa = g_strdup_printf("--user-data-dir=%s", TOR_PROF);
