@@ -3790,7 +3790,9 @@ static void api_dl(struct req *r, const char *what, int post)
 #define EFIDIR "/sys/firmware/efi"   /* (both a stand-in's in iso/qt/host/fixtures/bootapi.c) */
 #endif
 #define SHIMG "605dab50-e046-4300-abb6-3dd810dd8b23"
-#define SBCERT "/usr/share/rudolf/rudolf-sb.crt"
+#ifndef SBCERT
+#define SBCERT "/usr/share/rudolf/rudolf-sb.crt"   /* (fwguard164_t.sh gives a test certificate) */
+#endif
 static unsigned char *sb_cert(size_t *n)
 {
 	char *p = slurp(SBCERT, NULL); if (!p) return NULL;
@@ -5151,6 +5153,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-fresh.inc"     /* 1.6.4: a fresh confirmation for the requests that reach the system (plan-1.6.4 Part 12) */
 #include "rudolfd-usbhold.inc"   /* 1.6.4: USB devices held while locked, a new keyboard asked about (plan-1.6.4 Part 13) */
 #include "rudolfd-fw.inc"        /* 1.6.3: device firmware, seen and not touched (plan-1.6.3 Part 32) */
+#include "rudolfd-fwguard.inc"   /* 1.6.4: firmware updates kept from breaking Recovery (plan-1.6.4 Part 13, item 3) */
 #include "rudolfd-peer.inc"      /* 1.5.9: only the desktop gets the page and the API (plan Part 15.1) */
 #include "rudolfd-users.inc"     /* 1.5.9: each account is its own Linux user (plan Part 15.3) */
 #include "rudolfd-mobile.inc"    /* 1.6.0: cellular modems (plan Parts 1 to 6) */
@@ -5649,6 +5652,8 @@ static void api(struct req *r)
 	if (!strcmp(p, "desktop/dropped")) { if (post) reply_err(r->fd, 405, "GET"); else api_desktop_dropped(r); return; }   /* 1.6.1: rudolfd-drop.inc */
 	if (!strncmp(p, "desktop/keys", 12) && (!p[12] || p[12] == '/')) { api_keys(r, p + 12, post); return; }   /* 1.6.1: rudolfd-fido.inc */
 	if (!strncmp(p, "fp/", 3)) { api_fp(r, p + 3, post); return; }   /* 1.6.3: rudolfd-fprint.inc */
+	if (!strcmp(p, "fw/guard")) { api_fwguard(r, "", post); return; }   /* 1.6.4 Part 13, item 3: rudolfd-fwguard.inc */
+	if (!strncmp(p, "fw/guard/", 9)) { api_fwguard(r, p + 9, post); return; }
 	if (!strncmp(p, "fw/", 3)) { api_fw(r, p + 3, post); return; }   /* 1.6.3 Part 32: rudolfd-fw.inc (the firmware list, read-only) */
 	if (!strncmp(p, "desktop/", 8) && api_desktop(r, p + 8, post)) return;   /* 1.5.9: rudolfd-desktop.inc */
 	if (!strcmp(p, "desktop/engine")) {
@@ -6687,6 +6692,7 @@ int main(int argc, char **argv)
 		write_str(PERSIST "/os/bootimg/result", "not written: whole-area writes at the start are no longer done (the start-up files are put in from Settings)\n");
 		health_add("boot", "new boot files (Rudolf OS %s) left for the start-up to write over the drive's whole start-up area were removed unwritten: Settings › Update and recovery › Put back the official start-up files puts them into its EFI system partition instead", *ver ? ver : "?");
 	}
+	fwg_start();   /* (1.6.4 Part 13, item 3: after a firmware update, the entry, Secure Boot, the key and the lists checked) */
 	boot_entry_ensure();
 	/* 1.4.4: the power settings (System Settings › Power and battery) hold from the start, signed in or not */
 	if (!access("/usr/lib/rudolf/power", X_OK)) {

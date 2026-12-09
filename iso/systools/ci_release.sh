@@ -185,6 +185,7 @@ BSRC=$( (echo "$BSRC"; cat sys/rudolfd-discs.inc sys/rudolf-disc.h sys/rudolf-di
 # (1.6.4 Part 4, step 2: rudolfd's own .inc files the list above had missed -- a change to one of them alone rebuilt nothing --
 #  and full-disk encryption's requests)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-csp.inc sys/rudolfd-extwin.inc sys/rudolfd-fde.inc sys/rudolfd-fido.inc sys/rudolfd-fresh.inc sys/rudolfd-rekey.inc sys/rudolfd-webmount.inc sys/rudolfd-webpw.inc sys/rudolfd-wshold.inc sys/rudolfd-usbhold.inc) | sha256sum | cut -c1-16)
+BSRC=$( (echo "$BSRC"; cat sys/rudolfd-fwguard.inc sys/rudolf-sbguard.c) | sha256sum | cut -c1-16)   # (1.6.4 Part 13, item 3: the firmware-update guard)
 BSRC=$( (echo "$BSRC"; cat systools/mkfprint.sh systools/mkpipewire.sh systools/pwconf/51-no-alsa.lua systools/pwconf/51-no-alsa.conf systools/addgpu.sh) | sha256sum | cut -c1-16)   # (1.6.3 Part 2: fingerprint readers' libraries)
 BSRC=$( (echo "$BSRC"; cat sys/ui/*.c sys/ui/*.h sys/ui/*.py sys/ui/*.sh $(ls sys/apps/*.c sys/apps/*.h sys/apps/*.py 2>/dev/null); python3 sys/ui/mkui.py /dev/stdout) | sha256sum | cut -c1-16)   # (1.6.2 Part 39: librudolf-ui and the native apps, with what they take from the page)
 if [ "$BSRC" != "$PBSRC" ]; then
@@ -238,6 +239,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	gcc -O2 $HARD -o "$B/rudolf-gpt" sys/rudolf-gpt.c
 	# 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): the confined DVD and CD reader (put in the base layer by adddiscread.sh below)
 	gcc -O2 $HARD -o "$B/rudolf-discread" sys/rudolf-discread.c $(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample) || { echo "the disc reader needs libdvdread's and FFmpeg's headers (apt-get install libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev)"; exit 1; }
+	gcc -O2 $HARD -o "$B/rudolf-sbguard" sys/rudolf-sbguard.c -lcrypto   # (1.6.4 Part 13, item 3: would a revocation stop the start? read-only; parses as nobody)
 	gcc -O2 $HARD -o "$B/rudolf-gptadd" sys/rudolf-gptadd.c   # (1.6.3 Part 12 item 3: the install-beside table writer; root only, nothing calls it yet)
 	# 1.2.9: the desktop portal and the app catalogue reader for Linux apps (never rebuilt here before either)
 	gcc -O2 $HARD -o "$B/rudolf-portal" sys/rudolf-portal.c $(pkg-config --cflags --libs gio-2.0 gio-unix-2.0) -lcrypto
@@ -265,7 +267,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# base_v24.html as mkrootfs.sh checks it)
 	python3 systools/mkcursor.py --check sys/cursor24.h || exit 1
 	gcc -O2 $HARD -o "$B/rudolf-cursor" sys/rudolf-cursor.c $(pkg-config --cflags --libs cairo) -lm
-	python3 systools/hardcheck.py "$B/rudolf-display" "$B/rudolfd" "$B/rudolf-update" "$B/rudolf-launch" "$B/rudolf-memguard" "$B/rudolf-shellfix" "$B/rudolf-remote" "$B/cdp-eval" "$B/rudolf-debian" "$B/rudolf-fscheck" "$B/rudolf-gpt" "$B/rudolf-gptadd" "$B/rudolf-discread" "$B/rudolf-portal" "$B/rudolf-webkey" "$B/rudolf-open" "$B/rudolf-apps" "$B/rpk" "$B/rudolf-ai" "$B/rudolf-know" "$B/rudolf-dev" "$B/rudolf-print" "$B/rudolf-shares" "$B/rudolf-scan" "$B/rudolf-duel" "$B/rudolf-printq" "$B/rudolf-devlink" "$B/rudolf-cursor" "$B/rudolf-rootd" $(for h in $RHELP $RINNER; do echo "$B/root-$h"; done) || { echo "a system program was built without the hardening flags (plan 15.5)"; exit 1; }
+	python3 systools/hardcheck.py "$B/rudolf-display" "$B/rudolfd" "$B/rudolf-update" "$B/rudolf-launch" "$B/rudolf-memguard" "$B/rudolf-shellfix" "$B/rudolf-remote" "$B/cdp-eval" "$B/rudolf-debian" "$B/rudolf-fscheck" "$B/rudolf-gpt" "$B/rudolf-gptadd" "$B/rudolf-sbguard" "$B/rudolf-discread" "$B/rudolf-portal" "$B/rudolf-webkey" "$B/rudolf-open" "$B/rudolf-apps" "$B/rpk" "$B/rudolf-ai" "$B/rudolf-know" "$B/rudolf-dev" "$B/rudolf-print" "$B/rudolf-shares" "$B/rudolf-scan" "$B/rudolf-duel" "$B/rudolf-printq" "$B/rudolf-devlink" "$B/rudolf-cursor" "$B/rudolf-rootd" $(for h in $RHELP $RINNER; do echo "$B/root-$h"; done) || { echo "a system program was built without the hardening flags (plan 15.5)"; exit 1; }
 	for b in rudolf-display rudolfd rudolf-update rudolf-launch rudolf-memguard rudolf-shellfix rudolf-remote cdp-eval rudolf-debian rudolf-fscheck rudolf-gpt rudolf-gptadd rudolf-portal rudolf-webkey rudolf-apps rpk rudolf-ai rudolf-know rudolf-dev rudolf-print rudolf-shares rudolf-scan rudolf-duel rudolf-printq rudolf-devlink rudolf-cursor rudolf-rootd; do
 		for l in $(ldd "$B/$b" | awk '/=>/{print $3}'); do [ -e "$W/broot$l" ] || [ -e "$W/broot/usr$l" ] || { echo "$b needs $l, which the base layer does not have"; exit 1; }; done
 		sudo install -m 0755 "$B/$b" "$W/broot/usr/bin/$b"
@@ -274,6 +276,8 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	[ -e "$W/broot/usr/lib/$MA/libsqlite3.so.0" ] || { echo "rudolf-webkey opens libsqlite3.so.0, which the base layer does not have"; exit 1; }
 	sudo ln -sf rudolf-dev "$W/broot/usr/bin/devlink"   # (1.6.0, plan Part 19: one Rudolf OS computer drives another's development link)
 	sudo mkdir -p "$W/broot/usr/lib/rudolf"; sudo install -m 0755 "$B/rudolf-open" "$W/broot/usr/lib/rudolf/rudolf-open"
+	for l in $(ldd "$B/rudolf-sbguard" | awk '/=>/{print $3}'); do [ -e "$W/broot$l" ] || [ -e "$W/broot/usr$l" ] || { echo "rudolf-sbguard needs $l, which the base layer does not have"; exit 1; }; done
+	sudo install -m 0755 "$B/rudolf-sbguard" "$W/broot/usr/lib/rudolf/sbguard"   # (espcheck guard's, rudolfd's fw/guard)
 	# (1.6.1: the root helpers, root:root 0700 in a folder of root's; checked, as the base layer keeps owners and modes:
 	# mksquashfs -all-root makes every file root's, and keeps the modes)
 	sudo install -d -o root -g root -m 0755 "$W/broot/usr/lib/rudolf/root"

@@ -5,6 +5,12 @@
 # signature is Rudolf OS's (sbverify with /usr/share/rudolf/rudolf-sb.crt): a custom build may replace rudolf.efi, and
 # anything may have changed either.
 #   espcheck status         start=official|other|missing recovery=official|other|missing (and exit 0 when both official)
+#   espcheck guard [dbx|sbat FILE]...
+#                           (1.6.4 Part 13, item 3) would a Secure Boot revocation stop this drive from starting? The start-up
+#                           files (shim, MokManager, the boot menu, rudolf.efi, recovery.efi) checked by rudolf-sbguard
+#                           against the firmware's own lists now (dbx, shim's MokListX and SbatLevel, from its variables) and
+#                           each update FILE given (a dbx update, an SBAT level) on top: its JSON; exit 0 when none would be
+#                           revoked, 1 when one would, 2 when it cannot tell (a list or the files cannot be read)
 #   espcheck boot SLOT      (rudolf-update boot-ok, when SLOT is an official release) both official: nothing; else said in
 #                           the health log (and, only with ESP_AUTOREPAIR=1, repaired: off since 2026-11-16, see below)
 #   espcheck repair SLOT    the boot image of SLOT's release (boot.iso, beside its files on GitHub) downloaded, its
@@ -16,7 +22,7 @@
 # At each start (boot) also: start-up files kept as NAME.old by the last change are removed once the computer started
 # from this drive again, and new boot files left by an older system for the start-up to write over the whole area
 # (os/bootimg/pending) are removed unwritten.
-# Test overrides: ESP_IMG (the EFI image), SBVERIFY, SB_CERT, ESP_SYSD (the slots), ESP_DL (where the image is kept),
+# Test overrides: ESP_IMG (the EFI image), SBVERIFY, SB_CERT, ESP_EFIV (the firmware's variables), SBGUARD, ESP_SYSD (the slots), ESP_DL (where the image is kept),
 # ESP_FETCH, ESP_STAGE (commands), ESP_HEALTH (a command: health KIND MESSAGE), ESP_PATH (stand-ins first in PATH),
 # ESP_TRIES and ESP_WAIT (the download's attempts and the seconds between them, while the network comes up).
 export PATH=${ESP_PATH:+$ESP_PATH:}/usr/sbin:/usr/bin:/sbin:/bin
@@ -56,7 +62,18 @@ housekeep() {
 	umount $T/o
 	K=${ESP_KEEP:-/persist/os/esp-old}; [ -d "$K" ] && o="$o $(cd "$K" && find . -type f | sed 's|^\./||' | tr '\n' ' ')" && rm -rf "${K:?}"
 	[ -n "$(echo $o)" ] && health boot "the computer started from its drive with the new start-up files: the old ones kept since the change were removed ($(echo $o))"; }
+# (1.6.4 Part 13, item 3) the start-up files against the revocation lists: the firmware's now, and the updates given
+guard() { EV=${ESP_EFIV:-/sys/firmware/efi/efivars}; G=${SBGUARD:-/usr/lib/rudolf/sbguard}; A=
+	for v in "dbx:dbx-d719b2cb-3d3a-4596-a3bc-dad00e67656f" "dbx:MokListXRT-605dab50-e046-4300-abb6-3dd810dd8b23" "sbat:SbatLevelRT-605dab50-e046-4300-abb6-3dd810dd8b23"; do
+		k=${v%%:*}; f=$EV/${v#*:}; [ -s "$f" ] || continue; cp "$f" "$T/${v#*:}" 2>/dev/null || continue; A="$A --$k $T/${v#*:}"; done
+	while [ $# -ge 2 ]; do case "$1" in dbx|sbat) [ -f "$2" ] || { echo '{"ok":false,"safe":false,"why":"the update cannot be read"}'; return 2; }; A="$A --$1 $2";; *) echo '{"ok":false,"safe":false,"why":"guard: dbx FILE or sbat FILE"}'; return 2;; esac; shift 2; done
+	[ $# = 0 ] || { echo '{"ok":false,"safe":false,"why":"guard: dbx FILE or sbat FILE"}'; return 2; }
+	mkdir -p $T/e; umount $T/e 2>/dev/null
+	mount -t vfat -o ro,loop "$IMG" $T/e 2>/dev/null || { echo '{"ok":false,"safe":false,"why":"the drive'"'"'s start-up files cannot be read"}'; return 2; }
+	E=$T/e/EFI; $G check $A shim=$E/BOOT/BOOTX64.EFI mokmanager=$E/BOOT/mmx64.efi menu=$E/BOOT/grubx64.efi start=$E/rudolf/rudolf.efi recovery=$E/rudolf/recovery.efi; r=$?
+	umount $T/e; return $r; }
 case "$1" in
+guard) shift; guard "$@"; exit $?;;
 status) s=$(look "$IMG"); echo "$s"; [ "$s" = "start=official recovery=official" ];;
 boot|repair)
 	SL=$2; case "$SL" in a|b|r) ;; *) echo "usage: espcheck boot|repair SLOT"; exit 2;; esac
@@ -92,5 +109,5 @@ boot|repair)
 	if RUDOLF_IMG_SHA=$H $STAGE "$DL/boot.iso" > $T/stage.log 2>&1; then rm -f "$DL/boot.iso" "$DL/boot.iso.sha256" "$DL/tried"
 		health boot "the official start-up files of release $SER were put back in the drive's EFI system partition, and its firmware entry checked"; tail -3 $T/stage.log; exit 0; fi
 	rm -f "$DL/boot.iso"; health boot "the start-up files could not be put back: $(tail -1 $T/stage.log)"; exit 5;;
-*) echo "usage: espcheck status|boot SLOT|repair SLOT"; exit 2;;
+*) echo "usage: espcheck status|guard [dbx|sbat FILE]...|boot SLOT|repair SLOT"; exit 2;;
 esac

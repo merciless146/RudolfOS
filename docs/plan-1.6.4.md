@@ -1059,6 +1059,39 @@ method, but if not then this can be postponed." Thunderbolt devices are authoriz
   plugged in: allow it?", Allow / Don't allow, from `GET usb/hold`'s `ask` or the `usb {"a":"ask"}` event; POST
   `usb/hold/asker?on=1` once it is loaded, `on=0` when the desktop ends), and a line after unlocking from `usb/hold/unlock`'s
   `in` (the page has it; Native from the `usb {"a":"in","held":true}` events). Item 3 (the firmware-update guard) is step 2, track A's next.
+- **Status (2026-12-09): item 3, step 2 built** (Claude's half: branch `fwguard164`, PR #PRNUM, track A). **The guard:**
+  `iso/sys/rudolf-sbguard.c` (`/usr/lib/rudolf/sbguard`) reads a forbidden-signature list in the three forms it comes in (the
+  firmware's variable as efivarfs gives it, a bare list, an authenticated update such as Microsoft's DBXUpdate.bin or a .efiauth2)
+  and an SBAT level (shim's SbatLevelRT, or SbatLevel_Variable.txt's newest block), and says of each EFI program whether it is
+  revoked: its Authenticode SHA-256 listed (checked against the digest its own signature names), its signature's certificate,
+  the certificate that issued it, or that certificate's to-be-signed hash listed, or an SBAT generation below the level's. A
+  list it cannot read is "cannot tell", never "safe". Run as root it reads its files, then becomes nobody before parsing.
+  `espcheck guard [dbx|sbat FILE]...` checks the drive's five start-up files (shim, MokManager, the boot menu, rudolf.efi,
+  recovery.efi) against the firmware's own lists now (dbx, MokListXRT, SbatLevelRT) and the update given. **rudolfd**
+  (`rudolfd-fwguard.inc`): `GET fw/guard` (Secure Boot on/off/setup, Rudolf's key enrolled, the firmware's identity, Recovery
+  official, the guard, and what the first start after the last firmware update found); `POST fw/guard/check?kind=dbx|sbat` (the
+  update in the body, 4 MB at most) and `kind=firmware` (no body): `fw_guard_allows`, the one gate any way that applies an
+  update must pass: a dbx or SBAT update that revokes a start-up file, or cannot be read, is refused with which and why; a BIOS
+  update only while the files start today and Recovery is the official one. **The first start after a firmware update**
+  (`fwg_start`, before the entry is kept right): the firmware's DMI version and date and the ESRT's system firmware version are
+  kept in `/persist/etc/rudolf-firmware`; when they change, the firmware entry is checked and put back (boot_entry_run), Secure
+  Boot turned off or reset to Setup Mode is said (with the firmware's setup as the way back), Rudolf OS's key gone from MokListRT
+  is said (Prepare Secure Boot, then MokManager: never a program alone), and the start-up files are checked against the lists
+  now; each line in System health ("boot") and in `/persist/etc/rudolf-firmware-update.json` for the page. Nothing on a USB
+  stick's start. **The shim current with the lists:** `iso/systools/sbrevcheck.sh` checks the pinned parts (parts.txt) against
+  Microsoft's newest dbx (secureboot_objects' amd64 DBXUpdate.bin and KEK 2023 dbx_x64.efiauth2) and shim's newest SBAT level;
+  `mkefi.sh` refuses to make start-up files the lists revoke when `SB_REVOCATIONS` names them; fwguard-check.yml's `current` job
+  runs it weekly (Wednesdays). On 2026-12-09: shim 15.8 (shim,4), MokManager, systemd-boot 255 and its stub are not revoked by
+  Microsoft's 734 dbx hashes or SBAT level 2026102600 (shim,4 grub,7 fwupd-efi,2). **Not done here:** nothing applies a firmware
+  or revocation update yet (the fwupd helper has no install verb, fwupd is not in the base layer: 1.6.3 Part 32's
+  `mkfwupd.sh` is open), so the gate guards the check the page offers and the install that comes later; adding sbrevcheck.sh to
+  the release workflow itself (`SB_REVOCATIONS` in rudolf-release.yml) is the owner's to decide (a publishing workflow).
+  Tests: `fwguard164_t.sh` (55, with the pinned parts and the newest lists), `fwguard164_qemu.py` (the release's 6.18 kernel
+  under OVMF with Microsoft's keys: the firmware's real dbx through efivarfs, a real FAT image loop-mounted), fwguard-check.yml.
+  **Track D's half (Freebuff's):** Settings › Devices' firmware page: a "Start-up and Recovery" row from `GET fw/guard`
+  (Secure Boot, the key, Recovery, "not revoked" or what is), the lines of `update` after a firmware update, and a "Check an
+  update file…" button (`POST fw/guard/check?kind=dbx|sbat`, showing `why`); then `winapi.py --update` (fw/guard leaves
+  ASKED_BY_NONE).
 - **Who:** Claude (start-up, Secure Boot, Recovery; the device authorization in rudolfd); the dialogs Freebuff.
 - **Owner's checklist:** a keyboard and a USB stick plugged in while locked on the Vivobook; a new keyboard asked about; a
   firmware or revocation update on the Dell with Recovery started afterwards (with the owner present, as AGENTS.md has
