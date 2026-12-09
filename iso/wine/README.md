@@ -19,4 +19,5 @@ Running a test against a Wine: `WINE=/path/to/wine sh tests/negavg_t.sh` (`EXPEC
 to see the fault). `.github/workflows/wine-patch-check.yml` applies the patches to Debian 13's Wine source, builds it, runs
 each test both ways and Wine's own font tests: Debian's Wine first, then Rudolf's, its built packages installed over
 Debian's (as the Library's package will put them). `tests/fonttests.sh run …` and `… compare DIR` run the font tests one
-Wine at a time for that. Building the package (`wine-build.yml`) is item 2.
+Wine at a time for that. Building the package is item 2: the Library's `.github/workflows/wine-build.yml` (rudolfos-library, `wine/README.md`)
+builds these patches into Debian's Wine for amd64 and i386 weekly; packaging it as `rudolf-wine` is item 3.

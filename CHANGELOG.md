@@ -144,6 +144,10 @@ Summary: Security hardening: every check run each week and before each beta, a p
   what was still running when a step fails or runs out of time.
   It also waits for Wine's first set-up to finish (`wineserver -w` after `wineboot`) before running a program: Wine writes a
   new prefix's registry only when its server exits, and programs started earlier ran out of time.
+- Developers: **Rudolf's Wine, built** (1.6.4 Part 9, item 2; in the Library, rudolfos-library #146): the Library's
+  `wine-build.yml` builds Debian 13's own Wine with `iso/wine/patches/` for amd64 and i386, its version Debian's `+rudolf1`,
+  installs it over Debian's Wine and checks it (patch 0001's test on amd64), and keeps the packages as the run's artifacts.
+  Weekly it builds again when Debian's Wine or the patches changed. It publishes nothing: the package is item 3.
 - Security: **full-disk encryption at install, step 1: the start-up's unlock and Install here's choice** (1.6.4 Part 4,
   items 1 to 4; off by default, and not yet offered on the installer's page: Settings and the installer's page come once the
   running system's step 2 is done). `install.sh --encrypt` (the passphrase on standard input) makes RUDOLFDATA a LUKS2
