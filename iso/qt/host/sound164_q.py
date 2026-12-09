@@ -133,9 +133,11 @@ try:
             sl = P[6] if len(P) > 8 else o; hl = P[7] if len(P) > 8 else o
             ok('7. TREE: the checks ran; nothing repaired on a computer with nothing wrong; no health note about sound',
                'the server answers' in sl and not re.search(r'started again|was muted|default output was|could not be opened|given up', sl) and 'sound:' not in hl, [sl, hl])
-            o = run(g, 'pkill -x pulseaudio; sleep 2; /usr/lib/rudolf/sound check; echo "check $?"; i=0; while [ $i -lt 30 ]; do [ -e /run/rudolf/sound-ready ] && break; i=$((i+1)); sleep 1; done; '
+            o = run(g, 'pkill -x pulseaudio; sleep 2; /usr/lib/rudolf/sound check; echo "check $?"; i=0; while [ $i -lt 30 ]; do '
+                       + U.format('pactl info') + ' >/dev/null 2>&1 && break; i=$((i+1)); sleep 1; done; '
                        + U.format('pactl list short sinks') + '; tail -5 /run/rudolf/sound.log', 120)
             out(o)
+            # (the restart runs in the background, and sound-ready is left from the first start: so the wait is for the new server's answer)
             ok('8. TREE: a server stopped by hand is started again by the check, with the card', 'check 2' in o and 'alsa_output.' in o, o)
             # Task Manager's Restart sound (BusyBox's pkill has no -u: main's restart left the old server running without its
             # socket, and the new one would not start beside it)
