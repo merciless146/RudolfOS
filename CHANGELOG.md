@@ -7,6 +7,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Oracle: **WebRTC no longer gives a site this computer's own address** (1.6.4 Part 17, item 2: Chromium's own protections first).
+  Every Chromium that shows Oracle's tabs (Standard's desktop, Oracle's own on the native desktop and for the encrypted setting)
+  starts with WebRTC's IP handling policy "default public interface only": a site's connection is given no address of this
+  computer's adapters (a home network's 192.168.x.y, or even a random `….local` name), only the public one a STUN server sees; video
+  calls still connect through it or a relay. Chromium's own tabs gave the real address before (the desktop's camera flag, which lets
+  Chromium treat every page as allowed the camera). Tor windows' "WebRTC only through the proxy" was given by a switch Chromium does
+  not have (`--force-…`), so only the profile's setting held it: now both. Measured: this Chromium offers no protection of its own
+  for the canvas, WebGL, audio, fonts or hardware that a switch turns on (items 3 and 4 add it). Tests: `fp164_rtc_t.sh` (a private
+  address in a network namespace; Chromium's own tabs and Oracle's real tabs, the shell's controlled frames, in normal, private and
+  Tor windows), and the Fingerprint check now measures Oracle's real tabs too (`fp164_shell.js`).
 - Security: **a Windows program is kept to its own Wine folder** (1.6.4 Part 9, item 6; the owner, 2026-12-06). A Windows
   program started from the desktop (the Start menu, the desktop, or a .exe opened with Wine) may read and write its Wine folder
   and the folders picked for it, read the folder of the file it was opened with, and use what Wine itself needs; the rest of

@@ -1,13 +1,15 @@
-# 1.6.4 Part 17, item 1 (docs/plan-1.6.4.md): the fingerprint test's answers (OUT/ENGINE-MODE-sSESSION-SITE.json, from fp164_chromium.js
-# and fp164_lite.py) checked and summed up. Checks: every answer arrived and every surface answered; canvas, WebGL and audio give the
+# 1.6.4 Part 17, items 1 and 2 (docs/plan-1.6.4.md): the fingerprint test's answers (OUT/ENGINE-MODE-sSESSION-SITE.json, from
+# fp164_chromium.js, fp164_shell.js and fp164_lite.py) checked and summed up. Checks: every answer arrived and every surface answered; canvas, WebGL and audio give the
 # same answer drawn twice in one page; the iframe's canvas, WebGL and audio are the page's; the worker answered; a Tor window gives no
 # WebRTC address and its pages came through the (stand-in) proxy. Then, for each surface, whether it differs between two sites, two
 # sessions, and a normal and a private window, with what it gave: written to OUT/fp164.md (the plan's table: Part 17, item 1).
 # Item 1 records what is: nothing here fails because a surface is the same everywhere; items 3 to 5 turn those rows into checks.
-#   python3 fp164_report.py OUT [chromium,lite]
+# Item 2's check: no answer gives an address of this computer's own adapters to a site (WebRTC's IP handling policy; fp164_rtc_t.sh
+# shows it with a private address in a network namespace of its own).
+#   python3 fp164_report.py OUT [chromium,shell,lite]
 import json, os, sys
-OUT = sys.argv[1]; ENG = (sys.argv[2] if len(sys.argv) > 2 else 'chromium,lite').split(',')
-MODES = {'chromium': ['normal', 'private', 'tor'], 'lite': ['normal', 'private']}
+OUT = sys.argv[1]; ENG = [e for e in (sys.argv[2] if len(sys.argv) > 2 else 'chromium,shell,lite').split(',') if e]
+MODES = {'chromium': ['normal', 'private', 'tor'], 'shell': ['normal', 'private'], 'lite': ['normal', 'private']}
 SURF = ['canvas', 'webgl', 'audio', 'navigator', 'screen', 'time', 'fonts', 'media', 'webrtc', 'worker', 'iframe']
 n = ok = 0
 def check(name, c, d=''):
@@ -28,6 +30,7 @@ for (e, m, s, k), d in R.items():
     check(name + ": the iframe's canvas, WebGL and audio are the page's", isinstance(fr, dict) and fr.get('canvas') == pv('canvas', 'toDataURL') and fr.get('webgl') == pv('webgl', 'readPixels') and fr.get('audio') == pv('audio', 'hash'), fr)
     check(name + ': the worker answered', isinstance(S['worker']['v'], dict) and isinstance(S['worker']['v'].get('hardwareConcurrency'), int), S['worker']['v'])
     if m == 'tor': check(name + ': no WebRTC address', S['webrtc']['v'].get('addresses') == '(none)', S['webrtc']['v'])
+    if e != 'lite': check(name + ": WebRTC gives no address of this computer's own (item 2)", not set(str(S['webrtc']['v'].get('kinds', '')).split(',')) & {'private', 'loopback', 'mdns'}, S['webrtc']['v'])
 if 'chromium' in ENG:
     try: sl = open(os.path.join(OUT, 'socks.log')).read().split()
     except Exception: sl = []
