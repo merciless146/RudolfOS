@@ -1104,7 +1104,7 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
    deviceMemory, plugins, languages, platform), the screen and window sizes, the time zone, the fonts that measure as
    present, media devices' labels, WebRTC's local addresses): what each of Oracle's three engines gives today, in normal,
    private and Tor windows, written in the plan before anything is changed.
-   **Built** (built by Claude in Freebuff's place, the owner 2026-12-07; the scheduled task's track E, 2026-12-08: PR #PRNUM, branch
+   **Built** (built by Claude in Freebuff's place, the owner 2026-12-07; the scheduled task's track E, 2026-12-08: PR #1168, branch
    `fp164-testpage`): the page is `iso/qt/fp/fptest164.html` (each surface with a short hash, drawn twice to see that it is stable,
    and the same read again in a same-origin iframe and in a worker); `iso/qt/fp/fp164_t.sh` opens it in Oracle's Chromium
    (`fp164_chromium.js`: the session's `oracle_chrome` flags for normal and private windows, `tor_chrome`'s and rudolfd's Preferences
@@ -1309,7 +1309,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    (#1146, track E; built by Claude in Freebuff's place, the owner 2026-12-07).
 14. **Part 17** -- Oracle's fingerprinting protection: the measure (item 1, Freebuff's test page) and Chromium's own (item 2)
    first, then the script (items 3 and 4, Claude), then Strict, the site switch and Settings (items 5 and 6, Freebuff). **Item 1
-   built** (PR #PRNUM, track E; built by Claude in Freebuff's place, the owner 2026-12-07).
+   built** (PR #1168, track E; built by Claude in Freebuff's place, the owner 2026-12-07).
 15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
    reader: any fault found is fixed before the owner's hardware check.
 16. **Part 18** -- discs (track H, Claude; the owner, 2026-12-08): the drive recognized and its rudolfd request first (item 1),
