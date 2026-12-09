@@ -98,7 +98,7 @@ case "$N" in *[0-9]) P1="${DEV}p1";; *) P1="${DEV}1";; esac
 BOOTONLY=0; mkdir -p /mnt/stickimg
 if mount -t iso9660 -o ro "$P1" /mnt/stickimg 2>/dev/null; then [ -e /mnt/stickimg/rudolf/bootonly ] && BOOTONLY=1; umount /mnt/stickimg; fi
 mkdir -p /mnt/newstick && mount -t ext4 "$P" /mnt/newstick || { echo "The new stick's RUDOLFDATA partition could not be opened."; exit 6; }
-FREE=$(df -k /mnt/newstick | awk 'NR==2 {print $4}')
+FREE=$(df -Pk /mnt/newstick | awk 'NR==2 {print $4}')
 # the updates installed on this Rudolf OS, so the new stick starts the same version (not with a downloaded image)
 case "$IMG" in /persist/os/bootimg/*|/persist/os/stickdl/*) OWNSYS=1;; "") OWNSYS=1;; *) OWNSYS=0;; esac
 if [ $OWNSYS = 1 ] && [ -d $SRCOS/system ] && mountpoint -q /persist; then
@@ -106,7 +106,7 @@ if [ $OWNSYS = 1 ] && [ -d $SRCOS/system ] && mountpoint -q /persist; then
 	if [ "$NEED" -lt $((FREE - 262144)) ]; then
 		os_copy /mnt/newstick $SRCOS
 		os_rescue /mnt/newstick
-		FREE=$(df -k /mnt/newstick | awk 'NR==2 {print $4}')
+		FREE=$(df -Pk /mnt/newstick | awk 'NR==2 {print $4}')
 	elif [ $BOOTONLY = 1 ]; then echo "Not enough room on the stick for Rudolf OS ($((NEED / 1024)) MiB). Use a bigger stick."; exit 11
 	else echo "Not enough room for the installed updates: the new stick starts the version on this drive's disc image and updates itself."; fi
 fi

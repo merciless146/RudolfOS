@@ -28,7 +28,7 @@ while read -r num name; do
 	[ "$num" = "$LAST" ] && break
 	[ "$(stat -c %s "$D/$name")" = "$FIRST" ] || { echo "Part $num ($name) is shorter than the others: download it again."; rm -f /tmp/joinparts.$$; exit 5; }
 done < /tmp/joinparts.$$
-FREE=$(df -k "$D" | awk 'NR==2 {print $4}')
+FREE=$(df -Pk "$D" | awk 'NR==2 {print $4}')
 [ $((TOTAL / 1024 + 65536)) -lt "$FREE" ] || { echo "Not enough room in Downloads to join the parts: $((TOTAL / 1048576)) MiB are needed."; rm -f /tmp/joinparts.$$; exit 6; }
 echo "Joining $N parts of $B ($((TOTAL / 1048576)) MiB) ..."
 rm -f "$IMG.joining"

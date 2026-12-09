@@ -243,6 +243,20 @@ Summary: Security hardening: every check run each week and before each beta, a p
   (17), `cryptwrite164_t.sh` (24: the kept recovery key shown, then removed once proved), `formathelper163_t.sh` 9b, and the
   QEMU writing-modes check made steady (its guest's memory, and cryptsetup's warnings on standard output no longer taken for
   a status: red on main since 2026-12-09).
+- Security: **full-disk encryption, step 3: a real start on an encrypted drive, and the one extra prompt explained** (1.6.4
+  Part 4, items 1 to 4). The restart through the firmware that puts an update's own start-up file in place cannot carry the
+  drive's key across it, so that one restart asks for the passphrase again; it now says why ("asking again because the
+  computer has just restarted through its firmware to put in an update's start-up file … once for that update"), from a mark
+  it leaves on the drive's EFI system partition (not secret) and removes at the prompt. New check, *Encrypted install QEMU
+  check* (`fde-qemu-check.yml`, `iso/qt/sb/fde164_q.py`): with Secure Boot on and this tree's kernel and start-up, Install
+  here with encryption from a USB stick, then the drive alone: a wrong passphrase refused at the start-up's prompt, the right
+  one opening it once, the system and the desktop up on the mapping, the recovery key taken by the running system; then an
+  update's handover to the release's own kernel with no second prompt. `initcrypt164_t.sh` 13-16 (the mark and its line).
+  **Found by its first run and fixed:** Install here with encryption stopped at "Not enough room for Rudolf OS" on any
+  drive: BusyBox's `df` puts a file system with a long name (`/dev/mapper/rdnew-nvme0n1p3`, and the running system's
+  `/dev/mapper/rudolfdata`) on a line of its own, so the free space read from its second line was empty. Every script that
+  reads `df`'s numbers now asks for POSIX output (`df -Pk`): the install's copy, Replace the boot files, Make a USB stick,
+  joining a download's parts, the games import and moving a folder into the encrypted one (`dfwrap164_t.sh`).
 - Security: **full-disk encryption at install, step 1: the start-up's unlock and Install here's choice** (1.6.4 Part 4,
   items 1 to 4; off by default, and not yet offered on the installer's page: Settings and the installer's page come once the
   running system's step 2 is done). `install.sh --encrypt` (the passphrase on standard input) makes RUDOLFDATA a LUKS2

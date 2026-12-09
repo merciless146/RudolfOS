@@ -94,7 +94,7 @@ complete_slots() {
 		[ -s $SYSD/$S/vmlinuz ] && [ -e $SYSD/$S/complete ] || continue
 		for L in base chromium desktop modules; do [ -s $SYSD/$S/$L.sfs ] || NEED=$((NEED + $(stat -c %s $OLD/rudolf/$L.sfs 2>/dev/null || echo 0))); done
 	done
-	FREE=$(($(df -k $SYSD | awk 'NR==2 {print $4}') * 1024))
+	FREE=$(($(df -Pk $SYSD | awk 'NR==2 {print $4}') * 1024))
 	[ $NEED -lt $((FREE - 67108864)) ] || die "Not enough free space on RUDOLFDATA: $((NEED / 1048576)) MiB are needed to keep the installed system whole." 6
 	for S in $G $P; do
 		case "$S" in a|b) ;; *) continue;; esac
@@ -205,7 +205,7 @@ files_into() {
 	if [ ! -s "$BT/todo" ]; then umount "$E"; echo "The start-up files on $D are already the image's: nothing to change."; return 0; fi
 	# recovery.efi last (its room may be needed for the others)
 	grep -vx "$RC" "$BT/todo" > "$BT/t2"; grep -qx "$RC" "$BT/todo" && echo "$RC" >> "$BT/t2"; mv "$BT/t2" "$BT/todo"
-	free=$(($(df -k "$E" | awk 'NR==2 {print $4}') * 1024)); size=$(($(df -k "$E" | awk 'NR==2 {print $2}') / 1024))
+	free=$(($(df -Pk "$E" | awk 'NR==2 {print $4}') * 1024)); size=$(($(df -Pk "$E" | awk 'NR==2 {print $2}') / 1024))
 	spare=0; [ -f "$E/$RC" ] && [ -f "$NEW/$RC" ] && spare=$(stat -c %s "$E/$RC")
 	# room: each new file in turn beside the old one (the largest), with recovery.efi's room if need be; and at the end
 	# every new file in place of the old
@@ -225,7 +225,7 @@ files_into() {
 	echo "Replacing $(wc -l < "$BT/todo") start-up files on $D, one at a time (each written beside the old one, checked, then renamed; the old ones kept in $KEEP) ..."
 	while read -r f; do
 		mkdir -p "$E/$(dirname "$f")"
-		s=$(stat -c %s "$NEW/$f"); fr=$(($(df -k "$E" | awk 'NR==2 {print $4}') * 1024))
+		s=$(stat -c %s "$NEW/$f"); fr=$(($(df -Pk "$E" | awk 'NR==2 {print $4}') * 1024))
 		if [ $((s + 65536)) -gt $fr ] && [ -f "$E/$RC" ] && [ -f "$KEEP/$RC" ]; then
 			[ "$f" = "$RC" ] && echo "  (no room for Recovery mode's new start-up file beside the old one: the old one taken out first; kept)" || echo "  (Recovery mode's start-up file taken out for room; kept, and written last)"
 			rm -f "$E/$RC"; fi
