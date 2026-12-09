@@ -697,6 +697,9 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
      tree timed out on every program (exit 124, the control too). Rudolf's Wine is now tested installed (the built .debs over
      Debian's, win32u's hash checked to have changed), Debian's own Wine is tested before the build, and both tests report
      what Wine said and what was running when a step fails.
+     Its first run (after the merge) showed the cause: `wineboot -i` returns before Wine's set-up is done and before the
+     registry is written (wineserver writes it on exit). **Second follow-up** (PR to come, track C, 2026-12-09; branch
+     `wine164-wait`): both tests wait for wineserver (`-w`) after wineboot.
 2. **The build** (`.github/workflows/wine-build.yml`): Debian 13's Wine source package (`apt-get source wine`), the patches
    applied, built for amd64 and i386 (the 32-bit part old games need) on GitHub's runners, the version marked `+rudolf1`. A
    weekly check rebuilds it when Debian's Wine changes (security updates included), so Rudolf's never falls behind Debian's;
