@@ -24,6 +24,10 @@
  *   rudolf-debian winefolders               (1.6.4 Part 9, item 6) the folders each Windows program may use beside its
  *                                           Wine folder (JSON; rudolf-winecage.h has the list's file and the walls)
  *   rudolf-debian winefolder add APP-ID r|w PATH | remove APP-ID PATH | on | off    change that list (as the account)
+ *   rudolf-debian debs                      (1.6.4 Part 9, item 4) the Rudolf OS Library's packages of Debian packages
+ *                                           installed with rpk (kind debs: rudolf-wine) given to Debian's apt, pinned above
+ *                                           Debian's own; removed ones given back (rpk runs this after each change; Install
+ *                                           Wine, Debian's update and setup do it too). rudolf-debs.sh says how.
  *
  * Who is who: Debian's root and system users (0-999) are uids 200000-200999 on Rudolf OS, with no rights
  * outside; Debian's "rudolf" (1000) is Rudolf OS's rudolf (1000), so the home folder is theirs on both
@@ -77,6 +81,7 @@
 #include "origin.h"   /* 1.6.0: where this build comes from (plan Part 19) */
 #include "rudolf-wineaddons.h"   /* 1.6.3 Part 23: Wine Gecko (web pages inside Windows programs) */
 #include "rudolf-winecage.h"     /* 1.6.4 Part 9, item 6: a Windows program kept to its own Wine folder (Landlock) */
+#include "rudolf-debs.h"         /* 1.6.4 Part 9, item 4: the Library's Debian packages (rudolf-wine), given to Debian's apt */
 
 #ifndef ROOT   /* (1.6.3: a test may name its own: winwhite163_t.sh) */
 #define ROOT "/persist/debian"
@@ -653,6 +658,7 @@ static int tools_parse(const char *file, int sel[])
 }
 /* 1.6.3 Part 33: how a command runs inside Debian as its root (the host test runs it in a chroot instead) */
 static int (*tools_run)(int root, const char *in, char *const argv[]) = run_in;
+static int debs_sync(int with_main);   /* 1.6.4 Part 9, item 4 (below) */
 /* is the package installed in Debian already? */
 static int pkg_have(const char *pkg)
 {
@@ -741,6 +747,7 @@ static int cmd_setup(const char *pwfile, const char *toolsfile)
 	char *a2[] = {"/bin/sh", "-c", "for f in .bashrc .profile .bash_logout; do [ -e \"$HOME/$f\" ] || cp /etc/skel/$f \"$HOME/\"; done", NULL};
 	run_in(0, NULL, a2);
 	write_str(RUND "/apps-changed", "1");
+	debs_sync(0);   /* 1.6.4 Part 9, item 4: rudolf-wine installed before Debian was: its pin is in place for Install Wine */
 	/* 1.6.3 Part 33: the starting tools, once Debian is ready (it stays ready whatever happens here) */
 	if (nsel && tools_install(sel, nsel)) {
 		char line[700] = "sudo apt install"; for (int i = 0; i < nsel; i++) for (int k = 0; k < 3 && TOOLS[sel[i]].pkgs[k]; k++) if (!pkg_have(TOOLS[sel[i]].pkgs[k])) snprintf(line + strlen(line), sizeof line - strlen(line), " %s", TOOLS[sel[i]].pkgs[k]);
@@ -1756,6 +1763,87 @@ static int wine_addons(void)
 	char *a[] = {"/bin/sh", "-c", WINE_ADDONS_SH, NULL};
 	return run_in(1, NULL, a);
 }
+/* ------------------------------------------------------------------ 1.6.4 (docs/plan-1.6.4.md Part 9, item 4)
+ * The Rudolf OS Library's packages of Debian packages (rpk's kind "debs": rudolf-wine, Debian's Wine with Rudolf OS's game fixes)
+ * given to Debian's apt. rpk lists the installed ones it may hand over (rpk debs-list) and, for each one Debian does not have in
+ * that version yet, checks the stored package's signature again and copies its .deb files into a folder of root's here
+ * (rpk debs-export); that folder is given to the script inside Debian as an open folder (fd 3), never as a path: nothing here
+ * writes into Debian's files as Rudolf OS's root (Debian's root could have put a link anywhere in them). Inside, as Debian's
+ * root, the script checks each .deb again and makes it a local package source pinned above Debian's own for those packages
+ * only (rudolf-debs.sh). One Debian no longer has an rpk for (removed, or revoked) gets its own packages back.
+ * with_main: rpk's own run, after the package was installed from the App Store: the first time, with none of its packages in
+ * Debian, its main ones (Wine) are installed. 0 when all is done, 1 when something is still to do (said). */
+#ifndef RPK_BIN
+#define RPK_BIN "/usr/bin/rpk"
+#endif
+#ifndef DEBS_OUT
+#define DEBS_OUT "/persist/debian.debs"   /* (root's, beside /persist/debian.download; emptied after each handover) */
+#endif
+static pid_t (*debs_enter)(int root, const char *cwd) = enter;   /* (a host test runs the script in a namespace of its own) */
+/* the script, as Debian's root: fd 3 the folder (dfd >= 0), its output kept in *out (when out) or shown */
+static int debs_script(int dfd, char **out, const char *cmd, const char *name, const char *extra)
+{
+	int pp[2] = {-1, -1}; if (out && pipe(pp)) return 1;
+	fflush(stdout);
+	pid_t c = debs_enter(1, NULL);
+	if (c < 0) return 1;
+	if (!c) {
+		if (dfd >= 0) { if (dfd != 3) { dup2(dfd, 3); close(dfd); } else fcntl(3, F_SETFD, 0); }
+		if (out) { dup2(pp[1], 1); close(pp[0]); close(pp[1]); }
+		char *a[] = {"/bin/sh", "-c", DEBS_SH, "sh", (char *)cmd, (char *)(name ? name : ""), (char *)(extra ? extra : ""), NULL};
+		execv(a[0], a); _exit(127);
+	}
+	size_t n = 0, cap = 4096; char *b = NULL;
+	if (out) { close(pp[1]); b = malloc(cap); ssize_t r; while ((r = read(pp[0], b + n, cap - n - 1)) > 0) { n += r; if (n + 1 >= cap) { cap *= 2; b = realloc(b, cap); } } close(pp[0]); b[n] = 0; *out = b; }
+	int st; while (waitpid(c, &st, 0) < 0 && errno == EINTR) {}
+	return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
+}
+static int debs_word_ok(const char *w, size_t l, const char *more) { if (!l || l > 60) return 0; for (size_t i = 0; i < l; i++) if (!isalnum((unsigned char)w[i]) && !strchr(more, w[i])) return 0; return 1; }
+static int debs_sync(int with_main)
+{
+	if (!installed()) { say("debs Debian is not set up: Rudolf OS's packages for it are given to it when it is"); return 0; }
+	/* what rpk has: NAME VERSION lines */
+	char want[16][2][64]; int nw = 0;
+	FILE *p = popen(RPK_BIN " debs-list 2>/dev/null", "r"); char line[300];
+	while (p && fgets(line, sizeof line, p)) {
+		char *sp = strchr(line, ' '); line[strcspn(line, "\n")] = 0; if (!sp || nw >= 16) continue; *sp = 0;
+		if (!debs_word_ok(line, strlen(line), "-_") || !islower((unsigned char)line[0]) || !debs_word_ok(sp + 1, strlen(sp + 1), ".+~:_-")) continue;
+		snprintf(want[nw][0], 64, "%s", line); snprintf(want[nw][1], 64, "%s", sp + 1); nw++;
+	}
+	if (p) pclose(p);
+	/* what Debian has */
+	char *st = NULL; if (debs_script(-1, &st, "state", NULL, NULL)) { free(st); say("debs Debian's packages from Rudolf OS could not be read"); return 1; }
+	int bad = 0, added = 0;
+	for (int i = 0; i < nw; i++) {
+		char have[200]; snprintf(have, sizeof have, "have %s %s\n", want[i][0], want[i][1]);
+		if (strstr(st, have) && (st == strstr(st, have) || strstr(st, have)[-1] == '\n')) continue;   /* (that version is there) */
+		char dir[300]; snprintf(dir, sizeof dir, DEBS_OUT "/%s", want[i][0]);
+		mkdir(DEBS_OUT, 0700); chmod(DEBS_OUT, 0700);
+		{ char *rm[] = {"rm", "-rf", "--one-file-system", dir, NULL}; pid_t k = fork(); if (!k) { execvp(rm[0], rm); _exit(127); } if (k > 0) waitpid(k, NULL, 0); }
+		if (mkdir(dir, 0755) || chmod(dir, 0755)) { say("debs %s: no room to hand it over (is the disk full?)", want[i][0]); bad = 1; continue; }
+		int r;
+		{ char *ex[] = {RPK_BIN, "debs-export", want[i][0], dir, NULL}; fflush(stdout); pid_t k = fork(); if (!k) { execv(ex[0], ex); _exit(127); }
+		  int s2 = 1; if (k > 0) waitpid(k, &s2, 0); r = k > 0 && WIFEXITED(s2) && !WEXITSTATUS(s2) ? 0 : 1; }
+		int dfd = r ? -1 : open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);   /* (not O_CLOEXEC: it is the script's fd 3) */
+		if (dfd < 0) { say("debs %s was not handed over: rpk refused it", want[i][0]); bad = 1; }
+		else { r = debs_script(dfd, NULL, "add", want[i][0], with_main ? "main" : NULL); close(dfd); if (r) bad = 1; added = 1; }
+		{ char *rm[] = {"rm", "-rf", "--one-file-system", dir, NULL}; pid_t k = fork(); if (!k) { execvp(rm[0], rm); _exit(127); } if (k > 0) waitpid(k, NULL, 0); }
+	}
+	/* what Debian has that rpk no longer has: given back (and what is still to be given back, tried again) */
+	char *sv = NULL;
+	for (char *l = strtok_r(st, "\n", &sv); l; l = strtok_r(NULL, "\n", &sv)) {
+		char nm[64] = ""; if (!strncmp(l, "have ", 5)) { char *e = strchr(l + 5, ' '); if (!e) continue; snprintf(nm, sizeof nm, "%.*s", (int)(e - l - 5), l + 5); }
+		else if (!strncmp(l, "return ", 7)) snprintf(nm, sizeof nm, "%s", l + 7); else continue;
+		if (!debs_word_ok(nm, strlen(nm), "-_")) continue;
+		int keep = 0; for (int i = 0; i < nw; i++) if (!strcmp(want[i][0], nm)) keep = 1;
+		if (keep) continue;
+		if (debs_script(-1, NULL, "return", nm, NULL)) bad = 1; added = 1;
+		/* (a name given back is listed once more if it was both "have" and "return": the second finds nothing left to do) */
+	}
+	free(st);
+	if (added) write_str(RUND "/apps-changed", "1");
+	return bad;
+}
 #ifndef RUDOLF_DEBIAN_NO_MAIN   /* (a test builds run_only alone: iso/qt/host/blzrun161_t.sh) */
 int main(int argc, char **argv)
 {
@@ -1807,6 +1895,11 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "runfile")) { if (argc < 4) die("runfile appimage|bin FILE"); return cmd_runfile(argv[2], argv[3]); }
 	if (!strcmp(c, "keepfile")) { if (argc < 4) die("keepfile FILE NAME"); return cmd_keepfile(argv[2], argv[3]); }
 	if (!strcmp(c, "devices")) return cmd_devices();
+	if (!strcmp(c, "debs")) {   /* 1.6.4 Part 9, item 4 (rpk runs it) */
+		int r = debs_sync(1);
+		if (installed() && !access(ROOT "/usr/bin/wine-stable", X_OK) && !gecko_there()) wine_addons();   /* (Wine just installed by it) */
+		return r;
+	}
 	if (!strcmp(c, "winefolders")) { if (!installed()) die("Debian is not set up"); return cmd_winefolders(); }   /* 1.6.4 Part 9, item 6 */
 	if (!strcmp(c, "winefolder")) { if (!installed()) die("Debian is not set up"); return cmd_winefolder(argc - 2, argv + 2); }
 	/* 1.3.0: a new Linux password (Settings > Apps > Linux > Change the Linux password), for root and rudolf, as at setup */
@@ -1824,6 +1917,7 @@ int main(int argc, char **argv)
 	}
 	if (!strcmp(c, "update")) {
 		if (!installed()) die("Debian is not set up");
+		debs_sync(0);   /* 1.6.4 Part 9, item 4: Rudolf OS's packages for it first (a newer rudolf-wine; one still to be given back) */
 		char *a[] = {"/bin/sh", "-c", "apt-get update && apt-get -y -o Dpkg::Options::=--force-confold upgrade && apt-get clean", NULL};
 		int r = run_in(1, NULL, a); write_str(RUND "/apps-changed", "1");
 		/* 1.6.3 Part 23: Wine installed before 1.6.3 gets Wine Gecko here too (and a Wine upgraded to a newer Gecko, its own) */
@@ -1834,6 +1928,7 @@ int main(int argc, char **argv)
 	   Windows programs need both */
 	if (!strcmp(c, "wine")) {
 		if (!installed()) die("Debian is not set up");
+		debs_sync(0);   /* 1.6.4 Part 9, item 4: with rudolf-wine installed (the App Store), its pin makes this Rudolf OS's Wine */
 		char *a[] = {"/bin/sh", "-c", "export DEBIAN_FRONTEND=noninteractive; dpkg --add-architecture i386 && apt-get update && apt-get install -y --install-recommends wine wine32:i386 wine64 curl ca-certificates && apt-get clean", NULL};
 		int r = run_in(1, NULL, a); write_str(RUND "/apps-changed", "1");
 		/* 1.6.3 Part 23: and Wine Gecko, without which a web page inside a Windows program is a white rectangle. Wine works

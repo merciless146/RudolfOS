@@ -783,6 +783,23 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
    the package's signature, to Debian's apt as a local source pinned above Debian's Wine for the same version; Debian's newer
    Wine is not taken until the next `+rudolf` build follows it. Removing the package unpins and reinstalls Debian's. Nothing
    else in Debian changes; Wine's prefixes and the programs in them are kept. Install Wine offers both, Debian's by default.
+   - **Built** (PR #PRNUM, track C, 2026-12-09; branch `wine164-install`): rpk's kind **`debs`** (`iso/sys/rpk.c`): an image of
+     PKGINFO, `debs/*.deb` and optionally `source/` (plain files only, no links, nothing else), with `debian = 13`, `debs = ` (the
+     Debian packages it holds, and the only ones it may stand in for) and `main = ` (installed the first time, when none of them is);
+     a Library key may sign one, an outside developer's certificate never; `rpk run` refuses it. After it is installed, updated or
+     removed rpk runs `rudolf-debian debs`. `rpk debs-list` names the installed ones that may be handed over (not revoked, not
+     disabled); `rpk debs-export NAME DIR` checks the stored file's signature again, mounts it afresh and copies its .deb files into
+     an empty folder of root's. rudolf-debian (`debs_sync`) gives that folder to `iso/sys/rudolf-debs.sh` (in `rudolf-debs.h`, made
+     by `iso/systools/mkdebsh.py`) as an open folder (fd 3), never a path, and writes nothing into Debian's files as Rudolf OS's root;
+     inside, as Debian's root, each .deb is checked again (a listed package, a `+rudolf` version, amd64/i386/all, no field a package
+     list would misread), then `/var/lib/rudolf-debs/NAME` is a local source (`/etc/apt/sources.list.d/rudolf-NAME.sources`, with its
+     Release's hash) pinned at 1001 for its own packages only (`/etc/apt/preferences.d/rudolf-NAME`); the installed ones are taken
+     from it. Removed (or revoked): the source and pin go, and Debian's candidate of each package is put back; what cannot be got
+     (no network) is kept in `.return-NAME`, said, and tried again at the next sync. Install Wine, Debian's update and setup sync
+     first, so Install Wine installs Rudolf OS's Wine while `rudolf-wine` is installed. Tests: `iso/qt/host/debs164_t.sh` 42/42 here
+     (rpk's rules; then rudolf-debian's own `debs_sync()` with a real apt and dpkg in a mount namespace, stand-in packages and a
+     stand-in Debian mirror), run by `debs-check.yml` on Ubuntu and in a Debian 13 container (apt 3.0). Item 5's rows (which Wine is
+     in use) and Install Wine's choice of the two are the pages' (Freebuff's, or track D's); the package (item 3) is the Library's.
 5. **Settings > Apps > Linux** and Install Wine say which Wine is in use and list Rudolf's fixes.
 6. **Wine kept to its own folder (the owner, 2026-12-06).** A Windows program run through Rudolf's Wine can read and write
    only its own Wine folder (the prefix), the folders the account picks for it (a game's install folder, Documents if asked),
@@ -1587,7 +1604,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    track A, 2026-12-09); the keyboard question's dialog is track D's 3d; item 3 (step 2) next.
 9. **Part 9** -- Rudolf OS's own Wine with game fixes in the Library, and item 6 (Wine kept to its own folder, Claude): patch
    0001 and its test, the build workflow, the package and its install path (Claude for the patch and the signed install; Freebuff for the build, with Claude's review).
-   **Patch 0001 and its test built** (PR #1145, branch `wine164-negavg`, track C); item 6 and the signed install (item 4) next.
+   **Patch 0001 and its test built** (PR #1145, branch `wine164-negavg`, track C); **item 6 built** (PR #1179, track C); **the signed
+   install (item 4) built** (PR #PRNUM, branch `wine164-install`, track C); the package (item 3) next, in the Library.
 10. **Part 10, items 2 to 4** -- the ⋮ on Rudolf's bar for apps with a bar of their own, its switch remembered per app
    (Freebuff; Claude reviews where the choice is kept). Item 1 (Oracle's one bar) is 1.6.3's Part 31. **Built** (branch `onebar164`,
    by Claude in Freebuff's place, the owner 2026-12-07).

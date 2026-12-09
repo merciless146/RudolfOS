@@ -7,6 +7,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Linux apps: **Rudolf OS's own Wine installs from the App Store** (1.6.4 Part 9, item 4; the package itself, `rudolf-wine`, is
+  the Library's next step). A Library package can now hold Debian packages for Rudolf OS's Debian (rpk's kind `debs`): only
+  `debs/*.deb` and the source, built for Debian 13, signed by the Library (never an outside developer's), nothing of it run on
+  Rudolf OS. Installing one hands its packages to Debian's apt only after rpk has checked the stored package's signature again,
+  as an open folder (never a path Debian could redirect); inside Debian each .deb is checked once more (a package the rpk lists,
+  a `+rudolf` build) and becomes a local package source pinned above Debian's own for those packages only: the Wine installed
+  now is replaced, Install Wine installs Rudolf OS's, and Debian's newer Wine is not taken until Rudolf OS's next build follows
+  it. Removing it gives Debian its own Wine back (kept, and tried again at Debian's next update, when Debian's cannot be got
+  then). Wine's folders and the programs in them are kept. Checked with a real apt and dpkg on Ubuntu and in Debian 13
+  (`debs-check.yml`).
 - Media Player: **Play a DVD or an audio CD** (1.6.4 Part 18, item 4, step 2; the HP desktop's report; built by Claude in Freebuff's
   place). A *💿 Disc* button opens the Disc view: each drive and what is in it (no disc, a blank disc, a data disc, or why no drive
   is seen); a DVD's titles with their length, chapters, sound tracks (language and kind) and subtitles, the main title first
