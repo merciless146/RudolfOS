@@ -947,7 +947,7 @@ method, but if not then this can be postponed." Thunderbolt devices are authoriz
    revocation lists; after a firmware update, the next start checks that Rudolf's boot entry and MOK key are still there and
    puts back what it can (the entry), saying what the owner must do for what it cannot (the MOK, through MokManager).
    Updates to other devices' firmware (docks, touchpads, drives) are left for 1.6.5.
-- **Status (2026-12-09): items 1 and 2, step 1 built** (Claude's half: branch `usbhold164`, PR #PRNUM, track A).
+- **Status (2026-12-09): items 1 and 2, step 1 built** (Claude's half: branch `usbhold164`, PR #1174, track A).
   `/usr/lib/rudolf/usbhold` (run by udev's rule, or mdev's, for every USB device and bus, before devplug) sets every bus's
   `authorized_default` to 0 while the screen is locked or a desktop can ask, and puts it back otherwise. Locked: a new device
   waits (no configuration, so no driver: no disk, no network, no keys typed) and is let in at the unlock, each said in System
@@ -1327,7 +1327,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing).
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
-   for Recovery (Claude; the dialogs Freebuff). **Items 1 and 2, step 1 built** (Claude's half: PR #PRNUM, branch `usbhold164`,
+   for Recovery (Claude; the dialogs Freebuff). **Items 1 and 2, step 1 built** (Claude's half: PR #1174, branch `usbhold164`,
    track A, 2026-12-09); the keyboard question's dialog is track D's 3d; item 3 (step 2) next.
 9. **Part 9** -- Rudolf OS's own Wine with game fixes in the Library, and item 6 (Wine kept to its own folder, Claude): patch
    0001 and its test, the build workflow, the package and its install path (Claude for the patch and the signed install; Freebuff for the build, with Claude's review).
