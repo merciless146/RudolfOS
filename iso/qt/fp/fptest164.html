@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Rudolf OS fingerprint test</title>
+<!--
+  1.6.4 Part 17, item 1 (docs/plan-1.6.4.md): Rudolf OS's own fingerprint test page, in the repository, with no outside service.
+  It reads what a site can read to recognise a browser (the published surfaces: canvas, WebGL's readback and its strings,
+  AudioContext's output, navigator, the screen and window, the time zone, the fonts that measure as present, media devices'
+  labels, WebRTC's local addresses), each with a short hash, in the page, in a same-origin iframe and in a worker, and says
+  whether each answer is stable within the page (drawn twice). Nothing leaves the computer but, with ?post=NAME, the answers
+  posted to the page's own server (/fp/result), for the tests (fp164_t.sh). Opened alone it shows them.
+  ?frame=1: the iframe's copy (canvas, WebGL, audio and navigator only; posted to its parent).
+-->
+<style>
+body{font:14px system-ui,sans-serif;margin:16px;background:#fff;color:#111}
+table{border-collapse:collapse}td,th{border:1px solid #bbb;padding:3px 6px;text-align:left;vertical-align:top;font-size:12px}
+td.v{font-family:monospace;max-width:640px;word-break:break-all}
+</style></head>
+<body><h1>Fingerprint test</h1><p id="st">Measuring…</p><table id="t"><thead><tr><th>Surface</th><th>Hash</th><th>Stable</th><th>Value</th></tr></thead><tbody></tbody></table>
+<script>
+'use strict';
+// cyrb53: a 53-bit hash, the same in every engine (no crypto.subtle: it needs a secure context and is asynchronous)
+const H=(s,seed=0)=>{s=String(s);let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
+ h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+ return (4294967296*(2097151&h2)+(h1>>>0)).toString(16).padStart(14,'0')};
+const HB=u8=>{let s='';for(let i=0;i<u8.length;i+=4096)s+=String.fromCharCode.apply(null,u8.subarray(i,i+4096));return H(s)};
+const Q=new URLSearchParams(location.search);
+const FRAME=Q.get('frame')=='1';
+const wait=t=>new Promise(r=>setTimeout(r,t));
+const tryv=(f,d)=>{try{return f()}catch(e){return d===undefined?'error: '+(e&&e.name||e):d}};
+
+/* canvas: text, an emoji, curves and a gradient; read back three ways */
+function draw2d(c){const x=c.getContext('2d');c.width=280;c.height=60;x.textBaseline='top';x.font='16px Arial,sans-serif';
+ x.fillStyle='#f60';x.fillRect(120,2,70,22);x.fillStyle='#069';x.fillText('Rudolf OS fingerprint \u{1F98C} 1.6.4',4,6);
+ x.fillStyle='rgba(102,204,0,0.7)';x.font='18px serif';x.fillText('Cwm fjordbank glyphs vext quiz',6,30);
+ const g=x.createLinearGradient(0,0,280,0);g.addColorStop(0,'#f0f');g.addColorStop(1,'#0ff');x.fillStyle=g;x.beginPath();x.arc(240,30,20,0,Math.PI*2,true);x.closePath();x.fill();
+ x.globalCompositeOperation='multiply';x.fillStyle='rgb(255,0,255)';x.beginPath();x.arc(50,50,25,0,Math.PI*2);x.fill();return x}
+async function canvasFp(){const c=document.createElement('canvas');const x=draw2d(c);
+ const url=tryv(()=>c.toDataURL());const img=tryv(()=>HB(new Uint8Array(x.getImageData(0,0,c.width,c.height).data.buffer)));
+ const blob=await new Promise(r=>{try{c.toBlob(b=>b?b.arrayBuffer().then(a=>r(HB(new Uint8Array(a))),()=>r('error')):r('null'))}catch(e){r('error: '+e.name)}});
+ let off='none';if(typeof OffscreenCanvas=='function'){off=await tryv(async()=>{const o=new OffscreenCanvas(280,60);draw2d(o);const b=await o.convertToBlob();return HB(new Uint8Array(await b.arrayBuffer()))},'error')}
+ const c2=document.createElement('canvas');draw2d(c2);const url2=tryv(()=>c2.toDataURL());
+ return {v:{toDataURL:H(url),getImageData:img,toBlob:blob,offscreen:await off,blank:url===blankUrl(280,60)},h:H(url+img+blob),stable:url===url2}}
+function blankUrl(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return tryv(()=>c.toDataURL(),'')}
+
+/* WebGL: a coloured triangle read back, and the strings a site can read */
+function glDraw(){const c=document.createElement('canvas');c.width=64;c.height=64;const g=c.getContext('webgl',{preserveDrawingBuffer:true})||c.getContext('experimental-webgl');if(!g)return null;
+ const sh=(t,s)=>{const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);return o};const p=g.createProgram();
+ g.attachShader(p,sh(g.VERTEX_SHADER,'attribute vec2 a;attribute vec3 c;varying vec3 v;void main(){v=c;gl_Position=vec4(a,0.,1.);}'));
+ g.attachShader(p,sh(g.FRAGMENT_SHADER,'precision mediump float;varying vec3 v;void main(){gl_FragColor=vec4(sin(v*3.3)*0.5+0.5,1.);}'));g.linkProgram(p);g.useProgram(p);
+ const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-.9,-.8,1,.2,0, .85,-.7,0,1,.3, .1,.9,.4,0,1]),g.STATIC_DRAW);
+ const A=g.getAttribLocation(p,'a'),C=g.getAttribLocation(p,'c');g.enableVertexAttribArray(A);g.enableVertexAttribArray(C);g.vertexAttribPointer(A,2,g.FLOAT,false,20,0);g.vertexAttribPointer(C,3,g.FLOAT,false,20,8);
+ g.clearColor(.1,.2,.3,1);g.clear(g.COLOR_BUFFER_BIT);g.drawArrays(g.TRIANGLES,0,3);const px=new Uint8Array(64*64*4);g.readPixels(0,0,64,64,g.RGBA,g.UNSIGNED_BYTE,px);return {g,px}}
+function webglFp(){const r=tryv(glDraw,null);if(!r)return {v:'no WebGL',h:H('none'),stable:true};const {g,px}=r;const d=g.getExtension('WEBGL_debug_renderer_info');
+ const v={readPixels:HB(px),vendor:g.getParameter(g.VENDOR),renderer:g.getParameter(g.RENDERER),unmaskedVendor:d?g.getParameter(d.UNMASKED_VENDOR_WEBGL):'',unmaskedRenderer:d?g.getParameter(d.UNMASKED_RENDERER_WEBGL):'',
+  version:g.getParameter(g.VERSION),glsl:g.getParameter(g.SHADING_LANGUAGE_VERSION),maxTexture:g.getParameter(g.MAX_TEXTURE_SIZE),extensions:(g.getSupportedExtensions()||[]).length};
+ const r2=tryv(glDraw,null);return {v,h:H(JSON.stringify(v)),stable:!!r2&&HB(r2.px)===v.readPixels}}
+
+/* audio: an oscillator through a compressor, rendered off-line (the published method), and the context's own numbers */
+async function audioRun(){const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!O)return null;const a=new O(1,44100,44100);const o=a.createOscillator();o.type='triangle';o.frequency.value=10000;
+ const k=a.createDynamicsCompressor();k.threshold.value=-50;k.knee.value=40;k.ratio.value=12;k.attack.value=0;k.release.value=0.25;o.connect(k);k.connect(a.destination);o.start(0);
+ const b=await a.startRendering();const d=b.getChannelData(0);let s=0;for(let i=4500;i<5000;i++)s+=Math.abs(d[i]);return {sum:s.toFixed(12),hash:HB(new Uint8Array(d.buffer,d.byteOffset,d.byteLength))}}
+async function audioFp(){const r=await audioRun().catch(e=>({error:String(e)}));if(!r)return {v:'no audio',h:H('none'),stable:true};
+ const r2=await audioRun().catch(()=>null);let ctx={};const AC=window.AudioContext||window.webkitAudioContext;
+ if(AC){ctx=tryv(()=>{const a=new AC();const o={sampleRate:a.sampleRate,baseLatency:a.baseLatency,maxChannels:a.destination.maxChannelCount};a.close();return o},{})}
+ const v=Object.assign({},r,ctx);return {v,h:H(JSON.stringify(v)),stable:!!r2&&r2.hash===r.hash}}
+
+function navFp(){const n=navigator;const v={hardwareConcurrency:n.hardwareConcurrency,deviceMemory:n.deviceMemory===undefined?'(none)':n.deviceMemory,platform:n.platform,
+ language:n.language,languages:(n.languages||[]).join(','),userAgent:n.userAgent,plugins:Array.from(n.plugins||[]).map(p=>p.name).join(','),
+ mimeTypes:Array.from(n.mimeTypes||[]).map(m=>m.type).join(','),maxTouchPoints:n.maxTouchPoints,pdfViewerEnabled:n.pdfViewerEnabled,cookieEnabled:n.cookieEnabled,
+ doNotTrack:n.doNotTrack,webdriver:n.webdriver,uaPlatform:n.userAgentData?n.userAgentData.platform:'(none)',vendor:n.vendor};return {v,h:H(JSON.stringify(v)),stable:true}}
+function screenFp(){const s=screen;const v={screen:s.width+'x'+s.height,avail:s.availWidth+'x'+s.availHeight,colorDepth:s.colorDepth,pixelDepth:s.pixelDepth,dpr:devicePixelRatio,
+ inner:innerWidth+'x'+innerHeight,outer:outerWidth+'x'+outerHeight};return {v,h:H(JSON.stringify(v)),stable:true}}
+function timeFp(){const o=Intl.DateTimeFormat().resolvedOptions();const v={timeZone:o.timeZone,offset:new Date(2026,0,1).getTimezoneOffset()+'/'+new Date(2026,6,1).getTimezoneOffset(),locale:o.locale,
+ sample:new Date(Date.UTC(2026,11,7,12,0,0)).toLocaleString()};return {v,h:H(JSON.stringify(v)),stable:true}}
+
+/* fonts: a family is present when its text measures unlike all three generic families' */
+const FONTS=['Arial','Arial Black','Calibri','Cambria','Comic Sans MS','Consolas','Courier New','DejaVu Sans','DejaVu Sans Mono','DejaVu Serif','Droid Sans',
+ 'Fira Sans','FreeMono','FreeSans','Georgia','Helvetica','Impact','Inter','Liberation Mono','Liberation Sans','Liberation Serif','Lucida Console','Noto Color Emoji',
+ 'Noto Sans','Noto Serif','Noto Sans Mono','Open Sans','Roboto','Segoe UI','Source Code Pro','Tahoma','Times New Roman','Trebuchet MS','Ubuntu','Ubuntu Mono',
+ 'Verdana','Cantarell','Nimbus Sans','Nimbus Roman','URW Gothic','C059','P052','Z003','Symbol','Wingdings','Menlo','Monaco','SF Pro Text','Gentium','Lato'];
+function fontsFp(){const c=document.createElement('canvas').getContext('2d');const t='mmmmmmmmmmlli WwQq@#é';const base=['monospace','serif','sans-serif'];
+ const m=f=>{c.font='72px '+f;const r=c.measureText(t);return r.width.toFixed(3)+'/'+(r.actualBoundingBoxAscent||0).toFixed(2)};const bw=base.map(m);
+ const have=FONTS.filter(f=>base.some((b,i)=>m("'"+f+"',"+b)!==bw[i]));return {v:{count:have.length+'/'+FONTS.length,present:have.join(',')},h:H(have.join(',')),stable:true}}
+
+async function mediaFp(){if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return {v:'no mediaDevices (not a secure context?)',h:H('none'),stable:true};
+ const d=await navigator.mediaDevices.enumerateDevices().catch(e=>[]);const v={count:d.length,kinds:d.map(x=>x.kind).join(','),labels:d.map(x=>x.label).filter(Boolean).join(' | ')||'(none)',
+ ids:d.filter(x=>x.deviceId).length+' with an id'};return {v,h:H(JSON.stringify([v.count,v.kinds,v.labels])),stable:true}}
+
+/* WebRTC: the addresses a site sees in a connection's candidates, with no server (the host candidates) */
+async function rtcFp(){if(typeof RTCPeerConnection!='function')return {v:{addresses:'(no WebRTC)'},h:H('none'),stable:true};
+ const got=new Set(),types=new Set();let pc;try{pc=new RTCPeerConnection({iceServers:[]});pc.createDataChannel('fp');
+  pc.onicecandidate=e=>{if(e.candidate&&e.candidate.candidate){const p=e.candidate.candidate.split(' ');if(p[4])got.add(p[4]);if(p[7])types.add(p[7])}};
+  await pc.setLocalDescription(await pc.createOffer());const t0=Date.now();while(Date.now()-t0<3000&&pc.iceGatheringState!='complete')await wait(100);
+  const sdp=(pc.localDescription&&pc.localDescription.sdp)||'';sdp.split('\n').filter(l=>/^a=candidate/.test(l)).forEach(l=>{const p=l.split(' ');if(p[4])got.add(p[4])})}catch(e){return {v:{addresses:'error: '+e.name},h:H('err'),stable:true}}
+ finally{try{pc&&pc.close()}catch(e){}}
+ const a=[...got];const kind=x=>/\.local$/.test(x)?'mdns':/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|fe80:|f[cd])/i.test(x)?'private':/^(127\.|::1$)/.test(x)?'loopback':/:|\d+\.\d+/.test(x)?'public':'other';
+ const v={addresses:a.join(',')||'(none)',kinds:a.map(kind).join(',')||'(none)',types:[...types].join(',')||'(none)'};
+ /* an mDNS name is new in every connection, so the hash keeps only what is stable: the kinds of address and the real ones */
+ return {v,h:H(a.filter(x=>!/\.local$/.test(x)).sort().join(',')+'|'+a.map(kind).sort().join(',')),stable:true}}
+
+/* a worker's own view: what it can read without the page */
+const WORKER=`self.onmessage=async()=>{const H=${H.toString()};const HB=${HB.toString()};const o={hardwareConcurrency:navigator.hardwareConcurrency,deviceMemory:navigator.deviceMemory===undefined?'(none)':navigator.deviceMemory,
+ languages:(navigator.languages||[]).join(','),platform:navigator.platform,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,offscreen:'none'};
+ try{if(typeof OffscreenCanvas=='function'){const c=new OffscreenCanvas(120,30);const x=c.getContext('2d');x.font='16px sans-serif';x.fillStyle='#069';x.fillText('Rudolf \u{1F98C}',4,20);
+  x.fillStyle='rgba(255,0,255,.6)';x.fillRect(60,4,40,20);o.offscreen=HB(new Uint8Array(x.getImageData(0,0,120,30).data.buffer))}}catch(e){o.offscreen='error: '+e.name}
+ postMessage(o)}`;
+function workerFp(){return new Promise(res=>{let w;try{w=new Worker(URL.createObjectURL(new Blob([WORKER],{type:'text/javascript'})))}catch(e){return res({v:'no worker: '+e.name,h:H('none'),stable:true})}
+ const t=setTimeout(()=>res({v:'no answer',h:H('none'),stable:true}),5000);w.onmessage=e=>{clearTimeout(t);w.terminate();res({v:e.data,h:H(JSON.stringify(e.data)),stable:true})};
+ w.onerror=e=>{clearTimeout(t);res({v:'worker error: '+(e.message||''),h:H('none'),stable:true})};w.postMessage(1)})}
+
+/* the iframe's own view (same origin), compared with the page's */
+function frameFp(){return new Promise(res=>{const f=document.createElement('iframe');f.style.cssText='width:10px;height:10px;border:0;position:absolute;left:-50px';
+ const t=setTimeout(()=>res({v:'no answer',h:H('none'),stable:true}),8000);
+ addEventListener('message',function on(e){if(e.source!==f.contentWindow||!e.data||!e.data.fpFrame)return;removeEventListener('message',on);clearTimeout(t);res({v:e.data.fpFrame,h:H(JSON.stringify(e.data.fpFrame)),stable:true})});
+ f.src=location.pathname+'?frame=1';document.body.appendChild(f)})}
+
+async function frameMain(){const c=await canvasFp(),g=webglFp(),a=await audioFp(),n=navFp();
+ parent.postMessage({fpFrame:{canvas:c.v.toDataURL,webgl:g.v.readPixels||g.v,webglRenderer:g.v.unmaskedRenderer||'',audio:a.v.hash||a.v,hardwareConcurrency:n.v.hardwareConcurrency,deviceMemory:n.v.deviceMemory}},'*')}
+
+async function main(){const t0=performance.now();const R={};
+ const steps=[['canvas',canvasFp],['webgl',webglFp],['audio',audioFp],['navigator',navFp],['screen',screenFp],['time',timeFp],['fonts',fontsFp],['media',mediaFp],['webrtc',rtcFp],['worker',workerFp],['iframe',frameFp]];
+ for(const [k,f] of steps){try{R[k]=await f()}catch(e){R[k]={v:'error: '+(e&&e.message||e),h:H('error'),stable:false}}}
+ const all=H(Object.keys(R).filter(k=>k!='iframe'&&k!='worker').map(k=>k+':'+R[k].h).join('|'));
+ const out={site:location.host,all,ms:Math.round(performance.now()-t0),surfaces:R};window.FP=out;
+ const tb=document.querySelector('#t tbody');for(const k of Object.keys(R)){const tr=document.createElement('tr');
+  for(const [cls,txt] of [['',k],['v',R[k].h],['',R[k].stable?'yes':'NO'],['v',typeof R[k].v=='object'?JSON.stringify(R[k].v):String(R[k].v)]]){const td=document.createElement('td');if(cls)td.className=cls;td.textContent=txt;tr.appendChild(td)}tb.appendChild(tr)}
+ document.getElementById('st').textContent='Fingerprint '+all+' ('+out.ms+' ms) on '+location.host;
+ const run=Q.get('post');if(run)await fetch('/fp/result?run='+encodeURIComponent(run),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(out)}).catch(()=>{});
+ document.title='Fingerprint test: done'}
+FRAME?frameMain():main();
+</script></body></html>

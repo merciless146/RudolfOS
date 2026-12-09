@@ -7,6 +7,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Tests: **Oracle's fingerprint, measured** (1.6.4 Part 17, item 1; built by Claude in Freebuff's place): Rudolf OS's own fingerprint
+  test page (`iso/qt/fp/fptest164.html`, no outside service: canvas, WebGL, audio, navigator, screen, time zone, fonts, media devices,
+  WebRTC, in the page, an iframe and a worker) and the Fingerprint check (`fp164_t.sh`), which opens it in Oracle's Chromium (normal,
+  private and Tor windows, with the session's flags) and in Lite's real tabs, in two sessions on two sites. What each gives today is in
+  the plan: every answer the same on every site, in every session and window; Chromium's normal and private windows give WebRTC the
+  computer's own local address (item 2 changes that). Nothing in Oracle changes yet.
 - Devices: **DVD and CD drives are recognized, and each disc going in is told** (1.6.4 Part 18, item 1; the HP desktop's report).
   A disc with files opens read-only like a USB stick and its notification opens it in File Explorer; a DVD-Video, an audio CD and
   a blank disc are told apart; ⏏ Eject (and the drive's own button) unmounts the disc first, then opens the tray, and never takes
