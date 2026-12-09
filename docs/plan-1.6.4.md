@@ -319,7 +319,7 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
     shown once with "write it down, keep it off this computer", then typed back (`install/recovery-test`) before the last
     page closes. Settings › Security › Encryption (Part 5, item 4's one place): `crypt/status`, *Change the passphrase*
     (`crypt/passphrase`, through the fresh prompt), *Check the recovery key* (`crypt/test-recovery`). Native's pages the same.
-  - **Done, the pages (2026-12-09, the scheduled task's track D; PR on branch `fde164-pages`; built by Claude in Freebuff's place,
+  - **Done, the pages (2026-12-09, the scheduled task's track D; PR #1182, branch `fde164-pages`; built by Claude in Freebuff's place,
     the owner 2026-12-07)**, `desktop/fde64.js`, on all three engines:
     - **Update and recovery › Install Rudolf OS on this computer:** *Encryption* › *Encrypt the whole disk*, off by default and not
       kept, with what it protects and what it costs under it. Ticked, a drive's *Install here…* opens the window *Install Rudolf OS,
@@ -1536,7 +1536,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    **Part 5, item 4 built** (the helper's writing modes: PR #1144, track B, 2026-12-08). **Part 4, items 1 to 4, step 1 built**
    (the start-up's unlock, install.sh --encrypt, the handover's key: PR #1165, track B, 2026-12-08); step 2 (the
    running system, rudolfd's requests) built (PR #1177, track B); **the pages built** (Encrypt the whole disk, the recovery key, Security ›
-   Drive encryption: branch `fde164-pages`, track D, built by Claude in Freebuff's place, the owner 2026-12-07); a QEMU start of the real
+   Drive encryption: PR #1182, branch `fde164-pages`, track D, built by Claude in Freebuff's place, the owner 2026-12-07); a QEMU start of the real
    kernel next (step 3).
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing).
