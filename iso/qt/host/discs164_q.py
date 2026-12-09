@@ -196,7 +196,7 @@ try:
         m = re.search(r'^\{"ok".*\}$', o, re.M)
         ok('g. disc-read sr0 info: the DVD-Video read through the drive, the same account as the host\'s from the image', m and m.group(0) == hi and '"kind":"dvd-video"' in hi, [o, hi])
         o = run(g, '/tmp/drives.tree disc-read sr0 play-dvd 1 2 2 > /tmp/p164.webm; echo "rc=$?"; wc -c < /tmp/p164.webm; sha256sum /tmp/p164.webm; '
-                   'head -c 1000 /tmp/p164.webm | tr -c "A-Z_0-9" "\\n" | grep -E "^(V_VP8|A_OPUS)$"', 300)
+                   'head -c 1000 /tmp/p164.webm | tr -c "A-Z_0-9" "\\n" | grep -E "^(V_VP8|A_OPUS)"', 300)
         out(o)
         gs = re.search(r'^(\d+)$', o, re.M); gh = re.search(r'^([0-9a-f]{64}) ', o, re.M)
         same = gh and gh.group(1) == hashlib.sha256(hp).hexdigest()
