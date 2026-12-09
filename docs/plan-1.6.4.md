@@ -704,6 +704,16 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
    applied, built for amd64 and i386 (the 32-bit part old games need) on GitHub's runners, the version marked `+rudolf1`. A
    weekly check rebuilds it when Debian's Wine changes (security updates included), so Rudolf's never falls behind Debian's;
    a patch that no longer applies fails the build and says which, and nothing is published.
+   - **Built** (rudolfos-library PR #146, branch `wine164-build`, 2026-12-09; built by Claude in Freebuff's place, the owner
+     2026-12-07, scheduled task track D): the workflow is in the **Library** (`.github/workflows/wine-build.yml`, steps in
+     `wine/build.sh`, documented in its `wine/README.md`), next to item 3's package, taking the patches from this repository's
+     `iso/wine/` (a RudolfOS ref can be chosen by hand). A plan job applies the patches to Debian's current source and names
+     the build (version + the patches' hash); amd64 and i386 each build in their own Debian container (i386 run with docker:
+     GitHub's actions cannot run in a 32-bit container), are installed over Debian's `wine64` / `wine32` with win32u checked to
+     have changed (amd64 also runs `negavg_t.sh`, upright), and are kept as artifacts `rudolf-wine-VERSION-HASH-ARCH` for 90
+     days. The weekly run (Tuesday 05:41 UTC) builds only when no kept artifact has that version and hash. No secret, read-only
+     token. Tests: `wine/tests/build_t.sh` 23/23 here (stand-in source package); `build.sh patch` with patch 0001 on Ubuntu's
+     Wine 9.0 source (applied; Debian's mirrors are not reachable from Claude's sandbox): the PR's own run is the real build.
 3. **The package** (rudolfos-library, `apps/rudolf-wine/`): the built .debs in a signed rpk like every Library package (the
    Library's key; its index holds the rpk's SHA-256, so where it is hosted does not matter). About 150-250 MB: if it would take
    the Library's GitHub Pages site past its limit, the rpk is a release asset of rudolfos-library instead, found through the
