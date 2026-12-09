@@ -104,6 +104,7 @@ static int cf_match(const char *const *L, const char *p)
 }
 static int confine_is_narrow(const char *path)
 {
+	if (!strncmp(path, "/dsc/", 5)) return root_fd >= 0;   /* (1.6.4 Part 18: a disc's stream reaches the drive only through rudolf-rootd) */
 	if (strncmp(path, "/api/", 5)) return CONFINE_STATIC;
 	const char *p = path + 5;
 	if (cf_match(CONFINE_START, p)) return 0;
@@ -119,7 +120,7 @@ static int confine_request(int fd, const char *path)
 	if (cf_mode == CF_OFF || cf_narrow_on || !confine_is_narrow(path)) return 0;
 	/* the peer check reads the desktop's processes' /proc/PID/fd and /proc/PID/exe, which a Landlock domain may not
 	   (as ptrace): done now, its answer kept for this connection (peer_desktop keeps it), and the window found */
-	if (!strncmp(path, "/api/", 5) || !strcmp(path, "/") || !strcmp(path, "/index.html") || !strncmp(path, "/sp/", 4)) { peer_desktop(fd); peer_who_early(); cf_kind = confine_window_kind(); }   /* (/sp/: 1.6.3 Part 20 item 7, a saved page, the desktop's only) */
+	if (!strncmp(path, "/api/", 5) || !strcmp(path, "/") || !strcmp(path, "/index.html") || !strncmp(path, "/sp/", 4) || !strncmp(path, "/dsc/", 5)) { peer_desktop(fd); peer_who_early(); cf_kind = confine_window_kind(); }   /* (/sp/: 1.6.3 Part 20 item 7, a saved page, the desktop's only) */
 	cf_narrow_on = 1;
 	int n = 0; while (CONFINE_NARROW[n] >= 0) n++;
 	if (cf_mode == CF_LOG) { if (cf_seccomp(CONFINE_NARROW, n, NULL, 0, 1, CF_LOG)) {} return 0; }

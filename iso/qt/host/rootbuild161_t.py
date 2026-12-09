@@ -62,6 +62,11 @@ DEPS = {  # what a script asks for -> the package that provides it (None: glibc'
  'pkg-config fontconfig': 'libfontconfig-dev',
  'pkg-config cairo': 'libcairo2-dev',          # (1.6.4 Part 24: rudolf-cursor, mkrootfs.sh)
  'pkg-config webkit2gtk-4.1': 'libwebkit2gtk-4.1-dev',
+ 'pkg-config dvdread': 'libdvdread-dev',       # (1.6.4 Part 18, item 4: rudolf-discread)
+ 'pkg-config libavformat': 'libavformat-dev',
+ 'pkg-config libavcodec': 'libavcodec-dev',
+ 'pkg-config libavutil': 'libavutil-dev',
+ 'pkg-config libswresample': 'libswresample-dev',
  '-lX11': 'libx11-dev',
  '-lXcursor': 'libxcursor-dev',              # (1.6.4 Part 24: rudolf-native's cursors from the theme)
  '-lXext': 'libxext-dev',

@@ -445,6 +445,9 @@ adb_perm() {
 usb_add() {
 	local s=/sys$DEVPATH key info j; key=$(echo "$DEVPATH" | tr '/' '_')
 	sleep 2   # the device's interfaces and drivers appear after the device itself
+	# 1.6.4 (plan Part 13): a device that waits to be let in (the screen locked, or a new keyboard asked about) has no
+	# interfaces yet, so it would be announced as a device with no driver; usbhold runs this again once it is let in
+	[ "$(cat $s/authorized 2>/dev/null)" = 0 ] && return 0
 	adb_perm $s
 	info=$(usb_identify $s) || return 0
 	echo "$info" > $RUN/usb/$key

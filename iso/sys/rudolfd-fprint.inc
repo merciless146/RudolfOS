@@ -172,7 +172,7 @@ static void fp_native_unlock(struct req *r, const char *lp)
 		if (oc) { sadd(&o, "{\"ok\":false,\"need\":\"code\",\"error\":"); sjson(&o, why[0] ? why : "The code could not be checked.");
 			char t[40]; if ((oc == 403 || oc == 409 || oc == 401) && !fp_ticket_new(s.id, 'u', t)) { sadd(&o, ",\"ft\":"); sjson(&o, t); }   /* (a mistyped code: the finger is not asked again) */
 			sadd(&o, "}"); reply(r->fd, oc == 500 ? 500 : oc, "application/json", o.b, o.n, NULL); goto out; }
-		unlink(lp); reply_ok(r->fd, "unlocked"); goto out;
+		unlink(lp); free(usbhold_unlock()); reply_ok(r->fd, "unlocked"); goto out;
 	}
 	if (dfido_count(s.id) > 0) { static const char K[] = "{\"ok\":false,\"need\":\"password\",\"why\":\"key\",\"error\":\"Your security key needs your password: type it.\"}"; reply(r->fd, 423, "application/json", K, sizeof K - 1, NULL); goto out; }
 	{ char name[256], finger[32];
@@ -180,7 +180,7 @@ static void fp_native_unlock(struct req *r, const char *lp)
 		if (otp) { char t[40]; if (fp_ticket_new(s.id, 'u', t)) { reply_err(r->fd, 500, "could not keep the finger's answer"); goto out; }
 			sadd(&o, "{\"ok\":false,\"need\":\"code\",\"ft\":"); sjson(&o, t); sadd(&o, ",\"error\":\"Enter the 6-digit code from your authenticator app.\"}");
 			reply(r->fd, 401, "application/json", o.b, o.n, NULL); goto out; }
-		unlink(lp); reply_ok(r->fd, "unlocked"); }
+		unlink(lp); free(usbhold_unlock()); reply_ok(r->fd, "unlocked"); }
 out:
 	free(o.b); free(ft); free(list); dls_close(&l); explicit_bzero(&s, sizeof s);
 }

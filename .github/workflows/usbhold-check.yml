@@ -1,0 +1,53 @@
+# 1.6.4 (docs/plan-1.6.4.md Part 13, items 1 and 2): USB devices held while the screen is locked and a new keyboard asked about.
+# host: /usr/lib/rudolf/usbhold on a stand-in /sys, the devices helper's checks and rudolfd's usb/hold requests through its own api()
+# (iso/qt/host/usbhold164_t.sh); page: the lock screen's requests (iso/qt/shell2/usbhold64_t.js, a stand-in rudolfd); qemu: the
+# newest release's own kernel in QEMU with USB devices hot-plugged (usb-storage, usb-kbd, usb-mouse) while locked, with and without
+# a keyboard already working (iso/qt/host/usbhold164_qemu.py). Checks only, nothing published.
+name: USB held while locked
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main, gh-pages]
+    paths: ['iso/sys/root/usr/lib/rudolf/usbhold', 'iso/sys/root/usr/lib/rudolf/devplug', 'iso/sys/rudolf-devices.c',
+      'iso/sys/rudolfd-usbhold.inc', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd-fprint.inc', 'iso/sys/rudolfd.c',
+      'iso/qt/host/usbhold164_t.sh', 'iso/qt/host/usbhold164_qemu.py', 'iso/qt/host/fixtures/usbholdapi.c',
+      'desktop/usbhold64.js', 'iso/qt/shell2/usbhold64_t.js', 'iso/www/index.html', '.github/workflows/usbhold-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev >/dev/null
+      - name: The script, the devices helper and rudolfd's requests (root)
+        run: sudo sh iso/qt/host/usbhold164_t.sh
+      - name: Thunderbolt's approvals, as before
+        run: sh iso/qt/host/thunderbolt_t.sh
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Chromium (Playwright's)
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The lock screen holds, the unlock lets in
+        run: node iso/qt/shell2/usbhold64_t.js
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 busybox-static >/dev/null
+      - name: The newest release's kernel (vmlinuz only)
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          T=$(gh api "repos/${{ github.repository }}/releases?per_page=30" --jq '[.[] | select(.tag_name | test("^r[0-9]+$")) | select([.assets[].name] | index("vmlinuz"))][0].tag_name')
+          echo "release $T"; gh release download "$T" -R "${{ github.repository }}" -p vmlinuz -D rel
+      - name: USB devices plugged in while locked, on the real kernel
+        run: python3 iso/qt/host/usbhold164_qemu.py rel/vmlinuz

@@ -13,6 +13,14 @@ Summary: Security hardening: every check run each week and before each beta, a p
   private and Tor windows, with the session's flags) and in Lite's real tabs, in two sessions on two sites. What each gives today is in
   the plan: every answer the same on every site, in every session and window; Chromium's normal and private windows give WebRTC the
   computer's own local address (item 2 changes that). Nothing in Oracle changes yet.
+- Devices: **A DVD or audio CD can be read and played, safely** (1.6.4 Part 18, item 4, step 1; the HP desktop's report). A new,
+  confined reader (`rudolf-discread`) is the only program that reads what is on a disc: it runs as a user of its own, with no
+  files, no network, no programs and no other process it can reach, and sees only the drive rudolfd hands it. It lists a DVD's
+  titles, chapters, audio and subtitle tracks (and whether it is protected), and an audio CD's tracks with their CD-Text names, and
+  plays a title from any chapter with any of its audio tracks as a video every desktop plays (VP8 and Opus: Chromium has no
+  MPEG-2 or AC-3), and an audio CD's track bit for bit. A protected (CSS) DVD is told as such, never played as noise. The media
+  player's Disc view, AutoPlay and the drive in File Explorer come next (step 2 and items 2, 3 and 5). New in the image: the
+  reader and libdvdread, about 180 KB in the base layer; FFmpeg's libraries were already there. No libdvdcss.
 - Devices: **DVD and CD drives are recognized, and each disc going in is told** (1.6.4 Part 18, item 1; the HP desktop's report).
   A disc with files opens read-only like a USB stick and its notification opens it in File Explorer; a DVD-Video, an audio CD and
   a blank disc are told apart; ⏏ Eject (and the drive's own button) unmounts the disc first, then opens the tray, and never takes
@@ -21,6 +29,16 @@ Summary: Security hardening: every check run each week and before each beta, a p
   `discs` says why, from what the disk ports answered (a port turned off in the firmware's setup, a cable, a controller without
   a driver). Playing discs, the desktop's drive and AutoPlay follow in Part 18's next items. No new package: udev's cdrom_id was
   already in the image (the build now stops without it).
+- Security: **USB devices plugged in while the screen is locked wait until it is unlocked** (1.6.4 Part 13, items 1 and 2, step 1;
+  the core and rudolfd's half). While the lock screen is up, on all three desktops, the kernel takes a new USB device but lets no
+  driver have it (`/usr/lib/rudolf/usbhold` sets each USB bus's default for new devices to "wait"): a stick is not mounted, a
+  network adapter not brought up, and a "BadUSB" stick that says it is a keyboard cannot type. The keyboard and mouse already in
+  keep working. When the account unlocks (its password, a finger, or signing in), what waited is let in and announced as when it is
+  plugged in, and System health says what each was. A keyboard plugged into a computer with no keyboard working is let in at once,
+  so the screen can always be unlocked. Ready for the next step: while a desktop can ask (its dialog, which comes next), a new
+  keyboard waits for "A new keyboard was plugged in: allow it?", the answer kept per keyboard; until then nothing is asked.
+  Tested on the release's own kernel in QEMU, with a stick, a keyboard and a mouse plugged in while locked (USB held while locked
+  check).
 - Security: **Ask again before system changes now covers the accounts** (1.6.4 Part 12, step 2). rudolfd checks every
   administrator's password against its copy of the accounts' record, so a script that got into the desktop page could have added an
   administrator of its own with a password it knew, and then allowed itself anything. Now rudolfd compares each save of the record

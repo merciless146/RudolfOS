@@ -1,0 +1,79 @@
+#!/bin/sh
+# 1.6.4 (docs/plan-1.6.4.md Part 18, items 4 and 7): the discs the reader's tests play, made here from nothing (FFmpeg's test
+# patterns and tones, authored with dvdauthor; a CD-DA image of generated tones). No copyrighted content anywhere.
+#   sh discmedia164.sh DIR    makes, in DIR:
+#     dvd.iso       a DVD-Video named HOMEMOVIE: title 1 (16:9, 6 s, chapters at 0, 2 and 4 s; audio 1 AC-3 English 440 Hz,
+#                   audio 2 MPEG French 880 Hz; a German subtitle track named, none drawn), title 2 (4:3, 4 s, colour bars,
+#                   AC-3 Spanish 660 Hz)
+#     css.iso       the same with every video and audio packet marked scrambled (the PES scrambling bits), as a CSS disc
+#                   looks to a reader without libdvdcss: nothing is encrypted, so it stands for a protected disc in a test only
+#     bad.iso       the same with every cell's last sector 0xFFFFFFFF in its title sets' tables (a broken or hostile disc):
+#                   the reader must stop, not read on for ever
+#     cd.bin        an audio CD's two tracks as the drive reads them (2352-byte frames): 2 s of 1 kHz left and 300 Hz right,
+#                   then 3 s of 500 Hz; cd.toc its table of contents (RUDOLF_DISCREAD_TOC's form), cd.cdtext its CD-Text packs
+#                   in hex (album "Test Tones" by "Rudolf CI"; track 1 "Kilohertz été", track 2 "Five Hundred", the
+#                   performer of track 2 a TAB: "the same as before"); t1.pcm and t2.pcm the tracks' own samples
+# Needs ffmpeg, dvdauthor, genisoimage and python3.
+set -e
+D=$1; [ -n "$D" ] || { echo "usage: discmedia164.sh DIR"; exit 2; }
+mkdir -p "$D"; cd "$D"
+for t in ffmpeg dvdauthor genisoimage python3; do command -v $t >/dev/null || { echo "discmedia164: $t is missing"; exit 3; }; done
+export VIDEO_FORMAT=NTSC
+Q="-hide_banner -loglevel error -y"
+ffmpeg $Q -f lavfi -i testsrc=size=720x480:rate=30000/1001:duration=6 -f lavfi -i sine=frequency=440:sample_rate=48000:duration=6 \
+	-f lavfi -i sine=frequency=880:sample_rate=48000:duration=6 -map 0:v -map 1:a -map 2:a -target ntsc-dvd -aspect 16:9 \
+	-c:a:0 ac3 -b:a:0 192k -c:a:1 mp2 -b:a:1 192k t1.mpg
+ffmpeg $Q -f lavfi -i smptebars=size=720x480:rate=30000/1001:duration=4 -f lavfi -i sine=frequency=660:sample_rate=48000:duration=4 \
+	-target ntsc-dvd -aspect 4:3 t2.mpg
+cat > dvd.xml <<'E'
+<dvdauthor dest="dvd"><vmgm/>
+<titleset><titles><video aspect="16:9"/><audio lang="en"/><audio lang="fr"/><subpicture lang="de"/><pgc><vob file="t1.mpg" chapters="0,0:02,0:04"/></pgc></titles></titleset>
+<titleset><titles><video aspect="4:3"/><audio lang="es"/><pgc><vob file="t2.mpg"/></pgc></titles></titleset>
+</dvdauthor>
+E
+rm -rf dvd; dvdauthor -x dvd.xml >/dev/null 2>&1
+genisoimage -quiet -dvd-video -V HOMEMOVIE -o dvd.iso dvd
+python3 - <<'E'
+# css.iso: every pack's first PES packet of video, MPEG audio or private stream 1 marked scrambled (bits 0x30 of its flags)
+b = bytearray(open('dvd.iso', 'rb').read()); n = 0
+for o in range(0, len(b), 2048):
+    s = b[o:o + 14]
+    if len(s) < 14 or s[:4] != b'\0\0\1\xba': continue
+    p = o + 14 + (b[o + 13] & 7)
+    if b[p:p + 4] == b'\0\0\1\xbb': p += 6 + (b[p + 4] << 8 | b[p + 5])
+    if b[p:p + 3] != b'\0\0\1': continue
+    sid = b[p + 3]
+    if 0xe0 <= sid <= 0xef or 0xc0 <= sid <= 0xdf or sid == 0xbd:
+        if b[p + 6] & 0xc0 == 0x80: b[p + 6] |= 0x10; n += 1
+open('css.iso', 'wb').write(b); print('css.iso: %d packets marked scrambled' % n)
+E
+python3 - <<'E'
+# bad.iso: each title set's IFO (and its backup), every program chain's cells ending at sector 0xFFFFFFFF
+import struct
+b = bytearray(open('dvd.iso', 'rb').read()); n = 0
+for o in [i for i in range(0, len(b), 2048) if b[i:i + 12] == b'DVDVIDEO-VTS']:
+    pgcit = struct.unpack('>I', b[o + 0xCC:o + 0xD0])[0] * 2048 + o
+    for k in range(struct.unpack('>H', b[pgcit:pgcit + 2])[0]):
+        po = pgcit + struct.unpack('>I', b[pgcit + 12 + 8 * k:pgcit + 16 + 8 * k])[0]
+        cpo = po + struct.unpack('>H', b[po + 0xE8:po + 0xEA])[0]
+        for c in range(b[po + 3]): e = cpo + 24 * c; b[e + 20:e + 24] = struct.pack('>I', 0xFFFFFFFF); n += 1
+open('bad.iso', 'wb').write(b); print('bad.iso: %d cells made endless' % n)
+E
+ffmpeg $Q -f lavfi -i sine=frequency=1000:sample_rate=44100:duration=2 -f lavfi -i sine=frequency=300:sample_rate=44100:duration=2 \
+	-filter_complex "[0][1]amerge=inputs=2" -f s16le -ac 2 t1.pcm
+ffmpeg $Q -f lavfi -i sine=frequency=500:sample_rate=44100:duration=3 -f s16le -ac 2 t2.pcm
+cat t1.pcm t2.pcm > cd.bin
+python3 - <<'E'
+import os
+def packs(t, texts):
+    data = b''.join(x.encode('latin-1') + b'\0' for x in texts); out = b''; starts = []; o = 0
+    for x in texts: starts.append(o); o += len(x.encode('latin-1')) + 1
+    for i in range(0, len(data), 12):
+        tr = max(k for k, s in enumerate(starts) if s <= i)
+        out += bytes([t, tr, len(out) // 18, 0]) + data[i:i + 12].ljust(12, b'\0') + b'\0\0'
+    return out
+open('cd.cdtext', 'w').write((packs(0x80, ["Test Tones", "Kilohertz été", "Five Hundred"]) + packs(0x81, ["Rudolf CI", "Rudolf CI", "\t"])).hex())
+f1 = os.path.getsize('t1.pcm') // 2352; ft = os.path.getsize('cd.bin') // 2352
+open('cd.toc', 'w').write('1:0:audio,2:%d:audio;%d' % (f1, ft))
+E
+ls -l dvd.iso css.iso bad.iso cd.bin

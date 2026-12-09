@@ -1,5 +1,5 @@
 /*
- * devices - the root helper for Bluetooth and Thunderbolt (Rudolf OS 1.6.1, docs/plan-1.6.1.md Part 11):
+ * devices - the root helper for Bluetooth, Thunderbolt and (1.6.4) USB devices held while locked (Rudolf OS 1.6.1, docs/plan-1.6.1.md Part 11):
  * /usr/lib/rudolf/root/devices, run by rudolf-rootd for rudolfd (or by rudolfd itself while it is root and was not
  * started by rudolf-rootd).
  *
@@ -11,6 +11,11 @@
  *   devices tb json                       /usr/lib/rudolf/thunderbolt json (the protection and the devices)
  *   devices tb allow|deny ID              approve a device on the cable or not (ID: hex digits and "-", with a "-")
  *   devices tb forget UID                 no longer approve that device by itself (hex digits and "-")
+ *   devices usb json|lock|unlock          /usr/lib/rudolf/usbhold (1.6.4 Part 13: USB devices held while the screen is
+ *                                         locked; the state, the lock, the unlock that lets them in)
+ *   devices usb asker on|off              the desktop can (or no longer can) ask about a new keyboard
+ *   devices usb allow|deny DEV            the answer about a new keyboard (DEV: the kernel's name, 1-2 or 3-1.4)
+ *   devices usb forget ID                 a kept keyboard (VID:PID:SERIAL) no longer let in by itself
  *   devices scanusb allow|done UID        /usr/lib/rudolf/scanusb allow|done UID (1.6.2 Part 34: the USB scanners SANE's
  *                                         drivers know given to that user while it scans, then given back; 1000-59999)
  *
@@ -54,11 +59,26 @@ static int tb_ok(const char *a, int uid)
 	for (const char *c = a; *c; c++) if (!(isxdigit((unsigned char)*c) || *c == '-')) return 0;
 	return uid || strchr(a, '-') != NULL;
 }
+/* (1.6.4 Part 13) a USB device's name as the kernel gives it: BUS-PORT[.PORT...], digits only, at most 31 */
+static int usbdev_ok(const char *a)
+{
+	if (!a || !*a || strlen(a) > 31 || !isdigit((unsigned char)a[0])) return 0;
+	const char *d = strchr(a, '-'); if (!d || !isdigit((unsigned char)d[1])) return 0;
+	for (const char *c = a; *c; c++) if (!isdigit((unsigned char)*c) && *c != '-' && *c != '.') return 0;
+	return !strchr(d + 1, '-') && !strstr(a, "..") && a[strlen(a) - 1] != '.';
+}
+/* a kept keyboard's VID:PID:SERIAL (hex, the serial's letters, digits and ._-), at most 80 */
+static int usbid_ok(const char *a)
+{
+	if (!a || !*a || strlen(a) > 80) return 0;
+	for (const char *c = a; *c; c++) if (!isalnum((unsigned char)*c) && !strchr(":._-", *c)) return 0;
+	return 1;
+}
 static int one_of(const char *s, const char *const set[]) { for (int i = 0; set[i]; i++) if (!strcmp(s, set[i])) return 1; return 0; }
 
 int main(int argc, char **argv)
 {
-	if (argc < 3) { fprintf(stderr, "usage: devices bt|tb ACTION ...\n"); return 2; }
+	if (argc < 3) { fprintf(stderr, "usage: devices bt|tb|usb|scanusb ACTION ...\n"); return 2; }
 	const char *area = argv[1], *w = argv[2]; int n = argc - 3; char **a = argv + 3;
 	if (!strcmp(area, "bt")) {
 		static const char *const plain[] = { "status", "on", "off", "visible", NULL }, *const dev[] = { "pair", "connect", "disconnect", "remove", NULL };
@@ -84,6 +104,13 @@ int main(int argc, char **argv)
 			char *s[] = { (char *)w, a[0], NULL }; return exec_lib("thunderbolt", s);
 		}
 		return refuse("an unknown Thunderbolt action", w);
+	}
+	if (!strcmp(area, "usb")) {   /* (1.6.4 Part 13) */
+		if (!strcmp(w, "json") || !strcmp(w, "lock") || !strcmp(w, "unlock")) { if (n) return refuse("arguments for a USB request", a[0]); char *s[] = { (char *)w, NULL }; return exec_lib("usbhold", s); }
+		if (!strcmp(w, "asker")) { if (n != 1 || (strcmp(a[0], "on") && strcmp(a[0], "off"))) return refuse("an asker that is not on or off", n ? a[0] : ""); char *s[] = { "asker", a[0], NULL }; return exec_lib("usbhold", s); }
+		if (!strcmp(w, "allow") || !strcmp(w, "deny")) { if (n != 1 || !usbdev_ok(a[0])) return refuse("a USB device that is not one", n ? a[0] : ""); char *s[] = { (char *)w, a[0], NULL }; return exec_lib("usbhold", s); }
+		if (!strcmp(w, "forget")) { if (n != 1 || !usbid_ok(a[0])) return refuse("a kept keyboard that is not one", n ? a[0] : ""); char *s[] = { "forget", a[0], NULL }; return exec_lib("usbhold", s); }
+		return refuse("an unknown USB action", w);
 	}
 	if (!strcmp(area, "scanusb")) {
 		if ((!strcmp(w, "allow") || !strcmp(w, "done")) && n == 1 && *a[0] && strlen(a[0]) <= 5 && strspn(a[0], "0123456789") == strlen(a[0]) && atoi(a[0]) >= 1000 && atoi(a[0]) <= 59999) { char *s[] = { (char *)w, a[0], NULL }; return exec_lib("scanusb", s); }
