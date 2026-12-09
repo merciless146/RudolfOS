@@ -31,6 +31,9 @@ SUBSYSTEM=="video4linux", GROUP="1000", MODE="0660", RUN+="/usr/lib/rudolf/udev-
 SUBSYSTEM=="media", KERNEL=="media[0-9]*", GROUP="1000", MODE="0660", RUN+="/usr/lib/rudolf/udev-run /usr/bin/rudolf-debian devices"
 # a cellular modem's devices start ModemManager, and stop it when the last one goes (1.5.9 Part 1)
 KERNEL=="cdc-wdm[0-9]*|wwan[0-9]*|ttyUSB[0-9]*", GROUP="0", MODE="0660", ACTION!="bind|unbind", RUN+="/usr/lib/rudolf/udev-run /usr/lib/rudolf/modem hotplug"
+# 1.6.4 (plan Part 13): USB devices held while the screen is locked, a new keyboard asked about (usbhold; before devplug,
+# which skips a device that waits); a USB bus that comes later gets the same default
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ACTION=="add|remove", RUN+="/usr/lib/rudolf/udev-run /usr/lib/rudolf/usbhold plug"
 # plugged-in devices: USB devices identified, USB drives and SD cards mounted (devplug)
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", MODE="0660", ACTION=="add|remove", RUN+="/usr/lib/rudolf/udev-run /usr/lib/rudolf/devplug"
 SUBSYSTEM=="block", KERNEL=="sd[a-z]|sd[a-z][0-9]*|mmcblk[0-9]|mmcblk[0-9]p[0-9]*", GROUP="6", MODE="0660", ACTION=="add|change|remove", RUN+="/usr/lib/rudolf/udev-run /usr/lib/rudolf/devplug"
