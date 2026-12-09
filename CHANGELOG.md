@@ -7,6 +7,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Security: **a Windows program is kept to its own Wine folder** (1.6.4 Part 9, item 6; the owner, 2026-12-06). A Windows
+  program started from the desktop (the Start menu, the desktop, or a .exe opened with Wine) may read and write its Wine folder
+  and the folders picked for it, read the folder of the file it was opened with, and use what Wine itself needs; the rest of
+  the account's files (Documents, Desktop, Pictures, ~/.ssh, the keyring, settings, other launchers) are refused, and it cannot
+  reach the session's bus. Landlock, applied by rudolf-debian as the account's own user just before Wine starts: no new
+  privilege, and nothing the program starts can undo it. Wine's server, which opens files for every program of a Wine folder,
+  is inside the same walls. A program that cannot start this way says why in one line (shown first in the box of a program
+  that ended at once). The list of each program's folders is the account's own (`~/.config/rudolf/wine-folders`, which a
+  Windows program cannot write); rudolfd's `debian/winefolders` and `debian/winefolder` read and change it (Settings ›
+  Apps › Linux's list follows). Checked with the real Wine (`winecage-check.yml`).
 - Sound: **sound starts every time** (1.6.4 Part 19, items 1 to 4; the owner: the computer sometimes started without sound).
   The desktop waits at most 3 s for the sound server (5 s before, and PulseAudio's whole start-up with it) and the rest goes on
   in the background: a server that is slow, fails or hangs on a card is waited for and started again (about a minute in all,

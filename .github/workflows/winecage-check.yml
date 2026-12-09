@@ -1,0 +1,40 @@
+name: Wine kept to its folder
+# 1.6.4 (docs/plan-1.6.4.md Part 9, item 6): a Windows program started from the desktop is kept to its own Wine folder, the
+# folders picked for it and what Wine needs (iso/sys/rudolf-winecage.h; rudolf-debian's winecage(), Landlock).
+#   - winecage164_t.sh: rudolf-debian's own winecage() and cage_bus() with a stand-in program (what it reads, writes and is
+#     refused; the list; a folder swapped for a link; Wine folders that are not one; Wine's server outside the walls; "off"),
+#     the header's own functions, and the launch's wiring;
+#   - winecage164_wine_t.sh: the real Wine (Ubuntu's) inside the walls: a new Wine folder set up, a Windows program
+#     (fixtures/cageprobe.c) reading and writing through Wine's own calls, refused the rest by Wine's server too.
+# Both in a mount namespace of their own (sudo); nothing is published.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['iso/sys/rudolf-winecage.h', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-debian.c', 'iso/qt/host/winecage164_t.sh',
+      'iso/qt/host/winecage164_wine_t.sh', 'iso/qt/host/fixtures/cageprobe.c', '.github/workflows/winecage-check.yml']
+  pull_request:
+    paths: ['iso/sys/rudolf-winecage.h', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-debian.c', 'iso/qt/host/winecage164_t.sh',
+      'iso/qt/host/winecage164_wine_t.sh', 'iso/qt/host/fixtures/cageprobe.c', '.github/workflows/winecage-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libssl-dev wine64 gcc-mingw-w64-x86-64-win32 >/dev/null
+      - name: This kernel's Landlock
+        run: cat /sys/kernel/security/lsm; echo; grep -o 'landlock' /sys/kernel/security/lsm || echo "::warning::no Landlock in this runner's kernel"
+      - name: rudolf-debian's walls with a stand-in program (winecage164_t.sh, root)
+        run: sudo sh iso/qt/host/winecage164_t.sh
+      - name: The real Wine inside the walls (winecage164_wine_t.sh, root)
+        if: ${{ !cancelled() }}
+        run: sudo sh iso/qt/host/winecage164_wine_t.sh
+      - name: rudolf-debian built hardened, with no new warning
+        run: |
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-sequence-point -fsyntax-only iso/sys/rudolf-debian.c 2>cc.txt; cat cc.txt; ! grep -q warning cc.txt
+          cd iso && . systools/hardflags.sh && gcc -O2 $HARD -o /tmp/rudolf-debian sys/rudolf-debian.c -lcrypto -ldl && python3 systools/hardcheck.py /tmp/rudolf-debian

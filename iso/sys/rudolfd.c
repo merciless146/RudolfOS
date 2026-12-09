@@ -2530,6 +2530,35 @@ static void api_debian(struct req *r, const char *what)
 		if (bad) { reply_err(r->fd, 409, why[0] ? why : "the app did not start"); return; }
 		reply_ok(r->fd, "started"); return;
 	}
+	/* 1.6.4 (docs/plan-1.6.4.md Part 9, item 6): the folders each Windows program may use beside its Wine folder (Settings ›
+	   Apps › Linux): the list (rudolf-debian winefolders), and a folder given or taken back, or the walls switched on or off for
+	   the account (winefolder). The account's own file, changed by rudolf-debian inside Debian as the account's user; the folder
+	   is checked there again, with every link followed (rudolf-winecage.h's wc_pick_ok). A folder of the account's is given as
+	   Rudolf OS names it or as Linux does (/home/rudolf/...), a drive's as /media/... */
+	if (!strcmp(what, "winefolders")) { reply_cmd_json(r, DEBIAN_BIN " winefolders 2>/dev/null", "could not read the Windows programs' folders"); return; }
+	if (!strcmp(what, "winefolder")) {
+		char op[8] = "", idc[220] = "", md[4] = "", pc[1100] = ""; const char *q;
+		if ((q = qparam(r->query, "do"))) snprintf(op, sizeof op, "%s", q);
+		if ((q = qparam(r->query, "id"))) snprintf(idc, sizeof idc, "%s", q);
+		if ((q = qparam(r->query, "mode"))) snprintf(md, sizeof md, "%s", q);
+		if ((q = qparam(r->query, "path"))) snprintf(pc, sizeof pc, "%s", q);
+		int add = !strcmp(op, "add"), rem = !strcmp(op, "remove");
+		if (!add && !rem && strcmp(op, "on") && strcmp(op, "off")) { reply_err(r->fd, 400, "bad action"); return; }
+		if (add || rem) {
+			if (!*idc || strlen(idc) > 200 || strspn(idc, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-+") != strlen(idc)) { reply_err(r->fd, 400, "bad app"); return; }
+			if (add && strcmp(md, "r") && strcmp(md, "w")) { reply_err(r->fd, 400, "a folder is given to read (r) or to read and write (w)"); return; }
+			/* (Rudolf OS's name for a folder of the account's: Linux's, as the program sees it) */
+			char lp[1000], wsl[1104]; snprintf(wsl, sizeof wsl, "%s/", pc);
+			if (home_linux_path(wsl, lp, sizeof lp)) { size_t l = strlen(lp); while (l > 1 && lp[l - 1] == '/') lp[--l] = 0; snprintf(pc, sizeof pc, "%s", lp); }
+			if ((strncmp(pc, "/home/rudolf/", 13) && strncmp(pc, "/media/", 7) && strncmp(pc, "/mnt/", 5)) || strstr(pc, "/..") || strpbrk(pc, "\n\r\t")) { reply_err(r->fd, 400, "Linux cannot reach this folder: choose one of your folders or a drive"); return; }
+		}
+		char a0[] = "rudolf-debian", a1[] = "winefolder", a2[8], a3[220], a4[4], a5[1100];
+		snprintf(a2, sizeof a2, "%s", op); snprintf(a3, sizeof a3, "%s", idc); snprintf(a4, sizeof a4, "%s", md); snprintf(a5, sizeof a5, "%s", pc);
+		char *av_add[] = {a0, a1, a2, a3, a4, a5, NULL}, *av_rem[] = {a0, a1, a2, a3, a5, NULL}, *av_sw[] = {a0, a1, a2, NULL};
+		char why[600] = ""; int bad = spawn_debian_why(add ? av_add : rem ? av_rem : av_sw, why, sizeof why);
+		if (bad) { reply_err(r->fd, 409, why[0] ? why : "the list could not be changed"); return; }
+		reply_ok(r->fd, "saved"); return;
+	}
 	if (!strcmp(what, "icon")) {
 		const char *pth = qparam(r->query, "path");
 		/* (1.4.9) also the person's own icons, where Wine puts each installed Windows program's */
