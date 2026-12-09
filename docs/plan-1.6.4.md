@@ -1225,7 +1225,8 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
      its 192.168.x.y), not Chromium's random `….local` name: the session starts Oracle's Chromium with
      `--use-fake-ui-for-media-stream` (the desktop asks for the camera and microphone itself), and Chromium takes a page that may
      use them as one that may see real addresses. The same Chromium without that flag gives a `….local` name. Item 2 sets WebRTC's
-     IP handling policy so that this stops. Tor windows give no address (`disable_non_proxied_udp`). Lite: this WebKitGTK has no
+     IP handling policy so that this stops. (Item 2 found that Oracle's real tabs, the shell's `<controlledframe>`s, gave a
+     `….local` name even with that flag: the address leaked in Chromium's own tabs, which Oracle's are not.) Tor windows give no address (`disable_non_proxied_udp`). Lite: this WebKitGTK has no
      WebRTC (Rudolf's own has it: addwebkit.sh; measured on the owner's computer).
    - **WebGL** names the graphics card in Chromium (`UNMASKED_RENDERER_WEBGL`: here "ANGLE (Google, Vulkan 1.3.0 (SwiftShader
      Device …))"; on the ThinkPad its model); its readback is the same everywhere. WebKit already generalises the strings
@@ -1247,6 +1248,36 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
 2. **Chromium's own first:** Rudolf's Chromium (the snap's, unpatched) may already carry some of it (its Incognito
    fingerprinting protections and canvas noise behind features and flags, WebRTC's IP handling policy). What it offers is
    turned on by the shell's start (`iso/shell/`), and only what it does not do is added in item 3. No patched Chromium.
+   **Built** (Claude, the scheduled task's track E, 2026-12-09: PR #1180, branch `fp164-chromium`). Measured on Playwright's
+   Chromium 158 (the snap's is the same Chromium, unpatched), with item 1's page:
+   - **WebRTC: turned on.** The session (`iso/sys/root/usr/lib/rudolf/session`, `RTCPOL`) starts every Chromium that shows Oracle's
+     tabs (Standard's desktop, whose shell holds them, and `oracle_chrome`: Native's Oracle and the encrypted setting's) with
+     `--webrtc-ip-handling-policy=default_public_interface_only`: no host candidate at all, so no address of this computer's (not
+     even a `….local` name); a STUN server still sees the public address and a relay still works, so calls connect (two computers
+     on one home network through the router's public address or a relay, not directly: the owner's checklist). Chromium reads it
+     as a command-line setting above the profile's own, in its own tabs and in the shell's controlled frames alike. Before it, in
+     a network namespace with a private address (`fp164_rtc_t.sh`), Chromium's own tabs gave 192.168.77.2 and Oracle's real tabs
+     a `….local` name (Chromium's mDNS names, on by default, kept them; `--use-fake-ui-for-media-stream` defeats that only in
+     Chromium's own tabs). **Tor windows:** the session gave `--force-webrtc-ip-handling-policy`, which this Chromium does not
+     have (not in its switches: never read); their "WebRTC only through the proxy" held only through the profile's Preferences
+     that rudolfd and rudolf-native write. Now `--webrtc-ip-handling-policy=disable_non_proxied_udp` too, measured alone (no
+     Preferences): no candidate.
+   - **Canvas, WebGL, audio, fonts, hardware: nothing to turn on.** Chrome's Incognito canvas noising is in this build (its
+     DevTools issue, "NoisedCanvasReadback"), but no feature name turns it on here (CanvasNoise, CanvasNoiseInRegularMode,
+     CanvasInterventions, FingerprintingProtectionFilter, EnableFingerprintingProtectionFilterInIncognito and others, with
+     `--enable-blink-features=CanvasInterventions` and the profile's `tracking_protection.fingerprinting_protection_enabled`), in a
+     context of its own nor in a real `--incognito` window: every readback the same; chrome://flags lists no fingerprinting entry.
+     It would not reach Oracle's private windows anyway (in-memory partitions of the shell, not Chromium's Incognito profile).
+     `--disable-reading-from-canvas` exists: every 2D canvas of every page refuses to be read ("tainted"; WebGL's `readPixels`
+     still answers), the desktop's own included (Standard's desktop is that Chromium), so it is not used; Strict (item 5) does it
+     per site in item 3's script. Everything but WebRTC is items 3 and 4's.
+   - **Oracle's real tabs measured too:** `fp164_shell.js` holds the test page in controlled frames as the shell makes them (an
+     account's `persist:` partition and a private window's in-memory one), started by rudolf-launch with Oracle's flags; the
+     Fingerprint check (`fp164_t.sh`, engine "shell") measures them beside Chromium's own tabs and Lite. They give the same
+     fingerprint as Chromium's own tabs (one for every site, session and window), but for a hidden tab's `outerWidth`/`outerHeight`
+     (0 × 0). Tests: `fp164_rtc_t.sh` 12/12 (root: a network namespace), `fp164_t.sh` 125/125 here (Chromium and the shell's tabs;
+     Lite on the runner, which has WebKitGTK's headers), `torwin59_t.sh` as on main (its 5 key and close checks fail in this
+     container on main too).
 3. **Standard (the default) in normal and private windows:** for each site (its registrable domain) and each session, a
    random key (made at Oracle's start, in memory only, a new one for every private window); from it, small changes that are
    stable for that site in that session and different elsewhere:
@@ -1282,7 +1313,8 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
   Standard; a public fingerprint test site in a normal and a Tor window, before and after; item 1's own page
   (`iso/qt/fp/fptest164.html`, opened from a file or any local server) in a normal, a private and a Tor window on Standard and in a
   Lite tab, before item 2: the real graphics card's strings, the camera's and microphone's labels, and Lite's WebRTC (Rudolf's
-  WebKitGTK has it), which the runner cannot show.
+  WebKitGTK has it), which the runner cannot show. After item 2: a video call in Oracle (one with someone elsewhere, and one between
+  two computers on the same home network), which now connects through the public address or a relay.
 - **Not this part:** a patched Chromium (Brave's way inside the browser: Rudolf ships the snap's Chromium as it is), and
   Tor Browser's anonymity (Oracle's Tor windows still say they are not that).
 
@@ -1501,7 +1533,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    (#1146, track E; built by Claude in Freebuff's place, the owner 2026-12-07).
 14. **Part 17** -- Oracle's fingerprinting protection: the measure (item 1, Freebuff's test page) and Chromium's own (item 2)
    first, then the script (items 3 and 4, Claude), then Strict, the site switch and Settings (items 5 and 6, Freebuff). **Item 1
-   built** (PR #1168, track E; built by Claude in Freebuff's place, the owner 2026-12-07).
+   built** (PR #1168, track E; built by Claude in Freebuff's place, the owner 2026-12-07). **Item 2 built** (PR #1180, branch `fp164-chromium`,
+   track E: WebRTC's IP handling policy; nothing else to turn on in this Chromium).
 15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
    reader: any fault found is fixed before the owner's hardware check.
 16. **Part 18** -- discs (track H, Claude; the owner, 2026-12-08): the drive recognized and its rudolfd request first (item 1),

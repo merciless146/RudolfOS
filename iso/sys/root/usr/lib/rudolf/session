@@ -415,6 +415,12 @@ shell_fix() {
 # (the shell's ID, then the program and its arguments, one a line). Not without the shell or Chromium: then Oracle's
 # WebKit window, as before. 1.6.1: written on Standard too, for its encrypted Oracle (rudolfd's orawin, which gives its own
 # --user-data-dir and --class).
+# 1.6.4 (docs/plan-1.6.4.md Part 17, item 2): WebRTC's IP handling policy, for every Chromium that shows Oracle's tabs (Oracle's own,
+# and Standard's desktop, whose shell holds them): a site's connection is given no address of this computer's own adapters, only the
+# public one a STUN server sees (as Brave's "default public interface only"). --use-fake-ui-for-media-stream (the desktop asks for the
+# camera itself) let Chromium's own pages see the computer's real address where it would give a random "….local" name. Read by Chromium
+# as "webrtc-ip-handling-policy" (it has no "force-…" switch: Tor windows' was not read before 1.6.4), above the profile's own setting.
+RTCPOL=--webrtc-ip-handling-policy=default_public_interface_only
 oracle_chrome() {
 	rm -f /run/rudolf/oracle-chrome
 	[ ${#SHELLID} = 56 ] && [ -n "$SHELLINST" ] && [ -x /opt/chromium/chrome ] && [ -x /usr/bin/rudolf-launch ] || return 0
@@ -425,7 +431,7 @@ oracle_chrome() {
 		--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,PrivacySandboxSettings4,Vulkan,WebGPUService,SkiaGraphite,OptimizationGuideOnDeviceModel$FEDCM_OFF --disable-vulkan-surface \
 		$GLFLAGS --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
 		--auto-select-desktop-capture-source=Entire --enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT$VAFEAT $SHELLINST \
-		$RFLAG --disable-gpu-watchdog --disk-cache-size=67108864 $PROXY $EXTRA; do echo "$a"; done; } > /run/rudolf/oracle-chrome.t &&
+		$RFLAG --disable-gpu-watchdog --disk-cache-size=67108864 $RTCPOL $PROXY $EXTRA; do echo "$a"; done; } > /run/rudolf/oracle-chrome.t &&
 		chmod 644 /run/rudolf/oracle-chrome.t && mv /run/rudolf/oracle-chrome.t /run/rudolf/oracle-chrome
 }
 # 1.6.0 (the owner's photo of 2026-11-15): Oracle's and its Tor windows' Chromium belong to the native desktop that started them
@@ -456,7 +462,7 @@ tor_chrome() {
 		$GLFLAGS --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
 		--enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT$VAFEAT $SHELLINST \
 		$RFLAG --disable-gpu-watchdog --disk-cache-size=33554432 \
-		--proxy-server=socks5://127.0.0.1:9050 --force-webrtc-ip-handling-policy=disable_non_proxied_udp; do echo "$a"; done
+		--proxy-server=socks5://127.0.0.1:9050 --webrtc-ip-handling-policy=disable_non_proxied_udp; do echo "$a"; done
 	  echo "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"; } > /run/rudolf/tor-chrome.t &&
 		chmod 644 /run/rudolf/tor-chrome.t && mv /run/rudolf/tor-chrome.t /run/rudolf/tor-chrome
 }
@@ -766,7 +772,7 @@ while :; do
 		$GLFLAGS \
 		--autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
 		--auto-select-desktop-capture-source=Entire --enable-features=SharedArrayBuffer,IsolatedWebApps$SHELLFEAT$VAFEAT $SHELLINST \
-		$EXTFLAG --disable-gpu-watchdog --disk-cache-size=67108864 $PROXY $DBG $EXTRA \
+		$EXTFLAG --disable-gpu-watchdog --disk-cache-size=67108864 $RTCPOL $PROXY $DBG $EXTRA \
 		$START" &
 	fi
 	B=$!
