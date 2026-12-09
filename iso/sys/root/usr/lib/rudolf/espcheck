@@ -26,7 +26,9 @@ IMG=${ESP_IMG:-/live/media/efi/efiboot.img}
 lbl_of() { blkid "$1" 2>/dev/null | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p'; }
 rbt_of() { _n=${1##*/}; for _s in /sys/class/block/$_n/$_n*; do [ -e "$_s/partition" ] || continue; [ "$(lbl_of "/dev/${_s##*/}")" = RUDOLFBOOT ] && { echo "/dev/${_s##*/}"; return 0; }; done; return 1; }
 disk_of() { case "$1" in /dev/nvme*p[0-9]*|/dev/mmcblk*p[0-9]*|/dev/loop*p[0-9]*) echo "${1%p[0-9]*}";; /dev/[sv]d[a-z][0-9]*) echo "${1%%[0-9]*}";; *) echo "$1";; esac; }
-[ -z "$ESP_IMG" ] && _per=$(cat /etc/rudolf/persist 2>/dev/null) && [ -n "$_per" ] && _rb=$(rbt_of "$(disk_of "$_per")") && IMG=$_rb
+# (1.6.4 Part 4: an encrypted RUDOLFDATA's own partition, persist-raw, names the drive; /etc/rudolf/persist is then its mapping)
+per_raw() { _pr=$(cat ${ESP_ETC:-/etc/rudolf}/persist-raw 2>/dev/null); [ -n "$_pr" ] && echo "$_pr" || cat ${ESP_ETC:-/etc/rudolf}/persist 2>/dev/null; }
+[ -z "$ESP_IMG" ] && _per=$(per_raw) && [ -n "$_per" ] && _rb=$(rbt_of "$(disk_of "$_per")") && IMG=$_rb
 SBV=${SBVERIFY:-sbverify}; CERT=${SB_CERT:-/usr/share/rudolf/rudolf-sb.crt}
 SYSD=${ESP_SYSD:-/persist/os/system}; DL=${ESP_DL:-/persist/os/esp-repair}
 FETCH=${ESP_FETCH:-rudolf-update fetch}; STAGE=${ESP_STAGE:-/usr/lib/rudolf/bootfiles.sh stage}
@@ -44,7 +46,7 @@ housekeep() {
 	B=${ESP_BOOTIMG:-/persist/os/bootimg}
 	if [ -e "$B/pending" ]; then rm -f "$B/pending" "$B/boot.iso"
 		health boot "new boot files left by an older Rudolf OS for the start-up to write over the drive's whole start-up area were removed unwritten (they are put into its EFI system partition instead: Settings > Update and recovery)"; fi
-	PER=$(cat /etc/rudolf/persist 2>/dev/null); MED=$(cat /etc/rudolf/media 2>/dev/null)
+	PER=$(per_raw); MED=$(cat ${ESP_ETC:-/etc/rudolf}/media 2>/dev/null)
 	case "$PER" in /dev/nvme*p3|/dev/mmcblk*p3) D=${PER%p3}; P=${D}p2;; /dev/[sv]d[a-z]3) D=${PER%3}; P=${D}2;; *) D=; P=;; esac
 	# (beside another system: its RUDOLFBOOT, when the image it started from is on the same drive)
 	if [ -n "$PER" ] && _rb=$(rbt_of "$(disk_of "$PER")"); then D=$(disk_of "$PER"); P=$_rb; [ "$(disk_of "$MED")" = "$D" ] && MED=$D; fi

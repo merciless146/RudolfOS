@@ -82,7 +82,8 @@ ok "7. a second grow, crypt-resize with the recovery key typed without its dashe
 r5=$(printf '%s\n%s' "$PW" "$PW2" | $DH crypt-passphrase; echo "rc=$?"); r6=$(printf '%s\n%s' "$RK" "$PW3" | $DH crypt-passphrase; echo "rc=$?")
 ok "8. crypt-passphrase while /persist is in use: with the passphrase, then with the recovery key" "$(echo "$r5" | grep -q '^changed' && echo "$r5" | grep -q 'rc=0' && echo "$r6" | grep -q '^changed' && echo "$r6" | grep -q 'rc=0' && echo 1)" "$r5 / $r6"
 umount /persist && cryptsetup close rudolfdata
-t1=$(printf '%s' "$PW" | cryptsetup open --test-passphrase --key-file=- /dev/vda3 2>/dev/null; echo $?); t2=$(printf '%s' "$PW2" | cryptsetup open --test-passphrase --key-file=- /dev/vda3 2>/dev/null; echo $?)
+# (only the status: cryptsetup says its warnings, such as a keyslot's memory against the guest's, on standard output)
+t1=$(printf '%s' "$PW" | cryptsetup open --test-passphrase --key-file=- /dev/vda3 >/dev/null 2>&1; echo $?); t2=$(printf '%s' "$PW2" | cryptsetup open --test-passphrase --key-file=- /dev/vda3 >/dev/null 2>&1; echo $?)
 printf '%s' "$PW3" | cryptsetup open --key-file=- /dev/vda3 rudolfdata 2>/dev/null && mount -t ext4 /dev/mapper/rudolfdata /persist; t3=$(cat /persist/keep.txt 2>/dev/null)
 ok "9. closed and opened again: the newest passphrase opens it, the two before it do not; the file is there" "$([ "$t1 $t2" = "2 2" ] && [ "$t3" = 'my file' ] && echo 1)" "$t1 $t2 $t3"
 r7=$(printf '%s\n' "$PW3" | $DH crypt-open vda3; echo "rc=$?"); r8=$(printf '%s\n' "$PW3" | $DH crypt-make vda3; echo "rc=$?")
@@ -93,7 +94,7 @@ INIT
 chmod 755 $R/init; echo "$G3" > $R/guid
 (cd $R && find . | cpio -o -H newc 2>/dev/null | gzip -1) > $W/initrd.gz
 ACC=tcg; [ -w /dev/kvm ] && ACC=kvm
-timeout ${QTIMEOUT:-900} qemu-system-x86_64 -machine q35,accel=$ACC -cpu max -m 1024 -smp 2 -nographic -no-reboot \
+timeout ${QTIMEOUT:-900} qemu-system-x86_64 -machine q35,accel=$ACC -cpu max -m ${QMEM:-2048} -smp 2 -nographic -no-reboot \
 	-kernel $KERN -initrd $W/initrd.gz -append "console=ttyS0 panic=-1 quiet rdinit=/init" \
 	-drive file=$W/d.img,format=raw,if=virtio > $W/console.txt 2>&1
 grep -E '^(PASS|FAIL|NOTE|RESULT)' $W/console.txt | tr -d '\r'

@@ -7,6 +7,14 @@
  *   drives eject DEV               every partition of the drive unmounted, the drive let go (devplug eject)
  *   drives info DISK               what Rudolf OS a stick has (mkstick.sh --info)
  *   drives install DISK [IMAGE] [--sha=HEX]           install.sh: Rudolf OS onto DISK (erased)
+ *   drives install-encrypt DISK [IMAGE] [--sha=HEX]   (1.6.4 Part 4) the same, with RUDOLFDATA encrypted (install.sh --encrypt): the
+ *                                     passphrase on standard input, its first line, never an argument; handed on to the script
+ *   drives crypt-recovery-show        (1.6.4 Part 4) the new drive's recovery key, which the install just made (memory only), shown
+ *   drives crypt-test-recovery [PART] the recovery key on standard input tried: PART, the partition the installer just encrypted
+ *                                     (the installer's last page); none, the running system's own RUDOLFDATA (Settings)
+ *   drives crypt-passphrase           the running system's RUDOLFDATA's passphrase changed (the current passphrase or the
+ *                                     recovery key, a newline, the new one, on standard input)
+ *                                     (these three: drives-home's own modes, rudolfd-crypt.inc, which checks everything again)
  *   drives bootfiles-write DISK [IMAGE] [--sha=HEX]   bootfiles.sh write: only the boot files in front of RUDOLFDATA
  *   drives bootfiles-stage IMAGE [--sha=HEX]          bootfiles.sh stage: new boot files for this drive, next start
  *   drives mkstick DISK [IMAGE] [0|1] [--sha=HEX]     mkstick.sh: a Rudolf OS USB stick (erased)
@@ -672,7 +680,19 @@ int main(int argc, char **argv)
 		rr_health("disk", "Make Rudolf OS larger: its partition is being grown (%s)", !strcmp(a[0], "max") ? "into all the free space after it" : a[0]);
 		char *s[] = { "apply", a[0], NULL }; return run_script("grow.sh", s, NULL);
 	}
-	if (!strcmp(op, "install") || !strcmp(op, "bootfiles-write") || !strcmp(op, "mkstick")) {
+	/* 1.6.4 (docs/plan-1.6.4.md Part 4, step 2): the encryption helper's modes rudolfd asks for; drives-home (rudolfd-crypt.inc)
+	   checks the partition again (the installer's record, or the one under /persist's mapping) and reads the key itself */
+	if (!strcmp(op, "crypt-recovery-show") || !strcmp(op, "crypt-test-recovery") || !strcmp(op, "crypt-passphrase")) {
+		if (sha) return refuse("a checksum for the encryption", op);
+		int one = !strcmp(op, "crypt-test-recovery");
+		if (n > one) return refuse("arguments for the encryption", a[0]);
+		if (n == 1 && !rr_dev_ok(a[0], 32)) return refuse("a partition name that is not one", a[0]);
+		char path[PATH_MAX]; snprintf(path, sizeof path, "%s/drives-home", ROOTDIR);
+		char *argv2[] = { "drives-home", (char *)op, n == 1 ? a[0] : NULL, NULL }, *env[] = { RR_PATH, NULL };
+		execve(path, argv2, env); fprintf(stderr, "drives-home could not be started: %s\n", strerror(errno));
+		printf("the encryption helper could not be started (drives-home did not start)\n"); return 5;
+	}
+	if (!strcmp(op, "install") || !strcmp(op, "install-encrypt") || !strcmp(op, "bootfiles-write") || !strcmp(op, "mkstick")) {
 		int stick = !strcmp(op, "mkstick");
 		if (n < 1 || n > (stick ? 3 : 2) || !rr_dev_ok(a[0], 16)) return refuse("a disk name that is not one", n ? a[0] : "");
 		if (!is_disk(a[0])) return gone("a disk the kernel does not have");
@@ -680,9 +700,11 @@ int main(int argc, char **argv)
 		else if (n > 1 && *a[1] && !image_ok(a[1], img, sizeof img)) return refuse("an image that is not a file in the home folder", a[1]);
 		const char *files = n > 2 ? a[2] : "0"; if (strcmp(files, "0") && strcmp(files, "1")) return refuse("a files choice that is not 0 or 1", files);
 		char d[64]; snprintf(d, sizeof d, "/dev/%s", a[0]);
-		rr_health("disk", "%s: %s is being written%s%.200s", stick ? "Make a stick" : !strcmp(op, "install") ? "Install" : "Replace the boot files", d, *img ? " from " : "", img);
+		rr_health("disk", "%s: %s is being written%s%.200s", stick ? "Make a stick" : !strcmp(op, "install") ? "Install" : !strcmp(op, "install-encrypt") ? "Install (encrypted)" : "Replace the boot files", d, *img ? " from " : "", img);
 		if (stick) { char *s[] = { d, img, (char *)files, NULL }; return run_script("mkstick.sh", s, sha); }
 		if (!strcmp(op, "install")) { char *s[] = { d, *img ? img : NULL, NULL }; return run_script("install.sh", s, sha); }
+		/* (1.6.4 Part 4: the passphrase stays on standard input, the script's first read; never an argument or the environment) */
+		if (!strcmp(op, "install-encrypt")) { char *s[] = { "--encrypt", d, *img ? img : NULL, NULL }; return run_script("install.sh", s, sha); }
 		char *s[] = { "write", d, img, NULL }; return run_script("bootfiles.sh", s, sha);
 	}
 	return refuse("an unknown action", op);

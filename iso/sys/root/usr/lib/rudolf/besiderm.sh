@@ -21,8 +21,10 @@ GPT=${BESIDE_GPT:-/usr/bin/rudolf-gpt}; GPTADD=${BESIDE_GPTADD:-/usr/bin/rudolf-
 say() { printf '%s\n' "$*"; }
 DEV=$1; [ -n "$DEV" ] && [ "$2" = --yes ] && [ $# = 2 ] || { say "usage: install.sh beside --remove DISK --yes   (everything Rudolf OS keeps on DISK is erased: its system, settings and files)"; exit 2; }
 [ -b "$DEV" ] || [ -f "$DEV" ] || { say "No such disk: $DEV"; exit 2; }
-MEDIA=${BESIDE_MEDIA:-$(cat /etc/rudolf/media 2>/dev/null)}; PER=$(cat /etc/rudolf/persist 2>/dev/null)
-for _x in "$MEDIA" "$PER"; do case "$_x" in "") ;; "$DEV"|"$DEV"[0-9]*|"$DEV"p[0-9]*) say "Rudolf OS is running from $DEV: start from a Rudolf OS USB stick to remove it from this drive. Nothing was changed."; exit 3;; esac; done
+MEDIA=${BESIDE_MEDIA:-$(cat /etc/rudolf/media 2>/dev/null)}; PER=$(cat ${BESIDE_ETC:-/etc/rudolf}/persist 2>/dev/null)
+# (1.6.4 Part 4: an encrypted RUDOLFDATA's own partition, under /persist's mapping)
+PRAW=$(cat ${BESIDE_ETC:-/etc/rudolf}/persist-raw 2>/dev/null)
+for _x in "$MEDIA" "$PER" "$PRAW"; do case "$_x" in "") ;; "$DEV"|"$DEV"[0-9]*|"$DEV"p[0-9]*) say "Rudolf OS is running from $DEV: start from a Rudolf OS USB stick to remove it from this drive. Nothing was changed."; exit 3;; esac; done
 
 # ---- 1. the drive and Rudolf OS's partitions on it
 T=$("$GPT" list "$DEV" 1 2>&1); WHY=$(say "$T" | sed -n 's/^bad //p' | head -1)
@@ -38,6 +40,8 @@ pn() { case "$DEV" in *[0-9]) echo "${DEV}p$1";; *) echo "${DEV}$1";; esac; }
 if [ -b "$DEV" ]; then
 	/usr/lib/rudolf/devplug release "${DEV##*/}" 2>/dev/null || true
 	for _n in $P1 $P2 $P3; do grep -q "^$(pn $_n) " /proc/mounts && { say "$(pn $_n) is in use (mounted at $(grep "^$(pn $_n) " /proc/mounts | awk '{print $2}' | head -1)). Close what uses it, then try again. Nothing was changed."; exit 4; }; done
+	# (1.6.4 Part 4: an opened encrypted partition is mounted through its mapping, never by its own name: its holders say it)
+	for _n in $P1 $P2 $P3; do _h=$(ls /sys/class/block/$(basename "$(pn $_n)")/holders 2>/dev/null | head -1); [ -n "$_h" ] && { say "$(pn $_n) is in use (opened as $_h: an encrypted partition). Close what uses it, then try again. Nothing was changed."; exit 4; }; done
 fi
 say "Removing Rudolf OS from $DEV: partitions $P1 (RUDOLFBOOT), $P2 (RUDOLFMEDIA) and $P3 (RUDOLFDATA); the drive's $OTHER other partitions are left as they are."
 

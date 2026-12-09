@@ -130,6 +130,7 @@ int main(int argc, char **argv)
 	if (!strcmp(op, "crypt-passphrase") && argc == 2) { cr_init_w(); return crypt_passphrase(); }
 	if (!strcmp(op, "crypt-test-recovery") && argc == 2) { cr_init_w(); return crypt_test_recovery(); }
 	if (!strcmp(op, "crypt-test-recovery") && argc == 3) { cr_init_w(); return crypt_test_recovery_new(argv[2]); }   /* (1.6.4 Part 4: the installer's) */
+	if (!strcmp(op, "crypt-recovery-show") && argc == 2) { cr_init_w(); return crypt_recovery_show(); }   /* (1.6.4 Part 4, step 2) */
 	if (!strcmp(op, "crypt-open-new") && argc == 3) { cr_init_w(); return crypt_open_new(argv[2]); }
 	if (!strcmp(op, "web-mount") && argc == 3) {   /* (1.6.3 Part 5) */
 		char why[300] = ""; int st = owm_mount_rec(argv[2], why, sizeof why);

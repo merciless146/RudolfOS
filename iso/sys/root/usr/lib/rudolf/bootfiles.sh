@@ -250,7 +250,9 @@ files_into() {
 	health "the start-up files on $D replaced in its EFI system partition, one at a time ($(tr '\n' ' ' < "$BT/todo" | sed 's/ $//')); the old ones kept until the next start from the drive; the partition table and the disk signature unchanged"
 }
 # the drive Rudolf OS keeps its files on, or nothing
-sys_disk() { PER=$(cat /etc/rudolf/persist 2>/dev/null); [ -n "$PER" ] && mountpoint -q /persist && disk_of "$PER"; }
+# (1.6.4 Part 4: an encrypted RUDOLFDATA's own partition, persist-raw, names the drive; /etc/rudolf/persist is then its mapping)
+per_raw() { _pr=$(cat ${BF_ETC:-/etc/rudolf}/persist-raw 2>/dev/null); [ -n "$_pr" ] && echo "$_pr" || cat ${BF_ETC:-/etc/rudolf}/persist 2>/dev/null; }
+sys_disk() { PER=$(per_raw); [ -n "$PER" ] && mountpoint -q /persist && disk_of "$PER"; }
 # files IMAGE [DISK]: the image's start-up files (IMAGE empty: this Rudolf OS's own) into DISK's EFI system partition
 cmd_files() {
 	power_ok || die "Connect the computer to power first (or charge it above 50 %): the start-up files must not be cut off half written." 11
@@ -353,7 +355,7 @@ stage)
 	# (1.6.0: IMAGE's start-up files into this drive's EFI system partition, now, while the system runs; nothing is left
 	#  for the start-up to write any more. Before, the image was kept on RUDOLFDATA and written over the whole area at
 	#  the next start: the owner's Vivobook could not start after it.)
-	SLOT=$(cat /etc/rudolf/slot 2>/dev/null); PER=$(cat /etc/rudolf/persist 2>/dev/null); MED=$(cat /etc/rudolf/media 2>/dev/null)
+	SLOT=$(cat /etc/rudolf/slot 2>/dev/null); PER=$(per_raw); MED=$(cat /etc/rudolf/media 2>/dev/null)
 	[ -n "$PER" ] && mountpoint -q /persist || die "Rudolf OS is not keeping files on this drive (running live)." 3
 	DISK=$(disk_of "$PER")
 	[ "$(disk_of "$MED")" = "$DISK" ] && { [ "$PER" = "$(part3 "$DISK")" ] || beside_disk "$DISK"; } || die "Rudolf OS did not start from the drive it is installed on (a USB stick?). To give that drive new boot files, use Install here > Replace the boot files only." 3
