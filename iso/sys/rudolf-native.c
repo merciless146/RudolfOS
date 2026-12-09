@@ -789,8 +789,18 @@ static GtkWidget *on_create(WebKitWebView *v, WebKitNavigationAction *na, gpoint
    view its page comes back in) */
 static GtkWidget *view_make(AppWin *a, WebKitWebView *rel)
 {
+	/* (1.6.4, docs/plan-1.6.4.md Part 18, item 4) WebKitGTK's own autoplay policy allows sound without a click, as Chromium's
+	   desktop does (--autoplay-policy=no-user-gesture-required) and as rudolf-webkit's desktop: the Media Player's next track, or a
+	   disc's title once rudolfd has made its link, is otherwise refused here only */
+#if WEBKIT_CHECK_VERSION(2, 30, 0)
+	WebKitWebsitePolicies *wp = webkit_website_policies_new_with_policies("autoplay", WEBKIT_AUTOPLAY_ALLOW, NULL);
+	GtkWidget *view = rel ? GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "related-view", rel, "user-content-manager", UCM, "website-policies", wp, NULL))
+		: GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", CTX, "user-content-manager", UCM, "website-policies", wp, NULL));
+	g_object_unref(wp);
+#else
 	GtkWidget *view = rel ? GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "related-view", rel, "user-content-manager", UCM, NULL))
 		: GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", CTX, "user-content-manager", UCM, NULL));
+#endif
 	WebKitSettings *st = webkit_web_view_get_settings(WEBKIT_WEB_VIEW(view));
 	g_object_set(st, "enable-javascript", TRUE, "javascript-can-access-clipboard", TRUE, "enable-webaudio", TRUE, "enable-media-stream", TRUE,
 		"enable-webgl", TRUE, "media-playback-requires-user-gesture", FALSE, "enable-page-cache", FALSE, "enable-write-console-messages-to-stdout", TRUE,

@@ -7,6 +7,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Media Player: **Play a DVD or an audio CD** (1.6.4 Part 18, item 4, step 2; the HP desktop's report; built by Claude in Freebuff's
+  place). A *💿 Disc* button opens the Disc view: each drive and what is in it (no disc, a blank disc, a data disc, or why no drive
+  is seen); a DVD's titles with their length, chapters, sound tracks (language and kind) and subtitles, the main title first
+  (*▶ Play*); an audio CD's tracks by their CD-Text names. A DVD's title plays with a bar for its chapter and its sound track, and
+  ⏮ ⏭ move by chapters; a CD's tracks play one after another. Each play asks rudolfd for a new link (the confined reader's stream
+  is read from its start, so the seek bar is off for a disc); Stop lets the reader go at once. A protected DVD (CSS) is told in
+  words, never played as noise; a disc taken out is told. Lite and Native: WebKitGTK's own autoplay policy now allows sound
+  without a click on the desktop's pages, as Chromium's desktop does (`--autoplay-policy=no-user-gesture-required`): before,
+  a sound starting after the click's moment (a playlist's next track, a disc's title once its link was made) was refused there
+  only. Subtitles, the disc's menus and deinterlacing follow. Adds nothing to the ISO but the page's code (about 10 KB, with the styles and the player's hooks).
 - Settings: **Encrypt the whole disk, and Security › Drive encryption** (1.6.4 Part 4, items 1 and 3; Part 5, item 4; built by Claude
   in Freebuff's place). Update and recovery's Install Rudolf OS on this computer has *Encrypt the whole disk* (off by default, with
   what it protects and what it costs): ticked, Install here… asks for a passphrase twice, then installs encrypted, shows the recovery

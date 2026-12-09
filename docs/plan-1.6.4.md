@@ -1400,10 +1400,19 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    stream straight into the connection; `/dsc/` is narrow while rudolf-rootd is there, as `discs/*`. Adds to the image: the
    reader (50 KB) and libdvdread (130 KB) in the base layer (`systools/adddiscread.sh`, 1 MB budget); FFmpeg's libraries were
    already there for GStreamer's libav plug-in (a build without WebKit, as the ARM64 check's, has no disc reader and says so; the release's build stops without it). Tests: `discread164_t.sh` (30), the Discs check's QEMU step g (the reader on the
-   emulated drive, the same bytes as from the image). **Step 2 next:** the media player's Disc view on the three engines (titles,
-   chapters, audio tracks, the CD's tracks; built by Claude in Freebuff's place unless the handoff says Freebuff took it), the
-   disc's menus through libdvdnav where it allows, subtitles drawn, and deinterlacing (the stream is the disc's own interlaced
-   picture today).
+   emulated drive, the same bytes as from the image). **Step 2 built** (branch `disc164-view`, track H, 2026-12-09; 4's
+   controls, **built by Claude in Freebuff's place**, not claimed by Freebuff): the Media Player's Disc view (`desktop/disc64.js`)
+   on the three engines (the same page: Chromium; Lite and Native in WebKit through GStreamer's vpx, opus and matroska, already in
+   the image): each drive and what is in it, a DVD's titles (length, chapters, sound tracks, subtitles; the main title first), an
+   audio CD's tracks by their CD-Text names; a disc's title or track is a "live" playlist item whose link is asked for each time it
+   plays (no seeking: the stream is read once from its start), with a bar for the chapter and the sound track and ⏮ ⏭ by chapters;
+   Stop ends the reader. Found and fixed: WebKitGTK's own autoplay policy (apart from `media-playback-requires-user-gesture`)
+   refused sound that started after the click's moment (the next track, a title once its link came back) on Lite and Native
+   only; rudolf-webkit's desktop view and rudolf-native's app windows now allow it, as Chromium's desktop
+   (`--autoplay-policy=no-user-gesture-required`). Tests: `disc164pg_t.js` (Chromium, 31; the Discs check's page job) and
+   `webkit/disc164_ci.py` (Lite and Native's one-app page, 16; the Lite engine check), both playing the real reader's streams of
+   discs made from nothing. **Step 3 next:** subtitles drawn, the disc's menus through libdvdnav where it allows, and
+   deinterlacing (the stream is the disc's own interlaced picture today): the reader's side.
 5. **An encrypted disc without the package:** a plain message ("This DVD is protected (CSS). Rudolf OS can get what it
    needs to play it: …") that offers item 6. Never a crash, a blank window or a silent failure.
 6. **"DVD playback (libdvdcss)" in the Library, Debian's way (Claude: security-critical):**
