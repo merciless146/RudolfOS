@@ -1184,7 +1184,17 @@ int main(int argc, char **argv)
 	g_signal_connect(ucm, "script-message-received::rudolfShell", G_CALLBACK(on_desk_msg), NULL);
 	if (DRAW == DRAW_SOFT) webkit_user_content_manager_add_style_sheet(ucm, webkit_user_style_sheet_new(LIGHT_CSS,
 		WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_STYLE_LEVEL_USER, NULL, NULL));
+	/* (1.6.4, docs/plan-1.6.4.md Part 18, item 4: the Media Player's disc, as Chromium's desktop, started with
+	   --autoplay-policy=no-user-gesture-required, plays it) WebKitGTK's own autoplay policy, apart from the setting
+	   media-playback-requires-user-gesture: without it a sound that starts after the click's moment (an audio CD's next track,
+	   a DVD's title once rudolfd has made its link) is refused (NotAllowedError) on Lite and Native only */
+#if WEBKIT_CHECK_VERSION(2, 30, 0)
+	WebKitWebsitePolicies *wp = webkit_website_policies_new_with_policies("autoplay", WEBKIT_AUTOPLAY_ALLOW, NULL);
+	desk = GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", ctx, "user-content-manager", ucm, "website-policies", wp, NULL));
+	g_object_unref(wp);
+#else
 	desk = GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", ctx, "user-content-manager", ucm, NULL));
+#endif
 	WebKitSettings *s = webkit_web_view_get_settings(WEBKIT_WEB_VIEW(desk));
 	g_object_set(s, "enable-javascript", TRUE, "javascript-can-access-clipboard", TRUE, "enable-webaudio", TRUE,
 		"enable-media-stream", TRUE, "enable-webgl", TRUE, "enable-developer-extras", FALSE,

@@ -7,7 +7,7 @@
 name: Lite engine check
 on:
   push:
-    paths: ['iso/sys/rudolf-webkit.c', 'iso/qt/webkit/links60_ci.py', 'iso/qt/webkit/ctx164_ci.py', 'iso/qt/webkit/files61_ci.py', 'iso/sys/rudolf-portal.c', 'desktop/linux26.js', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/qt/host/native59_t.sh', 'iso/qt/host/bgpage161_t.sh', 'iso/qt/host/chunks161_t.sh', 'iso/qt/host/rest161_t.sh', 'desktop/rest61.js', 'iso/qt/host/lean161_t.sh', 'desktop/lean61.js', 'iso/qt/host/apppage161_t.sh', 'desktop/oapage61.py', 'desktop/build19.py', 'desktop/svc60.js', 'iso/qt/host/hwcnative160_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/xwmclient.c', 'iso/qt/host/csd161_t.sh', 'iso/sys/rudolf-display.c', 'desktop/oneapp59.js', 'desktop/base_v24.html', 'desktop/tabs26.js', 'iso/qt/webkit/webrtc59_ci.py', 'iso/systools/addwebkit.sh', 'iso/qt/host/vagst163_t.sh', '.github/workflows/webkit-check.yml', 'iso/qt/webkit/**', 'iso/sys/capfix.h', 'iso/systools/mkpipewire.sh', 'iso/systools/pwconf/**', 'iso/sys/root/usr/lib/rudolf/sound', 'iso/sys/root/usr/lib/rudolf/camera', 'desktop/oneapp59.js', 'desktop/engine57.js', 'desktop/styles25.css', 'iso/qt/native/same_rd.py', 'iso/qt/native/pxdiff.py']
+    paths: ['iso/sys/rudolf-webkit.c', 'iso/qt/webkit/links60_ci.py', 'iso/qt/webkit/ctx164_ci.py', 'iso/qt/webkit/files61_ci.py', 'iso/sys/rudolf-portal.c', 'desktop/linux26.js', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/qt/host/native59_t.sh', 'iso/qt/host/bgpage161_t.sh', 'iso/qt/host/chunks161_t.sh', 'iso/qt/host/rest161_t.sh', 'desktop/rest61.js', 'iso/qt/host/lean161_t.sh', 'desktop/lean61.js', 'iso/qt/host/apppage161_t.sh', 'desktop/oapage61.py', 'desktop/build19.py', 'desktop/svc60.js', 'iso/qt/host/hwcnative160_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/host/fixtures/xwmclient.c', 'iso/qt/host/csd161_t.sh', 'iso/sys/rudolf-display.c', 'desktop/oneapp59.js', 'desktop/base_v24.html', 'desktop/tabs26.js', 'iso/qt/webkit/webrtc59_ci.py', 'iso/systools/addwebkit.sh', 'iso/qt/host/vagst163_t.sh', '.github/workflows/webkit-check.yml', 'iso/qt/webkit/**', 'iso/sys/capfix.h', 'iso/systools/mkpipewire.sh', 'iso/systools/pwconf/**', 'iso/sys/root/usr/lib/rudolf/sound', 'iso/sys/root/usr/lib/rudolf/camera', 'desktop/oneapp59.js', 'desktop/engine57.js', 'desktop/styles25.css', 'iso/qt/native/same_rd.py', 'iso/qt/native/pxdiff.py', 'desktop/disc64.js', 'iso/sys/rudolf-discread.c']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
@@ -138,6 +138,13 @@ jobs:
           export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 HOME=$RUNNER_TEMP/home4; mkdir -p $HOME
           python3 iso/qt/webkit/files61_ci.py ./rudolf-webkit | tee files-result.txt; r=${PIPESTATUS[0]}
           echo "::notice title=File dialogs in WebKit::$(tail -1 files-result.txt) — $(grep -E '^FAIL' files-result.txt | tr '\n' '|' | sed 's/::/: /g')"; exit $r
+      - name: "The Media Player's Disc view in WebKit (1.6.4 Part 18): Lite and Native's one-app page, the reader's streams played"
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get install -y -qq libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev ffmpeg dvdauthor genisoimage >/dev/null
+          export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
+          python3 iso/qt/webkit/disc164_ci.py ./rudolf-webkit | tee disc-result.txt; r=${PIPESTATUS[0]}
+          echo "::notice title=Discs in WebKit::$(tail -1 disc-result.txt) — $(grep -E '^FAIL' disc-result.txt | tr '\n' '|' | sed 's/::/: /g')"; exit $r
       - name: The page's one-app mode in WebKit (1.5.9, plan Part 12)
         run: |
           export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
