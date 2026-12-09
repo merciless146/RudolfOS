@@ -288,6 +288,41 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
     up. Then the installer's page and Settings › Security › Encryption are Freebuff's. **Known, to decide in step 2:** the
     restart through the firmware that puts an update's own start-up file in place (1.6.3 Part 13, item 8, `fw_switch`) asks
     for the passphrase once more, on that one restart.
+- **Done, step 2 (2026-12-09, the scheduled task's track B; PR #PRNUM, branch `fde164-system`): the running system on an encrypted
+  drive, and rudolfd's requests**, still offered on no page:
+  - **The readers of `/etc/rudolf/persist`** (the mapping on an encrypted install) take `/etc/rudolf/persist-raw` first for the
+    drive: `bootfiles.sh` (sys_disk, stage), `espcheck` (per_raw: its RUDOLFBOOT and the old start-up files' housekeeping),
+    `besiderm.sh` (that drive refused, exit 3; a partition with holders, an opened encrypted one, counted as in use: its
+    mount check alone missed it), rudolfd's `boot_entry_run`, `rudolf-update`'s media_permanent (without it, every update
+    from the drive's own image was refused as "running from a USB drive") and Format's rule (rudolf-fmtcheck.h). What needs
+    the file system keeps the mapping: the encrypted folder's `tune2fs` (vault_dev), fscheck. `grow.sh` still refuses an
+    encrypted RUDOLFDATA (exit 6), unchanged: its encryption is this track's item 4. Swap is zram (memory), so nothing of it is
+    on the drive. `keepfiles.sh` never runs on an installed drive.
+  - **rudolfd's requests** (`iso/sys/rudolfd-fde.inc`): `POST install?disk=&confirm=&encrypt=1` with `{"k": passphrase}`
+    (8 characters at least, one line; the drives helper's new `install-encrypt` runs `install.sh --encrypt`, the passphrase on
+    the job's standard input through a pipe filled before the job starts); `POST install/recovery-key` (`{"key"}`: the
+    helper's new `crypt-recovery-show`, from install.sh's copy in memory) and `POST install/recovery-test?disk=` (`{"k"}`;
+    partition 3 of the disk; passed, the kept copy is overwritten and removed); `GET crypt/status` (`{"encrypted","part"}`
+    from persist-raw); `POST crypt/test-recovery` (`{"k"}`) and `POST crypt/passphrase` (`{"k": current passphrase or
+    recovery key, "new"}`). Statuses: 400 refused, 403 the key does not open it, 409 not encrypted, 500 not done.
+    `crypt/passphrase` is on the fresh-confirmation list (an administrator's); an encrypted install is "install", already on
+    it. **Decided here:** the recovery key can be shown again (an administrator's page, while the installer runs) until it
+    has been typed back once, not strictly once: a page reloaded before it was written down would otherwise leave a drive
+    whose recovery key nobody has; it is in memory only and gone at the next restart.
+  - **Tests:** `iso/qt/host/fdereq164_t.sh` (17: the requests through api() with a stand-in helper -- no key in any argument,
+    environment, job log or health log; the drives helper's forwards and refusals; the readers), `cryptwrite164_t.sh` 23-24,
+    `formathelper163_t.sh` 9b; `cryptwrite164_q.sh`'s case 9 made steady (red on main: cryptsetup's memory warning on
+    standard output was read as a status; its guest now 2 GB).
+  - **For Freebuff (the pages):** the installer's page: *Encrypt the whole disk* (off by default; what it protects and what it
+    costs, as item 1 says), the passphrase twice, then `install?…&encrypt=1`; after the job, `install/recovery-key`
+    shown once with "write it down, keep it off this computer", then typed back (`install/recovery-test`) before the last
+    page closes. Settings › Security › Encryption (Part 5, item 4's one place): `crypt/status`, *Change the passphrase*
+    (`crypt/passphrase`, through the fresh prompt), *Check the recovery key* (`crypt/test-recovery`). Native's pages the same.
+  - **Step 3, next:** a QEMU start of this tree's kernel (testkernel.sh, as beside-qemu-check.yml builds it) on an encrypted
+    install of the newest beta, the passphrase typed at the console and the desktop coming up, then an update's handover with
+    no second prompt; and fw_switch's restart through the firmware, which asks for the passphrase once more. **The
+    recommendation for that restart:** keep the one extra prompt (the key cannot cross a firmware restart without being
+    written somewhere), and have the start-up say on it why it asks again.
 - **Not here:** a passphrase step on 3.0's Wayland path before that path exists, a TPM-sealed key per account (today each
   account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
   themselves -- they are signed, not secret.

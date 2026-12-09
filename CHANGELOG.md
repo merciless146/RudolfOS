@@ -148,6 +148,23 @@ Summary: Security hardening: every check run each week and before each beta, a p
   `wine-build.yml` builds Debian 13's own Wine with `iso/wine/patches/` for amd64 and i386, its version Debian's `+rudolf1`,
   installs it over Debian's Wine and checks it (patch 0001's test on amd64), and keeps the packages as the run's artifacts.
   Weekly it builds again when Debian's Wine or the patches changed. It publishes nothing: the package is item 3.
+- Security: **full-disk encryption, step 2: the running system on an encrypted drive, and rudolfd's requests** (1.6.4 Part 4,
+  items 1 to 4; still not offered on a page: the installer's page and Settings › Security › Encryption are Freebuff's, on these
+  requests). On an encrypted install `/etc/rudolf/persist` is the mapping, so what finds the drive from it now takes
+  `/etc/rudolf/persist-raw` (the partition under it) first: Replace the boot files and the start-up files' check
+  (`bootfiles.sh`, `espcheck`), Remove Rudolf OS (`besiderm.sh`: that drive refused, and a partition held open as an
+  encrypted one counted as in use, which a mount check alone did not see), rudolfd's firmware entry, `rudolf-update`'s "is
+  this the computer's own drive" (which would otherwise have refused every update from the drive's own image), and Format's
+  rule. Growing an encrypted drive is still refused unchanged (Part 5, item 1's encryption comes next). The requests
+  (`rudolfd-fde.inc`; keys only in the body, handed to the one encryption helper on a pipe, wiped at once, in no argument,
+  file or log): `install?…&encrypt=1` with the passphrase (an administrator's, as every install), `install/recovery-key` (the
+  key the install made, kept in memory only until it has been typed back) and `install/recovery-test?disk=`,
+  `crypt/status`, `crypt/test-recovery` (Check the recovery key), and `crypt/passphrase` (Change the passphrase, on the
+  fresh-confirmation list). The drives helper's new `install-encrypt` hands the passphrase to `install.sh --encrypt` on
+  standard input. ci_release.sh's rebuild key now also covers nine rudolfd `.inc` files it had missed. Tests: `fdereq164_t.sh`
+  (17), `cryptwrite164_t.sh` (24: the kept recovery key shown, then removed once proved), `formathelper163_t.sh` 9b, and the
+  QEMU writing-modes check made steady (its guest's memory, and cryptsetup's warnings on standard output no longer taken for
+  a status: red on main since 2026-12-09).
 - Security: **full-disk encryption at install, step 1: the start-up's unlock and Install here's choice** (1.6.4 Part 4,
   items 1 to 4; off by default, and not yet offered on the installer's page: Settings and the installer's page come once the
   running system's step 2 is done). `install.sh --encrypt` (the passphrase on standard input) makes RUDOLFDATA a LUKS2

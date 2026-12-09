@@ -221,6 +221,8 @@ static int crypt_close(const char *p)
  *                                       a newline, the new passphrase. The recovery key's keyslot is kept as it is.
  *   drives-home crypt-test-recovery     the recovery key on standard input tried against its own keyslot only (nothing changed)
  *   (1.6.4 Part 4: crypt-make, crypt-open-new and crypt-test-recovery PART for Install here's MBR drive too: cr_is_mbrdata)
+ *   drives-home crypt-recovery-show     (Part 4, step 2) the recovery key install.sh just made, from cr_rec_key (memory, root's):
+ *                                       "recovery KEY"; removed by a crypt-test-recovery PART that it passes
  *
  * Rudolf OS's partition is found by what it is, never by a name or a number from the caller alone: the partition the kernel
  * has must be the GPT entry named RUDOLFDATA (the drive's own table read here, its two checksums checked, the entry's first
@@ -233,12 +235,19 @@ static int crypt_close(const char *p)
  */
 static char cr_rec_own[PATH_MAX] = "/persist/etc/rudolfdata.guid", cr_rec_inst[PATH_MAX] = "/run/rudolf/install/rudolfdata.guid";
 static char cr_persist[PATH_MAX] = "/persist", cr_persist_mm[32] = "";
+static char cr_rec_key[PATH_MAX] = "/run/rudolf/install/recovery-key";   /* (1.6.4 Part 4: install.sh's, for its last page) */
+static void cr_rec_forget(void)
+{
+	int f = open(cr_rec_key, O_WRONLY | O_NOFOLLOW | O_CLOEXEC); if (f >= 0) { char z[128] = {0}; if (write(f, z, sizeof z) < 0) {} fsync(f); close(f); }
+	unlink(cr_rec_key);
+}
 static int cr_fastkdf;   /* (host tests only: PBKDF2 at 1000 rounds, so that a test does not take a minute per key) */
 static void cr_init_w(void)
 {
 	cr_init();
 #ifdef RR_TEST
 	snprintf(cr_rec_own, sizeof cr_rec_own, "%s", rr_env("RR_TEST_REC_OWN", cr_rec_own)); snprintf(cr_rec_inst, sizeof cr_rec_inst, "%s", rr_env("RR_TEST_REC_INST", cr_rec_inst));
+	snprintf(cr_rec_key, sizeof cr_rec_key, "%s", rr_env("RR_TEST_REC_KEY", cr_rec_key));
 	snprintf(cr_persist_mm, sizeof cr_persist_mm, "%s", rr_env("RR_TEST_PERSIST_MM", "")); cr_fastkdf = !strcmp(rr_env("RR_TEST_FASTKDF", "0"), "1");
 #endif
 }
@@ -508,7 +517,26 @@ static int crypt_test_recovery_new(const char *p)
 	int t = cr_try(dev, 1, k, err, sizeof err); explicit_bzero(k, sizeof k);
 	if (t == 3) return cr_say(3, "That is not the recovery key just made: check it against what was written down.");
 	if (t) return cr_say(5, "The recovery key could not be tried here: %.200s", err);
+	cr_rec_forget();   /* (proved: the copy the installer's last page showed is no longer needed) */
 	return cr_say(0, "The recovery key opens the new partition.");
+}
+/* 1.6.4 (Part 4, step 2): drives-home crypt-recovery-show: the recovery key the install just made (install.sh keeps it only in
+   cr_rec_key, memory, root's, 0600), for the installer's last page. It stays there until the page has had it typed back
+   (crypt-test-recovery PART, which removes it) or the computer restarts (/run is memory); it is never written anywhere else. */
+static int crypt_recovery_show(void)
+{
+	char k[128];
+	struct stat st; int own = !lstat(cr_rec_key, &st) && S_ISREG(st.st_mode) && !(st.st_mode & 077);
+#ifndef RR_TEST
+	own = own && st.st_uid == 0;   /* (root's only, outside the host tests) */
+#endif
+	if (!own) return cr_say(2, "No recovery key is waiting to be shown (it was checked already, or the computer restarted).");
+	if (cr_readfile(cr_rec_key, k, sizeof k)) return cr_say(2, "No recovery key is waiting to be shown (it was checked already, or the computer restarted).");
+	size_t L = strlen(k), i; int ok = L == 55;
+	for (i = 0; ok && i < L; i++) ok = (i % 7 == 6) ? k[i] == '-' : (k[i] >= '0' && k[i] <= '9');
+	if (!ok) { explicit_bzero(k, sizeof k); return cr_say(5, "The recovery key kept for this page is not one."); }
+	cr_say(0, "recovery %s", k); explicit_bzero(k, sizeof k);
+	return 0;
 }
 static int crypt_resize(void)
 {

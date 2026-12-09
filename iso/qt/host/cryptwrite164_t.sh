@@ -25,6 +25,7 @@ RR_TEST_SYS=$T/sys
 RR_TEST_CRYPTSETUP=$T/cs
 RR_TEST_REC_OWN=$T/own.guid
 RR_TEST_REC_INST=$T/inst.guid
+RR_TEST_REC_KEY=$T/rk
 RR_TEST_PERSIST_MM=254:0
 RR_TEST_FASTKDF=1
 X
@@ -162,4 +163,13 @@ own sdv3 CRYPT-LUKS2-$(echo $MU | tr -d -)-rudolfdata; ln -sf $T/m3.img $T/dev/s
 ok "21. the running system's Install here partition, by its \"luks:UUID\" record: found and its recovery key tried; another volume's UUID, a record that cannot be read, the kernel's partition not the table's entry: refused" "$([ "$r1 $r2 $r3 $r4" = "0 2 2 2" ] && echo "$m2" | grep -q 'not the one made when' && echo "$m3" | grep -q 'before its identity was recorded' && echo "$m4" | grep -q 'kernel has it is not' && echo 1)" "$r1 $r2 $r3 $r4 / $m1 / $m2 / $m3 / $m4"
 r=$(echo $(printf "%s\n" "$PW" | $T/dh crypt-open sdm3 2>/dev/null; echo " $?"))
 ok "22. crypt-open never opens an MBR drive's RUDOLFDATA either (no partition name: its LUKS2 label)" "$(echo "$r" | grep -q "Rudolf OS's own partition: it is not opened here. 2" && echo 1)" "$r"
+
+# ---- 1.6.4 (Part 4, step 2): the recovery key install.sh keeps for the installer's last page (memory, root's, 0600)
+S() { $T/dh crypt-recovery-show > $T/out 2> $T/err; echo $?; }
+rm -f $T/rk; r1=$(S); m1=$(cat $T/out); (umask 077; echo "$MK" > $T/rk); r2=$(S); m2=$(cat $T/out); r3=$(S); m3=$(cat $T/out)
+chmod 644 $T/rk; r4=$(S); chmod 600 $T/rk; ln -sf $T/rk $T/rk2; mv $T/rk $T/rk.real; ln -sf $T/rk.real $T/rk; r5=$(S); rm -f $T/rk $T/rk2; mv $T/rk.real $T/rk
+cp $T/rk $T/rk.good; echo "12345-not-a-key" > $T/rk; r6=$(S); m6=$(cat $T/out); mv $T/rk.good $T/rk
+ok "23. crypt-recovery-show: the key the install kept, \"recovery KEY\", as often as asked until it is proved; none kept: 2; readable by others, a symbolic link: refused (2); not a recovery key: 5" "$([ "$r1 $r2 $r3 $r4 $r5 $r6" = "2 0 0 2 2 5" ] && [ "$m2" = "recovery $MK" ] && [ "$m3" = "$m2" ] && echo "$m1" | grep -q 'No recovery key is waiting' && ! grep -q "$MK" $T/err && echo 1)" "$r1 $r2 $r3 $r4 $r5 $r6 / $m1 / $m2 / $m6"
+r1=$(RN sdm3 "$PW"); k1=$([ -s $T/rk ] && echo kept); r2=$(RN sdm3 "$MK"); k2=$([ -e $T/rk ] && echo kept || echo gone); r3=$(S)
+ok "24. crypt-test-recovery PART: a wrong key leaves the kept copy; the right one removes it (overwritten first), so it is shown no more" "$([ "$r1 $k1 $r2 $k2 $r3" = "3 kept 0 gone 2" ] && echo 1)" "$r1 $k1 $r2 $k2 $r3"
 echo "$((N-F))/$N passed"; [ $F = 0 ]
