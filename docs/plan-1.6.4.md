@@ -1104,6 +1104,44 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
    deviceMemory, plugins, languages, platform), the screen and window sizes, the time zone, the fonts that measure as
    present, media devices' labels, WebRTC's local addresses): what each of Oracle's three engines gives today, in normal,
    private and Tor windows, written in the plan before anything is changed.
+   **Built** (built by Claude in Freebuff's place, the owner 2026-12-07; the scheduled task's track E, 2026-12-08: PR #PRNUM, branch
+   `fp164-testpage`): the page is `iso/qt/fp/fptest164.html` (each surface with a short hash, drawn twice to see that it is stable,
+   and the same read again in a same-origin iframe and in a worker); `iso/qt/fp/fp164_t.sh` opens it in Oracle's Chromium
+   (`fp164_chromium.js`: the session's `oracle_chrome` flags for normal and private windows, `tor_chrome`'s and rudolfd's Preferences
+   for a Tor window, through a stand-in for Tor's proxy) and in Lite's real rudolf-webkit tabs (`fp164_lite.py`: an account's and a
+   private window's), each in two sessions on two sites (127.0.0.1 and 127.0.0.2), checks that it answered everywhere (105 checks)
+   and writes the table (`fp164.md`; the Fingerprint check, `fingerprint-check.yml`, keeps it with each run). Native's Oracle is the
+   same Chromium (rudolf-launch --oracle with `oracle_chrome`'s flags), so Chromium's rows are Native's; a Tor window is that
+   Chromium on every engine. **What each gives today** (2026-12-08, Playwright's Chromium 158 and Ubuntu's WebKitGTK 2.52.6 on a
+   2-core computer with no graphics card or camera; the real computers' answers are the owner's checklist, below):
+   - **Nothing differs between sites, sessions or windows.** In Chromium every surface gives the same answer on both sites, in
+     both sessions, and in normal and private windows (one fingerprint for all eight); in Lite the same (one for its eight). A
+     Tor window differs from a normal one in WebRTC only: its canvas, WebGL, audio, fonts, hardware and time zone are the
+     person's normal window's, so a site can link a visit through Tor with one without it. A same-origin iframe and a worker
+     read exactly what the page reads.
+   - **WebRTC gives the computer's own address** to every site in Chromium's normal and private windows (here 192.0.2.2; at home
+     its 192.168.x.y), not Chromium's random `….local` name: the session starts Oracle's Chromium with
+     `--use-fake-ui-for-media-stream` (the desktop asks for the camera and microphone itself), and Chromium takes a page that may
+     use them as one that may see real addresses. The same Chromium without that flag gives a `….local` name. Item 2 sets WebRTC's
+     IP handling policy so that this stops. Tor windows give no address (`disable_non_proxied_udp`). Lite: this WebKitGTK has no
+     WebRTC (Rudolf's own has it: addwebkit.sh; measured on the owner's computer).
+   - **WebGL** names the graphics card in Chromium (`UNMASKED_RENDERER_WEBGL`: here "ANGLE (Google, Vulkan 1.3.0 (SwiftShader
+     Device …))"; on the ThinkPad its model); its readback is the same everywhere. WebKit already generalises the strings
+     ("Apple Inc.", "Apple GPU"), not the readback.
+   - **Canvas** (`toDataURL`, `toBlob`, `getImageData`, OffscreenCanvas) and **audio** (OfflineAudioContext's rendering: sum
+     124.043477766965 in Chromium, 124.043453744584 in WebKit) are the same in every window of an engine and differ between the
+     engines.
+   - **navigator:** Chromium gives the real `hardwareConcurrency` (2 here) and `deviceMemory` 8, languages "en-US,en", the
+     standard PDF plugins and MIME types (Chromium's own short list already); WebKit gives `hardwareConcurrency` 4 on this
+     2-core computer (its own rounding), no `deviceMemory`, languages "en-US". `navigator.webdriver` is false in Oracle (the
+     test turns off the flag Playwright's driving sets).
+   - **Screen and window:** the real screen (1280×800 here) and the window's inner size, in Tor windows too (no letterboxing).
+   - **Time zone:** the computer's own (America/Chicago here) in every window, Tor windows included.
+   - **Fonts:** 21 of the test's 50 families measure as present in Chromium, 30 in WebKit (each finds the system's fonts
+     differently), the same in every window.
+   - **Media devices:** none on this computer, so their labels could not be measured: on the owner's computer (with the
+     camera, and `--use-fake-ui-for-media-stream`, the labels may be shown without asking).
+   - **The page** took 435 to 673 ms in Chromium, 374 to 1,372 ms in Lite (the first, a new WebKit process).
 2. **Chromium's own first:** Rudolf's Chromium (the snap's, unpatched) may already carry some of it (its Incognito
    fingerprinting protections and canvas noise behind features and flags, WebRTC's IP handling policy). What it offers is
    turned on by the shell's start (`iso/shell/`), and only what it does not do is added in item 3. No patched Chromium.
@@ -1139,7 +1177,10 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
 - **Who:** Claude (the injected script runs in every page of every site: its key, what it changes, the Tor windows'
   uniform answers, and the review of every change to it); Freebuff (the test page, Settings' row and the site menu's
   switch on the three engines). **Owner's checklist:** a few everyday sites and a game in Oracle on the ThinkPad with
-  Standard; a public fingerprint test site in a normal and a Tor window, before and after.
+  Standard; a public fingerprint test site in a normal and a Tor window, before and after; item 1's own page
+  (`iso/qt/fp/fptest164.html`, opened from a file or any local server) in a normal, a private and a Tor window on Standard and in a
+  Lite tab, before item 2: the real graphics card's strings, the camera's and microphone's labels, and Lite's WebRTC (Rudolf's
+  WebKitGTK has it), which the runner cannot show.
 - **Not this part:** a patched Chromium (Brave's way inside the browser: Rudolf ships the snap's Chromium as it is), and
   Tor Browser's anonymity (Oracle's Tor windows still say they are not that).
 
@@ -1267,7 +1308,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    notification and "Check again" on the three engines (Freebuff). **Item 1 built** (#1138, track E). **Items 2 and 3 built**
    (#1146, track E; built by Claude in Freebuff's place, the owner 2026-12-07).
 14. **Part 17** -- Oracle's fingerprinting protection: the measure (item 1, Freebuff's test page) and Chromium's own (item 2)
-   first, then the script (items 3 and 4, Claude), then Strict, the site switch and Settings (items 5 and 6, Freebuff).
+   first, then the script (items 3 and 4, Claude), then Strict, the site switch and Settings (items 5 and 6, Freebuff). **Item 1
+   built** (PR #PRNUM, track E; built by Claude in Freebuff's place, the owner 2026-12-07).
 15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
    reader: any fault found is fixed before the owner's hardware check.
 16. **Part 18** -- discs (track H, Claude; the owner, 2026-12-08): the drive recognized and its rudolfd request first (item 1),
