@@ -288,7 +288,7 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
     up. Then the installer's page and Settings › Security › Encryption are Freebuff's. **Known, to decide in step 2:** the
     restart through the firmware that puts an update's own start-up file in place (1.6.3 Part 13, item 8, `fw_switch`) asks
     for the passphrase once more, on that one restart.
-- **Done, step 2 (2026-12-09, the scheduled task's track B; PR #PRNUM, branch `fde164-system`): the running system on an encrypted
+- **Done, step 2 (2026-12-09, the scheduled task's track B; PR #1177, branch `fde164-system`): the running system on an encrypted
   drive, and rudolfd's requests**, still offered on no page:
   - **The readers of `/etc/rudolf/persist`** (the mapping on an encrypted install) take `/etc/rudolf/persist-raw` first for the
     drive: `bootfiles.sh` (sys_disk, stage), `espcheck` (per_raw: its RUDOLFBOOT and the old start-up files' housekeeping),
