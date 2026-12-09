@@ -6,6 +6,8 @@
 #     never a disc's, never another drive's; the start drive counts as one with its own RUDOLFDATA;
 #   - opened once: with the key handed over when there is one (rudolf-unlock key; no prompt), else the prompt; the handed-over
 #     key's file removed either way; the saved data chosen is then that mapping, whatever rudolf.persist names;
+#   - (step 3) the restart through the firmware (fw_switch) asks once more, and says why: its mark on the drive's EFI system
+#     partition (partition 2, or RUDOLFBOOT beside another system) is found at the prompt, said and removed; none, no line;
 #   - the handover: the key goes with each of the three handovers (an update's, Recovery mode's, the official recovery
 #     system's) as an extra initramfs after the recovery file's own one, 0600; nothing of it is left before the system starts
 #     or when the start stops; which drive PERSIST is on is its partition's, not its mapping's.
@@ -16,8 +18,8 @@ HERE=$(cd "$(dirname "$0")" && pwd); IN=$HERE/../../initramfs/init; T=$(mktemp -
 N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
 # the functions, as the start-up has them (each from its first line to where its braces close)
 fn() { awk -v n="$1" 'BEGIN{p="^" n "\\(\\) \\{"} $0 ~ p {f=1} f{print; o+=gsub(/\{/,"{"); o-=gsub(/\}/,"}"); if (o<=0) exit}' "$IN"; }
-{ for f in parts_of med_disk med_data part_lbl lbl disk_of part3 is_data luks_of ho_forget ho_initrd open_data praw choose_persist; do fn $f; done; } > $T/f.sh
-for f in luks_of ho_forget ho_initrd open_data praw choose_persist; do grep -q "^$f() {" $T/f.sh || echo "FAIL the start-up has no $f()"; done
+{ for f in parts_of med_disk med_data part_lbl lbl disk_of part3 is_data luks_of esp_of fw_note ho_forget ho_initrd open_data praw choose_persist; do fn $f; done; echo 'FWNOTE=EFI/rudolf/fw-switch-asks'; } > $T/f.sh
+for f in luks_of esp_of fw_note ho_forget ho_initrd open_data praw choose_persist; do grep -q "^$f() {" $T/f.sh || echo "FAIL the start-up has no $f()"; done
 sed -i -e "s#/tmp/#@T@/tmp/#g" -e "s#/etc/rudolf-volkey#@T@/etc/rudolf-volkey#g" -e "s#/etc/rudolf-kexec-initrd#@T@/etc/rudolf-kexec-initrd#g" -e "s#@T@#$T#g" $T/f.sh
 mkdir -p $T/bin $T/etc $T/tmp $T/fake
 # rudolf-unlock played: probe answers for the partitions listed in $T/luks; key and open as $T/keyrc and $T/openrc say; each call logged
@@ -30,6 +32,12 @@ key) rm -f "\$4"; r=\$(cat $T/keyrc 2>/dev/null || echo 0); [ "\$r" = 0 ] && : >
 open) r=\$(cat $T/openrc 2>/dev/null || echo 0); [ "\$r" = 0 ] && : > $T/tmp/rudolf-volkey.cpio; exit \$r;;
 forget) rm -f $T/tmp/rudolf-volkey.cpio;;
 esac
+X
+cat > $T/bin/mount <<X
+#!/bin/sh
+# (the EFI system partition played: a vfat mount is a bind of \$T/esp/NAME; a remount is logged)
+case "\$*" in "-t vfat -o ro "*) [ -d $T/esp/\${5##*/} ] || exit 32; exec /bin/mount --bind $T/esp/\${5##*/} "\$6";; "-o remount,rw"*) echo "remount \$3" >> $T/calls; exit 0;; esac
+exec /bin/mount "\$@"
 X
 printf '#!/bin/sh\nexit 0\n' > $T/bin/clear; printf '#!/bin/sh\necho "LABEL=\\"$(cat %s/lbl/$(basename $1) 2>/dev/null)\\""\n' $T > $T/bin/blkid
 sed -i 's#echo "LABEL#echo "x: LABEL#' $T/bin/blkid; chmod 755 $T/bin/*
@@ -71,13 +79,26 @@ r=$(ns 'CMD="rudolf.slot=a rudolf.persist=1234"; SLOT=a; CRYPT_MAP=/dev/mapper/r
 ok "6. choose_persist: the opened volume first, whatever rudolf.persist names or other drives hold" "$([ "$(echo $r)" = "/dev/mapper/rudolfdata []" ] && echo 1)" "$r"
 r=$(ns 'CRYPT_MAP=/dev/mapper/rudolfdata; CRYPT_RAW=/dev/sda3; PERSIST=$CRYPT_MAP; echo $(praw) $(disk_of $(praw)); PERSIST=/dev/sdb3; praw')
 ok "7. praw: which partition PERSIST is on (the encrypted volume's own partition, for its drive and its EFI system partition)" "$([ "$(echo $r)" = "/dev/sda3 /dev/sda /dev/sdb3" ] && echo 1)" "$r"
-rm -f $T/etc/rudolf-kexec-initrd $T/tmp/*
+rm -f $T/etc/rudolf-kexec-initrd $T/tmp/* 2>/dev/null   # (tmp/fwn, fw_note's folder, stays)
 r0=$(ns 'echo "[$(ho_initrd)]"'); printf 'REC' > $T/etc/rudolf-kexec-initrd; r1=$(ns 'echo "[$(ho_initrd)]"')
 printf 'KEY' > $T/tmp/rudolf-volkey.cpio; r2=$(ns 'echo "[$(ho_initrd)]"'); c2=$(cat $T/tmp/ho-initrd 2>/dev/null); m2=$(stat -c %a $T/tmp/ho-initrd 2>/dev/null)
 rm -f $T/etc/rudolf-kexec-initrd; r3=$(ns 'ho_initrd'); c3=$(cat $T/tmp/ho-initrd 2>/dev/null)
 ok "8. ho_initrd: nothing to hand over: none; Recovery's own: it; a volume open: the key after Recovery's own (one file, 0600), or alone" "$([ "$r0" = "[]" ] && [ "$r1" = "[$T/etc/rudolf-kexec-initrd]" ] && [ "$r2" = "[$T/tmp/ho-initrd]" ] && [ "$c2" = RECKEY ] && [ "$m2" = 600 ] && [ "$r3" = "$T/tmp/ho-initrd" ] && [ "$c3" = KEY ] && echo 1)" "$r0 $r1 $r2 [$c2] $m2 $r3 [$c3]"
 : > $T/calls; echo k > $T/etc/rudolf-volkey; ns 'ho_forget' >/dev/null
 ok "9. ho_forget: the handover's file and the key handed over removed, rudolf-unlock forget run" "$([ ! -e $T/tmp/ho-initrd ] && [ ! -e $T/etc/rudolf-volkey ] && [ ! -e $T/tmp/rudolf-volkey.cpio ] && grep -qx forget $T/calls && echo 1)" "$(ls $T/tmp $T/etc) $(cat $T/calls)"
+mkdir -p $T/esp/sda2/EFI/rudolf $T/esp/nvme0n1p1/EFI/rudolf; echo RUDOLFBOOT > $T/lbl/nvme0n1p1
+r=$(ns 'echo $(esp_of /dev/sda3) $(esp_of /dev/nvme0n1p5); echo "[$(esp_of /dev/sdb1)]"')
+ok "13. esp_of: the encrypted partition's EFI system partition: partition 2 of Install here's drive (sda3 -> sda2), RUDOLFBOOT beside another system (nvme0n1p5 -> nvme0n1p1); none for another number with no RUDOLFBOOT" "$([ "$(echo $r)" = "/dev/sda2 /dev/nvme0n1p1 []" ] && echo 1)" "$r"
+: > $T/calls; echo 0 > $T/openrc; : > $T/esp/sda2/EFI/rudolf/fw-switch-asks
+r=$(ns 'say() { echo "SAY $*"; }; open_data /dev/sda3; echo "rc=$?"')
+m=$(ls $T/esp/sda2/EFI/rudolf)
+ok "14. after fw_switch's restart (its mark on the EFI system partition): the prompt says why it asks again, then asks; the mark removed (the partition remounted to write)" "$(echo "$r" | grep -q '^SAY Rudolf OS: asking again because the computer has just restarted through its firmware' && echo "$r" | grep -q '^rc=0$' && [ -z "$m" ] && grep -q '^remount ' $T/calls && grep -qx 'open /dev/sda3 rudolfdata' $T/calls && echo 1)" "$r / [$m] / $(cat $T/calls)"
+: > $T/calls; : > $T/esp/nvme0n1p1/EFI/rudolf/fw-switch-asks
+r=$(ns 'say() { echo "SAY $*"; }; open_data /dev/sda3; echo "rc=$?"; open_data /dev/nvme0n1p5; echo "rc=$?"')
+m=$(ls $T/esp/nvme0n1p1/EFI/rudolf)
+ok "15. ...and an ordinary start says nothing more (sda: no mark); beside another system the mark is RUDOLFBOOT's" "$([ "$(echo "$r" | grep -c '^SAY ')" = 1 ] && [ "$(echo "$r" | head -1)" = rc=0 ] && [ -z "$m" ] && [ "$(grep -c '^open ' $T/calls)" = 2 ] && echo 1)" "$r / [$m] / $(cat $T/calls)"
+fs=$(awk '/^fw_switch\(\) \{/{f=1} f{print} f&&/^}/{exit}' $IN)
+ok "16. fw_switch leaves its mark only for an encrypted drive, after the new start-up file is in place and before its restart" "$(echo "$fs" | grep -q '\[ -n "$CRYPT_MAP" \] && { : > $_e/$FWNOTE; sync; }' && [ "$(echo "$fs" | grep -n 'FWNOTE' | cut -d: -f1)" -gt "$(echo "$fs" | grep -n 'mv -f $_r.new $_r' | cut -d: -f1)" ] && [ "$(echo "$fs" | grep -n 'FWNOTE' | cut -d: -f1)" -lt "$(echo "$fs" | grep -n 'reboot -f' | cut -d: -f1)" ] && echo 1)" "$(echo "$fs" | grep -n 'FWNOTE\|reboot')"
 # ---- where the steps are in the start-up
 k=$(grep -c 'rudolf-kexec /tmp/vmlinuz' $IN); kh=$(grep -c 'rudolf-kexec /tmp/vmlinuz "$NC" $(ho_initrd)' $IN)
 ok "10. each of the start-up's handovers (an update's, Recovery mode's, the official recovery system's) passes the key's initramfs" "$([ "$k" = 3 ] && [ "$kh" = 3 ] && echo 1)" "$k $kh"

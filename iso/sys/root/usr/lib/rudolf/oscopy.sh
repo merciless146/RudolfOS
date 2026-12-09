@@ -20,7 +20,7 @@ os_carry() {
 	_d=$1; _s=$2; _w=
 	os_sys_good "$_s" && _w="$_w system"; [ -e "$_s/current/index.html" ] && _w="$_w current"
 	[ -n "$_w" ] || return 0
-	_need=0; for _e in $_w; do _need=$((_need + $(du -sk "$_s/$_e" | cut -f1))); done; _free=$(df -k "$_d" | awk 'NR==2 {print $4}')
+	_need=0; for _e in $_w; do _need=$((_need + $(du -sk "$_s/$_e" | cut -f1))); done; _free=$(df -Pk "$_d" | awk 'NR==2 {print $4}')
 	[ "$_need" -lt $((_free - 262144)) ] || { echo "Not enough room for this Rudolf OS's updates ($((_need / 1024)) MiB). Use a bigger drive."; return 11; }
 	echo "Copying this Rudolf OS's installed updates ($((_need / 1024)) MiB) ..."; mkdir -p "$_d/os"
 	for _e in $_w; do cp -a "$_s/$_e" "$_d/os/" || { echo "This Rudolf OS's updates could not be copied: the drive may be failing or was unplugged."; return 13; }; done
@@ -33,7 +33,7 @@ os_carry() {
 os_copy() {
 	_d=$1; _s=$2
 	[ -d "$_s/system" ] || { echo "This Rudolf OS has no installed system to copy (its os folder is missing)."; return 11; }
-	_need=$(du -sk "$_s" | cut -f1); _free=$(df -k "$_d" | awk 'NR==2 {print $4}')
+	_need=$(du -sk "$_s" | cut -f1); _free=$(df -Pk "$_d" | awk 'NR==2 {print $4}')
 	[ "$_need" -lt $((_free - 262144)) ] || { echo "Not enough room for Rudolf OS ($((_need / 1024)) MiB). Use a bigger drive."; return 11; }
 	echo "Copying the installed system ($((_need / 1024)) MiB) ..."
 	mkdir -p "$_d/os"
@@ -113,7 +113,7 @@ os_recefi() {
 	fi
 	# room: the build's own recovery.efi is taken out first (it is not needed to start the build)
 	_s=$(stat -c %s "$_n/recovery.efi"); _o=0; [ -f "$_rf" ] && _o=$(stat -c %s "$_rf")
-	_fr=$(($(df -k "$_e" | awk 'NR==2 {print $4}') * 1024))
+	_fr=$(($(df -Pk "$_e" | awk 'NR==2 {print $4}') * 1024))
 	[ $((_fr + _o)) -gt $((_s + 65536)) ] || { _fin; echo "Warning: the stick's EFI system partition has no room for the official Recovery mode file ($((_s / 1048576)) MiB): it keeps the build's own."; return 0; }
 	mkdir -p "$_e/EFI/rudolf"; [ -f "$_rf" ] && mv -f "$_rf" "$_w/old.efi"
 	cp "$_n/recovery.efi" "$_rf.new" && sync && cmp -s "$_n/recovery.efi" "$_rf.new" && _sig "$_rf.new" && mv -f "$_rf.new" "$_rf" || {

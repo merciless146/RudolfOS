@@ -214,13 +214,27 @@ ho_forget() { [ -f /tmp/ho-initrd ] && dd if=/dev/zero of=/tmp/ho-initrd bs=4096
 # ho_initrd: the extra initramfs for a handover (the volume key, when one is open, after /etc/rudolf-kexec-initrd if any)
 ho_initrd() { if [ -s /tmp/rudolf-volkey.cpio ]; then { [ -s /etc/rudolf-kexec-initrd ] && cat /etc/rudolf-kexec-initrd; cat /tmp/rudolf-volkey.cpio; } > /tmp/ho-initrd && chmod 600 /tmp/ho-initrd && echo /tmp/ho-initrd
 	elif [ -s /etc/rudolf-kexec-initrd ]; then echo /etc/rudolf-kexec-initrd; fi; }
+# (1.6.4 Part 4, step 3: the restart through the firmware that puts an update's own start-up file in place, fw_switch below,
+#  cannot carry the volume's key across it: the key would have to be written somewhere. So that one restart asks once more,
+#  and says why: fw_switch leaves a mark, FWNOTE, on the drive's EFI system partition (not secret: it says only that it
+#  restarted), and the prompt that follows says so and removes it.) esp_of PART: the EFI system partition of PART's drive
+FWNOTE=EFI/rudolf/fw-switch-asks
+esp_of() { part_lbl "$(disk_of "$1")" RUDOLFBOOT && return   # (1.6.3 Part 12: beside another system)
+	case "$1" in /dev/nvme*p3|/dev/mmcblk*p3) echo "${1%p3}p2";; /dev/[sv]d[a-z]3) echo "${1%3}2";; esac; }
+# fw_note PART: 0 when the last restart was fw_switch's (its mark found, and removed)
+fw_note() { _bp=$(esp_of "$1"); [ -n "$_bp" ] && [ -b "$_bp" ] || return 1; mkdir -p /tmp/fwn
+	mount -t vfat -o ro "$_bp" /tmp/fwn 2>/dev/null || return 1
+	[ -e /tmp/fwn/$FWNOTE ] || { umount /tmp/fwn; return 1; }
+	mount -o remount,rw,flush /tmp/fwn 2>/dev/null && rm -f /tmp/fwn/$FWNOTE; sync; umount /tmp/fwn; return 0; }
 # open_data PART: PART opened as /dev/mapper/rudolfdata (the key handed over, else the prompt); 0, else a status and its words said
 open_data() {
 	_r=1
 	if [ -s /etc/rudolf-volkey ]; then rudolf-unlock key "$1" rudolfdata /etc/rudolf-volkey 2>>/tmp/initramfs.log; _r=$?
 		[ $_r = 0 ] && note "encrypted RUDOLFDATA $1 opened with the key handed over" || note "the key handed over did not open $1 ($_r): asking"; fi
 	rm -f /etc/rudolf-volkey
-	if [ $_r != 0 ]; then clear > /dev/console 2>/dev/null; rudolf-unlock open "$1" rudolfdata 2>>/tmp/initramfs.log; _r=$?; fi
+	if [ $_r != 0 ]; then clear > /dev/console 2>/dev/null
+		fw_note "$1" && say "Rudolf OS: asking again because the computer has just restarted through its firmware to put in an update's start-up file (the drive's key cannot be carried across that restart). This happens once for that update."
+		rudolf-unlock open "$1" rudolfdata 2>>/tmp/initramfs.log; _r=$?; fi
 	[ $_r = 0 ] && { CRYPT_RAW=$1; CRYPT_MAP=/dev/mapper/rudolfdata; return 0; }
 	return $_r
 }
@@ -389,6 +403,7 @@ fw_switch() {
 		else keeplog "fw-switch to $1: the new file did not write, and the old one could not be put back (kept in os/system/esp-was.efi)"; fi
 		umount $_e 2>/dev/null; return 1
 	fi
+	[ -n "$CRYPT_MAP" ] && { : > $_e/$FWNOTE; sync; }   # (an encrypted drive: the next prompt says why it asks again, above)
 	umount $_e
 	_c=$(cat $FWC 2>/dev/null); case "$_c" in ''|*[!0-9]*) _c=0;; esac; echo $((_c + 1)) > $FWC
 	{ echo "slot=$1"; echo "from=$KB"; } > $FWM

@@ -347,6 +347,44 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
     no second prompt; and fw_switch's restart through the firmware, which asks for the passphrase once more. **The
     recommendation for that restart:** keep the one extra prompt (the key cannot cross a firmware restart without being
     written somewhere), and have the start-up say on it why it asks again.
+- **Done, step 3 (2026-12-09, the scheduled task's track B; PR on branch `fde164-boot`): a real start on an encrypted drive, and
+  fw_switch's prompt explained.**
+  - **fw_switch's restart keeps its one extra prompt** (as recommended above; the owner may overrule) and says why: on an
+    encrypted drive (`CRYPT_MAP` set) `fw_switch` leaves `EFI/rudolf/fw-switch-asks` on the drive's EFI system partition once
+    the new start-up file is in place, before its restart (the partition is not secret; the mark says only that it
+    restarted). At the next start `open_data`'s prompt finds it (`fw_note`: the partition read-only first, written only to
+    remove the mark), says "Rudolf OS: asking again because the computer has just restarted through its firmware to put in an
+    update's start-up file (the drive's key cannot be carried across that restart). This happens once for that update.", and
+    asks. `esp_of PART`: partition 2 of Install here's drive, or RUDOLFBOOT beside another system. A start with the key
+    handed over never mounts it.
+  - **The check, `fde-qemu-check.yml` (Encrypted install QEMU check) and `iso/qt/sb/fde164_q.py`**, built as
+    beside-qemu-check.yml is: this tree's kernel and start-up (testkernel.sh), start-up files from the release's own writer
+    signed by a TEST Secure Boot key made and deleted in the run, OVMF with Secure Boot on, the newest beta's layers. The
+    kernel bundle's test options put the serial port last among the consoles (`console=tty0 console=ttyS0,115200`), so the
+    prompt is read and typed there. Checked: from a USB stick, `install.sh --encrypt` refuses a 7-character passphrase with the
+    drive untouched, then installs (LUKS2 labelled RUDOLFDATA in MBR entry 3, keyslots 0 and 1, no mapping left, neither key
+    in its output, the recovery key only in memory, root's, 0600, taken by `crypt-test-recovery PART` and the passphrase not);
+    from the drive alone, a wrong passphrase refused and asked again, the right one opening it once, the system on
+    `/dev/mapper/rudolfdata` (persist-raw `nvme0n1p3`, the record `luks:UUID`, every layer checked, locked down), mapped as
+    cryptsetup maps it (key in the keyring, `CRYPT-LUKS2-<uuid>-rudolfdata`), nothing of the key left, the desktop up, the
+    running helper taking the recovery key; then slot b given the release's own system and kernel (`next=b`) and restarted:
+    one prompt, the handover, the release's start-up opening the volume "with the key handed over", slot b and the desktop up.
+    A rehearsal here with the release's own kernel (one kernel: no handover) passed parts 1 and 2, 24/24; the handover
+    runs on the check's own run with this tree's kernel. `initcrypt164_t.sh` 13-16: `esp_of`, the mark found, said and
+    removed (and beside another system), nothing said without it, `fw_switch` writing it only for an encrypted drive after
+    the file is in place and before the restart.
+  - **Found by the check's first run, and fixed:** `install.sh --encrypt` stopped at "Not enough room for Rudolf OS (625 MiB)"
+    on a 12 GB drive. BusyBox's `df`, the system's, prints a file system whose name is longer than 20 characters on a line of
+    its own and its numbers on the next, so `df -k DIR | awk 'NR==2 {print $4}'` read nothing for `/dev/mapper/rdnew-PART`
+    (the installer's) and `/dev/mapper/rudolfdata` (the running system's RUDOLFDATA). The host tests used GNU's df, which
+    never splits a line. Every reader now asks for `df -Pk` (POSIX: one line): oscopy.sh (the install's copy and its updates),
+    bootfiles.sh (the room on RUDOLFDATA for Replace the boot files), mkstick.sh, joinparts.sh, games-import.sh and vault-move.
+    `iso/qt/host/dfwrap164_t.sh` (bring-check.yml): BusyBox's split shown on a tmpfs mounted under that name, `-P` reading it,
+    and no system script reading df's numbers by line without `-P`. (The start-up's own two reads are of the EFI system
+    partition, a short name: unchanged.)
+  - **Next (step 4):** Recovery mode on an encrypted drive in QEMU (`recovery.efi` asking before its tools start, then the
+    official recovery system's handover with no second prompt), and the USB installer installing to a drive that is already
+    encrypted; then Part 5, items 1 and 3 (growing an encrypted RUDOLFDATA, encryption beside another system).
 - **Not here:** a passphrase step on 3.0's Wayland path before that path exists, a TPM-sealed key per account (today each
   account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
   themselves -- they are signed, not secret.
@@ -1578,8 +1616,9 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    **Part 5, item 4 built** (the helper's writing modes: PR #1144, track B, 2026-12-08). **Part 4, items 1 to 4, step 1 built**
    (the start-up's unlock, install.sh --encrypt, the handover's key: PR #1165, track B, 2026-12-08); step 2 (the
    running system, rudolfd's requests) built (PR #1177, track B); **the pages built** (Encrypt the whole disk, the recovery key, Security ›
-   Drive encryption: PR #1182, branch `fde164-pages`, track D, built by Claude in Freebuff's place, the owner 2026-12-07); a QEMU start of the real
-   kernel next (step 3).
+   Drive encryption: PR #1182, branch `fde164-pages`, track D, built by Claude in Freebuff's place, the owner 2026-12-07); step 3 (a QEMU start of
+   this tree's kernel on an encrypted install, an update's handover with no second prompt, fw_switch's prompt explained) built
+   (branch `fde164-boot`, track B); step 4 (Recovery mode and the USB installer on an encrypted drive) next.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing).
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard

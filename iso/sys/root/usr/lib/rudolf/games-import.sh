@@ -40,7 +40,7 @@ place_gdi() {   # the .gdi (or .cue), its name: a folder with it and its tracks
 $T0
 EOF
 	[ -z "$miss" ] || { echo "skip $2: its track $miss is not beside it"; skipped=$((skipped+1)); return; }
-	[ "$(df -k $G | awk 'NR==2{print $4}')" -gt $(( SZ / 1024 + 102400 )) ] || { echo "skip $2: not enough free space"; skipped=$((skipped+1)); return; }
+	[ "$(df -Pk $G | awk 'NR==2{print $4}')" -gt $(( SZ / 1024 + 102400 )) ] || { echo "skip $2: not enough free space"; skipped=$((skipped+1)); return; }
 	rm -rf "$D.part"; mkdir -p "$D.part" && cp "$1" "$D.part/$2" || { rm -rf "$D.part"; echo "skip $2: copy failed"; skipped=$((skipped+1)); return; }
 	echo "$T0" | while IFS= read -r t; do cp "$src/$t" "$D.part/$t" || exit 1; done || { rm -rf "$D.part"; echo "skip $2: copy failed"; skipped=$((skipped+1)); return; }
 	rm -rf "$D"; mv "$D.part" "$D" && chown -R 1000:1000 "$D" && { echo "added $Y/$b/$2"; added=$((added+1)); }
@@ -52,7 +52,7 @@ place() {   # file, name
 	if [ -f "$D" ] && [ "$(stat -c %s "$D")" = "$SZ" ]; then echo "skip $2: already in the library"; skipped=$((skipped+1)); return; fi
 	SUM=$(sha256sum "$1" | cut -d' ' -f1)
 	for e in $G/$S/*; do [ -f "$e" ] && [ "$(stat -c %s "$e")" = "$SZ" ] && [ "$(sha256sum "$e" | cut -d' ' -f1)" = "$SUM" ] && { echo "skip $2: same game as $(basename "$e")"; skipped=$((skipped+1)); return; }; done
-	[ "$(df -k $G | awk 'NR==2{print $4}')" -gt $(( SZ / 1024 + 102400 )) ] || { echo "skip $2: not enough free space"; skipped=$((skipped+1)); return; }
+	[ "$(df -Pk $G | awk 'NR==2{print $4}')" -gt $(( SZ / 1024 + 102400 )) ] || { echo "skip $2: not enough free space"; skipped=$((skipped+1)); return; }
 	cp "$1" "$D.part" && mv "$D.part" "$D" && chown 1000:1000 "$D" && { echo "added $S/$2"; added=$((added+1)); } || { rm -f "$D.part"; echo "skip $2: copy failed"; skipped=$((skipped+1)); }
 }
 while IFS= read -r src || [ -n "$src" ]; do
