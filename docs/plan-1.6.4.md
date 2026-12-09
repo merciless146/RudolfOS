@@ -783,7 +783,7 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
    the package's signature, to Debian's apt as a local source pinned above Debian's Wine for the same version; Debian's newer
    Wine is not taken until the next `+rudolf` build follows it. Removing the package unpins and reinstalls Debian's. Nothing
    else in Debian changes; Wine's prefixes and the programs in them are kept. Install Wine offers both, Debian's by default.
-   - **Built** (PR #PRNUM, track C, 2026-12-09; branch `wine164-install`): rpk's kind **`debs`** (`iso/sys/rpk.c`): an image of
+   - **Built** (PR #1188, track C, 2026-12-09; branch `wine164-install`): rpk's kind **`debs`** (`iso/sys/rpk.c`): an image of
      PKGINFO, `debs/*.deb` and optionally `source/` (plain files only, no links, nothing else), with `debian = 13`, `debs = ` (the
      Debian packages it holds, and the only ones it may stand in for) and `main = ` (installed the first time, when none of them is);
      a Library key may sign one, an outside developer's certificate never; `rpk run` refuses it. After it is installed, updated or
@@ -1605,7 +1605,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 9. **Part 9** -- Rudolf OS's own Wine with game fixes in the Library, and item 6 (Wine kept to its own folder, Claude): patch
    0001 and its test, the build workflow, the package and its install path (Claude for the patch and the signed install; Freebuff for the build, with Claude's review).
    **Patch 0001 and its test built** (PR #1145, branch `wine164-negavg`, track C); **item 6 built** (PR #1179, track C); **the signed
-   install (item 4) built** (PR #PRNUM, branch `wine164-install`, track C); the package (item 3) next, in the Library.
+   install (item 4) built** (PR #1188, branch `wine164-install`, track C); the package (item 3) next, in the Library.
 10. **Part 10, items 2 to 4** -- the ⋮ on Rudolf's bar for apps with a bar of their own, its switch remembered per app
    (Freebuff; Claude reviews where the choice is kept). Item 1 (Oracle's one bar) is 1.6.3's Part 31. **Built** (branch `onebar164`,
    by Claude in Freebuff's place, the owner 2026-12-07).
