@@ -13,10 +13,16 @@
 #   d. a DVD-Video put in (FFmpeg's test pattern, authored with dvdauthor): kind dvd-video;
 #   e. the drives helper's disc-open: the drive handed over read-only (block device 11:0) and its table of contents read
 #      through it (one data track, as long as the image); sda refused;
+#   g. (Part 18, item 4) the confined reader on the real drive: this tree's rudolf-discread and libdvdread put in the release's
+#      system, started by this tree's drives helper (disc-read) on /dev/sr0: it runs as discread (953) with no other group,
+#      no capabilities and descriptors 0-3 only, Landlock on in the release's kernel, every refusal of confine-test; its
+#      account of the DVD-Video the same as the host's from the image; chapter 2 with audio track 2 played as WebM (VP8,
+#      Opus), the same bytes as the host's from the image (or, on another processor's code paths, the same length to 5%);
 #   f. File Explorer's eject (devplug eject sr0): unmounted, the tray open, the drive still there (never device/delete).
 # An audio CD cannot be made in QEMU (its CD drive reads only data images): the audio paths are the host test's
 # (discs164_t.sh). Nothing copyrighted: both images are made by the workflow from nothing.
-#   python3 discs164_q.py REL-DIR DATA.ISO DVD.ISO DRIVES-HELPER DISCOPEN   (SB_PARTS, QEMU and QEMU_ACCEL as for t160; root)
+#   python3 discs164_q.py REL-DIR DATA.ISO DVD.ISO DRIVES-HELPER DISCOPEN [DISCREAD LIBDVDREAD]   (SB_PARTS, QEMU and QEMU_ACCEL
+#   as for t160; root. DVD.ISO from discmedia164.sh for g, which runs only when the reader and libdvdread are given)
 import os, sys, time, re, json, subprocess, shutil, struct
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE); ISO = os.path.dirname(QT)
 sys.path.insert(0, os.path.join(QT, 'sb')); sys.path.insert(0, QT); sys.path.insert(0, ISO)
@@ -24,6 +30,8 @@ import sbvm
 from guest import Guest
 from ser import Ser
 REL, DATA, DVD, HELPER, DOPEN = [os.path.abspath(a) for a in sys.argv[1:6]]
+DREAD, LIBDVD = ([os.path.abspath(a) for a in sys.argv[6:8]] + [None, None])[:2]
+import hashlib
 PARTS = os.environ.get('SB_PARTS', '/nonexistent'); MEM = int(os.environ.get('MEM', '3072'))
 LOG = open('discs164.txt', 'w'); R = []
 def out(*a):
@@ -166,6 +174,36 @@ try:
     ok('e. disc-open sr0: the drive handed over read-only (block device 11:0), its table of contents read through it: one data track, the image\'s length',
        'handed blk 11:0 read-only' in o and mt and tr and abs(int(mt.group(1)) - sz) <= 2, [o, sz])
     ok('e. ...sda (not a disc drive) and a pipe for an answer: refused, nothing handed', o.count('status 2') == 2 and o.count('handed none') == 2, o)
+
+    # g. the confined reader on the real drive (Part 18, item 4)
+    if DREAD and LIBDVD:
+        env = dict(os.environ, RUDOLF_DISCREAD_TEST='1')
+        rd = lambda *a: subprocess.run(['sh', '-c', 'exec "$0" "$@" 3<"$DVD164"', DREAD, *a], capture_output=True, env=dict(env, DVD164=DVD)).stdout
+        hi = rd('info').decode().strip(); hp = rd('play-dvd', '1', '2', '2')
+        out('host: info', hi[:300], '; play-dvd 1 2 2:', len(hp), 'bytes', hashlib.sha256(hp).hexdigest())
+        g.put(DREAD, '/tmp/discread', '755'); g.put(LIBDVD, '/tmp/libdvdread.so.8', '644')
+        o = run(g, 'L=/usr/lib/x86_64-linux-gnu; [ -e $L/libdvdread.so.8 ] && echo "libdvdread: the release has it" || { cp /tmp/libdvdread.so.8 $L/ && echo "libdvdread: put in"; }; '
+                   '{ cp /tmp/discread /usr/lib/rudolf/rudolf-discread.new && mv -f /usr/lib/rudolf/rudolf-discread.new /usr/lib/rudolf/rudolf-discread; } && echo "reader: put in"; '
+                   '/tmp/drives.tree disc-read sr0 confine-test; echo "rc=$?"', 120)
+        out(o)
+        refs = ['open /etc/passwd', 'open the drive by its name', 'make a file in /tmp', 'a network socket', 'a local socket', 'start a program', 'a new process',
+                'signal another process', 'executable memory', 'open the tray', 'lock the tray', 'ptrace', 'mount']
+        ok('g. disc-read sr0 confine-test on the real drive: the reader runs as discread (953), no other group, no capabilities, descriptors 0-3 only, Landlock on, every refusal, the disc read',
+           'user 953, group 953, other groups 0, capabilities none' in o and 'descriptors open: 4' in o and re.search(r'^landlock: on', o, re.M)
+           and all(re.search(rf'^{re.escape(w)}: refused$', o, re.M) for w in refs) and 'read the disc: ok' in o and re.search(r'^confined$', o, re.M) and 'rc=0' in o, o)
+        o = run(g, '/tmp/drives.tree disc-read sr0 info; r=$?; echo; echo "rc=$r"', 120)
+        out(o)
+        m = re.search(r'^\{"ok".*\}$', o, re.M)
+        ok('g. disc-read sr0 info: the DVD-Video read through the drive, the same account as the host\'s from the image', m and m.group(0) == hi and '"kind":"dvd-video"' in hi, [o, hi])
+        o = run(g, '/tmp/drives.tree disc-read sr0 play-dvd 1 2 2 > /tmp/p164.webm; echo "rc=$?"; wc -c < /tmp/p164.webm; sha256sum /tmp/p164.webm; '
+                   'head -c 1000 /tmp/p164.webm | tr -c "A-Z_0-9" "\\n" | grep -E "^(V_VP8|A_OPUS)$"', 300)
+        out(o)
+        gs = re.search(r'^(\d+)$', o, re.M); gh = re.search(r'^([0-9a-f]{64}) ', o, re.M)
+        same = gh and gh.group(1) == hashlib.sha256(hp).hexdigest()
+        out('the stream from the drive', 'is' if same else 'is NOT', 'byte for byte the host\'s')
+        ok('g. disc-read sr0 play-dvd 1 2 2: WebM of VP8 and Opus from the drive, the host\'s bytes (or its length to 5%)',
+           'rc=0' in o and 'V_VP8' in o and 'A_OPUS' in o and gs and (same or abs(int(gs.group(1)) - len(hp)) <= len(hp) * 0.05), [o, len(hp)])
+    else: out('g. skipped: no reader given')
 
     # f. File Explorer's eject
     run(g, ': > /run/rudolf/events.t164', 30)

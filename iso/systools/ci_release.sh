@@ -181,7 +181,7 @@ BSRC=$( (echo "$BSRC"; cat sys/rudolfd-confine.inc sys/rudolf-confine.h sys/rudo
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-secrets.h sys/rudolfd-guard.inc) | sha256sum | cut -c1-16)   # (1.6.1 Part 26: Blitzen's guards, the secret detector)
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-fmtcheck.h sys/rudolfd-format.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 16: Format a USB stick's rule)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-netportal.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 24: networks that ask you to sign in first)
-BSRC=$( (echo "$BSRC"; cat sys/rudolfd-discs.inc sys/rudolf-disc.h) | sha256sum | cut -c1-16)   # (1.6.4 Part 18: DVD and CD drives)
+BSRC=$( (echo "$BSRC"; cat sys/rudolfd-discs.inc sys/rudolf-disc.h sys/rudolf-discread.c sys/rudolf-confine.h systools/adddiscread.sh) | sha256sum | cut -c1-16)   # (1.6.4 Part 18: DVD and CD drives)
 BSRC=$( (echo "$BSRC"; cat systools/mkfprint.sh systools/mkpipewire.sh systools/pwconf/51-no-alsa.lua systools/pwconf/51-no-alsa.conf systools/addgpu.sh) | sha256sum | cut -c1-16)   # (1.6.3 Part 2: fingerprint readers' libraries)
 BSRC=$( (echo "$BSRC"; cat sys/ui/*.c sys/ui/*.h sys/ui/*.py sys/ui/*.sh $(ls sys/apps/*.c sys/apps/*.h sys/apps/*.py 2>/dev/null); python3 sys/ui/mkui.py /dev/stdout) | sha256sum | cut -c1-16)   # (1.6.2 Part 39: librudolf-ui and the native apps, with what they take from the page)
 if [ "$BSRC" != "$PBSRC" ]; then
@@ -233,6 +233,8 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	gcc -O2 $HARD -o "$B/rudolf-fscheck" sys/rudolf-fscheck.c
 	# 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): what is on a drive, read only (the GPT, free areas, an EFI system partition's room)
 	gcc -O2 $HARD -o "$B/rudolf-gpt" sys/rudolf-gpt.c
+	# 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): the confined DVD and CD reader (put in the base layer by adddiscread.sh below)
+	gcc -O2 $HARD -o "$B/rudolf-discread" sys/rudolf-discread.c $(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample) || { echo "the disc reader needs libdvdread's and FFmpeg's headers (apt-get install libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev)"; exit 1; }
 	gcc -O2 $HARD -o "$B/rudolf-gptadd" sys/rudolf-gptadd.c   # (1.6.3 Part 12 item 3: the install-beside table writer; root only, nothing calls it yet)
 	# 1.2.9: the desktop portal and the app catalogue reader for Linux apps (never rebuilt here before either)
 	gcc -O2 $HARD -o "$B/rudolf-portal" sys/rudolf-portal.c $(pkg-config --cflags --libs gio-2.0 gio-unix-2.0) -lcrypto
@@ -260,7 +262,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# base_v24.html as mkrootfs.sh checks it)
 	python3 systools/mkcursor.py --check sys/cursor24.h || exit 1
 	gcc -O2 $HARD -o "$B/rudolf-cursor" sys/rudolf-cursor.c $(pkg-config --cflags --libs cairo) -lm
-	python3 systools/hardcheck.py "$B/rudolf-display" "$B/rudolfd" "$B/rudolf-update" "$B/rudolf-launch" "$B/rudolf-memguard" "$B/rudolf-shellfix" "$B/rudolf-remote" "$B/cdp-eval" "$B/rudolf-debian" "$B/rudolf-fscheck" "$B/rudolf-gpt" "$B/rudolf-gptadd" "$B/rudolf-portal" "$B/rudolf-webkey" "$B/rudolf-open" "$B/rudolf-apps" "$B/rpk" "$B/rudolf-ai" "$B/rudolf-know" "$B/rudolf-dev" "$B/rudolf-print" "$B/rudolf-shares" "$B/rudolf-scan" "$B/rudolf-duel" "$B/rudolf-printq" "$B/rudolf-devlink" "$B/rudolf-cursor" "$B/rudolf-rootd" $(for h in $RHELP $RINNER; do echo "$B/root-$h"; done) || { echo "a system program was built without the hardening flags (plan 15.5)"; exit 1; }
+	python3 systools/hardcheck.py "$B/rudolf-display" "$B/rudolfd" "$B/rudolf-update" "$B/rudolf-launch" "$B/rudolf-memguard" "$B/rudolf-shellfix" "$B/rudolf-remote" "$B/cdp-eval" "$B/rudolf-debian" "$B/rudolf-fscheck" "$B/rudolf-gpt" "$B/rudolf-gptadd" "$B/rudolf-discread" "$B/rudolf-portal" "$B/rudolf-webkey" "$B/rudolf-open" "$B/rudolf-apps" "$B/rpk" "$B/rudolf-ai" "$B/rudolf-know" "$B/rudolf-dev" "$B/rudolf-print" "$B/rudolf-shares" "$B/rudolf-scan" "$B/rudolf-duel" "$B/rudolf-printq" "$B/rudolf-devlink" "$B/rudolf-cursor" "$B/rudolf-rootd" $(for h in $RHELP $RINNER; do echo "$B/root-$h"; done) || { echo "a system program was built without the hardening flags (plan 15.5)"; exit 1; }
 	for b in rudolf-display rudolfd rudolf-update rudolf-launch rudolf-memguard rudolf-shellfix rudolf-remote cdp-eval rudolf-debian rudolf-fscheck rudolf-gpt rudolf-gptadd rudolf-portal rudolf-webkey rudolf-apps rpk rudolf-ai rudolf-know rudolf-dev rudolf-print rudolf-shares rudolf-scan rudolf-duel rudolf-printq rudolf-devlink rudolf-cursor rudolf-rootd; do
 		for l in $(ldd "$B/$b" | awk '/=>/{print $3}'); do [ -e "$W/broot$l" ] || [ -e "$W/broot/usr$l" ] || { echo "$b needs $l, which the base layer does not have"; exit 1; }; done
 		sudo install -m 0755 "$B/$b" "$W/broot/usr/bin/$b"
@@ -383,6 +385,9 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	echo "::notice title=Tor::$((TRB / 1024)) KB added to the base layer"
 	grep -q '^tor:' "$W/broot/etc/passwd" || echo "tor:x:951:951:Tor (Oracle's Tor windows):/run/rudolf/tor:/bin/false" | sudo tee -a "$W/broot/etc/passwd" >/dev/null
 	grep -q '^tor:' "$W/broot/etc/group" || echo "tor:x:951:" | sudo tee -a "$W/broot/etc/group" >/dev/null
+	# 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): the confined DVD and CD reader, libdvdread, and its user (discread, 953)
+	DRV=$(sudo sh systools/adddiscread.sh "$W/broot" "$B/rudolf-discread") || { echo "$DRV"; exit 1; }
+	echo "  Disc reader: $DRV"; echo "::notice title=Disc reader::$DRV added to the base layer"
 	# 1.6.1 (docs/plan-1.6.1.md Part 9): the print queue's user (952), in group lp for the USB printers' /dev/usb/lpN
 	grep -q '^print:' "$W/broot/etc/passwd" || echo "print:x:952:952:Printing (rudolf-printq):/nonexistent:/bin/false" | sudo tee -a "$W/broot/etc/passwd" >/dev/null
 	grep -q '^print:' "$W/broot/etc/group" || echo "print:x:952:" | sudo tee -a "$W/broot/etc/group" >/dev/null
