@@ -768,7 +768,7 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
    Settings › Apps › Linux lists each program's folders and changes them. A program that needs more says so in a line, and
    the account adds the folder. Tests: a Windows program in the test prefix reads its own folder and a picked one, and is
    refused another account folder and `~/.ssh`-style files; Starport GE and Notepad++ run as before.
-   - **Built** (PR #PRNUM, track C, 2026-12-09; branch `wine164-landlock`): `iso/sys/rudolf-winecage.h` (the walls) and
+   - **Built** (PR #1179, track C, 2026-12-09; branch `wine164-landlock`): `iso/sys/rudolf-winecage.h` (the walls) and
      rudolf-debian's `winecage()`: every launch of a Windows program (a launcher Wine made, whatever it runs; Debian's Wine
      apps; a command that runs Wine, a .exe opened with Wine's loader among them) is walled in its own process, as the account's
      user, just before Wine: the system read only (and run); `/dev` (devices' ioctls), `/tmp`, `/dev/shm` and `/run/user/1000`
