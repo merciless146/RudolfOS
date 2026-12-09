@@ -1248,7 +1248,7 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
 2. **Chromium's own first:** Rudolf's Chromium (the snap's, unpatched) may already carry some of it (its Incognito
    fingerprinting protections and canvas noise behind features and flags, WebRTC's IP handling policy). What it offers is
    turned on by the shell's start (`iso/shell/`), and only what it does not do is added in item 3. No patched Chromium.
-   **Built** (Claude, the scheduled task's track E, 2026-12-09: PR to follow this line, branch `fp164-chromium`). Measured on Playwright's
+   **Built** (Claude, the scheduled task's track E, 2026-12-09: PR #1180, branch `fp164-chromium`). Measured on Playwright's
    Chromium 158 (the snap's is the same Chromium, unpatched), with item 1's page:
    - **WebRTC: turned on.** The session (`iso/sys/root/usr/lib/rudolf/session`, `RTCPOL`) starts every Chromium that shows Oracle's
      tabs (Standard's desktop, whose shell holds them, and `oracle_chrome`: Native's Oracle and the encrypted setting's) with
@@ -1533,7 +1533,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    (#1146, track E; built by Claude in Freebuff's place, the owner 2026-12-07).
 14. **Part 17** -- Oracle's fingerprinting protection: the measure (item 1, Freebuff's test page) and Chromium's own (item 2)
    first, then the script (items 3 and 4, Claude), then Strict, the site switch and Settings (items 5 and 6, Freebuff). **Item 1
-   built** (PR #1168, track E; built by Claude in Freebuff's place, the owner 2026-12-07). **Item 2 built** (branch `fp164-chromium`,
+   built** (PR #1168, track E; built by Claude in Freebuff's place, the owner 2026-12-07). **Item 2 built** (PR #1180, branch `fp164-chromium`,
    track E: WebRTC's IP handling policy; nothing else to turn on in this Chromium).
 15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
    reader: any fault found is fixed before the owner's hardware check.
