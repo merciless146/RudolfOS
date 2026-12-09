@@ -43,13 +43,39 @@ echo "- $("$WINEBIN" --version 2>/dev/null)"
 
 Xvfb $DSP -screen 0 1024x768x24 -nolisten tcp >"$T/xvfb.log" 2>&1 & XP=$!
 i=0; while [ $i -lt 40 ] && [ ! -e "/tmp/.X11-unix/X${DSP#:}" ]; do timeout 0.25 tail -f /dev/null; i=$((i+1)); done
+# Wine's own complaints are kept (WINEDEBUG=fixme-all: its err: lines, not its fixme: ones) and shown when a step fails,
+# with what was still running when a step ran out of time (a check run with nothing but "exit 124" says nothing).
+WENV="HOME='$T' WINEPREFIX='$T/pfx' WINEDEBUG=fixme-all DISPLAY=$DSP WINEDLLOVERRIDES='mscoree,mshtml='"
+# why NAME RC: what a failed step left behind
+why() {
+	[ "$2" = 124 ] && { echo "   it ran out of time; still running then:"
+		{ ps -o pid,etime,args -u "${WUSER:-$(id -un)}" 2>/dev/null || echo "(no ps)"; } | sed 's/^/     /' | head -20; }
+	[ -s "$T/$1" ] && { echo "   Wine said ($1, last lines):"; tr -d '\r' <"$T/$1" | tail -15 | sed 's/^/     /'; }
+	return 0
+}
 # run FONT [EXTRA...]: the program's output; its exit code in $T/rc
 run() {
-	asuser "cd '$T' && HOME='$T' WINEPREFIX='$T/pfx' WINEDEBUG=-all DISPLAY=$DSP WINEDLLOVERRIDES='mscoree,mshtml=' \
-		timeout 180 '$WINEBIN' '$T/negavg.exe' 'Z:$T/$1' ${2:-} 2>'$T/wine.err'; echo \$? >'$T/rc'" | tr -d '\r'
+	asuser "cd '$T' && $WENV timeout 180 '$WINEBIN' '$T/negavg.exe' 'Z:$T/$1' ${2:-} 2>'$T/wine.err'; echo \$? >'$T/rc'" | tr -d '\r'
+	rc=$(cat "$T/rc" 2>/dev/null || echo none)
+	[ "$rc" = 0 ] || [ "$rc" = 1 ] || why wine.err "$rc" >&2
+}
+stopall() {
+	kill $XP 2>/dev/null; wait $XP 2>/dev/null
+	asuser "HOME='$T' WINEPREFIX='$T/pfx' timeout 30 '$WSRV' -k" >/dev/null 2>&1
+	rm -rf "$T"
 }
 echo "- the prefix"
-asuser "HOME='$T' WINEPREFIX='$T/pfx' WINEDEBUG=-all DISPLAY=$DSP WINEDLLOVERRIDES='mscoree,mshtml=' timeout 300 '$WINEBIN' wineboot -i >/dev/null 2>&1"
+# wineboot returns before its work is done: wineserver holds the new registry in memory and writes system.reg when it exits,
+# and the services wineboot started go on setting up. Waiting for wineserver (-w) lets all of that finish before a program
+# runs (without it, every program timed out in the check, and system.reg was not there yet to look at).
+asuser "$WENV timeout 300 '$WINEBIN' wineboot -i >'$T/boot.log' 2>&1; echo \$? >'$T/bootrc'; \
+	HOME='$T' WINEPREFIX='$T/pfx' timeout 180 '$WSRV' -w >>'$T/boot.log' 2>&1 || echo \"wineserver -w: \$?\" >'$T/bootrc'"
+brc=$(cat "$T/bootrc" 2>/dev/null || echo none)
+if [ "$brc" != 0 ] || [ ! -f "$T/pfx/system.reg" ]; then
+	echo "FAIL the prefix: wineboot -i (then waiting for wineserver) gave $brc$([ -f "$T/pfx/system.reg" ] || echo ', and made no system.reg')"
+	why boot.log "$brc"
+	stopall; echo "negavg_t: $PASS passed, 1 failed (expected: $EXPECT)"; exit 1
+fi
 
 out=$(run negavg.ttf); rc=$(cat "$T/rc"); printf '%s\n' "$out" | sed 's/^/   /'
 if [ "$EXPECT" = upright ]; then
@@ -63,8 +89,6 @@ fi
 out=$(run posavg.ttf); rc=$(cat "$T/rc")
 ok "control: the same font with a positive average width is upright" "$([ "$rc" = 0 ] && echo 1)" "exit $rc: $out"
 
-kill $XP 2>/dev/null; wait $XP 2>/dev/null
-asuser "HOME='$T' WINEPREFIX='$T/pfx' timeout 30 '$WSRV' -k" >/dev/null 2>&1
-rm -rf "$T"
+stopall
 echo "negavg_t: $PASS passed, $FAIL failed (expected: $EXPECT)"
 [ "$FAIL" = 0 ]

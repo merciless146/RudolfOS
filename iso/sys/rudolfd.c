@@ -4091,7 +4091,11 @@ static int boot_entry_run(int mode, str *rep)
 #define REP(...) do { if (rep) sadd(rep, __VA_ARGS__); } while (0)
 	if (access(EFIV, F_OK)) { REP("This computer started without UEFI (or its firmware's variables cannot be read): there is no firmware entry to check.\n"); return 1; }
 	if (!be_part && access(RUN "/persistent", F_OK)) { REP("Rudolf OS is not installed on a drive here (no RUDOLFDATA in use).\n"); return 1; }
-	char *p = be_part ? strdup(be_part) : slurp("/etc/rudolf/persist", NULL); if (!p) { REP("The drive with your files is not known.\n"); return 1; } trim(p);
+	/* (1.6.4 Part 4: an encrypted RUDOLFDATA's own partition, persist-raw, names the drive; /etc/rudolf/persist is its mapping) */
+	char *p = be_part ? strdup(be_part) : NULL;
+	if (!p) { p = slurp("/etc/rudolf/persist-raw", NULL); if (p) { trim(p); if (strncmp(p, "/dev/", 5)) { free(p); p = NULL; } } }
+	if (!p) p = slurp("/etc/rudolf/persist", NULL);
+	if (!p) { REP("The drive with your files is not known.\n"); return 1; } trim(p);
 	char disk[64] = ""; size_t pl = strlen(p);
 	/* (beside another system first: its RUDOLFDATA may have any number, 3 included) */
 	int beside = 0; unsigned char bhd[42];
@@ -5116,6 +5120,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-fprint.inc"    /* 1.6.3: fingerprint readers (plan-1.6.3 Part 2) */
 #include "rudolfd-rekey.inc"     /* 1.6.4: a new file key for the signed-in account (plan-1.6.4 Part 8, item 2) */
 #include "rudolfd-fresh.inc"     /* 1.6.4: a fresh confirmation for the requests that reach the system (plan-1.6.4 Part 12) */
+#include "rudolfd-usbhold.inc"   /* 1.6.4: USB devices held while locked, a new keyboard asked about (plan-1.6.4 Part 13) */
 #include "rudolfd-fw.inc"        /* 1.6.3: device firmware, seen and not touched (plan-1.6.3 Part 32) */
 #include "rudolfd-peer.inc"      /* 1.5.9: only the desktop gets the page and the API (plan Part 15.1) */
 #include "rudolfd-users.inc"     /* 1.5.9: each account is its own Linux user (plan Part 15.3) */
@@ -5394,6 +5399,7 @@ static void api_grow(struct req *r, const char *p, int post)
 	const char *av[] = { "drives", "grow-apply", sb, NULL };
 	root_job("grow", av); reply_ok(r->fd, "growing");
 }
+#include "rudolfd-fde.inc"   /* (1.6.4 Part 4, step 2: full-disk encryption's requests) */
 static void api(struct req *r)
 {
 	const char *p = r->path + 5;   /* after /api/ */
@@ -5418,6 +5424,8 @@ static void api(struct req *r)
 	if (!strcmp(p, "memory/iam") && post) { api_memory_iam(r); return; }
 	if (!strcmp(p, "health")) { api_health(r, post); return; }
 	if (!strcmp(p, "firewall")) { api_firewall(r, post); return; }
+	if (!strcmp(p, "usb/hold")) { api_usbhold(r, "", post); return; }   /* (1.6.4 Part 13) */
+	if (!strncmp(p, "usb/hold/", 9)) { api_usbhold(r, p + 9, post); return; }
 	if (!strcmp(p, "tb")) { api_tb(r, "", post); return; }
 	if (!strncmp(p, "tb/", 3)) { api_tb(r, p + 3, post); return; }
 	if (!strcmp(p, "bt")) { api_bt(r, "", post); return; }
@@ -5929,7 +5937,7 @@ static void api(struct req *r)
 	   settings25.js audio, mictest59.js audio/mics, blitzdiag57.js ai/facts), and each was answered 400 "use POST" here. Only
 	   these names, and "audio" only without card= (which chooses the sound card): every action stays POST only. */
 	if (!post) {
-		static const char *const reads[] = { "accounts/users", "sys/stable", "print/usb", "orawin/session", "torwin/session", "web/fedcm", "audio/mics", "ai/facts", "install/beside-plan", "install/grow-plan", NULL };   /* (install/beside-plan: 1.6.3 Part 12, a dry run that writes nothing) */
+		static const char *const reads[] = { "accounts/users", "sys/stable", "print/usb", "orawin/session", "torwin/session", "web/fedcm", "audio/mics", "ai/facts", "install/beside-plan", "install/grow-plan", "crypt/status", NULL };   /* (install/beside-plan: 1.6.3 Part 12, a dry run that writes nothing) */
 		int rd_ok = 0;
 		for (int i = 0; reads[i]; i++) if (!strcmp(p, reads[i])) rd_ok = 1;
 		if (!strcmp(p, "audio") && !qparam(r->query, "card")) rd_ok = 1;
@@ -6324,6 +6332,7 @@ static void api(struct req *r)
 	}
 	if (!strcmp(p, "install/beside-plan") || !strcmp(p, "install/beside") || !strcmp(p, "install/beside-remove")) { api_beside(r, p, post); return; }   /* (1.6.3 Part 12, item 3) */
 	if (!strcmp(p, "install/grow-plan") || !strcmp(p, "install/grow")) { api_grow(r, p, post); return; }   /* (1.6.4 Part 9, item 1) */
+	if (!strcmp(p, "install/recovery-key") || !strcmp(p, "install/recovery-test") || !strncmp(p, "crypt/", 6)) { api_fde(r, p, post); return; }   /* (1.6.4 Part 4, step 2) */
 	if (!strcmp(p, "install")) {
 		char *d = qparam(r->query, "disk"), *c = qparam(r->query, "confirm");
 		if (!safe_word(d, 16) || !c || strcmp(c, d)) { reply_err(r->fd, 400, "confirm by sending the disk name twice"); return; }
@@ -6341,6 +6350,10 @@ static void api(struct req *r)
 			const char *av[] = { "drives", "bootfiles-write", d, img && *img ? img : "", img_sha_arg(r), NULL };
 			root_job("bootfiles", av); reply_ok(r->fd, "writing the boot files"); return;
 		}
+		/* 1.6.4 (Part 4, step 2): encrypt=1, RUDOLFDATA encrypted, the passphrase in the body (rudolfd-fde.inc) */
+		char *en = qparam(r->query, "encrypt");
+		if (en && !strcmp(en, "1")) { fde_install(r, d, img, img_sha_arg(r)); return; }
+		if (r->body && r->blen) explicit_bzero(r->body, r->blen);
 		const char *av[] = { "drives", "install", d, img && *img ? img : "", img_sha_arg(r), NULL };
 		root_job("install", av); reply_ok(r->fd, "installing"); return;
 	}
@@ -6543,6 +6556,8 @@ static void handle(int fd)
 	}
 	/* 1.6.3 (Part 20, item 7): a web page saved to C:, from its own folder (rudolfd-saved.inc); to the desktop only, as the page */
 	if (!strncmp(r.path, "/sp/", 4)) { int pd = peer_desktop(fd); if (!pd) { peer_refused(fd, r.path); goto out; } sp_serve(&r); goto out; }
+	/* 1.6.4 (Part 18, item 4): a disc's title or track, as the confined reader makes it (rudolfd-discs.inc); the desktop's only */
+	if (!strncmp(r.path, "/dsc/", 5)) { int pd = peer_desktop(fd); if (!pd) { peer_refused(fd, r.path); goto out; } disc_stream(&r, r.path + 5); goto out; }
 	char root[256];
 	www_root(root, sizeof root);
 	if (!strcmp(r.path, "/") || !strcmp(r.path, "/index.html")) {

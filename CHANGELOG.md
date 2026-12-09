@@ -18,6 +18,20 @@ Summary: Security hardening: every check run each week and before each beta, a p
   sound works again: it never stopped the old server (the system's pkill has no -u), so it left the computer silent. What it did is in
   the system report (Sound) and, when sound could not be brought up, in System health with what to try. Tests:
   sound164_t.sh, and the Sound check's QEMU start with an emulated sound card, timed against main.
+- Tests: **Oracle's fingerprint, measured** (1.6.4 Part 17, item 1; built by Claude in Freebuff's place): Rudolf OS's own fingerprint
+  test page (`iso/qt/fp/fptest164.html`, no outside service: canvas, WebGL, audio, navigator, screen, time zone, fonts, media devices,
+  WebRTC, in the page, an iframe and a worker) and the Fingerprint check (`fp164_t.sh`), which opens it in Oracle's Chromium (normal,
+  private and Tor windows, with the session's flags) and in Lite's real tabs, in two sessions on two sites. What each gives today is in
+  the plan: every answer the same on every site, in every session and window; Chromium's normal and private windows give WebRTC the
+  computer's own local address (item 2 changes that). Nothing in Oracle changes yet.
+- Devices: **A DVD or audio CD can be read and played, safely** (1.6.4 Part 18, item 4, step 1; the HP desktop's report). A new,
+  confined reader (`rudolf-discread`) is the only program that reads what is on a disc: it runs as a user of its own, with no
+  files, no network, no programs and no other process it can reach, and sees only the drive rudolfd hands it. It lists a DVD's
+  titles, chapters, audio and subtitle tracks (and whether it is protected), and an audio CD's tracks with their CD-Text names, and
+  plays a title from any chapter with any of its audio tracks as a video every desktop plays (VP8 and Opus: Chromium has no
+  MPEG-2 or AC-3), and an audio CD's track bit for bit. A protected (CSS) DVD is told as such, never played as noise. The media
+  player's Disc view, AutoPlay and the drive in File Explorer come next (step 2 and items 2, 3 and 5). New in the image: the
+  reader and libdvdread, about 180 KB in the base layer; FFmpeg's libraries were already there. No libdvdcss.
 - Devices: **DVD and CD drives are recognized, and each disc going in is told** (1.6.4 Part 18, item 1; the HP desktop's report).
   A disc with files opens read-only like a USB stick and its notification opens it in File Explorer; a DVD-Video, an audio CD and
   a blank disc are told apart; ⏏ Eject (and the drive's own button) unmounts the disc first, then opens the tray, and never takes
@@ -26,6 +40,16 @@ Summary: Security hardening: every check run each week and before each beta, a p
   `discs` says why, from what the disk ports answered (a port turned off in the firmware's setup, a cable, a controller without
   a driver). Playing discs, the desktop's drive and AutoPlay follow in Part 18's next items. No new package: udev's cdrom_id was
   already in the image (the build now stops without it).
+- Security: **USB devices plugged in while the screen is locked wait until it is unlocked** (1.6.4 Part 13, items 1 and 2, step 1;
+  the core and rudolfd's half). While the lock screen is up, on all three desktops, the kernel takes a new USB device but lets no
+  driver have it (`/usr/lib/rudolf/usbhold` sets each USB bus's default for new devices to "wait"): a stick is not mounted, a
+  network adapter not brought up, and a "BadUSB" stick that says it is a keyboard cannot type. The keyboard and mouse already in
+  keep working. When the account unlocks (its password, a finger, or signing in), what waited is let in and announced as when it is
+  plugged in, and System health says what each was. A keyboard plugged into a computer with no keyboard working is let in at once,
+  so the screen can always be unlocked. Ready for the next step: while a desktop can ask (its dialog, which comes next), a new
+  keyboard waits for "A new keyboard was plugged in: allow it?", the answer kept per keyboard; until then nothing is asked.
+  Tested on the release's own kernel in QEMU, with a stick, a keyboard and a mouse plugged in while locked (USB held while locked
+  check).
 - Security: **Ask again before system changes now covers the accounts** (1.6.4 Part 12, step 2). rudolfd checks every
   administrator's password against its copy of the accounts' record, so a script that got into the desktop page could have added an
   administrator of its own with a password it knew, and then allowed itself anything. Now rudolfd compares each save of the record
@@ -142,6 +166,54 @@ Summary: Security hardening: every check run each week and before each beta, a p
   titles were drawn mirror-image: its font stores -363), by measuring the average from the font's glyphs. Its test
   (`iso/wine/tests/negavg_t.sh`) makes a font of its own and checks the text both ways; `wine-patch-check.yml` applies the
   patches to Debian 13's Wine source, builds it, and runs the test and Wine's own font tests.
+- Developers: **Rudolf's Wine is checked as it is installed** (1.6.4 Part 9, item 1, follow-up): `wine-patch-check.yml` had
+  never got past its first test, because Wine run from Debian's build tree started no program in the check (every case ran out
+  of time). It now tests Debian's own Wine first (before the twenty-minute build), then installs the packages it built over
+  Debian's, makes sure win32u is the patched one, and tests again; `negavg_t.sh` and `fonttests.sh` say what Wine reported and
+  what was still running when a step fails or runs out of time.
+  It also waits for Wine's first set-up to finish (`wineserver -w` after `wineboot`) before running a program: Wine writes a
+  new prefix's registry only when its server exits, and programs started earlier ran out of time.
+- Developers: **Rudolf's Wine, built** (1.6.4 Part 9, item 2; in the Library, rudolfos-library #146): the Library's
+  `wine-build.yml` builds Debian 13's own Wine with `iso/wine/patches/` for amd64 and i386, its version Debian's `+rudolf1`,
+  installs it over Debian's Wine and checks it (patch 0001's test on amd64), and keeps the packages as the run's artifacts.
+  Weekly it builds again when Debian's Wine or the patches changed. It publishes nothing: the package is item 3.
+- Security: **full-disk encryption, step 2: the running system on an encrypted drive, and rudolfd's requests** (1.6.4 Part 4,
+  items 1 to 4; still not offered on a page: the installer's page and Settings › Security › Encryption are Freebuff's, on these
+  requests). On an encrypted install `/etc/rudolf/persist` is the mapping, so what finds the drive from it now takes
+  `/etc/rudolf/persist-raw` (the partition under it) first: Replace the boot files and the start-up files' check
+  (`bootfiles.sh`, `espcheck`), Remove Rudolf OS (`besiderm.sh`: that drive refused, and a partition held open as an
+  encrypted one counted as in use, which a mount check alone did not see), rudolfd's firmware entry, `rudolf-update`'s "is
+  this the computer's own drive" (which would otherwise have refused every update from the drive's own image), and Format's
+  rule. Growing an encrypted drive is still refused unchanged (Part 5, item 1's encryption comes next). The requests
+  (`rudolfd-fde.inc`; keys only in the body, handed to the one encryption helper on a pipe, wiped at once, in no argument,
+  file or log): `install?…&encrypt=1` with the passphrase (an administrator's, as every install), `install/recovery-key` (the
+  key the install made, kept in memory only until it has been typed back) and `install/recovery-test?disk=`,
+  `crypt/status`, `crypt/test-recovery` (Check the recovery key), and `crypt/passphrase` (Change the passphrase, on the
+  fresh-confirmation list). The drives helper's new `install-encrypt` hands the passphrase to `install.sh --encrypt` on
+  standard input. ci_release.sh's rebuild key now also covers nine rudolfd `.inc` files it had missed. Tests: `fdereq164_t.sh`
+  (17), `cryptwrite164_t.sh` (24: the kept recovery key shown, then removed once proved), `formathelper163_t.sh` 9b, and the
+  QEMU writing-modes check made steady (its guest's memory, and cryptsetup's warnings on standard output no longer taken for
+  a status: red on main since 2026-12-09).
+- Security: **full-disk encryption at install, step 1: the start-up's unlock and Install here's choice** (1.6.4 Part 4,
+  items 1 to 4; off by default, and not yet offered on the installer's page: Settings and the installer's page come once the
+  running system's step 2 is done). `install.sh --encrypt` (the passphrase on standard input) makes RUDOLFDATA a LUKS2
+  volume through the one encryption helper (`drives-home crypt-make`; the system slots, the saved data and the logs are all
+  inside it; the signed disc image in front of it and the EFI system partition stay as they are), fills it through the new
+  `crypt-open-new`, and checks it where partition 3 is by its UUID. The recovery key goes to no output and no drive: only
+  `/run/rudolf/install/recovery-key` (memory, root's), for the last page to show once and have typed back once
+  (`crypt-test-recovery PART`). Install here's MBR has no partition GUID, so the helper knows its RUDOLFDATA by records of its
+  own, as strict: the installer's `mbr:3:START:SIZE` (entry 3, type 0x83, where the table and the kernel both put it) and the
+  running system's `luks:UUID` (that entry, holding the LUKS2 volume made at install); `crypt-open` never opens it. At the
+  start, **`rudolf-unlock`** (iso/sys/rudolf-unlock.c, a static program in the initramfs: LUKS2 read by itself, Argon2id and
+  PBKDF2, the anti-forensic merge, the digest checked, the volume mapped through dm-crypt with its key in the kernel's
+  keyring, as cryptsetup maps it) asks on the console for the passphrase or the recovery key, as often as it takes; a wrong one
+  opens and mounts nothing. Only the start drive's volume is asked about (Recovery mode from a stick asks for the computer's
+  own). A kernel the start-up hands over to (an update's, Recovery mode's, the official recovery system's) gets the volume key
+  in an extra initramfs of its own, checked against the volume's header before use, so it starts with no second prompt; no
+  copy of the key is left when the system starts. Tests: `unlock164_t.sh` (9: every key derivation cryptsetup writes, the
+  header's two copies, a keyslot it cannot read never taken for a wrong key, the key handed over), `initcrypt164_t.sh` (12:
+  the start-up's own functions), `cryptwrite164_t.sh` (22, 6 new: Install here's MBR records), `unlock164_q.sh` (QEMU:
+  install.sh --encrypt on a blank drive, the prompt typed into, the mapping as cryptsetup makes it, the handover).
 - Security: **the one encryption helper's writing modes** (1.6.4 Part 5, item 4, step 2; for Part 4's encryption at install
   and Part 5's growing, nothing of it used yet). The drives helper's `drives-home` gains `crypt-make` (the installer: Rudolf
   OS's partition made a LUKS2 volume, a recovery key of 48 digits made here in its own keyslot, each tried once),

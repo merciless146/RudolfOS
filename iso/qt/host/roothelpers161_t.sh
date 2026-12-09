@@ -373,7 +373,11 @@ mount --bind $HERE/../../www /usr/share/rudolf/www; mount -t tmpfs none /home/ru
 # (1.6.1 power: rudolfd built so that, should it ever do the power work itself here, it can neither restart this
 # computer nor set its clock; the commands it would run (pkill, umount, hwclock, ntpd) are the stand-ins in $T/bin)
 printf '#define _GNU_SOURCE\n#include <sys/reboot.h>\n#include <sys/time.h>\n#include <stdio.h>\n#define reboot(x) (fprintf(stderr, "rudolfd: (test) no reboot\\n"), 0)\n#define settimeofday(a, b) (fprintf(stderr, "rudolfd: (test) no clock\\n"), 0)\n' > $T/noreboot.h
-gcc -O2 -w -include $T/noreboot.h -DRD_ROOT_DIR="\"$T/root\"" -DRU_BIN="\"$T/ru\"" -o $T/rudolfd $SYS/rudolfd.c -lz || { echo "FAIL build rudolfd"; exit 1; }
+# (1.6.4 Part 12: rudolfd asks an administrator again before the requests that reach the system (rudolfd-fresh.inc). This test
+#  compares the answers with 1.6.0's, so it runs with that switch off, as the QEMU checks that drive these requests do: its file
+#  says "off")
+echo off > $T/fresh-off
+gcc -O2 -w -include $T/noreboot.h -DRD_ROOT_DIR="\"$T/root\"" -DRU_BIN="\"$T/ru\"" -DFRESH_FILE="\"$T/fresh-off\"" -o $T/rudolfd $SYS/rudolfd.c -lz || { echo "FAIL build rudolfd"; exit 1; }
 mkdir -p $T/none; gcc -O2 -w -include $T/noreboot.h -DRD_ROOT_DIR="\"$T/none\"" -DRU_BIN="\"$T/ru\"" -o $T/rudolfd-inproc $SYS/rudolfd.c -lz || { echo "FAIL build rudolfd"; exit 1; }
 # (rudolfd looks for the power settings, the desktop's priority and the shutdown script in /usr/lib/rudolf before it
 # asks: stand-ins there, in this namespace; the folder made only if this computer has none, and removed again)

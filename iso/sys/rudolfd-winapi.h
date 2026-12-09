@@ -390,6 +390,7 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"torwin/session",
 	"umount",
 	"update",
+	"usb/hold/*",
 	"vault",
 	"vault/move",
 	"vault/setup",

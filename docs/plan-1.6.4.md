@@ -238,6 +238,92 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
 - **Never weakened:** each account's files stay under its own fscrypt key and are unreadable while it is signed out, root
   included; the guest's files stay in memory only; Secure Boot, lockdown, module signing and the signature checks are
   untouched; and a computer that does not choose encryption is exactly the computer of today.
+- **Done, step 1 (2026-12-08, the scheduled task's track B; PR #1165, branch `fde164-start`): the start-up's unlock and Install here's
+  choice**, nothing of it offered on a page yet:
+  - **The installer:** `install.sh --encrypt DISK [IMAGE]`, the passphrase on standard input (at least 8 characters; never for
+    Make a stick). After the image and the table, RUDOLFDATA is made a LUKS2 volume by the one helper (`drives-home crypt-make`,
+    keyslot 0 the passphrase, keyslot 1 the recovery key it makes), opened read-write by the new `crypt-open-new PART` as
+    `rdnew-PART`, ext4 made and filled inside it, closed, and checked where partition 3 is by the volume's UUID (layout.sh
+    `layout_verify` with `luks:UUID`). The disc image in front of it and its EFI system partition stay as they are: signed,
+    not secret, and the firmware reads them before anything is unlocked. The record `luks:UUID` goes in the volume's
+    `etc/rudolfdata.guid`.
+  - **The recovery key** goes to no output and no drive: only `/run/rudolf/install/recovery-key` (memory, root's, 0600), for
+    the installer's last page to show once and have typed back once (`drives-home crypt-test-recovery PART`: keyslot 1 only),
+    then remove.
+  - **Install here's MBR, decided here rather than a GPT** (the recommendation of step 2 above): the disc image's own MBR is what
+    the firmware, Replace the boot files (bootfiles.sh, which writes the image's start again) and the start-up all read, so a
+    GPT would have changed all three for the encrypted case alone. The helper knows an MBR RUDOLFDATA by records of its own,
+    as strict as the GPT's: the installer's `mbr:3:START:SIZE` (entry 3, type 0x83, START and SIZE where the table and the
+    kernel both put them; a GPT's protective MBR refused) and the running system's `luks:UUID` (that entry, holding the LUKS2
+    volume made at install, labelled RUDOLFDATA; the disk signature is not used, since Replace the boot files makes a new one).
+    `crypt-open` refuses a LUKS2 volume labelled RUDOLFDATA, so it never opens this one either.
+  - **The start-up** (`initramfs/init`): `rudolf-unlock` (iso/sys/rudolf-unlock.c), a static program in the initramfs as
+    the plan's Part 5, item 4 asked: it reads the LUKS2 header itself (both copies, their checksums), derives the keyslot's key
+    (Argon2id or Argon2i, RFC 9106, on all its lanes; PBKDF2-SHA256), merges the anti-forensic stripes, checks the volume key
+    against the header's digest, and maps the volume through dm-crypt with its key in the kernel's keyring (logon, as
+    cryptsetup does: root cannot read it back), named as cryptsetup names it (`CRYPT-LUKS2-<uuid>-rudolfdata`), so the helper's
+    running-system modes find it under /persist. It asks on the console for the passphrase or the recovery key (with or
+    without its dashes), as often as it takes; a wrong one is said and nothing is mapped or mounted; an unreadable header or a
+    stopped prompt ends the start (`fail`) rather than choosing another drive's files. Only the start drive's volume is
+    asked about (partition 3 first, then any other: beside another system); Recovery mode from a USB stick asks for the
+    computer's own.
+  - **No second prompt after a handover:** each of the three handovers (an update's, Recovery mode's, the official recovery
+    system's: recovery.efi runs the same start-up) passes the volume key in an extra initramfs (`etc/rudolf-volkey`, 0400,
+    after recovery.efi's own empty one), which the next kernel's start-up checks against the header before use (a forged
+    key opens nothing) and removes; `ho_forget` leaves no copy when the system starts or a start stops.
+  - **Measured here:** the program's Argon2id takes 2.5 s where cryptsetup takes 2.0 s for the same keyslot (one try at the
+    prompt), at -O2 (it is built so); 1 MB static.
+  - **Tests:** `iso/qt/host/unlock164_t.sh` (9: every key derivation cryptsetup writes, one to four lanes, XTS-256 and -512,
+    keyslots anywhere, the header's second copy, a changed JSON refused, a keyslot cipher it does not read never taken for a
+    wrong key, the key handed over checked), `initcrypt164_t.sh` (12: the start-up's own functions on a stand-in /dev and
+    /sys: which volume, the key handed over or the prompt, the saved data chosen, the handover's file, nothing left; where the
+    steps are), `cryptwrite164_t.sh` (22; 17 to 22 new: the MBR records), and `unlock164_q.sh` (QEMU on the host's kernel:
+    install.sh --encrypt on a blank drive, the prompt on the guest's console typed into with a wrong passphrase and then the
+    right one, the mapping compared with cryptsetup's own, the running system's helper on it, the handover's key, the recovery
+    key at the prompt). bring-check.yml runs them.
+  - **Step 2, next (the running system and the requests):** what in the running system takes the drive from /persist's device
+    (`/etc/rudolf/persist` is now the mapping; `/etc/rudolf/persist-raw` names its partition): espcheck, grow.sh, bootfiles.sh
+    (Replace the boot files on an encrypted drive), keepfiles.sh, besiderm.sh, rudolfd's and the drives helper's seven readers;
+    then rudolfd's requests (`install` with the passphrase in its body, the recovery key read once, its test), the
+    confinement lists, and a QEMU start of this tree's kernel (testkernel.sh) on an encrypted install with the desktop coming
+    up. Then the installer's page and Settings › Security › Encryption are Freebuff's. **Known, to decide in step 2:** the
+    restart through the firmware that puts an update's own start-up file in place (1.6.3 Part 13, item 8, `fw_switch`) asks
+    for the passphrase once more, on that one restart.
+- **Done, step 2 (2026-12-09, the scheduled task's track B; PR #1177, branch `fde164-system`): the running system on an encrypted
+  drive, and rudolfd's requests**, still offered on no page:
+  - **The readers of `/etc/rudolf/persist`** (the mapping on an encrypted install) take `/etc/rudolf/persist-raw` first for the
+    drive: `bootfiles.sh` (sys_disk, stage), `espcheck` (per_raw: its RUDOLFBOOT and the old start-up files' housekeeping),
+    `besiderm.sh` (that drive refused, exit 3; a partition with holders, an opened encrypted one, counted as in use: its
+    mount check alone missed it), rudolfd's `boot_entry_run`, `rudolf-update`'s media_permanent (without it, every update
+    from the drive's own image was refused as "running from a USB drive") and Format's rule (rudolf-fmtcheck.h). What needs
+    the file system keeps the mapping: the encrypted folder's `tune2fs` (vault_dev), fscheck. `grow.sh` still refuses an
+    encrypted RUDOLFDATA (exit 6), unchanged: its encryption is this track's item 4. Swap is zram (memory), so nothing of it is
+    on the drive. `keepfiles.sh` never runs on an installed drive.
+  - **rudolfd's requests** (`iso/sys/rudolfd-fde.inc`): `POST install?disk=&confirm=&encrypt=1` with `{"k": passphrase}`
+    (8 characters at least, one line; the drives helper's new `install-encrypt` runs `install.sh --encrypt`, the passphrase on
+    the job's standard input through a pipe filled before the job starts); `POST install/recovery-key` (`{"key"}`: the
+    helper's new `crypt-recovery-show`, from install.sh's copy in memory) and `POST install/recovery-test?disk=` (`{"k"}`;
+    partition 3 of the disk; passed, the kept copy is overwritten and removed); `GET crypt/status` (`{"encrypted","part"}`
+    from persist-raw); `POST crypt/test-recovery` (`{"k"}`) and `POST crypt/passphrase` (`{"k": current passphrase or
+    recovery key, "new"}`). Statuses: 400 refused, 403 the key does not open it, 409 not encrypted, 500 not done.
+    `crypt/passphrase` is on the fresh-confirmation list (an administrator's); an encrypted install is "install", already on
+    it. **Decided here:** the recovery key can be shown again (an administrator's page, while the installer runs) until it
+    has been typed back once, not strictly once: a page reloaded before it was written down would otherwise leave a drive
+    whose recovery key nobody has; it is in memory only and gone at the next restart.
+  - **Tests:** `iso/qt/host/fdereq164_t.sh` (17: the requests through api() with a stand-in helper -- no key in any argument,
+    environment, job log or health log; the drives helper's forwards and refusals; the readers), `cryptwrite164_t.sh` 23-24,
+    `formathelper163_t.sh` 9b; `cryptwrite164_q.sh`'s case 9 made steady (red on main: cryptsetup's memory warning on
+    standard output was read as a status; its guest now 2 GB).
+  - **For Freebuff (the pages):** the installer's page: *Encrypt the whole disk* (off by default; what it protects and what it
+    costs, as item 1 says), the passphrase twice, then `install?…&encrypt=1`; after the job, `install/recovery-key`
+    shown once with "write it down, keep it off this computer", then typed back (`install/recovery-test`) before the last
+    page closes. Settings › Security › Encryption (Part 5, item 4's one place): `crypt/status`, *Change the passphrase*
+    (`crypt/passphrase`, through the fresh prompt), *Check the recovery key* (`crypt/test-recovery`). Native's pages the same.
+  - **Step 3, next:** a QEMU start of this tree's kernel (testkernel.sh, as beside-qemu-check.yml builds it) on an encrypted
+    install of the newest beta, the passphrase typed at the console and the desktop coming up, then an update's handover with
+    no second prompt; and fw_switch's restart through the firmware, which asks for the passphrase once more. **The
+    recommendation for that restart:** keep the one extra prompt (the key cannot cross a firmware restart without being
+    written somewhere), and have the start-up say on it why it asks again.
 - **Not here:** a passphrase step on 3.0's Wayland path before that path exists, a TPM-sealed key per account (today each
   account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
   themselves -- they are signed, not secret.
@@ -643,10 +729,27 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
      `.github/workflows/wine-patch-check.yml` against Debian 13's Wine source. Here, on Wine 10.0 built from its source:
      unpatched MIRRORED (both sizes), patched upright with tmAveCharWidth 24 and 5; font tests 108,769 checks, 0 failures in
      both. Sending it upstream to WineHQ waits on the owner (it goes out under the owner's name or account).
+     **Follow-up** (PR #1166, track C, 2026-12-08; branch `wine164-pkgtest`): the check never passed on `main`: Wine run from Debian's build
+     tree timed out on every program (exit 124, the control too). Rudolf's Wine is now tested installed (the built .debs over
+     Debian's, win32u's hash checked to have changed), Debian's own Wine is tested before the build, and both tests report
+     what Wine said and what was running when a step fails.
+     Its first run (after the merge) showed the cause: `wineboot -i` returns before Wine's set-up is done and before the
+     registry is written (wineserver writes it on exit). **Second follow-up** (PR #1169, track C, 2026-12-09; branch
+     `wine164-wait`): both tests wait for wineserver (`-w`) after wineboot.
 2. **The build** (`.github/workflows/wine-build.yml`): Debian 13's Wine source package (`apt-get source wine`), the patches
    applied, built for amd64 and i386 (the 32-bit part old games need) on GitHub's runners, the version marked `+rudolf1`. A
    weekly check rebuilds it when Debian's Wine changes (security updates included), so Rudolf's never falls behind Debian's;
    a patch that no longer applies fails the build and says which, and nothing is published.
+   - **Built** (rudolfos-library PR #146, branch `wine164-build`, 2026-12-09; built by Claude in Freebuff's place, the owner
+     2026-12-07, scheduled task track D): the workflow is in the **Library** (`.github/workflows/wine-build.yml`, steps in
+     `wine/build.sh`, documented in its `wine/README.md`), next to item 3's package, taking the patches from this repository's
+     `iso/wine/` (a RudolfOS ref can be chosen by hand). A plan job applies the patches to Debian's current source and names
+     the build (version + the patches' hash); amd64 and i386 each build in their own Debian container (i386 run with docker:
+     GitHub's actions cannot run in a 32-bit container), are installed over Debian's `wine64` / `wine32` with win32u checked to
+     have changed (amd64 also runs `negavg_t.sh`, upright), and are kept as artifacts `rudolf-wine-VERSION-HASH-ARCH` for 90
+     days. The weekly run (Tuesday 05:41 UTC) builds only when no kept artifact has that version and hash. No secret, read-only
+     token. Tests: `wine/tests/build_t.sh` 23/23 here (stand-in source package); `build.sh patch` with patch 0001 on Ubuntu's
+     Wine 9.0 source (applied; Debian's mirrors are not reachable from Claude's sandbox): the PR's own run is the real build.
 3. **The package** (rudolfos-library, `apps/rudolf-wine/`): the built .debs in a signed rpk like every Library package (the
    Library's key; its index holds the rpk's SHA-256, so where it is hosted does not matter). About 150-250 MB: if it would take
    the Library's GitHub Pages site past its limit, the rpk is a release asset of rudolfos-library instead, found through the
@@ -880,6 +983,27 @@ method, but if not then this can be postponed." Thunderbolt devices are authoriz
    revocation lists; after a firmware update, the next start checks that Rudolf's boot entry and MOK key are still there and
    puts back what it can (the entry), saying what the owner must do for what it cannot (the MOK, through MokManager).
    Updates to other devices' firmware (docks, touchpads, drives) are left for 1.6.5.
+- **Status (2026-12-09): items 1 and 2, step 1 built** (Claude's half: branch `usbhold164`, PR #1174, track A).
+  `/usr/lib/rudolf/usbhold` (run by udev's rule, or mdev's, for every USB device and bus, before devplug) sets every bus's
+  `authorized_default` to 0 while the screen is locked or a desktop can ask, and puts it back otherwise. Locked: a new device
+  waits (no configuration, so no driver: no disk, no network, no keys typed) and is let in at the unlock, each said in System
+  health and announced by devplug as a plug-in (devplug now skips a device that waits); a boot keyboard plugged into a computer
+  with no keyboard working (no input device with keys that repeat) is let in at once, so the lock screen can always be unlocked.
+  The lock and unlock: the native desktop's `desktop/lock`, `desktop/unlock` (password or finger) and sign-in/sign-out in rudolfd
+  itself; the page's (Chromium, Lite) `usb/hold/lock` and `usb/hold/unlock` (`desktop/usbhold64.js`, on the lock screen, its
+  unlock hook and every sign-in; refused with 423 while the native desktop's screen is locked). Item 2: with a desktop that asks
+  (`usb/hold/asker?on=1`), a device whose descriptors have a HID boot-keyboard interface waits for an answer (`GET usb/hold`'s
+  `ask`, one at a time, the oldest; `usb/hold/allow|deny?dev=`), the answer kept by vendor:product:serial in
+  `/persist/etc/usb-keyboards`; a "no" lasts until it is unplugged; the first keyboard on a computer with none is let in and kept;
+  `asker?on=0` lets in a keyboard that waits (nobody can answer). Through the devices helper (`rudolf-devices.c` "usb", its own
+  checks of every argument). **Limit, as found:** a device that types with a report descriptor but has no boot-keyboard interface
+  is not asked about (its report descriptor is read only once a driver has it); held while locked, it waits as everything else.
+  Tests: `usbhold164_t.sh` (script, helper, rudolfd's api()), `usbhold64_t.js` (the page), `usbhold164_qemu.py` (the release's own
+  6.18 kernel in QEMU: usb-storage, usb-kbd and usb-mouse hot-plugged while locked, with the PS/2 keyboard and without any),
+  in usbhold-check.yml. **Freebuff's half next (track D, 3d):** the question's dialog on all three engines ("A new keyboard was
+  plugged in: allow it?", Allow / Don't allow, from `GET usb/hold`'s `ask` or the `usb {"a":"ask"}` event; POST
+  `usb/hold/asker?on=1` once it is loaded, `on=0` when the desktop ends), and a line after unlocking from `usb/hold/unlock`'s
+  `in` (the page has it; Native from the `usb {"a":"in","held":true}` events). Item 3 (the firmware-update guard) is step 2, track A's next.
 - **Who:** Claude (start-up, Secure Boot, Recovery; the device authorization in rudolfd); the dialogs Freebuff.
 - **Owner's checklist:** a keyboard and a USB stick plugged in while locked on the Vivobook; a new keyboard asked about; a
   firmware or revocation update on the Dell with Recovery started afterwards (with the owner present, as AGENTS.md has
@@ -1050,6 +1174,44 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
    deviceMemory, plugins, languages, platform), the screen and window sizes, the time zone, the fonts that measure as
    present, media devices' labels, WebRTC's local addresses): what each of Oracle's three engines gives today, in normal,
    private and Tor windows, written in the plan before anything is changed.
+   **Built** (built by Claude in Freebuff's place, the owner 2026-12-07; the scheduled task's track E, 2026-12-08: PR #1168, branch
+   `fp164-testpage`): the page is `iso/qt/fp/fptest164.html` (each surface with a short hash, drawn twice to see that it is stable,
+   and the same read again in a same-origin iframe and in a worker); `iso/qt/fp/fp164_t.sh` opens it in Oracle's Chromium
+   (`fp164_chromium.js`: the session's `oracle_chrome` flags for normal and private windows, `tor_chrome`'s and rudolfd's Preferences
+   for a Tor window, through a stand-in for Tor's proxy) and in Lite's real rudolf-webkit tabs (`fp164_lite.py`: an account's and a
+   private window's), each in two sessions on two sites (127.0.0.1 and 127.0.0.2), checks that it answered everywhere (105 checks)
+   and writes the table (`fp164.md`; the Fingerprint check, `fingerprint-check.yml`, keeps it with each run). Native's Oracle is the
+   same Chromium (rudolf-launch --oracle with `oracle_chrome`'s flags), so Chromium's rows are Native's; a Tor window is that
+   Chromium on every engine. **What each gives today** (2026-12-08, Playwright's Chromium 158 and Ubuntu's WebKitGTK 2.52.6 on a
+   2-core computer with no graphics card or camera; the real computers' answers are the owner's checklist, below):
+   - **Nothing differs between sites, sessions or windows.** In Chromium every surface gives the same answer on both sites, in
+     both sessions, and in normal and private windows (one fingerprint for all eight); in Lite the same (one for its eight). A
+     Tor window differs from a normal one in WebRTC only: its canvas, WebGL, audio, fonts, hardware and time zone are the
+     person's normal window's, so a site can link a visit through Tor with one without it. A same-origin iframe and a worker
+     read exactly what the page reads.
+   - **WebRTC gives the computer's own address** to every site in Chromium's normal and private windows (here 192.0.2.2; at home
+     its 192.168.x.y), not Chromium's random `….local` name: the session starts Oracle's Chromium with
+     `--use-fake-ui-for-media-stream` (the desktop asks for the camera and microphone itself), and Chromium takes a page that may
+     use them as one that may see real addresses. The same Chromium without that flag gives a `….local` name. Item 2 sets WebRTC's
+     IP handling policy so that this stops. Tor windows give no address (`disable_non_proxied_udp`). Lite: this WebKitGTK has no
+     WebRTC (Rudolf's own has it: addwebkit.sh; measured on the owner's computer).
+   - **WebGL** names the graphics card in Chromium (`UNMASKED_RENDERER_WEBGL`: here "ANGLE (Google, Vulkan 1.3.0 (SwiftShader
+     Device …))"; on the ThinkPad its model); its readback is the same everywhere. WebKit already generalises the strings
+     ("Apple Inc.", "Apple GPU"), not the readback.
+   - **Canvas** (`toDataURL`, `toBlob`, `getImageData`, OffscreenCanvas) and **audio** (OfflineAudioContext's rendering: sum
+     124.043477766965 in Chromium, 124.043453744584 in WebKit) are the same in every window of an engine and differ between the
+     engines.
+   - **navigator:** Chromium gives the real `hardwareConcurrency` (2 here) and `deviceMemory` 8, languages "en-US,en", the
+     standard PDF plugins and MIME types (Chromium's own short list already); WebKit gives `hardwareConcurrency` 4 on this
+     2-core computer (its own rounding), no `deviceMemory`, languages "en-US". `navigator.webdriver` is false in Oracle (the
+     test turns off the flag Playwright's driving sets).
+   - **Screen and window:** the real screen (1280×800 here) and the window's inner size, in Tor windows too (no letterboxing).
+   - **Time zone:** the computer's own (America/Chicago here) in every window, Tor windows included.
+   - **Fonts:** 21 of the test's 50 families measure as present in Chromium, 30 in WebKit (each finds the system's fonts
+     differently), the same in every window.
+   - **Media devices:** none on this computer, so their labels could not be measured: on the owner's computer (with the
+     camera, and `--use-fake-ui-for-media-stream`, the labels may be shown without asking).
+   - **The page** took 435 to 673 ms in Chromium, 374 to 1,372 ms in Lite (the first, a new WebKit process).
 2. **Chromium's own first:** Rudolf's Chromium (the snap's, unpatched) may already carry some of it (its Incognito
    fingerprinting protections and canvas noise behind features and flags, WebRTC's IP handling policy). What it offers is
    turned on by the shell's start (`iso/shell/`), and only what it does not do is added in item 3. No patched Chromium.
@@ -1085,7 +1247,10 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
 - **Who:** Claude (the injected script runs in every page of every site: its key, what it changes, the Tor windows'
   uniform answers, and the review of every change to it); Freebuff (the test page, Settings' row and the site menu's
   switch on the three engines). **Owner's checklist:** a few everyday sites and a game in Oracle on the ThinkPad with
-  Standard; a public fingerprint test site in a normal and a Tor window, before and after.
+  Standard; a public fingerprint test site in a normal and a Tor window, before and after; item 1's own page
+  (`iso/qt/fp/fptest164.html`, opened from a file or any local server) in a normal, a private and a Tor window on Standard and in a
+  Lite tab, before item 2: the real graphics card's strings, the camera's and microphone's labels, and Lite's WebRTC (Rudolf's
+  WebKitGTK has it), which the runner cannot show.
 - **Not this part:** a patched Chromium (Brave's way inside the browser: Rudolf ships the snap's Chromium as it is), and
   Tor Browser's anonymity (Oracle's Tor windows still say they are not that).
 
@@ -1129,6 +1294,29 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    item 4a measures the two ways first: FFmpeg's decoders in the reader handing over decoded frames, or a stream remuxed for
    Chromium. Then titles, chapters, audio and subtitle tracks, and the disc's menus where libdvdnav allows (otherwise the
    main title and a chapter list); for an audio CD, its tracks and their CD-Text names. Native matches Chromium (AGENTS.md).
+   **4a, measured** (track H, 2026-12-09; a 2-core Xeon at 2.3 GHz, 60 s of 720x480 MPEG-2 at 6 Mb/s with AC-3, one core each):
+   decoding alone costs 1.3 s a minute, but handing decoded frames to the page is 15 MB/s, and Chromium drawing them with WebGL
+   took **48.7%** of a core; encoding VP8 (realtime, cpu-used 16) and Opus in the reader costs 5.4 s a minute (9%; VP9 7.6 s,
+   H.264 4.2 s) and Chromium plays the WebM in its own `<video>` for **10.9%**. So the reader makes a **WebM stream (VP8,
+   Opus)**, which every engine plays (Chromium; WebKit through GStreamer's vpx and opus) with the media player's own controls.
+   **Step 1 built** (branch `disc164-read`, track H, 2026-12-09): `rudolf-discread` (info, play-dvd TITLE CHAPTER AUDIO,
+   play-cd TRACK, confine-test), started only by the drives helper's `disc-read` as `discread` (953: no group, no capabilities,
+   no_new_privs, descriptors 0 to 3 only), the drive its descriptor 3; it confines itself before it reads the disc, always (not
+   behind rudolfd's switch): Landlock with no file or folder and no TCP, a seccomp list of its own (no open, socket, exec, fork
+   or thread, signal to another process, executable memory; ioctl only the drive's read-only requests). libdvdread 6.1 reads an
+   image only by a name it opens itself (its stream callbacks are for libdvdcss alone), so the reader answers that one name with
+   a copy of descriptor 3. An audio CD is read with the drive's own read (CDROMREADAUDIO), retried a frame at a time, and its
+   CD-Text through SG_IO (READ TOC format 5, which the kernel allows on a read-only descriptor), **not libcdio-paranoia**: it
+   opens the drive by its name, which the reader never may. A DVD whose sectors are scrambled (CSS) is told (`"protected":true`;
+   playing stops with item 5's reason), never played as noise. rudolfd: `GET discs/info`, `POST discs/link` (a 128-bit link,
+   at most 32 kept) and `/dsc/ID` (no token, the desktop's processes only, as Downloads' `/dlf/`), where the reader writes the
+   stream straight into the connection; `/dsc/` is narrow while rudolf-rootd is there, as `discs/*`. Adds to the image: the
+   reader (50 KB) and libdvdread (130 KB) in the base layer (`systools/adddiscread.sh`, 1 MB budget); FFmpeg's libraries were
+   already there for GStreamer's libav plug-in (a build without WebKit, as the ARM64 check's, has no disc reader and says so; the release's build stops without it). Tests: `discread164_t.sh` (30), the Discs check's QEMU step g (the reader on the
+   emulated drive, the same bytes as from the image). **Step 2 next:** the media player's Disc view on the three engines (titles,
+   chapters, audio tracks, the CD's tracks; built by Claude in Freebuff's place unless the handoff says Freebuff took it), the
+   disc's menus through libdvdnav where it allows, subtitles drawn, and deinterlacing (the stream is the disc's own interlaced
+   picture today).
 5. **An encrypted disc without the package:** a plain message ("This DVD is protected (CSS). Rudolf OS can get what it
    needs to play it: …") that offers item 6. Never a crash, a blank window or a silent failure.
 6. **"DVD playback (libdvdcss)" in the Library, Debian's way (Claude: security-critical):**
@@ -1155,7 +1343,8 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    CD-DA image): the drive appears, inserting and ejecting are seen, AutoPlay offers the right app, and both discs play on
    the three engines. Item 6's confinement tests. No copyrighted content anywhere.
 - **Who:** Claude (items 1, 4's reader, 6, and the review of every request and confinement change); Freebuff (items 2, 3,
-  4's controls, 5). **Owner's checklist (Stage B):** the HP desktop with its drive: a data disc, a music CD, a home-made
+  4's controls, 5). Track H builds Freebuff's items in its place (Claude, the owner's 2026-12-07 rule) unless the handoff says
+  Freebuff has taken them. **Owner's checklist (Stage B):** the HP desktop with its drive: a data disc, a music CD, a home-made
   DVD, then the package installed and a store-bought DVD; the same on any other computer with a drive.
 - **Not this part:** Blu-ray (AACS), burning discs, and any DVD region-code work around (a drive's region is left as the
   drive has it).
@@ -1257,11 +1446,14 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    full-disk encryption at install (off by default), growing Rudolf OS's partition from Settings, and encryption beside
    another system, all built and tested in QEMU (Claude). Settings' pages for them go to Freebuff once the helper's requests
    exist. Shrinking (Part 5, item 2) waits until growing and encryption have had a release: Stage B, item 5. Part 4, item 5 (the TPM with a PIN, PCR 7) follows items 1 to 4.
-   **Part 5, item 4 built** (the helper's writing modes: PR #1144, track B, 2026-12-08); Part 4, items 1 to 4 next.
+   **Part 5, item 4 built** (the helper's writing modes: PR #1144, track B, 2026-12-08). **Part 4, items 1 to 4, step 1 built**
+   (the start-up's unlock, install.sh --encrypt, the handover's key: PR #1165, track B, 2026-12-08); step 2 (the
+   running system, rudolfd's requests, a QEMU start of the real kernel) next.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing).
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
-   for Recovery (Claude; the dialogs Freebuff).
+   for Recovery (Claude; the dialogs Freebuff). **Items 1 and 2, step 1 built** (Claude's half: PR #1174, branch `usbhold164`,
+   track A, 2026-12-09); the keyboard question's dialog is track D's 3d; item 3 (step 2) next.
 9. **Part 9** -- Rudolf OS's own Wine with game fixes in the Library, and item 6 (Wine kept to its own folder, Claude): patch
    0001 and its test, the build workflow, the package and its install path (Claude for the patch and the signed install; Freebuff for the build, with Claude's review).
    **Patch 0001 and its test built** (PR #1145, branch `wine164-negavg`, track C); item 6 and the signed install (item 4) next.
@@ -1276,7 +1468,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    notification and "Check again" on the three engines (Freebuff). **Item 1 built** (#1138, track E). **Items 2 and 3 built**
    (#1146, track E; built by Claude in Freebuff's place, the owner 2026-12-07).
 14. **Part 17** -- Oracle's fingerprinting protection: the measure (item 1, Freebuff's test page) and Chromium's own (item 2)
-   first, then the script (items 3 and 4, Claude), then Strict, the site switch and Settings (items 5 and 6, Freebuff).
+   first, then the script (items 3 and 4, Claude), then Strict, the site switch and Settings (items 5 and 6, Freebuff). **Item 1
+   built** (PR #1168, track E; built by Claude in Freebuff's place, the owner 2026-12-07).
 15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
    reader: any fault found is fixed before the owner's hardware check.
 16. **Part 18** -- discs (track H, Claude; the owner, 2026-12-08): the drive recognized and its rudolfd request first (item 1),

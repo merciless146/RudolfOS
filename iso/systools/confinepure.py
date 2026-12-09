@@ -59,6 +59,8 @@ def strip(s):
         else: i += 1
     return ''.join(o)
 
+STATIC_ROOTD = {'disc_stream'}   # (served without api(), narrow only with rudolf-rootd: rudolfd-confine.inc's confine_is_narrow)
+
 def functions(src, raw=None):
     out = {}; raw = raw or src
     for m in re.finditer(r'^(?:static\s+|inline\s+)*[A-Za-z_][\w \t\*]*?\b([A-Za-z_]\w*)\s*\(([^;{}]*)\)\s*\{', src, re.M):
@@ -117,8 +119,13 @@ def classify():
     for c in calls(strip(rawfns['handle'].split('api(&r)')[0])):
         pre = max(pre, kind(c))
     # and the files and the page served without api() (/, /index.html, /dlf/, /pkg/, the page's own files)
+    # (1.6.4 Part 18, item 4: /dsc/, a disc's stream, reaches the drive through rudolf-rootd: it has its own rule in
+    #  confine_is_narrow, narrow while rudolf-rootd is there, as CONFINE_ROOTD's requests; it must never start a program)
     stat = 0
     for c in calls(strip(rawfns['handle'])) - {'api'}:
+        if c in STATIC_ROOTD:
+            if kind(c) == 2: print(f'confinepure: {c} (served without api()) starts a program: it cannot be narrow'); sys.exit(1)
+            continue
         stat = max(stat, kind(c))
     return reqs, (pre, stat), kind
 

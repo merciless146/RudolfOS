@@ -1,0 +1,87 @@
+#!/bin/sh
+# 1.6.4 (docs/plan-1.6.4.md Part 4, items 2 to 4): the start-up's (iso/initramfs/init) steps for an encrypted RUDOLFDATA, its
+# own functions taken from it as they are and run with rudolf-unlock played (the program itself: unlock164_t.sh and, with the
+# console and the device mapper, unlock164_q.sh), on a stand-in /dev and /sys in a mount namespace of their own:
+#   - which volume: only the start drive's LUKS2 RUDOLFDATA (partition 3 first, then any other: beside another system),
+#     never a disc's, never another drive's; the start drive counts as one with its own RUDOLFDATA;
+#   - opened once: with the key handed over when there is one (rudolf-unlock key; no prompt), else the prompt; the handed-over
+#     key's file removed either way; the saved data chosen is then that mapping, whatever rudolf.persist names;
+#   - the handover: the key goes with each of the three handovers (an update's, Recovery mode's, the official recovery
+#     system's) as an extra initramfs after the recovery file's own one, 0600; nothing of it is left before the system starts
+#     or when the start stops; which drive PERSIST is on is its partition's, not its mapping's.
+# Needs root (a mount namespace: unshare), busybox or coreutils.   sh initcrypt164_t.sh
+[ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
+command -v unshare >/dev/null || { echo "SKIP: needs unshare"; exit 0; }
+HERE=$(cd "$(dirname "$0")" && pwd); IN=$HERE/../../initramfs/init; T=$(mktemp -d /tmp/ic164.XXXXXX); trap 'rm -rf $T' EXIT
+N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
+# the functions, as the start-up has them (each from its first line to where its braces close)
+fn() { awk -v n="$1" 'BEGIN{p="^" n "\\(\\) \\{"} $0 ~ p {f=1} f{print; o+=gsub(/\{/,"{"); o-=gsub(/\}/,"}"); if (o<=0) exit}' "$IN"; }
+{ for f in parts_of med_disk med_data part_lbl lbl disk_of part3 is_data luks_of ho_forget ho_initrd open_data praw choose_persist; do fn $f; done; } > $T/f.sh
+for f in luks_of ho_forget ho_initrd open_data praw choose_persist; do grep -q "^$f() {" $T/f.sh || echo "FAIL the start-up has no $f()"; done
+sed -i -e "s#/tmp/#@T@/tmp/#g" -e "s#/etc/rudolf-volkey#@T@/etc/rudolf-volkey#g" -e "s#/etc/rudolf-kexec-initrd#@T@/etc/rudolf-kexec-initrd#g" -e "s#@T@#$T#g" $T/f.sh
+mkdir -p $T/bin $T/etc $T/tmp $T/fake
+# rudolf-unlock played: probe answers for the partitions listed in $T/luks; key and open as $T/keyrc and $T/openrc say; each call logged
+cat > $T/bin/rudolf-unlock <<X
+#!/bin/sh
+echo "\$*" >> $T/calls
+case "\$1" in
+probe) grep -qx "\$2" $T/luks 2>/dev/null;;
+key) rm -f "\$4"; r=\$(cat $T/keyrc 2>/dev/null || echo 0); [ "\$r" = 0 ] && : > $T/tmp/rudolf-volkey.cpio; exit \$r;;
+open) r=\$(cat $T/openrc 2>/dev/null || echo 0); [ "\$r" = 0 ] && : > $T/tmp/rudolf-volkey.cpio; exit \$r;;
+forget) rm -f $T/tmp/rudolf-volkey.cpio;;
+esac
+X
+printf '#!/bin/sh\nexit 0\n' > $T/bin/clear; printf '#!/bin/sh\necho "LABEL=\\"$(cat %s/lbl/$(basename $1) 2>/dev/null)\\""\n' $T > $T/bin/blkid
+sed -i 's#echo "LABEL#echo "x: LABEL#' $T/bin/blkid; chmod 755 $T/bin/*
+mkdir -p $T/lbl
+cat > $T/run.sh <<X
+#!/bin/sh
+# (in a mount namespace of its own: a stand-in /dev and /sys/class/block)
+mount -t tmpfs none /dev && mount -t tmpfs none $T/fake && mkdir -p $T/fake/block && mount --bind $T/fake/block /sys/class/block || exit 9
+mkdir -p /dev/mapper
+dev() { mknod /dev/\$1 b 8 \$2 2>/dev/null; }
+disk() { mkdir -p /sys/class/block/\$1; }
+part() { mkdir -p /sys/class/block/\$1/\$2 && : > /sys/class/block/\$1/\$2/partition; mkdir -p /sys/class/block/\$2; dev \$2 \$3; }
+disk sda; dev sda 0; part sda sda1 1; part sda sda2 2; part sda sda3 3
+disk sdb; dev sdb 16; part sdb sdb1 17; part sdb sdb3 19
+disk nvme0n1; dev nvme0n1 32; part nvme0n1 nvme0n1p1 33; part nvme0n1 nvme0n1p5 37
+mknod /dev/sr0 b 11 0
+export PATH=$T/bin:\$PATH CMD=""
+. $T/f.sh
+note() { :; }; say() { :; }
+eval "\$1"
+X
+chmod 755 $T/run.sh
+ns() { unshare -m --propagation private sh $T/run.sh "$@" 2>&1; }
+printf '/dev/sda3\n/dev/nvme0n1p5\n/dev/sdb1\n' > $T/luks
+r=$(ns 'for m in /dev/sda /dev/sda1 /dev/nvme0n1 /dev/nvme0n1p1 /dev/sdb /dev/sr0 ""; do echo "[$m] $(luks_of "$m" || echo none)"; done')
+ok "1. luks_of: the start drive's encrypted RUDOLFDATA, partition 3 first (/dev/sda, and from its partition 1), another number beside another system (nvme0n1p5); none on a disc or with no media; another drive's (sdb1) only for sdb itself" "$([ "$(echo $r)" = "[/dev/sda] /dev/sda3 [/dev/sda1] /dev/sda3 [/dev/nvme0n1] /dev/nvme0n1p5 [/dev/nvme0n1p1] /dev/nvme0n1p5 [/dev/sdb] /dev/sdb1 [/dev/sr0] none [] none" ] && echo 1)" "$r"
+r=$(ns 'med_data /dev/sda && echo yes || echo no')
+ok "2. the start drive with an encrypted RUDOLFDATA counts as one with its own (find_media takes it at once, as a plain one)" "$([ "$r" = yes ] && echo 1)" "$r"
+: > $T/calls; echo k > $T/etc/rudolf-volkey; echo 0 > $T/keyrc
+r=$(ns 'open_data /dev/sda3; echo "rc=$? map=$CRYPT_MAP raw=$CRYPT_RAW"')
+ok "3. open_data with the key handed over: rudolf-unlock key, no prompt; its file removed; the mapping /dev/mapper/rudolfdata, its partition sda3" "$([ "$r" = "rc=0 map=/dev/mapper/rudolfdata raw=/dev/sda3" ] && [ "$(cat $T/calls)" = "key /dev/sda3 rudolfdata $T/etc/rudolf-volkey" ] && [ ! -e $T/etc/rudolf-volkey ] && echo 1)" "$r / $(cat $T/calls)"
+: > $T/calls; echo k > $T/etc/rudolf-volkey; echo 3 > $T/keyrc; echo 0 > $T/openrc
+r=$(ns 'open_data /dev/sda3; echo "rc=$? map=$CRYPT_MAP"')
+ok "4. a key handed over that does not open it: the prompt asks (rudolf-unlock open), the file removed all the same" "$([ "$r" = "rc=0 map=/dev/mapper/rudolfdata" ] && [ "$(sed -n 2p $T/calls)" = "open /dev/sda3 rudolfdata" ] && [ ! -e $T/etc/rudolf-volkey ] && echo 1)" "$r / $(cat $T/calls)"
+: > $T/calls; echo 3 > $T/openrc
+r=$(ns 'open_data /dev/sda3; echo "rc=$? map=[$CRYPT_MAP]"')
+ok "5. no key at the prompt (3): not opened, nothing chosen in its place" "$([ "$r" = "rc=3 map=[]" ] && echo 1)" "$r"
+r=$(ns 'CMD="rudolf.slot=a rudolf.persist=1234"; SLOT=a; CRYPT_MAP=/dev/mapper/rudolfdata; MEDIA=/dev/sdb; choose_persist; CRYPT_MAP=; echo "[$(choose_persist)]"')
+ok "6. choose_persist: the opened volume first, whatever rudolf.persist names or other drives hold" "$([ "$(echo $r)" = "/dev/mapper/rudolfdata []" ] && echo 1)" "$r"
+r=$(ns 'CRYPT_MAP=/dev/mapper/rudolfdata; CRYPT_RAW=/dev/sda3; PERSIST=$CRYPT_MAP; echo $(praw) $(disk_of $(praw)); PERSIST=/dev/sdb3; praw')
+ok "7. praw: which partition PERSIST is on (the encrypted volume's own partition, for its drive and its EFI system partition)" "$([ "$(echo $r)" = "/dev/sda3 /dev/sda /dev/sdb3" ] && echo 1)" "$r"
+rm -f $T/etc/rudolf-kexec-initrd $T/tmp/*
+r0=$(ns 'echo "[$(ho_initrd)]"'); printf 'REC' > $T/etc/rudolf-kexec-initrd; r1=$(ns 'echo "[$(ho_initrd)]"')
+printf 'KEY' > $T/tmp/rudolf-volkey.cpio; r2=$(ns 'echo "[$(ho_initrd)]"'); c2=$(cat $T/tmp/ho-initrd 2>/dev/null); m2=$(stat -c %a $T/tmp/ho-initrd 2>/dev/null)
+rm -f $T/etc/rudolf-kexec-initrd; r3=$(ns 'ho_initrd'); c3=$(cat $T/tmp/ho-initrd 2>/dev/null)
+ok "8. ho_initrd: nothing to hand over: none; Recovery's own: it; a volume open: the key after Recovery's own (one file, 0600), or alone" "$([ "$r0" = "[]" ] && [ "$r1" = "[$T/etc/rudolf-kexec-initrd]" ] && [ "$r2" = "[$T/tmp/ho-initrd]" ] && [ "$c2" = RECKEY ] && [ "$m2" = 600 ] && [ "$r3" = "$T/tmp/ho-initrd" ] && [ "$c3" = KEY ] && echo 1)" "$r0 $r1 $r2 [$c2] $m2 $r3 [$c3]"
+: > $T/calls; echo k > $T/etc/rudolf-volkey; ns 'ho_forget' >/dev/null
+ok "9. ho_forget: the handover's file and the key handed over removed, rudolf-unlock forget run" "$([ ! -e $T/tmp/ho-initrd ] && [ ! -e $T/etc/rudolf-volkey ] && [ ! -e $T/tmp/rudolf-volkey.cpio ] && grep -qx forget $T/calls && echo 1)" "$(ls $T/tmp $T/etc) $(cat $T/calls)"
+# ---- where the steps are in the start-up
+k=$(grep -c 'rudolf-kexec /tmp/vmlinuz' $IN); kh=$(grep -c 'rudolf-kexec /tmp/vmlinuz "$NC" $(ho_initrd)' $IN)
+ok "10. each of the start-up's handovers (an update's, Recovery mode's, the official recovery system's) passes the key's initramfs" "$([ "$k" = 3 ] && [ "$kh" = 3 ] && echo 1)" "$k $kh"
+lf=$(grep -n '^ho_forget   #' $IN | cut -d: -f1); ld=$(grep -n '^mount --move /dev /newroot/dev' $IN | cut -d: -f1); lu=$(grep -n 'open_data "$_q" ||' $IN | head -1 | cut -d: -f1); lc=$(grep -n '^	P=$(choose_persist)' $IN | head -1 | cut -d: -f1)
+ok "11. nothing of the key is left for the system (ho_forget before the system's /dev is moved, and when a start stops); the volume is opened before the saved data is chosen; its partition is told to the system" "$([ -n "$lf" ] && [ "$lf" -lt "$ld" ] && grep -q '^fail() { keeplog "stopped"; ho_forget;' $IN && [ "$lu" -lt "$lc" ] && grep -q 'echo "$CRYPT_RAW" > /newroot/etc/rudolf/persist-raw' $IN && echo 1)" "$lf $ld $lu $lc"
+sh -n $IN; ok "12. the start-up's script is valid sh" "$([ $? = 0 ] && echo 1)" ""
+echo "$((N-F))/$N passed"; [ $F = 0 ]

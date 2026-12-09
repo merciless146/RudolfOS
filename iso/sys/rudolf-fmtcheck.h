@@ -88,6 +88,9 @@ static __attribute__((unused)) int fmt_refused(const struct fmt_where *w, const 
 	if (*v) { fmt_disk_of(v, d, sizeof d); if (!strcmp(d, disk)) { snprintf(why, wn, "%s is the drive Rudolf OS is running from", disk); return 1; } }
 	snprintf(p, sizeof p, "%s/persist", w->etc); fmt_line(p, v, sizeof v);
 	if (*v) { fmt_disk_of(v, d, sizeof d); if (!strcmp(d, disk)) { snprintf(why, wn, "%s holds this computer's RUDOLFDATA (its files, its systems and Recovery)", disk); return 1; } }
+	/* (1.6.4 Part 4: an encrypted RUDOLFDATA's own partition; /etc/rudolf/persist is then its mapping) */
+	snprintf(p, sizeof p, "%s/persist-raw", w->etc); fmt_line(p, v, sizeof v);
+	if (*v) { fmt_disk_of(v, d, sizeof d); if (!strcmp(d, disk)) { snprintf(why, wn, "%s holds this computer's RUDOLFDATA (its files, its systems and Recovery)", disk); return 1; } }
 	if (!fmt_removable(w, disk)) { snprintf(why, wn, "%s is an internal drive: only USB drives and memory cards can be formatted here", disk); return 1; }
 	FILE *f = fopen(w->mounts, "r"); char l[1024];
 	while (f && fgets(l, sizeof l, f)) {

@@ -43,11 +43,14 @@ static const char *const CONFINE_PURE[] = {
 	NULL
 };
 static const char *const CONFINE_ROOTD[] = {
+	"crypt/*",
 	"discs/*",
 	"eject",
 	"fp/*",
 	"fw/*",
 	"heartbeat",
+	"install/recovery-key",
+	"install/recovery-test",
 	"memory/dropcache",
 	"mount",
 	"rollback",
@@ -171,6 +174,8 @@ static const char *const CONFINE_START[] = {
 	"time/sync",
 	"tor/*",
 	"torwin/*",
+	"usb/hold",
+	"usb/hold/*",
 	"vault",
 	"vault/*",
 	"volume",

@@ -1,0 +1,38 @@
+# 1.6.4 Part 17 (docs/plan-1.6.4.md): Oracle's fingerprint, measured with Rudolf OS's own test page (iso/qt/fp/fptest164.html; no outside
+# service): Oracle's Chromium in normal, private and Tor windows (the session's flags) and Lite's real rudolf-webkit tabs, each in two
+# sessions on two sites (iso/qt/fp/fp164_t.sh). Item 1 records what each gives (the summary, fp164.md, kept as the run's artifact and in
+# its summary); its checks are that the page answered everywhere (every surface, the iframe, the worker) and a Tor window's pages went
+# through the proxy with no WebRTC address. Nothing is published.
+name: Fingerprint check
+on:
+  push:
+    paths: ['iso/qt/fp/**', 'iso/sys/rudolf-webkit.c', 'iso/sys/root/usr/lib/rudolf/session', '.github/workflows/fingerprint-check.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 glib-networking xvfb fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && PLAYWRIGHT_BROWSERS_PATH=$PWD/pw npx playwright install --with-deps chromium >/dev/null
+          echo "CHROME=$(ls -d $PWD/pw/chromium-*/chrome-linux*/chrome | tail -1)" >> $GITHUB_ENV
+      - name: Measure (Chromium and Lite)
+        run: |
+          sh iso/qt/fp/fp164_t.sh $RUNNER_TEMP/fp
+          cat $RUNNER_TEMP/fp/fp164.md >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fingerprint164
+          path: |
+            ${{ runner.temp }}/fp/*.json
+            ${{ runner.temp }}/fp/fp164.md
+          retention-days: 14

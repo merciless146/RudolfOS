@@ -422,6 +422,9 @@ static void disk_of(const char *dev, char *out, size_t n)
 static int media_permanent(void)
 {
 	char md[300], pd[300], a[64], b[64]; mount_dev(MEDIA, md, sizeof md); mount_dev("/persist", pd, sizeof pd);
+	/* (1.6.4 Part 4: an encrypted RUDOLFDATA is mounted through its mapping: its own partition, persist-raw, names the drive) */
+	{ char *rw = slurp(getenv("RU_PERSIST_RAW") ? getenv("RU_PERSIST_RAW") : "/etc/rudolf/persist-raw", NULL);
+	  if (rw) { char *nl = strchr(rw, '\n'); if (nl) *nl = 0; if (*pd && !strncmp(rw, "/dev/", 5)) snprintf(pd, sizeof pd, "%s", rw); free(rw); } }
 	if (getenv("RU_PERSIST_DEV")) snprintf(pd, sizeof pd, "%s", getenv("RU_PERSIST_DEV"));
 	if (!*md || !*pd) return 0;
 	disk_of(md, a, sizeof a); disk_of(pd, b, sizeof b); return !strcmp(a, b);

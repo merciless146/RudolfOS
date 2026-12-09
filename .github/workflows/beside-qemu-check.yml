@@ -47,7 +47,7 @@ jobs:
           ls -la rel; echo "::notice title=Install beside QEMU check::release $S ($(sed -n 's/^version //p' rel/manifest.txt)), with this tree's kernel and start-up"
       - name: What this tree's kernel is built from
         run: |
-          git rev-parse HEAD:iso/initramfs HEAD:iso/initramfs.list HEAD:iso/kconfig.sh HEAD:iso/systools/testkernel.sh HEAD:iso/sys/rudolf-kexec.c HEAD:iso/sys/rudolf-verity.c HEAD:iso/trusted-keys.txt HEAD:iso/boot/sb/rudolf-sb.crt HEAD:iso/firmware-extra.txt > ktree.txt
+          git rev-parse HEAD:iso/initramfs HEAD:iso/initramfs.list HEAD:iso/kconfig.sh HEAD:iso/systools/testkernel.sh HEAD:iso/sys/rudolf-kexec.c HEAD:iso/sys/rudolf-verity.c HEAD:iso/sys/rudolf-unlock.c HEAD:iso/trusted-keys.txt HEAD:iso/boot/sb/rudolf-sb.crt HEAD:iso/firmware-extra.txt > ktree.txt
           sed -n 's/^kernel //p' rel/manifest.txt >> ktree.txt; cat ktree.txt
       - name: An earlier run's kernel (kernel_run=), when built from the same
         if: env.N_kernel_run != ''

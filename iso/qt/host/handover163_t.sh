@@ -15,6 +15,9 @@ W=$(mktemp -d); trap 'rm -rf $W' EXIT
 # the watchdog and the choice of system, from the start-up as it is; its drives in W
 awk '/^# ---- 1.6.3 \(docs\/plan-1.6.3.md Part 13, item 6/{f=1} /^# ---- new boot files staged/{f=0} f' "$IN" > $W/wd.sh
 awk '/^# ---- which system to start/{f=1} /^# the media check/{f=0} f' "$IN" > $W/ch.sh
+# (1.6.4 Part 4, step 1: the choice of system calls the start-up's praw and ho_initrd, the encrypted data partition's raw device and the
+#  handover's extra initramfs: taken from the start-up as they are)
+{ grep -E '^praw\(\) \{' "$IN"; awk '/^ho_initrd\(\) \{/{f=1} f{print} f&&/; }$/{exit}' "$IN"; } > $W/cr.sh
 ok "1. the watchdog and the choice of system are the start-up's" "$(grep -q '^own_build() {' $W/wd.sh && grep -q '^start_here() {' $W/wd.sh && grep -q 'rudolf-kexec' $W/ch.sh && echo 1)"
 mkdir -p $W/bin
 printf '#!/bin/sh\ncase "$1" in -v) echo "#1 SMP PREEMPT_DYNAMIC Sun Nov 30 02:20:18 UTC 2026";; -r) echo "6.18.9-rudolf";; esac\n' > $W/bin/uname; chmod +x $W/bin/uname
@@ -36,7 +39,7 @@ state() { printf 'good=%s\nprev=%s\nnext=%s\ntries=%s\nfailed=\n' "$1" "$2" "$3"
 run() { # run SLOT REC OFFREC: the watchdog, then the choice; prints SLOT= CMD=
 	sed "s#/mnt/persist#$W/p#g; s#/mnt/media#$W/m#g; s#/tmp/vmlinuz#$W/vmlinuz#g" $W/wd.sh > $W/wd2.sh
 	sed "s#/mnt/persist#$W/p#g; s#/mnt/media#$W/m#g; s#/tmp/vmlinuz#$W/vmlinuz#g; s#^official_check() {#official_check_real() {#; s#rudolf-kexec /#rudolf_kexec /#" $W/ch.sh > $W/ch2.sh
-	PATH=$W/bin:$PATH W=$W SLOT="$1" REC="$2" OFFREC="$3" sh -c ". $W/stub.sh; official_check() { RWHY=''; return 0; }
+	PATH=$W/bin:$PATH W=$W SLOT="$1" REC="$2" OFFREC="$3" sh -c ". $W/stub.sh; . $W/cr.sh; official_check() { RWHY=''; return 0; }
 		CMD='quiet splash'; [ -n \"\$REC\" ] && CMD=\"\$CMD rudolf.recovery=1\"; PERSIST=/dev/sda3; MEDIA=/dev/sda1; SB=1; OKEY=$W/okey
 		. $W/wd2.sh; . $W/ch2.sh; echo \"SLOT=\$SLOT\"; echo \"CMD=\$CMD\"" 2>>$W/err
 }

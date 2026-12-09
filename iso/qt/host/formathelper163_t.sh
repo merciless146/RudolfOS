@@ -81,6 +81,8 @@ echo /dev/${A}p1 > $T/etc/media; r=$(DR format $A fat32 quick X); o=$(cat $T/out
 ok "8. the drive Rudolf OS runs from: refused, unchanged" "$([ $r = 2 ] && [ "$(same)" = 1 ] && echo "$o" | grep -q 'running from' && echo 1)" "$r $o"
 echo /dev/${A}p1 > $T/etc/persist; r=$(DR format $A fat32 quick X); o=$(cat $T/out); rm $T/etc/persist
 ok "9. the drive holding this computer's RUDOLFDATA: refused, unchanged" "$([ $r = 2 ] && [ "$(same)" = 1 ] && echo "$o" | grep -q 'RUDOLFDATA' && echo 1)" "$r $o"
+echo /dev/mapper/rudolfdata > $T/etc/persist; echo /dev/${A}p1 > $T/etc/persist-raw; r=$(DR format $A fat32 quick X); o=$(cat $T/out); rm $T/etc/persist $T/etc/persist-raw
+ok "9b. (1.6.4 Part 4) the drive holding this computer's encrypted RUDOLFDATA (persist-raw; persist is then its mapping): refused, unchanged" "$([ $r = 2 ] && [ "$(same)" = 1 ] && echo "$o" | grep -q 'RUDOLFDATA' && echo 1)" "$r $o"
 r=$(DR format ${A}p1 fat32 quick X); o=$(cat $T/out); r2=$(DR format 'sd;a' fat32 quick X); r3=$(DR format sdz fat32 quick X); r4=$(DR format ../x fat32 quick X); r5=$(DR format LOOP0 fat32 quick X)
 ok "10. a partition, names that are not one, a disk the kernel does not have: refused, unchanged" "$([ $r = 2 ] && [ $r2 = 2 ] && [ $r3 = 2 ] && [ $r4 = 2 ] && [ $r5 = 2 ] && [ "$(same)" = 1 ] && echo "$o" | grep -q 'a partition' && echo 1)" "$r $r2 $r3 $r4 $r5 $o"
 o=""; for a in "fat32 quick TWELVECHARSX" "fat32 quick a*b" "fat32 quick a.b" "exfat quick TwelveChars1" "ext4 quick seventeen-chars-xx" "ntfs quick thirty-three-characters-long-name-x" "fat32 quick  lead" "fat32 quick trail " "fat32 quick -opt" "exfat quick caf$(printf '\303\251')" "ext4 quick a/b" "fat32 quick ''"; do

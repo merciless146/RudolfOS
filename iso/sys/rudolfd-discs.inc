@@ -10,7 +10,19 @@
  *                             (with no drive, "why" says what to check: the HP desktop's report, 2026-12-08)
  *   GET discs/toc?dev=srN     the disc's table of contents: {"ok":true,"dev","first","last","tracks":[{"n","audio","start",
  *                             "frames","seconds"}],"leadout","seconds"} (CD frames, 75 a second); 409 with no disc
- * The descriptor is kept only while the request runs; Part 18's reader (item 4) is handed one the same way. */
+ * The descriptor is kept only while the request runs.
+ * 1.6.4 (Part 18, item 4): the disc read and played by the confined reader (rudolf-discread.c), which the drives helper's
+ * disc-read starts as its own user on the drive (rudolfd never parses a disc, and never starts the reader itself: these
+ * requests stay in the narrow confinement, reaching the drive only through rudolf-rootd):
+ *   GET discs/info?dev=srN    the reader's account of the disc: a DVD-Video's titles (chapters, angles, length, audio and
+ *                             subtitle tracks, the main title, whether it is protected) or an audio CD's tracks (length,
+ *                             CD-Text's titles and performers); 409 with why when it can be neither
+ *   POST discs/link?dev=srN&title=T&chapter=C&audio=A | &track=N
+ *                             a link the media player's <video> or <audio> can use: {"ok":true,"url":"/dsc/ID","type"}
+ *                             (128 random bits; at most DSC_MAX of them, the oldest let go; gone at the next start)
+ *   /dsc/ID                   (no token, as Downloads' /dlf/ links; the desktop's processes only, as the page) the stream:
+ *                             a DVD's title as WebM (VP8, Opus), an audio CD's track as WAV, written by the reader straight
+ *                             into this connection; read once from the start (no ranges: a new chapter is a new link) */
 #include "rudolf-disc.h"
 static int disc_dev_ok(const char *d)
 {
@@ -40,8 +52,116 @@ static int disc_fd(const char *dev, char *err, size_t en)
 	if (fd < 0) snprintf(err, en, "%s", k > 0 && *b ? b : st < 0 ? "the drives helper could not be reached" : "the drive could not be opened");
 	return fd;
 }
+#define DSC_DIR RUN "/dsc"
+#define DSC_MAX 32
+/* a number of 1 to 3 digits within lo..hi, else -1 */
+static int disc_num(const char *s, int lo, int hi)
+{
+	if (!s || !*s || strlen(s) > 3 || strspn(s, "0123456789") != strlen(s)) return -1;
+	int v = atoi(s); return v < lo || v > hi ? -1 : v;
+}
+/* an unnamed file in rudolfd's run folder (never a pipe: rudolfd waits for the helper before it reads, and a pipe that fills
+   would stall the reader and this request together); -1 when none can be made */
+static int disc_tmp(void)
+{
+	mkdir(DSC_DIR, 0700);
+	int f = open(DSC_DIR, O_TMPFILE | O_RDWR | O_CLOEXEC, 0600);
+	if (f >= 0) return f;
+	char t[] = DSC_DIR "/.out-XXXXXX"; f = mkostemp(t, O_CLOEXEC); if (f >= 0) unlink(t);
+	return f;
+}
+/* the reader run through the drives helper: its answer into out; its first line of notes into why (rc: the status) */
+static int disc_reader(const char *const av[], int out, char *why, size_t wn)
+{
+	snprintf(why, wn, "the disc could not be read");
+	int ef = disc_tmp(); if (ef < 0) return -1;
+	int nul = root_null(), st = root_call(av, nul >= 0 ? nul : 0, out, ef);
+	if (nul >= 0) close(nul);
+	/* the reason: the helper's refusal, or the reader's last note (it says why it stopped last; the reader writes at most
+	   21 notes, so they fit here) */
+	char b[8192]; ssize_t k = pread(ef, b, sizeof b - 1, 0); close(ef);
+	if (k > 0) {
+		b[k] = 0; while (k && (b[k - 1] == '\n' || b[k - 1] == '\r')) b[--k] = 0;
+		char *l = strrchr(b, '\n'); l = l ? l + 1 : b;
+		const char *m = !strncmp(l, "refused: ", 9) ? l + 9 : !strncmp(l, "discread: ", 10) ? l + 10 : l;
+		if (*m) snprintf(why, wn, "%s", m);
+	} else if (st < 0) snprintf(why, wn, "the drives helper could not be reached");
+	return st;
+}
+static void disc_info(struct req *r, const char *dev)
+{
+	int of = disc_tmp(); if (of < 0) { reply_err(r->fd, 500, "no room for the disc's account"); return; }
+	const char *av[] = { "drives", "disc-read", dev, "info", NULL }; char why[400];
+	int st = disc_reader(av, of, why, sizeof why);
+	static char o[1 << 20]; ssize_t n = pread(of, o, sizeof o - 1, 0); close(of);
+	if (n < 0) n = 0;
+	while (n && (o[n - 1] == '\n' || o[n - 1] == '\r')) n--;
+	o[n] = 0;
+	if (st != 0 || n < 2 || o[0] != '{') { reply_err(r->fd, 409, why); return; }
+	if (!strncmp(o, "{\"ok\":false", 11)) { reply(r->fd, 409, "application/json", o, (size_t)n, NULL); return; }
+	reply(r->fd, 200, "application/json", o, (size_t)n, NULL);
+}
+static void disc_link(struct req *r, const char *dev)
+{
+	char *ts = qparam(r->query, "title"), *cs = qparam(r->query, "chapter"), *as = qparam(r->query, "audio"), *ks = qparam(r->query, "track");
+	char line[64]; const char *type;
+	if (ks && *ks) {
+		int k = disc_num(ks, 1, 99); if (k < 0) { reply_err(r->fd, 400, "bad track"); return; }
+		snprintf(line, sizeof line, "%s play-cd %d\n", dev, k); type = "audio/wav";
+	} else {
+		int t = disc_num(ts, 1, 99), c = cs && *cs ? disc_num(cs, 1, 999) : 1, a = as && *as ? disc_num(as, 0, 8) : 0;
+		if (t < 0 || c < 0 || a < 0) { reply_err(r->fd, 400, "bad title, chapter or audio track"); return; }
+		snprintf(line, sizeof line, "%s play-dvd %d %d %d\n", dev, t, c, a); type = "video/webm";
+	}
+	mkdir(DSC_DIR, 0700);
+	/* at most DSC_MAX links: the oldest let go */
+	DIR *d = opendir(DSC_DIR); char old[80] = ""; time_t ot = 0; int nl = 0;
+	for (struct dirent *e; d && (e = readdir(d));) {
+		if (strlen(e->d_name) != 32) continue;
+		char p[128]; struct stat st; snprintf(p, sizeof p, DSC_DIR "/%s", e->d_name);
+		if (stat(p, &st)) continue;
+		nl++; if (!old[0] || st.st_mtime < ot) { snprintf(old, sizeof old, "%s", e->d_name); ot = st.st_mtime; }
+	}
+	if (d) closedir(d);
+	if (nl >= DSC_MAX && old[0]) { char p[128]; snprintf(p, sizeof p, DSC_DIR "/%s", old); unlink(p); }
+	unsigned char rb[16]; char id[33]; int rf = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+	if (rf < 0 || read(rf, rb, 16) != 16) { if (rf >= 0) close(rf); reply_err(r->fd, 500, "no randomness"); return; }
+	close(rf); for (int i = 0; i < 16; i++) sprintf(id + i * 2, "%02x", rb[i]);
+	char lf[128]; snprintf(lf, sizeof lf, DSC_DIR "/%s", id);
+	if (write_str(lf, line)) { reply_err(r->fd, 500, "the link could not be kept"); return; }
+	str s = {0}; sadd(&s, "{\"ok\":true,\"url\":\"/dsc/%s\",\"type\":\"%s\"}", id, type); reply_json(r->fd, &s);
+}
+/* /dsc/ID: the stream (the desktop's processes only, checked by the caller) */
+static void disc_stream(struct req *r, const char *id)
+{
+	if (strlen(id) != 32 || strspn(id, "0123456789abcdef") != 32) { reply_err(r->fd, 404, "not found"); return; }
+	char lf[128]; snprintf(lf, sizeof lf, DSC_DIR "/%s", id);
+	char *l = slurp(lf, NULL); if (!l) { reply_err(r->fd, 404, "not found"); return; }
+	char dev[8] = "", op[12] = ""; int a1 = 0, a2 = 0, a3 = 0;
+	int n = sscanf(l, "%7s %11s %d %d %d", dev, op, &a1, &a2, &a3); free(l);
+	char s1[8], s2[8], s3[8]; snprintf(s1, sizeof s1, "%d", a1); snprintf(s2, sizeof s2, "%d", a2); snprintf(s3, sizeof s3, "%d", a3);
+	const char *av[8] = { "drives", "disc-read", dev, op, s1, NULL }; const char *type;
+	if (!disc_dev_ok(dev)) { reply_err(r->fd, 404, "not found"); return; }
+	if (!strcmp(op, "play-cd") && n == 3 && a1 >= 1 && a1 <= 99) type = "audio/wav";
+	else if (!strcmp(op, "play-dvd") && n == 5 && a1 >= 1 && a1 <= 99 && a2 >= 1 && a2 <= 999 && a3 >= 0 && a3 <= 8) { av[5] = s2; av[6] = s3; av[7] = NULL; type = "video/webm"; }
+	else { reply_err(r->fd, 404, "not found"); return; }
+	/* (read from the start only: the page's first request asks bytes=0-, and a seek in the stream cannot be answered) */
+	if (r->range[0] && strncmp(r->range, "bytes=0-", 8)) { const char h[] = "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"; send_all(r->fd, h, sizeof h - 1); return; }
+	char h[256]; int hl = snprintf(h, sizeof h, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n", type);
+	send_all(r->fd, h, (size_t)hl);
+	if (!strcmp(r->method, "HEAD")) return;
+	char why[400]; int st = disc_reader(av, r->fd, why, sizeof why);
+	if (st != 0) fprintf(stderr, "rudolfd: /dsc/: the disc reader stopped (%d): %s\n", st, why);
+}
 static void api_discs(struct req *r, const char *what, int post)
 {
+	if (!strcmp(what, "info") || !strcmp(what, "link")) {
+		if (post != !strcmp(what, "link")) { reply_err(r->fd, 405, post ? "GET (a disc is only read)" : "POST (it makes a link)"); return; }
+		char *dev = qparam(r->query, "dev");
+		if (!disc_dev_ok(dev)) { reply_err(r->fd, 400, "bad disc drive"); return; }
+		if (post) disc_link(r, dev); else disc_info(r, dev);
+		return;
+	}
 	if (strcmp(what, "toc")) { reply_err(r->fd, 404, "unknown API"); return; }
 	if (post) { reply_err(r->fd, 405, "GET (a disc is only read)"); return; }
 	char *dev = qparam(r->query, "dev");

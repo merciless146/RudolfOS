@@ -7,6 +7,14 @@
  *   drives eject DEV               every partition of the drive unmounted, the drive let go (devplug eject)
  *   drives info DISK               what Rudolf OS a stick has (mkstick.sh --info)
  *   drives install DISK [IMAGE] [--sha=HEX]           install.sh: Rudolf OS onto DISK (erased)
+ *   drives install-encrypt DISK [IMAGE] [--sha=HEX]   (1.6.4 Part 4) the same, with RUDOLFDATA encrypted (install.sh --encrypt): the
+ *                                     passphrase on standard input, its first line, never an argument; handed on to the script
+ *   drives crypt-recovery-show        (1.6.4 Part 4) the new drive's recovery key, which the install just made (memory only), shown
+ *   drives crypt-test-recovery [PART] the recovery key on standard input tried: PART, the partition the installer just encrypted
+ *                                     (the installer's last page); none, the running system's own RUDOLFDATA (Settings)
+ *   drives crypt-passphrase           the running system's RUDOLFDATA's passphrase changed (the current passphrase or the
+ *                                     recovery key, a newline, the new one, on standard input)
+ *                                     (these three: drives-home's own modes, rudolfd-crypt.inc, which checks everything again)
  *   drives bootfiles-write DISK [IMAGE] [--sha=HEX]   bootfiles.sh write: only the boot files in front of RUDOLFDATA
  *   drives bootfiles-stage IMAGE [--sha=HEX]          bootfiles.sh stage: new boot files for this drive, next start
  *   drives mkstick DISK [IMAGE] [0|1] [--sha=HEX]     mkstick.sh: a Rudolf OS USB stick (erased)
@@ -59,6 +67,10 @@
  *                                     output, which must be a socket (rudolfd's socket pair): the one way an account's request
  *                                     reads a disc, as no account is in the drive's group (rudolfd's discs/toc; the confined
  *                                     reader, Part 18 item 4). Nothing else is opened; the drive is not locked
+ *   drives disc-read DEV info|play-dvd T C A|play-cd N|confine-test   1.6.4 (Part 18, item 4): the drive opened as by disc-open, and the
+ *                                     confined reader (rudolf-discread) started on it as its own user (discread, 953), with
+ *                                     the drive its descriptor 3 and this helper's standard output its answer (rudolfd's
+ *                                     discs/info and the page's /dsc/ stream); its exit status is the helper's
  *   drives format DISK fat32|exfat|ntfs|ext4 quick|zero LABEL [rescue]   format.sh: DISK erased and made one empty drive
  *                                     (one partition, the file system named LABEL); only a removable drive, never the one
  *                                     Rudolf OS runs from or holding this computer's RUDOLFDATA or the EFI system partition it
@@ -85,6 +97,7 @@
 #include <ctype.h>
 #include <sys/mount.h>
 #include <grp.h>
+#include <sys/prctl.h>
 #include <dirent.h>
 #include <arpa/inet.h>
 #include <stdint.h>
@@ -491,28 +504,71 @@ static int disc_node_ok(const struct stat *st)
 #endif
 	return S_ISBLK(st->st_mode) && major(st->st_rdev) == 11;
 }
-static int disc_open(const char *dev)
+/* the drive opened read-only after every check above, or -1 (said) */
+static int disc_open_checked(const char *dev, int *rc)
 {
 	char p[PATH_MAX], t[16] = ""; struct stat st;
-	if (!disc_name_ok(dev)) return refuse("a disc drive's name that is not one", dev);
+	if (!disc_name_ok(dev)) { *rc = refuse("a disc drive's name that is not one", dev); return -1; }
 	snprintf(p, sizeof p, "%s/block/%s/device/type", SYSFS, dev);
-	FILE *f = fopen(p, "r"); if (!f) return gone("a disc drive the kernel does not have");
+	FILE *f = fopen(p, "r"); if (!f) { *rc = gone("a disc drive the kernel does not have"); return -1; }
 	if (!fgets(t, sizeof t, f)) t[0] = 0;
 	fclose(f);
-	if (atoi(t) != 5 || t[0] != '5') return refuse("a drive that is not a DVD or CD drive", dev);
-	if (fstat(1, &st) || !S_ISSOCK(st.st_mode)) return refuse("a disc handed to something that is not a socket", dev);
+	if (atoi(t) != 5 || t[0] != '5') { *rc = refuse("a drive that is not a DVD or CD drive", dev); return -1; }
 	snprintf(p, sizeof p, "%s/%s", DEVDIR, dev);
 	int fd = open(p, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW | O_NOCTTY);
-	if (fd < 0) { fprintf(stderr, "the drive could not be opened: %s\n", strerror(errno)); return 1; }
-	if (fstat(fd, &st) || !disc_node_ok(&st)) { close(fd); return refuse("a device file that is not a disc drive's", dev); }
+	if (fd < 0) { fprintf(stderr, "the drive could not be opened: %s\n", strerror(errno)); *rc = 1; return -1; }
+	if (fstat(fd, &st) || !disc_node_ok(&st)) { close(fd); *rc = refuse("a device file that is not a disc drive's", dev); return -1; }
+	return fd;
+}
+static int disc_open(const char *dev)
+{
+	struct stat st; int rc = 0;
+	if (fstat(1, &st) || !S_ISSOCK(st.st_mode)) return refuse("a disc handed to something that is not a socket", dev);
+	int fd = disc_open_checked(dev, &rc); if (fd < 0) return rc;
 	int r = rr_send(1, "D", 1, &fd, 1); close(fd);
 	if (r) { fprintf(stderr, "the drive could not be handed over: %s\n", strerror(errno)); return 1; }
 	return 0;
 }
 
+/* 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): disc-read DEV info | play-dvd T C A | play-cd N | confine-test. The drive opened as disc-open
+   opens it, then this helper becomes the confined reader (rudolf-discread): the drive its descriptor 3, standard output and
+   errors kept (rudolfd's: the page's connection, or a pipe), nothing else open, as its own user (discread, 953: no group,
+   so not the cdrom group either; no capabilities; no_new_privs), with no environment. The reader confines itself further
+   before it reads the disc (rudolf-discread.c). Its exit status is this helper's. */
+#define DISCREAD rr_env("RR_TEST_DISCREAD", "/usr/lib/rudolf/rudolf-discread")
+static int disc_num(const char *s, int lo, int hi)
+{
+	if (!s || !*s || strlen(s) > 3 || strspn(s, "0123456789") != strlen(s)) return -1;
+	int v = atoi(s); return v < lo || v > hi ? -1 : v;
+}
+static int disc_read(char **a, int n)
+{
+	const char *dev = a[0], *op = n > 1 ? a[1] : "";
+	int args_ok = !strcmp(op, "info") || !strcmp(op, "confine-test") ? n == 2
+		: !strcmp(op, "play-dvd") ? n == 5 && disc_num(a[2], 1, 99) > 0 && disc_num(a[3], 1, 999) > 0 && disc_num(a[4], 0, 8) >= 0
+		: !strcmp(op, "play-cd") ? n == 3 && disc_num(a[2], 1, 99) > 0 : 0;
+	if (!args_ok) return refuse("a disc reader's request that is not one", op);
+	int rc = 0, fd = disc_open_checked(dev, &rc); if (fd < 0) return rc;
+	if (fd != 3) { if (dup2(fd, 3) != 3) { close(fd); fprintf(stderr, "the drive could not be handed to the reader\n"); return 1; } close(fd); }
+	else if (fcntl(3, F_SETFD, 0)) return 1;
+	for (int f = 4; f < 1024; f++) close(f);
+	uid_t u = (uid_t)atoi(rr_env("RR_TEST_DISCREAD_UID", "953"));   /* (discread: etc/passwd, iso/mkrootfs.sh) */
+	if (setgroups(0, NULL) || setresgid(u, u, u) || setresuid(u, u, u) || getuid() != u || geteuid() != u) { fprintf(stderr, "the reader could not be given its own user: %s\n", strerror(errno)); return 1; }
+	if (u != 0 && (setuid(0) == 0 || seteuid(0) == 0)) { fprintf(stderr, "root could be taken back: not starting the reader\n"); return 1; }
+	if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)) return 1;
+	char *av[6] = { "rudolf-discread", (char *)op, NULL }; for (int i = 2; i < n && i < 5; i++) av[i] = a[i]; av[n < 5 ? n : 5] = NULL;
+	char *env[] = { NULL, NULL };
+#ifdef RR_TEST
+	if (*rr_env("RR_TEST_DISC_FILE", "")) env[0] = "RUDOLF_DISCREAD_TEST=1";
+#endif
+	execve(DISCREAD, av, env);
+	fprintf(stderr, "the disc reader could not be started: %s\n", strerror(errno));
+	return 1;
+}
+
 int main(int argc, char **argv)
 {
-	if (argc < 2) { fprintf(stderr, "usage: drives mount|umount|eject|disc-open|info|format-info|format|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|home-usage|web-mount|bring-* ...\n"); return 2; }
+	if (argc < 2) { fprintf(stderr, "usage: drives mount|umount|eject|disc-open|disc-read|info|format-info|format|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|home-usage|web-mount|bring-* ...\n"); return 2; }
 	const char *op = argv[1];
 	/* --sha=HEX, wherever it is; the other arguments in order */
 	const char *sha = NULL; char *a[9]; int n = 0;
@@ -537,6 +593,7 @@ int main(int argc, char **argv)
 		char *s[] = { (char *)op, a[0], NULL }; return run_script("devplug", s, NULL);
 	}
 	if (!strcmp(op, "disc-open")) { if (sha || n != 1) return refuse("arguments for a disc drive", op); return disc_open(a[0]); }   /* (1.6.4 Part 18) */
+	if (!strcmp(op, "disc-read")) { if (sha || n < 2 || n > 5) return refuse("arguments for a disc drive", op); return disc_read(a, n); }   /* (1.6.4 Part 18, item 4) */
 	if (!strcmp(op, "ext-window")) {   /* (1.6.3 Part 7 step 3) */
 		if (sha) return refuse("a checksum for a Chromium window", op);
 		if (n != 3 || (strcmp(a[1], "0") && strcmp(a[1], "1"))) return refuse("the wrong arguments for a Chromium window", op);
@@ -623,7 +680,19 @@ int main(int argc, char **argv)
 		rr_health("disk", "Make Rudolf OS larger: its partition is being grown (%s)", !strcmp(a[0], "max") ? "into all the free space after it" : a[0]);
 		char *s[] = { "apply", a[0], NULL }; return run_script("grow.sh", s, NULL);
 	}
-	if (!strcmp(op, "install") || !strcmp(op, "bootfiles-write") || !strcmp(op, "mkstick")) {
+	/* 1.6.4 (docs/plan-1.6.4.md Part 4, step 2): the encryption helper's modes rudolfd asks for; drives-home (rudolfd-crypt.inc)
+	   checks the partition again (the installer's record, or the one under /persist's mapping) and reads the key itself */
+	if (!strcmp(op, "crypt-recovery-show") || !strcmp(op, "crypt-test-recovery") || !strcmp(op, "crypt-passphrase")) {
+		if (sha) return refuse("a checksum for the encryption", op);
+		int one = !strcmp(op, "crypt-test-recovery");
+		if (n > one) return refuse("arguments for the encryption", a[0]);
+		if (n == 1 && !rr_dev_ok(a[0], 32)) return refuse("a partition name that is not one", a[0]);
+		char path[PATH_MAX]; snprintf(path, sizeof path, "%s/drives-home", ROOTDIR);
+		char *argv2[] = { "drives-home", (char *)op, n == 1 ? a[0] : NULL, NULL }, *env[] = { RR_PATH, NULL };
+		execve(path, argv2, env); fprintf(stderr, "drives-home could not be started: %s\n", strerror(errno));
+		printf("the encryption helper could not be started (drives-home did not start)\n"); return 5;
+	}
+	if (!strcmp(op, "install") || !strcmp(op, "install-encrypt") || !strcmp(op, "bootfiles-write") || !strcmp(op, "mkstick")) {
 		int stick = !strcmp(op, "mkstick");
 		if (n < 1 || n > (stick ? 3 : 2) || !rr_dev_ok(a[0], 16)) return refuse("a disk name that is not one", n ? a[0] : "");
 		if (!is_disk(a[0])) return gone("a disk the kernel does not have");
@@ -631,9 +700,11 @@ int main(int argc, char **argv)
 		else if (n > 1 && *a[1] && !image_ok(a[1], img, sizeof img)) return refuse("an image that is not a file in the home folder", a[1]);
 		const char *files = n > 2 ? a[2] : "0"; if (strcmp(files, "0") && strcmp(files, "1")) return refuse("a files choice that is not 0 or 1", files);
 		char d[64]; snprintf(d, sizeof d, "/dev/%s", a[0]);
-		rr_health("disk", "%s: %s is being written%s%.200s", stick ? "Make a stick" : !strcmp(op, "install") ? "Install" : "Replace the boot files", d, *img ? " from " : "", img);
+		rr_health("disk", "%s: %s is being written%s%.200s", stick ? "Make a stick" : !strcmp(op, "install") ? "Install" : !strcmp(op, "install-encrypt") ? "Install (encrypted)" : "Replace the boot files", d, *img ? " from " : "", img);
 		if (stick) { char *s[] = { d, img, (char *)files, NULL }; return run_script("mkstick.sh", s, sha); }
 		if (!strcmp(op, "install")) { char *s[] = { d, *img ? img : NULL, NULL }; return run_script("install.sh", s, sha); }
+		/* (1.6.4 Part 4: the passphrase stays on standard input, the script's first read; never an argument or the environment) */
+		if (!strcmp(op, "install-encrypt")) { char *s[] = { "--encrypt", d, *img ? img : NULL, NULL }; return run_script("install.sh", s, sha); }
 		char *s[] = { "write", d, img, NULL }; return run_script("bootfiles.sh", s, sha);
 	}
 	return refuse("an unknown action", op);

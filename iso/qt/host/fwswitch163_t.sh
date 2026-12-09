@@ -14,6 +14,9 @@ HERE=$(cd "$(dirname "$0")" && pwd); IN=$HERE/../../initramfs/init; LIB=$HERE/..
 N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1${3:+ - $3}"; F=$((F+1)); fi; }
 W=$(mktemp -d); trap 'rm -rf $W' EXIT
 awk '/^med_blk\(\) \{/{f=1} f{print} /^med_data\(\) \{/{exit}' "$IN" | grep '^med_disk()' > $W/md.sh
+# (1.6.4 Part 4, step 1: the choice of system calls the start-up's praw and ho_initrd, the encrypted data partition's raw device and the
+#  handover's extra initramfs: taken from the start-up as they are)
+{ grep -E '^praw\(\) \{' "$IN"; awk '/^ho_initrd\(\) \{/{f=1} f{print} f&&/; }$/{exit}' "$IN"; } > $W/cr.sh
 awk '/^# ---- 1.6.3 \(docs\/plan-1.6.3.md Part 13, item 6/{f=1} /^# ---- new boot files staged/{f=0} f' "$IN" > $W/wd.sh
 awk '/^# ---- which system to start/{f=1} /^# the media check/{f=0} f' "$IN" > $W/ch.sh
 ok "1. the switch and the choice of system are the start-up's" "$(grep -q '^fw_switch() {' $W/wd.sh && grep -q 'fw_switch "\$FWT"' $W/ch.sh && grep -q '^med_disk()' $W/md.sh && echo 1)"
@@ -45,7 +48,7 @@ state() { printf 'good=%s\nprev=%s\nnext=%s\ntries=%s\nfailed=\n' "$1" "$2" "$3"
 run() { # run [ENTRY] [REC]: the start-up's sections; prints SLOT= CMD=
 	E=${1-rudolf-start.conf}
 	for f in wd ch; do sed "s#/mnt/persist#$W/p#g; s#/mnt/media#$W/m#g; s#/tmp/vmlinuz#$W/vmlinuz#g; s#/tmp/fwe#$W/esp#g; s#rudolf-kexec /#rudolf_kexec /#; s#echo 3 > /proc/sys/vm/drop_caches#true#; s#\[ -b \"\$_bp\" \]#[ -n \"\$_bp\" ]#g; s#\[ -d /sys/firmware/efi \]#true#; s#^official_check() {#official_check_real() {#" $W/$f.sh > $W/${f}2.sh; done
-	PATH=$W/bin:$PATH W=$W ENTRY="$E" REC="$2" FREEK=$FREEK sh -c ". $W/stub.sh; . $W/md.sh; official_check() { RWHY=''; return 0; }
+	PATH=$W/bin:$PATH W=$W ENTRY="$E" REC="$2" FREEK=$FREEK sh -c ". $W/stub.sh; . $W/md.sh; . $W/cr.sh; official_check() { RWHY=''; return 0; }
 		CMD='quiet splash'; [ -n \"\$REC\" ] && CMD=\"\$CMD rudolf.recovery=1\"; PERSIST=/dev/sda3; MEDIA=\${MEDIAD:-/dev/sda}; SB=1; SLOT=''
 		. $W/wd2.sh; . $W/ch2.sh; echo \"SLOT=\$SLOT\"; echo \"CMD=\$CMD\"" 2>>$W/err
 }

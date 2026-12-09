@@ -39,7 +39,7 @@ has rudolf.sb=1 && SB=1   # a kernel started by kexec from a Secure Boot start
 # with Secure Boot on, the kernel is locked down before anything else runs: no unsigned modules or kernels, no
 # writing to kernel memory (mainline Linux leaves this to the start-up)
 if [ $SB = 1 ]; then mount -t securityfs securityfs /sys/kernel/security 2>/dev/null; echo integrity > /sys/kernel/security/lockdown 2>/dev/null; fi
-fail() { keeplog "stopped"; if [ $SB = 1 ]; then say "Press Enter to restart."; read x < /dev/console; sync; reboot -f; fi; exec sh; }
+fail() { keeplog "stopped"; ho_forget; if [ $SB = 1 ]; then say "Press Enter to restart."; read x < /dev/console; sync; reboot -f; fi; exec sh; }
 # the UEFI boot menu (systemd-boot) says which entry was started; its options are not taken from the menu, so
 # that nobody can add their own (Secure Boot)
 ENTRY=$(efv LoaderEntrySelected-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f | tr -d '\000')
@@ -120,7 +120,12 @@ med_blk() { [ -b "$1" ]; }
 med_disk() { case "$1" in /dev/nvme*p[0-9]*|/dev/mmcblk*p[0-9]*|/dev/loop*p[0-9]*) echo "${1%p[0-9]*}";; /dev/[sv]d[a-z][0-9]*) echo "${1%%[0-9]*}";; *) echo "$1";; esac; }
 med_data() { case "$1" in /dev/sr*) return 1;; esac; D=$(med_disk "$1"); case "$D" in *[0-9]) P3=${D}p3;; *) P3=${D}3;; esac
 	[ -b "$P3" ] && [ "$(blkid "$P3" 2>/dev/null | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p')" = RUDOLFDATA ] && return 0
+	luks_of "$1" >/dev/null && return 0   # (1.6.4 Part 4: an encrypted RUDOLFDATA, not yet opened)
 	part_lbl "$D" RUDOLFDATA >/dev/null; }   # (1.6.3 Part 12: beside another system, RUDOLFDATA has another number)
+# 1.6.4 (docs/plan-1.6.4.md Part 4): luks_of DEV: the encrypted RUDOLFDATA (a LUKS2 volume labelled RUDOLFDATA: rudolf-unlock
+# probe) on DEV's drive, partition 3 first (Install here), then the others (beside another system); nothing when it has none
+luks_of() { case "$1" in /dev/sr*|"") return 1;; esac; _ld=$(med_disk "$1"); case "$_ld" in *[0-9]) _l3=${_ld}p3;; *) _l3=${_ld}3;; esac
+	for _lq in $_l3 $(parts_of "$_ld"); do [ -b "$_lq" ] && rudolf-unlock probe "$_lq" >/dev/null 2>&1 && { echo "$_lq"; return 0; }; done; return 1; }
 find_media() {
 	# partitions before whole disks
 	FOUND=""
@@ -185,6 +190,7 @@ disk_of() { case "$1" in /dev/nvme*p[0-9]*|/dev/mmcblk*p[0-9]*|/dev/loop*p[0-9]*
 part3() { case "$1" in *[0-9]) echo "${1}p3";; *) echo "${1}3";; esac; }
 is_data() { [ -b "$1" ] && [ "$(blkid "$1" 2>/dev/null | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p')" = RUDOLFDATA ]; }
 choose_persist() {
+	[ -n "$CRYPT_MAP" ] && { echo "$CRYPT_MAP"; return; }   # (1.6.4 Part 4: the start drive's, opened above)
 	U=$(echo " $CMD " | sed -n 's/.* rudolf\.persist=\([^ ]*\) .*/\1/p')
 	if [ -n "$SLOT" ] && [ -n "$U" ]; then findfs "UUID=$U" 2>/dev/null && return; fi
 	if [ -n "$SLOT" ]; then findfs LABEL=RUDOLFDATA 2>/dev/null; return; fi
@@ -192,6 +198,43 @@ choose_persist() {
 		part_lbl "$D" RUDOLFDATA && return;; esac   # (1.6.3 Part 12: beside another system)
 	findfs LABEL=RUDOLFDATA 2>/dev/null
 }
+# ---- 1.6.4 (docs/plan-1.6.4.md Part 4, items 2 to 4): full-disk encryption. An encrypted RUDOLFDATA (LUKS2, labelled
+# RUDOLFDATA: Install here's, chosen at install, off by default) on the drive this start came from is opened here, once,
+# before anything on it is read -- the system slots, the saved data, swap and the logs are all inside it; the disc image in
+# front of it (signed, not secret) and the EFI system partition stay as they are. rudolf-unlock (its own static program: it
+# runs before any library exists) asks on the console for the passphrase or the recovery key, as often as it takes: a wrong
+# one opens nothing and mounts nothing. A kernel this start-up hands over to (an update's, the official recovery system's)
+# gets the volume key in an extra initramfs of its own (/etc/rudolf-volkey there: checked against the volume's header, then
+# removed), so it starts with no second prompt; nothing of the key is left when the system starts (ho_forget). Only the start
+# drive's volume is opened: a stick started on an encrypted computer runs its own files and is never asked about the
+# computer's (except in Recovery mode from a stick, which asks: below). Each account's fscrypt folder is inside, as before.
+CRYPT_RAW=""; CRYPT_MAP=""
+ho_forget() { [ -f /tmp/ho-initrd ] && dd if=/dev/zero of=/tmp/ho-initrd bs=4096 count=$((($(stat -c %s /tmp/ho-initrd 2>/dev/null || echo 0) + 4095) / 4096)) conv=notrunc 2>/dev/null
+	rm -f /tmp/ho-initrd /etc/rudolf-volkey; rudolf-unlock forget 2>/dev/null; }
+# ho_initrd: the extra initramfs for a handover (the volume key, when one is open, after /etc/rudolf-kexec-initrd if any)
+ho_initrd() { if [ -s /tmp/rudolf-volkey.cpio ]; then { [ -s /etc/rudolf-kexec-initrd ] && cat /etc/rudolf-kexec-initrd; cat /tmp/rudolf-volkey.cpio; } > /tmp/ho-initrd && chmod 600 /tmp/ho-initrd && echo /tmp/ho-initrd
+	elif [ -s /etc/rudolf-kexec-initrd ]; then echo /etc/rudolf-kexec-initrd; fi; }
+# open_data PART: PART opened as /dev/mapper/rudolfdata (the key handed over, else the prompt); 0, else a status and its words said
+open_data() {
+	_r=1
+	if [ -s /etc/rudolf-volkey ]; then rudolf-unlock key "$1" rudolfdata /etc/rudolf-volkey 2>>/tmp/initramfs.log; _r=$?
+		[ $_r = 0 ] && note "encrypted RUDOLFDATA $1 opened with the key handed over" || note "the key handed over did not open $1 ($_r): asking"; fi
+	rm -f /etc/rudolf-volkey
+	if [ $_r != 0 ]; then clear > /dev/console 2>/dev/null; rudolf-unlock open "$1" rudolfdata 2>>/tmp/initramfs.log; _r=$?; fi
+	[ $_r = 0 ] && { CRYPT_RAW=$1; CRYPT_MAP=/dev/mapper/rudolfdata; return 0; }
+	return $_r
+}
+if ! has rudolf.nopersist=1 && [ ! -e /dev/mapper/rudolfdata ] && _q=$(luks_of "$MEDIA"); then
+	open_data "$_q" || { _r=$?; case $_r in
+		2) say "Rudolf OS: this computer's drive is encrypted, but its encryption header cannot be read by this start-up ($_q).";;
+		3) say "Rudolf OS: this computer's drive is encrypted, and it was not opened (no key was typed).";;
+		*) say "Rudolf OS: this computer's drive is encrypted; its key is right, but it could not be opened ($_q).";; esac
+		say "Nothing on it was changed. Restart to try again, or start from a Rudolf OS USB stick and choose Recovery mode."
+		note "encrypted RUDOLFDATA $_q not opened ($_r)"; fail; }
+fi
+rm -f /etc/rudolf-volkey
+# praw: the partition PERSIST is on (an encrypted one's own partition, not its mapping): which drive it is
+praw() { if [ -n "$CRYPT_MAP" ] && [ "$PERSIST" = "$CRYPT_MAP" ]; then echo "$CRYPT_RAW"; else echo "$PERSIST"; fi; }
 PERSIST=""
 if ! has rudolf.nopersist=1; then
 	P=$(choose_persist)
@@ -212,7 +255,7 @@ if ! has rudolf.nopersist=1; then
 	HINT=$(echo " $CMD " | sed -n 's/.* rudolf\.persist=\([^ ]*\) .*/\1/p')
 	if [ -n "$SLOT" ] && { [ -z "$HINT" ] || ! slot_here; }; then
 		[ -n "$PERSIST" ] && umount /mnt/persist; PERSIST=""; BEST=""; BS=-1
-		for P in /dev/nvme?n?p3 /dev/mmcblk?p3 /dev/vd?3 /dev/sd?3 $(more_data); do
+		for P in $CRYPT_MAP /dev/nvme?n?p3 /dev/mmcblk?p3 /dev/vd?3 /dev/sd?3 $(more_data); do
 			is_data "$P" || continue
 			mount -t ext4 -o rw,noatime "$P" /mnt/persist 2>/dev/null || continue
 			if slot_here; then
@@ -222,7 +265,7 @@ if ! has rudolf.nopersist=1; then
 			umount /mnt/persist
 		done
 		[ -n "$BEST" ] && mount -t ext4 -o rw,noatime "$BEST" /mnt/persist 2>/dev/null && PERSIST=$BEST
-		[ -z "$PERSIST" ] && for P in /dev/nvme?n?p3 /dev/mmcblk?p3 /dev/vd?3 /dev/sd?3 $(more_data); do
+		[ -z "$PERSIST" ] && for P in $CRYPT_MAP /dev/nvme?n?p3 /dev/mmcblk?p3 /dev/vd?3 /dev/sd?3 $(more_data); do
 			is_data "$P" || continue
 			mount -t ext4 -o rw,noatime "$P" /mnt/persist 2>/dev/null || continue
 			[ -e /mnt/persist/os/system/$SLOT/complete ] && { PERSIST=$P; break; }
@@ -233,7 +276,7 @@ if ! has rudolf.nopersist=1; then
 	# 1.3.1: and the Rudolf OS image on the same drive (a slot may take unchanged layers from it), not another
 	# Rudolf OS drive that happens to be plugged in, when the disc's kernel did not say which (older boot files)
 	if [ -n "$SLOT" ] && [ -z "$MDEV" ] && [ -n "$PERSIST" ]; then
-		D=$(disk_of "$PERSIST"); case "$D" in *[0-9]) PM=${D}p1;; *) PM=${D}1;; esac
+		D=$(disk_of "$(praw)"); case "$D" in *[0-9]) PM=${D}p1;; *) PM=${D}1;; esac
 		[ -b "$PM" ] || { inst_layout "$D" && PM=$D; }
 		_im=$(iso_on "$D") && PM=$_im   # (1.6.3 Part 12: beside another system, its RUDOLFMEDIA; partition 1 is the other's)
 		if [ "$PM" != "$MEDIA" ] && [ -b "$PM" ]; then
@@ -320,8 +363,8 @@ fw_own() { case "$1" in a|b|disc) own_build "$(fw_kern $1)";; *) return 1;; esac
 # the kept file is whole (its sha256) and carries that system's kernel
 fw_ok() { _f=$(fw_file "$1"); _k=$(fw_kern "$1"); [ -n "$_f" ] && [ -s "$_f" ] && [ -s "$_f.sha256" ] && [ "$(sha256sum "$_f" | cut -c1-64)" = "$(cut -c1-64 "$_f.sha256")" ] \
 	&& _v=$(kver "$_k") && [ -n "$_v" ] && grep -qaF "$_v" "$_f"; }
-fw_esp() { [ -n "$PERSIST" ] && part_lbl "$(disk_of "$PERSIST")" RUDOLFBOOT && return   # (1.6.3 Part 12: beside another system)
-	case "$PERSIST" in /dev/nvme*p3|/dev/mmcblk*p3) echo "${PERSIST%p3}p2";; /dev/[sv]d[a-z]3) echo "${PERSIST%3}2";; esac; }
+fw_esp() { [ -n "$PERSIST" ] && part_lbl "$(disk_of "$(praw)")" RUDOLFBOOT && return   # (1.6.3 Part 12: beside another system)
+	_pr=$(praw); case "$_pr" in /dev/nvme*p3|/dev/mmcblk*p3) echo "${_pr%p3}p2";; /dev/[sv]d[a-z]3) echo "${_pr%3}2";; esac; }
 fw_switch() {
 	[ -z "$NOFW" ] && [ -z "$REC" ] && [ -d /sys/firmware/efi ] && [ "$ENTRY" = rudolf-start.conf ] || return 1
 	[ "$1" = disc ] && { [ -n "$MEDIA" ] && [ ! -e /mnt/media/rudolf/bootonly ] || return 1; }
@@ -440,8 +483,12 @@ REC=""; has rudolf.recovery=1 && REC=1
 # starts the stick's own). On the Vivobook a Lite engine that closed as it started was cured just by starting its
 # system without it; with no such internal system, the stick's own is used as before.
 if [ -n "$REC" ] && [ -z "$SLOT" ] && [ -n "$MEDIA" ] && is_usb "$(disk_of "$MEDIA")"; then
-	for P in /dev/nvme?n?p3 /dev/mmcblk?p3 /dev/sd?3 /dev/vd?3 $(more_data); do
-		is_data "$P" || continue; is_usb "$(disk_of "$P")" && continue; [ "$P" = "$PERSIST" ] && break
+	# (1.6.4 Part 4: an internal drive's encrypted RUDOLFDATA is asked for here, the one case a start opens another drive's)
+	LQ=""; [ -z "$CRYPT_MAP" ] && for P in /dev/nvme?n? /dev/mmcblk? /dev/sd? /dev/vd?; do [ -b "$P" ] && ! is_usb "$P" && LQ=$(luks_of "$P") && break; done
+	if [ -n "$LQ" ]; then say "Rudolf OS: recovery mode from a USB stick - this computer's own Rudolf OS is encrypted ($LQ)."
+		open_data "$LQ" || { say "Rudolf OS: it was not opened: the stick's own system starts instead."; LQ=""; }; fi
+	for P in $CRYPT_MAP /dev/nvme?n?p3 /dev/mmcblk?p3 /dev/sd?3 /dev/vd?3 $(more_data); do
+		is_data "$P" || continue; [ "$P" = "$CRYPT_MAP" ] || ! is_usb "$(disk_of "$P")" || continue; [ "$P" = "$PERSIST" ] && break
 		[ -n "$PERSIST" ] && umount /mnt/persist
 		if mount -t ext4 -o rw,noatime "$P" /mnt/persist 2>/dev/null; then
 			G=$(st_get good); Q=$(st_get prev); OKS=""; for c in "$G" "$Q" r; do case "$c" in a|b|r) slot_ok "$c" && OKS=1;; esac; done
@@ -498,7 +545,7 @@ if [ -n "$OFFREC" ] && [ -z "$SLOT" ]; then
 				cd /; umount /mnt/persist; umount_media; sync
 				# (an empty initramfs of its own for the new kernel: this one came from recovery.efi's .initrd, whose firmware
 				# table the new kernel would otherwise take for its own; rudolf-kexec.c)
-				rudolf-kexec /tmp/vmlinuz "$NC" $([ -s /etc/rudolf-kexec-initrd ] && echo /etc/rudolf-kexec-initrd)
+				rudolf-kexec /tmp/vmlinuz "$NC" $(ho_initrd)
 				say "Rudolf OS: the official recovery system could not be started (kexec failed)."; keeplog "official recovery: kexec failed"; fail
 			fi
 		else
@@ -538,7 +585,7 @@ if [ -z "$SLOT" ] && [ -n "$PERSIST" ] && [ -f $SYSD/state ] && [ -n "$REC" ] &&
 			cp $SYSD/$T/vmlinuz /tmp/vmlinuz
 			keeplog "handing over to slot $T (recovery)"; ho_mark $T
 			cd /; umount /mnt/persist; umount_media; sync
-			rudolf-kexec /tmp/vmlinuz "$NC"
+			rudolf-kexec /tmp/vmlinuz "$NC" $(ho_initrd); rm -f /tmp/ho-initrd
 			mount -t ext4 -o rw,noatime "$PERSIST" /mnt/persist; [ -n "$MEDIA" ] && mount_media "$MEDIA"; rm -f $HO
 			say "Rudolf OS: could not start the installed system; starting the one on this drive."
 		fi
@@ -595,7 +642,7 @@ if [ -z "$SLOT" ] && [ -n "$PERSIST" ] && [ -f $SYSD/state ] && [ -z "$REC" ]; t
 			# (its uptime starts at 0): rudolf-init writes it at the top of the start-up's steps
 			NC="$NC rudolf.t0=$(cut -d' ' -f1 /proc/uptime)"
 			keeplog "handing over to slot $T"; ho_mark $T; cd /; umount /mnt/persist; umount_media; sync
-			rudolf-kexec /tmp/vmlinuz "$NC"
+			rudolf-kexec /tmp/vmlinuz "$NC" $(ho_initrd); rm -f /tmp/ho-initrd
 			# kexec failed: count it as a failed start and carry on with the disc's own system
 			mount -t ext4 -o rw,noatime "$PERSIST" /mnt/persist; [ -n "$MEDIA" ] && mount_media "$MEDIA"; rm -f $HO
 			say "Rudolf OS: could not start the updated system; starting the one on the disc."
@@ -708,6 +755,7 @@ mount -t tmpfs -o mode=0755 tmpfs /mnt/rw
 mkdir -p /mnt/rw/upper /mnt/rw/work
 mount -t overlay overlay -o lowerdir=$LOWER,upperdir=/mnt/rw/upper,workdir=/mnt/rw/work /newroot || { say "Rudolf OS: overlay mount failed."; fail; }
 
+ho_forget   # (1.6.4 Part 4: no copy of the volume key is left for the system; its mapping keeps it in the kernel's keyring)
 mkdir -p /newroot/live/media /newroot/persist /newroot/run
 [ -n "$MEDIA" ] && mount --move /mnt/media /newroot/live/media
 [ -n "$PERSIST" ] && mount --move /mnt/persist /newroot/persist
@@ -715,6 +763,8 @@ mkdir -p /newroot/etc/rudolf
 echo "$MEDIA" > /newroot/etc/rudolf/media
 echo "$BOOTVIA" > /newroot/etc/rudolf/bootvia
 echo "$PERSIST" > /newroot/etc/rudolf/persist
+# (1.6.4 Part 4: an encrypted RUDOLFDATA's own partition, under /persist's mapping; empty when it is not encrypted)
+echo "$CRYPT_RAW" > /newroot/etc/rudolf/persist-raw
 echo "${SLOT:-disc}" > /newroot/etc/rudolf/slot
 echo "$SB" > /newroot/etc/rudolf/secureboot
 printf "%b" "$UNV" > /newroot/etc/rudolf/unverified
