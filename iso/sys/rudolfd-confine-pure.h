@@ -171,6 +171,8 @@ static const char *const CONFINE_START[] = {
 	"time/sync",
 	"tor/*",
 	"torwin/*",
+	"usb/hold",
+	"usb/hold/*",
 	"vault",
 	"vault/*",
 	"volume",

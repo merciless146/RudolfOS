@@ -147,6 +147,9 @@ ulimit -H -n 524288 2>/dev/null
 /usr/lib/rudolf/wifi.sh boot >/dev/null 2>&1 &
 # 1.5.1: Bluetooth, when the computer has an adapter (its driver is a module: it comes with the others above)
 /usr/lib/rudolf/bluetooth boot >/dev/null 2>&1 &
+# 1.6.4 (plan Part 13): USB devices: nothing held or asked about at start-up (the sign-in screen); every bus as the
+# kernel made it. The desktop's lock (rudolfd) holds new ones; a desktop that can ask turns the keyboard question on
+/usr/lib/rudolf/usbhold boot >/dev/null 2>&1
 # 1.5.4: Thunderbolt and USB4 devices already plugged in at start-up (later ones: mdev)
 [ -d /sys/bus/thunderbolt ] && ( sleep 3; /usr/lib/rudolf/thunderbolt boot >/dev/null 2>&1 ) &
 # 1.5.8: a sound chip that did not answer at start-up is reset once (the driver lets go of it and takes it again)

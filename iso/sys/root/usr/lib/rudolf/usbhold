@@ -1,0 +1,191 @@
+#!/bin/sh
+# Rudolf OS 1.6.4 (docs/plan-1.6.4.md Part 13, items 1 and 2): USB devices held while the screen is locked, and a new
+# keyboard asked about. GPL-2.0-or-later.
+#
+# The kernel lets a USB device in (configures it, so a driver can take it) only when its "authorized" is 1. Each USB
+# bus has a default for new devices (its root hub's authorized_default: -1 or 1 everything, 2 the built-in ports, 0
+# nothing). This script sets that default to 0 while it must decide, and decides for each device that comes:
+#   - while the screen is locked (rudolfd: the desktop's lock and unlock) every new device waits, and is let in when
+#     the account unlocks, with a line saying what it was. Devices already in are never touched, so the keyboard and
+#     mouse in use keep working; and a keyboard plugged into a computer that has no keyboard working is let in at
+#     once, so a desktop whose keyboard was plugged in again can still be unlocked;
+#   - while the desktop can answer a question (it said so: "asker on"), a new device that says it is a keyboard (a
+#     boot-keyboard interface, as a "BadUSB" stick gives) waits for "A new keyboard was plugged in: allow it?",
+#     answered with the pointer or a keyboard already in; the answer is kept per device (vendor, product, serial).
+#     The first keyboard on a computer with none is let in and kept, so setup and a broken keyboard never lock
+#     anyone out. Other devices are let in at once.
+#   - otherwise (unlocked, no desktop that asks) the buses' defaults are what they were: nothing changes.
+# A device's own descriptors (read by the kernel before it is let in: /sys/.../descriptors) say whether it is a
+# keyboard; its report descriptor, which a device that is not a boot keyboard types with, is read only once a driver
+# has it, so such a device is not asked about (plan Part 13: a limit, said there).
+#
+#   usbhold plug             a device or bus came or went (mdev, udev: ACTION, DEVPATH, DEVTYPE)
+#   usbhold boot             at start-up: nothing locked, nobody asking, every bus as the kernel made it
+#   usbhold lock             the screen is locked (rudolfd)
+#   usbhold unlock           the account unlocked: the held devices let in (or asked about); prints
+#                            {"ok":true,"in":[...],"asked":[...]}, one "NAME (KIND)" each
+#   usbhold asker on|off     the desktop can (or can no longer) ask about a new keyboard
+#   usbhold allow DEV        the answer yes: let it in and keep it      (DEV: the kernel's name, e.g. 1-2 or 3-1.4)
+#   usbhold deny DEV         the answer no: it stays out until it is plugged in again
+#   usbhold forget ID        a kept keyboard (VID:PID:SERIAL) no longer let in by itself
+#   usbhold json             the state, for rudolfd (GET usb/hold)
+# Events (/run/rudolf/events): usb {"a":"held"|"in"|"ask"|"denied",...}
+# test hooks (iso/qt/host/usbhold164_t.sh): RUDOLF_TEST_SYS, RUDOLF_TEST_PERSIST, RUDOLF_TEST_RUN, RUDOLF_TEST_INPUT
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+SYS=${RUDOLF_TEST_SYS:-/sys}; USB=$SYS/bus/usb/devices
+KEPT=${RUDOLF_TEST_PERSIST:-/persist}/etc/usb-keyboards
+RUN=${RUDOLF_TEST_RUN:-/run/rudolf}; D=$RUN/usbhold
+INPUT=${RUDOLF_TEST_INPUT:-/proc/bus/input/devices}
+DEVPLUG=${RUDOLF_TEST_DEVPLUG:-/usr/lib/rudolf/devplug}
+mkdir -p "$D" 2>/dev/null || exit 1
+# one at a time (the device manager runs one of these per device, at the same time)
+exec 9>"$D/.lock"; flock 9 2>/dev/null
+
+clean() { tr -d '\000-\037"\\' | tr -s ' ' | sed 's/^ //; s/ $//' | cut -c1-80; }
+val() { tr -d '\n' < "$USB/$1/$2" 2>/dev/null; }
+isdev() { case "$1" in *[!0-9.-]*|-*|*-|*.|*-.*|*..*) return 1;; [0-9]*-[0-9]*) [ -e "$USB/$1/authorized" ];; *) return 1;; esac; }
+event() { [ -d "$RUN" ] && echo "usb $1" >> "$RUN/events"; }
+locked() { [ -f "$D/locked" ]; }
+asker() { [ -f "$D/asker" ]; }
+
+# 0 when the device's descriptors have a HID boot-keyboard interface (class 3, protocol 1)
+is_kbd() {
+	[ -r "$USB/$1/descriptors" ] || return 1
+	od -An -v -tu1 "$USB/$1/descriptors" 2>/dev/null | awk '{ for (i = 1; i <= NF; i++) b[n++] = $i }
+		END { p = 18; k = 0; while (p + 1 < n) { l = b[p] + 0; if (l < 2) break; if (b[p+1] == 4 && l >= 9 && b[p+5] == 3 && b[p+7] == 1) k = 1; p += l }; exit !k }'
+}
+kind() {
+	is_kbd "$1" && { echo Keyboard; return; }
+	od -An -v -tu1 "$USB/$1/descriptors" 2>/dev/null | awk '{ for (i = 1; i <= NF; i++) b[n++] = $i }
+		END { p = 18; c = ""; while (p + 1 < n) { l = b[p] + 0; if (l < 2) break; if (b[p+1] == 4 && l >= 9) c = c " " b[p+5]; p += l }
+			if (c ~ / 8( |$)/) print "USB drive"; else if (c ~ / 9( |$)/) print "USB hub"; else if (c ~ / 3( |$)/) print "Input device"; else if (c ~ / 1( |$)/) print "Audio device";
+			else if (c ~ / 14( |$)/) print "Camera"; else if (c ~ / (2|10)( |$)/) print "Network adapter"; else print "USB device" }'
+}
+name() { n="$(val "$1" manufacturer | clean) $(val "$1" product | clean)"; n=${n# }; n=${n% }; echo "${n:-USB device $(val "$1" idVendor):$(val "$1" idProduct)}"; }
+ident() { echo "$(val "$1" idVendor):$(val "$1" idProduct):$(val "$1" serial | tr -cd '0-9A-Za-z._-' | cut -c1-64)"; }
+kept() { [ -f "$KEPT" ] && grep -q "^$1 " "$KEPT"; }
+keep() { kept "$1" && return 0; mkdir -p "$(dirname "$KEPT")"; echo "$1 $2" >> "$KEPT"; }
+# 0 when a keyboard is working (an input device with keys that repeat, as only keyboards have: EV_KEY and EV_REP)
+kbd_present() {
+	[ -r "$INPUT" ] || return 1
+	awk 'function hex(s,  i, c, v) { v = 0; s = tolower(s); for (i = 1; i <= length(s); i++) { c = index("0123456789abcdef", substr(s, i, 1)) - 1; if (c < 0) return -1; v = v * 16 + c } return v }
+		/^H: Handlers=/ { h = ($0 ~ /[= ]kbd( |$)/) } /^B: EV=/ { e = substr($2, 4); v = hex(substr(e, length(e) - 5 > 0 ? length(e) - 5 : 1)); if (h && v >= 0 && int(v / 2) % 2 == 1 && int(v / 1048576) % 2 == 1) f = 1 }
+		/^$/ { h = 0 } END { exit !f }' "$INPUT"
+}
+authorize() { echo 1 > "$USB/$1/authorized" 2>/dev/null; [ "$(val "$1" authorized)" = 1 ]; }
+# the device manager's own add for a device let in after it waited (devplug, started with this script for the same
+# event, skips a device that still waits 2 s later: it has no interfaces yet). One let in at once is devplug's own.
+announce() {   # (with the device's own path, as its remove will have: devplug keys its record by it)
+	[ -x "$DEVPLUG" ] && [ -z "$RUDOLF_TEST_SYS" -o -n "$RUDOLF_TEST_DEVPLUG" ] || return 0
+	p=$(readlink -f "$USB/$1" 2>/dev/null); p=${p#"$SYS"}; [ -n "$p" ] || return 0
+	( ACTION=add SUBSYSTEM=usb DEVTYPE=usb_device DEVPATH="$p" MDEV= "$DEVPLUG" >/dev/null 2>&1 & )
+}
+js() { printf '{"dev":"%s","name":"%s","id":"%s","kind":"%s"}' "$1" "$(name "$1")" "$(ident "$1" | clean)" "$(kind "$1")"; }
+
+# every bus's default: 0 while held or asked, else what it was
+apply() {
+	for h in "$USB"/usb*; do b=${h##*/}; [ -e "$h/authorized_default" ] || continue
+		if locked || asker; then
+			[ -f "$D/prev-$b" ] || tr -d '\n' < "$h/authorized_default" > "$D/prev-$b" 2>/dev/null
+			echo 0 > "$h/authorized_default" 2>/dev/null
+		elif [ -f "$D/prev-$b" ]; then
+			echo "$(cat "$D/prev-$b")" > "$h/authorized_default" 2>/dev/null; rm -f "$D/prev-$b"
+		fi
+	done
+}
+# the oldest keyboard that waits for an answer (one question at a time)
+askfile() {
+	: > "$D/ask.new"
+	for p in "$USB"/*; do i=${p##*/}; isdev "$i" || continue; [ "$(val "$i" authorized)" = 0 ] || continue
+		grep -Fqx "$i" "$D/asking" 2>/dev/null || continue
+		grep -Fqx "$i" "$D/denied" 2>/dev/null && continue
+		js "$i" > "$D/ask.new"; echo >> "$D/ask.new"; break
+	done
+	if [ -s "$D/ask.new" ]; then mv "$D/ask.new" "$D/ask"; else rm -f "$D/ask.new" "$D/ask"; fi
+}
+# a device that waits, while the screen is not locked: in, or asked about. Prints "in" or "ask"
+decide() {
+	i=$1; k=$(kind "$i"); hf=; [ -n "$2" ] && hf='"held":true,'
+	if [ "$k" = Keyboard ] && asker; then
+		u=$(ident "$i")
+		if kept "$u"; then authorize "$i" && { event "{\"a\":\"in\",$hf\"dev\":\"$i\"}"; [ -n "$hf" ] && announce "$i"; echo in; }; return; fi
+		if ! kbd_present; then authorize "$i" && { keep "$u" "$(name "$i")"; event "{\"a\":\"in\",\"first\":true,\"dev\":\"$i\"}"; [ -n "$hf" ] && announce "$i"; echo in; }; return; fi
+		grep -Fqx "$i" "$D/asking" 2>/dev/null || echo "$i" >> "$D/asking"
+		event "{\"a\":\"ask\",\"dev\":\"$i\"}"; echo ask; return
+	fi
+	authorize "$i" && { event "{\"a\":\"in\",$hf\"dev\":\"$i\"}"; [ -n "$hf" ] && announce "$i"; echo in; }
+}
+drop() { f=$1; shift; [ -f "$f" ] || return 0; grep -Fvx "$1" "$f" > "$f.new"; mv "$f.new" "$f"; }
+
+case "$1" in
+plug)
+	i=${DEVPATH##*/}
+	case "$i" in usb[0-9]*) [ "$ACTION" = remove ] && rm -f "$D/prev-$i" || apply; exit 0;; esac   # (a bus that came: its default too)
+	isdev "$i" || [ "$ACTION" = remove ] || exit 0
+	if [ "$ACTION" = remove ]; then   # unplugged: its "no" and its question are forgotten
+		drop "$D/denied" "$i"; drop "$D/asking" "$i"; [ -f "$D/held" ] && { awk -F'|' -v d="$i" '$1 != d' "$D/held" > "$D/held.new"; mv "$D/held.new" "$D/held"; }
+		askfile; exit 0
+	fi
+	[ "$ACTION" = add ] || exit 0
+	[ "$(val "$i" authorized)" = 0 ] || exit 0
+	grep -Fqx "$i" "$D/denied" 2>/dev/null && exit 0
+	if locked; then
+		if is_kbd "$i" && ! kbd_present; then   # (so the screen can always be unlocked)
+			authorize "$i" && { keep "$(ident "$i")" "$(name "$i")"; event "{\"a\":\"in\",\"first\":true,\"dev\":\"$i\"}"; }
+		else
+			awk -F'|' -v d="$i" '$1 == d { f = 1 } END { exit !f }' "$D/held" 2>/dev/null || echo "$i|$(name "$i") ($(kind "$i"))" >> "$D/held"
+			event "{\"a\":\"held\",\"dev\":\"$i\"}"
+		fi
+	else decide "$i" >/dev/null; fi
+	askfile;;
+boot)
+	rm -f "$D/locked" "$D/asker" "$D/held" "$D/asking" "$D/denied" "$D/ask"
+	apply; for f in "$D"/prev-*; do [ -f "$f" ] && rm -f "$f"; done; exit 0;;
+lock)
+	: > "$D/locked"; apply; echo locked;;
+unlock)
+	rm -f "$D/locked"; apply
+	ins=; asked=
+	for p in "$USB"/*; do i=${p##*/}; isdev "$i" || continue; [ "$(val "$i" authorized)" = 0 ] || continue
+		grep -Fqx "$i" "$D/denied" 2>/dev/null && continue
+		grep -Fqx "$i" "$D/asking" 2>/dev/null && continue
+		l="\"$(name "$i") ($(kind "$i"))\""
+		case "$(decide "$i" held)" in in) ins="$ins${ins:+,}$l";; ask) asked="$asked${asked:+,}$l";; esac
+	done
+	rm -f "$D/held"; askfile
+	printf '{"ok":true,"in":[%s],"asked":[%s]}\n' "$ins" "$asked";;
+asker)
+	case "$2" in on) : > "$D/asker";; off) rm -f "$D/asker";; *) echo "usage: usbhold asker on|off"; exit 2;; esac
+	apply
+	if [ "$2" = off ] && ! locked; then   # nobody can answer now: the questions' devices let in, as before
+		for i in $(cat "$D/asking" 2>/dev/null); do isdev "$i" && ! grep -Fqx "$i" "$D/denied" 2>/dev/null && authorize "$i" && announce "$i"; done
+		rm -f "$D/asking"
+	fi
+	askfile; echo "$2";;
+allow)
+	isdev "$2" || { echo "no such device"; exit 2; }
+	grep -Fqx "$2" "$D/asking" 2>/dev/null || { echo "that device was not asked about"; exit 2; }
+	authorize "$2" || { echo "the device could not be let in"; exit 1; }
+	keep "$(ident "$2")" "$(name "$2")"; drop "$D/asking" "$2"; drop "$D/denied" "$2"
+	event "{\"a\":\"in\",\"dev\":\"$2\"}"; announce "$2"; askfile; echo "allowed";;
+deny)
+	isdev "$2" || { echo "no such device"; exit 2; }
+	grep -Fqx "$2" "$D/asking" 2>/dev/null || { echo "that device was not asked about"; exit 2; }
+	grep -Fqx "$2" "$D/denied" 2>/dev/null || echo "$2" >> "$D/denied"; drop "$D/asking" "$2"
+	event "{\"a\":\"denied\",\"dev\":\"$2\"}"; askfile; echo "not allowed";;
+forget)
+	case "$2" in ''|*[!0-9A-Za-z:._-]*) echo "bad device"; exit 2;; esac
+	[ -f "$KEPT" ] && { grep -v "^$2 " "$KEPT" > "$KEPT.new"; mv "$KEPT.new" "$KEPT"; }
+	echo "forgotten";;
+json)
+	printf '{"ok":true,"locked":%s,"asker":%s,"keyboard":%s,"held":[' "$(locked && echo true || echo false)" "$(asker && echo true || echo false)" "$(kbd_present && echo true || echo false)"
+	f=1; [ -f "$D/held" ] && while IFS='|' read -r i l; do isdev "$i" || continue
+		printf '%s{"dev":"%s","name":"%s"}' "$([ $f = 1 ] || echo ,)" "$i" "$(echo "$l" | clean)"; f=0
+	done < "$D/held"
+	printf '],"ask":%s,"kept":[' "$( [ -s "$D/ask" ] && head -1 "$D/ask" || echo null)"
+	f=1; [ -f "$KEPT" ] && while read -r u n; do [ -n "$u" ] || continue
+		printf '%s{"id":"%s","name":"%s"}' "$([ $f = 1 ] || echo ,)" "$(echo "$u" | clean)" "$(echo "$n" | clean)"; f=0
+	done < "$KEPT"
+	printf ']}\n';;
+*) echo "usage: usbhold plug|boot|lock|unlock|asker on|off|allow DEV|deny DEV|forget ID|json"; exit 2;;
+esac

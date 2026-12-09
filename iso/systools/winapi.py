@@ -221,6 +221,7 @@ ASKED_BY_NONE = {
     'discs': "1.6.4 Part 18, item 1: the DVD and CD drives (devplug discs); File Explorer, Computer and AutoPlay (items 2 and 3) are not built yet",
     'discs/*': '(as discs: the media player asks for discs/info and discs/link from item 4 step 2; the reader is built, its page is not yet)', 'discs/toc': '(as discs/*)',
     'discs/info': '(as discs/*)', 'discs/link': '(as discs/*)',
+    'usb/hold': "1.6.4 Part 13, items 1 and 2: the held devices and the keyboard question; the question's dialog (Freebuff's half) is not built yet",
     'ai/load': 'the QEMU update test (iso/qt/upd_t.py) and root; no window',
     'ai/settings': 'the QEMU update test (iso/qt/upd_t.py) and root; no window',
     'debian/settings': 'rudolf-debian (root, iso/sys/rudolf-debian.c)',

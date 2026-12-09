@@ -29,6 +29,16 @@ Summary: Security hardening: every check run each week and before each beta, a p
   `discs` says why, from what the disk ports answered (a port turned off in the firmware's setup, a cable, a controller without
   a driver). Playing discs, the desktop's drive and AutoPlay follow in Part 18's next items. No new package: udev's cdrom_id was
   already in the image (the build now stops without it).
+- Security: **USB devices plugged in while the screen is locked wait until it is unlocked** (1.6.4 Part 13, items 1 and 2, step 1;
+  the core and rudolfd's half). While the lock screen is up, on all three desktops, the kernel takes a new USB device but lets no
+  driver have it (`/usr/lib/rudolf/usbhold` sets each USB bus's default for new devices to "wait"): a stick is not mounted, a
+  network adapter not brought up, and a "BadUSB" stick that says it is a keyboard cannot type. The keyboard and mouse already in
+  keep working. When the account unlocks (its password, a finger, or signing in), what waited is let in and announced as when it is
+  plugged in, and System health says what each was. A keyboard plugged into a computer with no keyboard working is let in at once,
+  so the screen can always be unlocked. Ready for the next step: while a desktop can ask (its dialog, which comes next), a new
+  keyboard waits for "A new keyboard was plugged in: allow it?", the answer kept per keyboard; until then nothing is asked.
+  Tested on the release's own kernel in QEMU, with a stick, a keyboard and a mouse plugged in while locked (USB held while locked
+  check).
 - Security: **Ask again before system changes now covers the accounts** (1.6.4 Part 12, step 2). rudolfd checks every
   administrator's password against its copy of the accounts' record, so a script that got into the desktop page could have added an
   administrator of its own with a password it knew, and then allowed itself anything. Now rudolfd compares each save of the record
