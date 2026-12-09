@@ -1,0 +1,63 @@
+# 1.6.4 (docs/plan-1.6.4.md Part 13, item 3): firmware updates kept from breaking Recovery.
+# host: rudolf-sbguard (dbx by hash, certificate, issuer and certificate hash; the three forms of a list; SBAT levels), espcheck guard,
+# rudolfd's fw/guard and fw/guard/check, the first start after a firmware update, sbrevcheck.sh and mkefi.sh's check
+# (iso/qt/host/fwguard164_t.sh; with the pinned parts and the newest lists too). current: the shim, MokManager, systemd-boot and
+# stub pinned in iso/boot/sb/parts.txt against Microsoft's newest dbx and shim's newest SBAT level, weekly as well, so a revocation
+# that would stop the next release from starting is seen before it is built (iso/systools/sbrevcheck.sh). qemu: the newest
+# release's kernel under OVMF with Microsoft's keys: the firmware's own dbx through efivarfs, the start-up files on a real FAT
+# image (iso/qt/host/fwguard164_qemu.py). Checks only, nothing published.
+name: Firmware-update guard
+on:
+  workflow_dispatch:
+  schedule: [{cron: '23 6 * * 3'}]
+  push:
+    branches-ignore: [main, gh-pages]
+    paths: ['iso/sys/rudolf-sbguard.c', 'iso/sys/rudolfd-fwguard.inc', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/espcheck',
+      'iso/systools/sbrevcheck.sh', 'iso/systools/mkefi.sh', 'iso/boot/sb/parts.txt', 'iso/qt/host/fwguard164_t.sh',
+      'iso/qt/host/fwguard164_qemu.py', 'iso/qt/host/fixtures/fwguardapi.c', '.github/workflows/fwguard-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev libssl-dev sbsigntool strace python3-cryptography >/dev/null
+      - name: The pinned Secure Boot parts and the newest revocation lists
+        run: |
+          bash iso/qt/sb/sbparts_pinned.sh "$RUNNER_TEMP/parts"
+          bash iso/systools/sbrevcheck.sh fetch "$RUNNER_TEMP/lists"
+      - name: The guard, espcheck guard, rudolfd's requests, the first start after an update (root)
+        run: sudo SBPARTS="$RUNNER_TEMP/parts" LISTS="$RUNNER_TEMP/lists" sh iso/qt/host/fwguard164_t.sh
+  current:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libssl-dev >/dev/null
+      - name: Is the shim we ship still current with the revocation lists?
+        run: |
+          bash iso/qt/sb/sbparts_pinned.sh "$RUNNER_TEMP/parts"
+          bash iso/systools/sbrevcheck.sh fetch "$RUNNER_TEMP/lists"
+          bash iso/systools/sbrevcheck.sh check "$RUNNER_TEMP/parts" "$RUNNER_TEMP/lists" | tee -a "$GITHUB_STEP_SUMMARY"
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf busybox-static libssl-dev sbsigntool dosfstools mtools >/dev/null
+      - name: The newest release's kernel (vmlinuz only), the pinned parts, the newest lists
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          T=$(gh api "repos/${{ github.repository }}/releases?per_page=30" --jq '[.[] | select(.tag_name | test("^r[0-9]+$")) | select([.assets[].name] | index("vmlinuz"))][0].tag_name')
+          echo "release $T"; gh release download "$T" -R "${{ github.repository }}" -p vmlinuz -D rel
+          bash iso/qt/sb/sbparts_pinned.sh "$RUNNER_TEMP/parts"
+          bash iso/systools/sbrevcheck.sh fetch "$RUNNER_TEMP/lists"
+      - name: The real firmware's dbx and a real FAT image, on the release kernel
+        run: python3 iso/qt/host/fwguard164_qemu.py rel/vmlinuz "$RUNNER_TEMP/parts" "$RUNNER_TEMP/lists"

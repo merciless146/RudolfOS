@@ -100,6 +100,8 @@ static const char *const CONFINE_START[] = {
 	"firewall",
 	"fs/*",
 	"fs/xcopy",
+	"fw/guard",
+	"fw/guard/*",
 	"game/*",
 	"games/*",
 	"gpu/driver",

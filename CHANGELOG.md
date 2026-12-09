@@ -66,6 +66,19 @@ Summary: Security hardening: every check run each week and before each beta, a p
   `discs` says why, from what the disk ports answered (a port turned off in the firmware's setup, a cable, a controller without
   a driver). Playing discs, the desktop's drive and AutoPlay follow in Part 18's next items. No new package: udev's cdrom_id was
   already in the image (the build now stops without it).
+- Security: **A firmware update can no longer leave Rudolf OS or Recovery unable to start without saying so** (1.6.4 Part 13,
+  item 3, step 2; Claude's half). A Secure Boot revocation (the firmware's forbidden list, dbx, or shim's SBAT level) can revoke
+  the programs a computer starts Rudolf OS through, and a BIOS update can reset Secure Boot's keys, shim's enrolled keys or the
+  boot entries. Now: rudolfd checks an update before it may be applied (`fw/guard/check`: a dbx update or an SBAT level against
+  shim, MokManager, the boot menu, rudolf.efi and recovery.efi, by hash, certificate and SBAT generation, with the new
+  `rudolf-sbguard`; an update that would revoke one, or cannot be read, is refused, saying which; a BIOS update only while the
+  files start today and Recovery is the official one). The first start after a firmware update compares the firmware's version
+  with the last start's and then puts Rudolf OS's firmware entry back, says when Secure Boot was turned off or its keys reset,
+  when Rudolf OS's key is no longer enrolled (Settings › Security › Prepare Secure Boot, then MokManager), and when the
+  firmware's lists now revoke a start-up file, in System health and for the firmware page. Each week a check compares the shim
+  Rudolf OS ships with Microsoft's newest forbidden list and shim's newest SBAT level, so a release is never built with a shim
+  they revoke. There is still nothing that installs firmware (the firmware page stays read-only). Tested on the release's own
+  kernel under real UEFI firmware in QEMU (Firmware-update guard check).
 - Security: **USB devices plugged in while the screen is locked wait until it is unlocked** (1.6.4 Part 13, items 1 and 2, step 1;
   the core and rudolfd's half). While the lock screen is up, on all three desktops, the kernel takes a new USB device but lets no
   driver have it (`/usr/lib/rudolf/usbhold` sets each USB bus's default for new devices to "wait"): a stick is not mounted, a

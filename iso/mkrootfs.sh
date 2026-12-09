@@ -168,6 +168,7 @@ gcc -O2 $HARD -o usr/bin/rudolf-apps "$SYS/rudolf-apps.c" -lz
 gcc -O2 $HARD -o usr/bin/rudolf-debian "$SYS/rudolf-debian.c" -lcrypto -ldl
 gcc -O2 $HARD -o usr/bin/rudolf-fscheck "$SYS/rudolf-fscheck.c"
 gcc -O2 $HARD -o usr/bin/rudolf-gpt "$SYS/rudolf-gpt.c"   # 1.6.3 Part 12, item 3: what is on a drive, read only
+gcc -O2 $HARD -o usr/lib/rudolf/sbguard "$SYS/rudolf-sbguard.c" -lcrypto   # 1.6.4 Part 13, item 3: would a revocation stop the start?
 gcc -O2 $HARD -o usr/bin/rudolf-gptadd "$SYS/rudolf-gptadd.c"   # 1.6.3 Part 12, item 3: the install-beside table writer (root only)
 gcc -O2 $HARD -o usr/bin/rudolf-ai "$SYS/rudolf-ai.c" -lcrypto -ldl
 # 1.6.0: what Blitzen looks up before it answers (the source, the logs, the activity kept, the web: plan Part 18)

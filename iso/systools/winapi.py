@@ -218,6 +218,8 @@ ASKED_BY_NONE = {
     'download/*': 'kept for 1.4-era links into Downloads (/api/download/NAME); no window of 1.6 asks for it',
     'fw/*': "1.6.3 Part 32's firmware list, read-only; its Settings page (Freebuff's) is not built yet",
     'fw/list': "(as fw/*)",
+    'fw/guard': "1.6.4 Part 13, item 3: the firmware-update guard (the start-up files against the revocation lists, the first start after a firmware update); its rows in Settings › Devices' firmware page (Freebuff's half) are not built yet",
+    'fw/guard/*': '(as fw/guard)', 'fw/guard/check': '(as fw/guard)',
     'discs': "1.6.4 Part 18, item 1: the DVD and CD drives (devplug discs); File Explorer, Computer and AutoPlay (items 2 and 3) are not built yet",
     'discs/*': '(as discs: the media player asks for discs/info and discs/link from item 4 step 2; the reader is built, its page is not yet)', 'discs/toc': '(as discs/*)',
     'discs/info': '(as discs/*)', 'discs/link': '(as discs/*)',
