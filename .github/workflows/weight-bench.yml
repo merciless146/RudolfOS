@@ -110,6 +110,10 @@ jobs:
           ls -l images/rel
       - name: Measure
         timeout-minutes: 40
+        # (2026-12-09: 1.6.3's three Rudolf jobs never settled and the step's 40 minutes ran out before weight_q.py's own 60, so
+        #  nothing was kept. Its own limit now ends first, and it writes its numbers and the last screen either way)
+        env:
+          WB_BOOT_MAX: '1500'
         run: |
           mkdir -p out
           if [ "${{ matrix.rudolf }}" = "1" ]; then
