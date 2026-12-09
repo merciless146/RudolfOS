@@ -78,6 +78,18 @@ static void die(const char *fmt, ...)
 	va_list a; va_start(a, fmt); fputs("discread: ", stderr); vfprintf(stderr, fmt, a); fputc('\n', stderr); va_end(a);
 	exit(1);
 }
+/* a note on descriptor 2: at most 20 of them (a scratched disc would say one a sector), never waiting for whoever reads them */
+static int notes;
+static void note(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void note(const char *fmt, ...)
+{
+	if (notes > 20) return;
+	char b[300]; int k = snprintf(b, sizeof b, "discread: ");
+	if (notes++ == 20) k += snprintf(b + k, sizeof b - k, "(more notes left out)");
+	else { va_list a; va_start(a, fmt); k += vsnprintf(b + k, sizeof b - k, fmt, a); va_end(a); }
+	if (k > (int)sizeof b - 2) k = (int)sizeof b - 2;
+	b[k++] = '\n'; if (write(2, b, (size_t)k) < 0) {}
+}
 /* all of buf to descriptor 1; a closed connection (the page went away) ends the program quietly */
 static void out(const void *buf, size_t n)
 {
@@ -298,7 +310,7 @@ static void dvd_log(void *p, dvd_logger_level_t l, const char *fmt, va_list a)
 	(void)p; if (l > DVD_LOGGER_LEVEL_WARN) return;
 	/* (without libdvdcss, libdvdread says so at every open, with a box of stars: item 5 says it once, its own way) */
 	if (strstr(fmt, "Encrypted DVD support unavailable") || strstr(fmt, "*****")) return;
-	fputs("discread: libdvdread: ", stderr); vfprintf(stderr, fmt, a); fputc('\n', stderr);
+	char m[240]; vsnprintf(m, sizeof m, fmt, a); note("libdvdread: %s", m);
 }
 static dvd_reader_t *dvd_open(void)
 {
@@ -442,10 +454,10 @@ static int do_play_cd(int n)
 
 /* ---------------------------------------------------------------- a DVD's title, as WebM */
 struct cell { uint32_t first, last; };
-struct vob { dvd_file_t *f; struct cell *c; int nc, ci; uint32_t next; int scrambled; };
+struct vob { dvd_file_t *f; struct cell *c; int nc, ci; uint32_t next; int scrambled, failed; };
 static struct vob V;
 /* the title's cells in order, from chapter C on (the first angle of an angle block) */
-static int title_cells(dvd_reader_t *d, ifo_handle_t *vmg, int t, int ch, int *vtsn)
+static int title_cells(dvd_reader_t *d, ifo_handle_t *vmg, int t, int ch, int *vtsn, uint32_t blocks)
 {
 	title_info_t *ti = &vmg->tt_srpt->title[t - 1];
 	ifo_handle_t *v = ifoOpen(d, ti->title_set_nr);
@@ -453,6 +465,7 @@ static int title_cells(dvd_reader_t *d, ifo_handle_t *vmg, int t, int ch, int *v
 	ttu_t *tu = &v->vts_ptt_srpt->title[ti->vts_ttn - 1];
 	if (ch < 1 || ch > tu->nr_of_ptts) { ifoClose(v); return -1; }
 	int cap = 64; V.c = malloc(sizeof *V.c * cap); V.nc = 0;
+	if (!V.c) die("out of memory");
 	for (int c = ch - 1; c < tu->nr_of_ptts; c++) {
 		int pgcn = tu->ptt[c].pgcn, pgn = tu->ptt[c].pgn;
 		if (pgcn < 1 || pgcn > v->vts_pgcit->nr_of_pgci_srp) continue;
@@ -464,9 +477,10 @@ static int title_cells(dvd_reader_t *d, ifo_handle_t *vmg, int t, int ch, int *v
 		for (int cl = from; cl <= to && cl <= pg->nr_of_cells; cl++) {
 			cell_playback_t *cp = &pg->cell_playback[cl - 1];
 			if (cp->block_type == BLOCK_TYPE_ANGLE_BLOCK && cp->block_mode != BLOCK_MODE_FIRST_CELL) continue;
-			if (cp->last_sector < cp->first_sector) continue;
+			if (cp->last_sector < cp->first_sector || cp->first_sector >= blocks) continue;
+			uint32_t last = cp->last_sector < blocks ? cp->last_sector : blocks - 1;   /* (the IFO's, kept inside the title's video) */
 			if (V.nc == cap) { cap *= 2; struct cell *x = realloc(V.c, sizeof *V.c * cap); if (!x) die("out of memory"); V.c = x; }
-			V.c[V.nc++] = (struct cell){ cp->first_sector, cp->last_sector };
+			V.c[V.nc++] = (struct cell){ cp->first_sector, last };
 		}
 	}
 	*vtsn = ti->title_set_nr; ifoClose(v);
@@ -481,9 +495,16 @@ static int vob_read(void *p, uint8_t *buf, int size)
 		struct cell *c = &V.c[V.ci];
 		if (V.next < c->first) V.next = c->first;
 		if (V.next > c->last) { V.ci++; continue; }
-		uint32_t left = c->last - V.next + 1; int n = blocks < (int)left ? blocks : (int)left;
+		uint32_t left = c->last - V.next + 1, n = left < (uint32_t)blocks ? left : (uint32_t)blocks;
 		got = DVDReadBlocks(V.f, (int)V.next, (size_t)n, buf);
-		if (got <= 0) { fprintf(stderr, "discread: the disc could not be read at sector %u\n", V.next); V.next++; continue; }
+		if (got <= 0) {
+			/* (a scratch: the sector skipped; a disc that will not read at all ends the title, never loops) */
+			if (++V.failed >= 256) die("the disc could not be read (256 sectors in a row from sector %u)", V.next);
+			note("the disc could not be read at sector %u", V.next);
+			if (V.next == c->last) V.ci++; else V.next++;
+			continue;
+		}
+		V.failed = 0;
 		/* (a disc without CSS has no scrambled sector at all: 32 of them is a protected disc, not a bad read) */
 		for (int i = 0; i < got; i++) if (sector_scrambled(buf + 2048 * i) && ++V.scrambled >= 32) die("this DVD is protected (CSS): it needs DVD playback (libdvdcss) to play");
 		V.next += (uint32_t)got;
@@ -527,7 +548,7 @@ static void video_frame(struct enc *e, AVFrame *f)
 	e->last = ts; f->pts = ts; f->pict_type = AV_PICTURE_TYPE_NONE;
 	encode(e, f);
 }
-static AVAudioFifo *FIFO; static SwrContext *SWR; static int64_t a_samples = AV_NOPTS_VALUE, a_skip;
+static AVAudioFifo *FIFO; static SwrContext *SWR; static AVChannelLayout swr_in; static int swr_fmt = -1, swr_rate; static int64_t a_samples = AV_NOPTS_VALUE, a_skip;
 static void audio_flush(struct enc *e, int all)
 {
 	int fs = e->enc->frame_size ? e->enc->frame_size : 960;
@@ -558,7 +579,10 @@ static void audio_frame(struct enc *e, AVFrame *f)
 			av_audio_fifo_write(FIFO, (void **)z->data, z->nb_samples); av_frame_free(&z);
 		}
 	}
+	/* (a DVD's sound may change within a title, 2.0 to 5.1 from one cell to the next: the converter made again for it) */
+	if (SWR && (f->format != swr_fmt || f->sample_rate != swr_rate || av_channel_layout_compare(&f->ch_layout, &swr_in))) swr_free(&SWR);
 	if (!SWR) {
+		av_channel_layout_uninit(&swr_in); av_channel_layout_copy(&swr_in, &f->ch_layout); swr_fmt = f->format; swr_rate = f->sample_rate;
 		if (swr_alloc_set_opts2(&SWR, &e->enc->ch_layout, e->enc->sample_fmt, 48000, &f->ch_layout, f->format, f->sample_rate, 0, NULL) < 0 || swr_init(SWR) < 0) die("the sound could not be converted");
 	}
 	int max = swr_get_out_samples(SWR, f->nb_samples); uint8_t *d[2] = {0};
@@ -574,8 +598,12 @@ static int do_play_dvd(int t, int ch, int an)
 	dvd_reader_t *d = dvd_open(); if (!d) die("the disc is not a DVD-Video");
 	ifo_handle_t *vmg = ifoOpen(d, 0);
 	if (!title_of(vmg, t)) die("the DVD has no title %d", t);
-	int vtsn = 0;
-	if (title_cells(d, vmg, t, ch, &vtsn)) die("title %d has no chapter %d", t, ch);
+	int vtsn = vmg->tt_srpt->title[t - 1].title_set_nr;
+	V.f = DVDOpenFile(d, vtsn, DVD_READ_TITLE_VOBS);
+	if (!V.f) die("the title's video could not be opened");
+	ssize_t fsz = DVDFileSize(V.f);
+	if (fsz <= 0) die("the title's video is empty");
+	if (title_cells(d, vmg, t, ch, &vtsn, (uint32_t)fsz)) die("title %d has no chapter %d", t, ch);
 	/* the audio track's stream: its number on the disc (the program chain's audio control), by its format's base */
 	int want_id = -1;
 	{
@@ -592,8 +620,6 @@ static int do_play_dvd(int t, int ch, int an)
 		}
 		if (v) ifoClose(v);
 	}
-	V.f = DVDOpenFile(d, vtsn, DVD_READ_TITLE_VOBS);
-	if (!V.f) die("the title's video could not be opened");
 
 	AVFormatContext *ic = avformat_alloc_context();
 	unsigned char *ib = av_malloc(64 * 2048);
@@ -732,6 +758,7 @@ int main(int argc, char **argv)
 	if (S_ISREG(st.st_mode) && getenv("RUDOLF_DISCREAD_TEST")) test_file = 1;
 	else if (!S_ISBLK(st.st_mode)) die("descriptor 3 is not a disc drive");
 	for (int f = 4; f < 64; f++) close(f);   /* (nothing else handed in stays) */
+	fcntl(2, F_SETFL, fcntl(2, F_GETFL) | O_NONBLOCK);   /* (notes are dropped rather than wait for a reader that is not reading) */
 	av_log_set_level(AV_LOG_FATAL);   /* (a chapter starts mid-frame: the decoders' complaints about it are expected; the reader says its own) */
 	who_am_i();
 	confine();

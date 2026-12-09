@@ -58,6 +58,9 @@ ok "A5. title 2: shown 4:3, 4 s (120 frames), 660 Hz" "$(has "$p" 'display_aspec
 R info 3<$M/css.iso >$T/ci.json 2>$T/e; R play-dvd 1 1 1 3<$M/css.iso >$T/cs.webm 2>$T/ce; rc=$?
 ok "A6. a protected (CSS) disc: info says protected; playing it stops with the reason (needs DVD playback, libdvdcss), never noise" \
 	"$(j $T/ci.json "d['protected']" | grep -c '^True$')$([ $rc != 0 ] && echo 1)$(has "$(cat $T/ce)" 'protected (CSS)')$([ "$(frames $T/cs.webm)" = 0 ] || [ -z "$(frames $T/cs.webm)" ] && echo 1)" "rc=$rc $(cat $T/ci.json $T/ce)"
+timeout 60 env RUDOLF_DISCREAD_TEST=1 $T/discread play-dvd 1 1 1 3<$M/bad.iso >$T/bad.webm 2>$T/be; rc=$?
+ok "A6b. a disc whose cells end at sector 0xFFFFFFFF: the reader stops by itself (not the 60 s limit), at most 21 notes, no stream past the title's video" \
+	"$([ $rc != 124 ] && echo 1)$([ "$(wc -l < $T/be)" -le 22 ] && echo 1)$(f=$(frames $T/bad.webm); [ "${f:-0}" -le 183 ] && echo 1)" "rc=$rc $(wc -l < $T/be) notes $(tail -2 $T/be)"
 RUDOLF_DISCREAD_TOC=$(cat $M/cd.toc); RUDOLF_DISCREAD_CDTEXT=$(cat $M/cd.cdtext)
 R info 3<$M/cd.bin >$T/cd.json 2>$T/e
 ok "A7. an audio CD: two tracks of 2 s and 3 s, CD-Text's album, titles (Latin-1 made UTF-8) and performers (a TAB: the one before)" \

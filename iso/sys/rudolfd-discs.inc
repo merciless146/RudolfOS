@@ -60,35 +60,46 @@ static int disc_num(const char *s, int lo, int hi)
 	if (!s || !*s || strlen(s) > 3 || strspn(s, "0123456789") != strlen(s)) return -1;
 	int v = atoi(s); return v < lo || v > hi ? -1 : v;
 }
-/* the reader run through the drives helper: its answer into out; its first line of errors into why (rc: the status) */
+/* an unnamed file in rudolfd's run folder (never a pipe: rudolfd waits for the helper before it reads, and a pipe that fills
+   would stall the reader and this request together); -1 when none can be made */
+static int disc_tmp(void)
+{
+	mkdir(DSC_DIR, 0700);
+	int f = open(DSC_DIR, O_TMPFILE | O_RDWR | O_CLOEXEC, 0600);
+	if (f >= 0) return f;
+	char t[] = DSC_DIR "/.out-XXXXXX"; f = mkostemp(t, O_CLOEXEC); if (f >= 0) unlink(t);
+	return f;
+}
+/* the reader run through the drives helper: its answer into out; its first line of notes into why (rc: the status) */
 static int disc_reader(const char *const av[], int out, char *why, size_t wn)
 {
-	int pe[2]; snprintf(why, wn, "the disc could not be read");
-	if (pipe2(pe, O_CLOEXEC)) return -1;
-	int nul = root_null(), st = root_call(av, nul >= 0 ? nul : 0, out, pe[1]);
+	snprintf(why, wn, "the disc could not be read");
+	int ef = disc_tmp(); if (ef < 0) return -1;
+	int nul = root_null(), st = root_call(av, nul >= 0 ? nul : 0, out, ef);
 	if (nul >= 0) close(nul);
-	close(pe[1]);
-	char b[400]; ssize_t k = read(pe[0], b, sizeof b - 1); close(pe[0]);
+	/* the reason: the helper's refusal, or the reader's last note (it says why it stopped last; the reader writes at most
+	   21 notes, so they fit here) */
+	char b[8192]; ssize_t k = pread(ef, b, sizeof b - 1, 0); close(ef);
 	if (k > 0) {
-		b[k] = 0; b[strcspn(b, "\n")] = 0;
-		const char *m = !strncmp(b, "refused: ", 9) ? b + 9 : !strncmp(b, "discread: ", 10) ? b + 10 : b;
+		b[k] = 0; while (k && (b[k - 1] == '\n' || b[k - 1] == '\r')) b[--k] = 0;
+		char *l = strrchr(b, '\n'); l = l ? l + 1 : b;
+		const char *m = !strncmp(l, "refused: ", 9) ? l + 9 : !strncmp(l, "discread: ", 10) ? l + 10 : l;
 		if (*m) snprintf(why, wn, "%s", m);
 	} else if (st < 0) snprintf(why, wn, "the drives helper could not be reached");
 	return st;
 }
 static void disc_info(struct req *r, const char *dev)
 {
-	int pf[2]; if (pipe2(pf, O_CLOEXEC)) { reply_err(r->fd, 500, "no pipe"); return; }
-	fcntl(pf[1], F_SETPIPE_SZ, 1 << 20);   /* (the whole answer fits: the helper is waited for before it is read) */
+	int of = disc_tmp(); if (of < 0) { reply_err(r->fd, 500, "no room for the disc's account"); return; }
 	const char *av[] = { "drives", "disc-read", dev, "info", NULL }; char why[400];
-	int st = disc_reader(av, pf[1], why, sizeof why); close(pf[1]);
-	static char o[1 << 20]; size_t n = 0; ssize_t k;
-	while (n < sizeof o - 1 && (k = read(pf[0], o + n, sizeof o - 1 - n)) > 0) n += (size_t)k;
-	close(pf[0]); while (n && (o[n - 1] == '\n' || o[n - 1] == '\r')) n--;
+	int st = disc_reader(av, of, why, sizeof why);
+	static char o[1 << 20]; ssize_t n = pread(of, o, sizeof o - 1, 0); close(of);
+	if (n < 0) n = 0;
+	while (n && (o[n - 1] == '\n' || o[n - 1] == '\r')) n--;
 	o[n] = 0;
 	if (st != 0 || n < 2 || o[0] != '{') { reply_err(r->fd, 409, why); return; }
-	if (!strncmp(o, "{\"ok\":false", 11)) { reply(r->fd, 409, "application/json", o, n, NULL); return; }
-	reply(r->fd, 200, "application/json", o, n, NULL);
+	if (!strncmp(o, "{\"ok\":false", 11)) { reply(r->fd, 409, "application/json", o, (size_t)n, NULL); return; }
+	reply(r->fd, 200, "application/json", o, (size_t)n, NULL);
 }
 static void disc_link(struct req *r, const char *dev)
 {

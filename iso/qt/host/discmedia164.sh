@@ -7,6 +7,8 @@
 #                   AC-3 Spanish 660 Hz)
 #     css.iso       the same with every video and audio packet marked scrambled (the PES scrambling bits), as a CSS disc
 #                   looks to a reader without libdvdcss: nothing is encrypted, so it stands for a protected disc in a test only
+#     bad.iso       the same with every cell's last sector 0xFFFFFFFF in its title sets' tables (a broken or hostile disc):
+#                   the reader must stop, not read on for ever
 #     cd.bin        an audio CD's two tracks as the drive reads them (2352-byte frames): 2 s of 1 kHz left and 300 Hz right,
 #                   then 3 s of 500 Hz; cd.toc its table of contents (RUDOLF_DISCREAD_TOC's form), cd.cdtext its CD-Text packs
 #                   in hex (album "Test Tones" by "Rudolf CI"; track 1 "Kilohertz été", track 2 "Five Hundred", the
@@ -45,6 +47,18 @@ for o in range(0, len(b), 2048):
         if b[p + 6] & 0xc0 == 0x80: b[p + 6] |= 0x10; n += 1
 open('css.iso', 'wb').write(b); print('css.iso: %d packets marked scrambled' % n)
 E
+python3 - <<'E'
+# bad.iso: each title set's IFO (and its backup), every program chain's cells ending at sector 0xFFFFFFFF
+import struct
+b = bytearray(open('dvd.iso', 'rb').read()); n = 0
+for o in [i for i in range(0, len(b), 2048) if b[i:i + 12] == b'DVDVIDEO-VTS']:
+    pgcit = struct.unpack('>I', b[o + 0xCC:o + 0xD0])[0] * 2048 + o
+    for k in range(struct.unpack('>H', b[pgcit:pgcit + 2])[0]):
+        po = pgcit + struct.unpack('>I', b[pgcit + 12 + 8 * k:pgcit + 16 + 8 * k])[0]
+        cpo = po + struct.unpack('>H', b[po + 0xE8:po + 0xEA])[0]
+        for c in range(b[po + 3]): e = cpo + 24 * c; b[e + 20:e + 24] = struct.pack('>I', 0xFFFFFFFF); n += 1
+open('bad.iso', 'wb').write(b); print('bad.iso: %d cells made endless' % n)
+E
 ffmpeg $Q -f lavfi -i sine=frequency=1000:sample_rate=44100:duration=2 -f lavfi -i sine=frequency=300:sample_rate=44100:duration=2 \
 	-filter_complex "[0][1]amerge=inputs=2" -f s16le -ac 2 t1.pcm
 ffmpeg $Q -f lavfi -i sine=frequency=500:sample_rate=44100:duration=3 -f s16le -ac 2 t2.pcm
@@ -62,4 +76,4 @@ open('cd.cdtext', 'w').write((packs(0x80, ["Test Tones", "Kilohertz été", "Fiv
 f1 = os.path.getsize('t1.pcm') // 2352; ft = os.path.getsize('cd.bin') // 2352
 open('cd.toc', 'w').write('1:0:audio,2:%d:audio;%d' % (f1, ft))
 E
-ls -l dvd.iso css.iso cd.bin
+ls -l dvd.iso css.iso bad.iso cd.bin
