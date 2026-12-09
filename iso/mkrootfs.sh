@@ -324,10 +324,14 @@ print:x:952:
 nogroup:x:65534:
 E
 echo 'root:*:19000:0:99999:7:::' > etc/shadow; echo 'rudolf:*:19000:0:99999:7:::' >> etc/shadow; chmod 600 etc/shadow
-# 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): the confined DVD and CD reader, libdvdread, and its user (discread, 953)
-gcc -O2 $HARD -o /tmp/rudolf-discread.$$ "$SYS/rudolf-discread.c" $(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample) || { echo "mkrootfs: the disc reader needs libdvdread's and FFmpeg's headers (apt-get install libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev)"; exit 1; }
-DRV=$(sh "$HERE/systools/adddiscread.sh" "$OUT" /tmp/rudolf-discread.$$) || { echo "mkrootfs: $DRV"; rm -f /tmp/rudolf-discread.$$; exit 1; }; rm -f /tmp/rudolf-discread.$$
-echo "disc reader: $DRV"
+# 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): the confined DVD and CD reader, libdvdread, and its user (discread, 953). It
+# uses FFmpeg's libraries, which the base has only with WebKit's GStreamer (addwebkit.sh, above): a build without WebKit (the
+# ARM64 check's) has no disc reader, and says so. The release's own build (ci_release.sh) always has it, or stops.
+if ls usr/lib/$MA/libavcodec.so.* >/dev/null 2>&1 && pkg-config --exists dvdread libavformat libavcodec libavutil libswresample 2>/dev/null; then
+	gcc -O2 $HARD -o /tmp/rudolf-discread.$$ "$SYS/rudolf-discread.c" $(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample) || { echo "mkrootfs: the disc reader did not build"; exit 1; }
+	DRV=$(sh "$HERE/systools/adddiscread.sh" "$OUT" /tmp/rudolf-discread.$$) || { echo "mkrootfs: $DRV"; rm -f /tmp/rudolf-discread.$$; exit 1; }; rm -f /tmp/rudolf-discread.$$
+	echo "disc reader: $DRV"
+else echo "mkrootfs: no disc reader in this build (FFmpeg's libraries come with WebKit's layer; apt-get install libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev): DVDs and CDs are recognized, not played"; fi
 echo rudolf > etc/hostname
 printf '127.0.0.1 localhost rudolf\n::1 localhost\n' > etc/hosts
 printf 'hosts: files dns\npasswd: files\ngroup: files\n' > etc/nsswitch.conf

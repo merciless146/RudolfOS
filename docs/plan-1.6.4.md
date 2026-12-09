@@ -1255,7 +1255,7 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    at most 32 kept) and `/dsc/ID` (no token, the desktop's processes only, as Downloads' `/dlf/`), where the reader writes the
    stream straight into the connection; `/dsc/` is narrow while rudolf-rootd is there, as `discs/*`. Adds to the image: the
    reader (50 KB) and libdvdread (130 KB) in the base layer (`systools/adddiscread.sh`, 1 MB budget); FFmpeg's libraries were
-   already there for GStreamer's libav plug-in. Tests: `discread164_t.sh` (30), the Discs check's QEMU step g (the reader on the
+   already there for GStreamer's libav plug-in (a build without WebKit, as the ARM64 check's, has no disc reader and says so; the release's build stops without it). Tests: `discread164_t.sh` (30), the Discs check's QEMU step g (the reader on the
    emulated drive, the same bytes as from the image). **Step 2 next:** the media player's Disc view on the three engines (titles,
    chapters, audio tracks, the CD's tracks; built by Claude in Freebuff's place unless the handoff says Freebuff took it), the
    disc's menus through libdvdnav where it allows, subtitles drawn, and deinterlacing (the stream is the disc's own interlaced
