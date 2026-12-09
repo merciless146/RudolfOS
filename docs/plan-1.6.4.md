@@ -319,6 +319,29 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
     shown once with "write it down, keep it off this computer", then typed back (`install/recovery-test`) before the last
     page closes. Settings › Security › Encryption (Part 5, item 4's one place): `crypt/status`, *Change the passphrase*
     (`crypt/passphrase`, through the fresh prompt), *Check the recovery key* (`crypt/test-recovery`). Native's pages the same.
+  - **Done, the pages (2026-12-09, the scheduled task's track D; PR on branch `fde164-pages`; built by Claude in Freebuff's place,
+    the owner 2026-12-07)**, `desktop/fde64.js`, on all three engines:
+    - **Update and recovery › Install Rudolf OS on this computer:** *Encryption* › *Encrypt the whole disk*, off by default and not
+      kept, with what it protects and what it costs under it. Ticked, a drive's *Install here…* opens the window *Install Rudolf OS,
+      encrypted*: the drive's erasing said, the passphrase twice (8 characters at least, one line), then the administrator for
+      "install", Bring your files' offer, and `install?…&encrypt=1` with `{"k"}` in the body; the fields cleared once sent. The window
+      does not close while the job runs. When it ends: the recovery key (`install/recovery-key`) with "write it down, keep it
+      somewhere other than this computer"; *I have written it down* hides it and asks for it typed back (`install/recovery-test`),
+      with *Show it again* until then; closed before that, it asks first. Then the plain install's last page (Later, Restart now).
+    - **Security Settings › Drive encryption** (after Data encryption): `crypt/status`; on, what is encrypted and with what (Rudolf
+      OS's partition, LUKS2; each account's folder, its own key as well; the start-up files not, signed instead), *Change the
+      passphrase…* (the current passphrase or the recovery key, the new one twice; the administrator for `crypt/passphrase`) and
+      *Check the recovery key…* (`crypt/test-recovery`; nothing changed); greyed for a standard account. Off: where it can be turned
+      on (only at install). An older rudolfd: "Not available."
+    - **Native:** settings_upd.c draws the same box (ticked, Install here… is `storgo fdeinst DISK [IMAGE]`) and settings_sec.c
+      `fde_sec` the same section (`storgo fdepass`, `storgo fderec`): the keys are typed only in the page's windows, never handed
+      over. Compared with Chromium's (settings_t.js: sec and upd light and dark, all under the limit as before; S14, S15, U16).
+    - **Tests:** `iso/qt/shell2/fde164pg_t.js` 27/27 (bring-check.yml), `settings_t.js` sec, upd, their checklists and Search 81/81;
+      `install163_t.js`, `bring62_t.js`, `grow64_t.js`, `beside63_t.js` (their shell-list checks no longer require it to end at
+      "grow"), `storgo163_t.js`, `fresh164row_t.js` unchanged.
+    - **Not yet, waiting on their requests (track B):** growing an encrypted RUDOLFDATA (grow.sh still refuses it; `install/grow`
+      takes no key yet: then Make Rudolf OS larger… gets a passphrase field) and *Encrypt Rudolf OS's partition* when installing
+      beside another system (Part 5, item 3: `install/beside` has no `encrypt` yet).
   - **Step 3, next:** a QEMU start of this tree's kernel (testkernel.sh, as beside-qemu-check.yml builds it) on an encrypted
     install of the newest beta, the passphrase typed at the console and the desktop coming up, then an update's handover with
     no second prompt; and fw_switch's restart through the firmware, which asks for the passphrase once more. **The
@@ -1512,7 +1535,9 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    exist. Shrinking (Part 5, item 2) waits until growing and encryption have had a release: Stage B, item 5. Part 4, item 5 (the TPM with a PIN, PCR 7) follows items 1 to 4.
    **Part 5, item 4 built** (the helper's writing modes: PR #1144, track B, 2026-12-08). **Part 4, items 1 to 4, step 1 built**
    (the start-up's unlock, install.sh --encrypt, the handover's key: PR #1165, track B, 2026-12-08); step 2 (the
-   running system, rudolfd's requests, a QEMU start of the real kernel) next.
+   running system, rudolfd's requests) built (PR #1177, track B); **the pages built** (Encrypt the whole disk, the recovery key, Security ›
+   Drive encryption: branch `fde164-pages`, track D, built by Claude in Freebuff's place, the owner 2026-12-07); a QEMU start of the real
+   kernel next (step 3).
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing).
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard

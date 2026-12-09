@@ -7,6 +7,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Settings: **Encrypt the whole disk, and Security › Drive encryption** (1.6.4 Part 4, items 1 and 3; Part 5, item 4; built by Claude
+  in Freebuff's place). Update and recovery's Install Rudolf OS on this computer has *Encrypt the whole disk* (off by default, with
+  what it protects and what it costs): ticked, Install here… asks for a passphrase twice, then installs encrypted, shows the recovery
+  key once ("write it down, keep it off this computer") and has it typed back before the last page. Security Settings › Drive
+  encryption says what is encrypted and with what, with *Change the passphrase…* and *Check the recovery key…* (an administrator's).
+  The same rows on the native Settings, which opens the same windows.
 - Oracle: **WebRTC no longer gives a site this computer's own address** (1.6.4 Part 17, item 2: Chromium's own protections first).
   Every Chromium that shows Oracle's tabs (Standard's desktop, Oracle's own on the native desktop and for the encrypted setting)
   starts with WebRTC's IP handling policy "default public interface only": a site's connection is given no address of this

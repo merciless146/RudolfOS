@@ -924,6 +924,11 @@
   "blocked": 12,
   "remote": false
  },
+ "crypt/status": {
+  "ok": true,
+  "encrypted": true,
+  "part": "nvme0n1p3"
+ },
  "vault": {
   "ok": true,
   "state": "on",
