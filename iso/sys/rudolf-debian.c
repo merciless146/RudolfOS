@@ -21,6 +21,9 @@
  *   rudolf-debian runfile appimage|bin FILE (1.5.7) run a Linux program that needs no installing, as the user
  *   rudolf-debian keepfile FILE NAME        (1.5.7) ...and put it in the Start menu (a launcher of the person's)
  *   rudolf-debian devices                   (1.5.7) cameras and controllers plugged in since Debian started
+ *   rudolf-debian winefolders               (1.6.4 Part 9, item 6) the folders each Windows program may use beside its
+ *                                           Wine folder (JSON; rudolf-winecage.h has the list's file and the walls)
+ *   rudolf-debian winefolder add APP-ID r|w PATH | remove APP-ID PATH | on | off    change that list (as the account)
  *
  * Who is who: Debian's root and system users (0-999) are uids 200000-200999 on Rudolf OS, with no rights
  * outside; Debian's "rudolf" (1000) is Rudolf OS's rudolf (1000), so the home folder is theirs on both
@@ -73,6 +76,7 @@
 #include <openssl/evp.h>
 #include "origin.h"   /* 1.6.0: where this build comes from (plan Part 19) */
 #include "rudolf-wineaddons.h"   /* 1.6.3 Part 23: Wine Gecko (web pages inside Windows programs) */
+#include "rudolf-winecage.h"     /* 1.6.4 Part 9, item 6: a Windows program kept to its own Wine folder (Landlock) */
 
 #ifndef ROOT   /* (1.6.3: a test may name its own: winwhite163_t.sh) */
 #define ROOT "/persist/debian"
@@ -454,6 +458,18 @@ static void env_for(int root, const char *home)
 /* join the running sandbox; returns in a child process that is inside (PID namespace included) */
 static int nonet;   /* run: a network namespace of its own (no network) for what runs */
 static const char *only_dir;   /* run --only: the one folder of the person's that what runs may see */
+static int cage_ns;   /* 1.6.4 Part 9, item 6: a Windows program kept to its Wine folder (cage_bus below, then winecage) */
+/* 1.6.4 Part 9, item 6: the session's bus is not a file Landlock can refuse (connecting to a socket is not opening a file), and
+   through it a program could ask the keyring for the account's passwords: a Windows program runs in a mount namespace of its
+   own (made inside Debian's, as Debian's root) where the bus's socket is covered by an empty file. The sound, the display and
+   the system's bus stay. Mounts rudolfd adds to Debian later reach it (a slave of Debian's). */
+static int cage_bus(void)
+{
+	if (unshare(CLONE_NEWNS) || mount(NULL, "/", NULL, MS_REC | MS_SLAVE, NULL)) return -1;
+	struct stat st;
+	if (!lstat("/run/user/1000/bus", &st) && mount("/dev/null", "/run/user/1000/bus", NULL, MS_BIND, NULL)) return -1;
+	return 0;
+}
 /* 1.6.1 (docs/plan-1.6.1.md Part 26): a program Blitzen runs (rudolfd's ai/run) sees nothing of the person's but its own
  * folder: in a mount namespace of its own (made inside Debian's, as Debian's root), the home folders, /root, /tmp (the
  * display's socket), the session's folder (D-Bus, the sound), the smart cards', the printers', USB drives, and the
@@ -497,6 +513,7 @@ static pid_t enter(int root, const char *cwd)
 	if (setresgid(0, 0, 0) || setresuid(0, 0, 0)) _exit(1);
 	if (nonet && unshare(CLONE_NEWNET)) { fprintf(stderr, "rudolf-debian: cannot cut the network (%s)\n", strerror(errno)); _exit(1); }
 	if (only_dir && run_only(only_dir)) { fprintf(stderr, "rudolf-debian: cannot keep the program to its folder (%s)\n", strerror(errno)); _exit(1); }
+	if (cage_ns && cage_bus()) { fprintf(stderr, "rudolf: refused: the Windows program could not be kept from the session's bus (%s)\n", strerror(errno)); _exit(3); }
 	if (!root) {
 		gid_t gs[] = {27, 29, 44, 46, 100};
 		if (setgroups(5, gs) || setresgid(1000, 1000, 1000) || setresuid(1000, 1000, 1000)) { fprintf(stderr, "rudolf-debian: cannot become the user\n"); _exit(1); }
@@ -1174,6 +1191,7 @@ static int lr_send_diag(const char *p, const char *tp, const char *id, const cha
    (a fixme: says what Wine has not done, not why this program stopped). The highest wins; a tie, the earliest. */
 static int lr_cause(const char *p)
 {
+	if (!strncmp(p, "rudolf: refused: ", 17)) return 4;   /* (1.6.4 Part 9, item 6: the walls' own word, above everything) */
 	if (!strncmp(p, "wine: ", 6)) {
 		static const char *const BAD[] = { "cannot", "could not", "failed", "Unhandled", "unimplemented", "Bad ", "error", "not find", "no " };
 		for (unsigned q = 0; q < sizeof BAD / sizeof *BAD; q++) if (strstr(p, BAD[q])) return 3;
@@ -1318,11 +1336,12 @@ static void wine_gecko_retry(void)
 	wine_addons();
 	_exit(0);
 }
-static int cmd_launch(const char *id, const char *file)
+/* the launcher an app id names (its file in p), or die */
+static void find_launcher(const char *id, char *p, size_t pn, desk *kp)
 {
+	desk k; int found = 0;
 	for (const char *c = id; *c; c++) if (!isalnum((unsigned char)*c) && !strchr("._-+", *c)) die("bad app id");
-	char p[900]; desk k; int found = 0;
-	if (!strncmp(id, "u-", 2)) { char rel[700]; if (unhexid(id, rel, sizeof rel)) die("bad app id"); who(); snprintf(p, sizeof p, "%s/%s.desktop", uapps_out(), rel); found = !read_desk(p, &k); }
+	if (!strncmp(id, "u-", 2)) { char rel[700]; if (unhexid(id, rel, sizeof rel)) die("bad app id"); who(); snprintf(p, pn, "%s/%s.desktop", uapps_out(), rel); found = !read_desk(p, &k); }
 	/* 1.6.3 (the owner's ThinkPad, 2026-12-05): a launcher of the account's own Desktop folder, shown there as its program and
 	   opened through here (never by its Exec= line run from the page). Its id is "d-" and the file's name in hex, as the
 	   person's own launchers' are "u-": only a .desktop directly in that folder, and one that runs as a program. */
@@ -1330,13 +1349,18 @@ static int cmd_launch(const char *id, const char *file)
 		if (unhexid(id, rel, sizeof rel)) die("bad app id");
 		rl = strlen(rel);
 		if (strchr(rel, '/') || rl < 10 || strcmp(rel + rl - 8, ".desktop")) die("bad app id");
-		who(); snprintf(p, sizeof p, "%s/Desktop/%s", out_home(), rel);
+		who(); snprintf(p, pn, "%s/Desktop/%s", out_home(), rel);
 		found = !read_desk(p, &k) && !k.hidden && !k.term;
 	}
-	for (int di = 0; APPDIRS[di] && !found; di++) { snprintf(p, sizeof p, ROOT "%s/%s.desktop", APPDIRS[di], id); found = !read_desk(p, &k); }
+	for (int di = 0; APPDIRS[di] && !found; di++) { snprintf(p, pn, ROOT "%s/%s.desktop", APPDIRS[di], id); found = !read_desk(p, &k); }
 	if (!found) die("no such app");
-	/* Exec= split into words; %f %F %u %U become the file (if any), other field codes are dropped */
-	char *argv[64]; int n = 0, field = 0; char *s = k.exec;
+	*kp = k;
+}
+/* Exec= split into words (argv, at most 63); %f %F %u %U become the file (if any), other field codes are dropped.
+   *field: it had a file's field code. The number of words. */
+static int split_exec(const desk *kk, const char *file, char **argv, int *field)
+{
+	int n = 0; desk k = *kk; char *s = k.exec; *field = 0;
 	static char words[64][600];
 	while (*s && n < 62) {
 		while (*s == ' ') s++; if (!*s) break;
@@ -1348,10 +1372,18 @@ static int cmd_launch(const char *id, const char *file)
 		}
 		o[ol] = 0;
 		/* (1.6.0: as it is, not copied: a link of the app's own scheme can be longer than a word here) */
-		if (o[0] == '%' && o[1] && !o[2]) { if (strchr("fFuU", o[1])) { field = 1; if (file && *file) argv[n++] = (char *)file; } continue; }
+		if (o[0] == '%' && o[1] && !o[2]) { if (strchr("fFuU", o[1])) { *field = 1; if (file && *file) argv[n++] = (char *)file; } continue; }
 		argv[n++] = o;
 	}
-	argv[n] = NULL; if (!n) die("the app has no command");
+	argv[n] = NULL;
+	return n;
+}
+static int winecage(const char *id, char *const *argv, const char *file);
+static int cmd_launch(const char *id, const char *file)
+{
+	char p[900]; desk k; find_launcher(id, p, sizeof p, &k);
+	char *argv[64]; int field = 0, n = split_exec(&k, file, argv, &field);
+	if (!n) die("the app has no command");
 	/* (1.6.3) a launcher that hands its file to Wine's loader, started with none: refused, and said (never started on nothing) */
 	if (field && !(file && *file) && wine_loader(cmd_prog(argv))) {
 		fprintf(stderr, "%s\n", WINE_NOFILE);
@@ -1366,10 +1398,12 @@ static int cmd_launch(const char *id, const char *file)
 	/* 1.4.9: in the launcher's own folder (Path=), as Windows programs' launchers and updaters expect */
 	struct timespec t0, t1; clock_gettime(CLOCK_MONOTONIC, &t0);
 	char mark[48]; snprintf(mark, sizeof mark, "%d-%ld", (int)getpid(), (long)time(NULL));
+	cage_ns = wc_windows(p, argv);   /* (1.6.4 Part 9, item 6: a Windows program: its own walls, winecage) */
 	pid_t c = enter(0, k.path[0] == '/' && !strstr(k.path, "..") ? k.path : "/home/rudolf");
 	if (!c) {
 		setenv("RUDOLF_LAUNCH", mark, 1);   /* (1.6.3: this launch's mark, inherited by what it starts: launch_alive) */
 		int nul = open("/dev/null", O_RDWR); dup2(nul, 0); if (lf >= 0) { dup2(lf, 1); dup2(lf, 2); }
+		if (cage_ns && winecage(id, argv, file)) _exit(3);
 		execvp(argv[0], argv); fprintf(stderr, "%s: %s\n", argv[0], strerror(errno)); _exit(127);
 	}
 	/* 1.6.3 Part 23 follow-up: Debian is up (enter started it), so a Wine Gecko file that is still missing is fetched
@@ -1381,6 +1415,113 @@ static int cmd_launch(const char *id, const char *file)
 	if (st && (t1.tv_sec - t0.tv_sec) <= LR_QUICK) for (int i = 0; i < 8; i++) { if (launch_alive(mark)) _exit(0); struct timespec z = { 0, 500000000 }; nanosleep(&z, NULL); }
 	launch_report(id, &k, WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st), (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) / 1e9, log);   /* (1.6.2 Part 40) */
 	_exit(0);
+}
+
+/* ------------------------------------------------------------------ 1.6.4 Part 9, item 6: Wine kept to its own folder
+   A Windows program started from the desktop (wc_windows) reaches its Wine folder, the folders the account picked for it and
+   what Wine needs; nothing else of the account's (rudolf-winecage.h says what and why). Run in the program's own process,
+   inside Debian, as the account's user, after cage_bus and just before Wine: Landlock needs no privilege, and neither the
+   program nor anything it starts can undo it. A refusal is said in its log in one line ("rudolf: refused: ..."), which the
+   desktop's box for a program that ended at once shows first (lr_cause). */
+#define WC_HOME "/home/rudolf"
+static int winecage(const char *id, char *const *argv, const char *file)
+{
+	char prefix[WC_PATH]; wc_prefix(argv, WC_HOME, prefix, sizeof prefix);
+	const char *why = wc_prefix_ok(WC_HOME, prefix);
+	if (why) { fprintf(stderr, "rudolf: refused: %s (%s): this Windows program was not started\n", why, prefix); return -1; }
+	static struct wc_ent e[WC_MAX]; int off = 0;
+	int n = wc_conf_read(WC_HOME "/" WC_CONF_REL, e, WC_MAX, &off);
+	if (n < 0) { fprintf(stderr, "rudolf: refused: the list of the folders Windows programs may use (~/" WC_CONF_REL ") could not be read (%s)\n", strerror(errno)); return -1; }
+	if (off) { fprintf(stderr, "rudolf: this Windows program is not kept to its Wine folder (switched off in Settings > Apps > Linux)\n"); return 0; }
+	/* the file it was opened with: its folder, to read, kept in the list (where it is seen and can be removed); a file whose
+	   folder cannot be given (the account's folder itself) alone. Nothing when the walls already hold it. */
+	if (file && *file == '/') {
+		char dir[WC_PATH]; snprintf(dir, sizeof dir, "%s", file); char *sl = strrchr(dir, '/'); if (sl && sl != dir) *sl = 0;
+		const char *pick = !wc_pick_ok(WC_HOME, dir, 'r') ? dir : !wc_pick_ok(WC_HOME, file, 'r') ? file : NULL;
+		int held = !pick || wc_under(pick, prefix);
+		for (int i = 0; i < n && !held; i++) if (!strcmp(e[i].prefix, prefix) && wc_under(pick, e[i].path)) held = 1;
+		if (!held && n < WC_MAX) {
+			e[n].mode = 'r'; snprintf(e[n].prefix, sizeof e[n].prefix, "%s", prefix); snprintf(e[n].id, sizeof e[n].id, "%s", id);
+			snprintf(e[n].path, sizeof e[n].path, "%s", pick); n++;
+			if (wc_conf_write(WC_HOME "/" WC_CONF_REL, e, n, 0)) fprintf(stderr, "rudolf: %s is given to read for now, but could not be kept in the list (%s)\n", pick, strerror(errno));
+		}
+	}
+	wc_make_dirs(WC_HOME, prefix);
+	static struct wc_walls w; wc_walls(&w, WC_HOME, prefix, e, n, 1000);
+	/* Wine's server opens files for every program of its folder: one already running must have these walls */
+	char cage[40] = ""; pid_t sp = 0;
+	if (wc_server("/proc", getuid(), WC_HOME, prefix, cage, sizeof cage, &sp) && strcmp(cage, w.cage)) {
+		fprintf(stderr, "rudolf: refused: %s (Wine's server, process %d): close it, then start this one again\n",
+			*cage ? "another Windows program of this Wine folder is open with other folders (the list changed since it started)"
+			: "Wine is already running for this Wine folder outside the walls (started from the Terminal or another Linux app)", (int)sp);
+		return -1;
+	}
+	char said[1024]; wc_pin(&w, w.pin, said, sizeof said);
+	if (*said) fprintf(stderr, "rudolf: not given (a link, or moved since it was picked): %s\n", said);
+	setenv("WINEPREFIX", prefix, 1); setenv(WC_ENV, w.cage, 1);
+	unsetenv("DBUS_SESSION_BUS_ADDRESS");   /* (covered: cage_bus) */
+	int ll = cf_landlock(w.r, w.n, "", 0, 0, NULL);
+	if (ll == 1) { fprintf(stderr, "rudolf: refused: this kernel has no Landlock, so the Windows program cannot be kept to its Wine folder\n"); return -1; }
+	if (ll) { fprintf(stderr, "rudolf: refused: the Windows program could not be kept to its Wine folder (%s)\n", strerror(errno)); return -1; }
+	int picked = 0; for (int i = 0; i < n; i++) picked += !strcmp(e[i].prefix, prefix);
+	fprintf(stderr, "rudolf: this Windows program may use its Wine folder (%s)%s%d more folder%s; the rest of your files are refused: "
+		"Settings > Apps > Linux gives it another\n", prefix, picked ? " and " : " and ", picked, picked == 1 ? "" : "s");
+	return 0;
+}
+/* winefolders: the list (JSON) */
+static int cmd_winefolders(void)
+{
+	pid_t c = enter(0, NULL);
+	if (!c) {
+		static struct wc_ent e[WC_MAX]; int off = 0, n = wc_conf_read(WC_HOME "/" WC_CONF_REL, e, WC_MAX, &off);
+		if (n < 0) { fprintf(stderr, "the list could not be read (%s)\n", strerror(errno)); _exit(1); }
+		printf("{\"ok\":true,\"on\":%s,\"landlock\":%d,\"folders\":[", off ? "false" : "true", cf_landlock_abi());
+		for (int i = 0; i < n; i++) {
+			printf("%s{\"id\":", i ? "," : ""); jstr(stdout, e[i].id); printf(",\"prefix\":"); jstr(stdout, e[i].prefix);
+			printf(",\"mode\":\"%c\",\"path\":", e[i].mode); jstr(stdout, e[i].path); printf("}");
+		}
+		printf("]}\n"); fflush(stdout); _exit(0);
+	}
+	int st; waitpid(c, &st, 0); return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
+}
+/* winefolder add APP-ID r|w PATH, remove APP-ID PATH, on, off: the list changed, as the account (inside Debian, as its user).
+   A folder given is checked (wc_pick_ok) as Linux sees it with every link followed, and kept by that name. */
+static int cmd_winefolder(int argc, char **argv)
+{
+	const char *op = argc > 0 ? argv[0] : "";
+	char prefix[WC_PATH] = "", lp[900];
+	if (!strcmp(op, "add") || !strcmp(op, "remove")) {
+		if (argc != (!strcmp(op, "add") ? 4 : 3)) die("winefolder add APP-ID r|w PATH | remove APP-ID PATH");
+		desk k; find_launcher(argv[1], lp, sizeof lp, &k);
+		char *av[64]; int field = 0; split_exec(&k, NULL, av, &field);
+		if (!wc_windows(lp, av)) die("not a Windows program");
+		wc_prefix(av, WC_HOME, prefix, sizeof prefix);
+	} else if (strcmp(op, "on") && strcmp(op, "off")) die("winefolder add|remove|on|off");
+	pid_t c = enter(0, NULL);
+	if (!c) {
+		static struct wc_ent e[WC_MAX]; int off = 0, n = wc_conf_read(WC_HOME "/" WC_CONF_REL, e, WC_MAX, &off);
+		if (n < 0) { fprintf(stderr, "the list could not be read (%s)\n", strerror(errno)); _exit(1); }
+		if (!strcmp(op, "on") || !strcmp(op, "off")) off = !strcmp(op, "off");
+		else if (!strcmp(op, "add")) {
+			int mode = argv[2][0] && !argv[2][1] ? argv[2][0] : 0;
+			char real[PATH_MAX]; const char *why = NULL;
+			if (!realpath(argv[3], real)) { fprintf(stderr, "%s: %s\n", argv[3], strerror(errno)); _exit(1); }
+			if ((why = wc_pick_ok(WC_HOME, real, mode))) { fprintf(stderr, "%s\n", why); _exit(1); }
+			if (wc_under(real, prefix)) { fprintf(stderr, "it is inside the program's own Wine folder already\n"); _exit(1); }
+			int i = 0; for (; i < n; i++) if (!strcmp(e[i].id, argv[1]) && !strcmp(e[i].path, real)) break;
+			if (i == n) { if (n >= WC_MAX) { fprintf(stderr, "the list is full\n"); _exit(1); } n++; }
+			e[i].mode = (char)mode; snprintf(e[i].prefix, sizeof e[i].prefix, "%s", prefix); snprintf(e[i].id, sizeof e[i].id, "%s", argv[1]);
+			memcpy(e[i].path, real, strlen(real) + 1);   /* (shorter than WC_PATH: wc_pick_ok refuses a longer one) */
+		} else {
+			int k2 = 0, gone = 0;
+			for (int i = 0; i < n; i++) { if (!strcmp(e[i].id, argv[1]) && !strcmp(e[i].path, argv[2])) { gone++; continue; } e[k2++] = e[i]; }
+			if (!gone) { fprintf(stderr, "that folder is not in the program's list\n"); _exit(1); }
+			n = k2;
+		}
+		if (wc_conf_write(WC_HOME "/" WC_CONF_REL, e, n, off)) { fprintf(stderr, "the list could not be written (%s)\n", strerror(errno)); _exit(1); }
+		printf("ok\n"); _exit(0);
+	}
+	int st; waitpid(c, &st, 0); return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
 }
 
 /* ------------------------------------------------------------------ the account's folders (1.5.6) */
@@ -1666,6 +1807,8 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "runfile")) { if (argc < 4) die("runfile appimage|bin FILE"); return cmd_runfile(argv[2], argv[3]); }
 	if (!strcmp(c, "keepfile")) { if (argc < 4) die("keepfile FILE NAME"); return cmd_keepfile(argv[2], argv[3]); }
 	if (!strcmp(c, "devices")) return cmd_devices();
+	if (!strcmp(c, "winefolders")) { if (!installed()) die("Debian is not set up"); return cmd_winefolders(); }   /* 1.6.4 Part 9, item 6 */
+	if (!strcmp(c, "winefolder")) { if (!installed()) die("Debian is not set up"); return cmd_winefolder(argc - 2, argv + 2); }
 	/* 1.3.0: a new Linux password (Settings > Apps > Linux > Change the Linux password), for root and rudolf, as at setup */
 	if (!strcmp(c, "passwd")) {
 		if (argc < 3) die("passwd PASSWORD-FILE");

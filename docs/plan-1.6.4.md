@@ -736,6 +736,8 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
      Its first run (after the merge) showed the cause: `wineboot -i` returns before Wine's set-up is done and before the
      registry is written (wineserver writes it on exit). **Second follow-up** (PR #1169, track C, 2026-12-09; branch
      `wine164-wait`): both tests wait for wineserver (`-w`) after wineboot.
+     **Finished** (2026-12-09): the check green on main's code (run 48206148414): Debian's own Wine draws the test font
+     mirrored, Rudolf's upright; Wine's font tests fail nothing in Rudolf's that Debian's passes. Upstream: waits on the owner.
 2. **The build** (`.github/workflows/wine-build.yml`): Debian 13's Wine source package (`apt-get source wine`), the patches
    applied, built for amd64 and i386 (the 32-bit part old games need) on GitHub's runners, the version marked `+rudolf1`. A
    weekly check rebuilds it when Debian's Wine changes (security updates included), so Rudolf's never falls behind Debian's;
@@ -766,6 +768,36 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
    Settings › Apps › Linux lists each program's folders and changes them. A program that needs more says so in a line, and
    the account adds the folder. Tests: a Windows program in the test prefix reads its own folder and a picked one, and is
    refused another account folder and `~/.ssh`-style files; Starport GE and Notepad++ run as before.
+   - **Built** (PR #1179, track C, 2026-12-09; branch `wine164-landlock`): `iso/sys/rudolf-winecage.h` (the walls) and
+     rudolf-debian's `winecage()`: every launch of a Windows program (a launcher Wine made, whatever it runs; Debian's Wine
+     apps; a command that runs Wine, a .exe opened with Wine's loader among them) is walled in its own process, as the account's
+     user, just before Wine: the system read only (and run); `/dev` (devices' ioctls), `/tmp`, `/dev/shm` and `/run/user/1000`
+     (sockets); Wine's own caches and its launchers' and icons' folders; the Wine folder (read and write, nothing run from it);
+     the folders of the list for that Wine folder. Refused: the rest of the account's folder (Documents, Desktop, ~/.ssh,
+     ~/.config with the list itself, the launchers beside Wine's own), other accounts' folders. The session's bus is covered in
+     the program's own mount namespace (`cage_bus`: a socket is not a file Landlock refuses, and the keyring answers on it).
+     **The list** is the account's own `~/.config/rudolf/wine-folders` (`MODE PREFIX PROGRAM-ID PATH`, or `off`), changed by
+     `rudolf-debian winefolder add|remove|on|off` inside Debian as the account's user (each folder checked with its links
+     followed: the account's folders or a drive, never the account's folder itself, a hidden one, or the Desktop to write) and
+     read by `rudolf-debian winefolders`; rudolfd's `debian/winefolders` and `debian/winefolder?do=&id=&mode=&path=`. The folder
+     of a file a program is opened with is added to read, where it can be seen and removed. At each start every folder of the
+     list is pinned (opened, and taken only if it is the very path named: a folder swapped for a link is not followed).
+     **Wine's server** opens files for every program of its Wine folder, so the walls are those of the Wine folder (every
+     program's picked folders together), the server inherits them from the program that starts it, and a program is not
+     started beside a server with other walls (one from the Terminal, or from before the list changed): it says so in one
+     line, which heads the box of a program that ended at once. Two programs of one Wine folder started separately are in
+     sibling walls: memory reads between them (ReadProcessMemory, a debugger) are refused by the kernel; the owner's checklist
+     tries two at once. Landlock does not yet cover connecting to a socket by its path, so a program could still reach another
+     program's socket in /tmp or /run/user/1000 (the sound and the display are meant; nothing of the account's secrets is there).
+     Tests: `iso/qt/host/winecage164_t.sh` 32/32 (rudolf-debian's own code with a stand-in program); `winecage164_wine_t.sh` 7/7
+     with Ubuntu's Wine 9.0 here (a new Wine folder set up inside the walls; `fixtures/cageprobe.c` through Wine's own calls:
+     its folder and the picked ones yes, Documents, ~/.ssh, another account and the account's folder no, through Wine's server
+     too; a server outside the walls refused); run by `winecage-check.yml`. The existing launch tests (wineloader163, winpath163,
+     deblaunchgo163, debhome, debacct59) unchanged.
+     **Settings › Apps › Linux** (Freebuff's half, or a later run): each Windows program (debian/apps' launchers that are
+     Windows programs) with its folders from `debian/winefolders`, Add a folder… (the file picker, read or read and write) and
+     Remove calling `debian/winefolder`, and the switch (`do=on|off`), on the page and the native Settings; then
+     `winapi.py --update`.
 - **Who:** Claude writes patch 0001 and its test and does item 4 (a signed package installing system software); Freebuff
   builds item 2's workflow (Claude reviews it); the Library package and its page, Freebuff with Claude's review.
 - **The owner's checklist:** with `ship5.dat` restored from `ship5.dat.orig`, Starport GE's titles upright with Rudolf's Wine
