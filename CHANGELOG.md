@@ -13,6 +13,14 @@ Summary: Security hardening: every check run each week and before each beta, a p
   private and Tor windows, with the session's flags) and in Lite's real tabs, in two sessions on two sites. What each gives today is in
   the plan: every answer the same on every site, in every session and window; Chromium's normal and private windows give WebRTC the
   computer's own local address (item 2 changes that). Nothing in Oracle changes yet.
+- Devices: **A DVD or audio CD can be read and played, safely** (1.6.4 Part 18, item 4, step 1; the HP desktop's report). A new,
+  confined reader (`rudolf-discread`) is the only program that reads what is on a disc: it runs as a user of its own, with no
+  files, no network, no programs and no other process it can reach, and sees only the drive rudolfd hands it. It lists a DVD's
+  titles, chapters, audio and subtitle tracks (and whether it is protected), and an audio CD's tracks with their CD-Text names, and
+  plays a title from any chapter with any of its audio tracks as a video every desktop plays (VP8 and Opus: Chromium has no
+  MPEG-2 or AC-3), and an audio CD's track bit for bit. A protected (CSS) DVD is told as such, never played as noise. The media
+  player's Disc view, AutoPlay and the drive in File Explorer come next (step 2 and items 2, 3 and 5). New in the image: the
+  reader and libdvdread, about 180 KB in the base layer; FFmpeg's libraries were already there. No libdvdcss.
 - Devices: **DVD and CD drives are recognized, and each disc going in is told** (1.6.4 Part 18, item 1; the HP desktop's report).
   A disc with files opens read-only like a USB stick and its notification opens it in File Explorer; a DVD-Video, an audio CD and
   a blank disc are told apart; ⏏ Eject (and the drive's own button) unmounts the disc first, then opens the tray, and never takes

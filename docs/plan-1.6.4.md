@@ -1258,6 +1258,29 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    item 4a measures the two ways first: FFmpeg's decoders in the reader handing over decoded frames, or a stream remuxed for
    Chromium. Then titles, chapters, audio and subtitle tracks, and the disc's menus where libdvdnav allows (otherwise the
    main title and a chapter list); for an audio CD, its tracks and their CD-Text names. Native matches Chromium (AGENTS.md).
+   **4a, measured** (track H, 2026-12-09; a 2-core Xeon at 2.3 GHz, 60 s of 720x480 MPEG-2 at 6 Mb/s with AC-3, one core each):
+   decoding alone costs 1.3 s a minute, but handing decoded frames to the page is 15 MB/s, and Chromium drawing them with WebGL
+   took **48.7%** of a core; encoding VP8 (realtime, cpu-used 16) and Opus in the reader costs 5.4 s a minute (9%; VP9 7.6 s,
+   H.264 4.2 s) and Chromium plays the WebM in its own `<video>` for **10.9%**. So the reader makes a **WebM stream (VP8,
+   Opus)**, which every engine plays (Chromium; WebKit through GStreamer's vpx and opus) with the media player's own controls.
+   **Step 1 built** (branch `disc164-read`, track H, 2026-12-09): `rudolf-discread` (info, play-dvd TITLE CHAPTER AUDIO,
+   play-cd TRACK, confine-test), started only by the drives helper's `disc-read` as `discread` (953: no group, no capabilities,
+   no_new_privs, descriptors 0 to 3 only), the drive its descriptor 3; it confines itself before it reads the disc, always (not
+   behind rudolfd's switch): Landlock with no file or folder and no TCP, a seccomp list of its own (no open, socket, exec, fork
+   or thread, signal to another process, executable memory; ioctl only the drive's read-only requests). libdvdread 6.1 reads an
+   image only by a name it opens itself (its stream callbacks are for libdvdcss alone), so the reader answers that one name with
+   a copy of descriptor 3. An audio CD is read with the drive's own read (CDROMREADAUDIO), retried a frame at a time, and its
+   CD-Text through SG_IO (READ TOC format 5, which the kernel allows on a read-only descriptor), **not libcdio-paranoia**: it
+   opens the drive by its name, which the reader never may. A DVD whose sectors are scrambled (CSS) is told (`"protected":true`;
+   playing stops with item 5's reason), never played as noise. rudolfd: `GET discs/info`, `POST discs/link` (a 128-bit link,
+   at most 32 kept) and `/dsc/ID` (no token, the desktop's processes only, as Downloads' `/dlf/`), where the reader writes the
+   stream straight into the connection; `/dsc/` is narrow while rudolf-rootd is there, as `discs/*`. Adds to the image: the
+   reader (50 KB) and libdvdread (130 KB) in the base layer (`systools/adddiscread.sh`, 1 MB budget); FFmpeg's libraries were
+   already there for GStreamer's libav plug-in (a build without WebKit, as the ARM64 check's, has no disc reader and says so; the release's build stops without it). Tests: `discread164_t.sh` (30), the Discs check's QEMU step g (the reader on the
+   emulated drive, the same bytes as from the image). **Step 2 next:** the media player's Disc view on the three engines (titles,
+   chapters, audio tracks, the CD's tracks; built by Claude in Freebuff's place unless the handoff says Freebuff took it), the
+   disc's menus through libdvdnav where it allows, subtitles drawn, and deinterlacing (the stream is the disc's own interlaced
+   picture today).
 5. **An encrypted disc without the package:** a plain message ("This DVD is protected (CSS). Rudolf OS can get what it
    needs to play it: …") that offers item 6. Never a crash, a blank window or a silent failure.
 6. **"DVD playback (libdvdcss)" in the Library, Debian's way (Claude: security-critical):**
@@ -1284,7 +1307,8 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    CD-DA image): the drive appears, inserting and ejecting are seen, AutoPlay offers the right app, and both discs play on
    the three engines. Item 6's confinement tests. No copyrighted content anywhere.
 - **Who:** Claude (items 1, 4's reader, 6, and the review of every request and confinement change); Freebuff (items 2, 3,
-  4's controls, 5). **Owner's checklist (Stage B):** the HP desktop with its drive: a data disc, a music CD, a home-made
+  4's controls, 5). Track H builds Freebuff's items in its place (Claude, the owner's 2026-12-07 rule) unless the handoff says
+  Freebuff has taken them. **Owner's checklist (Stage B):** the HP desktop with its drive: a data disc, a music CD, a home-made
   DVD, then the package installed and a store-bought DVD; the same on any other computer with a drive.
 - **Not this part:** Blu-ray (AACS), burning discs, and any DVD region-code work around (a drive's region is left as the
   drive has it).

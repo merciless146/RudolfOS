@@ -8,13 +8,18 @@ name: Discs check
 #   drives helper put in place: the drive's owner and mode, a data CD and a DVD-Video put in (made here from nothing: a text file,
 #   and FFmpeg's test pattern authored with dvdauthor), the drive's eject button, disc-open and the table of contents, File
 #   Explorer's eject. No copyrighted content anywhere; nothing is published.
+# 1.6.4 (Part 18, item 4): the confined reader (rudolf-discread): host: discread164_t.sh (a DVD-Video's titles, chapters and
+#   audio tracks played as WebM, a protected disc told, an audio CD's tracks bit for bit with CD-Text, the confinement, the
+#   drives helper's disc-read, rudolfd's discs/info, discs/link and /dsc/ stream); qemu: step g, the reader on the drive (as
+#   discread, confined, the same account and the same stream as from the image). The discs from discmedia164.sh.
 on:
   workflow_dispatch:
   push:
     paths: ['iso/sys/root/usr/lib/rudolf/devplug', 'iso/sys/root/usr/lib/udev/rules.d/90-rudolf.rules', 'iso/sys/root/etc/mdev.conf',
       'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-disc.h', 'iso/sys/rudolfd-discs.inc', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-root.h',
       'iso/qt/host/discs164_t.sh', 'iso/qt/host/discopen164_t.sh', 'iso/qt/host/discs164_q.py', 'iso/qt/host/fixtures/discopen.c',
-      'iso/qt/host/fixtures/discsapi.c', '.github/workflows/discs-check.yml']
+      'iso/qt/host/fixtures/discsapi.c', '.github/workflows/discs-check.yml', 'iso/sys/rudolf-discread.c', 'iso/sys/rudolf-confine.h',
+      'iso/sys/rudolfd-confine.inc', 'iso/qt/host/discread164_t.sh', 'iso/qt/host/discmedia164.sh', 'iso/systools/adddiscread.sh']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -26,12 +31,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev ffmpeg dvdauthor genisoimage >/dev/null
       - name: devplug's discs on a stand-in /sys (discs164_t.sh)
         run: sh iso/qt/host/discs164_t.sh
       - name: The drives helper's disc-open and rudolfd's discs/toc (discopen164_t.sh, root)
         if: ${{ !cancelled() }}
         run: sudo sh iso/qt/host/discopen164_t.sh
+      - name: 'The confined reader, the drives helper''s disc-read, rudolfd''s discs/info, discs/link and /dsc/ (discread164_t.sh, root)'
+        if: ${{ !cancelled() }}
+        run: sudo sh iso/qt/host/discread164_t.sh
       - name: Built hardened
         run: cd iso && . systools/hardflags.sh && gcc -O2 $HARD -o /tmp/drives sys/rudolf-drives.c && python3 systools/hardcheck.py /tmp/drives
 
@@ -43,24 +51,24 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs bzip2 genisoimage dvdauthor ffmpeg >/dev/null
+          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs bzip2 genisoimage dvdauthor ffmpeg libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev >/dev/null
           [ -e /dev/kvm ] && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
           Q=$PWD/qemu-tree; mkdir -p $Q/build $Q/pc-bios; ln -s /usr/bin/qemu-system-x86_64 $Q/build/qemu-system-x86_64
           for f in /usr/share/qemu/*; do ln -sf "$(readlink -f "$f")" "$Q/pc-bios/$(basename "$f")"; done
           bzip2 -c /usr/share/OVMF/OVMF_CODE_4M.fd > $Q/pc-bios/edk2-x86_64-code.fd.bz2
           echo "QEMU=$Q" >> $GITHUB_ENV
           mkdir -p parts && cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd parts/ && echo "SB_PARTS=$PWD/parts" >> $GITHUB_ENV
-      - name: The discs, made from nothing (a data CD with a text file; a DVD-Video of FFmpeg's test pattern and a tone)
+      - name: The discs, made from nothing (a data CD with a text file; discmedia164.sh's DVD-Video of FFmpeg's test patterns and tones)
         run: |
           mkdir -p media/data && echo "a disc made in CI from nothing (Rudolf OS 1.6.4, Part 18)" > media/data/hello.txt
           genisoimage -quiet -V DATADISC -r -J -o media/data.iso media/data
-          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc=size=720x480:rate=30000/1001 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 6 -target ntsc-dvd -aspect 4:3 media/title.mpg
-          export VIDEO_FORMAT=NTSC; dvdauthor -o media/dvd -t media/title.mpg >/dev/null && dvdauthor -o media/dvd -T >/dev/null
-          genisoimage -quiet -dvd-video -V HOMEMOVIE -o media/dvd.iso media/dvd
+          sh iso/qt/host/discmedia164.sh media/m && cp media/m/dvd.iso media/dvd.iso
           ls -l media/*.iso; blkid media/data.iso media/dvd.iso
-      - name: This tree's drives helper and the disc-open fixture (static, for the release's system)
+      - name: This tree's drives helper and the disc-open fixture (static, for the release's system), and the disc reader
         run: |
           cd iso && . systools/hardflags.sh && gcc -O2 -s -static -o ../media/drives sys/rudolf-drives.c 2>/dev/null && gcc -O2 -s -static -o ../media/discopen qt/host/fixtures/discopen.c
+          gcc -O2 $HARD -o ../media/discread sys/rudolf-discread.c $(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample)
+          cp -L /usr/lib/x86_64-linux-gnu/libdvdread.so.8 ../media/libdvdread.so.8
       - name: The release
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
@@ -69,8 +77,8 @@ jobs:
           mkdir -p rel; gh release download "r$S" -D rel -p vmlinuz -p 'base.sfs' -p 'chromium.sfs' -p 'desktop.sfs' -p 'modules.sfs'
           if [ "$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')" = "$S" ]; then git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
           else git show origin/gh-pages:files/$S/manifest.txt > rel/manifest.txt; git show origin/gh-pages:files/$S/manifest.sig > rel/manifest.sig; fi
-      - name: 'discs164_q.py (a DVD drive on SATA: recognized, a data CD and a DVD-Video, the eject button, disc-open)'
-        run: sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 iso/qt/host/discs164_q.py rel media/data.iso media/dvd.iso media/drives media/discopen
+      - name: 'discs164_q.py (a DVD drive on SATA: recognized, a data CD and a DVD-Video, the eject button, disc-open, the confined reader)'
+        run: sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 iso/qt/host/discs164_q.py rel media/data.iso media/dvd.iso media/drives media/discopen media/discread media/libdvdread.so.8
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: discs164, retention-days: 7, path: "discs164.txt\nd164disc/qemu.log"}

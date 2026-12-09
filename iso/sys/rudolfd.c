@@ -6544,6 +6544,8 @@ static void handle(int fd)
 	}
 	/* 1.6.3 (Part 20, item 7): a web page saved to C:, from its own folder (rudolfd-saved.inc); to the desktop only, as the page */
 	if (!strncmp(r.path, "/sp/", 4)) { int pd = peer_desktop(fd); if (!pd) { peer_refused(fd, r.path); goto out; } sp_serve(&r); goto out; }
+	/* 1.6.4 (Part 18, item 4): a disc's title or track, as the confined reader makes it (rudolfd-discs.inc); the desktop's only */
+	if (!strncmp(r.path, "/dsc/", 5)) { int pd = peer_desktop(fd); if (!pd) { peer_refused(fd, r.path); goto out; } disc_stream(&r, r.path + 5); goto out; }
 	char root[256];
 	www_root(root, sizeof root);
 	if (!strcmp(r.path, "/") || !strcmp(r.path, "/index.html")) {
