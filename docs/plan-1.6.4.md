@@ -1059,7 +1059,7 @@ method, but if not then this can be postponed." Thunderbolt devices are authoriz
   plugged in: allow it?", Allow / Don't allow, from `GET usb/hold`'s `ask` or the `usb {"a":"ask"}` event; POST
   `usb/hold/asker?on=1` once it is loaded, `on=0` when the desktop ends), and a line after unlocking from `usb/hold/unlock`'s
   `in` (the page has it; Native from the `usb {"a":"in","held":true}` events). Item 3 (the firmware-update guard) is step 2, track A's next.
-- **Status (2026-12-09): item 3, step 2 built** (Claude's half: branch `fwguard164`, PR #PRNUM, track A). **The guard:**
+- **Status (2026-12-09): item 3, step 2 built** (Claude's half: branch `fwguard164`, PR #1183, track A). **The guard:**
   `iso/sys/rudolf-sbguard.c` (`/usr/lib/rudolf/sbguard`) reads a forbidden-signature list in the three forms it comes in (the
   firmware's variable as efivarfs gives it, a bare list, an authenticated update such as Microsoft's DBXUpdate.bin or a .efiauth2)
   and an SBAT level (shim's SbatLevelRT, or SbatLevel_Variable.txt's newest block), and says of each EFI program whether it is
