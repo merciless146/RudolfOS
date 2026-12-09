@@ -16,6 +16,7 @@
 #        file for the start is gone
 #   7    TREE: the checks ran (sound.log), nothing was repaired that should not have been, no health note about sound
 #   8    TREE: the server stopped by hand: `sound check` starts it again, and the card is back
+#   9    TREE: Restart sound (Task Manager) stops the server and starts a new one, which answers with the card
 #   python3 sound164_q.py REL-DIR MAIN-DIR   (MAIN-DIR: main's sound, session and hotkey; SB_PARTS, QEMU, QEMU_ACCEL as for t160; root)
 import os, sys, time, re, subprocess, shutil, struct
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE); ISO = os.path.dirname(QT)
@@ -119,7 +120,7 @@ try:
             o = run(g, 'S=$(cat /run/rudolf/sound-start-at); while awk -v s="$S" -v u="$(cut -d" " -f1 /proc/uptime)" "BEGIN{exit !(u < s + 70)}"; do sleep 3; done; '
                        'echo "state $(cat /run/rudolf/sound-state)"; cat /proc/asound/cards; echo ==; ' + U.format('pactl info') + '; echo ==; ' + U.format('pactl list short sinks')
                        + '; echo ==; ' + U.format('pactl list sinks') + ' | grep -E "Name:|Mute:|Volume: front|Active Port|available"; echo ==; ls /etc/alsa/conf.d; echo ==; '
-                       'for p in $(pgrep -u rudolf -f "utility-sub-type=audio[.]mojom[.]AudioService"); do echo "audioservice $p"; done; ' + U.format('pactl list clients')
+                       'for p in $(pgrep -f "utility-sub-type=audio[.]mojom[.]AudioService"); do echo "audioservice $p"; done; ' + U.format('pactl list clients')
                        + ' | grep -E "application.(name|process.binary)"; echo ==; cat /run/rudolf/sound.log; echo ==; grep -i sound /persist/var/log/health.log 2>/dev/null | tail -5; '
                        'echo ==; command -v timeout getconf nice pgrep awk', 200)
             out(o)
@@ -132,10 +133,18 @@ try:
             sl = P[6] if len(P) > 8 else o; hl = P[7] if len(P) > 8 else o
             ok('7. TREE: the checks ran; nothing repaired on a computer with nothing wrong; no health note about sound',
                'the server answers' in sl and not re.search(r'started again|was muted|default output was|could not be opened|given up', sl) and 'sound:' not in hl, [sl, hl])
-            o = run(g, 'pkill -u rudolf -x pulseaudio; sleep 2; /usr/lib/rudolf/sound check; echo "check $?"; i=0; while [ $i -lt 30 ]; do [ -e /run/rudolf/sound-ready ] && break; i=$((i+1)); sleep 1; done; '
+            o = run(g, 'pkill -x pulseaudio; sleep 2; /usr/lib/rudolf/sound check; echo "check $?"; i=0; while [ $i -lt 30 ]; do [ -e /run/rudolf/sound-ready ] && break; i=$((i+1)); sleep 1; done; '
                        + U.format('pactl list short sinks') + '; tail -5 /run/rudolf/sound.log', 120)
             out(o)
             ok('8. TREE: a server stopped by hand is started again by the check, with the card', 'check 2' in o and 'alsa_output.' in o, o)
+            # Task Manager's Restart sound (BusyBox's pkill has no -u: main's restart left the old server running without its
+            # socket, and the new one would not start beside it)
+            o = run(g, 'O=$(pgrep -x pulseaudio); echo "old $O"; /usr/lib/rudolf/sound restart >/dev/null 2>&1; i=0; while [ $i -lt 30 ]; do [ -e /run/rudolf/sound-ready ] && break; i=$((i+1)); sleep 1; done; '
+                       'echo "new $(pgrep -x pulseaudio | tr "\\n" " ")"; echo "state $(cat /run/rudolf/sound-state)"; ' + U.format('pactl list short sinks') + '; tail -4 /run/rudolf/sound.log', 120)
+            out(o)
+            mo = re.search(r'^old (\d+)', o, re.M); mn = re.search(r'^new (\d+) $', o, re.M)
+            ok('9. TREE: Restart sound stops the server and starts one, which answers with the card',
+               mo and mn and mo.group(1) != mn.group(1) and 'state up' in o and 'alsa_output.' in o, o)
         vm.stop(); os.remove(drv); vm = None
     sm = [x['snd'] for x in res['main']]; st = [x['snd'] for x in res['tree']]
     dm = [x['desk'] for x in res['main'] if x['desk']]; dt = [x['desk'] for x in res['tree'] if x['desk']]

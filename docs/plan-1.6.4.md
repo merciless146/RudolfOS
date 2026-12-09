@@ -1186,7 +1186,8 @@ preferably less. The time from the start to the desktop answering is measured on
 is fixed.
 1. **Start (Claude):** the desktop waits at most 3 s for the server's socket (PulseAudio launched in the background, so its own
    start-up no longer counts), then starts; the session sets `PULSE_SERVER` whatever happened. In the background (niced): the
-   server waited for and started again with longer waits (5, 10, 15, 25 s: about a minute in all), from the third try without
+   server waited for and started again with longer waits (5, 10, 15, 25 s: about a minute in all; a server still starting,
+   slowly, is given the next wait once before it is stopped), from the third try without
    the cards in its start-up file (each opened afterwards, so one card that hangs or fails cannot stop the server); then PipeWire
    (beside it, needing nothing of PulseAudio's), the cards, the default output and the echo canceller. While the server starts,
    `/etc/alsa/conf.d/99-rudolf-sound-starting.conf` makes ALSA's default device play into nothing, so nothing that falls back
@@ -1206,14 +1207,18 @@ is fixed.
 3. **Visible (Claude):** what happened goes to `/run/rudolf/sound.log` (and `pulse.log`), which the system report shows (rudolfd's
    `system` gives its last 20 lines as `sound`; Task Manager's report on the page and in Native: "== Sound (the start and its
    checks)"), and a System health note (`rudolfd --health hardware`, as `codec-check` does) when sound could not be brought up,
-   with what to try. Task Manager's sound restart is unchanged. **Built** (with item 1).
+   with what to try. Task Manager's sound restart keeps its button and what it does, and now does it: the system's `pgrep` and
+   `pkill` are BusyBox's, which have no `-u`, so `pkill -u rudolf -x pulseaudio` printed its usage and stopped nothing; the
+   restart took the running server's socket away and the new server would not start beside it ("already running"), so a
+   restart left the computer silent until it started again (found in the Sound check's QEMU run, 2026-12-09). The desktop
+   user's processes are now found with `pgrep` and their owner in `/proc`. **Built** (with item 1).
 4. **Tests (Claude):** `iso/qt/host/sound164_t.sh` (stand-ins for the server, pactl and Chromium's audio service: a slow
    server, one that fails or hangs on its cards, one that never answers, a busy card, a late card, an HDMI default with an
    analog card there, headphones, a muted default, a stopped server, the timed checks), `soundplug_t.sh` kept; and the QEMU
    check `sound164_q.py` (the newest beta with an emulated `ich9-intel-hda` and `hda-duplex`, as two Developer-mode builds
    signed by a TEST key made in the run: main's sound files and the tree's, each started cold twice): the start-up times
    compared, then the tree's sound (the server, the default output, Chromium on the server, the checks, a stopped server
-   started again). Workflow `sound-check.yml` (the full sweep finds it by itself). **Built** (with item 1).
+   started again, Restart sound). The host test's `pgrep` and `pkill` are BusyBox's, without `-u`, as the system's. Workflow `sound-check.yml` (the full sweep finds it by itself). **Built** (with item 1).
 5. **The owner's checklist (hardware, Stage B):** cold boots on the HP desktop, the Dell, the ThinkPad and the Vivobook: sound
    works each time; the start-up time as before (Settings › System health › Last starts); the system report from any start
    without sound (its "Sound" section says what the start and the checks did).

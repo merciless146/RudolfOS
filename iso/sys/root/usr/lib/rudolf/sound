@@ -21,7 +21,7 @@
 export PATH=${RUDOLF_TEST_PATH:+$RUDOLF_TEST_PATH:}/usr/sbin:/usr/bin:/sbin:/bin
 # test hooks (iso/qt/host/soundplug_t.sh, sound164_t.sh): RUDOLF_TEST_PATH, RUDOLF_TEST_ASOUND, RUDOLF_SOUND_WAIT,
 # RUDOLF_SOUND_SETTLE, RUDOLF_SOUND_RUN, RUDOLF_SOUND_FIRST, RUDOLF_SOUND_BACKOFF, RUDOLF_SOUND_CHECKS, RUDOLF_SOUND_RESUME_WAIT,
-# RUDOLF_SOUND_PAUSE, RUDOLF_TEST_ALSAD, RUDOLF_TEST_PROC
+# RUDOLF_SOUND_PAUSE, RUDOLF_TEST_ALSAD, RUDOLF_TEST_PROC, RUDOLF_TEST_ANYUID (every process counts as the desktop user's)
 ASND=${RUDOLF_TEST_ASOUND:-/proc/asound}
 RUN=${RUDOLF_SOUND_RUN:-/run/rudolf}
 PROC=${RUDOLF_TEST_PROC:-/proc}
@@ -44,6 +44,13 @@ GUARD=${RUDOLF_TEST_ALSAD:-/etc/alsa/conf.d}/99-rudolf-sound-starting.conf
 RHOME=$(awk -F: '$1=="rudolf"{print $6; exit}' /etc/passwd 2>/dev/null); RHOME=${RHOME:-/home/rudolf}
 ASENV="unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME PULSE_CONFIG_PATH PULSE_STATE_PATH PULSE_RUNTIME_PATH; export HOME=$RHOME; XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR PULSE_SERVER=unix:$SOCK"
 asuser() { su -s /bin/sh rudolf -c "$ASENV $1"; }
+# 1.6.4 (Part 19): the desktop user's processes. The system's pgrep and pkill are BusyBox's, which have no -u: pkill's -u
+# printed its usage and stopped nothing, so Restart sound (Task Manager) took the running server's socket away and the new
+# server would not start beside it ("already running"): no sound until the computer started again. pgrep, then each
+# process's owner from /proc. rpg: pgrep's own arguments; rkill [-9] NAME
+RUID=$(awk -F: '$1=="rudolf"{print $3; exit}' /etc/passwd 2>/dev/null); RUID=${RUID:-1000}
+rpg() { pgrep "$@" 2>/dev/null | while read -r p; do { [ -n "$RUDOLF_TEST_ANYUID" ] || [ "$(awk '/^Uid:/{print $2; exit}' /proc/$p/status 2>/dev/null)" = "$RUID" ]; } && echo "$p"; done; }
+rkill() { s=""; case "$1" in -[0-9]*) s=$1; shift;; esac; for p in $(rpg -x "$1"); do kill $s "$p" 2>/dev/null; done; return 0; }
 # (1.6.4 Part 19: the checks' questions, each given at most 8 s: a server that hangs is not answering)
 TMO=""; command -v timeout >/dev/null 2>&1 && TMO="timeout 8"
 q() { $TMO su -s /bin/sh rudolf -c "$ASENV $1"; }
@@ -149,7 +156,7 @@ held_by() {
 chrome_audio() {
 	S0=$(cat $RUN/sound-start-at 2>/dev/null); [ -n "$S0" ] || return 0
 	HZ=$(getconf CLK_TCK 2>/dev/null || echo 100)
-	for p in $(pgrep -u rudolf -f 'utility-sub-type=audio[.]mojom[.]AudioService' 2>/dev/null); do
+	for p in $(rpg -f 'utility-sub-type=audio[.]mojom[.]AudioService'); do
 		t=$(awk -v hz="$HZ" '{printf "%.2f", $22 / hz}' $PROC/$p/stat 2>/dev/null); [ -n "$t" ] || continue
 		awk -v t="$t" -v s="$S0" -v u="${1:-999999999}" 'BEGIN{exit !(t + 0 >= s - 0.5 && t + 0 < u + 0)}' || continue
 		[ -e $RUN/sound-chrome-$p ] && continue; true > $RUN/sound-chrome-$p
@@ -203,7 +210,7 @@ check() {
 	[ "$(cat $STATE 2>/dev/null)" = starting ] && [ -n "$P" ] && [ "$P" != $$ ] && grep -qa sound $PROC/$P/cmdline 2>/dev/null && { slog "check ($CK): the start is still waiting for the server"; return 0; }
 	# 1. the server answers; one that does not is given 5 s more while it runs, then, once a start, started again
 	if ! answers; then
-		pgrep -u rudolf -x pulseaudio >/dev/null 2>&1 && sleep ${RUDOLF_SOUND_PAUSE:-5}
+		[ -n "$(rpg -x pulseaudio)" ] && sleep ${RUDOLF_SOUND_PAUSE:-5}
 		if ! answers; then
 			R=$(cat $RUN/sound-restarts 2>/dev/null); R=${R:-0}
 			if [ "$R" -lt 2 ]; then echo $((R + 1)) > $RUN/sound-restarts; slog "check ($CK): the server does not answer: started again"
@@ -274,8 +281,8 @@ pa_launch() {   # (in the background: --daemonize returns only once the daemon h
 	asuser "pulseaudio --daemonize=yes -n -F $PA --exit-idle-time=-1 --log-target=file:$LOG" || slog "pulseaudio failed to start"
 }
 pa_stop() {
-	pkill -u rudolf -x pulseaudio 2>/dev/null; for i in 1 2 3; do pgrep -u rudolf -x pulseaudio >/dev/null 2>&1 || break; sleep 1; done
-	pkill -9 -u rudolf -x pulseaudio 2>/dev/null; rm -f $SOCK
+	rkill pulseaudio; for i in 1 2 3 4 5; do [ -n "$(rpg -x pulseaudio)" ] || break; sleep 1; done
+	rkill -9 pulseaudio; rm -f $SOCK
 }
 # 1.6.4 (Part 19, item 1): the rest of the start, in the background, never holding up the desktop: the server waited for and
 # started again with longer waits (about a minute in all), then PipeWire, the cards, the default output and the echo
@@ -285,13 +292,18 @@ settle() {
 	echo $$ > $RUN/sound-settle.pid
 	# (PipeWire needs nothing of PulseAudio's: started beside the wait)
 	pipewire_start </dev/null >/dev/null 2>&1 &
-	k=1
+	k=1; G=""
 	if ! answers; then
 		for w in ${RUDOLF_SOUND_BACKOFF-5 10 15 25}; do
 			i=0; while [ $i -lt $((w * 5)) ]; do answers && break; sleep 0.2; i=$((i + 1)); done
 			answers && break
+			# (a server still starting, slowly (a card's firmware), is given the next wait once before it is started again:
+			#  stopping it would only start the wait over)
+			W="did not answer"
+			if [ -n "$(rpg -x pulseaudio)" ]; then W="was still starting (or hung)"
+				[ -z "$G" ] && { G=1; slog "the server is still starting after $(awk -v a="$(up_s)" -v b="$S0" 'BEGIN{printf "%.0f", a - b}') s: given longer"; continue; }
+			fi
 			k=$((k + 1))
-			W="did not answer"; pgrep -u rudolf -x pulseaudio >/dev/null 2>&1 && W="was still starting (or hung)"
 			slog "the server $W after $(awk -v a="$(up_s)" -v b="$S0" 'BEGIN{printf "%.0f", a - b}') s: starting it again (try $k$([ $k -ge 3 ] && echo ", without the cards: each opened after it"))"
 			pa_stop; [ $k -ge 3 ] && pa_conf nocards; pa_launch </dev/null >/dev/null 2>&1 &
 		done
@@ -340,7 +352,7 @@ pipewire_start() {
 		if command -v wireplumber >/dev/null 2>&1; then asuser "DBUS_SESSION_BUS_ADDRESS=$PWBUS nohup wireplumber >>$PWL 2>&1 &" >/dev/null 2>&1 || echo "wireplumber failed to start" >> $PWL; fi
 		[ -S $XDG_RUNTIME_DIR/pipewire-0 ] || echo "pipewire: no socket at $XDG_RUNTIME_DIR/pipewire-0: the camera and the microphone wait on it" >> $PWL
 		# (said in the log, which the system report includes, rather than found out from a camera that never comes)
-		sleep 1; for p in pipewire wireplumber; do command -v $p >/dev/null 2>&1 && ! pgrep -u rudolf -x $p >/dev/null 2>&1 && echo "$p: not running a second after it was started (see above)" >> $PWL; done
+		sleep 1; for p in pipewire wireplumber; do command -v $p >/dev/null 2>&1 && [ -z "$(rpg -x $p)" ] && echo "$p: not running a second after it was started (see above)" >> $PWL; done
 	fi
 }
 case "$1" in
@@ -419,9 +431,8 @@ status)
 restart)
 	# Task Manager: the sound server stopped answering; Chromium reconnects by itself
 	mkdir -p $RUN; slog "restart"
-	pkill -u rudolf -x wireplumber 2>/dev/null; pkill -u rudolf -x pipewire 2>/dev/null
-	pkill -u rudolf -x pulseaudio; for i in 1 2 3 4 5; do pgrep -u rudolf -x pulseaudio >/dev/null || break; sleep 1; done
-	pkill -9 -u rudolf -x pulseaudio; rm -f $SOCK
+	rkill wireplumber; rkill pipewire
+	pa_stop
 	exec "$0" start;;
 codec-check)
 	# 1.5.8: an HD Audio controller whose chip did not answer at start-up ("no codecs initialized": on the Vivobook,

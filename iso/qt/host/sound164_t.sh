@@ -12,26 +12,32 @@
 #   25-28 a muted default at 0 %: unmuted and at 100 % after the start; not once the person set the volume, not after sleep
 #   29-31 a server that stopped: the check starts it again, twice a start at most, then says so in System health
 #   32    the session checks the sound when the computer wakes; 33 the timed checks run from the background
+#   34-35 Restart sound stops the running server first (the system's pgrep is BusyBox's, without -u, and so is the stand-in
+#         here); a server still starting is given a second wait before it is started again
 # Needs root (a private /run). Never stops a process it did not start: the stand-in Chromium audio services are its own.
 [ "$(id -u)" = 0 ] && [ -z "$SPT_INNER" ] && exec env SPT_INNER=1 unshare -m sh -c 'mount -t tmpfs none /run && mkdir -p /run/rudolf && exec sh "$0"' "$0"
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
 HERE=$(cd "$(dirname "$0")" && pwd); S=$HERE/../../sys/root/usr/lib/rudolf/sound; SESS=$HERE/../../sys/root/usr/lib/rudolf/session
-T=$(mktemp -d); trap 'for k in $(cat $T/kids 2>/dev/null); do kill $k 2>/dev/null; done; rm -rf $T' EXIT
+T=$(mktemp -d); trap 'pkill_own; rm -rf $T' EXIT
 N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $3"; F=$((F+1)); fi; }
 has() { case "$1" in *"$2"*) echo 1;; *) echo 0;; esac; }
-B=$T/bin; mkdir -p $B; export ST=$T/state; RUNR=/run/rudolf; SOCKF=/run/user/1000/pulse/native
+B=$T/bin; mkdir -p $B; export ST=$T/state SPT_T=$T; RUNR=/run/rudolf; SOCKF=/run/user/1000/pulse/native
 cat > $B/su <<'X'
 #!/bin/sh
 while [ $# -gt 1 ]; do shift; done; exec sh -c "$1"
 X
-# the server: $ST/pa-fail (how many starts fail), $ST/hang-cards (with cards in its file it never answers), $ST/pa-delay
+# the server: $ST/pa-fail (how many starts fail), $ST/hang-cards (with cards in its file it never answers), $ST/pa-delay. The
+# running server is a sleep of the test's own ($ST/pa-pid), which the script stops with kill; every stand-in is in $T/kids
 cat > $B/pulseaudio <<'X'
 #!/bin/sh
+echo $$ >> $SPT_T/kids
 F=$(echo "$@" | sed 's/.*-F \([^ ]*\).*/\1/'); grep -c 'module-alsa-card' "$F" >> $ST/launches
-: > $ST/pa-running
-c=$(cat $ST/pa-fail 2>/dev/null); if [ "${c:-0}" -gt 0 ]; then echo $((c - 1)) > $ST/pa-fail; rm -f $ST/pa-running; exit 1; fi
+c=$(cat $ST/pa-fail 2>/dev/null); if [ "${c:-0}" -gt 0 ]; then echo $((c - 1)) > $ST/pa-fail; exit 1; fi
+sleep 600 </dev/null >/dev/null 2>&1 & PP=$!; echo $PP >> $SPT_T/kids; echo $PP > $ST/pa-pid
 grep -q 'module-alsa-card' "$F" && [ -e $ST/hang-cards ] && exit 0
 [ -s $ST/pa-delay ] && sleep "$(cat $ST/pa-delay)"
+# (stopped while it started: no socket)
+[ -d /proc/$PP ] && [ "$(cut -d' ' -f3 /proc/$PP/stat 2>/dev/null)" != Z ] || exit 1
 mkdir -p "$XDG_RUNTIME_DIR/pulse"; python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])' "$XDG_RUNTIME_DIR/pulse/native"
 sed -n 's/^load-module module-alsa-card //p' "$F" | while read -r a; do pactl load-module module-alsa-card $a; done >/dev/null 2>&1
 exit 0
@@ -67,16 +73,19 @@ case "$1 $2" in
 esac
 exit 0
 X
-# pgrep: the server (while $ST/pa-running) and Chromium's audio services ($ST/chrome-pids: the test's own sleeps)
+# pgrep, BusyBox's as in the system (no -u): the server ($ST/pa-pid while it runs) and Chromium's audio services ($ST/chrome-pids:
+# the test's own sleeps). pkill: BusyBox's has no -u either; the script uses neither
 cat > $B/pgrep <<'X'
 #!/bin/sh
-case "$*" in *"-x pulseaudio"*) [ -e $ST/pa-running ] && echo 99999 && exit 0; exit 1;;
+for a; do case "$a" in -u*) echo "pgrep: invalid option -- 'u'" >&2; echo "-u $*" >> $SPT_T/bad-u; exit 1;; esac; done
+al() { [ -d /proc/$1 ] && [ "$(cut -d' ' -f3 /proc/$1/stat 2>/dev/null)" != Z ]; }
+case "$*" in *"-x pulseaudio"*) p=$(cat $ST/pa-pid 2>/dev/null); [ -n "$p" ] && al $p && echo $p && exit 0; exit 1;;
 *AudioService*) [ -s $ST/chrome-pids ] || exit 1; for p in $(cat $ST/chrome-pids); do [ -d /proc/$p ] && echo $p; done; exit 0;; esac
 exit 1
 X
 cat > $B/pkill <<'X'
 #!/bin/sh
-echo "pkill $*" >> $ST/pkills; case "$*" in *pulseaudio*) rm -f $ST/pa-running;; esac; exit 0
+echo "pkill $*" >> $SPT_T/bad-u; echo "pkill: invalid option -- 'u'" >&2; exit 1
 X
 cat > $B/rudolfd <<'X'
 #!/bin/sh
@@ -91,7 +100,7 @@ cards2() { cat > $A/cards <<'Y'
                       HDA Intel PCH at 0xf7130000 irq 34
 Y
 }
-export RUDOLF_TEST_PATH=$B RUDOLF_TEST_ASOUND=$A RUDOLF_SOUND_WAIT=5 RUDOLF_SOUND_SETTLE=0 RUDOLF_TEST_ALSAD=$T/alsa \
+export RUDOLF_TEST_ANYUID=1 RUDOLF_TEST_PATH=$B RUDOLF_TEST_ASOUND=$A RUDOLF_SOUND_WAIT=5 RUDOLF_SOUND_SETTLE=0 RUDOLF_TEST_ALSAD=$T/alsa \
 	RUDOLF_SOUND_CHECKS= RUDOLF_SOUND_PAUSE=0 RUDOLF_SOUND_RESUME_WAIT=0 RUDOLF_SOUND_FIRST=10 RUDOLF_SOUND_BACKOFF="1 1 1"
 G=$T/alsa/99-rudolf-sound-starting.conf
 # a fresh computer: no server, the stand-ins' state empty, the desktop's HDMI (card 0) and the board's analog output (card 1)
@@ -99,12 +108,19 @@ fresh() {
 	pkill_own; rm -rf $ST /run/user/1000/pulse; find $RUNR -maxdepth 1 -type f -delete; mkdir -p $ST; : > $ST/mods; : > $ST/log; echo 0 > $ST/next; cards2
 	printf '0\talsa_output.card0.hdmi-stereo\tno\t100\thdmi-output-0\thdmi-output-0=no\n1\talsa_output.card1.analog-stereo\tno\t100\tanalog-output-speaker\tanalog-output-speaker=unknown,analog-output-headphones=no\n-\tauto_null\tno\t100\t-\t\n' > $ST/sinks
 }
-# (only what this test started: its stand-in audio services, and the settle job of its own `sound start`)
-pkill_own() { for k in $(cat $T/kids 2>/dev/null); do kill $k 2>/dev/null; done; : > $T/kids; P=$(cat $RUNR/sound-settle.pid 2>/dev/null); [ -n "$P" ] && kill $P 2>/dev/null; }
+# (only what this test started: everything it ran carries SPT_T=$T in its environment (the script's background jobs too, and
+#  a restart a check started), and its stand-ins are in $T/kids)
+pkill_own() {
+	for d in /proc/[0-9]*; do p=${d#/proc/}; [ "$p" = $$ ] && continue
+		{ tr '\0' '\n' < $d/environ; } 2>/dev/null | grep -qx "SPT_T=$T" && kill $p 2>/dev/null; done
+	for k in $(cat $T/kids 2>/dev/null); do kill $k 2>/dev/null; done; : > $T/kids
+}
 waitfor() { i=0; while [ $i -lt $((${2:-10} * 10)) ]; do eval "$1" && return 0; sleep 0.1; i=$((i + 1)); done; return 1; }
 chrome() { sleep 120 </dev/null >/dev/null 2>&1 & CP=$!; echo $CP >> $T/kids; echo $CP >> $ST/chrome-pids; }
 alive() { [ -d /proc/$1 ] && [ "$(cut -d' ' -f3 /proc/$1/stat 2>/dev/null)" != Z ] && echo 1 || echo 0; }
 now() { cut -d' ' -f1 /proc/uptime; }
+# the stand-in server stopped (as if it had crashed)
+pa_kill() { p=$(cat $ST/pa-pid 2>/dev/null); [ -n "$p" ] && kill $p 2>/dev/null; rm -f $SOCKF; }
 el() { awk -v a="$(now)" -v b="$1" 'BEGIN{printf "%.2f", a - b}'; }
 
 # ---- 1-4 a server that answers at once
@@ -182,11 +198,11 @@ ok "28. ...and puts it at 100 % from 0" "$(grep -q 'card1.analog-stereo	no	100' 
 
 # ---- 29-31 a server that stopped
 fresh; sh $S start >/dev/null 2>&1; waitfor '[ -e $RUNR/sound-ready ]' 5
-rm -f $SOCKF $ST/pa-running; sh $S check >/dev/null 2>&1; r=$?
+pa_kill; sh $S check >/dev/null 2>&1; r=$?
 waitfor '[ -S $SOCKF ]' 5
 ok "29. the check starts a server that stopped again" "$([ $r = 2 ] && [ "$(cat $RUNR/sound-restarts)" = 1 ] && [ -S $SOCKF ] && grep -q 'check (start): the server does not answer: started again' $RUNR/sound.log && echo 1)" "$r $(cat $RUNR/sound.log)"
-pkill_own; waitfor '[ -e $RUNR/sound-ready ]' 5; rm -f $SOCKF $ST/pa-running; sh $S check >/dev/null 2>&1; waitfor '[ -S $SOCKF ]' 5
-pkill_own; rm -f $SOCKF $ST/pa-running; echo 99 > $ST/pa-fail; : > $ST/health; sh $S check >/dev/null 2>&1; r=$?
+pkill_own; waitfor '[ -e $RUNR/sound-ready ]' 5; pa_kill; sh $S check >/dev/null 2>&1; waitfor '[ -S $SOCKF ]' 5
+pkill_own; pa_kill; echo 99 > $ST/pa-fail; : > $ST/health; sh $S check >/dev/null 2>&1; r=$?
 ok "30. twice a start at most" "$([ $r = 1 ] && [ "$(cat $RUNR/sound-restarts)" = 2 ] && echo 1)" "$r $(cat $RUNR/sound-restarts)"
 ok "31. ...then System health says so" "$(grep -q 'hardware sound: the sound server stopped and could not be started again' $ST/health && echo 1)" "$(cat $ST/health)"
 pkill_own
@@ -196,6 +212,15 @@ fresh; (cd $T && RUDOLF_SOUND_CHECKS="1 2" sh $S start >/dev/null 2>&1); waitfor
 echo alsa_output.card1.analog-stereo > $ST/dsink; sed -i 's/^\(1\talsa_output.card1.analog-stereo\t\)no/\1yes/' $ST/sinks
 waitfor 'grep -q "card1.analog-stereo	no	" $ST/sinks' 4
 ok "33. the timed checks run after the start, in the background (and leave nothing behind)" "$(grep -q 'card1.analog-stereo	no	' $ST/sinks && waitfor '[ ! -e $RUNR/sound-settle.pid ]' 3 && [ ! -e $T/0 ] && echo 1)" "$(cat $ST/sinks; ls $T)"
+
+# ---- 34-35 Restart sound; a slow server
+fresh; sh $S start >/dev/null 2>&1; waitfor '[ -e $RUNR/sound-ready ]' 5; P1=$(cat $ST/pa-pid)
+sh $S restart >/dev/null 2>&1; waitfor '[ -e $RUNR/sound-ready ]' 8; P2=$(cat $ST/pa-pid)
+ok "34. Restart sound stops the running server, then starts one that answers" "$([ "$(alive $P1)" = 0 ] && [ "$P2" != "$P1" ] && [ "$(alive $P2)" = 1 ] && [ "$(cat $RUNR/sound-state)" = up ] && [ ! -s $SPT_T/bad-u ] && echo 1)" "$P1 $P2 $(cat $SPT_T/bad-u 2>&1) $(cat $RUNR/sound.log)"
+fresh; echo 1.8 > $ST/pa-delay; RUDOLF_SOUND_FIRST=5 sh $S start >/dev/null 2>&1; waitfor '[ -e $RUNR/sound-ready ]' 8
+ok "35. a server still starting is given a second wait, not started again" "$([ "$(cat $RUNR/sound-state)" = up ] && [ "$(wc -l < $ST/launches)" = 1 ] && grep -q 'still starting after .* s: given longer' $RUNR/sound.log && echo 1)" "$(cat $RUNR/sound.log)"
+ok "36. no pgrep or pkill with -u anywhere above (BusyBox's have none)" "$([ ! -s $SPT_T/bad-u ] && echo 1)" "$(cat $SPT_T/bad-u 2>&1)"
+pkill_own
 
 # ---- 32 the session
 ok "32. the session checks the sound when the computer wakes" "$(grep -A3 'woke after' $SESS | grep -q '/usr/lib/rudolf/sound check resume' && echo 1)"
