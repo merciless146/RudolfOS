@@ -69,6 +69,7 @@ DEPS = {  # what a script asks for -> the package that provides it (None: glibc'
  '-lcrypto': 'libssl-dev',
  '-lz': 'zlib1g-dev',
  '-lm': None,
+ '-lpthread': None,   # (glibc's own: rudolf-unlock, 1.6.4 Part 4 step 1)
  '-ldl': None,
 }
 VIA = {'libgtk-3-dev': 'libwebkit2gtk-4.1-dev',      # apt-cache show libwebkit2gtk-4.1-dev: Depends: libgtk-3-dev
