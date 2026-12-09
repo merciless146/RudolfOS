@@ -16,7 +16,7 @@ on:
   pull_request:
     paths: ['iso/sys/root/usr/lib/rudolf/bringfiles.sh', 'iso/kconfig-required.txt', 'iso/sys/root/usr/lib/rudolf/install.sh', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolfd-bring.inc',
       'desktop/bring62.js', 'desktop/keep29.js', 'desktop/settings25.js', 'iso/qt/shell2/install163_t.js', 'iso/qt/host/bringfiles62_t.sh', 'iso/qt/host/bringhelper62_t.sh', 'iso/qt/host/crypthelper164_t.sh', 'iso/sys/rudolfd-crypt.inc', 'iso/qt/host/cryptwrite164_t.sh', 'iso/qt/host/cryptwrite164_q.sh', 'iso/sys/rudolf-drives-home.c', 'iso/sys/rudolf-unlock.c', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/layout.sh', 'iso/qt/host/unlock164_t.sh', 'iso/qt/host/unlock164_q.sh', 'iso/qt/host/initcrypt164_t.sh', 'iso/qt/shell2/bring62_t.js', 'iso/qt/sb/bring62_q.py',
-      'iso/sys/rudolfd-fde.inc', 'iso/qt/host/fdereq164_t.sh', 'iso/sys/root/usr/lib/rudolf/espcheck', 'iso/sys/root/usr/lib/rudolf/bootfiles.sh', 'iso/sys/root/usr/lib/rudolf/besiderm.sh', 'iso/sys/rudolf-fmtcheck.h',
+      'iso/sys/rudolfd-fde.inc', 'iso/qt/host/fdereq164_t.sh', 'desktop/fde64.js', 'iso/qt/shell2/fde164pg_t.js', 'iso/sys/root/usr/lib/rudolf/espcheck', 'iso/sys/root/usr/lib/rudolf/bootfiles.sh', 'iso/sys/root/usr/lib/rudolf/besiderm.sh', 'iso/sys/rudolf-fmtcheck.h',
       '.github/workflows/bring-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -87,6 +87,8 @@ jobs:
         run: node iso/qt/shell2/bring62_t.js
       - name: A live start offers to install; Install here and the stick it started from (1.6.3)
         run: node iso/qt/shell2/install163_t.js
+      - name: "Full-disk encryption's pages (1.6.4 Part 4): Encrypt the whole disk, the recovery key, Security › Drive encryption"
+        run: node iso/qt/shell2/fde164pg_t.js
   qemu:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04

@@ -1,6 +1,6 @@
 /*
  * rudolf-settings: Security Settings (base_v24.html secPanelS, with sec50.js's Firewall, vault50.js's Data encryption, sb28.js's Secure
- * Boot, fresh64.js's Ask again before system changes (1.6.4), devmode59.js's Developer mode, devlink40.js's Development link, sc60.js's Smart cards and otp60.js's Two-step sign-in).
+ * Boot, fde64.js's Drive encryption (1.6.4), fresh64.js's Ask again before system changes (1.6.4), devmode59.js's Developer mode, devlink40.js's Development link, sc60.js's Smart cards and otp60.js's Two-step sign-in).
  * 1.6.3, docs/plan-1.6.3.md Part 3 (PR 8). As the page:
  * - Website blocking, Antivirus, System protection: a working copy of bd95sec, applied with the administrator's own password typed in
  *   Confirm (checked by rudolfd, desktop/admin, as the page checks it) from the footer; the activity log (bd95seclog) and quarantine
@@ -174,6 +174,26 @@ static void vault_sec(void)
 		p_line(l, 1, 0, 0, 6); g_free(l); g_string_free(who, TRUE); }
 	p_custom(brow_lay, r, 14, 0);   /* (an empty .rmrow still has its 14 px above it) */
 	if (s && !strcmp(st, "off") && !set_admin()) p_msg(" An administrator can turn this on.", 0);
+	rui_jfree(s);
+}
+
+/* ================================================================== Drive encryption (fde64.js fdeSecRow; 1.6.4, docs/plan-1.6.4.md Part 4 and
+   Part 5, item 4): what is encrypted and with what, from rudolfd's crypt/status. Change the passphrase… and Check the recovery key… are the
+   page's own windows, in a page of one action ("storgo fdepass", "storgo fderec"): the keys are typed there, never here */
+static void fde_sec(void)
+{
+	RuiJ *s = get("crypt/status"); RuiJ *v = s ? rui_jprop(s, "encrypted") : NULL; int have = v && rui_jtype(v) == 1, on = have && jb(s, "encrypted"); BRow *r = brow(); r->gap = 6;
+	p_h4("Drive encryption");
+	p_label_named("fdet", p_msg_m(!have ? "Not available." : on ? "On: Rudolf OS's partition is encrypted. Its passphrase is asked at every start; the recovery key opens it too."
+		: "Off: Rudolf OS's partition is not encrypted. Each account's folder is still encrypted with its own password's key.", 0, 2, 6));
+	if (have && on) { const char *pt = set_jstr(s, "part", ""); char *l = *pt ? g_strdup_printf("🔒 Rudolf OS's partition (%s): encrypted (LUKS2)", pt) : g_strdup("🔒 Rudolf OS's partition: encrypted (LUKS2)");
+		p_line(l, 0, 0, 0, 0); g_free(l); p_line("🔒 Each account's folder: encrypted with its own password's key as well", 0, 0, 0, 0);
+		p_line("Not encrypted: the start-up files, which are signed and checked instead.", 1, 0, 0, 6);
+		bbtn(r, "Change the passphrase…", 0, G_CALLBACK(on_go), "fdepass", "fdepass", 1); bbtn(r, "Check the recovery key…", 0, G_CALLBACK(on_go), "fderec", "fderec", 1); }
+	else if (have) { p_line("○ Rudolf OS's partition: not encrypted", 0, 0, 0, 0); p_line("🔒 Each account's folder: encrypted with its own password's key", 0, 0, 0, 0);
+		p_line("The whole disk can be encrypted only when Rudolf OS is installed: Update and recovery › Install Rudolf OS on this computer, with Encrypt the whole disk.", 1, 0, 0, 6); }
+	p_custom(brow_lay, r, 14, 0);   /* (an empty .rmrow still has its 14 px above it) */
+	if (have && on && !set_admin()) p_msg(" An administrator can change these.", 0);
 	rui_jfree(s);
 }
 
@@ -525,6 +545,6 @@ void page_sec(void)
 {
 	if (!SEC_LOADED || !sec_dirty()) { sec_load(&SECC); if (!SEC_LOADED || !sec_dirty()) sec_copy(&SECW, &SECC); SEC_LOADED = 1; }
 	rui_jfree(QUARO); QUARO = set_ls_get("bd95quar"); QN = X(QUARO) && rui_jtype(X(QUARO)) == 4 ? rui_jlen(X(QUARO)) : 0; rui_jfree(SLOGO); SLOGO = set_ls_get("bd95seclog");
-	p_h3("Security Settings"); top_sec(); fw_sec(); vault_sec(); web_sec(); av_sec(); quar_log_sec(); sb_sec(); fresh_sec(); sc_sec(); otp_sec(); dev_line();
+	p_h3("Security Settings"); top_sec(); fw_sec(); vault_sec(); fde_sec(); web_sec(); av_sec(); quar_log_sec(); sb_sec(); fresh_sec(); sc_sec(); otp_sec(); dev_line();
 	if (set_admin()) p_footer(sec_dirty, foot);
 }

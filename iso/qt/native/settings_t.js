@@ -243,6 +243,14 @@ async function checkUpd() {
       keep && /POST bring\/scan\?disk=nvme0n1/.test(c) && /GET bring\/result\?disk=nvme0n1/.test(c) && /POST mount\?dev=sdb1/.test(c) && /POST bring\/copy/.test(c) && /POST install\?disk=nvme0n1&confirm=nvme0n1/.test(c) && !/bring\/decide/.test(c),
       [c.slice(-500), keep, nst().split('\n').filter(x => /^act|^rect bs/.test(x)).slice(-10)]);
     await until(() => /ask Rudolf OS is installed/.test(nst()), 4000); const d = rect('dialog'); if (d) { xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo('key Escape') } fs.writeFileSync(path.join(D, 'tm'), JSON.stringify(SETD)) }
+  /* (1.6.4 Part 4, items 1 and 3) Encrypt the whole disk ticked: Install here… opens the page's own window (fde64.js fdeInstall) in a page of one
+     action, which asks for the passphrase, the administrator and the rest; nothing asked or sent here */
+  { await wait(1500); for (let i = 0; i < 4 && rect('dialog'); i++) { const d = rect('dialog'); xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo('key Escape'); await wait(700) }   /* (U15's last question, if it came late) */
+    mark = c0(); await scrollTo('fdeck'); click(rect('fdeck')); await until(() => /fdeck 1/.test(nst()), 3000); const a0 = lines('act').length;
+    await scrollTo('install0'); click(rect('install0')); await until(() => /storgo fdeinst nvme0n1/.test(nst()), 4000); await wait(500); const c = since();
+    ok('U16. Encrypt the whole disk ticked, Install here…: the page\'s encrypted install opened (storgo fdeinst nvme0n1), no prompt here, nothing sent to rudolfd',
+      /storgo fdeinst nvme0n1$/m.test(nst()) && !rect('dialog') && !lines('act').slice(a0).some(x => /^(elevate|ask )/.test(x)) && !/POST (install|desktop\/admin)/.test(c), [c.slice(-300), lines('act').slice(a0), nst().split('\n').filter(x => /fde|^rect (install0|dialog)/.test(x))]);
+    await scrollTo('fdeck'); click(rect('fdeck')); await until(() => /fdeck 0/.test(nst()), 3000) }
   natStop();
 }
 // ---- the checklist of Keyboard (settings25.js kbdPanel) and Mouse and touchpad (devices26.js mousePanel, settings31.js): what each saves
@@ -1068,10 +1076,18 @@ async function checkSec() {
     finger(true); fs.writeFileSync(path.join(D, 'fpok'), '1'); await scrollTo('frsw'); mark = c0(); const f0 = FL(); click(rect('frsw')); await until(() => /POST fresh\/switch\?on=0/.test(since()), 6000); await wait(600);
     ok('S12b. unticked, the administrator\'s finger answering the prompt: fp/verify, then fresh/switch?on=0 with the permission for it: off', /POST fp\/verify/.test(since()) && FL().slice(f0.length) == 'switch on=0 with fresh/switch\n' && off(), [since(), FL()]);
     fs.unlinkSync(path.join(D, 'fpok')); await scrollTo('frsw'); click(rect('frsw')); await until(() => !off(), 4000) }
+  // (1.6.4 Part 4 and Part 5, item 4) Drive encryption: crypt/status read; Change the passphrase… and Check the recovery key… are the page's own
+  // windows, in a page of one action (the keys are typed there, never in the native Settings)
+  { await scrollTo('fdepass'); mark = c0(); const a0 = lines('act').length; click(rect('fdepass')); await until(() => /storgo fdepass/.test(acts()), 3000);
+    await scrollTo('fderec'); click(rect('fderec')); await until(() => /storgo fderec/.test(acts()), 3000); const c = calls();
+    ok('S14. Drive encryption: crypt/status read; Change the passphrase… and Check the recovery key… open the page\'s windows (storgo fdepass, storgo fderec); nothing posted here',
+      /GET crypt\/status/.test(c) && /storgo fdepass/.test(acts()) && /storgo fderec/.test(acts()) && !/POST crypt\//.test(since()) && !lines('act').slice(a0).some(x => /^elevate/.test(x)), [lines('act').slice(a0), since()]) }
   natStop();
   { const sp = path.join(D, 'session'), s0 = fs.readFileSync(sp, 'utf8'); fs.writeFileSync(sp, JSON.stringify(Object.assign(JSON.parse(s0), {r: 'user'})));
     natStart('sec'); await until(() => rect('body') && line('page') == 'sec', 20000); await wait(1500); await scrollTo('frsw'); mark = c0(); const a0 = lines('act').length; click(rect('frsw')); await wait(1200);
     ok('S13. a standard account: the row shown, greyed; a click asks nothing and sends nothing', !!rect('frsw') && !lines('act').slice(a0).some(x => /^elevate/.test(x)) && !/fresh\/switch\?/.test(since()) && !fs.existsSync(path.join(D, 'fresh-off')), [lines('act').slice(a0), since()]);
+    await scrollTo('fdepass'); const a1 = lines('act').length; click(rect('fdepass')); await wait(900);
+    ok('S15. a standard account: Drive encryption shown, its buttons greyed; a click opens nothing', !!rect('fdepass') && !lines('act').slice(a1).some(x => /storgo fde/.test(x)), lines('act').slice(a1));
     natStop(); fs.writeFileSync(sp, s0) }
   // (Part 15) Developer mode and the development link moved to the Developer page: S5-S7 are checked there
   natStart('dev'); await until(() => rect('body') && line('page') == 'dev', 20000); await wait(1500);

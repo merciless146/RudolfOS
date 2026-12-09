@@ -470,7 +470,17 @@ static void inst_confirm(int ok, void *d)
 }
 /* bring62.js's bringStep: before the disk is erased, an offer to keep the old computer's files (Part 39, PR 2b) */
 static void inst_elev(int ok, void *d) { if (ok != 1 || !IDISK) return; if (BOOTONLY) inst_confirm(1, d); else bring_step(IDISK->name, inst_confirm, d); }
-static void on_install(GtkButton *b, gpointer d) { (void)b; Disk *k = d; if (isrc_boot()) { set_notify("Install here", INST_BOOTIMG, 1); return; } IDISK = k; BOOTONLY = 0; char *bb = fmtb(k->bytes), *r = g_strdup_printf("Install Rudolf OS on %s (%s, %s). EVERYTHING on this disk will be erased.", k->name, k->model, bb); rui_elevate_for(SW, r, "install", inst_elev, NULL); set_note("ask install %s", k->name); g_free(r); g_free(bb); }
+/* (1.6.4 Part 4, items 1 and 3) Encrypt the whole disk: the page's own window (fde64.js fdeInstall) in a page of one action, which asks for the
+   passphrase twice, the administrator and Bring your files' offer, follows the job, then shows the recovery key and has it typed back */
+static int FDEON; static GtkWidget *FDEB;
+static void on_fdeck(int on, void *d) { (void)d; FDEON = on; set_note("fdeck %d", on); }
+static int fde_install(Disk *k)
+{
+	if (!FDEON) return 0; char a[400]; snprintf(a, sizeof a, "storgo fdeinst %s%s%s", k->name, *ISRC ? " " : "", ISRC);
+	if (strlen(a) - 15 > 150) { set_notify("Install here", "That image's name is too long to install it encrypted from here: move it to Downloads with a shorter name.", 1); return 1; }
+	rui_shell(SW, a); set_note("%s", a); return 1;
+}
+static void on_install(GtkButton *b, gpointer d) { (void)b; Disk *k = d; if (isrc_boot()) { set_notify("Install here", INST_BOOTIMG, 1); return; } if (fde_install(k)) return; IDISK = k; BOOTONLY = 0; char *bb = fmtb(k->bytes), *r = g_strdup_printf("Install Rudolf OS on %s (%s, %s). EVERYTHING on this disk will be erased.", k->name, k->model, bb); rui_elevate_for(SW, r, "install", inst_elev, NULL); set_note("ask install %s", k->name); g_free(r); g_free(bb); }
 static void on_bootonly(GtkButton *b, gpointer d) { (void)b; Disk *k = d; IDISK = k; BOOTONLY = 1; char *r = g_strdup_printf("Replace the boot files on %s (%s). Its files are kept.", k->name, k->model); rui_elevate_for(SW, r, "install", inst_elev, NULL); set_note("ask bootonly %s", k->name); g_free(r); }
 static void fr_go(int i, void *d) { (void)d; if (i != 1) return; char m[300]; int c = post("/api/factory-reset", NULL, m, sizeof m); set_notify(c == 200 ? "Factory reset scheduled" : "Factory reset failed", m, c != 200); }
 static void fr_elev(int ok, void *d) { (void)d; if (ok != 1) return; const char *B[2] = { "Cancel", "Erase at restart" }; dlg("Factory reset", "All accounts, files, settings and updates on this computer will be erased at the next start.", B, 2, fr_go, NULL); }
@@ -492,6 +502,9 @@ static void sec_install(void)
 	p_msg_m(INFO ? ui : "Loading…", 0, 10, 0); g_free(ui); g_free(bt);
 	p_h4("Install Rudolf OS on this computer");
 	p_msg_m("\x03" "Copies Rudolf OS to an internal disk and adds a RUDOLFDATA partition for your files. <b>Everything on the chosen disk is erased.</b>", 0, 10, 13);
+	{ /* (1.6.4 Part 4, item 1: fde64.js fdeInstRow, off by default and not kept: ticked, Install here… opens the page's encrypted install) */
+	  Cell *c = p_r2("Encryption"); FDEB = c_check(c, "Encrypt the whole disk", FDEON, on_fdeck, NULL); p_label_named("fdeck", FDEB);
+	  c_line(c, 0); p_label_named("fdew", c_msg(c, "Everything Rudolf OS keeps on the disk is encrypted: its saved data, settings, logs, caches and temporary files, and every account's folder, which keeps its own key as well. It costs a passphrase at every start, before anything else. If both the passphrase and the recovery key are lost, nobody can read the files again.", 0)); }
 	{ /* (1.6.3, the Dell: settings25.js's Install from, shown when Downloads has a disc or boot image; the choice kept while the page is drawn again) */
 	  RuiJ *l = rui_jprop(IMAGES, "images"); int n = 0, has = 0; const char *v[24], *lb[24]; char *own[24];
 	  if (rui_jlen(l)) { v[n] = ""; lb[n] = "The Rudolf OS on this drive"; own[n++] = NULL;

@@ -275,6 +275,7 @@
 [["Firewall","",1],
 ["Block incoming connections","Firewall"],
 ["Data encryption","",1],
+["Drive encryption","",1],
 ["Website blocking","",1],
 ["Turn on website blocking (in Oracle)","Website blocking"],
 ["Web access","Website blocking"],
@@ -369,6 +370,8 @@
 ["Show pop-ups for",""]],"upd":
 [["System extensions","",1],
 ["Install Rudolf OS on this computer","",1],
+["Encryption","Install Rudolf OS on this computer"],
+["Encrypt the whole disk","Install Rudolf OS on this computer"],
 ["Make a Rudolf OS USB stick","",1],
 ["Rudolf OS to put on it","Make a Rudolf OS USB stick"],
 ["Also copy my files and settings (Linux apps are not copied)","Make a Rudolf OS USB stick"],
