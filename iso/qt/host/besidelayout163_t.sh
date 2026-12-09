@@ -52,6 +52,7 @@ I=$(losetup -f --show $W/inst.img) && LOOPS="$LOOPS $I" && partx -a "$I" 2>/dev/
 awk '/^lbl\(\) \{/{f=1} f&&/^med_blk\(\) \{/{exit} f{print}' "$IN" > $W/h.sh
 awk '/^med_disk\(\) \{/{f=1} f{print} f&&/^find_media\(\) \{/{exit}' "$IN" | sed '$d' >> $W/h.sh
 awk '/^disk_of\(\) \{/' "$IN" >> $W/h.sh; awk '/^fw_esp\(\) \{/{f=1} f{print} f&&/esac; \}$/{exit}' "$IN" >> $W/h.sh
+awk '/^praw\(\) \{/' "$IN" >> $W/h.sh   # (1.6.4 Part 4 step 1: fw_esp asks praw for PERSIST's own partition)
 ok "1. the start-up's own helpers (part_lbl, iso_on, more_data, med_data, fw_esp) are taken from it" "$(grep -q '^part_lbl() {' $W/h.sh && grep -q '^iso_on() {' $W/h.sh && grep -q '^more_data() {' $W/h.sh && grep -q '^med_data() {' $W/h.sh && grep -q '^fw_esp() {' $W/h.sh && echo 1)" "$(head -c 600 $W/h.sh)"
 H() { sh -c ". $W/h.sh; $*" 2>/dev/null; }
 o="$(H part_lbl $B RUDOLFDATA 3) $(H part_lbl $B RUDOLFBOOT) $(H iso_on $B) $(H med_data ${B}p6 \&\& echo data)"
