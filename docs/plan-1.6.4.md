@@ -947,6 +947,27 @@ method, but if not then this can be postponed." Thunderbolt devices are authoriz
    revocation lists; after a firmware update, the next start checks that Rudolf's boot entry and MOK key are still there and
    puts back what it can (the entry), saying what the owner must do for what it cannot (the MOK, through MokManager).
    Updates to other devices' firmware (docks, touchpads, drives) are left for 1.6.5.
+- **Status (2026-12-09): items 1 and 2, step 1 built** (Claude's half: branch `usbhold164`, PR #1174, track A).
+  `/usr/lib/rudolf/usbhold` (run by udev's rule, or mdev's, for every USB device and bus, before devplug) sets every bus's
+  `authorized_default` to 0 while the screen is locked or a desktop can ask, and puts it back otherwise. Locked: a new device
+  waits (no configuration, so no driver: no disk, no network, no keys typed) and is let in at the unlock, each said in System
+  health and announced by devplug as a plug-in (devplug now skips a device that waits); a boot keyboard plugged into a computer
+  with no keyboard working (no input device with keys that repeat) is let in at once, so the lock screen can always be unlocked.
+  The lock and unlock: the native desktop's `desktop/lock`, `desktop/unlock` (password or finger) and sign-in/sign-out in rudolfd
+  itself; the page's (Chromium, Lite) `usb/hold/lock` and `usb/hold/unlock` (`desktop/usbhold64.js`, on the lock screen, its
+  unlock hook and every sign-in; refused with 423 while the native desktop's screen is locked). Item 2: with a desktop that asks
+  (`usb/hold/asker?on=1`), a device whose descriptors have a HID boot-keyboard interface waits for an answer (`GET usb/hold`'s
+  `ask`, one at a time, the oldest; `usb/hold/allow|deny?dev=`), the answer kept by vendor:product:serial in
+  `/persist/etc/usb-keyboards`; a "no" lasts until it is unplugged; the first keyboard on a computer with none is let in and kept;
+  `asker?on=0` lets in a keyboard that waits (nobody can answer). Through the devices helper (`rudolf-devices.c` "usb", its own
+  checks of every argument). **Limit, as found:** a device that types with a report descriptor but has no boot-keyboard interface
+  is not asked about (its report descriptor is read only once a driver has it); held while locked, it waits as everything else.
+  Tests: `usbhold164_t.sh` (script, helper, rudolfd's api()), `usbhold64_t.js` (the page), `usbhold164_qemu.py` (the release's own
+  6.18 kernel in QEMU: usb-storage, usb-kbd and usb-mouse hot-plugged while locked, with the PS/2 keyboard and without any),
+  in usbhold-check.yml. **Freebuff's half next (track D, 3d):** the question's dialog on all three engines ("A new keyboard was
+  plugged in: allow it?", Allow / Don't allow, from `GET usb/hold`'s `ask` or the `usb {"a":"ask"}` event; POST
+  `usb/hold/asker?on=1` once it is loaded, `on=0` when the desktop ends), and a line after unlocking from `usb/hold/unlock`'s
+  `in` (the page has it; Native from the `usb {"a":"in","held":true}` events). Item 3 (the firmware-update guard) is step 2, track A's next.
 - **Who:** Claude (start-up, Secure Boot, Recovery; the device authorization in rudolfd); the dialogs Freebuff.
 - **Owner's checklist:** a keyboard and a USB stick plugged in while locked on the Vivobook; a new keyboard asked about; a
   firmware or revocation update on the Dell with Recovery started afterwards (with the owner present, as AGENTS.md has
@@ -1306,7 +1327,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing).
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
-   for Recovery (Claude; the dialogs Freebuff).
+   for Recovery (Claude; the dialogs Freebuff). **Items 1 and 2, step 1 built** (Claude's half: PR #1174, branch `usbhold164`,
+   track A, 2026-12-09); the keyboard question's dialog is track D's 3d; item 3 (step 2) next.
 9. **Part 9** -- Rudolf OS's own Wine with game fixes in the Library, and item 6 (Wine kept to its own folder, Claude): patch
    0001 and its test, the build workflow, the package and its install path (Claude for the patch and the signed install; Freebuff for the build, with Claude's review).
    **Patch 0001 and its test built** (PR #1145, branch `wine164-negavg`, track C); item 6 and the signed install (item 4) next.

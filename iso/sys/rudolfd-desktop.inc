@@ -38,6 +38,7 @@
 static int dfido_native(struct req *r, const char *a, const char *id, const uint8_t pk[32], uint8_t *fk, int *fl);   /* 1.6.1: rudolfd-fido.inc */
 static int dfido_unlock(struct req *r, const char *a, const char *id, const char *pw);
 static int dfido_count(const char *id);
+static void usbhold_lock(void); static char *usbhold_unlock(void);   /* 1.6.4 (plan Part 13): rudolfd-usbhold.inc */
 static void rk_native_fk(const char *acct, const uint8_t pk[32], uint8_t *fk, int *fl);   /* 1.6.4: rudolfd-rekey.inc */
 static char desk_ls[256] = LSFILE, desk_dir[256] = "/home/rudolf", desk_run[256] = RUN;
 static int desk_uid = 1000;
@@ -650,7 +651,7 @@ static void api_desktop_login(struct req *r)
 		explicit_bzero(fk, sizeof fk);
 	}
 	free(list); dls_close(&l);
-	char lp[300]; dpath(lp, sizeof lp, "native-locked"); unlink(lp);
+	char lp[300]; dpath(lp, sizeof lp, "native-locked"); unlink(lp); free(usbhold_unlock());   /* (1.6.4 Part 13: nothing held once signed in) */
 	if (dsess_write(&s)) { explicit_bzero(&s, sizeof s); reply_err(r->fd, 500, "the session could not be kept"); return; }
 	dfail_note(1); if (strcmp(s.id, "guest")) fp_signed_in(s.id);   /* (1.6.3 Part 2) */
 	str o = {0}; sadd(&o, "{\"ok\":true,\"id\":"); sjson(&o, s.id); sadd(&o, ",\"n\":"); sjson(&o, s.n); sadd(&o, ",\"r\":"); sjson(&o, s.r);
@@ -842,13 +843,13 @@ static int api_desktop(struct req *r, const char *w, int post)
 		if (!post) { reply_err(r->fd, 405, "POST"); return 1; }
 		dsess s; char p[300], lp[300]; dpath(p, sizeof p, "native-session"); dpath(lp, sizeof lp, "native-locked");
 		if (dsess_read(&s) && home_acct_ok(s.id) && strcmp(s.id, "guest")) { int busy = 0; home_lock(s.id, &busy); }
-		explicit_bzero(&s, sizeof s); unlink(p); unlink(lp); reply_ok(r->fd, "signed out"); return 1;
+		explicit_bzero(&s, sizeof s); unlink(p); unlink(lp); free(usbhold_unlock()); reply_ok(r->fd, "signed out"); return 1;   /* (1.6.4 Part 13: the sign-in screen holds nothing) */
 	}
 	if (!strcmp(w, "lock")) {
 		if (!post) { reply_err(r->fd, 405, "POST"); return 1; }
 		dsess s; char lp[300]; dpath(lp, sizeof lp, "native-locked");
 		if (!dsess_read(&s)) { reply_err(r->fd, 404, "no native session"); return 1; }
-		explicit_bzero(&s, sizeof s); write_str(lp, "1"); reply_ok(r->fd, "locked"); return 1;
+		explicit_bzero(&s, sizeof s); write_str(lp, "1"); usbhold_lock(); reply_ok(r->fd, "locked"); return 1;   /* (1.6.4 Part 13: new USB devices wait) */
 	}
 	/* 1.6.0: the page's second step (Standard): {"id","step"} a right code's step (kept; refused when used already) or -1
 	   (a wrong one, counted); either way refused while the account must wait */
@@ -884,7 +885,7 @@ static int api_desktop(struct req *r, const char *w, int post)
 			dfree_secret(pw); free(list); dls_close(&l);
 		}
 		if (!okk) { dfail_note(0); health_add("signin", "wrong password at the lock screen for the account %.100s (native)", s.n); explicit_bzero(&s, sizeof s); reply_err(r->fd, 403, "The password is incorrect."); return 1; }
-		dfail_note(1); fp_password_used(s.id); explicit_bzero(&s, sizeof s); unlink(lp); reply_ok(r->fd, "unlocked"); return 1;
+		dfail_note(1); fp_password_used(s.id); explicit_bzero(&s, sizeof s); unlink(lp); free(usbhold_unlock()); reply_ok(r->fd, "unlocked"); return 1;
 	}
 	/* (1.6.0 Part 22 item 5) GET desktop/owenc?acct=ID: {"on": true|false|null (unset), "open": the folders open now, "web"};
 	   POST {"acct","on":true} | {"acct","on":false,"p":PASSWORD}: turning it off asks for the account's own password, and is
