@@ -65,10 +65,14 @@ stopall() {
 	rm -rf "$T"
 }
 echo "- the prefix"
-asuser "$WENV timeout 300 '$WINEBIN' wineboot -i >'$T/boot.log' 2>&1; echo \$? >'$T/bootrc'"
+# wineboot returns before its work is done: wineserver holds the new registry in memory and writes system.reg when it exits,
+# and the services wineboot started go on setting up. Waiting for wineserver (-w) lets all of that finish before a program
+# runs (without it, every program timed out in the check, and system.reg was not there yet to look at).
+asuser "$WENV timeout 300 '$WINEBIN' wineboot -i >'$T/boot.log' 2>&1; echo \$? >'$T/bootrc'; \
+	HOME='$T' WINEPREFIX='$T/pfx' timeout 180 '$WSRV' -w >>'$T/boot.log' 2>&1 || echo \"wineserver -w: \$?\" >'$T/bootrc'"
 brc=$(cat "$T/bootrc" 2>/dev/null || echo none)
 if [ "$brc" != 0 ] || [ ! -f "$T/pfx/system.reg" ]; then
-	echo "FAIL the prefix: wineboot -i gave $brc$([ -f "$T/pfx/system.reg" ] || echo ', and made no system.reg')"
+	echo "FAIL the prefix: wineboot -i (then waiting for wineserver) gave $brc$([ -f "$T/pfx/system.reg" ] || echo ', and made no system.reg')"
 	why boot.log "$brc"
 	stopall; echo "negavg_t: $PASS passed, 1 failed (expected: $EXPECT)"; exit 1
 fi

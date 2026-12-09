@@ -28,7 +28,9 @@ run() {
 	Xvfb $DSP -screen 0 1024x768x24 -nolisten tcp >"$T/xvfb.log" 2>&1 & XP=$!
 	i=0; while [ $i -lt 40 ] && [ ! -e "/tmp/.X11-unix/X${DSP#:}" ]; do timeout 0.25 tail -f /dev/null; i=$((i+1)); done
 	E="HOME='$T' WINEPREFIX='$T/pfx' WINEDEBUG=-all DISPLAY=$DSP WINEDLLOVERRIDES='mscoree,mshtml='"
-	asuser "$E timeout 300 '$W' wineboot -i >'$T/boot.log' 2>&1;
+	WS=$(dirname "$(command -v "$W")"); WS=$( [ -x "$WS/wineserver" ] && echo "$WS/wineserver" || echo "$WS/wineserver64")
+	# wineserver -w: wineboot's setup finished and the registry written before the tests run (as in negavg_t.sh)
+	asuser "$E timeout 300 '$W' wineboot -i >'$T/boot.log' 2>&1; HOME='$T' WINEPREFIX='$T/pfx' timeout 180 '$WS' -w >>'$T/boot.log' 2>&1;
 		cd '$T' && $E timeout 900 '$W' '$T/gdi32_test.exe' font >'$T/out' 2>&1; echo \$? >'$T/rc'"
 	tr -d '\r' <"$T/out" >"$D/$N.out"
 	cp "$T/rc" "$D/$N.rc" 2>/dev/null || echo none >"$D/$N.rc"
@@ -37,7 +39,7 @@ run() {
 	echo "- $N ($(cat "$D/$N.ver")): exit $(cat "$D/$N.rc"); $(grep -E '^[0-9a-f]+:font: [0-9]+ tests executed' "$D/$N.out" | tail -1 | sed 's/^[0-9a-f]*:font: //')"
 	grep -q 'tests executed' "$D/$N.out" || { echo "   the prefix's start (last lines):"; tail -8 "$T/boot.log" | sed 's/^/     /'; }
 	kill $XP 2>/dev/null; wait $XP 2>/dev/null
-	asuser "HOME='$T' WINEPREFIX='$T/pfx' timeout 30 '$(dirname "$(command -v "$W")")/wineserver' -k" >/dev/null 2>&1
+	asuser "HOME='$T' WINEPREFIX='$T/pfx' timeout 30 '$WS' -k" >/dev/null 2>&1
 	rm -rf "$T"
 	return 0
 }

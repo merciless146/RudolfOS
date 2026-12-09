@@ -142,6 +142,8 @@ Summary: Security hardening: every check run each week and before each beta, a p
   of time). It now tests Debian's own Wine first (before the twenty-minute build), then installs the packages it built over
   Debian's, makes sure win32u is the patched one, and tests again; `negavg_t.sh` and `fonttests.sh` say what Wine reported and
   what was still running when a step fails or runs out of time.
+  It also waits for Wine's first set-up to finish (`wineserver -w` after `wineboot`) before running a program: Wine writes a
+  new prefix's registry only when its server exits, and programs started earlier ran out of time.
 - Security: **full-disk encryption at install, step 1: the start-up's unlock and Install here's choice** (1.6.4 Part 4,
   items 1 to 4; off by default, and not yet offered on the installer's page: Settings and the installer's page come once the
   running system's step 2 is done). `install.sh --encrypt` (the passphrase on standard input) makes RUDOLFDATA a LUKS2
