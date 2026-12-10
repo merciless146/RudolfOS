@@ -20,6 +20,9 @@ class H(http.server.BaseHTTPRequestHandler):
             m = re.search(r'[?&]run=([A-Za-z0-9_.-]{1,80})', self.path)
             return self.send(200, 'yes' if m and os.path.exists(os.path.join(OUT, m.group(1) + '.json')) else 'no', 'text/plain')
         if self.server.desk is not None: return self.send(200, open(self.server.desk, 'rb').read())
+        if p == '/' and re.search(r'[?&]hop=2(&|$)', self.path):   # (a redirect to the other site: the tab's first page commits in a process its start did not choose)
+            q = re.sub(r'[?&]hop=2(?=&|$)', '', self.path.split('?', 1)[1] if '?' in self.path else '').lstrip('&')
+            return self.send(302, b'', 'text/plain', extra=(('location', 'http://127.0.0.2:%d/?%s' % (self.server.server_address[1], q)),))
         if p in ('/', '/fptest164.html'):
             if re.search(r'[?&]csp=1(&|$)', self.path):   # (1.6.4 Part 17: a page with a strict policy of its own (Trusted Types too), a report-only one, and a cookie)
                 return self.send(200, open(PAGE, 'rb').read().replace(b'<script>', b'<script nonce="fp164">'), extra=CSP)

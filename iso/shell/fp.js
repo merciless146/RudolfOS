@@ -19,7 +19,8 @@
      k   the site's key itself (a worker's copy, a frame's own)
      rtc 1: no address of this computer in WebRTC's candidates (Lite; Chromium's own policy does it there, item 2)
    What it cannot reach is written in the plan (Part 17, item 3): workers started from a site's own file (or, on a page that
-   requires Trusted Types, from a trusted address), shared and service workers, a new same-origin frame's window reached through frames[i] before its own script ran, and what CSS alone measures. */
+   requires Trusted Types, from a trusted address), shared and service workers, a new same-origin frame's window reached through frames[i] before its own script ran, a WebGL function taken from its
+   interface before the page's first WebGL context and before the page was first idle, and what CSS alone measures. */
 self.RUDOLF_FP = function rudolfFp(G, c, NAT0) {
   'use strict';
   /* cyrb53, both halves: the same numbers in every engine */
@@ -92,6 +93,10 @@ self.RUDOLF_FP = function rudolfFp(G, c, NAT0) {
   const glStr = (p, r, rn) => { if (typeof r != 'string') return r; if (/^Apple (Inc\.|GPU)$/.test(r)) return r;
     if (TOR) return p === 0x9245 ? 'Google Inc.' : 'ANGLE (Rudolf OS, WebGL, OpenGL)';
     return p === 0x9245 ? 'Google Inc. (' + fam(String(rn)) + ')' : 'ANGLE (' + fam(r) + ', ' + fam(r) + ' graphics, ' + api(r) + ')' };
+  /* (changed at the realm's first WebGL context, or once the page is idle, whichever is first: Chromium makes these two interfaces
+     only when they are first reached, and making them was most of what this script cost a page that has no WebGL) */
+  let glOn = false;
+  const gl = () => { if (glOn) return; glOn = true;
   for (const n of ['WebGLRenderingContext', 'WebGL2RenderingContext']) { const GP = P(n); if (!GP) continue;
     wrapM(GP, 'readPixels', function (a, o) { const r = o.apply(this, a); const b = a[6];
       if (a[4] === 0x1908 && a[5] === 0x1401 && b && ArrayBuffer.isView(b) && b.BYTES_PER_ELEMENT === 1) {
@@ -99,7 +104,10 @@ self.RUDOLF_FP = function rudolfFp(G, c, NAT0) {
         if (len > 0) { const v = new Uint8Array(b.buffer, b.byteOffset + off, len); if (BLANK) v.fill(255); else px(v, 'g') } }
       return r });
     wrapM(GP, 'getParameter', function (a, o) { const r = o.apply(this, a); if (a[0] !== 0x9245 && a[0] !== 0x9246) return r;
-      let rn = r; if (a[0] === 0x9245) try { rn = o.call(this, 0x9246) || r } catch (e) {} return glStr(a[0], r, rn) }) }
+      let rn = r; if (a[0] === 0x9245) try { rn = o.call(this, 0x9246) || r } catch (e) {} return glStr(a[0], r, rn) }) } };
+  const getCtx = function (a, o) { const r = o.apply(this, a); if (r && !glOn && typeof r.readPixels == 'function') gl(); return r };
+  wrapM(HC, 'getContext', getCtx); if (OC) wrapM(OC.prototype, 'getContext', getCtx);
+  try { const ric = G.requestIdleCallback; if (typeof ric == 'function') ric.call(G, gl, {timeout: 1000}); else G.setTimeout(gl, 0) } catch (e) { gl() }
 
   /* ---- audio: what is rendered off-line (and an analyser's numbers) scaled by one part in about ten million, once a buffer;
      Strict: silence. (Tor windows: the real rendering, which the same Chromium gives alike) */

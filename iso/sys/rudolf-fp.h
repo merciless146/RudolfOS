@@ -76,6 +76,10 @@
 	"  const glStr = (p, r, rn) => { if (typeof r != 'string') return r; if (/^Apple (Inc\\.|GPU)$/.test(r)) return r;\n" \
 	"    if (TOR) return p === 0x9245 ? 'Google Inc.' : 'ANGLE (Rudolf OS, WebGL, OpenGL)';\n" \
 	"    return p === 0x9245 ? 'Google Inc. (' + fam(String(rn)) + ')' : 'ANGLE (' + fam(r) + ', ' + fam(r) + ' graphics, ' + api(r) + ')' };\n" \
+	"  /* (changed at the realm's first WebGL context, or once the page is idle, whichever is first: Chromium makes these two interfaces\n" \
+	"     only when they are first reached, and making them was most of what this script cost a page that has no WebGL) */\n" \
+	"  let glOn = false;\n" \
+	"  const gl = () => { if (glOn) return; glOn = true;\n" \
 	"  for (const n of ['WebGLRenderingContext', 'WebGL2RenderingContext']) { const GP = P(n); if (!GP) continue;\n" \
 	"    wrapM(GP, 'readPixels', function (a, o) { const r = o.apply(this, a); const b = a[6];\n" \
 	"      if (a[4] === 0x1908 && a[5] === 0x1401 && b && ArrayBuffer.isView(b) && b.BYTES_PER_ELEMENT === 1) {\n" \
@@ -83,7 +87,10 @@
 	"        if (len > 0) { const v = new Uint8Array(b.buffer, b.byteOffset + off, len); if (BLANK) v.fill(255); else px(v, 'g') } }\n" \
 	"      return r });\n" \
 	"    wrapM(GP, 'getParameter', function (a, o) { const r = o.apply(this, a); if (a[0] !== 0x9245 && a[0] !== 0x9246) return r;\n" \
-	"      let rn = r; if (a[0] === 0x9245) try { rn = o.call(this, 0x9246) || r } catch (e) {} return glStr(a[0], r, rn) }) }\n" \
+	"      let rn = r; if (a[0] === 0x9245) try { rn = o.call(this, 0x9246) || r } catch (e) {} return glStr(a[0], r, rn) }) } };\n" \
+	"  const getCtx = function (a, o) { const r = o.apply(this, a); if (r && !glOn && typeof r.readPixels == 'function') gl(); return r };\n" \
+	"  wrapM(HC, 'getContext', getCtx); if (OC) wrapM(OC.prototype, 'getContext', getCtx);\n" \
+	"  try { const ric = G.requestIdleCallback; if (typeof ric == 'function') ric.call(G, gl, {timeout: 1000}); else G.setTimeout(gl, 0) } catch (e) { gl() }\n" \
 	"\n" \
 	"  /* ---- audio: what is rendered off-line (and an analyser's numbers) scaled by one part in about ten million, once a buffer;\n" \
 	"     Strict: silence. (Tor windows: the real rendering, which the same Chromium gives alike) */\n" \
