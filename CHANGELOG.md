@@ -18,6 +18,8 @@ Summary: Security hardening: every check run each week and before each beta, a p
   reads as its standard input (no pipe or socket; the request stays in the narrow confinement, and the reader's own confinement
   is unchanged). Adds libdvdnav (Debian's, about 90 KB) to the base layer, beside libdvdread: the disc reader adds 295 KB in all.
 
+- Tests: the Fingerprint check's WebRTC test starts Oracle's real tabs the way their test has since 1.6.4 Part 17 items 3 and 4 (the real
+  shell with its stand-in desktop), so it checks them again instead of failing before they open.
 - Security keys: **three wrong PINs in a row are told as they are** (1.6.4 Part 7, found with a CanoKey in QEMU): the key's own
   lockout until it is plugged in again, no longer "reset the key with its maker's tool", which would have wiped it. A new
   check runs #519's checklist with a whole FIDO2 key (QEMU's CanoKey) on the newest beta, on Chromium mode, Native and Lite.
