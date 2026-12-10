@@ -178,7 +178,7 @@ therefore waits for a release.
   (`key`, "Rudolf OS's release key" when `releaseKey`), `installed` (an update) and item 3's words; Install → the administrator
   prompt → POST `sysext/file/install?id=<sha256>` with `{n,p}` (the native apps: `rui_elevate_cred`), then the job as the list's
   Install shows it; Cancel → `sysext/file/forget`. Then `winapi.py --update`, the screenshots under 2 %.
-- **Built: Freebuff's half** (2026-12-10; branch `fb-extfile164-row`): the row on all three engines. Standard and Lite
+- **Built: Freebuff's half** (2026-12-10; PR #1206, branch `fb-extfile164-row`): the row on all three engines. Standard and Lite
   (`desktop/sysext60.js`): **Install from a file…**, beside Install…, with a file picker of `.rpk` and `.sext` files; the file is
   POSTed to `sysext/file/look`, a 422's `error` shown as it comes ("Refused: …"), and a good one's `title`, `version`, `files`
   (the `list`, the first 12, with how many more), `modules`, `start`, its key (`releaseKey`: "Rudolf OS's release key") and the
