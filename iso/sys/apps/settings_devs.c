@@ -29,8 +29,8 @@ static const char *dev_icon(const char *k, const char *dflt) { for (guint i = 0;
 static int post(const char *path, char *msg, size_t n) { char *out = NULL; int c = rui_http("POST", path, NULL, 0, &out, NULL); RuiJ *j = out ? rui_jparse(out) : NULL; if (msg) snprintf(msg, n, "%s", set_jstr(j, c == 200 ? "message" : "error", c ? "" : "rudolfd did not answer")); set_note("POST %s %d", path, c); rui_jfree(j); g_free(out); return c; }
 
 /* ================================================================== a .dvt table */
-typedef struct { char *icon, *name, *small, *warn; int warn_all; GtkWidget *b[2]; int nb; } DRow;
-typedef struct { GtkWidget *a; GPtrArray *rows; int fixed; double cw[3]; } DTab;
+typedef struct { char *icon, *name, *small, *warn; int warn_all, plain; GtkWidget *b[2]; int nb; } DRow;
+typedef struct { GtkWidget *a; GPtrArray *rows; int fixed; double cw[3], rh; } DTab;   /* (rh: a row's height, 32 unless set: AutoPlay's rows are a select's height, 27, as the page's)*/
 static void drow_free(gpointer p) { DRow *r = p; g_free(r->icon); g_free(r->name); g_free(r->small); g_free(r->warn); g_free(r); }
 static double tw(const char *t, double px, int wt) { double w = 0; s_lines(t ? t : "", px, wt, 0, &w); return w; }
 static double sp_w(void) { double sp, a1; s_lines("a a", 13, 400, 0, &sp); s_lines("aa", 13, 400, 0, &a1); return sp - a1; }
@@ -45,17 +45,18 @@ static void dtab_cols(DTab *t, double W)
 }
 static double dtab_lay(void *d, double x, double y, double w)
 {
-	DTab *t = d; dtab_cols(t, w); double h = t->rows->len * 32;
+	DTab *t = d; dtab_cols(t, w); double RH = t->rh > 0 ? t->rh : 32, h = t->rows->len * RH;
 	for (guint i = 0; i < t->rows->len; i++) { DRow *r = g_ptr_array_index(t->rows, i); double bx = x + w - 1;
-		for (int k = r->nb; k-- > 0;) { double bw = p_nat_w(r->b[k]); bx -= bw; p_place(r->b[k], bx, y + i * 32 + (32 - p_nat_h(r->b[k])) / 2, 0, 0); bx -= sp_w(); } }
+		for (int k = r->nb; k-- > 0;) { double bw = p_nat_w(r->b[k]); bx -= bw; p_place(r->b[k], bx, y + i * RH + (RH - p_nat_h(r->b[k])) / 2, 0, 0); bx -= sp_w(); } }
 	p_place(t->a, x, y, w, MAX(1, h)); return h;
 }
 static gboolean dtab_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	DTab *t = d; double z = s_z(), W = gtk_widget_get_allocated_width(w) / z; dtab_cols(t, W);
-	for (guint i = 0; i < t->rows->len; i++) { DRow *r = g_ptr_array_index(t->rows, i); double y = i * 32;
-		s_col(cr, "fg", 1); s_text(cr, r->icon, 1, y + (32 - 15) / 2, 13, 400, 0, 15);
-		double x1 = t->cw[0] + 1; s_text(cr, r->name, x1, y + 1, 13, 700, 0, 15);
+	double RH = t->rh > 0 ? t->rh : 32;
+	for (guint i = 0; i < t->rows->len; i++) { DRow *r = g_ptr_array_index(t->rows, i); double y = i * RH;
+		s_col(cr, "fg", 1); s_text(cr, r->icon, 1, y + (RH - 15) / 2, 13, 400, 0, 15);
+		double x1 = t->cw[0] + 1; if (r->plain) { s_text(cr, r->name, x1, y + (RH - 15) / 2, 13, 400, 0, 15); continue; } s_text(cr, r->name, x1, y + 1, 13, 700, 0, 15);
 		double sy = y + 1 + 15 + (15 - s_lh(10.8333, 400)) / 2 + .5;
 		if (r->warn_all) cairo_set_source_rgb(cr, 0xb4 / 255.0, 0x53 / 255.0, 0x09 / 255.0); else s_col(cr, "fg", 1);
 		s_text(cr, r->small, x1, sy, 10.8333, 400, 0, s_lh(10.8333, 400));
@@ -77,6 +78,37 @@ static void dtab_done(DTab *t) { p_custom(dtab_lay, t, 0, 0); }
 static double h4_lay(void *d, double x, double y, double w) { p_place(d, x, y, w, 15); return 15; }
 static gboolean h4_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; const char *t = g_object_get_data(G_OBJECT(w), "t"); s_col(cr, "fg", 1); s_text(cr, t, 0, 0, 13, 700, 0, 15); return TRUE; }
 static void h4(const char *t) { GtkWidget *a = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(a), "t", g_strdup(rui_tr(t)), g_free); g_signal_connect(a, "draw", G_CALLBACK(h4_draw), NULL); p_put(a); p_custom(h4_lay, a, 12, 4); p_custom_find(rui_tr(t), 1); }
+
+/* ================================================================== AutoPlay (1.6.4 Part 18, item 3; discau164.js discAutoSec): what
+   happens when a disc goes in, per kind of disc: Ask me (the default), the fitting app, or Do nothing; kept with the account in
+   its settings' "autoplay" (only the kinds not left on Ask me), as the page's discAutoSet keeps them */
+static const char *const DAK[6][3] = { { "dvd-video", "A DVD-Video disc", "💿" }, { "audio", "An audio CD", "🎵" }, { "pictures", "A disc of pictures", "🖼️" },
+	{ "music", "A disc of music", "🎵" }, { "videos", "A disc of videos", "🎬" }, { "data", "A data disc", "💾" } };
+static const char *dak_word(const char *k) { return !strcmp(k, "dvd-video") ? "DVD-Video" : !strcmp(k, "audio") ? "audio CD" : !strcmp(k, "data") ? "data disc" : k; }
+static void dak_on(const char *v, void *d)
+{
+	const char *kind = d; RuiJ *st = set_stored(), *ap = rui_jprop(st, "autoplay"); GString *j = g_string_new("{"); int n = 0;
+	for (int i = 0; i < 6; i++) { const char *k = DAK[i][0], *cur = !strcmp(k, kind) ? v : set_jstr(ap, k, "ask");
+		if (!cur || !*cur || !strcmp(cur, "ask")) continue; char *e = set_jesc(cur); g_string_append_printf(j, "%s\"%s\":\"%s\"", n++ ? "," : "", k, e); g_free(e); }
+	g_string_append_c(j, '}'); rui_jfree(st);
+	const char *K[1] = { "autoplay" }, *V[1] = { j->str }; set_store(K, V, 1); set_note("autoplay %s %s", kind, v); g_string_free(j, TRUE);
+	set_notify("AutoPlay", !strcmp(v, "ask") ? "A disc of this kind is offered a choice each time." : !strcmp(v, "nothing") ? "Nothing is offered when this kind of disc goes in." : "The app opens by itself when this kind of disc goes in.", 0);
+}
+static double dak_zero(void *d, double x, double y, double w) { (void)d; (void)x; (void)y; (void)w; return 0; }
+static void autoplay_section(void)
+{
+	h4("AutoPlay"); p_msg_m("What happens when a disc goes in. “Ask me” shows a prompt each time, with an “Always do this” box; the choice is kept with this account.", 0, 0, 4);
+	RuiJ *st = set_stored(), *ap = rui_jprop(st, "autoplay"); DTab *t = dtab(1); t->rh = 27;
+	for (int i = 0; i < 6; i++) { const char *k = DAK[i][0]; DRow *r = drow(t, DAK[i][2], DAK[i][1], ""); r->plain = 1;
+		const char *v[4], *l[4]; char *open; int n = 0; v[n] = "ask"; l[n++] = "Ask me";
+		if (!strcmp(k, "dvd-video")) { v[n] = "play"; l[n++] = "Play the DVD"; } else if (!strcmp(k, "audio")) { v[n] = "play"; l[n++] = "Play the CD"; }
+		open = !strcmp(k, "data") ? g_strdup("Open the disc in File Explorer") : g_strdup_printf("Open the %s in File Explorer", dak_word(k)); v[n] = "open"; l[n++] = open;
+		v[n] = "nothing"; l[n++] = "Do nothing";
+		GtkWidget *s = s_select(v, l, n, set_jstr(ap, k, "ask"), dak_on, (void *)k); s_select_width(s, 0); g_free(open); p_put(s);
+		char nm[24]; snprintf(nm, sizeof nm, "dak-%s", k); p_label_named(nm, s); r->b[r->nb++] = s; }
+	dtab_done(t); rui_jfree(st);
+	for (int i = 0; i < 6; i++) { p_custom(dak_zero, NULL, 0, 0); p_custom_find(DAK[i][1], 0); }   /* (each row found by Search in Settings, under AutoPlay, as the page's) */
+}
 
 /* ================================================================== the actions */
 static void redraw(void) { set_show_keep("devs"); }
@@ -159,6 +191,7 @@ void page_devs(void)
 				const char *ic = !strcmp(k, "keyboard") ? "⌨️" : !strcmp(k, "mouse") ? "🖱️" : !strcmp(k, "touchpad") ? "👆" : !strcmp(k, "touchscreen") ? "📱" : !strcmp(k, "controller") ? "🎮" : "🖱️";
 				DRow *r = drow(t, ic, set_jstr(v, "name", ""), k); if (!strcmp(k, "touchpad") || !strcmp(k, "mouse")) { snprintf(nm, sizeof nm, "dvmouse%d", i); dbtn(r, "Settings", G_CALLBACK(on_mouse), NULL, nm); } }
 			dtab_done(t); }
+		autoplay_section();   /* (1.6.4 Part 18, item 3: after the keyboards, before "Not supported yet", as the page) */
 		{ RuiJ *un = rui_get("/api/devices/unsupported"), *ud = rui_jprop(un, "devices");
 			if (un) { h4("Not supported yet"); p_msg_m("Parts of this computer that Rudolf OS has no driver for yet. Report a problem (Settings › Security) includes this list, so it can be added.", 0, 0, 4);
 				if (!rui_jlen(ud)) p_msg("Every device in this computer has a driver.", 0);
