@@ -60,9 +60,12 @@ jobs:
       - name: Checked as a computer checks it (rpk, the throw-away key in the release key's place)
         run: |
           set -e; gcc -O2 -o rpk iso/sys/rpk.c -lcrypto; K=$(sed -n 's/^kernel //p' ext/extensions.txt)
-          mkdir -p chk && sudo unsquashfs -q -d chk/base rel/base.sfs usr/share/rudolf/base-abi >/dev/null
+          # (1.6.4 Part 2: rpk refuses an extension that would replace a file of the system's own, read under RPK_SYSROOT: the
+          #  release's whole base here, not this runner's own root, whose librt.so.1 the NVIDIA driver brings for the base)
+          mkdir -p chk/run && sudo unsquashfs -q -d chk/base rel/base.sfs >/dev/null
           sudo env RPK_ROOT=$PWD/chk/root RPK_MNT=$PWD/chk/mnt RPK_DISC=/nonexistent RPK_KEYS=$RUNNER_TEMP/k/rpk-signing.pub RPK_LIBRARY_KEYS=/nonexistent \
             RPK_SOURCES=/nonexistent RPK_SYSEXT_SOURCE=/nonexistent RPK_BASE_ABI=$PWD/chk/base/usr/share/rudolf/base-abi RPK_KERNEL=$K RPK_HEALTH=/bin/true \
+            RPK_SYSROOT=$PWD/chk/base RPK_SYSEXT_RUN=$PWD/chk/run \
             ./rpk install-file --system ext/nvidia-driver.rpk
           python3 - "$RUNNER_TEMP/k/rpk-signing.pub" <<'PY'
           import base64, sys
