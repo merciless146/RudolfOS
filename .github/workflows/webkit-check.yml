@@ -141,7 +141,7 @@ jobs:
       - name: "The Media Player's Disc view in WebKit (1.6.4 Part 18): Lite and Native's one-app page, the reader's streams played"
         if: ${{ !cancelled() }}
         run: |
-          sudo apt-get install -y -qq libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev ffmpeg dvdauthor genisoimage >/dev/null
+          sudo apt-get install -y -qq libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev ffmpeg dvdauthor genisoimage >/dev/null
           export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
           python3 iso/qt/webkit/disc164_ci.py ./rudolf-webkit | tee disc-result.txt; r=${PIPESTATUS[0]}
           echo "::notice title=Discs in WebKit::$(tail -1 disc-result.txt) — $(grep -E '^FAIL' disc-result.txt | tr '\n' '|' | sed 's/::/: /g')"; exit $r

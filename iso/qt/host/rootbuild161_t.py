@@ -67,6 +67,7 @@ DEPS = {  # what a script asks for -> the package that provides it (None: glibc'
  'pkg-config libavcodec': 'libavcodec-dev',
  'pkg-config libavutil': 'libavutil-dev',
  'pkg-config libswresample': 'libswresample-dev',
+ 'pkg-config libavfilter': 'libavfilter-dev',  # (1.6.4 Part 18 step 3: the reader's deinterlacing)
  '-lX11': 'libx11-dev',
  '-lXcursor': 'libxcursor-dev',              # (1.6.4 Part 24: rudolf-native's cursors from the theme)
  '-lXext': 'libxext-dev',

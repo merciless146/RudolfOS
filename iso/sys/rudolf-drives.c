@@ -67,7 +67,7 @@
  *                                     output, which must be a socket (rudolfd's socket pair): the one way an account's request
  *                                     reads a disc, as no account is in the drive's group (rudolfd's discs/toc; the confined
  *                                     reader, Part 18 item 4). Nothing else is opened; the drive is not locked
- *   drives disc-read DEV info|play-dvd T C A|play-cd N|confine-test   1.6.4 (Part 18, item 4): the drive opened as by disc-open, and the
+ *   drives disc-read DEV info|play-dvd T C A [S]|play-cd N|confine-test   1.6.4 (Part 18, item 4): the drive opened as by disc-open, and the
  *                                     confined reader (rudolf-discread) started on it as its own user (discread, 953), with
  *                                     the drive its descriptor 3 and this helper's standard output its answer (rudolfd's
  *                                     discs/info and the page's /dsc/ stream); its exit status is the helper's
@@ -530,7 +530,7 @@ static int disc_open(const char *dev)
 	return 0;
 }
 
-/* 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): disc-read DEV info | play-dvd T C A | play-cd N | confine-test. The drive opened as disc-open
+/* 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): disc-read DEV info | play-dvd T C A [S] | play-cd N | confine-test (S, the subtitle track, 0-32: step 3). The drive opened as disc-open
    opens it, then this helper becomes the confined reader (rudolf-discread): the drive its descriptor 3, standard output and
    errors kept (rudolfd's: the page's connection, or a pipe), nothing else open, as its own user (discread, 953: no group,
    so not the cdrom group either; no capabilities; no_new_privs), with no environment. The reader confines itself further
@@ -545,7 +545,8 @@ static int disc_read(char **a, int n)
 {
 	const char *dev = a[0], *op = n > 1 ? a[1] : "";
 	int args_ok = !strcmp(op, "info") || !strcmp(op, "confine-test") ? n == 2
-		: !strcmp(op, "play-dvd") ? n == 5 && disc_num(a[2], 1, 99) > 0 && disc_num(a[3], 1, 999) > 0 && disc_num(a[4], 0, 8) >= 0
+		: !strcmp(op, "play-dvd") ? (n == 5 || n == 6) && disc_num(a[2], 1, 99) > 0 && disc_num(a[3], 1, 999) > 0 && disc_num(a[4], 0, 8) >= 0
+			&& (n == 5 || disc_num(a[5], 0, 32) >= 0)
 		: !strcmp(op, "play-cd") ? n == 3 && disc_num(a[2], 1, 99) > 0 : 0;
 	if (!args_ok) return refuse("a disc reader's request that is not one", op);
 	int rc = 0, fd = disc_open_checked(dev, &rc); if (fd < 0) return rc;
@@ -556,7 +557,7 @@ static int disc_read(char **a, int n)
 	if (setgroups(0, NULL) || setresgid(u, u, u) || setresuid(u, u, u) || getuid() != u || geteuid() != u) { fprintf(stderr, "the reader could not be given its own user: %s\n", strerror(errno)); return 1; }
 	if (u != 0 && (setuid(0) == 0 || seteuid(0) == 0)) { fprintf(stderr, "root could be taken back: not starting the reader\n"); return 1; }
 	if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)) return 1;
-	char *av[6] = { "rudolf-discread", (char *)op, NULL }; for (int i = 2; i < n && i < 5; i++) av[i] = a[i]; av[n < 5 ? n : 5] = NULL;
+	char *av[7] = { "rudolf-discread", (char *)op, NULL }; for (int i = 2; i < n && i < 6; i++) av[i] = a[i]; av[n < 6 ? n : 6] = NULL;
 	char *env[] = { NULL, NULL };
 #ifdef RR_TEST
 	if (*rr_env("RR_TEST_DISC_FILE", "")) env[0] = "RUDOLF_DISCREAD_TEST=1";
@@ -593,7 +594,7 @@ int main(int argc, char **argv)
 		char *s[] = { (char *)op, a[0], NULL }; return run_script("devplug", s, NULL);
 	}
 	if (!strcmp(op, "disc-open")) { if (sha || n != 1) return refuse("arguments for a disc drive", op); return disc_open(a[0]); }   /* (1.6.4 Part 18) */
-	if (!strcmp(op, "disc-read")) { if (sha || n < 2 || n > 5) return refuse("arguments for a disc drive", op); return disc_read(a, n); }   /* (1.6.4 Part 18, item 4) */
+	if (!strcmp(op, "disc-read")) { if (sha || n < 2 || n > 6) return refuse("arguments for a disc drive", op); return disc_read(a, n); }   /* (1.6.4 Part 18, item 4) */
 	if (!strcmp(op, "ext-window")) {   /* (1.6.3 Part 7 step 3) */
 		if (sha) return refuse("a checksum for a Chromium window", op);
 		if (n != 3 || (strcmp(a[1], "0") && strcmp(a[1], "1"))) return refuse("the wrong arguments for a Chromium window", op);

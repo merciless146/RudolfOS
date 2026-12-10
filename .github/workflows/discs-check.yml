@@ -22,7 +22,7 @@ on:
       'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-disc.h', 'iso/sys/rudolfd-discs.inc', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-root.h',
       'iso/qt/host/discs164_t.sh', 'iso/qt/host/discopen164_t.sh', 'iso/qt/host/discs164_q.py', 'iso/qt/host/fixtures/discopen.c',
       'iso/qt/host/fixtures/discsapi.c', '.github/workflows/discs-check.yml', 'iso/sys/rudolf-discread.c', 'iso/sys/rudolf-confine.h',
-      'iso/sys/rudolfd-confine.inc', 'iso/qt/host/discread164_t.sh', 'iso/qt/host/discmedia164.sh', 'iso/systools/adddiscread.sh',
+      'iso/sys/rudolfd-confine.inc', 'iso/qt/host/discread164_t.sh', 'iso/qt/host/discmedia164.sh', 'iso/qt/host/discpix164.py', 'iso/systools/adddiscread.sh',
       'desktop/disc64.js', 'desktop/base_v24.html', 'iso/qt/shell2/disc164pg_t.js']
 permissions: {contents: read}
 concurrency:
@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev ffmpeg dvdauthor genisoimage >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev ffmpeg dvdauthor genisoimage >/dev/null
       - name: devplug's discs on a stand-in /sys (discs164_t.sh)
         run: sh iso/qt/host/discs164_t.sh
       - name: The drives helper's disc-open and rudolfd's discs/toc (discopen164_t.sh, root)
@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Tools and Chromium (Playwright's)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev ffmpeg dvdauthor genisoimage >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev ffmpeg dvdauthor genisoimage >/dev/null
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
       - name: "The Media Player's Disc view (disc164pg_t.js): a DVD's titles, chapters and sound tracks, an audio CD's tracks, played from the reader"
         run: node iso/qt/shell2/disc164pg_t.js
@@ -67,7 +67,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs bzip2 genisoimage dvdauthor ffmpeg libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev >/dev/null
+          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs bzip2 genisoimage dvdauthor ffmpeg libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev >/dev/null
           [ -e /dev/kvm ] && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
           Q=$PWD/qemu-tree; mkdir -p $Q/build $Q/pc-bios; ln -s /usr/bin/qemu-system-x86_64 $Q/build/qemu-system-x86_64
           for f in /usr/share/qemu/*; do ln -sf "$(readlink -f "$f")" "$Q/pc-bios/$(basename "$f")"; done
@@ -83,7 +83,7 @@ jobs:
       - name: This tree's drives helper and the disc-open fixture (static, for the release's system), and the disc reader
         run: |
           cd iso && . systools/hardflags.sh && gcc -O2 -s -static -o ../media/drives sys/rudolf-drives.c 2>/dev/null && gcc -O2 -s -static -o ../media/discopen qt/host/fixtures/discopen.c
-          gcc -O2 $HARD -o ../media/discread sys/rudolf-discread.c $(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample)
+          gcc -O2 $HARD -o ../media/discread sys/rudolf-discread.c $(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample libavfilter)
           cp -L /usr/lib/x86_64-linux-gnu/libdvdread.so.8 ../media/libdvdread.so.8
       - name: The release
         env: {GH_TOKEN: '${{ github.token }}'}
