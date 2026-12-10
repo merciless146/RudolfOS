@@ -6,7 +6,7 @@
 // in its first line is reached; a new about:blank frame's own functions too; the functions look like the browser's own; a blank
 // canvas stays blank; a drawing keeps all but a few lowest bits; Tor: two keys give one answer, blank readback, the fixed numbers;
 // Strict: blank canvas and audio; Off: the real values; media devices' names hidden until the page is given a camera; Lite's WebRTC
-// filter (rtc); the cost.
+// filter (rtc); the cost; WebGL's interfaces changed once the page is idle.
 //   node fp164_core_t.js [PORT]   (default 8674; Playwright's Chromium, or CHROME)
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path'), http = require('http');
 const PORT = +(process.argv[2] || 8674), REPO = path.resolve(__dirname, '../../..');
@@ -24,7 +24,12 @@ window.DRAW=(()=>{const c=document.createElement('canvas');c.width=200;c.height=
 </script>`;
 const DEV = `<!doctype html><script>window.DEV=(async()=>{const a=(await navigator.mediaDevices.enumerateDevices()).map(d=>d.label).join('|');const j=JSON.stringify((await navigator.mediaDevices.enumerateDevices())[0]||{});
  const s=await navigator.mediaDevices.getUserMedia({audio:true}).catch(e=>null);if(s)s.getTracks().forEach(t=>t.stop());const b=(await navigator.mediaDevices.enumerateDevices()).map(d=>d.label).join('|');return {before:a,json:j,after:b,got:!!s}})()</script>`;
-const srv = http.createServer((q, s) => { const p = q.url.split('?')[0]; const b = p == '/first' ? FIRST : p == '/dev' ? DEV : p == '/' ? PAGE : null;
+// (WebGL's interfaces are changed at a page's first WebGL context, or once it is idle: a page that takes readPixels and getParameter
+// from them after that, before it has a context, gets the changed ones)
+const IDLE = `<!doctype html><script>window.IDLE=new Promise(r=>setTimeout(()=>{const P=WebGLRenderingContext.prototype,rp=P.readPixels,gp=P.getParameter;
+ const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('webgl');g.clearColor(0.2,0.4,0.6,1);g.clear(g.COLOR_BUFFER_BIT);const b=new Uint8Array(16*16*4);rp.call(g,0,0,16,16,g.RGBA,g.UNSIGNED_BYTE,b);
+ const e=g.getExtension('WEBGL_debug_renderer_info');r({px:Array.from(b).join(','),name:String(gp.call(g,e?e.UNMASKED_RENDERER_WEBGL:0x1F01))})},1500))</script>`;
+const srv = http.createServer((q, s) => { const p = q.url.split('?')[0]; const b = p == '/first' ? FIRST : p == '/dev' ? DEV : p == '/idle' ? IDLE : p == '/' ? PAGE : null;
   s.writeHead(b ? 200 : 404, {'content-type': 'text/html', 'cache-control': 'no-store'}); s.end(b || 'no') }).listen(PORT, '0.0.0.0');
 const init = (cfg) => cfg ? `(()=>{const t0=performance.now();const F=${FN};F(self,${JSON.stringify(cfg)});window.__fpms=performance.now()-t0})()` : '';
 // (the test page's own hash, for the white canvas's)
@@ -40,6 +45,7 @@ const S = (k) => `http://127.0.0.${k == 'b' ? 2 : 1}:${PORT}`;
     await p.goto(S(site) + url); let r;
     if (url == '/') { await p.waitForFunction(() => document.title == 'Fingerprint test: done', null, {timeout: 30000}); r = await p.evaluate(() => Object.assign(window.FP, {ms: window.__fpms})) }
     else if (url == '/dev') r = await p.evaluate(() => window.DEV);
+    else if (url == '/idle') r = await p.evaluate(() => window.IDLE);
     else r = await p.evaluate(() => ({FIRST, BLANK, F2, NATIVE, DRAW, ms: window.__fpms, hc: navigator.hardwareConcurrency}));
     await ctx.close(); return r;
   }
@@ -71,6 +77,8 @@ const S = (k) => `http://127.0.0.${k == 'b' ? 2 : 1}:${PORT}`;
   ok(typeof FRa.DRAW == 'number' && FRa.DRAW > 0 && FRa.DRAW < 40 && FR0.DRAW === 0, 'a drawing read back: all but a few pixels exact, those by one in their lowest bit', [FRa.DRAW, FR0.DRAW]);
   const MS = [FRa.ms]; for (let i = 0; i < 4; i++) MS.push((await run({K: 'k' + i, m: 'std'}, 'a', '/first')).ms); MS.sort((x, y) => x - y);
   ok(MS[2] < 5, `the cost on a page load: ${MS[2].toFixed(2)} ms, the middle of five (under 5 ms; ${MS.map(x => x.toFixed(1)).join(', ')})`, MS);
+  const I1 = await run({K: 'k1', m: 'std'}, 'a', '/idle'), I0 = await run(null, 'a', '/idle');
+  ok(I1.px != I0.px && I1.name != I0.name && /^ANGLE \(Software, /.test(I1.name), "WebGL's functions taken from their interface once the page is idle, before any context: the changed ones", [I1.name, I0.name, I1.px == I0.px]);
   // WebRTC (rtc: Lite's; Chromium's own policy does it in Oracle): no candidate naming this computer
   const RT = await run({K: 'k1', m: 'std', rtc: 1}, 'a');
   ok(sv(real, 'webrtc', 'types') != '(none)' && /host/.test(sv(real, 'webrtc', 'types')) && sv(RT, 'webrtc', 'addresses') == '(none)', "rtc: WebRTC's host candidates (this computer's own addresses) not given to the page", [sv(real, 'webrtc'), sv(RT, 'webrtc')]);

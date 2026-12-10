@@ -1567,7 +1567,14 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
      the protection is left in a page; two fresh Tor windows on two sites give one answer for every surface (UTC; 1000 × 700 for a
      1050 × 730 window). The cost: the function's first run in a page 3.5 to 4.5 ms on the 2-core test machine (most of it Chromium
      making the canvas, WebGL and audio interfaces, which a page that uses them pays anyway; a second run 0.5 ms), the middle of five
-     under 5 ms. Chromium's own tabs (not Oracle's) are as item 1 found: one fingerprint everywhere. **Owner's checklist** (in the PR):
+     under 5 ms. **Follow-up** (2026-12-10, after main's Fingerprint check was red on GitHub's runner: 5.0 ms, and a Tor window's first
+     page given the script partway through its own): WebGL's two interfaces, most of the cost, are changed at a realm's first WebGL
+     context or once the page is idle, not at its start: 1.1 to 1.6 ms here (a WebGL function a page takes from its interface before
+     both is not reached: written with what the script cannot reach); a page the shell asked for (a tab's first page, an address)
+     that commits without the script, or with it only after its start (Chromium gives a document scripts that arrive once it has
+     begun at its end), is stopped, given it again and loaded once more; a redirect gives it again. A Tor window's first page
+     redirected to another site, new in `fp164_shell.js`, was late every time before (the CI failure, made certain) and is
+     protected from its first script now. Chromium's own tabs (not Oracle's) are as item 1 found: one fingerprint everywhere. **Owner's checklist** (in the PR):
      everyday sites, a drawing site, a map and a game in Oracle on Standard, Native and Lite; `fptest164.html` and a public test site in
      a normal, a private and a Tor window, and a Lite tab.
 5. **Strict (an opt-in) and per-site off:** Strict also blocks canvas and audio readback (blank) and limits the fonts in

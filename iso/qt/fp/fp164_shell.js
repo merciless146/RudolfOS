@@ -68,7 +68,8 @@ async function session(name, flags, prof, tabs, hash, env) {   // tabs: [tid, pa
     const prof = fs.mkdtempSync(path.join(T, 'tor-')); fs.mkdirSync(path.join(prof, 'Default'));
     fs.writeFileSync(path.join(prof, 'Default/Preferences'), '{"webrtc":{"ip_handling_policy":"disable_non_proxied_udp","multiple_routes_enabled":false,"nonproxied_udp_enabled":false},"intl":{"accept_languages":"en-US,en"}}\n');
     const tor = F.TOR.map(a => a.replace(/socks5:\/\/127\.0\.0\.1:\d+/, 'socks5://127.0.0.1:' + SOCKS));
-    await session('t' + s, tor, prof, [['t1', 'priv-tor' + s, site('a', `shell-tor-s${s}-a`), `shell-tor-s${s}-a`], ['t2', 'priv-tor' + s, site('b', `shell-tor-s${s}-b`), `shell-tor-s${s}-b`]],
+    await session('t' + s, tor, prof, [['t1', 'priv-tor' + s, site('a', `shell-tor-s${s}-a`), `shell-tor-s${s}-a`], ['t2', 'priv-tor' + s, site('b', `shell-tor-s${s}-b`), `shell-tor-s${s}-b`],
+      ['t3', 'priv-tor' + s, site('a', `shell-tor-s${s}-hop`, '&hop=2'), `shell-tor-s${s}-hop`]],
       '&tor=1', {TZ: 'UTC', LANGUAGE: 'en_US'});
   }
   fs.rmSync(T, {recursive: true, force: true});

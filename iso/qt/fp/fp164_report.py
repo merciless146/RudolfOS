@@ -86,6 +86,13 @@ if 'shell' in PROT:
         check('shell tor: processors 2, memory 8, en-US, UTC (the page and its worker)', sv(t, 'navigator', 'hardwareConcurrency') == 2 and sv(t, 'navigator', 'deviceMemory') == 8 and sv(t, 'navigator', 'languages') == 'en-US,en' and sv(t, 'time', 'timeZone') == 'UTC' and sv(t, 'worker', 'timeZone') == 'UTC' and sv(t, 'worker', 'hardwareConcurrency') == 2, [sv(t, 'navigator'), sv(t, 'time'), sv(t, 'worker')])
         check('shell tor: the page letterboxed (1050 x 730 shown as 1000 x 700), the screen and the window its size', sv(t, 'screen', 'inner') == '1000x700' and sv(t, 'screen', 'screen') == '1000x700' and sv(t, 'screen', 'outer') == '1000x700', sv(t, 'screen'))
     else: check('shell tor: four answers (two Tor windows, two sites)', False, [bool(x) for x in T])
+    # a Tor window's first page that a redirect took to another site (a process its start did not choose): the same answers, from its first script
+    for s_ in (1, 2):
+        hp = extra('shell-tor-s%d-hop' % s_)
+        check('shell tor session %d: a first page redirected to another site answers as every Tor window does, from its first script' % s_, hp and T[0]
+              and all(hp['surfaces'][x]['stable'] for x in ('canvas', 'webgl', 'audio'))
+              and all(hp['surfaces'][x]['h'] == T[0]['surfaces'][x]['h'] for x in ('canvas', 'webgl', 'audio', 'navigator', 'screen', 'worker'))
+              and hp['surfaces']['iframe']['v'] == T[0]['surfaces']['iframe']['v'], hp and {x: [hp['surfaces'][x]['stable'], hp['surfaces'][x]['h'] == (T[0] or {'surfaces': {x: {}}})['surfaces'][x].get('h')] for x in ('canvas', 'webgl', 'audio', 'navigator', 'screen', 'worker')})
 # the summary: for each surface, does it differ between sites / sessions / normal and private
 def h(e, m, s, k, x):
     d = R.get((e, m, s, k)); return d and d['surfaces'][x]['h']

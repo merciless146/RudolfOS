@@ -430,7 +430,7 @@ FP.ready = (async () => {
 })();
 const fpScript = t => {
   const c = FP_TOR ? {m: 'tor'} : {m: 'std', K: FP.key + '|' + partName(t.part)};
-  return `(()=>{if(window.__rudolfFP)return;window.__rudolfFP=1;try{const c=(${RUDOLF_FP})(null,${JSON.stringify(c)});const d=document;const s=d.createElementNS('http://www.w3.org/1999/xhtml','script');s.setAttribute('data-c',JSON.stringify(c));
+  return `(()=>{if(window.__rudolfFP)return;window.__rudolfFP=document.readyState=='loading'&&!document.scripts.length?1:2;try{const c=(${RUDOLF_FP})(null,${JSON.stringify(c)});const d=document;const s=d.createElementNS('http://www.w3.org/1999/xhtml','script');s.setAttribute('data-c',JSON.stringify(c));
 let t=${JSON.stringify(FP_MAIN)};try{if(self.trustedTypes)t=trustedTypes.createPolicy(${JSON.stringify(FP_TT)},{createScript:x=>x}).createScript(t)}catch(e){}
 s.textContent=t;(d.documentElement||d).appendChild(s);s.remove()}catch(e){}})()`;
 };
@@ -476,17 +476,27 @@ function makeTab(tid, part) {
      they reach the process the page will use, before the page, frames of other sites included (fp164_shell.js). The tab's first
      page, which the shell itself asks for (op open), is stopped at its start and asked for again once they are in, so that one
      is never a race; for a later navigation (a link) the race is the page's answer against the browser's own message, and a page
-     that still came without them is given them at its commit (late: its first scripts may have run first), said in the log. */
+     that still came without them is given them at its commit (late: its first scripts may have run first), said in the log.
+     (1.6.4 Part 17, the Fingerprint check on GitHub's runner) The first page's race is not always won either: the process the page
+     commits in can be one made after the scripts were given (a redirect to another site; a busy computer). So a page the shell
+     itself asked for (op open, op go: an address, never a form's answer) that commits without them is stopped, given them again
+     now that the tab is in its process, and loaded again, once: then its scripts are there before its first (fp164_shell.js's
+     redirected first pages). A redirect gives them again too, as a navigation's start does. A page is "without them" also when they
+     came after its start: Chromium gives a document scripts that arrive once it has begun at its end instead, after its own; the
+     content script says so (__rudolfFP 2: the document no longer loading, or already with scripts of its own). */
   const fpReg = () => { const nm = 'fp' + (++FP.n), old = t.fpn; t.fpn = nm;
     return FP.ready.then(() => f.addContentScripts([{name: nm, urlPatterns: ['http://*/*', 'https://*/*'], js: {code: fpScript(t)}, runAt: 'document-start', allFrames: true, matchAboutBlank: true}]))
       .then(() => { if (old) f.removeContentScripts([old]).catch(() => {}) }).catch(e => note('fingerprinting protection:', String(e))) };
   if (FP_MAIN) {
     t.ready = fpReg(); t.fpReg = fpReg;
     f.addEventListener('loadstart', e => { if (!e.isTopLevel || !/^https?:/i.test(e.url || '')) return;
-      if (t.fpFirst) { const u = t.fpFirst; t.fpFirst = ''; f.stop(); fpReg().then(() => { if (TABS.get(t.tid) === t && t.url === u) f.src = u }); return }
+      if (t.fpFirst) { const u = t.fpFirst; t.fpFirst = ''; f.stop(); fpReg().then(() => { if (TABS.get(t.tid) === t && t.url === u) { t.fpOwn = 1; f.src = u } }); return }
       fpReg() });
-    f.addEventListener('loadcommit', e => { if (!e.isTopLevel || !/^https?:/i.test(e.url || '')) return;
-      f.executeScript({code: 'window.__rudolfFP?1:0'}).then(r => { if (r && r[0] === 0) { note('fingerprinting protection: given late to ' + hostOf(e.url)); f.executeScript({code: fpScript(t)}).catch(() => {}) } }).catch(() => {}) });
+    f.addEventListener('loadredirect', e => { if (e.isTopLevel && /^https?:/i.test(e.newUrl || '')) fpReg() });
+    f.addEventListener('loadcommit', e => { if (!e.isTopLevel || !/^https?:/i.test(e.url || '')) return; const own = t.fpOwn; t.fpOwn = 0;
+      f.executeScript({code: 'window.__rudolfFP===1?1:0'}).then(r => { if (!(r && r[0] === 0)) return;
+        if (own === 1 && TABS.get(t.tid) === t) { note('fingerprinting protection: late in ' + hostOf(e.url) + ', loaded again'); f.stop(); fpReg().then(() => { if (TABS.get(t.tid) === t) { t.fpOwn = 2; f.reload() } }); return }
+        note('fingerprinting protection: given late to ' + hostOf(e.url)); f.executeScript({code: fpScript(t)}).catch(() => {}) }).catch(() => {}) });
   }
   try { const a = t.ready; t.ready = Promise.all([a, f.addContentScripts([{name: 'oracle', urlPatterns: ['http://*/*', 'https://*/*'], js: {code: PAGE_JS}, runAt: 'document-start', allFrames: false},
     {name: 'flash', urlPatterns: ['http://*/*', 'https://*/*'], js: {code: FLASH_JS}, runAt: 'document-idle', allFrames: true},
@@ -616,7 +626,7 @@ const TAB_OPS = {
     t = makeTab(String(m.tid), String(m.part || 'x'));
     if (/^https?:/i.test(m.url || '')) { const tt = t; tt.url = m.url; tt.ready.then(() => { if (TABS.get(tt.tid) === tt && tt.url === m.url && !tt.f.src) { if (tt.fpReg) tt.fpFirst = m.url; tt.f.src = m.url } }) }
   },
-  go: (m, t) => { if (/^https?:/i.test(m.url || '')) { t.url = m.url; t.f.src = m.url; if (t.fpReg) t.fpReg() } },   // (1.6.4 Part 17: its script given again with the navigation, as at its start)
+  go: (m, t) => { if (/^https?:/i.test(m.url || '')) { t.url = m.url; t.fpOwn = 1; t.f.src = m.url; if (t.fpReg) t.fpReg() } },   // (1.6.4 Part 17: its script given again with the navigation, as at its start)
   back: (m, t) => t.f.back().catch(() => {}),
   forward: (m, t) => t.f.forward().catch(() => {}),
   reload: (m, t) => t.f.reload(),
