@@ -705,6 +705,38 @@ removed mid-sign-in and the password still working; two keys on one account; one
 after; Guest offered none. Its state file is kept between the restarts of one run and thrown away after. First, check that
 CanoKey's firmware gives hmac-secret (Rudolf's keys need it); if it does not, say so in the plan and test what it can.
 Runs as `fido-check.yml`'s `canokey` job. Who: Claude (rudolfd's key code). It does not replace the YubiKey check below.
+- **Status (2026-12-10): built** (branch `fidocano164`, PR #1216, track A). `fido-check.yml`'s `canokey` job builds canokey-qemu
+  (commit b42f764e, canokey-core 6c8cbf0f) and QEMU 9.2.4 (commit b2995afe; its subprojects from GitHub's mirrors, by commit)
+  with `--enable-canokey`, cached by those versions, then runs `iso/qt/sb/fidocano164_q.py` on the newest beta with this tree's
+  page, rudolfd and libfido2. **CanoKey's firmware gives hmac-secret** (its getInfo: FIDO_2_0, FIDO_2_1, hmac-secret; ES256), so
+  the whole checklist runs. Checked, 22 checks here (TCG, beta r2026120916): the key a FIDO HID device; a PIN set with
+  `iso/qt/fidotool.c` (as with a maker's tool); Settings › Add asks the PIN; a wrong PIN, "Wrong PIN", asked again; three in a row,
+  the key's own lockout; the key plugged in again (retries 5 left), the right PIN: added; a second key added as the spare; the
+  spare removed, then refused at the sign-in; the key pulled out while the sign-in waits for it, plugged in again, Try again:
+  signed in, the same file key; the lock screen with the key; Guest offered none; then the computer restarted on **Native** (its
+  own sign-in screen, the password typed: the key read, rudolfd's session with the same file key: hmac-secret gave the same
+  value after a restart) and on **Lite** (the page's sign-in in WebKit, typed: refused with the key out, the home folder opened
+  with it in). The key's state files live in the run's folder and are thrown away after.
+  - **Found and fixed (rudolfd):** three wrong PINs in a row (CTAP2's PIN_AUTH_BLOCKED, which a plug-in again clears) were
+    told as "The security key's PIN is blocked: reset the key with its maker's tool", which would have sent the owner to wipe
+    the key. Now: "Three wrong PINs in a row: unplug the security key, plug it in again, and type its PIN once more."; "reset"
+    stays for PIN_BLOCKED (8 wrong in all). `vfido.py` now keeps CTAP's three-in-a-row limit per power-up (its `power`
+    control plugs it in again), and `fido161_t.sh` 9b/9c check it (they fail on the old rudolfd).
+  - **Found in the test device, not in Rudolf:** canokey-qemu's random numbers are a fixed-seed generator (canokey-crypto's weak
+    `random32`, seed 0), so every new CanoKey state file has the same secrets: two "different" keys are clones, and the second
+    answered for the first's credential. rudolfd refused that answer by its counter ("it may have been copied"), which is what
+    it should do. The job appends `iso/qt/sb/canokey_rand.c` (the host's `getrandom`) to canokey-qemu before building it.
+  - **Waits on the owner's decision: a key plugged in while the screen is locked is held by Part 13** (`usbhold`: authorized 0,
+    named for the unlock), so the lock screen cannot read it ("Plug in your security key and touch it.") and the account,
+    whose unlock asks for its key, stays locked until a restart. Check 6b says so without failing the job. Ways out:
+    (a) **let back in, while locked, a device that was in during this sign-in** (the same maker, product and serial, kept by
+    usbhold when it was let in): a key unplugged and plugged in again is the same device; one never seen waits as now. A key
+    with no serial is matched by maker and product only. Recommended. (b) While the lock screen asks for a key, let in a held
+    device whose interfaces are only non-boot HID, smart card or vendor-specific, and take it back out at once if it then
+    makes an input device (it could type): a few milliseconds of typing are possible. (c) Leave it: the lock screen says to
+    plug the key in before locking. Claude builds the one the owner picks (Part 13 and rudolfd are Claude's).
+  - **Not tested here** (the YubiKey check below is still needed): CanoKey answers every touch at once (its NFC mode), so the
+    touch timings and the timeout while the key blinks are not tested; `/dev/hidraw` on the release's own kernel is.
 
 **What the simulation can't prove:**
 - that a real key's hmac-secret gives the same value when the key is added and at every sign-in afterwards, so the
@@ -1904,7 +1936,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    track E: WebRTC's IP handling policy; nothing else to turn on in this Chromium). **Items 3 and 4 built** (PR #1189, branch
    `fp164-script`, track E: the one script in Oracle's real tabs and Lite's, Tor windows uniform).
 15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
-   reader: any fault found is fixed before the owner's hardware check.
+   reader: any fault found is fixed before the owner's hardware check. **The CanoKey built** (PR #1216, branch `fidocano164`, track A, 2026-12-10):
+   one fault fixed (the PIN's lockout message); one decision for the owner (a key plugged in while locked, Part 13's hold).
 16. **Part 18** -- discs (track H, Claude; the owner, 2026-12-08): the drive recognized and its rudolfd request first (item 1),
    then the reader and playing (item 4) with the desktop's items 2, 3 and 5, then the Library's libdvdcss package (item 6),
    with the QEMU test (item 7) throughout.
