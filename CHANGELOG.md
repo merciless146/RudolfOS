@@ -10,6 +10,11 @@ Summary: Security hardening: every check run each week and before each beta, a p
 - Security keys: **three wrong PINs in a row are told as they are** (1.6.4 Part 7, found with a CanoKey in QEMU): the key's own
   lockout until it is plugged in again, no longer "reset the key with its maker's tool", which would have wiped it. A new
   check runs #519's checklist with a whole FIDO2 key (QEMU's CanoKey) on the newest beta, on Chromium mode, Native and Lite.
+- Developers: **the weight benchmark measures every system** (docs/weight-benchmark.md): the balloon's statistics are
+  polled on the running machine before they are read (QEMU 8.2 stored the interval from the command line but never
+  started the polling, so every counter came back zero), Rudolf OS's desktop is found by its guest's own
+  `/run/rudolf/bootok` instead of its screen (QEMU dumps Rudolf's virtio-gpu one colour), a counter of "no value" is
+  no longer read as a figure, and the table carries the machine's own idle CPU.
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had
