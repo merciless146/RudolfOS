@@ -374,6 +374,10 @@ Summary: Security hardening: every check run each week and before each beta, a p
   found by what it is: the drive's own GPT read (its checksums checked), the entry named RUDOLFDATA whose unique GUID is the
   one recorded at install, and the kernel's partition that entry; for the running system, the partition under /persist's
   LUKS2 mapping. Every key on standard input only, never in an argument, the environment or a log (strace in the tests).
+- Changed: the Computer check's QEMU check drives the native Task Manager (1.6.3 Part 3) instead of the page's: Ctrl+Alt+Del, its
+  Hardware tab and its Check this computer… (through the program's own state, `RUDOLF_TM_STATE`), and then the check's own window,
+  which that button opens (`do-hwcheck`), for every case. No case, key or limit changed (`hwc-qemu-check.yml`). The check builds
+  this tree's `rudolf-taskmgr` into its fix disk and puts it in place in the guest, so the program it drives is the one under test.
 
 ## 1.6.3 (in progress)
 
