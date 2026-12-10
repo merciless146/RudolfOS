@@ -1,5 +1,6 @@
 /* 1.6.4 (docs/plan-1.6.4.md Part 18, item 4, step 2): the Media Player's Disc view. A DVD-Video's titles (the main one first
-   offered), each from a chosen chapter with a chosen sound track; an audio CD's tracks with their CD-Text names. Each is a
+   offered), each from a chosen chapter with a chosen sound track and subtitles (step 3: the reader draws them into the
+   picture; "Off" still shows what the disc forces); an audio CD's tracks with their CD-Text names. Each is a
    "live" item in the playlist (base_v24.html's media()): its address is asked of rudolfd (POST discs/link) each time it plays,
    and the confined reader (rudolf-discread) writes the stream into it, a DVD's title as WebM (VP8, Opus), a CD's track as WAV,
    which Chromium's and WebKit's own <video> and <audio> play: the same page on the three engines (Native shows it as the
@@ -13,16 +14,17 @@ const discAudio=a=>{const ch=a.channels==1?'mono':a.channels==2?'stereo':a.chann
 const discOkDev=d=>typeof d=='string'&&/^sr\d{1,2}$/.test(d);
 /* the stream's address: /dsc/ and 32 hex digits, nothing else */
 async function discLink(dev,o){if(!discOkDev(dev))throw new Error('That is not a disc drive.');
- const q=o.track?'dev='+dev+'&track='+(o.track|0):'dev='+dev+'&title='+(o.title|0)+'&chapter='+(o.chapter|0||1)+'&audio='+(o.audio|0);
+ const q=o.track?'dev='+dev+'&track='+(o.track|0):'dev='+dev+'&title='+(o.title|0)+'&chapter='+(o.chapter|0||1)+'&audio='+(o.audio|0)+'&subs='+(o.subs|0);
  const j=await rdPost('discs/link?'+q);if(!j||!/^\/dsc\/[0-9a-f]{32}$/.test(j.url))throw new Error('rudolfd gave no link to the disc.');return j.url}
 /* a DVD's title as a playlist item: from a chapter, with a sound track; ⏭ and ⏮ move by chapters */
 function discTitleItem(dev,label,t,chapter,audio){const it={kind:'video',local:true,live:true,seconds:+t.seconds||0,chapters:Math.max(1,t.chapters|0),
-  disc:{dev,title:t.n|0,chapter:Math.max(1,chapter|0||1),audio:audio|0},audios:(t.audio||[]).slice(0,8),subs:(t.subs||[]).slice(0,32)};
+  disc:{dev,title:t.n|0,chapter:Math.max(1,chapter|0||1),audio:audio|0,subs:0},audios:(t.audio||[]).slice(0,8),subs:(t.subs||[]).slice(0,32)};
  it.name=(label||'DVD')+' — Title '+it.disc.title;it.resolve=()=>discLink(dev,it.disc);
  it.step=d=>{const c=it.disc.chapter+d;if(c<1||c>it.chapters)return false;it.disc.chapter=c;it.got=0;return true};return it}
 function discTrackItem(dev,info,t){const nm=t.title||'Track '+t.n,by=t.performer||info.performer||'';
  const it={kind:'audio',local:true,live:true,seconds:+t.seconds||0,disc:{dev,track:t.n|0},name:(by&&by!='\t'?by+' — ':'')+nm};it.resolve=()=>discLink(dev,it.disc);return it}
-/* the bar under the picture while a DVD's title plays: its chapter and its sound track, each a new stream from that point */
+/* the bar under the picture while a DVD's title plays: its chapter, its sound track and its subtitles, each a new stream
+   from that point */
 function discBar(W,it){const main=W.body.querySelector('.mp-main');if(!main)return;let b=main.querySelector('.mp-discbar');
  if(!it||!it.disc||it.disc.track){if(b)b.remove();return}
  if(!b){b=document.createElement('div');b.className='mp-discbar';main.insertBefore(b,main.querySelector('.mp-bar'))}
@@ -31,7 +33,10 @@ function discBar(W,it){const main=W.body.querySelector('.mp-main');if(!main)retu
  lab('Chapter',ch).onchange=()=>{const L=W.mediaList(),i=L.indexOf(it);if(i<0)return;it.disc.chapter=+ch.value;it.got=0;W.mediaPlay(i)};
  if(it.audios.length>1){const au=document.createElement('select');au.className='mp-dau';au.title='Sound track';it.audios.forEach(a=>{const o=document.createElement('option');o.value=a.n;o.textContent=discAudio(a);au.appendChild(o)});au.value=it.disc.audio||it.audios[0].n;
   lab('Sound',au).onchange=()=>{const L=W.mediaList(),i=L.indexOf(it);if(i<0)return;it.disc.audio=+au.value;it.got=0;W.mediaPlay(i)}}
- const n=document.createElement('span');n.className='mp-dnote';n.textContent=it.subs.length?'Subtitles are not drawn yet.':'';b.appendChild(n)}
+ if(it.subs.length){const sb=document.createElement('select');sb.className='mp-dsub';sb.title='Subtitles (Off still shows what the disc itself always shows)';
+  const o0=document.createElement('option');o0.value=0;o0.textContent='Off';sb.appendChild(o0);
+  it.subs.forEach(s=>{const o=document.createElement('option');o.value=s.n;o.textContent=discLang(s.lang)||'Subtitles '+s.n;sb.appendChild(o)});sb.value=it.disc.subs|0;
+  lab('Subtitles',sb).onchange=()=>{const L=W.mediaList(),i=L.indexOf(it);if(i<0)return;it.disc.subs=+sb.value;it.got=0;W.mediaPlay(i)}}}
 /* the Disc view: every drive, what is in it, and what can be played */
 async function discView(W,want){const old=W.body.querySelector('.mp-discs');if(old)old.remove();
  const d=document.createElement('div');d.className='dlg mp-discs';d.innerHTML=ttUi`<div><b>💿 Discs</b><div class="mp-pick mp-dlist"><p class="mp-dwait">Looking at the drives…</p></div><div style="text-align:right;margin-top:12px"><button class="mp-dre">Look again</button> <button class="c">Close</button></div></div>`;

@@ -3,7 +3,7 @@
 # mkrootfs.sh run it):
 #   usr/lib/rudolf/rudolf-discread   root's, 0755: started only by the drives helper's disc-read, as discread (below)
 #   the libraries it links that ROOT does not have yet: libdvdread (Ubuntu 24.04's libdvdread8t64, the build machine's, as
-#   every library in the image; about 130 KB). FFmpeg's libraries (libavformat, libavcodec, libavutil, libswresample)
+#   every library in the image; about 130 KB). FFmpeg's libraries (libavformat, libavcodec, libavutil, libswresample, and libavfilter for step 3's deinterlacing)
 #   and the encoders they link (libvpx, libopus) are in the base already, for GStreamer's libav plug-in
 #   (addwebkit.sh): a ROOT without them would take them here, and the budget below stops that build.
 #   etc/passwd, etc/group      discread:x:953:953 (no home, no shell, in no other group: not cdrom's)

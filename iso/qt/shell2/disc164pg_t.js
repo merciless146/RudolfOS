@@ -5,8 +5,8 @@
 // GET discs/info (the reader's own "info"), POST discs/link (a link kept, its request written down), and /dsc/ID: the reader's
 // stream written straight into the connection, with rudolfd's headers (no length, Connection: close; any range but bytes=0- 416).
 // Checks: the drives and what is in them told (none, blank, data, no drive with rudolfd's why), a DVD's titles, chapters and sound
-// tracks named, its main title played (real WebM: the picture moves and is the test pattern, the sound decoded), the chapter and
-// sound bar (each a new link from that point), ⏭ by chapters, Stop ends the reader, a protected DVD told and never played, an audio
+// tracks named, its main title played (real WebM: the picture moves and is the test pattern, the sound decoded), the chapter,
+// sound and subtitles bar (each a new link from that point; step 3: the chosen subtitles drawn into the picture by the reader), ⏭ by chapters, Stop ends the reader, a protected DVD told and never played, an audio
 // CD's tracks by their CD-Text names played one after another, a disc taken out told, mediaDisc(dev), no page errors.
 //   node disc164pg_t.js [CHROME]        (port 8776; needs gcc, the libdvdread and FFmpeg headers, ffmpeg, dvdauthor, genisoimage)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
@@ -14,7 +14,7 @@ const ROOT = path.join(__dirname, '../../..'), WWW = path.join(ROOT, 'iso/www'),
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 700) : '')) };
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'disc164pg-')), M = path.join(T, 'm'), RDR = path.join(T, 'discread');
 try { cp.execSync(`sh ${ROOT}/iso/qt/host/discmedia164.sh ${M}`, {stdio: 'pipe'}) } catch (e) { console.log('FAIL the discs could not be made: ' + e.stderr); process.exit(1) }
-try { cp.execSync(`gcc -O2 -o ${RDR} ${ROOT}/iso/sys/rudolf-discread.c $(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample)`, {stdio: 'pipe'}) }
+try { cp.execSync(`gcc -O2 -o ${RDR} ${ROOT}/iso/sys/rudolf-discread.c $(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample libavfilter)`, {stdio: 'pipe'}) }
 catch (e) { console.log('FAIL the reader could not be built: ' + e.stderr); process.exit(1) }
 const CDENV = {RUDOLF_DISCREAD_TOC: fs.readFileSync(path.join(M, 'cd.toc'), 'utf8').trim(), RUDOLF_DISCREAD_CDTEXT: fs.readFileSync(path.join(M, 'cd.cdtext'), 'utf8').trim()};
 // what is in the drive: an image and its kind, as devplug tells it
@@ -39,8 +39,8 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'), u =
       return p.on('close', () => { let j; try { j = JSON.parse(o) } catch (e) { return J(409, {ok: false, error: 'the disc could not be read'}) } J(j.ok ? 200 : 409, j.ok ? j : {ok: false, error: j.why}) }) }
     if (u == '/api/discs/link' && q.method == 'POST') { const d = DRIVES.find(x => x.dev == Q.get('dev')); if (!d) return J(400, {ok: false, error: 'bad disc drive'});
       const id = (++nlink).toString(16).padStart(32, '0'), tr = Q.get('track');
-      LINKS[id] = tr ? {img: d.img, args: ['play-cd', tr], type: 'audio/wav'} : {img: d.img, args: ['play-dvd', Q.get('title'), Q.get('chapter'), Q.get('audio')], type: 'video/webm'};
-      asked.push('link ' + (tr ? 'track=' + tr : `title=${Q.get('title')} chapter=${Q.get('chapter')} audio=${Q.get('audio')}`)); return J(200, {ok: true, url: '/dsc/' + id, type: LINKS[id].type}) }
+      LINKS[id] = tr ? {img: d.img, args: ['play-cd', tr], type: 'audio/wav'} : {img: d.img, args: ['play-dvd', Q.get('title'), Q.get('chapter'), Q.get('audio'), Q.get('subs') || '0'], type: 'video/webm'};
+      asked.push('link ' + (tr ? 'track=' + tr : `title=${Q.get('title')} chapter=${Q.get('chapter')} audio=${Q.get('audio')}` + (+Q.get('subs') ? ' subs=' + Q.get('subs') : ''))); return J(200, {ok: true, url: '/dsc/' + id, type: LINKS[id].type}) }
     if (u.startsWith('/dsc/')) { const L = LINKS[u.slice(5)], sock = q.socket; if (!L) { s.writeHead(404); return s.end() }
       if (q.headers.range && !/^bytes=0-/.test(q.headers.range)) { sock.end('HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); return }
       sock.write(`HTTP/1.1 200 OK\r\nContent-Type: ${L.type}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n`);
@@ -91,8 +91,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('9. the picture is the disc\'s (720x480 or its 16:9 shape; the test pattern\'s many colours) and the sound is decoded', v.w >= 640 && v.h == 480 && v.pix && v.pix.colours >= 8 && v.ab > 0, v);
   ok('10. the playlist names it, a disc\'s item; the time is the title\'s; the seek bar is off (the stream is read from its start)',
     (await text('.mp-list')).includes('HOMEMOVIE — Title 1') && await q(`${inMP('.mp-it.on span')}.textContent=='💿'`) && /\/ 0:06$/.test(await text('.mp-time')) && await q(`${inMP('.mp-seek')}.disabled`), [await text('.mp-list'), await text('.mp-time')]);
-  ok('11. the disc bar: chapters 1 to 3, the two sound tracks, subtitles said not to be drawn yet',
-    await q(`[...${inMP('.mp-dch')}.options].map(o=>o.value).join()=='1,2,3'&&[...${inMP('.mp-dau')}.options].map(o=>o.textContent).join('|')=='English, AC-3 mono|French, MPEG stereo'`) && (await text('.mp-discbar')).includes('Subtitles are not drawn yet'), await text('.mp-discbar'));
+  ok('11. the disc bar: chapters 1 to 3, the two sound tracks, the subtitles (Off, German; Off chosen)',
+    await q(`[...${inMP('.mp-dch')}.options].map(o=>o.value).join()=='1,2,3'&&[...${inMP('.mp-dau')}.options].map(o=>o.textContent).join('|')=='English, AC-3 mono|French, MPEG stereo'&&[...${inMP('.mp-dsub')}.options].map(o=>o.textContent).join('|')=='Off|German'&&${inMP('.mp-dsub')}.value=='0'`), await text('.mp-discbar'));
+  // (step 3) the German subtitles: the reader draws them; the ordinary one is a white box at 260,380 (200x60) of 720x480, 3.0-4.0 s
+  const subBox = () => q(`(()=>{const v=${inMP('video')};if(!v||!v.videoWidth)return null;const c=document.createElement('canvas');c.width=720;c.height=480;const g=c.getContext('2d');g.drawImage(v,0,0,720,480);
+    const d=g.getImageData(270,390,180,40).data;let m=255;for(let i=0;i<d.length;i+=4)m=Math.min(m,(d[i]+d[i+1]+d[i+2])/3);return {t:v.currentTime,min:Math.round(m)}})()`);
+  asked.length = 0; await q(`(()=>{const s=${inMP('.mp-dsub')};s.value='1';s.dispatchEvent(new Event('change'));return 1})()`);
+  let sb = null; const subOk = await until(async () => asked.includes('link title=1 chapter=1 audio=0 subs=1'), 5000) && await until(async () => { sb = await subBox(); return sb && sb.t >= 3.25 }, 20000);
+  sb = await subBox();
+  ok('11b. German subtitles chosen: a new link with subs=1, and the subtitle the reader drew is in the picture (3.0-4.0 s: white)', subOk && sb && sb.t < 4 && sb.min >= 200, [asked, sb]);
+  asked.length = 0; await q(`(()=>{const s=${inMP('.mp-dsub')};s.value='0';s.dispatchEvent(new Event('change'));return 1})()`);
+  ok('11c. subtitles Off again: a new link without them', await until(async () => asked.includes('link title=1 chapter=1 audio=0'), 5000) && await playing(15000), asked);
   asked.length = 0; await q(`(()=>{const s=${inMP('.mp-dau')};s.value='2';s.dispatchEvent(new Event('change'));return 1})()`);
   ok('12. the French track chosen: a new link, the same chapter, audio=2, and it plays', await until(async () => asked.includes('link title=1 chapter=1 audio=2'), 5000) && await playing(15000), [asked, await vstate()]);
   asked.length = 0; await q(`(()=>{const s=${inMP('.mp-dch')};s.value='3';s.dispatchEvent(new Event('change'));return 1})()`);
