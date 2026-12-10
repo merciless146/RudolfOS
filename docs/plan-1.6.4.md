@@ -618,7 +618,10 @@ Chromium on the Chromium desktop and on Native (its own Chromium, 1.6.3 Part 4),
    passes it on as "oframes") and on Lite (the page processes together), and to fix whatever differs there. Its tests
    (oratip63_t.js 24/24) use a stand-in rudolfd; this item adds one with Oracle's own Chromium, real tabs and rudolfd's real
    reply, end to end, so a break between them on Native is caught. (Small; Freebuff may take the test, Claude any fix in
-   rudolf-launch or rudolfd.)
+   rudolf-launch or rudolfd.) **Lite's test, 2026-12-10 (Freebuff):** `iso/qt/webkit/oratip164_ci.py`, in the Lite engine
+   check: the real page in rudolf-webkit, the mouse rested on a real tab, the tooltip's line read and checked — that it says
+   Lite's way that WebKit does not tell which of its page processes shows which tab, that the number of page processes is
+   the real one, and that their memory together is theirs — then hidden when the mouse leaves.
 - **Weight:** 0 MB (Chromium's DevTools front end and WebKit's inspector are in the engines already; View source is a page);
   nothing at idle, nothing until it is used.
 - **The owner's checklist:** Ctrl+U on a page (and a Tor window's page, which still loads through Tor); with "Developer tools for

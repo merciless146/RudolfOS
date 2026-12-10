@@ -7,6 +7,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Oracle: **each tab's memory in its tooltip is now checked in Lite too** (1.6.4 Part 6, item 3's test): the Lite engine
+  check rests the mouse on a real tab in rudolf-webkit and reads the tooltip's line, which says Lite's way that WebKit does
+  not tell which of its page processes shows which tab, and gives those processes' memory together — checked against the
+  page processes' own number and memory.
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had
