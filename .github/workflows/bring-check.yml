@@ -17,6 +17,7 @@ on:
     paths: ['iso/sys/root/usr/lib/rudolf/bringfiles.sh', 'iso/kconfig-required.txt', 'iso/sys/root/usr/lib/rudolf/install.sh', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolfd-bring.inc',
       'desktop/bring62.js', 'desktop/keep29.js', 'desktop/settings25.js', 'iso/qt/shell2/install163_t.js', 'iso/qt/host/bringfiles62_t.sh', 'iso/qt/host/bringhelper62_t.sh', 'iso/qt/host/crypthelper164_t.sh', 'iso/sys/rudolfd-crypt.inc', 'iso/qt/host/cryptwrite164_t.sh', 'iso/qt/host/cryptwrite164_q.sh', 'iso/sys/rudolf-drives-home.c', 'iso/sys/rudolf-unlock.c', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/layout.sh', 'iso/qt/host/unlock164_t.sh', 'iso/qt/host/unlock164_q.sh', 'iso/qt/host/initcrypt164_t.sh', 'iso/qt/host/dfwrap164_t.sh', 'iso/sys/root/usr/lib/rudolf/oscopy.sh', 'iso/qt/shell2/bring62_t.js', 'iso/qt/sb/bring62_q.py',
       'iso/sys/rudolfd-fde.inc', 'iso/qt/host/fdereq164_t.sh', 'desktop/fde64.js', 'iso/qt/shell2/fde164pg_t.js', 'iso/sys/root/usr/lib/rudolf/espcheck', 'iso/sys/root/usr/lib/rudolf/bootfiles.sh', 'iso/sys/root/usr/lib/rudolf/besiderm.sh', 'iso/sys/rudolf-fmtcheck.h',
+      'iso/sys/root/usr/lib/rudolf/grow.sh', 'iso/sys/root/usr/lib/rudolf/besideinst.sh', 'iso/sys/root/usr/lib/rudolf/beside.sh', 'iso/sys/rudolfd.c', 'iso/qt/host/besidecrypt164_t.sh', 'iso/qt/host/besidecrypt164_q.sh',
       '.github/workflows/bring-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -52,6 +53,8 @@ jobs:
         run: sudo sh iso/qt/host/dfwrap164_t.sh
       - name: Full-disk encryption's requests, and the running system on an encrypted RUDOLFDATA (1.6.4 Part 4, step 2)
         run: sudo sh iso/qt/host/fdereq164_t.sh
+      - name: Growing an encrypted RUDOLFDATA, and encryption beside another system -- the requests and the refusals (1.6.4 Part 5, items 1 and 3)
+        run: sudo sh iso/qt/host/besidecrypt164_t.sh
   cryptwrite-qemu:
     # (1.6.4 Part 5, item 4, step 2: crypt-make, crypt-resize after a grow, crypt-passphrase and crypt-test-recovery on a real
     #  device mapper, in a small guest of the runner's own kernel; the volume key in the kernel's keyring, as Part 4 opens it)
@@ -188,3 +191,17 @@ jobs:
       - if: always() && env.N_bitlk == '1'
         uses: actions/upload-artifact@v4
         with: {name: bring62-bitlocker, retention-days: 7, path: "run/bring62.txt\nrun/b62*/qemu.log\nkout/config-extra.txt"}
+  beside-encrypted-qemu:
+    # (1.6.4 Part 5, items 1 and 3: install.sh beside --encrypt beside a stand-in Windows layout, RUDOLFDATA alone a LUKS2 volume,
+    #  the start-up's helpers finding it; then grow.sh on it while it runs, the key proved first, the volume and the file system
+    #  grown online, a stop finished at the next start)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 busybox-static cryptsetup-bin e2fsprogs zstd cpio dash util-linux >/dev/null
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm || echo "no KVM: QEMU's own (slow)"
+      - name: Encrypted beside another system, then grown, in QEMU
+        run: sudo env KV=$(uname -r) sh iso/qt/host/besidecrypt164_q.sh

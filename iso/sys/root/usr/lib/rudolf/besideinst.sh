@@ -20,8 +20,18 @@
 # A step after 4 that fails takes Rudolf OS's three partitions out again (rudolf-gptadd --remove: only entries named
 # RUDOLFBOOT, RUDOLFMEDIA or RUDOLFDATA can be), so the drive is as it was. The other system's partitions, its EFI system
 # partition and the firmware's Secure Boot keys are never written.
+# 1.6.4 (docs/plan-1.6.4.md Part 5, item 3; Part 4's choice, extended): install.sh beside --encrypt DISK [--size GB], the
+# passphrase on standard input (its first line; at least 8 characters; never an argument): RUDOLFDATA alone made a LUKS2
+# volume by the one encryption helper (drives-home crypt-make, as Install here's: the passphrase in keyslot 0, a recovery key
+# it makes in keyslot 1), RUDOLFDATA's own GPT partition GUID its record (/run/rudolf/install/rudolfdata.guid, so the helper
+# encrypts that partition and no other), the file system made and filled inside it (crypt-open-new). RUDOLFBOOT stays
+# unencrypted, as it must (the firmware reads it before anything is unlocked: only signed files and the public certificate),
+# and so does RUDOLFMEDIA (the signed boot image). The other system's partitions are never read to do it. The recovery key is
+# never in this script's output or on any drive: /run/rudolf/install/recovery-key (memory only, root's), for the installer's
+# last page to show and have typed back once (drives-home crypt-test-recovery PART). The start-up opens it as Install here's
+# (luks_of looks at every partition of the drive). Off by default: without --encrypt, exactly the install above.
 # Exit: 0 installed; 2 usage; 14 power; 15 no RUDOLFDATA to download into; 16 the release could not be had or was refused;
-# 4 the drive in use; 20-32 the plan's refusals; 40-48 a step that failed (the drive put back as it was, or said if not).
+# 4 the drive in use; 20-32 the plan's refusals; 40-48 a step that failed (46: the encryption) (the drive put back as it was, or said if not).
 # Tests: BESIDE_LIB, BESIDE_GPTADD, BESIDE_RUDOLFD, BESIDE_FETCH (stick-fetch URL DIR), BESIDE_RECFETCH, BESIDE_VERIFY
 # (bootfiles.sh verify IMAGE), BESIDE_SDL, BESIDE_URL,
 # BESIDE_MNT, BESIDE_MKFAT, RUDOLF_PSU, BF_FORCE_POWER, BESIDE_NOEFI (no firmware entry).
@@ -29,8 +39,19 @@ export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 LIB=${BESIDE_LIB:-/usr/lib/rudolf}; GPTADD=${BESIDE_GPTADD:-/usr/bin/rudolf-gptadd}; RD=${BESIDE_RUDOLFD:-rudolfd}
 SDL=${BESIDE_SDL:-/persist/os/stickdl}; MNT=${BESIDE_MNT:-/mnt/beside}
 say() { printf '%s\n' "$*"; }
+ENC=; PASS=
+if [ "$1" = --encrypt ]; then
+	ENC=1; shift
+	IFS= read -r PASS || true; exec 0</dev/null
+	PASS=$(printf '%s' "$PASS" | tr -d '\r')
+	[ ${#PASS} -ge 8 ] || { PASS=; say "The passphrase is too short: at least 8 characters. Nothing was written."; exit 2; }
+	CRYPT=${RUDOLF_CRYPT:-/usr/lib/rudolf/root/drives-home}
+	[ -x "$CRYPT" ] && command -v cryptsetup >/dev/null 2>&1 || { PASS=; say "This Rudolf OS cannot encrypt a drive (its encryption tools are missing). Nothing was written."; exit 2; }
+fi
 DEV=$1; SIZE=; [ "$2" = --size ] && SIZE=$3
-[ -n "$DEV" ] && { [ $# = 1 ] || { [ $# = 3 ] && [ -n "$SIZE" ]; }; } || { say "usage: install.sh beside DISK [--size GB]"; exit 2; }
+[ -n "$DEV" ] && { [ $# = 1 ] || { [ $# = 3 ] && [ -n "$SIZE" ]; }; } || { PASS=; say "usage: install.sh beside [--encrypt] DISK [--size GB]"; exit 2; }
+# (every exit from here on forgets the passphrase; the shell's memory is all it was ever in)
+trap 'PASS=' EXIT
 
 # ---- 1. the plan, again, now
 PLAN=$(sh "$LIB/beside.sh" --dry-run "$DEV" ${SIZE:+--size "$SIZE"} 2>&1); RC=$?
@@ -85,8 +106,11 @@ NT=$(say "$G" | awk '$1=="table"{print $2 ":" $3}')
 say "$G" | awk '$1=="added"' | while read -r _ n a b k g; do say "  partition $n: sectors $a-$b ($k), $g"; done
 # the kernel told of Rudolf OS's three partitions only (added, or taken out), never of the other system's
 kpart() { [ -b "$DEV" ] || return 0; _ok=1; for _n in $P1 $P2 $P3; do partx "$1" --nr "$_n" "$DEV" 2>/dev/null || _ok=; done; [ -n "$_ok" ] || blockdev --rereadpt "$DEV" 2>/dev/null; mdev -s 2>/dev/null; return 0; }
+# (1.6.4 Part 5, item 3: the new encrypted RUDOLFDATA's mapping, closed before its partition can be taken out)
+enc_close() { [ -n "$ENC" ] && [ -n "$PD" ] && "$CRYPT" crypt-close "${PD##*/}" >/dev/null 2>&1; return 0; }
 rmparts() {   # (Rudolf OS's three out again: only they can be, by name)
 	for _m in b d n i; do mountpoint -q "$MNT/$_m" 2>/dev/null && umount "$MNT/$_m" 2>/dev/null; done
+	enc_close
 	_t=$(${BESIDE_GPT:-/usr/bin/rudolf-gpt} list "$DEV" 1 2>/dev/null | awk '$1=="table"{print $2 ":" $3}'); [ -n "$_t" ] || _t=$NT
 	"$GPTADD" "$DEV" --expect "$_t" --remove "$P1" --remove "$P2" --remove "$P3" >/dev/null 2>&1 && { kpart -d; return 0; }
 	return 1; }
@@ -121,8 +145,27 @@ sync; blockdev --flushbufs "$PM" 2>/dev/null; echo 3 > /proc/sys/vm/drop_caches 
 
 # ---- 7. RUDOLFDATA: the system
 say "RUDOLFDATA: $(say "$PLAN" | sed -n 's/.*"RUDOLFDATA" (Linux file system, ext4), sectors [0-9-]* (\([^)]*\)).*/\1/p') ..."
-mke2fs -q -F -t ext4 -O encrypt -L RUDOLFDATA -m 1 "$PD" || fail "RUDOLFDATA could not be made." 44   # (ready for data encryption, as Install here)
-mount -t ext4 "$PD" "$MNT/d" || fail "RUDOLFDATA cannot be opened." 44
+# (1.6.4 Part 9: RUDOLFDATA's own GPT partition GUID, so that growing it, and encrypting it, act on this partition alone,
+#  never on another drive's RUDOLFDATA: rudolf-gptadd --grow --guid, the encryption helper)
+G3=$(say "$G" | awk -v n="$P3" '$1=="added" && $2==n {print $6}')
+[ ${#G3} = 36 ] || fail "RUDOLFDATA's partition GUID could not be read from the table just written." 44
+FSD=$PD
+if [ -n "$ENC" ]; then
+	# (1.6.4 Part 5, item 3: the helper encrypts only the partition this record names, checked against the drive's own table)
+	say "Encrypting RUDOLFDATA (LUKS2) ..."
+	mkdir -p /run/rudolf/install && chmod 700 /run/rudolf/install && say "$G3" > /run/rudolf/install/rudolfdata.guid || fail "The installer's record of RUDOLFDATA could not be written." 46
+	rm -f /run/rudolf/install/recovery-key
+	_o=$(printf '%s\n' "$PASS" | "$CRYPT" crypt-make "${PD##*/}" 2>/dev/null) && _r=0 || _r=$?
+	_rk=$(say "$_o" | sed -n 's/^recovery //p')
+	[ $_r = 0 ] && [ -n "$_rk" ] || { _rk=; PASS=; fail "RUDOLFDATA could not be encrypted ($(say "$_o" | grep -v '^recovery ' | tail -1))." 46; }
+	( umask 077; say "$_rk" > /run/rudolf/install/recovery-key ); _rk=; _o=
+	_o=$(printf '%s\n' "$PASS" | "$CRYPT" crypt-open-new "${PD##*/}" 2>/dev/null) && _r=0 || _r=$?; PASS=
+	[ $_r = 0 ] && [ -b "/dev/mapper/rdnew-${PD##*/}" ] || fail "The new encrypted RUDOLFDATA could not be opened ($_o)." 46
+	FSD=/dev/mapper/rdnew-${PD##*/}
+	say "Encrypted. A recovery key was made: it is shown once on the next page, to be written down and kept off this computer."
+fi
+mke2fs -q -F -t ext4 -O encrypt -L RUDOLFDATA -m 1 "$FSD" || fail "RUDOLFDATA could not be made." 44   # (ready for data encryption, as Install here)
+mount -t ext4 "$FSD" "$MNT/d" || fail "RUDOLFDATA cannot be opened." 44
 mkdir -p "$MNT/d/home/rudolf" "$MNT/d/os" "$MNT/d/etc"; chown 1000:1000 "$MNT/d/home/rudolf" 2>/dev/null
 say "Copying the system ($(du -sm "$SYS" | cut -f1) MiB) ..."
 cp -a "$SYS" "$MNT/d/os/" || fail "The system could not be copied: the drive may be failing." 44
@@ -134,11 +177,12 @@ R=0; os_check "$MNT/d" 1 "$SDL/os" || R=$?; [ $R = 0 ] || fail "The installed sy
 [ -x /usr/bin/rudolf-native ] && [ -x /opt/chromium/chrome ] && { echo native > "$MNT/d/etc/rudolf-desktop-engine"; echo 1 > "$MNT/d/etc/rudolf-native-offered"; }
 echo 1 > "$MNT/d/etc/rudolf-engine-default"
 echo "installed beside another system $(date)" > "$MNT/d/etc/installed"
-# (1.6.4 Part 9: RUDOLFDATA's own GPT partition GUID, so that growing it, and later encrypting it, act on this partition alone,
-#  never on another drive's RUDOLFDATA: rudolf-gptadd --grow --guid, the encryption helper)
-say "$G" | awk -v n="$P3" '$1=="added" && $2==n {print $6}' > "$MNT/d/etc/rudolfdata.guid"
+# (the running system's record of its own RUDOLFDATA: this GUID, encrypted or not; the helper's crypt-resize, crypt-passphrase
+#  and crypt-test-recovery find the partition under /persist's mapping and check it against this record and the drive's table)
+say "$G3" > "$MNT/d/etc/rudolfdata.guid"
 [ "$(wc -c < "$MNT/d/etc/rudolfdata.guid")" = 37 ] || fail "RUDOLFDATA's partition GUID could not be recorded." 44
 sync; umount "$MNT/d" || fail "RUDOLFDATA could not be closed." 44
+if [ -n "$ENC" ]; then enc_close; [ -b "/dev/mapper/rdnew-${PD##*/}" ] && fail "The new encrypted RUDOLFDATA could not be closed." 46; fi
 
 # ---- 8. the firmware entry
 if [ -z "$BESIDE_NOEFI" ] && [ -d /sys/firmware/efi/efivars ]; then
@@ -147,6 +191,7 @@ if [ -z "$BESIDE_NOEFI" ] && [ -d /sys/firmware/efi/efivars ]; then
 	say "$E" | grep -E '^Boot[0-9A-F]{4} ' | head -3
 fi
 [ -n "$BUSY" ] && rm -f "$BUSY"
-rudolfd --health disk "Rudolf OS was installed beside the other systems on $DEV (partitions $P1, $P2, $P3); nothing of theirs was written" 2>/dev/null
+rudolfd --health disk "Rudolf OS was installed beside the other systems on $DEV (partitions $P1, $P2, $P3${ENC:+, RUDOLFDATA encrypted}); nothing of theirs was written" 2>/dev/null
+[ -n "$ENC" ] && say "RUDOLFDATA (partition $P3) is encrypted: its passphrase is asked for at each start. RUDOLFBOOT keeps only signed start-up files, unencrypted, as the firmware needs them."
 say "Rudolf OS is installed beside the other systems on $DEV. Remove the USB stick and restart: Rudolf OS starts first; Windows and any other system stay in the firmware's boot menu and in Settings > Restart into."
 exit 0

@@ -136,6 +136,12 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    in its own frame and keeps its own policy, Part 1 item 4). Claude reviews before the merge.
    **In progress, Freebuff** (2026-12-08; branch `tt164-conv-3`): Settings' 43 places, Task Manager's 25 and the shell's 23 —
    91 claimed, `htmlsinks.py --tt` 964 left before the batch, 873 after it. Claude reviews before the merge.
+   **In progress, Freebuff** (2026-12-10; branch `tt164-conv-5`): System health's 16 places (`sec50`), the Terminal's 16
+   (`term26`), Linux apps' 16 (`linux26`) and the USB stick pages' 18 (`stick30`) — 66 claimed, `htmlsinks.py --tt` 487
+   left before the batch, 421 after it. An emptied element is emptied with `replaceChildren()`; the two places that added
+   markup to a list (`stick30`'s "An administrator can make a stick", `linux26`'s "Installed, version…") append a node
+   instead, because `insertAdjacentHTML` with a position cannot take a policy's value as its first argument. Claude
+   reviews before the merge.
 
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this
@@ -430,7 +436,8 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
     boots the official build's most recent stable version" stays exact); or, on an encrypted drive only, have recovery.efi
     start the drive's own system, signed by the official key, when system/r is older than the first release that opens an
     encrypted drive, saying why.
-  - **Next (track B):** Part 5, items 1 and 3 (growing an encrypted RUDOLFDATA; encryption beside another system).
+  - **Next (track B):** Part 5, items 1 and 3 (growing an encrypted RUDOLFDATA; encryption beside another system). **Built
+    2026-12-10** (track B, branch `grow164-crypt`): see Part 5, items 1 and 3. Then item 5 (the TPM with a PIN).
 - **Not here:** a passphrase step on 3.0's Wayland path before that path exists, a TPM-sealed key per account (today each
   account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
   themselves -- they are signed, not secret.
@@ -482,6 +489,30 @@ never another system's, never Windows' recovery partition, and it never moves a 
   - **Next:** the encryption's `crypt-resize`, with Part 4: 1.6.3 Part 12's install-beside PRs are merged (2026-12-02), so
     nothing waits on it now. Item 2, shrinking (Recovery's), follows once growing and encryption have had a release, as its
     own item says.
+  - **Done, the encryption's step (2026-12-10, the scheduled task's track B; branch `grow164-crypt`):** an encrypted
+    RUDOLFDATA is grown too. `grow.sh` takes the partition from `/etc/rudolf/persist-raw` (persist is the mapping) and, for
+    `apply`, the passphrase or the recovery key as its standard input's first line (standard input is /dev/null after; the
+    key goes to the helper only through `printf`, a shell built-in, never an argument). In order: **0.** the key proved by
+    `drives-home crypt-resize` while the partition is still its old size (it changes nothing then): a wrong key is exit 3,
+    nothing written; **1.** the table and **2.** the kernel as before, on the partition; **3.** `crypt-resize` again, the volume
+    made as large as its partition; **4.** `resize2fs` on the mapping online, checked against the mapping's size (the
+    partition's less the LUKS2 header). A stop after the table or the kernel (8), or a volume not grown (9), is finished at the
+    next start: the start-up's mapping fills the partition (LUKS2's `dynamic` size, rudolf-unlock as cryptsetup), so
+    `finish` compares the file system with the mapping and grows it. Exit 6 now means encrypted but the partition or the
+    helper is not known (nothing written). The requests: `install/grow` reads `persist-raw` and, when encrypted, needs the
+    body's `"k"` (400 without it, before anything starts) and hands it to the job's standard input (`root_job_in`, as Install
+    here's); the drives helper's `grow-apply` passes its standard input to grow.sh as it was. Not encrypted: unchanged, the
+    body's `"k"` passed to nothing.
+  - **Freebuff's half now:** the grow window (`desktop/grow64.js` and Native's `storgo grow`) asks, when `crypt/status` says
+    encrypted, for "the passphrase or the recovery key" in a password field and sends it as `"k"` with `n` and `p`; a job that
+    ends with status 3 says "That passphrase or recovery key does not open Rudolf OS's partition. Nothing was changed." (grow.sh's
+    own words) and offers to try again; 8 and 9 as before ("the next start finishes it").
+  - Tests: `iso/qt/host/besidecrypt164_t.sh` 4, 5, 8 to 12 (the requests, the helper, grow.sh with the helper stood in for:
+    no key 2, a wrong key 3 with the helper asked once and the drive unchanged, no partition known or no helper 6, the key
+    proved before the table); `iso/qt/host/besidecrypt164_q.sh` 8 to 13 (QEMU, a real device mapper, on the encrypted install
+    beside a stand-in Windows of item 3: the plan, the refusals changing nothing, a 1 GiB grow online with the passphrase, a stop
+    after the kernel finished at the next opening, then max with the recovery key typed without its dashes, Windows' partitions
+    byte for byte throughout: 15/15 here, QEMU without KVM); `grow164_t.sh` unchanged (7/7 here, its online cases on GitHub's runner).
 - **2. Shrink, later, from Recovery or the USB stick only.** ext4 cannot shrink while it is in use, so *Make Rudolf OS
   smaller* is offered in Recovery's tools, never in the running system. A backup warning comes first. Then:
   1. the file system is checked (`e2fsck -f`) and shrunk to the size asked: at least 16 GB, and at least what the files
@@ -497,6 +528,37 @@ never another system's, never Windows' recovery partition, and it never moves a 
   passphrase prompt and recovery key as Part 4. RUDOLFBOOT (the 256 MiB start-up partition) stays unencrypted, as it must:
   the firmware reads it before anything is unlocked. It holds only signed files and the public certificate, never a key.
   Each account's fscrypt folder stays inside, two layers. The other system's partitions are never read to do it.
+  **Done (2026-12-10, the scheduled task's track B; branch `grow164-crypt`):** `install.sh beside --encrypt DISK [--size GB]`,
+  the passphrase on standard input (its first line, at least 8 characters; standard input /dev/null after). besideinst.sh
+  runs every step as before; at step 7 it records RUDOLFDATA's GPT partition GUID (from rudolf-gptadd's answer) as the
+  installer's record (`/run/rudolf/install/rudolfdata.guid`), has the one helper encrypt that partition alone (`crypt-make`:
+  the GUID checked against the drive's own table and the kernel's partition; the passphrase in keyslot 0, a recovery key in
+  keyslot 1), keeps the recovery key in `/run/rudolf/install/recovery-key` only (memory, root's, 0600), opens the new volume
+  (`crypt-open-new`), makes and fills ext4 inside it, writes the running system's record (the same GUID, in `etc/rudolfdata.guid`:
+  the helper's crypt-resize, crypt-passphrase and crypt-test-recovery find RUDOLFDATA under /persist's mapping and check it by
+  that GUID and the table, as for an unencrypted one), and closes it. A step that fails closes the volume before Rudolf OS's
+  three partitions are taken out again (exit 46 for the encryption's own steps). RUDOLFBOOT and RUDOLFMEDIA stay unencrypted
+  (signed files only). The start-up already opens it: `luks_of` looks at every partition of the boot image's drive (Part 4,
+  step 1), `esp_of` finds RUDOLFBOOT for fw_switch's mark. The requests: `install/beside?disk=D&confirm=D[&size=GB]&encrypt=1`
+  with `"k"` beside the administrator's `n` and `p` (at least 8 characters, one line; 400 before anything starts otherwise;
+  `encrypt=1` for Remove is 400), the passphrase only on the job's standard input (`drives beside-install-encrypt DISK [GB]`);
+  `install/recovery-key` as Install here's; `install/recovery-test?disk=D&part=N` (N 1 to 128; none: 3, as before) for the
+  installer's last page.
+  - **Freebuff's half now:** Install beside's window (`desktop/beside63.js`, which Native opens as the page's own) gets *Encrypt Rudolf OS's
+    partition* (off by default), the passphrase twice (at least 8 characters, the same wording as Install here's "Encrypt the
+    whole disk"), sent as `encrypt=1` with `"k"`; after the job, the recovery key page as `fde64.js` has it (install/recovery-key,
+    typed back through `install/recovery-test?disk=D&part=N`, N the RUDOLFDATA partition the plan named: its `part N ... RUDOLFDATA`
+    line), and the line that RUDOLFBOOT stays unencrypted.
+  - Tests: `besidecrypt164_t.sh` 1 to 3, 6, 7, 13 (the requests, the helper, besideinst's refusals: a short passphrase, no
+    tools, no disk, each before anything); `besidecrypt164_q.sh` 1 to 7 (QEMU: a short passphrase changing nothing; the install
+    beside a stand-in Windows with Windows' four partitions byte for byte as they were; RUDOLFDATA a LUKS2 volume with two
+    keyslots, RUDOLFBOOT a FAT, RUDOLFMEDIA the image, no mapping left; the recovery key in no output; crypt-test-recovery vda7
+    taking it and not the passphrase; the start-up's own `luks_of` finding vda7 from RUDOLFMEDIA, rudolf-unlock taking the
+    passphrase, no Windows partition taken for it; the release's system and the GUID record inside; Check the recovery key
+    from the running system). bring-check.yml runs both (`beside-encrypted-qemu`).
+  - **For the owner (hardware), added to the list below:** on the Dell or the Asus desktop with Windows, Install beside with
+    *Encrypt Rudolf OS's partition* once Freebuff's window is in: the passphrase at start, Windows still starting (and BitLocker,
+    if on, untouched), then *Make Rudolf OS larger* with the passphrase.
 - **4. Rudolf OS's existing encryption tools, made one where it is safe** (the owner's 16:20 message). What exists:
   - **fscrypt v2**, for each account's folder, Oracle's websites and 1.5.0's encrypted folder (`rudolfd-home.inc`, run as
     root by `drives-home`), each key the account's own, from its password;
@@ -649,6 +711,38 @@ removed mid-sign-in and the password still working; two keys on one account; one
 after; Guest offered none. Its state file is kept between the restarts of one run and thrown away after. First, check that
 CanoKey's firmware gives hmac-secret (Rudolf's keys need it); if it does not, say so in the plan and test what it can.
 Runs as `fido-check.yml`'s `canokey` job. Who: Claude (rudolfd's key code). It does not replace the YubiKey check below.
+- **Status (2026-12-10): built** (branch `fidocano164`, PR #1216, track A). `fido-check.yml`'s `canokey` job builds canokey-qemu
+  (commit b42f764e, canokey-core 6c8cbf0f) and QEMU 9.2.4 (commit b2995afe; its subprojects from GitHub's mirrors, by commit)
+  with `--enable-canokey`, cached by those versions, then runs `iso/qt/sb/fidocano164_q.py` on the newest beta with this tree's
+  page, rudolfd and libfido2. **CanoKey's firmware gives hmac-secret** (its getInfo: FIDO_2_0, FIDO_2_1, hmac-secret; ES256), so
+  the whole checklist runs. Checked, 22 checks here (TCG, beta r2026120916): the key a FIDO HID device; a PIN set with
+  `iso/qt/fidotool.c` (as with a maker's tool); Settings › Add asks the PIN; a wrong PIN, "Wrong PIN", asked again; three in a row,
+  the key's own lockout; the key plugged in again (retries 5 left), the right PIN: added; a second key added as the spare; the
+  spare removed, then refused at the sign-in; the key pulled out while the sign-in waits for it, plugged in again, Try again:
+  signed in, the same file key; the lock screen with the key; Guest offered none; then the computer restarted on **Native** (its
+  own sign-in screen, the password typed: the key read, rudolfd's session with the same file key: hmac-secret gave the same
+  value after a restart) and on **Lite** (the page's sign-in in WebKit, typed: refused with the key out, the home folder opened
+  with it in). The key's state files live in the run's folder and are thrown away after.
+  - **Found and fixed (rudolfd):** three wrong PINs in a row (CTAP2's PIN_AUTH_BLOCKED, which a plug-in again clears) were
+    told as "The security key's PIN is blocked: reset the key with its maker's tool", which would have sent the owner to wipe
+    the key. Now: "Three wrong PINs in a row: unplug the security key, plug it in again, and type its PIN once more."; "reset"
+    stays for PIN_BLOCKED (8 wrong in all). `vfido.py` now keeps CTAP's three-in-a-row limit per power-up (its `power`
+    control plugs it in again), and `fido161_t.sh` 9b/9c check it (they fail on the old rudolfd).
+  - **Found in the test device, not in Rudolf:** canokey-qemu's random numbers are a fixed-seed generator (canokey-crypto's weak
+    `random32`, seed 0), so every new CanoKey state file has the same secrets: two "different" keys are clones, and the second
+    answered for the first's credential. rudolfd refused that answer by its counter ("it may have been copied"), which is what
+    it should do. The job appends `iso/qt/sb/canokey_rand.c` (the host's `getrandom`) to canokey-qemu before building it.
+  - **Waits on the owner's decision: a key plugged in while the screen is locked is held by Part 13** (`usbhold`: authorized 0,
+    named for the unlock), so the lock screen cannot read it ("Plug in your security key and touch it.") and the account,
+    whose unlock asks for its key, stays locked until a restart. Check 6b says so without failing the job. Ways out:
+    (a) **let back in, while locked, a device that was in during this sign-in** (the same maker, product and serial, kept by
+    usbhold when it was let in): a key unplugged and plugged in again is the same device; one never seen waits as now. A key
+    with no serial is matched by maker and product only. Recommended. (b) While the lock screen asks for a key, let in a held
+    device whose interfaces are only non-boot HID, smart card or vendor-specific, and take it back out at once if it then
+    makes an input device (it could type): a few milliseconds of typing are possible. (c) Leave it: the lock screen says to
+    plug the key in before locking. Claude builds the one the owner picks (Part 13 and rudolfd are Claude's).
+  - **Not tested here** (the YubiKey check below is still needed): CanoKey answers every touch at once (its NFC mode), so the
+    touch timings and the timeout while the key blinks are not tested; `/dev/hidraw` on the release's own kernel is.
 
 **What the simulation can't prove:**
 - that a real key's hmac-secret gives the same value when the key is added and at every sign-in afterwards, so the
@@ -1257,6 +1351,11 @@ because a check runs only when its own files change.
    **Before a beta:** the beta is built only from a commit whose sweep is green: Run workflow (Full sweep, mode start) on
    main at that commit, wait for the summary's "Green: every check passed on SHA12: a beta may be built from this
    commit", then build. A red or still-running sweep means no beta from that commit.
+   **The Oracle file check is no longer a known failure (the owner, 2026-12-10: diagnose before the beta).** It was red in 22 of
+   56 runs and was passed over as timing; the cause was real: a page Oracle hands to its own address (WELCOME.HTM, an .HTML file
+   from File Explorer: /sp/ID/) sometimes stayed a white page in a fresh window (6 of 30 in QEMU), which a reload fixes and a
+   frame-properties refresh does not. Fixed in PR `oraclefile164` (one navigation at the handover; the page says when it has
+   drawn, and one that has not 2.5 s after it loads is loaded again, at most twice). A red Oracle file check now blocks a beta.
 2. **The penetration-test benchmark re-run each release** (Freebuff): `docs/pentest-benchmark.md`'s section 6 suites run on the
    release's commit, the results, the request lists' and the HTML sinks' counts updated, and any new request of rudolfd's added
    to the test matrix (Claude reviews the update before it is merged).
@@ -1833,7 +1932,9 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    running system, rudolfd's requests) built (PR #1177, track B); **the pages built** (Encrypt the whole disk, the recovery key, Security ›
    Drive encryption: PR #1182, branch `fde164-pages`, track D, built by Claude in Freebuff's place, the owner 2026-12-07); step 3 (a QEMU start of
    this tree's kernel on an encrypted install, an update's handover with no second prompt, fw_switch's prompt explained) built
-   (branch `fde164-boot`, track B); step 4 (Recovery mode and the USB installer on an encrypted drive) built (branch `fde164-recovery`, track B, 2026-12-10); Part 5, items 1 and 3 next.
+   (branch `fde164-boot`, track B); step 4 (Recovery mode and the USB installer on an encrypted drive) built (branch `fde164-recovery`, track B, 2026-12-10); **Part 5,
+   items 1 and 3 built** (growing an encrypted RUDOLFDATA, encryption beside another system: branch `grow164-crypt`, track B,
+   2026-12-10; their two windows are Freebuff's next); Part 4, item 5 (the TPM with a PIN) next.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing). **Claude's half built** (PR #1195, branch `extfile164`, track A, 2026-12-10); the Settings row is Freebuff's/track D's.
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
@@ -1861,7 +1962,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    track E: WebRTC's IP handling policy; nothing else to turn on in this Chromium). **Items 3 and 4 built** (PR #1189, branch
    `fp164-script`, track E: the one script in Oracle's real tabs and Lite's, Tor windows uniform).
 15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
-   reader: any fault found is fixed before the owner's hardware check.
+   reader: any fault found is fixed before the owner's hardware check. **The CanoKey built** (PR #1216, branch `fidocano164`, track A, 2026-12-10):
+   one fault fixed (the PIN's lockout message); one decision for the owner (a key plugged in while locked, Part 13's hold).
 16. **Part 18** -- discs (track H, Claude; the owner, 2026-12-08): the drive recognized and its rudolfd request first (item 1),
    then the reader and playing (item 4) with the desktop's items 2, 3 and 5, then the Library's libdvdcss package (item 6),
    with the QEMU test (item 7) throughout.
