@@ -311,8 +311,9 @@ try:
         if re.search(r'^client .* focus=1 app=taskmgr ', st, re.M): tm = True; break
     # (1.6.3 Part 3: Task Manager is the native program rudolf-taskmgr, not a page window. Its Apps tab lists the apps that run
     #  (the page's apps57 list, POST apps/running) with each one's End and Force quit; its state file (RUDOLF_TM_STATE) says which
-    #  row is which app and where its two buttons are, in the screen's own places. Force quit asks rudolfd's apps/kill, as the page's
-    #  forceQuit57 did, and asks no administrator. Its row may be below the fold: scrolled to, as a person would.)
+    #  row is which app and where its two buttons are, in the screen's own places. Force quit asks rudolfd's apps/end with force=1 for
+    #  the app, as the page's forceQuit57 does (apps/kill takes a window's id), and asks no administrator. Its row may be below the
+    #  fold: scrolled to, as a person would.)
     TM = lambda: sh("cat /tmp/tmstate 2>/dev/null", 30, False)
     def tmrect(t, name):
         m = re.search(rf'^rect {re.escape(name)} (\d+) (\d+) (\d+) (\d+)$', t, re.M)
@@ -334,7 +335,7 @@ try:
     time.sleep(1)
     r = 'no row' if row is None else 'no answer'
     for _ in range(15):
-        time.sleep(2); m = re.search(rf'^act apps/kill flatpak:{re.escape(APP)} (\d+)$', TM(), re.M)
+        time.sleep(2); m = re.search(rf'^act apps/end flatpak:{re.escape(APP)} force (\d+)$', TM(), re.M)
         if m: r = 'true' if m.group(1) == '200' else 'status ' + m.group(1); break
     time.sleep(8); st = state(); reqs = sh("ls /run/rudolf/portal/req/ 2>/dev/null; pgrep -f 'portalstand app' || echo none", 30, False)
     vm.shot('p160n-forcequit')
