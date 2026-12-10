@@ -1114,6 +1114,27 @@ method, but if not then this can be postponed." Thunderbolt devices are authoriz
   plugged in: allow it?", Allow / Don't allow, from `GET usb/hold`'s `ask` or the `usb {"a":"ask"}` event; POST
   `usb/hold/asker?on=1` once it is loaded, `on=0` when the desktop ends), and a line after unlocking from `usb/hold/unlock`'s
   `in` (the page has it; Native from the `usb {"a":"in","held":true}` events). Item 3 (the firmware-update guard) is step 2, track A's next.
+- **Status (2026-12-10): the dialogs of items 1 and 2 built** (track D, 3d; built by Claude in Freebuff's place, the owner
+  2026-12-07; branch `usbask164`). **The question:** "⌨️ New keyboard / A new keyboard was plugged in: allow it? / NAME / Choose
+  Allow only if you plugged in a keyboard just now. A stick that says it is a keyboard can type on its own." with Don't allow and
+  Allow, at the bottom right where Bluetooth's pairing question is, in the same white box, without taking the keyboard's focus
+  (Native's window takes none at all: a key never answers it), the name as text. The page (Chromium and Lite: `usbhold64.js`
+  usbAskBox) and the native shell (`rudolf-native.c` usbq_*, above every window and under the lock screen, as Bluetooth's) look
+  at `GET usb/hold`'s `ask` when rudolfd's `usb` event says `ask`, `in` or `denied`, after a sign-in or unlock, and every 3 s
+  only while the box is up (a keyboard unplugged takes its question with it: no event comes for that); one question at a time.
+  `asker?on=1`: at the page's load and every sign-in; the shell's start, every sign-in and every unlock. **Decided (the owner may
+  overrule): nothing sends `asker?on=0`.** The page's `pagehide` comes at every reload too, and `on=0` lets in a keyboard that
+  waits (nobody to answer): a reload would have let a waiting stick in. A desktop that ends is followed by the next, which asks;
+  a computer with no keyboard working is never asked (usbhold lets its first keyboard in), so nobody is locked out. **The line
+  after unlocking:** "USB devices: Plugged in while the screen was locked, now let in: NAME (KIND), …." in the notifications
+  (the page from `usb/hold/unlock`'s `in`; Native from the `usb {"a":"in","held":true,"name":…}` events, `usbhold` now putting the
+  name in them, gathered for 0.8 s into one line). Tests: `iso/qt/shell2/usbhold64_t.js` 22/22 (the page in Chromium: the box,
+  its place, Allow, Don't allow, unplugged, the next one, a 409, the line once, no `on=0`), `iso/qt/webkit/usbhold64_ci.py` 9/9
+  (the page in Lite's rudolf-webkit, the box on the screen), `iso/qt/host/usbask164_t.sh` 15/15 (the native shell on Xvfb with
+  `native_rd.py`: not over the sign-in or lock screen, its place and colour, Enter never answers, Allow and Don't allow by the
+  pointer, unplugged, the line after an unlock once, not for a device let in at once), `usbhold164_t.sh` 78/78 (the held event's
+  name, every event JSON), in nprompts163-check.yml and usbhold-check.yml. **Still track D's (3d), next:** item 3's firmware page
+  rows (`fw/guard`, "Check an update file…") on the three engines.
 - **Status (2026-12-09): item 3, step 2 built** (Claude's half: branch `fwguard164`, PR #1183, track A). **The guard:**
   `iso/sys/rudolf-sbguard.c` (`/usr/lib/rudolf/sbguard`) reads a forbidden-signature list in the three forms it comes in (the
   firmware's variable as efivarfs gives it, a bare list, an authenticated update such as Microsoft's DBXUpdate.bin or a .efiauth2)
@@ -1702,7 +1723,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    it is signing).
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
    for Recovery (Claude; the dialogs Freebuff). **Items 1 and 2, step 1 built** (Claude's half: PR #1174, branch `usbhold164`,
-   track A, 2026-12-09); the keyboard question's dialog is track D's 3d; item 3 (step 2) next.
+   track A, 2026-12-09); **the keyboard question's dialog and the line after unlocking built** (branch `usbask164`, track D,
+   built by Claude in Freebuff's place, the owner 2026-12-07); item 3 (step 2) built (PR #1183); its firmware page rows next (track D).
 9. **Part 9** -- Rudolf OS's own Wine with game fixes in the Library, and item 6 (Wine kept to its own folder, Claude): patch
    0001 and its test, the build workflow, the package and its install path (Claude for the patch and the signed install; Freebuff for the build, with Claude's review).
    **Patch 0001 and its test built** (PR #1145, branch `wine164-negavg`, track C); **item 6 built** (PR #1179, track C); **the signed

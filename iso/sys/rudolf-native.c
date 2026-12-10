@@ -378,7 +378,7 @@ static GdkPixbuf *screen_copy(int x, int y, int w, int h)
 
 /* ------------------------------------------------------------------ the wallpaper */
 static cairo_surface_t *DESKC; static int DESKD;   /* (the desktop as drawn, and whether to draw it again) */
-static GtkWidget *DESK, *DESKAREA, *BAR, *BARAREA, *MENU, *SIGN, *DLBAN, *DLASK, *PWR, *RMBAR, *RMASK, *BTQW;   /* (RMBAR, RMASK, BTQW: remote access and Bluetooth, below) */
+static GtkWidget *DESK, *DESKAREA, *BAR, *BARAREA, *MENU, *SIGN, *DLBAN, *DLASK, *PWR, *RMBAR, *RMASK, *BTQW, *USBQW;   /* (RMBAR, RMASK, BTQW: remote access and Bluetooth, below; USBQW: a new keyboard's question, 1.6.4) */
 /* (the tray's pop-ups: item 3, below) */
 static void fl_open(int kind); static void cal_events_load(JV *v); static void nt_load(JV *v);
 enum { FL_NONE, FL_CAL, FL_VOL, FL_QS, FL_NC, FL_NET, FL_BRI };   /* (the tray's pop-ups: the calendar, the volume, quick settings, the notifications' centre, the network; 1.6.0: the brightness, osd31.js briPop) */
@@ -1023,6 +1023,7 @@ static void wm_restack(void)
 	mon_restack(1);
 	if (MENU && gtk_widget_get_visible(MENU)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(MENU)));
 	if (BTQW && gtk_widget_get_visible(BTQW)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(BTQW)));   /* (Bluetooth's question: above the windows, under the lock screen) */
+	if (USBQW && gtk_widget_get_visible(USBQW)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(USBQW)));   /* (a new keyboard's question: the same, 1.6.4) */
 	if (SIGN && gtk_widget_get_visible(SIGN)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(SIGN)));
 	mon_restack(2);
 	if (PWR && gtk_widget_get_visible(PWR)) XRaiseWindow(DPY, GDK_WINDOW_XID(gtk_widget_get_window(PWR)));
@@ -3423,10 +3424,11 @@ static void css_apply(void)
 		".rn-bq{background:#fff;border:1px solid #d1d5db;border-radius:10px}.rn-bq label{color:#111827}"
 		".rn-bq button{background:#f3f4f6;border:1px solid #d1d5db;background-image:none;box-shadow:none;border-radius:6px;padding:4px 12px}.rn-bq button label{color:#111827}"
 		".rn-bq .rn-h3{font-weight:600}.rn-bq .rn-code{font-size:%.1fpt;font-weight:bold;letter-spacing:4px}"
+		".rn-bq .rn-mut{color:#4b5563;font-size:%.1fpt}"   /* (1.6.4 Part 13: the new keyboard's question, the page's .usb64q, its small line) */
 		".rn-rm button{background:%s;color:%s;border:1px solid %s;border-radius:6px;background-image:none;box-shadow:none;padding:4px 12px}"
 		".rn-rm button.rn-go,.rn-bq button.rn-go{background:%s;border-color:%s}.rn-rm button.rn-go label,.rn-bq button.rn-go label{color:#fff}"
 		".rn-rm label,.rn-rm button,.rn-bq label,.rn-bq button{font-size:%.1fpt}",
-		ac, ac, 10 * Z, menu_dark() ? "#0f172a" : "#fff", menu_dark() ? "#e2e8f0" : "#111827", 13.5 * Z, 9 * Z, 21 * Z,
+		ac, ac, 10 * Z, menu_dark() ? "#0f172a" : "#fff", menu_dark() ? "#e2e8f0" : "#111827", 13.5 * Z, 9 * Z, 21 * Z, 9 * Z,
 		menu_dark() ? "#1e293b" : "#f3f4f6", menu_dark() ? "#e2e8f0" : "#111827", menu_dark() ? "#334155" : "#d1d5db", ac, ac, 10.5 * Z);   /* (the display scaling) */
 	gtk_css_provider_load_from_data(CSS, c, -1, NULL); g_free(c);
 }
@@ -7947,8 +7949,10 @@ static void osd_bright(void)
 	snprintf(n, sizeof n, "%d", BRI < 0 ? 100 : BRI); osd_show("brightness", lv, lb, n);
 }
 static gint64 BRI_EV_T;   /* (the last brightness the keys reported: the backlight's own change is not shown twice) */
+static void usbq_event(const char *j);   /* (1.6.4 Part 13: below, with the new keyboard's question) */
 static int ev_shell(const char *l)
 {
+	if (!strncmp(l, "usb {", 5)) usbq_event(l + 4);   /* (and the pages hear it too, as before) */
 	if (!strncmp(l, "power ", 6) && g_ascii_isdigit(l[6])) { if (!(PWR && gtk_widget_get_visible(PWR))) power_dialog(); return 1; }
 	if (!strcmp(l, "power shutdown")) { ev_all("power shutdown\n"); return 1; }
 	if (!strncmp(l, "osd volume ", 11)) { const char *v = l + 11; if (!strcmp(v, "none")) VOL = -1; else if (!strcmp(v, "muted")) MUTED = 1; else { VOL = atoi(v); MUTED = 0; } bar_redraw(); osd_volume(); return 1; }
@@ -9215,6 +9219,101 @@ static gboolean tick_btask(gpointer d)
 	jfree(v); state_write(); return G_SOURCE_CONTINUE;
 }
 
+/* ------------------------------------------------------------------ a new keyboard asked about (1.6.4, docs/plan-1.6.4.md Part 13, items 1 and 2;
+   built by Claude in Freebuff's place, the owner 2026-12-07)
+   rudolfd's usbhold keeps a USB device that says it is a keyboard (a boot-keyboard interface, as a "BadUSB" stick has) waiting, with no
+   driver, while a desktop can ask about it (usb/hold/asker?on=1: said here at start and at every sign-in and unlock). The page asks it in
+   a box at the bottom right (usbhold64.js usbAskBox, as Bluetooth's pairing question); on the native desktop the shell asks it, in the
+   same place and the same box, above every window and under the lock screen, without taking the keyboard's focus: "A new keyboard was
+   plugged in: allow it?", Don't allow / Allow (usb/hold/deny|allow?dev=). It looks at GET usb/hold when rudolfd's usb event says a
+   question came or went, after a sign-in or an unlock, and every 3 s while the box is up (a keyboard unplugged takes its question with
+   it). It is never turned off from here: a desktop that ends is followed by the next, which asks (and usbhold lets the first keyboard
+   of a computer with none in at once, so nobody is locked out). A device let in at the unlock comes as a usb event with "held" and
+   its name: one line, "Plugged in while the screen was locked", as the page says it from usb/hold/unlock's answer. */
+static GtkWidget *USBQN, *USBQB; static char USBQ_DEV[32]; static int USBQ_WANT, USBQ_UP, USBQ_N; static GString *USBIN; static guint USBIN_TO; static char USBIN_LAST[300];
+static int usbq_dev_ok(const char *d) { if (!d || !*d || strlen(d) > 31) return 0; for (const char *c = d; *c; c++) if (!g_ascii_isdigit(*c) && *c != '-' && *c != '.') return 0; return 1; }
+static void usbq_hide(void) { if (USBQW) gtk_widget_hide(USBQW); USBQ_DEV[0] = 0; }
+static void usbq_answer(GtkButton *b, gpointer d)
+{
+	(void)b; if (!usbq_dev_ok(USBQ_DEV)) { usbq_hide(); return; }
+	gtk_container_foreach(GTK_CONTAINER(USBQB), (GtkCallback)gtk_widget_set_sensitive, GINT_TO_POINTER(FALSE));
+	char q[96]; snprintf(q, sizeof q, "/api/usb/hold/%s?dev=%s", (const char *)d, USBQ_DEV); GByteArray *o = NULL; int c = http("POST", q, NULL, 0, &o);
+	if (c != 200 && c != 409) { JV *v = o ? jparse((char *)o->data) : NULL; char m[200] = ""; jstr(v, "error", m, sizeof m); jfree(v);
+		toast_text("USB devices", m[0] ? m : "The answer was not taken.", 5000); }   /* (409: no longer asked, it was unplugged: nothing to say) */
+	if (o) g_byte_array_free(o, TRUE);
+	usbq_hide(); USBQ_WANT = 1; state_write();
+}
+static void usbq_btn(const char *label, const char *w, int pri)
+{
+	GtkWidget *x = gtk_button_new_with_label(label); if (pri) gtk_style_context_add_class(gtk_widget_get_style_context(x), "rn-go");
+	g_signal_connect(x, "clicked", G_CALLBACK(usbq_answer), (gpointer)w); gtk_box_pack_start(GTK_BOX(USBQB), x, FALSE, FALSE, 0);
+}
+static void usbq_show(const char *dev, const char *name)
+{
+	if (!USBQW) {
+		USBQW = gtk_window_new(GTK_WINDOW_TOPLEVEL); gtk_window_set_title(GTK_WINDOW(USBQW), "New keyboard"); gtk_window_set_decorated(GTK_WINDOW(USBQW), FALSE);
+		gtk_window_set_keep_above(GTK_WINDOW(USBQW), TRUE); gtk_window_set_skip_taskbar_hint(GTK_WINDOW(USBQW), TRUE); gtk_window_set_focus_on_map(GTK_WINDOW(USBQW), FALSE);
+		gtk_window_set_accept_focus(GTK_WINDOW(USBQW), FALSE);   /* (answered with the pointer: a key typed elsewhere never answers it) */
+		gtk_window_set_type_hint(GTK_WINDOW(USBQW), GDK_WINDOW_TYPE_HINT_NOTIFICATION); gtk_style_context_add_class(gtk_widget_get_style_context(USBQW), "rn-bq");
+		GtkWidget *b = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6), *h = gtk_label_new("\xe2\x8c\xa8\xef\xb8\x8f New keyboard"), *t = gtk_label_new("A new keyboard was plugged in: allow it?"),
+			*w = gtk_label_new("Choose Allow only if you plugged in a keyboard just now. A stick that says it is a keyboard can type on its own.");
+		gtk_container_add(GTK_CONTAINER(USBQW), b);
+		gtk_widget_set_margin_top(b, (int)lround(14 * Z)); gtk_widget_set_margin_bottom(b, (int)lround(14 * Z)); gtk_widget_set_margin_start(b, (int)lround(16 * Z)); gtk_widget_set_margin_end(b, (int)lround(16 * Z));
+		gtk_widget_set_size_request(b, (int)lround(340 * Z), -1);   /* (the page's .usb64q: 340 px of text at most, its padding round it, as Bluetooth's) */
+		gtk_style_context_add_class(gtk_widget_get_style_context(h), "rn-h3"); gtk_label_set_xalign(GTK_LABEL(h), 0); gtk_box_pack_start(GTK_BOX(b), h, FALSE, FALSE, 0);
+		gtk_label_set_line_wrap(GTK_LABEL(t), TRUE); gtk_label_set_max_width_chars(GTK_LABEL(t), 38); gtk_label_set_xalign(GTK_LABEL(t), 0); gtk_box_pack_start(GTK_BOX(b), t, FALSE, FALSE, 0);
+		USBQN = gtk_label_new(""); gtk_style_context_add_class(gtk_widget_get_style_context(USBQN), "rn-h3"); gtk_label_set_xalign(GTK_LABEL(USBQN), 0);
+		gtk_label_set_ellipsize(GTK_LABEL(USBQN), PANGO_ELLIPSIZE_END); gtk_box_pack_start(GTK_BOX(b), USBQN, FALSE, FALSE, 0);
+		gtk_style_context_add_class(gtk_widget_get_style_context(w), "rn-mut"); gtk_label_set_line_wrap(GTK_LABEL(w), TRUE); gtk_label_set_max_width_chars(GTK_LABEL(w), 44); gtk_label_set_xalign(GTK_LABEL(w), 0);
+		gtk_box_pack_start(GTK_BOX(b), w, FALSE, FALSE, 4);
+		USBQB = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8); gtk_widget_set_halign(USBQB, GTK_ALIGN_END); gtk_box_pack_start(GTK_BOX(b), USBQB, FALSE, FALSE, 0);
+		usbq_btn("Don't allow", "deny", 0); usbq_btn("Allow", "allow", 1);
+		g_signal_connect(USBQW, "delete-event", G_CALLBACK(gtk_true), NULL);
+	}
+	gtk_container_foreach(GTK_CONTAINER(USBQB), (GtkCallback)gtk_widget_set_sensitive, GINT_TO_POINTER(TRUE));
+	char nm[84]; snprintf(nm, sizeof nm, "%.80s", name && *name ? name : "USB device"); gtk_label_set_text(GTK_LABEL(USBQN), nm);   /* (text, never markup) */
+	snprintf(USBQ_DEV, sizeof USBQ_DEV, "%s", dev);
+	gtk_widget_show_all(USBQW);
+	int mw, w, mh, h; gtk_widget_get_preferred_width(USBQW, &mw, &w); gtk_widget_get_preferred_height_for_width(USBQW, w, &mh, &h);   /* (its wrapped lines' height at its width) */
+	gtk_window_resize(GTK_WINDOW(USBQW), w, h); gtk_window_move(GTK_WINDOW(USBQW), SW - w - (int)lround(16 * Z), SH - h - (int)lround(64 * Z));
+	wm_restack();
+}
+static void usbq_check(void)
+{
+	JV *v = jget("/api/usb/hold"); JV *a = jprop(v, "ask"); char d[32] = "", nm[100] = "";
+	if (a && a->t == 5) { jstr(a, "dev", d, sizeof d); jstr(a, "name", nm, sizeof nm); }
+	if (usbq_dev_ok(d)) { if (strcmp(d, USBQ_DEV) || !USBQW || !gtk_widget_get_visible(USBQW)) usbq_show(d, nm); }
+	else if (v && USBQ_DEV[0]) usbq_hide();   /* (rudolfd not answering: the box kept as it is) */
+	jfree(v); state_write();
+}
+static gboolean usbin_say(gpointer d)
+{
+	(void)d; USBIN_TO = 0; if (!USBIN || !USBIN->len) return G_SOURCE_REMOVE;
+	char msg[600], at[40]; snprintf(msg, sizeof msg, "Plugged in while the screen was locked, now let in: %s.", USBIN->str); g_string_truncate(USBIN, 0);
+	snprintf(at, sizeof at, "%.0f", g_get_real_time() / 1000.0);
+	const char *f[4] = {"USB devices", msg, "info", at}; nt_notef(fget_note4, (void *)f); toast_addf(NULL, NULL, fget_note4, (void *)f);
+	snprintf(USBIN_LAST, sizeof USBIN_LAST, "%.299s", msg); state_write(); return G_SOURCE_REMOVE;
+}
+static void usbq_event(const char *j)
+{
+	JV *v = jparse(j); char a[16] = "", nm[100] = ""; jstr(v, "a", a, sizeof a);
+	if (!strcmp(a, "ask") || !strcmp(a, "in") || !strcmp(a, "denied")) USBQ_WANT = 1;
+	JV *h = jprop(v, "held");
+	if (!strcmp(a, "in") && h && h->t == 1 && h->n) { jstr(v, "name", nm, sizeof nm);   /* (let in at the unlock: said once, all of them together) */
+		if (!USBIN) USBIN = g_string_new(NULL);
+		if (USBIN->len < 400) { if (USBIN->len) g_string_append(USBIN, ", "); g_string_append(USBIN, nm[0] ? nm : "a USB device"); }
+		if (!USBIN_TO) USBIN_TO = g_timeout_add(800, usbin_say, NULL); }
+	jfree(v);
+}
+static gboolean tick_usbq(gpointer d)
+{
+	(void)d; int up = USER_ID[0] && !LOCKED;
+	if (!up) { USBQ_UP = 0; if (USBQ_DEV[0]) { usbq_hide(); state_write(); } return G_SOURCE_CONTINUE; }   /* (asked once signed in, as the page's box under its sign-in screen) */
+	if (!USBQ_UP) { USBQ_UP = 1; USBQ_WANT = 1; http("POST", "/api/usb/hold/asker?on=1", NULL, 0, NULL); }   /* (signed in, or unlocked: the question can be asked) */
+	if (USBQ_WANT || (USBQ_DEV[0] && ++USBQ_N % 3 == 0)) { USBQ_WANT = 0; usbq_check(); }
+	return G_SOURCE_CONTINUE;
+}
+
 /* ------------------------------------------------------------------ User Settings' Apply, handed over (1.6.3; Part 3, PR 8's known difference)
    The native Settings' User Settings checks its form as the page does, but the change itself (a new password, a new account, a role, an
    account removed) needs the page's own cryptography and stores. Until now its Apply opened the page's own User Settings, where it
@@ -9976,8 +10075,9 @@ static void state_write(void)
 	g_string_append_printf(s, "devlink %d %d\ndlask %s\n", DL_ON && DLBAN && gtk_widget_get_visible(DLBAN), TOPRES, DLASK && gtk_widget_get_visible(DLASK) ? DL_PEND : "-");
 	g_string_append_printf(s, "rmask %s\nrmbar %s\nbtask %s\n", RMASK && gtk_widget_get_visible(RMASK) && RM_PEND[0] ? RM_PEND : "-", RMBAR && gtk_widget_get_visible(RMBAR) ? RM_BART : "-",
 		BTQW && gtk_widget_get_visible(BTQW) ? BTQ_KIND : "-");   /* (remote access's question and marker, Bluetooth's question: the shell's own, 1.6.3) */
-	{ GtkWidget *const B[2] = { RMBAR, BTQW }; static const char *const BN[2] = { "rmbarbox", "btaskbox" };   /* (their places on the screen, for the tests' clicks) */
-	  for (int i = 0; i < 2; i++) if (B[i] && gtk_widget_get_visible(B[i])) { int x, y, w, h; gtk_window_get_position(GTK_WINDOW(B[i]), &x, &y); gtk_window_get_size(GTK_WINDOW(B[i]), &w, &h); g_string_append_printf(s, "%s %d %d %d %d\n", BN[i], x, y, w, h); } }
+	g_string_append_printf(s, "usbask %s\nusbin %s\n", USBQW && gtk_widget_get_visible(USBQW) && USBQ_DEV[0] ? USBQ_DEV : "-", USBIN_LAST[0] ? USBIN_LAST : "-");   /* (a new keyboard's question; the line after an unlock: 1.6.4) */
+	{ GtkWidget *const B[3] = { RMBAR, BTQW, USBQW }; static const char *const BN[3] = { "rmbarbox", "btaskbox", "usbaskbox" };   /* (their places on the screen, for the tests' clicks) */
+	  for (int i = 0; i < 3; i++) if (B[i] && gtk_widget_get_visible(B[i])) { int x, y, w, h; gtk_window_get_position(GTK_WINDOW(B[i]), &x, &y); gtk_window_get_size(GTK_WINDOW(B[i]), &w, &h); g_string_append_printf(s, "%s %d %d %d %d\n", BN[i], x, y, w, h); } }
 	char tmp[600]; snprintf(tmp, sizeof tmp, "%s.tmp", STATEF); g_file_set_contents(tmp, s->str, s->len, NULL); rename(tmp, STATEF); g_string_free(s, TRUE);
 }
 
@@ -10246,6 +10346,7 @@ int main(int argc, char **argv)
 	tick_devlink(NULL); g_timeout_add_seconds(4, tick_devlink, NULL);   /* (as the page: every 4 s) */
 	tick_remote(NULL); g_timeout_add_seconds(2, tick_remote, NULL);   /* (as rmPoll: every 2 s while on; every 4 s while off) */
 	g_timeout_add_seconds(2, tick_btask, NULL);   /* (as the page's btAsk: every 2 s) */
+	http("POST", "/api/usb/hold/asker?on=1", NULL, 0, NULL); g_timeout_add_seconds(1, tick_usbq, NULL);   /* (1.6.4 Part 13: a new keyboard asked about) */
 	tick_cell(NULL); g_timeout_add_seconds(5, tick_cell, NULL);   /* (1.6.0 Part 3: the cellular notices, as the page: every 5 s) */
 	/* (1.6.0) rudolfd's events: the native desktop is the one that hears them (the power key, the keys' indicator, Ctrl+Alt+Del);
 	   the brightness's button and the backlight watched (the firmware's own changes shown as the keys' are) */
