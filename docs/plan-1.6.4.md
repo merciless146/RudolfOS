@@ -1628,8 +1628,21 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    only; rudolf-webkit's desktop view and rudolf-native's app windows now allow it, as Chromium's desktop
    (`--autoplay-policy=no-user-gesture-required`). Tests: `disc164pg_t.js` (Chromium, 31; the Discs check's page job) and
    `webkit/disc164_ci.py` (Lite and Native's one-app page, 16; the Lite engine check), both playing the real reader's streams of
-   discs made from nothing. **Step 3 next:** subtitles drawn, the disc's menus through libdvdnav where it allows, and
-   deinterlacing (the stream is the disc's own interlaced picture today): the reader's side.
+   discs made from nothing. **Step 3 built** (branch `disc164-subs`, PR #1196, track H, 2026-12-10; the bar's Subtitles choice built by
+   Claude in Freebuff's place): `play-dvd T C A S` (S, the subtitle track, 0 to 32; rudolfd's `discs/link` takes `subs`, the
+   drives helper hands it on): the reader decodes the chosen track's sub-pictures (FFmpeg's dvdsub, with the program chain's
+   palette; the stream by the picture's shape, 16:9's or 4:3's) and draws them into the picture before it is encoded, so the one
+   `<video>` shows them on the three engines; S = 0 still shows the disc's forced subtitles (of the track in the sound's
+   language, else the first), as a player does. A program stream carries a picture up to a second before its time and a
+   subtitle only just before its own, so the pictures wait (at most 90, a second behind the stream read) for theirs. Every
+   picture goes through FFmpeg's bwdif (only frames the decoder marks interlaced; one thread) and is made the stream's size and
+   format (a disc whose cells change size). Measured here: combing 50 → 1 on an interlaced title; about 1% of a core more.
+   libavfilter was already in the image (GStreamer's libav plug-in). Tests: `discread164_t.sh` A11-A14, D3b, E9 (37), the
+   discs made by `discmedia164.sh` now with spumux's subtitles (one forced) and an interlaced title 2; `disc164pg_t.js` 11-11c
+   (the subtitle seen in Chromium's `<video>`, 33); `disc164_ci.py` 4 (the choice on Lite and Native, 16). **Step 4 next:** the
+   disc's menus through libdvdnav where it allows. A menu needs the page's button presses to reach the reader while it plays
+   (today the reader only writes the stream): a new rudolfd request to a running reader, reviewed as a request change (its
+   lists, its confinement), and libdvdnav (Debian's, ~120 KB) in the base layer.
 5. **An encrypted disc without the package:** a plain message ("This DVD is protected (CSS). Rudolf OS can get what it
    needs to play it: …") that offers item 6. Never a crash, a blank window or a silent failure.
 6. **"DVD playback (libdvdcss)" in the Library, Debian's way (Claude: security-critical):**

@@ -4,7 +4,9 @@
 #   A. the reader itself, on the images (RUDOLF_DISCREAD_TEST: a file stands in for the drive; its table of contents and
 #      CD-Text given): a DVD-Video's titles, chapters, audio and subtitle tracks; each title, chapter and audio track played
 #      as WebM (VP8, Opus; the picture's shape kept; the right tone; picture and sound the same length); a protected disc
-#      told, never played as noise; an audio CD's tracks with their CD-Text, played bit for bit; every bad request refused
+#      told, never played as noise; an audio CD's tracks with their CD-Text, played bit for bit; every bad request refused;
+#      (step 3) the chosen subtitle track drawn into the picture at its moments, "none" still drawing the disc's forced
+#      subtitle, and an interlaced title deinterlaced (no combing left where the source has plenty)
 #   B. on a real block device (a read-only loop device of the DVD image): run as root it refuses; as its own user (953) it
 #      reads and plays the same as A, through descriptor 3 only
 #   C. the confinement: files, the drive by its name, sockets, programs, processes, signals, executable memory, the tray,
@@ -13,10 +15,10 @@
 #      groups, no capabilities and only descriptors 0 to 3; every bad request refused before the reader starts
 #   E. rudolfd (fixtures/discsapi.c: rudolfd.c itself, as root, running the helper itself): discs/info, discs/link, the
 #      /dsc/ stream (WebM, played), its refusals, at most 32 links, no descriptor left open
-# Needs root, gcc, the libraries' headers (libdvdread, FFmpeg's), ffmpeg, ffprobe, dvdauthor, genisoimage, python3.
+# Needs root, gcc, the libraries' headers (libdvdread, FFmpeg's with libavfilter), ffmpeg, ffprobe, dvdauthor, spumux, genisoimage, python3.
 #   sh discread164_t.sh
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
-for t in gcc ffmpeg ffprobe dvdauthor genisoimage python3 pkg-config; do command -v $t >/dev/null || { echo "SKIP: $t is missing"; exit 0; }; done
+for t in gcc ffmpeg ffprobe dvdauthor spumux genisoimage python3 pkg-config; do command -v $t >/dev/null || { echo "SKIP: $t is missing"; exit 0; }; done
 HERE=$(cd "$(dirname "$0")" && pwd); ISO=$(cd "$HERE/../.." && pwd); SYS=$ISO/sys; T=$(mktemp -d /tmp/dr164.XXXXXX); chmod 755 $T
 LOOP=; trap '[ -n "$LOOP" ] && losetup -d $LOOP; rm -rf $T' EXIT
 N=0; F=0; ok() { N=$((N+1)); case "$2" in *[!1]*|'') r=0;; *) r=1;; esac; if [ $r = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
@@ -25,7 +27,7 @@ j() { python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(eval(sy
 
 sh $HERE/discmedia164.sh $T/m >$T/media.log 2>&1 || { cat $T/media.log; echo "FAIL the discs could not be made"; exit 1; }
 . $ISO/systools/hardflags.sh
-LIBS=$(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample) || { echo "FAIL libdvdread's or FFmpeg's headers are missing"; exit 1; }
+LIBS=$(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample libavfilter) || { echo "FAIL libdvdread's or FFmpeg's headers are missing"; exit 1; }
 gcc -O2 $HARD -Wall -o $T/discread $SYS/rudolf-discread.c $LIBS 2>$T/cc || { cat $T/cc; echo "FAIL build (reader)"; exit 1; }
 chmod 755 $T/discread
 python3 $ISO/systools/hardcheck.py $T/discread >$T/hc 2>&1; ok "0. the reader built hardened" "$(has "$(cat $T/hc)" 'hardened (')" "$(cat $T/hc)"
@@ -74,6 +76,22 @@ r=""; for a in "play-dvd 3 1 0:no title 3" "play-dvd 1 9 0:no chapter 9" "play-d
 R play-cd 5 3<$M/cd.bin >/dev/null 2>$T/e; r="$r$(has "$(cat $T/e)" 'not an audio track')"
 ok "A9. bad requests refused with the reason (no title, no chapter, an audio track out of range, not numbers, wrong counts, unknown, a CD track not there)" "$r" "$r"
 R info >/dev/null 2>$T/e 3<&-; e1=$(cat $T/e); R info 3<>$M/dvd.iso >/dev/null 2>$T/e; e2=$(cat $T/e); $T/discread info 3<$M/dvd.iso >/dev/null 2>$T/e; e3=$(cat $T/e)
+# step 3: subtitles (title 1's German track: a forced white box at 60,60 from 0.5 to 1.5 s, an ordinary one at 260,380 from
+# 3.0 to 4.0 s) and deinterlacing (title 2: woven fields of a scrolling picture)
+box() { python3 $HERE/discpix164.py box "$@" 2>&1; }
+comb() { python3 $HERE/discpix164.py comb "$@" 2>&1; }
+R play-dvd 1 1 1 1 3<$M/dvd.iso >$T/s1.webm 2>$T/e; rc=$?; b1=$(box $T/s1.webm 1.0 60 60); b2=$(box $T/s1.webm 3.5 260 380); b3=$(box $T/s1.webm 2.2 60 60)$(box $T/s1.webm 2.2 260 380); b4=$(box $T/s1.webm 5.0 260 380)
+ok "A11. subtitles 1 (German): the forced box drawn at 1.0 s, the ordinary one at 3.5 s, neither at 2.2 s, the ordinary one gone at 5.0 s" \
+	"$([ $rc = 0 ] && echo 1)$([ "$b1" = white ] && echo 1)$([ "$b2" = white ] && echo 1)$([ "$b3" = picturepicture ] && echo 1)$([ "$b4" = picture ] && echo 1)" "rc=$rc 1.0:$b1 3.5:$b2 2.2:$b3 5.0:$b4 $(cat $T/e)"
+R play-dvd 1 1 1 0 3<$M/dvd.iso >$T/s0.webm 2>$T/e; b1=$(box $T/s0.webm 1.0 60 60); b2=$(box $T/s0.webm 3.5 260 380); cmp -s $T/s0.webm $T/a.webm; same=$?
+ok "A12. subtitles off (0, and the request without it, A2's): the disc's forced subtitle still drawn at 1.0 s, the ordinary one not at 3.5 s; the same stream" \
+	"$([ "$b1" = white ] && echo 1)$([ "$b2" = picture ] && echo 1)$([ $same = 0 ] && echo 1)" "1.0:$b1 3.5:$b2 same=$same $(cat $T/e)"
+r=""; for a in "1 1 1 2:no subtitle track 2" "1 1 1 33:out of range" "2 1 0 1:no subtitle track 1" "1 1 1 x:not numbers" "1 1 1 1 1:play-dvd TITLE"; do
+	R play-dvd ${a%%:*} 3<$M/dvd.iso >/dev/null 2>$T/e; rc=$?; r="$r$([ $rc != 0 ] && echo 1)$(has "$(cat $T/e)" "${a#*:}")"; done
+ok "A13. a subtitle track the title does not have, past 32, not a number, or one argument too many: refused with the reason" "$r" "$r"
+c2=$(comb $T/d.webm 1.0) c3=$(comb $T/d.webm 2.5) s2=$(comb $M/dvd/VIDEO_TS/VTS_02_1.VOB 1.0) c1=$(comb $T/a.webm 2.5)
+ok "A14. title 2 (interlaced, woven fields of a moving picture): deinterlaced, its combing under 5 where the disc's own frames have over 25; title 1 (progressive) untouched, under 5" \
+	"$(python3 -c "print(int($c2 < 5 and $c3 < 5 and $s2 > 25 and $c1 < 5))")" "combing: out $c2 $c3, disc $s2, title 1 $c1"
 ok "A10. no descriptor 3, a drive opened for writing, or a plain file outside a test: refused before anything is read" "$(has "$e1" 'no drive')$(has "$e2" 'not read-only')$(has "$e3" 'not a disc drive')" "$e1 / $e2 / $e3"
 
 # ---------- B. a real block device (a read-only loop device of the DVD)
@@ -118,10 +136,11 @@ ok "D1. disc-read sr0 confine-test: the reader runs as 953 with no other groups 
 	"$([ $rc = 0 ] && echo 1)$(grep -c '^user 953, group 953, other groups 0, capabilities none$' $T/hc)$(grep -c '^descriptors open: 4$' $T/hc)$(tail -1 $T/hc | grep -c '^confined$')" "rc=$rc $(cat $T/hc $T/he)"
 H sr0 info >$T/hi.json; ok "D2. disc-read sr0 info: the reader's account of the disc (the drive, root's 0600, read by 953 through the descriptor)" "$(cmp -s $T/hi.json $T/i.json && echo 1)" "$(cat $T/hi.json $T/he)"
 H sr0 play-dvd 2 1 0 >$T/hp.webm; ok "D3. disc-read sr0 play-dvd 2 1 0: title 2 played" "$(f=$(frames $T/hp.webm); [ "${f:-0}" -ge 117 ] && echo 1)" "$(cat $T/he)"
-r=""; for a in "sr0 eject" "sr0 play-dvd a 1 0" "sr0 play-dvd 1 1 9" "sr0 play-dvd 1 1" "sr0 play-cd 100" "sr0 info x" "sr1 info" "sda info" "../sr0 info" "sr0"; do
+r=""; for a in "sr0 eject" "sr0 play-dvd a 1 0" "sr0 play-dvd 1 1 9" "sr0 play-dvd 1 1" "sr0 play-dvd 1 1 0 33" "sr0 play-dvd 1 1 0 0 0" "sr0 play-cd 100" "sr0 info x" "sr1 info" "sda info" "../sr0 info" "sr0"; do
 	H $a >$T/ho; rc=$?; r="$r$([ $rc != 0 ] && echo 1)$([ ! -s $T/ho ] && echo 1)"; done
 o=$(env -i $T/root/drives disc-read sr0 info --sha=$(printf '%064d' 0) 2>&1; echo "rc=$?")
-ok "D4. refused before the reader starts, nothing written: another request, letters, out of range, too few, a track past 99, extra words, a drive that is not a CD/DVD drive, sda, ../sr0, no request; a checksum" "$r$(has "$o" 'rc=2')" "$r $o"
+H sr0 play-dvd 1 1 1 1 >$T/hs.webm; ok "D3b. disc-read sr0 play-dvd 1 1 1 1: the subtitle track handed on (the ordinary subtitle drawn at 3.5 s)" "$([ "$(box $T/hs.webm 3.5 260 380)" = white ] && echo 1)" "$(cat $T/he)"
+ok "D4. refused before the reader starts, nothing written: another request, letters, out of range (a subtitle track past 32), too few, too many, a track past 99, extra words, a drive that is not a CD/DVD drive, sda, ../sr0, no request; a checksum" "$r$(has "$o" 'rc=2')" "$r $o"
 
 # ---------- E. rudolfd
 gcc -O2 -w -DRD_ROOT_DIR="\"$T/root\"" -DRUN="\"$T/run\"" -o $T/api $HERE/fixtures/discsapi.c -lz 2>$T/cc || { cat $T/cc; echo "FAIL build (rudolfd)"; exit 1; }
@@ -139,5 +158,7 @@ ok "E6. discs/link track=2: audio/wav; a bad drive's name: 400" "$(has "$(l 13)"
 f=$(echo "$o" | sed -n 's/^fds //p'); ok "E7. no descriptor left open in rudolfd after the requests (the drive and the reader's pipes closed)" "$([ "$f" = 0 ] && echo 1)" "fds $f"
 set --; i=0; while [ $i -lt 34 ]; do set -- "$@" "POST discs/link?dev=sr0&title=1"; i=$((i+1)); done
 $T/api "$@" >/dev/null 2>&1
+o=$(DISCSAPI_BODY=$T/es.webm $T/api "POST discs/link?dev=sr0&title=1&chapter=1&audio=1&subs=1" "GET /dsc/LINK" "POST discs/link?dev=sr0&title=1&subs=33" "POST discs/link?dev=sr0&title=1&subs=x")
+ok "E9. discs/link with subs=1: the stream has the subtitle drawn (3.5 s); subs=33 or not a number: 400" "$(has "$(l 1)" '"url":"/dsc/')$([ "$(box $T/es.webm 3.5 260 380)" = white ] && echo 1)$(has "$(l 3)" '400')$(has "$(l 4)" '400')" "$o"
 n=$(ls $T/run/dsc | wc -l); ok "E8. at most 32 links kept (the oldest let go)" "$([ "$n" -le 32 ] && echo 1)" "$n links"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

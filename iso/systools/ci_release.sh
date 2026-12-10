@@ -238,7 +238,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): what is on a drive, read only (the GPT, free areas, an EFI system partition's room)
 	gcc -O2 $HARD -o "$B/rudolf-gpt" sys/rudolf-gpt.c
 	# 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): the confined DVD and CD reader (put in the base layer by adddiscread.sh below)
-	gcc -O2 $HARD -o "$B/rudolf-discread" sys/rudolf-discread.c $(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample) || { echo "the disc reader needs libdvdread's and FFmpeg's headers (apt-get install libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev)"; exit 1; }
+	gcc -O2 $HARD -o "$B/rudolf-discread" sys/rudolf-discread.c $(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample libavfilter) || { echo "the disc reader needs libdvdread's and FFmpeg's headers (apt-get install libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev)"; exit 1; }
 	gcc -O2 $HARD -o "$B/rudolf-sbguard" sys/rudolf-sbguard.c -lcrypto   # (1.6.4 Part 13, item 3: would a revocation stop the start? read-only; parses as nobody)
 	gcc -O2 $HARD -o "$B/rudolf-gptadd" sys/rudolf-gptadd.c   # (1.6.3 Part 12 item 3: the install-beside table writer; root only, nothing calls it yet)
 	# 1.2.9: the desktop portal and the app catalogue reader for Linux apps (never rebuilt here before either)
