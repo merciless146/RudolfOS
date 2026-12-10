@@ -43,6 +43,10 @@ body "{$A,\"name\":\"Blue key\"}"; o=$(api $T/A1.sock "POST keys/add <$T/b"); ok
 body "{$A,\"name\":\"Spare\"}"; o=$(api "$T/A1.sock,$T/A2.sock" "POST keys/add <$T/b"); ok "7. the spare added with both plugged in (the first one passed over)" "$(has "$o" '"n":2')" "$o"
 body "{$A,\"name\":\"Pinned\"}"; o=$(api $T/P.sock "POST keys/add <$T/b"); ok "8. a key with a PIN, no PIN given: asked for (need pin)" "$(has "$o" '"need":"pin"')" "$o"
 body "{$A,\"name\":\"Pinned\",\"pin\":\"1111\"}"; o=$(api $T/P.sock "POST keys/add <$T/b"); ok "9. ...a wrong PIN: refused, the key counts it" "$(has "$o" 'Wrong PIN')$(ctl P stats | grep -c '"retries": 7')" "$o"
+body "{$A,\"name\":\"Pinned\",\"pin\":\"1112\"}"; o=$(api $T/P.sock "POST keys/add <$T/b"); o2=$(api $T/P.sock "POST keys/add <$T/b")
+ok "9b. ...three wrong in a row (1.6.4, as a CanoKey does): the key's own lockout, said as it is: plug it in again (not \"reset the key\")" "$(has "$o" 'Wrong PIN')$(has "$o2" '403')$(has "$o2" 'unplug the security key, plug it in again')$(no $(echo "$o2" | grep -c 'reset the key'))$(ctl P stats | grep -c '"retries": 5')" "$o2"
+body "{$A,\"name\":\"Pinned\",\"pin\":\"2468\"}"; o=$(api $T/P.sock "POST keys/add <$T/b"); ok "9c. ...the right PIN before it is plugged in again: still refused (the key holds it)" "$(has "$o" '403')$(has "$o" 'plug it in again')" "$o"
+ctl P power >/dev/null
 body "{$A,\"name\":\"Pinned\",\"pin\":\"2468\"}"; o=$(api $T/P.sock "POST keys/add <$T/b"); ok "10. ...the right PIN: added (3 keys)" "$(has "$o" '"n":3')" "$o"
 # ---- signing in (the page's: Standard and Lite)
 SI() { body "{$A,\"k\":true$1}"; api "$2" "POST keys/signin <$T/b"; }
