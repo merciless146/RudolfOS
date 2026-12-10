@@ -9246,6 +9246,7 @@ static void usbq_answer(GtkButton *b, gpointer d)
 static void usbq_btn(const char *label, const char *w, int pri)
 {
 	GtkWidget *x = gtk_button_new_with_label(label); if (pri) gtk_style_context_add_class(gtk_widget_get_style_context(x), "rn-go");
+	gtk_widget_set_can_focus(x, FALSE);   /* (answered with the pointer: no key, the new keyboard's or any other, ever presses one) */
 	g_signal_connect(x, "clicked", G_CALLBACK(usbq_answer), (gpointer)w); gtk_box_pack_start(GTK_BOX(USBQB), x, FALSE, FALSE, 0);
 }
 /* (its place from the size it really got: the wrapped lines' height is known only once GTK has laid it out, and it differs from the
@@ -9260,7 +9261,6 @@ static void usbq_show(const char *dev, const char *name)
 	if (!USBQW) {
 		USBQW = gtk_window_new(GTK_WINDOW_TOPLEVEL); gtk_window_set_title(GTK_WINDOW(USBQW), "New keyboard"); gtk_window_set_decorated(GTK_WINDOW(USBQW), FALSE);
 		gtk_window_set_keep_above(GTK_WINDOW(USBQW), TRUE); gtk_window_set_skip_taskbar_hint(GTK_WINDOW(USBQW), TRUE); gtk_window_set_focus_on_map(GTK_WINDOW(USBQW), FALSE);
-		gtk_window_set_accept_focus(GTK_WINDOW(USBQW), FALSE);   /* (answered with the pointer: a key typed elsewhere never answers it) */
 		gtk_window_set_type_hint(GTK_WINDOW(USBQW), GDK_WINDOW_TYPE_HINT_NOTIFICATION); gtk_style_context_add_class(gtk_widget_get_style_context(USBQW), "rn-bq");
 		GtkWidget *b = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6), *h = gtk_label_new("\xe2\x8c\xa8\xef\xb8\x8f New keyboard"), *t = gtk_label_new("A new keyboard was plugged in: allow it?"),
 			*w = gtk_label_new("Choose Allow only if you plugged in a keyboard just now. A stick that says it is a keyboard can type on its own.");
@@ -10082,6 +10082,10 @@ static void state_write(void)
 	g_string_append_printf(s, "devlink %d %d\ndlask %s\n", DL_ON && DLBAN && gtk_widget_get_visible(DLBAN), TOPRES, DLASK && gtk_widget_get_visible(DLASK) ? DL_PEND : "-");
 	g_string_append_printf(s, "rmask %s\nrmbar %s\nbtask %s\n", RMASK && gtk_widget_get_visible(RMASK) && RM_PEND[0] ? RM_PEND : "-", RMBAR && gtk_widget_get_visible(RMBAR) ? RM_BART : "-",
 		BTQW && gtk_widget_get_visible(BTQW) ? BTQ_KIND : "-");   /* (remote access's question and marker, Bluetooth's question: the shell's own, 1.6.3) */
+	if (USBQW && gtk_widget_get_visible(USBQW) && USBQB) { int wx, wy; gtk_window_get_position(GTK_WINDOW(USBQW), &wx, &wy); GList *k = gtk_container_get_children(GTK_CONTAINER(USBQB)), *e = k;
+		for (int i = 0; e && i < 2; e = e->next, i++) { GtkWidget *bt = e->data; GtkAllocation al; gtk_widget_get_allocation(bt, &al); int bx = 0, by = 0;
+			gtk_widget_translate_coordinates(bt, USBQW, al.width / 2, al.height / 2, &bx, &by); g_string_append_printf(s, "usbaskbtn %s %d %d\n", i ? "allow" : "deny", wx + bx, wy + by); }
+		g_list_free(k); }   /* (the buttons' middles on the screen, for the tests' clicks) */
 	g_string_append_printf(s, "usbask %s\nusbin %s\n", USBQW && gtk_widget_get_visible(USBQW) && USBQ_DEV[0] ? USBQ_DEV : "-", USBIN_LAST[0] ? USBIN_LAST : "-");   /* (a new keyboard's question; the line after an unlock: 1.6.4) */
 	{ GtkWidget *const B[3] = { RMBAR, BTQW, USBQW }; static const char *const BN[3] = { "rmbarbox", "btaskbox", "usbaskbox" };   /* (their places on the screen, for the tests' clicks) */
 	  for (int i = 0; i < 3; i++) if (B[i] && gtk_widget_get_visible(B[i])) { int x, y, w, h; gtk_window_get_position(GTK_WINDOW(B[i]), &x, &y); gtk_window_get_size(GTK_WINDOW(B[i]), &w, &h); g_string_append_printf(s, "%s %d %d %d %d\n", BN[i], x, y, w, h); } }

@@ -1118,7 +1118,7 @@ method, but if not then this can be postponed." Thunderbolt devices are authoriz
   2026-12-07; branch `usbask164`). **The question:** "⌨️ New keyboard / A new keyboard was plugged in: allow it? / NAME / Choose
   Allow only if you plugged in a keyboard just now. A stick that says it is a keyboard can type on its own." with Don't allow and
   Allow, at the bottom right where Bluetooth's pairing question is, in the same white box, without taking the keyboard's focus
-  (Native's window takes none at all: a key never answers it), the name as text. The page (Chromium and Lite: `usbhold64.js`
+  (Native's buttons never take it: no key ever answers it), the name as text. The page (Chromium and Lite: `usbhold64.js`
   usbAskBox) and the native shell (`rudolf-native.c` usbq_*, above every window and under the lock screen, as Bluetooth's) look
   at `GET usb/hold`'s `ask` when rudolfd's `usb` event says `ask`, `in` or `denied`, after a sign-in or unlock, and every 3 s
   only while the box is up (a keyboard unplugged takes its question with it: no event comes for that); one question at a time.

@@ -53,13 +53,14 @@ set -- $B
 ok "4. ...white, as the page's box (its background and edge)" "$(close "$(px $(($1 + 6)) $(($2 + $4 / 2)))" "255 255 255" 6 && echo 1)" "$(px $(($1 + 6)) $(($2 + $4 / 2)))"
 xdotool key Return; timeout 1 tail -f /dev/null
 ok "5. a key typed (Enter) never answers it" "$([ "$(st usbask)" = 1-7 ] && ! grep -q 'POST usb/hold/allow\|POST usb/hold/deny' $D/calls && echo 1)" "$(st usbask) $(grep usb/hold/ $D/calls | tail -2)"
-xdotool mousemove $(($1 + $3 - 40)) $(($2 + $4 - 28)) click 1; w8 'grep -q "POST usb/hold/allow?dev=1-7" $D/calls' 20
-ok "6. Allow (the right-hand button): usb/hold/allow?dev=1-7, the question gone" "$(grep -q 'POST usb/hold/allow?dev=1-7' $D/calls && w8 '[ "$(st usbask)" = - ]' 12 && echo 1)" "$(grep 'usb/' $D/calls | tail -3) / $(st usbask)"
+btn() { grep "^usbaskbtn $1 " $D/state | head -1 | cut -d' ' -f3-; }   # (a button's middle on the screen, as the shell laid it out)
+AL=$(btn allow); xdotool mousemove $AL click 1; w8 'grep -q "POST usb/hold/allow?dev=1-7" $D/calls' 20
+ok "6. Allow (the right-hand button): usb/hold/allow?dev=1-7, the question gone" "$(set -- $AL; [ "$1" -gt $(( $(echo $B | cut -d' ' -f1) + $(echo $B | cut -d' ' -f3) / 2 )) ] && grep -q 'POST usb/hold/allow?dev=1-7' $D/calls && w8 '[ "$(st usbask)" = - ]' 12 && echo 1)" "$(grep 'usb/' $D/calls | tail -3) / $(st usbask) / box $B, Allow at $AL"
 # ---- another, from rudolfd's event, Don't allow
 put usbhold.json '{"dev":"3-1.4","name":"Stick","id":"a:b:","kind":"Keyboard"}'; ev 'usb {"a":"ask","dev":"3-1.4"}'
 w8 '[ "$(st usbask)" = 3-1.4 ]' 20; s1=$(st usbask); timeout 1 tail -f /dev/null; B=$(st usbaskbox); set -- $B
-xdotool mousemove $(($1 + $3 - 130)) $(($2 + $4 - 28)) click 1; w8 'grep -q "POST usb/hold/deny?dev=3-1.4" $D/calls' 20
-ok "7. rudolfd's usb event \"ask\": asked at once; Don't allow (left of Allow): usb/hold/deny?dev=3-1.4, gone" "$([ "$s1" = 3-1.4 ] && grep -q 'POST usb/hold/deny?dev=3-1.4' $D/calls && w8 '[ "$(st usbask)" = - ]' 12 && echo 1)" "$s1 / $(grep 'usb/' $D/calls | tail -3) / $(st usbask)"
+DN=$(btn deny); xdotool mousemove $DN click 1; w8 'grep -q "POST usb/hold/deny?dev=3-1.4" $D/calls' 20
+ok "7. rudolfd's usb event \"ask\": asked at once; Don't allow (left of Allow): usb/hold/deny?dev=3-1.4, gone" "$([ "$s1" = 3-1.4 ] && grep -q 'POST usb/hold/deny?dev=3-1.4' $D/calls && w8 '[ "$(st usbask)" = - ]' 12 && echo 1)" "$s1 / $(grep 'usb/' $D/calls | tail -3) / $(st usbask) / box $B, Don't allow at $DN"
 # ---- unplugged while asked: no event; gone at the next look (every 3 s while up)
 put usbhold.json '{"dev":"2-2","name":"Gone soon","id":"c:d:","kind":"Keyboard"}'; ev 'usb {"a":"ask","dev":"2-2"}'
 w8 '[ "$(st usbask)" = 2-2 ]' 20; s1=$(st usbask); rm -f $D/usbhold.json; w8 '[ "$(st usbask)" = - ]' 24
