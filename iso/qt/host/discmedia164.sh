@@ -9,6 +9,11 @@
 #                   a frame not deinterlaced is combed; AC-3 Spanish 660 Hz)
 #     css.iso       the same with every video and audio packet marked scrambled (the PES scrambling bits), as a CSS disc
 #                   looks to a reader without libdvdcss: nothing is encrypted, so it stands for a protected disc in a test only
+#     menu.iso      (step 4) a DVD-Video with a menu, named MENUDISC: the video manager's menu a blue still picture held for
+#                   ever, with two buttons drawn by spumux, INVISIBLE until highlighted (a menu whose sub-picture is all
+#                   transparent: the case FFmpeg's dvdsub drops), the highlight a yellow box: button 1 at 100,100 (200x80) plays
+#                   title 1 (red, 3 s, 440 Hz), button 2 at 100,260 (200x80) plays title 2 (green, 3 s, 660 Hz), each going
+#                   back to the menu when it ends; the menu itself silent
 #     bad.iso       the same with every cell's last sector 0xFFFFFFFF in its title sets' tables (a broken or hostile disc):
 #                   the reader must stop, not read on for ever
 #     cd.bin        an audio CD's two tracks as the drive reads them (2352-byte frames): 2 s of 1 kHz left and 300 Hz right,
@@ -82,6 +87,42 @@ for o in [i for i in range(0, len(b), 2048) if b[i:i + 12] == b'DVDVIDEO-VTS']:
         for c in range(b[po + 3]): e = cpo + 24 * c; b[e + 20:e + 24] = struct.pack('>I', 0xFFFFFFFF); n += 1
 open('bad.iso', 'wb').write(b); print('bad.iso: %d cells made endless' % n)
 E
+# menu.iso (step 4): the menu's picture and its buttons (spumux: the normal picture all transparent, the highlight yellow boxes)
+ffmpeg $Q -f lavfi -i color=c=0x2040a0:size=720x480:rate=30000/1001:duration=1 -f lavfi -i anullsrc=r=48000:cl=stereo -t 1 -target ntsc-dvd -aspect 4:3 menu0.mpg
+ffmpeg $Q -f lavfi -i color=c=red:size=720x480:rate=30000/1001:duration=3 -f lavfi -i sine=frequency=440:sample_rate=48000:duration=3 -target ntsc-dvd -aspect 4:3 mt1.mpg
+ffmpeg $Q -f lavfi -i color=c=green:size=720x480:rate=30000/1001:duration=3 -f lavfi -i sine=frequency=660:sample_rate=48000:duration=3 -target ntsc-dvd -aspect 4:3 mt2.mpg
+python3 - <<'P'
+import struct, zlib
+def png(name, boxes, rgba):
+    W, H = 720, 480; rows = b''
+    for y in range(H):
+        r = bytearray(W * 4)
+        for (x0, y0, w, h) in boxes:
+            if y0 <= y < y0 + h:
+                for x in range(x0, x0 + w): r[4 * x:4 * x + 4] = rgba
+        rows += b'\0' + bytes(r)
+    ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    open(name, 'wb').write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', W, H, 8, 6, 0, 0, 0)) + ch(b'IDAT', zlib.compress(rows)) + ch(b'IEND', b''))
+B = [(100, 100, 200, 80), (100, 260, 200, 80)]
+png('mnorm.png', B, b'\xff\xff\xff\x00'); png('mhi.png', B, b'\xff\xff\x00\xff'); png('msel.png', B, b'\xff\x00\x00\xff')
+P
+cat > menu.xml <<'X'
+<subpictures><stream><spu start="00:00:00.00" force="yes" image="mnorm.png" highlight="mhi.png" select="msel.png">
+<button name="b1" x0="100" y0="100" x1="299" y1="179" down="b2"/>
+<button name="b2" x0="100" y0="260" x1="299" y1="339" up="b1"/>
+</spu></stream></subpictures>
+X
+spumux -s 0 menu.xml < menu0.mpg > menu.mpg 2>spumux.log || { cat spumux.log; exit 1; }
+cat > mdvd.xml <<'E'
+<dvdauthor dest="mdvd">
+<vmgm><fpc>jump menu 1;</fpc><menus><video format="ntsc" aspect="4:3"/><pgc entry="title"><vob file="menu.mpg" pause="inf"/>
+<button name="b1">jump title 1;</button><button name="b2">jump title 2;</button></pgc></menus></vmgm>
+<titleset><titles><video aspect="4:3"/><pgc><vob file="mt1.mpg"/><post>call vmgm menu 1;</post></pgc></titles></titleset>
+<titleset><titles><video aspect="4:3"/><pgc><vob file="mt2.mpg"/><post>call vmgm menu 1;</post></pgc></titles></titleset>
+</dvdauthor>
+E
+rm -rf mdvd; dvdauthor -x mdvd.xml >mdvd.log 2>&1 || { cat mdvd.log; exit 1; }
+genisoimage -quiet -dvd-video -V MENUDISC -o menu.iso mdvd
 ffmpeg $Q -f lavfi -i sine=frequency=1000:sample_rate=44100:duration=2 -f lavfi -i sine=frequency=300:sample_rate=44100:duration=2 \
 	-filter_complex "[0][1]amerge=inputs=2" -f s16le -ac 2 t1.pcm
 ffmpeg $Q -f lavfi -i sine=frequency=500:sample_rate=44100:duration=3 -f s16le -ac 2 t2.pcm
@@ -99,4 +140,4 @@ open('cd.cdtext', 'w').write((packs(0x80, ["Test Tones", "Kilohertz été", "Fiv
 f1 = os.path.getsize('t1.pcm') // 2352; ft = os.path.getsize('cd.bin') // 2352
 open('cd.toc', 'w').write('1:0:audio,2:%d:audio;%d' % (f1, ft))
 E
-ls -l dvd.iso css.iso bad.iso cd.bin
+ls -l dvd.iso css.iso bad.iso menu.iso cd.bin

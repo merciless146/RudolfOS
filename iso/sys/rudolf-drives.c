@@ -67,7 +67,7 @@
  *                                     output, which must be a socket (rudolfd's socket pair): the one way an account's request
  *                                     reads a disc, as no account is in the drive's group (rudolfd's discs/toc; the confined
  *                                     reader, Part 18 item 4). Nothing else is opened; the drive is not locked
- *   drives disc-read DEV info|play-dvd T C A [S]|play-cd N|confine-test   1.6.4 (Part 18, item 4): the drive opened as by disc-open, and the
+ *   drives disc-read DEV info|play-dvd T C A [S]|play-cd N|play-menu|confine-test   1.6.4 (Part 18, item 4): the drive opened as by disc-open, and the
  *                                     confined reader (rudolf-discread) started on it as its own user (discread, 953), with
  *                                     the drive its descriptor 3 and this helper's standard output its answer (rudolfd's
  *                                     discs/info and the page's /dsc/ stream); its exit status is the helper's
@@ -530,7 +530,8 @@ static int disc_open(const char *dev)
 	return 0;
 }
 
-/* 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): disc-read DEV info | play-dvd T C A [S] | play-cd N | confine-test (S, the subtitle track, 0-32: step 3). The drive opened as disc-open
+/* 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): disc-read DEV info | play-dvd T C A [S] | play-cd N | play-menu | confine-test (S, the subtitle track, 0-32: step 3;
+   play-menu, step 4: the disc from its start with its menus, the person's keys on standard input, rudolfd's key file). The drive opened as disc-open
    opens it, then this helper becomes the confined reader (rudolf-discread): the drive its descriptor 3, standard output and
    errors kept (rudolfd's: the page's connection, or a pipe), nothing else open, as its own user (discread, 953: no group,
    so not the cdrom group either; no capabilities; no_new_privs), with no environment. The reader confines itself further
@@ -544,7 +545,7 @@ static int disc_num(const char *s, int lo, int hi)
 static int disc_read(char **a, int n)
 {
 	const char *dev = a[0], *op = n > 1 ? a[1] : "";
-	int args_ok = !strcmp(op, "info") || !strcmp(op, "confine-test") ? n == 2
+	int args_ok = !strcmp(op, "info") || !strcmp(op, "confine-test") || !strcmp(op, "play-menu") ? n == 2
 		: !strcmp(op, "play-dvd") ? (n == 5 || n == 6) && disc_num(a[2], 1, 99) > 0 && disc_num(a[3], 1, 999) > 0 && disc_num(a[4], 0, 8) >= 0
 			&& (n == 5 || disc_num(a[5], 0, 32) >= 0)
 		: !strcmp(op, "play-cd") ? n == 3 && disc_num(a[2], 1, 99) > 0 : 0;

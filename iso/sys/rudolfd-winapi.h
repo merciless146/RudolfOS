@@ -132,6 +132,7 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"devlink40.js",
 	"discs",
 	"discs/info",
+	"discs/key",
 	"discs/link",
 	"disks",
 	"display",
