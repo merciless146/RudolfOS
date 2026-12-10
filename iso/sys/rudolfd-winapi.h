@@ -520,7 +520,6 @@ static const char *const WINAPI_APPS[] = {   /* (1.6.2 Part 39) the native apps 
 	"ai/status",
 	"ai/unload",
 	"apps/end",
-	"apps/kill",
 	"apps/running",
 	"audio",
 	"audio/mic",
