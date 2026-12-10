@@ -23,7 +23,9 @@
 # after 3 minutes is "not measurable this way" and nothing is estimated. Rudolf OS's kernel has no balloon driver: its
 # memory is its own /proc/meminfo over the serial console, the same twelve readings in the same window, and its state
 # says so. The machine's own CPU during the samples (the QEMU process's utime + stime, as a percent of one vCPU) is
-# reported for every system, whatever its memory method, so Rudolf OS's three rows have theirs too. One screenshot of
+# reported for every system, whatever its memory method, so Rudolf OS's three rows have theirs too. Where the guest's
+# console answers (Rudolf OS's), the guest's own /proc/stat is read at both ends of that same window too, so the two
+# can be compared: the guest's busy time says whether the machine itself was working or QEMU was. One screenshot of
 # the idle desktop is saved as proof (one colour for Rudolf OS: the same dump limit).
 import argparse, json, os, re, shutil, statistics, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE)
@@ -306,12 +308,15 @@ def balloon_read(vm):
     return s if s and s.get('stat-total-memory') else None
 
 
-def idle_window(vm, read_mem):
+def idle_window(vm, read_mem, snap_cpu=None):
     """The idle time, then the samples. The CPU is the QEMU process's own time (utime + stime) over the samples'
     window, percent of one vCPU -- the same window and the same method for every system, whatever its memory method,
-    so a machine whose memory comes from its own /proc/meminfo has its idle CPU too."""
+    so a machine whose memory comes from its own /proc/meminfo has its idle CPU too. Where the guest's console is
+    there to ask, its own /proc/stat is read at both ends of the same window (snap_cpu): the guest's busy time and
+    the QEMU process's time over one window are what says whether the machine is doing the work itself or QEMU is."""
     log(f"idle {IDLE} s, then {SAMPLES} samples every {SAMPLE_EVERY} s")
     time.sleep(IDLE)
+    g0 = snap_cpu() if snap_cpu else None
     c0, t0 = cpu_seconds(vm.p.pid), time.time()
     rows = []
     for i in range(SAMPLES):
@@ -320,9 +325,15 @@ def idle_window(vm, read_mem):
             rows.append(m)
         time.sleep(SAMPLE_EVERY)
     c1, t1 = cpu_seconds(vm.p.pid), time.time()
+    g1 = snap_cpu() if snap_cpu else None
     out = {'samples': len(rows), 'cpu_window_s': round(t1 - t0, 1)}
     if c0 is not None and c1 is not None and t1 - t0 > 0:
         out['cpu_percent'] = round(100 * (c1 - c0) / (t1 - t0), 1)   # of one vCPU, over the samples' own window
+    if g0 and g1 and g1['total'] > g0['total']:
+        d = g1['total'] - g0['total']              # the guest's own counters, all its vCPUs together
+        busy = d - (g1['idle'] - g0['idle'])
+        out['cpu_guest_percent'] = round(100 * busy / d * SMP, 1)   # same scale as cpu_percent: of one vCPU
+        out['cpu_guest_vcpus'] = SMP
     return rows, out
 
 
@@ -354,7 +365,7 @@ def measure(vm, guest=None):
     if guest:
         # Rudolf OS's kernel has no virtio-balloon statistics: waiting on the balloon would only wait for an answer
         # that cannot come, so its memory is its own /proc/meminfo, sampled in the same window as everyone's CPU.
-        rows, win = idle_window(vm, lambda: serial_meminfo(guest, tries=2))
+        rows, win = idle_window(vm, lambda: serial_meminfo(guest, tries=2), snap_cpu=lambda: guest_cpu(guest))
         out = dict(serial_summary(rows), **win)
     else:
         why = balloon_ready(vm)
@@ -397,6 +408,25 @@ def wait_desktop_rudolf(vm, cap, g):
         f = vm.shot('boot')   # (the record's picture; one colour on virtio-gpu)
         time.sleep(5)
     return f, None
+
+
+def guest_cpu(g):
+    """The guest's own /proc/stat, first line (all its vCPUs together): total and idle ticks. Only a guest whose
+    console this harness can type into answers -- Rudolf OS's; a live ISO has no such console."""
+    try:
+        o = g.sh('cat /proc/stat | head -1', 20)
+    except OSError:
+        return None
+    last = None
+    for line in (o or '').splitlines():
+        if re.match(r'^cpu\s+\d', line.strip()):
+            last = line.strip()          # (the console echoes the command: the last such line is its answer)
+    if not last:
+        return None
+    v = [int(x) for x in last.split()[1:]]
+    if len(v) < 4:
+        return None
+    return {'total': sum(v), 'idle': v[3] + (v[4] if len(v) > 4 else 0)}   # idle + iowait
 
 
 def serial_meminfo(g, tries=20):

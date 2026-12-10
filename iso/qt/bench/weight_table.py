@@ -6,7 +6,7 @@ import json, os, sys
 ORDER = ['rudolf-chromium', 'rudolf-native', 'rudolf-lite', 'antix', 'mint-xfce', 'mint-cinnamon', 'zorin-core',
          'zorin-lite', 'lubuntu', 'xubuntu', 'ubuntu']
 COLS = [('System', 34), ('ISO MB', 8), ('compressed', 11), ('unpacked', 9), ('used MB', 8), ('no cache', 9),
-        ('idle CPU %', 10), ('accel', 6)]
+        ('idle CPU %', 10), ('guest CPU %', 11), ('accel', 6)]
 
 
 def rows(dirs):
@@ -28,6 +28,7 @@ def rows(dirs):
                             'unpacked': s.get('system_image_unpacked_mb'),
                             'used': idle.get('used_mb'), 'nocache': idle.get('used_without_cache_mb'),
                             'cpu': idle.get('cpu_percent'),
+                            'guest_cpu': idle.get('cpu_guest_percent'),   # the guest's own /proc/stat, where it answers
                             'other_method': idle.get('state', '').startswith('ok, other method'),
                             'state': idle.get('state'), 'accel': (j.get('accel') or '').split(',')[0],
                             'settled': j.get('desktop_settled'), 'boot': j.get('boot_seconds')})
@@ -52,11 +53,14 @@ def main():
         star = ' *' if r['other_method'] else ''
         print('| ' + ' | '.join([r['label'], cell(r['iso_mb']), cell(r['compressed']), cell(r['unpacked']),
                                  cell(r['used']) + star, cell(r['nocache']) + star, cell(r['cpu']),
-                                 cell(r['accel'])]) + ' |')
+                                 cell(r['guest_cpu']), cell(r['accel'])]) + ' |')
     print()
     if any(r['other_method'] for r in rs):
         print('\\* measured from /proc/meminfo over the serial console, not from the balloon (no virtio-balloon '
               'statistics in that kernel)')
+    if any(r['guest_cpu'] is not None for r in rs):
+        print('guest CPU %: the guest\'s own /proc/stat over the same window, all its vCPUs, on the same scale as '
+              'idle CPU % (of one vCPU); a live ISO has no console this harness can read it through')
     bad = [r for r in rs if r['state'] and r['state'] != 'ok' and not r['other_method']]
     if bad:
         print('Not measurable this way (no balloon statistics in 3 minutes): ' + ', '.join(r['label'] for r in bad))

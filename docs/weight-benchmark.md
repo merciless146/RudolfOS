@@ -57,6 +57,10 @@ QMP's `qom-set` before the first read, which starts that timer, and reads a coun
    for **every** system, whatever the memory method — the same window, the same two `/proc` readings — so a system
    whose memory comes from its own `/proc/meminfo` has its CPU like the others, and a peer whose balloon never answers
    keeps its CPU when its memory says it has none.
+6. Where the guest's console answers — Rudolf OS's does, a live ISO has none — the guest's **own** `/proc/stat` at
+   both ends of that same window, as a percent of one vCPU on the same scale as item 5. Read with item 5 it separates
+   the two: a guest whose own counters show the work is a machine that is busy, and a guest whose counters are near
+   still while QEMU's time is high is QEMU doing the work (the redraw of a desktop that never stops asking for one).
 
 **used** = `stat-total-memory` − `stat-available-memory`: what the system holds, cache included (it is what Task
 Manager and GNOME System Monitor call "used"). **used without cache** = `stat-total-memory` − `stat-free-memory` −

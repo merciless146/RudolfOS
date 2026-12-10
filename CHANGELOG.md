@@ -13,7 +13,9 @@ Summary: Security hardening: every check run each week and before each beta, a p
   `/run/rudolf/bootok` instead of its screen (QEMU dumps Rudolf's virtio-gpu one colour), a counter of "no value" is
   no longer read as a figure, and the table carries the machine's own idle CPU **for every system**: the sample is the
   QEMU process's time over the samples' window whatever the memory method, so Rudolf OS's three rows have it like the
-  peers, and a peer whose balloon never answers keeps its CPU when its memory says it has none.
+  peers, and a peer whose balloon never answers keeps its CPU when its memory says it has none. Where the guest's
+  console answers (Rudolf OS's), the guest's own `/proc/stat` over the same window is there beside QEMU's time, so a
+  busy figure can be read as the machine's work or as QEMU's.
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had
