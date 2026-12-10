@@ -1270,6 +1270,14 @@ should appear and function exactly as it does in Chromium mode."
      more of one processor, a video 3 more; idle nothing (no paint, no wake-up: it waits on X's events).
    - **latency:** vsync's price: a change waits for the next refresh (half a refresh on average, at most one, 8.9 ms p50
      here); a paint itself is 0.2 ms for a letter.
+   **In QEMU** (std VGA, no GPU; the newest beta 2026120916's native desktop at 1280x800, signed in, Notepad, Calculator,
+   Settings, File Explorer and Oracle open; GitHub's runner with KVM; comp164-check.yml run 48537455158): the prototype took the
+   screen and **the screen was the same with it as without (0.00 % of the pixels differ)**; the seven windows' pictures 11.7 MB
+   + 3.9 MB back buffer = **15.6 MB, the X server 5.9 MB more** (inside the budget); idle 2.5 paints a second (the apps' own
+   carets and clocks), 0.1 % / 0.3 % of a processor (prototype / X server); scrolling 62.7 fps, 1.1/1.5 ms a paint, X server
+   2.7 % -> 9.1 %; video 33.9 fps, 0.7/0.9 ms, X server 1.7 % -> 3.6 %; a letter on the screen 0.29 ms p50 with it (0.15 ms
+   without: QEMU's graphics card has no vertical blank, so Present puts a picture on at once); a full-screen window on top left
+   unredirected; the desktop as before after it ends.
    - Found while measuring: Present's next refresh (`divisor 0`) and not `divisor 1` (which waited a refresh more: 17-21 ms);
      the timer's fallback must not wake while nothing changed (it spun a whole processor).
 2. **The compositor in rudolf-native.** Every top-level window is redirected; the root is painted only where something
