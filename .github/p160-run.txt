@@ -3,3 +3,5 @@ fix=1
 run=5
 
 # (1.6.4) F6: this tree, and the native program it drives
+
+# (1.6.4) run 2: the native Task Manager's Force quit now ends the app (apps/end with force=1)
