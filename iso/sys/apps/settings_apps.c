@@ -6,6 +6,8 @@
  *   say they open it, LX_MIME), kept at once in bd95defapps:ACCT as the page's svj;
  * - Links: the Linux apps' own kinds of link (x-scheme-handler/, LK_NO left out), kept in bd95links:ACCT;
  * - Installed apps: the App Store's (bd95rapps), Uninstall with the administrator's prompt;
+ * - Windows programs' folders (1.6.4 Part 9, item 6, winefold64.js): debian/winefolders, debian/winefolder; Add a folder… in the
+ *   page's own chooser ("storgo wfadd ID");
  * - Linux: rudolfd's debian/status, debian/check, debian/update, debian/remove, debian/wine (the job followed as lxJobWait follows it),
  *   bd95debauto; the Windows programs from before (wine/old) and the Linux password in the page's own dialogs (do-wineold,
  *   do-debpasswd: the native desktop's page of one action, as Task Manager's Check this computer…);
@@ -385,6 +387,7 @@ static void wine_go(int ok, void *d) { (void)d; if (!ok) return; char er[300]; R
 static void on_wine(GtkButton *b, gpointer d) { (void)b; (void)d; if (set_admin()) wine_go(1, NULL); else { set_note("elevate Install Wine"); rui_elevate(SW, "Install Wine to run Windows programs (a download of about 1 GB)", wine_go, NULL); } }
 static void on_wineold(GtkButton *b, gpointer d) { (void)b; (void)d; ask("open do-wineold"); }
 static char *wo_progs(RuiJ *wo) { GString *b = g_string_new(NULL); RuiJ *p = rui_jprop(wo, "programs"); for (int i = 0; p && i < rui_jlen(p); i++) g_string_append_printf(b, "%s%s", i ? ", " : "", rui_jsval(rui_jat(p, i)) ? rui_jsval(rui_jat(p, i)) : ""); return g_string_free(b, FALSE); }   /* (woWhat, not several) */
+static void wf_sec(void);
 static void linux_sec(void)
 {
 	p_h4("Linux (Debian 13)"); char er[300]; RuiJ *st = api("debian/status?size=1", NULL, er, sizeof er);
@@ -405,7 +408,87 @@ static void linux_sec(void)
 	CRow *c = g_new0(CRow, 1); ccheck(c, "Install Debian's updates automatically once a day", ld_bool("bd95debauto", 1), on_auto, NULL, "dau"); crow_done(c, 0);
 	BRow *r = brow(); bbtn(r, "Open Terminal", 0, G_CALLBACK(on_setup), NULL, "dop"); bbtn(r, "Update now", 0, G_CALLBACK(on_update), NULL, "dup"); bbtn(r, "Change the Linux password…", 0, G_CALLBACK(on_passwd), NULL, "dpw");
 	bbtn(r, "Remove Debian…", 0, G_CALLBACK(on_rmdeb), NULL, "drm"); bbtn(r, "Check", 0, G_CALLBACK(on_check), NULL, "dck"); brow_done(r, 14);
-	p_label_named("dmsg", p_msg(DMSG ? DMSG : "", 2)); check_show(); rui_jfree(st);
+	p_label_named("dmsg", p_msg(DMSG ? DMSG : "", 2)); check_show(); int wine = jb(st, "wine"); rui_jfree(st);
+	if (wine) wf_sec();   /* (1.6.4 Part 9, item 6: winefold64.js's section after this one, while Wine is installed) */
+}
+
+/* ================================================================== Windows programs' folders: winefold64.js's (1.6.4 Part 9, item 6).
+   rudolfd's debian/winefolders (the account's list, its switch, Landlock's level) and debian/winefolder?do=on|off|remove; each Windows
+   program of Debian's apps (a launcher Wine made: "u-" and "wine/..." in hex) with the folders given to it, a program of the list no
+   longer installed after them. Add a folder… is the page's own chooser and question, in a page of one action ("storgo wfadd ID"); the
+   list is read again every 1.5 s for 2 minutes after it, so the folder given appears here */
+static char *WFMSG;
+static int wf_is_win(const char *id)
+{
+	if (!id || strncmp(id, "u-", 2)) return 0; const char *h = id + 2; size_t l = strlen(h);
+	if (l < 10 || l % 2 || strspn(h, "0123456789abcdef") != l) return 0;
+	char b[6]; for (int i = 0; i < 5; i++) { unsigned v; if (sscanf(h + 2 * i, "%2x", &v) != 1) return 0; b[i] = (char)v; } b[5] = 0; return !strcmp(b, "wine/");
+}
+static char *wf_show(const char *p) { if (!p) return g_strdup(""); if (!strncmp(p, "/home/rudolf/", 13) && p[13]) { char *s = g_strdup(p + 13); for (char *c = s; *c; c++) if (*c == '/') *c = '\\'; return s; } return g_strdup(p); }
+typedef struct { char *id, *path; } WfRm;
+static void wfrm_free(gpointer p) { WfRm *r = p; g_free(r->id); g_free(r->path); g_free(r); }
+static RuiJ *WFL0; static int WF_TICKS;
+static gboolean wf_tick(gpointer d)
+{
+	(void)d; char er[300]; RuiJ *j = api("debian/winefolders", NULL, er, sizeof er); int ch = 0;
+	if (j) { GString *a = g_string_new(NULL), *b = g_string_new(NULL); set_jw(a, rui_jprop(j, "folders")); if (WFL0) set_jw(b, rui_jprop(WFL0, "folders")); ch = strcmp(a->str, b->str) != 0; g_string_free(a, TRUE); g_string_free(b, TRUE); rui_jfree(j); }
+	if (ch) { WF_TICKS = 0; redraw(); return G_SOURCE_REMOVE; }
+	if (--WF_TICKS <= 0) return G_SOURCE_REMOVE; return G_SOURCE_CONTINUE;
+}
+static void on_wf_add(GtkButton *b, gpointer d)
+{
+	(void)b; char *a = g_strdup_printf("storgo wfadd %s", (const char *)d); ask(a); g_free(a);
+	if (WF_TICKS <= 0) g_timeout_add(1500, wf_tick, NULL); WF_TICKS = 80;
+}
+static void on_wf_rm(GtkButton *b, gpointer d)
+{
+	(void)b; WfRm *r = d; char *ie = g_uri_escape_string(r->id, NULL, FALSE), *pe = g_uri_escape_string(r->path, NULL, FALSE), *q = g_strdup_printf("debian/winefolder?do=remove&id=%s&path=%s", ie, pe), er[300];
+	RuiJ *j = api(q, NULL, er, sizeof er); g_free(ie); g_free(pe); g_free(q);
+	if (!j) { say(&WFMSG, er); return; } rui_jfree(j);
+	const char *nm = g_object_get_data(G_OBJECT(b), "wf-name"); char *sh = wf_show(r->path), *t = g_strdup_printf("%s is no longer given to %s.", sh, nm ? nm : ""); say(&WFMSG, t); g_free(sh); g_free(t);
+}
+static void on_wf_sw(int on, void *d)
+{
+	(void)d; char er[300]; RuiJ *j = api(on ? "debian/winefolder?do=on" : "debian/winefolder?do=off", NULL, er, sizeof er);
+	if (!j) { say(&WFMSG, er); return; } rui_jfree(j);
+	say(&WFMSG, on ? "Windows programs are kept to their folders." : "Windows programs can now use all of your files.");
+}
+typedef struct { const char *id, *name; int gone; GPtrArray *f; } WfP;
+static void wf_sec(void)
+{
+	p_h4("Windows programs' folders"); char er[300]; RuiJ *l = api("debian/winefolders", NULL, er, sizeof er);
+	if (!l) { char *t = g_strdup_printf("The list could not be read: %s", er); p_msg(t, 2); g_free(t); return; }
+	rui_jfree(WFL0); WFL0 = l;
+	RuiJ *on_ = rui_jprop(l, "on"); int on = !(on_ && rui_jtype(on_) == 1 && !rui_jval(on_));
+	p_msg(on ? "Each Windows program may use its own Wine folder and the folders given to it here. The rest of your files are refused to it." : "Off: Windows programs can read and change all of your files.", 2);
+	if (on && !jnum(l, "landlock")) p_msg("This system has no Landlock, so Windows programs cannot be kept to their folders: they do not start while this is on.", 2);
+	CRow *c = g_new0(CRow, 1); ccheck(c, "Keep each Windows program to its own folders", on, on_wf_sw, NULL, "wfon"); crow_done(c, 0);
+	GPtrArray *P = g_ptr_array_new_with_free_func(g_free);
+	RuiJ *da = DEBAPPS ? (rui_jprop(DEBAPPS, "apps") ? rui_jprop(DEBAPPS, "apps") : rui_jprop(DEBAPPS, "x")) : NULL;
+	for (int i = 0; da && i < rui_jlen(da); i++) { RuiJ *a = rui_jat(da, i), *m = rui_jprop(a, "menu"); const char *id = set_jstr(a, "id", "");
+		if ((m && rui_jtype(m) == 1 && !rui_jval(m)) || !wf_is_win(id)) continue; int dup = 0; for (guint k = 0; k < P->len; k++) if (!strcmp(((WfP *)g_ptr_array_index(P, k))->id, id)) dup = 1; if (dup) continue;
+		WfP *p = g_new0(WfP, 1); p->id = id; p->name = *set_jstr(a, "name", "") ? set_jstr(a, "name", "") : id; g_ptr_array_add(P, p); }
+	RuiJ *fs = rui_jprop(l, "folders");
+	for (int i = 0; fs && i < rui_jlen(fs); i++) { RuiJ *f = rui_jat(fs, i); const char *id = set_jstr(f, "id", ""); WfP *p = NULL;
+		for (guint k = 0; k < P->len && !p; k++) if (!strcmp(((WfP *)g_ptr_array_index(P, k))->id, id)) p = g_ptr_array_index(P, k);
+		if (!p) { p = g_new0(WfP, 1); p->id = id; p->name = "A program no longer installed"; p->gone = 1; g_ptr_array_add(P, p); }
+		if (!p->f) p->f = g_ptr_array_new(); g_ptr_array_add(p->f, f); }
+	if (!P->len) p_msg("No Windows programs are installed yet.", 2);
+	else { ATab *t = atab();
+		for (guint i = 0; i < P->len; i++) { WfP *p = g_ptr_array_index(P, i); int n = p->f ? (int)p->f->len : 0; char nm[24];
+			if (p->gone) arow(t, p->name, "No longer installed: its folders can be removed.", NULL);
+			else { ARow *r = arow(t, p->name, "", NULL); r->x = n ? g_strdup_printf("Its Wine folder and %d more folder%s:", n, n == 1 ? "" : "s") : g_strdup("Its Wine folder only.");
+				r->xb = rui_button("Add a folder…", 0); g_object_set_data_full(G_OBJECT(r->xb), "wf-id", g_strdup(p->id), g_free); g_signal_connect(r->xb, "clicked", G_CALLBACK(on_wf_add), g_object_get_data(G_OBJECT(r->xb), "wf-id"));
+				p_put(r->xb); snprintf(nm, sizeof nm, "wfa%u", i); p_label_named(nm, r->xb); }
+			for (int k = 0; k < n; k++) { RuiJ *f = g_ptr_array_index(p->f, k); char *sh = wf_show(set_jstr(f, "path", "")); ARow *r = arow(t, "", "", NULL);
+				r->x = g_strdup_printf("%s, %s", sh, !strcmp(set_jstr(f, "mode", ""), "w") ? "to read and change" : "to read"); g_free(sh);
+				WfRm *rm = g_new0(WfRm, 1); rm->id = g_strdup(p->id); rm->path = g_strdup(set_jstr(f, "path", ""));
+				r->xb = rui_button("Remove", 0); g_object_set_data_full(G_OBJECT(r->xb), "wf-rm", rm, wfrm_free); g_object_set_data_full(G_OBJECT(r->xb), "wf-name", g_strdup(p->name), g_free);
+				g_signal_connect(r->xb, "clicked", G_CALLBACK(on_wf_rm), rm); p_put(r->xb); snprintf(nm, sizeof nm, "wfr%u_%d", i, k); p_label_named(nm, r->xb); }
+			if (p->f) g_ptr_array_free(p->f, TRUE); }
+		p_custom(atab_lay, t, 0, 0); }
+	g_ptr_array_free(P, TRUE);
+	p_label_named("wfmsg", p_msg(WFMSG ? WFMSG : "", 2));
 }
 
 /* ================================================================== Blitzen (assistant): blitzen26.js's */
