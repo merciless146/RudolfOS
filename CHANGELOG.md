@@ -203,6 +203,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
   password, or the administrator's finger) lets an action go ahead (librudolf-ui).
 - Native: **the start menu's scrollbar works** (the HP desktop's report: "the scroll bars on the start menu don't work, and
   don't slide at all"): its arrows, its track and its thumb now scroll the list as on Chromium mode; it was only drawn.
+- The page: **Trusted Types, System health, the Terminal and the USB stick pages** (1.6.4 Part 1, item 2): Settings' System
+  health with its Last starts and Self-test windows, the Terminal (its bar, its tabs, Debian's setup page and the Linux
+  rows in Settings › Apps), Linux apps (the App Store's list, an app's page, the Get dialog, the Installed list and the
+  taskbar buttons) and the USB stick pages (make a stick, back up to a drive, restore a backup on the first start, new boot
+  files) build their markup with the page's reviewed policies (`desktop/tt64.js`) instead of plain strings: 66 places,
+  `htmlsinks.py --tt` 487 → 421 in all. Behaviour is unchanged; an emptied element is emptied with `replaceChildren()`,
+  and the two places that added markup to a list append a node instead of a string.
 - The page: **Trusted Types, the desktop's own shell and the apps drawn in it** (1.6.4 Part 1, item 2): the page's
   window frames, menus and dialogs, WordPro's editor and its tables, Notey, the card games, Paint, the media player, the
   emulator and Quake windows, the clock and the widgets, Wi-Fi's network list and radios, the hardware check's steps,
