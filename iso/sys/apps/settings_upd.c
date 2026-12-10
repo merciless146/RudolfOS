@@ -575,7 +575,7 @@ static gboolean bmm_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)w; (void
 static double save_lay(void *d, double x, double y, double w) { GtkWidget **pr = d; double bw = p_nat_w(pr[0]); p_place(pr[0], x, y, 0, 28); p_place(pr[1], x + bw + 8, y + 10, w - bw - 8, 18); return 28; }
 static const char *boot_title(const char *id)
 {
-	static const char *const T[][2] = { { "rudolf-start.conf", "Start Rudolf OS" }, { "rudolf-recovery.conf", "Recovery mode" }, { "rudolf-check.conf", "Check this disc or USB drive" }, { "rudolf-ram.conf", "Start from memory" }, { "rudolf-debug.conf", "Debug start" }, { "auto-windows", "Windows Boot Manager" } };
+	static const char *const T[][2] = { { "rudolf-start.conf", "Start Rudolf OS" }, { "rudolf-recovery.conf", "Recovery mode" }, { "rudolf-check.conf", "Check this disc or USB drive" }, { "rudolf-ram.conf", "Start from memory" }, { "rudolf-debug.conf", "Debug start" }, { "rudolf-noext.conf", "Start without system extensions" }, { "auto-windows", "Windows Boot Manager" } };
 	for (guint i = 0; i < G_N_ELEMENTS(T); i++) if (!strcmp(T[i][0], id)) return T[i][1];
 	static char b[128]; snprintf(b, sizeof b, "%s", id); char *c = strstr(b, ".conf"); if (c && !c[5]) *c = 0; return b;
 }

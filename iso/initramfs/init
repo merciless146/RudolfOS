@@ -47,6 +47,7 @@ case "$ENTRY" in
 	rudolf-recovery*) CMD="$CMD rudolf.recovery=1";;
 	rudolf-check*) CMD="$CMD rudolf.check=1";;
 	rudolf-ram*) CMD="$CMD rudolf.toram=1";;
+	rudolf-noext*) CMD="$CMD rudolf.noext=1";;   # (1.6.4 Part 2: Start without system extensions; /usr/lib/rudolf/sysext)
 	rudolf-debug*) [ $SB = 1 ] && say "Rudolf OS: debug start is not available with Secure Boot on; starting normally." || CMD="$CMD rudolf.debug=1";;
 esac
 # 1.5.9 (plan 8.4): the official recovery start-up file (/EFI/rudolf/recovery.efi, the boot menu's Recovery mode) is

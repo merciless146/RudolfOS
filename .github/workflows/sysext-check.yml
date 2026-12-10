@@ -1,4 +1,5 @@
-# docs/plan-1.6.0.md Parts 13 and 8: signed system extensions and USB printers. qt/host/sysext60_t.sh (rpk and
+# docs/plan-1.6.0.md Parts 13 and 8: signed system extensions and USB printers (1.6.4 Part 2: from a file, extfile164_t.sh and
+# extfile164_qemu.py on the newest release's kernel). qt/host/sysext60_t.sh (rpk and
 # /usr/lib/rudolf/sysext with throw-away keys the test makes: signatures, the base ABI and kernel, the overlay in a
 # private mount namespace, clashes, start scripts, the trial, rudolfd's requests) and qt/host/usbprint60_t.sh (the
 # hotplug script on a stand-in sysfs, rudolf-print's USB printers, a pretend IPP printer behind ipp-usb's address). The
@@ -9,7 +10,7 @@ on:
   pull_request:
     paths: ['iso/sys/rpk.c', 'iso/sys/root/usr/lib/rudolf/sysext', 'iso/sys/root/usr/lib/rudolf/usbprint', 'iso/sys/rudolf-print.c',
       'iso/sys/root/usr/lib/rudolf/selftest', 'iso/pkgtools/rpk-tool.py', 'iso/ext/**', 'iso/systools/mkext.sh', 'iso/systools/baseabi.sh',
-      'iso/qt/host/sysext60_t.sh', 'iso/qt/host/extrel163_t.sh', 'iso/qt/host/extupdate163_t.sh', 'iso/sys/rudolf-update.c', 'iso/sys/rudolf-updates.c', 'iso/qt/host/gpudrv163_t.sh', 'iso/qt/host/fixtures/gpuapi.c', 'iso/sys/root/usr/lib/rudolf/gpudriver', 'iso/qt/host/usbprint60_t.sh', 'iso/qt/host/fixtures/sysextapi.c', 'iso/qt/host/fixtures/printuri.c', '.github/workflows/sysext-check.yml',
+      'iso/qt/host/sysext60_t.sh', 'iso/qt/host/extfile164_t.sh', 'iso/qt/host/extfile164_qemu.py', 'iso/initramfs/init', 'iso/boot/sb/loader/entries/**', 'iso/sys/rudolfd-fresh.inc', 'iso/qt/host/extrel163_t.sh', 'iso/qt/host/extupdate163_t.sh', 'iso/sys/rudolf-update.c', 'iso/sys/rudolf-updates.c', 'iso/qt/host/gpudrv163_t.sh', 'iso/qt/host/fixtures/gpuapi.c', 'iso/sys/root/usr/lib/rudolf/gpudriver', 'iso/qt/host/usbprint60_t.sh', 'iso/qt/host/fixtures/sysextapi.c', 'iso/qt/host/fixtures/printuri.c', '.github/workflows/sysext-check.yml',
       'iso/sys/rudolfd.c', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd-webpw.inc', 'iso/sys/rudolfd-gpu.inc', 'iso/sys/rudolfd-game.inc', 'iso/qt/host/getgate163_t.sh', 'iso/qt/host/fixtures/apiroute.c']
 permissions: {contents: read}
 concurrency:
@@ -33,3 +34,21 @@ jobs:
         run: sudo sh iso/qt/host/gpudrv163_t.sh
       - name: usbprint60_t.sh
         run: sudo sh iso/qt/host/usbprint60_t.sh   # (as root: its stand-in ipp-usb is never the runner's user's process)
+      - name: "extfile164_t.sh (1.6.4 Part 2: an extension from a file: rpk sysext-look, rpk ext add, rudolfd's sysext/file)"
+        run: sudo sh iso/qt/host/extfile164_t.sh
+  qemu:
+    # 1.6.4 Part 2: the newest release's own kernel (its squashfs, loop devices and overlayfs) with a BusyBox stand-in for the
+    # base, a real ext4 data drive kept between five starts, extensions signed with a throwaway key made in the check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 busybox-static squashfs-tools libssl-dev python3-cryptography >/dev/null
+      - name: The newest release's kernel (vmlinuz only)
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          T=$(gh api "repos/${{ github.repository }}/releases?per_page=30" --jq '[.[] | select(.tag_name | test("^r[0-9]+$")) | select([.assets[].name] | index("vmlinuz"))][0].tag_name')
+          echo "release $T"; gh release download "$T" -R "${{ github.repository }}" -p vmlinuz -D rel
+      - name: "extfile164_qemu.py: from a file, five starts"
+        run: python3 iso/qt/host/extfile164_qemu.py rel/vmlinuz

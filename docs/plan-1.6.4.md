@@ -161,6 +161,23 @@ therefore waits for a release.
   kernel refused; one that replaces `/usr/bin/rudolf-settings` refused; one whose apply fails left out and the computer
   started; the boot entry without extensions; `rpk ext add` from a script; and the native page's rows against the web
   one. The screenshots under 2 % as every native page is measured.
+- **Built: Claude's half** (2026-12-10, track A's scheduled task; branch `extfile164`, PR to come in the handoff): `rpk sysext-look
+  FILE` (every check of an install, as JSON, nothing written), `rpk ext add [--yes] FILE` (root; the question on a terminal, a
+  script's `--yes`; `--sha` the very file shown), rudolfd's `sysext/file/look` (the file as the body, kept root's in
+  `/persist/pkg/tmp`, no password: it changes nothing), `sysext/file/install?id=SHA256` (an administrator's password; on Part 12's
+  list with `sysext/install` and `sysext/remove`) and `sysext/file/forget`. New for every extension (item 2): refused if a file
+  would replace one of Rudolf OS's own or one an extension in use has (its own update is not a clash); an overlay that cannot be
+  made leaves its extensions out (said) instead of showing them in use; the security log says "from a file", the key and the
+  files (all in `/persist/pkg/sysext/files/NAME`). The boot entry **Start without system extensions** (`rudolf-noext.conf`, the
+  initramfs turns its name into `rudolf.noext=1`; UEFI only: the BIOS menu has no such line yet). Tests: `extfile164_t.sh` (32;
+  the "native page's rows against the web one" wait for the rows), `extfile164_qemu.py` (20: the newest release's kernel, a
+  BusyBox stand-in for the base, a real ext4 data drive, five starts, a throwaway key), both in sysext-check.yml.
+  **What the Settings row needs (Freebuff's, or track D's while Freebuff is unavailable), on the three engines:** Settings ›
+  Update and recovery › System extensions › **Install from a file…**: a file picker; POST the file to `sysext/file/look`; on
+  422 show its `error` ("Refused: …"); on 200 show `title`, `version`, `files` (and `list`, `more`), `modules`, `start`, the key
+  (`key`, "Rudolf OS's release key" when `releaseKey`), `installed` (an update) and item 3's words; Install → the administrator
+  prompt → POST `sysext/file/install?id=<sha256>` with `{n,p}` (the native apps: `rui_elevate_cred`), then the job as the list's
+  Install shows it; Cancel → `sysext/file/forget`. Then `winapi.py --update`, the screenshots under 2 %.
 - **The owner's checklist:** a real signed extension installed from a file, removed, and the computer's next start: on the
   Vivobook `usbprint` (the one extension published today, in `ext-ABI16`); on a computer with an NVIDIA card,
   `nvidia-driver` from the first release built with 1.6.3 Part 19 item 1 (it has never been published before that, and
@@ -1720,7 +1737,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    this tree's kernel on an encrypted install, an update's handover with no second prompt, fw_switch's prompt explained) built
    (branch `fde164-boot`, track B); step 4 (Recovery mode and the USB installer on an encrypted drive) next.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
-   it is signing).
+   it is signing). **Claude's half built** (branch `extfile164`, track A, 2026-12-10); the Settings row is Freebuff's/track D's.
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
    for Recovery (Claude; the dialogs Freebuff). **Items 1 and 2, step 1 built** (Claude's half: PR #1174, branch `usbhold164`,
    track A, 2026-12-09); **the keyboard question's dialog and the line after unlocking built** (branch `usbask164`, track D,

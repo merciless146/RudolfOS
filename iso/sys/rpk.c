@@ -84,6 +84,7 @@ static pkg_t AV[MAXP]; static int NAV;
 static src_t SRC[16]; static int NSRC;
 static unsigned char KEYS[16][32]; static int NKEYS, KLIB[16], KSYS[16];   /* KSYS: (1.6.0) the key is in /etc/rudolf/rpk-keys itself */
 static int VSYSFILE;
+static char VKEY[48];   /* (1.6.4 Part 2) the key (base64) whose signature verify() last accepted, for the security log and Settings */
 static int SXOK;   /* (1.6.0) "--system" given (rudolfd, after an administrator's password): a system extension may be installed or removed */   /* (1.6.0) a key from /etc/rudolf/rpk-keys itself made the last signature verify() accepted */
 /* 1.5.9: the revocations the signed package lists carry, and the certificate verify_rpk last accepted */
 typedef struct { char what[4]; char a[64]; char b[64]; } rev_t;
@@ -91,7 +92,8 @@ static rev_t REV[256]; static int NREV;
 static struct { char name[64], github[64], key[48], prefix[48], expires[16]; } CERT;
 
 static void die(const char *f, ...) { va_list a; va_start(a, f); fputs("rpk: ", stderr); vfprintf(stderr, f, a); fputc('\n', stderr); va_end(a); exit(1); }
-static void say(const char *f, ...) { va_list a; va_start(a, f); vprintf(f, a); putchar('\n'); fflush(stdout); va_end(a); }
+static int SAYERR;   /* (1.6.4 Part 2) rpk sysext-look: its answer is the JSON on stdout, so what install_file says goes to stderr */
+static void say(const char *f, ...) { va_list a; va_start(a, f); FILE *o = SAYERR ? stderr : stdout; vfprintf(o, f, a); fputc('\n', o); fflush(o); va_end(a); }
 /* 1.5.4: a health-log line (Settings > Security > Health log) for each Library install, update, removal and refusal:
    rudolfd --health library MESSAGE; RPK_HEALTH replaces the program (tests), "" turns it off */
 static int spawn(char *const argv[], int quiet);
@@ -174,15 +176,16 @@ static void load_keys(void)
 /* 0: no trusted key signed it; 1: a system key did; 2: only a Library key did */
 static int verify(const unsigned char *msg, size_t len, const unsigned char *sig)
 {
-	int lib = 0, sys = 0; VSYSFILE = 0;
+	int lib = 0, sys = 0, ki = -1; VSYSFILE = 0; VKEY[0] = 0;
 	for (int i = 0; i < NKEYS; i++) {
 		EVP_PKEY *k = EVP_PKEY_new_raw_public_key(EVP_PKEY_ED25519, NULL, KEYS[i], 32); if (!k) continue;
 		EVP_MD_CTX *c = EVP_MD_CTX_new(); int ok = EVP_DigestVerifyInit(c, NULL, NULL, NULL, k) == 1 && EVP_DigestVerify(c, sig, 64, msg, len) == 1;
 		EVP_MD_CTX_free(c); EVP_PKEY_free(k);
-		if (ok && KSYS[i]) { VSYSFILE = 1; return 1; }
-		if (ok && !KLIB[i]) sys = 1;
-		else if (ok) lib = 1;
+		if (ok && KSYS[i]) { VSYSFILE = 1; EVP_EncodeBlock((unsigned char *)VKEY, KEYS[i], 32); return 1; }
+		if (ok && !KLIB[i]) { if (!sys) ki = i; sys = 1; }
+		else if (ok) { if (!sys && !lib) ki = i; lib = 1; }
 	}
+	if (ki >= 0) EVP_EncodeBlock((unsigned char *)VKEY, KEYS[ki], 32);
 	return sys ? 1 : lib ? 2 : 0;
 }
 static int VCLASS;   /* what verify_rpk found: 1 a system key, 2 only a Library key, 3 a developer's certificate */
@@ -513,6 +516,56 @@ static int has_kmod(const char *dir, int depth)
 	}
 	closedir(dd); return found;
 }
+/* (1.6.4 Part 2, item 2) what an extension holds, for Settings, rpk ext add and the security log, and whether it would
+   replace a file of Rudolf OS's own: an extension adds, it never replaces. /usr/lib/rudolf/sysext leaves such an extension
+   out at every start; since 1.6.4 it is refused before it is installed, from a file or from the extensions' list (sx_clash:
+   a file another extension in use has is refused too; its own update is not a clash). RPK_SYSROOT (the system's root, "/" by default) and RPK_SYSEXT_RUN (/run/rudolf/ext) are for the tests. */
+typedef struct { char *list; size_t ll, lc; int files, mods, start, more; char clash[240]; const char *name, *kver; } sxscan_t;
+static void sx_add(sxscan_t *S, const char *rel)
+{
+	S->files++; if (S->files > 400) { S->more++; return; }
+	size_t n = strlen(rel) + 2; if (S->ll + n + 1 > S->lc) { S->lc = (S->lc + n) * 2 + 4096; S->list = realloc(S->list, S->lc); }
+	S->list[S->ll++] = '/'; memcpy(S->list + S->ll, rel, n - 2); S->ll += n - 2; S->list[S->ll++] = '\n'; S->list[S->ll] = 0;
+}
+static int sx_exists(const char *p) { struct stat st; return !lstat(p, &st); }
+/* a file the system has now (RPK_SYSROOT/REL, the base with the extensions in use over it) is the base's unless an extension in
+   use brings it (/run/rudolf/ext/NAME/REL, each one's image): the base's, or another extension's, is a clash; one the
+   extension itself brings is its own (an update while it is in use) */
+static void sx_clash(sxscan_t *S, const char *rel)
+{
+	if (S->clash[0]) return;
+	const char *sr = getenv("RPK_SYSROOT") ? getenv("RPK_SYSROOT") : "/", *ru = getenv("RPK_SYSEXT_RUN") ? getenv("RPK_SYSEXT_RUN") : "/run/rudolf/ext";
+	char b[1400]; snprintf(b, sizeof b, "%s%s%s", sr, sr[strlen(sr) - 1] == '/' ? "" : "/", rel);
+	if (!sx_exists(b)) return;
+	char other[48] = ""; int own = 0;
+	DIR *d = opendir(ru); struct dirent *e;
+	while (d && (e = readdir(d))) { if (e->d_name[0] == '.' || !valid_name(e->d_name)) continue;
+		char o[1400]; snprintf(o, sizeof o, "%s/%s/%s", ru, e->d_name, rel); if (!sx_exists(o)) continue;
+		if (!strcmp(e->d_name, S->name)) own = 1; else if (!other[0]) snprintf(other, sizeof other, "%s", e->d_name); }
+	if (d) closedir(d);
+	if (other[0]) snprintf(S->clash, sizeof S->clash, "the system extension %.40s already has /%.160s", other, rel);
+	else if (!own) snprintf(S->clash, sizeof S->clash, "it would replace /%.180s, which Rudolf OS itself has", rel);
+}
+static void sx_scan(const char *top, const char *rel, sxscan_t *S, int check, int depth)
+{
+	if (depth > 32) return;
+	char d[1200]; snprintf(d, sizeof d, "%s%s%s", top, *rel ? "/" : "", rel);
+	DIR *dd = opendir(d); if (!dd) return; struct dirent *e;
+	char *names[4096]; int n = 0;
+	while ((e = readdir(dd)) && n < 4096) { if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) names[n++] = strdup(e->d_name); }
+	closedir(dd);
+	for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) if (strcmp(names[i], names[j]) > 0) { char *t = names[i]; names[i] = names[j]; names[j] = t; }
+	for (int i = 0; i < n; i++) {
+		char r[1200]; snprintf(r, sizeof r, "%s%s%s", rel, *rel ? "/" : "", names[i]); free(names[i]);
+		if (!*rel && strcmp(r, "usr") && strcmp(r, "lib")) continue;   /* (PKGINFO, licenses/: the package's own) */
+		char f[1300]; snprintf(f, sizeof f, "%s/%s", top, r); struct stat st; if (lstat(f, &st)) continue;
+		if (S_ISDIR(st.st_mode)) { sx_scan(top, r, S, check, depth + 1); continue; }
+		sx_add(S, r);
+		const char *k = strstr(r, ".ko"); if (k && (!k[3] || !strcmp(k + 3, ".xz") || !strcmp(k + 3, ".zst") || !strcmp(k + 3, ".gz"))) S->mods++;
+		if (!strncmp(r, "usr/lib/rudolf/ext.d/", 21)) S->start = 1;
+		if (check) sx_clash(S, r);
+	}
+}
 /* ---------------- (1.6.4 Part 9, item 4) Debian packages for Rudolf OS's Debian (kind debs) */
 #define DEBS_MAX 48
 /* a Debian package name (Debian Policy 5.6.1: lower case, digits, + - . ; two characters or more), at most 60 here */
@@ -649,14 +702,20 @@ static int MISMATCH;   /* (1.6.0) the last install_file was refused because the 
    ext/, for rudolf-update) instead of being installed */
 static const char *STAGE;
 static char STAGE_WHY[240];
+/* (1.6.4 Part 2) an extension from a file: LOOK checks it as an install would and prints what it holds (JSON), writing
+   nothing; FROMFILE says so in the security log; WANT_SX refuses any other kind (rpk ext add, rudolfd's sysext/file) */
+static int LOOK, FROMFILE, WANT_SX;
+static void look_json(info_t *in, sxscan_t *S, const char *sha, long long size);
 static int install_file(const char *path, const char *want_name, const char *want_sha, int from_disc)
 {
-	const char *why = NULL; VCLASS = 0; MISMATCH = 0;
-	if (want_sha) { char hex[65]; if (sha256_file(path, -1, hex) || strcmp(hex, want_sha)) { MISMATCH = 1; say("  refused: the download does not match the package list"); return -1; } }
+	const char *why = NULL; VCLASS = 0; MISMATCH = 0; STAGE_WHY[0] = 0;
+	if (want_sha) { char hex[65]; if (sha256_file(path, -1, hex) || strcmp(hex, want_sha)) { MISMATCH = 1;
+		if (FROMFILE) snprintf(STAGE_WHY, sizeof STAGE_WHY, "the file changed after it was checked"); say("  refused: %s", FROMFILE ? STAGE_WHY : "the download does not match the package list"); return -1; } }
 	if (from_disc && want_sha) { if (verify_rpk(path, &why) < 0 && strcmp(why, "the signature is not from a trusted key")) { say("  refused: %s", why); return -1; } }
-	else if (verify_rpk(path, &why) < 0) { say("  refused: %s", why); if (STAGE) snprintf(STAGE_WHY, sizeof STAGE_WHY, "%s", why); return -1; }
+	else if (verify_rpk(path, &why) < 0) { say("  refused: %s", why); snprintf(STAGE_WHY, sizeof STAGE_WHY, "%s", why);
+		if (FROMFILE || LOOK) sx_health("refused a system extension from a file before anything was written: %s", why); return -1; }
 	int cls = VCLASS;   /* 0 only for an unsigned package from the disc's own list, which the system trusts */
-	char tmpd[300]; snprintf(tmpd, sizeof tmpd, "%s/tmp/look", ROOT); mkdirs(tmpd);
+	char tmpd[300]; snprintf(tmpd, sizeof tmpd, "%s/tmp/%s", ROOT, LOOK ? "look-file" : "look"); mkdirs(tmpd);
 	char *a[] = {"mount", "-t", "squashfs", "-o", "loop,ro", (char *)path, tmpd, NULL};
 	if (spawn(a, 1)) { say("  refused: the package image cannot be opened"); return -1; }
 	info_t in; char ip[400]; snprintf(ip, sizeof ip, "%s/PKGINFO", tmpd);
@@ -687,6 +746,18 @@ static int install_file(const char *path, const char *want_name, const char *wan
 		else if ((refuse = sysext_walk(tmpd, "", iget(&in, "name"), iget(&in, "kernel"), &starts))) {}
 		else if (starts > 1) refuse = "it has more than one start script";
 	}
+	/* (1.6.4 Part 2) what it holds, and (but for a build staged for the next release's base, checked again at its first start)
+	   no file Rudolf OS or another extension in use has */
+	sxscan_t S; memset(&S, 0, sizeof S); S.name = name;
+	if (!bad && !refuse && WANT_SX && !sx) refuse = "it is not a system extension (an app's package is installed from the App Store)";
+	if (!bad && !refuse && sx) { sx_scan(tmpd, "", &S, !STAGE, 0); if (S.clash[0]) refuse = S.clash; }
+	if (LOOK) {
+		{ char *u[] = {"umount", "-d", tmpd, NULL}; spawn(u, 1); rmdir(tmpd); }
+		if (bad || refuse) { snprintf(STAGE_WHY, sizeof STAGE_WHY, "%s", refuse ? refuse : "its package information is missing or invalid");
+			say("  refused: %s", STAGE_WHY); if (sx || WANT_SX) sx_health("refused the system extension %s %s from a file, before anything was written: %s", name, iget(&in, "version"), STAGE_WHY); free(S.list); return -1; }
+		char hex[65] = ""; struct stat fs; sha256_file(path, -1, hex); stat(path, &fs);
+		look_json(&in, &S, hex, (long long)fs.st_size); free(S.list); return 0;
+	}
 	if (!bad && !refuse) { info_t cur; if (!installed_info(name, &cur) && (!strcmp(iget(&cur, "kind"), "sysext")) != sx) refuse = sx ? "an app's package of that name is installed" : "a system extension of that name is installed"; }
 	/* (1.5.9: an outside developer's package replaces only its own developer's, never the Library's or the system's) */
 	if (!bad && lib && !refuse) { info_t cur; if (!installed_info(name, &cur)) {
@@ -697,28 +768,33 @@ static int install_file(const char *path, const char *want_name, const char *wan
 		{ char *u[] = {"umount", "-d", tmpd, NULL}; spawn(u, 1); }
 		char d[400], dn[420]; snprintf(d, sizeof d, "%s/%s.rpk", STAGE, name); snprintf(dn, sizeof dn, "%s.new", d);
 		char *c[] = {"cp", (char *)path, dn, NULL}; if (spawn(c, 1) || rename(dn, d)) { unlink(dn); snprintf(STAGE_WHY, sizeof STAGE_WHY, "it could not be kept (is the disk full?)"); say("  could not keep %s in %s", name, STAGE); return -1; }
-		say("staged %s %s", name, sv); return 0;
+		say("staged %s %s", name, sv); free(S.list); return 0;
 	}
-	if (STAGE && (bad || refuse)) snprintf(STAGE_WHY, sizeof STAGE_WHY, "%s", refuse ? refuse : "its package information is missing or invalid");
+	if (bad || refuse) snprintf(STAGE_WHY, sizeof STAGE_WHY, "%s", refuse ? refuse : "its package information is missing or invalid");
 	if (!bad && !refuse) { char cmd[900]; snprintf(cmd, sizeof cmd, "%s/db", ROOT); mkdirs(cmd); char *c[] = {"cp", ip, dbt, NULL}; bad = spawn(c, 1) != 0;
 		if (!bad) { FILE *o = fopen(dbt, "a"); if (o) { fprintf(o, "\nsigned = %s\n", cls == 3 ? "developer" : lib ? "library" : "system");
 			if (cls == 3) fprintf(o, "certkey = %s\ndeveloper = %s\ngithub = %s\n", CERT.key, CERT.name, CERT.github); fclose(o); } else bad = 1; } }
 	{ char *u[] = {"umount", "-d", tmpd, NULL}; spawn(u, 1); }
-	if (refuse) { unlink(dbt); say("  refused: %s", refuse); if (sx) sx_health("refused the system extension %s %s: %s", name, iget(&in, "version"), refuse); else if (lib) lib_health("refused %s %s, signed by the Rudolf OS Library: %s", name, iget(&in, "version"), refuse); return -1; }
-	if (bad) { unlink(dbt); say("  refused: the package information is missing or invalid"); return -1; }
+	if (refuse) { unlink(dbt); free(S.list); say("  refused: %s", refuse); if (sx) sx_health("refused the system extension %s %s: %s", name, iget(&in, "version"), refuse); else if (lib) lib_health("refused %s %s, signed by the Rudolf OS Library: %s", name, iget(&in, "version"), refuse); return -1; }
+	if (bad) { unlink(dbt); free(S.list); say("  refused: the package information is missing or invalid"); return -1; }
 	char store[400], st2[420]; snprintf(store, sizeof store, "%s/store", ROOT); mkdirs(store);
 	snprintf(store, sizeof store, "%s/store/%s.rpk", ROOT, name); snprintf(st2, sizeof st2, "%s.new", store);
-	char *c[] = {"cp", (char *)path, st2, NULL}; if (spawn(c, 1)) { unlink(dbt); say("  could not store the package (is the disk full?)"); return -1; }
+	char *c[] = {"cp", (char *)path, st2, NULL}; if (spawn(c, 1)) { unlink(dbt); free(S.list); say("  could not store the package (is the disk full?)"); return -1; }
 	char was[64] = ""; { info_t cur; if (!installed_info(name, &cur)) snprintf(was, sizeof was, "%s", iget(&cur, "version")); }
 	umount_pkg(name);
 	rename(st2, store); rename(dbt, dbf);
 	if (sx) {   /* (1.6.0) laid over the system at the next start, by /usr/lib/rudolf/sysext; tried once (see there) */
 		char p[400]; snprintf(p, sizeof p, "%s/db/%s.disabled", ROOT, name); unlink(p); snprintf(p, sizeof p, "%s/sysext/off/%s", ROOT, name); unlink(p);
 		say("Installed the system extension %s %s: it is in use after the next restart", name, iget(&in, "version"));
-		if (*was) sx_health("updated the system extension %s from %s to %s (in use after a restart)", name, was, iget(&in, "version"));
-		else sx_health("installed the system extension %s %s (in use after a restart)", name, iget(&in, "version"));
-		return 0;
+		/* (1.6.4 Part 2, item 2) the security log: the key that signed it and the files it adds (all of them in sysext/files/NAME) */
+		char fl[400], fln[420]; snprintf(fl, sizeof fl, "%s/sysext/files", ROOT); mkdirs(fl); snprintf(fl, sizeof fl, "%s/sysext/files/%s", ROOT, name); snprintf(fln, sizeof fln, "%s.new", fl);
+		FILE *o = fopen(fln, "w"); if (o) { if (S.list) fputs(S.list, o); if (S.more) fprintf(o, "(and %d more)\n", S.more); if (fclose(o) || rename(fln, fl)) unlink(fln); }
+		char what[200]; snprintf(what, sizeof what, "signed by the release key %.12s..., %d files%s%s, listed in %s", VKEY, S.files, S.mods ? ", kernel modules" : "", S.start ? ", a start script" : "", fl);
+		if (*was) sx_health("updated the system extension %s from %s to %s%s (in use after a restart; %s)", name, was, iget(&in, "version"), FROMFILE ? " from a file" : "", what);
+		else sx_health("installed the system extension %s %s%s (in use after a restart; %s)", name, iget(&in, "version"), FROMFILE ? " from a file" : "", what);
+		free(S.list); return 0;
 	}
+	free(S.list);
 	if (mount_pkg(name)) { say("  installed %s %s, but it could not be mounted", name, iget(&in, "version")); return -1; }
 	{ char dis[400]; snprintf(dis, sizeof dis, "%s/db/%s.disabled", ROOT, name); unlink(dis); }   /* (a newer version that is not revoked) */
 	say("Installed %s %s", name, iget(&in, "version"));
@@ -726,6 +802,53 @@ static int install_file(const char *path, const char *want_name, const char *wan
 	if (lib) { if (*was) lib_health("updated %s from %s to %s, signed by the Rudolf OS Library", name, was, iget(&in, "version"));
 		else lib_health("installed %s %s, signed by the Rudolf OS Library", name, iget(&in, "version")); }
 	return 0;
+}
+/* (1.6.4 Part 2, item 1) rpk sysext-look's answer: what Settings shows before Install (and rpk ext add before its question) */
+static void lock(void);
+static void look_json(info_t *in, sxscan_t *S, const char *sha, long long size)
+{
+	printf("{\"ok\":true"); const char *k[] = {"name", "version", "title", "summary", "license", "kernel", "base"};
+	for (int i = 0; i < 7; i++) { printf(",\"%s\":", k[i]); jstr(iget(in, k[i])); }
+	printf(",\"size\":%lld,\"sha256\":\"%s\",\"key\":", size, sha); jstr(VKEY);
+	printf(",\"releaseKey\":%s,\"files\":%d,\"modules\":%d,\"start\":%s,\"more\":%d,\"list\":[", VSYSFILE ? "true" : "false", S->files, S->mods, S->start ? "true" : "false", S->more);
+	int first = 1; for (char *l = S->list, *e; l && *l; l = e + 1) { e = strchr(l, '\n'); if (!e) break; *e = 0; if (!first) putchar(','); jstr(l); first = 0; *e = '\n'; }
+	info_t cur; printf("],\"installed\":"); if (!installed_info(iget(in, "name"), &cur) && !strcmp(iget(&cur, "kind"), "sysext")) jstr(iget(&cur, "version")); else printf("null");
+	printf("}\n"); fflush(stdout);
+}
+/* (1.6.4 Part 2, item 1) rpk ext add [--yes] [--sha HEX] FILE: an administrator (root) installs a system extension from a
+   file: it is checked first as Settings checks it (the release key only, this base and kernel, what it may hold, nothing of
+   Rudolf OS's replaced), what it holds is shown, and the question is asked on the terminal (--yes: a script's answer;
+   no terminal and no --yes: nothing is installed). --sha: only that very file (rudolfd: the one Settings showed). */
+static int ext_add(int argc, char **argv)
+{
+	int yes = 0; const char *sha = NULL, *file = NULL;
+	for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "--yes") || !strcmp(argv[i], "-y")) yes = 1; else if (!strcmp(argv[i], "--sha") && i + 1 < argc) sha = argv[++i]; else if (!file) file = argv[i]; else file = NULL, i = argc; }
+	if (!file) die("usage: rpk ext add [--yes] FILE");
+	if (sha && (strlen(sha) != 64 || strspn(sha, "0123456789abcdef") != 64)) die("--sha is 64 hexadecimal characters");
+	if (geteuid() && !getenv("RPK_ROOT")) die("a system extension is added by an administrator: run rpk ext add as root, or use Settings › Update and recovery › System extensions › Install from a file…");
+	lock(); load_available();
+	/* the look: every check of the install, nothing written; its JSON read back here */
+	FILE *tf = tmpfile(); if (!tf) die("cannot check the file");
+	fflush(stdout); int keep = dup(1); dup2(fileno(tf), 1);
+	LOOK = 1; SAYERR = 1; WANT_SX = 1; SXOK = 1; FROMFILE = 1;
+	int r = install_file(file, NULL, sha, 0); fflush(stdout); dup2(keep, 1); close(keep); LOOK = 0; SAYERR = 0;
+	static char js[262144]; rewind(tf); size_t n = fread(js, 1, sizeof js - 1, tf); fclose(tf); js[n] = 0;
+	if (r) { say("Refused: %s", STAGE_WHY[0] ? STAGE_WHY : "it is not a system extension Rudolf OS can use"); say("Nothing was installed."); return 1; }
+	char got[65] = ""; { char *p = strstr(js, "\"sha256\":\""); if (p) snprintf(got, sizeof got, "%.64s", p + 10); }
+	char t[400], v[80], fl[16], md[16];
+	#define JF(key, out) do { char *p_ = strstr(js, "\"" key "\":\""); out[0] = 0; if (p_) { p_ += strlen(key) + 4; size_t l_ = strcspn(p_, "\""); snprintf(out, sizeof out, "%.*s", (int)l_, p_); } } while (0)
+	JF("title", t); JF("version", v);
+	{ char *p = strstr(js, "\"files\":"); snprintf(fl, sizeof fl, "%d", p ? atoi(p + 8) : 0); p = strstr(js, "\"modules\":"); snprintf(md, sizeof md, "%d", p ? atoi(p + 10) : 0); }
+	say("%s %s", t, v); say("  signed by Rudolf OS's release key (%.44s)", VKEY); say("  %s files laid over the read-only system at the next start%s%s", fl, atoi(md) ? ", kernel modules among them" : "", strstr(js, "\"start\":true") ? ", and a start script that runs as root" : "");
+	{ char *p = strstr(js, "\"installed\":\""); if (p) { char iv[64]; snprintf(iv, sizeof iv, "%.*s", (int)strcspn(p + 13, "\""), p + 13); say("  (version %s is installed now: this one takes its place)", iv); } }
+	say("An extension runs inside Rudolf OS's own read-only base, with the system's rights. Only one signed by this project's key is accepted.");
+	if (!yes) {
+		if (!isatty(0)) { say("Not installed: no one was asked. Add --yes to install it from a script."); return 1; }
+		printf("Install it? It is in use after the next restart. [y/N] "); fflush(stdout); char a[16] = ""; if (!fgets(a, sizeof a, stdin) || (a[0] != 'y' && a[0] != 'Y')) { say("Not installed."); return 1; }
+	}
+	#undef JF
+	SXOK = 1; WANT_SX = 1; FROMFILE = 1;
+	return install_file(file, NULL, sha ? sha : got, 0) ? 1 : 0;   /* (the very file that was checked: a changed one is refused) */
 }
 static int remove_pkg(const char *name);
 static int install_name(const char *name);
@@ -780,7 +903,7 @@ static int remove_pkg(const char *name)
 	char p[400]; snprintf(p, sizeof p, "%s/store/%s.rpk", ROOT, name); unlink(p); snprintf(p, sizeof p, "%s/db/%s.info", ROOT, name); unlink(p);
 	snprintf(p, sizeof p, "%s/db/%s.disabled", ROOT, name); unlink(p);
 	if (!strcmp(iget(&in, "kind"), "sysext")) {   /* (1.6.0) nothing of it is left once the computer restarts */
-		snprintf(p, sizeof p, "%s/sysext/off/%s", ROOT, name); unlink(p);
+		snprintf(p, sizeof p, "%s/sysext/off/%s", ROOT, name); unlink(p); snprintf(p, sizeof p, "%s/sysext/files/%s", ROOT, name); unlink(p);
 		say("Removed the system extension %s: its files are gone after the next restart", name);
 		sx_health("removed the system extension %s %s (gone after a restart)", name, iget(&in, "version")); return 0;
 	}
@@ -950,6 +1073,7 @@ static void usage(void)
 	     "  rpk source list|add|remove [ADDRESS]   where packages come from\n"
 	     "  rpk key add BASE64       trust another signing key (administrators)\n"
 	     "  rpk sysext-status        system extensions (JSON); rpk sysext-check NAME: can it be used?\n"
+	     "  rpk ext add [--yes] FILE add a system extension from a file (root; signed by the release key)\n"
 	     "  rpk debs-list | debs-export NAME DIR   packages of Debian packages, for rudolf-debian");
 }
 
@@ -1023,6 +1147,14 @@ int main(int argc, char **argv)
 	/* (1.6.4 Part 9, item 4) for rudolf-debian, while rpk install may hold the lock: no lock here (it only reads, and copies) */
 	if (!strcmp(c, "debs-list")) { load_available(); return debs_list(); }
 	if (!strcmp(c, "debs-export")) { if (argc < 4 || !valid_name(argv[2])) die("usage: rpk debs-export NAME DIR"); load_available(); return debs_export(argv[2], argv[3]); }
+	/* (1.6.4 Part 2) sysext-look FILE: the checks of an install (and what it holds), as JSON, nothing written; ext add */
+	if (!strcmp(c, "sysext-look")) {
+		if (argc < 3) die("usage: rpk sysext-look FILE"); load_available();
+		LOOK = 1; SAYERR = 1; WANT_SX = 1; SXOK = 1; FROMFILE = 1;
+		if (install_file(argv[2], NULL, NULL, 0)) { printf("{\"ok\":false,\"why\":"); jstr(STAGE_WHY[0] ? STAGE_WHY : "it could not be checked"); printf("}\n"); return 1; }
+		return 0;
+	}
+	if (!strcmp(c, "ext")) { if (argc < 4 || strcmp(argv[2], "add")) die("usage: rpk ext add [--yes] FILE"); return ext_add(argc, argv); }
 	if (!strcmp(c, "install-file")) {
 		if (argc < 3) die("usage: rpk install-file FILE"); lock();
 		say("Checking %s", argv[2]); load_available(); return install_file(argv[2], NULL, NULL, 0) ? 1 : 0;   /* (1.5.9: with the revocations) */

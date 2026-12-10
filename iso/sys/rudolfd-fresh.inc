@@ -87,6 +87,10 @@ static const fresh_ent FRESH_LIST[] = {
 	{ "secureboot/prepare", FQ_ALL, FR_ADMIN, "Prepare Secure Boot (enroll the Rudolf OS key at the next start)" },
 	{ "secureboot/cancel", FQ_ALL, FR_ADMIN, "Cancel the Secure Boot request" },
 	{ "pkg/key", FQ_ALL, FR_ADMIN, "Trust a package signing key" },
+	/* system extensions (1.6.4 Part 2: they carry the administrator's password, checked here as their own code checks it) */
+	{ "sysext/install", FQ_ALL, FR_ADMIN, "Install a system extension" },
+	{ "sysext/remove", FQ_ALL, FR_ADMIN, "Remove a system extension" },
+	{ "sysext/file/install", FQ_ALL, FR_ADMIN, "Install a system extension from a file" },
 	{ "sys/developer", FQ_NOT_ON0, FR_ADMIN, "Turn on Developer mode" },
 	/* the development link */
 	{ "devlink/on", FQ_ALL, FR_ADMIN, "Switch the development link on" },
