@@ -9,6 +9,7 @@
 #   DIR/devlink.json   the development link's state (devlink: off when missing)
 #   DIR/remote.json    remote access's state (remote: off when missing); an answer removes the question, End the session (1.6.3)
 #   DIR/btask.json     Bluetooth's pairing question (bt/ask: none when missing); an answer removes it (1.6.3)
+#   DIR/usbhold.json   a new keyboard's question (GET usb/hold's ask: none when missing); its answer removes it (1.6.4)
 #   DIR/page.html      (when there) served as the page instead of the desktop page: a plain page for the window
 #                      manager's checks (a drop-down)
 #   DIR/iwa-id         (when there) the shell's ID, served as /iwa/id (Oracle in the shell: oracle_native_t.sh)
@@ -238,6 +239,14 @@ class H(http.server.BaseHTTPRequestHandler):
         if w in ('remote/answer', 'remote/end') and m == 'POST':
             o = json.loads(rd('remote.json', b'{}')); o['pending' if w == 'remote/answer' else 'session'] = None
             open(os.path.join(D, 'remote.json'), 'w').write(json.dumps(o)); return self.j({'ok': True})
+        # (1.6.4 Part 13, usbask164_t.sh) a new keyboard's question: DIR/usbhold.json is GET usb/hold's "ask" (none when missing);
+        # an answer for the device asked about removes it; for another, 409 as rudolfd (that device was not asked about)
+        if w == 'usb/hold': x = rd('usbhold.json'); return self.j({'ok': True, 'locked': False, 'asker': True, 'keyboard': True, 'held': [], 'ask': json.loads(x) if x else None, 'kept': []})
+        if w in ('usb/hold/allow', 'usb/hold/deny') and m == 'POST':
+            import urllib.parse; x = rd('usbhold.json'); dv = urllib.parse.parse_qs(q or '').get('dev', [''])[0]
+            if not x or json.loads(x).get('dev') != dv: return self.err(409, 'that device was not asked about')
+            os.unlink(os.path.join(D, 'usbhold.json')); return self.j({'ok': True, 'message': 'allowed' if w.endswith('allow') else 'not allowed'})
+        if w.startswith('usb/hold/') and m == 'POST': return self.j({'ok': True})
         if w == 'bt/ask':
             x = rd('btask.json'); return self.j({'ok': True, 'ask': json.loads(x) if x else None})
         if w == 'bt/answer' and m == 'POST':

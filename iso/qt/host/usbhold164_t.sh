@@ -45,6 +45,8 @@ ok "unlock: all let in, said with what they were" $(has "$o" '"in":["Maker Stick
 ok "unlock: they are in" $(eq "$(a 1-1)$(a 1-2)$(a 1-4)" 111)
 ok "unlock: the buses' defaults put back" $(eq "$(cat $U/usb1/authorized_default $U/usb2/authorized_default | tr '\n' ' ')" "-1 1 ")
 ok "unlock: nothing held is left" $([ ! -e $T/run/usbhold/held ] && [ ! -e $T/run/usbhold/prev-usb1 ] && echo 1)
+ok "unlock: each let in said in its event with its name, for the native desktop's line (1.6.4 Part 13, the dialogs)" $(has "$(cat $T/run/events)" 'usb {"a":"in","held":true,"name":"Maker Stick (USB drive)","dev":"1-1"}')
+ok "events: every one is JSON" $(sed -n 's/^usb //p' $T/run/events | python3 -c 'import sys,json; [json.loads(l) for l in sys.stdin]' 2>/dev/null && echo 1 || echo 0)
 # a keyboard into a computer with none, while locked: in at once (so the screen can be unlocked)
 nokb; $H lock >/dev/null; dev 1-3 3 1 "Board" K2; ACTION=add DEVPATH=/devices/pci/usb1/1-3 $H plug
 ok "locked, no keyboard working: a keyboard is let in at once" $(eq "$(a 1-3)" 1)

@@ -7,6 +7,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Security: **"A new keyboard was plugged in: allow it?"** (1.6.4 Part 13, items 1 and 2, the dialogs; built by Claude in
+  Freebuff's place, the owner 2026-12-07). A USB device that says it is a keyboard (as a "BadUSB" stick does) now waits until
+  someone answers, on all three desktops: a box at the bottom right, where Bluetooth's pairing question is, with the device's
+  name, Don't allow and Allow, answered with the pointer or a keyboard already working (the new one types nothing until then);
+  the answer is remembered for that device. A keyboard unplugged takes its question with it, and a computer with no keyboard
+  working never asks (its first keyboard is let in). After unlocking, one line says what was plugged in while the screen was
+  locked and has now been let in.
 - The Start menu no longer lists "Rudolf OS" several times among the Linux apps: the launchers Rudolf OS's own Chromium makes
   for its web apps (the desktop's, once per build, and sites installed from Oracle) are not Linux apps and are left out.
 - Oracle: **fingerprinting protection** (1.6.4 Part 17, items 3 and 4). A site can no longer recognise Oracle by what it draws: in

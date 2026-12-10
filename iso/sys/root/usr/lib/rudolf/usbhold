@@ -29,7 +29,8 @@
 #   usbhold deny DEV         the answer no: it stays out until it is plugged in again
 #   usbhold forget ID        a kept keyboard (VID:PID:SERIAL) no longer let in by itself
 #   usbhold json             the state, for rudolfd (GET usb/hold)
-# Events (/run/rudolf/events): usb {"a":"held"|"in"|"ask"|"denied",...}
+# Events (/run/rudolf/events): usb {"a":"held"|"in"|"ask"|"denied",...}; one let in at the unlock carries "held":true and its
+# "name" ("NAME (KIND)", as unlock prints it), for the native desktop's line saying what was let in
 # test hooks (iso/qt/host/usbhold164_t.sh): RUDOLF_TEST_SYS, RUDOLF_TEST_PERSIST, RUDOLF_TEST_RUN, RUDOLF_TEST_INPUT
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 SYS=${RUDOLF_TEST_SYS:-/sys}; USB=$SYS/bus/usb/devices
@@ -105,7 +106,7 @@ askfile() {
 }
 # a device that waits, while the screen is not locked: in, or asked about. Prints "in" or "ask"
 decide() {
-	i=$1; k=$(kind "$i"); hf=; [ -n "$2" ] && hf='"held":true,'
+	i=$1; k=$(kind "$i"); hf=; [ -n "$2" ] && hf="\"held\":true,\"name\":\"$(name "$i") ($k)\","   # (the name: the native desktop's line after the unlock)
 	if [ "$k" = Keyboard ] && asker; then
 		u=$(ident "$i")
 		if kept "$u"; then authorize "$i" && { event "{\"a\":\"in\",$hf\"dev\":\"$i\"}"; [ -n "$hf" ] && announce "$i"; echo in; }; return; fi
