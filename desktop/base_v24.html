@@ -1016,7 +1016,7 @@ ensureWelcome();
    sandbox stays as it is. */
 function frameOwnerRefresh(f){try{if(!f||f.tagName!='IFRAME'||!(f.hasAttribute('srcdoc')||/^\/sp\/[0-9a-f]{32}\//.test(f.getAttribute('src')||''))||!f.hasAttribute('sandbox'))return;
  const m=f.getAttribute('marginwidth');f.setAttribute('marginwidth',m=='1'?'2':'1');if(m==null)f.removeAttribute('marginwidth');else f.setAttribute('marginwidth',m)}catch(e){}}
-document.addEventListener('load',e=>frameOwnerRefresh(e.target),true);
+document.addEventListener('load',e=>{const f=e.target;frameOwnerRefresh(f);for(const ms of [250,1500])setTimeout(()=>{if(f.isConnected)frameOwnerRefresh(f)},ms)},true);
 /* 1.6.3 (Part 20 item 7's follow-up): a web page saved to C: is shown from its own address (/sp/ID/, savedpage63.js), where its own
    scripts run. The frame above is refreshed for it too (it has a src, not a srcdoc: without this its new process could stay on
    "Opening PAGE.HTML…", a white page, as Oracle's pages did in 1.6.0). And what such a page, or a frame inside it, posts to the
