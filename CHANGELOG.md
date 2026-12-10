@@ -17,6 +17,16 @@ Summary: Security hardening: every check run each week and before each beta, a p
   and the back buffer), the X server 46 MB more, inside the plan's 60 MB. The same in QEMU on the newest beta's native desktop
   with five apps open: comp164-check.yml's artifact. The owner's Vivobook and ThinkPad measure decides items 2 to 6. Tests:
   comp164_t.sh (13), comp164_q.py (QEMU).
+- Media Player: **a DVD's subtitles, and a smooth picture on interlaced DVDs** (1.6.4 Part 18, item 4, step 3; the HP desktop's
+  report). The disc bar has *Subtitles* (Off, or each of the title's subtitle tracks by language): the confined reader decodes the
+  disc's own subtitle pictures with the program chain's palette and draws them into the picture at their moments, so the same
+  `<video>` shows them on the three desktops. *Off* still shows what the disc itself forces (a sign, a line in another language),
+  as a DVD player does. A DVD made from video (a camcorder's, a TV recording) is interlaced: its frames were shown combed
+  wherever something moved; the reader now deinterlaces them (FFmpeg's bwdif, only the frames the disc marks interlaced, at the
+  disc's frame rate; a film's progressive frames are untouched), and every frame is made the stream's size, so a disc whose
+  cells change size no longer reaches the encoder in another shape. Costs about 1% of a core more. rudolfd's `discs/link` takes
+  `subs=0..32` (no new request; the confinement lists are unchanged). The disc's menus (libdvdnav) are the next step. Adds
+  nothing to the image: libavfilter was already there for GStreamer's libav plug-in.
 - Security: **a system extension from a file** (1.6.4 Part 2, items 1 and 2: rudolfd's requests, rpk and the checks; Settings'
   "Install from a file…" row on the three desktops is the next step, Freebuff's or track D's). A system extension (a printer's
   filter, a driver) no longer has to wait for the extensions' list: `rpk ext add FILE` (as root; `--yes` for a script, a

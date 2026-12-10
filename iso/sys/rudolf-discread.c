@@ -19,8 +19,11 @@
  *                                        "seconds","audio":[{"n","lang","format","channels"}],"subs":[{"n","lang"}]}],"main"}
  *                                        or {"ok":true,"kind":"audio","tracks":[{"n","seconds","title","performer"}],
  *                                        "title","performer"} (CD-Text, when the disc has it), or {"ok":false,"why"}
- *   rudolf-discread play-dvd T C A       title T from chapter C with its audio track A (1-based; 0: the first), as a WebM
- *                                        stream (VP8 and Opus, which every engine plays: Chromium has no MPEG-2 or AC-3)
+ *   rudolf-discread play-dvd T C A [S]   title T from chapter C with its audio track A (1-based; 0: the first) and its
+ *                                        subtitle track S (1-based; 0 or left out: none, but the disc's FORCED subtitles of the
+ *                                        track in the sound's language still shown, as a DVD player does), as a WebM stream
+ *                                        (VP8 and Opus, which every engine plays: Chromium has no MPEG-2 or AC-3); the
+ *                                        subtitles drawn into the picture, an interlaced picture deinterlaced (step 3)
  *   rudolf-discread play-cd N            the audio CD's track N as WAV (16-bit stereo 44.1 kHz: the disc's own samples)
  *   rudolf-discread confine-test         confined as above, then says who it runs as, tries what it must not do and says
  *                                        what happened (the host test and the QEMU check)
@@ -65,6 +68,9 @@
 #include <libavutil/audio_fifo.h>
 #include <libavutil/opt.h>
 #include <libavutil/channel_layout.h>
+#include <libavfilter/avfilter.h>
+#include <libavfilter/buffersrc.h>
+#include <libavfilter/buffersink.h>
 #include <libswresample/swresample.h>
 #include "rudolf-confine.h"
 #include "rudolf-disc.h"
@@ -535,9 +541,9 @@ static void encode(struct enc *e, AVFrame *f)
 	while (avcodec_receive_packet(e->enc, pk) == 0) write_pkt(e, pk);
 	av_packet_free(&pk);
 }
-static void video_frame(struct enc *e, AVFrame *f)
+static void video_out(struct enc *e, AVFrame *f)
 {
-	int64_t ts = f->best_effort_timestamp;
+	int64_t ts = f->pts;   /* (the decoder's best-effort timestamp, kept through the filter) */
 	if (ts == AV_NOPTS_VALUE) ts = e->last == AV_NOPTS_VALUE ? 0 : e->last + 1;
 	else {
 		if (base_ts == AV_NOPTS_VALUE) base_ts = ts;
@@ -548,6 +554,186 @@ static void video_frame(struct enc *e, AVFrame *f)
 	e->last = ts; f->pts = ts; f->pict_type = AV_PICTURE_TYPE_NONE;
 	encode(e, f);
 }
+/* ---- step 3: an interlaced picture deinterlaced, every picture made the stream's size ----
+   A DVD's picture is often interlaced (video cameras, TV): two fields a 60th of a second apart woven into one frame, which
+   a computer's screen shows combed wherever something moves. FFmpeg's bwdif makes each frame whole again, only where the
+   decoder says the frame is interlaced (a film's progressive frames go through as they are), at the disc's frame rate. The
+   same graph makes every frame the stream's size and pixel format, so a disc whose cells change size (a 352-wide cell after
+   a 720-wide one) never reaches the encoder in another shape. One thread (the confinement allows no other); the graph is
+   made again when the decoder's frames change shape. */
+static AVFilterGraph *FG; static AVFilterContext *FSRC, *FSINK; static int fg_w, fg_h, fg_fmt = -1;
+static void filter_make(struct enc *e, const AVFrame *f)
+{
+	avfilter_graph_free(&FG);
+	FG = avfilter_graph_alloc(); if (!FG) die("out of memory");
+	FG->nb_threads = 1; FG->thread_type = 0;
+	char a[256], g[256];
+	AVRational sar = f->sample_aspect_ratio.num ? f->sample_aspect_ratio : (AVRational){1, 1};
+	snprintf(a, sizeof a, "video_size=%dx%d:pix_fmt=%d:time_base=%d/%d:pixel_aspect=%d/%d", f->width, f->height, f->format,
+		e->in->time_base.num, e->in->time_base.den, sar.num, sar.den);
+	snprintf(g, sizeof g, "bwdif=mode=send_frame:parity=auto:deint=interlaced,scale=%d:%d:flags=bicubic,format=yuv420p", e->enc->width, e->enc->height);
+	if (avfilter_graph_create_filter(&FSRC, avfilter_get_by_name("buffer"), "in", a, NULL, FG) < 0 ||
+	    avfilter_graph_create_filter(&FSINK, avfilter_get_by_name("buffersink"), "out", NULL, NULL, FG) < 0) die("the picture's filter could not start");
+	AVFilterInOut *in = avfilter_inout_alloc(), *outp = avfilter_inout_alloc();
+	if (!in || !outp) die("out of memory");
+	outp->name = av_strdup("in"); outp->filter_ctx = FSRC; outp->pad_idx = 0; outp->next = NULL;
+	in->name = av_strdup("out"); in->filter_ctx = FSINK; in->pad_idx = 0; in->next = NULL;
+	int rc = avfilter_graph_parse_ptr(FG, g, &in, &outp, NULL);
+	avfilter_inout_free(&in); avfilter_inout_free(&outp);
+	if (rc < 0 || avfilter_graph_config(FG, NULL) < 0) die("the picture's filter could not start (deinterlacing)");
+	fg_w = f->width; fg_h = f->height; fg_fmt = f->format;
+}
+
+/* ---- step 3: subtitles drawn into the picture ----
+   A DVD's subtitles are pictures (sub-pictures: up to 4 colours of the program chain's 16, each with its transparency) in
+   the program stream's private stream 1, 0x20 to 0x3f, each with its moment to start and to end. FFmpeg's dvdsub decoder
+   makes them bitmaps (with the palette from the IFO), and they are drawn here into the picture before it is encoded: the
+   page shows one <video>, the same on the three engines. A subtitle shows from its start until its end or the next one's
+   start. A "forced" subtitle (the disc's own: a sign, a line in another language) shows even when the person chose none.
+   Every coordinate and size is the disc's: clipped to the picture. */
+struct sub { int64_t start, end; AVSubtitle s; };
+static struct sub SUBQ[8]; static int nsubq;
+static AVCodecContext *SD; static int sub_id = -1, sub_forced_only; static char sub_palette[16 * 7 + 1];
+static void sub_drop(int i) { avsubtitle_free(&SUBQ[i].s); memmove(SUBQ + i, SUBQ + i + 1, sizeof *SUBQ * (size_t)(nsubq - i - 1)); nsubq--; }
+static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+/* the program chain's palette (each entry 0, Y, Cr, Cb) as the RGB the decoder takes (BT.601, studio range) */
+static void sub_palette_from(const uint32_t pal[16])
+{
+	char *o = sub_palette;
+	for (int i = 0; i < 16; i++) {
+		int y = (pal[i] >> 16) & 0xff, cr = (pal[i] >> 8) & 0xff, cb = pal[i] & 0xff;
+		double Y = 1.164 * (y - 16);
+		int r = clampi((int)(Y + 1.596 * (cr - 128) + .5), 0, 255), g = clampi((int)(Y - 0.392 * (cb - 128) - 0.813 * (cr - 128) + .5), 0, 255);
+		int b = clampi((int)(Y + 2.017 * (cb - 128) + .5), 0, 255);
+		o += sprintf(o, "%s%02x%02x%02x", i ? "," : "", r, g, b);
+	}
+}
+static void sub_open(AVStream *st)
+{
+	const AVCodec *dc = avcodec_find_decoder(AV_CODEC_ID_DVD_SUBTITLE);
+	if (!dc) { note("no decoder for the subtitles: played without them"); sub_id = -1; return; }
+	SD = avcodec_alloc_context3(dc); avcodec_parameters_to_context(SD, st->codecpar); SD->pkt_timebase = st->time_base; SD->thread_count = 1;
+	AVDictionary *o = NULL; if (sub_palette[0]) av_dict_set(&o, "palette", sub_palette, 0);
+	if (avcodec_open2(SD, dc, &o) < 0) { note("the subtitles' decoder could not start: played without them"); avcodec_free_context(&SD); sub_id = -1; }
+	av_dict_free(&o);
+}
+static void rect_free(AVSubtitleRect *r) { if (!r) return; av_freep(&r->data[0]); av_freep(&r->data[1]); av_freep(&r->text); av_freep(&r->ass); av_free(r); }
+static void sub_packet(AVPacket *pk)
+{
+	AVSubtitle s; int got = 0;
+	if (avcodec_decode_subtitle2(SD, &s, &got, pk) < 0 || !got) return;
+	if (s.format != 0 || s.pts == AV_NOPTS_VALUE) { avsubtitle_free(&s); return; }   /* (only bitmaps: a DVD has nothing else) */
+	if (sub_forced_only) {
+		/* (none chosen: only what the disc forces; an ordinary subtitle neither shows nor ends a forced one) */
+		unsigned k = 0;
+		for (unsigned i = 0; i < s.num_rects; i++) { if (s.rects[i]->flags & AV_SUBTITLE_FLAG_FORCED) s.rects[k++] = s.rects[i]; else rect_free(s.rects[i]); }
+		s.num_rects = k;
+		if (!k) { avsubtitle_free(&s); return; }
+	}
+	if (nsubq == 8) sub_drop(0);
+	struct sub *q = &SUBQ[nsubq++]; q->s = s;
+	q->start = s.pts + (int64_t)s.start_display_time * 1000;
+	q->end = s.end_display_time && s.end_display_time < 0x7fffffffu ? s.pts + (int64_t)s.end_display_time * 1000 : INT64_MAX;
+}
+/* the subtitle showing at t (microseconds, the disc's clock): the latest started, until its end; the ones before it dropped */
+static struct sub *sub_at(int64_t t)
+{
+	int cur = -1;
+	for (int i = 0; i < nsubq; i++) if (SUBQ[i].start <= t && (cur < 0 || SUBQ[i].start >= SUBQ[cur].start)) cur = i;
+	if (cur < 0) return NULL;
+	for (int i = nsubq - 1; i >= 0; i--) if (i != cur && SUBQ[i].start <= SUBQ[cur].start) { sub_drop(i); if (i < cur) cur--; }
+	if (t >= SUBQ[cur].end) { sub_drop(cur); return NULL; }
+	return SUBQ[cur].s.num_rects ? &SUBQ[cur] : NULL;
+}
+/* one bitmap drawn into a YUV 4:2:0 frame; (sw, sh) the size of the picture its coordinates are in (the decoder's frame) */
+static void sub_draw(AVFrame *f, const AVSubtitleRect *r, int sw, int sh)
+{
+	if (r->type != SUBTITLE_BITMAP || r->w <= 0 || r->h <= 0 || !r->data[0] || !r->data[1] || sw <= 0 || sh <= 0) return;
+	if (r->nb_colors < 1 || r->nb_colors > 256 || r->linesize[0] < r->w) return;
+	uint8_t Y[256], U[256], Vv[256], A[256];
+	const uint32_t *pal = (const uint32_t *)r->data[1];
+	for (int i = 0; i < r->nb_colors; i++) {
+		uint32_t c = pal[i]; int R = (c >> 16) & 0xff, G = (c >> 8) & 0xff, B = c & 0xff;
+		A[i] = (uint8_t)(c >> 24);
+		Y[i] = (uint8_t)clampi((int)(16 + 0.257 * R + 0.504 * G + 0.098 * B + .5), 16, 235);
+		U[i] = (uint8_t)clampi((int)(128 - 0.148 * R - 0.291 * G + 0.439 * B + .5), 16, 240);
+		Vv[i] = (uint8_t)clampi((int)(128 + 0.439 * R - 0.368 * G - 0.071 * B + .5), 16, 240);
+	}
+	/* the frame's pixels the rectangle covers, each mapped back to the bitmap's (nearest: the frame may be another size) */
+	int x0 = clampi((int)((int64_t)r->x * f->width / sw), 0, f->width), x1 = clampi((int)(((int64_t)r->x + r->w) * f->width / sw), 0, f->width);
+	int y0 = clampi((int)((int64_t)r->y * f->height / sh), 0, f->height), y1 = clampi((int)(((int64_t)r->y + r->h) * f->height / sh), 0, f->height);
+	for (int y = y0; y < y1; y++) {
+		int by = (int)((int64_t)y * sh / f->height) - r->y; if (by < 0 || by >= r->h) continue;
+		const uint8_t *src = r->data[0] + (size_t)by * (size_t)r->linesize[0];
+		uint8_t *py = f->data[0] + (size_t)y * (size_t)f->linesize[0];
+		uint8_t *pu = f->data[1] + (size_t)(y >> 1) * (size_t)f->linesize[1], *pv = f->data[2] + (size_t)(y >> 1) * (size_t)f->linesize[2];
+		for (int x = x0; x < x1; x++) {
+			int bx = (int)((int64_t)x * sw / f->width) - r->x; if (bx < 0 || bx >= r->w) continue;
+			int c = src[bx]; if (c >= r->nb_colors) continue;
+			int a = A[c]; if (!a) continue;
+			py[x] = (uint8_t)((py[x] * (255 - a) + Y[c] * a + 127) / 255);
+			if (!(y & 1) && !(x & 1)) {   /* (each chroma sample once: from its top-left luma sample) */
+				pu[x >> 1] = (uint8_t)((pu[x >> 1] * (255 - a) + U[c] * a + 127) / 255);
+				pv[x >> 1] = (uint8_t)((pv[x >> 1] * (255 - a) + Vv[c] * a + 127) / 255);
+			}
+		}
+	}
+}
+/* The pictures wait here a little before their subtitle is drawn: a program stream carries a picture up to about a second
+   before its time (the decoder's buffer), and a subtitle only just before its own, so the subtitle for a picture is read
+   after it. A picture goes on once the stream read is a second past it (DEMUX_US: the latest packet's time), or at the end;
+   at most 90 wait (3 s), and at most 128 MB of them (a disc whose clock jumps back from cell to cell lets them go sooner). */
+static AVFrame *PICQ[90]; static int npicq; static int64_t demux_us = AV_NOPTS_VALUE;
+/* (at most 90 pictures, and at most 128 MB of them: the stream's size decides, never the disc) */
+static int picq_max(const struct enc *e) { int64_t b = (int64_t)e->enc->width * e->enc->height * 3 / 2; int m = b > 0 ? (int)((128LL << 20) / b) : 90; return m < 1 ? 1 : m > 90 ? 90 : m; }
+static void pictures_out(struct enc *e, int all)
+{
+	while (npicq) {
+		AVFrame *o = PICQ[0];
+		int64_t t = o->pts == AV_NOPTS_VALUE ? AV_NOPTS_VALUE : av_rescale_q(o->pts, e->in->time_base, AV_TIME_BASE_Q);
+		if (!all && npicq < picq_max(e) && t != AV_NOPTS_VALUE && demux_us != AV_NOPTS_VALUE && demux_us < t + AV_TIME_BASE) break;
+		intptr_t shape = (intptr_t)o->opaque; o->opaque = NULL;
+		int sw = shape ? (int)(shape >> 16) : o->width, sh = shape ? (int)(shape & 0xffff) : o->height;
+		if (SD && t != AV_NOPTS_VALUE) {
+			struct sub *s = sub_at(t);
+			if (s && av_frame_make_writable(o) >= 0) for (unsigned i = 0; i < s->s.num_rects; i++) sub_draw(o, s->s.rects[i], sw, sh);
+		}
+		video_out(e, o); av_frame_free(&o);
+		memmove(PICQ, PICQ + 1, sizeof *PICQ * (size_t)--npicq);
+	}
+}
+/* a decoded picture (NULL: the end): deinterlaced and sized by the filter, its subtitle drawn, encoded */
+static void video_frame(struct enc *e, AVFrame *f)
+{
+	if (f) {
+		f->pts = f->best_effort_timestamp;
+		/* (the picture's first moment, which the sound's start is measured against: taken here, as the picture is decoded,
+		   since the pictures then wait for their subtitles while the sound goes on) */
+		if (base_ts == AV_NOPTS_VALUE && f->pts != AV_NOPTS_VALUE) base_ts = f->pts;
+		if (!FG || f->width != fg_w || f->height != fg_h || f->format != fg_fmt) {
+			if (f->width < 16 || f->height < 16 || f->width > 4096 || f->height > 4096) return;   /* (a shape no DVD has: skipped) */
+			if (FG) video_frame(e, NULL);   /* (the shape changed: what the old graph holds goes out first) */
+			filter_make(e, f);
+		}
+	}
+	if (!FG) return;
+	/* (the size the subtitles' coordinates are in: a DVD's full picture, 720 wide and 480 or 576 high, whatever the picture's
+	   own size: a 352- or 704-wide title's subtitles are placed in 720's coordinates; a 240- or 288-high picture is half) */
+	intptr_t shape = (intptr_t)720 << 16 | (fg_h == 240 || fg_h == 288 ? fg_h * 2 : fg_h);
+	if (av_buffersrc_add_frame_flags(FSRC, f, AV_BUFFERSRC_FLAG_KEEP_REF) < 0) die("the picture could not be filtered");
+	AVRational ftb = av_buffersink_get_time_base(FSINK);   /* (bwdif counts in half the input's units, for its field rate) */
+	for (;;) {
+		AVFrame *o = av_frame_alloc(); if (!o) die("out of memory");
+		if (av_buffersink_get_frame(FSINK, o) < 0) { av_frame_free(&o); break; }
+		if (o->pts != AV_NOPTS_VALUE) o->pts = av_rescale_q(o->pts, ftb, e->in->time_base);
+		o->opaque = (void *)shape;
+		if (npicq >= picq_max(e)) pictures_out(e, 0);
+		PICQ[npicq++] = o;
+		pictures_out(e, 0);
+	}
+	if (!f) avfilter_graph_free(&FG);
+}
+
 static AVAudioFifo *FIFO; static SwrContext *SWR; static AVChannelLayout swr_in; static int swr_fmt = -1, swr_rate; static int64_t a_samples = AV_NOPTS_VALUE, a_skip;
 static void audio_flush(struct enc *e, int all)
 {
@@ -593,7 +779,7 @@ static void audio_frame(struct enc *e, AVFrame *f)
 	if (a_skip > 0) { int k = av_audio_fifo_size(FIFO) < a_skip ? av_audio_fifo_size(FIFO) : (int)a_skip; av_audio_fifo_drain(FIFO, k); a_skip -= k; }
 	audio_flush(e, 0);
 }
-static int do_play_dvd(int t, int ch, int an)
+static int do_play_dvd(int t, int ch, int an, int sn)
 {
 	dvd_reader_t *d = dvd_open(); if (!d) die("the disc is not a DVD-Video");
 	ifo_handle_t *vmg = ifoOpen(d, 0);
@@ -618,6 +804,24 @@ static int do_play_dvd(int t, int ch, int an)
 				want_id = f == 0 ? 0x80 + phys : f == 6 ? 0x88 + phys : f == 4 ? 0xa0 + phys : f == 2 || f == 3 ? 0x1c0 + phys : -1;
 			}
 		}
+		/* the subtitle track: the one chosen, or (none chosen) the one in the sound's language, else the first, for its
+		   forced subtitles only; its stream on the disc by the picture's shape (16:9's own, or 4:3's) */
+		int ns = pg && v->vtsi_mat ? v->vtsi_mat->nr_of_vts_subp_streams : 0;
+		if (ns > 32) ns = 32;
+		if (sn > ns) die("the title has no subtitle track %d", sn);
+		int track = sn;
+		if (!sn && ns) {
+			uint16_t al = v->vtsi_mat->nr_of_vts_audio_streams ? v->vtsi_mat->vts_audio_attr[an >= 1 && an <= 8 && an <= v->vtsi_mat->nr_of_vts_audio_streams ? an - 1 : 0].lang_code : 0;
+			track = 1;
+			for (int s = 1; s <= ns; s++) if (al && v->vtsi_mat->vts_subp_attr[s - 1].lang_code == al) { track = s; break; }
+			sub_forced_only = 1;
+		}
+		if (pg && track >= 1 && (pg->subp_control[track - 1] & 0x80000000u)) {
+			uint32_t sc = pg->subp_control[track - 1];
+			int wide = v->vtsi_mat->vts_video_attr.display_aspect_ratio == 3;
+			sub_id = 0x20 + (int)(wide ? (sc >> 16) & 0x1f : (sc >> 24) & 0x1f);
+			uint32_t pal[16]; memcpy(pal, pg->palette, sizeof pal); sub_palette_from(pal);   /* (pgc_t is packed) */
+		} else if (sn) note("subtitle track %d is not in this title's program chain: played without it", sn);
 		if (v) ifoClose(v);
 	}
 
@@ -680,6 +884,23 @@ static int do_play_dvd(int t, int ch, int an)
 	av_dict_free(&mo);
 	AVPacket *pk = av_packet_alloc(); AVFrame *fr = av_frame_alloc();
 	while (av_read_frame(ic, pk) >= 0) {
+		/* (the subtitles' stream may first appear well into the title: the demuxer adds it when its first packet comes) */
+		if (sub_id >= 0 && pk->stream_index >= 0 && (unsigned)pk->stream_index < ic->nb_streams) {
+			AVStream *st = ic->streams[pk->stream_index];
+			if (st->id == sub_id && st->codecpar->codec_id == AV_CODEC_ID_DVD_SUBTITLE) {
+				if (!SD) sub_open(st);
+				if (SD) sub_packet(pk);
+				av_packet_unref(pk); continue;
+			}
+		}
+		/* (how far the stream has been read: the pictures waiting for their subtitles go on a second behind it) */
+		if (pk->stream_index >= 0 && (unsigned)pk->stream_index < ic->nb_streams) {
+			int64_t ts = pk->dts != AV_NOPTS_VALUE ? pk->dts : pk->pts;
+			if (ts != AV_NOPTS_VALUE) {
+				int64_t us = av_rescale_q(ts, ic->streams[pk->stream_index]->time_base, AV_TIME_BASE_Q);
+				if (demux_us == AV_NOPTS_VALUE || us > demux_us || us < demux_us - 10 * (int64_t)AV_TIME_BASE) demux_us = us;
+			}
+		}
 		struct enc *e = pk->stream_index == vi ? &E[0] : pk->stream_index == ai ? &E[1] : NULL;
 		if (e && avcodec_send_packet(e->dec, pk) >= 0)
 			while (avcodec_receive_frame(e->dec, fr) == 0) { if (e == &E[0]) video_frame(e, fr); else audio_frame(e, fr); av_frame_unref(fr); }
@@ -689,6 +910,7 @@ static int do_play_dvd(int t, int ch, int an)
 		struct enc *e = &E[i]; if (!e->dec || (i == 1 && ai < 0)) continue;
 		avcodec_send_packet(e->dec, NULL);
 		while (avcodec_receive_frame(e->dec, fr) == 0) { if (i == 0) video_frame(e, fr); else audio_frame(e, fr); av_frame_unref(fr); }
+		if (i == 0) { video_frame(e, NULL); pictures_out(e, 1); }   /* (the filter's last pictures, and every one still waiting) */
 		if (i == 1) audio_flush(e, 1);
 		encode(e, NULL);
 	}
@@ -745,11 +967,11 @@ static int num(const char *s, int lo, int hi)
 int main(int argc, char **argv)
 {
 	signal(SIGPIPE, SIG_IGN);
-	if (argc < 2) { fprintf(stderr, "usage: rudolf-discread info | play-dvd TITLE CHAPTER AUDIO | play-cd TRACK | confine-test   (the drive on descriptor 3)\n"); return 2; }
+	if (argc < 2) { fprintf(stderr, "usage: rudolf-discread info | play-dvd TITLE CHAPTER AUDIO [SUBTITLES] | play-cd TRACK | confine-test   (the drive on descriptor 3)\n"); return 2; }
 	const char *op = argv[1];
-	int t = 0, c = 0, a = 0;
+	int t = 0, c = 0, a = 0, sb = 0;
 	if (!strcmp(op, "info") || !strcmp(op, "confine-test")) { if (argc != 2) die("too many arguments"); }
-	else if (!strcmp(op, "play-dvd")) { if (argc != 5) die("play-dvd TITLE CHAPTER AUDIO"); t = num(argv[2], 1, 99); c = num(argv[3], 1, 999); a = num(argv[4], 0, 8); }
+	else if (!strcmp(op, "play-dvd")) { if (argc != 5 && argc != 6) die("play-dvd TITLE CHAPTER AUDIO [SUBTITLES]"); t = num(argv[2], 1, 99); c = num(argv[3], 1, 999); a = num(argv[4], 0, 8); if (argc == 6) sb = num(argv[5], 0, 32); }
 	else if (!strcmp(op, "play-cd")) { if (argc != 3) die("play-cd TRACK"); t = num(argv[2], 1, 99); }
 	else die("unknown request: %s", op);
 	struct stat st;
@@ -764,6 +986,6 @@ int main(int argc, char **argv)
 	confine();
 	if (!strcmp(op, "info")) return do_info();
 	if (!strcmp(op, "play-cd")) return do_play_cd(t);
-	if (!strcmp(op, "play-dvd")) return do_play_dvd(t, c, a);
+	if (!strcmp(op, "play-dvd")) return do_play_dvd(t, c, a, sb);
 	return do_confine_test();
 }

@@ -17,7 +17,7 @@
  *   GET discs/info?dev=srN    the reader's account of the disc: a DVD-Video's titles (chapters, angles, length, audio and
  *                             subtitle tracks, the main title, whether it is protected) or an audio CD's tracks (length,
  *                             CD-Text's titles and performers); 409 with why when it can be neither
- *   POST discs/link?dev=srN&title=T&chapter=C&audio=A | &track=N
+ *   POST discs/link?dev=srN&title=T&chapter=C&audio=A[&subs=S] | &track=N   (S: the subtitle track, 0 none; 1.6.4 Part 18 step 3)
  *                             a link the media player's <video> or <audio> can use: {"ok":true,"url":"/dsc/ID","type"}
  *                             (128 random bits; at most DSC_MAX of them, the oldest let go; gone at the next start)
  *   /dsc/ID                   (no token, as Downloads' /dlf/ links; the desktop's processes only, as the page) the stream:
@@ -103,15 +103,15 @@ static void disc_info(struct req *r, const char *dev)
 }
 static void disc_link(struct req *r, const char *dev)
 {
-	char *ts = qparam(r->query, "title"), *cs = qparam(r->query, "chapter"), *as = qparam(r->query, "audio"), *ks = qparam(r->query, "track");
+	char *ts = qparam(r->query, "title"), *cs = qparam(r->query, "chapter"), *as = qparam(r->query, "audio"), *ks = qparam(r->query, "track"), *ss = qparam(r->query, "subs");
 	char line[64]; const char *type;
 	if (ks && *ks) {
 		int k = disc_num(ks, 1, 99); if (k < 0) { reply_err(r->fd, 400, "bad track"); return; }
 		snprintf(line, sizeof line, "%s play-cd %d\n", dev, k); type = "audio/wav";
 	} else {
-		int t = disc_num(ts, 1, 99), c = cs && *cs ? disc_num(cs, 1, 999) : 1, a = as && *as ? disc_num(as, 0, 8) : 0;
-		if (t < 0 || c < 0 || a < 0) { reply_err(r->fd, 400, "bad title, chapter or audio track"); return; }
-		snprintf(line, sizeof line, "%s play-dvd %d %d %d\n", dev, t, c, a); type = "video/webm";
+		int t = disc_num(ts, 1, 99), c = cs && *cs ? disc_num(cs, 1, 999) : 1, a = as && *as ? disc_num(as, 0, 8) : 0, sb = ss && *ss ? disc_num(ss, 0, 32) : 0;
+		if (t < 0 || c < 0 || a < 0 || sb < 0) { reply_err(r->fd, 400, "bad title, chapter, audio or subtitle track"); return; }
+		snprintf(line, sizeof line, "%s play-dvd %d %d %d %d\n", dev, t, c, a, sb); type = "video/webm";
 	}
 	mkdir(DSC_DIR, 0700);
 	/* at most DSC_MAX links: the oldest let go */
@@ -137,13 +137,15 @@ static void disc_stream(struct req *r, const char *id)
 	if (strlen(id) != 32 || strspn(id, "0123456789abcdef") != 32) { reply_err(r->fd, 404, "not found"); return; }
 	char lf[128]; snprintf(lf, sizeof lf, DSC_DIR "/%s", id);
 	char *l = slurp(lf, NULL); if (!l) { reply_err(r->fd, 404, "not found"); return; }
-	char dev[8] = "", op[12] = ""; int a1 = 0, a2 = 0, a3 = 0;
-	int n = sscanf(l, "%7s %11s %d %d %d", dev, op, &a1, &a2, &a3); free(l);
-	char s1[8], s2[8], s3[8]; snprintf(s1, sizeof s1, "%d", a1); snprintf(s2, sizeof s2, "%d", a2); snprintf(s3, sizeof s3, "%d", a3);
-	const char *av[8] = { "drives", "disc-read", dev, op, s1, NULL }; const char *type;
+	char dev[8] = "", op[12] = ""; int a1 = 0, a2 = 0, a3 = 0, a4 = 0;
+	int n = sscanf(l, "%7s %11s %d %d %d %d", dev, op, &a1, &a2, &a3, &a4); free(l);
+	char s1[8], s2[8], s3[8], s4[8]; snprintf(s1, sizeof s1, "%d", a1); snprintf(s2, sizeof s2, "%d", a2); snprintf(s3, sizeof s3, "%d", a3); snprintf(s4, sizeof s4, "%d", a4);
+	const char *av[9] = { "drives", "disc-read", dev, op, s1, NULL }; const char *type;
 	if (!disc_dev_ok(dev)) { reply_err(r->fd, 404, "not found"); return; }
 	if (!strcmp(op, "play-cd") && n == 3 && a1 >= 1 && a1 <= 99) type = "audio/wav";
-	else if (!strcmp(op, "play-dvd") && n == 5 && a1 >= 1 && a1 <= 99 && a2 >= 1 && a2 <= 999 && a3 >= 0 && a3 <= 8) { av[5] = s2; av[6] = s3; av[7] = NULL; type = "video/webm"; }
+	else if (!strcmp(op, "play-dvd") && (n == 5 || n == 6) && a1 >= 1 && a1 <= 99 && a2 >= 1 && a2 <= 999 && a3 >= 0 && a3 <= 8 && a4 >= 0 && a4 <= 32) {
+		av[5] = s2; av[6] = s3; av[7] = n == 6 ? s4 : NULL; av[8] = NULL; type = "video/webm";
+	}
 	else { reply_err(r->fd, 404, "not found"); return; }
 	/* (read from the start only: the page's first request asks bytes=0-, and a seek in the stream cannot be answered) */
 	if (r->range[0] && strncmp(r->range, "bytes=0-", 8)) { const char h[] = "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"; send_all(r->fd, h, sizeof h - 1); return; }
