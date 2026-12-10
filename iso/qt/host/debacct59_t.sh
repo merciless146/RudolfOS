@@ -60,6 +60,9 @@ ok "...Debian was started for that user (kept beside its process id)" "$([ "$(ca
 o=$($R apps 2>&1); mkdir -p $A/.local/share/applications; printf '[Desktop Entry]\nType=Application\nName=Ann Tool\nExec=sh\n' > $A/.local/share/applications/anntool.desktop
 o=$($R apps 2>&1)
 ok "4. the launchers Wine makes in the home folder are the account's (read from its folder)" "$(echo "$o" | grep -q '"name":"Ann Tool"' && echo 1)" "$o"
+printf '[Desktop Entry]\nVersion=1.0\nType=Application\nName=Rudolf OS\nExec=/opt/chromium/chrome --class=RudolfOracle --user-data-dir=/home/rudolf/.rudolf-oracle --profile-directory=Default --app-id=dkcongngeackhelfknejpgiafglphpej\n' > $A/.local/share/applications/chrome-dkcongngeackhelfknejpgiafglphpej-Default.desktop
+o=$($R apps 2>&1)
+ok "4b. (1.6.4) the launchers Rudolf OS's own Chromium makes for its web apps (the desktop's, Oracle's sites) are not listed as Linux apps" "$(echo "$o" | grep -q '"name":"Ann Tool"' && ! echo "$o" | grep -q '"name":"Rudolf OS"' && echo 1)" "$o"
 # signed out, as rudolfd's home_unbind: the session's environment gone, then rebind
 pkill -u 1001 sleep 2>/dev/null; rm -f /run/rudolf/acct-session.env /run/rudolf/home-session; $R rebind 2>&1
 ok "5. signed out: Debian stops (nothing of it keeps the account's folder in use)" "$([ ! -e /run/rudolf/debian/init.pid ] && ! kill -0 $K 2>/dev/null && echo 1)" "$(ls /run/rudolf/debian)"
