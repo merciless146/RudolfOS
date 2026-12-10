@@ -39,4 +39,4 @@ async function savedPageOpen(t,p,fr,still,say){
   if(!b||b.size>SP_FILE||total+b.size>SP_ALL){if(rel==me){say('Its scripts could not be started: the page is too large.');return false}continue}
   try{await rd('oracle/saved/put?id='+j.id+'&path='+encodeURIComponent(rel),{method:'POST',body:b});total+=b.size;n++}catch(e){if(rel==me){say('Its scripts could not be started: '+e.message);return false}}}
  if(!still())return false;
- fr.removeAttribute('srcdoc');fr.setAttribute('sandbox','allow-scripts');fr.setAttribute('allow','');fr.src=j.url+me.split('/').map(encodeURIComponent).join('/');return true}
+ fr.setAttribute('sandbox','allow-scripts');fr.setAttribute('allow','');fr.src=j.url+me.split('/').map(encodeURIComponent).join('/');fr.removeAttribute('srcdoc');return true}
