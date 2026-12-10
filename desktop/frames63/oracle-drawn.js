@@ -1,0 +1,1 @@
+(function(){var s=0;function go(){if(s)return;s=1;requestAnimationFrame(function(){requestAnimationFrame(function(){parent.postMessage({drawn:1},'*')})})}if(document.readyState=='complete')go();else addEventListener('load',go)})()
