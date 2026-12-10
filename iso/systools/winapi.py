@@ -223,7 +223,6 @@ ASKED_BY_NONE = {
     'discs/toc': '1.6.4 Part 18: the disc\'s table of contents; no window asks for it on its own yet (the viewer reads discs/* through discs/info)',
     'debian/winefolder': "1.6.4 Part 9, item 6: change the folders each Windows program may use (rudolf-debian winefolder); its Settings rows are not built yet",
     'debian/winefolders': '(as debian/winefolder: the list)',
-    'usb/hold': "1.6.4 Part 13, items 1 and 2: the held devices and the keyboard question; the question's dialog (Freebuff's half) is not built yet",
     'ai/load': 'the QEMU update test (iso/qt/upd_t.py) and root; no window',
     'ai/settings': 'the QEMU update test (iso/qt/upd_t.py) and root; no window',
     'debian/settings': 'rudolf-debian (root, iso/sys/rudolf-debian.c)',
