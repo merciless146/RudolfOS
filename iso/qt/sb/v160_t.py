@@ -192,12 +192,15 @@ try:
     #  /usr/bin/rudolf-native, and either mount can fail just as quietly, leaving the release's own page and shell in place while the
     #  cases below report this tree's behaviour. The shell is judged from what actually runs -- the process's own /proc/<pid>/exe --
     #  and the page from the bytes at the path the desktop loads, so nothing here trusts the mounts' exit statuses.)
-    o = sh("N=/tmp/fx/rudolf-native; P=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk' | head -1); X=$(readlink /proc/$P/exe 2>/dev/null); "
-           "echo shell-pid=$P exe=$X launched-from=$(readlink -f /usr/bin/rudolf-native); "
-           "case \"$X\" in /tmp/fx/*) S=1;; *) S=0;; esac; "   # (a copy with the same bytes elsewhere is not the fix disk's file)
-           "if [ $S = 1 ] && cmp -s $N \"$X\"; then echo shell=the-fix-disk sha=$(sha256sum \"$X\" | cut -c1-16); "
+    o = sh("N=/tmp/fx/rudolf-native; T=/usr/bin/rudolf-native; P=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk' | head -1); X=$(readlink /proc/$P/exe 2>/dev/null); "
+           "echo shell-pid=$P exe=$X launched-from=$(readlink -f $T); "
+           # (the shell's own file, /proc/<pid>/exe, against the fix disk's, and the bind over $T that put the wrapper there: the
+           #  same two witnesses as the page's. The path alone would say nothing -- a mount that did not take leaves the release's)
+           "if [ -n \"$X\" ] && grep -q \" $T \" /proc/mounts && cmp -s $N /proc/$P/exe; then "
+           "echo shell=the-fix-disk sha=$(sha256sum /proc/$P/exe | cut -c1-16) mounts=$(grep -c \" $T \" /proc/mounts); "
            "else echo shell=NOT-THE-FIX-DISK; [ -z \"$X\" ] && echo no-rudolf-native-process-under-kiosk-found; "
-           "[ -n \"$X\" ] && { echo exe=$X not-from-the-fix-disk; sha256sum $N \"$X\" 2>&1; }; ls -l /usr/bin/rudolf-native 2>&1; fi; "
+           "echo mounts=$(grep -c \" $T \" /proc/mounts); [ -n \"$X\" ] && { echo exe=$X; sha256sum $N /proc/$P/exe 2>&1; }; "
+           "ls -l $T $N 2>&1; fi; "
            "M=/tmp/fx/index.html; W=$(cat /tmp/wwwpath 2>/dev/null); [ -n \"$W\" ] || W=/usr/share/rudolf/www; F=0; "
            "for T in $W/index.html /usr/share/rudolf/www/index.html; do [ -f \"$T\" ] && grep -q \" $T \" /proc/mounts && cmp -s $M \"$T\" && { echo page=the-fix-disk path=$T sha=$(sha256sum \"$T\" | cut -c1-16); F=1; break; }; done; "
            "[ $F = 0 ] && { echo page=NOT-THE-FIX-DISK; echo mounts=$(grep -c 'index.html' /proc/mounts); ls -l $M $W/index.html /usr/share/rudolf/www/index.html 2>&1; sha256sum $M $W/index.html 2>&1; }", 60, True)
