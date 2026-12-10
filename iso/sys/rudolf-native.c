@@ -9237,7 +9237,7 @@ static void usbq_answer(GtkButton *b, gpointer d)
 {
 	(void)b; if (!usbq_dev_ok(USBQ_DEV)) { usbq_hide(); return; }
 	gtk_container_foreach(GTK_CONTAINER(USBQB), (GtkCallback)gtk_widget_set_sensitive, GINT_TO_POINTER(FALSE));
-	char q[96]; snprintf(q, sizeof q, "/api/usb/hold/%s?dev=%s", (const char *)d, USBQ_DEV); GByteArray *o = NULL; int c = http("POST", q, NULL, 0, &o);
+	char q[96]; if (!strcmp((const char *)d, "allow")) snprintf(q, sizeof q, "/api/usb/hold/allow?dev=%s", USBQ_DEV); else snprintf(q, sizeof q, "/api/usb/hold/deny?dev=%s", USBQ_DEV);   /* (each request written out: winapi.py lists them) */ GByteArray *o = NULL; int c = http("POST", q, NULL, 0, &o);
 	if (c != 200 && c != 409) { JV *v = o ? jparse((char *)o->data) : NULL; char m[200] = ""; jstr(v, "error", m, sizeof m); jfree(v);
 		toast_text("USB devices", m[0] ? m : "The answer was not taken.", 5000); }   /* (409: no longer asked, it was unplugged: nothing to say) */
 	if (o) g_byte_array_free(o, TRUE);
