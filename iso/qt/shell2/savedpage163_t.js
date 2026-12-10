@@ -86,6 +86,17 @@ const OTHER = `<!doctype html><title>Other</title><p>other page</p>`;
   ok('6. only the page and the files beside it named for it went to rudolfd (not NOTES.TXT, not another folder of C:)', files.some(([d, l]) => l == '.acct,.used,page.html,page_files') && files.every(([d, l]) => !/notes|outside|secret/.test(l) || /other\.html/.test(l)), files);
   ok('7. nothing reached the desktop\'s address but the frames\' own files (no API call without the token, no leak)', !hits.some(h => /^desk|^api/.test(h)), hits);
   ok('7. ...and only its own folder was asked for under /sp/', sp.every(u => u.startsWith(otherUrl) || /^\/sp\/[0-9a-f]{32}\/(page\.html|page_files\/app\.js|page_files\/data\.json)$/i.test(u)), sp);
+  // 1.6.4: a saved page that has drawn says so (frames63/oracle-drawn.js) and is left as it is; one that never draws (here: its own
+  // script stops requestAnimationFrame, as a page whose process never draws) is loaded again 2.5 s after it loads, at most twice
+  const drawnOk = await p.evaluate(() => { const f = [...document.querySelectorAll('.win.oracle iframe')].find(f => /page\.html$/.test(f.src)); return f ? [f._spDrawn, f._spTries] : null });
+  ok('9. (1.6.4) a saved page that has drawn says so, and is not loaded again', drawnOk && drawnOk[0] === 1 && drawnOk[1] === 0 && sp.filter(u => /page\.html$/.test(u)).length == 1, [drawnOk, sp.filter(u => /page\.html$/.test(u))]);
+  await p.evaluate(() => { fs['C:'].SAVED['STUCK.HTML'] = '<!doctype html><title>Stuck</title><script>window.requestAnimationFrame=function(){return 0};setInterval(function(){parent.postMessage({probe164:1},"*")},50)<\/script><p>never draws</p>'; browser('file:///C:/SAVED/STUCK.HTML') });
+  await p.waitForTimeout(11000);
+  const st = await p.evaluate(() => { const f = [...document.querySelectorAll('.win.oracle iframe')].find(f => /stuck\.html$/.test(f.src)); return f ? [f._spDrawn, f._spTries] : null });
+  ok('9. ...one that never says so is loaded again, at most twice (three loads in all)', st && st[0] === 0 && st[1] === 2 && sp.filter(u => /stuck\.html$/.test(u)).length == 3, [st, sp.filter(u => /stuck\.html$/.test(u))]);
+  const other = await p.evaluate(() => new Promise(r => { let got = 0; const h = e => { if (e.data && e.data.probe164) got = 1 }; addEventListener('message', h);
+    setTimeout(() => { removeEventListener('message', h); r(got) }, 600) }));
+  ok('9. ...and the desktop still takes nothing else from a saved page (only its drawn, tel: and hover messages)', other === 0);
   ok('8. the desktop\'s own policy reported nothing', !reps.length, reps.map(x => [x['effective-directive'], x['blocked-uri']]));
   await b.close(); srv.close(); net.close(); fs.rmSync(T, {recursive: true, force: true});
   console.log(R.filter(Boolean).length + '/' + R.length + ' passed'); process.exit(R.every(Boolean) ? 0 : 1);
