@@ -24,6 +24,8 @@
 #   DIR/stats-on, DIR/shell.json, DIR/lsync.json   (1.6.0) stats answered; the shell's state; the pages' last lsync copy
 #   DIR/health-on, DIR/system.json, DIR/sleep-ms   (1.6.0, hwcnative160_t.sh) the health log, the system's answer, sleep as rudolfd's
 #   DIR/drop-fix       (when there, 1.6.1) fixtures/dropapi.c's command line: desktop/dropped answered by rudolfd's own code
+#   DIR/procs-fix      (when there, 1.6.4 Part 6 item 3) fixtures/procs164.c's command line: processes answered by rudolfd's own
+#                      code (its "pages" and "oframes"), so a tab's tooltip's memory is the daemon's own reply
 #   DIR/lxprog-fix     (when there, 1.6.2) fixtures/lxprogapi.c's command line: portal/progress answered by rudolfd's own code
 #   DIR/portal/        (when there, 1.6.0) the Rudolf portal's requests: req/ID.json listed by portal/poll; portal/answer writes
 #                      resp/ID.json, removes the request and adds "ID ANSWER" to portal/answers
@@ -265,6 +267,14 @@ class H(http.server.BaseHTTPRequestHandler):
             try: body = open(raw, 'rb').read(); os.unlink(raw)
             except OSError: body = b''
             return self.send(code, body, 'application/octet-stream' if code == 200 else 'application/json')
+        # (1.6.4 Part 6, item 3) rudolfd's own processes reply (fixtures/procs164.c, compiled from rudolfd.c: each page's and each of
+        # Oracle's tabs' memory, "pages" and "oframes"), its command line in DIR/procs-fix; the body as it is, so the tooltip's
+        # memory on Native comes from the real pair, rudolf-launch's trace and the daemon's own reply
+        if w == 'processes' and rd('procs-fix'):
+            import subprocess
+            o = subprocess.run(rd('procs-fix').decode().strip().split('\t') + ['-serve', 'GET %s?%s' % (w, q)], capture_output=True, timeout=60).stdout.decode('latin-1')
+            st, _, body = o.strip().partition('|'); sp = st.split(); code = int(sp[1]) if len(sp) > 1 and sp[1].isdigit() else 500
+            return self.send(code, body, 'application/json')
         # (1.5.9, plan 16.2) Standard's Tor windows: rudolfd's own torwin/* (fixtures/torwinapi.c, its path in DIR/torwin-fix)
         if w.startswith('torwin/') and rd('torwin-fix'):
             import subprocess

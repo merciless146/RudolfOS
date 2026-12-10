@@ -53,6 +53,11 @@ if command -v pulseaudio >/dev/null && command -v pactl >/dev/null; then mkdir -
 	pactl info >/dev/null 2>&1 && echo $REPO/iso/sys/root/usr/lib/rudolf/hotkey > $D/hotkey; fi
 # rudolf-display, for the devlink's screenshot (rudolfd's /api/screenshot: rudolf-display --shot)
 L=/usr/lib/x86_64-linux-gnu; gcc -O2 -w -o $T/rdisp $REPO/iso/sys/rudolf-display.c -I$REPO/iso/sys -lX11 $L/libXtst.so.6 $L/libXfixes.so.3 $L/libXrandr.so.2 -lm 2>>$T/cc || { echo "FAIL build rudolf-display"; exit 1; }
+# (1.6.4 Part 6, item 3) rudolfd's own processes reply, compiled from rudolfd.c as the other fixtures are: the page's /api/processes
+# is answered by the daemon's own api_processes (each page's memory, and "oframes": Oracle's own Chromium's tabs as its
+# rudolf-launch wrote them), so the tab's tooltip on Native is checked end to end rather than against a made-up reply
+gcc -O1 -w -o $T/procs164 $REPO/iso/qt/host/fixtures/procs164.c -lz 2>>$T/cc || { cat $T/cc; echo "FAIL build procs164"; exit 1; }
+mkdir -p /run/user/1000 && echo $T/procs164 > $D/procs-fix
 # (a window's place on the screen)
 printf '%s\n' '#include <X11/Xlib.h>' '#include <stdio.h>' '#include <stdlib.h>' 'int main(int c,char**v){Display*d=XOpenDisplay(0);int x,y;Window k;if(!d||c<2)return 1;XTranslateCoordinates(d,strtoul(v[1],0,0),DefaultRootWindow(d),0,0,&x,&y,&k);printf("%d %d\n",x,y);return 0;}' > $T/xabs.c
 gcc -o $T/xabs $T/xabs.c -lX11 || { echo "FAIL build xabs"; exit 1; }
@@ -136,6 +141,25 @@ w8 'targets | grep -q "^webview http://127.0.0.1:8333/"' 80
 ok "4. a website opened in Oracle is a real tab (a Controlled Frame of the shell), not a frame of the page" "$(targets | grep -q '^webview http://127.0.0.1:8333/' && echo 1)" "$(targets)"
 w8 '[ "$(ev http://127.0.0.1:8333/ "document.cookie")" = "\"oracle59=kept\"" ]' 40
 ok "...it keeps its cookie" "$([ "$(ev http://127.0.0.1:8333/ 'document.cookie')" = '"oracle59=kept"' ] && echo 1)" "$(ev http://127.0.0.1:8333/ 'document.cookie')"
+# ---- (1.6.4 Part 6, item 3) each tab's memory in its tooltip, on Native: the mouse rests on a real tab of Oracle's own Chromium,
+#      the page asks rudolfd (its own processes reply), rudolf-launch traces Oracle's tabs while it is asked, and the tooltip's line
+#      is that measurement. The owner saw it right on Chromium and was not sure of Native; here the pair is checked as itself.
+tip() { ev $PG '(()=>{const e=document.getElementById("otip63");return !e||e.hidden?"":[...e.children].map(x=>x.hidden?"":x.textContent).join(" | ")})()' one; }
+tipmem() { ev $PG '(()=>{const e=document.getElementById("otip63");return !!(e&&!e.hidden&&/Memory: [0-9]/.test(e.textContent))})()' one; }
+w8 '[ "$(ev $PG "typeof oTabTip" one)" = "\"function\"" ]' 20
+xdotool mousemove 3 3; timeout 0.5 tail -f /dev/null
+xdotool mousemove $(tabxy 20 8); timeout 0.5 tail -f /dev/null
+w8 '[ "$(tipmem)" = true ]' 60
+T1=$(tip)
+TF=$(ls /run/user/1000/rudolf-tabmem-o*.json 2>/dev/null | head -1)
+ok "4p. the mouse rested on a tab in Oracle on Native: the tooltip names the tab (its title and its address), as on Chromium" \
+   "$([ -n "$T1" ] && [ "$T1" != '""' ] && echo "$T1" | grep -q 'Test site' && echo "$T1" | grep -q '127.0.0.1:8333' && echo 1)" "$T1 | $TF"
+ok "...and its memory: Oracle's own Chromium's tabs as rudolf-launch traced them, through rudolfd's own processes reply (oframes)" \
+   "$(echo "$T1" | grep -qE 'Memory: [0-9]+(\.[0-9])? (MB|GB)' && [ -n "$TF" ] && grep -q 'frames' "$TF" && echo 1)" "$T1 | $TF"
+ok "...the frames are a real trace: each tab's process and the measurement's time in rudolf-launch's own file" \
+   "$(grep -q '"p":[0-9]' "$TF" 2>/dev/null && grep -q '"ftime":' "$TF" 2>/dev/null && echo 1)" "$(head -c 300 "$TF" 2>/dev/null)"
+xdotool mousemove 3 3; timeout 0.8 tail -f /dev/null
+ok "...and it hides when the mouse leaves, as on Chromium" "$([ "$(tip)" = '""' ] && echo 1)" "$(tip)"
 # ---- (step 5) what the page tells the native desktop: another app asked for from Oracle is a window of its own
 o=$(ev http://127.0.0.1:8080/ 'typeof rudolfNativeOracle')
 ev http://127.0.0.1:8080/ 'launch("notepad"),1' >/dev/null
