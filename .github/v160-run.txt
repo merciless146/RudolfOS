@@ -1,2 +1,3 @@
 serial=
 fix=1
+# (1.6.4) F6: fb-disp-preview164 and fb-nativeqemu164-vivo in one tree: the preview and the check
