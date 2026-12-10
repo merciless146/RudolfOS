@@ -13,7 +13,7 @@
 #   python3 v160_t.py REL-DIR    (SB_PARTS, QEMU, QEMU_ACCEL as for t160; root)
 #   V160_FIX=DIR: DIR/rudolf-native, DIR/rudolf-settings, DIR/index.html and DIR/wincap put in place of the release's (an extra
 #   disk), as k160_t.py's K160_FIX (1.6.4: rudolf-settings too -- the test drives that program's window, so it is the one this tree builds)
-#   Case 0e stops the run when the fix disk's rudolf-settings did not go in place of the release's: the cases below would otherwise
+#   Case 0d2 stops the run when the fix disk's rudolf-settings did not go in place of the release's: the cases below would otherwise
 #   be about the release's own program, and N4a's failure would be that program's, not this tree's.
 import os, sys, time, re, subprocess, shutil, struct, json
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE)
@@ -171,7 +171,7 @@ try:
            "P0=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk'); echo before $P0; kill $P0; sleep 3; kill -9 $P0 2>/dev/null; sleep 1; ls -la /usr/bin/rudolf-native; for i in $(seq 1 90); do [ -s /tmp/nstate ] && break; sleep 2; done; head -3 /tmp/nstate; "
            "(setsid sh /tmp/fx/vw.sh </dev/null >/dev/null 2>&1 &); (setsid sh /tmp/fx/sw.sh </dev/null >/dev/null 2>&1 &); sleep 1; pgrep -f 'vw.sh|sw.sh'", 300)
     ok('0d. the native desktop started again with the tests\' views and the watchers', 'screen ' in o, o)
-    # (1.6.4: the program under test has to be this tree's. That mount can fail quietly -- the bind's target on a read-only overlay, the
+    # (1.6.4, 0d2: the program under test has to be this tree's. That mount can fail quietly -- the bind's target on a read-only overlay, the
     #  file missing from the disk -- and every case below would then time and click the *release's* rudolf-settings, which reads as N4a
     #  failing on this tree. So it is judged here, by the bytes (the fix disk's file against the one that runs), and a mismatch stops the run with its
     #  reason instead of a set of cases about the wrong program.)
@@ -179,13 +179,13 @@ try:
            "elif cmp -s $M $T; then echo settings=this-tree $(stat -c %s $T) bytes sha=$(sha256sum $T | cut -c1-16) mounts=$(grep -c \" $T \" /proc/mounts); "
            "else echo settings=NOT-THE-FIX-DISKS; grep \" $T \" /proc/mounts; ls -l $M $T 2>&1; sha256sum $M $T 2>&1; fi", 60, True)
     if HASET:
-        ok('0e. the guest runs this tree\'s rudolf-settings, the fix disk\'s copy, not the release\'s', 'settings=this-tree' in o, o)
+        ok('0d2. the guest runs this tree\'s rudolf-settings, the fix disk\'s copy, not the release\'s', 'settings=this-tree' in o, o)
         if 'settings=this-tree' not in o:
             raise RuntimeError("the fix disk's rudolf-settings is not /usr/bin/rudolf-settings (the mount failed, or the file did not get "
                                "into the disk): every Settings case below would test the release's own program, so this run says nothing "
                                "about this tree -- fix the check rather than reading N4a as a failure")
     else:
-        ok('0e. the fix disk has no rudolf-settings (fix=main): the release\'s own program runs, as for rudolf-native', 'settings=the-release' in o, o)
+        ok('0d2. the fix disk has no rudolf-settings (fix=main): the release\'s own program runs, as for rudolf-native', 'settings=the-release' in o, o)
     state = lambda: sh("cat /tmp/nstate", 30, False)
     def st_get(st, k):
         m = re.search(rf'^{k} (.*)$', st, re.M); return m.group(1) if m else None
