@@ -7,6 +7,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- The Start menu no longer lists "Rudolf OS" several times among the Linux apps: the launchers Rudolf OS's own Chromium makes
+  for its web apps (the desktop's, once per build, and sites installed from Oracle) are not Linux apps and are left out.
 - Oracle: **fingerprinting protection** (1.6.4 Part 17, items 3 and 4). A site can no longer recognise Oracle by what it draws: in
   normal and private windows, canvas, WebGL and audio readback change by a few lowest bits, the same for a site (the top frame's
   registrable domain) in one session and different for another site, another session or a private window; WebGL names the

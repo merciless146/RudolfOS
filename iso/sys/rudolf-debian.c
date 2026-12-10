@@ -1043,6 +1043,10 @@ static void user_apps(const char *dir, const char *rel, int depth, int *first)
 		if (S_ISDIR(st.st_mode)) { user_apps(p, r, depth + 1, first); continue; }
 		size_t l = strlen(r); if (l < 9 || strcmp(r + l - 8, ".desktop") || !strncmp(e->d_name, "wine-extension-", 15)) continue;
 		desk k; if (read_desk(p, &k) || k.hidden || k.term || k.nodisp) continue;
+		/* (1.6.4, the owner's report of 2026-12-09: six "Rudolf OS" in the Start menu) Rudolf OS's own Chromium (Oracle, the
+		   desktop) makes a launcher here for each web app it installs: the desktop's isolated web app once per build's ID, and the
+		   sites one installs from Oracle. They are not Linux apps, and open nothing Debian has: never listed */
+		if (strstr(k.exec, "/opt/chromium/chrome") && strstr(k.exec, "--app-id=")) continue;
 		int dup = 0; for (int i = 0; i < nsys; i++) if (!strcmp(sysnames[i], k.name)) dup = 1; if (dup) continue;
 		r[l - 8] = 0; char id[700]; hexid(r, id, sizeof id); if (strlen(id) > 200) continue;
 		app_out(id, &k, *first); *first = 0;
