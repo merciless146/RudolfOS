@@ -36,7 +36,19 @@
  * /pkg/<name> and is not shown with the apps (status leaves it out: sysext-status lists them for Settings).
  *     rpk sysext-check NAME    the installed extension's signature (system key), base, kernel, revocation: "ok" or why
  *     rpk sysext-status        JSON: installed and available extensions, and what the last start did with them
- *     rpk sysext-offer NAME    (1.6.3 Part 19) JSON: one extension's offer for this base and kernel, from the kept lists */
+ *     rpk sysext-offer NAME    (1.6.3 Part 19) JSON: one extension's offer for this base and kernel, from the kept lists
+ * 1.6.4 (docs/plan-1.6.4.md Part 9, item 4): kind  debs  is Debian packages for Rudolf OS's Debian (rudolf-debian), never for
+ * Rudolf OS itself: the Library's rudolf-wine (Debian's Wine rebuilt with Rudolf OS's game fixes). Its image holds PKGINFO,
+ * debs/ (the .deb files, nothing else) and, optionally, source/ (plain files: the source it was built from); PKGINFO's
+ *  debian = 13  (the Debian it was built for),  debs = NAME...  (the Debian packages it holds, and the only ones it may
+ * stand in for) and, optionally,  main = NAME[:ARCH]...  (installed when it is first given to a Debian without them). A
+ * Library key may sign one (the owner's decision of 2026-12-05: Rudolf OS's own Wine in the Library); an outside developer's
+ * certificate never. Nothing in it runs on Rudolf OS: it is mounted like any package and handed over only by
+ *     rpk debs-list             the installed ones that may be handed over: "NAME VERSION" lines
+ *     rpk debs-export NAME DIR  checks the stored file's signature again (a system or Library key), its kind, what it holds,
+ *                               a revocation; then copies its .deb files, and .debs, .main and .version, into the empty DIR
+ * which rudolf-debian runs (rudolf-debian debs): Debian's apt gets them as a local source pinned above Debian's own. After a
+ * debs package is installed, updated or removed, rpk runs  rudolf-debian debs  (RPK_DEBIAN: a test's stand-in). */
 #define _GNU_SOURCE
 #include <ctype.h>
 #include <dirent.h>
@@ -501,6 +513,136 @@ static int has_kmod(const char *dir, int depth)
 	}
 	closedir(dd); return found;
 }
+/* ---------------- (1.6.4 Part 9, item 4) Debian packages for Rudolf OS's Debian (kind debs) */
+#define DEBS_MAX 48
+/* a Debian package name (Debian Policy 5.6.1: lower case, digits, + - . ; two characters or more), at most 60 here */
+static int deb_name_ok(const char *n, size_t l)
+{
+	if (l < 2 || l > 60 || !(islower((unsigned char)*n) || isdigit((unsigned char)*n))) return 0;
+	for (size_t i = 0; i < l; i++) if (!islower((unsigned char)n[i]) && !isdigit((unsigned char)n[i]) && !strchr("+-.", n[i])) return 0;
+	return 1;
+}
+/* is the word W (length l) in the space-separated list? */
+static int in_words(const char *list, const char *w, size_t l)
+{
+	for (const char *p = list; *p; ) { while (*p == ' ') p++; const char *e = p; while (*e && *e != ' ') e++;
+		if ((size_t)(e - p) == l && !strncmp(p, w, l)) return 1; p = e; }
+	return 0;
+}
+/* a file name rpk copies out of debs/ (and rudolf-debian's script checks again): FILE.deb of [A-Za-z0-9._+~-] */
+static int deb_file_ok(const char *n)
+{
+	size_t l = strlen(n); if (l < 5 || l > 200 || strcmp(n + l - 4, ".deb") || *n == '.') return 0;
+	for (const char *p = n; *p; p++) if (!isalnum((unsigned char)*p) && !strchr("._+~-", *p)) return 0;
+	return 1;
+}
+/* what a debs package may hold, and what its PKGINFO must say. NULL: it may */
+static const char *debs_fits(info_t *in, const char *top, int cls)
+{
+	if (cls == 3) return "a package from an outside developer cannot hold Debian packages";
+	if (strcmp(iget(in, "debian"), "13")) return "it does not say it was built for Debian 13 (debian = 13)";
+	const char *l = iget(in, "debs"); int n = 0;
+	for (const char *p = l; *p; ) { while (*p == ' ') p++; if (!*p) break; const char *e = p; while (*e && *e != ' ') e++;
+		if (!deb_name_ok(p, e - p)) return "its list of Debian packages (debs = ...) has a name Debian would not take"; n++; p = e; }
+	if (!n || n > DEBS_MAX) return "its list of Debian packages (debs = ...) is empty or too long";
+	for (const char *p = iget(in, "main"); *p; ) { while (*p == ' ') p++; if (!*p) break; const char *e = p; while (*e && *e != ' ') e++;
+		const char *c = memchr(p, ':', e - p); size_t nl = c ? (size_t)(c - p) : (size_t)(e - p);
+		if (!in_words(l, p, nl) || (c && (e - c - 1 != 4 || strncmp(c + 1, "i386", 4)) && (e - c - 1 != 5 || strncmp(c + 1, "amd64", 5))))
+			return "what it installs first (main = ...) must be packages it holds (with :i386 or :amd64 at most)";
+		p = e; }
+	/* PKGINFO, debs/ with .deb files only (one at least), source/ with plain files only: nothing else, no links, no folders deeper */
+	DIR *d = opendir(top); if (!d) return "its files cannot be read";
+	struct dirent *e; const char *bad = NULL; int debs = 0;
+	while (!bad && (e = readdir(d))) {
+		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+		char f[700]; snprintf(f, sizeof f, "%s/%s", top, e->d_name); struct stat st; if (lstat(f, &st)) { bad = "its files cannot be read"; break; }
+		if (!strcmp(e->d_name, "PKGINFO") && S_ISREG(st.st_mode)) continue;
+		int isd = !strcmp(e->d_name, "debs"), iss = !strcmp(e->d_name, "source");
+		if ((!isd && !iss) || !S_ISDIR(st.st_mode)) { bad = "a package of Debian packages holds only PKGINFO, debs/ and source/"; break; }
+		DIR *s = opendir(f); struct dirent *g; if (!s) { bad = "its files cannot be read"; break; }
+		while (!bad && (g = readdir(s))) {
+			if (!strcmp(g->d_name, ".") || !strcmp(g->d_name, "..")) continue;
+			char h[1000]; snprintf(h, sizeof h, "%s/%s", f, g->d_name); struct stat gs;
+			if (lstat(h, &gs) || !S_ISREG(gs.st_mode)) bad = isd ? "its debs/ holds something other than .deb files" : "its source/ holds something other than plain files";
+			else if (isd && !deb_file_ok(g->d_name)) bad = "its debs/ holds something other than .deb files";
+			else if (isd) debs++;
+		}
+		closedir(s);
+	}
+	closedir(d);
+	if (!bad && !debs) bad = "it holds no Debian packages";
+	return bad;
+}
+/* the stand-in for rudolf-debian a test gives (RPK_DEBIAN), or the real one; "" turns it off */
+static void debs_hand(void)
+{
+	const char *prog = getenv("RPK_DEBIAN") ? getenv("RPK_DEBIAN") : "/usr/bin/rudolf-debian";
+	if (!*prog || access(prog, X_OK)) { say("  (this Rudolf OS has no Debian to give it to)"); return; }
+	char *argv[] = {(char *)prog, "debs", NULL};
+	if (spawn(argv, 0)) say("  Debian did not take all of it now: it is given again at Debian's next update, or when Wine is installed");
+}
+/* rpk debs-list / debs-export (see the top). 0, or 1 with the reason said */
+static int debs_ok_installed(const char *name, info_t *in)
+{
+	char dis[400]; snprintf(dis, sizeof dis, "%s/db/%s.disabled", ROOT, name);
+	return !installed_info(name, in) && !strcmp(iget(in, "kind"), "debs") && (!strcmp(iget(in, "signed"), "library") || !strcmp(iget(in, "signed"), "system"))
+		&& access(dis, F_OK) && !revoked("pkg", name, iget(in, "version"));
+}
+static int debs_list(void)
+{
+	char n[MAXP][48]; int k = list_installed(n, MAXP);
+	for (int i = 0; i < k; i++) { info_t in; if (debs_ok_installed(n[i], &in)) say("%s %s", n[i], iget(&in, "version")); }
+	return 0;
+}
+static int copy_into(int dfd, const char *from, const char *name)
+{
+	int s = open(from, O_RDONLY | O_NOFOLLOW | O_CLOEXEC); if (s < 0) return -1;
+	int o = openat(dfd, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644); if (o < 0) { close(s); return -1; }
+	char b[65536]; ssize_t r; int bad = 0;
+	while ((r = read(s, b, sizeof b)) > 0) if (write(o, b, r) != r) { bad = 1; break; }
+	if (r < 0) bad = 1;
+	close(s); if (fchmod(o, 0644)) bad = 1; if (close(o)) bad = 1; return bad ? -1 : 0;
+}
+static int write_into(int dfd, const char *name, const char *text)
+{
+	int o = openat(dfd, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644); if (o < 0) return -1;
+	size_t l = strlen(text); int bad = write(o, text, l) != (ssize_t)l || write(o, "\n", 1) != 1; if (close(o)) bad = 1; return bad ? -1 : 0;
+}
+static int debs_export(const char *name, const char *dir)
+{
+	info_t in; if (!debs_ok_installed(name, &in)) { say("refused: %s is not an installed package of Debian packages that may be handed over", name); return 1; }
+	struct stat ds; if (*dir != '/' || lstat(dir, &ds) || !S_ISDIR(ds.st_mode) || ds.st_uid != 0) { say("refused: %s is not a folder of root's", dir); return 1; }
+	int dfd = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); if (dfd < 0) { say("refused: %s cannot be opened", dir); return 1; }
+	{ DIR *d = fdopendir(dup(dfd)); struct dirent *e; int any = 0; while (d && (e = readdir(d))) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) any = 1; if (d) closedir(d);
+	  if (any) { close(dfd); say("refused: %s is not empty", dir); return 1; } }
+	/* the stored file's signature again, as at its install */
+	char file[400]; snprintf(file, sizeof file, "%s/store/%s.rpk", ROOT, name); const char *why = NULL;
+	if (verify_rpk(file, &why) < 0) { close(dfd); say("refused: %s", why); return 1; }
+	if (VCLASS != 1 && VCLASS != 2) { close(dfd); say("refused: only a package signed by Rudolf OS or its Library is handed to Debian"); return 1; }
+	int cls = VCLASS;
+	char tmpd[300]; snprintf(tmpd, sizeof tmpd, "%s/tmp/debs-%s", ROOT, name); mkdirs(tmpd);
+	char *a[] = {"mount", "-t", "squashfs", "-o", "loop,ro,nodev,nosuid,noexec", file, tmpd, NULL};
+	if (spawn(a, 1)) { close(dfd); say("refused: the package image cannot be opened"); return 1; }
+	info_t pi; char ip[400]; snprintf(ip, sizeof ip, "%s/PKGINFO", tmpd);
+	const char *bad = read_info(ip, &pi) || strcmp(iget(&pi, "name"), name) || strcmp(iget(&pi, "kind"), "debs") || strcmp(iget(&pi, "version"), iget(&in, "version"))
+		? "its package information is not the one installed" : debs_fits(&pi, tmpd, cls);
+	int n = 0;
+	if (!bad) {
+		char dd[400]; snprintf(dd, sizeof dd, "%s/debs", tmpd); DIR *d = opendir(dd); struct dirent *e;
+		while (!bad && d && (e = readdir(d))) {
+			if (!deb_file_ok(e->d_name)) continue;
+			char f[700]; snprintf(f, sizeof f, "%s/%s", dd, e->d_name);
+			if (copy_into(dfd, f, e->d_name)) bad = "it could not be copied (is the disk full?)"; else n++;
+		}
+		if (d) closedir(d); else bad = "its files cannot be read";
+	}
+	if (!bad && (write_into(dfd, ".debs", iget(&pi, "debs")) || write_into(dfd, ".main", iget(&pi, "main")) || write_into(dfd, ".version", iget(&pi, "version"))))
+		bad = "it could not be copied (is the disk full?)";
+	{ char *u[] = {"umount", "-d", tmpd, NULL}; spawn(u, 1); rmdir(tmpd); }
+	close(dfd);
+	if (bad) { say("refused: %s", bad); return 1; }
+	say("exported %s %s: %d Debian packages", name, iget(&in, "version"), n); return 0;
+}
 /* verifies a downloaded or local package file and installs it in place of any older copy */
 static int MISMATCH;   /* (1.6.0) the last install_file was refused because the download did not match the list */
 /* (1.6.3 Part 19, item 2) rpk sysext-stage: every check of an install, then the file kept in this folder (the new slot's
@@ -519,8 +661,8 @@ static int install_file(const char *path, const char *want_name, const char *wan
 	if (spawn(a, 1)) { say("  refused: the package image cannot be opened"); return -1; }
 	info_t in; char ip[400]; snprintf(ip, sizeof ip, "%s/PKGINFO", tmpd);
 	int bad = read_info(ip, &in) || !valid_name(iget(&in, "name")) || !*iget(&in, "version") || (want_name && strcmp(iget(&in, "name"), want_name));
-	const char *kd = iget(&in, "kind"); if (strcmp(kd, "cli") && strcmp(kd, "app") && strcmp(kd, "webapp") && strcmp(kd, "addon") && strcmp(kd, "sysext")) bad = 1;
-	int sx = !strcmp(kd, "sysext");
+	const char *kd = iget(&in, "kind"); if (strcmp(kd, "cli") && strcmp(kd, "app") && strcmp(kd, "webapp") && strcmp(kd, "addon") && strcmp(kd, "sysext") && strcmp(kd, "debs")) bad = 1;
+	int sx = !strcmp(kd, "sysext"), db = !strcmp(kd, "debs");
 	if (*iget(&in, "signed")) bad = 1;   /* rpk writes that line itself */
 	char name[48]; snprintf(name, sizeof name, "%s", iget(&in, "name"));
 	char dbf[400], dbt[420]; snprintf(dbf, sizeof dbf, "%s/db/%s.info", ROOT, name); snprintf(dbt, sizeof dbt, "%s.new", dbf);
@@ -531,7 +673,9 @@ static int install_file(const char *path, const char *want_name, const char *wan
 	if (!bad && revoked("pkg", iget(&in, "name"), iget(&in, "version"))) refuse = "this package was revoked by the Rudolf OS Library";
 	/* (1.5.9) an outside developer's package: only names under the prefix its certificate gives */
 	if (!bad && !refuse && cls == 3 && strncmp(iget(&in, "name"), CERT.prefix, strlen(CERT.prefix))) refuse = "its name is not one its developer certificate allows";
-	if (!bad && lib && !sx && strcmp(kd, "addon") && strcmp(kd, "webapp")) refuse = "a Rudolf OS Library package can only hold files for the desktop";
+	if (!bad && lib && !sx && !db && strcmp(kd, "addon") && strcmp(kd, "webapp")) refuse = "a Rudolf OS Library package can only hold files for the desktop";
+	/* (1.6.4 Part 9, item 4) Debian packages, for Rudolf OS's Debian only: PKGINFO's lists, and nothing but debs/ and source/ */
+	if (!bad && !refuse && db) refuse = debs_fits(&in, tmpd, cls);
 	if (!bad && !refuse && lib && !sx && has_kmod(tmpd, 0)) refuse = "a Rudolf OS Library package can never hold kernel modules";
 	/* (1.6.0) a system extension: signed by the release key (a key in /etc/rudolf/rpk-keys itself, never one added with
 	   "rpk key add"), for this base and kernel, holding only what an extension may; nor may it replace an app's package */
@@ -578,6 +722,7 @@ static int install_file(const char *path, const char *want_name, const char *wan
 	if (mount_pkg(name)) { say("  installed %s %s, but it could not be mounted", name, iget(&in, "version")); return -1; }
 	{ char dis[400]; snprintf(dis, sizeof dis, "%s/db/%s.disabled", ROOT, name); unlink(dis); }   /* (a newer version that is not revoked) */
 	say("Installed %s %s", name, iget(&in, "version"));
+	if (db) debs_hand();   /* (1.6.4 Part 9, item 4) given to Debian's apt, if Debian is set up */
 	if (lib) { if (*was) lib_health("updated %s from %s to %s, signed by the Rudolf OS Library", name, was, iget(&in, "version"));
 		else lib_health("installed %s %s, signed by the Rudolf OS Library", name, iget(&in, "version")); }
 	return 0;
@@ -641,6 +786,7 @@ static int remove_pkg(const char *name)
 	}
 	say("Removed %s", name);
 	if (!strcmp(iget(&in, "signed"), "library")) lib_health("removed %s %s, from the Rudolf OS Library", name, iget(&in, "version"));
+	if (!strcmp(iget(&in, "kind"), "debs")) debs_hand();   /* (1.6.4 Part 9, item 4) Debian gets its own packages back */
 	return 0;
 }
 
@@ -664,7 +810,8 @@ static int run_pkg(const char *name, const char *cmd, char **args, int nargs)
 	} else if (!strcmp(kind, "app")) {
 		const char *e = iget(&in, "exec"); if (!*e || strstr(e, "..") || *e == '/') die("%s has no program to start", name);
 		snprintf(prog, sizeof prog, "%s/%s", dir, e);
-	} else die("%s is a %s package: open it from the desktop", name, kind);
+	} else if (!strcmp(kind, "debs")) die("%s holds Debian packages, which Rudolf OS's Debian uses (nothing in it runs here)", name);
+	else die("%s is a %s package: open it from the desktop", name, kind);
 	char lib[700], path[900]; const char *ol = getenv("LD_LIBRARY_PATH"), *op = getenv("PATH");
 	snprintf(lib, sizeof lib, "%s/lib%s%s", dir, ol && *ol ? ":" : "", ol ? ol : ""); setenv("LD_LIBRARY_PATH", lib, 1);
 	snprintf(path, sizeof path, "%s/bin:%s", dir, op ? op : "/usr/bin:/bin"); setenv("PATH", path, 1);
@@ -802,7 +949,8 @@ static void usage(void)
 	     "  rpk run NAME [COMMAND] [ARGS]  start a program from a package\n"
 	     "  rpk source list|add|remove [ADDRESS]   where packages come from\n"
 	     "  rpk key add BASE64       trust another signing key (administrators)\n"
-	     "  rpk sysext-status        system extensions (JSON); rpk sysext-check NAME: can it be used?");
+	     "  rpk sysext-status        system extensions (JSON); rpk sysext-check NAME: can it be used?\n"
+	     "  rpk debs-list | debs-export NAME DIR   packages of Debian packages, for rudolf-debian");
 }
 
 int main(int argc, char **argv)
@@ -872,6 +1020,9 @@ int main(int argc, char **argv)
 		say("Trusted key added."); return 0;
 	}
 	if (!strcmp(c, "refresh")) { lock(); refresh(); return 0; }
+	/* (1.6.4 Part 9, item 4) for rudolf-debian, while rpk install may hold the lock: no lock here (it only reads, and copies) */
+	if (!strcmp(c, "debs-list")) { load_available(); return debs_list(); }
+	if (!strcmp(c, "debs-export")) { if (argc < 4 || !valid_name(argv[2])) die("usage: rpk debs-export NAME DIR"); load_available(); return debs_export(argv[2], argv[3]); }
 	if (!strcmp(c, "install-file")) {
 		if (argc < 3) die("usage: rpk install-file FILE"); lock();
 		say("Checking %s", argv[2]); load_available(); return install_file(argv[2], NULL, NULL, 0) ? 1 : 0;   /* (1.5.9: with the revocations) */

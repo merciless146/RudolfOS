@@ -1,0 +1,55 @@
+name: Rudolf OS's Wine installed
+# 1.6.4 (docs/plan-1.6.4.md Part 9, item 4): the Rudolf OS Library's packages of Debian packages (rpk's kind "debs": rudolf-wine)
+# installed with rpk and given to Debian's apt by rudolf-debian, pinned above Debian's own; given back when removed.
+#   - debs164_t.sh: rpk's checks (a Library key, never an outside developer's; only debs/*.deb and source/; Debian 13; the
+#     stored file checked again at each handover; revocations), then rudolf-debian's own debs_sync() and rudolf-debs.sh with
+#     a real apt and dpkg and stand-in packages (Debian's installed, Rudolf OS's taken and kept over Debian's newer, given
+#     back, kept and given back later, the first install's main package, an update, refused .debs);
+#   - the same in Debian 13 itself (its apt 3.0, the one Rudolf OS's Debian has), in a container;
+#   - rpklib_t.sh (the Library's other rules unchanged), and rpk and rudolf-debian built hardened.
+# Throwaway keys the tests make; nothing is published.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['iso/sys/rpk.c', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolf-debs.h', 'iso/sys/rudolf-debs.sh', 'iso/systools/mkdebsh.py',
+      'iso/pkgtools/rpk-tool.py', 'iso/qt/host/debs164_t.sh', 'iso/qt/host/rpklib_t.sh', '.github/workflows/debs-check.yml']
+  pull_request:
+    paths: ['iso/sys/rpk.c', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolf-debs.h', 'iso/sys/rudolf-debs.sh', 'iso/systools/mkdebsh.py',
+      'iso/pkgtools/rpk-tool.py', 'iso/qt/host/debs164_t.sh', 'iso/qt/host/rpklib_t.sh', '.github/workflows/debs-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools python3-cryptography libssl-dev dpkg-dev >/dev/null
+      - name: "debs164_t.sh (root: loop mounts, dpkg)"
+        run: sudo sh iso/qt/host/debs164_t.sh
+      - name: rpklib_t.sh (the Library's other rules)
+        if: ${{ !cancelled() }}
+        run: sudo sh iso/qt/host/rpklib_t.sh
+      - name: rpk and rudolf-debian built hardened, with no new warning
+        if: ${{ !cancelled() }}
+        run: |
+          gcc -O2 -Wall -Wno-misleading-indentation -Wno-sequence-point -fsyntax-only iso/sys/rudolf-debian.c 2>cc.txt; cat cc.txt; ! grep -q warning cc.txt
+          gcc -O2 -Wall -Wno-misleading-indentation -fsyntax-only iso/sys/rpk.c 2>cc2.txt; cat cc2.txt; ! grep -q warning cc2.txt
+          cd iso && . systools/hardflags.sh && gcc -O2 $HARD -o /tmp/rudolf-debian sys/rudolf-debian.c -lcrypto -ldl && python3 systools/hardcheck.py /tmp/rudolf-debian
+          gcc -O2 $HARD -o /tmp/rpk sys/rpk.c -lcrypto && python3 systools/hardcheck.py /tmp/rpk
+  debian13:
+    # Debian 13's own apt (3.0) and dpkg: what Rudolf OS's Debian runs the script with
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: "debs164_t.sh in Debian 13 (a privileged container: loop mounts, a mount namespace)"
+        run: |
+          docker run --rm --privileged -v "$PWD:/w:ro" debian:13 sh -c '
+            set -e; export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq && apt-get install -y -qq gcc libc6-dev libssl-dev squashfs-tools python3-cryptography dpkg-dev util-linux mount >/dev/null
+            cat /etc/debian_version; apt-get --version | head -1
+            cp -r /w /tmp/w && sh /tmp/w/iso/qt/host/debs164_t.sh'

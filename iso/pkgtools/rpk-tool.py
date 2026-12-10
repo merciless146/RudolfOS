@@ -6,6 +6,7 @@
         --debs DIR      folder with the .deb files the recipe names
         --rootfs DIR    Rudolf root file system, to find libraries the package must bring itself
   rpk-tool.py build PKGDIR OUT.rpk --key KEY     squashfs image + signature trailer
+                                                 (1.6.4) kind debs: PKGINFO, debs/*.deb, source/ (see rpk.c)
   rpk-tool.py index REPODIR --key KEY [--serial N] [--expires-days D]
                                                  write index.txt and index.sig for every .rpk in REPODIR
   rpk-tool.py local-deb PACKAGE OUTDIR           rebuild a .deb from a package installed on this machine
@@ -33,7 +34,7 @@ MKSQ = os.path.join(SQ, 'mksquashfs') if os.path.exists(os.path.join(SQ, 'mksqua
 UNSQ = os.path.join(SQ, 'unsquashfs') if os.path.exists(os.path.join(SQ, 'unsquashfs')) else 'unsquashfs'
 MAGIC = b'RPKSIG01'
 NAME = re.compile(r'^[a-z0-9][a-z0-9_-]{0,39}$')
-KINDS = ('cli', 'app', 'webapp', 'addon', 'sysext')
+KINDS = ('cli', 'app', 'webapp', 'addon', 'sysext', 'debs')   # (1.6.4 Part 9, item 4) debs: Debian packages for rudolf-debian
 
 def die(m): sys.exit('rpk-tool: ' + m)
 
@@ -65,6 +66,8 @@ def check_info(info, where):
     if not NAME.match(info['name']): die(f'{where}: bad name {info["name"]!r}')
     if info['kind'] not in KINDS: die(f'{where}: kind must be one of {KINDS}')
     if info['kind'] == 'sysext' and not info.get('base'): die(f'{where}: a system extension needs base (the base ABI it is built for)')
+    if info['kind'] == 'debs' and (info.get('debian') != '13' or not info.get('debs', '').split()):
+        die(f'{where}: a package of Debian packages needs debian = 13 and debs = (the Debian packages it holds)')
     for k, v in info.items():
         if '\t' in v or '\n' in v: die(f'{where}: {k} has a tab or newline')
     # (1.6.2) replaces: the old names of a renamed package, each a package name other than its own
