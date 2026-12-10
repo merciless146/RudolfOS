@@ -1246,6 +1246,32 @@ should appear and function exactly as it does in Chromium mode."
    - **CPU and battery** while idle, while scrolling Oracle, and during a video;
    - **latency:** a key typed to the letter drawn.
    The result decides go or no-go for items 2 to 6, and is written into this part.
+   **The agent's half built** (track C, branch `comp164-measure`): the prototype `iso/qt/host/fixtures/compproto.c` (static;
+   `--comp on|off`, `--load idle|scroll|video|type`, `--xpid` for the X server's memory and time; one JSON line per phase),
+   checked under Xvfb by `iso/qt/host/comp164_t.sh` and run on the newest beta's native desktop in QEMU, five apps open, by
+   `iso/qt/sb/comp164_q.py` (`.github/workflows/comp164-check.yml`; its numbers in the run's summary and artifact). The owner's
+   measure is the same program: `compproto --comp off|on --load … --secs 30 --xpid $(pgrep -x Xorg)` as root with
+   `DISPLAY=:0 XAUTHORITY=/run/rudolf/xauth` (CPU and battery: `--load idle|scroll|video` 30 s each, the battery's own
+   reading before and after; latency: `--load type`).
+   **Under Xvfb (1920x1080, no graphics card, GitHub's runner and Claude's machine alike):**
+
+   | load (5 windows) | paints | one paint (p50/p95) | the prototype's CPU | the X server's CPU | letter to screen (p50/p95) |
+   |---|---|---|---|---|---|
+   | idle, off / on | - / 1 in 6 s | - / 8 ms (the first, whole screen) | 0.2 % / 0.2 % | 0 % / 0.3 % | |
+   | scroll 800x500, off / on | - / 59.8 fps | - / 1.4 / 2.1 ms | 3.0 % / 3.2 % | 2.5 % / 12.7 % | |
+   | video 640x360 at 30 fps, off / on | - / 31 fps | - / 0.8 / 1.1 ms | 2.3 % / 3.1 % | 1.8 % / 5.0 % | |
+   | type, off / on | | | 0.4 % / 0.3 % | | 0.4 / 0.8 ms, 8.9 / 25 ms |
+
+   - **memory:** five windows of apps' sizes 17 MB of pictures + 7.9 MB back buffer = 25 MB, the X server 25 MB more; five
+     maximized windows 38 + 7.9 = **46 MB, the X server 46.1 MB more: inside the 60 MB budget** at 1920x1080 (the Vivobook's
+     1920x1080 too; a larger screen costs more: 2560x1440 would be about 82 MB with five maximized). The X server keeps its
+     memory after the compositor ends (its allocator's; not returned to the system until X restarts).
+   - **CPU:** what the compositor costs is mostly the X server's own work (copying the changed parts): scrolling 10 points
+     more of one processor, a video 3 more; idle nothing (no paint, no wake-up: it waits on X's events).
+   - **latency:** vsync's price: a change waits for the next refresh (half a refresh on average, at most one, 8.9 ms p50
+     here); a paint itself is 0.2 ms for a letter.
+   - Found while measuring: Present's next refresh (`divisor 0`) and not `divisor 1` (which waited a refresh more: 17-21 ms);
+     the timer's fallback must not wake while nothing changed (it spun a whole processor).
 2. **The compositor in rudolf-native.** Every top-level window is redirected; the root is painted only where something
    changed, once per screen refresh. The frames, the taskbar and the shell's pop-ups are drawn into the same picture, so
    menus never tear. **GL if the driver is good, XRender otherwise:** OpenGL (EGL, texture-from-pixmap) where the GPU
@@ -1752,7 +1778,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 11. **Part 6, item 2** -- Inspect (Claude), once its first step shows how Chromium's DevTools opens for a tab. Item 1
    (View source) is 1.6.3's Part 35; item 3 was built in 1.6.3.
 12. **Part 15, item 1** -- the compositor's measure in QEMU first (Claude); items 2 to 6 only after the Vivobook and ThinkPad
-   measure (Stage B) says go.
+   measure (Stage B) says go. **The prototype and its measure built** (branch `comp164-measure`, track C): under Xvfb and in QEMU; the owner's measure
+   on the Vivobook and the ThinkPad is the same program (Stage B).
 13. **Part 16** -- "Connected, no internet": rudolfd's check's reason first (Claude), then the desktop's mark, line,
    notification and "Check again" on the three engines (Freebuff). **Item 1 built** (#1138, track E). **Items 2 and 3 built**
    (#1146, track E; built by Claude in Freebuff's place, the owner 2026-12-07).

@@ -1,0 +1,79 @@
+name: The compositor's measure
+# 1.6.4 (docs/plan-1.6.4.md Part 15, item 1): before a compositor is built into rudolf-native, a prototype
+# (iso/qt/host/fixtures/compproto.c: XComposite, XDamage, XRender, Present) measured.
+#   - host: comp164_t.sh under Xvfb: the prototype paints the screen from the windows' pictures, a change reaches the screen,
+#     a full-screen window is left unredirected, a second compositor is refused, nothing is black after it; then each load's
+#     numbers without and with it (comp164-host.json);
+#   - qemu: comp164_q.py on the newest beta's native desktop with five apps open: the same picture with it as without, each load's
+#     numbers, the memory of the real windows against the 60 MB budget (comp164-qemu.json).
+# The numbers are an artifact and the job's summary; nothing is published. The owner's Vivobook and ThinkPad measure (Stage B)
+# decides go or no-go for items 2 to 6.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['iso/qt/host/fixtures/compproto.c', 'iso/qt/host/comp164_t.sh', 'iso/qt/sb/comp164_q.py', '.github/workflows/comp164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libx11-dev libxext-dev libxrender-dev libxcomposite-dev libxdamage-dev libxfixes-dev libxpresent-dev >/dev/null
+      - name: The prototype under Xvfb (comp164_t.sh)
+        run: |
+          sh iso/qt/host/comp164_t.sh | tee host.txt
+          { echo '### The compositor prototype under Xvfb'; echo '```'; sed -n '/^phase /,/^numbers/p' host.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          ! grep -q '^FAIL' host.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comp164-host, retention-days: 30, path: "comp164-host.json\nhost.txt"}
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs python3-cryptography python3-pil bzip2 libx11-dev libxext-dev libxrender-dev libxcomposite-dev libxdamage-dev libxfixes-dev libxpresent-dev >/dev/null
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
+          Q=$PWD/qemu-tree; mkdir -p $Q/build $Q/pc-bios; ln -s /usr/bin/qemu-system-x86_64 $Q/build/qemu-system-x86_64
+          for f in /usr/share/qemu/*; do ln -sf "$(readlink -f "$f")" "$Q/pc-bios/$(basename "$f")"; done
+          bzip2 -c /usr/share/OVMF/OVMF_CODE_4M.fd > $Q/pc-bios/edk2-x86_64-code.fd.bz2
+          echo "QEMU=$Q" >> $GITHUB_ENV
+          mkdir -p parts && cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd parts/ && echo "SB_PARTS=$PWD/parts" >> $GITHUB_ENV
+      - name: The prototype (static)
+        run: |
+          mkdir -p fix && gcc -O2 -Wall -Wno-misleading-indentation -static -o fix/compproto iso/qt/host/fixtures/compproto.c -lXpresent -lXcomposite -lXdamage -lXfixes -lXrender -lXext -lX11 -lxcb -lXau -lXdmcp 2>&1 | grep -v 'statically linked' || true
+          ls -la fix/compproto && echo "COMP164_FIX=$PWD/fix" >> $GITHUB_ENV
+      - name: The release
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
+          mkdir -p rel
+          dl() { gh release download "r$S" -D rel -p vmlinuz -p 'base.sfs' -p 'chromium.sfs' -p 'desktop.sfs' -p 'modules.sfs'; }
+          if ! dl 2>rel/dl.err; then
+            grep -qE 'HTTP 5[0-9][0-9]' rel/dl.err || { cat rel/dl.err; exit 1; }
+            echo "::warning title=Compositor measure::the release download hit a GitHub 5xx; asking once more"
+            sleep 20; rm -f rel/vmlinuz rel/*.sfs; dl
+          fi
+          rm -f rel/dl.err
+          git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
+          ls -la rel; echo "::notice title=Compositor measure::release $S ($(sed -n 's/^version //p' rel/manifest.txt))"
+      - name: The measure on the native desktop (comp164_q.py)
+        run: |
+          mkdir -p run && cd run && sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} COMP164_FIX=$COMP164_FIX python3 ../iso/qt/sb/comp164_q.py ../rel
+      - if: always()
+        name: The numbers
+        run: |
+          [ -f run/comp164.txt ] || exit 0
+          { echo '### The compositor prototype on the native desktop in QEMU'; echo '```'; grep -E 'PASS|FAIL|phase |^\[.*\] (off|on)-' run/comp164.txt | sed 's/^\[ *[0-9]*s\] //'; echo '```'; } >> $GITHUB_STEP_SUMMARY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: comp164-qemu, retention-days: 30, path: "run/comp164.txt\nrun/comp164-qemu.json\nrun/c164*/qemu.log\nrun/c164*/*.png"}

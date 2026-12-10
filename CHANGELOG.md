@@ -7,6 +7,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Native: **the compositor's measure, its prototype** (1.6.4 Part 15, item 1, the agent's half; nothing changes on the
+  desktop). Before a compositor is built into rudolf-native, a prototype of one (`iso/qt/host/fixtures/compproto.c`: every
+  window redirected with XComposite, XDamage for what changed, XRender into a back buffer, the X Present extension to put it on
+  the screen at the next refresh, a 60 Hz timer where Present is missing; a full-screen window on top left drawn straight) is
+  measured without and with it, idle, scrolling, playing a video and typing. Under Xvfb at 1920x1080: nothing painted while
+  nothing changes (0.2 % of a processor); one paint per refresh at most (scrolling 60 fps, 1.4 ms a paint); a letter on the
+  screen 9 ms after it is drawn (half a refresh, vsync's price; 0.4 ms without); five maximized windows 46 MB (their pictures
+  and the back buffer), the X server 46 MB more, inside the plan's 60 MB. The same in QEMU on the newest beta's native desktop
+  with five apps open: comp164-check.yml's artifact. The owner's Vivobook and ThinkPad measure decides items 2 to 6. Tests:
+  comp164_t.sh (13), comp164_q.py (QEMU).
 - Security: **a system extension from a file** (1.6.4 Part 2, items 1 and 2: rudolfd's requests, rpk and the checks; Settings'
   "Install from a file…" row on the three desktops is the next step, Freebuff's or track D's). A system extension (a printer's
   filter, a driver) no longer has to wait for the extensions' list: `rpk ext add FILE` (as root; `--yes` for a script, a
