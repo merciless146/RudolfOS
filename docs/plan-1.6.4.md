@@ -1242,6 +1242,11 @@ because a check runs only when its own files change.
    **Before a beta:** the beta is built only from a commit whose sweep is green: Run workflow (Full sweep, mode start) on
    main at that commit, wait for the summary's "Green: every check passed on SHA12: a beta may be built from this
    commit", then build. A red or still-running sweep means no beta from that commit.
+   **The Oracle file check is no longer a known failure (the owner, 2026-12-10: diagnose before the beta).** It was red in 22 of
+   56 runs and was passed over as timing; the cause was real: a page Oracle hands to its own address (WELCOME.HTM, an .HTML file
+   from File Explorer: /sp/ID/) sometimes stayed a white page in a fresh window (6 of 30 in QEMU), which a reload fixes and a
+   frame-properties refresh does not. Fixed in PR `oraclefile164` (one navigation at the handover; the page says when it has
+   drawn, and one that has not 2.5 s after it loads is loaded again, at most twice). A red Oracle file check now blocks a beta.
 2. **The penetration-test benchmark re-run each release** (Freebuff): `docs/pentest-benchmark.md`'s section 6 suites run on the
    release's commit, the results, the request lists' and the HTML sinks' counts updated, and any new request of rudolfd's added
    to the test matrix (Claude reviews the update before it is merged).

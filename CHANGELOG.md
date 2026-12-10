@@ -7,6 +7,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Oracle: **a web page saved to C: or an .HTML file from File Explorer no longer opens to a blank white page now and then.**
+  The page was handed to its own address in two loads back to back, and the second sometimes never drew; it is now one load,
+  and a page that has not drawn 2.5 s after it loads is loaded again (at most twice). Welcome to Oracle was hit the same way.
 - Developers: **the weight benchmark measures every system** (docs/weight-benchmark.md): the balloon's statistics are
   polled on the running machine before they are read (QEMU 8.2 stored the interval from the command line but never
   started the polling, so every counter came back zero), Rudolf OS's desktop is found by its guest's own
