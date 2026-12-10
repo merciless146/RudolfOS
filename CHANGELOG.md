@@ -7,6 +7,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Security: **the penetration-test benchmark re-run for 1.6.4** (1.6.4 Part 14, item 2): 26 clusters, about 622 adversarial
+  assertions, all passing on main's tree, and the document now says where each count comes from. 299 places in the page make
+  HTML from data and every one is reviewed (627 before Trusted Types gave the page one policy); rudolfd has 497 requests
+  (446 asked for by the page, 57 by the native shell, 36 narrow and 16 through `rudolf-rootd`). The test matrix gains the
+  requests added since 1.6.3: a disc and its confined reader, a system extension from a file, the devices held while the
+  screen is locked, the firmware-update guard, and the fresh confirmation. The register's first finding says that rudolfd's
+  confinement now logs by default, so what it would refuse is written down instead of hidden.
 - Developers: **the weight benchmark measures every system** (docs/weight-benchmark.md): the balloon's statistics are
   polled on the running machine before they are read (QEMU 8.2 stored the interval from the command line but never
   started the polling, so every counter came back zero), Rudolf OS's desktop is found by its guest's own
