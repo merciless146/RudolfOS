@@ -164,19 +164,25 @@ static void disc_stream(struct req *r, const char *id)
 	else { reply_err(r->fd, 404, "not found"); return; }
 	/* (read from the start only: the page's first request asks bytes=0-, and a seek in the stream cannot be answered) */
 	if (r->range[0] && strncmp(r->range, "bytes=0-", 8)) { const char h[] = "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"; send_all(r->fd, h, sizeof h - 1); return; }
+	if (menu) { char kp0[140]; struct stat k0; snprintf(kp0, sizeof kp0, DSC_DIR "/%s.k", id); if (!lstat(kp0, &k0)) { reply_err(r->fd, 409, "that disc's menu is already playing"); return; } }
 	char h[256]; int hl = snprintf(h, sizeof h, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n", type);
 	send_all(r->fd, h, (size_t)hl);
 	if (!strcmp(r->method, "HEAD")) return;
 	/* (step 4: the menus' keys: RUN/dsc/ID.k, made empty now, the reader's standard input, read-only; removed at the end) */
-	int kf = -1; char kp[140];
+	/* (one menu stream per link: a second one while the first plays would take its keys) */
+	int kf = -1; char kp[140]; struct stat ks;
 	if (menu) {
-		snprintf(kp, sizeof kp, DSC_DIR "/%s.k", id); unlink(kp);
+		snprintf(kp, sizeof kp, DSC_DIR "/%s.k", id);
 		int w = open(kp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
+		if (w < 0 && errno == EEXIST) { fprintf(stderr, "rudolfd: /dsc/: that disc's menu is already playing\n"); return; }
 		if (w >= 0) { close(w); kf = open(kp, O_RDONLY | O_CLOEXEC | O_NOFOLLOW); }
-		if (kf < 0) { unlink(kp); fprintf(stderr, "rudolfd: /dsc/: the menu's keys could not be kept: played without them\n"); }
+		if (kf < 0 || fstat(kf, &ks)) { if (kf >= 0) close(kf); kf = -1; unlink(kp); fprintf(stderr, "rudolfd: /dsc/: the menu's keys could not be kept: played without them\n"); }
 	}
 	char why[400]; int st = disc_reader(av, kf, r->fd, why, sizeof why);
-	if (menu) { if (kf >= 0) close(kf); unlink(kp); }
+	if (kf >= 0) {   /* (removed only if it is still this stream's own file) */
+		struct stat now; if (!lstat(kp, &now) && now.st_dev == ks.st_dev && now.st_ino == ks.st_ino) unlink(kp);
+		close(kf);
+	}
 	if (st != 0) fprintf(stderr, "rudolfd: /dsc/: the disc reader stopped (%d): %s\n", st, why);
 }
 /* a number of thousandths, 0 to 1000 (1 to 4 digits), else -1 */
@@ -205,7 +211,7 @@ static void disc_key(struct req *r)
 	if (w < 0) { reply_err(r->fd, 409, "that disc is not playing from its menu"); return; }
 	struct stat st;
 	if (fstat(w, &st) || !S_ISREG(st.st_mode)) { close(w); reply_err(r->fd, 409, "that disc is not playing from its menu"); return; }
-	if (st.st_size > (64 << 10)) { close(w); reply_err(r->fd, 429, "too many keys"); return; }   /* (a page that sends without end) */
+	if (st.st_size > (4 << 20)) { close(w); reply_err(r->fd, 429, "too many keys"); return; }   /* (a page that sends without end: 4 MB is some 300,000 keys) */
 	ssize_t n = write(w, line, strlen(line)); close(w);
 	if (n != (ssize_t)strlen(line)) { reply_err(r->fd, 500, "the key could not be passed on"); return; }
 	str s = {0}; sadd(&s, "{\"ok\":true}"); reply_json(r->fd, &s);

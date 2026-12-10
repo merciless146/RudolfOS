@@ -104,8 +104,10 @@ static void note(const char *fmt, ...)
 	b[k++] = '\n'; if (write(2, b, (size_t)k) < 0) {}
 }
 /* all of buf to descriptor 1; a closed connection (the page went away) ends the program quietly */
+static struct timespec last_out;   /* (when something was last written: play-menu stops a disc that plays nothing for a minute) */
 static void out(const void *buf, size_t n)
 {
+	clock_gettime(CLOCK_MONOTONIC, &last_out);
 	const char *p = buf;
 	while (n) {
 		ssize_t w = write(1, p, n);
@@ -567,7 +569,11 @@ static void pace(const struct enc *e, int64_t ts)
 	if (!MENU) return;
 	double t = (double)ts * av_q2d(e->enc->time_base);
 	if (wall0 < 0) wall0 = now_s();
-	while (t - (now_s() - wall0) > LEAD) { keys_poll(); nap_ms(20); }
+	/* (behind the clock by more than LEAD, after the page paused: the clock moved up, so a key's effect is not held back by the
+	   pause; ahead: a wait of at most LEAD + 1 s, left at once for a key that moved the disc, so a disc's clock that jumps
+	   can never hold the reader for long) */
+	if ((now_s() - wall0) - t > LEAD) wall0 = now_s() - t;
+	for (double until = now_s() + LEAD + 1; t - (now_s() - wall0) > LEAD && now_s() < until && !key_cut;) { keys_poll(); nap_ms(20); }
 }
 static void write_pkt(struct enc *e, AVPacket *pk)
 {
@@ -588,7 +594,14 @@ static void video_out(struct enc *e, AVFrame *f)
 	if (ts == AV_NOPTS_VALUE) ts = e->last == AV_NOPTS_VALUE ? seg_v0 : e->last + 1;
 	else {
 		if (base_ts == AV_NOPTS_VALUE) base_ts = ts;
-		ts = seg_v0 + av_rescale_q(ts - base_ts, e->in->time_base, e->enc->time_base);
+		int64_t o = seg_v0 + av_rescale_q(ts - base_ts, e->in->time_base, e->enc->time_base);
+		/* (play-menu: the disc's clock jumping more than 3 s within a segment, forward or back, between two navigation
+		   packs' checks: the picture goes on from the last one rather than waiting for, or dropping, the jump) */
+		if (MENU && e->last != AV_NOPTS_VALUE && llabs(o - e->last) > av_rescale_q(3 * AV_TIME_BASE, AV_TIME_BASE_Q, e->enc->time_base)) {
+			base_ts = ts - av_rescale_q(e->last + 1 - seg_v0, e->enc->time_base, e->in->time_base);
+			o = e->last + 1;
+		}
+		ts = o;
 	}
 	if (ts < seg_v0) return;
 	if (e->last != AV_NOPTS_VALUE && ts <= e->last) ts = e->last + 1;
@@ -1182,6 +1195,9 @@ static int nav_read(void *p, uint8_t *buf, int size)
 	if (size < 2048) return AVERROR(EINVAL);
 	int got = 0;
 	if (seg_end != SEG_ON) return AVERROR_EOF;
+	nav_idle0 = now_s();   /* (the 10 s below bound one call's events; time blocked writing to a paused page is not idle) */
+	{ struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
+	  if (last_out.tv_sec && t.tv_sec - last_out.tv_sec > 60) die("the disc played nothing for a minute: its titles can still be played one by one"); }
 	if (stashed) { memcpy(buf, stash, 2048); stashed = 0; got = 2048; seg_blocks++; in_menu = dvdnav_is_domain_vmgm(NAV) || dvdnav_is_domain_vtsm(NAV); }
 	while (got + 2048 <= size && got < 64 * 2048) {
 		keys_poll();
@@ -1305,7 +1321,13 @@ static void still_hold(int len)
 		keys_poll();
 		if (key_moved) { key_moved = 0; nav_idle0 = now_s(); return; }
 		if (until >= 0 && now_s() >= until) { dvdnav_still_skip(NAV); nav_idle0 = now_s(); return; }
-		if (!LASTP) { nap_ms(50); continue; }   /* (nothing to show yet) */
+		if (!LASTP) {   /* (a still before any picture: black, at the stream's size, so the stream still goes on) */
+			AVFrame *k = av_frame_alloc(); if (!k) die("out of memory");
+			k->format = AV_PIX_FMT_YUV420P; k->width = e->enc->width; k->height = e->enc->height;
+			if (av_frame_get_buffer(k, 0) < 0) die("out of memory");
+			for (int pl = 0; pl < 3; pl++) for (int y = 0; y < (pl ? (k->height + 1) / 2 : k->height); y++) memset(k->data[pl] + (size_t)y * (size_t)k->linesize[pl], pl ? 128 : 16, (size_t)(pl ? (k->width + 1) / 2 : k->width));
+			LASTP = k; last_t = AV_NOPTS_VALUE;
+		}
 		AVFrame *f = av_frame_clone(LASTP); if (!f || av_frame_make_writable(f) < 0) die("out of memory");
 		if (SD && last_t != AV_NOPTS_VALUE) { struct sub *s = sub_at(last_t); if (s) for (unsigned i = 0; i < s->s.num_rects; i++) sub_draw(f, s->s.rects[i], last_sw, last_sh); }
 		if (in_menu) menu_draw(f, last_sw, last_sh, AV_NOPTS_VALUE);
@@ -1329,7 +1351,7 @@ static int do_play_menu(void)
 	if (dvdnav_open2(&NAV, &priv, &lg, DISC_NAME) != DVDNAV_STATUS_OK || !NAV) die("the disc's menus could not be read (libdvdnav): its titles can still be played one by one");
 	dvdnav_set_readahead_flag(NAV, 1); dvdnav_set_PGC_positioning_flag(NAV, 1);
 	memset(E, 0, sizeof E); E[0].last = E[1].last = AV_NOPTS_VALUE;
-	MENU = 1; nav_idle0 = now_s();
+	MENU = 1; nav_idle0 = now_s(); clock_gettime(CLOCK_MONOTONIC, &last_out);
 	for (int empty = 0;;) {
 		seg_end = SEG_ON; seg_blocks = 0; key_cut = 0;
 		AVFormatContext *ic = in_open(nav_read);
@@ -1355,7 +1377,7 @@ static int do_play_menu(void)
 		sub_id = ss >= 0 ? 0x20 + (ss & 0x1f) : -1; sub_forced_only = ss >= 0 && (ss & 0x80);
 		sub_palette_from(CLUT);   /* (libdvdnav's colours are the IFO's: 0, Y, Cr, Cb) */
 		if (in_menu) { MS.ok = 0; spu_len = 0; }
-		if (dec_open(&E[0], ic->streams[vi])) { note("a part of the disc whose picture cannot be decoded: skipped"); in_close(&ic); continue; }
+		if (dec_open(&E[0], ic->streams[vi])) { note("a part of the disc whose picture cannot be decoded: skipped"); in_close(&ic); if (++empty > 2000) die("the disc's pictures cannot be decoded"); continue; }
 		if (ai >= 0 && dec_open(&E[1], ic->streams[ai])) ai = -1;
 		if (!E[0].enc) out_open(ic, vi, ai, 1);
 		if (!E[1].enc && E[1].dec) avcodec_free_context(&E[1].dec);
