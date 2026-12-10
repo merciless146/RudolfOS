@@ -11,7 +11,8 @@ Summary: Security hardening: every check run each week and before each beta, a p
   Task Manager and Settings native programs). It ended the stand-in app through the page's Task Manager, which the native desktop no
   longer has, so the case got NO WINDOW. It now presses the native Task Manager's own **Force quit** in its Apps tab: the same
   rudolfd request the page's Force quit made (apps/kill), and no administrator's permission. That tab's state file names the apps
-  that run and where each one's End and Force quit are (`iso/sys/apps/taskmgr.c`, under `RUDOLF_TM_STATE` only).
+  that run and where each one's End and Force quit are (`iso/sys/apps/taskmgr.c`, under `RUDOLF_TM_STATE` only). The check builds
+  this tree's `rudolf-taskmgr` into its fix disk and puts it in place in the guest, as `vivo-qemu-check` does for `rudolf-settings`.
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had

@@ -53,7 +53,7 @@ def make_drive(path):
     os.remove(D)
 # the extra disk: the stand-in and (when fixing) this tree's programs, with a wrapper that starts rudolf-native with the tests' views
 FD = os.path.join(W, 'fix'); shutil.copytree(FIX, FD) if FIX else os.makedirs(FD)
-for n in ('rudolf-native', 'rudolf-portal', 'portalstand'):
+for n in ('rudolf-native', 'rudolf-portal', 'portalstand', 'rudolf-taskmgr'):
     if os.path.exists(f'{FD}/{n}'): os.chmod(f'{FD}/{n}', 0o755)
 FIXIMG = os.path.abspath('p160fix.img'); subprocess.run(['truncate', '-s', '96M', FIXIMG], check=True)
 # (1.6.4) the page's files beside it (www/a: the lazy apps' scripts, the app windows' page, the pictures), named by
@@ -117,7 +117,9 @@ APPLY = ("FX=; for d in /dev/nvme*n1; do blkid $d 2>/dev/null | grep -q P160FIX 
          # (the other half, from the branch linux-app-links (not on main yet): the account's portal, its own Linux user's, may leave
          # its questions in the desktop user's folders (sticky, 1733, as its session and rudolfd make them); without it every request
          # of the account's apps is lost, on Standard and Native alike)
-         "chmod 1733 /run/rudolf/portal/req /run/rudolf/portal/resp; ls -ld /run/rudolf/portal/req; fi")
+         "chmod 1733 /run/rudolf/portal/req /run/rudolf/portal/resp; ls -ld /run/rudolf/portal/req; fi; "
+         # (1.6.4: this tree's rudolf-taskmgr, the native program the force-quit case drives; its state file's rect lines are its own)
+         "if [ -f /tmp/fx/rudolf-taskmgr ]; then mountpoint -q /usr/bin/rudolf-taskmgr || mount --bind /tmp/fx/rudolf-taskmgr /usr/bin/rudolf-taskmgr; cmp /tmp/fx/rudolf-taskmgr /usr/bin/rudolf-taskmgr && echo taskmgr-bound; fi")
 # the stand-in Flatpak, installed from the extra disk's repository (no network)
 INSTALL = (f"flatpak remote-add --system --no-gpg-verify --if-not-exists pstand file:///tmp/fx/repo 2>&1; flatpak install --system -y --noninteractive pstand {APP} 2>&1 | tail -3; "
            f"flatpak list --system --app --columns=application | grep -x {APP}; ls /var/lib/flatpak/exports/share/applications/")

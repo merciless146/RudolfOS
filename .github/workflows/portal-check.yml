@@ -69,6 +69,8 @@ jobs:
           sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgtk-3-dev libglib2.0-dev libssl-dev >/dev/null
           gcc -O2 -Wno-deprecated-declarations -o fix/rudolf-native iso/sys/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
           gcc -O2 -Wno-deprecated-declarations -o fix/rudolf-portal iso/sys/rudolf-portal.c $(pkg-config --cflags --libs gio-2.0 gio-unix-2.0) -lcrypto
+          # (1.6.4: the native Task Manager itself, as the release builds it -- the force-quit case drives its Apps tab)
+          ( cd iso && . systools/hardflags.sh && RUI_WERROR=1 sh sys/ui/build.sh $GITHUB_WORKSPACE/src/ui $GITHUB_WORKSPACE/fix/rudolf-taskmgr taskmgr $HARD )
           cp iso/www/index.html fix/ && ls -la fix
       - name: p160 (Standard, then Native)
         run: |
