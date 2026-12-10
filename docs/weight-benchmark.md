@@ -19,7 +19,7 @@ Every system boots on exactly this, from `iso/qt/bench/weight_q.py`:
 | Memory | 4096 MB |
 | Disk | none: the image boots live, nothing is installed |
 | Display | virtio-gpu at 1280x800 (see "The display" below) |
-| Balloon | `virtio-balloon,id=balloon0,guest-stats-polling-interval=2` |
+| Balloon | `virtio-balloon,id=balloon0`, its statistics asked every 2 s (set on the running device: see below) |
 | Network | virtio-net on QEMU's user network (no traffic in the measurement) |
 | Accelerator | KVM when `/dev/kvm` exists, else `tcg,thread=multi`. Each result's JSON says which |
 
@@ -29,7 +29,17 @@ running, the DRM connector `connected`, `virtio_gpudrmfb` bound), every dump cam
 `-display none`, with a VNC display, with `virtio-gpu-pci` and with `virtio-vga` alike. The desktop cannot be said to
 be up without a picture, so a run that needs the picture uses `-vga std` at 1280x800, the display the repository's own
 QEMU tests screenshot with (`iso/qt/sb/sbvm.py`). `weight_q.py --display vga` is that run; `--display virtio-gpu` is
-the machine as specified. Each result's JSON records which was used.
+the machine as specified. Each result's JSON records which was used. Because of it, a system whose own mark says its
+desktop is up does not need a picture: Rudolf OS is waited for by `/run/rudolf/bootok` over its serial console, the
+file `rudolfd` writes at the session's first heartbeat, which its own QEMU tests wait for too (`iso/qt/sb/kt161_t.py`).
+The clock, the disk numbers and the memory figures are the same either way; only the way the desktop is known to be up
+differs, and the JSON says which was used (`desktop_settled`, `boot_seconds`).
+
+**The balloon's statistics.** QEMU 8.2 — the runner's — stores `guest-stats-polling-interval` given on the command
+line but never starts the timer that asks the guest for its figures, so every counter came back zero in the 2026-12-09
+runs and each system read "not measurable this way". `weight_q.py` now sets the interval on the running device through
+QMP's `qom-set` before the first read, which starts that timer, and reads a counter of 0 or of `0xFF..FF` (QEMU 10's
+"this counter has no value") as no statistics rather than as a figure of zero.
 
 ## The timings
 
@@ -37,9 +47,13 @@ the machine as specified. Each result's JSON records which was used.
    entry, nothing is chosen or typed.
 2. Wait for the desktop: a screenshot every 10 s, compared pixel by pixel; a minute (six samples) in which fewer than
    0.05 % of the pixels change counts as the desktop being up, so a clock or a CPU graph ticking does not hold it off.
-   A screen of one colour is never the desktop.
+   A screen of one colour is never the desktop. Rudolf OS's desktop is its guest's own `/run/rudolf/bootok` instead
+   (its dump stays one colour on virtio-gpu), so its run waits for the end of the start-up, not for a picture and not
+   for a longer limit.
 3. Five minutes idle.
 4. Twelve samples 10 s apart of `qom-get /machine/peripheral/balloon0 guest-stats`.
+5. The machine's own CPU over those twelve samples: the QEMU process's `utime + stime` from `/proc/PID/stat`, as a
+   percent of one vCPU. It is the machine's, not the guest's, and the samples' two minutes are its window.
 
 **used** = `stat-total-memory` − `stat-available-memory`: what the system holds, cache included (it is what Task
 Manager and GNOME System Monitor call "used"). **used without cache** = `stat-total-memory` − `stat-free-memory` −
@@ -54,24 +68,42 @@ way its QEMU tests read it, over the serial console (`MemTotal` − `MemAvailabl
 
 ## The numbers
 
-| System | Version | ISO MB | System image, compressed MB | unpacked MB | Idle used MB | Idle used without cache MB |
+The workflow's run 48611416142 on 2026-12-10 (branch `fb-weight164`), every system measured on the runner's KVM at
+the machine above. This is the first run that measured all eleven: one run, so the "run it twice" comparison below is
+still to come.
+
+| System | ISO MB | System image, compressed MB | unpacked MB | Idle used MB | Idle used without cache MB | Idle CPU % |
 |---|---|---|---|---|---|---|
-| Rudolf OS, Chromium (Standard) | 1.6.3.261205 | — (no ISO) | 654.8 | 2005.3 | 708 * | 383 * |
-| Rudolf OS, Native | 1.6.3.261205 | — (no ISO) | 654.8 | 2005.3 | not measured | not measured |
-| Rudolf OS, Lite | 1.6.3.261205 | — (no ISO) | 654.8 | 2005.3 | not measured | not measured |
+| antiX 26.1 (full) | 2453 | — | — | 413 | 203 | 3 |
+| Lubuntu 26.04.1 LTS | 3928 | 1691 | 4311 | 620 | 377 | 1 |
+| Linux Mint 22.3 Xfce | 3034 | 2575 | 7070 | 777 | 532 | 0 |
+| Linux Mint 22.3 Cinnamon | 3092 | 2633 | 7322 | 953 | 693 | 0 |
+| Xubuntu 26.04.1 LTS | 5186 | 2080 | 5234 | 1032 | 780 | 1 |
+| Zorin OS 18.1 Lite | 3981 | 3059 | 6864 | 1206 | 495 | 6 |
+| Ubuntu Desktop 26.04.1 LTS | 6482 | — | — | 1507 | 1190 | 1 |
+| Zorin OS 18.1 Core | 3909 | 2989 | 6903 | 1558 | 840 | 186 |
+| Rudolf OS 1.6.3, Lite | — (no ISO) | 655 | 2007 | 800 * | 477 * | not measured |
+| Rudolf OS 1.6.3, Native | — (no ISO) | 655 | 2007 | 793 * | 471 * | not measured |
+| Rudolf OS 1.6.3, Chromium (Standard) | — (no ISO) | 655 | 2007 | 802 * | 480 * | not measured |
 
 \* Rudolf OS's figure is `/proc/meminfo` over the serial console, not the balloon (its kernel has no virtio-balloon
-statistics); the other systems' figures are the balloon's.
+statistics); the other systems' figures are the balloon's. Its idle CPU is not in the table yet: the sample is taken
+on the balloon's path, which its kernel never reaches — the next run's change gives it to every system the same way.
+
+**What the table cannot say.** antiX's ISO holds no squashfs image (its system is a compression of another kind), so
+its two image figures are absent rather than guessed. Ubuntu Desktop's row is the one wrong figure: `weight_q.py`
+takes the largest squashfs it finds in an ISO by its own size table, and Ubuntu's ISO holds eighteen, the largest
+reported 16.9 MB — not its system. That is the tool's limit, written here rather than hidden. And Zorin OS 18.1
+Core's 186 % of one vCPU is not an idle figure anyone expected: under KVM the live session was busy in the two minutes
+the samples were taken (its packages' first start). It is reported as measured; the second run says whether it
+repeats.
 
 Rudolf OS publishes no ISO: it is a kernel and four squashfs layers (`vmlinuz`, `base.sfs`, `chromium.sfs`,
-`desktop.sfs`, `modules.sfs`), 654.8 MB compressed and 2005.3 MB unpacked, and it starts from a small drive holding
-them. Its run is therefore the only one whose "ISO MB" is empty by nature, and the only one started from a drive.
+`desktop.sfs`, `modules.sfs`), 655 MB compressed and 2007 MB unpacked, and it starts from a small drive holding
+them. Its rows are therefore the only ones whose "ISO MB" is empty by nature, and the only ones started from a drive.
 
-**The peers are not measured yet.** Their jobs exist in `.github/workflows/weight-bench.yml` and run the same script
-with the same numbers; this machine cannot start that workflow (its token is refused by GitHub's Actions API, 403
-"Resource not accessible by personal access token"), and measuring eleven systems twice under TCG here — no KVM on this
-laptop — is not the same measurement the workflow would make. Rather than fill the rows with numbers from a different
-machine or a different method, the rows stay empty until the workflow has run twice.
+**Run it twice.** The doc's rule stands: a system whose two runs differ by more than 10 % is said so here rather than
+picked from. This page has one run; the second is the next thing the workflow is for.
 
 ## Published minimums, beside what was measured
 
