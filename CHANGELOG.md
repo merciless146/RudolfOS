@@ -7,6 +7,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Security: **full-disk encryption, step 4: Recovery mode and the USB installer on an encrypted drive** (1.6.4 Part 4, item 4).
+  Recovery mode started from a USB stick on an encrypted computer asked for the computer's passphrase and opened its drive, but
+  then handed over to the computer's recovery system naming the stick as its media, so that system's start-up looked for the
+  volume on the stick's drive, found none and could not start: it is now told the computer's own boot image (the drive's start,
+  or its RUDOLFMEDIA beside another system), as a start from the drive itself is, and a start-up handed a key whose media's drive
+  has no volume tries it on the first internal drive's (the one the stick asked for) without a second prompt. The Encrypted
+  install QEMU check now also starts Recovery mode from the encrypted drive (recovery.efi asks once, checks the official
+  recovery system and hands the key over), Recovery mode from a stick on it, and the USB installer installing again over the
+  encrypted drive (refused until "erase" is chosen, then a new volume and recovery key; the old passphrase no longer opens it).
 - Security: **a system extension from a file** (1.6.4 Part 2, items 1 and 2: rudolfd's requests, rpk and the checks; Settings'
   "Install from a file…" row on the three desktops is the next step, Freebuff's or track D's). A system extension (a printer's
   filter, a driver) no longer has to wait for the extensions' list: `rpk ext add FILE` (as root; `--yes` for a script, a

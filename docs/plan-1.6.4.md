@@ -402,6 +402,35 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
   - **Next (step 4):** Recovery mode on an encrypted drive in QEMU (`recovery.efi` asking before its tools start, then the
     official recovery system's handover with no second prompt), and the USB installer installing to a drive that is already
     encrypted; then Part 5, items 1 and 3 (growing an encrypted RUDOLFDATA, encryption beside another system).
+- **Step 4 (2026-12-10, the scheduled task's track B; PR on branch `fde164-recovery`): Recovery mode and the USB installer on an
+  encrypted drive.**
+  - **Found by reading, and fixed: Recovery mode from a USB stick could not start the computer's system.** The stick's start-up
+    asks for the computer's passphrase and opens its drive (as step 1 built), but its handover named the stick as the media
+    (`rudolf.mediadev=/dev/sda1`), and the next start-up looks for the volume on the media's drive (`luks_of "$MEDIA"`): none on
+    the stick, so the key handed over was dropped and the computer's files never found. Now (`initramfs/init`): once the stick
+    has opened the computer's drive, its handovers name the computer's own boot image (`own_media`: a partition 1 holding it,
+    else the whole drive when the image is at its start -- Install here's, `rudolf.mediadisk=` -- else RUDOLFMEDIA beside another
+    system; `med_nc` for all three handovers), as a start from that drive does, so the recovery system's start-up -- also a
+    release's from before this step, the newest beta's included -- finds the volume and takes the key. And a start-up handed a
+    key whose media's drive has no volume (the computer's image could not be found) tries it on the first internal drive's
+    encrypted RUDOLFDATA -- the one the stick asked for -- with the key alone, checked against its header, never a prompt.
+  - **The check, `fde164_q.py` 8 to 14** (Encrypted install QEMU check): system/r the release's own; the boot menu's Recovery
+    mode chosen once (LoaderEntryOneShot); recovery.efi asks once, checks the official recovery system and hands over, the
+    release's start-up opening the volume with the key handed over (slot r, official, the mapping, every layer checked); then
+    Recovery mode from the stick on that computer, one prompt in all, the handover naming the computer's image; then the stick
+    started normally (never asking), Bring your files' look finding the encrypted partition, `install.sh --encrypt` refused (12)
+    with the volume unchanged until "erase" is chosen, then installing again (a new volume and recovery key), and from the drive
+    alone the old passphrase refused and the new one opening it. Host: `initcrypt164_t.sh` 17 to 22 (`own_media`, `med_nc`, the
+    key handed over tried on the internal drive alone, never a USB drive's, never a prompt).
+  - **For the owner to decide: Recovery mode during the beta period.** Recovery mode starts the official recovery system,
+    system/r, which is the newest *stable* release (rudolf-update fetches it on its own once a day). Until 1.6.4 is stable that
+    is 1.6.3, whose start-up cannot open an encrypted drive at all: on a 1.6.4 beta installed encrypted, Recovery mode (from the
+    drive or a stick) asks, opens, hands over to 1.6.3, and 1.6.3 stops without its files. Nothing is lost and a normal start
+    is unaffected; it ends when 1.6.4 is stable. **Recommended:** leave it (betas only, and the rule "Recovery Mode always
+    boots the official build's most recent stable version" stays exact); or, on an encrypted drive only, have recovery.efi
+    start the drive's own system, signed by the official key, when system/r is older than the first release that opens an
+    encrypted drive, saying why.
+  - **Next (track B):** Part 5, items 1 and 3 (growing an encrypted RUDOLFDATA; encryption beside another system).
 - **Not here:** a passphrase step on 3.0's Wayland path before that path exists, a TPM-sealed key per account (today each
   account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
   themselves -- they are signed, not secret.
@@ -1735,7 +1764,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    running system, rudolfd's requests) built (PR #1177, track B); **the pages built** (Encrypt the whole disk, the recovery key, Security ›
    Drive encryption: PR #1182, branch `fde164-pages`, track D, built by Claude in Freebuff's place, the owner 2026-12-07); step 3 (a QEMU start of
    this tree's kernel on an encrypted install, an update's handover with no second prompt, fw_switch's prompt explained) built
-   (branch `fde164-boot`, track B); step 4 (Recovery mode and the USB installer on an encrypted drive) next.
+   (branch `fde164-boot`, track B); step 4 (Recovery mode and the USB installer on an encrypted drive) built (branch `fde164-recovery`, track B, 2026-12-10); Part 5, items 1 and 3 next.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing). **Claude's half built** (PR #1195, branch `extfile164`, track A, 2026-12-10); the Settings row is Freebuff's/track D's.
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard

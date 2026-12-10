@@ -18,8 +18,21 @@
 #      hands over to it by kexec, as for a real update); restarted, the start-up asks ONCE (the drive's own start), then
 #      hands over, and the release's own start-up opens the volume with the key handed over: no second prompt, slot b
 #      started, the desktop up again.
-# (A rehearsal with the release's own kernel as KERNEL-DIR -- KSUFFIX=-rudolf -- runs 1 and 2: with one kernel there is
-#  nothing to hand over to, and 3 is skipped with a line saying so.)
+#   (step 4)
+#   4. Recovery mode on the encrypted drive: system/r the release's own (its kernel and layers, its list signed by the official
+#      key), the boot menu's Recovery mode chosen once (LoaderEntryOneShot): recovery.efi asks ONCE before its own steps, checks
+#      the official recovery system with the official key and hands over to it; the release's start-up opens the volume with
+#      the key handed over (no second prompt): slot r, rudolf.official=1, RUDOLFDATA the mapping, every layer checked.
+#   5. Recovery mode from a USB stick on that computer: the stick's recovery.efi says the computer's own Rudolf OS is
+#      encrypted, asks once, opens it and hands over to the computer's official recovery system with the computer's own boot
+#      image as its media (the drive's start: rudolf.mediadisk=/dev/nvme0n1), so the release's start-up -- from before this step -- opens the volume with the key
+#      handed over: one prompt in all.
+#   6. The USB installer onto the encrypted drive: the stick started normally never asks about the computer's drive; Bring
+#      your files' look at it finds the encrypted partition (it cannot read it), and install.sh refuses (12) with the volume
+#      unchanged until "erase" is chosen; then install.sh --encrypt with a new passphrase installs again (a new volume, a new
+#      recovery key); from the drive alone the old passphrase is refused and the new one opens it.
+# (A rehearsal with the release's own kernel as KERNEL-DIR -- KSUFFIX=-rudolf -- runs all but 3: with one kernel there is
+#  nothing to hand over to (3 is skipped with a line saying so; 4 and 5 start the recovery system in that kernel).)
 #   python3 fde164_q.py KERNEL-DIR REL-DIR BOOT.ISO FIX-DIR VARS.fd
 #   KERNEL-DIR: testkernel.sh's (vmlinuz); REL-DIR: the release's four layers, vmlinuz, manifest.txt, manifest.sig; BOOT.ISO:
 #   the boot image made from KERNEL-DIR's kernel, its kernel bundle's options with the serial port last among the consoles
@@ -36,7 +49,7 @@ from ser import Ser
 KDIR, REL, BOOTISO, FIX, VARS0 = (os.path.abspath(a) for a in sys.argv[1:6])
 PARTS = os.environ.get('SB_PARTS', '/nonexistent'); MEM = int(os.environ.get('MEM', '4096'))
 KSUF = os.environ.get('KSUFFIX', '-rudolf-test')   # (testkernel.sh's; a rehearsal with the release's own kernel: -rudolf)
-PASS = 'Rudolf fde164 test'; WRONG = 'not the passphrase'   # (test passphrases, typed into a test drive)
+PASS = 'Rudolf fde164 test'; WRONG = 'not the passphrase'; PASS2 = 'Rudolf fde164 again'   # (test passphrases, typed into a test drive)
 LOG = open('fde164.txt', 'w'); R = []; T0 = time.time()
 def out(*a):
     s = f'[{int(time.time() - T0):5d}s] ' + ' '.join(str(x) for x in a); print(s, flush=True); LOG.write(s + '\n'); LOG.flush()
@@ -91,6 +104,15 @@ for n in base.sfs chromium.sfs desktop.sfs modules.sfs manifest.txt manifest.sig
 cp /tmp/ffx/q/rel-vmlinuz $S/b/vmlinuz || exit 1
 printf 'serial {mv('serial')}\\nversion {mv('version')}\\nkernel {mv('kernel')}\\nnotes fde164 (the release\\047s own kernel)\\n' > $S/b/RELEASE; echo 1 > $S/b/complete
 printf 'good=a\\nprev=\\nnext=b\\ntries=2\\nfailed=\\n' > $S/state; sync; cat $S/state; ls $S/b; echo slotb-done
+''')
+open(f'{FD}/q/recr.sh', 'w').write(f'''#!/bin/sh
+# the official recovery system, system/r, as rudolf-update leaves one: the release's own (its kernel, layers and signed list)
+S=/persist/os/system; R=$S/r; rm -rf $R.new; mkdir -p $R.new || exit 1
+for n in base.sfs chromium.sfs desktop.sfs modules.sfs manifest.txt manifest.sig; do cp $S/a/$n $R.new/$n || exit 1; done
+cp /tmp/ffx/q/rel-vmlinuz $R.new/vmlinuz || exit 1
+printf 'serial {mv('serial')}\\nversion {mv('version')}\\nkernel {mv('kernel')}\\nnotes fde164 (the official recovery system)\\n' > $R.new/RELEASE
+echo 'official recovery system (fde164: the release own)' > $R.new/official; echo 1 > $R.new/complete
+rm -rf $R; mv $R.new $R; sync; ls $R; echo recr-done
 ''')
 for n in os.listdir(f'{FD}/q'): os.chmod(f'{FD}/q/{n}', 0o755)
 FIXIMG = os.path.abspath('w64fix.img'); sh_('truncate', '-s', '96M', FIXIMG); sh_('mkfs.ext4', '-q', '-F', '-L', 'FDEFIX', '-d', FD, FIXIMG)
@@ -183,6 +205,21 @@ def desktop(tag, g):
     o = run(g, "for i in $(seq 1 150); do D=$(cat /run/rudolf/start-logs 2>/dev/null); [ -s \"$D/desktop-up\" ] && break; sleep 5; done; echo start=$D; echo up=$(cat $D/desktop-up 2>/dev/null)", 800)
     return ok(f'{tag}. the desktop came up (this start\'s desktop-up, as t163h_t.py judges it)', re.search(r'^up=\S+', o, re.M), o)
 
+GUID = '4a67b082-0a4c-41cf-b6c7-440b29bb8c4f'   # (systemd-boot's variables: the boot menu)
+def set_var(g, name, value):
+    """the boot menu's variable NAME set from the running system (LoaderEntryOneShot: the next start's entry, once)"""
+    p = os.path.join(W, f'{name}.var'); open(p, 'wb').write(struct.pack('<I', 7) + (value + '\0').encode('utf-16-le')); g.put(p, f'/tmp/{name}.var', '644')
+    return run(g, f"V=/sys/firmware/efi/efivars; mountpoint -q $V || mount -t efivarfs efivarfs $V; f=$V/{name}-{GUID}; [ -e $f ] && chattr -i $f 2>/dev/null; "
+                  f"cat /tmp/{name}.var > $f; echo rc=$?; od -An -c $f | head -3", 30)
+CMDL = "; echo cmdline=[$(cat /proc/cmdline)]"
+def recovery_seen(tag, s0, stick):
+    """(Recovery mode: asked once in this start, the official recovery system checked and started; the start-up's words)"""
+    a = g.all[s0:]
+    ok(f'{tag}. asked ONCE in this start (recovery.efi\'s prompt), opened once', a.count(ASK) == 1 and a.count('\nOpened.') == 1, [a.count(ASK), a.count('\nOpened.')])
+    if stick:
+        ok(f'{tag}. the stick\'s recovery.efi said the computer\'s own Rudolf OS is encrypted, and asked for it', 'recovery mode from a USB stick - this computer\'s own Rudolf OS is encrypted (/dev/nvme0n1p3)' in a, a[-1500:])
+    ok(f'{tag}. recovery.efi checked the official recovery system with the official key and started it', 'starting the official recovery system (release ' + mv('serial') in a and 'Recovery mode refused' not in a, a[-1500:])
+
 vm = None; g = None; RK = None; LUUID = None
 try:
     # ------------------------------------------------------------ 1. from the stick: Install here, encrypted
@@ -260,6 +297,77 @@ try:
         ok('7g. the start-up\'s own words: the first kernel handed over to slot b; the release\'s opened RUDOLFDATA "with the key handed over"; nothing of the key left',
            'opened with the key handed over' in o and 'handing over to slot b' in o and 'asking' not in o and re.search(r'^0$', o, re.M), o)
         desktop('7h', g)
+    # ------------------------------------------------------------ 4. Recovery mode on the encrypted drive (recovery.efi)
+    run(g, FIXIN, 120, False)
+    o = run(g, 'sh /tmp/ffx/q/recr.sh', 900)
+    if not ok('8. system/r: the release\'s own system (its kernel, its four layers, its list signed by the official key), marked official', 'recr-done' in o, o): raise Off()
+    o = set_var(g, 'LoaderEntryOneShot', 'rudolf-recovery.conf')
+    ok('8b. the boot menu\'s next start set to Recovery mode, once (LoaderEntryOneShot)', 'rc=0' in o, o)
+    s0 = len(g.all); g.s.s.send(b'sync; reboot -f\n')
+    e = unlock(vm, g, [PASS], '9')
+    if e is None: raise Off()
+    if not ok('9c. ...the official recovery system starts', wait_up(vm, g)): raise Off()
+    recovery_seen('9d', s0, False)
+    o = run(g, STAT + CMDL, 60)
+    rv = open(f'{REL}/vmlinuz', 'rb').read(); ro = struct.unpack('<H', rv[526:528])[0]; RHDR = rv[ro + 512:ro + 712].split(b'\0')[0].decode(errors='replace')
+    kernel_is('9e', o, '-rudolf' if not SAMEK else KSUF, RHDR)
+    ok('9f. slot r, the official one (rudolf.official=1, rudolf.recovery=1); RUDOLFDATA the mapping on nvme0n1p3; started from the drive (its image, nvme0n1); every layer checked',
+       'slot=r ' in o and 'rudolf.official=1' in o and 'rudolf.recovery=1' in o and 'persist=/dev/mapper/rudolfdata ' in o and 'raw=/dev/nvme0n1p3 ' in o and re.search(r'media=/dev/nvme0n1(p1)? ', o) and 'unverified=[]' in o, o)
+    o = run(g, "grep -iE 'key handed over|asking|encrypt' /etc/rudolf/initramfs.log | tail -6; grep -E 'official recovery' /persist/var/log/boot-decisions.log | tail -2; "
+               "ls -la /etc/rudolf-volkey /tmp/rudolf-volkey.cpio /tmp/ho-initrd 2>&1 | grep -vc 'No such'", 60)
+    if SAMEK:
+        ok('9g. (one kernel: the recovery system started in recovery.efi\'s own kernel) the start-up\'s words; nothing of the key left', 'system/r checked -> slot r' in o and re.search(r'^0$', o, re.M), o)
+    else:
+        ok('9g. the release\'s start-up opened RUDOLFDATA "with the key handed over" (recovery.efi handed over to it); nothing of the key left',
+           'opened with the key handed over' in o and 'handing over to slot r (official recovery)' in o and 'asking' not in o and re.search(r'^0$', o, re.M), o)
+    # ------------------------------------------------------------ 5. Recovery mode from a USB stick on the encrypted computer
+    o = set_var(g, 'LoaderEntryOneShot', 'rudolf-recovery.conf')
+    ok('10. the next start set to Recovery mode once more (this time the stick\'s menu takes it)', 'rc=0' in o, o)
+    down(vm, g); vm = None
+    vm, g, _ = boot('fd3', True, os.path.abspath('fd2/vars.fd'), up=False); s0 = 0
+    e = unlock(vm, g, [PASS], '11')
+    if e is None: raise Off()
+    if not ok('11c. ...the computer\'s official recovery system starts', wait_up(vm, g)): raise Off()
+    recovery_seen('11d', s0, True)
+    o = run(g, STAT + CMDL, 60)
+    kernel_is('11e', o, '-rudolf' if not SAMEK else KSUF, RHDR)
+    if SAMEK:
+        ok('11f. slot r, official, on the computer\'s mapping (nvme0n1p3); started in the stick\'s kernel (one kernel), the stick its media',
+           'slot=r ' in o and 'rudolf.official=1' in o and 'persist=/dev/mapper/rudolfdata ' in o and 'raw=/dev/nvme0n1p3 ' in o and 'unverified=[]' in o, o)
+    else:
+        ok('11f. slot r, official, on the computer\'s mapping (nvme0n1p3); the handover named the computer\'s own boot image (the drive\'s start, Install here\'s: rudolf.mediadisk=/dev/nvme0n1), not the stick',
+           'slot=r ' in o and 'rudolf.official=1' in o and re.search(r'rudolf\.mediadisk=/dev/nvme0n1[ \]]', o) and re.search(r'media=/dev/nvme0n1 ', o) and 'persist=/dev/mapper/rudolfdata ' in o and 'raw=/dev/nvme0n1p3 ' in o and 'unverified=[]' in o, o)
+        o = run(g, "grep -iE 'key handed over|asking|encrypt' /etc/rudolf/initramfs.log | tail -6; ls -la /etc/rudolf-volkey /tmp/rudolf-volkey.cpio /tmp/ho-initrd 2>&1 | grep -vc 'No such'", 60)
+        ok('11g. the release\'s start-up opened it "with the key handed over"; nothing of the key left', 'opened with the key handed over' in o and 'asking' not in o and re.search(r'^0$', o, re.M), o)
+    down(vm, g); vm = None
+    # ------------------------------------------------------------ 6. the USB installer onto the encrypted drive
+    vm, g, up = boot('fd4', True, os.path.abspath('fd3/vars.fd'))
+    if not ok('12. the stick starts normally (no Recovery mode)', up): raise Off()
+    ok('12b. ...and never asked about the computer\'s encrypted drive', ASK not in g.all, g.all[-1500:])
+    o = run(g, STAT, 60)
+    ok('12c. the stick\'s own system and files (/dev/sda1, /dev/sda3)', 'media=/dev/sda1 ' in o and 'persist=/dev/sda3 ' in o, o)
+    run(g, FIXIN, 120, False)
+    o = run(g, "sh /usr/lib/rudolf/bringfiles.sh scan nvme0n1; echo rc=$?; ls /dev/mapper", 600)
+    ok('12d. Bring your files\' look at the drive: its encrypted partition found (kind luks: not readable), nothing opened', '"kind":"luks"' in o and re.search(r'^rc=0$', o, re.M) and 'rudolfdata' not in o.split('rc=')[-1], o)
+    o = run(g, f"printf '%s\\n' '{PASS2}' | sh /usr/lib/rudolf/install.sh --encrypt /dev/nvme0n1; echo rc=$?; cryptsetup luksUUID /dev/nvme0n1p3", 600, False)
+    out('(install.sh --encrypt before erase was chosen:)', o.replace(PASS2, 'P2')[-1200:])
+    ok('12e. install.sh refuses (12) until the person chooses: it says the drive holds files it cannot read; the volume unchanged', 'rc=12' in o and 'Nothing was erased' in o and LUUID and re.search(rf'^{re.escape(LUUID)}$', o, re.M), o.replace(PASS2, 'P2'))
+    o = run(g, "sh /usr/lib/rudolf/bringfiles.sh decide nvme0n1 erase; echo rc=$?", 60)
+    ok('12f. "Erase without keeping" chosen (bringfiles.sh decide erase)', re.search(r'^rc=0$', o, re.M), o)
+    rc, lg = bg(g, f"printf '%s\\n' '{PASS2}' | sh /usr/lib/rudolf/install.sh --encrypt /dev/nvme0n1", 3600)
+    if not ok('13. install.sh --encrypt over the encrypted drive: installed (0), "Encrypted (LUKS2)"', rc == 0 and 'Encrypted (LUKS2)' in lg, [rc, lg[-1500:]]): raise Off()
+    ok('13b. neither the new passphrase nor the old one in its output', PASS2 not in lg and PASS not in lg, '(found)')
+    o = run(g, "cat /run/rudolf/install/recovery-key; cryptsetup luksDump /dev/nvme0n1p3 | grep -E '^(Label|UUID):|^  [0-9]+: luks2'; ls /dev/mapper", 60, False)
+    nu = (re.search(r'^UUID:\s+(\S+)', o, re.M) or re.search('()', '')).group(1); rk2 = (re.search(r'^([0-9]{6}(?:-[0-9]{6}){7})$', o, re.M) or re.search('()', '')).group(1)
+    ok('13c. a new volume (a new UUID), labelled RUDOLFDATA, keyslots 0 and 1; a new recovery key; no mapping left open',
+       nu and nu != LUUID and re.search(r'^Label:\s+RUDOLFDATA$', o, re.M) and re.search(r'^  1: luks2', o, re.M) and rk2 and rk2 != RK and 'rdnew-' not in o, re.sub(r'[0-9]{6}-', 'NNNNNN-', o))
+    down(vm, g); vm = None
+    vm, g, _ = boot('fd5', False, os.path.abspath('fd4/vars.fd'), up=False)
+    e = unlock(vm, g, [PASS, PASS2], '14')
+    if e is None: raise Off()
+    if not ok('14c. the system starts from the drive installed again', wait_up(vm, g)): raise Off()
+    o = run(g, STAT + "; cat /persist/etc/rudolfdata.guid", 60)
+    ok('14d. RUDOLFDATA the new volume\'s mapping (its record luks:UUID), slot a, every layer checked', 'persist=/dev/mapper/rudolfdata ' in o and 'raw=/dev/nvme0n1p3 ' in o and f'luks:{nu}' in o and 'slot=a ' in o and 'unverified=[]' in o, o)
     down(vm, g); vm = None
 except Off:
     out('stopped: a step the rest depends on failed (above; screenshots and serial.txt in each start\'s folder)')

@@ -10,7 +10,10 @@
 #     partition (partition 2, or RUDOLFBOOT beside another system) is found at the prompt, said and removed; none, no line;
 #   - the handover: the key goes with each of the three handovers (an update's, Recovery mode's, the official recovery
 #     system's) as an extra initramfs after the recovery file's own one, 0600; nothing of it is left before the system starts
-#     or when the start stops; which drive PERSIST is on is its partition's, not its mapping's.
+#     or when the start stops; which drive PERSIST is on is its partition's, not its mapping's;
+#   - (step 4) Recovery mode from a USB stick on an encrypted computer: the system handed over to is told the computer's own
+#     boot image as its media (own_media, med_nc), and a start-up handed a key whose media's drive has no volume tries it on
+#     the first internal drive's volume alone, never a prompt.
 # Needs root (a mount namespace: unshare), busybox or coreutils.   sh initcrypt164_t.sh
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
 command -v unshare >/dev/null || { echo "SKIP: needs unshare"; exit 0; }
@@ -18,8 +21,8 @@ HERE=$(cd "$(dirname "$0")" && pwd); IN=$HERE/../../initramfs/init; T=$(mktemp -
 N=0; F=0; ok() { N=$((N+1)); if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1 - $(echo "$3" | head -c 900)"; F=$((F+1)); fi; }
 # the functions, as the start-up has them (each from its first line to where its braces close)
 fn() { awk -v n="$1" 'BEGIN{p="^" n "\\(\\) \\{"} $0 ~ p {f=1} f{print; o+=gsub(/\{/,"{"); o-=gsub(/\}/,"}"); if (o<=0) exit}' "$IN"; }
-{ for f in parts_of med_disk med_data part_lbl lbl disk_of part3 is_data luks_of esp_of fw_note ho_forget ho_initrd open_data praw choose_persist; do fn $f; done; echo 'FWNOTE=EFI/rudolf/fw-switch-asks'; } > $T/f.sh
-for f in luks_of esp_of fw_note ho_forget ho_initrd open_data praw choose_persist; do grep -q "^$f() {" $T/f.sh || echo "FAIL the start-up has no $f()"; done
+{ for f in parts_of med_disk med_data part_lbl lbl typ iso_on whole disk_of part3 is_data luks_of esp_of fw_note ho_forget ho_initrd open_data praw choose_persist med_nc own_media has; do fn $f; done; echo 'FWNOTE=EFI/rudolf/fw-switch-asks'; } > $T/f.sh
+for f in luks_of esp_of fw_note ho_forget ho_initrd open_data praw choose_persist med_nc own_media; do grep -q "^$f() {" $T/f.sh || echo "FAIL the start-up has no $f()"; done
 sed -i -e "s#/tmp/#@T@/tmp/#g" -e "s#/etc/rudolf-volkey#@T@/etc/rudolf-volkey#g" -e "s#/etc/rudolf-kexec-initrd#@T@/etc/rudolf-kexec-initrd#g" -e "s#@T@#$T#g" $T/f.sh
 mkdir -p $T/bin $T/etc $T/tmp $T/fake
 # rudolf-unlock played: probe answers for the partitions listed in $T/luks; key and open as $T/keyrc and $T/openrc say; each call logged
@@ -39,9 +42,11 @@ cat > $T/bin/mount <<X
 case "\$*" in "-t vfat -o ro "*) [ -d $T/esp/\${5##*/} ] || exit 32; exec /bin/mount --bind $T/esp/\${5##*/} "\$6";; "-o remount,rw"*) echo "remount \$3" >> $T/calls; exit 0;; esac
 exec /bin/mount "\$@"
 X
-printf '#!/bin/sh\nexit 0\n' > $T/bin/clear; printf '#!/bin/sh\necho "LABEL=\\"$(cat %s/lbl/$(basename $1) 2>/dev/null)\\""\n' $T > $T/bin/blkid
+printf '#!/bin/sh\nexit 0\n' > $T/bin/clear; printf '#!/bin/sh\necho "LABEL=\\"$(cat %s/lbl/$(basename $1) 2>/dev/null)\\" TYPE=\\"$(cat %s/typ/$(basename $1) 2>/dev/null)\\""\n' $T $T > $T/bin/blkid
 sed -i 's#echo "LABEL#echo "x: LABEL#' $T/bin/blkid; chmod 755 $T/bin/*
-mkdir -p $T/lbl
+mkdir -p $T/lbl $T/typ
+# (step 4: the target's own block for a key handed over from Recovery mode on a stick, taken from the start-up as it is)
+awk '/^if ! has rudolf.nopersist=1 && \[ ! -e \/dev\/mapper\/rudolfdata \] && \[ -s \/etc\/rudolf-volkey \]; then$/{f=1} f{print} f&&/^fi$/{exit}' $IN | sed "s#/etc/rudolf-volkey#$T/etc/rudolf-volkey#g" > $T/rk.sh
 cat > $T/run.sh <<X
 #!/bin/sh
 # (in a mount namespace of its own: a stand-in /dev and /sys/class/block)
@@ -57,6 +62,7 @@ mknod /dev/sr0 b 11 0
 export PATH=$T/bin:\$PATH CMD=""
 . $T/f.sh
 note() { :; }; say() { :; }
+is_usb() { grep -qx "\${1##*/}" $T/usb 2>/dev/null; }
 eval "\$1"
 X
 chmod 755 $T/run.sh
@@ -99,6 +105,29 @@ m=$(ls $T/esp/nvme0n1p1/EFI/rudolf)
 ok "15. ...and an ordinary start says nothing more (sda: no mark); beside another system the mark is RUDOLFBOOT's" "$([ "$(echo "$r" | grep -c '^SAY ')" = 1 ] && [ "$(echo "$r" | head -1)" = rc=0 ] && [ -z "$m" ] && [ "$(grep -c '^open ' $T/calls)" = 2 ] && echo 1)" "$r / [$m] / $(cat $T/calls)"
 fs=$(awk '/^fw_switch\(\) \{/{f=1} f{print} f&&/^}/{exit}' $IN)
 ok "16. fw_switch leaves its mark only for an encrypted drive, after the new start-up file is in place and before its restart" "$(echo "$fs" | grep -q '\[ -n "$CRYPT_MAP" \] && { : > $_e/$FWNOTE; sync; }' && [ "$(echo "$fs" | grep -n 'FWNOTE' | cut -d: -f1)" -gt "$(echo "$fs" | grep -n 'mv -f $_r.new $_r' | cut -d: -f1)" ] && [ "$(echo "$fs" | grep -n 'FWNOTE' | cut -d: -f1)" -lt "$(echo "$fs" | grep -n 'reboot -f' | cut -d: -f1)" ] && echo 1)" "$(echo "$fs" | grep -n 'FWNOTE\|reboot')"
+# ---- step 4: Recovery mode from a USB stick on an encrypted computer
+echo iso9660 > $T/typ/sda1; echo iso9660 > $T/typ/nvme0n1p5; echo iso9660 > $T/typ/sdb
+r=$(ns 'echo "[$(own_media /dev/sda)] [$(own_media /dev/nvme0n1)] [$(own_media /dev/sdb)]"; rm -f /dev/sdb1; echo "[$(own_media /dev/sdb)]"')
+ok "17. own_media: the computer's own boot image: a partition 1 holding it (sda1), else the whole drive when the image is at its start (Install here's: partition 1 cleared), else its ISO 9660 partition beside another system (nvme0n1p5)" "$([ "$(echo $r)" = "[/dev/sda1] [/dev/nvme0n1p5] [/dev/sdb] [/dev/sdb]" ] && echo 1)" "$r"
+rm -f $T/typ/sdb; r=$(ns 'echo "[$(own_media /dev/sdb)]"')
+ok "17b. ...nothing when the drive has none" "$([ "$r" = "[]" ] && echo 1)" "$r"
+rm -f $T/typ/nvme0n1p5
+r=$(ns ': > /sys/class/block/sdb1/partition; : > /sys/class/block/sda1/partition; MEDIA=/dev/sdb1; echo "[$(med_nc)]"; MEDIA=/dev/sdb; echo "[$(med_nc)]"; MEDIA=; echo "[$(med_nc)]"; RMED=/dev/sda1; MEDIA=/dev/sdb1; echo "[$(med_nc)]"; RMED=/dev/nvme0n1; echo "[$(med_nc)]"')
+ok "18. med_nc: this start's media (a partition: rudolf.mediadev=, a whole drive: rudolf.mediadisk=, none: nothing), or the computer's own image once Recovery mode from a stick opened its drive (RMED, likewise)" "$([ "$(echo $r)" = "[ rudolf.mediadev=/dev/sdb1] [ rudolf.mediadisk=/dev/sdb] [] [ rudolf.mediadev=/dev/sda1] [ rudolf.mediadisk=/dev/nvme0n1]" ] && echo 1)" "$r"
+printf '/dev/sda3\n' > $T/luks; echo sdb > $T/usb; : > $T/calls; echo k > $T/etc/rudolf-volkey; echo 0 > $T/keyrc
+r=$(ns ". $T/rk.sh; echo \"map=\$CRYPT_MAP raw=\$CRYPT_RAW\"")
+ok "19. a key handed over whose media's drive has none (the stick's): the first internal drive's volume opened with it (rudolf-unlock key), no prompt; the file gone" "$([ "$r" = "map=/dev/mapper/rudolfdata raw=/dev/sda3" ] && [ "$(grep -v '^probe' $T/calls)" = "key /dev/sda3 rudolfdata $T/etc/rudolf-volkey" ] && [ ! -e $T/etc/rudolf-volkey ] && echo 1)" "$r / $(cat $T/calls)"
+: > $T/calls; echo k > $T/etc/rudolf-volkey; echo 3 > $T/keyrc
+r=$(ns ". $T/rk.sh; echo \"map=[\$CRYPT_MAP]\"")
+ok "20. ...a key that does not open it: nothing mapped, no prompt (never rudolf-unlock open), no second volume tried" "$([ "$r" = "map=[]" ] && ! grep -q '^open' $T/calls && [ "$(grep -c '^key' $T/calls)" = 1 ] && echo 1)" "$r / $(cat $T/calls)"
+: > $T/calls; printf 'sda\nsdb\n' > $T/usb; echo k > $T/etc/rudolf-volkey; echo 0 > $T/keyrc
+r1=$(ns ". $T/rk.sh; echo \"map=[\$CRYPT_MAP]\""); c1=$(grep -c '^key' $T/calls); rm -f $T/etc/rudolf-volkey; : > $T/usb
+r2=$(ns ". $T/rk.sh; echo \"map=[\$CRYPT_MAP]\""); c2=$(grep -c '^key' $T/calls)
+r3=$(ns "echo k > $T/etc/rudolf-volkey; mkdir -p /dev/mapper; : > /dev/mapper/rudolfdata; . $T/rk.sh; echo \"map=[\$CRYPT_MAP]\""); c3=$(grep -c '^key' $T/calls)
+ok "21. ...never a USB drive's (only USB drives: none tried), nothing without a key handed over, nothing once a volume is open" "$([ "$r1$r2$r3" = "map=[]map=[]map=[]" ] && [ "$c1$c2$c3" = 000 ] && echo 1)" "$r1 $r2 $r3 $c1 $c2 $c3"
+rm -f $T/etc/rudolf-volkey $T/usb; printf '/dev/sda3\n/dev/nvme0n1p5\n/dev/sdb1\n' > $T/luks
+nm=$(grep -c 'NC="$NC$(med_nc)"' $IN); sb=$(awk '/^if \[ -n "\$REC" \] && \[ -z "\$SLOT" \] && \[ -n "\$MEDIA" \] && is_usb/{f=1} f{print} f&&/^fi$/{exit}' $IN)
+ok "22. the start-up's three handovers name their media with med_nc; Recovery mode from a stick sets RMED only once the computer's drive opened" "$([ "$nm" = 3 ] && ! grep -q 'NC="$NC rudolf.media' $IN && echo "$sb" | grep -q '\[ -n "$LQ" \] && RMED=$(own_media "$(disk_of "$LQ")")' && [ "$(echo "$sb" | grep -n 'open_data "$LQ" ||' | cut -d: -f1)" -lt "$(echo "$sb" | grep -n 'RMED=' | cut -d: -f1)" ] && echo 1)" "$nm"
 # ---- where the steps are in the start-up
 k=$(grep -c 'rudolf-kexec /tmp/vmlinuz' $IN); kh=$(grep -c 'rudolf-kexec /tmp/vmlinuz "$NC" $(ho_initrd)' $IN)
 ok "10. each of the start-up's handovers (an update's, Recovery mode's, the official recovery system's) passes the key's initramfs" "$([ "$k" = 3 ] && [ "$kh" = 3 ] && echo 1)" "$k $kh"
