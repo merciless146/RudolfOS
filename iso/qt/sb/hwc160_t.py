@@ -4,8 +4,11 @@
 # input (silent, but a real capture device).
 #   Standard (Chromium, the reference): the keyboard step with every key of the check pressed once; the tone (a stream, heard); the
 #     microphone (a level, no error); the drawing (the picture drawn, its frames); the system report's lines
-#   Native: the same in Task Manager's own window; after the keyboard step Super alone opens the start menu and a bare arrow, F5 and
-#     Ctrl reach the app; the system report's lines describe the computer (the renderer, the screen's size, the desktop); "Save to
+#   Native: the same in the check's own window. Since 1.6.3 Part 3 Task Manager on the native desktop is the native program
+#     rudolf-taskmgr; its Hardware tab's Check this computer… asks the shell, which opens the check (the page do-hwcheck) in a window of
+#     its own, as iso/qt/native/hwcheckna163n_t.js has it, and its own parts are found in its state file (RUDOLF_TM_STATE). Ctrl+Alt+Del's
+#     Task Manager is above every window, so it is put away through its taskbar button and the check's brought to the front before the
+#     cases run. After the keyboard step Super alone opens the start menu and a bare arrow, F5 and Ctrl reach the app; the system report's lines describe the computer (the renderer, the screen's size, the desktop); "Save to
 #     a file" saves into the account's Documents and File Explorer has it; the health log's start-up line; the sleep step (rudolfd's
 #     GET sleep: the time asleep by the kernel's clocks) and the kernel's own sleep from the shell
 #   python3 hwc160_t.py REL-DIR    (SB_PARTS, QEMU, QEMU_ACCEL as for t160; root)
@@ -45,8 +48,9 @@ def make_drive(path):
 FIXIMG = ''
 if FIX:
     FD = os.path.join(W, 'fix'); shutil.copytree(FIX, FD)
-    open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval\nexec /tmp/fx/rudolf-native "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
-    for b in ('rudolf-native', 'rudolfd'):
+    # (RUDOLF_TM_STATE: the native Task Manager's own state, which the shell passes on to the program it starts; 1.6.3 Part 3)
+    open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval RUDOLF_TM_STATE=/tmp/tmstate\nexec /tmp/fx/rudolf-native "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
+    for b in ('rudolf-native', 'rudolfd', 'rudolf-taskmgr'):
         if os.path.exists(f'{FD}/{b}'): os.chmod(f'{FD}/{b}', 0o755)
     FIXIMG = os.path.abspath('hwc160fix.img'); subprocess.run(['truncate', '-s', '64M', FIXIMG], check=True)
     # (1.6.4) the page's files beside it (www/a: the lazy apps' scripts, the app windows' page, the pictures), named by
@@ -181,6 +185,7 @@ try:
            "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; [ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); "
            "if [ -x /tmp/fx/rudolfd ]; then P=$(pgrep -x rudolfd); kill $P; sleep 2; kill -9 $P 2>/dev/null; setsid /tmp/fx/rudolfd >> /run/rudolf/rudolfd.log 2>&1 < /dev/null & sleep 4; echo rudolfd now $(pgrep -x rudolfd); fi; "
            "rm -f /tmp/teval /tmp/teval.out; mkfifo -m 666 /tmp/teval; mount --bind /tmp/fx/rn /usr/bin/rudolf-native; "
+           "[ -f /tmp/fx/rudolf-taskmgr ] && { mountpoint -q /usr/bin/rudolf-taskmgr || mount --bind /tmp/fx/rudolf-taskmgr /usr/bin/rudolf-taskmgr; } && echo taskmgr=this-tree; "
            "P0=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk'); kill $P0; sleep 3; kill -9 $P0 2>/dev/null; for i in $(seq 1 90); do [ -s /tmp/nstate ] && break; sleep 2; done; head -3 /tmp/nstate", 400)
     ok('0d. the native desktop started again with the tests\' views' + (' and this tree\'s files' if FIX else ''), 'screen ' in o, o)
     state = lambda: sh("cat /tmp/nstate", 30, False)
@@ -193,6 +198,56 @@ try:
         open(f'{W}/j.js', 'w').write(expr.replace('\n', ' ')); g.put(f'{W}/j.js', '/tmp/j.js', '644')
         o = sh(f"timeout 5 sh -c '{{ printf \"%s \" {key}; cat /tmp/j.js; echo; }} > /tmp/teval'; for i in $(seq 1 {t}); do n=$(wc -l < /tmp/teval.out 2>/dev/null || echo 0); [ $n -gt {n0 or 0} ] && break; sleep 1; done; grep '^{key} ' /tmp/teval.out | tail -1", t + 10, False)
         o = o.strip(); return o[len(key) + 1:] if o.startswith(key + ' ') else o
+    def tstate():   # (the native Task Manager's own state, RUDOLF_TM_STATE: its parts in screen coordinates)
+        return sh("cat /tmp/tmstate", 30, False)
+    def trect(name):
+        m = re.search(rf'^rect {name} (\d+) (\d+) (\d+) (\d+)$', tstate(), re.M)
+        return (int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2) if m else None
+    def tclick(name, secs=40):
+        end = time.time() + secs
+        while time.time() < end:
+            p = trect(name)
+            if p: at(*p); return True
+            time.sleep(1)
+        return False
+    def tbwin(key):   # (a window's taskbar button, from the shell's "hit win HEX x y w h" and its "client HEX ... app=KEY")
+        m = re.search(rf'^client (\S+) \S+ .* app={key} ', state(), re.M)
+        p = re.search(rf'^hit win {m.group(1)} (\d+) (\d+) (\d+) (\d+)$', state(), re.M) if m else None
+        return (int(p.group(1)) + int(p.group(3)) // 2, int(p.group(2)) + int(p.group(4)) // 2) if p else None
+    def open_check():
+        """Task Manager is the native program (1.6.3 Part 3): Ctrl+Alt+Del, its Hardware tab (rect tab4), then Check this computer…
+           (rect hwcheck), and the shell opens the check's own page (do-hwcheck) in a window of its own; the cases ask that page"""
+        g.q.key('ctrl', 'alt', 'delete'); tm = False; st = state()
+        for _ in range(40):
+            time.sleep(1); st = state()
+            if re.search(r'^client .* focus=1 app=taskmgr ', st, re.M): tm = True; break
+        ok('N0. Task Manager is open in front (Ctrl+Alt+Del)', tm, [l for l in st.split('\n') if l.startswith('client')])
+        if not tm: return False
+        if not tstate().strip(): out('NOTE the native Task Manager wrote no state: RUDOLF_TM_STATE is not in its environment')
+        if not tclick('tab4'): out('the native Task Manager has no Hardware tab in its state (rect tab4)'); return False
+        for _ in range(20):
+            time.sleep(1)
+            if re.search(r'^tab 4$', tstate(), re.M): break
+        time.sleep(3)
+        if not tclick('hwcheck'): out('the native Task Manager has no Check this computer… in its state (rect hwcheck)'); return False
+        okd = False   # (the check's own window, with the check in it, as iso/qt/native/hwcheckna163n_t.js waits for it: body > .natdlg.hwc)
+        for _ in range(60):
+            time.sleep(2)
+            if tev('do-hwcheck', "String(!!document.querySelector('.natdlg.hwc'))") == 'true': okd = True; break
+        if not okd: return False
+        # (Ctrl+Alt+Del's Task Manager is above every window (ontop), so the check's own window came behind it: its taskbar button puts
+        #  Task Manager away -- focused first, the same button minimises it -- and the check's own button then brings the check to the front)
+        for _ in range(6):
+            if re.search(r'^client \S+ \S+ .* min=1 .* app=taskmgr ', state(), re.M): break
+            p = tbwin('taskmgr')
+            if not p: out('Task Manager has no button on the taskbar'); break
+            at(*p); time.sleep(2)
+        for _ in range(10):
+            p = tbwin('do-hwcheck')
+            if p: at(*p)
+            time.sleep(2)
+            if re.search(r'^client .* focus=1 app=do-hwcheck ', state(), re.M): break
+        return bool(re.search(r'^client .* focus=1 app=do-hwcheck ', state(), re.M))
     if st_get(st, 'signin') == '1':
         time.sleep(3); g.q.type('b1'); time.sleep(0.5); g.q.key('ret')
         for _ in range(30):
@@ -203,62 +258,63 @@ try:
     hl = sh("tail -6 /persist/var/log/health.log", 30, False); out('health log:', hl)
     if FIX: ok('H1. Native: the health log\'s start-up line is the shell\'s (its sign-in screen), with what took the time', 'Native:' in hl and 'the desktop program started at' in hl, hl)
     if os.environ.get('HWC_SND'):   # (diagnostic: when WebKit's sound starts, recorded inside the guest)
-        g.q.key('ctrl', 'alt', 'delete'); time.sleep(15)
+        if not open_check(): raise RuntimeError('the check did not open (sound diagnostic)')
+        time.sleep(15)
         REC = "su -s /bin/sh rudolf -c 'XDG_RUNTIME_DIR=/run/user/1000 PULSE_SERVER=unix:/run/user/1000/pulse/native parec -d @DEFAULT_MONITOR@ --format=s16le --rate=8000 --channels=1 --latency-msec=20 > /tmp/rec.raw' & echo $! > /tmp/rec.pid; date +%s%3N > /tmp/rec.t0"
         AN = "kill $(cat /tmp/rec.pid); sleep 1; T0=$(cat /tmp/rec.t0); echo t0 $T0; ls -la /tmp/rec.raw; od -An -td2 -v -w2 /tmp/rec.raw | awk -v t0=$T0 '{v=$1<0?-$1:$1; if(v>m)m=v; n++; if(n%400==0){printf \"%d:%d \", t0+n/8, m; m=0}} END{print \"\"}'"
         for name, expr in (('old tone (new context at once, 2 s, closed)', "(()=>{window.__T0=Date.now();const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);g.gain.value=0.2;o.frequency.value=440;o.frequency.setValueAtTime(660,a.currentTime+1);o.start();o.stop(a.currentTime+2);o.onended=()=>a.close();return 1})()"),
                            ('this tree\'s hwcTone', "(()=>{window.__T0=Date.now();hwcTone();return 1})()"),
                            ('this tree\'s hwcTone again (Play again)', "(()=>{window.__T0=Date.now();hwcTone();return 1})()"),
                            ('a 4 s oscillator', "(()=>{window.__T0=Date.now();const a=new AudioContext(),o=a.createOscillator();o.frequency.value=500;o.connect(a.destination);o.start();setTimeout(()=>{o.stop();a.close()},4000);return 1})()")):
-            sh(REC, 20, False); time.sleep(1); tev('taskmgr', expr)
+            sh(REC, 20, False); time.sleep(1); tev('do-hwcheck', expr)
             pol = sh("for i in $(seq 1 16); do printf '%s:%s ' $(date +%s%3N) $(" + AS_RUDOLF % 'pactl list short sink-inputs' + " | wc -l); sleep 0.25; done", 60, False)
-            time.sleep(4); t0 = tev('taskmgr', "String(window.__T0)"); o = sh(AN, 120, False)
+            time.sleep(4); t0 = tev('do-hwcheck', "String(window.__T0)"); o = sh(AN, 120, False)
             out(f'SOUND {name}: started at {t0}; streams: {pol.strip()}; recording (ms:loudest per 50 ms): {o.strip()[-1500:]}')
-        tev('taskmgr', "(()=>{hwcToneEnd();return 1})()")
+        tev('do-hwcheck', "(()=>{hwcToneEnd();return 1})()")
         raise RuntimeError('sound diagnostic done')
-    g.q.key('ctrl', 'alt', 'delete'); tm = False
-    for _ in range(40):
-        time.sleep(1); st = state()
-        if re.search(r'^client .* focus=1 app=taskmgr ', st, re.M): tm = True; break
-    ok('N0. Task Manager is open in front (Ctrl+Alt+Del)', tm, [l for l in st.split('\n') if l.startswith('client')])
+    ck = open_check()
+    st = state()
+    ok('N0b. Native: Task Manager\'s Hardware tab\'s Check this computer… opens the check in a window of its own (the page do-hwcheck), as the page\'s Task Manager does',
+       ck, [l for l in st.split('\n') if l.startswith('client')] + [l for l in tstate().split('\n') if l.startswith(('tab', 'rect'))][:10] + sh("tail -3 /tmp/teval.out", 20, False).split('\n'))
+    if not ck: raise RuntimeError('the native Task Manager did not open the check')
     time.sleep(8)
-    # the tone, from Task Manager's window
-    api(sh, 'volume?set=80', True); t1 = time.time() - VMT['n']; tev('taskmgr', "(()=>{hwcTone();return 1})()"); time.sleep(1)
+    # the tone, from the check's window
+    api(sh, 'volume?set=80', True); t1 = time.time() - VMT['n']; tev('do-hwcheck', "(()=>{hwcTone();return 1})()"); time.sleep(1)
     o = sh(AS_RUDOLF % 'pactl list sink-inputs' + " | grep -E 'Sink Input|application.name|application.process.binary|Mute|Corked'; " + AS_RUDOLF % 'pactl list sinks short' + "; " + AS_RUDOLF % 'pactl list sources short', 30, False)
     time.sleep(2.5); t2 = time.time() - VMT['n']; out('Native tone streams:', o); TONE = o
     # the microphone
-    tev('taskmgr', MIC_JS); time.sleep(7); r = tev('taskmgr', "window.__M"); out('Native microphone:', r)
+    tev('do-hwcheck', MIC_JS); time.sleep(7); r = tev('do-hwcheck', "window.__M"); out('Native microphone:', r)
     if 'Invalid constraint' in r or '"devices":[]' in r:
         out('WebKit\'s web process:', sh("P=$(pgrep -f WebKitWebProcess | head -1); echo $P; tr '\\0' '\\n' < /proc/$P/environ | grep -E 'PULSE|XDG|GST|HOME'; ls -la /proc/$P/root/ 2>&1 | head -3; pgrep -a bwrap | head -3; "
                                        "grep -oE '[^ ]*(gstpulse|libpulse|gstcoreelements)[^ ]*' /proc/$P/maps | sort -u; ls /usr/lib/x86_64-linux-gnu/gstreamer-1.0/ | head -60 | tr '\\n' ' '; grep -i 'capture\\|device' /run/rudolf/native-desktop.log | tail -10", 60, False))
     ok('N1. Native: the check\'s microphone opens (no "Invalid constraint"), as on Standard', '"db"' in r, (r, STD.get('mic')))
-    r = tev('taskmgr', GFX_JS); time.sleep(6); r = tev('taskmgr', "window.__F"); out('Native drawing:', r)
+    r = tev('do-hwcheck', GFX_JS); time.sleep(6); r = tev('do-hwcheck', "window.__F"); out('Native drawing:', r)
     ok('N2. Native: the check\'s moving picture is drawn, at a frame rate', '"drawn":true' in r, r)
-    tev('taskmgr', REP_JS); time.sleep(10); r = tev('taskmgr', "window.__R"); out('Native report:', r)
+    tev('do-hwcheck', REP_JS); time.sleep(10); r = tev('do-hwcheck', "window.__R"); out('Native report:', r)
     ok('N3. Native: the system report describes the computer: the graphics chip (not "Apple GPU"), the screen\'s size, the native desktop',
        'Apple GPU' not in r and f'Desktop size: {SW}x{SH}' in r.replace(' @1', '') and 'Desktop: native' in r, (r, STD.get('rep')))
     # the keyboard step
-    tev('taskmgr', GO_JS % "'Keyboard'"); time.sleep(25); r = tev('taskmgr', "window.__G"); out('Native check:', r, st_get(state(), 'keys'))
+    tev('do-hwcheck', GO_JS % "'Keyboard'"); time.sleep(25); r = tev('do-hwcheck', "window.__G"); out('Native check:', r, st_get(state(), 'keys'))
     vm.keys(*KEYS, gap=0.25); time.sleep(2); vm.q.key('caps_lock'); time.sleep(1)
-    r = tev('taskmgr', KEYS_JS); st = state(); out('Native keyboard step:', r, st_get(st, 'keys'), [l for l in st.split('\n') if l.startswith(('client', 'menu '))])
+    r = tev('do-hwcheck', KEYS_JS); st = state(); out('Native keyboard step:', r, st_get(st, 'keys'), [l for l in st.split('\n') if l.startswith(('client', 'menu '))])
     ok('N4. Native: every key of the keyboard step answers, as on Standard (F1-F12, the left Ctrl, Super and Alt, the arrows)', r.startswith('76 of 76'), (r, STD.get('keys')))
     vm.shot('nat-keys')
-    tev('taskmgr', "(()=>{try{[...__H.querySelectorAll('.hwcbt button')].find(b=>b.textContent=='Stop').click()}catch(e){}return 1})()"); time.sleep(2)
+    tev('do-hwcheck', "(()=>{try{[...__H.querySelectorAll('.hwcbt button')].find(b=>b.textContent=='Stop').click()}catch(e){}return 1})()"); time.sleep(2)
     st = state(); ok('N5. ...the shell has its keys again when the step ends', (st_get(st, 'keys') or '').startswith('grabbed=1'), st_get(st, 'keys'))
-    tev('taskmgr', "(()=>{window.__K=[];const f=e=>__K.push(e.type[3]+':'+e.code);addEventListener('keydown',f,true);addEventListener('keyup',f,true);return 1})()")
-    vm.keys('f5', 'left', 'ctrl', 'up', gap=0.4); time.sleep(1); r = tev('taskmgr', "__K.join(' ')")
+    tev('do-hwcheck', "(()=>{window.__K=[];const f=e=>__K.push(e.type[3]+':'+e.code);addEventListener('keydown',f,true);addEventListener('keyup',f,true);return 1})()")
+    vm.keys('f5', 'left', 'ctrl', 'up', gap=0.4); time.sleep(1); r = tev('do-hwcheck', "__K.join(' ')")
     ok('N6. Native: F5, the arrows and Ctrl reach the app in front', all(f'd:{c}' in r for c in ('F5', 'ArrowLeft', 'ControlLeft', 'ArrowUp')), r)
-    vm.q.key('meta_l'); time.sleep(3); st = state(); r = tev('taskmgr', "__K.join(' ')")
+    vm.q.key('meta_l'); time.sleep(3); st = state(); r = tev('do-hwcheck', "__K.join(' ')")
     ok('N7. Native: Super alone opens the start menu, and the app saw the key (MetaLeft) as on Standard', st_get(st, 'menu') == '1' and 'd:MetaLeft' in r, (st_get(st, 'menu'), r))
     vm.q.key('esc'); time.sleep(2)
     # the report saved to a file
-    tev('taskmgr', "(()=>{sysReportDialog();setTimeout(()=>document.querySelector('.rmodal .srs').click(),800);return 1})()"); time.sleep(15)
-    r = tev('taskmgr', "(()=>{const m=document.querySelector('.rmodal .srm');return (m?m.textContent:'?')+'|'+(document.querySelector('.rmodal .srf')?'folder':'')})()"); out('report saved:', r)
+    tev('do-hwcheck', "(()=>{sysReportDialog();setTimeout(()=>document.querySelector('.rmodal .srs').click(),800);return 1})()"); time.sleep(15)
+    r = tev('do-hwcheck', "(()=>{const m=document.querySelector('.rmodal .srm');return (m?m.textContent:'?')+'|'+(document.querySelector('.rmodal .srf')?'folder':'')})()"); out('report saved:', r)
     m = re.search(r'Saved as (C:\\USERS\\[^\\]+\\DOCUMENTS\\REPORT-\d+\.TXT)', r); time.sleep(5)
     disk = sh("find /persist /home -name 'REPORT-*.TXT' 2>/dev/null | head -5", 30, False); out('on the disk:', disk)
     ok('N8. Native: "Save to a file" saves into the account\'s Documents, says the full path and offers the folder; the file is on the disk', m is not None and 'folder' in r and 'REPORT-' in disk, (r, disk))
     if m:
-        tev('taskmgr', "(()=>{document.querySelector('.rmodal .srf').click();return 1})()"); ex = False
+        tev('do-hwcheck', "(()=>{document.querySelector('.rmodal .srf').click();return 1})()"); ex = False
         for _ in range(30):
             time.sleep(1)
             if re.search(r'^client .* app=explorer ', state(), re.M): ex = True; break
@@ -270,13 +326,13 @@ try:
     out('the kernel\'s sleep in QEMU:', o)
     if FIX:
         r = api(sh, 'sleep'); out('GET sleep:', r)
-        tev('taskmgr', "(()=>{try{__H.remove()}catch(e){}window.__H=null;return 1})()"); tev('taskmgr', GO_JS % "'Sleep'")
+        tev('do-hwcheck', "(()=>{try{__H.remove()}catch(e){}window.__H=null;return 1})()"); tev('do-hwcheck', GO_JS % "'Sleep'")
         for _ in range(30):
-            time.sleep(8); r = tev('taskmgr', "window.__G")
+            time.sleep(8); r = tev('do-hwcheck', "window.__G")
             if r.startswith(('at ', 'stuck', 'ERR')): break
         out('to Sleep:', r)
-        tev('taskmgr', "(()=>{[...__H.querySelectorAll('.hwcbt button')].find(b=>/Sleep for/.test(b.textContent)).click();return 1})()"); time.sleep(60)
-        r = tev('taskmgr', "__H.querySelector('.hwcb').innerText.replace(/\\n/g,' ')"); r2 = api(sh, 'sleep'); out('sleep step:', r, r2)
+        tev('do-hwcheck', "(()=>{[...__H.querySelectorAll('.hwcbt button')].find(b=>/Sleep for/.test(b.textContent)).click();return 1})()"); time.sleep(60)
+        r = tev('do-hwcheck', "__H.querySelector('.hwcb').innerText.replace(/\\n/g,' ')"); r2 = api(sh, 'sleep'); out('sleep step:', r, r2)
         okk = re.search(r'"slept_ms":(\d+)', r2); asleep = int(okk.group(1)) if okk else 0
         ok('N10. Native: the sleep step says what rudolfd measured (asleep by the kernel\'s clocks, or why not), never only the time waited',
            ('Awake again after' in r and asleep >= 5000) or ('did not sleep' in r and asleep < 5000), (r, r2))

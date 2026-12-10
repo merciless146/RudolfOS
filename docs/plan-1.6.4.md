@@ -430,7 +430,8 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
     boots the official build's most recent stable version" stays exact); or, on an encrypted drive only, have recovery.efi
     start the drive's own system, signed by the official key, when system/r is older than the first release that opens an
     encrypted drive, saying why.
-  - **Next (track B):** Part 5, items 1 and 3 (growing an encrypted RUDOLFDATA; encryption beside another system).
+  - **Next (track B):** Part 5, items 1 and 3 (growing an encrypted RUDOLFDATA; encryption beside another system). **Built
+    2026-12-10** (track B, branch `grow164-crypt`): see Part 5, items 1 and 3. Then item 5 (the TPM with a PIN).
 - **Not here:** a passphrase step on 3.0's Wayland path before that path exists, a TPM-sealed key per account (today each
   account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
   themselves -- they are signed, not secret.
@@ -482,6 +483,30 @@ never another system's, never Windows' recovery partition, and it never moves a 
   - **Next:** the encryption's `crypt-resize`, with Part 4: 1.6.3 Part 12's install-beside PRs are merged (2026-12-02), so
     nothing waits on it now. Item 2, shrinking (Recovery's), follows once growing and encryption have had a release, as its
     own item says.
+  - **Done, the encryption's step (2026-12-10, the scheduled task's track B; branch `grow164-crypt`):** an encrypted
+    RUDOLFDATA is grown too. `grow.sh` takes the partition from `/etc/rudolf/persist-raw` (persist is the mapping) and, for
+    `apply`, the passphrase or the recovery key as its standard input's first line (standard input is /dev/null after; the
+    key goes to the helper only through `printf`, a shell built-in, never an argument). In order: **0.** the key proved by
+    `drives-home crypt-resize` while the partition is still its old size (it changes nothing then): a wrong key is exit 3,
+    nothing written; **1.** the table and **2.** the kernel as before, on the partition; **3.** `crypt-resize` again, the volume
+    made as large as its partition; **4.** `resize2fs` on the mapping online, checked against the mapping's size (the
+    partition's less the LUKS2 header). A stop after the table or the kernel (8), or a volume not grown (9), is finished at the
+    next start: the start-up's mapping fills the partition (LUKS2's `dynamic` size, rudolf-unlock as cryptsetup), so
+    `finish` compares the file system with the mapping and grows it. Exit 6 now means encrypted but the partition or the
+    helper is not known (nothing written). The requests: `install/grow` reads `persist-raw` and, when encrypted, needs the
+    body's `"k"` (400 without it, before anything starts) and hands it to the job's standard input (`root_job_in`, as Install
+    here's); the drives helper's `grow-apply` passes its standard input to grow.sh as it was. Not encrypted: unchanged, the
+    body's `"k"` passed to nothing.
+  - **Freebuff's half now:** the grow window (`desktop/grow64.js` and Native's `storgo grow`) asks, when `crypt/status` says
+    encrypted, for "the passphrase or the recovery key" in a password field and sends it as `"k"` with `n` and `p`; a job that
+    ends with status 3 says "That passphrase or recovery key does not open Rudolf OS's partition. Nothing was changed." (grow.sh's
+    own words) and offers to try again; 8 and 9 as before ("the next start finishes it").
+  - Tests: `iso/qt/host/besidecrypt164_t.sh` 4, 5, 8 to 12 (the requests, the helper, grow.sh with the helper stood in for:
+    no key 2, a wrong key 3 with the helper asked once and the drive unchanged, no partition known or no helper 6, the key
+    proved before the table); `iso/qt/host/besidecrypt164_q.sh` 8 to 13 (QEMU, a real device mapper, on the encrypted install
+    beside a stand-in Windows of item 3: the plan, the refusals changing nothing, a 1 GiB grow online with the passphrase, a stop
+    after the kernel finished at the next opening, then max with the recovery key typed without its dashes, Windows' partitions
+    byte for byte throughout: 15/15 here, QEMU without KVM); `grow164_t.sh` unchanged (7/7 here, its online cases on GitHub's runner).
 - **2. Shrink, later, from Recovery or the USB stick only.** ext4 cannot shrink while it is in use, so *Make Rudolf OS
   smaller* is offered in Recovery's tools, never in the running system. A backup warning comes first. Then:
   1. the file system is checked (`e2fsck -f`) and shrunk to the size asked: at least 16 GB, and at least what the files
@@ -497,6 +522,37 @@ never another system's, never Windows' recovery partition, and it never moves a 
   passphrase prompt and recovery key as Part 4. RUDOLFBOOT (the 256 MiB start-up partition) stays unencrypted, as it must:
   the firmware reads it before anything is unlocked. It holds only signed files and the public certificate, never a key.
   Each account's fscrypt folder stays inside, two layers. The other system's partitions are never read to do it.
+  **Done (2026-12-10, the scheduled task's track B; branch `grow164-crypt`):** `install.sh beside --encrypt DISK [--size GB]`,
+  the passphrase on standard input (its first line, at least 8 characters; standard input /dev/null after). besideinst.sh
+  runs every step as before; at step 7 it records RUDOLFDATA's GPT partition GUID (from rudolf-gptadd's answer) as the
+  installer's record (`/run/rudolf/install/rudolfdata.guid`), has the one helper encrypt that partition alone (`crypt-make`:
+  the GUID checked against the drive's own table and the kernel's partition; the passphrase in keyslot 0, a recovery key in
+  keyslot 1), keeps the recovery key in `/run/rudolf/install/recovery-key` only (memory, root's, 0600), opens the new volume
+  (`crypt-open-new`), makes and fills ext4 inside it, writes the running system's record (the same GUID, in `etc/rudolfdata.guid`:
+  the helper's crypt-resize, crypt-passphrase and crypt-test-recovery find RUDOLFDATA under /persist's mapping and check it by
+  that GUID and the table, as for an unencrypted one), and closes it. A step that fails closes the volume before Rudolf OS's
+  three partitions are taken out again (exit 46 for the encryption's own steps). RUDOLFBOOT and RUDOLFMEDIA stay unencrypted
+  (signed files only). The start-up already opens it: `luks_of` looks at every partition of the boot image's drive (Part 4,
+  step 1), `esp_of` finds RUDOLFBOOT for fw_switch's mark. The requests: `install/beside?disk=D&confirm=D[&size=GB]&encrypt=1`
+  with `"k"` beside the administrator's `n` and `p` (at least 8 characters, one line; 400 before anything starts otherwise;
+  `encrypt=1` for Remove is 400), the passphrase only on the job's standard input (`drives beside-install-encrypt DISK [GB]`);
+  `install/recovery-key` as Install here's; `install/recovery-test?disk=D&part=N` (N 1 to 128; none: 3, as before) for the
+  installer's last page.
+  - **Freebuff's half now:** Install beside's window (`desktop/beside63.js`, which Native opens as the page's own) gets *Encrypt Rudolf OS's
+    partition* (off by default), the passphrase twice (at least 8 characters, the same wording as Install here's "Encrypt the
+    whole disk"), sent as `encrypt=1` with `"k"`; after the job, the recovery key page as `fde64.js` has it (install/recovery-key,
+    typed back through `install/recovery-test?disk=D&part=N`, N the RUDOLFDATA partition the plan named: its `part N ... RUDOLFDATA`
+    line), and the line that RUDOLFBOOT stays unencrypted.
+  - Tests: `besidecrypt164_t.sh` 1 to 3, 6, 7, 13 (the requests, the helper, besideinst's refusals: a short passphrase, no
+    tools, no disk, each before anything); `besidecrypt164_q.sh` 1 to 7 (QEMU: a short passphrase changing nothing; the install
+    beside a stand-in Windows with Windows' four partitions byte for byte as they were; RUDOLFDATA a LUKS2 volume with two
+    keyslots, RUDOLFBOOT a FAT, RUDOLFMEDIA the image, no mapping left; the recovery key in no output; crypt-test-recovery vda7
+    taking it and not the passphrase; the start-up's own `luks_of` finding vda7 from RUDOLFMEDIA, rudolf-unlock taking the
+    passphrase, no Windows partition taken for it; the release's system and the GUID record inside; Check the recovery key
+    from the running system). bring-check.yml runs both (`beside-encrypted-qemu`).
+  - **For the owner (hardware), added to the list below:** on the Dell or the Asus desktop with Windows, Install beside with
+    *Encrypt Rudolf OS's partition* once Freebuff's window is in: the passphrase at start, Windows still starting (and BitLocker,
+    if on, untouched), then *Make Rudolf OS larger* with the passphrase.
 - **4. Rudolf OS's existing encryption tools, made one where it is safe** (the owner's 16:20 message). What exists:
   - **fscrypt v2**, for each account's folder, Oracle's websites and 1.5.0's encrypted folder (`rudolfd-home.inc`, run as
     root by `drives-home`), each key the account's own, from its password;
@@ -1823,7 +1879,9 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    running system, rudolfd's requests) built (PR #1177, track B); **the pages built** (Encrypt the whole disk, the recovery key, Security ›
    Drive encryption: PR #1182, branch `fde164-pages`, track D, built by Claude in Freebuff's place, the owner 2026-12-07); step 3 (a QEMU start of
    this tree's kernel on an encrypted install, an update's handover with no second prompt, fw_switch's prompt explained) built
-   (branch `fde164-boot`, track B); step 4 (Recovery mode and the USB installer on an encrypted drive) built (branch `fde164-recovery`, track B, 2026-12-10); Part 5, items 1 and 3 next.
+   (branch `fde164-boot`, track B); step 4 (Recovery mode and the USB installer on an encrypted drive) built (branch `fde164-recovery`, track B, 2026-12-10); **Part 5,
+   items 1 and 3 built** (growing an encrypted RUDOLFDATA, encryption beside another system: branch `grow164-crypt`, track B,
+   2026-12-10; their two windows are Freebuff's next); Part 4, item 5 (the TPM with a PIN) next.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing). **Claude's half built** (PR #1195, branch `extfile164`, track A, 2026-12-10); the Settings row is Freebuff's/track D's.
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard

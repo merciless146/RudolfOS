@@ -31,6 +31,18 @@ Summary: Security hardening: every check run each week and before each beta, a p
   and the back buffer), the X server 46 MB more, inside the plan's 60 MB. The same in QEMU on the newest beta's native desktop
   with five apps open: comp164-check.yml's artifact. The owner's Vivobook and ThinkPad measure decides items 2 to 6. Tests:
   comp164_t.sh (13), comp164_q.py (QEMU).
+- Security: **an encrypted Rudolf OS beside another system, and growing an encrypted Rudolf OS** (1.6.4 Part 5, items 1 and 3).
+  Installing beside Windows (or another system) can now encrypt Rudolf OS's own partition, RUDOLFDATA, with the same LUKS2
+  volume, passphrase and recovery key as Install here's whole-disk encryption: the one encryption helper encrypts that
+  partition alone, known by the GPT partition GUID it was just given, and the start-up opens it at each start. RUDOLFBOOT (the
+  start-up files the firmware reads) and RUDOLFMEDIA (the signed boot image) stay unencrypted, as they must, and the other
+  system's partitions are never read or written. *Make Rudolf OS larger* now grows an encrypted RUDOLFDATA too: its passphrase
+  or recovery key is asked for and proved before anything is written (a wrong one changes nothing), then the partition, the
+  encrypted volume and its file system are grown while Rudolf OS runs; a grow cut short is finished at the next start. The
+  requests: `install/beside?…&encrypt=1` and `install/grow` take the key in the body (only ever on the job's standard input),
+  and `install/recovery-test` takes `part=N` for a RUDOLFDATA that is not partition 3. Settings' windows for both are next
+  (Freebuff's). Tests: besidecrypt164_t.sh (13) and besidecrypt164_q.sh (QEMU: the encrypted install beside a stand-in Windows,
+  the start-up's helpers finding it, then grown online with the passphrase and the recovery key).
 - Security: **full-disk encryption, step 4: Recovery mode and the USB installer on an encrypted drive** (1.6.4 Part 4, item 4).
   Recovery mode started from a USB stick on an encrypted computer asked for the computer's passphrase and opened its drive, but
   then handed over to the computer's recovery system naming the stick as its media, so that system's start-up looked for the
@@ -377,6 +389,10 @@ Summary: Security hardening: every check run each week and before each beta, a p
   found by what it is: the drive's own GPT read (its checksums checked), the entry named RUDOLFDATA whose unique GUID is the
   one recorded at install, and the kernel's partition that entry; for the running system, the partition under /persist's
   LUKS2 mapping. Every key on standard input only, never in an argument, the environment or a log (strace in the tests).
+- Changed: the Computer check's QEMU check drives the native Task Manager (1.6.3 Part 3) instead of the page's: Ctrl+Alt+Del, its
+  Hardware tab and its Check this computer… (through the program's own state, `RUDOLF_TM_STATE`), and then the check's own window,
+  which that button opens (`do-hwcheck`), for every case. No case, key or limit changed (`hwc-qemu-check.yml`). The check builds
+  this tree's `rudolf-taskmgr` into its fix disk and puts it in place in the guest, so the program it drives is the one under test.
 
 ## 1.6.3 (in progress)
 
