@@ -1686,7 +1686,7 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    lists, its confinement), and libdvdnav (Debian's, ~120 KB) in the base layer.
 5. **An encrypted disc without the package:** a plain message ("This DVD is protected (CSS). Rudolf OS can get what it
    needs to play it: …") that offers item 6. Never a crash, a blank window or a silent failure.
-   **Built** (branch `fb-disc164-protected`, Freebuff, 2026-12-10): `desktop/disc64.js` says “This DVD is protected (CSS).
+   **Built** (branch `fb-disc164-protected`, PR #1210, Freebuff, 2026-12-10): `desktop/disc64.js` says “This DVD is protected (CSS).
    Rudolf OS can get what it needs to play it: the Library’s “DVD playback (libdvdcss)” package.” beside the drive, and
    offers **Get it**, a small dialog (`discProtectedDlg`) that names that package and says it is not in the Library yet —
    nothing is fetched, installed or linked, and the disc is never played as noise. Close leaves the Disc view as it was, a
