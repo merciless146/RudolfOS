@@ -1,0 +1,156 @@
+/* 1.6.4 (docs/plan-1.6.4.md Part 17, items 3 and 4): the fingerprinting protection's one script, as Lite gives it to every
+ * frame of its tabs (rudolf-webkit.c tab_new). MADE by iso/systools/mkfph.py from iso/shell/fp.js, which says what it does:
+ * edit that file, then run the tool. */
+#ifndef RUDOLF_FP_H
+#define RUDOLF_FP_H
+#define FP_JS \
+	"(function rudolfFp(G, c, NAT0) {\n" \
+	"  'use strict';\n" \
+	"  /* cyrb53, both halves: the same numbers in every engine */\n" \
+	"  const H = (s) => { s = String(s); let a = 0xdeadbeef, b = 0x41c6ce57;\n" \
+	"    for (let i = 0; i < s.length; i++) { const x = s.charCodeAt(i); a = Math.imul(a ^ x, 2654435761); b = Math.imul(b ^ x, 1597334677) }\n" \
+	"    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);\n" \
+	"    return [a >>> 0, b >>> 0] };\n" \
+	"  const hex = (p) => p.map((x) => x.toString(16).padStart(8, '0')).join('');\n" \
+	"  /* the site a host belongs to (as Oracle's blocker and site settings name it): mail.example.co.uk is example.co.uk */\n" \
+	"  const SLD2 = new Set(['co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'com.au', 'net.au', 'org.au', 'co.nz', 'co.jp', 'ne.jp', 'or.jp', 'co.kr', 'com.br', 'com.mx',\n" \
+	"    'com.ar', 'com.cn', 'com.tw', 'com.tr', 'co.in', 'co.za', 'com.sg', 'com.hk', 'co.il']);\n" \
+	"  const siteOf = (h) => { const p = String(h || '').split('.'); if (p.length <= 2 || /^\\d+$/.test(p[p.length - 1]) || /:/.test(h)) return h;\n" \
+	"    const l2 = p.slice(-2).join('.'); return SLD2.has(l2) ? p.slice(-3).join('.') : l2 };\n" \
+	"  /* the top frame's site: its origin is the last of the frame's ancestors' (an iframe of another site cannot read top's address) */\n" \
+	"  const topSite = (W) => { let o = ''; try { const a = W.location.ancestorOrigins; o = a && a.length ? a[a.length - 1] : W.origin } catch (e) { o = '' }\n" \
+	"    if (!o || o === 'null') return 'null'; try { return siteOf(new URL(o).hostname.toLowerCase()) } catch (e) { return 'null' } };\n" \
+	"  if (c && c.K) { const W = G || self; c = {m: c.m, k: hex(H(c.K + '|' + topSite(W))) + hex(H(topSite(W) + '|' + c.K)), rtc: c.rtc}; if (!G) return c }\n" \
+	"  if (!G || !c || !c.m || c.m === 'off') return c;\n" \
+	"  const M = c.m, TOR = M === 'tor', BLANK = TOR || M === 'strict', K = String(c.k || 'tor');\n" \
+	"  /* a generator for one purpose: the same numbers for the same site, purpose and input */\n" \
+	"  const rng = (tag) => { let s = H(K + '|' + tag)[0]; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1);\n" \
+	"    t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) } };\n" \
+	"  const O = Object, dp = O.defineProperty, gd = O.getOwnPropertyDescriptor;\n" \
+	"  /* our functions say what a browser's own say: \"function NAME() { [native code] }\" */\n" \
+	"  /* once a realm: a realm that has it already (its own script and a parent's reach into a new frame) answers this frame's mark,\n" \
+	"     a symbol named from the site's key, given to its toString, with the names of its functions (shared, so each says \"native\") */\n" \
+	"  const FPR = G.Function && G.Function.prototype; if (!FPR) return c;\n" \
+	"  const MARK = Symbol.for('rfp' + hex(H(K + '|mark'))), had = (F) => { try { return F.toString.call(MARK) } catch (e) { return null } };\n" \
+	"  if (had(FPR)) return c;\n" \
+	"  const FTS = FPR.toString, NAT = NAT0 instanceof WeakMap ? NAT0 : new WeakMap();\n" \
+	"  const mask = (f, name) => { NAT.set(f, 'function ' + name + '() { [native code] }'); return f };\n" \
+	"  { const d = gd(FPR, 'toString'); const w = {toString() { if (this === MARK) return NAT; const n = NAT.get(this); return n !== undefined ? n : FTS.call(this) }}.toString;\n" \
+	"    mask(w, 'toString'); dp(FPR, 'toString', {value: w, writable: d.writable, enumerable: d.enumerable, configurable: d.configurable}) }\n" \
+	"  const wrapM = (P, name, f) => { const d = P && gd(P, name); if (!d || typeof d.value != 'function') return null; const o = d.value;\n" \
+	"    const w = {[name](...a) { return f.call(this, a, o) }}[name]; dp(w, 'length', {value: o.length}); mask(w, name);\n" \
+	"    dp(P, name, {value: w, writable: d.writable, enumerable: d.enumerable, configurable: d.configurable}); return o };\n" \
+	"  const wrapG = (P, name, f) => { const d = P && gd(P, name); if (!d || typeof d.get != 'function') return null; const o = d.get;\n" \
+	"    const w = gd({get [name]() { return f.call(this, o) }}, name).get; mask(w, 'get ' + name);\n" \
+	"    dp(P, name, {get: w, set: d.set, enumerable: d.enumerable, configurable: d.configurable}); return o };\n" \
+	"  const P = (n) => G[n] && G[n].prototype;\n" \
+	"\n" \
+	"  /* ---- canvas: a few pixels' lowest bits, where the picture has something (a blank canvas stays blank), chosen from the\n" \
+	"     picture itself and the site's key: the same picture gives the same answer, a known picture tells nothing of another */\n" \
+	"  const px = (d, tag) => { const n = d.length >> 2; if (!n) return; let h = 0x811c9dc5; const st = d.length > 4194304 ? 7 : 1;\n" \
+	"    for (let i = 0; i < d.length; i += st) h = Math.imul(h ^ d[i], 16777619);\n" \
+	"    const r = rng(tag + (h >>> 0) + ':' + n); let want = Math.min(n, 6 + Math.ceil(n / 4096)), tries = want * 8;\n" \
+	"    while (want > 0 && tries-- > 0) { const p = r() % n; if (d[p * 4 + 3] === 0) continue; d[p * 4 + (r() % 3)] ^= 1; want-- } };\n" \
+	"  const C2 = P('CanvasRenderingContext2D'), OC2 = P('OffscreenCanvasRenderingContext2D'), OC = G.OffscreenCanvas;\n" \
+	"  const gid = C2 && C2.getImageData, ogid = OC2 && OC2.getImageData;\n" \
+	"  const getID = function (a, o) { const r = o.apply(this, a); if (BLANK) r.data.fill(255); else px(r.data, 'c'); return r };\n" \
+	"  wrapM(C2, 'getImageData', getID); wrapM(OC2, 'getImageData', getID);\n" \
+	"  /* a copy of a canvas with the changed pixels (or white), for its encoders */\n" \
+	"  const copy = (cv, w, h, html) => { let s;\n" \
+	"    if (html) { s = (cv.ownerDocument || G.document).createElement('canvas'); s.width = w; s.height = h } else s = new OC(w, h);\n" \
+	"    const x = s.getContext('2d'); if (BLANK) { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); return s }\n" \
+	"    x.drawImage(cv, 0, 0); const id = (html ? gid : ogid || gid).call(x, 0, 0, w, h); px(id.data, 'c'); x.putImageData(id, 0, 0); return s };\n" \
+	"  const enc = (html) => function (a, o) { const w = this.width, h = this.height; if (!w || !h) return o.apply(this, a); let s;\n" \
+	"    try { if (BLANK) { const t = html ? (this.ownerDocument || G.document).createElement('canvas') : new OC(1, 1); t.width = t.height = 1;\n" \
+	"      const x = t.getContext('2d'); x.drawImage(this, 0, 0); (html ? gid : ogid || gid).call(x, 0, 0, 1, 1) }   /* (a canvas another site drew on still refuses) */\n" \
+	"      s = copy(this, w, h, html) } catch (e) { return o.apply(this, a) }\n" \
+	"    return o.apply(s, a) };\n" \
+	"  const HC = P('HTMLCanvasElement'); wrapM(HC, 'toDataURL', enc(true)); wrapM(HC, 'toBlob', enc(true));\n" \
+	"  if (OC) wrapM(OC.prototype, 'convertToBlob', enc(false));\n" \
+	"\n" \
+	"  /* ---- WebGL: readPixels the same way; the graphics card's names said as its family only */\n" \
+	"  const fam = (s) => /nvidia|geforce|quadro|tesla|\\brtx|\\bgtx/i.test(s) ? 'NVIDIA' : /\\bamd\\b|radeon|\\bati\\b/i.test(s) ? 'AMD' : /intel/i.test(s) ? 'Intel'\n" \
+	"    : /apple/i.test(s) ? 'Apple' : /mali|\\barm\\b/i.test(s) ? 'ARM' : /adreno|qualcomm/i.test(s) ? 'Qualcomm' : /powervr|imagination/i.test(s) ? 'Imagination'\n" \
+	"    : /swiftshader|llvmpipe|softpipe|lavapipe|software/i.test(s) ? 'Software' : 'Other';\n" \
+	"  const api = (s) => /vulkan/i.test(s) ? 'Vulkan' : /opengl es/i.test(s) ? 'OpenGL ES' : /opengl/i.test(s) ? 'OpenGL' : /d3d|direct3d/i.test(s) ? 'Direct3D11' : 'OpenGL';\n" \
+	"  const glStr = (p, r, rn) => { if (typeof r != 'string') return r; if (/^Apple (Inc\\.|GPU)$/.test(r)) return r;\n" \
+	"    if (TOR) return p === 0x9245 ? 'Google Inc.' : 'ANGLE (Rudolf OS, WebGL, OpenGL)';\n" \
+	"    return p === 0x9245 ? 'Google Inc. (' + fam(String(rn)) + ')' : 'ANGLE (' + fam(r) + ', ' + fam(r) + ' graphics, ' + api(r) + ')' };\n" \
+	"  for (const n of ['WebGLRenderingContext', 'WebGL2RenderingContext']) { const GP = P(n); if (!GP) continue;\n" \
+	"    wrapM(GP, 'readPixels', function (a, o) { const r = o.apply(this, a); const b = a[6];\n" \
+	"      if (a[4] === 0x1908 && a[5] === 0x1401 && b && ArrayBuffer.isView(b) && b.BYTES_PER_ELEMENT === 1) {\n" \
+	"        const off = typeof a[7] == 'number' ? a[7] : 0, len = Math.min(b.byteLength - off, Math.max(0, (a[2] * a[3] * 4) | 0));\n" \
+	"        if (len > 0) { const v = new Uint8Array(b.buffer, b.byteOffset + off, len); if (BLANK) v.fill(255); else px(v, 'g') } }\n" \
+	"      return r });\n" \
+	"    wrapM(GP, 'getParameter', function (a, o) { const r = o.apply(this, a); if (a[0] !== 0x9245 && a[0] !== 0x9246) return r;\n" \
+	"      let rn = r; if (a[0] === 0x9245) try { rn = o.call(this, 0x9246) || r } catch (e) {} return glStr(a[0], r, rn) }) }\n" \
+	"\n" \
+	"  /* ---- audio: what is rendered off-line (and an analyser's numbers) scaled by one part in about ten million, once a buffer;\n" \
+	"     Strict: silence. (Tor windows: the real rendering, which the same Chromium gives alike) */\n" \
+	"  const ABP = P('AudioBuffer'), gcd = ABP && ABP.getChannelData, ADONE = new WeakSet();\n" \
+	"  const aE = 1 + ((rng('a')() % 997) + 1) * 1e-7;\n" \
+	"  const aud = (b) => { if (TOR || !b || !gcd || ADONE.has(b)) return; ADONE.add(b);\n" \
+	"    for (let ch = 0; ch < b.numberOfChannels; ch++) { const d = gcd.call(b, ch); if (M === 'strict') d.fill(0); else for (let i = 0; i < d.length; i++) d[i] *= aE } };\n" \
+	"  for (const n of ['OfflineAudioContext', 'webkitOfflineAudioContext']) wrapM(P(n), 'startRendering', function (a, o) {\n" \
+	"    const p = o.apply(this, a); return p && typeof p.then == 'function' ? p.then((b) => { aud(b); return b }) : p });\n" \
+	"  wrapG(P('OfflineAudioCompletionEvent'), 'renderedBuffer', function (o) { const b = o.call(this); aud(b); return b });\n" \
+	"  if (!TOR) for (const n of ['getFloatFrequencyData', 'getFloatTimeDomainData']) wrapM(P('AnalyserNode'), n, function (a, o) {\n" \
+	"    const r = o.apply(this, a); const d = a[0]; if (d && d.length) { if (M === 'strict') d.fill(n === 'getFloatFrequencyData' ? -Infinity : 0); else for (let i = 0; i < d.length; i++) d[i] *= aE } return r });\n" \
+	"\n" \
+	"  /* ---- navigator: processors 2, 4 or 8 (never more than the real number), memory at most 8 GB; Tor: 2 and 8, en-US */\n" \
+	"  const NP = P('Navigator') || P('WorkerNavigator'), nav = G.navigator;\n" \
+	"  const pick = (tag, real, l) => { const o = l.filter((v) => v <= real); return o.length ? o[rng(tag)() % o.length] : real };\n" \
+	"  const hcd = NP && gd(NP, 'hardwareConcurrency'); if (hcd && hcd.get && nav) { const real = hcd.get.call(nav); const v = TOR ? 2 : pick('hc', real, [2, 4, 8]);\n" \
+	"    wrapG(NP, 'hardwareConcurrency', function (o) { o.call(this); return v }) }\n" \
+	"  const dmd = NP && gd(NP, 'deviceMemory'); if (dmd && dmd.get && nav) { const real = dmd.get.call(nav); const v = TOR ? 8 : pick('dm', Math.min(8, real), [2, 4, 8]);\n" \
+	"    wrapG(NP, 'deviceMemory', function (o) { o.call(this); return v }) }\n" \
+	"  if (TOR && NP) { const L = O.freeze(['en-US', 'en']); wrapG(NP, 'language', function (o) { o.call(this); return 'en-US' }); wrapG(NP, 'languages', function (o) { o.call(this); return L }) }\n" \
+	"  /* media devices' names: none until the page has been given the camera or the microphone */\n" \
+	"  let given = false; const MDP = P('MediaDevices');\n" \
+	"  wrapM(MDP, 'getUserMedia', function (a, o) { return o.apply(this, a).then((s) => { given = true; return s }) });\n" \
+	"  const MIP = P('MediaDeviceInfo'); wrapG(MIP, 'label', function (o) { const l = o.call(this); return given ? l : '' });\n" \
+	"  wrapM(MIP, 'toJSON', function (a, o) { const j = o.apply(this, a); if (!given && j && typeof j == 'object') j.label = ''; return j });\n" \
+	"\n" \
+	"  /* ---- Tor windows: the screen is the window (letterboxed by the shell to steps of 200 x 100), at 0, 0 */\n" \
+	"  if (TOR && G.document) { const SP = P('Screen'), iw = () => G.innerWidth, ih = () => G.innerHeight;\n" \
+	"    for (const [n, f] of [['width', iw], ['availWidth', iw], ['height', ih], ['availHeight', ih], ['availLeft', () => 0], ['availTop', () => 0]])\n" \
+	"      wrapG(SP, n, function (o) { o.call(this); return f() });\n" \
+	"    const WP = gd(G, 'outerWidth') ? G : P('Window');\n" \
+	"    for (const [n, f] of [['outerWidth', iw], ['outerHeight', ih], ['screenX', () => 0], ['screenY', () => 0], ['screenLeft', () => 0], ['screenTop', () => 0]])\n" \
+	"      wrapG(WP, n, function (o) { o.call(this); return f() }) }\n" \
+	"\n" \
+	"  /* ---- WebRTC (Lite): candidates that name this computer's own addresses are not given to the page */\n" \
+	"  if (c.rtc) for (const n of ['RTCPeerConnection', 'webkitRTCPeerConnection']) { const OP = G[n]; if (typeof OP != 'function' || NAT.has(OP)) continue;\n" \
+	"    const host = (s) => / typ host( |$)/.test(String(s || ''));\n" \
+	"    const sdp = (d) => d && d.sdp && /a=candidate:/.test(d.sdp) ? new G.RTCSessionDescription({type: d.type, sdp: d.sdp.split(/\\r?\\n/).filter((l) => !(/^a=candidate:/.test(l) && host(l))).join('\\r\\n')}) : d;\n" \
+	"    const RP = {[n]: function (...a) { if (!new.target) return OP.apply(this, a); const pc = Reflect.construct(OP, a, new.target);\n" \
+	"      pc.addEventListener('icecandidate', (e) => { if (e.candidate && host(e.candidate.candidate)) e.stopImmediatePropagation() }); return pc }}[n];\n" \
+	"    RP.prototype = OP.prototype; dp(RP, 'length', {value: OP.length}); mask(RP, n);\n" \
+	"    for (const d of ['localDescription', 'currentLocalDescription', 'pendingLocalDescription']) wrapG(OP.prototype, d, function (o) { return sdp(o.call(this)) });\n" \
+	"    try { O.setPrototypeOf(RP, O.getPrototypeOf(OP)); dp(OP.prototype, 'constructor', {value: RP, writable: true, configurable: true, enumerable: false}) } catch (e) {}\n" \
+	"    dp(G, n, {value: RP, writable: true, configurable: true, enumerable: false}) }\n" \
+	"\n" \
+	"  /* ---- workers made from a blob of the page's: the same function first, with this site's key, in a blob of its own made from\n" \
+	"     the page's (nothing is read or fetched: no policy is asked), whose address is let go at once */\n" \
+	"  let SRC = ''; const U = G.URL, BL = G.Blob, BLOBS = new Map();\n" \
+	"  const mkURL = U && U.createObjectURL, rvURL = U && U.revokeObjectURL;\n" \
+	"  if (mkURL && BL) { wrapM(U, 'createObjectURL', function (a, o) { const u = o.apply(this, a); try { if (a[0] instanceof BL) BLOBS.set(u, a[0]) } catch (e) {} return u });\n" \
+	"    wrapM(U, 'revokeObjectURL', function (a, o) { BLOBS.delete(String(a[0])); return o.apply(this, a) }) }\n" \
+	"  for (const n of ['Worker']) { const OW = G[n]; if (typeof OW != 'function' || NAT.has(OW) || !BL || !mkURL) continue;\n" \
+	"    const RW = {[n]: function (...a) { if (!new.target) return OW.apply(this, a); let made = null;\n" \
+	"      try { const b = BLOBS.get(String(a[0])); if (b && !(G.TrustedScriptURL && a[0] instanceof G.TrustedScriptURL)) made = mkURL(new BL(['(' + (SRC = SRC || FTS.call(rudolfFp)) + ')(self,' + JSON.stringify({m: M, k: K, rtc: c.rtc}) + ');\\n', b], {type: 'text/javascript'})) } catch (e) { made = null }\n" \
+	"      if (!made) return Reflect.construct(OW, a, new.target);\n" \
+	"      try { return Reflect.construct(OW, [made].concat(a.slice(1)), new.target) } finally { try { rvURL(made) } catch (e) {} } }}[n];\n" \
+	"    RW.prototype = OW.prototype; dp(RW, 'length', {value: OW.length}); mask(RW, n);\n" \
+	"    try { O.setPrototypeOf(RW, O.getPrototypeOf(OW)); dp(OW.prototype, 'constructor', {value: RW, writable: true, configurable: true, enumerable: false}) } catch (e) {}\n" \
+	"    dp(G, n, {value: RW, writable: true, configurable: true, enumerable: false}) }\n" \
+	"\n" \
+	"  /* ---- a same-origin frame's window, reached from here before its own script ran (a new about:blank frame): the same */\n" \
+	"  const DONE = new WeakSet(); DONE.add(G);\n" \
+	"  const sub = (w) => { try { if (!w || DONE.has(w)) return; void w.document; DONE.add(w); rudolfFp(w, {m: M, k: K, rtc: c.rtc}, NAT) } catch (e) {} };\n" \
+	"  for (const n of ['HTMLIFrameElement', 'HTMLFrameElement', 'HTMLObjectElement']) { const FP = P(n);\n" \
+	"    wrapG(FP, 'contentWindow', function (o) { const w = o.call(this); sub(w); return w });\n" \
+	"    wrapG(FP, 'contentDocument', function (o) { const d = o.call(this); if (d) sub(d.defaultView); return d }) }\n" \
+	"  return c;\n" \
+	"})\n"
+#endif

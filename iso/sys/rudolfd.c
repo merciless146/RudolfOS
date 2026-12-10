@@ -1963,7 +1963,7 @@ static int torwin_start(void)
 	   no smart card module, so a website reached through Tor is never offered the card) */
 	mkdir(TORWIN_PROF "/home", 0700); if (chown(TORWIN_PROF "/home", pw->pw_uid, pw->pw_gid)) {}
 	/* (1.6.2 Part 29: and the system's title bar, Rudolf's, on Standard too: "Use system title bar and borders") */
-	write_str(TORWIN_PROF "/Default/Preferences", "{\"browser\":{\"custom_chrome_frame\":false},\"webrtc\":{\"ip_handling_policy\":\"disable_non_proxied_udp\",\"multiple_routes_enabled\":false,\"nonproxied_udp_enabled\":false}}\n");
+	write_str(TORWIN_PROF "/Default/Preferences", "{\"browser\":{\"custom_chrome_frame\":false},\"intl\":{\"accept_languages\":\"en-US,en\"},\"webrtc\":{\"ip_handling_policy\":\"disable_non_proxied_udp\",\"multiple_routes_enabled\":false,\"nonproxied_udp_enabled\":false}}\n");
 	if (chown(TORWIN_PROF "/Default/Preferences", pw->pw_uid, pw->pw_gid)) {}
 	char *env = slurp(RUN "/session.env", NULL);
 	pid_t c = fork();
@@ -1979,6 +1979,9 @@ static int torwin_start(void)
 			setenv("GOOGLE_API_KEY", "no", 1); setenv("GOOGLE_DEFAULT_CLIENT_ID", "no", 1); setenv("GOOGLE_DEFAULT_CLIENT_SECRET", "no", 1);
 			for (char *e = env ? strtok(env, " \n") : NULL; e; e = strtok(NULL, " \n")) { char *q = strchr(e, '='); if (q && q > e) { *q = 0; setenv(e, q + 1, 1); } }
 			setenv("HOME", TORWIN_PROF "/home", 1);   /* (plan Part 20: no smart card in Tor windows) */
+			/* (1.6.4 Part 17, item 4: every Rudolf OS Tor window alike: the time zone UTC and the language en-US, as Tor Browser;
+			   its pages' Accept-Language too, en-US, in the profile above) */
+			setenv("TZ", "UTC", 1); setenv("LANGUAGE", "en_US", 1);
 			char *a[210]; int k = 0; a[k++] = TORWIN_LAUNCH; a[k++] = "--oracle"; a[k++] = TORWIN_CTL; a[k++] = L[0];
 			for (int i = 1; i < n && k < 206; i++) a[k++] = L[i];
 			a[k++] = "--user-data-dir=" TORWIN_PROF; a[k] = NULL;

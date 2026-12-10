@@ -3,6 +3,7 @@
 # account's ("utest", its data kept in HOME, the same in both sessions) and a private window's ("priv-fpN", in memory, a new one in
 # each session), each on two sites (127.0.0.1 and 127.0.0.2). Two sessions: two starts of rudolf-webkit with the same HOME. Lite has
 # no Tor window of its own (a Tor window is Rudolf's Chromium on every engine: the session's tor_chrome). Answers: lite-MODE-sN-SITE.json.
+# (1.6.4 Part 17, item 3: and in session 1 the account's first site again, lite-normal-s1-a2: the same answers within a session)
 #   python3 fp164_lite.py RUDOLF-WEBKIT PORT DESKPORT OUT   (DISPLAY set; fp164_srv.py PORT OUT --desk DESKPORT OUT/desk.html running)
 import os, subprocess, sys, tempfile, time
 BIN, PORT, DPORT, OUT = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
@@ -16,12 +17,12 @@ let N=0;async function tab(part,ip,run){const tid='t'+(++N);
  send({rudolfShell:'tab',op:'close',tid});await sleep(300)}
 const done=async run=>(await fetch('/fp/have?run='+run).then(r=>r.text()).catch(()=>''))=='yes';
 async function run(){for(const [part,mode] of [['utest','normal'],['priv-fpSESSION','private']])for(const [k,ip] of [['a','127.0.0.1'],['b','127.0.0.2']])await tab(part,ip,'lite-'+mode+'-sSESSION-'+k);
- log('done SESSION')}
+ if(SESSION==1)await tab('utest','127.0.0.1','lite-normal-s1-a2');log('done SESSION')}
 </script>'''
 home = os.path.join(OUT, 'home-lite'); os.makedirs(home, exist_ok=True)
 for s in (1, 2):
     open(os.path.join(OUT, 'desk.html'), 'w').write(DESK.replace('PORT', str(PORT)).replace('SESSION', str(s)))
-    want = ['lite-%s-s%d-%s' % (m, s, k) for m in ('normal', 'private') for k in 'ab']
+    want = ['lite-%s-s%d-%s' % (m, s, k) for m in ('normal', 'private') for k in 'ab'] + (['lite-normal-s1-a2'] if s == 1 else [])   # (1.6.4 Part 17: the same site again in the session)
     for w in want:
         try: os.unlink(os.path.join(OUT, w + '.json'))
         except FileNotFoundError: pass

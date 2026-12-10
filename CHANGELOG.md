@@ -7,6 +7,21 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Oracle: **fingerprinting protection** (1.6.4 Part 17, items 3 and 4). A site can no longer recognise Oracle by what it draws: in
+  normal and private windows, canvas, WebGL and audio readback change by a few lowest bits, the same for a site (the top frame's
+  registrable domain) in one session and different for another site, another session or a private window; WebGL names the
+  graphics card's family only; processors (2, 4 or 8, never above the real number) and memory (at most 8 GB) are chosen the same
+  way; media devices' names stay hidden until a page is given the camera or microphone; Lite's WebRTC gives no address of this
+  computer's. **Tor windows are now uniform**: every Rudolf OS Tor window gives the same answers (blank canvas and WebGL readback,
+  fixed WebGL names, 2 processors, 8 GB, UTC, en-US, the page letterboxed in steps of 200 × 100), and their start page says so.
+  One script (`iso/shell/fp.js`) runs before a page's own in every frame and in workers made from a page's blob: in Oracle's
+  real tabs the shell gives it with each navigation (a site's Content-Security-Policy gets that one script's hash only, and
+  a list of Trusted Types policies one name), and
+  in Lite rudolf-webkit gives it as a user script (`rudolf-fp.h`, made by `iso/systools/mkfph.py`). Found: Chromium 158 gave a
+  tab's content scripts only to the processes it was in when they were given, so a second tab of one site, or a tab's second
+  site, had none (the 1.6.0 note about "the first tab"): the shell now gives them again at the start of each navigation. Tests:
+  `fp164_core_t.js` (the script alone, 60 checks), the Fingerprint check's real shell and Lite tabs, and `torwin59_t.sh` /
+  `tor_native_t.sh` (a Tor window's time zone and language).
 - Linux apps: **Rudolf OS's own Wine installs from the App Store** (1.6.4 Part 9, item 4; the package itself, `rudolf-wine`, is
   the Library's next step). A Library package can now hold Debian packages for Rudolf OS's Debian (rpk's kind `debs`): only
   `debs/*.deb` and the source, built for Debian 13, signed by the Library (never an outside developer's), nothing of it run on

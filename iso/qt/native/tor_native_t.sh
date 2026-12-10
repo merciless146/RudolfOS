@@ -95,6 +95,7 @@ w8 'targets 9336 | grep -q "^webview http://127.0.0.1:8080/#app=browser&tor=1"' 
 w8 '[ "$(evt http://127.0.0.1:8080/ "!!(typeof OA==\"object\"&&OA.main&&OA.main.tor)" one)" = true ]' 120
 ok "2. pressed: a Tor window, Rudolf's Chromium of its own (--class=RudolfTor, the session's flags), at #app=browser&tor=1&url=..." "$([ "$(procs --class=RudolfTor)" = 1 ] && tr '\0' '\n' < /proc/$(cpids --class=RudolfTor | head -1)/cmdline | grep -qx -- '--proxy-server=socks5://127.0.0.1:9050' && targets 9336 | grep -q 'tor=1&.*url=http%3A%2F%2Fsite59.test%2F' && echo 1)" "$(st tor) | $(targets 9336) | $(tail -5 $T/native.log)"
 ok "...its profile of its own in the runtime folder (memory), never Oracle's" "$(tr '\0' '\n' < /proc/$(cpids --class=RudolfTor | head -1)/cmdline | grep -qx -- "--user-data-dir=$T/run/rudolf-tor-profile" && [ -d $T/run/rudolf-tor-profile ] && echo 1)" "$(pgrep -af -- '--class=RudolfTor' | head -2)"
+ok "...(1.6.4 Part 17, item 4) every Tor window alike: its Chromium in UTC and en-US (TZ, LANGUAGE), its pages' languages en-US (the profile)" "$(TP=$(cpids --class=RudolfTor | head -1); tr '\0' '\n' < /proc/$TP/environ | grep -qx 'TZ=UTC' && tr '\0' '\n' < /proc/$TP/environ | grep -qx 'LANGUAGE=en_US' && grep -q '"accept_languages":"en-US,en"' $T/run/rudolf-tor-profile/Default/Preferences && echo 1)" "$(cat $T/run/rudolf-tor-profile/Default/Preferences 2>/dev/null | head -c 300)"
 w8 '[ "$(grep -c "^client .* app=browser" $D/state)" = 1 ]' 80
 CL=$(grep "^client .* app=browser" $D/state | head -1)
 ok "3. framed by the native desktop as Oracle (the onion's window, \"(Tor)\" in its title); the normal window it came from closed" "$(echo "$CL" | grep -q '(Tor)' && [ "$(ev http://127.0.0.1:8080/ '!!(typeof OA=="object"&&OA.main&&OA.main.el.isConnected)')" != true ] && echo 1)" "$CL | $(xnames) | $(grep '^client' $D/state) | $(ev http://127.0.0.1:8080/ 'document.title')"
@@ -136,8 +137,9 @@ pageoff() { _ID=$1
 }
 keyson() { evt "$PGT" '(()=>{const o=[...OA.main.body.querySelectorAll(".otab")].find(t=>/Keys 59/.test(t.textContent));o&&o.click();return !!o})()' one >/dev/null; timeout 0.5 tail -f /dev/null
   set -- $(grep "^client .* app=browser" $D/state | head -1); pageoff 0x$2
-  o=$(evt "$PGT" '(()=>{let b=null;for(const[,t]of RT)if(t.shown()&&(!b||t.z()>=b.z()))b=t;if(!b)return"";const r=b.el.getBoundingClientRect();return Math.round(r.left)+" "+Math.round(r.top)})()' one | tr -d '"')
-  set -- $OX $OY $o; xdotool mousemove $(($1 + $3 + 60)) $(($2 + $4 + 30)) click 1; timeout 0.5 tail -f /dev/null; }
+  o=$(evt "$PGT" '(()=>{let b=null;for(const[,t]of RT)if(t.shown()&&(!b||t.z()>=b.z()))b=t;if(!b)return"";const r=b.el.getBoundingClientRect(),w=Math.round(r.width),h=Math.round(r.height);return Math.round(r.left)+" "+Math.round(r.top)+" "+(w>=200?(w%200>>1):0)+" "+(h>=100?(h%100>>1):0)})()' one | tr -d '"')
+  # (1.6.4 Part 17, item 4: a Tor window's page is letterboxed in steps of 200 x 100, in the middle of its tab: the click inside it)
+  set -- $OX $OY $o; xdotool mousemove $(($1 + $3 + ${5:-0} + 60)) $(($2 + $4 + ${6:-0} + 30)) click 1; timeout 0.5 tail -f /dev/null; }
 keyson; n0=$(ntab); xdotool type --delay 40 wtnq; timeout 0.5 tail -f /dev/null
 o=$(evt http://keys59.test/ 'document.getElementById("i").value' one)
 ok "8. keys typed in a website in the Tor window reach the site as they are (w, t, n, q)" "$([ "$o" = '"wtnq"' ] && [ "$(ntab)" = $n0 ] && echo 1)" "$o tabs $n0 $(ntab) | $(grep '^client' $D/state)"

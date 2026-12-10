@@ -400,6 +400,61 @@ function tabBlock(t, e, u) {
    rudolf-webkit's signin_tab, the same. */
 const signinTab = t => /^priv-signin-/.test(String(t && t.part || ''));
 const partName = p => { const n = 'web-' + String(p || 'x').replace(/[^a-z0-9_-]/gi, '').slice(0, 40); return /^priv-/.test(String(p || '')) ? n : 'persist:' + n };
+/* 1.6.4 (docs/plan-1.6.4.md Part 17, items 3 and 4): Oracle's fingerprinting protection, fp.js (RUDOLF_FP), in every page of every
+   tab, before the page's own scripts: a content script (the tab's isolated world, document start, every frame) works out the frame's
+   key and puts the function into the page's world as a <script> whose text, FP_MAIN, is always the same: the key goes in its data-c
+   attribute, which it takes and removes before anything of the page runs (the content script then removes the element). A page's
+   Content-Security-Policy (and -Report-Only) that would refuse that one script gets FP_MAIN's hash added where inline scripts are
+   decided (script-src-elem, else script-src, else default-src), only when it does not already allow inline scripts: nothing else
+   of its policy changes. Keys: one for this Chromium's run (FP.key: made by its first shell window, asked for by the others over
+   a BroadcastChannel, so Native's Oracle windows share it), then one for each partition (an account's, a private window's own:
+   a new private window is a new key), and fp.js one for each site from that. A Tor window (this shell at #...tor=1) is uniform:
+   no key, the same answers in every Rudolf OS Tor window, and its tabs letterboxed (place). Measured with iso/qt/fp's tests. */
+const FP_TOR = /(^#|&)tor=1(&|$)/.test(DESK_HASH);
+const FP_MAIN = typeof RUDOLF_FP == 'function' ? `(function(){const s=document.currentScript;let c=null;if(s){try{c=JSON.parse(s.getAttribute('data-c'))}catch(e){}s.removeAttribute('data-c')}if(c)(${RUDOLF_FP})(self,c)})()` : '';
+const FP = {key: '', hash: '', n: 0};
+/* (a page that requires Trusted Types refuses a script's text that is not one: the content script makes FP_MAIN one with a policy of
+   this name, which a page's own list of allowed policies, where it has one, is given; no page can make a policy of that name first) */
+const FP_TT = 'rudolffp';
+FP.ready = (async () => {
+  if (!FP_MAIN) { note('fingerprinting protection: fp.js is missing'); return }
+  try { const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(FP_MAIN))); FP.hash = "'sha256-" + btoa(String.fromCharCode(...d)) + "'" } catch (e) { note('fingerprinting protection:', String(e)) }
+  if (FP_TOR) return;
+  const rand = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
+  FP.key = await new Promise(res => {
+    let bc = null; try { bc = new BroadcastChannel('rudolf-fp') } catch (e) { return res(rand()) }
+    let mine = ''; FP.bc = bc;
+    bc.onmessage = e => { const m = e.data || {}; if (m.q && mine) bc.postMessage({k: mine}); else if (typeof m.k == 'string' && /^[0-9a-f]{32}$/.test(m.k) && !mine) { mine = m.k; res(mine) } };
+    bc.postMessage({q: 1}); setTimeout(() => { if (!mine) { mine = rand(); res(mine) } }, 150);
+  });
+})();
+const fpScript = t => {
+  const c = FP_TOR ? {m: 'tor'} : {m: 'std', K: FP.key + '|' + partName(t.part)};
+  return `(()=>{if(window.__rudolfFP)return;window.__rudolfFP=1;try{const c=(${RUDOLF_FP})(null,${JSON.stringify(c)});const d=document;const s=d.createElementNS('http://www.w3.org/1999/xhtml','script');s.setAttribute('data-c',JSON.stringify(c));
+let t=${JSON.stringify(FP_MAIN)};try{if(self.trustedTypes)t=trustedTypes.createPolicy(${JSON.stringify(FP_TT)},{createScript:x=>x}).createScript(t)}catch(e){}
+s.textContent=t;(d.documentElement||d).appendChild(s);s.remove()}catch(e){}})()`;
+};
+/* a policy's one directive that decides inline <script> elements, given FP_MAIN's hash unless it already allows them */
+const fpCsp = v => String(v).split(',').map(pol => {
+  const ds = pol.split(';'), at = n => ds.findIndex(d => (d.trim().split(/\s+/)[0] || '').toLowerCase() === n);
+  let i = at('script-src-elem'); if (i < 0) i = at('script-src'); if (i < 0) i = at('default-src'); if (i < 0) return pol;
+  const tk = ds[i].trim().split(/\s+/), src = tk.slice(1).map(x => x.toLowerCase());
+  if (src.includes(FP.hash.toLowerCase())) return pol;
+  if (src.includes("'unsafe-inline'") && !src.some(x => /^'(nonce-|sha(256|384|512)-)/.test(x) || x === "'strict-dynamic'")) return pol;
+  ds[i] = ' ' + tk.filter((x, k) => !k || x.toLowerCase() !== "'none'").join(' ') + ' ' + FP.hash; return ds.join(';');
+}).map(pol => {   /* the policy's list of Trusted Types policies, where it has one, given FP_TT's name */
+  const ds = pol.split(';'), i = ds.findIndex(d => (d.trim().split(/\s+/)[0] || '').toLowerCase() === 'trusted-types'); if (i < 0) return pol;
+  const tk = ds[i].trim().split(/\s+/); if (tk.slice(1).some(x => x === '*' || x === FP_TT)) return pol;
+  ds[i] = ' ' + tk.filter((x, k) => !k || x.toLowerCase() !== "'none'").join(' ') + ' ' + FP_TT; return ds.join(';');
+}).join(',');
+function fpHeaders(e) {
+  try {
+    const r = e.response, h0 = r && r.headers; if (!h0 || !FP.hash) return;
+    const h = new Headers(h0); let ch = false;
+    for (const n of ['content-security-policy', 'content-security-policy-report-only']) { const v = h.get(n); if (v == null) continue; const w = fpCsp(v); if (w !== v) { h.set(n, w); ch = true } }
+    if (ch) e.setResponseHeaders(h);
+  } catch (x) {}
+}
 function makeTab(tid, part) {
   const f = document.createElement('controlledframe');
   f.className = 'tab';
@@ -414,9 +469,29 @@ function makeTab(tid, part) {
      oNewTab) waits for them before its first page (t.ready). (They reach only an account's first tab in Chromium 153: see
      tabEvents' loadcommit, which gives PAGE_JS to every page.) */
   t.ready = Promise.resolve();
-  try { t.ready = f.addContentScripts([{name: 'oracle', urlPatterns: ['http://*/*', 'https://*/*'], js: {code: PAGE_JS}, runAt: 'document-start', allFrames: false},
+  /* (1.6.4 Part 17) The fingerprinting protection's script. Measured in Chromium 158: a tab's content scripts reach the renderer
+     processes it is in, or is moving to, when they are given, and not a process its navigation joins later (another site's, or the
+     process another tab of the same partition already has for the site: a second tab of one site had none). So they are given
+     again, under a new name, at the start of every navigation of the tab (the old ones taken away once the new ones are in): then
+     they reach the process the page will use, before the page, frames of other sites included (fp164_shell.js). The tab's first
+     page, which the shell itself asks for (op open), is stopped at its start and asked for again once they are in, so that one
+     is never a race; for a later navigation (a link) the race is the page's answer against the browser's own message, and a page
+     that still came without them is given them at its commit (late: its first scripts may have run first), said in the log. */
+  const fpReg = () => { const nm = 'fp' + (++FP.n), old = t.fpn; t.fpn = nm;
+    return FP.ready.then(() => f.addContentScripts([{name: nm, urlPatterns: ['http://*/*', 'https://*/*'], js: {code: fpScript(t)}, runAt: 'document-start', allFrames: true, matchAboutBlank: true}]))
+      .then(() => { if (old) f.removeContentScripts([old]).catch(() => {}) }).catch(e => note('fingerprinting protection:', String(e))) };
+  if (FP_MAIN) {
+    t.ready = fpReg(); t.fpReg = fpReg;
+    f.addEventListener('loadstart', e => { if (!e.isTopLevel || !/^https?:/i.test(e.url || '')) return;
+      if (t.fpFirst) { const u = t.fpFirst; t.fpFirst = ''; f.stop(); fpReg().then(() => { if (TABS.get(t.tid) === t && t.url === u) f.src = u }); return }
+      fpReg() });
+    f.addEventListener('loadcommit', e => { if (!e.isTopLevel || !/^https?:/i.test(e.url || '')) return;
+      f.executeScript({code: 'window.__rudolfFP?1:0'}).then(r => { if (r && r[0] === 0) { note('fingerprinting protection: given late to ' + hostOf(e.url)); f.executeScript({code: fpScript(t)}).catch(() => {}) } }).catch(() => {}) });
+  }
+  try { const a = t.ready; t.ready = Promise.all([a, f.addContentScripts([{name: 'oracle', urlPatterns: ['http://*/*', 'https://*/*'], js: {code: PAGE_JS}, runAt: 'document-start', allFrames: false},
     {name: 'flash', urlPatterns: ['http://*/*', 'https://*/*'], js: {code: FLASH_JS}, runAt: 'document-idle', allFrames: true},
-    {name: 'hover', urlPatterns: ['http://*/*', 'https://*/*'], js: {code: HOVER_JS}, runAt: 'document-start', allFrames: true}]).catch(e => note('content scripts:', String(e))) } catch (e) { note('content scripts:', String(e)) }
+    {name: 'hover', urlPatterns: ['http://*/*', 'https://*/*'], js: {code: HOVER_JS}, runAt: 'document-start', allFrames: true}]).catch(e => note('content scripts:', String(e)))]) } catch (e) { note('content scripts:', String(e)) }
+  try { if (FP_MAIN) f.request.createWebRequestInterceptor({urlPatterns: ['*://*/*'], blocking: true, includeHeaders: 'all', resourceTypes: ['main-frame', 'sub-frame']}).addEventListener('headersreceived', fpHeaders) } catch (e) { note('fingerprinting protection:', String(e)) }
   try {
     const i = f.request.createWebRequestInterceptor({urlPatterns: ['*://*/*'], blocking: true,
       resourceTypes: ['main-frame', 'sub-frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'csp-report', 'media', 'websocket', 'webbundle', 'other']});
@@ -442,6 +517,9 @@ function place(t, r, vis, zi) {
   t.r = r; t.vis = vis;
   if (t.pfs) return;
   if (!r || r[2] < 1 || r[3] < 1 || (vis && !vis.length)) { s.visibility = 'hidden'; s.clipPath = ''; return }
+  /* (1.6.4 Part 17, item 4) a Tor window's page is letterboxed: its size in steps of 200 x 100, in the middle of the window */
+  if (FP_TOR) { const w = r[2] >= 200 ? r[2] - r[2] % 200 : r[2], h = r[3] >= 100 ? r[3] - r[3] % 100 : r[3], dx = (r[2] - w) >> 1, dy = (r[3] - h) >> 1;
+    r = [r[0] + dx, r[1] + dy, w, h]; if (vis) vis = vis.map(([x, y, vw, vh]) => [x - dx, y - dy, vw, vh]) }
   s.left = r[0] + 'px'; s.top = r[1] + 'px'; s.width = r[2] + 'px'; s.height = r[3] + 'px';
   s.zIndex = String(10 + (zi | 0));
   s.clipPath = vis ? `path('${vis.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join('')}')` : '';
@@ -536,9 +614,9 @@ const TAB_OPS = {
     if (t) { TABS.delete(t.tid); t.tid = String(m.tid); TABS.set(t.tid, t); return }   // the page's new window
     if (TABS.has(String(m.tid)) || TABS.size >= 60) return;
     t = makeTab(String(m.tid), String(m.part || 'x'));
-    if (/^https?:/i.test(m.url || '')) { const tt = t; tt.url = m.url; tt.ready.then(() => { if (TABS.get(tt.tid) === tt && tt.url === m.url && !tt.f.src) tt.f.src = m.url }) }
+    if (/^https?:/i.test(m.url || '')) { const tt = t; tt.url = m.url; tt.ready.then(() => { if (TABS.get(tt.tid) === tt && tt.url === m.url && !tt.f.src) { if (tt.fpReg) tt.fpFirst = m.url; tt.f.src = m.url } }) }
   },
-  go: (m, t) => { if (/^https?:/i.test(m.url || '')) { t.url = m.url; t.f.src = m.url } },
+  go: (m, t) => { if (/^https?:/i.test(m.url || '')) { t.url = m.url; t.f.src = m.url; if (t.fpReg) t.fpReg() } },   // (1.6.4 Part 17: its script given again with the navigation, as at its start)
   back: (m, t) => t.f.back().catch(() => {}),
   forward: (m, t) => t.f.forward().catch(() => {}),
   reload: (m, t) => t.f.reload(),

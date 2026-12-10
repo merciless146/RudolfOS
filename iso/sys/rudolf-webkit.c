@@ -30,6 +30,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/random.h>
+#include "rudolf-fp.h"
 
 static const char *url = "http://127.0.0.1:8080/";
 static GtkWidget *win, *overlay, *desk;
@@ -676,12 +678,33 @@ static int tab_reader_op(tab *t, const char *op, JSCValue *m)
 	webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(t->view), READHTML_JS, -1, "rudolf", NULL, NULL, rd_html_done, q);
 	return 1;
 }
+/* 1.6.4 (docs/plan-1.6.4.md Part 17, item 3): Oracle's fingerprinting protection in Lite's tabs, the shell's script (iso/shell/fp.js,
+   FP_JS from rudolf-fp.h) in the page's world at document start in every frame: canvas, WebGL and audio readback changed a little for
+   each site (the top frame's registrable domain) in each session, WebGL's names by family, processors and memory, media devices'
+   names, and no address of this computer's in WebRTC's candidates (rtc). The key: 16 random bytes made at this start (in memory
+   only), then one for each partition (HMAC-SHA256 of the partition's name: an account's, or a private window's own, new each
+   time), from which the script works out each site's; the page never sees either. */
+static const char *fp_key(void)
+{
+	static char k[33]; if (k[0]) return k;
+	unsigned char b[16]; if (getrandom(b, sizeof b, 0) != (ssize_t)sizeof b) { FILE *f = fopen("/dev/urandom", "rb"); if (!f || fread(b, 1, sizeof b, f) != sizeof b) { for (unsigned i = 0; i < sizeof b; i++) b[i] = (unsigned char)g_random_int(); } if (f) fclose(f); }
+	for (int i = 0; i < 16; i++) snprintf(k + i * 2, 3, "%02x", b[i]);
+	return k;
+}
+static WebKitUserScript *fp_script(const char *part)
+{
+	gchar *pk = g_compute_hmac_for_string(G_CHECKSUM_SHA256, (const guchar *)fp_key(), 32, part, -1);
+	GString *j = g_string_new("(function(){try{"); g_string_append(j, FP_JS); g_string_append_printf(j, "(self,{m:'std',K:'%s',rtc:1})}catch(e){}})()", pk);
+	WebKitUserScript *s = webkit_user_script_new(j->str, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL);
+	g_string_free(j, TRUE); g_free(pk); return s;
+}
 static tab *tab_new(const char *tid, const char *part, WebKitWebView *related)
 {
 	tab *t = g_new0(tab, 1); snprintf(t->tid, sizeof t->tid, "%s", tid); snprintf(t->part, sizeof t->part, "%s", part);
 	WebKitUserContentManager *ucm = webkit_user_content_manager_new();
 	webkit_user_content_manager_register_script_message_handler_in_world(ucm, "rudolfTab", "rudolf");
 	g_signal_connect(ucm, "script-message-received::rudolfTab", G_CALLBACK(on_tab_msg), t);
+	{ WebKitUserScript *fs = fp_script(part); webkit_user_content_manager_add_script(ucm, fs); webkit_user_script_unref(fs); }   /* (1.6.4 Part 17) */
 	webkit_user_content_manager_add_script(ucm, webkit_user_script_new_for_world(PAGE_JS, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, "rudolf", NULL, NULL));
 	if (strncmp(part, "priv-", 5)) webkit_user_content_manager_add_script(ucm, webkit_user_script_new_for_world(PW_JS, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, "rudolf", NULL, NULL));   /* (1.6.3) */
 	if (related) t->view = GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "related-view", related, "user-content-manager", ucm, NULL));
