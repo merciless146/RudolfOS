@@ -11,7 +11,8 @@
 #      (1.6.3 Part 3: Settings is the native program's window on Native, so the choice is made in it -- its own state file says that it
 #      took it and where each part is -- and the click is timed by fixtures/xclick.c inside the computer, as tev_at times a page)
 #   python3 v160_t.py REL-DIR    (SB_PARTS, QEMU, QEMU_ACCEL as for t160; root)
-#   V160_FIX=DIR: DIR/rudolf-native, DIR/index.html and DIR/wincap put in place of the release's (an extra disk), as k160_t.py's K160_FIX
+#   V160_FIX=DIR: DIR/rudolf-native, DIR/rudolf-settings, DIR/index.html and DIR/wincap put in place of the release's (an extra
+#   disk), as k160_t.py's K160_FIX (1.6.4: rudolf-settings too -- the test drives that program's window, so it is the one this tree builds)
 import os, sys, time, re, subprocess, shutil, struct, json
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE)
 sys.path.insert(0, HERE); sys.path.insert(0, QT)
@@ -50,7 +51,7 @@ if FIX:
     # (1.6.4: Settings is the native program rudolf-settings since 1.6.3 Part 3, started by the shell with the shell's own
     #  environment: RUDOLF_SET_STATE is given here too, so that program writes what it shows, what it took and where each part is)
     open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval RUDOLF_SET_STATE=/tmp/setstate\nexec /tmp/fx/rudolf-native "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
-    for n in ('rudolf-native', 'wincap'):
+    for n in ('rudolf-native', 'rudolf-settings', 'wincap'):
         if os.path.exists(f'{FD}/{n}'): os.chmod(f'{FD}/{n}', 0o755)
     # (the watcher: the shell's state lines that matter, with the time in centiseconds since the start, whenever they change)
     open(f'{FD}/vw.sh', 'w').write('''#!/bin/sh
@@ -161,6 +162,7 @@ try:
            "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; [ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); "
            "rm -f /tmp/teval /tmp/teval.out /tmp/vw.log /tmp/vw.stop /tmp/setstate /tmp/sw.log /tmp/sw.stop; mkfifo -m 666 /tmp/teval; "
            "mount --bind /tmp/fx/rn /usr/bin/rudolf-native; "
+           "[ -f /tmp/fx/rudolf-settings ] && { mount --bind /tmp/fx/rudolf-settings /usr/bin/rudolf-settings && echo settings=this-tree $(ls -l /usr/bin/rudolf-settings | awk '{print $5}') bytes; } || echo settings=the-release; "
            "P0=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk'); echo before $P0; kill $P0; sleep 3; kill -9 $P0 2>/dev/null; sleep 1; ls -la /usr/bin/rudolf-native; for i in $(seq 1 90); do [ -s /tmp/nstate ] && break; sleep 2; done; head -3 /tmp/nstate; "
            "(setsid sh /tmp/fx/vw.sh </dev/null >/dev/null 2>&1 &); (setsid sh /tmp/fx/sw.sh </dev/null >/dev/null 2>&1 &); sleep 1; pgrep -f 'vw.sh|sw.sh'", 300)
     ok('0d. the native desktop started again with the tests\' views and the watchers', 'screen ' in o, o)
