@@ -1630,7 +1630,7 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    missing `/dev/sr0` waits on its firmware setup and cables (Stage B, item 11); the `why` line says what to look at.
 2. **The drive in the desktop (Freebuff; Claude reviews the requests):** File Explorer and Computer show the drive, the
    disc's label and kind, and Eject (the button and the menu); a data disc opens like a USB stick, read-only.
-   **Built** (branch `fb-disc164-drive`, Freebuff, 2026-12-10): the places' Drives list asks rudolfd's `discs` beside its
+   **Built** (branch `fb-disc164-drive`, PR #1205, Freebuff, 2026-12-10): the places' Drives list asks rudolfd's `discs` beside its
    `disks`, and each DVD or CD drive is a row of its own, named by the disc and its kind ("HOMEMOVIE — DVD-Video (sr0)", "audio
    CD (sr0)", "a disc Rudolf OS cannot read (sr0)", "Disc drive (sr0)" with no disc). A data disc or a DVD-Video opens on its
    mount point read-only, as a stick's pane is (the write buttons are not there and a drop is refused); an audio CD or an empty
