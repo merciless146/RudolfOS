@@ -161,7 +161,7 @@ therefore waits for a release.
   kernel refused; one that replaces `/usr/bin/rudolf-settings` refused; one whose apply fails left out and the computer
   started; the boot entry without extensions; `rpk ext add` from a script; and the native page's rows against the web
   one. The screenshots under 2 % as every native page is measured.
-- **Built: Claude's half** (2026-12-10, track A's scheduled task; branch `extfile164`, PR to come in the handoff): `rpk sysext-look
+- **Built: Claude's half** (2026-12-10, track A's scheduled task; PR #1195, branch `extfile164`): `rpk sysext-look
   FILE` (every check of an install, as JSON, nothing written), `rpk ext add [--yes] FILE` (root; the question on a terminal, a
   script's `--yes`; `--sha` the very file shown), rudolfd's `sysext/file/look` (the file as the body, kept root's in
   `/persist/pkg/tmp`, no password: it changes nothing), `sysext/file/install?id=SHA256` (an administrator's password; on Part 12's
@@ -1737,7 +1737,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    this tree's kernel on an encrypted install, an update's handover with no second prompt, fw_switch's prompt explained) built
    (branch `fde164-boot`, track B); step 4 (Recovery mode and the USB installer on an encrypted drive) next.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
-   it is signing). **Claude's half built** (branch `extfile164`, track A, 2026-12-10); the Settings row is Freebuff's/track D's.
+   it is signing). **Claude's half built** (PR #1195, branch `extfile164`, track A, 2026-12-10); the Settings row is Freebuff's/track D's.
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
    for Recovery (Claude; the dialogs Freebuff). **Items 1 and 2, step 1 built** (Claude's half: PR #1174, branch `usbhold164`,
    track A, 2026-12-09); **the keyboard question's dialog and the line after unlocking built** (branch `usbask164`, track D,
