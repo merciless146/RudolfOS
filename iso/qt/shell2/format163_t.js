@@ -168,16 +168,18 @@ const S = {stick: stick(), busy: '', post: null, log: [], status: 0, reqs: [], p
     done.bar == 100 && /is ready: exFAT, 16\.0 GB\./.test(done.t) && done.at.some(x => /MY STICK/.test(x)), done);
 
   /* ---- 14. the job statuses ---- */
-  const run = async (log, status) => { S.posts = []; S.stick = stick(); S.busy = ''; S.log = log; S.status = status; S.readyDelay = 0;
+  const run = async (log, status, want) => { S.posts = []; S.stick = stick(); S.busy = ''; S.log = log; S.status = status; S.readyDelay = 0;
     await ev(() => { document.querySelectorAll('.natdlg').forEach(x => x.remove()); window.__d = fmtDlg('sdb', {}); });
     await wait(400);
     await ev(() => { const d = document.querySelector('.fdlg'), n = d.querySelector('.fname'), c = d.querySelector('.fconf');
       n.value = 'USB STICK'; n.dispatchEvent(new Event('input', {bubbles: true})); c.value = 'usb stick'; c.dispatchEvent(new Event('input', {bubbles: true}));
       d.querySelector('.fgo').click(); });
-    await wait(3200); return dlgText(); };
-  const inuse = await run(['Step 1/3: making the partition table', 'A file on the drive is still open (/media/sdb1/photo.jpg): close it first.'], 4);
+    /* (2026-12-09: a fixed 3.2 s was sometimes before the job's last poll on a busy runner, the dialog still "Checking what was
+       made": now it waits for the job's final words, up to 12 s) */
+    let t = ''; for (let i = 0; i < 60; i++) { await wait(200); t = await dlgText(); if (want.test(t)) break } return t; };
+  const inuse = await run(['Step 1/3: making the partition table', 'A file on the drive is still open (/media/sdb1/photo.jpg): close it first.'], 4, /A file on the drive is still open/);
   ok('14a. a file still open (4): the job\'s message', /A file on the drive is still open/.test(inuse), inuse);
-  const failed = await run(['Step 1/3: making the partition table', 'Step 3/3: checking', 'The check found the file system does not read back.'], 12);
+  const failed = await run(['Step 1/3: making the partition table', 'Step 3/3: checking', 'The check found the file system does not read back.'], 12, /Format it again\./);
   ok('14b. a failure (12): the last line and "Format it again."', /The check found the file system does not read back\./.test(failed) && /Format it again\./.test(failed), failed);
 
   /* ---- 15. POST errors, the rescue question ---- */
