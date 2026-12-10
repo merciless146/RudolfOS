@@ -318,8 +318,8 @@ try:
     if SAMEK:
         ok('9g. (one kernel: the recovery system started in recovery.efi\'s own kernel) the start-up\'s words; nothing of the key left', 'system/r checked -> slot r' in o and re.search(r'^0$', o, re.M), o)
     else:
-        ok('9g. the release\'s start-up opened RUDOLFDATA "with the key handed over" (recovery.efi handed over to it); nothing of the key left',
-           'opened with the key handed over' in o and 'handing over to slot r (official recovery)' in o and 'asking' not in o and re.search(r'^0$', o, re.M), o)
+        ok('9g. recovery.efi chose system/r, and the release\'s start-up (its kernel: 9e) opened RUDOLFDATA "with the key handed over"; nothing of the key left',
+           'opened with the key handed over' in o and 'system/r checked -> slot r' in o and 'asking' not in o and re.search(r'^0$', o, re.M), o)
     # ------------------------------------------------------------ 5. Recovery mode from a USB stick on the encrypted computer
     o = set_var(g, 'LoaderEntryOneShot', 'rudolf-recovery.conf')
     ok('10. the next start set to Recovery mode once more (this time the stick\'s menu takes it)', 'rc=0' in o, o)
