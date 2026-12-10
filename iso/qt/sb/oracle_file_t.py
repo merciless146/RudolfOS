@@ -104,6 +104,7 @@ def drawn(png, o):
 
 def checks(js, sh, vm, g, DOCS, ph, ok):
     PAGES = ['file:///C:/README.TXT', 'file:///C:/WELCOME.HTM', f'file:///{DOCS}/CALL-TEST.HTML', 'about:oracle', 'about:files?p=C:']
+    if os.environ.get('OF_HTML'): PAGES = [x for x in PAGES if x.endswith(('.HTM', '.HTML'))]   # (diagnosis: the two pages that go blank)
     blank, opened, n = [], [], 0
     # (diagnosis) every sandboxed frame's loads: when, its size and whether it was shown then
     js("(()=>{if(window.__ofrOn)return 1;window.__ofrOn=1;document.addEventListener('load',e=>{const f=e.target;if(!f||f.tagName!='IFRAME')return;const r=f.getBoundingClientRect();(f.__ofr=f.__ofr||[]).push([Math.round(performance.now()),Math.round(r.width),Math.round(r.height),f.style.display,getComputedStyle(f).visibility,document.visibilityState,!!f.offsetParent])},true);return 1})()", 30)
@@ -201,7 +202,7 @@ try:
     else:
         # first the release's own page (as published: only noted), then this tree's page put in its place (what counts)
         note = lambda n, c, d='': out(('(was ok) ' if c else '(failed) ') + n + (' - ' + str(d)[:600] if d != '' and not c else ''))
-        checks(js, sh, vm, g, DOCS, "2 (the release's own page)", note)
+        if not os.environ.get('OF_HTML'): checks(js, sh, vm, g, DOCS, "2 (the release's own page)", note)
         import gzip as GZ; open('tree-page.gz', 'wb').write(GZ.compress(open(TREE, 'rb').read(), 9))
         out('put:', g.put(os.path.abspath('tree-page.gz'), '/run/tree-page.gz', '644'))
         out(sh(f"gunzip -f /run/tree-page.gz && mount --bind /run/tree-page {WWWP} && md5sum {WWWP} && wc -c {WWWP}", 120))
