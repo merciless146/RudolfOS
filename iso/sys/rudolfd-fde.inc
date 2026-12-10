@@ -9,9 +9,11 @@
  *   POST install/recovery-key                 {"ok":true,"key":"…"}: the recovery key that install just made, for the installer's
  *                                             last page to show (the helper keeps it in memory only, root's, until it has been
  *                                             typed back, or the computer restarts); 404 when none is waiting
- *   POST install/recovery-test?disk=D         body {"k": the recovery key as written down}: tried against the new drive's own
- *                                             keyslot (partition 3 of D, the installer's record checked by the helper); passed,
- *                                             the kept copy is removed. 403 when it is not that key.
+ *   POST install/recovery-test?disk=D[&part=N] body {"k": the recovery key as written down}: tried against the new drive's own
+ *                                             keyslot (partition 3 of D, or N beside another system; the installer's record
+ *                                             checked by the helper); passed, the kept copy is removed. 403 when it is not that key.
+ *   (1.6.4 Part 5: install/beside?…&encrypt=1 and install/grow with a key, in rudolfd.c's api_beside and api_grow, use
+ *    fde_key, fde_wipe_body and root_job_in from here)
  *   GET  crypt/status                         {"ok":true,"encrypted":true|false,"part":"nvme0n1p3"|""}: whether the RUDOLFDATA
  *                                             Rudolf OS runs from is encrypted (Settings › Security › Encryption: Freebuff's)
  *   POST crypt/test-recovery                  body {"k"}: Check the recovery key (the running system's RUDOLFDATA; nothing changed)
@@ -39,11 +41,14 @@ static void fde_reply(struct req *r, int code, const char *out, const char *dflt
 {
 	if (code == 200) reply_ok(r->fd, out[0] ? out : dflt); else reply_err(r->fd, code, out[0] ? out : "the encryption helper could not be asked");
 }
-/* partition 3 of disk D (Install here's RUDOLFDATA): sda -> sda3, nvme0n1 -> nvme0n1p3 */
-static int fde_part3(const char *d, char *o, size_t n)
+/* partition N of disk D (Install here's RUDOLFDATA is 3; beside another system, 1.6.4 Part 5 item 3, the number the install gave
+   it, 1 to 128): sda -> sda3, nvme0n1 -> nvme0n1p3. The helper checks it against the installer's own record whatever it is. */
+static int fde_partn(const char *d, const char *pn, char *o, size_t n)
 {
 	if (!safe_word(d, 16) || strchr(d, '.')) return -1;
-	size_t L = strlen(d); snprintf(o, n, "%s%s3", d, L && isdigit((unsigned char)d[L - 1]) ? "p" : ""); return 0;
+	int k = 3;
+	if (pn && *pn) { if (strlen(pn) > 3 || strspn(pn, "0123456789") != strlen(pn) || *pn == '0') return -1; k = atoi(pn); if (k < 1 || k > 128) return -1; }
+	size_t L = strlen(d); snprintf(o, n, "%s%s%d", d, L && isdigit((unsigned char)d[L - 1]) ? "p" : "", k); return 0;
 }
 /* the job behind POST install?…&encrypt=1: install.sh --encrypt with the passphrase on its standard input (a pipe filled and
    closed before the job starts: the job's own process holds its read end, rudolfd keeps no copy) */
@@ -99,7 +104,7 @@ static void api_fde(struct req *r, const char *p, int post)
 	}
 	if (!strcmp(p, "install/recovery-test") || !strcmp(p, "crypt/test-recovery")) {
 		int inst = !strcmp(p, "install/recovery-test"); char pt[40] = "";
-		if (inst && fde_part3(qparam(r->query, "disk"), pt, sizeof pt)) { fde_wipe_body(r); reply_err(r->fd, 400, "disk?"); return; }
+		if (inst && fde_partn(qparam(r->query, "disk"), qparam(r->query, "part"), pt, sizeof pt)) { fde_wipe_body(r); reply_err(r->fd, 400, "disk? (and part=N, a partition number, beside another system)"); return; }
 		char *k = fde_key(r, "k"); fde_wipe_body(r);
 		if (!k) { reply_err(r->fd, 400, "the recovery key, on one line, in the body's \"k\""); return; }
 		const char *av[] = { "drives", "crypt-test-recovery", inst ? pt : NULL, NULL };
