@@ -13,8 +13,8 @@
 #   python3 v160_t.py REL-DIR    (SB_PARTS, QEMU, QEMU_ACCEL as for t160; root)
 #   V160_FIX=DIR: DIR/rudolf-native, DIR/rudolf-settings, DIR/index.html and DIR/wincap put in place of the release's (an extra
 #   disk), as k160_t.py's K160_FIX (1.6.4: rudolf-settings too -- the test drives that program's window, so it is the one this tree builds)
-#   Case 0d2 stops the run when the fix disk's rudolf-settings did not go in place of the release's: the cases below would otherwise
-#   be about the release's own program, and N4a's failure would be that program's, not this tree's.
+#   Cases 0d2 and 0d3 stop the run when the fix disk's rudolf-settings, rudolf-native and index.html did not go in place of the
+#   release's: the cases below would otherwise be about the release's own programs and page, and every failure theirs, not this tree's.
 import os, sys, time, re, subprocess, shutil, struct, json
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE)
 sys.path.insert(0, HERE); sys.path.insert(0, QT)
@@ -25,6 +25,8 @@ REL = os.path.abspath(sys.argv[1]); PARTS = os.environ.get('SB_PARTS', '/nonexis
 # (1.6.4: when the workflow builds this tree's rudolf-settings into the fix disk, the guest must run it; 0e stops the run when it did not
 #  go in place, so that a failed mount cannot read as "N4a failed" when it was the release's program that was tested)
 HASET = bool(FIX) and os.path.exists(os.path.join(FIX, 'rudolf-settings'))
+HASRN = bool(FIX) and os.path.exists(os.path.join(FIX, 'rudolf-native'))
+HASPAGE = bool(FIX) and os.path.exists(os.path.join(FIX, 'index.html'))
 LOG = open('v160.txt', 'w'); R = []; T0 = time.time(); TM = {}
 def out(*a):
     s = ' '.join(str(x) for x in a); s = f'[{int(time.time() - T0):5d}s] ' + s; print(s, flush=True); LOG.write(s + '\n'); LOG.flush()
@@ -164,7 +166,7 @@ try:
     o = sh("for i in $(seq 1 60); do pgrep -x rudolf-native >/dev/null && break; sleep 3; done; cat /run/rudolf/desktop-engine; pgrep -x rudolf-native", 240)
     ok('0c. the Native desktop runs', 'native' in o, o)
     o = sh("FX=; for d in /dev/nvme*n1; do blkid $d 2>/dev/null | grep -q K160FIX && FX=$d; done; echo fix=$FX; mkdir -p /tmp/fx; [ -n \"$FX\" ] && mount -o ro $FX /tmp/fx; ls -la /tmp/fx; "
-           "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; [ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); "
+           "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; echo $WWW > /tmp/wwwpath; [ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); "
            "rm -f /tmp/teval /tmp/teval.out /tmp/vw.log /tmp/vw.stop /tmp/setstate /tmp/sw.log /tmp/sw.stop; mkfifo -m 666 /tmp/teval; "
            "mount --bind /tmp/fx/rn /usr/bin/rudolf-native; "
            "[ -f /tmp/fx/rudolf-settings ] && mount --bind /tmp/fx/rudolf-settings /usr/bin/rudolf-settings; "   # (0e judges it, and stops the run when it is not this tree's: an echo here could not tell a failed mount from fix=main)
@@ -176,16 +178,39 @@ try:
     #  failing on this tree. So it is judged here, by the bytes (the fix disk's file against the one that runs), and a mismatch stops the run with its
     #  reason instead of a set of cases about the wrong program.)
     o = sh("T=/usr/bin/rudolf-settings; M=/tmp/fx/rudolf-settings; if [ ! -f $M ]; then echo settings=the-release; "
-           "elif cmp -s $M $T; then echo settings=this-tree $(stat -c %s $T) bytes sha=$(sha256sum $T | cut -c1-16) mounts=$(grep -c \" $T \" /proc/mounts); "
+           "elif cmp -s $M $T; then echo settings=the-fix-disk $(stat -c %s $T) bytes sha=$(sha256sum $T | cut -c1-16) mounts=$(grep -c \" $T \" /proc/mounts); "
            "else echo settings=NOT-THE-FIX-DISKS; grep \" $T \" /proc/mounts; ls -l $M $T 2>&1; sha256sum $M $T 2>&1; fi", 60, True)
     if HASET:
-        ok('0d2. the guest runs this tree\'s rudolf-settings, the fix disk\'s copy, not the release\'s', 'settings=this-tree' in o, o)
-        if 'settings=this-tree' not in o:
+        ok('0d2. the guest runs the fix disk\'s rudolf-settings, not the release\'s', 'settings=the-fix-disk' in o, o)
+        if 'settings=the-fix-disk' not in o:
             raise RuntimeError("the fix disk's rudolf-settings is not /usr/bin/rudolf-settings (the mount failed, or the file did not get "
                                "into the disk): every Settings case below would test the release's own program, so this run says nothing "
                                "about this tree -- fix the check rather than reading N4a as a failure")
     else:
         ok('0d2. the fix disk has no rudolf-settings (fix=main): the release\'s own program runs, as for rudolf-native', 'settings=the-release' in o, o)
+    # (1.6.4, 0d3: the page and the shell too. 0d mounts the fix disk's index.html over the desktop's page and its wrapper over
+    #  /usr/bin/rudolf-native, and either mount can fail just as quietly, leaving the release's own page and shell in place while the
+    #  cases below report this tree's behaviour. The shell is judged from what actually runs -- the process's own /proc/<pid>/exe --
+    #  and the page from the bytes at the path the desktop loads, so nothing here trusts the mounts' exit statuses.)
+    o = sh("N=/tmp/fx/rudolf-native; P=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk' | head -1); X=$(readlink /proc/$P/exe 2>/dev/null); "
+           "echo shell-pid=$P exe=$X launched-from=$(readlink -f /usr/bin/rudolf-native); "
+           "case \"$X\" in /tmp/fx/*) S=1;; *) S=0;; esac; "   # (a copy with the same bytes elsewhere is not the fix disk's file)
+           "if [ $S = 1 ] && cmp -s $N \"$X\"; then echo shell=the-fix-disk sha=$(sha256sum \"$X\" | cut -c1-16); "
+           "else echo shell=NOT-THE-FIX-DISK; [ -z \"$X\" ] && echo no-rudolf-native-process-under-kiosk-found; "
+           "[ -n \"$X\" ] && { echo exe=$X not-from-the-fix-disk; sha256sum $N \"$X\" 2>&1; }; ls -l /usr/bin/rudolf-native 2>&1; fi; "
+           "M=/tmp/fx/index.html; W=$(cat /tmp/wwwpath 2>/dev/null); [ -n \"$W\" ] || W=/usr/share/rudolf/www; F=0; "
+           "for T in $W/index.html /usr/share/rudolf/www/index.html; do [ -f \"$T\" ] && grep -q \" $T \" /proc/mounts && cmp -s $M \"$T\" && { echo page=the-fix-disk path=$T sha=$(sha256sum \"$T\" | cut -c1-16); F=1; break; }; done; "
+           "[ $F = 0 ] && { echo page=NOT-THE-FIX-DISK; echo mounts=$(grep -c 'index.html' /proc/mounts); ls -l $M $W/index.html /usr/share/rudolf/www/index.html 2>&1; sha256sum $M $W/index.html 2>&1; }", 60, True)
+    if HASRN or HASPAGE:
+        need = (['shell=the-fix-disk'] if HASRN else []) + (['page=the-fix-disk'] if HASPAGE else [])
+        ok('0d3. the guest runs the fix disk\'s rudolf-native and index.html, not the release\'s', all(n in o for n in need), o)
+        if not all(n in o for n in need):
+            raise RuntimeError('the fix disk\'s ' + ' and '.join(n.split('=')[0] for n in need if n not in o) +
+                               " is not what the guest runs (the mount in 0d failed, or the file did not get into the disk): the cases below "
+                               "would report the release's page and shell, not this tree's -- fix the check rather than reading their "
+                               "failures as this tree's")
+    else:
+        ok('0d3. no fix disk: the release\'s own rudolf-native and page run', 'shell-pid=' in o, o)
     state = lambda: sh("cat /tmp/nstate", 30, False)
     def st_get(st, k):
         m = re.search(rf'^{k} (.*)$', st, re.M); return m.group(1) if m else None
