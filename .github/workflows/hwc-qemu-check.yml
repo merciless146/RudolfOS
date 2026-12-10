@@ -1,5 +1,8 @@
 # Task Manager's "Check this computer…" on the Native desktop against Standard, on the real release in QEMU (iso/qt/sb/hwc160_t.py):
-# the owner's Vivobook report of 2026-11-16. Run by a push that changes .github/hwc160-run.txt, whose lines say: serial=SERIAL
+# the owner's Vivobook report of 2026-11-16. Since 1.6.3 Part 3 Task Manager on the native desktop is the native program
+# rudolf-taskmgr: the test drives it with the pointer (its state file, RUDOLF_TM_STATE) to its Hardware tab and its Check this
+# computer…, and the cases then run in the check's own window (the page do-hwcheck), which that button opens.
+# Run by a push that changes .github/hwc160-run.txt, whose lines say: serial=SERIAL
 # (empty: the newest beta), fix=1 (this branch's rudolf-native, rudolfd and page put in place of the release's). Nothing is published.
 name: Computer check QEMU check
 on:
