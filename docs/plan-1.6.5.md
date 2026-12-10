@@ -1,7 +1,7 @@
 # Rudolf OS 1.6.5: started with what 1.6.4's security hardening left for later
 
 1.6.5 follows 1.6.4. This plan was started on 2026-12-06 with the two items the owner moved past 1.6.4 when deciding the
-security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 4 and 11 to 14; Parts 8 and 20 to 23 before its renumbering of 2026-12-07). Part 4 (performance limits with Secure Boot off) was added the same day. The rest of 1.6.5 is still to be written.
+security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 4 and 11 to 14; Parts 8 and 20 to 23 before its renumbering of 2026-12-07). Part 4 (performance limits with Secure Boot off) was added the same day; Part 6 (a faster X11 desktop) on 2026-12-10. The rest of 1.6.5 is still to be written.
 
 ## Parts
 A part's numbered bullet points are its **items**: a reference reads "Part 1, item 2" (AGENTS.md, Terms).
@@ -84,3 +84,37 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
   new key was made with.
 - **To decide first (the owner):** whether it is worth keeping that box at all, once 1.6.4's B has been in use.
 - **Who:** Claude (rudolfd-rekey.inc, rekey64.js).
+
+### Part 6. A faster X11 desktop: less input lag (the owner, 2026-12-10: "Add the X11 optimization work described above to 1.6.5")
+- **Why:** Rudolf OS stays on X11 (AGENTS.md: WendigOS takes Wayland). What makes X11 feel slow is mostly ours to fix: how many
+  frames lie between a key or a click and the picture, how much each frame redraws, and what can hold up the thread that draws.
+- **The rule for this part:** measured first, and after every change. `kernel-tuning.yml` already measures input to frame under
+  load, waking up and memory; item 1 adds the desktop's own numbers. A change goes in only with a measured gain and no loss in
+  `same_t.sh` (Native against Chromium) or the hardware checks. Chromium stays the baseline for how things look (AGENTS.md).
+1. **Measure (Claude):** a latency readout in Native (input event to the frame shown, per kind: a key, a click, a drag, the Start
+   menu), written to the state file for tests and shown in Task Manager's details on request; the same numbers taken on today's
+   1.6.4 in QEMU and on the HP and the Dell, kept in `docs/latency-1.6.5.md` as the starting point.
+2. **The X server and the display (Claude):** page flips with one frame of buffering where Native composites, TearFree off when
+   the compositor syncs itself; drawing as late before the refresh as is safe (as KWin and Mutter do); a full-screen window (games,
+   Emu, Wine, video) left uncomposited; a hardware cursor checked on every driver Rudolf supports (Intel, AMD, NVIDIA's extension,
+   QEMU's virtual GPU). Ties into 1.6.4 Part 15 (the compositor) and is built after it.
+3. **Native's drawing (Freebuff; Claude reviews):** only what changed redrawn (`gtk_widget_queue_draw_area`, the Start menu's rows
+   and the taskbar's buttons by themselves); laid-out text (Pango), icons and backgrounds kept as cairo surfaces and drawn again
+   only when they change; pointer motion merged while dragging (windows, the scrollbar, the volume).
+4. **The main loop kept free (Claude: it touches rudolfd's requests):** rudolfd's requests and file reads made asynchronously
+   off the drawing thread; the test-only state file written only when a test asks for it (an environment switch), never on hover
+   otherwise.
+5. **Chromium mode (Freebuff; Claude reviews):** GPU rasterization and zero-copy where the hardware does them well (a list per
+   driver, from item 1's numbers), vsync left on; the page's main thread lighter: passive scroll and touch listeners, windows
+   dragged with `transform` in `requestAnimationFrame`, `content-visibility` for hidden apps and windows, no style reads and
+   writes mixed in loops; `desynchronized` canvases for Paint, the games and Emu's screen. Lite takes the page's changes as they come.
+6. **The kernel and the system (Claude):** full preemption (`preempt=full`) for the desktop; the X server and the desktop above
+   background work in priority (the compositor given a small real-time slice through rtkit, never more); BFQ on spinning disks;
+   zram and swap tuned so memory pressure does not freeze the desktop; USB autosuspend off for keyboards and mice; a short boost
+   of the CPU on input on battery-friendly governors. Each measured with `kernel-tuning.yml`; nothing here weakens Secure Boot,
+   lockdown or module signing.
+7. **Checked where people feel it (the owner's hardware):** typing, dragging windows, the Start menu and a game on the HP desktop
+   and the Dell, before and after; the numbers from item 1 alongside.
+- **Who:** Claude (items 1, 2, 4, 6 and the reviews); Freebuff (items 3 and 5). **Order:** 1 first; then 4 and 6 (small and
+  safe); 3 and 5; 2 after 1.6.4 Part 15's compositor; 7 throughout.
+- **Not this part:** Wayland (WendigOS's); anything that trades a frame of latency for tearing.
