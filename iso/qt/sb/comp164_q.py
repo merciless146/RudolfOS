@@ -174,9 +174,9 @@ try:
     o = sh(f"{ENV} /tmp/fx/compproto --comp on --fullscreen --secs 3 --name fs", 60, False)
     ok('4a. a full-screen window on top: left unredirected', '"unredirected_fullscreen":true' in o, o[-800:])
     time.sleep(3); after = vm.shot('screen-after'); d2 = differ(off, after)
-    # (the shell restarted at 0d runs as rn.orig, the release's own rudolf-native copied: its process name is the copy's)
-    o = sh("pgrep -x rn.orig || pgrep -x rudolf-native; pgrep -x Xorg", 30, False)
-    ok(f'4b. after it ends: the native desktop and X still running, the screen as before ({100 * d2:.2f} % differ)', len(re.findall(r'^\d+$', o, re.M)) >= 2 and d2 <= 0.02, o)
+    # (the shell restarted at 0d runs from a copy of the release's rudolf-native: found by its --rudolf-kiosk argument, whatever its name)
+    o = sh("echo nat=$(pgrep -f -- '--rudolf-kiosk' | head -1) x=$(pgrep -x Xorg | head -1); ps -o pid,comm,args 2>/dev/null | grep -E 'rn.orig|rudolf-native|Xorg' | grep -v grep | cut -c1-160", 30, False)
+    ok(f'4b. after it ends: the native desktop and X still running, the screen as before ({100 * d2:.2f} % differ)', re.search(r'nat=\d+ x=\d+', o) and d2 <= 0.02, o)
     print()
     out(f"{'phase':12} {'paced':8} {'fps':>5} {'frame p50/p95 ms':>17} {'latency p50/p95 ms':>19} {'self %':>6} {'X %':>5} {'pixmaps+back MB':>15} {'X RSS +MB':>9}")
     for d in NUM['phases']:
