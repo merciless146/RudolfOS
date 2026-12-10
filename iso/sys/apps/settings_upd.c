@@ -382,7 +382,7 @@ static void sx_file_show(const char *fn)
 	rui_jfree(SXLOOK); SXLOOK = NULL;
 	char *buf = NULL; gsize len = 0; const char *B1[1] = { "OK" };
 	if (!g_file_get_contents(fn, &buf, &len, NULL)) { set_notify("Install a file", "This file could not be read.", 1); return; }
-	if (len < 4096) { g_free(buf); dlg("Install a system extension from a file", "That is not a system extension's file.", B1, 1, NULL, NULL); return; }
+	/* (any file goes to rudolfd, as the page sends it: its "Refused: …" line says what is wrong with it) */
 	char *out = NULL; int c = rui_http("POST", "/api/sysext/file/look", buf, len, &out, NULL); g_free(buf);
 	set_note("POST /api/sysext/file/look %d", c);
 	RuiJ *j = out ? rui_jparse(out) : NULL;
