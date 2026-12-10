@@ -7,6 +7,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Print queue check: **the suite checks Native's queue in the native Settings' own window again.** Since 1.6.3 Part 3 Settings is
+  the native program, which draws its Devices page's queue rows itself, so the check's reading of the page's table found no
+  window (`NO WINDOW`) and could not pass; the native Settings now writes those rows to the tests' state file (`RUDOLF_SET_STATE`,
+  test-only, as its other state lines) and `iso/qt/sb/p161_t.py` reads them there, asking for the same three documents, the
+  account's and `Sent to the printer`. Nothing of the page's or the queue's behaviour changes; the host job's Chromium check is
+  unchanged.
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had

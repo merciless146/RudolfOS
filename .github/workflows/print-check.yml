@@ -5,6 +5,8 @@
 # Native print a PDF and a page to the host's virtual printers, the queue's users, lp in the guest. Run by a push that
 # changes .github/p161-run.txt (on a branch of its own: a workflow only on a branch cannot be dispatched), whose line
 # serial=SERIAL picks a release (empty: the newest stable). Nothing is published.
+# 1.6.4: on Native, Settings is the native program (1.6.3 Part 3), which draws its Devices page's queue rows itself; p161_t.py
+# reads them from its state file (RUDOLF_SET_STATE, iso/sys/apps/settings_devs.c) instead of the page's table.
 name: Print queue check
 on:
   workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head

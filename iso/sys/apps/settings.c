@@ -231,7 +231,7 @@ static void state_more(GString *s);
 static gboolean state_write(gpointer d)
 {
 	(void)d; const char *f = getenv("RUDOLF_SET_STATE"); if (!f || !SW) return G_SOURCE_REMOVE;
-	GString *s = g_string_new(NULL); state_more(s);
+	GString *s = g_string_new(NULL); state_more(s); devs_state(s);   /* (1.6.4: the Devices page's print queue's rows) */
 	if (NAMED) { GHashTableIter it; gpointer k, v; g_hash_table_iter_init(&it, NAMED); while (g_hash_table_iter_next(&it, &k, &v)) { rect_line(s, k, v); if (g_object_get_data(G_OBJECT(v), "set-sel")) g_string_append_printf(s, "sel %s %s\n", (char *)k, s_select_get(v)); } }
 	GtkWidget *m = rui_menu_window(); if (m && gtk_widget_get_mapped(m)) { int x, y; gdk_window_get_origin(gtk_widget_get_window(m), &x, &y); g_string_append_printf(s, "menu %d %d %d %d\n", x, y, gtk_widget_get_allocated_width(m), gtk_widget_get_allocated_height(m)); }
 	GtkWidget *dl = rui_dialog_box(); if (dl) rect_line(s, "dialog", dl);

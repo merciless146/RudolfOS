@@ -120,6 +120,10 @@ static char *when(double t)
 static void none_msg(void) { p_msg("None", 0); }
 /* (a button alone, mt px under the block before it) */
 static double btn1_lay(void *d, double x, double y, double w) { (void)w; p_place(d, x, y, 0, 0); return p_nat_h(d); }
+/* (the print queue's rows for the tests' state file, RUDOLF_SET_STATE: the native page draws them into its table, so they have no widgets
+   for p_label_named; one line per row, in the words the page's tr has. Nothing is written unless the state file is asked for.) */
+static GString *PQROWS;
+void devs_state(GString *s) { if (PQROWS && PQROWS->len) g_string_append(s, PQROWS->str); }
 void page_devs(void)
 {
 	rui_jfree(DEV); DEV = rui_get("/api/devices"); char nm[24];
@@ -181,15 +185,19 @@ void page_devs(void)
 				dtab_done(t); } }
 		rui_jfree(L); }
 	/* (printq61.js: the print queue) */
+	if (!PQROWS) PQROWS = g_string_new(NULL); g_string_truncate(PQROWS, 0);   /* (the state file's rows: this draw's, never an older one's) */
 	{ char *out = NULL; int c = rui_http("POST", "/api/print/jobs", NULL, 0, &out, NULL); RuiJ *L = c == 200 && out ? rui_jparse(out) : NULL; g_free(out);
 		if (L) { h4("Print queue"); RuiJ *js = rui_jprop(L, "jobs"), *q = rui_jprop(L, "queue"); int off = q && rui_jtype(q) == 1 && !rui_jval(q);
+			g_string_append_printf(PQROWS, "pq %s %d\n", off ? "off" : "on", rui_jlen(js));
 			if (off || !rui_jlen(js)) p_msg(off ? "The print queue is not running on this computer: documents go straight to the printer." : "Nothing is printing. Documents printed from this desktop and from Linux apps are listed here for an hour.", 0);
 			else { DTab *t = dtab(1); for (int i = 0; i < rui_jlen(js); i++) { RuiJ *j = rui_jat(js, i); const char *st = set_jstr(j, "state", ""), *ic = "🖨️", *sw = st;
 					for (guint k = 0; k < G_N_ELEMENTS(PQSTATE); k++) if (!strcmp(PQSTATE[k][0], st)) { ic = PQSTATE[k][1]; sw = PQSTATE[k][2]; }
 					const char *n = set_jstr(j, "name", ""); char *w = when(rui_jnum(j, "done", 0) ? rui_jnum(j, "done", 0) : rui_jnum(j, "made", 0));
 					GString *s = g_string_new(*set_jstr(j, "printer", "") ? set_jstr(j, "printer", "") : "Printer"); g_string_append_printf(s, " · %s", sw);
 					if (!strcmp(st, "failed") && *set_jstr(j, "message", "")) g_string_append_printf(s, ": %s", set_jstr(j, "message", "")); if (*w) g_string_append_printf(s, " · %s", w);
-					DRow *r = drow(t, ic, rui_jbool(j, "mine") ? (*n ? n : "Document") : (*n ? n : "Another account's document"), s->str); r->warn_all = !strcmp(st, "failed");
+					const char *rn = rui_jbool(j, "mine") ? (*n ? n : "Document") : (*n ? n : "Another account's document");
+					DRow *r = drow(t, ic, rn, s->str); r->warn_all = !strcmp(st, "failed");
+					g_string_append_printf(PQROWS, "pqrow %s · %s\n", rn, s->str);   /* (the row's words, as the page's tr has them) */
 					if (rui_jbool(j, "cancel")) { snprintf(nm, sizeof nm, "pqx%d", i); dbtn(r, "Cancel", G_CALLBACK(on_cancel), set_jstr(j, "id", ""), nm); } g_string_free(s, TRUE); g_free(w); }
 				dtab_done(t); } }
 		rui_jfree(L); }
