@@ -203,6 +203,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
   password, or the administrator's finger) lets an action go ahead (librudolf-ui).
 - Native: **the start menu's scrollbar works** (the HP desktop's report: "the scroll bars on the start menu don't work, and
   don't slide at all"): its arrows, its track and its thumb now scroll the list as on Chromium mode; it was only drawn.
+- The page: **Trusted Types, the Mobile network page, the Games tab, Properties and Blitzen's Developer window**
+  (1.6.4 Part 1, item 2): Settings › Mobile network with a modem's SIM card (its PIN and PUK), the operator's settings,
+  the connection and the signal, the App Store's Games tab and its Flathub list, a desktop icon's Properties window and
+  Blitzen's Developer window build their markup with the page's reviewed policies (`desktop/tt64.js`) instead of plain
+  strings: 47 places, `htmlsinks.py --tt` 487 → 440 in all. The three Properties rows that hold an input or a select
+  (the shortcut key, Run and Comment) are read with `ttParse` and their nodes imported, so the elements are the same;
+  the Games tab's "Needs the graphics card" label is a policy-made value, and its one `insertAdjacentHTML` appends nodes.
 - The page: **Trusted Types, the desktop's own shell and the apps drawn in it** (1.6.4 Part 1, item 2): the page's
   window frames, menus and dialogs, WordPro's editor and its tables, Notey, the card games, Paint, the media player, the
   emulator and Quake windows, the clock and the widgets, Wi-Fi's network list and radios, the hardware check's steps,

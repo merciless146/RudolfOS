@@ -136,6 +136,12 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    in its own frame and keeps its own policy, Part 1 item 4). Claude reviews before the merge.
    **In progress, Freebuff** (2026-12-08; branch `tt164-conv-3`): Settings' 43 places, Task Manager's 25 and the shell's 23 —
    91 claimed, `htmlsinks.py --tt` 964 left before the batch, 873 after it. Claude reviews before the merge.
+   **In progress, Freebuff** (2026-12-10; branch `tt164-conv-6`): Mobile network's 14 places (`mobile60`), the App
+   Store's Games tab 11 (`games30`), a desktop icon's Properties 10 (`props25`) and Blitzen's Developer window 12
+   (`blzdev60`) — 47 claimed, `htmlsinks.py --tt` 487 left before the batch, 440 after it. Properties' three rows that
+   hold an input or a select are read with `ttParse` and their nodes imported (the same elements, attributes and
+   styles); the Games tab's "Needs the graphics card" label is a `ttUi` value now, so its one `insertAdjacentHTML`
+   appends nodes. Claude reviews before the merge.
 
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this
