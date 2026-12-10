@@ -1024,7 +1024,7 @@ document.addEventListener('load',e=>frameOwnerRefresh(e.target),true);
    link clicked, the address under the pointer); anything else stops here, before any of the desktop's listeners (a capturing
    listener at the window runs before them). */
 function spFrameWin(w){for(let i=0;i<8&&w&&w!==window;i++){for(const f of document.querySelectorAll('iframe[src^="/sp/"]'))if(f.contentWindow===w)return true;let p=null;try{p=w.parent}catch(x){}if(!p||p===w)return false;w=p}return false}
-addEventListener('message',e=>{const d=e.data,k=d&&typeof d=='object'?Object.keys(d).join():'';if(!e.source||e.source===window||(k=='act,v'&&d.act=='tel'&&typeof d.v=='string')||(k=='hov'&&typeof d.hov=='string'))return;if(spFrameWin(e.source))e.stopImmediatePropagation()},true);
+addEventListener('message',e=>{const d=e.data,k=d&&typeof d=='object'?Object.keys(d).join():'';if(!e.source||e.source===window||(k=='act,v'&&d.act=='tel'&&typeof d.v=='string')||(k=='hov'&&typeof d.hov=='string')||(k=='drawn'&&d.drawn===1))return;if(spFrameWin(e.source))e.stopImmediatePropagation()},true);
 /* 1.6.0: a phone number clicked in Oracle's own pages and local files (tel: links; the shell's real tabs say so themselves,
    tabs26.js): the frame cannot open it (sandboxed), so this script in the page tells Oracle, which asks how to call it */
 /* 1.6.1 (the owner, 2026-11-20): Oracle's own pages (sandboxed) say where the link under the mouse goes ("Goes To: …") */

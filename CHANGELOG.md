@@ -13,6 +13,19 @@ Summary: Security hardening: every check run each week and before each beta, a p
   package and says where it comes from — the Library, from Settings › Apps — and nothing more: it is not there yet, so
   nothing is fetched, installed or linked, and the disc is never played as noise. Close leaves the Disc view as it was, and a
   disc that cannot be read still says why. No new request.
+- Oracle: **a web page saved to C: or an .HTML file from File Explorer no longer opens to a blank white page now and then.**
+  The page was handed to its own address in two loads back to back, and the second sometimes never drew; it is now one load,
+  and a page that has not drawn 2.5 s after it loads is loaded again (at most twice). Welcome to Oracle was hit the same way.
+- Tests: the Fingerprint check's WebRTC test starts Oracle's real tabs the way their test has since 1.6.4 Part 17 items 3 and 4 (the real
+  shell with its stand-in desktop), so it checks them again instead of failing before they open.
+- Security keys: **three wrong PINs in a row are told as they are** (1.6.4 Part 7, found with a CanoKey in QEMU): the key's own
+  lockout until it is plugged in again, no longer "reset the key with its maker's tool", which would have wiped it. A new
+  check runs #519's checklist with a whole FIDO2 key (QEMU's CanoKey) on the newest beta, on Chromium mode, Native and Lite.
+- Developers: **the weight benchmark measures every system** (docs/weight-benchmark.md): the balloon's statistics are
+  polled on the running machine before they are read (QEMU 8.2 stored the interval from the command line but never
+  started the polling, so every counter came back zero), Rudolf OS's desktop is found by its guest's own
+  `/run/rudolf/bootok` instead of its screen (QEMU dumps Rudolf's virtio-gpu one colour), a counter of "no value" is
+  no longer read as a figure, and the table carries the machine's own idle CPU.
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had
@@ -29,6 +42,18 @@ Summary: Security hardening: every check run each week and before each beta, a p
   and the back buffer), the X server 46 MB more, inside the plan's 60 MB. The same in QEMU on the newest beta's native desktop
   with five apps open: comp164-check.yml's artifact. The owner's Vivobook and ThinkPad measure decides items 2 to 6. Tests:
   comp164_t.sh (13), comp164_q.py (QEMU).
+- Security: **an encrypted Rudolf OS beside another system, and growing an encrypted Rudolf OS** (1.6.4 Part 5, items 1 and 3).
+  Installing beside Windows (or another system) can now encrypt Rudolf OS's own partition, RUDOLFDATA, with the same LUKS2
+  volume, passphrase and recovery key as Install here's whole-disk encryption: the one encryption helper encrypts that
+  partition alone, known by the GPT partition GUID it was just given, and the start-up opens it at each start. RUDOLFBOOT (the
+  start-up files the firmware reads) and RUDOLFMEDIA (the signed boot image) stay unencrypted, as they must, and the other
+  system's partitions are never read or written. *Make Rudolf OS larger* now grows an encrypted RUDOLFDATA too: its passphrase
+  or recovery key is asked for and proved before anything is written (a wrong one changes nothing), then the partition, the
+  encrypted volume and its file system are grown while Rudolf OS runs; a grow cut short is finished at the next start. The
+  requests: `install/beside?…&encrypt=1` and `install/grow` take the key in the body (only ever on the job's standard input),
+  and `install/recovery-test` takes `part=N` for a RUDOLFDATA that is not partition 3. Settings' windows for both are next
+  (Freebuff's). Tests: besidecrypt164_t.sh (13) and besidecrypt164_q.sh (QEMU: the encrypted install beside a stand-in Windows,
+  the start-up's helpers finding it, then grown online with the passphrase and the recovery key).
 - Security: **full-disk encryption, step 4: Recovery mode and the USB installer on an encrypted drive** (1.6.4 Part 4, item 4).
   Recovery mode started from a USB stick on an encrypted computer asked for the computer's passphrase and opened its drive, but
   then handed over to the computer's recovery system naming the stick as its media, so that system's start-up looked for the
@@ -209,6 +234,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
   password, or the administrator's finger) lets an action go ahead (librudolf-ui).
 - Native: **the start menu's scrollbar works** (the HP desktop's report: "the scroll bars on the start menu don't work, and
   don't slide at all"): its arrows, its track and its thumb now scroll the list as on Chromium mode; it was only drawn.
+- The page: **Trusted Types, System health, the Terminal and the USB stick pages** (1.6.4 Part 1, item 2): Settings' System
+  health with its Last starts and Self-test windows, the Terminal (its bar, its tabs, Debian's setup page and the Linux
+  rows in Settings › Apps), Linux apps (the App Store's list, an app's page, the Get dialog, the Installed list and the
+  taskbar buttons) and the USB stick pages (make a stick, back up to a drive, restore a backup on the first start, new boot
+  files) build their markup with the page's reviewed policies (`desktop/tt64.js`) instead of plain strings: 66 places,
+  `htmlsinks.py --tt` 487 → 421 in all. Behaviour is unchanged; an emptied element is emptied with `replaceChildren()`,
+  and the two places that added markup to a list append a node instead of a string.
 - The page: **Trusted Types, the desktop's own shell and the apps drawn in it** (1.6.4 Part 1, item 2): the page's
   window frames, menus and dialogs, WordPro's editor and its tables, Notey, the card games, Paint, the media player, the
   emulator and Quake windows, the clock and the widgets, Wi-Fi's network list and radios, the hardware check's steps,
@@ -375,6 +407,10 @@ Summary: Security hardening: every check run each week and before each beta, a p
   found by what it is: the drive's own GPT read (its checksums checked), the entry named RUDOLFDATA whose unique GUID is the
   one recorded at install, and the kernel's partition that entry; for the running system, the partition under /persist's
   LUKS2 mapping. Every key on standard input only, never in an argument, the environment or a log (strace in the tests).
+- Changed: the Computer check's QEMU check drives the native Task Manager (1.6.3 Part 3) instead of the page's: Ctrl+Alt+Del, its
+  Hardware tab and its Check this computer… (through the program's own state, `RUDOLF_TM_STATE`), and then the check's own window,
+  which that button opens (`do-hwcheck`), for every case. No case, key or limit changed (`hwc-qemu-check.yml`). The check builds
+  this tree's `rudolf-taskmgr` into its fix disk and puts it in place in the guest, so the program it drives is the one under test.
 
 ## 1.6.3 (in progress)
 
