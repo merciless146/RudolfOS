@@ -2,7 +2,9 @@
 # Rudolf OS weight benchmark (docs/weight-benchmark.md): one live image, one QEMU machine, its idle weight.
 #
 # The same machine for every system: q35 with UEFI (OVMF, no Secure Boot), 2 vCPU, 4096 MB, no disk (the image is
-# booted live, nothing installed), virtio-gpu at 1280x800, a virtio-balloon whose statistics are polled every 2 s,
+# booted live, nothing installed), virtio-gpu at 1280x800, a virtio-balloon whose statistics are polled every 2 s (the
+# interval set on the running device through QMP: on QEMU 8.2, the runner's, the property on the command line is only
+# stored and the timer that asks the guest never starts, so every counter came back zero),
 # KVM when /dev/kvm exists and TCG (tcg,thread=multi) when it does not (the results say which).
 #
 #   python3 weight_q.py IMAGE.iso --label "Lubuntu 26.04.1" [--out DIR]      an ISO: booted live from the CD
@@ -12,11 +14,15 @@
 #         before the first boot, as qt/sb/kt161_t.py does: chromium (default), native, or lite for the WebKit desktop)
 #   python3 weight_q.py IMAGE --sizes-only     the disk numbers alone (no boot)
 #
-# Boot: wait for the desktop (the screen stops changing for 60 s: samples every 10 s, differing over 0.05 % of the
-# pixels counts as a change, so a clock or a CPU graph tick does not hold it off), then 5 minutes idle, then twelve
-# samples 10 s apart of qom-get /machine/peripheral/balloon0 guest-stats. used = total - available, used without cache
-# = total - free - disk-caches; the median of each is reported. No statistics after 3 minutes is "not measurable this
-# way" and nothing is estimated. One screenshot of the idle desktop is saved as proof.
+# Boot: wait for the desktop. An ISO's desktop is the screen (it stops changing for 60 s: samples every 10 s,
+# differing over 0.05 % of the pixels counts as a change, so a clock or a CPU graph tick does not hold it off). Rudolf
+# OS's is the guest's own word, /run/rudolf/bootok over the serial console, as its own QEMU tests wait for it: QEMU's
+# dump of Rudolf's KMS-driven virtio-gpu is one colour, so its screen can never say the desktop is up.
+# Then 5 minutes idle, then twelve samples 10 s apart of qom-get /machine/peripheral/balloon0 guest-stats. used =
+# total - available, used without cache = total - free - disk-caches; the median of each is reported. No statistics
+# after 3 minutes is "not measurable this way" and nothing is estimated. The machine's own CPU during the samples (the
+# QEMU process's utime + stime, as a percent of one vCPU) is reported too. One screenshot of the idle desktop is saved
+# as proof (one colour for Rudolf OS: the same dump limit).
 import argparse, json, os, re, shutil, statistics, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE)
 sys.path.insert(0, QT)
@@ -245,14 +251,43 @@ def wait_desktop(vm, cap):
     return prev, None
 
 
+NOSTAT = 0xFFFFFFFFFFFFFFFF   # QEMU 10's "this counter has no value": the guest never answered a poll
+
+
 def stats(q):
+    """the balloon's counters, or None and why there are none. Until the guest's driver has answered a poll QEMU
+    answers all zeros (8.2) or all 0xFF..FF (10.0): neither is a measurement, and 0xFF..FF is truthy."""
     r = q.cmd('qom-get', path='/machine/peripheral/balloon0', property='guest-stats')
     if 'error' in r:
         return None, r['error'].get('desc', str(r['error']))
-    return r.get('return', {}), None
+    s = r.get('return') or {}
+    s = s.get('stats') if isinstance(s.get('stats'), dict) else s   # (10.0 puts them under 'stats', with last-update)
+    if not s.get('stat-total-memory') or s.get('stat-total-memory') == NOSTAT:
+        return None, 'no statistics from the guest (its driver has not answered a poll)'
+    return s, None
+
+
+def poll(q, secs=2):
+    """Start the balloon's statistics polling on the running device, before the first read. On QEMU 8.2 the property
+    given on the command line is stored but never starts the timer that asks the guest, so it is set again here."""
+    r = q.cmd('qom-set', path='/machine/peripheral/balloon0', property='guest-stats-polling-interval', value=secs)
+    return None if 'error' not in r else r['error'].get('desc', str(r['error']))
+
+
+def cpu_seconds(pid):
+    """/proc/PID/stat's utime + stime: the machine's own CPU time so far, its vCPU threads included"""
+    try:
+        with open(f'/proc/{pid}/stat') as f:
+            p = f.read().rsplit(')', 1)[1].split()
+        return (int(p[11]) + int(p[12])) / os.sysconf('SC_CLK_TCK')
+    except (OSError, IndexError, ValueError):
+        return None
 
 
 def measure(vm):
+    why = poll(vm.q)
+    if why:
+        log('the balloon would not poll:', why)
     t0 = time.time(); last = None
     while time.time() - t0 < BALLOON_WAIT:
         s, err = stats(vm.q)
@@ -267,6 +302,7 @@ def measure(vm):
         return {'state': 'not measurable this way', 'why': err or 'all zero'}
     log(f"idle {IDLE} s, then {SAMPLES} samples every {SAMPLE_EVERY} s")
     time.sleep(IDLE)
+    c0, t0 = cpu_seconds(vm.p.pid), time.time()
     rows = []
     for i in range(SAMPLES):
         s, err = stats(vm.q)
@@ -278,19 +314,51 @@ def measure(vm):
     used = [(r['stat-total-memory'] - r.get('stat-available-memory', 0)) / 1e6 for r in rows]
     nocache = [(r['stat-total-memory'] - r.get('stat-free-memory', 0) - r.get('stat-disk-caches', 0)) / 1e6
                for r in rows]
-    return {'state': 'ok', 'samples': len(rows),
-            'total_mb': round(rows[-1]['stat-total-memory'] / 1e6, 1),
-            'used_mb': round(statistics.median(used), 1),
-            'used_without_cache_mb': round(statistics.median(nocache), 1),
-            'raw_last': rows[-1]}
+    c1, t1 = cpu_seconds(vm.p.pid), time.time()
+    out = {'state': 'ok', 'samples': len(rows),
+           'total_mb': round(rows[-1]['stat-total-memory'] / 1e6, 1),
+           'used_mb': round(statistics.median(used), 1),
+           'used_without_cache_mb': round(statistics.median(nocache), 1),
+           'raw_last': rows[-1]}
+    if c0 is not None and c1 is not None and t1 - t0 > 0:
+        out['cpu_percent'] = round(100 * (c1 - c0) / (t1 - t0), 1)   # of one vCPU, over the samples' own window
+        out['cpu_window_s'] = round(t1 - t0, 1)
+    return out
 
 
-def rudolf_serial(vm, vmname):
-    """Rudolf OS's own serial test path, only when its kernel has no virtio-balloon: its /proc/meminfo"""
-    sys.path.insert(0, os.path.join(QT, 'sb'))
+def serial(vm, vmname):
+    """Rudolf OS's own console (qt/guest.py), kept open for the whole run: its boot mark and its /proc/meminfo"""
+    sys.path.insert(0, QT)
     from guest import Guest
     from ser import Ser
-    g = Guest.__new__(Guest); g.N = vmname; g.s = Ser(vm.ser); g.q = vm.q; g.s.read(1.0)
+    g = Guest.__new__(Guest); g.N = vmname; g.s = Ser(vm.ser); g.q = vm.q; g.s.read(0.5)
+    return g
+
+
+def wait_desktop_rudolf(vm, cap, g):
+    """Rudolf OS's desktop, by the guest's own word: /run/rudolf/bootok, which rudolfd writes at the first heartbeat
+    of the session (the end of the start-up, and what its own QEMU tests wait for). Its screen cannot say it: QEMU's
+    dump of Rudolf's KMS-driven virtio-gpu comes back one colour."""
+    t0 = time.time(); f = None
+    while time.time() - t0 < cap:
+        if time.time() - t0 < 40:
+            vm.key()
+        try:
+            # (the console echoes the line sent, so the words are split for the shell: only its answer says DESKTOP-UP)
+            o = g.sh("[ -e /run/rudolf/bootok ] && echo DESK''TOP-UP || echo NOT''YET", 15)
+        except OSError:
+            o = ''          # (the console is not answering yet: the guest is still starting)
+        if 'DESKTOP-UP' in o:
+            log(f"the guest said its desktop is up after {int(time.time() - t0)} s (/run/rudolf/bootok)")
+            f = vm.shot('boot')
+            return f, int(time.time() - t0)
+        f = vm.shot('boot')   # (the record's picture; one colour on virtio-gpu)
+        time.sleep(5)
+    return f, None
+
+
+def rudolf_serial(g):
+    """Rudolf OS's own serial test path, only when its kernel has no virtio-balloon: its /proc/meminfo"""
     o = None
     for _ in range(20):
         try:
@@ -399,17 +467,18 @@ def main():
            'machine': f'q35, UEFI (OVMF, no Secure Boot), {SMP} vCPU, {MEM} MB, '
                       f'{"virtio-gpu" if a.display != "vga" else "VGA"} {W}x{H}, no disk',
            'measured_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'sizes': sizes}
+    guest = serial(vm, vmname) if os.path.isdir(image) else None
     try:
-        f, secs = wait_desktop(vm, BOOT_MAX)
+        f, secs = wait_desktop_rudolf(vm, BOOT_MAX, guest) if guest else wait_desktop(vm, BOOT_MAX)
         out['desktop_settled'] = secs is not None
         out['boot_seconds'] = secs
         out['screenshot'] = os.path.basename(f) if f else None
         if secs is None:
-            out['idle'] = {'state': 'no desktop: the screen never settled'}
+            out['idle'] = {'state': 'no desktop: ' + ('the guest never said it was up' if guest else 'the screen never settled')}
         else:
             out['idle'] = measure(vm)
-            if out['idle'].get('state') != 'ok' and os.path.isdir(image):
-                out['idle_serial'] = rudolf_serial(vm, vmname)
+            if out['idle'].get('state') != 'ok' and guest:
+                out['idle_serial'] = rudolf_serial(guest)
         vm.shot('idle')
     finally:
         try:
