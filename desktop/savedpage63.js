@@ -35,8 +35,17 @@ async function savedPageOpen(t,p,fr,still,say){
  let total=0,n=0;
  for(const [rel,v] of files){if(!still())return false;if(n>=SP_N)break;let b=null;try{b=await spBlob(v)}catch(e){}
   /* (the page itself carries Oracle's tel: and hover scripts, as Oracle's own srcdoc pages do: a tel: link asks how to call it) */
-  if(b&&rel==me&&typeof frameJs=='function'){try{b=new Blob([b,frameJs('oracle-tel')+frameJs('oracle-hover')],{type:b.type||'text/html'})}catch(e){}}
+  if(b&&rel==me&&typeof frameJs=='function'){try{b=new Blob([b,frameJs('oracle-tel')+frameJs('oracle-hover')+frameJs('oracle-drawn')],{type:b.type||'text/html'})}catch(e){}}
   if(!b||b.size>SP_FILE||total+b.size>SP_ALL){if(rel==me){say('Its scripts could not be started: the page is too large.');return false}continue}
   try{await rd('oracle/saved/put?id='+j.id+'&path='+encodeURIComponent(rel),{method:'POST',body:b});total+=b.size;n++}catch(e){if(rel==me){say('Its scripts could not be started: '+e.message);return false}}}
  if(!still())return false;
- fr.setAttribute('sandbox','allow-scripts');fr.setAttribute('allow','');fr.src=j.url+me.split('/').map(encodeURIComponent).join('/');fr.removeAttribute('srcdoc');return true}
+ fr.setAttribute('sandbox','allow-scripts');fr.setAttribute('allow','');fr.src=j.url+me.split('/').map(encodeURIComponent).join('/');fr.removeAttribute('srcdoc');spWatch(fr);return true}
+
+/* 1.6.4: a saved page's new process sometimes never draws (Rudolf's Chromium: the frame is shown, sized and on top, but its page
+   stays white; refreshing the frame's properties does not wake it, loading it again does: the Oracle file check). The page carries
+   a script (frames63/oracle-drawn.js) that says when it has drawn two frames; one that has not said so 2.5 s after it loaded, while
+   it is shown, is loaded again, at most twice. A page can only say it has drawn (which leaves it as it is): nothing else is taken. */
+function spWatch(fr){fr._spDrawn=0;fr._spTries=0;if(fr._spWatch)return;fr._spWatch=1;
+ fr.addEventListener('load',()=>{if(!/^\/sp\/[0-9a-f]{32}\//.test(fr.getAttribute('src')||''))return;const src=fr.getAttribute('src');fr._spDrawn=0;
+  setTimeout(()=>{if(fr._spDrawn||!fr.isConnected||fr.getAttribute('src')!==src||!fr.offsetParent||fr._spTries>=2)return;fr._spTries++;fr.src=src},2500)})}
+addEventListener('message',e=>{const d=e.data;if(!d||d.drawn!==1||!e.source)return;for(const f of document.querySelectorAll('iframe[src^="/sp/"]'))if(f.contentWindow===e.source){f._spDrawn=1;break}},true);
