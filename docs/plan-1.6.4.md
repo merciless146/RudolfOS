@@ -1407,7 +1407,7 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
    (white) unless the person allows it for the site, WebGL's strings fixed, `hardwareConcurrency` 2, `deviceMemory` 8, the
    fonts limited to Rudolf's own bundled set, no WebRTC. The Tor window's "What it does not do" is rewritten to say what is
    now done and what is still not (Tor Browser's full anonymity, a site you sign in to).
-   **Items 3 and 4 built** (Claude, the scheduled task's track E, 2026-12-09: PR #PRNUM, branch `fp164-script`). The one script is
+   **Items 3 and 4 built** (Claude, the scheduled task's track E, 2026-12-09: PR #1189, branch `fp164-script`). The one script is
    `iso/shell/fp.js` (`RUDOLF_FP(G, c)`), the same function on both engines:
    - **Oracle's real tabs (Chromium: Standard's and Native's Oracle, the encrypted setting's, every Tor window):** the plan named the
      desktop's own extension, but an extension's content scripts never reach the shell's `<controlledframe>`s (measured: a `world: "MAIN"`
@@ -1720,7 +1720,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 14. **Part 17** -- Oracle's fingerprinting protection: the measure (item 1, Freebuff's test page) and Chromium's own (item 2)
    first, then the script (items 3 and 4, Claude), then Strict, the site switch and Settings (items 5 and 6, Freebuff). **Item 1
    built** (PR #1168, track E; built by Claude in Freebuff's place, the owner 2026-12-07). **Item 2 built** (PR #1180, branch `fp164-chromium`,
-   track E: WebRTC's IP handling policy; nothing else to turn on in this Chromium). **Items 3 and 4 built** (PR #PRNUM, branch
+   track E: WebRTC's IP handling policy; nothing else to turn on in this Chromium). **Items 3 and 4 built** (PR #1189, branch
    `fp164-script`, track E: the one script in Oracle's real tabs and Lite's, Tor windows uniform).
 15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
    reader: any fault found is fixed before the owner's hardware check.
