@@ -13,7 +13,8 @@
 # What the user does is the test's: --touch auto (presence given at once), never (no touch: the request times out
 # after --timeout s) or file:PATH (presence given while PATH exists). A control socket (--ctl) takes lines:
 #   touch auto|never|file:PATH, replay on|off (the next getAssertion answers with the last one's response, unchanged:
-#   a replayed assertion), pin PIN (set the PIN directly), stats (JSON: the counts of requests).
+#   a replayed assertion), pin PIN (set the PIN directly), power (unplugged and plugged in again: three wrong PINs in a row
+#   allowed again), stats (JSON: the counts of requests).
 #   python3 vfido.py STATE-DIR --hmac CID-B64 SALT-B64   (the tests' offline check: the key's output, computed from its state)
 #   python3 vfido.py STATE-DIR --listen unix:PATH|tcp:HOST:PORT|connect:unix:PATH|connect:tcp:HOST:PORT [--touch MODE] [--pin PIN] [--ctl PATH]
 import os, sys, socket, struct, threading, time, json, hashlib, hmac, argparse, select
@@ -66,7 +67,7 @@ def cdec(b, o=0):
 
 OK, ERR_INVALID_CBOR, ERR_MISSING, ERR_INVALID_PARAM = 0x00, 0x12, 0x14, 0x02
 ERR_EXCLUDED, ERR_UNSUPPORTED_ALG, ERR_NO_CREDS, ERR_TIMEOUT = 0x19, 0x26, 0x2E, 0x2F
-ERR_PIN_INVALID, ERR_PIN_BLOCKED, ERR_PIN_AUTH_INVALID, ERR_PIN_NOT_SET, ERR_PIN_REQUIRED, ERR_PIN_POLICY = 0x31, 0x32, 0x33, 0x35, 0x36, 0x37
+ERR_PIN_INVALID, ERR_PIN_BLOCKED, ERR_PIN_AUTH_INVALID, ERR_PIN_AUTH_BLOCKED, ERR_PIN_NOT_SET, ERR_PIN_REQUIRED, ERR_PIN_POLICY = 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37
 ERR_UNSUPPORTED_EXT, ERR_INVALID_CMD = 0x16, 0x01
 AAGUID = bytes.fromhex('5275646f6c664f53205465737420313631')[:16]   # "RudolfOS Test 161": a test key's own
 
@@ -86,7 +87,11 @@ class Key:
         if os.path.exists(st): self.s = json.load(open(st))
         else: self.s = {'master': os.urandom(32).hex(), 'count': 0, 'pin': None, 'retries': 8}; self.save()
         self.ka = ec.generate_private_key(ec.SECP256R1())   # PIN protocol 1's key agreement key (new at each power-up)
-        self.token = os.urandom(32); self.stats = {}
+        self.token = os.urandom(32); self.stats = {}; self.power_up()
+    def power_up(self):
+        """(1.6.4, found with a CanoKey in QEMU) what a key forgets when it is unplugged: CTAP2's three wrong PINs in a row
+        allowed per power-up, then PIN_AUTH_BLOCKED until it is plugged in again (the retries left are kept)"""
+        self.consec = 3; self.ka = ec.generate_private_key(ec.SECP256R1())
     def save(self):
         p = os.path.join(self.d, 'state.json'); open(p + '.t', 'w').write(json.dumps(self.s)); os.replace(p + '.t', p)
     def presence(self, keepalive):
@@ -191,11 +196,12 @@ class Key:
         if sub == 5:   # getPINToken
             if self.s['pin'] is None: return bytes([ERR_PIN_NOT_SET])
             if self.s['retries'] <= 0: return bytes([ERR_PIN_BLOCKED])
+            if self.consec <= 0: return bytes([ERR_PIN_AUTH_BLOCKED])
             sh = self.shared(p[3]); ph = cbc(sh, p[6], False)
             if not hmac.compare_digest(ph, bytes.fromhex(self.s['pin'])):
-                self.s['retries'] -= 1; self.save(); self.ka = ec.generate_private_key(ec.SECP256R1())
-                return bytes([ERR_PIN_BLOCKED if self.s['retries'] <= 0 else ERR_PIN_INVALID])
-            self.s['retries'] = 8; self.save(); self.token = os.urandom(32)
+                self.s['retries'] -= 1; self.consec -= 1; self.save(); self.ka = ec.generate_private_key(ec.SECP256R1())
+                return bytes([ERR_PIN_BLOCKED if self.s['retries'] <= 0 else ERR_PIN_AUTH_BLOCKED if self.consec <= 0 else ERR_PIN_INVALID])
+            self.s['retries'] = 8; self.consec = 3; self.save(); self.token = os.urandom(32)
             return bytes([OK]) + cenc({2: cbc(sh, self.token, True)})
         return bytes([ERR_INVALID_PARAM])
 
@@ -251,6 +257,7 @@ def ctl_loop(path, key):
             if not w: continue
             if w[0] == 'touch': key.touch = w[1]
             elif w[0] == 'replay': key.replay = w[1] == 'on'
+            elif w[0] == 'power': key.power_up()   # (unplugged and plugged in again)
             elif w[0] == 'pin': key.s['pin'] = hashlib.sha256(w[1].encode()).digest()[:16].hex(); key.s['retries'] = 8; key.save()
             elif w[0] == 'stats': r = json.dumps({'cmds': {('0x%02x' % k): v for k, v in key.stats.items()}, 'count': key.s['count'], 'retries': key.s['retries']})
             else: r = 'unknown'

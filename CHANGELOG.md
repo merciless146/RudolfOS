@@ -10,6 +10,9 @@ Summary: Security hardening: every check run each week and before each beta, a p
 - Oracle: **a web page saved to C: or an .HTML file from File Explorer no longer opens to a blank white page now and then.**
   The page was handed to its own address in two loads back to back, and the second sometimes never drew; it is now one load,
   and a page that has not drawn 2.5 s after it loads is loaded again (at most twice). Welcome to Oracle was hit the same way.
+- Security keys: **three wrong PINs in a row are told as they are** (1.6.4 Part 7, found with a CanoKey in QEMU): the key's own
+  lockout until it is plugged in again, no longer "reset the key with its maker's tool", which would have wiped it. A new
+  check runs #519's checklist with a whole FIDO2 key (QEMU's CanoKey) on the newest beta, on Chromium mode, Native and Lite.
 - Developers: **the weight benchmark measures every system** (docs/weight-benchmark.md): the balloon's statistics are
   polled on the running machine before they are read (QEMU 8.2 stored the interval from the command line but never
   started the polling, so every counter came back zero), Rudolf OS's desktop is found by its guest's own
@@ -223,6 +226,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
   password, or the administrator's finger) lets an action go ahead (librudolf-ui).
 - Native: **the start menu's scrollbar works** (the HP desktop's report: "the scroll bars on the start menu don't work, and
   don't slide at all"): its arrows, its track and its thumb now scroll the list as on Chromium mode; it was only drawn.
+- The page: **Trusted Types, System health, the Terminal and the USB stick pages** (1.6.4 Part 1, item 2): Settings' System
+  health with its Last starts and Self-test windows, the Terminal (its bar, its tabs, Debian's setup page and the Linux
+  rows in Settings › Apps), Linux apps (the App Store's list, an app's page, the Get dialog, the Installed list and the
+  taskbar buttons) and the USB stick pages (make a stick, back up to a drive, restore a backup on the first start, new boot
+  files) build their markup with the page's reviewed policies (`desktop/tt64.js`) instead of plain strings: 66 places,
+  `htmlsinks.py --tt` 487 → 421 in all. Behaviour is unchanged; an emptied element is emptied with `replaceChildren()`,
+  and the two places that added markup to a list append a node instead of a string.
 - The page: **Trusted Types, the desktop's own shell and the apps drawn in it** (1.6.4 Part 1, item 2): the page's
   window frames, menus and dialogs, WordPro's editor and its tables, Notey, the card games, Paint, the media player, the
   emulator and Quake windows, the clock and the widgets, Wi-Fi's network list and radios, the hardware check's steps,

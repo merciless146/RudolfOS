@@ -15,7 +15,7 @@ function fwSection(c,W){
   const l=ck.closest('.r2')&&ck.closest('.r2').querySelector('label');if(l&&l.textContent.trim()=='Firewall')l.textContent='Website blocking'}
  if(!RD)return;
  const box=document.createElement('div');box.className='fw50';
- box.innerHTML=`<h4 class='sh4'>Firewall</h4><p class='msg' style='margin:2px 0 8px'>${FW_TXT}</p><div class='r2'><label>Firewall</label><div><label class='ck'><input type='checkbox' class='fwn'${isAdmin()?'':' disabled'}> Block incoming connections</label> <span class='fws' style='color:#6b7280;font-size:12px'></span></div></div>`;
+ box.innerHTML=ttUi`<h4 class='sh4'>Firewall</h4><p class='msg' style='margin:2px 0 8px'>${FW_TXT}</p><div class='r2'><label>Firewall</label><div><label class='ck'><input type='checkbox' class='fwn'${isAdmin()?'':' disabled'}> Block incoming connections</label> <span class='fws' style='color:#6b7280;font-size:12px'></span></div></div>`;
  const at=h||c.querySelector('h4');if(at)c.insertBefore(box,at);else c.appendChild(box);
  const cb=box.querySelector('.fwn'),st=box.querySelector('.fws');
  const draw=async()=>{const s=await fwStatus();if(!s){st.textContent='not available';cb.disabled=true;return}
@@ -38,7 +38,7 @@ function hlSummary(ev,now){const wk=ev.filter(e=>now-e.t<7*86400),cnt=k=>wk.filt
  return[['Last start-up',rd1?(sec?sec[1]+' s to the desktop':'')+' · '+hlWhen(rd1.t):'—'],['Start-ups this week',String(cnt('start'))],
   ['Crashes this week',String(cnt('crash')+cnt('browser'))],['Pages closed to free memory',String(cnt('memory'))],['Update fallbacks',String(cnt('fallback'))],['Failed sign-ins this week',String(cnt('signin'))]]}
 function healthPanel(c,W){
- c.innerHTML=`<h3>System health</h3><p class='msg' style='margin:0 0 10px'>What happened on this computer: start-ups, crashes, memory, updates, sign-in failures, the firewall and remote access. It is kept on this computer only and is never sent anywhere. Power and battery is here too, below the summary. <b>Report a problem</b> includes the latest events, after you have read the report.</p>
+ c.innerHTML=ttUi`<h3>System health</h3><p class='msg' style='margin:0 0 10px'>What happened on this computer: start-ups, crashes, memory, updates, sign-in failures, the firewall and remote access. It is kept on this computer only and is never sent anywhere. Power and battery is here too, below the summary. <b>Report a problem</b> includes the latest events, after you have read the report.</p>
 <div class='hls r2'></div><h4 class='sh4 hlev'>Events</h4><div class='rmrow' style='justify-content:flex-start;gap:6px;margin-bottom:6px'><select class='hlk'><option value=''>All events</option></select><button class='hlr'>Refresh</button><button class='hlp'>Report a problem…</button><button class='hlw' hidden>⚡ What's wrong with this computer?</button><button class='hst'>Run the self-test</button><button class='hss'>Last starts</button></div><div class='hll' style='font-size:13px'></div>`;
  const sel=c.querySelector('.hlk');for(const k in HL_KIND){const o=document.createElement('option');o.value=k;o.textContent=HL_KIND[k][0]+' '+HL_KIND[k][1];sel.appendChild(o)}
  const L=c.querySelector('.hll'),Sm=c.querySelector('.hls');
@@ -50,12 +50,12 @@ function healthPanel(c,W){
  /* 1.5.7: Blitzen reads the logs and explains (blitzdiag57.js) */
  if(typeof bzCan=='function'&&bzCan()){const w=c.querySelector('.hlw');w.hidden=false;w.onclick=()=>bzWhy("What's wrong with this computer?",{all:1})}
  const draw=async()=>{L.textContent='Loading…';const h=await hlGet(500);
-  if(!h){L.innerHTML='<i style="color:#6b7280">The health log is kept by the installed Rudolf OS (bootable disc or USB).</i>';Sm.innerHTML='';return}
-  Sm.innerHTML='';hlSummary(h.events,h.now).forEach(([a,b])=>{const l=document.createElement('label');l.textContent=a;const v=document.createElement('div');v.textContent=b;Sm.append(l,v)});
-  const ev=h.events.filter(e=>!sel.value||e.k==sel.value);L.innerHTML='';
-  if(!ev.length){L.innerHTML='<i style="color:#6b7280">Nothing recorded.</i>';return}
+  if(!h){L.innerHTML=ttUi`<i style="color:#6b7280">The health log is kept by the installed Rudolf OS (bootable disc or USB).</i>`;Sm.replaceChildren();return}
+  Sm.replaceChildren();hlSummary(h.events,h.now).forEach(([a,b])=>{const l=document.createElement('label');l.textContent=a;const v=document.createElement('div');v.textContent=b;Sm.append(l,v)});
+  const ev=h.events.filter(e=>!sel.value||e.k==sel.value);L.replaceChildren();
+  if(!ev.length){L.innerHTML=ttUi`<i style="color:#6b7280">Nothing recorded.</i>`;return}
   ev.slice(0,300).forEach(e=>{const r=document.createElement('div');r.className='acr';r.style.cssText='display:flex;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid rgba(128,128,128,.15)';
-   const k=HL_KIND[e.k]||['•',e.k];r.innerHTML=`<span style='min-width:1.4em'></span><span style='min-width:150px;color:#6b7280;font-size:12px'></span><span></span>`;
+   const k=HL_KIND[e.k]||['•',e.k];r.innerHTML=ttUi`<span style='min-width:1.4em'></span><span style='min-width:150px;color:#6b7280;font-size:12px'></span><span></span>`;
    r.children[0].textContent=k[0];r.children[0].title=k[1];r.children[1].textContent=hlWhen(e.t);r.children[2].textContent=e.m;
    if(typeof bzCan=='function'&&bzCan()&&(['crash','browser','memory','fallback','signin'].includes(e.k)||bzIsError(e.m)))bzWhyBtn(r,{t:k[1]+': '+e.m,b:'',k:'error'},{when:e.t*1000});L.appendChild(r)})};
  sel.onchange=draw;c.querySelector('.hlr').onclick=draw;draw();
@@ -65,7 +65,7 @@ function healthPanel(c,W){
  if(typeof devlHealthRow=='function')try{devlHealthRow(c)}catch(e){console.warn(e)}
  /* 1.5.9 (plan 15.3): each account's own Linux user; an account whose files could not all be given to it is named */
  if(RD)try{hlUsersRow(c)}catch(e){console.warn(e)}}
-function hlUsersRow(c){const d=document.createElement('div');d.className='hl59u r2';d.style.marginTop='6px';d.innerHTML="<label>Accounts' Linux users</label><div class='hl59ut'>…</div>";
+function hlUsersRow(c){const d=document.createElement('div');d.className='hl59u r2';d.style.marginTop='6px';d.innerHTML=ttUi`<label>Accounts' Linux users</label><div class='hl59ut'>…</div>`;
  const at=c.querySelector(':scope > .hlev');if(at)at.before(d);else c.appendChild(d);
  rd('accounts/users').then(u=>{if(!u||!u.on||!Array.isArray(u.users)){d.remove();return}
   const nm=id=>{const a=(typeof ACCTS!='undefined'?ACCTS:[]).find(x=>x.id==id);return a?a.n:id},bad=u.moveFailed;
@@ -90,22 +90,22 @@ function startSteps(t){let prev=0,fw=null,t0=null,o=[],last='';for(const l of St
  const h=[];if(fw)h.push(`${fw[0].toFixed(1).padStart(5)} s  ${fw[1]}`);if(t0)h.push(`${t0[0].toFixed(1).padStart(5)} s  ${t0[1]}`);
  if(fw&&o.length)o.push(`${(fw[0]+(t0?t0[0]:0)+prev).toFixed(1).padStart(5)} s  from power-on to ${last=='the desktop answered'?"the desktop's answer":'the last step'}`);return h.concat(o).join('\n')}
 async function startsShow(){const W=appWin('starts','Last starts','🕓',640,460);W.body.style.cssText='overflow:auto;padding:10px;background:var(--wbg,#fff)';
- W.body.innerHTML="<p class='msg'>Loading…</p>";let j;try{j=await rd('system/starts')}catch(e){W.body.innerHTML=`<p class='msg warn'>${esc2(e.message)}</p>`;return W}
- const L=j.starts||[];if(!L.length){W.body.innerHTML="<p class='msg'>No start has been recorded yet: they are kept from this version on.</p>";return W}
+ W.body.innerHTML=ttUi`<p class='msg'>Loading…</p>`;let j;try{j=await rd('system/starts')}catch(e){W.body.innerHTML=ttUi`<p class='msg warn'>${e.message}</p>`;return W}
+ const L=j.starts||[];if(!L.length){W.body.innerHTML=ttUi`<p class='msg'>No start has been recorded yet: they are kept from this version on.</p>`;return W}
  const eng=e=>e=='webkit'?'Lite (WebKit)':e=='native'?'Native':e=='chromium'?'Chromium':'';   /* (1.6.0: and Native, which showed as "()") */
- W.body.innerHTML=`<p class='msg'>The last ${L.length} starts of this computer, newest first. Their logs are in <code>/persist/var/log/starts</code> (0 is this start).</p>`+L.map(s=>{
+ W.body.innerHTML=ttUi`<p class='msg'>The last ${L.length} starts of this computer, newest first. Their logs are in <code>/persist/var/log/starts</code> (0 is this start).</p>${L.map(s=>{
   const t=s.time&&!isNaN(Date.parse(s.time))?new Date(s.time).toLocaleString():s.time||'?';
   const ok=s.desktopUp!=null,now=s.n==0;
   const head=ok?`✅ The desktop came up after ${s.desktopUp} s${s.engine?' ('+eng(s.engine)+')':''}`:now?'⏳ The desktop has not answered yet':'❌ The desktop never came up';
-  return `<div class='sysucard ${ok?'ok':now?'':'warn'}' style='margin:6px 0'><div><b>${esc2(t)}</b> · ${head}</div><div class='msg'>${s.recovery?'Recovery mode · ':''}${s.slot&&s.slot!='disc'?'system slot '+esc2(s.slot.toUpperCase()):'the drive\'s own system'}${s.release?' · release '+esc2(s.release):''}${s.exits>1?' · the browser started '+s.exits+' times':''}</div>${s.gaveUp?`<div class='msg warn'>${esc2(s.gaveUp).replace(/\n/g,'<br>')}</div>`:''}${s.startup?`<details><summary class='msg'>What the start-up said</summary><pre style='white-space:pre-wrap;font-size:12px'>${esc2(s.startup)}</pre></details>`:''}${s.steps?`<details><summary class='msg'>Where the time went</summary><pre style='white-space:pre-wrap;font-size:12px'>${esc2(startSteps(s.steps))}</pre></details>`:''}</div>`}).join('');
+  return ttUi`<div class='sysucard ${ok?'ok':now?'':'warn'}' style='margin:6px 0'><div><b>${t}</b> · ${head}</div><div class='msg'>${s.recovery?'Recovery mode · ':''}${s.slot&&s.slot!='disc'?'system slot '+s.slot.toUpperCase():'the drive\'s own system'}${s.release?' · release '+s.release:''}${s.exits>1?' · the browser started '+s.exits+' times':''}</div>${s.gaveUp?ttUi`<div class='msg warn'>${String(s.gaveUp).split('\n').map((l,i)=>i?ttUi`<br>${l}`:ttUi`${l}`)}</div>`:''}${s.startup?ttUi`<details><summary class='msg'>What the start-up said</summary><pre style='white-space:pre-wrap;font-size:12px'>${s.startup}</pre></details>`:''}${s.steps?ttUi`<details><summary class='msg'>Where the time went</summary><pre style='white-space:pre-wrap;font-size:12px'>${startSteps(s.steps)}</pre></details>`:''}</div>`})}`;
  return W}
 async function selftestShow(){const W=appWin('selftest','Self-test','🩺',620,460);W.body.style.cssText='overflow:auto;padding:10px;background:var(--wbg,#fff)';
- W.body.innerHTML="<p class='msg'>Checking… (this only reads; nothing is changed)</p>";let j;
- try{j=await rd('selftest')}catch(e){W.body.innerHTML='';const m=document.createElement('p');m.className='msg';m.textContent='The self-test did not run: '+e.message;W.body.appendChild(m);return W}
+ W.body.innerHTML=ttUi`<p class='msg'>Checking… (this only reads; nothing is changed)</p>`;let j;
+ try{j=await rd('selftest')}catch(e){W.body.replaceChildren();const m=document.createElement('p');m.className='msg';m.textContent='The self-test did not run: '+e.message;W.body.appendChild(m);return W}
  const lines=String(j.text||'').split('\n').filter(Boolean),sum=lines.filter(l=>!/^(PASS|FAIL|SKIP) /.test(l)).join(' ');
  const rows=lines.filter(l=>/^(PASS|FAIL|SKIP) /.test(l)).map(l=>{const m=/^(\w+) (\S+) - (.*)$/.exec(l)||[l,l.slice(0,4),l.slice(5),''];return {k:m[1],n:m[2],d:m[3]}});
  const ord={FAIL:0,PASS:1,SKIP:2};rows.sort((a,b)=>ord[a.k]-ord[b.k]);
- W.body.innerHTML=`<p class='msg stsum'></p><table class='tmt'><thead><tr><th></th><th>Check</th><th>Result</th></tr></thead><tbody></tbody></table><div class='rmrow' style='justify-content:flex-start;margin-top:8px'><button class='stc'>Copy the result</button><button class='str'>Run again</button></div>`;
+ W.body.innerHTML=ttUi`<p class='msg stsum'></p><table class='tmt'><thead><tr><th></th><th>Check</th><th>Result</th></tr></thead><tbody></tbody></table><div class='rmrow' style='justify-content:flex-start;margin-top:8px'><button class='stc'>Copy the result</button><button class='str'>Run again</button></div>`;
  W.body.querySelector('.stsum').textContent=sum;const tb=W.body.querySelector('tbody');
  rows.forEach(r=>{const tr=tb.insertRow();tr.className='st-'+r.k.toLowerCase();tr.insertCell().textContent=r.k=='PASS'?'✅':r.k=='FAIL'?'❌':'➖';tr.insertCell().textContent=r.n;tr.insertCell().textContent=r.d;if(r.k=='FAIL'){tr.style.color='#b91c1c';if(typeof bzWhyBtn=='function')bzWhyBtn(tr.cells[2],{t:'Self-test: '+r.n+' failed',b:r.d,k:'error'})}});
  W.body.querySelector('.stc').onclick=async()=>{try{await navigator.clipboard.writeText(j.text);notify('Self-test result copied','')}catch(e){}};
