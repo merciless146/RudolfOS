@@ -3978,7 +3978,7 @@ static gboolean signin_area_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 		Box c; memset(&c, 0, sizeof c); c.bg = cx("#ffffff", .08); c.bw = 1; c.bc = cx("#ffffff", .19); c.rad = 14; box_paint(cr, x0, y0, 370, ch, &c);
 		pix_at(cr, LOGO84 ? LOGO84 : LOGO, x0 + (370 - 84) / 2, y0 + 27, 84, 0);
 		double tw = css_width(cr, "Rudolf OS", LOGINF, 700, 22); css_text(cr, "Rudolf OS", LOGINF, 700, 22, ix + (iw - tw) / 2, y0 + 119, 26, cx("#ffffff", 1), 0);
-		tw = css_width(cr, "Runtime Driver Open Linux Framework", LOGINF, 400, 11); css_text(cr, "Runtime Driver Open Linux Framework", LOGINF, 400, 11, ix + (iw - tw) / 2, y0 + 149, 12, cx("#6b7280", 1), 0);
+		tw = css_width(cr, "Runtime Driver-Open Linux Framework", LOGINF, 400, 11); css_text(cr, "Runtime Driver-Open Linux Framework", LOGINF, 400, 11, ix + (iw - tw) / 2, y0 + 149, 12, cx("#6b7280", 1), 0);
 		css_text(cr, "User name", LOGINF, 400, 12, ix, y0 + 179, 14, cx("#ffffff", .85), 0);
 		SRECT[0][0] = ix; SRECT[0][1] = y0 + 201; SRECT[0][2] = iw; SRECT[0][3] = 35; sign_input(cr, ix, y0 + 201, iw, 35, 6, 0, CLEAR, LOGINF, 15, 10, SN_NAME, NULL, SFOC == 0, cx("#60a5fa", 1));
 		css_text(cr, SN_CODE ? "Code from your authenticator app" : "Password", LOGINF, 400, 12, ix, y0 + 244, 14, cx("#ffffff", .85), 0);

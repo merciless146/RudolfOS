@@ -7,6 +7,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Rudolf's name is written "Runtime Driver-Open Linux Framework", with a hyphen, so it reads as an open-to-drivers Linux framework
+  (the sign-in screen, About Rudolf OS, VER, the Prompt and README.TXT).
 - Native: **the compositor's measure, its prototype** (1.6.4 Part 15, item 1, the agent's half; nothing changes on the
   desktop). Before a compositor is built into rudolf-native, a prototype of one (`iso/qt/host/fixtures/compproto.c`: every
   window redirected with XComposite, XDamage for what changed, XRender into a back buffer, the X Present extension to put it on
