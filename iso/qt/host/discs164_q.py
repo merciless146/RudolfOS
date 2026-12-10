@@ -186,7 +186,9 @@ try:
         hi = rd('info').decode().strip(); hp = rd('play-dvd', '1', '2', '2')
         out('host: info', hi[:300], '; play-dvd 1 2 2:', len(hp), 'bytes', hashlib.sha256(hp).hexdigest())
         g.put(DREAD, '/tmp/discread', '755'); g.put(LIBDVD, '/tmp/libdvdread.so.8', '644')
+        if LIBNAV: g.put(LIBNAV, '/tmp/libdvdnav.so.4', '644')   # (step 4: this tree's reader links libdvdnav, so every check below needs it)
         o = run(g, 'L=/usr/lib/x86_64-linux-gnu; [ -e $L/libdvdread.so.8 ] && echo "libdvdread: the release has it" || { cp /tmp/libdvdread.so.8 $L/ && echo "libdvdread: put in"; }; '
+                   '[ ! -e /tmp/libdvdnav.so.4 ] || [ -e $L/libdvdnav.so.4 ] && echo "libdvdnav: the release has it (or none given)" || { cp /tmp/libdvdnav.so.4 $L/ && echo "libdvdnav: put in"; }; '
                    '{ cp /tmp/discread /usr/lib/rudolf/rudolf-discread.new && mv -f /usr/lib/rudolf/rudolf-discread.new /usr/lib/rudolf/rudolf-discread; } && echo "reader: put in"; '
                    '/tmp/drives.tree disc-read sr0 confine-test; echo "rc=$?"', 120)
         out(o)
@@ -209,9 +211,7 @@ try:
            'rc=0' in o and 'V_VP8' in o and 'A_OPUS' in o and gs and (same or abs(int(gs.group(1)) - len(hp)) <= len(hp) * 0.05), [o, len(hp)])
         if LIBNAV:   # (step 4: libdvdnav on the real drive, in the reader's confinement)
             hm = subprocess.run(['sh', '-c', 'exec "$0" play-menu 3<"$DVD164" </dev/null', DREAD], capture_output=True, env=dict(env, DVD164=DVD)).stdout
-            g.put(LIBNAV, '/tmp/libdvdnav.so.4', '644')
-            o = run(g, 'L=/usr/lib/x86_64-linux-gnu; [ -e $L/libdvdnav.so.4 ] && echo "libdvdnav: the release has it" || { cp /tmp/libdvdnav.so.4 $L/ && echo "libdvdnav: put in"; }; '
-                       'timeout 60 /tmp/drives.tree disc-read sr0 play-menu </dev/null > /tmp/m164.webm; echo "rc=$?"; wc -c < /tmp/m164.webm; sha256sum /tmp/m164.webm; '
+            o = run(g, 'timeout 60 /tmp/drives.tree disc-read sr0 play-menu </dev/null > /tmp/m164.webm; echo "rc=$?"; wc -c < /tmp/m164.webm; sha256sum /tmp/m164.webm; '
                        'head -c 1000 /tmp/m164.webm | tr -c "A-Z_0-9" "\\n" | grep -E "^(V_VP8|A_OPUS)"', 180)
             out(o)
             gs = re.search(r'^(\d+)$', o, re.M); gh = re.search(r'^([0-9a-f]{64}) ', o, re.M); same = gh and gh.group(1) == hashlib.sha256(hm).hexdigest()
