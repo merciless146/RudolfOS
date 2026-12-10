@@ -20,7 +20,9 @@
 # window from inside Oracle is an Oracle window of its own (4m); the files one between Oracle's page and an open WebKit window
 # (4n, the WebKit page read through rudolf-native's test hook RUDOLF_NATIVE_TEST_EVAL); the volume keys' indicator the native
 # desktop's (4o); a download still arriving when Oracle's last window closes (6c: the window goes, Chromium waits, the page
-# files it, then Chromium closes); words copied in Oracle kept on the clipboard after Chromium has gone (6b).
+# files it, then Chromium closes); words copied in Oracle kept on the clipboard after Chromium has gone (6b). (1.6.4 Part 6,
+# item 3) the mouse rested on a tab: its tooltip says the tab's memory, from rudolf-launch's trace of Oracle's own Chromium
+# through rudolfd's processes reply, its "oframes" (fixtures/procs164.c, compiled from rudolfd.c: the daemon's own code).
 # Runs in network and mount namespaces of its own (the shell's desktop is http://127.0.0.1:8080; Rudolf OS's Chromium
 # policy and /run/rudolf in a private mount). Needs root, Xvfb, xdotool, ImageMagick, xclip, node, python3, gcc, ip and
 # WebKitGTK's headers; PulseAudio (pulseaudio, pactl) for the microphone and the volume.   sh oracle_native_t.sh
@@ -141,25 +143,6 @@ w8 'targets | grep -q "^webview http://127.0.0.1:8333/"' 80
 ok "4. a website opened in Oracle is a real tab (a Controlled Frame of the shell), not a frame of the page" "$(targets | grep -q '^webview http://127.0.0.1:8333/' && echo 1)" "$(targets)"
 w8 '[ "$(ev http://127.0.0.1:8333/ "document.cookie")" = "\"oracle59=kept\"" ]' 40
 ok "...it keeps its cookie" "$([ "$(ev http://127.0.0.1:8333/ 'document.cookie')" = '"oracle59=kept"' ] && echo 1)" "$(ev http://127.0.0.1:8333/ 'document.cookie')"
-# ---- (1.6.4 Part 6, item 3) each tab's memory in its tooltip, on Native: the mouse rests on a real tab of Oracle's own Chromium,
-#      the page asks rudolfd (its own processes reply), rudolf-launch traces Oracle's tabs while it is asked, and the tooltip's line
-#      is that measurement. The owner saw it right on Chromium and was not sure of Native; here the pair is checked as itself.
-tip() { ev $PG '(()=>{const e=document.getElementById("otip63");return !e||e.hidden?"":[...e.children].map(x=>x.hidden?"":x.textContent).join(" | ")})()' one; }
-tipmem() { ev $PG '(()=>{const e=document.getElementById("otip63");return !!(e&&!e.hidden&&/Memory: [0-9]/.test(e.textContent))})()' one; }
-w8 '[ "$(ev $PG "typeof oTabTip" one)" = "\"function\"" ]' 20
-xdotool mousemove 3 3; timeout 0.5 tail -f /dev/null
-xdotool mousemove $(tabxy 20 8); timeout 0.5 tail -f /dev/null
-w8 '[ "$(tipmem)" = true ]' 60
-T1=$(tip)
-TF=$(ls /run/user/1000/rudolf-tabmem-o*.json 2>/dev/null | head -1)
-ok "4p. the mouse rested on a tab in Oracle on Native: the tooltip names the tab (its title and its address), as on Chromium" \
-   "$([ -n "$T1" ] && [ "$T1" != '""' ] && echo "$T1" | grep -q 'Test site' && echo "$T1" | grep -q '127.0.0.1:8333' && echo 1)" "$T1 | $TF"
-ok "...and its memory: Oracle's own Chromium's tabs as rudolf-launch traced them, through rudolfd's own processes reply (oframes)" \
-   "$(echo "$T1" | grep -qE 'Memory: [0-9]+(\.[0-9])? (MB|GB)' && [ -n "$TF" ] && grep -q 'frames' "$TF" && echo 1)" "$T1 | $TF"
-ok "...the frames are a real trace: each tab's process and the measurement's time in rudolf-launch's own file" \
-   "$(grep -q '"p":[0-9]' "$TF" 2>/dev/null && grep -q '"ftime":' "$TF" 2>/dev/null && echo 1)" "$(head -c 300 "$TF" 2>/dev/null)"
-xdotool mousemove 3 3; timeout 0.8 tail -f /dev/null
-ok "...and it hides when the mouse leaves, as on Chromium" "$([ "$(tip)" = '""' ] && echo 1)" "$(tip)"
 # ---- (step 5) what the page tells the native desktop: another app asked for from Oracle is a window of its own
 o=$(ev http://127.0.0.1:8080/ 'typeof rudolfNativeOracle')
 ev http://127.0.0.1:8080/ 'launch("notepad"),1' >/dev/null
@@ -208,6 +191,34 @@ adxy() { set -- $(corg); o=$(ev $PG '(()=>{const W=wins.filter(W=>W.app=="browse
 ntabs() { ev $PG 'document.querySelectorAll(".otab").length' one; }
 nora() { grep -c "^client .* app=browser" $D/state; }
 xclose() { set -- $(grep "^client .* app=$1" $D/state | head -1); [ -n "$1" ] || return 0; xdotool mousemove $(($4 + $6 + 2 - 21)) $(($5 + 18)) click 1; w8 "! grep -q '^client .* app=$1' $D/state" 40; }
+# ---- (1.6.4 Part 6, item 3) each tab's memory in its tooltip, on Native: the mouse rests on a real tab of Oracle's own Chromium,
+#      the page asks rudolfd (whose processes reply is its own code here: fixtures/procs164.c), rudolf-launch traces Oracle's tabs
+#      while it is asked, and the tooltip's line is that measurement. The owner saw it right on Chromium and was not sure of Native.
+tip() { ev $PG '(()=>{const e=document.getElementById("otip63");return !e||e.hidden?"":[...e.children].map(x=>x.hidden?"":x.textContent).join(" | ")})()' one; }
+tipmem() { ev $PG '(()=>{const e=document.getElementById("otip63");return !!(e&&!e.hidden&&/Memory: [0-9]/.test(e.textContent))})()' one; }
+# (the mouse on a tab of Oracle's bar: the tab's own place on the screen, the page's origin inside Chromium's window)
+otabxy() { set -- $(corg); o=$(ev $PG "(()=>{const W=wins.filter(W=>W.app=='browser'&&W.el.isConnected).sort((a,b)=>(+a.el.style.zIndex||0)-(+b.el.style.zIndex||0)).pop();if(!W)return '';const r=[...W.el.querySelectorAll('.otab')].find(t=>t.textContent.startsWith('${1:-Test site}')).getBoundingClientRect();return Math.round(r.left+20)+' '+Math.round(r.top+r.height/2)})()" one | tr -d '"'); echo $(($1 + ${o%% *})) $(($2 + ${o##* })); }
+# (the tab's process's Pss, as that tab's trace wrote it: the number the tooltip rounds to its megabytes)
+tabpss() { node -e 'const fs=require("fs");let j;try{j=JSON.parse(fs.readFileSync(process.argv[1],"utf8"))}catch(e){process.exit(1)}
+  const fnv=u=>{u=u.split("#")[0];let h=0x811c9dc5;for(let i=0;i<u.length;i++){h^=u.charCodeAt(i)&0xff;h=Math.imul(h,0x01000193)>>>0}return h};
+  const f=(j.frames||[]).find(x=>x.m&&x.h==fnv(process.argv[2]));if(!f)process.exit(1);const v=(j.mem||{})[f.p];if(!v||!(v[0]>0))process.exit(1);console.log(Math.round(v[0]/1024))' "$1" "${2:-http://127.0.0.1:8333/}" 2>/dev/null; }
+w8 '[ "$(ev $PG "typeof oTabTip" one)" = "\"function\"" ]' 20
+xdotool mousemove 3 3; timeout 0.8 tail -f /dev/null
+ok "4p0. no tooltip while the mouse is away from Oracle's tabs" "$([ "$(tip)" = '""' ] && echo 1)" "$(tip)"
+xdotool mousemove $(otabxy); timeout 0.5 tail -f /dev/null
+w8 '[ "$(tipmem)" = true ]' 120
+T1=$(tip); TF=$(grep -las '"frames"' /run/user/1000/rudolf-tabmem-o*.json 2>/dev/null | head -1)
+ok "4p. the mouse rested on a tab in Oracle on Native: the tooltip names the tab (its title and its address), as on Chromium" \
+   "$([ -n "$T1" ] && [ "$T1" != '""' ] && echo "$T1" | grep -q 'Test site' && echo "$T1" | grep -q '127.0.0.1:8333' && echo 1)" "$T1 | $TF"
+ok "4p1. ...and its memory, from Oracle's own Chromium: rudolf-launch's trace of the tab, through rudolfd's own processes reply (oframes)" \
+   "$(echo "$T1" | grep -qE 'Memory: [0-9]+(\.[0-9])? (MB|GB)' && [ -n "$TF" ] && echo 1)" "$T1 | $TF"
+ok "4p2. ...the frames are a real trace: the tab's process, its Pss and the measurement's time in rudolf-launch's own file" \
+   "$(grep -q '"p":[0-9]' "$TF" 2>/dev/null && grep -q '"ftime":' "$TF" 2>/dev/null && [ -n "$(tabpss "$TF")" ] && echo 1)" "$(head -c 300 "$TF" 2>/dev/null) | pss $(tabpss "$TF")"
+EXP=$(tabpss "$TF"); GOT=$(echo "$T1" | sed -n 's/.*Memory: \([0-9][0-9]*\) MB.*/\1/p' | head -1)
+ok "4p3. ...and the number is that process's memory as rudolfd's reply gives it (Pss ${EXP:-?} kB), rounded to megabytes" \
+   "$([ -n "$EXP" ] && [ -n "$GOT" ] && [ $((GOT - EXP)) -le 1 ] && [ $((GOT - EXP)) -ge -1 ] && echo 1)" "tooltip: $T1 | pss ${EXP:-?} kB"
+xdotool mousemove 3 3; timeout 0.8 tail -f /dev/null
+ok "4q. ...and it hides when the mouse leaves, as on Chromium" "$([ "$(tip)" = '""' ] && echo 1)" "$(tip)"
 # ---- (12.3c) a second Oracle window asked for from inside Oracle (a link opened in a new window, Ctrl+N: the page's browser()) is a
 #      window of its own, of the same Chromium, as on Standard (not a second window inside Oracle's page)
 ev $PG 'webOpen("http://127.0.0.1:8333/up.html"),1' one >/dev/null
