@@ -17,7 +17,7 @@ awk '/^# ---- 1.6.3 \(docs\/plan-1.6.3.md Part 13, item 6/{f=1} /^# ---- new boo
 awk '/^# ---- which system to start/{f=1} /^# the media check/{f=0} f' "$IN" > $W/ch.sh
 # (1.6.4 Part 4, step 1: the choice of system calls the start-up's praw and ho_initrd, the encrypted data partition's raw device and the
 #  handover's extra initramfs: taken from the start-up as they are)
-{ grep -E '^praw\(\) \{' "$IN"; awk '/^ho_initrd\(\) \{/{f=1} f{print} f&&/; }$/{exit}' "$IN"; } > $W/cr.sh
+{ grep -E '^(praw|med_nc)\(\) \{' "$IN"; awk '/^ho_initrd\(\) \{/{f=1} f{print} f&&/; }$/{exit}' "$IN"; } > $W/cr.sh
 ok "1. the watchdog and the choice of system are the start-up's" "$(grep -q '^own_build() {' $W/wd.sh && grep -q '^start_here() {' $W/wd.sh && grep -q 'rudolf-kexec' $W/ch.sh && echo 1)"
 mkdir -p $W/bin
 printf '#!/bin/sh\ncase "$1" in -v) echo "#1 SMP PREEMPT_DYNAMIC Sun Nov 30 02:20:18 UTC 2026";; -r) echo "6.18.9-rudolf";; esac\n' > $W/bin/uname; chmod +x $W/bin/uname
