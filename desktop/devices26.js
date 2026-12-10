@@ -31,6 +31,9 @@ function devEvent(v) {
     else if (v.a == 'eject') notify('⏏ ' + name + ' can be removed', 'It is safe to unplug it now.', {app: 'Devices', toast: 4000});
     else notify(name + ' was removed', 'Next time, use ⏏ Eject in File Explorer first so no file is left half-written.', {app: 'Devices', quiet: true, toast: 6000, snd: 'usbout'});
     dispatchEvent(new CustomEvent('rudolf-drive', {detail: v}));
+  } else if (v.t == 'disc') {
+    /* 1.6.4 (Part 18, item 3): a disc going in or out, with its kind, its name and its mount point (discau164.js's AutoPlay) */
+    dispatchEvent(new CustomEvent('rudolf-disc', {detail: v}));
   } else if (v.t == 'usb') {
     const ic = DEV_ICON[v.kind] || '🔌';
     if (v.a == 'add') notify(ic + ' ' + v.kind + ' connected', v.name + (v.driver ? '' : ' — Rudolf OS has no driver for this device yet, so it may not work.'), {app: 'Devices', kind: v.driver ? 'info' : 'warn', snd: 'usbin'});
@@ -61,11 +64,14 @@ function devPanel(c) {
     let tb = null; try { tb = await rd('tb') } catch (e) {}
     const uns = un ? (un.length ? `<table class='dvt dvun' style='width:100%;border-collapse:collapse'>${un.map(v => `<tr><td style='width:28px'>${DEV_ICON[v.kind] || '🧩'}</td><td><b>${devEsc(v.name)}</b><br><small>${devEsc(v.kind)} · ${devEsc(DEV_BUS[v.bus] || v.bus)} ${devEsc(v.id)} · <span style="color:#b45309">no driver yet</span></small></td><td></td></tr>`).join('')}</table>`
       : `<div class='msg dvun'>Every device in this computer has a driver.</div>`) : '';
-    box.innerHTML = sec('Drives and SD cards', drives) + sec('USB devices', usb) + (typeof tbSection == 'function' ? tbSection(tb) : '') + sec('Keyboards, mice and touchpads', inp)
+    box.innerHTML = sec('Drives and SD cards', drives) + sec('USB devices', usb) + (typeof tbSection == 'function' ? tbSection(tb) : '') + sec('Keyboards, mice and touchpads', inp) + (typeof discAutoSec == 'function' ? discAutoSec() : '')
       + (un ? `<h4 style='margin:12px 0 4px'>Not supported yet</h4><p class='msg' style='margin:0 0 4px'>Parts of this computer that Rudolf OS has no driver for yet. Report a problem (Settings › Security) includes this list, so it can be added.</p>` + uns : '');
     box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const v = d.drives.find(x => x.dev == b.dataset.open); v && devOpenDrive(v) });
     box.querySelectorAll('[data-eject]').forEach(b => b.onclick = async () => { b.disabled = true; try { await rdPost('eject?dev=' + b.dataset.eject); setTimeout(draw, 800) } catch (e) { b.disabled = false; notify('Eject', e.message, {kind: 'error'}) } });
     if (typeof tbWire == 'function') tbWire(box, draw);
+    if (typeof discAutoWire == 'function') discAutoWire(box);   /* (1.6.4 Part 18, item 3: Settings › Devices › AutoPlay) */
+    /* (the page is drawn after Settings' search has looked at it: AutoPlay's rows are given to it again, so they can be found) */
+    if (typeof discAutoSec == 'function' && typeof ssHarvest == 'function') try { ssHarvest('devs', box) } catch (e) {}
     box.querySelectorAll('[data-mouse]').forEach(b => b.onclick = () => { const W = c.closest('.win'); const n = W && W.querySelector(".sn div[data-k='mouse']"); n && n.click() });
   };
   c.querySelector('.dvr').onclick = draw;

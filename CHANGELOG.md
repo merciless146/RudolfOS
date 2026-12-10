@@ -7,6 +7,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- New: **AutoPlay: a disc going in is recognized, and the app that fits it is offered** (1.6.4 Part 18, item 3; the HP
+  desktop's report). A DVD-Video (its VIDEO_TS) and an audio CD (its CD-DA tracks) are told by their kind, and a disc with
+  files is looked at one folder deep and told as a disc of pictures, of music, of videos or another data disc. A prompt then
+  offers the apps that fit it — the Media Player on the disc for a DVD or a CD, File Explorer on the disc for the others —
+  with **Always do this** saving the choice for that kind with the account. Settings › Devices › AutoPlay lists every kind
+  with Ask me (what happens until it is changed), the app, or Do nothing, and Settings' search finds it. Nothing is opened
+  until the person chooses, and a blank disc, an empty drive or a disc Rudolf OS can read neither way is not asked about.
+  No new request: rudolfd's `discs` and `fs/list`. Tests: `iso/qt/shell2/disc164ap_t.js` (page, 24) and the Discs check's
+  QEMU step h (the prompt on the running desktop).
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had

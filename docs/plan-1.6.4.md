@@ -1633,6 +1633,17 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
 3. **Insert, recognize, offer (Freebuff; Claude reviews):** on a disc going in, its kind is told (DVD-Video: `VIDEO_TS`;
    audio CD: CD-DA tracks, no filesystem; a disc of pictures, music or videos; another data disc) and an AutoPlay prompt
    offers the fitting app, with "Always do this", kept per account in Settings › Devices › AutoPlay (default: Ask).
+   **Built** (branch `fb-disc164-autoplay`, Freebuff, 2026-12-10): `desktop/discau164.js`. devices26.js passes devplug's disc
+   events on as `rudolf-disc`, and the module tells the kind — a data disc is looked at one folder deep with rudolfd's
+   `fs/list` (read-only) and told as a disc of pictures, of music, of videos or another data disc — then shows a prompt
+   ("“HOMEMOVIE” is a DVD-Video disc. What would you like to do?"): the Media Player on the disc for a DVD-Video (Play the DVD)
+   and an audio CD (Play the CD), File Explorer on the disc (read-only) for the others, and Do nothing. "Always do this"
+   keeps the choice for that kind in the account's own settings (`S.autoplay`), Ask being the default; Settings › Devices ›
+   AutoPlay has a row per kind (Ask me, the app, Do nothing), applied at once and found by Settings' search (the index is
+   regenerated). Nothing is opened before a choice; a blank disc, an empty drive and a disc read neither way are not asked
+   about; a disc told twice while it settles is asked about once. No new request. Tests: `disc164ap_t.js` (Chromium, 24) and
+   `discs164_q.py` step h (the prompt on the running desktop, through `cdp-eval`: the data CD and the DVD-Video put in while
+   it runs, the app opened, "Always do this" kept).
 4. **Playing (Claude, then Freebuff for the player's controls):** a confined reader (`rudolf-discread`) reads the disc with
    libdvdread and libdvdnav (Debian's, in the image) and paranoia for audio CDs. It has no network, sees only the drive
    rudolfd hands it, and gives the media player a stream. Chromium cannot decode a DVD's MPEG-2 video or its AC-3 sound, so
