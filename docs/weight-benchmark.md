@@ -71,44 +71,47 @@ way its QEMU tests read it, over the serial console (`MemTotal` − `MemAvailabl
 
 ## The numbers
 
-The workflow's run 48611416142 on 2026-12-10 (branch `fb-weight164`), every system measured on the runner's KVM at
-the machine above. This is the first run that measured all eleven: one run, so the "run it twice" comparison below is
-still to come.
+The workflow's run 48647706063 on 2026-12-10 (branch `fb-weight164`), every system measured on the runner's KVM at the
+machine above: eleven jobs, one table, no gaps in the method.
 
 | System | ISO MB | System image, compressed MB | unpacked MB | Idle used MB | Idle used without cache MB | Idle CPU % |
 |---|---|---|---|---|---|---|
-| antiX 26.1 (full) | 2453 | — | — | 413 | 203 | 3 |
-| Lubuntu 26.04.1 LTS | 3928 | 1691 | 4311 | 620 | 377 | 1 |
-| Linux Mint 22.3 Xfce | 3034 | 2575 | 7070 | 777 | 532 | 0 |
-| Linux Mint 22.3 Cinnamon | 3092 | 2633 | 7322 | 953 | 693 | 0 |
-| Xubuntu 26.04.1 LTS | 5186 | 2080 | 5234 | 1032 | 780 | 1 |
-| Zorin OS 18.1 Lite | 3981 | 3059 | 6864 | 1206 | 495 | 6 |
-| Ubuntu Desktop 26.04.1 LTS | 6482 | — | — | 1507 | 1190 | 1 |
-| Zorin OS 18.1 Core | 3909 | 2989 | 6903 | 1558 | 840 | 186 |
-| Rudolf OS 1.6.3, Lite | — (no ISO) | 655 | 2007 | 800 * | 477 * | see below |
-| Rudolf OS 1.6.3, Native | — (no ISO) | 655 | 2007 | 793 * | 471 * | see below |
-| Rudolf OS 1.6.3, Chromium (Standard) | — (no ISO) | 655 | 2007 | 802 * | 480 * | see below |
+| antiX 26.1 (full) | 2453 | — | — | 457 | 258 | 4 |
+| Lubuntu 26.04.1 LTS | 3928 | 1691 | 4311 | 601 | 358 | 0 |
+| Linux Mint 22.3 Xfce | 3034 | 2575 | 7070 | 761 | 517 | 0 |
+| Linux Mint 22.3 Cinnamon | 3092 | 2633 | 7322 | 953 | 694 | 0 |
+| Xubuntu 26.04.1 LTS | 5186 | 2080 | 5234 | 1027 | 776 | 1 |
+| Zorin OS 18.1 Lite | 3981 | 3059 | 6864 | 1215 | 505 | 6 |
+| Ubuntu Desktop 26.04.1 LTS | 6482 | — | — | 1474 | 1160 | 0 |
+| Zorin OS 18.1 Core | 3909 | 2989 | 6903 | 1555 | 837 | 183 |
+| Rudolf OS 1.6.3, Lite | — (no ISO) | 655 | 2007 | 806 * | 484 * | 198 |
+| Rudolf OS 1.6.3, Native | — (no ISO) | 655 | 2007 | 807 * | 485 * | 196 |
+| Rudolf OS 1.6.3, Chromium (Standard) | — (no ISO) | 655 | 2007 | 809 * | 487 * | 184 |
 
 \* Rudolf OS's figure is `/proc/meminfo` over the serial console, not the balloon (its kernel has no virtio-balloon
-statistics); the other systems' figures are the balloon's. Its idle CPU is not in this run's table because the sample
-then sat on the balloon's path, which its kernel never reaches. The script now gives it to every system the same way —
-the QEMU process's time over the samples' own two-minute window, whatever the memory method, and a peer whose balloon
-never answers keeps its CPU too — so the next run's three Rudolf rows have it like the others.
+statistics); the other systems' figures are the balloon's. Its three rows have their idle CPU now, by the same method
+as every other row's: the QEMU process's time over the samples' own window.
 
 **What the table cannot say.** antiX's ISO holds no squashfs image (its system is a compression of another kind), so
 its two image figures are absent rather than guessed. Ubuntu Desktop's row is the one wrong figure: `weight_q.py`
 takes the largest squashfs it finds in an ISO by its own size table, and Ubuntu's ISO holds eighteen, the largest
-reported 16.9 MB — not its system. That is the tool's limit, written here rather than hidden. And Zorin OS 18.1
-Core's 186 % of one vCPU is not an idle figure anyone expected: under KVM the live session was busy in the two minutes
-the samples were taken (its packages' first start). It is reported as measured; the second run says whether it
-repeats.
+reported 16.9 MB — not its system. That is the tool's limit, written here rather than hidden.
+
+**The idle CPU is not always small.** Ten of the eleven rows are 0 to 6 % of one vCPU. Two are not: **Zorin OS 18.1
+Core, 183 %** — and the run before it measured 186 %, so it is what this live session does in its first minutes, not
+one sample's accident — and **all three Rudolf OS desktops, 184 to 198 %**, about two of the machine's two vCPUs,
+whatever the desktop engine (Chromium, Native, Lite). Both figures are reported as measured. This page does not
+explain them: an idle figure that busy is either the system's own work after its start-up or something in the
+measurement, and saying which is a run of its own.
 
 Rudolf OS publishes no ISO: it is a kernel and four squashfs layers (`vmlinuz`, `base.sfs`, `chromium.sfs`,
 `desktop.sfs`, `modules.sfs`), 655 MB compressed and 2007 MB unpacked, and it starts from a small drive holding
 them. Its rows are therefore the only ones whose "ISO MB" is empty by nature, and the only ones started from a drive.
 
-**Run it twice.** The doc's rule stands: a system whose two runs differ by more than 10 % is said so here rather than
-picked from. This page has one run; the second is the next thing the workflow is for.
+**Run it twice.** Two runs now stand behind these rows (48611416142 and 48647706063, both 2026-12-10). Nine systems
+differ by less than 10 % between them. **antiX does not**: 413 MB then 457 MB used (+10.7 %), and 203 MB then 258 MB
+without cache (+27 %). Its row is not picked from the two — it is the newer run, and the difference is said here
+because the rule says so. Rudolf OS's three rows moved by 2 % or less.
 
 ## Published minimums, beside what was measured
 
