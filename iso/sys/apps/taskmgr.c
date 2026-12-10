@@ -3,7 +3,7 @@
  * The web Task Manager (desktop/tm26.js, tmtop57.js, apps57.js's tmApps57, tools56.js's Developer Console) as a program of its own:
  * every tab (Apps, Processes, Performance, System, Hardware, Startup), column, sort, search box, action and footer button, from the
  * same rudolfd requests (stats, processes, net, system, memory/breakdown, apps/running, proc/end, service/restart, memory/dropcache,
- * apps/end, apps/kill...), drawn in the page's look. Started by rudolf-native for Task Manager on the native desktop (the start menu,
+ * apps/end...), drawn in the page's look. Started by rudolf-native for Task Manager on the native desktop (the start menu,
  * the pins, the taskbar's right-click, Ctrl+Shift+Esc and Ctrl+Alt+Del); Chromium and Lite keep their web Task Manager.
  *   rudolf-taskmgr [--urgent]       (--urgent: Ctrl+Alt+Del's, above every window, the desktop's processes first while it is open)
  * Built with librudolf-ui (iso/sys/ui/build.sh WORK OUT taskmgr). Its test: iso/qt/native/taskmgr_t.sh.
@@ -268,8 +268,10 @@ static void app57_btn(long id, int which, void *d)
 	if (which % 16 == 0) { snprintf(p, sizeof p, "/api/apps/end?id=%s", e); char *out = NULL; int c = rui_http("POST", p, NULL, 0, &out, NULL); RuiJ *j = out ? rui_jparse(out) : NULL;
 		char t[200]; if (c == 200) { snprintf(t, sizeof t, "%s was ended", n); rui_notify(t, rui_jbool(j, "forced") ? "It did not quit when asked, so it was stopped." : "", 0); } else { snprintf(t, sizeof t, "%s was not ended", n); rui_notify(t, js(j, "error"), 1); }
 		rui_jfree(j); g_free(out); act_note("apps/end %s %d", js(x, "id"), c); }
-	else { snprintf(p, sizeof p, "/api/apps/kill?id=%s", e); char *out = NULL; int c = rui_http("POST", p, NULL, 0, &out, NULL); char t[200];
-		snprintf(t, sizeof t, c == 200 ? "%s was force quit" : "%s could not be force quit", n); rui_notify(t, "", c != 200); g_free(out); act_note("apps/kill %s %d", js(x, "id"), c); }
+	/* (1.6.4: Force quit asks apps/end with force=1 for the app, as the page's own Force quit does (apps57.js, forceQuit57). apps/kill
+	   takes a WINDOW's id (`win`), so asking it with an app's id was refused (400) and nothing was force quit.) */
+	else { snprintf(p, sizeof p, "/api/apps/end?id=%s&force=1", e); char *out = NULL; int c = rui_http("POST", p, NULL, 0, &out, NULL); char t[200];
+		snprintf(t, sizeof t, c == 200 ? "%s was force quit" : "%s could not be force quit", n); rui_notify(t, "", c != 200); g_free(out); act_note("apps/end %s force %d", js(x, "id"), c); }
 	g_free(e); g_free(n); g_timeout_add(300, (GSourceFunc)(void (*)(void))sample, NULL);
 }
 static void draw_apps(void)

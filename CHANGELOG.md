@@ -10,7 +10,9 @@ Summary: Security hardening: every check run each week and before each beta, a p
 - Tests: **the native portal check's force-quit case, back** (the five native QEMU checks repaired after 1.6.3 Part 3 made
   Task Manager and Settings native programs). It ended the stand-in app through the page's Task Manager, which the native desktop no
   longer has, so the case got NO WINDOW. It now presses the native Task Manager's own **Force quit** in its Apps tab: the same
-  rudolfd request the page's Force quit made (apps/kill), and no administrator's permission. That tab's state file names the apps
+  request the page's Force quit makes (apps/end with force=1 for the app, as `apps57.js`'s `forceQuit57` does), and no administrator's
+  permission. It asked `apps/kill`, which takes a window's id, with an app's id: rudolfd answered 400 and nothing was ended. That is
+  fixed here too, so the button ends the app. That tab's state file names the apps
   that run and where each one's End and Force quit are (`iso/sys/apps/taskmgr.c`, under `RUDOLF_TM_STATE` only). The check builds
   this tree's `rudolf-taskmgr` into its fix disk and puts it in place in the guest, as `vivo-qemu-check` does for `rudolf-settings`.
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
