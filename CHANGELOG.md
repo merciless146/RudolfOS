@@ -7,6 +7,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Settings › Devices: **Start-up and Recovery**, on the page and Native (1.6.4 Part 13, item 3). It says where the firmware
+  stands: Secure Boot on, off (with the firmware's setup as the way back) or in Setup Mode; Rudolf OS's key enrolled or not (with
+  Prepare Secure Boot and then MokManager for what the desktop cannot do alone); Recovery the official one or not (with Put back
+  the official start-up files); and the drive's start-up files against the firmware's own lists now: not revoked, or which one is
+  revoked and why, or **cannot tell** — never shown as safe when a list could not be read. A firmware update's own lines follow
+  it, saying what the first start after it found and put back. "Check an update file…" checks a revocation update before it is
+  applied: a `.sbat` or `.txt` file is shim's SBAT level, anything else a dbx list, and the answer is "Allowed: …" or
+  "Refused: …" with rudolfd's why.
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had
