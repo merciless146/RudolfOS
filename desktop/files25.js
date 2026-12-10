@@ -115,7 +115,7 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
       d.title=(dr.model||'Disc drive')+(dr.usb?' (USB)':'')+(dr.boot?' — the disc Rudolf OS started from':k=='none'?' — no disc in it':'');
       if(dr.boot)return;   /* (the disc Rudolf OS started from is never ejected: devplug refuses it) */
       const ej=document.createElement('button');ej.className='xej';ej.textContent='⏏';ej.title='Eject the disc from '+(dr.model||dr.dev);ej.setAttribute('aria-label',ej.title);ej.style.cssText='margin-left:auto;border:0;background:none;cursor:pointer;padding:0 4px';
-      const eject=async()=>{try{await rdPost('eject?dev='+dr.dev);say('The disc is coming out of '+(dr.model||dr.dev)+'.');setTimeout(()=>{if(W.el.isConnected)drawSide()},1500)}catch(er){say(er.message,true)}};
+      const eject=async()=>{try{await rdPost('eject?dev='+dr.dev);say('The disc is coming out of '+(dr.model||dr.dev)+'.');W.__statHold=Date.now()+4000;setTimeout(()=>{if(W.el.isConnected)drawSide()},1500)}catch(er){say(er.message,true)}};
       ej.onclick=e=>{e.stopPropagation();eject()};
       d.style.display='flex';d.appendChild(ej);
       d.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[['Open',act,true,{icon:'📂'}],['Eject',eject,true,{icon:'⏏'}]],{title:lab})}
@@ -317,7 +317,8 @@ function wire(pn,el,r){const k=pkey(r.p);
   else if(typeof v=='string'&&!v.startsWith('data:')&&!v.startsWith('rudolfrom:')&&!v.startsWith('rudolfdisk:')){const pre=document.createElement('pre');pre.textContent=v.slice(0,4000)+(v.length>4000?'\n…':'');prevEl.appendChild(pre)}
   else{const d=document.createElement('div');d.textContent=fType(p.at(-1),v);prevEl.appendChild(d)}
   const m=fileMeta(p);const inf=document.createElement('div');inf.className='xpinf';inf.textContent=`${fmtB(sizeOf(v))}${m&&m.m?' · modified '+new Date(m.m).toLocaleString():''}`;prevEl.appendChild(inf)}
- function updStat(){const pn=P();if(pn.remote)return;const n=rowsFor(pn).length;storageInfo().then(si=>{say(`${n} item(s)${pn.sel.size?' · '+pn.sel.size+' selected':''}  ·  Storage: ${fmtB(si.used)}${si.quota?' of '+fmtB(si.quota):''} used`)})}
+ function updStat(){const pn=P();if(pn.remote)return;if(W.__statHold&&Date.now()<W.__statHold)return;   /* (a line just said, Eject's, is kept a moment: the redraw its event brings does not overwrite it) */
+ const n=rowsFor(pn).length;storageInfo().then(si=>{say(`${n} item(s)${pn.sel.size?' · '+pn.sel.size+' selected':''}  ·  Storage: ${fmtB(si.used)}${si.quota?' of '+fmtB(si.quota):''} used`)})}
  /* ---- uploads ---- */
  async function uploadFiles(fl){const pn=P();if(pn.remote)return remoteUploadFiles(pn,fl);if(pn.special)return;if(!await needWrite(pn.path))return;let ok=0;const d=node(pn.path);
   for(const f of fl){const mmb=window.__mm&&mmBin(f.name);if(f.size>64*1048576&&!mmb){say(f.name+' is larger than 64 MB and was skipped.',true);continue}const nm=f.name.toUpperCase().replace(/[\\\/:*?"<>|]/g,'_').slice(0,60);
