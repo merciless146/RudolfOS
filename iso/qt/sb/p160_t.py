@@ -11,7 +11,8 @@
 #      force-quit while its prompt waits, started again, asked again
 #   N. Native: launched from the start menu (as the owner did); with no app window open: the prompt on the screen above everything
 #      within 2 s, typed into (the keyboard is the prompt's), the app gets its keyring; the file dialog, once, on top; the link in
-#      Oracle's window; force-quit from Task Manager (Ctrl+Alt+Del) while its prompt waits: the prompt goes; started again from the
+#      Oracle's window; force-quit from Task Manager (Ctrl+Alt+Del) while its prompt waits: the prompt goes (Task Manager is the
+#      native program since 1.6.3 Part 3: its Apps tab's own Force quit, by its state file's places); started again from the
 #      start menu, it opens and asks again; with two app windows open (Notepad, Calculator): its dialog once, by none of them
 #   P160_FIX=DIR python3 p160_t.py REL-DIR   (SB_PARTS, QEMU, QEMU_ACCEL as for t160; root)
 #   DIR: portalstand and repo/ (the stand-in Flatpak, always); rudolf-native, index.html, rudolf-portal (this tree's, when fixing)
@@ -230,8 +231,8 @@ try:
     o = sh("for i in $(seq 1 60); do pgrep -f /usr/bin/rudolf-native >/dev/null && break; sleep 3; done; cat /run/rudolf/desktop-engine", 240)
     ok('N0b. the Native desktop runs', 'native' in o, o)
     o = sh(APPLY + "; X=/run/p160x; if [ -f /tmp/fx/rudolf-native ]; then cp /tmp/fx/rudolf-native $X/rn.real; else cp /usr/bin/rudolf-native $X/rn.real; fi; chmod 755 $X/rn.real; "
-           "printf '#!/bin/sh\\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval\\nexec /run/p160x/rn.real \"$@\"\\n' > $X/rn; chmod 755 $X/rn; mount --bind $X/rn /usr/bin/rudolf-native; "
-           "rm -f /tmp/teval /tmp/teval.out; mkfifo -m 666 /tmp/teval; "
+           "printf '#!/bin/sh\\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval RUDOLF_TM_STATE=/tmp/tmstate\\nexec /run/p160x/rn.real \"$@\"\\n' > $X/rn; chmod 755 $X/rn; mount --bind $X/rn /usr/bin/rudolf-native; "
+           "rm -f /tmp/teval /tmp/teval.out /tmp/tmstate; mkfifo -m 666 /tmp/teval; "
            "P0=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk'); kill $P0; sleep 3; kill -9 $P0 2>/dev/null; for i in $(seq 1 90); do [ -s /tmp/nstate ] && break; sleep 2; done; head -3 /tmp/nstate", 300)
     state = lambda: sh("cat /tmp/nstate", 30, False)
     def st_get(st, k):
@@ -306,16 +307,42 @@ try:
     for _ in range(30):
         time.sleep(1); st = state()
         if re.search(r'^client .* focus=1 app=taskmgr ', st, re.M): tm = True; break
-    # (Task Manager's own Force quit, as its button does; an async answer is kept in the page and read after)
-    tev('taskmgr', f"(()=>{{window.__fq='…';(async()=>{{const l=await apps57();if(!l)return 'Task Manager has no list of running apps (apps57: null)';const x=l.find(a=>a.id=='flatpak:{APP}');if(!x)return 'not listed: '+JSON.stringify(l).slice(0,300);return String(await forceQuit57(x,'PortalStand'))}})().then(v=>window.__fq=v,e=>window.__fq='ERR '+e.message);return 1}})()", 20)
-    r = ''
-    for _ in range(10):
-        time.sleep(2); r = tev('taskmgr', "String(window.__fq)", 20)
-        if r != '…': break
+    # (1.6.3 Part 3: Task Manager is the native program rudolf-taskmgr, not a page window. Its Apps tab lists the apps that run
+    #  (the page's apps57 list, POST apps/running) with each one's End and Force quit; its state file (RUDOLF_TM_STATE) says which
+    #  row is which app and where its two buttons are, in the screen's own places. Force quit asks rudolfd's apps/kill, as the page's
+    #  forceQuit57 did, and asks no administrator. Its row may be below the fold: scrolled to, as a person would.)
+    TM = lambda: sh("cat /tmp/tmstate 2>/dev/null", 30, False)
+    def tmrect(t, name):
+        m = re.search(rf'^rect {re.escape(name)} (\d+) (\d+) (\d+) (\d+)$', t, re.M)
+        return (int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2) if m else None
+    row = None
+    for _ in range(15):
+        m = re.search(rf'^app (\d+) \S+ [^ ]* flatpak:{re.escape(APP)}$', TM(), re.M)
+        if m: row = int(m.group(1)); break
+        time.sleep(2)
+    q = None; shown = False
+    for _ in range(12):
+        t_ = TM(); m = re.search(r'^rect body (\d+) (\d+) (\d+) (\d+)$', t_, re.M); b = [int(x) for x in m.groups()] if m else None
+        q = tmrect(t_, f'app-quit{row}') if row is not None else None
+        shown = bool(q and b and b[0] <= q[0] < b[0] + b[2] and b[1] <= q[1] < b[1] + b[3])
+        if shown: break
+        if b: g.q.move(b[0] + b[2] // 2, b[1] + b[3] // 2, SW, SH); g.q.click('wheel-down')
+        time.sleep(1)
+    if shown: at(*q)   # (never a click outside its window: that would press something else)
+    time.sleep(1)
+    r = 'no row' if row is None else 'no answer'
+    for _ in range(15):
+        time.sleep(2); m = re.search(rf'^act apps/kill flatpak:{re.escape(APP)} (\d+)$', TM(), re.M)
+        if m: r = 'true' if m.group(1) == '200' else 'status ' + m.group(1); break
     time.sleep(8); st = state(); reqs = sh("ls /run/rudolf/portal/req/ 2>/dev/null; pgrep -f 'portalstand app' || echo none", 30, False)
     vm.shot('p160n-forcequit')
-    ok('N7. Native: Task Manager (Ctrl+Alt+Del) force-quits it while its prompt waits: the app ends, its prompt goes', tm and r == 'true' and not re.search(rf'^ontop {PG}$', st, re.M) and 'none' in reqs and not re.search(r'^k', reqs, re.M), [tm, r, reqs, [l for l in st.split('\n') if l.startswith('ontop')]])
-    tev('taskmgr', "(()=>{window.__oneAppClose();return 1})()", 10); time.sleep(4)
+    ok('N7. Native: Task Manager (Ctrl+Alt+Del) force-quits it while its prompt waits: the app ends, its prompt goes', tm and r == 'true' and not re.search(rf'^ontop {PG}$', st, re.M) and 'none' in reqs and not re.search(r'^k', reqs, re.M), [tm, r, reqs, [l for l in st.split('\n') if l.startswith('ontop')], q, row])
+    # (asked for again it comes forward in its one window; Alt+F4 is the shell's close for the window in front)
+    g.q.key('ctrl', 'alt', 'delete'); time.sleep(2); g.q.key('alt', 'f4'); closed = False
+    for _ in range(15):
+        time.sleep(1)
+        if not re.search(r'^client .* app=taskmgr ', state(), re.M): closed = True; break
+    if not closed: out('the native Task Manager did not close with Alt+F4:', [l for l in state().split('\n') if 'taskmgr' in l])
     cmd_file(sh, dd, h, ['keyring AgainN pw-n3']); n0 = started(app_log(sh, dd))
     s1, lg = menu_launch('PortalStand', r' started \d+', n0 + 1)
     ok('N8. Native: after the force-quit it opens again from the start menu', s1, lg[-400:])
