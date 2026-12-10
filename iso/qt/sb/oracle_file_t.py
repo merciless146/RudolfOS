@@ -105,6 +105,21 @@ def drawn(png, o):
 def checks(js, sh, vm, g, DOCS, ph, ok):
     PAGES = ['file:///C:/README.TXT', 'file:///C:/WELCOME.HTM', f'file:///{DOCS}/CALL-TEST.HTML', 'about:oracle', 'about:files?p=C:']
     blank, opened, n = [], [], 0
+    # (diagnosis) every sandboxed frame's loads: when, its size and whether it was shown then
+    js("(()=>{if(window.__ofrOn)return 1;window.__ofrOn=1;document.addEventListener('load',e=>{const f=e.target;if(!f||f.tagName!='IFRAME')return;const r=f.getBoundingClientRect();(f.__ofr=f.__ofr||[]).push([Math.round(performance.now()),Math.round(r.width),Math.round(r.height),f.style.display,getComputedStyle(f).visibility,document.visibilityState,!!f.offsetParent])},true);return 1})()", 30)
+    def diag(o, png, d, tag):
+        info = js("JSON.stringify((()=>{const W=wins.filter(w=>w.body&&w.body.querySelector('.otabs')).pop();const fr=[...W.body.querySelectorAll('.fh iframe')].find(f=>f.style.display=='block');const r=fr.getBoundingClientRect();return{now:Math.round(performance.now()),loads:fr.__ofr||null,size:[Math.round(r.width),Math.round(r.height)],src:(fr.getAttribute('src')||'').slice(0,60),srcdoc:(fr.getAttribute('srcdoc')||'').length,frames:W.body.querySelectorAll('.fh iframe').length,mw:fr.getAttribute('marginwidth')}})())", 30)
+        out('DIAG blank', tag, d, info)
+        steps = [('refresh', "(()=>{const W=wins.filter(w=>w.body&&w.body.querySelector('.otabs')).pop();const fr=[...W.body.querySelectorAll('.fh iframe')].find(f=>f.style.display=='block');frameOwnerRefresh(fr);return 1})()"),
+                 ('resize', "(()=>{const W=wins.filter(w=>w.body&&w.body.querySelector('.otabs')).pop();const fr=[...W.body.querySelectorAll('.fh iframe')].find(f=>f.style.display=='block');const w=fr.style.width;fr.style.width='calc(100% - 1px)';setTimeout(()=>{fr.style.width=w},300);return 1})()"),
+                 ('reload', "(()=>{const W=wins.filter(w=>w.body&&w.body.querySelector('.otabs')).pop();const fr=[...W.body.querySelectorAll('.fh iframe')].find(f=>f.style.display=='block');if(fr.hasAttribute('srcdoc')){const v=fr.getAttribute('srcdoc');fr.setAttribute('srcdoc',v+' ')}else fr.src=fr.src;return 1})()")]
+        for name, c in steps:
+            js(c, 30); time.sleep(6)
+            try: o2 = json.loads(js(FRAME, 30))
+            except Exception: o2 = o
+            p2 = vm.shot(f'{tag}_{name}'); d2 = drawn(p2, o2) if 'rect' in o2 else -1
+            out('DIAG after', name, d2)
+            if d2 >= 0.005: break
     for k in range(ROUNDS):
         for same in (False, True):
             if same: js("(()=>{wins.slice().forEach(w=>{if(w.body&&w.body.querySelector('.otabs'))w.close()});UNL();browser('about:home');return 1})()", 30); time.sleep(3)
@@ -133,7 +148,9 @@ def checks(js, sh, vm, g, DOCS, ph, ok):
                     blank.append([k, same, u, o]); continue
                 if k == 0 and not same and PAGES.index(u) < 2:
                     from PIL import Image; out('screen', Image.open(png).size, 'page', o['iw'], o['ih'], 'frame', [round(v) for v in o['rect']], 'on top:', o.get('top')); out(sketch(png))
-                if d < 0.005 or o.get('top') != 'frame': blank.append([k, same, u, d, o.get('top')])
+                if d < 0.005 or o.get('top') != 'frame':
+                    blank.append([k, same, u, d, o.get('top')])
+                    if o.get('top') == 'frame': diag(o, png, d, f'{ph[0]}r{k}{"s" if same else "f"}_{PAGES.index(u)}')
                 if not (o.get('sb') == 'allow-scripts' and o.get('cd')): opened.append([u, o])
                 out(f'{k} {"same window" if same else "fresh window"} {u}: {d} ({o.get("t")})')
     ok(f'{ph}a. Oracle\'s pages are drawn, never a blank white page ({n} pages: README.TXT, WELCOME.HTM, an .HTML file from File Explorer, about:oracle, about:files; fresh windows and one window)', not blank, blank[:6])
