@@ -3,8 +3,10 @@
 # patterns and tones, authored with dvdauthor; a CD-DA image of generated tones). No copyrighted content anywhere.
 #   sh discmedia164.sh DIR    makes, in DIR:
 #     dvd.iso       a DVD-Video named HOMEMOVIE: title 1 (16:9, 6 s, chapters at 0, 2 and 4 s; audio 1 AC-3 English 440 Hz,
-#                   audio 2 MPEG French 880 Hz; a German subtitle track named, none drawn), title 2 (4:3, 4 s, colour bars,
-#                   AC-3 Spanish 660 Hz)
+#                   audio 2 MPEG French 880 Hz; a German subtitle track drawn with spumux: a FORCED subtitle from 0.5 to 1.5 s,
+#                   a white box at 60,60 (200x60), and an ordinary one from 3.0 to 4.0 s, a white box at 260,380 (200x60)),
+#                   title 2 (4:3, 4 s, INTERLACED: FFmpeg's test pattern scrolling 14 pixels a field, woven top field first, so
+#                   a frame not deinterlaced is combed; AC-3 Spanish 660 Hz)
 #     css.iso       the same with every video and audio packet marked scrambled (the PES scrambling bits), as a CSS disc
 #                   looks to a reader without libdvdcss: nothing is encrypted, so it stands for a protected disc in a test only
 #     bad.iso       the same with every cell's last sector 0xFFFFFFFF in its title sets' tables (a broken or hostile disc):
@@ -13,18 +15,39 @@
 #                   then 3 s of 500 Hz; cd.toc its table of contents (RUDOLF_DISCREAD_TOC's form), cd.cdtext its CD-Text packs
 #                   in hex (album "Test Tones" by "Rudolf CI"; track 1 "Kilohertz été", track 2 "Five Hundred", the
 #                   performer of track 2 a TAB: "the same as before"); t1.pcm and t2.pcm the tracks' own samples
-# Needs ffmpeg, dvdauthor, genisoimage and python3.
+# Needs ffmpeg, dvdauthor (and its spumux), genisoimage and python3.
 set -e
 D=$1; [ -n "$D" ] || { echo "usage: discmedia164.sh DIR"; exit 2; }
 mkdir -p "$D"; cd "$D"
-for t in ffmpeg dvdauthor genisoimage python3; do command -v $t >/dev/null || { echo "discmedia164: $t is missing"; exit 3; }; done
+for t in ffmpeg dvdauthor spumux genisoimage python3; do command -v $t >/dev/null || { echo "discmedia164: $t is missing"; exit 3; }; done
 export VIDEO_FORMAT=NTSC
 Q="-hide_banner -loglevel error -y"
 ffmpeg $Q -f lavfi -i testsrc=size=720x480:rate=30000/1001:duration=6 -f lavfi -i sine=frequency=440:sample_rate=48000:duration=6 \
 	-f lavfi -i sine=frequency=880:sample_rate=48000:duration=6 -map 0:v -map 1:a -map 2:a -target ntsc-dvd -aspect 16:9 \
 	-c:a:0 ac3 -b:a:0 192k -c:a:1 mp2 -b:a:1 192k t1.mpg
-ffmpeg $Q -f lavfi -i smptebars=size=720x480:rate=30000/1001:duration=4 -f lavfi -i sine=frequency=660:sample_rate=48000:duration=4 \
-	-target ntsc-dvd -aspect 4:3 t2.mpg
+ffmpeg $Q -f lavfi -i testsrc=size=720x480:rate=60000/1001:duration=4 -f lavfi -i sine=frequency=660:sample_rate=48000:duration=4 \
+	-vf "scroll=horizontal=0.02,tinterlace=mode=interleave_top,setfield=tff" -target ntsc-dvd -flags +ilme+ildct -top 1 -aspect 4:3 t2.mpg
+# title 1's subtitles: two pictures (a white box, the rest transparent; full-frame RGBA PNGs written here) put in by spumux
+python3 - <<'P'
+import struct, zlib
+def png(name, x0, y0, w, h):
+    W, H = 720, 480; rows = b''
+    for y in range(H):
+        r = bytearray(W * 4)
+        if y0 <= y < y0 + h:
+            for x in range(x0, x0 + w): r[4 * x:4 * x + 4] = b'\xff\xff\xff\xff'
+        rows += b'\0' + bytes(r)
+    ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    open(name, 'wb').write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', W, H, 8, 6, 0, 0, 0)) + ch(b'IDAT', zlib.compress(rows)) + ch(b'IEND', b''))
+png('subf.png', 60, 60, 200, 60); png('subn.png', 260, 380, 200, 60)
+P
+cat > subs.xml <<'X'
+<subpictures><stream>
+<spu start="00:00:00.50" end="00:00:01.50" image="subf.png" force="yes"/>
+<spu start="00:00:03.00" end="00:00:04.00" image="subn.png"/>
+</stream></subpictures>
+X
+spumux -s 0 subs.xml < t1.mpg > t1s.mpg 2>spumux.log || { cat spumux.log; exit 1; }; mv t1s.mpg t1.mpg
 cat > dvd.xml <<'E'
 <dvdauthor dest="dvd"><vmgm/>
 <titleset><titles><video aspect="16:9"/><audio lang="en"/><audio lang="fr"/><subpicture lang="de"/><pgc><vob file="t1.mpg" chapters="0,0:02,0:04"/></pgc></titles></titleset>

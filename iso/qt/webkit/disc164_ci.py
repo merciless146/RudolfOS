@@ -13,7 +13,7 @@ BIN = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.
 WWW = os.path.join(ROOT, 'iso/www'); PORT = 8777
 T = tempfile.mkdtemp(prefix='disc164-'); M = os.path.join(T, 'm'); RDR = os.path.join(T, 'discread')
 subprocess.run(['sh', os.path.join(ROOT, 'iso/qt/host/discmedia164.sh'), M], check=True, capture_output=True)
-LIBS = subprocess.run('pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample', shell=True, capture_output=True, text=True, check=True).stdout.split()
+LIBS = subprocess.run('pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample libavfilter', shell=True, capture_output=True, text=True, check=True).stdout.split()
 subprocess.run(['gcc', '-O2', '-o', RDR, os.path.join(ROOT, 'iso/sys/rudolf-discread.c')] + LIBS, check=True)
 CDENV = {'RUDOLF_DISCREAD_TOC': open(os.path.join(M, 'cd.toc')).read().strip(), 'RUDOLF_DISCREAD_CDTEXT': open(os.path.join(M, 'cd.cdtext')).read().strip()}
 IMG = {'dvd': 'dvd.iso', 'audio': 'cd.bin'}
@@ -35,14 +35,14 @@ window.__E=[];addEventListener('error',e=>__E.push(String(e.message)));addEventL
   const t1=await view();
   q('.mp-dmain').click();let v=null;
   try{await until(()=>{v=vs();return v&&v.t>1},25000)}catch(e){}v=vs();
-  const bar=q('.mp-discbar'),chs=bar?[...bar.querySelectorAll('.mp-dch option')].map(o=>o.value).join():'',aus=bar?[...bar.querySelectorAll('.mp-dau option')].map(o=>o.textContent).join('|'):'';
+  const bar=q('.mp-discbar'),chs=bar?[...bar.querySelectorAll('.mp-dch option')].map(o=>o.value).join():'',aus=bar?[...bar.querySelectorAll('.mp-dau option')].map(o=>o.textContent).join('|'):'',sbs=bar?[...bar.querySelectorAll('.mp-dsub option')].map(o=>o.textContent).join('|'):'';
   q('.mstop').click();await wait(300);
   await fetch('/setdisc?k=audio');const t2=await view();q('.mp-dmain').click();let a=null;
   try{await until(()=>{a=vs();return a&&a.tag=='AUDIO'&&a.t>.5},20000)}catch(e){}a=vs();
   const list=(q('.mp-list')||{}).innerText||'';let a2=null;
   try{await until(()=>{a2=vs();const on=q('.mp-it.on');return on&&/Five Hundred/.test(on.textContent)&&a2&&a2.t>.3},15000)}catch(e){}a2=vs();a2&&(a2.on=(q('.mp-it.on')||{}).textContent);
   q('.mstop').click();await fetch('/setdisc?k=dvd');
-  await post(tag,{t1,v,chs,aus,t2,a,a2,list,errs:__E.slice(0,5)})}
+  await post(tag,{t1,v,chs,aus,sbs,t2,a,a2,list,errs:__E.slice(0,5)})}
  addEventListener('load',async()=>{try{await until(()=>typeof discView=='function'&&typeof acctNew=='function',30000);
   if(!ONEAPP){svj('bd95setup',1);const o=document.getElementById('oobe');o&&o.remove();
    const a=await acctNew('Ann','pw-one','admin');ACCTS=[a];window.__sys=1;saveUser();USER=a;await userLogin(a,'pw-one');fsSave();fsFlush();await wait(1200);
@@ -69,7 +69,7 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.send(200, o) if o.startswith(b'{"ok":true') else self.send(409, '{"ok":false,"error":"the disc could not be read"}')
         if u == '/api/discs/link' and post:
             i = '%032x' % (len(LINKS) + 1)
-            LINKS[i] = (['play-cd', g('track')], 'audio/wav', ST['kind']) if g('track') else (['play-dvd', g('title'), g('chapter'), g('audio')], 'video/webm', ST['kind'])
+            LINKS[i] = (['play-cd', g('track')], 'audio/wav', ST['kind']) if g('track') else (['play-dvd', g('title'), g('chapter'), g('audio')] + ([g('subs')] if (g('subs') or '0') != '0' else []), 'video/webm', ST['kind'])
             ASKED.append('link ' + ' '.join(LINKS[i][0])); return self.send(200, json.dumps({'ok': True, 'url': '/dsc/' + i, 'type': LINKS[i][1]}))
         if u.startswith('/dsc/') and u[5:] in LINKS:
             args, ct, kind = LINKS[u[5:]]; rg = self.headers.get('range') or ''
@@ -121,7 +121,7 @@ def check(eng, r):
     ok(eng + ' 1. the DVD\'s titles listed (lengths, chapters, sound tracks)', 'Title 1 — 0:06' in (r.get('t1') or '') and 'English, AC-3 mono · French, MPEG stereo' in (r.get('t1') or ''), r.get('t1'))
     ok(eng + ' 2. its main title plays: the reader\'s WebM through GStreamer, the picture moving, the disc\'s size', v.get('tag') == 'VIDEO' and v.get('t', 0) > 1 and v.get('w', 0) >= 640 and v.get('h') == 480 and not v.get('err'), v)
     ok(eng + ' 3. the picture is the test pattern (drawn into a canvas: many colours)', isinstance(v.get('pix'), int) and v['pix'] >= 8, v.get('pix'))
-    ok(eng + ' 4. the disc bar: chapters 1 to 3, the two sound tracks', r.get('chs') == '1,2,3' and r.get('aus') == 'English, AC-3 mono|French, MPEG stereo', [r.get('chs'), r.get('aus')])
+    ok(eng + ' 4. the disc bar: chapters 1 to 3, the two sound tracks, the subtitles (Off, German)', r.get('chs') == '1,2,3' and r.get('aus') == 'English, AC-3 mono|French, MPEG stereo' and r.get('sbs') == 'Off|German', [r.get('chs'), r.get('aus'), r.get('sbs')])
     ok(eng + ' 5. the audio CD\'s tracks by their CD-Text names', '1. Kilohertz été' in (r.get('t2') or '') and '2. Five Hundred' in (r.get('t2') or ''), r.get('t2'))
     ok(eng + ' 6. track 1 plays (the reader\'s WAV)', a.get('tag') == 'AUDIO' and a.get('t', 0) > .5 and not a.get('err'), a)
     a2 = r.get('a2') or {}
