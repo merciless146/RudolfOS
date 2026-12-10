@@ -68,24 +68,42 @@ way its QEMU tests read it, over the serial console (`MemTotal` − `MemAvailabl
 
 ## The numbers
 
-| System | Version | ISO MB | System image, compressed MB | unpacked MB | Idle used MB | Idle used without cache MB |
+The workflow's run 48611416142 on 2026-12-10 (branch `fb-weight164`), every system measured on the runner's KVM at
+the machine above. This is the first run that measured all eleven: one run, so the "run it twice" comparison below is
+still to come.
+
+| System | ISO MB | System image, compressed MB | unpacked MB | Idle used MB | Idle used without cache MB | Idle CPU % |
 |---|---|---|---|---|---|---|
-| Rudolf OS, Chromium (Standard) | 1.6.3.261205 | — (no ISO) | 654.8 | 2005.3 | 708 * | 383 * |
-| Rudolf OS, Native | 1.6.3.261205 | — (no ISO) | 654.8 | 2005.3 | not measured | not measured |
-| Rudolf OS, Lite | 1.6.3.261205 | — (no ISO) | 654.8 | 2005.3 | not measured | not measured |
+| antiX 26.1 (full) | 2453 | — | — | 413 | 203 | 3 |
+| Lubuntu 26.04.1 LTS | 3928 | 1691 | 4311 | 620 | 377 | 1 |
+| Linux Mint 22.3 Xfce | 3034 | 2575 | 7070 | 777 | 532 | 0 |
+| Linux Mint 22.3 Cinnamon | 3092 | 2633 | 7322 | 953 | 693 | 0 |
+| Xubuntu 26.04.1 LTS | 5186 | 2080 | 5234 | 1032 | 780 | 1 |
+| Zorin OS 18.1 Lite | 3981 | 3059 | 6864 | 1206 | 495 | 6 |
+| Ubuntu Desktop 26.04.1 LTS | 6482 | — | — | 1507 | 1190 | 1 |
+| Zorin OS 18.1 Core | 3909 | 2989 | 6903 | 1558 | 840 | 186 |
+| Rudolf OS 1.6.3, Lite | — (no ISO) | 655 | 2007 | 800 * | 477 * | not measured |
+| Rudolf OS 1.6.3, Native | — (no ISO) | 655 | 2007 | 793 * | 471 * | not measured |
+| Rudolf OS 1.6.3, Chromium (Standard) | — (no ISO) | 655 | 2007 | 802 * | 480 * | not measured |
 
 \* Rudolf OS's figure is `/proc/meminfo` over the serial console, not the balloon (its kernel has no virtio-balloon
-statistics); the other systems' figures are the balloon's.
+statistics); the other systems' figures are the balloon's. Its idle CPU is not in the table yet: the sample is taken
+on the balloon's path, which its kernel never reaches — the next run's change gives it to every system the same way.
+
+**What the table cannot say.** antiX's ISO holds no squashfs image (its system is a compression of another kind), so
+its two image figures are absent rather than guessed. Ubuntu Desktop's row is the one wrong figure: `weight_q.py`
+takes the largest squashfs it finds in an ISO by its own size table, and Ubuntu's ISO holds eighteen, the largest
+reported 16.9 MB — not its system. That is the tool's limit, written here rather than hidden. And Zorin OS 18.1
+Core's 186 % of one vCPU is not an idle figure anyone expected: under KVM the live session was busy in the two minutes
+the samples were taken (its packages' first start). It is reported as measured; the second run says whether it
+repeats.
 
 Rudolf OS publishes no ISO: it is a kernel and four squashfs layers (`vmlinuz`, `base.sfs`, `chromium.sfs`,
-`desktop.sfs`, `modules.sfs`), 654.8 MB compressed and 2005.3 MB unpacked, and it starts from a small drive holding
-them. Its run is therefore the only one whose "ISO MB" is empty by nature, and the only one started from a drive.
+`desktop.sfs`, `modules.sfs`), 655 MB compressed and 2007 MB unpacked, and it starts from a small drive holding
+them. Its rows are therefore the only ones whose "ISO MB" is empty by nature, and the only ones started from a drive.
 
-**The peers are not measured yet.** Their jobs exist in `.github/workflows/weight-bench.yml` and run the same script
-with the same numbers; this machine cannot start that workflow (its token is refused by GitHub's Actions API, 403
-"Resource not accessible by personal access token"), and measuring eleven systems twice under TCG here — no KVM on this
-laptop — is not the same measurement the workflow would make. Rather than fill the rows with numbers from a different
-machine or a different method, the rows stay empty until the workflow has run twice.
+**Run it twice.** The doc's rule stands: a system whose two runs differ by more than 10 % is said so here rather than
+picked from. This page has one run; the second is the next thing the workflow is for.
 
 ## Published minimums, beside what was measured
 
