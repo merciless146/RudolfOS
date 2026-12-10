@@ -53,7 +53,10 @@ QMP's `qom-set` before the first read, which starts that timer, and reads a coun
 3. Five minutes idle.
 4. Twelve samples 10 s apart of `qom-get /machine/peripheral/balloon0 guest-stats`.
 5. The machine's own CPU over those twelve samples: the QEMU process's `utime + stime` from `/proc/PID/stat`, as a
-   percent of one vCPU. It is the machine's, not the guest's, and the samples' two minutes are its window.
+   percent of one vCPU. It is the machine's, not the guest's, and the samples' two minutes are its window. It is taken
+   for **every** system, whatever the memory method — the same window, the same two `/proc` readings — so a system
+   whose memory comes from its own `/proc/meminfo` has its CPU like the others, and a peer whose balloon never answers
+   keeps its CPU when its memory says it has none.
 
 **used** = `stat-total-memory` − `stat-available-memory`: what the system holds, cache included (it is what Task
 Manager and GNOME System Monitor call "used"). **used without cache** = `stat-total-memory` − `stat-free-memory` −
@@ -82,13 +85,15 @@ still to come.
 | Zorin OS 18.1 Lite | 3981 | 3059 | 6864 | 1206 | 495 | 6 |
 | Ubuntu Desktop 26.04.1 LTS | 6482 | — | — | 1507 | 1190 | 1 |
 | Zorin OS 18.1 Core | 3909 | 2989 | 6903 | 1558 | 840 | 186 |
-| Rudolf OS 1.6.3, Lite | — (no ISO) | 655 | 2007 | 800 * | 477 * | not measured |
-| Rudolf OS 1.6.3, Native | — (no ISO) | 655 | 2007 | 793 * | 471 * | not measured |
-| Rudolf OS 1.6.3, Chromium (Standard) | — (no ISO) | 655 | 2007 | 802 * | 480 * | not measured |
+| Rudolf OS 1.6.3, Lite | — (no ISO) | 655 | 2007 | 800 * | 477 * | see below |
+| Rudolf OS 1.6.3, Native | — (no ISO) | 655 | 2007 | 793 * | 471 * | see below |
+| Rudolf OS 1.6.3, Chromium (Standard) | — (no ISO) | 655 | 2007 | 802 * | 480 * | see below |
 
 \* Rudolf OS's figure is `/proc/meminfo` over the serial console, not the balloon (its kernel has no virtio-balloon
-statistics); the other systems' figures are the balloon's. Its idle CPU is not in the table yet: the sample is taken
-on the balloon's path, which its kernel never reaches — the next run's change gives it to every system the same way.
+statistics); the other systems' figures are the balloon's. Its idle CPU is not in this run's table because the sample
+then sat on the balloon's path, which its kernel never reaches. The script now gives it to every system the same way —
+the QEMU process's time over the samples' own two-minute window, whatever the memory method, and a peer whose balloon
+never answers keeps its CPU too — so the next run's three Rudolf rows have it like the others.
 
 **What the table cannot say.** antiX's ISO holds no squashfs image (its system is a compression of another kind), so
 its two image figures are absent rather than guessed. Ubuntu Desktop's row is the one wrong figure: `weight_q.py`

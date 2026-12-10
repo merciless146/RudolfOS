@@ -20,9 +20,11 @@
 # dump of Rudolf's KMS-driven virtio-gpu is one colour, so its screen can never say the desktop is up.
 # Then 5 minutes idle, then twelve samples 10 s apart of qom-get /machine/peripheral/balloon0 guest-stats. used =
 # total - available, used without cache = total - free - disk-caches; the median of each is reported. No statistics
-# after 3 minutes is "not measurable this way" and nothing is estimated. The machine's own CPU during the samples (the
-# QEMU process's utime + stime, as a percent of one vCPU) is reported too. One screenshot of the idle desktop is saved
-# as proof (one colour for Rudolf OS: the same dump limit).
+# after 3 minutes is "not measurable this way" and nothing is estimated. Rudolf OS's kernel has no balloon driver: its
+# memory is its own /proc/meminfo over the serial console, the same twelve readings in the same window, and its state
+# says so. The machine's own CPU during the samples (the QEMU process's utime + stime, as a percent of one vCPU) is
+# reported for every system, whatever its memory method, so Rudolf OS's three rows have theirs too. One screenshot of
+# the idle desktop is saved as proof (one colour for Rudolf OS: the same dump limit).
 import argparse, json, os, re, shutil, statistics, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE)
 sys.path.insert(0, QT)
@@ -284,7 +286,8 @@ def cpu_seconds(pid):
         return None
 
 
-def measure(vm):
+def balloon_ready(vm):
+    """wait for the balloon's first answer; None when it comes, else why it did not"""
     why = poll(vm.q)
     if why:
         log('the balloon would not poll:', why)
@@ -292,37 +295,76 @@ def measure(vm):
     while time.time() - t0 < BALLOON_WAIT:
         s, err = stats(vm.q)
         if s and s.get('stat-total-memory'):
-            break
+            return None
         last = err or 'all zero'
         time.sleep(5)
-    else:
-        return {'state': 'not measurable this way', 'why': last}
+    return last or 'all zero'
+
+
+def balloon_read(vm):
     s, err = stats(vm.q)
-    if not s or not s.get('stat-total-memory'):
-        return {'state': 'not measurable this way', 'why': err or 'all zero'}
+    return s if s and s.get('stat-total-memory') else None
+
+
+def idle_window(vm, read_mem):
+    """The idle time, then the samples. The CPU is the QEMU process's own time (utime + stime) over the samples'
+    window, percent of one vCPU -- the same window and the same method for every system, whatever its memory method,
+    so a machine whose memory comes from its own /proc/meminfo has its idle CPU too."""
     log(f"idle {IDLE} s, then {SAMPLES} samples every {SAMPLE_EVERY} s")
     time.sleep(IDLE)
     c0, t0 = cpu_seconds(vm.p.pid), time.time()
     rows = []
     for i in range(SAMPLES):
-        s, err = stats(vm.q)
-        if s and s.get('stat-total-memory'):
-            rows.append(s)
+        m = read_mem()
+        if m:
+            rows.append(m)
         time.sleep(SAMPLE_EVERY)
+    c1, t1 = cpu_seconds(vm.p.pid), time.time()
+    out = {'samples': len(rows), 'cpu_window_s': round(t1 - t0, 1)}
+    if c0 is not None and c1 is not None and t1 - t0 > 0:
+        out['cpu_percent'] = round(100 * (c1 - c0) / (t1 - t0), 1)   # of one vCPU, over the samples' own window
+    return rows, out
+
+
+def balloon_summary(rows):
     if not rows:
         return {'state': 'not measurable this way', 'why': 'no statistics while sampling'}
     used = [(r['stat-total-memory'] - r.get('stat-available-memory', 0)) / 1e6 for r in rows]
     nocache = [(r['stat-total-memory'] - r.get('stat-free-memory', 0) - r.get('stat-disk-caches', 0)) / 1e6
                for r in rows]
-    c1, t1 = cpu_seconds(vm.p.pid), time.time()
-    out = {'state': 'ok', 'samples': len(rows),
-           'total_mb': round(rows[-1]['stat-total-memory'] / 1e6, 1),
-           'used_mb': round(statistics.median(used), 1),
-           'used_without_cache_mb': round(statistics.median(nocache), 1),
-           'raw_last': rows[-1]}
-    if c0 is not None and c1 is not None and t1 - t0 > 0:
-        out['cpu_percent'] = round(100 * (c1 - c0) / (t1 - t0), 1)   # of one vCPU, over the samples' own window
-        out['cpu_window_s'] = round(t1 - t0, 1)
+    return {'state': 'ok',
+            'total_mb': round(rows[-1]['stat-total-memory'] / 1e6, 1),
+            'used_mb': round(statistics.median(used), 1),
+            'used_without_cache_mb': round(statistics.median(nocache), 1),
+            'raw_last': rows[-1]}
+
+
+def serial_summary(rows):
+    if not rows:
+        return {'state': 'not measurable this way', 'why': 'no /proc/meminfo over the serial console'}
+    return {'state': 'ok, other method (/proc/meminfo over the serial console, not the balloon)',
+            'total_mb': round(rows[-1]['total_mb'], 1),
+            'used_mb': round(statistics.median([r['used_mb'] for r in rows]), 1),
+            'used_without_cache_mb': round(statistics.median([r['used_without_cache_mb'] for r in rows]), 1)}
+
+
+def measure(vm, guest=None):
+    """One system's idle figures, in one window: the memory from the balloon where its counters answer, else from
+    Rudolf OS's own /proc/meminfo over the serial console (guest); the machine's CPU in every case."""
+    if guest:
+        # Rudolf OS's kernel has no virtio-balloon statistics: waiting on the balloon would only wait for an answer
+        # that cannot come, so its memory is its own /proc/meminfo, sampled in the same window as everyone's CPU.
+        rows, win = idle_window(vm, lambda: serial_meminfo(guest, tries=2))
+        out = dict(serial_summary(rows), **win)
+    else:
+        why = balloon_ready(vm)
+        if why:
+            # a peer whose balloon never answers still gets its own CPU, and its memory says why it has none
+            _, win = idle_window(vm, lambda: None)
+            out = dict({'state': 'not measurable this way', 'why': why}, **win)
+        else:
+            rows, win = idle_window(vm, lambda: balloon_read(vm))
+            out = dict(balloon_summary(rows), **win)
     return out
 
 
@@ -357,10 +399,11 @@ def wait_desktop_rudolf(vm, cap, g):
     return f, None
 
 
-def rudolf_serial(g):
-    """Rudolf OS's own serial test path, only when its kernel has no virtio-balloon: its /proc/meminfo"""
+def serial_meminfo(g, tries=20):
+    """Rudolf OS's own serial test path, only when its kernel has no virtio-balloon: one /proc/meminfo reading, as
+    the counters the balloon would give, or None"""
     o = None
-    for _ in range(20):
+    for _ in range(tries):
         try:
             o = g.sh('cat /proc/meminfo | head -20', 20)
             if 'MemTotal' in o:
@@ -379,8 +422,7 @@ def rudolf_serial(g):
     cached = k.get('Cached', 0) + k.get('SReclaimable', 0)
     if tot is None:
         return None
-    return {'state': 'ok, other method (/proc/meminfo over the serial console, not the balloon)',
-            'total_mb': round(tot, 1),
+    return {'total_mb': round(tot, 1),
             'used_mb': round(tot - (avail or 0), 1),
             'used_without_cache_mb': round(tot - (free or 0) - cached, 1),
             'meminfo': k}
@@ -476,9 +518,7 @@ def main():
         if secs is None:
             out['idle'] = {'state': 'no desktop: ' + ('the guest never said it was up' if guest else 'the screen never settled')}
         else:
-            out['idle'] = measure(vm)
-            if out['idle'].get('state') != 'ok' and guest:
-                out['idle_serial'] = rudolf_serial(guest)
+            out['idle'] = measure(vm, guest)
         vm.shot('idle')
     finally:
         try:
