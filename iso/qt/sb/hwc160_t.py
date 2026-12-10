@@ -50,7 +50,7 @@ if FIX:
     FD = os.path.join(W, 'fix'); shutil.copytree(FIX, FD)
     # (RUDOLF_TM_STATE: the native Task Manager's own state, which the shell passes on to the program it starts; 1.6.3 Part 3)
     open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval RUDOLF_TM_STATE=/tmp/tmstate\nexec /tmp/fx/rudolf-native "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
-    for b in ('rudolf-native', 'rudolfd'):
+    for b in ('rudolf-native', 'rudolfd', 'rudolf-taskmgr'):
         if os.path.exists(f'{FD}/{b}'): os.chmod(f'{FD}/{b}', 0o755)
     FIXIMG = os.path.abspath('hwc160fix.img'); subprocess.run(['truncate', '-s', '64M', FIXIMG], check=True)
     # (1.6.4) the page's files beside it (www/a: the lazy apps' scripts, the app windows' page, the pictures), named by
@@ -185,6 +185,7 @@ try:
            "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; [ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); "
            "if [ -x /tmp/fx/rudolfd ]; then P=$(pgrep -x rudolfd); kill $P; sleep 2; kill -9 $P 2>/dev/null; setsid /tmp/fx/rudolfd >> /run/rudolf/rudolfd.log 2>&1 < /dev/null & sleep 4; echo rudolfd now $(pgrep -x rudolfd); fi; "
            "rm -f /tmp/teval /tmp/teval.out; mkfifo -m 666 /tmp/teval; mount --bind /tmp/fx/rn /usr/bin/rudolf-native; "
+           "[ -f /tmp/fx/rudolf-taskmgr ] && { mountpoint -q /usr/bin/rudolf-taskmgr || mount --bind /tmp/fx/rudolf-taskmgr /usr/bin/rudolf-taskmgr; } && echo taskmgr=this-tree; "
            "P0=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk'); kill $P0; sleep 3; kill -9 $P0 2>/dev/null; for i in $(seq 1 90); do [ -s /tmp/nstate ] && break; sleep 2; done; head -3 /tmp/nstate", 400)
     ok('0d. the native desktop started again with the tests\' views' + (' and this tree\'s files' if FIX else ''), 'screen ' in o, o)
     state = lambda: sh("cat /tmp/nstate", 30, False)
