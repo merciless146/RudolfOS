@@ -137,7 +137,7 @@ t0=$(now); sh $S start >$T/out 2>&1; r=$?; d=$(el $t0)
 ok "5. a slow server: start still returns within its wait ($d s)" "$([ $r = 0 ] && awk -v d=$d 'BEGIN{exit !(d < 1.6)}' && echo 1)" "$r $d"
 ok "6. ...the desktop goes on with ALSA's default playing into nothing (the card left to the server)" "$([ -e $G ] && grep -q 'pcm.!default { type null }' $G && [ "$(cat $RUNR/sound-state)" = starting ] && echo 1)" "$(cat $G 2>&1)"
 chrome; NEW=$CP
-waitfor '[ -e $RUNR/sound-ready ]' 8
+waitfor '[ -e $RUNR/sound-ready ]' 20   # (12-10: 8 s was too short on a busy runner; the background's backoff waits on its own)
 ok "7. the server answered later, in the background; the file gone, the cards open" "$([ "$(cat $RUNR/sound-state)" = up ] && [ ! -e $G ] && [ "$(wc -l < $ST/mods)" = 2 ] && echo 1)" "$(cat $RUNR/sound.log)"
 waitfor '[ "$(alive $NEW)" = 0 ]' 2
 ok "8. Chromium's audio service that started meanwhile (on ALSA) is started again" "$([ "$(alive $NEW)" = 0 ] && grep -q "process $NEW) started before the server answered: started again, now through the server" $RUNR/sound.log && echo 1)" "$(cat $RUNR/sound.log)"

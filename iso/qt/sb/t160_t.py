@@ -210,8 +210,11 @@ def tunnel(g, sh):
     o = sh('pgrep -f "^/tmp/sertun /dev/ttyS1" >/dev/null || (setsid sh -c \'while :; do /tmp/sertun /dev/ttyS1 18765; echo "sertun ended: $?" >&2; sleep 2; done\' '
            '</dev/null >/dev/null 2>>/tmp/sertun.err &); sleep 3; ls -l /tmp/sertun; pgrep -f "^/tmp/sertun /dev/ttyS1" >/dev/null && echo TUNNEL-UP; tail -3 /tmp/sertun.err 2>/dev/null', 30)
     return 'TUNNEL-UP' in o
-def dlpost(js, what, body):
-    return js(f"rd({json.dumps(what)},{{method:'POST',body:{json.dumps(json.dumps(body))}}}).then(r=>r.message||'ok',e=>'ERR '+e.message)", 120)
+def dlpost(js, what, body, nofresh=False):
+    # (nofresh: rudolfd's own answer, without the page's "Ask again before system changes" prompt (1.6.4 Part 12), which waits
+    #  for an administrator that no one is here to be: core25.js rd's noFresh)
+    nf = ',noFresh:true' if nofresh else ''
+    return js(f"rd({json.dumps(what)},{{method:'POST',body:{json.dumps(json.dumps(body))}{nf}}}).then(r=>r.message||'ok',e=>'ERR '+e.message)", 120)
 def lastl(t): return t.strip().split('\n')[-1].strip() if isinstance(t, str) and t.strip() else ''
 def JS(v):
     try: return json.loads(v) if isinstance(v, str) else {}
@@ -371,7 +374,7 @@ try:
         r1 = dlpost(js, 'devlink/allow?on=1', {'n': 'kid', 'p': 'k1'})
         r2 = dlpost(js, 'devlink/allow?on=1', {'n': 'boss', 'p': 'b1'})
         r3 = dlpost(js, q, {'n': 'kid', 'p': 'k1', 'token': DLTOKEN})
-        r4 = dlpost(js, q, {'token': DLTOKEN})
+        r4 = dlpost(js, q, {'token': DLTOKEN}, nofresh=True)   # (with no administrator: refused, or held for one: rudolfd's answer, not the page's prompt)
         out('devlink:', [r0, r1, r2, r3, r4])
         ok('17. 15.4: the link is refused until allowed, allowing it and switching it on need an administrator (a user\'s password and none refused)',
            str(r0).startswith('ERR') and 'not allowed' in str(r0) and str(r1).startswith('ERR') and 'administrator' in str(r1) and not str(r2).startswith('ERR')
