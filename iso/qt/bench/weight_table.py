@@ -6,7 +6,7 @@ import json, os, sys
 ORDER = ['rudolf-chromium', 'rudolf-native', 'rudolf-lite', 'antix', 'mint-xfce', 'mint-cinnamon', 'zorin-core',
          'zorin-lite', 'lubuntu', 'xubuntu', 'ubuntu']
 COLS = [('System', 34), ('ISO MB', 8), ('compressed', 11), ('unpacked', 9), ('used MB', 8), ('no cache', 9),
-        ('accel', 6)]
+        ('idle CPU %', 10), ('accel', 6)]
 
 
 def rows(dirs):
@@ -27,6 +27,7 @@ def rows(dirs):
                             'iso_mb': s.get('image_mb'), 'compressed': s.get('system_image_compressed_mb'),
                             'unpacked': s.get('system_image_unpacked_mb'),
                             'used': idle.get('used_mb'), 'nocache': idle.get('used_without_cache_mb'),
+                            'cpu': idle.get('cpu_percent'),
                             'other_method': idle.get('state', '').startswith('ok, other method'),
                             'state': idle.get('state'), 'accel': (j.get('accel') or '').split(',')[0],
                             'settled': j.get('desktop_settled'), 'boot': j.get('boot_seconds')})
@@ -50,7 +51,8 @@ def main():
     for r in rs:
         star = ' *' if r['other_method'] else ''
         print('| ' + ' | '.join([r['label'], cell(r['iso_mb']), cell(r['compressed']), cell(r['unpacked']),
-                                 cell(r['used']) + star, cell(r['nocache']) + star, cell(r['accel'])]) + ' |')
+                                 cell(r['used']) + star, cell(r['nocache']) + star, cell(r['cpu']),
+                                 cell(r['accel'])]) + ' |')
     print()
     if any(r['other_method'] for r in rs):
         print('\\* measured from /proc/meminfo over the serial console, not from the balloon (no virtio-balloon '
@@ -60,7 +62,7 @@ def main():
         print('Not measurable this way (no balloon statistics in 3 minutes): ' + ', '.join(r['label'] for r in bad))
     nosettle = [r['label'] for r in rs if r['settled'] is False]
     if nosettle:
-        print('No desktop (the screen never settled): ' + ', '.join(nosettle))
+        print('No desktop (the screen never settled, or the guest never said it was up): ' + ', '.join(nosettle))
     tcg = [r['label'] for r in rs if r['accel'] and r['accel'] != 'kvm']
     if tcg:
         print(f'Measured without KVM (TCG): {len(tcg)} of {len(rs)} ({", ".join(tcg)}). The memory numbers do not '
