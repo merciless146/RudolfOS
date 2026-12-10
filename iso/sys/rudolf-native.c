@@ -1556,11 +1556,13 @@ static int tor_open(const char *urls)
 		/* (WebRTC only through the proxy in its tabs too, in the profile's own setting as well as the command line's
 		   --webrtc-ip-handling-policy: 1.6.4 Part 17 found Chromium had never read the "--force-…" switch given before) */
 		{ char *dd = g_build_filename(TOR_PROF, "Default", NULL), *pf = g_build_filename(dd, "Preferences", NULL); mkdir(dd, 0700);
-		  g_file_set_contents(pf, "{\"webrtc\":{\"ip_handling_policy\":\"disable_non_proxied_udp\",\"multiple_routes_enabled\":false,\"nonproxied_udp_enabled\":false}}", -1, NULL); g_free(dd); g_free(pf); }
+		  g_file_set_contents(pf, "{\"intl\":{\"accept_languages\":\"en-US,en\"},\"webrtc\":{\"ip_handling_policy\":\"disable_non_proxied_udp\",\"multiple_routes_enabled\":false,\"nonproxied_udp_enabled\":false}}", -1, NULL); g_free(dd); g_free(pf); }
 		char *pa = g_strdup_printf("--user-data-dir=%s", TOR_PROF);
 		/* (1.6.0, plan Part 20: a HOME of its own in the throwaway profile, so Chromium's certificate database (~/.pki/nssdb) is
 		   new and empty there: no smart card module, so a website reached through Tor is never offered the card) */
 		char *th = g_build_filename(TOR_PROF, "home", NULL); mkdir(th, 0700); char **tenv = g_environ_setenv(g_get_environ(), "HOME", th, TRUE);
+		/* (1.6.4 Part 17, item 4: every Rudolf OS Tor window alike: UTC and en-US, as Tor Browser; Accept-Language en-US in its profile) */
+		tenv = g_environ_setenv(tenv, "TZ", "UTC", TRUE); tenv = g_environ_setenv(tenv, "LANGUAGE", "en_US", TRUE);
 		GPtrArray *a = g_ptr_array_new(); g_ptr_array_add(a, (gpointer)ln); g_ptr_array_add(a, "--oracle"); g_ptr_array_add(a, TOR_CTL); g_ptr_array_add(a, L[0]);
 		for (int i = 1; i < n; i++) if (L[i][0]) g_ptr_array_add(a, L[i]);
 		g_ptr_array_add(a, pa); g_ptr_array_add(a, NULL); GError *er = NULL;

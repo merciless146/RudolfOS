@@ -9,9 +9,10 @@ HERE = os.path.dirname(os.path.abspath(__file__)); PAGE = os.path.join(HERE, 'fp
 PORT = int(sys.argv[1]); OUT = sys.argv[2]; os.makedirs(OUT, exist_ok=True); A = sys.argv[3:]
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
-    def send(self, code, body, ctype='text/html; charset=utf-8'):
+    def send(self, code, body, ctype='text/html; charset=utf-8', extra=()):
         b = body if isinstance(body, bytes) else body.encode()
         self.send_response(code); self.send_header('content-type', ctype); self.send_header('cache-control', 'no-store')
+        for k, v in extra: self.send_header(k, v)
         self.send_header('content-length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
         p = self.path.split('?')[0]
@@ -19,7 +20,10 @@ class H(http.server.BaseHTTPRequestHandler):
             m = re.search(r'[?&]run=([A-Za-z0-9_.-]{1,80})', self.path)
             return self.send(200, 'yes' if m and os.path.exists(os.path.join(OUT, m.group(1) + '.json')) else 'no', 'text/plain')
         if self.server.desk is not None: return self.send(200, open(self.server.desk, 'rb').read())
-        if p in ('/', '/fptest164.html'): return self.send(200, open(PAGE, 'rb').read())
+        if p in ('/', '/fptest164.html'):
+            if re.search(r'[?&]csp=1(&|$)', self.path):   # (1.6.4 Part 17: a page with a strict policy of its own (Trusted Types too), a report-only one, and a cookie)
+                return self.send(200, open(PAGE, 'rb').read().replace(b'<script>', b'<script nonce="fp164">'), extra=CSP)
+            return self.send(200, open(PAGE, 'rb').read())
         if p == '/fp/ping': return self.send(200, 'ok', 'text/plain')
         self.send(404, 'not found', 'text/plain')
     def do_POST(self):
@@ -30,9 +34,14 @@ class H(http.server.BaseHTTPRequestHandler):
             except Exception: return self.send(400, 'bad', 'text/plain')
             open(os.path.join(OUT, m.group(1) + '.json'), 'w').write(json.dumps(d, indent=1))
             return self.send(200, '{"ok":true}', 'application/json')
+        if self.path.startswith('/fp/csp'):
+            open(os.path.join(OUT, 'csp-reports.log'), 'a').write(body.decode('utf-8', 'replace') + '\n'); return self.send(204, b'', 'text/plain')
         if self.path.startswith('/fp/log'):
             open(os.path.join(OUT, 'desk.log'), 'a').write(body.decode('utf-8', 'replace') + '\n'); return self.send(200, 'ok', 'text/plain')
         self.send(404, 'not found', 'text/plain')
+CSP = (('content-security-policy', "default-src 'self'; script-src 'nonce-fp164' 'strict-dynamic'; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; require-trusted-types-for 'script'; trusted-types default"),
+       ('content-security-policy-report-only', "script-src 'nonce-fp164'; worker-src blob:; report-uri /fp/csp"),
+       ('set-cookie', 'fp164c=1; Path=/; SameSite=Lax'))
 class S(http.server.ThreadingHTTPServer):
     daemon_threads = True; allow_reuse_address = True; desk = None
     def handle_error(self, *a): pass

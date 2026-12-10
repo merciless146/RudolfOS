@@ -24,6 +24,8 @@ const H=(s,seed=0)=>{s=String(s);let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(l
  return (4294967296*(2097151&h2)+(h1>>>0)).toString(16).padStart(14,'0')};
 const HB=u8=>{let s='';for(let i=0;i<u8.length;i+=4096)s+=String.fromCharCode.apply(null,u8.subarray(i,i+4096));return H(s)};
 const Q=new URLSearchParams(location.search);
+/* (1.6.4 Part 17: ?csp=1 is served with a policy that requires Trusted Types: the page's own default policy lets its own worker start) */
+if(Q.get('csp')=='1'&&self.trustedTypes)trustedTypes.createPolicy('default',{createScriptURL:x=>x,createScript:x=>x,createHTML:x=>x});
 const FRAME=Q.get('frame')=='1';
 const wait=t=>new Promise(r=>setTimeout(r,t));
 const tryv=(f,d)=>{try{return f()}catch(e){return d===undefined?'error: '+(e&&e.name||e):d}};
@@ -121,7 +123,9 @@ async function main(){const t0=performance.now();const R={};
  const steps=[['canvas',canvasFp],['webgl',webglFp],['audio',audioFp],['navigator',navFp],['screen',screenFp],['time',timeFp],['fonts',fontsFp],['media',mediaFp],['webrtc',rtcFp],['worker',workerFp],['iframe',frameFp]];
  for(const [k,f] of steps){try{R[k]=await f()}catch(e){R[k]={v:'error: '+(e&&e.message||e),h:H('error'),stable:false}}}
  const all=H(Object.keys(R).filter(k=>k!='iframe'&&k!='worker').map(k=>k+':'+R[k].h).join('|'));
- const out={site:location.host,all,ms:Math.round(performance.now()-t0),surfaces:R};window.FP=out;
+ const out={site:location.host,all,ms:Math.round(performance.now()-t0),surfaces:R,
+  /* (1.6.4 Part 17, item 3: the page's own cookie, set with its policy, and nothing of the protection left in the page) */
+  cookie:/(^|; )fp164c=1/.test(document.cookie),scripts:document.scripts.length,attrs:document.querySelectorAll('[data-c]').length};window.FP=out;
  const tb=document.querySelector('#t tbody');for(const k of Object.keys(R)){const tr=document.createElement('tr');
   for(const [cls,txt] of [['',k],['v',R[k].h],['',R[k].stable?'yes':'NO'],['v',typeof R[k].v=='object'?JSON.stringify(R[k].v):String(R[k].v)]]){const td=document.createElement('td');if(cls)td.className=cls;td.textContent=txt;tr.appendChild(td)}tb.appendChild(tr)}
  document.getElementById('st').textContent='Fingerprint '+all+' ('+out.ms+' ms) on '+location.host;

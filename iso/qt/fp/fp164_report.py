@@ -3,13 +3,20 @@
 # same answer drawn twice in one page; the iframe's canvas, WebGL and audio are the page's; the worker answered; a Tor window gives no
 # WebRTC address and its pages came through the (stand-in) proxy. Then, for each surface, whether it differs between two sites, two
 # sessions, and a normal and a private window, with what it gave: written to OUT/fp164.md (the plan's table: Part 17, item 1).
-# Item 1 records what is: nothing here fails because a surface is the same everywhere; items 3 to 5 turn those rows into checks.
+# Item 1 records what is: nothing here fails because a surface is the same everywhere in Chromium's own tabs (which nothing protects).
+# Items 3 and 4 (the protection, in Oracle's real tabs: "shell", and Lite's: "lite"): canvas, WebGL and audio differ between two sites,
+# two sessions, and a normal and a private window, and are the same for one site in one session (another tab; the same tab after a
+# navigation to another site and back to this one's); the worker's processors are the page's; WebGL's names by family; nothing of the
+# protection left in a page (its script element, its attribute); a page with a strict policy of its own (and a report-only one) is
+# protected all the same, keeps its cookie, and no report is sent; Tor windows (two fresh profiles, two sites) give one answer: blank
+# canvas and WebGL readback, the fixed numbers, UTC, en-US, the window letterboxed (1050 x 730 shown as 1000 x 700) and the screen its size.
 # Item 2's check: no answer gives an address of this computer's own adapters to a site (WebRTC's IP handling policy; fp164_rtc_t.sh
 # shows it with a private address in a network namespace of its own).
 #   python3 fp164_report.py OUT [chromium,shell,lite]
 import json, os, sys
 OUT = sys.argv[1]; ENG = [e for e in (sys.argv[2] if len(sys.argv) > 2 else 'chromium,shell,lite').split(',') if e]
-MODES = {'chromium': ['normal', 'private', 'tor'], 'shell': ['normal', 'private'], 'lite': ['normal', 'private']}
+MODES = {'chromium': ['normal', 'private', 'tor'], 'shell': ['normal', 'private', 'tor'], 'lite': ['normal', 'private']}
+PROT = [e for e in ENG if e in ('shell', 'lite')]   # (items 3 and 4: the engines the protection is in)
 SURF = ['canvas', 'webgl', 'audio', 'navigator', 'screen', 'time', 'fonts', 'media', 'webrtc', 'worker', 'iframe']
 n = ok = 0
 def check(name, c, d=''):
@@ -35,6 +42,50 @@ if 'chromium' in ENG:
     try: sl = open(os.path.join(OUT, 'socks.log')).read().split()
     except Exception: sl = []
     check("the Tor windows' pages came through the proxy (both sites)", '127.0.0.1:' in ' '.join(sl) and '127.0.0.2:' in ' '.join(sl), sl[:4])
+# items 3 and 4: the protection
+def sv(d, x, y=None):
+    v = d['surfaces'][x]['v']; return v.get(y) if (y and isinstance(v, dict)) else v
+DRAWN = [('canvas', 'toDataURL'), ('canvas', 'getImageData'), ('canvas', 'offscreen'), ('webgl', 'readPixels'), ('audio', 'hash'), ('worker', 'offscreen')]
+def extra(name):
+    try: return json.load(open(os.path.join(OUT, name + '.json')))
+    except Exception: return None
+def HB(b):   # (the test page's hash, cyrb53, of bytes: for the white readback's)
+    M = 0xffffffff; im = lambda a, c: (a * c) & M; h1, h2 = 0xdeadbeef, 0x41c6ce57
+    for c in b: h1 = im(h1 ^ c, 2654435761); h2 = im(h2 ^ c, 1597334677)
+    h1 = im(h1 ^ (h1 >> 16), 2246822507) ^ im(h2 ^ (h2 >> 13), 3266489909); h2 = im(h2 ^ (h2 >> 16), 2246822507) ^ im(h1 ^ (h1 >> 13), 3266489909)
+    return '%014x' % (4294967296 * (2097151 & h2) + h1)
+for e in PROT:
+    for m in ('normal', 'private'):
+        for s_ in (1, 2):
+            a, b = R.get((e, m, s_, 'a')), R.get((e, m, s_, 'b'))
+            if a and b: check('%s %s session %d: canvas, WebGL and audio differ between two sites' % (e, m, s_), all(sv(a, x, y) != sv(b, x, y) for x, y in DRAWN), [(x, y, sv(a, x, y)) for x, y in DRAWN if sv(a, x, y) == sv(b, x, y)])
+    a1, a2, p1 = R.get((e, 'normal', 1, 'a')), R.get((e, 'normal', 2, 'a')), R.get((e, 'private', 1, 'a'))
+    if a1 and a2: check('%s: canvas, WebGL and audio differ between two sessions' % e, all(sv(a1, x, y) != sv(a2, x, y) for x, y in DRAWN), [(x, y) for x, y in DRAWN if sv(a1, x, y) == sv(a2, x, y)])
+    if a1 and p1: check('%s: canvas, WebGL and audio differ between a normal and a private window' % e, all(sv(a1, x, y) != sv(p1, x, y) for x, y in DRAWN), [(x, y) for x, y in DRAWN if sv(a1, x, y) == sv(p1, x, y)])
+    rep_ = extra('%s-normal-s1-a2' % e)
+    check('%s: the same site in another tab of the same session gives the same answers' % e, rep_ and a1 and all(sv(rep_, x, y) == sv(a1, x, y) for x, y in DRAWN) and sv(rep_, 'navigator') == sv(a1, 'navigator'), rep_ and [(x, y) for x, y in DRAWN if sv(rep_, x, y) != sv(a1, x, y)])
+    for (e_, m, s_, k), d in R.items():
+        if e_ != e or not d: continue
+        check('%s %s session %d site %s: nothing of the protection left in the page, the worker\'s processors the page\'s' % (e, m, s_, k),
+              d.get('scripts') == 1 and d.get('attrs') == 0 and sv(d, 'worker', 'hardwareConcurrency') == sv(d, 'navigator', 'hardwareConcurrency'), [d.get('scripts'), d.get('attrs'), sv(d, 'worker', 'hardwareConcurrency'), sv(d, 'navigator', 'hardwareConcurrency')])
+        if e == 'shell' and m != 'tor': check('shell %s session %d site %s: WebGL names the graphics card\'s family only' % (m, s_, k), str(sv(d, 'webgl', 'unmaskedRenderer')).startswith('ANGLE (Software, Software graphics') and sv(d, 'webgl', 'unmaskedVendor') == 'Google Inc. (Software)', [sv(d, 'webgl', 'unmaskedVendor'), sv(d, 'webgl', 'unmaskedRenderer')])
+if 'shell' in PROT:
+    go, b1, c, a1 = extra('shell-normal-s1-bgo'), R.get(('shell', 'normal', 1, 'b')), extra('shell-csp-s1-a'), R.get(('shell', 'normal', 1, 'a'))
+    check("shell: a tab gone to another site (op go: another process) gives that site's answers there", go and b1 and all(sv(go, x, y) == sv(b1, x, y) for x, y in DRAWN), go and [(x, y) for x, y in DRAWN if sv(go, x, y) != sv(b1, x, y)])
+    check('shell: a page with a strict policy of its own is protected all the same (its answers are the site\'s), keeps its cookie, nothing left in it',
+          c and a1 and all(sv(c, x, y) == sv(a1, x, y) for x, y in DRAWN) and c.get('cookie') is True and c.get('scripts') == 1 and c.get('attrs') == 0, c and [c.get('cookie'), c.get('scripts'), c.get('attrs'), [(x, y) for x, y in DRAWN if sv(c, x, y) != sv(a1, x, y)]])
+    try: rp = open(os.path.join(OUT, 'csp-reports.log')).read().strip()
+    except Exception: rp = ''
+    check('shell: no report of the policies sent to the site', not rp, rp[:300])
+    T = [R.get(('shell', 'tor', s_, k)) for s_ in (1, 2) for k in 'ab']
+    if all(T):
+        for x in ('canvas', 'webgl', 'audio', 'navigator', 'screen', 'time', 'fonts', 'worker'):
+            check('shell tor: %s the same in two fresh Tor windows on two sites' % x, len(set(t['surfaces'][x]['h'] for t in T)) == 1, [t['surfaces'][x]['v'] for t in T][:2])
+        t = T[0]
+        check('shell tor: canvas and WebGL readback white, WebGL names fixed', sv(t, 'canvas', 'getImageData') == HB(bytes([255]) * (280 * 60 * 4)) and sv(t, 'webgl', 'readPixels') == HB(bytes([255]) * (64 * 64 * 4)) and sv(t, 'webgl', 'unmaskedRenderer') == 'ANGLE (Rudolf OS, WebGL, OpenGL)', [sv(t, 'canvas'), sv(t, 'webgl')])
+        check('shell tor: processors 2, memory 8, en-US, UTC (the page and its worker)', sv(t, 'navigator', 'hardwareConcurrency') == 2 and sv(t, 'navigator', 'deviceMemory') == 8 and sv(t, 'navigator', 'languages') == 'en-US,en' and sv(t, 'time', 'timeZone') == 'UTC' and sv(t, 'worker', 'timeZone') == 'UTC' and sv(t, 'worker', 'hardwareConcurrency') == 2, [sv(t, 'navigator'), sv(t, 'time'), sv(t, 'worker')])
+        check('shell tor: the page letterboxed (1050 x 730 shown as 1000 x 700), the screen and the window its size', sv(t, 'screen', 'inner') == '1000x700' and sv(t, 'screen', 'screen') == '1000x700' and sv(t, 'screen', 'outer') == '1000x700', sv(t, 'screen'))
+    else: check('shell tor: four answers (two Tor windows, two sites)', False, [bool(x) for x in T])
 # the summary: for each surface, does it differ between sites / sessions / normal and private
 def h(e, m, s, k, x):
     d = R.get((e, m, s, k)); return d and d['surfaces'][x]['h']

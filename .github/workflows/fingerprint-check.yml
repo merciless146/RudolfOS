@@ -4,11 +4,14 @@
 # (the summary, fp164.md, kept as the run's artifact and in its summary); its checks are that the page answered everywhere (every
 # surface, the iframe, the worker) and a Tor window's pages went through the proxy with no WebRTC address. Item 2: no site is given an
 # address of this computer's by WebRTC, shown with a private address in a network namespace (iso/qt/fp/fp164_rtc_t.sh, as root).
+# Items 3 and 4: the fingerprinting protection's one script (iso/shell/fp.js) alone (fp164_core_t.js) and in Oracle's real tabs (the real
+# shell) and Lite's (rudolf-webkit, with rudolf-fp.h, which mkfph.py --check finds made from fp.js): differs between sites, sessions and
+# windows, the same within one, a site's own strict policy, Tor windows uniform (fp164_report.py's checks).
 # Nothing is published.
 name: Fingerprint check
 on:
   push:
-    paths: ['iso/qt/fp/**', 'iso/sys/rudolf-webkit.c', 'iso/sys/rudolf-launch.c', 'iso/systools/mkiwa.py', 'iso/sys/root/usr/lib/rudolf/session', '.github/workflows/fingerprint-check.yml']
+    paths: ['iso/qt/fp/**', 'iso/shell/**', 'iso/sys/rudolf-webkit.c', 'iso/sys/rudolf-fp.h', 'iso/sys/rudolf-launch.c', 'iso/systools/mkiwa.py', 'iso/systools/mkfph.py', 'iso/sys/root/usr/lib/rudolf/session', '.github/workflows/fingerprint-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
@@ -17,7 +20,7 @@ concurrency:
 jobs:
   measure:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - name: Tools

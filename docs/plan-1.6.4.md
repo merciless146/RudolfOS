@@ -1407,6 +1407,68 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
    (white) unless the person allows it for the site, WebGL's strings fixed, `hardwareConcurrency` 2, `deviceMemory` 8, the
    fonts limited to Rudolf's own bundled set, no WebRTC. The Tor window's "What it does not do" is rewritten to say what is
    now done and what is still not (Tor Browser's full anonymity, a site you sign in to).
+   **Items 3 and 4 built** (Claude, the scheduled task's track E, 2026-12-09: PR #PRNUM, branch `fp164-script`). The one script is
+   `iso/shell/fp.js` (`RUDOLF_FP(G, c)`), the same function on both engines:
+   - **Oracle's real tabs (Chromium: Standard's and Native's Oracle, the encrypted setting's, every Tor window):** the plan named the
+     desktop's own extension, but an extension's content scripts never reach the shell's `<controlledframe>`s (measured: a `world: "MAIN"`
+     script ran in Chromium's own tabs and in none of the shell's), and on Standard the shell's Chromium has no extension of the desktop's
+     anyway. So the shell gives each tab a content script of its own (`shell.js` `fpScript`: document start, every frame, `about:blank`
+     frames too): in its isolated world it works out the frame's key and puts the function into the page's world as a `<script>` whose
+     text is always the same (`FP_MAIN`), the key in an attribute the script takes and removes before anything of the page runs, the
+     element removed at once. A page's `Content-Security-Policy` (and `-Report-Only`) that would refuse it gets that one text's hash added
+     where inline scripts are decided (`script-src-elem`, else `script-src`, else `default-src`), only when inline scripts are not already
+     allowed; a page that requires Trusted Types gets the text as one, made by a policy named `rudolffp` in the isolated world, and its
+     list of allowed policies, where it has one, that name: nothing else of a site's policy changes (`fpCsp`, in a `headersreceived`
+     interceptor of the tab's documents). Keys: 16
+     random bytes for each run of a Chromium (its first shell window makes them, the others ask for them over a `BroadcastChannel`, so
+     Native's Oracle windows share them), in memory only; then the partition's (an account's, or a private window's own, new each
+     window); then, in the script, one for each site (the top frame's registrable domain, so a tracker's frame on two sites sees two
+     answers). A Tor window (the shell at `#...&tor=1`) has no key: every one alike.
+   - **Found:** Chromium 158 gives a tab's content scripts only to the renderer processes the tab is in, or is moving to, when they are
+     given: a second tab of one site (whose process another tab has) and a tab's second site had none (what the 1.6.0 note in
+     `shell.js` saw as scripts reaching "only an account's first tab"). The shell now gives them again, under a new name, at the start of
+     each navigation of the tab, and a tab's first page, which the shell asks for (op open), is stopped at its start and asked for again
+     once they are in. Then every page measured had them (three runs of 11 pages, frames of another site included). A later navigation
+     (a link) is a race between the page's answer and the browser's own message: a page that still came without them is given them at
+     its commit, late (its first scripts may have run first), and the shell's log says so.
+   - **Lite:** rudolf-webkit gives the same function as a user script in the page's world at document start in every frame
+     (`fp_script`; `iso/sys/rudolf-fp.h`, made from `fp.js` by `iso/systools/mkfph.py`, whose `--check` the Fingerprint check runs), its
+     key 16 random bytes made at its start, then an HMAC-SHA256 of the partition's name; with `rtc`: no `typ host` candidate (this
+     computer's own address) in WebRTC's events or descriptions.
+   - **What it changes (Standard):** `toDataURL`, `toBlob`, `getImageData`, `convertToBlob` and WebGL's `readPixels`: a few pixels'
+     lowest bits (about 6, plus one in 4,096; never a fully transparent pixel, so a blank canvas stays blank), chosen from the site's key
+     and the picture itself, so the same picture gives the same answer and a picture the site knows tells it nothing of another; WebGL's
+     unmasked vendor and renderer by family ("Google Inc. (Intel)", "ANGLE (Intel, Intel graphics, OpenGL)"); off-line audio and an
+     analyser's float data scaled by one part in about ten million (once a buffer); `hardwareConcurrency` 2, 4 or 8, never above the
+     real number, `deviceMemory` 2, 4 or 8, at most the real one; media devices' names empty until the page was given a camera or a
+     microphone (their `toJSON` too); a worker made from a page's blob gets the function first (in a blob of its own built from the
+     page's: nothing fetched, no policy asked), and a new same-origin frame's window reached through `contentWindow` or
+     `contentDocument` gets it at once. The functions changed answer `toString`, `name` and `length` as the browser's own.
+   - **Tor windows:** canvas and WebGL readback white, WebGL's names "Google Inc." and "ANGLE (Rudolf OS, WebGL, OpenGL)", 2
+     processors, 8 GB, `en-US`, the screen and the window the page's own size, which the shell letterboxes in steps of 200 × 100; the
+     time zone UTC and the language en-US are the Tor window's Chromium's own (`TZ=UTC`, `LANGUAGE=en_US`, and `intl.accept_languages`
+     "en-US,en" in its profile: rudolfd's `torwin_start`, rudolf-native's `tor_open`); its fonts are the system's bundled set already
+     (its HOME is new, so an account's own fonts are not seen). Readback for a site the person allows waits for item 5's site menu.
+     `tor59.js`'s start page says what is now done and what is not. Strict (item 5's) is the function's `m: 'strict'` already (canvas
+     white, audio silent), Off its `m: 'off'`: item 5 chooses them per site.
+   - **What it cannot reach, written down:** workers started from a site's own file (not a blob), shared and service workers (the real
+     processors, and OffscreenCanvas there), and on a page that requires Trusted Types a worker given a trusted address; a new same-origin frame's window reached through `frames[i]` or `window.open` before its own
+     script ran; what CSS alone measures (the screen in a media query, fonts by an element's size: Strict's font limit is item 5's);
+     WebGL's limits and extension list (the graphics card's, in Tor windows too); audio in Tor windows (the real rendering, alike for one
+     Chromium on most processors); a canvas's `captureStream`, WebGL 2's `readPixels` into a pixel buffer; Lite's WebRTC `getStats`;
+     Standard's fallback without the shell (Oracle's tabs as frames of the desktop page: not protected). A site can tell that something
+     protects the browser (it is not invisible), and a Rudolf OS Tor window from Tor Browser.
+   - **Measured** (2026-12-09, Playwright's Chromium 158 and Ubuntu's WebKitGTK 2.52.6; the Fingerprint check `fp164_t.sh`, 249 checks,
+     with the script alone, `fp164_core_t.js`, 60): in Oracle's real tabs and Lite's, the four canvas readbacks, WebGL's readback, audio
+     and a worker's OffscreenCanvas now differ between two sites, two sessions, and a normal and a private window, and are the same for
+     one site in one session (another tab, and a tab gone there from another site); the iframe's and the worker's are the page's; a page
+     with a strict policy of its own (nonces, `'strict-dynamic'`, Trusted Types required) and a report-only one is protected all the same, keeps its cookie and sends no report; nothing of
+     the protection is left in a page; two fresh Tor windows on two sites give one answer for every surface (UTC; 1000 × 700 for a
+     1050 × 730 window). The cost: the function's first run in a page 3.5 to 4.5 ms on the 2-core test machine (most of it Chromium
+     making the canvas, WebGL and audio interfaces, which a page that uses them pays anyway; a second run 0.5 ms), the middle of five
+     under 5 ms. Chromium's own tabs (not Oracle's) are as item 1 found: one fingerprint everywhere. **Owner's checklist** (in the PR):
+     everyday sites, a drawing site, a map and a game in Oracle on Standard, Native and Lite; `fptest164.html` and a public test site in
+     a normal, a private and a Tor window, and a Lite tab.
 5. **Strict (an opt-in) and per-site off:** Strict also blocks canvas and audio readback (blank) and limits the fonts in
    normal windows; any site can be set to "Off" from the site menu beside the address (a page that breaks: drawing apps,
    maps, games), remembered per account beside its other site settings.
@@ -1658,7 +1720,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 14. **Part 17** -- Oracle's fingerprinting protection: the measure (item 1, Freebuff's test page) and Chromium's own (item 2)
    first, then the script (items 3 and 4, Claude), then Strict, the site switch and Settings (items 5 and 6, Freebuff). **Item 1
    built** (PR #1168, track E; built by Claude in Freebuff's place, the owner 2026-12-07). **Item 2 built** (PR #1180, branch `fp164-chromium`,
-   track E: WebRTC's IP handling policy; nothing else to turn on in this Chromium).
+   track E: WebRTC's IP handling policy; nothing else to turn on in this Chromium). **Items 3 and 4 built** (PR #PRNUM, branch
+   `fp164-script`, track E: the one script in Oracle's real tabs and Lite's, Tor windows uniform).
 15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
    reader: any fault found is fixed before the owner's hardware check.
 16. **Part 18** -- discs (track H, Claude; the owner, 2026-12-08): the drive recognized and its rudolfd request first (item 1),
