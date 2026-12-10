@@ -10,6 +10,9 @@ Summary: Security hardening: every check run each week and before each beta, a p
 - Settings › Apps: **Windows programs' folders** (1.6.4 Part 9, item 6, the page; built by Claude in Freebuff's place). Each Windows
   program is listed with the folders it may use beside its own Wine folder: Add a folder… (File Explorer chooses the folder; the program
   may read it, or read and change it), Remove, and "Keep each Windows program to its own folders". The same on the native Settings.
+- Oracle: **a web page saved to C: or an .HTML file from File Explorer no longer opens to a blank white page now and then.**
+  The page was handed to its own address in two loads back to back, and the second sometimes never drew; it is now one load,
+  and a page that has not drawn 2.5 s after it loads is loaded again (at most twice). Welcome to Oracle was hit the same way.
 - Tests: the Fingerprint check's WebRTC test starts Oracle's real tabs the way their test has since 1.6.4 Part 17 items 3 and 4 (the real
   shell with its stand-in desktop), so it checks them again instead of failing before they open.
 - Security keys: **three wrong PINs in a row are told as they are** (1.6.4 Part 7, found with a CanoKey in QEMU): the key's own
