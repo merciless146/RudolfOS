@@ -167,11 +167,15 @@ def fabricate(f):
     state is global), so a second new key plugged into the same QEMU does not work (FIDO_ERR_UNKNOWN at its first
     credential); a key made before, plugged in later, does"""
     q = os.environ.get('QEMU') or os.path.join(QT, '..', 'src', 'qemu')
-    subprocess.run([os.path.join(q, 'build', 'qemu-system-x86_64'), '-machine', 'q35', '-nodefaults', '-display', 'none', '-S', '-monitor', 'stdio',
-                    '-device', 'qemu-xhci,id=xh', '-device', f'canokey,bus=xh.0,file={f}'], input=b'quit\n', capture_output=True, timeout=60)
-    return os.path.getsize(f) if os.path.exists(f) else 0
+    # (-L: a QEMU copied out of its build tree, as fido-check.yml's cache keeps it, finds its firmware only so)
+    r = subprocess.run([os.path.join(q, 'build', 'qemu-system-x86_64'), '-L', os.path.join(q, 'pc-bios'), '-machine', 'q35', '-nodefaults', '-display', 'none', '-S', '-monitor', 'stdio',
+                        '-device', 'qemu-xhci,id=xh', '-device', f'canokey,bus=xh.0,file={f}'], input=b'quit\n', capture_output=True, timeout=60)
+    n = os.path.getsize(f) if os.path.exists(f) else 0
+    if not n: out('the key\'s state file was not made:', r.returncode, (r.stdout + r.stderr).decode(errors='replace')[-800:])
+    return n
 make_drive(DRV)
-for n, f in CK.items(): out('key', n, 'made:', fabricate(f), 'bytes')
+MADE = [fabricate(f) for f in CK.values()]; out('keys made:', MADE, 'bytes')
+ok('0a. the two keys\' state files made, each in a QEMU of its own (CanoKey makes one new key per process)', all(MADE), MADE)
 vm = None; ID = None; FK0 = None
 try:
     if 'chromium' in STEPS:
