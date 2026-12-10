@@ -1599,7 +1599,7 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    only; rudolf-webkit's desktop view and rudolf-native's app windows now allow it, as Chromium's desktop
    (`--autoplay-policy=no-user-gesture-required`). Tests: `disc164pg_t.js` (Chromium, 31; the Discs check's page job) and
    `webkit/disc164_ci.py` (Lite and Native's one-app page, 16; the Lite engine check), both playing the real reader's streams of
-   discs made from nothing. **Step 3 built** (branch `disc164-subs`, track H, 2026-12-10; the bar's Subtitles choice built by
+   discs made from nothing. **Step 3 built** (branch `disc164-subs`, PR #1196, track H, 2026-12-10; the bar's Subtitles choice built by
    Claude in Freebuff's place): `play-dvd T C A S` (S, the subtitle track, 0 to 32; rudolfd's `discs/link` takes `subs`, the
    drives helper hands it on): the reader decodes the chosen track's sub-pictures (FFmpeg's dvdsub, with the program chain's
    palette; the stream by the picture's shape, 16:9's or 4:3's) and draws them into the picture before it is encoded, so the one
