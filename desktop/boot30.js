@@ -3,7 +3,7 @@
    how long the menu waits. rudolfd stores both in the firmware (systemd-boot's LoaderEntryDefault and
    LoaderConfigTimeout), so the disc or stick is not changed. "Restart into Windows" asks the firmware to start
    its Windows Boot Manager once (BootNext): Windows on another drive cannot be started from Rudolf OS's own menu. */
-const BOOT_TITLES={'rudolf-start.conf':'Start Rudolf OS','rudolf-recovery.conf':'Recovery mode','rudolf-check.conf':'Check this disc or USB drive','rudolf-ram.conf':'Start from memory','rudolf-debug.conf':'Debug start','auto-windows':'Windows Boot Manager'};
+const BOOT_TITLES={'rudolf-start.conf':'Start Rudolf OS','rudolf-recovery.conf':'Recovery mode','rudolf-check.conf':'Check this disc or USB drive','rudolf-ram.conf':'Start from memory','rudolf-debug.conf':'Debug start','rudolf-noext.conf':'Start without system extensions','auto-windows':'Windows Boot Manager'};
 const bootTitle=id=>BOOT_TITLES[id]||id.replace(/\.conf$/,'');
 /* the entries worth offering as the default (not the firmware-setup or reboot items systemd-boot adds) */
 const bootChoices=m=>(m.entries||[]).filter(e=>/^rudolf-.*\.conf$/.test(e)&&!['rudolf-debug.conf','rudolf-start.conf'].includes(e)||e=='auto-windows');   // Start Rudolf OS is "As on the disc"

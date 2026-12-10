@@ -7,6 +7,21 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Security: **a system extension from a file** (1.6.4 Part 2, items 1 and 2: rudolfd's requests, rpk and the checks; Settings'
+  "Install from a file…" row on the three desktops is the next step, Freebuff's or track D's). A system extension (a printer's
+  filter, a driver) no longer has to wait for the extensions' list: `rpk ext add FILE` (as root; `--yes` for a script, a
+  question on the terminal otherwise) and rudolfd's `sysext/file/look` and `sysext/file/install` (an administrator's password,
+  and on Part 12's list of fresh confirmations, with installing and removing one from the list) install one from a file. It is
+  checked before anything is written (`rpk sysext-look`): signed by Rudolf OS's release key only (never a Library or
+  developer key, nor one added with `rpk key add`), for this base and this kernel, holding only what an extension may, and,
+  new for every extension, **refused if it would replace a file of Rudolf OS's own** (`/usr/bin/rudolf-settings`, any
+  file of the base) or one another extension in use has; a copy with one byte changed is refused. What is shown first: its
+  name, version, files, kernel modules, start script and the key that signed it; what is installed is that very file (its
+  SHA-256). The security log records the install from a file, the key and the number of files, all of them listed in
+  `/persist/pkg/sysext/files/NAME` (gone with it). An extension whose files cannot be laid over at a start is now left out
+  and said so, instead of being shown in use with its files missing. A new boot menu entry, **Start without system
+  extensions**, starts once with none (UEFI's menu; the entry's name decides it, so Secure Boot is unchanged). Tests:
+  extfile164_t.sh (32), extfile164_qemu.py (20, five starts on the newest release's kernel, a throwaway key).
 - Security: **"A new keyboard was plugged in: allow it?"** (1.6.4 Part 13, items 1 and 2, the dialogs; built by Claude in
   Freebuff's place, the owner 2026-12-07). A USB device that says it is a keyboard (as a "BadUSB" stick does) now waits until
   someone answers, on all three desktops: a box at the bottom right, where Bluetooth's pairing question is, with the device's

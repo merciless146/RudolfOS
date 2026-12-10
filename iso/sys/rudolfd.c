@@ -2918,7 +2918,18 @@ static void api_pkg(struct req *r, const char *what)
  * Settings › Update and recovery › System extensions: what is installed and what this start did with it (rpk
  * sysext-status), and, only for an administrator whose password rudolfd checks itself (the body {"n":ADMIN,"p":PASSWORD}):
  * install one from the extensions' list, remove one, try a left-out one again, start once without any. The files take
- * effect at the next start (/usr/lib/rudolf/sysext). */
+ * effect at the next start (/usr/lib/rudolf/sysext).
+ * 1.6.4 (docs/plan-1.6.4.md Part 2): an extension from a file (Install from a file…), in two requests, so that what is
+ * installed is the very file the administrator was shown:
+ *   POST sysext/file/look       the file itself as the body: kept in PERSIST/pkg/tmp/sysext-file.rpk (root's, 0600; one at a
+ *                               time, the next replaces it) and checked by rpk sysext-look as an install checks it (the release
+ *                               key only, this base and kernel, what it may hold, nothing of Rudolf OS's replaced), nothing
+ *                               installed: rpk's JSON (name, version, files, kernel modules, start script, key, sha256), or
+ *                               422 with why, the file deleted. No password: it changes nothing.
+ *   POST sysext/file/install?id=SHA256   body {"n","p"}: an administrator (and on Part 12's list: the fresh confirmation is
+ *                               this password, now); the kept file, only if it is still that SHA-256, installed as a job by
+ *                               rpk ext add --yes --sha (every check again; the security log gets the key and its files)
+ *   POST sysext/file/forget     the kept file deleted (Cancel) */
 #ifndef SX_RPK
 #define SX_RPK "/usr/bin/rpk"
 #endif
@@ -2929,11 +2940,48 @@ static int desk_admin_check(const char *n, const char *pw, char *why, size_t wn)
 static void api_orawin(struct req *r, const char *what, int post);   /* rudolfd-desktop.inc (1.6.0 Part 22) */
 static void dfree_secret(char *p);
 static void health_add(const char *kind, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+#define SX_FILE PERSIST "/pkg/tmp/sysext-file.rpk"
+#define SX_FILE_INST PERSIST "/pkg/tmp/sysext-file-installing.rpk"
+static void sysext_file(struct req *r, const char *what)
+{
+	if (access(RUN "/persistent", F_OK)) { reply_err(r->fd, 409, "system extensions need Rudolf OS installed (or a RUDOLFDATA partition): they are kept there"); return; }
+	if (!strcmp(what, "forget")) { unlink(SX_FILE); reply_ok(r->fd, "forgotten"); return; }
+	if (!strcmp(what, "look")) {
+		if (!r->body || r->blen < 4096) { reply_err(r->fd, 400, "that is not a system extension's file"); return; }
+		if (job_running()) { reply_err(r->fd, 409, "another task is still running"); return; }
+		mkdir(PERSIST "/pkg", 0755); mkdir(PERSIST "/pkg/tmp", 0755); unlink(SX_FILE);
+		int f = open(SX_FILE, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+		if (f < 0 || write(f, r->body, r->blen) != (ssize_t)r->blen) { if (f >= 0) close(f); unlink(SX_FILE); reply_err(r->fd, 500, "could not keep the file (is the disk full?)"); return; }
+		close(f);
+		char *o = run_out(SX_RPK " sysext-look " SX_FILE " 2>/dev/null");
+		if (o && !strncmp(o, "{\"ok\":true", 10)) { reply(r->fd, 200, "application/json", o, strlen(o), NULL); free(o); return; }
+		unlink(SX_FILE);
+		char why[300] = "it could not be checked"; char *w = o ? strstr(o, "\"why\":\"") : NULL;
+		if (w) { w += 7; size_t l = 0; while (w[l] && w[l] != '"' && l < sizeof why - 1) { if (w[l] == '\\' && w[l + 1]) l++; l++; } snprintf(why, sizeof why, "Refused: %.*s", (int)l, w); }
+		free(o); reply_err(r->fd, 422, why); return;
+	}
+	if (strcmp(what, "install")) { reply_err(r->fd, 404, "unknown extension action"); return; }
+	const char *id = qparam(r->query, "id");
+	if (!id || strlen(id) != 64 || strspn(id, "0123456789abcdef") != 64) { reply_err(r->fd, 400, "which file? (id: the SHA-256 its look gave)"); return; }
+	char *an = NULL, *ap = NULL, why[200] = "";
+	if (r->body && r->blen && r->body[0] == '{') { an = dbody_field(r, "n"); ap = dbody_field(r, "p"); }
+	int adm = an && ap ? desk_admin_check(an, ap, why, sizeof why) : -1;
+	dfree_secret(ap);
+	if (adm) { free(an); reply_err(r->fd, adm == 429 ? 429 : 403, why[0] ? why : "an administrator's name and password are needed"); return; }
+	if (job_running()) { free(an); reply_err(r->fd, 409, "another task is still running"); return; }
+	/* taken out of look's way first (a new look cannot change it now), then rpk installs it only if it is still that file */
+	if (rename(SX_FILE, SX_FILE_INST)) { free(an); reply_err(r->fd, 409, "no file was checked: choose it again"); return; }
+	char idc[65]; snprintf(idc, sizeof idc, "%s", id);
+	health_add("extension", "installation of a system extension from a file (SHA-256 %.16s...) asked by %.60s", idc, an); free(an);
+	char cmd[400]; snprintf(cmd, sizeof cmd, SX_RPK " ext add --yes --sha %s " SX_FILE_INST "; s=$?; rm -f " SX_FILE_INST "; exit $s", idc);
+	start_job("extensions", cmd); reply_ok(r->fd, "started");
+}
 static void api_sysext(struct req *r, const char *what, int post)
 {
 	if (access(SX_RPK, X_OK) || access(SX_SH, X_OK)) { reply_err(r->fd, 404, "this Rudolf OS has no system extensions"); return; }
 	if (!strcmp(what, "status")) { char *o = run_out(SX_RPK " sysext-status 2>/dev/null"); if (!o || o[0] != '{') { free(o); reply_err(r->fd, 500, "rpk failed"); return; } reply(r->fd, 200, "application/json", o, strlen(o), NULL); free(o); return; }
 	if (!post) { reply_err(r->fd, 405, "use POST"); return; }
+	if (!strncmp(what, "file/", 5)) { sysext_file(r, what + 5); return; }
 	if (strcmp(what, "install") && strcmp(what, "remove") && strcmp(what, "retry") && strcmp(what, "skip-once")) { reply_err(r->fd, 404, "unknown extension action"); return; }
 	char *q = qparam(r->query, "name"); char name[48] = "";
 	if (strcmp(what, "skip-once")) { if (!q || !*q || strlen(q) > 40 || strspn(q, "abcdefghijklmnopqrstuvwxyz0123456789-_") != strlen(q)) { reply_err(r->fd, 400, "bad extension name"); return; } snprintf(name, sizeof name, "%s", q); }

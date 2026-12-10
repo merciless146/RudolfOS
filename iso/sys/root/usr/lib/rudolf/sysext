@@ -27,13 +27,19 @@ KVER=${SYSEXT_KVER:-$(uname -r)}; TL=${SYSEXT_TIMEOUT:-20}
 CMDL=${SYSEXT_CMDLINE:-/etc/rudolf/cmdline}; [ -s "$CMDL" ] || CMDL=/proc/cmdline
 HEALTH=${SYSEXT_HEALTH-/usr/bin/rudolfd --health extension}
 if [ -z "$RPK_ROOT" ]; then if [ -e /run/rudolf/persistent ] || mountpoint -q /persist 2>/dev/null; then RPK_ROOT=/persist/pkg; else RPK_ROOT=/run/rudolf/pkg; fi; fi
-export RPK_ROOT RPK_KERNEL=$KVER RPK_BASE_ABI=${RPK_BASE_ABI:-$TOP/usr/share/rudolf/base-abi}
+export RPK_ROOT RPK_KERNEL=$KVER RPK_BASE_ABI=${RPK_BASE_ABI:-$TOP/usr/share/rudolf/base-abi} RPK_SYSROOT=${RPK_SYSROOT:-${TOP:-/}} RPK_SYSEXT_RUN=$RUNE
 R=$RPK_ROOT; SX=$R/sysext; TAB=$(printf '\t')
 health() { [ -n "$HEALTH" ] && $HEALTH "$1" >/dev/null 2>&1; echo "$(date -u +%FT%TZ) $1" >> $RUNE/sysext.log; return 0; }
 ver() { sed -n 's/^version *= *//p' "$R/db/$1.info" 2>/dev/null | head -1; }
 # the installed extensions, in name order
 names() { for f in "$R"/db/*.info; do [ -f "$f" ] || continue; grep -q '^kind *= *sysext$' "$f" && basename "$f" .info; done | LC_ALL=C sort; }
 st() { printf '%s\t%s\t%s\t%s\n' "$1" "$(ver "$1")" "$2" "$3" >> $RUNE/state; }
+# (1.6.4 Part 2, item 2) the extensions with files in /T, when /T's overlay could not be made: left out after all (said in the
+# state and the health log, their start scripts not run, the start goes on), rather than shown in use with their files missing
+unuse() { for n in $USED; do [ -d $RUNE/$n/$1 ] || continue; w="its files could not be laid over /$1"
+	awk -F'\t' -v n="$n" -v w="$w" 'BEGIN{OFS="\t"} $1==n && $3=="in-use"{$3="left-out"; $4=w} {print}' $RUNE/state > $RUNE/state.new && mv $RUNE/state.new $RUNE/state
+	health "left out the system extension $n $(ver $n): $w"; NOTUSED="$NOTUSED $n"; done
+	USED=$(for n in $USED; do case " $NOTUSED " in *" $n "*) ;; *) printf ' %s' $n;; esac; done); }
 
 assemble() {
 	mkdir -p $RUNE; chmod 755 $RUNE; : > $RUNE/state; : > $RUNE/.files
@@ -58,7 +64,7 @@ assemble() {
 			echo "the desktop did not come up at the last start, the first with $n $v: left out (Try again in Settings)" > "$SX/off/$n"
 			health "left out the system extension $n $v: the desktop did not come up at the first start with it"; done < "$SX/trying"
 		rm -f "$SX/trying"; fi
-	USED=
+	USED=; NOTUSED=
 	for n in $L; do v=$(ver $n)
 		if [ -s "$SX/off/$n" ]; then st $n left-out "$(head -1 "$SX/off/$n")"; continue; fi
 		w=$($RPK sysext-check $n 2>&1) || { st $n left-out "$w"; health "left out the system extension $n $v: $w"; continue; }
@@ -82,14 +88,14 @@ assemble() {
 		for n in $USED; do [ -d $RUNE/$n/$t ] && lo="$lo:$RUNE/$n/$t"; done
 		[ -n "$lo" ] || continue
 		[ -d "$TOP/$t" ] || { health "the system has no /$t: the extensions' files there are not used"; continue; }
-		mountpoint -q $RUNE/.base/$t && mount -t overlay -o ro,lowerdir=${lo#:}:$RUNE/.base/$t sysext "$TOP/$t" || health "the overlay for /$t could not be made"
+		mountpoint -q $RUNE/.base/$t && mount -t overlay -o ro,lowerdir=${lo#:}:$RUNE/.base/$t sysext "$TOP/$t" || { health "the overlay for /$t could not be made"; unuse $t; }
 	done
 	t=lib/modules/$KVER; lo=; for n in $USED; do [ -d $RUNE/$n/$t ] && lo="$lo:$RUNE/$n/$t"; done
 	if [ -n "$lo" ] && [ -d "$TOP/$t" ]; then
 		mkdir -p $RUNE/.mod/u $RUNE/.mod/w
 		if mountpoint -q $RUNE/.base/$t && mount -t overlay -o lowerdir=${lo#:}:$RUNE/.base/$t,upperdir=$RUNE/.mod/u,workdir=$RUNE/.mod/w sysext "$TOP/$t"; then
 			depmod -a ${TOP:+-b "$TOP"} $KVER 2>>$RUNE/sysext.log || health "depmod could not list the extensions' kernel modules"
-		else health "the overlay for /$t could not be made"; fi
+		else health "the overlay for /$t could not be made"; unuse $t; fi
 	fi
 	# the start scripts, as root, each with its time limit
 	for n in $USED; do s="$TOP/usr/lib/rudolf/ext.d/$n.start"; [ -f "$s" ] || continue
