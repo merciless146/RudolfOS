@@ -17,6 +17,15 @@ Summary: Security hardening: every check run each week and before each beta, a p
   and the back buffer), the X server 46 MB more, inside the plan's 60 MB. The same in QEMU on the newest beta's native desktop
   with five apps open: comp164-check.yml's artifact. The owner's Vivobook and ThinkPad measure decides items 2 to 6. Tests:
   comp164_t.sh (13), comp164_q.py (QEMU).
+- Security: **full-disk encryption, step 4: Recovery mode and the USB installer on an encrypted drive** (1.6.4 Part 4, item 4).
+  Recovery mode started from a USB stick on an encrypted computer asked for the computer's passphrase and opened its drive, but
+  then handed over to the computer's recovery system naming the stick as its media, so that system's start-up looked for the
+  volume on the stick's drive, found none and could not start: it is now told the computer's own boot image (the drive's start,
+  or its RUDOLFMEDIA beside another system), as a start from the drive itself is, and a start-up handed a key whose media's drive
+  has no volume tries it on the first internal drive's (the one the stick asked for) without a second prompt. The Encrypted
+  install QEMU check now also starts Recovery mode from the encrypted drive (recovery.efi asks once, checks the official
+  recovery system and hands the key over), Recovery mode from a stick on it, and the USB installer installing again over the
+  encrypted drive (refused until "erase" is chosen, then a new volume and recovery key; the old passphrase no longer opens it).
 - Media Player: **a DVD's subtitles, and a smooth picture on interlaced DVDs** (1.6.4 Part 18, item 4, step 3; the HP desktop's
   report). The disc bar has *Subtitles* (Off, or each of the title's subtitle tracks by language): the confined reader decodes the
   disc's own subtitle pictures with the program chain's palette and draws them into the picture at their moments, so the same
