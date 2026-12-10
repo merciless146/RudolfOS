@@ -16,7 +16,7 @@ W=$(mktemp -d); trap 'rm -rf $W' EXIT
 awk '/^med_blk\(\) \{/{f=1} f{print} /^med_data\(\) \{/{exit}' "$IN" | grep '^med_disk()' > $W/md.sh
 # (1.6.4 Part 4, step 1: the choice of system calls the start-up's praw and ho_initrd, the encrypted data partition's raw device and the
 #  handover's extra initramfs: taken from the start-up as they are)
-{ grep -E '^praw\(\) \{' "$IN"; awk '/^ho_initrd\(\) \{/{f=1} f{print} f&&/; }$/{exit}' "$IN"; } > $W/cr.sh
+{ grep -E '^(praw|med_nc)\(\) \{' "$IN"; awk '/^ho_initrd\(\) \{/{f=1} f{print} f&&/; }$/{exit}' "$IN"; } > $W/cr.sh
 awk '/^# ---- 1.6.3 \(docs\/plan-1.6.3.md Part 13, item 6/{f=1} /^# ---- new boot files staged/{f=0} f' "$IN" > $W/wd.sh
 awk '/^# ---- which system to start/{f=1} /^# the media check/{f=0} f' "$IN" > $W/ch.sh
 ok "1. the switch and the choice of system are the start-up's" "$(grep -q '^fw_switch() {' $W/wd.sh && grep -q 'fw_switch "\$FWT"' $W/ch.sh && grep -q '^med_disk()' $W/md.sh && echo 1)"
