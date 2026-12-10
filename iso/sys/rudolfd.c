@@ -5436,6 +5436,14 @@ static void api_sysdev(struct req *r)
    (it writes nothing); install/beside: the install, install/beside-remove: Rudolf OS taken out of such a drive, each confirmed by
    the disk's name sent twice and, when there are accounts, by an administrator's name and password checked here (a stick
    without any, before its setup, installs as Install here does). The drives helper runs install.sh beside as root. */
+/* (1.6.4: rudolfd-fde.inc's, included below: a key from the body, the body wiped, a job with its standard input filled) */
+static char *fde_key(struct req *r, const char *k);
+static void fde_wipe_body(struct req *r);
+static int root_job_in(const char *name, const char *const argv[], const char *in, size_t inl);
+/* 1.6.4 (docs/plan-1.6.4.md Part 5, item 3): install/beside?…&encrypt=1 with the passphrase in the body's "k" (one line, at
+   least 8 characters, beside the administrator's "n" and "p"): RUDOLFDATA encrypted (drives beside-install-encrypt,
+   install.sh beside --encrypt), the passphrase on the job's standard input, never an argument. The recovery key it makes is
+   shown and checked as Install here's: install/recovery-key, then install/recovery-test?disk=D&part=N. */
 static void api_beside(struct req *r, const char *p, int post)
 {
 	int plan = !strcmp(p, "install/beside-plan"), rm = !strcmp(p, "install/beside-remove");
@@ -5448,20 +5456,35 @@ static void api_beside(struct req *r, const char *p, int post)
 		free(o); reply_json(r->fd, &js); return;
 	}
 	if (!post) { reply_err(r->fd, 400, "use POST"); return; }
-	char *c = qparam(r->query, "confirm"); if (!c || strcmp(c, d)) { reply_err(r->fd, 400, "confirm by sending the disk name twice"); return; }
-	char *an = NULL, *ap = NULL, why[200] = "";
+	char *c = qparam(r->query, "confirm"); if (!c || strcmp(c, d)) { fde_wipe_body(r); reply_err(r->fd, 400, "confirm by sending the disk name twice"); return; }
+	char *en = qparam(r->query, "encrypt"); int enc = en && !strcmp(en, "1");
+	if (en && *en && (rm || !enc)) { fde_wipe_body(r); reply_err(r->fd, 400, "encrypt=1, for an install only"); return; }
+	char *an = NULL, *ap = NULL, *k = NULL, why[200] = "";
 	if (r->body && r->blen && r->body[0] == '{') { an = dbody_field(r, "n"); ap = dbody_field(r, "p"); }
+	if (enc) k = fde_key(r, "k");
+	fde_wipe_body(r);
+	if (enc && !k) { free(an); dfree_secret(ap); reply_err(r->fd, 400, "the passphrase, on one line, in the body's \"k\""); return; }
+	if (enc && strlen(k) < 8) { free(an); dfree_secret(ap); dfree_secret(k); reply_err(r->fd, 400, "The passphrase is too short: at least 8 characters."); return; }
 	int adm = desk_admin_check(an ? an : "", ap ? ap : "", why, sizeof why); dfree_secret(ap);
-	if (adm && !(adm == 403 && !strcmp(why, "no accounts are set up"))) { free(an); reply_err(r->fd, adm == 429 ? 429 : 403, why[0] ? why : "an administrator's name and password are needed"); return; }
-	if (job_running()) { free(an); reply_err(r->fd, 409, "another job is running"); return; }
-	health_add("disk", "%s on %s asked by %.60s", rm ? "Remove Rudolf OS" : "Install beside the other systems", d, an && *an ? an : "(no accounts yet)"); free(an);
+	if (adm && !(adm == 403 && !strcmp(why, "no accounts are set up"))) { free(an); dfree_secret(k); reply_err(r->fd, adm == 429 ? 429 : 403, why[0] ? why : "an administrator's name and password are needed"); return; }
+	if (job_running()) { free(an); dfree_secret(k); reply_err(r->fd, 409, "another job is running"); return; }
+	health_add("disk", "%s on %s asked by %.60s", rm ? "Remove Rudolf OS" : enc ? "Install beside the other systems, RUDOLFDATA encrypted," : "Install beside the other systems", d, an && *an ? an : "(no accounts yet)"); free(an);
+	if (enc) {
+		const char *av[] = { "drives", "beside-install-encrypt", d, *sb ? sb : NULL, NULL };
+		int rc = root_job_in("install", av, k, strlen(k)); dfree_secret(k);
+		if (rc) { reply_err(r->fd, 500, "the install could not be started"); return; }
+		reply_ok(r->fd, "installing"); return;
+	}
 	const char *av[] = { "drives", rm ? "beside-remove" : "beside-install", d, *sb ? sb : NULL, NULL };
 	root_job("install", av); reply_ok(r->fd, rm ? "removing" : "installing"); return;
 }
 /* 1.6.4 (docs/plan-1.6.4.md Part 9, item 1): Make Rudolf OS larger. install/grow-plan: what can be done (grow.sh plan; writes
    nothing); install/grow?size=GB|max: Rudolf OS's own partition grown into the free space right after it, while it runs, an
    administrator's name and password checked here (always: an installed system has accounts). No drive is named: the drives
-   helper grows only the RUDOLFDATA Rudolf OS runs from, matched by the GPT partition GUID recorded when it was installed. */
+   helper grows only the RUDOLFDATA Rudolf OS runs from, matched by the GPT partition GUID recorded when it was installed.
+   1.6.4 (Part 5, item 1): an encrypted one (/etc/rudolf/persist-raw names its partition) also needs its passphrase or recovery
+   key, in the body's "k" beside "n" and "p": handed to grow.sh on the job's standard input (grow.sh has the encryption helper
+   prove it before anything is written: a key that does not open it ends the job with status 3, nothing changed). */
 static void api_grow(struct req *r, const char *p, int post)
 {
 	if (!strcmp(p, "install/grow-plan")) {
@@ -5473,14 +5496,21 @@ static void api_grow(struct req *r, const char *p, int post)
 	char *sz = qparam(r->query, "size"), sb[8] = "";
 	if (!sz || (strcmp(sz, "max") && (!*sz || *sz == '0' || strlen(sz) > 5 || strspn(sz, "0123456789") != strlen(sz)))) { reply_err(r->fd, 400, "the size is a whole number of GB, or max"); return; }
 	snprintf(sb, sizeof sb, "%s", sz);
-	char *an = NULL, *ap = NULL, why[200] = "";
+	char *raw = slurp("/etc/rudolf/persist-raw", NULL); if (raw) trim(raw);
+	int enc = raw && !strncmp(raw, "/dev/", 5) && safe_word(raw + 5, 32); free(raw);
+	char *an = NULL, *ap = NULL, *k = NULL, why[200] = "";
 	if (r->body && r->blen && r->body[0] == '{') { an = dbody_field(r, "n"); ap = dbody_field(r, "p"); }
+	if (enc) k = fde_key(r, "k");
+	fde_wipe_body(r);
+	if (enc && !k) { free(an); dfree_secret(ap); reply_err(r->fd, 400, "Rudolf OS's partition is encrypted: its passphrase or recovery key, on one line, in the body's \"k\""); return; }
 	int adm = desk_admin_check(an ? an : "", ap ? ap : "", why, sizeof why); dfree_secret(ap);
-	if (adm) { free(an); reply_err(r->fd, adm == 429 ? 429 : 403, why[0] ? why : "an administrator's name and password are needed"); return; }
-	if (job_running()) { free(an); reply_err(r->fd, 409, "another job is running"); return; }
-	health_add("disk", "Make Rudolf OS larger (%s GB) asked by %.60s", sb, an ? an : ""); free(an);
+	if (adm) { free(an); dfree_secret(k); reply_err(r->fd, adm == 429 ? 429 : 403, why[0] ? why : "an administrator's name and password are needed"); return; }
+	if (job_running()) { free(an); dfree_secret(k); reply_err(r->fd, 409, "another job is running"); return; }
+	health_add("disk", "Make Rudolf OS larger (%s GB%s) asked by %.60s", sb, enc ? ", encrypted" : "", an ? an : ""); free(an);
 	const char *av[] = { "drives", "grow-apply", sb, NULL };
-	root_job("grow", av); reply_ok(r->fd, "growing");
+	if (enc) { int rc = root_job_in("grow", av, k, strlen(k)); dfree_secret(k); if (rc) { reply_err(r->fd, 500, "the grow could not be started"); return; } }
+	else root_job("grow", av);
+	reply_ok(r->fd, "growing");
 }
 #include "rudolfd-fde.inc"   /* (1.6.4 Part 4, step 2: full-disk encryption's requests) */
 static void api(struct req *r)

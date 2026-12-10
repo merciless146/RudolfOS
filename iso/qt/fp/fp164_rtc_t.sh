@@ -10,7 +10,7 @@
 #      line's policy alone (no Preferences, FP_TOR_PREFS=0), and Oracle's real tabs (the shell's <controlledframe>s: an account's
 #      and a private window's, fp164_shell.js); no host candidate at all
 # Needs root (unshare: a network namespace), ip, Xvfb, python3, gcc, python3-cryptography and node with Playwright's Chromium (CHROME).
-#   sh fp164_rtc_t.sh      (ports 8674-8675 and display :171, inside its own network namespace; stops only what it started)
+#   sh fp164_rtc_t.sh      (ports 8674-8676 and display :171, inside its own network namespace; stops only what it started)
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
 for x in ip unshare Xvfb python3 gcc node; do command -v $x >/dev/null || { echo "SKIP: needs $x"; exit 0; }; done
 node -e "require('playwright')" 2>/dev/null || { echo "SKIP: needs Playwright"; exit 0; }
@@ -36,7 +36,7 @@ ok "1. no --force-webrtc-ip-handling-policy left (Chromium has no such switch)" 
 fl=$(cd $HERE && node -e "const F=require('./fp164_chromium.js');console.log(F.ORACLE.join(' ')+'|'+F.TOR.join(' '))" x x x)
 ok "1. the test's flags are the session's (fp164_chromium.js)" "$(echo "$fl" | grep -q -- "$pol.*|.*--webrtc-ip-handling-policy=disable_non_proxied_udp" && echo 1)" "$fl"
 
-python3 $HERE/fp164_srv.py $P $T/out --socks $((P + 1)) > $T/srv.log 2>&1 & PIDS="$PIDS $!"
+python3 $HERE/fp164_srv.py $P $T/out --socks $((P + 1)) --desk $((P + 2)) $T/out/desk.html > $T/srv.log 2>&1 & PIDS="$PIDS $!"
 Xvfb $DSP -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & PIDS="$PIDS $!"
 i=0; until grep -q ready $T/srv.log 2>/dev/null || [ $i -gt 40 ]; do timeout 0.25 tail -f /dev/null; i=$((i + 1)); done
 timeout 1 tail -f /dev/null
@@ -59,7 +59,8 @@ for m in normal private tor; do
 	w="Chromium's own tabs, $m windows"; [ $m = tor ] && w="a Tor window with the command line's policy alone (no Preferences)"
 	ok "3. $w: no address of this computer's, no host candidate (two sites, two sessions)" "$(none "$r" && echo 1)" "$r $(tail -5 $T/with.log)"
 done
-DISPLAY=$DSP timeout 300 node $HERE/fp164_shell.js $P $D "${CHROME:--}" > $T/shell.log 2>&1
+# fp164_shell.js PORT SOCKS DESKPORT OUT [CHROME] [RUDOLF-LAUNCH] [MODES] (since items 3 and 4: the real shell, its desktop the stand-in on DESKPORT)
+DISPLAY=$DSP timeout 300 node $HERE/fp164_shell.js $P $((P + 1)) $((P + 2)) $D "${CHROME:--}" - normal > $T/shell.log 2>&1
 for m in normal private; do
 	r=$(rtc $D/shell-$m-s1-a.json $D/shell-$m-s1-b.json $D/shell-$m-s2-a.json $D/shell-$m-s2-b.json)
 	w="an account's"; [ $m = private ] && w="a private window's"
