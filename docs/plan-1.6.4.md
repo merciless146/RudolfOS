@@ -136,6 +136,12 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    in its own frame and keeps its own policy, Part 1 item 4). Claude reviews before the merge.
    **In progress, Freebuff** (2026-12-08; branch `tt164-conv-3`): Settings' 43 places, Task Manager's 25 and the shell's 23 —
    91 claimed, `htmlsinks.py --tt` 964 left before the batch, 873 after it. Claude reviews before the merge.
+   **In progress, Freebuff** (2026-12-10; branch `tt164-conv-5`): System health's 16 places (`sec50`), the Terminal's 16
+   (`term26`), Linux apps' 16 (`linux26`) and the USB stick pages' 18 (`stick30`) — 66 claimed, `htmlsinks.py --tt` 487
+   left before the batch, 421 after it. An emptied element is emptied with `replaceChildren()`; the two places that added
+   markup to a list (`stick30`'s "An administrator can make a stick", `linux26`'s "Installed, version…") append a node
+   instead, because `insertAdjacentHTML` with a position cannot take a policy's value as its first argument. Claude
+   reviews before the merge.
 
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this
