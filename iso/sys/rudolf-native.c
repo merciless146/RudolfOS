@@ -9248,6 +9248,13 @@ static void usbq_btn(const char *label, const char *w, int pri)
 	GtkWidget *x = gtk_button_new_with_label(label); if (pri) gtk_style_context_add_class(gtk_widget_get_style_context(x), "rn-go");
 	g_signal_connect(x, "clicked", G_CALLBACK(usbq_answer), (gpointer)w); gtk_box_pack_start(GTK_BOX(USBQB), x, FALSE, FALSE, 0);
 }
+/* (its place from the size it really got: the wrapped lines' height is known only once GTK has laid it out, and it differs from the
+   one asked for with the fonts there are; the first place given was off by up to 15 px on GitHub's runner) */
+static void usbq_place(GtkWidget *w, GdkRectangle *al, gpointer d)
+{
+	(void)al; (void)d; int ww, wh, x, y; gtk_window_get_size(GTK_WINDOW(w), &ww, &wh); gtk_window_get_position(GTK_WINDOW(w), &x, &y);
+	int nx = SW - ww - (int)lround(16 * Z), ny = SH - wh - (int)lround(64 * Z); if (x != nx || y != ny) { gtk_window_move(GTK_WINDOW(w), nx, ny); state_write(); }
+}
 static void usbq_show(const char *dev, const char *name)
 {
 	if (!USBQW) {
@@ -9268,7 +9275,7 @@ static void usbq_show(const char *dev, const char *name)
 		gtk_box_pack_start(GTK_BOX(b), w, FALSE, FALSE, 4);
 		USBQB = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8); gtk_widget_set_halign(USBQB, GTK_ALIGN_END); gtk_box_pack_start(GTK_BOX(b), USBQB, FALSE, FALSE, 0);
 		usbq_btn("Don't allow", "deny", 0); usbq_btn("Allow", "allow", 1);
-		g_signal_connect(USBQW, "delete-event", G_CALLBACK(gtk_true), NULL);
+		g_signal_connect(USBQW, "delete-event", G_CALLBACK(gtk_true), NULL); g_signal_connect(USBQW, "size-allocate", G_CALLBACK(usbq_place), NULL);
 	}
 	gtk_container_foreach(GTK_CONTAINER(USBQB), (GtkCallback)gtk_widget_set_sensitive, GINT_TO_POINTER(TRUE));
 	char nm[84]; snprintf(nm, sizeof nm, "%.80s", name && *name ? name : "USB device"); gtk_label_set_text(GTK_LABEL(USBQN), nm);   /* (text, never markup) */

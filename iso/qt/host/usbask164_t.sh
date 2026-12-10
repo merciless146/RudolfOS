@@ -46,7 +46,7 @@ ok "1. at start the shell tells rudolfd it can ask (POST usb/hold/asker?on=1); a
 a0=$(calls 'POST usb/hold/asker?on=1')
 LC_ALL=C.UTF-8 xdotool type --delay 40 "$PW"; xdotool key Return; w8 '[ "$(st user)" = Ann ] && [ "$(st signin)" = 0 ]' 120
 # ---- the question
-w8 '[ "$(st usbask)" = 1-7 ]' 20; B=$(st usbaskbox); timeout 0.6 tail -f /dev/null; shot; keep usbq
+w8 '[ "$(st usbask)" = 1-7 ]' 20; timeout 1 tail -f /dev/null; B=$(st usbaskbox); shot; keep usbq
 ok "2. signed in: said again (asker?on=1), and the keyboard's question by the shell, at the bottom right above the taskbar (16 px from the edge, 64 from the bottom, as Bluetooth's)" "$([ "$(st usbask)" = 1-7 ] && [ $(calls 'POST usb/hold/asker?on=1') -gt $a0 ] && echo "$B" | awk '{exit !($1+$3 >= 1260 && $1+$3 <= 1268 && $2+$4 >= 730 && $2+$4 <= 740)}' && echo 1)" "$(st usbask) / $B / $(calls 'POST usb/hold/asker?on=1') after $a0"
 ok "3. ...without taking the keyboard's focus, its name as text (no markup warnings)" "$([ "$(xdotool getwindowfocus getwindowname 2>/dev/null)" != 'New keyboard' ] && ! grep -qi 'markup\|critical' $T/native.log && echo 1)" "$(xdotool getwindowfocus getwindowname 2>/dev/null) $(grep -i 'markup\|critical' $T/native.log | head -2)"
 set -- $B
@@ -57,7 +57,7 @@ xdotool mousemove $(($1 + $3 - 40)) $(($2 + $4 - 28)) click 1; w8 'grep -q "POST
 ok "6. Allow (the right-hand button): usb/hold/allow?dev=1-7, the question gone" "$(grep -q 'POST usb/hold/allow?dev=1-7' $D/calls && w8 '[ "$(st usbask)" = - ]' 12 && echo 1)" "$(grep 'usb/' $D/calls | tail -3) / $(st usbask)"
 # ---- another, from rudolfd's event, Don't allow
 put usbhold.json '{"dev":"3-1.4","name":"Stick","id":"a:b:","kind":"Keyboard"}'; ev 'usb {"a":"ask","dev":"3-1.4"}'
-w8 '[ "$(st usbask)" = 3-1.4 ]' 20; s1=$(st usbask); B=$(st usbaskbox); set -- $B
+w8 '[ "$(st usbask)" = 3-1.4 ]' 20; s1=$(st usbask); timeout 1 tail -f /dev/null; B=$(st usbaskbox); set -- $B
 xdotool mousemove $(($1 + $3 - 130)) $(($2 + $4 - 28)) click 1; w8 'grep -q "POST usb/hold/deny?dev=3-1.4" $D/calls' 20
 ok "7. rudolfd's usb event \"ask\": asked at once; Don't allow (left of Allow): usb/hold/deny?dev=3-1.4, gone" "$([ "$s1" = 3-1.4 ] && grep -q 'POST usb/hold/deny?dev=3-1.4' $D/calls && w8 '[ "$(st usbask)" = - ]' 12 && echo 1)" "$s1 / $(grep 'usb/' $D/calls | tail -3) / $(st usbask)"
 # ---- unplugged while asked: no event; gone at the next look (every 3 s while up)
