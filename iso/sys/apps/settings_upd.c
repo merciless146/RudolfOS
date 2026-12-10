@@ -356,6 +356,65 @@ static void sx_check(GtkButton *b, gpointer d) { (void)b; (void)d; g_free(SXSAID
 static void sx_restart_ok(int i, void *d) { reboot_do(i, d); }
 static void sx_restart(GtkButton *b, gpointer d) { (void)b; (void)d; const char *B[2] = { "Later", "Restart now" }; dlg("Restart now", "Restart Rudolf OS now? The system extensions change then. Save your work first.", B, 2, sx_restart_ok, NULL); }
 static RuiJ *SXAV;
+/* ---- Install from a file… (1.6.4 Part 2, item 1; sysext60.js sxf): the file goes to sysext/file/look (kept and checked, nothing
+   installed), which answers what it holds or "Refused: …"; Install asks the administrator (rui_elevate_cred) and sends the password
+   with that very file's SHA-256 (sysext/file/install?id=…), then the job as the list's Install follows it; Cancel forgets the file */
+static RuiJ *SXLOOK;
+static const char SXRISK[] = "An extension runs inside Rudolf OS's own read-only base, with the system's rights. Only one signed by this project's key is accepted; a file from anywhere else is refused, and a copy changed by one byte is refused before anything is written.";
+static void sx_file_forget(void) { char m[200]; post("/api/sysext/file/forget", NULL, m, sizeof m); }
+static void sx_file_cred(const char *n, const char *p, void *d)
+{
+	(void)d; if (!n) return; char path[200], m[300]; snprintf(path, sizeof path, "/api/sysext/file/install?id=%s", set_jstr(SXLOOK, "sha256", ""));
+	char *b = cred_body(n, p); int c = post(path, b, m, sizeof m); explicit_bzero(b, strlen(b)); g_free(b);
+	if (c != 200) { g_free(SXSAID); SXSAID = g_strdup(m); redraw(); return; }
+	SxJob *j = g_new0(SxJob, 1); snprintf(j->what, sizeof j->what, "install");
+	job_follow(sx_done, j); set_note("sysext file install"); redraw();
+}
+static void sx_file_ask(int i, void *d)
+{
+	(void)d;
+	if (i != 1) { sx_file_forget(); g_free(SXSAID); SXSAID = g_strdup("Cancelled: nothing was installed."); g_idle_add(redraw_idle, NULL); return; }
+	char *r = g_strdup_printf("Install the system extension %s %s", set_jstr(SXLOOK, "title", set_jstr(SXLOOK, "name", "")), set_jstr(SXLOOK, "version", ""));
+	rui_elevate_cred(SW, r, sx_file_cred, NULL); set_note("ask sysext file install"); g_free(r);
+}
+static void sx_file_show(const char *fn)
+{
+	rui_jfree(SXLOOK); SXLOOK = NULL;
+	char *buf = NULL; gsize len = 0; const char *B1[1] = { "OK" };
+	if (!g_file_get_contents(fn, &buf, &len, NULL)) { set_notify("Install a file", "This file could not be read.", 1); return; }
+	if (len < 4096) { g_free(buf); dlg("Install a system extension from a file", "That is not a system extension's file.", B1, 1, NULL, NULL); return; }
+	char *out = NULL; int c = rui_http("POST", "/api/sysext/file/look", buf, len, &out, NULL); g_free(buf);
+	set_note("POST /api/sysext/file/look %d", c);
+	RuiJ *j = out ? rui_jparse(out) : NULL;
+	if (c != 200) { const char *e = j ? rui_jstr(j, "error") : NULL; dlg("Install a system extension from a file", e && *e ? e : "The file could not be checked.", B1, 1, NULL, NULL); rui_jfree(j); g_free(out); return; }
+	SXLOOK = j;
+	GString *t = g_string_new(NULL); const char *sum = jtrue(j, "summary");
+	g_string_append_printf(t, "%s %s\n", set_jstr(j, "title", set_jstr(j, "name", "")), set_jstr(j, "version", ""));
+	if (sum) g_string_append_printf(t, "%s\n", sum);
+	double files = rui_jnum(j, "files", 0), more = rui_jnum(j, "more", 0), mods = rui_jnum(j, "modules", 0);
+	g_string_append_printf(t, "What it holds: %.0f file%s", files, files == 1 ? "" : "s");
+	RuiJ *list = rui_jprop(j, "list"); int shown = 0;
+	for (int i = 0; i < rui_jlen(list) && shown < 12; i++, shown++) { const char *l = rui_jsval(rui_jat(list, i)); if (l) g_string_append_printf(t, "\n%s", l); }
+	double rest = fmax(files - shown, more); if (rest > 0) g_string_append_printf(t, "\n(and %.0f more)", rest);
+	if (mods) g_string_append_printf(t, "\nKernel modules: %.0f", mods);
+	if (rui_jbool(j, "start")) g_string_append(t, "\nStarts: a service, as root at each start");
+	g_string_append_printf(t, "\nSigned by: %s", rui_jbool(j, "releaseKey") ? "Rudolf OS's release key" : set_jstr(j, "key", ""));
+	const char *ins = jtrue(j, "installed"); if (ins) g_string_append_printf(t, "\nInstalled now: %s — this one is an update: it takes its place.", ins);
+	if (rui_jnum(j, "size", 0)) { char *s = sxsize(rui_jnum(j, "size", 0)); g_string_append_printf(t, "\nSize: %s", s); g_free(s); }
+	g_string_append_printf(t, "\n\n%s", SXRISK);
+	const char *B[2] = { "Cancel", "Install" };
+	dlg("Install a system extension from a file", t->str, B, 2, sx_file_ask, NULL); g_string_free(t, TRUE); g_free(out);
+}
+static void sx_file(GtkButton *b, gpointer d)
+{
+	(void)b; (void)d;
+	GtkFileChooserNative *ch = gtk_file_chooser_native_new(rui_tr("Install a system extension from a file"), GTK_WINDOW(SW->win), GTK_FILE_CHOOSER_ACTION_OPEN, rui_tr("Open"), rui_tr("Cancel"));
+	GtkFileFilter *ff = gtk_file_filter_new(); gtk_file_filter_add_pattern(ff, "*.rpk"); gtk_file_filter_add_pattern(ff, "*.sext"); gtk_file_filter_set_name(ff, rui_tr("System extension")); gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(ch), ff);
+	const char *tp = getenv("RUDOLF_SET_PICK");   /* (the tests: the file the chooser would give) */
+	char *fn = tp && *tp ? g_strdup(tp) : NULL;
+	if (!fn && gtk_native_dialog_run(GTK_NATIVE_DIALOG(ch)) == GTK_RESPONSE_ACCEPT) fn = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(ch));
+	g_object_unref(ch); if (!fn) return; sx_file_show(fn); g_free(fn);
+}
 static void sx_pick(int i, void *d) { (void)d; RuiJ *a = rui_jat(SXAV, i); if (i < 0 || !a) return; char *r = g_strdup_printf("Install the system extension %s", set_jstr(a, "title", set_jstr(a, "name", ""))); sx_admin("install", rui_jstr(a, "name"), r); g_free(r); }
 static void sx_install(GtkButton *b, gpointer d)
 {
@@ -393,10 +452,10 @@ static void sec_sysext(void)
 		GtkWidget *rm = rui_button("Remove", 0); g_object_set_data_full(G_OBJECT(rm), "sx-name", g_strdup(set_jstr(e, "name", "")), g_free); g_object_set_data_full(G_OBJECT(rm), "sx-title", g_strdup(title), g_free); g_signal_connect(rm, "clicked", G_CALLBACK(sx_remove), NULL); gtk_widget_set_sensitive(rm, adm && !BUSY); p_put(rm); t->btn[i][k++] = rm; t->nb[i] = k;
 		if (i == 0) p_label_named("sxremove0", rm); }
 	p_custom(sx_lay, t, 0, 0);
-	const char *L[4] = { "Install…", "Check for extensions", "Start once without extensions", "Restart now" }; GCallback C[4] = { G_CALLBACK(sx_install), G_CALLBACK(sx_check), G_CALLBACK(sx_skip), G_CALLBACK(sx_restart) };
-	int rs = pend || g_object_get_data(G_OBJECT(SW->win), "sx-changed"); GtkWidget *b0 = p_buttons(L, rs ? 4 : 3, C, NULL); p_label_named("sxi", b0);
+	const char *L[5] = { "Install…", "Install from a file…", "Check for extensions", "Start once without extensions", "Restart now" }; GCallback C[5] = { G_CALLBACK(sx_install), G_CALLBACK(sx_file), G_CALLBACK(sx_check), G_CALLBACK(sx_skip), G_CALLBACK(sx_restart) };
+	int rs = pend || g_object_get_data(G_OBJECT(SW->win), "sx-changed"); GtkWidget *b0 = p_buttons(L, rs ? 5 : 4, C, NULL); p_label_named("sxi", b0);
 	{ GtkWidget *p = gtk_widget_get_parent(b0); GList *ch = gtk_container_get_children(GTK_CONTAINER(p)); int idx = 0; for (GList *l = ch; l; l = l->next) { GtkWidget *w = l->data; if (!GTK_IS_BUTTON(w)) continue;
-		const char *lb = gtk_button_get_label(GTK_BUTTON(w)); if (lb && (!strcmp(lb, rui_tr(L[0])) || !strcmp(lb, rui_tr(L[2])))) gtk_widget_set_sensitive(w, adm && !off && !BUSY); else if (lb && !strcmp(lb, rui_tr(L[1]))) { gtk_widget_set_sensitive(w, !off && !BUSY); p_label_named("sxc", w); } (void)idx; } g_list_free(ch); }
+		const char *lb = gtk_button_get_label(GTK_BUTTON(w)); if (lb && (!strcmp(lb, rui_tr(L[0])) || !strcmp(lb, rui_tr(L[1])) || !strcmp(lb, rui_tr(L[3])))) gtk_widget_set_sensitive(w, adm && !off && !BUSY); else if (lb && !strcmp(lb, rui_tr(L[2]))) { gtk_widget_set_sensitive(w, !off && !BUSY); p_label_named("sxc", w); } (void)idx; } g_list_free(ch); }
 	p_msg_m(SXSAID ? SXSAID : "", 0, 10, 13);
 }
 

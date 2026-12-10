@@ -7,6 +7,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Settings › Update and recovery › System extensions: **Install from a file…**, on the page and Native (1.6.4 Part 2, item 1).
+  The file is checked as an install would check it before anything is written (Rudolf OS's release key only, this base and this
+  kernel, only what an extension may hold, nothing of Rudolf OS's replaced), and a refused one says why ("Refused: …"). A good
+  one is shown first, with its name, version, files, kernel modules, its start script, its key and the version installed now (an
+  update), and the plain words about the risk. Install asks for an administrator's password and installs that very file (its
+  SHA-256), as Install… in the list does; Cancel forgets it. Tests: extfile164_t.sh (36), qt/shell2/extfile164_t.js (16).
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had
