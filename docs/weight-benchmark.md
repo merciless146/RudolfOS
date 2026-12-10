@@ -19,7 +19,7 @@ Every system boots on exactly this, from `iso/qt/bench/weight_q.py`:
 | Memory | 4096 MB |
 | Disk | none: the image boots live, nothing is installed |
 | Display | virtio-gpu at 1280x800 (see "The display" below) |
-| Balloon | `virtio-balloon,id=balloon0,guest-stats-polling-interval=2` |
+| Balloon | `virtio-balloon,id=balloon0`, its statistics asked every 2 s (set on the running device: see below) |
 | Network | virtio-net on QEMU's user network (no traffic in the measurement) |
 | Accelerator | KVM when `/dev/kvm` exists, else `tcg,thread=multi`. Each result's JSON says which |
 
@@ -29,7 +29,17 @@ running, the DRM connector `connected`, `virtio_gpudrmfb` bound), every dump cam
 `-display none`, with a VNC display, with `virtio-gpu-pci` and with `virtio-vga` alike. The desktop cannot be said to
 be up without a picture, so a run that needs the picture uses `-vga std` at 1280x800, the display the repository's own
 QEMU tests screenshot with (`iso/qt/sb/sbvm.py`). `weight_q.py --display vga` is that run; `--display virtio-gpu` is
-the machine as specified. Each result's JSON records which was used.
+the machine as specified. Each result's JSON records which was used. Because of it, a system whose own mark says its
+desktop is up does not need a picture: Rudolf OS is waited for by `/run/rudolf/bootok` over its serial console, the
+file `rudolfd` writes at the session's first heartbeat, which its own QEMU tests wait for too (`iso/qt/sb/kt161_t.py`).
+The clock, the disk numbers and the memory figures are the same either way; only the way the desktop is known to be up
+differs, and the JSON says which was used (`desktop_settled`, `boot_seconds`).
+
+**The balloon's statistics.** QEMU 8.2 — the runner's — stores `guest-stats-polling-interval` given on the command
+line but never starts the timer that asks the guest for its figures, so every counter came back zero in the 2026-12-09
+runs and each system read "not measurable this way". `weight_q.py` now sets the interval on the running device through
+QMP's `qom-set` before the first read, which starts that timer, and reads a counter of 0 or of `0xFF..FF` (QEMU 10's
+"this counter has no value") as no statistics rather than as a figure of zero.
 
 ## The timings
 
@@ -37,9 +47,13 @@ the machine as specified. Each result's JSON records which was used.
    entry, nothing is chosen or typed.
 2. Wait for the desktop: a screenshot every 10 s, compared pixel by pixel; a minute (six samples) in which fewer than
    0.05 % of the pixels change counts as the desktop being up, so a clock or a CPU graph ticking does not hold it off.
-   A screen of one colour is never the desktop.
+   A screen of one colour is never the desktop. Rudolf OS's desktop is its guest's own `/run/rudolf/bootok` instead
+   (its dump stays one colour on virtio-gpu), so its run waits for the end of the start-up, not for a picture and not
+   for a longer limit.
 3. Five minutes idle.
 4. Twelve samples 10 s apart of `qom-get /machine/peripheral/balloon0 guest-stats`.
+5. The machine's own CPU over those twelve samples: the QEMU process's `utime + stime` from `/proc/PID/stat`, as a
+   percent of one vCPU. It is the machine's, not the guest's, and the samples' two minutes are its window.
 
 **used** = `stat-total-memory` − `stat-available-memory`: what the system holds, cache included (it is what Task
 Manager and GNOME System Monitor call "used"). **used without cache** = `stat-total-memory` − `stat-free-memory` −
