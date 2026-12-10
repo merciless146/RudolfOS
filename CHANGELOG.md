@@ -12,7 +12,8 @@ Summary: Security hardening: every check run each week and before each beta, a p
   window (`NO WINDOW`) and could not pass; the native Settings now writes those rows to the tests' state file (`RUDOLF_SET_STATE`,
   test-only, as its other state lines) and `iso/qt/sb/p161_t.py` reads them there, asking for the same three documents, the
   account's and `Sent to the printer`. Nothing of the page's or the queue's behaviour changes; the host job's Chromium check is
-  unchanged.
+  unchanged. The check builds this tree's `rudolf-settings` into its fix disk and puts it in place in the guest: the release's own
+  program has no such rows.
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had
