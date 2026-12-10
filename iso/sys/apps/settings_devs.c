@@ -143,7 +143,7 @@ static void fw_check(const char *fn)
 	char *out = NULL; int c = rui_http("POST", path, buf, len, &out, NULL); g_free(buf);
 	set_note("POST /api/fw/guard/check %s %d", sbat ? "sbat" : "dbx", c);
 	RuiJ *j = out ? rui_jparse(out) : NULL; const char *why = j ? rui_jstr(j, "why") : NULL; int ok = j ? rui_jbool(j, "allowed") : 0;
-	g_free(FWSAY); FWSAY = g_strdup_printf("%s: %s", ok ? "Allowed" : "Refused", why && *why ? why : c ? "rudolfd did not answer" : "");
+	g_free(FWSAY); FWSAY = g_strdup_printf("%s: %s", ok ? "Allowed" : "Refused", why && *why ? why : j && rui_jstr(j, "error") ? rui_jstr(j, "error") : c == 200 ? "" : c ? "the file could not be checked" : "rudolfd did not answer");   /* (as the page: rudolfd's own error) */
 	set_note("fwguard check kind=%s allowed=%d", sbat ? "sbat" : "dbx", ok);
 	rui_jfree(j); g_free(out); g_idle_add(later, NULL);
 }
@@ -198,7 +198,8 @@ static void fw_section(void)
 	if (nt->len) { char **L = g_strsplit(nt->str, "\n", -1); for (int i = 0; L[i]; i++) if (*L[i]) p_msg_m(L[i], 0, 0, 4); g_strfreev(L); }
 	g_string_free(nt, TRUE);
 	RuiJ *u = rui_jprop(FWG, "update");
-	if (rui_jtype(u) == 5) { char *d = g_strdup_printf("\x03<b>After the firmware update:</b> %s → %s", set_jstr(u, "from", "unknown"), set_jstr(u, "to", "unknown")); p_msg_m(d, 0, 6, 2); g_free(d);
+	if (rui_jtype(u) == 5) { char *f = g_markup_escape_text(set_jstr(u, "from", "unknown"), -1), *o = g_markup_escape_text(set_jstr(u, "to", "unknown"), -1);   /* (the firmware's own words: escaped, as the page's devEsc) */
+		char *d = g_strdup_printf("\x03<b>After the firmware update:</b> %s → %s", f, o); g_free(f); g_free(o); p_msg_m(d, 0, 6, 2); g_free(d);
 		RuiJ *ls = rui_jprop(u, "lines"); for (int i = 0; i < rui_jlen(ls); i++) { const char *x = rui_jsval(rui_jat(ls, i)); if (!x) continue; char *l = g_strdup_printf("• %s", x); p_msg_m(l, 0, 0, 2); g_free(l); } }
 	GtkWidget *b = rui_button("Check an update file…", 0); g_signal_connect(b, "clicked", G_CALLBACK(fw_pick), NULL); p_put(b); p_label_named("fwgc", b); p_custom(btn1_lay, b, 4, 0);
 	p_msg_m(FWSAY ? FWSAY : "", 0, 0, 13);
