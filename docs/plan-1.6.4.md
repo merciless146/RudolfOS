@@ -649,7 +649,7 @@ removed mid-sign-in and the password still working; two keys on one account; one
 after; Guest offered none. Its state file is kept between the restarts of one run and thrown away after. First, check that
 CanoKey's firmware gives hmac-secret (Rudolf's keys need it); if it does not, say so in the plan and test what it can.
 Runs as `fido-check.yml`'s `canokey` job. Who: Claude (rudolfd's key code). It does not replace the YubiKey check below.
-- **Status (2026-12-10): built** (branch `fidocano164`, PR #PRNUM, track A). `fido-check.yml`'s `canokey` job builds canokey-qemu
+- **Status (2026-12-10): built** (branch `fidocano164`, PR #1216, track A). `fido-check.yml`'s `canokey` job builds canokey-qemu
   (commit b42f764e, canokey-core 6c8cbf0f) and QEMU 9.2.4 (commit b2995afe; its subprojects from GitHub's mirrors, by commit)
   with `--enable-canokey`, cached by those versions, then runs `iso/qt/sb/fidocano164_q.py` on the newest beta with this tree's
   page, rudolfd and libfido2. **CanoKey's firmware gives hmac-secret** (its getInfo: FIDO_2_0, FIDO_2_1, hmac-secret; ES256), so
@@ -1878,7 +1878,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    track E: WebRTC's IP handling policy; nothing else to turn on in this Chromium). **Items 3 and 4 built** (PR #1189, branch
    `fp164-script`, track E: the one script in Oracle's real tabs and Lite's, Tor windows uniform).
 15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
-   reader: any fault found is fixed before the owner's hardware check. **The CanoKey built** (PR #PRNUM, branch `fidocano164`, track A, 2026-12-10):
+   reader: any fault found is fixed before the owner's hardware check. **The CanoKey built** (PR #1216, branch `fidocano164`, track A, 2026-12-10):
    one fault fixed (the PIN's lockout message); one decision for the owner (a key plugged in while locked, Part 13's hold).
 16. **Part 18** -- discs (track H, Claude; the owner, 2026-12-08): the drive recognized and its rudolfd request first (item 1),
    then the reader and playing (item 4) with the desktop's items 2, 3 and 5, then the Library's libdvdcss package (item 6),
