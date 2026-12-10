@@ -1633,7 +1633,7 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
 3. **Insert, recognize, offer (Freebuff; Claude reviews):** on a disc going in, its kind is told (DVD-Video: `VIDEO_TS`;
    audio CD: CD-DA tracks, no filesystem; a disc of pictures, music or videos; another data disc) and an AutoPlay prompt
    offers the fitting app, with "Always do this", kept per account in Settings › Devices › AutoPlay (default: Ask).
-   **Built** (branch `fb-disc164-autoplay`, Freebuff, 2026-12-10): `desktop/discau164.js`. devices26.js passes devplug's disc
+   **Built** (branch `fb-disc164-autoplay`, PR #1209, Freebuff, 2026-12-10): `desktop/discau164.js`. devices26.js passes devplug's disc
    events on as `rudolf-disc`, and the module tells the kind — a data disc is looked at one folder deep with rudolfd's
    `fs/list` (read-only) and told as a disc of pictures, of music, of videos or another data disc — then shows a prompt
    ("“HOMEMOVIE” is a DVD-Video disc. What would you like to do?"): the Media Player on the disc for a DVD-Video (Play the DVD)
