@@ -1245,7 +1245,7 @@ because a check runs only when its own files change.
 2. **The penetration-test benchmark re-run each release** (Freebuff): `docs/pentest-benchmark.md`'s section 6 suites run on the
    release's commit, the results, the request lists' and the HTML sinks' counts updated, and any new request of rudolfd's added
    to the test matrix (Claude reviews the update before it is merged).
-   **Built** (PR, branch `fb-pentest164`, 2026-12-10; Freebuff, `main` at `2be2f055`): 26 clusters, about 622 assertions, all
+   **Built** (PR #1218, branch `fb-pentest164`, 2026-12-10; Freebuff, `main` at `2be2f055`): 26 clusters, about 622 assertions, all
    green, and the document says where each number comes from. The suites ran in the project's own check runs on GitHub's
    runners, where they are root, from the full sweep of `ac415979` (main's head at 14:25 that day; the merge after it changed
    only the weight benchmark's files and CHANGELOG), and the numbers were read from those runs' logs: the machine writing the
