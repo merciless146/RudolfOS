@@ -7,6 +7,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Fixed: **on the native desktop, a background chosen in Settings › Display Properties now shows on the desktop at once, before
+  Apply** (and the accent colour, the appearance, the colours and the icon size with it), as Standard's page previews them: the
+  native Settings gives its unapplied choices to the desktop as its User Settings and Sound pages already did, and Apply, Revert,
+  Reset to defaults or closing it puts the saved ones back (found by the repaired `vivo-qemu-check`, its Display Properties case).
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had
