@@ -21,11 +21,11 @@ async function airSet(on){try{await rd('mobile/airplane?on='+(on?1:0),{method:'P
  dispatchEvent(new CustomEvent('rudolf-airplane',{detail:AIR60}));return AIR60}
 /* quick settings: the ninth switch (the page's own; the native desktop draws the same tile, rudolf-native.c) */
 (function(){if(typeof qsToggle!='function')return;const o=qsToggle;qsToggle=function(){o.apply(this,arguments);const p=document.getElementById('qsp');if(!p||!RD)return;const g=p.querySelector('.qsg');if(!g||g.querySelector('.qair'))return;
- const b=document.createElement('button');b.className='qst qair'+(AIR60.on?' on':'');b.setAttribute('aria-pressed',AIR60.on);b.innerHTML=`<i>✈️</i><span>Airplane mode</span>`;
+ const b=document.createElement('button');b.className='qst qair'+(AIR60.on?' on':'');b.setAttribute('aria-pressed',AIR60.on);b.innerHTML=ttUi`<i>✈️</i><span>Airplane mode</span>`;
  const show=v=>{b.classList.toggle('on',!!v);b.setAttribute('aria-pressed',!!v)};
  b.onclick=async()=>{const cur=(await airPoll()).on;show(!cur);const r=await airSet(!cur);show(r.on)};g.appendChild(b);airPoll().then(r=>show(r.on));
  /* (Part 3) 📶 Mobile data: the first modem whose SIM is unlocked, connected or not */
- rd('mobile/status').then(s=>{const m=mobUsable(s);if(!m||!p.isConnected||g.querySelector('.qmob'))return;const t=document.createElement('button');const on=m.state=='connected';t.className='qst qmob'+(on?' on':'');t.setAttribute('aria-pressed',on);t.innerHTML=`<i>📶</i><span>Mobile data</span>`;
+ rd('mobile/status').then(s=>{const m=mobUsable(s);if(!m||!p.isConnected||g.querySelector('.qmob'))return;const t=document.createElement('button');const on=m.state=='connected';t.className='qst qmob'+(on?' on':'');t.setAttribute('aria-pressed',on);t.innerHTML=ttUi`<i>📶</i><span>Mobile data</span>`;
   t.onclick=async()=>{const now=!t.classList.contains('on');t.classList.toggle('on',now);t.setAttribute('aria-pressed',now);try{await mobConnect(m.id,now)}catch(e){t.classList.toggle('on',!now);t.setAttribute('aria-pressed',!now)}};g.appendChild(t)}).catch(()=>{})}})();
 function mobUsable(s){return ((s&&s.modems)||[]).find(m=>m.sim&&(!m.locked||m.locked=='none')&&m.state!='failed')||null}
 async function mobConnect(id,on){try{const r=await rd('mobile/connect?id='+id+'&on='+(on?1:0),{method:'POST'});notify('📶 Mobile data',on?'Connected.':'Disconnected: it stays off until you connect again.',{app:'Network',quiet:true,toast:3000});return r}
@@ -40,35 +40,36 @@ function mobPanelS(c,W){
  if(!RD){sp(c,`<h4 class='sh4'>Mobile network</h4><div class='msg'>The bootable Rudolf OS uses a cellular modem's SIM card here: its PIN, the operator's settings, roaming and the network type.</div>`);return}
  const box=sp(c,`<div class='mob60'><div class='msg'>Looking for cellular modems…</div></div>`).querySelector('.mob60');
  const draw=async()=>{let s=null,air=await airPoll();try{s=await rd('mobile/status')}catch(e){}if(!box.isConnected)return;const ms=(s&&s.modems)||[];MOBUSE={route:(s&&s.route)||'',cellular:!!(s&&s.cellular)};
-  box.innerHTML=(air.on?`<div class='msg mobair'>✈️ Airplane mode is on: the cellular modem, Wi-Fi and Bluetooth are off. Turn it off in quick settings.</div>`:'');
-  if(!ms.length){box.insertAdjacentHTML('beforeend',`<h4 class='sh4'>Mobile network</h4><div class='msg mobnone'>No cellular modem is connected. A USB cellular stick, or a laptop's built-in cellular module, shows here with its SIM card. A hotspot or a phone sharing its connection works through Wi-Fi or USB (Network Settings).</div>`);return}
+  box.replaceChildren();
+  if(air.on){const a=document.createElement('div');a.className='msg mobair';a.textContent='✈️ Airplane mode is on: the cellular modem, Wi-Fi and Bluetooth are off. Turn it off in quick settings.';box.append(a)}
+  if(!ms.length){const h=document.createElement('h4');h.className='sh4';h.textContent='Mobile network';const d=document.createElement('div');d.className='msg mobnone';d.textContent='No cellular modem is connected. A USB cellular stick, or a laptop\'s built-in cellular module, shows here with its SIM card. A hotspot or a phone sharing its connection works through Wi-Fi or USB (Network Settings).';box.append(h,d);return}
   for(const m of ms)box.appendChild(await mobModem(m,draw))};
  draw()}
 async function mobModem(m,redraw){
  const d=document.createElement('div');d.className='mobm';d.dataset.id=m.id;const name=[m.maker,m.model].filter(x=>x&&x!='--').join(' ')||'Cellular modem';
- d.innerHTML=`<h4 class='sh4'></h4><div class='msg mobst'></div><div class='mobsim'></div><div class='mobconnb'></div><div class='mobset'></div>`;d.querySelector('h4').textContent='📶 '+name;
+ d.innerHTML=ttUi`<h4 class='sh4'></h4><div class='msg mobst'></div><div class='mobsim'></div><div class='mobconnb'></div><div class='mobset'></div>`;d.querySelector('h4').textContent='📶 '+name;
  d.querySelector('.mobst').textContent=typeof mdmLine=='function'?mdmLine(m):m.state;
  const sim=d.querySelector('.mobsim'),say=(t,bad)=>{const e=sim.querySelector('.mobmsg');if(e){e.textContent=t;e.style.color=bad?'#dc2626':''}};
  const codes=async(what,body,label)=>{const cr=await elevate(label,{cred:true});if(!cr)return;
   try{const r=await rd('mobile/'+what+'?id='+m.id,{method:'POST',body:JSON.stringify({n:cr.n,p:cr.p,...body})});notify('📶 SIM card',r.message||'Unlocked.',{app:'Network'});redraw()}
   catch(e){say(e.message,1);if(/blocked|tries left/.test(e.message))setTimeout(redraw,1500)}};
- if(!m.sim||m.failed=='sim-missing')sim.innerHTML=`<div class='msg'>No SIM card. Insert one (turn the computer off first if its slot is inside, under a cover), then restart.</div>`;
- else if(m.failed=='sim-error')sim.innerHTML=`<div class='msg mobdead' style='color:#dc2626'><b>The SIM card is blocked for good</b> (its PUK was given wrongly too many times). Only your operator can replace it: ask them for a new SIM.</div>`;
- else if(m.locked=='sim-pin'){sim.innerHTML=`<div class='msg'>The SIM card is locked with its PIN. <b class='mobleft'></b></div><div class='r2'><label>PIN</label><input class='mobpin' inputmode='numeric' maxlength='8' autocomplete='off'></div><button class='mobpinb'>Unlock the SIM</button><div class='msg mobmsg'></div><div class='msg'>An administrator's password is needed. After three wrong PINs the SIM asks for its PUK.</div>`;
+ if(!m.sim||m.failed=='sim-missing')sim.innerHTML=ttUi`<div class='msg'>No SIM card. Insert one (turn the computer off first if its slot is inside, under a cover), then restart.</div>`;
+ else if(m.failed=='sim-error')sim.innerHTML=ttUi`<div class='msg mobdead' style='color:#dc2626'><b>The SIM card is blocked for good</b> (its PUK was given wrongly too many times). Only your operator can replace it: ask them for a new SIM.</div>`;
+ else if(m.locked=='sim-pin'){sim.innerHTML=ttUi`<div class='msg'>The SIM card is locked with its PIN. <b class='mobleft'></b></div><div class='r2'><label>PIN</label><input class='mobpin' inputmode='numeric' maxlength='8' autocomplete='off'></div><button class='mobpinb'>Unlock the SIM</button><div class='msg mobmsg'></div><div class='msg'>An administrator's password is needed. After three wrong PINs the SIM asks for its PUK.</div>`;
   sim.querySelector('.mobleft').textContent=(m.retries&&m.retries.pin!=null?m.retries.pin:3)+' tries left.';const P=maskInput(sim.querySelector('.mobpin'));
   sim.querySelector('.mobpinb').onclick=()=>{const pin=P.get();if(!/^\d{4,8}$/.test(pin))return say('A PIN is 4 to 8 digits.',1);codes('pin',{pin},'Unlock the SIM card with its PIN')}}
- else if(m.locked=='sim-puk'){sim.innerHTML=`<div class='msg mobpukw' style='color:#b45309'>⚠️ <b>The SIM card is blocked</b> after three wrong PINs. Type its PUK (8 digits: on the card the SIM came on, or from your operator) and a new PIN. <b>Careful: ten wrong PUKs block the SIM for good</b>, and only your operator can replace it. <b class='mobleft'></b></div>
+ else if(m.locked=='sim-puk'){sim.innerHTML=ttUi`<div class='msg mobpukw' style='color:#b45309'>⚠️ <b>The SIM card is blocked</b> after three wrong PINs. Type its PUK (8 digits: on the card the SIM came on, or from your operator) and a new PIN. <b>Careful: ten wrong PUKs block the SIM for good</b>, and only your operator can replace it. <b class='mobleft'></b></div>
   <div class='r2'><label>PUK</label><input class='mobpuk' inputmode='numeric' maxlength='8' autocomplete='off'><label>New PIN</label><input class='mobnp1' inputmode='numeric' maxlength='8' autocomplete='off'><label>New PIN again</label><input class='mobnp2' inputmode='numeric' maxlength='8' autocomplete='off'></div><button class='mobpukb'>Unblock the SIM</button><div class='msg mobmsg'></div>`;
   sim.querySelector('.mobleft').textContent=(m.retries&&m.retries.puk!=null?m.retries.puk:10)+' tries left.';const K=maskInput(sim.querySelector('.mobpuk')),N1=maskInput(sim.querySelector('.mobnp1')),N2=maskInput(sim.querySelector('.mobnp2'));
   sim.querySelector('.mobpukb').onclick=()=>{const puk=K.get(),pin=N1.get();if(!/^\d{8}$/.test(puk))return say('A PUK is 8 digits.',1);if(!/^\d{4,8}$/.test(pin))return say('The new PIN must be 4 to 8 digits.',1);if(pin!=N2.get())return say('The two new PINs are not the same.',1);
    codes('puk',{puk,pin},'Unblock the SIM card with its PUK and a new PIN')}}
- else{sim.innerHTML=`<div class='msg mobsimok'></div>`;sim.querySelector('.mobsimok').textContent='SIM card: '+(m.simName||'unnamed operator')+(m.simOp?' ('+m.simOp+')':'')+(m.reg=='roaming'?' · roaming now'+(m.operator?' on '+m.operator:''):'')}
+ else{sim.innerHTML=ttUi`<div class='msg mobsimok'></div>`;sim.querySelector('.mobsimok').textContent='SIM card: '+(m.simName||'unnamed operator')+(m.simOp?' ('+m.simOp+')':'')+(m.reg=='roaming'?' · roaming now'+(m.operator?' on '+m.operator:''):'')}
  if(m.sim&&!m.locked&&m.failed!='sim-error'&&m.failed!='sim-missing'){mobConn(d.querySelector('.mobconnb'),m,redraw);mobSignal(d.querySelector('.mobconnb'),m);await mobSettings(d.querySelector('.mobset'),m)}
  return d}
-async function mobSettings(el,m){let s=null;try{s=await rd('mobile/settings?id='+m.id)}catch(e){el.innerHTML=`<div class='msg'></div>`;el.firstChild.textContent='The SIM\'s settings could not be read: '+e.message;return}
+async function mobSettings(el,m){let s=null;try{s=await rd('mobile/settings?id='+m.id)}catch(e){el.innerHTML=ttUi`<div class='msg'></div>`;el.firstChild.textContent='The SIM\'s settings could not be read: '+e.message;return}
  const set=async(k,v)=>{try{await rd('mobile/settings?id='+m.id+'&k='+k+'&v='+encodeURIComponent(v),{method:'POST'});return true}catch(e){notify('📶 Mobile network',e.message,{kind:'error',app:'Network'});return false}};
  const auto=s.auto,custom=!!s.apn||!auto;
- el.innerHTML=`<h4 class='sh4'>The operator's settings (APN)</h4><div><label><input type='radio' name='mobapn${+m.id|0}' class='mobauto'> <span class='mobautot'></span></label></div><div><label><input type='radio' name='mobapn${+m.id|0}' class='mobcust'> Typed in</label></div>
+ el.innerHTML=ttUi`<h4 class='sh4'>The operator's settings (APN)</h4><div><label><input type='radio' name='mobapn${+m.id|0}' class='mobauto'> <span class='mobautot'></span></label></div><div><label><input type='radio' name='mobapn${+m.id|0}' class='mobcust'> Typed in</label></div>
   <div class='mobcf'><div class='r2'><label>APN</label><input class='mobapn' autocomplete='off' spellcheck='false' autocapitalize='off'><label>User name</label><input class='mobuser' autocomplete='off' spellcheck='false' autocapitalize='off'><label>Password</label><input class='mobpass' type='password' autocomplete='off'></div>
   <div class='msg'>Type the APN exactly as your operator writes it: some networks refuse it in other capitals. The user name and password are usually empty.</div><button class='mobsave'>Save</button></div>
   <h4 class='sh4'>Connect automatically</h4><label><input type='checkbox' class='mobautoc'> Connect to mobile data by itself</label><div class='msg'>On the SIM's home network; abroad only when roaming is allowed below. Wi-Fi and cables come first: mobile data stays in reserve and takes over within seconds when they drop.</div>
@@ -98,7 +99,7 @@ async function mobSettings(el,m){let s=null;try{s=await rd('mobile/settings?id='
  sel.onchange=async()=>{const v=sel.value;if(!(await set('mode',v)))sel.value=s.mode||'auto';else s.mode=v}}
 /* (Part 3) the connection: connected or not, in use or kept in reserve behind Wi-Fi or a cable; Connect, Disconnect */
 function mobConn(el,m,redraw){const on=m.state=='connected',d=document.createElement('div');d.className='mobconn';
- d.innerHTML=`<h4 class='sh4'>Connection</h4><div class='msg mobcs'></div><button class='mobcb'></button>`;
+ d.innerHTML=ttUi`<h4 class='sh4'>Connection</h4><div class='msg mobcs'></div><button class='mobcb'></button>`;
  d.querySelector('.mobcs').textContent=on?(m.iface?'Connected'+(MOBUSE.cellular?' and in use':': kept in reserve while '+(/^wl/.test(MOBUSE.route)?'Wi-Fi':MOBUSE.route?'a cable':'another connection')+' carries the traffic'):'Connected'):m.state=='registered'?'Not connected':typeof mdmLine=='function'?mdmLine(m):m.state;
  const b=d.querySelector('.mobcb');b.textContent=on?'Disconnect':'Connect';b.onclick=async()=>{b.disabled=true;try{await mobConnect(m.id,!on)}catch(e){}b.disabled=false;redraw()};el.appendChild(d)}
 let MOBUSE={route:'',cellular:false};
@@ -106,7 +107,7 @@ let MOBUSE={route:'',cellular:false};
    (against the noise), and 5G's or 3G's; every 5 s while the page is open */
 const MOBQ=(v,good,fair,poor)=>v==null?'':v>=good?'excellent':v>=fair?'good':v>=poor?'fair':'poor';
 function mobSignal(el,m){if(!(m.state=='registered'||m.state=='connected'))return;const d=document.createElement('div');d.className='mobsig';
- d.innerHTML=`<h4 class='sh4'>Signal</h4><div class='msg mobsigl'>Reading the signal…</div><div class='msg'>Move the computer (or an outside antenna) while watching these: they change every few seconds.</div>`;el.appendChild(d);
+ d.innerHTML=ttUi`<h4 class='sh4'>Signal</h4><div class='msg mobsigl'>Reading the signal…</div><div class='msg'>Move the computer (or an outside antenna) while watching these: they change every few seconds.</div>`;el.appendChild(d);
  const L=d.querySelector('.mobsigl');let iv=null,seen=0;const one=async()=>{if(!d.isConnected){if(seen)clearInterval(iv);return}seen=1;let g=null;try{g=await rd('mobile/signal?id='+m.id)}catch(e){}if(!d.isConnected)return;
   if(!g){L.textContent='The modem gives no signal details.';return}const p=[],u=(v,x)=>v==null?null:(Math.round(v*10)/10)+' '+x;
   const lte=g.lte||{},nr=g.nr5g||{},um=g.umts||{};
