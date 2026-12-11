@@ -21,6 +21,9 @@
 #      (step 4) with libdvdnav put in too: disc-read sr0 play-menu, the disc played by libdvdnav from its start under the same
 #      confinement on the real drive (this DVD has no menu: its first-play program plays both titles and the stream ends), the
 #      host's bytes or length to 5%;
+#      (item 6) the reader's confine-test also has the drive's region set (DVD_AUTH's RPC form) refused on the real drive, and
+#      says no DVD playback library is loaded; with this tree's rudolf-dvdcss given, its confine-test runs as root in the
+#      release's system: the build's user (954), its own network, Landlock and filter on the release's kernel, every refusal;
 #   f. File Explorer's eject (devplug eject sr0): unmounted, the tray open, the drive still there (never device/delete);
 #   h. (Part 18, item 3) AutoPlay on the running desktop, through Chromium's DevTools port (cdp-eval; a test disc only): an
 #      administrator is made and signed in, the data CD is put in again, and the page's own prompt is read (the disc's kind
@@ -28,7 +31,7 @@
 #      (Play the DVD), "Always do this" kept with the account, and the disc taken out.
 # An audio CD cannot be made in QEMU (its CD drive reads only data images): the audio paths are the host test's
 # (discs164_t.sh). Nothing copyrighted: both images are made by the workflow from nothing.
-#   python3 discs164_q.py REL-DIR DATA.ISO DVD.ISO DRIVES-HELPER DISCOPEN [DISCREAD LIBDVDREAD [LIBDVDNAV]]   (SB_PARTS, QEMU and
+#   python3 discs164_q.py REL-DIR DATA.ISO DVD.ISO DRIVES-HELPER DISCOPEN [DISCREAD LIBDVDREAD [LIBDVDNAV [DVDCSS-BUILDER]]]   (SB_PARTS, QEMU and
 #   QEMU_ACCEL as for t160; root. DVD.ISO from discmedia164.sh for g, which runs only when the reader and libdvdread are given;
 #   its play-menu step only with libdvdnav)
 import os, sys, time, re, json, subprocess, shutil, struct
@@ -38,7 +41,7 @@ import sbvm
 from guest import Guest
 from ser import Ser
 REL, DATA, DVD, HELPER, DOPEN = [os.path.abspath(a) for a in sys.argv[1:6]]
-DREAD, LIBDVD, LIBNAV = ([os.path.abspath(a) for a in sys.argv[6:9]] + [None, None, None])[:3]
+DREAD, LIBDVD, LIBNAV, DCSS = ([os.path.abspath(a) for a in sys.argv[6:10]] + [None, None, None, None])[:4]
 import hashlib
 PARTS = os.environ.get('SB_PARTS', '/nonexistent'); MEM = int(os.environ.get('MEM', '3072'))
 LOG = open('discs164.txt', 'w'); R = []
@@ -225,10 +228,22 @@ try:
                    '/tmp/drives.tree disc-read sr0 confine-test; echo "rc=$?"', 120)
         out(o)
         refs = ['open /etc/passwd', 'open the drive by its name', 'make a file in /tmp', 'a network socket', 'a local socket', 'start a program', 'a new process',
-                'signal another process', 'executable memory', 'open the tray', 'lock the tray', 'ptrace', 'mount']
+                'signal another process', 'executable memory', 'open the tray', 'lock the tray', 'ptrace', 'mount',
+                "set the drive's region (DVD_AUTH)", 'write a DVD structure']   # (item 6: on the real drive)
         ok('g. disc-read sr0 confine-test on the real drive: the reader runs as discread (953), no other group, no capabilities, descriptors 0-3 only, Landlock on, every refusal, the disc read',
            'user 953, group 953, other groups 0, capabilities none' in o and 'descriptors open: 4' in o and re.search(r'^landlock: on', o, re.M)
            and all(re.search(rf'^{re.escape(w)}: refused$', o, re.M) for w in refs) and 'read the disc: ok' in o and re.search(r'^confined$', o, re.M) and 'rc=0' in o, o)
+        ok('g. ...no DVD playback library loaded (none built in this system)', re.search(r'^dvdcss: none$', o, re.M), o)
+        if DCSS:   # (item 6: the build's confinement on the release's kernel)
+            g.put(DCSS, '/tmp/rudolf-dvdcss', '755')
+            o = run(g, '/tmp/rudolf-dvdcss confine-test; echo "rc=$?"; /tmp/rudolf-dvdcss status', 120)
+            out(o)
+            dref = ['connect to the internet', 'connect to this computer', "a local socket (rudolfd's, or any)", 'ptrace', 'read /etc/passwd',
+                    "write the built library's folder", 'make a file in /tmp', 'read the persistent data', 'start another program', 'become root again',
+                    'a program from memory (memfd_create)', 'a namespace of its own (clone with CLONE_NEWUSER)']
+            ok('g. rudolf-dvdcss confine-test in the release\'s system: the build as its own user (954), every refusal, its own folder written',
+               'user 954, group 954' in o and all(re.search(rf'^{re.escape(w)}: refused$', o, re.M) for w in dref) and 'write its own folder: ok' in o
+               and re.search(r'^confined$', o, re.M) and 'rc=0' in o and '"installed":false' in o, o)
         o = run(g, '/tmp/drives.tree disc-read sr0 info; r=$?; echo; echo "rc=$r"', 120)
         out(o)
         m = re.search(r'^\{"ok".*\}$', o, re.M)

@@ -48,7 +48,21 @@
  *     rpk debs-export NAME DIR  checks the stored file's signature again (a system or Library key), its kind, what it holds,
  *                               a revocation; then copies its .deb files, and .debs, .main and .version, into the empty DIR
  * which rudolf-debian runs (rudolf-debian debs): Debian's apt gets them as a local source pinned above Debian's own. After a
- * debs package is installed, updated or removed, rpk runs  rudolf-debian debs  (RPK_DEBIAN: a test's stand-in). */
+ * debs package is installed, updated or removed, rpk runs  rudolf-debian debs  (RPK_DEBIAN: a test's stand-in).
+ * 1.6.4 (docs/plan-1.6.4.md Part 18, item 6): kind  dvdcss  is the Library's "DVD playback (libdvdcss)", rudolf-dvdcss (that name
+ * only): TinyCC's bundle and what libdvdcss's build needs, never libdvdcss itself or any CSS code. Its image holds PKGINFO,
+ * config.h (libdvdcss's, in place of its configure script), tcc/ (the bundle: folders and plain files only, tcc/tcc the
+ * compiler) and, optionally, source/ (plain files: TinyCC's source); PKGINFO's  dvdcss = X.Y.Z  (the libdvdcss version to
+ * fetch),  dvdcss_sha256 = HEX  (the SHA-256 VideoLAN publishes for it),  glibc = 2.N  (the glibc the bundle's headers are
+ * from) and  arch = MACHINE . A Library key may sign it (the owner's decision, plan Part 18); an outside developer's certificate
+ * never. It adds code that runs for every account, so it is installed only by an administrator ( rpk install --dvdcss , which
+ * rudolfd gives after checking an administrator's password); once installed it gets its updates as any package does. It is
+ * never mounted at /pkg (no account sees TinyCC); only
+ *     rpk dvdcss-export NAME DIR  checks the stored file's signature again (a system or Library key), its kind, what it holds,
+ *                                 a revocation; then copies config.h and tcc/ into the empty root's folder DIR, with .dvdcss,
+ *                                 .sha256, .glibc and .version (its PKGINFO's)
+ * which rudolf-dvdcss build runs; after the package is installed or updated rpk runs  rudolf-dvdcss build , after it is removed
+ *  rudolf-dvdcss remove  (RPK_DVDCSS: a test's stand-in). */
 #define _GNU_SOURCE
 #include <ctype.h>
 #include <dirent.h>
@@ -63,7 +77,9 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/utsname.h>
 #include <openssl/evp.h>
+#include "rudolf-dvdcss.h"
 /* (1.6.0) names are checked to 40 characters and paths fit their buffers: GCC's guesses about longer ones are noise */
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 
@@ -85,6 +101,7 @@ static src_t SRC[16]; static int NSRC;
 static unsigned char KEYS[16][32]; static int NKEYS, KLIB[16], KSYS[16];   /* KSYS: (1.6.0) the key is in /etc/rudolf/rpk-keys itself */
 static int VSYSFILE;
 static char VKEY[48];   /* (1.6.4 Part 2) the key (base64) whose signature verify() last accepted, for the security log and Settings */
+static int DCOK;   /* (1.6.4 Part 18, item 6) "--dvdcss" given (rudolfd, after an administrator's password), or an update of the one installed */
 static int SXOK;   /* (1.6.0) "--system" given (rudolfd, after an administrator's password): a system extension may be installed or removed */   /* (1.6.0) a key from /etc/rudolf/rpk-keys itself made the last signature verify() accepted */
 /* 1.5.9: the revocations the signed package lists carry, and the certificate verify_rpk last accepted */
 typedef struct { char what[4]; char a[64]; char b[64]; } rev_t;
@@ -431,6 +448,7 @@ static int installed_info(const char *name, info_t *in);
 static int mount_pkg(const char *name)
 {
 	{ info_t in; if (!installed_info(name, &in) && !strcmp(iget(&in, "kind"), "sysext")) return 0; }   /* (1.6.0: laid over the system at start, not here) */
+	{ info_t in; if (!installed_info(name, &in) && !strcmp(iget(&in, "kind"), "dvdcss")) return 0; }   /* (1.6.4 Part 18, item 6: never where an account sees TinyCC) */
 	char file[400], dir[300]; snprintf(file, sizeof file, "%s/store/%s.rpk", ROOT, name); snprintf(dir, sizeof dir, "%s/%s", MNT, name);
 	if (is_mounted(dir)) return 0;
 	{ char dis[400]; snprintf(dis, sizeof dis, "%s/db/%s.disabled", ROOT, name); if (!access(dis, F_OK)) return 0; }   /* (1.5.9: revoked) */
@@ -696,6 +714,118 @@ static int debs_export(const char *name, const char *dir)
 	if (bad) { say("refused: %s", bad); return 1; }
 	say("exported %s %s: %d Debian packages", name, iget(&in, "version"), n); return 0;
 }
+/* ---------------- (1.6.4 Part 18, item 6) "DVD playback (libdvdcss)" (kind dvdcss) */
+static int dc_version_ok(const char *v)   /* X.Y.Z, each one to three digits */
+{
+	int parts = 0; const char *p = v;
+	for (;;) { size_t d = strspn(p, "0123456789"); if (d < 1 || d > 3) return 0; parts++; p += d; if (!*p) break; if (*p != '.') return 0; p++; }
+	return parts == 3;
+}
+/* the bundle: folders and plain files only (no links, devices or set-ID bits), at most 8 deep, 3000 files, 64 MB */
+static const char *dc_walk(const char *dir, int depth, int *files, long long *bytes)
+{
+	if (depth > 8) return "its tcc/ is too deep";
+	DIR *d = opendir(dir); if (!d) return "its files cannot be read";
+	struct dirent *e; const char *bad = NULL;
+	while (!bad && (e = readdir(d))) {
+		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+		char f[1200]; snprintf(f, sizeof f, "%s/%s", dir, e->d_name); struct stat st;
+		if (strlen(e->d_name) > 100 || lstat(f, &st)) { bad = "its files cannot be read"; break; }
+		if (st.st_mode & (S_ISUID | S_ISGID)) bad = "its tcc/ has a set-ID file";
+		else if (S_ISDIR(st.st_mode)) bad = dc_walk(f, depth + 1, files, bytes);
+		else if (!S_ISREG(st.st_mode)) bad = "its tcc/ holds something other than folders and plain files";
+		else if (++*files > 3000 || (*bytes += st.st_size) > (64LL << 20)) bad = "its tcc/ is too big";
+	}
+	closedir(d); return bad;
+}
+static const char *dvdcss_fits(info_t *in, const char *top, int cls)
+{
+	if (cls == 3) return "a package from an outside developer cannot hold DVD playback's compiler";
+	if (strcmp(iget(in, "name"), DVDCSS_PKG)) return "only the Library's " DVDCSS_PKG " may be DVD playback (libdvdcss)";
+	if (!dc_version_ok(iget(in, "dvdcss"))) return "its libdvdcss version (dvdcss = X.Y.Z) is not one";
+	const char *h = iget(in, "dvdcss_sha256"); if (strlen(h) != 64 || strspn(h, "0123456789abcdef") != 64) return "its pinned SHA-256 (dvdcss_sha256 = ...) is not one";
+	const char *g = iget(in, "glibc"); if (strncmp(g, "2.", 2) || strlen(g) < 3 || strlen(g) > 5 || strspn(g + 2, "0123456789") != strlen(g + 2)) return "it does not say which glibc its headers are from (glibc = 2.N)";
+	struct utsname u; if (uname(&u) || strcmp(iget(in, "arch"), u.machine)) return "it is not for this computer's processor (arch = ...)";
+	DIR *d = opendir(top); if (!d) return "its files cannot be read";
+	struct dirent *e; const char *bad = NULL; int cfg = 0, tcc = 0;
+	while (!bad && (e = readdir(d))) {
+		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+		char f[700]; snprintf(f, sizeof f, "%s/%s", top, e->d_name); struct stat st; if (lstat(f, &st)) { bad = "its files cannot be read"; break; }
+		if (!strcmp(e->d_name, "PKGINFO") && S_ISREG(st.st_mode)) continue;
+		if (!strcmp(e->d_name, "config.h") && S_ISREG(st.st_mode) && st.st_size <= 16384) { cfg = 1; continue; }
+		if (!strcmp(e->d_name, "tcc") && S_ISDIR(st.st_mode)) { int n = 0; long long b = 0; bad = dc_walk(f, 0, &n, &b); tcc = 1; continue; }
+		if (!strcmp(e->d_name, "source") && S_ISDIR(st.st_mode)) {
+			DIR *s = opendir(f); struct dirent *g2; if (!s) { bad = "its files cannot be read"; break; }
+			while (!bad && (g2 = readdir(s))) { if (!strcmp(g2->d_name, ".") || !strcmp(g2->d_name, "..")) continue;
+				char h2[1000]; snprintf(h2, sizeof h2, "%s/%s", f, g2->d_name); struct stat gs; if (lstat(h2, &gs) || !S_ISREG(gs.st_mode)) bad = "its source/ holds something other than plain files"; }
+			closedir(s); continue;
+		}
+		bad = "DVD playback's package holds only PKGINFO, config.h, tcc/ and source/";
+	}
+	closedir(d);
+	if (!bad && (!cfg || !tcc)) bad = "it has no config.h or no tcc/";
+	if (!bad) { char t[700]; struct stat st; snprintf(t, sizeof t, "%s/tcc/tcc", top); if (lstat(t, &st) || !S_ISREG(st.st_mode)) bad = "its tcc/ has no compiler (tcc/tcc)"; }
+	return bad;
+}
+/* rudolf-dvdcss build | remove: the stand-in a test gives (RPK_DVDCSS), or the real one; "" turns it off */
+static int dvdcss_hand(const char *what)
+{
+	const char *prog = getenv("RPK_DVDCSS") ? getenv("RPK_DVDCSS") : "/usr/lib/rudolf/rudolf-dvdcss";
+	if (!*prog) return 0;
+	if (access(prog, X_OK)) { say("  (this Rudolf OS cannot build DVD playback: no rudolf-dvdcss)"); return -1; }
+	char *argv[] = {(char *)prog, (char *)what, NULL};
+	return spawn(argv, 0) ? -1 : 0;
+}
+/* copies the tree FROM into the folder fd DFD: folders 0755, files 0644 (0755 if executable), never a link */
+static int dc_copy(const char *from, int dfd)
+{
+	DIR *d = opendir(from); if (!d) return -1;
+	struct dirent *e; int bad = 0;
+	while (!bad && (e = readdir(d))) {
+		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+		char f[1200]; snprintf(f, sizeof f, "%s/%s", from, e->d_name); struct stat st; if (lstat(f, &st)) { bad = 1; break; }
+		if (S_ISDIR(st.st_mode)) {
+			if (mkdirat(dfd, e->d_name, 0755)) { bad = 1; break; }
+			int c = openat(dfd, e->d_name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); if (c < 0) { bad = 1; break; }
+			bad = dc_copy(f, c) != 0; close(c);
+		} else if (S_ISREG(st.st_mode)) {
+			if (copy_into(dfd, f, e->d_name) || fchmodat(dfd, e->d_name, (st.st_mode & 0111) ? 0755 : 0644, 0)) bad = 1;
+		} else bad = 1;
+	}
+	closedir(d); return bad ? -1 : 0;
+}
+static int dvdcss_export(const char *name, const char *dir)
+{
+	info_t in; char dis[400]; snprintf(dis, sizeof dis, "%s/db/%s.disabled", ROOT, name);
+	if (installed_info(name, &in) || strcmp(iget(&in, "kind"), "dvdcss") || (strcmp(iget(&in, "signed"), "library") && strcmp(iget(&in, "signed"), "system"))
+		|| !access(dis, F_OK) || revoked("pkg", name, iget(&in, "version"))) { say("refused: %s is not an installed DVD playback package that may be used", name); return 1; }
+	struct stat ds; if (*dir != '/' || lstat(dir, &ds) || !S_ISDIR(ds.st_mode) || ds.st_uid != 0) { say("refused: %s is not a folder of root's", dir); return 1; }
+	int dfd = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); if (dfd < 0) { say("refused: %s cannot be opened", dir); return 1; }
+	{ DIR *d = fdopendir(dup(dfd)); struct dirent *e; int any = 0; while (d && (e = readdir(d))) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) any = 1; if (d) closedir(d);
+	  if (any) { close(dfd); say("refused: %s is not empty", dir); return 1; } }
+	char file[400]; snprintf(file, sizeof file, "%s/store/%s.rpk", ROOT, name); const char *why = NULL;
+	if (verify_rpk(file, &why) < 0) { close(dfd); say("refused: %s", why); return 1; }
+	if (VCLASS != 1 && VCLASS != 2) { close(dfd); say("refused: only a package signed by Rudolf OS or its Library builds DVD playback"); return 1; }
+	int cls = VCLASS;
+	char tmpd[300]; snprintf(tmpd, sizeof tmpd, "%s/tmp/dvdcss-%s", ROOT, name); mkdirs(tmpd);
+	char *a[] = {"mount", "-t", "squashfs", "-o", "loop,ro,nodev,nosuid,noexec", file, tmpd, NULL};
+	if (spawn(a, 1)) { close(dfd); say("refused: the package image cannot be opened"); return 1; }
+	info_t pi; char ip[400]; snprintf(ip, sizeof ip, "%s/PKGINFO", tmpd);
+	const char *bad = read_info(ip, &pi) || strcmp(iget(&pi, "name"), name) || strcmp(iget(&pi, "kind"), "dvdcss") || strcmp(iget(&pi, "version"), iget(&in, "version"))
+		? "its package information is not the one installed" : dvdcss_fits(&pi, tmpd, cls);
+	if (!bad) {
+		char f[400]; snprintf(f, sizeof f, "%s/config.h", tmpd);
+		if (copy_into(dfd, f, "config.h") || mkdirat(dfd, "tcc", 0755)) bad = "it could not be copied (is the disk full?)";
+		else { int t = openat(dfd, "tcc", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); snprintf(f, sizeof f, "%s/tcc", tmpd);
+			if (t < 0 || dc_copy(f, t)) bad = "it could not be copied (is the disk full?)"; if (t >= 0) close(t); }
+	}
+	if (!bad && (write_into(dfd, ".dvdcss", iget(&pi, "dvdcss")) || write_into(dfd, ".sha256", iget(&pi, "dvdcss_sha256")) || write_into(dfd, ".glibc", iget(&pi, "glibc"))
+		|| write_into(dfd, ".version", iget(&pi, "version")))) bad = "it could not be copied (is the disk full?)";
+	{ char *u[] = {"umount", "-d", tmpd, NULL}; spawn(u, 1); rmdir(tmpd); }
+	close(dfd);
+	if (bad) { say("refused: %s", bad); return 1; }
+	say("exported %s %s: libdvdcss %s, TinyCC's bundle", name, iget(&pi, "version"), iget(&pi, "dvdcss")); return 0;
+}
 /* verifies a downloaded or local package file and installs it in place of any older copy */
 static int MISMATCH;   /* (1.6.0) the last install_file was refused because the download did not match the list */
 /* (1.6.3 Part 19, item 2) rpk sysext-stage: every check of an install, then the file kept in this folder (the new slot's
@@ -720,8 +850,8 @@ static int install_file(const char *path, const char *want_name, const char *wan
 	if (spawn(a, 1)) { say("  refused: the package image cannot be opened"); return -1; }
 	info_t in; char ip[400]; snprintf(ip, sizeof ip, "%s/PKGINFO", tmpd);
 	int bad = read_info(ip, &in) || !valid_name(iget(&in, "name")) || !*iget(&in, "version") || (want_name && strcmp(iget(&in, "name"), want_name));
-	const char *kd = iget(&in, "kind"); if (strcmp(kd, "cli") && strcmp(kd, "app") && strcmp(kd, "webapp") && strcmp(kd, "addon") && strcmp(kd, "sysext") && strcmp(kd, "debs")) bad = 1;
-	int sx = !strcmp(kd, "sysext"), db = !strcmp(kd, "debs");
+	const char *kd = iget(&in, "kind"); if (strcmp(kd, "cli") && strcmp(kd, "app") && strcmp(kd, "webapp") && strcmp(kd, "addon") && strcmp(kd, "sysext") && strcmp(kd, "debs") && strcmp(kd, "dvdcss")) bad = 1;
+	int sx = !strcmp(kd, "sysext"), db = !strcmp(kd, "debs"), dc = !strcmp(kd, "dvdcss");
 	if (*iget(&in, "signed")) bad = 1;   /* rpk writes that line itself */
 	char name[48]; snprintf(name, sizeof name, "%s", iget(&in, "name"));
 	char dbf[400], dbt[420]; snprintf(dbf, sizeof dbf, "%s/db/%s.info", ROOT, name); snprintf(dbt, sizeof dbt, "%s.new", dbf);
@@ -732,7 +862,10 @@ static int install_file(const char *path, const char *want_name, const char *wan
 	if (!bad && revoked("pkg", iget(&in, "name"), iget(&in, "version"))) refuse = "this package was revoked by the Rudolf OS Library";
 	/* (1.5.9) an outside developer's package: only names under the prefix its certificate gives */
 	if (!bad && !refuse && cls == 3 && strncmp(iget(&in, "name"), CERT.prefix, strlen(CERT.prefix))) refuse = "its name is not one its developer certificate allows";
-	if (!bad && lib && !sx && !db && strcmp(kd, "addon") && strcmp(kd, "webapp")) refuse = "a Rudolf OS Library package can only hold files for the desktop";
+	if (!bad && lib && !sx && !db && !dc && strcmp(kd, "addon") && strcmp(kd, "webapp")) refuse = "a Rudolf OS Library package can only hold files for the desktop";
+	/* (1.6.4 Part 18, item 6) DVD playback: what it holds; an administrator's (or an update of the one installed) */
+	if (!bad && !refuse && dc) refuse = dvdcss_fits(&in, tmpd, cls);
+	if (!bad && !refuse && dc && !DCOK && !LOOK) refuse = "DVD playback (libdvdcss) adds code every account's DVDs run through: an administrator installs it (rpk install --dvdcss)";
 	/* (1.6.4 Part 9, item 4) Debian packages, for Rudolf OS's Debian only: PKGINFO's lists, and nothing but debs/ and source/ */
 	if (!bad && !refuse && db) refuse = debs_fits(&in, tmpd, cls);
 	if (!bad && !refuse && lib && !sx && has_kmod(tmpd, 0)) refuse = "a Rudolf OS Library package can never hold kernel modules";
@@ -798,6 +931,7 @@ static int install_file(const char *path, const char *want_name, const char *wan
 	if (mount_pkg(name)) { say("  installed %s %s, but it could not be mounted", name, iget(&in, "version")); return -1; }
 	{ char dis[400]; snprintf(dis, sizeof dis, "%s/db/%s.disabled", ROOT, name); unlink(dis); }   /* (a newer version that is not revoked) */
 	say("Installed %s %s", name, iget(&in, "version"));
+	if (dc && dvdcss_hand("build")) say("  DVD playback could not be built now: it is tried again at the package's next update, or when it is installed again");
 	if (db) debs_hand();   /* (1.6.4 Part 9, item 4) given to Debian's apt, if Debian is set up */
 	if (lib) { if (*was) lib_health("updated %s from %s to %s, signed by the Rudolf OS Library", name, was, iget(&in, "version"));
 		else lib_health("installed %s %s, signed by the Rudolf OS Library", name, iget(&in, "version")); }
@@ -910,6 +1044,7 @@ static int remove_pkg(const char *name)
 	say("Removed %s", name);
 	if (!strcmp(iget(&in, "signed"), "library")) lib_health("removed %s %s, from the Rudolf OS Library", name, iget(&in, "version"));
 	if (!strcmp(iget(&in, "kind"), "debs")) debs_hand();   /* (1.6.4 Part 9, item 4) Debian gets its own packages back */
+	if (!strcmp(iget(&in, "kind"), "dvdcss")) dvdcss_hand("remove");   /* (1.6.4 Part 18, item 6) the built library goes with it */
 	return 0;
 }
 
@@ -934,6 +1069,7 @@ static int run_pkg(const char *name, const char *cmd, char **args, int nargs)
 		const char *e = iget(&in, "exec"); if (!*e || strstr(e, "..") || *e == '/') die("%s has no program to start", name);
 		snprintf(prog, sizeof prog, "%s/%s", dir, e);
 	} else if (!strcmp(kind, "debs")) die("%s holds Debian packages, which Rudolf OS's Debian uses (nothing in it runs here)", name);
+	else if (!strcmp(kind, "dvdcss")) die("%s is what DVD playback is built with: nothing in it is run from here", name);
 	else die("%s is a %s package: open it from the desktop", name, kind);
 	char lib[700], path[900]; const char *ol = getenv("LD_LIBRARY_PATH"), *op = getenv("PATH");
 	snprintf(lib, sizeof lib, "%s/lib%s%s", dir, ol && *ol ? ":" : "", ol ? ol : ""); setenv("LD_LIBRARY_PATH", lib, 1);
@@ -1086,6 +1222,8 @@ int main(int argc, char **argv)
 	const char *c = argv[1];
 	/* (1.6.0) --system after the command: system extensions too (rudolfd gives it once an administrator's password is checked) */
 	if (argc > 2 && !strcmp(argv[2], "--system")) { SXOK = 1; for (int i = 2; i < argc - 1; i++) argv[i] = argv[i + 1]; argc--; argv[argc] = NULL; }
+	/* (1.6.4 Part 18, item 6) --dvdcss after the command: DVD playback too (rudolfd gives it once an administrator's password is checked) */
+	if (argc > 2 && !strcmp(argv[2], "--dvdcss")) { DCOK = 1; for (int i = 2; i < argc - 1; i++) argv[i] = argv[i + 1]; argc--; argv[argc] = NULL; }
 	if (!strcmp(c, "run")) { if (argc < 3) die("usage: rpk run NAME [COMMAND] [ARGS]"); if (!valid_name(argv[2])) die("bad package name"); return run_pkg(argv[2], argc > 3 ? argv[3] : NULL, argv + 4, argc > 4 ? argc - 4 : 0); }
 	mkdirs(ROOT); mkdirs(MNT);
 	{ char p[300]; snprintf(p, sizeof p, "%s/index", ROOT); mkdirs(p); }
@@ -1146,6 +1284,7 @@ int main(int argc, char **argv)
 	if (!strcmp(c, "refresh")) { lock(); refresh(); return 0; }
 	/* (1.6.4 Part 9, item 4) for rudolf-debian, while rpk install may hold the lock: no lock here (it only reads, and copies) */
 	if (!strcmp(c, "debs-list")) { load_available(); return debs_list(); }
+	if (!strcmp(c, "dvdcss-export")) { if (argc < 4 || !valid_name(argv[2])) die("usage: rpk dvdcss-export NAME DIR"); load_available(); return dvdcss_export(argv[2], argv[3]); }
 	if (!strcmp(c, "debs-export")) { if (argc < 4 || !valid_name(argv[2])) die("usage: rpk debs-export NAME DIR"); load_available(); return debs_export(argv[2], argv[3]); }
 	/* (1.6.4 Part 2) sysext-look FILE: the checks of an install (and what it holds), as JSON, nothing written; ext add */
 	if (!strcmp(c, "sysext-look")) {
@@ -1193,7 +1332,8 @@ int main(int argc, char **argv)
 			{ pkg_t *rp = replacement(n[i]); if (rp && !installed_info(n[i], &in) && !strcmp(iget(&in, "signed"), "library")) { done++; if (rename_to(n[i], rp)) bad++; continue; } }   /* (1.6.2: renamed) */
 			if (installed_info(n[i], &in) || !b || strverscmp(b->version, iget(&in, "version")) <= 0) continue; done++;
 			SXOK = !strcmp(iget(&in, "kind"), "sysext");   /* (1.6.0: an extension an administrator installed gets its updates as the apps do) */
-			if (install_name(n[i])) bad++; SXOK = 0; }
+			DCOK = !strcmp(iget(&in, "kind"), "dvdcss");   /* (1.6.4 Part 18, item 6: so does DVD playback) */
+			if (install_name(n[i])) bad++; SXOK = 0; DCOK = 0; }
 		say(done ? "Updated %d package(s)." : "Everything is up to date.", done - bad);
 		return bad != 0;
 	}
