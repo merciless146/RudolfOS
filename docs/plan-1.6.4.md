@@ -757,7 +757,7 @@ Chromium on the Chromium desktop and on Native (its own Chromium, 1.6.3 Part 4),
      **Status: Chromium's half built, PR #1233** (iso/sys/rudolf-launch.c, iso/shell/shell.js op "inspect", desktop/inspect64.js,
      Settings › Developer's switch on the page and in the native Settings; tests iso/qt/host/inspect164_t.js on both ways of
      rudolf-launch, iso/qt/shell2/inspect164pg_t.js; inspect164-check.yml). The switch is the account's (the page's settings, as the
-     Developer Console's beside it). **Lite's half built: PR #PRNUM** (iso/sys/rudolf-webkit.c insp_op: "inspect" in Lite's caps; developer
+     Developer Console's beside it). **Lite's half built: PR #1263** (iso/sys/rudolf-webkit.c insp_op: "inspect" in Lite's caps; developer
      extras on for that tab's view only when asked, off when its tools close; WebKit's Web Inspector taken out of the tab into a
      window of its own, "Web Inspector — ADDRESS", closed with its tab; Guest's and the sign-in window's tabs refused; F12 and
      Ctrl+Shift+I from the tab's page as tabev keys "insp", the person's only; test iso/qt/host/inspect164_lite_t.py 20/20 with the
