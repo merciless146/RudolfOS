@@ -8,7 +8,7 @@ on:
     inputs:
       version: {description: 'The disc release to fix, for example 1.5.4 (release disc-1.5.4)', required: true}
 permissions: {contents: write}
-concurrency: {group: rudolf-release, cancel-in-progress: false}
+concurrency: {group: rudolf-release-2, cancel-in-progress: false}   # (rudolf-release.yml's group: 12-11, its old one wedged)
 jobs:
   whole:
     runs-on: ubuntu-24.04
