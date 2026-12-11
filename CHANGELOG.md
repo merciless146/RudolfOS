@@ -7,6 +7,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Oracle: **Inspect** (docs/plan-1.6.4.md Part 6, item 2; Chromium and Native's Oracle): with Settings › Developer ›
+  "Developer tools for websites" on (off by default; not for Guest), F12, Ctrl+Shift+I and Inspect in the page's
+  right-click menu open Chromium's own developer tools for that one tab, in a window of their own, opened by
+  rudolf-launch over its private pipe (no debugging port). The shell marks the tab with a one-time word in its own
+  world, which the page cannot touch; never a Tor window, the encrypted setting's windows, a sign-in window or the
+  desktop's own page. With the switch off F12 in a website does nothing. Lite's half comes next.
 - Developers: **the weight benchmark measures every system** (docs/weight-benchmark.md): the balloon's statistics are
   polled on the running machine before they are read (QEMU 8.2 stored the interval from the command line but never
   started the polling, so every counter came back zero), Rudolf OS's desktop is found by its guest's own
