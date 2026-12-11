@@ -494,7 +494,9 @@ if [ "$BSRC" != "$PBSRC" ]; then
 		RUI_WERROR=1 sh sys/ui/build.sh "$W/ui" "$B/rudolf-$n" "$n" $HARD || { echo "rudolf-$n did not build (sys/ui/build.sh)"; exit 1; }
 		python3 systools/hardcheck.py "$B/rudolf-$n" || { echo "rudolf-$n was built without the hardening flags (plan 15.5)"; exit 1; }
 		strip "$B/rudolf-$n"; NAB=$(stat -c %s "$B/rudolf-$n")
-		[ "$NAB" -lt 1048576 ] || { echo "rudolf-$n is $((NAB / 1024)) KB: over a native app's 1 MB budget (docs/plan-1.6.2.md Part 39)"; exit 1; }
+		# (rudolf-settings, every page of Settings in one program: 1.1 MB since 1.6.4, the owner 2026-12-11; the other apps 1 MB)
+		BUD=1048576; [ "$n" = settings ] && BUD=1153433
+		[ "$NAB" -lt "$BUD" ] || { echo "rudolf-$n is $((NAB / 1024)) KB: over its budget of $((BUD / 1024)) KB (docs/plan-1.6.2.md Part 39; docs/plan-1.6.4.md)"; exit 1; }
 		sudo install -m 0755 "$B/rudolf-$n" "$W/broot/usr/bin/rudolf-$n"
 		for l in $(ldd "$B/rudolf-$n" | awk '/=>/{print $3}'); do [ -e "$W/broot$l" ] || [ -e "$W/broot/usr$l" ] || { echo "rudolf-$n needs $l, which the base layer lacks"; exit 1; }; done
 		echo "::notice title=rudolf-$n::$((NAB / 1024)) KB added to the base layer (a native app, with librudolf-ui)"
