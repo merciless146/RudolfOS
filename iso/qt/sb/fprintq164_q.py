@@ -166,9 +166,7 @@ def scans(sh, seed, ask_done, first=5, most=10):
     for i in range(most):
         if finger(sh, seed, secs=120) is None: break
         n += 1
-        if n >= first:
-            time.sleep(2)
-            if ask_done() is True: break
+        if n >= first and wait_for(ask_done, 25, 3) is True: break
     return n
 
 make_drive(DRV)
@@ -196,10 +194,18 @@ try:
         # 1. the account; rudolfd's view of the reader
         time.sleep(20); end = time.time() + 600
         while time.time() < end and js("typeof acctNew=='function'&&typeof fpEnroll=='function'", 20) is not True: time.sleep(5)
-        time.sleep(15); js("(()=>{const o=document.getElementById('oobe');if(o)o.remove();try{svj('bd95setup',1)}catch(e){};return 1})()")
-        r = js("(async()=>{ACCTS.length=0;const b=await acctNew('boss','b1','admin');ACCTS.push(b);saveUser();return b.id})()", 120); ID = str(r); out('account', ID)
-        r = js("(async()=>{try{const a=ACCTS.find(x=>x.n=='boss');if(USER)userLogout();USER=a;await userLogin(a,'b1');lastInput=Date.now();"
-               "const L=document.getElementById('login');if(L)L.style.display='none';return 'in '+USER.n}catch(e){return 'ERR '+e.message}})()", 300)
+        r = None
+        for k in range(3):   # (the page started again by the setup may still be loading: the account and its sign-in tried again then)
+            time.sleep(15); js("(()=>{const o=document.getElementById('oobe');if(o)o.remove();try{svj('bd95setup',1)}catch(e){};return 1})()")
+            if not ID or not js(f"ACCTS.some(x=>x.id=={json.dumps(ID)})"):
+                r = js("(async()=>{ACCTS.length=0;const b=await acctNew('boss','b1','admin');ACCTS.push(b);saveUser();return b.id})()", 120)
+                if isinstance(r, str) and r.startswith('u'): ID = r
+            out('account', ID)
+            r = js("(async()=>{try{const a=ACCTS.find(x=>x.n=='boss');if(USER)userLogout();USER=a;await userLogin(a,'b1');lastInput=Date.now();"
+                   "const L=document.getElementById('login');if(L)L.style.display='none';return 'in '+USER.n}catch(e){return 'ERR '+e.message}})()", 300)
+            if r == 'in boss': break
+            end = time.time() + 300
+            while time.time() < end and js("typeof acctNew=='function'&&typeof fpEnroll=='function'&&typeof ACCTS!='undefined'", 20) is not True: time.sleep(5)
         disk = wait_for(lambda: js("!!(USER&&USER.disk&&hdOn())"), 300); time.sleep(5)
         st = jparse(api(sh, f'fp/status?acct={ID}')); out('fp/status:', st)
         rd = (st.get('readers') or [{}])[0]
@@ -376,13 +382,14 @@ try:
             A = Image.open(a).convert('L'); B = Image.open(b).convert('L')
             if A.size != B.size: return 1.0
             h = ImageChops.difference(A, B).point(lambda v: 255 if v > 40 else 0).histogram(); return h[255] / (A.size[0] * A.size[1])
+        # (the lock screen changes about a tenth of the screen's points from the desktop's; unlocked, the clock's minute at most)
         try: d1, d2 = diff(before, locked), diff(before, after)
         except Exception as e: d1 = d2 = None; out('the pictures could not be compared:', e)
         st = jparse(api(sh, f'fp/status?acct={ID}'))
         ok('9d. Lite locked when idle: the reader asked (the lock screen\'s finger); the left index finger (added on Native) unlocks it: the screen as before the lock',
-           lock is True and d1 is not None and d1 > 0.2 and d2 < 0.05 and st.get('fails') == 0, (lock, d1, d2, st))
-        o = sh(f"ls -la /persist/fprint/{ID}/", 30)
-        ok('9e. both prints kept, root\'s only, in the account\'s own folder', o.count('-rw------- 1 root root') == 2, o)
+           lock is True and d1 is not None and d1 > 0.05 and d2 < 0.02 and st.get('fails') == 0, (lock, d1, d2, st))
+        o = sh(f"stat -c '%a %U %n' /persist/fprint/{ID}/*", 30)
+        ok('9e. both prints kept, root\'s only, in the account\'s own folder', len(re.findall(r'^600 root /persist/fprint/\S+/(left|right)-index$', o, re.M)) == 2, o)
 finally:
     if vm:
         try: vm.stop()
