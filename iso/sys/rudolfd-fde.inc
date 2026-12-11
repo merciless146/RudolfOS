@@ -20,6 +20,13 @@
  *   POST crypt/passphrase                     body {"k": the current passphrase or the recovery key, "new": the new passphrase}:
  *                                             Change the passphrase (the recovery key's keyslot kept). On the fresh-confirmation
  *                                             list (an administrator's), and the current key is checked by the helper itself.
+ *   (1.6.4 Part 4, item 5: the TPM with a PIN)
+ *   crypt/status                              also "tpm": {"chip":true|false,"pin":true|false,"state":"none|ok|changed|locked|nochip",
+ *                                             "left": wrong PINs the TPM takes before its lockout, -1 unknown}, or null (not encrypted)
+ *   POST crypt/tpm-pin                        body {"k": the current passphrase or the recovery key, "pin": 6 to 12 digits}: the PIN set,
+ *                                             or set again (after "changed"); refused (400) with Secure Boot off or no TPM 2.0. On the
+ *                                             fresh-confirmation list (an administrator's)
+ *   POST crypt/tpm-off                        body {"k"}: the PIN taken out (the passphrase and the recovery key stay). On the list too.
  * The helper's statuses: 0 done; 2 refused (400); 3 the key does not open it (403); 5 it could not be done (500); 6 Rudolf OS's
  * partition is not encrypted (409). Host test: iso/qt/host/fdereq164_t.sh. */
 #define FDE_KEY_MAX 1024
@@ -31,6 +38,14 @@ static char *fde_key(struct req *r, const char *k)
 	return v;
 }
 static void fde_wipe_body(struct req *r) { if (r->body && r->blen) explicit_bzero(r->body, r->blen); }
+/* the TPM's state as the helper wrote it: {"chip":B,"pin":B,"state":"WORD","left":N} and nothing else (put in crypt/status as it is) */
+static int fde_tpm_json(const char *t)
+{
+	char c[8], p[8], st[12]; int left, n = 0;
+	if (sscanf(t, "{\"chip\":%7[a-z],\"pin\":%7[a-z],\"state\":\"%11[a-z]\",\"left\":%d}%n", c, p, st, &left, &n) != 4 || (size_t)n != strlen(t)) return 0;
+	return (!strcmp(c, "true") || !strcmp(c, "false")) && (!strcmp(p, "true") || !strcmp(p, "false"))
+	    && (!strcmp(st, "none") || !strcmp(st, "ok") || !strcmp(st, "changed") || !strcmp(st, "locked") || !strcmp(st, "nochip")) && left >= -1 && left < 100000;
+}
 /* the helper asked with IN on its standard input; its first line in out; the HTTP status its exit status means */
 static int fde_ask(const char *const av[], const char *in, char *out, size_t on)
 {
@@ -91,7 +106,10 @@ static void api_fde(struct req *r, const char *p, int post)
 	if (!strcmp(p, "crypt/status")) {
 		char *raw = slurp("/etc/rudolf/persist-raw", NULL); if (raw) trim(raw);
 		int enc = raw && !strncmp(raw, "/dev/", 5) && safe_word(raw + 5, 32);
-		str js = {0}; sadd(&js, "{\"ok\":true,\"encrypted\":%s,\"part\":", enc ? "true" : "false"); sjson(&js, enc ? raw + 5 : ""); sadd(&js, "}");
+		str js = {0}; sadd(&js, "{\"ok\":true,\"encrypted\":%s,\"part\":", enc ? "true" : "false"); sjson(&js, enc ? raw + 5 : "");
+		/* (1.6.4 Part 4, item 5: the TPM with a PIN, as the helper reads it; null when it could not be read) */
+		char t[200] = ""; if (enc) { const char *av[] = { "drives", "crypt-tpm-status", NULL }; if (fde_ask(av, NULL, t, sizeof t) != 200 || t[0] != '{' || !fde_tpm_json(t)) t[0] = 0; }
+		sadd(&js, ",\"tpm\":%s}", t[0] ? t : "null");
 		free(raw); reply_json(r->fd, &js); return;
 	}
 	if (!post) { reply_err(r->fd, 400, "use POST"); return; }
@@ -123,6 +141,18 @@ static void api_fde(struct req *r, const char *p, int post)
 		int code = fde_ask(av, in, out, sizeof out); explicit_bzero(in, L + 1); free(in);
 		health_add("security", "the passphrase of Rudolf OS's encrypted partition %s", code == 200 ? "was changed" : "was not changed");
 		fde_reply(r, code, out, "changed"); return;
+	}
+	if (!strcmp(p, "crypt/tpm-pin") || !strcmp(p, "crypt/tpm-off")) {   /* (1.6.4 Part 4, item 5) */
+		int on = !strcmp(p, "crypt/tpm-pin"); char *k = fde_key(r, "k"), *pin = on ? fde_key(r, "pin") : NULL; fde_wipe_body(r);
+		if (!k || (on && !pin)) { dfree_secret(k); dfree_secret(pin); reply_err(r->fd, 400, on ? "the current passphrase or the recovery key (\"k\") and the PIN (\"pin\"), each on one line" : "the current passphrase or the recovery key, on one line, in the body's \"k\""); return; }
+		if (on && (strlen(pin) < 6 || strlen(pin) > 12 || strspn(pin, "0123456789") != strlen(pin))) { dfree_secret(k); dfree_secret(pin); reply_err(r->fd, 400, "A PIN is 6 to 12 digits."); return; }
+		size_t L = strlen(k) + (pin ? strlen(pin) : 0) + 2; char *in = malloc(L + 1);
+		if (!in) { dfree_secret(k); dfree_secret(pin); reply_err(r->fd, 500, "out of memory"); return; }
+		snprintf(in, L + 1, "%s%s%s", k, pin ? "\n" : "", pin ? pin : ""); dfree_secret(k); dfree_secret(pin);
+		const char *av[] = { "drives", on ? "crypt-tpm-pin" : "crypt-tpm-off", NULL };
+		int code = fde_ask(av, in, out, sizeof out); explicit_bzero(in, L + 1); free(in);
+		health_add("security", on ? "the TPM with a PIN for Rudolf OS's encrypted partition %s" : "the TPM's PIN for Rudolf OS's encrypted partition %s", code == 200 ? (on ? "was set" : "was taken out") : (on ? "was not set" : "was not taken out"));
+		fde_reply(r, code, out, on ? "set" : "off"); return;
 	}
 	reply_err(r->fd, 404, "unknown request");
 }
