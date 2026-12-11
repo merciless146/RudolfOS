@@ -283,38 +283,47 @@ try:
         time.sleep(5)
     out('the desktop\'s DevTools port:', 'up' if up2 else 'not up')
     js(g, "(()=>{const o=document.getElementById('oobe');o&&o.remove();try{svj('bd95setup',1)}catch(e){}};return 1})()")
-    out('the page\'s functions:', wait_js(g, "typeof acctNew=='function'&&typeof userLogin=='function'&&typeof discAuto=='function'", True, 300))
-    out('account:', js(g, "(async()=>{ACCTS.length=0;const b=await acctNew('boss','b1','admin');ACCTS.push(b);saveUser();return b.id})()", 300))
-    out('sign-in:', js(g, "(async()=>{try{if(window.__si=='wait')return 'already';window.__si='wait';const a=ACCTS[0];if(!(await pwCheck(a,'b1'))){__si='bad';return 'bad'}"
-                          "if(USER)userLogout();const L=document.getElementById('login');USER=a;await userLogin(a,'b1');lastInput=Date.now();if(L)L.style.display='none';__si='in';return 'in'}catch(e){__si='error';return 'error '+e.message}})()", 300))
-    out('signed in:', wait_js(g, "(USER&&USER.n)||''", lambda x: x == 'boss', 300))
-    # the data CD again, with the desktop watching: its prompt, its kind, and the app that fits it
-    run(g, ': > /run/rudolf/events.t164', 30)
-    r = put_iso(vm, DATA); out('blockdev-change-medium (data, the desktop watching):', r)
-    pr = prompt(g, 150); out('prompt (data CD):', json.dumps(pr))
-    ok('h. a data CD put in while the desktop runs: AutoPlay names the disc and its kind, and offers File Explorer for it',
-       pr.get('w', '').startswith('“DATADISC” is ') and any('File Explorer' in a for a in pr.get('acts') or []), pr)
-    acted = js(g, "(()=>{const o=document.querySelector('.dap164');if(!o)return 'no prompt';const b=[...o.querySelectorAll('.dap-a')].find(x=>/File Explorer/.test(x.textContent));if(!b)return 'no button';b.click();return 'clicked'})()", 60)
-    out('its app:', acted)
-    fe = js(g, "JSON.stringify((()=>{const W=wins.find(w=>w.app=='explorer');if(!W)return null;return{tab:[...W.body.querySelectorAll('.xtab span')].map(s=>s.textContent),rows:[...W.body.querySelectorAll('tr[data-k]')].map(t=>t.textContent.trim()),"
-               "bar:[...W.body.querySelectorAll('.xrb button')].filter(x=>x.style.display!='none').map(x=>x.textContent)}})())", 90)
-    try: few = json.loads(fe) if isinstance(fe, str) and fe.startswith('{') else {}
-    except ValueError: few = {}
-    out('File Explorer:', json.dumps(few))
-    ok('h. ...and File Explorer opens on the disc, read-only, with its file listed', acted == 'clicked' and 'DATADISC' in str(few.get('tab'))
-       and any('hello.txt' in x for x in few.get('rows') or []) and any('Copy selected into Rudolf OS' in b for b in few.get('bar') or [])
-       and not any(k in ' '.join(few.get('bar') or []) for k in ('Upload', 'New folder', 'Delete')), few)
-    # the DVD-Video: its prompt, Play the DVD, and "Always do this" kept with the account
-    r = put_iso(vm, DVD); out('blockdev-change-medium (DVD-Video, the desktop watching):', r)
-    pr2 = prompt(g, 150); out('prompt (DVD-Video):', json.dumps(pr2))
-    ok('h. a DVD-Video put in: AutoPlay names it and offers Play the DVD (the Media Player)', pr2.get('w', '').startswith('“HOMEMOVIE” is ') and 'Play the DVD' in (pr2.get('acts') or []), pr2)
-    kept = js(g, "(()=>{const o=document.querySelector('.dap164');if(!o)return 'no prompt';o.querySelector('.dap-c').checked=true;const b=[...o.querySelectorAll('.dap-a')].find(x=>x.textContent=='Play the DVD');if(!b)return 'no button';b.click();return JSON.stringify(S.autoplay||{})})()", 60)
-    out('"Always do this" + Play the DVD:', kept)
-    mp = wait_js(g, "(()=>{const W=wins.find(w=>w.body&&w.body.querySelector('.mp-dlist'));return W?W.body.querySelector('.mp-dlist').innerText:''})()",
-                 lambda x: isinstance(x, str) and '(sr0)' in x, 120)
-    out('the Media Player:', str(mp)[:200])
-    ok('h. ...its Play the DVD opens the Media Player on the disc, and "Always do this" keeps the choice with the account',
-       kept == '{"dvd-video":"play"}' and isinstance(mp, str) and '(sr0)' in mp, [kept, mp])
+    pf = wait_js(g, "typeof acctNew=='function'&&typeof userLogin=='function'&&typeof discAuto=='function'", True, 300); out('the page\'s functions:', pf)
+    # (the guest runs the newest beta's own page: AutoPlay (Part 18, item 3) is in it from the first 1.6.4 beta. Until then its
+    #  cases cannot run, and are said to be skipped, by name, never passed; the page's own AutoPlay is tested in disc164ap_t.js)
+    if pf is not True:
+        for n in ('a data CD put in while the desktop runs: AutoPlay names the disc and its kind, and offers File Explorer for it',
+                  '...and File Explorer opens on the disc, read-only, with its file listed', 'a DVD-Video put in: AutoPlay names it and offers Play the DVD (the Media Player)',
+                  '...its Play the DVD opens the Media Player on the disc, and "Always do this" keeps the choice with the account'):
+            out('SKIP h. ' + n + " - the release's page has no AutoPlay (discAuto) yet: it comes with the first 1.6.4 beta")
+        put_iso(vm, DVD); time.sleep(15)   # (the last case reads the DVD on the drive)
+    else:
+        out('account:', js(g, "(async()=>{ACCTS.length=0;const b=await acctNew('boss','b1','admin');ACCTS.push(b);saveUser();return b.id})()", 300))
+        out('sign-in:', js(g, "(async()=>{try{if(window.__si=='wait')return 'already';window.__si='wait';const a=ACCTS[0];if(!(await pwCheck(a,'b1'))){__si='bad';return 'bad'}"
+                              "if(USER)userLogout();const L=document.getElementById('login');USER=a;await userLogin(a,'b1');lastInput=Date.now();if(L)L.style.display='none';__si='in';return 'in'}catch(e){__si='error';return 'error '+e.message}})()", 300))
+        out('signed in:', wait_js(g, "(USER&&USER.n)||''", lambda x: x == 'boss', 300))
+        # the data CD again, with the desktop watching: its prompt, its kind, and the app that fits it
+        run(g, ': > /run/rudolf/events.t164', 30)
+        r = put_iso(vm, DATA); out('blockdev-change-medium (data, the desktop watching):', r)
+        pr = prompt(g, 150); out('prompt (data CD):', json.dumps(pr))
+        ok('h. a data CD put in while the desktop runs: AutoPlay names the disc and its kind, and offers File Explorer for it',
+           pr.get('w', '').startswith('“DATADISC” is ') and any('File Explorer' in a for a in pr.get('acts') or []), pr)
+        acted = js(g, "(()=>{const o=document.querySelector('.dap164');if(!o)return 'no prompt';const b=[...o.querySelectorAll('.dap-a')].find(x=>/File Explorer/.test(x.textContent));if(!b)return 'no button';b.click();return 'clicked'})()", 60)
+        out('its app:', acted)
+        fe = js(g, "JSON.stringify((()=>{const W=wins.find(w=>w.app=='explorer');if(!W)return null;return{tab:[...W.body.querySelectorAll('.xtab span')].map(s=>s.textContent),rows:[...W.body.querySelectorAll('tr[data-k]')].map(t=>t.textContent.trim()),"
+                   "bar:[...W.body.querySelectorAll('.xrb button')].filter(x=>x.style.display!='none').map(x=>x.textContent)}})())", 90)
+        try: few = json.loads(fe) if isinstance(fe, str) and fe.startswith('{') else {}
+        except ValueError: few = {}
+        out('File Explorer:', json.dumps(few))
+        ok('h. ...and File Explorer opens on the disc, read-only, with its file listed', acted == 'clicked' and 'DATADISC' in str(few.get('tab'))
+           and any('hello.txt' in x for x in few.get('rows') or []) and any('Copy selected into Rudolf OS' in b for b in few.get('bar') or [])
+           and not any(k in ' '.join(few.get('bar') or []) for k in ('Upload', 'New folder', 'Delete')), few)
+        # the DVD-Video: its prompt, Play the DVD, and "Always do this" kept with the account
+        r = put_iso(vm, DVD); out('blockdev-change-medium (DVD-Video, the desktop watching):', r)
+        pr2 = prompt(g, 150); out('prompt (DVD-Video):', json.dumps(pr2))
+        ok('h. a DVD-Video put in: AutoPlay names it and offers Play the DVD (the Media Player)', pr2.get('w', '').startswith('“HOMEMOVIE” is ') and 'Play the DVD' in (pr2.get('acts') or []), pr2)
+        kept = js(g, "(()=>{const o=document.querySelector('.dap164');if(!o)return 'no prompt';o.querySelector('.dap-c').checked=true;const b=[...o.querySelectorAll('.dap-a')].find(x=>x.textContent=='Play the DVD');if(!b)return 'no button';b.click();return JSON.stringify(S.autoplay||{})})()", 60)
+        out('"Always do this" + Play the DVD:', kept)
+        mp = wait_js(g, "(()=>{const W=wins.find(w=>w.body&&w.body.querySelector('.mp-dlist'));return W?W.body.querySelector('.mp-dlist').innerText:''})()",
+                     lambda x: isinstance(x, str) and '(sr0)' in x, 120)
+        out('the Media Player:', str(mp)[:200])
+        ok('h. ...its Play the DVD opens the Media Player on the disc, and "Always do this" keeps the choice with the account',
+           kept == '{"dvd-video":"play"}' and isinstance(mp, str) and '(sr0)' in mp, [kept, mp])
     o = run(g, '/tmp/drives.tree disc-read sr0 info; echo rc=$?', 120)
     ok('h. ...and the disc still reads on the drive after AutoPlay opened it (never a silent failure)', '"kind":"dvd-video"' in o and 'rc=0' in o, o[:300])
 finally:

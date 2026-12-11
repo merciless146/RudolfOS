@@ -164,7 +164,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await click('.mp-dget'); await wait(300);
   const pdlg = await q("(()=>{const o=document.querySelector('.dprot164');if(!o)return null;return{t:o.querySelector('h3').textContent,b:[...o.querySelectorAll('p')].map(p=>p.textContent),c:[...o.querySelectorAll('button')].map(b=>b.textContent)}})()");
   ok('21b. "Get it" only names the package (DVD playback (libdvdcss)) and says it is not in the Library yet: nothing is fetched, no link asked', pdlg && /libdvdcss/.test(pdlg.t)
-    && pdlg.b.some(x => /“DVD playback \(libdvdcss\)”/.test(x)) && pdlg.b.some(x => /not in the Library yet/.test(x)) && pdlg.c.includes('Close') && !asked.length, [pdlg, asked]);
+    && pdlg.b.some(x => /“DVD playback \(libdvdcss\)”/.test(x)) && pdlg.b.some(x => /not in the Library yet/.test(x)) && pdlg.c.includes('Close') && !asked.some(a => !/^(discs|info )/.test(a)), [pdlg, asked]);   // (the view's own reads of the drives go on: only they)
   await q("(()=>{const o=document.querySelector('.dprot164');if(!o)return 0;o.querySelector('.dpt-c').click();return 1})()"); await wait(200);
   ok('21c. ...Close leaves the Disc view as it was (the drive there with the message), never a blank window', !(await q("!!document.querySelector('.dprot164')"))
     && (await text('.mp-dlist')).includes('(sr0)') && (await text('.mp-dlist')).includes('This DVD is protected (CSS)'), await text('.mp-dlist'));
