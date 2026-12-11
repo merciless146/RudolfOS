@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['home-signin*']
+    paths: ['desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'iso/qt/shell2/home163_t.js', '.github/workflows/signin163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     paths: ['desktop/home56.js', 'desktop/base_v24.html', 'desktop/core25.js', 'iso/qt/shell2/home163_t.js', '.github/workflows/signin163-check.yml']
 permissions: {contents: read}

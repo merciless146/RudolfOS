@@ -7,6 +7,7 @@ name: Oracle Chromium window check
 on:
   push:
     branches: ['oracle-chromium-window']
+    paths: ['desktop/extwin63.js', 'desktop/orasafe63.js', 'iso/sys/rudolfd-extwin.inc', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-drives-home.c', 'iso/sys/rudolfd-home.inc', 'iso/sys/apps/settings_web.c', 'iso/sys/root/usr/share/rudolf/ext-vetted.txt', 'iso/qt/host/extwin163_t.sh', 'iso/qt/host/fixtures/extwin163.c', 'iso/qt/shell2/extwin63_t.js', '.github/workflows/oracle-extwin-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     paths: ['desktop/extwin63.js', 'desktop/orasafe63.js', 'iso/sys/rudolfd-extwin.inc', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolf-drives-home.c', 'iso/sys/rudolfd-home.inc', 'iso/sys/apps/settings_web.c', 'iso/sys/root/usr/share/rudolf/ext-vetted.txt', 'iso/qt/host/extwin163_t.sh', 'iso/qt/host/fixtures/extwin163.c', 'iso/qt/shell2/extwin63_t.js', '.github/workflows/oracle-extwin-check.yml']
   workflow_dispatch:

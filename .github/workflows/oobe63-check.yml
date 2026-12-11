@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['setup-i18n']
+    paths: ['desktop/a11y25.js', 'desktop/base_v24.html', 'iso/qt/shell2/oobe63_t.js', '.github/workflows/oobe63-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     paths: ['desktop/a11y25.js', 'desktop/base_v24.html', 'iso/qt/shell2/oobe63_t.js', '.github/workflows/oobe63-check.yml']
 permissions: {contents: read}

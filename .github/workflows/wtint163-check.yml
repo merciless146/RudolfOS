@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['wtint163']
+    paths: ['desktop/wtint163.js', 'desktop/build19.py', 'desktop/setsearch59.js', 'desktop/settings-index.json', 'desktop/settings-disp.json', 'iso/sys/ui/wtint.h', 'iso/sys/ui/rudolf-ui.c', 'iso/sys/ui/rudolf-ui.h', 'iso/sys/ui/mkui.py', 'iso/sys/rudolf-native.c', 'iso/sys/apps/settings_disp.c', 'iso/qt/shell2/wtint163_t.js', 'iso/qt/host/wtint163_t.sh', 'iso/qt/host/wtint163.json', 'iso/qt/host/fixtures/wtint_dump.c', '.github/workflows/wtint163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     paths: ['desktop/wtint163.js', 'desktop/build19.py', 'desktop/setsearch59.js', 'desktop/settings-index.json',
       'desktop/settings-disp.json', 'iso/sys/ui/wtint.h', 'iso/sys/ui/rudolf-ui.c', 'iso/sys/ui/rudolf-ui.h', 'iso/sys/ui/mkui.py',

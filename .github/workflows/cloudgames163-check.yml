@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['fixes163-cloudgames']
+    paths: ['desktop/game51.js', 'desktop/games30.js', 'desktop/games58.js', 'iso/qt/native/cloudgames163_t.js', '.github/workflows/cloudgames163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     paths: ['desktop/game51.js', 'desktop/games30.js', 'desktop/games58.js', 'iso/qt/native/cloudgames163_t.js', '.github/workflows/cloudgames163-check.yml']
 permissions: {contents: read}
