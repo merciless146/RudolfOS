@@ -17,6 +17,12 @@ Summary: Security hardening: every check run each week and before each beta, a p
 - Settings › Apps: **Windows programs' folders** (1.6.4 Part 9, item 6, the page; built by Claude in Freebuff's place). Each Windows
   program is listed with the folders it may use beside its own Wine folder: Add a folder… (File Explorer chooses the folder; the program
   may read it, or read and change it), Remove, and "Keep each Windows program to its own folders". The same on the native Settings.
+- Oracle: **Inspect** (docs/plan-1.6.4.md Part 6, item 2; Chromium and Native's Oracle): with Settings › Developer ›
+  "Developer tools for websites" on (off by default; not for Guest), F12, Ctrl+Shift+I and Inspect in the page's
+  right-click menu open Chromium's own developer tools for that one tab, in a window of their own, opened by
+  rudolf-launch over its private pipe (no debugging port). The shell marks the tab with a one-time word in its own
+  world, which the page cannot touch; never a Tor window, the encrypted setting's windows, a sign-in window or the
+  desktop's own page. With the switch off F12 in a website does nothing. Lite's half comes next.
 - Media Player: **a DVD's own menus** (1.6.4 Part 18, item 4, step 4; the HP desktop's report). A DVD with menus of its own now
   offers *☰ Disc menu* beside *Play*: the whole disc played from its start as a DVD player plays it (libdvdnav in the confined
   reader): its introduction, its menus, the titles they start and the menu again after them, all in one stream on the three
