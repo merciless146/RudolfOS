@@ -100,7 +100,7 @@ async function terminalApp(kind){
   open.W.focus();return open.W}
  const W=win('Terminal','⬛',820,520);const ui=termUI(W);
  if(kind=='cmd'){ui.add('cmd');termCheckLinux(ui);return W}
- W.body.querySelector('.dtarea').innerHTML="<div class='msg dtwait' style='padding:16px'>Starting…</div>";
+ W.body.querySelector('.dtarea').innerHTML=ttUi`<div class='msg dtwait' style='padding:16px'>Starting…</div>`;
  const st=RD&&USER&&USER.r!='guest'?await debStatus2():null;
  W.body.querySelector('.dtwait')?.remove();
  if(kind=='linux'&&!st){ui.add('cmd');ui.info('This Rudolf OS cannot run Debian (the system is too old: update it in Settings › Update and recovery).');return W}
@@ -120,15 +120,15 @@ const TERM_C='⬛ Rudolf (C:)',TERM_LX='🐧 Linux (Debian)',
  TERM_LX_TIP='Linux terminal: Debian, a Linux system of its own beside Rudolf OS (sudo apt install…). It sees your Documents, Pictures, Music, Videos and Downloads, not drive C:.';
 function termUI(W){
  W.body.classList.add('dterm');
- W.body.innerHTML=`<div class='dtbar'><div class='dttabs' role='tablist'></div><button class='dtnew' title='New tab (Ctrl+Shift+T)'>＋</button><span style='flex:1'></span><button class='dtfm' title='Smaller text'>A−</button><button class='dtfp' title='Larger text'>A+</button></div>
- <div class='dtarea'></div><div class='dtkeys' aria-label='Extra keys'>${['Esc','Tab','Ctrl','↑','↓','←','→','|','~','/','-','Paste'].map(k=>`<button data-k='${k}'>${k}</button>`).join('')}</div>`;
+ W.body.innerHTML=ttUi`<div class='dtbar'><div class='dttabs' role='tablist'></div><button class='dtnew' title='New tab (Ctrl+Shift+T)'>＋</button><span style='flex:1'></span><button class='dtfm' title='Smaller text'>A−</button><button class='dtfp' title='Larger text'>A+</button></div>
+ <div class='dtarea'></div><div class='dtkeys' aria-label='Extra keys'>${['Esc','Tab','Ctrl','↑','↓','←','→','|','~','/','-','Paste'].map(k=>ttUi`<button data-k='${k}'>${k}</button>`)}</div>`;
  const tabsEl=W.body.querySelector('.dttabs'),area=W.body.querySelector('.dtarea'),keys=W.body.querySelector('.dtkeys');const tabs=[];let cur=null,linuxTabs=0;
  const ui={linux:false,add:null,tabs:()=>tabs,cur:()=>cur,info:m=>{const d=document.createElement('div');d.className='msg';d.style.padding='6px 10px';d.textContent=m;area.before(d)}};
  const ctrlBtn=W.body.querySelector("[data-k='Ctrl']");
  const show=t=>{cur=t;tabs.forEach(x=>{x.box.style.display=x==t?'':'none';x.btn.classList.toggle('on',x==t);x.btn.setAttribute('aria-selected',x==t)});keys.style.display=t.kind=='linux'?'':'none';setTimeout(()=>{t.s.resize();t.s.t.focus()},30);W.setTitle(t.title||'Terminal')};
  const add=(kind,startCmd)=>{const box=document.createElement('div');box.className='dtbox';area.appendChild(box);const btn=document.createElement('button');btn.className='dttab';btn.setAttribute('role','tab');
   /* (1.6.3, the owner: which shell a tab is, at a glance: Rudolf OS's own (drive C:) or Linux (Debian)) */
-  btn.innerHTML=`<span>${kind=='linux'?TERM_LX:TERM_C}</span><b title='Close tab'>✕</b>`;btn.title=kind=='linux'?TERM_LX_TIP:TERM_C_TIP;tabsEl.appendChild(btn);
+  btn.innerHTML=ttUi`<span>${kind=='linux'?TERM_LX:TERM_C}</span><b title='Close tab'>✕</b>`;btn.title=kind=='linux'?TERM_LX_TIP:TERM_C_TIP;tabsEl.appendChild(btn);
   const t={box,btn,title:'',kind};
   if(kind=='linux'){linuxTabs++;if(linuxTabs==1)DEB.open++;t.s=new DebSession(box,{onexit:()=>{btn.classList.add('ended')},ontitle:x=>{t.title=x;btn.firstChild.textContent=(x=x.replace(/^rudolf@rudolf: ?/,''))?'🐧 Linux: '+x:TERM_LX;if(cur==t)W.setTitle(x)},onctrl:v=>ctrlBtn.classList.toggle('on',v),onbusy:v=>{if(typeof winProgress=='function')winProgress(W,v,t.bsrc||(t.bsrc='term'+(++debBusyN)))}})}
   else{t.s=new CmdSession(box,startCmd,()=>closeTab(t));t.P=t.s.P;t.title='Command Prompt'}
@@ -164,14 +164,14 @@ function termUI(W){
 /* (kept for older callers) the Linux terminal in an existing window */
 function debTermUI(W){const ui=termUI(W);ui.linux=true;ui.add('linux');return W}
 function debSetupPage(W){const st=DEB.st;W.setTitle('Set up Linux (Debian 13)');W.body.classList.remove('dterm');
- W.body.innerHTML=`<div class='dsetup'><h3>🐧 Linux terminal with Debian 13</h3>
+ W.body.innerHTML=ttUi`<div class='dsetup'><h3>🐧 Linux terminal with Debian 13</h3>
  <p>Debian is a complete Linux system that runs beside Rudolf OS. You get a terminal, and <code>sudo apt install</code> gives you Debian's 60,000 programs: command-line tools, programming languages and graphical apps, which appear in the Start menu.</p>
  <ul><li>Download: about 30 MB. Space used: about 130 MB to start, more for each program you install.</li><li>Debian cannot change Rudolf OS: it runs in a sandbox, and Settings › Apps can remove it at any time.</li><li>Your Documents, Pictures and Downloads are shared with it.</li></ul>
  <div class='dsform'></div><div class='dsprog' hidden><div class='dsstep'></div><div class='dsbar'><i></i></div></div><div class='msg dserr'></div></div>`;
  const f=W.body.querySelector('.dsform'),err=W.body.querySelector('.dserr');
- if(!st.persist){f.innerHTML="<p class='msg'>Debian is kept on the data partition, so it needs Rudolf OS installed (Settings › Update and recovery › Install here…). It cannot run from the live disc.</p>";return}
- if(!isAdmin()){f.innerHTML="<p class='msg'>An administrator sets Debian up once; after that every account (except Guest) can open the terminal.</p>";return}
- f.innerHTML=`<p><b>Choose a Linux password.</b> Debian asks for it when you use <code>sudo</code> (to install programs). It can be the same as your Rudolf OS password.</p>
+ if(!st.persist){f.innerHTML=ttUi`<p class='msg'>Debian is kept on the data partition, so it needs Rudolf OS installed (Settings › Update and recovery › Install here…). It cannot run from the live disc.</p>`;return}
+ if(!isAdmin()){f.innerHTML=ttUi`<p class='msg'>An administrator sets Debian up once; after that every account (except Guest) can open the terminal.</p>`;return}
+ f.innerHTML=ttUi`<p><b>Choose a Linux password.</b> Debian asks for it when you use <code>sudo</code> (to install programs). It can be the same as your Rudolf OS password.</p>
  <div class='r2'><label>Linux password</label><input class='dp1' type='password' autocomplete='new-password'><label>Type it again</label><input class='dp2' type='password' autocomplete='new-password'></div>
  <div class='rmrow' style='justify-content:flex-start'><button class='dsgo pri'>Set up Debian</button></div>`;
  f.querySelector('.dsgo').onclick=async()=>{const a=f.querySelector('.dp1').value,b=f.querySelector('.dp2').value;err.textContent='';
@@ -193,17 +193,17 @@ const lxBad=v=>/^(failed|missing|not mounted|tmp folder missing|refused)|did not
 async function lxCheck(){try{return await lxApi('debian/check')}catch(e){return{error:e.message}}}
 /* text lines for the system report */
 function lxCheckLines(r){if(!r||r.error)return['Linux check: '+(r&&r.error||'not available')];return LXCHK.filter(([k])=>r[k]!=null&&r[k]!=='').map(([k,l])=>`Linux check: ${l.replace(/^…/,'temporary files ')}: ${r[k]}`)}
-async function lxCheckShow(box){box.innerHTML="<div class='msg'>Checking…</div>";const r=await lxCheck();
- if(r.error){box.innerHTML='';const m=document.createElement('div');m.className='msg';m.textContent='The check could not run: '+r.error;box.appendChild(m);return r}
- const bad=LXCHK.filter(([k])=>lxBad(r[k]));box.innerHTML=`<p class='msg'></p><table class='tmt'><tbody></tbody></table>`;box.firstChild.textContent=bad.length?`${bad.length} problem(s): ${bad.map(([,l])=>l.replace(/^…/,'temporary files ')).join(', ')}. Copy the system report (Task Manager › System) to report it.`:'Everything Linux apps and the terminal need is working.';
+async function lxCheckShow(box){box.innerHTML=ttUi`<div class='msg'>Checking…</div>`;const r=await lxCheck();
+ if(r.error){box.replaceChildren();const m=document.createElement('div');m.className='msg';m.textContent='The check could not run: '+r.error;box.appendChild(m);return r}
+ const bad=LXCHK.filter(([k])=>lxBad(r[k]));box.innerHTML=ttUi`<p class='msg'></p><table class='tmt'><tbody></tbody></table>`;box.firstChild.textContent=bad.length?`${bad.length} problem(s): ${bad.map(([,l])=>l.replace(/^…/,'temporary files ')).join(', ')}. Copy the system report (Task Manager › System) to report it.`:'Everything Linux apps and the terminal need is working.';
  const tb=box.querySelector('tbody');LXCHK.forEach(([k,l])=>{if(r[k]==null||r[k]==='')return;const row=tb.insertRow();row.insertCell().textContent=l;const c=row.insertCell();c.textContent=(lxBad(r[k])?'⚠️ ':'')+r[k]});return r}
 /* ---------- Settings › Apps › Linux (Debian) ---------- */
 {appsPanel=__after(appsPanel,function(c,W){if(!RD)return;
  const d=sp(c,`<h4 class='sh4'>Linux (Debian 13)</h4><div class='dset'><div class='msg'>Checking…</div></div>`);const b=d.querySelector('.dset');
- const draw=async()=>{const st=await debStatus(true);if(!st){b.innerHTML="<div class='msg'>This Rudolf OS cannot run Debian.</div>";return}
-  if(!st.installed){b.innerHTML=`<div class='msg'>Debian is not set up. It adds a Linux terminal with APT.</div><div class='rmrow' style='justify-content:flex-start'><button class='dsu'>Set up Debian…</button><button class='dck'>Check</button></div><div class='dckr'></div>`;b.querySelector('.dsu').onclick=()=>terminalApp();b.querySelector('.dck').onclick=()=>lxCheckShow(b.querySelector('.dckr'));return}
+ const draw=async()=>{const st=await debStatus(true);if(!st){b.innerHTML=ttUi`<div class='msg'>This Rudolf OS cannot run Debian.</div>`;return}
+  if(!st.installed){b.innerHTML=ttUi`<div class='msg'>Debian is not set up. It adds a Linux terminal with APT.</div><div class='rmrow' style='justify-content:flex-start'><button class='dsu'>Set up Debian…</button><button class='dck'>Check</button></div><div class='dckr'></div>`;b.querySelector('.dsu').onclick=()=>terminalApp();b.querySelector('.dck').onclick=()=>lxCheckShow(b.querySelector('.dckr'));return}
   const auto=ld('bd95debauto',true);
-  b.innerHTML=`<table class='tmt'><tbody><tr><td>Version</td><td>Debian ${lxEsc(st.version)}</td></tr><tr><td>Space used</td><td>${fmtB(st.size||0)}</td></tr><tr><td>Free on the data partition</td><td>${fmtB(st.free||0)}</td></tr><tr><td>Apps with a window</td><td>${DEB.apps.filter(a=>a.menu!==false).length}</td></tr><tr><td>Windows programs</td><td class='dwine'></td></tr></tbody></table>
+  b.innerHTML=ttUi`<table class='tmt'><tbody><tr><td>Version</td><td>Debian ${st.version}</td></tr><tr><td>Space used</td><td>${fmtB(st.size||0)}</td></tr><tr><td>Free on the data partition</td><td>${fmtB(st.free||0)}</td></tr><tr><td>Apps with a window</td><td>${DEB.apps.filter(a=>a.menu!==false).length}</td></tr><tr><td>Windows programs</td><td class='dwine'></td></tr></tbody></table>
   <label class='chk'><input type='checkbox' class='dau'${auto?' checked':''}> Install Debian's updates automatically once a day</label>
   <div class='rmrow' style='justify-content:flex-start'><button class='dop'>Open Terminal</button><button class='dup'>Update now</button><button class='dpw'>Change the Linux password…</button><button class='drm'>Remove Debian…</button><button class='dck'>Check</button></div><div class='msg dmsg'></div><div class='dckr'></div>`;b.querySelector('.dck').onclick=()=>lxCheckShow(b.querySelector('.dckr'));
   const msg=b.querySelector('.dmsg');b.querySelector('.dau').onchange=e=>svj('bd95debauto',e.target.checked);b.querySelector('.dop').onclick=()=>termGuest()?notify('Terminal',TERM_GUEST,{kind:'error'}):terminalApp();
@@ -215,7 +215,7 @@ async function lxCheckShow(box){box.innerHTML="<div class='msg'>Checking…</div
  draw()},"term26.js");}
 /* 1.3.0: Change the Linux password: twice, the same rules as at setup; rudolf-debian passwd sets it for root and rudolf */
 async function debPasswd(msg){if(!await elevate('Change the Linux password (the one sudo asks for)'))return;
- const o=document.createElement('div');o.className='rmodal debpw';o.innerHTML=`<div class='rmbox' role='dialog' aria-label='Change the Linux password'><h3>Change the Linux password</h3><p class='msg'>Debian asks for it when you use <code>sudo</code>. Your Rudolf OS password does not change.</p><div class='r2'><label>New Linux password</label><input class='dp1' type='password' autocomplete='new-password'><label>Type it again</label><input class='dp2' type='password' autocomplete='new-password'></div><p class='msg dperr' style='color:#b91c1c'></p><div class='rmrow'><button class='c'>Cancel</button><button class='pri y'>Change</button></div></div>`;
+ const o=document.createElement('div');o.className='rmodal debpw';o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Change the Linux password'><h3>Change the Linux password</h3><p class='msg'>Debian asks for it when you use <code>sudo</code>. Your Rudolf OS password does not change.</p><div class='r2'><label>New Linux password</label><input class='dp1' type='password' autocomplete='new-password'><label>Type it again</label><input class='dp2' type='password' autocomplete='new-password'></div><p class='msg dperr' style='color:#b91c1c'></p><div class='rmrow'><button class='c'>Cancel</button><button class='pri y'>Change</button></div></div>`;
  document.body.appendChild(o);const q=s=>o.querySelector(s),err=q('.dperr');q('.c').onclick=()=>o.remove();q('.dp1').focus();
  q('.y').onclick=async()=>{const a=q('.dp1').value,b2=q('.dp2').value;err.textContent='';
   if(a.length<4)return err.textContent='The password needs at least 4 characters.';if(a!=b2)return err.textContent='The two passwords are different.';if(/[:\n]/.test(a))return err.textContent='The password cannot contain : or a line break.';
@@ -239,9 +239,9 @@ if(RD){(function(){const m=document.getElementById('menu');if(!m)return;let was=
 function debWineCell(cell,st,msg,redraw){if(!cell)return;
  /* 1.6.3 Part 23 (Starport GE's white window): Wine Gecko draws the web pages a Windows program shows inside itself; a Wine
     installed before 1.6.3 has none, and Install Wine adds it (rudolf-debian wine fetches only what is missing) */
- if(st.wine&&st.gecko===0){cell.innerHTML="Wine is installed, but without Wine Gecko: web pages inside Windows programs (a game's news, store or help) show as a white rectangle. <button class='dwi'>Add Wine Gecko…</button>";cell.querySelector('.dwi').onclick=async()=>{if(await debInstallWine(msg,1))redraw&&redraw()};return}
+ if(st.wine&&st.gecko===0){cell.innerHTML=ttUi`Wine is installed, but without Wine Gecko: web pages inside Windows programs (a game's news, store or help) show as a white rectangle. <button class='dwi'>Add Wine Gecko…</button>`;cell.querySelector('.dwi').onclick=async()=>{if(await debInstallWine(msg,1))redraw&&redraw()};return}
  if(st.wine){cell.textContent='Wine is installed: .exe and .msi files open with it, and the programs you install appear in the Start menu.';return}
- cell.innerHTML="Wine is not installed. <button class='dwi'>Install Wine…</button>";cell.querySelector('.dwi').onclick=async()=>{if(await debInstallWine(msg))redraw&&redraw()}}
+ cell.innerHTML=ttUi`Wine is not installed. <button class='dwi'>Install Wine…</button>`;cell.querySelector('.dwi').onclick=async()=>{if(await debInstallWine(msg))redraw&&redraw()}}
 async function debInstallWine(msg,gecko){if(!isAdmin()&&!await elevate(gecko?'Add Wine Gecko, for web pages inside Windows programs (a download of about 110 MB)':'Install Wine to run Windows programs (a download of about 1 GB)'))return false;
  try{await lxApi('debian/wine')}catch(e){msg.textContent=e.message;return false}
  msg.textContent=gecko?'Adding Wine Gecko: about 110 MB to download…':'Installing Wine: about 1 GB to download, a few minutes…';let n=0;

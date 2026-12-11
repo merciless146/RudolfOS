@@ -76,7 +76,11 @@
  *                                     Rudolf OS runs from or holding this computer's RUDOLFDATA or the EFI system partition it
  *                                     started from, never in the Guest session; a Rudolf OS stick only with rescue
  *   drives grow-apply GB|max          RUDOLFDATA grown by GB, or into all the free space right after it, while it runs (the
- *                                     table's entry by its recorded GUID, the kernel told, the file system online)
+ *                                     table's entry by its recorded GUID, the kernel told, the file system online); 1.6.4 Part 5,
+ *                                     item 1: an encrypted one with its passphrase or recovery key on standard input (grow.sh's
+ *                                     first read, handed on to the encryption helper's crypt-resize; never an argument)
+ *   drives beside-install-encrypt DISK [GB]   1.6.4 (Part 5, item 3): Install beside with RUDOLFDATA encrypted (install.sh beside
+ *                                     --encrypt), the passphrase on standard input
  * (the home-* actions: ACCT is checked here, then rudolfd's own functions do the work, built as drives-home:
  * rudolf-drives-home.c)
  *
@@ -662,15 +666,18 @@ int main(int argc, char **argv)
 	}
 	/* 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): Rudolf OS beside the other systems on DISK: the plan (writes nothing), the install
 	   (SIZE in whole GB, or the whole free area), the removal of Rudolf OS's own partitions (install.sh beside, beside*.sh) */
-	if (!strcmp(op, "beside-plan") || !strcmp(op, "beside-install") || !strcmp(op, "beside-remove")) {
-		int rm = !strcmp(op, "beside-remove");
+	/* (1.6.4 docs/plan-1.6.4.md Part 5, item 3: beside-install-encrypt, the same with RUDOLFDATA encrypted: the passphrase stays
+	   on standard input, the script's first read, never an argument or the environment) */
+	if (!strcmp(op, "beside-plan") || !strcmp(op, "beside-install") || !strcmp(op, "beside-install-encrypt") || !strcmp(op, "beside-remove")) {
+		int rm = !strcmp(op, "beside-remove"), enc = !strcmp(op, "beside-install-encrypt");
 		if (n < 1 || n > (rm ? 1 : 2) || !rr_dev_ok(a[0], 16)) return refuse("a disk name that is not one", n ? a[0] : "");
 		if (!is_disk(a[0])) return gone("a disk the kernel does not have");
 		if (n == 2 && (!*a[1] || *a[1] == '0' || strlen(a[1]) > 5 || strspn(a[1], "0123456789") != strlen(a[1]))) return refuse("a size that is not a whole number of GB", a[1]);
 		char d[64]; snprintf(d, sizeof d, "/dev/%s", a[0]);
 		if (!strcmp(op, "beside-plan")) { char *s[] = { "beside", "--dry-run", d, n == 2 ? "--size" : NULL, n == 2 ? a[1] : NULL, NULL }; return run_script("install.sh", s, NULL); }
-		rr_health("disk", rm ? "Remove Rudolf OS: its partitions on %s are being taken out" : "Install beside: %s is being written beside its other systems", d);
+		rr_health("disk", rm ? "Remove Rudolf OS: its partitions on %s are being taken out" : enc ? "Install beside (RUDOLFDATA encrypted): %s is being written beside its other systems" : "Install beside: %s is being written beside its other systems", d);
 		if (rm) { char *s[] = { "beside", "--remove", d, "--yes", NULL }; return run_script("install.sh", s, NULL); }
+		if (enc) { char *s[] = { "beside", "--encrypt", d, n == 2 ? "--size" : NULL, n == 2 ? a[1] : NULL, NULL }; return run_script("install.sh", s, NULL); }
 		char *s[] = { "beside", d, n == 2 ? "--size" : NULL, n == 2 ? a[1] : NULL, NULL }; return run_script("install.sh", s, NULL);
 	}
 	/* 1.6.4 (docs/plan-1.6.4.md Part 9, item 1): Make Rudolf OS larger (grow.sh). No drive is named: it is the one Rudolf OS
