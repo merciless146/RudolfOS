@@ -207,7 +207,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if w in ('wifi/scan', 'net', 'wifi/status', 'net/metered', 'mobile/status', 'net/hotspot', 'vpn') and (rd('slownet') or '').strip(): time.sleep(float(rd('slownet')))
             # (1.6.3 Part 3, native-settings-gaps) DIR/monitors with the settings' screen: its monitors those (Displays' arrangement)
             if w == 'screen' and m == 'GET' and 'screen' in T and rd('monitors'): return self.j(dict(T['screen'], monitors=json.loads(rd('monitors'))))
-            if w in T and w not in ('bt', 'remote') and not (w == 'job' and rd('wifijob')) and (m == 'GET' or w in ('apps/running', 'wifi/scan', 'print/jobs', 'debian/status', 'debian/apps', 'ai/status', 'ai/know/learn', 'ai/know/notes', 'ai/dev/settings', 'debian/check')): return self.j(T[w])
+            if w in T and w not in ('bt', 'remote') and not (w == 'job' and rd('wifijob')) and (m == 'GET' or w in ('apps/running', 'wifi/scan', 'print/jobs', 'debian/status', 'debian/apps', 'ai/status', 'ai/know/learn', 'ai/know/notes', 'ai/dev/settings', 'debian/check', 'debian/winefolders')): return self.j(T[w])
             if w == 'proc/end' and m == 'POST': return self.j({'ok': True, 'message': 'proc', 'ended': 3, 'kept': 0} if 'tree=1' in q else {'ok': True, 'message': 'proc'})
             if w in ('service/restart', 'apps/end', 'apps/kill', 'shell/switch') and m == 'POST': return self.j({'ok': True, 'message': w})
             if w == 'memory/dropcache' and m == 'POST': return self.j({'ok': True, 'freed': 104857600})
@@ -215,6 +215,9 @@ class H(http.server.BaseHTTPRequestHandler):
             # (Settings › Bring in files, settings_t.js U14-U15: rudolfd's bring/* answered ok; the account's files from DIR/home, a Range read as
             # rudolfd's api_home_read answers it, home/delete removing one)
             if w.startswith('bring/') and m == 'POST': return self.j({'ok': True, 'message': w})
+            # (1.6.4 Part 9, item 6: Settings › Apps › Windows programs' folders, settings_t.js Ap11-Ap12: debian/winefolder answered as rudolfd does,
+            # the action kept in DIR/body-debian_winefolder)
+            if w == 'debian/winefolder' and m == 'POST': open(os.path.join(D, 'body-debian_winefolder'), 'w').write(q); return self.j({'ok': True, 'message': 'saved'})
             # (Settings › Volume Controls, settings_t.js V-checklist: the sound card, the microphone, the echo canceller, as rudolfd answers them)
             if w in ('audio', 'audio/mic') and m == 'POST': return self.j({'ok': True, 'message': 'sound card set' if w == 'audio' else 'microphone chosen'})
             if w == 'sound/echo' and m == 'POST': return self.j({'ok': True, 'on': 'on=1' in q, 'active': 'on=1' in q})

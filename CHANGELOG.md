@@ -14,6 +14,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Settings › Apps: **Windows programs' folders** (1.6.4 Part 9, item 6, the page; built by Claude in Freebuff's place). Each Windows
+  program is listed with the folders it may use beside its own Wine folder: Add a folder… (File Explorer chooses the folder; the program
+  may read it, or read and change it), Remove, and "Keep each Windows program to its own folders". The same on the native Settings.
 - Oracle: **Inspect** (docs/plan-1.6.4.md Part 6, item 2; Chromium and Native's Oracle): with Settings › Developer ›
   "Developer tools for websites" on (off by default; not for Guest), F12, Ctrl+Shift+I and Inspect in the page's
   right-click menu open Chromium's own developer tools for that one tab, in a window of their own, opened by

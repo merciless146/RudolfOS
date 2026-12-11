@@ -1046,6 +1046,20 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
      Windows programs) with its folders from `debian/winefolders`, Add a folder… (the file picker, read or read and write) and
      Remove calling `debian/winefolder`, and the switch (`do=on|off`), on the page and the native Settings; then
      `winapi.py --update`.
+     **Built** (2026-12-10, the scheduled task's track D; branch `winefolders164-row`; built by Claude in Freebuff's place, the owner
+     2026-12-07): `desktop/winefold64.js`, a section "Windows programs' folders" after Linux (Debian 13) while Wine is installed: what the
+     walls do (and, with no Landlock, that Windows programs do not start while it is on); "Keep each Windows program to its own folders"
+     (`do=on|off`); each Windows program (a launcher Wine made: its id "u-" and `wine/...` in hex) with "Its Wine folder only." or its
+     count and *Add a folder…*, then each folder given ("Documents\Games, to read and change") with *Remove*; a program of the list no
+     longer installed after them, its folders removable. *Add a folder…*: File Explorer chooses a folder (`explorerPick`'s new
+     `o.folder`: only folders shown, "Choose this folder" takes the one chosen in the list or the one open; only the account's own
+     folders as they are on the disk), then "To read its files" (first) or "To read and change its files", sent as Linux names it
+     (`/home/rudolf/...`); rudolf-debian's refusal is said in the window. Native: `settings_apps.c` `wf_sec` draws the same section
+     (Remove and the switch there; *Add a folder…* is the page's window in a page of one action, `storgo wfadd ID`, and the list is read
+     again until the folder appears). `winapi.py --update` added `debian/winefolder(s)` to the page's and the native apps' lists (the
+     page's calls would otherwise have been refused). Drives (`/media/...`) are not offered yet: the chooser greys them for a program
+     outside the page. Tests: `iso/qt/shell2/winefold164_t.js` 19/19 (winecage-check.yml's page job); `settings_t.js` apps light and
+     dark against Chromium (all under the limit, 0.5-1.1 %), Search, Ap11-Ap13. Lite runs the same page.
 - **Who:** Claude writes patch 0001 and its test and does item 4 (a signed package installing system software); Freebuff
   builds item 2's workflow (Claude reviews it); the Library package and its page, Freebuff with Claude's review.
 - **The owner's checklist:** with `ship5.dat` restored from `ship5.dat.orig`, Starport GE's titles upright with Rudolf's Wine

@@ -700,6 +700,28 @@
     "wmclass": "starport.exe",
     "categories": "Game;",
     "menu": true
+   },
+   {
+    "id": "u-77696e652f50726f6772616d732f4e6f74657061642b2b2f4e6f74657061642b2b",
+    "name": "Notepad++",
+    "icon": "",
+    "mime": "",
+    "wmclass": "notepad++.exe",
+    "categories": "",
+    "menu": true
+   }
+  ]
+ },
+ "debian/winefolders": {
+  "ok": true,
+  "on": true,
+  "landlock": 6,
+  "folders": [
+   {
+    "id": "u-77696e652f50726f6772616d732f4e6f74657061642b2b2f4e6f74657061642b2b",
+    "prefix": "/home/rudolf/.wine",
+    "mode": "w",
+    "path": "/home/rudolf/Documents/Notepad++ notes"
    }
   ]
  },
@@ -784,6 +806,15 @@
     "mime": "",
     "wmclass": "starport.exe",
     "categories": "Game;",
+    "menu": true
+   },
+   {
+    "id": "u-77696e652f50726f6772616d732f4e6f74657061642b2b2f4e6f74657061642b2b",
+    "name": "Notepad++",
+    "icon": "",
+    "mime": "",
+    "wmclass": "notepad++.exe",
+    "categories": "",
     "menu": true
    }
   ],
