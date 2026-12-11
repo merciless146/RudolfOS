@@ -507,7 +507,7 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
     twice, 6 to 12 digits; the administrator for `crypt/tpm-pin`; 400's words shown: Secure Boot off, no TPM), *Stop using the
     PIN…* (`crypt/tpm-off` with the passphrase); `state` "changed": "Secure Boot changed since the PIN was set: the PIN is not
     used until it is set again" with *Set the PIN again…*; "locked": the TPM is not taking PINs for a while. Native's the same.
-  - **Done, the page (2026-12-11, the scheduled task's track D; branch `tpmpin164-page`; built by Claude in Freebuff's place):**
+  - **Done, the page (2026-12-11, the scheduled task's track D; PR #1271, branch `tpmpin164-page`; built by Claude in Freebuff's place):**
     `desktop/fde64.js` fdeTpmRows: under Drive encryption's passphrase buttons, "Unlock with the TPM and a PIN" when `tpm.chip` (or a
     PIN is set with no TPM answering: said, with *Stop using the PIN…*). Off: what it does, *Set a PIN…*; on and ready: the tries the
     TPM still takes, *Change the PIN…* (the same window, decided here: "Set a PIN…" read wrongly with one set) and *Stop using the
