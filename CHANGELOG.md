@@ -16,6 +16,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
   until the person chooses, and a blank disc, an empty drive or a disc Rudolf OS can read neither way is not asked about.
   No new request: rudolfd's `discs` and `fs/list`. Tests: `iso/qt/shell2/disc164ap_t.js` (page, 24) and the Discs check's
   QEMU step h (the prompt on the running desktop).
+- **The checks' queue, measured and trimmed.** On 2026-12-04..2026-12-11 6,265 runs of 163 workflows took 7,823
+  run-hours, 38 % of them ended cancelled, and 1,742 runs worked past the close of the pull request they belonged to
+  (docs/checks-cost.md). A closed or merged pull request's queued and running runs are now cancelled by a workflow of
+  their own (`.github/workflows/pr-closed-cancel.yml`: it checks nothing out and its token can only cancel), the one
+  check without a concurrency group has it, and the full sweep prints the queue's state every week
+  (`iso/systools/checkscost.py`).
+
 - File Explorer: **a DVD or CD drive in its places, with the disc's name and kind, and ⏏ Eject** (1.6.4 Part 18, item 2; the HP
   desktop's report). A drive shows as "HOMEMOVIE — DVD-Video (sr0)", "audio CD (sr0)", "a disc Rudolf OS cannot read (sr0)" or,
   with no disc, "Disc drive (sr0)". A click on a data disc or a DVD-Video opens the disc read-only, as a USB stick's pane is: its
@@ -246,6 +253,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
   password, or the administrator's finger) lets an action go ahead (librudolf-ui).
 - Native: **the start menu's scrollbar works** (the HP desktop's report: "the scroll bars on the start menu don't work, and
   don't slide at all"): its arrows, its track and its thumb now scroll the list as on Chromium mode; it was only drawn.
+- The page: **Trusted Types, the Mobile network page, the Games tab, Properties and Blitzen's Developer window**
+  (1.6.4 Part 1, item 2): Settings › Mobile network with a modem's SIM card (its PIN and PUK), the operator's settings,
+  the connection and the signal, the App Store's Games tab and its Flathub list, a desktop icon's Properties window and
+  Blitzen's Developer window build their markup with the page's reviewed policies (`desktop/tt64.js`) instead of plain
+  strings: 47 places, `htmlsinks.py --tt` 487 → 440 in all. The three Properties rows that hold an input or a select
+  (the shortcut key, Run and Comment) are read with `ttParse` and their nodes imported, so the elements are the same;
+  the Games tab's "Needs the graphics card" label is a policy-made value, and its one `insertAdjacentHTML` appends nodes.
 - The page: **Trusted Types, System health, the Terminal and the USB stick pages** (1.6.4 Part 1, item 2): Settings' System
   health with its Last starts and Self-test windows, the Terminal (its bar, its tabs, Debian's setup page and the Linux
   rows in Settings › Apps), Linux apps (the App Store's list, an app's page, the Get dialog, the Installed list and the

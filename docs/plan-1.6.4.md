@@ -142,6 +142,12 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    markup to a list (`stick30`'s "An administrator can make a stick", `linux26`'s "Installed, version…") append a node
    instead, because `insertAdjacentHTML` with a position cannot take a policy's value as its first argument. Claude
    reviews before the merge.
+   **In progress, Freebuff** (2026-12-10; branch `tt164-conv-6`): Mobile network's 14 places (`mobile60`), the App
+   Store's Games tab 11 (`games30`), a desktop icon's Properties 10 (`props25`) and Blitzen's Developer window 12
+   (`blzdev60`) — 47 claimed, `htmlsinks.py --tt` 487 left before the batch, 440 after it. Properties' three rows that
+   hold an input or a select are read with `ttParse` and their nodes imported (the same elements, attributes and
+   styles); the Games tab's "Needs the graphics card" label is a `ttUi` value now, so its one `insertAdjacentHTML`
+   appends nodes. Claude reviews before the merge.
 
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this
