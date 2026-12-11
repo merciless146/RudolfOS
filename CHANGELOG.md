@@ -18,6 +18,10 @@ Summary: Security hardening: every check run each week and before each beta, a p
   Apply** (and the accent colour, the appearance, the colours and the icon size with it), as Standard's page previews them: the
   native Settings gives its unapplied choices to the desktop as its User Settings and Sound pages already did, and Apply, Revert,
   Reset to defaults or closing it puts the saved ones back (found by the repaired `vivo-qemu-check`, its Display Properties case).
+- **A push that cannot affect a check no longer starts it.** The 29 checks that a push to their own work branch starts
+  (cellular, menus, sign-in, the Wine ones and the rest) now name the same files their pull request already runs on, so
+  a rebuilt page or a CHANGELOG line pushed to that branch starts nothing; the 13 checks whose test loads the built page
+  say so beside their paths and keep it.
 - New: **AutoPlay: a disc going in is recognized, and the app that fits it is offered** (1.6.4 Part 18, item 3; the HP
   desktop's report). A DVD-Video (its VIDEO_TS) and an audio CD (its CD-DA tracks) are told by their kind, and a disc with
   files is looked at one folder deep and told as a disc of pictures, of music, of videos or another data disc. A prompt then

@@ -10,6 +10,7 @@ on:
   push:
     branches: [oracle-same-native]
     paths: ['iso/qt/host/betachrome.sh', 'iso/qt/native/same_oracle_t.sh', 'iso/qt/native/same_oracle.py', 'iso/qt/native/pxdiff.py', 'iso/qt/host/fixtures/dispkeys.c', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/sys/rudolf-launch.c', 'iso/shell/**', 'iso/www/index.html', '.github/workflows/oracle-same-check.yml']
+  # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
     paths: ['iso/qt/host/betachrome.sh', 'iso/qt/native/same_oracle_t.sh', 'iso/qt/native/same_oracle.py', 'iso/qt/native/pxdiff.py', 'iso/sys/rudolf-native.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/shell/**', '.github/workflows/oracle-same-check.yml']
 permissions: {contents: read}
