@@ -1314,6 +1314,21 @@ method, but if not then this can be postponed." Thunderbolt devices are authoriz
   (Secure Boot, the key, Recovery, "not revoked" or what is), the lines of `update` after a firmware update, and a "Check an
   update file…" button (`POST fw/guard/check?kind=dbx|sbat`, showing `why`); then `winapi.py --update` (fw/guard leaves
   ASKED_BY_NONE).
+- **Status (2026-12-10): item 3, step 3 built: its page rows** (track D, 3d; branch `fwguard164-row`). **Settings › Devices ›
+  Start-up and Recovery** (PR #1214; the page's `desktop/fwguard164.js`, the native shell's `iso/sys/apps/settings_devs.c`): four rows from
+  `GET fw/guard` — Secure Boot (on, off with the firmware's setup as the way back, in Setup Mode, cannot tell), Rudolf OS's key
+  (enrolled, not enrolled, cannot tell, each with a line below saying Prepare Secure Boot and then MokManager for what it cannot
+  do alone), Recovery (the official one, not the official one with Put back the official start-up files, cannot tell) and the
+  start-up files against the firmware's own lists now (not revoked by the lists now, "revoked" or "N revoked" with which one and
+  why, or **cannot tell, never safe**, when a list could not be read or the check did not answer); a computer that started
+  without UEFI is told it has no lists to read; `update`'s version change and its lines follow a firmware update; and "Check an
+  update file…" sends the chosen file as `fw/guard/check?kind=dbx|sbat` (chosen by its name: `.sbat` and `.txt` are shim's SBAT
+  level, the rest a dbx list) and shows rudolfd's `why` as "Allowed: …" or "Refused: …". `winapi.py --update` now counts
+  `fw/guard` and `fw/guard/check` as the app's. Tests: `iso/qt/shell2/fwguard164_t.js` 20/20 (the page in Chromium, a stand-in
+  rudolfd: on, off, Setup Mode, the key gone, Recovery not official, revoked with its why, a list unreadable, no answer, no UEFI,
+  two revoked, a firmware update's lines, the three kinds of file), `iso/qt/native/settings_t.js` 16/16 `devs-checklist` (the
+  native page, `same_rd.py` answering `fw/guard` and `fw/guard/check`) and 9/9 its `devs` pictures (light and dark, every place
+  1.8 % of the pixels at most, the page as the baseline).
 - **Who:** Claude (start-up, Secure Boot, Recovery; the device authorization in rudolfd); the dialogs Freebuff.
 - **Owner's checklist:** a keyboard and a USB stick plugged in while locked on the Vivobook; a new keyboard asked about; a
   firmware or revocation update on the Dell with Recovery started afterwards (with the owner present, as AGENTS.md has
@@ -1947,7 +1962,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
    for Recovery (Claude; the dialogs Freebuff). **Items 1 and 2, step 1 built** (Claude's half: PR #1174, branch `usbhold164`,
    track A, 2026-12-09); **the keyboard question's dialog and the line after unlocking built** (branch `usbask164`, track D,
-   built by Claude in Freebuff's place, the owner 2026-12-07); item 3 (step 2) built (PR #1183); its firmware page rows next (track D).
+   built by Claude in Freebuff's place, the owner 2026-12-07); item 3 (step 2) built (PR #1183); its firmware page rows built 2026-12-10 (track D, `fwguard164-row`, PR #1214).
 9. **Part 9** -- Rudolf OS's own Wine with game fixes in the Library, and item 6 (Wine kept to its own folder, Claude): patch
    0001 and its test, the build workflow, the package and its install path (Claude for the patch and the signed install; Freebuff for the build, with Claude's review).
    **Patch 0001 and its test built** (PR #1145, branch `wine164-negavg`, track C); **item 6 built** (PR #1179, track C); **the signed
