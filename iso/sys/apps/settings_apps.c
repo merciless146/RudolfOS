@@ -387,6 +387,29 @@ static void wine_go(int ok, void *d) { (void)d; if (!ok) return; char er[300]; R
 static void on_wine(GtkButton *b, gpointer d) { (void)b; (void)d; if (set_admin()) wine_go(1, NULL); else { set_note("elevate Install Wine"); rui_elevate(SW, "Install Wine to run Windows programs (a download of about 1 GB)", wine_go, NULL); } }
 static void on_wineold(GtkButton *b, gpointer d) { (void)b; (void)d; ask("open do-wineold"); }
 static char *wo_progs(RuiJ *wo) { GString *b = g_string_new(NULL); RuiJ *p = rui_jprop(wo, "programs"); for (int i = 0; p && i < rui_jlen(p); i++) g_string_append_printf(b, "%s%s", i ? ", " : "", rui_jsval(rui_jat(p, i)) ? rui_jsval(rui_jat(p, i)) : ""); return g_string_free(b, FALSE); }   /* (woWhat, not several) */
+/* 1.6.4 (docs/plan-1.6.4.md Part 9, item 5): winewhich64.js's wwText, the "Which Wine" row's text (NULL for no row): which
+   Wine is in use (debian/status's winever, winefrom) and Rudolf OS's fixes in it (rwine, rwver, rwfixes: rudolf-winewhich.h) */
+static char *ww_val(RuiJ *o, const char *k) { RuiJ *v = o ? rui_jprop(o, k) : NULL; if (!v) return g_strdup(""); if (rui_jtype(v) == 3) return g_strdup(rui_jsval(v)); if (rui_jtype(v) == 2) return g_strdup_printf("%g", rui_jval(v)); return g_strdup(""); }
+static char *ww_text(RuiJ *st)
+{
+	static const char *T = "\"Wine with Rudolf OS's game fixes\"";
+	if (!st || !jb(st, "installed")) return NULL;
+	char *v = ww_val(st, "winever"), *rv = ww_val(st, "rwver"), *fx = ww_val(st, "rwfixes"), *from = ww_val(st, "winefrom"), *out = NULL;
+	GString *list = g_string_new(NULL); { char **f = g_strsplit(fx, "\t", -1); int n = 0;
+		for (int i = 0; f[i]; i++) { char *t = g_strstrip(f[i]); if (!*t) continue; g_string_append_printf(list, "%s• %s", n++ ? "\n" : "\nIts fixes:\n", t); } g_strfreev(f); }
+	if (jb(st, "wine")) {
+		if (!*v) out = NULL;
+		else if (!strcmp(from, "rudolf")) {
+			char *tail = !jb(st, "rwine") ? g_strdup(" Its package is no longer installed: Debian's own Wine comes back at Debian's next update.")
+				: strcmp(rv, v) ? g_strdup_printf(" The App Store has %s: Debian takes it at its next update.", rv) : g_strdup(list->str);
+			out = g_strdup_printf("Wine %s, Rudolf OS's own: Debian's Wine with Rudolf OS's fixes for Windows games, from the App Store's %s (removing it there puts Debian's Wine back).%s", v, T, tail); g_free(tail); }
+		else out = jb(st, "rwine") ? g_strdup_printf("Wine %s, Debian's own. Rudolf OS's own (%s) is installed from the App Store: Debian takes it at its next update.", v, rv)
+			: g_strdup_printf("Wine %s, Debian's own. Rudolf OS's own Wine, with fixes for Windows games, is in the App Store as %s.", v, T);
+	}
+	else if (jb(st, "rwine")) out = g_strdup_printf("Install Wine installs Rudolf OS's own Wine (%s, from the App Store's %s), with fixes for Windows games.%s", rv, T, list->str);
+	else out = g_strdup_printf("Install Wine installs Debian's own Wine. Rudolf OS's own, with fixes for Windows games, is in the App Store as %s: installing it there installs Wine too.", T);
+	g_string_free(list, TRUE); g_free(v); g_free(rv); g_free(fx); g_free(from); return out;
+}
 static void wf_sec(void);
 static void linux_sec(void)
 {
@@ -404,6 +427,7 @@ static void linux_sec(void)
 			r->xb = rui_button(jb(wo, "running") ? "Show progress…" : "Bring them in…", 0); g_signal_connect(r->xb, "clicked", G_CALLBACK(on_wineold), NULL); p_put(r->xb); p_label_named("wo62", r->xb); }
 		rui_jfree(wo); }
 	else { ARow *r = arow(t, "Windows programs", "", NULL); r->x = g_strdup("Wine is not installed."); r->xb = rui_button("Install Wine…", 0); g_signal_connect(r->xb, "clicked", G_CALLBACK(on_wine), NULL); p_put(r->xb); p_label_named("dwi", r->xb); }
+	{ char *w = ww_text(st); if (w) { arow(t, "Which Wine", w, NULL); g_free(w); } }   /* (1.6.4 Part 9, item 5: winewhich64.js's row) */
 	p_custom(atab_lay, t, 0, 0);
 	CRow *c = g_new0(CRow, 1); ccheck(c, "Install Debian's updates automatically once a day", ld_bool("bd95debauto", 1), on_auto, NULL, "dau"); crow_done(c, 0);
 	BRow *r = brow(); bbtn(r, "Open Terminal", 0, G_CALLBACK(on_setup), NULL, "dop"); bbtn(r, "Update now", 0, G_CALLBACK(on_update), NULL, "dup"); bbtn(r, "Change the Linux password…", 0, G_CALLBACK(on_passwd), NULL, "dpw");
