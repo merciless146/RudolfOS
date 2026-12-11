@@ -239,6 +239,23 @@ static int confine_child(const struct box *b)
 	if (chdir(b->work)) return -1;
 	return 0;
 }
+/* the compile's own layer, stacked on confine_child's once the source is unpacked: TinyCC (and the loader) the only programs it
+   may start. In the release, tar is busybox's, and so is /bin/sh: the unpacking's right to start tar would let the build start
+   a shell too (the 12-11 sweep: "start another program: ALLOWED"). Landlock's layers only narrow, so after this one tar is gone */
+static int confine_compile(const struct box *b)
+{
+	char tcc[PATH_MAX], ld[PATH_MAX] = "";
+	snprintf(tcc, sizeof tcc, "%s/tcc", b->bundle);
+	if (!realpath("/lib64/ld-linux-x86-64.so.2", ld) && !realpath("/lib/ld-linux-aarch64.so.1", ld)) snprintf(ld, sizeof ld, "%s", tcc);
+	struct cf_rule r[] = {
+		{ b->work, CF_W },
+		{ b->bundle, CF_R }, { tcc, CF_FS_READ_FILE | CF_FS_EXECUTE }, { ld, CF_FS_READ_FILE | CF_FS_EXECUTE },
+		{ b->pkg ? b->pkg : b->bundle, CF_R },
+		{ "/lib", CF_R }, { "/lib64", CF_R }, { "/usr/lib", CF_R }, { "/usr/lib64", CF_R }, { "/etc/ld.so.cache", CF_FS_READ_FILE },
+	};
+	int ll = cf_landlock(r, (int)(sizeof r / sizeof *r), "", CF_SCOPE_ABSTRACT | CF_SCOPE_SIGNAL, 1, NULL);
+	return ll < 0 ? -1 : 0;
+}
 /* a program run inside the confined child: argv[0] a full path; its exit status */
 static int child_run(char *const argv[])
 {
@@ -256,6 +273,7 @@ static int build_child(const struct box *b, const char *ver)
 	if (mkdir("src", 0700) || mkdir("gen", 0700) || mkdir("out", 0700)) { perror("rudolf-dvdcss: the work folder"); return 1; }
 	char *tarv[] = { (char *)TAR, "-xjf", "src.tar.bz2", "-C", "src", NULL };
 	if (child_run(tarv)) { fprintf(stderr, "rudolf-dvdcss: the source could not be unpacked\n"); return 1; }
+	if (confine_compile(b)) { fprintf(stderr, "rudolf-dvdcss: the compile could not be confined (%s)\n", strerror(errno)); return 2; }
 	char top[80]; snprintf(top, sizeof top, "src/libdvdcss-%s/src", ver);
 	char path[200]; struct stat st;
 	for (size_t i = 0; i < sizeof SOURCES / sizeof *SOURCES; i++) {
@@ -481,7 +499,7 @@ static int do_confine_test(void)
 	if (c == 0) {
 		close(pfd[0]);
 		FILE *o = fdopen(pfd[1], "w"); if (!o) _exit(1);
-		if (confine_child(&bx)) { fprintf(o, "could not be confined: %s\n", strerror(errno)); fclose(o); _exit(1); }
+		if (confine_child(&bx) || confine_compile(&bx)) { fprintf(o, "could not be confined: %s\n", strerror(errno)); fclose(o); _exit(1); }   /* (as the compile is: both layers) */
 		int ok = 1;
 #define T(name, expr) do { errno = 0; long v_ = (long)(expr); int ref = v_ < 0; fprintf(o, "%s: %s\n", name, ref ? "refused" : "ALLOWED"); ok &= ref; } while (0)
 		fprintf(o, "user %u, group %u\n", (unsigned)getuid(), (unsigned)getgid());
@@ -497,6 +515,9 @@ static int do_confine_test(void)
 		T("read the persistent data", opendir("/persist") ? 0 : -1);
 		{ char *a[] = { "/bin/sh", "-c", "true", NULL }; pid_t q = fork(); if (q == 0) { char *e[] = { NULL }; execve(a[0], a, e); _exit(errno == EACCES || errno == EPERM ? 126 : 127); }
 		  int s = 0; if (q > 0) waitpid(q, &s, 0); T("start another program", q > 0 && WIFEXITED(s) && WEXITSTATUS(s) == 126 ? -1 : 0); }
+		{ char *a[] = { (char *)TAR, "--help", NULL }; pid_t q = fork(); if (q == 0) { char *e[] = { NULL }; int d = open("/dev/null", O_WRONLY); if (d >= 0) { dup2(d, 1); dup2(d, 2); }
+		  execve(a[0], a, e); _exit(errno == EACCES || errno == EPERM ? 126 : 127); }
+		  int s = 0; if (q > 0) waitpid(q, &s, 0); T("start tar once the source is unpacked (busybox's, the release's shell too)", q > 0 && WIFEXITED(s) && WEXITSTATUS(s) == 126 ? -1 : 0); }
 		T("become root again", setuid(0));
 		T("a program from memory (memfd_create)", syscall(__NR_memfd_create, "x", 0));
 		T("a namespace of its own (clone with CLONE_NEWUSER)", syscall(__NR_clone, CLONE_NEWUSER | SIGCHLD, 0, 0, 0, 0));
