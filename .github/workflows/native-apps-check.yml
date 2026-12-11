@@ -96,10 +96,11 @@ jobs:
         run: |
           cd iso && . systools/hardflags.sh && RUI_WERROR=1 sh sys/ui/build.sh $RUNNER_TEMP/ui $RUNNER_TEMP/rudolf-settings settings $HARD
           python3 systools/hardcheck.py $RUNNER_TEMP/rudolf-settings && cp $RUNNER_TEMP/rudolf-settings $RUNNER_TEMP/s && strip $RUNNER_TEMP/s
-          # 1.6.3: the release's own 1 MB budget for a native app, here, so an over-budget build fails here (ci_release.sh step 12)
+          # the release's own budget for it, here, so an over-budget build fails here (ci_release.sh step 12): 1.1 MB since 1.6.4
+          # (the owner, 2026-12-11: every page of Settings is in this one program; the other native apps keep 1 MB)
           NAB=$(stat -c %s $RUNNER_TEMP/s)
-          [ "$NAB" -lt 1048576 ] || { echo "::error title=rudolf-settings is over its 1 MB budget::$((NAB / 1024)) KB stripped, over 1 MB (systools/ci_release.sh, docs/plan-1.6.2.md Part 39)"; exit 1; }
-          echo "::notice title=rudolf-settings::$((NAB / 1024)) KB stripped (budget 1 MB)"
+          [ "$NAB" -lt 1153433 ] || { echo "::error title=rudolf-settings is over its 1.1 MB budget::$((NAB / 1024)) KB stripped, over 1.1 MB (systools/ci_release.sh, docs/plan-1.6.4.md)"; exit 1; }
+          echo "::notice title=rudolf-settings::$((NAB / 1024)) KB stripped (budget 1.1 MB)"
       - name: "settings_t.sh: each native page against the web one (light, dark, two other accents), Search in Settings, the checklist, the memory"
         run: mkdir -p out && NODE_PATH=$PWD/node_modules SET_PORT=8693 SET_DSP=:93 sh iso/qt/native/settings_t.sh $PWD/out "" $RUNNER_TEMP/rudolf-settings
       - name: "storgo163_t.js (1.6.3, the Dell: the page of one action for each button the native Settings hands to the page)"

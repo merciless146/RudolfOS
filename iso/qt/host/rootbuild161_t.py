@@ -16,11 +16,13 @@ mo = re.findall(r'gcc [^\n]*-o usr/lib/rudolf/root/([\w-]+) "\$SYS/rudolf-\1\.c"
 mo = [m for m in mo if m != 'drives-home']
 ok('2. mkrootfs.sh and ci_release.sh build exactly those', mh and ch and sorted(mh.group(1).split() + mo) == sorted(H) == sorted(ch.group(1).split()), [mh and mh.group(1), mo, ch and ch.group(1), H])
 # (1.6.1 drives part 2: programs only a helper runs, never rudolf-rootd: drives-home, rudolfd's own functions for the accounts' folders)
-I = ['drives-home']; ci_i = re.search(r'^\s*RINNER="([\w -]*)"', ci, re.M)
-ok('2b. the programs only a helper runs (drives-home) are built by both too, root\'s 0700 beside the helpers, and are not among rudolf-rootd\'s helpers', ci_i and ci_i.group(1).split() == I and not set(I) & set(H)
+# (1.6.4 Part 4, item 5: disktpm, the start-up's rudolf-unlock.c built a second time for the TPM's PIN, run by drives-home only)
+I = ['drives-home', 'disktpm']; ci_i = re.search(r'^\s*RINNER="([\w -]*)"', ci, re.M)
+ok('2b. the programs only a helper runs (drives-home, disktpm) are built by both too, root\'s 0700 beside the helpers, and are not among rudolf-rootd\'s helpers', ci_i and ci_i.group(1).split() == I and not set(I) & set(H)
    and all(re.search(r'^gcc .*-o usr/lib/rudolf/root/' + i + r' .*&& chmod 700 usr/lib/rudolf/root/' + i + '$', mk, re.M) and f'-o "$B/root-{i}"' in ci for i in I), [ci_i and ci_i.group(1), H])
-bs = re.search(r'^BSRC=.*$', ci, re.M).group(0)
-ok('3. the base layer is rebuilt when any of their sources change (BSRC)', all(f'sys/{f}' in bs for f in ['rudolf-rootd.c', 'rudolf-root.h', 'rudolfd-root.inc', 'rudolfd-roothome.inc', 'rudolfd-rootpower.inc', 'rudolfd-rootnet.inc', 'rudolfd-rootdev.inc', 'rudolfd-rootother.inc', 'rudolfd-rootscreen.inc'] + [f'rudolf-{h}.c' for h in H + I]), bs[:200])
+bs = '\n'.join(re.findall(r'^BSRC=.*$', ci, re.M))   # (every BSRC line: 1.6.4's disktpm adds its source on a line of its own)
+ISRC = {'disktpm': 'rudolf-unlock.c'}   # (disktpm is the start-up's rudolf-unlock.c, built a second time)
+ok('3. the base layer is rebuilt when any of their sources change (BSRC)', all(f'sys/{f}' in bs for f in ['rudolf-rootd.c', 'rudolf-root.h', 'rudolfd-root.inc', 'rudolfd-roothome.inc', 'rudolfd-rootpower.inc', 'rudolfd-rootnet.inc', 'rudolfd-rootdev.inc', 'rudolfd-rootother.inc', 'rudolfd-rootscreen.inc'] + [ISRC.get(h, f'rudolf-{h}.c') for h in H + I]), bs[:200])
 hc = re.search(r'^\s*python3 systools/hardcheck.py .*$', ci, re.M).group(0)
 ok('4. their hardening flags are checked (hardcheck.py), and the release checks the modes in the base layer', '"$B/rudolf-rootd"' in hc and '"$B/root-$h"' in hc and '$RHELP $RINNER' in hc and '"0:0 700"' in ci and '-rwx------ root/root' in ci
    and re.search(r'for h in \$RHELP \$RINNER; do\n\s*for l in \$\(ldd "\$B/root-\$h"', ci) and re.search(r'for h in \$RHELP \$RINNER; do unsquashfs -lls', ci), hc[-200:])
