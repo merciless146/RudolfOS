@@ -20,9 +20,9 @@ async function blzdSettings(fresh){if(!RD)return BLZD=false;if(BLZD!==null&&!fre
 const blzdEsc=s=>lxEsc(String(s==null?'':s));
 /* ---------- Allow: what will happen, word for word, and nothing until Allow ---------- */
 function blzdAllow(title,lines,detail){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rbox raise blzdallow' role='dialog' aria-label='${blzdEsc(title)}'><b>⚡ ${blzdEsc(title)}</b>
-  <table class='tmt' style='margin:8px 0'><tbody>${lines.map(([k,v])=>`<tr><td>${blzdEsc(k)}</td><td><b>${blzdEsc(v)}</b></td></tr>`).join('')}</tbody></table>
-  ${detail?`<pre class='blzdpre sunk'></pre>`:''}<div class='msg'>Nothing is done until you choose Allow. This allows this one thing only.</div>
+ o.innerHTML=ttUi`<div class='rbox raise blzdallow' role='dialog' aria-label='${title}'><b>⚡ ${title}</b>
+  <table class='tmt' style='margin:8px 0'><tbody>${lines.map(([k,v])=>ttUi`<tr><td>${k}</td><td><b>${v}</b></td></tr>`)}</tbody></table>
+  ${detail?ttUi`<pre class='blzdpre sunk'></pre>`:''}<div class='msg'>Nothing is done until you choose Allow. This allows this one thing only.</div>
   <div class='rmrow'><button class='ok pri'>Allow</button><button class='no'>Refuse</button></div></div>`;
  if(detail)o.querySelector('pre').textContent=detail;
  const end=v=>{o.remove();res(v)};
@@ -43,17 +43,17 @@ function blzdAsk(name,question,context){if(typeof blzAskFrom=='function')return 
 async function blzDevApp(tab){const S=await blzdSettings(true);
  if(!S){notify('Blitzen Developer','Turn on Developer mode first (Settings › Security › Developer mode).',{kind:'error'});return null}
  const W=win('Blitzen Developer','⚡',780,560);W.body.classList.add('blzdw');
- W.body.innerHTML=`<div class='blzdtabs'><button data-t='runs'>Runs</button><button data-t='change'>Change</button><button data-t='link'>Test computer</button><span style='flex:1'></span><span class='blzdrepo msg'></span></div><div class='blzdpane'></div>`;
+ W.body.innerHTML=ttUi`<div class='blzdtabs'><button data-t='runs'>Runs</button><button data-t='change'>Change</button><button data-t='link'>Test computer</button><span style='flex:1'></span><span class='blzdrepo msg'></span></div><div class='blzdpane'></div>`;
  W.body.querySelector('.blzdrepo').textContent=(S.repo?S.repo+' ('+S.base+')':'no repository set')+(S.devlink?' · devlink '+S.devlink:'');
  const P=W.body.querySelector('.blzdpane'),show=t=>{W.body.querySelectorAll('.blzdtabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));({runs:blzdRuns,change:blzdChange,link:blzdLink})[t](P,S,W)};
  W.body.querySelectorAll('.blzdtabs button').forEach(b=>b.onclick=()=>show(b.dataset.t));show(tab||'runs');return W}
-function blzdNeeds(P,S,what){if(what=='repo'&&(!S.repo||!S.github)){P.innerHTML=`<div class='msg'>Set your repository and keep a GitHub token for it first: Settings › Apps › Blitzen › Developer.</div><button class='bkset2'>Open the settings</button>`;P.querySelector('button').onclick=()=>settings('apps');return true}
- if(what=='link'&&(!S.devlink||!S.devlinkToken)){P.innerHTML=`<div class='msg'>Set your development link's repository and keep its token first: Settings › Apps › Blitzen › Developer (docs/DEVLINK.md).</div><button>Open the settings</button>`;P.querySelector('button').onclick=()=>settings('apps');return true}return false}
+function blzdNeeds(P,S,what){if(what=='repo'&&(!S.repo||!S.github)){P.innerHTML=ttUi`<div class='msg'>Set your repository and keep a GitHub token for it first: Settings › Apps › Blitzen › Developer.</div><button class='bkset2'>Open the settings</button>`;P.querySelector('button').onclick=()=>settings('apps');return true}
+ if(what=='link'&&(!S.devlink||!S.devlinkToken)){P.innerHTML=ttUi`<div class='msg'>Set your development link's repository and keep its token first: Settings › Apps › Blitzen › Developer (docs/DEVLINK.md).</div><button>Open the settings</button>`;P.querySelector('button').onclick=()=>settings('apps');return true}return false}
 /* Runs: the newest workflow runs; a failed one's log; Blitzen asked why; a workflow started (after Allow) */
-async function blzdRuns(P,S){if(blzdNeeds(P,S,'repo'))return;P.innerHTML="<div class='msg'>Asking GitHub…</div>";
- let runs=[],wfs=[];try{runs=(await blzdApi('runs')).data.workflow_runs||[];wfs=((await blzdApi('workflows')).data.workflows||[])}catch(e){P.innerHTML=`<div class='msg'>${blzdEsc(e.message)}</div>`;return}
- P.innerHTML=`<div class='rmrow' style='justify-content:flex-start'><select class='bdwf'>${wfs.map(w=>`<option value='${blzdEsc(String(w.path||'').split('/').pop()||w.id)}'>${blzdEsc(w.name)}</option>`).join('')}</select><button class='bdgo'>Start this workflow…</button><button class='bdre'>Refresh</button></div>
-  <table class='tmt bdruns'><thead><tr><th>Workflow</th><th>Branch</th><th>Result</th><th></th></tr></thead><tbody>${runs.map((r,i)=>`<tr><td>${blzdEsc(r.name)}</td><td>${blzdEsc(r.head_branch)}</td><td>${blzdEsc(r.conclusion||r.status)}</td><td><button data-i='${i}'>Log</button></td></tr>`).join('')||"<tr><td colspan='4' class='msg'>No runs yet.</td></tr>"}</tbody></table>
+async function blzdRuns(P,S){if(blzdNeeds(P,S,'repo'))return;P.innerHTML=ttUi`<div class='msg'>Asking GitHub…</div>`;
+ let runs=[],wfs=[];try{runs=(await blzdApi('runs')).data.workflow_runs||[];wfs=((await blzdApi('workflows')).data.workflows||[])}catch(e){P.innerHTML=ttUi`<div class='msg'>${e.message}</div>`;return}
+ P.innerHTML=ttUi`<div class='rmrow' style='justify-content:flex-start'><select class='bdwf'>${wfs.map(w=>ttUi`<option value='${String(w.path||'').split('/').pop()||w.id}'>${w.name}</option>`)}</select><button class='bdgo'>Start this workflow…</button><button class='bdre'>Refresh</button></div>
+  <table class='tmt bdruns'><thead><tr><th>Workflow</th><th>Branch</th><th>Result</th><th></th></tr></thead><tbody>${runs.length?runs.map((r,i)=>ttUi`<tr><td>${r.name}</td><td>${r.head_branch}</td><td>${r.conclusion||r.status}</td><td><button data-i='${i}'>Log</button></td></tr>`):ttUi`<tr><td colspan='4' class='msg'>No runs yet.</td></tr>`}</tbody></table>
   <pre class='blzdpre sunk bdlog' hidden></pre><div class='rmrow bdask' hidden style='justify-content:flex-start'><button class='bdwhy'>Ask Blitzen why it failed</button><button class='bdweb'>Open the run on GitHub</button></div><div class='msg bdm'></div>`;
  const m=P.querySelector('.bdm');P.querySelector('.bdre').onclick=()=>blzdRuns(P,S);
  P.querySelector('.bdgo').onclick=async()=>{const sel=P.querySelector('.bdwf');if(!sel.value)return;
@@ -67,7 +67,7 @@ async function blzdRuns(P,S){if(blzdNeeds(P,S,'repo'))return;P.innerHTML="<div c
    a.querySelector('.bdweb').onclick=()=>webOpen(run.html_url)}catch(e){lg.textContent=e.message}})}
 /* Change: a file, what to change; Blitzen's new version shown as a diff; a new branch and a pull request after Allow */
 function blzdChange(P,S){if(blzdNeeds(P,S,'repo'))return;
- P.innerHTML=`<div class='r2'><label>File</label><input class='bdpath sunk' placeholder='desktop/clock31.js' spellcheck='false'><label>Lines (optional)</label><input class='bdlines sunk' placeholder='120-180 (a part of a long file)' spellcheck='false'></div>
+ P.innerHTML=ttUi`<div class='r2'><label>File</label><input class='bdpath sunk' placeholder='desktop/clock31.js' spellcheck='false'><label>Lines (optional)</label><input class='bdlines sunk' placeholder='120-180 (a part of a long file)' spellcheck='false'></div>
   <div class='rmrow' style='justify-content:flex-start'><button class='bdload'>Read it</button></div>
   <textarea class='bdwhat sunk' rows='3' placeholder='What should change? (for example: the clock shows seconds when the setting is on)'></textarea>
   <div class='rmrow' style='justify-content:flex-start'><button class='bdmake pri' disabled>Ask Blitzen for the change</button></div>
@@ -98,7 +98,7 @@ function blzdChange(P,S){if(blzdNeeds(P,S,'repo'))return;
   m.textContent='Pushing…';
   try{await blzdApi('push?branch='+encodeURIComponent(branch)+'&message='+encodeURIComponent(title),path+'\t'+blzdB64(neu)+'\n',{detail:`${S.repo}, new branch ${branch}: ${path}\n\n${neu}`});
    const pr=(await blzdApi('pr?branch='+encodeURIComponent(branch)+'&title='+encodeURIComponent(title),`${what}\n\nWritten by Blitzen in Rudolf OS and allowed by the developer; read it before merging.`)).data;
-   m.innerHTML=`Pull request <a href='#' class='bdlink'>#${blzdEsc(pr.number)}</a> opened. Its checks start on GitHub; merge it there when it is right.`;m.querySelector('.bdlink').onclick=e=>{e.preventDefault();webOpen(pr.url)}}
+   m.innerHTML=ttUi`Pull request <a href='#' class='bdlink'>#${pr.number}</a> opened. Its checks start on GitHub; merge it there when it is right.`;m.querySelector('.bdlink').onclick=e=>{e.preventDefault();webOpen(pr.url)}}
   catch(e){m.textContent=e.message}}}
 /* Test computer: a command through the development link (docs/DEVLINK.md), after Allow; its result; Blitzen asked about it */
 async function blzdSend(cmd,S,out){S=S||await blzdSettings(true);if(!S||!S.devlink||!S.devlinkToken){out&&(out.textContent='No development link is set (Settings › Apps › Blitzen › Developer).');return null}
@@ -109,7 +109,7 @@ async function blzdSend(cmd,S,out){S=S||await blzdSettings(true);if(!S||!S.devli
   let j;try{j=(await blzdApi('dl-wait?id='+id+'&secs=25')).data}catch(e){out&&(out.textContent=e.message);return null}
   if(j&&j.result)return{id,r:j.result};if(Date.now()-t0>30*60000){out&&(out.textContent=`No result for ${id} in 30 minutes.`);return null}}}
 async function blzdLink(P,S){if(blzdNeeds(P,S,'link'))return;
- P.innerHTML=`<div class='rmrow' style='justify-content:flex-start'><select class='bdk'><option value='sh'>Run a command (sh)</option><option value='screenshot'>Take a screenshot</option><option value='get'>Get a file</option></select></div>
+ P.innerHTML=ttUi`<div class='rmrow' style='justify-content:flex-start'><select class='bdk'><option value='sh'>Run a command (sh)</option><option value='screenshot'>Take a screenshot</option><option value='get'>Get a file</option></select></div>
   <textarea class='bdcmd sunk' rows='4' spellcheck='false' placeholder='tail -n 50 /persist/var/log/health.log'></textarea>
   <div class='rmrow' style='justify-content:flex-start'><button class='bdsend pri'>Send…</button><button class='bdexp' hidden>Ask Blitzen about the result</button></div>
   <div class='msg bdst'></div><pre class='blzdpre sunk bdout' hidden></pre><img class='bdimg' hidden alt='The test computer’s screen'>`;
@@ -133,14 +133,14 @@ function blzDevDraw(el){if(!BLZD||!BLZD.devlink||!BLZD.devlinkToken||!el)return;
 /* ---------- Settings › Apps › Blitzen › Developer ---------- */
 /* (Settings › Developer since 1.6.3, Part 15: Apps until then) */
 {developerPanel=__after(developerPanel,function(c,W){if(!RD)return;const d=sp(c,`<div class='bdset'></div>`),b=d.querySelector('.bdset');
- const draw=async(said)=>{const S=await blzdSettings(true);if(!S){b.innerHTML='';return}
-  b.innerHTML=`<h4 class='sh4'>Blitzen › Developer</h4>
+ const draw=async(said)=>{const S=await blzdSettings(true);if(!S){b.replaceChildren();return}
+  b.innerHTML=ttUi`<h4 class='sh4'>Blitzen › Developer</h4>
    <div class='msg'>Blitzen can work on your own Rudolf OS repository (a fork: docs/custom-builds.md) and drive a test computer through your development link (docs/DEVLINK.md). It reads freely; it changes nothing without your Allow, each time: a new branch and a pull request (never your default branch, never merged), a workflow started, a command sent. Tokens are kept in this account's keyring${S.keyring?'':' (this computer has no account keyring: for the system alone)'}.</div>
-   <div class='r2'><label>Your repository</label><input class='bdr sunk' placeholder='you/RudolfOS' spellcheck='false' value='${blzdEsc(S.repo)}'><label>Its main branch</label><input class='bdb sunk' spellcheck='false' value='${blzdEsc(S.base)}'>
-   <label>GitHub token</label><span><input class='bdt sunk' type='password' autocomplete='off' placeholder='${S.github?'kept (type a new one to replace it)':'github_pat_…'}'> ${S.github?"<button class='bdtx'>Remove</button>":''}</span>
-   <label>Development link</label><input class='bdl sunk' placeholder='you/rudolfos-devlink (private)' spellcheck='false' value='${blzdEsc(S.devlink)}'>
-   <label>Its token</label><span><input class='bdlt sunk' type='password' autocomplete='off' placeholder='${S.devlinkToken?'kept (type a new one to replace it)':'github_pat_…'}'> ${S.devlinkToken?"<button class='bdltx'>Remove</button>":''}</span></div>
-   <div class='msg'>The GitHub token: a fine-grained token for your repository alone, with Contents, Pull requests and Actions: read and write. ${S.official?'<b>This is the official repository: Blitzen can only read it, and suggest changes as pull requests from your own fork.</b>':''}</div>
+   <div class='r2'><label>Your repository</label><input class='bdr sunk' placeholder='you/RudolfOS' spellcheck='false' value='${S.repo}'><label>Its main branch</label><input class='bdb sunk' spellcheck='false' value='${S.base}'>
+   <label>GitHub token</label><span><input class='bdt sunk' type='password' autocomplete='off' placeholder='${S.github?'kept (type a new one to replace it)':'github_pat_…'}'> ${S.github?ttUi`<button class='bdtx'>Remove</button>`:''}</span>
+   <label>Development link</label><input class='bdl sunk' placeholder='you/rudolfos-devlink (private)' spellcheck='false' value='${S.devlink}'>
+   <label>Its token</label><span><input class='bdlt sunk' type='password' autocomplete='off' placeholder='${S.devlinkToken?'kept (type a new one to replace it)':'github_pat_…'}'> ${S.devlinkToken?ttUi`<button class='bdltx'>Remove</button>`:''}</span></div>
+   <div class='msg'>The GitHub token: a fine-grained token for your repository alone, with Contents, Pull requests and Actions: read and write. ${S.official?ttUi`<b>This is the official repository: Blitzen can only read it, and suggest changes as pull requests from your own fork.</b>`:''}</div>
    <div class='rmrow' style='justify-content:flex-start'><button class='bdsave pri'>Save</button><button class='bdopen'>Open Blitzen Developer</button></div><div class='msg bdm'></div>`;
   const $q=s=>b.querySelector(s),m=$q('.bdm');if(said)m.textContent=said;$q('.bdopen').onclick=()=>blzDevApp();
   $q('.bdsave').onclick=async()=>{try{await blzdApi('settings?repo='+encodeURIComponent($q('.bdr').value.trim())+'&base='+encodeURIComponent($q('.bdb').value.trim()||'main')+'&devlink='+encodeURIComponent($q('.bdl').value.trim()));
