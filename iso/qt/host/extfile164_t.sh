@@ -6,7 +6,9 @@
 # rpk ext add (the question; --yes for scripts; root only; --sha the very file), one signed by another key, one byte
 # changed, another base or kernel, one replacing a file of Rudolf OS's own (/usr/bin/rudolf-settings) or another
 # extension's, applied at the next start and seen in the list, one whose apply fails left out with the computer started,
-# removal, the security log (the key, the files), the boot entry Start without system extensions. Never the release key.
+# removal, the security log (the key, the files), the boot entry Start without system extensions; and Settings' row of it, the
+# page's (desktop/sysext60.js, qt/shell2/extfile164_t.js) against the native one (sys/apps/settings_upd.c), the same words and
+# the same three requests. Never the release key.
 # Needs root (loop devices, mount namespaces), mksquashfs and python3's cryptography.   sh extfile164_t.sh
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
 command -v mksquashfs >/dev/null || { echo "SKIP: needs mksquashfs (squashfs-tools)"; exit 0; }
@@ -127,4 +129,14 @@ rm -f /run/rudolf/job.name /run/rudolf/job.status
 api "POST sysext/file/look <$T/hello-1.0.rpk" >/dev/null; o=$(api "POST sysext/file/forget"); o2=$(api "POST sysext/file/install?id=$ID <$T/b")
 ok "...Cancel forgets the file; Install then has nothing to install" "$(has "$o" '200')$([ ! -e $KF ] && echo 1)$(has "$o2" '409')$(has "$o2" 'choose it again')" "$o / $o2"
 ok "12. Part 12's fresh confirmation covers installing (from the list or a file) and removing an extension" "$(for n in sysext/install sysext/remove sysext/file/install; do grep -q "{ \"$n\", FQ_ALL, FR_ADMIN," $I/sys/rudolfd-fresh.inc && printf 1 || printf 0; done)"
+# 13. the native page's rows against the web one (Chromium's row is the baseline): the same button, the same window, the same
+# words and the same three requests, in desktop/sysext60.js and sys/apps/settings_upd.c
+W=$I/../desktop/sysext60.js; NP=$I/sys/apps/settings_upd.c
+pw() { grep -qF "$1" $W && printf 1 || printf 0; }; nw() { grep -qF "$1" $NP && printf 1 || printf 0; }; same() { printf '%s%s' "$(pw "$1")" "$(nw "$1")"; }
+o="$(same 'Install from a file…')$(same 'Install a system extension from a file')$(same 'sysext/file/look')$(same 'sysext/file/install?id=')$(same 'sysext/file/forget')$(same 'Install the system extension ')"
+ok "13. the native row as the web one: the same button and window, the same three requests (look, install by its SHA-256, forget)" "$o" "$(for w in 'Install from a file…' 'Install a system extension from a file' 'sysext/file/look' 'sysext/file/install?id=' 'sysext/file/forget' 'Install the system extension '; do printf '%s page=%s native=%s | ' "$w" "$(pw "$w")" "$(nw "$w")"; done)"
+o="$(same 'What it holds: ')$(same 'Kernel modules:')$(same 'Starts:')$(same 'Signed by:')$(same 'Rudolf OS'\''s release key')$(same 'this one is an update: it takes its place.')$(same '(and ')$(same 'Cancelled: nothing was installed.')"
+ok "...and the same words: what it holds (the list and how many more, the first 12), its kernel modules, its start script, the key, the version installed now, and Cancel" "$o$(grep -q 'slice(0,12)' $W && printf 1 || printf 0)$(grep -q 'shown < 12' $NP && printf 1 || printf 0)" "$(for w in 'What it holds: ' 'Kernel modules:' 'Starts:' 'Signed by:' "Rudolf OS's release key"   'this one is an update: it takes its place.' '(and ' 'Cancelled: nothing was installed.'; do printf '%s page=%s native=%s | ' "$w" "$(pw "$w")" "$(nw "$w")"; done)"
+ok "...and the plain words about the risk, the same sentence on both" "$(same "An extension runs inside Rudolf OS's own read-only base, with the system's rights. Only one signed by this project's key is accepted; a file from anywhere else is refused, and a copy changed by one byte is refused before anything is written.")"
+ok "...and it is an administrator's, as the list's Install… is (a standard account's and Guest's is off)" "$(grep -qF "'.sxi','.sxf','.sxo','.sxx','.sxa'" $W && printf 1 || printf 0)$(grep -qF '!strcmp(lb, rui_tr(L[1]))' $NP && printf 1 || printf 0)$(grep -qF '!strcmp(lb, rui_tr(L[3]))' $NP && printf 1 || printf 0)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]
