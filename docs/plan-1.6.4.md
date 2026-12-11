@@ -1015,6 +1015,11 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
    Library's key; its index holds the rpk's SHA-256, so where it is hosted does not matter). About 150-250 MB: if it would take
    the Library's GitHub Pages site past its limit, the rpk is a release asset of rudolfos-library instead, found through the
    same signed index. Its `source/` holds Debian's source package and the patches.
+   - **Built** (rudolfos-library PR #156, track G, merged 2026-12-10; branch `wine164-package`): `apps/rudolf-wine/PKGINFO` (kind
+     debs), `tools/wine-fetch.py` (main's newest build of `wine-build.yml`, never a pull request's), `tools/debspkg.py` (the rpk's
+     contents, the fixes' lines in its description, `source/` with the patches and series), published and signed by the Library's
+     publish job after "Rudolf's Wine, built" succeeds on main; the full source as `source/rudolf-wine-VERSION-src.tar.xz`. Waits
+     on a main build of the Wine (by hand, or Tuesday 05:41 UTC's run).
 4. **Installing it** (rudolf-debian): installing `rudolf-wine` from the App Store hands its .debs, only once rpk has checked
    the package's signature, to Debian's apt as a local source pinned above Debian's Wine for the same version; Debian's newer
    Wine is not taken until the next `+rudolf` build follows it. Removing the package unpins and reinstalls Debian's. Nothing
@@ -1037,6 +1042,18 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
      stand-in Debian mirror), run by `debs-check.yml` on Ubuntu and in a Debian 13 container (apt 3.0). Item 5's rows (which Wine is
      in use) and Install Wine's choice of the two are the pages' (Freebuff's, or track D's); the package (item 3) is the Library's.
 5. **Settings > Apps > Linux** and Install Wine say which Wine is in use and list Rudolf's fixes.
+   - **Built** (track G, 2026-12-11; branch `winewhich164`): `rudolf-debian status` adds `winever`/`winefrom` (the installed
+     Wine's version from Debian's `var/lib/dpkg/status`: libwine, else wine64, else wine; `rudolf` for a `+rudolf` version), read
+     as Rudolf OS's root with openat2's RESOLVE_IN_ROOT so a link of Debian's never leads out, and `rwine`/`rwver`/`rwfixes` (the
+     installed debs package holding Wine, from its signed image under `/pkg`: PKGINFO and `source/series`, no link followed)
+     (`iso/sys/rudolf-winewhich.h`); rudolfd's debian/status passes them on (no new request). `desktop/winewhich64.js`: Settings ›
+     Apps › Linux's row "Which Wine" after "Windows programs" (Debian's own, or Rudolf OS's own with its fixes one a line; a
+     package removed, or a newer one waiting, said; while Wine is not installed, which Wine Install Wine installs and where the
+     other is) and the same line in Install Wine's window; the native Settings (`settings_apps.c` `ww_text`) the same row. Tests:
+     `iso/qt/host/winewhich164_t.sh` 21/21, `iso/qt/shell2/winewhich164_t.js` 16/16 (both in `winecage-check.yml`), native
+     `settings_t.js` apps light and dark against Chromium with the row shown (`settings_rd.json`: Rudolf OS's Wine and its fix;
+     0.5-1.3 %, all under the limit). Item 3 (the package) is in the Library (rudolfos-library #156, merged 2026-12-10); it is
+     published once "Rudolf's Wine, built" has a main build.
 6. **Wine kept to its own folder (the owner, 2026-12-06).** A Windows program run through Rudolf's Wine can read and write
    only its own Wine folder (the prefix), the folders the account picks for it (a game's install folder, Documents if asked),
    and what Wine itself needs read-only; the rest of the account's files are refused (Landlock, the same kernel feature as
