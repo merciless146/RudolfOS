@@ -1860,10 +1860,29 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    format (a disc whose cells change size). Measured here: combing 50 → 1 on an interlaced title; about 1% of a core more.
    libavfilter was already in the image (GStreamer's libav plug-in). Tests: `discread164_t.sh` A11-A14, D3b, E9 (37), the
    discs made by `discmedia164.sh` now with spumux's subtitles (one forced) and an interlaced title 2; `disc164pg_t.js` 11-11c
-   (the subtitle seen in Chromium's `<video>`, 33); `disc164_ci.py` 4 (the choice on Lite and Native, 16). **Step 4 next:** the
-   disc's menus through libdvdnav where it allows. A menu needs the page's button presses to reach the reader while it plays
-   (today the reader only writes the stream): a new rudolfd request to a running reader, reviewed as a request change (its
-   lists, its confinement), and libdvdnav (Debian's, ~120 KB) in the base layer.
+   (the subtitle seen in Chromium's `<video>`, 33); `disc164_ci.py` 4 (the choice on Lite and Native, 16). **Step 4 built** (branch
+   `disc164-menus`, track H, 2026-12-10; the bar's keys built by Claude in Freebuff's place): `play-menu`, the disc played from its
+   start through libdvdnav (its first-play program, menus, button commands, titles, the menu again), as one WebM stream in
+   segments (a still, a jump, another title set or a break in the disc's clock ends one; each is demuxed afresh and placed where the
+   last ended). A still is held in real time (its picture five times a second with silence; the stream never more than 1 s ahead
+   of the clock), with EBML Void padding between clusters while it lasts (Chromium's loader waits for 32 KB blocks; a still's frames
+   are a few hundred bytes). The menu's sub-picture is decoded by the reader itself, every length and offset checked (FFmpeg's dvdsub
+   drops a sub-picture whose pixels are all transparent, as menus whose buttons show only when chosen are), and the chosen button
+   drawn in its PCI highlight colours. The keys: rudolfd's new **`POST discs/key?link=ID&key=K[&x=&y=]`** (up, down, left, right,
+   enter, menu, title, back, next, prev; click and hover with thousandths of the picture), appended as one line to `RUN/dsc/ID.k`,
+   a file of rudolfd's own that `/dsc/ID` makes when a menu stream starts, hands the reader read-only as its standard input
+   (through rudolf-rootd and the drives helper's `disc-read DEV play-menu`), and removes when the stream ends: no pipe, socket or
+   other kind of file, so `discs/key` is narrow as `discs/*` is (confinepure.py unchanged), in the page's window list (winapi.py);
+   409 when the link is not playing, 429 past 64 KB of keys. The reader's own confinement is unchanged (it reads descriptor 0 with
+   read, already allowed; libdvdnav opens nothing: the same one name as libdvdread). A key that moves the disc drops what the
+   segment still holds of the old place; Menu goes by the segment shown, since libdvdnav reads ahead of it. A disc libdvdnav cannot
+   play (not a DVD, no picture, its navigation going round without one for 10 s) stops with the reason, and the titles and chapters
+   stay. Info says `"menus"`. Adds libdvdnav (Debian's libdvdnav4, about 90 KB) to the base layer: 295 KB with the reader and
+   libdvdread (adddiscread.sh's 1 MB budget). Tests: `discread164_t.sh` A15-A20, D5, E10-E12 (47; `menu.iso` from `discmedia164.sh`:
+   a still menu whose two buttons are invisible until highlighted, two titles that return to it), `disc164pg_t.js` M1-M9
+   (Chromium, 42), `webkit/disc164_ci.py` 9-11 (Lite and Native, 22), the Discs check's QEMU step g with libdvdnav (`play-menu` on
+   the emulated drive, confined). Real menus of a store-bought DVD (motion menus, several title sets, region checks) wait on the
+   HP desktop (Stage B item 11).
 5. **An encrypted disc without the package:** a plain message ("This DVD is protected (CSS). Rudolf OS can get what it
    needs to play it: …") that offers item 6. Never a crash, a blank window or a silent failure.
 6. **"DVD playback (libdvdcss)" in the Library, Debian's way (Claude: security-critical):**
@@ -2064,7 +2083,9 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
 11. **Part 18** -- the HP desktop's drive: a data disc, a music CD, a home-made DVD, then the libdvdcss package and a
     store-bought DVD. First (item 1, once a beta has it): whether `/dev/sr0` is there after the firmware's setup (F10: Storage ›
     Device Configuration, Security › Device Security) and the cables are checked, and what `GET discs` says (its `ports` and
-    `why`) if it is still not.
+    `why`) if it is still not. Step 4 (the disc's menus): a DVD with menus played with *☰ Disc menu*: its menu shown, a button chosen with the
+    arrows, Enter and a click; Menu from a title back to the menu; a home-made DVD with a menu (DVD Flick's or dvdauthor's) and,
+    once the package exists, a store-bought DVD's (its motion menu, its warnings before the menu).
 12. **Part 19, item 5** -- sound after cold starts on the HP desktop, the Dell, the ThinkPad and the Vivobook, the start-up time as
     before, and the system report from any start without sound.
 
