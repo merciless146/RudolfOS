@@ -119,13 +119,20 @@ function frameFp(){return new Promise(res=>{const f=document.createElement('ifra
 async function frameMain(){const c=await canvasFp(),g=webglFp(),a=await audioFp(),n=navFp();
  parent.postMessage({fpFrame:{canvas:c.v.toDataURL,webgl:g.v.readPixels||g.v,webglRenderer:g.v.unmaskedRenderer||'',audio:a.v.hash||a.v,hardwareConcurrency:n.v.hardwareConcurrency,deviceMemory:n.v.deviceMemory}},'*')}
 
+/* (1.6.4 Part 17, item 5: ?find=REVERSED: whether the page can find that text anywhere it can look (its document, its elements'
+   attributes, its globals' strings and their objects', the cookie, storage): the test's setting holds a site name only it knows) */
+function findIt(){const f=(Q.get('find')||'').split('').reverse().join('');if(!f)return null;const hay=[document.documentElement.outerHTML,document.cookie];
+ for(const el of document.querySelectorAll('*'))for(const a of el.attributes)hay.push(a.value);
+ for(const k of Object.getOwnPropertyNames(window)){if(k=='FP')continue;try{const v=window[k];if(typeof v=='string')hay.push(v);else if(v&&typeof v=='object'&&!(v instanceof Node)&&v!==window&&Object.getPrototypeOf(v)===Object.prototype)hay.push(JSON.stringify(v))}catch(e){}}
+ try{for(let i=0;i<localStorage.length;i++)hay.push(localStorage.key(i)+'='+localStorage.getItem(localStorage.key(i)))}catch(e){}
+ return hay.some(h=>String(h).includes(f))}
 async function main(){const t0=performance.now();const R={};
  const steps=[['canvas',canvasFp],['webgl',webglFp],['audio',audioFp],['navigator',navFp],['screen',screenFp],['time',timeFp],['fonts',fontsFp],['media',mediaFp],['webrtc',rtcFp],['worker',workerFp],['iframe',frameFp]];
  for(const [k,f] of steps){try{R[k]=await f()}catch(e){R[k]={v:'error: '+(e&&e.message||e),h:H('error'),stable:false}}}
  const all=H(Object.keys(R).filter(k=>k!='iframe'&&k!='worker').map(k=>k+':'+R[k].h).join('|'));
  const out={site:location.host,all,ms:Math.round(performance.now()-t0),surfaces:R,
   /* (1.6.4 Part 17, item 3: the page's own cookie, set with its policy, and nothing of the protection left in the page) */
-  cookie:/(^|; )fp164c=1/.test(document.cookie),scripts:document.scripts.length,attrs:document.querySelectorAll('[data-c]').length};window.FP=out;
+  cookie:/(^|; )fp164c=1/.test(document.cookie),scripts:document.scripts.length,attrs:document.querySelectorAll('[data-c]').length,found:findIt()};window.FP=out;
  const tb=document.querySelector('#t tbody');for(const k of Object.keys(R)){const tr=document.createElement('tr');
   for(const [cls,txt] of [['',k],['v',R[k].h],['',R[k].stable?'yes':'NO'],['v',typeof R[k].v=='object'?JSON.stringify(R[k].v):String(R[k].v)]]){const td=document.createElement('td');if(cls)td.className=cls;td.textContent=txt;tr.appendChild(td)}tb.appendChild(tr)}
  document.getElementById('st').textContent='Fingerprint '+all+' ('+out.ms+' ms) on '+location.host;

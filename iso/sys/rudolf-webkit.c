@@ -136,6 +136,7 @@ typedef struct tab {
 	int x, y, w, h, z, shown, fs;
 	cairo_region_t *vis;             /* NULL: nothing covers it */
 	int still, still_up, still_busy; guint still_timer, still_gen;   /* (1.6.1) covered: a still picture in the desktop (still_step) */
+	WebKitUserScript *fps;           /* (1.6.4 Part 17) its fingerprinting protection's script (fp_script), given again when the setting changes */
 } tab;
 static GHashTable *HOVER;   /* 1.6.1: a tab's last link address sent (tab* -> char*), so only changes are sent */
 static GHashTable *FINDS;   /* 1.6.1 (Part 10): a tab's find in page (tab* -> tfind*) */
@@ -235,6 +236,7 @@ static void tab_free(gpointer p)
 	if (t->still_timer) g_source_remove(t->still_timer);   /* (1.6.1) */
 	if (HOVER) g_hash_table_remove(HOVER, t);   /* (1.6.1) */
 	if (FINDS) g_hash_table_remove(FINDS, t);   /* (1.6.1: find in page) */
+	if (t->fps) webkit_user_script_unref(t->fps);   /* (1.6.4 Part 17) */
 	if (t->box) gtk_widget_destroy(t->box); g_free(t);
 }
 static void tabs_order(void)
@@ -691,10 +693,16 @@ static const char *fp_key(void)
 	for (int i = 0; i < 16; i++) snprintf(k + i * 2, 3, "%02x", b[i]);
 	return k;
 }
+/* (item 5) the account's setting, from the desktop's op "fp" {cfg: {m: std|strict|off, off: [sites set to Off]}} (desktop/orafp64.js):
+   given to the script with the key, in the user script's own text (which no page can read), and fp.js chooses each frame's mode from it
+   for the top frame's site: the page gets only that mode and its site's key. A change gives every tab its script again (its next page) */
+static char FP_D[8] = "std";
+static GString *FP_OFF;   /* the sites set to Off, as a JSON array of checked names ([a-z0-9.-] only) */
 static WebKitUserScript *fp_script(const char *part)
 {
 	gchar *pk = g_compute_hmac_for_string(G_CHECKSUM_SHA256, (const guchar *)fp_key(), 32, part, -1);
-	GString *j = g_string_new("(function(){try{"); g_string_append(j, FP_JS); g_string_append_printf(j, "(self,{m:'std',K:'%s',rtc:1})}catch(e){}})()", pk);
+	GString *j = g_string_new("(function(){try{"); g_string_append(j, FP_JS);
+	g_string_append_printf(j, "(self,{m:'std',K:'%s',rtc:1,d:'%s',off:%s})}catch(e){}})()", pk, FP_D, FP_OFF ? FP_OFF->str : "[]");
 	WebKitUserScript *s = webkit_user_script_new(j->str, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL);
 	g_string_free(j, TRUE); g_free(pk); return s;
 }
@@ -704,7 +712,7 @@ static tab *tab_new(const char *tid, const char *part, WebKitWebView *related)
 	WebKitUserContentManager *ucm = webkit_user_content_manager_new();
 	webkit_user_content_manager_register_script_message_handler_in_world(ucm, "rudolfTab", "rudolf");
 	g_signal_connect(ucm, "script-message-received::rudolfTab", G_CALLBACK(on_tab_msg), t);
-	{ WebKitUserScript *fs = fp_script(part); webkit_user_content_manager_add_script(ucm, fs); webkit_user_script_unref(fs); }   /* (1.6.4 Part 17) */
+	t->fps = fp_script(part); webkit_user_content_manager_add_script(ucm, t->fps);   /* (1.6.4 Part 17) */
 	webkit_user_content_manager_add_script(ucm, webkit_user_script_new_for_world(PAGE_JS, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, "rudolf", NULL, NULL));
 	if (strncmp(part, "priv-", 5)) webkit_user_content_manager_add_script(ucm, webkit_user_script_new_for_world(PW_JS, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, "rudolf", NULL, NULL));   /* (1.6.3) */
 	if (related) t->view = GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "related-view", related, "user-content-manager", ucm, NULL));
@@ -970,6 +978,22 @@ static int tab_block_op(const char *op, JSCValue *m)
 	g_strfreev(b); g_strfreev(tp); g_strfreev(ex); g_strfreev(off); g_free(cj); g_object_unref(c);
 	return 1;
 }
+/* (1.6.4 Part 17, item 5) the fingerprinting protection's setting: see fp_script */
+static int tab_fp_op(const char *op, JSCValue *m)
+{
+	if (strcmp(op, "fp")) return 0;
+	JSCValue *c = jsc_value_object_get_property(m, "cfg"); if (!c || !jsc_value_is_object(c)) { if (c) g_object_unref(c); return 1; }
+	char *md = jstr(c, "m"); snprintf(FP_D, sizeof FP_D, "%s", md && (!strcmp(md, "strict") || !strcmp(md, "off")) ? md : "std"); g_free(md);
+	char **off = str_list(c, "off"); if (!FP_OFF) FP_OFF = g_string_new(""); g_string_assign(FP_OFF, "["); int n = 0;
+	for (char **l = off; *l; l++) { size_t k = strlen(*l); if (!k || k > 253 || strspn(*l, "abcdefghijklmnopqrstuvwxyz0123456789.-") != k) continue;
+		g_string_append_printf(FP_OFF, n++ ? ",\"%s\"" : "\"%s\"", *l); }
+	g_string_append_c(FP_OFF, ']'); g_strfreev(off); g_object_unref(c);
+	GHashTableIter i; gpointer k, v; if (!TABS) return 1; g_hash_table_iter_init(&i, TABS);
+	while (g_hash_table_iter_next(&i, &k, &v)) { tab *t = v; WebKitUserContentManager *u = webkit_web_view_get_user_content_manager(WEBKIT_WEB_VIEW(t->view)); if (!u) continue;
+		if (t->fps) { webkit_user_content_manager_remove_script(u, t->fps); webkit_user_script_unref(t->fps); }
+		t->fps = fp_script(t->part); webkit_user_content_manager_add_script(u, t->fps); }
+	return 1;
+}
 static void on_tab_op(JSCValue *m)
 {
 	char *op = jstr(m, "op"), *tid = jstr(m, "tid"); if (!op) { g_free(tid); return; }
@@ -1007,6 +1031,7 @@ static void on_tab_op(JSCValue *m)
 			g_string_free(j, TRUE); g_strfreev(u); g_free(cfj); if (cf) g_object_unref(cf);
 		}
 		if (c) g_object_unref(c);
+	} else if (tab_fp_op(op, m)) {   /* (1.6.4 Part 17, item 5: the fingerprinting protection's setting) */
 	} else if (tab_block_op(op, m)) {   /* (1.6.1: ad and tracker blocking) */
 	} else if (!strcmp(op, "webdir") || !strcmp(op, "drop")) {
 		/* (1.6.0 Part 22) "webdir" {part, dir}: where that account's websites are kept from its next tab ("" the shared way); only a
