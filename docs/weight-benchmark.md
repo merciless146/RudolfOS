@@ -147,13 +147,24 @@ all 109 processes together read 34 % while `/proc/stat` read 176 %.
 So the load is the desktop page's renderer and nothing else: stop it and the machine falls to the 37 % that the rest of
 the system costs (kernel, Xvfb, `rudolf-display`), which is also the figure with the whole cgroup frozen.
 
-**The page asks for no animation.** Through `cdp-eval` (`rudolf.debug=1`): `document.getAnimations()` is empty, no
-canvas draws, the moving wallpaper is off, the screensaver is 10 minutes away (the sample is at 5), no window is open,
-and **not one `requestAnimationFrame` call** came from the page's own code in 24 s (a wrapper counted them). But the page
-does change, and every change needs a frame. A `MutationObserver` on the idle desktop counted **122 changes in 12 s**:
-36 attribute changes and 36 child-list changes on the taskbar's tray, 18 on its clock text, 18 on its date, 8 on the
-network button, 4 on the desktop itself. That is the tray and its clock being rewritten about three times a second,
-never a loop.
+**The page asks for no animation, but its taskbar's clock is rewritten every second.** Through `cdp-eval`
+(`rudolf.debug=1`): `document.getAnimations()` is empty, no canvas draws, the moving wallpaper is off, the screensaver is
+10 minutes away (the sample is at 5), no window is open, and **not one `requestAnimationFrame` call** came from the page's
+own code in 24 s (a wrapper counted them). The page does change, though, and every change needs a frame. A
+`MutationObserver` on the idle desktop counted 122 changes in 12 s — mostly the taskbar's tray, its clock text and date,
+and the network button — but an observer cannot say who wrote them. Wrapping the DOM calls and keeping each write's call
+stack can, and it names two writers:
+
+- **`clk2()` in `desktop/base_v24.html`**, the taskbar's clock: it writes the time as the tray's `textContent`, appends
+the date as a `<small>` element and sets the tray's `title`. The one-second interval just above it
+  (`const clk=()=>{if(clk2())return; …}; clk(); setInterval(clk,1000)`, line 488 of that file; `clk2` is line 560) calls
+  it again every second, whether or not anything else happens. In 21 s of idle it wrote the tray 28 times, and no other
+  write reached the tray in that window.
+- **`net31Upd()` in `desktop/net31.js`**, the taskbar's network button: it replaces that button's `innerHTML` and its
+  `aria-label`. Four writes in those 21 s, which is the five-second period of the desktop's network poll.
+
+`xfBarPx()` in `desktop/xframe62.js` also added to `#desk` twice in the same window; with no window open that is noise,
+not the cause. No single loop drives any of this: it is one timer of one second and one poll of five.
 
 **Each frame is what this VM cannot afford.** With the desktop hidden the cgroup reads 236.5 %; with every element of the
 page removed it reads 123.1 % and the page then runs at 55.9 frames a second instead of 11.4. So the frames are not
@@ -161,9 +172,10 @@ slow to request, they are slow to draw: the desktop draws in software (`--use-gl
 --disable-gpu-compositing`, the session's software mode), and one 1280×800 frame of wallpaper, icons and taskbar costs
 about 90 ms of the emulated CPU. The desktop produces 3.5 to 11 frames a second, and both vCPU are busy paying for them.
 
-The figure in the table is therefore correct and has a cause that is not a runaway loop: **the taskbar's clock and status
-keep the page changing, and drawing one full screen of it in software is expensive in an emulated machine.** Nothing in
-the benchmark was changed to measure this; the idle window and the two CPU counters stay as they were.
+The figure in the table is therefore correct and has a cause that is not a runaway loop: **`clk2()`'s once-a-second rewrite
+of the taskbar's clock keeps the page changing, and drawing one full screen of it in software is expensive in an emulated
+machine.** Nothing in the benchmark was changed to measure this; the idle window and the two CPU counters stay as they
+were.
 
 **What this does not say yet.** The per-frame cost on the runner's KVM is not measured: the KVM probe was dispatched
 (run 48686510508, branch `fb-framesprobe`) and was still queued after 3½ hours in the runner queue. On KVM the same frame
