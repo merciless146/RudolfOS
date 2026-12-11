@@ -14,6 +14,14 @@ Summary: Security hardening: every check run each week and before each beta, a p
   requests added since 1.6.3: a disc and its confined reader, a system extension from a file, the devices held while the
   screen is locked, the firmware-update guard, and the fresh confirmation. The register's first finding says that rudolfd's
   confinement now logs by default, so what it would refuse is written down instead of hidden.
+- Settings › Devices: **Start-up and Recovery**, on the page and Native (1.6.4 Part 13, item 3). It says where the firmware
+  stands: Secure Boot on, off (with the firmware's setup as the way back) or in Setup Mode; Rudolf OS's key enrolled or not (with
+  Prepare Secure Boot and then MokManager for what the desktop cannot do alone); Recovery the official one or not (with Put back
+  the official start-up files); and the drive's start-up files against the firmware's own lists now: not revoked, or which one is
+  revoked and why, or **cannot tell** — never shown as safe when a list could not be read. A firmware update's own lines follow
+  it, saying what the first start after it found and put back. "Check an update file…" checks a revocation update before it is
+  applied: a `.sbat` or `.txt` file is shim's SBAT level, anything else a dbx list, and the answer is "Allowed: …" or
+  "Refused: …" with rudolfd's why.
 - **The checks' queue, measured and trimmed.** On 2026-12-04..2026-12-11 6,265 runs of 163 workflows took 7,823
   run-hours, 38 % of them ended cancelled, and 1,742 runs worked past the close of the pull request they belonged to
   (docs/checks-cost.md). A closed or merged pull request's queued and running runs are now cancelled by a workflow of
