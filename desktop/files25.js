@@ -74,6 +74,8 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
 <div class='xmain'><nav class='xside' aria-label='Places'></nav><div class='xpanes'></div><aside class='xprev' aria-label='Preview'></aside></div><div class='stat' role='status'></div>`;
  const q=s=>W.body.querySelector(s),side=q('.xside'),panesEl=q('.xpanes'),prevEl=q('.xprev'),stat=q('.stat'),ad=q('.ad');
  const say=(t,bad)=>{stat.textContent=t;stat.style.color=bad?'#b91c1c':'';if(bad)sfx('error')};
+ /* 1.6.4 (Part 18, item 2): a disc going in or coming out redraws the places (devices26.js passes the events on) */
+ const dvLive=()=>{if(!W.el.isConnected){removeEventListener('rudolf-drive',dvLive);return}drawSide()};addEventListener('rudolf-drive',dvLive);
  const dirOfP=pn=>pn.remote?null:node(pn.path);
  const canWrite=pth=>!isProt(pth)&&fsCanWrite(pth);
  async function needWrite(pth){if(fsCanWrite(pth)&&!isProt(pth))return true;if(!fsCanWrite(pth)){say('That folder belongs to another account.',true);return false}return elevate('Change files in the system folder '+pth.join('\\'))}
@@ -97,7 +99,28 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
      /* (1.6.3 Part 16: Format… on a USB stick or memory card, beside Open; the Guest session is not offered it) */
      if(dk.removable&&typeof fmtDlg=='function'&&!fmtGuest())d.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[['Open',d.onclick,true,{icon:'📂'}],['Format…',()=>fmtDlg(dk.name,{label:pt.label||pt.name,disk:dk}),true,{icon:'🧹'}]],{title:pt.label||pt.name})};
      if(PICK)d.dataset.drv=pt.name;   /* (1.6.3 Part 22: a chooser greys the drives too, until one can be handed over) */
-     box.appendChild(d)})})}).then(()=>{if(PICK&&typeof xpickSide=='function')xpickSide(side,W)}).catch(()=>{})}
+     box.appendChild(d)})})}).then(()=>{if(PICK&&typeof xpickSide=='function')xpickSide(side,W)}).catch(()=>{})
+   /* 1.6.4 (docs/plan-1.6.4.md Part 18, item 2): the DVD and CD drives, the disc in each by its name and kind, and ⏏ Eject (a
+      button and the menu). A disc with files opens read-only, as a USB stick's pane does; with no disc, the Media Player's Disc
+      view says what can be played. rudolfd's reason is shown when no drive is seen at all (the HP desktop's report). */
+   const discWord=k=>({'dvd-video':'DVD-Video',audio:'audio CD',data:'data disc',blank:'blank disc',unknown:'a disc Rudolf OS cannot read'})[k]||'';
+   rd('discs').then(j=>{const drs=(j.drives||[]).filter(x=>/^sr\d{1,2}$/.test(String(x.dev||'')));
+     if(!drs.length){if(j.why){const w=document.createElement('div');w.className='xwhy';w.textContent=j.why;side.appendChild(w)}return}
+     drs.forEach(dr=>{const k=String(dr.kind||'none'),w=discWord(k),files=(k=='data'||k=='dvd-video')&&!!dr.path;
+      const lab=k=='none'?'Disc drive ('+dr.dev+')':(dr.label?dr.label+' — ':'')+w+' ('+dr.dev+')';
+      const act=()=>{if(files)openRemote(pn,{dev:dr.dev,root:dr.path,path:dr.path,label:lab,ro:true});
+        else if(typeof mediaDisc=='function')mediaDisc(dr.dev);
+        else say(k=='none'?'There is no disc in '+dr.dev+'.':'“'+(dr.label||dr.dev)+'” has no files to open here.',true)};
+      const d=item('💿',lab,pn.remote&&pn.remote.dev==dr.dev,act);
+      d.title=(dr.model||'Disc drive')+(dr.usb?' (USB)':'')+(dr.boot?' — the disc Rudolf OS started from':k=='none'?' — no disc in it':'');
+      if(dr.boot)return;   /* (the disc Rudolf OS started from is never ejected: devplug refuses it) */
+      const ej=document.createElement('button');ej.className='xej';ej.textContent='⏏';ej.title='Eject the disc from '+(dr.model||dr.dev);ej.setAttribute('aria-label',ej.title);ej.style.cssText='margin-left:auto;border:0;background:none;cursor:pointer;padding:0 4px';
+      const eject=async()=>{try{await rdPost('eject?dev='+dr.dev);say('The disc is coming out of '+(dr.model||dr.dev)+'.');W.__statHold=Date.now()+4000;setTimeout(()=>{if(W.el.isConnected)drawSide()},1500)}catch(er){say(er.message,true)}};
+      ej.onclick=e=>{e.stopPropagation();eject()};
+      d.style.display='flex';d.appendChild(ej);
+      d.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[['Open',act,true,{icon:'📂'}],['Eject',eject,true,{icon:'⏏'}]],{title:lab})}
+     })
+   }).catch(()=>{})}
   if(PICK&&typeof xpickSide=='function')xpickSide(side,W);   /* (1.6.3 Part 22: only handable places, for a website or an app) */
   if(window.xNetSide)xNetSide(sec,item,pn,W.xNetApi);   /* 1.6.2 (Part 35): Network and the open shares (shares62.js) */
   if(window.showDirectoryPicker){sec('Folders on this device');item('📂','Import a folder…',false,()=>hostImport());item('💾','Export selection to a folder…',false,()=>hostExport())}}
@@ -294,7 +317,8 @@ function wire(pn,el,r){const k=pkey(r.p);
   else if(typeof v=='string'&&!v.startsWith('data:')&&!v.startsWith('rudolfrom:')&&!v.startsWith('rudolfdisk:')){const pre=document.createElement('pre');pre.textContent=v.slice(0,4000)+(v.length>4000?'\n…':'');prevEl.appendChild(pre)}
   else{const d=document.createElement('div');d.textContent=fType(p.at(-1),v);prevEl.appendChild(d)}
   const m=fileMeta(p);const inf=document.createElement('div');inf.className='xpinf';inf.textContent=`${fmtB(sizeOf(v))}${m&&m.m?' · modified '+new Date(m.m).toLocaleString():''}`;prevEl.appendChild(inf)}
- function updStat(){const pn=P();if(pn.remote)return;const n=rowsFor(pn).length;storageInfo().then(si=>{say(`${n} item(s)${pn.sel.size?' · '+pn.sel.size+' selected':''}  ·  Storage: ${fmtB(si.used)}${si.quota?' of '+fmtB(si.quota):''} used`)})}
+ function updStat(){const pn=P();if(pn.remote)return;if(W.__statHold&&Date.now()<W.__statHold)return;   /* (a line just said, Eject's, is kept a moment: the redraw its event brings does not overwrite it) */
+ const n=rowsFor(pn).length;storageInfo().then(si=>{say(`${n} item(s)${pn.sel.size?' · '+pn.sel.size+' selected':''}  ·  Storage: ${fmtB(si.used)}${si.quota?' of '+fmtB(si.quota):''} used`)})}
  /* ---- uploads ---- */
  async function uploadFiles(fl){const pn=P();if(pn.remote)return remoteUploadFiles(pn,fl);if(pn.special)return;if(!await needWrite(pn.path))return;let ok=0;const d=node(pn.path);
   for(const f of fl){const mmb=window.__mm&&mmBin(f.name);if(f.size>64*1048576&&!mmb){say(f.name+' is larger than 64 MB and was skipped.',true);continue}const nm=f.name.toUpperCase().replace(/[\\\/:*?"<>|]/g,'_').slice(0,60);
