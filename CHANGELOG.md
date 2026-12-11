@@ -12,6 +12,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
   computer (`iso/qt/host/fixtures/xclick.c`, built with the window watcher), so the 300 ms limit is still measured from the
   click itself. Since that window is what it drives, the check now builds this tree's `rudolf-settings` into its fix disk and
   puts it in place in the guest: its Display Properties case cannot pass with the release's own program under test.
+- **The checks' queue, measured and trimmed.** On 2026-12-04..2026-12-11 6,265 runs of 163 workflows took 7,823
+  run-hours, 38 % of them ended cancelled, and 1,742 runs worked past the close of the pull request they belonged to
+  (docs/checks-cost.md). A closed or merged pull request's queued and running runs are now cancelled by a workflow of
+  their own (`.github/workflows/pr-closed-cancel.yml`: it checks nothing out and its token can only cancel), the one
+  check without a concurrency group has it, and the full sweep prints the queue's state every week
+  (`iso/systools/checkscost.py`).
+
 - File Explorer: **a DVD or CD drive in its places, with the disc's name and kind, and ⏏ Eject** (1.6.4 Part 18, item 2; the HP
   desktop's report). A drive shows as "HOMEMOVIE — DVD-Video (sr0)", "audio CD (sr0)", "a disc Rudolf OS cannot read (sr0)" or,
   with no disc, "Disc drive (sr0)". A click on a data disc or a DVD-Video opens the disc read-only, as a USB stick's pane is: its

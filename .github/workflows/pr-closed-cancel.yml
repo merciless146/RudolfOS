@@ -1,0 +1,45 @@
+# 1.6.4 (the CI queue of 2026-12-10: over 900 runs queued or running at once). When a pull request closes or merges, its
+# head branch's checks can no longer say anything: the branch is finished with, and every run of it left queued or running
+# only takes a runner from a pull request that still matters. On 2026-12-04..2026-12-11 1,742 runs finished after their
+# pull request had closed or merged, and 122 were still queued or running, on 88 branches (docs/checks-cost.md); Claude
+# cancelled 53 by hand.
+#
+# So this cancels them, by itself: pull_request closed (merged or closed without a merge), one job, no checkout, and it
+# never runs anything from the pull request: the branch name comes from the event and the run ids from the API, so no code
+# of the pull request is executed here. Its token is actions: write and nothing else: it cannot read contents, push, write
+# Pages, an issue or a package.
+#
+# It is not a check: it runs only on pull_request closed, so fullsweep.py leaves it out (no workflow_dispatch, and its token
+# can write), and it is never dispatched by the sweep.
+name: A closed pull request's runs cancelled
+on:
+  pull_request:
+    types: [closed]
+permissions:
+  actions: write
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  cancel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Every queued or running run of the head branch cancelled
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BR: ${{ github.event.pull_request.head.ref }}
+        run: |
+          # (the branch's runs, a page at a time; each queued or running one is cancelled; one failure does not stop the rest)
+          c=0; f=0
+          for p in 1 2 3 4 5 6 7 8 9 10; do
+            ids=$(gh api "repos/$GH_REPO/actions/runs?branch=$BR&per_page=100&page=$p" \
+                    --jq '.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "pending" or .status == "waiting") | .id' 2>/dev/null) || break
+            [ -z "$ids" ] && break
+            for id in $ids; do
+              if gh api -X POST "repos/$GH_REPO/actions/runs/$id/cancel" >/dev/null 2>&1; then c=$((c+1)); else f=$((f+1)); fi
+            done
+            [ "$(echo "$ids" | wc -l)" -lt 100 ] && break
+          done
+          echo "cancelled $c run(s) of $BR; $f could not be cancelled (they may have ended meanwhile)" | tee -a "$GITHUB_STEP_SUMMARY"
