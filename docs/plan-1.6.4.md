@@ -1733,6 +1733,15 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    missing `/dev/sr0` waits on its firmware setup and cables (Stage B, item 11); the `why` line says what to look at.
 2. **The drive in the desktop (Freebuff; Claude reviews the requests):** File Explorer and Computer show the drive, the
    disc's label and kind, and Eject (the button and the menu); a data disc opens like a USB stick, read-only.
+   **Built** (branch `fb-disc164-drive`, PR #1205, Freebuff, 2026-12-10): the places' Drives list asks rudolfd's `discs` beside its
+   `disks`, and each DVD or CD drive is a row of its own, named by the disc and its kind ("HOMEMOVIE — DVD-Video (sr0)", "audio
+   CD (sr0)", "a disc Rudolf OS cannot read (sr0)", "Disc drive (sr0)" with no disc). A data disc or a DVD-Video opens on its
+   mount point read-only, as a stick's pane is (the write buttons are not there and a drop is refused); an audio CD or an empty
+   drive opens the Media Player's Disc view. ⏏ Eject is a button beside the drive and a row in its menu (POST `eject?dev=srN`: the
+   disc unmounted, then the tray opened), refused for the disc Rudolf OS started from, which is listed without it; a disc going
+   in or out redraws the places (the `rudolf-drive` event). With no drive at all, rudolfd's `why` line is shown under Drives. No
+   new request. Tests: `disc164fe_t.js` (Chromium, 22: every kind, no drive, the read-only pane, both Ejects) and
+   `disc164_ci.py`'s places check (Lite).
 3. **Insert, recognize, offer (Freebuff; Claude reviews):** on a disc going in, its kind is told (DVD-Video: `VIDEO_TS`;
    audio CD: CD-DA tracks, no filesystem; a disc of pictures, music or videos; another data disc) and an AutoPlay prompt
    offers the fitting app, with "Always do this", kept per account in Settings › Devices › AutoPlay (default: Ask).
