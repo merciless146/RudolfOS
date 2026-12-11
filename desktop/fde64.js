@@ -12,9 +12,12 @@
      (GET crypt/status): Rudolf OS's partition, on or off; each account's folder (its own key, always); on, "Change the
      passphrase…" (POST crypt/passphrase {"k","new"}, through the fresh prompt: an administrator's) and "Check the recovery key…"
      (POST crypt/test-recovery {"k"}; nothing changed). An administrator's buttons, greyed for a standard account.
+     (Part 4, item 5) Under them, "Unlock with the TPM and a PIN" (crypt/status's "tpm"): Set a PIN… / Change the PIN… / Set the PIN
+     again… (POST crypt/tpm-pin {"k","pin"}) and Stop using the PIN… (POST crypt/tpm-off {"k"}), each through the fresh prompt.
    The keys are cleared from their fields once sent. Native Settings draws the same rows (settings_upd.c, settings_sec.c fde_sec)
-   and opens these same windows in a page of one action ("storgo fdeinst DISK [IMAGE]", "storgo fdepass", "storgo fderec").
-   Tests: iso/qt/shell2/fde164pg_t.js; native: iso/qt/native/settings_t.js. ===== */
+   and opens these same windows in a page of one action ("storgo fdeinst DISK [IMAGE]", "storgo fdepass", "storgo fderec", "storgo
+   fdepin set|change|again", "storgo fdepinoff").
+   Tests: iso/qt/shell2/fde164pg_t.js, iso/qt/shell2/tpmpin164pg_t.js (and iso/qt/webkit/tpmpin164_ci.py on Lite); native: iso/qt/native/settings_t.js. ===== */
 window.__fde64=1;
 const FDE_WHAT="Everything Rudolf OS keeps on the disk is encrypted: its saved data, settings, logs, caches and temporary files, and every account's folder, which keeps its own key as well.";
 const FDE_COST="It costs a passphrase at every start, before anything else. If both the passphrase and the recovery key are lost, nobody can read the files again.";
@@ -126,17 +129,86 @@ function fdeSecRow(c){
  const v=c.querySelector('.v50'),fw=c.querySelector('.fw50'),at=v||fw;if(at&&at.nextSibling)c.insertBefore(box,at.nextSibling);else c.appendChild(box);
  const t=box.querySelector('.fdet'),ll=box.querySelector('.fdel'),row=box.querySelector('.rmrow');
  const line=(s,grey)=>{const d=fdeEl('div',null,s);if(grey)d.style.color='#6b7280';ll.appendChild(d)};
- const draw=async()=>{row.replaceChildren();ll.replaceChildren();const s=await fdeState();
+ const draw=async()=>{row.replaceChildren();ll.replaceChildren();const s=await fdeState();{const o=box.querySelector('.fdetpm');if(o)o.remove()}
   if(!s){t.textContent='Not available.';return}
   if(s.encrypted){t.textContent="On: Rudolf OS's partition is encrypted. Its passphrase is asked at every start; the recovery key opens it too.";
    line(`🔒 Rudolf OS's partition${s.part?' ('+s.part+')':''}: encrypted (LUKS2)`);line("🔒 Each account's folder: encrypted with its own password's key as well");
    line('Not encrypted: the start-up files, which are signed and checked instead.',1);
    const adm=isAdmin(),b1=fdeBtn('Change the passphrase…','fdepass',()=>fdePassDlg()),b2=fdeBtn('Check the recovery key…','fderec',()=>fdeRecDlg());b1.disabled=b2.disabled=!adm;row.append(b1,b2);
-   if(!adm)row.append(fdeEl('span','msg',' An administrator can change these.'))}
+   if(!adm)row.append(fdeEl('span','msg',' An administrator can change these.'));
+   fdeTpmRows(box,s.tpm,adm)}
   else{t.textContent="Off: Rudolf OS's partition is not encrypted. Each account's folder is still encrypted with its own password's key.";
    line("○ Rudolf OS's partition: not encrypted");line("🔒 Each account's folder: encrypted with its own password's key");
    line('The whole disk can be encrypted only when Rudolf OS is installed: Update and recovery › Install Rudolf OS on this computer, with Encrypt the whole disk.',1)}};
  box.__draw=draw;draw()}
+/* (1.6.4 Part 4, item 5: the TPM with a PIN; built by Claude in Freebuff's place on rudolfd's crypt/status "tpm", crypt/tpm-pin and
+   crypt/tpm-off) Under the passphrase's buttons, when crypt/status's tpm says a chip answers (or a PIN is set): what it does, its state
+   and its buttons. An administrator's buttons, greyed for a standard account. */
+const FDE_PIN=/^[0-9]{6,12}$/;
+function fdeTpmRows(box,t,adm){
+ const old=box.querySelector('.fdetpm');if(old)old.remove();
+ if(!t||typeof t!='object'||!(t.chip||t.pin))return;
+ const d=fdeEl('div','fdetpm');d.style.marginTop='12px';
+ const h=fdeEl('div','fdetpmh','Unlock with the TPM and a PIN');h.style.cssText='font-size:13px;font-weight:600';
+ const ll=fdeEl('div','fdetpml');ll.style.cssText='font-size:13px';
+ const line=(s,grey)=>{const e=fdeEl('div',null,s);if(grey)e.style.color='#6b7280';ll.appendChild(e)};
+ const row=fdeEl('div','rmrow fdetpmb');row.style.cssText='justify-content:flex-start;gap:6px';
+ const btn=(l,cls,f)=>{const b=fdeBtn(l,cls,f);b.disabled=!adm;row.append(b)};
+ const st=String(t.state||'none');
+ if(!t.pin){line('Off: the passphrase is asked at every start.');
+  line("On, the TPM opens the disk at start-up with a PIN of 6 to 12 digits, while Secure Boot's settings and keys stay as they were when the PIN was set. The passphrase and the recovery key still open it.",1);
+  btn('Set a PIN…','fdepin',()=>fdePinDlg('set'))}
+ else if(st=='changed'){line('Secure Boot changed since the PIN was set: the PIN is not used until it is set again. The passphrase opens the disk meanwhile.');
+  btn('Set the PIN again…','fdepin',()=>fdePinDlg('again'));btn('Stop using the PIN…','fdepinoff',()=>fdePinOffDlg())}
+ else if(st=='locked'){line('The TPM is not taking PINs for a while, after too many wrong ones. The passphrase opens the disk meanwhile.');
+  btn('Stop using the PIN…','fdepinoff',()=>fdePinOffDlg())}
+ else if(st=='nochip'||!t.chip){line('The TPM does not answer, so the PIN cannot be used. The passphrase opens the disk.');
+  btn('Stop using the PIN…','fdepinoff',()=>fdePinOffDlg())}
+ else{line('On: the PIN is asked at every start. The passphrase and the recovery key still open the disk.');
+  if(typeof t.left=='number'&&t.left>=0)line(`Wrong PINs the TPM still takes before it stops for a while: ${t.left}.`,1);
+  btn('Change the PIN…','fdepin',()=>fdePinDlg('change'));btn('Stop using the PIN…','fdepinoff',()=>fdePinOffDlg())}
+ d.append(h,ll,row);box.appendChild(d)}
+const fdeRedraw=()=>document.querySelectorAll('.fde64').forEach(b=>{try{b.__draw&&b.__draw()}catch(e){}});
+/* Set a PIN… / Set the PIN again… / Change the PIN… (the current passphrase or the recovery key, the PIN twice) */
+function fdePinDlg(mode){
+ if(!RD||!isAdmin())return notify('Drive encryption','An administrator can set the PIN.',{kind:'error'}),null;
+ const ti=mode=='again'?'Set the PIN again':mode=='change'?'Change the PIN':'Set a PIN';
+ const W=win(ti,'🔢',480,420),b=W.body;b.style.padding='14px';b.classList.add('fde64n');
+ const s=fdeEl('p',null,mode=='again'?"Secure Boot changed since the PIN was set. Setting it again seals it to Secure Boot as it is now: the TPM opens the disk with the PIN only while that stays the same.":"The TPM opens Rudolf OS's partition at start-up with this PIN, only while Secure Boot's settings and keys stay as they are now. The passphrase and the recovery key still open it.");
+ const [r0,c0]=fdeField('Passphrase or recovery key','fdecur'),[r1,n1]=fdeField('PIN','fdepin1'),[r2,n2]=fdeField('Again','fdepin2');
+ [n1,n2].forEach(i=>{i.inputMode='numeric';i.maxLength=12});
+ const nt=fdeEl('div','msg','6 to 12 digits. After a few wrong PINs the TPM stops taking them for a while.'),m=fdeEl('div','msg fdem');m.style.color='#dc2626';
+ const bar=fdeBar(),cl=fdeBtn('Close',null,()=>W.close()),go=fdeBtn(mode=='set'?'Set the PIN':mode=='again'?'Set it again':'Change','pri fdego',null);bar.append(cl,go);
+ b.append(s,r0,r1,r2,nt,m,bar);W.onclose=()=>{fdeWipe(c0,n1,n2)};setTimeout(()=>{try{c0.focus()}catch(e){}},50);
+ [c0,n1,n2].forEach(i=>i.addEventListener('keydown',e=>{if(e.key=='Enter')go.click()}));
+ go.onclick=async()=>{m.textContent='';const cur=fdeKeyNorm(c0.value),a=n1.value;
+  if(!cur){m.textContent='Type the current passphrase, or the recovery key.';return c0.focus()}
+  if(!FDE_PIN.test(a)){m.textContent='A PIN is 6 to 12 digits.';return n1.focus()}
+  if(a!==n2.value){m.textContent='The two PINs are not the same.';n2.value='';return n2.focus()}
+  if(!await elevate("Unlock Rudolf OS's encrypted drive with the TPM and a PIN",{fresh:'crypt/tpm-pin'}))return;
+  go.disabled=true;m.style.color='';m.textContent='Sealing the PIN in the TPM…';
+  try{await rd('crypt/tpm-pin',{method:'POST',body:JSON.stringify({k:cur,pin:a})});fdeWipe(c0,n1,n2);
+   notify('Drive encryption','The PIN is set: it is asked at every start. The passphrase and the recovery key still open the disk.',{kind:'info'});try{logEvt('sys',`${USER.n} set the TPM's PIN of Rudolf OS's encrypted drive`)}catch(e){}W.close();fdeRedraw()}
+  catch(e){go.disabled=false;m.style.color='#dc2626';fdeWipe(c0);m.textContent=/does not open/i.test(e.message)?'That passphrase or recovery key does not open the disk. Nothing was changed.':e.message;c0.focus()}};
+ return W}
+/* Stop using the PIN… (the passphrase or the recovery key) */
+function fdePinOffDlg(){
+ if(!RD||!isAdmin())return notify('Drive encryption','An administrator can stop using the PIN.',{kind:'error'}),null;
+ const W=win('Stop using the PIN','🔢',480,300),b=W.body;b.style.padding='14px';b.classList.add('fde64o');
+ const s=fdeEl('p',null,"The PIN is taken out of Rudolf OS's partition: the passphrase is asked at every start again. The recovery key still opens it.");
+ const [r0,c0]=fdeField('Passphrase or recovery key','fdecur');
+ const m=fdeEl('div','msg fdem');m.style.color='#dc2626';
+ const bar=fdeBar(),cl=fdeBtn('Close',null,()=>W.close()),go=fdeBtn('Stop using the PIN','pri fdego',null);bar.append(cl,go);
+ b.append(s,r0,m,bar);W.onclose=()=>{fdeWipe(c0)};setTimeout(()=>{try{c0.focus()}catch(e){}},50);
+ c0.addEventListener('keydown',e=>{if(e.key=='Enter')go.click()});
+ go.onclick=async()=>{m.textContent='';const cur=fdeKeyNorm(c0.value);
+  if(!cur){m.textContent='Type the passphrase, or the recovery key.';return c0.focus()}
+  if(!await elevate("Stop unlocking Rudolf OS's encrypted drive with the TPM and a PIN",{fresh:'crypt/tpm-off'}))return;
+  go.disabled=true;
+  try{await rd('crypt/tpm-off',{method:'POST',body:JSON.stringify({k:cur})});fdeWipe(c0);
+   notify('Drive encryption','The PIN is no longer used: the passphrase is asked at every start.',{kind:'info'});try{logEvt('sys',`${USER.n} stopped using the TPM's PIN of Rudolf OS's encrypted drive`)}catch(e){}W.close();fdeRedraw()}
+  catch(e){go.disabled=false;fdeWipe(c0);m.textContent=/does not open/i.test(e.message)?'That passphrase or recovery key does not open the disk. Nothing was changed.':e.message;c0.focus()}};
+ return W}
 /* Change the passphrase… (the current passphrase or the recovery key, the new one twice) */
 function fdePassDlg(){
  if(!RD||!isAdmin())return notify('Drive encryption','An administrator can change the passphrase.',{kind:'error'}),null;

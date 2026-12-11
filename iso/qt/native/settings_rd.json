@@ -963,7 +963,13 @@
  "crypt/status": {
   "ok": true,
   "encrypted": true,
-  "part": "nvme0n1p3"
+  "part": "nvme0n1p3",
+  "tpm": {
+   "chip": true,
+   "pin": true,
+   "state": "ok",
+   "left": 31
+  }
  },
  "vault": {
   "ok": true,

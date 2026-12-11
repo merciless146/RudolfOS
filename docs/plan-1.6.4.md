@@ -507,6 +507,20 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
     twice, 6 to 12 digits; the administrator for `crypt/tpm-pin`; 400's words shown: Secure Boot off, no TPM), *Stop using the
     PIN…* (`crypt/tpm-off` with the passphrase); `state` "changed": "Secure Boot changed since the PIN was set: the PIN is not
     used until it is set again" with *Set the PIN again…*; "locked": the TPM is not taking PINs for a while. Native's the same.
+  - **Done, the page (2026-12-11, the scheduled task's track D; branch `tpmpin164-page`; built by Claude in Freebuff's place):**
+    `desktop/fde64.js` fdeTpmRows: under Drive encryption's passphrase buttons, "Unlock with the TPM and a PIN" when `tpm.chip` (or a
+    PIN is set with no TPM answering: said, with *Stop using the PIN…*). Off: what it does, *Set a PIN…*; on and ready: the tries the
+    TPM still takes, *Change the PIN…* (the same window, decided here: "Set a PIN…" read wrongly with one set) and *Stop using the
+    PIN…*; "changed": the plan's words, *Set the PIN again…* (its window says the PIN is sealed to Secure Boot as it is now);
+    "locked": said, *Stop using the PIN…* only. fdePinDlg: the passphrase or the recovery key, the PIN twice (6 to 12 digits, numeric
+    input, at most 12), the fresh prompt for `crypt/tpm-pin`, `{"k","pin"}` in the body, rudolfd's 400 words said as they are, 403 "does
+    not open the disk. Nothing was changed."; fdePinOffDlg: the key, the fresh prompt for `crypt/tpm-off`, `{"k"}`. Fields cleared once
+    sent; the row drawn again after. An administrator's buttons, greyed for a standard account. Native Settings (settings_sec.c
+    fde_tpm) draws the same rows and opens these windows in a page of one action (`storgo fdepin set|change|again`, `storgo
+    fdepinoff`; rudolf-native.c's list, oneapp59.js). winapi.py: the two requests off ASKED_BY_NONE, the window lists regenerated.
+    Tests: `iso/qt/shell2/tpmpin164pg_t.js` (18, Chromium, bring-check.yml), `iso/qt/webkit/tpmpin164_ci.py` (9, Lite,
+    setuprun63-check.yml's lite job), `iso/qt/native/settings_t.js` S14b/S15b and the sec page's pictures with the stand-in's PIN set
+    (36/36 here; native-apps-check.yml).
   - **Hardware check (Stage B, the owner):** on the Dell and the Vivobook with Secure Boot on: set a PIN, restart (the PIN
     asked and opening), an update's restart (not asked), a wrong PIN, then the passphrase; and the time the TPM takes.
 - **Not here:** a passphrase step on 3.0's Wayland path before that path exists, a TPM-sealed key per account (today each

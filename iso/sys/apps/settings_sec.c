@@ -180,6 +180,30 @@ static void vault_sec(void)
 /* ================================================================== Drive encryption (fde64.js fdeSecRow; 1.6.4, docs/plan-1.6.4.md Part 4 and
    Part 5, item 4): what is encrypted and with what, from rudolfd's crypt/status. Change the passphrase… and Check the recovery key… are the
    page's own windows, in a page of one action ("storgo fdepass", "storgo fderec"): the keys are typed there, never here */
+/* (1.6.4 Part 4, item 5: fde64.js fdeTpmRows) Unlock with the TPM and a PIN, from crypt/status's "tpm", when a chip answers or a PIN is
+   set: its state and its buttons, which open the page's windows ("storgo fdepin set|change|again", "storgo fdepinoff"): the keys and the
+   PIN are typed there, never here */
+static void on_fdepin(GtkButton *b, gpointer d) { (void)b; char a[40]; snprintf(a, sizeof a, "storgo fdepin %s", (const char *)d); ask(a); }
+static void fde_tpm(RuiJ *s)
+{
+	RuiJ *t = rui_jprop(s, "tpm"); if (!t || rui_jtype(t) != 5) return;
+	int chip = jb(t, "chip"), pin = jb(t, "pin"); if (!chip && !pin) return;
+	const char *st = set_jstr(t, "state", "none"); double left = jnum(t, "left"); BRow *r = brow(); r->gap = 6;
+	p_line("Unlock with the TPM and a PIN", 0, 1, 12, 0);
+	if (!pin) { p_line("Off: the passphrase is asked at every start.", 0, 0, 0, 0);
+		p_line("On, the TPM opens the disk at start-up with a PIN of 6 to 12 digits, while Secure Boot's settings and keys stay as they were when the PIN was set. The passphrase and the recovery key still open it.", 1, 0, 0, 0);
+		bbtn(r, "Set a PIN…", 0, G_CALLBACK(on_fdepin), "set", "fdepin", 1); }
+	else if (!strcmp(st, "changed")) { p_line("Secure Boot changed since the PIN was set: the PIN is not used until it is set again. The passphrase opens the disk meanwhile.", 0, 0, 0, 0);
+		bbtn(r, "Set the PIN again…", 0, G_CALLBACK(on_fdepin), "again", "fdepin", 1); bbtn(r, "Stop using the PIN…", 0, G_CALLBACK(on_go), "fdepinoff", "fdepinoff", 1); }
+	else if (!strcmp(st, "locked")) { p_line("The TPM is not taking PINs for a while, after too many wrong ones. The passphrase opens the disk meanwhile.", 0, 0, 0, 0);
+		bbtn(r, "Stop using the PIN…", 0, G_CALLBACK(on_go), "fdepinoff", "fdepinoff", 1); }
+	else if (!strcmp(st, "nochip") || !chip) { p_line("The TPM does not answer, so the PIN cannot be used. The passphrase opens the disk.", 0, 0, 0, 0);
+		bbtn(r, "Stop using the PIN…", 0, G_CALLBACK(on_go), "fdepinoff", "fdepinoff", 1); }
+	else { p_line("On: the PIN is asked at every start. The passphrase and the recovery key still open the disk.", 0, 0, 0, 0);
+		if (left >= 0) { char *l = g_strdup_printf("Wrong PINs the TPM still takes before it stops for a while: %.0f.", left); p_line(l, 1, 0, 0, 0); g_free(l); }
+		bbtn(r, "Change the PIN…", 0, G_CALLBACK(on_fdepin), "change", "fdepin", 1); bbtn(r, "Stop using the PIN…", 0, G_CALLBACK(on_go), "fdepinoff", "fdepinoff", 1); }
+	p_custom(brow_lay, r, 14, 0);
+}
 static void fde_sec(void)
 {
 	RuiJ *s = get("crypt/status"); RuiJ *v = s ? rui_jprop(s, "encrypted") : NULL; int have = v && rui_jtype(v) == 1, on = have && jb(s, "encrypted"); BRow *r = brow(); r->gap = 6;
@@ -194,6 +218,7 @@ static void fde_sec(void)
 		p_line("The whole disk can be encrypted only when Rudolf OS is installed: Update and recovery › Install Rudolf OS on this computer, with Encrypt the whole disk.", 1, 0, 0, 6); }
 	p_custom(brow_lay, r, 14, 0);   /* (an empty .rmrow still has its 14 px above it) */
 	if (have && on && !set_admin()) p_msg(" An administrator can change these.", 0);
+	if (have && on) fde_tpm(s);
 	rui_jfree(s);
 }
 
