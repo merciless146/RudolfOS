@@ -6,21 +6,22 @@
 # close). In each engine: the DVD's titles listed, its main title played as WebM through GStreamer (vpx, opus, matroska: the image's
 # own plug-ins, addwebkit.sh), the picture moving and the size the disc's; the chapter bar; the audio CD's tracks by their CD-Text
 # names, track 1 played as WAV and track 2 after it with no click (WebKitGTK's autoplay policy, set as Chromium's desktop has it);
-# no page errors.
+# no page errors; (step 4) a DVD with menus played from its menu ("Disc menu": the reader's play-menu stream through GStreamer),
+# the bar's ▼ and the keyboard's Enter reaching the reader as discs/key, each seen in the picture.
 #   python3 disc164_ci.py ./rudolf-webkit     (DISPLAY set; needs gcc, the libdvdread and FFmpeg headers, ffmpeg, dvdauthor, genisoimage)
 import http.server, json, os, subprocess, sys, tempfile, threading, time, urllib.parse
 BIN = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, '../../..'))
 WWW = os.path.join(ROOT, 'iso/www'); PORT = 8777
 T = tempfile.mkdtemp(prefix='disc164-'); M = os.path.join(T, 'm'); RDR = os.path.join(T, 'discread')
 subprocess.run(['sh', os.path.join(ROOT, 'iso/qt/host/discmedia164.sh'), M], check=True, capture_output=True)
-LIBS = subprocess.run('pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample libavfilter', shell=True, capture_output=True, text=True, check=True).stdout.split()
+LIBS = subprocess.run('pkg-config --cflags --libs dvdnav dvdread libavformat libavcodec libavutil libswresample libavfilter', shell=True, capture_output=True, text=True, check=True).stdout.split()
 subprocess.run(['gcc', '-O2', '-o', RDR, os.path.join(ROOT, 'iso/sys/rudolf-discread.c')] + LIBS, check=True)
 CDENV = {'RUDOLF_DISCREAD_TOC': open(os.path.join(M, 'cd.toc')).read().strip(), 'RUDOLF_DISCREAD_CDTEXT': open(os.path.join(M, 'cd.cdtext')).read().strip()}
-IMG = {'dvd': 'dvd.iso', 'audio': 'cd.bin'}
+IMG = {'dvd': 'dvd.iso', 'audio': 'cd.bin', 'menu': 'menu.iso'}
 ST = {'kind': 'dvd'}; RES = {}; SESSION = {}; ASKED = []; LINKS = {}
-def reader(args, kind, out=subprocess.PIPE):
+def reader(args, kind, out=subprocess.PIPE, keys=None):
     env = dict(os.environ, RUDOLF_DISCREAD_TEST='1', DISC_IMG=os.path.join(M, IMG[kind]), **(CDENV if kind == 'audio' else {}))   # (the drive on descriptor 3)
-    return subprocess.Popen(['sh', '-c', 'exec "$0" "$@" 3<"$DISC_IMG"', RDR] + args, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=env)
+    return subprocess.Popen(['sh', '-c', 'exec "$0" "$@" 3<"$DISC_IMG"', RDR] + args, stdin=open(keys, 'rb') if keys else subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=env)
 REPORT = r'''<script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};
 window.__rudolfLsFlush=()=>fetch('/api/lsync',{method:'POST',headers:{'X-Rudolf-Token':'t'},body:'{}'});
 window.__E=[];addEventListener('error',e=>__E.push(String(e.message)));addEventListener('unhandledrejection',e=>__E.push(String(e.reason)));
@@ -53,8 +54,20 @@ window.__E=[];addEventListener('error',e=>__E.push(String(e.message)));addEventL
   try{await until(()=>{a=vs();return a&&a.tag=='AUDIO'&&a.t>.5},20000)}catch(e){}a=vs();
   const list=(q('.mp-list')||{}).innerText||'';let a2=null;
   try{await until(()=>{a2=vs();const on=q('.mp-it.on');return on&&/Five Hundred/.test(on.textContent)&&a2&&a2.t>.3},15000)}catch(e){}a2=vs();a2&&(a2.on=(q('.mp-it.on')||{}).textContent);
-  q('.mstop').click();await fetch('/setdisc?k=dvd');
-  await post(tag,{t1,v,chs,aus,sbs,t2,a,a2,list,errs:__E.slice(0,5)})}
+  q('.mstop').click();
+  /* (step 4) menu.iso from its menu: blue, button 1 (200,140 of 720x480) yellow; ▼: button 2 (200,300); Enter: title 2, green */
+  const at=(x,y)=>{const v=q('video');if(!v||!v.videoWidth)return '';try{const c=document.createElement('canvas');c.width=720;c.height=480;const g=c.getContext('2d');g.drawImage(v,0,0,720,480);const [r,gg,b]=g.getImageData(x,y,1,1).data;
+   return r>180&&gg>180&&b<100?'yellow':r>180&&gg<80&&b<80?'red':gg>100&&r<80&&b<80?'green':b>120&&r<80?'blue':'other'}catch(e){return 'error '+e.message}};
+  await fetch('/setdisc?k=menu');await view();const hasMenu=!!q('.mp-dmenu');let m1='',m2='',m3='';
+  if(hasMenu){q('.mp-dmenu').click();
+   try{await until(()=>at(200,140)=='yellow'&&at(200,300)=='blue',25000);m1='menu'}catch(e){m1=at(200,140)+'/'+at(200,300)}
+   const dn=[...(q('.mp-discbar')||document).querySelectorAll('.mp-dkey')].find(b=>b.dataset.key=='down');if(dn)dn.click();
+   try{await until(()=>at(200,140)=='blue'&&at(200,300)=='yellow',10000);m2='down'}catch(e){m2=at(200,140)+'/'+at(200,300)}
+   const w=MP();w.focus();w.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+   try{await until(()=>at(360,240)=='green',10000);m3='title 2'}catch(e){m3=at(360,240)}
+   q('.mstop').click()}
+  await fetch('/setdisc?k=dvd');
+  await post(tag,{t1,v,chs,aus,sbs,t2,a,a2,list,hasMenu,m1,m2,m3,errs:__E.slice(0,5)})}
  addEventListener('load',async()=>{try{await until(()=>typeof discView=='function'&&typeof acctNew=='function',30000);
   if(!ONEAPP){svj('bd95setup',1);const o=document.getElementById('oobe');o&&o.remove();
    const a=await acctNew('Ann','pw-one','admin');ACCTS=[a];window.__sys=1;saveUser();USER=a;await userLogin(a,'pw-one');fsSave();fsFlush();await wait(1200);
@@ -75,12 +88,14 @@ class H(http.server.BaseHTTPRequestHandler):
         if u == '/api/events/wait': time.sleep(5); return self.send(200, '{"ok":true,"events":[]}')
         if u == '/api/desktop/session': return self.send(200, json.dumps(SESSION)) if SESSION else self.send(404, '{"ok":false}')
         if u == '/api/discs':
-            k = ST['kind']; return self.send(200, json.dumps({'ok': True, 'drives': [{'dev': 'sr0', 'model': 'hp DVD-RAM GH60L', 'usb': False, 'media': 'disc', 'kind': 'dvd-video' if k == 'dvd' else 'audio', 'label': 'HOMEMOVIE' if k == 'dvd' else ''}], 'ports': [], 'why': ''}))
+            k = ST['kind']; return self.send(200, json.dumps({'ok': True, 'drives': [{'dev': 'sr0', 'model': 'hp DVD-RAM GH60L', 'usb': False, 'media': 'disc', 'kind': 'audio' if k == 'audio' else 'dvd-video', 'label': {'dvd': 'HOMEMOVIE', 'menu': 'MENUDISC'}.get(k, '')}], 'ports': [], 'why': ''}))
         if u == '/api/discs/info':
             ASKED.append('info'); o = reader(['info'], ST['kind']).communicate()[0]
             return self.send(200, o) if o.startswith(b'{"ok":true') else self.send(409, '{"ok":false,"error":"the disc could not be read"}')
         if u == '/api/discs/link' and post:
             i = '%032x' % (len(LINKS) + 1)
+            if g('menu') == '1':
+                LINKS[i] = (['play-menu'], 'video/webm', ST['kind']); ASKED.append('link menu=1'); return self.send(200, json.dumps({'ok': True, 'url': '/dsc/' + i, 'type': 'video/webm'}))
             LINKS[i] = (['play-cd', g('track')], 'audio/wav', ST['kind']) if g('track') else (['play-dvd', g('title'), g('chapter'), g('audio')] + ([g('subs')] if (g('subs') or '0') != '0' else []), 'video/webm', ST['kind'])
             ASKED.append('link ' + ' '.join(LINKS[i][0])); return self.send(200, json.dumps({'ok': True, 'url': '/dsc/' + i, 'type': LINKS[i][1]}))
         if u.startswith('/dsc/') and u[5:] in LINKS:
@@ -88,7 +103,9 @@ class H(http.server.BaseHTTPRequestHandler):
             if rg and not rg.startswith('bytes=0-'):
                 self.wfile.write(b'HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); self.close_connection = True; return
             self.wfile.write(('HTTP/1.1 200 OK\r\nContent-Type: %s\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n' % ct).encode())
-            self.close_connection = True; p = reader(args, kind)
+            self.close_connection = True; kf = None
+            if args == ['play-menu']: kf = os.path.join(T, u[5:] + '.k'); open(kf, 'wb').close()   # (as rudolfd: the key file, the reader's standard input)
+            p = reader(args, kind, keys=kf)
             try:
                 while True:
                     b = p.stdout.read(65536)
@@ -98,6 +115,12 @@ class H(http.server.BaseHTTPRequestHandler):
             finally:
                 p.kill(); p.wait()
             return
+        if u == '/api/discs/key' and post:
+            kf = os.path.join(T, g('link') + '.k'); k = g('key')
+            if len(g('link')) != 32 or not os.path.exists(kf): return self.send(409, '{"ok":false,"error":"that disc is not playing from its menu"}')
+            if k not in ('up', 'down', 'left', 'right', 'enter', 'menu', 'title', 'back', 'next', 'prev', 'click', 'hover'): return self.send(400, '{"ok":false,"error":"bad key"}')
+            line = k + (' %d %d' % (int(g('x') or 0), int(g('y') or 0)) if k in ('click', 'hover') else '')
+            ASKED.append('key ' + line); open(kf, 'a').write(line + '\n'); return self.send(200, '{"ok":true}')
         if u.startswith('/api/'): return self.send(200, '{"ok":true}')
         f = os.path.normpath(os.path.join(WWW, u.lstrip('/')))
         if f.startswith(os.path.normpath(WWW)) and os.path.isfile(f):
@@ -116,7 +139,7 @@ class S(http.server.ThreadingHTTPServer):
     def handle_error(self, *a): pass
 srv = S(('127.0.0.1', PORT), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
 HOME = tempfile.mkdtemp(prefix='disc164-home-')
-def run(hash_, want, secs=150):
+def run(hash_, want, secs=240):
     RES.clear()
     p = subprocess.Popen([BIN, '--size=1280x800', '--draw=soft', 'http://127.0.0.1:%d/%s' % (PORT, hash_)], env=dict(os.environ, HOME=HOME),
                          stdout=open(os.path.join(HOME, 'wk.log'), 'a'), stderr=subprocess.STDOUT)
@@ -138,6 +161,9 @@ def check(eng, r):
     ok(eng + ' 6. track 1 plays (the reader\'s WAV)', a.get('tag') == 'AUDIO' and a.get('t', 0) > .5 and not a.get('err'), a)
     a2 = r.get('a2') or {}
     ok(eng + ' 7. at its end track 2 follows and plays with no click (WebKitGTK\'s autoplay policy, as Chromium\'s desktop)', 'Five Hundred' in (a2.get('on') or '') and a2.get('t', 0) > .3 and not a2.get('err'), a2)
+    ok(eng + ' 9. (step 4) a DVD with menus: "Disc menu", and its menu shown through GStreamer (blue, button 1 highlighted)', r.get('hasMenu') and r.get('m1') == 'menu', [r.get('hasMenu'), r.get('m1')])
+    ok(eng + ' 10. the bar\'s ▼ reaches the reader (button 2 highlighted)', r.get('m2') == 'down', r.get('m2'))
+    ok(eng + ' 11. Enter on the keyboard reaches the reader (title 2 plays, green)', r.get('m3') == 'title 2', r.get('m3'))
     ok(eng + ' 8. no page errors', not r.get('errs'), r.get('errs'))
 # (1.6.4 Part 18, item 2: the Lite engine's File Explorer is the same page as Chromium's)
 def check_places(eng, fe):
