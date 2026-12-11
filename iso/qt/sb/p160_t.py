@@ -188,18 +188,39 @@ try:
     o = sh(INSTALL, 300)
     ok('S1. the stand-in Flatpak installs (a local repository)', APP in o, o)
     r = js(f"(async()=>{{await lxInstalled(true);lxRegister();const x=lxLaunchers().find(x=>x.app=='{APP}');return x?x.name+'|'+x.desktop:'none'}})()", 120); out('its launcher:', r)
+    # (the desktop locks itself when it is left alone -- `SYSC.ssmin` for the screen saver, `SYSC.lockmin` for the lock, core25.js --
+    #  and the install above takes ten minutes without a person, so the screen saver was on the screen and the lock screen under the
+    #  keyring's prompt when the app asked: the prompt's fields took two of the typed letters and no answer went to the app (S3 to S5,
+    #  and S7 to S8, red on `main` too; the screen shots of run 48675961646 show it: the saver at S2, then "New password: **" and an
+    #  empty Confirm over the lock screen). A person at a locked screen cannot type into that prompt either: wake it and unlock it,
+    #  as they would, before the app is started.)
+    def awake():
+        g.q.key('shift')
+        for _ in range(15):
+            time.sleep(1)
+            if js("!document.getElementById('saver')", 20) is True: break
+        if js("!!document.getElementById('lockov')", 20) is True:
+            g.q.type('j1'); time.sleep(0.5); g.q.key('ret')
+            for _ in range(15):
+                time.sleep(1)
+                if js("!LOCKED", 20) is True: break
+        if js("(()=>{const L=document.getElementById('login');return !!L&&getComputedStyle(L).display!='none'})()", 20) is True:
+            out('signed in again:', js(SI, 300)); js("(()=>{const L=document.getElementById('login');if(L&&USER)L.style.display='none';return 1})()", 30)
+        time.sleep(1)
+        out('awake:', js("JSON.stringify({locked:!!LOCKED,saver:!!document.getElementById('saver'),lockov:!!document.getElementById('lockov')})", 20))
+    awake()
     h, dd = data_dir(sh)
     cmd_file(sh, dd, h, ['keyring SoberS pw-s1', 'open', 'link https://example.org/signin-s'])
     js("(()=>{window.__krT=0;window.__krN=0;new MutationObserver(()=>{const k=document.querySelector('.krp60');if(k&&!k.__seen){k.__seen=1;__krN++;__krT=Date.now()}}).observe(document.body,{childList:true});return 1})()", 30)
     LAUNCH_S = f"(()=>{{UNL();const x=lxLaunchers().find(x=>x.app=='{APP}');if(!x)return 'none';lxRun(x);return 'started'}})()"
     out('launch:', js(LAUNCH_S, 30))
     s1, lg = wait_log(sh, dd, r'keyring prompting', 120)
-    time.sleep(3); kr = js("JSON.stringify({n:__krN,t:__krT,txt:(document.querySelector('.krp60 .krm')||{}).textContent||'',who:(document.querySelector('.krp60 .kra')||{}).textContent||''})", 30)
+    time.sleep(3); kr = js("JSON.stringify({n:__krN,t:__krT,txt:(document.querySelector('.krp60 .krm')||{}).textContent||'',who:(document.querySelector('.krp60 .kra')||{}).textContent||'',foc:(document.activeElement&&document.activeElement.className)||'',sav:!!document.getElementById('saver'),lock:!!document.getElementById('lockov')})", 30)
     try: kr = json.loads(kr)
     except Exception: kr = {'raw': kr}
     m = re.search(r'(\d+\.\d+) keyring prompting', lg); dt = int(kr.get('t', 0) - float(m.group(1)) * 1000) if m and kr.get('t') else None
     vm.shot('p160s-keyring')
-    ok(f'S2. Standard: the app\'s new keyring: the desktop\'s prompt within 2 s ({dt} ms), naming the app', s1 and kr.get('n') == 1 and dt is not None and dt <= 2000 and 'new keyring' in kr.get('txt', '') and kr.get('who', '').lower() == 'portalstand', [kr, lg[-500:]])
+    ok(f'S2. Standard: the app\'s new keyring: the desktop\'s prompt within 2 s ({dt} ms), naming the app', s1 and kr.get('n') == 1 and dt is not None and dt <= 2000 and 'new keyring' in kr.get('txt', '') and kr.get('who', '').lower() == 'portalstand' and kr.get('foc') == 'kp1' and not kr.get('sav') and not kr.get('lock'), [kr, lg[-500:]])
     g.q.type('pw-s1'); g.q.key('tab'); g.q.type('pw-s1'); g.q.key('ret')
     c1, lg = wait_log(sh, dd, r'keyring created', 60)
     ok('S3. Standard: typed in, answered: the app has its keyring and its secret', c1, lg[-600:])
@@ -216,7 +237,7 @@ try:
     r = js(f"(async()=>{{const l=await apps57();if(!l)return 'Task Manager has no list of running apps (apps57: null)';const x=l.find(a=>a.id=='flatpak:{APP}');if(!x)return 'not listed: '+JSON.stringify(l).slice(0,400);return String(await forceQuit57(x,'PortalStand'))}})()", 60)
     time.sleep(8); left = js("document.querySelectorAll('.krp60').length", 30); reqs = sh("ls /run/rudolf/portal/req/ 2>/dev/null; pgrep -f 'portalstand app' || echo none", 30, False)
     ok('S6. Standard: Task Manager lists it and force-quits it while its prompt waits: the app is ended and its prompt goes', r == 'true' and left == 0 and 'none' in reqs and not re.search(r'^k', reqs, re.M), [r, left, reqs])
-    cmd_file(sh, dd, h, ['keyring AgainS pw-s3']); out('launch:', js(LAUNCH_S, 30))
+    awake(); cmd_file(sh, dd, h, ['keyring AgainS pw-s3']); out('launch:', js(LAUNCH_S, 30))
     s2, lg = wait_log(sh, dd, r'keyring prompting', 120, 3)
     ok('S7. Standard: started again, it opens and asks again', s2 and started(lg) > n0, lg[-500:])
     time.sleep(4); g.q.type('pw-s3'); g.q.key('tab'); g.q.type('pw-s3'); g.q.key('ret'); c1, lg = wait_log(sh, dd, r'keyring created /org/freedesktop/secrets/collection/AgainS', 60)
