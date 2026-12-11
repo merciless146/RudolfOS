@@ -21,6 +21,11 @@ Summary: Security hardening: every check run each week and before each beta, a p
   Install Wine's window (a Windows program opened without Wine) says the same. rudolf-debian's status reads it from Debian's own
   package record, every link kept inside Debian's root, and the fixes from the installed package's signed image
   (`iso/sys/rudolf-winewhich.h`); the native Settings shows the same row.
+- The Vivobook check (`vivo-qemu-check`) follows the native Settings' own window, which 1.6.3 Part 3 made a program of its
+  own: it opens Settings at Display Properties, clicks that window's own background button, and times the click inside the
+  computer (`iso/qt/host/fixtures/xclick.c`, built with the window watcher), so the 300 ms limit is still measured from the
+  click itself. Since that window is what it drives, the check now builds this tree's `rudolf-settings` into its fix disk and
+  puts it in place in the guest: its Display Properties case cannot pass with the release's own program under test.
 - Fixed: **on the native desktop, a background chosen in Settings › Display Properties now shows on the desktop at once, before
   Apply** (and the accent colour, the appearance, the colours and the icon size with it), as Standard's page previews them: the
   native Settings gives its unapplied choices to the desktop as its User Settings and Sound pages already did, and Apply, Revert,
