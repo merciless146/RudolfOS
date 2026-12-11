@@ -714,7 +714,7 @@ Chromium on the Chromium desktop and on Native (its own Chromium, 1.6.3 Part 4),
    check: the real page in rudolf-webkit, the mouse rested on a real tab, the tooltip's line read and checked — that it says
    Lite's way that WebKit does not tell which of its page processes shows which tab, that the number of page processes is
    the real one, and that their memory together is theirs — then hidden when the mouse leaves.
-   rudolf-launch or rudolfd.) **The test, 2026-12-10 (Freebuff):** `iso/qt/native/oracle_native_t.sh`'s case 4p opens a real
+   **Native's test, 2026-12-10 (Freebuff):** `iso/qt/native/oracle_native_t.sh`'s case 4p opens a real
    site in Oracle's tab, rests the mouse on it and reads the tooltip; `/api/processes` is answered by the daemon's own code
    (`iso/qt/host/fixtures/procs164.c`, compiled from `rudolfd.c`, its `oframes` and all) and the measurement is
    rudolf-launch's trace of Oracle's own Chromium's tabs. Its result on the runner and the fault it found, if it found one,
