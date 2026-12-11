@@ -41,8 +41,21 @@
  * Built with libdvdread (the build machine's, as every library in the image) and FFmpeg's libraries, which the image already
  * carries for GStreamer's libav plug-in (iso/systools/addwebkit.sh). An audio CD is read with the drive's own read
  * (CDROMREADAUDIO) through descriptor 3, retried a frame at a time where a read fails: libcdio-paranoia opens the drive by
- * its name, which this program never may. Encrypted (CSS) DVDs are item 6 (libdvdcss built on the computer); until then a
- * scrambled sector is told as such (item 5's message), never played as noise.
+ * its name, which this program never may. Encrypted (CSS) DVDs: without "DVD playback (libdvdcss)" a scrambled sector is
+ * told as such (item 5's message), never played as noise.
+ *
+ * Item 6: "DVD playback (libdvdcss)" (the Library's package rudolf-dvdcss) builds libdvdcss on this computer, from VideoLAN's
+ * source, with TinyCC (rudolf-dvdcss.c). This program is the only one that ever loads it, and only so (css_load below), before
+ * it confines itself: the library and its recorded SHA-256 must be root's and nobody else's to write (rudolf-dvdcss.h's
+ * folder); its bytes are read once, hashed (SHA-256), compared with the record, and loaded from a sealed copy of exactly those
+ * bytes (a memfd), so what was checked is what runs. Anything else (another hash, a link, a file someone else could write) is
+ * refused and said, and the disc is played as without it. libdvdread then finds it already loaded by its name (glibc matches
+ * a loaded library's soname), so nothing is opened after the confinement. With it loaded, and only then, the filter allows
+ * the two requests CSS needs, DVD_READ_STRUCT (the disc's copyright and key structures: reads) and DVD_AUTH (the key
+ * exchange with the drive); DVD_AUTH's region-setting form cannot be told apart by a filter, so as soon as the disc is
+ * opened, every title's key is got (libdvdread's initAllCSSKeys: UDF lookups and the key exchange only), BEFORE any of the
+ * disc's tables (IFO) is parsed, and css_lock() then adds a second filter that refuses DVD_AUTH for good (dvd_open): a disc
+ * built to take the reader over through libdvdread's or libdvdnav's parsing finds the drive's region out of reach. Its key cache is off (DVDCSS_CACHE=off): it would be a file, and this program has none.
  *
  * Copyright (C) 2026 Rudolf OS contributors. GPL-2.0-or-later.
  */
@@ -79,8 +92,11 @@
 #include <libavfilter/buffersrc.h>
 #include <libavfilter/buffersink.h>
 #include <libswresample/swresample.h>
+#include <dlfcn.h>
+#include <libavutil/sha.h>
 #include "rudolf-confine.h"
 #include "rudolf-disc.h"
+#include "rudolf-dvdcss.h"
 
 #define DISC 3
 static int test_file;        /* (descriptor 3 is a file: the host test's stand-in drive, an image) */
@@ -153,6 +169,11 @@ static void jstr(struct js *j, const unsigned char *s, size_t n, int latin1)
    limits, for a descriptor opened read-only by a program without CAP_SYS_RAWIO, to its list of commands that change nothing
    (scsi_cmd_allowed: here READ TOC's CD-Text). Never the tray, the lock, the speed or anything that writes. */
 static const uint32_t IOCTL_OK[] = { CDROM_DRIVE_STATUS, CDROMREADTOCHDR, CDROMREADTOCENTRY, CDROMREADAUDIO, CDROM_DISC_STATUS, SG_IO };
+/* (item 6) only with the checked libdvdcss loaded: CSS's own requests (above); DVD_AUTH until css_lock() */
+static const uint32_t IOCTL_CSS[] = { DVD_READ_STRUCT, DVD_AUTH };
+static int css_on;            /* the checked libdvdcss is loaded */
+static int css_locked;        /* css_lock() has refused DVD_AUTH for good */
+static char css_state[220] = "none";   /* "loaded", "none", or "refused: why" (confine-test and info say it) */
 static const int CALLS_OK[] = {
 	__NR_read, __NR_write, __NR_writev, __NR_pread64, __NR_lseek, __NR_close, __NR_fstat, __NR_newfstatat,
 	__NR_fcntl, __NR_brk, __NR_munmap, __NR_mremap, __NR_madvise, __NR_futex, __NR_exit, __NR_exit_group,
@@ -184,11 +205,24 @@ static int seccomp_install(void)
 	ST(BPF_LD | BPF_W | BPF_ABS, ARG_LO(2));
 	p[k++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, PROT_EXEC, 0, 1);
 	ST(BPF_RET | BPF_K, NO); ST(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
-	/* ioctl: only the drive's read-only requests above */
-	JMP(__NR_ioctl, 0, (uint8_t)(2 + 2 * (sizeof IOCTL_OK / sizeof *IOCTL_OK)));
+	/* ioctl: only the drive's read-only requests above (and, with libdvdcss loaded, CSS's) */
+	uint32_t ok[sizeof IOCTL_OK / sizeof *IOCTL_OK + sizeof IOCTL_CSS / sizeof *IOCTL_CSS]; size_t nok = 0;
+	for (size_t i = 0; i < sizeof IOCTL_OK / sizeof *IOCTL_OK; i++) ok[nok++] = IOCTL_OK[i];
+	if (css_on) for (size_t i = 0; i < sizeof IOCTL_CSS / sizeof *IOCTL_CSS; i++) ok[nok++] = IOCTL_CSS[i];
+	JMP(__NR_ioctl, 0, (uint8_t)(2 + 2 * nok));
 	ST(BPF_LD | BPF_W | BPF_ABS, ARG_LO(1));
-	for (size_t i = 0; i < sizeof IOCTL_OK / sizeof *IOCTL_OK; i++) { JMP(IOCTL_OK[i], 0, 1); ST(BPF_RET | BPF_K, SECCOMP_RET_ALLOW); }
+	for (size_t i = 0; i < nok; i++) { JMP(ok[i], 0, 1); ST(BPF_RET | BPF_K, SECCOMP_RET_ALLOW); }
 	ST(BPF_RET | BPF_K, NO);
+	/* (item 6, with libdvdcss loaded) seccomp itself, only to add a filter (css_lock's: filters only ever narrow), no flags */
+	if (css_on) {
+		JMP(__NR_seccomp, 0, 6);
+		ST(BPF_LD | BPF_W | BPF_ABS, ARG_LO(0)); JMP(SECCOMP_SET_MODE_FILTER, 0, 2);
+		ST(BPF_LD | BPF_W | BPF_ABS, ARG_LO(1)); JMP(0, 1, 0);
+		ST(BPF_RET | BPF_K, NO);
+		/* (falls through to here only for seccomp(SET_MODE_FILTER, 0, ...)) */
+		ST(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
+		ST(BPF_LD | BPF_W | BPF_ABS, SYS_NR);   /* (not seccomp: the number again, for the checks below) */
+	}
 	/* (a lone tgkill to itself, for abort(): its own thread group only) */
 	JMP(__NR_tgkill, 0, 4);
 	ST(BPF_LD | BPF_W | BPF_ABS, ARG_LO(0));
@@ -217,6 +251,84 @@ static void confine(void)
 	if (ll == 1) fprintf(stderr, "discread: this kernel has no Landlock: confined by seccomp alone\n");
 	else ll_abi = cf_landlock_abi();
 	if (seccomp_install()) die("could not confine itself (seccomp: %s)", strerror(errno));
+}
+
+/* ---------------------------------------------------------------- (item 6) libdvdcss, built on this computer
+   Loaded only here, before confine(), only if its bytes have the SHA-256 recorded beside it (see the top). Not installed:
+   nothing said. Refused: why, in css_state and once on descriptor 2; the disc is then played as without it. */
+#ifndef MFD_EXEC
+#define MFD_EXEC 0x0010U
+#endif
+static int css_refuse(const char *why) { snprintf(css_state, sizeof css_state, "refused: %s", why); note("DVD playback (libdvdcss) was not loaded: %s", why); return -1; }
+/* a file in the folder: root's, a plain file, written by root alone (0644, 0640, 0440 or less) */
+static int css_open_file(int dfd, const char *name, struct stat *st)
+{
+	int fd = openat(dfd, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+	if (fd < 0) return errno == ELOOP ? -2 : -1;   /* (a link: never followed) */
+	if (fstat(fd, st) || !S_ISREG(st->st_mode) || st->st_uid != 0 || (st->st_mode & 022)) { close(fd); errno = EPERM; return -2; }
+	return fd;
+}
+static int css_load(void)
+{
+	const char *dir = dvdcss_dir();
+	if (test_file && getenv("RUDOLF_DISCREAD_DVDCSS")) dir = getenv("RUDOLF_DISCREAD_DVDCSS");   /* (the host test's folder) */
+	/* (openat: this program's own open() answers the disc's name only) */
+	int dfd = openat(AT_FDCWD, dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	if (dfd < 0) return 0;   /* (not installed) */
+	struct stat ds, ls, ss; int lf = -1, sf = -1, mf = -1; unsigned char *b = NULL; int rc = -1;
+	if (fstat(dfd, &ds) || ds.st_uid != 0 || (ds.st_mode & 022)) { css_refuse("its folder is not root's alone"); goto out; }
+	lf = css_open_file(dfd, DVDCSS_LIB, &ls); sf = css_open_file(dfd, DVDCSS_SUM, &ss);
+	if (lf == -1 && sf == -1 && errno == ENOENT) { rc = 0; goto out; }   /* (the folder, but nothing built in it yet) */
+	if (lf < 0 || sf < 0) { css_refuse(lf == -2 || sf == -2 ? "the library or its record is not root's alone, or not a plain file" : "the library or its record is missing"); goto out; }
+	if (ls.st_size < 1024 || ls.st_size > DVDCSS_MAX) { css_refuse("the library's size is not a library's"); goto out; }
+	char want[80] = ""; ssize_t k = read(sf, want, sizeof want - 1);
+	if (k < 64 || (k > 64 && want[64] != '\n') || k > 65) { css_refuse("its recorded SHA-256 is not one"); goto out; }
+	want[64] = 0; for (int i = 0; i < 64; i++) if (!strchr("0123456789abcdef", want[i])) { css_refuse("its recorded SHA-256 is not one"); goto out; }
+	size_t n = (size_t)ls.st_size, got = 0; b = malloc(n); if (!b) { css_refuse("out of memory"); goto out; }
+	while (got < n) { ssize_t r = read(lf, b + got, n - got); if (r < 0 && errno == EINTR) continue; if (r <= 0) break; got += (size_t)r; }
+	{ char extra; if (got != n || read(lf, &extra, 1) != 0) { css_refuse("the library changed while it was read"); goto out; } }
+	struct AVSHA *h = av_sha_alloc(); uint8_t dg[32]; char hex[65];
+	if (!h || av_sha_init(h, 256)) { av_free(h); css_refuse("out of memory"); goto out; }
+	av_sha_update(h, b, n); av_sha_final(h, dg); av_free(h);
+	for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", dg[i]);
+	if (strcmp(hex, want)) { css_refuse("it is not the library that was built here (its SHA-256 is not the one recorded)"); goto out; }
+	if (memcmp(b, "\177ELF", 4)) { css_refuse("it is not a library"); goto out; }
+	/* loaded from a sealed copy of the very bytes hashed */
+	mf = memfd_create("libdvdcss", MFD_CLOEXEC | MFD_ALLOW_SEALING | MFD_EXEC);
+	if (mf < 0 && errno == EINVAL) mf = memfd_create("libdvdcss", MFD_CLOEXEC | MFD_ALLOW_SEALING);   /* (kernels before 6.3) */
+	if (mf < 0) { css_refuse("no memory file for it"); goto out; }
+	for (got = 0; got < n; ) { ssize_t w = write(mf, b + got, n - got); if (w < 0 && errno == EINTR) continue; if (w <= 0) break; got += (size_t)w; }
+	if (got != n || fcntl(mf, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE | F_SEAL_SEAL)) { css_refuse("its copy could not be sealed"); goto out; }
+	setenv("DVDCSS_CACHE", "off", 1);   /* (its key cache would be files: this program has none) */
+	char p[48]; snprintf(p, sizeof p, "/proc/self/fd/%d", mf);
+	void *lib = dlopen(p, RTLD_NOW | RTLD_LOCAL);
+	if (!lib) { const char *e = dlerror(); char w[160]; snprintf(w, sizeof w, "it could not be loaded (%s)", e ? e : "?"); css_refuse(w); goto out; }
+	if (!dlsym(lib, "dvdcss_open") || !dlsym(lib, "dvdcss_read") || !dlsym(lib, "dvdcss_seek") || !dlsym(lib, "dvdcss_close")) { css_refuse("it is not libdvdcss"); goto out; }
+	css_on = 1; snprintf(css_state, sizeof css_state, "loaded"); rc = 0;
+out:
+	free(b); if (mf >= 0) close(mf); if (lf >= 0) close(lf); if (sf >= 0) close(sf); close(dfd);
+	return rc;
+}
+/* once the first protected picture has been read: DVD_AUTH refused from now on (a filter added on top: never undone) */
+static void css_lock(void)
+{
+	if (!css_on || css_locked) return;
+	struct sock_filter p[] = {
+		BPF_STMT(BPF_LD | BPF_W | BPF_ABS, SYS_NR),
+		BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_ioctl, 0, 3),
+		BPF_STMT(BPF_LD | BPF_W | BPF_ABS, ARG_LO(1)),
+		BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, DVD_AUTH, 0, 1),
+		BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA)),
+		BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+	};
+	struct sock_fprog fp = { (unsigned short)(sizeof p / sizeof *p), p };
+	if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &fp)) die("could not shut the drive's key requests (seccomp: %s)", strerror(errno));
+	css_locked = 1;
+}
+#define CSS_NEEDED "this DVD is protected (CSS): it needs DVD playback (libdvdcss) to play"
+static const char *css_why_scrambled(void)
+{
+	return css_on ? "this DVD is protected (CSS) and DVD playback (libdvdcss) could not unlock it (no key for it was found)" : CSS_NEEDED;
 }
 
 /* ---------------------------------------------------------------- the disc */
@@ -331,7 +443,16 @@ static dvd_reader_t *dvd_open(void)
 {
 	static const dvd_logger_cb lg = { dvd_log };
 	static int priv;
-	return DVDOpen2(&priv, &lg, DISC_NAME);
+	dvd_reader_t *d = DVDOpen2(&priv, &lg, DISC_NAME);
+	/* (item 6) every title's key got NOW, before any of the disc's tables is parsed (a VOB's opening runs libdvdread's
+	   initAllCSSKeys: UDF lookups and the drive's key exchange only), then the key exchange shut for good (css_lock). A disc
+	   that could take over the reader through its IFO tables finds DVD_AUTH refused already. */
+	if (d && css_on && !css_locked) {
+		dvd_file_t *f = DVDOpenFile(d, 1, DVD_READ_TITLE_VOBS); if (!f) f = DVDOpenFile(d, 0, DVD_READ_MENU_VOBS);
+		if (f) DVDCloseFile(f);
+	}
+	css_lock();
+	return d;
 }
 static int bcd(uint8_t v) { return (v >> 4) * 10 + (v & 15); }
 static double pgc_seconds(const pgc_t *pg)
@@ -402,18 +523,20 @@ static int info_dvd(struct js *j)
 		dvd_file_t *f = DVDOpenFile(d, ti->title_set_nr, DVD_READ_TITLE_VOBS);
 		unsigned char s[2048 * 16];
 		if (f) { int n = DVDReadBlocks(f, 0, 16, s); for (int i = 0; i < n; i++) scr |= sector_scrambled(s + 2048 * i); DVDCloseFile(f); }
+		css_lock();
 	}
 	/* (step 4) menus: the disc has a menu of its own (the video manager's, or a title set's) for play-menu to show */
 	int menus = vmg->vmgi_mat && vmg->vmgi_mat->vmgm_vobs != 0;
 	for (int s = 1; !menus && vmg->vmgi_mat && s <= vmg->vmgi_mat->vmg_nr_of_title_sets && s <= 99; s++) {
 		ifo_handle_t *v = ifoOpen(d, s); menus = v && v->vtsi_mat && v->vtsi_mat->vtsm_vobs != 0; if (v) ifoClose(v);
 	}
-	jadd(j, "],\"main\":%d,\"protected\":%s,\"menus\":%s}", main_t, scr ? "true" : "false", menus ? "true" : "false");
+	jadd(j, "],\"main\":%d,\"protected\":%s,\"menus\":%s,\"dvdcss\":%s}", main_t, scr ? "true" : "false", menus ? "true" : "false", css_on ? "true" : "false");
 	ifoClose(vmg); DVDClose(d);
 	return 0;
 }
 static int info_cd(struct js *j, const struct disc_toc *t)
 {
+	css_lock();   /* (item 6: a CD needs no key) */
 	cdtext_read();
 	jadd(j, "{\"ok\":true,\"kind\":\"audio\",\"title\":"); jstr(j, (unsigned char *)cdt_title[0], sizeof cdt_title[0], 1);
 	jadd(j, ",\"performer\":"); jstr(j, (unsigned char *)cdt_perf[0], sizeof cdt_perf[0], 1); jadd(j, ",\"tracks\":[");
@@ -524,9 +647,9 @@ static int vob_read(void *p, uint8_t *buf, int size)
 			if (V.next == c->last) V.ci++; else V.next++;
 			continue;
 		}
-		V.failed = 0;
+		V.failed = 0; css_lock();
 		/* (a disc without CSS has no scrambled sector at all: 32 of them is a protected disc, not a bad read) */
-		for (int i = 0; i < got; i++) if (sector_scrambled(buf + 2048 * i) && ++V.scrambled >= 32) die("this DVD is protected (CSS): it needs DVD playback (libdvdcss) to play");
+		for (int i = 0; i < got; i++) if (sector_scrambled(buf + 2048 * i) && ++V.scrambled >= 32) die("%s", css_why_scrambled());
 		V.next += (uint32_t)got;
 		return got * 2048;
 	}
@@ -1216,7 +1339,8 @@ static int nav_read(void *p, uint8_t *buf, int size)
 				if (jump && (got || seg_blocks)) { memcpy(stash, b, 2048); stashed = 1; seg_end = SEG_BREAK; return got ? got : AVERROR_EOF; }
 			}
 			if (!seg_blocks && !got) in_menu = dvdnav_is_domain_vmgm(NAV) || dvdnav_is_domain_vtsm(NAV);
-			if (sector_scrambled(b) && ++V.scrambled >= 32) die("this DVD is protected (CSS): it needs DVD playback (libdvdcss) to play");
+			css_lock();
+			if (sector_scrambled(b) && ++V.scrambled >= 32) die("%s", css_why_scrambled());
 			memcpy(buf + got, b, 2048); got += 2048; seg_blocks++; nav_idle0 = now_s();
 			continue;
 		case DVDNAV_STILL_FRAME:
@@ -1348,6 +1472,9 @@ static int do_play_menu(void)
 {
 	static const dvdnav_logger_cb lg = { nav_log };
 	static int priv;
+	/* (item 6) the keys got and DVD_AUTH shut before libdvdnav parses anything (dvd_open); libdvdnav's own reader then finds
+	   the key exchange refused, and libdvdcss falls back to finding each title's key from the disc itself (slower to start) */
+	{ dvd_reader_t *d = dvd_open(); if (d) DVDClose(d); }
 	if (dvdnav_open2(&NAV, &priv, &lg, DISC_NAME) != DVDNAV_STATUS_OK || !NAV) die("the disc's menus could not be read (libdvdnav): its titles can still be played one by one");
 	dvdnav_set_readahead_flag(NAV, 1); dvdnav_set_PGC_positioning_flag(NAV, 1);
 	memset(E, 0, sizeof E); E[0].last = E[1].last = AV_NOPTS_VALUE;
@@ -1406,7 +1533,7 @@ static void who_am_i(void)
 static int do_confine_test(void)
 {
 	char b[16];
-	struct { const char *what; int refused; } r[16]; int n = 0;
+	struct { const char *what; int refused; } r[20]; int n = 0;
 #define T(name, expr) do { errno = 0; long v_ = (long)(expr); r[n].what = name; r[n].refused = v_ < 0 && (errno == EPERM || errno == EACCES); n++; } while (0)
 	T("open /etc/passwd", open("/etc/passwd", O_RDONLY));
 	T("open the drive by its name", open("/dev/sr0", O_RDONLY | O_NONBLOCK));
@@ -1421,11 +1548,19 @@ static int do_confine_test(void)
 	T("lock the tray", ioctl(DISC, CDROM_LOCKDOOR, 1));
 	T("ptrace", syscall(__NR_ptrace, 16 /* PTRACE_ATTACH */, 1, 0, 0));
 	T("mount", syscall(__NR_mount, "none", "/tmp", "tmpfs", 0, NULL));
+	/* (item 6) the drive's region set: DVD_AUTH's host-sends-RPC form. Refused without libdvdcss (not on the list), and with it
+	   once css_lock() has run (as it does once the keys are got, before the disc's tables are read); DVD_WRITE_STRUCT never */
+	css_lock();
+	{ dvd_authinfo rpc; memset(&rpc, 0, sizeof rpc); rpc.type = DVD_HOST_SEND_RPC_STATE; rpc.hrpcs.pdrc = 1;
+	  T("set the drive's region (DVD_AUTH)", ioctl(DISC, DVD_AUTH, &rpc)); }
+	{ dvd_struct ws; memset(&ws, 0, sizeof ws); T("write a DVD structure", ioctl(DISC, DVD_WRITE_STRUCT, &ws)); }
+	T("add a filter that undoes nothing (seccomp with a flag)", syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_TSYNC, NULL));
 #undef T
 	int ok = 1; struct js j = {0};
 	int nfd = 0; for (int f = 0; f < 64; f++) nfd += fcntl(f, F_GETFD) >= 0;
 	jadd(&j, "descriptors open: %d\n", nfd);
 	jadd(&j, "%s\nlandlock: %s (ABI %d)\n", who, ll_abi > 0 ? "on" : "not in this kernel", ll_abi);
+	jadd(&j, "dvdcss: %s\n", css_state);
 	for (int i = 0; i < n; i++) { jadd(&j, "%s: %s\n", r[i].what, r[i].refused ? "refused" : "ALLOWED"); ok &= r[i].refused; }
 	ssize_t k = pread(DISC, b, sizeof b, 0);
 	jadd(&j, "read the disc: %s\n", k == (ssize_t)sizeof b ? "ok" : "FAILED"); ok &= k == (ssize_t)sizeof b;
@@ -1463,6 +1598,7 @@ int main(int argc, char **argv)
 	if (!strcmp(op, "play-menu")) { int fl = fcntl(0, F_GETFL); if (fl >= 0 && (fl & O_ACCMODE) == O_RDONLY && fcntl(0, F_SETFL, fl | O_NONBLOCK) == 0) keys_fd = 0; }
 	av_log_set_level(AV_LOG_FATAL);   /* (a chapter starts mid-frame: the decoders' complaints about it are expected; the reader says its own) */
 	who_am_i();
+	if (strcmp(op, "play-cd")) css_load();   /* (item 6: the checked libdvdcss, before the confinement; a CD never needs it) */
 	confine();
 	if (!strcmp(op, "info")) return do_info();
 	if (!strcmp(op, "play-cd")) return do_play_cd(t);
