@@ -620,6 +620,108 @@ static int fc_handle(const char *msg)
 	if (strstr(msg, "\"method\":\"Page.frameNavigated\"") && !strstr(msg, "\"parentId\"")) fc_gone_session(sid);
 	return 1;
 }
+/* ---- (1.6.4, docs/plan-1.6.4.md Part 6, item 2) Inspect: Chromium's developer tools for ONE of Oracle's tabs, in a window of
+   their own, opened over this private pipe (Target.openDevTools: DevTools' bundled front end, no debugging port anywhere).
+   Only the shell asks, never a page: each shell window (isolated-app://SHELL-ID/, an "app" or "page" target) is attached and
+   given the binding rudolfInspect, which only the shell's own page has (not the desktop's page and not a website: each is a
+   target of its own). The shell, asked by the desktop page (Settings › Developer › "Developer tools for websites" on; never
+   Guest's tabs, a Tor window's or the encrypted setting's: iso/shell/shell.js's op "inspect"), puts a new random word into the
+   tab's isolated world (the shell's own world in that page: the page's scripts cannot see or set it) and calls rudolfInspect with
+   it. Here the window's own tabs (webview targets whose parent is that window; never the desktop's page, 127.0.0.1:8080) are
+   attached for a moment, and the one whose world named after the shell (isolated-app://SHELL-ID) holds that word gets the
+   developer tools; every other is let go untouched. One request at a time, 5 seconds at most; a word is used once.
+   Never in a Tor window's Chromium (its proxy is Tor's: refused here as well as by the shell). */
+#define INW 64
+#define INC 24
+static struct { char target[64], session[80]; int attach_id; } in_w[INW];
+static struct { char target[64], session[80]; int attach_id, eval_id; } in_c[INC];
+static char in_nonce[40], in_win[64], in_used[8][40]; static int in_list_id, in_nc, in_open_id, in_tor, in_nused; static long long in_at;
+static int in_is_shell(const char *url) { size_t n = strlen(shell_url); return n && !strncmp(url, shell_url, n); }
+static void in_done(const char *why)
+{
+	for (int i = 0; i < in_nc; i++) if (in_c[i].session[0]) {
+		int q; send_session(in_c[i].session, "Runtime.disable", NULL, &q);
+		char p[128]; snprintf(p, sizeof p, "{\"sessionId\":\"%.79s\"}", in_c[i].session); send_cmd("Target.detachFromTarget", p); }
+	if (why) fprintf(stderr, "rudolf-launch: Inspect: %s\n", why);
+	memset(in_c, 0, sizeof in_c); in_nc = 0; in_nonce[0] = 0; in_win[0] = 0; in_list_id = 0; in_at = 0;
+}
+static void in_tick(long long now) { if (in_nonce[0] && now - in_at > 5000) in_done("no tab of that window holds the word (timed out)"); }
+static int in_handle(const char *msg)
+{
+	char t[64], ty[32], url[512];
+	int ev = strstr(msg, "\"method\"") != NULL; long id = ev ? 0 : num_field(msg, "id");
+	if (ev && (strstr(msg, "\"method\":\"Target.targetCreated\"") || strstr(msg, "\"method\":\"Target.targetInfoChanged\""))) {
+		field(msg, "type", ty, sizeof ty); field(msg, "url", url, sizeof url); field(msg, "targetId", t, sizeof t);
+		if (t[0] && (!strcmp(ty, "app") || !strcmp(ty, "page")) && in_is_shell(url)) {
+			int k = -1, f = -1; for (int i = 0; i < INW; i++) { if (!strcmp(in_w[i].target, t)) k = i; if (f < 0 && !in_w[i].target[0]) f = i; }
+			if (k < 0 && f >= 0) { snprintf(in_w[f].target, sizeof in_w[f].target, "%s", t); in_w[f].session[0] = 0;
+				char p[128]; snprintf(p, sizeof p, "{\"targetId\":\"%s\",\"flatten\":true}", t); in_w[f].attach_id = next_id; send_cmd("Target.attachToTarget", p); }
+			/* (given again as the window's page changes: a binding given before the shell's own page had committed was not there) */
+			else if (k >= 0 && in_w[k].session[0]) { int q; send_session(in_w[k].session, "Runtime.addBinding", "{\"name\":\"rudolfInspect\"}", &q); } }
+		return 0;   /* (the others see it too) */
+	}
+	if (ev && strstr(msg, "\"method\":\"Target.targetDestroyed\"")) { field(msg, "targetId", t, sizeof t);
+		for (int i = 0; i < INW; i++) if (t[0] && !strcmp(in_w[i].target, t)) memset(&in_w[i], 0, sizeof in_w[i]);
+		return 0; }
+	if (id > 0) {
+		for (int i = 0; i < INW; i++) if (in_w[i].attach_id == id) { in_w[i].attach_id = 0; field(msg, "sessionId", in_w[i].session, sizeof in_w[i].session);
+			if (in_w[i].session[0]) { int q; send_session(in_w[i].session, "Runtime.addBinding", "{\"name\":\"rudolfInspect\"}", &q); }
+			if (debug) fprintf(stderr, "launch: Inspect: shell window %s attached (%s)\n", in_w[i].target, in_w[i].session);
+			return 1; }
+		if (id == in_list_id) { in_list_id = 0;
+			for (const char *q = strstr(msg, "{\"targetId\""); q && in_nc < INC; q = strstr(q + 1, "{\"targetId\"")) {
+				const char *e = strchr(q, '}'); if (!e) break;
+				char one[1400], par[64]; size_t n = (size_t)(e - q + 1) < sizeof one - 1 ? (size_t)(e - q + 1) : sizeof one - 1; memcpy(one, q, n); one[n] = 0;
+				field(one, "type", ty, sizeof ty); field(one, "url", url, sizeof url); field(one, "targetId", t, sizeof t); field(one, "parentId", par, sizeof par);
+				if (strcmp(ty, "webview") || !t[0] || strcmp(par, in_win) || fc_is_desk(url) || in_is_shell(url)) continue;
+				snprintf(in_c[in_nc].target, sizeof in_c[0].target, "%s", t);
+				char p[128]; snprintf(p, sizeof p, "{\"targetId\":\"%s\",\"flatten\":true}", t); in_c[in_nc].attach_id = next_id; send_cmd("Target.attachToTarget", p); in_nc++;
+			}
+			if (!in_nc) in_done("that window has no tabs");
+			return 1; }
+		if (id == in_open_id) { in_open_id = 0; if (strstr(msg, "\"error\"")) fprintf(stderr, "rudolf-launch: Inspect: Chromium did not open its tools: %.200s\n", msg); return 1; }
+		for (int i = 0; i < in_nc; i++) {
+			if (in_c[i].attach_id == id) { in_c[i].attach_id = 0; field(msg, "sessionId", in_c[i].session, sizeof in_c[i].session);
+				if (in_c[i].session[0]) { int q; send_session(in_c[i].session, "Runtime.enable", NULL, &q); } return 1; }
+			if (in_c[i].eval_id == id) { in_c[i].eval_id = 0; char v[48];
+				field(msg, "value", v, sizeof v);
+				if (in_nonce[0] && v[0] && !strcmp(v, in_nonce)) {
+					char p[128]; snprintf(p, sizeof p, "{\"targetId\":\"%.63s\"}", in_c[i].target); in_open_id = next_id; send_cmd("Target.openDevTools", p);
+					in_done(NULL); }
+				return 1; }
+		}
+		return 0;
+	}
+	if (ev && strstr(msg, "\"method\":\"Runtime.bindingCalled\"") && strstr(msg, "\"name\":\"rudolfInspect\"")) {
+		char sid[80], w[48]; field(msg, "sessionId", sid, sizeof sid); field(msg, "payload", w, sizeof w);
+		int k = -1; for (int i = 0; i < INW; i++) if (sid[0] && in_w[i].session[0] && !strcmp(in_w[i].session, sid)) k = i;
+		if (k < 0) return 1;   /* (not a shell window's: nothing) */
+		if (strlen(w) != 32 || strspn(w, "0123456789abcdef") != 32) { fprintf(stderr, "rudolf-launch: Inspect: refused (not a word of the shell's)\n"); return 1; }
+		if (in_tor) { fprintf(stderr, "rudolf-launch: Inspect: refused (a Tor window's Chromium)\n"); return 1; }
+		for (int i = 0; i < 8; i++) if (!strcmp(in_used[i], w)) { fprintf(stderr, "rudolf-launch: Inspect: refused (that word was used)\n"); return 1; }
+		if (in_nonce[0]) { fprintf(stderr, "rudolf-launch: Inspect: one at a time\n"); return 1; }
+		snprintf(in_used[in_nused++ % 8], sizeof in_used[0], "%s", w);
+		snprintf(in_nonce, sizeof in_nonce, "%s", w); snprintf(in_win, sizeof in_win, "%s", in_w[k].target); in_at = now_ms();
+		in_list_id = next_id; send_cmd("Target.getTargets", NULL);
+		return 1;
+	}
+	/* a tab's worlds, while it is looked at: the shell's (named after its origin, isolated) is asked for the word */
+	if (ev && in_nc && strstr(msg, "\"sessionId\"")) {
+		char sid[80]; field(msg, "sessionId", sid, sizeof sid); int k = -1;
+		for (int i = 0; i < in_nc; i++) if (in_c[i].session[0] && !strcmp(in_c[i].session, sid)) k = i;
+		if (k < 0) return 0;
+		if (strstr(msg, "\"method\":\"Runtime.executionContextCreated\"")) {
+			char nm[200], aty[24], org[160]; field(msg, "name", nm, sizeof nm); field(msg, "type", aty, sizeof aty);
+			snprintf(org, sizeof org, "%s", shell_url); { size_t n = strlen(org); if (n && org[n - 1] == '/') org[n - 1] = 0; }
+			long cid = num_field(msg, "id");
+			if (cid > 0 && !strcmp(aty, "isolated") && !strcmp(nm, org) && !in_c[k].eval_id) {
+				char p[200]; snprintf(p, sizeof p, "{\"expression\":\"typeof window.__rudolfInspect=='string'?window.__rudolfInspect:''\",\"contextId\":%ld,\"returnByValue\":true}", cid);
+				send_session(in_c[k].session, "Runtime.evaluate", p, &in_c[k].eval_id); }
+		}
+		return 1;   /* (the tab's other events while it is looked at: nobody else's) */
+	}
+	return 0;
+}
 static void handle(const char *msg)
 {
 	char v[256], t[64];
@@ -925,6 +1027,7 @@ int main(int argc, char **argv)
 	if (oracle) { cfd = open(ctl, O_RDONLY | O_NONBLOCK | O_CLOEXEC); cfw = open(ctl, O_WRONLY | O_NONBLOCK | O_CLOEXEC);   /* (kept open: no end of file between writers) */
 		struct stat st; if (cfd < 0 || fstat(cfd, &st) || !S_ISFIFO(st.st_mode)) { fprintf(stderr, "rudolf-launch: %s is not a FIFO\n", ctl); return 2; } }
 	debug = getenv("RUDOLF_LAUNCH_DEBUG") != NULL; tm_paths();
+	for (int i = 2; i < argc; i++) if (!strncmp(argv[i], "--proxy-server=socks5://127.0.0.1:9050", 38)) in_tor = 1;   /* (1.6.4 Part 6: a Tor window's Chromium never inspects) */
 	int a[2], b[2];
 	if (pipe(a) || pipe(b)) { perror("pipe"); return 1; }
 	pid_t pid = fork();
@@ -988,7 +1091,7 @@ int main(int argc, char **argv)
 			if (got <= 0) break;                     /* Chromium has gone */
 			blen += got;
 			size_t start = 0;
-			for (size_t i = 0; i < blen; i++) if (buf[i] == 0) { if (fc_handle(buf + start)) {} else if (oracle && tp_handle(buf + start)) {} else if (!oracle || !o_handle(buf + start)) { if (!oracle) handle(buf + start); } start = i + 1; }
+			for (size_t i = 0; i < blen; i++) if (buf[i] == 0) { if (in_handle(buf + start)) {} else if (fc_handle(buf + start)) {} else if (oracle && tp_handle(buf + start)) {} else if (!oracle || !o_handle(buf + start)) { if (!oracle) handle(buf + start); } start = i + 1; }
 			memmove(buf, buf + start, blen - start); blen -= start;
 			if (blen >= sizeof buf - 1) blen = 0;        /* a message too large to matter (none expected) */
 		}
@@ -1002,6 +1105,7 @@ int main(int argc, char **argv)
 		if (shell_target[0]) { tp_set(0, shell_target); tp_tick(now_ms(), 1); }   /* (1.6.3: the shell's frames, for a tab's tooltip) */
 		if (!ready && now_ms() - t0 > 20000 && !open_id) { ready = 1; open_shell(); }   /* no page event: try anyway */
 		}
+		in_tick(now_ms());   /* (1.6.4 Part 6: Inspect's 5 seconds) */
 		fc_tick();   /* (1.6.3 Part 22: the desktop's answers to websites' file choosers) */
 		int st;
 		if (waitpid(pid, &st, WNOHANG) == pid) return WIFEXITED(st) ? WEXITSTATUS(st) : 1;

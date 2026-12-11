@@ -4,14 +4,17 @@
 # WebKit window when no Chromium is named, Oracle's keys, the clipboard, the screenshot, a download and its notification, the
 # file dialog without and with Rudolf OS's policy, a new window from a website, files between Oracle's page and a WebKit
 # window, the volume keys' indicator, and words kept on the clipboard after Chromium has gone. Nothing is published.
+# 1.6.4 (docs/plan-1.6.4.md Part 6, item 3): the mouse rested on a tab, its tooltip naming the tab's memory: rudolf-launch's
+# trace of Oracle's own Chromium, passed on by rudolfd's own processes reply (iso/qt/host/fixtures/procs164.c, compiled from
+# rudolfd.c, its "pages" and "oframes" as the daemon makes them).
 name: Oracle on the native desktop
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/qt/native/oracle_native_t.sh', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-launch.c', 'iso/sys/rudolf-display.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/shell/**', 'iso/www/index.html', 'iso/sys/root/etc/chromium/policies/**', 'iso/qt/host/fixtures/**', '.github/workflows/oracle-native-check.yml']
+    paths: ['iso/qt/native/oracle_native_t.sh', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-launch.c', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-display.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/shell/**', 'iso/www/index.html', 'iso/sys/root/etc/chromium/policies/**', 'iso/qt/host/fixtures/**', '.github/workflows/oracle-native-check.yml']
   # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
-    paths: ['iso/qt/native/oracle_native_t.sh', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-launch.c', 'iso/sys/rudolf-display.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/shell/**', 'iso/www/index.html', 'iso/sys/root/etc/chromium/policies/**', 'iso/qt/host/fixtures/**', '.github/workflows/oracle-native-check.yml']
+    paths: ['iso/qt/native/oracle_native_t.sh', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-launch.c', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-display.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/shell/**', 'iso/www/index.html', 'iso/sys/root/etc/chromium/policies/**', 'iso/qt/host/fixtures/**', '.github/workflows/oracle-native-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

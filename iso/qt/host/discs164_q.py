@@ -18,11 +18,19 @@
 #      no capabilities and descriptors 0-3 only, Landlock on in the release's kernel, every refusal of confine-test; its
 #      account of the DVD-Video the same as the host's from the image; chapter 2 with audio track 2 played as WebM (VP8,
 #      Opus), the same bytes as the host's from the image (or, on another processor's code paths, the same length to 5%);
-#   f. File Explorer's eject (devplug eject sr0): unmounted, the tray open, the drive still there (never device/delete).
+#      (step 4) with libdvdnav put in too: disc-read sr0 play-menu, the disc played by libdvdnav from its start under the same
+#      confinement on the real drive (this DVD has no menu: its first-play program plays both titles and the stream ends), the
+#      host's bytes or length to 5%;
+#   f. File Explorer's eject (devplug eject sr0): unmounted, the tray open, the drive still there (never device/delete);
+#   h. (Part 18, item 3) AutoPlay on the running desktop, through Chromium's DevTools port (cdp-eval; a test disc only): an
+#      administrator is made and signed in, the data CD is put in again, and the page's own prompt is read (the disc's kind
+#      told, the app that fits it offered), its app opened (File Explorer on the disc, read-only), then the DVD-Video's prompt
+#      (Play the DVD), "Always do this" kept with the account, and the disc taken out.
 # An audio CD cannot be made in QEMU (its CD drive reads only data images): the audio paths are the host test's
 # (discs164_t.sh). Nothing copyrighted: both images are made by the workflow from nothing.
-#   python3 discs164_q.py REL-DIR DATA.ISO DVD.ISO DRIVES-HELPER DISCOPEN [DISCREAD LIBDVDREAD]   (SB_PARTS, QEMU and QEMU_ACCEL
-#   as for t160; root. DVD.ISO from discmedia164.sh for g, which runs only when the reader and libdvdread are given)
+#   python3 discs164_q.py REL-DIR DATA.ISO DVD.ISO DRIVES-HELPER DISCOPEN [DISCREAD LIBDVDREAD [LIBDVDNAV]]   (SB_PARTS, QEMU and
+#   QEMU_ACCEL as for t160; root. DVD.ISO from discmedia164.sh for g, which runs only when the reader and libdvdread are given;
+#   its play-menu step only with libdvdnav)
 import os, sys, time, re, json, subprocess, shutil, struct
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE); ISO = os.path.dirname(QT)
 sys.path.insert(0, os.path.join(QT, 'sb')); sys.path.insert(0, QT); sys.path.insert(0, ISO)
@@ -30,7 +38,7 @@ import sbvm
 from guest import Guest
 from ser import Ser
 REL, DATA, DVD, HELPER, DOPEN = [os.path.abspath(a) for a in sys.argv[1:6]]
-DREAD, LIBDVD = ([os.path.abspath(a) for a in sys.argv[6:8]] + [None, None])[:2]
+DREAD, LIBDVD, LIBNAV = ([os.path.abspath(a) for a in sys.argv[6:9]] + [None, None, None])[:3]
 import hashlib
 PARTS = os.environ.get('SB_PARTS', '/nonexistent'); MEM = int(os.environ.get('MEM', '3072'))
 LOG = open('discs164.txt', 'w'); R = []
@@ -94,6 +102,34 @@ def wait_kind(g, kinds, t=90):
         if j.get('kind') in kinds: return j
         time.sleep(3)
     return j
+def cdp_up(g):
+    """Chromium's DevTools port in the guest (cdp-eval): a boot says ready before Chromium has started"""
+    try: return 'rc=0' in g.sh('busybox wget -q -O- http://127.0.0.1:9222/json/version 2>&1; echo rc=$?', 30)
+    except OSError: return False
+JSF = [0]
+def js(g, expr, t=90):
+    """an expression in the desktop page (cdp-eval takes it from a file: the serial line is shorter) and its value back"""
+    f = os.path.join(W, 'p164%d.js' % JSF[0]); JSF[0] += 1; open(f, 'w').write(expr)
+    g.put(f, '/tmp/p164.js', '644')
+    o = run(g, 'cdp-eval "$(cat /tmp/p164.js)" 2>&1', t)
+    m = re.search(r'\{"id":1.*\}', o)
+    if not m: return ('ERR', o[-300:])
+    r = json.loads(m.group(0)).get('result', {})
+    if 'exceptionDetails' in r: return ('EXC', str(r['exceptionDetails'].get('exception', {}).get('description', ''))[:300])
+    return r.get('result', {}).get('value')
+def wait_js(g, expr, want, t=90):
+    """until the page's answer is want (a value, or a function of it)"""
+    end = time.time() + t; v = None
+    while time.time() < end:
+        v = js(g, expr, 60)
+        if (want(v) if callable(want) else v == want): return v
+        time.sleep(3)
+    return v
+PROMPT = "JSON.stringify((()=>{const o=document.querySelector('.dap164');if(!o)return null;return{w:o.querySelector('.dap-w').textContent,acts:[...o.querySelectorAll('.dap-a')].map(b=>b.textContent)}})())"
+def prompt(g, t=90):
+    v = wait_js(g, PROMPT, lambda x: isinstance(x, str) and x.startswith('{'), t)
+    try: return json.loads(v) if isinstance(v, str) and v.startswith('{') else {}
+    except ValueError: return {}
 def put_iso(vm, f):
     # (force: the tray is locked by udev's 60-cdrom_id.rules while the drive is empty; a person would open it with the button)
     r = vm.q.cmd('blockdev-change-medium', id='cdrom0', filename=f, format='raw', force=True)
@@ -182,7 +218,9 @@ try:
         hi = rd('info').decode().strip(); hp = rd('play-dvd', '1', '2', '2')
         out('host: info', hi[:300], '; play-dvd 1 2 2:', len(hp), 'bytes', hashlib.sha256(hp).hexdigest())
         g.put(DREAD, '/tmp/discread', '755'); g.put(LIBDVD, '/tmp/libdvdread.so.8', '644')
+        if LIBNAV: g.put(LIBNAV, '/tmp/libdvdnav.so.4', '644')   # (step 4: this tree's reader links libdvdnav, so every check below needs it)
         o = run(g, 'L=/usr/lib/x86_64-linux-gnu; [ -e $L/libdvdread.so.8 ] && echo "libdvdread: the release has it" || { cp /tmp/libdvdread.so.8 $L/ && echo "libdvdread: put in"; }; '
+                   '[ ! -e /tmp/libdvdnav.so.4 ] || [ -e $L/libdvdnav.so.4 ] && echo "libdvdnav: the release has it (or none given)" || { cp /tmp/libdvdnav.so.4 $L/ && echo "libdvdnav: put in"; }; '
                    '{ cp /tmp/discread /usr/lib/rudolf/rudolf-discread.new && mv -f /usr/lib/rudolf/rudolf-discread.new /usr/lib/rudolf/rudolf-discread; } && echo "reader: put in"; '
                    '/tmp/drives.tree disc-read sr0 confine-test; echo "rc=$?"', 120)
         out(o)
@@ -203,6 +241,16 @@ try:
         out('the stream from the drive', 'is' if same else 'is NOT', 'byte for byte the host\'s')
         ok('g. disc-read sr0 play-dvd 1 2 2: WebM of VP8 and Opus from the drive, the host\'s bytes (or its length to 5%)',
            'rc=0' in o and 'V_VP8' in o and 'A_OPUS' in o and gs and (same or abs(int(gs.group(1)) - len(hp)) <= len(hp) * 0.05), [o, len(hp)])
+        if LIBNAV:   # (step 4: libdvdnav on the real drive, in the reader's confinement)
+            hm = subprocess.run(['sh', '-c', 'exec "$0" play-menu 3<"$DVD164" </dev/null', DREAD], capture_output=True, env=dict(env, DVD164=DVD)).stdout
+            o = run(g, 'timeout 60 /tmp/drives.tree disc-read sr0 play-menu </dev/null > /tmp/m164.webm; echo "rc=$?"; wc -c < /tmp/m164.webm; sha256sum /tmp/m164.webm; '
+                       'head -c 1000 /tmp/m164.webm | tr -c "A-Z_0-9" "\\n" | grep -E "^(V_VP8|A_OPUS)"', 180)
+            out(o)
+            gs = re.search(r'^(\d+)$', o, re.M); gh = re.search(r'^([0-9a-f]{64}) ', o, re.M); same = gh and gh.group(1) == hashlib.sha256(hm).hexdigest()
+            out('host: play-menu', len(hm), 'bytes; the stream from the drive', 'is' if same else 'is NOT', 'byte for byte the host\'s')
+            ok('g. disc-read sr0 play-menu (libdvdnav, confined, on the drive): both titles played from the first-play program and the stream ended by itself, the host\'s bytes (or its length to 5%)',
+               'rc=0' in o and 'V_VP8' in o and 'A_OPUS' in o and gs and len(hm) > 0 and (same or abs(int(gs.group(1)) - len(hm)) <= len(hm) * 0.05), [o, len(hm)])
+        else: out('g. play-menu skipped: no libdvdnav given')
     else: out('g. skipped: no reader given')
 
     # f. File Explorer's eject
@@ -212,6 +260,48 @@ try:
     o = run(g, '/usr/lib/rudolf/devplug eject sr0; echo rc=$?; sleep 2; grep -c " /media/sr0 " /proc/mounts; ls /sys/block/ | grep -c "^sr0$"; cat /run/rudolf/events.t164', 90)
     tb = tray(vm); out(o); out(json.dumps(tb))
     ok('f. File Explorer\'s eject (devplug eject sr0): unmounted, the tray open, the drive still there', 'rc=0' in o and re.search(r'rc=0\s+0\s+1\b', o) and tb.get('tray_open') is True, [o, tb])
+
+    # h. AutoPlay on the running desktop (Part 18, item 3): the page's own prompt, through the DevTools port
+    end = time.time() + 420; up2 = False
+    while time.time() < end:
+        if cdp_up(g): up2 = True; break
+        time.sleep(5)
+    out('the desktop\'s DevTools port:', 'up' if up2 else 'not up')
+    js(g, "(()=>{const o=document.getElementById('oobe');o&&o.remove();try{svj('bd95setup',1)}catch(e){}};return 1})()")
+    out('the page\'s functions:', wait_js(g, "typeof acctNew=='function'&&typeof userLogin=='function'&&typeof discAuto=='function'", True, 300))
+    out('account:', js(g, "(async()=>{ACCTS.length=0;const b=await acctNew('boss','b1','admin');ACCTS.push(b);saveUser();return b.id})()", 300))
+    out('sign-in:', js(g, "(async()=>{try{if(window.__si=='wait')return 'already';window.__si='wait';const a=ACCTS[0];if(!(await pwCheck(a,'b1'))){__si='bad';return 'bad'}"
+                          "if(USER)userLogout();const L=document.getElementById('login');USER=a;await userLogin(a,'b1');lastInput=Date.now();if(L)L.style.display='none';__si='in';return 'in'}catch(e){__si='error';return 'error '+e.message}})()", 300))
+    out('signed in:', wait_js(g, "(USER&&USER.n)||''", lambda x: x == 'boss', 300))
+    # the data CD again, with the desktop watching: its prompt, its kind, and the app that fits it
+    run(g, ': > /run/rudolf/events.t164', 30)
+    r = put_iso(vm, DATA); out('blockdev-change-medium (data, the desktop watching):', r)
+    pr = prompt(g, 150); out('prompt (data CD):', json.dumps(pr))
+    ok('h. a data CD put in while the desktop runs: AutoPlay names the disc and its kind, and offers File Explorer for it',
+       pr.get('w', '').startswith('“DATADISC” is ') and any('File Explorer' in a for a in pr.get('acts') or []), pr)
+    acted = js(g, "(()=>{const o=document.querySelector('.dap164');if(!o)return 'no prompt';const b=[...o.querySelectorAll('.dap-a')].find(x=>/File Explorer/.test(x.textContent));if(!b)return 'no button';b.click();return 'clicked'})()", 60)
+    out('its app:', acted)
+    fe = js(g, "JSON.stringify((()=>{const W=wins.find(w=>w.app=='explorer');if(!W)return null;return{tab:[...W.body.querySelectorAll('.xtab span')].map(s=>s.textContent),rows:[...W.body.querySelectorAll('tr[data-k]')].map(t=>t.textContent.trim()),"
+               "bar:[...W.body.querySelectorAll('.xrb button')].filter(x=>x.style.display!='none').map(x=>x.textContent)}})())", 90)
+    try: few = json.loads(fe) if isinstance(fe, str) and fe.startswith('{') else {}
+    except ValueError: few = {}
+    out('File Explorer:', json.dumps(few))
+    ok('h. ...and File Explorer opens on the disc, read-only, with its file listed', acted == 'clicked' and 'DATADISC' in str(few.get('tab'))
+       and any('hello.txt' in x for x in few.get('rows') or []) and any('Copy selected into Rudolf OS' in b for b in few.get('bar') or [])
+       and not any(k in ' '.join(few.get('bar') or []) for k in ('Upload', 'New folder', 'Delete')), few)
+    # the DVD-Video: its prompt, Play the DVD, and "Always do this" kept with the account
+    r = put_iso(vm, DVD); out('blockdev-change-medium (DVD-Video, the desktop watching):', r)
+    pr2 = prompt(g, 150); out('prompt (DVD-Video):', json.dumps(pr2))
+    ok('h. a DVD-Video put in: AutoPlay names it and offers Play the DVD (the Media Player)', pr2.get('w', '').startswith('“HOMEMOVIE” is ') and 'Play the DVD' in (pr2.get('acts') or []), pr2)
+    kept = js(g, "(()=>{const o=document.querySelector('.dap164');if(!o)return 'no prompt';o.querySelector('.dap-c').checked=true;const b=[...o.querySelectorAll('.dap-a')].find(x=>x.textContent=='Play the DVD');if(!b)return 'no button';b.click();return JSON.stringify(S.autoplay||{})})()", 60)
+    out('"Always do this" + Play the DVD:', kept)
+    mp = wait_js(g, "(()=>{const W=wins.find(w=>w.body&&w.body.querySelector('.mp-dlist'));return W?W.body.querySelector('.mp-dlist').innerText:''})()",
+                 lambda x: isinstance(x, str) and '(sr0)' in x, 120)
+    out('the Media Player:', str(mp)[:200])
+    ok('h. ...its Play the DVD opens the Media Player on the disc, and "Always do this" keeps the choice with the account',
+       kept == '{"dvd-video":"play"}' and isinstance(mp, str) and '(sr0)' in mp, [kept, mp])
+    o = run(g, '/tmp/drives.tree disc-read sr0 info; echo rc=$?', 120)
+    ok('h. ...and the disc still reads on the drive after AutoPlay opened it (never a silent failure)', '"kind":"dvd-video"' in o and 'rc=0' in o, o[:300])
 finally:
     try: vm and vm.stop()
     except Exception: pass

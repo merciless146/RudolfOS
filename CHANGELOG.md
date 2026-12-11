@@ -18,6 +18,48 @@ Summary: Security hardening: every check run each week and before each beta, a p
   (cellular, menus, sign-in, the Wine ones and the rest) now name the same files their pull request already runs on, so
   a rebuilt page or a CHANGELOG line pushed to that branch starts nothing; the 13 checks whose test loads the built page
   say so beside their paths and keep it.
+- New: **AutoPlay: a disc going in is recognized, and the app that fits it is offered** (1.6.4 Part 18, item 3; the HP
+  desktop's report). A DVD-Video (its VIDEO_TS) and an audio CD (its CD-DA tracks) are told by their kind, and a disc with
+  files is looked at one folder deep and told as a disc of pictures, of music, of videos or another data disc. A prompt then
+  offers the apps that fit it — the Media Player on the disc for a DVD or a CD, File Explorer on the disc for the others —
+  with **Always do this** saving the choice for that kind with the account. Settings › Devices › AutoPlay lists every kind
+  with Ask me (what happens until it is changed), the app, or Do nothing, and Settings' search finds it. Nothing is opened
+  until the person chooses, and a blank disc, an empty drive or a disc Rudolf OS can read neither way is not asked about.
+  No new request: rudolfd's `discs` and `fs/list`. Tests: `iso/qt/shell2/disc164ap_t.js` (page, 24) and the Discs check's
+  QEMU step h (the prompt on the running desktop).
+- New: **a protected DVD is told in plain words, and the package it needs named** (1.6.4 Part 18, item 5; the HP desktop's
+  report). When a DVD is protected (CSS), the Media Player's Disc view now says “This DVD is protected (CSS). Rudolf OS can
+  get what it needs to play it: the Library’s “DVD playback (libdvdcss)” package.” and offers **Get it**, which names that
+  package and says where it comes from — the Library, from Settings › Apps — and nothing more: it is not there yet, so
+  nothing is fetched, installed or linked, and the disc is never played as noise. Close leaves the Disc view as it was, and a
+  disc that cannot be read still says why. No new request.
+- Oracle: **each tab's memory in its tooltip is now checked in Lite too** (1.6.4 Part 6, item 3's test): the Lite engine
+  check rests the mouse on a real tab in rudolf-webkit and reads the tooltip's line, which says Lite's way that WebKit does
+  not tell which of its page processes shows which tab, and gives those processes' memory together — checked against the
+  page processes' own number and memory.
+- Oracle: **each tab's memory in its tooltip is now checked on Native** (1.6.4 Part 6, item 3's test): the Native check
+  rests the mouse on a real tab of Oracle's own Chromium and reads the tooltip's line, with the processes reply coming
+  from rudolfd's own code (`iso/qt/host/fixtures/procs164.c`) and the measurement from rudolf-launch's trace of Oracle's
+  tabs.
+- Settings › Apps: **Windows programs' folders** (1.6.4 Part 9, item 6, the page; built by Claude in Freebuff's place). Each Windows
+  program is listed with the folders it may use beside its own Wine folder: Add a folder… (File Explorer chooses the folder; the program
+  may read it, or read and change it), Remove, and "Keep each Windows program to its own folders". The same on the native Settings.
+- Oracle: **Inspect** (docs/plan-1.6.4.md Part 6, item 2; Chromium and Native's Oracle): with Settings › Developer ›
+  "Developer tools for websites" on (off by default; not for Guest), F12, Ctrl+Shift+I and Inspect in the page's
+  right-click menu open Chromium's own developer tools for that one tab, in a window of their own, opened by
+  rudolf-launch over its private pipe (no debugging port). The shell marks the tab with a one-time word in its own
+  world, which the page cannot touch; never a Tor window, the encrypted setting's windows, a sign-in window or the
+  desktop's own page. With the switch off F12 in a website does nothing. Lite's half comes next.
+- Media Player: **a DVD's own menus** (1.6.4 Part 18, item 4, step 4; the HP desktop's report). A DVD with menus of its own now
+  offers *☰ Disc menu* beside *Play*: the whole disc played from its start as a DVD player plays it (libdvdnav in the confined
+  reader): its introduction, its menus, the titles they start and the menu again after them, all in one stream on the three
+  desktops. A menu's buttons are chosen with the bar's ▲ ▼ ◀ ▶ and *OK*, the keyboard's arrows and Enter, or by clicking or
+  pointing at them in the picture; *Menu* and *Title menu* go to the disc's menus from a title, and *Chapter ⏮ ⏭* move within
+  it. The button chosen is drawn in the disc's own highlight colours, also on discs whose buttons are invisible until chosen. A
+  disc whose menus cannot be played says so, and its titles and chapters stay in the list as before. Each key is a new rudolfd
+  request, `POST discs/key`, for the stream that is playing: rudolfd appends it as one line to a file of its own that the reader
+  reads as its standard input (no pipe or socket; the request stays in the narrow confinement, and the reader's own confinement
+  is unchanged). Adds libdvdnav (Debian's, about 90 KB) to the base layer, beside libdvdread: the disc reader adds 295 KB in all.
 - Oracle: **the fingerprinting protection's setting: Strict, and a site set to Off** (1.6.4 Part 17, item 5, the script's half).
   Each account keeps one setting for Oracle's protection, with its other site settings: Standard (the default), Strict or Off, and
   the sites set to Off. Strict also gives a site a blank canvas, a blank WebGL picture and silent audio when it reads them back, and

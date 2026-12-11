@@ -7,23 +7,25 @@
 // Checks: the drives and what is in them told (none, blank, data, no drive with rudolfd's why), a DVD's titles, chapters and sound
 // tracks named, its main title played (real WebM: the picture moves and is the test pattern, the sound decoded), the chapter,
 // sound and subtitles bar (each a new link from that point; step 3: the chosen subtitles drawn into the picture by the reader), ⏭ by chapters, Stop ends the reader, a protected DVD told and never played, an audio
-// CD's tracks by their CD-Text names played one after another, a disc taken out told, mediaDisc(dev), no page errors.
+// CD's tracks by their CD-Text names played one after another, a disc taken out told, mediaDisc(dev), no page errors;
+// (step 4) a disc with menus offers "Disc menu": the reader's play-menu stream, its buttons moved and chosen by the bar, the
+// keyboard and a click on the picture (each a discs/key for the playing link, which the stand-in appends to the reader's keys).
 //   node disc164pg_t.js [CHROME]        (port 8776; needs gcc, the libdvdread and FFmpeg headers, ffmpeg, dvdauthor, genisoimage)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
 const ROOT = path.join(__dirname, '../../..'), WWW = path.join(ROOT, 'iso/www'), PORT = 8776;
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 700) : '')) };
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'disc164pg-')), M = path.join(T, 'm'), RDR = path.join(T, 'discread');
 try { cp.execSync(`sh ${ROOT}/iso/qt/host/discmedia164.sh ${M}`, {stdio: 'pipe'}) } catch (e) { console.log('FAIL the discs could not be made: ' + e.stderr); process.exit(1) }
-try { cp.execSync(`gcc -O2 -o ${RDR} ${ROOT}/iso/sys/rudolf-discread.c $(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample libavfilter)`, {stdio: 'pipe'}) }
+try { cp.execSync(`gcc -O2 -o ${RDR} ${ROOT}/iso/sys/rudolf-discread.c $(pkg-config --cflags --libs dvdnav dvdread libavformat libavcodec libavutil libswresample libavfilter)`, {stdio: 'pipe'}) }
 catch (e) { console.log('FAIL the reader could not be built: ' + e.stderr); process.exit(1) }
 const CDENV = {RUDOLF_DISCREAD_TOC: fs.readFileSync(path.join(M, 'cd.toc'), 'utf8').trim(), RUDOLF_DISCREAD_CDTEXT: fs.readFileSync(path.join(M, 'cd.cdtext'), 'utf8').trim()};
 // what is in the drive: an image and its kind, as devplug tells it
 let DRIVES = [], WHY = '', GONE = false, SLOW = false;   // SLOW: a slow drive (the stream's first 256 KB, then nothing until the page lets it go)
-const IMG = {dvd: 'dvd.iso', css: 'css.iso', audio: 'cd.bin'};
+const IMG = {dvd: 'dvd.iso', css: 'css.iso', audio: 'cd.bin', menu: 'menu.iso'};
 const drive = (kind, img, label) => ({dev: 'sr0', model: 'hp DVD-RAM GH60L', usb: false, media: kind == 'none' ? '' : 'disc', kind, label: label || '', img});
-const reader = (args, img, out) => { const fd = fs.openSync(GONE ? '/dev/null' : path.join(M, IMG[img]), 'r');
+const reader = (args, img, out, keys) => { const fd = fs.openSync(GONE ? '/dev/null' : path.join(M, IMG[img]), 'r'), kf = keys ? fs.openSync(keys, 'r') : 'ignore';
   const env = Object.assign({}, process.env, {RUDOLF_DISCREAD_TEST: '1'}, img == 'audio' ? CDENV : {});
-  const p = cp.spawn(RDR, args, {stdio: ['ignore', out || 'pipe', 'pipe', fd], env}); fs.closeSync(fd); return p };
+  const p = cp.spawn(RDR, args, {stdio: [kf, out || 'pipe', 'pipe', fd], env}); fs.closeSync(fd); if (keys) fs.closeSync(kf); return p };
 const LINKS = {}, asked = [], RUNS = []; let nlink = 0;
 const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'), u = decodeURIComponent(u0), Q = new URLSearchParams(qs || '');
   let body = ''; q.on('data', d => body += d); q.on('end', () => {
@@ -39,14 +41,20 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'), u =
       return p.on('close', () => { let j; try { j = JSON.parse(o) } catch (e) { return J(409, {ok: false, error: 'the disc could not be read'}) } J(j.ok ? 200 : 409, j.ok ? j : {ok: false, error: j.why}) }) }
     if (u == '/api/discs/link' && q.method == 'POST') { const d = DRIVES.find(x => x.dev == Q.get('dev')); if (!d) return J(400, {ok: false, error: 'bad disc drive'});
       const id = (++nlink).toString(16).padStart(32, '0'), tr = Q.get('track');
+      if (Q.get('menu')) { if (Q.get('menu') != '1') return J(400, {ok: false, error: 'menu=1 alone'}); LINKS[id] = {img: d.img, args: ['play-menu'], type: 'video/webm', keys: path.join(T, id + '.k')}; asked.push('link menu=1'); return J(200, {ok: true, url: '/dsc/' + id, type: 'video/webm'}) }
       LINKS[id] = tr ? {img: d.img, args: ['play-cd', tr], type: 'audio/wav'} : {img: d.img, args: ['play-dvd', Q.get('title'), Q.get('chapter'), Q.get('audio'), Q.get('subs') || '0'], type: 'video/webm'};
       asked.push('link ' + (tr ? 'track=' + tr : `title=${Q.get('title')} chapter=${Q.get('chapter')} audio=${Q.get('audio')}` + (+Q.get('subs') ? ' subs=' + Q.get('subs') : ''))); return J(200, {ok: true, url: '/dsc/' + id, type: LINKS[id].type}) }
     if (u.startsWith('/dsc/')) { const L = LINKS[u.slice(5)], sock = q.socket; if (!L) { s.writeHead(404); return s.end() }
       if (q.headers.range && !/^bytes=0-/.test(q.headers.range)) { sock.end('HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); return }
       sock.write(`HTTP/1.1 200 OK\r\nContent-Type: ${L.type}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n`);
-      const run = {args: L.args.join(' '), done: false}; RUNS.push(run); const p = reader(L.args, L.img);
+      if (L.keys) fs.writeFileSync(L.keys, '');   // (as rudolfd: the key file made empty when the stream starts, the reader's standard input)
+      const run = {args: L.args.join(' '), done: false}; RUNS.push(run); const p = reader(L.args, L.img, undefined, L.keys);
       if (SLOW) { let n = 0; p.stdout.on('data', x => { if (n < 262144) { sock.write(x.subarray(0, 262144 - n)); n += x.length } if (n >= 262144) p.stdout.pause() }) } else p.stdout.pipe(sock);
       p.on('exit', () => { run.done = true }); p.on('close', () => sock.end()); sock.on('close', () => { try { p.kill(); p.stdout.destroy() } catch (e) {} }); sock.on('error', () => {}); return }
+    if (u == '/api/discs/key' && q.method == 'POST') { const L = LINKS[Q.get('link') || ''], k = Q.get('key') || '';
+      if (!/^(up|down|left|right|enter|menu|title|back|next|prev|click|hover)$/.test(k)) return J(400, {ok: false, error: 'bad key'});
+      if (!L || !L.keys || !fs.existsSync(L.keys)) return J(409, {ok: false, error: 'that disc is not playing from its menu'});
+      const xy = /^(click|hover)$/.test(k) ? ' ' + (Q.get('x') | 0) + ' ' + (Q.get('y') | 0) : ''; asked.push('key ' + k + xy); fs.appendFileSync(L.keys, k + xy + '\n'); return J(200, {ok: true}) }
     if (u.startsWith('/api/')) return J(200, {ok: true});
     s.writeHead(404); s.end() }) }).listen(PORT, '127.0.0.1');
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -124,9 +132,42 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await click('.pp'); GONE = true; await until(async () => (await text('.mp-note')).includes('could not be read'), 15000);
   ok('20. the disc taken out: "the disc could not be read (was it taken out?)", never silent', (await text('.mp-note')).includes('the disc could not be read (was it taken out?)'), await text('.mp-note')); GONE = false;
 
+  // ---- (step 4) a DVD's menus: menu.iso (a blue still menu; button 1 at 100,100 and button 2 at 100,260, 200x80 each in 720x480,
+  // invisible until highlighted in yellow; title 1 red, title 2 green, each back to the menu)
+  const at = (x, y) => q(`(()=>{const v=${inMP('video')};if(!v||!v.videoWidth)return '';const c=document.createElement('canvas');c.width=720;c.height=480;const g=c.getContext('2d');g.drawImage(v,0,0,720,480);
+    const [r,gg,b]=g.getImageData(${x},${y},1,1).data;return r>180&&gg>180&&b<100?'yellow':r>180&&gg<80&&b<80?'red':gg>100&&r<80&&b<80?'green':b>120&&r<80?'blue':'other'})()`);
+  const menuIs = (b1, b2, ms) => until(async () => await at(200, 140) == b1 && await at(200, 300) == b2, ms);
+  await openMP(); t = await view();
+  ok('M1. a DVD without menus of its own (HOMEMOVIE): no "Disc menu"', !(await q(`!!${inMP('.mp-dmenu')}`)), t);
+  DRIVES = [drive('dvd-video', 'menu', 'MENUDISC')]; asked.length = 0; await openMP(); t = await view();
+  ok('M2. a DVD with menus: "☰ Disc menu" beside Play', await q(`${inMP('.mp-dmenu')}?.textContent=='☰ Disc menu'`) && t.includes('▶ Play “MENUDISC”'), t);
+  await click('.mp-dmenu');
+  ok('M3. Disc menu: one link for the whole disc (menu=1), and the menu shows: blue, button 1 highlighted (yellow), button 2 not drawn', await until(async () => asked.includes('link menu=1'), 5000) && await menuIs('yellow', 'blue', 20000), [asked, await at(200, 140), await at(200, 300), await vstate()]);
+  ok('M4. the bar: the arrows, OK, Menu, Title menu and the chapters; no chapter or sound list', await q(`[...${inMP('.mp-discbar')}.querySelectorAll('.mp-dkey')].map(b=>b.dataset.key).join()=='up,down,left,right,enter,menu,title,prev,next'`) && !(await q(`!!${inMP('.mp-dch')}`)), await text('.mp-discbar'));
+  asked.length = 0; await q(`(()=>{const b=[...${inMP('.mp-discbar')}.querySelectorAll('.mp-dkey')].find(b=>b.dataset.key=='down');b.click();return 1})()`);
+  ok('M5. ▼ in the bar: discs/key down for the playing link, and button 2 is highlighted instead', await until(async () => asked.includes('key down'), 3000) && await menuIs('blue', 'yellow', 8000), [asked, await at(200, 140), await at(200, 300)]);
+  asked.length = 0; await q(`(()=>{const w=${MP};w.focus();w.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return 1})()`);
+  ok('M6. Enter on the keyboard: discs/key enter, and title 2 plays (green), in the same stream', await until(async () => asked.includes('key enter'), 3000) && await until(async () => await at(360, 240) == 'green', 8000) && asked.filter(a => a.startsWith('link')).length == 0, [asked, await at(360, 240)]);
+  ok('M7. at title 2\'s end the disc goes back to its menu', await menuIs('blue', 'yellow', 12000) || await menuIs('yellow', 'blue', 1000), [await at(200, 140), await at(200, 300)]);
+  asked.length = 0;
+  const box = await q(`(()=>{const v=${inMP('video')},r=v.getBoundingClientRect(),sc=Math.min(r.width/v.videoWidth,r.height/v.videoHeight),cw=v.videoWidth*sc,ch=v.videoHeight*sc;return {x:r.left+(r.width-cw)/2+cw*200/720,y:r.top+(r.height-ch)/2+ch*140/480}})()`);
+  await p.mouse.click(box.x, box.y);
+  const ck = () => asked.find(a => a.startsWith('key click'));
+  ok('M8. a click on button 1 in the picture: discs/key click at its place (thousandths, the letterbox left out), and title 1 plays (red)', await until(async () => !!ck(), 3000) && (([x, y]) => Math.abs(x - 278) <= 6 && Math.abs(y - 292) <= 6)(ck().split(' ').slice(2).map(Number)) && await until(async () => await at(360, 240) == 'red', 8000), [asked, await at(360, 240)]);
+  const live = RUNS.filter(r => !r.done).length; await click('.mstop');
+  ok('M9. Stop ends the menu stream\'s reader; a key after it is refused (409), never sent to another stream', live >= 1 && await until(async () => RUNS.every(r => r.done), 6000) && await q(`(async()=>{try{await rdPost('discs/key?link=${'0'.repeat(31)}1&key=up');return 'sent'}catch(e){return 'refused'}})()`) == 'refused', [live, RUNS]);
+
   // ---- a protected DVD
   DRIVES = [drive('dvd-video', 'css', 'MOVIE')]; asked.length = 0; await openMP(); t = await view();
-  ok('21. a protected DVD (CSS) told in words, with nothing to play and no link asked', t.includes('“MOVIE” is a protected DVD (CSS). Rudolf OS cannot play it yet') && !(await q(`!!${inMP('.mp-dmain')}`)) && !asked.some(a => a.startsWith('link')), [t, asked]);
+    ok('21. a protected DVD (CSS): the plain message (the Library\'s package named), nothing to play and no link asked', t.includes('This DVD is protected (CSS). Rudolf OS can get what it needs to play it: the Library’s “DVD playback (libdvdcss)” package.')
+    && !(await q(`!!${inMP('.mp-dmain')}`)) && !asked.some(a=>a.startsWith('link')), [t, asked]);
+  await click('.mp-dget'); await wait(300);
+  const pdlg = await q("(()=>{const o=document.querySelector('.dprot164');if(!o)return null;return{t:o.querySelector('h3').textContent,b:[...o.querySelectorAll('p')].map(p=>p.textContent),c:[...o.querySelectorAll('button')].map(b=>b.textContent)}})()");
+  ok('21b. "Get it" only names the package (DVD playback (libdvdcss)) and says it is not in the Library yet: nothing is fetched, no link asked', pdlg && /libdvdcss/.test(pdlg.t)
+    && pdlg.b.some(x => /“DVD playback \(libdvdcss\)”/.test(x)) && pdlg.b.some(x => /not in the Library yet/.test(x)) && pdlg.c.includes('Close') && !asked.length, [pdlg, asked]);
+  await q("(()=>{const o=document.querySelector('.dprot164');if(!o)return 0;o.querySelector('.dpt-c').click();return 1})()"); await wait(200);
+  ok('21c. ...Close leaves the Disc view as it was (the drive there with the message), never a blank window', !(await q("!!document.querySelector('.dprot164')"))
+    && (await text('.mp-dlist')).includes('(sr0)') && (await text('.mp-dlist')).includes('This DVD is protected (CSS)'), await text('.mp-dlist'));
 
   // ---- an audio CD
   DRIVES = [drive('audio', 'audio', '')]; asked.length = 0; await openMP(); t = await view();
