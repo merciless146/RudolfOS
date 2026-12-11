@@ -1991,6 +1991,24 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
      the package removes the built library, and protected discs go back to item 5's message.
    - **Checked in CI:** VideoLAN's current release builds with the bundle and passes the same byte-for-byte comparison with
      GCC. Only the CI job downloads it, and nothing from it is kept or published.
+   **Built, the system's half** (branch `disc164-dvdcss`, Claude, track H, 2026-12-11): `iso/sys/rudolf-dvdcss.c` (build,
+   remove, status, confine-test: fetched from `download.videolan.org` only, by the build's user (never root; at most 8 MB, five minutes), refused unless the pinned SHA-256; unpacked and built
+   as `dvdcssbuild` (954) in a network namespace with nothing in it, Landlock (its work folder; the bundle, tar and the loader
+   to read and run; the system's libraries to read) with TCP refused, a filter with no sockets, ptrace, namespaces, memfd_create or execveat (and none of x32's calls), every process of its user killed when it ends, limits on CPU, memory,
+   file size and processes; the result checked (a plain file of the build's user, an ELF shared library for this machine),
+   hashed, and written root:discread 0440 with its SHA-256 to `/persist/var/lib/rudolf/dvdcss/` (`/run/rudolf/dvdcss` on a
+   live start); the work folder emptied by its own user), `iso/sys/rudolf-dvdcss.h`; rpk's kind `dvdcss` (only
+   `rudolf-dvdcss`, Library or system key, never a developer's; PKGINFO's `dvdcss`, `dvdcss_sha256`, `glibc`, `arch`; only
+   PKGINFO, config.h, tcc/ (folders and plain files) and source/; installed only with `--dvdcss`, an administrator's, updates as
+   any package; never mounted at /pkg; `rpk dvdcss-export` checks the stored file again for the builder);
+   `iso/systools/tccbundle.sh` and `tccbundle.headers` (TinyCC `79ba990`, 152 headers, about 1.5 MB); `rudolf-discread`'s
+   `css_load` (before the confinement: the folder and files root's alone, no links, the bytes hashed and loaded from a sealed
+   memfd; `"dvdcss"` in `info`; libdvdread finds it by its soname, so nothing is opened after the confinement), DVD_READ_STRUCT
+   and DVD_AUTH allowed only with it loaded, and `css_lock()` refusing DVD_AUTH for good as soon as every title's key is got, right after the disc is opened and before any of its IFO tables is parsed (libdvdnav's own reader, for the menus, then finds the key exchange shut and libdvdcss finds the keys from the disc itself, slower to start). The builder
+   and its user are in the base layer through `adddiscread.sh` (about 45 KB). No rudolfd request changed. Tests:
+   `iso/qt/host/dvdcss164_t.sh` (29) and the Discs check's QEMU step g. **Next:** the Library's package and its CI check (the
+   pin taken from VideoLAN's own checksum file by that CI: this session could not reach VideoLAN), then rudolfd's
+   administrator-checked install request and the Media Player's "Get it" dialog doing the install.
 7. **Tests:** host tests for the disc kinds and the AutoPlay choice; a QEMU test with an emulated SATA drive holding media
    made in CI from scratch (FFmpeg test patterns authored with dvdauthor into an unencrypted DVD-Video ISO, and a generated
    CD-DA image): the drive appears, inserting and ejecting are seen, AutoPlay offers the right app, and both discs play on
