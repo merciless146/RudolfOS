@@ -5,6 +5,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **A pull request another one replaces ends its checks, and the replacement's start.** When a session redoes a pull
+  request on a fresh base ("Replaces #1221", "a copy of #1221 with main merged in", "Replaced by #1239"), the replaced one
+  stays open until the owner merges the copy, and its queued and running checks say nothing the copy does not: a new
+  workflow (`.github/workflows/pr-replaced-cancel.yml`, `iso/systools/replaced.py`) reads that wording from the open pull
+  requests' own titles and bodies, cancels their runs, and starts on the copy each check of those runs it does not already
+  have ("At most 40 a run; nothing that publishes is ever started"). A branch another open pull request still uses is kept,
+  closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
 - Settings › Update and recovery › System extensions: **Install from a file…**, on the page and Native (1.6.4 Part 2, item 1).
