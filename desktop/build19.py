@@ -70,6 +70,7 @@ mods.append('orasleep63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 4): Oracle frees
 mods.append('oratip63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 4): each of Oracle's tabs says its memory in its tooltip (after orasleep63.js: 💤)
 mods.append('viewsource63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 35): View page source (after oracle58.js and tabs26.js: the tab's session; page1() asks vsPage, browser() vsSource)
 mods.append('linkmenu64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 25): Oracle's right-click menu on a link, an image or a selection (after viewsource63.js: its menu asks oraCtxMenu first)
+mods.append('inspect64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 6, item 2): Inspect in Oracle, Settings › Developer's switch (after linkmenu64.js and tools56.js)
 mods.append('orapw63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 7, step 1): Oracle's own password manager (after oracle58.js and the other __oracleMenu ones)
 mods.append('extwin63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 7, steps 3 to 6): the Chromium window opened from Oracle, where extensions run (after oracle58.js, oraclosed61.js and orapw63.js: it adds to __oracleMenu and takes Lite's "Open in Chromium"; Settings › Oracle › Extensions)
 mods.append('wtint163.js')   # 1.6.3 (docs/plan-1.6.3.md Part 36): windows coloured by the theme (after accent56.js, whose Display Properties panel it adds to, and after a11y25.js's themeApply)
