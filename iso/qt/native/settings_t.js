@@ -916,6 +916,30 @@ async function checkDevs() {
     ok('Dv4. 📠 Open Scan: the Scan app asked of the shell', /open scan/.test(acts()), lines('act').slice(-3)) }
   { const bd = rect('body'); xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300}`); for (let i = 0; i < 30; i++) xdo('click 4'); await wait(500); await scrollTo('dvmouse1'); click(rect('dvmouse1')); await until(() => line('page') == 'mouse', 3000);
     ok('Dv5. The touchpad\'s Settings: Mouse and touchpad', line('page') == 'mouse', line('page')) }
+  // (1.6.4 Part 13, item 3) Start-up and Recovery, from GET fw/guard; the stand-in's answer is D/fwguard (same_rd.py)
+  const fw = o => fs.writeFileSync(path.join(D, 'fwguard'), JSON.stringify(Object.assign({ok: true, uefi: true, secureboot: 'on', mok: true,
+    firmware: {vendor: 'ASUS', version: '311', date: '01/01/2026', esrt: ''}, recovery: 'official',
+    guard: {ok: true, safe: true, lists: {}, files: [{name: 'shim.efi', revoked: false}, {name: 'recovery.efi', revoked: false}]}, update: null}, o || {})));
+  const fwCase = async (name, o, want, extra) => { natStop(); fw(o); natStart('devs', extra); await until(() => rect('body') && line('page') == 'devs', 20000); await wait(1800);
+    const acts = lines('act').join('\n'); ok(name, want.every(w => acts.includes(w)), acts.split('\n').filter(x => /fwguard|fw\/guard/.test(x)).slice(-6)) };
+  { mark = c0(); await fwCase('Dv6. Start-up and Recovery: its lines (Secure Boot on, the key enrolled, Recovery official, the files not revoked)',
+      {}, ['fwguard sb=on mok=enrolled recovery=official update=0', 'fwguard files=not revoked']);
+    ok('...asked of rudolfd: GET fw/guard', since().includes('GET fw/guard'), since()) }
+  await fwCase('Dv7. Secure Boot off: said, as rudolfd says it', {secureboot: 'off'}, ['fwguard sb=off']);
+  await fwCase('...and in Setup Mode', {secureboot: 'setup'}, ['fwguard sb=setup']);
+  await fwCase('Dv8. Rudolf OS\'s key gone: said (mok gone)', {mok: false}, ['fwguard sb=on mok=gone recovery=official update=0']);
+  await fwCase('Dv9. A start-up file the firmware\'s lists revoke: which one, and why', {guard: {ok: true, safe: false, lists: {}, files: [{name: 'shim.efi', revoked: true, why: ['its Authenticode SHA-256 is in the dbx']}]}},
+    ['fwguard files=revoked', 'fwguard revoked shim.efi its Authenticode SHA-256 is in the dbx']);
+  await fwCase('Dv10. A list that cannot be read: "cannot tell", never safe', {guard: {ok: true, safe: false, lists: {}, files: [{name: 'shim.efi', revoked: false}]}}, ['fwguard files=cannot tell']);
+  await fwCase('Dv11. The first start after a firmware update: the lines it found and did', {update: {at: 1765350000, from: 'ASUS 311 (01/01/2026)', to: 'ASUS 320 (02/02/2026)', lines: ['Put Rudolf OS\'s entry back in the firmware\'s boot order.']}},
+    ['fwguard sb=on mok=enrolled recovery=official update=1']);
+  { const f = path.join(D, 'DBXUpdate.bin'); fs.writeFileSync(f, Buffer.alloc(6000, 3));
+    fs.writeFileSync(path.join(D, 'fwcheck'), JSON.stringify({ok: true, kind: 'dbx', allowed: true, why: 'Rudolf OS, its boot menu and Recovery would still start after this update: nothing they start through is in it.', guard: null}));
+    await fwCase('Dv12. Check an update file…: rudolfd\'s why said (allowed)', {}, ['fwguard sb=on'], {RUDOLF_SET_PICK: f});
+    await scrollTo('fwgc'); click(rect('fwgc')); await until(() => /fwguard check kind/.test(lines('act').join('\n')), 6000);
+    const acts = lines('act').join('\n');
+    ok('...the request, its kind and its body', /POST \/api\/fw\/guard\/check dbx 200/.test(acts) && fs.readFileSync(path.join(D, 'fwcheck-kind'), 'utf8') == 'dbx' && fs.statSync(path.join(D, 'fwcheck-body')).size == 6000, acts.split('\n').filter(x => /fwguard|fw\/guard/.test(x)).slice(-6));
+    ok('...and what the page shows: "Allowed: <why>"', /fwguard check kind=dbx allowed=1/.test(acts), acts.split('\n').filter(x => /fwguard/.test(x)).slice(-4)) }
   natStop();
 }
 // ---- the memory at idle with a page open (System: Display is not native yet), against the web one's

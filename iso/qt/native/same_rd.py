@@ -149,6 +149,14 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send(404, 'not found', 'text/plain')
     def api(self, m, w, q, b):
         L = ls(); data = L['data']; s = session()
+        if w == 'fw/guard' and rd('fwguard') is not None:   # (1.6.4 Part 13, item 3: the firmware guard's answer, DIR/fwguard, the test's)
+            return self.send(200, rd('fwguard'))
+        if w == 'fw/guard/check' and m == 'POST':   # (the update file in the body; DIR/fwcheck: the answer, DIR/fwcheck-body: what was sent)
+            with LOCK: open(os.path.join(D, 'fwcheck-body'), 'wb').write(b); open(os.path.join(D, 'fwcheck-kind'), 'w').write(q.replace('kind=', ''))
+            a = rd('fwcheck')
+            if a is None: a = json.dumps({'ok': True, 'kind': q.replace('kind=', ''), 'allowed': True,
+                'why': 'Rudolf OS, its boot menu and Recovery would still start after this update: nothing they start through is in it.', 'guard': None}).encode()
+            return self.send(200, a)
         if (w == 'home' or w.startswith('home/')) and rd('diskhome') is not None:   # (1.6.3 Part 8, item 4: DIR/diskhome: the accounts' homes on the disk)
             r = disk_home(self, m, w, q, b)
             if r is not False: return r
