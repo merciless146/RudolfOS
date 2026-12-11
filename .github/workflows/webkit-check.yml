@@ -1,3 +1,6 @@
+# 1.6.4 (docs/plan-1.6.4.md Part 6, item 3): each of Oracle's tabs says its memory in its tooltip in Lite too
+# (iso/qt/webkit/oratip164_ci.py: the real page in rudolf-webkit, the mouse rested on a tab, the line checked against the
+# WebKit page processes' own memory).
 # Rudolf OS 1.5.7: a check of the Lite desktop engine on the release machine's Ubuntu 24.04, made when its files change
 # (or by hand): rudolf-webkit builds against WebKitGTK 4.1, systools/addwebkit.sh gathers what it needs (into an empty
 # tree, so the size is the most it can add), and the desktop page (the browser build) opens in it on a virtual screen
@@ -108,6 +111,12 @@ jobs:
           export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
           python3 iso/qt/webkit/tabsfs61_ci.py ./rudolf-webkit | tee tabsfs-result.txt; r=${PIPESTATUS[0]}
           echo "::notice title=Lite tabs - full screen, five tabs::$(tail -1 tabsfs-result.txt) — $(grep -E '^FAIL|^memory' tabsfs-result.txt | tr '\n' '|' | sed 's/::/: /g')"; exit $r
+      - name: Each tab's memory in its tooltip in Lite (1.6.4, plan Part 6 item 3)
+        run: |
+          pgrep Xvfb >/dev/null || { Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 & sleep 1; }
+          export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 HOME=$RUNNER_TEMP/home5; mkdir -p $HOME
+          python3 iso/qt/webkit/oratip164_ci.py ./rudolf-webkit | tee oratip164-result.txt; r=${PIPESTATUS[0]}
+          echo "::notice title=Lite tab tooltip::$(tail -1 oratip164-result.txt) — $(grep -E '^FAIL' oratip164-result.txt | tr '\n' '|' | sed 's/::/: /g')"; exit $r
       - name: The lock and sign-in screens and the shutting-down screen in Lite (1.6.1)
         run: |
           export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
@@ -141,7 +150,7 @@ jobs:
       - name: "The Media Player's Disc view in WebKit (1.6.4 Part 18): Lite and Native's one-app page, the reader's streams played"
         if: ${{ !cancelled() }}
         run: |
-          sudo apt-get install -y -qq libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev ffmpeg dvdauthor genisoimage >/dev/null
+          sudo apt-get install -y -qq libdvdread-dev libdvdnav-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev ffmpeg dvdauthor genisoimage >/dev/null
           export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
           python3 iso/qt/webkit/disc164_ci.py ./rudolf-webkit | tee disc-result.txt; r=${PIPESTATUS[0]}
           echo "::notice title=Discs in WebKit::$(tail -1 disc-result.txt) — $(grep -E '^FAIL' disc-result.txt | tr '\n' '|' | sed 's/::/: /g')"; exit $r

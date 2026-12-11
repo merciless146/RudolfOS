@@ -63,6 +63,7 @@ DEPS = {  # what a script asks for -> the package that provides it (None: glibc'
  'pkg-config cairo': 'libcairo2-dev',          # (1.6.4 Part 24: rudolf-cursor, mkrootfs.sh)
  'pkg-config webkit2gtk-4.1': 'libwebkit2gtk-4.1-dev',
  'pkg-config dvdread': 'libdvdread-dev',       # (1.6.4 Part 18, item 4: rudolf-discread)
+ 'pkg-config dvdnav': 'libdvdnav-dev',         # (1.6.4 Part 18 step 4: the reader's menus)
  'pkg-config libavformat': 'libavformat-dev',
  'pkg-config libavcodec': 'libavcodec-dev',
  'pkg-config libavutil': 'libavutil-dev',

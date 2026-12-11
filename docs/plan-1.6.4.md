@@ -686,6 +686,16 @@ Chromium on the Chromium desktop and on Native (its own Chromium, 1.6.3 Part 4),
      the network, and never for the desktop's own page (that stays with the Developer Console and the existing setting).
      First step: confirm how DevTools' front end can be opened for a guest's target over the pipe (Target.attachToTarget and
      DevTools' bundled front end in a window rudolf-launch makes), on GitHub's runner before anything is built.
+     **First step done (2026-12-10, PR #1233):** `Target.openDevTools({targetId})` over the pipe, for the tab's own "webview"
+     target, opens DevTools' bundled front end in a window of its own showing that tab's page (Chromium 158, Playwright's and the
+     snap's). Which target is the tab: the shell puts a new random word into the tab's page, in the shell's own isolated world
+     (named isolated-app://SHELL-ID; the page's scripts can neither see nor set it), and calls `rudolfInspect(word)`, a binding
+     rudolf-launch gives the shell windows alone; rudolf-launch attaches to that window's tabs (webview targets whose parent is it,
+     never the desktop's page) for a moment and opens the tools for the one whose shell world holds the word. A word is used once.
+     **Status: Chromium's half built, PR #1233** (iso/sys/rudolf-launch.c, iso/shell/shell.js op "inspect", desktop/inspect64.js,
+     Settings › Developer's switch on the page and in the native Settings; tests iso/qt/host/inspect164_t.js on both ways of
+     rudolf-launch, iso/qt/shell2/inspect164pg_t.js; inspect164-check.yml). The switch is the account's (the page's settings, as the
+     Developer Console's beside it). **Lite's half is next** (rudolf-webkit; until then Lite's caps have no "inspect" and offer none).
    - **Lite (WebKit):** enable-developer-extras only on Oracle's site views (rudolf-webkit.c keeps it off for the desktop's page and
      every other view), and webkit_web_inspector_show for the tab, in its own window.
    - Tests: with the switch off, F12 and Ctrl+Shift+I do nothing on a website and the menu has no Inspect; on, the tools open for
@@ -700,7 +710,15 @@ Chromium on the Chromium desktop and on Native (its own Chromium, 1.6.3 Part 4),
    passes it on as "oframes") and on Lite (the page processes together), and to fix whatever differs there. Its tests
    (oratip63_t.js 24/24) use a stand-in rudolfd; this item adds one with Oracle's own Chromium, real tabs and rudolfd's real
    reply, end to end, so a break between them on Native is caught. (Small; Freebuff may take the test, Claude any fix in
-   rudolf-launch or rudolfd.)
+   rudolf-launch or rudolfd.) **Lite's test, 2026-12-10 (Freebuff):** `iso/qt/webkit/oratip164_ci.py`, in the Lite engine
+   check: the real page in rudolf-webkit, the mouse rested on a real tab, the tooltip's line read and checked — that it says
+   Lite's way that WebKit does not tell which of its page processes shows which tab, that the number of page processes is
+   the real one, and that their memory together is theirs — then hidden when the mouse leaves.
+   **Native's test, 2026-12-10 (Freebuff):** `iso/qt/native/oracle_native_t.sh`'s case 4p opens a real
+   site in Oracle's tab, rests the mouse on it and reads the tooltip; `/api/processes` is answered by the daemon's own code
+   (`iso/qt/host/fixtures/procs164.c`, compiled from `rudolfd.c`, its `oframes` and all) and the measurement is
+   rudolf-launch's trace of Oracle's own Chromium's tabs. Its result on the runner and the fault it found, if it found one,
+   are in the PR.
 - **Weight:** 0 MB (Chromium's DevTools front end and WebKit's inspector are in the engines already; View source is a page);
   nothing at idle, nothing until it is used.
 - **The owner's checklist:** Ctrl+U on a page (and a Tor window's page, which still loads through Tor); with "Developer tools for
@@ -1036,6 +1054,20 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
      Windows programs) with its folders from `debian/winefolders`, Add a folder… (the file picker, read or read and write) and
      Remove calling `debian/winefolder`, and the switch (`do=on|off`), on the page and the native Settings; then
      `winapi.py --update`.
+     **Built** (2026-12-10, the scheduled task's track D; branch `winefolders164-row`; built by Claude in Freebuff's place, the owner
+     2026-12-07): `desktop/winefold64.js`, a section "Windows programs' folders" after Linux (Debian 13) while Wine is installed: what the
+     walls do (and, with no Landlock, that Windows programs do not start while it is on); "Keep each Windows program to its own folders"
+     (`do=on|off`); each Windows program (a launcher Wine made: its id "u-" and `wine/...` in hex) with "Its Wine folder only." or its
+     count and *Add a folder…*, then each folder given ("Documents\Games, to read and change") with *Remove*; a program of the list no
+     longer installed after them, its folders removable. *Add a folder…*: File Explorer chooses a folder (`explorerPick`'s new
+     `o.folder`: only folders shown, "Choose this folder" takes the one chosen in the list or the one open; only the account's own
+     folders as they are on the disk), then "To read its files" (first) or "To read and change its files", sent as Linux names it
+     (`/home/rudolf/...`); rudolf-debian's refusal is said in the window. Native: `settings_apps.c` `wf_sec` draws the same section
+     (Remove and the switch there; *Add a folder…* is the page's window in a page of one action, `storgo wfadd ID`, and the list is read
+     again until the folder appears). `winapi.py --update` added `debian/winefolder(s)` to the page's and the native apps' lists (the
+     page's calls would otherwise have been refused). Drives (`/media/...`) are not offered yet: the chooser greys them for a program
+     outside the page. Tests: `iso/qt/shell2/winefold164_t.js` 19/19 (winecage-check.yml's page job); `settings_t.js` apps light and
+     dark against Chromium (all under the limit, 0.5-1.1 %), Search, Ap11-Ap13. Lite runs the same page.
 - **Who:** Claude writes patch 0001 and its test and does item 4 (a signed package installing system software); Freebuff
   builds item 2's workflow (Claude reviews it); the Library package and its page, Freebuff with Claude's review.
 - **The owner's checklist:** with `ship5.dat` restored from `ship5.dat.orig`, Starport GE's titles upright with Rudolf's Wine
@@ -1860,12 +1892,38 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    format (a disc whose cells change size). Measured here: combing 50 → 1 on an interlaced title; about 1% of a core more.
    libavfilter was already in the image (GStreamer's libav plug-in). Tests: `discread164_t.sh` A11-A14, D3b, E9 (37), the
    discs made by `discmedia164.sh` now with spumux's subtitles (one forced) and an interlaced title 2; `disc164pg_t.js` 11-11c
-   (the subtitle seen in Chromium's `<video>`, 33); `disc164_ci.py` 4 (the choice on Lite and Native, 16). **Step 4 next:** the
-   disc's menus through libdvdnav where it allows. A menu needs the page's button presses to reach the reader while it plays
-   (today the reader only writes the stream): a new rudolfd request to a running reader, reviewed as a request change (its
-   lists, its confinement), and libdvdnav (Debian's, ~120 KB) in the base layer.
+   (the subtitle seen in Chromium's `<video>`, 33); `disc164_ci.py` 4 (the choice on Lite and Native, 16). **Step 4 built** (branch
+   `disc164-menus`, track H, 2026-12-10; the bar's keys built by Claude in Freebuff's place): `play-menu`, the disc played from its
+   start through libdvdnav (its first-play program, menus, button commands, titles, the menu again), as one WebM stream in
+   segments (a still, a jump, another title set or a break in the disc's clock ends one; each is demuxed afresh and placed where the
+   last ended). A still is held in real time (its picture five times a second with silence; the stream never more than 1 s ahead
+   of the clock), with EBML Void padding between clusters while it lasts (Chromium's loader waits for 32 KB blocks; a still's frames
+   are a few hundred bytes). The menu's sub-picture is decoded by the reader itself, every length and offset checked (FFmpeg's dvdsub
+   drops a sub-picture whose pixels are all transparent, as menus whose buttons show only when chosen are), and the chosen button
+   drawn in its PCI highlight colours. The keys: rudolfd's new **`POST discs/key?link=ID&key=K[&x=&y=]`** (up, down, left, right,
+   enter, menu, title, back, next, prev; click and hover with thousandths of the picture), appended as one line to `RUN/dsc/ID.k`,
+   a file of rudolfd's own that `/dsc/ID` makes when a menu stream starts, hands the reader read-only as its standard input
+   (through rudolf-rootd and the drives helper's `disc-read DEV play-menu`), and removes when the stream ends: no pipe, socket or
+   other kind of file, so `discs/key` is narrow as `discs/*` is (confinepure.py unchanged), in the page's window list (winapi.py);
+   409 when the link is not playing, 429 past 64 KB of keys. The reader's own confinement is unchanged (it reads descriptor 0 with
+   read, already allowed; libdvdnav opens nothing: the same one name as libdvdread). A key that moves the disc drops what the
+   segment still holds of the old place; Menu goes by the segment shown, since libdvdnav reads ahead of it. A disc libdvdnav cannot
+   play (not a DVD, no picture, its navigation going round without one for 10 s) stops with the reason, and the titles and chapters
+   stay. Info says `"menus"`. Adds libdvdnav (Debian's libdvdnav4, about 90 KB) to the base layer: 295 KB with the reader and
+   libdvdread (adddiscread.sh's 1 MB budget). Tests: `discread164_t.sh` A15-A20, D5, E10-E12 (47; `menu.iso` from `discmedia164.sh`:
+   a still menu whose two buttons are invisible until highlighted, two titles that return to it), `disc164pg_t.js` M1-M9
+   (Chromium, 42), `webkit/disc164_ci.py` 9-11 (Lite and Native, 22), the Discs check's QEMU step g with libdvdnav (`play-menu` on
+   the emulated drive, confined). Real menus of a store-bought DVD (motion menus, several title sets, region checks) wait on the
+   HP desktop (Stage B item 11).
 5. **An encrypted disc without the package:** a plain message ("This DVD is protected (CSS). Rudolf OS can get what it
    needs to play it: …") that offers item 6. Never a crash, a blank window or a silent failure.
+   **Built** (branch `fb-disc164-protected`, PR #1210, Freebuff, 2026-12-10): `desktop/disc64.js` says “This DVD is protected (CSS).
+   Rudolf OS can get what it needs to play it: the Library’s “DVD playback (libdvdcss)” package.” beside the drive, and
+   offers **Get it**, a small dialog (`discProtectedDlg`) that names that package and says it is not in the Library yet —
+   nothing is fetched, installed or linked, and the disc is never played as noise. Close leaves the Disc view as it was, a
+   disc that cannot be read still says rudolfd's reason, and an ordinary DVD is untouched. No new request. Tests:
+   `iso/qt/shell2/disc164prot_t.js` (new: a stand-in rudolfd answering `protected:true`, 12) and `disc164pg_t.js` case 21
+   (the real reader's `css.iso`, its wording updated).
 6. **"DVD playback (libdvdcss)" in the Library, Debian's way (Claude: security-critical):**
    - **The package** is signed by the Library like any other, and holds no CSS code: TinyCC's bundle above (built in CI
      from TinyCC's source and the image's own glibc headers, so they match), the libdvdcss version to fetch, the
@@ -2014,7 +2072,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 10. **Part 10, items 2 to 4** -- the ⋮ on Rudolf's bar for apps with a bar of their own, its switch remembered per app
    (Freebuff; Claude reviews where the choice is kept). Item 1 (Oracle's one bar) is 1.6.3's Part 31. **Built** (branch `onebar164`,
    by Claude in Freebuff's place, the owner 2026-12-07).
-11. **Part 6, item 2** -- Inspect (Claude), once its first step shows how Chromium's DevTools opens for a tab. Item 1
+11. **Part 6, item 2** -- Inspect (Claude), once its first step shows how Chromium's DevTools opens for a tab (done; Chromium's
+   half: PR #1233; Lite's next). Item 1
    (View source) is 1.6.3's Part 35; item 3 was built in 1.6.3.
 12. **Part 15, item 1** -- the compositor's measure in QEMU first (Claude); items 2 to 6 only after the Vivobook and ThinkPad
    measure (Stage B) says go. **The prototype and its measure built** (branch `comp164-measure`, track C): under Xvfb and in QEMU; the owner's measure
@@ -2064,7 +2123,9 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
 11. **Part 18** -- the HP desktop's drive: a data disc, a music CD, a home-made DVD, then the libdvdcss package and a
     store-bought DVD. First (item 1, once a beta has it): whether `/dev/sr0` is there after the firmware's setup (F10: Storage ›
     Device Configuration, Security › Device Security) and the cables are checked, and what `GET discs` says (its `ports` and
-    `why`) if it is still not.
+    `why`) if it is still not. Step 4 (the disc's menus): a DVD with menus played with *☰ Disc menu*: its menu shown, a button chosen with the
+    arrows, Enter and a click; Menu from a title back to the menu; a home-made DVD with a menu (DVD Flick's or dvdauthor's) and,
+    once the package exists, a store-bought DVD's (its motion menu, its warnings before the menu).
 12. **Part 19, item 5** -- sound after cold starts on the HP desktop, the Dell, the ThinkPad and the Vivobook, the start-up time as
     before, and the system report from any start without sound.
 

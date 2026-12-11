@@ -5,7 +5,10 @@
    and the confined reader (rudolf-discread) writes the stream into it, a DVD's title as WebM (VP8, Opus), a CD's track as WAV,
    which Chromium's and WebKit's own <video> and <audio> play: the same page on the three engines (Native shows it as the
    Media Player's own page). Nothing here opens the drive or reads the disc: rudolfd's discs, discs/info and discs/link only.
-   A protected DVD (CSS) is told in words, never played as noise (item 5 offers its package once item 6 exists). */
+   A protected DVD (CSS) is told in words, never played as noise (item 5 offers its package once item 6 exists).
+   Step 4: a DVD with menus of its own also offers "Disc menu": the whole disc played from its start, as a player plays it
+   (libdvdnav in the reader), its buttons chosen with the bar's arrows and OK, the keyboard's arrows and Enter, or by clicking
+   or pointing at them in the picture; each is a key the page sends rudolfd (POST discs/key) for the stream that is playing. */
 const DISC_LANG={en:'English',fr:'French',de:'German',es:'Spanish',it:'Italian',pt:'Portuguese',nl:'Dutch',sv:'Swedish',da:'Danish',no:'Norwegian',fi:'Finnish',pl:'Polish',cs:'Czech',hu:'Hungarian',ru:'Russian',el:'Greek',tr:'Turkish',ja:'Japanese',zh:'Chinese',ko:'Korean',ar:'Arabic',he:'Hebrew',hi:'Hindi'};
 const discLang=c=>c&&/^[a-z]{2}$/.test(c)?DISC_LANG[c]||c.toUpperCase():'';
 const discTime=s=>{s=Math.max(0,Math.round(+s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),c=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(c).padStart(2,'0')};
@@ -14,7 +17,7 @@ const discAudio=a=>{const ch=a.channels==1?'mono':a.channels==2?'stereo':a.chann
 const discOkDev=d=>typeof d=='string'&&/^sr\d{1,2}$/.test(d);
 /* the stream's address: /dsc/ and 32 hex digits, nothing else */
 async function discLink(dev,o){if(!discOkDev(dev))throw new Error('That is not a disc drive.');
- const q=o.track?'dev='+dev+'&track='+(o.track|0):'dev='+dev+'&title='+(o.title|0)+'&chapter='+(o.chapter|0||1)+'&audio='+(o.audio|0)+'&subs='+(o.subs|0);
+ const q=o.menu?'dev='+dev+'&menu=1':o.track?'dev='+dev+'&track='+(o.track|0):'dev='+dev+'&title='+(o.title|0)+'&chapter='+(o.chapter|0||1)+'&audio='+(o.audio|0)+'&subs='+(o.subs|0);
  const j=await rdPost('discs/link?'+q);if(!j||!/^\/dsc\/[0-9a-f]{32}$/.test(j.url))throw new Error('rudolfd gave no link to the disc.');return j.url}
 /* a DVD's title as a playlist item: from a chapter, with a sound track; ⏭ and ⏮ move by chapters */
 function discTitleItem(dev,label,t,chapter,audio){const it={kind:'video',local:true,live:true,seconds:+t.seconds||0,chapters:Math.max(1,t.chapters|0),
@@ -28,7 +31,7 @@ function discTrackItem(dev,info,t){const nm=t.title||'Track '+t.n,by=t.performer
 function discBar(W,it){const main=W.body.querySelector('.mp-main');if(!main)return;let b=main.querySelector('.mp-discbar');
  if(!it||!it.disc||it.disc.track){if(b)b.remove();return}
  if(!b){b=document.createElement('div');b.className='mp-discbar';main.insertBefore(b,main.querySelector('.mp-bar'))}
- b.replaceChildren();const lab=(t,sel)=>{const l=document.createElement('label');l.append(t+' ',sel);b.appendChild(l);return sel};
+ b.replaceChildren();if(it.disc.menu)return discMenuBar(W,it,b);const lab=(t,sel)=>{const l=document.createElement('label');l.append(t+' ',sel);b.appendChild(l);return sel};
  const ch=document.createElement('select');ch.className='mp-dch';ch.title='Chapter';for(let c=1;c<=it.chapters&&c<=999;c++){const o=document.createElement('option');o.value=c;o.textContent=String(c);ch.appendChild(o)}ch.value=it.disc.chapter;
  lab('Chapter',ch).onchange=()=>{const L=W.mediaList(),i=L.indexOf(it);if(i<0)return;it.disc.chapter=+ch.value;it.got=0;W.mediaPlay(i)};
  if(it.audios.length>1){const au=document.createElement('select');au.className='mp-dau';au.title='Sound track';it.audios.forEach(a=>{const o=document.createElement('option');o.value=a.n;o.textContent=discAudio(a);au.appendChild(o)});au.value=it.disc.audio||it.audios[0].n;
@@ -37,6 +40,14 @@ function discBar(W,it){const main=W.body.querySelector('.mp-main');if(!main)retu
   const o0=document.createElement('option');o0.value=0;o0.textContent='Off';sb.appendChild(o0);
   it.subs.forEach(s=>{const o=document.createElement('option');o.value=s.n;o.textContent=discLang(s.lang)||'Subtitles '+s.n;sb.appendChild(o)});sb.value=it.disc.subs|0;
   lab('Subtitles',sb).onchange=()=>{const L=W.mediaList(),i=L.indexOf(it);if(i<0)return;it.disc.subs=+sb.value;it.got=0;W.mediaPlay(i)}}}
+/* a protected DVD (CSS): "Get it" names the Library's package, and nothing else — the package itself is item 6 (Claude's), not
+   built yet, so there is nothing here to fetch or install, and the disc is never played as noise */
+function discProtectedDlg(label){const o=document.createElement('div');o.className='rmodal dprot164';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-labelledby','dpt');
+ o.innerHTML=ttUi`<div class='rmbox' style='max-width:470px'><h3 id='dpt'>💿 DVD playback (libdvdcss)</h3><p class='msg dpt-a'></p><p class='msg dpt-b'></p><div class='rmrow'><button class='n dpt-c' aria-label='Close'>Close</button></div></div>`;
+ o.querySelector('.dpt-a').textContent='“'+(label||'This DVD')+'” is protected (CSS). The Library’s package “DVD playback (libdvdcss)” adds what Rudolf OS needs to play protected DVDs.';
+ o.querySelector('.dpt-b').textContent='The package is not in the Library yet. When it is, it is installed from Settings › Apps, and the disc plays in this Disc view.';
+ const close=()=>o.remove();o.querySelector('.dpt-c').onclick=close;o.onkeydown=e=>{if(e.key=='Escape'){e.stopPropagation();close()}};
+ document.body.appendChild(o);try{o.querySelector('.dpt-c').focus()}catch(e){}return o}
 /* the Disc view: every drive, what is in it, and what can be played */
 async function discView(W,want){const old=W.body.querySelector('.mp-discs');if(old)old.remove();
  const d=document.createElement('div');d.className='dlg mp-discs';d.innerHTML=ttUi`<div><b>💿 Discs</b><div class="mp-pick mp-dlist"><p class="mp-dwait">Looking at the drives…</p></div><div style="text-align:right;margin-top:12px"><button class="mp-dre">Look again</button> <button class="c">Close</button></div></div>`;
@@ -59,11 +70,15 @@ async function discView(W,want){const old=W.body.querySelector('.mp-discs');if(o
   let info;try{info=await rd('discs/info?dev='+dr.dev)}catch(e){wait.remove();box.append(para('The disc could not be read: '+e.message,'mp-dbad'));continue}
   wait.remove();
   if(info.kind=='dvd-video'){const label=dr.label||'DVD';
-   if(info.protected){box.append(para('“'+label+'” is a protected DVD (CSS). Rudolf OS cannot play it yet: what it needs to play protected DVDs comes as a package of its own, in a later update.','mp-dprot'));continue}
+   /* (1.6.4 Part 18, item 5: a protected DVD told in plain words, with the Library's package named; never a crash, a blank
+      window or a silent failure) */
+   if(info.protected){const m=para('','mp-dprot');m.textContent='This DVD is protected (CSS). Rudolf OS can get what it needs to play it: the Library’s “DVD playback (libdvdcss)” package.';box.appendChild(m);
+    const gb=document.createElement('button');gb.className='mp-dget';gb.textContent='Get it';gb.title='What plays a protected DVD';gb.onclick=()=>discProtectedDlg(label);box.appendChild(gb);continue}
    const ts=(info.titles||[]).filter(t=>t&&t.n>=1&&t.n<=99&&+t.seconds>0);if(!ts.length){box.append(para('This DVD has no title to play.'));continue}
    const main=ts.find(t=>t.n==info.main)||ts[0];
    const mb=document.createElement('button');mb.className='mp-dmain';mb.textContent='▶ Play “'+label+'”';mb.title='The main title: Title '+main.n+' ('+discTime(main.seconds)+')';
    mb.onclick=()=>{d.remove();W.mediaAdd([discTitleItem(dr.dev,label,main,1,0)])};box.appendChild(mb);
+   if(info.menus)discMenuOffer(W,d,box,dr.dev,label);
    ts.forEach(t=>{const au=(t.audio||[]).map(discAudio).join(' · ');
     box.appendChild(row(t.n==main.n?'★':'🎞️','Title '+t.n+' — '+discTime(t.seconds),(t.chapters>1?t.chapters+' chapters':'1 chapter')+(au?' · '+au:'')+(t.subs&&t.subs.length?' · subtitles: '+t.subs.map(s=>discLang(s.lang)||s.n).join(', '):''),()=>{d.remove();W.mediaAdd([discTitleItem(dr.dev,label,t,1,0)])}))})}
   else if(info.kind=='audio'){const ts=(info.tracks||[]).filter(t=>t&&t.n>=1&&t.n<=99);if(!ts.length){box.append(para('This CD has no track to play.'));continue}
@@ -81,3 +96,27 @@ async function discView(W,want){const old=W.body.querySelector('.mp-discs');if(o
   if(add&&typeof RD!='undefined'&&RD&&!add.querySelector('.odisc')){const b=document.createElement('button');b.className='odisc';b.textContent='💿 Disc';b.title='Play a DVD or an audio CD';b.onclick=()=>discView(W);add.insertBefore(b,add.querySelector('.mclr'))}
   W.onNow=it=>discBar(W,it);if(dv)discView(W,dv)}catch(e){console.warn(e)}return W}})();
 function mediaDisc(dev){return media({disc:dev})}
+/* ---- step 4: the disc's menus ---- */
+/* the "Disc menu" button beside Play */
+function discMenuOffer(W,d,box,dev,label){const b=document.createElement('button');b.className='mp-dmenu';b.textContent='☰ Disc menu';b.title='Play “'+label+'” from its start, with its own menus';
+ b.onclick=()=>{d.remove();W.mediaAdd([discMenuItem(dev,label)])};box.appendChild(b)}
+function discMenuItem(dev,label){const it={kind:'video',local:true,live:true,seconds:0,disc:{dev,menu:1},name:(label||'DVD')+' — Disc menu'};it.resolve=()=>discLink(dev,it.disc);return it}
+/* a key for the menu stream that is playing (its link: the item's /dsc/ID); x and y in thousandths of the picture */
+function discKey(it,k,x,y){if(!it||!it.disc||!it.disc.menu||!/^\/dsc\/[0-9a-f]{32}$/.test(it.src||''))return Promise.resolve(null);
+ return rdPost('discs/key?link='+it.src.slice(5)+'&key='+k+(x!=null?'&x='+x+'&y='+y:'')).catch(e=>{console.warn(e);return null})}
+/* where in the picture (thousandths) a point on the <video> is, its letterbox left out; null outside the picture */
+function discPoint(v,e){const r=v.getBoundingClientRect(),vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh||!r.width||!r.height)return null;
+ const sc=Math.min(r.width/vw,r.height/vh),cw=vw*sc,ch=vh*sc,fx=(e.clientX-r.left-(r.width-cw)/2)/cw,fy=(e.clientY-r.top-(r.height-ch)/2)/ch;
+ return fx<0||fx>1||fy<0||fy>1?null:[Math.round(fx*1000),Math.round(fy*1000)]}
+/* the bar while the disc plays from its menu: the arrows and OK, Menu, Title menu, the chapters; the keyboard and the picture */
+function discMenuBar(W,it,b){const btn=(t,k,tip)=>{const x=document.createElement('button');x.className='mp-dkey';x.dataset.key=k;x.textContent=t;x.title=tip;x.onclick=()=>discKey(it,k);b.appendChild(x);return x};
+ btn('▲','up','Up');btn('▼','down','Down');btn('◀','left','Left');btn('▶','right','Right');btn('OK','enter','Choose the highlighted button (Enter)');
+ btn('Menu','menu','The disc\'s menu (from a menu: back to where the disc was)');btn('Title menu','title','The disc\'s title menu');btn('⏮ Chapter','prev','The chapter before');btn('Chapter ⏭','next','The next chapter');
+ if(W.__discKeys)return;W.__discKeys=1;
+ const cur=()=>{const v=W.body.querySelector('video.mp-video'),L=W.mediaList();return{v,it:L.find(x=>x.disc&&x.disc.menu&&v&&x.src&&v.getAttribute('src')==x.src)}};
+ const K={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'enter'};
+ if(!W.el.hasAttribute('tabindex'))W.el.tabIndex=-1;
+ W.el.addEventListener('keydown',e=>{const k=K[e.key];if(!k||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)||e.target.tagName=='BUTTON'&&k=='enter')return;const c=cur();if(!c.it)return;e.preventDefault();e.stopPropagation();discKey(c.it,k)},true);
+ let lastH=0,lastP='';
+ W.body.addEventListener('click',e=>{const c=cur();if(!c.it||e.target!==c.v)return;W.el.focus({preventScroll:true});const p=discPoint(c.v,e);if(p){e.preventDefault();discKey(c.it,'click',p[0],p[1])}},true);
+ W.body.addEventListener('mousemove',e=>{const c=cur();if(!c.it||e.target!==c.v)return;const t=Date.now();if(t-lastH<150)return;const p=discPoint(c.v,e);if(!p)return;const s=p.join();if(s==lastP)return;lastH=t;lastP=s;discKey(c.it,'hover',p[0],p[1])})}

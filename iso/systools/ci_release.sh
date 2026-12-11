@@ -238,7 +238,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): what is on a drive, read only (the GPT, free areas, an EFI system partition's room)
 	gcc -O2 $HARD -o "$B/rudolf-gpt" sys/rudolf-gpt.c
 	# 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): the confined DVD and CD reader (put in the base layer by adddiscread.sh below)
-	gcc -O2 $HARD -o "$B/rudolf-discread" sys/rudolf-discread.c $(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample libavfilter) || { echo "the disc reader needs libdvdread's and FFmpeg's headers (apt-get install libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev)"; exit 1; }
+	gcc -O2 $HARD -o "$B/rudolf-discread" sys/rudolf-discread.c $(pkg-config --cflags --libs dvdnav dvdread libavformat libavcodec libavutil libswresample libavfilter) || { echo "the disc reader needs libdvdread's, libdvdnav's and FFmpeg's headers (apt-get install libdvdread-dev libdvdnav-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev)"; exit 1; }
 	gcc -O2 $HARD -o "$B/rudolf-sbguard" sys/rudolf-sbguard.c -lcrypto   # (1.6.4 Part 13, item 3: would a revocation stop the start? read-only; parses as nobody)
 	gcc -O2 $HARD -o "$B/rudolf-gptadd" sys/rudolf-gptadd.c   # (1.6.3 Part 12 item 3: the install-beside table writer; root only, nothing calls it yet)
 	# 1.2.9: the desktop portal and the app catalogue reader for Linux apps (never rebuilt here before either)
@@ -392,7 +392,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	echo "::notice title=Tor::$((TRB / 1024)) KB added to the base layer"
 	grep -q '^tor:' "$W/broot/etc/passwd" || echo "tor:x:951:951:Tor (Oracle's Tor windows):/run/rudolf/tor:/bin/false" | sudo tee -a "$W/broot/etc/passwd" >/dev/null
 	grep -q '^tor:' "$W/broot/etc/group" || echo "tor:x:951:" | sudo tee -a "$W/broot/etc/group" >/dev/null
-	# 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): the confined DVD and CD reader, libdvdread, and its user (discread, 953)
+	# 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): the confined DVD and CD reader, libdvdread and libdvdnav, and its user (discread, 953)
 	DRV=$(sudo sh systools/adddiscread.sh "$W/broot" "$B/rudolf-discread") || { echo "$DRV"; exit 1; }
 	echo "  Disc reader: $DRV"; echo "::notice title=Disc reader::$DRV added to the base layer"
 	# 1.6.1 (docs/plan-1.6.1.md Part 9): the print queue's user (952), in group lp for the USB printers' /dev/usb/lpN

@@ -992,6 +992,16 @@ async function checkApps() {
     ok('Ap8. A note\'s ✕: ai/know/notes?set=1 with the other note alone', body('ai_know_notes') == 'My printer is the one in the study.\n', body('ai_know_notes')) }
   { await scrollTo('ph0'); click(rect('ph0')); await until(() => /browser https:\/\/voice\.google\.com\//.test(acts()), 3000);
     ok('Ap10. Google Voice\'s Open in Oracle: the shell asked (browser https://voice.google.com/)', /browser https:\/\/voice\.google\.com\//.test(acts()), lines('act').slice(-3)) }
+  // (1.6.4 Part 9, item 6) Windows programs' folders: Notepad++ (a launcher Wine made) and the folder given to it; Remove and the switch here,
+  // Add a folder… the page's own chooser and question in a page of one action
+  { const NP = 'u-77696e652f50726f6772616d732f4e6f74657061642b2b2f4e6f74657061642b2b'; try { fs.unlinkSync(path.join(D, 'body-debian_winefolder')) } catch (e) {}
+    mark = c0(); await scrollTo('wfr0_0'); click(rect('wfr0_0')); await until(() => body('debian_winefolder') != null, 3000);
+    ok('Ap11. Windows programs\' folders, Remove: debian/winefolder?do=remove with the program\'s id and the folder as Linux names it; the list read again',
+      body('debian_winefolder') == `do=remove&id=${NP}&path=%2Fhome%2Frudolf%2FDocuments%2FNotepad%2B%2B%20notes` && /POST debian\/winefolders/.test(since()), [body('debian_winefolder'), since()]);
+    const a0 = lines('act').length; await scrollTo('wfa0'); click(rect('wfa0')); await until(() => /storgo wfadd/.test(acts()), 3000);
+    ok('Ap12. Add a folder…: the page\'s chooser and question opened (storgo wfadd ID), nothing posted here', lines('act').slice(a0).some(x => x.includes('storgo wfadd ' + NP)) && !/do=add/.test(since()), [lines('act').slice(a0), since()]);
+    fs.unlinkSync(path.join(D, 'body-debian_winefolder')); await scrollTo('wfon'); click(rect('wfon')); await until(() => body('debian_winefolder') != null, 3000);
+    ok('Ap13. Keep each Windows program to its own folders, unticked: debian/winefolder?do=off', body('debian_winefolder') == 'do=off', body('debian_winefolder')) }
   natStop();
 }
 // (1.6.3 Part 3, PR 7b) Storage and backup: what each part asks of the shell or rudolfd, or saves, as the page does

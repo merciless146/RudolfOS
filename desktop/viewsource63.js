@@ -126,7 +126,7 @@ function vsSource(c) {
     if (typeof oraCtxMenu == 'function' && oraCtxMenu(x, y, o, tab, win)) return;   /* (1.6.4 Part 25) */
     cmenu(x, y, [['Back', () => key_(c.back), c.canBack && c.canBack()], ['Forward', () => key_(c.fwd), c.canFwd && c.canFwd()],
       ['Reload', () => key_('f5')], '-', ['Copy address', () => { try { navigator.clipboard.writeText(cur()) } catch (e) {} }],
-      ['View page source', here]], {title: 'Page'});
+      ['View page source', here]].concat(typeof inspItem == 'function' && inspItem(tab) ? [inspItem(tab)] : []), {title: 'Page'});   /* (1.6.4 Part 6: Inspect) */
   }
   const key_ = a => { try { c.keyTab && c.keyTab(a) } catch (e) {} };
   const win = {here, open, load: vsLoad, menu, tabs, newTab, T, cur, W: c.W, say};
