@@ -289,9 +289,15 @@ try:
     g.q.type('pw-n1'); g.q.key('tab'); g.q.type('pw-n1'); g.q.key('ret')
     c1, lg = wait_log(sh, dd, r'keyring created', 60)
     ok('N4. Native: typed in as a person would, answered: the app has its keyring and its secret', c1, lg[-600:])
-    ms = prompt_ms(sh, dd, "grep -q 'doing open' " + dd + "/portalstand.log && " + ONTOP, 1); time.sleep(2)
-    fd = tev('do-portal', "document.querySelectorAll('.xpk').length+'|'+((document.querySelector('.xpk')&&document.querySelector('.xpk').closest('.win').querySelector('.tb .t')||{}).textContent||'')"); vm.shot('p160n-open')
-    ok(f'N5. Native: its file dialog, once, on top ({ms} ms)', fd.startswith('1|') and 'PortalStand' in fd, [fd, ms])
+    # (1.6.3 Part 22, items 1 and 2: a Linux app's file dialog is File Explorer's own window (#app=explorer, xpick63.js
+    #  xpickNativeAsk, xpickNativeOpen), titled for the app it asks for and focused above every window, its .xpk filling it; the
+    #  shell's hidden page (do-bg) draws the keyring's prompt and the "Open Claude?" questions, not the chooser, which is why
+    #  the page's own window has no .xpk after Part 22 -- as the host check iso/qt/host/nportal160_t.sh case 3b reads it)
+    FDW = r'^app explorer \S+ 1 '
+    ms = prompt_ms(sh, dd, "grep -q 'doing open' " + dd + "/portalstand.log && grep -qE '" + FDW + "' /tmp/nstate", 1); time.sleep(2)
+    fd = tev('explorer', "document.querySelectorAll('.xpk').length+'|'+((document.querySelector('.xpk')&&document.querySelector('.xpk').closest('.win').querySelector('.tb .t')||{}).textContent||'')"); vm.shot('p160n-open')
+    st = state()
+    ok(f'N5. Native: its file dialog, once, on top ({ms} ms)', fd.startswith('1|') and 'PortalStand' in fd and re.search(FDW, st, re.M) is not None, [fd, ms, [l for l in st.split('\n') if l.startswith(('ontop', 'app '))]])
     g.q.key('esc'); c1, lg = wait_log(sh, dd, r'open response 1', 60); l1, lg = wait_log(sh, dd, r'link response 0', 60)
     o1 = False
     for _ in range(20):
@@ -371,11 +377,11 @@ try:
     if not s1: out('started through rudolfd instead (to go on):', api(sh, f'apps/run?id={APP}&desktop={APP}', True))
     for _ in range(20):
         st = state()
-        if re.search(rf'^ontop {PG}$', st, re.M): break
+        if re.search(FDW, st, re.M): break
         time.sleep(2)
-    time.sleep(2); fd = tev('do-portal', "document.querySelectorAll('.xpk').length"); np_ = tev('notepad', "document.querySelectorAll('.rmodal').length"); ca = tev('calc', "document.querySelectorAll('.rmodal').length")
+    time.sleep(2); fd = tev('explorer', "document.querySelectorAll('.xpk').length+'|'+((document.querySelector('.xpk')&&document.querySelector('.xpk').closest('.win').querySelector('.tb .t')||{}).textContent||'')"); np_ = tev('notepad', "document.querySelectorAll('.rmodal').length"); ca = tev('calc', "document.querySelectorAll('.rmodal').length")
     vm.shot('p160n-two')
-    ok('N11. Native, Notepad and Calculator open: the app\'s file dialog once, above them, in neither window', re.search(rf'^ontop {PG}$', st, re.M) and fd == '1' and np_ == '0' and ca == '0', [fd, np_, ca, [l for l in st.split('\n') if l.startswith(('ontop', 'app '))]])
+    ok('N11. Native, Notepad and Calculator open: the app\'s file dialog once, above them, in neither window', re.search(FDW, st, re.M) is not None and fd.startswith('1|') and 'PortalStand' in fd and np_ == '0' and ca == '0', [fd, np_, ca, [l for l in st.split('\n') if l.startswith(('ontop', 'app '))]])
     g.q.key('esc'); c1, lg = wait_log(sh, dd, r'open response 1', 60); time.sleep(5); lg = app_log(sh, dd)
     st = state(); ok('N12. Native: ...answered once; the portal\'s page out of sight again', c1 and this_start(lg).count('open response') == 1 and portal_hidden(st), [portal_hidden(st), this_start(lg)[-500:]])
     out(sh(f"pkill -f 'portalstand app'; tail -8 /run/rudolf/portal-*.log; tail -5 /run/rudolf/apps/{APP}.log; grep -E 'portal' /run/rudolf/native-desktop.log | tail -15", 30, False))

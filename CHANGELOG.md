@@ -72,6 +72,12 @@ Summary: Security hardening: every check run each week and before each beta, a p
   started the polling, so every counter came back zero), Rudolf OS's desktop is found by its guest's own
   `/run/rudolf/bootok` instead of its screen (QEMU dumps Rudolf's virtio-gpu one colour), a counter of "no value" is
   no longer read as a figure, and the table carries the machine's own idle CPU.
+- Tests: **the native portal check finds a Linux app's file dialog again** (after 1.6.3 Part 22 made File Explorer the one file
+  chooser, the two Native cases still looked in the shell's hidden page, `do-bg`, which draws no `.xpk` any more, and waited for
+  `ontop do-bg`): N5 and N11 now read File Explorer's own window, the one the desktop gives the request (`app explorer … focus=1`,
+  titled "<the app's ask> for <the app>"), and still ask for exactly one `.xpk`, named for the app, in front of Notepad and
+  Calculator and in neither of their windows. Both failed the same way on `main` with the desktop right;
+  `iso/qt/host/nportal160_t.sh` case 3b has read that window since Part 22.
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had
