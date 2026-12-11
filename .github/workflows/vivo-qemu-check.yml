@@ -1,8 +1,12 @@
 # The owner's Vivobook report of 2026-11-16 (beta 2026111620, Native) on the real release in QEMU (iso/qt/sb/v160_t.py), against
 # Standard: an app's window from the moment it is made, a menu replaced by another, the desktop's icons (at sign-in and after the
 # Desktop folder changes), Display Properties' background previewed. Run by a push that changes .github/v160-run.txt (on a branch of
+# (1.6.4: Settings is the native program rudolf-settings on the native desktop since 1.6.3 Part 3, so the test drives its own window --
+#  its state file, RUDOLF_SET_STATE, says what it took and where each part is -- and fixtures/xclick.c clicks inside the computer with
+#  the computer's clock printed at it, so the 300 ms limit is measured from the click itself)
 # its own: a workflow only on a branch cannot be dispatched), whose lines say: serial=SERIAL (empty: the newest beta), fix=1 (this
-# branch's rudolf-native and page put in place of the release's) or fix=main (main's, for the timings before). Nothing is published.
+# branch's rudolf-native, rudolf-settings and page put in place of the release's) or fix=main (main's rudolf-native and page, for the
+# timings before; the release's own rudolf-settings, main's not gathered). Nothing is published.
 name: Native Vivobook QEMU check
 on:
   workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
@@ -39,14 +43,19 @@ jobs:
           if [ "$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')" = "$S" ]; then git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
           else git show origin/gh-pages:files/$S/manifest.txt > rel/manifest.txt; git show origin/gh-pages:files/$S/manifest.sig > rel/manifest.sig; fi
           ls -la rel; echo "::notice title=Native Vivobook QEMU check::release $S ($(sed -n 's/^version //p' rel/manifest.txt)), fix=$N_fix"
-      - name: The rudolf-native and page put in place (this tree's, or main's), and the window watcher
+      - name: The rudolf-native, rudolf-settings and page put in place (this tree's, or main's), and the window watcher
         run: |
-          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgtk-3-dev libx11-dev libxcb1-dev libxau-dev libxdmcp-dev >/dev/null
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgtk-3-dev libx11-dev libxcb1-dev libxau-dev libxdmcp-dev libxtst-dev >/dev/null
           mkdir -p fix src
           if [ "$N_fix" = main ]; then git fetch -q --depth 1 origin main; git show origin/main:iso/sys/rudolf-native.c > src/rudolf-native.c; git show origin/main:iso/sys/litepoint.h > src/litepoint.h 2>/dev/null || true; git show origin/main:iso/sys/rsynth.h > src/rsynth.h 2>/dev/null || true; git show origin/main:iso/sys/capfix.h > src/capfix.h 2>/dev/null || true; mkdir -p src/ui; git show origin/main:iso/sys/ui/wtint.h > src/ui/wtint.h 2>/dev/null || true; git show origin/main:iso/www/index.html > fix/index.html
           else cp iso/sys/rudolf-native.c iso/sys/litepoint.h iso/sys/rsynth.h iso/sys/capfix.h src/; mkdir -p src/ui; cp iso/sys/ui/wtint.h src/ui/; cp iso/www/index.html fix/; fi   # (ui/wtint.h: 1.6.3 Part 36's window colours; without it the build stopped)
           gcc -O2 -Wno-deprecated-declarations -o fix/rudolf-native src/rudolf-native.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0) -lX11 -lXcursor -lm
+          # (1.6.4: this tree's rudolf-settings too -- 1.6.3 Part 3 made Settings a program of its own, and the test drives that window, so the
+          # program under test has to be this tree's, built as the release builds it (with hardflags.sh, failing on any warning). Not with
+          # fix=main: there the release's own Settings is what runs, as with rudolf-native, and main's pages are not gathered here.)
+          if [ "$N_fix" != main ]; then ( cd iso && . systools/hardflags.sh && RUI_WERROR=1 sh sys/ui/build.sh $GITHUB_WORKSPACE/src/set $GITHUB_WORKSPACE/fix/rudolf-settings settings $HARD ); fi
           gcc -O2 -static -o fix/wincap iso/qt/host/fixtures/wincap.c -lX11 -lxcb -lXau -lXdmcp 2>/dev/null
+          gcc -O2 -static -o fix/xclick iso/qt/host/fixtures/xclick.c -lXtst -lXext -lX11 -lxcb -lXau -lXdmcp 2>/dev/null
           ls -la fix && echo "V160_FIX=$PWD/fix" >> $GITHUB_ENV
       - name: v160
         run: |

@@ -19,6 +19,11 @@ Summary: Security hardening: every check run each week and before each beta, a p
   since 1.6.3 Part 3, and the check still closed it as a page of the desktop, which no longer exists. Nothing changes on the desktop. The shell's own state file (the tests' view) named no window on its
   `ontop` line when that window is a native program's (it named the page's apps and the Linux apps only), so Ctrl+Alt+Del's Task
   Manager read `ontop -` while it was above every window: it is named now, as the same file's `client` line names it.
+- The Vivobook check (`vivo-qemu-check`) follows the native Settings' own window, which 1.6.3 Part 3 made a program of its
+  own: it opens Settings at Display Properties, clicks that window's own background button, and times the click inside the
+  computer (`iso/qt/host/fixtures/xclick.c`, built with the window watcher), so the 300 ms limit is still measured from the
+  click itself. Since that window is what it drives, the check now builds this tree's `rudolf-settings` into its fix disk and
+  puts it in place in the guest: its Display Properties case cannot pass with the release's own program under test.
 - Fixed: **on the native desktop, a background chosen in Settings › Display Properties now shows on the desktop at once, before
   Apply** (and the accent colour, the appearance, the colours and the icon size with it), as Standard's page previews them: the
   native Settings gives its unapplied choices to the desktop as its User Settings and Sound pages already did, and Apply, Revert,
