@@ -604,13 +604,13 @@ Chromium on the Chromium desktop and on Native (its own Chromium, 1.6.3 Part 4),
      the network, and never for the desktop's own page (that stays with the Developer Console and the existing setting).
      First step: confirm how DevTools' front end can be opened for a guest's target over the pipe (Target.attachToTarget and
      DevTools' bundled front end in a window rudolf-launch makes), on GitHub's runner before anything is built.
-     **First step done (2026-12-10, PR #INSPR):** `Target.openDevTools({targetId})` over the pipe, for the tab's own "webview"
+     **First step done (2026-12-10, PR #1233):** `Target.openDevTools({targetId})` over the pipe, for the tab's own "webview"
      target, opens DevTools' bundled front end in a window of its own showing that tab's page (Chromium 158, Playwright's and the
      snap's). Which target is the tab: the shell puts a new random word into the tab's page, in the shell's own isolated world
      (named isolated-app://SHELL-ID; the page's scripts can neither see nor set it), and calls `rudolfInspect(word)`, a binding
      rudolf-launch gives the shell windows alone; rudolf-launch attaches to that window's tabs (webview targets whose parent is it,
      never the desktop's page) for a moment and opens the tools for the one whose shell world holds the word. A word is used once.
-     **Status: Chromium's half built, PR #INSPR** (iso/sys/rudolf-launch.c, iso/shell/shell.js op "inspect", desktop/inspect64.js,
+     **Status: Chromium's half built, PR #1233** (iso/sys/rudolf-launch.c, iso/shell/shell.js op "inspect", desktop/inspect64.js,
      Settings › Developer's switch on the page and in the native Settings; tests iso/qt/host/inspect164_t.js on both ways of
      rudolf-launch, iso/qt/shell2/inspect164pg_t.js; inspect164-check.yml). The switch is the account's (the page's settings, as the
      Developer Console's beside it). **Lite's half is next** (rudolf-webkit; until then Lite's caps have no "inspect" and offer none).
@@ -1843,7 +1843,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    (Freebuff; Claude reviews where the choice is kept). Item 1 (Oracle's one bar) is 1.6.3's Part 31. **Built** (branch `onebar164`,
    by Claude in Freebuff's place, the owner 2026-12-07).
 11. **Part 6, item 2** -- Inspect (Claude), once its first step shows how Chromium's DevTools opens for a tab (done; Chromium's
-   half: PR #INSPR; Lite's next). Item 1
+   half: PR #1233; Lite's next). Item 1
    (View source) is 1.6.3's Part 35; item 3 was built in 1.6.3.
 12. **Part 15, item 1** -- the compositor's measure in QEMU first (Claude); items 2 to 6 only after the Vivobook and ThinkPad
    measure (Stage B) says go. **The prototype and its measure built** (branch `comp164-measure`, track C): under Xvfb and in QEMU; the owner's measure
