@@ -127,13 +127,18 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: weight-${{ matrix.short }}
+          # (2026-12-10: the screenshots are written beside weight_q.py's working folder, wb<label>/, not into out/,
+          #  so the old out/*.png uploaded nothing and every artifact held the JSON alone)
           path: |
             out/*.json
-            out/*.png
+            wb*/*.png
           if-no-files-found: warn
   table:
     name: One table
     needs: measure
+    # (2026-12-10: the table was skipped whenever one system's job failed, so a run that went wrong showed no table at
+    #  all. It is built from whatever the jobs uploaded, and a system without numbers says "not measured" in it)
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -143,7 +148,9 @@ jobs:
           path: numbers
           pattern: weight-*
       - name: Gather them
-        run: python3 iso/qt/bench/weight_table.py numbers | tee table.md
+        run: |
+          python3 iso/qt/bench/weight_table.py numbers | tee table.md
+          { echo '## The weight benchmark'; echo; cat table.md; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: weight-table
