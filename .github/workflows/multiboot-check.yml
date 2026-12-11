@@ -4,6 +4,7 @@ name: Other systems check
 # Settings section and Power dialog (iso/qt/shell2/boot_t.js). Nothing is published.
 on:
   workflow_dispatch:
+  # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   push:
     paths: ['iso/sys/rudolfd.c', 'iso/qt/host/multiboot163_t.sh', 'iso/qt/host/fixtures/bootapi.c', 'desktop/boot30.js', 'iso/www/index.html', 'iso/qt/shell2/boot_t.js', '.github/workflows/multiboot-check.yml']
 permissions: {contents: read}

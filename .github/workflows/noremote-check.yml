@@ -3,6 +3,7 @@
 # Ruffle's sandboxed frame: noremote162_t.js). Publishes nothing, no secrets.
 name: No remote scripts check
 on:
+  # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   push:
     paths: ['desktop/**', 'iso/www/index.html', 'iso/www/a/**', 'iso/www/lib/**', 'iso/systools/noremote.py', 'iso/qt/shell2/noremote162_t.js', '.github/workflows/noremote-check.yml']
   workflow_dispatch:
