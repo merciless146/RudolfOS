@@ -14,6 +14,7 @@ on:
   push:
     branches: [oracle-file-blank]
     paths: ['iso/qt/host/betachrome.sh', 'iso/qt/sb/oracle_file_t.py', 'iso/qt/shell2/oraclefile60_t.js', 'iso/qt/shell2/oload60_t.js', 'iso/www/index.html', '.github/workflows/oracle-file-check.yml']
+  # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
     paths: ['iso/qt/host/betachrome.sh', 'iso/qt/sb/oracle_file_t.py', 'iso/qt/shell2/oraclefile60_t.js', 'iso/qt/shell2/oload60_t.js', 'iso/www/index.html', '.github/workflows/oracle-file-check.yml']
 permissions: {contents: read}

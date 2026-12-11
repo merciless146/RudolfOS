@@ -3,6 +3,7 @@
 name: OTP check
 on:
   workflow_dispatch:
+  # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
     paths: ['desktop/otp60.js', 'desktop/core25.js', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolf-native.c', 'iso/www/index.html',
       'iso/qt/host/totp60_t.sh', 'iso/qt/shell2/otp60_t.js', '.github/workflows/otp-check.yml']

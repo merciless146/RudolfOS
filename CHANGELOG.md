@@ -22,6 +22,10 @@ Summary: Security hardening: every check run each week and before each beta, a p
   fixed here too, so the button ends the app. That tab's state file names the apps
   that run and where each one's End and Force quit are (`iso/sys/apps/taskmgr.c`, under `RUDOLF_TM_STATE` only). The check builds
   this tree's `rudolf-taskmgr` into its fix disk and puts it in place in the guest, as `vivo-qemu-check` does for `rudolf-settings`.
+- **A push that cannot affect a check no longer starts it.** The 29 checks that a push to their own work branch starts
+  (cellular, menus, sign-in, the Wine ones and the rest) now name the same files their pull request already runs on, so
+  a rebuilt page or a CHANGELOG line pushed to that branch starts nothing; the 13 checks whose test loads the built page
+  say so beside their paths and keep it.
 - New: **AutoPlay: a disc going in is recognized, and the app that fits it is offered** (1.6.4 Part 18, item 3; the HP
   desktop's report). A DVD-Video (its VIDEO_TS) and an audio CD (its CD-DA tracks) are told by their kind, and a disc with
   files is looked at one folder deep and told as a disc of pictures, of music, of videos or another data disc. A prompt then
