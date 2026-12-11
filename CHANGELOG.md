@@ -14,6 +14,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- The request lists' review (winapi.py's audit) is current again: the TPM's PIN requests (crypt/tpm-pin, crypt/tpm-off) named
+  as asked by no window until their Settings page exists; the firmware guard's and the Windows folders' requests taken off
+  that list now that Settings asks for them; the recovery key's check (fde64.js) reviewed.
 - Tests: the release build's check of root's helper programs knows disktpm (the TPM's PIN, 1.6.4 Part 4 item 5): built by both,
   root's 0700, run by drives-home only, its source (rudolf-unlock.c) in what rebuilds the base layer.
 - DVD playback's build (libdvdcss with TinyCC): **once the source is unpacked, the build can start TinyCC alone.** In the release
