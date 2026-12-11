@@ -21,6 +21,14 @@ Summary: Security hardening: every check run each week and before each beta, a p
   account's and `Sent to the printer`. Nothing of the page's or the queue's behaviour changes; the host job's Chromium check is
   unchanged. The check builds this tree's `rudolf-settings` into its fix disk and puts it in place in the guest: the release's own
   program has no such rows.
+- **An encrypted Rudolf OS beside Windows, from Settings.** *Install beside…* (Update and recovery) has *Encrypt Rudolf OS's
+  partition*, off by default: ticked, the passphrase twice (at least 8 characters), then only Rudolf OS's own partition is
+  encrypted, never the other systems'; its start-up partition stays unencrypted (signed files only), as the window says. When it
+  ends, the recovery key is shown and typed back once before the last page, as Install here's encrypted install does. *Make
+  Rudolf OS larger…* (Storage and backup) now grows an encrypted partition too: it asks for the passphrase or the recovery key,
+  and one that does not open it changes nothing and can be typed again. The key is sent in the request's body, never its address,
+  and cleared from the window once sent. Same windows in Chromium, Lite and Native (docs/plan-1.6.4.md Part 5, items 1 and 3; built
+  by Claude in Freebuff's place).
 - **Settings › Apps › Linux says which Wine is in use, and Rudolf OS's fixes in it** (1.6.4 Part 9, item 5): a "Which Wine"
   row after "Windows programs" names the installed Wine's version and whether it is Debian's own or Rudolf OS's own (the App
   Store's "Wine with Rudolf OS's game fixes"), with that package's fixes listed one a line; while Wine is not installed, it says

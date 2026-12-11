@@ -527,6 +527,14 @@ never another system's, never Windows' recovery partition, and it never moves a 
     encrypted, for "the passphrase or the recovery key" in a password field and sends it as `"k"` with `n` and `p`; a job that
     ends with status 3 says "That passphrase or recovery key does not open Rudolf OS's partition. Nothing was changed." (grow.sh's
     own words) and offers to try again; 8 and 9 as before ("the next start finishes it").
+  - **Done, the page (2026-12-11, the scheduled task's track D; branch `besidecrypt164-pages`; built by Claude in Freebuff's
+    place):** `desktop/grow64.js` reads `crypt/status` when the window opens; encrypted, a *Passphrase or recovery key* password
+    field (and why it is needed) under the size; empty, said in the window and nothing asked; sent as `{"k"}` beside `{"n","p"}`,
+    never in the address, the field cleared once sent and when the window closes; status 3 says grow.sh's words in the window and
+    as a notification, and *Try again…* with the field empty; not encrypted (or an older rudolfd without `crypt/status`), no field
+    and no `"k"`, as before. Native opens the same window (`storgo grow`). Tests: `iso/qt/shell2/besidecrypt164pg_t.js` 1 to 6
+    (Chromium, the baseline), `iso/qt/webkit/besidecrypt164_ci.py` 1 to 4 (Lite: the field drawn as the size's), both in
+    setuprun63-check.yml; `grow64_t.js` 12/12 unchanged.
   - Tests: `iso/qt/host/besidecrypt164_t.sh` 4, 5, 8 to 12 (the requests, the helper, grow.sh with the helper stood in for:
     no key 2, a wrong key 3 with the helper asked once and the drive unchanged, no partition known or no helper 6, the key
     proved before the table); `iso/qt/host/besidecrypt164_q.sh` 8 to 13 (QEMU, a real device mapper, on the encrypted install
@@ -569,6 +577,18 @@ never another system's, never Windows' recovery partition, and it never moves a 
     whole disk"), sent as `encrypt=1` with `"k"`; after the job, the recovery key page as `fde64.js` has it (install/recovery-key,
     typed back through `install/recovery-test?disk=D&part=N`, N the RUDOLFDATA partition the plan named: its `part N ... RUDOLFDATA`
     line), and the line that RUDOLFBOOT stays unencrypted.
+  - **Done, the window (2026-12-11, the scheduled task's track D; branch `besidecrypt164-pages`; built by Claude in Freebuff's
+    place):** `desktop/beside63.js`: *Encrypt Rudolf OS's partition* under the size, off by default, with what it protects and
+    costs; ticked, the line that RUDOLFBOOT stays unencrypted and the passphrase twice (too short, two lines or not the same: said
+    in the window before any question; the window 640 px tall then, the plan's text scrolling). The question says ", encrypted"
+    and that the passphrase is asked at every start; `install/beside?…&encrypt=1` with `{"n","p","k"}`, the fields cleared once
+    sent. When the job ends well, the same window shows the recovery key and has it typed back (fde64.js's steps, now one
+    function, `fdeKeySteps`, that Install here's encrypted install uses too) through
+    `install/recovery-test?disk=D&part=N`, N the plan's RUDOLFDATA line; it does not close while the job runs and asks first with
+    the key not checked; then the last page (the key opens it, remove the stick and restart, the passphrase at start, RUDOLFBOOT
+    unencrypted). A failed job: its last line, no key page. Unticked: the plain install, unchanged. Native opens the same window
+    (`storgo beside DISK`). Tests: `besidecrypt164pg_t.js` 7 to 17 (Chromium), `besidecrypt164_ci.py` 5 to 11 (Lite: nothing
+    drawn over another), `beside63_t.js` 10/10 and `fde164pg_t.js` 27/27 unchanged.
   - Tests: `besidecrypt164_t.sh` 1 to 3, 6, 7, 13 (the requests, the helper, besideinst's refusals: a short passphrase, no
     tools, no disk, each before anything); `besidecrypt164_q.sh` 1 to 7 (QEMU: a short passphrase changing nothing; the install
     beside a stand-in Windows with Windows' four partitions byte for byte as they were; RUDOLFDATA a LUKS2 volume with two
