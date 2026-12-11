@@ -128,6 +128,7 @@ function oraCtxMenu(x, y, o, tab, win) {
     }
     it.push('-');
     it.push(['View page source', () => { try { win.here() } catch (e) {} }]);
+    { const ii = typeof inspItem == 'function' ? inspItem(tab) : null; if (ii) it.push(ii) }   /* (1.6.4 Part 6: Inspect) */
     cmenu(x, y, it, {title: link ? lmHost(link) : info.im ? 'Image' : 'Selection'});
   });
   return true;
