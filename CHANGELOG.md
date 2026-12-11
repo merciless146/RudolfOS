@@ -14,6 +14,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Security › Drive encryption: **Unlock with the TPM and a PIN** (1.6.4 Part 4, item 5; the page, built by Claude in Freebuff's
+  place). Set a PIN… (the passphrase or the recovery key, then a PIN of 6 to 12 digits twice), Change the PIN…, Set the PIN again…
+  after Secure Boot changed, Stop using the PIN…; the TPM's state said (the tries it still takes, locked for a while, not
+  answering). An administrator's, each through the fresh prompt; the same rows in the native Settings and on Lite.
 - Tests: Wine Gecko's check counts debian/wine itself, now that Settings also reads debian/winefolders and debian/winewhich.
 - Tests: the Discs check's QEMU AutoPlay cases are said to be skipped, by name, while the newest beta's page has no AutoPlay
   (until the first 1.6.4 beta); the Disc view's "Get it" case lets the view go on reading the drives.

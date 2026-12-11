@@ -217,8 +217,6 @@ ASKED_BY_NONE = {
     'csp/report': "the browser itself (the page's Content-Security-Policy report-uri; its GET, the counts, by the host tests)",
     'download/*': 'kept for 1.4-era links into Downloads (/api/download/NAME); no window of 1.6 asks for it',
     'fw/list': "1.6.3 Part 32's firmware list, read-only; Settings › Devices' firmware page asks fw/guard, not the list",
-    'crypt/tpm-pin': "1.6.4 Part 4, item 5 (#1260): the TPM with a PIN for an encrypted drive, set; its Settings page (Freebuff's half, track D) is not built yet",
-    'crypt/tpm-off': '(as crypt/tpm-pin: the TPM unlock taken off)',
     'discs/toc': '1.6.4 Part 18: the disc\'s table of contents; no window asks for it on its own yet (the viewer reads discs/* through discs/info)',
     'ai/load': 'the QEMU update test (iso/qt/upd_t.py) and root; no window',
     'ai/settings': 'the QEMU update test (iso/qt/upd_t.py) and root; no window',

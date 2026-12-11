@@ -86,6 +86,8 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"crypt/passphrase",
 	"crypt/status",
 	"crypt/test-recovery",
+	"crypt/tpm-off",
+	"crypt/tpm-pin",
 	"debian/apps",
 	"debian/check",
 	"debian/deb",

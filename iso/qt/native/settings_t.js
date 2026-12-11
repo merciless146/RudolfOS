@@ -1116,12 +1116,20 @@ async function checkSec() {
     await scrollTo('fderec'); click(rect('fderec')); await until(() => /storgo fderec/.test(acts()), 3000); const c = calls();
     ok('S14. Drive encryption: crypt/status read; Change the passphrase… and Check the recovery key… open the page\'s windows (storgo fdepass, storgo fderec); nothing posted here',
       /GET crypt\/status/.test(c) && /storgo fdepass/.test(acts()) && /storgo fderec/.test(acts()) && !/POST crypt\//.test(since()) && !lines('act').slice(a0).some(x => /^elevate/.test(x)), [lines('act').slice(a0), since()]) }
+  // (1.6.4 Part 4, item 5) its TPM and PIN (the stand-in: a PIN set, the TPM ready): Change the PIN… and Stop using the PIN… open the page's
+  // windows (the PIN typed there, never in the native Settings)
+  { await scrollTo('fdepin'); mark = c0(); const a0 = lines('act').length; click(rect('fdepin')); await until(() => /storgo fdepin change/.test(acts()), 3000);
+    await scrollTo('fdepinoff'); click(rect('fdepinoff')); await until(() => /storgo fdepinoff/.test(acts()), 3000);
+    ok('S14b. Drive encryption\'s TPM and PIN: Change the PIN… and Stop using the PIN… open the page\'s windows (storgo fdepin change, storgo fdepinoff); nothing posted here',
+      /storgo fdepin change/.test(acts()) && /storgo fdepinoff/.test(acts()) && !/POST crypt\//.test(since()) && !lines('act').slice(a0).some(x => /^elevate/.test(x)), [lines('act').slice(a0), since()]) }
   natStop();
   { const sp = path.join(D, 'session'), s0 = fs.readFileSync(sp, 'utf8'); fs.writeFileSync(sp, JSON.stringify(Object.assign(JSON.parse(s0), {r: 'user'})));
     natStart('sec'); await until(() => rect('body') && line('page') == 'sec', 20000); await wait(1500); await scrollTo('frsw'); mark = c0(); const a0 = lines('act').length; click(rect('frsw')); await wait(1200);
     ok('S13. a standard account: the row shown, greyed; a click asks nothing and sends nothing', !!rect('frsw') && !lines('act').slice(a0).some(x => /^elevate/.test(x)) && !/fresh\/switch\?/.test(since()) && !fs.existsSync(path.join(D, 'fresh-off')), [lines('act').slice(a0), since()]);
     await scrollTo('fdepass'); const a1 = lines('act').length; click(rect('fdepass')); await wait(900);
     ok('S15. a standard account: Drive encryption shown, its buttons greyed; a click opens nothing', !!rect('fdepass') && !lines('act').slice(a1).some(x => /storgo fde/.test(x)), lines('act').slice(a1));
+    await scrollTo('fdepin'); const a2 = lines('act').length; click(rect('fdepin')); await wait(900);
+    ok('S15b. ...its TPM and PIN buttons greyed too; a click opens nothing', !!rect('fdepin') && !lines('act').slice(a2).some(x => /storgo fde/.test(x)), lines('act').slice(a2));
     natStop(); fs.writeFileSync(sp, s0) }
   // (Part 15) Developer mode and the development link moved to the Developer page: S5-S7 are checked there
   natStart('dev'); await until(() => rect('body') && line('page') == 'dev', 20000); await wait(1500);
