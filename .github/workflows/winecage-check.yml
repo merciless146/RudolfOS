@@ -9,16 +9,20 @@ name: Wine kept to its folder
 # Both in a mount namespace of their own (sudo); nothing is published.
 #   - winefold164_t.js (the page job): Settings › Apps › Windows programs' folders (desktop/winefold64.js) and File Explorer choosing a
 #     folder (xpick63.js's o.folder), against a stand-in rudolfd; the native Settings' section is settings_t.js's (native-apps-check.yml).
+# 1.6.4 Part 9, item 5: which Wine is in use and Rudolf OS's fixes in it: winewhich164_t.sh (rudolf-winewhich.h, rudolf-debian's
+# status lines; host job) and winewhich164_t.js (Settings › Apps › Linux's "Which Wine" row and Install Wine's window; page job).
 on:
   workflow_dispatch:
   push:
     paths: ['iso/sys/rudolf-winecage.h', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-debian.c', 'iso/qt/host/winecage164_t.sh',
       'iso/qt/host/winecage164_wine_t.sh', 'iso/qt/host/fixtures/cageprobe.c', 'desktop/winefold64.js', 'desktop/xpick63.js',
-      'iso/qt/shell2/winefold164_t.js', '.github/workflows/winecage-check.yml']
+      'iso/qt/shell2/winefold164_t.js', 'iso/sys/rudolf-winewhich.h', 'iso/qt/host/winewhich164_t.sh', 'desktop/winewhich64.js',
+      'iso/qt/shell2/winewhich164_t.js', '.github/workflows/winecage-check.yml']
   pull_request:
     paths: ['iso/sys/rudolf-winecage.h', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-debian.c', 'iso/qt/host/winecage164_t.sh',
       'iso/qt/host/winecage164_wine_t.sh', 'iso/qt/host/fixtures/cageprobe.c', 'desktop/winefold64.js', 'desktop/xpick63.js',
-      'iso/qt/shell2/winefold164_t.js', '.github/workflows/winecage-check.yml']
+      'iso/qt/shell2/winefold164_t.js', 'iso/sys/rudolf-winewhich.h', 'iso/qt/host/winewhich164_t.sh', 'desktop/winewhich64.js',
+      'iso/qt/shell2/winewhich164_t.js', '.github/workflows/winecage-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -38,6 +42,9 @@ jobs:
       - name: The real Wine inside the walls (winecage164_wine_t.sh, root)
         if: ${{ !cancelled() }}
         run: sudo sh iso/qt/host/winecage164_wine_t.sh
+      - name: Which Wine is in use, and Rudolf OS's fixes in it (winewhich164_t.sh)
+        if: ${{ !cancelled() }}
+        run: sh iso/qt/host/winewhich164_t.sh
       - name: rudolf-debian built hardened, with no new warning
         run: |
           gcc -O2 -Wall -Wno-misleading-indentation -Wno-sequence-point -fsyntax-only iso/sys/rudolf-debian.c 2>cc.txt; cat cc.txt; ! grep -q warning cc.txt
@@ -51,3 +58,6 @@ jobs:
         run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
       - name: "Settings › Apps › Windows programs' folders, and File Explorer choosing a folder (winefold164_t.js)"
         run: node iso/qt/shell2/winefold164_t.js
+      - name: "Settings › Apps › Linux's Which Wine, and Install Wine's window (winewhich164_t.js)"
+        if: ${{ !cancelled() }}
+        run: node iso/qt/shell2/winewhich164_t.js

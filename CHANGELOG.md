@@ -14,6 +14,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Settings › Apps › Linux says which Wine is in use, and Rudolf OS's fixes in it** (1.6.4 Part 9, item 5): a "Which Wine"
+  row after "Windows programs" names the installed Wine's version and whether it is Debian's own or Rudolf OS's own (the App
+  Store's "Wine with Rudolf OS's game fixes"), with that package's fixes listed one a line; while Wine is not installed, it says
+  which one Install Wine installs (Debian's, unless Rudolf OS's is installed from the App Store) and where the other one is, and
+  Install Wine's window (a Windows program opened without Wine) says the same. rudolf-debian's status reads it from Debian's own
+  package record, every link kept inside Debian's root, and the fixes from the installed package's signed image
+  (`iso/sys/rudolf-winewhich.h`); the native Settings shows the same row.
 - Tests: **the native portal check's force-quit case, back** (the five native QEMU checks repaired after 1.6.3 Part 3 made
   Task Manager and Settings native programs). It ended the stand-in app through the page's Task Manager, which the native desktop no
   longer has, so the case got NO WINDOW. It now presses the native Task Manager's own **Force quit** in its Apps tab: the same
