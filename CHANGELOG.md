@@ -14,6 +14,7 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Tests: Wine Gecko's check counts debian/wine itself, now that Settings also reads debian/winefolders and debian/winewhich.
 - Tests: the Discs check's QEMU AutoPlay cases are said to be skipped, by name, while the newest beta's page has no AutoPlay
   (until the first 1.6.4 beta); the Disc view's "Get it" case lets the view go on reading the drives.
 - The request lists' review (winapi.py's audit) is current again: the TPM's PIN requests (crypt/tpm-pin, crypt/tpm-off) named

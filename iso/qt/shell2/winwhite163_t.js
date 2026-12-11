@@ -27,7 +27,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const cell = await q("(document.querySelector('.dwine')||{}).textContent||''");
   ok('1. Wine without Wine Gecko: Settings › Apps › Linux says web pages inside Windows programs show white, with Add Wine Gecko…', /without Wine Gecko/.test(cell) && /white rectangle/.test(cell) && (await q("(document.querySelector('.dwine .dwi')||{}).textContent")) == 'Add Wine Gecko…', cell);
   await q("document.querySelector('.dwine .dwi').click();1"); await wait(700);
-  ok('2. Add Wine Gecko… asks rudolfd once (debian/wine: rudolf-debian fetches only what is missing)', (await q("T.calls.filter(c=>c.startsWith('debian/wine')).length")) == 1, await q("T.calls"));
+  ok('2. Add Wine Gecko… asks rudolfd once (debian/wine: rudolf-debian fetches only what is missing)', (await q("T.calls.filter(c=>/^debian\\/wine(\\?|$)/.test(c)).length")) == 1   /* (debian/wine itself: since 1.6.4 Settings also reads debian/winefolders and debian/winewhich) */, await q("T.calls"));
   await wait(4000);
   const cell2 = await q("(document.querySelector('.dwine')||{}).textContent||''"), msg = await q("(document.querySelector('.dmsg')||{}).textContent||''");
   ok('3. when it is done, the panel says Wine is installed, without the warning', /Wine is installed: \.exe/.test(cell2) && !/without Wine Gecko/.test(cell2), [cell2, msg]);
