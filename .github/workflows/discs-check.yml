@@ -18,6 +18,9 @@ name: Discs check
 # 1.6.4 (Part 18, item 3): page: AutoPlay (iso/qt/shell2/disc164ap_t.js): every kind of disc and what is offered for it, "Always
 #   do this" kept per account, Settings › Devices › AutoPlay and its search entry. qemu: step h, the prompt on the running
 #   desktop through Chromium's DevTools port (a data CD and the DVD-Video put in while it runs).
+# 1.6.4 (Part 18, item 2): page: the drive in File Explorer (iso/qt/shell2/disc164fe_t.js): every disc kind and no drive, a data
+#   disc opened read-only, ⏏ Eject as a button and in the menu, the disc Rudolf OS started from; Lite: the same page, in
+#   disc164_ci.py's places check.
 on:
   workflow_dispatch:
   push:
@@ -27,7 +30,9 @@ on:
       'iso/qt/host/fixtures/discsapi.c', '.github/workflows/discs-check.yml', 'iso/sys/rudolf-discread.c', 'iso/sys/rudolf-confine.h',
       'iso/sys/rudolfd-confine.inc', 'iso/qt/host/discread164_t.sh', 'iso/qt/host/discmedia164.sh', 'iso/qt/host/discpix164.py', 'iso/systools/adddiscread.sh',
       'desktop/disc64.js', 'desktop/base_v24.html', 'iso/qt/shell2/disc164pg_t.js', 'desktop/discau164.js', 'desktop/devices26.js',
-      'desktop/setsearch59.js', 'desktop/settings-index.json', 'iso/qt/shell2/disc164ap_t.js']
+      'desktop/setsearch59.js', 'desktop/settings-index.json', 'iso/qt/shell2/disc164ap_t.js',
+      'desktop/files25.js', 'desktop/styles25.css',
+      'iso/qt/shell2/disc164fe_t.js', 'iso/qt/webkit/disc164_ci.py']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -64,6 +69,8 @@ jobs:
         run: node iso/qt/shell2/disc164pg_t.js
       - name: "AutoPlay (disc164ap_t.js): every kind of disc told, the app offered, 'Always do this' and Settings › Devices › AutoPlay"
         run: node iso/qt/shell2/disc164ap_t.js
+      - name: "The drive in File Explorer (disc164fe_t.js): every disc kind, a data disc opened read-only, ⏏ Eject, no drive with rudolfd's why"
+        run: node iso/qt/shell2/disc164fe_t.js
 
   qemu:
     runs-on: ubuntu-24.04

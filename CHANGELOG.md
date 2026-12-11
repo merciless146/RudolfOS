@@ -16,6 +16,15 @@ Summary: Security hardening: every check run each week and before each beta, a p
   until the person chooses, and a blank disc, an empty drive or a disc Rudolf OS can read neither way is not asked about.
   No new request: rudolfd's `discs` and `fs/list`. Tests: `iso/qt/shell2/disc164ap_t.js` (page, 24) and the Discs check's
   QEMU step h (the prompt on the running desktop).
+- File Explorer: **a DVD or CD drive in its places, with the disc's name and kind, and ⏏ Eject** (1.6.4 Part 18, item 2; the HP
+  desktop's report). A drive shows as "HOMEMOVIE — DVD-Video (sr0)", "audio CD (sr0)", "a disc Rudolf OS cannot read (sr0)" or,
+  with no disc, "Disc drive (sr0)". A click on a data disc or a DVD-Video opens the disc read-only, as a USB stick's pane is: its
+  files can be copied into Rudolf OS and nothing can be written to the disc; on an audio CD or an empty drive it opens the Media
+  Player's Disc view. ⏏ Eject is beside the drive and in its right-click menu (the disc unmounted first, then the tray opened),
+  and the disc Rudolf OS started from is listed but never ejected. With no drive at all, rudolfd's own reason is shown ("check
+  the drive's cable and the firmware setup…"). A disc going in or coming out redraws the places by itself. No new request:
+  rudolfd's `discs` and `eject`. Tests: `iso/qt/shell2/disc164fe_t.js` (page, 22: every disc kind and no drive) and the
+  Lite engine's places check.
 - Oracle: **a web page saved to C: or an .HTML file from File Explorer no longer opens to a blank white page now and then.**
   The page was handed to its own address in two loads back to back, and the second sometimes never drew; it is now one load,
   and a page that has not drawn 2.5 s after it loads is loaded again (at most twice). Welcome to Oracle was hit the same way.

@@ -31,6 +31,18 @@ window.__E=[];addEventListener('error',e=>__E.push(String(e.message)));addEventL
  const vs=()=>{const v=q('video,audio');if(!v)return null;let pix=null;if(v.tagName=='VIDEO'&&v.videoWidth){try{const c=document.createElement('canvas');c.width=64;c.height=36;const g=c.getContext('2d');g.drawImage(v,0,0,64,36);const d=g.getImageData(0,0,64,36).data;const s=new Set();for(let i=0;i<d.length;i+=4)s.add((d[i]>>5)+','+(d[i+1]>>5)+','+(d[i+2]>>5));pix=s.size}catch(e){pix=String(e)}}
   return {tag:v.tagName,t:v.currentTime,w:v.videoWidth||0,h:v.videoHeight||0,err:v.error&&v.error.code,pix,note:(q('.mp-note')||{}).textContent}};
  const view=async()=>{q('.odisc').click();await until(()=>{const t=(q('.mp-dlist')||{}).innerText||'';return t&&!/Looking at the drives|Reading the disc/.test(t)},20000);return q('.mp-dlist').innerText};
+ /* 1.6.4 (Part 18, item 2): the drive in File Explorer's places, with the disc's name and kind and ⏏ Eject (the same page as Chromium's) */
+ async function places(){
+  wins.slice().forEach(w=>{try{w.close()}catch(e){}});explorer();
+  await until(()=>{const W=wins.find(w=>w.app=='explorer');return W&&[...W.body.querySelectorAll('.xside .xsi')].some(d=>/sr0/.test(d.querySelector('span').textContent))},20000);
+  const W=wins.find(w=>w.app=='explorer');const d=W&&[...W.body.querySelectorAll('.xside .xsi')].find(x=>/sr0/.test(x.querySelector('span').textContent));
+  const row=d?{t:d.querySelector('span').textContent,ej:!!d.querySelector('.xej'),title:d.title}:null;
+  if(d&&d.querySelector('.xej'))d.querySelector('.xej').click();
+  await wait(800);
+  const stat=W&&W.body.querySelector('.stat')?W.body.querySelector('.stat').textContent:'';
+  wins.slice().forEach(w=>{try{w.close()}catch(e){}});
+  return {row,stat};
+ }
  async function discs(tag){
   const t1=await view();
   q('.mp-dmain').click();let v=null;
@@ -48,7 +60,7 @@ window.__E=[];addEventListener('error',e=>__E.push(String(e.message)));addEventL
    const a=await acctNew('Ann','pw-one','admin');ACCTS=[a];window.__sys=1;saveUser();USER=a;await userLogin(a,'pw-one');fsSave();fsFlush();await wait(1200);
    const hex=u=>[...new Uint8Array(u)].map(x=>x.toString(16).padStart(2,'0')).join('');
    media();await until(()=>q('.odisc'),10000);await discs('lite');
-   return post('setup',{id:a.id,pk:hex(await pbkBits('pw-one',a.ks,256)),fk:hex(FKRAW)})}
+   return post('setup',{id:a.id,pk:hex(await pbkBits('pw-one',a.ks,256)),fk:hex(FKRAW),fe:await places()})}
   await until(()=>document.querySelector('.win.oamain .mp .odisc'),25000);await discs('native')}catch(e){post('error',String(e&&e.message||e))}})})();</script>'''
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -127,8 +139,14 @@ def check(eng, r):
     a2 = r.get('a2') or {}
     ok(eng + ' 7. at its end track 2 follows and plays with no click (WebKitGTK\'s autoplay policy, as Chromium\'s desktop)', 'Five Hundred' in (a2.get('on') or '') and a2.get('t', 0) > .3 and not a2.get('err'), a2)
     ok(eng + ' 8. no page errors', not r.get('errs'), r.get('errs'))
+# (1.6.4 Part 18, item 2: the Lite engine's File Explorer is the same page as Chromium's)
+def check_places(eng, fe):
+    fe = fe or {}; row = fe.get('row') or {}
+    ok(eng + ' 9. File Explorer\'s places show the DVD drive with the disc\'s name and kind, and ⏏ Eject beside it', row.get('t') == 'HOMEMOVIE — DVD-Video (sr0)' and row.get('ej') is True and row.get('title') == 'hp DVD-RAM GH60L', fe)
+    ok(eng + ' 10. ...⏏ Eject asks rudolfd for it (POST eject?dev=sr0), and the status line says the disc is coming out', 'The disc is coming out of hp DVD-RAM GH60L.' in (fe.get('stat') or ''), fe.get('stat'))
 run('', ['setup'])
 check('Lite', RES.get('lite') or {'error': RES.get('error')})
+if isinstance(RES.get('setup'), dict): check_places('Lite', RES['setup'].get('fe'))
 if isinstance(RES.get('setup'), dict):
     s = RES['setup']; SESSION.update({'ok': True, 'id': s['id'], 'n': 'Ann', 'r': 'admin', 'pk': s['pk'], 'fk': s['fk']})
     run('#app=media', ['native'])
