@@ -5,6 +5,8 @@
 # Native print a PDF and a page to the host's virtual printers, the queue's users, lp in the guest. Run by a push that
 # changes .github/p161-run.txt (on a branch of its own: a workflow only on a branch cannot be dispatched), whose line
 # serial=SERIAL picks a release (empty: the newest stable). Nothing is published.
+# 1.6.4: on Native, Settings is the native program (1.6.3 Part 3), which draws its Devices page's queue rows itself; p161_t.py
+# reads them from its state file (RUDOLF_SET_STATE, iso/sys/apps/settings_devs.c) instead of the page's table.
 name: Print queue check
 on:
   workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
@@ -65,6 +67,7 @@ jobs:
           ls -la rel; echo "::notice title=Print queue check::release $S ($(sed -n 's/^version //p' rel/manifest.txt))"
       - name: This tree's printing (as the release builds it), the page, and CUPS's lp for the guest
         run: |
+          sudo apt-get install -y -qq libgtk-3-dev libwebkit2gtk-4.1-dev >/dev/null
           . iso/systools/hardflags.sh; mkdir -p fix/root fix/cups/lib
           gcc -O2 $HARD -o fix/rudolfd iso/sys/rudolfd.c -Wl,-Bstatic -lz -Wl,-Bdynamic
           gcc -O2 $HARD -o fix/rudolf-rootd iso/sys/rudolf-rootd.c
@@ -73,6 +76,8 @@ jobs:
           gcc -O2 $HARD -o fix/rudolf-print iso/sys/rudolf-print.c -ldl
           gcc -O2 $HARD -o fix/rudolf-printq iso/sys/rudolf-printq.c -Wl,-Bstatic -lz -Wl,-Bdynamic
           python3 iso/systools/hardcheck.py fix/rudolfd fix/rudolf-rootd fix/root/* fix/rudolf-print fix/rudolf-printq
+          # (1.6.4: the native Settings itself, as the release builds it -- the check reads its Devices page's queue rows)
+          ( cd iso && . systools/hardflags.sh && RUI_WERROR=1 sh sys/ui/build.sh $GITHUB_WORKSPACE/src/ui $GITHUB_WORKSPACE/fix/rudolf-settings settings $HARD )
           cd desktop && python3 build19.py ../iso/www/index.html >/dev/null && cd ..; cp iso/www/index.html fix/; cp iso/sys/root/usr/share/rudolf/listeners iso/sys/root/usr/lib/rudolf/selftest fix/
           for b in lp lpstat cancel; do cp /usr/bin/$b fix/cups/; for l in $(ldd /usr/bin/$b | awk '/=>/{print $3}'); do case "${l##*/}" in libc.so*|libm.so*|ld-linux*) ;; *) cp -L $l fix/cups/lib/;; esac; done; done
           ls -laR fix | head -60

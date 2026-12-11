@@ -14,7 +14,8 @@
 #      user's jobs (another user) are shown without their names, and neither the page nor the account's user can cancel
 #      them; their own user can; lp (CUPS's client, as Debian's apps print) as the account's user, when cups/ is there
 #   Q. the queue runs as "print", its socket 0666, no TCP port of its own; the self-test's listeners line passes
-#   N. Native: the same from an app window (WebKit, as Lite's page is): a page printed, print/jobs, Settings' queue
+#   N. Native: the same from an app window (WebKit, as Lite's page is): a page printed, print/jobs, Settings' queue -- the native
+#      Settings' own Devices page (1.6.3 Part 3: the native program), its rows read from its state file (RUDOLF_SET_STATE)
 #   python3 p161_t.py REL-DIR    (SB_PARTS, QEMU, QEMU_ACCEL as for t160; root)
 import os, sys, time, re, subprocess, shutil, struct, json, base64, socket, threading
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE)
@@ -101,7 +102,8 @@ FIXIMG = ''
 if FIX:
     FD = os.path.join(W, 'fix'); shutil.copytree(FIX, FD); shutil.copy(f'{W}/doc.pdf', f'{FD}/doc.pdf')
     # (the native shell started with the tests' views: the release's own program, run from here; RUDOLF_NATIVE_TEST_EVAL)
-    open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval\nexec /run/r161x/rudolf-native.rel "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
+    # (and RUDOLF_SET_STATE: the shell passes its environment to the native programs it starts, so the native Settings writes its state file)
+    open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval RUDOLF_SET_STATE=/tmp/setstate\nexec /run/r161x/rudolf-native.rel "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
     FIXIMG = os.path.abspath('p161fix.img'); subprocess.run(['truncate', '-s', '256M', FIXIMG], check=True)
     # (1.6.4) the page's files beside it (www/a), named by their contents; fix161p.sh merges them over the release's
     if os.path.isfile(os.path.join(FD, 'index.html')) and not os.path.isdir(os.path.join(FD, 'a')): shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'www', 'a'), os.path.join(FD, 'a'))
@@ -304,19 +306,25 @@ try:
     ok('N3. ...the PDF printer has them (the page\'s text)', sum('Rudolf page print test' in t for t in tx) >= 2 and sum('Rudolf PDF Viewer print test' in t for t in tx) >= 2, tx)
     tev('notepad', JOBS_JS); jl = twait('notepad', "window.__pj", 60); J = jobs_of(jl)
     ok('N4. ...print/jobs from the app window: the Native jobs, the account\'s own, sent', sum(1 for j in J if j.get('mine') and j.get('name', '').startswith('Native') and j.get('state') == 'sent') >= 2, jl)
-    # (Settings › Devices opened from the app's page, as its links open it: the shell opens Settings' own window there)
+    # (Settings › Devices opened from the app's page, as its links open it: the shell opens the native Settings' own window there)
+    sh("rm -f /tmp/setstate", 20, False)
     tev('notepad', "(()=>{settings('devs');return 1})()"); opened = False
     for _ in range(90):
         time.sleep(2)
         if re.search(r'^client .* app=settings ', state(), re.M): opened = True; break
     if not opened: out('open settings from the start menu', open_app('settings', 'settings', 120))
-    # (its page loads slowly without KVM: asked until the queue is drawn, Settings › Devices opened again if it is not there)
+    # (since 1.6.3 Part 3 Settings is the native program, which draws its queue's rows into its table (no widgets to name): its state file
+    # has them, one line per row in the words the page's tr has (settings_devs.c, RUDOLF_SET_STATE). Asked until the rows are there,
+    # Settings › Devices asked for again if the window is not on that page)
+    def setstate():
+        return sh("cat /tmp/setstate 2>/dev/null", 30, False)
     end = time.time() + 300; rows = ''
     while time.time() < end:
         time.sleep(8)
-        rows = tev('settings', "(()=>{if(typeof settings!='function'||typeof pqSection!='function')return 'loading';if(!document.querySelector('.pq61'))settings('devs');return JSON.stringify([...document.querySelectorAll('.pq61 tr')].map(r=>r.textContent))})()")
+        st = setstate(); rows = ' | '.join(l[6:] for l in st.split('\n') if l.startswith('pqrow '))
         if 'Native page' in rows: break
-    out('Native Settings › Devices › Print queue:', rows)
+        if not re.search(r'^page devs$', st, re.M): tev('notepad', "(()=>{settings('devs');return 1})()")
+    out('Native Settings › Devices › Print queue:', rows, '|', [l for l in setstate().split('\n') if l.startswith(('page ', 'pq '))])
     ok('N5. Native\'s Settings › Devices › Print queue lists them as Standard\'s does (the queue starts empty at each start)', 'Native page' in rows and 'Native PDF' in rows and 'Sent to the printer' in rows, rows)
     vm.shot('nat-queue')
     out(sh("tail -20 /run/rudolf/printq.log; grep -iE 'refused|asked for' /persist/var/log/confine.log 2>/dev/null | tail -5", 30, False))
