@@ -1700,7 +1700,8 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
      white, audio silent), Off its `m: 'off'`: item 5 chooses them per site.
    - **What it cannot reach, written down:** workers started from a site's own file (not a blob), shared and service workers (the real
      processors, and OffscreenCanvas there), and on a page that requires Trusted Types a worker given a trusted address; a new same-origin frame's window reached through `frames[i]` or `window.open` before its own
-     script ran; what CSS alone measures (the screen in a media query, fonts by an element's size: Strict's font limit is item 5's);
+     script ran; what CSS alone measures (the screen in a media query, fonts by an element's size: Strict's font limit, item 5, reaches what a script
+     names);
      WebGL's limits and extension list (the graphics card's, in Tor windows too); audio in Tor windows (the real rendering, alike for one
      Chromium on most processors); a canvas's `captureStream`, WebGL 2's `readPixels` into a pixel buffer; Lite's WebRTC `getStats`;
      Standard's fallback without the shell (Oracle's tabs as frames of the desktop page: not protected). A site can tell that something
@@ -1726,6 +1727,42 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
 5. **Strict (an opt-in) and per-site off:** Strict also blocks canvas and audio readback (blank) and limits the fonts in
    normal windows; any site can be set to "Off" from the site menu beside the address (a page that breaks: drawing apps,
    maps, games), remembered per account beside its other site settings.
+   **The script's half built** (Claude, the scheduled task's track E, 2026-12-10: PR on branch `fp164-strict`; the site menu's switch
+   is Freebuff's, with item 6, branch `fb-fp164-settings`):
+   - **The setting:** one per account, kept with its other site settings: `S.ofp = {m: 'std' | 'strict' | 'off', off: [sites]}`
+     (beside the ad blocker's `S.oblock`; kept at once in `SC` too, as `orasleep63.js` keeps its own, then `persistS`). The sites are
+     registrable domains, named as `fp.js` names a site (`oraFpSiteOf`, the same list of two-part endings; `orafp64_t.js` checks the two
+     agree). `desktop/orafp64.js` sends it to Oracle's tabs as **op fp {cfg: {m, off}}** (the shell and Lite's rudolf-webkit alike),
+     before the first tab, whenever it changes, and after a shell's new hello. **For Freebuff's Settings row and site menu:**
+     `oraFpSet()` (the setting, checked), `oraFpSave({m, off})` (keep and send it), `oraFpSiteOf(url)`, `oraFpMode(url, {tor})` (what a
+     page there gets: std, strict, off; tor in a Tor window) and `oraFpSiteOff(url, on)` (a site to Off, or back); a change reaches a
+     tab's next page, so the site menu reloads the tab (`rtCmd(t.rt, 'reload')`, as the ad blocker's shield does). Nothing new in
+     rudolfd: the setting is the desktop's, like the ad blocker's.
+   - **Where it goes, and what a page sees:** the shell keeps it (`FP.cfg`, checked: an unknown mode is Standard, names `[a-z0-9.-]`
+     only, at most 2,000) and puts it with the window's key into each tab's content script, in its isolated world; rudolf-webkit puts it
+     in the user script's own text (`fp_script`; every tab's script is given again when it changes). There `RUDOLF_FP` chooses the
+     frame's mode for the top frame's site (`d`, `off`: a site set to Off, its sub-domains and every frame inside its pages are Off), and
+     the page's copy gets `{m, k}` only. **Off** is nothing at all: no script, no key, no element in the page (the shell's CSP hash is
+     still added to the page's policy, which changes nothing for the page). **Tor windows** never read it: a Tor shell's script is `{m:
+     'tor'}` alone, and `fp.js` keeps `tor` whatever it is given.
+   - **Strict:** canvas, OffscreenCanvas (a worker's too) and WebGL readback white, audio (off-line rendering, an analyser) silent, as
+     item 3 built it; now also the **fonts**: a page finds only Rudolf OS's own bundled set (DejaVu, Liberation, Noto, FreeSans and
+     FreeSerif, Twemoji: the same on every Rudolf OS, `mkrootfs.sh`) and its own web fonts (`document.fonts`); any other family it names
+     is asked for as one that is not there (`"rudolf-none"`). Reached: a canvas's `font` (measureText), an element's `style.fontFamily`,
+     `style.font`, `setProperty`, `cssText`, the `style` attribute (`setAttribute`) and property, a style sheet's `insertRule`,
+     `replace`, `replaceSync`, `document.fonts.check`/`load`, and a `FontFace`'s `local()` sources. (Chromium 158 has an element's
+     style properties as named properties on no prototype: an accessor of the same name on `CSSStyleDeclaration`'s prototype is reached
+     first, and gives and takes the value through the declaration's own methods.) **Not reached** (written with what item 3 cannot
+     reach): fonts named in the page's HTML (its style sheets, `<style>` text, `style="…"` in markup), which CSS alone measures; a
+     `@font-face` `local()` in a style sheet.
+   - **Measured** (2026-12-10, Playwright's Chromium 158 and Ubuntu's WebKitGTK 2.52.6): `fp164_core_t.js` 75/75 (the setting's
+     Strict, a site set to Off, every site Off, Standard as without it, Tor windows unchanged by Off or Strict; each way a page names a
+     font; a bundled font and the page's web font still found; Strict's cost 0.9 ms, the middle of five, Standard's 0.8), `fp164_t.sh`
+     268/268 with two new sessions of the real shell and of Lite each: Strict on site a (white readback, silent audio, the test page
+     finds 8 of its 50 fonts, all bundled: 21 in Chromium and 30 in WebKit without), site b set to Off (the same real values in both
+     sessions, Chromium's own unprotected tab's, in a private window too), and no page finds the setting (a site name only the setting
+     holds) anywhere it can look; Tor windows given Off or Strict still uniform. `iso/qt/shell2/orafp64_t.js` 25/25 (fp.js's choice of a
+     mode, shell.js's op fp and its content script, the desktop's side), in the Fingerprint check now.
 6. **Settings › Oracle › Fingerprinting:** Standard (the default), Strict, Off; the sites set to Off listed, each
    removable; its search entry.
 - **Tests:** the local test page on all three engines: each surface's answer differs between two sites and between two
