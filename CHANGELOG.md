@@ -9,7 +9,9 @@ Summary: Security hardening: every check run each week and before each beta, a p
   vulnerability, and a new file key for an account.
 - Fixed: the check of the native desktop's keys (the power key, the volume keys, Ctrl+Alt+Del, quick settings) closes Task
   Manager's own window again, as a person does with Alt+F4, and so runs to its end: Task Manager has been the shell's own program
-  since 1.6.3 Part 3, and the check still closed it as a page of the desktop, which no longer exists. Nothing changes on the desktop.
+  since 1.6.3 Part 3, and the check still closed it as a page of the desktop,   which no longer exists. Nothing changes on the desktop. The shell's own state file (the tests' view) named no window on its
+  `ontop` line when that window is a native program's (it named the page's apps and the Linux apps only), so Ctrl+Alt+Del's Task
+  Manager read `ontop -` while it was above every window: it is named now, as the same file's `client` line names it.
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had
