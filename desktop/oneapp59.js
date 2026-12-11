@@ -424,6 +424,8 @@ if(ONEAPP&&typeof A=='object'){A.stor=()=>{const q=ONEAPP.q;storDo(q.get('op')||
       recovery key…: the keys are typed in these windows, never handed over) */
    fdeinst:()=>{const m=/^([a-z0-9]{2,16})(?: (\/.{1,148}))?$/.exec(p);return m&&typeof fdeInstall=='function'&&fdeInstall(m[1],m[2]||'')},
    fdepass:()=>typeof fdePassDlg=='function'&&fdePassDlg(),fderec:()=>typeof fdeRecDlg=='function'&&fdeRecDlg(),
+   /* (1.6.4 Part 9, item 6: Settings › Apps › Windows programs' folders' Add a folder…, p the program's id: winefold64.js's chooser and question) */
+   wfadd:()=>/^u-[0-9a-f]{10,198}$/.test(p)&&typeof wfAddDlg=='function'&&wfAddDlg(p,'',null),
    wfwhy:()=>bzWhy('The Wi-Fi keeps dropping or disconnecting',{wifi:true}),   /* (1.6.3 Part 3: native Settings › Network's "Why does the Wi-Fi drop?", as wifi26.js asks it) */
    hlwhy:async()=>{const h=await hlGet(500),e=h&&h.events[+p];if(!e)return;const k=HL_KIND[e.k]||['•',e.k];bzWhy((k[1]+': '+e.m).slice(0,300),{detail:k[1]+': '+e.m,when:e.t*1000})}};
   if(sec[w]){try{return sec[w]()}catch(e){console.warn('storgo '+w,e)}return}
