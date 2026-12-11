@@ -5,7 +5,8 @@
 // windows) and are the same within one; drawn twice the same; the iframe's and the worker's the page's; a page that reads the canvas
 // in its first line is reached; a new about:blank frame's own functions too; the functions look like the browser's own; a blank
 // canvas stays blank; a drawing keeps all but a few lowest bits; Tor: two keys give one answer, blank readback, the fixed numbers;
-// Strict: blank canvas and audio; Off: the real values; media devices' names hidden until the page is given a camera; Lite's WebRTC
+// Strict: blank canvas and audio; Off: the real values; item 5's setting (Strict, a site set to Off, every site Off, Tor windows unchanged
+// by it) and Strict's fonts (each way a page names one); media devices' names hidden until the page is given a camera; Lite's WebRTC
 // filter (rtc); the cost; WebGL's interfaces changed once the page is idle.
 //   node fp164_core_t.js [PORT]   (default 8674; Playwright's Chromium, or CHROME)
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path'), http = require('http');
@@ -29,7 +30,24 @@ const DEV = `<!doctype html><script>window.DEV=(async()=>{const a=(await navigat
 const IDLE = `<!doctype html><script>window.IDLE=new Promise(r=>setTimeout(()=>{const P=WebGLRenderingContext.prototype,rp=P.readPixels,gp=P.getParameter;
  const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('webgl');g.clearColor(0.2,0.4,0.6,1);g.clear(g.COLOR_BUFFER_BIT);const b=new Uint8Array(16*16*4);rp.call(g,0,0,16,16,g.RGBA,g.UNSIGNED_BYTE,b);
  const e=g.getExtension('WEBGL_debug_renderer_info');r({px:Array.from(b).join(','),name:String(gp.call(g,e?e.UNMASKED_RENDERER_WEBGL:0x1F01))})},1500))</script>`;
-const srv = http.createServer((q, s) => { const p = q.url.split('?')[0]; const b = p == '/first' ? FIRST : p == '/dev' ? DEV : p == '/idle' ? IDLE : p == '/' ? PAGE : null;
+// (item 5, Strict's fonts: each way a page names a font, a family this computer has and Rudolf OS does not bundle (Fira Sans, FreeMono)
+// against the generic family it falls back to; a bundled one (DejaVu Serif) and the page's own web font must still be found)
+const FONTS = `<!doctype html><body><script>window.FONTS=(async()=>{const r={},t='mmmmmmmmmmlli WwQq@#é';const c=document.createElement('canvas').getContext('2d');
+ const cw=f=>{c.font='72px '+f;return c.measureText(t).width};const sp=(set)=>{const e=document.createElement('span');e.textContent=t;e.style.fontSize='72px';set(e);document.body.appendChild(e);const w=e.getBoundingClientRect().width;e.remove();return w};
+ const fams={fira:"'Fira Sans'",freemono:'FreeMono',dejavu:"'DejaVu Serif'"};
+ for(const [k,f] of Object.entries(fams)){const L=f+',monospace';r[k]={canvas:cw(L)!==cw('monospace'),fontFamily:sp(e=>e.style.fontFamily=L)!==sp(e=>e.style.fontFamily='monospace'),
+  font:sp(e=>e.style.font='72px '+L)!==sp(e=>e.style.font='72px monospace'),cssText:sp(e=>e.style.cssText='font-size:72px;font-family:'+L)!==sp(e=>e.style.cssText='font-size:72px;font-family:monospace'),
+  attr:sp(e=>e.setAttribute('style','font-size:72px;font-family:'+L))!==sp(e=>e.setAttribute('style','font-size:72px;font-family:monospace')),
+  prop:sp(e=>e.style.setProperty('font-family',L))!==sp(e=>e.style.setProperty('font-family','monospace'))}}
+ const ff=new FontFace('zzlocal',"local('Fira Sans'), local(FreeMono)");let lo='';try{await ff.load();lo='loaded'}catch(e){lo='refused'}r.local=lo;
+ const wf=new FontFace('Zz Web',"url(/web.ttf)");await wf.load();document.fonts.add(wf);r.web=cw("'Zz Web',monospace")!==cw('monospace')&&sp(e=>e.style.fontFamily="'Zz Web',monospace")!==sp(e=>e.style.fontFamily='monospace');
+ r.read=(()=>{const e=document.createElement('span');e.style.fontFamily="'Fira Sans',serif";return e.style.fontFamily})();
+ r.native=[Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,'font').set.toString(),FontFace.toString(),Element.prototype.setAttribute.toString(),Element.prototype.setAttribute.length];
+ return r})()</script>`;
+const WEBTTF = (() => { try { return fs.readFileSync('/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf') } catch (e) { return null } })();
+const srv = http.createServer((q, s) => { const p = q.url.split('?')[0];
+  if (p == '/web.ttf' && WEBTTF) { s.writeHead(200, {'content-type': 'font/ttf'}); return s.end(WEBTTF) }
+  const b = p == '/first' ? FIRST : p == '/dev' ? DEV : p == '/idle' ? IDLE : p == '/fonts' ? FONTS : p == '/' ? PAGE : null;
   s.writeHead(b ? 200 : 404, {'content-type': 'text/html', 'cache-control': 'no-store'}); s.end(b || 'no') }).listen(PORT, '0.0.0.0');
 const init = (cfg) => cfg ? `(()=>{const t0=performance.now();const F=${FN};F(self,${JSON.stringify(cfg)});window.__fpms=performance.now()-t0})()` : '';
 // (the test page's own hash, for the white canvas's)
@@ -46,6 +64,7 @@ const S = (k) => `http://127.0.0.${k == 'b' ? 2 : 1}:${PORT}`;
     if (url == '/') { await p.waitForFunction(() => document.title == 'Fingerprint test: done', null, {timeout: 30000}); r = await p.evaluate(() => Object.assign(window.FP, {ms: window.__fpms})) }
     else if (url == '/dev') r = await p.evaluate(() => window.DEV);
     else if (url == '/idle') r = await p.evaluate(() => window.IDLE);
+    else if (url == '/fonts') r = await p.evaluate(() => window.FONTS);
     else r = await p.evaluate(() => ({FIRST, BLANK, F2, NATIVE, DRAW, ms: window.__fpms, hc: navigator.hardwareConcurrency}));
     await ctx.close(); return r;
   }
@@ -94,6 +113,31 @@ const S = (k) => `http://127.0.0.${k == 'b' ? 2 : 1}:${PORT}`;
   const ST = await run({K: 'k1', m: 'strict'}, 'a'), OFF = await run({K: 'k1', m: 'off'}, 'a');
   ok(sv(ST, 'canvas', 'getImageData') == sv(T1, 'canvas', 'getImageData') && /^0\.0+$/.test(ST.surfaces.audio.v.sum), 'Strict: canvas white, audio silent', [ST.surfaces.audio.v.sum]);
   ok(OFF.all == real.all, 'Off: the real values', [OFF.all, real.all]);
+  // item 5: the account's setting (d, off) given with the key: the page gets only the mode it chooses for the top frame's site
+  const SD = await run({K: 'k1', m: 'std', d: 'strict'}, 'a'), OFFa = await run({K: 'k1', m: 'std', off: ['127.0.0.1', 'secret-off.example']}, 'a'),
+    OFFb = await run({K: 'k1', m: 'std', off: ['127.0.0.1']}, 'b'), DOFF = await run({K: 'k1', m: 'std', d: 'off'}, 'a'), DSTD = await run({K: 'k1', m: 'std', d: 'std', off: []}, 'a');
+  ok(['getImageData', 'toDataURL', 'offscreen'].every(y => sv(SD, 'canvas', y) == sv(ST, 'canvas', y)) && sv(SD, 'webgl', 'readPixels') == sv(T1, 'webgl', 'readPixels') && /^0\.0+$/.test(SD.surfaces.audio.v.sum) && sv(SD, 'worker', 'offscreen') == sv(ST, 'worker', 'offscreen'),
+    "the setting Strict: canvas (the page's, OffscreenCanvas's, a worker's) and WebGL readback white, audio silent", [sv(SD, 'canvas'), SD.surfaces.audio.v.sum]);
+  ok(OFFa.all == real.all && ['canvas', 'webgl', 'audio', 'navigator', 'worker'].every(x => OFFa.surfaces[x].h == real.surfaces[x].h), 'a site set to Off: the real values (the page, its frame and its worker)', [OFFa.all, real.all]);
+  ok(OFFb.all != realB.all && sv(OFFb, 'canvas', 'toDataURL') == sv(B1, 'canvas', 'toDataURL'), 'another site than the one set to Off: Standard, as without the setting', [OFFb.all, realB.all]);
+  ok(DOFF.all == real.all, 'the setting Off (every site): the real values', [DOFF.all, real.all]);
+  ok(DSTD.all == A1.all, 'the setting Standard: the same answers as without a setting', [DSTD.all, A1.all]);
+  const TS = await run({m: 'tor', d: 'off', off: ['127.0.0.1']}, 'a'), TS2 = await run({m: 'tor', d: 'strict'}, 'b');
+  ok(TS.all == T1.all && TS2.all == T2.all, 'Tor windows: uniform whatever the setting says (Off, Strict)', [TS.all, T1.all, TS2.all]);
+  // Strict's fonts: only Rudolf OS's bundled set and the page's own web fonts can be found
+  const F0 = await run(null, 'a', '/fonts'), FS = await run({K: 'k1', m: 'std', d: 'strict'}, 'a', '/fonts'), FT = await run({K: 'k1', m: 'std'}, 'a', '/fonts');
+  const WAYS = ['canvas', 'fontFamily', 'font', 'cssText', 'attr', 'prop'];
+  ok(WAYS.every(w => F0.fira[w] && F0.freemono[w] && F0.dejavu[w]) && F0.local == 'loaded' && F0.web, 'without Strict: Fira Sans and FreeMono (installed here, not bundled) found every way, a local() font loads', F0);
+  ok(WAYS.every(w => !FS.fira[w] && !FS.freemono[w]), 'Strict: a font Rudolf OS does not bundle is not found, whichever way the page names it (canvas, fontFamily, font, cssText, the style attribute, setProperty)', FS);
+  ok(WAYS.every(w => FS.dejavu[w]) && FS.web === true, "Strict: a bundled font (DejaVu Serif) and the page's own web font still are", FS);
+  ok(FS.local == 'refused', "Strict: a FontFace from local() names of fonts not bundled finds none", FS.local);
+  ok(JSON.stringify(FS.native) == JSON.stringify(F0.native), "Strict: the functions changed look like the browser's own", [FS.native, F0.native]);
+  ok(WAYS.every(w => FT.fira[w] && FT.freemono[w]), 'Standard: the fonts untouched', FT);
+  const SF = await run({K: 'k1', m: 'std', d: 'strict'}, 'a'), present = String(sv(SF, 'fonts', 'present')).split(',').filter(Boolean);
+  ok(present.length && present.every(f => /^(DejaVu|Liberation|Noto|FreeSans|FreeSerif)/.test(f)) && String(sv(real, 'fonts', 'present')).split(',').length > present.length,
+    `Strict: the test page finds only bundled fonts (${present.length} of the ${String(sv(real, 'fonts', 'present')).split(',').length} it finds without)`, [present, sv(real, 'fonts', 'present')]);
+  const MSS = []; for (let i = 0; i < 5; i++) MSS.push((await run({K: 'k' + i, m: 'std', d: 'strict'}, 'a', '/first')).ms); MSS.sort((x, y) => x - y);
+  ok(MSS[2] < 5, `Strict's cost on a page load: ${MSS[2].toFixed(2)} ms, the middle of five (under 5 ms; ${MSS.map(x => x.toFixed(1)).join(', ')})`, MSS);
   // media devices' names
   const D1 = await run({K: 'k1', m: 'std'}, 'a', '/dev'), D0 = await run(null, 'a', '/dev');
   ok(D0.before.length > 3, 'without it, a page reads the devices\' names at once (the fake devices here)', D0);

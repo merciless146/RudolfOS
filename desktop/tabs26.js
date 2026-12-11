@@ -200,6 +200,8 @@ addEventListener('message', e => {
     else if (ev == 'focus') { RT_KB = m.tid; h.focus() }
     else if (ev == 'find') { if (h.find) h.find({id: +m.id || 0, n: +m.n || 0, i: +m.i || 0, sel: typeof m.sel == 'string' ? m.sel.slice(0, 200) : undefined}) }   /* (1.6.1: find in page, orafind61.js) */
     else if (ev == 'close') h.close();
+    else if (ev == 'keys' && m.k == 'insp') { if (typeof inspTab == 'function') inspTab(m.tid, 1) }   /* (1.6.4 Part 6: F12, Ctrl+Shift+I: Inspect, inspect64.js) */
+    else if (ev == 'inspect') { if (typeof inspAnswer == 'function') inspAnswer(m) }
     else if (ev == 'keys') h.keys(String(m.k || ''));
     else if (ev == 'newwin' && typeof m.ntid == 'string') h.newwin(String(m.url || ''), m.ntid, !!m.popup);
     else if (ev == 'gone') h.gone(String(m.why || ''));

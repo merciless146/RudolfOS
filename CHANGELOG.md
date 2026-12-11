@@ -5,6 +5,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **A pull request another one replaces ends its checks, and the replacement's start.** When a session redoes a pull
+  request on a fresh base ("Replaces #1221", "a copy of #1221 with main merged in", "Replaced by #1239"), the replaced one
+  stays open until the owner merges the copy, and its queued and running checks say nothing the copy does not: a new
+  workflow (`.github/workflows/pr-replaced-cancel.yml`, `iso/systools/replaced.py`) reads that wording from the open pull
+  requests' own titles and bodies, cancels their runs, and starts on the copy each check of those runs it does not already
+  have ("At most 40 a run; nothing that publishes is ever started"). A branch another open pull request still uses is kept,
+  closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
 - New: **a protected DVD is told in plain words, and the package it needs named** (1.6.4 Part 18, item 5; the HP desktop's
@@ -13,6 +20,29 @@ Summary: Security hardening: every check run each week and before each beta, a p
   package and says where it comes from — the Library, from Settings › Apps — and nothing more: it is not there yet, so
   nothing is fetched, installed or linked, and the disc is never played as noise. Close leaves the Disc view as it was, and a
   disc that cannot be read still says why. No new request.
+- Oracle: **Inspect** (docs/plan-1.6.4.md Part 6, item 2; Chromium and Native's Oracle): with Settings › Developer ›
+  "Developer tools for websites" on (off by default; not for Guest), F12, Ctrl+Shift+I and Inspect in the page's
+  right-click menu open Chromium's own developer tools for that one tab, in a window of their own, opened by
+  rudolf-launch over its private pipe (no debugging port). The shell marks the tab with a one-time word in its own
+  world, which the page cannot touch; never a Tor window, the encrypted setting's windows, a sign-in window or the
+  desktop's own page. With the switch off F12 in a website does nothing. Lite's half comes next.
+- Media Player: **a DVD's own menus** (1.6.4 Part 18, item 4, step 4; the HP desktop's report). A DVD with menus of its own now
+  offers *☰ Disc menu* beside *Play*: the whole disc played from its start as a DVD player plays it (libdvdnav in the confined
+  reader): its introduction, its menus, the titles they start and the menu again after them, all in one stream on the three
+  desktops. A menu's buttons are chosen with the bar's ▲ ▼ ◀ ▶ and *OK*, the keyboard's arrows and Enter, or by clicking or
+  pointing at them in the picture; *Menu* and *Title menu* go to the disc's menus from a title, and *Chapter ⏮ ⏭* move within
+  it. The button chosen is drawn in the disc's own highlight colours, also on discs whose buttons are invisible until chosen. A
+  disc whose menus cannot be played says so, and its titles and chapters stay in the list as before. Each key is a new rudolfd
+  request, `POST discs/key`, for the stream that is playing: rudolfd appends it as one line to a file of its own that the reader
+  reads as its standard input (no pipe or socket; the request stays in the narrow confinement, and the reader's own confinement
+  is unchanged). Adds libdvdnav (Debian's, about 90 KB) to the base layer, beside libdvdread: the disc reader adds 295 KB in all.
+- Oracle: **the fingerprinting protection's setting: Strict, and a site set to Off** (1.6.4 Part 17, item 5, the script's half).
+  Each account keeps one setting for Oracle's protection, with its other site settings: Standard (the default), Strict or Off, and
+  the sites set to Off. Strict also gives a site a blank canvas, a blank WebGL picture and silent audio when it reads them back, and
+  lets it find only Rudolf OS's own fonts (the ones every Rudolf OS has) and its own web fonts, not the ones you or your programs
+  installed. A site set to Off (a drawing app, a map or a game that breaks) gets the real values. The setting goes only to the
+  protection's own copy in each tab, where no page can read it or change it; Tor windows answer alike whatever it says. Settings ›
+  Oracle › Fingerprinting and the site menu's switch come next (item 6).
 - Settings › Update and recovery › System extensions: **Install from a file…**, on the page and Native (1.6.4 Part 2, item 1).
   The file is checked as an install would check it before anything is written (Rudolf OS's release key only, this base and this
   kernel, only what an extension may hold, nothing of Rudolf OS's replaced), and a refused one says why ("Refused: …"). A good

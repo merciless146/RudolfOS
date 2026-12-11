@@ -10,7 +10,7 @@
  *   bd95debauto; the Windows programs from before (wine/old) and the Linux password in the page's own dialogs (do-wineold,
  *   do-debpasswd: the native desktop's page of one action, as Task Manager's Check this computer…);
  * - Blitzen: ai/status, ai/unload, ai/remove, bd95blzkeep, bd95blzoff (the administrator's prompt), bd95blzspeed;
- * - For developers: bd95devtools;
+ * - For developers: bd95devtools; bd164insp (1.6.4 Part 6: Developer tools for websites);
  * - Blitzen: what it knows: ai/know/learn, ai/know/notes, ai/know/forget; See what Blitzen knows… (do-blzknows);
  * - Blitzen › Developer: ai/dev/settings, ai/dev/token (what is typed goes to rudolfd and is forgotten here); Open Blitzen Developer
  *   (do-blzdev);
@@ -442,10 +442,14 @@ static void blitzen_sec(void)
 
 /* ================================================================== For developers: tools56.js's (a <label>, not label.chk; .msg 13 px) */
 static void on_dvt(int on, void *d) { (void)d; svj_bool("bd95devtools", on); }
+static void on_insp(int on, void *d) { (void)d; svj_bool("bd164insp", on); }
 void apps_devtools_sec(void)   /* (Settings › Developer since 1.6.3, Part 15: settings_dev.c calls it) */
 {
 	p_h4("Developer tools"); CRow *c = g_new0(CRow, 1); ccheck(c, "Show developer tools in the Start menu (Developer Console)", ld_bool("bd95devtools", 0), on_dvt, NULL, "dvt"); crow_done(c, 0);
 	p_msg_m("The Developer Console shows the desktop's log, its windows and storage, and the app API. It is always in Task Manager and in search.", 0, 10, 13);
+	/* (1.6.4 Part 6, item 2: inspect64.js's switch; not shown to Guest) */
+	if (strcmp(ROLE, "guest")) { CRow *i = g_new0(CRow, 1); ccheck(i, "Developer tools for websites (Inspect in Oracle: F12, Ctrl+Shift+I)", ld_bool("bd164insp", 0), on_insp, NULL, "insp64"); crow_done(i, 0);
+		p_msg_m("Opens the browser's own developer tools for one website's tab, in a window of their own (also Inspect in the page's right-click menu). Never in a Tor window, the windows of websites kept encrypted, or for Guest.", 0, 10, 13); }
 }
 
 /* ================================================================== Blitzen: what it knows (blitzknow60.js's) */

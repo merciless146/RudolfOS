@@ -65,10 +65,12 @@ for _g,(_fs,_fn,_nm) in LAZY.items():
     _lz+=f"async function {_fn}(...a){{const me={_fn};try{{await lazyApp('{_g}')}}catch(e){{lazyFail('{_nm}','{_g}',()=>{_fn}(...a));return null}}if({_fn}===me)throw new Error('{_nm}: not loaded');return {_fn}(...a)}}\n"
     _lz+=LAZY_REG[_g]+'\n'
 mods.append('orablock61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 10): Oracle's ad and tracker blocking; its list (desktop/orablock61.json, iso/systools/blocklist.py) put in below
+mods.append('orafp64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 17, item 5): the fingerprinting protection's setting (S.ofp), sent to Oracle's tabs as op fp (after orablock61.js, which wraps rtOpen the same way)
 mods.append('orasleep63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 4): Oracle frees tabs not looked at for a while (after gamesleep59.js, oraenc60.js: Settings › Oracle)
 mods.append('oratip63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 4): each of Oracle's tabs says its memory in its tooltip (after orasleep63.js: 💤)
 mods.append('viewsource63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 35): View page source (after oracle58.js and tabs26.js: the tab's session; page1() asks vsPage, browser() vsSource)
 mods.append('linkmenu64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 25): Oracle's right-click menu on a link, an image or a selection (after viewsource63.js: its menu asks oraCtxMenu first)
+mods.append('inspect64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 6, item 2): Inspect in Oracle, Settings › Developer's switch (after linkmenu64.js and tools56.js)
 mods.append('orapw63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 7, step 1): Oracle's own password manager (after oracle58.js and the other __oracleMenu ones)
 mods.append('extwin63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 7, steps 3 to 6): the Chromium window opened from Oracle, where extensions run (after oracle58.js, oraclosed61.js and orapw63.js: it adds to __oracleMenu and takes Lite's "Open in Chromium"; Settings › Oracle › Extensions)
 mods.append('wtint163.js')   # 1.6.3 (docs/plan-1.6.3.md Part 36): windows coloured by the theme (after accent56.js, whose Display Properties panel it adds to, and after a11y25.js's themeApply)

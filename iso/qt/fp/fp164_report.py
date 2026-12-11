@@ -10,6 +10,8 @@
 # protection left in a page (its script element, its attribute); a page with a strict policy of its own (and a report-only one) is
 # protected all the same, keeps its cookie, and no report is sent; Tor windows (two fresh profiles, two sites) give one answer: blank
 # canvas and WebGL readback, the fixed numbers, UTC, en-US, the window letterboxed (1050 x 730 shown as 1000 x 700) and the screen its size.
+# Item 5's (the account's setting): Strict's blanks and bundled fonts, a site set to Off giving the real values, the setting never
+# found by a page; Tor windows given a setting stay uniform (the Tor checks above).
 # Item 2's check: no answer gives an address of this computer's own adapters to a site (WebRTC's IP handling policy; fp164_rtc_t.sh
 # shows it with a private address in a network namespace of its own).
 #   python3 fp164_report.py OUT [chromium,shell,lite]
@@ -93,6 +95,29 @@ if 'shell' in PROT:
               and all(hp['surfaces'][x]['stable'] for x in ('canvas', 'webgl', 'audio'))
               and all(hp['surfaces'][x]['h'] == T[0]['surfaces'][x]['h'] for x in ('canvas', 'webgl', 'audio', 'navigator', 'screen', 'worker'))
               and hp['surfaces']['iframe']['v'] == T[0]['surfaces']['iframe']['v'], hp and {x: [hp['surfaces'][x]['stable'], hp['surfaces'][x]['h'] == (T[0] or {'surfaces': {x: {}}})['surfaces'][x].get('h')] for x in ('canvas', 'webgl', 'audio', 'navigator', 'screen', 'worker')})
+# item 5: the account's setting (Strict, and site b set to Off), sent as the desktop sends it: Strict's blanks and fonts on site a, the
+# real values on site b (the same in two sessions, where Standard's differ, and Chromium's own unprotected tab's), in a private window
+# too, and the page finds nothing of the setting
+OWNF = ('DejaVu', 'Liberation', 'Noto', 'FreeSans', 'FreeSerif')
+for e in PROT:
+    S1 = [extra('%s-set-s%d-a' % (e, s_)) for s_ in (1, 2)]; O1 = [extra('%s-set-s%d-b' % (e, s_)) for s_ in (1, 2)]; P1 = [extra('%s-setp-s%d-b' % (e, s_)) for s_ in (1, 2)]
+    if not (all(S1) and all(O1)) and not any(S1 + O1): continue
+    check('%s setting: four answers (Strict on site a, Off on site b, two sessions)' % e, all(S1) and all(O1), [bool(x) for x in S1 + O1])
+    if not (all(S1) and all(O1)): continue
+    W = HB(bytes([255]) * (280 * 60 * 4))
+    for s_, d in zip((1, 2), S1):
+        pr = [f for f in str(sv(d, 'fonts', 'present')).split(',') if f]
+        check('%s setting session %d: Strict on site a: canvas and WebGL readback white, audio silent, only bundled fonts' % (e, s_), sv(d, 'canvas', 'getImageData') == W and sv(d, 'webgl', 'readPixels') == HB(bytes([255]) * (64 * 64 * 4))
+              and float(d['surfaces']['audio']['v'].get('sum', 1)) == 0 and pr and all(f.startswith(OWNF) for f in pr), [sv(d, 'canvas', 'getImageData'), d['surfaces']['audio']['v'].get('sum'), pr])
+    check('%s setting: Off on site b: the same real values in two sessions' % e, all(sv(O1[0], x, y) == sv(O1[1], x, y) for x, y in DRAWN) and O1[0]['all'] == O1[1]['all'], [(x, y) for x, y in DRAWN if sv(O1[0], x, y) != sv(O1[1], x, y)])
+    st = R.get((e, 'normal', 1, 'b'))
+    if st: check('%s setting: Off on site b is not Standard\'s answer there' % e, all(sv(O1[0], x, y) != sv(st, x, y) for x, y in DRAWN), [(x, y) for x, y in DRAWN if sv(O1[0], x, y) == sv(st, x, y)])
+    ch = R.get(('chromium', 'normal', 1, 'b'))
+    if e == 'shell' and ch: check("shell setting: Off on site b gives what Chromium's own unprotected tab gives", all(sv(O1[0], x, y) == sv(ch, x, y) for x, y in DRAWN), [(x, y) for x, y in DRAWN if sv(O1[0], x, y) != sv(ch, x, y)])
+    if all(P1): check('%s setting: Off in a private window too (the real values)' % e, all(sv(P1[0], x, y) == sv(O1[0], x, y) for x, y in DRAWN) and all(sv(P1[1], x, y) == sv(O1[0], x, y) for x, y in DRAWN), [(x, y) for x, y in DRAWN if sv(P1[0], x, y) != sv(O1[0], x, y)])
+    F = [d.get('found') for d in S1 + O1 + [p for p in P1 if p]]
+    check('%s setting: no page finds the setting (a site name only the setting holds) anywhere it can look' % e, all(f is False for f in F), F)
+    check('%s setting: nothing of the protection left in a page' % e, all(d.get('scripts') == 1 and d.get('attrs') == 0 for d in S1 + O1), [(d.get('scripts'), d.get('attrs')) for d in S1 + O1])
 # the summary: for each surface, does it differ between sites / sessions / normal and private
 def h(e, m, s, k, x):
     d = R.get((e, m, s, k)); return d and d['surfaces'][x]['h']

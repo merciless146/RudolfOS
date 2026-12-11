@@ -1,0 +1,45 @@
+# 1.6.4 (docs/plan-1.6.4.md Part 6, item 2): Inspect in Oracle. The Chromium side (inspect164_t.js): the real shell (iso/shell/shell.js,
+# op "inspect") and rudolf-launch (Target.openDevTools over its private pipe), on the Chromium desktop's way and Native's Oracle,
+# a Tor window's and the encrypted setting's: the developer tools open for that one tab (two tabs of one address told apart), in a
+# window of their own, never for Guest, a sign-in window, a Tor window, the encrypted setting or the desktop's own page; in
+# Playwright's Chromium and the Chromium snap (the releases' Chromium). The page's side (inspect164pg_t.js): Settings › Developer's
+# switch, the menus and the keys; with the Oracle menu tests it shares files with. Nothing is published.
+name: Inspect check
+on:
+  push:
+    branches: ['inspect164*']
+  pull_request:
+    paths: ['iso/shell/shell.js', 'iso/sys/rudolf-launch.c', 'desktop/inspect64.js', 'desktop/tabs26.js', 'desktop/viewsource63.js', 'desktop/linkmenu64.js',
+      'desktop/tools56.js', 'iso/qt/host/inspect164_t.js', 'iso/qt/shell2/inspect164pg_t.js', '.github/workflows/inspect164-check.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Playwright, and the module mkiwa.py signs the test shell with
+        run: |
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          sudo apt-get install -y -qq python3-cryptography >/dev/null
+      - name: "inspect164_t.js: DevTools for one tab over the pipe (Playwright's Chromium)"
+        run: xvfb-run -a -s "-screen 0 1280x800x24" node iso/qt/host/inspect164_t.js
+      - name: "inspect164_t.js: the same in the Chromium snap (the releases' Chromium)"
+        run: |
+          sudo snap install chromium >/dev/null && snap list chromium
+          xvfb-run -a -s "-screen 0 1280x800x24" node iso/qt/host/inspect164_t.js /snap/bin/chromium
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Playwright
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page's side, and the Oracle menu tests it shares files with
+        run: |
+          (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
+          for t in inspect164pg_t.js linkmenu164_t.js viewsource163_t.js; do echo "== $t"; xvfb-run -a node iso/qt/shell2/$t || exit 1; done
