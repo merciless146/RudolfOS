@@ -236,6 +236,15 @@ images. What is left is the owner's own hardware, and it is this part's one item
   asked first; Guest offered none; the prints unreadable while the account is signed out (its file key). Run in
   `fprint-check.yml` as its `qemu` job. What it cannot prove (a real sensor's matching, USB timing, a reader's own
   quirks) stays item 1's. Who: Claude (the prompts and the file key are the security).
+  **Status (2026-12-11): built** (PR #1261, branch `fpqemu164`, track A; 21/21 in QEMU here). The start option is the fprint helper's own (`rudolf-fprint.c`
+  `vr_*`): on only when the command line has `rudolf.test.vfinger=1`, Secure Boot is off and a virtio-serial port named
+  `org.rudolfos.vfinger` is there; then libfprint's virtual reader takes pictures on `RUN/vimage.sock`, and enroll and verify
+  relay what comes over the port to it (what waited before the request thrown away; `RUN/vreader` says how many were taken).
+  `fprint163_t.sh` 29-32 (host: each refusal, the relay through a stand-in port); `fprint-check.yml`'s `qemu` job
+  (`iso/qt/sb/fprintq164_q.py`) on the newest beta: Chromium mode (added in Settings, the lock screen, the page's prompt, five
+  wrong then the password, Guest, unreadable once signed out), Native (the password first after the restart, its lock screen,
+  Settings' own prompt (#750) answered by a finger, a second finger added there) and Lite (the password first, its lock screen
+  opened by the finger added on Native).
 - **If the checklist finds anything,** it is fixed here rather than in 1.6.3: that is what the part is for now, and the
   tests it would start from are `iso/qt/host/fprint163_t.sh` (50/50, libfprint's virtual reader with made-up
   fingerprints), `iso/qt/shell2/fprint63_t.js`, `iso/qt/native/nativefp163_t.sh` and `iso/qt/host/fpuiprompt63_t.sh`.
@@ -2198,6 +2207,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
    reader: any fault found is fixed before the owner's hardware check. **The CanoKey built** (PR #1216, branch `fidocano164`, track A, 2026-12-10):
    one fault fixed (the PIN's lockout message); one decision for the owner (a key plugged in while locked, Part 13's hold).
+   **The virtual reader built** (PR #1261, branch `fpqemu164`, track A, 2026-12-11): Part 3, item 0's checklist on the three engines.
 16. **Part 18** -- discs (track H, Claude; the owner, 2026-12-08): the drive recognized and its rudolfd request first (item 1),
    then the reader and playing (item 4) with the desktop's items 2, 3 and 5, then the Library's libdvdcss package (item 6),
    with the QEMU test (item 7) throughout.

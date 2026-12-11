@@ -14,6 +14,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Tests: **the fingerprint checklist end to end in QEMU, before a real reader** (1.6.4 Part 3, item 0). The fprint helper
+  gains a test-only start option: libfprint's own virtual reader, turned on only when the kernel's command line has
+  `rudolf.test.vfinger=1`, Secure Boot is off and the machine has QEMU's virtio-serial port `org.rudolfos.vfinger` (a refusal is
+  said in System health; a release never takes the reader from its environment). Made-up fingerprints go from the host over
+  that port, one picture a scan; pictures left waiting from an earlier request are thrown away. `fprint-check.yml`'s new `qemu`
+  job (`iso/qt/sb/fprintq164_q.py`) runs the checklist on the newest beta: Chromium mode (a finger added in Settings, the lock
+  screen, the page's administrator prompt, five wrong fingers then the password, Guest none, the prints unreadable once signed
+  out), Native after a restart (the password first, its lock screen, Settings' own administrator prompt answered by a finger,
+  a second finger added there) and Lite after a restart (the password first, its lock screen opened by the finger added on
+  Native). The host test (`fprint163_t.sh`, cases 29-32) checks the start option's refusals and the relay with a stand-in port.
 - Full-disk encryption: **the TPM with a PIN** (1.6.4 Part 4, item 5; the system's half). An encrypted RUDOLFDATA can now be
   opened at the start with a short PIN (6 to 12 digits) instead of the passphrase: a random secret in a third keyslot (2), sealed
   in the TPM to PCR 7 only (Secure Boot on, its keys and revocation list: Rudolf's own signed updates never change it) and to
