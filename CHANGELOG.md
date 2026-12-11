@@ -12,6 +12,12 @@ Summary: Security hardening: every check run each week and before each beta, a p
   since 1.6.3 Part 3, and the check still closed it as a page of the desktop, which no longer exists. Nothing changes on the desktop. The shell's own state file (the tests' view) named no window on its
   `ontop` line when that window is a native program's (it named the page's apps and the Linux apps only), so Ctrl+Alt+Del's Task
   Manager read `ontop -` while it was above every window: it is named now, as the same file's `client` line names it.
+- Settings › Update and recovery › System extensions: **Install from a file…**, on the page and Native (1.6.4 Part 2, item 1).
+  The file is checked as an install would check it before anything is written (Rudolf OS's release key only, this base and this
+  kernel, only what an extension may hold, nothing of Rudolf OS's replaced), and a refused one says why ("Refused: …"). A good
+  one is shown first, with its name, version, files, kernel modules, its start script, its key and the version installed now (an
+  update), and the plain words about the risk. Install asks for an administrator's password and installs that very file (its
+  SHA-256), as Install… in the list does; Cancel forgets it. Tests: extfile164_t.sh (36), qt/shell2/extfile164_t.js (16).
 - Settings › Devices: **Start-up and Recovery**, on the page and Native (1.6.4 Part 13, item 3). It says where the firmware
   stands: Secure Boot on, off (with the firmware's setup as the way back) or in Setup Mode; Rudolf OS's key enrolled or not (with
   Prepare Secure Boot and then MokManager for what the desktop cannot do alone); Recovery the official one or not (with Put back
