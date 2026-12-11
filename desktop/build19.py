@@ -82,6 +82,7 @@ mods.append('dev63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 15): Settings › Dev
 mods.append('beside63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 12, item 3): Install beside… and Remove Rudolf OS from this drive, in Update and recovery (after settings25.js and oneapp59.js)
 mods.append('grow64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 9, item 1): Rudolf OS's partition and Make Rudolf OS larger…, in Storage and backup (after storage56.js and oneapp59.js)
 mods.append('fde64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 4, items 1 and 3; Part 5, item 4): Encrypt the whole disk in Update and recovery, Security › Drive encryption (after settings25.js, vault50.js, bring62.js, stick30.js and oneapp59.js)
+mods.append('winefold64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 9, item 6): Settings › Apps › Windows programs' folders (after term26.js, wineold62.js, xpick63.js's explorerPick at its call and oneapp59.js)
 mods.append('disc64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): the Media Player's Disc view (after a11y25.js's wrapper of media(), so its Disc button and bar are in every Media Player)
 mods.append('format163.js')   # 1.6.3 (docs/plan-1.6.3.md Part 16): Format a USB stick, in File Explorer's Drives and in Storage and backup (after files25.js, stick30.js, storage56.js and linux26.js, which it adds to)
 mods.append('xpick63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 22, items 1-2): File Explorer as the one file chooser (after files25.js, filedlg59.js and linux26.js, which it answers for)

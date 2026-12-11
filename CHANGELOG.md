@@ -20,6 +20,17 @@ Summary: Security hardening: every check run each week and before each beta, a p
   package and says where it comes from — the Library, from Settings › Apps — and nothing more: it is not there yet, so
   nothing is fetched, installed or linked, and the disc is never played as noise. Close leaves the Disc view as it was, and a
   disc that cannot be read still says why. No new request.
+- Oracle: **each tab's memory in its tooltip is now checked in Lite too** (1.6.4 Part 6, item 3's test): the Lite engine
+  check rests the mouse on a real tab in rudolf-webkit and reads the tooltip's line, which says Lite's way that WebKit does
+  not tell which of its page processes shows which tab, and gives those processes' memory together — checked against the
+  page processes' own number and memory.
+- Oracle: **each tab's memory in its tooltip is now checked on Native** (1.6.4 Part 6, item 3's test): the Native check
+  rests the mouse on a real tab of Oracle's own Chromium and reads the tooltip's line, with the processes reply coming
+  from rudolfd's own code (`iso/qt/host/fixtures/procs164.c`) and the measurement from rudolf-launch's trace of Oracle's
+  tabs.
+- Settings › Apps: **Windows programs' folders** (1.6.4 Part 9, item 6, the page; built by Claude in Freebuff's place). Each Windows
+  program is listed with the folders it may use beside its own Wine folder: Add a folder… (File Explorer chooses the folder; the program
+  may read it, or read and change it), Remove, and "Keep each Windows program to its own folders". The same on the native Settings.
 - Oracle: **Inspect** (docs/plan-1.6.4.md Part 6, item 2; Chromium and Native's Oracle): with Settings › Developer ›
   "Developer tools for websites" on (off by default; not for Guest), F12, Ctrl+Shift+I and Inspect in the page's
   right-click menu open Chromium's own developer tools for that one tab, in a window of their own, opened by

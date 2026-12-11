@@ -7,14 +7,18 @@ name: Wine kept to its folder
 #   - winecage164_wine_t.sh: the real Wine (Ubuntu's) inside the walls: a new Wine folder set up, a Windows program
 #     (fixtures/cageprobe.c) reading and writing through Wine's own calls, refused the rest by Wine's server too.
 # Both in a mount namespace of their own (sudo); nothing is published.
+#   - winefold164_t.js (the page job): Settings › Apps › Windows programs' folders (desktop/winefold64.js) and File Explorer choosing a
+#     folder (xpick63.js's o.folder), against a stand-in rudolfd; the native Settings' section is settings_t.js's (native-apps-check.yml).
 on:
   workflow_dispatch:
   push:
     paths: ['iso/sys/rudolf-winecage.h', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-debian.c', 'iso/qt/host/winecage164_t.sh',
-      'iso/qt/host/winecage164_wine_t.sh', 'iso/qt/host/fixtures/cageprobe.c', '.github/workflows/winecage-check.yml']
+      'iso/qt/host/winecage164_wine_t.sh', 'iso/qt/host/fixtures/cageprobe.c', 'desktop/winefold64.js', 'desktop/xpick63.js',
+      'iso/qt/shell2/winefold164_t.js', '.github/workflows/winecage-check.yml']
   pull_request:
     paths: ['iso/sys/rudolf-winecage.h', 'iso/sys/rudolf-confine.h', 'iso/sys/rudolf-debian.c', 'iso/qt/host/winecage164_t.sh',
-      'iso/qt/host/winecage164_wine_t.sh', 'iso/qt/host/fixtures/cageprobe.c', '.github/workflows/winecage-check.yml']
+      'iso/qt/host/winecage164_wine_t.sh', 'iso/qt/host/fixtures/cageprobe.c', 'desktop/winefold64.js', 'desktop/xpick63.js',
+      'iso/qt/shell2/winefold164_t.js', '.github/workflows/winecage-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -38,3 +42,12 @@ jobs:
         run: |
           gcc -O2 -Wall -Wno-misleading-indentation -Wno-sequence-point -fsyntax-only iso/sys/rudolf-debian.c 2>cc.txt; cat cc.txt; ! grep -q warning cc.txt
           cd iso && . systools/hardflags.sh && gcc -O2 $HARD -o /tmp/rudolf-debian sys/rudolf-debian.c -lcrypto -ldl && python3 systools/hardcheck.py /tmp/rudolf-debian
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Chromium (Playwright's)
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: "Settings › Apps › Windows programs' folders, and File Explorer choosing a folder (winefold164_t.js)"
+        run: node iso/qt/shell2/winefold164_t.js
