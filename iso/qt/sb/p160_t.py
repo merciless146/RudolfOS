@@ -11,7 +11,8 @@
 #      force-quit while its prompt waits, started again, asked again
 #   N. Native: launched from the start menu (as the owner did); with no app window open: the prompt on the screen above everything
 #      within 2 s, typed into (the keyboard is the prompt's), the app gets its keyring; the file dialog, once, on top; the link in
-#      Oracle's window; force-quit from Task Manager (Ctrl+Alt+Del) while its prompt waits: the prompt goes; started again from the
+#      Oracle's window; force-quit from Task Manager (Ctrl+Alt+Del) while its prompt waits: the prompt goes (Task Manager is the
+#      native program since 1.6.3 Part 3: its Apps tab's own Force quit, by its state file's places); started again from the
 #      start menu, it opens and asks again; with two app windows open (Notepad, Calculator): its dialog once, by none of them
 #   P160_FIX=DIR python3 p160_t.py REL-DIR   (SB_PARTS, QEMU, QEMU_ACCEL as for t160; root)
 #   DIR: portalstand and repo/ (the stand-in Flatpak, always); rudolf-native, index.html, rudolf-portal (this tree's, when fixing)
@@ -52,7 +53,7 @@ def make_drive(path):
     os.remove(D)
 # the extra disk: the stand-in and (when fixing) this tree's programs, with a wrapper that starts rudolf-native with the tests' views
 FD = os.path.join(W, 'fix'); shutil.copytree(FIX, FD) if FIX else os.makedirs(FD)
-for n in ('rudolf-native', 'rudolf-portal', 'portalstand'):
+for n in ('rudolf-native', 'rudolf-portal', 'portalstand', 'rudolf-taskmgr'):
     if os.path.exists(f'{FD}/{n}'): os.chmod(f'{FD}/{n}', 0o755)
 FIXIMG = os.path.abspath('p160fix.img'); subprocess.run(['truncate', '-s', '96M', FIXIMG], check=True)
 # (1.6.4) the page's files beside it (www/a: the lazy apps' scripts, the app windows' page, the pictures), named by
@@ -116,7 +117,9 @@ APPLY = ("FX=; for d in /dev/nvme*n1; do blkid $d 2>/dev/null | grep -q P160FIX 
          # (the other half, from the branch linux-app-links (not on main yet): the account's portal, its own Linux user's, may leave
          # its questions in the desktop user's folders (sticky, 1733, as its session and rudolfd make them); without it every request
          # of the account's apps is lost, on Standard and Native alike)
-         "chmod 1733 /run/rudolf/portal/req /run/rudolf/portal/resp; ls -ld /run/rudolf/portal/req; fi")
+         "chmod 1733 /run/rudolf/portal/req /run/rudolf/portal/resp; ls -ld /run/rudolf/portal/req; fi; "
+         # (1.6.4: this tree's rudolf-taskmgr, the native program the force-quit case drives; its state file's rect lines are its own)
+         "if [ -f /tmp/fx/rudolf-taskmgr ]; then mountpoint -q /usr/bin/rudolf-taskmgr || mount --bind /tmp/fx/rudolf-taskmgr /usr/bin/rudolf-taskmgr; cmp /tmp/fx/rudolf-taskmgr /usr/bin/rudolf-taskmgr && echo taskmgr-bound; fi")
 # the stand-in Flatpak, installed from the extra disk's repository (no network)
 INSTALL = (f"flatpak remote-add --system --no-gpg-verify --if-not-exists pstand file:///tmp/fx/repo 2>&1; flatpak install --system -y --noninteractive pstand {APP} 2>&1 | tail -3; "
            f"flatpak list --system --app --columns=application | grep -x {APP}; ls /var/lib/flatpak/exports/share/applications/")
@@ -185,18 +188,39 @@ try:
     o = sh(INSTALL, 300)
     ok('S1. the stand-in Flatpak installs (a local repository)', APP in o, o)
     r = js(f"(async()=>{{await lxInstalled(true);lxRegister();const x=lxLaunchers().find(x=>x.app=='{APP}');return x?x.name+'|'+x.desktop:'none'}})()", 120); out('its launcher:', r)
+    # (the desktop locks itself when it is left alone -- `SYSC.ssmin` for the screen saver, `SYSC.lockmin` for the lock, core25.js --
+    #  and the install above takes ten minutes without a person, so the screen saver was on the screen and the lock screen under the
+    #  keyring's prompt when the app asked: the prompt's fields took two of the typed letters and no answer went to the app (S3 to S5,
+    #  and S7 to S8, red on `main` too; the screen shots of run 48675961646 show it: the saver at S2, then "New password: **" and an
+    #  empty Confirm over the lock screen). A person at a locked screen cannot type into that prompt either: wake it and unlock it,
+    #  as they would, before the app is started.)
+    def awake():
+        g.q.key('shift')
+        for _ in range(15):
+            time.sleep(1)
+            if js("!document.getElementById('saver')", 20) is True: break
+        if js("!!document.getElementById('lockov')", 20) is True:
+            g.q.type('j1'); time.sleep(0.5); g.q.key('ret')
+            for _ in range(15):
+                time.sleep(1)
+                if js("!LOCKED", 20) is True: break
+        if js("(()=>{const L=document.getElementById('login');return !!L&&getComputedStyle(L).display!='none'})()", 20) is True:
+            out('signed in again:', js(SI, 300)); js("(()=>{const L=document.getElementById('login');if(L&&USER)L.style.display='none';return 1})()", 30)
+        time.sleep(1)
+        out('awake:', js("JSON.stringify({locked:!!LOCKED,saver:!!document.getElementById('saver'),lockov:!!document.getElementById('lockov')})", 20))
+    awake()
     h, dd = data_dir(sh)
     cmd_file(sh, dd, h, ['keyring SoberS pw-s1', 'open', 'link https://example.org/signin-s'])
     js("(()=>{window.__krT=0;window.__krN=0;new MutationObserver(()=>{const k=document.querySelector('.krp60');if(k&&!k.__seen){k.__seen=1;__krN++;__krT=Date.now()}}).observe(document.body,{childList:true});return 1})()", 30)
     LAUNCH_S = f"(()=>{{UNL();const x=lxLaunchers().find(x=>x.app=='{APP}');if(!x)return 'none';lxRun(x);return 'started'}})()"
     out('launch:', js(LAUNCH_S, 30))
     s1, lg = wait_log(sh, dd, r'keyring prompting', 120)
-    time.sleep(3); kr = js("JSON.stringify({n:__krN,t:__krT,txt:(document.querySelector('.krp60 .krm')||{}).textContent||'',who:(document.querySelector('.krp60 .kra')||{}).textContent||''})", 30)
+    time.sleep(3); kr = js("JSON.stringify({n:__krN,t:__krT,txt:(document.querySelector('.krp60 .krm')||{}).textContent||'',who:(document.querySelector('.krp60 .kra')||{}).textContent||'',foc:(document.activeElement&&document.activeElement.className)||'',sav:!!document.getElementById('saver'),lock:!!document.getElementById('lockov')})", 30)
     try: kr = json.loads(kr)
     except Exception: kr = {'raw': kr}
     m = re.search(r'(\d+\.\d+) keyring prompting', lg); dt = int(kr.get('t', 0) - float(m.group(1)) * 1000) if m and kr.get('t') else None
     vm.shot('p160s-keyring')
-    ok(f'S2. Standard: the app\'s new keyring: the desktop\'s prompt within 2 s ({dt} ms), naming the app', s1 and kr.get('n') == 1 and dt is not None and dt <= 2000 and 'new keyring' in kr.get('txt', '') and kr.get('who', '').lower() == 'portalstand', [kr, lg[-500:]])
+    ok(f'S2. Standard: the app\'s new keyring: the desktop\'s prompt within 2 s ({dt} ms), naming the app', s1 and kr.get('n') == 1 and dt is not None and dt <= 2000 and 'new keyring' in kr.get('txt', '') and kr.get('who', '').lower() == 'portalstand' and kr.get('foc') == 'kp1' and not kr.get('sav') and not kr.get('lock'), [kr, lg[-500:]])
     g.q.type('pw-s1'); g.q.key('tab'); g.q.type('pw-s1'); g.q.key('ret')
     c1, lg = wait_log(sh, dd, r'keyring created', 60)
     ok('S3. Standard: typed in, answered: the app has its keyring and its secret', c1, lg[-600:])
@@ -213,7 +237,7 @@ try:
     r = js(f"(async()=>{{const l=await apps57();if(!l)return 'Task Manager has no list of running apps (apps57: null)';const x=l.find(a=>a.id=='flatpak:{APP}');if(!x)return 'not listed: '+JSON.stringify(l).slice(0,400);return String(await forceQuit57(x,'PortalStand'))}})()", 60)
     time.sleep(8); left = js("document.querySelectorAll('.krp60').length", 30); reqs = sh("ls /run/rudolf/portal/req/ 2>/dev/null; pgrep -f 'portalstand app' || echo none", 30, False)
     ok('S6. Standard: Task Manager lists it and force-quits it while its prompt waits: the app is ended and its prompt goes', r == 'true' and left == 0 and 'none' in reqs and not re.search(r'^k', reqs, re.M), [r, left, reqs])
-    cmd_file(sh, dd, h, ['keyring AgainS pw-s3']); out('launch:', js(LAUNCH_S, 30))
+    awake(); cmd_file(sh, dd, h, ['keyring AgainS pw-s3']); out('launch:', js(LAUNCH_S, 30))
     s2, lg = wait_log(sh, dd, r'keyring prompting', 120, 3)
     ok('S7. Standard: started again, it opens and asks again', s2 and started(lg) > n0, lg[-500:])
     time.sleep(4); g.q.type('pw-s3'); g.q.key('tab'); g.q.type('pw-s3'); g.q.key('ret'); c1, lg = wait_log(sh, dd, r'keyring created /org/freedesktop/secrets/collection/AgainS', 60)
@@ -230,8 +254,8 @@ try:
     o = sh("for i in $(seq 1 60); do pgrep -f /usr/bin/rudolf-native >/dev/null && break; sleep 3; done; cat /run/rudolf/desktop-engine", 240)
     ok('N0b. the Native desktop runs', 'native' in o, o)
     o = sh(APPLY + "; X=/run/p160x; if [ -f /tmp/fx/rudolf-native ]; then cp /tmp/fx/rudolf-native $X/rn.real; else cp /usr/bin/rudolf-native $X/rn.real; fi; chmod 755 $X/rn.real; "
-           "printf '#!/bin/sh\\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval\\nexec /run/p160x/rn.real \"$@\"\\n' > $X/rn; chmod 755 $X/rn; mount --bind $X/rn /usr/bin/rudolf-native; "
-           "rm -f /tmp/teval /tmp/teval.out; mkfifo -m 666 /tmp/teval; "
+           "printf '#!/bin/sh\\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval RUDOLF_TM_STATE=/tmp/tmstate\\nexec /run/p160x/rn.real \"$@\"\\n' > $X/rn; chmod 755 $X/rn; mount --bind $X/rn /usr/bin/rudolf-native; "
+           "rm -f /tmp/teval /tmp/teval.out /tmp/tmstate; mkfifo -m 666 /tmp/teval; "
            "P0=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk'); kill $P0; sleep 3; kill -9 $P0 2>/dev/null; for i in $(seq 1 90); do [ -s /tmp/nstate ] && break; sleep 2; done; head -3 /tmp/nstate", 300)
     state = lambda: sh("cat /tmp/nstate", 30, False)
     def st_get(st, k):
@@ -286,9 +310,15 @@ try:
     g.q.type('pw-n1'); g.q.key('tab'); g.q.type('pw-n1'); g.q.key('ret')
     c1, lg = wait_log(sh, dd, r'keyring created', 60)
     ok('N4. Native: typed in as a person would, answered: the app has its keyring and its secret', c1, lg[-600:])
-    ms = prompt_ms(sh, dd, "grep -q 'doing open' " + dd + "/portalstand.log && " + ONTOP, 1); time.sleep(2)
-    fd = tev('do-portal', "document.querySelectorAll('.xpk').length+'|'+((document.querySelector('.xpk')&&document.querySelector('.xpk').closest('.win').querySelector('.tb .t')||{}).textContent||'')"); vm.shot('p160n-open')
-    ok(f'N5. Native: its file dialog, once, on top ({ms} ms)', fd.startswith('1|') and 'PortalStand' in fd, [fd, ms])
+    # (1.6.3 Part 22, items 1 and 2: a Linux app's file dialog is File Explorer's own window (#app=explorer, xpick63.js
+    #  xpickNativeAsk, xpickNativeOpen), titled for the app it asks for and focused above every window, its .xpk filling it; the
+    #  shell's hidden page (do-bg) draws the keyring's prompt and the "Open Claude?" questions, not the chooser, which is why
+    #  the page's own window has no .xpk after Part 22 -- as the host check iso/qt/host/nportal160_t.sh case 3b reads it)
+    FDW = r'^app explorer \S+ 1 '
+    ms = prompt_ms(sh, dd, "grep -q 'doing open' " + dd + "/portalstand.log && grep -qE '" + FDW + "' /tmp/nstate", 1); time.sleep(2)
+    fd = tev('explorer', "document.querySelectorAll('.xpk').length+'|'+((document.querySelector('.xpk')&&document.querySelector('.xpk').closest('.win').querySelector('.tb .t')||{}).textContent||'')"); vm.shot('p160n-open')
+    st = state()
+    ok(f'N5. Native: its file dialog, once, on top ({ms} ms)', fd.startswith('1|') and 'PortalStand' in fd and re.search(FDW, st, re.M) is not None, [fd, ms, [l for l in st.split('\n') if l.startswith(('ontop', 'app '))]])
     g.q.key('esc'); c1, lg = wait_log(sh, dd, r'open response 1', 60); l1, lg = wait_log(sh, dd, r'link response 0', 60)
     o1 = False
     for _ in range(20):
@@ -306,16 +336,43 @@ try:
     for _ in range(30):
         time.sleep(1); st = state()
         if re.search(r'^client .* focus=1 app=taskmgr ', st, re.M): tm = True; break
-    # (Task Manager's own Force quit, as its button does; an async answer is kept in the page and read after)
-    tev('taskmgr', f"(()=>{{window.__fq='…';(async()=>{{const l=await apps57();if(!l)return 'Task Manager has no list of running apps (apps57: null)';const x=l.find(a=>a.id=='flatpak:{APP}');if(!x)return 'not listed: '+JSON.stringify(l).slice(0,300);return String(await forceQuit57(x,'PortalStand'))}})().then(v=>window.__fq=v,e=>window.__fq='ERR '+e.message);return 1}})()", 20)
-    r = ''
-    for _ in range(10):
-        time.sleep(2); r = tev('taskmgr', "String(window.__fq)", 20)
-        if r != '…': break
+    # (1.6.3 Part 3: Task Manager is the native program rudolf-taskmgr, not a page window. Its Apps tab lists the apps that run
+    #  (the page's apps57 list, POST apps/running) with each one's End and Force quit; its state file (RUDOLF_TM_STATE) says which
+    #  row is which app and where its two buttons are, in the screen's own places. Force quit asks rudolfd's apps/end with force=1 for
+    #  the app, as the page's forceQuit57 does (apps/kill takes a window's id), and asks no administrator. Its row may be below the
+    #  fold: scrolled to, as a person would.)
+    TM = lambda: sh("cat /tmp/tmstate 2>/dev/null", 30, False)
+    def tmrect(t, name):
+        m = re.search(rf'^rect {re.escape(name)} (\d+) (\d+) (\d+) (\d+)$', t, re.M)
+        return (int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2) if m else None
+    row = None
+    for _ in range(15):
+        m = re.search(rf'^app (\d+) \S+ [^ ]* flatpak:{re.escape(APP)}$', TM(), re.M)
+        if m: row = int(m.group(1)); break
+        time.sleep(2)
+    q = None; shown = False
+    for _ in range(12):
+        t_ = TM(); m = re.search(r'^rect body (\d+) (\d+) (\d+) (\d+)$', t_, re.M); b = [int(x) for x in m.groups()] if m else None
+        q = tmrect(t_, f'app-quit{row}') if row is not None else None
+        shown = bool(q and b and b[0] <= q[0] < b[0] + b[2] and b[1] <= q[1] < b[1] + b[3])
+        if shown: break
+        if b: g.q.move(b[0] + b[2] // 2, b[1] + b[3] // 2, SW, SH); g.q.click('wheel-down')
+        time.sleep(1)
+    if shown: at(*q)   # (never a click outside its window: that would press something else)
+    time.sleep(1)
+    r = 'no row' if row is None else 'no answer'
+    for _ in range(15):
+        time.sleep(2); m = re.search(rf'^act apps/end flatpak:{re.escape(APP)} force (\d+)$', TM(), re.M)
+        if m: r = 'true' if m.group(1) == '200' else 'status ' + m.group(1); break
     time.sleep(8); st = state(); reqs = sh("ls /run/rudolf/portal/req/ 2>/dev/null; pgrep -f 'portalstand app' || echo none", 30, False)
     vm.shot('p160n-forcequit')
-    ok('N7. Native: Task Manager (Ctrl+Alt+Del) force-quits it while its prompt waits: the app ends, its prompt goes', tm and r == 'true' and not re.search(rf'^ontop {PG}$', st, re.M) and 'none' in reqs and not re.search(r'^k', reqs, re.M), [tm, r, reqs, [l for l in st.split('\n') if l.startswith('ontop')]])
-    tev('taskmgr', "(()=>{window.__oneAppClose();return 1})()", 10); time.sleep(4)
+    ok('N7. Native: Task Manager (Ctrl+Alt+Del) force-quits it while its prompt waits: the app ends, its prompt goes', tm and r == 'true' and not re.search(rf'^ontop {PG}$', st, re.M) and 'none' in reqs and not re.search(r'^k', reqs, re.M), [tm, r, reqs, [l for l in st.split('\n') if l.startswith('ontop')], q, row])
+    # (asked for again it comes forward in its one window; Alt+F4 is the shell's close for the window in front)
+    g.q.key('ctrl', 'alt', 'delete'); time.sleep(2); g.q.key('alt', 'f4'); closed = False
+    for _ in range(15):
+        time.sleep(1)
+        if not re.search(r'^client .* app=taskmgr ', state(), re.M): closed = True; break
+    if not closed: out('the native Task Manager did not close with Alt+F4:', [l for l in state().split('\n') if 'taskmgr' in l])
     cmd_file(sh, dd, h, ['keyring AgainN pw-n3']); n0 = started(app_log(sh, dd))
     s1, lg = menu_launch('PortalStand', r' started \d+', n0 + 1)
     ok('N8. Native: after the force-quit it opens again from the start menu', s1, lg[-400:])
@@ -341,11 +398,11 @@ try:
     if not s1: out('started through rudolfd instead (to go on):', api(sh, f'apps/run?id={APP}&desktop={APP}', True))
     for _ in range(20):
         st = state()
-        if re.search(rf'^ontop {PG}$', st, re.M): break
+        if re.search(FDW, st, re.M): break
         time.sleep(2)
-    time.sleep(2); fd = tev('do-portal', "document.querySelectorAll('.xpk').length"); np_ = tev('notepad', "document.querySelectorAll('.rmodal').length"); ca = tev('calc', "document.querySelectorAll('.rmodal').length")
+    time.sleep(2); fd = tev('explorer', "document.querySelectorAll('.xpk').length+'|'+((document.querySelector('.xpk')&&document.querySelector('.xpk').closest('.win').querySelector('.tb .t')||{}).textContent||'')"); np_ = tev('notepad', "document.querySelectorAll('.rmodal').length"); ca = tev('calc', "document.querySelectorAll('.rmodal').length")
     vm.shot('p160n-two')
-    ok('N11. Native, Notepad and Calculator open: the app\'s file dialog once, above them, in neither window', re.search(rf'^ontop {PG}$', st, re.M) and fd == '1' and np_ == '0' and ca == '0', [fd, np_, ca, [l for l in st.split('\n') if l.startswith(('ontop', 'app '))]])
+    ok('N11. Native, Notepad and Calculator open: the app\'s file dialog once, above them, in neither window', re.search(FDW, st, re.M) is not None and fd.startswith('1|') and 'PortalStand' in fd and np_ == '0' and ca == '0', [fd, np_, ca, [l for l in st.split('\n') if l.startswith(('ontop', 'app '))]])
     g.q.key('esc'); c1, lg = wait_log(sh, dd, r'open response 1', 60); time.sleep(5); lg = app_log(sh, dd)
     st = state(); ok('N12. Native: ...answered once; the portal\'s page out of sight again', c1 and this_start(lg).count('open response') == 1 and portal_hidden(st), [portal_hidden(st), this_start(lg)[-500:]])
     out(sh(f"pkill -f 'portalstand app'; tail -8 /run/rudolf/portal-*.log; tail -5 /run/rudolf/apps/{APP}.log; grep -E 'portal' /run/rudolf/native-desktop.log | tail -15", 30, False))

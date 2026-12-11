@@ -21,6 +21,14 @@ Summary: Security hardening: every check run each week and before each beta, a p
   Install Wine's window (a Windows program opened without Wine) says the same. rudolf-debian's status reads it from Debian's own
   package record, every link kept inside Debian's root, and the fixes from the installed package's signed image
   (`iso/sys/rudolf-winewhich.h`); the native Settings shows the same row.
+- Tests: **the native portal check's force-quit case, back** (the five native QEMU checks repaired after 1.6.3 Part 3 made
+  Task Manager and Settings native programs). It ended the stand-in app through the page's Task Manager, which the native desktop no
+  longer has, so the case got NO WINDOW. It now presses the native Task Manager's own **Force quit** in its Apps tab: the same
+  request the page's Force quit makes (apps/end with force=1 for the app, as `apps57.js`'s `forceQuit57` does), and no administrator's
+  permission. It asked `apps/kill`, which takes a window's id, with an app's id: rudolfd answered 400 and nothing was ended. That is
+  fixed here too, so the button ends the app. That tab's state file names the apps
+  that run and where each one's End and Force quit are (`iso/sys/apps/taskmgr.c`, under `RUDOLF_TM_STATE` only). The check builds
+  this tree's `rudolf-taskmgr` into its fix disk and puts it in place in the guest, as `vivo-qemu-check` does for `rudolf-settings`.
 - Fixed: the check of the native desktop's keys (the power key, the volume keys, Ctrl+Alt+Del, quick settings) closes Task
   Manager's own window again, as a person does with Alt+F4, and so runs to its end: Task Manager has been the shell's own program
   since 1.6.3 Part 3, and the check still closed it as a page of the desktop, which no longer exists. Nothing changes on the desktop. The shell's own state file (the tests' view) named no window on its
@@ -131,6 +139,19 @@ Summary: Security hardening: every check run each week and before each beta, a p
   started the polling, so every counter came back zero), Rudolf OS's desktop is found by its guest's own
   `/run/rudolf/bootok` instead of its screen (QEMU dumps Rudolf's virtio-gpu one colour), a counter of "no value" is
   no longer read as a figure, and the table carries the machine's own idle CPU.
+- Tests: **the native portal check finds a Linux app's file dialog again** (after 1.6.3 Part 22 made File Explorer the one file
+  chooser, the two Native cases still looked in the shell's hidden page, `do-bg`, which draws no `.xpk` any more, and waited for
+  `ontop do-bg`): N5 and N11 now read File Explorer's own window, the one the desktop gives the request (`app explorer … focus=1`,
+  titled "<the app's ask> for <the app>"), and still ask for exactly one `.xpk`, named for the app, in front of Notepad and
+  Calculator and in neither of their windows. Both failed the same way on `main` with the desktop right;
+  `iso/qt/host/nportal160_t.sh` case 3b has read that window since Part 22.
+- Tests: **the portal check's Standard reference no longer types into a locked screen.** Its own idle lock came on first: the
+  Flatpak install takes ten minutes without a person, so the screen saver and then the lock screen were under the keyring's prompt,
+  the fields took two of the typed letters (`New password: **`, an empty Confirm) and the app never got its keyring — S3 to S5 and
+  S7 to S8, red on `main` too, as run 48675961646's screen shots show. The check wakes the screen and unlocks it, as a person at a
+  locked computer must, before it starts the app, and S2 now also demands that the prompt is the window that takes the keyboard
+  (`document.activeElement` is its first field, no screen saver and no lock screen). The desktop is right: a locked screen takes
+  no app's prompt.
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had

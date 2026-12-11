@@ -3,7 +3,7 @@
  * The web Task Manager (desktop/tm26.js, tmtop57.js, apps57.js's tmApps57, tools56.js's Developer Console) as a program of its own:
  * every tab (Apps, Processes, Performance, System, Hardware, Startup), column, sort, search box, action and footer button, from the
  * same rudolfd requests (stats, processes, net, system, memory/breakdown, apps/running, proc/end, service/restart, memory/dropcache,
- * apps/end, apps/kill...), drawn in the page's look. Started by rudolf-native for Task Manager on the native desktop (the start menu,
+ * apps/end...), drawn in the page's look. Started by rudolf-native for Task Manager on the native desktop (the start menu,
  * the pins, the taskbar's right-click, Ctrl+Shift+Esc and Ctrl+Alt+Del); Chromium and Lite keep their web Task Manager.
  *   rudolf-taskmgr [--urgent]       (--urgent: Ctrl+Alt+Del's, above every window, the desktop's processes first while it is open)
  * Built with librudolf-ui (iso/sys/ui/build.sh WORK OUT taskmgr). Its test: iso/qt/native/taskmgr_t.sh.
@@ -31,6 +31,7 @@ static char CCMSG[200]; static gint64 CCT;   /* (the last Clear cache's result, 
 static RuiTable *PT; static GtkWidget *PBAR, *PFIND, *PEND, *PTREE, *PNOW, *PSEL;   /* (the Processes tab's own, kept while it refreshes) */
 static int OPEN_DET[8];
 static RuiTable *SVT, *STT;   /* (the System tab's services, for the tests' state) */   /* (which <details> are open: the System tab's and the Hardware tab's) */
+static RuiTable *AT;   /* (the Apps tab's apps and programs running, for the tests' state: which row is which app, and its two buttons' places) */
 
 /* ------------------------------------------------------------------ the page's helpers, in C */
 static char *fmtB(double b)   /* (core25.js fmtB) */
@@ -114,6 +115,12 @@ static gboolean state_write(gpointer d)
 			if (r.height) { int ox, oy; gdk_window_get_origin(gtk_widget_get_window(W->win), &ox, &oy); g_string_append_printf(s, "row %ld %d %d %d %d\n", pid, ox + r.x, oy + r.y, r.width, r.height); } } }
 	if (SVT && TAB == T_SYS) { GdkRectangle r; int ox, oy; gdk_window_get_origin(gtk_widget_get_window(W->win), &ox, &oy); if (rui_table_button_rect(SVT, 1, 2, 0, &r)) g_string_append_printf(s, "rect restart-display %d %d %d %d\n", ox + r.x, oy + r.y, r.width, r.height); }
 	if (STT && TAB == T_START) { GdkRectangle r; int ox, oy; gdk_window_get_origin(gtk_widget_get_window(W->win), &ox, &oy); if (rui_table_button_rect(STT, 0, 1, 0, &r)) g_string_append_printf(s, "rect remove0 %d %d %d %d\n", ox + r.x, oy + r.y, r.width, r.height); }
+	/* (1.6.4: the apps that run (apps57's list, below the windows), in the page's order, and where each one's End and Force quit
+	   buttons are: the QEMU checks end an app that has no window as the page's Force quit did, on the native Task Manager) */
+	if (AT && TAB == T_APPS && APPSRUN) { RuiJ *al = rui_jprop(APPSRUN, "apps"); int ox, oy; gdk_window_get_origin(gtk_widget_get_window(W->win), &ox, &oy);
+		for (int i = 0; i < rui_jlen(al); i++) { RuiJ *x = rui_jat(al, i); GdkRectangle r; g_string_append_printf(s, "app %d %s %s %s\n", i, js(x, "kind"), js(x, "app"), js(x, "id"));
+			if (rui_table_button_rect(AT, i, 4, 0, &r)) g_string_append_printf(s, "rect app-end%d %d %d %d %d\n", i, ox + r.x, oy + r.y, r.width, r.height);
+			if (rui_table_button_rect(AT, i, 4, 1, &r)) g_string_append_printf(s, "rect app-quit%d %d %d %d %d\n", i, ox + r.x, oy + r.y, r.width, r.height); } }
 	GtkWidget *m = rui_menu_window(); if (m && gtk_widget_get_mapped(m)) { int x, y; gdk_window_get_origin(gtk_widget_get_window(m), &x, &y); g_string_append_printf(s, "menu %d %d %d %d\n", x, y, gtk_widget_get_allocated_width(m), gtk_widget_get_allocated_height(m)); }
 	GtkWidget *dl = rui_dialog_box(); if (dl) rect_line(s, "dialog", dl);
 	if (ACTS) g_string_append(s, ACTS->str);
@@ -261,12 +268,15 @@ static void app57_btn(long id, int which, void *d)
 	if (which % 16 == 0) { snprintf(p, sizeof p, "/api/apps/end?id=%s", e); char *out = NULL; int c = rui_http("POST", p, NULL, 0, &out, NULL); RuiJ *j = out ? rui_jparse(out) : NULL;
 		char t[200]; if (c == 200) { snprintf(t, sizeof t, "%s was ended", n); rui_notify(t, rui_jbool(j, "forced") ? "It did not quit when asked, so it was stopped." : "", 0); } else { snprintf(t, sizeof t, "%s was not ended", n); rui_notify(t, js(j, "error"), 1); }
 		rui_jfree(j); g_free(out); act_note("apps/end %s %d", js(x, "id"), c); }
-	else { snprintf(p, sizeof p, "/api/apps/kill?id=%s", e); char *out = NULL; int c = rui_http("POST", p, NULL, 0, &out, NULL); char t[200];
-		snprintf(t, sizeof t, c == 200 ? "%s was force quit" : "%s could not be force quit", n); rui_notify(t, "", c != 200); g_free(out); act_note("apps/kill %s %d", js(x, "id"), c); }
+	/* (1.6.4: Force quit asks apps/end with force=1 for the app, as the page's own Force quit does (apps57.js, forceQuit57). apps/kill
+	   takes a WINDOW's id (`win`), so asking it with an app's id was refused (400) and nothing was force quit.) */
+	else { snprintf(p, sizeof p, "/api/apps/end?id=%s&force=1", e); char *out = NULL; int c = rui_http("POST", p, NULL, 0, &out, NULL); char t[200];
+		snprintf(t, sizeof t, c == 200 ? "%s was force quit" : "%s could not be force quit", n); rui_notify(t, "", c != 200); g_free(out); act_note("apps/end %s force %d", js(x, "id"), c); }
 	g_free(e); g_free(n); g_timeout_add(300, (GSourceFunc)(void (*)(void))sample, NULL);
 }
 static void draw_apps(void)
 {
+	AT = NULL;
 	RuiTable *t = rui_table_new(6); static const char *const H[6] = { "App", "Window", "Status", "Workspace", "Memory", "" };
 	for (int c = 0; c < 6; c++) rui_table_col(t, c, H[c], c == 4 ? RUI_RIGHT : RUI_LEFT, 0);
 	RuiJ *l = wins_list(); int n = rui_jlen(l);
@@ -290,7 +300,7 @@ static void draw_apps(void)
 			for (int i = 0; i < m; i++) for (int j = i + 1; j < m; j++) if (rui_jnum(rui_jat(al, ord[j]), "rss", 0) > rui_jnum(rui_jat(al, ord[i]), "rss", 0)) { int x = ord[i]; ord[i] = ord[j]; ord[j] = x; }
 			for (int i = 0; i < m; i++) { RuiJ *x = rui_jat(al, ord[i]); char *nm = name57(x); const char *c[5] = { nm, KIND57(js(x, "kind")), rui_jbool(x, "window") ? "Open" : "None (in the background)", fmtB(rui_jnum(x, "rss", 0)), "" };
 				int r = rui_table_add(a, c, ord[i]); rui_table_set_button(a, r, 4, "End\nForce quit", app57_btn, NULL); g_free(nm); }
-			g_free(ord); rui_table_done(a); add(rui_table_widget(a)); } }
+			g_free(ord); rui_table_done(a); add(rui_table_widget(a)); AT = a; } }
 	msg("Window memory is estimated from each window's contents; a real tab shows the JavaScript memory of its page. If the whole desktop stops responding for a minute, Rudolf OS restarts it and reopens your apps.", 8);
 }
 
@@ -733,7 +743,7 @@ static void draw(int full)
 	if (TAB == T_PROCS && !full && PT) { procs_table(); status(); state_soon(); return; }   /* (the list keeps its scroll and the search box its focus) */
 	if ((TAB == T_SYS || TAB == T_HW) && !full) { status(); return; }
 	GtkAdjustment *a = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(g_object_get_data(G_OBJECT(SCR), "rui-sw"))); double y = full ? 0 : gtk_adjustment_get_value(a);
-	clear(BOX); PT = NULL; PBAR = NULL; SVT = NULL; STT = NULL; if (NAMED) g_hash_table_remove_all(NAMED);
+	clear(BOX); PT = NULL; PBAR = NULL; SVT = NULL; STT = NULL; AT = NULL; if (NAMED) g_hash_table_remove_all(NAMED);
 	switch (TAB) { case T_APPS: draw_apps(); break; case T_PROCS: draw_procs(1); break; case T_PERF: draw_perf(); break; case T_SYS: draw_system(); break; case T_HW: draw_hw(); break; default: draw_start(); }
 	gtk_widget_show_all(BOX); status(); if (!full) gtk_adjustment_set_value(a, y); state_soon();
 }
