@@ -14,6 +14,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- The Vivobook check (`vivo-qemu-check`) follows the native Settings' own window, which 1.6.3 Part 3 made a program of its
+  own: it opens Settings at Display Properties, clicks that window's own background button, and times the click inside the
+  computer (`iso/qt/host/fixtures/xclick.c`, built with the window watcher), so the 300 ms limit is still measured from the
+  click itself. Since that window is what it drives, the check now builds this tree's `rudolf-settings` into its fix disk and
+  puts it in place in the guest: its Display Properties case cannot pass with the release's own program under test.
 - Fixed: **on the native desktop, a background chosen in Settings › Display Properties now shows on the desktop at once, before
   Apply** (and the accent colour, the appearance, the colours and the icon size with it), as Standard's page previews them: the
   native Settings gives its unapplied choices to the desktop as its User Settings and Sound pages already did, and Apply, Revert,
