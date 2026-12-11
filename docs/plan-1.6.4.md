@@ -190,6 +190,20 @@ therefore waits for a release.
   (`key`, "Rudolf OS's release key" when `releaseKey`), `installed` (an update) and item 3's words; Install → the administrator
   prompt → POST `sysext/file/install?id=<sha256>` with `{n,p}` (the native apps: `rui_elevate_cred`), then the job as the list's
   Install shows it; Cancel → `sysext/file/forget`. Then `winapi.py --update`, the screenshots under 2 %.
+- **Built: Freebuff's half** (2026-12-10; PR #1206, branch `fb-extfile164-row`): the row on all three engines. Standard and Lite
+  (`desktop/sysext60.js`): **Install from a file…**, beside Install…, with a file picker of `.rpk` and `.sext` files; the file is
+  POSTed to `sysext/file/look`, a 422's `error` shown as it comes ("Refused: …"), and a good one's `title`, `version`, `files`
+  (the `list`, the first 12, with how many more), `modules`, `start`, its key (`releaseKey`: "Rudolf OS's release key") and the
+  `installed` version (as an update), with item 3's words; Install asks the administrator (`elevate`, `{cred:1}`) and POSTs
+  `sysext/file/install?id=SHA256` with `{n,p}`, then shows the job as the list's Install does; Cancel POSTs `sysext/file/forget`.
+  Native (`iso/sys/apps/settings_upd.c`): the same button, window and words, a file chooser (`*.rpk`, `*.sext`) and
+  `rui_elevate_cred`. Administrator-only as the rest of the row: a standard account's and Guest's button is off. Tests:
+  `extfile164_t.sh` (36; case 13 is the native page's rows against the web one, which waited for the rows) and the new
+  `iso/qt/shell2/extfile164_t.js` (16, a stand-in rudolfd: a refused file, a good one shown, Install asks the administrator and
+  sends that file's SHA-256, a standard account and Guest, Cancel forgets), both run by sysext-check.yml's new `page` job.
+  `winapi.py --update` added the three `sysext/file/*` paths to the page's and the native apps' lists; `confinepure.py` asked
+  for nothing. Claude reviews before the merge (the administrator the prompt asks, rudolfd's requests). The screenshots against
+  the page under 2 % wait on a display (settings_t.sh), as every other native row's do.
 - **The owner's checklist:** a real signed extension installed from a file, removed, and the computer's next start: on the
   Vivobook `usbprint` (the one extension published today, in `ext-ABI16`); on a computer with an NVIDIA card,
   `nvidia-driver` from the first release built with 1.6.3 Part 19 item 1 (it has never been published before that, and
