@@ -319,8 +319,10 @@ try:
         def hit(st, k):
             mm = re.search(rf'^hit {k} (\d+) (\d+) (\d+) (\d+)$', st, re.M); return (int(mm.group(1)) + int(mm.group(3)) / 2, int(mm.group(2)) + int(mm.group(4)) / 2) if mm else None
         h = hit(state(), 'start \\S+')
-        if h: at(*h); time.sleep(1.5); g.q.type('settings'); time.sleep(1.5); g.q.key('ret')
-        time.sleep(15); b = srect('side-sec')
+        if h: at(*h); time.sleep(1.5); g.q.type('settings'); time.sleep(5); g.q.key('ret')
+        if not wait_for(lambda: 'act show' in setstate(), 40, 3):   # (the start menu's search may still have been finding it: Return again)
+            g.q.key('ret'); wait_for(lambda: 'act show' in setstate(), 40, 3)
+        time.sleep(5); b = srect('side-sec')
         if b: at(*b)
         time.sleep(8); f0 = sh("cat /persist/etc/rudolf-fresh 2>/dev/null || echo on", 20, False).strip()
         b = reach('frsw'); unmark(sh)
