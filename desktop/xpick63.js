@@ -1,6 +1,6 @@
 /* ===== 1.6.3 (docs/plan-1.6.3.md Part 22, items 1 and 2): File Explorer is the one file chooser =====
    explorerPick({mode:'open'|'save', multiple, types:[[label,[EXT,...]],...] | accept:['image/png',...], name, title, who,
-   start, outside}) opens File Explorer itself -- its sidebar, folders, views, sort, search and preview -- in a window of its
+   start, outside, folder}) opens File Explorer itself -- its sidebar, folders, views, sort, search and preview -- in a window of its
    own above the asker, and answers a Promise: the chosen page paths (['C:',...] arrays), one or several, or null if it was
    cancelled. Nothing in it can be renamed, deleted, moved or created (a save's "New folder" is the one exception).
 
@@ -64,8 +64,8 @@ function xpickOnDisk(P){try{if(!P)return false;if(P.remote)return true;
  return typeof hdOn=='function'&&hdOn()&&typeof homePath=='function'&&Array.isArray(P.path)&&
   homePath().every((x,i)=>P.path[i]==x)&&P.path.length>=homePath().length}catch(e){return false}}
 /* ---------- the chooser's bar, mounted into a File Explorer window (files25.js's explorer(start,{pick:...})) ---------- */
-function xpickMount(W,o){const mode=o.mode=='save'?'save':'open',save=mode=='save',types=xpickTypes(o),multiple=!!o.multiple&&!save;
- const st={o,mode,save,multiple,types,ty:0,done:false,res:o.resolve};
+function xpickMount(W,o){const mode=o.mode=='save'?'save':'open',save=mode=='save',types=xpickTypes(o),multiple=!!o.multiple&&!save,fold=!!o.folder&&!save;
+ const st={o,mode,save,multiple,types,ty:0,done:false,res:o.resolve,fold};
  W.__xpk=st;
  /* (the commands that change files are not offered; a save keeps New folder, as File Explorer's Save as does) */
  const cmd=W.body.querySelector('.xcmd');if(cmd){cmd.hidden=true;cmd.style.display='none'}
@@ -77,7 +77,9 @@ function xpickMount(W,o){const mode=o.mode=='save'?'save':'open',save=mode=='sav
  const setMsg=t=>{what.textContent=t||'';what.classList.remove('bad')};
  types.concat([['All files',['*']]]).forEach((t,i)=>{const op=document.createElement('option');op.value=i;op.textContent=t[0];ty.appendChild(op)});
  /* the list is filtered by the chosen type, in an open as in a save (a folder is always shown) */
- st.match=n=>{if(!types.length)return true;const t=types[st.ty];if(!t||t[1][0]=='*')return true;const e=(n.split('.').pop()||'').toUpperCase();return n.includes('.')&&t[1].includes(e)};
+ /* (1.6.4 Part 9, item 6: o.folder, a folder is chosen: only folders are shown, and the button takes the folder chosen in the list, else the one open) */
+ if(fold)q('.xpk-tl').hidden=true;
+ st.match=n=>{if(fold)return false;if(!types.length)return true;const t=types[st.ty];if(!t||t[1][0]=='*')return true;const e=(n.split('.').pop()||'').toUpperCase();return n.includes('.')&&t[1].includes(e)};
  const withExt=n=>{const t=types[st.ty];if(!t||t[1][0]=='*'||!n)return n;const e=(n.split('.').pop()||'').toUpperCase();if(t[1].includes(e))return n;
   const known=types.some(x=>x[1].includes(e));return(known?n.replace(/\.[^.]*$/,''):n)+'.'+(o.outside?t[1][0].toLowerCase():t[1][0])};
  if(save&&o.name){nm.value=o.name;const x=(o.name.split('.').pop()||'').toUpperCase(),i=types.findIndex(t=>t[1].includes(x));if(i>=0)st.ty=i}
@@ -97,12 +99,15 @@ function xpickMount(W,o){const mode=o.mode=='save'?'save':'open',save=mode=='sav
   if(n!==undefined){xpickAsk('“'+v+'” already exists here. Replace it?').then(yes=>{if(!yes)return;xpickTake(p)});return}
   xpickTake(p)};
  const xpickTake=p=>{xpickMemoSet(o.who,'save',p.slice(0,-1));finish([p])};
- const openNow=()=>{const s=selPaths();if(!s.length)return setMsg('Choose a file first.');
+ const folderNow=()=>{const s=selPaths(),one=s.length==1&&isDir(node(s[0]))?s[0]:P().path;if(!one||one.length<2)return setMsg('Open or choose a folder first.');
+  xpickMemoSet(o.who,'open',one);finish([one])};
+ const openNow=()=>{if(fold)return folderNow();const s=selPaths();if(!s.length)return setMsg('Choose a file first.');
   if(!multiple&&s.length!=1)return setMsg('Choose one file.');
   const one=s[0];if(s.length==1&&isDir(node(one)))return W.__pick.go(P(),one);
   xpickMemoSet(o.who,'open',one.slice(0,-1));finish(multiple?s:[one])};
- ok.textContent=save?'Save':'Open';ok.disabled=save?false:true;
- const sync=()=>{if(!save){const s=selPaths();ok.disabled=!(s.length&&(multiple||s.length==1));
+ ok.textContent=save?'Save':fold?'Choose this folder':'Open';ok.disabled=save||fold?false:true;
+ const sync=()=>{if(fold){const s=selPaths(),one=s.length==1&&isDir(node(s[0]))?s[0]:P().path;what.textContent=one&&one.length>1?one.at(-1):'Open or choose a folder.';what.classList.remove('bad');return}
+  if(!save){const s=selPaths();ok.disabled=!(s.length&&(multiple||s.length==1));
    what.textContent=s.length? s.map(p=>p.at(-1)).join(', ') : 'Choose a file.';what.classList.toggle('bad',!s.length)}};
  st.sync=sync;
  /* the window's own drawing calls this after each draw: the bar's state and the type filter */
@@ -170,7 +175,7 @@ function xpickNativeOpen(){if(!xpickNative()||ONEAPP.k!='explorer')return false;
  const o=q.o;let W=null,done=false;
  const answer=v=>{if(done)return;done=true;try{localStorage.setItem(XPK_NA(m[1]),JSON.stringify({v:v==null?null:v,at:Date.now()}))}catch(e){}
   setTimeout(()=>{try{oaPost({op:'close'})}catch(e){try{window.close()}catch(x){}}},80)};
- W=explorer(xpickStart(o),{pick:true,mode:o.mode=='save'?'save':'open',multiple:!!o.multiple&&o.mode!='save',types:xpickTypes(o),name:o.name,title:xpickTitle(o),who:o.who,outside:!!o.outside,pickId:o.pick!=null?String(o.pick):null,resolve:answer});
+ W=explorer(xpickStart(o),{pick:true,mode:o.mode=='save'?'save':'open',multiple:!!o.multiple&&o.mode!='save',folder:!!o.folder&&o.mode!='save',types:xpickTypes(o),name:o.name,title:xpickTitle(o),who:o.who,outside:!!o.outside,pickId:o.pick!=null?String(o.pick):null,resolve:answer});
  if(!W)return false;
  /* (the window fills the window it was given) */
  setTimeout(()=>{try{W.el.style.cssText='left:0;top:0;width:'+innerWidth+'px;height:'+innerHeight+'px;z-index:1'}catch(e){}},60);
@@ -185,4 +190,4 @@ function xpickNativeOpen(){if(!xpickNative()||ONEAPP.k!='explorer')return false;
  return true}
 /* explorerPick: the answer is the chosen page paths, or null */
 function explorerPick(o){o=o||{};if(xpickNativeAsker())return xpickNativeAsk(o);const mode=o.mode=='save'?'save':'open',start=xpickStart(o),types=xpickTypes(o);
- return new Promise(res=>explorer(start,{pick:true,mode,multiple:!!o.multiple&&mode!='save',types,name:o.name,title:xpickTitle(o),who:o.who,outside:!!o.outside,pickId:o.pick!=null?String(o.pick):null,resolve:res}))}
+ return new Promise(res=>explorer(start,{pick:true,mode,multiple:!!o.multiple&&mode!='save',folder:!!o.folder&&mode!='save',types,name:o.name,title:xpickTitle(o),who:o.who,outside:!!o.outside,pickId:o.pick!=null?String(o.pick):null,resolve:res}))}
