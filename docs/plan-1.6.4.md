@@ -190,6 +190,20 @@ therefore waits for a release.
   (`key`, "Rudolf OS's release key" when `releaseKey`), `installed` (an update) and item 3's words; Install → the administrator
   prompt → POST `sysext/file/install?id=<sha256>` with `{n,p}` (the native apps: `rui_elevate_cred`), then the job as the list's
   Install shows it; Cancel → `sysext/file/forget`. Then `winapi.py --update`, the screenshots under 2 %.
+- **Built: Freebuff's half** (2026-12-10; PR #1206, branch `fb-extfile164-row`): the row on all three engines. Standard and Lite
+  (`desktop/sysext60.js`): **Install from a file…**, beside Install…, with a file picker of `.rpk` and `.sext` files; the file is
+  POSTed to `sysext/file/look`, a 422's `error` shown as it comes ("Refused: …"), and a good one's `title`, `version`, `files`
+  (the `list`, the first 12, with how many more), `modules`, `start`, its key (`releaseKey`: "Rudolf OS's release key") and the
+  `installed` version (as an update), with item 3's words; Install asks the administrator (`elevate`, `{cred:1}`) and POSTs
+  `sysext/file/install?id=SHA256` with `{n,p}`, then shows the job as the list's Install does; Cancel POSTs `sysext/file/forget`.
+  Native (`iso/sys/apps/settings_upd.c`): the same button, window and words, a file chooser (`*.rpk`, `*.sext`) and
+  `rui_elevate_cred`. Administrator-only as the rest of the row: a standard account's and Guest's button is off. Tests:
+  `extfile164_t.sh` (36; case 13 is the native page's rows against the web one, which waited for the rows) and the new
+  `iso/qt/shell2/extfile164_t.js` (16, a stand-in rudolfd: a refused file, a good one shown, Install asks the administrator and
+  sends that file's SHA-256, a standard account and Guest, Cancel forgets), both run by sysext-check.yml's new `page` job.
+  `winapi.py --update` added the three `sysext/file/*` paths to the page's and the native apps' lists; `confinepure.py` asked
+  for nothing. Claude reviews before the merge (the administrator the prompt asks, rudolfd's requests). The screenshots against
+  the page under 2 % wait on a display (settings_t.sh), as every other native row's do.
 - **The owner's checklist:** a real signed extension installed from a file, removed, and the computer's next start: on the
   Vivobook `usbprint` (the one extension published today, in `ext-ABI16`); on a computer with an NVIDIA card,
   `nvidia-driver` from the first release built with 1.6.3 Part 19 item 1 (it has never been published before that, and
@@ -1314,6 +1328,21 @@ method, but if not then this can be postponed." Thunderbolt devices are authoriz
   (Secure Boot, the key, Recovery, "not revoked" or what is), the lines of `update` after a firmware update, and a "Check an
   update file…" button (`POST fw/guard/check?kind=dbx|sbat`, showing `why`); then `winapi.py --update` (fw/guard leaves
   ASKED_BY_NONE).
+- **Status (2026-12-10): item 3, step 3 built: its page rows** (track D, 3d; branch `fwguard164-row`). **Settings › Devices ›
+  Start-up and Recovery** (PR #1214; the page's `desktop/fwguard164.js`, the native shell's `iso/sys/apps/settings_devs.c`): four rows from
+  `GET fw/guard` — Secure Boot (on, off with the firmware's setup as the way back, in Setup Mode, cannot tell), Rudolf OS's key
+  (enrolled, not enrolled, cannot tell, each with a line below saying Prepare Secure Boot and then MokManager for what it cannot
+  do alone), Recovery (the official one, not the official one with Put back the official start-up files, cannot tell) and the
+  start-up files against the firmware's own lists now (not revoked by the lists now, "revoked" or "N revoked" with which one and
+  why, or **cannot tell, never safe**, when a list could not be read or the check did not answer); a computer that started
+  without UEFI is told it has no lists to read; `update`'s version change and its lines follow a firmware update; and "Check an
+  update file…" sends the chosen file as `fw/guard/check?kind=dbx|sbat` (chosen by its name: `.sbat` and `.txt` are shim's SBAT
+  level, the rest a dbx list) and shows rudolfd's `why` as "Allowed: …" or "Refused: …". `winapi.py --update` now counts
+  `fw/guard` and `fw/guard/check` as the app's. Tests: `iso/qt/shell2/fwguard164_t.js` 20/20 (the page in Chromium, a stand-in
+  rudolfd: on, off, Setup Mode, the key gone, Recovery not official, revoked with its why, a list unreadable, no answer, no UEFI,
+  two revoked, a firmware update's lines, the three kinds of file), `iso/qt/native/settings_t.js` 16/16 `devs-checklist` (the
+  native page, `same_rd.py` answering `fw/guard` and `fw/guard/check`) and 9/9 its `devs` pictures (light and dark, every place
+  1.8 % of the pixels at most, the page as the baseline).
 - **Who:** Claude (start-up, Secure Boot, Recovery; the device authorization in rudolfd); the dialogs Freebuff.
 - **Owner's checklist:** a keyboard and a USB stick plugged in while locked on the Vivobook; a new keyboard asked about; a
   firmware or revocation update on the Dell with Recovery started afterwards (with the owner present, as AGENTS.md has
@@ -1940,7 +1969,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
    for Recovery (Claude; the dialogs Freebuff). **Items 1 and 2, step 1 built** (Claude's half: PR #1174, branch `usbhold164`,
    track A, 2026-12-09); **the keyboard question's dialog and the line after unlocking built** (branch `usbask164`, track D,
-   built by Claude in Freebuff's place, the owner 2026-12-07); item 3 (step 2) built (PR #1183); its firmware page rows next (track D).
+   built by Claude in Freebuff's place, the owner 2026-12-07); item 3 (step 2) built (PR #1183); its firmware page rows built 2026-12-10 (track D, `fwguard164-row`, PR #1214).
 9. **Part 9** -- Rudolf OS's own Wine with game fixes in the Library, and item 6 (Wine kept to its own folder, Claude): patch
    0001 and its test, the build workflow, the package and its install path (Claude for the patch and the signed install; Freebuff for the build, with Claude's review).
    **Patch 0001 and its test built** (PR #1145, branch `wine164-negavg`, track C); **item 6 built** (PR #1179, track C); **the signed
