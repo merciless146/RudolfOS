@@ -24,7 +24,10 @@ const VERSION = '1.5.9';   /* 1.5.1: controllers (the gamepad permission) for cl
    #app=browser&...: the # goes on to the desktop page, which opens Oracle alone in it (one-app mode) with these real tabs */
 const DESK_HASH = /^#app=[a-z0-9_-]{1,40}(&[A-Za-z0-9&=._~%+-]*)?$/.test(location.hash) ? location.hash : '';
 const DESK_SRC = DESK_URL + DESK_HASH;
-const CAPS = ['tabs', 'dark'];
+/* 1.6.4 (docs/plan-1.6.4.md Part 6, item 2): Inspect, never in a Tor window or the encrypted setting's (an inspector fetches source
+   maps and the like outside the page's own rules): their shell has no "inspect" in its caps, and refuses the op */
+const INSPECT_NO = /(^#|&)(tor|enc)=1(&|$)/.test(DESK_HASH);
+const CAPS = INSPECT_NO ? ['tabs', 'dark'] : ['tabs', 'dark', 'inspect'];
 const desk = document.getElementById('desk');
 const starting = document.getElementById('starting');
 
@@ -111,6 +114,8 @@ document.addEventListener('wheel', e => { if (captured) toDesk({rudolfShell: 'mw
      readhtml {id}              (1.6.1) the page's HTML for reader mode: tabev readhtml {id, html, url, title}; tabev readable {on} after each load
      blur                       keyboard focus back to the desktop
      block {cfg}                (1.6.1) ad and tracker blocking (all tabs): {on, b, tp, ex, off}; tabev adblock {n} the page's count
+     fp {cfg}                   (1.6.4) the fingerprinting protection's setting (all tabs but a Tor window's): {m: std|strict|off,
+                                off: [sites set to Off]}; a tab's next page uses it
      unfs                       (1.5.8) leave full screen, whichever tab has it (Task Manager and the power dialog come first)
      ruffle {cfg}               Ruffle for Flash content in pages: {on, urls, config} (as the extension's settings)
      find {text, mc, back, again, id} | findstop | findsel {id}   (1.6.1) find in page; answered by tabev find {id, n, i} or {id, sel}
@@ -154,7 +159,8 @@ const SUB={F20:'w',F21:'t',F22:'n',F23:'q'};
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.shiftKey&&!e.altKey&&(e.code=='KeyT'||e.code=='F21')){e.preventDefault();e.stopImmediatePropagation();say({k:'cst'})}},true);
 const UI=new Set(['CKeyH','CKeyJ','CKeyD','CKeyU','CKeyS','CKeyO','CSKeyN','CSKeyT','CSKeyW','CSKeyO','CSKeyB','CSDelete','CSKeyA','CSKeyM','ASKeyI','SEscape','F1','F7','AHome']);
 addEventListener('keydown',e=>{const c=e.ctrlKey||e.metaKey,k=SUB[e.code]&&e.ctrlKey?SUB[e.code]:e.key;let a='';
- if(c&&e.shiftKey&&!e.altKey&&e.code=='KeyN')a='cpn';else if(c&&!e.altKey&&!e.shiftKey&&/^[twlrn]$/i.test(k))a='c'+k.toLowerCase();else if(c&&!e.altKey&&!e.shiftKey&&e.code=='KeyU')a='cu';else if(c&&k=='q')a='none';else if(k=='F5')a='f5';
+ if(e.isTrusted&&((e.code=='F12'&&!c&&!e.altKey&&!e.shiftKey)||(c&&e.shiftKey&&!e.altKey&&e.code=='KeyI')))a='insp';/* 1.6.4 (Part 6): Inspect, Oracle's to allow or not; Chromium's own tools never open from here */
+ else if(c&&e.shiftKey&&!e.altKey&&e.code=='KeyN')a='cpn';else if(c&&!e.altKey&&!e.shiftKey&&/^[twlrn]$/i.test(k))a='c'+k.toLowerCase();else if(c&&!e.altKey&&!e.shiftKey&&e.code=='KeyU')a='cu';else if(c&&k=='q')a='none';else if(k=='F5')a='f5';
  else if(e.altKey&&!c&&(k=='ArrowLeft'||k=='ArrowRight'))a=k=='ArrowLeft'?'back':'fwd';else if(e.altKey&&!c&&(k=='F4'||e.code=='F20'))a='af4';
  else if(c&&!e.altKey&&(k=='+'||k=='='||k=='-'||k=='0'))a='z'+(k=='='?'+':k);else if(c&&k=='Tab')a=e.shiftKey?'ptab':'ntab';
  else if((c&&(e.code=='KeyR'||e.code=='F5'))||(e.shiftKey&&!c&&e.code=='F5'))a='f5';
@@ -428,9 +434,17 @@ FP.ready = (async () => {
     bc.postMessage({q: 1}); setTimeout(() => { if (!mine) { mine = rand(); res(mine) } }, 150);
   });
 })();
+/* (item 5) the account's setting, from the desktop (op fp {cfg: {m, off}}: Settings › Oracle › Fingerprinting and the site menu's
+   switch, desktop/orafp64.js): m the mode for every site (std, strict or off), off the sites set to Off. It goes only into the tab's
+   isolated world with the key, where fp.js chooses the frame's mode from it: the page gets {m, k} and nothing else. A Tor window
+   keeps its uniform answers whatever it says (it is not even used there). A change reaches a tab's next page (its navigation gives
+   the scripts again); the site menu reloads the tab. */
+FP.cfg = {d: 'std', off: []};
+const fpCfg = c => { c = c && typeof c == 'object' ? c : {};
+  FP.cfg = {d: ['std', 'strict', 'off'].includes(c.m) ? c.m : 'std', off: [...new Set([].concat(c.off || []).map(x => String(x).toLowerCase()).filter(x => /^[a-z0-9.-]{1,253}$/.test(x)))].slice(0, 2000)} };
 const fpScript = t => {
-  const c = FP_TOR ? {m: 'tor'} : {m: 'std', K: FP.key + '|' + partName(t.part)};
-  return `(()=>{if(window.__rudolfFP)return;window.__rudolfFP=document.readyState=='loading'&&!document.scripts.length?1:2;try{const c=(${RUDOLF_FP})(null,${JSON.stringify(c)});const d=document;const s=d.createElementNS('http://www.w3.org/1999/xhtml','script');s.setAttribute('data-c',JSON.stringify(c));
+  const c = FP_TOR ? {m: 'tor'} : {m: 'std', K: FP.key + '|' + partName(t.part), d: FP.cfg.d, off: FP.cfg.off};
+  return `(()=>{if(window.__rudolfFP)return;window.__rudolfFP=document.readyState=='loading'&&!document.scripts.length?1:2;try{const c=(${RUDOLF_FP})(null,${JSON.stringify(c)});if(c.m==='off'){window.__rudolfFP=1;return}const d=document;const s=d.createElementNS('http://www.w3.org/1999/xhtml','script');s.setAttribute('data-c',JSON.stringify(c));
 let t=${JSON.stringify(FP_MAIN)};try{if(self.trustedTypes)t=trustedTypes.createPolicy(${JSON.stringify(FP_TT)},{createScript:x=>x}).createScript(t)}catch(e){}
 s.textContent=t;(d.documentElement||d).appendChild(s);s.remove()}catch(e){}})()`;
 };
@@ -660,11 +674,24 @@ const TAB_OPS = {
       .then(r => toTab(t.tid, 'pwfilled', {id: m.id | 0, r: String(r && r[0] || 'none')})).catch(() => toTab(t.tid, 'pwfilled', {id: m.id | 0, r: 'none'})) },
   findsel: (m, t) => { t.f.executeScript({code: '(' + FIND_FN.toString() + ')({sel:1})'}).then(r => { const x = r && r[0]; if (x && typeof x.sel == 'string') toTab(t.tid, 'find', {id: m.id | 0, sel: x.sel.slice(0, 200)}) }).catch(() => {}) },
   seltext: (m, t) => { t.f.executeScript({code: 'String((getSelection() && getSelection().toString()) || "")'}).then(r => { const x = r && r[0]; if (typeof x == 'string') toTab(t.tid, 'sel', {id: m.id | 0, text: x.slice(0, 200)}) }).catch(() => {}) },   // (1.6.4 Part 25: the selected text, for Copy and Search in the page's menu)
+  /* 1.6.4 (docs/plan-1.6.4.md Part 6, item 2): Inspect: Chromium's developer tools for this tab only, opened by rudolf-launch over its
+     private pipe. A new random word goes into this tab's page, in the shell's own (isolated) world, which the page's scripts can
+     neither see nor set; then rudolfInspect (a binding rudolf-launch gives this window's page alone) is told it, and rudolf-launch
+     opens the tools for the one tab of this window whose shell world holds it. Never a Tor window's or the encrypted setting's
+     tab (INSPECT_NO), Guest's ("priv-g…", "priv-priv-g…") or a sign-in window's; the desktop page asks only while Settings ›
+     Developer › "Developer tools for websites" is on. Answer: tabev inspect {id, ok, why}. */
+  inspect: (m, t) => { const say = (ok, why) => toTab(t.tid, 'inspect', {id: m.id | 0, ok, why: why || ''});
+    if (INSPECT_NO || /^priv-(priv-)?g/.test(String(t.part || '')) || signinTab(t)) return say(false, 'refused');
+    if (typeof rudolfInspect != 'function') return say(false, 'none');
+    if (!/^https?:/i.test(t.url || '')) return say(false, 'page');
+    const w = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
+    t.f.executeScript({code: 'window.__rudolfInspect=' + JSON.stringify(w) + ';0'}).then(() => { try { rudolfInspect(w); say(true) } catch (e) { say(false, 'none') } }, () => say(false, 'page')) },
   place: (m, t) => place(t, rect(m.r), Array.isArray(m.vis) ? m.vis.map(rect).filter(Boolean) : null, m.z),
 };
 function onTab(m) {
   if (m.op == 'block') { const c = m.cfg || {}, set = l => new Set([].concat(l || []).map(x => String(x).toLowerCase()).filter(x => /^[a-z0-9.-]{1,253}$/.test(x)));
     BLOCK = {on: !!c.on, b: set(c.b), tp: set(c.tp), ex: set(c.ex), off: set(c.off)}; return }   // (1.6.1: ad and tracker blocking)
+  if (m.op == 'fp') { fpCfg(m.cfg); return }   // (1.6.4 Part 17, item 5: the fingerprinting protection's setting)
   if (m.op == 'fw') { const r = m.rules || {}; FW = {on: !!r.on, mode: String(r.mode || 'open'), block: [].concat(r.block || []).map(String), trust: [].concat(r.trust || []).map(String)}; return }
   if (m.op == 'dialog') { const d = DLG.get(m.did); DLG.delete(m.did); if (d) try { m.ok ? d.ok(String(m.text == null ? '' : m.text)) : d.cancel() } catch (e) {} return }
   /* (1.6.1: blurred first: after a click into a tab the shell still had the desktop as its focused element while the keyboard was the

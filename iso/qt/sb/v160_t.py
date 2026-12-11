@@ -8,8 +8,13 @@
 #      Desktop folder by an app and a file deleted there on the desktop within 500 ms (timed in the computer: a watcher of the
 #      shell's state every 20 ms)
 #   4. a background chosen in Settings › Display Properties on the desktop within 300 ms (Standard: the page's preview), back on Revert
+#      (1.6.3 Part 3: Settings is the native program's window on Native, so the choice is made in it -- its own state file says that it
+#      took it and where each part is -- and the click is timed by fixtures/xclick.c inside the computer, as tev_at times a page)
 #   python3 v160_t.py REL-DIR    (SB_PARTS, QEMU, QEMU_ACCEL as for t160; root)
-#   V160_FIX=DIR: DIR/rudolf-native, DIR/index.html and DIR/wincap put in place of the release's (an extra disk), as k160_t.py's K160_FIX
+#   V160_FIX=DIR: DIR/rudolf-native, DIR/rudolf-settings, DIR/index.html and DIR/wincap put in place of the release's (an extra
+#   disk), as k160_t.py's K160_FIX (1.6.4: rudolf-settings too -- the test drives that program's window, so it is the one this tree builds)
+#   Cases 0d2 and 0d3 stop the run when the fix disk's rudolf-settings, rudolf-native and index.html did not go in place of the
+#   release's: the cases below would otherwise be about the release's own programs and page, and every failure theirs, not this tree's.
 import os, sys, time, re, subprocess, shutil, struct, json
 HERE = os.path.dirname(os.path.abspath(__file__)); QT = os.path.dirname(HERE)
 sys.path.insert(0, HERE); sys.path.insert(0, QT)
@@ -17,6 +22,11 @@ import sbvm
 from guest import Guest
 from ser import Ser
 REL = os.path.abspath(sys.argv[1]); PARTS = os.environ.get('SB_PARTS', '/nonexistent'); FIX = os.environ.get('V160_FIX', '')
+# (1.6.4: when the workflow builds this tree's rudolf-settings into the fix disk, the guest must run it; 0e stops the run when it did not
+#  go in place, so that a failed mount cannot read as "N4a failed" when it was the release's program that was tested)
+HASET = bool(FIX) and os.path.exists(os.path.join(FIX, 'rudolf-settings'))
+HASRN = bool(FIX) and os.path.exists(os.path.join(FIX, 'rudolf-native'))
+HASPAGE = bool(FIX) and os.path.exists(os.path.join(FIX, 'index.html'))
 LOG = open('v160.txt', 'w'); R = []; T0 = time.time(); TM = {}
 def out(*a):
     s = ' '.join(str(x) for x in a); s = f'[{int(time.time() - T0):5d}s] ' + s; print(s, flush=True); LOG.write(s + '\n'); LOG.flush()
@@ -45,8 +55,10 @@ def make_drive(path):
 FIXIMG = ''
 if FIX:
     FD = os.path.join(W, 'fix'); shutil.copytree(FIX, FD)
-    open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval\nexec /tmp/fx/rudolf-native "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
-    for n in ('rudolf-native', 'wincap'):
+    # (1.6.4: Settings is the native program rudolf-settings since 1.6.3 Part 3, started by the shell with the shell's own
+    #  environment: RUDOLF_SET_STATE is given here too, so that program writes what it shows, what it took and where each part is)
+    open(f'{FD}/rn', 'w').write('#!/bin/sh\nexport RUDOLF_NATIVE_STATE=/tmp/nstate RUDOLF_NATIVE_TEST_EVAL=/tmp/teval RUDOLF_SET_STATE=/tmp/setstate\nexec /tmp/fx/rudolf-native "$@"\n'); os.chmod(f'{FD}/rn', 0o755)
+    for n in ('rudolf-native', 'rudolf-settings', 'wincap'):
         if os.path.exists(f'{FD}/{n}'): os.chmod(f'{FD}/{n}', 0o755)
     # (the watcher: the shell's state lines that matter, with the time in centiseconds since the start, whenever they change)
     open(f'{FD}/vw.sh', 'w').write('''#!/bin/sh
@@ -55,6 +67,16 @@ while [ ! -e /tmp/vw.stop ]; do
  t=$(cut -d' ' -f1 /proc/uptime)
  s=$(grep -E '^(user|signin|cmenu|dialog|wallpaper) ' /tmp/nstate 2>/dev/null; echo "dicons $(grep -c '^dicon ' /tmp/nstate 2>/dev/null) $(grep -E '^dicon .*[|](NEW FOLDER|NEW TEXT DOCUMENT.TXT|SAVED.TXT)$' /tmp/nstate 2>/dev/null | sed 's/.*|//' | tr '\\n' ',')")
  if [ "$s" != "$last" ]; then { echo "T $t"; echo "$s"; } >> /tmp/vw.log; last="$s"; fi
+ usleep 20000
+done
+''')
+    # (and the native Settings' own state: what is unapplied, what it took ("act disp dyn ..."), and its footer's buttons; 20 ms)
+    open(f'{FD}/sw.sh', 'w').write('''#!/bin/sh
+last=""
+while [ ! -e /tmp/sw.stop ]; do
+ t=$(cut -d' ' -f1 /proc/uptime)
+ s=$(grep -E '^(act disp |dirty |footen )' /tmp/setstate 2>/dev/null | tail -3 | tr '\\n' ';')
+ if [ "$s" != "$last" ]; then { echo "T $t"; echo "$s"; } >> /tmp/sw.log; last="$s"; fi
  usleep 20000
 done
 ''')
@@ -144,12 +166,54 @@ try:
     o = sh("for i in $(seq 1 60); do pgrep -x rudolf-native >/dev/null && break; sleep 3; done; cat /run/rudolf/desktop-engine; pgrep -x rudolf-native", 240)
     ok('0c. the Native desktop runs', 'native' in o, o)
     o = sh("FX=; for d in /dev/nvme*n1; do blkid $d 2>/dev/null | grep -q K160FIX && FX=$d; done; echo fix=$FX; mkdir -p /tmp/fx; [ -n \"$FX\" ] && mount -o ro $FX /tmp/fx; ls -la /tmp/fx; "
-           "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; [ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); "
-           "rm -f /tmp/teval /tmp/teval.out /tmp/vw.log /tmp/vw.stop; mkfifo -m 666 /tmp/teval; "
+           "WWW=/usr/share/rudolf/www; [ -f /persist/os/current/index.html ] && WWW=/persist/os/current; echo $WWW > /tmp/wwwpath; [ -f /tmp/fx/index.html ] && cp /tmp/fx/index.html /tmp/page.html && chmod 644 /tmp/page.html && mount --bind /tmp/page.html $WWW/index.html; R=$?; [ -d /tmp/fx/a ] && { mountpoint -q $WWW/a || { mkdir -p /tmp/wa && cp -a $WWW/a/. /tmp/wa/ 2>/dev/null; cp /tmp/fx/a/* /tmp/wa/ && mount --bind /tmp/wa $WWW/a; }; }; (exit $R); "
+           "rm -f /tmp/teval /tmp/teval.out /tmp/vw.log /tmp/vw.stop /tmp/setstate /tmp/sw.log /tmp/sw.stop; mkfifo -m 666 /tmp/teval; "
            "mount --bind /tmp/fx/rn /usr/bin/rudolf-native; "
+           "[ -f /tmp/fx/rudolf-settings ] && mount --bind /tmp/fx/rudolf-settings /usr/bin/rudolf-settings; "   # (0e judges it, and stops the run when it is not this tree's: an echo here could not tell a failed mount from fix=main)
            "P0=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk'); echo before $P0; kill $P0; sleep 3; kill -9 $P0 2>/dev/null; sleep 1; ls -la /usr/bin/rudolf-native; for i in $(seq 1 90); do [ -s /tmp/nstate ] && break; sleep 2; done; head -3 /tmp/nstate; "
-           "(setsid sh /tmp/fx/vw.sh </dev/null >/dev/null 2>&1 &); sleep 1; pgrep -f vw.sh", 300)
-    ok('0d. the native desktop started again with the tests\' views and the watcher', 'screen ' in o, o)
+           "(setsid sh /tmp/fx/vw.sh </dev/null >/dev/null 2>&1 &); (setsid sh /tmp/fx/sw.sh </dev/null >/dev/null 2>&1 &); sleep 1; pgrep -f 'vw.sh|sw.sh'", 300)
+    ok('0d. the native desktop started again with the tests\' views and the watchers', 'screen ' in o, o)
+    # (1.6.4, 0d2: the program under test has to be this tree's. That mount can fail quietly -- the bind's target on a read-only overlay, the
+    #  file missing from the disk -- and every case below would then time and click the *release's* rudolf-settings, which reads as N4a
+    #  failing on this tree. So it is judged here, by the bytes (the fix disk's file against the one that runs), and a mismatch stops the run with its
+    #  reason instead of a set of cases about the wrong program.)
+    o = sh("T=/usr/bin/rudolf-settings; M=/tmp/fx/rudolf-settings; if [ ! -f $M ]; then echo settings=the-release; "
+           "elif cmp -s $M $T; then echo settings=the-fix-disk $(stat -c %s $T) bytes sha=$(sha256sum $T | cut -c1-16) mounts=$(grep -c \" $T \" /proc/mounts); "
+           "else echo settings=NOT-THE-FIX-DISKS; grep \" $T \" /proc/mounts; ls -l $M $T 2>&1; sha256sum $M $T 2>&1; fi", 60, True)
+    if HASET:
+        ok('0d2. the guest runs the fix disk\'s rudolf-settings, not the release\'s', 'settings=the-fix-disk' in o, o)
+        if 'settings=the-fix-disk' not in o:
+            raise RuntimeError("the fix disk's rudolf-settings is not /usr/bin/rudolf-settings (the mount failed, or the file did not get "
+                               "into the disk): every Settings case below would test the release's own program, so this run says nothing "
+                               "about this tree -- fix the check rather than reading N4a as a failure")
+    else:
+        ok('0d2. the fix disk has no rudolf-settings (fix=main): the release\'s own program runs, as for rudolf-native', 'settings=the-release' in o, o)
+    # (1.6.4, 0d3: the page and the shell too. 0d mounts the fix disk's index.html over the desktop's page and its wrapper over
+    #  /usr/bin/rudolf-native, and either mount can fail just as quietly, leaving the release's own page and shell in place while the
+    #  cases below report this tree's behaviour. The shell is judged from what actually runs -- the process's own /proc/<pid>/exe --
+    #  and the page from the bytes at the path the desktop loads, so nothing here trusts the mounts' exit statuses.)
+    o = sh("N=/tmp/fx/rudolf-native; T=/usr/bin/rudolf-native; P=$(pgrep -f 'rudolf-native [-]-rudolf-kiosk' | head -1); X=$(readlink /proc/$P/exe 2>/dev/null); "
+           "echo shell-pid=$P exe=$X launched-from=$(readlink -f $T); "
+           # (the shell's own file, /proc/<pid>/exe, against the fix disk's, and the bind over $T that put the wrapper there: the
+           #  same two witnesses as the page's. The path alone would say nothing -- a mount that did not take leaves the release's)
+           "if [ -n \"$X\" ] && grep -q \" $T \" /proc/mounts && cmp -s $N /proc/$P/exe; then "
+           "echo shell=the-fix-disk sha=$(sha256sum /proc/$P/exe | cut -c1-16) mounts=$(grep -c \" $T \" /proc/mounts); "
+           "else echo shell=NOT-THE-FIX-DISK; [ -z \"$X\" ] && echo no-rudolf-native-process-under-kiosk-found; "
+           "echo mounts=$(grep -c \" $T \" /proc/mounts); [ -n \"$X\" ] && { echo exe=$X; sha256sum $N /proc/$P/exe 2>&1; }; "
+           "ls -l $T $N 2>&1; fi; "
+           "M=/tmp/fx/index.html; W=$(cat /tmp/wwwpath 2>/dev/null); [ -n \"$W\" ] || W=/usr/share/rudolf/www; F=0; "
+           "for T in $W/index.html /usr/share/rudolf/www/index.html; do [ -f \"$T\" ] && grep -q \" $T \" /proc/mounts && cmp -s $M \"$T\" && { echo page=the-fix-disk path=$T sha=$(sha256sum \"$T\" | cut -c1-16); F=1; break; }; done; "
+           "[ $F = 0 ] && { echo page=NOT-THE-FIX-DISK; echo mounts=$(grep -c 'index.html' /proc/mounts); ls -l $M $W/index.html /usr/share/rudolf/www/index.html 2>&1; sha256sum $M $W/index.html 2>&1; }", 60, True)
+    if HASRN or HASPAGE:
+        need = (['shell=the-fix-disk'] if HASRN else []) + (['page=the-fix-disk'] if HASPAGE else [])
+        ok('0d3. the guest runs the fix disk\'s rudolf-native and index.html, not the release\'s', all(n in o for n in need), o)
+        if not all(n in o for n in need):
+            raise RuntimeError('the fix disk\'s ' + ' and '.join(n.split('=')[0] for n in need if n not in o) +
+                               " is not what the guest runs (the mount in 0d failed, or the file did not get into the disk): the cases below "
+                               "would report the release's page and shell, not this tree's -- fix the check rather than reading their "
+                               "failures as this tree's")
+    else:
+        ok('0d3. no fix disk: the release\'s own rudolf-native and page run', 'shell-pid=' in o, o)
     state = lambda: sh("cat /tmp/nstate", 30, False)
     def st_get(st, k):
         m = re.search(rf'^{k} (.*)$', st, re.M); return m.group(1) if m else None
@@ -181,6 +245,30 @@ try:
         for t, d in L:
             if t >= after and pred(d): return t
         return None
+    def swlog():
+        """the native Settings' watcher's log: [(seconds, the lines it wrote then)]"""
+        L = []
+        for l in sh("cat /tmp/sw.log", 30, False).split('\n'):
+            l = l.strip()
+            if l.startswith('T '):
+                try: L.append((float(l[2:]), ''))
+                except ValueError: pass
+            elif L: L[-1] = (L[-1][0], L[-1][1] + l)
+        return L
+    def setstate(): return sh("cat /tmp/setstate 2>/dev/null", 30, False)
+    def srect(name, secs=60):
+        """a part of the native Settings' window: its place on the screen, from that program's own state file (rect NAME X Y W H)"""
+        end = time.time() + secs
+        while time.time() < end:
+            m = re.search(rf'^rect {re.escape(name)} (-?\d+) (-?\d+) (\d+) (\d+)$', setstate(), re.M)
+            if m: return (int(m.group(1)) + int(m.group(3)) / 2, int(m.group(2)) + int(m.group(4)) / 2)
+            time.sleep(2)
+        return None
+    def click_guest(x, y):
+        """a click made by the computer itself (fixtures/xclick.c on the fix disk), its own clock printed at it: a limit is measured
+        from the click itself, as tev_at measures one from the page being asked"""
+        o = sh(f"DISPLAY=:0 XAUTHORITY=/run/rudolf/xauth /tmp/fx/xclick {int(x)} {int(y)}", 30, False)
+        m = re.search(r'AT ([0-9.]+)', o); return float(m.group(1)) if m else None
     # ---- 3: the icons after signing in
     if st_get(st, 'signin') == '1':
         time.sleep(3); g.q.type('b1'); time.sleep(0.5); g.q.key('ret')
@@ -211,13 +299,22 @@ try:
             plain = max(max(s[c::3]) - min(s[c::3]) for c in range(3)) <= 8
             if diff > .06 and not plain: bad.append((r[1], f'differs {round(100 * diff)}%'))
         return {'bad': bad, 'first_ms': shown[0][1], 'size': f'{fin[3]}x{fin[4]}', 'before': sorted({f'{r[3]}x{r[4]}' for r in rows if r[2] == 0})}
+    def close_win(k):
+        """the app's window closed as the person closes it: a page's own __oneAppClose, or the native Settings' window (1.6.3 Part 3)
+        by the shell's Alt+F4, waited for in the shell's state"""
+        if k == 'settings': g.q.key('alt', 'f4')
+        else: tev(k, "(()=>{window.__oneAppClose();return 1})()", 10)
+        for _ in range(20):
+            time.sleep(1)
+            if not re.search(rf'^client .* app={k} ', state(), re.M): return True
+        return False
     for k, q in (('notepad', 'notepad'), ('calc', 'calculator'), ('settings', 'settings'), ('explorer', 'file explorer')):
         sh(f"rm -rf /tmp/wc-{k}; mkdir -p /tmp/wc-{k}; (DISPLAY=:0 XAUTHORITY=/run/rudolf/xauth WINCAP_NOPPM=1 setsid /tmp/fx/wincap /tmp/nstate {k} 50 40 /tmp/wc-{k} </dev/null >/dev/null 2>&1 &)", 20, False)
         st = state(); h = hit(st, 'start \\S+')
         if h: at(*h); time.sleep(1.5); g.q.type(q); time.sleep(1.5); g.q.key('ret')
         time.sleep(14); lg = sh(f"cat /tmp/wc-{k}/log", 30, False); j = judge(lg); TM[f'nat_win_{k}'] = j
         ok(f'N1. Native: {k}\'s window on the screen only at its own size, its page the app or a plain colour ({j})', not j.get('err') and not j['bad'], lg[-1500:])
-        vm.shot(f'win-{k}'); tev(k, "(()=>{window.__oneAppClose();return 1})()", 10); time.sleep(4)
+        vm.shot(f'win-{k}'); out(f'closed {k}:', close_win(k)); time.sleep(3)
     # ---- 2: menus replaced by others
     def box(s): return [int(x) for x in s.split()[:4]] if s else None
     for name, a, b in (('desktop-then-desktop', (SW * 0.6, SH * 0.3), (SW * 0.5, SH * 0.25)), ('desktop-then-taskbar', (SW * 0.3, SH * 0.45), (SW * 0.3 + 120, SH - 20))):
@@ -250,15 +347,37 @@ try:
         ok(f'N3c. Native: a file {what} on the desktop within 500 ms of the page being asked ({TM["nat_file_" + what.split()[0]]} s)', t1 is not None and t1 - t0 <= 0.5, (t0, t1))
     tev('notepad', "(()=>{window.__oneAppClose();return 1})()", 10); time.sleep(4)
     # ---- 4: Display Properties' background, previewed
+    # (1.6.3 Part 3: Settings is the native program's window on Native, as it is on Standard's page: the choice is made in that window
+    #  -- its sidebar's Display page, its own backgrounds -- and its own state file says that it took the choice; the desktop's line is
+    #  the shell's (wallpaper ... prev=1). The click's moment comes from the computer itself (fixtures/xclick.c), so the 300 ms limit
+    #  is measured from the click, as on Standard)
+    sh("rm -f /tmp/setstate /tmp/sw.log", 30, False)   # (its own state from this window: nothing of the one N1 closed)
     st = state(); h = hit(st, 'start \\S+')
     if h: at(*h); time.sleep(1.5); g.q.type('settings'); time.sleep(1.5); g.q.key('ret')
-    time.sleep(15); w0 = st_get(state(), 'wallpaper'); vm.shot('wall-0')
-    t0 = tev_at('settings', "(()=>{document.querySelector('#dyns .dynb[data-dyn=teal]').click();return S.dyn})()"); time.sleep(3)
-    L = vwlog(); t1 = first(L, lambda d: (d.get('wallpaper') or '').startswith('teal|') and (d.get('wallpaper') or '').endswith('prev=1'), t0 or 0) if t0 else None; vm.shot('wall-teal')
-    TM['nat_preview_s'] = None if t1 is None else round(t1 - t0, 2)
-    ok(f'N4a. Native: a background chosen in Display Properties on the desktop within 300 ms of the page being asked ({TM["nat_preview_s"]} s; Standard {TM.get("std_preview")} ms)', t1 is not None and t1 - t0 <= 0.3, (w0, t0, t1))
-    tev('settings', "(()=>{secRevert('disp');return S.dyn})()"); time.sleep(3); w2 = st_get(state(), 'wallpaper'); vm.shot('wall-revert')
-    ok('N4b. Native: ...back on Revert', w2 == w0, (w0, w2))
+    time.sleep(12); b = srect('side-disp')
+    if b: at(*b)   # (Display Properties, as a click on the sidebar's row shows it)
+    time.sleep(10); w0 = st_get(state(), 'wallpaper'); vm.shot('wall-0')
+    b = srect('dyn-teal', 90)
+    if not b: out('the native Settings did not offer its backgrounds:', setstate()[-1200:])
+    n0 = len(swlog()); t0 = click_guest(*b) if b else None
+    if t0 is not None:
+        end = time.time() + 30
+        while time.time() < end and not any('teal' in l for t, l in swlog()[n0:]): time.sleep(0.5)
+    t1 = None
+    if t0 is not None:
+        end = time.time() + 20
+        while time.time() < end:
+            t1 = first(vwlog(), lambda d: (d.get('wallpaper') or '').startswith('teal|') and (d.get('wallpaper') or '').endswith('prev=1'), t0)
+            if t1 is not None: break
+            time.sleep(1)
+    vm.shot('wall-teal')
+    TM['nat_preview_s'] = None if t0 is None or t1 is None else round(t1 - t0, 2)
+    ok(f'N4a. Native: a background chosen in Display Properties on the desktop within 300 ms of the choice ({TM["nat_preview_s"]} s; Standard {TM.get("std_preview")} ms)', t1 is not None and t1 - t0 <= 0.3, (w0, t0, t1, st_get(state(), 'wallpaper')))
+    # (Revert: the native Settings' footer's own button, then its question's default (Revert), as a person does)
+    rb = srect('revert', 30)
+    if rb: at(*rb); time.sleep(2); g.q.key('ret')
+    time.sleep(4); w2 = st_get(state(), 'wallpaper'); vm.shot('wall-revert')
+    ok('N4b. Native: ...back on Revert', w2 == w0 and re.search(r'^dirty 0$', setstate(), re.M) is not None, (w0, w2, setstate()[-400:]))
     out('timings', json.dumps(TM))
     out(sh("grep -v 'dbus\\|Warning\\|vkEnum\\|dawn' /run/rudolf/native-desktop.log | tail -30", 30, False))
 except RuntimeError as e:

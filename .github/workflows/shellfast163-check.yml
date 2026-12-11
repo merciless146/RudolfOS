@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['shellfast163']
+    paths: ['iso/sys/root/usr/lib/rudolf/session', 'iso/sys/rudolf-display.c', 'iso/sys/rrcompat.h', 'iso/qt/host/shellfast163_t.sh', '.github/workflows/shellfast163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     paths: ['iso/sys/root/usr/lib/rudolf/session', 'iso/sys/rudolf-display.c', 'iso/sys/rrcompat.h', 'iso/qt/host/shellfast163_t.sh',
       '.github/workflows/shellfast163-check.yml']

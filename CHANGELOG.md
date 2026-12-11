@@ -5,6 +5,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **A pull request another one replaces ends its checks, and the replacement's start.** When a session redoes a pull
+  request on a fresh base ("Replaces #1221", "a copy of #1221 with main merged in", "Replaced by #1239"), the replaced one
+  stays open until the owner merges the copy, and its queued and running checks say nothing the copy does not: a new
+  workflow (`.github/workflows/pr-replaced-cancel.yml`, `iso/systools/replaced.py`) reads that wording from the open pull
+  requests' own titles and bodies, cancels their runs, and starts on the copy each check of those runs it does not already
+  have ("At most 40 a run; nothing that publishes is ever started"). A branch another open pull request still uses is kept,
+  closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
 - Print queue check: **the suite checks Native's queue in the native Settings' own window again.** Since 1.6.3 Part 3 Settings is
@@ -14,6 +21,95 @@ Summary: Security hardening: every check run each week and before each beta, a p
   account's and `Sent to the printer`. Nothing of the page's or the queue's behaviour changes; the host job's Chromium check is
   unchanged. The check builds this tree's `rudolf-settings` into its fix disk and puts it in place in the guest: the release's own
   program has no such rows.
+- Tests: **the native portal check's force-quit case, back** (the five native QEMU checks repaired after 1.6.3 Part 3 made
+  Task Manager and Settings native programs). It ended the stand-in app through the page's Task Manager, which the native desktop no
+  longer has, so the case got NO WINDOW. It now presses the native Task Manager's own **Force quit** in its Apps tab: the same
+  request the page's Force quit makes (apps/end with force=1 for the app, as `apps57.js`'s `forceQuit57` does), and no administrator's
+  permission. It asked `apps/kill`, which takes a window's id, with an app's id: rudolfd answered 400 and nothing was ended. That is
+  fixed here too, so the button ends the app. That tab's state file names the apps
+  that run and where each one's End and Force quit are (`iso/sys/apps/taskmgr.c`, under `RUDOLF_TM_STATE` only). The check builds
+  this tree's `rudolf-taskmgr` into its fix disk and puts it in place in the guest, as `vivo-qemu-check` does for `rudolf-settings`.
+- Fixed: the check of the native desktop's keys (the power key, the volume keys, Ctrl+Alt+Del, quick settings) closes Task
+  Manager's own window again, as a person does with Alt+F4, and so runs to its end: Task Manager has been the shell's own program
+  since 1.6.3 Part 3, and the check still closed it as a page of the desktop, which no longer exists. Nothing changes on the desktop. The shell's own state file (the tests' view) named no window on its
+  `ontop` line when that window is a native program's (it named the page's apps and the Linux apps only), so Ctrl+Alt+Del's Task
+  Manager read `ontop -` while it was above every window: it is named now, as the same file's `client` line names it.
+- The Vivobook check (`vivo-qemu-check`) follows the native Settings' own window, which 1.6.3 Part 3 made a program of its
+  own: it opens Settings at Display Properties, clicks that window's own background button, and times the click inside the
+  computer (`iso/qt/host/fixtures/xclick.c`, built with the window watcher), so the 300 ms limit is still measured from the
+  click itself. Since that window is what it drives, the check now builds this tree's `rudolf-settings` into its fix disk and
+  puts it in place in the guest: its Display Properties case cannot pass with the release's own program under test.
+- Fixed: **on the native desktop, a background chosen in Settings › Display Properties now shows on the desktop at once, before
+  Apply** (and the accent colour, the appearance, the colours and the icon size with it), as Standard's page previews them: the
+  native Settings gives its unapplied choices to the desktop as its User Settings and Sound pages already did, and Apply, Revert,
+  Reset to defaults or closing it puts the saved ones back (found by the repaired `vivo-qemu-check`, its Display Properties case).
+- **A push that cannot affect a check no longer starts it.** The 29 checks that a push to their own work branch starts
+  (cellular, menus, sign-in, the Wine ones and the rest) now name the same files their pull request already runs on, so
+  a rebuilt page or a CHANGELOG line pushed to that branch starts nothing; the 13 checks whose test loads the built page
+  say so beside their paths and keep it.
+- New: **AutoPlay: a disc going in is recognized, and the app that fits it is offered** (1.6.4 Part 18, item 3; the HP
+  desktop's report). A DVD-Video (its VIDEO_TS) and an audio CD (its CD-DA tracks) are told by their kind, and a disc with
+  files is looked at one folder deep and told as a disc of pictures, of music, of videos or another data disc. A prompt then
+  offers the apps that fit it — the Media Player on the disc for a DVD or a CD, File Explorer on the disc for the others —
+  with **Always do this** saving the choice for that kind with the account. Settings › Devices › AutoPlay lists every kind
+  with Ask me (what happens until it is changed), the app, or Do nothing, and Settings' search finds it. Nothing is opened
+  until the person chooses, and a blank disc, an empty drive or a disc Rudolf OS can read neither way is not asked about.
+  No new request: rudolfd's `discs` and `fs/list`. Tests: `iso/qt/shell2/disc164ap_t.js` (page, 24) and the Discs check's
+  QEMU step h (the prompt on the running desktop).
+- New: **a protected DVD is told in plain words, and the package it needs named** (1.6.4 Part 18, item 5; the HP desktop's
+  report). When a DVD is protected (CSS), the Media Player's Disc view now says “This DVD is protected (CSS). Rudolf OS can
+  get what it needs to play it: the Library’s “DVD playback (libdvdcss)” package.” and offers **Get it**, which names that
+  package and says where it comes from — the Library, from Settings › Apps — and nothing more: it is not there yet, so
+  nothing is fetched, installed or linked, and the disc is never played as noise. Close leaves the Disc view as it was, and a
+  disc that cannot be read still says why. No new request.
+- Oracle: **each tab's memory in its tooltip is now checked in Lite too** (1.6.4 Part 6, item 3's test): the Lite engine
+  check rests the mouse on a real tab in rudolf-webkit and reads the tooltip's line, which says Lite's way that WebKit does
+  not tell which of its page processes shows which tab, and gives those processes' memory together — checked against the
+  page processes' own number and memory.
+- Oracle: **each tab's memory in its tooltip is now checked on Native** (1.6.4 Part 6, item 3's test): the Native check
+  rests the mouse on a real tab of Oracle's own Chromium and reads the tooltip's line, with the processes reply coming
+  from rudolfd's own code (`iso/qt/host/fixtures/procs164.c`) and the measurement from rudolf-launch's trace of Oracle's
+  tabs.
+- Settings › Apps: **Windows programs' folders** (1.6.4 Part 9, item 6, the page; built by Claude in Freebuff's place). Each Windows
+  program is listed with the folders it may use beside its own Wine folder: Add a folder… (File Explorer chooses the folder; the program
+  may read it, or read and change it), Remove, and "Keep each Windows program to its own folders". The same on the native Settings.
+- Oracle: **Inspect** (docs/plan-1.6.4.md Part 6, item 2; Chromium and Native's Oracle): with Settings › Developer ›
+  "Developer tools for websites" on (off by default; not for Guest), F12, Ctrl+Shift+I and Inspect in the page's
+  right-click menu open Chromium's own developer tools for that one tab, in a window of their own, opened by
+  rudolf-launch over its private pipe (no debugging port). The shell marks the tab with a one-time word in its own
+  world, which the page cannot touch; never a Tor window, the encrypted setting's windows, a sign-in window or the
+  desktop's own page. With the switch off F12 in a website does nothing. Lite's half comes next.
+- Media Player: **a DVD's own menus** (1.6.4 Part 18, item 4, step 4; the HP desktop's report). A DVD with menus of its own now
+  offers *☰ Disc menu* beside *Play*: the whole disc played from its start as a DVD player plays it (libdvdnav in the confined
+  reader): its introduction, its menus, the titles they start and the menu again after them, all in one stream on the three
+  desktops. A menu's buttons are chosen with the bar's ▲ ▼ ◀ ▶ and *OK*, the keyboard's arrows and Enter, or by clicking or
+  pointing at them in the picture; *Menu* and *Title menu* go to the disc's menus from a title, and *Chapter ⏮ ⏭* move within
+  it. The button chosen is drawn in the disc's own highlight colours, also on discs whose buttons are invisible until chosen. A
+  disc whose menus cannot be played says so, and its titles and chapters stay in the list as before. Each key is a new rudolfd
+  request, `POST discs/key`, for the stream that is playing: rudolfd appends it as one line to a file of its own that the reader
+  reads as its standard input (no pipe or socket; the request stays in the narrow confinement, and the reader's own confinement
+  is unchanged). Adds libdvdnav (Debian's, about 90 KB) to the base layer, beside libdvdread: the disc reader adds 295 KB in all.
+- Oracle: **the fingerprinting protection's setting: Strict, and a site set to Off** (1.6.4 Part 17, item 5, the script's half).
+  Each account keeps one setting for Oracle's protection, with its other site settings: Standard (the default), Strict or Off, and
+  the sites set to Off. Strict also gives a site a blank canvas, a blank WebGL picture and silent audio when it reads them back, and
+  lets it find only Rudolf OS's own fonts (the ones every Rudolf OS has) and its own web fonts, not the ones you or your programs
+  installed. A site set to Off (a drawing app, a map or a game that breaks) gets the real values. The setting goes only to the
+  protection's own copy in each tab, where no page can read it or change it; Tor windows answer alike whatever it says. Settings ›
+  Oracle › Fingerprinting and the site menu's switch come next (item 6).
+- Settings › Update and recovery › System extensions: **Install from a file…**, on the page and Native (1.6.4 Part 2, item 1).
+  The file is checked as an install would check it before anything is written (Rudolf OS's release key only, this base and this
+  kernel, only what an extension may hold, nothing of Rudolf OS's replaced), and a refused one says why ("Refused: …"). A good
+  one is shown first, with its name, version, files, kernel modules, its start script, its key and the version installed now (an
+  update), and the plain words about the risk. Install asks for an administrator's password and installs that very file (its
+  SHA-256), as Install… in the list does; Cancel forgets it. Tests: extfile164_t.sh (36), qt/shell2/extfile164_t.js (16).
+- Settings › Devices: **Start-up and Recovery**, on the page and Native (1.6.4 Part 13, item 3). It says where the firmware
+  stands: Secure Boot on, off (with the firmware's setup as the way back) or in Setup Mode; Rudolf OS's key enrolled or not (with
+  Prepare Secure Boot and then MokManager for what the desktop cannot do alone); Recovery the official one or not (with Put back
+  the official start-up files); and the drive's start-up files against the firmware's own lists now: not revoked, or which one is
+  revoked and why, or **cannot tell** — never shown as safe when a list could not be read. A firmware update's own lines follow
+  it, saying what the first start after it found and put back. "Check an update file…" checks a revocation update before it is
+  applied: a `.sbat` or `.txt` file is shim's SBAT level, anything else a dbx list, and the answer is "Allowed: …" or
+  "Refused: …" with rudolfd's why.
 - **The checks' queue, measured and trimmed.** On 2026-12-04..2026-12-11 6,265 runs of 163 workflows took 7,823
   run-hours, 38 % of them ended cancelled, and 1,742 runs worked past the close of the pull request they belonged to
   (docs/checks-cost.md). A closed or merged pull request's queued and running runs are now cancelled by a workflow of
@@ -43,6 +139,19 @@ Summary: Security hardening: every check run each week and before each beta, a p
   started the polling, so every counter came back zero), Rudolf OS's desktop is found by its guest's own
   `/run/rudolf/bootok` instead of its screen (QEMU dumps Rudolf's virtio-gpu one colour), a counter of "no value" is
   no longer read as a figure, and the table carries the machine's own idle CPU.
+- Tests: **the native portal check finds a Linux app's file dialog again** (after 1.6.3 Part 22 made File Explorer the one file
+  chooser, the two Native cases still looked in the shell's hidden page, `do-bg`, which draws no `.xpk` any more, and waited for
+  `ontop do-bg`): N5 and N11 now read File Explorer's own window, the one the desktop gives the request (`app explorer … focus=1`,
+  titled "<the app's ask> for <the app>"), and still ask for exactly one `.xpk`, named for the app, in front of Notepad and
+  Calculator and in neither of their windows. Both failed the same way on `main` with the desktop right;
+  `iso/qt/host/nportal160_t.sh` case 3b has read that window since Part 22.
+- Tests: **the portal check's Standard reference no longer types into a locked screen.** Its own idle lock came on first: the
+  Flatpak install takes ten minutes without a person, so the screen saver and then the lock screen were under the keyring's prompt,
+  the fields took two of the typed letters (`New password: **`, an empty Confirm) and the app never got its keyring — S3 to S5 and
+  S7 to S8, red on `main` too, as run 48675961646's screen shots show. The check wakes the screen and unlocks it, as a person at a
+  locked computer must, before it starts the app, and S2 now also demands that the prompt is the window that takes the keyboard
+  (`document.activeElement` is its first field, no screen saver and no lock screen). The desktop is right: a locked screen takes
+  no app's prompt.
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had

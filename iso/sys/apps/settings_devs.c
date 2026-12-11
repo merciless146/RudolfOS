@@ -29,8 +29,8 @@ static const char *dev_icon(const char *k, const char *dflt) { for (guint i = 0;
 static int post(const char *path, char *msg, size_t n) { char *out = NULL; int c = rui_http("POST", path, NULL, 0, &out, NULL); RuiJ *j = out ? rui_jparse(out) : NULL; if (msg) snprintf(msg, n, "%s", set_jstr(j, c == 200 ? "message" : "error", c ? "" : "rudolfd did not answer")); set_note("POST %s %d", path, c); rui_jfree(j); g_free(out); return c; }
 
 /* ================================================================== a .dvt table */
-typedef struct { char *icon, *name, *small, *warn; int warn_all; GtkWidget *b[2]; int nb; } DRow;
-typedef struct { GtkWidget *a; GPtrArray *rows; int fixed; double cw[3]; } DTab;
+typedef struct { char *icon, *name, *small, *warn; int warn_all, plain; GtkWidget *b[2]; int nb; } DRow;
+typedef struct { GtkWidget *a; GPtrArray *rows; int fixed; double cw[3], rh; } DTab;   /* (rh: a row's height, 32 unless set: AutoPlay's rows are a select's height, 27, as the page's)*/
 static void drow_free(gpointer p) { DRow *r = p; g_free(r->icon); g_free(r->name); g_free(r->small); g_free(r->warn); g_free(r); }
 static double tw(const char *t, double px, int wt) { double w = 0; s_lines(t ? t : "", px, wt, 0, &w); return w; }
 static double sp_w(void) { double sp, a1; s_lines("a a", 13, 400, 0, &sp); s_lines("aa", 13, 400, 0, &a1); return sp - a1; }
@@ -45,17 +45,18 @@ static void dtab_cols(DTab *t, double W)
 }
 static double dtab_lay(void *d, double x, double y, double w)
 {
-	DTab *t = d; dtab_cols(t, w); double h = t->rows->len * 32;
+	DTab *t = d; dtab_cols(t, w); double RH = t->rh > 0 ? t->rh : 32, h = t->rows->len * RH;
 	for (guint i = 0; i < t->rows->len; i++) { DRow *r = g_ptr_array_index(t->rows, i); double bx = x + w - 1;
-		for (int k = r->nb; k-- > 0;) { double bw = p_nat_w(r->b[k]); bx -= bw; p_place(r->b[k], bx, y + i * 32 + (32 - p_nat_h(r->b[k])) / 2, 0, 0); bx -= sp_w(); } }
+		for (int k = r->nb; k-- > 0;) { double bw = p_nat_w(r->b[k]); bx -= bw; p_place(r->b[k], bx, y + i * RH + (RH - p_nat_h(r->b[k])) / 2, 0, 0); bx -= sp_w(); } }
 	p_place(t->a, x, y, w, MAX(1, h)); return h;
 }
 static gboolean dtab_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 {
 	DTab *t = d; double z = s_z(), W = gtk_widget_get_allocated_width(w) / z; dtab_cols(t, W);
-	for (guint i = 0; i < t->rows->len; i++) { DRow *r = g_ptr_array_index(t->rows, i); double y = i * 32;
-		s_col(cr, "fg", 1); s_text(cr, r->icon, 1, y + (32 - 15) / 2, 13, 400, 0, 15);
-		double x1 = t->cw[0] + 1; s_text(cr, r->name, x1, y + 1, 13, 700, 0, 15);
+	double RH = t->rh > 0 ? t->rh : 32;
+	for (guint i = 0; i < t->rows->len; i++) { DRow *r = g_ptr_array_index(t->rows, i); double y = i * RH;
+		s_col(cr, "fg", 1); s_text(cr, r->icon, 1, y + (RH - 15) / 2, 13, 400, 0, 15);
+		double x1 = t->cw[0] + 1; if (r->plain) { s_text(cr, r->name, x1, y + (RH - 15) / 2, 13, 400, 0, 15); continue; } s_text(cr, r->name, x1, y + 1, 13, 700, 0, 15);
 		double sy = y + 1 + 15 + (15 - s_lh(10.8333, 400)) / 2 + .5;
 		if (r->warn_all) cairo_set_source_rgb(cr, 0xb4 / 255.0, 0x53 / 255.0, 0x09 / 255.0); else s_col(cr, "fg", 1);
 		s_text(cr, r->small, x1, sy, 10.8333, 400, 0, s_lh(10.8333, 400));
@@ -77,6 +78,37 @@ static void dtab_done(DTab *t) { p_custom(dtab_lay, t, 0, 0); }
 static double h4_lay(void *d, double x, double y, double w) { p_place(d, x, y, w, 15); return 15; }
 static gboolean h4_draw(GtkWidget *w, cairo_t *cr, gpointer d) { (void)d; const char *t = g_object_get_data(G_OBJECT(w), "t"); s_col(cr, "fg", 1); s_text(cr, t, 0, 0, 13, 700, 0, 15); return TRUE; }
 static void h4(const char *t) { GtkWidget *a = gtk_drawing_area_new(); g_object_set_data_full(G_OBJECT(a), "t", g_strdup(rui_tr(t)), g_free); g_signal_connect(a, "draw", G_CALLBACK(h4_draw), NULL); p_put(a); p_custom(h4_lay, a, 12, 4); p_custom_find(rui_tr(t), 1); }
+
+/* ================================================================== AutoPlay (1.6.4 Part 18, item 3; discau164.js discAutoSec): what
+   happens when a disc goes in, per kind of disc: Ask me (the default), the fitting app, or Do nothing; kept with the account in
+   its settings' "autoplay" (only the kinds not left on Ask me), as the page's discAutoSet keeps them */
+static const char *const DAK[6][3] = { { "dvd-video", "A DVD-Video disc", "💿" }, { "audio", "An audio CD", "🎵" }, { "pictures", "A disc of pictures", "🖼️" },
+	{ "music", "A disc of music", "🎵" }, { "videos", "A disc of videos", "🎬" }, { "data", "A data disc", "💾" } };
+static const char *dak_word(const char *k) { return !strcmp(k, "dvd-video") ? "DVD-Video" : !strcmp(k, "audio") ? "audio CD" : !strcmp(k, "data") ? "data disc" : k; }
+static void dak_on(const char *v, void *d)
+{
+	const char *kind = d; RuiJ *st = set_stored(), *ap = rui_jprop(st, "autoplay"); GString *j = g_string_new("{"); int n = 0;
+	for (int i = 0; i < 6; i++) { const char *k = DAK[i][0], *cur = !strcmp(k, kind) ? v : set_jstr(ap, k, "ask");
+		if (!cur || !*cur || !strcmp(cur, "ask")) continue; char *e = set_jesc(cur); g_string_append_printf(j, "%s\"%s\":\"%s\"", n++ ? "," : "", k, e); g_free(e); }
+	g_string_append_c(j, '}'); rui_jfree(st);
+	const char *K[1] = { "autoplay" }, *V[1] = { j->str }; set_store(K, V, 1); set_note("autoplay %s %s", kind, v); g_string_free(j, TRUE);
+	set_notify("AutoPlay", !strcmp(v, "ask") ? "A disc of this kind is offered a choice each time." : !strcmp(v, "nothing") ? "Nothing is offered when this kind of disc goes in." : "The app opens by itself when this kind of disc goes in.", 0);
+}
+static double dak_zero(void *d, double x, double y, double w) { (void)d; (void)x; (void)y; (void)w; return 0; }
+static void autoplay_section(void)
+{
+	h4("AutoPlay"); p_msg_m("What happens when a disc goes in. “Ask me” shows a prompt each time, with an “Always do this” box; the choice is kept with this account.", 0, 0, 4);
+	RuiJ *st = set_stored(), *ap = rui_jprop(st, "autoplay"); DTab *t = dtab(1); t->rh = 27;
+	for (int i = 0; i < 6; i++) { const char *k = DAK[i][0]; DRow *r = drow(t, DAK[i][2], DAK[i][1], ""); r->plain = 1;
+		const char *v[4], *l[4]; char *open; int n = 0; v[n] = "ask"; l[n++] = "Ask me";
+		if (!strcmp(k, "dvd-video")) { v[n] = "play"; l[n++] = "Play the DVD"; } else if (!strcmp(k, "audio")) { v[n] = "play"; l[n++] = "Play the CD"; }
+		open = !strcmp(k, "data") ? g_strdup("Open the disc in File Explorer") : g_strdup_printf("Open the %s in File Explorer", dak_word(k)); v[n] = "open"; l[n++] = open;
+		v[n] = "nothing"; l[n++] = "Do nothing";
+		GtkWidget *s = s_select(v, l, n, set_jstr(ap, k, "ask"), dak_on, (void *)k); s_select_width(s, 0); g_free(open); p_put(s);
+		char nm[24]; snprintf(nm, sizeof nm, "dak-%s", k); p_label_named(nm, s); r->b[r->nb++] = s; }
+	dtab_done(t); rui_jfree(st);
+	for (int i = 0; i < 6; i++) { p_custom(dak_zero, NULL, 0, 0); p_custom_find(DAK[i][1], 0); }   /* (each row found by Search in Settings, under AutoPlay, as the page's) */
+}
 
 /* ================================================================== the actions */
 static void redraw(void) { set_show_keep("devs"); }
@@ -124,6 +156,90 @@ static double btn1_lay(void *d, double x, double y, double w) { (void)w; p_place
    for p_label_named; one line per row, in the words the page's tr has. Nothing is written unless the state file is asked for.) */
 static GString *PQROWS;
 void devs_state(GString *s) { if (PQROWS && PQROWS->len) g_string_append(s, PQROWS->str); }
+
+/* ================================================================== Start-up and Recovery (1.6.4 Part 13, item 3; fwguard164.js):
+   the firmware's own lists against the drive's start-up files now (GET fw/guard: Secure Boot, Rudolf OS's key, Recovery, the
+   files, and what the first start after a firmware update found), "cannot tell" never shown as safe, and "Check an update
+   file…" (POST fw/guard/check?kind=dbx|sbat, chosen by the file: .sbat or .txt is shim's SBAT level, anything else a dbx
+   list), which shows rudolfd's why: allowed, or refused and why */
+static RuiJ *FWG; static char *FWSAY;
+static char *fw_why(RuiJ *f)
+{
+	RuiJ *w = rui_jprop(f, "why"); GString *s = g_string_new(NULL);
+	if (rui_jtype(w) == 4) { for (int i = 0; i < rui_jlen(w); i++) { const char *x = rui_jsval(rui_jat(w, i)); if (x) g_string_append_printf(s, "%s%s", s->len ? "; " : "", x); } }
+	else { const char *x = rui_jstr(f, "why"); if (x) g_string_append(s, x); }
+	return g_string_free(s, FALSE);
+}
+static void fw_check(const char *fn)
+{
+	char *buf = NULL; gsize len = 0;
+	if (!g_file_get_contents(fn, &buf, &len, NULL)) { set_notify("Check an update file", "This file could not be read.", 1); return; }
+	const char *e = strrchr(fn, '.'); int sbat = e && (!g_ascii_strcasecmp(e, ".sbat") || !g_ascii_strcasecmp(e, ".txt"));
+	char path[200]; snprintf(path, sizeof path, "/api/fw/guard/check?kind=%s", sbat ? "sbat" : "dbx");
+	char *out = NULL; int c = rui_http("POST", path, buf, len, &out, NULL); g_free(buf);
+	set_note("POST /api/fw/guard/check %s %d", sbat ? "sbat" : "dbx", c);
+	RuiJ *j = out ? rui_jparse(out) : NULL; const char *why = j ? rui_jstr(j, "why") : NULL; int ok = j ? rui_jbool(j, "allowed") : 0;
+	g_free(FWSAY); FWSAY = g_strdup_printf("%s: %s", ok ? "Allowed" : "Refused", why && *why ? why : j && rui_jstr(j, "error") ? rui_jstr(j, "error") : c == 200 ? "" : c ? "the file could not be checked" : "rudolfd did not answer");   /* (as the page: rudolfd's own error) */
+	set_note("fwguard check kind=%s allowed=%d", sbat ? "sbat" : "dbx", ok);
+	rui_jfree(j); g_free(out); g_idle_add(later, NULL);
+}
+static void fw_pick(GtkButton *b, gpointer d)
+{
+	(void)b; (void)d;
+	GtkFileChooserNative *ch = gtk_file_chooser_native_new(rui_tr("Check an update file…"), GTK_WINDOW(SW->win), GTK_FILE_CHOOSER_ACTION_OPEN, rui_tr("Open"), rui_tr("Cancel"));
+	GtkFileFilter *ff = gtk_file_filter_new(); gtk_file_filter_add_pattern(ff, "*.bin"); gtk_file_filter_add_pattern(ff, "*.efiauth"); gtk_file_filter_add_pattern(ff, "*.efiauth2");
+	gtk_file_filter_add_pattern(ff, "*.dbx"); gtk_file_filter_add_pattern(ff, "*.sbat"); gtk_file_filter_add_pattern(ff, "*.txt"); gtk_file_filter_set_name(ff, rui_tr("An update file")); gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(ch), ff);
+	const char *tp = getenv("RUDOLF_SET_PICK");   /* (the tests: the file the chooser would give) */
+	char *fn = tp && *tp ? g_strdup(tp) : NULL;
+	if (!fn && gtk_native_dialog_run(GTK_NATIVE_DIALOG(ch)) == GTK_RESPONSE_ACCEPT) fn = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(ch));
+	g_object_unref(ch); if (!fn) return; fw_check(fn); g_free(fn);
+}
+static void fw_section(void)
+{
+	rui_jfree(FWG); FWG = rui_get("/api/fw/guard");
+	h4("Start-up and Recovery");
+	if (!FWG) { p_msg("The start-up check could not be read.", 0); return; }
+	const char *sb = set_jstr(FWG, "secureboot", "unknown"), *rv = set_jstr(FWG, "recovery", "unknown");
+	RuiJ *mok = rui_jprop(FWG, "mok"), *gd = rui_jprop(FWG, "guard"); DTab *t = dtab(0); GString *nt = g_string_new(NULL);
+	if (!rui_jbool(FWG, "uefi")) { drow(t, "🖥️", "UEFI firmware", "this computer started without it");
+		g_string_append(nt, "This computer did not start with UEFI firmware, so it has no Secure Boot and no revocation lists to read.\n"); }
+	else {
+		DRow *r = drow(t, "🔒", "Secure Boot", !strcmp(sb, "on") ? "on" : !strcmp(sb, "off") ? "off — turn it on in the firmware’s setup" : !strcmp(sb, "setup") ? "in Setup Mode (no platform key) — the firmware’s setup turns it on again" : "cannot tell");
+		r->warn_all = strcmp(sb, "on") != 0;
+		int mt = rui_jtype(mok), en = mt == 1 ? rui_jbool(FWG, "mok") : 0;
+		r = drow(t, "🔑", "Rudolf OS’s key", en ? "enrolled (shim’s list)" : mt == 1 ? "not enrolled" : "cannot tell"); r->warn_all = !en;
+		if (mt != 1) g_string_append(nt, "Rudolf OS’s key: cannot tell whether it is enrolled.\n");
+		else if (!en) g_string_append(nt, "Rudolf OS’s key is not enrolled: Settings › Security › Prepare Secure Boot, then MokManager at the next start.\n");
+		r = drow(t, "♻️", "Recovery", !strcmp(rv, "official") ? "the official one" : !strcmp(rv, "other") || !strcmp(rv, "missing") ? "not the official one" : "cannot tell");
+		r->warn_all = strcmp(rv, "official") != 0;
+		if (strcmp(rv, "official") != 0) g_string_append(nt, !strcmp(rv, "other") || !strcmp(rv, "missing")
+			? "Recovery on this drive is not the official one: Settings › Update and recovery › Put back the official start-up files.\n"
+			: "Recovery: cannot tell whether it is the official one.\n");
+		/* the drive's start-up files against the firmware's lists now; a revoked one and why, or that it cannot be told (never
+		   "safe": a list that could not be read is not known to spare anything) */
+		RuiJ *fl = rui_jprop(gd, "files"); int nrev = 0;
+		for (int i = 0; i < rui_jlen(fl); i++) { RuiJ *f = rui_jat(fl, i); if (!rui_jbool(f, "revoked")) continue; char *w = fw_why(f);
+			g_string_append_printf(nt, "%s is revoked at the next start%s%s\n", set_jstr(f, "name", "A start-up file"), *w ? ": " : ".", w);
+			set_note("fwguard revoked %s %s", set_jstr(f, "name", ""), w); g_free(w); nrev++; }
+		if (rui_jtype(gd) != 5) { r = drow(t, "🧾", "Start-up files", "cannot tell"); r->warn_all = 1; set_note("fwguard files=cannot tell");
+			g_string_append(nt, "The start-up files could not be checked: the check did not answer.\n"); }
+		else if (nrev) { char *c = nrev == 1 ? g_strdup("revoked") : g_strdup_printf("%d revoked", nrev); r = drow(t, "🧾", "Start-up files", c); g_free(c); r->warn_all = 1; set_note("fwguard files=revoked"); }
+		else if (!rui_jbool(gd, "ok") || !rui_jbool(gd, "safe")) { r = drow(t, "🧾", "Start-up files", "cannot tell"); r->warn_all = 1; set_note("fwguard files=cannot tell");
+			g_string_append(nt, "The start-up files cannot be told apart from a revoked one: a list could not be read.\n"); }
+		else { drow(t, "🧾", "Start-up files", "not revoked by the lists now"); set_note("fwguard files=not revoked"); }
+	}
+	dtab_done(t);
+	set_note("fwguard sb=%s mok=%s recovery=%s update=%d", sb, rui_jtype(mok) == 1 ? (rui_jbool(FWG, "mok") ? "enrolled" : "gone") : "unknown", rv, rui_jtype(rui_jprop(FWG, "update")) == 5);
+	p_msg_m("The start-up files are shim, MokManager, the boot menu, rudolf.efi and recovery.efi. A revocation that lists one of them is applied by the firmware at the next start, so it is found here first.", 0, 0, 4);
+	if (nt->len) { char **L = g_strsplit(nt->str, "\n", -1); for (int i = 0; L[i]; i++) if (*L[i]) p_msg_m(L[i], 0, 0, 4); g_strfreev(L); }
+	g_string_free(nt, TRUE);
+	RuiJ *u = rui_jprop(FWG, "update");
+	if (rui_jtype(u) == 5) { char *f = g_markup_escape_text(set_jstr(u, "from", "unknown"), -1), *o = g_markup_escape_text(set_jstr(u, "to", "unknown"), -1);   /* (the firmware's own words: escaped, as the page's devEsc) */
+		char *d = g_strdup_printf("\x03<b>After the firmware update:</b> %s → %s", f, o); g_free(f); g_free(o); p_msg_m(d, 0, 6, 2); g_free(d);
+		RuiJ *ls = rui_jprop(u, "lines"); for (int i = 0; i < rui_jlen(ls); i++) { const char *x = rui_jsval(rui_jat(ls, i)); if (!x) continue; char *l = g_strdup_printf("• %s", x); p_msg_m(l, 0, 0, 2); g_free(l); } }
+	GtkWidget *b = rui_button("Check an update file…", 0); g_signal_connect(b, "clicked", G_CALLBACK(fw_pick), NULL); p_put(b); p_label_named("fwgc", b); p_custom(btn1_lay, b, 4, 0);
+	p_msg_m(FWSAY ? FWSAY : "", 0, 0, 13);
+}
 void page_devs(void)
 {
 	rui_jfree(DEV); DEV = rui_get("/api/devices"); char nm[24];
@@ -163,6 +279,7 @@ void page_devs(void)
 				const char *ic = !strcmp(k, "keyboard") ? "⌨️" : !strcmp(k, "mouse") ? "🖱️" : !strcmp(k, "touchpad") ? "👆" : !strcmp(k, "touchscreen") ? "📱" : !strcmp(k, "controller") ? "🎮" : "🖱️";
 				DRow *r = drow(t, ic, set_jstr(v, "name", ""), k); if (!strcmp(k, "touchpad") || !strcmp(k, "mouse")) { snprintf(nm, sizeof nm, "dvmouse%d", i); dbtn(r, "Settings", G_CALLBACK(on_mouse), NULL, nm); } }
 			dtab_done(t); }
+		autoplay_section();   /* (1.6.4 Part 18, item 3: after the keyboards, before "Not supported yet", as the page) */
 		{ RuiJ *un = rui_get("/api/devices/unsupported"), *ud = rui_jprop(un, "devices");
 			if (un) { h4("Not supported yet"); p_msg_m("Parts of this computer that Rudolf OS has no driver for yet. Report a problem (Settings › Security) includes this list, so it can be added.", 0, 0, 4);
 				if (!rui_jlen(ud)) p_msg("Every device in this computer has a driver.", 0);
@@ -171,6 +288,8 @@ void page_devs(void)
 						char *s = g_strdup_printf("%s · %s %s", set_jstr(v, "kind", ""), bn, set_jstr(v, "id", "")); DRow *r = drow(t, dev_icon(set_jstr(v, "kind", ""), "🧩"), set_jstr(v, "name", ""), s); r->warn = g_strdup(" · no driver yet"); g_free(s); }
 					dtab_done(t); } }
 			rui_jfree(un); }
+		/* (1.6.4 Part 13, item 3: Start-up and Recovery) */
+		fw_section();
 	}
 	/* (usbprint60.js: the printers plugged in by USB) */
 	{ RuiJ *L = rui_get("/api/print/usb"); if (L) { RuiJ *ps = rui_jprop(L, "printers"); h4("Printers plugged in by USB");

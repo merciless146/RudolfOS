@@ -187,11 +187,7 @@
 ["Apps","Language"],
 ["Share my language with apps","Language"],
 ["Clock from the internet","",1],
-["Internet time","Clock from the internet"],
-["Desktop engine","",1],
-["Idle windows","",1],
-["Give an app's memory back when its window has been minimized or covered for a while","Idle windows"],
-["After","Idle windows"]],"kbd":
+["Internet time","Clock from the internet"]],"kbd":
 [["Layouts","",1],
 ["Add a layout","Layouts"],
 ["Input methods","",1],
@@ -385,6 +381,7 @@
 ["Development link","",1],
 ["Developer tools","",1],
 ["Show developer tools in the Start menu (Developer Console)","Developer tools"],
+["Developer tools for websites (Inspect in Oracle: F12, Ctrl+Shift+I)","Developer tools"],
 ["Blitzen › Developer","",1],
 ["Your repository","Blitzen › Developer"],
 ["Its main branch","Blitzen › Developer"],

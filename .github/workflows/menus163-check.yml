@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['fixes163-menus']
+    paths: ['iso/sys/rudolf-native.c', 'iso/qt/native/cmclose163_t.js', 'iso/qt/native/smscroll164_t.js', '.github/workflows/menus163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     paths: ['iso/sys/rudolf-native.c', 'iso/qt/native/cmclose163_t.js', 'iso/qt/native/smscroll164_t.js', '.github/workflows/menus163-check.yml']
 permissions: {contents: read}

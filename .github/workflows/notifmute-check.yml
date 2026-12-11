@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['notif-mute']
+    paths: ['desktop/shell25.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/qsbeh_t.js', '.github/workflows/notifmute-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     paths: ['desktop/shell25.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c', 'iso/qt/native/qsbeh_t.js', '.github/workflows/notifmute-check.yml']
 permissions: {contents: read}

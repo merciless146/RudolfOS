@@ -387,7 +387,10 @@ static void lay_all(void)
 			if (ch < h) { /* (align-items: center: the cell in the middle of a taller label) */ double dy = (h - ch) / 2; for (guint q = 0; q < c->items->len; q++) { CItem *it = g_ptr_array_index(c->items, q); if (it->w && it->k != 1) { it->y += dy; gtk_fixed_move(GTK_FIXED(FX), it->w, R(it->x), R(it->y)); } } }
 			if (c->ltop > 0) { h = fmax(h, c->ltop - 1 + c->lh); }
 			c->lx = x0; c->ly = c->ltop > 0 ? y + c->ltop - 1 : y + (h - c->lh) / 2; c->lw = lw; c->y = y; c->h = h; i->h = h; i->mb = c->more ? gap : LK->r2_mb[0]; break; }
-		case I_BTNS: { double bx = x0, bh = 0; for (int b = 0; b < i->nb; b++) { double bw = nat_w(i->btn[b]), h = fmax(i->minh, nat_h(i->btn[b], bw)); if (i->minh > 0) { int ow, oh; gtk_widget_get_size_request(i->btn[b], &ow, &oh); gtk_widget_set_size_request(i->btn[b], ow, R(h)); } place(i->btn[b], bx, y, 0, 0); bx += bw + LK->rmrow_gap[0]; bh = fmax(bh, h); } i->h = bh; break; }
+		/* (.rmrow: flex-wrap: wrap: a button that would go past the content's width starts the next line, as the page's row does) */
+		case I_BTNS: { double bx = 0, by = 0, rh = 0; for (int b = 0; b < i->nb; b++) { double bw = nat_w(i->btn[b]), h = fmax(i->minh, nat_h(i->btn[b], bw)); if (i->minh > 0) { int ow, oh; gtk_widget_get_size_request(i->btn[b], &ow, &oh); gtk_widget_set_size_request(i->btn[b], ow, R(h)); }
+			if (bx > 0 && bx + bw > W + .5) { bx = 0; by += rh + LK->rmrow_gap[0]; rh = 0; }
+			place(i->btn[b], x0 + bx, y + by, 0, 0); bx += bw + LK->rmrow_gap[0]; rh = fmax(rh, h); } i->h = by + rh; break; }
 		case I_BLOCK: { double h = nat_h(i->wg, W); place(i->wg, x0, y, W, 0); i->h = h; break; }
 		case I_CUSTOM: i->h = i->lay(i->ld, x0, y, W); break;
 		case I_CHECK: { double lh, h = ck_lines(i->text, W, &lh); i->h = fmax(19, h); rui_check_wrap(i->wg, W, i->h); place(i->wg, x0, y, 0, 0); break; }

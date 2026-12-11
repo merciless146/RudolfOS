@@ -3,6 +3,7 @@
 name: Drive copy check
 on:
   workflow_dispatch:
+  # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
     paths: ['iso/sys/root/usr/lib/rudolf/drivecopy.sh', 'desktop/drivecopy60.js', 'desktop/files25.js', 'iso/sys/rudolfd.c', 'iso/www/index.html',
       'iso/qt/host/drivecopy60_t.sh', 'iso/qt/shell2/drivecopy60_t.js', '.github/workflows/drivecopy-check.yml']
