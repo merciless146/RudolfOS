@@ -14,7 +14,10 @@
  *                                     (the installer's last page); none, the running system's own RUDOLFDATA (Settings)
  *   drives crypt-passphrase           the running system's RUDOLFDATA's passphrase changed (the current passphrase or the
  *                                     recovery key, a newline, the new one, on standard input)
- *                                     (these three: drives-home's own modes, rudolfd-crypt.inc, which checks everything again)
+ *   drives crypt-tpm-pin | crypt-tpm-off | crypt-tpm-status   (1.6.4 Part 4, item 5) the TPM with a PIN for the running
+ *                                     system's RUDOLFDATA: set (the current key, a newline, the PIN on standard input), taken out
+ *                                     (the current key), its state (JSON)
+ *                                     (these: drives-home's own modes, rudolfd-crypt.inc, which checks everything again)
  *   drives bootfiles-write DISK [IMAGE] [--sha=HEX]   bootfiles.sh write: only the boot files in front of RUDOLFDATA
  *   drives bootfiles-stage IMAGE [--sha=HEX]          bootfiles.sh stage: new boot files for this drive, next start
  *   drives mkstick DISK [IMAGE] [0|1] [--sha=HEX]     mkstick.sh: a Rudolf OS USB stick (erased)
@@ -691,7 +694,8 @@ int main(int argc, char **argv)
 	}
 	/* 1.6.4 (docs/plan-1.6.4.md Part 4, step 2): the encryption helper's modes rudolfd asks for; drives-home (rudolfd-crypt.inc)
 	   checks the partition again (the installer's record, or the one under /persist's mapping) and reads the key itself */
-	if (!strcmp(op, "crypt-recovery-show") || !strcmp(op, "crypt-test-recovery") || !strcmp(op, "crypt-passphrase")) {
+	if (!strcmp(op, "crypt-recovery-show") || !strcmp(op, "crypt-test-recovery") || !strcmp(op, "crypt-passphrase")
+	    || !strcmp(op, "crypt-tpm-pin") || !strcmp(op, "crypt-tpm-off") || !strcmp(op, "crypt-tpm-status")) {   /* (the last three: 1.6.4 Part 4, item 5) */
 		if (sha) return refuse("a checksum for the encryption", op);
 		int one = !strcmp(op, "crypt-test-recovery");
 		if (n > one) return refuse("arguments for the encryption", a[0]);

@@ -467,6 +467,48 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
     encrypted drive, saying why.
   - **Next (track B):** Part 5, items 1 and 3 (growing an encrypted RUDOLFDATA; encryption beside another system). **Built
     2026-12-10** (track B, branch `grow164-crypt`): see Part 5, items 1 and 3. Then item 5 (the TPM with a PIN).
+- **Done, item 5, the system's half (2026-12-11, the scheduled task's track B; PR on branch `tpmpin164`): the TPM with a PIN.**
+  - **What it is:** a third keyslot (2) whose key is 32 random bytes (written as 64 hex digits; PBKDF2 at cryptsetup's least,
+    since there is nothing to stretch), sealed in the TPM as a keyed-hash object under the owner hierarchy's storage key (the
+    TCG's ECC P-256 template, rudolf-webkey's, made from the TPM's seed each time: nothing is kept in the TPM). Its policy is
+    PolicyPCR over **PCR 7 alone** as it was when the PIN was set, then PolicyAuthValue: the PIN. The object is not noDA, so
+    every wrong PIN counts toward the TPM's own dictionary-attack lockout. Its authValue is SHA-256 of "rudolf-os disk pin",
+    the volume's UUID and the PIN, never sent: the Unseal is authorized by an HMAC in an unbound, unsalted policy session. What
+    the TPM gave back (TPM2B_PRIVATE, TPM2B_PUBLIC) is kept in the volume's own header, a LUKS2 token `rudolf-tpm2` (id 2)
+    naming keyslot 2, so it travels with the drive. The passphrase (keyslot 0) and the recovery key (keyslot 1) are never
+    touched and always accepted. **A PIN is 6 to 12 digits** (decided here: the TPM's lockout makes 6 enough, and the prompt
+    can tell a PIN from a passphrase by its shape; the owner may overrule).
+  - **The start-up** (`rudolf-unlock`, the static program of step 1, now speaking to `/dev/tpmrm0` itself): with the token and a
+    TPM ready, it asks "Type the PIN (or the passphrase, or the recovery key)"; digits of a PIN's length go to the TPM, anything
+    else to the keyslots (a refused PIN of 8 digits or more is tried as a passphrase too). A wrong PIN is said with the tries the
+    TPM still takes. **Never refusing to start:** PCR 7 not as sealed (checked before asking, by the policy's digest, so no try is
+    counted: "Secure Boot's settings or keys have changed since the PIN was set ... Settings > Security > Drive encryption offers
+    to set the PIN again"), a TPM that does not answer, or the lockout each say why and ask for the passphrase or the recovery
+    key. Opened by the PIN, the volume key is kept for the handover as before, so an update's restart does not ask.
+  - **The running system:** the same program, built as the encryption helper's `disktpm` (`/usr/lib/rudolf/root/disktpm`,
+    root's 0700, run by drives-home only: rudolf-rootd's list does not have it), does the TPM's side (`tpm-seal`, `tpm-status`,
+    `test-pin`); drives-home's `crypt-tpm-pin` (the current passphrase or the recovery key, then the PIN, on standard input:
+    Secure Boot's variable must say on, the key proved, the secret sealed, the old keyslot 2 and token removed, keyslot 2 added
+    and the token imported, then the PIN tried once through the TPM, or both taken out again), `crypt-tpm-off` (the passphrase
+    or the recovery key: keyslot 2 and the token removed) and `crypt-tpm-status` (`{"chip","pin","state":"none|ok|changed|
+    locked|nochip","left"}`). rudolfd: `crypt/status` carries `"tpm"`; `POST crypt/tpm-pin {"k","pin"}` and
+    `POST crypt/tpm-off {"k"}`, both on the fresh-confirmation list (an administrator's).
+  - **Not done here (1.6.5, with the signed PCR 11 policy):** an encrypted (salted) session, which would keep the unsealed secret
+    off the wires to a discrete TPM chip; firmware TPMs (AMD's, Intel's) have no such wires. Whether Rudolf's own key is the one in
+    Secure Boot's db is not checked: PCR 7 binds whatever Secure Boot holds when the PIN is set.
+  - **Tests:** `iso/qt/host/tpmpin164_t.sh` (20, swtpm: refusals with nothing changed, set, tpm2-tools' own policy session
+    unsealing the same secret and no password session doing so, a wrong PIN counted, the lockout, the other PCRs leaving it
+    ready, PCR 7 changed and set again with the recovery key, taken out, keys only on standard input by strace);
+    `iso/qt/host/tpmpin164_q.sh` (11, QEMU with swtpm as its tpm-tis: set through /dev/tpmrm0, the prompt with a wrong PIN and the
+    right one, the handover's key, PCR 7 changed falling back to the passphrase and set again, a new PIN, the lockout);
+    `fdereq164_t.sh` 18 to 21 (the requests). bring-check.yml runs them (host step, `tpm-pin-qemu` job).
+  - **For Freebuff (the page):** Security › Drive encryption, under the passphrase's buttons: "Unlock with the TPM and a PIN"
+    (shown when `crypt/status`'s `tpm.chip`; off by default), *Set a PIN…* (the current passphrase or the recovery key, the PIN
+    twice, 6 to 12 digits; the administrator for `crypt/tpm-pin`; 400's words shown: Secure Boot off, no TPM), *Stop using the
+    PIN…* (`crypt/tpm-off` with the passphrase); `state` "changed": "Secure Boot changed since the PIN was set: the PIN is not
+    used until it is set again" with *Set the PIN again…*; "locked": the TPM is not taking PINs for a while. Native's the same.
+  - **Hardware check (Stage B, the owner):** on the Dell and the Vivobook with Secure Boot on: set a PIN, restart (the PIN
+    asked and opening), an update's restart (not asked), a wrong PIN, then the passphrase; and the time the TPM takes.
 - **Not here:** a passphrase step on 3.0's Wayland path before that path exists, a TPM-sealed key per account (today each
   account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
   themselves -- they are signed, not secret.
@@ -2000,6 +2042,24 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
      the package removes the built library, and protected discs go back to item 5's message.
    - **Checked in CI:** VideoLAN's current release builds with the bundle and passes the same byte-for-byte comparison with
      GCC. Only the CI job downloads it, and nothing from it is kept or published.
+   **Built, the system's half** (branch `disc164-dvdcss`, Claude, track H, 2026-12-11): `iso/sys/rudolf-dvdcss.c` (build,
+   remove, status, confine-test: fetched from `download.videolan.org` only, by the build's user (never root; at most 8 MB, five minutes), refused unless the pinned SHA-256; unpacked and built
+   as `dvdcssbuild` (954) in a network namespace with nothing in it, Landlock (its work folder; the bundle, tar and the loader
+   to read and run; the system's libraries to read) with TCP refused, a filter with no sockets, ptrace, namespaces, memfd_create or execveat (and none of x32's calls), every process of its user killed when it ends, limits on CPU, memory,
+   file size and processes; the result checked (a plain file of the build's user, an ELF shared library for this machine),
+   hashed, and written root:discread 0440 with its SHA-256 to `/persist/var/lib/rudolf/dvdcss/` (`/run/rudolf/dvdcss` on a
+   live start); the work folder emptied by its own user), `iso/sys/rudolf-dvdcss.h`; rpk's kind `dvdcss` (only
+   `rudolf-dvdcss`, Library or system key, never a developer's; PKGINFO's `dvdcss`, `dvdcss_sha256`, `glibc`, `arch`; only
+   PKGINFO, config.h, tcc/ (folders and plain files) and source/; installed only with `--dvdcss`, an administrator's, updates as
+   any package; never mounted at /pkg; `rpk dvdcss-export` checks the stored file again for the builder);
+   `iso/systools/tccbundle.sh` and `tccbundle.headers` (TinyCC `79ba990`, 152 headers, about 1.5 MB); `rudolf-discread`'s
+   `css_load` (before the confinement: the folder and files root's alone, no links, the bytes hashed and loaded from a sealed
+   memfd; `"dvdcss"` in `info`; libdvdread finds it by its soname, so nothing is opened after the confinement), DVD_READ_STRUCT
+   and DVD_AUTH allowed only with it loaded, and `css_lock()` refusing DVD_AUTH for good as soon as every title's key is got, right after the disc is opened and before any of its IFO tables is parsed (libdvdnav's own reader, for the menus, then finds the key exchange shut and libdvdcss finds the keys from the disc itself, slower to start). The builder
+   and its user are in the base layer through `adddiscread.sh` (about 45 KB). No rudolfd request changed. Tests:
+   `iso/qt/host/dvdcss164_t.sh` (29) and the Discs check's QEMU step g. **Next:** the Library's package and its CI check (the
+   pin taken from VideoLAN's own checksum file by that CI: this session could not reach VideoLAN), then rudolfd's
+   administrator-checked install request and the Media Player's "Get it" dialog doing the install.
 7. **Tests:** host tests for the disc kinds and the AutoPlay choice; a QEMU test with an emulated SATA drive holding media
    made in CI from scratch (FFmpeg test patterns authored with dvdauthor into an unencrypted DVD-Video ISO, and a generated
    CD-DA image): the drive appears, inserting and ejecting are seen, AutoPlay offers the right app, and both discs play on
@@ -2115,7 +2175,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    this tree's kernel on an encrypted install, an update's handover with no second prompt, fw_switch's prompt explained) built
    (branch `fde164-boot`, track B); step 4 (Recovery mode and the USB installer on an encrypted drive) built (branch `fde164-recovery`, track B, 2026-12-10); **Part 5,
    items 1 and 3 built** (growing an encrypted RUDOLFDATA, encryption beside another system: branch `grow164-crypt`, track B,
-   2026-12-10; their two windows are Freebuff's next); Part 4, item 5 (the TPM with a PIN) next.
+   2026-12-10; their two windows are Freebuff's next); **Part 4, item 5 (the TPM with a PIN) built, the system's half** (branch
+   `tpmpin164`, track B, 2026-12-11; its Settings row is Freebuff's/track D's). Track B's items are all built.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing). **Claude's half built** (PR #1195, branch `extfile164`, track A, 2026-12-10); the Settings row is Freebuff's/track D's.
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard

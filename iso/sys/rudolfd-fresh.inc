@@ -74,6 +74,8 @@ static const fresh_ent FRESH_LIST[] = {
 	{ "install/beside-remove", FQ_ALL, FR_ADMIN, "Remove Rudolf OS from beside another system" },
 	{ "install/grow", FQ_ALL, FR_ADMIN, "Make Rudolf OS's partition larger" },
 	{ "crypt/passphrase", FQ_ALL, FR_ADMIN, "Change the passphrase of Rudolf OS's encrypted drive" },   /* (1.6.4 Part 4, step 2) */
+	{ "crypt/tpm-pin", FQ_ALL, FR_ADMIN, "Unlock Rudolf OS's encrypted drive with the TPM and a PIN" },   /* (1.6.4 Part 4, item 5) */
+	{ "crypt/tpm-off", FQ_ALL, FR_ADMIN, "Stop unlocking Rudolf OS's encrypted drive with the TPM and a PIN" },
 	{ "mkstick", FQ_ALL, FR_ADMIN, "Make a Rudolf OS USB stick (everything on it is erased)" },
 	{ "keepfiles", FQ_ALL, FR_ADMIN, "Keep files on this drive (a new partition)" },
 	{ "bootfiles", FQ_ALL, FR_ADMIN, "Replace this drive's boot files at the next start" },

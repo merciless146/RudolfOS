@@ -15,6 +15,11 @@
  *                                      only); FILE is overwritten and removed whether or not it opens DEV. 3: it does not
  *   rudolf-unlock test DEV             the key on standard input (one line) tried against DEV's keyslots, nothing mapped: "slot N"
  *   rudolf-unlock forget               the handover's copy of the key overwritten and removed (before the system starts)
+ *   rudolf-unlock tpm-seal DEV         (1.6.4 Part 4, item 5; the running system's encryption helper, as disktpm) the PIN on
+ *                                      standard input: a new secret sealed in the TPM to PCR 7 and the PIN; "secret HEX" and
+ *                                      "token JSON" on standard output, for keyslot 2 and the header's token (the TPM section below)
+ *   rudolf-unlock tpm-status DEV       {"chip","pin","state":"none|ok|changed|locked|nochip","left"}
+ *   rudolf-unlock test-pin DEV         the PIN on standard input tried through the TPM: "slot 2"
  *
  * HANDOVER: /tmp/rudolf-volkey.cpio, a newc archive holding only etc/rudolf-volkey (the volume key, 0400), passed by the start-
  * up as an extra initramfs to the kernel it hands over to (kexec), so an update or the official recovery system starts with
@@ -22,7 +27,8 @@
  * a forged one opens nothing.
  *
  * Exit codes: 0 opened (or found), 1 usage or not ours, 2 DEV has no LUKS2 header Rudolf OS can read, 3 the key does not open
- * it, 5 it could not be mapped. Static, no libraries: SHA-256, PBKDF2, Blake2b and Argon2 (RFC 7693, RFC 9106), AES (FIPS 197)
+ * it, 5 it could not be mapped; the TPM's (test-pin, tpm-seal): 3 a wrong PIN, 4 PCR 7 not as sealed, 6 the TPM's lockout, 7 no
+ * PIN set or no TPM answering, 8 the TPM would not seal. Static, no libraries: SHA-256, PBKDF2, Blake2b and Argon2 (RFC 7693, RFC 9106), AES (FIPS 197)
  * and XTS are written out below, checked by iso/qt/host/unlock164_t.sh against volumes cryptsetup made. */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -34,6 +40,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
@@ -555,6 +562,297 @@ static void forget_file(const char *path)
 	unlink(path);
 }
 
+/* ---------------------------------------------------------------- the TPM with a PIN (1.6.4, docs/plan-1.6.4.md Part 4, item 5)
+ * A choice made after setup (Settings › Security › Drive encryption, through the one encryption helper, rudolfd-crypt.inc), off
+ * by default. A random 32-byte secret is sealed in the TPM (a keyed-hash object under the owner hierarchy's storage key, the
+ * TCG's ECC P-256 template, made from the TPM's seed each time: nothing is kept in the TPM) whose policy is PCR 7 as it was
+ * when the PIN was set, then the PIN (PolicyPCR, PolicyAuthValue): Secure Boot on, its keys and its revocation list. Rudolf
+ * OS's own signed updates change none of these, so they never ask again. The secret, written as 64 hex digits, opens keyslot 2
+ * of the volume (PBKDF2 at cryptsetup's least: it is 256 random bits, nothing to stretch); the passphrase (keyslot 0) and the
+ * recovery key (keyslot 1) are kept and always accepted. What the TPM gave back (its TPM2B_PRIVATE and TPM2B_PUBLIC: only this
+ * TPM can open them) is kept in the volume's own header, a LUKS2 token of type "rudolf-tpm2" that names keyslot 2.
+ * The object is not noDA, so every wrong PIN counts toward the TPM's own dictionary-attack lockout; its authValue is
+ * SHA-256 of "rudolf-os disk pin", the volume's UUID and the PIN, and is never sent: the Unseal is authorized by an HMAC
+ * (an unbound, unsalted policy session). Not done here (1.6.5's, with the signed PCR 11 policy): an encrypted session, which
+ * would keep the secret off the wires to a discrete TPM chip (firmware TPMs, AMD's and Intel's, have no such wires).
+ * A PIN is 6 to 12 digits. At the prompt, anything else typed is taken as the passphrase or the recovery key; a PIN the TPM
+ * refuses that is 8 digits or more is tried as a passphrase too (a passphrase may be all digits). */
+#include <poll.h>
+#include <sys/random.h>
+#ifdef UNLOCK_TEST
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#endif
+#define TPM_DEV "/dev/tpmrm0"
+#define TPM_TOKEN "rudolf-tpm2"
+#define TPM_SLOT 2
+#define PIN_MIN 6
+#define PIN_MAX 12
+static int tpm_fd = -1;
+static int tpm_open(void)
+{
+	if (tpm_fd >= 0) return 0;
+#ifdef UNLOCK_TEST
+	/* (host tests only: swtpm's TCP server, or another device; a release is built without these) */
+	const char *t = getenv("RUDOLF_TPM_TCP");
+	if (t && *t) {
+		char h[64]; snprintf(h, sizeof h, "%s", t); char *c = strrchr(h, ':'); if (!c) return -1; *c = 0;
+		struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons((uint16_t)atoi(c + 1)) }; inet_pton(AF_INET, h, &a.sin_addr);
+		int s = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0); if (s < 0 || connect(s, (struct sockaddr *)&a, sizeof a)) { if (s >= 0) close(s); return -1; }
+		tpm_fd = s; return 0;
+	}
+	const char *d = getenv("RUDOLF_TPM_DEV"); if (d && *d) { tpm_fd = open(d, O_RDWR | O_CLOEXEC); return tpm_fd < 0 ? -1 : 0; }
+#endif
+	/* (at the start the TPM's driver may still be probing: up to a second for its device) */
+	for (int i = 0; i < 20; i++) {
+		tpm_fd = open(TPM_DEV, O_RDWR | O_CLOEXEC); if (tpm_fd >= 0) return 0;
+		if (errno != ENOENT && errno != ENXIO && errno != ENODEV) return -1;
+		if (access("/sys/class/tpm", F_OK) && i > 1) return -1;
+		struct timespec ts = { 0, 50000000 }; nanosleep(&ts, NULL);
+	}
+	return -1;
+}
+typedef struct { u8 b[4096]; size_t n; int bad; } tb;
+static void t8(tb *b, u8 v) { if (b->n + 1 > sizeof b->b) { b->bad = 1; return; } b->b[b->n++] = v; }
+static void t16(tb *b, uint16_t v) { t8(b, (u8)(v >> 8)); t8(b, (u8)v); }
+static void t32(tb *b, u32 v) { t16(b, (uint16_t)(v >> 16)); t16(b, (uint16_t)v); }
+static void tbytes(tb *b, const void *p, size_t n) { if (b->n + n > sizeof b->b) { b->bad = 1; return; } memcpy(b->b + b->n, p, n); b->n += n; }
+static void t2b(tb *b, const void *p, size_t n) { t16(b, (uint16_t)n); tbytes(b, p, n); }
+typedef struct { const u8 *p; size_t n, i; int bad; } tr;
+static u8 g8(tr *r) { if (r->i + 1 > r->n) { r->bad = 1; return 0; } return r->p[r->i++]; }
+static uint16_t g16(tr *r) { uint16_t a = g8(r); return (uint16_t)(a << 8 | g8(r)); }
+static u32 g32(tr *r) { u32 a = g16(r); return a << 16 | g16(r); }
+static const u8 *g2b(tr *r, uint16_t *len) { *len = g16(r); if (r->bad || r->i + *len > r->n) { r->bad = 1; return NULL; } const u8 *q = r->p + r->i; r->i += *len; return q; }
+#define ST_NO_SESSIONS 0x8001
+#define ST_SESSIONS 0x8002
+#define CC_CreatePrimary 0x131
+#define CC_Create 0x153
+#define CC_Load 0x157
+#define CC_Unseal 0x15E
+#define CC_FlushContext 0x165
+#define CC_StartAuthSession 0x176
+#define CC_GetCapability 0x17A
+#define CC_PolicyPCR 0x17F
+#define CC_PolicyAuthValue 0x16B
+#define CC_PolicyGetDigest 0x189
+#define RH_OWNER 0x40000001u
+#define RH_NULL 0x40000007u
+#define RS_PW 0x40000009u
+#define SE_POLICY 0x01
+#define SE_TRIAL 0x03
+/* the TPM's answers that matter here (format-one codes carry the session's or handle's number: compared without it) */
+#define RC_LOCKOUT 0x921u
+static int rc1(u32 rc, u32 num) { return (rc & 0x80) && (rc & 0x3F) == (num & 0x3F); }
+#define RC_AUTH_FAIL 0x08E
+#define RC_POLICY_FAIL 0x09D
+#define RC_BAD_AUTH 0x0A2
+static const u8 PCR7SEL[3] = { 0x80, 0x00, 0x00 };   /* PCR 7 alone, as a TPMS_PCR_SELECTION's three bytes */
+static long tpm_cmd1(uint16_t tag, u32 cc, const tb *body, int nh, u32 *hout, tr *r, u8 *ans, size_t ansz);
+/* one command, asked again while the TPM says it could not start it yet (RETRY, YIELDED, TESTING: a TSS does the same) */
+static long tpm_cmd(uint16_t tag, u32 cc, const tb *body, int nh, u32 *hout, tr *r, u8 *ans, size_t ansz)
+{
+	for (int i = 0;; i++) {
+		long rc = tpm_cmd1(tag, cc, body, nh, hout, r, ans, ansz);
+		if ((rc != 0x922 && rc != 0x908 && rc != 0x90A) || i >= 50) return rc;
+		struct timespec ts = { 0, 20000000 }; nanosleep(&ts, NULL);
+	}
+}
+static long tpm_cmd1(uint16_t tag, u32 cc, const tb *body, int nh, u32 *hout, tr *r, u8 *ans, size_t ansz)
+{
+	tb c = { .n = 0 }; t16(&c, tag); t32(&c, 0); t32(&c, cc); tbytes(&c, body->b, body->n); if (c.bad || body->bad) return -1;
+	u32 L = (u32)c.n; c.b[2] = (u8)(L >> 24); c.b[3] = (u8)(L >> 16); c.b[4] = (u8)(L >> 8); c.b[5] = (u8)L;
+	ssize_t w = write(tpm_fd, c.b, c.n); explicit_bzero(&c, sizeof c); if (w != (ssize_t)L) return -1;
+	size_t got = 0; ssize_t k;
+	while (got < 10 || got < (size_t)((u32)ans[2] << 24 | (u32)ans[3] << 16 | (u32)ans[4] << 8 | ans[5])) {
+		struct pollfd pf = { tpm_fd, POLLIN, 0 }; if (poll(&pf, 1, 120000) <= 0) return -1;
+		k = read(tpm_fd, ans + got, ansz - got); if (k <= 0) return -1; got += (size_t)k;
+		if (got >= ansz) break;
+	}
+	tr a = { ans, got, 0, 0 }; g16(&a); u32 len = g32(&a), rc = g32(&a);
+	if (a.bad || len != got) return -1;
+	if (rc) return (long)rc;
+	for (int i = 0; i < nh; i++) hout[i] = g32(&a);
+	if (tag == ST_SESSIONS) { u32 ps = g32(&a); a.n = a.i + ps; if (a.n > got) return -1; }
+	*r = a; return a.bad ? -1 : 0;
+}
+static void auth_pw(tb *b) { t32(b, 9); t32(b, RS_PW); t16(b, 0); t8(b, 0); t16(b, 0); }
+static void tflush(u32 h) { tb b = { .n = 0 }; t32(&b, h); tr r; u8 a[64]; tpm_cmd(ST_NO_SESSIONS, CC_FlushContext, &b, 0, NULL, &r, a, sizeof a); }
+/* the storage key: the TCG's ECC P-256 storage template (rudolf-webkey's too), from the owner hierarchy's seed */
+static long tpm_primary(u32 *h)
+{
+	tb b = { .n = 0 }; t32(&b, RH_OWNER); auth_pw(&b);
+	t16(&b, 4); t16(&b, 0); t16(&b, 0);
+	tb p = { .n = 0 };
+	t16(&p, 0x0023); t16(&p, 0x000B);
+	t32(&p, (1u << 1) | (1u << 4) | (1u << 5) | (1u << 6) | (1u << 10) | (1u << 16) | (1u << 17));   /* fixedTPM fixedParent sensitiveDataOrigin userWithAuth noDA restricted decrypt */
+	t16(&p, 0);
+	t16(&p, 0x0006); t16(&p, 128); t16(&p, 0x0043); t16(&p, 0x0010); t16(&p, 0x0003); t16(&p, 0x0010);
+	t16(&p, 0); t16(&p, 0);
+	t2b(&b, p.b, p.n); t16(&b, 0); t32(&b, 0);
+	tr r; u8 a[2048]; return tpm_cmd(ST_SESSIONS, CC_CreatePrimary, &b, 1, h, &r, a, sizeof a);
+}
+static long tpm_session(u8 type, u32 *h, u8 nonce_tpm[64], uint16_t *ntl)
+{
+	tb b = { .n = 0 }; t32(&b, RH_NULL); t32(&b, RH_NULL);
+	u8 nonce[16]; if (getrandom(nonce, sizeof nonce, 0) != (ssize_t)sizeof nonce) return -1;
+	t2b(&b, nonce, sizeof nonce); t16(&b, 0); t8(&b, type); t16(&b, 0x0010); t16(&b, 0x000B);
+	tr r; u8 a[256]; long rc = tpm_cmd(ST_NO_SESSIONS, CC_StartAuthSession, &b, 1, h, &r, a, sizeof a); if (rc) return rc;
+	uint16_t l; const u8 *n = g2b(&r, &l); if (!n || l > 64) { tflush(*h); return -1; }
+	if (nonce_tpm) { memcpy(nonce_tpm, n, l); *ntl = l; }
+	return 0;
+}
+/* the policy: PCR 7 as it is now, then the object's authValue (the PIN) */
+static long tpm_policy(u32 s)
+{
+	tb b = { .n = 0 }; t32(&b, s); t16(&b, 0); t32(&b, 1); t16(&b, 0x000B); t8(&b, 3); tbytes(&b, PCR7SEL, 3);
+	tr r; u8 a[64]; long rc = tpm_cmd(ST_NO_SESSIONS, CC_PolicyPCR, &b, 0, NULL, &r, a, sizeof a); if (rc) return rc;
+	tb c = { .n = 0 }; t32(&c, s); return tpm_cmd(ST_NO_SESSIONS, CC_PolicyAuthValue, &c, 0, NULL, &r, a, sizeof a);
+}
+static long tpm_policy_now(u8 dig[32])
+{
+	u32 s; long rc = tpm_session(SE_TRIAL, &s, NULL, NULL); if (rc) return rc;
+	if ((rc = tpm_policy(s))) { tflush(s); return rc; }
+	tb b = { .n = 0 }; t32(&b, s); tr r; u8 a[128];
+	if ((rc = tpm_cmd(ST_NO_SESSIONS, CC_PolicyGetDigest, &b, 0, NULL, &r, a, sizeof a))) { tflush(s); return rc; }
+	uint16_t n; const u8 *d = g2b(&r, &n); tflush(s);
+	if (!d || n != 32) return -1;
+	memcpy(dig, d, 32); return 0;
+}
+/* the PIN's authValue (a hash, so that its length says nothing; the volume's UUID in it, so that one PIN on two computers is
+   two values), with the trailing zero bytes the TPM leaves out of an HMAC's key taken out here too: its length in *n */
+static void pin_auth(const char *pin, u8 out[32], size_t *n)
+{
+	sha256 s; sha_init(&s); sha_add(&s, "rudolf-os disk pin", 19); sha_add(&s, uuid, strlen(uuid) + 1); sha_add(&s, pin, strlen(pin)); sha_end(&s, out);
+	*n = 32; while (*n && !out[*n - 1]) (*n)--;
+}
+static int pin_shaped(const char *p)
+{
+	size_t n = strlen(p); if (n < PIN_MIN || n > PIN_MAX) return 0;
+	for (size_t i = 0; i < n; i++) if (p[i] < '0' || p[i] > '9') return 0;
+	return 1;
+}
+/* the TPM's dictionary-attack state: in lockout now (1), and the tries left before it (-1 unknown) */
+static int tpm_lockout(int *left)
+{
+	*left = -1; tb b = { .n = 0 }; t32(&b, 6); t32(&b, 0x200); t32(&b, 16);   /* TPM_CAP_TPM_PROPERTIES from TPM_PT_PERMANENT */
+	tr r; u8 a[512]; if (tpm_cmd(ST_NO_SESSIONS, CC_GetCapability, &b, 0, NULL, &r, a, sizeof a)) return 0;
+	g8(&r); g32(&r); u32 n = g32(&r), perm = 0, cnt = 0, max = 0; int haveperm = 0, havec = 0, havem = 0;
+	for (u32 i = 0; i < n && !r.bad; i++) { u32 p = g32(&r), v = g32(&r);
+		if (p == 0x200) { perm = v; haveperm = 1; } else if (p == 0x20E) { cnt = v; havec = 1; } else if (p == 0x20F) { max = v; havem = 1; } }
+	if (havec && havem && max >= cnt) *left = (int)(max - cnt);
+	return (haveperm && (perm & (1u << 9))) || *left == 0 ? 1 : 0;   /* (TPMA_PERMANENT's inLockout; or no tries left) */
+}
+
+/* the token in the volume's header: keyslot and the sealed object (TPM2B_PRIVATE then TPM2B_PUBLIC, as the TPM gave them) */
+typedef struct { int have, slot; u8 blob[2048]; size_t bl; const u8 *priv, *pub; size_t privn, pubn; u8 policy[32]; int haspol; } ttok;
+static int tpm_token(ttok *t)
+{
+	memset(t, 0, sizeof *t); jn *ts = jget(root, "tokens"); if (!ts) return 0;
+	for (jn *k = ts->kid; k; k = k->next) {
+		if (!jis(jget(k, "type"), TPM_TOKEN)) continue;
+		jn *ks = jget(k, "keyslots"); char nm[8];
+		if (!ks || ks->t != 'a' || !ks->kid || ks->kid->next || jcpy(ks->kid, nm, sizeof nm)) continue;
+		if (b64(jget(k, "rudolf_tpm2_blob"), t->blob, sizeof t->blob, &t->bl)) continue;
+		tr r = { t->blob, t->bl, 0, 0 }; uint16_t l1, l2; const u8 *pv = g2b(&r, &l1), *pb = g2b(&r, &l2);
+		if (!pv || !pb || r.i != t->bl) continue;
+		t->priv = pv - 2; t->privn = (size_t)l1 + 2; t->pub = pb - 2; t->pubn = (size_t)l2 + 2;
+		/* its policy, from TPMT_PUBLIC: type, nameAlg, objectAttributes, authPolicy */
+		tr q = { pb, l2, 0, 0 }; g16(&q); g16(&q); g32(&q); uint16_t pl; const u8 *pd = g2b(&q, &pl);
+		if (pd && pl == 32) { memcpy(t->policy, pd, 32); t->haspol = 1; }
+		t->slot = atoi(nm); t->have = 1; return 1;
+	}
+	return 0;
+}
+/* the secret unsealed with PIN: 0 and 64 hex digits in HEX; else the TPM's answer (RC_LOCKOUT, an AUTH_FAIL, a POLICY_FAIL), -1 */
+static long tpm_unseal_pin(const ttok *t, const char *pin, char hex[65])
+{
+	u32 prim, obj, s; long rc = tpm_primary(&prim); if (rc) return rc;
+	tb b = { .n = 0 }; t32(&b, prim); auth_pw(&b); tbytes(&b, t->priv, t->privn); tbytes(&b, t->pub, t->pubn);
+	tr r; u8 a[1024]; rc = tpm_cmd(ST_SESSIONS, CC_Load, &b, 1, &obj, &r, a, sizeof a); tflush(prim); if (rc) return rc;
+	uint16_t nl; const u8 *nm = g2b(&r, &nl); u8 name[80]; if (!nm || nl > sizeof name) { tflush(obj); return -1; } memcpy(name, nm, nl);
+	u8 nt[64]; uint16_t ntl = 0; if ((rc = tpm_session(SE_POLICY, &s, nt, &ntl))) { tflush(obj); return rc; }
+	if ((rc = tpm_policy(s))) { tflush(s); tflush(obj); return rc; }
+	/* the command's HMAC: key sessionKey (none) || authValue; cpHash = SHA-256(commandCode || the object's Name) */
+	u8 cp[32], nc[16], mac[32], key[32]; size_t kn; sha256 h; u8 ccb[4] = { 0, 0, (u8)(CC_Unseal >> 8), (u8)CC_Unseal };
+	sha_init(&h); sha_add(&h, ccb, 4); sha_add(&h, name, nl); sha_end(&h, cp);
+	if (getrandom(nc, sizeof nc, 0) != (ssize_t)sizeof nc) { tflush(s); tflush(obj); return -1; }
+	pin_auth(pin, key, &kn); u8 attr = 0;
+	hmac m; hmac_init(&m, key, kn); sha_add(&m.in, cp, 32); sha_add(&m.in, nc, sizeof nc); sha_add(&m.in, nt, ntl); sha_add(&m.in, &attr, 1); hmac_end(&m, mac);
+	wipe(key, sizeof key);
+	tb c = { .n = 0 }; t32(&c, obj); t32(&c, 4 + 2 + sizeof nc + 1 + 2 + 32); t32(&c, s); t2b(&c, nc, sizeof nc); t8(&c, attr); t2b(&c, mac, 32);
+	rc = tpm_cmd(ST_SESSIONS, CC_Unseal, &c, 0, NULL, &r, a, sizeof a); wipe(mac, sizeof mac);
+	if (rc) { tflush(s); tflush(obj); return rc; }
+	tflush(obj);
+	uint16_t l; const u8 *d = g2b(&r, &l);
+	if (!d || l != 32) { wipe(a, sizeof a); return -1; }
+	for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", d[i]);
+	wipe(a, sizeof a); return 0;
+}
+/* where the TPM stands for this volume: 'n' no token, 'x' no TPM answering, 'l' in lockout, 'c' PCR 7 not as sealed, 'r' ready */
+static int tpm_state(const ttok *t, int *left)
+{
+	*left = -1; if (!t->have) return 'n';
+	if (tpm_open()) return 'x';
+	u8 d[32]; long rc = tpm_policy_now(d); if (rc) return 'x';
+	int locked = tpm_lockout(left);
+	if (t->haspol && memcmp(d, t->policy, 32)) return 'c';
+	return locked ? 'l' : 'r';
+}
+static const char *tpm_why(int st)
+{
+	return st == 'x' ? "The TPM is not answering, so the PIN cannot be used this time."
+	     : st == 'c' ? "Secure Boot's settings or keys have changed since the PIN was set (the TPM's measurement of them, PCR 7, is not what it was), so the TPM keeps the key to itself. Once Rudolf OS is open, Settings > Security > Drive encryption offers to set the PIN again."
+	     : st == 'l' ? "The TPM has stopped taking PINs for a while, after too many wrong ones."
+	     : "";
+}
+/* SECRET (32 random bytes) sealed under the PIN and PCR 7 as it is now; the token's JSON in OUT */
+static long tpm_seal(const char *pin, const u8 secret[32], char *out, size_t on)
+{
+	u32 prim; long rc = tpm_primary(&prim); if (rc) return rc;
+	u8 pol[32]; if ((rc = tpm_policy_now(pol))) { tflush(prim); return rc; }
+	u8 key[32]; size_t kn; pin_auth(pin, key, &kn);
+	tb b = { .n = 0 }; t32(&b, prim); auth_pw(&b);
+	t16(&b, (uint16_t)(2 + kn + 2 + 32)); t2b(&b, key, kn); t2b(&b, secret, 32);   /* inSensitive: the PIN's authValue; the data */
+	wipe(key, sizeof key);
+	tb p = { .n = 0 }; t16(&p, 0x0008); t16(&p, 0x000B);
+	t32(&p, (1u << 1) | (1u << 4));   /* fixedTPM fixedParent: no userWithAuth (only the policy opens it), and not noDA (wrong PINs count) */
+	t2b(&p, pol, 32); t16(&p, 0x0010); t16(&p, 0);
+	t2b(&b, p.b, p.n); t16(&b, 0); t32(&b, 0);
+	tr r; u8 a[4096]; rc = tpm_cmd(ST_SESSIONS, CC_Create, &b, 0, NULL, &r, a, sizeof a); explicit_bzero(&b, sizeof b); tflush(prim);
+	if (rc) return rc;
+	uint16_t l1, l2; const u8 *pv = g2b(&r, &l1), *pb = g2b(&r, &l2); if (!pv || !pb) return -1;
+	size_t bl = (size_t)l1 + l2 + 4; u8 *blob = malloc(bl); if (!blob) return -1;
+	memcpy(blob, pv - 2, l1 + 2u); memcpy(blob + l1 + 2, pb - 2, l2 + 2u);
+	static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	size_t o = (size_t)snprintf(out, on, "{\"type\":\"" TPM_TOKEN "\",\"keyslots\":[\"%d\"],\"rudolf_tpm2_pcrs\":[7],\"rudolf_tpm2_pin\":true,\"rudolf_tpm2_blob\":\"", TPM_SLOT);
+	for (size_t i = 0; i < bl && o + 6 < on; i += 3) {
+		u32 v = (u32)blob[i] << 16 | (i + 1 < bl ? (u32)blob[i + 1] << 8 : 0) | (i + 2 < bl ? blob[i + 2] : 0);
+		out[o++] = B64[v >> 18 & 63]; out[o++] = B64[v >> 12 & 63]; out[o++] = i + 1 < bl ? B64[v >> 6 & 63] : '='; out[o++] = i + 2 < bl ? B64[v & 63] : '=';
+	}
+	free(blob); if (o + 3 >= on) return -1;
+	out[o++] = '"'; out[o++] = '}'; out[o] = 0; return 0;
+}
+/* the PIN tried: 0 opened (V), 3 a wrong PIN (the TPM counted it), 4 PCR 7 changed, 6 the TPM in lockout, 7 no token or no
+   TPM, 2 the keyslot the token names could not be read */
+static int pin_open(const ttok *t, const char *pin, vkey *v)
+{
+	if (!t->have || tpm_open()) return 7;
+	char hex[65]; long rc = tpm_unseal_pin(t, pin, hex);
+	if (rc == (long)RC_LOCKOUT) return 6;
+	if (rc > 0 && rc1((u32)rc, RC_AUTH_FAIL)) return 3;
+	if (rc > 0 && rc1((u32)rc, RC_POLICY_FAIL)) return 4;
+	if (rc) { fprintf(stderr, "rudolf-unlock: the TPM did not unseal it (0x%lx)\n", (unsigned long)rc); return 7; }
+	int r = try_key(hex, 64, t->slot, v); wipe(hex, sizeof hex);
+	return r == 0 ? 0 : 2;
+}
+static int read_line0(char *pw, size_t pn)
+{
+	size_t n = 0; ssize_t r;
+	while (n < pn - 1 && (r = read(0, pw + n, pn - 1 - n)) > 0) { n += (size_t)r; if (memchr(pw, '\n', n)) break; }
+	pw[n] = 0; pw[strcspn(pw, "\r\n")] = 0; return (int)strlen(pw);
+}
+
 /* ---------------------------------------------------------------- the prompt */
 static size_t ask(FILE *con, int cfd, const char *q, char *out, size_t on)
 {
@@ -572,20 +870,40 @@ static int prompt_open(const char *dev, const char *name)
 	int cfd = open(getenv("RUDOLF_UNLOCK_CONSOLE") ? getenv("RUDOLF_UNLOCK_CONSOLE") : "/dev/console", O_RDWR | O_CLOEXEC | O_NOCTTY);
 	if (cfd < 0) return 5; FILE *con = fdopen(cfd, "w"); if (!con) return 5;
 	fprintf(con, "\nRudolf OS: this computer's drive is encrypted.\n");
+	/* (1.6.4 Part 4, item 5: the TPM with a PIN, when it was chosen; the passphrase and the recovery key are taken as well) */
+	ttok tk; tpm_token(&tk); int left, st = tpm_state(&tk, &left);
+	if (st != 'n' && st != 'r') fprintf(con, "%s\n", tpm_why(st));
 	for (int tries = 1;; tries++) {
-		char pw[1025]; size_t pl = ask(con, cfd, "Type its passphrase (or its recovery key) and press Enter: ", pw, sizeof pw);
+		char pw[1025]; size_t pl = ask(con, cfd, st == 'r' ? "Type the PIN (or the passphrase, or the recovery key) and press Enter: " : "Type its passphrase (or its recovery key) and press Enter: ", pw, sizeof pw);
 		if (pl == (size_t)-1) { fprintf(con, "No keyboard input.\n"); return 3; }
 		if (!pl) continue;
 		fprintf(con, "Checking...\n"); fflush(con);
-		vkey v; int prefer = 0; char rk[64];
-		if (pl < sizeof rk) { memcpy(rk, pw, pl + 1); if (recovery_form(rk, sizeof rk)) prefer = 1; } else rk[0] = 0;
-		int r = try_key(prefer ? rk : pw, prefer ? strlen(rk) : pl, prefer, &v);
-		if (r == 3 && prefer) r = try_key(pw, pl, 0, &v);   /* (48 digits may be a passphrase too) */
+		vkey v; int prefer = 0, r = 3, bypin = 0; char rk[64];
+		if (st == 'r' && pin_shaped(pw)) {
+			int p = pin_open(&tk, pw, &v);
+			if (!p) { r = 0; bypin = 1; }
+			else if (p == 3) { tpm_lockout(&left); }
+			else if (p == 6 || p == 4 || p == 7) { st = p == 6 ? 'l' : p == 4 ? 'c' : 'x'; fprintf(con, "%s\n", tpm_why(st)); }
+			else if (p == 2) { st = 'x'; fprintf(con, "The TPM gave its key, but it does not open the drive's keyslot for it: use the passphrase or the recovery key.\n"); }
+			if (r && pl < 8) {   /* (shorter than any passphrase: only a PIN) */
+				wipe(pw, sizeof pw);
+				if (p == 3 && left == 0) { st = 'l'; fprintf(con, "That PIN is wrong (try %d). The TPM now stops taking PINs for a while.\n", tries); }
+				else if (p == 3) { if (left > 0) fprintf(con, "That PIN is wrong (try %d). The TPM takes %d more wrong one%s before it stops taking PINs for a while.\n", tries, left, left == 1 ? "" : "s");
+					else fprintf(con, "That PIN is wrong (try %d).\n", tries); }
+				continue;
+			}
+			if (p == 3 && left == 0) { st = 'l'; fprintf(con, "The TPM now stops taking PINs for a while.\n"); }
+		}
+		if (r) {
+			if (pl < sizeof rk) { memcpy(rk, pw, pl + 1); if (recovery_form(rk, sizeof rk)) prefer = 1; } else rk[0] = 0;
+			r = try_key(prefer ? rk : pw, prefer ? strlen(rk) : pl, prefer, &v);
+			if (r == 3 && prefer) r = try_key(pw, pl, 0, &v);   /* (48 digits may be a passphrase too) */
+		}
 		wipe(pw, sizeof pw); wipe(rk, sizeof rk);
 		if (r == 2) { fprintf(con, "The drive's encryption header cannot be read by this start-up.\n"); return 2; }
-		if (r == 3) { fprintf(con, "That passphrase does not open it (try %d). Check Caps Lock and the keyboard layout, and try again.\n", tries); continue; }
+		if (r == 3) { fprintf(con, st == 'r' ? "That PIN or passphrase does not open it (try %d). Check Caps Lock and the keyboard layout, and try again.\n" : "That passphrase does not open it (try %d). Check Caps Lock and the keyboard layout, and try again.\n", tries); continue; }
 		r = map_volume(dev, name, &v);
-		if (!r) { keep_for_handover(&v); fprintf(con, "Opened.\n"); }
+		if (!r) { keep_for_handover(&v); fprintf(con, bypin ? "Opened with the PIN.\n" : "Opened.\n"); }
 		else fprintf(con, "The drive's key is right, but the drive could not be opened (see above).\n");
 		fflush(con); wipe(&v, sizeof v); return r;
 	}
@@ -594,7 +912,7 @@ static int prompt_open(const char *dev, const char *name)
 int main(int argc, char **argv)
 {
 	if (argc == 2 && !strcmp(argv[1], "forget")) { forget_file(HANDOVER); return 0; }
-	if (argc < 3) { fprintf(stderr, "usage: rudolf-unlock probe DEV | open DEV NAME | key DEV NAME FILE | test DEV | forget\n"); return 1; }
+	if (argc < 3) { fprintf(stderr, "usage: rudolf-unlock probe DEV | open DEV NAME | key DEV NAME FILE | test DEV | forget | tpm-seal DEV | tpm-status DEV | test-pin DEV\n"); return 1; }
 	const char *mode = argv[1], *dev = argv[2];
 	if (!strcmp(mode, "key") && argc == 5) {
 		/* (the key handed over: read, then its file overwritten and removed before anything else) */
@@ -607,7 +925,37 @@ int main(int argc, char **argv)
 		if (!digest_ok(v.key, v.kl, NULL)) { wipe(&v, sizeof v); die(3, "the key handed over does not open %s", dev); }
 		int r = map_volume(dev, argv[3], &v); if (!r) keep_for_handover(&v); wipe(&v, sizeof v); return r;
 	}
-	if (argc != 3 + (!strcmp(mode, "open"))) { fprintf(stderr, "usage: rudolf-unlock probe DEV | open DEV NAME | key DEV NAME FILE | test DEV | forget\n"); return 1; }
+	/* 1.6.4 (Part 4, item 5): the TPM with a PIN. Run by the encryption helper (drives-home, as root) on the running system */
+	if (argc == 3 && (!strcmp(mode, "tpm-seal") || !strcmp(mode, "tpm-status") || !strcmp(mode, "test-pin"))) {
+		if (load_header(dev, 0)) die(2, "%s has no LUKS2 header Rudolf OS can read", dev);
+		if (strcmp(label, "RUDOLFDATA")) die(1, "%s is not Rudolf OS's partition (its label is not RUDOLFDATA)", dev);
+		ttok tk; tpm_token(&tk);
+		if (!strcmp(mode, "tpm-status")) {
+			int left, st = tpm_state(&tk, &left), chip = st != 'x' && (st != 'n' || !tpm_open());
+			printf("{\"chip\":%s,\"pin\":%s,\"state\":\"%s\",\"left\":%d}\n", chip ? "true" : "false", tk.have ? "true" : "false",
+				st == 'n' ? "none" : st == 'x' ? "nochip" : st == 'c' ? "changed" : st == 'l' ? "locked" : "ok", left);
+			return 0;
+		}
+		char pin[64]; read_line0(pin, sizeof pin);
+		if (!pin_shaped(pin)) { wipe(pin, sizeof pin); die(1, "a PIN is %d to %d digits", PIN_MIN, PIN_MAX); }
+		if (!strcmp(mode, "test-pin")) {
+			vkey v; int r = pin_open(&tk, pin, &v); wipe(pin, sizeof pin);
+			if (!r) printf("slot %d\n", v.slot); wipe(&v, sizeof v); return r;
+		}
+		/* tpm-seal: a new secret sealed; "secret HEX" and "token JSON" on standard output, for the helper to put in keyslot 2 and
+		   the header (it already checked the passphrase); 7 no TPM 2.0, 8 the TPM would not make or keep it (why on standard error) */
+		if (tpm_open()) { wipe(pin, sizeof pin); die(7, "this computer has no TPM 2.0 that answers"); }
+		u8 sec[32]; char tok[8192], hex[65];
+		if (getrandom(sec, sizeof sec, 0) != (ssize_t)sizeof sec) { wipe(pin, sizeof pin); die(8, "no random numbers"); }
+		long rc = tpm_seal(pin, sec, tok, sizeof tok); wipe(pin, sizeof pin);
+		if (rc) { wipe(sec, sizeof sec);
+			if (rc > 0 && (rc1((u32)rc, RC_BAD_AUTH) || rc1((u32)rc, RC_AUTH_FAIL))) die(8, "the TPM's owner has a password (another system set one), so Rudolf OS cannot make its storage key");
+			if (rc == (long)RC_LOCKOUT) die(8, "the TPM is in its lockout after too many wrong PINs or passwords: try again later");
+			die(8, "the TPM refused (0x%lx)", rc); }
+		for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", sec[i]);
+		wipe(sec, sizeof sec); printf("secret %s\ntoken %s\n", hex, tok); fflush(stdout); wipe(hex, sizeof hex); return 0;
+	}
+	if (argc != 3 + (!strcmp(mode, "open"))) { fprintf(stderr, "usage: rudolf-unlock probe DEV | open DEV NAME | key DEV NAME FILE | test DEV | forget | tpm-seal DEV | tpm-status DEV | test-pin DEV\n"); return 1; }
 	if (load_header(dev, !strcmp(mode, "open"))) { if (!strcmp(mode, "probe")) return 1; die(2, "%s has no LUKS2 header Rudolf OS can read", dev); }
 	if (!strcmp(mode, "probe")) { if (strcmp(label, "RUDOLFDATA")) return 1; printf("%s\n", uuid); return 0; }
 	if (strcmp(label, "RUDOLFDATA")) die(1, "%s is not Rudolf OS's partition (its label is not RUDOLFDATA)", dev);
@@ -623,5 +971,5 @@ int main(int argc, char **argv)
 		if (!t) printf("slot %d\n", v.slot);
 		wipe(&v, sizeof v); return t;
 	}
-	fprintf(stderr, "usage: rudolf-unlock probe DEV | open DEV NAME | key DEV NAME FILE | test DEV | forget\n"); return 1;
+	fprintf(stderr, "usage: rudolf-unlock probe DEV | open DEV NAME | key DEV NAME FILE | test DEV | forget | tpm-seal DEV | tpm-status DEV | test-pin DEV\n"); return 1;
 }

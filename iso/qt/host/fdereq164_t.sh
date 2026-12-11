@@ -9,6 +9,8 @@
 #      standard input and nothing of its environment; the crypt-* forwards' refusals;
 #   3. the running system's readers of /etc/rudolf/persist, which is the mapping on an encrypted drive: the drive comes from
 #      persist-raw (espcheck, bootfiles.sh, besiderm.sh, rudolfd's firmware entry, rudolf-update, Format's rule).
+#   4. (1.6.4 Part 4, item 5) the TPM with a PIN: crypt/status's "tpm" (the helper's crypt-tpm-status, checked), crypt/tpm-pin and
+#      crypt/tpm-off (the keys on the helper's standard input; on the fresh-confirmation list), the drives helper's forwards.
 # Needs root (a private mount namespace for /run, /persist and /etc/rudolf), gcc and node.   sh fdereq164_t.sh
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
 for t in gcc node unshare; do command -v $t >/dev/null || { echo "SKIP: needs $t"; exit 0; }; done
@@ -32,6 +34,9 @@ install-encrypt) echo "Installing (encrypted) on \$2"; exit 0;;
 crypt-recovery-show) [ -e $T/haskey ] && { echo "recovery $RK"; exit 0; }; echo "No recovery key is waiting to be shown."; exit 2;;
 crypt-test-recovery) [ "\$L1" = "$RK" ] && { echo "The recovery key opens it."; exit 0; }; echo "That is not the recovery key."; exit 3;;
 crypt-passphrase) [ "\$L1" = "$OLD" ] && { echo "changed"; exit 0; }; echo "That key does not open it."; exit 3;;
+crypt-tpm-status) cat $T/tpmstate 2>/dev/null || echo '{"chip":true,"pin":false,"state":"none","left":-1}'; exit \$(cat $T/tpmrc 2>/dev/null || echo 0);;
+crypt-tpm-pin) [ "\$L1" = "$OLD" ] && { echo "set"; exit 0; }; echo "That key does not open it."; exit 3;;
+crypt-tpm-off) [ "\$L1" = "$OLD" ] && { echo "off"; exit 0; }; echo "That key does not open it."; exit 3;;
 esac
 echo "other"; exit 0
 X
@@ -108,4 +113,20 @@ o=$(env BESIDE_MEDIA=/dev/sr0 BESIDE_ETC=/etc/rudolf sh $LIB/besiderm.sh $T/dk.i
 ok "16. besiderm.sh (Remove Rudolf OS): the drive whose encrypted RUDOLFDATA is in use (persist-raw) refused (3), nothing changed; a partition opened as an encrypted one (its holders) counted as in use" "$(echo "$o" | grep -q 'rc=3' && echo "$o" | grep -q 'Rudolf OS is running from' && grep -q '/holders 2>/dev/null' $LIB/besiderm.sh && echo 1)" "$o"
 o=$(sed -n '/persist-raw/,+3p' $SYS/rudolfd.c | head -6)
 ok "17. rudolfd's firmware entry (boot_entry_run) and rudolf-update's \"is this the computer's own drive\" take persist-raw first; Format's rule refuses persist-raw's drive too" "$(echo "$o" | grep -q 'slurp("/etc/rudolf/persist-raw"' && grep -q '"/etc/rudolf/persist-raw"' $SYS/rudolf-update.c && grep -q '%s/persist-raw' $SYS/rudolf-fmtcheck.h && echo 1)" "$o"
+
+# ---- 4. the TPM with a PIN (1.6.4 Part 4, item 5)
+echo off > /persist/etc/rudolf-fresh; rm -f /etc/rudolf/persist-raw; : > $T/calls; o1=$(t "GET crypt/status")
+echo /dev/nvme0n1p3 > /etc/rudolf/persist-raw; o2=$(t "GET crypt/status"); c2=$(cat $T/calls)
+echo '{"chip":true,"pin":true,"state":"changed","left":31}' > $T/tpmstate; o3=$(t "GET crypt/status")
+echo '{"chip":true,"pin":true,"state":"ok","left":3},"x":"<b>"' > $T/tpmstate; o4=$(t "GET crypt/status"); rm -f $T/tpmstate; echo 5 > $T/tpmrc; o5=$(t "GET crypt/status"); rm -f $T/tpmrc
+ok "18. crypt/status with the TPM's state: null when not encrypted (the helper not asked); the helper's crypt-tpm-status as it is (none; changed, 31 tries left); anything else it says, or a failure, null" "$(has "$o1" '"tpm":null')$([ "$(echo "$c2" | grep -c crypt-tpm-status)" = 1 ] && echo 1 || echo 0)$(has "$o2" '"tpm":{"chip":true,"pin":false,"state":"none","left":-1}}')$(has "$o3" '"tpm":{"chip":true,"pin":true,"state":"changed","left":31}}')$(has "$o4" '"tpm":null}')$(has "$o5" '"tpm":null}')$(has "$o4" '<b>' | tr 1 0 | sed 's/^0$/1/')" "$o1 / $o2 / $o3 / $o4 / $o5 / $c2"
+: > $T/calls; js k "$OLD" pin 4711235; o1=$(t "POST crypt/tpm-pin <$T/b"); s1=$(cat $T/stdin.crypt-tpm-pin)
+js k nope pin 4711235; o2=$(t "POST crypt/tpm-pin <$T/b"); n=0; for p in 12345 1234567890123 12a4567 ''; do js k "$OLD" pin "$p"; o=$(t "POST crypt/tpm-pin <$T/b"); case $o in *400*) n=$((n+1));; esac; done
+js k "$OLD"; o3=$(t "POST crypt/tpm-off <$T/b"); s3=$(cat $T/stdin.crypt-tpm-off); js k nope; o4=$(t "POST crypt/tpm-off <$T/b"); o5=$(t "POST crypt/tpm-off <$T/e")
+ok "19. crypt/tpm-pin: the current key and the PIN on two lines of the helper's standard input, never arguments; a wrong key 403; a PIN that is not 6 to 12 digits, or none, 400 before the helper is asked; crypt/tpm-off with the key alone, 403 wrong, 400 none; neither key nor PIN in the calls or the health log" "$(has "$o1" '200')$(has "$o1" '"set"')$([ "$s1" = "$OLD|4711235" ] && echo 1 || echo 0)$(has "$o2" '403')$([ $n = 4 ] && echo 1 || echo 0)$(has "$o3" '200')$([ "$s3" = "$OLD|" ] && echo 1 || echo 0)$(has "$o4" '403')$(has "$o5" '400')$([ "$(grep -c 'crypt-tpm-pin' $T/calls) $(grep -c 'crypt-tpm-off' $T/calls)" = "2 2" ] && echo 1 || echo 0)$(grep -q "$OLD\|4711235" $T/calls /persist/var/log/health.log && echo 0 || echo 1)$(grep -q 'TPM with a PIN for Rudolf OS.s encrypted partition was set' /persist/var/log/health.log && echo 1 || echo 0)" "$o1 / $o2 / $n / $o3 / $o4 / $o5 / $(cat $T/calls)"
+rm -f /persist/etc/rudolf-fresh; : > $T/calls; js k "$OLD" pin 4711235; o1=$(t "POST crypt/tpm-pin <$T/b"); js k "$OLD"; o2=$(t "POST crypt/tpm-off <$T/b"); o3=$(t "GET crypt/status")
+G=$(grant crypt/tpm-pin); js k "$OLD" pin 4711235; o4=$(t "POST crypt/tpm-pin <$T/b !$G")
+ok "20. with the fresh confirmation on: crypt/tpm-pin and crypt/tpm-off refused without an administrator's permission (the helper not asked), done with one; crypt/status is not on the list" "$(has "$o1" '"fresh":"crypt/tpm-pin"')$(has "$o2" '"fresh":"crypt/tpm-off"')$(has "$o3" '"fresh"' | tr 01 10)$(has "$o4" '200')$([ "$(grep -c 'crypt-tpm-pin\|crypt-tpm-off' $T/calls)" = 1 ] && echo 1 || echo 0)" "$o1 / $o2 / $o3 / $o4 / $(cat $T/calls)"
+r1=$(DR "crypt-tpm-pin" "$OLD"); c1=$(cat $T/hcalls); r2=$(DR "crypt-tpm-off" "$OLD"); c2=$(cat $T/hcalls); r3=$(DR "crypt-tpm-status" ""); c3=$(cat $T/hcalls); r4=$(DR "crypt-tpm-pin sdb3" "$OLD"); r5=$(DR "crypt-tpm-status x" "")
+ok "21. drives crypt-tpm-pin, crypt-tpm-off, crypt-tpm-status: drives-home's own modes, the key on its standard input, its status passed back; with an argument refused (2), nothing started" "$([ "$r1 $r2 $r3 $r4 $r5" = "3 3 3 2 2" ] && [ "$c1" = "$(printf 'dh crypt-tpm-pin|leak=\nstdin=%s' "$OLD")" ] && echo "$c2" | grep -qx 'dh crypt-tpm-off|leak=' && echo "$c3" | grep -qx 'dh crypt-tpm-status|leak=' && echo 1)" "$r1 $r2 $r3 $r4 $r5 / $c1 / $c2 / $c3"
 echo "$((N-F))/$N passed"; [ $F = 0 ]
