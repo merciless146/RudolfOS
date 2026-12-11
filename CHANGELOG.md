@@ -19,6 +19,10 @@ Summary: Security hardening: every check run each week and before each beta, a p
   computer (`iso/qt/host/fixtures/xclick.c`, built with the window watcher), so the 300 ms limit is still measured from the
   click itself. Since that window is what it drives, the check now builds this tree's `rudolf-settings` into its fix disk and
   puts it in place in the guest: its Display Properties case cannot pass with the release's own program under test.
+- Fixed: **on the native desktop, a background chosen in Settings › Display Properties now shows on the desktop at once, before
+  Apply** (and the accent colour, the appearance, the colours and the icon size with it), as Standard's page previews them: the
+  native Settings gives its unapplied choices to the desktop as its User Settings and Sound pages already did, and Apply, Revert,
+  Reset to defaults or closing it puts the saved ones back (found by the repaired `vivo-qemu-check`, its Display Properties case).
 - **A push that cannot affect a check no longer starts it.** The 29 checks that a push to their own work branch starts
   (cellular, menus, sign-in, the Wine ones and the rest) now name the same files their pull request already runs on, so
   a rebuilt page or a CHANGELOG line pushed to that branch starts nothing; the 13 checks whose test loads the built page
