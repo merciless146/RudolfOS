@@ -48,12 +48,12 @@ function iconProps(d){
  const A=T.k&&APPS[T.k],W=win(T.name+' Properties','ℹ️',420,470);W.app=null;
  const P=apGet(),mine=Object.assign({run:'normal',key:'',note:''},P[T.k]||{}),cur=Object.assign({},mine);
  W.body.classList.add('apw');
- W.body.innerHTML=`<div class='aptabs' role='tablist'></div><div class='appane'></div><div class='apfoot'><button class='ok'>OK</button><button class='cn'>Cancel</button><button class='ap' disabled>Apply</button></div>`;
+ W.body.innerHTML=ttUi`<div class='aptabs' role='tablist'></div><div class='appane'></div><div class='apfoot'><button class='ok'>OK</button><button class='cn'>Cancel</button><button class='ap' disabled>Apply</button></div>`;
  const tabs=W.body.querySelector('.aptabs'),pane=W.body.querySelector('.appane'),bApply=W.body.querySelector('.ap');
  const dirty=()=>{bApply.disabled=JSON.stringify(cur)==JSON.stringify(mine)&&pinNow==pinWas};
  const pinWas=!!(A&&pinList().includes(T.k));let pinNow=pinWas;
- const row=(t,l,v,html)=>{const tr=document.createElement('tr');tr.innerHTML='<td></td><td></td>';tr.firstChild.textContent=l;if(html)tr.lastChild.innerHTML=v;else tr.lastChild.textContent=v;t.appendChild(tr);return tr.lastChild};
- const head=()=>{const h=document.createElement('div');h.className='aphead';h.appendChild(icPic(d,36));const n=document.createElement('div');n.innerHTML='<b></b><div class="apsub"></div>';n.querySelector('b').textContent=T.name;n.querySelector('.apsub').textContent=typeName();h.appendChild(n);return h};
+ const row=(t,l,v,html)=>{const tr=document.createElement('tr');tr.innerHTML=ttUi`<td></td><td></td>`;tr.firstChild.textContent=l;if(html)tr.lastChild.replaceChildren(...[...ttParse(v).body.childNodes].map(n=>document.importNode(n,true)));else tr.lastChild.textContent=v;t.appendChild(tr);return tr.lastChild};
+ const head=()=>{const h=document.createElement('div');h.className='aphead';h.appendChild(icPic(d,36));const n=document.createElement('div');n.innerHTML=ttUi`<b></b><div class="apsub"></div>`;n.querySelector('b').textContent=T.name;n.querySelector('.apsub').textContent=typeName();h.appendChild(n);return h};
  const typeName=()=>T.kind=='computer'?'System':T.kind=='folder'?'Shortcut to a folder':T.kind=='trash'?'System folder':A&&A.k.startsWith('native:')?'Linux app (Flatpak)':'Shortcut to an app';
  const runningN=()=>T.kind=='computer'||T.kind=='folder'?0:wins.filter(o=>o.app==T.k).length;
  const tbl=()=>{const t=document.createElement('table');t.className='ptab aptab';return t};
@@ -67,7 +67,7 @@ function iconProps(d){
    row(t,'Location','Desktop ('+homePath('DESKTOP').join('\\')+')');
    if(T.kind=='trash'){const n=(window.TR||[]).length,sz=(window.TR||[]).reduce((s,e)=>s+Math.max(0,sizeOf(e.v)),0);row(t,'Contains',n?`${n} item${n==1?'':'s'} (${fmtB(sz)||'0 bytes'})`:'Empty')}
    if(A&&T.kind!='computer'&&T.kind!='folder'){const n=runningN();row(t,'Open windows',n?String(n):'None')}
-   if(A&&T.kind=='app'||T.kind=='trash'){pane.appendChild(sep());const l=document.createElement('label');l.className='apchk';l.innerHTML='<input type="checkbox"> Pin to taskbar';const c=l.firstChild;c.checked=pinNow;c.onchange=()=>{pinNow=c.checked;dirty()};pane.appendChild(l)}
+   if(A&&T.kind=='app'||T.kind=='trash'){pane.appendChild(sep());const l=document.createElement('label');l.className='apchk';l.innerHTML=ttUi`<input type="checkbox"> Pin to taskbar`;const c=l.firstChild;c.checked=pinNow;c.onchange=()=>{pinNow=c.checked;dirty()};pane.appendChild(l)}
    const acts=document.createElement('div');acts.className='pact apacts';pane.appendChild(acts);
    const btn=(l,f)=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;acts.appendChild(b);return b};
    btn('Open',()=>openIcon(d));
@@ -85,7 +85,7 @@ function iconProps(d){
    rs.value=cur.run;rs.onchange=()=>{cur.run=rs.value;dirty()};
    const cm=row(t,'Comment','<input class="apcm" maxlength="120">',true).firstChild;cm.value=cur.note;cm.placeholder=APPDESC[T.k]||'';cm.oninput=()=>{cur.note=cm.value;dirty()};
    if(T.kind=='folder'){const a=document.createElement('div');a.className='pact apacts';const b=document.createElement('button');b.textContent='Open file location';b.onclick=()=>explorer(T.path.slice(0,-1));a.appendChild(b);pane.appendChild(a)}},
-  Details(){const t=tbl();t.classList.add('apdet');pane.appendChild(t);t.innerHTML='<tr><th>Property</th><th>Value</th></tr>';
+  Details(){const t=tbl();t.classList.add('apdet');pane.appendChild(t);t.innerHTML=ttUi`<tr><th>Property</th><th>Value</th></tr>`;
    row(t,'Name',T.name);row(t,'Type',typeName());
    if(T.kind=='computer')sysRows(t);
    else{const nat=A&&A.k.startsWith('native:')&&NATIVE.find(n=>'native:'+n.k==A.k);
@@ -105,17 +105,17 @@ function iconProps(d){
    if(i.uptime){const h=Math.floor(i.uptime/3600),m=Math.floor(i.uptime%3600/60);row(t,'Up time',h?`${h} h ${m} min`:`${m} min`)}}).catch(()=>{mode.textContent='Installed system'});
   if(RD)rd('disks').then(r=>{const l=(r.disks||r||[]);st.textContent=Array.isArray(l)&&l.length?l.length+' drive'+(l.length==1?'':'s')+' (see File Explorer)':'—'}).catch(()=>st.textContent='—')}
  let curTab='General';
- const draw=()=>{tabs.innerHTML='';Object.keys(pages).forEach(n=>{if(n=='Shortcut'&&T.kind=='other')return;const b=document.createElement('button');b.textContent=n;b.setAttribute('role','tab');b.setAttribute('aria-selected',n==curTab);if(n==curTab)b.className='on';b.onclick=()=>{curTab=n;draw()};tabs.appendChild(b)});pane.innerHTML='';pages[curTab]()};
+ const draw=()=>{tabs.replaceChildren();Object.keys(pages).forEach(n=>{if(n=='Shortcut'&&T.kind=='other')return;const b=document.createElement('button');b.textContent=n;b.setAttribute('role','tab');b.setAttribute('aria-selected',n==curTab);if(n==curTab)b.className='on';b.onclick=()=>{curTab=n;draw()};tabs.appendChild(b)});pane.replaceChildren();pages[curTab]()};
  const apply=()=>{if(A||T.kind!='other'){const p=apGet();if(cur.key)Object.keys(p).forEach(k=>{if(k!=T.k&&p[k].key==cur.key)p[k].key=''});
    if(cur.run=='normal'&&!cur.key&&!cur.note)delete p[T.k];else p[T.k]=Object.assign({},cur);apSave(p);Object.assign(mine,cur)}
   if(A&&pinNow!=pinWas)pinSet(T.k,pinNow);dirty();icNotes()};
  W.body.querySelector('.ok').onclick=()=>{apply();W.close()};W.body.querySelector('.cn').onclick=()=>W.close();bApply.onclick=()=>{apply();if(curTab=='Details')draw()};
  draw();return W}
 function multiProps(sel){const W=win(sel.length+' items Properties','ℹ️',380,380);W.app=null;W.body.classList.add('apw');
- W.body.innerHTML=`<div class='appane'><div class='aphead'><div class='apic' style='font-size:36px;width:44px;height:44px'>🗂️</div><div><b></b><div class='apsub'></div></div></div><hr class='apsep'><table class='ptab aptab'></table></div><div class='apfoot'><button class='ok'>OK</button></div>`;
+ W.body.innerHTML=ttUi`<div class='appane'><div class='aphead'><div class='apic' style='font-size:36px;width:44px;height:44px'>🗂️</div><div><b></b><div class='apsub'></div></div></div><hr class='apsep'><table class='ptab aptab'></table></div><div class='apfoot'><button class='ok'>OK</button></div>`;
  const ts=sel.map(icTarget),apps=ts.filter(t=>t.kind=='app').length,files=ts.filter(t=>t.kind=='file').length,other=ts.length-apps-files;
  W.body.querySelector('b').textContent=sel.length+' items selected';W.body.querySelector('.apsub').textContent=[apps&&apps+' app shortcut'+(apps>1?'s':''),files&&files+' file'+(files>1?'s':''),other&&other+' system item'+(other>1?'s':'')].filter(Boolean).join(', ');
- const t=W.body.querySelector('table');ts.forEach((x,i)=>{const tr=document.createElement('tr');tr.innerHTML='<td></td><td></td>';tr.firstChild.appendChild(icPic(sel[i],18));tr.lastChild.textContent=x.name;t.appendChild(tr)});
+ const t=W.body.querySelector('table');ts.forEach((x,i)=>{const tr=document.createElement('tr');tr.innerHTML=ttUi`<td></td><td></td>`;tr.firstChild.appendChild(icPic(sel[i],18));tr.lastChild.textContent=x.name;t.appendChild(tr)});
  W.body.querySelector('.ok').onclick=()=>W.close();return W}
 /* Comments become the icon's tooltip */
 /* 1.5.5: the icon's own tooltip is kept only while a comment replaces it, so one that changes (the Trash's "3 item(s)
