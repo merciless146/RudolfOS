@@ -7,6 +7,7 @@
 name: Sounds check
 on:
   workflow_dispatch:
+  # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
     paths: ['desktop/sndrs60.js', 'desktop/sound58.js', 'desktop/oneapp59.js', 'iso/sys/rsynth.h', 'iso/sys/rudolf-native.c', 'iso/www/index.html',
       'iso/qt/shell2/sounds60_t.js', 'iso/qt/shell2/sound58_t.js', 'iso/qt/host/rsynth60_t.sh', 'iso/qt/host/sndnative60_t.sh', '.github/workflows/sounds-check.yml']

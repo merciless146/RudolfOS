@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['ws163-menu']
+    paths: ['desktop/ws163.js', 'desktop/shell25.js', 'desktop/mon61.js', 'iso/qt/shell2/ws163_t.js', '.github/workflows/ws163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     paths: ['desktop/ws163.js', 'desktop/shell25.js', 'desktop/mon61.js', 'iso/qt/shell2/ws163_t.js', '.github/workflows/ws163-check.yml']
 permissions: {contents: read}

@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['ws163-native', 'ws163-suspend-native']
+    paths: ['iso/sys/rudolf-native.c', 'iso/sys/rudolfd-desktop.inc', 'desktop/ws163.js', 'desktop/oneapp59.js', 'iso/qt/native/ws163_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/native/same_t.sh', 'iso/sys/rudolf-launch.c', '.github/workflows/ws163-native-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     paths: ['iso/sys/rudolf-native.c', 'iso/sys/rudolfd-desktop.inc', 'desktop/ws163.js', 'desktop/oneapp59.js', 'iso/qt/native/ws163_t.js', 'iso/qt/native/same_rd.py', 'iso/qt/native/same_t.sh', 'iso/sys/rudolf-launch.c', '.github/workflows/ws163-native-check.yml']
 permissions: {contents: read}
