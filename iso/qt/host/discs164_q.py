@@ -239,7 +239,7 @@ try:
             o = run(g, '/tmp/rudolf-dvdcss confine-test; echo "rc=$?"; /tmp/rudolf-dvdcss status', 120)
             out(o)
             dref = ['connect to the internet', 'connect to this computer', "a local socket (rudolfd's, or any)", 'ptrace', 'read /etc/passwd',
-                    "write the built library's folder", 'make a file in /tmp', 'read the persistent data', 'start another program', 'become root again',
+                    "write the built library's folder", 'make a file in /tmp', 'read the persistent data', 'start another program', "start tar once the source is unpacked (busybox's, the release's shell too)", 'become root again',
                     'a program from memory (memfd_create)', 'a namespace of its own (clone with CLONE_NEWUSER)']
             ok('g. rudolf-dvdcss confine-test in the release\'s system: the build as its own user (954), every refusal, its own folder written',
                'user 954, group 954' in o and all(re.search(rf'^{re.escape(w)}: refused$', o, re.M) for w in dref) and 'write its own folder: ok' in o

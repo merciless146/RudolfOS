@@ -14,6 +14,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- DVD playback's build (libdvdcss with TinyCC): **once the source is unpacked, the build can start TinyCC alone.** In the release
+  tar and /bin/sh are one program (busybox's), so the right to start tar let the confined build start a shell; a second
+  Landlock layer now leaves only TinyCC, and the build's self-test checks the shell and tar are refused.
 - Native Settings' size budget is 1.1 MB (it was 1 MB): every page of Settings is one program, and this release's rows took it
   to 1035 KB. The other native apps keep 1 MB.
 - Tests: **the Fingerprint check's font case runs on GitHub's runner.** Strict's font test assumed Fira Sans was installed; the
