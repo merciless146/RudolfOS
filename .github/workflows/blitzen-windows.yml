@@ -11,6 +11,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# (1.6.4: the one check that had no concurrency group, so a new push left the last push's build running: it builds on a pull
+#  request and publishes on main, and main's run is never cancelled -- the release it uploads must not be cut in half)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   stage1:
     runs-on: ubuntu-24.04
