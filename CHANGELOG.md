@@ -14,6 +14,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Tests: the release build's check of root's helper programs knows disktpm (the TPM's PIN, 1.6.4 Part 4 item 5): built by both,
+  root's 0700, run by drives-home only, its source (rudolf-unlock.c) in what rebuilds the base layer.
 - Tests: **the Fingerprint check's font case runs on GitHub's runner.** Strict's font test assumed Fira Sans was installed; the
   runner has only FreeMono, so main's check was red. It now tests the fonts the computer has that Rudolf OS does not bundle
   (Fira Sans, FreeMono), and the check installs FreeMono. Lite's copy of the script (`rudolf-fp.h`) is made again
