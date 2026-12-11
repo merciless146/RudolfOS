@@ -111,6 +111,8 @@ document.addEventListener('wheel', e => { if (captured) toDesk({rudolfShell: 'mw
      readhtml {id}              (1.6.1) the page's HTML for reader mode: tabev readhtml {id, html, url, title}; tabev readable {on} after each load
      blur                       keyboard focus back to the desktop
      block {cfg}                (1.6.1) ad and tracker blocking (all tabs): {on, b, tp, ex, off}; tabev adblock {n} the page's count
+     fp {cfg}                   (1.6.4) the fingerprinting protection's setting (all tabs but a Tor window's): {m: std|strict|off,
+                                off: [sites set to Off]}; a tab's next page uses it
      unfs                       (1.5.8) leave full screen, whichever tab has it (Task Manager and the power dialog come first)
      ruffle {cfg}               Ruffle for Flash content in pages: {on, urls, config} (as the extension's settings)
      find {text, mc, back, again, id} | findstop | findsel {id}   (1.6.1) find in page; answered by tabev find {id, n, i} or {id, sel}
@@ -428,9 +430,17 @@ FP.ready = (async () => {
     bc.postMessage({q: 1}); setTimeout(() => { if (!mine) { mine = rand(); res(mine) } }, 150);
   });
 })();
+/* (item 5) the account's setting, from the desktop (op fp {cfg: {m, off}}: Settings › Oracle › Fingerprinting and the site menu's
+   switch, desktop/orafp64.js): m the mode for every site (std, strict or off), off the sites set to Off. It goes only into the tab's
+   isolated world with the key, where fp.js chooses the frame's mode from it: the page gets {m, k} and nothing else. A Tor window
+   keeps its uniform answers whatever it says (it is not even used there). A change reaches a tab's next page (its navigation gives
+   the scripts again); the site menu reloads the tab. */
+FP.cfg = {d: 'std', off: []};
+const fpCfg = c => { c = c && typeof c == 'object' ? c : {};
+  FP.cfg = {d: ['std', 'strict', 'off'].includes(c.m) ? c.m : 'std', off: [...new Set([].concat(c.off || []).map(x => String(x).toLowerCase()).filter(x => /^[a-z0-9.-]{1,253}$/.test(x)))].slice(0, 2000)} };
 const fpScript = t => {
-  const c = FP_TOR ? {m: 'tor'} : {m: 'std', K: FP.key + '|' + partName(t.part)};
-  return `(()=>{if(window.__rudolfFP)return;window.__rudolfFP=document.readyState=='loading'&&!document.scripts.length?1:2;try{const c=(${RUDOLF_FP})(null,${JSON.stringify(c)});const d=document;const s=d.createElementNS('http://www.w3.org/1999/xhtml','script');s.setAttribute('data-c',JSON.stringify(c));
+  const c = FP_TOR ? {m: 'tor'} : {m: 'std', K: FP.key + '|' + partName(t.part), d: FP.cfg.d, off: FP.cfg.off};
+  return `(()=>{if(window.__rudolfFP)return;window.__rudolfFP=document.readyState=='loading'&&!document.scripts.length?1:2;try{const c=(${RUDOLF_FP})(null,${JSON.stringify(c)});if(c.m==='off'){window.__rudolfFP=1;return}const d=document;const s=d.createElementNS('http://www.w3.org/1999/xhtml','script');s.setAttribute('data-c',JSON.stringify(c));
 let t=${JSON.stringify(FP_MAIN)};try{if(self.trustedTypes)t=trustedTypes.createPolicy(${JSON.stringify(FP_TT)},{createScript:x=>x}).createScript(t)}catch(e){}
 s.textContent=t;(d.documentElement||d).appendChild(s);s.remove()}catch(e){}})()`;
 };
@@ -665,6 +675,7 @@ const TAB_OPS = {
 function onTab(m) {
   if (m.op == 'block') { const c = m.cfg || {}, set = l => new Set([].concat(l || []).map(x => String(x).toLowerCase()).filter(x => /^[a-z0-9.-]{1,253}$/.test(x)));
     BLOCK = {on: !!c.on, b: set(c.b), tp: set(c.tp), ex: set(c.ex), off: set(c.off)}; return }   // (1.6.1: ad and tracker blocking)
+  if (m.op == 'fp') { fpCfg(m.cfg); return }   // (1.6.4 Part 17, item 5: the fingerprinting protection's setting)
   if (m.op == 'fw') { const r = m.rules || {}; FW = {on: !!r.on, mode: String(r.mode || 'open'), block: [].concat(r.block || []).map(String), trust: [].concat(r.trust || []).map(String)}; return }
   if (m.op == 'dialog') { const d = DLG.get(m.did); DLG.delete(m.did); if (d) try { m.ok ? d.ok(String(m.text == null ? '' : m.text)) : d.cancel() } catch (e) {} return }
   /* (1.6.1: blurred first: after a click into a tab the shell still had the desktop as its focused element while the keyboard was the

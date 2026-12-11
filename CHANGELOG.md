@@ -5,12 +5,26 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **A pull request another one replaces ends its checks, and the replacement's start.** When a session redoes a pull
+  request on a fresh base ("Replaces #1221", "a copy of #1221 with main merged in", "Replaced by #1239"), the replaced one
+  stays open until the owner merges the copy, and its queued and running checks say nothing the copy does not: a new
+  workflow (`.github/workflows/pr-replaced-cancel.yml`, `iso/systools/replaced.py`) reads that wording from the open pull
+  requests' own titles and bodies, cancels their runs, and starts on the copy each check of those runs it does not already
+  have ("At most 40 a run; nothing that publishes is ever started"). A branch another open pull request still uses is kept,
+  closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
 - **A push that cannot affect a check no longer starts it.** The 29 checks that a push to their own work branch starts
   (cellular, menus, sign-in, the Wine ones and the rest) now name the same files their pull request already runs on, so
   a rebuilt page or a CHANGELOG line pushed to that branch starts nothing; the 13 checks whose test loads the built page
   say so beside their paths and keep it.
+- Oracle: **the fingerprinting protection's setting: Strict, and a site set to Off** (1.6.4 Part 17, item 5, the script's half).
+  Each account keeps one setting for Oracle's protection, with its other site settings: Standard (the default), Strict or Off, and
+  the sites set to Off. Strict also gives a site a blank canvas, a blank WebGL picture and silent audio when it reads them back, and
+  lets it find only Rudolf OS's own fonts (the ones every Rudolf OS has) and its own web fonts, not the ones you or your programs
+  installed. A site set to Off (a drawing app, a map or a game that breaks) gets the real values. The setting goes only to the
+  protection's own copy in each tab, where no page can read it or change it; Tor windows answer alike whatever it says. Settings ›
+  Oracle › Fingerprinting and the site menu's switch come next (item 6).
 - Settings › Update and recovery › System extensions: **Install from a file…**, on the page and Native (1.6.4 Part 2, item 1).
   The file is checked as an install would check it before anything is written (Rudolf OS's release key only, this base and this
   kernel, only what an extension may hold, nothing of Rudolf OS's replaced), and a refused one says why ("Refused: …"). A good
