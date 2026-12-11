@@ -18,6 +18,20 @@ Summary: Security hardening: every check run each week and before each beta, a p
   reads as its standard input (no pipe or socket; the request stays in the narrow confinement, and the reader's own confinement
   is unchanged). Adds libdvdnav (Debian's, about 90 KB) to the base layer, beside libdvdread: the disc reader adds 295 KB in all.
 
+- Settings › Devices: **Start-up and Recovery**, on the page and Native (1.6.4 Part 13, item 3). It says where the firmware
+  stands: Secure Boot on, off (with the firmware's setup as the way back) or in Setup Mode; Rudolf OS's key enrolled or not (with
+  Prepare Secure Boot and then MokManager for what the desktop cannot do alone); Recovery the official one or not (with Put back
+  the official start-up files); and the drive's start-up files against the firmware's own lists now: not revoked, or which one is
+  revoked and why, or **cannot tell** — never shown as safe when a list could not be read. A firmware update's own lines follow
+  it, saying what the first start after it found and put back. "Check an update file…" checks a revocation update before it is
+  applied: a `.sbat` or `.txt` file is shim's SBAT level, anything else a dbx list, and the answer is "Allowed: …" or
+  "Refused: …" with rudolfd's why.
+- **The checks' queue, measured and trimmed.** On 2026-12-04..2026-12-11 6,265 runs of 163 workflows took 7,823
+  run-hours, 38 % of them ended cancelled, and 1,742 runs worked past the close of the pull request they belonged to
+  (docs/checks-cost.md). A closed or merged pull request's queued and running runs are now cancelled by a workflow of
+  their own (`.github/workflows/pr-closed-cancel.yml`: it checks nothing out and its token can only cancel), the one
+  check without a concurrency group has it, and the full sweep prints the queue's state every week
+  (`iso/systools/checkscost.py`).
 - File Explorer: **a DVD or CD drive in its places, with the disc's name and kind, and ⏏ Eject** (1.6.4 Part 18, item 2; the HP
   desktop's report). A drive shows as "HOMEMOVIE — DVD-Video (sr0)", "audio CD (sr0)", "a disc Rudolf OS cannot read (sr0)" or,
   with no disc, "Disc drive (sr0)". A click on a data disc or a DVD-Video opens the disc read-only, as a USB stick's pane is: its
