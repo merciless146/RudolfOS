@@ -5,7 +5,7 @@
  * the page's whole). As the page: a working copy of DKEYS (the keys and defaults the live page has after every module:
  * desktop/settings-disp.json, read by mksettings.py) until Apply (secFooter), saved as persistS saves them (bd95set:ACCT).
  * Done so far: the backgrounds (each one's thumbnail from the page's own a/NAME.jpg), Appearance, Background style, Color 1 / Color 2,
- * Font, Font size, Window and Icon text colour, Icon size. PR 5's known differences closed (native-settings-gaps): the lock screen's
+ * Font, Font size, Window and Icon text colour, Icon size; and (1.6.4) every choice shows on the desktop at once, before Apply, as the page's live S does. PR 5's known differences closed (native-settings-gaps): the lock screen's
  * Preview, the icon style preview's eight icons, the title bar styles' looks, the screen saver's moving preview and its Preview,
  * Displays' arrangement of two or three monitors, and Choose from my files… for an account whose files are on the disk. GPL-2.0-or-later.
  */
@@ -43,7 +43,21 @@ static char *gs(const char *k) { const char *j = g(k); if (*j != '"') return g_s
 static double gn(const char *k) { return g_ascii_strtod(g(k), NULL); }
 static int dirty(void) { for (int i = 0; i < NK; i++) if (strcmp(eff(W_, i), eff(C_, i))) return 1; return 0; }
 static GtkWidget *PV[2];   /* (the title bars' and the icons' previews: drawn again at each change, as the page's live S) */
-static void set(const char *k, char *json) { int i = ki(k); if (i < 0) { g_free(json); return; } g_free(W_[i]); W_[i] = json; set_note("disp %s %s", k, json); p_footer_update(); set_state_soon(); for (int j = 0; j < 2; j++) if (PV[j]) gtk_widget_queue_draw(PV[j]); }
+/* (1.6.4) Display Properties' choices on the desktop at once, before Apply, as the page's live S shows them: the whole working copy
+   goes into the Settings window's _RUDOLF_PREV, which the native shell reads as it reads the page's preview (rudolf-native.c,
+   native_prev and settings_load: the background, its picture, the colours, the appearance, the accent, the title bars, the icon size,
+   the scaling); Apply, Revert, Reset to defaults or closing Settings: the saved ones again. The 10 ms collects the changes a slider
+   or a colour picker makes in one go, as settings_acc.c's 120 ms does for its own. */
+static guint PREV_T;
+static void prev_push(void)
+{
+	if (!dirty()) { set_preview(NULL, NULL, -1); return; }
+	const char **K = g_new0(const char *, NK), **V = g_new0(const char *, NK); for (int i = 0; i < NK; i++) { K[i] = DKEYS[i][0]; V[i] = eff(W_, i); }
+	set_preview(K, V, NK); g_free(K); g_free(V);
+}
+static gboolean prev_now(gpointer d) { (void)d; PREV_T = 0; prev_push(); return G_SOURCE_REMOVE; }
+static void prev_end(void) { if (PREV_T) { g_source_remove(PREV_T); PREV_T = 0; } set_preview(NULL, NULL, -1); }
+static void set(const char *k, char *json) { int i = ki(k); if (i < 0) { g_free(json); return; } g_free(W_[i]); W_[i] = json; set_note("disp %s %s", k, json); p_footer_update(); set_state_soon(); for (int j = 0; j < 2; j++) if (PV[j]) gtk_widget_queue_draw(PV[j]); if (!PREV_T) PREV_T = g_timeout_add(10, prev_now, NULL); }
 static void sets(const char *k, const char *v) { char *e = set_jesc(v); set(k, g_strdup_printf("\"%s\"", e)); g_free(e); }
 static void commit(int all)
 {
@@ -51,6 +65,7 @@ static void commit(int all)
 	for (int i = 0; i < NK; i++) { if (!all && !strcmp(eff(W_, i), eff(C_, i))) continue; K[n] = DKEYS[i][0]; V[n] = eff(W_, i); n++; }
 	if (n) set_store(K, V, n); set_note("persistS disp %d", n); g_free(K); g_free(V);
 	for (int i = 0; i < NK; i++) { g_free(C_[i]); C_[i] = g_strdup(eff(W_, i)); if (!W_[i]) W_[i] = g_strdup(C_[i]); }
+	prev_end();   /* (applied: the saved settings are the desktop's, the same as the preview had them) */
 }
 
 /* ================================================================== the backgrounds (.dynw: four columns 8 px apart, each .dynb a button
@@ -1167,7 +1182,7 @@ static void sec_displays(void)
 static void act(int what)
 {
 	if (what == 0) commit(0);
-	else if (what == 1) { for (int i = 0; i < NK; i++) { g_free(W_[i]); W_[i] = C_[i] ? g_strdup(C_[i]) : NULL; } KEEP = 1; set_show("disp"); p_footer_note("Changes reverted."); }
+	else if (what == 1) { for (int i = 0; i < NK; i++) { g_free(W_[i]); W_[i] = C_[i] ? g_strdup(C_[i]) : NULL; } KEEP = 1; prev_end(); set_show("disp"); p_footer_note("Changes reverted."); }   /* (the saved background again, before the page is drawn with it) */
 	else { for (int i = 0; i < NK; i++) { g_free(W_[i]); W_[i] = g_strdup(DKEYS[i][1]); } commit(1); KEEP = 1; set_show("disp"); }
 }
 static GtkWidget *DMI;
