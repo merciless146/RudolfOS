@@ -17,6 +17,16 @@ Summary: Security hardening: every check run each week and before each beta, a p
 - Settings › Apps: **Windows programs' folders** (1.6.4 Part 9, item 6, the page; built by Claude in Freebuff's place). Each Windows
   program is listed with the folders it may use beside its own Wine folder: Add a folder… (File Explorer chooses the folder; the program
   may read it, or read and change it), Remove, and "Keep each Windows program to its own folders". The same on the native Settings.
+- Media Player: **a DVD's own menus** (1.6.4 Part 18, item 4, step 4; the HP desktop's report). A DVD with menus of its own now
+  offers *☰ Disc menu* beside *Play*: the whole disc played from its start as a DVD player plays it (libdvdnav in the confined
+  reader): its introduction, its menus, the titles they start and the menu again after them, all in one stream on the three
+  desktops. A menu's buttons are chosen with the bar's ▲ ▼ ◀ ▶ and *OK*, the keyboard's arrows and Enter, or by clicking or
+  pointing at them in the picture; *Menu* and *Title menu* go to the disc's menus from a title, and *Chapter ⏮ ⏭* move within
+  it. The button chosen is drawn in the disc's own highlight colours, also on discs whose buttons are invisible until chosen. A
+  disc whose menus cannot be played says so, and its titles and chapters stay in the list as before. Each key is a new rudolfd
+  request, `POST discs/key`, for the stream that is playing: rudolfd appends it as one line to a file of its own that the reader
+  reads as its standard input (no pipe or socket; the request stays in the narrow confinement, and the reader's own confinement
+  is unchanged). Adds libdvdnav (Debian's, about 90 KB) to the base layer, beside libdvdread: the disc reader adds 295 KB in all.
 - Oracle: **the fingerprinting protection's setting: Strict, and a site set to Off** (1.6.4 Part 17, item 5, the script's half).
   Each account keeps one setting for Oracle's protection, with its other site settings: Standard (the default), Strict or Off, and
   the sites set to Off. Strict also gives a site a blank canvas, a blank WebGL picture and silent audio when it reads them back, and
