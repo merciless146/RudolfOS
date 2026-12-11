@@ -7,6 +7,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A push that cannot affect a check no longer starts it.** The 29 checks that a push to their own work branch starts
+  (cellular, menus, sign-in, the Wine ones and the rest) now name the same files their pull request already runs on, so
+  a rebuilt page or a CHANGELOG line pushed to that branch starts nothing; the 13 checks whose test loads the built page
+  say so beside their paths and keep it.
 - File Explorer: **a DVD or CD drive in its places, with the disc's name and kind, and ⏏ Eject** (1.6.4 Part 18, item 2; the HP
   desktop's report). A drive shows as "HOMEMOVIE — DVD-Video (sr0)", "audio CD (sr0)", "a disc Rudolf OS cannot read (sr0)" or,
   with no disc, "Disc drive (sr0)". A click on a data disc or a DVD-Video opens the disc read-only, as a USB stick's pane is: its

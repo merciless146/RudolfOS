@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
   push:
     paths: ['iso/qt/native/oracle_native_t.sh', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-launch.c', 'iso/sys/rudolf-display.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/shell/**', 'iso/www/index.html', 'iso/sys/root/etc/chromium/policies/**', 'iso/qt/host/fixtures/**', '.github/workflows/oracle-native-check.yml']
+  # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
     paths: ['iso/qt/native/oracle_native_t.sh', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-launch.c', 'iso/sys/rudolf-display.c', 'iso/sys/litepoint.h', 'iso/sys/rsynth.h', 'iso/shell/**', 'iso/www/index.html', 'iso/sys/root/etc/chromium/policies/**', 'iso/qt/host/fixtures/**', '.github/workflows/oracle-native-check.yml']
 permissions: {contents: read}
