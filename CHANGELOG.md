@@ -17,6 +17,12 @@ Summary: Security hardening: every check run each week and before each beta, a p
   request, `POST discs/key`, for the stream that is playing: rudolfd appends it as one line to a file of its own that the reader
   reads as its standard input (no pipe or socket; the request stays in the narrow confinement, and the reader's own confinement
   is unchanged). Adds libdvdnav (Debian's, about 90 KB) to the base layer, beside libdvdread: the disc reader adds 295 KB in all.
+- Settings › Update and recovery › System extensions: **Install from a file…**, on the page and Native (1.6.4 Part 2, item 1).
+  The file is checked as an install would check it before anything is written (Rudolf OS's release key only, this base and this
+  kernel, only what an extension may hold, nothing of Rudolf OS's replaced), and a refused one says why ("Refused: …"). A good
+  one is shown first, with its name, version, files, kernel modules, its start script, its key and the version installed now (an
+  update), and the plain words about the risk. Install asks for an administrator's password and installs that very file (its
+  SHA-256), as Install… in the list does; Cancel forgets it. Tests: extfile164_t.sh (36), qt/shell2/extfile164_t.js (16).
 - Settings › Devices: **Start-up and Recovery**, on the page and Native (1.6.4 Part 13, item 3). It says where the firmware
   stands: Secure Boot on, off (with the firmware's setup as the way back) or in Setup Mode; Rudolf OS's key enrolled or not (with
   Prepare Secure Boot and then MokManager for what the desktop cannot do alone); Recovery the official one or not (with Put back
