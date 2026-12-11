@@ -14,6 +14,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- The request lists' review (winapi.py's audit) is current again: the TPM's PIN requests (crypt/tpm-pin, crypt/tpm-off) named
+  as asked by no window until their Settings page exists; the firmware guard's and the Windows folders' requests taken off
+  that list now that Settings asks for them; the recovery key's check (fde64.js) reviewed.
 - Tests: **the Fingerprint check's font case runs on GitHub's runner.** Strict's font test assumed Fira Sans was installed; the
   runner has only FreeMono, so main's check was red. It now tests the fonts the computer has that Rudolf OS does not bundle
   (Fira Sans, FreeMono), and the check installs FreeMono. Lite's copy of the script (`rudolf-fp.h`) is made again

@@ -216,13 +216,10 @@ def is_request(p, exact=None, pre=None):
 ASKED_BY_NONE = {
     'csp/report': "the browser itself (the page's Content-Security-Policy report-uri; its GET, the counts, by the host tests)",
     'download/*': 'kept for 1.4-era links into Downloads (/api/download/NAME); no window of 1.6 asks for it',
-    'fw/*': "1.6.3 Part 32's firmware list, read-only; its Settings page (Freebuff's) is not built yet",
-    'fw/list': "(as fw/*)",
-    'fw/guard': "1.6.4 Part 13, item 3: the firmware-update guard (the start-up files against the revocation lists, the first start after a firmware update); its rows in Settings › Devices' firmware page (Freebuff's half) are not built yet",
-    'fw/guard/*': '(as fw/guard)', 'fw/guard/check': '(as fw/guard)',
+    'fw/list': "1.6.3 Part 32's firmware list, read-only; Settings › Devices' firmware page asks fw/guard, not the list",
+    'crypt/tpm-pin': "1.6.4 Part 4, item 5 (#1260): the TPM with a PIN for an encrypted drive, set; its Settings page (Freebuff's half, track D) is not built yet",
+    'crypt/tpm-off': '(as crypt/tpm-pin: the TPM unlock taken off)',
     'discs/toc': '1.6.4 Part 18: the disc\'s table of contents; no window asks for it on its own yet (the viewer reads discs/* through discs/info)',
-    'debian/winefolder': "1.6.4 Part 9, item 6: change the folders each Windows program may use (rudolf-debian winefolder); its Settings rows are not built yet",
-    'debian/winefolders': '(as debian/winefolder: the list)',
     'ai/load': 'the QEMU update test (iso/qt/upd_t.py) and root; no window',
     'ai/settings': 'the QEMU update test (iso/qt/upd_t.py) and root; no window',
     'debian/settings': 'rudolf-debian (root, iso/sys/rudolf-debian.c)',
@@ -239,6 +236,7 @@ ASKED_BY_NONE = {
 # the places in the page whose path is a variable (or made in a way the reader above cannot follow), each reviewed: where the
 # path comes from, and that every value it can take is in WINAPI_PAGE (the audit fails on a new one, and on one that is gone)
 PAGE_VAR_SITES = {
+    ('fde64.js', 'rd(test'): "fdeKeySteps' recovery-key check: its callers pass install/recovery-test?... (Install here, fde64.js; Install beside, beside63.js), in WINAPI_PAGE",
     ('core25.js', 'rd(p'): "rdPost's own body: rdPost(p, body) is read as rd's (WRAP)",
     ('core25.js', "rd(wait?'events/wait':'events'"): 'events, events/wait (PAGE_DYNAMIC)',
     ('core25.js', "fetch('/api/'+path"): "rd itself (WRAP: every rd('...') is read)",
