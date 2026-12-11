@@ -1,7 +1,6 @@
-# The weight benchmark (docs/weight-benchmark.md): one live image per job, the same QEMU machine for every system, its
-# idle weight and its disk footprint. Started by hand only -- never on a push and never on a pull request, so a branch
-# or a PR costs nothing: Actions -> Weight benchmark -> Run workflow (run it twice: the benchmark wants two runs to
-# compare, and the doc says so where they differ by more than 10 %).
+# (this branch only, fb-framesprobe) The frames probe: why Rudolf OS's desktop keeps the machine busy at idle.
+# A workflow_dispatch workflow has to exist on the default branch to be started, so the probe runs under this file's
+# name on this scratch branch. The benchmark's own jobs and code are untouched here and in the pull request.
 name: Weight benchmark
 on:
   workflow_dispatch:
@@ -11,96 +10,26 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  measure:
-    name: ${{ matrix.label }}
+  probe:
+    name: Why the desktop keeps drawing
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: Rudolf OS Chromium (the newest beta)
-            short: rudolf-chromium
-            engine: chromium
-            rudolf: 1
-          - label: Rudolf OS Native (the newest beta)
-            short: rudolf-native
-            engine: native
-            rudolf: 1
-          - label: Rudolf OS Lite (the newest beta)
-            short: rudolf-lite
-            engine: lite
-            rudolf: 1
-          - label: antiX 26.1 (full)
-            short: antix
-            iso: antiX-26.1_x64-full.iso
-            url: https://sourceforge.net/projects/antix-linux/files/Final/antiX-26.1/antiX-26.1_x64-full.iso/download
-            sha: 293381af0b7c48399abe015da8f67d41fd34372b73c4aafcf53747fbaed22371
-          - label: Linux Mint 22.3 Xfce
-            short: mint-xfce
-            iso: linuxmint-22.3-xfce-64bit.iso
-            url: https://pub.linuxmint.io/stable/22.3/linuxmint-22.3-xfce-64bit.iso
-            sha: 45a835b5dddaf40e84d776549e0b19b3fbd49673b6cc6434ebddbfcd217df776
-          - label: Linux Mint 22.3 Cinnamon
-            short: mint-cinnamon
-            iso: linuxmint-22.3-cinnamon-64bit.iso
-            url: https://pub.linuxmint.io/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso
-            sha: a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4
-          - label: Zorin OS 18.1 Core
-            short: zorin-core
-            iso: Zorin-OS-18.1-Core-64-bit.iso
-            url: https://mirrors.edge.kernel.org/zorinos-isos/18/Zorin-OS-18.1-Core-64-bit.iso
-            sha: 44649b97bd307fc4c8529205d098ebbf98575a1e1ba2ee7d7005b697af1721d5
-          - label: Zorin OS 18.1 Lite
-            short: zorin-lite
-            iso: Zorin-OS-18.1-Lite-64-bit.iso
-            url: https://mirrors.edge.kernel.org/zorinos-isos/18/Zorin-OS-18.1-Lite-64-bit.iso
-            sha: b29ff7674cabb3d0698bdd0b39c1dbfc9def15f84d4a396de1ace1454c1e7a6d
-          - label: Lubuntu 26.04.1 LTS
-            short: lubuntu
-            iso: lubuntu-26.04.1-desktop-amd64.iso
-            url: https://cdimage.ubuntu.com/lubuntu/releases/26.04.1/release/lubuntu-26.04.1-desktop-amd64.iso
-            sha: a8038585420f2270845549c6f493e0ec98e68d4b2c49571cbe500a4b5fab3062
-          - label: Xubuntu 26.04.1 LTS
-            short: xubuntu
-            iso: xubuntu-26.04.1-desktop-amd64.iso
-            url: https://cdimages.ubuntu.com/xubuntu/releases/26.04.1/release/xubuntu-26.04.1-desktop-amd64.iso
-            sha: 0cd5160f72ae6b7a26be7a29248b60cbd579b9e6aa8fbd274e95264da0ade43d
-          - label: Ubuntu Desktop 26.04.1 LTS
-            short: ubuntu
-            iso: ubuntu-26.04.1-desktop-amd64.iso
-            url: https://releases.ubuntu.com/resolute/ubuntu-26.04.1-desktop-amd64.iso
-            sha: 601e30fbf5d97759367c632e2c33630665039b7e2158fd068403da3ccf1bda1f
     steps:
       - uses: actions/checkout@v4
-      - name: QEMU, its firmware, squashfs and mkfs
+      - name: QEMU, its firmware and mkfs
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-x86 ovmf squashfs-tools e2fsprogs python3-pil
+          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs python3-pil
           qemu-system-x86_64 --version | head -1
-          # (2026-12-08: GitHub's runner image of 2026-11-29 leaves /dev/kvm root:kvm 0660, so QEMU could not open it and never
-          # started: every job stopped at QMP. Opened as the other QEMU checks do)
           [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm || true
-          ls -l /dev/kvm || echo "no /dev/kvm: this run measures under TCG (tcg,thread=multi); the JSON says which"
-      - name: The image, checked against its published SHA256
-        env:
-          ISO: ${{ matrix.iso }}
-          URL: ${{ matrix.url }}
-          SHA: ${{ matrix.sha }}
-        run: |
-          mkdir -p images
-          if [ -n "$ISO" ]; then
-            curl -sSL --retry 3 -o "images/$ISO" "$URL"
-            echo "$SHA  images/$ISO" | sha256sum -c - || { echo "SHA256 mismatch: refusing to measure it"; exit 1; }
-          fi
+          ls -l /dev/kvm || echo "no /dev/kvm: this run measures under TCG"
       - name: Rudolf OS's own files (its newest beta, checked against the release's signed list)
-        if: matrix.rudolf
         run: |
           mkdir -p images/rel
           curl -sSL -o images/rel/manifest.txt https://raw.githubusercontent.com/merciless146/RudolfOS/gh-pages/beta/manifest.txt
           echo "Rudolf OS beta r$(sed -n 's/^serial //p' images/rel/manifest.txt)"
           for n in vmlinuz base.sfs chromium.sfs desktop.sfs modules.sfs; do
-            line=$(grep -P "^L\t(${n%.sfs}|$n)\t" images/rel/manifest.txt | head -1); [ -n "$line" ] || { echo "$n: not in the release's list"; exit 1; }   # (the manifest names the layers without .sfs)
+            line=$(grep -P "^L\t(${n%.sfs}|$n)\t" images/rel/manifest.txt | head -1); [ -n "$line" ] || { echo "$n: not in the release's list"; exit 1; }
             size=$(echo "$line" | cut -f3); sha=$(echo "$line" | cut -f4); url=$(echo "$line" | cut -f5)
             curl -sSL --retry 3 -o "images/rel/$n" "$url"
             got=$(sha256sum "images/rel/$n" | cut -d' ' -f1)
@@ -108,50 +37,20 @@ jobs:
             [ "$(stat -c%s "images/rel/$n")" = "$size" ] || { echo "$n: not the size the release lists"; exit 1; }
           done
           ls -l images/rel
-      - name: Measure
+      - name: Probe
         timeout-minutes: 40
-        # (2026-12-09: 1.6.3's three Rudolf jobs never settled and the step's 40 minutes ran out before weight_q.py's own 60, so
-        #  nothing was kept. Its own limit now ends first, and it writes its numbers and the last screen either way)
         env:
           WB_BOOT_MAX: '1500'
+          FP_OUT: out
         run: |
           mkdir -p out
-          if [ "${{ matrix.rudolf }}" = "1" ]; then
-            python3 iso/qt/bench/weight_q.py images/rel --label "${{ matrix.label }}" \
-              --engine "${{ matrix.engine }}" --out out
-          else
-            python3 iso/qt/bench/weight_q.py "images/${{ matrix.iso }}" --label "${{ matrix.label }}" --out out
-          fi
-      - name: The numbers and the screenshot
+          python3 iso/qt/bench/frames_probe.py images/rel --out out --idle 300 --window 60
+      - name: The numbers
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: weight-${{ matrix.short }}
-          # (2026-12-10: the screenshots are written beside weight_q.py's working folder, wb<label>/, not into out/,
-          #  so the old out/*.png uploaded nothing and every artifact held the JSON alone)
+          name: frames-probe
           path: |
-            out/*.json
+            out/frames-probe.json
             wb*/*.png
           if-no-files-found: warn
-  table:
-    name: One table
-    needs: measure
-    # (2026-12-10: the table was skipped whenever one system's job failed, so a run that went wrong showed no table at
-    #  all. It is built from whatever the jobs uploaded, and a system without numbers says "not measured" in it)
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: numbers
-          pattern: weight-*
-      - name: Gather them
-        run: |
-          python3 iso/qt/bench/weight_table.py numbers | tee table.md
-          { echo '## The weight benchmark'; echo; cat table.md; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: weight-table
-          path: table.md
