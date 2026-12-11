@@ -710,7 +710,11 @@ Chromium on the Chromium desktop and on Native (its own Chromium, 1.6.3 Part 4),
    passes it on as "oframes") and on Lite (the page processes together), and to fix whatever differs there. Its tests
    (oratip63_t.js 24/24) use a stand-in rudolfd; this item adds one with Oracle's own Chromium, real tabs and rudolfd's real
    reply, end to end, so a break between them on Native is caught. (Small; Freebuff may take the test, Claude any fix in
-   rudolf-launch or rudolfd.)
+   rudolf-launch or rudolfd.) **The test, 2026-12-10 (Freebuff):** `iso/qt/native/oracle_native_t.sh`'s case 4p opens a real
+   site in Oracle's tab, rests the mouse on it and reads the tooltip; `/api/processes` is answered by the daemon's own code
+   (`iso/qt/host/fixtures/procs164.c`, compiled from `rudolfd.c`, its `oframes` and all) and the measurement is
+   rudolf-launch's trace of Oracle's own Chromium's tabs. Its result on the runner and the fault it found, if it found one,
+   are in the PR.
 - **Weight:** 0 MB (Chromium's DevTools front end and WebKit's inspector are in the engines already; View source is a page);
   nothing at idle, nothing until it is used.
 - **The owner's checklist:** Ctrl+U on a page (and a Tor window's page, which still loads through Tor); with "Developer tools for

@@ -14,6 +14,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Oracle: **each tab's memory in its tooltip is now checked on Native** (1.6.4 Part 6, item 3's test): the Native check
+  rests the mouse on a real tab of Oracle's own Chromium and reads the tooltip's line, with the processes reply coming
+  from rudolfd's own code (`iso/qt/host/fixtures/procs164.c`) and the measurement from rudolf-launch's trace of Oracle's
+  tabs.
 - Settings › Apps: **Windows programs' folders** (1.6.4 Part 9, item 6, the page; built by Claude in Freebuff's place). Each Windows
   program is listed with the folders it may use beside its own Wine folder: Add a folder… (File Explorer chooses the folder; the program
   may read it, or read and change it), Remove, and "Keep each Windows program to its own folders". The same on the native Settings.
