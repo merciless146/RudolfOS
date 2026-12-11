@@ -14,6 +14,17 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Full-disk encryption: **the TPM with a PIN** (1.6.4 Part 4, item 5; the system's half). An encrypted RUDOLFDATA can now be
+  opened at the start with a short PIN (6 to 12 digits) instead of the passphrase: a random secret in a third keyslot (2), sealed
+  in the TPM to PCR 7 only (Secure Boot on, its keys and revocation list: Rudolf's own signed updates never change it) and to
+  the PIN, so every wrong PIN counts toward the TPM's own lockout. The passphrase and the recovery key are always accepted as
+  well. A change to Secure Boot that moves PCR 7, a TPM that does not answer, or the lockout falls back to the passphrase with a
+  line saying why, never refusing to start; once open, `crypt/status` says "changed" and the PIN can be set again. The start-up's
+  `rudolf-unlock` speaks to the TPM itself (no libraries; the PIN authorizes by an HMAC, never sent), and the same program is
+  the encryption helper's `disktpm` (`drives-home crypt-tpm-pin`, `crypt-tpm-off`, `crypt-tpm-status`; rudolfd's
+  `POST crypt/tpm-pin`, `POST crypt/tpm-off`, both an administrator's). Off by default; refused with Secure Boot off. Tests:
+  `tpmpin164_t.sh` (swtpm; tpm2-tools' own policy session opens the same secret) and `tpmpin164_q.sh` (QEMU with swtpm as
+  its TPM: the prompt, a wrong PIN, the handover, PCR 7 changed, the lockout). The Settings row is the pages' half (Freebuff's).
 - New: **DVD playback (libdvdcss), built on your own computer, Debian's way: the system's half** (1.6.4 Part 18, item 6; the
   HP desktop's report). Rudolf OS never ships, hosts or signs libdvdcss. The Library's package "DVD playback (libdvdcss)"
   (`rudolf-dvdcss`, a new package kind `dvdcss`) will hold only TinyCC's bundle (a small compiler made from TinyCC's own source

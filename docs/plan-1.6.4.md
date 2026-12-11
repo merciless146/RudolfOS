@@ -458,6 +458,48 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
     encrypted drive, saying why.
   - **Next (track B):** Part 5, items 1 and 3 (growing an encrypted RUDOLFDATA; encryption beside another system). **Built
     2026-12-10** (track B, branch `grow164-crypt`): see Part 5, items 1 and 3. Then item 5 (the TPM with a PIN).
+- **Done, item 5, the system's half (2026-12-11, the scheduled task's track B; PR on branch `tpmpin164`): the TPM with a PIN.**
+  - **What it is:** a third keyslot (2) whose key is 32 random bytes (written as 64 hex digits; PBKDF2 at cryptsetup's least,
+    since there is nothing to stretch), sealed in the TPM as a keyed-hash object under the owner hierarchy's storage key (the
+    TCG's ECC P-256 template, rudolf-webkey's, made from the TPM's seed each time: nothing is kept in the TPM). Its policy is
+    PolicyPCR over **PCR 7 alone** as it was when the PIN was set, then PolicyAuthValue: the PIN. The object is not noDA, so
+    every wrong PIN counts toward the TPM's own dictionary-attack lockout. Its authValue is SHA-256 of "rudolf-os disk pin",
+    the volume's UUID and the PIN, never sent: the Unseal is authorized by an HMAC in an unbound, unsalted policy session. What
+    the TPM gave back (TPM2B_PRIVATE, TPM2B_PUBLIC) is kept in the volume's own header, a LUKS2 token `rudolf-tpm2` (id 2)
+    naming keyslot 2, so it travels with the drive. The passphrase (keyslot 0) and the recovery key (keyslot 1) are never
+    touched and always accepted. **A PIN is 6 to 12 digits** (decided here: the TPM's lockout makes 6 enough, and the prompt
+    can tell a PIN from a passphrase by its shape; the owner may overrule).
+  - **The start-up** (`rudolf-unlock`, the static program of step 1, now speaking to `/dev/tpmrm0` itself): with the token and a
+    TPM ready, it asks "Type the PIN (or the passphrase, or the recovery key)"; digits of a PIN's length go to the TPM, anything
+    else to the keyslots (a refused PIN of 8 digits or more is tried as a passphrase too). A wrong PIN is said with the tries the
+    TPM still takes. **Never refusing to start:** PCR 7 not as sealed (checked before asking, by the policy's digest, so no try is
+    counted: "Secure Boot's settings or keys have changed since the PIN was set ... Settings > Security > Drive encryption offers
+    to set the PIN again"), a TPM that does not answer, or the lockout each say why and ask for the passphrase or the recovery
+    key. Opened by the PIN, the volume key is kept for the handover as before, so an update's restart does not ask.
+  - **The running system:** the same program, built as the encryption helper's `disktpm` (`/usr/lib/rudolf/root/disktpm`,
+    root's 0700, run by drives-home only: rudolf-rootd's list does not have it), does the TPM's side (`tpm-seal`, `tpm-status`,
+    `test-pin`); drives-home's `crypt-tpm-pin` (the current passphrase or the recovery key, then the PIN, on standard input:
+    Secure Boot's variable must say on, the key proved, the secret sealed, the old keyslot 2 and token removed, keyslot 2 added
+    and the token imported, then the PIN tried once through the TPM, or both taken out again), `crypt-tpm-off` (the passphrase
+    or the recovery key: keyslot 2 and the token removed) and `crypt-tpm-status` (`{"chip","pin","state":"none|ok|changed|
+    locked|nochip","left"}`). rudolfd: `crypt/status` carries `"tpm"`; `POST crypt/tpm-pin {"k","pin"}` and
+    `POST crypt/tpm-off {"k"}`, both on the fresh-confirmation list (an administrator's).
+  - **Not done here (1.6.5, with the signed PCR 11 policy):** an encrypted (salted) session, which would keep the unsealed secret
+    off the wires to a discrete TPM chip; firmware TPMs (AMD's, Intel's) have no such wires. Whether Rudolf's own key is the one in
+    Secure Boot's db is not checked: PCR 7 binds whatever Secure Boot holds when the PIN is set.
+  - **Tests:** `iso/qt/host/tpmpin164_t.sh` (20, swtpm: refusals with nothing changed, set, tpm2-tools' own policy session
+    unsealing the same secret and no password session doing so, a wrong PIN counted, the lockout, the other PCRs leaving it
+    ready, PCR 7 changed and set again with the recovery key, taken out, keys only on standard input by strace);
+    `iso/qt/host/tpmpin164_q.sh` (11, QEMU with swtpm as its tpm-tis: set through /dev/tpmrm0, the prompt with a wrong PIN and the
+    right one, the handover's key, PCR 7 changed falling back to the passphrase and set again, a new PIN, the lockout);
+    `fdereq164_t.sh` 18 to 21 (the requests). bring-check.yml runs them (host step, `tpm-pin-qemu` job).
+  - **For Freebuff (the page):** Security › Drive encryption, under the passphrase's buttons: "Unlock with the TPM and a PIN"
+    (shown when `crypt/status`'s `tpm.chip`; off by default), *Set a PIN…* (the current passphrase or the recovery key, the PIN
+    twice, 6 to 12 digits; the administrator for `crypt/tpm-pin`; 400's words shown: Secure Boot off, no TPM), *Stop using the
+    PIN…* (`crypt/tpm-off` with the passphrase); `state` "changed": "Secure Boot changed since the PIN was set: the PIN is not
+    used until it is set again" with *Set the PIN again…*; "locked": the TPM is not taking PINs for a while. Native's the same.
+  - **Hardware check (Stage B, the owner):** on the Dell and the Vivobook with Secure Boot on: set a PIN, restart (the PIN
+    asked and opening), an update's restart (not asked), a wrong PIN, then the passphrase; and the time the TPM takes.
 - **Not here:** a passphrase step on 3.0's Wayland path before that path exists, a TPM-sealed key per account (today each
   account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
   themselves -- they are signed, not secret.
@@ -2124,7 +2166,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    this tree's kernel on an encrypted install, an update's handover with no second prompt, fw_switch's prompt explained) built
    (branch `fde164-boot`, track B); step 4 (Recovery mode and the USB installer on an encrypted drive) built (branch `fde164-recovery`, track B, 2026-12-10); **Part 5,
    items 1 and 3 built** (growing an encrypted RUDOLFDATA, encryption beside another system: branch `grow164-crypt`, track B,
-   2026-12-10; their two windows are Freebuff's next); Part 4, item 5 (the TPM with a PIN) next.
+   2026-12-10; their two windows are Freebuff's next); **Part 4, item 5 (the TPM with a PIN) built, the system's half** (branch
+   `tpmpin164`, track B, 2026-12-11; its Settings row is Freebuff's/track D's). Track B's items are all built.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing). **Claude's half built** (PR #1195, branch `extfile164`, track A, 2026-12-10); the Settings row is Freebuff's/track D's.
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard

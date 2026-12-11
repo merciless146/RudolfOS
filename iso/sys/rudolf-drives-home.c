@@ -21,6 +21,9 @@
  *                                     1.6.4 (Part 5, item 4, step 2): RUDOLFDATA's LUKS2 volume, and only it, matched by the GPT
  *                                     partition GUID recorded at install: made (the installer), made as large as its partition,
  *                                     its passphrase changed, its recovery key tried; every key on standard input (rudolfd-crypt.inc)
+ *   drives-home crypt-tpm-pin | crypt-tpm-off | crypt-tpm-status
+ *                                     1.6.4 (Part 4, item 5): the TPM with a PIN for the running system's RUDOLFDATA (keyslot 2 and
+ *                                     its token; rudolf-unlock as disktpm does the TPM's side): set or set again, taken out, its state
  *   drives-home crypt-open-new PART | crypt-test-recovery PART
  *                                     1.6.4 (Part 4): the installer's new RUDOLFDATA (its record: the GPT GUID, or Install here's
  *                                     MBR entry) opened read-write as rdnew-PART to be filled, and its recovery key tried once
@@ -132,6 +135,10 @@ int main(int argc, char **argv)
 	if (!strcmp(op, "crypt-test-recovery") && argc == 3) { cr_init_w(); return crypt_test_recovery_new(argv[2]); }   /* (1.6.4 Part 4: the installer's) */
 	if (!strcmp(op, "crypt-recovery-show") && argc == 2) { cr_init_w(); return crypt_recovery_show(); }   /* (1.6.4 Part 4, step 2) */
 	if (!strcmp(op, "crypt-open-new") && argc == 3) { cr_init_w(); return crypt_open_new(argv[2]); }
+	/* (1.6.4 Part 4, item 5: the TPM with a PIN) */
+	if (!strcmp(op, "crypt-tpm-pin") && argc == 2) { cr_init_tpm(); return crypt_tpm_pin(); }
+	if (!strcmp(op, "crypt-tpm-off") && argc == 2) { cr_init_tpm(); return crypt_tpm_off(); }
+	if (!strcmp(op, "crypt-tpm-status") && argc == 2) { cr_init_tpm(); return crypt_tpm_status(); }
 	if (!strcmp(op, "web-mount") && argc == 3) {   /* (1.6.3 Part 5) */
 		char why[300] = ""; int st = owm_mount_rec(argv[2], why, sizeof why);
 		return answer(st, st ? why : "");
@@ -140,6 +147,6 @@ int main(int argc, char **argv)
 		char why[300] = ""; int st = exw_open(argv[2], argv[3][0] == '1', argv[4], why, sizeof why);
 		return answer(st, st ? why : "");
 	}
-	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | usage ACCT | vault-unlock | vault-feature | vault-prepare | web-mount ACCT | ext-window ACCT 0|1 URL | crypt-open PART | crypt-close PART | crypt-make PART | crypt-open-new PART | crypt-resize | crypt-passphrase | crypt-test-recovery [PART]\n");
+	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | usage ACCT | vault-unlock | vault-feature | vault-prepare | web-mount ACCT | ext-window ACCT 0|1 URL | crypt-open PART | crypt-close PART | crypt-make PART | crypt-open-new PART | crypt-resize | crypt-passphrase | crypt-test-recovery [PART] | crypt-tpm-pin | crypt-tpm-off | crypt-tpm-status\n");
 	return answer(400, "unknown action");
 }
