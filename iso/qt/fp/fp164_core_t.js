@@ -30,16 +30,18 @@ const DEV = `<!doctype html><script>window.DEV=(async()=>{const a=(await navigat
 const IDLE = `<!doctype html><script>window.IDLE=new Promise(r=>setTimeout(()=>{const P=WebGLRenderingContext.prototype,rp=P.readPixels,gp=P.getParameter;
  const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('webgl');g.clearColor(0.2,0.4,0.6,1);g.clear(g.COLOR_BUFFER_BIT);const b=new Uint8Array(16*16*4);rp.call(g,0,0,16,16,g.RGBA,g.UNSIGNED_BYTE,b);
  const e=g.getExtension('WEBGL_debug_renderer_info');r({px:Array.from(b).join(','),name:String(gp.call(g,e?e.UNMASKED_RENDERER_WEBGL:0x1F01))})},1500))</script>`;
-// (item 5, Strict's fonts: each way a page names a font, a family this computer has and Rudolf OS does not bundle (Fira Sans, FreeMono)
-// against the generic family it falls back to; a bundled one (DejaVu Serif) and the page's own web font must still be found)
+// (item 5, Strict's fonts: each way a page names a font, the families this computer has and Rudolf OS does not bundle (of Fira Sans and
+// FreeMono, those the page finds without the script: GitHub's runner has FreeMono only; at least one must be found, every way) against
+// the generic family it falls back to; a bundled one (DejaVu Serif) and the page's own web font must still be found)
+const NOTB = ['Fira Sans', 'FreeMono'];
 const FONTS = `<!doctype html><body><script>window.FONTS=(async()=>{const r={},t='mmmmmmmmmmlli WwQq@#é';const c=document.createElement('canvas').getContext('2d');
  const cw=f=>{c.font='72px '+f;return c.measureText(t).width};const sp=(set)=>{const e=document.createElement('span');e.textContent=t;e.style.fontSize='72px';set(e);document.body.appendChild(e);const w=e.getBoundingClientRect().width;e.remove();return w};
- const fams={fira:"'Fira Sans'",freemono:'FreeMono',dejavu:"'DejaVu Serif'"};
+ const fams={};${JSON.stringify(NOTB)}.forEach((f,i)=>fams['n'+i]="'"+f+"'");fams.dejavu="'DejaVu Serif'";
  for(const [k,f] of Object.entries(fams)){const L=f+',monospace';r[k]={canvas:cw(L)!==cw('monospace'),fontFamily:sp(e=>e.style.fontFamily=L)!==sp(e=>e.style.fontFamily='monospace'),
   font:sp(e=>e.style.font='72px '+L)!==sp(e=>e.style.font='72px monospace'),cssText:sp(e=>e.style.cssText='font-size:72px;font-family:'+L)!==sp(e=>e.style.cssText='font-size:72px;font-family:monospace'),
   attr:sp(e=>e.setAttribute('style','font-size:72px;font-family:'+L))!==sp(e=>e.setAttribute('style','font-size:72px;font-family:monospace')),
   prop:sp(e=>e.style.setProperty('font-family',L))!==sp(e=>e.style.setProperty('font-family','monospace'))}}
- const ff=new FontFace('zzlocal',"local('Fira Sans'), local(FreeMono)");let lo='';try{await ff.load();lo='loaded'}catch(e){lo='refused'}r.local=lo;
+ const ff=new FontFace('zzlocal',${JSON.stringify(NOTB.map(f => "local('" + f + "')").join(', '))});let lo='';try{await ff.load();lo='loaded'}catch(e){lo='refused'}r.local=lo;
  const wf=new FontFace('Zz Web',"url(/web.ttf)");await wf.load();document.fonts.add(wf);r.web=cw("'Zz Web',monospace")!==cw('monospace')&&sp(e=>e.style.fontFamily="'Zz Web',monospace")!==sp(e=>e.style.fontFamily='monospace');
  r.read=(()=>{const e=document.createElement('span');e.style.fontFamily="'Fira Sans',serif";return e.style.fontFamily})();
  r.native=[Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,'font').set.toString(),FontFace.toString(),Element.prototype.setAttribute.toString(),Element.prototype.setAttribute.length];
@@ -127,12 +129,13 @@ const S = (k) => `http://127.0.0.${k == 'b' ? 2 : 1}:${PORT}`;
   // Strict's fonts: only Rudolf OS's bundled set and the page's own web fonts can be found
   const F0 = await run(null, 'a', '/fonts'), FS = await run({K: 'k1', m: 'std', d: 'strict'}, 'a', '/fonts'), FT = await run({K: 'k1', m: 'std'}, 'a', '/fonts');
   const WAYS = ['canvas', 'fontFamily', 'font', 'cssText', 'attr', 'prop'];
-  ok(WAYS.every(w => F0.fira[w] && F0.freemono[w] && F0.dejavu[w]) && F0.local == 'loaded' && F0.web, 'without Strict: Fira Sans and FreeMono (installed here, not bundled) found every way, a local() font loads', F0);
-  ok(WAYS.every(w => !FS.fira[w] && !FS.freemono[w]), 'Strict: a font Rudolf OS does not bundle is not found, whichever way the page names it (canvas, fontFamily, font, cssText, the style attribute, setProperty)', FS);
+  const NK = NOTB.map((f, i) => 'n' + i).filter(k => WAYS.some(w => F0[k][w])), NF = NK.map(k => NOTB[+k.slice(1)]);
+  ok(NK.length && WAYS.every(w => NK.every(k => F0[k][w]) && F0.dejavu[w]) && F0.local == 'loaded' && F0.web, `without Strict: ${NF.join(' and ') || 'neither Fira Sans nor FreeMono'} (installed here, not bundled) found every way, a local() font loads`, F0);
+  ok(NK.length && WAYS.every(w => NOTB.every((f, i) => !FS['n' + i][w])), 'Strict: a font Rudolf OS does not bundle is not found, whichever way the page names it (canvas, fontFamily, font, cssText, the style attribute, setProperty)', FS);
   ok(WAYS.every(w => FS.dejavu[w]) && FS.web === true, "Strict: a bundled font (DejaVu Serif) and the page's own web font still are", FS);
   ok(FS.local == 'refused', "Strict: a FontFace from local() names of fonts not bundled finds none", FS.local);
   ok(JSON.stringify(FS.native) == JSON.stringify(F0.native), "Strict: the functions changed look like the browser's own", [FS.native, F0.native]);
-  ok(WAYS.every(w => FT.fira[w] && FT.freemono[w]), 'Standard: the fonts untouched', FT);
+  ok(NK.length && WAYS.every(w => NK.every(k => FT[k][w])), 'Standard: the fonts untouched', FT);
   const SF = await run({K: 'k1', m: 'std', d: 'strict'}, 'a'), present = String(sv(SF, 'fonts', 'present')).split(',').filter(Boolean);
   ok(present.length && present.every(f => /^(DejaVu|Liberation|Noto|FreeSans|FreeSerif)/.test(f)) && String(sv(real, 'fonts', 'present')).split(',').length > present.length,
     `Strict: the test page finds only bundled fonts (${present.length} of the ${String(sv(real, 'fonts', 'present')).split(',').length} it finds without)`, [present, sv(real, 'fonts', 'present')]);

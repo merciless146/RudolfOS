@@ -14,6 +14,10 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Tests: **the Fingerprint check's font case runs on GitHub's runner.** Strict's font test assumed Fira Sans was installed; the
+  runner has only FreeMono, so main's check was red. It now tests the fonts the computer has that Rudolf OS does not bundle
+  (Fira Sans, FreeMono), and the check installs FreeMono. Lite's copy of the script (`rudolf-fp.h`) is made again
+  from `fp.js`: #1243's last change to how Strict reaches an element's font properties had not reached it.
 - Tests: **the fingerprint checklist end to end in QEMU, before a real reader** (1.6.4 Part 3, item 0). The fprint helper
   gains a test-only start option: libfprint's own virtual reader, turned on only when the kernel's command line has
   `rudolf.test.vfinger=1`, Secure Boot is off and the machine has QEMU's virtio-serial port `org.rudolfos.vfinger` (a refusal is

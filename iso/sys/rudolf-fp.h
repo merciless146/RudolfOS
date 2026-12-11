@@ -149,7 +149,13 @@
 	"      dp(P, name, {get: d.get, set: w, enumerable: d.enumerable, configurable: d.configurable}) };\n" \
 	"    for (const n of ['CanvasRenderingContext2D', 'OffscreenCanvasRenderingContext2D']) wrapS(P(n), 'font', font);\n" \
 	"    const SD = P('CSSStyleDeclaration');\n" \
-	"    if (SD) { wrapS(SD, 'fontFamily', fam); wrapS(SD, 'font-family', fam); wrapS(SD, 'font', font); wrapS(SD, 'cssText', decl);\n" \
+	"    /* (Chromium 158 has an element's style properties as named properties, on no prototype: an accessor of the same name on\n" \
+	"       CSSStyleDeclaration's prototype is reached first, and gives and takes the value through the declaration's own methods) */\n" \
+	"    const gpv = SD && SD.getPropertyValue, spr = SD && SD.setProperty;\n" \
+	"    const css = (name, cn, f) => { if (gd(SD, name)) return wrapS(SD, name, f);\n" \
+	"      const g = gd({get [name]() { return gpv.call(this, cn) }}, name).get, st = gd({set [name](v) { spr.call(this, cn, f(v == null ? '' : String(v))) }}, name).set;\n" \
+	"      mask(g, 'get ' + name); mask(st, 'set ' + name); dp(SD, name, {get: g, set: st, enumerable: true, configurable: true}) };\n" \
+	"    if (SD && gpv && spr) { css('fontFamily', 'font-family', fam); css('font-family', 'font-family', fam); css('font', 'font', font); wrapS(SD, 'cssText', decl);\n" \
 	"      wrapM(SD, 'setProperty', function (a, o) { const n = String(a[0]).trim().toLowerCase(); if (a.length > 1 && (n === 'font-family' || n === 'font')) { a = a.slice(); a[1] = n === 'font' ? font(String(a[1])) : fam(String(a[1])) } return o.apply(this, a) }) }\n" \
 	"    for (const n of ['HTMLElement', 'SVGElement', 'MathMLElement']) wrapS(P(n), 'style', decl);\n" \
 	"    const EP = P('Element');\n" \

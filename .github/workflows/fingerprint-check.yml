@@ -28,7 +28,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 glib-networking xvfb fonts-dejavu-core python3-cryptography iproute2 >/dev/null
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 glib-networking xvfb fonts-dejavu-core fonts-freefont-ttf python3-cryptography iproute2 >/dev/null
           npm i -s --no-save playwright@1.63.0 >/dev/null && PLAYWRIGHT_BROWSERS_PATH=$PWD/pw npx playwright install --with-deps chromium >/dev/null
           echo "CHROME=$(ls -d $PWD/pw/chromium-*/chrome-linux*/chrome | tail -1)" >> $GITHUB_ENV
       - name: Measure (Chromium and Lite)

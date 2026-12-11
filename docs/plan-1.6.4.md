@@ -1877,6 +1877,13 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
      sessions, Chromium's own unprotected tab's, in a private window too), and no page finds the setting (a site name only the setting
      holds) anywhere it can look; Tor windows given Off or Strict still uniform. `iso/qt/shell2/orafp64_t.js` 25/25 (fp.js's choice of a
      mode, shell.js's op fp and its content script, the desktop's side), in the Fingerprint check now.
+   - **Main's Fingerprint check red after #1243** (2026-12-11, 73/75 on GitHub's runner): the font case assumed Fira Sans was
+     installed, and the runner has FreeMono only. `fp164_core_t.js` now tests the families of Fira Sans and FreeMono the page finds
+     without the script (at least one, found every way; Strict must hide both names), and the Fingerprint check installs
+     `fonts-freefont-ttf` so FreeMono is always there. Nothing in `fp.js` changed; 75/75 here with Fira Sans and with it hidden from
+     fontconfig as on the runner. The same run's other red: `mkfph.py --check` (`rudolf-fp.h` is not `fp.js`): #1243's last
+     `fp.js` change (the style-property accessors on `CSSStyleDeclaration`'s prototype) was not made into Lite's header; made again,
+     `fp164_t.sh` with Lite 63/63. (Branch `fp164-fonts`.)
 6. **Settings › Oracle › Fingerprinting:** Standard (the default), Strict, Off; the sites set to Off listed, each
    removable; its search entry.
 - **Tests:** the local test page on all three engines: each surface's answer differs between two sites and between two
