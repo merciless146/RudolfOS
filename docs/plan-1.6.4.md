@@ -536,6 +536,14 @@ never another system's, never Windows' recovery partition, and it never moves a 
     encrypted, for "the passphrase or the recovery key" in a password field and sends it as `"k"` with `n` and `p`; a job that
     ends with status 3 says "That passphrase or recovery key does not open Rudolf OS's partition. Nothing was changed." (grow.sh's
     own words) and offers to try again; 8 and 9 as before ("the next start finishes it").
+  - **Done, the page (2026-12-11, the scheduled task's track D; branch `besidecrypt164-pages`; built by Claude in Freebuff's
+    place):** `desktop/grow64.js` reads `crypt/status` when the window opens; encrypted, a *Passphrase or recovery key* password
+    field (and why it is needed) under the size; empty, said in the window and nothing asked; sent as `{"k"}` beside `{"n","p"}`,
+    never in the address, the field cleared once sent and when the window closes; status 3 says grow.sh's words in the window and
+    as a notification, and *Try again…* with the field empty; not encrypted (or an older rudolfd without `crypt/status`), no field
+    and no `"k"`, as before. Native opens the same window (`storgo grow`). Tests: `iso/qt/shell2/besidecrypt164pg_t.js` 1 to 6
+    (Chromium, the baseline), `iso/qt/webkit/besidecrypt164_ci.py` 1 to 4 (Lite: the field drawn as the size's), both in
+    setuprun63-check.yml; `grow64_t.js` 12/12 unchanged.
   - Tests: `iso/qt/host/besidecrypt164_t.sh` 4, 5, 8 to 12 (the requests, the helper, grow.sh with the helper stood in for:
     no key 2, a wrong key 3 with the helper asked once and the drive unchanged, no partition known or no helper 6, the key
     proved before the table); `iso/qt/host/besidecrypt164_q.sh` 8 to 13 (QEMU, a real device mapper, on the encrypted install
@@ -578,6 +586,18 @@ never another system's, never Windows' recovery partition, and it never moves a 
     whole disk"), sent as `encrypt=1` with `"k"`; after the job, the recovery key page as `fde64.js` has it (install/recovery-key,
     typed back through `install/recovery-test?disk=D&part=N`, N the RUDOLFDATA partition the plan named: its `part N ... RUDOLFDATA`
     line), and the line that RUDOLFBOOT stays unencrypted.
+  - **Done, the window (2026-12-11, the scheduled task's track D; branch `besidecrypt164-pages`; built by Claude in Freebuff's
+    place):** `desktop/beside63.js`: *Encrypt Rudolf OS's partition* under the size, off by default, with what it protects and
+    costs; ticked, the line that RUDOLFBOOT stays unencrypted and the passphrase twice (too short, two lines or not the same: said
+    in the window before any question; the window 640 px tall then, the plan's text scrolling). The question says ", encrypted"
+    and that the passphrase is asked at every start; `install/beside?…&encrypt=1` with `{"n","p","k"}`, the fields cleared once
+    sent. When the job ends well, the same window shows the recovery key and has it typed back (fde64.js's steps, now one
+    function, `fdeKeySteps`, that Install here's encrypted install uses too) through
+    `install/recovery-test?disk=D&part=N`, N the plan's RUDOLFDATA line; it does not close while the job runs and asks first with
+    the key not checked; then the last page (the key opens it, remove the stick and restart, the passphrase at start, RUDOLFBOOT
+    unencrypted). A failed job: its last line, no key page. Unticked: the plain install, unchanged. Native opens the same window
+    (`storgo beside DISK`). Tests: `besidecrypt164pg_t.js` 7 to 17 (Chromium), `besidecrypt164_ci.py` 5 to 11 (Lite: nothing
+    drawn over another), `beside63_t.js` 10/10 and `fde164pg_t.js` 27/27 unchanged.
   - Tests: `besidecrypt164_t.sh` 1 to 3, 6, 7, 13 (the requests, the helper, besideinst's refusals: a short passphrase, no
     tools, no disk, each before anything); `besidecrypt164_q.sh` 1 to 7 (QEMU: a short passphrase changing nothing; the install
     beside a stand-in Windows with Windows' four partitions byte for byte as they were; RUDOLFDATA a LUKS2 volume with two
@@ -1004,6 +1024,11 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
    Library's key; its index holds the rpk's SHA-256, so where it is hosted does not matter). About 150-250 MB: if it would take
    the Library's GitHub Pages site past its limit, the rpk is a release asset of rudolfos-library instead, found through the
    same signed index. Its `source/` holds Debian's source package and the patches.
+   - **Built** (rudolfos-library PR #156, track G, merged 2026-12-10; branch `wine164-package`): `apps/rudolf-wine/PKGINFO` (kind
+     debs), `tools/wine-fetch.py` (main's newest build of `wine-build.yml`, never a pull request's), `tools/debspkg.py` (the rpk's
+     contents, the fixes' lines in its description, `source/` with the patches and series), published and signed by the Library's
+     publish job after "Rudolf's Wine, built" succeeds on main; the full source as `source/rudolf-wine-VERSION-src.tar.xz`. Waits
+     on a main build of the Wine (by hand, or Tuesday 05:41 UTC's run).
 4. **Installing it** (rudolf-debian): installing `rudolf-wine` from the App Store hands its .debs, only once rpk has checked
    the package's signature, to Debian's apt as a local source pinned above Debian's Wine for the same version; Debian's newer
    Wine is not taken until the next `+rudolf` build follows it. Removing the package unpins and reinstalls Debian's. Nothing
@@ -1026,6 +1051,18 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
      stand-in Debian mirror), run by `debs-check.yml` on Ubuntu and in a Debian 13 container (apt 3.0). Item 5's rows (which Wine is
      in use) and Install Wine's choice of the two are the pages' (Freebuff's, or track D's); the package (item 3) is the Library's.
 5. **Settings > Apps > Linux** and Install Wine say which Wine is in use and list Rudolf's fixes.
+   - **Built** (track G, 2026-12-11; branch `winewhich164`): `rudolf-debian status` adds `winever`/`winefrom` (the installed
+     Wine's version from Debian's `var/lib/dpkg/status`: libwine, else wine64, else wine; `rudolf` for a `+rudolf` version), read
+     as Rudolf OS's root with openat2's RESOLVE_IN_ROOT so a link of Debian's never leads out, and `rwine`/`rwver`/`rwfixes` (the
+     installed debs package holding Wine, from its signed image under `/pkg`: PKGINFO and `source/series`, no link followed)
+     (`iso/sys/rudolf-winewhich.h`); rudolfd's debian/status passes them on (no new request). `desktop/winewhich64.js`: Settings ›
+     Apps › Linux's row "Which Wine" after "Windows programs" (Debian's own, or Rudolf OS's own with its fixes one a line; a
+     package removed, or a newer one waiting, said; while Wine is not installed, which Wine Install Wine installs and where the
+     other is) and the same line in Install Wine's window; the native Settings (`settings_apps.c` `ww_text`) the same row. Tests:
+     `iso/qt/host/winewhich164_t.sh` 21/21, `iso/qt/shell2/winewhich164_t.js` 16/16 (both in `winecage-check.yml`), native
+     `settings_t.js` apps light and dark against Chromium with the row shown (`settings_rd.json`: Rudolf OS's Wine and its fix;
+     0.5-1.3 %, all under the limit). Item 3 (the package) is in the Library (rudolfos-library #156, merged 2026-12-10); it is
+     published once "Rudolf's Wine, built" has a main build.
 6. **Wine kept to its own folder (the owner, 2026-12-06).** A Windows program run through Rudolf's Wine can read and write
    only its own Wine folder (the prefix), the folders the account picks for it (a game's install folder, Documents if asked),
    and what Wine itself needs read-only; the rest of the account's files are refused (Landlock, the same kernel feature as

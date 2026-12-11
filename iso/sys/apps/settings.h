@@ -108,6 +108,7 @@ typedef int (*SetDirty)(void);
 /* the page's state for the tests (RUDOLF_SET_STATE) */
 void set_note(const char *fmt, ...) G_GNUC_PRINTF(1, 2);
 void set_state_soon(void);
+void devs_state(GString *s);                          /* (1.6.4) the Devices page's print queue's rows, for the tests' state file */
 void set_show(const char *k);                         /* another page (the page's W.show) */
 void set_show_keep(const char *k);                    /* (1.6.3) the page built again, not scrolled */
 void set_notify(const char *title, const char *body, int error);

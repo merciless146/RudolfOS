@@ -24,6 +24,28 @@ Summary: Security hardening: every check run each week and before each beta, a p
   out), Native after a restart (the password first, its lock screen, Settings' own administrator prompt answered by a finger,
   a second finger added there) and Lite after a restart (the password first, its lock screen opened by the finger added on
   Native). The host test (`fprint163_t.sh`, cases 29-32) checks the start option's refusals and the relay with a stand-in port.
+- Print queue check: **the suite checks Native's queue in the native Settings' own window again.** Since 1.6.3 Part 3 Settings is
+  the native program, which draws its Devices page's queue rows itself, so the check's reading of the page's table found no
+  window (`NO WINDOW`) and could not pass; the native Settings now writes those rows to the tests' state file (`RUDOLF_SET_STATE`,
+  test-only, as its other state lines) and `iso/qt/sb/p161_t.py` reads them there, asking for the same three documents, the
+  account's and `Sent to the printer`. Nothing of the page's or the queue's behaviour changes; the host job's Chromium check is
+  unchanged. The check builds this tree's `rudolf-settings` into its fix disk and puts it in place in the guest: the release's own
+  program has no such rows.
+- **An encrypted Rudolf OS beside Windows, from Settings.** *Install beside…* (Update and recovery) has *Encrypt Rudolf OS's
+  partition*, off by default: ticked, the passphrase twice (at least 8 characters), then only Rudolf OS's own partition is
+  encrypted, never the other systems'; its start-up partition stays unencrypted (signed files only), as the window says. When it
+  ends, the recovery key is shown and typed back once before the last page, as Install here's encrypted install does. *Make
+  Rudolf OS larger…* (Storage and backup) now grows an encrypted partition too: it asks for the passphrase or the recovery key,
+  and one that does not open it changes nothing and can be typed again. The key is sent in the request's body, never its address,
+  and cleared from the window once sent. Same windows in Chromium, Lite and Native (docs/plan-1.6.4.md Part 5, items 1 and 3; built
+  by Claude in Freebuff's place).
+- **Settings › Apps › Linux says which Wine is in use, and Rudolf OS's fixes in it** (1.6.4 Part 9, item 5): a "Which Wine"
+  row after "Windows programs" names the installed Wine's version and whether it is Debian's own or Rudolf OS's own (the App
+  Store's "Wine with Rudolf OS's game fixes"), with that package's fixes listed one a line; while Wine is not installed, it says
+  which one Install Wine installs (Debian's, unless Rudolf OS's is installed from the App Store) and where the other one is, and
+  Install Wine's window (a Windows program opened without Wine) says the same. rudolf-debian's status reads it from Debian's own
+  package record, every link kept inside Debian's root, and the fixes from the installed package's signed image
+  (`iso/sys/rudolf-winewhich.h`); the native Settings shows the same row.
 - Tests: **the native portal check's force-quit case, back** (the five native QEMU checks repaired after 1.6.3 Part 3 made
   Task Manager and Settings native programs). It ended the stand-in app through the page's Task Manager, which the native desktop no
   longer has, so the case got NO WINDOW. It now presses the native Task Manager's own **Force quit** in its Apps tab: the same

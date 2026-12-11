@@ -82,6 +82,10 @@
 #include "rudolf-wineaddons.h"   /* 1.6.3 Part 23: Wine Gecko (web pages inside Windows programs) */
 #include "rudolf-winecage.h"     /* 1.6.4 Part 9, item 6: a Windows program kept to its own Wine folder (Landlock) */
 #include "rudolf-debs.h"         /* 1.6.4 Part 9, item 4: the Library's Debian packages (rudolf-wine), given to Debian's apt */
+#include "rudolf-winewhich.h"    /* 1.6.4 Part 9, item 5: which Wine is in use, and Rudolf OS's fixes in it (status) */
+#ifndef PKG_MNT
+#define PKG_MNT "/pkg"   /* (where rpk mounts the installed packages: its RPK_MNT) */
+#endif
 
 #ifndef ROOT   /* (1.6.3: a test may name its own: winwhite163_t.sh) */
 #define ROOT "/persist/debian"
@@ -1863,6 +1867,7 @@ int main(int argc, char **argv)
 		char u[400]; base_url(u, sizeof u); printf("url=%s\n", u);
 		printf("wine=%d\n", installed() && !access(ROOT "/usr/bin/wine-stable", X_OK));   /* 1.4.9 */
 		printf("gecko=%d\n", installed() && gecko_there());   /* 1.6.3 Part 23 */
+		ww_status(stdout, installed() ? ROOT : NULL, PKG_MNT);   /* 1.6.4 Part 9, item 5: which Wine, Rudolf OS's fixes */
 		return 0;
 	}
 	if (!strcmp(c, "setup")) { if (argc != 3 && !(argc == 5 && !strcmp(argv[3], "--tools"))) die("setup PASSWORD-FILE [--tools FILE]"); return cmd_setup(argv[2], argc == 5 ? argv[4] : NULL); }
