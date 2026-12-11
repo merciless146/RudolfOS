@@ -1,0 +1,41 @@
+# 1.6.4 (the CI queue of 2026-12-10). A closed pull request's runs are cancelled by pr-closed-cancel.yml. This does the
+# other half: a pull request that is still open but that another open one replaces -- a copy on a fresh base, the way
+# sessions here redo a pull request ("Replaces #1221", "a copy of #1221 with main merged in", "Replaced by #1239") -- has
+# runs that say nothing the copy does not. So it ends them, and then starts on the copy each check those runs were.
+#
+# When it runs, and why two ways: on an opened or edited pull request, so the marker in its body is acted on at once, and
+# every hour, for a marker added any other way (a comment, a retitle done by a tool). pull_request_target, because the
+# cancel and dispatch calls need actions: write; it is safe there because it never runs the pull request's code: the
+# checkout below is the base branch (main), the branch names and numbers come from the API, and no step reads a file of the
+# pull request. Its token can write one thing, actions; everything else reads.
+#
+# What it is not: a check. Only the sweep's fullsweep.py decides what is swept, and it leaves this out (its token can write),
+# so the full sweep dispatches nothing here. It never touches rudolf-release.yml's runs beyond cancelling a replaced pull
+# request's own queued runs of them, which publishes nothing: no run is dispatched for a workflow that publishes, because a
+# dispatch is only made for a check the replaced pull request was already running.
+name: A replaced pull request's runs cancelled
+on:
+  pull_request_target:
+    types: [opened, edited, reopened]
+  schedule:
+    - cron: '23 * * * *'   # every hour: a marker added any other way is still acted on
+  workflow_dispatch:
+permissions:
+  actions: write       # cancel a run, dispatch a check
+  contents: read       # the checkout of main, which holds iso/systools/replaced.py
+  pull-requests: read  # which pull requests are open, and what their titles and bodies say
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  replaced:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5     # main's tree, never the pull request's code: see the note above
+      - name: The replaced pull requests' runs cancelled, their replacements' checks started
+        env:
+          BASH_ENV: ${{ github.workspace }}/.github/err-trap.sh
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 iso/systools/replaced.py apply --repo "$GH_REPO"
