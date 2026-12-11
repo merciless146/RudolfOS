@@ -9,14 +9,15 @@ name: Full sweep (every check on main's head)
 # What is swept is decided by iso/systools/fullsweep.py from each workflow's own text: never rudolf-release.yml, and only
 # workflows whose token can write nothing and that use no secret on a dispatch, so nothing it starts can publish.
 # Its own token can create and delete only full-sweep-* branches (fullsweep.py's code), dispatch checks and cancel runs.
-# Run workflow: mode start (sweep main's head now), report (the newest sweep's summary, or SHA's), tidy.
+# Run workflow: mode start (sweep main's head now), report (the newest sweep's summary, or SHA's), tidy, cost (what the
+# checks cost: iso/systools/checkscost.py, weekly with the sweep, which only reads and never cancels or dispatches).
 on:
   schedule:
     - cron: '37 7 * * 6'    # start: Saturdays, 07:37 UTC
     - cron: '13 */3 * * *'  # report and tidy: every three hours
   workflow_dispatch:
     inputs:
-      mode: {description: 'start (sweep main''s head now), report or tidy', type: choice, options: [start, report, tidy], default: start}
+      mode: {description: 'start (sweep main''s head now), report, tidy or cost (what the checks cost this week)', type: choice, options: [start, report, tidy, cost], default: start}
       sha: {description: 'report only: the commit whose newest sweep to summarise (empty: the newest sweep)', required: false, default: ''}
 permissions: {}
 concurrency: {group: full-sweep, cancel-in-progress: false}
@@ -34,7 +35,7 @@ jobs:
         run: python3 iso/systools/fullsweep.py start --repo "$GH_REPO" --sha "$GITHUB_SHA"
   report:
     needs: [start]
-    if: always() && github.ref == 'refs/heads/main' && (needs.start.result == 'success' || needs.start.result == 'skipped') && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'tidy')
+    if: always() && github.ref == 'refs/heads/main' && (needs.start.result == 'success' || needs.start.result == 'skipped') && !(github.event_name == 'workflow_dispatch' && (inputs.mode == 'tidy' || inputs.mode == 'cost'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions: {contents: read, actions: read}
@@ -60,6 +61,19 @@ jobs:
           path: full-sweep/
           retention-days: 90
           overwrite: true
+  cost:
+    # (1.6.4: the measure of what the checks cost, weekly, with the sweep -- iso/systools/checkscost.py, which only reads:
+    #  it never cancels a run or dispatches a check. docs/checks-cost.md holds the 2026-12-11 measurement and its findings)
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' && inputs.mode == 'cost' || github.event.schedule == '37 7 * * 6')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {contents: read, actions: read}
+    env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}'}
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -c 'import yaml' 2>/dev/null || pip install --user -q pyyaml
+      - name: What the checks cost this week (runs, queue wait, duration, cancelled, one push's runs)
+        run: python3 iso/systools/checkscost.py measure --repo "$GH_REPO" --top 40 | tee -a "$GITHUB_STEP_SUMMARY"
   tidy:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' && inputs.mode == 'tidy' || github.event_name == 'schedule' && github.event.schedule != '37 7 * * 6')
     runs-on: ubuntu-24.04
