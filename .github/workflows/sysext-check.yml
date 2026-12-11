@@ -3,7 +3,8 @@
 # /usr/lib/rudolf/sysext with throw-away keys the test makes: signatures, the base ABI and kernel, the overlay in a
 # private mount namespace, clashes, start scripts, the trial, rudolfd's requests) and qt/host/usbprint60_t.sh (the
 # hotplug script on a stand-in sysfs, rudolf-print's USB printers, a pretend IPP printer behind ipp-usb's address). The
-# Settings pages' browser tests (qt/shell2/sysext60_t.js, usbprint60_t.js) run with the others. Never the release key.
+# Settings pages' browser tests (qt/shell2/sysext60_t.js, extfile164_t.js: 1.6.4 Part 2's Install from a file…, usbprint60_t.js) run
+# with the others. Never the release key.
 name: System extensions check
 on:
   workflow_dispatch:
@@ -11,7 +12,8 @@ on:
     paths: ['iso/sys/rpk.c', 'iso/sys/root/usr/lib/rudolf/sysext', 'iso/sys/root/usr/lib/rudolf/usbprint', 'iso/sys/rudolf-print.c',
       'iso/sys/root/usr/lib/rudolf/selftest', 'iso/pkgtools/rpk-tool.py', 'iso/ext/**', 'iso/systools/mkext.sh', 'iso/systools/baseabi.sh',
       'iso/qt/host/sysext60_t.sh', 'iso/qt/host/extfile164_t.sh', 'iso/qt/host/extfile164_qemu.py', 'iso/initramfs/init', 'iso/boot/sb/loader/entries/**', 'iso/sys/rudolfd-fresh.inc', 'iso/qt/host/extrel163_t.sh', 'iso/qt/host/extupdate163_t.sh', 'iso/sys/rudolf-update.c', 'iso/sys/rudolf-updates.c', 'iso/qt/host/gpudrv163_t.sh', 'iso/qt/host/fixtures/gpuapi.c', 'iso/sys/root/usr/lib/rudolf/gpudriver', 'iso/qt/host/usbprint60_t.sh', 'iso/qt/host/fixtures/sysextapi.c', 'iso/qt/host/fixtures/printuri.c', '.github/workflows/sysext-check.yml',
-      'iso/sys/rudolfd.c', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd-webpw.inc', 'iso/sys/rudolfd-gpu.inc', 'iso/sys/rudolfd-game.inc', 'iso/qt/host/getgate163_t.sh', 'iso/qt/host/fixtures/apiroute.c']
+      'iso/sys/rudolfd.c', 'iso/sys/rudolfd-users.inc', 'iso/sys/rudolfd-webpw.inc', 'iso/sys/rudolfd-gpu.inc', 'iso/sys/rudolfd-game.inc', 'iso/qt/host/getgate163_t.sh', 'iso/qt/host/fixtures/apiroute.c',
+      'desktop/sysext60.js', 'iso/sys/apps/settings_upd.c', 'iso/qt/shell2/extfile164_t.js', 'iso/qt/shell2/sysext60_t.js']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -36,6 +38,19 @@ jobs:
         run: sudo sh iso/qt/host/usbprint60_t.sh   # (as root: its stand-in ipp-usb is never the runner's user's process)
       - name: "extfile164_t.sh (1.6.4 Part 2: an extension from a file: rpk sysext-look, rpk ext add, rudolfd's sysext/file)"
         run: sudo sh iso/qt/host/extfile164_t.sh
+  page:
+    # 1.6.4 Part 2: Settings › Update and recovery › System extensions on the page, with a stand-in rudolfd (its Install from a
+    # file…: a refused file, a good one shown, Install with the administrator's password, a standard account and Guest, Cancel)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Chromium (Playwright's)
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The row as 1.6.0 built it
+        run: node iso/qt/shell2/sysext60_t.js
+      - name: "Install from a file… (extfile164_t.js)"
+        run: node iso/qt/shell2/extfile164_t.js
   qemu:
     # 1.6.4 Part 2: the newest release's own kernel (its squashfs, loop devices and overlayfs) with a BusyBox stand-in for the
     # base, a real ext4 data drive kept between five starts, extensions signed with a throwaway key made in the check
