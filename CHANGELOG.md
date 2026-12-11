@@ -14,6 +14,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Tests: the release build's check of root's helper programs knows disktpm (the TPM's PIN, 1.6.4 Part 4 item 5): built by both,
+  root's 0700, run by drives-home only, its source (rudolf-unlock.c) in what rebuilds the base layer.
 - DVD playback's build (libdvdcss with TinyCC): **once the source is unpacked, the build can start TinyCC alone.** In the release
   tar and /bin/sh are one program (busybox's), so the right to start tar let the confined build start a shell; a second
   Landlock layer now leaves only TinyCC, and the build's self-test checks the shell and tar are refused.
