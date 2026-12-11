@@ -211,7 +211,10 @@ static int dfx_why(int rc, char *why, size_t wn)
 	if (rc == DFX_ERR_NO_CREDS) { snprintf(why, wn, "This security key is not one of this account's keys."); return 403; }
 	if (rc == DFX_ERR_ACTION_TIMEOUT || rc == DFX_ERR_USER_TIMEOUT) { snprintf(why, wn, "The security key was not touched in time."); return 408; }
 	if (rc == DFX_ERR_PIN_REQUIRED || rc == DFX_ERR_UNSUPPORTED_OPT) { snprintf(why, wn, "This security key asks for its PIN for everything (\"always verify\"): turn that off with its maker's tool to use it here."); return 409; }
-	if (rc == DFX_ERR_PIN_BLOCKED || rc == DFX_ERR_PIN_AUTH_BLOCKED) { snprintf(why, wn, "The security key's PIN is blocked: reset the key with its maker's tool."); return 403; }
+	/* (1.6.4 Part 7, found with a CanoKey in QEMU) three wrong PINs in a row block the PIN only until the key is plugged in
+	   again (CTAP2's PIN_AUTH_BLOCKED, its retries kept); a reset, which wipes the key, is for PIN_BLOCKED alone */
+	if (rc == DFX_ERR_PIN_AUTH_BLOCKED) { snprintf(why, wn, "Three wrong PINs in a row: unplug the security key, plug it in again, and type its PIN once more."); return 403; }
+	if (rc == DFX_ERR_PIN_BLOCKED) { snprintf(why, wn, "The security key's PIN is blocked: reset the key with its maker's tool."); return 403; }
 	snprintf(why, wn, "The security key did not answer as expected (%s).", FX.fido_strerr ? FX.fido_strerr(rc) : "?"); return 502;
 }
 /* a touch of any of R's keys within WAIT seconds (0: only when one is plugged in now): 0, the key's index in *which, its

@@ -11,7 +11,8 @@
 #      volume keys change the volume with the shell's indicator; Ctrl+Alt+Del's Task Manager above every window; the brightness's
 #      indicator from the event. (1.6.3 Part 3: on Native that Task Manager is the shell's own program, rudolf-taskmgr, framed like any
 #      other window, so it is closed as a person closes the window in front, Alt+F4 (keybeh_t.js's key), and the shell's list of windows
-#      must have no Task Manager again before the next round)
+#      must have no Task Manager again before the next round. 1.6.4: B5 reads `ontop taskmgr`, and the shell's state file left a native
+#      window unnamed there ("ontop -"): rudolf-native.c now names it as its client line does, so the case reads what it asks)
 #   3. Native's quick settings: each tile with two app windows open: the windows' pages, the shell's state, the X screen's gamma
 #      (Night light, High contrast: xrandr), Lock over every window, Power's choices
 #   python3 k160_t.py REL-DIR    (SB_PARTS, QEMU, QEMU_ACCEL as for t160; root)
