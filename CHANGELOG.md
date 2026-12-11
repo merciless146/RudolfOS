@@ -14,6 +14,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Fixed: the check of the native desktop's keys (the power key, the volume keys, Ctrl+Alt+Del, quick settings) closes Task
+  Manager's own window again, as a person does with Alt+F4, and so runs to its end: Task Manager has been the shell's own program
+  since 1.6.3 Part 3, and the check still closed it as a page of the desktop, which no longer exists. Nothing changes on the desktop. The shell's own state file (the tests' view) named no window on its
+  `ontop` line when that window is a native program's (it named the page's apps and the Linux apps only), so Ctrl+Alt+Del's Task
+  Manager read `ontop -` while it was above every window: it is named now, as the same file's `client` line names it.
 - The Vivobook check (`vivo-qemu-check`) follows the native Settings' own window, which 1.6.3 Part 3 made a program of its
   own: it opens Settings at Display Properties, clicks that window's own background button, and times the click inside the
   computer (`iso/qt/host/fixtures/xclick.c`, built with the window watcher), so the 300 ms limit is still measured from the

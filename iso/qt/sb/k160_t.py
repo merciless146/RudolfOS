@@ -9,7 +9,10 @@
 #   2. Native: with the desktop, an app's window (Notepad, Calculator open) and Oracle in front: the power key's dialog at once (within
 #      3 s), drawn by the shell above every window, once; never left for a page (rudolfd's events file empty, no page's .rmodal); the
 #      volume keys change the volume with the shell's indicator; Ctrl+Alt+Del's Task Manager above every window; the brightness's
-#      indicator from the event
+#      indicator from the event. (1.6.3 Part 3: on Native that Task Manager is the shell's own program, rudolf-taskmgr, framed like any
+#      other window, so it is closed as a person closes the window in front, Alt+F4 (keybeh_t.js's key), and the shell's list of windows
+#      must have no Task Manager again before the next round. 1.6.4: B5 reads `ontop taskmgr`, and the shell's state file left a native
+#      window unnamed there ("ontop -"): rudolf-native.c now names it as its client line does, so the case reads what it asks)
 #   3. Native's quick settings: each tile with two app windows open: the windows' pages, the shell's state, the X screen's gamma
 #      (Night light, High contrast: xrandr), Lock over every window, Power's choices
 #   python3 k160_t.py REL-DIR    (SB_PARTS, QEMU, QEMU_ACCEL as for t160; root)
@@ -194,7 +197,13 @@ try:
             if re.search(r'^client .* focus=1 app=taskmgr ', st, re.M) and re.search(r'^ontop taskmgr$', st, re.M): tm = True; break
         ok(f'B5. Native, {fn} in front: Ctrl+Alt+Del opens Task Manager in front, above every window', tm, [l for l in st.split('\n') if l.startswith(('client', 'ontop'))])
         vm.shot(f'nat-taskmgr-{fn.split()[-1]}')
-        tev('taskmgr', "(()=>{window.__oneAppClose();return 1})()", 10); time.sleep(4)
+        # (1.6.3 Part 3: no page of Task Manager is there to close (a tev('taskmgr') answers NO WINDOW); its own window goes as a person
+        #  closes the window in front, Alt+F4, and the shell's state must have no Task Manager again before the next round)
+        g.q.key('alt', 'f4'); closed = False
+        for _ in range(20):
+            time.sleep(1); st = state()
+            if not re.search(r'^client .* app=taskmgr ', st, re.M): closed = True; break
+        ok(f'B5b. Native, {fn} in front: Alt+F4 closes Task Manager\'s own window, as Standard\'s', closed, [l for l in st.split('\n') if l.startswith(('client', 'ontop'))])
     # a while later: nothing shows the power dialog again (the old bug: Oracle drew it minutes later)
     time.sleep(60); st = state(); ok('B6. a minute later no window shows the power dialog again', st_get(st, 'power') == '0' and tev('notepad', "document.querySelectorAll('.rmodal').length") == '0', st_get(st, 'power'))
     # ------------------------------------------------------------------ 3. quick settings with two app windows open
