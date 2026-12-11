@@ -65,13 +65,15 @@ function devPanel(c) {
     const uns = un ? (un.length ? `<table class='dvt dvun' style='width:100%;border-collapse:collapse'>${un.map(v => `<tr><td style='width:28px'>${DEV_ICON[v.kind] || '🧩'}</td><td><b>${devEsc(v.name)}</b><br><small>${devEsc(v.kind)} · ${devEsc(DEV_BUS[v.bus] || v.bus)} ${devEsc(v.id)} · <span style="color:#b45309">no driver yet</span></small></td><td></td></tr>`).join('')}</table>`
       : `<div class='msg dvun'>Every device in this computer has a driver.</div>`) : '';
     box.innerHTML = sec('Drives and SD cards', drives) + sec('USB devices', usb) + (typeof tbSection == 'function' ? tbSection(tb) : '') + sec('Keyboards, mice and touchpads', inp) + (typeof discAutoSec == 'function' ? discAutoSec() : '')
-      + (un ? `<h4 style='margin:12px 0 4px'>Not supported yet</h4><p class='msg' style='margin:0 0 4px'>Parts of this computer that Rudolf OS has no driver for yet. Report a problem (Settings › Security) includes this list, so it can be added.</p>` + uns : '');
+      + (un ? `<h4 style='margin:12px 0 4px'>Not supported yet</h4><p class='msg' style='margin:0 0 4px'>Parts of this computer that Rudolf OS has no driver for yet. Report a problem (Settings › Security) includes this list, so it can be added.</p>` + uns : '')
+      + (typeof fwGuardSec == 'function' ? fwGuardSec() : '');   /* (1.6.4 Part 13, item 3: Start-up and Recovery, fwguard164.js) */
     box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const v = d.drives.find(x => x.dev == b.dataset.open); v && devOpenDrive(v) });
     box.querySelectorAll('[data-eject]').forEach(b => b.onclick = async () => { b.disabled = true; try { await rdPost('eject?dev=' + b.dataset.eject); setTimeout(draw, 800) } catch (e) { b.disabled = false; notify('Eject', e.message, {kind: 'error'}) } });
     if (typeof tbWire == 'function') tbWire(box, draw);
     if (typeof discAutoWire == 'function') discAutoWire(box);   /* (1.6.4 Part 18, item 3: Settings › Devices › AutoPlay) */
     /* (the page is drawn after Settings' search has looked at it: AutoPlay's rows are given to it again, so they can be found) */
     if (typeof discAutoSec == 'function' && typeof ssHarvest == 'function') try { ssHarvest('devs', box) } catch (e) {}
+    if (typeof fwGuardLoad == 'function') fwGuardLoad(box);
     box.querySelectorAll('[data-mouse]').forEach(b => b.onclick = () => { const W = c.closest('.win'); const n = W && W.querySelector(".sn div[data-k='mouse']"); n && n.click() });
   };
   c.querySelector('.dvr').onclick = draw;

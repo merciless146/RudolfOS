@@ -916,6 +916,30 @@ async function checkDevs() {
     ok('Dv4. 📠 Open Scan: the Scan app asked of the shell', /open scan/.test(acts()), lines('act').slice(-3)) }
   { const bd = rect('body'); xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300}`); for (let i = 0; i < 30; i++) xdo('click 4'); await wait(500); await scrollTo('dvmouse1'); click(rect('dvmouse1')); await until(() => line('page') == 'mouse', 3000);
     ok('Dv5. The touchpad\'s Settings: Mouse and touchpad', line('page') == 'mouse', line('page')) }
+  // (1.6.4 Part 13, item 3) Start-up and Recovery, from GET fw/guard; the stand-in's answer is D/fwguard (same_rd.py)
+  const fw = o => fs.writeFileSync(path.join(D, 'fwguard'), JSON.stringify(Object.assign({ok: true, uefi: true, secureboot: 'on', mok: true,
+    firmware: {vendor: 'ASUS', version: '311', date: '01/01/2026', esrt: ''}, recovery: 'official',
+    guard: {ok: true, safe: true, lists: {}, files: [{name: 'shim.efi', revoked: false}, {name: 'recovery.efi', revoked: false}]}, update: null}, o || {})));
+  const fwCase = async (name, o, want, extra) => { natStop(); fw(o); natStart('devs', extra); await until(() => rect('body') && line('page') == 'devs', 20000); await wait(1800);
+    const acts = lines('act').join('\n'); ok(name, want.every(w => acts.includes(w)), acts.split('\n').filter(x => /fwguard|fw\/guard/.test(x)).slice(-6)) };
+  { mark = c0(); await fwCase('Dv6. Start-up and Recovery: its lines (Secure Boot on, the key enrolled, Recovery official, the files not revoked)',
+      {}, ['fwguard sb=on mok=enrolled recovery=official update=0', 'fwguard files=not revoked']);
+    ok('...asked of rudolfd: GET fw/guard', since().includes('GET fw/guard'), since()) }
+  await fwCase('Dv7. Secure Boot off: said, as rudolfd says it', {secureboot: 'off'}, ['fwguard sb=off']);
+  await fwCase('...and in Setup Mode', {secureboot: 'setup'}, ['fwguard sb=setup']);
+  await fwCase('Dv8. Rudolf OS\'s key gone: said (mok gone)', {mok: false}, ['fwguard sb=on mok=gone recovery=official update=0']);
+  await fwCase('Dv9. A start-up file the firmware\'s lists revoke: which one, and why', {guard: {ok: true, safe: false, lists: {}, files: [{name: 'shim.efi', revoked: true, why: ['its Authenticode SHA-256 is in the dbx']}]}},
+    ['fwguard files=revoked', 'fwguard revoked shim.efi its Authenticode SHA-256 is in the dbx']);
+  await fwCase('Dv10. A list that cannot be read: "cannot tell", never safe', {guard: {ok: true, safe: false, lists: {}, files: [{name: 'shim.efi', revoked: false}]}}, ['fwguard files=cannot tell']);
+  await fwCase('Dv11. The first start after a firmware update: the lines it found and did', {update: {at: 1765350000, from: 'ASUS 311 (01/01/2026)', to: 'ASUS 320 (02/02/2026)', lines: ['Put Rudolf OS\'s entry back in the firmware\'s boot order.']}},
+    ['fwguard sb=on mok=enrolled recovery=official update=1']);
+  { const f = path.join(D, 'DBXUpdate.bin'); fs.writeFileSync(f, Buffer.alloc(6000, 3));
+    fs.writeFileSync(path.join(D, 'fwcheck'), JSON.stringify({ok: true, kind: 'dbx', allowed: true, why: 'Rudolf OS, its boot menu and Recovery would still start after this update: nothing they start through is in it.', guard: null}));
+    await fwCase('Dv12. Check an update file…: rudolfd\'s why said (allowed)', {}, ['fwguard sb=on'], {RUDOLF_SET_PICK: f});
+    await scrollTo('fwgc'); click(rect('fwgc')); await until(() => /fwguard check kind/.test(lines('act').join('\n')), 6000);
+    const acts = lines('act').join('\n');
+    ok('...the request, its kind and its body', /POST \/api\/fw\/guard\/check dbx 200/.test(acts) && fs.readFileSync(path.join(D, 'fwcheck-kind'), 'utf8') == 'dbx' && fs.statSync(path.join(D, 'fwcheck-body')).size == 6000, acts.split('\n').filter(x => /fwguard|fw\/guard/.test(x)).slice(-6));
+    ok('...and what the page shows: "Allowed: <why>"', /fwguard check kind=dbx allowed=1/.test(acts), acts.split('\n').filter(x => /fwguard/.test(x)).slice(-4)) }
   natStop();
 }
 // ---- the memory at idle with a page open (System: Display is not native yet), against the web one's
@@ -968,6 +992,16 @@ async function checkApps() {
     ok('Ap8. A note\'s ✕: ai/know/notes?set=1 with the other note alone', body('ai_know_notes') == 'My printer is the one in the study.\n', body('ai_know_notes')) }
   { await scrollTo('ph0'); click(rect('ph0')); await until(() => /browser https:\/\/voice\.google\.com\//.test(acts()), 3000);
     ok('Ap10. Google Voice\'s Open in Oracle: the shell asked (browser https://voice.google.com/)', /browser https:\/\/voice\.google\.com\//.test(acts()), lines('act').slice(-3)) }
+  // (1.6.4 Part 9, item 6) Windows programs' folders: Notepad++ (a launcher Wine made) and the folder given to it; Remove and the switch here,
+  // Add a folder… the page's own chooser and question in a page of one action
+  { const NP = 'u-77696e652f50726f6772616d732f4e6f74657061642b2b2f4e6f74657061642b2b'; try { fs.unlinkSync(path.join(D, 'body-debian_winefolder')) } catch (e) {}
+    mark = c0(); await scrollTo('wfr0_0'); click(rect('wfr0_0')); await until(() => body('debian_winefolder') != null, 3000);
+    ok('Ap11. Windows programs\' folders, Remove: debian/winefolder?do=remove with the program\'s id and the folder as Linux names it; the list read again',
+      body('debian_winefolder') == `do=remove&id=${NP}&path=%2Fhome%2Frudolf%2FDocuments%2FNotepad%2B%2B%20notes` && /POST debian\/winefolders/.test(since()), [body('debian_winefolder'), since()]);
+    const a0 = lines('act').length; await scrollTo('wfa0'); click(rect('wfa0')); await until(() => /storgo wfadd/.test(acts()), 3000);
+    ok('Ap12. Add a folder…: the page\'s chooser and question opened (storgo wfadd ID), nothing posted here', lines('act').slice(a0).some(x => x.includes('storgo wfadd ' + NP)) && !/do=add/.test(since()), [lines('act').slice(a0), since()]);
+    fs.unlinkSync(path.join(D, 'body-debian_winefolder')); await scrollTo('wfon'); click(rect('wfon')); await until(() => body('debian_winefolder') != null, 3000);
+    ok('Ap13. Keep each Windows program to its own folders, unticked: debian/winefolder?do=off', body('debian_winefolder') == 'do=off', body('debian_winefolder')) }
   natStop();
 }
 // (1.6.3 Part 3, PR 7b) Storage and backup: what each part asks of the shell or rudolfd, or saves, as the page does

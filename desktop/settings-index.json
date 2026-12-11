@@ -381,6 +381,7 @@
 ["Development link","",1],
 ["Developer tools","",1],
 ["Show developer tools in the Start menu (Developer Console)","Developer tools"],
+["Developer tools for websites (Inspect in Oracle: F12, Ctrl+Shift+I)","Developer tools"],
 ["Blitzen › Developer","",1],
 ["Your repository","Blitzen › Developer"],
 ["Its main branch","Blitzen › Developer"],

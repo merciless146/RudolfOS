@@ -20,7 +20,13 @@
 	"  /* the top frame's site: its origin is the last of the frame's ancestors' (an iframe of another site cannot read top's address) */\n" \
 	"  const topSite = (W) => { let o = ''; try { const a = W.location.ancestorOrigins; o = a && a.length ? a[a.length - 1] : W.origin } catch (e) { o = '' }\n" \
 	"    if (!o || o === 'null') return 'null'; try { return siteOf(new URL(o).hostname.toLowerCase()) } catch (e) { return 'null' } };\n" \
-	"  if (c && c.K) { const W = G || self; c = {m: c.m, k: hex(H(c.K + '|' + topSite(W))) + hex(H(topSite(W) + '|' + c.K)), rtc: c.rtc}; if (!G) return c }\n" \
+	"  /* (item 5) the account's setting, given with the window's key (never to the page): d the mode for every site (std, strict or\n" \
+	"     off), off the sites set to Off (registrable domains); worked out here for the top frame's site, so the page gets only {m, k}:\n" \
+	"     Off is nothing at all (no key either), and a Tor window's mode is never changed by it */\n" \
+	"  if (c && c.K) { const W = G || self, ts = topSite(W); let m = c.m;\n" \
+	"    if (m !== 'tor') { const off = Array.isArray(c.off) && c.off.some((x) => siteOf(String(x).toLowerCase()) === ts);\n" \
+	"      m = off || c.d === 'off' ? 'off' : c.d === 'strict' ? 'strict' : m }\n" \
+	"    c = m === 'off' ? {m} : {m, k: hex(H(c.K + '|' + ts)) + hex(H(ts + '|' + c.K)), rtc: c.rtc}; if (!G) return c }\n" \
 	"  if (!G || !c || !c.m || c.m === 'off') return c;\n" \
 	"  const M = c.m, TOR = M === 'tor', BLANK = TOR || M === 'strict', K = String(c.k || 'tor');\n" \
 	"  /* a generator for one purpose: the same numbers for the same site, purpose and input */\n" \
@@ -117,6 +123,48 @@
 	"  wrapM(MDP, 'getUserMedia', function (a, o) { return o.apply(this, a).then((s) => { given = true; return s }) });\n" \
 	"  const MIP = P('MediaDeviceInfo'); wrapG(MIP, 'label', function (o) { const l = o.call(this); return given ? l : '' });\n" \
 	"  wrapM(MIP, 'toJSON', function (a, o) { const j = o.apply(this, a); if (!given && j && typeof j == 'object') j.label = ''; return j });\n" \
+	"\n" \
+	"  /* ---- Strict: the fonts a page can find, limited to Rudolf OS's own bundled set (the same on every Rudolf OS: DejaVu, Liberation,\n" \
+	"     Noto, FreeSans and FreeSerif, Twemoji) and the page's own web fonts; any other family a page names (the fonts an account or a\n" \
+	"     program installed) is asked for as one that is not there. Reached: a canvas's font (measureText), an element's style (fontFamily,\n" \
+	"     font, setProperty, cssText, the style attribute and property), a style sheet's insertRule and replace, document.fonts' check and\n" \
+	"     load, and a FontFace's local() sources. Not reached (written in the plan): style sheets and style attributes in the page's HTML\n" \
+	"     and its <style> elements' text, which CSS alone measures. */\n" \
+	"  if (M === 'strict') {\n" \
+	"    const GEN = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-(serif|sans-serif|monospace|rounded)|emoji|math|fangsong|inherit|initial|unset|revert|revert-layer|-webkit-[a-z-]+|var\\(.*)$/;\n" \
+	"    const OWN = /^(dejavu|liberation|noto|freesans|freeserif|free (sans|serif)|twemoji)( |$)/;\n" \
+	"    const nm = (f) => String(f).trim().replace(/^(['\"])(.*)\\1$/, '$2').replace(/\\\\(.)/g, '$1').replace(/\\s+/g, ' ').toLowerCase();\n" \
+	"    const okN = (n) => !n || GEN.test(n) || OWN.test(n);\n" \
+	"    const webF = () => { const w = new Set(); try { const fs = G.document ? G.document.fonts : G.fonts; if (fs) fs.forEach((x) => w.add(nm(x.family))) } catch (e) {} return w };\n" \
+	"    const split = (v) => { const o = []; let cur = '', q = '';\n" \
+	"      for (const ch of v) { if (q) { cur += ch; if (ch === q) q = '' } else if (ch === '\"' || ch === \"'\") { q = ch; cur += ch } else if (ch === ',') { o.push(cur); cur = '' } else cur += ch }\n" \
+	"      o.push(cur); return o };\n" \
+	"    const fam = (v) => { if (typeof v != 'string' || !v || /\\(/.test(v) && !/^\\s*var\\(/.test(v)) return v; let w = null;\n" \
+	"      return split(v).map((f) => { const n = nm(f); if (okN(n)) return f; w = w || webF(); return w.has(n) ? f : (/^\\s/.test(f) ? ' ' : '') + '\"rudolf-none\"' }).join(',') };\n" \
+	"    const SZ = /^(.*?(?:^|\\s)(?:[\\d.]+(?:px|pt|pc|in|cm|mm|q|em|rem|ex|ch|lh|vw|vh|vmin|vmax|%)|xx-small|x-small|small|medium|large|x-large|xx-large|xxx-large|larger|smaller)(?:\\s*\\/\\s*\\S+)?\\s+)(\\S.*)$/i;\n" \
+	"    const font = (v) => { if (typeof v != 'string') return v; const m = SZ.exec(v); return m ? m[1] + fam(m[2]) : v };\n" \
+	"    const decl = (v) => typeof v == 'string' && /font/i.test(v) ? v.replace(/(^|[;{\\s])(font-family|font)(\\s*:\\s*)([^;!}]*)/gi, (a, p, n, s, x) => p + n + s + (n.toLowerCase() === 'font' ? font(x) : fam(x))) : v;\n" \
+	"    const wrapS = (P, name, f) => { const d = P && gd(P, name); if (!d || typeof d.set != 'function') return; const o = d.set;\n" \
+	"      const w = gd({set [name](v) { o.call(this, f(v)) }}, name).set; mask(w, 'set ' + name);\n" \
+	"      dp(P, name, {get: d.get, set: w, enumerable: d.enumerable, configurable: d.configurable}) };\n" \
+	"    for (const n of ['CanvasRenderingContext2D', 'OffscreenCanvasRenderingContext2D']) wrapS(P(n), 'font', font);\n" \
+	"    const SD = P('CSSStyleDeclaration');\n" \
+	"    if (SD) { wrapS(SD, 'fontFamily', fam); wrapS(SD, 'font-family', fam); wrapS(SD, 'font', font); wrapS(SD, 'cssText', decl);\n" \
+	"      wrapM(SD, 'setProperty', function (a, o) { const n = String(a[0]).trim().toLowerCase(); if (a.length > 1 && (n === 'font-family' || n === 'font')) { a = a.slice(); a[1] = n === 'font' ? font(String(a[1])) : fam(String(a[1])) } return o.apply(this, a) }) }\n" \
+	"    for (const n of ['HTMLElement', 'SVGElement', 'MathMLElement']) wrapS(P(n), 'style', decl);\n" \
+	"    const EP = P('Element');\n" \
+	"    wrapM(EP, 'setAttribute', function (a, o) { if (a.length > 1 && String(a[0]).toLowerCase() === 'style' && typeof a[1] == 'string') { a = a.slice(); a[1] = decl(a[1]) } return o.apply(this, a) });\n" \
+	"    wrapM(EP, 'setAttributeNS', function (a, o) { if (a.length > 2 && !a[0] && String(a[1]).toLowerCase() === 'style' && typeof a[2] == 'string') { a = a.slice(); a[2] = decl(a[2]) } return o.apply(this, a) });\n" \
+	"    const SS = P('CSSStyleSheet');\n" \
+	"    for (const n of ['insertRule', 'replace', 'replaceSync']) wrapM(SS, n, function (a, o) { if (typeof a[0] == 'string') { a = a.slice(); a[0] = decl(a[0]) } return o.apply(this, a) });\n" \
+	"    for (const n of ['check', 'load']) wrapM(P('FontFaceSet'), n, function (a, o) { if (typeof a[0] == 'string') { a = a.slice(); a[0] = font(a[0]) } return o.apply(this, a) });\n" \
+	"    const OF = G.FontFace;\n" \
+	"    if (typeof OF == 'function' && !NAT.has(OF)) { const loc = (v) => typeof v == 'string' ? v.replace(/local\\(\\s*(['\"]?)([^'\")]*)\\1\\s*\\)/gi, (a, q, n) => okN(nm(n)) ? a : 'local(\"rudolf-none\")') : v;\n" \
+	"      const RF = {FontFace: function (...a) { if (!new.target) return OF.apply(this, a); if (a.length > 1) { a = a.slice(); a[1] = loc(a[1]) } return Reflect.construct(OF, a, new.target) }}.FontFace;\n" \
+	"      RF.prototype = OF.prototype; dp(RF, 'length', {value: OF.length}); mask(RF, 'FontFace');\n" \
+	"      try { O.setPrototypeOf(RF, O.getPrototypeOf(OF)); dp(OF.prototype, 'constructor', {value: RF, writable: true, configurable: true, enumerable: false}) } catch (e) {}\n" \
+	"      dp(G, 'FontFace', {value: RF, writable: true, configurable: true, enumerable: false}) }\n" \
+	"  }\n" \
 	"\n" \
 	"  /* ---- Tor windows: the screen is the window (letterboxed by the shell to steps of 200 x 100), at 0, 0 */\n" \
 	"  if (TOR && G.document) { const SP = P('Screen'), iw = () => G.innerWidth, ih = () => G.innerHeight;\n" \

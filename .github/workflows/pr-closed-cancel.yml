@@ -16,7 +16,8 @@ on:
   pull_request:
     types: [closed]
 permissions:
-  actions: write
+  actions: write       # cancelling a run
+  pull-requests: read  # whether another open pull request still uses the same head branch
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -31,6 +32,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
           BR: ${{ github.event.pull_request.head.ref }}
         run: |
+          # (a branch a replacing copy still uses is kept: closing the pull request it replaced says nothing about the copy)
+          shared=$(gh api "repos/$GH_REPO/pulls?state=open&per_page=100" --paginate \
+                    --jq '.[] | select(.head.ref == "'"$BR"'") | .number' 2>/dev/null | head -1)
+          if [ -n "$shared" ]; then
+            echo "kept: #$shared is still open on $BR, so its runs are not cancelled" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           # (the branch's runs, a page at a time; each queued or running one is cancelled; one failure does not stop the rest)
           c=0; f=0
           for p in 1 2 3 4 5 6 7 8 9 10; do

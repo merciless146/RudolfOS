@@ -12,6 +12,10 @@ name: Discs check
 #   audio tracks played as WebM, a protected disc told, an audio CD's tracks bit for bit with CD-Text, the confinement, the
 #   drives helper's disc-read, rudolfd's discs/info, discs/link and /dsc/ stream); qemu: step g, the reader on the drive (as
 #   discread, confined, the same account and the same stream as from the image). The discs from discmedia164.sh.
+# 1.6.4 (Part 18, item 5): page: a protected DVD (CSS) in the Disc view (iso/qt/shell2/disc164prot_t.js), with a stand-in
+#   rudolfd answering discs/info with protected: true: the plain message, "Get it" naming the Library's package (and nothing
+#   else), the disc never played, a read that fails said in words. In disc164pg_t.js's case 21 as well, with the real reader's
+#   css.iso.
 # 1.6.4 (Part 18, item 4, step 2): page: the Media Player's Disc view in Chromium (iso/qt/shell2/disc164pg_t.js), playing what
 #   the reader built here makes from those discs, through a stand-in rudolfd with rudolfd-discs.inc's answers. Lite and Native
 #   (WebKit): iso/qt/webkit/disc164_ci.py, in the Lite engine check.
@@ -32,7 +36,7 @@ on:
       'desktop/disc64.js', 'desktop/base_v24.html', 'iso/qt/shell2/disc164pg_t.js', 'desktop/discau164.js', 'desktop/devices26.js',
       'desktop/setsearch59.js', 'desktop/settings-index.json', 'iso/qt/shell2/disc164ap_t.js',
       'desktop/files25.js', 'desktop/styles25.css',
-      'iso/qt/shell2/disc164fe_t.js', 'iso/qt/webkit/disc164_ci.py']
+      'iso/qt/shell2/disc164fe_t.js', 'iso/qt/webkit/disc164_ci.py', 'iso/qt/shell2/disc164prot_t.js']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -44,7 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev ffmpeg dvdauthor genisoimage >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev libdvdread-dev libdvdnav-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev ffmpeg dvdauthor genisoimage >/dev/null
       - name: devplug's discs on a stand-in /sys (discs164_t.sh)
         run: sh iso/qt/host/discs164_t.sh
       - name: The drives helper's disc-open and rudolfd's discs/toc (discopen164_t.sh, root)
@@ -63,7 +67,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Tools and Chromium (Playwright's)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev ffmpeg dvdauthor genisoimage >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq libdvdread-dev libdvdnav-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev ffmpeg dvdauthor genisoimage >/dev/null
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
       - name: "The Media Player's Disc view (disc164pg_t.js): a DVD's titles, chapters and sound tracks, an audio CD's tracks, played from the reader"
         run: node iso/qt/shell2/disc164pg_t.js
@@ -71,6 +75,8 @@ jobs:
         run: node iso/qt/shell2/disc164ap_t.js
       - name: "The drive in File Explorer (disc164fe_t.js): every disc kind, a data disc opened read-only, ⏏ Eject, no drive with rudolfd's why"
         run: node iso/qt/shell2/disc164fe_t.js
+      - name: "A protected DVD (disc164prot_t.js): the plain message, 'Get it' naming the Library's package only, never a blank window"
+        run: node iso/qt/shell2/disc164prot_t.js
 
   qemu:
     runs-on: ubuntu-24.04
@@ -80,7 +86,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs bzip2 genisoimage dvdauthor ffmpeg libdvdread-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev >/dev/null
+          sudo apt-get install -y -qq qemu-system-x86 ovmf e2fsprogs bzip2 genisoimage dvdauthor ffmpeg libdvdread-dev libdvdnav-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev >/dev/null
           [ -e /dev/kvm ] && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
           Q=$PWD/qemu-tree; mkdir -p $Q/build $Q/pc-bios; ln -s /usr/bin/qemu-system-x86_64 $Q/build/qemu-system-x86_64
           for f in /usr/share/qemu/*; do ln -sf "$(readlink -f "$f")" "$Q/pc-bios/$(basename "$f")"; done
@@ -96,8 +102,9 @@ jobs:
       - name: This tree's drives helper and the disc-open fixture (static, for the release's system), and the disc reader
         run: |
           cd iso && . systools/hardflags.sh && gcc -O2 -s -static -o ../media/drives sys/rudolf-drives.c 2>/dev/null && gcc -O2 -s -static -o ../media/discopen qt/host/fixtures/discopen.c
-          gcc -O2 $HARD -o ../media/discread sys/rudolf-discread.c $(pkg-config --cflags --libs dvdread libavformat libavcodec libavutil libswresample libavfilter)
+          gcc -O2 $HARD -o ../media/discread sys/rudolf-discread.c $(pkg-config --cflags --libs dvdnav dvdread libavformat libavcodec libavutil libswresample libavfilter)
           cp -L /usr/lib/x86_64-linux-gnu/libdvdread.so.8 ../media/libdvdread.so.8
+          cp -L /usr/lib/x86_64-linux-gnu/libdvdnav.so.4 ../media/libdvdnav.so.4
       - name: The release
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
@@ -107,7 +114,7 @@ jobs:
           if [ "$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')" = "$S" ]; then git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
           else git show origin/gh-pages:files/$S/manifest.txt > rel/manifest.txt; git show origin/gh-pages:files/$S/manifest.sig > rel/manifest.sig; fi
       - name: 'discs164_q.py (a DVD drive on SATA: recognized, a data CD and a DVD-Video, the eject button, disc-open, the confined reader)'
-        run: sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 iso/qt/host/discs164_q.py rel media/data.iso media/dvd.iso media/drives media/discopen media/discread media/libdvdread.so.8
+        run: sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 iso/qt/host/discs164_q.py rel media/data.iso media/dvd.iso media/drives media/discopen media/discread media/libdvdread.so.8 media/libdvdnav.so.4
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: discs164, retention-days: 7, path: "discs164.txt\nd164disc/qemu.log"}
