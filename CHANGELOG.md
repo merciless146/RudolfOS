@@ -19,6 +19,10 @@ Summary: Security hardening: every check run each week and before each beta, a p
   since 1.6.3 Part 3, and the check still closed it as a page of the desktop, which no longer exists. Nothing changes on the desktop. The shell's own state file (the tests' view) named no window on its
   `ontop` line when that window is a native program's (it named the page's apps and the Linux apps only), so Ctrl+Alt+Del's Task
   Manager read `ontop -` while it was above every window: it is named now, as the same file's `client` line names it.
+- **A push that cannot affect a check no longer starts it.** The 29 checks that a push to their own work branch starts
+  (cellular, menus, sign-in, the Wine ones and the rest) now name the same files their pull request already runs on, so
+  a rebuilt page or a CHANGELOG line pushed to that branch starts nothing; the 13 checks whose test loads the built page
+  say so beside their paths and keep it.
 - New: **AutoPlay: a disc going in is recognized, and the app that fits it is offered** (1.6.4 Part 18, item 3; the HP
   desktop's report). A DVD-Video (its VIDEO_TS) and an audio CD (its CD-DA tracks) are told by their kind, and a disc with
   files is looked at one folder deep and told as a disc of pictures, of music, of videos or another data disc. A prompt then

@@ -4,6 +4,7 @@
 name: QR check
 on:
   workflow_dispatch:
+  # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
     paths: ['desktop/qr61.js', 'desktop/otp60.js', 'iso/www/index.html', 'iso/qt/shell2/qr61_t.py', 'iso/qt/webkit/qr61_ci.py',
       'iso/sys/rudolf-webkit.c', '.github/workflows/qr-check.yml']

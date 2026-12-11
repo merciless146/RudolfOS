@@ -11,6 +11,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['wine-old-prefix*']
+    paths: ['iso/sys/rudolfd-wineold.inc', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolfd-users.inc', 'desktop/wineold62.js', 'desktop/linux26.js', 'desktop/term26.js', 'desktop/sec50.js', 'desktop/oneapp59.js', 'iso/qt/host/wineold162_t.sh', 'iso/qt/host/fixtures/wineoldapi.c', 'iso/qt/host/fixtures/debreport.c', 'iso/qt/shell2/wineold162_t.js', '.github/workflows/wineold-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     paths: ['iso/sys/rudolfd-wineold.inc', 'iso/sys/rudolf-debian.c', 'iso/sys/rudolfd-users.inc', 'desktop/wineold62.js', 'desktop/linux26.js',
       'desktop/term26.js', 'desktop/sec50.js', 'desktop/oneapp59.js', 'iso/qt/host/wineold162_t.sh', 'iso/qt/host/fixtures/wineoldapi.c',

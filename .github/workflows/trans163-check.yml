@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['fixes163-transitions']
+    paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/native59_t.sh', 'iso/sys/litepoint.h', 'iso/qt/native/trans163_t.js', 'iso/qt/native/trans163_an.py', 'iso/qt/native/same_t.sh', 'iso/qt/host/fixtures/xkeys.py', '.github/workflows/trans163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     paths: ['iso/sys/rudolf-native.c', 'iso/qt/host/native59_t.sh', 'iso/sys/litepoint.h', 'iso/qt/native/trans163_t.js', 'iso/qt/native/trans163_an.py', 'iso/qt/native/same_t.sh', 'iso/qt/host/fixtures/xkeys.py', '.github/workflows/trans163-check.yml']
 permissions: {contents: read}

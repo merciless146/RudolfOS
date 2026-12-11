@@ -3,6 +3,7 @@
 name: Oracle account check
 on:
   workflow_dispatch:
+  # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
     paths: ['desktop/tabs26.js', 'desktop/core25.js', 'desktop/oracle58.js', 'desktop/private59.js', 'iso/www/index.html',
       'iso/qt/shell2/oraacct60_t.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c', 'iso/sys/rudolf-launch.c', '.github/workflows/oracle-account-check.yml']

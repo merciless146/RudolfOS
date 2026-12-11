@@ -3,6 +3,7 @@
 name: Smart card check
 on:
   workflow_dispatch:
+  # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
     paths: ['iso/sys/root/usr/lib/rudolf/smartcard', 'iso/sys/rudolfd-smartcard.inc', 'desktop/sc60.js', 'iso/www/index.html',
       'iso/qt/host/smartcard60_t.sh', 'iso/qt/host/mkscpki.py', 'iso/qt/shell2/sc60_t.js', '.github/workflows/smartcard-check.yml']
