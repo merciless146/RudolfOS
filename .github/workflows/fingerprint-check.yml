@@ -6,12 +6,14 @@
 # address of this computer's by WebRTC, shown with a private address in a network namespace (iso/qt/fp/fp164_rtc_t.sh, as root).
 # Items 3 and 4: the fingerprinting protection's one script (iso/shell/fp.js) alone (fp164_core_t.js) and in Oracle's real tabs (the real
 # shell) and Lite's (rudolf-webkit, with rudolf-fp.h, which mkfph.py --check finds made from fp.js): differs between sites, sessions and
-# windows, the same within one, a site's own strict policy, Tor windows uniform (fp164_report.py's checks).
+# windows, the same within one, a site's own strict policy, Tor windows uniform (fp164_report.py's checks). Item 5 (the account's
+# setting, the script's half): Strict's blanks and fonts, a site set to Off giving the real values, no page finding the setting, Tor
+# windows unchanged by it (fp164_t.sh's setting sessions, fp164_core_t.js) and the desktop's side (iso/qt/shell2/orafp64_t.js).
 # Nothing is published.
 name: Fingerprint check
 on:
   push:
-    paths: ['iso/qt/fp/**', 'iso/shell/**', 'iso/sys/rudolf-webkit.c', 'iso/sys/rudolf-fp.h', 'iso/sys/rudolf-launch.c', 'iso/systools/mkiwa.py', 'iso/systools/mkfph.py', 'iso/sys/root/usr/lib/rudolf/session', '.github/workflows/fingerprint-check.yml']
+    paths: ['iso/qt/fp/**', 'iso/shell/**', 'iso/sys/rudolf-webkit.c', 'iso/sys/rudolf-fp.h', 'iso/sys/rudolf-launch.c', 'iso/systools/mkiwa.py', 'iso/systools/mkfph.py', 'iso/sys/root/usr/lib/rudolf/session', 'desktop/orafp64.js', 'iso/qt/shell2/orafp64_t.js', '.github/workflows/fingerprint-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
@@ -33,6 +35,8 @@ jobs:
         run: |
           sh iso/qt/fp/fp164_t.sh $RUNNER_TEMP/fp
           cat $RUNNER_TEMP/fp/fp164.md >> $GITHUB_STEP_SUMMARY
+      - name: The setting (item 5) - fp.js's choice of a mode, shell.js's op fp, the desktop's side (orafp64.js)
+        run: node iso/qt/shell2/orafp64_t.js "$CHROME"
       - name: WebRTC gives no address of this computer's (item 2; a network namespace of its own)
         run: sudo env PATH="$PATH" CHROME="$CHROME" sh iso/qt/fp/fp164_rtc_t.sh
       - uses: actions/upload-artifact@v4
