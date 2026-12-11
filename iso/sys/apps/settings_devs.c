@@ -120,6 +120,90 @@ static char *when(double t)
 static void none_msg(void) { p_msg("None", 0); }
 /* (a button alone, mt px under the block before it) */
 static double btn1_lay(void *d, double x, double y, double w) { (void)w; p_place(d, x, y, 0, 0); return p_nat_h(d); }
+
+/* ================================================================== Start-up and Recovery (1.6.4 Part 13, item 3; fwguard164.js):
+   the firmware's own lists against the drive's start-up files now (GET fw/guard: Secure Boot, Rudolf OS's key, Recovery, the
+   files, and what the first start after a firmware update found), "cannot tell" never shown as safe, and "Check an update
+   file…" (POST fw/guard/check?kind=dbx|sbat, chosen by the file: .sbat or .txt is shim's SBAT level, anything else a dbx
+   list), which shows rudolfd's why: allowed, or refused and why */
+static RuiJ *FWG; static char *FWSAY;
+static char *fw_why(RuiJ *f)
+{
+	RuiJ *w = rui_jprop(f, "why"); GString *s = g_string_new(NULL);
+	if (rui_jtype(w) == 4) { for (int i = 0; i < rui_jlen(w); i++) { const char *x = rui_jsval(rui_jat(w, i)); if (x) g_string_append_printf(s, "%s%s", s->len ? "; " : "", x); } }
+	else { const char *x = rui_jstr(f, "why"); if (x) g_string_append(s, x); }
+	return g_string_free(s, FALSE);
+}
+static void fw_check(const char *fn)
+{
+	char *buf = NULL; gsize len = 0;
+	if (!g_file_get_contents(fn, &buf, &len, NULL)) { set_notify("Check an update file", "This file could not be read.", 1); return; }
+	const char *e = strrchr(fn, '.'); int sbat = e && (!g_ascii_strcasecmp(e, ".sbat") || !g_ascii_strcasecmp(e, ".txt"));
+	char path[200]; snprintf(path, sizeof path, "/api/fw/guard/check?kind=%s", sbat ? "sbat" : "dbx");
+	char *out = NULL; int c = rui_http("POST", path, buf, len, &out, NULL); g_free(buf);
+	set_note("POST /api/fw/guard/check %s %d", sbat ? "sbat" : "dbx", c);
+	RuiJ *j = out ? rui_jparse(out) : NULL; const char *why = j ? rui_jstr(j, "why") : NULL; int ok = j ? rui_jbool(j, "allowed") : 0;
+	g_free(FWSAY); FWSAY = g_strdup_printf("%s: %s", ok ? "Allowed" : "Refused", why && *why ? why : j && rui_jstr(j, "error") ? rui_jstr(j, "error") : c == 200 ? "" : c ? "the file could not be checked" : "rudolfd did not answer");   /* (as the page: rudolfd's own error) */
+	set_note("fwguard check kind=%s allowed=%d", sbat ? "sbat" : "dbx", ok);
+	rui_jfree(j); g_free(out); g_idle_add(later, NULL);
+}
+static void fw_pick(GtkButton *b, gpointer d)
+{
+	(void)b; (void)d;
+	GtkFileChooserNative *ch = gtk_file_chooser_native_new(rui_tr("Check an update file…"), GTK_WINDOW(SW->win), GTK_FILE_CHOOSER_ACTION_OPEN, rui_tr("Open"), rui_tr("Cancel"));
+	GtkFileFilter *ff = gtk_file_filter_new(); gtk_file_filter_add_pattern(ff, "*.bin"); gtk_file_filter_add_pattern(ff, "*.efiauth"); gtk_file_filter_add_pattern(ff, "*.efiauth2");
+	gtk_file_filter_add_pattern(ff, "*.dbx"); gtk_file_filter_add_pattern(ff, "*.sbat"); gtk_file_filter_add_pattern(ff, "*.txt"); gtk_file_filter_set_name(ff, rui_tr("An update file")); gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(ch), ff);
+	const char *tp = getenv("RUDOLF_SET_PICK");   /* (the tests: the file the chooser would give) */
+	char *fn = tp && *tp ? g_strdup(tp) : NULL;
+	if (!fn && gtk_native_dialog_run(GTK_NATIVE_DIALOG(ch)) == GTK_RESPONSE_ACCEPT) fn = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(ch));
+	g_object_unref(ch); if (!fn) return; fw_check(fn); g_free(fn);
+}
+static void fw_section(void)
+{
+	rui_jfree(FWG); FWG = rui_get("/api/fw/guard");
+	h4("Start-up and Recovery");
+	if (!FWG) { p_msg("The start-up check could not be read.", 0); return; }
+	const char *sb = set_jstr(FWG, "secureboot", "unknown"), *rv = set_jstr(FWG, "recovery", "unknown");
+	RuiJ *mok = rui_jprop(FWG, "mok"), *gd = rui_jprop(FWG, "guard"); DTab *t = dtab(0); GString *nt = g_string_new(NULL);
+	if (!rui_jbool(FWG, "uefi")) { drow(t, "🖥️", "UEFI firmware", "this computer started without it");
+		g_string_append(nt, "This computer did not start with UEFI firmware, so it has no Secure Boot and no revocation lists to read.\n"); }
+	else {
+		DRow *r = drow(t, "🔒", "Secure Boot", !strcmp(sb, "on") ? "on" : !strcmp(sb, "off") ? "off — turn it on in the firmware’s setup" : !strcmp(sb, "setup") ? "in Setup Mode (no platform key) — the firmware’s setup turns it on again" : "cannot tell");
+		r->warn_all = strcmp(sb, "on") != 0;
+		int mt = rui_jtype(mok), en = mt == 1 ? rui_jbool(FWG, "mok") : 0;
+		r = drow(t, "🔑", "Rudolf OS’s key", en ? "enrolled (shim’s list)" : mt == 1 ? "not enrolled" : "cannot tell"); r->warn_all = !en;
+		if (mt != 1) g_string_append(nt, "Rudolf OS’s key: cannot tell whether it is enrolled.\n");
+		else if (!en) g_string_append(nt, "Rudolf OS’s key is not enrolled: Settings › Security › Prepare Secure Boot, then MokManager at the next start.\n");
+		r = drow(t, "♻️", "Recovery", !strcmp(rv, "official") ? "the official one" : !strcmp(rv, "other") || !strcmp(rv, "missing") ? "not the official one" : "cannot tell");
+		r->warn_all = strcmp(rv, "official") != 0;
+		if (strcmp(rv, "official") != 0) g_string_append(nt, !strcmp(rv, "other") || !strcmp(rv, "missing")
+			? "Recovery on this drive is not the official one: Settings › Update and recovery › Put back the official start-up files.\n"
+			: "Recovery: cannot tell whether it is the official one.\n");
+		/* the drive's start-up files against the firmware's lists now; a revoked one and why, or that it cannot be told (never
+		   "safe": a list that could not be read is not known to spare anything) */
+		RuiJ *fl = rui_jprop(gd, "files"); int nrev = 0;
+		for (int i = 0; i < rui_jlen(fl); i++) { RuiJ *f = rui_jat(fl, i); if (!rui_jbool(f, "revoked")) continue; char *w = fw_why(f);
+			g_string_append_printf(nt, "%s is revoked at the next start%s%s\n", set_jstr(f, "name", "A start-up file"), *w ? ": " : ".", w);
+			set_note("fwguard revoked %s %s", set_jstr(f, "name", ""), w); g_free(w); nrev++; }
+		if (rui_jtype(gd) != 5) { r = drow(t, "🧾", "Start-up files", "cannot tell"); r->warn_all = 1; set_note("fwguard files=cannot tell");
+			g_string_append(nt, "The start-up files could not be checked: the check did not answer.\n"); }
+		else if (nrev) { char *c = nrev == 1 ? g_strdup("revoked") : g_strdup_printf("%d revoked", nrev); r = drow(t, "🧾", "Start-up files", c); g_free(c); r->warn_all = 1; set_note("fwguard files=revoked"); }
+		else if (!rui_jbool(gd, "ok") || !rui_jbool(gd, "safe")) { r = drow(t, "🧾", "Start-up files", "cannot tell"); r->warn_all = 1; set_note("fwguard files=cannot tell");
+			g_string_append(nt, "The start-up files cannot be told apart from a revoked one: a list could not be read.\n"); }
+		else { drow(t, "🧾", "Start-up files", "not revoked by the lists now"); set_note("fwguard files=not revoked"); }
+	}
+	dtab_done(t);
+	set_note("fwguard sb=%s mok=%s recovery=%s update=%d", sb, rui_jtype(mok) == 1 ? (rui_jbool(FWG, "mok") ? "enrolled" : "gone") : "unknown", rv, rui_jtype(rui_jprop(FWG, "update")) == 5);
+	p_msg_m("The start-up files are shim, MokManager, the boot menu, rudolf.efi and recovery.efi. A revocation that lists one of them is applied by the firmware at the next start, so it is found here first.", 0, 0, 4);
+	if (nt->len) { char **L = g_strsplit(nt->str, "\n", -1); for (int i = 0; L[i]; i++) if (*L[i]) p_msg_m(L[i], 0, 0, 4); g_strfreev(L); }
+	g_string_free(nt, TRUE);
+	RuiJ *u = rui_jprop(FWG, "update");
+	if (rui_jtype(u) == 5) { char *f = g_markup_escape_text(set_jstr(u, "from", "unknown"), -1), *o = g_markup_escape_text(set_jstr(u, "to", "unknown"), -1);   /* (the firmware's own words: escaped, as the page's devEsc) */
+		char *d = g_strdup_printf("\x03<b>After the firmware update:</b> %s → %s", f, o); g_free(f); g_free(o); p_msg_m(d, 0, 6, 2); g_free(d);
+		RuiJ *ls = rui_jprop(u, "lines"); for (int i = 0; i < rui_jlen(ls); i++) { const char *x = rui_jsval(rui_jat(ls, i)); if (!x) continue; char *l = g_strdup_printf("• %s", x); p_msg_m(l, 0, 0, 2); g_free(l); } }
+	GtkWidget *b = rui_button("Check an update file…", 0); g_signal_connect(b, "clicked", G_CALLBACK(fw_pick), NULL); p_put(b); p_label_named("fwgc", b); p_custom(btn1_lay, b, 4, 0);
+	p_msg_m(FWSAY ? FWSAY : "", 0, 0, 13);
+}
 void page_devs(void)
 {
 	rui_jfree(DEV); DEV = rui_get("/api/devices"); char nm[24];
@@ -167,6 +251,8 @@ void page_devs(void)
 						char *s = g_strdup_printf("%s · %s %s", set_jstr(v, "kind", ""), bn, set_jstr(v, "id", "")); DRow *r = drow(t, dev_icon(set_jstr(v, "kind", ""), "🧩"), set_jstr(v, "name", ""), s); r->warn = g_strdup(" · no driver yet"); g_free(s); }
 					dtab_done(t); } }
 			rui_jfree(un); }
+		/* (1.6.4 Part 13, item 3: Start-up and Recovery) */
+		fw_section();
 	}
 	/* (usbprint60.js: the printers plugged in by USB) */
 	{ RuiJ *L = rui_get("/api/print/usb"); if (L) { RuiJ *ps = rui_jprop(L, "printers"); h4("Printers plugged in by USB");
