@@ -134,6 +134,11 @@ Summary: Security hardening: every check run each week and before each beta, a p
   rudolf-launch over its private pipe (no debugging port). The shell marks the tab with a one-time word in its own
   world, which the page cannot touch; never a Tor window, the encrypted setting's windows, a sign-in window or the
   desktop's own page. With the switch off F12 in a website does nothing. Lite's half comes next.
+- Oracle: **Inspect on Lite** (docs/plan-1.6.4.md Part 6, item 2, Lite's half): the same switch, keys and menu item open
+  WebKit's own Web Inspector for that one tab, in a window of its own named for the page ("Web Inspector — ADDRESS"), closed
+  with its tab. rudolf-webkit turns developer extras on for that tab alone, only when asked, and off again when its tools
+  close; the desktop's own page never has them. Never Guest's tabs or a network's sign-in window; a page's own made-up F12 is
+  never taken for the person's.
 - Media Player: **a DVD's own menus** (1.6.4 Part 18, item 4, step 4; the HP desktop's report). A DVD with menus of its own now
   offers *☰ Disc menu* beside *Play*: the whole disc played from its start as a DVD player plays it (libdvdnav in the confined
   reader): its introduction, its menus, the titles they start and the menu again after them, all in one stream on the three
