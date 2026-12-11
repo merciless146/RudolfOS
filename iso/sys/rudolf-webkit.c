@@ -137,6 +137,7 @@ typedef struct tab {
 	cairo_region_t *vis;             /* NULL: nothing covers it */
 	int still, still_up, still_busy; guint still_timer, still_gen;   /* (1.6.1) covered: a still picture in the desktop (still_step) */
 	WebKitUserScript *fps;           /* (1.6.4 Part 17) its fingerprinting protection's script (fp_script), given again when the setting changes */
+	int insp;                        /* (1.6.4 Part 6) its developer tools have been asked for (insp_op): their signals are joined */
 } tab;
 static GHashTable *HOVER;   /* 1.6.1: a tab's last link address sent (tab* -> char*), so only changes are sent */
 static GHashTable *FINDS;   /* 1.6.1 (Part 10): a tab's find in page (tab* -> tfind*) */
@@ -165,6 +166,8 @@ static const char *PAGE_JS =
 	   preventDefault() stops WebKit's own context-menu signal, and that signal's hit test is where the link, the image and
 	   the selection (and the link's text) are read: on_tab_ctx below. */
 	/* 1.6.1 (Part 10): F9 shows the page's article in Oracle's reader mode (and back), before the page sees it */
+	/* 1.6.4 (docs/plan-1.6.4.md Part 6, item 2): F12 and Ctrl+Shift+I are Oracle's to allow or not (Inspect, inspect64.js), as the shell's */
+	"addEventListener('keydown',e=>{if(!e.isTrusted)return;const c=e.ctrlKey||e.metaKey;if((e.code=='F12'&&!c&&!e.altKey&&!e.shiftKey)||(c&&e.shiftKey&&!e.altKey&&e.code=='KeyI')){e.preventDefault();e.stopImmediatePropagation();say({k:'insp'})}},true);"
 	"addEventListener('keydown',e=>{if(e.isTrusted&&e.key=='F9'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();say({k:'f9'})}},true);"
 	"let done=false,mo=null;const go=()=>{if(done)return;done=true;if(mo)mo.disconnect();say({flash:location.href})};"
 	"const watch=()=>{if(document.querySelector(S))return go();mo=new MutationObserver(()=>{if(document.querySelector(S))go()});"
@@ -237,6 +240,7 @@ static void tab_free(gpointer p)
 	if (HOVER) g_hash_table_remove(HOVER, t);   /* (1.6.1) */
 	if (FINDS) g_hash_table_remove(FINDS, t);   /* (1.6.1: find in page) */
 	if (t->fps) webkit_user_script_unref(t->fps);   /* (1.6.4 Part 17) */
+	if (t->insp && t->view) webkit_web_inspector_close(webkit_web_view_get_inspector(WEBKIT_WEB_VIEW(t->view)));   /* (1.6.4 Part 6: its tools go with it) */
 	if (t->box) gtk_widget_destroy(t->box); g_free(t);
 }
 static void tabs_order(void)
@@ -350,7 +354,14 @@ static void on_tab_load(WebKitWebView *v, WebKitLoadEvent e, gpointer d)
 	else if (e == WEBKIT_LOAD_COMMITTED) { nav_state(t); if (DARK) webkit_web_view_run_javascript(v, DARK_ON, NULL, NULL, NULL); }
 	else if (e == WEBKIT_LOAD_FINISHED) { tabev(t, "load", "\"loading\":false"); nav_state(t); }
 }
-static void on_tab_uri(GObject *o, GParamSpec *p, gpointer d) { (void)o; (void)p; nav_state(d); }
+/* (1.6.4 Part 6) a tab's developer tools' window names the page they show (insp_window) */
+static void insp_title(WebKitWebView *v)
+{
+	GtkWidget *w = g_object_get_data(G_OBJECT(v), "rudolf-insp"); if (!w) return;
+	const char *u = webkit_web_view_get_uri(v); char *c = g_utf8_substring(u ? u : "", 0, 300), *ti = g_strdup_printf("Web Inspector \u2014 %s", c);
+	gtk_window_set_title(GTK_WINDOW(w), ti); g_free(ti); g_free(c);
+}
+static void on_tab_uri(GObject *o, GParamSpec *p, gpointer d) { (void)p; nav_state(d); insp_title(WEBKIT_WEB_VIEW(o)); }
 static void on_tab_title(GObject *o, GParamSpec *p, gpointer d)
 {
 	(void)p; GString *x = g_string_new("\"title\":"); const char *ti = webkit_web_view_get_title(WEBKIT_WEB_VIEW(o));
@@ -662,6 +673,68 @@ static void rd_sel_done(GObject *o, GAsyncResult *res, gpointer p)
 		GString *x = g_string_new(""); g_string_append_printf(x, "\"id\":%d,\"text\":", q->id); json_str(x, s ? s : "");
 		tabev(t, "sel", x->str); g_string_free(x, TRUE); g_free(s); }
 	if (v) g_object_unref(v); if (e) g_error_free(e); g_free(q);
+}
+/* ------------------------------------------------------------------ 1.6.4 (docs/plan-1.6.4.md Part 6, item 2): Inspect
+   Settings › Developer › "Developer tools for websites" (desktop/inspect64.js: the page asks only while it is on, never for Guest or a
+   Tor window): op inspect {tid, id} opens WebKit's own Web Inspector for that one tab, in a window of its own. The tab is the desktop's
+   own name for it (tid): no page can ask, since only the desktop page has rudolfShell's handler. Developer extras are turned on for
+   that tab's view alone, only now, and off again when its tools close; the desktop's own page (main()) and every other view keep them
+   off. Never Guest's tabs ("priv-g…", "priv-priv-g…") or a network's sign-in window ("priv-signin-…"), and only for a web page.
+   Lite has no Tor window of its own (a Tor window is Rudolf's Chromium on every engine, whose shell refuses), nor the encrypted
+   setting's separate windows: an account's encrypted websites are this process's tabs (op webdir), as Standard's in the page are,
+   and its tools load what they show through that tab's own context. Answer: tabev inspect {id, ok, why}, as the Chromium shell's. */
+static void insp_closed(WebKitWebInspector *in, gpointer v)
+{
+	(void)in; g_object_set(webkit_web_view_get_settings(WEBKIT_WEB_VIEW(v)), "enable-developer-extras", FALSE, NULL);
+	GtkWidget *w = g_object_steal_data(G_OBJECT(v), "rudolf-insp"); if (w) gtk_widget_destroy(w);
+}
+/* in a window of its own, never laid inside the tab (a shaped piece of the desktop's window): WebKit lays it there first when it
+   thinks it fits, and it is taken out at once, before anything is drawn (a high idle runs before GTK's redraw) */
+static gboolean insp_detach(gpointer in) { if (webkit_web_inspector_is_attached(in)) webkit_web_inspector_detach(in); return G_SOURCE_REMOVE; }
+static gboolean insp_attach(WebKitWebInspector *in, gpointer v)
+{
+	(void)v; g_idle_add_full(G_PRIORITY_HIGH_IDLE, insp_detach, g_object_ref(in), g_object_unref);
+	return FALSE;
+}
+static gboolean insp_delete(GtkWidget *w, GdkEvent *e, gpointer in) { (void)w; (void)e; webkit_web_inspector_close(in); return TRUE; }
+/* its window: named for the tab's page ("Web Inspector — ADDRESS", insp_title), closed with the tools (insp_closed) or its tab */
+static gboolean insp_window(WebKitWebInspector *in, gpointer v)
+{
+	GtkWidget *w = g_object_get_data(G_OBJECT(v), "rudolf-insp");
+	if (!w) {
+		w = gtk_window_new(GTK_WINDOW_TOPLEVEL); gtk_window_set_role(GTK_WINDOW(w), "rudolf-inspector");
+		gtk_window_set_default_size(GTK_WINDOW(w), 1000, 640);
+		gtk_container_add(GTK_CONTAINER(w), GTK_WIDGET(webkit_web_inspector_get_web_view(in)));
+		g_signal_connect_object(w, "delete-event", G_CALLBACK(insp_delete), in, 0);
+		g_object_set_data(G_OBJECT(v), "rudolf-insp", w); insp_title(WEBKIT_WEB_VIEW(v));
+	}
+	gtk_widget_show_all(w); gtk_window_present(GTK_WINDOW(w)); return TRUE;
+}
+static gboolean insp_front(WebKitWebInspector *in, gpointer v)
+{
+	(void)in; GtkWidget *w = g_object_get_data(G_OBJECT(v), "rudolf-insp"); if (!w) return FALSE;
+	gtk_window_present(GTK_WINDOW(w)); return TRUE;
+}
+static int insp_op(tab *t, const char *op, JSCValue *m)
+{
+	if (strcmp(op, "inspect")) return 0;
+	int id = (int)jnum(m, "id", 0); const char *why = NULL, *u = webkit_web_view_get_uri(WEBKIT_WEB_VIEW(t->view));
+	if (!strncmp(t->part, "priv-g", 6) || !strncmp(t->part, "priv-priv-g", 11) || signin_tab(t)) why = "refused";
+	else if (!http_url(u)) why = "page";
+	if (!why) {
+		WebKitWebInspector *in = webkit_web_view_get_inspector(WEBKIT_WEB_VIEW(t->view));
+		if (!t->insp) { t->insp = 1;
+			g_signal_connect_object(in, "closed", G_CALLBACK(insp_closed), t->view, 0);
+			g_signal_connect_object(in, "attach", G_CALLBACK(insp_attach), t->view, 0);
+			g_signal_connect_object(in, "open-window", G_CALLBACK(insp_window), t->view, 0);
+			g_signal_connect_object(in, "bring-to-front", G_CALLBACK(insp_front), t->view, 0); }
+		g_object_set(webkit_web_view_get_settings(WEBKIT_WEB_VIEW(t->view)), "enable-developer-extras", TRUE, NULL);
+		webkit_web_inspector_show(in);
+		if (webkit_web_inspector_is_attached(in)) webkit_web_inspector_detach(in);
+		fprintf(stderr, "rudolf-webkit: developer tools for tab %s\n", t->tid);
+	}
+	char x[80]; snprintf(x, sizeof x, "\"id\":%d,\"ok\":%s,\"why\":\"%s\"", id, why ? "false" : "true", why ? why : "");
+	tabev(t, "inspect", x); return 1;
 }
 static int tab_reader_op(tab *t, const char *op, JSCValue *m)
 {
@@ -999,6 +1072,7 @@ static void on_tab_op(JSCValue *m)
 	char *op = jstr(m, "op"), *tid = jstr(m, "tid"); if (!op) { g_free(tid); return; }
 	tab *t = tid ? g_hash_table_lookup(TABS, tid) : NULL;
 	if (t && tab_reader_op(t, op, m)) { g_free(op); g_free(tid); return; }   /* (1.6.1: reader mode) */
+	if (t && insp_op(t, op, m)) { g_free(op); g_free(tid); return; }   /* (1.6.4 Part 6: Inspect) */
 	if (!strcmp(op, "fw")) {
 		JSCValue *r = jsc_value_object_get_property(m, "rules");
 		if (r && jsc_value_is_object(r)) { FW.on = jbool(r, "on"); char *md = jstr(r, "mode"); snprintf(FW.mode, sizeof FW.mode, "%s", md ? md : "open"); g_free(md);
@@ -1161,7 +1235,7 @@ static GtkWidget *on_create(WebKitWebView *v, WebKitNavigationAction *a, gpointe
 static gboolean hello(gpointer d)
 {
 	(void)d; if (desk_ready < 0) { hello_timer = 0; return G_SOURCE_REMOVE; }
-	desk_ready = 1; to_desk(g_string_new("{\"rudolfShell\":\"hello\",\"version\":\"webkit-1.5.8\",\"caps\":[\"tabs\",\"dark\"]}"));
+	desk_ready = 1; to_desk(g_string_new("{\"rudolfShell\":\"hello\",\"version\":\"webkit-1.5.8\",\"caps\":[\"tabs\",\"dark\",\"inspect\"]}"));   /* (1.6.4 Part 6: "inspect", insp_op) */
 	return G_SOURCE_CONTINUE;
 }
 static void on_desk_load(WebKitWebView *v, WebKitLoadEvent e, gpointer d)

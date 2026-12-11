@@ -757,7 +757,13 @@ Chromium on the Chromium desktop and on Native (its own Chromium, 1.6.3 Part 4),
      **Status: Chromium's half built, PR #1233** (iso/sys/rudolf-launch.c, iso/shell/shell.js op "inspect", desktop/inspect64.js,
      Settings › Developer's switch on the page and in the native Settings; tests iso/qt/host/inspect164_t.js on both ways of
      rudolf-launch, iso/qt/shell2/inspect164pg_t.js; inspect164-check.yml). The switch is the account's (the page's settings, as the
-     Developer Console's beside it). **Lite's half is next** (rudolf-webkit; until then Lite's caps have no "inspect" and offer none).
+     Developer Console's beside it). **Lite's half built: PR #PRNUM** (iso/sys/rudolf-webkit.c insp_op: "inspect" in Lite's caps; developer
+     extras on for that tab's view only when asked, off when its tools close; WebKit's Web Inspector taken out of the tab into a
+     window of its own, "Web Inspector — ADDRESS", closed with its tab; Guest's and the sign-in window's tabs refused; F12 and
+     Ctrl+Shift+I from the tab's page as tabev keys "insp", the person's only; test iso/qt/host/inspect164_lite_t.py 20/20 with the
+     real rudolf-webkit, a job of inspect164-check.yml). Lite has no Tor window of its own and no encrypted setting's windows: an
+     account's encrypted websites are its tabs in the page (op webdir), as Standard's in the page, where Chromium's half allows it too.
+     **Item 2 is built on every engine**; what is left is the owner's checklist (F12 on the Chromium desktop, the Dell, and Lite).
    - **Lite (WebKit):** enable-developer-extras only on Oracle's site views (rudolf-webkit.c keeps it off for the desktop's page and
      every other view), and webkit_web_inspector_show for the tab, in its own window.
    - Tests: with the switch off, F12 and Ctrl+Shift+I do nothing on a website and the menu has no Inspect; on, the tools open for
