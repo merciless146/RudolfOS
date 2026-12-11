@@ -167,6 +167,11 @@ $T/dvdcss-t status >$T/st.json; ok "B4. status: installed, 9.9.9 (package 9.9.9-
 $T/dvdcss-t confine-test >$T/ct 2>&1; rc=$?
 ok "B5. the build's confinement: its own user; the internet, this computer's ports, local sockets, ptrace, other files, the library's folder, /tmp, another program and root all refused; its own folder written" \
 	"$([ $rc = 0 ] && echo 1)$(has "$(cat $T/ct)" "user $BU, group $BU")$(yes_if "! grep -q ALLOWED $T/ct")$(has "$(cat $T/ct)" 'connect to the internet: refused')$(has "$(cat $T/ct)" 'connect to this computer: refused')$(has "$(cat $T/ct)" 'a local socket (rudolfd')$(has "$(cat $T/ct)" 'start another program: refused')$(has "$(cat $T/ct)" 'write its own folder: ok')$(has "$(cat $T/ct)" 'confined')" "$(cat $T/ct)"
+# (the release's tar is busybox's, the same program as its /bin/sh: 12-11's sweep found the shell startable. Here tar is made
+#  that one program, and the compile's own layer must still refuse the shell and tar)
+SH=$(readlink -f /bin/sh); RUDOLF_DVDCSS_TAR=$SH $T/dvdcss-t confine-test >$T/ct2 2>&1; rc=$?
+ok "B5b. ...with tar the same program as /bin/sh (busybox's, as in the release): the shell and tar refused once the source is unpacked" \
+	"$([ $rc = 0 ] && echo 1)$(yes_if "! grep -q ALLOWED $T/ct2")$(has "$(cat $T/ct2)" 'start another program: refused')$(has "$(cat $T/ct2)" 'start tar once the source is unpacked')" "$(cat $T/ct2)"
 ok "B6. ...and the real program (no test settings) refuses to run as anyone but root" "$(yes_if "! setpriv --reuid=65534 --regid=65534 --clear-groups $T/dvdcss build >/dev/null 2>&1")" ""
 B0=$(cat $L/libdvdcss.so.2.sha256)
 cp $T/www/9.9.9/libdvdcss-9.9.9.tar.bz2 $T/keep.tbz; printf 'x' >> $T/www/9.9.9/libdvdcss-9.9.9.tar.bz2
