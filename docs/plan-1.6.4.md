@@ -1497,6 +1497,10 @@ because a check runs only when its own files change.
    **Before a beta:** the beta is built only from a commit whose sweep is green: Run workflow (Full sweep, mode start) on
    main at that commit, wait for the summary's "Green: every check passed on SHA12: a beta may be built from this
    commit", then build. A red or still-running sweep means no beta from that commit.
+   **Native Settings' size budget: 1.1 MB (the owner, 2026-12-11: "Raise the budget").** rudolf-settings, every page of Settings
+   in one program, reached 1035 KB stripped with this release's rows (AutoPlay, Start-up and Recovery, the print queue, the
+   encryption pages) and the 12-11 sweep refused it at 1 MB. Its budget is 1.1 MB (ci_release.sh, native-apps-check); the other
+   native apps keep 1 MB.
    **The Oracle file check is no longer a known failure (the owner, 2026-12-10: diagnose before the beta).** It was red in 22 of
    56 runs and was passed over as timing; the cause was real: a page Oracle hands to its own address (WELCOME.HTM, an .HTML file
    from File Explorer: /sp/ID/) sometimes stayed a white page in a fresh window (6 of 30 in QEMU), which a reload fixes and a
