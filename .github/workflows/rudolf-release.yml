@@ -19,7 +19,9 @@ on:
       disc: {description: 'Also publish a disc image of the newest beta release as this version (for example 1.1.1); empty: no disc', required: false, default: ''}
       disc_from: {description: 'The earlier disc image it is made from (its packages, licences and sources are kept)', required: false, default: 'disc-1.1'}
 permissions: {contents: write, pages: write}
-concurrency: {group: rudolf-release, cancel-in-progress: false}
+# (12-11: the group "rudolf-release" is wedged: runs left pending while this workflow was disabled (47737381705, 48675845993,
+#  48871130079) never start or cancel, and every new run waits behind them. A new name gives it a group of its own.)
+concurrency: {group: rudolf-release-2, cancel-in-progress: false}
 jobs:
   release:
     runs-on: ubuntu-24.04
