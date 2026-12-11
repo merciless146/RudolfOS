@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['crashwhere163']
+    paths: ['iso/sys/rudolfd.c', 'iso/qt/host/crashwhere163_t.sh', 'iso/qt/host/fixtures/crashwhere163.c', '.github/workflows/crashwhere163-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
   pull_request:
     paths: ['iso/sys/rudolfd.c', 'iso/qt/host/crashwhere163_t.sh', 'iso/qt/host/fixtures/crashwhere163.c',
       '.github/workflows/crashwhere163-check.yml']

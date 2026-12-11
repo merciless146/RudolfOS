@@ -6,6 +6,7 @@ on:
     paths: [iso/firmware-extra.txt, iso/systools/fwextra.py, iso/systools/ci_release.sh, iso/systools/testkernel.sh, .github/workflows/firmware-pin-check.yml]
   push:
     branches: [fw-pin]
+    paths: ['iso/firmware-extra.txt', 'iso/systools/fwextra.py', 'iso/systools/ci_release.sh', 'iso/systools/testkernel.sh', '.github/workflows/firmware-pin-check.yml']   # (1.6.4: the same files this check's pull request runs on; a push that touches none of them -- a rebuilt page, a CHANGELOG line -- no longer starts it)
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
