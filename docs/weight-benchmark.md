@@ -120,6 +120,55 @@ Eight systems differ by less than 10 % across them. **antiX does not**: 413, 457
 without cache, so its row is one run's and the spread is said here rather than averaged away. Zorin OS 18.1 Core is
 the steady one that surprises: 186, 183, 183 % of one vCPU in the three runs.
 
+## Why the desktop is busy five minutes after start-up
+
+Rudolf OS's idle CPU is the one figure in the table that needs an explanation: its desktop shows nothing, and the guest
+still asks for two thirds of a vCPU. Measured on 2026-12-11 on the machine above but **without KVM** (this computer's
+container has no `/dev/kvm`, so QEMU ran with `-accel tcg,thread=multi`), the 1.6.3 Chromium release from its own drive,
+60 to 90 s after `/run/rudolf/bootok`, with nothing touched. The guest's `/proc/stat` reads 176 to 200 % of two vCPU
+there, more than the runner's KVM because every instruction is translated; the shares below are the same on both.
+
+Two counters are trusted here, not the guest's per-process ones: the desktop's own cgroup
+(`/sys/fs/cgroup/desktop/cpu.stat`, `usage_usec`) as a percentage of two vCPU, and the QEMU process's time as a
+percentage of one vCPU. The guest's `utime` for a single process is no good: a 6.4 s busy loop was charged 0.1 s, and
+all 109 processes together read 34 % while `/proc/stat` read 176 %.
+
+| What was stopped (desktop cgroup frozen, or processes stopped with SIGSTOP) | Desktop cgroup, % of 2 vCPU | QEMU, % of 1 vCPU |
+|---|---|---|
+| nothing (baseline) | 251.8, 233.7 | 185.6, 193.7 |
+| the whole desktop cgroup frozen | 37.0 | 49.9 |
+| Chromium's GPU process | 146.9 | 145.9 |
+| one renderer | 257.3 | 187.9 |
+| all three renderers | 2.3 | 48.6 |
+| the browser process and its launcher | 224.4 | 151.9 |
+| the other two renderers, the desktop's own left running | 258.8 | 189.6 |
+| the other two renderers, either of the spare ones left running | 18.5, 19.1 | 63.5, 63.4 |
+
+So the load is the desktop page's renderer and nothing else: stop it and the machine falls to the 37 % that the rest of
+the system costs (kernel, Xvfb, `rudolf-display`), which is also the figure with the whole cgroup frozen.
+
+**The page asks for no animation.** Through `cdp-eval` (`rudolf.debug=1`): `document.getAnimations()` is empty, no
+canvas draws, the moving wallpaper is off, the screensaver is 10 minutes away (the sample is at 5), no window is open,
+and **not one `requestAnimationFrame` call** came from the page's own code in 24 s (a wrapper counted them). But the page
+does change, and every change needs a frame. A `MutationObserver` on the idle desktop counted **122 changes in 12 s**:
+36 attribute changes and 36 child-list changes on the taskbar's tray, 18 on its clock text, 18 on its date, 8 on the
+network button, 4 on the desktop itself. That is the tray and its clock being rewritten about three times a second,
+never a loop.
+
+**Each frame is what this VM cannot afford.** With the desktop hidden the cgroup reads 236.5 %; with every element of the
+page removed it reads 123.1 % and the page then runs at 55.9 frames a second instead of 11.4. So the frames are not
+slow to request, they are slow to draw: the desktop draws in software (`--use-gl=angle --use-angle=swiftshader
+--disable-gpu-compositing`, the session's software mode), and one 1280×800 frame of wallpaper, icons and taskbar costs
+about 90 ms of the emulated CPU. The desktop produces 3.5 to 11 frames a second, and both vCPU are busy paying for them.
+
+The figure in the table is therefore correct and has a cause that is not a runaway loop: **the taskbar's clock and status
+keep the page changing, and drawing one full screen of it in software is expensive in an emulated machine.** Nothing in
+the benchmark was changed to measure this; the idle window and the two CPU counters stay as they were.
+
+**What this does not say yet.** The per-frame cost on the runner's KVM is not measured: the KVM probe was dispatched
+(run 48686510508, branch `fb-framesprobe`) and was still queued after 3½ hours in the runner queue. On KVM the same frame
+should cost much less, and the idle figure with it; the CI run is the check for that.
+
 ## Published minimums, beside what was measured
 
 | System | Published minimum RAM | Published minimum disk | Source |
