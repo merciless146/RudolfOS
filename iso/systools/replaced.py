@@ -109,7 +109,7 @@ def plan(api, prs, max_dispatch=40, allowed=None):
     """What to do, with the API read but nothing changed: cancels, dispatches and the notes for the summary.
 
     allowed: the workflow files a dispatch may start (None: any). The run passes fullsweep.py's swept checks, so nothing
-    that publishes -- rudolf-release.yml, extensions.yml, disc-whole.yml -- can be started from here; a replaced pull
+    that publishes -- rudolf-release2.yml, extensions.yml, disc-whole.yml -- can be started from here; a replaced pull
     request's runs of those are still cancelled, which publishes nothing."""
     pairs, notes = pairs_of(prs)
     by = {p['number']: p for p in prs}

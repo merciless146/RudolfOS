@@ -46,7 +46,7 @@ older disc release's parts, checks them against its `.sha256` and attaches the w
 ## One-time setup
 
 1. Put this source tree in a GitHub repository with the folder `iso/` at the top level, and copy
-   `iso/ci/rudolf-release.yml` to `.github/workflows/rudolf-release.yml`. Never commit a private key
+   `iso/ci/rudolf-release.yml` to `.github/workflows/rudolf-release2.yml`. Never commit a private key
    (`keys/`, `*.pem`, `*.key` are listed in `.gitignore`).
 2. Signing key, on your own computer:
    ```

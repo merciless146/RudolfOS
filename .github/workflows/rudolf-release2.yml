@@ -1,4 +1,4 @@
-# Rudolf OS automatic security releases. Copy to .github/workflows/rudolf-release.yml in the repository that
+# Rudolf OS automatic security releases. Copy to .github/workflows/rudolf-release2.yml in the repository that
 # holds the iso/ folder. Setup (once): see iso/systools/RELEASES.md.
 #
 # Every 6 hours: look for a newer stable Chromium and a newer Linux 6.18.y; if there is one, build only the
@@ -19,6 +19,8 @@ on:
       disc: {description: 'Also publish a disc image of the newest beta release as this version (for example 1.1.1); empty: no disc', required: false, default: ''}
       disc_from: {description: 'The earlier disc image it is made from (its packages, licences and sources are kept)', required: false, default: 'disc-1.1'}
 permissions: {contents: write, pages: write}
+# (12-11: this was rudolf-release.yml. GitHub holds every run of that workflow, queued with no job, since runs were left pending
+#  while it was disabled, and none can be cancelled; a new file is a new workflow. The old file is gone; its held runs stay, inert.)
 # (12-11: the group "rudolf-release" is wedged: runs left pending while this workflow was disabled (47737381705, 48675845993,
 #  48871130079) never start or cancel, and every new run waits behind them. A new name gives it a group of its own.)
 concurrency: {group: rudolf-release-2, cancel-in-progress: false}

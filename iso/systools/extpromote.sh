@@ -3,7 +3,7 @@
 # a system extension built with every release (NVIDIA's driver)? Each release says what was built for it in its
 # extensions.txt (systools/ci_exts.sh: "built NAME VERSION ..." or "kept NAME VERSION", "failed NAME ..."). Every extension
 # stable's release has must be built for the new one too; a stable release without the file (before 1.6.3 Part 19) has
-# none to lose. Used by rudolf-release.yml's promote step.
+# none to lose. Used by rudolf-release2.yml's promote step.
 #   sh extpromote.sh STABLE_EXTENSIONS_TXT NEW_EXTENSIONS_TXT     exit 0: it may be promoted; 1: it may not (said why)
 # GPL-2.0-or-later.
 OLD=$1; NEW=$2

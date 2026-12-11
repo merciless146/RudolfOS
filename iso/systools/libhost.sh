@@ -4,7 +4,7 @@
 # Secure Boot key) in the release TAG of the Library's repository (rudolfos-library), as they are in the system's own:
 # hosting only. Computers check the release key's signatures whichever address they read (rpk.c: a list or package the
 # Library key signs offers or installs no extension). The packages first, their list after, so a computer never reads a
-# list naming a file not there yet. Run by rudolf-release.yml and extensions.yml with LIB_TOKEN, the owner's token for
+# list naming a file not there yet. Run by rudolf-release2.yml and extensions.yml with LIB_TOKEN, the owner's token for
 # the Library's releases only (the "release" environment's secret LIBRARY_RELEASE_TOKEN): without it, nothing is
 # uploaded and it says so (the extensions are still hosted with the release). The token is never printed.
 #   sh libhost.sh TAG DIR "NOTES"        LIBRARY_REPO: OWNER/rudolfos-library by default (the owner of this repository's)

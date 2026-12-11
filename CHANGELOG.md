@@ -14,6 +14,8 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- The release workflow is `.github/workflows/rudolf-release2.yml` (it was rudolf-release.yml, whose runs GitHub holds queued
+  with no job and will not cancel since some were left pending while it was disabled): the same steps, keys and environment.
 - The release workflow (and the disc image's, which shares it) has a concurrency group of a new name: the old one was wedged by
   runs left pending while the workflow was disabled, so no new release could start.
 - Security › Drive encryption: **Unlock with the TPM and a PIN** (1.6.4 Part 4, item 5; the page, built by Claude in Freebuff's
