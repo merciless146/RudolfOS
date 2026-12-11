@@ -8,12 +8,16 @@
 #   qemu:  the newest beta (or a release by its serial) in QEMU, Standard, with this tree's page, rudolfd and libfido2, and
 #          simulated keys as real HID devices in the guest (iso/qt/vfido_uhid.c, uhid; the keys on the host over a serial
 #          port): the real Settings and sign-in screen, then the drive image read on the host (iso/qt/sb/fido161_t.py)
+#   canokey: (1.6.4 Part 7, "Before the real key") #519's checklist with a whole FIDO2 key: QEMU's canokey device
+#          (CanoKey's open firmware: its own CTAP2, PIN and hmac-secret), QEMU and canokey-qemu built from their sources
+#          (pinned, cached), on the newest beta on Chromium mode, Native and Lite (iso/qt/sb/fidocano164_q.py)
 name: Security keys check
 on:
   pull_request:
     paths: ['iso/sys/rudolfd-fido.inc', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/rudolfd.c', 'iso/sys/rudolf-native.c', 'desktop/fido61.js',
       'desktop/core25.js', 'desktop/build19.py', 'iso/qt/host/vfido.py', 'iso/qt/host/fido161_t.sh', 'iso/qt/host/fixtures/fidoapi.c',
       'iso/qt/host/fixtures/fidols.js', 'iso/qt/host/nativekey161_t.sh', 'iso/qt/host/fixtures/native_rd.py', 'iso/qt/shell2/fido61_t.js', 'iso/qt/vfido_uhid.c', 'iso/qt/sb/fido161_t.py', 'iso/systools/ci_release.sh',
+      'iso/qt/sb/fidocano164_q.py', 'iso/qt/sb/canokey_rand.c', 'iso/qt/fidotool.c',
       '.github/workflows/fido-check.yml']
   workflow_dispatch:
     inputs:
@@ -88,3 +92,71 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: fido161, retention-days: 7, path: "run/fido161.txt\nrun/fido161*/qemu.log\nrun/fido161*/*.png"}
+  canokey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      # (pinned: QEMU's tag v9.2.4 and its subprojects by commit, from GitHub's mirrors; canokey-qemu and canokey-core)
+      QEMU_REV: b2995afed254e4804611df52210067a4d5dbdf0b
+      KEYCODEMAPDB_REV: f5772a62ec52591ff6870b7e8ef32482371f22c6
+      SOFTFLOAT_REV: b64af41c3276f97f0e181920400ee056b9c88037
+      CANOKEY_REV: b42f764e08e2eeb1388169805031fe582fd7482f
+      CANOKEY_CORE_REV: 6c8cbf0f68e16f71f3d66d9cbc76115af93324ec
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ovmf e2fsprogs python3-cryptography bzip2 libfido2-1 libfido2-dev zlib1g-dev cmake ninja-build \
+            libglib2.0-dev libpixman-1-dev libslirp-dev python3-venv python3-distlib >/dev/null
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm && echo "QEMU_ACCEL=kvm" >> $GITHUB_ENV || echo "no KVM: QEMU's own (slow)"
+          mkdir -p parts && cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd parts/ && echo "SB_PARTS=$PWD/parts" >> $GITHUB_ENV
+      - name: QEMU with CanoKey (cached)
+        id: cq
+        uses: actions/cache@v4
+        with:
+          path: ~/cq
+          key: canokey-qemu-${{ env.QEMU_REV }}-${{ env.CANOKEY_REV }}-${{ env.CANOKEY_CORE_REV }}-${{ hashFiles('iso/qt/sb/canokey_rand.c') }}-1
+      - name: Build canokey-qemu and QEMU --enable-canokey
+        if: steps.cq.outputs.cache-hit != 'true'
+        run: |
+          set -e; C=$HOME/cq; mkdir -p $C/src; cd $C/src
+          git clone -q https://github.com/canokeys/canokey-qemu.git && cd canokey-qemu && git checkout -q $CANOKEY_REV
+          git submodule update -q --init canokey-core && (cd canokey-core && git checkout -q $CANOKEY_CORE_REV && git submodule update -q --init --recursive)
+          cat $GITHUB_WORKSPACE/iso/qt/sb/canokey_rand.c >> Src/qemu.c   # (its own random numbers are a fixed-seed generator: every new key a clone)
+          cmake -S . -B build -DCMAKE_INSTALL_PREFIX=$C/prefix -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build build -j$(nproc) >/dev/null && cmake --install build >/dev/null
+          cd $C/src && git init -q qemu && cd qemu && git fetch -q --depth 1 https://github.com/qemu/qemu.git $QEMU_REV && git checkout -q FETCH_HEAD
+          (cd subprojects && git clone -q https://github.com/qemu/keycodemapdb.git && (cd keycodemapdb && git checkout -q $KEYCODEMAPDB_REV) \
+            && git clone -q https://github.com/qemu/berkeley-softfloat-3.git && (cd berkeley-softfloat-3 && git checkout -q $SOFTFLOAT_REV) && cp packagefiles/berkeley-softfloat-3/* berkeley-softfloat-3/)
+          sed -i "s/^  subdir('fp')$/  # subdir('fp')/" tests/meson.build   # (its test float library is not needed)
+          PKG_CONFIG_PATH=$C/prefix/lib/pkgconfig ./configure --target-list=x86_64-softmmu --enable-canokey --disable-docs --disable-werror \
+            --disable-download --disable-fdt --enable-slirp --enable-kvm --disable-tools >/dev/null
+          ninja -C build qemu-system-x86_64 >/dev/null
+          mkdir -p $C/q/build $C/q/pc-bios && cp build/qemu-system-x86_64 $C/q/build/ && cp -r pc-bios/* $C/q/pc-bios/ && rm -rf $C/src
+      - name: The QEMU has the canokey device
+        run: |
+          echo "QEMU=$HOME/cq/q" >> $GITHUB_ENV; echo "CANO_LIB=$HOME/cq/prefix/lib" >> $GITHUB_ENV
+          LD_LIBRARY_PATH=$HOME/cq/prefix/lib $HOME/cq/q/build/qemu-system-x86_64 -device help | grep -i canokey
+      - name: The release
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          git fetch -q --depth 1 origin gh-pages
+          S='${{ inputs.serial }}'; [ -n "$S" ] || S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
+          mkdir -p rel; gh release download "r$S" -D rel -p vmlinuz -p 'base.sfs' -p 'chromium.sfs' -p 'desktop.sfs' -p 'modules.sfs'
+          if [ "$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')" = "$S" ]; then git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
+          else git show origin/gh-pages:files/$S/manifest.txt > rel/manifest.txt; git show origin/gh-pages:files/$S/manifest.sig > rel/manifest.sig; fi
+          echo "::notice title=Security keys CanoKey check::release $S ($(sed -n 's/^version //p' rel/manifest.txt))"
+      - name: This tree's page, rudolfd and libfido2, and fidotool
+        run: |
+          mkdir -p fix && cp iso/www/index.html fix/
+          (cd iso && gcc -O2 -w -o ../fix/rudolfd sys/rudolfd.c -Wl,-Bstatic -lz -Wl,-Bdynamic)
+          gcc -O2 -Wall -o fix/fidotool iso/qt/fidotool.c -lfido2
+          L=$(dpkg -L libfido2-1 | grep -E '/libfido2\.so\.1$' | head -1); cp -L $L fix/
+          for l in $(ldd $L | awk '/=>/{print $3}'); do case $l in */libc.so*) ;; *) cp -L $l fix/;; esac; done
+          echo "FIDOCANO_FIX=$PWD/fix" >> $GITHUB_ENV
+      - name: fidocano164 (Chromium mode, Native, Lite)
+        run: |
+          mkdir -p run && cd run && sudo -E env LD_LIBRARY_PATH=$CANO_LIB SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} FIDOCANO_FIX=$FIDOCANO_FIX python3 ../iso/qt/sb/fidocano164_q.py ../rel
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: fidocano164, retention-days: 7, path: "run/fidocano164.txt\nrun/fidocano*/qemu.log\nrun/fidocano*/*.png"}
