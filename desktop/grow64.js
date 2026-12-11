@@ -6,7 +6,12 @@
    used. rudolfd's install/grow-plan (GET; grow.sh plan, writing nothing) and install/grow?size=GB|max (POST, an
    administrator's name and password, always) start the job named "grow", whose messages the window follows; a grow that
    stopped between its steps (exit 8 or 9) is finished at the next start, not a failure. Native Settings opens the same window
-   in a page of one action ("storgo grow"), so they look and work the same. */
+   in a page of one action ("storgo grow"), so they look and work the same.
+   1.6.4 (docs/plan-1.6.4.md Part 5, item 1; built by Claude in Freebuff's place): an encrypted partition (crypt/status says so) is
+   grown too. The window then asks for "the passphrase or the recovery key" in a password field, sent as {"k"} beside the
+   administrator's {"n","p"} (never in the address; the field cleared once sent); a job that ends with status 3 says grow.sh's own
+   words, "That passphrase or recovery key does not open Rudolf OS's partition. Nothing was changed.", and offers to try again;
+   8 and 9 as before (the next start finishes it). */
 window.__grow64=1;
 /* grow.sh's plan: part N FIRST LAST MIB, after MIB, other FIRST LAST MIB and table H:E are the page's; the rest is the words */
 function growParse(t){
@@ -23,6 +28,9 @@ function growWhy(t){const w=growWords(t).split('\n').map(x=>x.trim()).filter(Boo
 function growGb(mib){const v=mib/1024;return v>=10?Math.round(v)+' GB':v.toFixed(1)+' GB'}
 /* a job's messages into PRE until it ends; its status (beside63.js's besideJob) */
 function growJob(pre){return new Promise(res=>{pre.style.display='block';const iv=setInterval(async()=>{try{const j=await rd('job');pre.textContent=j.log||'';pre.scrollTop=pre.scrollHeight;if(!j.running&&j.status>=0){clearInterval(iv);res(j)}}catch(e){}},1000)})}
+/* (Part 5, item 1) whether Rudolf OS's partition is encrypted: crypt/status; an older rudolfd, or none, is not */
+async function growEnc(){try{const j=await rd('crypt/status');return !!(j&&j.encrypted===true)}catch(e){return false}}
+const GROW_BADKEY="That passphrase or recovery key does not open Rudolf OS's partition. Nothing was changed.";
 const growLast=l=>{const a=String(l||'').trim().split('\n').map(x=>x.trim()).filter(Boolean);return a.length?a[a.length-1]:'See the messages in Settings.'};
 async function growDlg(plan){
  const W=win('Make Rudolf OS larger','💾',600,560),b=W.body;b.style.padding='14px';
@@ -38,23 +46,39 @@ async function growDlg(plan){
  const bar=document.createElement('div');bar.style.cssText='display:flex;gap:8px;justify-content:flex-end;margin-top:12px';
  const cancel=document.createElement('button');cancel.textContent='Close';cancel.onclick=()=>W.close();
  const go=document.createElement('button');go.className='grgo pri';go.textContent='Make it larger…';go.disabled=true;bar.append(cancel,go);
- b.append(h,pre,row,note,jl,bar);
- const max=Math.floor((plan.after||0)/1024);
- if(plan.part&&max>=1){row.style.display='';inp.min=1;inp.max=max;inp.value=max;go.disabled=false}
+ /* (Part 5, item 1) the key of an encrypted partition */
+ const kr=document.createElement('div');kr.className='r2 grkeyr';kr.style.display='none';
+ const kl=document.createElement('label');kl.textContent='Passphrase or recovery key';const kd=document.createElement('div');
+ const key=document.createElement('input');key.type='password';key.className='grkey';key.autocomplete='off';key.spellcheck=false;key.style.width='16em';key.setAttribute('aria-label',"The passphrase or the recovery key of Rudolf OS's partition");
+ const kn=document.createElement('div');kn.className='msg';kn.textContent="Rudolf OS's partition is encrypted: its passphrase, or its recovery key, is needed to make it larger.";
+ kd.append(key,kn);kr.append(kl,kd);
+ const km=document.createElement('div');km.className='msg grkm';km.style.color='#dc2626';
+ b.append(h,pre,row,kr,km,note,jl,bar);
+ const max=Math.floor((plan.after||0)/1024);let enc=false;
+ W.onclose=()=>{key.value=''};
+ key.addEventListener('keydown',e=>{if(e.key=='Enter')go.click()});
+ if(plan.part&&max>=1){row.style.display='';inp.min=1;inp.max=max;inp.value=max;
+  enc=await growEnc();if(enc)kr.style.display='';go.disabled=false}
+ const again=()=>{go.disabled=false;inp.disabled=false;key.disabled=false;go.textContent='Try again…';key.value='';setTimeout(()=>{try{key.focus()}catch(e){}},30)};
  const done=(j,v)=>{const nb=(plan.part?plan.part.mib:0)+(v>=max?(plan.after||0):v*1024);
+  if(j.status==3&&enc){km.textContent=GROW_BADKEY;notify('Rudolf OS was not made larger',GROW_BADKEY,{kind:'error'});again();return}
   if(j.status==0)notify('Rudolf OS is larger',`Rudolf OS's partition is now ${growGb(nb)}.`,{kind:'info'});
   else if(j.status==8||j.status==9)notify('Rudolf OS is larger at the next start',`The next start finishes it: Rudolf OS's partition will be ${growGb(nb)}.`,{kind:'info'});
   else notify('Rudolf OS was not made larger',growLast(j.log),{kind:'error'});
   growRefresh()};
- go.onclick=()=>{const v=Math.floor(+inp.value);
+ go.onclick=()=>{const v=Math.floor(+inp.value);km.textContent='';
   if(!(v>=1&&v<=max))return notify('Make Rudolf OS larger',`Choose from 1 to ${max} GB.`,{kind:'error'});
+  if(enc){const k=key.value.trim();if(!k){km.textContent="Type the passphrase or the recovery key of Rudolf OS's partition.";return key.focus()}
+   if(/[\r\n]/.test(k)){km.textContent='The passphrase is one line.';return key.focus()}}
   const size=v>=max?'max':String(v);
   sdlg(W,`Make Rudolf OS larger by ${v} GB?`,'Rudolf OS keeps running; your files are not touched. Keep the computer on power until it finishes.',[['Cancel'],['Make it larger',async()=>{
+   if(enc&&!key.value.trim()){km.textContent="Type the passphrase or the recovery key of Rudolf OS's partition.";return}
    const cr=await elevate(`Make Rudolf OS larger by ${v} GB`,{cred:true});if(!cr)return;
-   go.disabled=true;inp.disabled=true;
-   try{await rd(`install/grow?size=${size}`,{method:'POST',body:JSON.stringify({n:cr.n||'',p:cr.p||''})});
+   go.disabled=true;inp.disabled=true;key.disabled=true;
+   const body={n:cr.n||'',p:cr.p||''};if(enc)body.k=key.value.trim();
+   try{await rd(`install/grow?size=${size}`,{method:'POST',body:JSON.stringify(body)});body.k='';body.p='';key.value='';
     const j=await growJob(jl);done(j,v)}
-   catch(e){notify('Rudolf OS was not made larger',e.message,{kind:'error'});go.disabled=false;inp.disabled=false}},1]])};
+   catch(e){body.k='';body.p='';key.value='';notify('Rudolf OS was not made larger',e.message,{kind:'error'});go.disabled=false;inp.disabled=false;key.disabled=false}},1]])};
  return W}
 /* (Native Settings' "storgo grow": the same window, its plan read first) */
 async function growOpen(){

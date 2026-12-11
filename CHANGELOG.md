@@ -14,6 +14,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **An encrypted Rudolf OS beside Windows, from Settings.** *Install beside…* (Update and recovery) has *Encrypt Rudolf OS's
+  partition*, off by default: ticked, the passphrase twice (at least 8 characters), then only Rudolf OS's own partition is
+  encrypted, never the other systems'; its start-up partition stays unencrypted (signed files only), as the window says. When it
+  ends, the recovery key is shown and typed back once before the last page, as Install here's encrypted install does. *Make
+  Rudolf OS larger…* (Storage and backup) now grows an encrypted partition too: it asks for the passphrase or the recovery key,
+  and one that does not open it changes nothing and can be typed again. The key is sent in the request's body, never its address,
+  and cleared from the window once sent. Same windows in Chromium, Lite and Native (docs/plan-1.6.4.md Part 5, items 1 and 3; built
+  by Claude in Freebuff's place).
 - Tests: **the native portal check's force-quit case, back** (the five native QEMU checks repaired after 1.6.3 Part 3 made
   Task Manager and Settings native programs). It ended the stand-in app through the page's Task Manager, which the native desktop no
   longer has, so the case got NO WINDOW. It now presses the native Task Manager's own **Force quit** in its Apps tab: the same

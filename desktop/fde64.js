@@ -45,10 +45,10 @@ async function fdeInstall(name,img,onDone){
  let k=null;try{k=((await rd('disks')).disks||[]).find(d=>d.name==name)}catch(e){}
  if(!k)return notify('Install here',`${name} is not plugged in.`,{kind:'error'}),null;
  const W=win('Install Rudolf OS, encrypted','💽',580,560),b=W.body;b.style.padding='14px';b.classList.add('fde64w');
- let stage='ask',checked=false;
+ const S={stage:'ask',checked:false};
  W.onclose=()=>{if(W._ok)return;
-  if(stage=='job'){notify('Install Rudolf OS, encrypted','The installation is running. This window shows the recovery key when it ends.',{kind:'error'});return false}
-  if((stage=='key'||stage=='type')&&!checked){sdlg(W,'The recovery key is not checked',"Without it, a forgotten passphrase means nobody can read the files on "+name+". It can be shown again until this computer restarts.",[['Keep it open'],['Close anyway',()=>{W._ok=1;W.close()},1]]);return false}};
+  if(S.stage=='job'){notify('Install Rudolf OS, encrypted','The installation is running. This window shows the recovery key when it ends.',{kind:'error'});return false}
+  if((S.stage=='key'||S.stage=='type')&&!S.checked){sdlg(W,'The recovery key is not checked',"Without it, a forgotten passphrase means nobody can read the files on "+name+". It can be shown again until this computer restarts.",[['Keep it open'],['Close anyway',()=>{W._ok=1;W.close()},1]]);return false}};
  const jl=fdeEl('pre','fdejob');jl.style.cssText='display:none;white-space:pre-wrap;word-break:break-word;font-size:12px;max-height:180px;overflow:auto;background:#0f172a;color:#e2e8f0;padding:8px;border-radius:6px';
  /* 1. the drive, what it costs, the passphrase twice */
  const t=fdeEl('p','fdeerase');t.append(fdeEl('b',null,`All partitions and files on ${name} (${k.model||'disk'}, ${fmtB(k.bytes)}) will be destroyed and replaced by Rudolf OS, encrypted.`));
@@ -66,40 +66,20 @@ async function fdeInstall(name,img,onDone){
   if(!await elevate(`Install Rudolf OS on ${name} (${k.model||''}, ${fmtB(k.bytes)}). EVERYTHING on this disk will be erased.`,{fresh:'install'}))return;
   if(typeof bringStep=='function'&&!await bringStep(k))return;
   const sha=img&&typeof imgSha=='function'?imgSha(img):'';
-  go.disabled=true;cancel.disabled=true;p1.disabled=p2.disabled=true;stage='job';
+  go.disabled=true;cancel.disabled=true;p1.disabled=p2.disabled=true;S.stage='job';
   try{await rd(`install?disk=${name}&confirm=${name}&encrypt=1`+(img?'&image='+encodeURIComponent(img)+(sha?'&sha='+sha:''):''),{method:'POST',body:JSON.stringify({k:a})})}
-  catch(e){fdeWipe(p1,p2);stage='ask';go.disabled=cancel.disabled=p1.disabled=p2.disabled=false;m.textContent=e.message;notify('Installation failed',e.message,{kind:'error'});return}
+  catch(e){fdeWipe(p1,p2);S.stage='ask';go.disabled=cancel.disabled=p1.disabled=p2.disabled=false;m.textContent=e.message;notify('Installation failed',e.message,{kind:'error'});return}
   fdeWipe(p1,p2);
   const j=await new Promise(res=>{jl.style.display='block';const iv=setInterval(async()=>{try{const j=await rd('job');jl.textContent=j.log||'';jl.scrollTop=jl.scrollHeight;if(!j.running&&j.status>=0){clearInterval(iv);res(j)}}catch(e){}},1000)});
-  if(j.status!=0){stage='failed';const why=typeof instLast=='function'?instLast(j.log):'See the messages above.';m.textContent=why;cancel.textContent='Close';cancel.disabled=false;go.remove();
+  if(j.status!=0){S.stage='failed';const why=typeof instLast=='function'?instLast(j.log):'See the messages above.';m.textContent=why;cancel.textContent='Close';cancel.disabled=false;go.remove();
    notify('Installation failed',why,{kind:'error'});return}
   const warn=(/^STARTUP-WARNING: (.*)$/m.exec(j.log||'')||[])[1]||'';
   showKey(warn)};
- /* 2. the recovery key, shown */
+ /* 2. the recovery key, shown, and 3. typed back once, checked against the new disk's own keyslot (fdeKeySteps, below) */
  const page=(...els)=>{b.replaceChildren(...els)};
- async function showKey(warn){stage='key';let key='';
-  try{key=(await rd('install/recovery-key',{method:'POST'})).key||''}catch(e){key=''}
-  const h=fdeEl('h3',null,'Your recovery key');h.style.margin='0 0 8px';
-  const s=fdeEl('p',null,`Rudolf OS is on ${name}, encrypted. Write this key down now and keep it somewhere other than this computer: it opens the disk if the passphrase is forgotten.`);
-  const kd=fdeEl('div','fdekey',key||'The recovery key could not be read.');kd.style.cssText='font:600 18px/1.6 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;padding:10px 12px;margin:6px 0 10px;border:1px solid var(--bd,#cbd5e1);border-radius:6px;user-select:all;word-break:break-all';
-  const s2=fdeEl('p','msg','If both the passphrase and this key are lost, nobody can read the files again. Do not keep it in a file on this computer.');
-  const bb=fdeBar(),nx=fdeBtn('I have written it down','pri fdenext',()=>typeKey(warn));if(!key)nx.disabled=true;bb.append(nx);
-  page(h,s,kd,s2,bb);key='';setTimeout(()=>{try{nx.focus()}catch(e){}},50)}
- /* 3. typed back once, checked against the new disk's own keyslot */
- function typeKey(warn){stage='type';
-  const h=fdeEl('h3',null,'Check the recovery key');h.style.margin='0 0 8px';
-  const s=fdeEl('p',null,'Type the recovery key you wrote down, to check it before you restart.');
-  const [r,i]=fdeField('Recovery key','fderk','text');i.style.width='100%';i.style.fontFamily='ui-monospace,Menlo,Consolas,monospace';
-  const em=fdeEl('div','msg fdem');em.style.color='#dc2626';
-  const bb=fdeBar(),again=fdeBtn('Show it again','fdeagain',()=>{fdeWipe(i);showKey(warn)}),ck=fdeBtn('Check','pri fdecheck',null);bb.append(again,ck);
-  i.addEventListener('keydown',e=>{if(e.key=='Enter')ck.click()});
-  ck.onclick=async()=>{em.textContent='';const v=fdeKeyNorm(i.value);if(!v){em.textContent='Type the recovery key.';return i.focus()}
-   ck.disabled=again.disabled=true;
-   try{await rd(`install/recovery-test?disk=${name}`,{method:'POST',body:JSON.stringify({k:v})});fdeWipe(i);checked=true;done(warn)}
-   catch(e){ck.disabled=again.disabled=false;em.textContent=/does not open/i.test(e.message)?'That is not the recovery key shown: check what you wrote down, or show it again.':e.message;i.focus()}};
-  page(h,s,r,em,bb);setTimeout(()=>{try{i.focus()}catch(e){}},50)}
+ const showKey=warn=>fdeKeySteps(b,S,`install/recovery-test?disk=${name}`,`Rudolf OS is on ${name}, encrypted. Write this key down now and keep it somewhere other than this computer: it opens the disk if the passphrase is forgotten.`,()=>done(warn));
  /* 4. the last page: as the plain install's */
- function done(warn){stage='done';W._ok=1;
+ function done(warn){S.stage='done';W._ok=1;
   const h=fdeEl('h3',null,warn?'Installed, but not ready to start everywhere':'Rudolf OS is installed');h.style.margin='0 0 8px';
   const s=fdeEl('p','fdeok','✓ The recovery key opens the disk.');
   const s2=fdeEl('p',null,warn||`Remove the disc or USB drive, then restart the computer to start Rudolf OS from ${name}. Its passphrase is asked at every start.`);
@@ -108,6 +88,34 @@ async function fdeInstall(name,img,onDone){
   else{bb.append(fdeBtn('Later',null,()=>W.close()),fdeBtn('Restart now','pri',()=>{try{fsFlush()}catch(e){}setTimeout(()=>rdPost('power?action=reboot').catch(()=>{}),800)}));notify('Rudolf OS is installed','Remove the disc or USB drive, then restart.',{kind:'info'})}
   page(h,s,s2,bb);try{onDone&&onDone(!!warn)}catch(e){}}
  return W}
+
+/* The recovery key of an encrypted install, shown in the install's window (B, its body), then typed back once (POST TEST with
+   {"k"}, against the new drive's own keyslot), with "Show it again" until then: Install here's (above) and Install beside's
+   (beside63.js, 1.6.4 Part 5, item 3). S.stage is "key" or "type" until it is checked (S.checked), so the window can ask before it
+   closes; LAST draws the last page. The key is never kept by the page: the field is cleared once sent. */
+async function fdeKeySteps(b,S,test,intro,last){
+ const page=(...els)=>{b.replaceChildren(...els)};
+ async function showKey(){S.stage='key';let key='';
+  try{key=(await rd('install/recovery-key',{method:'POST'})).key||''}catch(e){key=''}
+  const h=fdeEl('h3',null,'Your recovery key');h.style.margin='0 0 8px';
+  const s=fdeEl('p',null,intro);
+  const kd=fdeEl('div','fdekey',key||'The recovery key could not be read.');kd.style.cssText='font:600 18px/1.6 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;padding:10px 12px;margin:6px 0 10px;border:1px solid var(--bd,#cbd5e1);border-radius:6px;user-select:all;word-break:break-all';
+  const s2=fdeEl('p','msg','If both the passphrase and this key are lost, nobody can read the files again. Do not keep it in a file on this computer.');
+  const bb=fdeBar(),nx=fdeBtn('I have written it down','pri fdenext',()=>typeKey());if(!key)nx.disabled=true;bb.append(nx);
+  page(h,s,kd,s2,bb);key='';setTimeout(()=>{try{nx.focus()}catch(e){}},50)}
+ function typeKey(){S.stage='type';
+  const h=fdeEl('h3',null,'Check the recovery key');h.style.margin='0 0 8px';
+  const s=fdeEl('p',null,'Type the recovery key you wrote down, to check it before you restart.');
+  const [r,i]=fdeField('Recovery key','fderk','text');i.style.width='100%';i.style.fontFamily='ui-monospace,Menlo,Consolas,monospace';
+  const em=fdeEl('div','msg fdem');em.style.color='#dc2626';
+  const bb=fdeBar(),again=fdeBtn('Show it again','fdeagain',()=>{fdeWipe(i);showKey()}),ck=fdeBtn('Check','pri fdecheck',null);bb.append(again,ck);
+  i.addEventListener('keydown',e=>{if(e.key=='Enter')ck.click()});
+  ck.onclick=async()=>{em.textContent='';const v=fdeKeyNorm(i.value);if(!v){em.textContent='Type the recovery key.';return i.focus()}
+   ck.disabled=again.disabled=true;
+   try{await rd(test,{method:'POST',body:JSON.stringify({k:v})});fdeWipe(i);S.checked=true;last()}
+   catch(e){ck.disabled=again.disabled=false;em.textContent=/does not open/i.test(e.message)?'That is not the recovery key shown: check what you wrote down, or show it again.':e.message;i.focus()}};
+  page(h,s,r,em,bb);setTimeout(()=>{try{i.focus()}catch(e){}},50)}
+ return showKey()}
 
 /* ---------- Security Settings › Drive encryption ---------- */
 async function fdeState(){if(!RD)return null;try{const j=await rd('crypt/status');return typeof j.encrypted=='boolean'?j:null}catch(e){return null}}
