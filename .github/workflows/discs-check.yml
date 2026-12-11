@@ -12,6 +12,10 @@ name: Discs check
 #   audio tracks played as WebM, a protected disc told, an audio CD's tracks bit for bit with CD-Text, the confinement, the
 #   drives helper's disc-read, rudolfd's discs/info, discs/link and /dsc/ stream); qemu: step g, the reader on the drive (as
 #   discread, confined, the same account and the same stream as from the image). The discs from discmedia164.sh.
+# 1.6.4 (Part 18, item 5): page: a protected DVD (CSS) in the Disc view (iso/qt/shell2/disc164prot_t.js), with a stand-in
+#   rudolfd answering discs/info with protected: true: the plain message, "Get it" naming the Library's package (and nothing
+#   else), the disc never played, a read that fails said in words. In disc164pg_t.js's case 21 as well, with the real reader's
+#   css.iso.
 # 1.6.4 (Part 18, item 4, step 2): page: the Media Player's Disc view in Chromium (iso/qt/shell2/disc164pg_t.js), playing what
 #   the reader built here makes from those discs, through a stand-in rudolfd with rudolfd-discs.inc's answers. Lite and Native
 #   (WebKit): iso/qt/webkit/disc164_ci.py, in the Lite engine check.
@@ -27,7 +31,7 @@ on:
       'iso/qt/host/fixtures/discsapi.c', '.github/workflows/discs-check.yml', 'iso/sys/rudolf-discread.c', 'iso/sys/rudolf-confine.h',
       'iso/sys/rudolfd-confine.inc', 'iso/qt/host/discread164_t.sh', 'iso/qt/host/discmedia164.sh', 'iso/qt/host/discpix164.py', 'iso/systools/adddiscread.sh',
       'desktop/disc64.js', 'desktop/base_v24.html', 'iso/qt/shell2/disc164pg_t.js', 'desktop/files25.js', 'desktop/styles25.css',
-      'iso/qt/shell2/disc164fe_t.js', 'iso/qt/webkit/disc164_ci.py']
+      'iso/qt/shell2/disc164fe_t.js', 'iso/qt/webkit/disc164_ci.py', 'iso/qt/shell2/disc164prot_t.js']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -64,6 +68,8 @@ jobs:
         run: node iso/qt/shell2/disc164pg_t.js
       - name: "The drive in File Explorer (disc164fe_t.js): every disc kind, a data disc opened read-only, ⏏ Eject, no drive with rudolfd's why"
         run: node iso/qt/shell2/disc164fe_t.js
+      - name: "A protected DVD (disc164prot_t.js): the plain message, 'Get it' naming the Library's package only, never a blank window"
+        run: node iso/qt/shell2/disc164prot_t.js
 
   qemu:
     runs-on: ubuntu-24.04

@@ -1917,6 +1917,13 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    HP desktop (Stage B item 11).
 5. **An encrypted disc without the package:** a plain message ("This DVD is protected (CSS). Rudolf OS can get what it
    needs to play it: …") that offers item 6. Never a crash, a blank window or a silent failure.
+   **Built** (branch `fb-disc164-protected`, PR #1210, Freebuff, 2026-12-10): `desktop/disc64.js` says “This DVD is protected (CSS).
+   Rudolf OS can get what it needs to play it: the Library’s “DVD playback (libdvdcss)” package.” beside the drive, and
+   offers **Get it**, a small dialog (`discProtectedDlg`) that names that package and says it is not in the Library yet —
+   nothing is fetched, installed or linked, and the disc is never played as noise. Close leaves the Disc view as it was, a
+   disc that cannot be read still says rudolfd's reason, and an ordinary DVD is untouched. No new request. Tests:
+   `iso/qt/shell2/disc164prot_t.js` (new: a stand-in rudolfd answering `protected:true`, 12) and `disc164pg_t.js` case 21
+   (the real reader's `css.iso`, its wording updated).
 6. **"DVD playback (libdvdcss)" in the Library, Debian's way (Claude: security-critical):**
    - **The package** is signed by the Library like any other, and holds no CSS code: TinyCC's bundle above (built in CI
      from TinyCC's source and the image's own glibc headers, so they match), the libdvdcss version to fetch, the

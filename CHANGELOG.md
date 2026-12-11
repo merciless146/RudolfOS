@@ -14,6 +14,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- New: **a protected DVD is told in plain words, and the package it needs named** (1.6.4 Part 18, item 5; the HP desktop's
+  report). When a DVD is protected (CSS), the Media Player's Disc view now says “This DVD is protected (CSS). Rudolf OS can
+  get what it needs to play it: the Library’s “DVD playback (libdvdcss)” package.” and offers **Get it**, which names that
+  package and says where it comes from — the Library, from Settings › Apps — and nothing more: it is not there yet, so
+  nothing is fetched, installed or linked, and the disc is never played as noise. Close leaves the Disc view as it was, and a
+  disc that cannot be read still says why. No new request.
 - Oracle: **each tab's memory in its tooltip is now checked in Lite too** (1.6.4 Part 6, item 3's test): the Lite engine
   check rests the mouse on a real tab in rudolf-webkit and reads the tooltip's line, which says Lite's way that WebKit does
   not tell which of its page processes shows which tab, and gives those processes' memory together — checked against the
