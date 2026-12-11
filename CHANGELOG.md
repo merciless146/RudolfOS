@@ -25,6 +25,25 @@ Summary: Security hardening: every check run each week and before each beta, a p
   `POST crypt/tpm-pin`, `POST crypt/tpm-off`, both an administrator's). Off by default; refused with Secure Boot off. Tests:
   `tpmpin164_t.sh` (swtpm; tpm2-tools' own policy session opens the same secret) and `tpmpin164_q.sh` (QEMU with swtpm as
   its TPM: the prompt, a wrong PIN, the handover, PCR 7 changed, the lockout). The Settings row is the pages' half (Freebuff's).
+- New: **DVD playback (libdvdcss), built on your own computer, Debian's way: the system's half** (1.6.4 Part 18, item 6; the
+  HP desktop's report). Rudolf OS never ships, hosts or signs libdvdcss. The Library's package "DVD playback (libdvdcss)"
+  (`rudolf-dvdcss`, a new package kind `dvdcss`) will hold only TinyCC's bundle (a small compiler made from TinyCC's own source
+  by `iso/systools/tccbundle.sh`), the libdvdcss version to fetch, the SHA-256 VideoLAN publishes for it and a `config.h`. It
+  is installed only by an administrator (`rpk install --dvdcss`), never mounted where an account could see the compiler, and
+  refused from an outside developer or holding anything else. After it is installed, the new `rudolf-dvdcss` fetches that
+  version's source from VideoLAN's own server, refuses it unless its SHA-256 is the pinned one (downloaded by the build's own user, never root), and builds it confined: a user
+  of its own (`dvdcssbuild`, 954), a network of its own with nothing in it, Landlock's files limited to its work folder, the
+  compiler and the system's libraries, a filter with no sockets, namespaces or programs run from memory, limits on time, memory and size, every process it
+  started killed when it ends. The library goes to a folder
+  only root may write and only the disc reader's user may read, with its SHA-256 beside it; removing the package removes it.
+  The disc reader is the only program that loads it, and only after checking its bytes against that SHA-256 (loaded from a
+  sealed copy of the very bytes checked); a changed byte, a link or a file someone else could write is refused and said, and
+  the disc is told as protected as before. While it is loaded the reader's filter allows the drive's two CSS requests, and
+  as soon as the disc's keys are got, before any of its tables is read, the key exchange (whose region-setting form a filter
+  cannot tell apart) is shut for good. Tests: `iso/qt/host/dvdcss164_t.sh` (29, on a stand-in source with no CSS code, built by TinyCC's real bundle),
+  and the Discs check's QEMU step g (the reader's DVD_AUTH refused on the real drive, the build's confinement on the
+  release's kernel). The Library's package itself, its CI check against VideoLAN's release and the Media Player's "Get it"
+  install come next.
 - Print queue check: **the suite checks Native's queue in the native Settings' own window again.** Since 1.6.3 Part 3 Settings is
   the native program, which draws its Devices page's queue rows itself, so the check's reading of the page's table found no
   window (`NO WINDOW`) and could not pass; the native Settings now writes those rows to the tests' state file (`RUDOLF_SET_STATE`,

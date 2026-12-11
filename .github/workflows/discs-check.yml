@@ -25,6 +25,11 @@ name: Discs check
 # 1.6.4 (Part 18, item 2): page: the drive in File Explorer (iso/qt/shell2/disc164fe_t.js): every disc kind and no drive, a data
 #   disc opened read-only, ⏏ Eject as a button and in the menu, the disc Rudolf OS started from; Lite: the same page, in
 #   disc164_ci.py's places check.
+# 1.6.4 (Part 18, item 6): "DVD playback (libdvdcss)": host: dvdcss164_t.sh (rpk's kind dvdcss; rudolf-dvdcss fetching a
+#   stand-in source from this runner, checking its pin and building it with TinyCC's real bundle (tccbundle.sh, from TinyCC's
+#   source) as its own user, without network, in its own folder; the reader loading the result only after its hash check, the
+#   protected test disc then played; DVD_AUTH refused after the keys; every refusal). qemu: step g, the reader's DVD_AUTH
+#   refusal on the real drive and rudolf-dvdcss's confine-test on the release's kernel. No libdvdcss and no CSS code here.
 on:
   workflow_dispatch:
   push:
@@ -36,7 +41,9 @@ on:
       'desktop/disc64.js', 'desktop/base_v24.html', 'iso/qt/shell2/disc164pg_t.js', 'desktop/discau164.js', 'desktop/devices26.js',
       'desktop/setsearch59.js', 'desktop/settings-index.json', 'iso/qt/shell2/disc164ap_t.js',
       'desktop/files25.js', 'desktop/styles25.css',
-      'iso/qt/shell2/disc164fe_t.js', 'iso/qt/webkit/disc164_ci.py', 'iso/qt/shell2/disc164prot_t.js']
+      'iso/qt/shell2/disc164fe_t.js', 'iso/qt/webkit/disc164_ci.py', 'iso/qt/shell2/disc164prot_t.js',
+      'iso/sys/rudolf-dvdcss.c', 'iso/sys/rudolf-dvdcss.h', 'iso/sys/rpk.c', 'iso/pkgtools/rpk-tool.py', 'iso/qt/host/dvdcss164_t.sh',
+      'iso/systools/tccbundle.sh', 'iso/systools/tccbundle.headers']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -44,7 +51,7 @@ concurrency:
 jobs:
   host:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - name: Tools
@@ -57,6 +64,9 @@ jobs:
       - name: 'The confined reader, the drives helper''s disc-read, rudolfd''s discs/info, discs/link and /dsc/ (discread164_t.sh, root)'
         if: ${{ !cancelled() }}
         run: sudo sh iso/qt/host/discread164_t.sh
+      - name: 'DVD playback (libdvdcss), item 6: rpk''s kind dvdcss, rudolf-dvdcss''s confined build with TinyCC''s bundle, the reader loading it after its hash check (dvdcss164_t.sh, root; a stand-in source, no CSS code)'
+        if: ${{ !cancelled() }}
+        run: sudo apt-get install -y -qq squashfs-tools python3-cryptography >/dev/null && sudo sh iso/qt/host/dvdcss164_t.sh
       - name: Built hardened
         run: cd iso && . systools/hardflags.sh && gcc -O2 $HARD -o /tmp/drives sys/rudolf-drives.c && python3 systools/hardcheck.py /tmp/drives
 
@@ -105,6 +115,7 @@ jobs:
           gcc -O2 $HARD -o ../media/discread sys/rudolf-discread.c $(pkg-config --cflags --libs dvdnav dvdread libavformat libavcodec libavutil libswresample libavfilter)
           cp -L /usr/lib/x86_64-linux-gnu/libdvdread.so.8 ../media/libdvdread.so.8
           cp -L /usr/lib/x86_64-linux-gnu/libdvdnav.so.4 ../media/libdvdnav.so.4
+          gcc -O2 $HARD -o ../media/dvdcss sys/rudolf-dvdcss.c -lcrypto
       - name: The release
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
@@ -114,7 +125,7 @@ jobs:
           if [ "$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')" = "$S" ]; then git show origin/gh-pages:beta/manifest.txt > rel/manifest.txt; git show origin/gh-pages:beta/manifest.sig > rel/manifest.sig
           else git show origin/gh-pages:files/$S/manifest.txt > rel/manifest.txt; git show origin/gh-pages:files/$S/manifest.sig > rel/manifest.sig; fi
       - name: 'discs164_q.py (a DVD drive on SATA: recognized, a data CD and a DVD-Video, the eject button, disc-open, the confined reader)'
-        run: sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 iso/qt/host/discs164_q.py rel media/data.iso media/dvd.iso media/drives media/discopen media/discread media/libdvdread.so.8 media/libdvdnav.so.4
+        run: sudo -E env SB_PARTS=$SB_PARTS QEMU=$QEMU QEMU_ACCEL=${QEMU_ACCEL:-tcg,thread=multi} python3 iso/qt/host/discs164_q.py rel media/data.iso media/dvd.iso media/drives media/discopen media/discread media/libdvdread.so.8 media/libdvdnav.so.4 media/dvdcss
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: discs164, retention-days: 7, path: "discs164.txt\nd164disc/qemu.log"}

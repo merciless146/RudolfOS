@@ -333,7 +333,8 @@ echo 'root:*:19000:0:99999:7:::' > etc/shadow; echo 'rudolf:*:19000:0:99999:7:::
 # ARM64 check's) has no disc reader, and says so. The release's own build (ci_release.sh) always has it, or stops.
 if ls usr/lib/$MA/libavcodec.so.* >/dev/null 2>&1 && pkg-config --exists dvdnav dvdread libavformat libavcodec libavutil libswresample libavfilter 2>/dev/null; then
 	gcc -O2 $HARD -o /tmp/rudolf-discread.$$ "$SYS/rudolf-discread.c" $(pkg-config --cflags --libs dvdnav dvdread libavformat libavcodec libavutil libswresample libavfilter) || { echo "mkrootfs: the disc reader did not build"; exit 1; }
-	DRV=$(sh "$HERE/systools/adddiscread.sh" "$OUT" /tmp/rudolf-discread.$$) || { echo "mkrootfs: $DRV"; rm -f /tmp/rudolf-discread.$$; exit 1; }; rm -f /tmp/rudolf-discread.$$
+	gcc -O2 $HARD -o /tmp/rudolf-dvdcss.$$ "$SYS/rudolf-dvdcss.c" -lcrypto || { echo "mkrootfs: DVD playback's builder did not build"; exit 1; }
+	DRV=$(sh "$HERE/systools/adddiscread.sh" "$OUT" /tmp/rudolf-discread.$$ /tmp/rudolf-dvdcss.$$) || { echo "mkrootfs: $DRV"; rm -f /tmp/rudolf-discread.$$ /tmp/rudolf-dvdcss.$$; exit 1; }; rm -f /tmp/rudolf-discread.$$ /tmp/rudolf-dvdcss.$$
 	echo "disc reader: $DRV"
 else echo "mkrootfs: no disc reader in this build (FFmpeg's libraries come with WebKit's layer; apt-get install libdvdread-dev libdvdnav-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev): DVDs and CDs are recognized, not played"; fi
 echo rudolf > etc/hostname

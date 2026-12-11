@@ -34,7 +34,7 @@ MKSQ = os.path.join(SQ, 'mksquashfs') if os.path.exists(os.path.join(SQ, 'mksqua
 UNSQ = os.path.join(SQ, 'unsquashfs') if os.path.exists(os.path.join(SQ, 'unsquashfs')) else 'unsquashfs'
 MAGIC = b'RPKSIG01'
 NAME = re.compile(r'^[a-z0-9][a-z0-9_-]{0,39}$')
-KINDS = ('cli', 'app', 'webapp', 'addon', 'sysext', 'debs')   # (1.6.4 Part 9, item 4) debs: Debian packages for rudolf-debian
+KINDS = ('cli', 'app', 'webapp', 'addon', 'sysext', 'debs', 'dvdcss')   # (1.6.4 Part 9, item 4) debs: Debian packages for rudolf-debian; (Part 18, item 6) dvdcss: DVD playback's TinyCC bundle
 
 def die(m): sys.exit('rpk-tool: ' + m)
 
@@ -68,6 +68,9 @@ def check_info(info, where):
     if info['kind'] == 'sysext' and not info.get('base'): die(f'{where}: a system extension needs base (the base ABI it is built for)')
     if info['kind'] == 'debs' and (info.get('debian') != '13' or not info.get('debs', '').split()):
         die(f'{where}: a package of Debian packages needs debian = 13 and debs = (the Debian packages it holds)')
+    if info['kind'] == 'dvdcss' and (info['name'] != 'rudolf-dvdcss' or not re.fullmatch(r'\d{1,3}\.\d{1,3}\.\d{1,3}', info.get('dvdcss', ''))
+                                     or not re.fullmatch(r'[0-9a-f]{64}', info.get('dvdcss_sha256', '')) or not re.fullmatch(r'2\.\d{1,3}', info.get('glibc', '')) or not info.get('arch')):
+        die(f'{where}: DVD playback (kind dvdcss) is rudolf-dvdcss, with dvdcss = X.Y.Z, dvdcss_sha256 = (VideoLAN\'s SHA-256), glibc = 2.N and arch')
     for k, v in info.items():
         if '\t' in v or '\n' in v: die(f'{where}: {k} has a tab or newline')
     # (1.6.2) replaces: the old names of a renamed package, each a package name other than its own
