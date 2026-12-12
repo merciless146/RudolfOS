@@ -33,7 +33,8 @@ NEVER = {'rudolf-release2.yml': 'publishes the releases: never swept',
          'rudolf-release.yml': 'the release workflow before 12-11 (its runs held by GitHub): never swept',
          'full-sweep.yml': 'this sweep'}
 NOT_CHECKS = {'weight-bench.yml': 'a benchmark, started by hand only (docs/weight-benchmark.md)',
-              'zstd-measure.yml': 'a measurement (plan-1.6.2 Part 31), not a check'}
+              'zstd-measure.yml': 'a measurement (plan-1.6.2 Part 31), not a check',
+              'cfg-measure.yml': 'a measurement (measured as Mint was, 2026-12-11), not a check'}
 PREFIX = 'full-sweep-'
 KEEP_BRANCHES = 3
 STALE_MIN = 60            # a queued run is cancelled only once it has waited this long (minutes)
