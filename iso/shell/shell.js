@@ -94,6 +94,48 @@ document.addEventListener('mousedown', e => { if (captured) { e.preventDefault()
 document.addEventListener('mouseup', e => { if (captured) toDesk({rudolfShell: 'mb', b: e.button, down: false}) });
 document.addEventListener('wheel', e => { if (captured) toDesk({rudolfShell: 'mw', dy: e.deltaY}) }, {passive: true});
 
+/* ===== a website's pointer capture in Oracle's tabs (1.6.4; the owner, 2026-12-11: GeForce NOW in Oracle on Native: its cursor moved
+   only on a click; MDN's pointer lock demo: no capture at all). A page in a Controlled Frame cannot capture the pointer itself (the
+   desktop's games never could either: the shell captures it for them, above). So a tab's page asks, and the shell captures it for
+   that tab's frame, then sends the page the movement, the buttons and the wheel, filtered as the desktop's are; the page's own
+   world has rudolfPlk, which stands in for requestPointerLock, exitPointerLock and pointerLockElement and makes the events. Esc
+   (Chromium's), the tab hidden or closed, or another capture ends it, and the page is told. A page asks only while a person's click
+   is fresh (PAGE_JS), only for its tab while that tab is shown (Chromium itself refuses a window without the focus), never the
+   sign-in window. ===== */
+const PLK = {t: null, want: null, sum: [0, 0], bs: 0};
+const plkPost = (t, m) => { try { t.f.contentWindow.postMessage(m, '*') } catch (e) {} };
+const plkTab = el => { if (!el) return null; for (const t of TABS.values()) if (t.f === el) return t; return null };
+function plkAsk(t, k) {
+  if (k === 'exit') { if (PLK.t === t) document.exitPointerLock(); return }
+  if (k !== 'req') { if (k === 'deny') plkPost(t, {rudolfLock: 'err'}); return }
+  if (TABS.get(t.tid) !== t || signinTab(t) || t.f.style.visibility === 'hidden') return plkPost(t, {rudolfLock: 'err'});
+  if (PLK.t === t) return plkPost(t, {rudolfLock: 'on'});
+  PLK.want = t;
+  let p; try { p = t.f.requestPointerLock() } catch (e) { PLK.want = null; return plkPost(t, {rudolfLock: 'err'}) }
+  if (p && typeof p.catch == 'function') p.catch(() => { if (PLK.want === t) { PLK.want = null; plkPost(t, {rudolfLock: 'err'}) } });
+}
+function plkLeave(t) { if (PLK.want === t) PLK.want = null; if (PLK.t === t && document.pointerLockElement === t.f) document.exitPointerLock() }
+document.addEventListener('pointerlockchange', () => {
+  const t = plkTab(document.pointerLockElement);
+  if (PLK.t && PLK.t !== t) plkPost(PLK.t, {rudolfLock: 'off'});
+  PLK.t = t; PLK.sum = [0, 0]; PLK.bs = 0;
+  if (t) { PLK.want = null; plkPost(t, {rudolfLock: 'on'}) }
+});
+document.addEventListener('pointerlockerror', () => { const t = PLK.want; PLK.want = null; if (t) plkPost(t, {rudolfLock: 'err'}) });
+const plkKeys = e => ({c: e.ctrlKey ? 1 : 0, s: e.shiftKey ? 1 : 0, a: e.altKey ? 1 : 0, mt: e.metaKey ? 1 : 0, bs: e.buttons | 0});
+document.addEventListener('mousemove', e => {
+  if (!PLK.t) return;
+  const dx = e.movementX, dy = e.movementY;   /* (Chromium's jump back to the middle, left out as for the desktop's games) */
+  if (!dx && !dy) return;
+  if (dx === -PLK.sum[0] && dy === -PLK.sum[1] && Math.abs(dx) + Math.abs(dy) >= 24) { PLK.sum = [0, 0]; return }
+  PLK.sum = [PLK.sum[0] + dx, PLK.sum[1] + dy];
+  plkPost(PLK.t, Object.assign({rudolfLock: 'mm', dx, dy}, plkKeys(e)));
+});
+document.addEventListener('mousedown', e => { if (PLK.t) { e.preventDefault(); plkPost(PLK.t, Object.assign({rudolfLock: 'mb', b: e.button, down: 1}, plkKeys(e))) } });
+document.addEventListener('mouseup', e => { if (PLK.t) { e.preventDefault(); plkPost(PLK.t, Object.assign({rudolfLock: 'mb', b: e.button, down: 0}, plkKeys(e))) } });
+document.addEventListener('contextmenu', e => { if (PLK.t) e.preventDefault() });   /* (a right-click is the page's while it has the pointer: no menu) */
+document.addEventListener('wheel', e => { if (PLK.t) plkPost(PLK.t, Object.assign({rudolfLock: 'mw', dx: e.deltaX, dy: e.deltaY, dm: e.deltaMode}, plkKeys(e))) }, {passive: true});
+
 
 /* ===== TABS: Oracle's website tabs =====
    desktop -> shell {rudolfShell: 'tab', op, tid, ...}
@@ -176,14 +218,22 @@ addEventListener('click',e=>{if(!e.isTrusted)return;const a=e.target&&e.target.c
    1.6.4 (Part 25): it also says what was clicked, for a person's own click only: the link, resolved (http, https, mailto,
    tel and ftp only; never javascript: or data:), at most 2,048 characters and its text (at most 200); an image's address;
    whether a selection is not empty. A website can fake none of it: only a trusted click is read here. */
-addEventListener('contextmenu',e=>{if(!e.isTrusted)return;e.preventDefault();e.stopImmediatePropagation();
+addEventListener('contextmenu',e=>{if(!e.isTrusted||e.defaultPrevented)return;e.preventDefault();
  const m={ctx:[e.clientX|0,e.clientY|0]},ok=u=>typeof u=='string'&&u.length<=2048&&/^(https?|mailto|tel|ftp):/i.test(u);
  const a=e.target&&e.target.closest&&e.target.closest('a[href],area[href]');
  if(a){let h='';try{h=String(a.href||'')}catch(x){}if(ok(h)){m.lk=h;const t=String(a.textContent||'').replace(/\\s+/g,' ').trim().slice(0,200);if(t)m.lt=t}}
  const im=e.target&&e.target.closest&&e.target.closest('img');
  if(im){const s=String(im.currentSrc||im.src||'');if(s.length<=2048&&/^https?:\\/\\//i.test(s))m.im=s}
  try{if(String(getSelection()||'').trim())m.sel=1}catch(x){}
- say(m)},true);
+ say(m)});
+/* 1.6.4 (the owner, 2026-12-11: GeForce NOW's right-click gave a black box): as in Chrome, a page that handles the right-click itself
+   (preventDefault, as a game, a map or a streamed desktop does) gets it, and Oracle's menu is not shown; the menu comes after the
+   page's own handlers (window, bubbling: registered here first, before the page's scripts). Before, it came first and stopped
+   the event, so a page never saw a right-click. (A page that stops the event on its way without taking it gets no menu of
+   Oracle's either: Chromium's own, as a Controlled Frame shows it.) */
+/* 1.6.4 (same): the page's pointer capture (rudolfPlk, in the page's own world) asks through here: 'req' only while a person's
+   click or key is fresh (the page can send this event itself, so its own claim is not trusted), 'exit' at any time */
+document.addEventListener('__rudolfplk',e=>{const d=String(e.detail||'');if(d=='req')say({plk:navigator.userActivation&&!navigator.userActivation.isActive?'deny':'req'});else if(d=='exit')say({plk:'exit'})},true);
 let t=null;const tt=()=>{if(document.title!==t){t=document.title;say({title:t})}};
 /* 1.6.1 (Part 10): F9 shows the page's article in Oracle's reader mode (and back), before the page sees it */
 addEventListener('keydown',e=>{if(e.isTrusted&&e.key=='F9'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();say({k:'f9'})}},true);
@@ -319,6 +369,7 @@ function tabEvents(t) {
     else if (typeof o.pws == 'string') pwSent(t, o.pws);   // (1.6.3, plan Part 7: a sign-in sent, under its pad)
     else if (o.pwf === 1 || o.pwf === 2) pwFocus(t, o.pwf);   // (1.6.3: a password field has the keyboard)
     else if (typeof o.tel == 'string') toTab(t.tid, 'tel', {num: o.tel.slice(0, 80)});   // (1.5.9, plan 7.3: a phone number clicked)
+    else if (typeof o.plk == 'string') plkAsk(t, o.plk);   // (1.6.4: a page's pointer capture, rudolfPlk)
     else if (Array.isArray(o.ctx)) toTab(t.tid, 'ctx', {x: o.ctx[0] | 0, y: o.ctx[1] | 0, lk: typeof o.lk == 'string' ? o.lk.slice(0, 2048) : '', lt: typeof o.lt == 'string' ? o.lt.slice(0, 200) : '', im: typeof o.im == 'string' ? o.im.slice(0, 2048) : '', sel: o.sel ? 1 : 0});   // (1.6.3 Part 35: the page's right-click menu; 1.6.4 Part 25: the link, its text, an image, a selection)
   });
   f.addEventListener('focus', () => toTab(t.tid, 'focus'));
@@ -417,7 +468,76 @@ const partName = p => { const n = 'web-' + String(p || 'x').replace(/[^a-z0-9_-]
    a new private window is a new key), and fp.js one for each site from that. A Tor window (this shell at #...tor=1) is uniform:
    no key, the same answers in every Rudolf OS Tor window, and its tabs letterboxed (place). Measured with iso/qt/fp's tests. */
 const FP_TOR = /(^#|&)tor=1(&|$)/.test(DESK_HASH);
-const FP_MAIN = typeof RUDOLF_FP == 'function' ? `(function(){const s=document.currentScript;let c=null;if(s){try{c=JSON.parse(s.getAttribute('data-c'))}catch(e){}s.removeAttribute('data-c')}if(c)(${RUDOLF_FP})(self,c)})()` : '';
+/* rudolfPlk: never run in the shell; its text runs in a tab's top frame, in the page's own world, first (FP_MAIN). It stands in
+   for the page's pointer capture (requestPointerLock, exitPointerLock, pointerLockElement and the events), which a Controlled
+   Frame's page cannot have itself: it asks the shell through the isolated world (PAGE_JS: event __rudolfplk), and takes the
+   shell's answers and the movement, the buttons and the wheel only from an isolated app's origin (the shell's: no website can
+   send from one; SO, a test's stand-in, otherwise). Its functions say what a browser's own say ("[native code]", N: FP_MAIN's,
+   shared with the fingerprinting protection), and its text names no shell, so a page learns nothing of Oracle from it.
+   The events it makes are the page's own kind (pointermove and mousemove with movementX/Y, pointerdown/mousedown and up,
+   click, auxclick, contextmenu, wheel) at the place the pointer was captured, as a captured pointer's are. A frame inside the
+   page keeps Chromium's own (no capture). */
+function rudolfPlk(N, SO) {
+  if (self !== top) return;
+  const nat = (f, n) => { try { N.set(f, 'function ' + n + '() { [native code] }') } catch (e) {} return f };
+  const okO = o => SO ? o === SO : /^isolated-app:\/\//.test(String(o));
+  const D = document, EP = Element.prototype, DP = Document.prototype, SR = self.ShadowRoot && ShadowRoot.prototype;
+  if (!EP || !DP || EP.requestPointerLock === undefined) return;
+  let el = null, want = null, wait = null, at = [0, 0], bs = 0;
+  const fire = n => { try { D.dispatchEvent(new Event(n, {bubbles: true})) } catch (e) {} };
+  const ask = d => { try { D.dispatchEvent(new CustomEvent('__rudolfplk', {detail: d})) } catch (e) {} };
+  const fail = n => { const w = wait; wait = null; want = null; fire('pointerlockerror'); if (w) w.rej(new DOMException('Pointer lock was refused.', n)) };
+  const drop = () => { if (el) { el = null; bs = 0; fire('pointerlockchange') } };
+  addEventListener('mousemove', e => { if (e.isTrusted) at = [e.clientX, e.clientY] }, true);
+  addEventListener('pointerdown', e => { if (e.isTrusted) at = [e.clientX, e.clientY] }, true);
+  const req = nat({requestPointerLock() {
+    const me = this;
+    return new Promise((res, rej) => {
+      if (!(me instanceof Element) || !me.isConnected || me.ownerDocument !== D) { setTimeout(() => fire('pointerlockerror')); return rej(new DOMException('The element is not in this document.', 'WrongDocumentError')) }
+      if (el === me) return res();
+      if (el) { el = me; fire('pointerlockchange'); return res() }
+      if (wait) { const w = wait; wait = null; w.rej(new DOMException('Another request was made.', 'AbortError')) }
+      want = me; wait = {res, rej}; ask('req');
+      setTimeout(() => { if (wait && want === me) fail('NotAllowedError') }, 5000);
+    });
+  }}.requestPointerLock, 'requestPointerLock');
+  const host = n => { while (n && n.getRootNode && n.getRootNode() !== D && n.getRootNode().host) n = n.getRootNode().host; return n };
+  try {
+    Object.defineProperty(EP, 'requestPointerLock', {value: req, writable: true, configurable: true});
+    Object.defineProperty(DP, 'exitPointerLock', {value: nat({exitPointerLock() { if (el) ask('exit') }}.exitPointerLock, 'exitPointerLock'), writable: true, configurable: true});
+    Object.defineProperty(DP, 'pointerLockElement', {get: nat(Object.getOwnPropertyDescriptor({get pointerLockElement() { return this === D && el && el.isConnected ? host(el) : null }}, 'pointerLockElement').get, 'get pointerLockElement'), configurable: true, enumerable: true});
+    if (SR) Object.defineProperty(SR, 'pointerLockElement', {get: nat(Object.getOwnPropertyDescriptor({get pointerLockElement() { return el && el.isConnected && el.getRootNode() === this ? el : null }}, 'pointerLockElement').get, 'get pointerLockElement'), configurable: true, enumerable: true});
+  } catch (e) { return }
+  const ev = (C, n, o) => { try { el.dispatchEvent(new C(n, o)) } catch (e) {} };
+  addEventListener('message', e => {
+    if (!okO(e.origin)) return;
+    const m = e.data; if (!m || typeof m.rudolfLock != 'string') return;
+    e.stopImmediatePropagation();
+    const k = m.rudolfLock;
+    if (k === 'on') { if (!want) { if (!el) ask('exit'); return } el = want; want = null; bs = 0; const w = wait; wait = null; fire('pointerlockchange'); if (w) w.res(); return }
+    if (k === 'off') { if (wait) fail('AbortError'); drop(); return }
+    if (k === 'err') { if (wait) fail('NotAllowedError'); return }
+    if (!el) return;
+    if (!el.isConnected) { ask('exit'); drop(); return }
+    const b = {bubbles: true, cancelable: true, composed: true, view: self, clientX: at[0], clientY: at[1], screenX: at[0] + (self.screenX | 0), screenY: at[1] + (self.screenY | 0),
+      ctrlKey: !!m.c, shiftKey: !!m.s, altKey: !!m.a, metaKey: !!m.mt};
+    const P = {pointerId: 1, pointerType: 'mouse', isPrimary: true};
+    if (k === 'mm') { const o = Object.assign({}, b, {buttons: bs, movementX: m.dx | 0, movementY: m.dy | 0}); ev(PointerEvent, 'pointermove', Object.assign({}, o, P)); ev(MouseEvent, 'mousemove', o) }
+    else if (k === 'mb') {
+      const n = m.b | 0, bit = [1, 4, 2, 8, 16][n] || 0, was = bs; bs = m.down ? bs | bit : bs & ~bit;
+      const o = Object.assign({}, b, {button: n, buttons: bs});
+      if (m.down) { ev(PointerEvent, was ? 'pointermove' : 'pointerdown', Object.assign({}, o, P)); ev(MouseEvent, 'mousedown', o) }
+      else { ev(PointerEvent, bs ? 'pointermove' : 'pointerup', Object.assign({}, o, P)); ev(MouseEvent, 'mouseup', o);
+        if (n === 0) ev(PointerEvent, 'click', Object.assign({}, o, P, {detail: 1})); else ev(PointerEvent, 'auxclick', Object.assign({}, o, P, {detail: 1}));
+        if (n === 2) ev(PointerEvent, 'contextmenu', Object.assign({}, o, P)) }
+    }
+    else if (k === 'mw') ev(WheelEvent, 'wheel', Object.assign({}, b, {buttons: bs, deltaX: +m.dx || 0, deltaY: +m.dy || 0, deltaMode: m.dm | 0}));
+  }, true);
+}
+/* (1.6.4, the owner's GeForce NOW in Oracle on Native, 2026-12-11) FP_MAIN also carries rudolfPlk, the page's pointer capture
+   through the shell (see rudolfPlk), run whatever the protection's mode: Off gives the script with no settings (data-c null), and
+   then only rudolfPlk's own functions are made to say "[native code]" (the protection, when on, does it for them with its own). */
+const FP_MAIN = typeof RUDOLF_FP == 'function' ? `(function(){const N=new WeakMap();try{(${rudolfPlk})(N)}catch(e){}const s=document.currentScript;let c=null;if(s){try{c=JSON.parse(s.getAttribute('data-c'))}catch(e){}s.removeAttribute('data-c')}if(c)(${RUDOLF_FP})(self,c,N);else try{const P=Function.prototype,T=P.toString,w={toString(){const n=N.get(this);return n!==undefined?n:T.call(this)}}.toString;N.set(w,'function toString() { [native code] }');Object.defineProperty(P,'toString',{value:w,writable:true,enumerable:false,configurable:true})}catch(e){}})()` : '';
 const FP = {key: '', hash: '', n: 0};
 /* (a page that requires Trusted Types refuses a script's text that is not one: the content script makes FP_MAIN one with a policy of
    this name, which a page's own list of allowed policies, where it has one, is given; no page can make a policy of that name first) */
@@ -444,7 +564,7 @@ const fpCfg = c => { c = c && typeof c == 'object' ? c : {};
   FP.cfg = {d: ['std', 'strict', 'off'].includes(c.m) ? c.m : 'std', off: [...new Set([].concat(c.off || []).map(x => String(x).toLowerCase()).filter(x => /^[a-z0-9.-]{1,253}$/.test(x)))].slice(0, 2000)} };
 const fpScript = t => {
   const c = FP_TOR ? {m: 'tor'} : {m: 'std', K: FP.key + '|' + partName(t.part), d: FP.cfg.d, off: FP.cfg.off};
-  return `(()=>{if(window.__rudolfFP)return;window.__rudolfFP=document.readyState=='loading'&&!document.scripts.length?1:2;try{const c=(${RUDOLF_FP})(null,${JSON.stringify(c)});if(c.m==='off'){window.__rudolfFP=1;return}const d=document;const s=d.createElementNS('http://www.w3.org/1999/xhtml','script');s.setAttribute('data-c',JSON.stringify(c));
+  return `(()=>{if(window.__rudolfFP)return;window.__rudolfFP=document.readyState=='loading'&&!document.scripts.length?1:2;try{const c=(${RUDOLF_FP})(null,${JSON.stringify(c)});const off=c.m==='off';if(off)window.__rudolfFP=1;const d=document;const s=d.createElementNS('http://www.w3.org/1999/xhtml','script');s.setAttribute('data-c',off?'null':JSON.stringify(c));
 let t=${JSON.stringify(FP_MAIN)};try{if(self.trustedTypes)t=trustedTypes.createPolicy(${JSON.stringify(FP_TT)},{createScript:x=>x}).createScript(t)}catch(e){}
 s.textContent=t;(d.documentElement||d).appendChild(s);s.remove()}catch(e){}})()`;
 };
@@ -533,14 +653,14 @@ function makeTab(tid, part) {
   tabEvents(t);
   return t;
 }
-function tabsReset() { for (const t of TABS.values()) t.f.remove(); TABS.clear(); DLG.clear(); PERM.clear() }
+function tabsReset() { for (const t of TABS.values()) { plkLeave(t); t.f.remove() } TABS.clear(); DLG.clear(); PERM.clear() }
 
 /* where a tab is shown: a fixed box over Oracle's window, with the parts the desktop covers cut away */
 function place(t, r, vis, zi) {
   const s = t.f.style;
   t.r = r; t.vis = vis;
   if (t.pfs) return;
-  if (!r || r[2] < 1 || r[3] < 1 || (vis && !vis.length)) { s.visibility = 'hidden'; s.clipPath = ''; return }
+  if (!r || r[2] < 1 || r[3] < 1 || (vis && !vis.length)) { s.visibility = 'hidden'; s.clipPath = ''; plkLeave(t); return }
   /* (1.6.4 Part 17, item 4) a Tor window's page is letterboxed: its size in steps of 200 x 100, in the middle of the window */
   if (FP_TOR) { const w = r[2] >= 200 ? r[2] - r[2] % 200 : r[2], h = r[3] >= 100 ? r[3] - r[3] % 100 : r[3], dx = (r[2] - w) >> 1, dy = (r[3] - h) >> 1;
     r = [r[0] + dx, r[1] + dy, w, h]; if (vis) vis = vis.map(([x, y, vw, vh]) => [x - dx, y - dy, vw, vh]) }
@@ -647,7 +767,7 @@ const TAB_OPS = {
   stop: (m, t) => t.f.stop(),
   zoom: (m, t) => t.f.setZoom(Math.max(.25, Math.min(5, num(m.z, 1)))).catch(() => {}),
   focus: (m, t) => t.f.focus(),
-  close: (m, t) => { t.f.remove(); TABS.delete(t.tid) },
+  close: (m, t) => { plkLeave(t); t.f.remove(); TABS.delete(t.tid) },
   /* 1.6.3 (plan Part 4): a tab freed for memory, opened again: back where it was scrolled once its page has loaded (unless the
      page itself scrolled already) */
   scrollto: (m, t) => { t.sy = Math.max(0, Math.min(1e7, Math.round(num(m.y, 0)))) },

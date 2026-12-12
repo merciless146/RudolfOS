@@ -56,7 +56,7 @@ const pick = (c, origin, anc) => { const W = win(origin, anc); return RF(W, Obje
   const runCS = (origin) => { const els = []; const doc = {readyState: 'loading', scripts: [], documentElement: {appendChild(e) { els.push(e) }}, createElementNS() { const a = {}; return {setAttribute(k, v) { a[k] = v }, attrs: a, remove() {}, set textContent(v) { this.text = v }} }};
     const w = {document: doc, location: {ancestorOrigins: []}, origin, URL}; w.window = w; w.self = w; vm.runInNewContext(cs, w); return {els, flag: w.__rudolfFP} };
   const off = runCS('https://www.example.com'), on = runCS('https://other.org');
-  ok('A14. a page of a site set to Off: no script element, no key; the shell does not take it for late (__rudolfFP 1)', off.els.length == 0 && off.flag === 1, off);
+  ok('A14. a page of a site set to Off: the page\'s script without settings (data-c null: no protection, no key; 1.6.4: it carries rudolfPlk, the pointer capture, for every page); the shell does not take it for late (__rudolfFP 1)', off.els.length == 1 && off.els[0].attrs['data-c'] === 'null' && off.flag === 1, off);
   const dc = on.els[0] && JSON.parse(on.els[0].attrs['data-c']);
   ok('A15. another page: the one script, its data-c only {m, k} (no setting, no window key)', on.els.length == 1 && dc && Object.keys(dc).filter(k => dc[k] !== undefined).sort().join() == 'k,m' && dc.m == 'std' && !JSON.stringify(dc).includes('0123456789abcdef0123456789abcdef'), dc);
 }

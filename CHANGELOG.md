@@ -27,6 +27,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
   said in System health at the next start. `e2fsck` is added to the base layer. New requests `install/shrink-plan`,
   `install/shrink` (Recovery mode, an administrator) and `install/shrink-cancel`. Real hardware waits on the owner, with the
   owner present.
+- Fixed: **a website in an Oracle tab can capture the mouse** (games, GeForce NOW, MDN's pointer lock demo; the owner, 2026-12-11,
+  on the native desktop: GeForce NOW's cursor moved only on a left click, and the demo's ball never moved). A page in one of
+  Oracle's tabs could never capture the pointer itself; the shell now captures it for the tab, as it does for the desktop's
+  games, and passes the page the movement, the buttons and the wheel (Chromium's jumps back to the middle left out). Esc,
+  hiding or closing the tab lets it go. A page asks only during a person's click, never from the sign-in window.
+- Fixed: **a page that handles the right-click itself gets it**, as in Chrome (GeForce NOW's right-click opened Oracle's menu,
+  a black box over the stream). Oracle's menu now comes after the page's own handlers, and only when the page did not take it.
 - Security: **the penetration-test benchmark re-run on the 1.6.4 beta** (1.6.4 Part 14, item 2; `r2026121200`, `f5efed87`):
   30 clusters, about 779 adversarial assertions, every one run on the beta's commit and passing; the Secure Boot, encrypted
   install, confinement, security key, fingerprint and firmware-guard checks in QEMU on the same commit, passing; and a live
