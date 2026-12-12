@@ -74,6 +74,9 @@ Summary: Security hardening: every check run each week and before each beta, a p
   are not yet shown to survive a restart on 1.6.4.
 - The release workflow is `.github/workflows/rudolf-release2.yml` (it was rudolf-release.yml, whose runs GitHub holds queued
   with no job and will not cancel since some were left pending while it was disabled): the same steps, keys and environment.
+- The release workflow is now `.github/workflows/rudolf-release3.yml`, with no schedule: it stays enabled and runs only when
+  started by hand (the owner, 2026-12-12). rudolf-release2.yml's beta run was held the same way as the first file's (queued,
+  then the workflow disabled before GitHub's busy runners took it), and a workflow that never needs disabling cannot be held.
 - The release workflow (and the disc image's, which shares it) has a concurrency group of a new name: the old one was wedged by
   runs left pending while the workflow was disabled, so no new release could start.
 - Security › Drive encryption: **Unlock with the TPM and a PIN** (1.6.4 Part 4, item 5; the page, built by Claude in Freebuff's

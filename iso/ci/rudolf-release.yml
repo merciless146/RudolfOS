@@ -1,7 +1,7 @@
-# Rudolf OS automatic security releases. Copy to .github/workflows/rudolf-release2.yml in the repository that
+# Rudolf OS automatic security releases. Copy to .github/workflows/rudolf-release3.yml in the repository that
 # holds the iso/ folder. Setup (once): see iso/systools/RELEASES.md.
 #
-# Every 6 hours: look for a newer stable Chromium and a newer Linux 6.18.y; if there is one, build only the
+# When started (Run workflow; 12-12: no longer every 6 hours, see below): look for a newer stable Chromium and a newer Linux 6.18.y; if there is one, build only the
 # changed layers on top of the latest release, sign the release list, publish the files as a GitHub release
 # and the list to the "beta" channel on GitHub Pages. "Promote" (Run workflow, promote = the serial) copies a
 # tested beta release to "stable", which is where Rudolf OS computers look by default.
@@ -11,7 +11,6 @@
 # system on the disc. A release list that would expire within 5 days is re-signed (same files, new date).
 name: Rudolf OS release
 on:
-  schedule: [{cron: '17 */6 * * *'}]
   workflow_dispatch:
     inputs:
       promote: {description: 'Serial of a beta release to make stable (empty: build a new release)', required: false, default: ''}
@@ -23,7 +22,10 @@ permissions: {contents: write, pages: write}
 #  while it was disabled, and none can be cancelled; a new file is a new workflow. The old file is gone; its held runs stay, inert.)
 # (12-11: the group "rudolf-release" is wedged: runs left pending while this workflow was disabled (47737381705, 48675845993,
 #  48871130079) never start or cancel, and every new run waits behind them. A new name gives it a group of its own.)
-concurrency: {group: rudolf-release-2, cancel-in-progress: false}
+# (12-12: rudolf-release2.yml held a run the same way (49033990838: queued, then the workflow disabled before a runner took it).
+#  This file has no schedule, so it stays enabled and is never disabled: it runs only when started by hand, on the owner's say
+#  (AGENTS.md), and nothing can be left pending while it is disabled.)
+concurrency: {group: rudolf-release-3, cancel-in-progress: false}
 jobs:
   release:
     runs-on: ubuntu-24.04

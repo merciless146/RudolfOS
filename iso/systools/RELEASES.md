@@ -6,7 +6,7 @@ twice is dropped and the previous system starts instead.
 
 ## How a release is made
 
-`ci/rudolf-release.yml` (GitHub Actions) runs every 6 hours:
+`ci/rudolf-release.yml` (GitHub Actions; `.github/workflows/rudolf-release3.yml`) runs when started by hand (Run workflow; since 2026-12-12 no longer every 6 hours: it stays enabled, with no schedule, so no run is ever left pending while it is disabled):
 
 1. Reads the latest release from the `beta` channel and downloads its five files.
 2. `systools/chromium_fetch.sh` fetches the newest stable Chromium (Ubuntu's chromium snap by default,
@@ -46,7 +46,7 @@ older disc release's parts, checks them against its `.sha256` and attaches the w
 ## One-time setup
 
 1. Put this source tree in a GitHub repository with the folder `iso/` at the top level, and copy
-   `iso/ci/rudolf-release.yml` to `.github/workflows/rudolf-release2.yml`. Never commit a private key
+   `iso/ci/rudolf-release.yml` to `.github/workflows/rudolf-release3.yml`. Never commit a private key
    (`keys/`, `*.pem`, `*.key` are listed in `.gitignore`).
 2. Signing key, on your own computer:
    ```
