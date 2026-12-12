@@ -110,6 +110,13 @@ i=0; while [ $i -lt 600 ] && [ ! -e /run/rudolf/bootok ]; do sleep 1; i=$((i+1))
 [ -e /run/rudolf/bootok ] && echo "BOOTOK $(cut -d' ' -f1 /proc/uptime)" || echo NO-DESKTOP
 echo "EN $(cat /run/rudolf/desktop-engine 2>/dev/null)"
 '''
+# (the start's own marks, for the log: when the page or the native desktop says it was ready, and when it first answered)
+MARKS = r'''
+grep -o 'the desktop was ready [0-9.]* s[^"]*' /persist/var/log/health.log 2>/dev/null | tail -1 | sed 's/^/HL /'
+echo "UPMARK $(cat /persist/var/log/starts/0/desktop-up 2>/dev/null | head -1)"
+echo "HBFIRST $(head -1 /run/rudolf/heartbeat-first 2>/dev/null)"
+tail -n 40 /run/rudolf/startup-times 2>/dev/null | sed 's/^/STEP /'
+'''
 IDLE = r'''
 while [ "$(cut -d. -f1 /proc/uptime)" -lt 180 ]; do sleep 1; done
 echo "UPTIME $(cut -d' ' -f1 /proc/uptime)"
@@ -119,7 +126,6 @@ grep -E '^(MemTotal|MemFree|MemAvailable|Buffers|Cached|Shmem|SwapTotal|SwapFree
 DISK = r'''
 df -B1 /persist | awk 'NR==2{print "DF", $3, $2}'
 du -sb /persist/os 2>/dev/null | awk '{print "OS", $1}'
-du -sb /persist --exclude=/persist/os 2>/dev/null | awk '{print "REST", $1}'
 swapon --show=NAME,TYPE,SIZE --noheadings 2>/dev/null | sed 's/^/SWAP /'; ls -la /persist/*swap* 2>/dev/null | sed 's/^/SWAPFILE /'
 '''
 num = lambda rx, o, f=float: (lambda m: f(m.group(1)) if m else None)(re.search(rx, o, re.M))
@@ -139,18 +145,28 @@ try:
     for i in range(1, STARTS + 1):
         vm, g, up, fr, t0 = boot(str(i), frames=True)
         if not up: JS.write(json.dumps({'start': i, 'error': 'no serial shell'}) + '\n'); stop(vm, g, fr); continue
-        o = run(g, WAIT, 700); m = run(g, IDLE, 400)
+        o = run(g, WAIT, 700); m = run(g, IDLE, 400); mk = run(g, MARKS, 60)
         while time.time() - t0 < 185: time.sleep(1)
         fr.halt = True; fr.join(5)
         final = fr.f[-1][1] if fr.f else None
         st = settled([f for f in fr.f if f[0] <= 175], final) if final else None
+        # (the screen's own story, for the log: each moment it changed by more than 2 %, how much, how far from the final screen,
+        #  and how bright; so what settled, and when, can be read without the pictures)
+        tl = []; prev = None
+        for t, im in fr.f:
+            if prev is None or changed(prev, im) > 0.02:
+                g8 = im.convert('L'); tl.append(f"{t:.1f}s chg={(changed(prev, im) if prev else 1):.2f} toFinal={changed(im, final):.2f} lum={sum(g8.getdata()) / (g8.size[0] * g8.size[1]):.0f}")
+            prev = im
+        out('SCREEN start', i, '|', ' ; '.join(tl[:60]))
+        out('STEPS start', i, '|', ' ; '.join(re.findall(r'^STEP (.*)$', mk, re.M)))
         res = {'start': i, 'engine': ENGINE, 'engine_seen': num(r'^EN (.*)$', o, str), 'bootok_uptime_s': num(r'^BOOTOK ([0-9.]+)', o),
                'settled_s': st, 'frames': len(fr.f), 'idle_uptime_s': num(r'^UPTIME ([0-9.]+)', m),
+               'ready_line': num(r'^HL (.*)$', mk, str), 'desktop_up_mark': num(r'^UPMARK (.*)$', mk, str), 'heartbeat_first': num(r'^HBFIRST (.*)$', mk, str),
                'mem_used_mib': num(r'^MEM (\d+)', m, int), 'mem_total_mib': num(r'^MEM \d+ (\d+)', m, int), 'meminfo': re.findall(r'^MI (.*)$', m, re.M)}
         if i == 1:
             d = run(g, DISK, 300)
             res.update({'disk_used_b': num(r'^DF (\d+)', d, int), 'disk_size_b': num(r'^DF \d+ (\d+)', d, int), 'os_b': num(r'^OS (\d+)', d, int),
-                        'rest_b': num(r'^REST (\d+)', d, int), 'swap': re.findall(r'^SWAP (.*)$', d, re.M) + re.findall(r'^SWAPFILE (.*)$', d, re.M)})
+                        'swap': re.findall(r'^SWAP (.*)$', d, re.M) + re.findall(r'^SWAPFILE (.*)$', d, re.M)})
         try: final.save(os.path.join(vm.dir, 'final.png'))
         except Exception: pass
         out('RESULT', json.dumps(res)); JS.write(json.dumps(res) + '\n'); JS.flush(); ALL.append(res)
@@ -163,4 +179,5 @@ finally:
     print('==== SUMMARY', ENGINE)
     print(f"idle memory (MemTotal - MemAvailable at 180 s): {m('mem_used_mib')} MiB, median of {[r.get('mem_used_mib') for r in ALL]}")
     print(f"start-up to a settled desktop: {m('settled_s')} s, median of {[r.get('settled_s') for r in ALL]} (the desktop up at uptime {m('bootok_uptime_s')} s)")
-    if d: print(f"disk used: {d['disk_used_b'] / 2**30:.2f} GiB of {d['disk_size_b'] / 2**30:.1f} GiB (the system {d.get('os_b', 0) / 2**30:.2f} GiB, the rest {d.get('rest_b', 0) / 2**30:.2f} GiB); swap: {d.get('swap')}")
+    if d: print(f"disk used: {d['disk_used_b'] / 2**30:.2f} GiB of {d['disk_size_b'] / 2**30:.1f} GiB (the system's layers {(d.get('os_b') or 0) / 2**30:.2f} GiB, the rest, file system included, {(d['disk_used_b'] - (d.get('os_b') or 0)) / 2**30:.2f} GiB); swap: {d.get('swap')}")
+    for r in ALL: print(f"start {r.get('start')}: settled {r.get('settled_s')} s; the desktop said ready: {r.get('ready_line')}; desktop-up mark {r.get('desktop_up_mark')}; first heartbeat (bootok) {r.get('bootok_uptime_s')}")
