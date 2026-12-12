@@ -2150,9 +2150,27 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    memfd; `"dvdcss"` in `info`; libdvdread finds it by its soname, so nothing is opened after the confinement), DVD_READ_STRUCT
    and DVD_AUTH allowed only with it loaded, and `css_lock()` refusing DVD_AUTH for good as soon as every title's key is got, right after the disc is opened and before any of its IFO tables is parsed (libdvdnav's own reader, for the menus, then finds the key exchange shut and libdvdcss finds the keys from the disc itself, slower to start). The builder
    and its user are in the base layer through `adddiscread.sh` (about 45 KB). No rudolfd request changed. Tests:
-   `iso/qt/host/dvdcss164_t.sh` (29) and the Discs check's QEMU step g. **Next:** the Library's package and its CI check (the
-   pin taken from VideoLAN's own checksum file by that CI: this session could not reach VideoLAN), then rudolfd's
-   administrator-checked install request and the Media Player's "Get it" dialog doing the install.
+   `iso/qt/host/dvdcss164_t.sh` (29) and the Discs check's QEMU step g. **The Library's half built** (rudolfos-library #164,
+   track H, 2026-12-11; published as rudolf-dvdcss 1.4.3-1): `apps/rudolf-dvdcss` (PKGINFO pins libdvdcss 1.4.3 and the SHA-256
+   that the Library's CI reads from VideoLAN's own `.sha256`), its `config.h`, TinyCC's bundle laid out by `tccbundle.sh`, and
+   the "Check DVD playback" workflow (VideoLAN's release built with the bundle, confined; `css.c` TinyCC against GCC byte for
+   byte; nothing downloaded kept). **"Get it" doing the install** (branch `disc164-getit`, track H, 2026-12-12): rudolfd's
+   **`GET discs/playback`** (what the Library offers, from `rpk info`; what is built, from `rudolf-dvdcss status`; whether its
+   job runs) and **`POST discs/playback?op=install|remove`** with an administrator's name and password in the body, checked by
+   rudolfd itself (`desk_admin_check`) and on Part 12's list (`rudolfd-fresh.inc`); then one job: `rpk refresh`, `rpk install
+   --dvdcss rudolf-dvdcss` (or, installed and current, `rudolf-dvdcss build` again after a failed build), ending 0 only once the
+   library is built; remove through `rpk remove`. Who asked is in the security log. Its own line in `api()` before `discs/`: it
+   runs programs, so it is never narrow, and the rest of `discs/` stays narrow (`confinepure.py`); the page asks for it
+   (`winapi.py`). The Media Player's "Get it" (`desktop/disc64.js`, the same page on the three engines) now says what is fetched
+   and from where (libdvdcss's source, from VideoLAN's `download.videolan.org`, refused unless it is the pinned SHA-256), that it
+   is built here, confined, and loaded only by the disc reader, that it decrypts DVDs and that the law differs from country to
+   country, and that nothing is downloaded until an administrator allows it; Install asks for an administrator (core25.js's
+   `elevate`, their name and password for rudolfd), follows the job line by line, and the disc is looked at again once it is
+   closed; installed, it offers Remove (an administrator's too) and, with an update, Update; a disc DVD playback cannot unlock is
+   told so ("no key for it was found"). Adds nothing to the image. Tests: `iso/qt/host/dvdplay164_t.sh` (20, through `api()`
+   with Part 12 on), `disc164prot_t.js` 5-6, 13-21 (Chromium), `disc164pg_t.js` 21b, `webkit/disc164_ci.py` 12-15 (Lite and
+   Native). **Next:** `rudolf-dvdcss` taking libdvdcss 1.6.0 (VideoLAN's newest: `.tar.xz`, built with meson upstream; its file
+   list), then the Library's 1.6.0-1; the HP desktop's check (Stage B item 11).
 7. **Tests:** host tests for the disc kinds and the AutoPlay choice; a QEMU test with an emulated SATA drive holding media
    made in CI from scratch (FFmpeg test patterns authored with dvdauthor into an unencrypted DVD-Video ISO, and a generated
    CD-DA image): the drive appears, inserting and ejecting are seen, AutoPlay offers the right app, and both discs play on
