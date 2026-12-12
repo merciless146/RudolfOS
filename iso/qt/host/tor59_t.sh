@@ -79,7 +79,7 @@ if [ -x /usr/bin/tor ] && command -v ss >/dev/null && id debian-tor >/dev/null 2
 else echo "SKIP 12: no real tor here (apt-get install tor), only the stand-in"; fi
 # ---- the system layer: the user, the base layer's budget, the CI's packages, the listeners list, the health log's kinds
 ok "13. the user tor (951) and its group, made as ai's (mkrootfs.sh), and added to a base layer that lacks them (ci_release.sh)" "$(grep -q '^tor:x:951:951:' $REPO/iso/mkrootfs.sh && grep -q '^tor:x:951:$' $REPO/iso/mkrootfs.sh && grep -q "tor:x:951:951:" $REPO/iso/systools/ci_release.sh && echo 1)" ""
-ok "14. ci_release.sh copies Tor into the base layer with a budget of its own, 6 MB; the CI installs tor" "$(grep -q 'TRB -lt 6291456' $REPO/iso/systools/ci_release.sh && grep -q '/usr/bin/tor' $REPO/iso/systools/ci_release.sh && grep 'apt-get install' $REPO/.github/workflows/rudolf-release.yml | grep -qw tor && echo 1)" ""
+ok "14. ci_release.sh copies Tor into the base layer with a budget of its own, 6 MB; the CI installs tor" "$(grep -q 'TRB -lt 6291456' $REPO/iso/systools/ci_release.sh && grep -q '/usr/bin/tor' $REPO/iso/systools/ci_release.sh && grep 'apt-get install' $REPO/.github/workflows/rudolf-release2.yml | grep -qw tor && echo 1)" ""
 ok "15. the listeners list names Tor's 127.0.0.1:9050 (who may use it, how it checks)" "$(grep -q "^tcp	127.0.0.1:9050	tor	" $REPO/iso/sys/root/usr/share/rudolf/listeners && echo 1)" ""
 ok "16. the health log knows Tor's events (rudolfd) and System health shows them (sec50.js)" "$(grep -q '"security", "tor", NULL' $REPO/iso/sys/rudolfd.c && grep -q "tor:\['" $REPO/desktop/sec50.js && echo 1)" ""
 echo "$((N-F))/$N passed"; [ $F = 0 ]

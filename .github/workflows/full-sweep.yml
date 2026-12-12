@@ -6,7 +6,7 @@ name: Full sweep (every check on main's head)
 # sweep is green (the plan, Part 14). Every three hours it writes the newest sweep's summary again until nothing is
 # running, and cancels the queued runs of commits their branch has moved past (superseded), so the queue never holds
 # days of stale runs.
-# What is swept is decided by iso/systools/fullsweep.py from each workflow's own text: never rudolf-release.yml, and only
+# What is swept is decided by iso/systools/fullsweep.py from each workflow's own text: never rudolf-release2.yml, and only
 # workflows whose token can write nothing and that use no secret on a dispatch, so nothing it starts can publish.
 # Its own token can create and delete only full-sweep-* branches (fullsweep.py's code), dispatch checks and cancel runs.
 # Run workflow: mode start (sweep main's head now), report (the newest sweep's summary, or SHA's), tidy, cost (what the

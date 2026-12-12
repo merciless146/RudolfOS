@@ -1,4 +1,4 @@
-# Rudolf OS automatic security releases. Copy to .github/workflows/rudolf-release.yml in the repository that
+# Rudolf OS automatic security releases. Copy to .github/workflows/rudolf-release2.yml in the repository that
 # holds the iso/ folder. Setup (once): see iso/systools/RELEASES.md.
 #
 # Every 6 hours: look for a newer stable Chromium and a newer Linux 6.18.y; if there is one, build only the
@@ -19,15 +19,21 @@ on:
       disc: {description: 'Also publish a disc image of the newest beta release as this version (for example 1.1.1); empty: no disc', required: false, default: ''}
       disc_from: {description: 'The earlier disc image it is made from (its packages, licences and sources are kept)', required: false, default: 'disc-1.1'}
 permissions: {contents: write, pages: write}
-concurrency: {group: rudolf-release, cancel-in-progress: false}
+# (12-11: this was rudolf-release.yml. GitHub holds every run of that workflow, queued with no job, since runs were left pending
+#  while it was disabled, and none can be cancelled; a new file is a new workflow. The old file is gone; its held runs stay, inert.)
+# (12-11: the group "rudolf-release" is wedged: runs left pending while this workflow was disabled (47737381705, 48675845993,
+#  48871130079) never start or cancel, and every new run waits behind them. A new name gives it a group of its own.)
+concurrency: {group: rudolf-release-2, cancel-in-progress: false}
 jobs:
   release:
     runs-on: ubuntu-24.04
+    # 1.6.3 Part 0: the signing keys are the "release" environment's secrets, which only main may use
+    environment: release
     env: {BASH_ENV: '${{ github.workspace }}/.github/err-trap.sh'}
     steps:
       - uses: actions/checkout@v5
       - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools nasm bc flex bison libelf-dev libssl-dev kmod jq python3-cryptography libx11-dev libxtst6 libxfixes3 libxrandr2 libxrandr-dev zlib1g-dev sbsigntool mesa-vulkan-drivers libvulkan1 >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq patchelf nftables iw cryptsetup-bin openvpn fdisk dosfstools exfatprogs ntfs-3g alsa-ucm-conf bluez bluez-alsa-utils libasound2-plugin-bluez pcscd libccid opensc opensc-pkcs11 libnss3-tools libfido2-1 libfprint-2-dev libdvdread-dev libdvdnav-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev squashfs-tools nasm bc flex bison libelf-dev libssl-dev kmod jq python3-cryptography libx11-dev libxext-dev libxtst6 libxfixes3 libxrandr2 libxrandr-dev zlib1g-dev pipewire wireplumber libpipewire-0.3-0t64 libspa-0.2-modules gstreamer1.0-pipewire libglib2.0-dev sbsigntool mesa-vulkan-drivers libvulkan1 meson ninja-build libpixman-1-dev x11-xkb-utils xorg-sgml-doctools libxfont2 libxshmfence1 libxkbfile1 libpciaccess0 libepoxy0 libgbm1 libudev-dev libwebkit2gtk-4.1-dev libgles2 libglx-mesa0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-pulseaudio gstreamer1.0-libav glib-networking modemmanager mobile-broadband-provider-info libqmi-proxy libmbim-proxy libqmi-utils libmbim-utils tayga hostapd dnsmasq-base tor gnome-keyring libsecret-tools udev systemd file libsane1 sane-airscan >/dev/null
       - name: Signing key
         env: {KEY: '${{ secrets.RPK_SIGNING_KEY }}'}
         run: |
@@ -37,18 +43,30 @@ jobs:
           # and the key must match a public key in iso/trusted-keys.txt
           python3 iso/systools/keycheck.py "$RUNNER_TEMP/rpk.key" iso/trusted-keys.txt
       - name: Secure Boot key (1.2.2)
-        if: inputs.promote == ''
         env: {KEY: '${{ secrets.RUDOLF_SB_KEY }}'}
         run: |
           test -n "$KEY" || { echo "::error title=Missing secret::Add RUDOLF_SB_KEY (the whole rudolf-sb.key made by iso/systools/mksbkey.sh) under Settings > Secrets and variables > Actions > Repository secrets"; exit 1; }
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/sb.key" && chmod 600 "$RUNNER_TEMP/sb.key"
           python3 iso/systools/sbkeycheck.py "$RUNNER_TEMP/sb.key" iso/boot/sb/rudolf-sb.crt
-      - name: Debian 13 base for the Linux terminal (rebuilt every 4 weeks)
+      - name: The desktop's extensions (1.6.3 Part 7, step 2 -- the owner's two CRX keys)
+        if: inputs.promote == ''
+        # Without CRX_KEY_RUFFLE and CRX_KEY_FRAMES nothing is packed (the script says so and exits 0): no CRX, no policy, and
+        # the desktop keeps loading its two unpacked copies until the keys exist. They are made offline by the owner --
+        # one key an extension, since an extension's ID is its key's -- and never by a session or by this workflow.
+        env: {CRX_KEY_RUFFLE: '${{ secrets.CRX_KEY_RUFFLE }}', CRX_KEY_FRAMES: '${{ secrets.CRX_KEY_FRAMES }}'}
+        run: sh iso/systools/mkcrx-ext.sh
+      - name: Debian 13 base for the Linux terminal (rebuilt every 4 weeks, and when its package list changes)
         if: inputs.promote == ''
         env: {GH_TOKEN: '${{ github.token }}', KEYFILE: '${{ runner.temp }}/rpk.key'}
         run: |
-          B=$(gh release download debian-13 -p debian.txt -O - 2>/dev/null | sed -n 's/^built //p')
-          [ -n "$B" ] && [ $(( ($(date +%s) - $(date -d "$B" +%s)) / 86400 )) -lt 28 ] && { echo "Debian base from $B is current"; exit 0; }
+          D=$(gh release download debian-13 -p debian.txt -O - 2>/dev/null)
+          B=$(printf '%s\n' "$D" | sed -n 's/^built //p'); P=$(printf '%s\n' "$D" | sed -n 's/^packages //p')
+          # (1.6.3 Part 21) the packages mkdebian.sh installs now, against the published image's "packages" line (an image
+          # from before Part 21 has none): a different list is rebuilt at once, not at the next 4-weekly rebuild
+          W=$(sed -n 's/^PKGS="\(.*\)"$/\1/p' iso/systools/mkdebian.sh)
+          [ -n "$W" ] || { echo "mkdebian.sh has no PKGS line"; exit 1; }
+          if [ "$P" != "$W" ]; then echo "Debian base: its packages changed (published: '${P:-none}', now: '$W'), rebuilt now"
+          elif [ -n "$B" ] && [ $(( ($(date +%s) - $(date -d "$B" +%s)) / 86400 )) -lt 28 ]; then echo "Debian base from $B is current"; exit 0; fi
           # as root: the image keeps Debian's own file owners (root, and 1000 for the home folder)
           sudo -E env BASH_ENV="$BASH_ENV" bash iso/systools/mkdebian.sh deb "$KEYFILE"
           gh release view debian-13 >/dev/null 2>&1 || gh release create debian-13 --title "Debian 13 base for Rudolf OS" --notes "Downloaded by Rudolf OS when the Linux terminal is set up. Built from Debian's official minimal image; signed with the release key."
@@ -86,14 +104,24 @@ jobs:
             --file-base "https://github.com/${{ github.repository }}/releases/download/r$S"
           gh release create "r$S" seed/files/$S/* --title "Rudolf OS system release $S" --notes "Rudolf OS $(r version) as on the disc image"
           cd "$RUNNER_TEMP/pages" && mkdir -p beta stable && cp "$GITHUB_WORKSPACE"/seed/channel/manifest.* beta/ && cp beta/manifest.* stable/ && touch .nojekyll
+          grep -v '^#' "$GITHUB_WORKSPACE/iso/trusted-keys.txt" | grep . | head -1 | cut -d' ' -f1 | tee beta/key.txt > stable/key.txt
           git add -A && git -c user.name=rudolf-release -c user.email=release@localhost commit -qm "seed: release $S from the disc image" && git push -q origin gh-pages
           echo "seeded=1" >> "$GITHUB_OUTPUT"
       - name: Promote beta to stable
         if: inputs.promote != ''
+        env: {GH_TOKEN: '${{ github.token }}'}
         run: |
           cd "$RUNNER_TEMP/pages"; S='${{ inputs.promote }}'
           grep -q "^serial $S$" beta/manifest.txt || { echo "beta is not release $S"; exit 1; }
-          mkdir -p stable && cp beta/manifest.txt beta/manifest.sig stable/
+          # 1.6.3 (Part 19, item 1): not while computers on stable would lose a system extension built with every release.
+          # Stable's release says which it has (extensions.txt); each must be built for this one (iso/systools/extpromote.sh).
+          mkdir -p "$RUNNER_TEMP/px/new" "$RUNNER_TEMP/px/old"; OS=$(sed -n 's/^serial //p' stable/manifest.txt 2>/dev/null)
+          gh release download "r$S" -D "$RUNNER_TEMP/px/new" -p extensions.txt 2>/dev/null || true
+          [ -z "$OS" ] || gh release download "r$OS" -D "$RUNNER_TEMP/px/old" -p extensions.txt 2>/dev/null || true
+          W=$(sh "$GITHUB_WORKSPACE/iso/systools/extpromote.sh" "$RUNNER_TEMP/px/old/extensions.txt" "$RUNNER_TEMP/px/new/extensions.txt") || { echo "::error title=Not promoted::release $S: $W"; exit 1; }; echo "$W"
+          mkdir -p stable && cp beta/manifest.txt beta/manifest.sig stable/ && { [ -s beta/key.txt ] && cp beta/key.txt stable/ || grep -v '^#' "$GITHUB_WORKSPACE/iso/trusted-keys.txt" | grep . | head -1 | cut -d' ' -f1 > stable/key.txt; }
+          # 1.6.0: the signed list of every stable release (Roll back to the last stable version: iso/systools/stable_history.py)
+          python3 "$GITHUB_WORKSPACE/iso/systools/stable_history.py" . "$RUNNER_TEMP/rpk.key" --seed-from-git
           git add -A && git -c user.name=rudolf-release -c user.email=release@localhost commit -qm "stable: release $S" && git push -q origin gh-pages
       - name: Previous release
         if: inputs.promote == '' && steps.seed.outputs.seeded != '1'
@@ -107,6 +135,7 @@ jobs:
         if: inputs.promote == '' && steps.seed.outputs.seeded != '1'
         env:
           PREV: ${{ github.workspace }}/prev
+          STABLE_MANIFEST: ${{ runner.temp }}/pages/stable/manifest.txt
           OUT: ${{ github.workspace }}/out
           KEYFILE: ${{ runner.temp }}/rpk.key
           SB_KEY: ${{ runner.temp }}/sb.key
@@ -125,52 +154,121 @@ jobs:
           export KERNEL_VERSION=$(curl -fsSL https://www.kernel.org/releases.json | jq -r '.releases[].version' | grep '^6\.18\.' | sort -V | tail -1)
           echo "serial=$SERIAL" >> "$GITHUB_OUTPUT"
           bash iso/systools/ci_release.sh
+      # 1.6.3 (docs/plan-1.6.3.md Part 19, item 1): the system extensions built with every release (recipes with
+      # "every_release": NVIDIA's driver) for this release's base and kernel, in this run and with this run's keys: the
+      # packages signed with the release key, their kernel modules with the Secure Boot key (iso/systools/ci_exts.sh).
+      # Published below before the beta's list, in the release ext-ABI16-KVER the base's sysext-source names, so a
+      # computer updating to this release finds them (rudolf-update stages them before it switches). A build that fails
+      # does not stop the release: its notes say so, and it is not promoted while computers on stable have the extension.
+      - name: System extensions for this release
+        id: ext
+        if: inputs.promote == '' && steps.build.outputs.released == '1'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          KEYFILE: ${{ runner.temp }}/rpk.key
+          MODSIGN_KEY: ${{ runner.temp }}/sb.key
+          MODSIGN_CERT: ${{ github.workspace }}/iso/boot/sb/rudolf-sb.crt
+          SERIAL: ${{ steps.build.outputs.serial }}
+        run: |
+          [ -f iso/work/linux/Module.symvers ] && export LINUX_SRC=$PWD/iso/work/linux   # (the kernel this release built, when it built one)
+          bash iso/systools/ci_exts.sh out/files/$SERIAL ext
+          echo "::notice title=System extensions::$(grep -v '^#' ext/extensions.txt | tr '\n' ';')"
       - name: Publish
         if: inputs.promote == '' && steps.build.outputs.released == '1'
+        env: {GH_TOKEN: '${{ github.token }}', EXT_TAG: '${{ steps.ext.outputs.tag }}', EXT_OUTCOME: '${{ steps.ext.outcome }}', LIBRARY_RELEASE_TOKEN: '${{ secrets.LIBRARY_RELEASE_TOKEN }}'}
+        run: |
+          S=${{ steps.build.outputs.serial }}; NOTES="${{ steps.build.outputs.notes }}"
+          # (1.6.3 Part 19) the extensions first, so that no computer sees the release before its extensions are there
+          mkdir -p ext; [ -f ext/extensions.txt ] || printf 'failed every-release the extensions step did not finish (%s)\n' "$EXT_OUTCOME" > ext/extensions.txt
+          if [ -n "$EXT_TAG" ] && ls ext/*.rpk >/dev/null 2>&1 && [ -f ext/index.sig ]; then
+            gh release view "$EXT_TAG" >/dev/null 2>&1 || gh release create "$EXT_TAG" --title "Rudolf OS system extensions ($EXT_TAG)" --latest=false --notes "Signed system extensions for the Rudolf OS base $(sed -n 's/^base //p' ext/extensions.txt | cut -c1-16) and Linux $(sed -n 's/^kernel //p' ext/extensions.txt), built with release r$S. Installed from Settings › Display › Drivers or Settings › Update and recovery › System extensions."
+            # (the packages before their list: a computer reading the new list finds every file it names)
+            gh release upload "$EXT_TAG" ext/*.rpk --clobber && gh release upload "$EXT_TAG" ext/index.txt ext/index.sig --clobber
+            # 1.6.3 (Part 19, item 4): and on the Library, which the base's sysext-source names first (hosting only: the
+            # same files, signed by the release key; LIBRARY_RELEASE_TOKEN, the owner's, for its releases only)
+            LIB_TOKEN="$LIBRARY_RELEASE_TOKEN" sh iso/systools/libhost.sh "$EXT_TAG" ext "Signed system extensions for the Rudolf OS base $(sed -n 's/^base //p' ext/extensions.txt | cut -c1-16) and Linux $(sed -n 's/^kernel //p' ext/extensions.txt), built with Rudolf OS release r$S and signed with its release key (hosted here; computers check that key's signatures)." || echo "::warning title=Library::not hosted on the Library this time: computers read the release's copy"
+          fi
+          F=$(awk '$1=="failed"{print $2}' ext/extensions.txt | tr '\n' ' ')
+          [ -z "$F" ] || { NOTES="$NOTES. System extensions not built for this release: ${F% } (computers using them keep this update waiting until they are)"; echo "::warning title=System extensions::not built: $F"; }
+          cp ext/extensions.txt out/files/$S/extensions.txt
+          gh release create "r$S" out/files/$S/* --title "Rudolf OS system release $S" --notes "$NOTES" --latest=false
+          mkdir -p "$RUNNER_TEMP/pages/beta" && cp out/channel/manifest.txt out/channel/manifest.sig "$RUNNER_TEMP/pages/beta/"
+          # 1.6.0 (plan Part 16): the build's own public key beside its list, so another Rudolf OS can say whose build this is
+          grep -v '^#' "$GITHUB_WORKSPACE/iso/trusted-keys.txt" | grep . | head -1 | cut -d' ' -f1 > "$RUNNER_TEMP/pages/beta/key.txt"
+          cd "$RUNNER_TEMP/pages" && git add -A && git -c user.name=rudolf-release -c user.email=release@localhost commit -qm "beta: release $S" && git push -q origin gh-pages
+      # 1.5.7: the boot files of this release (rudolf-os-boot.iso, about 30 MB), with every beta: Make a stick gives a new
+      # stick the boot files of the system it copies (its Recovery mode and safeguards), not the older ones on the drive
+      # it was made from. Built from the newest disc release's boot image; a failure here does not stop the release.
+      - name: Boot image
+        if: inputs.promote == '' && steps.build.outputs.released == '1'
+        continue-on-error: true
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
-          S=${{ steps.build.outputs.serial }}
-          gh release create "r$S" out/files/$S/* --title "Rudolf OS system release $S" --notes "${{ steps.build.outputs.notes }}"
-          mkdir -p "$RUNNER_TEMP/pages/beta" && cp out/channel/manifest.txt out/channel/manifest.sig "$RUNNER_TEMP/pages/beta/"
-          cd "$RUNNER_TEMP/pages" && git add -A && git -c user.name=rudolf-release -c user.email=release@localhost commit -qm "beta: release $S" && git push -q origin gh-pages
+          S=${{ steps.build.outputs.serial }}; VER=$(cat iso/VERSION)
+          # (all the releases looked through: with a beta every few hours, the newest disc release was no longer among the
+          # newest 50 on 2026-11-17, so r2026111707 to r2026111712 had no boot.iso)
+          D=$(gh release list -L 1000 --json tagName -q '[.[]|select(.tagName|startswith("disc-"))][0].tagName'); DV=${D#disc-}
+          [ -n "$D" ] || { echo "::error::no disc release (disc-*) found: the boot image cannot be made"; exit 1; }
+          mkdir -p brel bold && cp out/channel/manifest.txt out/channel/manifest.sig brel/ && cp out/files/$S/vmlinuz brel/
+          gh release download "$D" -D bold -p "rudolf-os-$DV-boot.iso" -p "rudolf-os-$DV-boot.iso.sha256"
+          [ "$(sha256sum < bold/rudolf-os-$DV-boot.iso | cut -d' ' -f1)" = "$(cut -d' ' -f1 bold/rudolf-os-$DV-boot.iso.sha256)" ] || { echo "::error::$D: the boot image does not match its checksum"; exit 1; }
+          [ -d sbparts ] || bash iso/systools/sb_parts_get.sh sbparts
+          BOOT_ONLY=1 SB_PARTS=$PWD/sbparts SB_KEY="$RUNNER_TEMP/sb.key" bash iso/systools/mkdisc.sh bold/rudolf-os-$DV-boot.iso brel "$VER" bout
+          mv bout/rudolf-os-$VER-boot.iso bout/boot.iso; (cd bout && sha256sum boot.iso > boot.iso.sha256)
+          gh release upload "r$S" bout/boot.iso bout/boot.iso.sha256
+          echo "::notice title=Boot image::boot.iso ($(( $(stat -c %s bout/boot.iso) / 1048576 )) MB) added to r$S"
+      # 1.6.0 (the owner, 2026-11-17: "Whenever a version/update for Rudolf OS is promoted to stable from now on, publish
+      # the ISO, boot files, everything that the user needs to install Rudolf on their computer. Include a how-to-install
+      # README with the promotion."): every promotion also publishes the install release of the promoted release,
+      # disc-X.Y.Z (disc-X.Y.Z.NNNNNN when X.Y.Z has one already), from the newest disc release's packages, licences and
+      # sources: the .iso, the boot image, their checksums, README.TXT, INSTALL.TXT and the source, marked Latest.
       - name: Disc image
-        if: inputs.promote == '' && inputs.disc != ''
-        env: {GH_TOKEN: '${{ github.token }}', VER: '${{ inputs.disc }}', FROM: '${{ inputs.disc_from }}'}
+        if: (inputs.promote == '' && inputs.disc != '') || inputs.promote != ''
+        env: {GH_TOKEN: '${{ github.token }}', VER: '${{ inputs.disc }}', FROM: '${{ inputs.disc_from }}', PROMOTE: '${{ inputs.promote }}'}
         run: |
-          case "$VER" in [0-9]*.[0-9]*) ;; *) echo "::error::disc must be a version such as 1.1.1"; exit 1;; esac
-          [ "$VER" = "$(cat iso/VERSION)" ] || echo "::warning::iso/VERSION is $(cat iso/VERSION), the disc is called $VER"
-          gh release view "disc-$VER" >/dev/null 2>&1 && { echo "::error::the release disc-$VER exists already"; exit 1; }
-          # the newest beta release (the one just built, or the previous one when nothing changed)
           (cd "$RUNNER_TEMP/pages" && git pull -q --ff-only origin gh-pages 2>/dev/null || true)
-          S=$(sed -n 's/^serial //p' "$RUNNER_TEMP/pages/beta/manifest.txt")
-          mkdir -p rel old && cp "$RUNNER_TEMP/pages/beta/manifest.txt" "$RUNNER_TEMP/pages/beta/manifest.sig" rel/ && gh release download "r$S" -D rel -p vmlinuz -p '*.sfs'
+          if [ -n "$PROMOTE" ]; then
+            CH=stable; S=$PROMOTE
+            grep -q "^serial $S$" "$RUNNER_TEMP/pages/stable/manifest.txt" || { echo "::error::stable is not release $S"; exit 1; }
+            FULL=$(sed -n 's/^version //p' "$RUNNER_TEMP/pages/stable/manifest.txt")
+            # (the owner, 2026-11-17: "Mark the update as 1.6.0b (public beta) and promote": the disc input, when given with
+            # promote, names the install release, e.g. 1.6.0b; a name ending in b is titled "(public beta)")
+            if [ -z "$VER" ]; then VER=$(echo "$FULL" | cut -d. -f1-3); gh release view "disc-$VER" >/dev/null 2>&1 && VER=$FULL; fi
+            # (all the releases looked through: with a beta every few hours, the newest 50 may hold no disc release)
+            FROM=$(gh release list -L 1000 --json tagName -q '[.[]|select(.tagName|startswith("disc-"))][0].tagName')
+            [ -n "$FROM" ] || { echo "::error::no disc release (disc-*) to make the install release from"; exit 1; }
+          else
+            CH=beta; S=$(sed -n 's/^serial //p' "$RUNNER_TEMP/pages/beta/manifest.txt")   # the newest beta (the one just built, or the previous one)
+          fi
+          case "$VER" in [0-9]*.[0-9]*) ;; *) echo "::error::disc must be a version such as 1.1.1"; exit 1;; esac
+          case "$VER" in *[!0-9a-z.]*) echo "::error::disc: only digits, dots and small letters (1.6.0b)"; exit 1;; esac
+          KIND=; [ -n "$PROMOTE" ] && KIND=stable; case "$VER" in *[0-9]b) KIND="public beta";; esac
+          [ "${VER%%.[0-9][0-9][0-9][0-9][0-9][0-9]}" = "$(cat iso/VERSION)" ] || echo "::warning::iso/VERSION is $(cat iso/VERSION), the disc is called $VER"
+          gh release view "disc-$VER" >/dev/null 2>&1 && { echo "::error::the release disc-$VER exists already"; exit 1; }
+          mkdir -p rel old && cp "$RUNNER_TEMP/pages/$CH/manifest.txt" "$RUNNER_TEMP/pages/$CH/manifest.sig" rel/ && gh release download "r$S" -D rel -p vmlinuz -p '*.sfs'
           bash iso/systools/sb_parts_get.sh sbparts
-          gh release download "$FROM" -D old -p 'rudolf-os-*'
+          # the disc image only (1.2.8: releases also hold a boot image, rudolf-os-X-boot.iso)
+          FV=${FROM#disc-}; gh release download "$FROM" -D old -p "rudolf-os-$FV.iso" -p "rudolf-os-$FV.iso.part*" -p "rudolf-os-$FV.iso.sha256"
           ISO=old/old.iso; ls old/*.iso >/dev/null 2>&1 && mv old/*.iso "$ISO" || cat $(ls old/*.iso.part* | sort) > "$ISO"
-          SUM=$(ls old/*.sha256 | head -1); [ "$(sha256sum < "$ISO" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$SUM")" ] || { echo "::error::$FROM: the disc image does not match its checksum"; exit 1; }
+          SUM=old/rudolf-os-$FV.iso.sha256; [ "$(sha256sum < "$ISO" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$SUM")" ] || { echo "::error::$FROM: the disc image does not match its checksum"; exit 1; }
           SB_PARTS=$PWD/sbparts SB_KEY="$RUNNER_TEMP/sb.key" bash iso/systools/mkdisc.sh "$ISO" rel "$VER" dout
           cd dout && rm -rf tree
-          split -b 30408704 -d -a 2 "rudolf-os-$VER.iso" "rudolf-os-$VER.iso.part" && rm "rudolf-os-$VER.iso"
-          N=$(ls rudolf-os-$VER.iso.part* | wc -l)
-          printf '%s\r\n' "Rudolf OS $VER disc image, in $N parts (GitHub's limit for one file)." "" \
-            "Windows, the easy way: put join.ps1 in the folder with the parts and the .sha256, right-click it and" \
-            "choose Run with PowerShell (or: powershell -ExecutionPolicy Bypass -File .\\join.ps1). It joins the parts," \
-            "checks the result and says which part to download again if one is missing or damaged." "" \
-            "Windows PowerShell (the usual terminal on Windows 11):" "  cmd /c copy /b rudolf-os-$VER.iso.part* rudolf-os-$VER.iso" \
-            "  Get-FileHash rudolf-os-$VER.iso -Algorithm SHA256" "" \
-            "Windows Command Prompt:" "  copy /b rudolf-os-$VER.iso.part* rudolf-os-$VER.iso" "  certutil -hashfile rudolf-os-$VER.iso SHA256" "" \
-            "Linux or macOS (Terminal):" "  cat rudolf-os-$VER.iso.part* > rudolf-os-$VER.iso" "  sha256sum -c rudolf-os-$VER.iso.sha256" "" \
-            "The checksum must match rudolf-os-$VER.iso.sha256. Then see README.TXT to make a bootable USB stick or DVD." "" \
-            "Keep the joined .iso on your computer, never on the USB stick you are going to write it to: writing" \
-            "erases the whole stick, including the file it is reading. In Rufus choose 'Write in DD Image mode'." > JOIN-PARTS.TXT
-          cp ../iso/systools/join.ps1 join.ps1   # CRLF already (.gitattributes)
+          # 1.5.4: one whole file (a release file may be up to 2 GB on GitHub; the image is about 530 MB). Make a stick
+          # and Install from still join parts downloaded from older disc releases.
+          [ "$(stat -c %s "rudolf-os-$VER.iso")" -lt 2000000000 ] || { echo "::error::the disc image is 2 GB or more, GitHub's limit for a release file"; exit 1; }
           sed 's/$/\r/' ../iso/README.TXT > README.TXT
+          sed "s/VERSION/$VER/g; s/\$/\r/" ../iso/INSTALL.TXT > INSTALL.TXT
           git -C .. archive --format=tar --prefix=rudolf-os-$VER/ HEAD desktop iso libs LICENSE README.md CHANGELOG.md | xz -9 > "rudolf-os-$VER-source.tar.xz"
-          { echo "Rudolf OS $VER: download every rudolf-os-$VER.iso.part file and the .sha256, then join them as JOIN-PARTS.TXT says."
+          { if [ -n "$PROMOTE" ]; then echo "**Rudolf OS $VER ($KIND, release $S).** To install it on a computer, follow **INSTALL.TXT**: download rudolf-os-$VER.iso, check it against rudolf-os-$VER.iso.sha256, make a USB stick (Rufus: DD Image mode), start from it and choose Settings > Update and recovery > Install here."
+            else echo "Rudolf OS $VER: download rudolf-os-$VER.iso and check it against rudolf-os-$VER.iso.sha256, then see INSTALL.TXT to install it, or README.TXT to make a bootable USB stick or DVD."; fi
             echo; echo "Computers that already run Rudolf OS get these changes as an update (Settings > Update and recovery)."
-            echo; echo "## What's new"; awk -v v="$VER" '$1=="##"&&$2==v{f=1;next} /^## /{f=0} f&&/^- /' ../CHANGELOG.md; } > notes.md
-          gh release create "disc-$VER" rudolf-os-$VER.iso.part* "rudolf-os-$VER.iso.sha256" JOIN-PARTS.TXT join.ps1 README.TXT "rudolf-os-$VER-source.tar.xz" --title "Rudolf OS $VER" --notes-file notes.md
-          cat "rudolf-os-$VER.iso.sha256"
+            echo; echo "Boot files only: rudolf-os-$VER-boot.iso (and its .sha256) gives a computer where Rudolf OS is installed new boot files, for example to start with Secure Boot on, without erasing it: download it in Rudolf OS, then Settings > Security > Secure Boot > Get new boot files."
+            echo; echo "## What's new"; awk -v v="$(echo "$VER" | cut -d. -f1-3 | sed 's/[a-z]*$//')" '$1=="##"&&$2==v{f=1;next} /^## /{f=0} f&&/^- /' ../CHANGELOG.md; } > notes.md
+          L=--latest=false; [ -n "$PROMOTE" ] && L=--latest
+          gh release create "disc-$VER" "rudolf-os-$VER.iso" "rudolf-os-$VER.iso.sha256" "rudolf-os-$VER-boot.iso" "rudolf-os-$VER-boot.iso.sha256" README.TXT INSTALL.TXT "rudolf-os-$VER-source.tar.xz" --title "Rudolf OS $VER${KIND:+ ($KIND)}" --notes-file notes.md $L
+          cat "rudolf-os-$VER.iso.sha256" "rudolf-os-$VER-boot.iso.sha256"
       - name: Keep the release lists from expiring
         if: always() && steps.seed.outcome != 'failure'
         env: {KEYFILE: '${{ runner.temp }}/rpk.key'}
@@ -178,4 +276,9 @@ jobs:
           [ -d "$RUNNER_TEMP/pages" ] && [ -f "$KEYFILE" ] || { echo "nothing to re-sign: an earlier step did not finish"; exit 0; }
           cd "$RUNNER_TEMP/pages"; git pull -q --ff-only origin gh-pages 2>/dev/null || true
           for c in beta stable; do python3 "$GITHUB_WORKSPACE/iso/systools/refresh_manifest.py" "$c" "$KEYFILE"; done
+          # 1.6.0: the stable releases' signed list made once from the pages' history, and kept following stable/
+          python3 "$GITHUB_WORKSPACE/iso/systools/stable_history.py" . "$KEYFILE" --seed-from-git || echo "::warning::stable/history.txt was not updated"
           git add -A; git diff --cached --quiet || { git -c user.name=rudolf-release -c user.email=release@localhost commit -qm "re-sign release lists" && git push -q origin gh-pages; }
+      - name: Forget the keys
+        if: always()
+        run: rm -f "$RUNNER_TEMP/rpk.key" "$RUNNER_TEMP/sb.key"

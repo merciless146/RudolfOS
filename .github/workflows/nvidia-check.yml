@@ -7,7 +7,7 @@
 #              licence's redistribution clause checked, the open kernel modules built and their vermagic compared with the
 #              release's own modules, the user-space files copied unmodified, the list of cards offered; packed by mkext.sh as
 #              the release workflow packs it but signed with a throw-away key and the modules NOT signed (no Rudolf OS
-#              trusts either). The signed build: rudolf-release.yml with every release (1.6.3 Part 19, iso/systools/ci_exts.sh;
+#              trusts either). The signed build: rudolf-release2.yml with every release (1.6.3 Part 19, iso/systools/ci_exts.sh;
 #              its own check without publishing: release-ext-check.yml), or extensions.yml by hand (the owner only).
 #   qemu:      the newest beta in QEMU with that extension (qt/sb/t161n_t.py): no NVIDIA card (nothing offered), the extension's
 #              modules kept from loading, a stand-in card with NVIDIA's driver chosen: the kernel refuses the unsigned module and

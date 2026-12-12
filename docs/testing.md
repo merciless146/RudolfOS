@@ -34,7 +34,7 @@ This covers the start-up (initramfs/init), rudolf-init, the session, the desktop
 
 ## Before a beta
 
-A beta is what `rudolf-release.yml` publishes from `main` (Actions > Rudolf Release, `promote` empty). It is named
+A beta is what `rudolf-release2.yml` publishes from `main` (Actions > Rudolf Release, `promote` empty). It is named
 `VERSION.NNNNNN`, and every computer on the beta channel takes it, so what the tree says about itself is what testers see.
 
 1. **The version names this version, and the page is the build's.** `iso/VERSION` and the page's `RVER`/`RVERDATE`

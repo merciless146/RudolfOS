@@ -102,13 +102,13 @@ for f in ('mkrootfs.sh', 'systools/ci_release.sh', 'sys/ui/build.sh'):
     for l in src.split('\n'):
         if l.lstrip().startswith('gcc'):
             asked.update('-l' + x for x in re.findall(r'(?:^|\s)-l([A-Za-z][A-Za-z0-9_]*)\b', l))
-apt = set(x for x in re.search(r'apt-get install -y -qq ([^\n]+)', open(f'{ISO}/../.github/workflows/rudolf-release.yml').read()).group(1).split() if '/' not in x)
+apt = set(x for x in re.search(r'apt-get install -y -qq ([^\n]+)', open(f'{ISO}/../.github/workflows/rudolf-release2.yml').read()).group(1).split() if '/' not in x)
 bad = [f'{k} is asked for and not in this test\'s table, so its package is not checked' for k in sorted(asked) if k not in DEPS]
 for k in sorted(DEPS):
     if k not in asked or not DEPS[k]: continue
     good, chain = installed(DEPS[k])
     if not good:
-        bad.append(f'{k} needs {DEPS[k]}' + (f' (through {" -> ".join(chain)})' if len(chain) > 1 else '') + ', which rudolf-release.yml does not install')
-ok('8. every pkg-config module and -l library mkrootfs.sh and ci_release.sh ask for is installed by rudolf-release.yml', not bad, '; '.join(bad))
+        bad.append(f'{k} needs {DEPS[k]}' + (f' (through {" -> ".join(chain)})' if len(chain) > 1 else '') + ', which rudolf-release2.yml does not install')
+ok('8. every pkg-config module and -l library mkrootfs.sh and ci_release.sh ask for is installed by rudolf-release2.yml', not bad, '; '.join(bad))
 shutil.rmtree(T)
 print(f'{sum(R)}/{len(R)} passed'); sys.exit(0 if all(R) else 1)

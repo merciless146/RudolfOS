@@ -1,6 +1,6 @@
 #!/bin/bash
 # Rudolf OS 1.6.3 (docs/plan-1.6.3.md Part 19, item 1): the system extensions built with every release. Run by
-# rudolf-release.yml after ci_release.sh, in the same run and with the same keys, for the release it has just made: every
+# rudolf-release2.yml after ci_release.sh, in the same run and with the same keys, for the release it has just made: every
 # extension whose recipe says "every_release": true (NVIDIA's driver) is built for that release's base (its ABI) and
 # kernel, its kernel modules signed with the Secure Boot key ("modsign" in its recipe), the package signed with the release
 # key, and listed with a signed list. They are published (by the workflow, not here) in the release ext-ABI16-KVER: one
@@ -8,7 +8,7 @@
 # base and kernel are an earlier release's has its builds already: those are kept, and an extension is built again only
 # when its recipe's version changed. A build that fails does not stop the release: it is written down (extensions.txt,
 # published with the release) and said in its notes, and promoting it to stable is refused while computers on stable have
-# the extension (rudolf-release.yml's promote step).
+# the extension (rudolf-release2.yml's promote step).
 #   bash ci_exts.sh LAYERS OUTDIR     LAYERS: the release's base.sfs and modules.sfs; OUTDIR: the .rpk files, index.txt,
 #                                     index.sig and extensions.txt
 # Environment: KEYFILE (the package key), MODSIGN_KEY and MODSIGN_CERT (the modules' key and certificate; unsigned modules

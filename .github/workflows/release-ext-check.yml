@@ -1,5 +1,5 @@
 # 1.6.3 (docs/plan-1.6.3.md Part 19, item 1): the system extensions built with every release, checked on a branch without
-# publishing anything and without any Rudolf OS key. iso/systools/ci_exts.sh, as rudolf-release.yml runs it, builds
+# publishing anything and without any Rudolf OS key. iso/systools/ci_exts.sh, as rudolf-release2.yml runs it, builds
 # nvidia-driver for the stable release's own base and kernel, signed with a throw-away package key made here and its
 # kernel modules with a throw-away certificate made here (no Rudolf OS computer trusts either); then rpk (built from
 # sys/rpk.c) checks the package as a computer does, with the throw-away key standing in for the release key: its
@@ -12,7 +12,7 @@ on:
   push:
     branches: ['p19-*']
     paths: ['iso/systools/ci_exts.sh', 'iso/systools/extpromote.sh', 'iso/systools/mkext.sh', 'iso/ext/**', 'iso/sys/rpk.c',
-      'iso/qt/host/extrel163_t.sh', 'iso/qt/host/extupdate163_t.sh', 'iso/sys/rudolf-update.c', 'iso/sys/root/usr/lib/rudolf/sysext', '.github/workflows/release-ext-check.yml', '.github/workflows/rudolf-release.yml', '.github/workflows/extensions.yml']
+      'iso/qt/host/extrel163_t.sh', 'iso/qt/host/extupdate163_t.sh', 'iso/sys/rudolf-update.c', 'iso/sys/root/usr/lib/rudolf/sysext', '.github/workflows/release-ext-check.yml', '.github/workflows/rudolf-release2.yml', '.github/workflows/extensions.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

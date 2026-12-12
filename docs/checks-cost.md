@@ -82,7 +82,7 @@ starts the 13 page checks only if the page is all it changed (the rebuild commit
 
 Of the 174 workflows, 173 already had `concurrency: {group: <github.workflow>-<github.ref>, cancel-in-progress: ref != main}`.
 One check did not: `blitzen-windows.yml`, which builds on a pull request and publishes on `main`. It has the same group now.
-The ones deliberately without a cancel (`rudolf-release.yml`, `extensions.yml`, `disc-whole.yml`, `sweep's own`) are
+The ones deliberately without a cancel (`rudolf-release2.yml`, `extensions.yml`, `disc-whole.yml`, `sweep's own`) are
 publishers or the sweep, not checks, and are left alone.
 
 ## What this changes

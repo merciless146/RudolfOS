@@ -14,7 +14,7 @@
 #                                                  branch's head (superseded), and deletes sweep branches past the newest 3
 #
 # What is swept, decided from each workflow's own text (never a hand list that goes stale):
-#   - never rudolf-release.yml, and never this sweep;
+#   - never rudolf-release2.yml, and never this sweep;
 #   - only a workflow whose token can write nothing: a permissions block at the top, every permission "read" or "none",
 #     none written in a job. Such a token cannot publish a release, push, write Pages, an issue or a package, so even a
 #     workflow misnamed a check cannot publish when the sweep starts it;
@@ -29,7 +29,8 @@ import argparse, datetime, glob, json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 WF = os.path.join(ROOT, '.github', 'workflows')
-NEVER = {'rudolf-release.yml': 'publishes the releases: never swept',
+NEVER = {'rudolf-release2.yml': 'publishes the releases: never swept',
+         'rudolf-release.yml': 'the release workflow before 12-11 (its runs held by GitHub): never swept',
          'full-sweep.yml': 'this sweep'}
 NOT_CHECKS = {'weight-bench.yml': 'a benchmark, started by hand only (docs/weight-benchmark.md)',
               'zstd-measure.yml': 'a measurement (plan-1.6.2 Part 31), not a check'}
