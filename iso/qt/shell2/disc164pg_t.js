@@ -161,10 +161,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   DRIVES = [drive('dvd-video', 'css', 'MOVIE')]; asked.length = 0; await openMP(); t = await view();
     ok('21. a protected DVD (CSS): the plain message (the Library\'s package named), nothing to play and no link asked', t.includes('This DVD is protected (CSS). Rudolf OS can get what it needs to play it: the Library’s “DVD playback (libdvdcss)” package.')
     && !(await q(`!!${inMP('.mp-dmain')}`)) && !asked.some(a=>a.startsWith('link')), [t, asked]);
-  await click('.mp-dget'); await wait(300);
-  const pdlg = await q("(()=>{const o=document.querySelector('.dprot164');if(!o)return null;return{t:o.querySelector('h3').textContent,b:[...o.querySelectorAll('p')].map(p=>p.textContent),c:[...o.querySelectorAll('button')].map(b=>b.textContent)}})()");
-  ok('21b. "Get it" only names the package (DVD playback (libdvdcss)) and says it is not in the Library yet: nothing is fetched, no link asked', pdlg && /libdvdcss/.test(pdlg.t)
-    && pdlg.b.some(x => /“DVD playback \(libdvdcss\)”/.test(x)) && pdlg.b.some(x => /not in the Library yet/.test(x)) && pdlg.c.includes('Close') && !asked.some(a => !/^(discs|info )/.test(a)), [pdlg, asked]);   // (the view's own reads of the drives go on: only they)
+  await click('.mp-dget'); await wait(600);
+  const pdlg = await q("(()=>{const o=document.querySelector('.dprot164');if(!o)return null;return{t:o.querySelector('h3').textContent,all:o.innerText,c:[...o.querySelectorAll('button')].filter(b=>!b.hidden).map(b=>b.textContent)}})()");
+  ok('21b. "Get it" (item 6) tells what DVD playback fetches and from where (download.videolan.org) and fetches nothing until an administrator allows it: no request but the reads', pdlg && /libdvdcss/.test(pdlg.t)
+    && /download\.videolan\.org/.test(pdlg.all) && /Nothing is downloaded until an administrator allows it/.test(pdlg.all) && pdlg.c.includes('Install') && pdlg.c.includes('Close') && !asked.some(a => !/^(discs|info )/.test(a)), [pdlg, asked]);   // (the view's own reads of the drives go on: only they; the install itself: disc164prot_t.js)
   await q("(()=>{const o=document.querySelector('.dprot164');if(!o)return 0;o.querySelector('.dpt-c').click();return 1})()"); await wait(200);
   ok('21c. ...Close leaves the Disc view as it was (the drive there with the message), never a blank window', !(await q("!!document.querySelector('.dprot164')"))
     && (await text('.mp-dlist')).includes('(sr0)') && (await text('.mp-dlist')).includes('This DVD is protected (CSS)'), await text('.mp-dlist'));

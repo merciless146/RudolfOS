@@ -15,7 +15,7 @@
  *     rui_elevate_for). It is taken (the file renamed away) before it is looked at, so it answers one request only, and a grant
  *     for another request, or an expired one, is used up and refused;
  *   - or, for the requests that already carry an administrator's name and password in their body (Get beta versions, the update
- *     address, the development link, a package key, Developer mode, Roll back to stable, the start-up checks, installing beside
+ *     address, the development link, a package key, DVD playback, Developer mode, Roll back to stable, the start-up checks, installing beside
  *     another system, growing Rudolf OS's partition or making it smaller, an administrator removing another account's keys), those, checked here as the
  *     request's own code checks them (desk_admin_check: they are the administrator answering the prompt for this request, now);
  *   - or, for the requests an account makes for itself with its own password in the body (its security keys, a new file key:
@@ -91,6 +91,7 @@ static const fresh_ent FRESH_LIST[] = {
 	{ "secureboot/prepare", FQ_ALL, FR_ADMIN, "Prepare Secure Boot (enroll the Rudolf OS key at the next start)" },
 	{ "secureboot/cancel", FQ_ALL, FR_ADMIN, "Cancel the Secure Boot request" },
 	{ "pkg/key", FQ_ALL, FR_ADMIN, "Trust a package signing key" },
+	{ "discs/playback", FQ_ALL, FR_ADMIN, "Install or remove DVD playback (libdvdcss)" },   /* (1.6.4 Part 18, item 6) */
 	/* system extensions (1.6.4 Part 2: they carry the administrator's password, checked here as their own code checks it) */
 	{ "sysext/install", FQ_ALL, FR_ADMIN, "Install a system extension" },
 	{ "sysext/remove", FQ_ALL, FR_ADMIN, "Remove a system extension" },

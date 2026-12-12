@@ -30,6 +30,9 @@ name: Discs check
 #   source) as its own user, without network, in its own folder; the reader loading the result only after its hash check, the
 #   protected test disc then played; DVD_AUTH refused after the keys; every refusal). qemu: step g, the reader's DVD_AUTH
 #   refusal on the real drive and rudolf-dvdcss's confine-test on the release's kernel. No libdvdcss and no CSS code here.
+#   "Get it" installing it: host: dvdplay164_t.sh (rudolfd's discs/playback through api(), with stand-ins for rpk and
+#   rudolf-dvdcss: an administrator's name and password checked, the job rpk install --dvdcss, removal, the security log, the
+#   lists); page: disc164prot_t.js 13-21 (Chromium) and disc164_ci.py 12-15 (Lite and Native).
 on:
   workflow_dispatch:
   push:
@@ -43,7 +46,8 @@ on:
       'desktop/files25.js', 'desktop/styles25.css',
       'iso/qt/shell2/disc164fe_t.js', 'iso/qt/webkit/disc164_ci.py', 'iso/qt/shell2/disc164prot_t.js',
       'iso/sys/rudolf-dvdcss.c', 'iso/sys/rudolf-dvdcss.h', 'iso/sys/rpk.c', 'iso/pkgtools/rpk-tool.py', 'iso/qt/host/dvdcss164_t.sh',
-      'iso/systools/tccbundle.sh', 'iso/systools/tccbundle.headers']
+      'iso/systools/tccbundle.sh', 'iso/systools/tccbundle.headers', 'iso/qt/host/dvdplay164_t.sh', 'iso/sys/rudolfd-fresh.inc',
+      'iso/qt/host/fixtures/freshapi.c', 'iso/qt/host/fixtures/deskls.js']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -67,6 +71,9 @@ jobs:
       - name: 'DVD playback (libdvdcss), item 6: rpk''s kind dvdcss, rudolf-dvdcss''s confined build with TinyCC''s bundle, the reader loading it after its hash check (dvdcss164_t.sh, root; a stand-in source, no CSS code)'
         if: ${{ !cancelled() }}
         run: sudo apt-get install -y -qq squashfs-tools python3-cryptography >/dev/null && sudo sh iso/qt/host/dvdcss164_t.sh
+      - name: '"Get it" installing DVD playback, item 6: rudolfd''s discs/playback, an administrator''s name and password, the job rpk install --dvdcss, the lists (dvdplay164_t.sh, root)'
+        if: ${{ !cancelled() }}
+        run: sudo env "PATH=$PATH" sh iso/qt/host/dvdplay164_t.sh
       - name: Built hardened
         run: cd iso && . systools/hardflags.sh && gcc -O2 $HARD -o /tmp/drives sys/rudolf-drives.c && python3 systools/hardcheck.py /tmp/drives
 

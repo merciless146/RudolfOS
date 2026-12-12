@@ -5,7 +5,7 @@
    and the confined reader (rudolf-discread) writes the stream into it, a DVD's title as WebM (VP8, Opus), a CD's track as WAV,
    which Chromium's and WebKit's own <video> and <audio> play: the same page on the three engines (Native shows it as the
    Media Player's own page). Nothing here opens the drive or reads the disc: rudolfd's discs, discs/info and discs/link only.
-   A protected DVD (CSS) is told in words, never played as noise (item 5 offers its package once item 6 exists).
+   A protected DVD (CSS) is told in words, never played as noise; "Get it" installs item 6's package (an administrator's).
    Step 4: a DVD with menus of its own also offers "Disc menu": the whole disc played from its start, as a player plays it
    (libdvdnav in the reader), its buttons chosen with the bar's arrows and OK, the keyboard's arrows and Enter, or by clicking
    or pointing at them in the picture; each is a key the page sends rudolfd (POST discs/key) for the stream that is playing. */
@@ -40,14 +40,45 @@ function discBar(W,it){const main=W.body.querySelector('.mp-main');if(!main)retu
   const o0=document.createElement('option');o0.value=0;o0.textContent='Off';sb.appendChild(o0);
   it.subs.forEach(s=>{const o=document.createElement('option');o.value=s.n;o.textContent=discLang(s.lang)||'Subtitles '+s.n;sb.appendChild(o)});sb.value=it.disc.subs|0;
   lab('Subtitles',sb).onchange=()=>{const L=W.mediaList(),i=L.indexOf(it);if(i<0)return;it.disc.subs=+sb.value;it.got=0;W.mediaPlay(i)}}}
-/* a protected DVD (CSS): "Get it" names the Library's package, and nothing else — the package itself is item 6 (Claude's), not
-   built yet, so there is nothing here to fetch or install, and the disc is never played as noise */
-function discProtectedDlg(label){const o=document.createElement('div');o.className='rmodal dprot164';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-labelledby','dpt');
- o.innerHTML=ttUi`<div class='rmbox' style='max-width:470px'><h3 id='dpt'>💿 DVD playback (libdvdcss)</h3><p class='msg dpt-a'></p><p class='msg dpt-b'></p><div class='rmrow'><button class='n dpt-c' aria-label='Close'>Close</button></div></div>`;
- o.querySelector('.dpt-a').textContent='“'+(label||'This DVD')+'” is protected (CSS). The Library’s package “DVD playback (libdvdcss)” adds what Rudolf OS needs to play protected DVDs.';
- o.querySelector('.dpt-b').textContent='The package is not in the Library yet. When it is, it is installed from Settings › Apps, and the disc plays in this Disc view.';
- const close=()=>o.remove();o.querySelector('.dpt-c').onclick=close;o.onkeydown=e=>{if(e.key=='Escape'){e.stopPropagation();close()}};
- document.body.appendChild(o);try{o.querySelector('.dpt-c').focus()}catch(e){}return o}
+/* a protected DVD (CSS): "Get it" (1.6.4 Part 18, item 6) offers the Library's "DVD playback (libdvdcss)": what it fetches and from
+   where (libdvdcss's source, from VideoLAN's download.videolan.org, refused unless it is the SHA-256 the package pins), that it
+   is built here, confined, and loaded only by the disc reader, that it decrypts DVDs and that the law differs from country to
+   country; nothing is fetched until an administrator's name and password are given for it (rudolfd's POST discs/playback checks
+   them itself), then the job is followed line by line, and the Disc view looks at the disc again (after). Installed, it says so
+   and offers Remove (also an administrator's). Nothing here fetches, builds or loads anything: rudolfd's job does. */
+async function discPlaybackRun(op,box,log){const cr=await elevate(op=='install'?'Install DVD playback (libdvdcss): its source is downloaded from VideoLAN and built on this computer':'Remove DVD playback (libdvdcss)',{cred:true});if(!cr)return null;
+ log.hidden=false;log.textContent='';const say=l=>{log.textContent+=l+'\n';log.scrollTop=log.scrollHeight};
+ try{await rd('discs/playback?op='+op,{method:'POST',body:JSON.stringify({n:cr.n,p:cr.p})})}catch(e){say(e.message);return false}
+ let seen=0;for(;;){await new Promise(r=>setTimeout(r,700));if(!document.body.contains(box))return null;let j;try{j=await rd('job')}catch(e){say(e.message);return false}
+  const L=String(j.log||'').split('\n');for(;seen<L.length-1;seen++)say(L[seen]);
+  if(!j.running||j.name!='dvdcss'){if(L[seen])say(L[seen]);return j.name=='dvdcss'&&j.status===0}}}
+function discProtectedDlg(label,after,unlockFailed){const o=document.createElement('div');o.className='rmodal dprot164';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-labelledby','dpt');
+ o.innerHTML=ttUi`<div class='rmbox' style='max-width:520px'><h3 id='dpt'>💿 DVD playback (libdvdcss)</h3><p class='msg dpt-a'></p><p class='msg dpt-s'></p><ul class='msg dpt-w' style='padding-left:18px;margin:6px 0'></ul><p class='msg dpt-b'></p><pre class='dpt-log' hidden style='max-height:140px;overflow:auto;white-space:pre-wrap;font-size:11px;margin:6px 0'></pre><div class='rmrow'><button class='n dpt-r' hidden>Remove</button><button class='pri dpt-i' hidden>Install</button><button class='n dpt-c' aria-label='Close'>Close</button></div></div>`;
+ const $=c=>o.querySelector(c),st=$('.dpt-s'),w=$('.dpt-w'),ib=$('.dpt-i'),rb=$('.dpt-r'),log=$('.dpt-log');
+ $('.dpt-a').textContent=unlockFailed?'“'+(label||'This DVD')+'” is protected (CSS), and DVD playback could not unlock it (no key for it was found).':'“'+(label||'This DVD')+'” is protected (CSS). The Library’s package “DVD playback (libdvdcss)” adds what Rudolf OS needs to play protected DVDs.';
+ let busy=false,changed=false;const close=()=>{o.remove();if(changed&&after)after()};$('.dpt-c').onclick=close;o.onkeydown=e=>{if(e.key=='Escape'&&!busy){e.stopPropagation();close()}};
+ const li=t=>{const l=document.createElement('li');l.textContent=t;w.appendChild(l)};
+ const draw=async()=>{st.textContent='Asking what the Library offers…';w.replaceChildren();ib.hidden=rb.hidden=true;$('.dpt-b').textContent='';
+  let j;try{j=await rd('discs/playback')}catch(e){st.textContent='DVD playback cannot be installed here: '+e.message;return}
+  const pk=j.package||{},bt=j.built||{},from=j.from||'download.videolan.org',when=bt.built?new Date(bt.built*1000).toLocaleDateString():'';
+  if(bt.installed){st.textContent='DVD playback is installed: libdvdcss '+(bt.version||'?')+(when?', built on this computer on '+when:'')+'.';rb.hidden=false;
+   if(pk.update){ib.hidden=false;ib.textContent='Update to '+pk.update}}
+  else{st.textContent=pk.installed?'The package is installed, but libdvdcss is not built yet'+(bt.last?' ('+bt.last+')':'')+'.':pk.offered?'The Library offers it (version '+pk.version+').':'The Library has not been asked yet: Install asks it first.';
+   ib.hidden=false;ib.textContent=pk.installed?'Build again':'Install';if(pk.installed)rb.hidden=false}
+  li('It downloads libdvdcss’s source code from VideoLAN ('+from+') and refuses it unless it is exactly the file the Library’s package names (its SHA-256).');
+  li('It builds libdvdcss on this computer, confined: a user of its own, no network, with a small compiler nothing else can use. Only the disc reader loads it.');
+  li('libdvdcss decrypts the CSS protection of DVDs. Whether that is allowed differs from country to country: check the law where you live.');
+  $('.dpt-b').textContent=bt.installed?'Removing it removes the library; protected DVDs then show this message again.':'Nothing is downloaded until an administrator allows it (it adds code every account’s DVDs are played through).';
+  if(j.job)follow(null)};
+ const follow=async op=>{busy=true;ib.disabled=rb.disabled=true;st.textContent=op=='remove'?'Removing DVD playback…':'Installing DVD playback: downloading libdvdcss from VideoLAN and building it…';
+  const r=op?await discPlaybackRun(op,o,log):await discPlaybackRun.follow(o,log);busy=false;ib.disabled=rb.disabled=false;if(r===null){if(document.body.contains(o))draw();return}
+  changed=true;await draw();if(!r)st.textContent=(op=='remove'?'DVD playback could not be removed':'DVD playback could not be installed')+': see the messages below.';
+  else if(op!='remove')st.textContent=st.textContent.replace(/^DVD playback is installed/,'DVD playback is ready')+' Close this, and the disc is looked at again.'};
+ ib.onclick=()=>follow('install');rb.onclick=()=>follow('remove');
+ document.body.appendChild(o);try{$('.dpt-c').focus()}catch(e){}draw();return o}
+/* (a job already running when the dialog opened: followed without asking again) */
+discPlaybackRun.follow=async(box,log)=>{log.hidden=false;let seen=0;for(;;){await new Promise(r=>setTimeout(r,700));if(!document.body.contains(box))return null;let j;try{j=await rd('job')}catch(e){return false}
+ const L=String(j.log||'').split('\n');for(;seen<L.length-1;seen++)log.textContent+=L[seen]+'\n';if(!j.running||j.name!='dvdcss')return j.name=='dvdcss'&&j.status===0}};
 /* the Disc view: every drive, what is in it, and what can be played */
 async function discView(W,want){const old=W.body.querySelector('.mp-discs');if(old)old.remove();
  const d=document.createElement('div');d.className='dlg mp-discs';d.innerHTML=ttUi`<div><b>💿 Discs</b><div class="mp-pick mp-dlist"><p class="mp-dwait">Looking at the drives…</p></div><div style="text-align:right;margin-top:12px"><button class="mp-dre">Look again</button> <button class="c">Close</button></div></div>`;
@@ -72,8 +103,9 @@ async function discView(W,want){const old=W.body.querySelector('.mp-discs');if(o
   if(info.kind=='dvd-video'){const label=dr.label||'DVD';
    /* (1.6.4 Part 18, item 5: a protected DVD told in plain words, with the Library's package named; never a crash, a blank
       window or a silent failure) */
-   if(info.protected){const m=para('','mp-dprot');m.textContent='This DVD is protected (CSS). Rudolf OS can get what it needs to play it: the Library’s “DVD playback (libdvdcss)” package.';box.appendChild(m);
-    const gb=document.createElement('button');gb.className='mp-dget';gb.textContent='Get it';gb.title='What plays a protected DVD';gb.onclick=()=>discProtectedDlg(label);box.appendChild(gb);continue}
+   if(info.protected){const m=para('','mp-dprot');const nk=!!info.dvdcss;
+    m.textContent=nk?'This DVD is protected (CSS), and DVD playback could not unlock it (no key for it was found).':'This DVD is protected (CSS). Rudolf OS can get what it needs to play it: the Library’s “DVD playback (libdvdcss)” package.';box.appendChild(m);
+    const gb=document.createElement('button');gb.className='mp-dget';gb.textContent=nk?'DVD playback…':'Get it';gb.title='What plays a protected DVD';gb.onclick=()=>discProtectedDlg(label,()=>{if(document.body.contains(d))discView(W,want)},nk);box.appendChild(gb);continue}
    const ts=(info.titles||[]).filter(t=>t&&t.n>=1&&t.n<=99&&+t.seconds>0);if(!ts.length){box.append(para('This DVD has no title to play.'));continue}
    const main=ts.find(t=>t.n==info.main)||ts[0];
    const mb=document.createElement('button');mb.className='mp-dmain';mb.textContent='▶ Play “'+label+'”';mb.title='The main title: Title '+main.n+' ('+discTime(main.seconds)+')';

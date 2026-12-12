@@ -31,7 +31,19 @@
  *                             appended to RUN/dsc/ID.k, a file of rudolfd's own (0600, its run folder) that /dsc/ID made
  *                             when the stream started, hands the reader read-only as its standard input, and removes when
  *                             the stream ends: no pipe, socket or new kind of file, so both requests stay in the narrow
- *                             confinement as they were; the reader reads lines from it and nothing else. */
+ *                             confinement as they were; the reader reads lines from it and nothing else.
+ * 1.6.4 (Part 18, item 6): "DVD playback (libdvdcss)", the Library's rudolf-dvdcss, from the Media Player's "Get it":
+ *   GET  discs/playback       {"ok":true,"package":{"offered","installed","version","update","libdvdcss"},"built":{rudolf-dvdcss
+ *                             status},"from":"download.videolan.org","job":bool}: what the Library offers (rpk info), whether
+ *                             this computer built the library (rudolf-dvdcss status), and whether its job is running
+ *   POST discs/playback?op=install|remove   body {"n","p"}: an administrator's name and password, checked here
+ *                             (desk_admin_check; also on Part 12's list, rudolfd-fresh.inc), since it adds code every account's
+ *                             DVDs run through; then a job ("dvdcss", followed with GET job): install = rpk refresh, then rpk
+ *                             install --dvdcss rudolf-dvdcss (or, installed and current, rudolf-dvdcss build again), ending 0
+ *                             only once the library is built; remove = rpk remove rudolf-dvdcss (the built library with it).
+ *                             The security log says who asked. 409 while another job runs.
+ *   Its own line in api(), before the discs/ prefix: it runs programs, so it is never narrow, and the rest of discs/ stays
+ *   narrow as before (confinepure.py). */
 #include "rudolf-disc.h"
 static int disc_dev_ok(const char *d)
 {
@@ -240,4 +252,65 @@ static void api_discs(struct req *r, const char *what, int post)
 		sadd(&s, "%s{\"n\":%d,\"audio\":%s,\"start\":%ld,\"frames\":%ld,\"seconds\":%.2f}", i ? "," : "", t.t[i].n, t.t[i].audio ? "true" : "false", t.t[i].start, t.t[i].frames, t.t[i].frames / 75.0);
 	sadd(&s, "],\"leadout\":%ld,\"seconds\":%.2f}", t.leadout, t.leadout / 75.0);
 	reply_json(r->fd, &s);
+}
+
+/* ---------------------------------------------------------------- (item 6) DVD playback (libdvdcss) */
+#include "rudolf-dvdcss.h"   /* (DVDCSS_PKG: the one package of kind dvdcss) */
+#ifndef DVDCSS_BIN
+#define DVDCSS_BIN "/usr/lib/rudolf/rudolf-dvdcss"   /* (the host test, dvdplay164_t.sh, gives a stand-in) */
+#endif
+#ifndef DVDCSS_RPK
+#define DVDCSS_RPK "/usr/bin/rpk"
+#endif
+/* the value of rpk info's line KEY ("version    1.4.3-1"), else "" */
+static void disc_info_line(const char *o, const char *key, char *v, size_t vn)
+{
+	v[0] = 0; size_t kl = strlen(key);
+	for (const char *l = o; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL) {
+		if (strncmp(l, key, kl) || (l[kl] != ' ' && l[kl] != '\t')) continue;
+		const char *b = l + kl; while (*b == ' ' || *b == '\t') b++;
+		size_t n = strcspn(b, "\r\n"); if (n >= vn) n = vn - 1;
+		size_t i = 0; for (; i < n; i++) { char c = b[i]; if (!isalnum((unsigned char)c) && !strchr(".-+~_", c)) break; } /* (a version only) */
+		memcpy(v, b, i); v[i] = 0; return;
+	}
+}
+static void disc_playback(struct req *r, int post)
+{
+	if (access(DVDCSS_BIN, X_OK) || access(DVDCSS_RPK, X_OK)) { reply_err(r->fd, 404, "this Rudolf OS cannot build DVD playback (no rudolf-dvdcss or no package manager)"); return; }
+	if (!post) {
+		char *st = run_out(DVDCSS_BIN " status 2>/dev/null"), *in = run_out(DVDCSS_RPK " info " DVDCSS_PKG " 2>/dev/null");
+		if (st) trim(st);
+		if (!st || strncmp(st, "{\"ok\":true", 10) || st[strlen(st) - 1] != '}') { free(st); free(in); reply_err(r->fd, 500, "rudolf-dvdcss did not answer"); return; }
+		char ver[64], upd[64], dc[64], kind[32]; const char *o = in ? in : "";
+		disc_info_line(o, "version", ver, sizeof ver); disc_info_line(o, "update", upd, sizeof upd);
+		disc_info_line(o, "dvdcss", dc, sizeof dc); disc_info_line(o, "kind", kind, sizeof kind);
+		int offered = ver[0] && !strcmp(kind, "dvdcss"), installed = offered && !strstr(o, "(not installed)");
+		char *jn = slurp(RUN "/job.name", NULL); if (jn) trim(jn);
+		int job = job_running() && jn && !strcmp(jn, "dvdcss"); free(jn);
+		str s = {0}; sadd(&s, "{\"ok\":true,\"package\":{\"offered\":%s,\"installed\":%s,\"version\":", offered ? "true" : "false", installed ? "true" : "false");
+		sjson(&s, offered ? ver : ""); sadd(&s, ",\"update\":"); sjson(&s, installed ? upd : ""); sadd(&s, ",\"libdvdcss\":"); sjson(&s, installed ? dc : "");
+		sadd(&s, "},\"built\":%s,\"from\":\"download.videolan.org\",\"job\":%s}", st, job ? "true" : "false");
+		free(st); free(in); reply_json(r->fd, &s); return;
+	}
+	const char *op = qparam(r->query, "op"); char o[16]; snprintf(o, sizeof o, "%s", op ? op : "");
+	if (strcmp(o, "install") && strcmp(o, "remove")) { reply_err(r->fd, 400, "op is install or remove"); return; }
+	char *an = NULL, *ap = NULL, why[200] = "";
+	if (r->body && r->blen && r->body[0] == '{') { an = dbody_field(r, "n"); ap = dbody_field(r, "p"); }
+	int adm = an && ap && *an && *ap ? desk_admin_check(an, ap, why, sizeof why) : -1;
+	dfree_secret(ap);
+	if (adm) { free(an); reply_err(r->fd, adm == 429 ? 429 : 403, why[0] ? why : "an administrator's name and password are needed"); return; }
+	if (job_running()) { free(an); reply_err(r->fd, 409, "another task is still running"); return; }
+	char who[64]; size_t i = 0; for (; an[i] && i < sizeof who - 1; i++) who[i] = (unsigned char)an[i] >= ' ' && an[i] != 0x7f ? an[i] : '_'; who[i] = 0; free(an);
+	if (!strcmp(o, "install")) {
+		health_add("security", "DVD playback (libdvdcss) installed by %s: its source is fetched from download.videolan.org and built on this computer", who);
+		/* the Library's index first (offline, the one it has); installed already and current: built again (a build that failed) */
+		start_job("dvdcss", "( " DVDCSS_RPK " refresh; I=$(" DVDCSS_RPK " info " DVDCSS_PKG " 2>/dev/null); "
+			"if printf '%s\\n' \"$I\" | grep -qx '(not installed)' || printf '%s\\n' \"$I\" | grep -q '^update '; then " DVDCSS_RPK " install --dvdcss " DVDCSS_PKG " || exit 1; "
+			"else " DVDCSS_BIN " build || exit 1; fi; "
+			DVDCSS_BIN " status | grep -q '\"installed\":true' || { echo 'DVD playback was not built.'; exit 1; }; echo 'DVD playback is ready.' )");
+	} else {
+		health_add("security", "DVD playback (libdvdcss) removed by %s", who);
+		start_job("dvdcss", "( " DVDCSS_RPK " remove " DVDCSS_PKG " || exit 1; " DVDCSS_BIN " status | grep -q '\"installed\":false' || " DVDCSS_BIN " remove )");
+	}
+	reply_ok(r->fd, "started");
 }
