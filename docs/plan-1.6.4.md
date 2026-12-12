@@ -1523,6 +1523,25 @@ because a check runs only when its own files change.
 2. **The penetration-test benchmark re-run each release** (Freebuff): `docs/pentest-benchmark.md`'s section 6 suites run on the
    release's commit, the results, the request lists' and the HTML sinks' counts updated, and any new request of rudolfd's added
    to the test matrix (Claude reviews the update before it is merged).
+   **Built** (PR #1218, branch `fb-pentest164`, 2026-12-10; Freebuff, `main` at `2be2f055`): 26 clusters, about 622 assertions, all
+   green, and the document says where each number comes from. The suites ran in the project's own check runs on GitHub's
+   runners, where they are root, from the full sweep of `ac415979` (main's head at 14:25 that day; the merge after it changed
+   only the weight benchmark's files and CHANGELOG), and the numbers were read from those runs' logs: the machine writing the
+   update has no root and no way to ask for it (no `pkexec`), so nothing could run there. The counts: `htmlsinks.py` 299
+   places that make HTML from data, all reviewed (627 before Part 1, item 1's one policy); `winapi.py --audit` 497 requests,
+   474 asked for by a window and 23 by root or by no one, the page's list 446 and the native shell's 57; `confinepure.py` 36
+   narrow and 16 through `rudolf-rootd`. New rows for the requests added since the baseline: the discs and the confined
+   reader (C7), a system extension from a file (C8), the devices held while the screen is locked (C9), the fresh
+   confirmation's one-time grant (C6), and the firmware-update guard (B7). The register's F-1 now says `log` is the default
+   and `on` comes after a beta cycle logs nothing. `applocked_t` and `veritysize59_t` have no check of their own and keep the
+   2026-12-01 result; the document says so.
+   **Run again on the beta (Claude, 2026-12-12; the owner: "Start the penetration test"):** on `r2026121200`'s commit
+   `f5efed87`, every cluster locally as root (30, about 779 assertions, all passing; `applocked_t` and `veritysize59_t`
+   included), the QEMU halves on GitHub's runners (branch `pentest164-qemu`), and the ThinkPad read-only through the
+   development link (on 1.6.3). Counts: `htmlsinks.py` 238, `winapi.py --audit` 500 (483 by a window, 17 by root or no one),
+   the page's list 456 and the native shell's 57, `confinepure.py` 36 and 16. Finding W-1: the website data key's QEMU check
+   fails 9/16 where the test reaches in from outside the desktop; to diagnose (the benchmark's section 8). PR #1218's
+   replacement carries it.
 3. **SECURITY.md** (Freebuff): how to report a vulnerability privately (GitHub's private vulnerability reporting, which the owner
    turns on in the repository's settings), what is in scope (the benchmark's section 2), and what the reporter can expect.
    **Built (the same PR; built by Claude in Freebuff's place, the owner 2026-12-07):** `SECURITY.md` at the root: private
