@@ -14,6 +14,17 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- New: **"Get it" installs DVD playback (libdvdcss)** (1.6.4 Part 18, item 6; the HP desktop's report). In the Media Player's
+  Disc view, a protected DVD's **Get it** now says what DVD playback fetches and from where (libdvdcss's source, from VideoLAN's
+  `download.videolan.org`, refused unless it is exactly the file the Library's package pins), that it is built on this computer,
+  confined, and loaded only by the disc reader, that it decrypts DVDs and that the law differs from country to country; nothing
+  is downloaded until an administrator allows it. **Install** asks for an administrator, shows the download and build as they
+  happen, and the disc is looked at again; once installed the dialog offers **Remove** (and **Update** when the Library has a
+  newer version), and a disc it cannot unlock is told so. rudolfd's new `GET discs/playback` and `POST
+  discs/playback?op=install|remove` (an administrator's name and password, checked by rudolfd and on the "Ask again before
+  system changes" list; the job runs `rpk install --dvdcss rudolf-dvdcss`; who asked is in the security log; never in the narrow
+  confinement, the rest of `discs/` still is). Tests: `iso/qt/host/dvdplay164_t.sh`, `disc164prot_t.js`, `disc164pg_t.js`,
+  `webkit/disc164_ci.py` (Lite and Native).
 - New: **Rudolf OS measured as ComputingForGeeks measured Linux Mint 22.3** (`iso/qt/sb/cfg164_t.py`, the "Measured as Mint
   was" check): a VM with 2 processors, 4 GB and a 40 GB disk; idle memory 180 s after start-up, the start-up to a settled
   screen and the disk used, the median of three cold starts on each desktop engine.

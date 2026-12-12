@@ -92,6 +92,7 @@ static const char *const CONFINE_START[] = {
 	"devices/unsupported",
 	"devlink*",
 	"discs",
+	"discs/playback",
 	"disks",
 	"display",
 	"dl/*",

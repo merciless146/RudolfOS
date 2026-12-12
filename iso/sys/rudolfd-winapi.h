@@ -138,6 +138,7 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"discs/info",
 	"discs/key",
 	"discs/link",
+	"discs/playback",
 	"disks",
 	"display",
 	"dl/clear",

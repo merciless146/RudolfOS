@@ -5720,6 +5720,7 @@ static void api(struct req *r)
 	if (!strcmp(p, "devices/unsupported")) { char *o = run_out("/usr/lib/rudolf/devplug unsupported json 2>/dev/null"); if (!o || o[0] != '{') { reply_err(r->fd, 500, "could not list the devices"); free(o); return; } reply(r->fd, 200, "application/json", o, strlen(o), NULL); free(o); return; }
 	/* 1.6.4 (plan-1.6.4 Part 18, item 1): the DVD and CD drives and their discs (rudolfd-discs.inc) */
 	if (!strcmp(p, "discs")) { char *o = run_out("/usr/lib/rudolf/devplug discs 2>/dev/null"); if (!o || o[0] != '{') { reply_err(r->fd, 500, "could not list the disc drives"); free(o); return; } reply(r->fd, 200, "application/json", o, strlen(o), NULL); free(o); return; }
+	if (!strcmp(p, "discs/playback")) { disc_playback(r, post); return; }   /* (1.6.4 Part 18, item 6: runs programs, so never narrow; rudolfd-discs.inc) */
 	if (!strncmp(p, "discs/", 6)) { api_discs(r, p + 6, post); return; }
 	if (!strcmp(p, "devices")) { char *o = run_out("/usr/lib/rudolf/devplug list 2>/dev/null"); if (!o || o[0] != '{') { reply_err(r->fd, 500, "could not list the devices"); free(o); return; } reply(r->fd, 200, "application/json", o, strlen(o), NULL); free(o); return; }
 	if (!strcmp(p, "job")) { api_job(r); return; }
