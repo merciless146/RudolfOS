@@ -231,7 +231,7 @@ const hit = (pg, l) => pg.evaluate(l => { const e = [...document.querySelectorAl
   let q4 = await r4('a'); await p4.mouse.click(q4[0], q4[1], {button: 'right'});
   let m4 = await last4();
   ok('19. the real shell: a real right-click sends where, the link resolved, and its text', m4 && m4.lk == 'https://example.com/x' && m4.lt == 'the link' && Array.isArray(m4.ctx) && m4.ctx.length == 2 && !m4.im && !m4.sel, m4);
-  ok('...and the page\'s own menu is not shown (the event is taken)', (await p4.evaluate(() => __bub)) == 0);
+  ok('...and the page\'s own listeners see it too, as in Chrome (1.6.4: it was taken from them before; a page that handles it itself keeps it: oralock164_t.js)', (await p4.evaluate(() => __bub)) == 1);
   q4 = await r4('a2'); await p4.mouse.click(q4[0], q4[1], {button: 'right'}); m4 = await last4();
   ok('...a mailto: link is one (its address and text)', m4 && m4.lk == 'mailto:ann@example.com' && m4.lt == 'mail', m4);
   q4 = await r4('j'); await p4.mouse.click(q4[0], q4[1], {button: 'right'}); m4 = await last4();
@@ -243,8 +243,8 @@ const hit = (pg, l) => pg.evaluate(l => { const e = [...document.querySelectorAl
   await p4.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('p')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return 1 });
   await p4.mouse.click(20, (await r4('a'))[1], {button: 'right'}); m4 = await last4();
   ok('...with a selection: that it is not empty', m4 && m4.sel == 1 && !m4.lk, m4);
-  const n4 = said.length; await p4.evaluate(() => document.getElementById('a').dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, clientX: 5, clientY: 5})));
-  ok('...a script\'s own right-click: nothing sent, and the page\'s menu is its own (a website can fake none of it)', (await p4.evaluate(() => __bub)) == 1 && said.length == n4, {said: said.length, n: n4, bub: await p4.evaluate(() => __bub)});
+  const n4 = said.length, b4 = await p4.evaluate(() => __bub); await p4.evaluate(() => document.getElementById('a').dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, clientX: 5, clientY: 5})));
+  ok('...a script\'s own right-click: nothing sent, and the page\'s menu is its own (a website can fake none of it)', (await p4.evaluate(() => __bub)) == b4 + 1 && said.length == n4, {said: said.length, n: n4, bub: await p4.evaluate(() => __bub), b4});
   console.log('\\n' + R.filter(Boolean).length + '/' + R.length);
   await b.close(); srv.close(); process.exit(R.every(Boolean) ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1) });
