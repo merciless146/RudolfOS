@@ -508,7 +508,14 @@ function rudolfPlk(N, SO) {
     Object.defineProperty(DP, 'pointerLockElement', {get: nat(Object.getOwnPropertyDescriptor({get pointerLockElement() { return this === D && el && el.isConnected ? host(el) : null }}, 'pointerLockElement').get, 'get pointerLockElement'), configurable: true, enumerable: true});
     if (SR) Object.defineProperty(SR, 'pointerLockElement', {get: nat(Object.getOwnPropertyDescriptor({get pointerLockElement() { return el && el.isConnected && el.getRootNode() === this ? el : null }}, 'pointerLockElement').get, 'get pointerLockElement'), configurable: true, enumerable: true});
   } catch (e) { return }
-  const ev = (C, n, o) => { try { el.dispatchEvent(new C(n, o)) } catch (e) {} };
+  /* (1.6.4, the owner, 2026-12-12: on the Chromium desktop GeForce NOW's cursor stayed where the capture began) a page that
+     reads a move's coalesced events (getCoalescedEvents: the moves between two frames, as games and streams do) got none from
+     a made event (a browser gives a made one an empty list): ours give themselves, as a real move with nothing coalesced does;
+     and pointerrawupdate, which such pages listen to for the lowest latency, comes before pointermove, as in Chrome */
+  const MINE = new WeakSet(), PEP = self.PointerEvent && PointerEvent.prototype, GCE = PEP && PEP.getCoalescedEvents;
+  if (GCE) try { Object.defineProperty(PEP, 'getCoalescedEvents', {value: nat({getCoalescedEvents() { return MINE.has(this) ? [this] : GCE.call(this) }}.getCoalescedEvents, 'getCoalescedEvents'), writable: true, configurable: true}) } catch (e) {}
+  const RAW = 'onpointerrawupdate' in self;
+  const ev = (C, n, o) => { try { const x = new C(n, o); if (C === PointerEvent) MINE.add(x); el.dispatchEvent(x) } catch (e) {} };
   addEventListener('message', e => {
     if (!okO(e.origin)) return;
     const m = e.data; if (!m || typeof m.rudolfLock != 'string') return;
@@ -522,7 +529,7 @@ function rudolfPlk(N, SO) {
     const b = {bubbles: true, cancelable: true, composed: true, view: self, clientX: at[0], clientY: at[1], screenX: at[0] + (self.screenX | 0), screenY: at[1] + (self.screenY | 0),
       ctrlKey: !!m.c, shiftKey: !!m.s, altKey: !!m.a, metaKey: !!m.mt};
     const P = {pointerId: 1, pointerType: 'mouse', isPrimary: true};
-    if (k === 'mm') { const o = Object.assign({}, b, {buttons: bs, movementX: m.dx | 0, movementY: m.dy | 0}); ev(PointerEvent, 'pointermove', Object.assign({}, o, P)); ev(MouseEvent, 'mousemove', o) }
+    if (k === 'mm') { const o = Object.assign({}, b, {buttons: bs, movementX: m.dx | 0, movementY: m.dy | 0}); if (RAW) ev(PointerEvent, 'pointerrawupdate', Object.assign({}, o, P, {cancelable: false})); ev(PointerEvent, 'pointermove', Object.assign({}, o, P)); ev(MouseEvent, 'mousemove', o) }
     else if (k === 'mb') {
       const n = m.b | 0, bit = [1, 4, 2, 8, 16][n] || 0, was = bs; bs = m.down ? bs | bit : bs & ~bit;
       const o = Object.assign({}, b, {button: n, buttons: bs});

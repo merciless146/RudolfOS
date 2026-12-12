@@ -59,6 +59,8 @@ Summary: Security hardening: every check run each week and before each beta, a p
   Oracle's tabs could never capture the pointer itself; the shell now captures it for the tab, as it does for the desktop's
   games, and passes the page the movement, the buttons and the wheel (Chromium's jumps back to the middle left out). Esc,
   hiding or closing the tab lets it go. A page asks only during a person's click, never from the sign-in window.
+  A page that reads a move's coalesced events or listens for `pointerrawupdate`, as streams and games do, gets them too (the
+  owner, 2026-12-12: on the Chromium desktop GeForce NOW's cursor stayed where the capture began).
 - Fixed: **a page that handles the right-click itself gets it**, as in Chrome (GeForce NOW's right-click opened Oracle's menu,
   a black box over the stream). Oracle's menu now comes after the page's own handlers, and only when the page did not take it.
 - Security: **the penetration-test benchmark re-run on the 1.6.4 beta** (1.6.4 Part 14, item 2; `r2026121200`, `f5efed87`):

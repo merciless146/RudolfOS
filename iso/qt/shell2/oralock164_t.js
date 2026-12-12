@@ -55,6 +55,10 @@ srv.listen(8623, '127.0.0.1');
    ok('...the page itself never sees the shell\'s messages', s.saw == 0, s);
    await post({rudolfLock: 'mm', dx: 7, dy: -3}); await post({rudolfLock: 'mm', dx: -2, dy: 5}); await tp.waitForTimeout(100); s = await st();
    ok('B3. movement: pointermove and mousemove at the canvas with movementX/Y', JSON.stringify(s.ev.map(e => e.slice(0, 3))) == JSON.stringify([['pointermove', 7, -3], ['mousemove', 7, -3], ['pointermove', -2, 5], ['mousemove', -2, 5]]), s.ev);
+   await tp.evaluate(() => { window.CO = []; window.RAWN = 0; c.addEventListener('pointermove', e => CO.push(e.getCoalescedEvents().map(x => x.movementX))); c.addEventListener('pointerrawupdate', e => RAWN += e.movementX); 1 });
+   await post({rudolfLock: 'mm', dx: 4, dy: 0}); await tp.waitForTimeout(100);
+   const co = await tp.evaluate(() => ({co: CO.splice(0), raw: RAWN, real: typeof PointerEvent.prototype.getCoalescedEvents, nat: NAT.get(PointerEvent.prototype.getCoalescedEvents), hasRaw: 'onpointerrawupdate' in window})); await st();
+   ok('B3b. a move\'s coalesced events are itself (as a real move\'s with nothing coalesced; GeForce NOW reads them), pointerrawupdate before pointermove where Chromium has it, and getCoalescedEvents says "[native code]"', JSON.stringify(co.co) == '[[4]]' && (co.hasRaw ? co.raw == 4 : co.raw == 0) && co.nat == 'function getCoalescedEvents() { [native code] }', co);
    await post({rudolfLock: 'mb', b: 2, down: 1}); await post({rudolfLock: 'mb', b: 2, down: 0}); await tp.waitForTimeout(100); s = await st();
    ok('B4. a right-click: pointerdown, mousedown (button 2, buttons 2), pointerup, mouseup, auxclick, contextmenu: the page\'s own',
      JSON.stringify(s.ev.map(e => [e[0], e[3], e[4]])) == JSON.stringify([['pointerdown', 2, 2], ['mousedown', 2, 2], ['pointerup', 2, 0], ['mouseup', 2, 0], ['auxclick', 2, 0], ['contextmenu', 2, 0]]), s.ev);
