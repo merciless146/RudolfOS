@@ -132,6 +132,7 @@ linux/swab.h
 linux/types.h
 netinet/in.h
 pwd.h
+scsi/sg.h
 signal.h
 stdc-predef.h
 stdint.h

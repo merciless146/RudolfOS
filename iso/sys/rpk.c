@@ -53,7 +53,8 @@
  * only): TinyCC's bundle and what libdvdcss's build needs, never libdvdcss itself or any CSS code. Its image holds PKGINFO,
  * config.h (libdvdcss's, in place of its configure script), tcc/ (the bundle: folders and plain files only, tcc/tcc the
  * compiler) and, optionally, source/ (plain files: TinyCC's source); PKGINFO's  dvdcss = X.Y.Z  (the libdvdcss version to
- * fetch),  dvdcss_sha256 = HEX  (the SHA-256 VideoLAN publishes for it),  glibc = 2.N  (the glibc the bundle's headers are
+ * fetch),  dvdcss_sha256 = HEX  (the SHA-256 VideoLAN publishes for it), optionally  dvdcss_archive = tar.bz2|tar.xz  and
+ *  dvdcss_sources = libdvdcss.c css.c ...  (the release's src/ files TinyCC builds; 1.4.3's five when absent),  glibc = 2.N  (the glibc the bundle's headers are
  * from) and  arch = MACHINE . A Library key may sign it (the owner's decision, plan Part 18); an outside developer's certificate
  * never. It adds code that runs for every account, so it is installed only by an administrator ( rpk install --dvdcss , which
  * rudolfd gives after checking an administrator's password); once installed it gets its updates as any package does. It is
@@ -721,6 +722,27 @@ static int dc_version_ok(const char *v)   /* X.Y.Z, each one to three digits */
 	for (;;) { size_t d = strspn(p, "0123456789"); if (d < 1 || d > 3) return 0; parts++; p += d; if (!*p) break; if (*p != '.') return 0; p++; }
 	return parts == 3;
 }
+/* (libdvdcss 1.6.0) PKGINFO's optional  dvdcss_sources : the release's src/ files TinyCC builds, space-separated: 1 to 16 names
+   "x.c" or "dir/x.c" (lower-case letters, digits, '_' and '-'), libdvdcss.c and css.c among them; "" is 1.4.3's five. 0 if fine */
+static int dc_sources_bad(const char *s)
+{
+	if (!*s) return 0;
+	if (strlen(s) > 600) return 1;
+	int n = 0, lib = 0, css = 0; const char *p = s;
+	while (*p) {
+		while (*p == ' ') p++;
+		if (!*p) break;
+		size_t l = strcspn(p, " "); char w[100]; if (l >= sizeof w) return 1; memcpy(w, p, l); w[l] = 0; p += l;
+		if (++n > 16 || l < 3 || strcmp(w + l - 2, ".c")) return 1;
+		int slash = 0; for (size_t i = 0; i < l - 2; i++) { char c = w[i];
+			if (c == '/') { if (slash++ || i == 0 || w[i + 1] == '.' || w[i + 1] == '/') return 1; }
+			else if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-')) return 1; }
+		if (w[0] == '-' || w[l - 3] == '/') return 1;
+		if (!strcmp(w, "libdvdcss.c")) lib = 1;
+		if (!strcmp(w, "css.c")) css = 1;
+	}
+	return !(n && lib && css);
+}
 /* the bundle: folders and plain files only (no links, devices or set-ID bits), at most 8 deep, 3000 files, 64 MB */
 static const char *dc_walk(const char *dir, int depth, int *files, long long *bytes)
 {
@@ -744,6 +766,8 @@ static const char *dvdcss_fits(info_t *in, const char *top, int cls)
 	if (strcmp(iget(in, "name"), DVDCSS_PKG)) return "only the Library's " DVDCSS_PKG " may be DVD playback (libdvdcss)";
 	if (!dc_version_ok(iget(in, "dvdcss"))) return "its libdvdcss version (dvdcss = X.Y.Z) is not one";
 	const char *h = iget(in, "dvdcss_sha256"); if (strlen(h) != 64 || strspn(h, "0123456789abcdef") != 64) return "its pinned SHA-256 (dvdcss_sha256 = ...) is not one";
+	{ const char *a = iget(in, "dvdcss_archive"); if (*a && strcmp(a, "tar.bz2") && strcmp(a, "tar.xz")) return "its libdvdcss archive (dvdcss_archive = tar.bz2 or tar.xz) is not one"; }
+	if (dc_sources_bad(iget(in, "dvdcss_sources"))) return "its libdvdcss source list (dvdcss_sources = libdvdcss.c css.c ...) is not one";
 	const char *g = iget(in, "glibc"); if (strncmp(g, "2.", 2) || strlen(g) < 3 || strlen(g) > 5 || strspn(g + 2, "0123456789") != strlen(g + 2)) return "it does not say which glibc its headers are from (glibc = 2.N)";
 	struct utsname u; if (uname(&u) || strcmp(iget(in, "arch"), u.machine)) return "it is not for this computer's processor (arch = ...)";
 	DIR *d = opendir(top); if (!d) return "its files cannot be read";
@@ -820,6 +844,7 @@ static int dvdcss_export(const char *name, const char *dir)
 			if (t < 0 || dc_copy(f, t)) bad = "it could not be copied (is the disk full?)"; if (t >= 0) close(t); }
 	}
 	if (!bad && (write_into(dfd, ".dvdcss", iget(&pi, "dvdcss")) || write_into(dfd, ".sha256", iget(&pi, "dvdcss_sha256")) || write_into(dfd, ".glibc", iget(&pi, "glibc"))
+		|| write_into(dfd, ".archive", iget(&pi, "dvdcss_archive")) || write_into(dfd, ".sources", iget(&pi, "dvdcss_sources"))
 		|| write_into(dfd, ".version", iget(&pi, "version")))) bad = "it could not be copied (is the disk full?)";
 	{ char *u[] = {"umount", "-d", tmpd, NULL}; spawn(u, 1); rmdir(tmpd); }
 	close(dfd);
