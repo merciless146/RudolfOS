@@ -1,7 +1,7 @@
 # Rudolf OS 1.6.5: started with what 1.6.4's security hardening left for later
 
 1.6.5 follows 1.6.4. This plan was started on 2026-12-06 with the two items the owner moved past 1.6.4 when deciding the
-security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 4 and 11 to 14; Parts 8 and 20 to 23 before its renumbering of 2026-12-07). Part 4 (performance limits with Secure Boot off) was added the same day; Part 6 (a faster X11 desktop) on 2026-12-10; Part 7 (the Command Prompt's settings commands) on 2026-12-11. The rest of 1.6.5 is still to be written.
+security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 4 and 11 to 14; Parts 8 and 20 to 23 before its renumbering of 2026-12-07). Part 4 (performance limits with Secure Boot off) was added the same day; Part 6 (a faster X11 desktop) on 2026-12-10; Part 7 (the Command Prompt's settings commands) on 2026-12-11; Part 8 (the Chromium and Lite desktops' window manager without root) on 2026-12-12. The rest of 1.6.5 is still to be written.
 
 ## Parts
 A part's numbered bullet points are its **items**: a reference reads "Part 1, item 2" (AGENTS.md, Terms).
@@ -144,3 +144,57 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
    unchanged.
 - **Order:** item 1, then item 2's reads, then its changes one group at a time, with items 3 and 5 in each PR.
 - **Not this part:** Debian's terminal (it keeps its namespaces; Debian's root stays without rights outside it).
+
+### Part 8. The Chromium and Lite desktops' window manager without root (the owner, 2026-12-12: "Plan narrowing the security gap for Chromium and Lite for 1.6.5 if it will not affect performance or user experience")
+- **Why:** on Chromium and Lite, `rudolf-display` is the window manager (it gives app windows the keyboard, places them, passes
+  their title bars' moves) and it reads every keyboard, mouse and touchscreen, all **as root**; on Native the window manager
+  (`rudolf-native`) runs as the `rudolf` user, and on GDM, LightDM and SDDM desktops as the signed-in user. A flaw in how it
+  handles a Linux app's window (any app can set a window's properties) would run as root. Xorg itself also runs as root on all
+  three engines.
+- **The condition (the owner's):** nothing here may cost speed or change what a person sees or does. Every item is measured
+  before and after (the gates, item 5); an item that misses a gate is not merged, and the plan says why.
+- **Security-critical (AGENTS.md: the display authorization, what runs as whom): Claude's work.**
+1. **`rudolf-display` as a user of its own (Claude):** a system user `rdisplay` (no shell, no home, no password), in the groups
+   `input` and `video` only. The session starts `rudolf-display` with `setpriv`: that user and its groups, no capabilities
+   (`--inh-caps=-all --bounding-set=-all`), `--no-new-privs`. It is the same program, in the same single process: nothing
+   is passed between processes that was not before, so no time is added to a key press or a frame.
+   - **What it needs, given without root:** `/dev/input/event*` and `/dev/fb0` by its groups (`input`,
+     `video`: the device rules made to give them so where they do not yet); the backlight's `bl_power` and `brightness` by a udev rule (`video`, `0664`); its files in `/run/rudolf`
+     (`inputs`, `pointer`, `screen-actual`, the monitors' log) in a folder of its own, `/run/rudolf/display/`, `rdisplay`'s,
+     which the readers (the session, rudolfd, the desktop) read instead, with the old names kept as links for one release.
+   - **What stays root, outside it:** `--xcookie` and `--xallow` (the display authorization, run by the session as now),
+     and the volume and brightness keys' `hotkey` script, which `rudolf-display` now asks rudolfd to run (a request of its
+     own, `hotkey`, from `rdisplay` only, by peer check: the sound server and the backlight as today) instead of starting it
+     as root itself. The `rdisplay` user can then reach no account's files, no settings, no key.
+   - Native is unchanged (`rudolf-native` already the `rudolf` user's); there `rudolf-display`, which only feeds input and
+     shows the screen, gets the same user too.
+2. **A fence around it (Claude):** a Landlock layer once its devices are open (`/dev/input` and `/dev/fb0` read and write,
+   `/sys/class/backlight` and `/sys/class/power_supply` read and `bl_power` written, `/run/rudolf/display` written, the X
+   socket; nothing else) and a seccomp filter to the calls it makes (no `execve`: with item 1 it starts nothing). A
+   keyboard or monitor plugged in later is opened through the same paths, so the fence never refuses a device.
+3. **Xorg without root, only if it costs nothing (Claude; an investigation first):** whether Xorg 21 on the 6.18 kernel can
+   run as an unprivileged user on the graphics card without logind: Rudolf's own `rudolf-display` already feeds X its
+   input, so Xorg would need only the DRM device (as DRM master) and its log. Ways to weigh: a small root helper that opens
+   the card, takes DRM master and passes the descriptor (Xorg's `-displayfd`/`xf86-video-modesetting` with a given fd,
+   where it allows one); `elogind`'s device handover (a new daemon: its memory counted against the gate); NVIDIA's driver
+   either way. Written up in `docs/xorg-rootless-1.6.5.md` with what each costs; built only if one passes every gate in
+   item 5 on AMD, Intel, NVIDIA and the software display, else Xorg stays root and the write-up says why.
+4. **Tests (Claude):**
+   - On the host: `rudolf-display` started as the session starts it: its uid and groups, `CapEff`/`CapBnd` 0, `NoNewPrivs`
+     1, Landlock and seccomp on (`/proc/PID/status`); that it cannot read `/persist`, `/home`, rudolfd's token or the X
+     cookie file, cannot write outside `/run/rudolf/display`, cannot start a program; a device plugged in later still read.
+   - The window manager's own suites (focus, title-bar moves, Wine's windows, the monitors) passed unchanged on Chromium
+     and Lite; the hotkeys through rudolfd (volume, brightness, the indicator) from `rdisplay` only, refused from any other
+     user; `confinepure.py` and `winapi.py` brought up to date for the new request.
+5. **The gates (the owner's condition), each on 1.6.4's beta and on the change, in QEMU and on the Dell or the Vivobook:**
+   - **Speed:** `cfg164_t.py` (as Mint was measured): idle memory within 5 MiB and the start-up to a settled desktop within
+     0.3 s on each engine; Part 6's latency readout (a key, a click, a drag, the Start menu) not slower; a game's frame rate
+     (the Emu and Quake checks) not lower.
+   - **What a person sees and does:** the Chromium-baseline visual comparisons unchanged on all three engines (never a
+     reference re-taken, AGENTS.md); the keyboard and mouse, the touchpad's gestures, the volume and brightness keys and
+     their indicator, the lid and the screen blanking, a second monitor plugged in and out, Linux apps' and Wine's windows,
+     all as before (in the owner's checklist).
+- **Order:** item 1 and its tests, measured; then item 2; item 3's investigation in parallel, built only after its write-up.
+- **Not this part:** a display manager (GDM, LightDM, SDDM: Rudolf keeps its own sign-in in rudolfd); several accounts signed in
+  at once; Wayland (WendigOS's).
+
