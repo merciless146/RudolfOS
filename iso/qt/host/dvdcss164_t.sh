@@ -15,12 +15,13 @@
 #      allowed to the library before css_lock() and refused after it (the region can never be set), seccomp only to narrow;
 #      a library with a byte changed, one someone else may write, a link, a record that is not a SHA-256: each refused, said,
 #      and the disc told as protected again
+#   X. libdvdcss 1.6.0's way: a .tar.xz release and the package's own source list (dvdcss_archive, dvdcss_sources)
 #   U. rpk remove: the built library and its folders gone
 # Needs root (loop mounts, users), gcc, git (TinyCC's source, unless TCCBUNDLE names a bundle), mksquashfs, wget, tar,
 # python3 with cryptography, and discread164_t.sh's tools (FFmpeg's and libdvdread's headers, dvdauthor, spumux, genisoimage).
 #   sh dvdcss164_t.sh            (TCCBUNDLE=DIR: a bundle tccbundle.sh made already)
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
-for t in gcc git mksquashfs wget tar python3 pkg-config ffmpeg ffprobe dvdauthor spumux genisoimage bzip2; do command -v $t >/dev/null || { echo "SKIP: $t is missing"; exit 0; }; done
+for t in gcc git mksquashfs wget tar python3 pkg-config ffmpeg ffprobe dvdauthor spumux genisoimage bzip2 xz; do command -v $t >/dev/null || { echo "SKIP: $t is missing"; exit 0; }; done
 HERE=$(cd "$(dirname "$0")" && pwd); ISO=$(cd "$HERE/../.." && pwd); SYS=$ISO/sys; TOOL=$ISO/pkgtools/rpk-tool.py
 T=$(mktemp -d /var/tmp/dc164.XXXXXX); chmod 755 $T; HTTP=
 cleanup() { [ -n "$HTTP" ] && kill $HTTP 2>/dev/null; for m in $(grep " $T/" /proc/mounts | cut -d" " -f2); do umount -d $m 2>/dev/null; done; rm -rf $T; }
@@ -109,6 +110,16 @@ C
 SHA=$(mksrc good 9.9.9)
 echo 'int outside_the_build;' > $T/outside.h; chmod 644 $T/outside.h
 SHA_OUT=$(mksrc reach 9.9.8 $T/outside.h)
+# (libdvdcss 1.6.0's way: .tar.xz, and more files than 1.4.3's five, named by the package's dvdcss_sources)
+mksrc_xz() { mksrc $1 $2 >/dev/null; d=$T/src/$1/libdvdcss-$2/src; rm $T/www/$2/libdvdcss-$2.tar.bz2
+	printf '#include "config.h"\nint rudolf_standin_cpxm_%s(void) { return 1; }\n' x > $d/cpxm.c; printf '#include "config.h"\nint rudolf_standin_libdvdcpxm(void) { return 2; }\n' > $d/libdvdcpxm.c
+	printf 'never built: not in the package list\n' > $d/notlisted.c
+	sed -i 's|#include "version.h"|#include "dvdcss/version.h"|' $d/dvdcss/dvdcss.h   # (1.6.0's dvdcss.h)
+	tar -C $T/src/$1 --owner=0 --group=0 -cJf $T/www/$2/libdvdcss-$2.tar.xz libdvdcss-$2; sha256sum $T/www/$2/libdvdcss-$2.tar.xz | cut -d' ' -f1; }
+SHA_XZ=$(mksrc_xz xz 9.9.7)
+XZSRC='dvdcss_archive = tar.xz
+dvdcss_sources = libdvdcss.c device.c css.c ioctl.c error.c cpxm.c libdvdcpxm.c
+'
 python3 -m http.server 8641 --bind 127.0.0.1 --directory $T/www >$T/http.log 2>&1 & HTTP=$!
 
 # ---------- the package (throwaway keys)
@@ -153,9 +164,16 @@ PKGHOOK='rm $d/tcc/tcc' mkpkg rudolf-dvdcss 9.9.9-2 9.9.9 $SHA lib $T/b3.rpk
 mkpkg rudolf-dvdcss2 1 9.9.9 $SHA lib $T/b4.rpk "" "" raw
 PKGHOOK='sed -i "s/^arch = .*/arch = mips/" $d/PKGINFO' mkpkg rudolf-dvdcss 9.9.9-2 9.9.9 $SHA lib $T/b5.rpk "" "" raw
 mkpkg rudolf-dvdcss 9.9.9-2 9.9.9 notahash lib $T/b6.rpk "" "" raw
-r=""; out=""; for c in "b1:holds only PKGINFO, config.h, tcc/ and source/" "b2:other than folders and plain files" "b3:no compiler" "b4:only the Library's rudolf-dvdcss" "b5:processor" "b6:pinned SHA-256"; do
+mkpkg rudolf-dvdcss 9.9.9-2 9.9.9 $SHA lib $T/b7.rpk "dvdcss_archive = zip
+" "" raw
+mkpkg rudolf-dvdcss 9.9.9-2 9.9.9 $SHA lib $T/b8.rpk "dvdcss_sources = libdvdcss.c css.c ../../outside.c
+" "" raw
+mkpkg rudolf-dvdcss 9.9.9-2 9.9.9 $SHA lib $T/b9.rpk "dvdcss_sources = device.c error.c
+" "" raw
+r=""; out=""; for c in "b1:holds only PKGINFO, config.h, tcc/ and source/" "b2:other than folders and plain files" "b3:no compiler" "b4:only the Library's rudolf-dvdcss" "b5:processor" "b6:pinned SHA-256" \
+	"b7:archive (dvdcss_archive" "b8:source list (dvdcss_sources" "b9:source list (dvdcss_sources"; do
 	o=$($T/rpk install-file --dvdcss $T/${c%%:*}.rpk 2>&1); r="$r$([ $? != 0 ] && echo 1)$(has "$o" "${c#*:}")"; out="$out | $o"; done
-ok "P7. refused: anything else in it, a link in tcc/, no compiler, another name, another processor, a pin that is not a SHA-256" "$r" "$out"
+ok "P7. refused: anything else in it, a link in tcc/, no compiler, another name, another processor, a pin that is not a SHA-256, an archive other than tar.bz2/tar.xz, a source list reaching outside src/ or without libdvdcss.c and css.c" "$r" "$out"
 ok "P8. ...and the installed one is unchanged" $(yes_if "grep -qx 'version = 9.9.9-1' $T/root/db/rudolf-dvdcss.info") "$(cat $T/root/db/rudolf-dvdcss.info)"
 
 # ---------------------------------------------------------------- B. rudolf-dvdcss
@@ -183,6 +201,20 @@ o=$($T/rpk install-file --dvdcss $T/reach.rpk 2>&1)
 ok "B8. a source that includes a file outside its folder: TinyCC cannot read it (Landlock), nothing built, the library kept" "$(has "$o" "TinyCC could not build libdvdcss")$(has "$o" "outside.h")$(yes_if "[ \"\$(cat $L/libdvdcss.so.2.sha256)\" = '$B0' ]")" "$o"
 o=$($T/rpk install-file --dvdcss $T/good.rpk 2>&1); o=$($T/dvdcss-t build 2>&1)
 ok "B9. built again from the pinned source: the same bytes (reproducible), the same record" "$(yes_if "[ \"\$(cat $L/libdvdcss.so.2.sha256)\" = '$B0' ]")" "$o"
+
+# ---------------------------------------------------------------- X. libdvdcss 1.6.0's way: a .tar.xz and the package's source list
+mkpkg rudolf-dvdcss 9.9.7-1 9.9.7 $SHA_XZ lib $T/xz.rpk "$XZSRC"
+o=$($T/rpk install-file --dvdcss $T/xz.rpk 2>&1); r=$?
+ok "X1. a package naming a .tar.xz and seven sources (dvdcss.h reading dvdcss/version.h, as 1.6.0's): fetched as libdvdcss-9.9.7.tar.xz, its SHA-256 the pinned one, built confined" \
+	"$([ $r = 0 ] && echo 1)$(has "$o" "SHA-256 is the one VideoLAN published")$(has "$o" "Built libdvdcss 9.9.7 here")$(has "$(cat $T/http.log)" 'GET /9.9.7/libdvdcss-9.9.7.tar.xz')" "$r $o"
+ok "X2. ...every listed file in the library (cpxm.c, libdvdcpxm.c too), the unlisted one not" \
+	"$(yes_if "nm -D $L/libdvdcss.so.2 | grep -q ' T rudolf_standin_cpxm_x$' && nm -D $L/libdvdcss.so.2 | grep -q ' T rudolf_standin_libdvdcpxm$' && nm -D $L/libdvdcss.so.2 | grep -q ' T dvdcss_open$'")" "$(nm -D $L/libdvdcss.so.2 2>&1 | head)"
+$T/dvdcss-t status >$T/st.json; ok "X3. status: libdvdcss 9.9.7, package 9.9.7-1" "$(j $T/st.json "d['installed'] and d['version']=='9.9.7' and d['package']=='9.9.7-1' and d['last']=='ok'" | grep -c '^True$')" "$(cat $T/st.json)"
+ok "X4. nothing of the build left (the .tar.xz, the source, the work folder)" "$(yes_if "[ ! -e $T/build/work ] && [ ! -e $T/build/dl ] && [ ! -e $T/build/pkg ]")" "$(ls -la $T/build)"
+B1=$(cat $L/libdvdcss.so.2.sha256)
+PKGHOOK='sed -i "s/^dvdcss_sources = .*/dvdcss_sources = libdvdcss.c css.c missing.c/" $d/PKGINFO' mkpkg rudolf-dvdcss 9.9.7-2 9.9.7 $SHA_XZ lib $T/xz2.rpk "$XZSRC"
+o=$($T/rpk install-file --dvdcss $T/xz2.rpk 2>&1)
+ok "X5. a listed file the release does not have: nothing built, the library kept" "$(has "$o" "the source has no src/libdvdcss-9.9.7/src/missing.c")$(yes_if "[ \"\$(cat $L/libdvdcss.so.2.sha256)\" = '$B1' ]")" "$o"
 
 # ---------------------------------------------------------------- R. the reader with it
 R() { RUDOLF_DISCREAD_TEST=1 RUDOLF_DISCREAD_DVDCSS=$1 $T/discread "$2" 3<"$3" "$4" "$5" "$6"; }

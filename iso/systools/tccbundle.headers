@@ -112,6 +112,7 @@ bits/waitflags.h
 bits/waitstatus.h
 bits/wchar.h
 bits/wordsize.h
+byteswap.h
 endian.h
 errno.h
 fcntl.h
@@ -132,6 +133,7 @@ linux/swab.h
 linux/types.h
 netinet/in.h
 pwd.h
+scsi/sg.h
 signal.h
 stdc-predef.h
 stdint.h

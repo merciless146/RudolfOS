@@ -2169,8 +2169,14 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    closed; installed, it offers Remove (an administrator's too) and, with an update, Update; a disc DVD playback cannot unlock is
    told so ("no key for it was found"). Adds nothing to the image. Tests: `iso/qt/host/dvdplay164_t.sh` (20, through `api()`
    with Part 12 on), `disc164prot_t.js` 5-6, 13-21 (Chromium), `disc164pg_t.js` 21b, `webkit/disc164_ci.py` 12-15 (Lite and
-   Native). **Next:** `rudolf-dvdcss` taking libdvdcss 1.6.0 (VideoLAN's newest: `.tar.xz`, built with meson upstream; its file
-   list), then the Library's 1.6.0-1; the HP desktop's check (Stage B item 11).
+   Native). **libdvdcss 1.6.0** (branch `disc164-dvdcss16`, track H, 2026-12-12): VideoLAN's newest is a `.tar.xz`
+   with seven files to build (`libdvdcss.c device.c css.c ioctl.c error.c cpxm.c libdvdcpxm.c`, read by the Library's check from
+   the release itself, its SHA-256 checked against VideoLAN's own `.sha256`) and meson in place of configure (whose `config.h`
+   on Linux adds `HAVE_SCSI_SG_H`). PKGINFO's optional `dvdcss_archive` (`tar.bz2` or `tar.xz`) and `dvdcss_sources` (1 to 16
+   plain names in `src/`, `libdvdcss.c` and `css.c` among them; 1.4.3's five when absent), checked by `rpk-tool.py`, rpk and
+   `rudolf-dvdcss`; the confined unpacking may start xz in place of bzip2; `tccbundle.headers` gains `scsi/sg.h` and `byteswap.h` (154 headers).
+   Tests: `dvdcss164_t.sh` X1-X5. **Next:** the Library's 1.6.0-1 (its `config.h` as meson writes it; the check reading meson's
+   `config.h` and building the seven files); the HP desktop's check (Stage B item 11).
 7. **Tests:** host tests for the disc kinds and the AutoPlay choice; a QEMU test with an emulated SATA drive holding media
    made in CI from scratch (FFmpeg test patterns authored with dvdauthor into an unencrypted DVD-Video ISO, and a generated
    CD-DA image): the drive appears, inserting and ejecting are seen, AutoPlay offers the right app, and both discs play on

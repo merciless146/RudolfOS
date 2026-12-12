@@ -9,7 +9,10 @@
  *
  *   rudolf-dvdcss build          the package's files exported by rpk (its signature checked again); the pinned version's
  *                                source fetched from VideoLAN's own server (DVDCSS_URL) and refused unless its SHA-256 is the
- *                                pinned one (fetched by the build's user, never root: at most 8 MB, five minutes); then unpacked and built CONFINED (build_child): a user of its own (dvdcssbuild,
+ *                                pinned one (fetched by the build's user, never root: at most 8 MB, five minutes); VideoLAN's
+ *                                .tar.bz2 (to 1.4.x) or .tar.xz (1.6.0 on: the package's dvdcss_archive), its src/ files the
+ *                                package's dvdcss_sources (1.4.3's five when it names none: 1.6.0 has more, and meson in place
+ *                                of configure, which config.h stands in for all the same); then unpacked and built CONFINED (build_child): a user of its own (dvdcssbuild,
  *                                954, no groups, no capabilities, no_new_privs), a network namespace of its own with no
  *                                interface and Landlock's TCP refusal, Landlock's files: its work folder (read and write), the
  *                                bundle (read; TinyCC executable), tar, and the system's libraries (read), nothing else;
@@ -169,7 +172,7 @@ static void remove_as(const char *p, uid_t u)
 }
 
 /* ---------------------------------------------------------------- the confinement */
-struct box { const char *work, *bundle, *pkg; };
+struct box { const char *work, *bundle, *pkg; int xz; const char *sources; };   /* (xz: the release is .tar.xz, libdvdcss 1.6.0 on; sources: the package's list, "" for 1.4.3's) */
 /* the child's own confinement, for good. 0, or -1 with errno (the child then ends) */
 static int confine_child(const struct box *b)
 {
@@ -221,7 +224,8 @@ static int confine_child(const struct box *b)
 	/* Landlock: its folder, the bundle and package files, tar, the system's libraries; nothing else; no TCP */
 	char tar[PATH_MAX] = "", bz[PATH_MAX] = "", tcc[PATH_MAX];
 	if (!realpath(TAR, tar)) snprintf(tar, sizeof tar, "%s", TAR);
-	if (!realpath("/bin/bzip2", bz)) bz[0] = 0;   /* (GNU tar runs it; busybox's tar unpacks .bz2 itself) */
+	/* (GNU tar runs bzip2 or xz; busybox's tar unpacks both itself) */
+	if (b->xz ? !realpath("/usr/bin/xz", bz) && !realpath("/bin/xz", bz) : !realpath("/bin/bzip2", bz)) bz[0] = 0;
 	snprintf(tcc, sizeof tcc, "%s/tcc", b->bundle);
 	/* (the kernel opens a program's loader as it opens the program: Landlock asks for the same right on it) */
 	char ld[PATH_MAX] = "";
@@ -264,38 +268,71 @@ static int child_run(char *const argv[])
 	int st; while (waitpid(p, &st, 0) < 0) if (errno != EINTR) return -1;
 	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 }
-static const char *SOURCES[] = { "libdvdcss.c", "device.c", "css.c", "ioctl.c", "error.c" };
+static const char *SOURCES[] = { "libdvdcss.c", "device.c", "css.c", "ioctl.c", "error.c" };   /* (1.4.3's: the package names its own from 1.6.0) */
+#define SRC_N 16
+/* (libdvdcss 1.6.0) the package's  dvdcss_sources  (rpk.c's dc_sources_bad, checked again here): 1 to 16 names "x.c" or "dir/x.c"
+   of lower-case letters, digits, '_' and '-', libdvdcss.c and css.c among them, put in OUT (each < 100 bytes); "" gives 1.4.3's
+   five. The number of names, or -1 */
+static int sources_list(const char *s, char out[SRC_N][100])
+{
+	if (!*s) { for (int i = 0; i < 5; i++) snprintf(out[i], 100, "%s", SOURCES[i]); return 5; }
+	if (strlen(s) > 600) return -1;
+	int n = 0, lib = 0, css = 0; const char *p = s;
+	while (*p) {
+		while (*p == ' ') p++;
+		if (!*p) break;
+		size_t l = strcspn(p, " ");
+		if (n >= SRC_N || l < 3 || l >= 100) return -1;
+		char *w = out[n++]; memcpy(w, p, l); w[l] = 0; p += l;
+		if (strcmp(w + l - 2, ".c") || w[0] == '-' || w[l - 3] == '/') return -1;
+		int slash = 0;
+		for (size_t i = 0; i < l - 2; i++) {
+			char c = w[i];
+			if (c == '/') { if (slash++ || i == 0 || w[i + 1] == '/') return -1; }
+			else if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-')) return -1;
+		}
+		if (!strcmp(w, "libdvdcss.c")) lib = 1;
+		if (!strcmp(w, "css.c")) css = 1;
+	}
+	return n && lib && css ? n : -1;
+}
 /* the confined build: unpack, check the layout, write version.h, TinyCC. The child's exit status */
 static int build_child(const struct box *b, const char *ver)
 {
 	if (confine_child(b)) { fprintf(stderr, "rudolf-dvdcss: the build could not be confined (%s)\n", strerror(errno)); return 2; }
 	umask(022);
 	if (mkdir("src", 0700) || mkdir("gen", 0700) || mkdir("out", 0700)) { perror("rudolf-dvdcss: the work folder"); return 1; }
-	char *tarv[] = { (char *)TAR, "-xjf", "src.tar.bz2", "-C", "src", NULL };
+	char srcl[SRC_N][100]; int ns = sources_list(b->sources ? b->sources : "", srcl);
+	if (ns < 0) { fprintf(stderr, "rudolf-dvdcss: the package's source list is not one\n"); return 1; }
+	char *tarv[] = { (char *)TAR, b->xz ? "-xJf" : "-xjf", b->xz ? "src.tar.xz" : "src.tar.bz2", "-C", "src", NULL };
 	if (child_run(tarv)) { fprintf(stderr, "rudolf-dvdcss: the source could not be unpacked\n"); return 1; }
 	if (confine_compile(b)) { fprintf(stderr, "rudolf-dvdcss: the compile could not be confined (%s)\n", strerror(errno)); return 2; }
 	char top[80]; snprintf(top, sizeof top, "src/libdvdcss-%s/src", ver);
 	char path[200]; struct stat st;
-	for (size_t i = 0; i < sizeof SOURCES / sizeof *SOURCES; i++) {
-		snprintf(path, sizeof path, "%s/%s", top, SOURCES[i]);
+	for (int i = 0; i < ns; i++) {
+		snprintf(path, sizeof path, "%s/%s", top, srcl[i]);
 		if (lstat(path, &st) || !S_ISREG(st.st_mode)) { fprintf(stderr, "rudolf-dvdcss: the source has no %s\n", path); return 1; }
 	}
 	snprintf(path, sizeof path, "%s/dvdcss/dvdcss.h", top);
 	if (lstat(path, &st) || !S_ISREG(st.st_mode)) { fprintf(stderr, "rudolf-dvdcss: the source has no %s\n", path); return 1; }
-	/* version.h, as libdvdcss's configure makes it from version.h.in */
+	/* version.h, as libdvdcss's configure (meson from 1.6.0) makes it from version.h.in; dvdcss.h includes it as "version.h"
+	   to 1.4.x and as "dvdcss/version.h" from 1.6.0, so it is written as both */
 	int ma, mi, mc; if (sscanf(ver, "%d.%d.%d", &ma, &mi, &mc) != 3) return 1;
-	FILE *o = fopen("gen/version.h", "wx"); if (!o) return 1;
-	fprintf(o, "#ifndef DVDCSS_VERSION_H_\n#define DVDCSS_VERSION_H_\n#define DVDCSS_VERSION_CODE(major, minor, micro) (((major) * 10000) + ((minor) * 100) + ((micro) * 1))\n"
-		"#define DVDCSS_VERSION_MAJOR %d\n#define DVDCSS_VERSION_MINOR %d\n#define DVDCSS_VERSION_MICRO %d\n#define DVDCSS_VERSION_STRING \"%d.%d.%d\"\n"
-		"#define DVDCSS_VERSION DVDCSS_VERSION_CODE(DVDCSS_VERSION_MAJOR, DVDCSS_VERSION_MINOR, DVDCSS_VERSION_MICRO)\n#endif\n", ma, mi, mc, ma, mi, mc);
-	if (fclose(o)) return 1;
-	char tcc[600], bopt[620], inc_pkg[620], inc_src[220], vdef[80], srcs[5][200];
+	if (mkdir("gen/dvdcss", 0700)) return 1;
+	for (int w = 0; w < 2; w++) {
+		FILE *o = fopen(w ? "gen/dvdcss/version.h" : "gen/version.h", "wx"); if (!o) return 1;
+		fprintf(o, "#ifndef DVDCSS_VERSION_H_\n#define DVDCSS_VERSION_H_\n#define DVDCSS_VERSION_CODE(major, minor, micro) (((major) * 10000) + ((minor) * 100) + ((micro) * 1))\n"
+			"#define DVDCSS_VERSION_MAJOR %d\n#define DVDCSS_VERSION_MINOR %d\n#define DVDCSS_VERSION_MICRO %d\n#define DVDCSS_VERSION_STRING \"%d.%d.%d\"\n"
+			"#define DVDCSS_VERSION DVDCSS_VERSION_CODE(DVDCSS_VERSION_MAJOR, DVDCSS_VERSION_MINOR, DVDCSS_VERSION_MICRO)\n#endif\n", ma, mi, mc, ma, mi, mc);
+		if (fclose(o)) return 1;
+	}
+	char tcc[600], bopt[620], inc_pkg[620], inc_src[220], vdef[80], srcs[SRC_N][200];
 	snprintf(tcc, sizeof tcc, "%s/tcc", b->bundle); snprintf(bopt, sizeof bopt, "-B%s", b->bundle);
 	snprintf(inc_pkg, sizeof inc_pkg, "-I%s", b->pkg); snprintf(inc_src, sizeof inc_src, "-I%s", top);
 	snprintf(vdef, sizeof vdef, "-DRUDOLF_DVDCSS_VERSION=\"%s\"", ver);
-	for (int i = 0; i < 5; i++) snprintf(srcs[i], sizeof srcs[i], "%s/%s", top, SOURCES[i]);
-	char *cc[] = { tcc, bopt, "-shared", inc_pkg, "-Igen", inc_src, "-DHAVE_CONFIG_H", vdef, "-Wl,-soname," DVDCSS_LIB,
-		"-o", "out/" DVDCSS_LIB, srcs[0], srcs[1], srcs[2], srcs[3], srcs[4], NULL };
+	char *cc[12 + SRC_N] = { tcc, bopt, "-shared", inc_pkg, "-Igen", inc_src, "-DHAVE_CONFIG_H", vdef, "-Wl,-soname," DVDCSS_LIB, "-o", "out/" DVDCSS_LIB };
+	for (int i = 0; i < ns; i++) { snprintf(srcs[i], sizeof srcs[i], "%s/%s", top, srcl[i]); cc[11 + i] = srcs[i]; }
+	cc[11 + ns] = NULL;
 	if (child_run(cc)) { fprintf(stderr, "rudolf-dvdcss: TinyCC could not build libdvdcss\n"); return 1; }
 	return 0;
 }
@@ -397,14 +434,18 @@ static int build_steps(void)
 	mkdir_mode(pkg, 0755, 0, 0);
 	char *ex[] = { (char *)RPK, "dvdcss-export", DVDCSS_PKG, pkg, NULL };
 	if (run(ex)) { int r = fail("the package's files could not be exported (rpk dvdcss-export)"); last_write(last_why); return r; }
-	char ver[40], sha[80], pver[60], glibc[20];
+	char ver[40], sha[80], pver[60], glibc[20], arch[20], srcs[700];
+	read_line(pkg, ".archive", arch, sizeof arch); read_line(pkg, ".sources", srcs, sizeof srcs);
+	{ char chk[SRC_N][100]; if ((*arch && strcmp(arch, "tar.bz2") && strcmp(arch, "tar.xz")) || sources_list(srcs, chk) < 0) {
+		int r = fail("the package's libdvdcss archive or source list is not one"); last_write(last_why); return r; } }
+	const int xz = !strcmp(arch, "tar.xz"); const char *ext = xz ? "tar.xz" : "tar.bz2";
 	read_line(pkg, ".dvdcss", ver, sizeof ver); read_line(pkg, ".sha256", sha, sizeof sha); read_line(pkg, ".version", pver, sizeof pver); read_line(pkg, ".glibc", glibc, sizeof glibc);
 	if (!version_ok(ver) || !hex64(sha)) { int r = fail("the package's pinned version or SHA-256 is not one"); last_write(last_why); return r; }
 	if (*glibc && strverscmp(gnu_get_libc_version(), glibc) < 0) { int r = fail("the package's compiler is for glibc %s, newer than this Rudolf OS's %s", glibc, gnu_get_libc_version()); last_write(last_why); return r; }
 	say("Getting libdvdcss %s from VideoLAN (%s)", ver, URL_BASE);
 	/* 2. the source, from VideoLAN only, refused unless it is the pinned one */
 	mkdir_mode(dl, 0700, BUILD_UID, BUILD_UID);   /* (fetched by the build's user, never root: fetch_child) */
-	char url[400], src[700]; snprintf(url, sizeof url, "%s/%s/libdvdcss-%s.tar.bz2", URL_BASE, ver, ver); snprintf(src, sizeof src, "%s/src.tar.bz2", dl);
+	char url[400], src[700]; snprintf(url, sizeof url, "%s/%s/libdvdcss-%s.%s", URL_BASE, ver, ver, ext); snprintf(src, sizeof src, "%s/src.%s", dl, ext);
 	pid_t fc = fork();
 	if (fc == 0) { setpgid(0, 0); _exit(fetch_child(url, src)); }
 	if (fc < 0 || wait_child_for(fc, FETCH_SECONDS)) { remove_as(dl, BUILD_UID); int r = fail("the source could not be downloaded from %s", url); last_write(last_why); return r; }
@@ -415,7 +456,7 @@ static int build_steps(void)
 	say("  its SHA-256 is the one VideoLAN published (%.16s...)", got);
 	/* 3. the work folder, the build's own; the checked source copied into it */
 	mkdir_mode(work, 0700, BUILD_UID, BUILD_UID);
-	char wsrc[700]; snprintf(wsrc, sizeof wsrc, "%s/src.tar.bz2", work);
+	char wsrc[700]; snprintf(wsrc, sizeof wsrc, "%s/src.%s", work, ext);
 	int wf = open(wsrc, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0400);
 	if (wf < 0 || lseek(sf, 0, SEEK_SET) < 0) { if (wf >= 0) close(wf); close(sf); remove_as(dl, BUILD_UID); remove_as(work, BUILD_UID); int r = fail("the work folder could not be made"); last_write(last_why); return r; }
 	{ char buf[65536]; ssize_t r; int bad = 0; while ((r = read(sf, buf, sizeof buf)) > 0) if (write(wf, buf, (size_t)r) != r) bad = 1;
@@ -424,7 +465,7 @@ static int build_steps(void)
 	/* 4. the confined build */
 	say("  building it here with TinyCC (confined: its own user, no network, only its folder)");
 	char bundle[700]; snprintf(bundle, sizeof bundle, "%s/tcc", pkg);
-	struct box bx = { work, bundle, pkg };
+	struct box bx = { work, bundle, pkg, xz, srcs };
 	pid_t c = fork();
 	if (c < 0) { remove_as(work, BUILD_UID); int r = fail("the build could not be started"); last_write(last_why); return r; }
 	if (c == 0) { setpgid(0, 0); _exit(build_child(&bx, ver)); }
@@ -494,7 +535,7 @@ static int do_confine_test(void)
 	mkdir_mode(B, 0710, 0, BUILD_UID); remove_as(work, BUILD_UID); remove_as(pkg, 0);
 	mkdir_mode(work, 0700, BUILD_UID, BUILD_UID); mkdir_mode(pkg, 0755, 0, 0);
 	int pfd[2]; if (pipe(pfd)) return 1;
-	struct box bx = { work, pkg, pkg };
+	struct box bx = { work, pkg, pkg, 0, "" };
 	pid_t c = fork();
 	if (c == 0) {
 		close(pfd[0]);
