@@ -1,7 +1,7 @@
 # Rudolf OS 1.6.5: started with what 1.6.4's security hardening left for later
 
 1.6.5 follows 1.6.4. This plan was started on 2026-12-06 with the two items the owner moved past 1.6.4 when deciding the
-security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 4 and 11 to 14; Parts 8 and 20 to 23 before its renumbering of 2026-12-07). Part 4 (performance limits with Secure Boot off) was added the same day; Part 6 (a faster X11 desktop) on 2026-12-10. The rest of 1.6.5 is still to be written.
+security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 4 and 11 to 14; Parts 8 and 20 to 23 before its renumbering of 2026-12-07). Part 4 (performance limits with Secure Boot off) was added the same day; Part 6 (a faster X11 desktop) on 2026-12-10; Part 7 (the Command Prompt's settings commands) on 2026-12-11. The rest of 1.6.5 is still to be written.
 
 ## Parts
 A part's numbered bullet points are its **items**: a reference reads "Part 1, item 2" (AGENTS.md, Terms).
@@ -118,3 +118,29 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
 - **Who:** Claude (items 1, 2, 4, 6 and the reviews); Freebuff (items 3 and 5). **Order:** 1 first; then 4 and 6 (small and
   safe); 3 and 5; 2 after 1.6.4 Part 15's compositor; 7 throughout.
 - **Not this part:** Wayland (WendigOS's); anything that trades a frame of latency for tearing.
+
+### Part 7. The Command Prompt changes Rudolf OS through Settings' own controls (the owner, 2026-12-11: "Add it to 1.6.5")
+- **Why:** the Command Prompt (the Terminal's C: tab) works on the C: drive and Rudolf's own programs only; the Linux (Debian)
+  terminal is a real shell, but Debian's root is an unprivileged user outside Debian. Changing Rudolf OS is Settings' alone. This
+  part lets the Command Prompt do what Settings does, by the same way: **it gains no power of its own.**
+- **The rule for this part:** a command calls the very function behind its Settings row (its button or switch), so the same
+  rudolfd request, the same administrator prompt and the same two-step sign-in happen as from Settings, in the same dialogs. No
+  new rudolfd request: `confinepure.py` and `winapi.py` stay as they are, and the programs refused the system API stay refused.
+- **Security-critical (AGENTS.md: administrator prompts, rudolfd's requests): Claude's work.**
+1. **`SETTINGS [words]` (Claude):** opens Settings at the row the words find, from Settings' own search index (`setsearch59`);
+   with no words, Settings itself; several matches, a numbered list to pick from. Changes nothing. Its own PR, first.
+2. **Commands that change things (Claude), each the function of its Settings row, built command by command:** `POWER SLEEP |
+   RESTART | SHUTDOWN`; `WIFI LIST | JOIN <name> | OFF | ON`; `DISPLAY BRIGHTNESS <n>`, `THEME LIGHT | DARK`; `SOUND <n> | MUTE`;
+   `UPDATE CHECK | INSTALL`; `ACCOUNT LIST`; `FIREWALL STATUS`. A read (`LIST`, `STATUS`) prints; a change says what it did.
+   HELP, HELP ALL and HELP <name> list them in a group of their own (termhelp63.js).
+3. **Scripts and programs ask too:** from a `.BAT` file, a Lua program or an RPK program a change always shows its prompt, even
+   where a typed command would not need one (a dialog naming the program and the change: "HELLO.BAT wants to turn Wi-Fi off").
+   An approval is for one command only, never kept for the next.
+4. **Left to Settings alone:** Secure Boot and the keys, Recovery, the development link, two-step sign-in, the disk's encryption
+   and its unlocking (TPM, PIN, security keys, fingerprints), administrators and accounts' creation or removal. The command answers
+   with `SETTINGS <row>`'s way there.
+5. **Tests:** per command, that it asks exactly when its Settings row asks (the same prompt kind, a refusal changes nothing), on
+   Chromium and Native; that a script's change always asks; that item 4's rows have no command; `confinepure.py` and `winapi.py`
+   unchanged.
+- **Order:** item 1, then item 2's reads, then its changes one group at a time, with items 3 and 5 in each PR.
+- **Not this part:** Debian's terminal (it keeps its namespaces; Debian's root stays without rights outside it).
