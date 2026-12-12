@@ -521,6 +521,11 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
     Tests: `iso/qt/shell2/tpmpin164pg_t.js` (18, Chromium, bring-check.yml), `iso/qt/webkit/tpmpin164_ci.py` (9, Lite,
     setuprun63-check.yml's lite job), `iso/qt/native/settings_t.js` S14b/S15b and the sec page's pictures with the stand-in's PIN set
     (36/36 here; native-apps-check.yml).
+    **Follow-up (2026-12-12, track D; branch `tpmpin164-litefix`):** `tpmpin164_ci.py` case 2 wanted a light face on *Set a PIN…*;
+    Chromium, the baseline, paints it rgb(30, 41, 59) in the default dark theme and Lite the same, so the lite job was red on `main`.
+    The case now reads the face from the screen and checks it is the button's own computed colour, and neither the wallpaper's nor
+    the panel's (9/9 here, Xvfb 1280x800 as the job). **Seen, not this follow-up's:** Lite draws the Settings page's scrollbars as
+    a light strip at the window's right edge, which Chromium does not; for whichever session takes Lite's differences.
   - **Hardware check (Stage B, the owner):** on the Dell and the Vivobook with Secure Boot on: set a PIN, restart (the PIN
     asked and opening), an update's restart (not asked), a wrong PIN, then the passphrase; and the time the TPM takes.
 - **Not here:** a passphrase step on 3.0's Wayland path before that path exists, a TPM-sealed key per account (today each
