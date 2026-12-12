@@ -19,7 +19,6 @@ static void one(const char *spec)
 	else if (!strncmp(r.path, "pkg/", 4)) api_pkg(&r, r.path + 4);
 	else if (!strncmp(r.path, "install/beside", 14)) api_beside(&r, r.path, !strcmp(r.method, "POST"));   /* (1.6.3 Part 12, item 3) */
 	else if (!strncmp(r.path, "install/grow", 12)) api_grow(&r, r.path, !strcmp(r.method, "POST"));   /* (1.6.4 Part 9, item 1) */
-	else if (!strncmp(r.path, "install/shrink", 14)) api_shrink(&r, r.path, !strcmp(r.method, "POST"));   /* (1.6.4 Part 5, item 2) */
 	lseek(r.fd, 0, SEEK_SET); char b[1 << 16]; ssize_t n; size_t tot = 0; char *all = NULL;
 	while ((n = read(r.fd, b, sizeof b)) > 0) { all = realloc(all, tot + n + 1); memcpy(all + tot, b, n); tot += n; }
 	close(r.fd); if (all) all[tot] = 0;
@@ -31,6 +30,6 @@ int main(int argc, char **argv)
 {
 	if (argc < 3) return 2;
 	snprintf(desk_ls, sizeof desk_ls, "%s", argv[1]);
-	for (int i = 2; i < argc; i++) { if (!strcmp(argv[i], "RECOVERY")) { recovery = 1; continue; } one(argv[i]); }   /* (RECOVERY: this start is Recovery mode, as rudolfd reads it from the start-up's options) */
+	for (int i = 2; i < argc; i++) one(argv[i]);
 	return 0;
 }

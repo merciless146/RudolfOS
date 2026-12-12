@@ -18,7 +18,6 @@ on:
       'desktop/bring62.js', 'desktop/keep29.js', 'desktop/settings25.js', 'iso/qt/shell2/install163_t.js', 'iso/qt/host/bringfiles62_t.sh', 'iso/qt/host/bringhelper62_t.sh', 'iso/qt/host/crypthelper164_t.sh', 'iso/sys/rudolfd-crypt.inc', 'iso/qt/host/cryptwrite164_t.sh', 'iso/qt/host/cryptwrite164_q.sh', 'iso/sys/rudolf-drives-home.c', 'iso/sys/rudolf-unlock.c', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/layout.sh', 'iso/qt/host/unlock164_t.sh', 'iso/qt/host/unlock164_q.sh', 'iso/qt/host/initcrypt164_t.sh', 'iso/qt/host/dfwrap164_t.sh', 'iso/sys/root/usr/lib/rudolf/oscopy.sh', 'iso/qt/shell2/bring62_t.js', 'iso/qt/sb/bring62_q.py', 'iso/qt/host/tpmpin164_t.sh', 'iso/qt/host/tpmpin164_q.sh', 'iso/qt/sb/tpmext.c',
       'iso/sys/rudolfd-fde.inc', 'iso/qt/host/fdereq164_t.sh', 'desktop/fde64.js', 'iso/qt/shell2/fde164pg_t.js', 'iso/qt/shell2/tpmpin164pg_t.js', 'desktop/oneapp59.js', 'iso/sys/root/usr/lib/rudolf/espcheck', 'iso/sys/root/usr/lib/rudolf/bootfiles.sh', 'iso/sys/root/usr/lib/rudolf/besiderm.sh', 'iso/sys/rudolf-fmtcheck.h',
       'iso/sys/root/usr/lib/rudolf/grow.sh', 'iso/sys/root/usr/lib/rudolf/besideinst.sh', 'iso/sys/root/usr/lib/rudolf/beside.sh', 'iso/sys/rudolfd.c', 'iso/qt/host/besidecrypt164_t.sh', 'iso/qt/host/besidecrypt164_q.sh',
-      'iso/sys/root/usr/lib/rudolf/shrink.sh', 'iso/qt/host/shrink164_q.sh', 'iso/initramfs/init', 'iso/sys/rudolf-gptadd.c', 'iso/sys/rudolf-verity.c',
       '.github/workflows/bring-check.yml']
 permissions: {contents: read}
 concurrency:
@@ -224,22 +223,3 @@ jobs:
           [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm || echo "no KVM: QEMU's own (slow)"
       - name: Encrypted beside another system, then grown, in QEMU
         run: sudo env KV=$(uname -r) sh iso/qt/host/besidecrypt164_q.sh
-  shrink-qemu:
-    # (1.6.4 Part 5, item 2: Make Rudolf OS smaller, the start-up's own lines in Recovery mode, a real base layer checked by the real
-    #  rudolf-verity against a release list signed by a throwaway key, on a plain and an encrypted RUDOLFDATA beside Windows' partitions)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 50
-    permissions: {contents: read}
-    steps:
-      - uses: actions/checkout@v5
-      - name: Tools
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 busybox-static dash cryptsetup-bin dmsetup e2fsprogs squashfs-tools python3-cryptography zstd cpio util-linux >/dev/null
-          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm || echo "no KVM: QEMU's own (slow)"
-      - name: The newest Rudolf OS release's kernel (dm-verity, dm-crypt and overlayfs built in, as the start-up has them)
-        env: {GH_TOKEN: '${{ github.token }}'}
-        run: |
-          T=$(gh api "repos/${{ github.repository }}/releases?per_page=20" --jq '[.[] | select(.tag_name | test("^r[0-9]+$"))][0].tag_name')
-          gh release download "$T" -R "${{ github.repository }}" -p vmlinuz -D rk && ls -la rk && echo "::notice title=shrink-qemu::the kernel of $T"
-      - name: Made smaller from Recovery mode's start-up, in QEMU
-        run: sudo env KERN=$PWD/rk/vmlinuz NOMODS=1 sh iso/qt/host/shrink164_q.sh

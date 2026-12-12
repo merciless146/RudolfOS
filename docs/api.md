@@ -134,7 +134,7 @@ The requests that reach the system are answered only with an administrator's ans
 the last 2 minutes, which rudolfd checks itself, whatever the token says. On by default; Settings › Security › Ask again before
 system changes turns it off (with the administrator's prompt). Off, the requests behave as in 1.6.3.
 
-The list (any method but GET; each acts only on POST): `install`, `install/beside`, `install/beside-remove`, `install/grow`, `install/shrink`, `install/shrink-cancel`, `mkstick`,
+The list (any method but GET; each acts only on POST): `install`, `install/beside`, `install/beside-remove`, `install/grow`, `mkstick`,
 `keepfiles`, `bootfiles`, `factory-reset`; `desktop/keys/add`, `desktop/keys/remove`, `desktop/keys/require`, `desktop/keys/reset`,
 `home/rekey`, `secureboot/prepare`, `secureboot/cancel`, `pkg/key`, `sys/developer` (unless `on=0`); `devlink/on`, `devlink/allow`
 and `devlink/change` (with `on=1`); `sys/beta` (with `on=1`), `sys/set`, `sys/rollback`, `sys/tostable`, `sys/return`,
@@ -161,12 +161,3 @@ The switch is `/persist/etc/rudolf-fresh` (`off`; missing or anything else: on),
 (CLOCK_BOOTTIME) and who gave it. Not on the list: Format a USB stick (any account, the owner's decision of 2026-12-02); the
 confinement's switch (a file only). The accounts' record (made, removed, a password or an administrator changed) is Part 12's
 next step.
-
-### Make Rudolf OS smaller (1.6.4, docs/plan-1.6.4.md Part 5, item 2)
-- `GET install/shrink-plan`: `{"ok":true,"can":BOOL,"recovery":BOOL,"plan":TEXT}`, shrink.sh's plan (lines `part N FIRST LAST MIB`,
-  `used MIB`, `min GB`, `max GB`, `recovery 0|1`, `pending GB`, `result WORDS`, then its words). Writes nothing.
-- `POST install/shrink?size=GB` with `{"n","p"}` (an administrator, always; on the fresh list): Recovery mode only (403 otherwise).
-  The request for the next start, which must be in Recovery mode, whose start-up makes RUDOLFDATA GB smaller before anything of
-  the system runs (iso/initramfs/init); nothing is made smaller by the request itself. `{"ok":true,"words"}`, or `{"ok":false,
-  "error","words"}` with shrink.sh's reason (outside 16 GB, what the files use plus 2 GB, or not smaller).
-- `POST install/shrink-cancel` with `{"n","p"}` (an administrator; any mode): the request taken away.

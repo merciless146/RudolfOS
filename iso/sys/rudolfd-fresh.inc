@@ -16,7 +16,7 @@
  *     for another request, or an expired one, is used up and refused;
  *   - or, for the requests that already carry an administrator's name and password in their body (Get beta versions, the update
  *     address, the development link, a package key, Developer mode, Roll back to stable, the start-up checks, installing beside
- *     another system, growing Rudolf OS's partition or making it smaller, an administrator removing another account's keys), those, checked here as the
+ *     another system, growing Rudolf OS's partition, an administrator removing another account's keys), those, checked here as the
  *     request's own code checks them (desk_admin_check: they are the administrator answering the prompt for this request, now);
  *   - or, for the requests an account makes for itself with its own password in the body (its security keys, a new file key:
  *     FR_OWN), that password, which the request's own code checks before it does anything (dfido_pw). (Whether these should need an
@@ -73,8 +73,6 @@ static const fresh_ent FRESH_LIST[] = {
 	{ "install/beside", FQ_ALL, FR_ADMIN, "Install Rudolf OS beside another system" },
 	{ "install/beside-remove", FQ_ALL, FR_ADMIN, "Remove Rudolf OS from beside another system" },
 	{ "install/grow", FQ_ALL, FR_ADMIN, "Make Rudolf OS's partition larger" },
-	{ "install/shrink", FQ_ALL, FR_ADMIN, "Make Rudolf OS's partition smaller (from Recovery mode)" },   /* (1.6.4 Part 5, item 2) */
-	{ "install/shrink-cancel", FQ_ALL, FR_ADMIN, "Cancel making Rudolf OS's partition smaller" },
 	{ "crypt/passphrase", FQ_ALL, FR_ADMIN, "Change the passphrase of Rudolf OS's encrypted drive" },   /* (1.6.4 Part 4, step 2) */
 	{ "crypt/tpm-pin", FQ_ALL, FR_ADMIN, "Unlock Rudolf OS's encrypted drive with the TPM and a PIN" },   /* (1.6.4 Part 4, item 5) */
 	{ "crypt/tpm-off", FQ_ALL, FR_ADMIN, "Stop unlocking Rudolf OS's encrypted drive with the TPM and a PIN" },

@@ -5512,41 +5512,6 @@ static void api_grow(struct req *r, const char *p, int post)
 	else root_job("grow", av);
 	reply_ok(r->fd, "growing");
 }
-/* 1.6.4 (docs/plan-1.6.4.md Part 5, item 2): Make Rudolf OS smaller, from Recovery mode only. install/shrink-plan: what can be done
-   (shrink.sh plan; writes nothing); install/shrink?size=GB: the request, an administrator's name and password checked here (always),
-   refused unless this start is Recovery mode (the start-up's options; shrink.sh checks them again): written for the next start in
-   Recovery mode, whose start-up makes RUDOLFDATA smaller before anything of the system runs (iso/initramfs/init, shrink_now). Nothing
-   is made smaller by this request itself, and no key of an encrypted RUDOLFDATA is asked: the start-up has it open already.
-   install/shrink-cancel: the request taken away (an administrator, in any mode). */
-static void api_shrink(struct req *r, const char *p, int post)
-{
-	if (!strcmp(p, "install/shrink-plan")) {
-		const char *av[] = { "drives", "shrink-plan", NULL }; char *o = root_out(av, 1);
-		str js = {0}; sadd(&js, "{\"ok\":true,\"can\":%s,\"recovery\":%s,\"plan\":", o && strstr(o, "\nThe plan can be done.") ? "true" : "false", recovery ? "true" : "false"); sjson(&js, o ? o : ""); sadd(&js, "}");
-		free(o); reply_json(r->fd, &js); return;
-	}
-	if (!post) { reply_err(r->fd, 400, "use POST"); return; }
-	int ask = !strcmp(p, "install/shrink");
-	char *sz = ask ? qparam(r->query, "size") : NULL, sb[8] = "";
-	if (ask && (!sz || !*sz || *sz == '0' || strlen(sz) > 5 || strspn(sz, "0123456789") != strlen(sz))) { reply_err(r->fd, 400, "the size is a whole number of GB"); return; }
-	if (ask) snprintf(sb, sizeof sb, "%s", sz);
-	if (ask && !recovery) { fde_wipe_body(r); reply_err(r->fd, 403, "Rudolf OS's partition is made smaller from Recovery mode only: restart, and choose Recovery mode in the start-up menu"); return; }
-	char *an = NULL, *ap = NULL, why[200] = "";
-	if (r->body && r->blen && r->body[0] == '{') { an = dbody_field(r, "n"); ap = dbody_field(r, "p"); }
-	fde_wipe_body(r);
-	int adm = desk_admin_check(an ? an : "", ap ? ap : "", why, sizeof why); dfree_secret(ap);
-	if (adm) { free(an); reply_err(r->fd, adm == 429 ? 429 : 403, why[0] ? why : "an administrator's name and password are needed"); return; }
-	if (ask) health_add("disk", "Make Rudolf OS smaller (to %s GB, at the next start in Recovery mode) asked by %.60s", sb, an ? an : "");
-	else health_add("disk", "Make Rudolf OS smaller: the request cancelled by %.60s", an ? an : "");
-	free(an);
-	const char *av[] = { "drives", ask ? "shrink-ask" : "shrink-cancel", ask ? sb : NULL, NULL }; char *o = root_out(av, 1);
-	int done = o && (ask ? !strncmp(o, "asked ", 6) || strstr(o, "\nasked ") : strstr(o, "cancelled") || strstr(o, "No request"));
-	/* (refused: shrink.sh's last line as the error the page says, all of its words beside it) */
-	char last[400] = ""; if (!done && o) { char *e = o + strlen(o); while (e > o && (e[-1] == '\n' || e[-1] == ' ')) e--; char *b = e; while (b > o && b[-1] != '\n') b--; snprintf(last, sizeof last, "%.*s", (int)(e - b), b); }
-	str js = {0}; sadd(&js, "{\"ok\":%s,", done ? "true" : "false"); if (!done) { sadd(&js, "\"error\":"); sjson(&js, last[0] ? last : "Rudolf OS's partition was not asked to be made smaller"); sadd(&js, ","); }
-	sadd(&js, "\"words\":"); sjson(&js, o ? o : ""); sadd(&js, "}");
-	free(o); reply_json(r->fd, &js);
-}
 #include "rudolfd-fde.inc"   /* (1.6.4 Part 4, step 2: full-disk encryption's requests) */
 static void api(struct req *r)
 {
@@ -6087,7 +6052,7 @@ static void api(struct req *r)
 	   settings25.js audio, mictest59.js audio/mics, blitzdiag57.js ai/facts), and each was answered 400 "use POST" here. Only
 	   these names, and "audio" only without card= (which chooses the sound card): every action stays POST only. */
 	if (!post) {
-		static const char *const reads[] = { "accounts/users", "sys/stable", "print/usb", "orawin/session", "torwin/session", "web/fedcm", "audio/mics", "ai/facts", "install/beside-plan", "install/grow-plan", "install/shrink-plan", "crypt/status", NULL };   /* (install/beside-plan: 1.6.3 Part 12, a dry run that writes nothing) */
+		static const char *const reads[] = { "accounts/users", "sys/stable", "print/usb", "orawin/session", "torwin/session", "web/fedcm", "audio/mics", "ai/facts", "install/beside-plan", "install/grow-plan", "crypt/status", NULL };   /* (install/beside-plan: 1.6.3 Part 12, a dry run that writes nothing) */
 		int rd_ok = 0;
 		for (int i = 0; reads[i]; i++) if (!strcmp(p, reads[i])) rd_ok = 1;
 		if (!strcmp(p, "audio") && !qparam(r->query, "card")) rd_ok = 1;
@@ -6482,7 +6447,6 @@ static void api(struct req *r)
 	}
 	if (!strcmp(p, "install/beside-plan") || !strcmp(p, "install/beside") || !strcmp(p, "install/beside-remove")) { api_beside(r, p, post); return; }   /* (1.6.3 Part 12, item 3) */
 	if (!strcmp(p, "install/grow-plan") || !strcmp(p, "install/grow")) { api_grow(r, p, post); return; }   /* (1.6.4 Part 9, item 1) */
-	if (!strcmp(p, "install/shrink-plan") || !strcmp(p, "install/shrink") || !strcmp(p, "install/shrink-cancel")) { api_shrink(r, p, post); return; }   /* (1.6.4 Part 5, item 2) */
 	if (!strcmp(p, "install/recovery-key") || !strcmp(p, "install/recovery-test") || !strncmp(p, "crypt/", 6)) { api_fde(r, p, post); return; }   /* (1.6.4 Part 4, step 2) */
 	if (!strcmp(p, "install")) {
 		char *d = qparam(r->query, "disk"), *c = qparam(r->query, "confirm");

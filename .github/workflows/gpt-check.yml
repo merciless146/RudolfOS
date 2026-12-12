@@ -6,12 +6,11 @@ name: Drive reader and install-beside plan check
 # OS's partitions on such a drive by what they are (iso/qt/host/besidelayout163_t.sh); the install itself (install.sh beside:
 # iso/qt/host/besideinst163_t.sh); and rudolf-gptadd, the writer of option B's
 # two new entries, which changes nothing else (iso/qt/host/gptadd163_t.sh); and Install here's RUDOLFDATA where the table puts it, or
-# a refusal (iso/qt/host/rudolfdata163_t.sh: the Dell's first install reproduced with 1.6.2's install.sh); and Make Rudolf OS smaller's
-# request and run, and rudolf-gptadd --shrink (iso/qt/host/shrink164_t.sh, 1.6.4 Part 5, item 2). Nothing is published.
+# a refusal (iso/qt/host/rudolfdata163_t.sh: the Dell's first install reproduced with 1.6.2's install.sh). Nothing is published.
 on:
   workflow_dispatch:
   push:
-    paths: ['iso/sys/rudolf-gpt.c', 'iso/sys/rudolf-gptadd.c', 'iso/qt/host/gptadd163_t.sh', 'iso/qt/host/gpt163_t.sh', 'iso/qt/host/fixtures/mkgpt.py', 'iso/qt/host/beside163_t.sh', 'iso/sys/root/usr/lib/rudolf/beside.sh', 'iso/sys/root/usr/lib/rudolf/install.sh', 'iso/mkimage.py', 'iso/qt/host/besidelayout163_t.sh', 'iso/qt/host/besideinst163_t.sh', 'iso/qt/host/besiderm163_t.sh', 'iso/qt/host/besidehelper163_t.sh', 'iso/sys/rudolf-drives.c', 'iso/sys/root/usr/lib/rudolf/besiderm.sh', 'iso/sys/root/usr/lib/rudolf/besideinst.sh', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/bootfiles.sh', 'iso/sys/root/usr/lib/rudolf/espcheck', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/grow.sh', 'iso/qt/host/grow164_t.sh', 'iso/sys/root/usr/lib/rudolf/shrink.sh', 'iso/qt/host/shrink164_t.sh', 'iso/sys/root/usr/lib/rudolf/layout.sh', 'iso/sys/root/usr/lib/rudolf/keepfiles.sh', 'iso/qt/host/rudolfdata163_t.sh', 'iso/qt/host/fixtures/install-1.6.2.sh', '.github/workflows/gpt-check.yml']
+    paths: ['iso/sys/rudolf-gpt.c', 'iso/sys/rudolf-gptadd.c', 'iso/qt/host/gptadd163_t.sh', 'iso/qt/host/gpt163_t.sh', 'iso/qt/host/fixtures/mkgpt.py', 'iso/qt/host/beside163_t.sh', 'iso/sys/root/usr/lib/rudolf/beside.sh', 'iso/sys/root/usr/lib/rudolf/install.sh', 'iso/mkimage.py', 'iso/qt/host/besidelayout163_t.sh', 'iso/qt/host/besideinst163_t.sh', 'iso/qt/host/besiderm163_t.sh', 'iso/qt/host/besidehelper163_t.sh', 'iso/sys/rudolf-drives.c', 'iso/sys/root/usr/lib/rudolf/besiderm.sh', 'iso/sys/root/usr/lib/rudolf/besideinst.sh', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/bootfiles.sh', 'iso/sys/root/usr/lib/rudolf/espcheck', 'iso/sys/rudolfd.c', 'iso/sys/root/usr/lib/rudolf/grow.sh', 'iso/qt/host/grow164_t.sh', 'iso/sys/root/usr/lib/rudolf/layout.sh', 'iso/sys/root/usr/lib/rudolf/keepfiles.sh', 'iso/qt/host/rudolfdata163_t.sh', 'iso/qt/host/fixtures/install-1.6.2.sh', '.github/workflows/gpt-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -40,9 +39,6 @@ jobs:
         run: sudo sh iso/qt/host/besidehelper163_t.sh
       - name: Make Rudolf OS larger, online (1.6.4 Part 9, item 1; root, loop drives, RUDOLFDATA's ext4 mounted)
         run: sudo env GROW_NEED_ONLINE=1 sh iso/qt/host/grow164_t.sh
-      - name: Make Rudolf OS smaller (1.6.4 Part 5, item 2; root, loop drives, a sparse 30 GiB RUDOLFDATA; shrink.sh and rudolf-gptadd --shrink)
-        if: ${{ !cancelled() }}
-        run: sudo sh iso/qt/host/shrink164_t.sh
       - name: Install here's RUDOLFDATA (1.6.3 Part 13, item 6; root, loop drives, the kernel re-reading its tables itself)
         # (its own result whatever the steps before it gave: it shares none of their files)
         if: ${{ !cancelled() }}

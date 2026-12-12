@@ -437,7 +437,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# and band); it was never in the base layer, so on the Vivobook (2026111308) those found no bands at all
 	# 1.6.2 (docs/plan-1.6.2.md Part 27, Bring your files): cryptsetup, an old Windows disk's BitLocker opened read-only
 	# with its recovery key (cryptsetup's BITLK; dm-crypt in the kernel: kconfig.sh)
-	for x in /usr/sbin/nft /usr/sbin/tune2fs /usr/sbin/resize2fs /usr/sbin/e2fsck /usr/sbin/iw /usr/sbin/cryptsetup; do   # (1.6.4 Part 9: resize2fs, Rudolf OS's partition grown online; Part 5 item 2: e2fsck, checked before it is made smaller from Recovery mode)
+	for x in /usr/sbin/nft /usr/sbin/tune2fs /usr/sbin/resize2fs /usr/sbin/iw /usr/sbin/cryptsetup; do   # (1.6.4 Part 9: resize2fs, Rudolf OS's partition grown online)
 		[ -x "$x" ] || { echo "$x is missing on the build machine (apt-get install nftables e2fsprogs iw cryptsetup-bin)"; exit 1; }
 		sudo install -m 0755 "$x" "$W/broot/usr/sbin/${x##*/}"
 		for l in $(ldd "$x" | awk '/=>/{print $3}'); do [ -e "$W/broot$l" ] || [ -e "$W/broot/usr$l" ] || sudo cp -L "$l" "$W/broot/usr/lib/$MA/"; done
