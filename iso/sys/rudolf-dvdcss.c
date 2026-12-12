@@ -315,13 +315,17 @@ static int build_child(const struct box *b, const char *ver)
 	}
 	snprintf(path, sizeof path, "%s/dvdcss/dvdcss.h", top);
 	if (lstat(path, &st) || !S_ISREG(st.st_mode)) { fprintf(stderr, "rudolf-dvdcss: the source has no %s\n", path); return 1; }
-	/* version.h, as libdvdcss's configure makes it from version.h.in */
+	/* version.h, as libdvdcss's configure (meson from 1.6.0) makes it from version.h.in; dvdcss.h includes it as "version.h"
+	   to 1.4.x and as "dvdcss/version.h" from 1.6.0, so it is written as both */
 	int ma, mi, mc; if (sscanf(ver, "%d.%d.%d", &ma, &mi, &mc) != 3) return 1;
-	FILE *o = fopen("gen/version.h", "wx"); if (!o) return 1;
-	fprintf(o, "#ifndef DVDCSS_VERSION_H_\n#define DVDCSS_VERSION_H_\n#define DVDCSS_VERSION_CODE(major, minor, micro) (((major) * 10000) + ((minor) * 100) + ((micro) * 1))\n"
-		"#define DVDCSS_VERSION_MAJOR %d\n#define DVDCSS_VERSION_MINOR %d\n#define DVDCSS_VERSION_MICRO %d\n#define DVDCSS_VERSION_STRING \"%d.%d.%d\"\n"
-		"#define DVDCSS_VERSION DVDCSS_VERSION_CODE(DVDCSS_VERSION_MAJOR, DVDCSS_VERSION_MINOR, DVDCSS_VERSION_MICRO)\n#endif\n", ma, mi, mc, ma, mi, mc);
-	if (fclose(o)) return 1;
+	if (mkdir("gen/dvdcss", 0700)) return 1;
+	for (int w = 0; w < 2; w++) {
+		FILE *o = fopen(w ? "gen/dvdcss/version.h" : "gen/version.h", "wx"); if (!o) return 1;
+		fprintf(o, "#ifndef DVDCSS_VERSION_H_\n#define DVDCSS_VERSION_H_\n#define DVDCSS_VERSION_CODE(major, minor, micro) (((major) * 10000) + ((minor) * 100) + ((micro) * 1))\n"
+			"#define DVDCSS_VERSION_MAJOR %d\n#define DVDCSS_VERSION_MINOR %d\n#define DVDCSS_VERSION_MICRO %d\n#define DVDCSS_VERSION_STRING \"%d.%d.%d\"\n"
+			"#define DVDCSS_VERSION DVDCSS_VERSION_CODE(DVDCSS_VERSION_MAJOR, DVDCSS_VERSION_MINOR, DVDCSS_VERSION_MICRO)\n#endif\n", ma, mi, mc, ma, mi, mc);
+		if (fclose(o)) return 1;
+	}
 	char tcc[600], bopt[620], inc_pkg[620], inc_src[220], vdef[80], srcs[SRC_N][200];
 	snprintf(tcc, sizeof tcc, "%s/tcc", b->bundle); snprintf(bopt, sizeof bopt, "-B%s", b->bundle);
 	snprintf(inc_pkg, sizeof inc_pkg, "-I%s", b->pkg); snprintf(inc_src, sizeof inc_src, "-I%s", top);

@@ -114,6 +114,7 @@ SHA_OUT=$(mksrc reach 9.9.8 $T/outside.h)
 mksrc_xz() { mksrc $1 $2 >/dev/null; d=$T/src/$1/libdvdcss-$2/src; rm $T/www/$2/libdvdcss-$2.tar.bz2
 	printf '#include "config.h"\nint rudolf_standin_cpxm_%s(void) { return 1; }\n' x > $d/cpxm.c; printf '#include "config.h"\nint rudolf_standin_libdvdcpxm(void) { return 2; }\n' > $d/libdvdcpxm.c
 	printf 'never built: not in the package list\n' > $d/notlisted.c
+	sed -i 's|#include "version.h"|#include "dvdcss/version.h"|' $d/dvdcss/dvdcss.h   # (1.6.0's dvdcss.h)
 	tar -C $T/src/$1 --owner=0 --group=0 -cJf $T/www/$2/libdvdcss-$2.tar.xz libdvdcss-$2; sha256sum $T/www/$2/libdvdcss-$2.tar.xz | cut -d' ' -f1; }
 SHA_XZ=$(mksrc_xz xz 9.9.7)
 XZSRC='dvdcss_archive = tar.xz
@@ -204,7 +205,7 @@ ok "B9. built again from the pinned source: the same bytes (reproducible), the s
 # ---------------------------------------------------------------- X. libdvdcss 1.6.0's way: a .tar.xz and the package's source list
 mkpkg rudolf-dvdcss 9.9.7-1 9.9.7 $SHA_XZ lib $T/xz.rpk "$XZSRC"
 o=$($T/rpk install-file --dvdcss $T/xz.rpk 2>&1); r=$?
-ok "X1. a package naming a .tar.xz and seven sources: fetched as libdvdcss-9.9.7.tar.xz, its SHA-256 the pinned one, built confined" \
+ok "X1. a package naming a .tar.xz and seven sources (dvdcss.h reading dvdcss/version.h, as 1.6.0's): fetched as libdvdcss-9.9.7.tar.xz, its SHA-256 the pinned one, built confined" \
 	"$([ $r = 0 ] && echo 1)$(has "$o" "SHA-256 is the one VideoLAN published")$(has "$o" "Built libdvdcss 9.9.7 here")$(has "$(cat $T/http.log)" 'GET /9.9.7/libdvdcss-9.9.7.tar.xz')" "$r $o"
 ok "X2. ...every listed file in the library (cpxm.c, libdvdcpxm.c too), the unlisted one not" \
 	"$(yes_if "nm -D $L/libdvdcss.so.2 | grep -q ' T rudolf_standin_cpxm_x$' && nm -D $L/libdvdcss.so.2 | grep -q ' T rudolf_standin_libdvdcpxm$' && nm -D $L/libdvdcss.so.2 | grep -q ' T dvdcss_open$'")" "$(nm -D $L/libdvdcss.so.2 2>&1 | head)"
