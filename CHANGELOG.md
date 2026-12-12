@@ -19,6 +19,9 @@ Summary: Security hardening: every check run each week and before each beta, a p
   nor Lite draws, so setuprun63-check's lite job was red on `main` since #1271. It now reads the face's colour from the screen
   and checks it is the button's own, as the page paints it, and neither the wallpaper's nor the panel's behind it. The row
   itself is unchanged.
+- New: **Rudolf OS measured as ComputingForGeeks measured Linux Mint 22.3** (`iso/qt/sb/cfg164_t.py`, the "Measured as Mint
+  was" check): a VM with 2 processors, 4 GB and a 40 GB disk; idle memory 180 s after start-up, the start-up to a settled
+  screen and the disk used, the median of three cold starts on each desktop engine.
 - **Make Rudolf OS smaller, from Recovery mode** (1.6.4 Part 5, item 2). Rudolf OS installed beside another system can now be
   made smaller as well as larger. In Recovery mode, Settings › Storage and backup offers *Make Rudolf OS smaller…*: it says what
   Rudolf OS's files use and the size it may have (at least 16 GB, and what the files use plus 2 GB), warns first to back up, and
