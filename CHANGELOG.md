@@ -14,13 +14,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
-- Security: **the penetration-test benchmark re-run for 1.6.4** (1.6.4 Part 14, item 2): 26 clusters, about 622 adversarial
-  assertions, all passing on main's tree, and the document now says where each count comes from. 299 places in the page make
-  HTML from data and every one is reviewed (627 before Trusted Types gave the page one policy); rudolfd has 497 requests
-  (446 asked for by the page, 57 by the native shell, 36 narrow and 16 through `rudolf-rootd`). The test matrix gains the
-  requests added since 1.6.3: a disc and its confined reader, a system extension from a file, the devices held while the
-  screen is locked, the firmware-update guard, and the fresh confirmation. The register's first finding says that rudolfd's
-  confinement now logs by default, so what it would refuse is written down instead of hidden.
+- Security: **the penetration-test benchmark re-run on the 1.6.4 beta** (1.6.4 Part 14, item 2; `r2026121200`, `f5efed87`):
+  30 clusters, about 779 adversarial assertions, every one run on the beta's commit and passing; the Secure Boot, encrypted
+  install, confinement, security key, fingerprint and firmware-guard checks in QEMU on the same commit, passing; and a live
+  machine checked read-only (Secure Boot, lockdown and module signing in force, rudolfd on loopback only, the firewall
+  dropping the rest). 238 places in the page make HTML from data and every one is reviewed (627 before Trusted Types gave
+  the page one policy); rudolfd has 500 requests (456 asked for by the page, 57 by the native shell, 36 narrow and 16 through
+  `rudolf-rootd`). The test matrix gains the requests added since 1.6.3. One finding to diagnose: the website data key's
+  check in QEMU fails where the test reaches in from outside the desktop (the key itself behaves), so cookies under that key
+  are not yet shown to survive a restart on 1.6.4.
 - The release workflow is `.github/workflows/rudolf-release2.yml` (it was rudolf-release.yml, whose runs GitHub holds queued
   with no job and will not cancel since some were left pending while it was disabled): the same steps, keys and environment.
 - The release workflow (and the disc image's, which shares it) has a concurrency group of a new name: the old one was wedged by
