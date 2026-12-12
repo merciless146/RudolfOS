@@ -25,6 +25,11 @@ Summary: Security hardening: every check run each week and before each beta, a p
   system changes" list; the job runs `rpk install --dvdcss rudolf-dvdcss`; who asked is in the security log; never in the narrow
   confinement, the rest of `discs/` still is). Tests: `iso/qt/host/dvdplay164_t.sh`, `disc164prot_t.js`, `disc164pg_t.js`,
   `webkit/disc164_ci.py` (Lite and Native).
+- **The Lite check of the TPM and PIN row reads the button's own face** (1.6.4 Part 4, item 5's follow-up). `tpmpin164_ci.py`
+  case 2 wanted a light face on *Set a PIN…*, which neither Chromium (the baseline: rgb(30, 41, 59) in the default dark theme)
+  nor Lite draws, so setuprun63-check's lite job was red on `main` since #1271. It now reads the face's colour from the screen
+  and checks it is the button's own, as the page paints it, and neither the wallpaper's nor the panel's behind it. The row
+  itself is unchanged.
 - New: **Rudolf OS measured as ComputingForGeeks measured Linux Mint 22.3** (`iso/qt/sb/cfg164_t.py`, the "Measured as Mint
   was" check): a VM with 2 processors, 4 GB and a 40 GB disk; idle memory 180 s after start-up, the start-up to a settled
   screen and the disk used, the median of three cold starts on each desktop engine.
