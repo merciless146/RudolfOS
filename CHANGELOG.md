@@ -20,8 +20,8 @@ Summary: Security hardening: every check run each week and before each beta, a p
   files TinyCC builds (`dvdcss_sources`: one to sixteen plain names in its `src/`, `libdvdcss.c` and `css.c` among them; 1.4.3's
   five when it names none); rpk and `rudolf-dvdcss` both check them, a name that reaches out of `src/` is refused, and a
   listed file the release lacks stops the build with the library kept. The confined build gets xz (GNU tar's helper) in
-  place of bzip2 for a `.tar.xz`; nothing else of its confinement changes. TinyCC's bundle gains `scsi/sg.h`, which 1.6.0's
-  `ioctl.c` reads on Linux. Packages for 1.4.3 build as before. Test: `dvdcss164_t.sh` (35: X1-X5 new, P7 wider).
+  place of bzip2 for a `.tar.xz`; nothing else of its confinement changes. TinyCC's bundle gains `scsi/sg.h` and `byteswap.h`, which 1.6.0's
+  `ioctl.c` and `bswap.h` read on Linux. Packages for 1.4.3 build as before. Test: `dvdcss164_t.sh` (35: X1-X5 new, P7 wider).
 - New: **"Get it" installs DVD playback (libdvdcss)** (1.6.4 Part 18, item 6; the HP desktop's report). In the Media Player's
   Disc view, a protected DVD's **Get it** now says what DVD playback fetches and from where (libdvdcss's source, from VideoLAN's
   `download.videolan.org`, refused unless it is exactly the file the Library's package pins), that it is built on this computer,

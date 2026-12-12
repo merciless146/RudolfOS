@@ -2174,7 +2174,7 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    the release itself, its SHA-256 checked against VideoLAN's own `.sha256`) and meson in place of configure (whose `config.h`
    on Linux adds `HAVE_SCSI_SG_H`). PKGINFO's optional `dvdcss_archive` (`tar.bz2` or `tar.xz`) and `dvdcss_sources` (1 to 16
    plain names in `src/`, `libdvdcss.c` and `css.c` among them; 1.4.3's five when absent), checked by `rpk-tool.py`, rpk and
-   `rudolf-dvdcss`; the confined unpacking may start xz in place of bzip2; `tccbundle.headers` gains `scsi/sg.h` (153 headers).
+   `rudolf-dvdcss`; the confined unpacking may start xz in place of bzip2; `tccbundle.headers` gains `scsi/sg.h` and `byteswap.h` (154 headers).
    Tests: `dvdcss164_t.sh` X1-X5. **Next:** the Library's 1.6.0-1 (its `config.h` as meson writes it; the check reading meson's
    `config.h` and building the seven files); the HP desktop's check (Stage B item 11).
 7. **Tests:** host tests for the disc kinds and the AutoPlay choice; a QEMU test with an emulated SATA drive holding media

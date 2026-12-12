@@ -112,6 +112,7 @@ bits/waitflags.h
 bits/waitstatus.h
 bits/wchar.h
 bits/wordsize.h
+byteswap.h
 endian.h
 errno.h
 fcntl.h
