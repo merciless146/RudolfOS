@@ -19,7 +19,7 @@ window.__req=[];{const f0=window.fetch;window.fetch=function(u,o){try{const s=St
   const rows=()=>{const d=document.querySelector('.fde64 .fdetpm');return d?{h:d.querySelector('.fdetpmh').textContent,l:[...d.querySelectorAll('.fdetpml>div')].map(x=>x.textContent),btn:[...d.querySelectorAll('.rmrow button')].map(x=>x.textContent)}:null};
   settings('sec');await until(()=>document.querySelector('.fde64 .fdetpm .fdepin'),10000).catch(()=>0);await wait(800);
   {const b=document.querySelector('.fde64 .fdepin');b&&b.scrollIntoView({block:'center'});await wait(500);const r=b&&b.getBoundingClientRect();
-   await post('r1',Object.assign(rows()||{},{box:r?[r.left,r.top,r.width,r.height]:null}))}
+   const pc=b&&b.closest('.fde64').parentElement;await post('r1',Object.assign(rows()||{},{box:r?[r.left,r.top,r.width,r.height]:null,bg:b?getComputedStyle(b).backgroundColor:'',pbg:pc?getComputedStyle(pc).backgroundColor:''}))}
   await post('shot1',true);await wait(1500);
   document.querySelector('.fde64 .fdepin').click();await until(()=>document.querySelector('.fde64n .fdepin1'),6000).catch(()=>0);await wait(300);
   {const W=wins.find(w=>w.el.querySelector('.fde64n'));await post('w',W?{t:W.el.querySelector('.t').textContent,num:W.el.querySelector('.fdepin1').inputMode,max:W.el.querySelector('.fdepin1').maxLength}:null);
@@ -49,7 +49,13 @@ r1 = RES.get('r1') or {}
 ok('1. Security › Drive encryption, no PIN: "Unlock with the TPM and a PIN", Off, what it does, Set a PIN…', r1.get('h') == 'Unlock with the TPM and a PIN' and (r1.get('l') or [''])[0] == 'Off: the passphrase is asked at every start.' and len(r1.get('l') or []) == 2 and r1.get('btn') == ['Set a PIN…'], r1)
 bx = r1.get('box') or [0, 0, 0, 0]
 c = px(shots.get('shot1', ''), int(bx[0] + 3), int(bx[1] + bx[3] / 2)) if bx[2] else None
-ok('2. ...Set a PIN… drawn on the screen, inside the window (a button\'s face, not the desktop\'s wallpaper)', bool(c) and bx[2] > 40 and bx[1] > 0 and bx[1] + bx[3] < 800 and min(c) > 150, [c, bx])
+# The button's face as the page itself paints it (Chromium, the baseline, draws it rgb(30, 41, 59) in the default dark theme; the first
+# version of this case wanted a light face, which neither engine draws), read back from the screen: the face's own colour, not the
+# wallpaper's (0, 128, 128) and not the panel's behind it.
+rgb = lambda s: tuple(int(float(x)) for x in __import__('re').findall(r'[\d.]+', s or '')[:3])
+near = lambda a, b: bool(a) and len(b) == 3 and all(abs(x - y) <= 10 for x, y in zip(a, b))
+bg, pbg = rgb(r1.get('bg')), rgb(r1.get('pbg'))
+ok('2. ...Set a PIN… drawn on the screen, inside the window (the button\'s own face, not the desktop\'s wallpaper or the panel behind it)', bool(c) and bx[2] > 40 and bx[1] > 0 and bx[1] + bx[3] < 800 and near(c, bg) and not near(c, (0, 128, 128)) and not near(c, pbg), [c, bx, bg, pbg])
 w = RES.get('w') or {}
 ok('3. Set a PIN… opens "Set a PIN": the PIN numeric, at most 12 digits', w.get('t') == 'Set a PIN' and w.get('num') == 'numeric' and w.get('max') == 12, w)
 ok('4. a PIN of 4 digits: "A PIN is 6 to 12 digits."', RES.get('short') == 'A PIN is 6 to 12 digits.', RES.get('short'))
