@@ -14,6 +14,19 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Make Rudolf OS smaller, from Recovery mode** (1.6.4 Part 5, item 2). Rudolf OS installed beside another system can now be
+  made smaller as well as larger. In Recovery mode, Settings › Storage and backup offers *Make Rudolf OS smaller…*: it says what
+  Rudolf OS's files use and the size it may have (at least 16 GB, and what the files use plus 2 GB), warns first to back up, and
+  asks for an administrator. The partition is made smaller at the next start, which must be in Recovery mode again (a normal
+  start drops the request), before anything of the system runs: the start-up copies the system's own base layer into memory,
+  checks it against its signed release list (a layer that does not pass is never used for it), unmounts RUDOLFDATA, and runs
+  the new `shrink.sh`: the file system is checked (`e2fsck -f`), made smaller (`resize2fs`) and checked again, then the
+  partition table's entry is moved back (`rudolf-gptadd --shrink`, the entry recorded at install only, never cutting into the
+  file system). An encrypted RUDOLFDATA is made smaller too, its volume's size following its partition. The space freed lands
+  right after Rudolf OS's partition; another system's partitions and every partition's start are never touched. The result is
+  said in System health at the next start. `e2fsck` is added to the base layer. New requests `install/shrink-plan`,
+  `install/shrink` (Recovery mode, an administrator) and `install/shrink-cancel`. Real hardware waits on the owner, with the
+  owner present.
 - Fixed: **a website in an Oracle tab can capture the mouse** (games, GeForce NOW, MDN's pointer lock demo; the owner, 2026-12-11,
   on the native desktop: GeForce NOW's cursor moved only on a left click, and the demo's ball never moved). A page in one of
   Oracle's tabs could never capture the pointer itself; the shell now captures it for the tab, as it does for the desktop's

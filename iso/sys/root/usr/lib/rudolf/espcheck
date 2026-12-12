@@ -77,8 +77,9 @@ guard) shift; guard "$@"; exit $?;;
 status) s=$(look "$IMG"); echo "$s"; [ "$s" = "start=official recovery=official" ];;
 boot|repair)
 	SL=$2; case "$SL" in a|b|r) ;; *) echo "usage: espcheck boot|repair SLOT"; exit 2;; esac
-	# (1.6.4 Part 9: a grow of Rudolf OS's partition that stopped after its table finished, before anything else here)
-	if [ "$1" = boot ]; then [ -x /usr/lib/rudolf/grow.sh ] && /usr/lib/rudolf/grow.sh finish >/dev/null 2>&1; housekeep; s=$(look "$IMG"); [ "$s" = "start=official recovery=official" ] && exit 0
+	# (1.6.4 Part 9: a grow of Rudolf OS's partition that stopped after its table finished, before anything else here;
+	#  Part 5 item 2: the result of making it smaller, at the last start in Recovery mode, said once in System health)
+	if [ "$1" = boot ]; then [ -x /usr/lib/rudolf/grow.sh ] && /usr/lib/rudolf/grow.sh finish >/dev/null 2>&1; [ -x /usr/lib/rudolf/shrink.sh ] && /usr/lib/rudolf/shrink.sh report >/dev/null 2>&1; housekeep; s=$(look "$IMG"); [ "$s" = "start=official recovery=official" ] && exit 0
 		# (2026-11-16, the owner's Vivobook: the automatic repair rewrote the area in front of RUDOLFDATA (the partition
 		#  table and the disk's signature with it) at a restart, and the firmware then found nothing to start. Until
 		#  the repair replaces only the files inside the drive's EFI partition and registers the boot entry before the

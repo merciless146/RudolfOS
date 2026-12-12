@@ -616,6 +616,44 @@ never another system's, never Windows' recovery partition, and it never moves a 
   The space freed lands after Rudolf OS's partition. As in 1.6.3 Part 12, Windows' Extend Volume reaches it only when
   nothing lies between, which is rarely so. **Not this part's first step:** growing and encryption come first, and shrinking
   follows once they have had a release.
+  **Built (2026-12-12, the scheduled task's track G; branch `shrink164`, PR #1276), its gate open: the beta `r2026121200` carries
+  items 1 and 3 and Part 4.** How "from Recovery" is done: ext4 cannot be made smaller mounted, and Recovery mode runs the
+  installed system from RUDOLFDATA, so the running system only asks, and the start-up does it.
+  - **The request:** in Recovery mode only (the start-up's options), Settings › Storage and backup's *Make Rudolf OS smaller…*
+    (`desktop/shrink64.js`, under the grow row; nothing of it outside Recovery mode, which always runs the Chromium desktop, so
+    Lite and Native have nothing to match): what the files use, the size from MIN to MAX GB (MIN: 16, and what the files use plus
+    2 GB plus an encrypted volume's header; MAX: less than it is now), the backup warning first, in red, an administrator's name
+    and password. rudolfd's `install/shrink?size=GB` (POST, an administrator always, 403 outside Recovery mode; on the fresh
+    list) has the drives helper's `shrink-ask` run `shrink.sh ask GB`, which writes `os/shrink.request` (root's 0600: the size,
+    RUDOLFDATA's GPT partition GUID recorded at install, its number). `install/shrink-plan` (GET), `install/shrink-cancel`
+    (POST, an administrator). Nothing is made smaller by the request.
+  - **The work, at the next start, which must be in Recovery mode** (iso/initramfs/init, `shrink_now`, just before the layers;
+    a normal start drops the request, so none waits for a later Recovery mode): the request taken away first (a stop part-way
+    never repeats it); the system's own base layer (the slot's, else the media's) copied into memory (refused, nothing done,
+    without room for it plus 512 MiB) and mapped through dm-verity with the start's own signed release list and keys (a layer
+    that does not pass is never used, Secure Boot on or off); a root of its own (overlay over it, /dev, /proc, /sys bound);
+    RUDOLFDATA unmounted (an encrypted one's mapping stays open); that root's `shrink.sh run`: `e2fsck -f -p` (errors it cannot
+    repair alone: nothing changed), the limits checked again from the superblock, `rudolf-gptadd --shrink … --dry-run` first (the
+    entry, its GUID, the new end: nothing is made smaller that the table would refuse), `resize2fs -P` against the size asked,
+    `resize2fs` and its block count read back, `e2fsck -f -n`, then `rudolf-gptadd --shrink N:LAST --guid G --keep FSLAST` (the
+    end alone, earlier, on a whole MiB, never before the file system's last sector). Encrypted: the volume's data segment must be
+    LUKS2's "whole device" (a fixed size is refused before anything is written), so the next start's mapping follows the
+    partition; nothing is written to its header. The result in `os/shrink.result` (done, partly or no, and shrink.sh's last
+    line), the start's log, and always a restart once the base layer was mapped (its checked device would stand in the layers'
+    way). The next start's espcheck says the result once in System health (`shrink.sh report`). `e2fsck` added to the base
+    layer (mkrootfs.sh, ci_release.sh).
+  - **Tests here:** `iso/qt/host/shrink164_t.sh` 15/15 (root, loop drives, a sparse 30 GiB RUDOLFDATA beside Windows' layout:
+    the plan in and out of Recovery mode, the request's refusals and its file, cancel, the run refused mounted, for too small a
+    size and another GUID, then 17 GB with every byte outside RUDOLFDATA unchanged but its entry's end and the checksums, the
+    file system clean and every file there; `rudolf-gptadd --shrink`'s own refusals); `iso/qt/host/shrink164_q.sh` 9/9 (QEMU, on the release r2026121200's own kernel,
+    the start-up's own lines with BusyBox, the real rudolf-verity, a real dm-verity base layer signed by a throwaway key, a plain
+    and an encrypted RUDOLFDATA: done, the table, the file system and the volume; a changed base layer never used; a normal
+    start dropping the request; too small a size); `admincheck163_t.sh` 24 to 29 (rudolfd's own requests: Recovery mode only, an administrator always, the sizes); `iso/qt/shell2/shrink64_t.js` 11/11 (Chromium: nothing outside Recovery mode,
+    the row, the window, the warning, the request, a refusal, a request waiting and its cancel). In gpt-check.yml, bring-check.yml
+    (job shrink-qemu) and setuprun63-check.yml.
+  - **The owner's, with the owner present (AGENTS.md: Recovery is tested only so):** on the Dell or the Asus beside Windows, in a
+    beta that has this, a backup first; Recovery mode › Make Rudolf OS smaller…; restart in Recovery mode; the partition smaller,
+    Windows' Disk Management showing the space after it, Rudolf OS starting normally with every file; then the same encrypted.
 - **3. Encryption when installed beside another system** (Part 4's choice, extended). Part 4 is written for a whole-disk
   install. Beside another system, *Encrypt Rudolf OS's partition* encrypts RUDOLFDATA only, with LUKS2 and the same
   passphrase prompt and recovery key as Part 4. RUDOLFBOOT (the 256 MiB start-up partition) stays unencrypted, as it must:
