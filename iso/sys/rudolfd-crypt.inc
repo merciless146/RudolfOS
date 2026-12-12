@@ -607,3 +607,145 @@ static int crypt_test_recovery(void)
 	if (t) return cr_say(5, "The recovery key could not be tried here: %.200s", err);
 	return cr_say(0, "The recovery key opens Rudolf OS's partition.");
 }
+
+/* ---- 1.6.4 (docs/plan-1.6.4.md Part 4, item 5): the TPM with a PIN ----------------------------------------------------------
+ *   drives-home crypt-tpm-pin      the current passphrase or the recovery key, a newline, the PIN (6 to 12 digits), on standard
+ *                                  input: the running system's RUDOLFDATA given a third key, a secret the TPM keeps sealed to PCR 7
+ *                                  (Secure Boot as it is now) and the PIN (rudolf-unlock's tpm-seal, built as disktpm): keyslot 2
+ *                                  and the header's token "rudolf-tpm2" (id 2), replacing any before; then the PIN tried once
+ *                                  (test-pin) to prove it opens it, or both taken out again. Refused when Secure Boot is off (PCR
+ *                                  7 would then hold nothing worth sealing to) or there is no TPM 2.0.
+ *   drives-home crypt-tpm-off      the current passphrase or the recovery key on standard input: keyslot 2 and the token removed
+ *                                  (the passphrase and the recovery key, keyslots 0 and 1, never touched)
+ *   drives-home crypt-tpm-status   one line of JSON: {"chip","pin","state":"none|ok|changed|locked|nochip","left"} (Settings' row;
+ *                                  "changed": PCR 7 moved since, the start-up asks for the passphrase and the page offers to set the
+ *                                  PIN again)
+ * Statuses as the other modes: 0 done, 2 refused, 3 the key does not open it, 5 not done, 6 not encrypted. */
+static char cr_tpmbin[PATH_MAX] = "/usr/lib/rudolf/root/disktpm";
+#define CR_SB_VAR "/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+static void cr_init_tpm(void)
+{
+	cr_init_w();
+#ifdef RR_TEST
+	snprintf(cr_tpmbin, sizeof cr_tpmbin, "%s", rr_env("RR_TEST_DISKTPM", cr_tpmbin));
+#endif
+}
+/* disktpm (rudolf-unlock) with ARGV, IN on its standard input, its standard output into OUT (at most ON-1 bytes) and its first
+   words of error into ERR. Its environment: PATH only (the host tests' TPM address as well). Its exit status, or 127. */
+static int cr_run_out(char *const argv[], const char *in, size_t inl, char *out, size_t on, char *err, size_t en)
+{
+	int ip[2], op[2], ep[2]; if (pipe2(ip, O_CLOEXEC) || pipe2(op, O_CLOEXEC) || pipe2(ep, O_CLOEXEC)) return 127;
+	pid_t pid = fork(); if (pid < 0) return 127;
+	if (!pid) {
+		if (dup2(ip[0], 0) < 0 || dup2(op[1], 1) < 0 || dup2(ep[1], 2) < 0) _exit(127);
+		char tcp[96] = ""; char *env[] = { "PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C", NULL, NULL };
+#ifdef RR_TEST
+		snprintf(tcp, sizeof tcp, "RUDOLF_TPM_TCP=%s", rr_env("RUDOLF_TPM_TCP", "")); env[2] = tcp;
+#endif
+		(void)tcp; execve(argv[0], argv, env); _exit(127);
+	}
+	close(ip[0]); close(op[1]); close(ep[1]); signal(SIGPIPE, SIG_IGN);
+	cr_feed(ip[1], in, in ? inl : 0);
+	size_t n = 0, m = 0; ssize_t r; char sink[256]; struct pollfd pf[2] = { { op[0], POLLIN, 0 }, { ep[0], POLLIN, 0 } }; int open_ = 2;
+	while (open_) {
+		if (poll(pf, 2, -1) < 0) { if (errno == EINTR) continue; break; }
+		for (int i = 0; i < 2; i++) if (pf[i].fd >= 0 && pf[i].revents) {
+			char *dst = i ? (m < en - 1 ? err + m : sink) : (n < on - 1 ? out + n : sink); size_t room = i ? (m < en - 1 ? en - 1 - m : sizeof sink) : (n < on - 1 ? on - 1 - n : sizeof sink);
+			r = read(pf[i].fd, dst, room);
+			if (r > 0) { if (i && m < en - 1) m += (size_t)r; else if (!i && n < on - 1) n += (size_t)r; }
+			else if (r == 0 || errno != EINTR) { close(pf[i].fd); pf[i].fd = -1; open_--; }
+		}
+	}
+	out[n] = 0; if (en) err[m < en ? m : en - 1] = 0;
+	for (char *c = err; *c; c++) if (*c == '\n' || (unsigned char)*c < 32) *c = ' ';
+	int st; while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+	return WIFEXITED(st) ? WEXITSTATUS(st) : 127;
+}
+static int cr_pin_ok(const char *p) { size_t n = strlen(p); return n >= 6 && n <= 12 && strspn(p, "0123456789") == n; }
+/* the current key: which keyslot it opens (0 the passphrase, 1 the recovery key, written as it was; 2 the TPM's own), else 3 */
+static int cr_which(const char *dev, char *k, size_t kn, char *err, size_t en)
+{
+	if (!cr_try(dev, -1, k, err, en)) return 0;
+	char rk[1025]; snprintf(rk, sizeof rk, "%s", k); cr_recovery_form(rk, sizeof rk);
+	int ok = strcmp(rk, k) && !cr_try(dev, 1, rk, err, en); if (ok) snprintf(k, kn, "%s", rk); explicit_bzero(rk, sizeof rk);
+	return ok ? 0 : 3;
+}
+/* keyslot 2 and token 2 taken out (KEY opens another keyslot: cryptsetup asks for one); 0, or cryptsetup's status */
+static int cr_tpm_remove(const char *dev, const char *key, char *err, size_t en)
+{
+	int r = 0;
+	if (cr_slot_used(dev, 2) == 1) { char *kk[] = { cr_bin, "luksKillSlot", "-q", "--key-file=-", (char *)dev, "2", NULL }; r = cr_run(kk, key, strlen(key), err, en); }
+	char *tr_[] = { cr_bin, "token", "remove", "--token-id", "2", (char *)dev, NULL }; char e2[120];
+	int t = cr_run(tr_, NULL, 0, e2, sizeof e2); (void)t;   /* (no token there: nothing to do) */
+	return r;
+}
+static int crypt_tpm_pin(void)
+{
+	char part[64], map[128], dmn[64], k[1025], pin[1025], err[240] = "", dev[PATH_MAX], out[8192], sb[8] = "", f[PATH_MAX];
+	int bad = cr_read_two(k, pin, sizeof k);
+	int code = cr_own(part, sizeof part, map, sizeof map, dmn, sizeof dmn);
+	if (!code && (bad || !k[0])) code = cr_say(2, "The current passphrase (or the recovery key) and the PIN, one to a line.");
+	if (!code && !cr_pin_ok(pin)) code = cr_say(2, "A PIN is 6 to 12 digits.");
+	if (!code && !cr_bin[0]) code = cr_say(5, "cryptsetup is missing");
+	snprintf(f, sizeof f, "%s" CR_SB_VAR, cr_sys);
+	if (!code) { int s = open(f, O_RDONLY | O_CLOEXEC); ssize_t n = s >= 0 ? read(s, sb, sizeof sb) : -1; if (s >= 0) close(s);
+		if (n != 5 || sb[4] != 1) code = cr_say(2, "Secure Boot is off: the TPM's PIN is sealed to Secure Boot's measurements (PCR 7), which mean nothing without it. Turn Secure Boot on first."); }
+	snprintf(dev, sizeof dev, "%s/%s", cr_dev, part);
+	if (code) { explicit_bzero(k, sizeof k); explicit_bzero(pin, sizeof pin); return code; }
+	if (cr_which(dev, k, sizeof k, err, sizeof err)) { explicit_bzero(k, sizeof k); explicit_bzero(pin, sizeof pin); return cr_say(3, "That key does not open it."); }
+	/* the TPM's secret and its token */
+	char *sv[] = { cr_tpmbin, "tpm-seal", dev, NULL }; char in[64]; snprintf(in, sizeof in, "%s\n", pin);
+	int r = cr_run_out(sv, in, strlen(in), out, sizeof out, err, sizeof err); explicit_bzero(in, sizeof in);
+	char *sec = !strncmp(out, "secret ", 7) ? out + 7 : NULL, *nl = sec ? strchr(sec, '\n') : NULL, *tok = nl && !strncmp(nl + 1, "token {", 7) ? nl + 7 : NULL;
+	if (nl) *nl = 0; if (tok && strchr(tok, '\n')) *strchr(tok, '\n') = 0;
+	if (r || !sec || strlen(sec) != 64 || !tok) {
+		explicit_bzero(out, sizeof out); explicit_bzero(k, sizeof k); explicit_bzero(pin, sizeof pin);
+		const char *e = strstr(err, "rudolf-unlock: ") ? strstr(err, "rudolf-unlock: ") + 15 : err;
+		return cr_say(r == 7 ? 2 : 5, r == 7 ? "This computer has no TPM 2.0 that answers, so a PIN cannot be set." : "The TPM could not keep the key: %.200s", e);
+	}
+	/* keyslot 2 and the token: the old ones first (the passphrase and the recovery key open it throughout) */
+	r = cr_tpm_remove(dev, k, err, sizeof err);
+	if (!r) { char *ad[] = { cr_bin, "luksAddKey", "-q", "--key-slot", "2", "--pbkdf", "pbkdf2", "--pbkdf-force-iterations", "1000", "--key-file=-", dev, "/proc/self/fd/3", NULL };
+		r = cr_run2(ad, k, strlen(k), sec, 64, err, sizeof err); }
+	explicit_bzero(sec, 64);
+	if (!r) { char *im[] = { cr_bin, "token", "import", "--token-id", "2", "--json-file", "-", dev, NULL }; r = cr_run(im, tok, strlen(tok), err, sizeof err); }
+	explicit_bzero(out, sizeof out);
+	/* proved: the PIN opens keyslot 2 through the TPM */
+	int t = 5; char e2[200] = ""; if (!r) { char *tv[] = { cr_tpmbin, "test-pin", dev, NULL }; char o2[64]; snprintf(in, sizeof in, "%s\n", pin);
+		t = cr_run_out(tv, in, strlen(in), o2, sizeof o2, e2, sizeof e2); explicit_bzero(in, sizeof in); if (t == 0 && strncmp(o2, "slot 2", 6)) t = 5; }
+	explicit_bzero(pin, sizeof pin);
+	if (r || t) { char e3[240]; cr_tpm_remove(dev, k, e3, sizeof e3); explicit_bzero(k, sizeof k);
+		if (r) return cr_say(5, "The PIN could not be set: %.200s", err);
+		return cr_say(5, "The PIN was set but did not open it, so it was taken out again (%d: %.150s).", t, e2); }
+	if (cr_slot_used(dev, 0) != 1 || cr_slot_used(dev, 1) != 1) { explicit_bzero(k, sizeof k); return cr_say(5, "The PIN was set, but the passphrase's or the recovery key's keyslot is not there."); }
+	explicit_bzero(k, sizeof k);
+	return cr_say(0, "set");
+}
+static int crypt_tpm_off(void)
+{
+	char part[64], map[128], dmn[64], k[1025], err[240] = "", dev[PATH_MAX];
+	size_t kl = cr_read_key(k, sizeof k);
+	int code = cr_own(part, sizeof part, map, sizeof map, dmn, sizeof dmn);
+	if (!code && !kl) code = cr_say(2, "The passphrase or the recovery key is needed to stop using the PIN.");
+	if (!code && !cr_bin[0]) code = cr_say(5, "cryptsetup is missing");
+	snprintf(dev, sizeof dev, "%s/%s", cr_dev, part);
+	if (code) { explicit_bzero(k, sizeof k); return code; }
+	/* (the TPM's own keyslot does not count here: the passphrase or the recovery key) */
+	int w = cr_try(dev, 0, k, err, sizeof err) ? 3 : 0;
+	if (w) { char rk[1025]; snprintf(rk, sizeof rk, "%s", k); cr_recovery_form(rk, sizeof rk); if (!cr_try(dev, 1, rk, err, sizeof err)) { w = 0; snprintf(k, sizeof k, "%s", rk); } explicit_bzero(rk, sizeof rk); }
+	if (w) { explicit_bzero(k, sizeof k); return cr_say(3, "That key does not open it."); }
+	int r = cr_tpm_remove(dev, k, err, sizeof err); explicit_bzero(k, sizeof k);
+	if (r || cr_slot_used(dev, 2) != 0) return cr_say(5, "The PIN could not be taken out: %.200s", err);
+	return cr_say(0, "off");
+}
+static int crypt_tpm_status(void)
+{
+	char part[64], map[128], dmn[64], err[240] = "", dev[PATH_MAX], out[200];
+	int nul = open("/dev/null", O_RDONLY | O_CLOEXEC); if (nul >= 0) { dup2(nul, 0); close(nul); }
+	int code = cr_own(part, sizeof part, map, sizeof map, dmn, sizeof dmn); if (code) return code;
+	snprintf(dev, sizeof dev, "%s/%s", cr_dev, part);
+	char *sv[] = { cr_tpmbin, "tpm-status", dev, NULL };
+	int r = cr_run_out(sv, NULL, 0, out, sizeof out, err, sizeof err); out[strcspn(out, "\n")] = 0;
+	if (r || out[0] != '{' || strspn(out, "{}\":,-abcdefghijklmnopqrstuvwxyz0123456789") != strlen(out)) return cr_say(5, "The TPM's state could not be read: %.200s", err);
+	return cr_say(0, "%s", out);
+}

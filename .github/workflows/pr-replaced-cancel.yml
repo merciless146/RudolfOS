@@ -10,7 +10,7 @@
 # pull request. Its token can write one thing, actions; everything else reads.
 #
 # What it is not: a check. Only the sweep's fullsweep.py decides what is swept, and it leaves this out (its token can write),
-# so the full sweep dispatches nothing here. It never touches rudolf-release.yml's runs beyond cancelling a replaced pull
+# so the full sweep dispatches nothing here. It never touches rudolf-release2.yml's runs beyond cancelling a replaced pull
 # request's own queued runs of them, which publishes nothing: no run is dispatched for a workflow that publishes, because a
 # dispatch is only made for a check the replaced pull request was already running.
 name: A replaced pull request's runs cancelled

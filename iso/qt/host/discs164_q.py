@@ -21,6 +21,9 @@
 #      (step 4) with libdvdnav put in too: disc-read sr0 play-menu, the disc played by libdvdnav from its start under the same
 #      confinement on the real drive (this DVD has no menu: its first-play program plays both titles and the stream ends), the
 #      host's bytes or length to 5%;
+#      (item 6) the reader's confine-test also has the drive's region set (DVD_AUTH's RPC form) refused on the real drive, and
+#      says no DVD playback library is loaded; with this tree's rudolf-dvdcss given, its confine-test runs as root in the
+#      release's system: the build's user (954), its own network, Landlock and filter on the release's kernel, every refusal;
 #   f. File Explorer's eject (devplug eject sr0): unmounted, the tray open, the drive still there (never device/delete);
 #   h. (Part 18, item 3) AutoPlay on the running desktop, through Chromium's DevTools port (cdp-eval; a test disc only): an
 #      administrator is made and signed in, the data CD is put in again, and the page's own prompt is read (the disc's kind
@@ -28,7 +31,7 @@
 #      (Play the DVD), "Always do this" kept with the account, and the disc taken out.
 # An audio CD cannot be made in QEMU (its CD drive reads only data images): the audio paths are the host test's
 # (discs164_t.sh). Nothing copyrighted: both images are made by the workflow from nothing.
-#   python3 discs164_q.py REL-DIR DATA.ISO DVD.ISO DRIVES-HELPER DISCOPEN [DISCREAD LIBDVDREAD [LIBDVDNAV]]   (SB_PARTS, QEMU and
+#   python3 discs164_q.py REL-DIR DATA.ISO DVD.ISO DRIVES-HELPER DISCOPEN [DISCREAD LIBDVDREAD [LIBDVDNAV [DVDCSS-BUILDER]]]   (SB_PARTS, QEMU and
 #   QEMU_ACCEL as for t160; root. DVD.ISO from discmedia164.sh for g, which runs only when the reader and libdvdread are given;
 #   its play-menu step only with libdvdnav)
 import os, sys, time, re, json, subprocess, shutil, struct
@@ -38,7 +41,7 @@ import sbvm
 from guest import Guest
 from ser import Ser
 REL, DATA, DVD, HELPER, DOPEN = [os.path.abspath(a) for a in sys.argv[1:6]]
-DREAD, LIBDVD, LIBNAV = ([os.path.abspath(a) for a in sys.argv[6:9]] + [None, None, None])[:3]
+DREAD, LIBDVD, LIBNAV, DCSS = ([os.path.abspath(a) for a in sys.argv[6:10]] + [None, None, None, None])[:4]
 import hashlib
 PARTS = os.environ.get('SB_PARTS', '/nonexistent'); MEM = int(os.environ.get('MEM', '3072'))
 LOG = open('discs164.txt', 'w'); R = []
@@ -225,10 +228,22 @@ try:
                    '/tmp/drives.tree disc-read sr0 confine-test; echo "rc=$?"', 120)
         out(o)
         refs = ['open /etc/passwd', 'open the drive by its name', 'make a file in /tmp', 'a network socket', 'a local socket', 'start a program', 'a new process',
-                'signal another process', 'executable memory', 'open the tray', 'lock the tray', 'ptrace', 'mount']
+                'signal another process', 'executable memory', 'open the tray', 'lock the tray', 'ptrace', 'mount',
+                "set the drive's region (DVD_AUTH)", 'write a DVD structure']   # (item 6: on the real drive)
         ok('g. disc-read sr0 confine-test on the real drive: the reader runs as discread (953), no other group, no capabilities, descriptors 0-3 only, Landlock on, every refusal, the disc read',
            'user 953, group 953, other groups 0, capabilities none' in o and 'descriptors open: 4' in o and re.search(r'^landlock: on', o, re.M)
            and all(re.search(rf'^{re.escape(w)}: refused$', o, re.M) for w in refs) and 'read the disc: ok' in o and re.search(r'^confined$', o, re.M) and 'rc=0' in o, o)
+        ok('g. ...no DVD playback library loaded (none built in this system)', re.search(r'^dvdcss: none$', o, re.M), o)
+        if DCSS:   # (item 6: the build's confinement on the release's kernel)
+            g.put(DCSS, '/tmp/rudolf-dvdcss', '755')
+            o = run(g, '/tmp/rudolf-dvdcss confine-test; echo "rc=$?"; /tmp/rudolf-dvdcss status', 120)
+            out(o)
+            dref = ['connect to the internet', 'connect to this computer', "a local socket (rudolfd's, or any)", 'ptrace', 'read /etc/passwd',
+                    "write the built library's folder", 'make a file in /tmp', 'read the persistent data', 'start another program', "start tar once the source is unpacked (busybox's, the release's shell too)", 'become root again',
+                    'a program from memory (memfd_create)', 'a namespace of its own (clone with CLONE_NEWUSER)']
+            ok('g. rudolf-dvdcss confine-test in the release\'s system: the build as its own user (954), every refusal, its own folder written',
+               'user 954, group 954' in o and all(re.search(rf'^{re.escape(w)}: refused$', o, re.M) for w in dref) and 'write its own folder: ok' in o
+               and re.search(r'^confined$', o, re.M) and 'rc=0' in o and '"installed":false' in o, o)
         o = run(g, '/tmp/drives.tree disc-read sr0 info; r=$?; echo; echo "rc=$r"', 120)
         out(o)
         m = re.search(r'^\{"ok".*\}$', o, re.M)
@@ -268,38 +283,47 @@ try:
         time.sleep(5)
     out('the desktop\'s DevTools port:', 'up' if up2 else 'not up')
     js(g, "(()=>{const o=document.getElementById('oobe');o&&o.remove();try{svj('bd95setup',1)}catch(e){}};return 1})()")
-    out('the page\'s functions:', wait_js(g, "typeof acctNew=='function'&&typeof userLogin=='function'&&typeof discAuto=='function'", True, 300))
-    out('account:', js(g, "(async()=>{ACCTS.length=0;const b=await acctNew('boss','b1','admin');ACCTS.push(b);saveUser();return b.id})()", 300))
-    out('sign-in:', js(g, "(async()=>{try{if(window.__si=='wait')return 'already';window.__si='wait';const a=ACCTS[0];if(!(await pwCheck(a,'b1'))){__si='bad';return 'bad'}"
-                          "if(USER)userLogout();const L=document.getElementById('login');USER=a;await userLogin(a,'b1');lastInput=Date.now();if(L)L.style.display='none';__si='in';return 'in'}catch(e){__si='error';return 'error '+e.message}})()", 300))
-    out('signed in:', wait_js(g, "(USER&&USER.n)||''", lambda x: x == 'boss', 300))
-    # the data CD again, with the desktop watching: its prompt, its kind, and the app that fits it
-    run(g, ': > /run/rudolf/events.t164', 30)
-    r = put_iso(vm, DATA); out('blockdev-change-medium (data, the desktop watching):', r)
-    pr = prompt(g, 150); out('prompt (data CD):', json.dumps(pr))
-    ok('h. a data CD put in while the desktop runs: AutoPlay names the disc and its kind, and offers File Explorer for it',
-       pr.get('w', '').startswith('“DATADISC” is ') and any('File Explorer' in a for a in pr.get('acts') or []), pr)
-    acted = js(g, "(()=>{const o=document.querySelector('.dap164');if(!o)return 'no prompt';const b=[...o.querySelectorAll('.dap-a')].find(x=>/File Explorer/.test(x.textContent));if(!b)return 'no button';b.click();return 'clicked'})()", 60)
-    out('its app:', acted)
-    fe = js(g, "JSON.stringify((()=>{const W=wins.find(w=>w.app=='explorer');if(!W)return null;return{tab:[...W.body.querySelectorAll('.xtab span')].map(s=>s.textContent),rows:[...W.body.querySelectorAll('tr[data-k]')].map(t=>t.textContent.trim()),"
-               "bar:[...W.body.querySelectorAll('.xrb button')].filter(x=>x.style.display!='none').map(x=>x.textContent)}})())", 90)
-    try: few = json.loads(fe) if isinstance(fe, str) and fe.startswith('{') else {}
-    except ValueError: few = {}
-    out('File Explorer:', json.dumps(few))
-    ok('h. ...and File Explorer opens on the disc, read-only, with its file listed', acted == 'clicked' and 'DATADISC' in str(few.get('tab'))
-       and any('hello.txt' in x for x in few.get('rows') or []) and any('Copy selected into Rudolf OS' in b for b in few.get('bar') or [])
-       and not any(k in ' '.join(few.get('bar') or []) for k in ('Upload', 'New folder', 'Delete')), few)
-    # the DVD-Video: its prompt, Play the DVD, and "Always do this" kept with the account
-    r = put_iso(vm, DVD); out('blockdev-change-medium (DVD-Video, the desktop watching):', r)
-    pr2 = prompt(g, 150); out('prompt (DVD-Video):', json.dumps(pr2))
-    ok('h. a DVD-Video put in: AutoPlay names it and offers Play the DVD (the Media Player)', pr2.get('w', '').startswith('“HOMEMOVIE” is ') and 'Play the DVD' in (pr2.get('acts') or []), pr2)
-    kept = js(g, "(()=>{const o=document.querySelector('.dap164');if(!o)return 'no prompt';o.querySelector('.dap-c').checked=true;const b=[...o.querySelectorAll('.dap-a')].find(x=>x.textContent=='Play the DVD');if(!b)return 'no button';b.click();return JSON.stringify(S.autoplay||{})})()", 60)
-    out('"Always do this" + Play the DVD:', kept)
-    mp = wait_js(g, "(()=>{const W=wins.find(w=>w.body&&w.body.querySelector('.mp-dlist'));return W?W.body.querySelector('.mp-dlist').innerText:''})()",
-                 lambda x: isinstance(x, str) and '(sr0)' in x, 120)
-    out('the Media Player:', str(mp)[:200])
-    ok('h. ...its Play the DVD opens the Media Player on the disc, and "Always do this" keeps the choice with the account',
-       kept == '{"dvd-video":"play"}' and isinstance(mp, str) and '(sr0)' in mp, [kept, mp])
+    pf = wait_js(g, "typeof acctNew=='function'&&typeof userLogin=='function'&&typeof discAuto=='function'", True, 300); out('the page\'s functions:', pf)
+    # (the guest runs the newest beta's own page: AutoPlay (Part 18, item 3) is in it from the first 1.6.4 beta. Until then its
+    #  cases cannot run, and are said to be skipped, by name, never passed; the page's own AutoPlay is tested in disc164ap_t.js)
+    if pf is not True:
+        for n in ('a data CD put in while the desktop runs: AutoPlay names the disc and its kind, and offers File Explorer for it',
+                  '...and File Explorer opens on the disc, read-only, with its file listed', 'a DVD-Video put in: AutoPlay names it and offers Play the DVD (the Media Player)',
+                  '...its Play the DVD opens the Media Player on the disc, and "Always do this" keeps the choice with the account'):
+            out('SKIP h. ' + n + " - the release's page has no AutoPlay (discAuto) yet: it comes with the first 1.6.4 beta")
+        put_iso(vm, DVD); time.sleep(15)   # (the last case reads the DVD on the drive)
+    else:
+        out('account:', js(g, "(async()=>{ACCTS.length=0;const b=await acctNew('boss','b1','admin');ACCTS.push(b);saveUser();return b.id})()", 300))
+        out('sign-in:', js(g, "(async()=>{try{if(window.__si=='wait')return 'already';window.__si='wait';const a=ACCTS[0];if(!(await pwCheck(a,'b1'))){__si='bad';return 'bad'}"
+                              "if(USER)userLogout();const L=document.getElementById('login');USER=a;await userLogin(a,'b1');lastInput=Date.now();if(L)L.style.display='none';__si='in';return 'in'}catch(e){__si='error';return 'error '+e.message}})()", 300))
+        out('signed in:', wait_js(g, "(USER&&USER.n)||''", lambda x: x == 'boss', 300))
+        # the data CD again, with the desktop watching: its prompt, its kind, and the app that fits it
+        run(g, ': > /run/rudolf/events.t164', 30)
+        r = put_iso(vm, DATA); out('blockdev-change-medium (data, the desktop watching):', r)
+        pr = prompt(g, 150); out('prompt (data CD):', json.dumps(pr))
+        ok('h. a data CD put in while the desktop runs: AutoPlay names the disc and its kind, and offers File Explorer for it',
+           pr.get('w', '').startswith('“DATADISC” is ') and any('File Explorer' in a for a in pr.get('acts') or []), pr)
+        acted = js(g, "(()=>{const o=document.querySelector('.dap164');if(!o)return 'no prompt';const b=[...o.querySelectorAll('.dap-a')].find(x=>/File Explorer/.test(x.textContent));if(!b)return 'no button';b.click();return 'clicked'})()", 60)
+        out('its app:', acted)
+        fe = js(g, "JSON.stringify((()=>{const W=wins.find(w=>w.app=='explorer');if(!W)return null;return{tab:[...W.body.querySelectorAll('.xtab span')].map(s=>s.textContent),rows:[...W.body.querySelectorAll('tr[data-k]')].map(t=>t.textContent.trim()),"
+                   "bar:[...W.body.querySelectorAll('.xrb button')].filter(x=>x.style.display!='none').map(x=>x.textContent)}})())", 90)
+        try: few = json.loads(fe) if isinstance(fe, str) and fe.startswith('{') else {}
+        except ValueError: few = {}
+        out('File Explorer:', json.dumps(few))
+        ok('h. ...and File Explorer opens on the disc, read-only, with its file listed', acted == 'clicked' and 'DATADISC' in str(few.get('tab'))
+           and any('hello.txt' in x for x in few.get('rows') or []) and any('Copy selected into Rudolf OS' in b for b in few.get('bar') or [])
+           and not any(k in ' '.join(few.get('bar') or []) for k in ('Upload', 'New folder', 'Delete')), few)
+        # the DVD-Video: its prompt, Play the DVD, and "Always do this" kept with the account
+        r = put_iso(vm, DVD); out('blockdev-change-medium (DVD-Video, the desktop watching):', r)
+        pr2 = prompt(g, 150); out('prompt (DVD-Video):', json.dumps(pr2))
+        ok('h. a DVD-Video put in: AutoPlay names it and offers Play the DVD (the Media Player)', pr2.get('w', '').startswith('“HOMEMOVIE” is ') and 'Play the DVD' in (pr2.get('acts') or []), pr2)
+        kept = js(g, "(()=>{const o=document.querySelector('.dap164');if(!o)return 'no prompt';o.querySelector('.dap-c').checked=true;const b=[...o.querySelectorAll('.dap-a')].find(x=>x.textContent=='Play the DVD');if(!b)return 'no button';b.click();return JSON.stringify(S.autoplay||{})})()", 60)
+        out('"Always do this" + Play the DVD:', kept)
+        mp = wait_js(g, "(()=>{const W=wins.find(w=>w.body&&w.body.querySelector('.mp-dlist'));return W?W.body.querySelector('.mp-dlist').innerText:''})()",
+                     lambda x: isinstance(x, str) and '(sr0)' in x, 120)
+        out('the Media Player:', str(mp)[:200])
+        ok('h. ...its Play the DVD opens the Media Player on the disc, and "Always do this" keeps the choice with the account',
+           kept == '{"dvd-video":"play"}' and isinstance(mp, str) and '(sr0)' in mp, [kept, mp])
     o = run(g, '/tmp/drives.tree disc-read sr0 info; echo rc=$?', 120)
     ok('h. ...and the disc still reads on the drive after AutoPlay opened it (never a silent failure)', '"kind":"dvd-video"' in o and 'rc=0' in o, o[:300])
 finally:

@@ -236,6 +236,15 @@ images. What is left is the owner's own hardware, and it is this part's one item
   asked first; Guest offered none; the prints unreadable while the account is signed out (its file key). Run in
   `fprint-check.yml` as its `qemu` job. What it cannot prove (a real sensor's matching, USB timing, a reader's own
   quirks) stays item 1's. Who: Claude (the prompts and the file key are the security).
+  **Status (2026-12-11): built** (PR #1261, branch `fpqemu164`, track A; 21/21 in QEMU here). The start option is the fprint helper's own (`rudolf-fprint.c`
+  `vr_*`): on only when the command line has `rudolf.test.vfinger=1`, Secure Boot is off and a virtio-serial port named
+  `org.rudolfos.vfinger` is there; then libfprint's virtual reader takes pictures on `RUN/vimage.sock`, and enroll and verify
+  relay what comes over the port to it (what waited before the request thrown away; `RUN/vreader` says how many were taken).
+  `fprint163_t.sh` 29-32 (host: each refusal, the relay through a stand-in port); `fprint-check.yml`'s `qemu` job
+  (`iso/qt/sb/fprintq164_q.py`) on the newest beta: Chromium mode (added in Settings, the lock screen, the page's prompt, five
+  wrong then the password, Guest, unreadable once signed out), Native (the password first after the restart, its lock screen,
+  Settings' own prompt (#750) answered by a finger, a second finger added there) and Lite (the password first, its lock screen
+  opened by the finger added on Native).
 - **If the checklist finds anything,** it is fixed here rather than in 1.6.3: that is what the part is for now, and the
   tests it would start from are `iso/qt/host/fprint163_t.sh` (50/50, libfprint's virtual reader with made-up
   fingerprints), `iso/qt/shell2/fprint63_t.js`, `iso/qt/native/nativefp163_t.sh` and `iso/qt/host/fpuiprompt63_t.sh`.
@@ -458,6 +467,62 @@ tests; a part of 1.6.4, not a step of 1.6.3.**
     encrypted drive, saying why.
   - **Next (track B):** Part 5, items 1 and 3 (growing an encrypted RUDOLFDATA; encryption beside another system). **Built
     2026-12-10** (track B, branch `grow164-crypt`): see Part 5, items 1 and 3. Then item 5 (the TPM with a PIN).
+- **Done, item 5, the system's half (2026-12-11, the scheduled task's track B; PR on branch `tpmpin164`): the TPM with a PIN.**
+  - **What it is:** a third keyslot (2) whose key is 32 random bytes (written as 64 hex digits; PBKDF2 at cryptsetup's least,
+    since there is nothing to stretch), sealed in the TPM as a keyed-hash object under the owner hierarchy's storage key (the
+    TCG's ECC P-256 template, rudolf-webkey's, made from the TPM's seed each time: nothing is kept in the TPM). Its policy is
+    PolicyPCR over **PCR 7 alone** as it was when the PIN was set, then PolicyAuthValue: the PIN. The object is not noDA, so
+    every wrong PIN counts toward the TPM's own dictionary-attack lockout. Its authValue is SHA-256 of "rudolf-os disk pin",
+    the volume's UUID and the PIN, never sent: the Unseal is authorized by an HMAC in an unbound, unsalted policy session. What
+    the TPM gave back (TPM2B_PRIVATE, TPM2B_PUBLIC) is kept in the volume's own header, a LUKS2 token `rudolf-tpm2` (id 2)
+    naming keyslot 2, so it travels with the drive. The passphrase (keyslot 0) and the recovery key (keyslot 1) are never
+    touched and always accepted. **A PIN is 6 to 12 digits** (decided here: the TPM's lockout makes 6 enough, and the prompt
+    can tell a PIN from a passphrase by its shape; the owner may overrule).
+  - **The start-up** (`rudolf-unlock`, the static program of step 1, now speaking to `/dev/tpmrm0` itself): with the token and a
+    TPM ready, it asks "Type the PIN (or the passphrase, or the recovery key)"; digits of a PIN's length go to the TPM, anything
+    else to the keyslots (a refused PIN of 8 digits or more is tried as a passphrase too). A wrong PIN is said with the tries the
+    TPM still takes. **Never refusing to start:** PCR 7 not as sealed (checked before asking, by the policy's digest, so no try is
+    counted: "Secure Boot's settings or keys have changed since the PIN was set ... Settings > Security > Drive encryption offers
+    to set the PIN again"), a TPM that does not answer, or the lockout each say why and ask for the passphrase or the recovery
+    key. Opened by the PIN, the volume key is kept for the handover as before, so an update's restart does not ask.
+  - **The running system:** the same program, built as the encryption helper's `disktpm` (`/usr/lib/rudolf/root/disktpm`,
+    root's 0700, run by drives-home only: rudolf-rootd's list does not have it), does the TPM's side (`tpm-seal`, `tpm-status`,
+    `test-pin`); drives-home's `crypt-tpm-pin` (the current passphrase or the recovery key, then the PIN, on standard input:
+    Secure Boot's variable must say on, the key proved, the secret sealed, the old keyslot 2 and token removed, keyslot 2 added
+    and the token imported, then the PIN tried once through the TPM, or both taken out again), `crypt-tpm-off` (the passphrase
+    or the recovery key: keyslot 2 and the token removed) and `crypt-tpm-status` (`{"chip","pin","state":"none|ok|changed|
+    locked|nochip","left"}`). rudolfd: `crypt/status` carries `"tpm"`; `POST crypt/tpm-pin {"k","pin"}` and
+    `POST crypt/tpm-off {"k"}`, both on the fresh-confirmation list (an administrator's).
+  - **Not done here (1.6.5, with the signed PCR 11 policy):** an encrypted (salted) session, which would keep the unsealed secret
+    off the wires to a discrete TPM chip; firmware TPMs (AMD's, Intel's) have no such wires. Whether Rudolf's own key is the one in
+    Secure Boot's db is not checked: PCR 7 binds whatever Secure Boot holds when the PIN is set.
+  - **Tests:** `iso/qt/host/tpmpin164_t.sh` (20, swtpm: refusals with nothing changed, set, tpm2-tools' own policy session
+    unsealing the same secret and no password session doing so, a wrong PIN counted, the lockout, the other PCRs leaving it
+    ready, PCR 7 changed and set again with the recovery key, taken out, keys only on standard input by strace);
+    `iso/qt/host/tpmpin164_q.sh` (11, QEMU with swtpm as its tpm-tis: set through /dev/tpmrm0, the prompt with a wrong PIN and the
+    right one, the handover's key, PCR 7 changed falling back to the passphrase and set again, a new PIN, the lockout);
+    `fdereq164_t.sh` 18 to 21 (the requests). bring-check.yml runs them (host step, `tpm-pin-qemu` job).
+  - **For Freebuff (the page):** Security › Drive encryption, under the passphrase's buttons: "Unlock with the TPM and a PIN"
+    (shown when `crypt/status`'s `tpm.chip`; off by default), *Set a PIN…* (the current passphrase or the recovery key, the PIN
+    twice, 6 to 12 digits; the administrator for `crypt/tpm-pin`; 400's words shown: Secure Boot off, no TPM), *Stop using the
+    PIN…* (`crypt/tpm-off` with the passphrase); `state` "changed": "Secure Boot changed since the PIN was set: the PIN is not
+    used until it is set again" with *Set the PIN again…*; "locked": the TPM is not taking PINs for a while. Native's the same.
+  - **Done, the page (2026-12-11, the scheduled task's track D; PR #1271, branch `tpmpin164-page`; built by Claude in Freebuff's place):**
+    `desktop/fde64.js` fdeTpmRows: under Drive encryption's passphrase buttons, "Unlock with the TPM and a PIN" when `tpm.chip` (or a
+    PIN is set with no TPM answering: said, with *Stop using the PIN…*). Off: what it does, *Set a PIN…*; on and ready: the tries the
+    TPM still takes, *Change the PIN…* (the same window, decided here: "Set a PIN…" read wrongly with one set) and *Stop using the
+    PIN…*; "changed": the plan's words, *Set the PIN again…* (its window says the PIN is sealed to Secure Boot as it is now);
+    "locked": said, *Stop using the PIN…* only. fdePinDlg: the passphrase or the recovery key, the PIN twice (6 to 12 digits, numeric
+    input, at most 12), the fresh prompt for `crypt/tpm-pin`, `{"k","pin"}` in the body, rudolfd's 400 words said as they are, 403 "does
+    not open the disk. Nothing was changed."; fdePinOffDlg: the key, the fresh prompt for `crypt/tpm-off`, `{"k"}`. Fields cleared once
+    sent; the row drawn again after. An administrator's buttons, greyed for a standard account. Native Settings (settings_sec.c
+    fde_tpm) draws the same rows and opens these windows in a page of one action (`storgo fdepin set|change|again`, `storgo
+    fdepinoff`; rudolf-native.c's list, oneapp59.js). winapi.py: the two requests off ASKED_BY_NONE, the window lists regenerated.
+    Tests: `iso/qt/shell2/tpmpin164pg_t.js` (18, Chromium, bring-check.yml), `iso/qt/webkit/tpmpin164_ci.py` (9, Lite,
+    setuprun63-check.yml's lite job), `iso/qt/native/settings_t.js` S14b/S15b and the sec page's pictures with the stand-in's PIN set
+    (36/36 here; native-apps-check.yml).
+  - **Hardware check (Stage B, the owner):** on the Dell and the Vivobook with Secure Boot on: set a PIN, restart (the PIN
+    asked and opening), an update's restart (not asked), a wrong PIN, then the passphrase; and the time the TPM takes.
 - **Not here:** a passphrase step on 3.0's Wayland path before that path exists, a TPM-sealed key per account (today each
   account's key comes from its password; that is a part of its own if ever), and encrypting the ISO or the update files
   themselves -- they are signed, not secret.
@@ -527,6 +592,14 @@ never another system's, never Windows' recovery partition, and it never moves a 
     encrypted, for "the passphrase or the recovery key" in a password field and sends it as `"k"` with `n` and `p`; a job that
     ends with status 3 says "That passphrase or recovery key does not open Rudolf OS's partition. Nothing was changed." (grow.sh's
     own words) and offers to try again; 8 and 9 as before ("the next start finishes it").
+  - **Done, the page (2026-12-11, the scheduled task's track D; branch `besidecrypt164-pages`; built by Claude in Freebuff's
+    place):** `desktop/grow64.js` reads `crypt/status` when the window opens; encrypted, a *Passphrase or recovery key* password
+    field (and why it is needed) under the size; empty, said in the window and nothing asked; sent as `{"k"}` beside `{"n","p"}`,
+    never in the address, the field cleared once sent and when the window closes; status 3 says grow.sh's words in the window and
+    as a notification, and *Try again…* with the field empty; not encrypted (or an older rudolfd without `crypt/status`), no field
+    and no `"k"`, as before. Native opens the same window (`storgo grow`). Tests: `iso/qt/shell2/besidecrypt164pg_t.js` 1 to 6
+    (Chromium, the baseline), `iso/qt/webkit/besidecrypt164_ci.py` 1 to 4 (Lite: the field drawn as the size's), both in
+    setuprun63-check.yml; `grow64_t.js` 12/12 unchanged.
   - Tests: `iso/qt/host/besidecrypt164_t.sh` 4, 5, 8 to 12 (the requests, the helper, grow.sh with the helper stood in for:
     no key 2, a wrong key 3 with the helper asked once and the drive unchanged, no partition known or no helper 6, the key
     proved before the table); `iso/qt/host/besidecrypt164_q.sh` 8 to 13 (QEMU, a real device mapper, on the encrypted install
@@ -569,6 +642,18 @@ never another system's, never Windows' recovery partition, and it never moves a 
     whole disk"), sent as `encrypt=1` with `"k"`; after the job, the recovery key page as `fde64.js` has it (install/recovery-key,
     typed back through `install/recovery-test?disk=D&part=N`, N the RUDOLFDATA partition the plan named: its `part N ... RUDOLFDATA`
     line), and the line that RUDOLFBOOT stays unencrypted.
+  - **Done, the window (2026-12-11, the scheduled task's track D; branch `besidecrypt164-pages`; built by Claude in Freebuff's
+    place):** `desktop/beside63.js`: *Encrypt Rudolf OS's partition* under the size, off by default, with what it protects and
+    costs; ticked, the line that RUDOLFBOOT stays unencrypted and the passphrase twice (too short, two lines or not the same: said
+    in the window before any question; the window 640 px tall then, the plan's text scrolling). The question says ", encrypted"
+    and that the passphrase is asked at every start; `install/beside?…&encrypt=1` with `{"n","p","k"}`, the fields cleared once
+    sent. When the job ends well, the same window shows the recovery key and has it typed back (fde64.js's steps, now one
+    function, `fdeKeySteps`, that Install here's encrypted install uses too) through
+    `install/recovery-test?disk=D&part=N`, N the plan's RUDOLFDATA line; it does not close while the job runs and asks first with
+    the key not checked; then the last page (the key opens it, remove the stick and restart, the passphrase at start, RUDOLFBOOT
+    unencrypted). A failed job: its last line, no key page. Unticked: the plain install, unchanged. Native opens the same window
+    (`storgo beside DISK`). Tests: `besidecrypt164pg_t.js` 7 to 17 (Chromium), `besidecrypt164_ci.py` 5 to 11 (Lite: nothing
+    drawn over another), `beside63_t.js` 10/10 and `fde164pg_t.js` 27/27 unchanged.
   - Tests: `besidecrypt164_t.sh` 1 to 3, 6, 7, 13 (the requests, the helper, besideinst's refusals: a short passphrase, no
     tools, no disk, each before anything); `besidecrypt164_q.sh` 1 to 7 (QEMU: a short passphrase changing nothing; the install
     beside a stand-in Windows with Windows' four partitions byte for byte as they were; RUDOLFDATA a LUKS2 volume with two
@@ -695,7 +780,13 @@ Chromium on the Chromium desktop and on Native (its own Chromium, 1.6.3 Part 4),
      **Status: Chromium's half built, PR #1233** (iso/sys/rudolf-launch.c, iso/shell/shell.js op "inspect", desktop/inspect64.js,
      Settings › Developer's switch on the page and in the native Settings; tests iso/qt/host/inspect164_t.js on both ways of
      rudolf-launch, iso/qt/shell2/inspect164pg_t.js; inspect164-check.yml). The switch is the account's (the page's settings, as the
-     Developer Console's beside it). **Lite's half is next** (rudolf-webkit; until then Lite's caps have no "inspect" and offer none).
+     Developer Console's beside it). **Lite's half built: PR #1263** (iso/sys/rudolf-webkit.c insp_op: "inspect" in Lite's caps; developer
+     extras on for that tab's view only when asked, off when its tools close; WebKit's Web Inspector taken out of the tab into a
+     window of its own, "Web Inspector — ADDRESS", closed with its tab; Guest's and the sign-in window's tabs refused; F12 and
+     Ctrl+Shift+I from the tab's page as tabev keys "insp", the person's only; test iso/qt/host/inspect164_lite_t.py 20/20 with the
+     real rudolf-webkit, a job of inspect164-check.yml). Lite has no Tor window of its own and no encrypted setting's windows: an
+     account's encrypted websites are its tabs in the page (op webdir), as Standard's in the page, where Chromium's half allows it too.
+     **Item 2 is built on every engine**; what is left is the owner's checklist (F12 on the Chromium desktop, the Dell, and Lite).
    - **Lite (WebKit):** enable-developer-extras only on Oracle's site views (rudolf-webkit.c keeps it off for the desktop's page and
      every other view), and webkit_web_inspector_show for the tab, in its own window.
    - Tests: with the switch off, F12 and Ctrl+Shift+I do nothing on a website and the menu has no Inspect; on, the tools open for
@@ -995,6 +1086,11 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
    Library's key; its index holds the rpk's SHA-256, so where it is hosted does not matter). About 150-250 MB: if it would take
    the Library's GitHub Pages site past its limit, the rpk is a release asset of rudolfos-library instead, found through the
    same signed index. Its `source/` holds Debian's source package and the patches.
+   - **Built** (rudolfos-library PR #156, track G, merged 2026-12-10; branch `wine164-package`): `apps/rudolf-wine/PKGINFO` (kind
+     debs), `tools/wine-fetch.py` (main's newest build of `wine-build.yml`, never a pull request's), `tools/debspkg.py` (the rpk's
+     contents, the fixes' lines in its description, `source/` with the patches and series), published and signed by the Library's
+     publish job after "Rudolf's Wine, built" succeeds on main; the full source as `source/rudolf-wine-VERSION-src.tar.xz`. Waits
+     on a main build of the Wine (by hand, or Tuesday 05:41 UTC's run).
 4. **Installing it** (rudolf-debian): installing `rudolf-wine` from the App Store hands its .debs, only once rpk has checked
    the package's signature, to Debian's apt as a local source pinned above Debian's Wine for the same version; Debian's newer
    Wine is not taken until the next `+rudolf` build follows it. Removing the package unpins and reinstalls Debian's. Nothing
@@ -1017,6 +1113,18 @@ puts Debian's back. Wine is LGPL-2.1-or-later, so the patches and the full sourc
      stand-in Debian mirror), run by `debs-check.yml` on Ubuntu and in a Debian 13 container (apt 3.0). Item 5's rows (which Wine is
      in use) and Install Wine's choice of the two are the pages' (Freebuff's, or track D's); the package (item 3) is the Library's.
 5. **Settings > Apps > Linux** and Install Wine say which Wine is in use and list Rudolf's fixes.
+   - **Built** (track G, 2026-12-11; branch `winewhich164`): `rudolf-debian status` adds `winever`/`winefrom` (the installed
+     Wine's version from Debian's `var/lib/dpkg/status`: libwine, else wine64, else wine; `rudolf` for a `+rudolf` version), read
+     as Rudolf OS's root with openat2's RESOLVE_IN_ROOT so a link of Debian's never leads out, and `rwine`/`rwver`/`rwfixes` (the
+     installed debs package holding Wine, from its signed image under `/pkg`: PKGINFO and `source/series`, no link followed)
+     (`iso/sys/rudolf-winewhich.h`); rudolfd's debian/status passes them on (no new request). `desktop/winewhich64.js`: Settings ›
+     Apps › Linux's row "Which Wine" after "Windows programs" (Debian's own, or Rudolf OS's own with its fixes one a line; a
+     package removed, or a newer one waiting, said; while Wine is not installed, which Wine Install Wine installs and where the
+     other is) and the same line in Install Wine's window; the native Settings (`settings_apps.c` `ww_text`) the same row. Tests:
+     `iso/qt/host/winewhich164_t.sh` 21/21, `iso/qt/shell2/winewhich164_t.js` 16/16 (both in `winecage-check.yml`), native
+     `settings_t.js` apps light and dark against Chromium with the row shown (`settings_rd.json`: Rudolf OS's Wine and its fix;
+     0.5-1.3 %, all under the limit). Item 3 (the package) is in the Library (rudolfos-library #156, merged 2026-12-10); it is
+     published once "Rudolf's Wine, built" has a main build.
 6. **Wine kept to its own folder (the owner, 2026-12-06).** A Windows program run through Rudolf's Wine can read and write
    only its own Wine folder (the prefix), the folders the account picks for it (a game's install folder, Documents if asked),
    and what Wine itself needs read-only; the rest of the account's files are refused (Landlock, the same kernel feature as
@@ -1403,6 +1511,10 @@ because a check runs only when its own files change.
    **Before a beta:** the beta is built only from a commit whose sweep is green: Run workflow (Full sweep, mode start) on
    main at that commit, wait for the summary's "Green: every check passed on SHA12: a beta may be built from this
    commit", then build. A red or still-running sweep means no beta from that commit.
+   **Native Settings' size budget: 1.1 MB (the owner, 2026-12-11: "Raise the budget").** rudolf-settings, every page of Settings
+   in one program, reached 1035 KB stripped with this release's rows (AutoPlay, Start-up and Recovery, the print queue, the
+   encryption pages) and the 12-11 sweep refused it at 1 MB. Its budget is 1.1 MB (ci_release.sh, native-apps-check); the other
+   native apps keep 1 MB.
    **The Oracle file check is no longer a known failure (the owner, 2026-12-10: diagnose before the beta).** It was red in 22 of
    56 runs and was passed over as timing; the cause was real: a page Oracle hands to its own address (WELCOME.HTM, an .HTML file
    from File Explorer: /sp/ID/) sometimes stayed a white page in a fresh window (6 of 30 in QEMU), which a reload fixes and a
@@ -1795,6 +1907,13 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
      sessions, Chromium's own unprotected tab's, in a private window too), and no page finds the setting (a site name only the setting
      holds) anywhere it can look; Tor windows given Off or Strict still uniform. `iso/qt/shell2/orafp64_t.js` 25/25 (fp.js's choice of a
      mode, shell.js's op fp and its content script, the desktop's side), in the Fingerprint check now.
+   - **Main's Fingerprint check red after #1243** (2026-12-11, 73/75 on GitHub's runner): the font case assumed Fira Sans was
+     installed, and the runner has FreeMono only. `fp164_core_t.js` now tests the families of Fira Sans and FreeMono the page finds
+     without the script (at least one, found every way; Strict must hide both names), and the Fingerprint check installs
+     `fonts-freefont-ttf` so FreeMono is always there. Nothing in `fp.js` changed; 75/75 here with Fira Sans and with it hidden from
+     fontconfig as on the runner. The same run's other red: `mkfph.py --check` (`rudolf-fp.h` is not `fp.js`): #1243's last
+     `fp.js` change (the style-property accessors on `CSSStyleDeclaration`'s prototype) was not made into Lite's header; made again,
+     `fp164_t.sh` with Lite 63/63. (Branch `fp164-fonts`.)
 6. **Settings › Oracle › Fingerprinting:** Standard (the default), Strict, Off; the sites set to Off listed, each
    removable; its search entry.
 - **Tests:** the local test page on all three engines: each surface's answer differs between two sites and between two
@@ -1966,6 +2085,24 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
      the package removes the built library, and protected discs go back to item 5's message.
    - **Checked in CI:** VideoLAN's current release builds with the bundle and passes the same byte-for-byte comparison with
      GCC. Only the CI job downloads it, and nothing from it is kept or published.
+   **Built, the system's half** (branch `disc164-dvdcss`, Claude, track H, 2026-12-11): `iso/sys/rudolf-dvdcss.c` (build,
+   remove, status, confine-test: fetched from `download.videolan.org` only, by the build's user (never root; at most 8 MB, five minutes), refused unless the pinned SHA-256; unpacked and built
+   as `dvdcssbuild` (954) in a network namespace with nothing in it, Landlock (its work folder; the bundle, tar and the loader
+   to read and run; the system's libraries to read) with TCP refused, a filter with no sockets, ptrace, namespaces, memfd_create or execveat (and none of x32's calls), every process of its user killed when it ends, limits on CPU, memory,
+   file size and processes; the result checked (a plain file of the build's user, an ELF shared library for this machine),
+   hashed, and written root:discread 0440 with its SHA-256 to `/persist/var/lib/rudolf/dvdcss/` (`/run/rudolf/dvdcss` on a
+   live start); the work folder emptied by its own user), `iso/sys/rudolf-dvdcss.h`; rpk's kind `dvdcss` (only
+   `rudolf-dvdcss`, Library or system key, never a developer's; PKGINFO's `dvdcss`, `dvdcss_sha256`, `glibc`, `arch`; only
+   PKGINFO, config.h, tcc/ (folders and plain files) and source/; installed only with `--dvdcss`, an administrator's, updates as
+   any package; never mounted at /pkg; `rpk dvdcss-export` checks the stored file again for the builder);
+   `iso/systools/tccbundle.sh` and `tccbundle.headers` (TinyCC `79ba990`, 152 headers, about 1.5 MB); `rudolf-discread`'s
+   `css_load` (before the confinement: the folder and files root's alone, no links, the bytes hashed and loaded from a sealed
+   memfd; `"dvdcss"` in `info`; libdvdread finds it by its soname, so nothing is opened after the confinement), DVD_READ_STRUCT
+   and DVD_AUTH allowed only with it loaded, and `css_lock()` refusing DVD_AUTH for good as soon as every title's key is got, right after the disc is opened and before any of its IFO tables is parsed (libdvdnav's own reader, for the menus, then finds the key exchange shut and libdvdcss finds the keys from the disc itself, slower to start). The builder
+   and its user are in the base layer through `adddiscread.sh` (about 45 KB). No rudolfd request changed. Tests:
+   `iso/qt/host/dvdcss164_t.sh` (29) and the Discs check's QEMU step g. **Next:** the Library's package and its CI check (the
+   pin taken from VideoLAN's own checksum file by that CI: this session could not reach VideoLAN), then rudolfd's
+   administrator-checked install request and the Media Player's "Get it" dialog doing the install.
 7. **Tests:** host tests for the disc kinds and the AutoPlay choice; a QEMU test with an emulated SATA drive holding media
    made in CI from scratch (FFmpeg test patterns authored with dvdauthor into an unencrypted DVD-Video ISO, and a generated
    CD-DA image): the drive appears, inserting and ejecting are seen, AutoPlay offers the right app, and both discs play on
@@ -2081,7 +2218,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    this tree's kernel on an encrypted install, an update's handover with no second prompt, fw_switch's prompt explained) built
    (branch `fde164-boot`, track B); step 4 (Recovery mode and the USB installer on an encrypted drive) built (branch `fde164-recovery`, track B, 2026-12-10); **Part 5,
    items 1 and 3 built** (growing an encrypted RUDOLFDATA, encryption beside another system: branch `grow164-crypt`, track B,
-   2026-12-10; their two windows are Freebuff's next); Part 4, item 5 (the TPM with a PIN) next.
+   2026-12-10; their two windows are Freebuff's next); **Part 4, item 5 (the TPM with a PIN) built, the system's half** (branch
+   `tpmpin164`, track B, 2026-12-11; its Settings row is Freebuff's/track D's). Track B's items are all built.
 7. **Part 2** -- an extension from a file, checked against the release key, tested in QEMU with a test-signed extension (Claude:
    it is signing). **Claude's half built** (PR #1195, branch `extfile164`, track A, 2026-12-10); the Settings row is Freebuff's/track D's.
 8. **Part 13, items 1 to 3** -- USB devices held while locked, a new keyboard asked about, and the firmware-update guard
@@ -2112,6 +2250,7 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 15. **Part 7's CanoKey and Part 3's virtual reader in QEMU** (Claude; the owner, 2026-12-08), before Stage B's real key and
    reader: any fault found is fixed before the owner's hardware check. **The CanoKey built** (PR #1216, branch `fidocano164`, track A, 2026-12-10):
    one fault fixed (the PIN's lockout message); one decision for the owner (a key plugged in while locked, Part 13's hold).
+   **The virtual reader built** (PR #1261, branch `fpqemu164`, track A, 2026-12-11): Part 3, item 0's checklist on the three engines.
 16. **Part 18** -- discs (track H, Claude; the owner, 2026-12-08): the drive recognized and its rudolfd request first (item 1),
    then the reader and playing (item 4) with the desktop's items 2, 3 and 5, then the Library's libdvdcss package (item 6),
    with the QEMU test (item 7) throughout.

@@ -42,6 +42,8 @@
 #include <dirent.h>
 #include <sys/file.h>
 #include <sys/ioctl.h>
+#include <sys/un.h>
+#include <poll.h>
 #include <linux/fscrypt.h>
 #include <fprint.h>
 
@@ -149,6 +151,132 @@ static void confine_self(void)
 		rr_health("security", "the fingerprint helper could not confine itself (Landlock: %s)", strerror(errno));
 }
 
+/* ---------------------------------------------------------------- the QEMU check's virtual reader (test only)
+   1.6.4 (docs/plan-1.6.4.md Part 3, item 0): fprint-check.yml's `qemu` job runs the fingerprint checklist on a release in
+   QEMU with libfprint's own virtual reader ("virtual_image": a socket that takes greyscale pictures), fed made-up
+   fingerprints (iso/qt/host/fixtures/vfinger.py) from outside the machine over a virtio-serial port. A release never
+   takes the reader from its environment (main() clears it); it turns it on only when all three hold:
+     - the kernel's command line has the word rudolf.test.vfinger=1 (a Secure Boot start's command line is inside the
+       signed start-up file, so only a test start without Secure Boot can have it);
+     - Secure Boot is not on (the firmware's SecureBoot variable);
+     - the machine has a virtio-serial port named org.rudolfos.vfinger (only a virtual machine has one: QEMU gives it).
+   Then libfprint waits for pictures on RUN/vimage.sock (root's own folder), and enroll and verify relay each picture that comes over
+   the port to it: a frame is libfprint's own (two native ints, width and height, then the grey bytes; a negative width is
+   one of its commands, with no bytes). Pictures already waiting when the port is opened are thrown away (they were for an
+   earlier request); RUN/vreader says "ready N PID" (N pictures taken from the port by the helper PID), so a test (which removes it before a
+   request) sends the next only when the one before is taken.
+   The start-up asking but one of the others missing is said in System health, and so is the reader turned on (once a
+   start). Host tests (RR_TEST) give the paths through RR_TEST_CONF. */
+#define VR_NAME "org.rudolfos.vfinger"
+static int vr_on;
+static char vr_dev[PATH_MAX], vr_sock[PATH_MAX];
+static int vr_cmdline(void)
+{
+	char b[4096]; FILE *f = fopen(rr_env("RUDOLF_FP_CMDLINE", "/proc/cmdline"), "re"); if (!f) return 0;
+	size_t n = fread(b, 1, sizeof b - 1, f); fclose(f); b[n] = 0;
+	for (char *s = NULL, *t = strtok_r(b, " \t\n", &s); t; t = strtok_r(NULL, " \t\n", &s)) if (!strcmp(t, "rudolf.test.vfinger=1")) return 1;
+	return 0;
+}
+static int vr_secure_boot(void)
+{
+	/* (the EFI variable: 4 bytes of attributes, then 1 when on; no variable (a BIOS start) is off) */
+	unsigned char b[8]; FILE *f = fopen(rr_env("RUDOLF_FP_SBVAR", "/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"), "re");
+	if (!f) return 0;
+	size_t n = fread(b, 1, sizeof b, f); fclose(f);
+	return n < 5 || b[4] != 0;   /* (a variable that cannot be read whole counts as on) */
+}
+static int vr_find(void)
+{
+	const char *cls = rr_env("RUDOLF_FP_VPORTS", "/sys/class/virtio-ports"), *dev = rr_env("RUDOLF_FP_DEV", "/dev");
+	DIR *dd = opendir(cls); struct dirent *e; int hit = 0;
+	while (dd && !hit && (e = readdir(dd))) {
+		if (strncmp(e->d_name, "vport", 5) || strchr(e->d_name, '/')) continue;
+		char p[PATH_MAX], nm[128] = ""; snprintf(p, sizeof p, "%s/%s/name", cls, e->d_name);
+		FILE *f = fopen(p, "re"); if (!f) continue; if (!fgets(nm, sizeof nm, f)) nm[0] = 0; fclose(f); nm[strcspn(nm, "\r\n")] = 0;
+		struct stat st; snprintf(vr_dev, sizeof vr_dev, "%s/%s", dev, e->d_name);
+		if (!strcmp(nm, VR_NAME) && !stat(vr_dev, &st) && S_ISCHR(st.st_mode)) hit = 1;
+	}
+	if (dd) closedir(dd);
+	return hit;
+}
+static void vr_said(const char *what)
+{
+	/* (System health, once a start: the mark is in RUN, which a restart empties) */
+	char p[PATH_MAX]; snprintf(p, sizeof p, "%s/vreader-said", P_RUN); mkdir(P_RUN, 0700);
+	int f = open(p, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600); if (f < 0) return; close(f);
+	rr_health("security", "%s", what);
+}
+static void vr_setup(void)
+{
+	if (!vr_cmdline()) return;
+	if (vr_secure_boot()) { vr_said("The start-up asked for the test's virtual fingerprint reader (rudolf.test.vfinger=1), but Secure Boot is on: refused."); return; }
+	if (!vr_find()) { vr_said("The start-up asked for the test's virtual fingerprint reader (rudolf.test.vfinger=1), but this computer has no port for it (only QEMU's check gives one): refused."); return; }
+	if (strlen(P_RUN) + 12 >= sizeof ((struct sockaddr_un *)0)->sun_path) return;
+	snprintf(vr_sock, sizeof vr_sock, "%s/vimage.sock", P_RUN);
+	setenv("FP_VIRTUAL_IMAGE", vr_sock, 1); vr_on = 1;
+	vr_said("The test's virtual fingerprint reader is on: the start-up asked for it (rudolf.test.vfinger=1), Secure Boot is off and QEMU's port for it is there. A real computer never has it.");
+}
+static void vr_mark(unsigned n)
+{
+	char p[PATH_MAX], t[PATH_MAX]; snprintf(p, sizeof p, "%s/vreader", P_RUN); snprintf(t, sizeof t, "%s/vreader.t", P_RUN);
+	FILE *f = fopen(t, "we"); if (!f) return; fprintf(f, "ready %u %d\n", n, (int)getpid()); fclose(f); if (rename(t, p)) unlink(t);
+}
+/* read exactly n bytes (0: all of them; -1: the port closed or failed) */
+static int vr_read(int fd, void *b, size_t n)
+{
+	size_t got = 0;
+	while (got < n) {
+		struct pollfd pf = { fd, POLLIN, 0 }; int r = poll(&pf, 1, 1000);
+		if (r < 0 && errno == EINTR) continue;
+		if (r < 0) return -1;
+		if (!r) continue;
+		ssize_t k = read(fd, (char *)b + got, n - got);
+		if (k < 0 && (errno == EINTR || errno == EAGAIN)) continue;
+		if (k <= 0) { if (pf.revents & POLLHUP) { usleep(200000); continue; } return -1; }
+		got += (size_t)k;
+	}
+	return 0;
+}
+static gpointer vr_pump(gpointer u)
+{
+	int fd = GPOINTER_TO_INT(u); unsigned n = 0;
+	/* what was waiting before this request: thrown away */
+	char junk[65536]; for (;;) { struct pollfd pf = { fd, POLLIN, 0 }; if (poll(&pf, 1, 300) <= 0 || !(pf.revents & POLLIN)) break; if (read(fd, junk, sizeof junk) <= 0) break; }
+	vr_mark(0);
+	for (;;) {
+		int hdr[2]; if (vr_read(fd, hdr, sizeof hdr)) break;
+		size_t len = 0;
+		if (hdr[0] > 0 && hdr[1] > 0 && hdr[0] <= 2048 && hdr[1] <= 2048) len = (size_t)hdr[0] * (size_t)hdr[1];
+		else if (hdr[0] >= 0 || hdr[0] < -16) { rr_health("security", "the test's virtual fingerprint reader: a frame that is not a picture (%d x %d): its relay stopped", hdr[0], hdr[1]); break; }
+		unsigned char *img = len ? g_malloc(len) : NULL;
+		if (len && vr_read(fd, img, len)) { g_free(img); break; }
+		vr_mark(++n);   /* (taken from the port: said before it is passed on, as the request may end with it) */
+		int s = -1;
+		for (int i = 0; i < 100; i++) {   /* (libfprint takes them once the reader is opened: up to 10 s) */
+			struct sockaddr_un a = { .sun_family = AF_UNIX }; memcpy(a.sun_path, vr_sock, sizeof a.sun_path - 1);
+			s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+			if (s >= 0 && !connect(s, (struct sockaddr *)&a, sizeof a)) break;
+			if (s >= 0) close(s);
+			s = -1; usleep(100000);
+		}
+		if (s >= 0) {
+			int ok = write(s, hdr, sizeof hdr) == (ssize_t)sizeof hdr;
+			for (size_t off = 0; ok && off < len;) { ssize_t k = write(s, img + off, len - off); if (k <= 0) ok = 0; else off += (size_t)k; }
+			usleep(600000);   /* (as vfinger.py: the picture taken before the next comes) */
+			close(s);
+		}
+		g_free(img);
+	}
+	return NULL;
+}
+static void vr_start(void)
+{
+	if (!vr_on) return;
+	int fd = open(vr_dev, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOCTTY);
+	if (fd < 0) { rr_health("security", "the test's virtual fingerprint reader: its port could not be opened (%s)", strerror(errno)); return; }
+	g_thread_unref(g_thread_new("vreader", vr_pump, GINT_TO_POINTER(fd)));
+}
+
 /* ---------------------------------------------------------------- the reader */
 static FpContext *ctx;
 static FpDevice *reader(void)
@@ -220,6 +348,7 @@ static int cmd_enroll(const char *acct, const char *finger)
 	confine_self();
 	if (take_lock()) { close(d); return fail("busy", "The fingerprint reader is in use."); }
 	FpDevice *dev = NULL; if (open_reader(&dev)) { close(d); return 1; }
+	vr_start();
 	char cp[PATH_MAX]; snprintf(cp, sizeof cp, "%s/cancel", P_RUN); unlink(cp);
 	canc = g_cancellable_new(); started = time(NULL);
 	g_timeout_add(200, poll_cancel, NULL); g_timeout_add_seconds(120, on_timeout, NULL);
@@ -267,6 +396,7 @@ static int cmd_verify(const char *acct, int secs)
 	if (!prints->len) { g_ptr_array_unref(prints); return fail("nofingers", "This account has no fingerprints."); }
 	if (take_lock()) { g_ptr_array_unref(prints); return fail("busy", "The fingerprint reader is in use."); }
 	FpDevice *dev = NULL; if (open_reader(&dev)) { g_ptr_array_unref(prints); return 1; }
+	vr_start();
 	char cp[PATH_MAX]; snprintf(cp, sizeof cp, "%s/cancel", P_RUN); unlink(cp);
 	canc = g_cancellable_new(); started = time(NULL);
 	g_timeout_add(200, poll_cancel, NULL); g_timeout_add_seconds(secs, on_timeout, NULL);
@@ -379,11 +509,11 @@ int main(int argc, char **argv)
 	P_ACCTS = rr_env("RUDOLF_FP_ACCTS", "/persist/accounts"); P_STORE = rr_env("RUDOLF_FP_STORE", "/persist/fprint");
 	P_RUN = rr_env("RUDOLF_FP_RUN", "/run/rudolf/fprint"); P_UNSUP = rr_env("RUDOLF_FP_UNSUP", "/usr/share/rudolf/libfprint-unsupported");
 	P_USB = rr_env("RUDOLF_FP_USB", "/sys/bus/usb/devices");
+	unsetenv("FP_VIRTUAL_IMAGE"); unsetenv("FP_VIRTUAL_DEVICE"); unsetenv("FP_VIRTUAL_DEVICE_STORAGE"); unsetenv("FP_DEVICE_EMULATION");
 #ifdef RR_TEST
 	{ const char *v = rr_env("FP_VIRTUAL_IMAGE", ""); if (*v) setenv("FP_VIRTUAL_IMAGE", v, 1); }   /* (libfprint's virtual reader: host tests only) */
-#else
-	unsetenv("FP_VIRTUAL_IMAGE"); unsetenv("FP_VIRTUAL_DEVICE"); unsetenv("FP_VIRTUAL_DEVICE_STORAGE"); unsetenv("FP_DEVICE_EMULATION");
 #endif
+	vr_setup();   /* (the QEMU check's: only when the start-up asks, Secure Boot is off and QEMU's port is there) */
 	umask(077);
 	if (argc < 2) return fail("failed", "fprint devices|list|enroll|verify|delete|purge|cancel");
 	const char *c = argv[1];

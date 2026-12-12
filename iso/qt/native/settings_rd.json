@@ -660,7 +660,12 @@
   "version": "13.2",
   "size": 3418357760,
   "free": 41231686041,
-  "wine": true
+  "wine": true,
+  "winever": "10.0~repack-6+rudolf1",
+  "winefrom": "rudolf",
+  "rwine": "rudolf-wine",
+  "rwver": "10.0~repack-6+rudolf1",
+  "rwfixes": "Text in a font whose average width is stored as zero or negative is drawn upright, not mirrored (Starport GE's window titles)"
  },
  "debian/apps": {
   "ok": true,
@@ -958,7 +963,13 @@
  "crypt/status": {
   "ok": true,
   "encrypted": true,
-  "part": "nvme0n1p3"
+  "part": "nvme0n1p3",
+  "tpm": {
+   "chip": true,
+   "pin": true,
+   "state": "ok",
+   "left": 31
+  }
  },
  "vault": {
   "ok": true,

@@ -177,11 +177,12 @@ XSRC=$( (cat xshim.sh xbuild.sh systools/xfetch.sh; echo "$XREV") | sha256sum | 
 BSRC=$( (cat sys/rudolf-display.c sys/rudolf-cursor.c sys/cursor24.h sys/rrcompat.h sys/rudolf-launch.c sys/rudolf-memguard.c sys/rudolf-shellfix.c sys/rudolf-remote.c sys/rudolfd.c sys/rudolfd-home.inc sys/rudolfd-bring.inc sys/rudolfd-shares.inc sys/rudolf-shares.c sys/rudolfd-desktop.inc sys/rudolfd-peer.inc sys/rudolfd-users.inc sys/rudolfd-fprint.inc sys/rudolf-fprint.c sys/rudolfd-fw.inc sys/rudolf-fwupd.c sys/rudolfd-know.inc sys/rudolfd-rappnet.inc sys/rudolfd-saved.inc sys/rudolfd-dev.inc sys/rudolfd-mobile.inc sys/rudolfd-smartcard.inc sys/rudolfd-drop.inc sys/rudolfd-dlzip.inc sys/rudolfd-root.inc sys/rudolfd-roothome.inc sys/rudolfd-rootpower.inc sys/rudolfd-rootnet.inc sys/rudolfd-rootdev.inc sys/rudolfd-rootother.inc sys/rudolfd-rootscreen.inc sys/rudolfd-boottime.inc sys/rudolfd-game.inc sys/rudolfd-lxprog.inc sys/rudolfd-gpu.inc sys/rudolfd-duel.inc sys/rudolfd-vpn.inc sys/rudolfd-scan.inc sys/rudolfd-wineold.inc sys/rudolf-root.h sys/rudolf-rootd.c sys/rudolf-drives.c sys/rudolf-drives-home.c sys/rudolfd-crypt.inc sys/rudolf-accounts.c sys/rudolf-power.c sys/rudolf-network.c sys/rudolf-devices.c sys/rudolf-procs.c sys/rudolf-logs.c sys/rudolf-screen.c sys/rudolf-sound.c sys/rudolf-vpn.c sys/rudolf-updates.c sys/rudolf-update.c sys/cdp-eval.c sys/rudolf-debian.c sys/rudolf-fscheck.c sys/rudolf-gpt.c sys/rudolf-gptadd.c sys/rudolf-portal.c sys/rudolf-open.c sys/rudolf-apps.c sys/rudolf-steamquit.h sys/rpk.c sys/rudolf-ai.c sys/origin.h sys/rudolf-wineaddons.h sys/rudolf-winecage.h sys/rudolf-debs.h sys/rudolf-confine.h systools/origin.sh sys/rudolf-know.c sys/rudolf-dev.c sys/rudolf-print.c sys/rudolf-scan.c sys/rudolf-scanconf.h systools/mkscan.sh sys/rudolf-duel.c sys/rudolf-printq.c sys/rudolf-devlink.c sys/rudolf-webkit.c sys/rudolf-native.c sys/litepoint.h sys/rsynth.h sys/capfix.h trusted-keys.txt systools/addnvk.sh systools/addwebkit.sh VERSION xshim.sh xbuild.sh systools/xfetch.sh systools/base-remove.txt systools/ci_release.sh systools/hardflags.sh systools/baseabi.sh; echo "$XREV"; echo "${GITHUB_REPOSITORY:-}"; cd sys/root && find . -type f | sort | xargs sha256sum) | sha256sum | cut -c1-16)
 PBSRC=$(unsquashfs -cat "$PREV/base.sfs" usr/share/rudolf/base-src 2>/dev/null || true)
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-webkey.c sys/rudolfd-webkey.inc) | sha256sum | cut -c1-16)   # (1.6.1 Part 20: the website data's key)
+BSRC=$( (echo "$BSRC"; cat sys/rudolf-unlock.c) | sha256sum | cut -c1-16)   # (1.6.4 Part 4, item 5: disktpm)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-confine.inc sys/rudolf-confine.h sys/rudolfd-confine-tables.h sys/rudolfd-confine-narrow.h sys/rudolfd-confine-pure.h sys/rudolfd-winapi.h sys/rudolf-rootd-confine.h) | sha256sum | cut -c1-16)   # (1.6.1 Part 20: the confinement)
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-secrets.h sys/rudolfd-guard.inc) | sha256sum | cut -c1-16)   # (1.6.1 Part 26: Blitzen's guards, the secret detector)
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-fmtcheck.h sys/rudolfd-format.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 16: Format a USB stick's rule)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-netportal.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 24: networks that ask you to sign in first)
-BSRC=$( (echo "$BSRC"; cat sys/rudolfd-discs.inc sys/rudolf-disc.h sys/rudolf-discread.c sys/rudolf-confine.h systools/adddiscread.sh) | sha256sum | cut -c1-16)   # (1.6.4 Part 18: DVD and CD drives)
+BSRC=$( (echo "$BSRC"; cat sys/rudolfd-discs.inc sys/rudolf-disc.h sys/rudolf-discread.c sys/rudolf-confine.h systools/adddiscread.sh sys/rudolf-dvdcss.c sys/rudolf-dvdcss.h) | sha256sum | cut -c1-16)   # (1.6.4 Part 18: DVD and CD drives)
 # (1.6.4 Part 4, step 2: rudolfd's own .inc files the list above had missed -- a change to one of them alone rebuilt nothing --
 #  and full-disk encryption's requests)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-csp.inc sys/rudolfd-extwin.inc sys/rudolfd-fde.inc sys/rudolfd-fido.inc sys/rudolfd-fresh.inc sys/rudolfd-rekey.inc sys/rudolfd-webmount.inc sys/rudolfd-webpw.inc sys/rudolfd-wshold.inc sys/rudolfd-usbhold.inc) | sha256sum | cut -c1-16)
@@ -201,12 +202,13 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	gcc -O2 $HARD -o "$B/rudolf-update" sys/rudolf-update.c -lcrypto -ldl
 	# 1.6.1 (docs/plan-1.6.1.md Part 11): rudolf-rootd and the root helpers (installed below: root's only, 0700)
 	RHELP="drives updates accounts power network devices procs logs screen sound vpn fprint fwupd"
-	RINNER="drives-home"   # (run by a helper only, not by rudolf-rootd: the drives helper's drives-home, drives part 2)
+	RINNER="drives-home disktpm"   # (run by a helper only, not by rudolf-rootd: the drives helper's drives-home, drives part 2; drives-home's disktpm, 1.6.4 Part 4 item 5)
 	gcc -O2 $HARD -o "$B/rudolf-rootd" sys/rudolf-rootd.c
 	# (each named: the check below wants every sys/*.c in a gcc line of its own)
 	gcc -O2 $HARD -o "$B/root-drives" sys/rudolf-drives.c
 	gcc -O2 $HARD -o "$B/root-updates" sys/rudolf-updates.c
 	gcc -O2 $HARD -o "$B/root-drives-home" sys/rudolf-drives-home.c -Wl,-Bstatic -lz -Wl,-Bdynamic
+	gcc -O2 $HARD -o "$B/root-disktpm" sys/rudolf-unlock.c -lpthread   # (1.6.4 Part 4, item 5: the start-up's rudolf-unlock, for the TPM's PIN)
 	gcc -O2 $HARD -o "$B/root-accounts" sys/rudolf-accounts.c -Wl,-Bstatic -lz -Wl,-Bdynamic   # (1.6.1 Part 11: the accounts' Linux users)
 	gcc -O2 $HARD -o "$B/root-power" sys/rudolf-power.c   # (1.6.1 Part 11: power and the clock)
 	gcc -O2 $HARD -o "$B/root-network" sys/rudolf-network.c   # (1.6.1 Part 11: the network)
@@ -239,6 +241,8 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	gcc -O2 $HARD -o "$B/rudolf-gpt" sys/rudolf-gpt.c
 	# 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): the confined DVD and CD reader (put in the base layer by adddiscread.sh below)
 	gcc -O2 $HARD -o "$B/rudolf-discread" sys/rudolf-discread.c $(pkg-config --cflags --libs dvdnav dvdread libavformat libavcodec libavutil libswresample libavfilter) || { echo "the disc reader needs libdvdread's, libdvdnav's and FFmpeg's headers (apt-get install libdvdread-dev libdvdnav-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev)"; exit 1; }
+	# 1.6.4 (Part 18, item 6): "DVD playback (libdvdcss)"'s builder (no libdvdcss in the image: it builds it on the computer, when asked)
+	gcc -O2 $HARD -o "$B/rudolf-dvdcss" sys/rudolf-dvdcss.c -lcrypto || exit 1
 	gcc -O2 $HARD -o "$B/rudolf-sbguard" sys/rudolf-sbguard.c -lcrypto   # (1.6.4 Part 13, item 3: would a revocation stop the start? read-only; parses as nobody)
 	gcc -O2 $HARD -o "$B/rudolf-gptadd" sys/rudolf-gptadd.c   # (1.6.3 Part 12 item 3: the install-beside table writer; root only, nothing calls it yet)
 	# 1.2.9: the desktop portal and the app catalogue reader for Linux apps (never rebuilt here before either)
@@ -267,7 +271,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	# base_v24.html as mkrootfs.sh checks it)
 	python3 systools/mkcursor.py --check sys/cursor24.h || exit 1
 	gcc -O2 $HARD -o "$B/rudolf-cursor" sys/rudolf-cursor.c $(pkg-config --cflags --libs cairo) -lm
-	python3 systools/hardcheck.py "$B/rudolf-display" "$B/rudolfd" "$B/rudolf-update" "$B/rudolf-launch" "$B/rudolf-memguard" "$B/rudolf-shellfix" "$B/rudolf-remote" "$B/cdp-eval" "$B/rudolf-debian" "$B/rudolf-fscheck" "$B/rudolf-gpt" "$B/rudolf-gptadd" "$B/rudolf-sbguard" "$B/rudolf-discread" "$B/rudolf-portal" "$B/rudolf-webkey" "$B/rudolf-open" "$B/rudolf-apps" "$B/rpk" "$B/rudolf-ai" "$B/rudolf-know" "$B/rudolf-dev" "$B/rudolf-print" "$B/rudolf-shares" "$B/rudolf-scan" "$B/rudolf-duel" "$B/rudolf-printq" "$B/rudolf-devlink" "$B/rudolf-cursor" "$B/rudolf-rootd" $(for h in $RHELP $RINNER; do echo "$B/root-$h"; done) || { echo "a system program was built without the hardening flags (plan 15.5)"; exit 1; }
+	python3 systools/hardcheck.py "$B/rudolf-display" "$B/rudolfd" "$B/rudolf-update" "$B/rudolf-launch" "$B/rudolf-memguard" "$B/rudolf-shellfix" "$B/rudolf-remote" "$B/cdp-eval" "$B/rudolf-debian" "$B/rudolf-fscheck" "$B/rudolf-gpt" "$B/rudolf-gptadd" "$B/rudolf-sbguard" "$B/rudolf-discread" "$B/rudolf-dvdcss" "$B/rudolf-portal" "$B/rudolf-webkey" "$B/rudolf-open" "$B/rudolf-apps" "$B/rpk" "$B/rudolf-ai" "$B/rudolf-know" "$B/rudolf-dev" "$B/rudolf-print" "$B/rudolf-shares" "$B/rudolf-scan" "$B/rudolf-duel" "$B/rudolf-printq" "$B/rudolf-devlink" "$B/rudolf-cursor" "$B/rudolf-rootd" $(for h in $RHELP $RINNER; do echo "$B/root-$h"; done) || { echo "a system program was built without the hardening flags (plan 15.5)"; exit 1; }
 	for b in rudolf-display rudolfd rudolf-update rudolf-launch rudolf-memguard rudolf-shellfix rudolf-remote cdp-eval rudolf-debian rudolf-fscheck rudolf-gpt rudolf-gptadd rudolf-portal rudolf-webkey rudolf-apps rpk rudolf-ai rudolf-know rudolf-dev rudolf-print rudolf-shares rudolf-scan rudolf-duel rudolf-printq rudolf-devlink rudolf-cursor rudolf-rootd; do
 		for l in $(ldd "$B/$b" | awk '/=>/{print $3}'); do [ -e "$W/broot$l" ] || [ -e "$W/broot/usr$l" ] || { echo "$b needs $l, which the base layer does not have"; exit 1; }; done
 		sudo install -m 0755 "$B/$b" "$W/broot/usr/bin/$b"
@@ -393,7 +397,7 @@ if [ "$BSRC" != "$PBSRC" ]; then
 	grep -q '^tor:' "$W/broot/etc/passwd" || echo "tor:x:951:951:Tor (Oracle's Tor windows):/run/rudolf/tor:/bin/false" | sudo tee -a "$W/broot/etc/passwd" >/dev/null
 	grep -q '^tor:' "$W/broot/etc/group" || echo "tor:x:951:" | sudo tee -a "$W/broot/etc/group" >/dev/null
 	# 1.6.4 (docs/plan-1.6.4.md Part 18, item 4): the confined DVD and CD reader, libdvdread and libdvdnav, and its user (discread, 953)
-	DRV=$(sudo sh systools/adddiscread.sh "$W/broot" "$B/rudolf-discread") || { echo "$DRV"; exit 1; }
+	DRV=$(sudo sh systools/adddiscread.sh "$W/broot" "$B/rudolf-discread" "$B/rudolf-dvdcss") || { echo "$DRV"; exit 1; }
 	echo "  Disc reader: $DRV"; echo "::notice title=Disc reader::$DRV added to the base layer"
 	# 1.6.1 (docs/plan-1.6.1.md Part 9): the print queue's user (952), in group lp for the USB printers' /dev/usb/lpN
 	grep -q '^print:' "$W/broot/etc/passwd" || echo "print:x:952:952:Printing (rudolf-printq):/nonexistent:/bin/false" | sudo tee -a "$W/broot/etc/passwd" >/dev/null
@@ -490,7 +494,9 @@ if [ "$BSRC" != "$PBSRC" ]; then
 		RUI_WERROR=1 sh sys/ui/build.sh "$W/ui" "$B/rudolf-$n" "$n" $HARD || { echo "rudolf-$n did not build (sys/ui/build.sh)"; exit 1; }
 		python3 systools/hardcheck.py "$B/rudolf-$n" || { echo "rudolf-$n was built without the hardening flags (plan 15.5)"; exit 1; }
 		strip "$B/rudolf-$n"; NAB=$(stat -c %s "$B/rudolf-$n")
-		[ "$NAB" -lt 1048576 ] || { echo "rudolf-$n is $((NAB / 1024)) KB: over a native app's 1 MB budget (docs/plan-1.6.2.md Part 39)"; exit 1; }
+		# (rudolf-settings, every page of Settings in one program: 1.1 MB since 1.6.4, the owner 2026-12-11; the other apps 1 MB)
+		BUD=1048576; [ "$n" = settings ] && BUD=1153433
+		[ "$NAB" -lt "$BUD" ] || { echo "rudolf-$n is $((NAB / 1024)) KB: over its budget of $((BUD / 1024)) KB (docs/plan-1.6.2.md Part 39; docs/plan-1.6.4.md)"; exit 1; }
 		sudo install -m 0755 "$B/rudolf-$n" "$W/broot/usr/bin/rudolf-$n"
 		for l in $(ldd "$B/rudolf-$n" | awk '/=>/{print $3}'); do [ -e "$W/broot$l" ] || [ -e "$W/broot/usr$l" ] || { echo "rudolf-$n needs $l, which the base layer lacks"; exit 1; }; done
 		echo "::notice title=rudolf-$n::$((NAB / 1024)) KB added to the base layer (a native app, with librudolf-ui)"

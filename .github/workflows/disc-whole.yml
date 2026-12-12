@@ -1,14 +1,14 @@
 # Rudolf OS 1.5.4: attach the whole disc image to a disc release that was published in parts (up to disc-1.5.4).
 # The parts are joined, checked against the release's own .sha256, and uploaded as rudolf-os-X.iso; the parts stay
 # (anyone may be halfway through downloading them), and the release notes say the whole file comes first.
-# Run workflow, version = 1.5.4. Disc releases from 1.5.5 on are published whole (rudolf-release.yml).
+# Run workflow, version = 1.5.4. Disc releases from 1.5.5 on are published whole (rudolf-release2.yml).
 name: Disc image as one file
 on:
   workflow_dispatch:
     inputs:
       version: {description: 'The disc release to fix, for example 1.5.4 (release disc-1.5.4)', required: true}
 permissions: {contents: write}
-concurrency: {group: rudolf-release, cancel-in-progress: false}
+concurrency: {group: rudolf-release-2, cancel-in-progress: false}   # (rudolf-release2.yml's group: 12-11, its old one wedged)
 jobs:
   whole:
     runs-on: ubuntu-24.04

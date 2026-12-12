@@ -84,7 +84,7 @@ p2 = rp.plan(f2, [pr(1, head='shared'), pr(2, head='shared', body='A copy of #1 
              allowed={'emu-check.yml'})
 ok('3a. a branch another open pull request still uses is not cancelled', p2['cancels'] == [] and p2['kept'],
    (p2['cancels'], p2['kept']), )
-f3 = Fake({'b1': [(41, 'queued', 'rudolf-release.yml'), (42, 'queued', 'emu-check.yml')]})
+f3 = Fake({'b1': [(41, 'queued', 'rudolf-release2.yml'), (42, 'queued', 'emu-check.yml')]})
 p3 = rp.plan(f3, [pr(1, head='b1'), pr(2, body='Replaces #1')], allowed={'emu-check.yml'})
 ok('3b. a publishing workflow is never started for the replacement, only a check', [w for _, w in p3['dispatches']] == ['emu-check.yml'],
    p3['dispatches'])

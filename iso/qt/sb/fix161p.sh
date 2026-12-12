@@ -4,6 +4,9 @@
 # group lp, the list of listeners, /var/run, the queue started as rudolf-init starts it, and the page (index.html).
 #   sh fix161p.sh [reload]     (the disk labelled R161FIX, mounted at /tmp/fx by fix161.sh)
 sh /tmp/fix161.sh || exit 1
+# (1.6.4) this tree's rudolf-settings: its Devices page writes the print queue's rows to the tests' state file (RUDOLF_SET_STATE),
+# which p161_t.py reads; the release's own program has no such lines
+[ -f /tmp/fx/rudolf-settings ] && { mountpoint -q /usr/bin/rudolf-settings || mount --bind /tmp/fx/rudolf-settings /usr/bin/rudolf-settings; } && echo settings=this-tree
 X=/run/r161x; for b in rudolf-print rudolf-printq; do cp /tmp/fx/$b $X/$b; chmod 755 $X/$b; done
 mountpoint -q /usr/bin/rudolf-print || mount --bind $X/rudolf-print /usr/bin/rudolf-print
 cp $X/rudolf-printq /usr/bin/rudolf-printq; chmod 755 /usr/bin/rudolf-printq

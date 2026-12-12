@@ -21,6 +21,111 @@ Summary: Security hardening: every check run each week and before each beta, a p
   requests added since 1.6.3: a disc and its confined reader, a system extension from a file, the devices held while the
   screen is locked, the firmware-update guard, and the fresh confirmation. The register's first finding says that rudolfd's
   confinement now logs by default, so what it would refuse is written down instead of hidden.
+- The release workflow is `.github/workflows/rudolf-release2.yml` (it was rudolf-release.yml, whose runs GitHub holds queued
+  with no job and will not cancel since some were left pending while it was disabled): the same steps, keys and environment.
+- The release workflow (and the disc image's, which shares it) has a concurrency group of a new name: the old one was wedged by
+  runs left pending while the workflow was disabled, so no new release could start.
+- Security › Drive encryption: **Unlock with the TPM and a PIN** (1.6.4 Part 4, item 5; the page, built by Claude in Freebuff's
+  place). Set a PIN… (the passphrase or the recovery key, then a PIN of 6 to 12 digits twice), Change the PIN…, Set the PIN again…
+  after Secure Boot changed, Stop using the PIN…; the TPM's state said (the tries it still takes, locked for a while, not
+  answering). An administrator's, each through the fresh prompt; the same rows in the native Settings and on Lite.
+- Tests: Wine Gecko's check counts debian/wine itself, now that Settings also reads debian/winefolders and debian/winewhich.
+- Tests: the Discs check's QEMU AutoPlay cases are said to be skipped, by name, while the newest beta's page has no AutoPlay
+  (until the first 1.6.4 beta); the Disc view's "Get it" case lets the view go on reading the drives.
+- The request lists' review (winapi.py's audit) is current again: the TPM's PIN requests (crypt/tpm-pin, crypt/tpm-off) named
+  as asked by no window until their Settings page exists; the firmware guard's and the Windows folders' requests taken off
+  that list now that Settings asks for them; the recovery key's check (fde64.js) reviewed.
+- Tests: the release build's check of root's helper programs knows disktpm (the TPM's PIN, 1.6.4 Part 4 item 5): built by both,
+  root's 0700, run by drives-home only, its source (rudolf-unlock.c) in what rebuilds the base layer.
+- DVD playback's build (libdvdcss with TinyCC): **once the source is unpacked, the build can start TinyCC alone.** In the release
+  tar and /bin/sh are one program (busybox's), so the right to start tar let the confined build start a shell; a second
+  Landlock layer now leaves only TinyCC, and the build's self-test checks the shell and tar are refused.
+- Native Settings' size budget is 1.1 MB (it was 1 MB): every page of Settings is one program, and this release's rows took it
+  to 1035 KB. The other native apps keep 1 MB.
+- Tests: **the Fingerprint check's font case runs on GitHub's runner.** Strict's font test assumed Fira Sans was installed; the
+  runner has only FreeMono, so main's check was red. It now tests the fonts the computer has that Rudolf OS does not bundle
+  (Fira Sans, FreeMono), and the check installs FreeMono. Lite's copy of the script (`rudolf-fp.h`) is made again
+  from `fp.js`: #1243's last change to how Strict reaches an element's font properties had not reached it.
+- Tests: **the fingerprint checklist end to end in QEMU, before a real reader** (1.6.4 Part 3, item 0). The fprint helper
+  gains a test-only start option: libfprint's own virtual reader, turned on only when the kernel's command line has
+  `rudolf.test.vfinger=1`, Secure Boot is off and the machine has QEMU's virtio-serial port `org.rudolfos.vfinger` (a refusal is
+  said in System health; a release never takes the reader from its environment). Made-up fingerprints go from the host over
+  that port, one picture a scan; pictures left waiting from an earlier request are thrown away. `fprint-check.yml`'s new `qemu`
+  job (`iso/qt/sb/fprintq164_q.py`) runs the checklist on the newest beta: Chromium mode (a finger added in Settings, the lock
+  screen, the page's administrator prompt, five wrong fingers then the password, Guest none, the prints unreadable once signed
+  out), Native after a restart (the password first, its lock screen, Settings' own administrator prompt answered by a finger,
+  a second finger added there) and Lite after a restart (the password first, its lock screen opened by the finger added on
+  Native). The host test (`fprint163_t.sh`, cases 29-32) checks the start option's refusals and the relay with a stand-in port.
+- Full-disk encryption: **the TPM with a PIN** (1.6.4 Part 4, item 5; the system's half). An encrypted RUDOLFDATA can now be
+  opened at the start with a short PIN (6 to 12 digits) instead of the passphrase: a random secret in a third keyslot (2), sealed
+  in the TPM to PCR 7 only (Secure Boot on, its keys and revocation list: Rudolf's own signed updates never change it) and to
+  the PIN, so every wrong PIN counts toward the TPM's own lockout. The passphrase and the recovery key are always accepted as
+  well. A change to Secure Boot that moves PCR 7, a TPM that does not answer, or the lockout falls back to the passphrase with a
+  line saying why, never refusing to start; once open, `crypt/status` says "changed" and the PIN can be set again. The start-up's
+  `rudolf-unlock` speaks to the TPM itself (no libraries; the PIN authorizes by an HMAC, never sent), and the same program is
+  the encryption helper's `disktpm` (`drives-home crypt-tpm-pin`, `crypt-tpm-off`, `crypt-tpm-status`; rudolfd's
+  `POST crypt/tpm-pin`, `POST crypt/tpm-off`, both an administrator's). Off by default; refused with Secure Boot off. Tests:
+  `tpmpin164_t.sh` (swtpm; tpm2-tools' own policy session opens the same secret) and `tpmpin164_q.sh` (QEMU with swtpm as
+  its TPM: the prompt, a wrong PIN, the handover, PCR 7 changed, the lockout). The Settings row is the pages' half (Freebuff's).
+- New: **DVD playback (libdvdcss), built on your own computer, Debian's way: the system's half** (1.6.4 Part 18, item 6; the
+  HP desktop's report). Rudolf OS never ships, hosts or signs libdvdcss. The Library's package "DVD playback (libdvdcss)"
+  (`rudolf-dvdcss`, a new package kind `dvdcss`) will hold only TinyCC's bundle (a small compiler made from TinyCC's own source
+  by `iso/systools/tccbundle.sh`), the libdvdcss version to fetch, the SHA-256 VideoLAN publishes for it and a `config.h`. It
+  is installed only by an administrator (`rpk install --dvdcss`), never mounted where an account could see the compiler, and
+  refused from an outside developer or holding anything else. After it is installed, the new `rudolf-dvdcss` fetches that
+  version's source from VideoLAN's own server, refuses it unless its SHA-256 is the pinned one (downloaded by the build's own user, never root), and builds it confined: a user
+  of its own (`dvdcssbuild`, 954), a network of its own with nothing in it, Landlock's files limited to its work folder, the
+  compiler and the system's libraries, a filter with no sockets, namespaces or programs run from memory, limits on time, memory and size, every process it
+  started killed when it ends. The library goes to a folder
+  only root may write and only the disc reader's user may read, with its SHA-256 beside it; removing the package removes it.
+  The disc reader is the only program that loads it, and only after checking its bytes against that SHA-256 (loaded from a
+  sealed copy of the very bytes checked); a changed byte, a link or a file someone else could write is refused and said, and
+  the disc is told as protected as before. While it is loaded the reader's filter allows the drive's two CSS requests, and
+  as soon as the disc's keys are got, before any of its tables is read, the key exchange (whose region-setting form a filter
+  cannot tell apart) is shut for good. Tests: `iso/qt/host/dvdcss164_t.sh` (29, on a stand-in source with no CSS code, built by TinyCC's real bundle),
+  and the Discs check's QEMU step g (the reader's DVD_AUTH refused on the real drive, the build's confinement on the
+  release's kernel). The Library's package itself, its CI check against VideoLAN's release and the Media Player's "Get it"
+  install come next.
+- Print queue check: **the suite checks Native's queue in the native Settings' own window again.** Since 1.6.3 Part 3 Settings is
+  the native program, which draws its Devices page's queue rows itself, so the check's reading of the page's table found no
+  window (`NO WINDOW`) and could not pass; the native Settings now writes those rows to the tests' state file (`RUDOLF_SET_STATE`,
+  test-only, as its other state lines) and `iso/qt/sb/p161_t.py` reads them there, asking for the same three documents, the
+  account's and `Sent to the printer`. Nothing of the page's or the queue's behaviour changes; the host job's Chromium check is
+  unchanged. The check builds this tree's `rudolf-settings` into its fix disk and puts it in place in the guest: the release's own
+  program has no such rows.
+- **An encrypted Rudolf OS beside Windows, from Settings.** *Install beside…* (Update and recovery) has *Encrypt Rudolf OS's
+  partition*, off by default: ticked, the passphrase twice (at least 8 characters), then only Rudolf OS's own partition is
+  encrypted, never the other systems'; its start-up partition stays unencrypted (signed files only), as the window says. When it
+  ends, the recovery key is shown and typed back once before the last page, as Install here's encrypted install does. *Make
+  Rudolf OS larger…* (Storage and backup) now grows an encrypted partition too: it asks for the passphrase or the recovery key,
+  and one that does not open it changes nothing and can be typed again. The key is sent in the request's body, never its address,
+  and cleared from the window once sent. Same windows in Chromium, Lite and Native (docs/plan-1.6.4.md Part 5, items 1 and 3; built
+  by Claude in Freebuff's place).
+- **Settings › Apps › Linux says which Wine is in use, and Rudolf OS's fixes in it** (1.6.4 Part 9, item 5): a "Which Wine"
+  row after "Windows programs" names the installed Wine's version and whether it is Debian's own or Rudolf OS's own (the App
+  Store's "Wine with Rudolf OS's game fixes"), with that package's fixes listed one a line; while Wine is not installed, it says
+  which one Install Wine installs (Debian's, unless Rudolf OS's is installed from the App Store) and where the other one is, and
+  Install Wine's window (a Windows program opened without Wine) says the same. rudolf-debian's status reads it from Debian's own
+  package record, every link kept inside Debian's root, and the fixes from the installed package's signed image
+  (`iso/sys/rudolf-winewhich.h`); the native Settings shows the same row.
+- Tests: **the native portal check's force-quit case, back** (the five native QEMU checks repaired after 1.6.3 Part 3 made
+  Task Manager and Settings native programs). It ended the stand-in app through the page's Task Manager, which the native desktop no
+  longer has, so the case got NO WINDOW. It now presses the native Task Manager's own **Force quit** in its Apps tab: the same
+  request the page's Force quit makes (apps/end with force=1 for the app, as `apps57.js`'s `forceQuit57` does), and no administrator's
+  permission. It asked `apps/kill`, which takes a window's id, with an app's id: rudolfd answered 400 and nothing was ended. That is
+  fixed here too, so the button ends the app. That tab's state file names the apps
+  that run and where each one's End and Force quit are (`iso/sys/apps/taskmgr.c`, under `RUDOLF_TM_STATE` only). The check builds
+  this tree's `rudolf-taskmgr` into its fix disk and puts it in place in the guest, as `vivo-qemu-check` does for `rudolf-settings`.
+- Fixed: the check of the native desktop's keys (the power key, the volume keys, Ctrl+Alt+Del, quick settings) closes Task
+  Manager's own window again, as a person does with Alt+F4, and so runs to its end: Task Manager has been the shell's own program
+  since 1.6.3 Part 3, and the check still closed it as a page of the desktop, which no longer exists. Nothing changes on the desktop. The shell's own state file (the tests' view) named no window on its
+  `ontop` line when that window is a native program's (it named the page's apps and the Linux apps only), so Ctrl+Alt+Del's Task
+  Manager read `ontop -` while it was above every window: it is named now, as the same file's `client` line names it.
+- The Vivobook check (`vivo-qemu-check`) follows the native Settings' own window, which 1.6.3 Part 3 made a program of its
+  own: it opens Settings at Display Properties, clicks that window's own background button, and times the click inside the
+  computer (`iso/qt/host/fixtures/xclick.c`, built with the window watcher), so the 300 ms limit is still measured from the
+  click itself. Since that window is what it drives, the check now builds this tree's `rudolf-settings` into its fix disk and
+  puts it in place in the guest: its Display Properties case cannot pass with the release's own program under test.
 - Fixed: **on the native desktop, a background chosen in Settings › Display Properties now shows on the desktop at once, before
   Apply** (and the accent colour, the appearance, the colours and the icon size with it), as Standard's page previews them: the
   native Settings gives its unapplied choices to the desktop as its User Settings and Sound pages already did, and Apply, Revert,
@@ -61,6 +166,11 @@ Summary: Security hardening: every check run each week and before each beta, a p
   rudolf-launch over its private pipe (no debugging port). The shell marks the tab with a one-time word in its own
   world, which the page cannot touch; never a Tor window, the encrypted setting's windows, a sign-in window or the
   desktop's own page. With the switch off F12 in a website does nothing. Lite's half comes next.
+- Oracle: **Inspect on Lite** (docs/plan-1.6.4.md Part 6, item 2, Lite's half): the same switch, keys and menu item open
+  WebKit's own Web Inspector for that one tab, in a window of its own named for the page ("Web Inspector — ADDRESS"), closed
+  with its tab. rudolf-webkit turns developer extras on for that tab alone, only when asked, and off again when its tools
+  close; the desktop's own page never has them. Never Guest's tabs or a network's sign-in window; a page's own made-up F12 is
+  never taken for the person's.
 - Media Player: **a DVD's own menus** (1.6.4 Part 18, item 4, step 4; the HP desktop's report). A DVD with menus of its own now
   offers *☰ Disc menu* beside *Play*: the whole disc played from its start as a DVD player plays it (libdvdnav in the confined
   reader): its introduction, its menus, the titles they start and the menu again after them, all in one stream on the three
@@ -121,6 +231,19 @@ Summary: Security hardening: every check run each week and before each beta, a p
   started the polling, so every counter came back zero), Rudolf OS's desktop is found by its guest's own
   `/run/rudolf/bootok` instead of its screen (QEMU dumps Rudolf's virtio-gpu one colour), a counter of "no value" is
   no longer read as a figure, and the table carries the machine's own idle CPU.
+- Tests: **the native portal check finds a Linux app's file dialog again** (after 1.6.3 Part 22 made File Explorer the one file
+  chooser, the two Native cases still looked in the shell's hidden page, `do-bg`, which draws no `.xpk` any more, and waited for
+  `ontop do-bg`): N5 and N11 now read File Explorer's own window, the one the desktop gives the request (`app explorer … focus=1`,
+  titled "<the app's ask> for <the app>"), and still ask for exactly one `.xpk`, named for the app, in front of Notepad and
+  Calculator and in neither of their windows. Both failed the same way on `main` with the desktop right;
+  `iso/qt/host/nportal160_t.sh` case 3b has read that window since Part 22.
+- Tests: **the portal check's Standard reference no longer types into a locked screen.** Its own idle lock came on first: the
+  Flatpak install takes ten minutes without a person, so the screen saver and then the lock screen were under the keyring's prompt,
+  the fields took two of the typed letters (`New password: **`, an empty Confirm) and the app never got its keyring — S3 to S5 and
+  S7 to S8, red on `main` too, as run 48675961646's screen shots show. The check wakes the screen and unlocks it, as a person at a
+  locked computer must, before it starts the app, and S2 now also demands that the prompt is the window that takes the keyboard
+  (`document.activeElement` is its first field, no screen saver and no lock screen). The desktop is right: a locked screen takes
+  no app's prompt.
 - Oracle: **the fingerprinting protection, cheaper and never late** (1.6.4 Part 17, follow-up to items 3 and 4). Its cost on a
   page's start is now about 1.5 ms (it was 3.5 to 5): WebGL's parts are changed at a page's first WebGL picture or once it is idle.
   A page Oracle opens itself (a new tab's first page, an address typed) that the protection reached only after its own scripts had

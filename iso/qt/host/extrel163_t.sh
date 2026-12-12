@@ -44,8 +44,8 @@ ok "...one that failed for it: refused, saying which and why" "$([ $r2 = 1 ] && 
 ok "...a release with no extensions.txt (its extensions step never finished): refused" "$([ $r3 = 1 ] && echo 1)$(has "$o3" 'no extensions.txt')" "$r3 $o3"
 ok "...stable has none (before Part 19): nothing to lose, allowed" "$([ $r4 = 0 ] && echo 1)" "$r4 $o4"
 # the release workflow, read
-W=$R/.github/workflows/rudolf-release.yml; X=$I/systools/ci_exts.sh
-ok "5. rudolf-release.yml builds the extensions after the release and publishes them (packages, then their list) before the release and the beta's list" "$(awk '/name: System extensions for this release/{a=NR} /gh release upload "\$EXT_TAG" ext\/\*.rpk/{u=NR} /gh release create "r\$S" out\/files/{c=NR} /cp out\/channel\/manifest.txt out\/channel\/manifest.sig "\$RUNNER_TEMP\/pages\/beta/{b=NR} END{print (a&&u&&c&&b&&a<u&&u<c&&c<b)?1:0}' $W)"
+W=$R/.github/workflows/rudolf-release2.yml; X=$I/systools/ci_exts.sh
+ok "5. rudolf-release2.yml builds the extensions after the release and publishes them (packages, then their list) before the release and the beta's list" "$(awk '/name: System extensions for this release/{a=NR} /gh release upload "\$EXT_TAG" ext\/\*.rpk/{u=NR} /gh release create "r\$S" out\/files/{c=NR} /cp out\/channel\/manifest.txt out\/channel\/manifest.sig "\$RUNNER_TEMP\/pages\/beta/{b=NR} END{print (a&&u&&c&&b&&a<u&&u<c&&c<b)?1:0}' $W)"
 ok "...with the run's own keys (the release key, the Secure Boot key for the modules), forgotten at the end" "$(grep -q 'MODSIGN_KEY: ${{ runner.temp }}/sb.key' $W && grep -q 'KEYFILE: ${{ runner.temp }}/rpk.key' $W && echo 1)$(tail -3 $W | grep -q 'rm -f "$RUNNER_TEMP/rpk.key" "$RUNNER_TEMP/sb.key"' && echo 1)"
 ok "...a failure is said in the release's notes, and the promote step checks extpromote.sh" "$(grep -q 'System extensions not built for this release' $W && grep -q 'iso/systools/extpromote.sh' $W && echo 1)"
 ok "...ci_exts.sh builds the recipes marked every_release, NVIDIA's driver among them" "$(grep -q '"every_release": true' $I/ext/nvidia-driver/recipe.json && grep -q 'every_release' $X && echo 1)"
@@ -86,6 +86,6 @@ ok "9. libhost.sh without LIBRARY_RELEASE_TOKEN: nothing uploaded, said in a cle
 o=$(PATH=$T/gh:$PATH LIB_TOKEN=stand-in-not-a-token GITHUB_REPOSITORY_OWNER=someone sh $I/systools/libhost.sh ext-x-$KV $T/hd notes 2>&1); r=$?
 ok "...with it: to OWNER/rudolfos-library, the packages first, then their signed list" "$([ $r = 0 ] && echo 1)$(awk '/upload ext-x-.*nvx.rpk/{a=NR} /upload ext-x-.*index.txt/{b=NR} END{print (a&&b&&a<b)?1:0}' $T/gh.log)$(grep -q -- '--repo someone/rudolfos-library' $T/gh.log && echo 1)" "$o $(cat $T/gh.log)"
 ok "...and never prints the token" "$(has "$o" 'stand-in-not-a-token' | tr 01 10)" "$o"
-W=$R/.github/workflows/rudolf-release.yml
+W=$R/.github/workflows/rudolf-release2.yml
 ok "...the release workflow passes the release environment's LIBRARY_RELEASE_TOKEN only to that step" "$([ "$(grep -c 'secrets.LIBRARY_RELEASE_TOKEN' $W)" = 1 ] && grep -q 'LIB_TOKEN="$LIBRARY_RELEASE_TOKEN" sh iso/systools/libhost.sh' $W && echo 1)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

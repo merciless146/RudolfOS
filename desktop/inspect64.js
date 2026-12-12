@@ -6,9 +6,11 @@
      Chromium's private pipe (no debugging port; never the desktop's own page: that stays with the Developer Console).
    - Never in a Tor window or the encrypted setting's windows (an inspector fetches source maps and the like outside the page's
      own rules), never Guest's tabs or a network's sign-in window: refused here, in the shell (whose caps then have no "inspect")
-     and, for a Tor window's Chromium, in rudolf-launch.
-   - Lite (WebKit): its half is rudolf-webkit's (a later step); until then Lite's tabs say nothing of "inspect" in their caps, and
-     the menu has no Inspect there.
+     and, for a Tor window's Chromium, in rudolf-launch; Guest's tabs and the sign-in window's are refused by rudolf-webkit too.
+   - Lite (WebKit): rudolf-webkit (op "inspect") turns developer extras on for that tab's view alone, only then (off again when its
+     tools close; never the desktop's own page), and shows WebKit's Web Inspector in a window of its own, "Web Inspector — ADDRESS".
+     Lite has no Tor window of its own (a Tor window is Rudolf's Chromium on every engine) nor the encrypted setting's separate
+     windows (an account's encrypted websites are its tabs in the page, as Standard's in the page are).
    With the switch off, F12 and Ctrl+Shift+I in a website do nothing (the shell stops them before Chromium) and the menu has no
    Inspect. Only textContent and elements are made here (Part 1's Trusted Types). ===== */
 const INSP_KEY = 'bd164insp';

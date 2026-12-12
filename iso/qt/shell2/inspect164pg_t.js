@@ -1,7 +1,8 @@
 // 1.6.4 (docs/plan-1.6.4.md Part 6, item 2): Inspect in Oracle, the page's side (desktop/inspect64.js): Settings › Developer ›
 // "Developer tools for websites" (off by default, not shown to Guest), and with it on Inspect in the page's and a link's right-click
 // menu and F12 / Ctrl+Shift+I (the shell's tabev keys "insp") asking the shell for that tab (op inspect); never in a Tor window, for
-// Guest, or with an engine whose caps have no "inspect" (Lite until its half). rudolf-webkit's stand-in carries the shell's messages
+// Guest, or with an engine whose caps have no "inspect" (a Tor or encrypted window's shell); Lite's real rudolf-webkit offers it (its
+// half: iso/qt/host/inspect164_lite_t.py). rudolf-webkit's stand-in carries the shell's messages
 // (__rwkIn); the Chromium side, the shell and rudolf-launch, is iso/qt/host/inspect164_t.js.
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../../..'), WWW = path.join(ROOT, 'iso/www');
@@ -59,7 +60,10 @@ const hit = (pg, l) => pg.evaluate(l => { const e = [...document.querySelectorAl
   // a private window (not Guest's): yes
   await q("wins.slice().forEach(w=>w.close())"); await q(`browser('http://127.0.0.1:8621/page',{priv:1})`); await p.waitForTimeout(500); tid = await q("[...RT.keys()].pop()");
   ok('8. a private window: Inspect is there', has(await ctx(tid)));
-  // an engine that does not offer it (Lite until its half, and the Tor / encrypted shells): no item, the keys quiet
+  // Lite's own hello (rudolf-webkit's caps since its half): the same Inspect, the same op
+  await q("__rwkIn({rudolfShell:'hello',version:'webkit-1.5.8',caps:['tabs','dark','inspect']})"); await p.waitForTimeout(200); tid = await open();
+  ok('8b. Lite (rudolf-webkit\'s hello, "inspect" in its caps): Inspect in the menu, and F12 asks rudolf-webkit for that tab', has(await ctx(tid)) && JSON.stringify((await key(tid)).map(x => x.tid)) == JSON.stringify([tid]));
+  // an engine that does not offer it (the Tor / encrypted windows' shells): no item, the keys quiet
   await hello(['tabs', 'dark']); await p.waitForTimeout(200); tid = await open(); await q('__notes.length=0');
   ok('9. an engine without "inspect" in its caps: no Inspect, and the keys ask nothing, quietly', !has(await ctx(tid)) && (await key(tid)).length == 0 && (await q('__notes.length')) == 0);
   // Guest: never, and no switch

@@ -15,8 +15,8 @@ on:
     paths: ['.github/bring62-run.txt']
   pull_request:
     paths: ['iso/sys/root/usr/lib/rudolf/bringfiles.sh', 'iso/kconfig-required.txt', 'iso/sys/root/usr/lib/rudolf/install.sh', 'iso/sys/rudolf-drives.c', 'iso/sys/rudolfd-bring.inc',
-      'desktop/bring62.js', 'desktop/keep29.js', 'desktop/settings25.js', 'iso/qt/shell2/install163_t.js', 'iso/qt/host/bringfiles62_t.sh', 'iso/qt/host/bringhelper62_t.sh', 'iso/qt/host/crypthelper164_t.sh', 'iso/sys/rudolfd-crypt.inc', 'iso/qt/host/cryptwrite164_t.sh', 'iso/qt/host/cryptwrite164_q.sh', 'iso/sys/rudolf-drives-home.c', 'iso/sys/rudolf-unlock.c', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/layout.sh', 'iso/qt/host/unlock164_t.sh', 'iso/qt/host/unlock164_q.sh', 'iso/qt/host/initcrypt164_t.sh', 'iso/qt/host/dfwrap164_t.sh', 'iso/sys/root/usr/lib/rudolf/oscopy.sh', 'iso/qt/shell2/bring62_t.js', 'iso/qt/sb/bring62_q.py',
-      'iso/sys/rudolfd-fde.inc', 'iso/qt/host/fdereq164_t.sh', 'desktop/fde64.js', 'iso/qt/shell2/fde164pg_t.js', 'iso/sys/root/usr/lib/rudolf/espcheck', 'iso/sys/root/usr/lib/rudolf/bootfiles.sh', 'iso/sys/root/usr/lib/rudolf/besiderm.sh', 'iso/sys/rudolf-fmtcheck.h',
+      'desktop/bring62.js', 'desktop/keep29.js', 'desktop/settings25.js', 'iso/qt/shell2/install163_t.js', 'iso/qt/host/bringfiles62_t.sh', 'iso/qt/host/bringhelper62_t.sh', 'iso/qt/host/crypthelper164_t.sh', 'iso/sys/rudolfd-crypt.inc', 'iso/qt/host/cryptwrite164_t.sh', 'iso/qt/host/cryptwrite164_q.sh', 'iso/sys/rudolf-drives-home.c', 'iso/sys/rudolf-unlock.c', 'iso/initramfs/init', 'iso/sys/root/usr/lib/rudolf/layout.sh', 'iso/qt/host/unlock164_t.sh', 'iso/qt/host/unlock164_q.sh', 'iso/qt/host/initcrypt164_t.sh', 'iso/qt/host/dfwrap164_t.sh', 'iso/sys/root/usr/lib/rudolf/oscopy.sh', 'iso/qt/shell2/bring62_t.js', 'iso/qt/sb/bring62_q.py', 'iso/qt/host/tpmpin164_t.sh', 'iso/qt/host/tpmpin164_q.sh', 'iso/qt/sb/tpmext.c',
+      'iso/sys/rudolfd-fde.inc', 'iso/qt/host/fdereq164_t.sh', 'desktop/fde64.js', 'iso/qt/shell2/fde164pg_t.js', 'iso/qt/shell2/tpmpin164pg_t.js', 'desktop/oneapp59.js', 'iso/sys/root/usr/lib/rudolf/espcheck', 'iso/sys/root/usr/lib/rudolf/bootfiles.sh', 'iso/sys/root/usr/lib/rudolf/besiderm.sh', 'iso/sys/rudolf-fmtcheck.h',
       'iso/sys/root/usr/lib/rudolf/grow.sh', 'iso/sys/root/usr/lib/rudolf/besideinst.sh', 'iso/sys/root/usr/lib/rudolf/beside.sh', 'iso/sys/rudolfd.c', 'iso/qt/host/besidecrypt164_t.sh', 'iso/qt/host/besidecrypt164_q.sh',
       '.github/workflows/bring-check.yml']
 permissions: {contents: read}
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Tools, and cryptsetup's BitLocker test images
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ntfs-3g dosfstools e2fsprogs cryptsetup-bin busybox strace zlib1g-dev libssl-dev >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq ntfs-3g dosfstools e2fsprogs cryptsetup-bin busybox strace zlib1g-dev libssl-dev swtpm swtpm-tools tpm2-tools >/dev/null
           mkdir -p bitlk && curl -sSfL --retry 3 https://raw.githubusercontent.com/mbroz/cryptsetup/main/tests/bitlk-images.tar.xz | tar xJ -C bitlk && ls bitlk/bitlk-images | head -3 || echo "the BitLocker images could not be fetched"
       - name: bringfiles.sh (GNU tools)
         run: sudo env BITLK_IMAGES=$PWD/bitlk/bitlk-images sh iso/qt/host/bringfiles62_t.sh
@@ -55,6 +55,8 @@ jobs:
         run: sudo sh iso/qt/host/fdereq164_t.sh
       - name: Growing an encrypted RUDOLFDATA, and encryption beside another system -- the requests and the refusals (1.6.4 Part 5, items 1 and 3)
         run: sudo sh iso/qt/host/besidecrypt164_t.sh
+      - name: The TPM with a PIN -- the helper's modes and the TPM's side, against swtpm (1.6.4 Part 4, item 5)
+        run: sudo sh iso/qt/host/tpmpin164_t.sh
   cryptwrite-qemu:
     # (1.6.4 Part 5, item 4, step 2: crypt-make, crypt-resize after a grow, crypt-passphrase and crypt-test-recovery on a real
     #  device mapper, in a small guest of the runner's own kernel; the volume key in the kernel's keyring, as Part 4 opens it)
@@ -81,6 +83,20 @@ jobs:
           [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm || echo "no KVM: QEMU's own (slow)"
       - name: Full-disk encryption at install and at the start, in QEMU
         run: sudo env KV=$(uname -r) sh iso/qt/host/unlock164_q.sh
+  tpm-pin-qemu:
+    # (1.6.4 Part 4, item 5: the TPM with a PIN in a small guest of the runner's own kernel with swtpm as QEMU's TPM: set through
+    #  /dev/tpmrm0, the start-up's prompt typed into (a wrong PIN, the right one), the handover's key, PCR 7 changed falling back to
+    #  the passphrase and set again, the lockout)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 busybox-static cryptsetup-bin e2fsprogs zstd cpio swtpm swtpm-tools >/dev/null
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm || echo "no KVM: QEMU's own (slow)"
+      - name: The TPM with a PIN at the start, in QEMU with swtpm
+        run: sudo env KV=$(uname -r) sh iso/qt/host/tpmpin164_q.sh
   page:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -94,6 +110,8 @@ jobs:
         run: node iso/qt/shell2/install163_t.js
       - name: "Full-disk encryption's pages (1.6.4 Part 4): Encrypt the whole disk, the recovery key, Security › Drive encryption"
         run: node iso/qt/shell2/fde164pg_t.js
+      - name: "Security › Drive encryption's TPM and PIN (1.6.4 Part 4, item 5): Set a PIN…, its states, Stop using the PIN…"
+        run: node iso/qt/shell2/tpmpin164pg_t.js
   qemu:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04

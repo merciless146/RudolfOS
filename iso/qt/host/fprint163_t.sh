@@ -8,7 +8,8 @@
 # the disk); the prints encrypted under the account's key (unreadable once it signs out); a finger matched; another
 # account's finger refused; five fingers not recognised, then only the password; the first sign-in after a restart (and
 # after signing out) refusing a finger; Guest none; cancelling; removing fingers; an account removed taking its prints
-# with it; a release build of the helper ignoring the virtual reader.
+# with it; a release build of the helper ignoring the virtual reader; and (1.6.4 Part 3, item 0) the QEMU check's virtual
+# reader, the helper's test-only start option: refused unless the start-up asks, Secure Boot is off and QEMU's port is there.
 # Needs root (a loop device), gcc, libfprint-2-dev, node, python3.   sh fprint163_t.sh
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
 [ -z "$FP163_INNER" ] && exec env FP163_INNER=1 unshare -m sh "$0" "$@"
@@ -160,6 +161,45 @@ body "{\"n\":\"Ann\",\"p\":\"fp:$T1\"}"; o=$(api "POST desktop/admin <$T/b" "POS
 ok "...it allows once (desktop/admin), and never again" "$(has "$(echo "$o" | head -1)" '"message":"allowed"')$(has "$(echo "$o" | tail -1)" '403')" "$o"
 o=$(v 21 uAnnA1b2 admin); T1=$(echo "$o" | sed -n 's/.*"t":"\([0-9a-f]*\)".*/\1/p'); body "{\"n\":\"Bob\",\"p\":\"fp:$T1\"}"; o=$(api "POST desktop/admin <$T/b")
 ok "...not in another account's name" "$(has "$o" '403')" "$o"
+# ---- 1.6.4 Part 3, item 0: the QEMU check's virtual reader, a start option of the helper's (rudolf-fprint.c vr_*), here
+# with stand-ins for the kernel's command line, the Secure Boot variable and QEMU's virtio-serial port (fixtures/vport.py:
+# a raw pseudo-terminal, fed through a socket as QEMU's chardev is). The pictures go through the port, not FP_VIRTUAL_IMAGE.
+sed -i '/^FP_VIRTUAL_IMAGE=/d' $T/conf; V=$T/vp; mkdir -p $V; printf 'quiet loglevel=3 rudolf.slot=a\n' > $V/cmdline
+printf '\007\000\000\000\001' > $V/sb-on; printf '\007\000\000\000\000' > $V/sb-off
+cat >> $T/conf <<EOF
+RUDOLF_FP_CMDLINE=$V/cmdline
+RUDOLF_FP_SBVAR=$V/sb
+RUDOLF_FP_VPORTS=$V/vports
+RUDOLF_FP_DEV=$V/dev
+EOF
+hl() { cat /run/rudolf/health.log $T/health.log 2>/dev/null | grep -c "$1"; }
+dv() { rm -f $T/run/vreader-said; $T/root/fprint devices; }
+o=$(dv); ok "29. the start-up not asking (no rudolf.test.vfinger=1): no virtual reader, nothing said" "$(has "$o" '"readers":[]')$([ "$(hl 'virtual fingerprint reader')" = 0 ] && echo 1 || echo 0)" "$o"
+printf 'quiet rudolf.test.vfinger=1 loglevel=3\n' > $V/cmdline; cp $V/sb-on $V/sb
+o=$(dv); ok "...asked, with Secure Boot on: refused, and said in System health" "$(has "$o" '"readers":[]')$([ "$(hl 'but Secure Boot is on: refused')" = 1 ] && echo 1 || echo 0)" "$o"
+cp $V/sb-off $V/sb; o=$(dv); ok "...asked, Secure Boot off, no port for it: refused, and said" "$(has "$o" '"readers":[]')$([ "$(hl 'no port for it')" = 1 ] && echo 1 || echo 0)" "$o"
+python3 $HERE/fixtures/vport.py $V other.port > $V/vp.out 2>&1 & VPP=$!; PIDS="$PIDS $VPP"; w=0; while [ $w -lt 40 ] && ! grep -q ready $V/vp.out; do timeout 0.25 tail -f /dev/null; w=$((w+1)); done
+o=$(dv); ok "...a virtio port of another name: refused" "$(has "$o" '"readers":[]')" "$o"
+kill $VPP; wait $VPP 2>/dev/null; rm -rf $V/vports $V/dev; mkdir -p $V/vports/vport0p1 $V/dev; echo org.rudolfos.vfinger > $V/vports/vport0p1/name; : > $V/dev/vport0p1
+o=$(dv); ok "...the port's name right but not a character device: refused" "$(has "$o" '"readers":[]')" "$o"
+rm -rf $V/vports $V/dev; python3 $HERE/fixtures/vport.py $V > $V/vp.out 2>&1 & VPP=$!; PIDS="$PIDS $VPP"; w=0; while [ $w -lt 40 ] && ! grep -q ready $V/vp.out; do timeout 0.25 tail -f /dev/null; w=$((w+1)); done
+o=$(dv); ok "...asked, Secure Boot off, QEMU's port there: libfprint's virtual reader, and said once" "$(has "$o" '"driver":"virtual_image"')$([ "$(hl 'virtual fingerprint reader is on')" = 1 ] && echo 1 || echo 0)" "$o"
+o=$(env RUDOLF_FP_CMDLINE=$V/cmdline RUDOLF_FP_SBVAR=$V/sb-off RUDOLF_FP_VPORTS=$V/vports RUDOLF_FP_DEV=$V/dev $T/fprint-release devices)
+ok "...a release build: never from its environment (its own /proc/cmdline, efivars and /sys only)" "$(has "$o" '"readers":[]')" "$o"
+pf() { python3 $HERE/fixtures/vfinger.py $V/vhost.sock $1 ${2:-1} ${3:-0.6} 2>/dev/null & PIDS="$PIDS $!"; }
+vw() { w=0; while [ $w -lt 120 ]; do grep -q "^ready $1 [0-9]*\$" $T/run/vreader 2>/dev/null && return 0; timeout 0.25 tail -f /dev/null; w=$((w+1)); done; return 1; }
+vv() { rm -f $T/run/vreader; body "{\"acct\":\"$1\",\"for\":\"unlock\"}"; timeout 90 $T/api $T/ls.json $T/desk /run/rudolf $M/accounts $T/fpstate $T/run $T/etc $T/aumap "POST fp/verify <$T/b" > $T/vv 2>/dev/null & VVP=$!; }
+vv uBobC3d4; vw 0; r0=$?; pf 12; wait $VVP; o=$(cat $T/vv)
+ok "30. a finger over the port: Bob's left index finger, through the port to libfprint, matched" "$([ $r0 = 0 ] && echo 1 || echo 0)$(has "$o" '"ok":true,"acct":"uBobC3d4","n":"Bob","finger":"left-index"')$(grep -q '^ready 1 [0-9]*$' $T/run/vreader && echo 1 || echo 0)" "$o $(cat $T/run/vreader 2>&1)"
+pf 12; timeout 2 tail -f /dev/null; vv uBobC3d4; vw 0; r0=$?; pf 30; wait $VVP; o=$(cat $T/vv)
+ok "31. a picture waiting before the request (his own finger) is thrown away: the next one (another's) is what is read" "$([ $r0 = 0 ] && echo 1 || echo 0)$(has "$o" '403')" "$o $(cat $T/run/vreader 2>&1)"
+rm -f $T/run/vreader; body "{$B,\"finger\":\"right-index\",\"n\":\"Bob\",\"p\":\"bob-pass\"}"; timeout 120 $T/api $T/ls.json $T/desk /run/rudolf $M/accounts $T/fpstate $T/run $T/etc $T/aumap "POST fp/enroll <$T/b" > $T/ve 2>/dev/null & VEP=$!
+vw 0; r0=$?; pf 11 8 0.2; wait $VEP; o=$(cat $T/ve)
+ok "32. a finger added over the port: the reader's scans, each picture passed on" "$([ $r0 = 0 ] && echo 1 || echo 0)$(has "$o" '"ok":true,"finger":"right-index"')" "$o"
+body '{"n":"Bob","p":"bob-pass"}'; api "POST fp/password <$T/b" >/dev/null
+vv uBobC3d4; vw 0; r0=$?; pf 11; wait $VVP; o=$(cat $T/vv)
+ok "...and it unlocks him" "$([ $r0 = 0 ] && echo 1 || echo 0)$(has "$o" '"finger":"right-index"')" "$o"
+kill $VPP 2>/dev/null; wait $VPP 2>/dev/null; printf 'quiet\n' > $V/cmdline; echo "FP_VIRTUAL_IMAGE=$T/v.sock" >> $T/conf   # (the host's own reader again for the rest)
 # ---- an account removed: its prints with it
 o=$(api "gone uBobC3d4")
 ok "23. Ann's account removed: her prints removed with it (her folder locked or not)" "$(has "$o" 'gone 1')$([ ! -e $M/fprint/uAnnA1b2 ] && echo 1)$([ -d $M/fprint/uBobC3d4 ] && echo 1)" "$o $(ls -la $M/fprint)"

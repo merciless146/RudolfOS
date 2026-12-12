@@ -55,7 +55,7 @@ Agents' time costs money, Claude's especially; waiting must not spend it.
 
 ## Branches, pull requests and releases
 - Work on your own branch and open a pull request; **the owner merges**. Never push to `main`, never merge a PR.
-- Push to `main`, create releases, dispatch `rudolf-release.yml` or any workflow that publishes, or promote a beta to
+- Push to `main`, create releases, dispatch `rudolf-release2.yml` or any workflow that publishes, or promote a beta to
   stable **only when the owner asks** in the conversation. Check workflows may be run on your own branches.
 - PR titles and bodies start with `❇️ Approval/merge only.` Create PRs with the REST API:
   `gh api repos/merciless146/RudolfOS/pulls -f title=... -f head=BRANCH -f base=main -F body=@file --jq .html_url < /dev/null`
@@ -77,7 +77,7 @@ Agents' time costs money, Claude's especially; waiting must not spend it.
   into `main` behind its switch once it is sound. Mark WendigOS's work as such in its plan (docs/plan-3.0.md) and PR. No
   separate repository.
 - When a release is promoted to stable, it is published with the ISO, the boot files and the install guide
-  (INSTALL.TXT, README.TXT; `rudolf-release.yml` does this).
+  (INSTALL.TXT, README.TXT; `rudolf-release2.yml` does this).
 - **Recovery Mode always boots the official build's most recent stable version.**
 
 ## Before every PR

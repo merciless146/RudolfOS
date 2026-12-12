@@ -16,11 +16,13 @@ mo = re.findall(r'gcc [^\n]*-o usr/lib/rudolf/root/([\w-]+) "\$SYS/rudolf-\1\.c"
 mo = [m for m in mo if m != 'drives-home']
 ok('2. mkrootfs.sh and ci_release.sh build exactly those', mh and ch and sorted(mh.group(1).split() + mo) == sorted(H) == sorted(ch.group(1).split()), [mh and mh.group(1), mo, ch and ch.group(1), H])
 # (1.6.1 drives part 2: programs only a helper runs, never rudolf-rootd: drives-home, rudolfd's own functions for the accounts' folders)
-I = ['drives-home']; ci_i = re.search(r'^\s*RINNER="([\w -]*)"', ci, re.M)
-ok('2b. the programs only a helper runs (drives-home) are built by both too, root\'s 0700 beside the helpers, and are not among rudolf-rootd\'s helpers', ci_i and ci_i.group(1).split() == I and not set(I) & set(H)
+# (1.6.4 Part 4, item 5: disktpm, the start-up's rudolf-unlock.c built a second time for the TPM's PIN, run by drives-home only)
+I = ['drives-home', 'disktpm']; ci_i = re.search(r'^\s*RINNER="([\w -]*)"', ci, re.M)
+ok('2b. the programs only a helper runs (drives-home, disktpm) are built by both too, root\'s 0700 beside the helpers, and are not among rudolf-rootd\'s helpers', ci_i and ci_i.group(1).split() == I and not set(I) & set(H)
    and all(re.search(r'^gcc .*-o usr/lib/rudolf/root/' + i + r' .*&& chmod 700 usr/lib/rudolf/root/' + i + '$', mk, re.M) and f'-o "$B/root-{i}"' in ci for i in I), [ci_i and ci_i.group(1), H])
-bs = re.search(r'^BSRC=.*$', ci, re.M).group(0)
-ok('3. the base layer is rebuilt when any of their sources change (BSRC)', all(f'sys/{f}' in bs for f in ['rudolf-rootd.c', 'rudolf-root.h', 'rudolfd-root.inc', 'rudolfd-roothome.inc', 'rudolfd-rootpower.inc', 'rudolfd-rootnet.inc', 'rudolfd-rootdev.inc', 'rudolfd-rootother.inc', 'rudolfd-rootscreen.inc'] + [f'rudolf-{h}.c' for h in H + I]), bs[:200])
+bs = '\n'.join(re.findall(r'^BSRC=.*$', ci, re.M))   # (every BSRC line: 1.6.4's disktpm adds its source on a line of its own)
+ISRC = {'disktpm': 'rudolf-unlock.c'}   # (disktpm is the start-up's rudolf-unlock.c, built a second time)
+ok('3. the base layer is rebuilt when any of their sources change (BSRC)', all(f'sys/{f}' in bs for f in ['rudolf-rootd.c', 'rudolf-root.h', 'rudolfd-root.inc', 'rudolfd-roothome.inc', 'rudolfd-rootpower.inc', 'rudolfd-rootnet.inc', 'rudolfd-rootdev.inc', 'rudolfd-rootother.inc', 'rudolfd-rootscreen.inc'] + [ISRC.get(h, f'rudolf-{h}.c') for h in H + I]), bs[:200])
 hc = re.search(r'^\s*python3 systools/hardcheck.py .*$', ci, re.M).group(0)
 ok('4. their hardening flags are checked (hardcheck.py), and the release checks the modes in the base layer', '"$B/rudolf-rootd"' in hc and '"$B/root-$h"' in hc and '$RHELP $RINNER' in hc and '"0:0 700"' in ci and '-rwx------ root/root' in ci
    and re.search(r'for h in \$RHELP \$RINNER; do\n\s*for l in \$\(ldd "\$B/root-\$h"', ci) and re.search(r'for h in \$RHELP \$RINNER; do unsquashfs -lls', ci), hc[-200:])
@@ -100,13 +102,13 @@ for f in ('mkrootfs.sh', 'systools/ci_release.sh', 'sys/ui/build.sh'):
     for l in src.split('\n'):
         if l.lstrip().startswith('gcc'):
             asked.update('-l' + x for x in re.findall(r'(?:^|\s)-l([A-Za-z][A-Za-z0-9_]*)\b', l))
-apt = set(x for x in re.search(r'apt-get install -y -qq ([^\n]+)', open(f'{ISO}/../.github/workflows/rudolf-release.yml').read()).group(1).split() if '/' not in x)
+apt = set(x for x in re.search(r'apt-get install -y -qq ([^\n]+)', open(f'{ISO}/../.github/workflows/rudolf-release2.yml').read()).group(1).split() if '/' not in x)
 bad = [f'{k} is asked for and not in this test\'s table, so its package is not checked' for k in sorted(asked) if k not in DEPS]
 for k in sorted(DEPS):
     if k not in asked or not DEPS[k]: continue
     good, chain = installed(DEPS[k])
     if not good:
-        bad.append(f'{k} needs {DEPS[k]}' + (f' (through {" -> ".join(chain)})' if len(chain) > 1 else '') + ', which rudolf-release.yml does not install')
-ok('8. every pkg-config module and -l library mkrootfs.sh and ci_release.sh ask for is installed by rudolf-release.yml', not bad, '; '.join(bad))
+        bad.append(f'{k} needs {DEPS[k]}' + (f' (through {" -> ".join(chain)})' if len(chain) > 1 else '') + ', which rudolf-release2.yml does not install')
+ok('8. every pkg-config module and -l library mkrootfs.sh and ci_release.sh ask for is installed by rudolf-release2.yml', not bad, '; '.join(bad))
 shutil.rmtree(T)
 print(f'{sum(R)}/{len(R)} passed'); sys.exit(0 if all(R) else 1)

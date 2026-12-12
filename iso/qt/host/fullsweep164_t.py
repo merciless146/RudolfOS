@@ -1,5 +1,5 @@
 # Rudolf OS 1.6.4 (docs/plan-1.6.4.md Part 14, item 1): the full sweep (iso/systools/fullsweep.py, .github/workflows/
-# full-sweep.yml). Here, with no network: which of this tree's workflows it sweeps (never rudolf-release.yml or anything
+# full-sweep.yml). Here, with no network: which of this tree's workflows it sweeps (never rudolf-release2.yml or anything
 # whose token can write, never a job that would use a secret on a dispatch; every swept job with its timeout), the same
 # rules on made-up workflows, and start / report / tidy against a stand-in GitHub (recorded calls, made-up runs and jobs).
 #   python3 fullsweep164_t.py
@@ -15,7 +15,7 @@ def ok(n, c, d=''):
 # ---- 1. this tree's workflows
 ws = fs.classify(); by = {w['file']: w for w in ws}
 sw = [w for w in ws if w['swept']]
-ok('1a. rudolf-release.yml is never swept', not by['rudolf-release.yml']['swept'], by['rudolf-release.yml'])
+ok('1a. rudolf-release2.yml is never swept', not by['rudolf-release2.yml']['swept'], by['rudolf-release2.yml'])
 ok('1b. nor the sweep itself', not by['full-sweep.yml']['swept'])
 pub = [f for f in by if f in ('blitzen-model.yml', 'blitzen-windows.yml', 'extensions.yml', 'disc-whole.yml', 'sb-parts.yml',
                               'test-kernel.yml', 'system-reports.yml', 'security-check.yml') and by[f]['swept']]
@@ -59,13 +59,13 @@ wf('pathname.yml', "name: Path\non: {workflow_dispatch: {}, push: {paths: ['iso/
 wf('nodispatch.yml', "name: Push only\non: [push]\npermissions: {contents: read}\n" + JOB)
 wf('input.yml', "name: Input\non:\n  workflow_dispatch:\n    inputs:\n      v: {required: true}\npermissions: {contents: read}\n" + JOB)
 wf('inputdef.yml', "name: Input with default\non:\n  workflow_dispatch:\n    inputs:\n      v: {required: true, default: '1'}\npermissions: {contents: read}\n" + JOB)
-wf('rudolf-release.yml', "name: Release\non: [workflow_dispatch]\npermissions: {contents: read}\n" + JOB)
+wf('rudolf-release2.yml', "name: Release\non: [workflow_dispatch]\npermissions: {contents: read}\n" + JOB)
 wf('weight-bench.yml', "name: Bench\non: [workflow_dispatch]\npermissions: {contents: read}\n" + JOB)
 wf('broken.yml', "name: [unclosed\n")
 c = {w['file']: w for w in fs.classify(W)}
 exp = {'good.yml': True, 'nobody.yml': False, 'writer.yml': False, 'writeall.yml': False, 'jobwrite.yml': False,
        'secret.yml': False, 'envjob.yml': False, 'pushsecret.yml': True, 'topsecret.yml': False, 'pathname.yml': True,
-       'nodispatch.yml': False, 'input.yml': False, 'inputdef.yml': True, 'rudolf-release.yml': False,
+       'nodispatch.yml': False, 'input.yml': False, 'inputdef.yml': True, 'rudolf-release2.yml': False,
        'weight-bench.yml': False, 'broken.yml': False}
 wrong = {f: (c[f]['swept'], c[f]['reason']) for f, v in exp.items() if c[f]['swept'] != v}
 ok('2a. swept only: read-only token, no secret on a dispatch, dispatchable, inputs defaulted; never a release or a benchmark', not wrong, wrong)
@@ -121,7 +121,7 @@ ok('3a. the branch is full-sweep-DATE-TIME-SHA12, made at the commit', b == 'ful
 disp = sorted(p.split('/')[-2] for m, p, _ in f.calls if p.endswith('/dispatches'))
 ok('3b. every swept workflow dispatched on that branch, and nothing else', disp == SW and
    all(body == {'ref': b} for m, p, body in f.calls if p.endswith('/dispatches')), disp)
-ok('3c. rudolf-release.yml is never dispatched', not any('rudolf-release' in p for m, p, _ in f.calls))
+ok('3c. rudolf-release2.yml is never dispatched', not any('rudolf-release' in p for m, p, _ in f.calls))
 ok('3d. only the branch and the dispatches are written: no other call that changes anything',
    all(m == 'GET' or p.endswith('/dispatches') or p.endswith('/git/refs') for m, p, _ in f.calls), f.calls)
 f2 = Fake(refs=['full-sweep-20261212-0737-aaaaaaaaaaaa'])
@@ -161,7 +161,7 @@ ok('4e. counts, verdict red, not final while one runs', rep['counts'] == {'passe
 md = fs.markdown(rep)
 ok('4f. the summary: counts, the red line, the failures\' table with their steps (a | kept in its cell), the left-out ones with why',
    '1 passed, 2 failed, 1 still running' in md and '**Red:**' in md and 'the pictures \\| Chromium' in md and
-   '`rudolf-release.yml`: publishes the releases' in md and '### Still running' in md, md)
+   '`rudolf-release2.yml`: publishes the releases' in md and '### Still running' in md, md)
 green = fs.report(Fake([run(i, w, 'completed', 'success') for i, w in enumerate(SW, 10)]), b, W)
 ok('4g. every check passed: green and final, "a beta may be built from this commit"', green['verdict'] == 'green' and
    green['final'] and 'a beta may be built from this commit' in fs.markdown(green), green['counts'])
@@ -177,7 +177,7 @@ runs = [run(21, 'good.yml', 'queued', br='main', ev='push', sha=O, at=old),     
         run(23, 'pathname.yml', 'queued', br='feat', ev='pull_request', sha=O, at=old),  # the PR moved on: cancelled
         run(24, 'pathname.yml', 'queued', br='gone', ev='push', sha=O, at=old),       # branch deleted: cancelled
         run(25, 'good.yml', 'queued', br='main', ev='push', sha=O, at=young),         # waited under an hour: kept
-        run(26, 'rudolf-release.yml', 'queued', br='main', ev='workflow_dispatch', sha=O, at=old),  # never touched
+        run(26, 'rudolf-release2.yml', 'queued', br='main', ev='workflow_dispatch', sha=O, at=old),  # never touched
         run(27, 'good.yml', 'queued', br='main', ev='schedule', sha=O, at=old),       # a scheduled run: not ours
         run(28, 'good.yml', 'queued', br='feat', ev='pull_request', sha=O, at=old, repo='fork/r'),  # a fork's: never
         run(29, 'good.yml', 'in_progress', br='main', ev='push', sha=O, at=old)]      # running: never cancelled
