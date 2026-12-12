@@ -6,6 +6,7 @@
  *   rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]
  *   rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --grow N:LAST --guid GUID [--dry-run]     (1.6.4)
  *   rudolf-gptadd DISK --tell N                                                                (1.6.4)
+ *   rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --shrink N:LAST --guid GUID --keep FSLAST [--dry-run]   (1.6.4)
  *
  * HDR_CRC:ENTRIES_CRC is the table as the plan read it (rudolf-gpt list's "table" line): if the drive's table is not that
  * table now, byte for byte as far as its checksums tell, nothing is written. KIND is esp (an EFI system partition) or linux
@@ -37,6 +38,13 @@
  * has in the table (BLKPG_RESIZE_PARTITION, while it is mounted), for RUDOLFDATA only, and writes nothing. grow.sh used
  * partx -u for it, which Rudolf OS's base layer does not have: every online grow stopped after its table (exit 8), and the
  * file system was never grown. Prints: told N FIRST LAST.
+ * 1.6.4 (docs/plan-1.6.4.md Part 5, item 2): --shrink N:LAST --guid GUID --keep FSLAST moves the end of RUDOLFDATA, and
+ * nothing else, back to LAST: the same entry as --grow (named RUDOLFDATA, the Linux kind, its unique GUID the one recorded at
+ * install), only earlier (never larger), ending on a whole MiB, and never before FSLAST, the last sector its file system (and,
+ * encrypted, the volume's header in front of it) still uses after it was made smaller: the caller (shrink.sh, from Recovery
+ * mode's start-up, with the file system unmounted) shrinks the file system first and says where it ends, so the table never
+ * cuts into it. Its start is never moved; the space after LAST becomes free. Used alone, opened without O_EXCL (an encrypted
+ * RUDOLFDATA's mapping still holds the partition then; nothing has it mounted). Prints: shrunk N OLD_LAST NEW_LAST.
  * Prints, for each partition added: added N FIRST LAST KIND PARTGUID   (or with --dry-run: would-add ..., nothing written);
  * for each taken out: removed N NAME.
  * Exit: 0 done; 2 usage; 3 the table cannot be trusted or is not the one expected; 4 a partition that cannot go there;
@@ -124,7 +132,8 @@ struct add { uint64_t a, b; const unsigned char *type; const char *kind; char na
 int main(int argc, char **argv)
 {
 	const char *dev = NULL, *expect = NULL, *gguid = NULL; struct add ad[3]; int na = 0, dry = 0; unsigned rmv[3]; int nr = 0;
-	unsigned gn = 0; uint64_t glast = 0;   /* (--grow) */
+	unsigned gn = 0; uint64_t glast = 0;   /* (--grow; --shrink: the same entry, gsh set) */
+	int gsh = 0; uint64_t keep = 0; int haskeep = 0;   /* (--shrink, --keep) */
 	unsigned tn = 0;   /* (--tell) */
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--expect") && i + 1 < argc) expect = argv[++i];
@@ -146,6 +155,11 @@ int main(int argc, char **argv)
 		} else if (!strcmp(argv[i], "--grow") && i + 1 < argc) {
 			unsigned long long l; int used = 0; if (gn || sscanf(argv[++i], "%u:%llu%n", &gn, &l, &used) != 2 || argv[i][used] || !gn || gn > 128) return no(2, "--grow N:LAST, once");
 			glast = l;
+		} else if (!strcmp(argv[i], "--shrink") && i + 1 < argc) {
+			unsigned long long l; int used = 0; if (gn || sscanf(argv[++i], "%u:%llu%n", &gn, &l, &used) != 2 || argv[i][used] || !gn || gn > 128) return no(2, "--shrink N:LAST, once");
+			glast = l; gsh = 1;
+		} else if (!strcmp(argv[i], "--keep") && i + 1 < argc) {
+			char *e2; unsigned long long v = strtoull(argv[++i], &e2, 10); if (haskeep || *e2 || !argv[i][0]) return no(2, "--keep FSLAST, once"); keep = v; haskeep = 1;
 		} else if (!strcmp(argv[i], "--guid") && i + 1 < argc) gguid = argv[++i];
 		else if (!strcmp(argv[i], "--tell") && i + 1 < argc) { char *e2; unsigned long v = strtoul(argv[++i], &e2, 10); if (tn || *e2 || !v || v > 128) return no(2, "--tell N, once"); tn = (unsigned)v; }
 		else if (!dev && argv[i][0] != '-') dev = argv[i];
@@ -153,15 +167,16 @@ int main(int argc, char **argv)
 	}
 	unsigned eh = 0, ee = 0;
 	if (tn && (na || nr || gn || gguid || expect || dry)) return no(2, "--tell N, alone");
-	if (gn && (na || nr || !gguid || strlen(gguid) != 36)) return no(2, "--grow N:LAST --guid GUID, alone (no --add or --remove with it)");
-	if (!gn && gguid) return no(2, "--guid goes with --grow");
+	if (gn && (na || nr || !gguid || strlen(gguid) != 36)) return no(2, gsh ? "--shrink N:LAST --guid GUID --keep FSLAST, alone (no --add or --remove with it)" : "--grow N:LAST --guid GUID, alone (no --add or --remove with it)");
+	if (!gn && gguid) return no(2, "--guid goes with --grow or --shrink");
+	if (gsh != haskeep) return no(2, "--keep FSLAST goes with --shrink, and --shrink needs it");
 	if (!dev || (!tn && ((!na && !nr && !gn) || !expect)) || (!tn && sscanf(expect, "%8x:%8x", &eh, &ee) != 2)) return no(2, "usage: rudolf-gptadd DISK --expect HDR_CRC:ENTRIES_CRC --add FIRST:LAST:KIND:NAME [--add ...] [--dry-run]");
 
 	struct stat st; if (stat(dev, &st)) { printf("refused %s: %s\nNothing was written.\n", dev, strerror(errno)); return 2; }
 	if (!S_ISBLK(st.st_mode) && !S_ISREG(st.st_mode)) return no(2, "not a drive or a drive's image");
 	if (tn && !S_ISBLK(st.st_mode)) return no(2, "--tell is for a drive: a drive's image has no partitions in the kernel");
 	if (tn) dry = 1;   /* (--tell writes nothing: the drive opened read-only) */
-	fd = open(dev, (dry ? O_RDONLY : O_RDWR) | O_CLOEXEC | (S_ISBLK(st.st_mode) && !dry && !gn ? O_EXCL : 0));   /* (--grow: RUDOLFDATA is mounted) */
+	fd = open(dev, (dry ? O_RDONLY : O_RDWR) | O_CLOEXEC | (S_ISBLK(st.st_mode) && !dry && !gn ? O_EXCL : 0));   /* (--grow: RUDOLFDATA is mounted; --shrink: its mapping holds it) */
 	if (fd < 0) { printf("refused %s: %s%s\nNothing was written.\n", dev, strerror(errno), errno == EBUSY ? " (a partition on it is in use)" : ""); return 3; }
 	uint64_t bytes = 0;
 	if (S_ISBLK(st.st_mode)) { int s = 0; if (!ioctl(fd, BLKSSZGET, &s) && s >= 512 && s <= 4096) ss = (uint32_t)s; if (ioctl(fd, BLKGETSIZE64, &bytes)) bytes = 0; }
@@ -198,10 +213,20 @@ int main(int argc, char **argv)
 		if (gn > t.np) return no(4, "there is no such partition entry");
 		const unsigned char *e = t.e + (size_t)(gn - 1) * t.es; char nm[40] = "", g[40]; size_t k = 0;
 		for (size_t c = 0; c + 1 < 72 && k + 1 < sizeof nm; c += 2) { if (!e[56 + c] && !e[57 + c]) break; nm[k++] = e[57 + c] ? '?' : (char)e[56 + c]; } nm[k] = 0;
-		if (memcmp(e, T_LINUX, 16) || strcmp(nm, "RUDOLFDATA")) { snprintf(w, sizeof w, "partition %u is not RUDOLFDATA (a Linux file system named RUDOLFDATA): only it is ever grown", gn); return no(4, w); }
+		if (memcmp(e, T_LINUX, 16) || strcmp(nm, "RUDOLFDATA")) { snprintf(w, sizeof w, "partition %u is not RUDOLFDATA (a Linux file system named RUDOLFDATA): only it is ever %s", gn, gsh ? "made smaller" : "grown"); return no(4, w); }
 		snprintf(g, sizeof g, "%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X", le32(e + 16), le16(e + 20), le16(e + 22), e[24], e[25], e[26], e[27], e[28], e[29], e[30], e[31]);
 		if (strcasecmp(g, gguid)) { snprintf(w, sizeof w, "partition %u is a RUDOLFDATA, but not the one recorded when Rudolf OS was installed (%s, not %.36s)", gn, g, gguid); return no(4, w); }
 		gold = le64(e + 40);
+		if (gsh) {   /* (--shrink: earlier, on a whole MiB, never before the file system's last sector, never its start) */
+			uint64_t ga = le64(e + 32);
+			if (glast >= gold) return no(4, "a partition is only made smaller here, never larger (that is --grow)");
+			if ((glast + 1) % al0) return no(4, "the new end is not on a whole MiB");
+			if (glast < ga || keep < ga) return no(4, "the new end lies before the partition's start");
+			if (keep > gold) return no(4, "the file system's last sector (--keep) lies outside the partition");
+			if (glast < keep) { snprintf(w, sizeof w, "the new end (%llu) would cut into the file system, which ends at %llu", (unsigned long long)glast, (unsigned long long)keep); return no(4, w); }
+			printf("%s %u %llu %llu\n", dry ? "would-shrink" : "planned-shrink", gn, (unsigned long long)gold, (unsigned long long)glast);
+			goto planned;
+		}
 		if (glast <= gold) return no(4, "a partition is only grown here, never made smaller (that is done from Recovery)");
 		if ((glast + 1) % al0) return no(4, "the new end is not on a whole MiB");
 		if (glast > t.lu) { snprintf(w, sizeof w, "the new end (%llu) lies outside the drive's usable space (to %llu)", (unsigned long long)glast, (unsigned long long)t.lu); return no(4, w); }
@@ -210,6 +235,7 @@ int main(int argc, char **argv)
 			if (gold + 1 <= le64(f + 40) && le64(f + 32) <= glast) { snprintf(w, sizeof w, "the space it would grow into is not free: partition %u lies there", j + 1); return no(4, w); } }
 		printf("%s %u %llu %llu\n", dry ? "would-grow" : "planned-grow", gn, (unsigned long long)gold, (unsigned long long)glast);
 	}
+	planned:;
 	/* where each goes: whole MiB, inside the usable area, over nothing, into the lowest empty entries */
 	uint64_t al = 1048576 / ss; static const unsigned char z[16]; uint32_t next = 0;
 	for (int i = 0; i < na; i++) {
@@ -263,7 +289,7 @@ int main(int argc, char **argv)
 		printf("added %u %llu %llu %s %s\n", x->slot + 1, (unsigned long long)x->a, (unsigned long long)x->b, x->kind, g);
 	}
 	for (int i = 0; i < nr; i++) printf("removed %u %s\n", rmv[i], rname[i]);
-	if (gn) printf("grown %u %llu %llu\n", gn, (unsigned long long)gold, (unsigned long long)glast);
+	if (gn) printf("%s %u %llu %llu\n", gsh ? "shrunk" : "grown", gn, (unsigned long long)gold, (unsigned long long)glast);
 	printf("table %08x %08x\n", le32(nh + 16), npc);
 	close(fd); return 0;
 }

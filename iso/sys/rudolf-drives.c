@@ -82,6 +82,10 @@
  *                                     table's entry by its recorded GUID, the kernel told, the file system online); 1.6.4 Part 5,
  *                                     item 1: an encrypted one with its passphrase or recovery key on standard input (grow.sh's
  *                                     first read, handed on to the encryption helper's crypt-resize; never an argument)
+ *   drives shrink-plan | shrink-ask GB | shrink-cancel   1.6.4 (docs/plan-1.6.4.md Part 5, item 2; shrink.sh): Make Rudolf OS
+ *                                     smaller. The plan (what its files use, the smallest and largest size, Recovery mode or
+ *                                     not, a request waiting); the request (Recovery mode only: shrink.sh checks the start-up's
+ *                                     options itself), carried out at the next start in Recovery mode by the start-up; its cancel
  *   drives beside-install-encrypt DISK [GB]   1.6.4 (Part 5, item 3): Install beside with RUDOLFDATA encrypted (install.sh beside
  *                                     --encrypt), the passphrase on standard input
  * (the home-* actions: ACCT is checked here, then rudolfd's own functions do the work, built as drives-home:
@@ -691,6 +695,14 @@ int main(int argc, char **argv)
 		if (n != 1 || (strcmp(a[0], "max") && (!*a[0] || *a[0] == '0' || strlen(a[0]) > 5 || strspn(a[0], "0123456789") != strlen(a[0])))) return refuse("a size that is not a whole number of GB or max", n ? a[0] : "");
 		rr_health("disk", "Make Rudolf OS larger: its partition is being grown (%s)", !strcmp(a[0], "max") ? "into all the free space after it" : a[0]);
 		char *s[] = { "apply", a[0], NULL }; return run_script("grow.sh", s, NULL);
+	}
+	/* 1.6.4 (docs/plan-1.6.4.md Part 5, item 2): Make Rudolf OS smaller (shrink.sh). Nothing is made smaller here: the request is
+	   written for the next start in Recovery mode, whose start-up does it with RUDOLFDATA unmounted */
+	if (!strcmp(op, "shrink-plan") || !strcmp(op, "shrink-cancel")) { if (n) return refuse("arguments for the plan or the cancel", a[0]); char *s[] = { !strcmp(op, "shrink-plan") ? "plan" : "cancel", NULL }; return run_script("shrink.sh", s, NULL); }
+	if (!strcmp(op, "shrink-ask")) {
+		if (n != 1 || !*a[0] || *a[0] == '0' || strlen(a[0]) > 5 || strspn(a[0], "0123456789") != strlen(a[0])) return refuse("a size that is not a whole number of GB", n ? a[0] : "");
+		rr_health("disk", "Make Rudolf OS smaller: asked, to %s GB, at the next start in Recovery mode", a[0]);
+		char *s[] = { "ask", a[0], NULL }; return run_script("shrink.sh", s, NULL);
 	}
 	/* 1.6.4 (docs/plan-1.6.4.md Part 4, step 2): the encryption helper's modes rudolfd asks for; drives-home (rudolfd-crypt.inc)
 	   checks the partition again (the installer's record, or the one under /persist's mapping) and reads the key itself */
