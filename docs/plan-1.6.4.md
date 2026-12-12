@@ -616,7 +616,7 @@ never another system's, never Windows' recovery partition, and it never moves a 
   The space freed lands after Rudolf OS's partition. As in 1.6.3 Part 12, Windows' Extend Volume reaches it only when
   nothing lies between, which is rarely so. **Not this part's first step:** growing and encryption come first, and shrinking
   follows once they have had a release.
-  **Built (2026-12-12, the scheduled task's track G; branch `shrink164`, PR @PR@), its gate open: the beta `r2026121200` carries
+  **Built (2026-12-12, the scheduled task's track G; branch `shrink164`, PR #1276), its gate open: the beta `r2026121200` carries
   items 1 and 3 and Part 4.** How "from Recovery" is done: ext4 cannot be made smaller mounted, and Recovery mode runs the
   installed system from RUDOLFDATA, so the running system only asks, and the start-up does it.
   - **The request:** in Recovery mode only (the start-up's options), Settings › Storage and backup's *Make Rudolf OS smaller…*
@@ -648,7 +648,7 @@ never another system's, never Windows' recovery partition, and it never moves a 
     file system clean and every file there; `rudolf-gptadd --shrink`'s own refusals); `iso/qt/host/shrink164_q.sh` 9/9 (QEMU, on the release r2026121200's own kernel,
     the start-up's own lines with BusyBox, the real rudolf-verity, a real dm-verity base layer signed by a throwaway key, a plain
     and an encrypted RUDOLFDATA: done, the table, the file system and the volume; a changed base layer never used; a normal
-    start dropping the request; too small a size); `iso/qt/shell2/shrink64_t.js` 11/11, `admincheck163_t.sh` 24 to 29 (rudolfd's own requests: Recovery mode only, an administrator always, the sizes) and `shrink64_t.js` (Chromium: nothing outside Recovery mode,
+    start dropping the request; too small a size); `admincheck163_t.sh` 24 to 29 (rudolfd's own requests: Recovery mode only, an administrator always, the sizes); `iso/qt/shell2/shrink64_t.js` 11/11 (Chromium: nothing outside Recovery mode,
     the row, the window, the warning, the request, a refusal, a request waiting and its cancel). In gpt-check.yml, bring-check.yml
     (job shrink-qemu) and setuprun63-check.yml.
   - **The owner's, with the owner present (AGENTS.md: Recovery is tested only so):** on the Dell or the Asus beside Windows, in a
