@@ -14,6 +14,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A Windows program listening on every address stays unreachable from the network (the penetration test's W-2)**,
+  proved by a new host test: a stand-in for `wineserver64` (which held UDP `0.0.0.0:7819` on the ThinkPad) binds UDP and TCP
+  on 0.0.0.0 and [::] on 7819 and every port the firewall's feature chains use, and peers on the home network, this
+  computer's hotspot and a cellular link send to each, with remote access, the hotspot, a hosted LAN game and
+  WS-Discovery's window each off, on alone, all on, and off again. Only what a chain means to let in arrived (that feature's
+  own port, protocol and peers; DHCP's and multicast DNS's answers on theirs); with the firewall off, everything did. The
+  firewall's rules needed no change (`iso/qt/host/winelisten164_t.sh`, in the printer discovery check).
 - **The website data key's QEMU check passes again (16/16; the penetration test's W-1)**, and nothing in Rudolf OS was wrong:
   the key sealed to the TPM, cookies kept under it and read back after a restart, and dropped when Secure Boot's keys change,
   all behave on 1.6.4. The check read rudolfd's token from the desktop's page with a busybox `sed` pattern starting with `.*`
