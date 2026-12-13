@@ -14,6 +14,17 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **File Explorer's requests are done as your own account's Linux user, never as root (Part 20, item 2's core).** Each of
+  rudolfd's file requests (`fs/list`, `read`, `write`, `mkdir`, `delete`, `copy`, `move`, `tree`, `hash`, `search`) is done by
+  a child that has become the signed-in account's user (its groups, then no way back to root), so each file's own
+  permissions decide, as in any file manager. The account's home is read and written; `/usr`, `/etc`, `/opt` and Debian's are
+  read only; drives, network shares and the shared folders as before. rudolfd's token and state, `/persist/etc`, the keyring and
+  the keys, `/etc`'s secrets and the X cookie are never listed or read, by name, link or `..`, and nothing hidden is. An
+  administrator may read another account's folder only after the administrator prompt, read only, as that account's user, and
+  never while it is locked; standard accounts and Guest never. New: `GET fs/places` (This computer's places) and `POST
+  fs/release` (another account's folder closed with its window). FAT, exFAT and NTFS drives are mounted for the rudolf group
+  (every account's user), writable as before; Emu's Games folder is that group's too. Tests: `fsuser164_t.sh` (29 cases:
+  administrator, standard, Guest, nobody; a locked encrypted folder), `confine161_t.sh` 13b (the narrow confinement on).
 - **The website data key's QEMU check passes again (16/16; the penetration test's W-1)**, and nothing in Rudolf OS was wrong:
   the key sealed to the TPM, cookies kept under it and read back after a restart, and dropped when Secure Boot's keys change,
   all behave on 1.6.4. The check read rudolfd's token from the desktop's page with a busybox `sed` pattern starting with `.*`
