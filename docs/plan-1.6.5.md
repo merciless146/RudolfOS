@@ -1,7 +1,7 @@
 # Rudolf OS 1.6.5: started with what 1.6.4's security hardening left for later
 
 1.6.5 follows 1.6.4. This plan was started on 2026-12-06 with the two items the owner moved past 1.6.4 when deciding the
-security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 4 and 11 to 14; Parts 8 and 20 to 23 before its renumbering of 2026-12-07). Part 4 (performance limits with Secure Boot off) was added the same day; Part 6 (a faster X11 desktop) on 2026-12-10; Part 7 (the Command Prompt's settings commands) on 2026-12-11; Part 8 (the Chromium and Lite desktops' window manager without root) on 2026-12-12. The rest of 1.6.5 is still to be written.
+security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 4 and 11 to 14; Parts 8 and 20 to 23 before its renumbering of 2026-12-07). Part 4 (performance limits with Secure Boot off) was added the same day; Part 6 (a faster X11 desktop) on 2026-12-10; Part 7 (the Command Prompt's settings commands) on 2026-12-11; Part 8 (the Chromium and Lite desktops' window manager without root) on 2026-12-12; Part 9 (the first-time setup) on 2026-12-13. The rest of 1.6.5 is still to be written.
 
 ## Parts
 A part's numbered bullet points are its **items**: a reference reads "Part 1, item 2" (AGENTS.md, Terms).
@@ -197,4 +197,51 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
 - **Order:** item 1 and its tests, measured; then item 2; item 3's investigation in parallel, built only after its write-up.
 - **Not this part:** a display manager (GDM, LightDM, SDDM: Rudolf keeps its own sign-in in rudolfd); several accounts signed in
   at once; Wayland (WendigOS's).
+
+### Part 9. The first-time setup brought up to date (the owner, 2026-12-13: "Include the above items into 1.6.5's plan")
+- **Today** (`desktop/a11y25.js`, `firstRun`, the page's: it runs in Chromium mode on a new computer, before an engine is chosen):
+  five steps, Welcome (language, keyboard), Make it comfortable (larger text, screen reader, high contrast), Create your account
+  (the first account, an administrator; name, password at least **4** characters, confirmed), Privacy (text only), All set; the
+  place kept across a restart (bd95oobe; the password never). A live start asks after sign-in whether to install (1.6.3).
+- **The rule for this part:** every step below except item 1 can be skipped, and the setup stays about a minute or two for someone
+  who skips them; the place is kept across a restart as now (nothing secret kept); each new step in the wizard's languages
+  (I18N_ROWS); the steps' looks as the wizard's are, and Native and Lite show the same pages wherever they show the wizard.
+1. **A stronger password (Claude: the account's file key is made from it).** At least 8 characters (as Part 4's and the install
+   beside's passphrases already are), a plain strength hint under the box (length and variety, no outside list sent anywhere),
+   and one line on what a forgotten password means for the account's encrypted files and what gets them back (the account's
+   recovery, as Part 8 of 1.6.4 left it). Existing accounts are not made to change theirs; Settings' Change password follows the
+   same rule.
+2. **Protect your account (Claude: the checks; the page by Freebuff, reviewed):** one skippable step offering two-step sign-in
+   (TOTP), a security key and a fingerprint (1.6.4 Parts 3 and 7), each only when the computer has what it needs (a reader, a
+   key plugged in), each set up by the same code as Settings' (the administrator prompt not needed: the account is being made).
+3. **A daily account (Claude: accounts; the page Freebuff's):** offer to make a second, standard account for everyday use, as
+   other systems advise ("Use an administrator only for changes"): its name and password, skippable; it signs in first when made.
+4. **Installing, with encryption and dual boot (Claude: the install's requests; the page Freebuff's):** the live start's "install
+   or keep on the stick" question carries *Encrypt the whole disk* (1.6.4 Part 4, off by default, its recovery key shown once and
+   typed back) and *Install beside Windows* (1.6.4 Part 5) when a Windows partition is found, each explained in plain words, the
+   same flows as Settings › Update & recovery (no second copy of them).
+5. **Network (Freebuff; the request exists):** Wi-Fi (the networks, a password, hidden networks), a wired connection shown as
+   connected, and "Connected, no internet" (1.6.4 Part 16) where it is; skippable.
+6. **Time zone and clock (Freebuff):** guessed from the network when one is there (the same lookup Settings › Time uses), else from
+   the language; confirmed in one line, changeable from a list.
+7. **Updates (Claude: the channel and its signature checks unchanged; the page Freebuff's):** stable by default, beta as a choice
+   with one line on what it means, automatic security updates on (as Settings has them).
+8. **Privacy as choices (Freebuff, after 1.6.4 Part 17's settings page):** Oracle's fingerprinting protection (Standard, Strict,
+   Off; Standard by default), the ad blocker (on by default), and a line that each account's websites are kept encrypted; the
+   paragraph on what Rudolf OS sends (nothing unless something online is used) kept.
+9. **The desktop that fits the computer (Freebuff):** with 4 GB of memory or less, the native desktop suggested (measured 2026-12-12:
+   about 490 MiB at idle against about 670 for Chromium mode and Lite); the choice saved as Settings' engine choice is, with its
+   fall-back to Chromium if the engine does not come up.
+10. **Bring your files from Windows (Freebuff; Claude reviews: BitLocker):** when a Windows partition is found, offered once, the same
+    flow as today's (BitLocker with the recovery key, read only), into the account's folders (1.6.4 Part 20's home).
+11. **A sound check (Freebuff):** a test sound and "Did you hear it?", Yes or No; No opens 1.6.4 Part 19's checks (the output
+    chosen, the card, Task Manager's sound restart) and notes it in the system report.
+- **Tests:** the wizard through every step on all three engines (each skipped and each taken; resumed after a restart at each step;
+  nothing secret kept in bd95oobe), the password rule (7 refused, 8 kept; the hint), each optional protection set up with the
+  stand-ins 1.6.4 uses (a TOTP code, CanoKey, libfprint's virtual reader), the daily account made standard, the install question
+  with encryption and beside in QEMU, the network step with a stand-in Wi-Fi and with no internet, each language's new rows.
+- **Owner's checklist:** a fresh install on the Dell or the Vivobook through every step (each skipped once and taken once); a
+  computer with 4 GB; a dual-boot computer (beside and Bring your files); the setup's time with everything skipped.
+- **Who:** Claude for items 1 to 4 and 7's checks (the password and file key, the protections, accounts, the install's requests,
+  the update channel); Freebuff for the pages of items 2 to 11 once Claude's halves are merged, with Claude's review.
 
