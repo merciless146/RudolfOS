@@ -198,7 +198,7 @@ try:
         saver = "!!document.getElementById('saver')"; lock = "!!document.getElementById('lockov')"
         foc = "(document.activeElement||{}).className=='lkp'"
         if wait_for(js, f"{saver}||{lock}", 2, 0.5) is not True:
-            return True                       # nothing asleep: no saver, no lock screen
+            out('awake: nothing asleep, so the wake path did not run'); return False
         for _ in range(5):                    # the saver ignores keys for its first 600 ms
             g.q.key('shift')
             if wait_for(js, f"!({saver})", 1.5, 0.5) is True: break
@@ -215,7 +215,15 @@ try:
         time.sleep(1)
         out('awake:', js("JSON.stringify({locked:!!LOCKED,saver:!!document.getElementById('saver'),lockov:!!document.getElementById('lockov')})", 20))
         return True
-    awake()
+    # (the wake path, proven: the screen saver and the lock screen are put up on purpose, so this case cannot pass without them.
+    #  Run 49175802750 found nothing asleep -- `{"locked":false,"saver":false,"lockov":false}` -- and awake() returned at
+    #  once, so that run did not test what it was added for; run 48675961646 had the idle saver up at this point. The saver goes
+    #  up first; a key ends it after its first 600 ms, and the lock screen follows it (saverStop and lockScreen, core25.js).)
+    out('the saver, put up on purpose:', js("(()=>{try{saverStart()}catch(e){return 'ERR '+e.message};return !!document.getElementById('saver')?'saver':'none'})()", 30))
+    time.sleep(6)
+    out('asleep, before the wake:', js("JSON.stringify({saver:!!document.getElementById('saver'),locked:!!LOCKED,lockov:!!document.getElementById('lockov')})", 20))
+    woke = awake()
+    out('the wake path ran:', woke)
     h, dd = data_dir(sh)
     cmd_file(sh, dd, h, ['keyring SoberS pw-s1', 'open', 'link https://example.org/signin-s'])
     js("(()=>{window.__krT=0;window.__krN=0;new MutationObserver(()=>{const k=document.querySelector('.krp60');if(k&&!k.__seen){k.__seen=1;__krN++;__krT=Date.now()}}).observe(document.body,{childList:true});return 1})()", 30)
@@ -227,7 +235,7 @@ try:
     except Exception: kr = {'raw': kr}
     m = re.search(r'(\d+\.\d+) keyring prompting', lg); dt = int(kr.get('t', 0) - float(m.group(1)) * 1000) if m and kr.get('t') else None
     vm.shot('p160s-keyring')
-    ok(f'S2. Standard: the app\'s new keyring: the desktop\'s prompt within 2 s ({dt} ms), naming the app', s1 and kr.get('n') == 1 and dt is not None and dt <= 2000 and 'new keyring' in kr.get('txt', '') and kr.get('who', '').lower() == 'portalstand' and kr.get('foc') == 'kp1' and not kr.get('sav') and not kr.get('lock'), [kr, lg[-500:]])
+    ok(f'S2. Standard: the app\'s new keyring: the desktop\'s prompt within 2 s ({dt} ms), naming the app', s1 and kr.get('n') == 1 and dt is not None and dt <= 2000 and 'new keyring' in kr.get('txt', '') and kr.get('who', '').lower() == 'portalstand' and kr.get('foc') == 'kp1' and not kr.get('sav') and not kr.get('lock') and woke is True, [kr, lg[-500:], woke])
     g.q.type('pw-s1'); g.q.key('tab'); g.q.type('pw-s1'); g.q.key('ret')
     c1, lg = wait_log(sh, dd, r'keyring created', 60)
     ok('S3. Standard: typed in, answered: the app has its keyring and its secret', c1, lg[-600:])
