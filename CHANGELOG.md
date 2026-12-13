@@ -14,6 +14,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **The website data key's QEMU check passes again (16/16; the penetration test's W-1)**, and nothing in Rudolf OS was wrong:
+  the key sealed to the TPM, cookies kept under it and read back after a restart, and dropped when Secure Boot's keys change,
+  all behave on 1.6.4. The check read rudolfd's token from the desktop's page with a busybox `sed` pattern starting with `.*`
+  over a page of 4.5 MB, which takes 20 to 45 s; past the command's 30 s on a slower runner, the serial shell fell one command
+  behind and every later case was judged on the previous one's output (9 or 11 of 16 from 12-11 on). It now asks rudolfd as
+  Settings does, through the desktop's own page (with its token and the peer check); the desktop's page is loaded again when
+  the test replaces rudolfd, so it holds the new token (it stopped answering and was restarted, over the key store being
+  tested); and the guest ends every command before the host stops waiting for it (`iso/qt/sb/wk161_t.py`).
 - Fixed: **making an encrypted Rudolf OS larger takes the passphrase exactly as typed**: a passphrase with a space at its start or
   end (which the install and beside windows allow) no longer fails to open the partition; a recovery key pasted with spaces
   around it still works (#1257's review).
