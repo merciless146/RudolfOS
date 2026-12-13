@@ -55,7 +55,8 @@ F = f'{W}/fix'; os.makedirs(f'{F}/www')
 for n in ('rudolf-webkey', 'tpmext', 'rudolfd'): shutil.copy(os.path.join(FIX, n), f'{F}/{n}')
 shutil.copy(os.path.join(ISO, 'sys', 'root', 'usr', 'lib', 'rudolf', 'session'), f'{F}/session')
 open(f'{F}/www/set.html', 'w').write("<html><script>document.cookie='sid='+location.hash.slice(1)+'; max-age=86400; path=/';document.write('set')</script></html>")
-open(f'{F}/www/show.html', 'w').write("<html><script>document.write('cookie=['+document.cookie+']')</script></html>")
+# (1.6.4, W-1: 'coo'+'kie', so that --dump-dom's copy of this script, which it prints with the result, never reads as one)
+open(f'{F}/www/show.html', 'w').write("<html><script>document.write('coo'+'kie=['+document.cookie+']')</script></html>")
 subprocess.run(['truncate', '-s', '64M', FIXIMG], check=True); subprocess.run(['mkfs.ext4', '-q', '-F', '-L', 'WK161FIX', '-d', F, FIXIMG], check=True)
 # the firmware's variables: without keys, and with Microsoft's enrolled but Secure Boot left off (PCR 7 differs)
 VARS0 = f'{W}/vars0.fd'; VARSK = f'{W}/varsk.fd'
@@ -94,9 +95,12 @@ def boot(tag, vars_fd, tpm=True):
     if up:
         o = run(g, "i=0; while [ $i -lt 400 ] && [ ! -e /run/rudolf/session.env ]; do sleep 1; i=$((i+1)); done; ls /run/rudolf/session.env", 430)
     return vm, g, up
+# 1.6.4 (W-1): the guest ends each command (timeout) before the host stops waiting for it. A command still running when the
+# host gave up read the next command's file as its input, and every case after it was judged on the previous one's output
+# (the 12-11 to 12-13 runs: 9 or 11 of 16)
 def run(g, c, t=120):
     f = os.path.join(W, 'c.sh'); open(f, 'w').write(c + '\n'); g.put(f, '/tmp/c.sh', '644')
-    o = g.sh('sh /tmp/c.sh 2>&1', t); out('$', c[:160].replace('\n', ' ; ')); out(o.rstrip()[-2500:]); return o
+    o = g.sh(f'timeout {max(t - 10, 5)} sh /tmp/c.sh 2>&1 < /dev/null', t); out('$', c[:160].replace('\n', ' ; ')); out(o.rstrip()[-2500:]); return o
 def stop(vm, g):
     global swtpm
     try: g.sh('sync', 30)
@@ -118,7 +122,13 @@ if ! mountpoint -q /usr/bin/rudolfd; then cp /tmp/fx/rudolfd $X/rudolfd; chmod 7
   R=$(pidof rudolf-rootd); [ -n "$R" ] && kill $R; P=$(pidof rudolfd | tr ' ' '\n' | sort -n | head -1); [ -n "$P" ] && kill $P 2>/dev/null
   for i in $(seq 1 20); do busybox wget -q -O /dev/null http://127.0.0.1:8080/favicon.png 2>/dev/null || break; sleep 0.5; done
   (setsid /usr/bin/rudolf-rootd /usr/bin/rudolfd >> /run/rudolf/rudolfd.log 2>&1 < /dev/null &)
-  for i in $(seq 1 60); do busybox wget -q -O /dev/null http://127.0.0.1:8080/favicon.png 2>/dev/null && break; sleep 1; done; fi
+  for i in $(seq 1 60); do busybox wget -q -O /dev/null http://127.0.0.1:8080/favicon.png 2>/dev/null && break; sleep 1; done
+  # (1.6.4, W-1) a new rudolfd has a new token: the desktop's page, still holding the old one, is loaded again so that it has
+  # this rudolfd's, as a desktop started with it would. Without it the page's requests were refused, its heartbeat stopped,
+  # and 115 s later the session restarted the browser, whose start tried the release's key store again over the one tested
+  RT=$(date +%s); cdp-eval 'setTimeout(()=>location.reload(),100),1' >/dev/null 2>&1
+  i=0; while [ $i -lt 90 ] && [ "$(stat -c %Y /run/rudolf/heartbeat 2>/dev/null || echo 0)" -le $RT ]; do sleep 1; i=$((i+1)); done
+  [ $i -lt 90 ] && echo "the desktop's page loaded again: its heartbeat after $i s" || echo "the desktop's page sent no heartbeat in 90 s"; fi
 # the release's own session (1.6.1 and on: r2026112111, #533) runs its webkey_start at the start: its key store holds the
 # desktop's bus names, so this tree's webkey_start (the one tested) would find them taken ("the key store did not start").
 # Once the release's has answered (webkey.json), its key store is ended and the sealed file put back as this tree's
@@ -141,8 +151,12 @@ def chrome(store, page):
     return (f"set -a; . /run/rudolf/session.env; set +a; su -s /bin/sh rudolf -c \"timeout 120 /opt/chromium/chrome --headless=new --no-sandbox --user-data-dir=/home/rudolf/.wk161-prof "
             f"--password-store={store} --no-first-run --no-default-browser-check --dump-dom 'http://127.0.0.1:8625/{page}'\" 2>/dev/null | grep -o 'cookie=\\[[^]]*\\]\\|set'; "
             "/run/wk161/rudolf-webkey count /home/rudolf/.wk161-prof")
-def api_webkey():
-    return "T=$(busybox wget -q -O - http://127.0.0.1:8080/ | sed -n 's/.*token\"*:\"\\([0-9a-f]*\\)\".*/\\1/p' | head -1); busybox wget -q -O - --header \"X-Rudolf-Token: $T\" http://127.0.0.1:8080/api/webkey; echo"
+# 1.6.4 (W-1): rudolfd's webkey asked for the way Settings › Oracle › Website data asks: by the desktop's own page (rd(), with its
+# token, through the peer check). Until 1.6.4 the test read the token from the page with busybox sed, a pattern starting with
+# .* over a page of 4.5 MB: 20 to 45 s, past the command's 30 s on a slower runner, and nothing said so
+def page_webkey(g):
+    v = g.js("rd('webkey').then(j=>'webkey ok='+j.ok+' state='+j.state+' why='+j.why).catch(e=>'webkey error '+e.message)", 60)
+    out('$ (the desktop page) rd(webkey)'); out(v); return str(v)
 
 vm = None
 try:
@@ -154,13 +168,13 @@ try:
             ok('1. the kernel has the TPM driver (/dev/tpmrm0)' + ('' if KERNEL else ': the release\'s kernel has none (KERNEL: one built from this tree)'), False, o)
             raise SystemExit
         ok('1. the kernel has the TPM driver: /dev/tpmrm0, root\'s only', re.search(r'crw-------.*root.*/dev/tpmrm0', o) or re.search(r'crw-rw----\s+\d+ root\s+(root|tss).*/dev/tpmrm0', o), o)
-        o = run(g, SETUP + "\n/run/wk161/rudolf-webkey status", 220); st = re.search(r'\{"tpm":true.*\}', o)
+        o = run(g, SETUP + "\n/run/wk161/rudolf-webkey status", 320); st = re.search(r'\{"tpm":true.*\}', o)
         ok("2. rudolf-webkey sees a TPM 2.0; the firmware measured Secure Boot's state into PCR 7", st and '"family":"2.0"' in o and not re.search(r'"pcr7":"0{64}"', o), o[-600:])
         P7A = re.search(r'"pcr7":"([0-9a-f]{64})"', o); P7A = P7A.group(1) if P7A else ''
         o = run(g, START, 120)
         ok("3. the session's webkey_start: a new key the first time, the key store started, Chromium told to use it (kwallet6)", 'PWSTORE=kwallet6' in o and '"state":"tpm"' in o and 'the first time' in o, o)
-        o = run(g, api_webkey(), 30)
-        ok("...and rudolfd's webkey says so (never the key)", '"ok":true,"state":"tpm"' in o or ('"state":"tpm"' in o and '"ok":true' in o), o)
+        o = page_webkey(g)
+        ok("...and rudolfd's webkey, asked by the desktop's page, says so (never the key)", 'webkey ok=true state=tpm why=a new key: the first time' in o, o)
         o = run(g, "stat -c 'mode=%a owner=%U %n' /persist/etc/rudolf-webkey /persist/etc/rudolf-webkey/sealed; tail -3 /persist/var/log/health.log 2>/dev/null || tail -3 /run/rudolf/health.log", 30)
         ok('...the sealed secret root\'s only on RUDOLFDATA; the health log says a new key was sealed', 'mode=700 owner=root /persist/etc/rudolf-webkey' in o and 'mode=600 owner=root /persist/etc/rudolf-webkey/sealed' in o and 'a new key sealed' in o, o)
         o = run(g, chrome('kwallet6', 'set.html#kept-under-the-tpm'), 200)
@@ -174,7 +188,7 @@ try:
         # a restart: the same key
         vm, g, up = boot('b', VARS0)
         if up:
-            run(g, SETUP, 220); o = run(g, START, 120)
+            run(g, SETUP, 320); o = run(g, START, 120)
             ok('6. after a restart (Secure Boot as it was): the same key, nothing new said, the cookie still read', 'PWSTORE=kwallet6' in o and '"why":""' in o, o)
             o = run(g, chrome('kwallet6', 'show.html'), 200); ok('...the cookie still read', 'cookie=[sid=kept-under-the-tpm]' in o, o)
             stop(vm, g)
@@ -183,11 +197,12 @@ try:
         if HAVE_KEYS:
             vm, g, up = boot('c', VARSK)
             if up:
-                o = run(g, SETUP + "\n/run/wk161/rudolf-webkey status", 220); P7C = re.search(r'"pcr7":"([0-9a-f]{64})"', o)
+                o = run(g, SETUP + "\n/run/wk161/rudolf-webkey status", 320); P7C = re.search(r'"pcr7":"([0-9a-f]{64})"', o)
                 o2 = run(g, START, 120)
                 ok("7. the firmware's Secure Boot keys changed (Microsoft's enrolled): PCR 7 differs, a new key, said why", P7C and P7C.group(1) != P7A and 'PWSTORE=kwallet6' in o2 and "Secure Boot's measurements changed" in o2, [P7A, o, o2])
-                o = run(g, "tail -4 /persist/var/log/health.log 2>/dev/null; " + api_webkey(), 30)
-                ok("...said in the health log (websites sign in again) and by rudolfd's webkey", 'websites sign in again' in o and "Secure Boot's measurements changed" in o, o)
+                o = run(g, "tail -4 /persist/var/log/health.log 2>/dev/null", 30); o2 = page_webkey(g)
+                ok("...said in the health log (websites sign in again) and by rudolfd's webkey", 'websites sign in again' in o and "Secure Boot's measurements changed" in o
+                   and 'webkey ok=true state=tpm' in o2 and "Secure Boot's measurements changed" in o2, [o, o2])
                 o = run(g, chrome('kwallet6', 'show.html'), 200)
                 ok('...and what was kept under the old key cannot be read (Chromium drops it)', 'cookie=[]' in o, o)
                 o = run(g, chrome('kwallet6', 'set.html#new-key') + "; /run/wk161/tpmext 7 9; /run/wk161/rudolf-webkey unseal 2>&1 >/dev/null | tail -1; echo rc=$?", 200)
@@ -197,7 +212,7 @@ try:
         # no TPM
         vm, g, up = boot('d', VARS0, tpm=False)
         if up:
-            run(g, SETUP, 220); o = run(g, START, 120)
+            run(g, SETUP, 320); o = run(g, START, 120)
             ok("9. no TPM: Chromium's built-in key (basic), said in rudolfd's webkey and the health log", 'PWSTORE=basic' in o and '"state":"none"' in o, o)
             o = run(g, "tail -2 /persist/var/log/health.log", 30); ok('...the health log says so', 'has no TPM 2.0' in o, o)
             stop(vm, g)

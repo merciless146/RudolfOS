@@ -1586,6 +1586,9 @@ because a check runs only when its own files change.
    the page's list 456 and the native shell's 57, `confinepure.py` 36 and 16. Finding W-1: the website data key's QEMU check
    fails 9/16 where the test reaches in from outside the desktop; to diagnose (the benchmark's section 8). PR #1218's
    replacement carries it.
+   **W-1 diagnosed (Claude, track S, 2026-12-13):** the test, not the product: its token scrape (busybox `sed` over the
+   4.5 MB page) ran past its time on a slower runner and the serial shell fell a command behind. The check now asks rudolfd
+   through the desktop's page and passes 16/16 on `r2026121300` (the benchmark's 6a and W-1).
 3. **SECURITY.md** (Freebuff): how to report a vulnerability privately (GitHub's private vulnerability reporting, which the owner
    turns on in the repository's settings), what is in scope (the benchmark's section 2), and what the reporter can expect.
    **Built (the same PR; built by Claude in Freebuff's place, the owner 2026-12-07):** `SECURITY.md` at the root: private
