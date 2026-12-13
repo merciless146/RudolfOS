@@ -1,6 +1,7 @@
 #!/bin/sh
 # 1.5.6 (1.5.5's plan item 6): rudolfd's fs/search, File Explorer's "Everywhere" on a plugged-in drive: names in any
-# case, at most 3 folder levels below the drive and 2,000 entries looked at, drives (/media) only, nothing outside.
+# case, at most 3 folder levels below the drive and 2,000 entries looked at, nothing outside the places the account may read
+# (1.6.4 Part 20: any of them, not only drives).
 # Compiled from rudolfd.c. Needs root (a private mount namespace with a stand-in /media).   sh fssearch_t.sh
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
 [ -z "$FSS_INNER" ] && exec env FSS_INNER=1 unshare -m sh "$0" "$@"
@@ -18,6 +19,6 @@ ok "3. hidden files and links are left out" "$(! echo "$o" | grep -q 'hidden-hol
 mkdir -p $D/many; i=0; while [ $i -lt 2100 ]; do : > $D/many/f$i; i=$((i+1)); done
 o=$($T/t "search?path=$D&q=zzz")
 ok "4. a large drive: it stops after 2,000 entries and says so" "$(echo "$o" | grep -q '"seen":2000,"truncated":true' && echo 1)" "$(echo "$o" | cut -c1-200)"
-o=$($T/t "search?path=/home/rudolf/Documents&q=a" "search?path=/media/../etc&q=pass" "search?path=$D&q=")
-ok "5. only drives: the shared folders, a path leaving /media and an empty search are refused" "$([ "$(echo "$o" | grep -c ' 40[03] ')" = 3 ] && echo 1)" "$o"
+o=$($T/t "search?path=/run/rudolf&q=a" "search?path=/media/../etc&q=pass" "search?path=$D&q=")
+ok "5. only reachable places (1.6.4 Part 20: rudolfd's own folder never), a path with .. and an empty search are refused" "$([ "$(echo "$o" | grep -c ' 40[03] ')" = 3 ] && echo 1)" "$o"
 rm -rf $T; echo "$((N-F))/$N passed"; [ $F = 0 ]

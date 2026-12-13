@@ -2179,8 +2179,11 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    on Linux adds `HAVE_SCSI_SG_H`). PKGINFO's optional `dvdcss_archive` (`tar.bz2` or `tar.xz`) and `dvdcss_sources` (1 to 16
    plain names in `src/`, `libdvdcss.c` and `css.c` among them; 1.4.3's five when absent), checked by `rpk-tool.py`, rpk and
    `rudolf-dvdcss`; the confined unpacking may start xz in place of bzip2; `tccbundle.headers` gains `scsi/sg.h` and `byteswap.h` (154 headers).
-   Tests: `dvdcss164_t.sh` X1-X5. **Next:** the Library's 1.6.0-1 (its `config.h` as meson writes it; the check reading meson's
-   `config.h` and building the seven files); the HP desktop's check (Stage B item 11).
+   Tests: `dvdcss164_t.sh` X1-X5. **The Library's 1.6.0-1** (rudolfos-library #165, track H, 2026-12-12; published as rudolf-dvdcss 1.6.0-1): PKGINFO pins
+   libdvdcss 1.6.0 (`dvdcss_archive = tar.xz`, the seven files, SHA-256 `7ea556c8…977c` from VideoLAN's own `.tar.xz.sha256`),
+   its `config.h` as meson writes it on Linux x86_64 (`HAVE_SCSI_SG_H`); "Check DVD playback" reads meson's `config.h`, builds
+   VideoLAN's release with TinyCC's bundle (confined) and with GCC, and compares byte for byte (16/16 on main, run 49032042313);
+   nothing downloaded kept. It needs a Rudolf OS with #1285 (the next beta). **Left:** the HP desktop's check (Stage B item 11).
 7. **Tests:** host tests for the disc kinds and the AutoPlay choice; a QEMU test with an emulated SATA drive holding media
    made in CI from scratch (FFmpeg test patterns authored with dvdauthor into an unencrypted DVD-Video ISO, and a generated
    CD-DA image): the drive appears, inserting and ejecting are seen, AutoPlay offers the right app, and both discs play on
@@ -2284,6 +2287,13 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    cookie. **Another account's folders:** an administrator only, after the administrator prompt, read only, for that window, and
    never an encrypted folder that is locked; a standard account and Guest never. rudolfd's lists (`confinepure.py`,
    `winapi.py`) and its confinement kept narrow; Part 11's log mode reports anything refused.
+   **Status (2026-12-13): the core built** (track X, branch `fx164-fsuser`, `rudolfd-fsuser.inc`): every `fs/` request in a child
+   that became the account's user (setgroups, setresgid, setresuid, no way back); the places as above; the never-shown places
+   by name, link and `..`; another account's folder after `home/admit`'s answer (`t=`), read only, as its user, 423 while
+   locked; `GET fs/places`, `POST fs/release`; FAT, exFAT and NTFS drives mounted for the rudolf group (gid 1000, umask 0002);
+   tests `fsuser164_t.sh` 29/29, `confine161_t.sh` 27/27. Still to do in item 2: an internal partition (Windows') behind the
+   administrator prompt and mounted per account (the dual-boot bullets below); "for that window" is the page's `fs/release`
+   for now (the answer otherwise lasts the session, as `home/admit`'s does).
 3. **Permissions (Claude; the page Freebuff's).** Properties › Permissions: the owner, the group, read/write/run for each,
    changed when the account may (its own files), and otherwise after an administrator prompt; never on the places item 2
    never shows.
