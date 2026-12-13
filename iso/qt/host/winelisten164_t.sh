@@ -35,14 +35,14 @@ w8 nsok
 mk() {   # mk IF PEERIF PID "4ADDR..." "6ADDR..."  (this computer's .1 / ::1, the peer's .2 / ::2)
 	ip link add $1 type veth peer name $2 && ip link set $2 netns $3 || { echo "SKIP: veth pairs cannot be made here"; exit 0; }
 	nsenter -t $3 -n ip link set lo up
-	for a in $4; do ip addr add $a.1/24 dev $1; nsenter -t $3 -n ip addr add $a.2/24 dev $2; done
-	[ $WL_NO6 = 1 ] || for a in $5; do ip addr add $a::1/64 dev $1 nodad; nsenter -t $3 -n ip addr add $a::2/64 dev $2 nodad; done
+	for a in $4; do ip addr add $a.1/24 dev $1 && nsenter -t $3 -n ip addr add $a.2/24 dev $2 || { echo "FAIL: the addresses $a.1/.2"; exit 1; }; done
+	[ $WL_NO6 = 1 ] || for a in $5; do ip addr add $a::1/64 dev $1 nodad && nsenter -t $3 -n ip addr add $a::2/64 dev $2 nodad || { echo "FAIL: the addresses $a::1/::2"; exit 1; }; done
 	ip link set $1 up; nsenter -t $3 -n ip link set $2 up
 	nsenter -t $3 -n ip route add 224.0.0.0/4 dev $2 2>/dev/null
 }
-mk wlan0 lan0 $PL "192.168.77 203.0.113" "fd77: 2001:db8:77:"
-mk ap0 hs0 $PH "10.42.0" "fd42:"
-mk wwan0 cell0 $PC "10.64.0" "fd64:"
+mk wlan0 lan0 $PL "192.168.77 203.0.113" "fd77 2001:db8:77"
+mk ap0 hs0 $PH "10.42.0" "fd42"
+mk wwan0 cell0 $PC "10.64.0" "fd64"
 w8 "ip -o link show wlan0 | grep -q LOWER_UP && ip -o link show ap0 | grep -q LOWER_UP && ip -o link show wwan0 | grep -q LOWER_UP"
 
 # ---- the stand-in Windows program: UDP and TCP on 0.0.0.0 and [::], every port; UDP also in the mDNS group on each link
