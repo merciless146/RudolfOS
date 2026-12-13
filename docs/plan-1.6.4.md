@@ -58,6 +58,7 @@ this date use the old numbers:
 | — | 16 | "Connected, no internet" (added 2026-12-07) |
 | — | 17 | Oracle's fingerprinting protection (added 2026-12-07) |
 | — | 19 | Sound starts every time (added 2026-12-08) |
+| 1.6.3's 28 | 20 | File Explorer reaches everything the computer can (added 2026-12-13) |
 | 24, 25 | — | Built in 1.6.3 (end of this plan) |
 | 1, 3, 4, 5, 6, 11, 12, 14, 16, 17 | — | Moved to 1.6.3 (its Parts 25, 32, 12, 26, 27, 33, 28, 36, 29, 34) |
 
@@ -2253,6 +2254,68 @@ is fixed.
 - **Not this part:** a new rudolfd request (none is needed: the check runs as root from the session and `sound`), PipeWire as
   the sound server, WendigOS's sound (3.0's).
 
+### Part 20. File Explorer reaches everything the computer can (the owner, 2026-12-13; was 1.6.3's Part 28, never built)
+**The owner, 2026-12-13**, asked what is still missing between File Explorer and the file system, then decided, one at a time:
+**C:\ is folded into the account's home** ("Folded into your home"); an administrator may see another account's folders **read
+only, after an administrator prompt** (never a locked encrypted folder; standard accounts and Guest never); cloud storage is
+**WebDAV and Nextcloud first, then rclone's clouds from the Library** only when an account adds one; and **all of it in 1.6.4**.
+1.6.3's Part 28 (the owner, 2026-12-03: "The file explorer is intended to be the default method that Rudolf's desktop environment
+uses to see whatever is stored on the computer that it can reach - disk, USB, cloud, bluetooth devices, everything. It should work the
+same way that a file manager on any other desktop works and the view permissions for user/admin should be appropriately set as well")
+moves here with three items found on 2026-12-13 (live updates, a Trash for every drive, permissions).
+**Today:** rudolfd's fs requests (`api_fs`) reach only C:\ (the desktop's own storage), the four shared folders
+(`shared_path`: Documents, Pictures, Downloads, Games), drives under /media, the open network shares (1.6.2 Part 35) and, read only,
+the apps' folders (`app_view_path`); everything else is refused (`safe_media_path`). They work as root, checked by path. There is
+no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and there is no request for permissions.
+1. **C:\ folded into the account's home (Claude).** The desktop's storage (the page's C:\ tree, mirrored to disk) becomes the
+   account's own folders: Desktop, Documents, Pictures, Music, Videos, Downloads, Games, with whatever else C:\ holds in a folder
+   of its own; one set of files for File Explorer, Linux apps, Wine and Debian. The move happens once per account at its first
+   start on the release, kept whole if it is stopped (each file moved, then checked; nothing deleted until all is there), with a
+   line in the health log; an old `C:\…` path (favourites, recent files, settings, an app's last folder, a .lnk) still opens its
+   file (an alias that maps it). Guest keeps a throwaway home. The account's encrypted home (fscrypt) holds it all; nothing is
+   left outside it.
+2. **"This computer", read as the account's own user (Claude).** rudolfd's file requests act as the signed-in account's Linux
+   user (a helper started as that user, or `setfsuid` per request; never root), so each file's permissions decide: the account's
+   home read and write; the system's folders (/usr, /etc, /opt) and Debian's read only; drives and shares as now. **Never,
+   whoever asks:** rudolfd's token and state, the keyring and the keys, /persist/etc's records, other accounts' keys, the X
+   cookie. **Another account's folders:** an administrator only, after the administrator prompt, read only, for that window, and
+   never an encrypted folder that is locked; a standard account and Guest never. rudolfd's lists (`confinepure.py`,
+   `winapi.py`) and its confinement kept narrow; Part 11's log mode reports anything refused.
+3. **Permissions (Claude; the page Freebuff's).** Properties › Permissions: the owner, the group, read/write/run for each,
+   changed when the account may (its own files), and otherwise after an administrator prompt; never on the places item 2
+   never shows.
+4. **Live updates (Claude; the page Freebuff's).** A watch request (inotify, as the signed-in account's user) for the folders
+   open in File Explorer and the desktop, so a file saved by a Linux app, Wine or a download appears at once, everywhere; limited
+   (the open folders only, a cap on watches), stopped when the window closes.
+5. **A Trash for every drive (Claude; the page Freebuff's).** As other desktops do (the freedesktop.org Trash): the home's
+   `~/.local/share/Trash`, a drive's `.Trash-UID`; Delete moves there, the Trash lists every drive's, Restore puts a file back,
+   Empty is final. A network share or a read-only drive has no Trash: Delete says it is final and asks first.
+6. **Phones and cameras by USB (Claude: rudolfd's request; the page Freebuff's).** MTP and PTP (libmtp, libgphoto2): a drive in
+   the sidebar while plugged in, its photos and files copied in and out; the phone's "allow access" asked on the phone. Held
+   while the screen is locked (Part 13).
+7. **Bluetooth file transfer (Claude: obexd and its request; the page Freebuff's).** "Send to › Bluetooth device…" from File
+   Explorer, and a file sent to the computer asked first ("Accept a file from Phone?"), then in Downloads.
+8. **Cloud storage (Claude: the request and the sign-ins; the pages Freebuff's).** WebDAV and Nextcloud first, built in (no new
+   program); then Google Drive, OneDrive and Dropbox through rclone, a package of the Library downloaded only when an account
+   adds such a cloud (signed, as every package). Mounted as the account's user, signed in through Oracle, the sign-ins in the
+   account's keyring, never in a file.
+9. **One sidebar (Freebuff; Claude reviews):** Home, Favourites, This computer, Drives, Phones, Network, Cloud, Trash, as other
+   file managers have it; search across what is reachable; every chooser (1.6.3 Part 22) offering the same places. On all
+   three engines (Chromium the baseline).
+- **Tests:** each account's view (administrator, standard, Guest) of the real file system with rudolfd acting as that user: what is
+  shown, refused and prompted; secrets never listed, by any path, link or `..`; C:\'s move (stopped halfway and started again,
+  a full drive, old paths still opening, Linux apps seeing the same files); a watch seeing a Linux app's save; the Trash on a
+  USB stick image and in the home (restore, empty); a stand-in MTP device; obexd with a stand-in peer; a WebDAV server on the
+  runner; all three engines.
+- **Weight:** libmtp, libgphoto2 and obexd small (measured in the PR); rclone not in the image (the Library's, about 60 MB, only
+  when asked for).
+- **Owner's checklist (Stage B):** the move of C:\ on the Vivobook (an account with years of files, measured), This computer
+  as an administrator and a standard account, the owner's phone and camera, a Bluetooth phone, a Nextcloud or WebDAV account,
+  then a Google Drive or OneDrive account.
+- **Who:** Claude for items 1 to 5 and the requests of 6 to 8 (accounts and their files, rudolfd's requests and confinement,
+  administrator prompts); Freebuff for the pages (items 3 to 9's windows and rows), once each request is merged, with Claude's
+  review.
+
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
@@ -2334,6 +2397,9 @@ Part 12 on 2026-11-29, so it is in neither stage.)
 Part 10 item 1, Part 15 item 3 and Part 19 item 1 as its Parts 30 to 36: see `docs/plan-1.6.3.md`. These are the numbers the
 parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.)
 
+18. **Part 20** -- File Explorer's reach (the owner, 2026-12-13; Claude's scheduled track X): items 1 and 2 first (C:\ folded
+   into the home, rudolfd acting as the account's user), then 5, 4 and 3, then the requests of 6, 7 and 8; Freebuff's pages after each.
+
 ### Stage B: with the owner, by priority
 1. **The owner's decisions, asked together as soon as Stage A starts** (a few answers, which unblock items later in both
    stages): Part 1, item 5 (the admin override of what Trusted Types refuses); turning on GitHub's private vulnerability
@@ -2364,6 +2430,8 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
     once the package exists, a store-bought DVD's (its motion menu, its warnings before the menu).
 12. **Part 19, item 5** -- sound after cold starts on the HP desktop, the Dell, the ThinkPad and the Vivobook, the start-up time as
     before, and the system report from any start without sound.
+13. **Part 20** -- C:\'s move on the Vivobook, This computer as an administrator and a standard account, the owner's phone and
+    camera, a Bluetooth phone, a WebDAV or Nextcloud account, then Google Drive or OneDrive.
 
 ## What 1.6.4 weighs
 Measured in the repository: the images at release 2026112219 are base 297 MB, Chromium 131 MB, modules 97 MB and
