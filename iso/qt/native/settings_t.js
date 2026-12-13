@@ -27,10 +27,12 @@ const sh = c => cp.execSync(c, {env: env0()}).toString();
 const px = (a, b, ra, rb, out) => JSON.parse(cp.execSync(`python3 ${path.join(__dirname, 'pxdiff.py')} ${a} ${b} ${ra.join(',')} ${rb.join(',')} ${TOL} ${out} 1`, {env: Object.assign({}, process.env, {PXDIFF_MAP: '1', PXDIFF_AA: '1'})}).toString());
 const MODES = {light: {dm: 'light', darkui: true, accent: '#2563eb'}, dark: {dm: 'dark', darkui: true, accent: '#2563eb'}, 'light-green': {dm: 'light', darkui: true, accent: '#16a34a'}, 'dark-pink': {dm: 'dark', darkui: true, accent: '#db2777'}};
 const MORE = {};
+// (the pages compared with what only a saved setting shows: Oracle › Fingerprinting's sites set to Off, each with Remove; 1.6.4 Part 17)
+const LOOKSET = {ofp: {m: 'strict', off: ['example.com', 'example.co.uk']}};
 let BR, GPU = '';
 // ---- the page's Settings (Chromium mode)
 async function signin(mode) {
-  ST.state(D, Object.assign({restore: false}, MODES[mode]), MORE);
+  ST.state(D, Object.assign({restore: false}, MODES[mode], LOOKSET), MORE);
   const ctx = await BR.newContext({viewport: {width: 1280, height: 800}, deviceScaleFactor: 1, timezoneId: 'UTC'});
   await ctx.clock.install({time: new Date(NOW)});
   await ctx.route(u => !/^https?:\/\/127\.0\.0\.1/.test(u.href), r => /generate_204/.test(r.request().url()) ? r.fulfill({status: 204, body: ''}) : r.abort());
@@ -72,7 +74,7 @@ function natStop() { if (NP) { NP.kill(); NP = null } }
 const xdo = a => sh('xdotool ' + a);
 const click = (r, btn) => { xdo(`mousemove ${Math.round(r[0] + r[2] / 2)} ${Math.round(r[1] + r[3] / 2)} click ${btn || 1}`) };
 async function natShots(mode, pages) {
-  ST.state(D, Object.assign({restore: false}, MODES[mode]), Object.assign({}, MORE, SECLOG ? {bd95seclog: SECLOG} : {})); const out = {};   // (the security log as the page's own sign-in left it)
+  ST.state(D, Object.assign({restore: false}, MODES[mode], LOOKSET), Object.assign({}, MORE, SECLOG ? {bd95seclog: SECLOG} : {})); const out = {};   // (the security log as the page's own sign-in left it)
   for (const k of pages) {
     natStart(k); await until(() => rect('body') && line('page') == k, 20000); await wait(1500); xdo('mousemove 5 5'); await wait(400);
     for (const at of ['top', 'end']) {
@@ -886,6 +888,23 @@ async function checkWeb() {
     ok('O6. Memory: Free tabs after 1 hour, kept at once (oraFree 60), "Ann set Oracle to free tabs not looked at for 1 hour" in the security log', SET().oraFree === 60 && log.includes('Ann set Oracle to free tabs not looked at for 1 hour'), [SET().oraFree, log.slice(-2)]) }
   natStop();
 }
+// ---- Oracle › Fingerprinting (1.6.4 Part 17, item 6: orafpui64.js oraFpPanel; S.ofp kept at once as oraFpSave keeps it)
+async function checkFp() {
+  ST.state(D, Object.assign({}, MODES.light, {ofp: {m: 'std', off: ['example.com', 'maps.example.co.uk', 'bad name']}}), MORE); const acts = () => lines('act').join('\n');
+  const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 60; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 480) break;
+    xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 480 ? 5 : 4}`); await wait(200) } await wait(300) };
+  natStart('web'); await until(() => rect('body') && line('page') == 'web', 20000); await wait(1500);
+  ok('P1. Fingerprinting: Standard, Strict and Off (Standard chosen); the sites set to Off listed with Remove, each named as oraFpSiteOf names it (maps.example.co.uk: example.co.uk; a name that is not a site left out)', rect('ofpm-std') && rect('ofpm-strict') && rect('ofpm-off') && rect('ofprm0') && rect('ofprm1') && !rect('ofprm2'), [rect('ofpm-std'), rect('ofprm1'), rect('ofprm2')]);
+  { await scrollTo('ofpm-strict'); click(rect('ofpm-strict')); await until(() => (SET().ofp || {}).m == 'strict', 3000); const log = (JSON.parse(LS().bd95seclog || '{}').sys || []).map(e => e.m);
+    ok('P2. Strict: kept at once (ofp {m: strict}, its sites kept), the native shell told (setsaved), "Ann set Oracle\'s fingerprinting protection to Strict" in the security log',
+      JSON.stringify(SET().ofp) == '{"m":"strict","off":["example.com","example.co.uk"]}' && /ask setsaved/.test(acts()) && log.includes("Ann set Oracle's fingerprinting protection to Strict"), [SET().ofp, log.slice(-1)]) }
+  { await until(() => rect('ofprm0') && rect('ofprm0')[2] > 1, 3000); await scrollTo('ofprm0'); click(rect('ofprm0')); await until(() => (SET().ofp || {off: []}).off.length == 1, 3000);
+    ok('P3. Remove (example.com): ofp {m: strict, off: [example.co.uk]}', JSON.stringify(SET().ofp) == '{"m":"strict","off":["example.co.uk"]}', SET().ofp) }
+  { await scrollTo('ofpm-off'); click(rect('ofpm-off')); await until(() => (SET().ofp || {}).m == 'off', 3000); await scrollTo('ofpm-std'); click(rect('ofpm-std')); await until(() => (SET().ofp || {}).m == 'std', 3000);
+    ok('P4. Off, then Standard (the default): each kept at once', (SET().ofp || {}).m == 'std', SET().ofp) }
+  natStop();
+}
 // ---- Notifications (settings25.js notifPanel)
 async function checkNotif() {
   ST.state(D, MODES.light, MORE); const LS = () => JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data, SET = () => JSON.parse(LS()['bd95set:uAnnA1b2'] || '{}');
@@ -1215,6 +1234,7 @@ if (process.env.SET_NOINET) SETD.net = Object.assign({}, SETD.net, {portal: {sta
   if (only('checklist') || only('tel-checklist')) await checkTelLink();
   if (only('checklist') || only('web-checklist')) await checkWeb();
   if (only('checklist') || only('web-checklist') || only('webrt-checklist')) await checkWebRt();
+  if (only('checklist') || only('web-checklist') || only('fp-checklist')) await checkFp();
   if (only('checklist') || only('notif-checklist')) await checkNotif();
   if (only('checklist') || only('devs-checklist')) await checkDevs();
   if (only('checklist') || only('apps-checklist')) await checkApps();

@@ -1968,8 +1968,28 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
      fontconfig as on the runner. The same run's other red: `mkfph.py --check` (`rudolf-fp.h` is not `fp.js`): #1243's last
      `fp.js` change (the style-property accessors on `CSSStyleDeclaration`'s prototype) was not made into Lite's header; made again,
      `fp164_t.sh` with Lite 63/63. (Branch `fp164-fonts`.)
+   - **The site menu's switch built** (by Claude in Freebuff's place, the owner 2026-12-13: the scheduled task's track F, PR #PRNUM,
+     branch `fp164-settings`; `desktop/orafpui64.js`): the shield's menu beside the address says "Fingerprinting protection: On" (or
+     "On (Strict)", "Off for this site", "Off in Settings") and offers "Turn fingerprinting protection off (on) for this site":
+     `oraFpSiteOff(url, on)`, then the tab loaded again (`rtCmd(t.rt, 'reload')`), as the shield's own switch. A Tor window offers no
+     switch: "Fingerprinting protection: Tor windows always look the same". The page's (Chromium and Lite) and Native's Oracle window
+     alike (the same page).
 6. **Settings › Oracle › Fingerprinting:** Standard (the default), Strict, Off; the sites set to Off listed, each
    removable; its search entry.
+   **Built** (by Claude in Freebuff's place, the owner 2026-12-13: the scheduled task's track F, PR #PRNUM, branch `fp164-settings`):
+   the page's (`orafpui64.js` `oraFpPanel`, after Website data and before Memory) and native Settings' (`settings_web.c` `fp_part`):
+   three choices with a plain line under each, kept at once with `oraFpSave` (native: `S.ofp` as it keeps it, its sites named as
+   `oraFpSiteOf` names them, then `setsaved` asks rudolf-native to tell Oracle's pages, which send it to their tabs); the sites set to
+   Off with Remove (`oraFpSiteOff(site, false)`); the security log says who changed it; Search in Settings finds it
+   (`settings-index.json`). Per account: a sign-in starts from Standard and no sites, then takes the account's own (`userLogin` took
+   the saved settings key by key, so an account that had never chosen kept the last one's). Native Settings also had two faults this
+   longer page showed: the sticky footer's height counted the margin it is given, so it drifted below its place as the page scrolled,
+   and the wheel over it scrolled the whole window's body (its overlay's window did not take the wheel): both mended (`settings.c`).
+   Tests: `iso/qt/shell2/fp164set_t.js` 17/17 (the three modes saved and sent as op fp's cfg; a site set to Off from the menu, the
+   tab loaded again, listed in Settings; Remove; Strict and Off in the menu; a Tor window; two accounts; Search); native
+   `settings_t.sh` (the Oracle page compared light and dark under 2 %, with Strict and two sites listed; P1-P4 its checklist);
+   `orafp64_t.js` 25/25, `fp164_core_t.js` 75/75, `orablock61_t.js` 26/26. Nothing in `fp.js`, `shell.js`, `rudolf-fp.h` or rudolfd
+   changed.
 - **Tests:** the local test page on all three engines: each surface's answer differs between two sites and between two
   sessions, and is the same within one site in one session; private windows differ from normal ones; two fresh Tor windows
   (two profiles) give identical answers; Strict's blanks; a site set to Off gives the real values; the script runs before a

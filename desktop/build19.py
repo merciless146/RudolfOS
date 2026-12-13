@@ -66,6 +66,7 @@ for _g,(_fs,_fn,_nm) in LAZY.items():
     _lz+=LAZY_REG[_g]+'\n'
 mods.append('orablock61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 10): Oracle's ad and tracker blocking; its list (desktop/orablock61.json, iso/systools/blocklist.py) put in below
 mods.append('orafp64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 17, item 5): the fingerprinting protection's setting (S.ofp), sent to Oracle's tabs as op fp (after orablock61.js, which wraps rtOpen the same way)
+mods.append('orafpui64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 17, item 5's site menu and item 6): its switch in the shield's menu and Settings › Oracle › Fingerprinting (after oraenc60.js's Website data, before orasleep63.js's Memory)
 mods.append('orasleep63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 4): Oracle frees tabs not looked at for a while (after gamesleep59.js, oraenc60.js: Settings › Oracle)
 mods.append('oratip63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 4): each of Oracle's tabs says its memory in its tooltip (after orasleep63.js: 💤)
 mods.append('viewsource63.js')   # 1.6.3 (docs/plan-1.6.3.md Part 35): View page source (after oracle58.js and tabs26.js: the tab's session; page1() asks vsPage, browser() vsSource)

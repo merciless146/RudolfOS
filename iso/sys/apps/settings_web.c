@@ -4,7 +4,7 @@
  * shell?on=, shell/switch), When a page asks for a password (siAsk), Your sign-in sites (webSites, siAdd and siRemove), the built-in
  * sites (web25.js's WEB_SITES, SI_BANKS), the Web search and Downloads rows and their footer (settings_net.c's, one working copy with
  * Network Settings), Keep my websites encrypted with my account (desktop/owenc, its password asked to turn it off), and Free tabs you
- * have not looked at for (oraFree), and Extensions (extwin63.js: the Chromium window opened from Oracle, rudolfd oracle/ext and
+ * have not looked at for (oraFree), Fingerprinting (1.6.4: orafpui64.js, S.ofp), and Extensions (extwin63.js: the Chromium window opened from Oracle, rudolfd oracle/ext and
  * oracle/extwin). All of them kept as the page keeps them (persistS, bd95net, rudolfd). GPL-2.0-or-later.
  */
 #define _GNU_SOURCE
@@ -180,6 +180,95 @@ static void owe_part(void)
 	c_msg(c, m, 0); c_msg(c, ok ? "A change applies the next time Oracle opens, and websites ask you to sign in again. It protects your websites while you are signed out; anyone using your account while it is signed in can still use them." : "", 0);
 	g_free(m); g_free(eng); rui_jfree(st); rui_jfree(wk);
 }
+/* ---- Fingerprinting (1.6.4 Part 17, item 6; orafpui64.js oraFpPanel: S.ofp {m: std|strict|off, off: [sites]}, kept at once as
+   orafp64.js's oraFpSave keeps it; the native shell then tells Oracle's pages (settings_changed), which send it to their tabs) */
+static const char *const FPM[3][3] = {
+	{ "std", "Standard (the default)", "Changes what a site reads (drawing, sound, hardware, screen and fonts) a little, differently for each site and each session, so a site cannot recognise you across sites." },
+	{ "strict", "Strict", "Also blanks drawing and sound readback and hides fonts beyond Rudolf OS's own. This can break drawing apps and some pages: set those sites to Off from the menu beside the address." },
+	{ "off", "Off", "Sites get the real values." } };
+/* (orafp64.js's oraFpSiteOf for a name kept: its registrable domain, as fp.js names a site; NULL: not a site's name) */
+static char *fp_site_of(const char *s)
+{
+	static const char *SLD2[] = { "co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "co.nz", "co.jp", "ne.jp", "or.jp", "co.kr", "com.br", "com.mx",
+		"com.ar", "com.cn", "com.tw", "com.tr", "co.in", "co.za", "com.sg", "com.hk", "co.il" };
+	if (!s) return NULL; char *h = g_ascii_strdown(s, -1); g_strstrip(h); size_t n = strlen(h); if (n && h[n - 1] == '.') h[--n] = 0;
+	/* (ORA_FP_DOM: labels of letters, digits and hyphens, neither starting nor ending with a hyphen, joined by single dots) */
+	int ok = n > 0 && n <= 253; for (size_t i = 0; ok && i < n; i++) { char c = h[i]; if (c == '.') ok = i > 0 && i + 1 < n && h[i - 1] != '.' && h[i - 1] != '-' && h[i + 1] != '-';
+		else ok = g_ascii_islower(c) || g_ascii_isdigit(c) || (c == '-' && i > 0 && i + 1 < n); }
+	if (ok && (h[0] == '-' || h[n - 1] == '-')) ok = 0;
+	if (!ok) { g_free(h); return NULL; }
+	char **p = g_strsplit(h, ".", -1); int k = g_strv_length(p); const char *last = p[k - 1]; int num = *last && strspn(last, "0123456789") == strlen(last); char *r;
+	if (k <= 2 || num) r = g_strdup(h);
+	else { char *l2 = g_strdup_printf("%s.%s", p[k - 2], p[k - 1]); int two = 0; for (guint i = 0; i < G_N_ELEMENTS(SLD2); i++) two |= !strcmp(l2, SLD2[i]);
+		r = two ? g_strdup_printf("%s.%s", p[k - 3], l2) : g_strdup(l2); g_free(l2); }
+	g_strfreev(p); g_free(h); return r;
+}
+/* (oraFpSet: the mode, checked, and the sites) */
+static const char *fp_mode(RuiJ *st) { const char *m = set_jstr(rui_jprop(st, "ofp"), "m", "std"); return !strcmp(m, "strict") ? "strict" : !strcmp(m, "off") ? "off" : "std"; }
+static GPtrArray *fp_sites(RuiJ *st)
+{
+	GPtrArray *l = g_ptr_array_new_with_free_func(g_free); RuiJ *a = rui_jprop(rui_jprop(st, "ofp"), "off");
+	for (int i = 0; i < rui_jlen(a) && l->len < 2000; i++) { RuiJ *x = rui_jat(a, i); char *st = rui_jtype(x) == 3 ? fp_site_of(rui_jsval(x)) : NULL; if (!st) continue; int has = 0;
+		for (guint j = 0; j < l->len; j++) has |= !strcmp(g_ptr_array_index(l, j), st); if (!has) g_ptr_array_add(l, st); else g_free(st); }
+	return l;
+}
+static void fp_keep(const char *m, GPtrArray *l)
+{
+	GString *b = g_string_new(NULL); g_string_append_printf(b, "{\"m\":\"%s\",\"off\":[", m);
+	for (guint i = 0; i < l->len; i++) { char *e = set_jesc(g_ptr_array_index(l, i)); g_string_append_printf(b, "%s\"%s\"", i ? "," : "", e); g_free(e); }
+	g_string_append(b, "]}"); keep("ofp", b->str); g_string_free(b, TRUE);
+	rui_shell(SW, "setsaved"); set_note("ask setsaved");   /* (rudolf-native: Oracle's pages take the account's settings again now, and send them to their tabs) */
+}
+static void on_fpm(int on, void *d)
+{
+	if (!on) return; const char *m = FPM[GPOINTER_TO_INT(d)][0]; RuiJ *st = set_stored(); GPtrArray *l = fp_sites(st); rui_jfree(st); fp_keep(m, l); g_ptr_array_unref(l);
+	char *t = g_strdup(FPM[GPOINTER_TO_INT(d)][1]), *p = strstr(t, " ("); if (p) *p = 0;
+	char *ln = g_strdup_printf("%s set Oracle's fingerprinting protection to %s", *ME ? ME : "Someone", t); set_log_evt("sys", ln); g_free(ln); g_free(t); set_show_keep("web");
+}
+static void on_fprm(GtkButton *b, gpointer d)
+{
+	(void)b; RuiJ *st = set_stored(); GPtrArray *l = fp_sites(st), *o = g_ptr_array_new_with_free_func(g_free); const char *m = fp_mode(st);
+	for (guint i = 0; i < l->len; i++) if (strcmp(g_ptr_array_index(l, i), d)) g_ptr_array_add(o, g_strdup(g_ptr_array_index(l, i)));
+	fp_keep(m, o); g_ptr_array_unref(l); g_ptr_array_unref(o); rui_jfree(st); set_show_keep("web");
+}
+/* (a radio button inline in its own line, the page's <div><label><input type=radio> words</label></div>: as settings_mob.c draws it) */
+typedef struct { GtkWidget *a; char *t; int on; void (*cb)(int on, void *d); void *d; } Rad;
+static double rad_lay(void *d, double x, double y, double w) { Rad *k = d; double tw = 0; s_lines(k->t, 13, 400, 0, &tw); double sp, a1; s_lines("a a", 13, 400, 0, &sp); s_lines("aa", 13, 400, 0, &a1);
+	p_place(k->a, x, y, MIN(w, 5 + 13 + 3 + (sp - a1) + tw), 19); return 19; }
+static gboolean rad_draw(GtkWidget *w, cairo_t *cr, gpointer d)
+{
+	Rad *k = d; double sp, a1; s_lines("a a", 13, 400, 0, &sp); s_lines("aa", 13, 400, 0, &a1);
+	s_radio(cr, 5, 3, k->on, 1); s_col(cr, "fg", 1); s_text(cr, k->t, 5 + 13 + 3 + (sp - a1), 4, 13, 400, 0, s_lh(13, 400));
+	if (gtk_widget_has_focus(w)) { cairo_save(cr); cairo_scale(cr, s_z(), s_z()); s_col(cr, "fg", .6); cairo_set_line_width(cr, 1); cairo_rectangle(cr, 5 - 1.5, 1.5, 16, 16); cairo_stroke(cr); cairo_restore(cr); }
+	return TRUE;
+}
+static void rad_hit(Rad *k) { if (k->on) return; k->on = 1; gtk_widget_queue_draw(k->a); set_state_soon(); if (k->cb) k->cb(1, k->d); }
+static gboolean rad_press(GtkWidget *w, GdkEventButton *e, gpointer d) { if (e->button != 1 || e->type != GDK_BUTTON_PRESS) return FALSE; gtk_widget_grab_focus(w); rad_hit(d); return TRUE; }
+static gboolean rad_key(GtkWidget *w, GdkEventKey *e, gpointer d) { (void)w; if (e->keyval == GDK_KEY_space) { rad_hit(d); return TRUE; } return FALSE; }
+static void rad_free(gpointer p) { Rad *k = p; g_free(k->t); g_free(k); }
+static void rad(const char *t, int on, void (*cb)(int, void *), void *d, const char *name)
+{
+	Rad *k = g_new0(Rad, 1); k->t = g_strdup(rui_tr(t)); k->on = on; k->cb = cb; k->d = d; k->a = gtk_drawing_area_new();
+	gtk_widget_set_can_focus(k->a, TRUE); gtk_widget_add_events(k->a, GDK_BUTTON_PRESS_MASK | GDK_KEY_PRESS_MASK);
+	g_object_set_data_full(G_OBJECT(k->a), "rad", k, rad_free); g_signal_connect(k->a, "draw", G_CALLBACK(rad_draw), k); g_signal_connect(k->a, "button-press-event", G_CALLBACK(rad_press), k); g_signal_connect(k->a, "key-press-event", G_CALLBACK(rad_key), k);
+	g_signal_connect(k->a, "focus-in-event", G_CALLBACK(gtk_widget_queue_draw), NULL); g_signal_connect(k->a, "focus-out-event", G_CALLBACK(gtk_widget_queue_draw), NULL);
+	p_put(k->a); p_label_named(name, k->a); p_custom(rad_lay, k, 0, 0); p_custom_find(k->t, 0);
+}
+static void fp_part(RuiJ *st)
+{
+	p_h4("Fingerprinting");
+	p_msg("A website can recognise this computer by how it draws and what it measures (its fingerprint), even without cookies. Pages loaded again use the change; Tor windows always look the same.", 0);
+	const char *m = fp_mode(st);
+	for (int i = 0; i < 3; i++) { char nm[16]; snprintf(nm, sizeof nm, "ofpm-%s", FPM[i][0]); rad(FPM[i][1], !strcmp(m, FPM[i][0]), on_fpm, GINT_TO_POINTER(i), nm); p_msg(FPM[i][2], 0); }
+	p_msg("Sites where it is off (from the menu beside the address):", 0);
+	GPtrArray *l = fp_sites(st);
+	for (guint i = 0; i < l->len; i++) { const char *d = g_ptr_array_index(l, i); GtkWidget *t = gtk_drawing_area_new(), *b = rui_button("Remove", 0);
+		g_object_set_data_full(G_OBJECT(t), "t", g_strdup(d), g_free); g_object_set_data(G_OBJECT(t), "b", b); g_signal_connect(t, "draw", G_CALLBACK(row_draw), NULL); g_object_set_data_full(G_OBJECT(b), "d", g_strdup(d), g_free);
+		g_signal_connect(b, "clicked", G_CALLBACK(on_fprm), g_object_get_data(G_OBJECT(b), "d")); p_put(t); p_put(b); char nm[16]; snprintf(nm, sizeof nm, "ofprm%u", i); p_label_named(nm, b); p_custom(row_lay, t, 0, 0); }
+	if (!l->len) p_msg("None", 0);
+	g_ptr_array_unref(l);
+}
+
 /* ---- Memory (orasleep63.js: oraFree, kept at once) */
 static void on_free(const char *v, void *d)
 {
@@ -279,6 +368,7 @@ void page_web(void)
 	net_search_msg();
 	if (set_admin()) { p_footer(net_dirty, net_foot); p_footer_here(); }
 	owe_part();
+	fp_part(st);   /* (1.6.4 Part 17, item 6: orafpui64.js's section, after Website data and before Memory, as the page adds them) */
 	p_h4("Memory");
 	{ RuiJ *f = rui_jprop(st, "oraFree"); int v = f && rui_jtype(f) == 2 ? (int)rui_jval(f) : 30; if (v != 15 && v != 30 && v != 60 && v != 120 && v != 0) v = 30; char cur[8]; snprintf(cur, sizeof cur, "%d", v);
 		const char *vv[5] = { "15", "30", "60", "120", "0" }, *ll[5] = { "15 minutes", "30 minutes", "1 hour", "2 hours", "Never" };

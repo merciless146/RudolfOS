@@ -8,12 +8,13 @@
 # shell) and Lite's (rudolf-webkit, with rudolf-fp.h, which mkfph.py --check finds made from fp.js): differs between sites, sessions and
 # windows, the same within one, a site's own strict policy, Tor windows uniform (fp164_report.py's checks). Item 5 (the account's
 # setting, the script's half): Strict's blanks and fonts, a site set to Off giving the real values, no page finding the setting, Tor
-# windows unchanged by it (fp164_t.sh's setting sessions, fp164_core_t.js) and the desktop's side (iso/qt/shell2/orafp64_t.js).
+# windows unchanged by it (fp164_t.sh's setting sessions, fp164_core_t.js) and the desktop's side (iso/qt/shell2/orafp64_t.js). Item 6
+# and item 5's menu: the site menu's switch and Settings › Oracle › Fingerprinting (iso/qt/shell2/fp164set_t.js).
 # Nothing is published.
 name: Fingerprint check
 on:
   push:
-    paths: ['iso/qt/fp/**', 'iso/shell/**', 'iso/sys/rudolf-webkit.c', 'iso/sys/rudolf-fp.h', 'iso/sys/rudolf-launch.c', 'iso/systools/mkiwa.py', 'iso/systools/mkfph.py', 'iso/sys/root/usr/lib/rudolf/session', 'desktop/orafp64.js', 'iso/qt/shell2/orafp64_t.js', '.github/workflows/fingerprint-check.yml']
+    paths: ['iso/qt/fp/**', 'iso/shell/**', 'iso/sys/rudolf-webkit.c', 'iso/sys/rudolf-fp.h', 'iso/sys/rudolf-launch.c', 'iso/systools/mkiwa.py', 'iso/systools/mkfph.py', 'iso/sys/root/usr/lib/rudolf/session', 'desktop/orafp64.js', 'iso/qt/shell2/orafp64_t.js', 'desktop/orafpui64.js', 'iso/qt/shell2/fp164set_t.js', '.github/workflows/fingerprint-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
@@ -37,6 +38,8 @@ jobs:
           cat $RUNNER_TEMP/fp/fp164.md >> $GITHUB_STEP_SUMMARY
       - name: The setting (item 5) - fp.js's choice of a mode, shell.js's op fp, the desktop's side (orafp64.js)
         run: node iso/qt/shell2/orafp64_t.js "$CHROME"
+      - name: Its switch in the site menu and Settings › Oracle › Fingerprinting (item 5's menu, item 6; orafpui64.js)
+        run: node iso/qt/shell2/fp164set_t.js "$CHROME"
       - name: WebRTC gives no address of this computer's (item 2; a network namespace of its own)
         run: sudo env PATH="$PATH" CHROME="$CHROME" sh iso/qt/fp/fp164_rtc_t.sh
       - uses: actions/upload-artifact@v4
