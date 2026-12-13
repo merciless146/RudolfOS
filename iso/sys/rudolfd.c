@@ -51,6 +51,7 @@
 #include <sys/mman.h>
 #include <sys/statvfs.h>
 #include <sys/xattr.h>
+#include <sys/fsuid.h>
 #include <sys/sysinfo.h>
 #include <sys/utsname.h>
 #include <sys/reboot.h>
@@ -293,18 +294,9 @@ static int safe_media_path(const char *p)
 	return 1;
 }
 
-/* 1.5.6: an app's own folder, to look at in File Explorer from its Properties (read only: list, read, search): the
-   Linux apps from Flathub, Windows programs in Wine, Debian's programs, Rudolf OS's own desktop files */
+/* 1.5.6: an app's own folder, to look at in File Explorer from its Properties (read only: list, read, search): since 1.6.4
+   (Part 20, item 2) rudolfd-fsuser.inc's zones (Flathub's apps, the desktop's Wine, Debian's programs, Rudolf OS's own files) */
 static int au_home_has(const char *p, const char *sub);   /* rudolfd-users.inc (1.5.9, 15.3's second step) */
-static int app_view_path(const char *p)
-{
-	static const char *const R[] = {"/var/lib/flatpak/app/", "/home/rudolf/.wine/drive_c/", "/persist/debian/usr/", "/persist/debian/opt/", "/usr/share/rudolf/www/", NULL};
-	if (!p || strstr(p, "/../") || strstr(p, "/./") || strlen(p) > 1024) return 0;
-	size_t n = strlen(p); if (n >= 3 && !strcmp(p + n - 3, "/..")) return 0;
-	for (int i = 0; R[i]; i++) { size_t l = strlen(R[i]); if (!strncmp(p, R[i], l) || (n == l - 1 && !strncmp(p, R[i], n))) return 1; }
-	/* 1.5.9 (15.3): Wine's prefix is the signed-in account's own (Debian's home is the account's folder) */
-	return au_home_has(p, "/.wine/drive_c/");
-}
 
 static void urldecode(char *s)
 {
@@ -883,26 +875,7 @@ static void api_mount(struct req *r, int mount)
 	else reply_ok(r->fd, mount ? "mounted" : "safe to remove");
 }
 
-/* 1.6.1 (File Explorer: files dragged between windows and drives): one file copied from one reachable path to another,
-   beside it under a temporary name until it is whole (fsynced, then renamed; its time kept), never over something */
-static int fs_copy_file(const char *from, const char *to, long long *size, char *err, size_t en)
-{
-	int in = open(from, O_RDONLY | O_NOFOLLOW | O_CLOEXEC); struct stat st;
-	if (in < 0 || fstat(in, &st) || !S_ISREG(st.st_mode)) { if (in >= 0) close(in); snprintf(err, en, "only a file is copied at a time"); return 400; }
-	char tmp[1200]; snprintf(tmp, sizeof tmp, "%s.rudolf-tmp", to);
-	int out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0644);
-	if (out < 0) { close(in); snprintf(err, en, "cannot write here (read-only drive?)"); return 500; }
-	static char buf[1 << 20]; ssize_t n; int e = 0; long long tot = 0;
-	while ((n = read(in, buf, sizeof buf)) > 0) { if (write(out, buf, n) != n) { e = errno ? errno : EIO; break; } tot += n; }
-	if (n < 0) e = errno;
-	if (!e && fsync(out)) e = errno;
-	struct timespec ts[2] = { st.st_atim, st.st_mtim }; futimens(out, ts);
-	close(in); if (close(out) && !e) e = errno;
-	if (e || tot != (long long)st.st_size || rename(tmp, to)) { unlink(tmp); snprintf(err, en, "%s", e == ENOSPC ? "the drive is full" : e ? strerror(e) : "the copy is not whole"); return e == ENOSPC ? 507 : 500; }
-	if (shared_path(to)) { if (chown(to, 1000, 1000)) {} }
-	*size = tot; return 0;
-}
-/* 1.6.3 (the security review): fs_copy_file's copy, by descriptor -- from a file in sd that is no link, to a new name in dd
+/* 1.6.3 (the security review): a file's copy, by descriptor -- from a file in sd that is no link, to a new name in dd
    (made new, never through a link, and only then given its name, never over a file that is there) */
 static int dl_renameat(int sd, const char *sn, int dd, const char *dn);
 static int dl_copy_at(int sd, const char *sn, int dd, const char *dn, long long *size, char *err, size_t en)
@@ -923,148 +896,6 @@ static int dl_copy_at(int sd, const char *sn, int dd, const char *dn, long long 
 		snprintf(err, en, "%s", e == ENOSPC ? "the drive is full" : e ? strerror(e) : "the copy is not whole"); return e == ENOSPC ? 507 : 500; }
 	*size = tot; return 0;
 }
-static void api_fs(struct req *r, const char *op)
-{
-	/* 1.6.1: POST fs/copy?from=A&to=B (a file), POST fs/move?from=A&to=B (a file or folder, renamed: on the same drive only;
-	   another drive answers 409 and the desktop copies, checks, then deletes). Both under /media or the shared folders,
-	   never into itself, never over something that is there. */
-	if (!strcmp(op, "copy") || !strcmp(op, "move")) {
-		char *fa = qparam(r->query, "from"), *ta = qparam(r->query, "to");
-		/* (nothing hidden either: Downloads/.accounts, .incoming and .quarantine are rudolfd's own) */
-		if (!safe_media_path(fa) || !safe_media_path(ta) || strstr(fa, "/.") || strstr(ta, "/.") || strstr(fa, ".rudolf-tmp") || strstr(ta, ".rudolf-tmp")) { reply_err(r->fd, 403, "only /media/... and the shared folders are reachable"); return; }
-		size_t fl = strlen(fa); if (!strncmp(ta, fa, fl) && (ta[fl] == '/' || !ta[fl])) { reply_err(r->fd, 400, "a folder cannot go inside itself"); return; }
-		struct stat st; if (lstat(fa, &st) || S_ISLNK(st.st_mode)) { reply_err(r->fd, 404, "not found"); return; }
-		if (!lstat(ta, &st)) { reply_err(r->fd, 409, "something with that name is already there"); return; }
-		if (!strcmp(op, "move")) {
-			if (rename(fa, ta)) { int e = errno; reply_err(r->fd, e == EXDEV ? 409 : 500, e == EXDEV ? "another drive: copy it, then delete it" : strerror(e)); return; }
-			reply_ok(r->fd, "moved"); return;
-		}
-		char err[200]; long long sz = 0; int rc = fs_copy_file(fa, ta, &sz, err, sizeof err);
-		if (rc) { reply_err(r->fd, rc, err); return; }
-		str s = {0}; sadd(&s, "{\"ok\":true,\"message\":\"copied\",\"size\":%lld}", sz); reply_json(r->fd, &s); return;
-	}
-	char *p = qparam(r->query, "path");
-	char path[1100];
-	int ro = !strcmp(op, "list") || !strcmp(op, "read") || !strcmp(op, "search") || !strcmp(op, "hash");
-	if (!p || (!safe_media_path(p) && !(ro && app_view_path(p)))) { reply_err(r->fd, 403, "only /media/... and the shared folders are reachable"); return; }
-	snprintf(path, sizeof path, "%s", p);
-	if (!strcmp(op, "list")) {
-		DIR *d = opendir(path);
-		if (!d) { reply_err(r->fd, 404, "no such folder"); return; }
-		str s = {0};
-		sadd(&s, "{\"ok\":true,\"items\":[");
-		struct dirent *e;
-		int first = 1;
-		while ((e = readdir(d))) {
-			if (e->d_name[0] == '.') continue;   /* hidden: also Downloads/.incoming and .quarantine */
-			char fp[2200];
-			struct stat st;
-			snprintf(fp, sizeof fp, "%s/%s", path, e->d_name);
-			/* (2026-11-19, a grandfather's old HP: his OneDrive folder showed only desktop.ini) what cannot be read is listed
-			   too, not left out: a Windows link that leads off the drive ("link"), or an entry the drive's file system cannot
-			   open, such as a OneDrive file kept online only ("unreadable") */
-			if (stat(fp, &st)) { int ln = !lstat(fp, &st) && S_ISLNK(st.st_mode);
-				sadd(&s, "%s{\"name\":", first ? "" : ","); sjson(&s, e->d_name);
-				sadd(&s, ",\"dir\":%s,\"size\":0,\"mtime\":0,\"bad\":\"%s\"}", e->d_type == DT_DIR ? "true" : "false", ln ? "link" : "unreadable"); first = 0; continue; }
-			sadd(&s, "%s{\"name\":", first ? "" : ","); sjson(&s, e->d_name);
-			sadd(&s, ",\"dir\":%s,\"size\":%lld,\"mtime\":%lld}", S_ISDIR(st.st_mode) ? "true" : "false", (long long)st.st_size, (long long)st.st_mtime * 1000);
-			first = 0;
-		}
-		closedir(d);
-		sadd(&s, "]}");
-		reply_json(r->fd, &s);
-	} else if (!strcmp(op, "read")) serve_file(r, path);
-	else if (!strcmp(op, "write")) {
-		char tmp[1200];
-		snprintf(tmp, sizeof tmp, "%s.rudolf-tmp", path);
-		/* 1.6.1: a large file in pieces (File Explorer's transfers): part=OFFSET appends this piece where the last one
-		   ended (0 starts again), final=1 with the last piece puts the file in place, as a whole write does */
-		const char *pt = qparam(r->query, "part"), *fin = qparam(r->query, "final");
-		long long off = pt ? atoll(pt) : 0;
-		int f = open(tmp, O_WRONLY | O_CREAT | (pt && off ? O_APPEND : O_TRUNC) | O_NOFOLLOW, 0644);
-		if (f < 0) { reply_err(r->fd, 500, "cannot write here (read-only drive?)"); return; }
-		if (pt) { struct stat ts; if (fstat(f, &ts) || ts.st_size != off) { close(f); reply_err(r->fd, 409, "a piece is missing: start again"); return; } }
-		ssize_t w = r->blen ? write(f, r->body, r->blen) : 0;
-		if (pt && !(fin && !strcmp(fin, "1"))) { int e = errno; close(f);
-			if (w != (ssize_t)r->blen) { unlink(tmp); reply_err(r->fd, 500, e == ENOSPC ? "write failed (drive full?)" : "write failed"); return; }
-			str s2 = {0}; sadd(&s2, "{\"ok\":true,\"message\":\"piece\",\"size\":%lld}", off + (long long)r->blen); reply_json(r->fd, &s2); return; }
-		fsync(f); close(f);
-		if (w != (ssize_t)r->blen || rename(tmp, path)) { unlink(tmp); reply_err(r->fd, 500, "write failed (drive full?)"); return; }
-		if (shared_path(path)) { if (chown(path, 1000, 1000)) {} }
-		const char *mt = qparam(r->query, "mtime"); if (mt && atoll(mt) > 0) { struct timespec ts[2] = {{atoll(mt) / 1000, (atoll(mt) % 1000) * 1000000}, {atoll(mt) / 1000, (atoll(mt) % 1000) * 1000000}}; utimensat(AT_FDCWD, path, ts, 0); }
-		{ struct stat st2; str s2 = {0}; if (!stat(path, &st2)) { sadd(&s2, "{\"ok\":true,\"message\":\"saved\",\"mtime\":%lld,\"size\":%lld}", (long long)st2.st_mtim.tv_sec * 1000 + st2.st_mtim.tv_nsec / 1000000, (long long)st2.st_size); reply_json(r->fd, &s2); } else reply_ok(r->fd, "saved"); }
-	} else if (!strcmp(op, "mkdir")) { if (mkdir(path, 0755) && errno != EEXIST) reply_err(r->fd, 500, strerror(errno)); else { if (shared_path(path)) { if (chown(path, 1000, 1000)) {} } reply_ok(r->fd, "created"); } }
-	else if (!strcmp(op, "tree")) {
-		/* every file and folder below path (for keeping drive C: in step): relative path, size, mtime in ms */
-		str s = {0}; sadd(&s, "{\"ok\":true,\"items\":["); int n = 0;
-		char stack[64][1100]; int sp = 0; snprintf(stack[sp++], sizeof stack[0], "%s", path);
-		size_t base = strlen(path);
-		while (sp && n < 20000) {
-			char dir[1100]; snprintf(dir, sizeof dir, "%s", stack[--sp]);
-			DIR *d = opendir(dir); if (!d) continue; struct dirent *e;
-			while ((e = readdir(d)) && n < 20000) {
-				if (e->d_name[0] == '.' || strstr(e->d_name, ".rudolf-tmp")) continue;
-				char fp[2200]; struct stat st; snprintf(fp, sizeof fp, "%s/%s", dir, e->d_name);
-				if (lstat(fp, &st) || S_ISLNK(st.st_mode)) continue;
-				int isd = S_ISDIR(st.st_mode);
-				sadd(&s, "%s{\"p\":", n ? "," : ""); sjson(&s, fp + base + 1);
-				sadd(&s, ",\"dir\":%s,\"size\":%lld,\"mtime\":%lld}", isd ? "true" : "false", (long long)st.st_size, (long long)st.st_mtim.tv_sec * 1000 + st.st_mtim.tv_nsec / 1000000);
-				n++; if (isd && sp < 64 && strlen(fp) < 1090) snprintf(stack[sp++], sizeof stack[0], "%s", fp);
-			}
-			closedir(d);
-		}
-		sadd(&s, "]}"); reply_json(r->fd, &s);
-	}
-	else if (!strcmp(op, "hash")) {
-		/* 1.6.1: a file's SHA-256 (File Explorer checks what it moved before deleting the original); nothing hidden */
-		if (strstr(path, "/.")) { reply_err(r->fd, 403, "not a hidden file"); return; }
-		int f = open(path, O_RDONLY | O_NOFOLLOW); struct stat st;
-		if (f < 0 || fstat(f, &st) || !S_ISREG(st.st_mode)) { if (f >= 0) close(f); reply_err(r->fd, 404, "not found"); return; }
-		char cmd[64]; snprintf(cmd, sizeof cmd, "sha256sum </proc/self/fd/%d 2>/dev/null", f);
-		char *h = run_out(cmd); close(f);
-		if (!h || strlen(h) < 64) { free(h); reply_err(r->fd, 500, "could not read the file"); return; }
-		h[64] = 0; for (int i = 0; i < 64; i++) if (!isxdigit((unsigned char)h[i])) { free(h); reply_err(r->fd, 500, "could not read the file"); return; }
-		str s = {0}; sadd(&s, "{\"ok\":true,\"sha256\":\"%s\",\"size\":%lld}", h, (long long)st.st_size); free(h); reply_json(r->fd, &s);
-	}
-	else if (!strcmp(op, "search")) {
-		/* 1.5.6: File Explorer's "Everywhere" on a plugged-in drive: names that contain q (any case), at most 3 folder
-		   levels below path and 2,000 entries looked at, so a large drive does not stall it; on drives (/media) only */
-		const char *qq = qparam(r->query, "q");
-		if (strncmp(path, "/media/", 7)) { reply_err(r->fd, 403, "search is for drives (/media)"); return; }
-		if (!qq || !*qq || strlen(qq) > 200) { reply_err(r->fd, 400, "what to look for?"); return; }
-		char lq[256]; size_t ql = strlen(qq); for (size_t i = 0; i <= ql; i++) lq[i] = tolower((unsigned char)qq[i]);
-		static char stack[256][1100]; static int depth[256]; int sp = 0, seen = 0, n = 0, cut = 0;
-		snprintf(stack[sp], sizeof stack[0], "%s", path); depth[sp++] = 0;
-		str s = {0}; sadd(&s, "{\"ok\":true,\"items\":[");
-		size_t base = strlen(path);
-		while (sp && !cut) {
-			sp--; char dir[1100]; snprintf(dir, sizeof dir, "%s", stack[sp]); int dp = depth[sp];
-			DIR *d = opendir(dir); if (!d) continue; struct dirent *e;
-			while ((e = readdir(d))) {
-				if (e->d_name[0] == '.') continue;
-				if (++seen > 2000) { cut = 1; break; }
-				char fp[2200]; struct stat st; snprintf(fp, sizeof fp, "%s/%s", dir, e->d_name);
-				if (lstat(fp, &st) || S_ISLNK(st.st_mode)) continue;
-				int isd = S_ISDIR(st.st_mode); char ln[256]; size_t l = strlen(e->d_name); if (l > 255) l = 255;
-				for (size_t i = 0; i < l; i++) ln[i] = tolower((unsigned char)e->d_name[i]); ln[l] = 0;
-				if (strstr(ln, lq) && n < 1000) {
-					sadd(&s, "%s{\"p\":", n ? "," : ""); sjson(&s, fp + base + 1);
-					sadd(&s, ",\"dir\":%s,\"size\":%lld,\"mtime\":%lld}", isd ? "true" : "false", (long long)st.st_size, (long long)st.st_mtim.tv_sec * 1000 + st.st_mtim.tv_nsec / 1000000); n++;
-				}
-				if (isd && dp < 3 && sp < 256 && strlen(fp) < 1090) { snprintf(stack[sp], sizeof stack[0], "%s", fp); depth[sp++] = dp + 1; }
-			}
-			closedir(d);
-		}
-		sadd(&s, "],\"seen\":%d,\"truncated\":%s}", seen > 2000 ? 2000 : seen, cut ? "true" : "false"); reply_json(r->fd, &s);
-	}
-	else if (!strcmp(op, "delete")) {
-		struct stat st;
-		if (stat(path, &st)) { reply_err(r->fd, 404, "not found"); return; }
-		int rc = S_ISDIR(st.st_mode) ? rmdir(path) : unlink(path);
-		if (rc) reply_err(r->fd, 500, strerror(errno)); else reply_ok(r->fd, "deleted");
-	} else reply_err(r->fd, 404, "unknown file operation");
-}
-
 /* ------------------------------------------------------------- screenshot */
 static void put32(uint8_t *p, uint32_t v) { p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = v; }
 /* RGB rows with a PNG filter byte in front of each. From the X server when Xorg draws the screen
@@ -5229,6 +5060,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-confine.inc"   /* 1.6.1: rudolfd confined (plan-1.6.1 Part 20) */
 #include "rudolfd-bring.inc"     /* 1.6.2: Bring your files, the installer's step (plan-1.6.2 Part 27) */
 #include "rudolfd-shares.inc"    /* 1.6.2: network shares in File Explorer (plan-1.6.2 Part 35) */
+#include "rudolfd-fsuser.inc"    /* 1.6.4: the file requests as the account's own user (plan-1.6.4 Part 20, item 2) */
 #include "rudolfd-wineold.inc"   /* 1.6.2: the Windows programs from before 1.5.9, brought into the account (plan-1.6.2 Part 40) */
 #include "rudolfd-format.inc"    /* 1.6.3: Format a USB stick (plan-1.6.3 Part 16) */
 #include "rudolfd-netportal.inc"   /* 1.6.3: networks that ask you to sign in first (plan-1.6.3 Part 24) */
@@ -5863,8 +5695,8 @@ static void api(struct req *r)
 		start_job("drive-copy", "/usr/lib/rudolf/drivecopy.sh " RUN "/drivecopy.list"); reply_ok(r->fd, "started"); return;
 	}
 	if (!strncmp(p, "fs/", 3)) {
-		if (strcmp(p + 3, "list") && strcmp(p + 3, "read") && strcmp(p + 3, "search") && strcmp(p + 3, "hash") && !post) { reply_err(r->fd, 400, "use POST"); return; }
-		api_fs(r, p + 3); return;
+		if (strcmp(p + 3, "list") && strcmp(p + 3, "read") && strcmp(p + 3, "search") && strcmp(p + 3, "hash") && strcmp(p + 3, "places") && !post) { reply_err(r->fd, 400, "use POST"); return; }
+		fx_api(r, p + 3); return;   /* (1.6.4 Part 20, item 2: as the account's own user, rudolfd-fsuser.inc) */
 	}
 	if (!strcmp(p, "display")) {
 		/* graphics path: "soft" (software display), "games" (Xorg on the graphics card; the desktop

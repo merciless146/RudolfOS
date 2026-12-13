@@ -349,6 +349,12 @@ static const int CONFINE_NARROW[] = {
 #ifdef SYS_set_tid_address
 	SYS_set_tid_address,   /* traced (22 tests) */
 #endif
+#ifdef SYS_setfsgid
+	SYS_setfsgid,   /* added: rudolfd-fsuser.inc, a copy's source opened as its own user (1.6.4 Part 20) */
+#endif
+#ifdef SYS_setfsuid
+	SYS_setfsuid,   /* added: rudolfd-fsuser.inc, a copy's source opened as its own user (1.6.4 Part 20) */
+#endif
 #ifdef SYS_setgid
 	SYS_setgid,   /* traced (1 test) */
 #endif
@@ -359,10 +365,10 @@ static const int CONFINE_NARROW[] = {
 	SYS_setitimer,   /* added: timeouts */
 #endif
 #ifdef SYS_setresgid
-	SYS_setresgid,   /* added: rudolfd-drop.inc's child */
+	SYS_setresgid,   /* added: rudolfd-drop.inc's child; rudolfd-fsuser.inc, the file requests as the account's user */
 #endif
 #ifdef SYS_setresuid
-	SYS_setresuid,   /* added: rudolfd-drop.inc's child */
+	SYS_setresuid,   /* added: rudolfd-drop.inc's child; rudolfd-fsuser.inc, the file requests as the account's user */
 #endif
 #ifdef SYS_setsockopt
 	SYS_setsockopt,   /* traced (3 tests) */

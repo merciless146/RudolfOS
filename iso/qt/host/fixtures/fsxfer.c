@@ -17,7 +17,9 @@ int main(int argc, char **argv)
 		char tf[] = "/tmp/fsxfer-XXXXXX"; r.fd = mkstemp(tf); unlink(tf);
 		int post = !strcmp(r.method, "POST");
 		dl_store_state();
-		if (!strncmp(w, "fs/", 3)) api_fs(&r, w + 3); else if (!strncmp(w, "dl/", 3)) api_dl(&r, w + 3, post);
+		fflush(stdout); pid_t pk = fork();   /* (1.6.4 Part 20: each request in a process of its own, as main's fork: it becomes a user for good) */
+		if (pk == 0) { if (!strncmp(w, "fs/", 3)) fx_api(&r, w + 3); else if (!strncmp(w, "dl/", 3)) api_dl(&r, w + 3, post); _exit(0); }
+		if (pk > 0) waitpid(pk, NULL, 0);
 		lseek(r.fd, 0, SEEK_SET); static char b[1 << 20]; ssize_t n = read(r.fd, b, sizeof b - 1); close(r.fd); b[n > 0 ? n : 0] = 0;
 		char *e = strstr(b, "\r\n"), *bd = strstr(b, "\r\n\r\n"); printf("%.*s|%s\n", e ? (int)(e - b) : 0, b, bd ? bd + 4 : "");
 		free(r.body);

@@ -5,10 +5,14 @@ it again from the mounts at each request). Every variable that outlives a functi
 safe; a new one fails this test until it is reviewed and added.   python3 rdstate_t.py"""
 import os, re, sys
 SYS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../sys')
-SRC = {f: open(os.path.join(SYS, f)).read() for f in ('rudolfd.c', 'rudolfd-home.inc', 'rudolfd-desktop.inc', 'rudolfd-root.inc')}
+SRC = {f: open(os.path.join(SYS, f)).read() for f in ('rudolfd.c', 'rudolfd-home.inc', 'rudolfd-desktop.inc', 'rudolfd-root.inc', 'rudolfd-fsuser.inc')}
 # file-scope variables: name -> (the functions that may set them, why that is safe)
 GLOBAL = {
-    'token': ({'main'}, 'made once at start, before the first request'),
+    'token': ({'main', 'fx_become'}, 'made once at start, before the first request; wiped in a connection\'s own process before it becomes an account\'s user (1.6.4 Part 20, rudolfd-fsuser.inc)'),
+    'fx_D': ({'fx_prepare', 'fx_d_add'}, '1.6.4 (rudolfd-fsuser.inc): the never-places by device and inode, made again at every file request (fx_prepare)'),
+    'fx_nD': ({'fx_prepare', 'fx_d_add'}, 'as fx_D'), 'fx_E': ({'fx_prepare', 'fx_d_add'}, 'as fx_D'), 'fx_nE': ({'fx_prepare', 'fx_d_add'}, 'as fx_D'),
+    'fx_slash': ({'fx_prepare'}, 'as fx_D'), 'fx_share_roots': ({'fx_prepare'}, 'as fx_D'), 'fx_nshare': ({'fx_prepare'}, 'as fx_D'),
+    'fx_dropped': ({'fx_become'}, 'this connection\'s process is an account\'s user now: for the rest of its own request only'),
     'boot_mode': ({'main'}, 'read once at start (how the computer started)'),
     'media_mode': ({'main'}, 'read once at start'),
     'live': ({'main'}, 'read once at start (rudolf-init made /run/rudolf/persistent before rudolfd)'),
@@ -22,7 +26,7 @@ GLOBAL = {
     'home_nobind': (set(), 'a constant, changed only by the host tests'),
     'desk_ls': (set(), 'a constant (1.5.9, rudolfd-desktop.inc), changed only by the host tests'),
     'desk_dir': (set(), 'as desk_ls'), 'desk_run': (set(), 'as desk_ls'), 'desk_uid': (set(), 'as desk_ls'),
-    'root_fd': ({'root_init'}, '1.6.1 (rudolfd-root.inc): rudolf-rootd\'s descriptor, taken once at start (main calls root_init)'),
+    'root_fd': ({'root_init', 'fx_become'}, '1.6.1 (rudolfd-root.inc): rudolf-rootd\'s descriptor, taken once at start (main calls root_init); closed in a connection\'s own process before it becomes an account\'s user (1.6.4, rudolfd-fsuser.inc)'),
     'DSBOX': ({'daes_tables'}, 'the AES S-box, the same in every process, made the first time a process needs it'),
 }
 # variables kept inside a function (static): (function, name) -> why
@@ -35,7 +39,7 @@ LOCAL = {
     ('health_tick', 'last'): 'the main loop only', ('health_tick', 'last_fw'): 'the main loop only', ('health_tick', 'last_disk'): 'the main loop only',
     ('health_tick', 'last_heat'): 'the main loop only', ('health_tick', 'mg_off'): 'the main loop only', ('health_tick', 'fw_prev'): 'the main loop only', ('health_tick', 'ck'): 'the main loop only',
     ('dl_same_bytes', 'ba'): 'scratch buffers within one call', ('dl_same_bytes', 'bb'): 'scratch',
-    ('api_fs', 'stack'): 'scratch, within one search', ('api_fs', 'depth'): 'scratch, within one search',
+    ('fx_copy_fd', 'buf'): 'scratch, within one copy (1.6.4, rudolfd-fsuser.inc)', ('fx_hash', 'buf'): 'scratch, within one file\'s hash (1.6.4)',
     ('api_apps', 'seq'): 'with the process id in the name, so unique in every process',
 }
 R = []

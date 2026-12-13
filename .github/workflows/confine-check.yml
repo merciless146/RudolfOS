@@ -33,6 +33,8 @@ jobs:
           sudo sh iso/qt/host/confine161_t.sh || exit 1
           # (1.6.4 Part 11, items 1 and 2: the lists' audit, every narrow request's own test off, on and log, the default "log")
           sudo sh iso/qt/host/confine164_t.sh || exit 1
+          # (1.6.4 Part 20, item 2: the file requests as the account's own user, with the real rudolfd's confinement on)
+          sudo sh iso/qt/host/fxuser164_t.sh || exit 1
           # rudolfd's host tests with the switch off and on: the same answers either way (a test this machine cannot run
           # fails the same with both, and is said so; only a difference between the two fails the job)
           # (not users59_t.sh: it stops the processes of the accounts' Linux users, uid 1001 among them, which on GitHub's

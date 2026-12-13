@@ -14,6 +14,18 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **File Explorer's requests are made as the account's own Linux user, never as root** (docs/plan-1.6.4.md Part 20, item 2;
+  `iso/sys/rudolfd-fsuser.inc`). Each fs/ request becomes, for good, the signed-in account's user (its own groups; rudolfd's
+  token wiped and rudolf-rootd's descriptor closed first; undumpable), or the desktop's user with nobody signed in, for Guest
+  and for the desktop's shared folders, so the files' own permissions decide. "This computer": the home read and written; /usr,
+  /etc, /opt and Debian's read only; drives and network shares as before. Never reached by any path, link, `..` or second mount
+  (checked on the path asked, the path really opened, and by device and inode): rudolfd's run folder, /persist/etc, the accounts'
+  store, Oracle's encrypted folders, /root, shadow, sudoers and SSH host keys, and in every home the keyring, `.rudolf`, `.ssh`,
+  `.gnupg` and the X cookies. Another account's folder: only for the administrator signed in, after the administrator prompt
+  (`fs/admit`), read only, as that account's user, for the window that asked (`fs/admit-end`), never while it is locked. New:
+  `fs/places`, `fs/list?hidden=1`; fs/hash is computed in rudolfd (no program started). FAT, exFAT and NTFS drives are mounted
+  writable by the desktop's group (devplug), as every account could write to them before. Tests: `fxuser164_t.sh` (60 checks:
+  administrator, standard, Guest and nobody; the real rudolfd with its confinement on).
 - **The website data key's QEMU check passes again (16/16; the penetration test's W-1)**, and nothing in Rudolf OS was wrong:
   the key sealed to the TPM, cookies kept under it and read back after a restart, and dropped when Secure Boot's keys change,
   all behave on 1.6.4. The check read rudolfd's token from the desktop's page with a busybox `sed` pattern starting with `.*`

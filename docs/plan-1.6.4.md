@@ -2284,6 +2284,12 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    cookie. **Another account's folders:** an administrator only, after the administrator prompt, read only, for that window, and
    never an encrypted folder that is locked; a standard account and Guest never. rudolfd's lists (`confinepure.py`,
    `winapi.py`) and its confinement kept narrow; Part 11's log mode reports anything refused.
+   **Step 1 built** (`iso/sys/rudolfd-fsuser.inc`, `iso/qt/host/fxuser164_t.sh`, track X): every fs/ request becomes the user for
+   good in its own process; the desktop's user (1000) with nobody signed in, for Guest and for the desktop's shared folders that are
+   not the account's; another account's folder as THAT account's user, read only, with the window's permission (`fs/admit`,
+   `fs/admit-end`, 8 hours at most). FAT, exFAT and NTFS: mounted writable by the desktop's group (gid 1000, every account's user is
+   in it) rather than remounted per account (the owner may overrule: the bullet below). Step 2: the internal partitions' prompt and
+   the per-account mount below.
 3. **Permissions (Claude; the page Freebuff's).** Properties › Permissions: the owner, the group, read/write/run for each,
    changed when the account may (its own files), and otherwise after an administrator prompt; never on the places item 2
    never shows.
@@ -2420,6 +2426,10 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
 
 18. **Part 20** -- File Explorer's reach (the owner, 2026-12-13; Claude's scheduled track X): items 1 and 2 first (C:\ folded
    into the home, rudolfd acting as the account's user), then 5, 4 and 3, then the requests of 6, 7 and 8; Freebuff's pages after each.
+   **Item 2, step 1 built** (branch `fx164-item2`, track X, 2026-12-13: rudolfd's fs/ requests as the account's user, the
+   never-places, another account's folder after the prompt, `fs/places`; FAT, exFAT and NTFS writable by the desktop's group). Step 2
+   (an internal partition after the administrator prompt, NTFS and FAT mounted with the signed-in account's own uid, Windows not shut
+   down fully) is next, before item 1.
 
 ### Stage B: with the owner, by priority
 1. **The owner's decisions, asked together as soon as Stage A starts** (a few answers, which unblock items later in both

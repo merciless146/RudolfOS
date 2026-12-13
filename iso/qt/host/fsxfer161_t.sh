@@ -20,6 +20,10 @@ t() { $T/t "$@"; }
 head -c 3000000 /dev/urandom > /media/sdb1/Games/disc.gdi; touch -d '2024-05-06 07:08:09' /media/sdb1/Games/disc.gdi
 head -c 2000000 /dev/urandom > "/home/rudolf/Downloads/.accounts/u-ann/BIG.ISO"
 S=$(sha256sum < /media/sdb1/Games/disc.gdi | cut -c1-64)
+# (1.6.4 Part 20, item 2: the requests are made as a Linux user now, the desktop's with nobody signed in. As on a real computer: the
+#  shared folders are the desktop user's, and a drive is mounted with the desktop's group able to write: devplug's FAT, exFAT, NTFS)
+g1000() { chgrp -R 1000 "$@"; chmod -R g+w "$@"; }
+chown -R 1000:1000 /home/rudolf/Games; g1000 /media/sdb1 /media/sdc1
 o=$(t "POST fs/copy?from=/media/sdb1/Games/disc.gdi&to=/home/rudolf/Games/DC/disc.gdi")
 ok "1. a file copied onto another place, whole, its time kept" "$(hs "$o" '"size":3000000' && cmp -s /media/sdb1/Games/disc.gdi /home/rudolf/Games/DC/disc.gdi && [ "$(stat -c %Y /home/rudolf/Games/DC/disc.gdi)" = "$(stat -c %Y /media/sdb1/Games/disc.gdi)" ] && echo 1)" "$o"
 ok "2. ...no temporary file left; in the shared folders owned by the desktop user" "$([ -z "$(ls -a /home/rudolf/Games/DC | grep rudolf-tmp)" ] && [ "$(stat -c %u /home/rudolf/Games/DC/disc.gdi)" = 1000 ] && echo 1)" "$(ls -la /home/rudolf/Games/DC)"
@@ -27,11 +31,11 @@ o=$(t "GET fs/hash?path=/home/rudolf/Games/DC/disc.gdi")
 ok "3. fs/hash: its SHA-256, the same as the original's" "$(has "$o" "\"sha256\":\"$S\"")" "$o $S"
 o=$(t "POST fs/copy?from=/media/sdb1/Games/disc.gdi&to=/home/rudolf/Games/DC/disc.gdi")
 ok "4. never over something that is there (409)" "$(has "$o" ' 409 ')" "$o"
-o=$(t "POST fs/copy?from=/etc/hostname&to=/media/sdb1/h" "POST fs/copy?from=/media/sdb1/Games/disc.gdi&to=/tmp/fxt-outside/x" "POST fs/move?from=/media/sdb1/../../etc/hostname&to=/media/sdb1/h" "POST fs/move?from=/media/sdb1/Games&to=/tmp/fxt-outside/G" "POST fs/copy?from=/home/rudolf/Downloads/.accounts/u-ann/BIG.ISO&to=/media/sdb1/x" "GET fs/hash?path=/home/rudolf/Downloads/.accounts/u-ann/BIG.ISO")
-ok "5. only /media and the shared folders, from and to, no .., nothing hidden (Downloads/.accounts)" "$([ "$(echo "$o" | grep -c ' 403 ')" = 6 ] && [ ! -e /media/sdb1/h ] && [ ! -e /tmp/fxt-outside/x ] && echo 1)" "$o"
+o=$(t "POST fs/copy?from=/proc/version&to=/media/sdb1/h" "POST fs/copy?from=/media/sdb1/Games/disc.gdi&to=/tmp/fxt-outside/x" "POST fs/move?from=/media/sdb1/../../etc/hostname&to=/media/sdb1/h" "POST fs/move?from=/media/sdb1/Games&to=/tmp/fxt-outside/G" "POST fs/copy?from=/home/rudolf/Downloads/.accounts/u-ann/BIG.ISO&to=/media/sdb1/x" "GET fs/hash?path=/home/rudolf/Downloads/.accounts/u-ann/BIG.ISO")
+ok "5. only reachable places, from and to (1.6.4 Part 20: also the system's folders, read only), no .., nothing of rudolfd's (Downloads/.accounts)" "$([ "$(echo "$o" | grep -c ' 403 ')" = 6 ] && [ ! -e /media/sdb1/h ] && [ ! -e /tmp/fxt-outside/x ] && echo 1)" "$o"
 o=$(t "POST fs/move?from=/media/sdb1/Games&to=/media/sdb1/Games/inside" "POST fs/copy?from=/media/sdb1/Games&to=/media/sdb1/G2")
 ok "6. a folder never into itself; fs/copy takes a file only" "$(echo "$o" | sed -n 1p | grep -q ' 400 ' && echo "$o" | sed -n 2p | grep -q ' 400 ' && echo 1)" "$o"
-mkdir -p /media/sdb1/Saves; echo s1 > /media/sdb1/Saves/a.sav
+mkdir -p /media/sdb1/Saves; echo s1 > /media/sdb1/Saves/a.sav; g1000 /media/sdb1/Saves
 o=$(t "POST fs/move?from=/media/sdb1/Saves&to=/media/sdb1/Games/Saves")
 ok "7. fs/move on the same drive: a rename (a folder with what is in it)" "$(hs "$o" '"moved"' && [ -f /media/sdb1/Games/Saves/a.sav ] && [ ! -e /media/sdb1/Saves ] && echo 1)" "$o"
 o=$(t "POST fs/move?from=/media/sdb1/Games/Saves&to=/media/sdc1/Saves")

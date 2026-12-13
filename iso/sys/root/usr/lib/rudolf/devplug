@@ -61,7 +61,7 @@ rudolf_part() {
 }
 
 mount_part() {
-	local p=$1 mp=/media/$1 fs t ro=$2
+	local p=$1 mp=/media/$1 fs t o ro=$2
 	grep -q "^/dev/$p " /proc/mounts && return 0
 	fs=$(blkid /dev/$p 2>/dev/null | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p')
 	[ -n "$fs" ] || return 1
@@ -73,9 +73,15 @@ mount_part() {
 	t=$fs; [ "$fs" = ntfs ] && t=ntfs3
 	grep -q "[[:space:]]$t\$" /proc/filesystems || modprobe -q "$t" 2>/dev/null
 	if grep -q "[[:space:]]$t\$" /proc/filesystems; then t="-t $t"; else t=""; fi
+	# (1.6.4, docs/plan-1.6.4.md Part 20, item 2: File Explorer's requests are made as the signed-in account's own Linux user, no
+	#  longer as root. FAT, exFAT and NTFS have no owners of their own, so they are mounted root's with the desktop's group (1000,
+	#  "rudolf": every account's user and the desktop's own are in it) able to write, as every account could through rudolfd
+	#  before; files rw-rw-r--, folders rwxrwxr-x. ext4 and other Linux drives keep their own owners. Where a kind refuses these
+	#  options, it is mounted as before)
+	o=; case $fs in vfat|msdos|exfat|ntfs|ntfs3) o=",uid=0,gid=1000,dmask=0002,fmask=0113";; esac
 	mkdir -p $mp
-	if [ "$ro" = ro ]; then mount $t -o ro,nosuid,nodev,noexec /dev/$p $mp 2>/dev/null || { rmdir $mp; return 1; }
-	else mount $t -o rw,nosuid,nodev,noexec /dev/$p $mp 2>/dev/null || mount $t -o ro,nosuid,nodev,noexec /dev/$p $mp 2>/dev/null || { rmdir $mp; return 1; }; fi
+	if [ "$ro" = ro ]; then mount $t -o ro,nosuid,nodev,noexec$o /dev/$p $mp 2>/dev/null || mount $t -o ro,nosuid,nodev,noexec /dev/$p $mp 2>/dev/null || { rmdir $mp; return 1; }
+	else mount $t -o rw,nosuid,nodev,noexec$o /dev/$p $mp 2>/dev/null || mount $t -o rw,nosuid,nodev,noexec /dev/$p $mp 2>/dev/null || mount $t -o ro,nosuid,nodev,noexec$o /dev/$p $mp 2>/dev/null || mount $t -o ro,nosuid,nodev,noexec /dev/$p $mp 2>/dev/null || { rmdir $mp; return 1; }; fi
 	return 0
 }
 
