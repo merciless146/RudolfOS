@@ -294,10 +294,17 @@ static int safe_media_path(const char *p)
 }
 
 /* 1.5.6: an app's own folder, to look at in File Explorer from its Properties (read only: list, read, search): the
-   Linux apps from Flathub, Windows programs in Wine, Debian's programs, Rudolf OS's own desktop files. (1.6.4 Part 20:
-   rudolfd-fsuser.inc reads them as the account's user, with the account's own Wine prefix, $HOME/.wine/drive_c/) */
-static const char *const APP_VIEW_ROOTS[] = {"/var/lib/flatpak/app/", "/home/rudolf/.wine/drive_c/", "/persist/debian/usr/", "/persist/debian/opt/", "/usr/share/rudolf/www/", NULL};
+   Linux apps from Flathub, Windows programs in Wine, Debian's programs, Rudolf OS's own desktop files */
 static int au_home_has(const char *p, const char *sub);   /* rudolfd-users.inc (1.5.9, 15.3's second step) */
+static int app_view_path(const char *p)
+{
+	static const char *const R[] = {"/var/lib/flatpak/app/", "/home/rudolf/.wine/drive_c/", "/persist/debian/usr/", "/persist/debian/opt/", "/usr/share/rudolf/www/", NULL};
+	if (!p || strstr(p, "/../") || strstr(p, "/./") || strlen(p) > 1024) return 0;
+	size_t n = strlen(p); if (n >= 3 && !strcmp(p + n - 3, "/..")) return 0;
+	for (int i = 0; R[i]; i++) { size_t l = strlen(R[i]); if (!strncmp(p, R[i], l) || (n == l - 1 && !strncmp(p, R[i], n))) return 1; }
+	/* 1.5.9 (15.3): Wine's prefix is the signed-in account's own (Debian's home is the account's folder) */
+	return au_home_has(p, "/.wine/drive_c/");
+}
 
 static void urldecode(char *s)
 {
@@ -916,26 +923,15 @@ static int dl_copy_at(int sd, const char *sn, int dd, const char *dn, long long 
 		snprintf(err, en, "%s", e == ENOSPC ? "the drive is full" : e ? strerror(e) : "the copy is not whole"); return e == ENOSPC ? 507 : 500; }
 	*size = tot; return 0;
 }
-/* 1.6.4 (docs/plan-1.6.4.md Part 20, item 2): what fs_do may reach, decided in rudolfd-fsuser.inc. fs_do runs in a child
-   that is the signed-in account's Linux user (never root): FSU_RO a place it may read, FSU_RW one it may also change; the
-   files' own permissions decide the rest */
-enum { FSU_NO = 0, FSU_RO = 1, FSU_RW = 2 };
-static int fsu_ok(const char *p, int want);           /* p (lexically and as it really is: links, "..") reachable at WANT */
-static int fsu_fd_ok(int fd, int want);               /* what an open descriptor really is, reachable at WANT */
-static int fsu_listed(const char *fp);                /* an entry a list, tree or search may name */
-static int fsu_link_out(const char *fp);              /* a link leading off the reachable places: listed as a link only */
-static int fsu_is_root(const char *p);                /* a place itself (a drive, the home): never deleted */
-static void fsu_hash(struct req *r, int f, long long size);
-static void fs_do(struct req *r, const char *op)
+static void api_fs(struct req *r, const char *op)
 {
 	/* 1.6.1: POST fs/copy?from=A&to=B (a file), POST fs/move?from=A&to=B (a file or folder, renamed: on the same drive only;
-	   another drive answers 409 and the desktop copies, checks, then deletes). Never into itself, never over something that
-	   is there. (1.6.4 Part 20: copied from any place the account may read, into one it may change; moved within those) */
+	   another drive answers 409 and the desktop copies, checks, then deletes). Both under /media or the shared folders,
+	   never into itself, never over something that is there. */
 	if (!strcmp(op, "copy") || !strcmp(op, "move")) {
 		char *fa = qparam(r->query, "from"), *ta = qparam(r->query, "to");
 		/* (nothing hidden either: Downloads/.accounts, .incoming and .quarantine are rudolfd's own) */
-		if (!fa || !ta || strstr(fa, "/.") || strstr(ta, "/.") || strstr(fa, ".rudolf-tmp") || strstr(ta, ".rudolf-tmp")
-			|| !fsu_ok(fa, !strcmp(op, "move") ? FSU_RW : FSU_RO) || !fsu_ok(ta, FSU_RW)) { reply_err(r->fd, 403, "not a place this account can reach"); return; }
+		if (!safe_media_path(fa) || !safe_media_path(ta) || strstr(fa, "/.") || strstr(ta, "/.") || strstr(fa, ".rudolf-tmp") || strstr(ta, ".rudolf-tmp")) { reply_err(r->fd, 403, "only /media/... and the shared folders are reachable"); return; }
 		size_t fl = strlen(fa); if (!strncmp(ta, fa, fl) && (ta[fl] == '/' || !ta[fl])) { reply_err(r->fd, 400, "a folder cannot go inside itself"); return; }
 		struct stat st; if (lstat(fa, &st) || S_ISLNK(st.st_mode)) { reply_err(r->fd, 404, "not found"); return; }
 		if (!lstat(ta, &st)) { reply_err(r->fd, 409, "something with that name is already there"); return; }
@@ -949,13 +945,12 @@ static void fs_do(struct req *r, const char *op)
 	}
 	char *p = qparam(r->query, "path");
 	char path[1100];
-	int ro = !strcmp(op, "list") || !strcmp(op, "read") || !strcmp(op, "search") || !strcmp(op, "hash") || !strcmp(op, "tree");
-	if (!p || !fsu_ok(p, ro ? FSU_RO : FSU_RW)) { reply_err(r->fd, 403, "not a place this account can reach"); return; }
+	int ro = !strcmp(op, "list") || !strcmp(op, "read") || !strcmp(op, "search") || !strcmp(op, "hash");
+	if (!p || (!safe_media_path(p) && !(ro && app_view_path(p)))) { reply_err(r->fd, 403, "only /media/... and the shared folders are reachable"); return; }
 	snprintf(path, sizeof path, "%s", p);
 	if (!strcmp(op, "list")) {
 		DIR *d = opendir(path);
-		if (!d) { reply_err(r->fd, errno == EACCES || errno == EPERM ? 403 : 404, errno == EACCES || errno == EPERM ? "this account may not open that folder" : "no such folder"); return; }
-		if (!fsu_fd_ok(dirfd(d), FSU_RO)) { closedir(d); reply_err(r->fd, 403, "not a place this account can reach"); return; }
+		if (!d) { reply_err(r->fd, 404, "no such folder"); return; }
 		str s = {0};
 		sadd(&s, "{\"ok\":true,\"items\":[");
 		struct dirent *e;
@@ -965,11 +960,10 @@ static void fs_do(struct req *r, const char *op)
 			char fp[2200];
 			struct stat st;
 			snprintf(fp, sizeof fp, "%s/%s", path, e->d_name);
-			if (!fsu_listed(fp)) continue;   /* (1.6.4 Part 20: the places never shown, whoever asks) */
 			/* (2026-11-19, a grandfather's old HP: his OneDrive folder showed only desktop.ini) what cannot be read is listed
 			   too, not left out: a Windows link that leads off the drive ("link"), or an entry the drive's file system cannot
 			   open, such as a OneDrive file kept online only ("unreadable") */
-			if (fsu_link_out(fp) || stat(fp, &st)) { int ln = !lstat(fp, &st) && S_ISLNK(st.st_mode);
+			if (stat(fp, &st)) { int ln = !lstat(fp, &st) && S_ISLNK(st.st_mode);
 				sadd(&s, "%s{\"name\":", first ? "" : ","); sjson(&s, e->d_name);
 				sadd(&s, ",\"dir\":%s,\"size\":0,\"mtime\":0,\"bad\":\"%s\"}", e->d_type == DT_DIR ? "true" : "false", ln ? "link" : "unreadable"); first = 0; continue; }
 			sadd(&s, "%s{\"name\":", first ? "" : ","); sjson(&s, e->d_name);
@@ -979,15 +973,7 @@ static void fs_do(struct req *r, const char *op)
 		closedir(d);
 		sadd(&s, "]}");
 		reply_json(r->fd, &s);
-	} else if (!strcmp(op, "read")) {
-		/* (1.6.4 Part 20: opened as the account's user, then what was opened checked again, so a link swapped in between
-		   reaches nothing more) */
-		int f = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY);
-		if (f < 0) { int e = errno; reply_err(r->fd, e == EACCES || e == EPERM ? 403 : 404, e == EACCES || e == EPERM ? "this account may not read that file" : "not found"); return; }
-		if (!fsu_fd_ok(f, FSU_RO)) { close(f); reply_err(r->fd, 403, "not a place this account can reach"); return; }
-		int fl = fcntl(f, F_GETFL); if (fl >= 0) fcntl(f, F_SETFL, fl & ~O_NONBLOCK);
-		serve_fd_as(r, f, path, 0);
-	}
+	} else if (!strcmp(op, "read")) serve_file(r, path);
 	else if (!strcmp(op, "write")) {
 		char tmp[1200];
 		snprintf(tmp, sizeof tmp, "%s.rudolf-tmp", path);
@@ -996,7 +982,7 @@ static void fs_do(struct req *r, const char *op)
 		const char *pt = qparam(r->query, "part"), *fin = qparam(r->query, "final");
 		long long off = pt ? atoll(pt) : 0;
 		int f = open(tmp, O_WRONLY | O_CREAT | (pt && off ? O_APPEND : O_TRUNC) | O_NOFOLLOW, 0644);
-		if (f < 0) { int e = errno; reply_err(r->fd, e == EACCES || e == EPERM ? 403 : 500, e == EACCES || e == EPERM ? "this account may not write here" : "cannot write here (read-only drive?)"); return; }
+		if (f < 0) { reply_err(r->fd, 500, "cannot write here (read-only drive?)"); return; }
 		if (pt) { struct stat ts; if (fstat(f, &ts) || ts.st_size != off) { close(f); reply_err(r->fd, 409, "a piece is missing: start again"); return; } }
 		ssize_t w = r->blen ? write(f, r->body, r->blen) : 0;
 		if (pt && !(fin && !strcmp(fin, "1"))) { int e = errno; close(f);
@@ -1004,9 +990,10 @@ static void fs_do(struct req *r, const char *op)
 			str s2 = {0}; sadd(&s2, "{\"ok\":true,\"message\":\"piece\",\"size\":%lld}", off + (long long)r->blen); reply_json(r->fd, &s2); return; }
 		fsync(f); close(f);
 		if (w != (ssize_t)r->blen || rename(tmp, path)) { unlink(tmp); reply_err(r->fd, 500, "write failed (drive full?)"); return; }
+		if (shared_path(path)) { if (chown(path, 1000, 1000)) {} }
 		const char *mt = qparam(r->query, "mtime"); if (mt && atoll(mt) > 0) { struct timespec ts[2] = {{atoll(mt) / 1000, (atoll(mt) % 1000) * 1000000}, {atoll(mt) / 1000, (atoll(mt) % 1000) * 1000000}}; utimensat(AT_FDCWD, path, ts, 0); }
 		{ struct stat st2; str s2 = {0}; if (!stat(path, &st2)) { sadd(&s2, "{\"ok\":true,\"message\":\"saved\",\"mtime\":%lld,\"size\":%lld}", (long long)st2.st_mtim.tv_sec * 1000 + st2.st_mtim.tv_nsec / 1000000, (long long)st2.st_size); reply_json(r->fd, &s2); } else reply_ok(r->fd, "saved"); }
-	} else if (!strcmp(op, "mkdir")) { if (mkdir(path, 0775) && errno != EEXIST) reply_err(r->fd, errno == EACCES || errno == EPERM ? 403 : 500, strerror(errno)); else reply_ok(r->fd, "created"); }
+	} else if (!strcmp(op, "mkdir")) { if (mkdir(path, 0755) && errno != EEXIST) reply_err(r->fd, 500, strerror(errno)); else { if (shared_path(path)) { if (chown(path, 1000, 1000)) {} } reply_ok(r->fd, "created"); } }
 	else if (!strcmp(op, "tree")) {
 		/* every file and folder below path (for keeping drive C: in step): relative path, size, mtime in ms */
 		str s = {0}; sadd(&s, "{\"ok\":true,\"items\":["); int n = 0;
@@ -1018,7 +1005,7 @@ static void fs_do(struct req *r, const char *op)
 			while ((e = readdir(d)) && n < 20000) {
 				if (e->d_name[0] == '.' || strstr(e->d_name, ".rudolf-tmp")) continue;
 				char fp[2200]; struct stat st; snprintf(fp, sizeof fp, "%s/%s", dir, e->d_name);
-				if (lstat(fp, &st) || S_ISLNK(st.st_mode) || !fsu_listed(fp)) continue;
+				if (lstat(fp, &st) || S_ISLNK(st.st_mode)) continue;
 				int isd = S_ISDIR(st.st_mode);
 				sadd(&s, "%s{\"p\":", n ? "," : ""); sjson(&s, fp + base + 1);
 				sadd(&s, ",\"dir\":%s,\"size\":%lld,\"mtime\":%lld}", isd ? "true" : "false", (long long)st.st_size, (long long)st.st_mtim.tv_sec * 1000 + st.st_mtim.tv_nsec / 1000000);
@@ -1031,16 +1018,19 @@ static void fs_do(struct req *r, const char *op)
 	else if (!strcmp(op, "hash")) {
 		/* 1.6.1: a file's SHA-256 (File Explorer checks what it moved before deleting the original); nothing hidden */
 		if (strstr(path, "/.")) { reply_err(r->fd, 403, "not a hidden file"); return; }
-		int f = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK); struct stat st;
+		int f = open(path, O_RDONLY | O_NOFOLLOW); struct stat st;
 		if (f < 0 || fstat(f, &st) || !S_ISREG(st.st_mode)) { if (f >= 0) close(f); reply_err(r->fd, 404, "not found"); return; }
-		/* (1.6.4 Part 20: read here, as the account's user, never by a program started for it) */
-		fsu_hash(r, f, (long long)st.st_size); close(f);
+		char cmd[64]; snprintf(cmd, sizeof cmd, "sha256sum </proc/self/fd/%d 2>/dev/null", f);
+		char *h = run_out(cmd); close(f);
+		if (!h || strlen(h) < 64) { free(h); reply_err(r->fd, 500, "could not read the file"); return; }
+		h[64] = 0; for (int i = 0; i < 64; i++) if (!isxdigit((unsigned char)h[i])) { free(h); reply_err(r->fd, 500, "could not read the file"); return; }
+		str s = {0}; sadd(&s, "{\"ok\":true,\"sha256\":\"%s\",\"size\":%lld}", h, (long long)st.st_size); free(h); reply_json(r->fd, &s);
 	}
 	else if (!strcmp(op, "search")) {
 		/* 1.5.6: File Explorer's "Everywhere" on a plugged-in drive: names that contain q (any case), at most 3 folder
-		   levels below path and 2,000 entries looked at, so a large drive does not stall it. (1.6.4 Part 20: in any place the
-		   account may read, its home among them, the places never shown left out) */
+		   levels below path and 2,000 entries looked at, so a large drive does not stall it; on drives (/media) only */
 		const char *qq = qparam(r->query, "q");
+		if (strncmp(path, "/media/", 7)) { reply_err(r->fd, 403, "search is for drives (/media)"); return; }
 		if (!qq || !*qq || strlen(qq) > 200) { reply_err(r->fd, 400, "what to look for?"); return; }
 		char lq[256]; size_t ql = strlen(qq); for (size_t i = 0; i <= ql; i++) lq[i] = tolower((unsigned char)qq[i]);
 		static char stack[256][1100]; static int depth[256]; int sp = 0, seen = 0, n = 0, cut = 0;
@@ -1054,7 +1044,7 @@ static void fs_do(struct req *r, const char *op)
 				if (e->d_name[0] == '.') continue;
 				if (++seen > 2000) { cut = 1; break; }
 				char fp[2200]; struct stat st; snprintf(fp, sizeof fp, "%s/%s", dir, e->d_name);
-				if (lstat(fp, &st) || S_ISLNK(st.st_mode) || !fsu_listed(fp)) continue;
+				if (lstat(fp, &st) || S_ISLNK(st.st_mode)) continue;
 				int isd = S_ISDIR(st.st_mode); char ln[256]; size_t l = strlen(e->d_name); if (l > 255) l = 255;
 				for (size_t i = 0; i < l; i++) ln[i] = tolower((unsigned char)e->d_name[i]); ln[l] = 0;
 				if (strstr(ln, lq) && n < 1000) {
@@ -1069,12 +1059,9 @@ static void fs_do(struct req *r, const char *op)
 	}
 	else if (!strcmp(op, "delete")) {
 		struct stat st;
-		/* (1.6.4 Part 20: a place itself -- a drive, the home, a shared folder -- is never deleted; a link is deleted, never
-		   what it leads to) */
-		if (fsu_is_root(path)) { reply_err(r->fd, 403, "that place itself cannot be deleted"); return; }
-		if (lstat(path, &st)) { reply_err(r->fd, 404, "not found"); return; }
+		if (stat(path, &st)) { reply_err(r->fd, 404, "not found"); return; }
 		int rc = S_ISDIR(st.st_mode) ? rmdir(path) : unlink(path);
-		if (rc) reply_err(r->fd, errno == EACCES || errno == EPERM ? 403 : 500, strerror(errno)); else reply_ok(r->fd, "deleted");
+		if (rc) reply_err(r->fd, 500, strerror(errno)); else reply_ok(r->fd, "deleted");
 	} else reply_err(r->fd, 404, "unknown file operation");
 }
 
@@ -2287,7 +2274,7 @@ static void b64(str *s, const unsigned char *d, size_t n)
 static void api_games(struct req *r, const char *what)
 {
 	if (!strcmp(what, "info")) {
-		run("mkdir -p /home/rudolf/Games/GB /home/rudolf/Games/SNES/Saves /home/rudolf/Games/SNES/States /home/rudolf/Games/DS/Saves /home/rudolf/Games/DS/States /home/rudolf/Games/DC /home/rudolf/Games/N64 /home/rudolf/Games/MD/Saves /home/rudolf/Games/MD/States /home/rudolf/Games/PS1/Saves /home/rudolf/Games/PS1/States /home/rudolf/Games/PS1/BIOS && chown -R 1000:1000 /home/rudolf/Games && chmod -R g+rwX /home/rudolf/Games && find /home/rudolf/Games -type d -exec chmod g+s {} +");   /* (1.6.1: Dreamcast, N64, Genesis, PlayStation; 1.6.4 Part 20: the rudolf group's, every account's user in it, as rudolfd's file requests are done as the account's user) */
+		run("mkdir -p /home/rudolf/Games/GB /home/rudolf/Games/SNES/Saves /home/rudolf/Games/SNES/States /home/rudolf/Games/DS/Saves /home/rudolf/Games/DS/States /home/rudolf/Games/DC /home/rudolf/Games/N64 /home/rudolf/Games/MD/Saves /home/rudolf/Games/MD/States /home/rudolf/Games/PS1/Saves /home/rudolf/Games/PS1/States /home/rudolf/Games/PS1/BIOS && chown -R 1000:1000 /home/rudolf/Games");   /* (1.6.1: Dreamcast, N64, Genesis, PlayStation) */
 		char *u = run_out("du -sk /home/rudolf/Games 2>/dev/null | cut -f1"); trim(u);
 		struct statvfs v; long long fr = statvfs("/home/rudolf/Games", &v) ? 0 : (long long)v.f_bavail * v.f_frsize;
 		str s = {0}; sadd(&s, "{\"ok\":true,\"used\":%lld,\"free\":%lld,\"persistent\":%s}", atoll(u) * 1024, fr, access(RUN "/persistent", F_OK) ? "false" : "true");
@@ -5242,7 +5229,6 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-confine.inc"   /* 1.6.1: rudolfd confined (plan-1.6.1 Part 20) */
 #include "rudolfd-bring.inc"     /* 1.6.2: Bring your files, the installer's step (plan-1.6.2 Part 27) */
 #include "rudolfd-shares.inc"    /* 1.6.2: network shares in File Explorer (plan-1.6.2 Part 35) */
-#include "rudolfd-fsuser.inc"    /* 1.6.4: File Explorer's requests as the account's own Linux user (plan-1.6.4 Part 20, item 2) */
 #include "rudolfd-wineold.inc"   /* 1.6.2: the Windows programs from before 1.5.9, brought into the account (plan-1.6.2 Part 40) */
 #include "rudolfd-format.inc"    /* 1.6.3: Format a USB stick (plan-1.6.3 Part 16) */
 #include "rudolfd-netportal.inc"   /* 1.6.3: networks that ask you to sign in first (plan-1.6.3 Part 24) */

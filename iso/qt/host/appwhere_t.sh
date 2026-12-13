@@ -19,6 +19,6 @@ o=$(sh $A debian starport-ge); ok "2. a Windows program in Wine: the folder its 
 o=$(sh $A debian python3.13); ok "3. a Debian package's program: its package and dpkg's size" "$([ "$(has "$o" '"bytes":5120000')" = 1 ] && [ "$(has "$o" '"package":"python3.13-minimal.deb"')" = 1 ] && echo 1)" "$o"
 o=$(sh $A debian nothere); ok "4. no such program: says so" "$(has "$o" '"ok":false')" "$o"
 o=$(sh $A flatpak com.none); ok "5. an app not installed: says so" "$(has "$o" '"ok":false')" "$o"
-c=$HERE/../../sys/rudolfd.c; grep -q '"/var/lib/flatpak/app/", "/home/rudolf/.wine/drive_c/"' $c && grep -qF 'fsu_add(APP_VIEW_ROOTS[i], FSU_RO' $(dirname $c)/rudolfd-fsuser.inc
+c=$HERE/../../sys/rudolfd.c; grep -q '"/var/lib/flatpak/app/", "/home/rudolf/.wine/drive_c/"' $c && grep -q 'ro && app_view_path(p)' $c
 ok "6. rudolfd lets File Explorer look into the apps' folders, read only (list, read, search)" "$([ $? = 0 ] && echo 1)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

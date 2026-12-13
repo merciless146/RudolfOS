@@ -1,8 +1,7 @@
 # File Explorer: the selection box, files dragged between windows and drives, the progress window (1.6.1, docs/plan-1.6.1.md
 # Part 22). Publishes nothing.
 #   host:   rudolfd's requests for the transfers (fs/copy, fs/move, fs/hash, fs/write in pieces, dl/file to=copy), built from
-#           rudolfd.c (iso/qt/host/fsxfer161_t.sh); 1.6.4 Part 20 item 2, the requests done as each account's own user
-#           (administrator, standard, Guest, nobody; the places never shown; a locked folder: iso/qt/host/fsuser164_t.sh, fssearch_t.sh)
+#           rudolfd.c (iso/qt/host/fsxfer161_t.sh)
 #   page:   the page in Playwright's Chromium with a stand-in rudolfd (iso/qt/shell2/xdrag161_t.js, and File Explorer's earlier
 #           checks unchanged)
 #   webkit: the same in WebKitGTK (rudolf-webkit, the engine of Lite and Native) with real mouse input (iso/qt/webkit/xdrag61_ci.py)
@@ -14,7 +13,7 @@ on:
   # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
     paths: ['desktop/files25.js', 'desktop/xfer61.js', 'desktop/oneapp59.js', 'desktop/dl27.js', 'desktop/drivecopy60.js', 'iso/sys/rudolfd.c', 'iso/www/index.html',
-      'iso/qt/host/fsxfer161_t.sh', 'iso/qt/host/fixtures/fsxfer.c', 'iso/sys/rudolfd-fsuser.inc', 'iso/qt/host/fsuser164_t.sh', 'iso/qt/host/fixtures/fsuserapi.c', 'iso/qt/host/fssearch_t.sh', 'iso/qt/shell2/xdrag161_t.js', 'iso/qt/webkit/xdrag61_ci.py', '.github/workflows/xfer-check.yml',
+      'iso/qt/host/fsxfer161_t.sh', 'iso/qt/host/fixtures/fsxfer.c', 'iso/qt/shell2/xdrag161_t.js', 'iso/qt/webkit/xdrag61_ci.py', '.github/workflows/xfer-check.yml',
       'desktop/deskxfer61.js', 'desktop/shell25.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/explorer-desk161_t.js', 'iso/qt/host/xdesk161_t.sh', 'iso/qt/native/explorer-desk161_std.js']
 permissions: {contents: read}
 concurrency:
@@ -28,8 +27,6 @@ jobs:
       - uses: actions/checkout@v5
       - name: rudolfd's requests for the transfers
         run: sudo sh iso/qt/host/fsxfer161_t.sh
-      - name: each account's view, as its own user (1.6.4 Part 20, item 2)
-        run: sudo sh iso/qt/host/fsuser164_t.sh && sudo sh iso/qt/host/fssearch_t.sh
   page:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

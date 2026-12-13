@@ -74,12 +74,8 @@ mount_part() {
 	grep -q "[[:space:]]$t\$" /proc/filesystems || modprobe -q "$t" 2>/dev/null
 	if grep -q "[[:space:]]$t\$" /proc/filesystems; then t="-t $t"; else t=""; fi
 	mkdir -p $mp
-	# (1.6.4 Part 20, item 2: File Explorer's requests are done as the signed-in account's own Linux user, so a drive with no
-	#  Linux owners of its own -- FAT, exFAT, NTFS -- is mounted for the rudolf group, which every account's user is in, and
-	#  writable by it, as it was writable to every account before; ext4 and the others keep their own owners)
-	local o=; case $fs in vfat|msdos|exfat|ntfs|ntfs3) o=,uid=1000,gid=1000,umask=0002;; esac
-	if [ "$ro" = ro ]; then mount $t -o ro,nosuid,nodev,noexec$o /dev/$p $mp 2>/dev/null || { rmdir $mp; return 1; }
-	else mount $t -o rw,nosuid,nodev,noexec$o /dev/$p $mp 2>/dev/null || mount $t -o ro,nosuid,nodev,noexec$o /dev/$p $mp 2>/dev/null || { rmdir $mp; return 1; }; fi
+	if [ "$ro" = ro ]; then mount $t -o ro,nosuid,nodev,noexec /dev/$p $mp 2>/dev/null || { rmdir $mp; return 1; }
+	else mount $t -o rw,nosuid,nodev,noexec /dev/$p $mp 2>/dev/null || mount $t -o ro,nosuid,nodev,noexec /dev/$p $mp 2>/dev/null || { rmdir $mp; return 1; }; fi
 	return 0
 }
 
