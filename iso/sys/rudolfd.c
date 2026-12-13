@@ -925,6 +925,9 @@ static int fsu_fd_ok(int fd, int want);               /* what an open descriptor
 static int fsu_listed(const char *fp);                /* an entry a list, tree or search may name */
 static int fsu_link_out(const char *fp);              /* a link leading off the reachable places: listed as a link only */
 static int fsu_is_root(const char *p);                /* a place itself (a drive, the home): never deleted */
+static int fsu_never(const struct stat *st);          /* one of the places never shown, by device and inode (a second mount of it too) */
+static int fsu_parent_safe(const char *p);            /* the folder p is in, and every folder above it: none of those places */
+static int fsu_here_safe(const char *p);              /* the folder p itself, and every folder above it: none of those places */
 static void fsu_hash(struct req *r, int f, long long size);
 static void fs_do(struct req *r, const char *op)
 {
@@ -935,9 +938,10 @@ static void fs_do(struct req *r, const char *op)
 		char *fa = qparam(r->query, "from"), *ta = qparam(r->query, "to");
 		/* (nothing hidden either: Downloads/.accounts, .incoming and .quarantine are rudolfd's own) */
 		if (!fa || !ta || strstr(fa, "/.") || strstr(ta, "/.") || strstr(fa, ".rudolf-tmp") || strstr(ta, ".rudolf-tmp")
-			|| !fsu_ok(fa, !strcmp(op, "move") ? FSU_RW : FSU_RO) || !fsu_ok(ta, FSU_RW)) { reply_err(r->fd, 403, "not a place this account can reach"); return; }
+			|| !fsu_ok(fa, !strcmp(op, "move") ? FSU_RW : FSU_RO) || !fsu_ok(ta, FSU_RW) || !fsu_parent_safe(fa) || !fsu_parent_safe(ta)) { reply_err(r->fd, 403, "not a place this account can reach"); return; }
 		size_t fl = strlen(fa); if (!strncmp(ta, fa, fl) && (ta[fl] == '/' || !ta[fl])) { reply_err(r->fd, 400, "a folder cannot go inside itself"); return; }
 		struct stat st; if (lstat(fa, &st) || S_ISLNK(st.st_mode)) { reply_err(r->fd, 404, "not found"); return; }
+		if (fsu_never(&st)) { reply_err(r->fd, 403, "not a place this account can reach"); return; }
 		if (!lstat(ta, &st)) { reply_err(r->fd, 409, "something with that name is already there"); return; }
 		if (!strcmp(op, "move")) {
 			if (rename(fa, ta)) { int e = errno; reply_err(r->fd, e == EXDEV ? 409 : 500, e == EXDEV ? "another drive: copy it, then delete it" : strerror(e)); return; }
@@ -952,6 +956,10 @@ static void fs_do(struct req *r, const char *op)
 	int ro = !strcmp(op, "list") || !strcmp(op, "read") || !strcmp(op, "search") || !strcmp(op, "hash") || !strcmp(op, "tree");
 	if (!p || !fsu_ok(p, ro ? FSU_RO : FSU_RW)) { reply_err(r->fd, 403, "not a place this account can reach"); return; }
 	snprintf(path, sizeof path, "%s", p);
+	/* (to change something: the folder it is in, and every folder above it, none of the places never shown by device and
+	   inode either -- the same place mounted a second time elsewhere, as under /media, reaches nothing more) */
+	if (!ro && !fsu_parent_safe(path)) { reply_err(r->fd, 403, "not a place this account can reach"); return; }
+	if ((!strcmp(op, "tree") || !strcmp(op, "search")) && !fsu_here_safe(path)) { reply_err(r->fd, 403, "not a place this account can reach"); return; }
 	if (!strcmp(op, "list")) {
 		DIR *d = opendir(path);
 		if (!d) { reply_err(r->fd, errno == EACCES || errno == EPERM ? 403 : 404, errno == EACCES || errno == EPERM ? "this account may not open that folder" : "no such folder"); return; }
@@ -965,7 +973,7 @@ static void fs_do(struct req *r, const char *op)
 			char fp[2200];
 			struct stat st;
 			snprintf(fp, sizeof fp, "%s/%s", path, e->d_name);
-			if (!fsu_listed(fp)) continue;   /* (1.6.4 Part 20: the places never shown, whoever asks) */
+			if (!fsu_listed(fp) || (!lstat(fp, &st) && fsu_never(&st))) continue;   /* (1.6.4 Part 20: the places never shown, whoever asks; by name, and by device and inode) */
 			/* (2026-11-19, a grandfather's old HP: his OneDrive folder showed only desktop.ini) what cannot be read is listed
 			   too, not left out: a Windows link that leads off the drive ("link"), or an entry the drive's file system cannot
 			   open, such as a OneDrive file kept online only ("unreadable") */
@@ -1018,7 +1026,7 @@ static void fs_do(struct req *r, const char *op)
 			while ((e = readdir(d)) && n < 20000) {
 				if (e->d_name[0] == '.' || strstr(e->d_name, ".rudolf-tmp")) continue;
 				char fp[2200]; struct stat st; snprintf(fp, sizeof fp, "%s/%s", dir, e->d_name);
-				if (lstat(fp, &st) || S_ISLNK(st.st_mode) || !fsu_listed(fp)) continue;
+				if (lstat(fp, &st) || S_ISLNK(st.st_mode) || !fsu_listed(fp) || fsu_never(&st)) continue;
 				int isd = S_ISDIR(st.st_mode);
 				sadd(&s, "%s{\"p\":", n ? "," : ""); sjson(&s, fp + base + 1);
 				sadd(&s, ",\"dir\":%s,\"size\":%lld,\"mtime\":%lld}", isd ? "true" : "false", (long long)st.st_size, (long long)st.st_mtim.tv_sec * 1000 + st.st_mtim.tv_nsec / 1000000);
@@ -1033,6 +1041,7 @@ static void fs_do(struct req *r, const char *op)
 		if (strstr(path, "/.")) { reply_err(r->fd, 403, "not a hidden file"); return; }
 		int f = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK); struct stat st;
 		if (f < 0 || fstat(f, &st) || !S_ISREG(st.st_mode)) { if (f >= 0) close(f); reply_err(r->fd, 404, "not found"); return; }
+		if (!fsu_fd_ok(f, FSU_RO)) { close(f); reply_err(r->fd, 403, "not a place this account can reach"); return; }
 		/* (1.6.4 Part 20: read here, as the account's user, never by a program started for it) */
 		fsu_hash(r, f, (long long)st.st_size); close(f);
 	}
@@ -1054,7 +1063,7 @@ static void fs_do(struct req *r, const char *op)
 				if (e->d_name[0] == '.') continue;
 				if (++seen > 2000) { cut = 1; break; }
 				char fp[2200]; struct stat st; snprintf(fp, sizeof fp, "%s/%s", dir, e->d_name);
-				if (lstat(fp, &st) || S_ISLNK(st.st_mode) || !fsu_listed(fp)) continue;
+				if (lstat(fp, &st) || S_ISLNK(st.st_mode) || !fsu_listed(fp) || fsu_never(&st)) continue;
 				int isd = S_ISDIR(st.st_mode); char ln[256]; size_t l = strlen(e->d_name); if (l > 255) l = 255;
 				for (size_t i = 0; i < l; i++) ln[i] = tolower((unsigned char)e->d_name[i]); ln[l] = 0;
 				if (strstr(ln, lq) && n < 1000) {

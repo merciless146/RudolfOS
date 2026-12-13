@@ -93,34 +93,51 @@ ok "16. Emu's Games: the rudolf group's with the set-group bit, so the account s
 # ---- another account's folder
 o=$(t "GET fs/list?path=$R/uOth3/Documents" "GET fs/read?path=$R/uOth3/Documents/notes.txt")
 ok "17. another account's folder: refused without the administrator prompt (403)" "$([ "$(echo "$o" | grep -c ' 403 ')" = 2 ] && hs "$o" 'administrator prompt' && echo 1)" "$o"
-o=$(t "ticket uOth3")
-o2=$(t "GET fs/list?path=$R/uOth3/Documents&t=0123456789abcdef0123456789abcdef" "GET fs/read?path=$R/uOth3/Documents/notes.txt" "GET fs/hash?path=$R/uOth3/Documents/notes.txt")
-ok "18. after the prompt (its one-time answer, t=): listed and read, as uOth3's own user (its 0600 file)" "$(echo "$o2" | sed -n 1p | grep -q '"name":"notes.txt"' && echo "$o2" | sed -n 2p | grep -q '|notes of 1003' && hs "$o2" '"sha256"' && echo 1)" "$o2"
-o=$(t "POST fs/write?path=$R/uOth3/Documents/x <$T/hello" "POST fs/delete?path=$R/uOth3/Documents/notes.txt" "POST fs/mkdir?path=$R/uOth3/D" "POST fs/move?from=$R/uOth3/Documents/notes.txt&to=$R/uOth3/n" "POST fs/copy?from=$R/uOth3/Documents/notes.txt&to=$H/Documents/n")
+t "ticket uOth3" >/dev/null
+o=$(t "POST fs/open?acct=uOth3&t=0123456789abcdef0123456789abcdef"); G=$(echo "$o" | sed -n 's/.*"grant":"\([0-9a-f]*\)".*/\1/p')
+ok "18. after the prompt: its one-time answer turned into one window's permission (fs/open: 32 hex digits)" "$([ ${#G} = 32 ] && hs "$o" "\"path\":\"$R/uOth3\"" && echo 1)" "$o"
+o2=$(t "GET fs/list?path=$R/uOth3/Documents&grant=$G" "GET fs/read?path=$R/uOth3/Documents/notes.txt&grant=$G" "GET fs/hash?path=$R/uOth3/Documents/notes.txt&grant=$G")
+ok "...with it: listed and read, as uOth3's own user (its 0600 file)" "$(echo "$o2" | sed -n 1p | grep -q '"name":"notes.txt"' && echo "$o2" | sed -n 2p | grep -q '|notes of 1003' && hs "$o2" '"sha256"' && echo 1)" "$o2"
+o=$(t "GET fs/list?path=$R/uOth3/Documents" "GET fs/list?path=$R/uOth3/Documents&grant=00112233445566778899aabbccddeeff" "POST fs/open?acct=uOth3&t=0123456789abcdef0123456789abcdef" "GET fs/list?path=$R/uOth3/Documents&t=0123456789abcdef0123456789abcdef")
+ok "18b. another window (no permission, a made-up one), the same answer again, or the answer itself as a permission: refused (403)" "$([ "$(echo "$o" | grep -c ' 403 ')" = 4 ] && echo 1)" "$o"
+o=$(t "POST fs/write?path=$R/uOth3/Documents/x&grant=$G <$T/hello" "POST fs/delete?path=$R/uOth3/Documents/notes.txt&grant=$G" "POST fs/mkdir?path=$R/uOth3/D&grant=$G" "POST fs/move?from=$R/uOth3/Documents/notes.txt&to=$R/uOth3/n&grant=$G" "POST fs/copy?from=$R/uOth3/Documents/notes.txt&to=$H/Documents/n&grant=$G")
 ok "19. ...read only: nothing written, deleted, made, moved or copied out by rudolfd (403)" "$([ "$(echo "$o" | grep -c ' 403 ')" = 5 ] && [ -f $R/uOth3/Documents/notes.txt ] && [ ! -e $R/uOth3/Documents/x ] && echo 1)" "$o"
-o=$(t "GET fs/read?path=$R/uOth3/.rudolf/filekey" "GET fs/read?path=$R/uOth3/.local/share/keyrings/login.keyring" "GET fs/list?path=$R/uOth3")
+o=$(t "GET fs/read?path=$R/uOth3/.rudolf/filekey&grant=$G" "GET fs/read?path=$R/uOth3/.local/share/keyrings/login.keyring&grant=$G" "GET fs/list?path=$R/uOth3&grant=$G")
 ok "20. ...never its keys or keyring; its hidden files not listed" "$(echo "$o" | sed -n 1,2p | grep -c ' 403 ' | grep -q 2 && ! echo "$o" | sed -n 3p | grep -q '.rudolf\|.local' && echo 1)" "$o"
 o=$(t "GET fs/places")
 ok "21. fs/places: the home (write), the shared folders, the drives, the system and Debian (read only), the other accounts' folders (uOth3 open)" "$(hs "$o" '"who":"account","user":"acct1001"' && hs "$o" "\"path\":\"$H\",\"kind\":\"home\",\"write\":true" && hs "$o" '"path":"/usr","kind":"system","write":false' && hs "$o" '"kind":"debian"' && hs "$o" '"path":"/media","kind":"drives"' && hs "$o" '"id":"uOth3"' && hs "$o" '"open":true' && echo 1)" "$o"
-o=$(t "POST fs/release?acct=uOth3" "GET fs/list?path=$R/uOth3/Documents")
-ok "22. fs/release (its window closed): refused again" "$(hs "$o" '"closed"' && echo "$o" | sed -n 2p | grep -q ' 403 ' && echo 1)" "$o"
+o=$(t "POST fs/release?grant=$G" "GET fs/list?path=$R/uOth3/Documents&grant=$G" "GET fs/places")
+ok "22. fs/release (its window closed): refused again; no longer open" "$(hs "$o" '"closed"' && echo "$o" | sed -n 2p | grep -q ' 403 ' && echo "$o" | sed -n 3p | grep -q '"open":false' && echo 1)" "$o"
+t "ticket uOth3" >/dev/null; G=$(t "POST fs/open?acct=uOth3&t=0123456789abcdef0123456789abcdef" | sed -n 's/.*"grant":"\([0-9a-f]*\)".*/\1/p'); sess uAdm1
+o=$(t "GET fs/list?path=$R/uOth3/Documents&grant=$G")
+ok "22b. a permission ends with the session: a new sign-in of the same account refuses the old window's (403)" "$(hs "$o" ' 403 ' && echo 1)" "$o"
 if [ $ENC = 1 ]; then
-	t "ticket uOth3" >/dev/null; t "lock uOth3" >/dev/null
-	o=$(t "GET fs/list?path=$R/uOth3/Documents&t=0123456789abcdef0123456789abcdef")
-	ok "23. a locked encrypted folder: never, even after the prompt (423)" "$(hs "$o" ' 423 ' && echo 1)" "$o"
+	t "ticket uOth3" >/dev/null; G=$(t "POST fs/open?acct=uOth3&t=0123456789abcdef0123456789abcdef" | sed -n 's/.*"grant":"\([0-9a-f]*\)".*/\1/p'); t "lock uOth3" >/dev/null; t "ticket uOth3" >/dev/null
+	o=$(t "GET fs/list?path=$R/uOth3/Documents&grant=$G" "POST fs/open?acct=uOth3&t=0123456789abcdef0123456789abcdef")
+	ok "23. a locked encrypted folder: never, even with a window's permission, and no new one (423)" "$([ "$(echo "$o" | grep -c ' 423 ')" = 2 ] && echo 1)" "$o"
 	t "unlock uOth3 $K3" >/dev/null
 else skip "23. a locked encrypted folder (no loop device with ext4's encryption here)"; fi
+
+# ---- the places never shown, mounted a second time (by device and inode): rudolfd's run folder, Debian's /etc, the accounts' store
+mkdir -p /media/alias /media/etc2 /media/store; mount --bind /run/rudolf /media/alias; mount --bind $T/deb/etc /media/etc2; mount --bind $R /media/store
+o=$(t "GET fs/read?path=/media/alias/token" "GET fs/list?path=/media/alias" "GET fs/hash?path=/media/alias/xauth" "GET fs/read?path=/media/etc2/shadow" "GET fs/list?path=/media/store" "GET fs/read?path=/media/store/uOth3/Documents/notes.txt" "GET fs/read?path=/media/store/uAdm1/.rudolf/filekey" "GET fs/tree?path=/media/alias" "GET fs/search?path=/media/store&q=notes")
+ok "30. a second mount of rudolfd's run folder, Debian's shadow, the accounts' store: nothing read, listed or searched there (403 each)" "$([ "$(echo "$o" | grep -c ' 403 ')" = 9 ] && ! hs "$o" '|tok' && ! hs "$o" 'notes of' && echo 1)" "$o"
+o=$(t "GET fs/read?path=/media/etc2/issue" "GET fs/list?path=/media")
+ok "...what else is there still read (Debian's issue); /media lists the drive and Debian's /etc, never the run folder or the store" "$(hs "$o" '|Debian' && hs "$o" '"name":"etc2"' && hs "$o" '"name":"sdb1"' && ! hs "$o" '"name":"alias"' && ! hs "$o" '"name":"store"' && echo 1)" "$o"
+o=$(t "POST fs/write?path=/media/alias/x <$T/hello" "POST fs/mkdir?path=/media/alias/d" "POST fs/delete?path=/media/alias/token" "POST fs/copy?from=$H/Documents/hostname.txt&to=/media/alias/h" "POST fs/move?from=/media/alias/token&to=$H/Documents/t" "POST fs/copy?from=/media/alias/token&to=$H/Documents/t2")
+ok "...nothing written, made, deleted, copied or moved there either (403, said as not reachable)" "$([ "$(echo "$o" | grep -c ' 403 .*not a place this account can reach')" = 6 ] && [ -f /run/rudolf/token ] && [ ! -e /run/rudolf/x ] && [ ! -e $H/Documents/t2 ] && echo 1)" "$o"
+umount /media/alias /media/etc2 /media/store
 
 # ---- a standard account, Guest, nobody
 sess uStd2
 o=$(t "ticket uOth3")
 o=$(t "GET fs/list?path=/home/acct1002/Documents" "GET fs/read?path=/home/acct1002/Documents/notes.txt")
 ok "24. a standard account: its own home, as acct1002" "$([ "$(echo "$o" | grep -c ' 200 ')" = 2 ] && echo 1)" "$o"
-o=$(t "GET fs/list?path=$R/uOth3/Documents&t=deadbeefdeadbeefdeadbeefdeadbeef" "GET fs/list?path=$R/uAdm1" "GET fs/list?path=$H/Documents" "GET fs/read?path=$R/uAdm1/Documents/notes.txt")
+o=$(t "GET fs/list?path=$R/uOth3/Documents&grant=deadbeefdeadbeefdeadbeefdeadbeef" "GET fs/list?path=$R/uAdm1" "GET fs/list?path=$H/Documents" "GET fs/read?path=$R/uAdm1/Documents/notes.txt")
 ok "25. ...never another account's folder, nor the administrator's home (403; a made-up answer counts for nothing)" "$([ "$(echo "$o" | grep -c ' 403 ')" = 4 ] && echo 1)" "$o"
 sess guest
-o=$(t "GET fs/list?path=$R/uOth3/Documents" "GET fs/list?path=$H" "GET fs/read?path=/home/acct1002/Documents/notes.txt" "POST fs/release?acct=uOth3")
-ok "26. Guest: no account's folder or home (403), says why" "$([ "$(echo "$o" | grep -c ' 40[03] ')" = 4 ] && hs "$o" 'Guest cannot' && echo 1)" "$o"
+o=$(t "GET fs/list?path=$R/uOth3/Documents" "GET fs/list?path=$H" "GET fs/read?path=/home/acct1002/Documents/notes.txt" "POST fs/release?acct=uOth3" "POST fs/open?acct=uOth3&t=0123456789abcdef0123456789abcdef")
+ok "26. Guest: no account's folder or home, no permission (40x), says why" "$([ "$(echo "$o" | grep -c ' 40[03] ')" = 5 ] && hs "$o" 'Guest cannot' && echo 1)" "$o"
 o=$(t "GET fs/list?path=/home/rudolf/Documents" "POST fs/write?path=/home/rudolf/Documents/g.txt <$T/hello" "GET fs/places")
 ok "27. ...the shared folders as the desktop's user (1000); its places, no others" "$(hs "$o" '"saved"' && [ "$(stat -c %u /home/rudolf/Documents/g.txt)" = 1000 ] && hs "$o" '"who":"guest","user":"rudolf"' && hs "$o" '"others":[]' && echo 1)" "$o"
 sess ""
