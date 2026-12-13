@@ -2284,6 +2284,13 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    cookie. **Another account's folders:** an administrator only, after the administrator prompt, read only, for that window, and
    never an encrypted folder that is locked; a standard account and Guest never. rudolfd's lists (`confinepure.py`,
    `winapi.py`) and its confinement kept narrow; Part 11's log mode reports anything refused.
+   **Status (2026-12-13): the core built** (track X, branch `fx164-fsuser`, `rudolfd-fsuser.inc`): every `fs/` request in a child
+   that became the account's user (setgroups, setresgid, setresuid, no way back); the places as above; the never-shown places
+   by name, link and `..`; another account's folder after `home/admit`'s answer (`t=`), read only, as its user, 423 while
+   locked; `GET fs/places`, `POST fs/release`; FAT, exFAT and NTFS drives mounted for the rudolf group (gid 1000, umask 0002);
+   tests `fsuser164_t.sh` 29/29, `confine161_t.sh` 27/27. Still to do in item 2: an internal partition (Windows') behind the
+   administrator prompt and mounted per account (the dual-boot bullets below); "for that window" is the page's `fs/release`
+   for now (the answer otherwise lasts the session, as `home/admit`'s does).
 3. **Permissions (Claude; the page Freebuff's).** Properties › Permissions: the owner, the group, read/write/run for each,
    changed when the account may (its own files), and otherwise after an administrator prompt; never on the places item 2
    never shows.
