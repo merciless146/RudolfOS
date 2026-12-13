@@ -5,54 +5,17 @@
 # tree's rudolf-webkey and the session's own webkey_start; a restart; the firmware's Secure Boot keys changed; no TPM).
 # Run by a push that changes .github/webkey-run.txt (serial=SERIAL picks a release; empty: the newest beta). Nothing is
 # published.
-name: Website data key check
+name: Website data key check (diag)
 on:
   workflow_dispatch:   # the full sweep (full-sweep.yml) runs every check on main's head
   push:
     paths: ['.github/webkey-run.txt']
-permissions: {contents: read}
+permissions: {contents: read, actions: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
-  host:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v5
-      - name: The release's Chromium
-        env: {GH_TOKEN: '${{ github.token }}'}
-        run: |
-          git fetch -q --depth 1 origin gh-pages
-          S=$(sed -n 's/^serial=//p' .github/webkey-run.txt | head -1); [ -n "$S" ] || S=$(git show origin/gh-pages:beta/manifest.txt | sed -n 's/^serial //p')
-          mkdir -p rel; gh release download "r$S" -D rel -p 'chromium.sfs'
-          sudo apt-get update -qq; sudo apt-get install -y -qq squashfs-tools swtpm swtpm-tools tpm2-tools libglib2.0-dev libssl-dev dbus >/dev/null
-          sudo unsquashfs -q -d /opt-chr rel/chromium.sfs >/dev/null; sudo ln -sfn /opt-chr/opt/chromium /opt/chromium; ls /opt/chromium/chrome
-      - name: webkey161_t.sh
-        run: sudo sh iso/qt/host/webkey161_t.sh | tee o.txt; ! grep -q '^SKIP' o.txt
-      - name: Settings' words
-        run: |
-          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
-          node iso/qt/shell2/webkey161_t.js && node iso/qt/shell2/oraacct60_t.js
-  kernel:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v5
-      - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools bc flex bison libelf-dev libssl-dev kmod >/dev/null
-      - name: The kernel, from this tree's kconfig.sh (not published)
-        run: |
-          git fetch -q --depth 1 origin gh-pages
-          KV=$(git show origin/gh-pages:stable/manifest.txt | sed -n 's/^kernel //p'); export KERNEL_VERSION=${KV%-rudolf}
-          # (no firmware in this test kernel: QEMU needs none, and the build is shorter)
-          sed -e 's#^python3 systools/fwextra.py copy firmware-extra.txt .*$#mkdir -p "$W/fw"#' -e 's#^python3 systools/fwextra.py copy firmware-sof.txt .*$#true#' iso/systools/testkernel.sh > iso/systools/testkernel-ci.sh
-          OUT=$PWD/kout EXTRA="" bash iso/systools/testkernel-ci.sh
-          grep -E '^CONFIG_TCG_(TPM|CRB|TIS)=|^# CONFIG_TCG_TPM2_HMAC' kout/config.txt
-      - uses: actions/upload-artifact@v4
-        with: {name: kernel, retention-days: 3, path: "kout/vmlinuz\nkout/modules.sfs\nkout/config.txt"}
   qemu:
-    needs: kernel
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
@@ -78,7 +41,7 @@ jobs:
           else git show origin/gh-pages:files/$S/manifest.txt > rel/manifest.txt; git show origin/gh-pages:files/$S/manifest.sig > rel/manifest.sig; fi
           echo "::notice title=Website data key check::release $S ($(sed -n 's/^version //p' rel/manifest.txt))"
       - uses: actions/download-artifact@v4
-        with: {name: kernel, path: kout}
+        with: {name: kernel, path: kout, run-id: 49039806329, github-token: '${{ github.token }}'}
       - name: This tree's rudolf-webkey (as the release builds it) and the test's tool
         run: |
           . iso/systools/hardflags.sh; mkdir -p wkfix

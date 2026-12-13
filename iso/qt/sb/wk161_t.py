@@ -96,7 +96,7 @@ def boot(tag, vars_fd, tpm=True):
     return vm, g, up
 def run(g, c, t=120):
     f = os.path.join(W, 'c.sh'); open(f, 'w').write(c + '\n'); g.put(f, '/tmp/c.sh', '644')
-    o = g.sh('sh /tmp/c.sh 2>&1', t); out('$', c[:160].replace('\n', ' ; ')); out(o.rstrip()[-2500:]); return o
+    o = g.sh('sh /tmp/c.sh 2>&1', t); out('$', c[:160].replace('\n', ' ; ')); out(o.rstrip()[-6000:]); return o
 def stop(vm, g):
     global swtpm
     try: g.sh('sync', 30)
@@ -143,6 +143,21 @@ def chrome(store, page):
             "/run/wk161/rudolf-webkey count /home/rudolf/.wk161-prof")
 def api_webkey():
     return "T=$(busybox wget -q -O - http://127.0.0.1:8080/ | sed -n 's/.*token\"*:\"\\([0-9a-f]*\\)\".*/\\1/p' | head -1); busybox wget -q -O - --header \"X-Rudolf-Token: $T\" http://127.0.0.1:8080/api/webkey; echo"
+DIAG = r'''
+echo "== diag $(date +%s) up $(cut -d' ' -f1 /proc/uptime)"; cat /proc/loadavg
+for i in 1 2 3; do s=$(date +%s); busybox wget -T 15 -q -O /tmp/idx http://127.0.0.1:8080/ 2>&1; echo "index rc=$? $(( $(date +%s)-s ))s size=$(wc -c </tmp/idx 2>/dev/null)"; done
+s=$(date +%s); busybox wget -T 15 -q -O - http://127.0.0.1:8080/favicon.png 2>&1 | wc -c; echo "favicon $(( $(date +%s)-s ))s"
+for p in $(pidof rudolfd rudolf-rootd); do echo "pid $p ppid=$(awk '{print $4}' /proc/$p/stat) st=$(awk '{print $3}' /proc/$p/stat) wchan=$(cat /proc/$p/wchan) exe=$(readlink /proc/$p/exe) age=$(( $(cut -d. -f1 /proc/uptime) - $(awk '{print int($22/100)}' /proc/$p/stat) ))"; done | head -40
+echo "rudolfd count: $(pidof rudolfd | wc -w)"
+for p in $(pidof rudolfd | tr ' ' '\n' | sort -n | head -3); do echo "-- stack $p"; cat /proc/$p/stack 2>/dev/null | head -12; ls -l /proc/$p/fd 2>/dev/null | grep -c socket; done
+ss -ltnp 2>/dev/null | grep -E ':8080|:80[0-9][0-9] ' || netstat -ltnp 2>/dev/null | grep 8080
+cat /proc/net/tcp | awk 'NR>1 && $2 ~ /:1F90$/ {print $4}' | sort | uniq -c
+echo "-- rudolfd.log"; tail -25 /run/rudolf/rudolfd.log
+echo "-- kmsg"; dmesg | grep -c 'type=1326'; dmesg | tail -8
+echo "-- heartbeat age $(( $(date +%s) - $(stat -c %Y /run/rudolf/heartbeat 2>/dev/null || echo 0) ))"
+top -b -n1 2>/dev/null | head -22
+'''
+
 
 vm = None
 try:
@@ -154,11 +169,13 @@ try:
             ok('1. the kernel has the TPM driver (/dev/tpmrm0)' + ('' if KERNEL else ': the release\'s kernel has none (KERNEL: one built from this tree)'), False, o)
             raise SystemExit
         ok('1. the kernel has the TPM driver: /dev/tpmrm0, root\'s only', re.search(r'crw-------.*root.*/dev/tpmrm0', o) or re.search(r'crw-rw----\s+\d+ root\s+(root|tss).*/dev/tpmrm0', o), o)
-        o = run(g, SETUP + "\n/run/wk161/rudolf-webkey status", 220); st = re.search(r'\{"tpm":true.*\}', o)
+        run(g, DIAG, 200)
+        o = run(g, SETUP + "\n/run/wk161/rudolf-webkey status", 220); run(g, DIAG, 200); st = re.search(r'\{"tpm":true.*\}', o)
         ok("2. rudolf-webkey sees a TPM 2.0; the firmware measured Secure Boot's state into PCR 7", st and '"family":"2.0"' in o and not re.search(r'"pcr7":"0{64}"', o), o[-600:])
         P7A = re.search(r'"pcr7":"([0-9a-f]{64})"', o); P7A = P7A.group(1) if P7A else ''
         o = run(g, START, 120)
         ok("3. the session's webkey_start: a new key the first time, the key store started, Chromium told to use it (kwallet6)", 'PWSTORE=kwallet6' in o and '"state":"tpm"' in o and 'the first time' in o, o)
+        run(g, DIAG, 200)
         o = run(g, api_webkey(), 30)
         ok("...and rudolfd's webkey says so (never the key)", '"ok":true,"state":"tpm"' in o or ('"state":"tpm"' in o and '"ok":true' in o), o)
         o = run(g, "stat -c 'mode=%a owner=%U %n' /persist/etc/rudolf-webkey /persist/etc/rudolf-webkey/sealed; tail -3 /persist/var/log/health.log 2>/dev/null || tail -3 /run/rudolf/health.log", 30)
