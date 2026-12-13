@@ -4261,6 +4261,7 @@ wave 2 (`docs/plan-3.0.md`, "The order"), and 3.0 keeps the rest of the wave.
   a folder of photos, and Task Manager's memory for both.
 
 ### Part 28. File Explorer reaches everything the computer can, with each account's permissions (the owner, 2026-12-03; both editions)
+**Moved to 1.6.4 as its Part 20 on 2026-12-13** (the owner's decisions there; nothing of this part was built in 1.6.3).
 **Moved here from 1.6.4 (its Part 12) on 2026-12-05** (the owner, 18:04 UTC: "Move the file explorer and file management work to 1.6.3 and set up the scheduled tasks for it. Move the workspace overhaul to 1.6.3 as well and set up the scheduled tasks for it."). Its text is as 1.6.4 had it; its references are 1.6.3's.
 
 The owner: "The file explorer is intended to be the default method that Rudolf's desktop environment uses to see whatever is stored on
