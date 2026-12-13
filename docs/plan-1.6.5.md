@@ -1,7 +1,7 @@
 # Rudolf OS 1.6.5: started with what 1.6.4's security hardening left for later
 
 1.6.5 follows 1.6.4. This plan was started on 2026-12-06 with the two items the owner moved past 1.6.4 when deciding the
-security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 4 and 11 to 14; Parts 8 and 20 to 23 before its renumbering of 2026-12-07). Part 4 (performance limits with Secure Boot off) was added the same day; Part 6 (a faster X11 desktop) on 2026-12-10; Part 7 (the Command Prompt's settings commands) on 2026-12-11; Part 8 (the Chromium and Lite desktops' window manager without root) on 2026-12-12; Part 9 (the first-time setup) on 2026-12-13. The rest of 1.6.5 is still to be written.
+security hardening (`docs/plan-1.6.4.md`, its introduction and Parts 4 and 11 to 14; Parts 8 and 20 to 23 before its renumbering of 2026-12-07). Part 4 (performance limits with Secure Boot off) was added the same day; Part 6 (a faster X11 desktop) on 2026-12-10; Part 7 (the Command Prompt's settings commands) on 2026-12-11; Part 8 (the Chromium and Lite desktops' window manager without root) on 2026-12-12; Part 9 (the first-time setup) on 2026-12-13; Part 10 (Debian's missing pieces) the same day. The rest of 1.6.5 is still to be written.
 
 ## Parts
 A part's numbered bullet points are its **items**: a reference reads "Part 1, item 2" (AGENTS.md, Terms).
@@ -245,3 +245,57 @@ power limits can be moved. Expect a few percent to perhaps 10-15 % in long, proc
 - **Who:** Claude for items 1 to 4 and 7's checks (the password and file key, the protections, accounts, the install's requests,
   the update channel); Freebuff for the pages of items 2 to 11 once Claude's halves are merged, with Claude's review.
 
+### Part 10. Debian's missing pieces, filled without weakening anything (the owner, 2026-12-13: "Add the items to the 1.6.5 plan")
+- **Today** (`iso/sys/rudolf-debian.c`): Debian 13 in user, mount, PID, IPC and host-name namespaces at `/persist/debian`; its
+  PID 1 is Rudolf OS's own keeper (`debian-init`), not systemd; it shares Rudolf OS's network without any right over it; its `/dev`
+  is a small tmpfs with the display, sound, GPU, cameras, controllers, USB (adb) and the printers' and smart cards' sockets; its
+  users map to 0-65535 only (root to 200000+, 1000 to the account's user); only the session's D-Bus is given.
+- **What stays out, by design:** kernel modules and DKMS drivers, kexec, `/dev/mem`, kernel tracing (`bpftrace`, kprobes), Rudolf
+  OS's own files, mounting its disks, changing its firewall or routes. Secure Boot, lockdown, module signing and rudolfd's
+  confinement are not weakened by any item below.
+- **The rule for this part:** every new kind of access is the account's alone, ends when Debian stops or the account signs out,
+  and any change outside Debian goes through rudolfd with the administrator prompt; what an item cannot do is refused and said in
+  one plain line (in the Terminal, the service's log or the app's log), never silently.
+1. **Services (Claude).** A service runner in `rudolf-debian` reads packages' `.service` units and runs the simple kinds
+   (`Type=simple`, `exec`, `forking`, `oneshot`) as the account inside Debian, with `Restart=`, the unit's environment and working
+   folder, and a log per service; `.timer` units through the same runner. A stand-in `systemctl` (as `debian-sudo` is for `sudo`)
+   for `start`, `stop`, `restart`, `enable`, `disable`, `status`, `list-units` and `--user`; `enable` starts the service with
+   Debian. Directives that ask for more than Debian has (devices or capabilities outside it, `PrivateNetwork=` on the host) are
+   refused and logged. Task Manager lists Debian's services (their state, Stop and Restart). About 70 KB.
+2. **The system D-Bus, filtered (Claude).** A filtering bus in rudolfd (not `xdg-dbus-proxy`) given to Debian at the system bus's
+   place, answering for a short list: BlueZ, NetworkManager and `udisks2` (reading), `login1` (reading). A change (pairing,
+   connecting, mounting) becomes rudolfd's request with the administrator prompt, as Settings' own; every other name and method
+   is refused. Debian never reaches Rudolf OS's real system bus. About 40 KB.
+3. **Devices (Claude).**
+   - `/dev/kvm` (QEMU, GNOME Boxes, Android's emulator): `KVM`, `KVM_INTEL`, `KVM_AMD` as modules in `iso/kconfig.sh` (and
+     `kconfig-required.txt`); given to an account's Debian only after Settings › Debian's switch "Virtual machines", off by
+     default, with the administrator prompt the first time (it widens what Debian's programs can reach in the kernel; said there).
+   - `/dev/net/tun` (VPN clients, Tailscale): TUN devices made only in a network namespace of Debian's own; a VPN for the whole
+     computer stays Rudolf OS's (Settings), or a rudolfd request with the prompt.
+   - `/dev/fuse` (`sshfs`, `rclone mount`, AppImages that mount themselves): mounts kept in Debian's mount namespace.
+   - Serial ports (Arduino, microcontrollers): `USB_ACM` and `USB_SERIAL_FTDI_SIO`, `CH341`, `CP210X`, `PL2303` as modules; devplug
+     gives `ttyACM*`/`ttyUSB*` to the signed-in account as it gives controllers, and `rudolf-debian devices` binds them in.
+   About 2.3 MB of kernel modules, about 20 KB of code.
+4. **Containers inside Debian (Claude).** Debian's map widened by a block of 65,536 host IDs per account (from 300000 up, never
+   overlapping Rudolf OS's users or another account's Debian), with Debian's `/etc/subuid` and `/etc/subgid` written to match, so
+   `newuidmap`, rootless Podman and Docker's rootless mode work; nested user namespaces (`bwrap`) checked and tested. About 10 KB.
+5. **Network (Claude).** `net.ipv4.ping_group_range` to include the signed-in account's group (ping sockets only, no raw sockets);
+   a rudolfd request that forwards a port below 1024 to a Debian program's port above it (80 to 8080) with one nftables rule, after
+   the administrator prompt, removed when Debian stops. `ip_unprivileged_port_start` is not lowered. About 20 KB.
+6. **Disk images (Claude).** A rudolfd request that attaches an image (ISO, IMG) read-only and mounts it `nosuid,nodev,noexec`,
+   given to Debian and to File Explorer (1.6.4 Part 20); writable only after the administrator prompt; detached on sign-out. The
+   loop driver is already in the kernel. About 20 KB.
+7. **Debugging (Freebuff, Claude reviews).** Tests that `strace`, `gdb` and `sudo gdb -p` work on Debian's own processes under Yama 1,
+   and `perf` on the account's own (`perf_event_paranoid` 2); kernel tracing stays off. A help page for what works and what does not.
+- **Size:** about 3 MB in all (2.3 MB of it the kernel modules; less compressed in the system image): Rudolf OS's measured 0.63 GiB
+  after an install stays 0.63 GiB. What people install in Debian (QEMU, Podman, VPN clients) is in `/persist/debian`, as today.
+- **Tests:** a service started, restarted, enabled across a Debian restart and refused for a host-wide directive; a timer firing;
+  the filtered bus answering a read and refusing a change without the prompt and an unknown name; `/dev/kvm` absent until the switch
+  and a QEMU guest started with it; a TUN device made inside and refused outside; `sshfs` against a stand-in server; a stand-in serial
+  device (`dummy_hcd` or `tty0tty`) seen by the account and not by another; rootless Podman running `hello` with no ID overlapping
+  another account's; ping working and a raw socket refused; port 80 forwarded after the prompt and gone after Debian stops; an ISO
+  mounted read-only and gone after sign-out; Yama's and perf's rules. `confinepure.py` and `winapi.py` updated with the new requests.
+- **Owner's checklist:** a VM in GNOME Boxes on the Dell, a VPN (Tailscale) in Debian, an Arduino or USB serial adapter, Bluetooth
+  pairing from a Debian tool with the prompt, a web server on port 80.
+- **Who:** Claude for items 1 to 6 (rudolfd's requests, the devices, the ID map, the kernel's options); Freebuff for item 7, the help
+  pages and Task Manager's list of services, with Claude's review.
