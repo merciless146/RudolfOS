@@ -41,6 +41,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
   fs/release` (another account's folder closed with its window). FAT, exFAT and NTFS drives are mounted for the rudolf group
   (every account's user), writable as before; Emu's Games folder is that group's too. Tests: `fsuser164_t.sh` (29 cases:
   administrator, standard, Guest, nobody; a locked encrypted folder), `confine161_t.sh` 13b (the narrow confinement on).
+- **Another account's folder opens for one window only, and a second mount of a protected place reaches nothing (Part 20,
+  item 2's follow-up).** An administrator's permission to read another account's folder in File Explorer now belongs to the
+  window that asked (`POST fs/open`, its own `grant=`), ends when that window closes (`fs/release?grant=`), with the session,
+  or after 8 hours, and another window asks again. The places File Explorer never shows (rudolfd's run folder, `/persist/etc`,
+  the accounts' store, `/etc`'s secrets, the keyrings) are also known by device and inode, and every folder a request opens is
+  checked up to `/`, so the same place mounted again under `/media` is neither read, written nor listed. Tests:
+  `fsuser164_t.sh` (35 cases), `confine161_t.sh` 13c-13e (the real rudolfd, its confinement on, an account signed in).
 - **The website data key's QEMU check passes again (16/16; the penetration test's W-1)**, and nothing in Rudolf OS was wrong:
   the key sealed to the TPM, cookies kept under it and read back after a restart, and dropped when Secure Boot's keys change,
   all behave on 1.6.4. The check read rudolfd's token from the desktop's page with a busybox `sed` pattern starting with `.*`

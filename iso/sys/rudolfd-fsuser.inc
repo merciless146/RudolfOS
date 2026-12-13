@@ -11,9 +11,10 @@
  *   drives and shares         /media/NAME/..., the account's open network shares: read and write (as before)
  *   the system's folders      /usr, /etc, /opt, and Debian's (PERSIST/debian/{usr,etc,opt}): read only
  *   the apps' folders         as 1.5.6 (Flathub's apps, the account's own Wine prefix, Debian's programs): read only
- *   another account's folder  PERSIST/accounts/ID: an administrator only, after the administrator prompt (home/admit; its
- *                             one-time answer sent once as t=), read only, done as that account's user, and never while
- *                             its encrypted folder is locked; Guest and a standard account never
+ *   another account's folder  PERSIST/accounts/ID: an administrator only, after the administrator prompt (home/admit's
+ *                             one-time answer, turned by POST fs/open into a permission for the one window that asked:
+ *                             grant=, until fs/release?grant=, the session's end or 8 hours), read only, done as that
+ *                             account's user, and never while its encrypted folder is locked; Guest and a standard account never
  *
  * Never, whoever asks, by any path, link or "..": rudolfd's token and state (RUN, /run), PERSIST/etc's and PERSIST/var's
  * records, the keyring and keys (a home's hidden files: .local/share/keyrings, .gnupg, .ssh, .rudolf..., and every hidden
@@ -21,7 +22,10 @@
  * (RUN/xauth), /proc, /sys and /dev. A path is checked as written (no "..", no "." or "//", nothing hidden), then as it really
  * is (realpath, as the account's user: every link and ".." resolved; a file about to be made, by its folder), and a file or
  * folder opened is checked once more by what the kernel says it is (/proc/self/fd), so a link swapped in between reaches
- * nothing more. Lists, trees and searches leave the never-shown places out, and a link that leads to one is listed as a link.
+ * nothing more. Each place never shown is also known by its device and inode (stat'ed as root, before the change of user), and
+ * what a request opens or changes is walked up, folder by folder ("..", as the kernel has it) to /: so the same place mounted a
+ * second time elsewhere -- RUDOLFDATA or rudolfd's run folder bound under /media -- reaches nothing more (1.6.4 Part 20, item 2's
+ * follow-up, from #1298). Lists, trees and searches leave the never-shown places out, and a link that leads to one is listed as a link.
  * Nobody signed in, or Guest: the desktop's user (rudolf, 1000), with the shared folders, drives and the system's folders.
  * The shared folders that stay the desktop user's (Emu's Games, Downloads without the store's bind) are its group's
  * (rudolf, which every account's user is in) with the set-group bit, so each account may save there as before. */
@@ -81,6 +85,136 @@ static int fsu_denied(const char *p)
 	return 0;
 }
 
+/* ---- the same places by device and inode (stat'ed as root before the child becomes the user): a second mount of one of them
+   is the same object, whatever path it has. fsu_S: the places a walk up stops at (an open share's own folder, under rudolfd's
+   run folder; an account's folder, under the accounts' store), fsu_slash: / */
+typedef struct { dev_t d; ino_t i; } fsu_di_t;
+#define FSU_MAXD 128
+static fsu_di_t fsu_D[FSU_MAXD], fsu_S[FSU_MAXR], fsu_slash; static int fsu_nD, fsu_nS, fsu_have_slash;
+static void fsu_di_add(fsu_di_t *set, int *n, int max, const char *p)
+{
+	struct stat st; if (*n < max && p && *p && !stat(p, &st)) { set[*n].d = st.st_dev; set[*n].i = st.st_ino; (*n)++; }
+}
+static int fsu_di_in(const fsu_di_t *set, int n, const struct stat *st)
+{
+	for (int i = 0; i < n; i++) if (set[i].d == st->st_dev && set[i].i == st->st_ino) return 1;
+	return 0;
+}
+static int fsu_never(const struct stat *st) { return st && fsu_di_in(fsu_D, fsu_nD, st); }
+static void fsu_home_deny_add(const char *home)
+{
+	char e[700]; for (int j = 0; FSU_HOME_DENY[j]; j++) { snprintf(e, sizeof e, "%s/%s", home, FSU_HOME_DENY[j]); fsu_di_add(fsu_D, &fsu_nD, FSU_MAXD, e); }
+}
+static void fsu_di_setup(void)
+{
+	fsu_nD = fsu_nS = 0; fsu_have_slash = 0;
+	for (int i = 0; FSU_DENY[i]; i++) fsu_di_add(fsu_D, &fsu_nD, FSU_MAXD, FSU_DENY[i]);
+	fsu_di_add(fsu_D, &fsu_nD, FSU_MAXD, home_root);   /* (the accounts' store itself: an account's folder is reached as a place, below) */
+	char e[700];
+	for (int i = 0; FSU_ETC_DENY[i]; i++) { if (strchr(FSU_ETC_DENY[i], '*')) continue;
+		snprintf(e, sizeof e, "/etc/%s", FSU_ETC_DENY[i]); fsu_di_add(fsu_D, &fsu_nD, FSU_MAXD, e);
+		snprintf(e, sizeof e, "%s/etc/%s", fsu_debian, FSU_ETC_DENY[i]); fsu_di_add(fsu_D, &fsu_nD, FSU_MAXD, e); }
+	snprintf(e, sizeof e, "%s/root", fsu_debian); fsu_di_add(fsu_D, &fsu_nD, FSU_MAXD, e);
+	fsu_home_deny_add(fsu_shared_top);
+	for (int i = 0; i < fsu.nr; i++) {
+		if (fsu.r[i].home) { fsu_home_deny_add(fsu.r[i].p); fsu_di_add(fsu_S, &fsu_nS, FSU_MAXR, fsu.r[i].p); }
+		else if (fsu_under(fsu.r[i].p, SHARES_DIR)) fsu_di_add(fsu_S, &fsu_nS, FSU_MAXR, fsu.r[i].p);
+	}
+	struct stat st; if (!stat("/", &st)) { fsu_slash.d = st.st_dev; fsu_slash.i = st.st_ino; fsu_have_slash = 1; }
+}
+/* a folder (any descriptor of it), and every folder above it as the kernel has it, up to / or a place a walk stops at: none of
+   the places never shown. A folder above that cannot be opened, or a top that is not /, is refused. */
+static int fsu_dir_safe(int dfd)
+{
+	int cur = fcntl(dfd, F_DUPFD_CLOEXEC, 3); if (cur < 0) return 0;
+	for (int k = 0; k < 256; k++) {
+		struct stat st; if (fstat(cur, &st) || !S_ISDIR(st.st_mode)) break;
+		if (fsu_never(&st)) break;
+		if (fsu_di_in(fsu_S, fsu_nS, &st) || (fsu_have_slash && st.st_dev == fsu_slash.d && st.st_ino == fsu_slash.i)) { close(cur); return 1; }
+		int up = openat(cur, "..", O_PATH | O_DIRECTORY | O_CLOEXEC); if (up < 0) break;   /* (O_PATH: a folder above may be search-only, 0711) */
+		struct stat u; if (fstat(up, &u) || (u.st_dev == st.st_dev && u.st_ino == st.st_ino)) { close(up); break; }
+		close(cur); cur = up;
+	}
+	close(cur); return 0;
+}
+static int fsu_here_safe(const char *p)
+{
+	int d = open(p, O_PATH | O_DIRECTORY | O_CLOEXEC); if (d < 0) return 0;
+	int ok = fsu_dir_safe(d); close(d); return ok;
+}
+static int fsu_parent_safe(const char *p)
+{
+	char d[PATH_MAX]; if (!p || strlen(p) >= sizeof d) return 0;
+	snprintf(d, sizeof d, "%s", p); size_t n = strlen(d); while (n > 1 && d[n - 1] == '/') d[--n] = 0;
+	char *sl = strrchr(d, '/'); if (!sl) return 0; if (sl == d) sl[1] = 0; else *sl = 0;
+	return fsu_here_safe(d);
+}
+
+/* ---- another account's folder, for one window (1.6.4 Part 20, item 2's follow-up, from #1298): POST fs/open?acct=ID&t=ANSWER
+   turns home/admit's one-time answer (the administrator prompt, its password checked there) into a permission of its own for
+   the window that asked, sent by it as grant= and ended by fs/release?grant= when it closes; it ends anyway with the session (a
+   sign-out, a lock, another sign-in) and after 8 hours. A second window asks again. RUN/fs-grant/GRANT: "ID\nSESSION\nUNTIL\n". */
+#define FSU_GRANT RUN "/fs-grant"
+#define FSU_GRANT_SECS (8 * 3600)
+#define FSU_GRANT_MAX 32
+static int fsu_hex32(const char *s)
+{
+	if (!s || strlen(s) != 32) return 0;
+	for (int i = 0; i < 32; i++) if (!((s[i] >= '0' && s[i] <= '9') || (s[i] >= 'a' && s[i] <= 'f'))) return 0;
+	return 1;
+}
+/* GRANT's account, if it is a live permission of this session (else ""); an ended or old one deleted */
+static int fsu_grant_read(const char *g, char *acct, size_t an)
+{
+	acct[0] = 0; if (!fsu_hex32(g)) return 0;
+	char m[200]; int have = home_sess_mark(m, sizeof m);
+	char p[200]; snprintf(p, sizeof p, FSU_GRANT "/%s", g);
+	char *c = slurp(p, NULL); if (!c) return 0;
+	char *l2 = strchr(c, '\n'), *l3 = l2 ? strchr(l2 + 1, '\n') : NULL; long long until = 0;
+	if (l2 && l3) { *l2 = 0; *l3 = 0; until = atoll(l3 + 1); }
+	int ok = l2 && l3 && have && !strcmp(l2 + 1, m) && until > (long long)time(NULL) && home_acct_ok(c);
+	if (ok) snprintf(acct, an, "%s", c); else unlink(p);
+	free(c); return ok;
+}
+static int fsu_grant_ok(const char *g, const char *acct) { char a[80]; return fsu_grant_read(g, a, sizeof a) && !strcmp(a, acct); }
+/* how many live permissions this session has (others' and old ones deleted on the way); ACCT's among them when asked */
+static int fsu_grant_count(const char *acct, int *has)
+{
+	DIR *d = opendir(FSU_GRANT); struct dirent *e; int n = 0; if (has) *has = 0;
+	while (d && (e = readdir(d))) { if (!fsu_hex32(e->d_name)) continue; char a[80];
+		if (fsu_grant_read(e->d_name, a, sizeof a)) { n++; if (has && acct && !strcmp(a, acct)) *has = 1; } }
+	if (d) closedir(d);
+	return n;
+}
+static int fsu_unlocked(const char *acct);
+static void fsu_open(struct req *r)
+{
+	if (strcmp(r->method, "POST")) { reply_err(r->fd, 405, "use POST"); return; }
+	const char *a = qparam(r->query, "acct"), *t = qparam(r->query, "t"); char s[80]; dlz_sess(s, sizeof s);
+	if (!*s) { reply_err(r->fd, 409, "nobody is signed in"); return; }
+	if (!strcmp(s, "guest")) { reply_err(r->fd, 403, "Guest cannot open another account's folder"); return; }
+	if (!a || !home_acct_ok(a)) { reply_err(r->fd, 400, "acct: an account's id"); return; }
+	if (!strcmp(a, s)) { reply_err(r->fd, 400, "that is your own folder"); return; }
+	/* (the answer used up first, whatever follows: home/admit's, only to the administrator signed in, 60 s, once) */
+	if (!t || !home_ticket_use(a, t, 0)) { reply_err(r->fd, 403, "only an administrator can open another account's folder, after the administrator prompt"); return; }
+	int rt = home_root_fd(a); if (rt < 0) { reply_err(r->fd, 404, "no folder for that account"); return; } close(rt);
+	if (!fsu_unlocked(a)) { reply_err(r->fd, 423, "that account's folder is locked: its files stay encrypted until it signs in"); return; }
+	char m[200]; if (!home_sess_mark(m, sizeof m)) { reply_err(r->fd, 403, "nobody is signed in"); return; }
+	mkdir(FSU_GRANT, 0700); if (chmod(FSU_GRANT, 0700)) {}
+	if (fsu_grant_count(NULL, NULL) >= FSU_GRANT_MAX) { reply_err(r->fd, 429, "too many folders are open: close some windows first"); return; }
+	unsigned char b[16]; char hx[33], p[200], l[400];
+	if (getrandom(b, sizeof b, 0) != (ssize_t)sizeof b) { reply_err(r->fd, 500, "no permission could be made"); return; }
+	for (int i = 0; i < 16; i++) sprintf(hx + 2 * i, "%02x", b[i]);
+	explicit_bzero(b, sizeof b);
+	snprintf(p, sizeof p, FSU_GRANT "/%s", hx); snprintf(l, sizeof l, "%s\n%s\n%lld\n", a, m, (long long)time(NULL) + FSU_GRANT_SECS);
+	int fd = open(p, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+	if (fd < 0 || write(fd, l, strlen(l)) != (ssize_t)strlen(l)) { if (fd >= 0) { close(fd); unlink(p); } reply_err(r->fd, 500, "no permission could be made"); return; }
+	close(fd);
+	health_add("security", "File Explorer: the folder of the account %.80s opened for one window, read only", a);
+	str o = {0}; sadd(&o, "{\"ok\":true,\"grant\":\"%s\",\"path\":", hx); explicit_bzero(hx, sizeof hx);
+	char d[400]; snprintf(d, sizeof d, "%s/%s", home_root, a); sjson(&o, d); sadd(&o, "}"); reply_json(r->fd, &o);
+}
+
 /* ---- what a path may be: FSU_NO, FSU_RO or FSU_RW (as written or as it really is: the same rules) */
 static int fsu_level(const char *p)
 {
@@ -136,7 +270,15 @@ static int fsu_fd_ok(int fd, int want)
 {
 	char l[64], t[PATH_MAX]; snprintf(l, sizeof l, "/proc/self/fd/%d", fd);
 	ssize_t n = readlink(l, t, sizeof t - 1); if (n <= 0) return 0; t[n] = 0;
-	return fsu_level(t) >= want;
+	if (fsu_level(t) < want) return 0;
+	/* (and by device and inode: it and every folder above it, as the kernel has them) */
+	struct stat st; if (fstat(fd, &st) || fsu_never(&st)) return 0;
+	if (S_ISDIR(st.st_mode)) return fsu_dir_safe(fd);
+	char *sl = strrchr(t, '/'); if (!sl || !sl[1]) return 0;
+	char base[NAME_MAX + 1]; snprintf(base, sizeof base, "%s", sl + 1); if (sl == t) sl[1] = 0; else *sl = 0;
+	int dfd = open(t, O_PATH | O_DIRECTORY | O_CLOEXEC); if (dfd < 0) return 0;
+	struct stat x; int same = !fstatat(dfd, base, &x, AT_SYMLINK_NOFOLLOW) && x.st_dev == st.st_dev && x.st_ino == st.st_ino;
+	int ok = same && fsu_dir_safe(dfd); close(dfd); return ok;
 }
 /* an entry a list, a tree or a search may name: not one of the places never shown */
 static int fsu_listed(const char *fp) { return !fsu_denied(fp); }
@@ -232,8 +374,8 @@ static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 		if (fsu.kind != 1) { snprintf(why, wn, "%s", fsu.kind == 2 ? "Guest cannot open another account's folder" : "nobody is signed in"); return 403; }
 		if (!home_acct_ok(oth)) { snprintf(why, wn, "no such account"); return 404; }
 		if (!ro) { snprintf(why, wn, "another account's folder is read only"); return 403; }
-		const char *t = qparam(r->query, "t"); if (t && *t) home_ticket_take(oth, t);
-		if (!home_admitted(oth)) { snprintf(why, wn, "only an administrator can open another account's folder, after the administrator prompt"); return 403; }
+		const char *g = qparam(r->query, "grant");
+		if (!g || !fsu_grant_ok(g, oth)) { snprintf(why, wn, "only an administrator can open another account's folder, after the administrator prompt"); return 403; }
 		int rt = home_root_fd(oth); if (rt < 0) { snprintf(why, wn, "no folder for that account"); return 404; } close(rt);
 		if (!fsu_unlocked(oth)) { snprintf(why, wn, "that account's folder is locked: its files stay encrypted until it signs in"); return 423; }
 		unsigned ou = au_uid(oth);
@@ -296,25 +438,28 @@ static void fsu_places(struct req *r)
 		while (d && (e = readdir(d))) { if (!home_acct_ok(e->d_name) || !strcmp(e->d_name, fsu.acct)) continue;
 			char p[400]; snprintf(p, sizeof p, "%s/%s", home_root, e->d_name);
 			sadd(&s, "%s{\"id\":\"%s\",\"path\":", n++ ? "," : "", e->d_name); sjson(&s, p);
-			sadd(&s, ",\"unlocked\":%s,\"open\":%s}", fsu_unlocked(e->d_name) ? "true" : "false", home_admitted(e->d_name) ? "true" : "false"); }
+			int op = 0; fsu_grant_count(e->d_name, &op);
+			sadd(&s, ",\"unlocked\":%s,\"open\":%s}", fsu_unlocked(e->d_name) ? "true" : "false", op ? "true" : "false"); }
 		if (d) closedir(d);
 	}
 	sadd(&s, "]}"); reply_json(r->fd, &s);
 }
 
-/* fs/...: the request done by a child that is the account's user (fs_do, rudolfd.c); fs/places and POST fs/release?acct=ID
-   (another account's folder closed again: the window that opened it is closed) answered here */
+/* fs/...: the request done by a child that is the account's user (fs_do, rudolfd.c); fs/places, POST fs/open?acct=ID&t=ANSWER
+   (another account's folder for one window) and POST fs/release?grant=GRANT (that window closed: its permission ended) answered here */
 static void api_fs(struct req *r, const char *op)
 {
 	if (!strcmp(op, "places")) { fsu_places(r); return; }
+	if (!strcmp(op, "open")) { fsu_open(r); return; }
 	if (!strcmp(op, "release")) {
-		const char *a = qparam(r->query, "acct"); char s[80]; dlz_sess(s, sizeof s);
-		if (!a || !home_acct_ok(a)) { reply_err(r->fd, 400, "acct: an account's id"); return; }
-		if (!*s || !strcmp(s, "guest") || !strcmp(s, a)) { reply_err(r->fd, 400, "not another account's folder"); return; }
-		home_admit_end(a); reply_ok(r->fd, "closed"); return;
+		if (strcmp(r->method, "POST")) { reply_err(r->fd, 405, "use POST"); return; }
+		const char *g = qparam(r->query, "grant");
+		if (!fsu_hex32(g)) { reply_err(r->fd, 400, "grant: a window's permission"); return; }
+		char p[200]; snprintf(p, sizeof p, FSU_GRANT "/%s", g); unlink(p); reply_ok(r->fd, "closed"); return;
 	}
 	char why[200] = ""; int st = fsu_setup(r, op, why, sizeof why);
 	if (st) { reply_err(r->fd, st, why); return; }
+	fsu_di_setup();   /* (as root, before the child: the places never shown by device and inode) */
 	pid_t c = fork();
 	if (c < 0) { reply_err(r->fd, 500, "could not start"); return; }
 	if (!c) {

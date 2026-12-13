@@ -2300,8 +2300,16 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    by name, link and `..`; another account's folder after `home/admit`'s answer (`t=`), read only, as its user, 423 while
    locked; `GET fs/places`, `POST fs/release`; FAT, exFAT and NTFS drives mounted for the rudolf group (gid 1000, umask 0002);
    tests `fsuser164_t.sh` 29/29, `confine161_t.sh` 27/27. Still to do in item 2: an internal partition (Windows') behind the
-   administrator prompt and mounted per account (the dual-boot bullets below); "for that window" is the page's `fs/release`
-   for now (the answer otherwise lasts the session, as `home/admit`'s does).
+   administrator prompt and mounted per account (the dual-boot bullets below).
+   **Follow-up (2026-12-13, the owner: "open the follow-up PR"; branch `fx164-item2-b`, the three things #1298, closed as a
+   duplicate of #1295, had and #1295 had not):** (a) the never-shown places also refused **by device and inode**, stat'ed as
+   root before the change of user, and every folder a request opens or changes walked up to `/` (`..` as the kernel has it,
+   `O_PATH`), so the same place mounted a second time elsewhere (rudolfd's run folder, RUDOLFDATA or the accounts' store bound
+   under `/media`) reaches nothing and is not even listed; (b) another account's folder **for one window**: `POST fs/open?acct=ID&t=`
+   turns `home/admit`'s one-time answer into that window's own permission (`grant=`, `RUN/fs-grant`), ended by
+   `POST fs/release?grant=`, the session's end or 8 hours; another window asks again; the session-wide `home/admit` no longer
+   opens File Explorer's requests; (c) **the real rudolfd with its confinement on** and an account signed in
+   (`confine161_t.sh` 13c-13e). Tests `fsuser164_t.sh` 35/35, `confine161_t.sh` 31/31, `fssearch_t.sh` 5/5, `fsxfer161_t.sh` 15/15.
 3. **Permissions (Claude; the page Freebuff's).** Properties › Permissions: the owner, the group, read/write/run for each,
    changed when the account may (its own files), and otherwise after an administrator prompt; never on the places item 2
    never shows.
