@@ -45,24 +45,24 @@ function libRefreshRow(B,src,log){const r=B.querySelector('.lib52r');if(!r)retur
   LIBCAT=null;libTab(B)};
  r.appendChild(t);r.appendChild(b)}
 async function libTab(B){
- B.innerHTML=`<p class='msg' style='margin:0 0 10px'>Apps made for Rudolf OS that not every computer needs. They come from the <b>Rudolf OS Library</b>, signed with its own key: it can add apps, but it can never change Rudolf OS itself. <span class='lib52r'></span></p><div class='libl'></div><pre class='jl liblog' hidden></pre>`;
+ B.innerHTML=ttUi`<p class='msg' style='margin:0 0 10px'>Apps made for Rudolf OS that not every computer needs. They come from the <b>Rudolf OS Library</b>, signed with its own key: it can add apps, but it can never change Rudolf OS itself. <span class='lib52r'></span></p><div class='libl'></div><pre class='jl liblog' hidden></pre>`;
  const L=B.querySelector('.libl'),log=B.querySelector('.liblog');
- if(!RD){L.innerHTML="<p class='msg'>The Library needs Rudolf OS itself (the bootable disc, a USB drive or the hard disk).</p>";return}
- L.innerHTML="<p class='msg'>Loading…</p>";
+ if(!RD){L.innerHTML=ttUi`<p class='msg'>The Library needs Rudolf OS itself (the bootable disc, a USB drive or the hard disk).</p>`;return}
+ L.innerHTML=ttUi`<p class='msg'>Loading…</p>`;
  /* 1.5.7: offline: the Library's list waits for the internet, then shows */
- if(typeof netLive=='function'&&!netLive()){L.innerHTML="<p class='msg'>Waiting for the internet to get the Library’s list… It shows by itself once this computer is online.</p>";await netWait(10000);   /* (after 10 s it is tried anyway: rudolfd may not know the network) */
- if(!B.isConnected)return;L.innerHTML="<p class='msg'>Loading…</p>"}
+ if(typeof netLive=='function'&&!netLive()){L.innerHTML=ttUi`<p class='msg'>Waiting for the internet to get the Library’s list… It shows by itself once this computer is online.</p>`;await netWait(10000);   /* (after 10 s it is tried anyway: rudolfd may not know the network) */
+ if(!B.isConnected)return;L.innerHTML=ttUi`<p class='msg'>Loading…</p>`}
  let s=await pkgStatus(true);let src=s&&(s.sources||[]).find(x=>x.loc==LIB_URL);
- if(src&&!src.ok){L.innerHTML="<p class='msg'>Getting the Library’s list…</p>";try{await pkgJob('pkg/refresh')}catch(e){}s=await pkgStatus(true);src=s&&(s.sources||[]).find(x=>x.loc==LIB_URL)}
+ if(src&&!src.ok){L.innerHTML=ttUi`<p class='msg'>Getting the Library’s list…</p>`;try{await pkgJob('pkg/refresh')}catch(e){}s=await pkgStatus(true);src=s&&(s.sources||[]).find(x=>x.loc==LIB_URL)}
  libRefreshRow(B,src,log);
  const cat=await libCatalog();if(!B.isConnected)return;
  const av=(s&&s.available||[]).filter(p=>p.library),inst=(s&&s.installed||[]).filter(p=>p.signed=='library'||p.signed=='developer');   /* (1.5.9: and outside developers' apps, plan 8.2) */
- const names=[...new Set([...av.map(p=>p.name),...inst.map(p=>p.name)])];L.innerHTML='';
- if(!names.length){L.innerHTML=`<p class='msg'>${src&&src.ok===false&&src.error?'The Library could not be reached: '+src.error+'. ':''}The Library’s list could not be downloaded. Check the internet connection and open this tab again.</p>`;return}
+ const names=[...new Set([...av.map(p=>p.name),...inst.map(p=>p.name)])];L.replaceChildren();
+ if(!names.length){L.innerHTML=ttUi`<p class='msg'>${src&&src.ok===false&&src.error?'The Library could not be reached: '+src.error+'. ':''}The Library’s list could not be downloaded. Check the internet connection and open this tab again.</p>`;return}
  let busy=false;
  for(const n of names){const a=av.find(p=>p.name==n)||{},i=inst.find(p=>p.name==n),c=cat[n]||{},app=LIB_APPS[n];
   const d=document.createElement('div');d.className='stc lib52c';
-  d.innerHTML=`<div class='sti'></div><div style='flex:1;min-width:0'><b></b> <span class='natbadge'>Rudolf OS Library</span> <span class='msg lib52s'></span><div class='std'></div><div class='msg lib52l' style='font-size:12px'></div></div><div class='stbtn'></div>`;
+  d.innerHTML=ttUi`<div class='sti'></div><div style='flex:1;min-width:0'><b></b> <span class='natbadge'>Rudolf OS Library</span> <span class='msg lib52s'></span><div class='std'></div><div class='msg lib52l' style='font-size:12px'></div></div><div class='stbtn'></div>`;
   d.querySelector('.sti').textContent=a.icon||(i&&i.icon)||c.icon||'📦';d.querySelector('b').textContent=a.title||(i&&i.title)||c.title||n;
   d.querySelector('.std').textContent=c.description||a.summary||(i&&i.summary)||'';
   d.querySelector('.lib52l').textContent=[a.license||(i&&i.license)||c.license,'version '+((i&&i.version)||a.version)].filter(Boolean).join(' · ');

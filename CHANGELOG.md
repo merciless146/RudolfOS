@@ -14,6 +14,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- The page: **Trusted Types, Emu, Format a USB stick, the Displays page, the Library, the screen's resolution, Remote
+  access, Packages and the development link** (1.6.4 Part 1, item 2; built by Claude in Freebuff's place): Emu's window,
+  menu, on-screen pad, game library, Add games and controls, the Format dialogs and Settings › Storage › Drives, the extra
+  displays' taskbars and Settings › Display › Displays, the App Store's Rudolf OS Library tab, the resolution and frame
+  rate rows with their "Keep this display setting?" question, Remote access's prompt, marker and page, the Packages app with
+  its sources, and the development link's banner, prompt, log and Settings rows build their markup with the page's reviewed
+  policies (`desktop/tt64.js`) instead of plain strings: 79 places, `htmlsinks.py --tt` 378 → 299 in all. An emptied
+  element is emptied with `replaceChildren()`; the extra taskbars copy the Start button and the clock as cloned nodes; Add
+  games' "No Game Boy…" note is a node of its own. What each shows is unchanged (the same elements and text on Chromium).
 - **The website data key's QEMU check passes again (16/16; the penetration test's W-1)**, and nothing in Rudolf OS was wrong:
   the key sealed to the TPM, cookies kept under it and read back after a restart, and dropped when Secure Boot's keys change,
   all behave on 1.6.4. The check read rudolfd's token from the desktop's page with a busybox `sed` pattern starting with `.*`

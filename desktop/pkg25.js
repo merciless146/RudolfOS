@@ -35,9 +35,9 @@ const pkgAdmin=why=>isAdmin()?elevate(why):(notify('Packages','Only an administr
 /* ---------- Packages app ---------- */
 function pkgApp(){
  const W=win('Packages','📥',720,520);W.body.classList.add('pkw');
- if(!RD){W.body.innerHTML=`<div class='pkempty'><div style='font-size:40px'>📥</div><h3>Packages need the installed Rudolf OS</h3><p>Packages add programs to Rudolf OS: command-line tools, apps and web apps. They work when Rudolf OS is started from its disc, a USB drive or a hard disk, not in a web browser.</p></div>`;return W}
+ if(!RD){W.body.innerHTML=ttUi`<div class='pkempty'><div style='font-size:40px'>📥</div><h3>Packages need the installed Rudolf OS</h3><p>Packages add programs to Rudolf OS: command-line tools, apps and web apps. They work when Rudolf OS is started from its disc, a USB drive or a hard disk, not in a web browser.</p></div>`;return W}
  let tab='all',q='',busy=false;
- W.body.innerHTML=`<div class='pkbar'><input class='pkq' type='search' placeholder='Search packages' aria-label='Search packages'><div class='pktabs' role='tablist'><button data-t='all' class='on'>All</button><button data-t='inst'>Installed</button><button data-t='upd'>Updates</button></div>
+ W.body.innerHTML=ttUi`<div class='pkbar'><input class='pkq' type='search' placeholder='Search packages' aria-label='Search packages'><div class='pktabs' role='tablist'><button data-t='all' class='on'>All</button><button data-t='inst'>Installed</button><button data-t='upd'>Updates</button></div>
 <button class='pkref' title='Download the package lists again'>⟳ Refresh</button><button class='pkupall'>Update all</button><button class='pkmore' aria-label='More'>⋯</button></div>
 <div class='pkinfo'></div><div class='pklist' role='list'></div><pre class='pklog' hidden></pre>`;
  const q$=s=>W.body.querySelector(s),list=q$('.pklist'),log=q$('.pklog'),info=q$('.pkinfo');
@@ -45,7 +45,7 @@ function pkgApp(){
  const run=async(path,why,doneMsg)=>{if(busy)return;if(why&&!(await pkgAdmin(why)))return;busy=true;log.hidden=false;log.textContent='';draw();
   try{const ok=await pkgJob(path,l=>{log.textContent+=l+'\n';log.scrollTop=log.scrollHeight});say(ok?doneMsg:'Something went wrong; see the messages below.',!ok)}catch(e){say(e.message,true)}busy=false;draw()};
  async function draw(){const s=await pkgStatus();if(!wins.includes(W))return;
-  if(!s||!s.ok){list.innerHTML='';say(s?s.error:'Packages are not available.',true);return}
+  if(!s||!s.ok){list.replaceChildren();say(s?s.error:'Packages are not available.',true);return}
   const inst=Object.fromEntries(s.installed.map(p=>[p.name,p]));
   const srcOk=s.sources.filter(x=>x.ok).length;
   if(!busy&&!info.classList.contains('bad'))say(`${s.installed.length} installed · ${s.available.length} available from ${srcOk} source${srcOk==1?'':'s'}`+(s.persistent?'':' · running live: packages are lost when you shut down'));
@@ -55,11 +55,11 @@ function pkgApp(){
   if(q)rows=rows.filter(r=>(r.name+' '+r.title+' '+r.summary).toLowerCase().includes(q));
   rows.sort((a,b)=>(a.title||a.name).localeCompare(b.title||b.name));
   q$('.pkupall').disabled=busy||!s.installed.some(p=>p.update);q$('.pkref').disabled=busy;
-  list.innerHTML=rows.length?'':`<div class='pkempty'>${tab=='upd'?'Everything is up to date.':tab=='inst'?'Nothing installed yet.':q?'Nothing matches.':'No packages. Check the sources (⋯ → Sources).'}</div>`;
+  list.replaceChildren();if(!rows.length)list.innerHTML=ttUi`<div class='pkempty'>${tab=='upd'?'Everything is up to date.':tab=='inst'?'Nothing installed yet.':q?'Nothing matches.':'No packages. Check the sources (⋯ → Sources).'}</div>`;
   rows.forEach(r=>{const d=document.createElement('div');d.className='pkrow';d.setAttribute('role','listitem');
    const up=r.inst&&r.inst.update;
-   d.innerHTML=`<div class='pkic'>${pkgEsc(r.icon||'📦')}</div><div class='pkmain'><div><b>${pkgEsc(r.title||r.name)}</b> <span class='pkmeta'>${(r.title||r.name)!=r.name?pkgEsc(r.name)+' ':''}${pkgEsc(r.inst?r.inst.version:r.version)}${up?' → '+(r.inst.renamed?pkgEsc(r.inst.renamedTitle||r.inst.renamed)+' ':'')+pkgEsc(up):''}</span></div><div class='pksum'>${pkgEsc(r.summary||'')}</div>
-<div class='pkmeta'><span class='pkkind'>${pkgEsc(PKGKIND[r.kind]||r.kind)}</span>${r.size?' · '+pkgFmt(r.size):''}${r.license?' · '+pkgEsc(r.license):''}${r.kind=='cli'&&r.inst?' · in Command Prompt: '+pkgEsc(r.inst.commands||r.name):''}</div></div><div class='pkbtns'></div>`;
+   d.innerHTML=ttUi`<div class='pkic'>${r.icon||'📦'}</div><div class='pkmain'><div><b>${r.title||r.name}</b> <span class='pkmeta'>${(r.title||r.name)!=r.name?r.name+' ':''}${r.inst?r.inst.version:r.version}${up?' → '+(r.inst.renamed?(r.inst.renamedTitle||r.inst.renamed)+' ':'')+up:''}</span></div><div class='pksum'>${r.summary||''}</div>
+<div class='pkmeta'><span class='pkkind'>${PKGKIND[r.kind]||r.kind}</span>${r.size?' · '+pkgFmt(r.size):''}${r.license?' · '+r.license:''}${r.kind=='cli'&&r.inst?' · in Command Prompt: '+(r.inst.commands||r.name):''}</div></div><div class='pkbtns'></div>`;
    const B=d.querySelector('.pkbtns'),btn=(t,f,cls)=>{const b=document.createElement('button');b.textContent=t;if(cls)b.className=cls;b.disabled=busy;b.onclick=f;B.appendChild(b)};
    if(!r.inst)btn('Install',()=>run('pkg/install?name='+encodeURIComponent(r.name),'Install '+(r.title||r.name),(r.title||r.name)+' is installed.'),'pkpri');
    else{if(up)btn('Update',()=>run('pkg/install?name='+encodeURIComponent(r.name),'Update '+(r.title||r.name),r.inst.renamed?(r.title||r.name)+' is now '+(r.inst.renamedTitle||r.inst.renamed)+'.':(r.title||r.name)+' is up to date.'),'pkpri');
@@ -85,13 +85,13 @@ async function pkgTrustKey(v){if(!/^[A-Za-z0-9+/]{43}=$/.test(v)){notify('Packag
  const cr=await elevate('Trust a signing key',{cred:true});if(!cr)return false;
  try{await rd('pkg/key?v='+encodeURIComponent(v),{method:'POST',body:JSON.stringify({n:cr.n,p:cr.p})});notify('Packages','Key added.');return true}catch(e){notify('Packages',e.message,{kind:'error'});return false}}
 async function pkgSources(after){const s=await pkgStatus(true);const W=win('Package sources','📥',520,400);W.body.classList.add('pkw');
- const draw=async()=>{const s=await pkgStatus(true);W.body.innerHTML=`<p class='pkmeta' style='margin:0 0 8px'>Packages come from these places. Every package list and package must be signed by a trusted key (${s.keys} trusted).</p><div class='pksrc'></div>
+ const draw=async()=>{const s=await pkgStatus(true);W.body.innerHTML=ttUi`<p class='pkmeta' style='margin:0 0 8px'>Packages come from these places. Every package list and package must be signed by a trusted key (${s.keys} trusted).</p><div class='pksrc'></div>
 <div class='pkadd'><input class='pku' placeholder='https://example.org/rudolf-packages' aria-label='New source address'><button class='pka'>Add source</button></div>
 <details class='pkkeys'><summary>Trust another signing key</summary><p class='pkmeta'>Only add a key from someone you trust: packages it signs can run on this computer.</p><div class='pkadd'><input class='pkk' placeholder='44 characters of base64' aria-label='Public key'><button class='pkka'>Add key</button></div></details>`;
   const box=W.body.querySelector('.pksrc');
-  s.sources.forEach(x=>{const d=document.createElement('div');d.className='pkrow';d.innerHTML=`<div class='pkic'>${x.type=='disc'?'💿':x.type=='web'?'🌐':'📁'}</div><div class='pkmain'><b>${pkgEsc(x.type=='disc'?'This disc':x.loc)}</b><div class='pkmeta'>${x.ok?x.count+' packages':pkgEsc(x.error||'not checked yet')}</div></div><div class='pkbtns'></div>`;
+  s.sources.forEach(x=>{const d=document.createElement('div');d.className='pkrow';d.innerHTML=ttUi`<div class='pkic'>${x.type=='disc'?'💿':x.type=='web'?'🌐':'📁'}</div><div class='pkmain'><b>${x.type=='disc'?'This disc':x.loc}</b><div class='pkmeta'>${x.ok?x.count+' packages':x.error||'not checked yet'}</div></div><div class='pkbtns'></div>`;
    if(x.type!='disc'){const b=document.createElement('button');b.textContent='Remove';b.onclick=async()=>{if(!(await pkgAdmin('Remove a package source')))return;try{await rdPost('pkg/source?op=remove&v='+encodeURIComponent(x.loc))}catch(e){notify('Packages',e.message,{kind:'error'})}draw();after&&after()};d.querySelector('.pkbtns').appendChild(b)}box.appendChild(d)});
-  if(!s.sources.length)box.innerHTML=`<div class='pkempty'>No sources yet.</div>`;
+  if(!s.sources.length)box.innerHTML=ttUi`<div class='pkempty'>No sources yet.</div>`;
   W.body.querySelector('.pka').onclick=async()=>{const v=W.body.querySelector('.pku').value.trim();if(!/^(https?:\/\/|\/)/.test(v))return notify('Packages','An address starts with https://, http:// or /.',{kind:'error'});
    if(!(await pkgAdmin('Add a package source')))return;try{await rdPost('pkg/source?op=add&v='+encodeURIComponent(v));await pkgJob('pkg/refresh')}catch(e){notify('Packages',e.message,{kind:'error'})}draw();after&&after()};
   W.body.querySelector('.pkka').onclick=async()=>{const v=W.body.querySelector('.pkk').value.trim();if(!/^[A-Za-z0-9+/]{43}=$/.test(v))return notify('Packages','A key is 44 characters of base64, ending in =.',{kind:'error'});
