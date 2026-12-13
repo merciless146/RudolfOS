@@ -21,6 +21,10 @@ function growParse(t){
   else if((m=/^after (\d+)$/.exec(l)))o.after=+m[1];
   else if(/^other /.test(l))o.others.push(l)});
  return o}
+/* the key as rudolfd's grow.sh takes it (1.6.4; #1257's review, 2026-12-11): a passphrase exactly as typed (one set with a space at
+   its start or end, as the install and beside windows allow, must open it), a recovery key (48 digits, its dashes and spaces as
+   written or copied) without the spaces around it */
+const growKey=v=>{const s=String(v||''),t=s.trim();return /^[0-9][0-9 -]*[0-9]$/.test(t)?t:s};
 const growWords=t=>String(t||'').split('\n').filter(l=>!/^(part|after|other|table) /.test(l)).join('\n').trim();
 /* (only the reason, when the row above already says the size) */
 function growWhy(t){const w=growWords(t).split('\n').map(x=>x.trim()).filter(Boolean);return (w.length>1?w.slice(1):w).join('\n')}
@@ -75,7 +79,7 @@ async function growDlg(plan){
    if(enc&&!key.value.trim()){km.textContent="Type the passphrase or the recovery key of Rudolf OS's partition.";return}
    const cr=await elevate(`Make Rudolf OS larger by ${v} GB`,{cred:true});if(!cr)return;
    go.disabled=true;inp.disabled=true;key.disabled=true;
-   const body={n:cr.n||'',p:cr.p||''};if(enc)body.k=key.value.trim();
+   const body={n:cr.n||'',p:cr.p||''};if(enc)body.k=growKey(key.value);
    try{await rd(`install/grow?size=${size}`,{method:'POST',body:JSON.stringify(body)});body.k='';body.p='';key.value='';
     const j=await growJob(jl);done(j,v)}
    catch(e){body.k='';body.p='';key.value='';notify('Rudolf OS was not made larger',e.message,{kind:'error'});go.disabled=false;inp.disabled=false;key.disabled=false}},1]])};
