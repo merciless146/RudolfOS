@@ -2302,14 +2302,32 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
 9. **One sidebar (Freebuff; Claude reviews):** Home, Favourites, This computer, Drives, Phones, Network, Cloud, Trash, as other
    file managers have it; search across what is reachable; every chooser (1.6.3 Part 22) offering the same places. On all
    three engines (Chromium the baseline).
+- **Dual boot and other drives (the owner, 2026-12-13, after asking how Part 20 meets Part 5):**
+  - **An internal partition (Windows' on a dual-boot computer, another internal disk) opens after the administrator prompt**
+    (as udisks has it on other desktops: Windows' user folders, other people's too, are on it); USB sticks, cards and network
+    shares stay open to every account. Part of item 2.
+  - **Mounted for the signed-in account:** NTFS, FAT and exFAT have no Linux owners, so devplug and the drives helper mount
+    them with the signed-in account's uid and gid (and its umask), and mount them again for the next account; with rudolfd
+    acting as the account's user (item 2) a drive mounted as root would refuse every save. ext4 drives keep their own owners.
+  - **Windows not shut down fully** (Fast Startup or hibernation leaves NTFS marked in use): mounted read only, as now, and File
+    Explorer says why ("Windows did not shut down fully: turn off Fast Startup in Windows to save here").
+  - **Deleting on the Windows partition** (or any internal NTFS or FAT drive) **goes to the freedesktop.org Trash folder on that
+    drive** (`.Trash-UID`), restorable from File Explorer's Trash, as other Linux desktops do (item 5).
+  - **Permissions** (item 3) on NTFS, FAT and exFAT: the page says the drive has none of its own, and offers nothing that would not
+    stick.
+  - Unchanged: Part 5's install beside, grow, shrink and encrypt beside (RUDOLFDATA and the start-up files); C:\'s move stays inside
+    RUDOLFDATA (renames: no space needed), inside the encrypted partition when it is one; BitLocker partitions are never mounted
+    (Bring your files opens them, read only, with the recovery key).
 - **Tests:** each account's view (administrator, standard, Guest) of the real file system with rudolfd acting as that user: what is
-  shown, refused and prompted; secrets never listed, by any path, link or `..`; C:\'s move (stopped halfway and started again,
+  shown, refused and prompted; secrets never listed, by any path, link or `..`; an internal NTFS partition image (a stand-in for
+  Windows') asking for the administrator, mounted for the account and saved to, a dirty one read only with its reason, its Trash; C:\'s move (stopped halfway and started again,
   a full drive, old paths still opening, Linux apps seeing the same files); a watch seeing a Linux app's save; the Trash on a
   USB stick image and in the home (restore, empty); a stand-in MTP device; obexd with a stand-in peer; a WebDAV server on the
   runner; all three engines.
 - **Weight:** libmtp, libgphoto2 and obexd small (measured in the PR); rclone not in the image (the Library's, about 60 MB, only
   when asked for).
-- **Owner's checklist (Stage B):** the move of C:\ on the Vivobook (an account with years of files, measured), This computer
+- **Owner's checklist (Stage B):** on a dual-boot computer (the Asus desktop or the Dell with Windows): the Windows partition
+  opened with the prompt, a file saved and deleted (in its Trash, restored), then after Windows' Fast Startup; the move of C:\ on the Vivobook (an account with years of files, measured), This computer
   as an administrator and a standard account, the owner's phone and camera, a Bluetooth phone, a Nextcloud or WebDAV account,
   then a Google Drive or OneDrive account.
 - **Who:** Claude for items 1 to 5 and the requests of 6 to 8 (accounts and their files, rudolfd's requests and confinement,
