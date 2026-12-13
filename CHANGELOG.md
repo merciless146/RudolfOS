@@ -14,6 +14,9 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Fixed: **making an encrypted Rudolf OS larger takes the passphrase exactly as typed**: a passphrase with a space at its start or
+  end (which the install and beside windows allow) no longer fails to open the partition; a recovery key pasted with spaces
+  around it still works (#1257's review).
 - DVD playback (libdvdcss) **can build VideoLAN's newest libdvdcss, 1.6.0** (1.6.4 Part 18, item 6). VideoLAN publishes it as
   a `.tar.xz` (1.4.3 was a `.tar.bz2`) with two more source files (`cpxm.c`, `libdvdcpxm.c`) and builds it with meson in place
   of configure. The Library's package now says which archive to fetch (`dvdcss_archive = tar.xz`) and which of the release's
