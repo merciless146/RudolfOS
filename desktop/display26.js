@@ -27,21 +27,21 @@ function scrFpsWhy(st, res, f) {
   return hz.some(x => Math.abs(x - f) <= 2) ? '' : 'the monitor does not offer ' + f + ' Hz at this resolution';
 }
 function screenUi(resBox, fpsBox) {
-  if (!RD) { resBox.innerHTML = `<div class='msg'>${screen.width}×${screen.height} at ${devicePixelRatio * 100}% · set by your device</div>`; fpsBox.innerHTML = `<div class='msg'>Set by your device.</div>`; return }
-  resBox.innerHTML = `<div class='msg'>Loading…</div>`; fpsBox.innerHTML = '';
+  if (!RD) { resBox.innerHTML = ttUi`<div class='msg'>${screen.width}×${screen.height} at ${devicePixelRatio * 100}% · set by your device</div>`; fpsBox.innerHTML = ttUi`<div class='msg'>Set by your device.</div>`; return }
+  resBox.innerHTML = ttUi`<div class='msg'>Loading…</div>`; fpsBox.replaceChildren();
   rd('screen').then(st => {
     const panel = st.display == 'gpu' && st.modes ? st.modes.native : st.actual.panel || (st.actual.w + 'x' + st.actual.h);
     const native = (r) => st.display == 'gpu' && st.modes ? st.modes.modes.some(m => m.w + 'x' + m.h == r) : r == panel;
-    resBox.innerHTML = `<select id='dres' aria-describedby='dresm'>${optH('auto', `Automatic (${scrX(panel)}, the screen’s own)`, st.res)}${SCR_RES.map(r => optH(r, scrX(r) + (native(r) ? '' : st.display == 'gpu' ? ' (scaled by the software display)' : ' (scaled)'), st.res)).join('')}</select>
+    resBox.innerHTML = ttUi`<select id='dres' aria-describedby='dresm'>${optH('auto', `Automatic (${scrX(panel)}, the screen’s own)`, st.res)}${SCR_RES.map(r => optH(r, scrX(r) + (native(r) ? '' : st.display == 'gpu' ? ' (scaled by the software display)' : ' (scaled)'), st.res))}</select>
       <div class='msg' id='dresm'></div>`;
-    fpsBox.innerHTML = `<select id='dfps' aria-describedby='dfpsm'></select><div class='msg' id='dfpsm'></div>
+    fpsBox.innerHTML = ttUi`<select id='dfps' aria-describedby='dfpsm'></select><div class='msg' id='dfpsm'></div>
       <div class='rmrow' style='justify-content:flex-start;margin-top:6px'><button class='dsap pri' disabled>Apply</button><span class='msg dsmsg'></span></div>`;
     const R = resBox.querySelector('#dres'), F = fpsBox.querySelector('#dfps'), A = fpsBox.querySelector('.dsap');
     const a = st.actual, now = a.w ? `Now ${scrX(a.w + 'x' + a.h)}${a.hz ? ' at ' + Math.round(a.hz) + (st.display == 'gpu' ? ' Hz' : ' frames a second') : ''}${a.kind == 'scaled' ? `, scaled to the ${scrX(a.panel)} screen with black bars where the shapes differ` : ''}.` : '';
     resBox.querySelector('#dresm').textContent = now + (st.persistent ? '' : ' Not installed: the setting lasts until Rudolf OS restarts.');
     const fill = () => {
       const keep = F.value || String(st.fps);
-      F.innerHTML = SCR_FPS.map(f => { const why = scrFpsWhy(st, R.value, f); return `<option value='${f}'${why ? ' disabled' : ''} title='${why}'>${f} fps${why ? ' (not available)' : f == 60 ? ' (default)' : f == 30 ? ' (saves power)' : ''}</option>` }).join('');
+      F.innerHTML = ttUi`${SCR_FPS.map(f => { const why = scrFpsWhy(st, R.value, f); return ttUi`<option value='${f}'${why ? ' disabled' : ''} title='${why}'>${f} fps${why ? ' (not available)' : f == 60 ? ' (default)' : f == 30 ? ' (saves power)' : ''}</option>` })}`;
       F.value = [...F.options].some(o => o.value == keep && !o.disabled) ? keep : '60';
       const off = SCR_FPS.filter(f => scrFpsWhy(st, R.value, f));
       fpsBox.querySelector('#dfpsm').textContent = off.length ? off.join(' and ') + ' fps: ' + scrFpsWhy(st, R.value, off[0]) + '.' : '';
@@ -54,14 +54,14 @@ function screenUi(resBox, fpsBox) {
         try { await rdPost(`screen?res=${R.value}&fps=${F.value}`); fpsBox.querySelector('.dsmsg').textContent = 'Starting the display again…' }
         catch (e) { fpsBox.querySelector('.dsmsg').textContent = e.message }
       }, 1]]);
-  }).catch(e => { resBox.innerHTML = `<div class='msg'>${e.message}</div>` });
+  }).catch(e => { resBox.innerHTML = ttUi`<div class='msg'>${e.message}</div>` });
 }
 /* after a change: keep it, or go back after 15 seconds */
 async function screenPending() {
   let st; try { st = await rd('screen') } catch (e) { return }
   if (!st.pending || document.getElementById('scrkeep')) return;
   const o = document.createElement('div'); o.id = 'scrkeep'; o.className = 'rmodal'; o.style.zIndex = 2147483000;
-  o.innerHTML = `<div class='rmbox' role='alertdialog' aria-modal='true' aria-labelledby='scrkh'><h3 id='scrkh' style='margin-top:0'>Keep this display setting?</h3>
+  o.innerHTML = ttUi`<div class='rmbox' role='alertdialog' aria-modal='true' aria-labelledby='scrkh'><h3 id='scrkh' style='margin-top:0'>Keep this display setting?</h3>
     <p>${scrX(st.actual.w + 'x' + st.actual.h)}${st.actual.hz ? ' at ' + Math.round(st.actual.hz) + (st.display == 'gpu' ? ' Hz' : ' fps') : ''}. The previous setting comes back in <b class='scrn'>15</b> seconds.</p>
     <div class='rmrow'><button class='scrb'>Go back</button><button class='scrk pri'>Keep</button></div></div>`;
   document.body.appendChild(o); o.querySelector('.scrk').focus();

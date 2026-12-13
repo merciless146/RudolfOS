@@ -14,6 +14,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- The page: **Trusted Types, Emu, Format a USB stick, the Displays page, the Library, the screen's resolution, Remote
+  access, Packages and the development link** (1.6.4 Part 1, item 2; built by Claude in Freebuff's place): Emu's window,
+  menu, on-screen pad, game library, Add games and controls, the Format dialogs and Settings › Storage › Drives, the extra
+  displays' taskbars and Settings › Display › Displays, the App Store's Rudolf OS Library tab, the resolution and frame
+  rate rows with their "Keep this display setting?" question, Remote access's prompt, marker and page, the Packages app with
+  its sources, and the development link's banner, prompt, log and Settings rows build their markup with the page's reviewed
+  policies (`desktop/tt64.js`) instead of plain strings: 79 places, `htmlsinks.py --tt` 378 → 299 in all. An emptied
+  element is emptied with `replaceChildren()`; the extra taskbars copy the Start button and the clock as cloned nodes; Add
+  games' "No Game Boy…" note is a node of its own. What each shows is unchanged (the same elements and text on Chromium).
 - **A Windows program listening on every address stays unreachable from the network (the penetration test's W-2)**,
   proved by a new host test: a stand-in for `wineserver64` (which held UDP `0.0.0.0:7819` on the ThinkPad) binds UDP and TCP
   on 0.0.0.0 and [::] on 7819 and every port the firewall's feature chains use, and peers on the home network, this

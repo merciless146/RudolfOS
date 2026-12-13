@@ -149,6 +149,14 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    hold an input or a select are read with `ttParse` and their nodes imported (the same elements, attributes and
    styles); the Games tab's "Needs the graphics card" label is a `ttUi` value now, so its one `insertAdjacentHTML`
    appends nodes. Claude reviews before the merge.
+   **Built by Claude in Freebuff's place** (the owner, 2026-12-13: Freebuff's bloc F1 moved to Claude's scheduled task, track
+   T; branch `tt164-conv-7`): Emu (`emu26`) 18 places, Format a USB stick (`format163`) 10, the extra displays (`mon61`) 9,
+   the Library tab (`lib52`) 9, the screen's resolution (`display26`) 9, Remote access (`remote50`) 8, Packages (`pkg25`) 8
+   and the development link (`devlink40`) 8: 79 converted, `htmlsinks.py --tt` **378 left before the batch, 299 after it**.
+   The extra taskbars' Start button and clock are copied as cloned nodes (they were copied as `innerHTML`); Add games' "No
+   Game Boy…" note is appended as a node (it was `innerHTML +=`). Each window's elements and text are the same as before on
+   Chromium (compared before and after). Left after this batch: the files `htmlsinks.py --tt` lists (most in `bt51`,
+   `boot30`, `appprops56`, `vpn62`, `osd31`, `install56`, `vault50`).
 
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this
