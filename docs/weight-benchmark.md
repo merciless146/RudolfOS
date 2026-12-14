@@ -172,10 +172,36 @@ slow to request, they are slow to draw: the desktop draws in software (`--use-gl
 --disable-gpu-compositing`, the session's software mode), and one 1280×800 frame of wallpaper, icons and taskbar costs
 about 90 ms of the emulated CPU. The desktop produces 3.5 to 11 frames a second, and both vCPU are busy paying for them.
 
-The figure in the table is therefore correct and has a cause that is not a runaway loop: **`clk2()`'s once-a-second rewrite
-of the taskbar's clock keeps the page changing, and drawing one full screen of it in software is expensive in an emulated
-machine.** Nothing in the benchmark was changed to measure this; the idle window and the two CPU counters stay as they
-were.
+The figure in the table is therefore correct and has a cause that is not a runaway loop: **`clk2()`'s once-a-second
+rewrite of the taskbar's clock keeps the page changing — it writes the same words again every second, because the clock
+shows hours and minutes — and drawing one full screen of it in software is expensive in an emulated machine.**
+
+**How much of it the tray is, measured.** On 2026-12-13, in one boot of the same 1.6.3 drive, four minutes after
+`/run/rudolf/bootok`, three windows of about 121 s each: the stock page, the page with `clk2()` and `net31Upd()`
+changed to write only when their text changes (the fix below), and the stock page again. The two stock windows bound
+the noise.
+
+| The page in the window | Desktop cgroup, % of 2 vCPU | The guest's `/proc/stat`, % of 2 vCPU | QEMU, % of 1 vCPU |
+|---|---|---|---|
+| the stock page | 240.4 | 167.5 | 174.2 |
+| the tray written only when it changes | 208.4 | 157.7 | 165.1 |
+| the stock page again | 241.9 | 175.2 | 180.5 |
+
+The two stock windows agree to 1.5 points, so the 33 points between them and the middle window are the tray's: **about
+one eighth of the desktop's idle cost** (0.16 of the 1.2 vCPU it spends), with about 14 points of the guest's own busy
+time and about 12 points of QEMU's — some 7 % of the table's figure. Stubbing the two writers instead of changing them,
+in an earlier boot of the same drive with the same counters, moved the guest's `/proc/stat` from 172.8 % to 156.8 %, the
+same size of drop.
+
+The rest of the desktop's cost, about 1.0 vCPU, is not the tray: it is the page's own drawing, and stopping only the
+three renderers (2.3 %) or the whole cgroup (37.0 %) is what removes it. Nothing in the benchmark was changed to measure
+any of this; the idle window and the two CPU counters stay as they were.
+
+**The fix (1.6.4).** `clk2()` now builds the tray once and keeps its two text nodes: it writes the time node's text only
+when the string differs (once a minute), the date element only when the day changes, and its `title` and the `--bw`
+setting only when they differ. `net31Upd()` redraws the network button only when its icon or its wording changed. The
+timer still runs every second and the clock still shows the hour and the minute. The page changes once a minute instead
+of every second, and the idle figure falls by the 33 points above.
 
 **What this does not say yet.** The per-frame cost on the runner's KVM is not measured: the KVM probe was dispatched
 (run 48686510508, branch `fb-framesprobe`) and was still queued after 3½ hours in the runner queue. On KVM the same frame

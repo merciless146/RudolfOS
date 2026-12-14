@@ -58,7 +58,7 @@ const NP63_MARK = "<circle cx='19' cy='5' r='4.6' fill='#2563eb'/><path d='M16.6
 if (typeof net31Upd == 'function') { const _u = net31Upd; net31Upd = function () {
   const r = _u.apply(this, arguments); const B = typeof $ == 'function' ? $('#net') : null;
   if (B && NP63.state == 'signin' && typeof N31 != 'undefined' && N31.cur) {
-    const s = B.querySelector('svg'); if (s) { s.innerHTML = s.innerHTML.replace(/<circle cx="19" cy="5"[\s\S]*$/, '') + NP63_MARK }
+    const s = B.querySelector('svg'); if (s) { s.innerHTML = s.innerHTML.replace(/<circle cx="19" cy="5"[\s\S]*$/, '') + NP63_MARK; B.__h = null /* (1.6.4: the next poll draws the icon again: net31Upd now writes it only when it changes) */ }
     B.title = net31Desc(N31.cur).replace(' — connected', ' — connected, the network asks you to sign in'); B.setAttribute('aria-label', B.title); B.dataset.portal = '1';
   } else if (B) delete B.dataset.portal;
   const p = document.querySelector('.np31'); if (p) np63Fill(p);

@@ -378,6 +378,12 @@ Summary: Security hardening: every check run each week and before each beta, a p
   found by what it is: the drive's own GPT read (its checksums checked), the entry named RUDOLFDATA whose unique GUID is the
   one recorded at install, and the kernel's partition that entry; for the running system, the partition under /persist's
   LUKS2 mapping. Every key on standard input only, never in an argument, the environment or a log (strace in the tests).
+- The desktop: **the taskbar's clock is written only when its text changes** (measured, docs/weight-benchmark.md). The
+  one-second timer used to replace the tray's text, add a new date element and set its tooltip every second, even when
+  the words were the same, and each write made the idle desktop draw a whole frame in software. The clock still ticks
+  every second and still shows the hour and the minute; the tray is rebuilt once a minute and the date once a day, and
+  the network button is redrawn only when it changed too. In QEMU's idle window that is about 33 points of the desktop
+  cgroup (0.16 of a vCPU) less, about one eighth of what the desktop costs when nothing is touched.
 
 ## 1.6.3 (in progress)
 

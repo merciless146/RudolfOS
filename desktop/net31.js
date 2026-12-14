@@ -24,8 +24,12 @@ function net31Upd(){const B=$('#net');if(!B)return;const i=N31.cur,type=i?(i.cel
  /* (1.6.0 Part 5) mobile data: four bars from the modem's signal (rudolf-native.c draws the same) */
  else if(type=='cell'){const b=st=='off'?0:net31CellBars(i&&i.signal);svg=[0,1,2,3].map(k=>`<rect x='${2+5*k}' y='${17-4*k}' width='4' height='${4+4*k}' rx='1' fill='${k<b?col:dim}'/>`).join('')}
  else svg=NETIC.wired.replace(/C/g,col);
- B.innerHTML=`<svg width='22' height='22' viewBox='0 0 24 24'>${svg}${st=='off'?"<path d='M3 3l18 18' stroke='#ef4444' stroke-width='2.4' stroke-linecap='round'/>":''}${st=='limited'?"<circle cx='19' cy='5' r='4.2' fill='#f59e0b'/><path d='M19 3v2.6' stroke='#111' stroke-width='1.6' stroke-linecap='round'/><circle cx='19' cy='7.2' r='.9' fill='#111'/>":''}</svg>`;
- B.title=txt+(i&&i.wireless&&i.rssi!=null?' · signal '+['weak','fair','good'][net31Bars(i.rssi)-1]:'')+(i&&i.cellular&&i.signal!=null?' · signal '+i.signal+' %':'')+(i&&i.ip?' · '+i.ip.replace(/\/\d+$/,''):'');B.setAttribute('aria-label',B.title);B.dataset.st=st;B.dataset.type=type;
+ const html=`<svg width='22' height='22' viewBox='0 0 24 24'>${svg}${st=='off'?"<path d='M3 3l18 18' stroke='#ef4444' stroke-width='2.4' stroke-linecap='round'/>":''}${st=='limited'?"<circle cx='19' cy='5' r='4.2' fill='#f59e0b'/><path d='M19 3v2.6' stroke='#111' stroke-width='1.6' stroke-linecap='round'/><circle cx='19' cy='7.2' r='.9' fill='#111'/>":''}</svg>`;
+ /* (1.6.4: the icon is redrawn only when it or its wording really changed: the 5 s poll used to rewrite it every time) */
+ if(B.__h!==html){B.__h=html;B.innerHTML=html}
+ const ttl=txt+(i&&i.wireless&&i.rssi!=null?' · signal '+['weak','fair','good'][net31Bars(i.rssi)-1]:'')+(i&&i.cellular&&i.signal!=null?' · signal '+i.signal+' %':'')+(i&&i.ip?' · '+i.ip.replace(/\/\d+$/,''):'');
+ if(B.title!==ttl){B.title=ttl;B.setAttribute('aria-label',ttl)}
+ if(B.dataset.st!==st)B.dataset.st=st;if(B.dataset.type!==type)B.dataset.type=type;
  const p=document.querySelector('.np31');if(p)net31Fill(p)}
 /* the popup: the real adapters */
 function net31Fill(p){const i=N31.cur;p.querySelector('.nps').textContent=i?(typeof np64No=='function'&&np64No()?'Connected, no internet':NETST.inet===false?'Connected — no internet access detected':'Connected'):'Not connected';
