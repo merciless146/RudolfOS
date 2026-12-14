@@ -47,25 +47,31 @@ function rfAccepts(accept, name) {
 }
 
 let RF_LAST = '/home/rudolf/Downloads';
-function rfPick(input) {
-  if (document.querySelector('.rfpick')) return;
-  rfMaxNow();   /* (1.6.1: the limit for this computer's memory, as it is now) */
-  const multi = input.multiple, accept = input.accept || '';
+/* 1.6.4: rfPick(null, {dir: true, resolve, reject}) chooses a folder instead (rfShowDirectoryPicker, below): only folders are
+   listed, a click chooses one, a double-click opens it, and the button takes the folder chosen, else the one open */
+function rfPick(input, opt) {
+  const dir = !!(opt && opt.dir);
+  if (document.querySelector('.rfpick')) { if (dir) opt.reject(new DOMException('A folder chooser is already open.', 'AbortError')); return }
+  if (!dir) rfMaxNow();   /* (1.6.1: the limit for this computer's memory, as it is now) */
+  const multi = !dir && input.multiple, accept = dir ? '' : input.accept || '';
+  const what = dir ? 'a folder' : multi ? 'files' : 'a file';
   const o = document.createElement('div'); o.className = 'rmodal rfpick';
-  o.innerHTML = ttUi`<div class='rmbox' role='dialog' aria-modal='true' aria-label='Choose ${multi ? 'files' : 'a file'}' style='width:min(680px,calc(94*var(--vw1,1vw)));max-width:none;box-sizing:border-box;max-height:calc(100*var(--vh1,1vh) - 12px);overflow:auto;display:flex;flex-direction:column;gap:8px'>
-    <h3 style='margin:0'>Choose ${multi ? 'files' : 'a file'}</h3>
+  o.innerHTML = ttUi`<div class='rmbox' role='dialog' aria-modal='true' aria-label='Choose ${what}' style='width:min(680px,calc(94*var(--vw1,1vw)));max-width:none;box-sizing:border-box;max-height:calc(100*var(--vh1,1vh) - 12px);overflow:auto;display:flex;flex-direction:column;gap:8px'>
+    <h3 style='margin:0'>Choose ${what}</h3>
     <div class='rfplaces' style='display:flex;flex-wrap:wrap;gap:4px'></div>
     <div style='display:flex;gap:6px;align-items:center'><button class='rfup' title='Up one folder' aria-label='Up one folder'>⬆</button><input class='rfpath' readonly aria-label='Folder' style='flex:1'></div>
     <div class='rflist' role='listbox' ${multi ? ttUi`aria-multiselectable='true'` : ''} tabindex='0' style='height:min(340px,calc(50*var(--vh1,1vh)));overflow:auto;border:1px solid var(--bd,#ccc);background:var(--wbg,#fff)'></div>
     <label style='font-size:12px'><input type='checkbox' class='rfall'> Show all files${accept ? ' (not only ' + accept.replace(/,/g, ', ') + ')' : ''}</label>
     <div class='rmmsg rfmsg' aria-live='polite'></div>
-    <div class='rmrow'><button class='rfcancel'>Cancel</button><button class='rfok pri' disabled>Open</button></div></div>`;
+    <div class='rmrow'><button class='rfcancel'>Cancel</button><button class='rfok pri' disabled>${dir ? 'Choose this folder' : 'Open'}</button></div></div>`;
   document.body.appendChild(o);
   const q = s => o.querySelector(s), L = q('.rflist');
   if (!accept) q('.rfall').parentElement.hidden = true;
   let cur = '', items = [], sel = new Set(), done = false;
   const finish = async ok => {
     if (done) return;
+    if (dir) { const p = [...sel][0] || cur; if (ok && !p) return; done = true; o.remove();
+      if (!ok) opt.reject(new DOMException('The user aborted a request.', 'AbortError')); else { RF_LAST = cur; opt.resolve(p) } return }
     if (!ok) { done = true; o.remove(); input.dispatchEvent(new Event('cancel', {bubbles: false})); return }
     const paths = [...sel]; if (!paths.length) return;
     await rfMaxNow(); if (done) return;
@@ -96,8 +102,8 @@ function rfPick(input) {
   const draw = () => {
     q('.rfpath').value = cur; L.replaceChildren();
     const all = q('.rfall').checked;
-    const shown = items.filter(i => i.dir || all || rfAccepts(accept, i.name)).sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name));
-    if (!shown.length) L.innerHTML = ttUi`<div class='msg' style='padding:8px'>${items.length ? 'No matching files here.' : 'This folder is empty.'}</div>`;
+    const shown = items.filter(i => i.dir || (!dir && (all || rfAccepts(accept, i.name)))).sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name));
+    if (!shown.length) L.innerHTML = ttUi`<div class='msg' style='padding:8px'>${dir ? 'No folders here.' : items.length ? 'No matching files here.' : 'This folder is empty.'}</div>`;
     shown.forEach(i => {
       const p = cur + '/' + i.name, r = document.createElement('div');
       r.className = 'pkr'; r.tabIndex = -1; r.setAttribute('role', 'option');
@@ -105,6 +111,7 @@ function rfPick(input) {
       r.innerHTML = ttUi`<span style='flex:1'>${i.dir ? '📁' : '📄'} ${i.name}</span><small>${i.dir ? '' : rfSize(i.size)}</small>`;
       const on = sel.has(p); r.setAttribute('aria-selected', on); if (on) r.style.background = 'var(--sel,#cce4ff)';
       r.onclick = e => {
+        if (dir) { sel.clear(); sel.add(p); draw(); return }
         if (i.dir) return;
         if (multi && (e.ctrlKey || e.metaKey || e.shiftKey)) sel.has(p) ? sel.delete(p) : sel.add(p);
         else { sel.clear(); sel.add(p) }
@@ -113,7 +120,7 @@ function rfPick(input) {
       r.ondblclick = () => { if (i.dir) show(p); else { sel.clear(); sel.add(p); finish(true) } };
       L.appendChild(r);
     });
-    q('.rfok').disabled = !sel.size;
+    q('.rfok').disabled = dir ? !cur : !sel.size;
   };
   const show = async p => {
     cur = p; sel.clear(); items = []; q('.rfmsg').textContent = ''; L.innerHTML = ttUi`<div class='msg' style='padding:8px'>Reading…</div>`;
@@ -139,7 +146,73 @@ function rfPick(input) {
   q('.rfall').onchange = draw;
   q('.rfok').onclick = () => finish(true);
   q('.rfcancel').onclick = () => finish(false);
-  o.addEventListener('keydown', e => { e.stopPropagation(); if (e.key == 'Escape') finish(false); if (e.key == 'Enter' && sel.size) finish(true) });
+  o.addEventListener('keydown', e => { e.stopPropagation(); if (e.key == 'Escape') finish(false); if (e.key == 'Enter' && (sel.size || (dir && cur))) finish(true) });
   show(RF_LAST);
   setTimeout(() => q('.rfcancel').focus(), 0);
 }
+
+/* ===== 1.6.4 (the owner, 2026-12-14: File Explorer's "Import a folder…" and "Export selection to a folder…" only showed Chromium's
+   "Access to local files on your machine is disabled by your administrator"). Both ask the browser's folder chooser
+   (showDirectoryPicker), and Rudolf OS's Chromium policy (AllowFileSelectionDialogs false, for the reason at the top of this file)
+   refuses it, so on the Chromium desktop they never worked; Lite (WebKit) has no such chooser, so it did not offer them. On Rudolf
+   OS this stands in for it on both: the folder is chosen in this picker (rfPick's folder mode), and the folder's handle reads and
+   writes only inside the folder chosen, through rudolfd's own file requests (fs/list, fs/read, fs/write, fs/mkdir), done as the
+   signed-in account's Linux user and confined to the places File Explorer may reach (rudolfd-fsuser.inc). Chromium's dialog
+   stays off. The native desktop's windows keep their own (oneapp59.js: the native shell's folder dialog). The handles have what
+   File Explorer uses of the browser's: name, kind, entries/values/keys, getDirectoryHandle and getFileHandle (with create),
+   getFile, and createWritable's write and close. ===== */
+const RF_DIR_PIECE = 8 * 1048576;
+function rfDirName(x) {
+  x = String(x);
+  if (!x || x == '.' || x == '..' || /[\/\0]/.test(x)) throw new TypeError('Name is not allowed.');
+  return x;
+}
+function rfFileHandle(path, name) {
+  return {kind: 'file', name,
+    async getFile() {
+      const r = await fetch('/api/fs/read?path=' + encodeURIComponent(path), {headers: {'X-Rudolf-Token': RD.token}});
+      if (!r.ok) throw new DOMException(name + ' could not be read (HTTP ' + r.status + ').', 'NotReadableError');
+      return new File([await r.blob()], name, {type: rfMime(name)});
+    },
+    async createWritable() {
+      const parts = [];
+      return {
+        async write(d) { parts.push(d && typeof d == 'object' && 'data' in d && !(d instanceof Blob) ? d.data : d) },
+        async close() {
+          const u = new Uint8Array(await new Blob(parts).arrayBuffer()), q = 'fs/write?path=' + encodeURIComponent(path);
+          if (u.length <= RF_DIR_PIECE) { await rd(q, {method: 'POST', body: u}); return }
+          for (let i = 0; i < u.length; i += RF_DIR_PIECE)
+            await rd(q + '&part=' + i + (i + RF_DIR_PIECE >= u.length ? '&final=1' : ''), {method: 'POST', body: u.subarray(i, i + RF_DIR_PIECE)});
+        },
+        async abort() { parts.length = 0 }
+      };
+    }};
+}
+function rfDirHandle(path, name) {
+  const list = async () => (await rd('fs/list?path=' + encodeURIComponent(path))).items || [];
+  const find = async x => (await list()).find(i => i.name == x);
+  const h = {kind: 'directory', name,
+    async *entries() { for (const i of await list()) yield [i.name, i.dir ? rfDirHandle(path + '/' + i.name, i.name) : rfFileHandle(path + '/' + i.name, i.name)] },
+    async *values() { for await (const [, e] of h.entries()) yield e },
+    async *keys() { for await (const [k] of h.entries()) yield k },
+    async getDirectoryHandle(x, o) {
+      x = rfDirName(x); const i = await find(x);
+      if (!i) { if (!(o && o.create)) throw new DOMException('A requested file or directory could not be found.', 'NotFoundError'); await rdPost('fs/mkdir?path=' + encodeURIComponent(path + '/' + x)) }
+      else if (!i.dir) throw new DOMException('The path supplied exists, but was not an entry of requested type.', 'TypeMismatchError');
+      return rfDirHandle(path + '/' + x, x);
+    },
+    async getFileHandle(x, o) {
+      x = rfDirName(x); const i = await find(x);
+      if (!i) { if (!(o && o.create)) throw new DOMException('A requested file or directory could not be found.', 'NotFoundError'); await rd('fs/write?path=' + encodeURIComponent(path + '/' + x), {method: 'POST', body: new Uint8Array(0)}) }
+      else if (i.dir) throw new DOMException('The path supplied exists, but was not an entry of requested type.', 'TypeMismatchError');
+      return rfFileHandle(path + '/' + x, x);
+    }};
+  h[Symbol.asyncIterator] = h.entries;
+  return h;
+}
+function rfShowDirectoryPicker() {
+  return new Promise((resolve, reject) => rfPick(null, {dir: true, resolve, reject}))
+    .then(p => rfDirHandle(p, p.split('/').filter(Boolean).pop() || p));
+}
+rfShowDirectoryPicker.rf = 1;
+if (RD) window.showDirectoryPicker = rfShowDirectoryPicker;

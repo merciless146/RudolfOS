@@ -14,6 +14,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **File Explorer's "Import a folder…" and "Export selection to a folder…" work (the owner, 2026-12-14).** On the Chromium
+  desktop both only showed Chromium's "Access to local files on your machine is disabled by your administrator": they asked the
+  browser's folder chooser, which Rudolf OS's own policy turns off (Chromium's dialogs are kept off: on some computers they
+  opened out of reach and stopped the screen). Rudolf's file picker now chooses a folder too ("Choose a folder", only folders
+  listed: Downloads, Documents, Pictures and every drive), and what is imported or exported is read and written only inside the
+  folder chosen, through rudolfd's file requests as your own account's user. Lite now offers the two items as well; the native
+  desktop keeps its own folder dialog. A place that cannot be written to says why. (desktop/picker26.js, files25.js,
+  oneapp59.js; iso/qt/shell2/dirpick164_t.js, 20 cases.)
 - The page: **Trusted Types, Settings › Devices (drives, USB, Thunderbolt, AutoPlay, Start-up and Recovery), What's new,
   Mouse and touchpad, Developer mode, your publisher key, Files and administrators, Blitzen's questions (keep the changes,
   open an address, allow, send), the Power and administrator dialogs, the lock screen, Bring your files, Copy to another drive,
