@@ -5,8 +5,8 @@
 # removed):
 #   1. FileChooser's version: 4 for a Linux app (Chromium and Electron ask the portal only then); 3, as before, for the desktop's
 #      own browser (RUDOLF_PORTAL_DESKTOP_EXE: gdbus stands in for it), whose dialogs stay as they were
-#   2. an Electron app (Electron 33.2.1, as the Claude app is built; ELECTRON=path, else skipped): its Save asks the desktop (the
-#      name it suggests); answered: the app gets the path. Its Open too
+#   2. an Electron app (Electron 33.2.1 then, 45.7.0 as the Claude app is built on 2026-12-13; ELECTRON=path, else skipped): its
+#      Save asks the desktop (the name it suggests); answered: the app gets the path. Its Open too, and a page's file input (2e)
 #   3. a GTK 3 app (GtkFileChooserNative) with rudolf-debian's environment (GTK_USE_PORTAL=1): asked; answered: it gets the file;
 #      Cancel: nothing, and the app goes on (GTK 3 read a cancelled answer's file list unchecked: rudolf-portal now always sends one)
 #   4. a GTK 4 app with GDK_DEBUG=portals (where GTK 4's headers are: else skipped)
@@ -32,7 +32,7 @@ mkdir -m 700 $T/rt; mkdir -p $T/home/Pictures; echo picture > $T/home/Pictures/c
 export HOME=$T/home XDG_RUNTIME_DIR=$T/rt DBUS_SESSION_BUS_ADDRESS=unix:path=$T/rt/bus DISPLAY=${DEBPORTAL_DSP:-:93} NO_AT_BRIDGE=1
 Xvfb $DISPLAY -screen 0 1024x768x24 -nolisten tcp >/dev/null 2>&1 & PIDS="$PIDS $!"
 dbus-daemon --session --fork --nopidfile --print-pid --address=$DBUS_SESSION_BUS_ADDRESS > $T/dpid; PIDS="$PIDS $(cat $T/dpid)"
-RUDOLF_PORTAL_DESKTOP_EXE=$(readlink -f "$(command -v gdbus)") $T/rp > $T/rp.log 2>&1 & PIDS="$PIDS $!"
+RUDOLF_PORTAL_DESKTOP_EXE=$(readlink -f "$(command -v gdbus)") $T/rp > $T/rp.log 2>&1 & RPP=$!; PIDS="$PIDS $RPP"
 w8 'grep -q ready $T/rp.log' 50
 R=/run/rudolf/portal
 reqs() { ls $R/req 2>/dev/null | grep '\.json$' | sed 's/\.json$//'; }
@@ -68,6 +68,30 @@ J
 		fi
 		wait $A 2>/dev/null
 	done
+	# (1.6.4, the owner's 2026-12-13 photos: the Claude app's upload button, a web page's <input type=file>, showed GTK's dialog
+	#  with Electron 45.7) a page's file input, and an app started before the desktop's portal is up
+	cat > $T/el/input.js <<'J'
+const {app, BrowserWindow} = require('electron');
+app.whenReady().then(async () => {
+  if (process.env.EL_WAIT) await new Promise(r => setTimeout(r, +process.env.EL_WAIT));
+  const w = new BrowserWindow({width: 300, height: 200, show: true});
+  await w.loadURL('data:text/html,<input type=file id=f ' + (process.env.EL_ACCEPT || '') + '><script>f.onchange=()=>document.title="GOT "+(f.files[0]?f.files[0].name:"none");f.oncancel=()=>document.title="GOT none"</script>');
+  if (process.env.EL_API) { const {dialog} = require('electron'); const r = await dialog.showOpenDialog(w, {properties: ['openFile']}); console.log('RESULT ' + JSON.stringify(r)); app.exit(0); return; }
+  w.webContents.executeJavaScript("document.getElementById('f').click()", true);
+  const t0 = Date.now(); while (Date.now() - t0 < 50000) { const t = w.getTitle(); if (t.startsWith('GOT')) { console.log('RESULT ' + t); break; } await new Promise(r => setTimeout(r, 200)); }
+  app.exit(0) });
+J
+	elrun() { : > $T/el.out; ( export $1 EL_Z=1; exec timeout 70 "$ELECTRON" --no-sandbox $T/el/input.js > $T/el.out 2>&1 ) & A=$!; PIDS="$PIDS $A"; }
+	elq() { w8 '[ -n "$(reqs)" ]' 200; id=$(reqs | head -1); Q=$(cat $R/req/$id.json 2>/dev/null)
+		[ -n "$id" ] && answer $id "{\"response\":0,\"uris\":[\"$U\"]}"; w8 'grep -q "^RESULT" $T/el.out' 100; wait $A 2>/dev/null; RES=$(grep '^RESULT' $T/el.out); }
+	elrun EL_X=1; elq
+	ok "2e0. a web page's file input in an Electron app (the Claude app's upload) asks the desktop, and gets the file" "$(echo "$Q" | grep -q '"kind":"open"' && [ "$RES" = "RESULT GOT cat.png" ] && echo 1)" "$Q / $RES / $(grep -v 'ERROR:\|dbus' $T/el.out | tail -5)"
+	elrun "XDG_CURRENT_DESKTOP=Rudolf:GNOME XDG_SESSION_TYPE=x11 GTK_USE_PORTAL=1 GDK_DEBUG=portals QT_QPA_PLATFORMTHEME=xdgdesktopportal CHROME_DESKTOP=com.anthropic.Claude.desktop"; elq
+	ok "2e1. ...with the environment rudolf-debian gives an account's app (XDG_CURRENT_DESKTOP=Rudolf:GNOME, as the Claude app had)" "$(echo "$Q" | grep -q '"kind":"open"' && [ "$RES" = "RESULT GOT cat.png" ] && echo 1)" "$Q / $RES / $(grep -v 'ERROR:\\|dbus' $T/el.out | tail -5)"
+	elrun "XDG_CURRENT_DESKTOP=Rudolf:GNOME EL_API=1"; elq
+	ok "2e2. ...and the app's own Open with it" "$(echo "$Q" | grep -q '"kind":"open"' && echo "$RES" | grep -q cat.png && echo 1)" "$Q / $RES"
+	elrun "EL_ACCEPT=multiple%20accept=%22image/*,.pdf,.txt,.csv,.md,application/pdf,text/plain,.docx%22"; elq
+	ok "2e3. ...a file input with multiple and accept (image/*, .pdf, text: as claude.ai's upload has)" "$(echo "$Q" | grep -q '"kind":"open"' && [ "$RES" = "RESULT GOT cat.png" ] && echo 1)" "$Q / $RES / $(grep -v 'ERROR:\\|dbus' $T/el.out | tail -5)"
 else echo "SKIP 2. no Electron (ELECTRON=path to it)"; fi
 # ---- 3. a GTK 3 app with rudolf-debian's environment
 gtk() { # gtk BIN MODE ENV: the app's question answered with ANSWER
