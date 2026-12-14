@@ -14,6 +14,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Debian's apps reach your account's message bus again: the Claude app's upload shows Rudolf OS's own file dialog.** With an
+  account signed in, your user is number 1000 inside Debian and the account's own number outside, and programs built on libdbus
+  (Chromium and Electron apps such as the Claude app, Qt apps, SDL games, GameMode) signed in to the account's bus with 1000,
+  which it refused: they had no bus at all, so their file dialogs fell back to GTK's own (on Debian's folders), and their
+  notifications, media keys and game mode went nowhere. GTK's own programs were not affected. rudolf-debian now places a
+  go-between of its own, run as the account's user, at Debian's bus: it replaces only that number with the account's and
+  passes everything else on, files handed over included; rudolf-portal still knows which Debian program is asking (its
+  progress on the taskbar, game mode). The file-dialog check now uses the Claude app's Electron (45.7.0) and a page's
+  upload button. Tests: `debbus164_t.sh` (10 cases), `debportal163_t.sh` 2e0-2e3.
 - Oracle: **Settings › Oracle › Fingerprinting, and the site menu's switch** (1.6.4 Part 17, item 5's menu and item 6). The menu
   beside the address (the shield's) says whether the fingerprinting protection is on for the site, with "Turn fingerprinting
   protection off for this site" (and back on), which loads the page again; in a Tor window it says Tor windows always look the same,

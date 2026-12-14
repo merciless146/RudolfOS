@@ -64,13 +64,43 @@ static void jstr(GString *s, const char *v)
 	}
 	g_string_append_c(s, '"');
 }
-/* the app behind a D-Bus caller: the Flatpak app ID from its sandbox's /.flatpak-info */
-static char *caller_app(const char *sender)
+/* (1.6.4) the process behind a D-Bus caller. A Debian program, with an account signed in, comes through rudolf-debian's go-between
+   ("debian-bus": libdbus inside Debian signs in as 1000, which the account's bus refuses; the go-between gives the account's
+   number), so the bus names the go-between's process: the program's own is in rudolf-debian's note for that connection
+   (/run/rudolf/debian/bus/UNIQUE-NAME), taken only when the go-between is the account's own and the program is too, in another
+   process namespace (Debian's). 0: not known. */
+#define DEBIAN_BUS_MAP "/run/rudolf/debian/bus"
+/* a process's real user and how many process namespaces deep it is (its NSpid line: /proc/PID/status, readable where
+   /proc/PID/ns is not, for a process in another user namespace) */
+static int proc_ids(guint32 pid, guint32 *uid, int *depth)
+{
+	char p[64], *t = NULL; snprintf(p, sizeof p, "/proc/%u/status", pid); if (!g_file_get_contents(p, &t, NULL, NULL)) return -1;
+	const char *u = strstr(t, "\nUid:"), *n = strstr(t, "\nNSpid:"); int d = 0;
+	if (n) { const char *e = strchr(n + 1, '\n'); for (const char *c = n + 7; *c && (!e || c < e); ) { while (*c == ' ' || *c == '\t') c++; if (!*c || (e && c >= e)) break; d++; while (*c && *c != ' ' && *c != '\t' && *c != '\n') c++; } }
+	int ok = u != NULL; if (ok) *uid = (guint32)strtoul(u + 5, NULL, 10); *depth = d; g_free(t); return ok ? 0 : -1;
+}
+static guint32 sender_pid(const char *sender)
 {
 	GVariant *r = g_dbus_connection_call_sync(BUS, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID",
 		g_variant_new("(s)", sender), G_VARIANT_TYPE("(u)"), 0, 2000, NULL, NULL);
-	if (!r) return g_strdup("");
+	if (!r) return 0;
 	guint32 pid; g_variant_get(r, "(u)", &pid); g_variant_unref(r);
+	char p[300], b[64] = ""; snprintf(p, sizeof p, "/proc/%u/comm", pid); int f = open(p, O_RDONLY | O_CLOEXEC);
+	if (f >= 0) { ssize_t n = read(f, b, sizeof b - 1); if (n > 0) b[n] = 0; close(f); }
+	guint32 gu = 0, qu = 0; int gd = 0, qd = 0, md = 0;
+	if (strcmp(b, "debian-bus\n") || proc_ids(pid, &gu, &gd) || gu != getuid()) return pid;
+	for (const char *c = sender; *c; c++) if (!(*c == ':' || *c == '.' || (*c >= '0' && *c <= '9'))) return pid;
+	snprintf(p, sizeof p, DEBIAN_BUS_MAP "/%s", sender); char *t = NULL;
+	if (!g_file_get_contents(p, &t, NULL, NULL)) return pid;
+	guint32 q = (guint32)strtoul(t, NULL, 10); g_free(t);
+	/* (the program: the account's own, and deeper in process namespaces than this portal: Debian's) */
+	if (q <= 1 || proc_ids(q, &qu, &qd) || qu != getuid() || proc_ids((guint32)getpid(), &qu, &md) || qd <= md) return pid;
+	return q;
+}
+/* the app behind a D-Bus caller: the Flatpak app ID from its sandbox's /.flatpak-info */
+static char *caller_app(const char *sender)
+{
+	guint32 pid = sender_pid(sender); if (!pid) return g_strdup("");
 	char path[64], *text = NULL; snprintf(path, sizeof path, "/proc/%u/root/.flatpak-info", pid);
 	char *app = NULL;
 	if (g_file_get_contents(path, &text, NULL, NULL)) {
@@ -143,10 +173,7 @@ static char *request_path(const char *sender, GVariant *opts)
    the tests' stand-in counts as the desktop's browser) */
 static int from_own_desktop(const char *sender)
 {
-	GVariant *r = g_dbus_connection_call_sync(BUS, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID",
-		g_variant_new("(s)", sender), G_VARIANT_TYPE("(u)"), 0, 2000, NULL, NULL);
-	if (!r) return 0;
-	guint32 pid; g_variant_get(r, "(u)", &pid); g_variant_unref(r);
+	guint32 pid = sender_pid(sender); if (!pid) return 0;
 	char path[64], exe[256]; snprintf(path, sizeof path, "/proc/%u/exe", pid);
 	ssize_t n = readlink(path, exe, sizeof exe - 1); if (n <= 0) return 0; exe[n] = 0;
 	if (!strcmp(exe, "/usr/bin/rudolf-webkit")) return 1;
@@ -373,10 +400,7 @@ static const char *gm_dir(void) { const char *d = getenv("RUDOLF_GAMEREQ_DIR"); 
 static void gm_file(long pid, char *f, size_t n) { snprintf(f, n, "%s/%u-%ld-%ld", gm_dir(), (unsigned)getuid(), (long)getpid(), pid); }
 static long gm_sender_pid(const char *sender)
 {
-	GVariant *r = g_dbus_connection_call_sync(BUS, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID",
-		g_variant_new("(s)", sender), G_VARIANT_TYPE("(u)"), 0, 2000, NULL, NULL);
-	if (!r) return 0;
-	guint32 p; g_variant_get(r, "(u)", &p); g_variant_unref(r); return p;
+	return sender_pid(sender);
 }
 /* a running process of this user (not a zombie) */
 static int gm_mine(long pid)
@@ -540,9 +564,7 @@ static lpcaller *lp_caller(const char *sender)
 	GVariant *r = g_dbus_connection_call_sync(BUS, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixUser",
 		g_variant_new("(s)", sender), G_VARIANT_TYPE("(u)"), 0, 2000, NULL, NULL);
 	guint32 uid = (guint32)-1; if (r) { g_variant_get(r, "(u)", &uid); g_variant_unref(r); }
-	r = g_dbus_connection_call_sync(BUS, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID",
-		g_variant_new("(s)", sender), G_VARIANT_TYPE("(u)"), 0, 2000, NULL, NULL);
-	guint32 pid = 0; if (r) { g_variant_get(r, "(u)", &pid); g_variant_unref(r); }
+	guint32 pid = sender_pid(sender);
 	if (uid != getuid() || pid <= 1) { fprintf(stderr, "rudolf-portal: progress from %s ignored (not this account's program)\n", sender); return k; }
 	char path[64]; snprintf(path, sizeof path, "/proc/%u/root", pid);
 	int dfd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
@@ -1243,9 +1265,8 @@ static void app_of_pid(guint32 pid, char **app, char **proc)
 static gboolean mon_seen(gpointer u)
 {
 	char *sender = u;
-	GVariant *r = g_dbus_connection_call_sync(BUS, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID",
-		g_variant_new("(s)", sender), G_VARIANT_TYPE("(u)"), 0, 2000, NULL, NULL);
-	if (r) { guint32 pid; g_variant_get(r, "(u)", &pid); g_variant_unref(r); g_free(LAST_APP); g_free(LAST_PROC); app_of_pid(pid, &LAST_APP, &LAST_PROC); LAST_T = g_get_monotonic_time(); }
+	guint32 pid = sender_pid(sender);
+	if (pid) { g_free(LAST_APP); g_free(LAST_PROC); app_of_pid(pid, &LAST_APP, &LAST_PROC); LAST_T = g_get_monotonic_time(); }
 	g_free(sender); return FALSE;
 }
 static GDBusMessage *mon_filter(GDBusConnection *c, GDBusMessage *m, gboolean incoming, gpointer u)

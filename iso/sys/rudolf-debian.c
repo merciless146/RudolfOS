@@ -44,6 +44,16 @@
  * when the account changes (rudolfd's rebind at sign-in and sign-out) and started again for the new one on demand.
  * Nobody signed in (or an account without its own user): the desktop's user, as before.
  *
+ * 1.6.4 (the owner's 2026-12-13 photos: the Claude app's upload showed GTK's own dialog): with an account signed in, Debian's
+ * programs reach the account's session bus through a go-between of rudolf-debian's own ("debian-bus", bus_*), placed at Debian's
+ * /run/user/1000/bus. Inside Debian's user namespace the account's user is 1000, and libdbus (Chromium's, Electron's, Qt's,
+ * SDL's, GameMode's) signs in to the bus by that number (AUTH EXTERNAL "1000"), which the bus, seeing the account's own
+ * number on the socket, refuses: such a program had no session bus at all (no file dialog of Rudolf's, no notification, no
+ * keyring through it), where GIO's programs, which send no number, got through. The go-between runs as the account's user,
+ * replaces only that number with the account's, and passes everything else on unchanged, files handed over included; for
+ * each connection it notes which Debian program is behind it (RUND/bus/UNIQUE-NAME: its process id), so rudolf-portal still
+ * knows the program that asks.
+ *
  * Terminal protocol (one request per connection to ID.sock):
  *   "R <offset> [<s>]\n"    -> "<new offset>\n" + output bytes after <offset> (waits up to <s>, default 20 s);
  *                              "X <exit code>\n" once the shell has ended and everything was read
@@ -397,6 +407,7 @@ homed:
 static int cmd_rebind(void);
 static void stop(void);
 static int acct_binds(pid_t k);
+static void bus_stop(void);   /* (1.6.4: the account's bus's go-between) */
 static unsigned keeper_uid(void) { char *t = slurp(INITUID, NULL); unsigned u = t ? (unsigned)strtoul(t, NULL, 10) : 1000; free(t); return u ? u : 1000; }
 static pid_t start(void)
 {
@@ -438,6 +449,7 @@ static void stop(void)
 	kill(k, SIGKILL);
 	for (int i = 0; i < 50 && keeper_pid(); i++) usleep(100000);
 	unlink(INITPID); unlink(INITUID);
+	bus_stop();   /* (1.6.4: the account's bus's go-between, with Debian) */
 }
 static void env_for(int root, const char *home)
 {
@@ -1564,11 +1576,161 @@ static int rb_count(const char *mi, const char *path)
 	}
 	return n;
 }
+/* ------------------------------------------------------------------ 1.6.4: the account's session bus, for Debian's programs
+   (see the top: libdbus inside Debian signs in as 1000, the account's bus wants the account's number) */
+#define BUS_SOCK RUND "/bus.sock"
+#define BUS_PID RUND "/bus.pid"
+#define BUS_MAP RUND "/bus"
+static int bus_writeall(int fd, const char *b, size_t n) { while (n) { ssize_t w = write(fd, b, n); if (w < 0 && errno == EINTR) continue; if (w <= 0) return -1; b += w; n -= (size_t)w; } return 0; }
+/* one direction after the sign-in: bytes and the files handed over with them (SCM_RIGHTS), as they come */
+static void bus_pump(int from, int to)
+{
+	static char b[65536]; char cm[CMSG_SPACE(sizeof(int) * 64)];
+	for (;;) {
+		struct iovec v = {b, sizeof b}; struct msghdr m = {0}; m.msg_iov = &v; m.msg_iovlen = 1; m.msg_control = cm; m.msg_controllen = sizeof cm;
+		ssize_t n = recvmsg(from, &m, MSG_CMSG_CLOEXEC); if (n < 0 && errno == EINTR) continue; if (n <= 0) break;
+		int fds[64], nf = 0;
+		for (struct cmsghdr *c = CMSG_FIRSTHDR(&m); c; c = CMSG_NXTHDR(&m, c))
+			if (c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_RIGHTS) { int k = (int)((c->cmsg_len - CMSG_LEN(0)) / sizeof(int)); for (int i = 0; i < k && nf < 64; i++) memcpy(&fds[nf++], CMSG_DATA(c) + i * sizeof(int), sizeof(int)); }
+		size_t off = 0;
+		if (nf) {   /* (the files go with the first of these bytes, as they came) */
+			char oc[CMSG_SPACE(sizeof(int) * 64)]; memset(oc, 0, sizeof oc);
+			struct iovec ov = {b, (size_t)n}; struct msghdr o = {0}; o.msg_iov = &ov; o.msg_iovlen = 1; o.msg_control = oc; o.msg_controllen = CMSG_SPACE(sizeof(int) * nf);
+			struct cmsghdr *c = CMSG_FIRSTHDR(&o); c->cmsg_level = SOL_SOCKET; c->cmsg_type = SCM_RIGHTS; c->cmsg_len = CMSG_LEN(sizeof(int) * nf); memcpy(CMSG_DATA(c), fds, sizeof(int) * nf);
+			ssize_t w; do w = sendmsg(to, &o, MSG_NOSIGNAL); while (w < 0 && errno == EINTR);
+			for (int i = 0; i < nf; i++) close(fds[i]);
+			if (w <= 0) break; off = (size_t)w;
+		}
+		if (off < (size_t)n && bus_writeall(to, b + off, (size_t)n - off)) break;
+	}
+	shutdown(to, SHUT_WR);
+}
+/* a D-Bus message's length from its first 16 bytes (0: not yet known; -1: not a message) */
+static long bus_msglen(const unsigned char *h, size_t n)
+{
+	if (n < 16) return 0;
+	int le = h[0] == 'l'; if (!le && h[0] != 'B') return -1;
+	uint32_t body = le ? (uint32_t)h[4] | (uint32_t)h[5] << 8 | (uint32_t)h[6] << 16 | (uint32_t)h[7] << 24 : (uint32_t)h[7] | (uint32_t)h[6] << 8 | (uint32_t)h[5] << 16 | (uint32_t)h[4] << 24;
+	uint32_t fl = le ? (uint32_t)h[12] | (uint32_t)h[13] << 8 | (uint32_t)h[14] << 16 | (uint32_t)h[15] << 24 : (uint32_t)h[15] | (uint32_t)h[14] << 8 | (uint32_t)h[13] << 16 | (uint32_t)h[12] << 24;
+	if (body > (1u << 27) || fl > (1u << 26)) return -1;
+	return (long)(((16 + fl + 7) & ~7u) + body);
+}
+/* the bus's answer to the program's Hello: the name the bus gave it (":1.42"), else "" */
+static void bus_hello_name(const unsigned char *h, long len, char *name, size_t nn)
+{
+	name[0] = 0; if (len < 24 || h[1] != 2) return;   /* (a method return) */
+	int le = h[0] == 'l';
+	uint32_t fl = le ? (uint32_t)h[12] | (uint32_t)h[13] << 8 | (uint32_t)h[14] << 16 | (uint32_t)h[15] << 24 : (uint32_t)h[15] | (uint32_t)h[14] << 8 | (uint32_t)h[13] << 16 | (uint32_t)h[12] << 24;
+	long b = (long)((16 + fl + 7) & ~7u); if (b + 4 > len) return;
+	uint32_t sl = le ? (uint32_t)h[b] | (uint32_t)h[b + 1] << 8 | (uint32_t)h[b + 2] << 16 | (uint32_t)h[b + 3] << 24 : (uint32_t)h[b + 3] | (uint32_t)h[b + 2] << 8 | (uint32_t)h[b + 1] << 16 | (uint32_t)h[b] << 24;
+	if (sl < 3 || sl >= nn || b + 4 + (long)sl > len || h[b + 4] != ':') return;
+	for (uint32_t i = 0; i < sl; i++) { unsigned char c = h[b + 4 + i]; if (!(c == ':' || c == '.' || (c >= '0' && c <= '9'))) return; }
+	memcpy(name, h + b + 4, sl); name[sl] = 0;
+}
+/* one program's connection: its sign-in, with the account's number in place of Debian's; then both ways as they come */
+static void bus_serve(int c, const char *upstream, unsigned uid)
+{
+	struct ucred cr; socklen_t cl = sizeof cr; pid_t cpid = getsockopt(c, SOL_SOCKET, SO_PEERCRED, &cr, &cl) ? 0 : cr.pid;
+	int u = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0); struct sockaddr_un a = {.sun_family = AF_UNIX};
+	snprintf(a.sun_path, sizeof a.sun_path, "%s", upstream);
+	if (u < 0 || connect(u, (struct sockaddr *)&a, sizeof a)) _exit(1);
+	char mine[16], minehex[40]; snprintf(mine, sizeof mine, "%u", uid); minehex[0] = 0;
+	for (const char *p = mine; *p; p++) snprintf(minehex + strlen(minehex), sizeof minehex - strlen(minehex), "%02x", (unsigned char)*p);
+	/* the sign-in: lines from the program, each looked at; the bus's answers passed back as they are */
+	char in[8192]; size_t il = 0; int begun = 0;
+	while (!begun) {
+		struct pollfd pf[2] = {{c, POLLIN, 0}, {u, POLLIN, 0}};
+		if (poll(pf, 2, 30000) <= 0) _exit(0);
+		if (pf[1].revents & (POLLIN | POLLHUP)) { char b[4096]; ssize_t n = read(u, b, sizeof b); if (n <= 0 || bus_writeall(c, b, (size_t)n)) _exit(0); }
+		if (pf[0].revents & (POLLIN | POLLHUP)) {
+			ssize_t n = read(c, in + il, sizeof in - 1 - il); if (n <= 0) _exit(0); il += (size_t)n;
+			for (;;) {
+				if (il && in[0] == 0) { if (bus_writeall(u, in, 1)) _exit(0); memmove(in, in + 1, --il); continue; }   /* (the first byte: nothing) */
+				char *e = memmem(in, il, "\r\n", 2); if (!e) { if (il >= sizeof in - 1) _exit(0); break; }
+				size_t ll = (size_t)(e - in) + 2; char line[8200]; memcpy(line, in, ll); line[ll] = 0;
+				if (!strncmp(line, "AUTH EXTERNAL ", 14)) {
+					/* a number other than the account's (Debian's 1000): the account's in its place; anything else as it is */
+					char id[64] = ""; size_t hl = ll - 16; const char *hx = line + 14; int ok = hl > 0 && hl % 2 == 0 && hl / 2 < sizeof id;
+					for (size_t i = 0; ok && i < hl / 2; i++) { unsigned x; if (sscanf(hx + 2 * i, "%2x", &x) != 1) ok = 0; else id[i] = (char)x; }
+					int digits = ok && *id; for (const char *p = id; digits && *p; p++) if (*p < '0' || *p > '9') digits = 0;
+					if (digits && strcmp(id, mine)) snprintf(line, sizeof line, "AUTH EXTERNAL %s\r\n", minehex);
+				}
+				if (!strcmp(line, "BEGIN\r\n")) begun = 1;
+				if (bus_writeall(u, line, strlen(line))) _exit(0);
+				memmove(in, in + ll, il - ll); il -= ll;
+				if (begun) break;
+			}
+		}
+	}
+	if (il && bus_writeall(u, in, il)) _exit(0);   /* (what came after BEGIN: its first message) */
+	/* the program's side to the bus in a process of its own; here the bus's side, its first message read for the name */
+	pid_t w = fork(); if (w < 0) _exit(1);
+	if (!w) { bus_pump(c, u); _exit(0); }
+	/* (the note is written before the program has its name: it calls nothing else until then, so whatever it asks, the note
+	   is there; the bytes are passed on right after) */
+	unsigned char h[4096]; size_t hn = 0; long need = 0; char name[64] = "", mp[300] = "";
+	while (hn < sizeof h) {
+		ssize_t n = read(u, h + hn, sizeof h - hn); if (n <= 0) break; hn += (size_t)n;
+		if (!need) need = bus_msglen(h, hn);
+		if (need < 0 || (need > 0 && (size_t)need <= hn) || need > (long)sizeof h) break;
+	}
+	if (need > 0 && (size_t)need <= hn) bus_hello_name(h, need, name, sizeof name);
+	if (*name && cpid > 0) { snprintf(mp, sizeof mp, BUS_MAP "/%s", name); char v[32]; snprintf(v, sizeof v, "%d\n", (int)cpid); write_str(mp, v); }
+	if (hn && bus_writeall(c, (char *)h, hn)) { if (*mp) unlink(mp); _exit(0); }
+	bus_pump(u, c);
+	if (*mp) unlink(mp);
+	int st; waitpid(w, &st, 0); _exit(0);
+}
+/* the go-between (as the account's user, until Debian stops): a socket at BUS_SOCK, given to Debian as /run/user/1000/bus */
+static pid_t bus_pid(void)
+{
+	char *s = slurp(BUS_PID, NULL); pid_t p = s ? (pid_t)atoi(s) : 0; free(s); if (p <= 0) return 0;
+	char x[64], b[32] = ""; snprintf(x, sizeof x, "/proc/%d/comm", (int)p); int f = open(x, O_RDONLY | O_CLOEXEC);
+	if (f >= 0) { ssize_t n = read(f, b, sizeof b - 1); if (n > 0) b[n] = 0; close(f); }
+	return !strncmp(b, "debian-bus", 10) ? p : 0;
+}
+static void bus_stop(void)
+{
+	pid_t p = bus_pid(); if (p) kill(p, SIGKILL);
+	unlink(BUS_PID); unlink(BUS_SOCK);
+	DIR *d = opendir(BUS_MAP); struct dirent *e; char f[400];
+	while (d && (e = readdir(d))) if (e->d_name[0] != '.') { snprintf(f, sizeof f, BUS_MAP "/%s", e->d_name); unlink(f); }
+	if (d) closedir(d);
+}
+/* started for the account (0), or not (-1: Debian is given the bus itself, as before) */
+static int bus_start(const char *upstream, unsigned uid)
+{
+	bus_stop(); mkdirs(RUND, 0755);
+	struct stat st; if (stat(upstream, &st) || !S_ISSOCK(st.st_mode)) return -1;
+	int l = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0); struct sockaddr_un a = {.sun_family = AF_UNIX};
+	snprintf(a.sun_path, sizeof a.sun_path, "%s", BUS_SOCK);
+	if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) || chown(BUS_SOCK, uid, uid) || chmod(BUS_SOCK, 0600) || listen(l, 64)) { if (l >= 0) close(l); unlink(BUS_SOCK); return -1; }
+	mkdir(BUS_MAP, 0700); if (chown(BUS_MAP, uid, uid) || chmod(BUS_MAP, 0700)) { close(l); unlink(BUS_SOCK); return -1; }
+	pid_t p = fork(); if (p < 0) { close(l); return -1; }
+	if (!p) {
+		setsid(); prctl(PR_SET_NAME, "debian-bus");
+		int nul = open("/dev/null", O_RDWR); if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); if (nul > 2) close(nul); }
+		for (int i = 3; i < 1024; i++) if (i != l) close(i);
+		if (setgroups(0, NULL) || setresgid(uid, uid, uid) || setresuid(uid, uid, uid) || !setresuid(0, 0, 0)) _exit(1);   /* (the account's user, for good) */
+		prctl(PR_SET_PDEATHSIG, 0); signal(SIGCHLD, SIG_IGN); signal(SIGPIPE, SIG_IGN);
+		for (;;) {
+			int c = accept4(l, NULL, NULL, SOCK_CLOEXEC); if (c < 0) { if (errno == EINTR || errno == ECONNABORTED) continue; _exit(1); }
+			pid_t s2 = fork(); if (!s2) { close(l); signal(SIGCHLD, SIG_DFL); bus_serve(c, upstream, uid); _exit(0); }
+			close(c);
+		}
+	}
+	close(l);
+	char s[32]; snprintf(s, sizeof s, "%d\n", (int)p); write_str(BUS_PID, s);
+	for (int i = 0; i < 20 && !bus_pid(); i++) usleep(20000);   /* (its name, once it has set it) */
+	return 0;
+}
 /* 1.5.9 (15.3): Debian as the account's user: its folder is Debian's /home/rudolf, its session bus and the accounts'
    sound socket in Debian's /run/user/1000 (clones made here, as Rudolf OS's root, attached inside, as rebind does) */
 static int acct_binds(pid_t k)
 {
 	char bus[340], snd[] = "/run/rudolf/pulse/native"; snprintf(bus, sizeof bus, "%s/bus", d_rt);
+	/* (1.6.4) the go-between in the bus's place, so libdbus's programs get through too; without it, the bus itself, as before */
+	if (!bus_start(bus, d_uid)) snprintf(bus, sizeof bus, "%s", BUS_SOCK);
 	const char *src[3] = {d_home, bus, snd}, *dst[3] = {"/home/rudolf", "/run/user/1000/bus", "/run/user/1000/pulse/native"};
 	int fds[3];
 	for (int i = 0; i < 3; i++) { struct stat st; fds[i] = lstat(src[i], &st) ? -1 : syscall(SYS_open_tree, AT_FDCWD, src[i], RB_OPEN_TREE_CLONE | O_CLOEXEC); }
