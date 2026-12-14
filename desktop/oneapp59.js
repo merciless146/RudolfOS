@@ -1000,7 +1000,7 @@ if(ONEAPP){window.__oaWinMenu=()=>{OA.noCtx=1;try{if(!OA.main)return'';winMenu(O
    (Import a folder…, Export selection to a folder…), on the native desktop's WebKit windows: the shell shows the folder dialog and reads
    and writes inside the folder chosen only (rudolf-native hfs_msg); the handles here have what the page uses of Chromium's (name,
    kind, entries/values/keys, getDirectoryHandle and getFileHandle with create, getFile, createWritable's write and close) */
-if(ONEAPP&&oaNative()&&!window.showDirectoryPicker){let n=0;const W={};
+if(ONEAPP&&oaNative()&&(!window.showDirectoryPicker||window.showDirectoryPicker.rf)){let n=0;const W={};   /* (1.6.4: picker26.js's stand-in, for Chromium and Lite, gives way to the shell's here) */
  window.__oaHfsIn=(id,j)=>{const w=W[id];delete W[id];if(!w)return;let o=null;try{o=JSON.parse(j)}catch(e){}if(!o||o.err)w[1](new DOMException(o?o.msg:'Failed',o?o.err:'UnknownError'));else w[0](o)};
  const ask=(d,m)=>new Promise((res,rej)=>{const id='h'+(++n);W[id]=[res,rej];oaPost(Object.assign({op:'hfs',id,do:d},m))});
  const sub=(p,x)=>p?p+'/'+x:x;

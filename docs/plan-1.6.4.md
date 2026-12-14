@@ -2424,6 +2424,13 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
   - Unchanged: Part 5's install beside, grow, shrink and encrypt beside (RUDOLFDATA and the start-up files); C:\'s move stays inside
     RUDOLFDATA (renames: no space needed), inside the encrypted partition when it is one; BitLocker partitions are never mounted
     (Bring your files opens them, read only, with the recovery key).
+10. **"Folders on this device" on Chromium and Lite (Claude; the owner's report, 2026-12-14).** File Explorer's Import a folder…
+   and Export selection to a folder… asked the browser's folder chooser (`showDirectoryPicker`), which the policy
+   `AllowFileSelectionDialogs: false` refuses on Chromium (the owner's photo: "Access to local files on your machine is disabled by
+   your administrator"); Lite had none and hid them. Rudolf's picker (picker26.js) gains a folder mode and stands in for the
+   chooser on Rudolf OS: the folder's handle works through rudolfd's fs/list, fs/read, fs/write (in 8 MB pieces) and fs/mkdir,
+   confined as item 2 says; names with "/", "." or ".." refused; Native keeps the shell's dialog (oneapp59.js). The policy stays.
+   **Status (2026-12-14): built** (branch `dirpick164`; iso/qt/shell2/dirpick164_t.js 20/20).
 - **Tests:** each account's view (administrator, standard, Guest) of the real file system with rudolfd acting as that user: what is
   shown, refused and prompted; secrets never listed, by any path, link or `..`; an internal NTFS partition image (a stand-in for
   Windows') asking for the administrator, mounted for the account and saved to, a dirty one read only with its reason, its Trash; C:\'s move (stopped halfway and started again,

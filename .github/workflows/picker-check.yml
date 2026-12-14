@@ -1,9 +1,10 @@
 # 1.6.1 (the owner, 2026-11-20): the desktop's file picker reads at most what this computer's memory allows
-# (picker26.js rfMaxFor). Nothing published.
+# (picker26.js rfMaxFor). 1.6.4: Rudolf's stand-in for the folder chooser (Import a folder…, Export selection to a folder…).
+# Nothing published.
 name: File picker check
 on:
   push:
-    paths: ['desktop/picker26.js', 'iso/qt/shell2/pickermem61_t.js', '.github/workflows/picker-check.yml']
+    paths: ['desktop/picker26.js', 'desktop/files25.js', 'iso/qt/shell2/pickermem61_t.js', 'iso/qt/shell2/dirpick164_t.js', '.github/workflows/picker-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
@@ -19,3 +20,4 @@ jobs:
           npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           (cd desktop && python3 build19.py ../iso/www/index.html >/dev/null)
           node iso/qt/shell2/pickermem61_t.js
+          node iso/qt/shell2/dirpick164_t.js
