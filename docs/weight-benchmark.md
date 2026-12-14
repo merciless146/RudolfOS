@@ -193,9 +193,24 @@ time and about 12 points of QEMU's — some 7 % of the table's figure. Stubbing 
 in an earlier boot of the same drive with the same counters, moved the guest's `/proc/stat` from 172.8 % to 156.8 %, the
 same size of drop.
 
-The rest of the desktop's cost, about 1.0 vCPU, is not the tray: it is the page's own drawing, and stopping only the
-three renderers (2.3 %) or the whole cgroup (37.0 %) is what removes it. Nothing in the benchmark was changed to measure
-any of this; the idle window and the two CPU counters stay as they were.
+The rest of the desktop's cost, about 1.0 vCPU, is not the tray. Measured in another boot of the same drive on
+2026-12-14, three windows of about 62 s, with the page as it ships (tray fix included):
+
+| The page in the window | Desktop cgroup, % of 2 vCPU |
+|---|---|
+| the whole desktop | 239.9 |
+| every element of the page removed (`document.body.innerHTML=''`) | 115.9 |
+| ...and its three renderers stopped | 17.6 |
+
+So the visible page — wallpaper, icons and taskbar, the tray's 33 points among them — is about 124 points, 0.62 of a
+vCPU. **The other 116 points are spent with nothing on the screen at all**: its renderers still read 98 points, 0.49 of
+a vCPU, with the page emptied. The 2026-12-11 measurement says what that is: an emptied page runs at 55.9 frames a
+second, so the compositor keeps drawing frames whose picture does not change, and in software each of those costs some
+10 ms of the emulated CPU. Stopping the GPU process while that happens changes nothing; the work is in the renderers'
+own frames, not in the card. Who asks for them is not measured yet: the next step is Chromium's frame scheduling and the
+display path (`iso/sys/rudolf-display.c`, the session's `GLFLAGS`), not the page.
+
+Nothing in the benchmark was changed to measure any of this; the idle window and the two CPU counters stay as they were.
 
 **The fix (1.6.4).** `clk2()` now builds the tray once and keeps its two text nodes: it writes the time node's text only
 when the string differs (once a minute), the date element only when the day changes, and its `title` and the `--bw`
