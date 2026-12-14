@@ -94,6 +94,8 @@ function appProps(k){const I=appInfo(k),A=I.A;if(!APPS[k])return;
    row(t,'Start menu name',k)}};
  const show=n=>{pane.replaceChildren();tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.textContent==n));pages[n]()};
  Object.keys(pages).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('role','tab');b.onclick=()=>show(n);tabs.appendChild(b)});
+ /* 1.6.4 (track P): General follows a pin made elsewhere while it is open (below) */
+ W.__apPin=()=>{const b=tabs.querySelector('button.on');if(b&&b.textContent=='General'&&W.el&&W.el.isConnected)show('General')};
  show('General');return W}
 /* the Start menu's right-click menus: Properties at the end of every app's menu (the menus are built in apps25a and
    shell25; the menu shown is completed as it opens) */
@@ -104,3 +106,10 @@ function appProps(k){const I=appInfo(k),A=I.A;if(!APPS[k])return;
 /* on the document, before the menu's own handlers (they stop the event from going further) */
 document.addEventListener('contextmenu',e=>{const li=e.target.closest&&e.target.closest('#menu li[data-v25],#menu li[data-a]');if(!li){cmenu.next=null;return}
  const MA={gbplayer:'gameboy'},a=li.dataset.v25||li.dataset.a;cmenu.next=APPS[a]?a:APPS[MA[a]]?MA[a]:null},true);
+/* 1.6.4 (the owner's report of 2026-12-14, track P): an open Properties shows the pin as it is when it changes elsewhere (the desktop icon's
+   menu, the Start menu, a window's taskbar button: the same pinSet, shell25.js), and when another page of the account changes it (the native
+   desktop's pages share the account's storage) */
+{const o=pinSet;pinSet=function(){const r=o.apply(this,arguments);try{wins.forEach(w=>w.__apPin&&w.__apPin())}catch(e){}return r}}
+/* (and as the account signed in sees it: a Properties left open by another account is not that account's) */
+{const _ul=userLogin;userLogin=async function(){const r=await _ul.apply(this,arguments);try{wins.forEach(w=>w.__apPin&&w.__apPin())}catch(e){}return r}}
+addEventListener('storage',e=>{try{if(USER&&e.key==pinsK()){pinDraw();wins.forEach(w=>w.__apPin&&w.__apPin())}}catch(x){}});

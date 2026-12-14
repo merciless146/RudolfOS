@@ -569,7 +569,7 @@ async function oaStart(showLogin0){
  try{userUI()}catch(e){}}
 function oaOpen(){if(OA.opened||!ONEAPP)return;OA.opened=1;
  try{LG.style.display='none'}catch(e){}oaLoginUnhide();
- const da0=/^do-/.test(ONEAPP.k)?ONEAPP.k.slice(3):'';if(da0=='desk'||da0=='fs'){OA.want=1;(da0=='desk'?oaDesk:oaFs)();return}
+ const da0=/^do-/.test(ONEAPP.k)?ONEAPP.k.slice(3):'';if(da0=='desk'||da0=='fs'||da0=='smenu'){OA.want=1;(da0=='desk'?oaDesk:da0=='smenu'?oaSmenu:oaFs)();return}
  /* (1.6.0, the owner's report 5) what Standard's desktop page does once at each sign-in, the native shell has a page do unseen
     (#app=do-start): the notice after an update (once per account and release, as on Standard). No app window shows it (each one is a
     page signing in, and every window opened showed it again); its "click to see what's new" opens Help's What's new in a window of
@@ -598,7 +598,7 @@ function oaOpen(){if(OA.opened||!ONEAPP)return;OA.opened=1;
      try{if(window.__rudolfLsFlush)await window.__rudolfLsFlush()}catch(e){}try{await oaCatSoon()}catch(e){}oaPost(Object.assign({op:'done'},m||{}))})()};
     /* (what it took, for the tests: OA.doLog) */
     const took=()=>{(OA.doLog||(OA.doLog=[])).push(da);return 1};
-    try{if(da=='nc'&&q.get('op')=='why')return 0;if(da=='desk'){oaDesk(q,fin);return took()}if(da=='stor'&&typeof storDo=='function'){storDo(q.get('op')||'',q.get('p')||'').catch(e=>console.warn(e)).finally(()=>fin({}));return took()}if(da=='fs'&&/^(drop|rename|xdrop)$/.test(q.get('op')||'')){oaFs(q,String(file||''),fin);return took()}if(oaAct(da,q,fin,1))return took()}
+    try{if(da=='nc'&&q.get('op')=='why')return 0;if(da=='desk'){oaDesk(q,fin);return took()}if(da=='smenu'){oaSmenu(q,fin);return took()}if(da=='stor'&&typeof storDo=='function'){storDo(q.get('op')||'',q.get('p')||'').catch(e=>console.warn(e)).finally(()=>fin({}));return took()}if(da=='fs'&&/^(drop|rename|xdrop)$/.test(q.get('op')||'')){oaFs(q,String(file||''),fin);return took()}if(oaAct(da,q,fin,1))return took()}
     catch(e){console.warn('one-app: '+da,e);fin({err:String(e&&e.message||e)});return 1}return 0};
    if(ONEAPP.q.get('start')=='1')oaStartRun();oaSrchRun();oaPortalRun();oaSvcRun();return}
  if(da0=='portalapp'){OA.want=1;const id=ONEAPP.q.get('req')||'';(async()=>{await oaAppsReady();let j=null;try{j=await lxApi('portal/poll')}catch(e){}
@@ -788,6 +788,18 @@ function oaDesk(q=ONEAPP.q,fin=oaFin){const on=q.get('on')||'',item=(q.get('item
   if(m){const rn=m.querySelector('input.rn');const fn=(deskFiles()&&Object.keys(deskFiles()).find(n=>rn&&n==rn.value))||(rn&&rn.value)||'';
    if(rn)r={ask:'rename',file:homePath('DESKTOP').concat(fn).join('\\'),name:fn};m.remove()}
   fin(r)},500)}
+/* (1.6.4, the owner's report of 2026-12-14) the native start menu's right-click menu is the page's own (shell25.js's and apps25a.js's
+   for a Start item: Open, Pin to taskbar or Unpin from taskbar, Add to desktop or Remove from desktop, Uninstall, Properties): the shell
+   asks the hidden page for its rows (__oaStartMenu(A,V): the item's data-a and data-v25, the rows as JSON, as __oaWinMenu) and has a row
+   it does not do itself (Open, the pin's) done by the page, as a click on it (#app=do-smenu&a=A&v=V&item=WORDS, as do-desk's) */
+function oaStartLi(a,v){const U=document.querySelector('#menu ul');if(!U)return null;return [...U.children].find(li=>li.dataset&&(v?li.dataset.v25==v:!li.dataset.v25&&li.dataset.a==a))||null}
+function oaStartCtx(a,v){const li=oaStartLi(a,v);if(!li)return false;li.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:20,clientY:20}));return true}
+if(ONEAPP)window.__oaStartMenu=(a,v)=>{OA.noCtx=1;try{if(!oaStartCtx(String(a||''),String(v||'')))return'';const r=oaMenuRead();oaMenuShut();return r?JSON.stringify(r):''}catch(e){oaMenuShut();return''}finally{OA.noCtx=0}};
+function oaSmenu(q=ONEAPP.q,fin=oaFin){const item=(q.get('item')||'').trim();let ok=false;OA.noCtx=1;try{ok=oaStartCtx(q.get('a')||'',q.get('v')||'')}finally{OA.noCtx=0}
+ if(!ok)return fin({err:'That app is not in the start menu.'});
+ const it=[...document.querySelectorAll('.ctx .cmi')].find(e=>((e.querySelector('span')||e).textContent||'').trim()==item);
+ if(!it||it.classList.contains('dis')){oaMenuShut();return fin({err:'There is no “'+item+'” in that menu.'})}
+ it.click();setTimeout(()=>{if(!OA.main)fin({})},500)}
 /* #app=do-fs&op=OP: the native desktop's own dialogs' answers, done by the page as its dialogs do them (rename: renameDlg's
    checks and messages; openwith: Open with's choice, Always included) */
 function oaFs(q=ONEAPP.q,file=ONEAPP.file,fin=oaFin){const op=q.get('op')||'',p=resolve(file||'',['C:']);

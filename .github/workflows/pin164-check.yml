@@ -1,0 +1,61 @@
+name: Pin to taskbar from a desktop icon (1.6.4, the owner's report of 2026-12-14)
+# An app taken off the taskbar is put back from its desktop icon's menu (Pin to taskbar after Remove from desktop), File Explorer's Desktop
+# folder, its Properties, the Start menu and its window's taskbar button, by the one pinSet they all call: in the page (Chromium mode,
+# pin164_t.js), on Lite (pin164_ci.py, the same steps) and on Native against Chromium (pin164_t.js in iso/qt/native, same_t.sh's harness).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/desk54.js', 'desktop/files25.js', 'desktop/appprops56.js', 'desktop/shell25.js', 'desktop/apps25a.js', 'desktop/oneapp59.js', 'iso/sys/rudolf-native.c',
+      'iso/qt/shell2/pin164_t.js', 'iso/qt/shell2/pin164_steps.js', 'iso/qt/webkit/pin164_ci.py', 'iso/qt/native/pin164_t.js', '.github/workflows/pin164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "pin164_t.js: Settings unpinned, then pinned again from its desktop icon, Properties, the Start menu, its window and File Explorer; two accounts"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/pin164_t.js "" out
+      - name: "The Start menu's and the desktop icons' other checks still pass"
+        run: for t in startmenu56_t.js deskicons_t.js; do NODE_PATH=$PWD/node_modules node iso/qt/shell2/$t || exit 1; done
+  lite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc xvfb x11-utils imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "pin164_ci.py: the same steps on the Lite desktop"
+        run: |
+          gcc -O2 -Wall -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p out && cd out && DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/pin164_ci.py $RUNNER_TEMP/rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: pin164-lite, retention-days: 7, path: out/*.png, if-no-files-found: ignore}
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "pin164_t.js: the desktop icon's, the start menu item's, the pinned button's and the window's menus, Native against Chromium"
+        run: mkdir -p out/pin && NODE_PATH=$PWD/node_modules SAME_SCRIPT=pin164_t.js SAME_PORT=8747 SAME_DSP=:94 sh iso/qt/native/same_t.sh $PWD/out/pin
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: pin164-native, retention-days: 7, path: out}

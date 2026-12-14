@@ -3725,9 +3725,12 @@ static gboolean menu_motion(GtkWidget *w, GdkEventMotion *e, gpointer d) { (void
 		menu_sb_set(MSBS + (e->y / Z - (MBY - MY / Z) - MSBY) * mx / fmax(1, track - th)); return TRUE; } }
 	if (MQ[0]) { int s = srch_at(e->x, e->y); if (s != SRHOV) { SRHOV = s; gtk_widget_queue_draw(MAREA); } return TRUE; } int h = menu_row_at(e->x, e->y); if (h != MHOV) { MHOV = h; gtk_widget_queue_draw(MAREA); } return TRUE; }
 static gboolean menu_leave(GtkWidget *w, GdkEventCrossing *e, gpointer d) { (void)w; (void)e; (void)d; if (SRHOV != -1) { SRHOV = -1; gtk_widget_queue_draw(MAREA); } if (MHOV != -1) { MHOV = -1; gtk_widget_queue_draw(MAREA); } return TRUE; }
+static void sm_menu(int r, int x, int y);   /* (1.6.4: a start menu item's right-click menu, below) */
 static gboolean menu_click(GtkWidget *w, GdkEventButton *e, gpointer d)
 {
-	(void)w; (void)d; if (e->type != GDK_BUTTON_PRESS || e->button != 1) return TRUE;
+	(void)w; (void)d;
+	if (e->type == GDK_BUTTON_PRESS && e->button == 3 && !MQ[0]) { sm_menu(menu_row_at(e->x, e->y), (int)e->x_root, (int)e->y_root); return TRUE; }
+	if (e->type != GDK_BUTTON_PRESS || e->button != 1) return TRUE;
 	double x = e->x / Z - (MBX - MX / Z), y = e->y / Z - (MBY - MY / Z);
 	if (x < 0 || y < 0 || x > MBW || y > MBH) { menu_hide(); return TRUE; }   /* (outside: the shadow) */
 	if (menu_sb_press(x, y)) return TRUE;   /* (the scrollbar: an arrow, the track or the thumb, not a row) */
@@ -4875,6 +4878,40 @@ typedef struct { char n[80], k[KN], kind[12], ic[24], icon[48], cell[96], fp[512
 static struct { int i, on, moved; double sx, sy, dx, dy; } DID = { -1, 0, 0, 0, 0, 0, 0 };   /* (an icon being dragged, DX DY from its place) */   /* (fp: a file's or folder's path, cell: the page's key for its place) */
 static DIcon DI[96]; static int NDI; static char DI_ACCT[80]; static int DI_IS = 100;
 static char DI_MENU[8] = "-";   /* (the menu last opened, for the tests) */
+/* (1.6.4, the owner's report of 2026-12-14) a start menu item's right-click menu, the page's own (shell25.js's and apps25a.js's: Open, Pin to
+   taskbar or Unpin from taskbar, Add to desktop or Remove from desktop, Uninstall, Properties): its rows from the shell's hidden page
+   (oneapp59.js __oaStartMenu), shown as the page's menus are (cm_open); Open done by the shell as a click on the item, every other row by
+   the page, as a click on it (#app=do-smenu: the pin by its pinSet, the one the app's Properties' button calls), unseen when it opens no
+   window */
+static char SMK_A[KN], SMK_V[KN]; static int SMK_ROW = -1, SMK_X, SMK_Y;
+static void on_sm_act(const char *a)
+{
+	if (!strcmp(a, "open")) { for (int i = 0; i < NMR; i++) if (!strcmp(MR[i].a, SMK_A) && !strcmp(MR[i].v, SMK_V)) { menu_do(i); return; } return; }
+	if (strncmp(a, "row:", 4)) return; const char *L = a + 4;
+	int hidden = !strcmp(L, "Pin to taskbar") || !strcmp(L, "Unpin from taskbar") || !strcmp(L, "Add to desktop") || !strcmp(L, "Remove from desktop");
+	char *qa = qesc(SMK_A), *qv = qesc(SMK_V), *qi = qesc(L), *ex = g_strdup_printf("&a=%s&v=%s&item=%s", qa, qv, qi);
+	if (!hidden) menu_hide(); app_open_ex("do-smenu", NULL, ex, hidden); g_free(qa); g_free(qv); g_free(qi); g_free(ex);
+}
+static void sm_menu_got(GObject *src, GAsyncResult *res, gpointer d)
+{
+	int gen = GPOINTER_TO_INT(d); JSCValue *v = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(src), res, NULL);
+	char *s = v && jsc_value_is_string(v) ? jsc_value_to_string(v) : NULL; JV *pm = s && *s ? jparse(s) : NULL; g_free(s); if (v) g_object_unref(v);
+	JV *it = jprop(pm, "items"); if (!it || gen != SMK_ROW || !MENU || !gtk_widget_get_visible(MENU)) { jfree(pm); return; }
+	CMI m[24]; int n = 0; memset(m, 0, sizeof m); char title[256] = ""; jstr(pm, "title", title, sizeof title);
+	for (int i = 0; i < it->len && n < 24; i++) { JV *o = jat(it, i); CMI *x = &m[n++]; if (jbool(o, "sep")) { x->sep = 1; continue; }
+		jstr(o, "label", x->label, sizeof x->label); jstr(o, "icon", x->icon, sizeof x->icon); jstr(o, "key", x->key, sizeof x->key); x->dis = jbool(o, "dis");
+		if (!strcmp(x->label, "Open")) snprintf(x->act, sizeof x->act, "open"); else snprintf(x->act, sizeof x->act, "row:%.90s", x->label); }
+	jfree(pm); if (!n) return;
+	CM_RING = 0; cm_open(SMK_X, SMK_Y, title, m, n, on_sm_act); snprintf(DI_MENU, sizeof DI_MENU, "smenu"); state_write();
+}
+static void sm_menu(int r, int x, int y)
+{
+	static int gen; if (r < 0 || r >= NMR || (!MR[r].a[0] && !MR[r].v[0]) || !USER_ID[0] || LOCKED) return;
+	AppWin *sv = svc_page(); if (!sv || !sv->sready || !sv->view || sv->closing) return;
+	snprintf(SMK_A, sizeof SMK_A, "%s", MR[r].a); snprintf(SMK_V, sizeof SMK_V, "%s", MR[r].v); SMK_X = x; SMK_Y = y; SMK_ROW = ++gen;
+	GString *js = g_string_new("window.__oaStartMenu?__oaStartMenu("); json_esc(js, SMK_A); g_string_append_c(js, ','); json_esc(js, SMK_V); g_string_append(js, "):''");
+	webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(sv->view), js->str, -1, NULL, NULL, NULL, sm_menu_got, GINT_TO_POINTER(SMK_ROW)); g_string_free(js, TRUE);
+}
 static GHashTable *DI_CELLS;   /* name -> "c,r" (the shell's own, else the page's) */
 static int di_w(void) { return (int)lround(84 * DI_IS / 100.0 * Z); }
 static int di_h(void) { return (int)lround(86 * DI_IS / 100.0 * Z); }
@@ -5334,6 +5371,7 @@ static int svc_desk_new(int dir)
 	webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(sv->view), dir ? "window.__oaDeskNew&&__oaDeskNew(1)" : "window.__oaDeskNew&&__oaDeskNew(0)", -1, NULL, NULL, NULL, NULL, NULL);
 	return 1;
 }
+static int tb_pinned(const char *k) { for (int p = 0; p < S.npins; p++) if (!strcmp(S.pins[p], k)) return 1; return 0; }   /* (the account's pinned list, the page's pinList) */
 static void on_di_act(const char *a)
 {
 	int i = di_sel(); DIcon *d = i >= 0 ? &DI[i] : NULL;
@@ -5352,6 +5390,7 @@ static void on_di_act(const char *a)
 	else if (!strncmp(a, "pageh:", 6)) di_page(NULL, a + 6, 1);
 	else if (!strncmp(a, "icon:", 5) && d) di_page(d->n, a + 5, 0);
 	else if (!strncmp(a, "iconh:", 6) && d) di_page(d->n, a + 6, 1);
+	else if ((!strncmp(a, "pin0:", 5) || !strncmp(a, "pin1:", 5)) && a[5]) { char *e = qesc(a + 5), ex[120]; snprintf(ex, sizeof ex, "&k=%s&on=%c", e, a[3]); g_free(e); tb_page("do-pin", ex, 1); }   /* (the pinned button's Unpin's own way) */
 }
 #define CM(L, I, K, A) { L, I, K, A, 0, 0 }
 #define CMS { "", "", "", "", 1, 0 }
@@ -5374,7 +5413,12 @@ static void di_menu(GdkEventButton *e, int icon)
 	else if (d->fp[0]) { n = G_N_ELEMENTS(FILEM); memcpy(m, FILEM, sizeof FILEM); title = d->n;   /* (Paste into folder: a folder's only, greyed while nothing is cut or copied) */
 		for (int j = 0; j < n; j++) if (!strcmp(m[j].act, "iconh:Paste into folder")) { if (strcmp(d->kind, "dir")) { memmove(&m[j], &m[j + 1], (n - j - 1) * sizeof m[0]); n--; } else m[j].dis = !FC_N; break; } }
 	else if (!strcmp(d->kind, "trash")) { n = G_N_ELEMENTS(TRASHM); memcpy(m, TRASHM, sizeof TRASHM); m[1].dis = !d->full; title = d->n; }
-	else { n = G_N_ELEMENTS(APPM); memcpy(m, APPM, sizeof APPM); title = d->n; }
+	else { n = G_N_ELEMENTS(APPM); memcpy(m, APPM, sizeof APPM); title = d->n;
+		/* (1.6.4, the owner's report of 2026-12-14: an app taken off the taskbar could not be put back from its desktop icon) Pin to taskbar or
+		   Unpin from taskbar after Remove from desktop, as the page's (desk54.js deskPinItem: an app's or My Computer's icon, by the account's
+		   pinned list); done as the pinned button's Unpin is, by the page's pinSet (#app=do-pin), the one its Properties' button calls */
+		if (d->k[0] && (!strcmp(d->kind, "app") || !strcmp(d->kind, "computer"))) { int on = tb_pinned(d->k); memmove(&m[3], &m[2], (n - 2) * sizeof m[0]); n++;
+			m[2] = (CMI)CM("", "", "", ""); snprintf(m[2].label, sizeof m[2].label, "%s", on ? "Unpin from taskbar" : "Pin to taskbar"); snprintf(m[2].act, sizeof m[2].act, "pin%c:%.80s", on ? '0' : '1', d->k); } }
 	CM_RING = !d; cm_open(e->x_root, e->y_root, title, m, n, on_di_act);
 	snprintf(DI_MENU, sizeof DI_MENU, "%s", d ? (d->fp[0] ? "file" : "icon") : "desk"); state_write();
 }
@@ -6568,6 +6612,10 @@ static void win_menu_build(Client *c, JV *pm)
 	if (!it) {   /* (a window without a page of its own: the page's rows the shell can do) */
 		static const char *const R[][3] = { { "Restore", "❐", "" }, { "Minimize", "_", "" }, { "Maximize", "□", "" }, { "-", "", "" }, { "Always on top", "", "" }, { "Center on screen", "", "" }, { "-", "", "" }, { "Move to workspace ", "", "" }, { "-", "", "" }, { "Close", "✕", "Alt+F4" } };
 		for (unsigned i = 0; i < G_N_ELEMENTS(R); i++) { CMI *x = &m[n++]; if (R[i][0][0] == '-') { x->sep = 1; continue; } snprintf(x->label, sizeof x->label, "%s", R[i][0]); snprintf(x->icon, sizeof x->icon, "%s", R[i][1]); snprintf(x->key, sizeof x->key, "%s", R[i][2]); }
+		/* (1.6.4, the owner's report of 2026-12-14) an app's window offers Pin to taskbar or Unpin from taskbar before Close, as the page's winMenu
+		   (shell25.js) for a window of an app's: a Linux program's or a Library app's too (its app's key), done by the page's pinSet (#app=do-pin) */
+		if (c->ak[0] && app_find(c->ak)) { int on = tb_pinned(c->ak); CMI *x = &m[n - 1]; memmove(x + 2, x, sizeof *x); memset(x, 0, 2 * sizeof *x);
+			snprintf(x->label, sizeof x->label, "%s", on ? "Unpin from taskbar" : "Pin to taskbar"); snprintf(x->act, sizeof x->act, "pin%c:%.80s", on ? '0' : '1', c->ak); x[1].sep = 1; n += 2; }
 	} else for (int i = 0; i < it->len && n < 24; i++) { JV *o = jat(it, i); CMI *x = &m[n++]; if (jbool(o, "sep")) { x->sep = 1; continue; }
 		jstr(o, "label", x->label, sizeof x->label); jstr(o, "icon", x->icon, sizeof x->icon); jstr(o, "key", x->key, sizeof x->key); x->dis = jbool(o, "dis"); }
 	/* (the page's "Move to workspace N" rows are its own page's (always workspace 1's): the window's, here) */
@@ -6576,7 +6624,7 @@ static void win_menu_build(Client *c, JV *pm)
 			if (k < 24) t[k++] = m[i]; }
 	  memcpy(m, t, k * sizeof t[0]); n = k; }
 	for (int i = 0; i < n; i++) { CMI *x = &m[i]; if (x->sep) continue; const char *L = x->label;
-		if (!strncmp(x->act, "wn:ws:", 6)) continue;
+		if (!strncmp(x->act, "wn:ws:", 6) || !strncmp(x->act, "pin", 3)) continue;
 		if (!strcmp(L, "Restore")) { snprintf(x->act, sizeof x->act, "wn:restore"); x->dis = !(c->min || c->max); }
 		else if (!strcmp(L, "Minimize")) { snprintf(x->act, sizeof x->act, "wn:min"); x->dis = c->min; }
 		else if (!strcmp(L, "Maximize")) { snprintf(x->act, sizeof x->act, "wn:max"); x->dis = c->max; }
@@ -8043,7 +8091,7 @@ static void bg_tick(void)
 /* a single action for the hidden page: K, the rest of its address and its file as its own page (#app=K) would have had them, run there
    (oneapp59.js __oaDo, which tells the shell when it is done, op "done", as that page did); a page of its own when the hidden page is
    not ready yet or did not take it */
-static const char *const BG_DO[] = {"do-qs", "do-nc", "do-pin", "do-mute", "do-desk", "do-fs", "do-short", "do-stor", "do-ws", NULL};
+static const char *const BG_DO[] = {"do-qs", "do-nc", "do-pin", "do-mute", "do-desk", "do-fs", "do-short", "do-stor", "do-ws", "do-smenu", NULL};   /* (1.6.4: do-smenu, the start menu item's rows) */
 typedef struct { char k[KN]; char *file, *extra; } BgJob;
 static int BG_NOROUTE;
 static void bg_done(GObject *src, GAsyncResult *res, gpointer d)

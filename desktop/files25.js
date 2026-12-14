@@ -222,7 +222,9 @@ function lnkWire(c,l){c.tabIndex=0;c.setAttribute('role','gridcell');
  c.ondblclick=e=>{e.stopPropagation();lnkOpen(l)};c.onkeydown=e=>{if(e.key=='Enter'){e.stopPropagation();lnkOpen(l)}};
  c.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();cmenu(e.clientX,e.clientY,[['Open',()=>lnkOpen(l),true,{icon:'↗'}],
   /* 1.5.5: an app shortcut can be taken off the desktop from here too */
-  typeof deskRemove=='function'&&deskRemovable(l.el)?['Remove from desktop',()=>{deskRemove(l.el)},true,{icon:'➖'}]:null],{title:l.name})}}
+  typeof deskRemove=='function'&&deskRemovable(l.el)?['Remove from desktop',()=>{deskRemove(l.el)},true,{icon:'➖'}]:null,
+  /* 1.6.4: and pinned to the taskbar or taken off it, as from its desktop icon (desk54.js deskPinItem) */
+  typeof deskPinItem=='function'?deskPinItem(deskAppOf(l.el)):null],{title:l.name})}}
 function wire(pn,el,r){const k=pkey(r.p);
   /* 1.5.6: a result on a plugged-in drive opens its folder on the drive (the drive's own view opens its files) */
   if(r.drive){const d=r.drive,dir=d.dir?d.rel:d.rel.split('/').slice(0,-1).join('/'),to=()=>openRemote(pn,{dev:d.dev,root:d.root,path:d.root+(dir?'/'+dir:''),label:d.label});
