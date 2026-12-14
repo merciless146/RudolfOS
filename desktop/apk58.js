@@ -57,13 +57,13 @@ function apkPermText(ps){const known=[],other=[];for(const p of ps){const k=p.re
  return{known:[...new Set(known)],other}}
 
 /* ---------- the wizard ---------- */
-async function wzApk(path){const W=wzWin(path,'🤖');wzSub(W,'An Android app');wzBody(W,'<p class="wzwait">Reading the app…</p>');
+async function wzApk(path){const W=wzWin(path,'🤖');wzSub(W,'An Android app');wzBody(W,ttUi`<p class="wzwait">Reading the app…</p>`);
  let a=null,err='';try{a=await apkInfo(path)}catch(e){err=e.message}
  if(!W.el.isConnected)return W;
- if(!a){wzBody(W,`<p>This file could not be read as an Android app: ${wzEsc(err)}.</p>`);wzFoot(W,[['Close',()=>W.close()]]);return W}
+ if(!a){wzBody(W,ttUi`<p>This file could not be read as an Android app: ${err}.</p>`);wzFoot(W,[['Close',()=>W.close()]]);return W}
  W.body.querySelector('.wzt').textContent=a.name;const pt=apkPermText(a.perms),and=APK_ANDROID[a.minSdk]||(a.minSdk?'API '+a.minSdk:'');
- wzBody(W,`<table class='wztab'><tr><td>App</td><td>${wzEsc(a.name)}${a.version?' '+wzEsc(a.version):''}</td></tr><tr><td>Package</td><td><code>${wzEsc(a.pkg)}</code></td></tr>${and?`<tr><td>Needs</td><td>Android ${wzEsc(and)} or later</td></tr>`:''}
-  <tr><td>Asks for</td><td>${pt.known.length?wzEsc(pt.known.join(', ')):'nothing special'}${pt.other.length?` <span class='msg'>(and ${pt.other.length} more)</span>`:''}</td></tr></table>
+ wzBody(W,ttUi`<table class='wztab'><tr><td>App</td><td>${a.name}${a.version?' '+a.version:''}</td></tr><tr><td>Package</td><td><code>${a.pkg}</code></td></tr>${and?ttUi`<tr><td>Needs</td><td>Android ${and} or later</td></tr>`:''}
+  <tr><td>Asks for</td><td>${pt.known.length?pt.known.join(', '):'nothing special'}${pt.other.length?ttUi` <span class='msg'>(and ${pt.other.length} more)</span>`:''}</td></tr></table>
   <p>Android apps do not run on this computer yet (Android apps on the computer itself come in Rudolf OS 1.5.9, for computers with room for it). Nothing was run or installed. What you can do now:</p>
   <ul class='apk58'><li><b>Use it on your phone, on this screen.</b> If the app is on your Android phone, Phone screen shows the phone here, used with this mouse and keyboard.</li>
   <li><b>Its web version.</b> Many apps are also websites: its store page names the maker's website.</li>
@@ -75,14 +75,14 @@ async function wzApk(path){const W=wzWin(path,'🤖');wzSub(W,'An Android app');
 
 /* ---------- Phone screen (scrcpy) ---------- */
 function phoneScreen(){const W=win('Phone screen','📱',560,460);W.body.style.padding='14px';W.body.classList.add('phs58');
- const draw=async()=>{if(!RD){W.body.innerHTML=`<p>Phone screen works on an installed Rudolf OS.</p>`;return}
-  W.body.innerHTML='<p class="wzwait">Checking…</p>';const st=await debStatus();if(!W.el.isConnected)return;
-  if(!st||!st.installed){W.body.innerHTML=`<p>Phone screen shows an Android phone's screen here, and you use its apps with this mouse and keyboard. It runs in Linux (Debian 13), which is not set up yet: setting it up downloads about 120 MB.</p><div class='rmrow'><button class='pri ps-l'>Set up Linux…</button></div>`;
+ const draw=async()=>{if(!RD){W.body.innerHTML=ttUi`<p>Phone screen works on an installed Rudolf OS.</p>`;return}
+  W.body.innerHTML=ttUi`<p class="wzwait">Checking…</p>`;const st=await debStatus();if(!W.el.isConnected)return;
+  if(!st||!st.installed){W.body.innerHTML=ttUi`<p>Phone screen shows an Android phone's screen here, and you use its apps with this mouse and keyboard. It runs in Linux (Debian 13), which is not set up yet: setting it up downloads about 120 MB.</p><div class='rmrow'><button class='pri ps-l'>Set up Linux…</button></div>`;
    W.body.querySelector('.ps-l').onclick=()=>{W.close();terminalApp('linux')};return}
-  if(!st.scrcpy){W.body.innerHTML=`<p>Phone screen uses scrcpy and adb from Debian (a few MB).</p><div class='rmrow'><button class='pri ps-i'>Get it</button></div><div class='msg ps-m'></div>`;
+  if(!st.scrcpy){W.body.innerHTML=ttUi`<p>Phone screen uses scrcpy and adb from Debian (a few MB).</p><div class='rmrow'><button class='pri ps-i'>Get it</button></div><div class='msg ps-m'></div>`;
    W.body.querySelector('.ps-i').onclick=async e=>{if(!isAdmin()&&!await elevate('Install Phone screen (scrcpy) in Linux'))return;e.target.disabled=true;const m=W.body.querySelector('.ps-m');
     try{await lxApi('debian/scrcpy')}catch(er){e.target.disabled=false;return m.textContent=er.message}m.textContent='Downloading and installing…';await lxJobWait();draw()};return}
-  W.body.innerHTML=`<ol class='ps-how'><li>On the phone, turn on <b>USB debugging</b>: Settings › About phone, tap <i>Build number</i> 7 times; then Settings › System › Developer options › USB debugging. (Rudolf OS never changes this for you.)</li>
+  W.body.innerHTML=ttUi`<ol class='ps-how'><li>On the phone, turn on <b>USB debugging</b>: Settings › About phone, tap <i>Build number</i> 7 times; then Settings › System › Developer options › USB debugging. (Rudolf OS never changes this for you.)</li>
    <li>Plug the phone into this computer with a USB cable, and unlock it.</li><li>Press <b>Show the phone</b>. The phone asks once whether to allow this computer: choose <i>Allow</i>.</li></ol>
    <p class='msg'>The apps run on the phone; its sound plays here with Android 11 or later. Close the window to stop. Only USB debugging is used: never the phone's service or download modes.</p>
    <div class='rmrow'><button class='pri ps-go'>Show the phone</button></div>`;

@@ -13,48 +13,47 @@ function wzDiskPath(path){const v=node(path);
   if(['Documents','Pictures','Music','Videos','Downloads'].includes(top))return HD_ROOT+HD.acct+'/'+rel}}   /* rudolfd gives Linux's name for it (home_linux_path) */
  return null}
 function wzWin(path,icon){const nm=path.at(-1);const W=win('Install '+nm,icon||'📦',520,420);W.body.classList.add('wz');
- W.body.innerHTML=`<div class='wzh'><span class='wzi'>${icon||'📦'}</span><div><b class='wzt'></b><div class='wzs'></div></div></div><div class='wzb'></div><div class='wzf'></div>`;
+ W.body.innerHTML=ttUi`<div class='wzh'><span class='wzi'>${icon||'📦'}</span><div><b class='wzt'></b><div class='wzs'></div></div></div><div class='wzb'></div><div class='wzf'></div>`;
  W.body.querySelector('.wzt').textContent=nm;return W}
-const wzEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function wzFoot(W,btns){const f=W.body.querySelector('.wzf');f.innerHTML='';btns.forEach(([t,fn,main])=>{const b=document.createElement('button');b.textContent=t;if(main)b.className='wzmain';b.onclick=fn;f.appendChild(b)});return f}
-function wzBody(W,html){const b=W.body.querySelector('.wzb');b.innerHTML=html;return b}
+function wzFoot(W,btns){const f=W.body.querySelector('.wzf');f.replaceChildren();btns.forEach(([t,fn,main])=>{const b=document.createElement('button');b.textContent=t;if(main)b.className='wzmain';b.onclick=fn;f.appendChild(b)});return f}
+function wzBody(W,html){const b=W.body.querySelector('.wzb');b.innerHTML=ttUi`${html}`;return b}   /* (html: a ttUi`…` of the caller's; a plain string would come out as text) */
 function wzSub(W,t){W.body.querySelector('.wzs').textContent=t}
 function installWizard(path){const e=ext(path.at(-1)),k=WZ_KINDS[e];if(k=='deb')return wzDeb(path);if(k=='ipa')return wzIpa(path);if(k=='exe')return wzExe(path);if(k=='fpref')return wzFpRef(path);if(k=='appimage'||k=='bin')return wzLinuxFile(path,k);return null}
 /* a .flatpakref (an App Store link from Flathub's website, downloaded): its app's page in the App Store */
 function wzFpRef(path){const v=node(path);const m=typeof v=='string'&&/^Name=([A-Za-z0-9_.-]+)\s*$/m.exec(v);
  if(m&&RD&&typeof lxStoreOpen=='function')return lxStoreOpen(m[1]);
- const W=wzWin(path,'🐧');wzSub(W,'A link to a Linux app on Flathub');wzBody(W,m?'<p>Linux apps are installed from the App Store on an installed Rudolf OS.</p>':'<p>This file does not name an app.</p>');wzFoot(W,[['Close',()=>W.close()]]);return W}
+ const W=wzWin(path,'🐧');wzSub(W,'A link to a Linux app on Flathub');wzBody(W,m?ttUi`<p>Linux apps are installed from the App Store on an installed Rudolf OS.</p>`:ttUi`<p>This file does not name an app.</p>`);wzFoot(W,[['Close',()=>W.close()]]);return W}
 
 /* ---------- .ipa: cannot be installed ---------- */
 function wzIpa(path){const W=wzWin(path,'📱');wzSub(W,'An app for iPhone and iPad');
- wzBody(W,`<p>This app cannot be installed. iPhone and iPad apps are made for Apple's own system and are locked to Apple's devices: nothing outside an iPhone, iPad or Mac can run them.</p><p>Many apps have a version for Linux in the App Store, or a web version that opens in Oracle.</p>`);
+ wzBody(W,ttUi`<p>This app cannot be installed. iPhone and iPad apps are made for Apple's own system and are locked to Apple's devices: nothing outside an iPhone, iPad or Mac can run them.</p><p>Many apps have a version for Linux in the App Store, or a web version that opens in Oracle.</p>`);
  wzFoot(W,[['Look in the App Store',()=>{W.close();launch('store')},1],['Close',()=>W.close()]]);return W}
 
 /* ---------- .deb: a package for Debian ---------- */
 async function wzDeb(path){const W=wzWin(path,'📦');wzSub(W,'A package for Linux (Debian)');
- if(!RD){wzBody(W,'<p>Packages can be installed only on an installed Rudolf OS (not in a web browser).</p>');wzFoot(W,[['Close',()=>W.close()]]);return W}
+ if(!RD){wzBody(W,ttUi`<p>Packages can be installed only on an installed Rudolf OS (not in a web browser).</p>`);wzFoot(W,[['Close',()=>W.close()]]);return W}
  const file=wzDiskPath(path);
- if(!file){wzBody(W,'<p>Linux cannot reach this file where it is. Move it into Downloads or Documents, then open it again.</p>');wzFoot(W,[['Close',()=>W.close()]]);return W}
- wzBody(W,'<p class="wzwait">Reading the package…</p>');
+ if(!file){wzBody(W,ttUi`<p>Linux cannot reach this file where it is. Move it into Downloads or Documents, then open it again.</p>`);wzFoot(W,[['Close',()=>W.close()]]);return W}
+ wzBody(W,ttUi`<p class="wzwait">Reading the package…</p>`);
  const st=await debStatus();
- if(!st||!st.installed){wzBody(W,`<p>Packages like this one are installed into Linux (Debian 13), which runs beside Rudolf OS. Linux is not set up on this computer yet: setting it up downloads about 120 MB.</p><p>Set it up, then open this file again.</p>`);
+ if(!st||!st.installed){wzBody(W,ttUi`<p>Packages like this one are installed into Linux (Debian 13), which runs beside Rudolf OS. Linux is not set up on this computer yet: setting it up downloads about 120 MB.</p><p>Set it up, then open this file again.</p>`);
   wzFoot(W,[['Set up Linux…',()=>{W.close();terminalApp('linux')},1],['Close',()=>W.close()]]);return W}
- let info;try{info=await lxApi('debian/debinfo?file='+encodeURIComponent(file))}catch(e){wzBody(W,/cannot reach/.test(e.message)?`<p>${wzEsc(e.message)}, then open it again.</p>`:`<p>This package cannot be read: ${wzEsc(e.message)}</p><p>It may be damaged or incomplete; download it again.</p>`);wzFoot(W,[['Close',()=>W.close()]]);return W}
+ let info;try{info=await lxApi('debian/debinfo?file='+encodeURIComponent(file))}catch(e){wzBody(W,/cannot reach/.test(e.message)?ttUi`<p>${e.message}, then open it again.</p>`:ttUi`<p>This package cannot be read: ${e.message}</p><p>It may be damaged or incomplete; download it again.</p>`);wzFoot(W,[['Close',()=>W.close()]]);return W}
  const arch=info.arch||'',okArch=!arch||arch=='all'||arch=='amd64'||arch=='i386';
  const kb=+info.size||0,sz=kb?(kb>=1024?(kb/1024).toFixed(1)+' MB':kb+' KB'):'';
  wzSub(W,[info.package,info.version].filter(Boolean).join(' ')||'A package for Linux (Debian)');
- wzBody(W,`<p class='wzd'>${wzEsc(info.description||'')}</p><table class='wztab'>
-  ${info.maintainer?`<tr><td>From</td><td>${wzEsc(info.maintainer)}</td></tr>`:''}
-  ${sz?`<tr><td>Size once installed</td><td>${sz} (and what it needs)</td></tr>`:''}
+ wzBody(W,ttUi`<p class='wzd'>${info.description||''}</p><table class='wztab'>
+  ${info.maintainer?ttUi`<tr><td>From</td><td>${info.maintainer}</td></tr>`:''}
+  ${sz?ttUi`<tr><td>Size once installed</td><td>${sz} (and what it needs)</td></tr>`:''}
   <tr><td>Installed into</td><td>Linux (Debian 13), for every account on this computer</td></tr></table>
-  ${okArch?'':`<p class='wzerr'>This package is made for another kind of processor (${wzEsc(arch)}) and cannot run on this computer.</p>`}
+  ${okArch?'':ttUi`<p class='wzerr'>This package is made for another kind of processor (${arch}) and cannot run on this computer.</p>`}
   <p class='wznote'>Installing gives the package's own installation scripts administrator rights inside Linux. Install packages only from sources you trust.</p>`);
  if(!okArch){wzFoot(W,[['Close',()=>W.close()]]);return W}
  wzFoot(W,[['Install',()=>wzDebRun(W,path,file,info),1],['Cancel',()=>W.close()]]);return W}
 async function wzDebRun(W,path,file,info){const name=info.package||path.at(-1);
  if(!isAdmin()&&!await elevate('Install '+name+' (a Linux package)'))return;
  const before=new Set((await debApps().catch(()=>[])||[]).map(a=>a.id));
- const b=wzBody(W,`<p class='wzstep'>Starting…</p><div class='wzbar'><i></i></div><details><summary>Details</summary><pre class='wzlog'></pre></details>`);
+ const b=wzBody(W,ttUi`<p class='wzstep'>Starting…</p><div class='wzbar'><i></i></div><details><summary>Details</summary><pre class='wzlog'></pre></details>`);
  wzFoot(W,[]);const step=b.querySelector('.wzstep'),bar=b.querySelector('.wzbar i'),log=b.querySelector('.wzlog');
  try{await lxApi('debian/deb?file='+encodeURIComponent(file))}catch(e){step.textContent=e.message;wzFoot(W,[['Close',()=>W.close()]]);return}
  let n=0;const j=await lxJobWait(l=>{log.textContent+=l+'\n';let m;
@@ -69,11 +68,11 @@ async function wzDebRun(W,path,file,info){const name=info.package||path.at(-1);
  const fresh=after.filter(a=>!before.has(a.id)&&a.menu!==false);
  step.textContent=name+' is installed.';
  const box=document.createElement('div');box.className='wzapps';
- if(!fresh.length)box.innerHTML='<p>It has no app for the Start menu (a tool for the Terminal, or a part other apps use).</p>';
- else{box.innerHTML=`<p>${fresh.length==1?'Its app is':'Its apps are'} in the Start menu:</p>`;
+ if(!fresh.length)box.innerHTML=ttUi`<p>It has no app for the Start menu (a tool for the Terminal, or a part other apps use).</p>`;
+ else{box.innerHTML=ttUi`<p>${fresh.length==1?'Its app is':'Its apps are'} in the Start menu:</p>`;
   try{lxRegister()}catch(e){}
   fresh.forEach(a=>{const k=APPS['lx:deb-'+a.id]?'lx:deb-'+a.id:null;const r=document.createElement('div');r.className='wzapp';
-   r.innerHTML=`<span>🐧</span><b></b><button class='o'>Open</button><button class='d'>Put on the desktop</button>`;r.querySelector('b').textContent=a.name;
+   r.innerHTML=ttUi`<span>🐧</span><b></b><button class='o'>Open</button><button class='d'>Put on the desktop</button>`;r.querySelector('b').textContent=a.name;
    if(k&&APPS[k].img)APPS[k].img(r.querySelector('span'));
    r.querySelector('.o').onclick=()=>{k?launch(k):lxRun({deb:a.id,name:a.name})};r.querySelector('.d').onclick=e=>{if(k&&deskAdd(k)){e.target.disabled=true;e.target.textContent='On the desktop'}};
    if(!k)r.querySelector('.d').remove();box.appendChild(r)})}
@@ -88,18 +87,18 @@ const wzWine=()=>typeof lxLaunchers=='function'&&lxLaunchers().find(x=>x.deb&&/a
 function wzSize(path){const v=node(path);if(typeof isDlRef=='function'&&isDlRef(v)){const i=dlRefInfo(v);return i&&i.s||0}return typeof v=='string'?(/^data:/.test(v)?Math.round((v.length-v.indexOf(',')-1)*3/4):v.length):0}
 async function wzExe(path){const nm=path.at(-1),e=ext(nm),msi=e=='MSI',inst=msi||WZ_INSTALLER.test(nm);const W=wzWin(path,'🪟');
  wzSub(W,msi?'A Windows installer package':inst?'A Windows installer':'A Windows program');
- if(!RD){wzBody(W,'<p>Windows programs run with Wine on an installed Rudolf OS (not in a web browser).</p>');wzFoot(W,[['Close',()=>W.close()]]);return W}
+ if(!RD){wzBody(W,ttUi`<p>Windows programs run with Wine on an installed Rudolf OS (not in a web browser).</p>`);wzFoot(W,[['Close',()=>W.close()]]);return W}
  const file=wzDiskPath(path);
- if(!file){wzBody(W,'<p>Linux cannot reach this file where it is. Move it into Downloads or Documents, then open it again.</p>');wzFoot(W,[['Close',()=>W.close()]]);return W}
- wzBody(W,'<p class="wzwait">Checking for Wine…</p>');
+ if(!file){wzBody(W,ttUi`<p>Linux cannot reach this file where it is. Move it into Downloads or Documents, then open it again.</p>`);wzFoot(W,[['Close',()=>W.close()]]);return W}
+ wzBody(W,ttUi`<p class="wzwait">Checking for Wine…</p>`);
  const st=await debStatus();
- if(!st||!st.installed){wzBody(W,`<p>Windows programs run with Wine, inside Linux (Debian 13). Linux is not set up on this computer yet: setting it up downloads about 120 MB, and Wine about 1 GB more.</p>`);
+ if(!st||!st.installed){wzBody(W,ttUi`<p>Windows programs run with Wine, inside Linux (Debian 13). Linux is not set up on this computer yet: setting it up downloads about 120 MB, and Wine about 1 GB more.</p>`);
   wzFoot(W,[['Set up Linux…',()=>{W.close();terminalApp('linux')},1],['Close',()=>W.close()]]);return W}
  if(!(DEB.apps||[]).length)await debApps();
- if(!st.wine&&!wzWine()){const b=wzBody(W,`<p>Windows programs run with Wine, which is not installed yet (a download of about 1 GB, a few minutes).</p><p class='wzstep'></p>`);
+ if(!st.wine&&!wzWine()){const b=wzBody(W,ttUi`<p>Windows programs run with Wine, which is not installed yet (a download of about 1 GB, a few minutes).</p><p class='wzstep'></p>`);
   wzFoot(W,[['Install Wine',async()=>{wzFoot(W,[]);const ok=typeof debInstallWine=='function'&&await debInstallWine(b.querySelector('.wzstep'));if(ok){DEB.appsAt=0;await debApps();W.close();wzExe(path)}else wzFoot(W,[['Close',()=>W.close()]])},1],['Cancel',()=>W.close()]]);return W}
  const sz=wzSize(path);
- wzBody(W,`<table class='wztab'>${sz?`<tr><td>Size</td><td>${fmtB(sz)}</td></tr>`:''}<tr><td>Runs with</td><td>Wine, inside Linux (Debian 13)</td></tr></table>
+ wzBody(W,ttUi`<table class='wztab'>${sz?ttUi`<tr><td>Size</td><td>${fmtB(sz)}</td></tr>`:''}<tr><td>Runs with</td><td>Wine, inside Linux (Debian 13)</td></tr></table>
   <p>${inst?'Installing runs its own setup window: answer its questions there. The programs it installs appear here and in the Start menu.':'This looks like a program rather than an installer: it can run from where it is.'}</p>
   <p class='wznote'>Windows programs run with your account's rights inside Linux. Run programs only from sources you trust; some Windows programs do not work with Wine.</p>`);
  const btns=inst?[['Install',()=>wzExeRun(W,path,file,true),1],['Run it without installing',()=>wzExeRun(W,path,file,false)],['Cancel',()=>W.close()]]
@@ -108,11 +107,11 @@ async function wzExe(path){const nm=path.at(-1),e=ext(nm),msi=e=='MSI',inst=msi|
 /* the app windows on the screen now (rudolf-display's list, through rudolfd), as hex ids */
 async function wzWins(){try{return((await rdPost('apps/windows')).windows||[]).map(w=>w.win)}catch(e){return[]}}
 async function wzExeRun(W,path,file,inst){const wine=wzWine();
- if(!wine){wzBody(W,'<p>Wine is installed, but its launcher was not found. Open Settings › Apps › Linux and check Wine.</p>');wzFoot(W,[['Close',()=>W.close()]]);return}
+ if(!wine){wzBody(W,ttUi`<p>Wine is installed, but its launcher was not found. Open Settings › Apps › Linux and check Wine.</p>`);wzFoot(W,[['Close',()=>W.close()]]);return}
  const before=new Set((await debApps().catch(()=>[])||[]).map(a=>a.id)),wbefore=new Set(await wzWins());
- try{await lxRun(wine,file)}catch(e){wzBody(W,`<p>${wzEsc(e.message)}</p>`);wzFoot(W,[['Close',()=>W.close()]]);return}
+ try{await lxRun(wine,file)}catch(e){wzBody(W,ttUi`<p>${e.message}</p>`);wzFoot(W,[['Close',()=>W.close()]]);return}
  if(!inst){logEvt('sys',`Ran ${path.at(-1)} with Wine`);W.close();return}
- const b=wzBody(W,`<p class='wzstep'>The installer is starting (this can take a minute the first time Wine runs). Answer its questions in its own window.</p><div class='wzbar wzbusy'><i></i></div><div class='wzapps'></div>`);
+ const b=wzBody(W,ttUi`<p class='wzstep'>The installer is starting (this can take a minute the first time Wine runs). Answer its questions in its own window.</p><div class='wzbar wzbusy'><i></i></div><div class='wzapps'></div>`);
  /* 1.5.6: its window can be brought to the front, and it can be stopped (Starport's installer on the Vivobook: its
     wizard was hidden, and the person had no way to answer it or end it) */
  const note=t=>{let p=b.querySelector('.wznote');if(!p){p=document.createElement('p');p.className='msg wznote';b.appendChild(p)}p.textContent=t};
@@ -126,7 +125,7 @@ async function wzExeRun(W,path,file,inst){const wine=wzWine();
  const box=b.querySelector('.wzapps'),seen=new Set();let n=0;
  const poll=async()=>{if(!W.el.isConnected)return;DEB.appsAt=0;const after=await debApps().catch(()=>[])||[];try{lxRegister()}catch(e){}
   after.filter(a=>!before.has(a.id)&&!seen.has(a.id)&&a.menu!==false).forEach(a=>{seen.add(a.id);n++;const k=APPS['lx:deb-'+a.id]?'lx:deb-'+a.id:null;const r=document.createElement('div');r.className='wzapp';
-   r.innerHTML=`<span>🪟</span><b></b><button class='o'>Open</button><button class='d'>Put on the desktop</button>`;r.querySelector('b').textContent=a.name;if(k&&APPS[k].img)APPS[k].img(r.querySelector('span'));
+   r.innerHTML=ttUi`<span>🪟</span><b></b><button class='o'>Open</button><button class='d'>Put on the desktop</button>`;r.querySelector('b').textContent=a.name;if(k&&APPS[k].img)APPS[k].img(r.querySelector('span'));
    r.querySelector('.o').onclick=()=>{k?launch(k):lxRun({deb:a.id,name:a.name})};r.querySelector('.d').onclick=e=>{if(k&&deskAdd(k)){e.target.disabled=true;e.target.textContent='On the desktop'}};if(!k)r.querySelector('.d').remove();box.appendChild(r)});
   if(n){b.querySelector('.wzstep').textContent=(n==1?'It installed this program':'It installed these programs')+' (they are in the Start menu too):';{const z=b.querySelector('.wzbar');z&&z.remove()}}
   setTimeout(poll,5000)};
@@ -140,15 +139,15 @@ async function wzExeRun(W,path,file,inst){const wine=wzWine();
    launcher of the person's own (rudolf-debian keepfile), which the Start menu lists as Debian's programs. */
 async function wzLinuxFile(path,k){const nm=path.at(-1),ai=k=='appimage';const W=wzWin(path,'🐧');
  wzSub(W,ai?'A Linux program (AppImage): it runs without installing':/\.run$/i.test(nm)?'A Linux program or installer (.run)':'A Linux program or installer (.bin)');
- if(!RD){wzBody(W,'<p>Linux programs run on an installed Rudolf OS (not in a web browser).</p>');wzFoot(W,[['Close',()=>W.close()]]);return W}
+ if(!RD){wzBody(W,ttUi`<p>Linux programs run on an installed Rudolf OS (not in a web browser).</p>`);wzFoot(W,[['Close',()=>W.close()]]);return W}
  const file=wzDiskPath(path);
- if(!file){wzBody(W,'<p>Linux cannot reach this file where it is. Move it into Downloads or Documents, then open it again.</p>');wzFoot(W,[['Close',()=>W.close()]]);return W}
- wzBody(W,'<p class="wzwait">Checking for Linux…</p>');
+ if(!file){wzBody(W,ttUi`<p>Linux cannot reach this file where it is. Move it into Downloads or Documents, then open it again.</p>`);wzFoot(W,[['Close',()=>W.close()]]);return W}
+ wzBody(W,ttUi`<p class="wzwait">Checking for Linux…</p>`);
  const st=await debStatus();
- if(!st||!st.installed){wzBody(W,`<p>${ai?'AppImages':'Linux programs'} run inside Linux (Debian 13), which is not set up on this computer yet: setting it up downloads about 120 MB.</p>`);
+ if(!st||!st.installed){wzBody(W,ttUi`<p>${ai?'AppImages':'Linux programs'} run inside Linux (Debian 13), which is not set up on this computer yet: setting it up downloads about 120 MB.</p>`);
   wzFoot(W,[['Set up Linux…',()=>{W.close();terminalApp('linux')},1],['Close',()=>W.close()]]);return W}
  const sz=wzSize(path),title=String(file).split('/').pop().replace(/\.(AppImage|bin|run)$/i,'').replace(/[-_]+/g,' ').replace(/\s*(x86[_ ]64|amd64|linux)\s*/ig,' ').trim()||nm;
- wzBody(W,`<table class='wztab'>${sz?`<tr><td>Size</td><td>${fmtB(sz)}</td></tr>`:''}<tr><td>Runs with</td><td>Linux (Debian 13), from where it is</td></tr></table>
+ wzBody(W,ttUi`<table class='wztab'>${sz?ttUi`<tr><td>Size</td><td>${fmtB(sz)}</td></tr>`:''}<tr><td>Runs with</td><td>Linux (Debian 13), from where it is</td></tr></table>
   <p>${ai?'An AppImage holds the program and what it needs in one file: nothing is installed. It opens in its own window (the first start takes a moment while it unpacks).':'This is a Linux program, or an installer that asks its own questions. It runs in its own window.'}</p>
   <p class='wznote'>Linux programs run with your account's rights inside Linux. Run programs only from sources you trust.</p><p class='wzstep'></p>`);
  const step=t=>{const e=W.body.querySelector('.wzstep');if(e)e.textContent=t};

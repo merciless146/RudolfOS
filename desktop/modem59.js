@@ -16,16 +16,16 @@ async function mdmFcc(m,on,redraw){const what=on?"Turn on this laptop's cellular
 (function(){if(typeof netPanelS!='function')return;netPanelS=__after(netPanelS,function(c,W){if(!RD)return;
  const box=document.createElement('div');box.className='mdm59';c.appendChild(box);
  const draw=async()=>{let s=null;try{s=await rd('mobile/status')}catch(e){}if(!box.isConnected)return;
-  const ms=(s&&s.modems)||[],ns=(s&&s.notes)||[];if(!ms.length&&!ns.length){box.innerHTML='';return}
-  box.innerHTML=(ms.length?`<h4 class='sh4'>Cellular modems</h4><div class='mdml'></div>`:'')+(ns.length?`<h4 class='sh4'>Cellular modules Linux supports only partly</h4><div class='mdmn'></div>`:'');
-  const L=box.querySelector('.mdml');ms.forEach(m=>{const r=document.createElement('div');r.className='acr wfrow';r.innerHTML=`<span style='font-size:22px'>📶</span><span style='flex:1'><b></b><div class='msg'></div><div class='mdmfcc'></div></span>`;
+  const ms=(s&&s.modems)||[],ns=(s&&s.notes)||[];if(!ms.length&&!ns.length){box.replaceChildren();return}
+  box.innerHTML=ttUi`${ms.length?ttUi`<h4 class='sh4'>Cellular modems</h4><div class='mdml'></div>`:''}${ns.length?ttUi`<h4 class='sh4'>Cellular modules Linux supports only partly</h4><div class='mdmn'></div>`:''}`;
+  const L=box.querySelector('.mdml');ms.forEach(m=>{const r=document.createElement('div');r.className='acr wfrow';r.innerHTML=ttUi`<span style='font-size:22px'>📶</span><span style='flex:1'><b></b><div class='msg'></div><div class='mdmfcc'></div></span>`;
    r.querySelector('b').textContent=[m.maker,m.model].filter(x=>x&&x!='--').join(' ')||'Cellular modem';r.querySelector('.msg').textContent=mdmLine(m)+(m.firmware&&m.firmware!='--'?' · firmware '+m.firmware:'')+(m.driver?' · '+m.driver:'');
    const f=r.querySelector('.mdmfcc');
-   if(m.fcc=='off'){f.innerHTML=`<div class='msg'><b>If its radio stays off:</b> laptop makers lock some cellular modules until the computer unlocks them (the “FCC lock”). Rudolf OS can run ModemManager's unlock for this module (<span class='mid'></span>) each time it starts, telling it this computer may use its radio. Turn it on only for a module that came with this laptop. An administrator's password is needed.</div><button class='mdmfccon'>Turn on this laptop's cellular module</button>`;
+   if(m.fcc=='off'){f.innerHTML=ttUi`<div class='msg'><b>If its radio stays off:</b> laptop makers lock some cellular modules until the computer unlocks them (the “FCC lock”). Rudolf OS can run ModemManager's unlock for this module (<span class='mid'></span>) each time it starts, telling it this computer may use its radio. Turn it on only for a module that came with this laptop. An administrator's password is needed.</div><button class='mdmfccon'>Turn on this laptop's cellular module</button>`;
     f.querySelector('.mid').textContent=m.fccId;f.querySelector('button').onclick=()=>mdmFcc(m,1,draw)}
-   else if(m.fcc=='on'){f.innerHTML=`<div class='msg'>The radio is unlocked each time the module starts (FCC unlock for <span class='mid'></span>).</div><button class='mdmfccoff'>Turn off the FCC unlock</button>`;
+   else if(m.fcc=='on'){f.innerHTML=ttUi`<div class='msg'>The radio is unlocked each time the module starts (FCC unlock for <span class='mid'></span>).</div><button class='mdmfccoff'>Turn off the FCC unlock</button>`;
     f.querySelector('.mid').textContent=m.fccId;f.querySelector('button').onclick=()=>mdmFcc(m,0,draw)}
    L.appendChild(r)});
-  const N=box.querySelector('.mdmn');ns.forEach(n=>{const r=document.createElement('div');r.className='acr wfrow';r.innerHTML=`<span style='font-size:22px'>⚠️</span><span style='flex:1'><b></b><div class='msg'></div></span>`;
+  const N=box.querySelector('.mdmn');ns.forEach(n=>{const r=document.createElement('div');r.className='acr wfrow';r.innerHTML=ttUi`<span style='font-size:22px'>⚠️</span><span style='flex:1'><b></b><div class='msg'></div></span>`;
    r.querySelector('b').textContent=n.name+' ('+n.id+')';r.querySelector('.msg').textContent=n.text;N.appendChild(r)})};
  draw();const iv=setInterval(()=>{if(!box.isConnected)return clearInterval(iv);draw()},10000)},"modem59.js");})();

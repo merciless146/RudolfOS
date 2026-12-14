@@ -157,6 +157,17 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    Game Boy…" note is appended as a node (it was `innerHTML +=`). Each window's elements and text are the same as before on
    Chromium (compared before and after). Left after this batch: the files `htmlsinks.py --tt` lists (most in `bt51`,
    `boot30`, `appprops56`, `vpn62`, `osd31`, `install56`, `vault50`).
+   **Next batch, also Claude's** (track T; branch `tt164-conv-8`): Bluetooth (`bt51`) 8 places, the boot menu (`boot30`) 8,
+   App properties (`appprops56`) 8, VPN (`vpn62`) 7, the volume and brightness (`osd31`) 7, the install wizards
+   (`install56`) 7, Data encryption (`vault50`) 6, System extensions (`sysext60`) 6, Settings' moved rows (`settings31`) 6,
+   Power and battery (`power31`) 6, the network icon (`net31`) 6, cellular modems (`modem59`) 6, Add a bookmark (`bmadd59`)
+   6 and Android apps and Phone screen (`apk58`) 5: 92 converted, `htmlsinks.py --tt` **299 left before the batch, 207
+   after it**. `wzBody` (install56) writes ``ttUi`${html}` ``, so every wizard body (install56's and apk58's) is a `ttUi`
+   piece; `osdSvg` returns one. The wired network icon is drawn with `ttUi` (through `ttDoc`, `NETIC.wired`'s self-closing
+   SVG tags are read as HTML and nest: found when comparing; base_v24.html's own `netUpd` still does that, left to its
+   owner). Each piece's elements and text are the same as before on Chromium (compared before and after). Left after this
+   batch: the files `htmlsinks.py --tt` lists (most in `native25`, `rename56`, `print25`, `picker26`, `shares62`,
+   `storage56`, `a11y25`).
 
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this
