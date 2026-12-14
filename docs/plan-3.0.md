@@ -408,6 +408,23 @@ measurements, calls with the carrier, the modem's sleep); the parts people use e
   owner chooses, their windows and notifications in Rudolf's own; a list of apps that work and that refuse (banking
   apps that check the device), kept in the docs. Measured on the Vivobook first (docs/plan-1.6.0.md: "Waydroid
   measured on the Vivobook with Lite before it is offered").
+  **The app stores (the owner, 2026-12-13: "Add the choice to the 3.0 plan's Waydroid item"):**
+  1. **F-Droid, built in:** open-source apps, signed, no account; the one store set up with Waydroid.
+  2. **Google Play, never shipped, an optional step the person takes in Settings › Android apps ("Add Google Play"):**
+     Rudolf OS cannot ship Google's apps (Google licenses Play and Play Services only to device makers whose devices
+     pass its certification, which a Waydroid image never does), so the step uses Waydroid's own image with Google's
+     apps, downloaded from Waydroid's source with its signature checked as Debian's download is, and walks the person
+     through Google's registration of an uncertified device for their own use. It says first, plainly, that apps
+     checking the device (Play Integrity: banking and payment apps, Google Wallet, some streaming in HD, many games)
+     still refuse, that it needs a Google account and runs Google's services in the background, and that it is for
+     that Rudolf OS account only. Off by default; removable (back to F-Droid's image).
+  3. **microG, as the lighter choice:** for apps that need only Google's push notifications, location or maps, without
+     Google's services; better for privacy, and it does not pass the device check either.
+  - Not offered: unofficial Play clients (Aurora Store: anonymous Play downloads, uneasy with Google's terms, no
+    purchases). Waydroid shares Rudolf's kernel (as Debian does): its image's signature is checked before it runs, and
+    Google's apps, when added, are a large closed part inside it, said in Settings. **Who:** Claude (the image's
+    download and signature check, the registration step's wording on what is sent to Google); the Settings page and the
+    app lists by Freebuff, with Claude's review.
 - *1.6.1 measured and the modem's sleep; the rest 2.0.* **Battery life:** the phone's idle and screen-on drain measured, then: the modem, Wi-Fi and the screen put to sleep
   when not needed, suspend with the modem waking it for a call or a text, apps in the background held back as
   Android's Doze does; targets set from the measurements, shown in Settings › Battery.
