@@ -39,7 +39,7 @@ if(typeof acRekey=='function'){const _ak50=acRekey;acRekey=async function(a,pw){
 if(typeof acctKeys=='function'){const _ck50=acctKeys;acctKeys=async function(a,pw){await _ck50(a,pw);try{await vaultSignin(a,pw)}catch(e){console.warn('vault50',e)}}}
 /* the move, as a job (rudolfd vault-move) */
 function vMoveDlg(done){const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Encrypting your data' style='max-width:560px'><h3>🔐 Encrypting your data</h3><p class='msg'>Debian, Linux apps and Downloads are copied into the encrypted folder, then the unencrypted copies are deleted. Linux programs stop until it is done.</p><pre class='vl' style='max-height:200px;overflow:auto;white-space:pre-wrap;background:rgba(0,0,0,.25);padding:8px;font-size:12px'>Starting…</pre><div class='rmrow'><button class='c' disabled>Close</button></div></div>`;
+ o.innerHTML=ttUi`<div class='rmbox' role='alertdialog' aria-label='Encrypting your data' style='max-width:560px'><h3>🔐 Encrypting your data</h3><p class='msg'>Debian, Linux apps and Downloads are copied into the encrypted folder, then the unencrypted copies are deleted. Linux programs stop until it is done.</p><pre class='vl' style='max-height:200px;overflow:auto;white-space:pre-wrap;background:rgba(0,0,0,.25);padding:8px;font-size:12px'>Starting…</pre><div class='rmrow'><button class='c' disabled>Close</button></div></div>`;
  document.body.appendChild(o);const L=o.querySelector('.vl'),c=o.querySelector('.c');c.onclick=()=>{o.remove();done&&done()};
  (async()=>{for(let i=0;i<20000;i++){await new Promise(r=>setTimeout(r,800));let j;try{j=await rd('job')}catch(e){continue}
   if(j.name!='vault'&&i>5&&!j.running)break;if(j.name!='vault')continue;L.textContent=(j.log||'').trim()||'Working…';L.scrollTop=L.scrollHeight;
@@ -49,7 +49,7 @@ async function vSetup(redraw){
  if(!USER||USER.r=='guest')return;
  if(!await elevate('Encrypt my data: Debian, Linux apps and Downloads move into a folder only your accounts\' passwords (or the recovery key) can open.'))return;
  const rk=vRecoveryKey(),o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Encrypt my data' style='max-width:580px'><h3>🔐 Encrypt my data</h3>
+ o.innerHTML=ttUi`<div class='rmbox' role='alertdialog' aria-label='Encrypt my data' style='max-width:580px'><h3>🔐 Encrypt my data</h3>
 <p>Your <b>recovery key</b>. It opens your encrypted data if every password on this computer is forgotten. Write it down or save it somewhere other than this computer: it is shown only now.</p>
 <div style='font:600 20px/1.4 monospace;letter-spacing:1px;text-align:center;padding:10px;background:rgba(128,128,128,.12);border-radius:8px;user-select:all' class='rk'></div>
 <div class='rmrow' style='justify-content:center'><button class='sv'>Save as a file…</button><button class='cp'>Copy</button></div>
@@ -73,7 +73,7 @@ async function vSetup(redraw){
    redraw&&redraw()}catch(e){m.textContent=e.message||'Encryption could not be set up.';y.disabled=false}}}
 /* unlock with the recovery key (Security Settings, while it is locked) */
 function vRecoverDlg(redraw){const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Unlock with the recovery key' style='max-width:520px'><h3>🔑 Unlock with the recovery key</h3><div class='r2'><label>Recovery key</label><input class='rk' placeholder='XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX' autocomplete='off' spellcheck='false'><label>Your password</label><input class='pw' autocomplete='off'></div><p class='msg' style='color:#6b7280;font-size:12px'>Your account then gets its own copy of the key, so your password unlocks it from now on.</p><div class='rmmsg'></div><div class='rmrow'><button class='n'>Cancel</button><button class='y pri'>Unlock</button></div></div>`;
+ o.innerHTML=ttUi`<div class='rmbox' role='alertdialog' aria-label='Unlock with the recovery key' style='max-width:520px'><h3>🔑 Unlock with the recovery key</h3><div class='r2'><label>Recovery key</label><input class='rk' placeholder='XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX' autocomplete='off' spellcheck='false'><label>Your password</label><input class='pw' autocomplete='off'></div><p class='msg' style='color:#6b7280;font-size:12px'>Your account then gets its own copy of the key, so your password unlocks it from now on.</p><div class='rmmsg'></div><div class='rmrow'><button class='n'>Cancel</button><button class='y pri'>Unlock</button></div></div>`;
  const P=maskInput(o.querySelector('.pw')),m=o.querySelector('.rmmsg');document.body.appendChild(o);o.querySelector('.n').onclick=()=>o.remove();
  o.querySelector('.y').onclick=async()=>{const s=VAULT50||await vStatus();if(!s||!s.data||!s.data.rec){m.textContent='There is no recovery key data.';return}
   const pw=P.get();if(!(await pwCheck(USER,pw))){m.textContent='Wrong password.';return}
@@ -81,11 +81,11 @@ function vRecoverDlg(redraw){const o=document.createElement('div');o.className='
   try{await vUnlock(dk);await vAddEntry(USER,pw,s.data);o.remove();notify('Your data is unlocked','Your password unlocks it from now on.');redraw&&redraw()}catch(e){m.textContent=e.message||'It could not be unlocked.'}}}
 /* Security Settings › Data encryption */
 function vSection(c,W){if(!RD)return;const box=document.createElement('div');box.className='v50';
- box.innerHTML=`<h4 class='sh4'>Data encryption</h4><p class='msg v50t' style='margin:2px 0 6px'></p><div class='v50p' style='font-size:13px;margin-bottom:6px'></div><div class='rmrow' style='justify-content:flex-start;gap:6px'></div>`;
+ box.innerHTML=ttUi`<h4 class='sh4'>Data encryption</h4><p class='msg v50t' style='margin:2px 0 6px'></p><div class='v50p' style='font-size:13px;margin-bottom:6px'></div><div class='rmrow' style='justify-content:flex-start;gap:6px'></div>`;
  const fw=c.querySelector('.fw50');if(fw&&fw.nextSibling)c.insertBefore(box,fw.nextSibling);else c.appendChild(box);
  const t=box.querySelector('.v50t'),pp=box.querySelector('.v50p'),row=box.querySelector('.rmrow'),adm=isAdmin();
  const btn=(l,f,pri)=>{const b=document.createElement('button');b.textContent=l;if(pri)b.className='pri';b.onclick=f;row.appendChild(b);return b};
- const draw=async()=>{row.innerHTML='';pp.innerHTML='';const s=await vStatus();
+ const draw=async()=>{row.replaceChildren();pp.replaceChildren();const s=await vStatus();
   if(!s){t.textContent='Not available.';return}
   const who=s.data&&s.data.accts?ACCTS.filter(a=>a.id&&s.data.accts[a.id]).map(a=>a.n):[];
   const parts=()=>{const mv=s.moved||{};for(const k in VLT_PARTS){const d=document.createElement('div');d.textContent=(mv[k]?'🔒 ':'○ ')+VLT_PARTS[k]+(mv[k]?': encrypted':': not moved yet');pp.appendChild(d)}

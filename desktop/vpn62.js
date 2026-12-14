@@ -19,7 +19,7 @@ function vpnOthers(v){const s=VPN62.s;return v.on&&v.by&&s&&s.me&&s.me.name&&v.b
 /* may the pop-up do it at once (no password, no question)? */
 const vpnDirect=v=>v.on?v.mayOff&&!vpnOthers(v):v.mayOn&&!(VPN62.s.active&&VPN62.s.active!=v.id&&!(VPN62.s.vpns.find(x=>x.id==VPN62.s.active)||{}).mayOff);
 function vpnAsk(title,text,yes){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox' role='alertdialog' aria-modal='true' aria-labelledby='vpnat'><h3 id='vpnat'></h3><p class='vpnatx'></p><div class='rmrow'><button class='n'>Cancel</button><button class='y pri'></button></div></div>`;
+ o.innerHTML=ttUi`<div class='rmbox' role='alertdialog' aria-modal='true' aria-labelledby='vpnat'><h3 id='vpnat'></h3><p class='vpnatx'></p><div class='rmrow'><button class='n'>Cancel</button><button class='y pri'></button></div></div>`;
  o.querySelector('h3').textContent=title;o.querySelector('.vpnatx').textContent=text;o.querySelector('.y').textContent=yes;document.body.appendChild(o);
  const done=v=>{o.remove();res(v)};o.querySelector('.n').onclick=()=>done(false);o.querySelector('.y').onclick=()=>done(true);
  o.addEventListener('keydown',e=>{if(e.key=='Escape')done(false)});setTimeout(()=>o.querySelector('.y').focus(),30)})}
@@ -38,7 +38,7 @@ async function vpnToggle(v){if(VPN62.busy)return;const T='VPN';let body,path=v.o
 /* which kind a file is: WireGuard's [Interface], or an OpenVPN client's file (client, remote) */
 const vpnKind=t=>/^\s*\[Interface\]/im.test(t)?'wireguard':/^\s*client\s*$/m.test(t)&&/^\s*remote\s/m.test(t)?'openvpn':'';
 function vpnAdd(after){const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox' role='dialog' aria-modal='true' aria-labelledby='vpnadt' style='max-width:520px'><h3 id='vpnadt'>Add a VPN</h3><p class='msg'>A WireGuard file (.conf) or an OpenVPN file (.ovpn) from your VPN provider or your home router. Its keys are kept where only the system reads them; Rudolf OS never shows them again.</p>
+ o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-modal='true' aria-labelledby='vpnadt' style='max-width:520px'><h3 id='vpnadt'>Add a VPN</h3><p class='msg'>A WireGuard file (.conf) or an OpenVPN file (.ovpn) from your VPN provider or your home router. Its keys are kept where only the system reads them; Rudolf OS never shows them again.</p>
 <div class='r2'><label>File</label><div><button class='vpnb'>Choose a file…</button> <span class='vpnfn msg' style='margin:0'>No file chosen</span></div><label>Name</label><input class='vpnn' maxlength='64' placeholder='Home, Work, ...' aria-label='Name'></div>
 <details class='vpnpd'><summary>Or paste the file's text</summary><textarea class='vpnt' rows='8' spellcheck='false' autocomplete='off' style='width:100%;font:12px monospace' aria-label='The file'></textarea></details>
 <div class='r2 vpnlg' hidden><label>Username</label><input class='vpnu' maxlength='256' autocomplete='off' aria-label='Username'><label>Password</label><input class='vpnpw' type='password' maxlength='256' autocomplete='off' aria-label='Password'></div>
@@ -68,14 +68,14 @@ async function vpnAdmin(v,what,val){const T='VPN';const say={name:'Rename the VP
 /* Settings › Network › VPN */
 (function(){if(typeof netPanelS!='function')return;netPanelS=__after(netPanelS,function(c,W){if(!RD||c.dataset.oracle)return;
  const box=document.createElement('div');box.className='vpn62';c.appendChild(box);let last='';
- const draw=async(force,cached)=>{const s=cached?VPN62.s:await vpnGet();if(!box.isConnected)return;if(!s||!s.vpns){box.innerHTML='';return}
+ const draw=async(force,cached)=>{const s=cached?VPN62.s:await vpnGet();if(!box.isConnected)return;if(!s||!s.vpns){box.replaceChildren();return}
   const k=JSON.stringify([s,VPN62.busy]);if(k==last&&!force)return;last=k;const adm=!!(s.me&&s.me.admin)||isAdmin();
-  box.innerHTML=`<h4 class='sh4'>VPN</h4><div class='msg vpnwhy'>A VPN for the whole computer: while one is on, every app's traffic and its name lookups go through it.</div><div class='msg vpntor'>Oracle's Tor windows then run inside the VPN: Tor connects through it, and the VPN sees only that Tor is used.</div><div class='vpnl'></div>
-<div class='rmrow' style='justify-content:flex-start'><button class='vpna'>Add a VPN…</button></div>${adm?'':"<div class='msg'>Only an administrator can add, rename or remove a VPN.</div>"}${s.wireguard===false?"<div class='msg'>This system's kernel has no WireGuard: update Rudolf OS.</div>":''}`;
+  box.innerHTML=ttUi`<h4 class='sh4'>VPN</h4><div class='msg vpnwhy'>A VPN for the whole computer: while one is on, every app's traffic and its name lookups go through it.</div><div class='msg vpntor'>Oracle's Tor windows then run inside the VPN: Tor connects through it, and the VPN sees only that Tor is used.</div><div class='vpnl'></div>
+<div class='rmrow' style='justify-content:flex-start'><button class='vpna'>Add a VPN…</button></div>${adm?'':ttUi`<div class='msg'>Only an administrator can add, rename or remove a VPN.</div>`}${s.wireguard===false?ttUi`<div class='msg'>This system's kernel has no WireGuard: update Rudolf OS.</div>`:''}`;
   const L=box.querySelector('.vpnl');
-  if(!s.vpns.length)L.innerHTML="<div class='msg'>No VPN yet. Add one from your VPN provider's or your home router's WireGuard file.</div>";
+  if(!s.vpns.length)L.innerHTML=ttUi`<div class='msg'>No VPN yet. Add one from your VPN provider's or your home router's WireGuard file.</div>`;
   s.vpns.forEach(v=>{const d=document.createElement('div');d.className='sysucard vpnc'+(v.on&&v.state=='connected'?' ok':'');d.dataset.id=v.id;
-   d.innerHTML=`<div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'><b class='vpnnm' style='flex:1;min-width:120px'></b><span class='vpnst'></span><button class='vpnb pri'></button></div><div class='msg vpnin'></div><div class='msg vpnby'></div>
+   d.innerHTML=ttUi`<div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'><b class='vpnnm' style='flex:1;min-width:120px'></b><span class='vpnst'></span><button class='vpnb pri'></button></div><div class='msg vpnin'></div><div class='msg vpnby'></div>
 <div class='vpnad' style='display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px'><label class='msg vpnpl'>Who may turn it on and off</label><select class='vpnp'></select><button class='vpnr'>Rename…</button><button class='vpnx'>Remove…</button></div>
 <div class='vpnad2' style='margin-top:6px'><label><input type='checkbox' class='vpnk'> Kill switch: while this VPN is meant to be on and its tunnel is down, nothing goes out but its server</label></div>`;
    const q=x=>d.querySelector(x);q('.vpnnm').textContent=v.name;q('.vpnst').textContent=vpnState(v);
@@ -97,7 +97,7 @@ async function vpnAdmin(v,what,val){const T='VPN';const say={name:'Rename the VP
 /* the taskbar's network pop-up: the VPNs after the adapters, as rows of the same list (rudolf-native.c fl_net draws the same) */
 function vpnRows(p){const L=p.querySelector('.npl'),s=VPN62.s;if(!L||!s||!s.vpns)return;
  const act=s.vpns.find(v=>v.on);const st=p.querySelector('.nps');if(act&&st&&!/VPN/.test(st.textContent))st.textContent+=' · VPN: '+act.name;
- s.vpns.forEach(v=>{const r=document.createElement('div');r.className='npr npvpn'+(v.on?' on':'');r.dataset.vpn=v.id;r.innerHTML='<span></span><b></b><i></i>';
+ s.vpns.forEach(v=>{const r=document.createElement('div');r.className='npr npvpn'+(v.on?' on':'');r.dataset.vpn=v.id;r.innerHTML=ttUi`<span></span><b></b><i></i>`;
   r.children[0].textContent='🔒';r.children[1].textContent='VPN · '+v.name;r.children[2].textContent=vpnState(v);
   r.title=v.on?(v.mayOff?'Click to turn it off':v.why||''):v.mayOn?'Click to connect':v.why||'';r.setAttribute('role','button');r.tabIndex=0;
   const go=async()=>{if(VPN62.busy)return;if(!vpnDirect(v)){const n=document.querySelector('.np');if(n)n.remove();settings('net');return}
