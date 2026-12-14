@@ -2352,9 +2352,17 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    but never walked), so every old C:\ path opens the same file; "fs:system" is written only from the shared record kept aside
    (`FSSYSC`, `fsSysRoot()`), on every engine (oneapp59.js's merge too). Guest's C:\ is a throwaway copy. Nothing is deleted from
    the shared record. Tests `cfold164_t.js` 30/30 (Chromium, and an app window of the native desktop), `homeapi_t.sh` 24b-24c.
-   **Still to do in item 1:** Games joins the account's folders (Emu's shared library, `shared_path`), the large files kept in the
-   vault ("rudolfrom:" references, still in the browser's storage) moved into the home, and the shared record emptied once every
-   account has moved.
+   **Step 2 built (2026-12-14, track X, branch `fx164-item1-vault`, `desktop/vault64.js`): the vault's games into the home.** A
+   "rudolfrom:" reference in a home kept on the disk is written by the home's save (home56.js, op "vault"; the main desktop page
+   only) as the file itself, in 32 MB pieces when large (`home/write` part=1, final=1), and C:\ then names the file in the home;
+   at sign-in the home's small files not read yet are looked at too; one missing from the store stays as it was. Emu, Flash,
+   Quake and the Lua bridge open files kept on the disk (`mmBytes`). The store's clean-up (which deleted, 9 s after each start,
+   every entry the page did not see, so a game in a locked home lost its bytes) deletes only once every account has signed in on
+   this version (`vdone:`), never what C:\'s shared record names, what a home's reference text still names (`vpin:ACCOUNT:ID`,
+   written before such a text) or an entry less than a day old. Test `vault164_t.js` 21/21.
+   **Still to do in item 1:** Games joins the account's folders (Emu's shared library, `shared_path`), and the shared record
+   emptied once every account has moved (its "rudolfrom:" entries are then the store's last: the clean-up deletes them once
+   nothing names them).
 2. **"This computer", read as the account's own user (Claude).** rudolfd's file requests act as the signed-in account's Linux
    user (a helper started as that user, or `setfsuid` per request; never root), so each file's permissions decide: the account's
    home read and write; the system's folders (/usr, /etc, /opt) and Debian's read only; drives and shares as now. **Never,

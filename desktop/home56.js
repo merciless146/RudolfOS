@@ -12,7 +12,7 @@
    - at sign-out, once everything is written, the folder is locked again.
    The apps keep using C: as before (node(), d[name]=value, fsSave()). Other accounts, the guest, the browser-only
    version and live sessions keep the storage they had. */
-const HD={acct:null,snap:new Map(),chain:Promise.resolve(),poll:0,busy:0,gen:0};
+const HD={acct:null,snap:new Map(),chain:Promise.resolve(),poll:0,busy:0,gen:0,vq:new Set()};
 const HD_SMALL=1.5*1048576,HD_ROOT='/persist/accounts/',HD_EAGER=400;   /* (small files read at sign-in, hdLoadTree) */
 /* the six folders: C:'s names and the disk's (Linux apps see the disk's) */
 const HD_TOP={DESKTOP:'Desktop',DOCUMENTS:'Documents',PICTURES:'Pictures',MUSIC:'Music',VIDEOS:'Videos',DOWNLOADS:'Downloads'};
@@ -34,6 +34,17 @@ function hdValue(name,u8){if(!u8.includes(0))try{return new TextDecoder('utf-8',
 const hdRef=(rel,s,acct)=>dlMkRef(HD_ROOT+(acct||HD.acct)+'/'+rel,s,'none');
 const hdRefRel=(v,acct)=>{const i=isDlRef(v)&&dlRefInfo(v);const P=HD_ROOT+(acct||HD.acct)+'/';return i&&i.p.startsWith(P)?i.p.slice(P.length):null};
 async function hdRead(rel,acct){const r=await rd('home/read?acct='+encodeURIComponent(acct||HD.acct)+'&path='+encodeURIComponent(rel));return new Uint8Array(await r.arrayBuffer())}
+/* (1.6.4 Part 20, item 1) a file's bytes written into the home: in one request up to 32 MB, else in pieces into the folder's
+   hidden ".NAME.rudolf-part" (rudolfd: part=1, then final=1, which checks base and renames it into place); a piece left by a
+   write that was stopped is deleted first. A name over 200 bytes (rudolfd's piece file would be cut) is written in one request */
+const HD_PIECE=32*1048576;
+async function hdWriteBytes(q,rel,b,base){const w=(x,body)=>rd('home/write?'+q+'&path='+encodeURIComponent(rel)+'&mkdirs=1'+x,{method:'POST',body});
+ const nm=rel.split('/').pop();
+ if(b.length<=HD_PIECE||new TextEncoder().encode(nm).length>200)return await w(base?'&base='+encodeURIComponent(base):'',b);
+ const tmp=rel.slice(0,rel.length-nm.length)+'.'+nm+'.rudolf-part';
+ try{await rdPost('home/delete?'+q+'&path='+encodeURIComponent(tmp))}catch(e){}
+ for(let i=0;i+HD_PIECE<b.length;i+=HD_PIECE)await w('&part=1',b.subarray(i,i+HD_PIECE));
+ return await w('&final=1'+(base?'&base='+encodeURIComponent(base):''),b.subarray(Math.floor((b.length-1)/HD_PIECE)*HD_PIECE))}
 /* the home from the disk's tree: folders, small files loaded, large ones as references; versions into the snapshot */
 async function hdLoadTree(acct,adm){acct=acct||HD.acct;const t=await rd('home/tree?acct='+encodeURIComponent(acct)+(adm?'&t='+encodeURIComponent(adm):''));const obj={},snap=new Map();
  const items=(t.items||[]).filter(i=>!i.p.split('/').some(x=>x.startsWith('.')));
@@ -61,11 +72,16 @@ function hdSyncFor(acct,home,old){const now=hdWalk(home,[],new Map());
  const ops=[];
  /* folders first (by depth), then files, then what went away (deepest first; a folder's files go with it) */
  [...now.keys()].filter(r=>now.get(r).d&&!old.has(r)).sort((a,b)=>a.length-b.length).forEach(r=>ops.push({t:'mkdir',r}));
- for(const[r,x]of now){if(x.d)continue;const o=old.get(r);if(o&&!o.d&&o.v===x.v)continue;
+ for(const[r,x]of now){if(x.d)continue;const o=old.get(r);
+  /* (1.6.4 Part 20, item 1: a game kept in the browser's storage, "rudolfrom:", is written into the home as the file itself,
+     even one already on the disk as that reference's text: vault64.js) */
+  const vd=typeof hdVaultDue=='function'&&hdVaultDue(acct,r,x.v);
+  if(o&&!o.d&&o.v===x.v&&!vd)continue;
   const src=hdRefRel(x.v,acct);
   /* (stage 4: back from the Trash: moved, not copied) */
   if(src!=null){if(src===r){old.set(r,{v:x.v,ver:o&&o.ver});continue}ops.push({t:src.startsWith('.Trash/')?'move':'copy',r,from:src,x})}
   else if(isDlRef(x.v))ops.push({t:'adopt',r,x});
+  else if(vd){HD.vq.add(acct+'|'+r);ops.push({t:'vault',r,x,base:o&&!o.d?o.ver:'new'})}
   else ops.push({t:'write',r,x,base:o&&!o.d?o.ver:'new'})}
  const gone=[...old.keys()].filter(r=>!now.has(r)).sort((a,b)=>b.length-a.length).filter((r,i,a)=>!a.some(p=>p!==r&&r.startsWith(p+'/')));
  /* stage 4: what goes holding large files (references) goes to the account's .Trash on the disk, so the Trash can
@@ -88,15 +104,22 @@ function hdSyncFor(acct,home,old){const now=hdWalk(home,[],new Map());
      const nv=dlMkRef(HD_ROOT+acct+'/'+op.r,(dlRefInfo(op.x.v)||{}).s||0,'none');if(op.x.o[op.x.k]===op.x.v)op.x.o[op.x.k]=nv;old.set(op.r,{v:nv,ver:null})}
     else if(op.t=='adopt'){const i=dlRefInfo(op.x.v);const j=await rdPost('home/adopt?'+q+'&from='+encodeURIComponent(i.p)+'&to='+encodeURIComponent(op.r));
      const nv=dlMkRef(HD_ROOT+acct+'/'+op.r,i.s||0,i.av||'none');if(op.x.o[op.x.k]===op.x.v)op.x.o[op.x.k]=nv;old.set(op.r,{v:nv,ver:j.v||null})}
-    else{const b=hdBytes(op.x.v);let j;
-     try{j=await rd('home/write?'+q+'&path='+encodeURIComponent(op.r)+'&mkdirs=1'+(op.base?'&base='+encodeURIComponent(op.base):''),{method:'POST',body:b})}
+    else{
+     /* (1.6.4 Part 20, item 1) a game in the browser's storage: its bytes, the file itself (missing there: its reference's text, as before) */
+     let b=null,vid=null;
+     if(op.t=='vault'){HD.vq.delete(acct+'|'+op.r);if(op.x.o[op.x.k]!==op.x.v)continue;   /* (changed meanwhile: the next save writes what it is now) */
+      vid=stubId(op.x.v);b=await hdVaultBytes(acct,vid)}
+     if(!b){b=hdBytes(op.x.v);vid=null;if(typeof isStub=='function'&&isStub(op.x.v)&&typeof rvPin=='function')await rvPin(acct,stubId(op.x.v))}   /* (its text on the disk: the vault keeps the game: vault64.js) */
+     let j,alt=null;
+     try{j=await hdWriteBytes(q,op.r,b,op.base)}
      catch(e){if(!/changed meanwhile|already exists/.test(e.message))throw e;
       /* another program changed it: keep both */
-      const nm=op.r.split('/').pop(),dot=nm.lastIndexOf('.'),alt=op.r.slice(0,op.r.length-nm.length)+(dot>0?nm.slice(0,dot)+' (desktop copy)'+nm.slice(dot):nm+' (desktop copy)');
-      j=await rd('home/write?'+q+'&path='+encodeURIComponent(alt)+'&mkdirs=1',{method:'POST',body:b});
+      const nm=op.r.split('/').pop(),dot=nm.lastIndexOf('.');alt=op.r.slice(0,op.r.length-nm.length)+(dot>0?nm.slice(0,dot)+' (desktop copy)'+nm.slice(dot):nm+' (desktop copy)');
+      j=await hdWriteBytes(q,alt,b,null);
       notify('Two versions of '+nm,'Another program changed it while it was open here. Both are kept: the desktop\'s is "'+alt.split('/').pop()+'".',{kind:'warn'});
       old.delete(op.r);HD.poll=0}
-     const s=old.get(op.r);if(s&&s.v===op.x.v)s.ver=j.v}
+     if(vid&&!alt){const nv=hdRef(op.r,b.length,acct);if(op.x.o[op.x.k]===op.x.v)op.x.o[op.x.k]=nv;old.set(op.r,{v:nv,ver:j.v});hdVaultDone(acct,vid,op.r,b.length)}
+     else{const s=old.get(op.r);if(s&&s.v===op.x.v)s.ver=j.v}}
    }catch(e){failed++;console.warn('home',op.t,op.r,e);if(op.t!='del'&&op.t!='trash')old.delete(op.r)}}
   if(failed){HD.fails=(HD.fails||0)+1;if(HD.fails==1||HD.fails%20==0)notify('Some files were not saved',failed+' change(s) could not be written to the disk; they are tried again at the next save.',{kind:'error'});fsSave()}else HD.fails=0});
  return HD.chain}

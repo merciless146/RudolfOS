@@ -3153,7 +3153,7 @@ function mmOpenFile(path,n,e){if(!['SWF','GB','GBC','GBA','ZIP','SAV'].includes(
  if(e=='SAV'){mmToast('Save files are kept automatically by Emu.');return true}
  if(e=='ZIP'&&!mmReady('gb')&&!mmReady('ruffle')){mmToast('Opening ZIP games needs the Game Boy or Ruffle plugin. An administrator can enable one in Multimedia Settings.',true);return true}
  if((e=='GB'||e=='GBC'||e=='GBA')&&!mmReady('gb')||e=='SWF'&&!mmReady('ruffle')){mmToast('That file needs the '+(e=='SWF'?'Ruffle Flash':'Game Boy')+' plugin, which is not installed or is turned off.',true);return true}
- if(typeof n!='string'||!(n.startsWith('data:')||isStub(n))){mmToast('This file is not a valid '+e+' file.');return true}
+ if(!mmData(n)){mmToast('This file is not a valid '+e+' file.');return true}
  mmBytes(n).then(u=>mmPlayBytes(u,path.at(-1))).catch(er=>mmToast(er.message||String(er)));return true}
 /* --- Lua / BlockLua bridge --- */
 function mmCmd(P,cmd,a,b){const ERR=m=>'ERR:'+m,OK=m=>'OK:'+m;a=a===undefined||a===null?'':String(a);b=b===undefined||b===null?'':String(b);
@@ -3172,7 +3172,7 @@ function mmCmd(P,cmd,a,b){const ERR=m=>'ERR:'+m,OK=m=>'OK:'+m;a=a===undefined||a
   const e=ext(String(p.at(-1)).toUpperCase());if(!['GB','GBC','GBA','SWF','ZIP'].includes(e))return ERR('Not a game file: '+p.at(-1));
   if((e=='GB'||e=='GBC'||e=='GBA')&&!mmReady('gb'))return ERR('The Game Boy emulator is not installed or is turned off.');if(e=='SWF'&&!mmReady('ruffle'))return ERR('The Ruffle Flash plugin is not installed or is turned off.');
   if(e=='ZIP'&&!mmReady('gb')&&!mmReady('ruffle'))return ERR('No emulator plugin is enabled.');
-  if(!(n.startsWith('data:')||isStub(n)))return ERR('This file is not a valid '+e+' file.');
+  if(!mmData(n))return ERR('This file is not a valid '+e+' file.');
   mmBytes(n).then(u=>mmPlayBytes(u,p.at(-1))).catch(er=>mmToast(er.message||String(er)));return OK('Launching '+p.at(-1)+'.')}
  case'open':{const id=sid();if(!id)return ERR('Unknown plugin "'+a+'".');if(!mmReady(id))return ERR(MMI[id].name+' is not installed or is turned off.');(id=='gb'?gbPlayer:flashPlayer)();return OK('Opened the '+(id=='gb'?'Emu':'Flash Player')+'.')}
  case'state':{const g=MMP.gb&&wins.includes(MMP.gb)?'gb:'+MMP.gb.state():null,f=MMP.flash&&wins.includes(MMP.flash)?'flash:'+MMP.flash.state():null;return[g,f].filter(Boolean).join(',')||'none'}
@@ -3454,7 +3454,7 @@ function mmExtra(W){const tb=W.body.querySelector('.mmtb'),mk=(t,ti,f)=>{const b
   if(fl.length){const f=fl[0],nm=f.name.toUpperCase();
    if(!['ZIP','SWF','GB','GBC','GBA'].includes(ext(nm))){W.say(f.name+' is not a game file.',true);return}
    if(f.size>32*1048576){W.say(f.name+' is too large.',true);return}W.loadAny(new Uint8Array(await f.arrayBuffer()),f.name);return}
-  const ps=(typeof FC!='undefined'&&FC.drag)||[];if(ps.length){const p=ps[0],n=node(p);FC.drag=null;if(typeof n=='string'&&(n.startsWith('data:')||isStub(n)))mmBytes(n).then(u=>W.loadAny(u,p.at(-1))).catch(er=>W.say(er.message||String(er),true))}});
+  const ps=(typeof FC!='undefined'&&FC.drag)||[];if(ps.length){const p=ps[0],n=node(p);FC.drag=null;if(mmData(n))mmBytes(n).then(u=>W.loadAny(u,p.at(-1))).catch(er=>W.say(er.message||String(er),true))}});
  W.sayInit=1}
 (function(){const g=gbPlayer,f=flashPlayer;
  gbPlayer=function(){const had=MMP.gb&&wins.includes(MMP.gb);if(!had)try{mmEnsure()}catch(e){}const W=g();if(W&&!had)mmExtra(W);return W};
@@ -4339,6 +4339,7 @@ const isStub=n=>typeof n=='string'&&n.startsWith(RVPFX);
 const stubId=n=>n.slice(RVPFX.length).split(':')[0];
 async function rvStore(u){const id='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);await rvPut('rom',id,u.buffer.slice(u.byteOffset,u.byteOffset+u.length));return RVPFX+id+':'+u.length}
 async function mmBytes(n){if(isStub(n)){const b=await rvGet('rom',stubId(n));if(!b)throw new Error('This game file is missing from browser storage. Add it to the library again.');return new Uint8Array(b)}
+ if(typeof isDlRef=='function'&&isDlRef(n)&&typeof mmRefBytes=='function')return await mmRefBytes(n);   /* (1.6.4 Part 20: a game written into the home, or any file kept on the disk: vault64.js) */
  if(typeof n=='string'&&n.startsWith('data:'))return mmU8(n);throw new Error('This is not a valid game file.')}
 async function rvIngest(f,nm){if(window.__sys){const g=secIngress(nm,'','upload');if(g&&!g.ok)return{ok:false,msg:g.msg}}
  const u=new Uint8Array(await f.arrayBuffer());const bad=await mmIngress(nm,u);if(bad)return{ok:false,msg:bad};
@@ -4353,10 +4354,7 @@ function gbSavStore(g){if(!g||!MMC.set.gbSave)return;
  const r=g.saveRam();if(!r)return;try{const o=JSON.parse(localStorage.getItem(MMSAV)||'{}');o[gbSavKey(g)]=mmB64(r);localStorage.setItem(MMSAV,JSON.stringify(o));g.ramDirty=false}catch(e){}}
 /* README refresh for older installs */
 (function(){const o=mmEnsure;mmEnsure=function(){o();try{const Z=fs['C:'].PROGRAMS.EMUZIPS;if(typeof Z['README.TXT']=='string'&&/not supported|\.GB \/ \.GBC \(Game Boy\)/.test(Z['README.TXT'])){Z['README.TXT']=MMREADME_Z;fsSave()}}catch(e){}}})();
-/* remove vault entries no file refers to any more (files, trash, quarantine) */
-setTimeout(async()=>{try{const keep=new Set();const walk=v=>{if(isDir(v)){for(const k in v)walk(v[k])}else if(isStub(v))keep.add(stubId(v))};
- walk(fs);try{TR.forEach(e=>walk(e.v))}catch(e){}try{QUAR.forEach(e=>walk(e.data))}catch(e){}
- const ks=await rvKeys('rom');for(const k of ks)if(!keep.has(k))await rvDel('rom',k)}catch(e){}},9000);
+/* (the clean-up of entries no file refers to any more: vault64.js's rvSweep, since 1.6.4) */
 window.__rv=1;
 
 /* ===== v22: WebGL graphics layer (RGL), Lua gl library, GPU Lab, GPU screen filters ===== */
@@ -4774,7 +4772,7 @@ function qEnsure(){const P=fs['C:']&&fs['C:'].PROGRAMS;if(!isDir(P))return;let c
 function qDir(){qEnsure();return node(QROOT)}
 function qGames(){const Q=qDir()||{};return Object.keys(Q).filter(k=>isDir(Q[k])&&qHasData(Q[k])).map(k=>k.toLowerCase()).sort((a,b)=>a=='id1'?-1:b=='id1'?1:a<b?-1:1)}
 function qHasData(d){if(!isDir(d))return false;for(const k in d){if(/\.PAK$/i.test(k)||/^PROGS\.DAT$/i.test(k))return true;if(/^(MAPS|PROGS|GFX)$/i.test(k)&&isDir(d[k]))return true}return false}
-function qBytes(v){if(isStub(v)||(typeof v=='string'&&v.startsWith('data:')))return mmBytes(v);return Promise.resolve(new TextEncoder().encode(String(v)))}
+function qBytes(v){if(mmData(v))return mmBytes(v);return Promise.resolve(new TextEncoder().encode(String(v)))}
 async function qLoadVFS(Q,game,say){const root=qDir();const dirs=['ID1'];const g=Object.keys(root).find(k=>k.toLowerCase()==String(game||'id1').toLowerCase()&&isDir(root[k]));if(g&&g.toUpperCase()!='ID1')dirs.push(g);
  let n=0,bytes=0;const list=[];const walk=(d,rel)=>{for(const k in d){const v=d[k];if(isDir(v))walk(v,rel+'/'+k.toLowerCase());else list.push([rel+'/'+k.toLowerCase(),v])}};
  for(const dn of dirs)walk(root[dn],'/quake/'+dn.toLowerCase());

@@ -25,6 +25,7 @@ mods.insert(mods.index('xframe62.js')+1,'onebar64.js')   # 1.6.4 (docs/plan-1.6.
 mods.insert(mods.index('sb28.js')+1,'fresh64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 12, item 2): Settings › Security › Ask again before system changes (its row after Secure Boot's, sb28.js)
 mods.insert(mods.index('rekey64.js')+1,'usbhold64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 13, items 1 and 2): USB devices held while the screen is locked (after saver31.js's and lock58.js's lock hooks)
 mods.insert(mods.index('oneapp59.js')+1,'cfold64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 20, item 1): C:\ folded into the account's home (after home56.js and oneapp59.js, whose homeLoad, homeSave and homeUnload it wraps)
+mods.insert(mods.index('cfold64.js')+1,'vault64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 20, item 1, step 2): the games kept in the browser's storage written into the home (after cfold64.js, whose homeLoad and homeSave it wraps)
 mods.append('oraclosed61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 10): Oracle's closed tabs (after oracle58.js: it adds to __oracleMenu)
 if os.path.exists(os.path.join(here,'i18n25.js')):mods.append('i18n25.js')
 mods.append('orafind61.js')   # 1.6.1 (docs/plan-1.6.1.md Part 10): Oracle's find in page (after oracle58.js: it adds to __oracleMenu)

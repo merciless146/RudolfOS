@@ -14,6 +14,17 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Games added to Emu, the Flash player or Quake are in your encrypted home, not the browser's storage (Part 20, item 1,
+  step 2).** Their bytes were kept in one browser store for every account, outside every encrypted folder, and a home kept on
+  the disk held only a 30-byte reference in their place (what Linux apps, Debian and Wine saw). Now the desktop writes each such
+  game into the home as the file itself: what C:\'s move into the home brought, what your own folders held, one added from now
+  on, large ones in 32 MB pieces; C:\ then names the file in the home, and Emu, the Flash player, Quake and the Lua bridge open it
+  as before (files kept on the disk open there too now). One missing from the store stays as it was, with a line in System health.
+  An app window of the native desktop leaves the writing to the main desktop. **Fixed:** the store's clean-up, 9 s after each
+  start, deleted every game the page did not see open, before anyone had signed in, so a game in an account's own folders lost
+  its bytes at the next start; it now waits until every account has signed in once on this version, and keeps what C:\'s shared
+  record names, what a home on the disk still names (pinned) and anything less than a day old. (desktop/vault64.js, home56.js,
+  base_v24.html; iso/qt/shell2/vault164_t.js, 21 cases.)
 - **An app taken off the taskbar can be pinned back from its desktop icon (the owner, 2026-12-14).** A desktop icon's
   right-click menu had Unpin's companion nowhere: it now has **Pin to taskbar** (or **Unpin from taskbar**) right after Remove
   from desktop, on all three desktops, and so does the app's shortcut in File Explorer's Desktop folder. It is the same switch as
