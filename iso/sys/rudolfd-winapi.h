@@ -217,6 +217,7 @@ static const char *const WINAPI_PAGE[] = {   /* the desktop's page: Standard, Li
 	"home/rekey/commit",
 	"home/rename",
 	"home/restore",
+	"home/stat",
 	"home/tree",
 	"home/unlock",
 	"home/write",

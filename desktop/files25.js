@@ -125,7 +125,8 @@ function explorer(start,opt){const W=win('File Explorer','📁',900,560);W.app='
   if(window.xNetSide)xNetSide(sec,item,pn,W.xNetApi);   /* 1.6.2 (Part 35): Network and the open shares (shares62.js) */
   if(window.showDirectoryPicker){sec('Folders on this device');item('📂','Import a folder…',false,()=>hostImport());item('💾','Export selection to a folder…',false,()=>hostExport())}}
  /* ---- panes ---- */
- function names(pn){const d=dirOfP(pn)||{};let k=Object.keys(d);if(pn.filt&&!pn.deep)k=k.filter(n=>n.toLowerCase().includes(pn.filt.toLowerCase()));
+ function names(pn){const d=dirOfP(pn)||{};let k=Object.keys(d);if(d===fs['C:']&&typeof FSSYSC!='undefined'&&FSSYSC&&isDir(d.USERS)&&!k.includes('USERS'))k.push('USERS');   /* (1.6.4 Part 20: an account's own C:\ still shows C:\USERS, cfold64.js) */
+ if(pn.filt&&!pn.deep)k=k.filter(n=>n.toLowerCase().includes(pn.filt.toLowerCase()));
   if(PICK&&PICK.match&&!pn.deep)k=k.filter(n=>isDir(d[n])||PICK.match(n));   /* (1.6.3 Part 22: the chooser's type list) */const key=n=>pn.sk=='name'?n.toLowerCase():pn.sk=='type'?fType(n,d[n]):pn.sk=='date'?((fileMeta([...pn.path,n])||{}).m||0):sizeOf(d[n]);
   const ff=xfoldFirst();k.sort((a,b)=>{const da=isDir(d[a]),db=isDir(d[b]);if(ff&&da!=db)return da?-1:1;const x=key(a),y=key(b);return(x<y?-1:x>y?1:0)*pn.sd||(a<b?-1:a>b?1:0)});return k}
  /* 1.5.6: the folder's own order when the pane comes to it; a change is kept for that folder */
