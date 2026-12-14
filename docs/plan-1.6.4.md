@@ -168,6 +168,18 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    owner). Each piece's elements and text are the same as before on Chromium (compared before and after). Left after this
    batch: the files `htmlsinks.py --tt` lists (most in `native25`, `rename56`, `print25`, `picker26`, `shares62`,
    `storage56`, `a11y25`).
+   **Next batch, also Claude's** (track T; branch `tt164-conv-9`): the Roblox (Sober) row (`native25`) 5 places, Rename and
+   duplicates (`rename56`) 5, the print dialog (`print25`) 5, Open a file (`picker26`) 5, shared folders (`shares62`) 5,
+   Storage (`storage56`) 5, the input methods, clipboard history and the first-start wizard (`a11y25`) 5, workspaces
+   (`ws163`) 4, Security updates (`sysupd25`) 4, Settings' search (`setsearch59`) 4, calls to phones (`phonecalls59`) 4,
+   two-step sign-in (`otp60`) 4, the lock screen (`lock58`) 4, the transitions' rows (`litepoint60`) 4, the keyring
+   (`keyring60`) 4, Keep files on this drive (`keep29`) 4, Share this connection (`hotspot59`) 4, fingerprints (`fprint63`)
+   4, extensions (`extwin63`) 4 and the drive's start-up files (`startup60`) 1: 84 converted, `htmlsinks.py --tt` **207 left
+   before the batch, 123 after it**. `sysuDlg` takes a `ttUi` body (its callers in `sysupd25`, `extwin63` and `startup60`
+   pass one); `ssMark` returns `ttUi` pieces. The page's start no longer hands any sink a plain string, so `tt164_t`'s test 2
+   checks only that nothing is refused there (test 3 still checks a plain string is reported). Each piece's elements and text
+   are the same as before on Chromium (compared before and after). Left after this batch: the files `htmlsinks.py --tt`
+   lists (most in `blzbox61`, `devmode59`, `devices26`, `desk54`, `acct50`, `fido61`, `tor59`).
 
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this

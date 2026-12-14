@@ -29,7 +29,7 @@ async function netFind(force){if(NET.looking)return NET.looking;if(NET.found&&!f
  NET.looking=netRd('shares/found').then(j=>{NET.found=j.servers||[];NET.t=Date.now();return NET.found},e=>{NET.found=[];throw e}).finally(()=>{NET.looking=null});return NET.looking}
 /* the sign-in box: resolves {user,pass,dom,guest,keep,ver} or null; the password box emptied when it closes */
 function netAsk(r,why){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox' role='dialog' aria-label='Connect to a share' style='min-width:360px'><h3>Connect to <span class='nl'></span></h3><div class='nw' style='color:#b91c1c;margin:0 0 8px' role='alert'></div>
+ o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Connect to a share' style='min-width:360px'><h3>Connect to <span class='nl'></span></h3><div class='nw' style='color:#b91c1c;margin:0 0 8px' role='alert'></div>
 <label style='display:block;margin:6px 0'>Name <input class='nu' autocomplete='username' style='width:100%'></label><label style='display:block;margin:6px 0'>Password <input class='np' type='password' autocomplete='current-password' style='width:100%'></label>
 <label class='ck'><input type='checkbox' class='ng'> Connect as a guest (no name or password)</label><br><label class='ck'><input type='checkbox' class='nk'> Remember the password (in your keyring)</label>
 <details style='margin:8px 0'><summary>More options</summary><label style='display:block;margin:6px 0'>Domain or workgroup <input class='nd' style='width:100%' placeholder='(usually empty)'></label><label class='ck'><input type='checkbox' class='n21'> Use SMB 2.1 (for an older server; SMB 3 is used otherwise)</label></details>
@@ -70,7 +70,7 @@ async function netServer(api,s,box){const r={server:s.name&&!/^\d+\.\d+\.\d+\.\d
   catch(e){if(e.why=='password'||e.why=='smb21'){a.pass='';a=await netAsk(Object.assign({},r,{ver:e.why=='smb21'?'2.1':r.ver}),e.message);if(!a)return;continue}a.pass='';api.say(e.message,true);return}}}
 /* the list of a server's shares: one clicked is opened with the same sign-in (its password used once more, then dropped) */
 function netPick(api,r,shares,a){const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox' role='dialog' aria-label='Shared folders'><h3>Shared folders on <span></span></h3><div class='nsl' style='display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow:auto'></div><div class='rmrow'><button class='c'>Cancel</button></div></div>`;
+ o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Shared folders'><h3>Shared folders on <span></span></h3><div class='nsl' style='display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow:auto'></div><div class='rmrow'><button class='c'>Cancel</button></div></div>`;
  o.querySelector('h3 span').textContent=r.server;const l=o.querySelector('.nsl');
  const close=()=>{a.pass='';o.remove()};
  shares.forEach(s=>{const b=document.createElement('button');b.className='owb';b.textContent='📁  '+s.name+(s.remark?' — '+s.remark:'');b.onclick=()=>{o.remove();const pw=a.pass;a.pass='';netOpen(api,Object.assign({},r,{share:s.name}),Object.assign({},a,{pass:pw}))};l.appendChild(b)});
@@ -83,7 +83,7 @@ function xNetSide(sec,item,pn,api){if(!RD||!api)return;sec('Network');item('🌐
  NET.open.forEach(s=>{const lab='\\\\'+s.server+'\\'+s.share;const d=item(s.encrypted?'🔒':'🗂️',lab,pn.remote&&pn.remote.dev=='share:'+s.id,()=>api.openRemote({dev:'share:'+s.id,root:s.path,path:s.path,label:lab,share:{id:s.id,server:s.server,share:s.share,encrypted:s.encrypted}}));d.title=lab+(s.encrypted?' (encrypted)':'')+(s.guest?' (as a guest)':s.user&&s.user!='-'?' as '+s.user:'')});
  if(!NET.t0){NET.t0=1;netOpenList().then(l=>{if(l.length)api.side?api.side():api.redraw()})}}
 /* the Network view */
-function xNetPane(pn,box,api){box.innerHTML='';const h=(t,txt)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;return e};
+function xNetPane(pn,box,api){box.replaceChildren();const h=(t,txt)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;return e};
  const wrap=h('div');wrap.className='xnet';wrap.style.cssText='padding:12px;display:flex;flex-direction:column;gap:10px';box.appendChild(wrap);
  const row=h('div');row.style.cssText='display:flex;gap:6px;align-items:center';const inp=h('input');inp.className='xna';inp.placeholder='\\\\server\\share or smb://server/share';inp.setAttribute('aria-label','A share\'s address');inp.style.flex='1';inp.spellcheck=false;
  const go=h('button','Connect');go.className='xngo';const rf=h('button','⟳ Look again');rf.className='xnrf';row.append(inp,go,rf);wrap.appendChild(row);
@@ -101,9 +101,9 @@ function xNetPane(pn,box,api){box.innerHTML='';const h=(t,txt)=>{const e=documen
      ['Remove from this list',()=>{netRecentDel(r);api.redraw()},true,{icon:'✕'}]].filter(Boolean))})}
  sec('On this network');const fl=h('div');fl.className='xnf';fl.style.cssText='display:flex;flex-direction:column;gap:6px';wrap.appendChild(fl);
  const st=h('div','Looking for computers and NAS boxes…');st.className='xempty';fl.appendChild(st);
- const show=list=>{fl.innerHTML='';if(!list.length){const e=h('div','None found. A Windows computer shows up when its network is set to private with file sharing on; a NAS box when its SMB service is on. You can also type a share\'s address above.');e.className='xempty';fl.appendChild(e);return}
+ const show=list=>{fl.replaceChildren();if(!list.length){const e=h('div','None found. A Windows computer shows up when its network is set to private with file sharing on; a NAS box when its SMB service is on. You can also type a share\'s address above.');e.className='xempty';fl.appendChild(e);return}
   const p=wrap;list.forEach(s=>{const b=card(s.how=='wsd'?'🖥️':'🗄️',s.name,(s.how=='wsd'?'Windows computer':'NAS or computer')+' · '+s.ip+(s.group?' · '+s.group:''),()=>netServer(api,s));fl.appendChild(b)});void p};
- rf.onclick=()=>{fl.innerHTML='';fl.appendChild(st);netFind(true).then(show,e=>{st.textContent='The network could not be looked at: '+e.message})};
+ rf.onclick=()=>{fl.replaceChildren();fl.appendChild(st);netFind(true).then(show,e=>{st.textContent='The network could not be looked at: '+e.message})};
  netFind(false).then(show,e=>{st.textContent='The network could not be looked at: '+e.message});
  api.say('Network: computers and NAS boxes on this network, and your shares.')}
 /* the address bar: \\server\share or smb://... */
