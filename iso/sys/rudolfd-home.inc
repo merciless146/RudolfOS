@@ -131,6 +131,7 @@ static void home_debian_rebind(void)
 	if (run("/usr/bin/rudolf-debian rebind >/dev/null 2>&1")) fprintf(stderr, "rudolfd: Debian could not be given the account's folders\n");
 }
 static void home_admit_end(const char *acct);   /* (1.6.3 Part 25, below) */
+static void fsu_drive_owner_sync(void);   /* (1.6.4 Part 20: rudolfd-fsuser.inc) */
 static void home_unbind(void)
 {
 	home_admit_end(NULL);   /* (1.6.3 Part 25: an administrator's permissions end with the session) */
@@ -615,7 +616,7 @@ static void api_home(struct req *r, const char *what, int post)
 		if (e && !strcmp(e, "1")) { if (live) unlink(GUEST_SESSION); reply_ok(r->fd, live ? "ended" : "kept until an account signs in"); return; }
 		if (!access(HOME_SESSION, F_OK)) { reply_err(r->fd, 409, "an account is signed in"); return; }
 		if (write_str(GUEST_SESSION, "guest")) { reply_err(r->fd, 500, "the guest's session could not be kept"); return; }
-		chmod(GUEST_SESSION, 0600); reply_ok(r->fd, "guest"); return;
+		chmod(GUEST_SESSION, 0600); fsu_drive_owner_sync(); reply_ok(r->fd, "guest"); return;   /* (1.6.4 Part 20) */
 	}
 	char acct[80]; { const char *a = qparam(r->query, "acct"); snprintf(acct, sizeof acct, "%s", a ? a : ""); }
 	if (!home_acct_ok(acct)) { reply_err(r->fd, 400, "bad account"); return; }
@@ -640,7 +641,7 @@ static void api_home(struct req *r, const char *what, int post)
 		if (st) { if (st == 403) health_add("vault", "an account's folder was not opened: the key did not match");
 			if (st == 409 && strstr(err, "file key was replaced")) { rk_reply_replaced(r, acct, err); return; }   /* (1.6.4 Part 8: the new key's box, for the page) */
 			reply_err(r->fd, st, err); return; }
-		if (session) fp_signed_in(acct);   /* (1.6.3 Part 2: the sign-in, with the password: a finger may unlock from now on) */
+		if (session) { fp_signed_in(acct); fsu_drive_owner_sync(); }   /* (1.6.3 Part 2: the sign-in, with the password: a finger may unlock from now on; 1.6.4 Part 20: the drives mounted for it) */
 		/* stage 4: "made" when the folder is new (the desktop then fills it from a restored backup, if it has one) */
 		{ int rt = home_root_fd(acct); if (rt >= 0) { rec_sweep(rt); close(rt); } }   /* 1.5.7: recovered items older than 7 days */
 		reply_ok(r->fd, made ? "made" : "unlocked"); return;
@@ -653,7 +654,7 @@ static void api_home(struct req *r, const char *what, int post)
 	if (!strcmp(what, "lock")) {
 		if (!post) { reply_err(r->fd, 400, "use POST"); return; }
 		home_admit_end(acct);   /* (1.6.3 Part 25: an administrator's permission ends with the folder's lock) */
-		int busy = 0, st = home_lock(acct, &busy);
+		int busy = 0, st = home_lock(acct, &busy); fsu_drive_owner_sync();   /* (1.6.4 Part 20: its internal drives closed, the others the desktop's again) */
 		if (st == 404) { reply_ok(r->fd, "not open"); return; }
 		if (st) { reply_err(r->fd, 500, "the folder could not be locked"); return; }
 		reply_ok(r->fd, busy ? "locked; some files were still open and stay readable until they are closed" : "locked"); return;

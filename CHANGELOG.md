@@ -14,6 +14,21 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A drive inside the computer (Windows' partition on a dual-boot computer, another internal disk) opens only after the
+  administrator prompt, for your sign-in alone (Part 20, item 2's rest: dual boot and other drives).** As udisks has it on other
+  Linux desktops: File Explorer asking for such a partition is answered 403 with `"prompt":"admin"` until an administrator's name
+  and password come with the request (`POST mount?dev=`, body `{"n","p"}`, checked by rudolfd; a standard account may have an
+  administrator type it in; Guest and nobody signed in never). The drives helper's new `mount-internal` mounts it for the account
+  signed in (its own Linux user from the session, never an argument): FAT, exFAT and NTFS with that user and group and umask 0077,
+  ext4 with its own owners; recorded for that sign-in, so a sign-out or another sign-in unmounts it (lazily when a file is still
+  open), and until then no other account's or sign-in's File Explorer request reaches it, by any path or a second mount of it.
+  devplug's plain `mount` refuses an internal partition (status 3). USB drives, SD cards and discs stay open to every account, no
+  prompt; the live system opens internal partitions as before. **FAT, exFAT and NTFS drives are mounted for the account signed
+  in** (its user and group, umask 0022) instead of the rudolf group with umask 0002, and mounted again at each sign-in and sign-out
+  (`drives drive-owner`, devplug `owner`; one with a file still open is left as it was). **Windows not shut down fully** (Fast
+  Startup or hibernation) opens read only and says why: `GET disks` gives each partition `internal`, `readonly`, `why` ("Windows
+  did not shut down fully: turn off Fast Startup in Windows to save here") and, for an internal one, `mine`. Test:
+  `fxdrive164_t.sh` (35 cases: rudolfd's own code, the real drives helper and devplug over a stand-in `/sys`, `mount` and `blkid`).
 - **Debian's apps reach your account's message bus again: the Claude app's upload shows Rudolf OS's own file dialog.** With an
   account signed in, your user is number 1000 inside Debian and the account's own number outside, and programs built on libdbus
   (Chromium and Electron apps such as the Claude app, Qt apps, SDL games, GameMode) signed in to the account's bus with 1000,

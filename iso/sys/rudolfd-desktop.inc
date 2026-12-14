@@ -654,6 +654,7 @@ static void api_desktop_login(struct req *r)
 	char lp[300]; dpath(lp, sizeof lp, "native-locked"); unlink(lp); free(usbhold_unlock());   /* (1.6.4 Part 13: nothing held once signed in) */
 	if (dsess_write(&s)) { explicit_bzero(&s, sizeof s); reply_err(r->fd, 500, "the session could not be kept"); return; }
 	dfail_note(1); if (strcmp(s.id, "guest")) fp_signed_in(s.id);   /* (1.6.3 Part 2) */
+	fsu_drive_owner_sync();   /* (1.6.4 Part 20: the drives mounted for the account signed in) */
 	str o = {0}; sadd(&o, "{\"ok\":true,\"id\":"); sjson(&o, s.id); sadd(&o, ",\"n\":"); sjson(&o, s.n); sadd(&o, ",\"r\":"); sjson(&o, s.r);
 	{ char wp[400]; if (strcmp(s.id, "guest") && oweb_ready(s.id, wp, sizeof wp) && owenc_get(s.id) != 0) { sadd(&o, ",\"web\":"); sjson(&o, wp); } }   /* (1.6.0 Part 22: Oracle's encrypted folder, unless the account turned it off; Native's default is on) */
 	sadd(&o, "}");
@@ -843,6 +844,7 @@ static int api_desktop(struct req *r, const char *w, int post)
 		if (!post) { reply_err(r->fd, 405, "POST"); return 1; }
 		dsess s; char p[300], lp[300]; dpath(p, sizeof p, "native-session"); dpath(lp, sizeof lp, "native-locked");
 		if (dsess_read(&s) && home_acct_ok(s.id) && strcmp(s.id, "guest")) { int busy = 0; home_lock(s.id, &busy); }
+		fsu_drive_owner_sync();   /* (1.6.4 Part 20) */
 		explicit_bzero(&s, sizeof s); unlink(p); unlink(lp); free(usbhold_unlock()); reply_ok(r->fd, "signed out"); return 1;   /* (1.6.4 Part 13: the sign-in screen holds nothing) */
 	}
 	if (!strcmp(w, "lock")) {

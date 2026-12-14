@@ -2341,6 +2341,16 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    `POST fs/release?grant=`, the session's end or 8 hours; another window asks again; the session-wide `home/admit` no longer
    opens File Explorer's requests; (c) **the real rudolfd with its confinement on** and an account signed in
    (`confine161_t.sh` 13c-13e). Tests `fsuser164_t.sh` 35/35, `confine161_t.sh` 31/31, `fssearch_t.sh` 5/5, `fsxfer161_t.sh` 15/15.
+   **Item 2's rest built (2026-12-14, track X, branch `fx164-item2-drives`): the dual-boot bullets below.** An internal partition
+   (not a USB drive, an SD card or a disc: devplug's `removable()`, rudolfd's `fsu_drive_internal`) answers `POST mount?dev=` with 403
+   `"prompt":"admin"` until an administrator's name and password come in the body (checked by rudolfd; any account signed in may
+   have an administrator type them, as udisks; Guest and nobody never; the live system as before); the drives helper's
+   `mount-internal DEV` then mounts it for the account signed in (its user found by the helper from the session), FAT, exFAT and
+   NTFS with umask 0077, for that sign-in only (`"internal":true,"owner","sess"` in devplug's record): `drives drive-owner`
+   (devplug `owner`), run by rudolfd at each sign-in, sign-out, Guest's start and its own start, unmounts it for any other sign-in
+   and mounts FAT, exFAT and NTFS drives again for whoever is signed in (umask 0022); `fsu_media_deny` keeps every other
+   sign-in's requests off it, by path and by device and inode. Windows not shut down fully: read only, and `GET disks` says why.
+   Test `fxdrive164_t.sh` 35/35. Item 2 is done.
 3. **Permissions (Claude; the page Freebuff's).** Properties › Permissions: the owner, the group, read/write/run for each,
    changed when the account may (its own files), and otherwise after an administrator prompt; never on the places item 2
    never shows.

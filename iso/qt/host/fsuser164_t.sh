@@ -37,7 +37,7 @@ for a in uAdm1:1001 uStd2:1002 uOth3:1003; do d=$R/${a%%:*}; u=${a##*:}
 	mkdir -p $d/Documents $d/.local/share/keyrings $d/.rudolf; echo secret > $d/.local/share/keyrings/login.keyring; echo key > $d/.rudolf/filekey
 	echo "notes of $u" > $d/Documents/notes.txt; chown -R $u:$u $d; chmod 0700 $d; chmod 0600 $d/Documents/notes.txt
 	mkdir -p /home/acct$u; mount --bind $d /home/acct$u; done
-# the shared folders (the desktop user's), a FAT stick as devplug mounts it now (uid 1000, gid rudolf, umask 0002)
+# the shared folders (the desktop user's), a FAT stick as devplug mounted it for 1.6.4 Part 20 item 2's core (uid 1000, gid rudolf, umask 0002; since the dual-boot follow-up, for the account signed in: fxdrive164_t.sh)
 mkdir -p /home/rudolf/Documents /home/rudolf/Pictures /home/rudolf/Downloads /home/rudolf/Games/SNES; chown -R 1000:1000 /home/rudolf; chmod 0755 /home/rudolf/Games
 echo cookie > /home/rudolf/.Xauthority; echo '{"accounts":1}' > /home/rudolf/.rudolf-ls.json
 mkdir -p /media/sdb1/sys; chown 1000:1000 /media/sdb1; chmod 0775 /media/sdb1; echo root-only > /media/sdb1/sys/rootfile; chmod 0600 /media/sdb1/sys/rootfile
