@@ -14,7 +14,13 @@
 #   devplug unsupported [json]  1.5.3: every device no driver took (PCI, USB, and known ACPI parts), one a line:
 #                            "bus|id|kind|name", or JSON (Settings > Devices > Not supported yet, system reports)
 #   devplug hwlog            1.5.3: one "hardware" line in the health log the first time Rudolf OS starts on a computer
-#   devplug mount DEV        mount a partition under /media/DEV (File Explorer)
+#   devplug mount DEV        mount a partition under /media/DEV (File Explorer); 1.6.4: an internal one (Windows', another
+#                            internal disk) is refused with status 3 on an installed system: it opens after the
+#                            administrator prompt, with mount-internal
+#   devplug mount-internal DEV UID   1.6.4 (docs/plan-1.6.4.md Part 20): an internal partition opened for the account signed
+#                            in (UID: its Linux user), after rudolfd checked the administrator's answer; for that sign-in only
+#   devplug owner            1.6.4: whoever signs in or out, each FAT, exFAT and NTFS drive mounted again for the account
+#                            signed in, and the internal partitions opened for another sign-in unmounted
 #   devplug eject DISK       unmount every partition of a disk and power it off, so it can be pulled out (1.6.4: a disc
 #                            drive's disc unmounted and its tray opened)
 #   devplug discs            1.6.4 (docs/plan-1.6.4.md Part 18): JSON of the DVD and CD drives and their discs, and why
@@ -35,7 +41,7 @@ disk_of() { case $1 in mmcblk*p[0-9]*|nvme*p[0-9]*) echo "${1%p[0-9]*}";; sd*) e
 
 # 1 when the disk is a USB drive, an SD card or otherwise removable (not the computer's own disk)
 removable() {
-	local d=/sys/block/$1
+	local d=$SYS/block/$1
 	[ "$(cat $d/removable 2>/dev/null)" = 1 ] && return 0
 	case "$(readlink -f $d/device 2>/dev/null)" in
 	*/usb*) return 0;;
@@ -60,9 +66,35 @@ rudolf_part() {
 	case "$b" in *TYPE=\"iso9660\"*|*LABEL=\"RUDOLF\ EFI\"*|*LABEL=\"RUDOLF_BOOT*) echo boot;; *LABEL=\"RUDOLFDATA\"*) echo data;; esac
 }
 
+# 1.6.4 (docs/plan-1.6.4.md Part 20, "Dual boot and other drives"): whom a drive with no Linux owners of its own (FAT, exFAT,
+# NTFS) is mounted for: the account signed in (RUN/home-session), as its own Linux user and group (the account list,
+# /persist/etc/rudolf/account-users: "ID UID", a removed account's line "-ID UID"); else the desktop's user (nobody signed in,
+# Guest, an account without a user of its own yet). session_mark: which sign-in it is (the session file's inode and time, as
+# rudolfd's home_sess_mark), so a drive opened for one sign-in is not carried into the next
+AUMAP=${RUDOLF_AUMAP:-/persist/etc/rudolf/account-users}
+drive_owner() {
+	local id u=1000 v
+	id=$(head -n1 $RUN/home-session 2>/dev/null | tr -cd 'A-Za-z0-9-' | cut -c1-64)
+	if [ -n "$id" ] && [ -r "$AUMAP" ]; then
+		v=$(awk -v a="$id" '$1==a && $2 ~ /^[0-9]+$/ && $2+0>=1001 && $2+0<=59999 {u=$2} END {print u}' "$AUMAP")
+		[ -n "$v" ] && u=$v
+	fi
+	echo $u
+}
+session_mark() { [ -s $RUN/home-session ] && stat -c '%i.%Y' $RUN/home-session 2>/dev/null; }
+# the live system (started from a stick, nothing saved): nobody's computer to protect from its own user
+is_live() { [ ! -e $RUN/persistent ]; }
+
+# mount_part PART [ro] [UID] [internal]: UID, whom a FAT, exFAT or NTFS drive is mounted for (drive_owner's when not given);
+# internal: an internal partition, opened after the administrator prompt for that account alone (umask 0077: its files that
+# account's only); a USB drive or card, the account's and readable by the others (umask 0022, as a Linux user's own files).
+# MOUNT_WHY: said when a drive asked for read and write could only be opened read only
 mount_part() {
-	local p=$1 mp=/media/$1 fs t ro=$2
-	grep -q "^/dev/$p " /proc/mounts && return 0
+	local p=$1 mp=$MEDIA/$1 fs t ro=$2 own=${3:-$(drive_owner)} um=0022
+	[ "$4" = internal ] && um=0077
+	case "$own" in ""|*[!0-9]*) return 1;; esac
+	MOUNT_WHY=
+	grep -q "^/dev/$p " $MOUNTS && return 0
 	fs=$(blkid /dev/$p 2>/dev/null | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p')
 	[ -n "$fs" ] || return 1
 	case $fs in swap|crypto_LUKS|LVM2_member|linux_raid_member|BitLocker) return 1;; esac
@@ -75,23 +107,30 @@ mount_part() {
 	if grep -q "[[:space:]]$t\$" /proc/filesystems; then t="-t $t"; else t=""; fi
 	mkdir -p $mp
 	# (1.6.4 Part 20, item 2: File Explorer's requests are done as the signed-in account's own Linux user, so a drive with no
-	#  Linux owners of its own -- FAT, exFAT, NTFS -- is mounted for the rudolf group, which every account's user is in, and
-	#  writable by it, as it was writable to every account before; ext4 and the others keep their own owners)
-	local o=; case $fs in vfat|msdos|exfat|ntfs|ntfs3) o=,uid=1000,gid=1000,umask=0002;; esac
+	#  Linux owners of its own -- FAT, exFAT, NTFS -- is mounted for that account's user and group (and mounted again for the
+	#  next account: devplug owner); ext4 and the others keep their own owners)
+	local o=; case $fs in vfat|msdos|exfat|ntfs|ntfs3) o=,uid=$own,gid=$own,umask=$um;; esac
 	if [ "$ro" = ro ]; then mount $t -o ro,nosuid,nodev,noexec$o /dev/$p $mp 2>/dev/null || { rmdir $mp; return 1; }
-	else mount $t -o rw,nosuid,nodev,noexec$o /dev/$p $mp 2>/dev/null || mount $t -o ro,nosuid,nodev,noexec$o /dev/$p $mp 2>/dev/null || { rmdir $mp; return 1; }; fi
+	else mount $t -o rw,nosuid,nodev,noexec$o /dev/$p $mp 2>/dev/null || { mount $t -o ro,nosuid,nodev,noexec$o /dev/$p $mp 2>/dev/null &&
+		case $fs in ntfs|ntfs3) MOUNT_WHY="Windows did not shut down fully: turn off Fast Startup in Windows to save here";;
+		*) MOUNT_WHY="the drive could only be opened read only";; esac; } || { rmdir $mp; return 1; }; fi
 	return 0
 }
 
+# drive_json PART [internal UID]: (1.6.4 Part 20) "internal":true, an internal partition opened for one account's sign-in
+# ("owner": its user, "sess": session_mark's); "owner", whom a FAT, exFAT or NTFS drive is mounted for; "why", MOUNT_WHY
 drive_json() {
-	local p=$1 d b fs lb sz model ro; d=$(disk_of $p)
+	local p=$1 d b fs lb sz model ro in=false own=${3:-} ss= w=; d=$(disk_of $p)
 	b=$(blkid /dev/$p 2>/dev/null)
 	fs=$(echo "$b" | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p')
 	lb=$(echo "$b" | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p' | clean)
-	sz=$(( $(cat /sys/class/block/$p/size 2>/dev/null || echo 0) * 512 ))
-	model=$( (cat /sys/block/$d/device/vendor /sys/block/$d/device/model 2>/dev/null; cat /sys/block/$d/device/name 2>/dev/null) | tr '\n' ' ' | clean)
-	ro=$(grep "^/dev/$p " /proc/mounts | awk '{print $4}' | grep -q '^ro' && echo true || echo false)
-	printf '{"t":"drive","dev":"%s","label":"%s","bytes":%s,"fs":"%s","path":"/media/%s","model":"%s","readonly":%s}' "$p" "$lb" "$sz" "$fs" "$p" "$model" "$ro"
+	sz=$(( $(cat $SYS/class/block/$p/size 2>/dev/null || echo 0) * 512 ))
+	model=$( (cat $SYS/block/$d/device/vendor $SYS/block/$d/device/model 2>/dev/null; cat $SYS/block/$d/device/name 2>/dev/null) | tr '\n' ' ' | clean)
+	ro=$(grep "^/dev/$p " $MOUNTS | awk '{print $4}' | grep -q '^ro' && echo true || echo false)
+	[ "$2" = internal ] && { in=true; ss=$(session_mark); }
+	case "$own" in ""|*[!0-9]*) own=$(drive_owner);; esac
+	[ -n "$MOUNT_WHY" ] && [ "$ro" = true ] && w=",\"why\":\"$MOUNT_WHY\""
+	printf '{"t":"drive","dev":"%s","label":"%s","bytes":%s,"fs":"%s","path":"/media/%s","model":"%s","readonly":%s,"internal":%s,"owner":%s,"sess":"%s"%s}' "$p" "$lb" "$sz" "$fs" "$p" "$model" "$ro" "$in" "$own" "$ss" "$w"
 }
 
 # one at a time for a partition (1.6.3): udev's "watch" sends a change event when a program that wrote the partition closes
@@ -522,8 +561,57 @@ mount)
 	plug_lock $p
 	system_disk $(disk_of $p) && { echo "this is Rudolf OS's own disk" >&2; exit 1; }
 	k=$(rudolf_part $p); [ "$k" = boot ] && { echo "the start-up files of another Rudolf OS are not opened" >&2; exit 1; }
+	# (1.6.4 Part 20: an internal partition -- Windows' on a dual-boot computer, another internal disk -- opens only after the
+	#  administrator prompt, which rudolfd asks, and then with mount-internal, below, for the account signed in. On the live
+	#  system, started from a stick with nothing saved, it opens as before: there is no account of this computer's to keep it from)
+	if ! removable $(disk_of $p) && ! is_live; then echo "an internal drive: it opens after the administrator prompt" >&2; exit 3; fi
 	if [ "$k" = data ]; then mount_part $p ro || { echo "could not mount $p" >&2; exit 1; }; else mount_part $p || { echo "could not mount $p" >&2; exit 1; }; fi
 	j=$(drive_json $p); [ "$k" = data ] && j=$(echo "$j" | sed 's/"label":"[^"]*"/"label":"Rudolf OS data (another Rudolf OS, read-only)"/'); echo "$j" > $RUN/drives/$p; exit 0;;
+mount-internal)
+	# (1.6.4 Part 20, "Dual boot and other drives": the drives helper, once rudolfd had the administrator's answer) an internal
+	# partition mounted for the account signed in, UID its user (the helper's, from the session): FAT, exFAT and NTFS with that
+	# user and group and umask 0077, the others with their own owners; recorded as internal for that sign-in, so devplug owner
+	# unmounts it when the account signs out or another signs in. Already open for that account: nothing to do. A USB drive or
+	# card given here is mounted as a plugged-in drive is.
+	p=$2; u=$3; case "$p" in ""|*[!a-z0-9]*) echo "bad device" >&2; exit 2;; esac
+	case "$u" in ""|*[!0-9]*) echo "bad owner" >&2; exit 2;; esac; [ "$u" -ge 1000 ] && [ "$u" -le 59999 ] || { echo "bad owner" >&2; exit 2; }
+	is_disc $p && { echo "a disc drive opens as it is" >&2; exit 2; }
+	plug_lock $p
+	system_disk $(disk_of $p) && { echo "this is Rudolf OS's own disk" >&2; exit 1; }
+	k=$(rudolf_part $p); [ "$k" = boot ] && { echo "the start-up files of another Rudolf OS are not opened" >&2; exit 1; }
+	in=internal; removable $(disk_of $p) && in=
+	if grep -q "^/dev/$p " $MOUNTS; then
+		# (open already: for this sign-in and owner, done; opened for another one, or not by devplug, never handed over)
+		[ -f $RUN/drives/$p ] && grep -q "\"owner\":$u," $RUN/drives/$p && { [ -z "$in" ] || grep -q "\"sess\":\"$(session_mark)\"" $RUN/drives/$p; } && exit 0
+		echo "the drive is open for someone else: close it there first" >&2; exit 1
+	fi
+	if [ "$k" = data ]; then mount_part $p ro $u $in || { echo "could not mount $p" >&2; exit 1; }; else mount_part $p "" $u $in || { echo "could not mount $p" >&2; exit 1; }; fi
+	j=$(drive_json $p $in $u); [ "$k" = data ] && j=$(echo "$j" | sed 's/"label":"[^"]*"/"label":"Rudolf OS data (another Rudolf OS, read-only)"/'); echo "$j" > $RUN/drives/$p; exit 0;;
+owner)
+	# (1.6.4 Part 20: rudolfd, through the drives helper, at a sign-in, a sign-out, Guest's start and its own start) each FAT,
+	# exFAT or NTFS drive mounted again for whoever is signed in now (one with a file still open is left as it was, and said);
+	# each internal partition opened for another sign-in unmounted (lazily when a file on it is still open: nothing new reaches it)
+	u=$(drive_owner); m=$(session_mark)
+	for j in $RUN/drives/*; do
+		[ -f "$j" ] || continue; p=${j##*/}
+		case "$p" in ""|*[!a-z0-9]*) continue;; esac
+		is_disc $p && continue
+		if grep -q '"internal":true' $j; then
+			grep -q "\"owner\":$u," $j && [ -n "$m" ] && grep -q "\"sess\":\"$m\"" $j && continue
+			sync; umount $MEDIA/$p 2>/dev/null || umount -l $MEDIA/$p 2>/dev/null; rmdir $MEDIA/$p 2>/dev/null
+			jj=$(cat $j); rm -f $j; event "{\"a\":\"remove\",${jj#\{}"; continue
+		fi
+		fs=$(sed -n 's/.*"fs":"\([^"]*\)".*/\1/p' $j)
+		case "$fs" in vfat|msdos|exfat|ntfs|ntfs3) ;; *) continue;; esac
+		grep -q "\"owner\":$u," $j && continue
+		grep -q "^/dev/$p $MEDIA/$p " $MOUNTS || continue
+		k=$(rudolf_part $p); ro=; [ "$k" = data ] && ro=ro   # (one opened read only because Windows did not shut down: tried again)
+		sync
+		if ! umount $MEDIA/$p 2>/dev/null; then echo "$p: a file on it is still open: left as it was" >&2; continue; fi
+		if ! mount_part $p "$ro" $u; then rmdir $MEDIA/$p 2>/dev/null; rm -f $j; continue; fi
+		jj=$(drive_json $p "" $u); [ "$k" = data ] && jj=$(echo "$jj" | sed 's/"label":"[^"]*"/"label":"Rudolf OS data (another Rudolf OS, read-only)"/'); echo "$jj" > $j
+	done
+	exit 0;;
 eject)
 	d=$2; case "$d" in ""|*[!a-z0-9]*) echo "bad device" >&2; exit 2;; esac
 	# (a disc drive: the tray opened, never the drive taken away as a USB drive is: device/delete would leave no drive

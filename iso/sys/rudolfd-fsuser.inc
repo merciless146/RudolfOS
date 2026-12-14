@@ -66,9 +66,14 @@ static int fsu_rel_in(const char *rel, const char *const *L)
 	}
 	return 0;
 }
+/* (1.6.4 Part 20, "Dual boot and other drives": an internal partition opened for another account or another sign-in, by
+   rudolfd's devplug mount-internal: /media/NAME, never reached; fsu_media_deny, below, fills it as root before each request) */
+#define FSU_MAXM 16
+static char fsu_mdeny[FSU_MAXM][300]; static int fsu_nmd;
 static int fsu_denied(const char *p)
 {
 	if (!p || *p != '/') return 1;
+	for (int i = 0; i < fsu_nmd; i++) if (fsu_under(p, fsu_mdeny[i])) return 1;
 	if (!fsu_under(p, SHARES_DIR)) for (int i = 0; FSU_DENY[i]; i++) if (fsu_under(p, FSU_DENY[i])) return 1;   /* (the shares' own mounts: only the account's, as places) */
 	char e[300];
 	snprintf(e, sizeof e, "/etc/"); if (!strncmp(p, e, strlen(e)) && fsu_rel_in(p + strlen(e), FSU_ETC_DENY)) return 1;
@@ -116,6 +121,7 @@ static void fsu_di_setup(void)
 		snprintf(e, sizeof e, "%s/etc/%s", fsu_debian, FSU_ETC_DENY[i]); fsu_di_add(fsu_D, &fsu_nD, FSU_MAXD, e); }
 	snprintf(e, sizeof e, "%s/root", fsu_debian); fsu_di_add(fsu_D, &fsu_nD, FSU_MAXD, e);
 	fsu_home_deny_add(fsu_shared_top);
+	for (int i = 0; i < fsu_nmd; i++) fsu_di_add(fsu_D, &fsu_nD, FSU_MAXD, fsu_mdeny[i]);   /* (another sign-in's internal drive, wherever it is mounted) */
 	for (int i = 0; i < fsu.nr; i++) {
 		if (fsu.r[i].home) { fsu_home_deny_add(fsu.r[i].p); fsu_di_add(fsu_S, &fsu_nS, FSU_MAXR, fsu.r[i].p); }
 		else if (fsu_under(fsu.r[i].p, SHARES_DIR)) fsu_di_add(fsu_S, &fsu_nS, FSU_MAXR, fsu.r[i].p);
@@ -351,6 +357,117 @@ static void fsu_share_group(void)
 		if ((st.st_mode & 07777) != 02775) { if (chmod(d, 02775)) {} }
 	}
 }
+/* ---- 1.6.4 (docs/plan-1.6.4.md Part 20, "Dual boot and other drives"): an internal partition (Windows' on a dual-boot computer,
+   another disk inside the computer) opens only after the administrator prompt, as udisks has it on other desktops (Windows' user
+   folders, other people's too, are on it); USB drives, SD cards, discs and network shares stay open to every account. It is
+   mounted for the account signed in (FAT, exFAT and NTFS with its own user and group, umask 0077: devplug mount-internal), for
+   that sign-in only: a sign-out or another sign-in unmounts it (devplug owner, at each), and until then File Explorer's requests
+   of any other account or sign-in never reach it (fsu_media_deny). The other drives with no Linux owners of their own are
+   mounted again for whoever signs in (devplug owner). The live system, started from a stick with nothing saved, opens internal
+   partitions as before. */
+#ifndef FSU_SYS
+#define FSU_SYS "/sys"
+#endif
+#ifndef FSU_MEDIA
+#define FSU_MEDIA "/media"
+#endif
+static char fsu_sys[256] = FSU_SYS;
+/* 1: DEV is a partition (or a whole disk) inside the computer: not a USB drive, not an SD card, not a disc; as devplug's removable() */
+static int fsu_drive_internal(const char *dev)
+{
+	if (live || !dev || !safe_word(dev, 32) || !strncmp(dev, "sr", 2)) return 0;
+	char p[600], l[PATH_MAX], disk[64]; snprintf(p, sizeof p, "%s/class/block/%s", fsu_sys, dev);
+	ssize_t n = readlink(p, l, sizeof l - 1); if (n <= 0) return 0; l[n] = 0;
+	snprintf(disk, sizeof disk, "%s", dev);
+	snprintf(p, sizeof p, "%s/class/block/%s/partition", fsu_sys, dev);
+	if (!access(p, F_OK)) { char *e = strrchr(l, '/'); if (e) { *e = 0; char *b = strrchr(l, '/'); if (b && safe_word(b + 1, 32)) snprintf(disk, sizeof disk, "%s", b + 1); } }
+	snprintf(p, sizeof p, "%s/block/%s/removable", fsu_sys, disk); char *c = slurp(p, NULL); int rm = c && c[0] == '1'; free(c);
+	if (rm) return 0;
+	char rp[PATH_MAX]; snprintf(p, sizeof p, "%s/block/%s/device", fsu_sys, disk);
+	if (realpath(p, rp)) {
+		if (strstr(rp, "/usb")) return 0;
+		if (strstr(rp, "/mmc")) { snprintf(p, sizeof p, "%s/block/%s/device/type", fsu_sys, disk); c = slurp(p, NULL); int sd = c && !strncmp(c, "SD", 2); free(c); if (sd) return 0; }
+	}
+	return 1;
+}
+/* which sign-in it is, as devplug's session_mark has it (the session file's inode and time in seconds) */
+static int fsu_drive_mark(char *o, size_t n)
+{
+	o[0] = 0; struct stat st; if (stat(HOME_SESSION, &st) || !st.st_size) return 0;
+	snprintf(o, n, "%llu.%lld", (unsigned long long)st.st_ino, (long long)st.st_mtim.tv_sec); return 1;
+}
+/* RUN/drives/DEV (devplug's record of a drive it mounted), or NULL */
+static char *fsu_drive_rec(const char *dev)
+{
+	if (!safe_word(dev, 32)) return NULL;
+	char p[200]; snprintf(p, sizeof p, RUN "/drives/%s", dev); return slurp(p, NULL);
+}
+/* an internal drive's record: opened for this sign-in, as the user fsu acts as */
+static int fsu_drive_mine(const char *rec)
+{
+	char m[200]; if (!rec || fsu.kind != 1 || *fsu.other || !fsu_drive_mark(m, sizeof m)) return 0;
+	const char *o = dj_get(rec, "owner"); char *ss = dj_str(dj_get(rec, "sess"));
+	int ok = o && (uid_t)atol(dj_ws(o)) == fsu.uid && ss && !strcmp(ss, m); free(ss); return ok;
+}
+static void fsu_media_deny(void)
+{
+	fsu_nmd = 0; DIR *d = opendir(RUN "/drives"); struct dirent *e;
+	while (d && (e = readdir(d))) {
+		if (!safe_word(e->d_name, 32)) continue;
+		char *c = fsu_drive_rec(e->d_name); const char *in = c ? dj_get(c, "internal") : NULL;
+		if (in && !strncmp(dj_ws(in), "true", 4) && !fsu_drive_mine(c) && fsu_nmd < FSU_MAXM) snprintf(fsu_mdeny[fsu_nmd++], sizeof fsu_mdeny[0], "%s/%s", FSU_MEDIA, e->d_name);
+		free(c);
+	}
+	if (d) closedir(d);
+}
+/* POST mount?dev=DEV for an internal partition, body {"n":ADMINISTRATOR,"p":PASSWORD} (or "fp:" and a finger's answer): the
+   administrator prompt, checked here (desk_admin_check: its lockout and log); an account signed in, never Guest or nobody; said
+   in the security log. Without the answer: 403 {"ok":false,"error",...,"prompt":"admin","internal":true}, so the page asks */
+static void fsu_mount_internal(struct req *r, const char *dev)
+{
+	if (strcmp(r->method, "POST")) { reply_err(r->fd, 405, "use POST"); return; }
+	char s[80]; dlz_sess(s, sizeof s);
+	if (!*s || !strcmp(s, "guest") || !home_acct_ok(s)) { reply_err(r->fd, 403, !*s ? "an internal drive opens once an account is signed in, after the administrator prompt" : "Guest cannot open a drive inside this computer"); return; }
+	char *an = NULL, *ap = NULL, why[200] = "";
+	if (r->body && r->blen && r->body[0] == '{') { an = dbody_field(r, "n"); ap = dbody_field(r, "p"); }
+	int adm = an && ap && *an && *ap ? desk_admin_check(an, ap, why, sizeof why) : -1;
+	dfree_secret(ap);
+	if (adm) {
+		free(an); str o = {0}; sadd(&o, "{\"ok\":false,\"error\":");
+		sjson(&o, adm > 0 && *why ? why : "a drive inside this computer (Windows', or another disk) opens after the administrator prompt");
+		sadd(&o, ",\"prompt\":\"admin\",\"internal\":true}"); reply(r->fd, adm == 429 ? 429 : 403, "application/json", o.b, o.n, NULL); free(o.b); return;
+	}
+	char who[64]; size_t i = 0; for (; an[i] && i < sizeof who - 1; i++) who[i] = (unsigned char)an[i] >= ' ' && an[i] != 0x7f ? an[i] : '_'; who[i] = 0; free(an);
+	const char *av[] = { "drives", "mount-internal", dev, NULL };
+	int st = root_run(av);
+	if (st) { reply_err(r->fd, st == 2 ? 403 : 500, st == 2 ? "this drive may not be opened here" : "could not mount this partition (open for someone else, or not readable)"); return; }
+	health_add("security", "the drive %s inside this computer was opened for the account %.80s, with the administrator %s's permission", dev, s, who);
+	reply_ok(r->fd, "mounted");
+}
+/* GET disks: each partition's "internal" (it asks for the administrator), and from devplug's record "readonly", "why" (Windows
+   did not shut down fully) and "mine" (an internal one opened for this sign-in) */
+static void fsu_disk_part_json(str *s, const char *dev)
+{
+	sadd(s, ",\"internal\":%s", fsu_drive_internal(dev) ? "true" : "false");
+	char *c = fsu_drive_rec(dev); if (!c) return;
+	const char *ro = dj_get(c, "readonly"); char *w = dj_str(dj_get(c, "why"));
+	sadd(s, ",\"readonly\":%s", ro && !strncmp(dj_ws(ro), "true", 4) ? "true" : "false");
+	if (w && *w) { sadd(s, ",\"why\":"); sjson(s, w); }
+	const char *in = dj_get(c, "internal");
+	if (in && !strncmp(dj_ws(in), "true", 4)) {
+		memset(&fsu, 0, sizeof fsu); char sn[80]; dlz_sess(sn, sizeof sn);
+		if (*sn && strcmp(sn, "guest") && home_acct_ok(sn)) { fsu.kind = 1; unsigned au = au_uid(sn); fsu.uid = au ? au : (uid_t)1000; }
+		sadd(s, ",\"mine\":%s", fsu_drive_mine(c) ? "true" : "false");
+	}
+	free(w); free(c);
+}
+/* a sign-in, a sign-out, Guest's start, rudolfd's start: the drives mounted again for whoever is signed in now */
+static void fsu_drive_owner_sync(void)
+{
+	if (root_home_here) return;
+	const char *av[] = { "drives", "drive-owner", NULL }; root_run(av);
+}
+
 /* everything about the request's doer and places; 0, or the status to answer with (why: what to say) */
 static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 {
@@ -362,6 +479,7 @@ static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 	char nm[32] = "";
 	if (au) { au_name(au, nm, sizeof nm); fsu.uid = au; fsu.gid = au; fsu_groups(nm, au); }
 	else fsu_desktop_user();   /* (nobody, Guest, or accounts without users of their own: the desktop's user) */
+	fsu_media_deny();   /* (1.6.4 Part 20: the internal drives opened for another sign-in) */
 	/* the paths the request names */
 	const char *ps[3] = { NULL, NULL, NULL }; int np = 0;
 	if (!strcmp(op, "copy") || !strcmp(op, "move")) { ps[np++] = qparam(r->query, "from"); ps[np++] = qparam(r->query, "to"); }

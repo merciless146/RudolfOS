@@ -818,6 +818,7 @@ static void api_net(struct req *r)
 #ifndef NATIVE_OFFER
 #define NATIVE_OFFER 0
 #endif
+static void fsu_disk_part_json(str *s, const char *dev);   /* (1.6.4 Part 20: rudolfd-fsuser.inc) */
 static void api_disks(struct req *r)
 {
 	/* (1.6.0: not the system's own device-mapper devices either, dm-N: its checked layers and encrypted folder, which the
@@ -854,6 +855,7 @@ static void api_disks(struct req *r)
 			sadd(&s, ",\"bytes\":%lld,\"fs\":", atoll(f[2]) * 512); sjson(&s, k > 3 ? f[3] : "");
 			sadd(&s, ",\"label\":"); sjson(&s, k > 4 ? f[4] : "");
 			sadd(&s, ",\"mount\":"); sjson(&s, k > 5 ? f[5] : "");
+			fsu_disk_part_json(&s, f[1]);   /* (1.6.4 Part 20: internal, opened for whom, read only and why) */
 			sadd(&s, "}");
 			fp = 0;
 		}
@@ -865,10 +867,15 @@ static void api_disks(struct req *r)
 	reply_json(r->fd, &s);
 }
 
+static int fsu_drive_internal(const char *dev);              /* (1.6.4 Part 20: rudolfd-fsuser.inc) */
+static void fsu_mount_internal(struct req *r, const char *dev);
 static void api_mount(struct req *r, int mount)
 {
 	char *dev = qparam(r->query, "dev");
 	if (!safe_word(dev, 32)) { reply_err(r->fd, 400, "bad device"); return; }
+	/* 1.6.4 (docs/plan-1.6.4.md Part 20, "Dual boot and other drives"): an internal partition (Windows', another internal disk)
+	   opens only after the administrator prompt, for the account signed in (rudolfd-fsuser.inc); USB drives, cards and discs as before */
+	if (mount && fsu_drive_internal(dev)) { fsu_mount_internal(r, dev); return; }
 	/* mounted without device files, set-user-ID or programs run from the drive (devplug: also SD cards, NTFS); 1.6.1:
 	   by the drives helper (rudolfd-root.inc), which checks the name again */
 	const char *av[] = { "drives", mount ? "mount" : "umount", dev, NULL };
@@ -5262,6 +5269,7 @@ static void dl_home_boot(void)
 	char *cur = slurp(HOME_SESSION, NULL);
 	if (cur) { trim(cur); char err[200]; if (*cur && home_name_ok(cur, strlen(cur))) home_bind(cur, err, sizeof err); else dl_store_bind(); free(cur); }
 	else dl_store_bind();
+	fsu_drive_owner_sync();   /* (1.6.4 Part 20: the drives mounted for whoever is signed in) */
 }
 /* ------------------------------------------------------------- 1.5.0: remote access (rudolf-remote, port 8443)
  * On/off (the desktop asks for an administrator's password first; /persist/etc/remote-on keeps it on after a restart),

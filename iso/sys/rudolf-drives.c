@@ -5,6 +5,9 @@
  *   drives mount DEV               a USB drive's or SD card's partition under /media/DEV (devplug mount)
  *   drives umount DEV              unmounts /media/DEV, as rudolfd did before ("sync; umount; rmdir; rm -f")
  *   drives eject DEV               every partition of the drive unmounted, the drive let go (devplug eject)
+ *   drives mount-internal DEV      1.6.4 (Part 20): an internal partition mounted for the account signed in (its user found here),
+ *                                  after rudolfd checked the administrator's answer (devplug mount-internal)
+ *   drives drive-owner             1.6.4 (Part 20): the drives mounted again for whoever is signed in now (devplug owner)
  *   drives info DISK               what Rudolf OS a stick has (mkstick.sh --info)
  *   drives install DISK [IMAGE] [--sha=HEX]           install.sh: Rudolf OS onto DISK (erased)
  *   drives install-encrypt DISK [IMAGE] [--sha=HEX]   (1.6.4 Part 4) the same, with RUDOLFDATA encrypted (install.sh --encrypt): the
@@ -581,7 +584,7 @@ static int disc_read(char **a, int n)
 
 int main(int argc, char **argv)
 {
-	if (argc < 2) { fprintf(stderr, "usage: drives mount|umount|eject|disc-open|disc-read|info|format-info|format|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|home-usage|web-mount|bring-* ...\n"); return 2; }
+	if (argc < 2) { fprintf(stderr, "usage: drives mount|mount-internal|drive-owner|umount|eject|disc-open|disc-read|info|format-info|format|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|home-usage|web-mount|bring-* ...\n"); return 2; }
 	const char *op = argv[1];
 	/* --sha=HEX, wherever it is; the other arguments in order */
 	const char *sha = NULL; char *a[9]; int n = 0;
@@ -604,6 +607,25 @@ int main(int argc, char **argv)
 			unlink(j); return 0;
 		}
 		char *s[] = { (char *)op, a[0], NULL }; return run_script("devplug", s, NULL);
+	}
+	/* 1.6.4 (docs/plan-1.6.4.md Part 20, "Dual boot and other drives"): mount-internal DEV, an internal partition (Windows', another
+	   internal disk) opened for the account signed in, once rudolfd had the administrator's answer: its Linux user is this
+	   helper's own finding (RUN/home-session's account, its line in the account list; the desktop's user, 1000, for an account
+	   without one), never an argument; nobody or Guest signed in: refused. drive-owner: the drives mounted again for whoever is
+	   signed in now (devplug owner), at each sign-in and sign-out */
+	if (!strcmp(op, "mount-internal")) {
+		if (sha || n != 1 || !rr_dev_ok(a[0], 32)) return refuse("a device name that is not one", n ? a[0] : "");
+		if (!is_block(a[0])) return gone("a device the kernel does not have");
+		char hs[PATH_MAX], id[80] = ""; snprintf(hs, sizeof hs, "%s/home-session", RUNDIR);
+		FILE *f = fopen(hs, "r"); if (f) { if (!fgets(id, sizeof id, f)) id[0] = 0; fclose(f); } id[strcspn(id, "\r\n")] = 0;
+		if (!acct_ok(id)) return refuse("an internal drive with no account signed in", a[0]);
+		int ret = 0; unsigned au = acct_uid(id, &ret); if (ret && !au) return refuse("an internal drive for a removed account", id);
+		char us[16]; snprintf(us, sizeof us, "%u", au ? au : 1000u);
+		char *s[] = { "mount-internal", a[0], us, NULL }; return run_script("devplug", s, NULL);
+	}
+	if (!strcmp(op, "drive-owner")) {
+		if (sha || n) return refuse("arguments for the drives' owner", op);
+		char *s[] = { "owner", NULL }; return run_script("devplug", s, NULL);
 	}
 	if (!strcmp(op, "disc-open")) { if (sha || n != 1) return refuse("arguments for a disc drive", op); return disc_open(a[0]); }   /* (1.6.4 Part 18) */
 	if (!strcmp(op, "disc-read")) { if (sha || n < 2 || n > 6) return refuse("arguments for a disc drive", op); return disc_read(a, n); }   /* (1.6.4 Part 18, item 4) */
