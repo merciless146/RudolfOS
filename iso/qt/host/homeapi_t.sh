@@ -95,6 +95,14 @@ o=$(t "POST home/unlock?acct=u-boss <$T/k1" "POST home/adopt?acct=u-boss&from=/h
 ok "23. adopt: a large download moves into the account's Downloads (copied across file systems, the original gone)" "$([ "$(stat -c %s $R/u-boss/Downloads/MOVIE.MP4 2>/dev/null)" = 2000000 ] && [ ! -e /home/rudolf/Downloads/.accounts/u-boss/movie.mp4 ] && echo 1)" "$o"
 o=$(t "POST home/adopt?acct=u-boss&from=/home/rudolf/Downloads/.accounts/u-kid/theirs.txt&to=Documents/x" "POST home/adopt?acct=u-boss&from=/etc/hostname&to=Documents/x" "POST home/adopt?acct=u-boss&from=/home/rudolf/Downloads/.incoming/x&to=Documents/x")
 ok "24. adopt refuses another account's download and anything outside Downloads" "$([ "$(echo "$o" | grep -c ' 400 ')" = 3 ] && [ -e /home/rudolf/Downloads/.accounts/u-kid/theirs.txt ] && echo 1)" "$o"
+# 1.6.4 Part 20, item 1 (C:\'s move into the home): keep=1 copies, the original left for the accounts whose C:\ still names it
+head -c 1500000 /dev/urandom > /home/rudolf/Downloads/.accounts/u-boss/game.zip; head -c 1600000 /dev/urandom > /home/rudolf/Downloads/SHARED.ZIP
+o=$(t "POST home/adopt?acct=u-boss&from=/home/rudolf/Downloads/.accounts/u-boss/game.zip&to=Drive C/PROGRAMS/GAME.ZIP&keep=1" "POST home/adopt?acct=u-boss&from=/home/rudolf/Downloads/SHARED.ZIP&to=Drive C/SHARED.ZIP&keep=1")
+ok "24b. adopt keep=1: copied into the folder, the same bytes, and the original still there (the account's own and the store's top)" "$(cmp -s $R/u-boss/"Drive C"/PROGRAMS/GAME.ZIP /home/rudolf/Downloads/.accounts/u-boss/game.zip && cmp -s $R/u-boss/"Drive C"/SHARED.ZIP /home/rudolf/Downloads/SHARED.ZIP && echo 1)" "$o"
+ln -s /etc/hostname /home/rudolf/Downloads/.accounts/u-boss/link.txt
+o=$(t "POST home/adopt?acct=u-boss&from=/home/rudolf/Downloads/.accounts/u-kid/theirs.txt&to=Documents/y&keep=1" "POST home/adopt?acct=u-boss&from=/etc/hostname&to=Documents/y&keep=1" "POST home/adopt?acct=u-boss&from=/home/rudolf/Downloads/.accounts/u-boss/../u-kid/theirs.txt&to=Documents/y&keep=1" "POST home/adopt?acct=u-boss&from=/home/rudolf/Downloads/.accounts/u-boss/link.txt&to=Documents/y&keep=1")
+ok "24c. keep=1 reaches nothing a move could not: another account's download, outside Downloads, .., a link (all refused, nothing copied)" "$([ "$(echo "$o" | grep -c ' 40[04] ')" = 4 ] && [ ! -e $R/u-boss/Documents/y ] && echo 1)" "$o"
+rm -f /home/rudolf/Downloads/.accounts/u-boss/link.txt /home/rudolf/Downloads/.accounts/u-boss/game.zip /home/rudolf/Downloads/SHARED.ZIP
 o=$(t "GET home/link?acct=u-boss&path=Downloads/MOVIE.MP4" "GET home/link?acct=u-boss&path=Downloads/NONE.MP4")
 id=$(echo "$o" | sed -n 1p | sed 's/.*\/dlf\/\([0-9a-f]*\).*/\1/')
 ok "25. link: a /dlf/ link holding the account and the path (walked again when used), not a resolved path" "$([ "$(cat /run/rudolf/dlf/$id 2>/dev/null)" = "home:u-boss:Downloads/MOVIE.MP4" ] && echo "$o" | sed -n 2p | grep -q ' 404 ' && echo 1)" "$o"
