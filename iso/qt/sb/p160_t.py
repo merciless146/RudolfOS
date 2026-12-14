@@ -193,7 +193,8 @@ try:
     #  keyring's prompt when the app asked: the prompt's fields took two of the typed letters and no answer went to the app (S3 to S5,
     #  and S7 to S8, red on `main` too; the screen shots of run 48675961646 show it: the saver at S2, then "New password: **" and an
     #  empty Confirm over the lock screen). A person at a locked screen cannot type into that prompt either: wake it and unlock it,
-    #  as they would, before the app is started.)
+    #  as they would, before the app is started. Every step of this path is demanded: nothing asleep, the saver going without the
+    #  lock screen, the lock screen not taking the password, each one makes awake() return False, and S2 then fails.)
     def awake():
         saver = "!!document.getElementById('saver')"; lock = "!!document.getElementById('lockov')"
         foc = "(document.activeElement||{}).className=='lkp'"
@@ -203,7 +204,9 @@ try:
             g.q.key('shift')
             if wait_for(js, f"!({saver})", 1.5, 0.5) is True: break
         if wait_for(js, lock, 2, 0.5) is not True:
-            out('awake: the saver went, no lock screen'); return True
+            out('awake: the saver went, but no lock screen came up, so no password was typed:',
+                js("JSON.stringify({saver:!!document.getElementById('saver'),locked:!!LOCKED,lockov:!!document.getElementById('lockov'),lockss:(typeof SYSC!='undefined'?!!SYSC.lockss:null)})", 20))
+            return False
         if wait_for(js, f"{lock}&&!({foc})", 2, 0.3) is True:
             js("(()=>{const p=document.querySelector('#lockov .lkp');if(p)p.focus();return 1})()", 20)
         wait_for(js, f"{lock}&&{foc}", 5, 0.3)   # its field takes the keyboard 50 ms after it is made
@@ -218,10 +221,12 @@ try:
     # (the wake path, proven: the screen saver and the lock screen are put up on purpose, so this case cannot pass without them.
     #  Run 49175802750 found nothing asleep -- `{"locked":false,"saver":false,"lockov":false}` -- and awake() returned at
     #  once, so that run did not test what it was added for; run 48675961646 had the idle saver up at this point. The saver goes
-    #  up first; a key ends it after its first 600 ms, and the lock screen follows it (saverStop and lockScreen, core25.js).)
+    #  up first; a key ends it after its first 600 ms, and the lock screen follows it, because `SYSC.lockss` is on by default and
+    #  the saver has been up for more than 3 s (saverStop and lockScreen, core25.js). If the saver goes without a lock screen,
+    #  awake() fails: the password was never typed, so this case cannot pass.)
     out('the saver, put up on purpose:', js("(()=>{try{saverStart()}catch(e){return 'ERR '+e.message};return !!document.getElementById('saver')?'saver':'none'})()", 30))
     time.sleep(6)
-    out('asleep, before the wake:', js("JSON.stringify({saver:!!document.getElementById('saver'),locked:!!LOCKED,lockov:!!document.getElementById('lockov')})", 20))
+    out('asleep, before the wake:', js("JSON.stringify({saver:!!document.getElementById('saver'),locked:!!LOCKED,lockov:!!document.getElementById('lockov'),lockss:(typeof SYSC!='undefined'?!!SYSC.lockss:null)})", 20))
     woke = awake()
     out('the wake path ran:', woke)
     h, dd = data_dir(sh)
