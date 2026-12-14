@@ -167,7 +167,9 @@ the date as a `<small>` element and sets the tray's `title`. The one-second inte
 not the cause. No single loop drives any of this: it is one timer of one second and one poll of five.
 
 **Each frame is what this VM cannot afford.** With the desktop hidden the cgroup reads 236.5 %; with every element of the
-page removed it reads 123.1 % and the page then runs at 55.9 frames a second instead of 11.4. So the frames are not
+page removed it reads 123.1 %, and a loop that asks for a frame every time is then given 55.9 frames a second instead
+of 11.4 (see "Who asks the page for frames" below: that is the speed an empty page answers, not a request from it). So
+the frames are not
 slow to request, they are slow to draw: the desktop draws in software (`--use-gl=angle --use-angle=swiftshader
 --disable-gpu-compositing`, the session's software mode), and one 1280×800 frame of wallpaper, icons and taskbar costs
 about 90 ms of the emulated CPU. The desktop produces 3.5 to 11 frames a second, and both vCPU are busy paying for them.
@@ -202,15 +204,49 @@ The rest of the desktop's cost, about 1.0 vCPU, is not the tray. Measured in ano
 | every element of the page removed (`document.body.innerHTML=''`) | 115.9 |
 | ...and its three renderers stopped | 17.6 |
 
-So the visible page — wallpaper, icons and taskbar, the tray's 33 points among them — is about 124 points, 0.62 of a
-vCPU. **The other 116 points are spent with nothing on the screen at all**: its renderers still read 98 points, 0.49 of
-a vCPU, with the page emptied. The 2026-12-11 measurement says what that is: an emptied page runs at 55.9 frames a
-second, so the compositor keeps drawing frames whose picture does not change, and in software each of those costs some
-10 ms of the emulated CPU. Stopping the GPU process while that happens changes nothing; the work is in the renderers'
-own frames, not in the card. Who asks for them is not measured yet: the next step is Chromium's frame scheduling and the
-display path (`iso/sys/rudolf-display.c`, the session's `GLFLAGS`), not the page.
+So the visible page — wallpaper, icons and taskbar, the tray's 33 points among them — reads as about 124 points, 0.62
+of a vCPU, and 116 points are left with nothing on the screen. **That reading does not repeat**: the same emptying, done
+again on 2026-12-14 with the cost split by Chromium process, took the desktop's own cgroup from 136.1 and 140.3 points
+of one vCPU to 95.2 and 89.3 — about 41 to 51 points for the page's content, not 124 — and almost all of that is the
+GPU process's drawing. The table above is the morning's and stays as it was measured; the measurement below is what
+this page stands on.
 
-Nothing in the benchmark was changed to measure any of this; the idle window and the two CPU counters stay as they were.
+**Who asks the page for frames (measured 2026-12-14).** Two questions: does anything in the page ask Chromium for a
+frame, and which of Chromium's processes pays for the frames that are drawn. One boot of the same drive, 200 s after
+`/run/rudolf/bootok`, through `cdp-eval`:
+
+- **The page's own code asks for no frame.** `requestAnimationFrame` was wrapped in the desktop page and a
+  `MutationObserver` watched its document, for 15 s: the page called `requestAnimationFrame` **0 times**,
+  `document.getAnimations()` was empty, and there was no canvas and no video. The document changed 84 times in those
+  15 s, 5.6 a second — the tray, the network button and their neighbours. After `document.body.innerHTML=''` it changed
+  **0 times in 15 s**, and again the page asked for no frames.
+- **The 55.9 frames a second of 2026-12-11 is what a loop gets when it asks for a frame every time.** With the body
+  emptied, such a loop was given **49.1 frames a second** in this boot. In an earlier boot of the same drive the same
+  loop got 5.1, and that page's `setTimeout(f,0)` came back only once a second: its frames were waiting on a busy main
+  thread. Either way it is the speed at which an empty page answers, not a request from the page.
+- **Who spends the time**, from `/proc/<pid>/stat` of every process in the desktop cgroup, with `--type=` read from its
+  command line. Two windows of 40 s each, percent of **one** vCPU, where 200 is both:
+
+| The page in the window | desktop cgroup | 4 renderers | GPU process | browser and launcher | 2 utilities |
+|---|---|---|---|---|---|
+| the desktop as it ships | 136.1, 140.3 | 66.5, 67.9 | 41.3, 44.0 | 14.4, 14.5 | 14.4, 13.9 |
+| `document.body.innerHTML=''` | 95.2, 89.3 | 58.0, 54.0 | 0.3, 0.0 | 18.6, 17.7 | 16.3, 16.4 |
+
+The GPU process draws the frames, and emptying the body stops it: its 41 to 44 points fall to nothing, and QEMU's own
+time falls with it, from 211.7 to 172.1 % of one vCPU. The renderers lose 9 and 14 points and the browser and the
+utilities gain 4 and 3, so the desktop's cost falls by 41 and 51. **So the page asks for frames only when it changes
+something, and Chromium's GPU process — its software renderer, the session's `--use-angle=swiftshader` — is what pays
+for them; with nothing on the page, nothing asks and nothing is drawn.** The 54 to 58 points that stay in the renderers
+with an empty body are the page's own timers and the calls they make into `rudolfd`, not frames.
+
+Nothing in the benchmark was changed to measure any of this; the idle window and the two CPU counters stay as they were,
+and in the windows above the only other readers are `/proc/<pid>/stat` of the guest and QEMU's own time.
+
+**How the fix was measured, and what that does not cover.** The two new functions were not tried from a release that
+holds them. This computer has no `mksquashfs`, so no layer can be rebuilt here and no drive with the fix in it can be
+made. Instead their code was taken from the worktree and loaded into the running page through `cdp-eval`, which put the
+new `clk2()` and `net31Upd()` in the page in place of the old ones. So the 33 points are the new code's, measured in a
+boot of the old release's drive; the check that a boot of a built 1.6.4 shows the same drop is still open.
 
 **The fix (1.6.4).** `clk2()` now builds the tray once and keeps its two text nodes: it writes the time node's text only
 when the string differs (once a minute), the date element only when the day changes, and its `title` and the `--bw`
