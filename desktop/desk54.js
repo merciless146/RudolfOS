@@ -53,6 +53,10 @@ function deskAdd(k){if(!USER||!APPS[k])return false;if(deskHasApp(k))return true
  else{const a=ld(DESKADD(),[]);if(!a.includes(k))svj(DESKADD(),[...a,k])}
  deskApply();notify(APPS[k].name+' is on the desktop','',{quiet:true,toast:2500});return true}
 function deskToggle(k){const d=deskIconFor(k);return d?deskRemove(d):deskAdd(k)}
+/* (1.6.4, the owner's report of 2026-12-14: an app taken off the taskbar could not be put back from its desktop icon) the menu item for
+   app k: Pin to taskbar / Unpin from taskbar, by the same pinned list and the same pinSet that the app's Properties (appprops56.js), the
+   Start menu and a window's button use: one more way to call it, never a second one */
+function deskPinItem(k){if(!USER||!k||!APPS[k]||typeof pinSet!='function')return null;const on=pinList().includes(k);return [on?'Unpin from taskbar':'Pin to taskbar',()=>pinSet(k,!pinList().includes(k))]}
 /* the menu item for app k: Add to desktop / Remove from desktop */
 function deskMenuItem(k){if(!USER||!APPS[k])return null;const on=deskHasApp(k);return [on?'Remove from desktop':'Add to desktop',()=>deskToggle(k),true,{icon:on?'➖':'🖥️'}]}
 /* Desktop icons…: every app, on the desktop or not */
@@ -77,7 +81,7 @@ function deskIconsDlg(){if(!USER)return;const W=win('Desktop icons','🖥️',38
 /* the desktop icon's menu: Remove from desktop for app shortcuts */
 {const _im=iconMenu;iconMenu=function(d,x,y){const sel=deskIcons().filter(i=>i.classList.contains('sel'));
  if(!deskRemovable(d)||!USER||(sel.length>1&&sel.includes(d)))return _im.call(this,d,x,y);
- const name=d.querySelector('span').textContent,extra=[['Open',()=>openIcon(d),true,{icon:'↗',key:'Enter'}],['Remove from desktop',()=>deskRemove(d),true,{icon:'➖',key:'Del'}],'-',['Arrange icons by name',arrangeIcons],['Desktop icons…',deskIconsDlg],'-',['Properties',()=>iconProps(d)]];
+ const name=d.querySelector('span').textContent,extra=[['Open',()=>openIcon(d),true,{icon:'↗',key:'Enter'}],['Remove from desktop',()=>deskRemove(d),true,{icon:'➖',key:'Del'}],deskPinItem(deskAppOf(d)),'-',['Arrange icons by name',arrangeIcons],['Desktop icons…',deskIconsDlg],'-',['Properties',()=>iconProps(d)]];
  if(!d.classList.contains('sel')){deskIcons().forEach(i=>i.classList.remove('sel'));d.classList.add('sel')}cmenu(x,y,extra,{title:name})}}
 /* Delete on a selected built-in app icon removes it from the desktop (files go to the Trash, as before) */
 DESK.addEventListener('keydown',e=>{if(e.key!='Delete'||!USER)return;const d=e.target.closest&&e.target.closest('#desk > .ic');if(!deskRemovable(d)||d.dataset.app)return;e.preventDefault();deskRemove(d)});

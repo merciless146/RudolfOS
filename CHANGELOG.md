@@ -14,6 +14,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **An app taken off the taskbar can be pinned back from its desktop icon (the owner, 2026-12-14).** A desktop icon's
+  right-click menu had Unpin's companion nowhere: it now has **Pin to taskbar** (or **Unpin from taskbar**) right after Remove
+  from desktop, on all three desktops, and so does the app's shortcut in File Explorer's Desktop folder. It is the same switch as
+  the app's Properties, the Start menu and a window's taskbar button, so they always agree (an open Properties follows at once),
+  the other pinned apps keep their order, and each account keeps its own taskbar. On the native desktop the start menu's items
+  now have their right-click menu too (Open, Pin to taskbar, Add to desktop, Properties…), and a Linux program's window can be
+  pinned from its title bar's menu. (desktop/desk54.js, files25.js, appprops56.js, oneapp59.js, iso/sys/rudolf-native.c;
+  iso/qt/shell2/pin164_t.js, iso/qt/webkit/pin164_ci.py, iso/qt/native/pin164_t.js.)
 - **File Explorer's "Import a folder…" and "Export selection to a folder…" work (the owner, 2026-12-14).** On the Chromium
   desktop both only showed Chromium's "Access to local files on your machine is disabled by your administrator": they asked the
   browser's folder chooser, which Rudolf OS's own policy turns off (Chromium's dialogs are kept off: on some computers they

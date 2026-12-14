@@ -2447,6 +2447,22 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
   administrator prompts); Freebuff for the pages (items 3 to 9's windows and rows), once each request is merged, with Claude's
   review.
 
+### Part 21. Small fixes from the owner's reports (the owner, 2026-12-14 on)
+Each a short item: what the owner saw, what was missing, what changed, its status and its pull request.
+1. **Pin to taskbar from a desktop icon (track P; the owner's report of 2026-12-14, two photos of the native desktop on 1.6.3).** "The
+   option to 'unpin from taskbar' does not have a companion function for 'pin to taskbar' on desktop icons, meaning if items are
+   removed from the taskbar then they cannot be placed back onto it." An app's desktop icon (every engine) and its shortcut in File
+   Explorer's Desktop folder had Open and Remove from desktop but no pin; on Native the start menu's items had no right-click menu
+   at all, and a window without a page of its own (a Linux program's) had no Pin in its menu. Now: **Pin to taskbar / Unpin from
+   taskbar after Remove from desktop**, by the account's pinned list, calling the one `pinSet` that the app's Properties' button
+   (appprops56.js, as the owner pointed out), the Start menu and a window's taskbar button call (desk54.js `deskPinItem`;
+   files25.js). Native: the desktop icon's menu gains the row and does it as the pinned button's Unpin does (`#app=do-pin`, the
+   page's `pinSet`); the start menu item's right-click menu is the page's own (oneapp59.js `__oaStartMenu`, `do-smenu`), Open done
+   by the shell; a page-less window's menu gains the row before Close. An open Properties now shows a pin made elsewhere, and after
+   another account signed in, its own account's pin. **Status (2026-12-14): built** (branch `pin164-desk`;
+   iso/qt/shell2/pin164_t.js 23/23 in Chromium, iso/qt/webkit/pin164_ci.py 26/26 on Lite, iso/qt/native/pin164_t.js 9/9 Native
+   against Chromium; `.github/workflows/pin164-check.yml`). Waiting: the owner's merge and checklist.
+
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
 needs to be done first and what can wait. Set all human-involved tasks of this plan at later stages if possible, graduated by
