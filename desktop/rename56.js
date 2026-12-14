@@ -33,8 +33,8 @@ function brUndo(items){const byDir=new Map();items.forEach(x=>{const k=pkey(x.di
  byDir.forEach(({dir,m})=>{const d=node(dir);if(!isDir(d))return;const ent=Object.entries(d);Object.keys(d).forEach(k=>delete d[k]);ent.forEach(([k,v])=>d[m.has(k)?m.get(k):k]=v);
   m.forEach((old,nv)=>{if(typeof favMoved=='function')favMoved([...dir,nv],[...dir,old])})});fsSave()}
 function brWindow(paths,applied){const W=win('Rename '+paths.length+' items','✏',640,480);W.body.style.cssText='display:flex;flex-direction:column;padding:10px;gap:8px';
- W.body.innerHTML=`<div class='rmrow' style='justify-content:flex-start;gap:12px'><label><input type='radio' name='brm' value='pattern' checked> A pattern</label><label><input type='radio' name='brm' value='replace'> Find and replace</label></div>
-<div class='brp'><label>New names <input class='bpat' value='${esc2(String(paths[0].at(-1)).replace(/\.[^.]*$/,'').replace(/\s*\d+$/,'')||'FILE')} ###' spellcheck='false' style='width:260px'></label> <label>starting at <input class='bst' type='number' value='1' min='0' style='width:70px'></label><div class='msg' style='font-size:12px'># is the number (### gives 001, 002…); each file keeps its extension.</div></div>
+ W.body.innerHTML=ttUi`<div class='rmrow' style='justify-content:flex-start;gap:12px'><label><input type='radio' name='brm' value='pattern' checked> A pattern</label><label><input type='radio' name='brm' value='replace'> Find and replace</label></div>
+<div class='brp'><label>New names <input class='bpat' value='${String(paths[0].at(-1)).replace(/\.[^.]*$/,'').replace(/\s*\d+$/,'')||'FILE'} ###' spellcheck='false' style='width:260px'></label> <label>starting at <input class='bst' type='number' value='1' min='0' style='width:70px'></label><div class='msg' style='font-size:12px'># is the number (### gives 001, 002…); each file keeps its extension.</div></div>
 <div class='brr' hidden><label>Find <input class='bf' spellcheck='false'></label> <label>Replace with <input class='br' spellcheck='false'></label></div>
 <div style='flex:1;overflow:auto;border:1px solid #0002'><table class='tmt brt' style='width:100%'><thead><tr><th>Now</th><th>Becomes</th></tr></thead><tbody></tbody></table></div>
 <div class='msg bre' role='status'></div><div class='rmrow'><button class='bc'>Cancel</button><button class='pri ba'>Rename</button></div>`;
@@ -42,7 +42,7 @@ function brWindow(paths,applied){const W=win('Rename '+paths.length+' items','�
  const mode=()=>W.body.querySelector("input[name='brm']:checked").value;
  const upd=()=>{q('.brp').hidden=mode()!='pattern';q('.brr').hidden=mode()!='replace';
   plan=brPlan(paths,{mode:mode(),pattern:q('.bpat').value,start:q('.bst').value,find:q('.bf').value,repl:q('.br').value});
-  const tb=q('.brt tbody');tb.innerHTML='';plan.forEach(x=>{const r=tb.insertRow();r.insertCell().textContent=x.old;const c=r.insertCell();c.textContent=x.nv;if(x.err){c.style.color='#b91c1c';c.title=x.err;r.classList.add('brerr')}});
+  const tb=q('.brt tbody');tb.replaceChildren();plan.forEach(x=>{const r=tb.insertRow();r.insertCell().textContent=x.old;const c=r.insertCell();c.textContent=x.nv;if(x.err){c.style.color='#b91c1c';c.title=x.err;r.classList.add('brerr')}});
   const bad=plan.filter(x=>x.err),same=plan.every(x=>x.nv==x.old);q('.ba').disabled=!!bad.length||same;
   q('.bre').textContent=bad.length?bad[0].err+(bad.length>1?' (and '+(bad.length-1)+' more in red)':''):same?'Nothing would change.':''};
  W.body.querySelectorAll('input').forEach(i=>i.oninput=i.onchange=upd);
@@ -62,15 +62,15 @@ async function dupFind(root,prog){const files=[];const walk=(nd,p)=>{for(const k
  const groups=[...byHash.values()].filter(l=>l.length>1).map(l=>l.sort((a,b)=>b.m-a.m)).sort((a,b)=>b[0].size*(b.length-1)-a[0].size*(a.length-1));
  return{groups,skipped,files:files.length}}
 async function dupWindow(root){const W=win('Duplicate files','🧬',700,520);W.body.style.cssText='display:flex;flex-direction:column;padding:10px;gap:8px';
- W.body.innerHTML=`<div class='msg dps'>Looking for duplicates in ${esc2(root.join('\\\\'))}…</div><div class='dpl' style='flex:1;overflow:auto'></div><div class='rmrow'><button class='dpc'>Close</button><button class='pri dpt' disabled>Move the others to the Trash</button></div>`;
+ W.body.innerHTML=ttUi`<div class='msg dps'>Looking for duplicates in ${root.join('\\\\')}…</div><div class='dpl' style='flex:1;overflow:auto'></div><div class='rmrow'><button class='dpc'>Close</button><button class='pri dpt' disabled>Move the others to the Trash</button></div>`;
  const q=s=>W.body.querySelector(s);q('.dpc').onclick=()=>W.close();
  const res=await dupFind(root,(i,n)=>{if(W.el.isConnected)q('.dps').textContent=`Comparing ${i} of ${n} files of the same size…`});if(!W.el.isConnected)return W;
  const L=q('.dpl');const sel=new Set();const wasted=res.groups.reduce((a,g)=>a+g[0].size*(g.length-1),0);
  q('.dps').textContent=res.groups.length?`${res.groups.length} group${res.groups.length==1?'':'s'} of identical files; ${fmtB(wasted)} could be freed. The newest of each is kept unless you choose otherwise; the others are ticked to go to the Trash.`:'No duplicates found among '+res.files+' files.';
  if(res.skipped)q('.dps').textContent+=` (${res.skipped} file${res.skipped==1?'':'s'} could not be compared.)`;
- res.groups.forEach((g,gi)=>{const box=document.createElement('fieldset');box.style.cssText='margin:0 0 8px;border:1px solid #0002';box.innerHTML=`<legend>${fmtB(g[0].size)} × ${g.length}</legend>`;
+ res.groups.forEach((g,gi)=>{const box=document.createElement('fieldset');box.style.cssText='margin:0 0 8px;border:1px solid #0002';box.innerHTML=ttUi`<legend>${fmtB(g[0].size)} × ${g.length}</legend>`;
   g.forEach((f,i)=>{const l=document.createElement('label');l.style.cssText='display:flex;gap:8px;align-items:center;padding:2px 0';const k=pkey(f.p);if(i>0)sel.add(k);
-   l.innerHTML=`<input type='checkbox' ${i>0?'checked':''}><span style='flex:1'></span><small></small><em style='font-size:11px;opacity:.7'></em>`;l.querySelector('span').textContent=f.p.join('\\\\');
+   l.innerHTML=ttUi`<input type='checkbox' ${i>0?ttUi`checked`:''}><span style='flex:1'></span><small></small><em style='font-size:11px;opacity:.7'></em>`;l.querySelector('span').textContent=f.p.join('\\\\');
    l.querySelector('small').textContent=f.m?new Date(f.m).toLocaleString():'';l.querySelector('em').textContent=i==0?'newest: keep':'';
    const cb=l.querySelector('input');cb.setAttribute('aria-label','Move '+f.p.at(-1)+' to the Trash');cb.onchange=()=>{cb.checked?sel.add(k):sel.delete(k);
     /* never every copy of a group */

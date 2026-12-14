@@ -23,7 +23,6 @@ const RF_MIME = {png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: '
   pdf: 'application/pdf', zip: 'application/zip'};
 const rfExt = n => (/\.([^.]+)$/.exec(n) || [, ''])[1].toLowerCase();
 const rfMime = n => RF_MIME[rfExt(n)] || 'application/octet-stream';
-const rfEsc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const rfSize = b => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1073741824).toFixed(2) + ' GB';
 /* the largest file read into the page at once. 1.6.1 (the owner, 2026-11-20: "add the ability for the limit to follow the
    computer's memory"): a chosen file is held in the page two to three times over while it is handed to the app, and on
@@ -53,12 +52,12 @@ function rfPick(input) {
   rfMaxNow();   /* (1.6.1: the limit for this computer's memory, as it is now) */
   const multi = input.multiple, accept = input.accept || '';
   const o = document.createElement('div'); o.className = 'rmodal rfpick';
-  o.innerHTML = `<div class='rmbox' role='dialog' aria-modal='true' aria-label='Choose ${multi ? 'files' : 'a file'}' style='width:min(680px,calc(94*var(--vw1,1vw)));max-width:none;box-sizing:border-box;max-height:calc(100*var(--vh1,1vh) - 12px);overflow:auto;display:flex;flex-direction:column;gap:8px'>
+  o.innerHTML = ttUi`<div class='rmbox' role='dialog' aria-modal='true' aria-label='Choose ${multi ? 'files' : 'a file'}' style='width:min(680px,calc(94*var(--vw1,1vw)));max-width:none;box-sizing:border-box;max-height:calc(100*var(--vh1,1vh) - 12px);overflow:auto;display:flex;flex-direction:column;gap:8px'>
     <h3 style='margin:0'>Choose ${multi ? 'files' : 'a file'}</h3>
     <div class='rfplaces' style='display:flex;flex-wrap:wrap;gap:4px'></div>
     <div style='display:flex;gap:6px;align-items:center'><button class='rfup' title='Up one folder' aria-label='Up one folder'>⬆</button><input class='rfpath' readonly aria-label='Folder' style='flex:1'></div>
-    <div class='rflist' role='listbox' ${multi ? "aria-multiselectable='true'" : ''} tabindex='0' style='height:min(340px,calc(50*var(--vh1,1vh)));overflow:auto;border:1px solid var(--bd,#ccc);background:var(--wbg,#fff)'></div>
-    <label style='font-size:12px'><input type='checkbox' class='rfall'> Show all files${accept ? ' (not only ' + rfEsc(accept.replace(/,/g, ', ')) + ')' : ''}</label>
+    <div class='rflist' role='listbox' ${multi ? ttUi`aria-multiselectable='true'` : ''} tabindex='0' style='height:min(340px,calc(50*var(--vh1,1vh)));overflow:auto;border:1px solid var(--bd,#ccc);background:var(--wbg,#fff)'></div>
+    <label style='font-size:12px'><input type='checkbox' class='rfall'> Show all files${accept ? ' (not only ' + accept.replace(/,/g, ', ') + ')' : ''}</label>
     <div class='rmmsg rfmsg' aria-live='polite'></div>
     <div class='rmrow'><button class='rfcancel'>Cancel</button><button class='rfok pri' disabled>Open</button></div></div>`;
   document.body.appendChild(o);
@@ -95,15 +94,15 @@ function rfPick(input) {
     } catch (e) { done = false; q('.rfok').disabled = false; q('.rfmsg').textContent = e.message }
   };
   const draw = () => {
-    q('.rfpath').value = cur; L.innerHTML = '';
+    q('.rfpath').value = cur; L.replaceChildren();
     const all = q('.rfall').checked;
     const shown = items.filter(i => i.dir || all || rfAccepts(accept, i.name)).sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name));
-    if (!shown.length) L.innerHTML = `<div class='msg' style='padding:8px'>${items.length ? 'No matching files here.' : 'This folder is empty.'}</div>`;
+    if (!shown.length) L.innerHTML = ttUi`<div class='msg' style='padding:8px'>${items.length ? 'No matching files here.' : 'This folder is empty.'}</div>`;
     shown.forEach(i => {
       const p = cur + '/' + i.name, r = document.createElement('div');
       r.className = 'pkr'; r.tabIndex = -1; r.setAttribute('role', 'option');
       r.style.cssText = 'display:flex;gap:8px;padding:3px 6px;cursor:default';
-      r.innerHTML = `<span style='flex:1'>${i.dir ? '📁' : '📄'} ${rfEsc(i.name)}</span><small>${i.dir ? '' : rfSize(i.size)}</small>`;
+      r.innerHTML = ttUi`<span style='flex:1'>${i.dir ? '📁' : '📄'} ${i.name}</span><small>${i.dir ? '' : rfSize(i.size)}</small>`;
       const on = sel.has(p); r.setAttribute('aria-selected', on); if (on) r.style.background = 'var(--sel,#cce4ff)';
       r.onclick = e => {
         if (i.dir) return;
@@ -117,7 +116,7 @@ function rfPick(input) {
     q('.rfok').disabled = !sel.size;
   };
   const show = async p => {
-    cur = p; sel.clear(); items = []; q('.rfmsg').textContent = ''; L.innerHTML = "<div class='msg' style='padding:8px'>Reading…</div>";
+    cur = p; sel.clear(); items = []; q('.rfmsg').textContent = ''; L.innerHTML = ttUi`<div class='msg' style='padding:8px'>Reading…</div>`;
     try { items = (await rd('fs/list?path=' + encodeURIComponent(p))).items } catch (e) { q('.rfmsg').textContent = e.message }
     draw();
   };

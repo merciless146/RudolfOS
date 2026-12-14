@@ -13,7 +13,6 @@
 const EXW_WINS = [];
 /* (each Oracle window says what it is once, to oraclosed61.js: kept here too, so ☰ knows a private or Tor window's tabs) */
 if (typeof oraClosed == 'function') { const _oc = oraClosed; oraClosed = function (c) { try { EXW_WINS.push(c); for (let i = EXW_WINS.length - 1; i >= 0; i--) { const w = EXW_WINS[i].W; if (w && w.el && !w.el.isConnected) EXW_WINS.splice(i, 1) } } catch (e) {} return _oc.apply(this, arguments) } }
-const exwEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const EXW_STORE = 'https://chromewebstore.google.com/category/extensions';
 const exwStore = id => 'https://chromewebstore.google.com/detail/' + id;
 const exwTorPage = () => typeof torWin == 'function' && torWin();
@@ -39,7 +38,7 @@ const EXW_WORDS = 'Extensions only run in a Chromium window opened from Oracle (
 /* the reminder: what it says, and the two ways on */
 async function exwRemind(o) {
   o = o || {}; const can = typeof USER != 'undefined' && USER && USER.r != 'guest' && !o.tor && !exwTorPage();
-  const v = await sysuDlg('Extensions', `<p class='msg exwmsg'>${EXW_WORDS}</p>${can ? '' : `<p class='msg'>${o.tor || exwTorPage() ? 'A Tor window never opens one: extensions can give away who you are.' : 'Guest has none: extensions are for accounts.'}</p>`}`,
+  const v = await sysuDlg('Extensions', ttUi`<p class='msg exwmsg'>${EXW_WORDS}</p>${can ? '' : ttUi`<p class='msg'>${o.tor || exwTorPage() ? 'A Tor window never opens one: extensions can give away who you are.' : 'Guest has none: extensions are for accounts.'}</p>`}`,
     (can ? [['Open in a Chromium window', 'open', 1]] : []).concat([['Learn more', 'learn'], ['Close', 0]]));
   if (v == 'open') extwinOpen(o.url || EXW_STORE, {priv: o.priv});
   else if (v == 'learn' && typeof browser == 'function') browser('about:safety#extensions-desktop');
@@ -61,15 +60,15 @@ async function exwRemind(o) {
 /* ---- Settings › Oracle › Extensions */
 async function exwSection(box) {
   if (typeof RD == 'undefined' || !RD || typeof USER == 'undefined' || !USER) return;
-  box.innerHTML = `<h4 class='sh4'>Extensions</h4><p class='msg exwmsg'>${EXW_WORDS} There they never reach this computer's own services or the desktop's pages, never run in Tor windows, and run in incognito windows only if you allow them there (about:safety says why).</p><div class='exwl'></div>`;
+  box.innerHTML = ttUi`<h4 class='sh4'>Extensions</h4><p class='msg exwmsg'>${EXW_WORDS} There they never reach this computer's own services or the desktop's pages, never run in Tor windows, and run in incognito windows only if you allow them there (about:safety says why).</p><div class='exwl'></div>`;
   const l = box.querySelector('.exwl');
-  if (USER.r == 'guest') { l.innerHTML = `<p class='msg'>Guest has no Chromium window: extensions are for accounts.</p>`; return }
-  let s = null; try { s = await rd('oracle/ext?acct=' + encodeURIComponent(USER.id)) } catch (e) { l.innerHTML = `<p class='msg'></p>`; l.firstChild.textContent = 'The extensions could not be read: ' + e.message; return }
+  if (USER.r == 'guest') { l.innerHTML = ttUi`<p class='msg'>Guest has no Chromium window: extensions are for accounts.</p>`; return }
+  let s = null; try { s = await rd('oracle/ext?acct=' + encodeURIComponent(USER.id)) } catch (e) { l.innerHTML = ttUi`<p class='msg'></p>`; l.firstChild.textContent = 'The extensions could not be read: ' + e.message; return }
   if (!box.isConnected) return;
   const kpxw = v => v.id == 'oboonakemofpalcgghocfoadofidjkkk' ? (s.keepassxc ? ' KeePassXC is installed: they talk directly.' : ' It needs the KeePassXC app (Apps › Flathub).') : '';
-  const rows = (s.vetted || []).map((v, i) => `<div class='r2 exwr'><label>${exwEsc(v.name)}</label><div><div class='rmrow' style='justify-content:flex-start'><button class='exwg' data-i='${i}'>${v.installed ? 'Manage' : 'Get'}</button></div><div class='msg'>${exwEsc(v.kind)}${v.installed ? ', in your Chromium window' : ''}. ${exwEsc(v.what)} About ${exwEsc(v.mb)} MB of memory while it runs.${kpxw(v)}</div></div></div>`).join('');
+  const rows = (s.vetted || []).map((v, i) => ttUi`<div class='r2 exwr'><label>${v.name}</label><div><div class='rmrow' style='justify-content:flex-start'><button class='exwg' data-i='${i}'>${v.installed ? 'Manage' : 'Get'}</button></div><div class='msg'>${v.kind}${v.installed ? ', in your Chromium window' : ''}. ${v.what} About ${v.mb} MB of memory while it runs.${kpxw(v)}</div></div></div>`);
   const adm = typeof isAdmin == 'function' && isAdmin();
-  l.innerHTML = rows + `<div class='r2'><label>Any extension</label><div><label class='ck'><input type='checkbox' class='exwany'${s.any ? ' checked' : ''}${adm ? '' : ' disabled'}> Allow any extension from the Chrome Web Store</label><div class='msg'>${s.any ? 'On: any extension can be added in a Chromium window opened from Oracle, on every account of this computer; each still never reaches this computer\'s own services.' : 'Off: only the extensions above can be added.'}${adm ? '' : ' Only an administrator can change this.'}</div></div></div>
+  l.innerHTML = ttUi`${rows}<div class='r2'><label>Any extension</label><div><label class='ck'><input type='checkbox' class='exwany'${s.any ? ' checked' : ''}${adm ? '' : ' disabled'}> Allow any extension from the Chrome Web Store</label><div class='msg'>${s.any ? 'On: any extension can be added in a Chromium window opened from Oracle, on every account of this computer; each still never reaches this computer\'s own services.' : 'Off: only the extensions above can be added.'}${adm ? '' : ' Only an administrator can change this.'}</div></div></div>
 <div class='rmrow' style='justify-content:flex-start'><button class='exwo'>Open a Chromium window</button></div>`;
   l.querySelectorAll('.exwg').forEach(b => b.onclick = () => { const v = s.vetted[+b.dataset.i]; extwinOpen(v.installed ? 'chrome://extensions/?id=' + v.id : exwStore(v.id)) });
   l.querySelector('.exwo').onclick = () => extwinOpen(EXW_STORE);

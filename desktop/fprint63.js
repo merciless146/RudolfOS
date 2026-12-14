@@ -38,7 +38,7 @@ async function fpEnroll(o,done){const st=await fpStatus(o.id);const have=new Set
  const left=FP_FINGERS.filter(x=>!have.has(x[0]));if(!left.length){notify('Fingerprints','Every finger is added already.',{app:'Settings'});return false}
  const c=await fpCred(o,'Add a fingerprint');if(!c)return false;
  const d=document.createElement('div');d.className='rmodal fpdlg';
- d.innerHTML="<div class='rmbox' role='dialog' aria-modal='true' aria-labelledby='fpt' style='max-width:420px;text-align:center'><h3 id='fpt'>Add a fingerprint</h3><div class='r2' style='text-align:left'><label>Finger</label><select class='fpf'></select></div><div class='fpic' aria-hidden='true' style='font-size:42px;margin:6px 0'>☝️</div><p class='msg fpm' aria-live='polite'></p><div class='fpbar' style='height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden'><div class='fpbv' style='height:100%;width:0;background:#16a34a'></div></div><div class='rmrow'><button class='n'>Cancel</button><button class='y pri'>Start</button></div></div>";
+ d.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-modal='true' aria-labelledby='fpt' style='max-width:420px;text-align:center'><h3 id='fpt'>Add a fingerprint</h3><div class='r2' style='text-align:left'><label>Finger</label><select class='fpf'></select></div><div class='fpic' aria-hidden='true' style='font-size:42px;margin:6px 0'>☝️</div><p class='msg fpm' aria-live='polite'></p><div class='fpbar' style='height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden'><div class='fpbv' style='height:100%;width:0;background:#16a34a'></div></div><div class='rmrow'><button class='n'>Cancel</button><button class='y pri'>Start</button></div></div>`;
  const q=s=>d.querySelector(s),sel=q('.fpf');left.forEach(([v,t])=>{const op=document.createElement('option');op.value=v;op.textContent=t;sel.appendChild(op)});
  q('.fpm').textContent=o===USER?'Choose a finger, then press Start and put it on the reader.':`${o.n} chooses a finger, presses Start and puts it on the reader.`;
  document.body.appendChild(d);setTimeout(()=>q('.y').focus(),30);
@@ -65,17 +65,17 @@ async function fpDraw(o,box){const q=s=>box.querySelector(s);const st=await fpSt
  q('.fpw').textContent=can&&!st.open?(o===USER?'':`${o.n}’s files are not open: ${o.n} adds fingerprints when signed in.`):'';
  const ra=q('.fpra');if(ra)ra.style.display=(st.fingers||[]).length>1?'':'none';return st}
 function fpBox(o){const box=document.createElement('div');box.className='fprow';
- box.innerHTML="<span class='fps'></span><div class='fpl'></div><button class='fpa'>Add a fingerprint…</button> <button class='fpra' style='display:none'>Remove all</button><div class='msg fpw'></div>";
+ box.innerHTML=ttUi`<span class='fps'></span><div class='fpl'></div><button class='fpa'>Add a fingerprint…</button> <button class='fpra' style='display:none'>Remove all</button><div class='msg fpw'></div>`;
  box.querySelector('.fpa').onclick=async()=>{if(await fpEnroll(o))fpDraw(o,box)};
  box.querySelector('.fpra').onclick=async()=>{if(await fpRemove(o,null))fpDraw(o,box)};return box}
 /* an administrator's Fingerprints… for another account */
 function fpOther(o){const d=document.createElement('div');d.className='rmodal fpother';
- d.innerHTML="<div class='rmbox' role='dialog' aria-modal='true' aria-labelledby='fpot' style='max-width:480px'><h3 id='fpot'></h3><div class='fpbox'></div><div class='rmrow'><button class='n pri'>Close</button></div></div>";
+ d.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-modal='true' aria-labelledby='fpot' style='max-width:480px'><h3 id='fpot'></h3><div class='fpbox'></div><div class='rmrow'><button class='n pri'>Close</button></div></div>`;
  d.querySelector('#fpot').textContent='☝️ Fingerprints of '+o.n;const box=fpBox(o);d.querySelector('.fpbox').appendChild(box);
  d.querySelector('.n').onclick=()=>d.remove();d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')d.remove()});
  document.body.appendChild(d);fpDraw(o,box)}
 function fpRow(c){const row=document.createElement('div');row.className='r2 fpsec';
- row.innerHTML="<label>Fingerprints</label><div class='fpme'></div>";const box=fpBox(USER);row.querySelector('.fpme').appendChild(box);
+ row.innerHTML=ttUi`<label>Fingerprints</label><div class='fpme'></div>`;const box=fpBox(USER);row.querySelector('.fpme').appendChild(box);
  if(isAdmin()){const others=ACCTS.filter(o=>o!==USER&&o.r!='guest');if(others.length){const l=document.createElement('label');l.textContent='Other accounts’ fingerprints';
   const w=document.createElement('div');w.className='fpo';others.forEach(o=>{const b=document.createElement('button');b.textContent=o.n+'…';b.title='Fingerprints of '+o.n;b.onclick=()=>fpOther(o);w.appendChild(b);w.appendChild(document.createTextNode(' '))});
   row.appendChild(l);row.appendChild(w)}}

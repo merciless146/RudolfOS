@@ -84,7 +84,9 @@ const PROBE = async () => {
   const a0 = await p.evaluate(() => ({on: TT.on, why: TT.why}));
   ok('1. the desktop page starts with Trusted Types reported: its three policies made (TT.on), no policy refused', up && a0.on && !a0.why && !tt().some(r => /^trusted-types/.test(r['effective-directive'])), {a0, r: tt().map(brief).slice(0, 5)});
   const startN = tt().length;
-  ok('2. ...and what the page does as it starts is reported, not refused (the places item 2 converts)', startN > 0 && !errs.some(e => /TrustedHTML|Trusted Type/i.test(e)), {startN, errs: errs.slice(0, 3)});
+  /* (1.6.4 Part 1 item 2, tt164-conv-9: the page's start has no unconverted place left, so startN is 0 now; that a plain string is
+     reported and not refused is test 3's) */
+  ok('2. ...and nothing the page does as it starts is refused (any place item 2 has not converted yet is only reported)', !errs.some(e => /TrustedHTML|Trusted Type/i.test(e)), {startN, errs: errs.slice(0, 3)});
   reps.length = 0;
   const a3 = await p.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<b>plain</b>'; let made = 0; try { trustedTypes.createPolicy('evil', {createHTML: s => s}); made = 1 } catch (e) {} return {html: d.innerHTML, made} });
   await p.waitForTimeout(500);

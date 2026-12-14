@@ -6,7 +6,6 @@
    - sent to a network printer that speaks IPP Everywhere / AirPrint (rudolf-print; no CUPS, no drivers):
      as the PDF when the printer takes PDF, otherwise as PWG or Apple raster rendered here with pdf.js. */
 const PR_MEDIA={Letter:'na_letter_8.5x11in',A4:'iso_a4_210x297mm',Legal:'na_legal_8.5x14in',A5:'iso_a5_148x210mm',Executive:'na_executive_7.25x10.5in'};
-const prEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let PR_FOUND=null,PR_FINDING=null;
 function prSaved(){return Array.isArray(S.printers)?S.printers:[]}
 function prRemember(p){const l=prSaved().filter(x=>x.uri!=p.uri);l.unshift({name:p.name,uri:p.uri});S.printers=l.slice(0,12);if(typeof SC=='object'&&SC)SC.printers=S.printers.slice();persistS()}
@@ -82,24 +81,24 @@ async function pdfPrint(W,doc,name,say){if(!doc){say&&say('Open a PDF to print i
 async function prDialog(W,html,o){
  const PNOTE=o.pdf?'(the PDF\'s own)':'(File › Page setup)';
  const ov=document.createElement('div');ov.className='rmodal';const title=String(o.title||'Document').replace(/\.[^.]*$/,'');
- ov.innerHTML=`<div class='rmbox prdlg' role='dialog' aria-label='Print'><h3>Print</h3><div class='prgrid'><div class='prprev' aria-label='Preview'><div class='msg'>Preparing the preview…</div></div>
+ ov.innerHTML=ttUi`<div class='rmbox prdlg' role='dialog' aria-label='Print'><h3>Print</h3><div class='prgrid'><div class='prprev' aria-label='Preview'><div class='msg'>Preparing the preview…</div></div>
 <div class='propts'><label>Printer</label><select class='pdst'><option value='pdf'>Save as PDF</option></select>
 <div class='msg pst'></div>
 <label>Pages</label><div><label class='ck'><input type='radio' name='prp' class='pall' checked> All</label> <label class='ck'><input type='radio' name='prp' class='prng'> Pages</label> <input type='number' class='pfrom' min='1' value='1' style='width:52px'> – <input type='number' class='pto' min='1' value='1' style='width:52px'></div>
 <label>Copies</label><div><input type='number' class='pcop' min='1' max='99' value='1' style='width:60px'></div>
 <label>Color</label><div><select class='pcol'><option value='color'>Color</option><option value='monochrome'>Black and white</option></select></div>
 <label>Two-sided</label><div><select class='psid'><option value='one-sided'>Off</option><option value='two-sided-long-edge'>Flip on long edge</option><option value='two-sided-short-edge'>Flip on short edge</option></select></div>
-<label>Paper</label><div class='ppap'>${o.size||!o.pdf?prEsc(o.size||'Letter')+(o.land?' landscape':''):'As in the PDF'} <span class='msg'>${PNOTE}</span></div></div></div>
+<label>Paper</label><div class='ppap'>${o.size||!o.pdf?(o.size||'Letter')+(o.land?' landscape':''):'As in the PDF'} <span class='msg'>${PNOTE}</span></div></div></div>
 <div class='msg pmsg' aria-live='polite'></div><div class='rmrow'><button class='pfind' title='Search the network again'>Find printers</button><span style='flex:1'></span><button class='pcan'>Cancel</button><button class='pgo pri' disabled>Save…</button></div></div>`;
  document.body.appendChild(ov);const q=s=>ov.querySelector(s),msg=t=>q('.pmsg').textContent=t||'';
  let pdf=null,pages=0,info=null,busy=false;const infos={};
  const close=()=>{ov.remove();document.removeEventListener('keydown',key,true)};const key=e=>{if(e.key=='Escape'&&!busy&&ov.contains(document.activeElement)){e.preventDefault();close()}};document.addEventListener('keydown',key,true);
  q('.pcan').onclick=()=>{if(!busy)close()};
  /* printers */
- const fillDst=()=>{const sel=q('.pdst'),cur=sel.value,seen=new Set(['pdf']);let h=`<option value='pdf'>Save as PDF</option>`;
-  const add=(p,tag)=>{if(seen.has(p.uri))return;seen.add(p.uri);infos[p.uri]=infos[p.uri]||{name:p.name};h+=`<option value='${prEsc(p.uri)}'>${prEsc(p.name)}${tag?' — '+tag:''}${p.location?' ('+prEsc(p.location)+')':''}</option>`};
+ const fillDst=()=>{const sel=q('.pdst'),cur=sel.value,seen=new Set(['pdf']);const h=[ttUi`<option value='pdf'>Save as PDF</option>`];
+  const add=(p,tag)=>{if(seen.has(p.uri))return;seen.add(p.uri);infos[p.uri]=infos[p.uri]||{name:p.name};h.push(ttUi`<option value='${p.uri}'>${p.name}${tag?' — '+tag:''}${p.location?' ('+p.location+')':''}</option>`)};
   prSaved().forEach(p=>add(p,(PR_FOUND||[]).some(f=>f.uri==p.uri)||!PR_FOUND?'':'not found now'));(PR_FOUND||[]).forEach(p=>add(p,''));
-  h+=`<option value='add'>Add a printer by address…</option>`;sel.innerHTML=h;sel.value=seen.has(cur)?cur:(seen.has(S.printLast)?S.printLast:'pdf')};
+  h.push(ttUi`<option value='add'>Add a printer by address…</option>`);sel.innerHTML=ttUi`${h}`;sel.value=seen.has(cur)?cur:(seen.has(S.printLast)?S.printLast:'pdf')};
  const find=async force=>{q('.pfind').disabled=true;q('.pst').textContent='Looking for printers on the network…';await prFind(force);q('.pfind').disabled=false;fillDst();await pick()};
  q('.pfind').onclick=()=>find(true);
  const opts=on=>['.pcop','.pcol','.psid','.prng','.pfrom','.pto'].forEach(s=>q(s).disabled=!on);
@@ -121,12 +120,12 @@ async function prDialog(W,html,o){
  /* preview */
  /* (1.5.9) a PDF already (the PDF Viewer's) is printed as it is; a document page is made into a PDF first */
  try{if(o.pdf)pdf=o.pdf;else{const r=await fetch('/api/print/pdf',{method:'POST',headers:{'X-Rudolf-Token':RD.token},body:html});if(!r.ok){let e='HTTP '+r.status;try{e=(await r.json()).error||e}catch(x){}throw new Error(e)}pdf=await r.blob()}}
- catch(e){q('.prprev').innerHTML=`<div class='msg'>The pages could not be prepared: ${prEsc(e.message)}</div>`;find();return}
+ catch(e){q('.prprev').innerHTML=ttUi`<div class='msg'>The pages could not be prepared: ${e.message}</div>`;find();return}
  if(!ov.isConnected)return;
  try{const lib=await pdfLib(),doc=await lib.getDocument({data:new Uint8Array(await pdf.arrayBuffer())}).promise;pages=doc.numPages;q('.pto').value=pages;q('.pfrom').max=q('.pto').max=pages;
-  const pv=q('.prprev');pv.innerHTML=`<div class='msg'>${pages} page${pages==1?'':'s'}</div>`;
+  const pv=q('.prprev');pv.innerHTML=ttUi`<div class='msg'>${pages} page${pages==1?'':'s'}</div>`;
   for(let n=1;n<=Math.min(pages,30)&&ov.isConnected;n++){const pg=await doc.getPage(n),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:Math.min(2,200/v0.width)});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.className='prpage';c.title='Page '+n;c.setAttribute('aria-label','Page '+n);pv.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}}
- catch(e){q('.prprev').innerHTML=`<div class='msg'>Preview unavailable (${prEsc(e.message)}). Printing still works.</div>`}
+ catch(e){q('.prprev').innerHTML=ttUi`<div class='msg'>Preview unavailable (${e.message}). Printing still works.</div>`}
  if(!ov.isConnected)return;q('.pgo').disabled=false;find();
  q('.pgo').onclick=async()=>{const d=q('.pdst').value;
   if(d=='pdf'){close();savePdf(title.slice(0,40).toUpperCase()+'.PDF',pdf);return}

@@ -61,7 +61,7 @@ function lkApply(el, kind) {
 /* the sign-in page gets a clock too (not before: it had none) */
 function lkLoginClock() {
   const L = $('#login'); if (!L) return; let ck = L.querySelector(':scope > .lkck');
-  if (!ck) { ck = document.createElement('div'); ck.className = 'lkck'; ck.style.cssText = 'position:absolute;top:6vh;left:0;right:0;text-align:center;pointer-events:none;text-shadow:0 2px 8px #0008'; ck.innerHTML = "<div class='lkclock'></div><div class='lkdate'></div>"; L.appendChild(ck) }
+  if (!ck) { ck = document.createElement('div'); ck.className = 'lkck'; ck.style.cssText = 'position:absolute;top:6vh;left:0;right:0;text-align:center;pointer-events:none;text-shadow:0 2px 8px #0008'; ck.innerHTML = ttUi`<div class='lkclock'></div><div class='lkdate'></div>`; L.appendChild(ck) }
   const tick = () => { if (L.style.display == 'none') return; const c = clockParts(); ck.querySelector('.lkclock').textContent = c.time; ck.querySelector('.lkdate').textContent = c.longNoYear };
   tick(); clearInterval(window.__lkLoginIv); window.__lkLoginIv = setInterval(tick, 1000);
 }
@@ -75,8 +75,8 @@ setTimeout(() => { try { lkLoginClock(); lkApply($('#login'), 'login') } catch (
 { const st = document.createElement('style'); st.textContent = '.lk58in,.lk58in>.r2{display:contents}.lk58in>.sh4,.lk58in>.msg{grid-column:1/-1}.lk58in>.sh4{margin:14px 0 2px}.lk58in>.msg{margin:0 0 6px}'; document.head.appendChild(st) }
 (function () { dispPanelS=__after(dispPanelS,function(c,W){const adm = isAdmin(), D = adm ? '' : ' disabled', k = lkConf();
   const d = document.createElement('div'); d.className = 'lk58';
-  const opt = (v, t, cur) => `<option value='${v}'${v == cur ? ' selected' : ''}>${t}</option>`;
-  d.innerHTML = `<h4 class='sh4'>Lock and sign-in screen</h4><div class='r2'>
+  const opt = (v, t, cur) => ttUi`<option value='${v}'${v == cur ? ' selected' : ''}>${t}</option>`;
+  d.innerHTML = ttUi`<h4 class='sh4'>Lock and sign-in screen</h4><div class='r2'>
   <label for='lkbg'>Background</label><div><select id='lkbg'${D}>${opt('desktop', 'The desktop’s background', k.bg)}${opt('picture', 'A picture of your own', k.bg)}${opt('color', 'A colour', k.bg)}</select>
    <span class='lkpicrow'> <button class='lkpic'${D}>Choose a picture…</button></span><span class='lkcolrow'> <input type='color' id='lkcol' value='${k.color}'${D}></span></div>
   <label for='lkblur'>Blur</label><div><input type='range' id='lkblur' min='0' max='20' value='${k.blur}'${D}> <span class='lkbv'></span></div>
@@ -107,7 +107,7 @@ setTimeout(() => { try { lkLoginClock(); lkApply($('#login'), 'login') } catch (
   /* a preview: what the lock screen will look like; any key or click ends it */
   q('.lkprev').onclick = e => { e.preventDefault(); if (document.getElementById('lkprevov')) return;
     const p = document.createElement('div'); p.id = 'lkprevov'; p.style.cssText = 'position:fixed;inset:0;z-index:1000009;color:#e2e8f0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:radial-gradient(circle at 30% 20%,#1e3a8a,#020617);cursor:pointer';
-    p.innerHTML = `<div class='lkclock'></div><div class='lkdate'></div><div class='lkbox'><div class='lkav'>👤</div><div class='lkn'></div><div class='msg' style='opacity:.8'>Preview: click or press a key to close</div></div>`;
+    p.innerHTML = ttUi`<div class='lkclock'></div><div class='lkdate'></div><div class='lkbox'><div class='lkav'>👤</div><div class='lkn'></div><div class='msg' style='opacity:.8'>Preview: click or press a key to close</div></div>`;
     p.querySelector('.lkn').textContent = USER ? USER.n : ''; const cp = clockParts(); p.querySelector('.lkclock').textContent = cp.time; p.querySelector('.lkdate').textContent = cp.longNoYear;
     document.body.appendChild(p); lkApply(p, 'lock');
     const end = () => { p.remove(); removeEventListener('keydown', end, true) }; p.onclick = end; setTimeout(() => addEventListener('keydown', end, true), 50) };},"lock58.js"); })();
@@ -120,7 +120,7 @@ function shutScreen(a) {
   o = document.createElement('div'); o.id = 'shutov'; o.setAttribute('role', 'status'); o.setAttribute('aria-live', 'polite');
   o.style.cssText = 'position:fixed;inset:0;z-index:1000020;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 40%,#16213d,#04060c 75%);color:#e2e8f0;font-family:Tahoma,Arial,sans-serif;cursor:none';
   const logo = ($('#login .rlogo') || $('#start img') || {}).src || '';
-  o.innerHTML = `${logo ? `<img alt='' src='${logo}' style='width:112px;height:112px;opacity:.95'>` : ''}<div class='shutt' style='font-size:24px'></div><div class='shutm' style='font-size:14px;opacity:.75;min-height:1.2em'></div><div class='shutd' style='letter-spacing:6px;font-size:22px;opacity:.8'></div>`;
+  o.innerHTML = ttUi`${logo ? ttUi`<img alt='' src='${logo}' style='width:112px;height:112px;opacity:.95'>` : ''}<div class='shutt' style='font-size:24px'></div><div class='shutm' style='font-size:14px;opacity:.75;min-height:1.2em'></div><div class='shutd' style='letter-spacing:6px;font-size:22px;opacity:.8'></div>`;
   o.querySelector('.shutt').textContent = a == 'reboot' ? 'Restarting…' : 'Shutting down…';
   document.body.appendChild(o); let i = 0; o.__iv = setInterval(() => { o.querySelector('.shutd').textContent = '•••'.slice(0, i++ % 4) }, 350);
   return o;

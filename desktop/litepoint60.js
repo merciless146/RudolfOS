@@ -312,12 +312,12 @@ function trpvPlay(){const cv=document.getElementById('dtrpvc');if(!cv||TRPV.on)r
  /* (1.6.3 Part 18, item 3) two choices: the suite for windows and the suite for menus (LitePoint, Fade, Zoom, Reveal, None) */
  const suites=[['lp','LitePoint'],['fade','Fade'],['zoom','Zoom'],['reveal','Reveal'],['none','None']];
  const tr=(lab,id,aria,k)=>{const r=document.createElement('div');r.className='r2';
-  r.innerHTML=`<label for='${id}'>${lab}</label><select id='${id}' aria-label='${aria}'>${suites.map(([k2,n])=>optH(k2,n,S[k]||'lp')).join('')}</select>`;return r};
+  r.innerHTML=ttUi`<label for='${id}'>${lab}</label><select id='${id}' aria-label='${aria}'>${suites.map(([k2,n])=>optH(k2,n,S[k]||'lp'))}</select>`;return r};
  const trs=tr('Window transitions','dtrs','How windows open, close, minimize and maximize','trs'), trm=tr('Menu transitions','dtrm','How the start menu, pop-ups and right-click menus open','trm');
  const row=document.createElement('div');row.className='acrow lprow';
- row.innerHTML=`${ckH('dlpac','The window transitions (LitePoint)',!!S.lpac)} <select id='dlpacm' aria-label='Which colour for the window transitions'>${ACMODES.map(([k,n])=>optH(k,n,S.lpacm||'normal')).join('')}</select>`;
+ row.innerHTML=ttUi`${ckH('dlpac','The window transitions (LitePoint)',!!S.lpac)} <select id='dlpacm' aria-label='Which colour for the window transitions'>${ACMODES.map(([k,n])=>optH(k,n,S.lpacm||'normal'))}</select>`;
  const br=document.createElement('div');br.className='acrow lpbrrow';
- br.innerHTML=`<label for='dlpbr'>Window transitions' light</label><input type='range' id='dlpbr' min='0' max='100' step='5' value='${Math.round(lpBr()*100)}' style='width:180px' aria-describedby='dlpbrv'> <output id='dlpbrv'></output>`;
+ br.innerHTML=ttUi`<label for='dlpbr'>Window transitions' light</label><input type='range' id='dlpbr' min='0' max='100' step='5' value='${Math.round(lpBr()*100)}' style='width:180px' aria-describedby='dlpbrv'> <output id='dlpbrv'></output>`;
  /* (the two choices are rows of the section, above "Accent colour", as the native desktop has them) */
  const acc=d.closest('.r2');if(acc)acc.before(trs,trm);else d.before(trs,trm);
  m?m.before(row,br):d.append(row,br);
@@ -328,7 +328,7 @@ function trpvPlay(){const cv=document.getElementById('dtrpvc');if(!cv||TRPV.on)r
  q('#dlpbr').oninput=e=>{liveSet(c,'lpbr',+e.target.value);out()};sync();out();
  /* (1.6.3 Part 18, item 3) the short preview of the suites, under the two choices */
  const prv=document.createElement('div');prv.className='r2 trpvrow';
- prv.innerHTML=`<label>Preview</label><div class='trpv'><button type='button' id='dtrpv'>Play</button><canvas id='dtrpvc' width='160' height='64' aria-hidden='true'></canvas></div>`;
+ prv.innerHTML=ttUi`<label>Preview</label><div class='trpv'><button type='button' id='dtrpv'>Play</button><canvas id='dtrpvc' width='160' height='64' aria-hidden='true'></canvas></div>`;
  trm.after(prv);q('#dtrpv').onclick=trpvPlay;
  if(m)m.textContent+=' Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %; Zoom grows it out of where it was opened and shrinks it back into its taskbar button; Reveal uncovers it from its middle outward and covers it back inward; None leaves a window or menu as it is. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).'},"litepoint60.js");})();
 /* ---------- (Part 17b, the owner, 2026-11-18) the start menu, the taskbar's pop-ups, right-click menus and its buttons ----------

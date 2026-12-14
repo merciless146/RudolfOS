@@ -37,10 +37,10 @@ function ssMatch(L,q){const qw=ssWords(q);if(!qw.length)return[];const R=[];
   /* a page whose name or subject matches comes first ("sound": Volume Controls), then section headings */
   if(e.page)sc=qw.every(w=>tw.concat(ssWords(e.kw)).some(a=>a.startsWith(w)))?-1:sc-.5;else if(e.h)sc-=.2;R.push([sc,e])}
  return R.sort((a,b)=>a[0]-b[0]||a[1].t.length-b[1].t.length).map(x=>x[1]).slice(0,60)}
-/* the typed words in bold in a result */
-function ssMark(t,q){const qw=ssWords(q);const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* the typed words in bold in a result (pieces for ttUi`…`: the words as text, the bold ones ttUi) */
+function ssMark(t,q){const qw=ssWords(q);
  return t.split(/(\s+)/).map(w=>{const lw=w.toLowerCase();const m=qw.filter(x=>lw.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^[^a-z0-9]+/,'').startsWith(x)).sort((a,b)=>b.length-a.length)[0];
-  if(!m)return esc(w);const pre=w.length-w.replace(/^[^A-Za-z0-9À-ɏ]+/,'').length;return esc(w.slice(0,pre))+'<b>'+esc(w.slice(pre,pre+m.length))+'</b>'+esc(w.slice(pre+m.length))}).join('')}
+  if(!m)return w;const pre=w.length-w.replace(/^[^A-Za-z0-9À-ɏ]+/,'').length;return ttUi`${w.slice(0,pre)}<b>${w.slice(pre,pre+m.length)}</b>${w.slice(pre+m.length)}`})}
 /* open a result: the page, then the setting on it, scrolled to and lit for a moment */
 function ssOpen(W,e){W.show(e.k);let n=0;const find=()=>{const box=W.body.querySelector('.sc');if(W.sec!=e.k||!box){if(++n<40)setTimeout(find,100);return}
  if(e.page){box.scrollTop=0;return}let sec='',hit=null;
@@ -51,16 +51,16 @@ function ssOpen(W,e){W.show(e.k);let n=0;const find=()=>{const box=W.body.queryS
  const ctl=hit.control||(tgt[1]&&tgt[1].querySelector&&tgt[1].querySelector('input,select,textarea,button'));if(ctl&&!ctl.disabled)try{ctl.focus({preventScroll:true})}catch(er){}};setTimeout(find,60)}
 function ssAttach(W){if(!W||!W.SEC||W.body.querySelector('.ssbar'))return;
  const bar=document.createElement('div');bar.className='ssbar';
- bar.innerHTML="<span class='ssi' aria-hidden='true'></span><input type='search' class='ssq' placeholder='Search settings' aria-label='Search settings' role='combobox' aria-autocomplete='list' aria-expanded='false' autocomplete='off' spellcheck='false'><div class='ssdd' role='listbox' aria-label='Matching settings' hidden></div>";
+ bar.innerHTML=ttUi`<span class='ssi' aria-hidden='true'></span><input type='search' class='ssq' placeholder='Search settings' aria-label='Search settings' role='combobox' aria-autocomplete='list' aria-expanded='false' autocomplete='off' spellcheck='false'><div class='ssdd' role='listbox' aria-label='Matching settings' hidden></div>`;
  W.body.insertBefore(bar,W.body.firstChild);const q=bar.querySelector('.ssq'),dd=bar.querySelector('.ssdd');const lid='ssdd'+Math.random().toString(36).slice(2,8);dd.id=lid;q.setAttribute('aria-controls',lid);
  let res=[],cur=-1;
  const close=()=>{dd.hidden=true;q.setAttribute('aria-expanded','false');q.removeAttribute('aria-activedescendant');cur=-1};
  const hi=i=>{const o=dd.querySelectorAll('.ssr');o.forEach((x,j)=>x.setAttribute('aria-selected',j==i));cur=i;if(o[i]){q.setAttribute('aria-activedescendant',o[i].id);o[i].scrollIntoView({block:'nearest'})}};
  const pick=i=>{const e=res[i];if(!e)return;close();q.blur();ssOpen(W,e)};
- const draw=()=>{const v=q.value;if(!v.trim()){dd.innerHTML='';close();return}
+ const draw=()=>{const v=q.value;if(!v.trim()){dd.replaceChildren();close();return}
   res=ssMatch(ssAll(W.SEC),v);dd.hidden=false;q.setAttribute('aria-expanded','true');
-  if(!res.length){dd.innerHTML=`<div class='ssnone'></div>`;dd.firstChild.textContent='No settings match “'+v.trim()+'”';cur=-1;return}
-  dd.innerHTML=res.map((e,i)=>`<div class='ssr' role='option' id='${lid}-${i}' aria-selected='false'><div class='sst'>${e.page?e.ic+' ':''}${ssMark(e.t,v)}</div><div class='ssp'></div></div>`).join('');
+  if(!res.length){dd.innerHTML=ttUi`<div class='ssnone'></div>`;dd.firstChild.textContent='No settings match “'+v.trim()+'”';cur=-1;return}
+  dd.innerHTML=ttUi`${res.map((e,i)=>ttUi`<div class='ssr' role='option' id='${lid}-${i}' aria-selected='false'><div class='sst'>${e.page?e.ic+' ':''}${ssMark(e.t,v)}</div><div class='ssp'></div></div>`)}`;
   dd.querySelectorAll('.ssr').forEach((r,i)=>{r.querySelector('.ssp').textContent=res[i].p;r.onmousedown=ev=>ev.preventDefault();r.onclick=()=>pick(i);r.onmousemove=()=>{if(cur!=i)hi(i)}});hi(0)};
  q.oninput=draw;q.onfocus=()=>{if(q.value.trim())draw()};q.onblur=()=>setTimeout(close,150);
  q.onkeydown=e=>{if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();if(dd.hidden)draw();if(!res.length)return;const n=res.length;hi(((cur<0?(e.key=='ArrowDown'?-1:0):cur)+(e.key=='ArrowDown'?1:-1)+n)%n)}

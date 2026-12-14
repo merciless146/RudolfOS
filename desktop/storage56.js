@@ -45,15 +45,15 @@ function storAction(k){
  if(k=='debian')return['Manage',()=>settings('apps')];
  if(k=='games'){const e=Object.keys(APPS).find(x=>APPS[x].name=='Emu');return e?['Open Emu',()=>launch(e)]:null}
  return null}
-async function storDisk(box){if(!RD)return;box.innerHTML="<h4 class='sh4'>On this computer's disk</h4><div class='msg sdm'>Measuring…</div><div class='stbar sdb'><div class='stfill'></div></div><table class='tmt sdt'><tbody></tbody></table><div class='rmrow' style='justify-content:flex-start'><button class='sda'>Measure again</button></div>";
+async function storDisk(box){if(!RD)return;box.innerHTML=ttUi`<h4 class='sh4'>On this computer's disk</h4><div class='msg sdm'>Measuring…</div><div class='stbar sdb'><div class='stfill'></div></div><table class='tmt sdt'><tbody></tbody></table><div class='rmrow' style='justify-content:flex-start'><button class='sda'>Measure again</button></div>`;
  const q=s=>box.querySelector(s),msg=q('.sdm');let alive=true;
  const show=j=>{const r=j&&j.result;if(!r){msg.textContent=j&&j.measuring?'Measuring… (a large Steam library takes a little while)':'Not measured yet.';return}
   const d=r.disk||{};q('.stfill').style.width=Math.max(1,d.total?d.used/d.total*100:0)+'%';
   msg.textContent=`${fmtB(d.used||0)} used of ${fmtB(d.total||0)} · ${fmtB(d.free||0)} free · measured ${new Date(r.time*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`+(j.measuring?' · measuring again…':'');
-  const tb=q('.sdt tbody');tb.innerHTML='';const L=storLines(r),max=L.length?L[0].b:1;
+  const tb=q('.sdt tbody');tb.replaceChildren();const L=storLines(r),max=L.length?L[0].b:1;
   L.forEach(x=>{const tr=tb.insertRow();tr.dataset.k=x.k;const c1=tr.insertCell(),c2=tr.insertCell(),c3=tr.insertCell(),c4=tr.insertCell();
-   c1.innerHTML=`<span></span> <b></b><br><small style='opacity:.7'></small>`;c1.querySelector('span').textContent=x.i;c1.querySelector('b').textContent=x.l;c1.querySelector('small').textContent=x.s;
-   c2.innerHTML="<div class='stbar' style='min-width:80px;height:8px'><div class='stfill'></div></div>";c2.querySelector('.stfill').style.width=Math.max(1,x.b/max*100)+'%';
+   c1.innerHTML=ttUi`<span></span> <b></b><br><small style='opacity:.7'></small>`;c1.querySelector('span').textContent=x.i;c1.querySelector('b').textContent=x.l;c1.querySelector('small').textContent=x.s;
+   c2.innerHTML=ttUi`<div class='stbar' style='min-width:80px;height:8px'><div class='stfill'></div></div>`;c2.querySelector('.stfill').style.width=Math.max(1,x.b/max*100)+'%';
    c3.textContent=fmtB(x.b);c3.style.textAlign='right';const a=storAction(x.k);if(a){const b=document.createElement('button');b.textContent=a[0];b.onclick=a[1];c4.appendChild(b)}})};
  const poll=async(start)=>{let j=null;try{j=start?await rdPost('storage/measure'):await rd('storage')}catch(e){msg.textContent='Could not measure: '+e.message;return}
   if(!alive||!box.isConnected)return;show(j);if(j.measuring)setTimeout(()=>poll(false),1500)};
@@ -61,7 +61,7 @@ async function storDisk(box){if(!RD)return;box.innerHTML="<h4 class='sh4'>On thi
  let j=null;try{j=await rd('storage')}catch(e){}const old=!j||!j.result||Date.now()/1000-j.result.time>600;show(j);poll(old)}
 {storPanel=__after(storPanel,function(c){if(!RD)return;
  const ta=document.createElement('div');ta.className='tra56';
- ta.innerHTML=`<h4 class='sh4'>The Trash</h4><p class='msg tras'></p><label>Delete items in the Trash for good once they are older than <select class='trad'><option value='0'>Never</option><option value='1'>1 day</option><option value='14'>14 days</option><option value='30'>30 days</option><option value='60'>60 days</option></select></label>`;
+ ta.innerHTML=ttUi`<h4 class='sh4'>The Trash</h4><p class='msg tras'></p><label>Delete items in the Trash for good once they are older than <select class='trad'><option value='0'>Never</option><option value='1'>1 day</option><option value='14'>14 days</option><option value='30'>30 days</option><option value='60'>60 days</option></select></label>`;
  ta.querySelector('.tras').textContent=TR.length?`${TR.length} item${TR.length==1?'':'s'} in your Trash, ${fmtB(trTotal())}.`:'Your Trash is empty.';
  const sel=ta.querySelector('.trad');sel.value=String(trAutoDays());sel.disabled=!USER||USER.r=='guest';sel.onchange=()=>{svj(trAutoK(),+sel.value);const n=trAutoEmpty();ta.querySelector('.tras').textContent=(n?n+' old item'+(n==1?' was':'s were')+' deleted. ':'')+(TR.length?`${TR.length} item${TR.length==1?'':'s'} in your Trash, ${fmtB(trTotal())}.`:'Your Trash is empty.')};
  const dk=document.createElement('div');dk.className='sd56';

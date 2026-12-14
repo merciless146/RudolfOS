@@ -58,6 +58,17 @@ Summary: Security hardening: every check run each week and before each beta, a p
   account that has never chosen starts from Standard, not from the last account's choice). Native Settings has the same section and
   tells Oracle's pages at once. Also in native Settings: the sticky Apply bar no longer drifts below its place on a long page, and the
   wheel over it scrolls the page, not the whole window.
+- The page: **Trusted Types, Settings' search, the print dialog, Open a file, Rename and duplicates, shared folders,
+  Storage, the input methods and clipboard history, the first-start wizard, workspaces, Security updates, the lock screen,
+  two-step sign-in, fingerprints, the keyring, Share this connection, Keep files on this drive, Roblox (Sober), extensions
+  and the drive's start-up files** (1.6.4 Part 1, item 2; built by Claude in Freebuff's place): `native25`, `rename56`,
+  `print25`, `picker26`, `shares62`, `storage56`, `a11y25`, `ws163`, `sysupd25`, `setsearch59`, `phonecalls59`, `otp60`,
+  `lock58`, `litepoint60`, `keyring60`, `keep29`, `hotspot59`, `fprint63`, `extwin63` and `startup60` build their markup with
+  the page's reviewed policies (`desktop/tt64.js`) instead of plain strings: 84 places, `htmlsinks.py --tt` 207 → 123 in all.
+  `sysuDlg` (Security updates' dialogs, also used by extensions and the start-up files) takes a `ttUi` body; Settings'
+  search marks its matches with `ttUi` pieces; clipboard history's empty note is a node of its own. The page now starts
+  without a single Trusted Types report (tt164_t's test 2 no longer expects one). What each shows is unchanged (the same
+  elements and text on Chromium, compared before and after).
 - The page: **Trusted Types, Bluetooth, the boot menu, App properties, VPN, the volume and brightness, the install wizards,
   data encryption, system extensions, Settings' moved rows, Power and battery, the network icon, cellular modems, Add a
   bookmark and Phone screen** (1.6.4 Part 1, item 2; built by Claude in Freebuff's place): Settings › Bluetooth and its pairing
