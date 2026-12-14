@@ -153,10 +153,14 @@ const FSREADY=(async()=>{await IDB.ready;if(!IDB.db){FSLOADED=true;return}
  try{localStorage.removeItem('blockdos95')}catch(e){}
  const m=await kvGet('meta');if(m)META=m;metaScan(true);EXPL.forEach(f=>f())})();
 function fsSave(){fsDirty=true;clearTimeout(fsTimer);fsTimer=setTimeout(fsFlush,300);return true}
+/* (1.6.4 Part 20, item 1, cfold64.js) while an account's own C:\ is shown (its home's Drive C), C:'s shared record is kept aside
+   here: "fs:system" is written from it, never from what the account sees, so nothing of the account's reaches the shared record */
+var FSSYSC=null;
+const fsSysRoot=()=>FSSYSC?Object.assign({},fs,{'C:':FSSYSC}):fs;
 function fsFlush(){if(!fsDirty)return;fsDirty=false;
- if(!IDB||!IDB.db||!FSLOADED){try{localStorage.setItem('blockdos95',JSON.stringify(fs))}catch(e){storageFull()}return}
- const C=fs['C:'],U=C.USERS,stub={};if(isDir(U))for(const k in U)stub[k]={};
- C.USERS=stub;try{kvPutNow('fs:system',fs)}catch(e){storageFull()}finally{C.USERS=U}
+ if(!IDB||!IDB.db||!FSLOADED){if(FSSYSC)return;try{localStorage.setItem('blockdos95',JSON.stringify(fs))}catch(e){storageFull()}return}
+ const R=fsSysRoot(),C=R['C:'],U=C.USERS,stub={};if(isDir(U))for(const k in U)stub[k]={};
+ C.USERS=stub;try{kvPutNow('fs:system',R)}catch(e){storageFull()}finally{C.USERS=U}
  homeSave();try{acSaveOthers()}catch(e){}metaScan()}
 addEventListener('pagehide',()=>{fsFlush()});
 /* homes: one encrypted record per account (AES-GCM, key from the password via PBKDF2) */
@@ -368,7 +372,8 @@ function appAllowed(title){const pc=USER&&USER.pc;if(!pc||!pc.block||USER.r=='ad
 /* ---------- file metadata (created / modified / owner), recent files, favourites ---------- */
 var META={},PREV=new Map(),metaT=0;
 function metaWalk(n,p,out){for(const k in n){const v=n[k],pk=p+'/'+k;if(isDir(v))metaWalk(v,pk,out);else out.set(pk,v)}}
-function metaScan(first){const cur=new Map();metaWalk(fs,'',cur);const now=Date.now(),own=USER?USER.n:'system';let ch=false;
+function metaScan(first){const cur=new Map();metaWalk(fs,'',cur);if(FSSYSC&&isDir(FSSYSC.USERS))metaWalk(FSSYSC.USERS,'/C:/USERS',cur);   /* (1.6.4 Part 20: C:\USERS is not listed in an account's own C:\, cfold64.js) */
+ const now=Date.now(),own=USER?USER.n:'system';let ch=false;
  cur.forEach((v,k)=>{const m=META[k];if(!m){META[k]={c:first?now:now,m:now,o:first?'system':own};ch=true}else if(!first&&PREV.has(k)&&PREV.get(k)!==v){m.m=now;ch=true}});
  if(!first&&PREV.size)for(const k in META)if(!cur.has(k)&&k.startsWith('/C:/USERS/'+uname()+'/')){}
  PREV=cur;if(ch){clearTimeout(metaT);metaT=setTimeout(()=>kvSet('meta',META),1500)}}

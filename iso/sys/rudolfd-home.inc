@@ -24,7 +24,9 @@
  *   POST home/copy?acct=ID&from=P&to=Q
  *   POST home/delete?acct=ID&path=P[&recover=WHY]   (for good; with recover, kept in .Recovered for 7 days: 1.5.7)
  *   GET  home/recovered?acct=ID        POST home/restore?acct=ID&id=X   POST home/forget?acct=ID&id=X   (1.5.7)
- *   POST home/adopt?acct=ID&from=D&to=P   a large download (stage 2) moved from Downloads into the folder
+ *   POST home/adopt?acct=ID&from=D&to=P[&keep=1]   a large download (stage 2) moved from Downloads into the folder; keep=1
+ *                                      (1.6.4 Part 20, item 1: C:\'s move into the home) copies it and leaves it where it was, since
+ *                                      C:\'s shared record may still name it for the accounts that have not moved yet
  *   POST home/admit?acct=ID            (1.6.3 Part 25) body {"n":ADMINISTRATOR,"p":PASSWORD}: {"t":ANSWER}, a one-time answer (60 s)
  *                                      that lets ID's folder through for the signed-in administrator's session, sent once as t=
  *   (1.6.3 Part 25) Every request above but the list, unlock and admit answers only the account signed in (RUN/home-session),
@@ -804,8 +806,14 @@ static void api_home(struct req *r, const char *what, int post)
 		char last[256]; int pf = home_parent(root, p2, last, sizeof last, 1); close(root);
 		if (pf < 0) { reply_err(r->fd, 404, "the folder is not there"); return; }
 		struct stat st; if (!fstatat(pf, last, &st, AT_SYMLINK_NOFOLLOW)) home_rm_at(pf, last);
-		int rc = renameat(AT_FDCWD, from, pf, last);
-		if (rc && errno == EXDEV) {
+		const char *kq = qparam(r->query, "keep"); int keep = kq && !strcmp(kq, "1");
+		int rc = keep ? -1 : renameat(AT_FDCWD, from, pf, last);
+		if (keep) {   /* (1.6.4 Part 20, item 1) copied, the original left in place: the same checks as a move, nothing else reached */
+			char dir[1024]; snprintf(dir, sizeof dir, "%s", from); char *sl = strrchr(dir, '/'); *sl = 0;
+			int df = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+			rc = df < 0 ? -1 : home_cp_at(df, sl + 1, pf, last);
+			if (df >= 0) close(df);
+		} else if (rc && errno == EXDEV) {
 			char dir[1024]; snprintf(dir, sizeof dir, "%s", from); char *sl = strrchr(dir, '/'); *sl = 0;
 			int df = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 			rc = df < 0 ? -1 : home_cp_at(df, sl + 1, pf, last);
@@ -815,7 +823,7 @@ static void api_home(struct req *r, const char *what, int post)
 		int e = errno; char v[80] = "";
 		if (!rc && !fstatat(pf, last, &st, AT_SYMLINK_NOFOLLOW)) home_ver(&st, v, sizeof v);
 		close(pf);
-		if (rc) { reply_err(r->fd, e == ENOSPC ? 507 : 500, e == ENOSPC ? "the disk is full" : "the download could not be moved"); return; }
+		if (rc) { reply_err(r->fd, e == ENOSPC ? 507 : 500, e == ENOSPC ? "the disk is full" : keep ? "the download could not be copied" : "the download could not be moved"); return; }
 		str s = {0}; sadd(&s, "{\"ok\":true,\"v\":"); sjson(&s, v); sadd(&s, "}"); reply_json(r->fd, &s); return;
 	}
 	if (!strcmp(what, "mkdir")) {

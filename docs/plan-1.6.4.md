@@ -2342,6 +2342,19 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    line in the health log; an old `C:\…` path (favourites, recent files, settings, an app's last folder, a .lnk) still opens its
    file (an alias that maps it). Guest keeps a throwaway home. The account's encrypted home (fscrypt) holds it all; nothing is
    left outside it.
+   **Status (2026-12-14): step 1 built** (track X, branch `fx164-item1`, `desktop/cfold64.js`): C:\ outside C:\USERS (the shared
+   record "fs:system", outside every encrypted folder) moves once into the home's **Drive C** (`/persist/accounts/ID/Drive C`,
+   `~/Drive C` for Linux apps, Debian and Wine), from the main page only: written to a hidden `.cfold`, large files copied on the
+   disk (`home/copy`, or `home/adopt` with the new `keep=1`), everything read back and compared (SHA-256), then renamed and the
+   account switched (`USER.cfold`), a line in System health either way; a stopped move is written again from the start, a full disk
+   or a different read-back changes nothing, a move finished on the disk but not switched is used, a folder of that name that is
+   the account's own is never taken. Then C:\ is that folder (`fs['C:']` is the home's own object, C:\USERS reached through it
+   but never walked), so every old C:\ path opens the same file; "fs:system" is written only from the shared record kept aside
+   (`FSSYSC`, `fsSysRoot()`), on every engine (oneapp59.js's merge too). Guest's C:\ is a throwaway copy. Nothing is deleted from
+   the shared record. Tests `cfold164_t.js` 30/30 (Chromium, and an app window of the native desktop), `homeapi_t.sh` 24b-24c.
+   **Still to do in item 1:** Games joins the account's folders (Emu's shared library, `shared_path`), the large files kept in the
+   vault ("rudolfrom:" references, still in the browser's storage) moved into the home, and the shared record emptied once every
+   account has moved.
 2. **"This computer", read as the account's own user (Claude).** rudolfd's file requests act as the signed-in account's Linux
    user (a helper started as that user, or `setfsuid` per request; never root), so each file's permissions decide: the account's
    home read and write; the system's folders (/usr, /etc, /opt) and Debian's read only; drives and shares as now. **Never,

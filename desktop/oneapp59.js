@@ -176,7 +176,8 @@ function oaInto(dst,src){for(const k of Object.keys(dst))if(!(k in src))delete d
 /* the record as "fs:system" holds it: the account folders are stubs there */
 function oaStub(v){const c=oaCopy(v);try{const C=c['C:'];if(C&&C.USERS&&typeof C.USERS=='object')for(const k in C.USERS)C.USERS[k]={}}catch(e){}return c}
 /* the merged record made this page's own, in place: a window's open folders keep their references; C:\USERS is this page's home */
-function oaFsApply(merged){const C=fs['C:'],M=merged&&merged['C:'];if(!C||!M)return;const U=C.USERS;
+function oaFsApply(merged){const C=(typeof FSSYSC!='undefined'&&FSSYSC)||fs['C:'],M=merged&&merged['C:'];   /* (1.6.4 Part 20: the shared record, never the account's own C:\, cfold64.js) */
+ if(!C||!M)return;const U=C.USERS;
  for(const k of Object.keys(C))if(k!='USERS'&&!(k in M))delete C[k];
  for(const k of Object.keys(M)){if(k=='USERS')continue;const v=M[k];if(v&&typeof v=='object'&&C[k]&&typeof C[k]=='object')oaInto(C[k],v);else C[k]=v&&typeof v=='object'?oaCopy(v):v}
  C.USERS=U;for(const k of Object.keys(fs))if(k!='C:'&&k in merged)fs[k]=merged[k]}
@@ -184,7 +185,7 @@ const oaLock=(name,f)=>navigator.locks&&navigator.locks.request?navigator.locks.
 const OAFS={base:null,chain:Promise.resolve()},OAH={base:null};   /* what this page last read or wrote, of each record */
 if(ONEAPP){let FSB=null;const ME=Math.random().toString(36).slice(2);
  try{FSB=new BroadcastChannel('rudolf-fs')}catch(e){}
- FSREADY.then(()=>{OAFS.base=oaStub(fs)});
+ FSREADY.then(()=>{OAFS.base=oaStub(fsSysRoot())});
  /* the home as it was read (or last written): homeLoad fills HOME, and this page's earlier copy is its base */
  const _hl=homeLoad;homeLoad=async function(){const r=await _hl.apply(this,arguments);OAH.base=HOME&&!HOMELOCKED?oaCopy(HOME):null;return r};
  /* C:'s system part: this page's save merged with what is stored now, under the record's own lock, then shown here as merged */
@@ -194,8 +195,8 @@ if(ONEAPP){let FSB=null;const ME=Math.random().toString(36).slice(2);
      window's file in, and a copy taken now would look like that window's file was deleted here (and would delete it) */
   OA_PEND++;
   const p=OAFS.chain.then(()=>oaLock('rudolf-fs:fs:system',async()=>{try{
-   if(!OAFS.base){try{await FSREADY}catch(e){}}OAFS.base=OAFS.base||oaStub(fs);
-   const mine=oaStub(fs),theirs=await kvGet('fs:system'),st=theirs&&isDir(theirs['C:'])?oaStub(theirs):null;
+   if(!OAFS.base){try{await FSREADY}catch(e){}}OAFS.base=OAFS.base||oaStub(fsSysRoot());
+   const mine=oaStub(fsSysRoot()),theirs=await kvGet('fs:system'),st=theirs&&isDir(theirs['C:'])?oaStub(theirs):null;
    const merged=st?oaMerge3(OAFS.base,mine,st):mine;
    if(st&&oaEq(merged,st)){OAFS.base=oaCopy(st);return true}   /* nothing new: not written again, and no news for the other windows */
    const ok=await _kp('fs:system',merged);OAFS.base=oaCopy(merged);oaFsApply(merged);
@@ -204,7 +205,7 @@ if(ONEAPP){let FSB=null;const ME=Math.random().toString(36).slice(2);
  /* a page closing with its save still waiting: the browser stops its work within a moment, so what it has is written straight
     (the merge needs a read, which would not finish); the other windows take it in, and merge it, on their next save */
  addEventListener('pagehide',()=>{try{
-  if(OA_PEND>0){OA_PEND=0;const now=oaStub(fs);if(!oaEq(now,OAFS.base))_kp('fs:system',now)}
+  if(OA_PEND>0){OA_PEND=0;const now=oaStub(fsSysRoot());if(!oaEq(now,OAFS.base))_kp('fs:system',now)}
   /* the home is encrypted, and encrypting it cannot finish once the page is being torn down: the other windows hold the key
      and are still running, so they take what this page changed, merge it with theirs and save it (a page that is the only
      window cannot: nothing else is there to save it). Only the paths that differ from this page's base are sent: a 20 MB home
@@ -250,7 +251,7 @@ if(ONEAPP){let FSB=null;const ME=Math.random().toString(36).slice(2);
     this page's that is still in the chain must be in the merge, or the file it brought would look deleted here. */
  function oaFsReload(){const p=OAFS.chain.then(async()=>{try{
   const sys=await kvGet('fs:system'),st=sys&&isDir(sys['C:'])?oaStub(sys):null;
-  if(st){const merged=OAFS.base?oaMerge3(OAFS.base,oaStub(fs),st):st;OAFS.base=oaCopy(st);oaFsApply(merged)}
+  if(st){const merged=OAFS.base?oaMerge3(OAFS.base,oaStub(fsSysRoot()),st):st;OAFS.base=oaCopy(st);oaFsApply(merged)}
   /* (1.6.3 Part 8, item 4) an account whose files are on the disk (home56.js): read again from the disk, where the other page wrote them;
      the browser's storage holds only its copy from before the move (kept 7 days), which put the old files back in every window */
   const hd=typeof hdOn=='function'&&hdOn();if(hd)try{await HD.chain;await hdRefresh()}catch(e){}

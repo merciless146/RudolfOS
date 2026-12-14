@@ -24,6 +24,18 @@ Summary: Security hardening: every check run each week and before each beta, a p
   (`desktop/tt64.js`) instead of plain strings: 58 places, `htmlsinks.py --tt` 123 → 65 in all. `tbSection`, `discAutoSec`,
   `fwGuardSec` and `changesHtml` return `ttUi` pieces (Help's What's new reads them as before); `dkAsk` takes a `ttUi` body;
   the escaping helpers left unused (`dcEsc`, `blzdEsc`, `pkgEsc`) are removed. What each shows is unchanged.
+- **C:\ is your own, in your encrypted home (Part 20, item 1, step 1).** Until now C:\ outside C:\USERS (README.TXT, PROGRAMS,
+  the emulators' EMUZIPS, Quake's data, whatever was saved at the top of C:) was one record for every account, outside every
+  account's encrypted folder: what one account saved there, every other account, and Guest, could read and change. For an account
+  whose files are on the disk it now moves, once, into a folder of its home, **Drive C** (`~/Drive C` for Linux apps, Debian and
+  Wine), encrypted with that account's key alone: written to a hidden folder first, large files copied on the disk (rudolfd's
+  `home/adopt` gains `keep=1`, the original left for the accounts that have not moved yet), every file read back and compared, and
+  only then renamed and used; a move that is stopped, finds the disk full or reads back differently changes nothing and is tried
+  again at the next sign-in, with a line in System health either way. From then on C:\ is that folder: every old C:\ path
+  (favourites, recent files, an app's last folder, C:\PROGRAMS\EMUZIPS, a .lnk) opens the same file, a save goes to the disk, and
+  the shared record never takes the account's files, on all three engines (the native desktop's app windows merge only the shared
+  record). Guest's C:\ is a copy in memory, gone at sign-out. Nothing is deleted from the shared record. Test: `cfold164_t.js`
+  30/30; `homeapi_t.sh` 24b-24c (keep=1 copies, and reaches nothing a move could not).
 - **A drive inside the computer (Windows' partition on a dual-boot computer, another internal disk) opens only after the
   administrator prompt, for your sign-in alone (Part 20, item 2's rest: dual boot and other drives).** As udisks has it on other
   Linux desktops: File Explorer asking for such a partition is answered 403 with `"prompt":"admin"` until an administrator's name
