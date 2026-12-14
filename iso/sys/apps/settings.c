@@ -364,13 +364,16 @@ static double cell_lay(Cell *c, double x, double y, double w)
    search part, where position: sticky keeps it within that part): at the window's bottom while its place in the page is under it, at
    its place once the page is scrolled past it, never above its box's top */
 static GtkAdjustment *fx_adj(void);
+/* (1.6.4: the footer's own height: its preferred height counts the margin foot_place gives it, which grew with each scroll step, so a
+   page long enough below its footer (Oracle's, with Fingerprinting) had it drawn hundreds of px below its place) */
+static double foot_h(void) { return FOOT ? nat_h(FOOT, -1) - gtk_widget_get_margin_bottom(FOOT) / Z() : 0; }
 static void foot_place(void)
 {
-	if (!FOOT || !FOOT_FLOW || !AREA) return; double z = Z(), sb = gtk_adjustment_get_value(fx_adj()) / z, vh = gtk_widget_get_allocated_height(AREA) / z, h = nat_h(FOOT, -1);
+	if (!FOOT || !FOOT_FLOW || !AREA) return; double z = Z(), sb = gtk_adjustment_get_value(fx_adj()) / z, vh = gtk_widget_get_allocated_height(AREA) / z, h = foot_h();
 	double want = fmin(FOOT_FY - sb, fmax(FOOT_CT - sb, vh - h)), m = vh - h - want; gtk_widget_set_margin_bottom(FOOT, m > 0 ? R(m) : 0);
 }
 static double fbox_lay(void *d, double x, double y, double w) { (void)d; (void)x; (void)w; FOOT_CT = y; return 0; }
-static double fhere_lay(void *d, double x, double y, double w) { (void)d; (void)x; (void)w; FOOT_FY = y; return FOOT ? nat_h(FOOT, -1) + LK->sfoot_m[2] : 0; }
+static double fhere_lay(void *d, double x, double y, double w) { (void)d; (void)x; (void)w; FOOT_FY = y; return FOOT ? foot_h() + LK->sfoot_m[2] : 0; }
 static void lay_all(void)
 {
 	if (!ITEMS || !FX) return;
@@ -999,6 +1002,15 @@ static void page_build(void)
 	if (FOOT) p_footer_update();
 }
 static void fx_alloc(GtkWidget *w, GdkRectangle *a, gpointer d) { (void)w; (void)d; double nw = a->width / Z() - LK->sc_pad[1] - LK->sc_pad[3]; if (fabs(nw - FX_W) > .2) { FX_W = nw; p_relayout(); } }
+/* (1.6.4) the wheel over the sticky footer (Apply, Revert, Reset to defaults: an overlay over the page, not in its scroller) scrolls the
+   page, as the page's own .sfoot does: the overlay's window for it did not take the wheel, so it reached the sidebar's and page's outer
+   scroller, which moved the whole window's body (the overlay's windows now take it: AREA's events) */
+static gboolean area_scroll(GtkWidget *w, GdkEventScroll *e, gpointer d)
+{
+	(void)w; (void)d; GtkWidget *ew = gtk_get_event_widget((GdkEvent *)e); if (!FOOT || !ew || (ew != FOOT && !gtk_widget_is_ancestor(ew, FOOT) && ew != AREA)) return FALSE;
+	GList *c = gtk_container_get_children(GTK_CONTAINER(SCR)); GtkWidget *sw = c ? c->data : NULL; g_list_free(c); if (!sw) return FALSE;
+	gtk_widget_event(sw, (GdkEvent *)e); return TRUE;
+}
 static void outer_alloc(GtkWidget *w, GdkRectangle *a, gpointer d)
 {
 	(void)d; (void)w; static int lh = -1, lw = -1; int h = a->height, wd = a->width; if (h == lh && wd == lw) return; lh = h; lw = wd;
@@ -1060,7 +1072,7 @@ int main(int argc, char **argv)
 	g_signal_connect(SIDE, "draw", G_CALLBACK(side_draw), NULL); g_signal_connect(SIDE, "motion-notify-event", G_CALLBACK(side_motion), NULL); g_signal_connect(SIDE, "leave-notify-event", G_CALLBACK(side_leave), NULL);
 	g_signal_connect(SIDE, "button-press-event", G_CALLBACK(side_press), NULL); g_signal_connect(SIDE, "key-press-event", G_CALLBACK(side_key), NULL); gtk_widget_set_valign(SIDE, GTK_ALIGN_START);
 	FX = gtk_fixed_new(); gtk_widget_set_has_window(FX, FALSE); g_signal_connect(FX, "draw", G_CALLBACK(fx_draw), NULL); g_signal_connect(FX, "size-allocate", G_CALLBACK(fx_alloc), NULL);
-	SCR = rui_scroller(FX); AREA = gtk_overlay_new(); gtk_container_add(GTK_CONTAINER(AREA), SCR); gtk_widget_set_valign(AREA, GTK_ALIGN_START);
+	SCR = rui_scroller(FX); AREA = gtk_overlay_new(); gtk_container_add(GTK_CONTAINER(AREA), SCR); gtk_widget_set_valign(AREA, GTK_ALIGN_START); gtk_widget_add_events(AREA, GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK); g_signal_connect(AREA, "scroll-event", G_CALLBACK(area_scroll), NULL);
 	gtk_box_pack_start(GTK_BOX(row), SIDE, FALSE, FALSE, 0); gtk_box_pack_start(GTK_BOX(row), AREA, TRUE, TRUE, 0);
 	OUTER = rui_scroller(row); gtk_box_pack_start(GTK_BOX(SW->body), OUTER, TRUE, TRUE, 0);
 	{ GList *c = gtk_container_get_children(GTK_CONTAINER(OUTER)); g_signal_connect(c->data, "size-allocate", G_CALLBACK(outer_alloc), NULL); gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(c->data), GTK_POLICY_EXTERNAL, GTK_POLICY_EXTERNAL); g_list_free(c); }

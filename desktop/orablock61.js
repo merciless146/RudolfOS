@@ -57,6 +57,8 @@ function oraBlock(c) {
     if (s.why == 'priv') row(c.tor ? 'Tor windows always block' : 'Private windows always block', null, 'oblkn');
     else if (s.why == '' || s.why == 'site') row(s.why == 'site' ? 'Turn on for this site' : 'Turn off for this site', () => { const o = oraBlockSet(), dom = s.h.replace(/^www\./, '');
       o.off = s.why == 'site' ? o.off.filter(x => !(s.h == x || s.h.endsWith('.' + x))) : o.off.concat([dom]); oraBlockSave(o); if (t.rt) rtCmd(t.rt, 'reload'); sync() });
+    /* (1.6.4 Part 17: the fingerprinting protection's line and switch, orafpui64.js: real tabs only, as its script is theirs) */
+    if (s.why != 'frame' && typeof oraFpMenu == 'function') try { oraFpMenu(row, {t, u: urlOf(t), tor: !!c.tor, sync}) } catch (e) { console.warn('orafpui64', e) }
     if (s.why != 'frame') row('Report a broken site', () => { try { if (typeof hlNote == 'function') hlNote('firewall', 'Oracle: ' + s.h + ' may not work with ad and tracker blocking (' + (s.why ? 'blocking ' + (s.why == 'priv' ? 'on' : 'off') : s.n + ' blocked') + '). Noted here only: nothing was sent.') } catch (e) {}
       notify('Oracle', 'Noted in System health. Nothing was sent anywhere. You can turn blocking off for ' + s.h + ' from the shield.', {app: 'Oracle'}) });
     row('Settings…', () => { try { settings('priv') } catch (e) {} });

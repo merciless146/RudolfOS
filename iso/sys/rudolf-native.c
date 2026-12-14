@@ -6281,6 +6281,7 @@ static int native_ask(Client *c, XClientMessageEvent *m)
 	if (!strcmp(q, "kbcap 1") || !strcmp(q, "kbcap 0")) { native_kbcap(c, q[6] == '1'); return 1; }
 	if (!strncmp(q, "sfx ", 4)) { native_sfx(q + 4); return 1; }
 	if (!strncmp(q, "sink", 4) && (!q[4] || q[4] == ' ')) { native_sink(q[4] ? q + 5 : ""); return 1; }   /* (Settings' Output device) */
+	if (!strcmp(q, "setsaved") && !strcmp(c->nk, "settings")) { if (USER_ID[0] && id_ok(USER_ID)) settings_changed(USER_ID, NULL); return 1; }   /* (1.6.4 Part 17: a choice Settings keeps at once, the fingerprinting protection's: Oracle's pages and the windows take the saved settings again now) */
 	if (!strcmp(q, "vflash notify")) { vflash("notify"); return 1; }   /* (Settings' Visual sound alerts ticked: a11ySound('notify')) */   /* (Settings' Volume Controls: a sound tried) */   /* (Settings' Press keys…: every key its own for a moment) */
 	/* (1.6.3, the native Settings' buttons on the Dell: Storage and backup, Security, Privacy, System health, User Settings and
 	   Developer ask "stor OP ARG" and "storgo W ARG" as such, never after "open ": only "open ..." was read, so every one of those

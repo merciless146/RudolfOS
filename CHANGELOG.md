@@ -14,6 +14,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Oracle: **Settings › Oracle › Fingerprinting, and the site menu's switch** (1.6.4 Part 17, item 5's menu and item 6). The menu
+  beside the address (the shield's) says whether the fingerprinting protection is on for the site, with "Turn fingerprinting
+  protection off for this site" (and back on), which loads the page again; in a Tor window it says Tor windows always look the same,
+  and offers no switch. Settings › Oracle › Fingerprinting: Standard (the default), Strict or Off, each with a plain line saying what
+  it does, and the sites set to Off, each with Remove; Search in Settings finds it. Each account keeps its own choice and sites (an
+  account that has never chosen starts from Standard, not from the last account's choice). Native Settings has the same section and
+  tells Oracle's pages at once. Also in native Settings: the sticky Apply bar no longer drifts below its place on a long page, and the
+  wheel over it scrolls the page, not the whole window.
 - The page: **Trusted Types, Emu, Format a USB stick, the Displays page, the Library, the screen's resolution, Remote
   access, Packages and the development link** (1.6.4 Part 1, item 2; built by Claude in Freebuff's place): Emu's window,
   menu, on-screen pad, game library, Add games and controls, the Format dialogs and Settings › Storage › Drives, the extra

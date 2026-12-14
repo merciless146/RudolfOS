@@ -5,7 +5,8 @@
 # from 127.0.0.2, and a picture of its own; 127.0.0.2 is added to the sites the account blocks (Settings' list, S.oblock.mine). On each:
 # the page in a real tab: the ad and the tracker never reach the site (the shell's interceptor), its own picture does; the shield
 # says 2; the shield's "Turn off for this site": the page loaded again with both, the shield off; turned on again: blocked again; a
-# private window blocks even with blocking switched off. In network and mount namespaces of its own. Needs root, Xvfb, xdotool,
+# private window blocks even with blocking switched off; 1.6.4 (Part 17, item 5's menu): the same menu's fingerprinting line and its
+# switch for the site (S.ofp, the page loaded again) and back. In network and mount namespaces of its own. Needs root, Xvfb, xdotool,
 # node, python3, gcc, ip and WebKitGTK's headers.   sh orablock61_t.sh [nat|std ...]
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root (a network namespace)"; exit 0; }
 [ -z "$OB61_INNER" ] && exec env OB61_INNER=1 unshare -n -m sh "$0" "$@"
@@ -118,6 +119,14 @@ run() {
 	: > $T/hits; ow '(()=>{W.body.querySelector(".oblk").click();const r=[...W.body.querySelectorAll(".oblkm>div")].find(d=>d.textContent=="Turn on for this site");r.click();return 1})()' >/dev/null
 	timeout 4 tail -f /dev/null
 	ok "turned on again: blocked again" "$([ "$(hits)" = '127.0.0.1/own.png ' ] && echo 1)" "$(hits)"
+	# (1.6.4 Part 17, item 5's menu: the fingerprinting protection's switch in the same menu, orafpui64.js)
+	fpm() { ow '(()=>{W.body.querySelectorAll(".oblkm").forEach(x=>x.remove());W.body.querySelector(".oblk").click();const t=[...W.body.querySelectorAll(".oblkm>div")].map(d=>d.textContent);W.body.querySelectorAll(".oblkm").forEach(x=>x.remove());return t.filter(x=>/ingerprinting/.test(x)).join("|")})()' | tr -d '"'; }
+	m1=$(fpm); : > $T/hits; ow '(()=>{W.body.querySelector(".oblk").click();const r=[...W.body.querySelectorAll(".oblkm>div")].find(d=>d.textContent=="Turn fingerprinting protection off for this site");r.click();return 1})()' >/dev/null
+	timeout 4 tail -f /dev/null
+	ok "the menu's fingerprinting line and switch: the site set to Off (S.ofp), the page loaded again, the menu says Off for this site" "$([ "$m1" = 'Fingerprinting protection: On|Turn fingerprinting protection off for this site' ] && [ "$(pg '(S.ofp&&S.ofp.off.join())')" = '"127.0.0.1"' ] && hits | grep -q '127.0.0.1/own.png' && [ "$(fpm)" = 'Fingerprinting protection: Off for this site|Turn fingerprinting protection on for this site' ] && echo 1)" "$m1 / $(pg 'JSON.stringify(S.ofp)') / $(fpm) / $(hits)"
+	: > $T/hits; ow '(()=>{W.body.querySelector(".oblk").click();const r=[...W.body.querySelectorAll(".oblkm>div")].find(d=>d.textContent=="Turn fingerprinting protection on for this site");r.click();return 1})()' >/dev/null
+	timeout 4 tail -f /dev/null
+	ok "...turned on again: back to Standard, the page loaded again" "$([ "$(pg '(S.ofp&&S.ofp.off.length)')" = 0 ] && hits | grep -q '127.0.0.1/own.png' && [ "$(fpm)" = 'Fingerprinting protection: On|Turn fingerprinting protection off for this site' ] && echo 1)" "$(pg 'JSON.stringify(S.ofp)') / $(fpm) / $(hits)"
 	pg '(()=>{S.oblock={on:false,off:[],mine:["127.0.0.2"]};persistS();oraBlockSend(true);return 1})()' >/dev/null; visit b
 	ok "switched off: they load" "$(hits | grep -q '127.0.0.2/ad.png' && echo 1)" "$(hits)"
 	: > $T/hits; pg "(oraclePrivate('$SITE?p'),1)" >/dev/null; w8 '[ "$(evp $PORT "$SITE?p" "document.readyState" one)" = "\"complete\"" ]' 60; timeout 3 tail -f /dev/null
