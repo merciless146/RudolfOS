@@ -48,25 +48,23 @@ const devUsbPort = m => !m ? '' : m >= 5000 ? 'in a USB 3 port (' + (m / 1000) +
 const DEV_BUS = {pci: 'built in (PCI)', usb: 'USB', acpi: 'built in (ACPI)'};
 /* ---------- Settings > Devices ---------- */
 function devPanel(c) {
-  c.innerHTML = `<h3>Devices</h3><p class='msg'>What is plugged into this computer. USB drives and SD cards open in File Explorer by themselves; use ⏏ Eject before unplugging one.</p><div class='dvx'>Loading…</div><p><button class='dvr'>Refresh</button></p>`;
+  c.innerHTML = ttUi`<h3>Devices</h3><p class='msg'>What is plugged into this computer. USB drives and SD cards open in File Explorer by themselves; use ⏏ Eject before unplugging one.</p><div class='dvx'>Loading…</div><p><button class='dvr'>Refresh</button></p>`;
   const box = c.querySelector('.dvx');
   if (!RD) { box.textContent = 'Devices are shown on Rudolf OS itself (bootable disc or USB stick).'; return }
   const draw = async () => {
     let d; try { d = await rd('devices') } catch (e) { box.textContent = e.message; return }
-    const sec = (t, rows) => `<h4 style='margin:12px 0 4px'>${t}</h4>` + (rows.length ? `<table class='dvt' style='width:100%;border-collapse:collapse'>${rows.join('')}</table>` : `<div class='msg'>None</div>`);
-    const drives = d.drives.map(v => `<tr><td style='width:28px'>${/^mmcblk/.test(v.dev) ? '💾' : '🔌'}</td><td><b>${devEsc(devDriveName(v))}</b><br><small>${devEsc(fmtB(v.bytes))} · ${devEsc(v.fs)}${v.readonly ? ' · read only' : ''}${v.model ? ' · ' + devEsc(v.model) : ''}</small></td>
-      <td style='text-align:right;white-space:nowrap'><button data-open='${devEsc(v.dev)}'>Open</button> <button data-eject='${devEsc(devDisk(v.dev))}'>⏏ Eject</button></td></tr>`);
-    const usb = d.usb.filter(v => v.kind != 'USB drive' || !d.drives.length).map(v => `<tr><td>${DEV_ICON[v.kind] || '🔌'}</td><td><b>${devEsc(v.name)}</b><br><small>${devEsc(v.kind)} · ${devEsc(v.id)}${v.speed ? ' · ' + devUsbSpeed(v.speed) + (v.port ? ', ' + devUsbPort(v.port) : '') : ''}${v.driver ? '' : ' · <span style="color:#b45309">no driver in Rudolf OS</span>'}</small></td><td></td></tr>`);
-    const inp = d.inputs.map(v => `<tr><td>${{keyboard: '⌨️', mouse: '🖱️', touchpad: '👆', touchscreen: '📱', controller: '🎮'}[v.kind] || '🖱️'}</td><td><b>${devEsc(v.name)}</b><br><small>${devEsc(v.kind)}</small></td><td style='text-align:right'>${v.kind == 'touchpad' || v.kind == 'mouse' ? "<button data-mouse='1'>Settings</button>" : ''}</td></tr>`);
+    const sec = (t, rows) => ttUi`<h4 style='margin:12px 0 4px'>${t}</h4>${rows.length ? ttUi`<table class='dvt' style='width:100%;border-collapse:collapse'>${rows}</table>` : ttUi`<div class='msg'>None</div>`}`;
+    const drives = d.drives.map(v => ttUi`<tr><td style='width:28px'>${/^mmcblk/.test(v.dev) ? '💾' : '🔌'}</td><td><b>${devDriveName(v)}</b><br><small>${fmtB(v.bytes)} · ${v.fs}${v.readonly ? ' · read only' : ''}${v.model ? ' · ' + v.model : ''}</small></td>
+      <td style='text-align:right;white-space:nowrap'><button data-open='${v.dev}'>Open</button> <button data-eject='${devDisk(v.dev)}'>⏏ Eject</button></td></tr>`);
+    const usb = d.usb.filter(v => v.kind != 'USB drive' || !d.drives.length).map(v => ttUi`<tr><td>${DEV_ICON[v.kind] || '🔌'}</td><td><b>${v.name}</b><br><small>${v.kind} · ${v.id}${v.speed ? ' · ' + devUsbSpeed(v.speed) + (v.port ? ', ' + devUsbPort(v.port) : '') : ''}${v.driver ? '' : ttUi` · <span style="color:#b45309">no driver in Rudolf OS</span>`}</small></td><td></td></tr>`);
+    const inp = d.inputs.map(v => ttUi`<tr><td>${{keyboard: '⌨️', mouse: '🖱️', touchpad: '👆', touchscreen: '📱', controller: '🎮'}[v.kind] || '🖱️'}</td><td><b>${v.name}</b><br><small>${v.kind}</small></td><td style='text-align:right'>${v.kind == 'touchpad' || v.kind == 'mouse' ? ttUi`<button data-mouse='1'>Settings</button>` : ''}</td></tr>`);
     /* 1.5.3: every device no driver took, built in or plugged in, so it is clear what this computer is missing */
     let un = null; try { un = (await rd('devices/unsupported')).devices } catch (e) {}
     /* 1.5.4: Thunderbolt and USB4 devices (tb54.js) */
     let tb = null; try { tb = await rd('tb') } catch (e) {}
-    const uns = un ? (un.length ? `<table class='dvt dvun' style='width:100%;border-collapse:collapse'>${un.map(v => `<tr><td style='width:28px'>${DEV_ICON[v.kind] || '🧩'}</td><td><b>${devEsc(v.name)}</b><br><small>${devEsc(v.kind)} · ${devEsc(DEV_BUS[v.bus] || v.bus)} ${devEsc(v.id)} · <span style="color:#b45309">no driver yet</span></small></td><td></td></tr>`).join('')}</table>`
-      : `<div class='msg dvun'>Every device in this computer has a driver.</div>`) : '';
-    box.innerHTML = sec('Drives and SD cards', drives) + sec('USB devices', usb) + (typeof tbSection == 'function' ? tbSection(tb) : '') + sec('Keyboards, mice and touchpads', inp) + (typeof discAutoSec == 'function' ? discAutoSec() : '')
-      + (un ? `<h4 style='margin:12px 0 4px'>Not supported yet</h4><p class='msg' style='margin:0 0 4px'>Parts of this computer that Rudolf OS has no driver for yet. Report a problem (Settings › Security) includes this list, so it can be added.</p>` + uns : '')
-      + (typeof fwGuardSec == 'function' ? fwGuardSec() : '');   /* (1.6.4 Part 13, item 3: Start-up and Recovery, fwguard164.js) */
+    const uns = un ? (un.length ? ttUi`<table class='dvt dvun' style='width:100%;border-collapse:collapse'>${un.map(v => ttUi`<tr><td style='width:28px'>${DEV_ICON[v.kind] || '🧩'}</td><td><b>${v.name}</b><br><small>${v.kind} · ${DEV_BUS[v.bus] || v.bus} ${v.id} · <span style="color:#b45309">no driver yet</span></small></td><td></td></tr>`)}</table>`
+      : ttUi`<div class='msg dvun'>Every device in this computer has a driver.</div>`) : '';
+    box.innerHTML = ttUi`${sec('Drives and SD cards', drives)}${sec('USB devices', usb)}${typeof tbSection == 'function' ? tbSection(tb) : ''}${sec('Keyboards, mice and touchpads', inp)}${typeof discAutoSec == 'function' ? discAutoSec() : ''}${un ? ttUi`<h4 style='margin:12px 0 4px'>Not supported yet</h4><p class='msg' style='margin:0 0 4px'>Parts of this computer that Rudolf OS has no driver for yet. Report a problem (Settings › Security) includes this list, so it can be added.</p>${uns}` : ''}${typeof fwGuardSec == 'function' ? fwGuardSec() : ''}`;   /* (fwGuardSec: 1.6.4 Part 13, item 3: Start-up and Recovery, fwguard164.js) */
     box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const v = d.drives.find(x => x.dev == b.dataset.open); v && devOpenDrive(v) });
     box.querySelectorAll('[data-eject]').forEach(b => b.onclick = async () => { b.disabled = true; try { await rdPost('eject?dev=' + b.dataset.eject); setTimeout(draw, 800) } catch (e) { b.disabled = false; notify('Eject', e.message, {kind: 'error'}) } });
     if (typeof tbWire == 'function') tbWire(box, draw);
@@ -92,7 +90,7 @@ function pointerApply() {
 }
 function mousePanel(c) {
   const p = ptrGet();
-  c.innerHTML = `<h3>Mouse and touchpad</h3>
+  c.innerHTML = ttUi`<h3>Mouse and touchpad</h3>
    <div class='r2' style='display:grid;grid-template-columns:200px 1fr;gap:10px;align-items:center;max-width:560px'>
     <label for='ptsp'>Pointer speed</label><span><input type='range' id='ptsp' min='0.3' max='3' step='0.1' style='width:220px'> <output class='ptspv'></output></span>
     <label for='ptac'>Acceleration (faster when you move quickly)</label><span><input type='range' id='ptac' min='1' max='3' step='0.25' style='width:220px'> <output class='ptacv'></output></span>
@@ -128,13 +126,13 @@ function changesParse() {
 }
 function changesHtml(only) {
   const vs = changesParse().filter(v => !only || only.includes(v.ver)).sort((a, b) => verCmp(b.ver, a.ver));   /* newest first, as numbers */
-  if (!vs.length) return `<p>Rudolf OS ${devEsc(RVER)}</p>`;
-  return vs.map(v => `<h3 style='margin:14px 0 4px'>Rudolf OS ${devEsc(v.ver)}${v.date ? ` <small style='font-weight:normal'>· ${devEsc(v.date)}</small>` : ''}${v.ver == RVER ? ` <small style='font-weight:normal'>· this version</small>` : ''}</h3>
-    <ul>${v.items.map(i => { const m = /^(Fixed|New|Security|Changed):\s*/.exec(i); return `<li>${m ? `<b>${m[1]}:</b> ` + devEsc(i.slice(m[0].length)) : devEsc(i)}</li>` }).join('')}</ul>`).join('');
+  if (!vs.length) return ttUi`<p>Rudolf OS ${RVER}</p>`;
+  return ttUi`${vs.map(v => ttUi`<h3 style='margin:14px 0 4px'>Rudolf OS ${v.ver}${v.date ? ttUi` <small style='font-weight:normal'>· ${v.date}</small>` : ''}${v.ver == RVER ? ttUi` <small style='font-weight:normal'>· this version</small>` : ''}</h3>
+    <ul>${v.items.map(i => { const m = /^(Fixed|New|Security|Changed):\s*/.exec(i); return ttUi`<li>${m ? ttUi`<b>${m[1]}:</b> ${i.slice(m[0].length)}` : i}</li>` })}</ul>`)}`;
 }
 function whatsNew() {
   if (typeof helpApp == 'function') return helpApp('new');
-  const W = appWin(null, "What's new", '🆕', 640, 520); W.body.style.cssText = 'padding:12px 18px;overflow:auto;background:var(--wbg,#fff)'; W.body.innerHTML = changesHtml(); return W;
+  const W = appWin(null, "What's new", '🆕', 640, 520); W.body.style.cssText = 'padding:12px 18px;overflow:auto;background:var(--wbg,#fff)'; W.body.innerHTML = ttUi`${changesHtml()}`; return W;
 }
 
 /* ---------- the notice after an update (once per account and release) ---------- */

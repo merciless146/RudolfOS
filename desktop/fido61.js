@@ -20,7 +20,7 @@ async function fidoReq(path,body){if(!RD)throw new Error('This needs the install
  let j={};try{j=await r.json()}catch(e){}j.status=r.status;return j}
 /* a dialog that says what to do with the key; .msg(text, error), .retry() waits for Try again / Cancel, .close() */
 function fidoDlg(title){const o=document.createElement('div');o.className='rmodal fidodlg';
- o.innerHTML="<div class='rmbox' role='dialog' aria-modal='true' aria-labelledby='fidot' style='max-width:400px;text-align:center'><h3 id='fidot'></h3><div class='fidoic' aria-hidden='true' style='font-size:42px;margin:6px 0'>🔑</div><p class='msg fidom' role='status' aria-live='polite'></p><div class='rmrow'><button class='n'>Cancel</button><button class='pri y' style='display:none'>Try again</button></div></div>";
+ o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-modal='true' aria-labelledby='fidot' style='max-width:400px;text-align:center'><h3 id='fidot'></h3><div class='fidoic' aria-hidden='true' style='font-size:42px;margin:6px 0'>🔑</div><p class='msg fidom' role='status' aria-live='polite'></p><div class='rmrow'><button class='n'>Cancel</button><button class='pri y' style='display:none'>Try again</button></div></div>`;
  o.querySelector('#fidot').textContent=title;const m=o.querySelector('.fidom'),y=o.querySelector('.y');let wait=null;const D={cancelled:false};
  o.querySelector('.n').onclick=()=>{D.cancelled=true;if(wait)wait(false);D.close()};y.onclick=()=>{y.style.display='none';if(wait)wait(true)};
  o.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')o.querySelector('.n').click()});
@@ -75,7 +75,7 @@ if(typeof acReset=='function'){const _rs=acReset;acReset=async function(o,pw){
 /* ---- User Settings › Sign-in options › Security keys ---- */
 /* a dialog asking for the password (and, for adding, a name and the key's PIN when it has one): the values, or null */
 function fidoAsk(title,text,o){o=o||{};return new Promise(res=>{const d=document.createElement('div');d.className='rmodal fidoask';
- d.innerHTML="<div class='rmbox' role='dialog' aria-modal='true' aria-labelledby='fidoat' style='max-width:440px'><h3 id='fidoat'></h3><p class='msg fidoaw'></p><div class='r2'><label class='fnl'>Name</label><input class='fnm' maxlength='40' placeholder='Blue YubiKey'><label>Password</label><input class='fpw' type='password' aria-label='Your password'><label class='fpl'>The key's PIN</label><input class='fpin' type='password' inputmode='numeric' aria-label='The key’s PIN' placeholder='Only if it asks'></div><p class='msg fidoam' role='alert'></p><div class='rmrow'><button class='n'>Cancel</button><button class='pri y'>Continue</button></div></div>";
+ d.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-modal='true' aria-labelledby='fidoat' style='max-width:440px'><h3 id='fidoat'></h3><p class='msg fidoaw'></p><div class='r2'><label class='fnl'>Name</label><input class='fnm' maxlength='40' placeholder='Blue YubiKey'><label>Password</label><input class='fpw' type='password' aria-label='Your password'><label class='fpl'>The key's PIN</label><input class='fpin' type='password' inputmode='numeric' aria-label='The key’s PIN' placeholder='Only if it asks'></div><p class='msg fidoam' role='alert'></p><div class='rmrow'><button class='n'>Cancel</button><button class='pri y'>Continue</button></div></div>`;
  const q=s=>d.querySelector(s);q('#fidoat').textContent=title;q('.fidoaw').textContent=text||'';
  if(!o.name){q('.fnl').style.display=q('.fnm').style.display='none'}else q('.fnm').value=o.name===true?'':o.name;
  if(!o.pin){q('.fpl').style.display=q('.fpin').style.display='none'}
@@ -89,7 +89,7 @@ async function fidoTouchReq(path,body,title,text){let r=await fidoReq(path,body)
  const D=fidoDlg(title);for(;;){D.msg(text);r=await fidoReq(path,{...body,k:true});if(D.cancelled)return{ok:false,cancelled:true};
   if(r.ok||r.need=='pin'){D.close();return r}D.msg(r.error||'The security key did not answer.',true);if(!(await D.retry())){D.close();return{ok:false,cancelled:true}}}}
 function fidoRow(d){const box=document.createElement('div');box.className='r2 fidorow';
- box.innerHTML="<label>Security keys</label><div><span class='fks'></span><div class='fkl'></div><button class='fka'>Add a security key…</button> <label class='ck'><input type='checkbox' class='fkq'> Require a security key (protects your files)</label><div class='msg fkw'></div><div class='msg fko' style='display:none'></div></div>";
+ box.innerHTML=ttUi`<label>Security keys</label><div><span class='fks'></span><div class='fkl'></div><button class='fka'>Add a security key…</button> <label class='ck'><input type='checkbox' class='fkq'> Require a security key (protects your files)</label><div class='msg fkw'></div><div class='msg fko' style='display:none'></div></div>`;
  d.appendChild(box);const q=s=>box.querySelector(s);let st={keys:[]};
  const draw=async()=>{try{st=await fidoReq('desktop/keys?acct='+encodeURIComponent(USER.id||''))}catch(e){st={ok:false}}
   if(!Array.isArray(st.keys)){st.ok=false;st.keys=[]}

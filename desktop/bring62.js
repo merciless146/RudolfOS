@@ -39,7 +39,7 @@ async function brTargets(disk){const t=typeof dcTargets=='function'?await dcTarg
 async function bringStep(k){if(!RD||!k||!k.name)return true;const disk=k.name;
  return new Promise(res=>{
   const o=brEl('div','rmodal brdlg');
-  o.innerHTML=`<div class='rmbox' role='dialog' aria-modal='true' aria-labelledby='brt' style='max-width:660px;max-height:92vh;overflow:auto'><h3 id='brt'>Bring your files</h3>
+  o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-modal='true' aria-labelledby='brt' style='max-width:660px;max-height:92vh;overflow:auto'><h3 id='brt'>Bring your files</h3>
   <p class='msg brm'></p><div class='brs'></div><div class='brch' hidden></div>
   <div class='brpg' hidden><progress class='brbar' max='1000' value='0' style='width:100%'></progress><div class='msg brpt'></div></div>
   <pre class='jl brl' hidden style='max-height:150px;overflow:auto;font-size:11px;white-space:pre-wrap;word-break:break-word'></pre>
@@ -79,7 +79,7 @@ async function bringStep(k){if(!RD||!k||!k.name)return true;const disk=k.name;
    const opt=(v,t)=>{const l=brEl('label','ck');const r=document.createElement('input');r.type='radio';r.name='brmode';r.value=v;r.className='brmd';r.checked=mode==v;r.onchange=()=>{mode=v;sum()};l.appendChild(r);l.append(' '+t);ch.appendChild(l);return r};
    if(people)opt('keep','Keep them: copy the folders ticked above onto a USB drive first (they are checked before anything is erased)');else mode='erase';
    opt('erase',people?`Erase them without keeping: ${brB(lost)} of personal files on ${disk} will be lost for good`:`Erase ${disk} without keeping anything from it: what is on it will be lost for good`);
-   const tg=brEl('div','r2 brtg');tg.innerHTML=`<label for='brto'>Copy onto</label><select id='brto' class='brto'><option value=''>Looking for drives…</option></select>`;ch.appendChild(tg);
+   const tg=brEl('div','r2 brtg');tg.innerHTML=ttUi`<label for='brto'>Copy onto</label><select id='brto' class='brto'><option value=''>Looking for drives…</option></select>`;ch.appendChild(tg);
    const nt=brEl('p','msg brnt');ch.appendChild(nt);
    name=name||`Old computer ${new Date().toISOString().slice(0,16).replace('T',' ').replace(':','.')}`;
    brTargets(disk).then(t=>{const s=q('.brto');if(!s)return;s.textContent='';BR.tg=t;if(!t.length){const op=brEl('option','','No USB drive: plug one in, then choose Look for drives');op.value='';s.appendChild(op)}
@@ -148,7 +148,7 @@ async function brImport(set,person,ui){if(BR.run)return;BR.run=true;const say=ui
  finally{BR.run=false}}
 /* Settings › Update and recovery: Bring in files from the old computer */
 function brSection(c){if(typeof RD=='undefined'||!RD)return;const x=c.querySelector('.updx');if(!x)return;
- const d=brEl('div','brin');d.innerHTML=`<h4 class='sh4'>Bring in files from the old computer</h4><p class='msg'>The files the installer kept on a USB drive (${BR_TOP}) go into your folders: the old Documents into Documents, Pictures into Pictures and so on. Plug the drive in, then look.</p><div class='brsets'></div><div class='rmrow' style='justify-content:flex-start'><button class='brlook'>Look on the drives</button></div>`;
+ const d=brEl('div','brin');d.innerHTML=ttUi`<h4 class='sh4'>Bring in files from the old computer</h4><p class='msg'>The files the installer kept on a USB drive (${BR_TOP}) go into your folders: the old Documents into Documents, Pictures into Pictures and so on. Plug the drive in, then look.</p><div class='brsets'></div><div class='rmrow' style='justify-content:flex-start'><button class='brlook'>Look on the drives</button></div>`;
  x.appendChild(d);const q=s=>d.querySelector(s),box=q('.brsets');
  const look=async()=>{box.textContent='';if(!brReady()){box.appendChild(brEl('p','msg','Sign in to an account that keeps its files on this computer\'s disk (an installed Rudolf OS) to bring them in. Otherwise copy them from the drive in File Explorer.'));return}
   box.appendChild(brEl('p','msg','Looking…'));let r;try{r=await rd('bring/found')}catch(e){box.textContent=e.message;return}box.textContent='';

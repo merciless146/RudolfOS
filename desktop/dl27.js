@@ -282,7 +282,7 @@ function dlDiskPath(i){const p=String(i&&i.p||'');
  return p.startsWith('/')?p:'/home/rudolf/Downloads/'+p}
 function dlLxOpen(o,path){const i=dlRefInfo(node(path)),x=typeof lxLaunchers=='function'&&lxLaunchers().find(l=>'lx:'+l.desktop==o[0]);if(!i||!x)return o[4](path);return lxRun(x,dlDiskPath(i))}
 function dlInfo(path,msg){const v=node(path),i=dlRefInfo(v)||{},W=win('Kept on the disk','💽',420,210);W.body.style.cssText='padding:14px;font-size:13px';
- W.body.innerHTML=`<b class='n'></b><p class='m'></p><p style='color:#6b7280'>${fmtB(i.s||0)} · in the Downloads folder on the disk${i.av=='part'?' · the antivirus checked its first and last 4 MB':''}</p><div style='text-align:right'><button>Close</button></div>`;
+ W.body.innerHTML=ttUi`<b class='n'></b><p class='m'></p><p style='color:#6b7280'>${fmtB(i.s||0)} · in the Downloads folder on the disk${i.av=='part'?' · the antivirus checked its first and last 4 MB':''}</p><div style='text-align:right'><button>Close</button></div>`;
  W.body.querySelector('.n').textContent=path.at(-1);W.body.querySelector('.m').textContent=msg;W.body.querySelector('button').onclick=()=>W.close();return W}
 function dlMissing(path,why){const W=dlInfo(path,'This file is no longer on the disk ('+(why||'not found')+'). The reference can be removed.');const b=document.createElement('button');b.textContent='Remove it';b.style.marginRight='6px';
  b.onclick=()=>{const d=node(path.slice(0,-1));if(d){delete d[path.at(-1)];fsSave();try{EXPL.forEach(f=>f())}catch(e){}}W.close()};W.body.querySelector('div').prepend(b)}
@@ -294,7 +294,7 @@ function dlMissing(path,why){const W=dlInfo(path,'This file is no longer on the 
 /* ---------- Storage settings: what is kept on the disk ---------- */
 if(typeof storPanel=='function'){const _sp=storPanel;storPanel=function(c){const r=_sp.apply(this,arguments);if(!dlOn())return r;
  const refs=dlWalk(dlCDir(),downloadsPath(),[]),h=document.createElement('div');h.className='dl27st';
- h.innerHTML=`<h4 class='sh4'>Downloads kept on the disk</h4><p class='msg dlsp'></p><table class='tmt'><tbody></tbody></table>`;
+ h.innerHTML=ttUi`<h4 class='sh4'>Downloads kept on the disk</h4><p class='msg dlsp'></p><table class='tmt'><tbody></tbody></table>`;
  const tb=h.querySelector('tbody');let tot=0;refs.forEach(x=>{const i=dlRefInfo(x.v)||{};tot+=i.s||0;const row=tb.insertRow();row.insertCell().textContent=x.path.slice(downloadsPath().length).join('\\');row.insertCell().textContent=fmtB(i.s||0);
   const a=row.insertCell(),o=document.createElement('button'),d=document.createElement('button');o.textContent='Open';d.textContent='Delete';o.onclick=()=>dlOpen(x.path);
   d.onclick=()=>{if(trashPut([x.path])>0){storPanel(c)}};a.append(o,' ',d)});

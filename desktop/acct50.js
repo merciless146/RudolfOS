@@ -96,21 +96,21 @@ function acWelcome(){if(!HOME||!USER||USER.r=='guest'||!HOME.DOCUMENTS)return;co
 /* Settings › User Settings: Files and administrators */
 function acSection(c,W){const adm=isAdmin();if(!USER||USER.r=='guest')return;
  const box=document.createElement('div');box.className='ac50';
- box.innerHTML=`<h4 class='sh4'>Files and administrators</h4><p class='msg acme' style='margin:2px 0 8px'></p><div class='acl50'></div>`;
+ box.innerHTML=ttUi`<h4 class='sh4'>Files and administrators</h4><p class='msg acme' style='margin:2px 0 8px'></p><div class='acl50'></div>`;
  const foot=c.querySelector(':scope > .sfoot');if(foot)c.insertBefore(box,foot);else c.appendChild(box);
  const me=box.querySelector('.acme'),L=box.querySelector('.acl50');
  const draw=()=>{me.textContent='Your files: '+(acAllowed(USER)?'you and the administrators of this computer can open them.':'only you can open them.')+(adm?'':' Only an administrator can change this.');
-  L.innerHTML='';if(!adm)return;
+  L.replaceChildren();if(!adm)return;
   ACCTS.forEach(o=>{const r=document.createElement('div');r.className='acr';r.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:3px 0';
    const self=o===USER,open=AC_OTHERS.has(o.id),has=!!(o.ak&&o.ak[USER.id]);
-   r.innerHTML=`<span class='acn' style='min-width:140px'></span><label class='ck'><input type='checkbox' class='aa'> Administrators can open this account's files</label><span class='as' style='color:#6b7280;font-size:12px'></span>${self?'':"<button class='rp'>Reset password…</button>"}`;
+   r.innerHTML=ttUi`<span class='acn' style='min-width:140px'></span><label class='ck'><input type='checkbox' class='aa'> Administrators can open this account's files</label><span class='as' style='color:#6b7280;font-size:12px'></span>${self?'':ttUi`<button class='rp'>Reset password…</button>`}`;
    r.querySelector('.acn').textContent='👤 '+o.n+(self?' (you)':'');const cb=r.querySelector('.aa');cb.checked=acAllowed(o);
    r.querySelector('.as').textContent=self?'':!acAllowed(o)?'':open?`open in C:\\USERS\\${acUname(o)}`:has?'':'from their next sign-in';
    cb.onchange=async()=>{const on=cb.checked;cb.checked=!on;if(!await elevate((on?'Let administrators open the files of ':'Stop administrators from opening the files of ')+o.n))return;await acSetAllowed(o,on);logEvt('sys',`${USER.n} turned ${on?'on':'off'} administrator access to ${o.n}'s files`);hlNote&&hlNote('account',`administrator access to an account's files turned ${on?'on':'off'}`);draw()};
    const rp=r.querySelector('.rp');if(rp)rp.onclick=()=>acResetDlg(o,draw);L.appendChild(r)})};
  draw()}
 function acResetDlg(o,done){const has=!!(ADMPRIV&&o.ak&&o.ak[USER.id]);const d=document.createElement('div');d.className='rmodal';
- d.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Reset password' style='max-width:480px'><h3>🔑 Reset the password of <span class='nm'></span></h3><p class='msg'>${has?'Their files stay: they open with the new password.':'⚠ You cannot open this account\'s files (they are not shared with administrators yet, or it is turned off), so with a new password the account starts with an <b>empty home folder</b>. The old files are kept in case the old password is remembered.'}</p>${o.r=='admin'?"<p class='msg'>As an administrator, they get new keys at their next sign-in; the other accounts' files reach them again after another administrator signs in.</p>":''}<div class='r2'><label>New password</label><input class='p1'><label>Confirm</label><input class='p2'></div><div class='rmmsg'></div><div class='rmrow'><button class='n'>Cancel</button><button class='y pri'>Reset password</button></div></div>`;
+ d.innerHTML=ttUi`<div class='rmbox' role='alertdialog' aria-label='Reset password' style='max-width:480px'><h3>🔑 Reset the password of <span class='nm'></span></h3><p class='msg'>${has?'Their files stay: they open with the new password.':ttUi`⚠ You cannot open this account's files (they are not shared with administrators yet, or it is turned off), so with a new password the account starts with an <b>empty home folder</b>. The old files are kept in case the old password is remembered.`}</p>${o.r=='admin'?ttUi`<p class='msg'>As an administrator, they get new keys at their next sign-in; the other accounts' files reach them again after another administrator signs in.</p>`:''}<div class='r2'><label>New password</label><input class='p1'><label>Confirm</label><input class='p2'></div><div class='rmmsg'></div><div class='rmrow'><button class='n'>Cancel</button><button class='y pri'>Reset password</button></div></div>`;
  d.querySelector('.nm').textContent=o.n;const P1=maskInput(d.querySelector('.p1')),P2=maskInput(d.querySelector('.p2')),m=d.querySelector('.rmmsg');document.body.appendChild(d);
  d.querySelector('.n').onclick=()=>d.remove();
  d.querySelector('.y').onclick=async()=>{const a=P1.get(),b=P2.get();if(!a){m.textContent='Enter a new password.';return}if(a!=b){m.textContent='The passwords do not match.';return}

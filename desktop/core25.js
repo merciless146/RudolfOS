@@ -248,7 +248,7 @@ if(SYSC.sson===undefined){SYSC.sson=SYSC.ssmin>0;if(!SYSC.ssmin)SYSC.ssmin=10;SY
  b.onmouseenter=()=>b.style.background='#ffffff33';b.onmouseleave=()=>b.style.background='#ffffff1f';
  b.onclick=e=>{e.stopPropagation();shutdownDlg()};L.appendChild(b)})();
 /* ---------- shutdown dialog (power button, Start → Shut down) ---------- */
-function shutdownDlg(){const o=document.createElement('div');o.className='rmodal';o.innerHTML=`<div class='rmbox' role='dialog' aria-label='Power'><h3>Power</h3><p>What do you want the computer to do?</p><div class='rmrow'><button data-a='poweroff'>⏻ Shut down</button><button data-a='reboot'>↻ Restart</button><button data-a='suspend'>☾ Sleep</button>${SESSION?"<button data-a='lock'>🔒 Lock</button><button data-a='logoff'>🚪 Sign out</button>":''}<button data-a='x'>Cancel</button></div><div class='rmmsg'></div></div>`;document.body.appendChild(o);
+function shutdownDlg(){const o=document.createElement('div');o.className='rmodal';o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Power'><h3>Power</h3><p>What do you want the computer to do?</p><div class='rmrow'><button data-a='poweroff'>⏻ Shut down</button><button data-a='reboot'>↻ Restart</button><button data-a='suspend'>☾ Sleep</button>${SESSION?ttUi`<button data-a='lock'>🔒 Lock</button><button data-a='logoff'>🚪 Sign out</button>`:''}<button data-a='x'>Cancel</button></div><div class='rmmsg'></div></div>`;document.body.appendChild(o);
  o.querySelector('button').focus();o.onclick=async e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;if(a=='x'){o.remove();if(!SESSION)showLogin();return}
   /* 1.5.6: the power button and Start › Shut down no longer sign out before asking: Cancel goes back to the desktop
      as it was (on the Vivobook the power button, pressed to get out of a stuck game, left the person signed out).
@@ -286,7 +286,7 @@ function shutdownDlg(){const o=document.createElement('div');o.className='rmodal
    itself, and never trusts a recent approval) */
 function elevate(reason,opt){if(opt&&opt.fresh&&RD)return freshElevate(opt.fresh,reason);const cred=opt&&opt.cred;return new Promise(res=>{if(!cred&&window.__elevTrust&&isAdmin()&&Date.now()-__elevTrust<120000)return res(true);
  const admins=ACCTS.filter(a=>a.r=='admin');const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Administrator permission'><h3>🛡️ Administrator permission</h3><p class='rmr'></p><div class='r2'><label>Account</label><select class='ea'></select><label>Password</label><input class='ep' autocomplete='off'></div><div class='rmmsg'></div><div class='rmrow'><button class='en'>Cancel</button><button class='ey pri'>Allow</button></div></div>`;
+ o.innerHTML=ttUi`<div class='rmbox' role='alertdialog' aria-label='Administrator permission'><h3>🛡️ Administrator permission</h3><p class='rmr'></p><div class='r2'><label>Account</label><select class='ea'></select><label>Password</label><input class='ep' autocomplete='off'></div><div class='rmmsg'></div><div class='rmrow'><button class='en'>Cancel</button><button class='ey pri'>Allow</button></div></div>`;
  o.querySelector('.rmr').textContent=reason;const sel=o.querySelector('.ea');admins.forEach(a=>{const op=document.createElement('option');op.textContent=a.n;op.value=a.n;sel.appendChild(op)});if(isAdmin())sel.value=USER.n;
  const P=maskInput(o.querySelector('.ep'));document.body.appendChild(o);setTimeout(()=>o.querySelector('.ep').focus(),30);
  const done=v=>{o.remove();res(v)};o.querySelector('.en').onclick=()=>done(false);
@@ -308,7 +308,7 @@ function lockScreen(reason,adminOnly){if(!USER||LOCKED)return;try{sfx('logout')}
  if(document.getElementById('lockov')){LOCKED=true;return}
  LOCKED=true;$('#menu').style.display='none';
  const o=document.createElement('div');o.id='lockov';o.setAttribute('role','dialog');o.setAttribute('aria-label','Locked');
- o.innerHTML=`<div class='lkclock'></div><div class='lkdate'></div><div class='lkbox'><div class='lkav'>👤</div><div class='lkn'></div><div class='lkr'></div><input class='lkp' aria-label='Password' placeholder='Password'><div class='lkm'></div><div class='rmrow'><button class='lks'>Switch user</button><button class='lku pri'>Unlock</button></div></div>`;
+ o.innerHTML=ttUi`<div class='lkclock'></div><div class='lkdate'></div><div class='lkbox'><div class='lkav'>👤</div><div class='lkn'></div><div class='lkr'></div><input class='lkp' aria-label='Password' placeholder='Password'><div class='lkm'></div><div class='rmrow'><button class='lks'>Switch user</button><button class='lku pri'>Unlock</button></div></div>`;
  o.querySelector('.lkn').textContent=USER.n;o.querySelector('.lkr').textContent=reason||'';const P=maskInput(o.querySelector('.lkp'));if(USER.r=='guest'&&!adminOnly)o.querySelector('.lkp').style.display='none';
  const tick=()=>{const c=clockParts();o.querySelector('.lkclock').textContent=c.time;o.querySelector('.lkdate').textContent=c.longNoYear};tick();const iv=setInterval(tick,1000);
  document.body.appendChild(o);setTimeout(()=>o.querySelector('.lkp').focus(),50);

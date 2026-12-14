@@ -14,7 +14,7 @@ const DEV63_ORDER=['.dk59','.devm','.pk63','.dl40','.devtools56','.bdset','.deva
 function dev63Go(){try{settings('dev')}catch(e){}}
 /* the trusted package keys */
 if(typeof developerPanel=='function'){developerPanel=__after(developerPanel,function(c){if(!RD)return;const d=document.createElement('div');d.className='pk63';c.appendChild(d);
- d.innerHTML=`<h4 class='sh4'>Trusted package keys</h4><div class='msg pk63n'></div><div class='r2'><label>Trust another key</label><div><input class='pk63k' placeholder='44 characters of base64' aria-label='Public key' spellcheck='false' autocomplete='off' style='width:100%'><div class='msg'>Only add a key from someone you trust: packages it signs can run on this computer.</div><button class='pk63a'>Trust this key…</button></div></div>`;
+ d.innerHTML=ttUi`<h4 class='sh4'>Trusted package keys</h4><div class='msg pk63n'></div><div class='r2'><label>Trust another key</label><div><input class='pk63k' placeholder='44 characters of base64' aria-label='Public key' spellcheck='false' autocomplete='off' style='width:100%'><div class='msg'>Only add a key from someone you trust: packages it signs can run on this computer.</div><button class='pk63a'>Trust this key…</button></div></div>`;
  const n=d.querySelector('.pk63n');const say=async()=>{try{const s=typeof pkgStatus=='function'?await pkgStatus(true):null;if(!d.isConnected)return;n.textContent=s&&('keys' in s)?`Packages are installed only when a trusted key signs them: ${s.keys} ${s.keys==1?'key is':'keys are'} trusted on this computer.`:'This Rudolf OS has no package manager.'}catch(e){n.textContent=e.message}};say();
  d.querySelector('.pk63a').onclick=async()=>{const i=d.querySelector('.pk63k');if(typeof pkgTrustKey=='function'&&await pkgTrustKey(i.value.trim())){i.value='';say()}}},"dev63.js")}
 /* the order, the administrator's line, and every control disabled for a standard account (also what a section draws later) */
@@ -29,7 +29,7 @@ if(typeof developerPanel=='function'){const _d=developerPanel;developerPanel=fun
   mo.observe(c,{childList:true,subtree:true})}catch(e){console.warn('dev63',e)}return r}}
 /* Security: one line, this build and Developer mode, and the way to the Developer page */
 if(typeof secPanelS=='function'){secPanelS=__after(secPanelS,function(c){const d=document.createElement('div');d.className='dev63sec';
- d.innerHTML=`<h4 class='sh4'>Developer mode</h4><div class='msg'><span class='dev63st'></span> <a href='#' class='dev63go'>Settings › Developer</a></div>`;c.appendChild(d);
+ d.innerHTML=ttUi`<h4 class='sh4'>Developer mode</h4><div class='msg'><span class='dev63st'></span> <a href='#' class='dev63go'>Settings › Developer</a></div>`;c.appendChild(d);
  d.querySelector('.dev63go').onclick=e=>{e.preventDefault();dev63Go()};const st=d.querySelector('.dev63st');
  if(!RD){st.textContent='Developer mode and the development link are in';return}
  rd('sys/status').then(s=>{if(!d.isConnected)return;const b=typeof devmBuild=='function'?devmBuild(s):'';
@@ -38,5 +38,5 @@ if(typeof secPanelS=='function'){secPanelS=__after(secPanelS,function(c){const d
 for(const [fn,what] of [['usrPanelS','Your publisher key'],['appsPanel','The Developer Console in the Start menu and Blitzen’s developer settings'],['aboutPanel','The desktop page from a file and the shutdown timings']]){
  if(typeof window[fn]!='function')continue;
  window[fn]=__after(window[fn],function(c){if(fn=='usrPanelS'&&typeof USER!='undefined'&&USER&&USER.r=='guest')return;const d=document.createElement('div');d.className='msg dev63moved';d.style.marginTop='10px';
-  d.innerHTML=`<span></span> <a href='#'>Settings › Developer</a>.`;d.querySelector('span').textContent=what+(what.includes(' and ')?' are':' is')+' now in';d.querySelector('a').onclick=e=>{e.preventDefault();dev63Go()};
+  d.innerHTML=ttUi`<span></span> <a href='#'>Settings › Developer</a>.`;d.querySelector('span').textContent=what+(what.includes(' and ')?' are':' is')+' now in';d.querySelector('a').onclick=e=>{e.preventDefault();dev63Go()};
   const f=c.querySelector(':scope > .sfoot');if(f)f.before(d);else c.appendChild(d)},"dev63.js")}

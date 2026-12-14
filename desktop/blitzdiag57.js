@@ -8,7 +8,7 @@ const BZ_STOP=new Set('a an and are as at be by can do does for from has have ho
 function bzWords(t){return String(t||'').toLowerCase().replace(/<[^>]*>/g,' ').match(/[a-z0-9][a-z0-9.+#-]*[a-z0-9+#]|[a-z0-9]/g)?.filter(w=>!BZ_STOP.has(w))||[]}
 function bzHelpSecs(){const out=[];if(typeof HELP=='undefined')return out;
  for(const [k,t,body] of HELP){if(k=='new')continue;let x='';try{x=body()}catch(e){continue}
-  const d=document.createElement('div');d.innerHTML=x;const w=(d.textContent||'').replace(/\s+/g,' ').trim().split(' ');
+  const w=(ttParse(String(x),'text/html').body.textContent||'').replace(/\s+/g,' ').trim().split(' ');
   for(let i=0;i<w.length;i+=150)out.push({s:'Help: '+t,h:t,t:w.slice(i,i+150).join(' '),help:k})}
  return out}
 async function bzDocs(){if(BZD.docs)return BZD.docs;if(BZD.loading)return BZD.loading;
@@ -59,9 +59,9 @@ function bzPick(lines,what,max){max=max||14;const qw=new Set(bzWords(what).filte
  return top.slice(0,max).sort((a,b)=>a.i-b.i).map(o=>o.x)}
 /* the person sees what Blitzen will read and can leave parts out; resolves to the parts kept, or null */
 function bzReview(title,parts){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox bzrev' role='dialog' aria-label='${lxEsc(title)}' style='max-width:640px;width:92vw'><h3>⚡ ${lxEsc(title)}</h3><p class='msg'>Blitzen will read the parts below to answer. It stays on this computer, and Blitzen changes nothing. Untick anything you would rather it did not read.</p><div class='bzparts' style='max-height:48vh;overflow:auto'></div><div class='rmrow'><button class='no'>Cancel</button><button class='ok pri'>Ask Blitzen</button></div></div>`;
+ o.innerHTML=ttUi`<div class='rmbox bzrev' role='dialog' aria-label='${title}' style='max-width:640px;width:92vw'><h3>⚡ ${title}</h3><p class='msg'>Blitzen will read the parts below to answer. It stays on this computer, and Blitzen changes nothing. Untick anything you would rather it did not read.</p><div class='bzparts' style='max-height:48vh;overflow:auto'></div><div class='rmrow'><button class='no'>Cancel</button><button class='ok pri'>Ask Blitzen</button></div></div>`;
  const box=o.querySelector('.bzparts');parts.forEach((p,i)=>{const d=document.createElement('div');d.style.cssText='border-bottom:1px solid rgba(128,128,128,.2);padding:4px 0';
-  d.innerHTML=`<label class='ck'><input type='checkbox' data-i='${i}' checked> <b></b></label><pre style='white-space:pre-wrap;margin:2px 0 0 22px;font-size:12px;max-height:120px;overflow:auto'></pre>`;d.querySelector('b').textContent=p.label;d.querySelector('pre').textContent=p.text;box.appendChild(d)});
+  d.innerHTML=ttUi`<label class='ck'><input type='checkbox' data-i='${i}' checked> <b></b></label><pre style='white-space:pre-wrap;margin:2px 0 0 22px;font-size:12px;max-height:120px;overflow:auto'></pre>`;d.querySelector('b').textContent=p.label;d.querySelector('pre').textContent=p.text;box.appendChild(d)});
  const done=v=>{o.remove();res(v)};o.querySelector('.no').onclick=()=>done(null);
  o.querySelector('.ok').onclick=()=>done(parts.filter((p,i)=>o.querySelector(`input[data-i='${i}']`).checked));
  o.addEventListener('keydown',e=>{if(e.key=='Escape')done(null)});document.body.appendChild(o);o.querySelector('.ok').focus()})}

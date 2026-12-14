@@ -17,7 +17,6 @@ async function blzdApi(path,body,o={}){const r=await fetch('/api/ai/dev/'+path,{
   return blzdApi(path+(path.includes('?')?'&':'?')+'grant='+g,body,{...o,granted:1})}
  if(!r.ok||!j||!j.ok)throw new Error((j&&(j.error||j.message))||('HTTP '+r.status));return j}
 async function blzdSettings(fresh){if(!RD)return BLZD=false;if(BLZD!==null&&!fresh)return BLZD;try{BLZD=await blzdApi('settings')}catch(e){BLZD=false}return BLZD}
-const blzdEsc=s=>lxEsc(String(s==null?'':s));
 /* ---------- Allow: what will happen, word for word, and nothing until Allow ---------- */
 function blzdAllow(title,lines,detail){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';
  o.innerHTML=ttUi`<div class='rbox raise blzdallow' role='dialog' aria-label='${title}'><b>⚡ ${title}</b>

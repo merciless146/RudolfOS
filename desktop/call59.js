@@ -17,7 +17,7 @@ if(RD){CALL59.iv=setInterval(call59Poll,5000);setTimeout(call59Poll,3000)}
    headset cancels echo); its call sound is switched to while an app records from it (/usr/lib/rudolf/bluetooth). */
 if(typeof volPanelS=='function'&&RD){volPanelS=__after(volPanelS,function(c,W){try{
  const d=document.createElement('div');d.className='echo59';c.appendChild(d);
- d.innerHTML=`<h4 class='sh4'>Calls</h4><label class='ck'><input type='checkbox' class='ec'> Cancel echo for Linux apps</label><div class='msg ecm'>For calls in Linux apps that have no echo cancelling of their own, with the speakers on. It uses some processor time. Oracle's calls cancel echo themselves; a Bluetooth headset does too.</div>`;
+ d.innerHTML=ttUi`<h4 class='sh4'>Calls</h4><label class='ck'><input type='checkbox' class='ec'> Cancel echo for Linux apps</label><div class='msg ecm'>For calls in Linux apps that have no echo cancelling of their own, with the speakers on. It uses some processor time. Oracle's calls cancel echo themselves; a Bluetooth headset does too.</div>`;
  const cb=d.querySelector('.ec'),m=d.querySelector('.ecm'),base=m.textContent;
  const show=s=>{cb.checked=!!s.on;m.textContent=base+(s.on&&!s.active?' (Not active now: there is no microphone or speaker it can use.)':'')};
  rd('sound/echo').then(show).catch(()=>{cb.disabled=true});

@@ -3,7 +3,6 @@
    /pkg/<name>. This module shows them in a Packages app, adds an "rpk" command to the Command Prompt
    (with < FILE and > FILE for files on drive C:), puts installed apps in the Start menu and opens web-app
    packages in windows. Everything here needs the bootable Rudolf OS: the browser version has no rpk. */
-const pkgEsc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const PKGKIND={cli:'Command-line tool',app:'App',webapp:'Web app',addon:'Add-on'};
 let PKGS=null,PKGT=0;
 const pkgFmt=b=>b<1024?b+' B':b<1048576?Math.round(b/1024)+' KB':(b/1048576).toFixed(1)+' MB';

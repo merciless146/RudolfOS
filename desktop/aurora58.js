@@ -80,7 +80,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AUR.on)au
 /* Display Properties: under the dynamic backgrounds' Appearance */
 (function(){dispPanelS=__after(dispPanelS,function(c,W){const m=c.querySelector('#dynm');if(!m)return;
  const d=document.createElement('div');d.className='aurrow';
- d.innerHTML=`<div class='acrow'>${ckH('daur','At night, with Glacier Lake',!!S.aur)} <select id='daurm' aria-label='Northern lights colour'>${ACMODES.map(([k,n])=>optH(k,n,S.aurm||'normal')).join('')}</select></div>
+ d.innerHTML=ttUi`<div class='acrow'>${ckH('daur','At night, with Glacier Lake',!!S.aur)} <select id='daurm' aria-label='Northern lights colour'>${ACMODES.map(([k,n])=>optH(k,n,S.aurm||'normal'))}</select></div>
   <div class='msg'>The lights take the accent colour: Normal is the accent colour; Negative is the opposite colour made pale (or deep, for a light accent); Complementary is the colour opposite it on the colour wheel.</div>`;
  const lab=document.createElement('label');lab.textContent='Northern lights';m.after(lab);lab.after(d);const q=s=>d.querySelector(s),sync=()=>{q('#daurm').disabled=!q('#daur').checked};
  q('#daur').onchange=e=>{liveSet(c,'aur',e.target.checked);sync();aurUpdate()};

@@ -81,10 +81,9 @@ addEventListener('rudolf-disc', e => { try { discAuto(e.detail) } catch (x) { co
 function discAutoSec() {
   const g = discAutoGet();
   const ic = {'dvd-video': '💿', audio: '🎵', pictures: '🖼️', music: '🎵', videos: '🎬', data: '💾'};
-  const rows = DISC_KINDS.map(([k, t]) => `<tr><td style='width:28px'>${ic[k] || '💿'}</td><td><label for='dak-${k}'>${t}</label></td><td style='text-align:right;white-space:nowrap'><select id='dak-${k}' data-dak='${k}' aria-label='${t}: what to do when it goes in'><option value='ask'>Ask me</option>`
-    + discActs(k).concat([['nothing', 'Do nothing']]).map(([id, l]) => `<option value='${id}'>${l}</option>`).join('') + `</select></td></tr>`).join('');
-  return `<h4 style='margin:12px 0 4px'>AutoPlay</h4><p class='msg' style='margin:0 0 4px'>What happens when a disc goes in. “Ask me” shows a prompt each time, with an “Always do this” box; the choice is kept with this account.</p>`
-    + `<table class='dvt dap164s' style='width:100%;border-collapse:collapse'>${rows}</table>`;
+  const rows = DISC_KINDS.map(([k, t]) => ttUi`<tr><td style='width:28px'>${ic[k] || '💿'}</td><td><label for='dak-${k}'>${t}</label></td><td style='text-align:right;white-space:nowrap'><select id='dak-${k}' data-dak='${k}' aria-label='${t}: what to do when it goes in'><option value='ask'>Ask me</option>${
+    discActs(k).concat([['nothing', 'Do nothing']]).map(([id, l]) => ttUi`<option value='${id}'>${l}</option>`)}</select></td></tr>`);
+  return ttUi`<h4 style='margin:12px 0 4px'>AutoPlay</h4><p class='msg' style='margin:0 0 4px'>What happens when a disc goes in. “Ask me” shows a prompt each time, with an “Always do this” box; the choice is kept with this account.</p><table class='dvt dap164s' style='width:100%;border-collapse:collapse'>${rows}</table>`;   /* (a ttUi`…`, put in devices26's) */
 }
 function discAutoWire(box) {
   if (!box) return;
