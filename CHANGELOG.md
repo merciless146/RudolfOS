@@ -22,6 +22,40 @@ Summary: Security hardening: every check run each week and before each beta, a p
   account that has never chosen starts from Standard, not from the last account's choice). Native Settings has the same section and
   tells Oracle's pages at once. Also in native Settings: the sticky Apply bar no longer drifts below its place on a long page, and the
   wheel over it scrolls the page, not the whole window.
+- The page: **Trusted Types, Emu, Format a USB stick, the Displays page, the Library, the screen's resolution, Remote
+  access, Packages and the development link** (1.6.4 Part 1, item 2; built by Claude in Freebuff's place): Emu's window,
+  menu, on-screen pad, game library, Add games and controls, the Format dialogs and Settings › Storage › Drives, the extra
+  displays' taskbars and Settings › Display › Displays, the App Store's Rudolf OS Library tab, the resolution and frame
+  rate rows with their "Keep this display setting?" question, Remote access's prompt, marker and page, the Packages app with
+  its sources, and the development link's banner, prompt, log and Settings rows build their markup with the page's reviewed
+  policies (`desktop/tt64.js`) instead of plain strings: 79 places, `htmlsinks.py --tt` 378 → 299 in all. An emptied
+  element is emptied with `replaceChildren()`; the extra taskbars copy the Start button and the clock as cloned nodes; Add
+  games' "No Game Boy…" note is a node of its own. What each shows is unchanged (the same elements and text on Chromium).
+- **A Windows program listening on every address stays unreachable from the network (the penetration test's W-2)**,
+  proved by a new host test: a stand-in for `wineserver64` (which held UDP `0.0.0.0:7819` on the ThinkPad) binds UDP and TCP
+  on 0.0.0.0 and [::] on 7819 and every port the firewall's feature chains use, and peers on the home network, this
+  computer's hotspot and a cellular link send to each, with remote access, the hotspot, a hosted LAN game and
+  WS-Discovery's window each off, on alone, all on, and off again. Only what a chain means to let in arrived (that feature's
+  own port, protocol and peers; DHCP's and multicast DNS's answers on theirs); with the firewall off, everything did. The
+  firewall's rules needed no change (`iso/qt/host/winelisten164_t.sh`, in the printer discovery check).
+- **File Explorer's requests are done as your own account's Linux user, never as root (Part 20, item 2's core).** Each of
+  rudolfd's file requests (`fs/list`, `read`, `write`, `mkdir`, `delete`, `copy`, `move`, `tree`, `hash`, `search`) is done by
+  a child that has become the signed-in account's user (its groups, then no way back to root), so each file's own
+  permissions decide, as in any file manager. The account's home is read and written; `/usr`, `/etc`, `/opt` and Debian's are
+  read only; drives, network shares and the shared folders as before. rudolfd's token and state, `/persist/etc`, the keyring and
+  the keys, `/etc`'s secrets and the X cookie are never listed or read, by name, link or `..`, and nothing hidden is. An
+  administrator may read another account's folder only after the administrator prompt, read only, as that account's user, and
+  never while it is locked; standard accounts and Guest never. New: `GET fs/places` (This computer's places) and `POST
+  fs/release` (another account's folder closed with its window). FAT, exFAT and NTFS drives are mounted for the rudolf group
+  (every account's user), writable as before; Emu's Games folder is that group's too. Tests: `fsuser164_t.sh` (29 cases:
+  administrator, standard, Guest, nobody; a locked encrypted folder), `confine161_t.sh` 13b (the narrow confinement on).
+- **Another account's folder opens for one window only, and a second mount of a protected place reaches nothing (Part 20,
+  item 2's follow-up).** An administrator's permission to read another account's folder in File Explorer now belongs to the
+  window that asked (`POST fs/open`, its own `grant=`), ends when that window closes (`fs/release?grant=`), with the session,
+  or after 8 hours, and another window asks again. The places File Explorer never shows (rudolfd's run folder, `/persist/etc`,
+  the accounts' store, `/etc`'s secrets, the keyrings) are also known by device and inode, and every folder a request opens is
+  checked up to `/`, so the same place mounted again under `/media` is neither read, written nor listed. Tests:
+  `fsuser164_t.sh` (35 cases), `confine161_t.sh` 13c-13e (the real rudolfd, its confinement on, an account signed in).
 - **The website data key's QEMU check passes again (16/16; the penetration test's W-1)**, and nothing in Rudolf OS was wrong:
   the key sealed to the TPM, cookies kept under it and read back after a restart, and dropped when Secure Boot's keys change,
   all behave on 1.6.4. The check read rudolfd's token from the desktop's page with a busybox `sed` pattern starting with `.*`

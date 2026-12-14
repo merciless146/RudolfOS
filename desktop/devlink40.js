@@ -24,7 +24,7 @@ function devlBanner(s){let b=document.getElementById('devlinkBanner');
  if(!s||!s.on){if(b)b.remove();document.documentElement.style.removeProperty('--dl-top');return}
  if(!b){b=document.createElement('div');b.id='devlinkBanner';b.setAttribute('role','alert');
   b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483647;display:flex;align-items:center;gap:10px;padding:3px 10px;background:#b00020;color:#fff;font:600 13px system-ui,sans-serif;box-shadow:0 1px 4px #0006;pointer-events:auto';
-  b.innerHTML="<span class='dlt' style='flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis'></span><button class='dle' style='background:#fff;color:#b00020;border:0;border-radius:4px;padding:2px 10px;font-weight:700;cursor:pointer'>End now</button>";
+  b.innerHTML=ttUi`<span class='dlt' style='flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis'></span><button class='dle' style='background:#fff;color:#b00020;border:0;border-radius:4px;padding:2px 10px;font-weight:700;cursor:pointer'>End now</button>`;
   b.querySelector('.dle').onclick=devlOff;document.body.appendChild(b)}
  const st=s.status||{};let t='⚠ Development link on: commands from GitHub ('+s.repo+') '+(s.change?'can change this computer':'can look at this computer (read-only)')+' · '+devlLeft(s.secondsLeft)+' left';
  if(st.state&&st.state!='on')t+=' · '+st.state;if(st.error)t+=' · '+st.error;
@@ -33,7 +33,7 @@ function devlAsk(s){const p=s&&s.on&&!(devlOneApp()&&typeof oaNative=='function'
  if(!p){if(o)o.remove();DEVLASKED='';return}
  if(DEVLASKED==p.id&&o)return;if(o)o.remove();DEVLASKED=p.id;
  o=document.createElement('div');o.id='devlinkAsk';o.className='rmodal';o.style.zIndex='2147483646';
- o.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Development link: allow this command?' style='max-width:640px'><h3>🔧 Allow this command?</h3>
+ o.innerHTML=ttUi`<div class='rmbox' role='alertdialog' aria-label='Development link: allow this command?' style='max-width:640px'><h3>🔧 Allow this command?</h3>
 <p class='msg dlw'></p><pre class='dlc' style='max-height:45vh;overflow:auto;white-space:pre-wrap;background:#0003;padding:8px;border-radius:4px;font:12px monospace'></pre>
 <p class='msg'>${s.change?'It runs with full control of this computer.':'It runs read-only: it can read files and take screenshots, but cannot change anything.'} Refuse anything you did not expect. Not answered in 10 minutes, it is refused.</p>
 <div class='rmrow'><button class='dln'>Refuse</button><button class='pri dly'>Allow</button></div></div>`;
@@ -53,18 +53,18 @@ function devlHealthText(s){if(!s||!s.available)return'';if(!s.on)return'Off';
  return'On since '+when(s.since)+(s.by?' (switched on by '+s.by+')':'')+', '+s.repo+', '+devlMode(s)+(s.ask?', asks first':', runs without asking')+' · last command: '+(lc?lc.id+' ('+lc.kind+') at '+String(lc.t||'').replace('T',' ').replace(/:\d\dZ$/,' UTC')+', '+(lc.approved||''):'none yet')}
 /* (called by healthPanel, sec50.js) */
 function devlHealthRow(c){if(!RD)return;
- const d=document.createElement('div');d.className='dl59h r2';d.style.marginTop='6px';d.innerHTML="<label>Development link</label><div class='dl59t'>…</div>";
+ const d=document.createElement('div');d.className='dl59h r2';d.style.marginTop='6px';d.innerHTML=ttUi`<label>Development link</label><div class='dl59t'>…</div>`;
  const at=c.querySelector(':scope > .hlev');if(at)at.before(d);else c.appendChild(d);
  rd('devlink').then(s=>{const t=devlHealthText(s);if(!t)d.remove();else d.querySelector('.dl59t').textContent=t}).catch(()=>d.remove())}
 if(typeof RD!='undefined'&&RD){devlPoll();setInterval(devlPoll,4000)}
 async function devlLog(){let l='';try{l=(await rd('devlink/log')).log||''}catch(e){l=e.message}
  const rows=l.trim()?l.trim().split('\n').map(x=>{try{const j=JSON.parse(x);return j.t.replace('T',' ').replace('Z',' UTC')+'  '+j.id+'  '+j.kind+'  '+j.result+'  ('+j.approved+')\n    '+(j.what||'').replace(/\n/g,'\n    ')}catch(e){return x}}):['Nothing has been run yet.'];
- const o=document.createElement('div');o.className='rmodal';o.innerHTML=`<div class='rmbox' role='dialog' aria-label='Development link log' style='max-width:760px'><h3>Development link: log (30 days)</h3><pre style='max-height:60vh;overflow:auto;white-space:pre-wrap;font:12px monospace'></pre><div class='rmrow'><button class='pri'>Close</button></div></div>`;
+ const o=document.createElement('div');o.className='rmodal';o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Development link log' style='max-width:760px'><h3>Development link: log (30 days)</h3><pre style='max-height:60vh;overflow:auto;white-space:pre-wrap;font:12px monospace'></pre><div class='rmrow'><button class='pri'>Close</button></div></div>`;
  o.querySelector('pre').textContent=rows.reverse().join('\n');o.querySelector('button').onclick=()=>o.remove();document.body.appendChild(o)}
 /* 2026-11-14: "Allow the development link on this computer": ticking it asks an administrator's password (rudolfd
    checks it); unticking needs none and ends the link at once */
 function devlAllowRow(f,s,adm,redraw){const d=document.createElement('div');d.className='dlalw';
- d.innerHTML="<label style='display:block;margin:6px 0;font-weight:600'><input type='checkbox' class='dlal'> Allow the development link on this computer</label><p class='msg'>Unticked, it cannot be switched on at all; unticking it ends it at once. Ticking it needs an administrator's password.</p><p class='msg dlalerr' style='color:#e66'></p>";
+ d.innerHTML=ttUi`<label style='display:block;margin:6px 0;font-weight:600'><input type='checkbox' class='dlal'> Allow the development link on this computer</label><p class='msg'>Unticked, it cannot be switched on at all; unticking it ends it at once. Ticking it needs an administrator's password.</p><p class='msg dlalerr' style='color:#e66'></p>`;
  f.prepend(d);const cb=d.querySelector('.dlal');cb.checked=!!s.allowed;cb.disabled=!adm&&!s.allowed;
  cb.onchange=async()=>{const e=d.querySelector('.dlalerr');e.textContent='';
   if(!cb.checked){try{await rdPost('devlink/allow?on=0');typeof logEvt=='function'&&logEvt('sys',`${USER?USER.n:'?'} disallowed the development link`)}catch(x){e.textContent=x.message}devlPoll();redraw();return}
@@ -75,13 +75,13 @@ function devlAllowRow(f,s,adm,redraw){const d=document.createElement('div');d.cl
 async function devlSection(c,W){
  const box=document.createElement('div');box.className='dl40';c.appendChild(box);
  const draw=async()=>{let s=null;try{s=await rd('devlink')}catch(e){}
-  box.innerHTML="<h4 class='sh4'>Development link</h4><p class='msg dls'></p><div class='dlf'></div><div class='rmrow' style='justify-content:flex-start'></div>";
+  box.innerHTML=ttUi`<h4 class='sh4'>Development link</h4><p class='msg dls'></p><div class='dlf'></div><div class='rmrow' style='justify-content:flex-start'></div>`;
   const t=box.querySelector('.dls'),f=box.querySelector('.dlf'),row=box.querySelector('.rmrow'),adm=isAdmin();
   const btn=(l,fn,pri,need)=>{const b=document.createElement('button');b.textContent=l;if(pri)b.className='pri';if(need&&!adm)b.disabled=true;b.onclick=fn;row.appendChild(b);return b};
   if(!RD){t.textContent='The development link is part of the installed Rudolf OS (bootable disc or USB drive).';return}
   if(!s||!s.available){t.textContent='This Rudolf OS has no development link.';return}
   if(s.on){const st=s.status||{};t.textContent='On until '+devlUntil(s)+' ('+devlLeft(s.secondsLeft)+' left): commands from the GitHub repository '+s.repo+' '+(s.change?'can change this computer':'can look at this computer (read-only)')+(s.ask?'; each one waits for you to allow it':', without asking')+(s.restart?', also after a restart (with Ask first on again)':', until the computer restarts')+'. It turns itself off after 4 hours without a command.'+(st.state&&st.state!='on'?' Now: '+st.state+'.':'')+(st.error?' '+st.error+'.':'');
-   f.innerHTML="<label style='display:block;margin:6px 0'><input type='checkbox' class='dlc'> Allow changes to this computer</label><p class='msg'>Unticked, its commands can only look: read files and logs, take screenshots, measure. Ticked, they can also install, change settings and restart. Ticking it needs an administrator's password; it is unticked again at every start.</p><p class='msg dlcerr' style='color:#b91c1c'></p>";
+   f.innerHTML=ttUi`<label style='display:block;margin:6px 0'><input type='checkbox' class='dlc'> Allow changes to this computer</label><p class='msg'>Unticked, its commands can only look: read files and logs, take screenshots, measure. Ticked, they can also install, change settings and restart. Ticking it needs an administrator's password; it is unticked again at every start.</p><p class='msg dlcerr' style='color:#b91c1c'></p>`;
    const cb=f.querySelector('.dlc');cb.checked=!!s.change;cb.disabled=!s.change&&(!adm||s.allowed===false);
    cb.onchange=async()=>{const e=f.querySelector('.dlcerr');e.textContent='';
     if(!cb.checked){try{await rdPost('devlink/change?on=0')}catch(x){e.textContent=x.message}devlPoll();draw();return}
@@ -92,7 +92,7 @@ async function devlSection(c,W){
    devlAllowRow(f,s,adm,draw);
    btn('End now',async()=>{await devlOff();draw()},1);btn('Log…',devlLog);return}
   t.textContent='Off. When it is on, a developer you choose (for example a Claude session) can run tests on this computer through a private GitHub repository you own: run commands (read-only unless you allow changes), take screenshots and send files; with changes allowed, also bring files and restart it. Use it on a test computer only, never on one with personal files. A red banner shows while it is on.';
-  f.innerHTML=`<div class='r2' style='grid-template-columns:auto 1fr;gap:6px 10px;margin:6px 0'><label>Repository</label><input class='dlr' placeholder='owner/name (private)' spellcheck='false' autocomplete='off'>
+  f.innerHTML=ttUi`<div class='r2' style='grid-template-columns:auto 1fr;gap:6px 10px;margin:6px 0'><label>Repository</label><input class='dlr' placeholder='owner/name (private)' spellcheck='false' autocomplete='off'>
 <label>Token</label><input class='dlk' type='password' spellcheck='false' autocomplete='off'>
 <label>For</label><select class='dlh'><option value='1'>1 hour</option><option value='2' selected>2 hours</option><option value='4'>4 hours</option><option value='8'>8 hours</option></select></div>
 <label style='display:block'><input type='checkbox' class='dla' checked> Ask first: each command waits for me to allow it (on again after every restart)</label>

@@ -134,9 +134,9 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
   x=await emuInstance(g.sys,disc)}catch(e){notify('Emu',e.message,{kind:'error'});return}
  const st=emuStore(g),title=g.title||g.name.replace(/\.[^.]+$/,'');
  const W=win('Emu — '+title,'🦤',g.sys=='ds'?520:lr?680:640,g.sys=='ds'?720:lr?580:560);W.body.classList.add('emuw');W.emu=true;EMU.players.add(W);
- W.body.innerHTML=`<div class='emutb'><button class='elib' title='Game library'>🎮 Library</button><button class='epp' title='Pause (P)'>⏸</button><button class='ers' title='Reset'>↺</button>
-  <button class='ess' title='Save state'>💾 Save</button><button class='els' title='Load state'>📂 Load</button><select class='eslot' title='State slot'>${[1,2,3,4,5,6,7,8,9].map(i=>`<option>${i}</option>`).join('')}</select>
-  ${g.sys=='ds'?"<select class='elay' title='Screen layout'><option value='stack'>Stacked</option><option value='side'>Side by side</option><option value='large'>Large + small</option></select><button class='eswap' title='Swap screens (large + small)'>⇅</button>":''}
+ W.body.innerHTML=ttUi`<div class='emutb'><button class='elib' title='Game library'>🎮 Library</button><button class='epp' title='Pause (P)'>⏸</button><button class='ers' title='Reset'>↺</button>
+  <button class='ess' title='Save state'>💾 Save</button><button class='els' title='Load state'>📂 Load</button><select class='eslot' title='State slot'>${[1,2,3,4,5,6,7,8,9].map(i=>ttUi`<option>${i}</option>`)}</select>
+  ${g.sys=='ds'?ttUi`<select class='elay' title='Screen layout'><option value='stack'>Stacked</option><option value='side'>Side by side</option><option value='large'>Large + small</option></select><button class='eswap' title='Swap screens (large + small)'>⇅</button>`:''}
   <button class='ectl' title='Controls'>🎮 Controls</button><button class='ebl' title='Borderless (Alt+Enter)'>⛶</button><button class='emt' title='Mute'>🔊</button><span class='emsg'></span></div>
   <div class='emust'><canvas class='emucv' tabindex='0'></canvas><div class='emupad' hidden></div><div class='emumenu' hidden></div><div class='emucorner' title='Menu'></div></div>`;
  const q=s=>W.body.querySelector(s),cv=q('.emucv'),ctx=cv.getContext('2d'),stage=q('.emust'),msg=t=>{q('.emsg').textContent=t};
@@ -221,12 +221,12 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
  /* borderless mode and its menu */
  const setBl=on=>{W.el.classList.toggle('emubl',on);document.body.classList.toggle('emu-borderless',on);W.bl=on;setTimeout(size,30);if(on)cv.focus();else q('.emumenu').hidden=true};
  const menu=()=>{const m=q('.emumenu');if(!m.hidden){m.hidden=true;paused=false;return}paused=true;
-  m.innerHTML=`<div class='emumbox'><b></b><button data-a='res'>▶ Resume</button><button data-a='ss'>💾 Save state ${slot()}</button><button data-a='ls'>📂 Load state ${slot()}</button><button data-a='bl'>${W.bl?'⬜ Leave borderless':'⛶ Borderless'}</button><button data-a='ctl'>🎮 Controls</button><button data-a='quit'>✕ Close the game</button></div>`;
+  m.innerHTML=ttUi`<div class='emumbox'><b></b><button data-a='res'>▶ Resume</button><button data-a='ss'>💾 Save state ${slot()}</button><button data-a='ls'>📂 Load state ${slot()}</button><button data-a='bl'>${W.bl?'⬜ Leave borderless':'⛶ Borderless'}</button><button data-a='ctl'>🎮 Controls</button><button data-a='quit'>✕ Close the game</button></div>`;
   m.querySelector('b').textContent=title;m.hidden=false;
   m.onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;m.hidden=true;paused=false;if(a=='ss')saveState();if(a=='ls')loadState();if(a=='bl')setBl(!W.bl);if(a=='ctl')emuControls(g.sys,()=>{ctl=emuCtl(g.sys)});if(a=='quit')W.close()}};
  q('.emucorner').onclick=menu;
  /* on-screen buttons for the touchscreen */
- const padEl=q('.emupad');padEl.innerHTML=emuPadHtml(g.sys);
+ const padEl=q('.emupad');padEl.innerHTML=ttUi`${emuPadHtml(g.sys)}`;
  const pdown=new Map();padEl.querySelectorAll('[data-b]').forEach(el=>{const b=el.dataset.b;
   el.onpointerdown=e=>{e.preventDefault();e.stopPropagation();el.setPointerCapture(e.pointerId);pdown.set(e.pointerId,b);held.add(b);el.classList.add('on')};
   const up=e=>{if(pdown.get(e.pointerId)==b){pdown.delete(e.pointerId);if(![...pdown.values()].includes(b))held.delete(b);el.classList.remove('on')}};el.onpointerup=up;el.onpointercancel=up;el.onlostpointercapture=up});
@@ -265,12 +265,12 @@ async function emuPlay(g){   /* g: {sys, name, bytes, real?, drive?} (1.6.1: a d
  if('ontouchstart' in window&&!(navigator.getGamepads&&[...navigator.getGamepads()].some(Boolean)))showPad();
  return W}
 /* 1.6.1: the on-screen buttons of each console */
-function emuPadHtml(sys){const dp=`<div class='edp'><b data-b='Up'>▲</b><b data-b='Left'>◀</b><b data-b='Right'>▶</b><b data-b='Down'>▼</b></div>`;
- if(sys=='md')return `<div class='epl'>${dp}</div><div class='epm'><b data-b='Mode'>MODE</b><b data-b='Start'>START</b></div>
+function emuPadHtml(sys){const dp=ttUi`<div class='edp'><b data-b='Up'>▲</b><b data-b='Left'>◀</b><b data-b='Right'>▶</b><b data-b='Down'>▼</b></div>`;
+ if(sys=='md')return ttUi`<div class='epl'>${dp}</div><div class='epm'><b data-b='Mode'>MODE</b><b data-b='Start'>START</b></div>
   <div class='epr'><div class='eab6'><b data-b='X'>X</b><b data-b='Y'>Y</b><b data-b='Z'>Z</b><b data-b='A'>A</b><b data-b='B'>B</b><b data-b='C'>C</b></div></div>`;
- if(sys=='ps1')return `<div class='epl'><div class='eshd'><b data-b='L2'>L2</b><b data-b='L1'>L1</b></div>${dp}</div><div class='epm'><b data-b='Select'>SELECT</b><b data-b='Start'>START</b></div>
+ if(sys=='ps1')return ttUi`<div class='epl'><div class='eshd'><b data-b='L2'>L2</b><b data-b='L1'>L1</b></div>${dp}</div><div class='epm'><b data-b='Select'>SELECT</b><b data-b='Start'>START</b></div>
   <div class='epr'><div class='eshd'><b data-b='R2'>R2</b><b data-b='R1'>R1</b></div><div class='eab eps'><b data-b='Triangle'>△</b><b data-b='Square'>□</b><b data-b='Circle'>○</b><b data-b='Cross'>✕</b></div></div>`;
- return `<div class='epl'><b data-b='L'>L</b>${dp}</div>
+ return ttUi`<div class='epl'><b data-b='L'>L</b>${dp}</div>
   <div class='epm'><b data-b='Select'>SELECT</b><b data-b='Start'>START</b></div><div class='epr'><b data-b='R'>R</b><div class='eab'><b data-b='X'>X</b><b data-b='Y'>Y</b><b data-b='A'>A</b><b data-b='B'>B</b></div></div>`}
 /* 1.6.1: a Genesis game as the core takes it: an .smd (a 512-byte header, then 16 KB blocks with the odd bytes first)
    is put back in order */
@@ -345,9 +345,9 @@ async function emuOpenPaths(paths){const p=paths[0],name=p.split('/').pop(),gues
  if(paths.length==1&&/\.(gb|gbc|gba|sfc|smc|nds|md|gen|smd)$/i.test(name))return emuOpenReal(p);
  if(guest){notify('Emu','Discs and ZIP files play from the game library, which the Guest account cannot add to. Sign in to your own account.',{kind:'error'});return}
  if(!paths.every(x=>/^\/(home\/rudolf\/(Downloads|Documents)|media)\//.test(x))){notify('Emu','Games are added from Downloads, Documents or a USB drive. Copy '+name+' to Downloads first.',{kind:'error'});return}
- if(!await emuAsk('Add to the game library?',`<p>${lxEsc(paths.length>1?paths.length+' files':name)} ${paths.length>1?'are':'is'} added to Emu's game library${/\.zip$/i.test(name)?' (the ZIP is unpacked)':''}, then ${paths.length>1?'they play':'it plays'} from there. The original stays where it is.</p>`,'Add'))return;
+ if(!await emuAsk('Add to the game library?',ttUi`<p>${paths.length>1?paths.length+' files':name} ${paths.length>1?'are':'is'} added to Emu's game library${/\.zip$/i.test(name)?' (the ZIP is unpacked)':''}, then ${paths.length>1?'they play':'it plays'} from there. The original stays where it is.</p>`,'Add'))return;
  try{await lxApi('games/import',paths.join('\n'))}catch(e){notify('Emu',e.message,{kind:'error'});return}
- const W=win('Adding to the game library','🦤',460,190);W.body.innerHTML=`<p class='msg eanote'>Starting…</p><div class='dsbar'><i style='width:3%'></i></div><pre class='msg eares' style='white-space:pre-wrap;max-height:70px;overflow:auto'></pre>`;
+ const W=win('Adding to the game library','🦤',460,190);W.body.innerHTML=ttUi`<p class='msg eanote'>Starting…</p><div class='dsbar'><i style='width:3%'></i></div><pre class='msg eares' style='white-space:pre-wrap;max-height:70px;overflow:auto'></pre>`;
  const note=W.body.querySelector('.eanote'),bar=W.body.querySelector('.dsbar i'),res=[],added=[];
  const j=await lxJobWait(l=>{let m;if((m=/^progress (\d+) (\d+) (.*)/.exec(l))){note.textContent=`Copying ${m[3]} (${m[1]} of ${m[2]})…`;bar.style.width=Math.max(3,m[1]/m[2]*90)+'%'}
   else if((m=/^added (.*)/.exec(l))){added.push(m[1]);res.push('✓ '+m[1])}else if(/^skip /.test(l))res.push('– '+l.slice(5))});
@@ -369,8 +369,8 @@ let EMU_LIBW=null;
 async function emuLibrary(){if(EMU_LIBW&&wins.includes(EMU_LIBW)){EMU_LIBW.focus();EMU_LIBW.refresh();return EMU_LIBW}
  const W=win('Emu — Game library','🦤',760,560);EMU_LIBW=W;W.body.classList.add('emulib');
  const guest=!USER||USER.r=='guest';
- W.body.innerHTML=`<div class='elhead'><div class='eltabs' role='tablist'>${[['all','All'],['recent','Recently played'],['fav','★ Favourites'],['gb','Game Boy / GBA'],['snes','Super Nintendo'],['ds','Nintendo DS'],['n64','Nintendo 64'],['md','Genesis'],['ps1','PlayStation'],['dc','Dreamcast']].map(([k,t])=>`<button data-t='${k}' role='tab'>${t}</button>`).join('')}</div>
-  <div class='elbar'><input class='elq' placeholder='Search games' aria-label='Search games'><span style='flex:1'></span>${RD&&!guest?"<button class='eladd'>＋ Add games…</button>":''}<button class='elopen'>📂 Open a file…</button></div></div>
+ W.body.innerHTML=ttUi`<div class='elhead'><div class='eltabs' role='tablist'>${[['all','All'],['recent','Recently played'],['fav','★ Favourites'],['gb','Game Boy / GBA'],['snes','Super Nintendo'],['ds','Nintendo DS'],['n64','Nintendo 64'],['md','Genesis'],['ps1','PlayStation'],['dc','Dreamcast']].map(([k,t])=>ttUi`<button data-t='${k}' role='tab'>${t}</button>`)}</div>
+  <div class='elbar'><input class='elq' placeholder='Search games' aria-label='Search games'><span style='flex:1'></span>${RD&&!guest?ttUi`<button class='eladd'>＋ Add games…</button>`:''}<button class='elopen'>📂 Open a file…</button></div></div>
   <div class='elgrid'></div><div class='msg elfoot'></div>`;
  const q=s=>W.body.querySelector(s),grid=q('.elgrid');let tab=ld('bd95emutab','all'),games=[];
  const gbGames=()=>(typeof mmGames=='function'?mmGames('gb'):[]).map(x=>({sys:'gb',path:x.path.join('/'),drive:x.path,title:x.label.replace(/\.[^.]+$/,''),name:x.label}));
@@ -379,10 +379,10 @@ async function emuLibrary(){if(EMU_LIBW&&wins.includes(EMU_LIBW)){EMU_LIBW.focus
   let l=games.concat(gbGames());
   if(tab=='recent')l=rec.map(r=>l.find(g=>emuKey(g)==r.k||g.path==r.k)).filter(Boolean);else if(tab=='fav')l=l.filter(g=>fav.includes(g.path));else if(tab!='all')l=l.filter(g=>g.sys==tab);
   if(f)l=l.filter(g=>(g.title+' '+g.name).toLowerCase().includes(f));
-  grid.innerHTML='';
-  if(!l.length){grid.innerHTML=`<div class='msg elempty'>${tab=='recent'?'Games you play show up here.':tab=='fav'?'Press and hold a game (or right-click) to make it a favourite.':(RD?'No games here yet. '+(guest?'':'Use “Add games…” to copy your Game Boy, SNES, DS, Nintendo 64, Genesis, PlayStation and Dreamcast games from a USB stick or Downloads.'):'In this browser, open a SNES or Genesis game with “Open a file…”. The other consoles need Rudolf OS itself.')}</div>`;return}
+  grid.replaceChildren();
+  if(!l.length){grid.innerHTML=ttUi`<div class='msg elempty'>${tab=='recent'?'Games you play show up here.':tab=='fav'?'Press and hold a game (or right-click) to make it a favourite.':(RD?'No games here yet. '+(guest?'':'Use “Add games…” to copy your Game Boy, SNES, DS, Nintendo 64, Genesis, PlayStation and Dreamcast games from a USB stick or Downloads.'):'In this browser, open a SNES or Genesis game with “Open a file…”. The other consoles need Rudolf OS itself.')}</div>`;return}
   l.forEach(g=>{const t=document.createElement('button');t.className='eltile';const last=rec.find(r=>r.k==emuKey(g)||r.k==g.path);
-   t.innerHTML=`<span class='elic'>${g.icon?`<img src='${g.icon}' alt=''>`:g.sys=='gb'?'🟩':EMU_SYS[g.sys].ic}</span><b></b><small></small>`;t.querySelector('b').textContent=g.title;
+   t.innerHTML=ttUi`<span class='elic'>${g.icon?ttUi`<img src='${g.icon}' alt=''>`:g.sys=='gb'?'🟩':EMU_SYS[g.sys].ic}</span><b></b><small></small>`;t.querySelector('b').textContent=g.title;
    t.querySelector('small').textContent=(g.sys=='gb'?'Game Boy':EMU_SYS[g.sys].short)+(g.size?' · '+fmtB(g.size):'')+(last?' · '+new Date(last.t).toLocaleDateString():'')+(fav.includes(g.path)?' · ★':'');t.title=g.name;
    t.onclick=()=>open(g);let lt;t.onpointerdown=e=>{lt=setTimeout(()=>{lt='done';ctxm(g,e.clientX,e.clientY)},600)};t.onpointerup=t.onpointerleave=()=>{if(lt!='done')clearTimeout(lt)};
    t.addEventListener('click',e=>{if(lt=='done'){e.stopImmediatePropagation();lt=null}},true);t.oncontextmenu=e=>{e.preventDefault();ctxm(g,e.clientX,e.clientY)};grid.appendChild(t)})};
@@ -400,17 +400,17 @@ async function emuLibrary(){if(EMU_LIBW&&wins.includes(EMU_LIBW)){EMU_LIBW.focus
  if(RD)lxApi('games/info').catch(()=>{});draw();refresh();return W}
 /* ---------- adding games: copied on the Rudolf OS side, so big DS games never pass through the page ---------- */
 async function emuAddGames(done){const W=win('Add games to the library','🦤',620,520);W.body.classList.add('emuadd');
- W.body.innerHTML=`<p class='msg'>Choose where your games are, tick them, then press Add. ZIP files are unpacked; games already in the library are skipped.</p><div class='eaplaces'></div><div class='eapath msg'></div><div class='ealist'></div>
+ W.body.innerHTML=ttUi`<p class='msg'>Choose where your games are, tick them, then press Add. ZIP files are unpacked; games already in the library are skipped.</p><div class='eaplaces'></div><div class='eapath msg'></div><div class='ealist'></div>
   <div class='rmrow' style='justify-content:flex-start'><button class='eaall'>Select all</button><button class='eago pri' disabled>Add</button></div><div class='eaprog' hidden><div class='eastep'></div><div class='dsbar'><i></i></div></div><div class='msg eares'></div>`;
  const q=s=>W.body.querySelector(s);let cur='',sel=new Set();
  const places=[['⬇️ Downloads','/home/rudolf/Downloads'],['📄 Documents','/home/rudolf/Documents']];
  try{const r=await rd('disks');r.disks.forEach(dk=>{if(dk.partitions.some(x=>x.label=='RUDOLFDATA'||x.fs=='iso9660'))return;dk.partitions.filter(x=>x.fs&&x.fs!='swap').forEach(pt=>places.push([(dk.removable?'🔌 ':'💽 ')+(pt.label||pt.name),pt.mount||'',pt.name]))})}catch(e){}
- q('.eaplaces').innerHTML='';places.forEach(([l,p,dev])=>{const b=document.createElement('button');b.textContent=l;b.onclick=async()=>{if(!p&&dev){try{await rdPost('mount?dev='+dev);p='/media/'+dev}catch(e){q('.eares').textContent=e.message;return}}show(p)};q('.eaplaces').appendChild(b)});
- const show=async p=>{cur=p;sel=new Set();q('.eapath').textContent=p;const L=q('.ealist');L.innerHTML="<div class='msg'>Reading…</div>";let it=[];try{it=(await rd('fs/list?path='+encodeURIComponent(p))).items}catch(e){L.innerHTML=`<div class='msg'>${lxEsc(e.message)}</div>`;return}
-  it.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));L.innerHTML='';
+ q('.eaplaces').replaceChildren();places.forEach(([l,p,dev])=>{const b=document.createElement('button');b.textContent=l;b.onclick=async()=>{if(!p&&dev){try{await rdPost('mount?dev='+dev);p='/media/'+dev}catch(e){q('.eares').textContent=e.message;return}}show(p)};q('.eaplaces').appendChild(b)});
+ const show=async p=>{cur=p;sel=new Set();q('.eapath').textContent=p;const L=q('.ealist');L.innerHTML=ttUi`<div class='msg'>Reading…</div>`;let it=[];try{it=(await rd('fs/list?path='+encodeURIComponent(p))).items}catch(e){L.innerHTML=ttUi`<div class='msg'>${e.message}</div>`;return}
+  it.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));L.replaceChildren();
   if(p!='/home/rudolf/Downloads'&&p!='/home/rudolf/Documents'&&p.split('/').length>3){const up=document.createElement('div');up.className='earow';up.textContent='⬆️ ..';up.onclick=()=>show(p.replace(/\/[^/]+$/,''));L.appendChild(up)}
-  const ok=it.filter(i=>i.dir||/\.(gb|gbc|gba|sfc|smc|nds|z64|n64|v64|gdi|cdi|chd|md|gen|smd|bin|cue|pbp|zip)$/i.test(i.name));if(!ok.length)L.innerHTML+="<div class='msg'>No Game Boy (.gb, .gbc, .gba), SNES (.sfc, .smc), DS (.nds), Nintendo 64 (.z64, .n64, .v64), Genesis (.md, .gen, .smd, .bin), PlayStation (.cue with its tracks, .chd, .pbp; BIOS files scph*.bin), Dreamcast (.gdi with its tracks, .cdi, .chd) or ZIP files here.</div>";
-  ok.forEach(i=>{const r=document.createElement('label');r.className='earow';if(i.dir){r.textContent='📁 '+i.name;r.onclick=()=>show(p+'/'+i.name)}else{r.innerHTML="<input type='checkbox'> <span></span><small></small>";r.querySelector('span').textContent=i.name;r.querySelector('small').textContent=fmtB(i.size);
+  const ok=it.filter(i=>i.dir||/\.(gb|gbc|gba|sfc|smc|nds|z64|n64|v64|gdi|cdi|chd|md|gen|smd|bin|cue|pbp|zip)$/i.test(i.name));if(!ok.length){const m=document.createElement('div');m.className='msg';m.textContent=`No Game Boy (.gb, .gbc, .gba), SNES (.sfc, .smc), DS (.nds), Nintendo 64 (.z64, .n64, .v64), Genesis (.md, .gen, .smd, .bin), PlayStation (.cue with its tracks, .chd, .pbp; BIOS files scph*.bin), Dreamcast (.gdi with its tracks, .cdi, .chd) or ZIP files here.`;L.append(m)}
+  ok.forEach(i=>{const r=document.createElement('label');r.className='earow';if(i.dir){r.textContent='📁 '+i.name;r.onclick=()=>show(p+'/'+i.name)}else{r.innerHTML=ttUi`<input type='checkbox'> <span></span><small></small>`;r.querySelector('span').textContent=i.name;r.querySelector('small').textContent=fmtB(i.size);
    r.querySelector('input').onchange=e=>{e.target.checked?sel.add(p+'/'+i.name):sel.delete(p+'/'+i.name);q('.eago').disabled=!sel.size}}L.appendChild(r)});q('.eago').disabled=true};
  q('.eaall').onclick=()=>{W.body.querySelectorAll('.ealist input').forEach(c=>{if(!c.checked){c.checked=true;c.onchange({target:c})}})};
  q('.eago').onclick=async()=>{if(!sel.size)return;try{await lxApi('games/import',[...sel].join('\n'))}catch(e){q('.eares').textContent=e.message;return}
@@ -421,17 +421,17 @@ async function emuAddGames(done){const W=win('Add games to the library','🦤',6
  show('/home/rudolf/Downloads');return W}
 /* ---------- 1.6.1: the native emulators (Dreamcast, Nintendo 64) ---------- */
 function emuAsk(title,html,ok){return new Promise(res=>{const o=document.createElement('div');o.className='natdlg';
- o.innerHTML=`<div class='natbox' role='dialog' aria-modal='true' aria-labelledby='emuaskt'><h3 id='emuaskt'></h3><div class='emuaskb'>${html}</div><div class='stbtn' style='justify-content:flex-end'><button class='c'>Cancel</button><button class='pri g'></button></div></div>`;
+ o.innerHTML=ttUi`<div class='natbox' role='dialog' aria-modal='true' aria-labelledby='emuaskt'><h3 id='emuaskt'></h3><div class='emuaskb'>${html}</div><div class='stbtn' style='justify-content:flex-end'><button class='c'>Cancel</button><button class='pri g'></button></div></div>`;
  o.querySelector('h3').textContent=title;o.querySelector('.g').textContent=ok;const done=v=>{o.remove();res(v)};
  o.querySelector('.c').onclick=()=>done(false);o.querySelector('.g').onclick=()=>done(true);o.onkeydown=e=>{if(e.key=='Escape')done(false)};document.body.appendChild(o);o.querySelector('.g').focus()})}
 /* its emulator from Flathub, once: asked, then downloaded with the progress in a small window */
 async function emuNativeGet(sys,st){const sy=EMU_SYS[sys];
  if(!st.persistent){notify('Emu','Install Rudolf OS on this computer first (Settings → Update and recovery): '+sy.app+' needs a place to be kept.',{kind:'error'});return false}
- if(!await emuAsk('Play '+sy.name+' games?',`<p>${sy.name} games play in <b>${lxEsc(sy.app)}</b>, a free emulator (open source), downloaded once from Flathub over the internet. It runs on the graphics card, full screen.</p><p class='msg'>${lxEsc(sy.how)}</p>`,'Download'))return false;
+ if(!await emuAsk('Play '+sy.name+' games?',ttUi`<p>${sy.name} games play in <b>${sy.app}</b>, a free emulator (open source), downloaded once from Flathub over the internet. It runs on the graphics card, full screen.</p><p class='msg'>${sy.how}</p>`,'Download'))return false;
  if(typeof appDownloadOk=='function'&&!await appDownloadOk(sy.app,()=>rdPost('native/size?id='+sy.native)))return false;
  if(!await elevate('Install '+sy.app+' from Flathub, for '+sy.name+' games'))return false;
  try{await rdPost('native/install?id='+sy.native)}catch(e){notify('Emu',e.message,{kind:'error'});return false}
- const W=win('Getting '+sy.app,'🦤',460,180);W.body.innerHTML=`<p class='msg ennote'>Downloading ${lxEsc(sy.app)}…</p><div class='dsbar'><i style='width:5%'></i></div>`;
+ const W=win('Getting '+sy.app,'🦤',460,180);W.body.innerHTML=ttUi`<p class='msg ennote'>Downloading ${sy.app}…</p><div class='dsbar'><i style='width:5%'></i></div>`;
  const note=W.body.querySelector('.ennote'),bar=W.body.querySelector('.dsbar i');let n=5;
  const j=await lxJobWait(l=>{if(l.trim()){note.textContent=l.trim().slice(0,160);n=Math.min(95,n+3);bar.style.width=n+'%'}});
  const okay=j.status==0;bar.style.width='100%';note.textContent=okay?sy.app+' is ready.':'The download did not finish: '+((j.log||'').trim().split('\n').pop()||'unknown');
@@ -442,7 +442,7 @@ async function emuNative(g){const sy=EMU_SYS[g.sys],title=g.title||g.name.replac
  let st;try{st=await rd('native/status?id='+sy.native)}catch(e){notify('Emu',e.message,{kind:'error'});return}
  if(!st.flatpak){notify('Emu','This Rudolf OS build cannot run Linux apps, which '+sy.name+' games need.',{kind:'error'});return}
  if(!st.installed&&!await emuNativeGet(g.sys,st))return;
- if(st.running){if(!await emuAsk('Close what is open full screen?',`<p>Another game or app is open full screen (press <kbd>Super</kbd>+<kbd>Esc</kbd> to see it). Close it and start ${lxEsc(title)}?</p>`,'Close it and play'))return;
+ if(st.running){if(!await emuAsk('Close what is open full screen?',ttUi`<p>Another game or app is open full screen (press <kbd>Super</kbd>+<kbd>Esc</kbd> to see it). Close it and start ${title}?</p>`,'Close it and play'))return;
   try{await rdPost('native/stop?id='+sy.native)}catch(e){}await new Promise(r=>setTimeout(r,1500))}
  try{await rdPost('native/run?id='+sy.native+'&file='+encodeURIComponent(g.path))}catch(e){notify('Emu',e.message,{kind:'error'});return}
  emuRecent(Object.assign({real:g.path},g));
@@ -451,12 +451,12 @@ async function emuNative(g){const sy=EMU_SYS[g.sys],title=g.title||g.name.replac
 function emuControls(sys,changed){const W=win('Emu controls — '+EMU_SYS[sys].name,'🎮',520,560);W.body.classList.add('emuctlw');
  let c=emuCtl(sys),wait=null;const L=emuLay(sys),KD=Object.assign({},L.keys,L.stick||{}),all=c.btn.concat(Object.keys(L.stick||{}));
  const kn=k=>({ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',ShiftRight:'Right Shift',ShiftLeft:'Left Shift',Enter:'Enter',Space:'Space'})[k]||k.replace(/^Key|^Digit/,'');
- const draw=()=>{W.body.innerHTML=`<p class='msg'>Click a key or pad button, then press the one you want. Gamepads use the standard layout${sys=='snes'||sys=='ds'?' (Nintendo positions)':''}${L.sticks?'':'; the left stick also moves'}. Tab fast-forwards, Alt+Enter switches borderless mode, Esc opens the menu in borderless mode.</p>
-  ${L.sticks?"<p class='msg'>The gamepad’s sticks are the DualShock’s sticks (games that use them switch it to analog by themselves).</p>":''}
-  <table class='tmt ectab'><thead><tr><th>Button</th><th>Keyboard</th><th>Gamepad</th></tr></thead><tbody>${c.btn.map(b=>`<tr><td>${lxEsc(EMU_BNAME[b]||b)}</td><td><button data-k='${b}'>${lxEsc(kn(c.keys[b]))}</button></td><td><button data-p='${b}'>Button ${c.pad[b]}</button></td></tr>`).join('')}
-  ${Object.keys(L.stick||{}).map(b=>`<tr><td>${lxEsc(EMU_BNAME[b])}</td><td><button data-k='${b}'>${lxEsc(kn(c.keys[b]))}</button></td><td class='msg'>the left stick</td></tr>`).join('')}</tbody></table>
+ const draw=()=>{W.body.innerHTML=ttUi`<p class='msg'>Click a key or pad button, then press the one you want. Gamepads use the standard layout${sys=='snes'||sys=='ds'?' (Nintendo positions)':''}${L.sticks?'':'; the left stick also moves'}. Tab fast-forwards, Alt+Enter switches borderless mode, Esc opens the menu in borderless mode.</p>
+  ${L.sticks?ttUi`<p class='msg'>The gamepad’s sticks are the DualShock’s sticks (games that use them switch it to analog by themselves).</p>`:''}
+  <table class='tmt ectab'><thead><tr><th>Button</th><th>Keyboard</th><th>Gamepad</th></tr></thead><tbody>${c.btn.map(b=>ttUi`<tr><td>${EMU_BNAME[b]||b}</td><td><button data-k='${b}'>${kn(c.keys[b])}</button></td><td><button data-p='${b}'>Button ${c.pad[b]}</button></td></tr>`)}
+  ${Object.keys(L.stick||{}).map(b=>ttUi`<tr><td>${EMU_BNAME[b]}</td><td><button data-k='${b}'>${kn(c.keys[b])}</button></td><td class='msg'>the left stick</td></tr>`)}</tbody></table>
   <label class='chk'><input type='checkbox' class='ecpad'${ld('bd95emupad',true)?' checked':''}> Show on-screen buttons when the touchscreen is used</label>
-  ${sys=='ds'?`<label class='chk'><input type='checkbox' class='ecint'${ld('bd95emuint',false)?' checked':''}> Whole-pixel scaling (sharper, with black edges)</label>`:sys!='snes'?'':`<div class='r2'><label>Picture shape</label><select class='ecar'><option value='4:3'>4:3 (as on a TV)</option><option value='8:7'>8:7 (square pixels)</option></select></div>`}
+  ${sys=='ds'?ttUi`<label class='chk'><input type='checkbox' class='ecint'${ld('bd95emuint',false)?' checked':''}> Whole-pixel scaling (sharper, with black edges)</label>`:sys!='snes'?'':ttUi`<div class='r2'><label>Picture shape</label><select class='ecar'><option value='4:3'>4:3 (as on a TV)</option><option value='8:7'>8:7 (square pixels)</option></select></div>`}
   <label class='chk'><input type='checkbox' class='ecbl'${ld('bd95emubl',false)?' checked':''}> Always start games borderless</label>
   <div class='rmrow' style='justify-content:flex-start'><button class='ecdef'>Default controls</button></div><div class='msg ecmsg'></div>`;
   W.body.querySelectorAll('[data-k],[data-p]').forEach(b=>b.onclick=()=>{wait={k:b.dataset.k,p:b.dataset.p,el:b};b.textContent='Press…';W.body.querySelector('.ecmsg').textContent='Waiting for '+(b.dataset.k?'a key':'a gamepad button')+'… (Esc cancels)';if(b.dataset.p)padWait()});

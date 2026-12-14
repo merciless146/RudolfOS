@@ -149,6 +149,14 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    hold an input or a select are read with `ttParse` and their nodes imported (the same elements, attributes and
    styles); the Games tab's "Needs the graphics card" label is a `ttUi` value now, so its one `insertAdjacentHTML`
    appends nodes. Claude reviews before the merge.
+   **Built by Claude in Freebuff's place** (the owner, 2026-12-13: Freebuff's bloc F1 moved to Claude's scheduled task, track
+   T; branch `tt164-conv-7`): Emu (`emu26`) 18 places, Format a USB stick (`format163`) 10, the extra displays (`mon61`) 9,
+   the Library tab (`lib52`) 9, the screen's resolution (`display26`) 9, Remote access (`remote50`) 8, Packages (`pkg25`) 8
+   and the development link (`devlink40`) 8: 79 converted, `htmlsinks.py --tt` **378 left before the batch, 299 after it**.
+   The extra taskbars' Start button and clock are copied as cloned nodes (they were copied as `innerHTML`); Add games' "No
+   Game Boy…" note is appended as a node (it was `innerHTML +=`). Each window's elements and text are the same as before on
+   Chromium (compared before and after). Left after this batch: the files `htmlsinks.py --tt` lists (most in `bt51`,
+   `boot30`, `appprops56`, `vpn62`, `osd31`, `install56`, `vault50`).
 
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this
@@ -2199,8 +2207,11 @@ Left to check in item 6: VideoLAN's current release (the test used Kodi's 2018 c
    on Linux adds `HAVE_SCSI_SG_H`). PKGINFO's optional `dvdcss_archive` (`tar.bz2` or `tar.xz`) and `dvdcss_sources` (1 to 16
    plain names in `src/`, `libdvdcss.c` and `css.c` among them; 1.4.3's five when absent), checked by `rpk-tool.py`, rpk and
    `rudolf-dvdcss`; the confined unpacking may start xz in place of bzip2; `tccbundle.headers` gains `scsi/sg.h` and `byteswap.h` (154 headers).
-   Tests: `dvdcss164_t.sh` X1-X5. **Next:** the Library's 1.6.0-1 (its `config.h` as meson writes it; the check reading meson's
-   `config.h` and building the seven files); the HP desktop's check (Stage B item 11).
+   Tests: `dvdcss164_t.sh` X1-X5. **The Library's 1.6.0-1** (rudolfos-library #165, track H, 2026-12-12; published as rudolf-dvdcss 1.6.0-1): PKGINFO pins
+   libdvdcss 1.6.0 (`dvdcss_archive = tar.xz`, the seven files, SHA-256 `7ea556c8…977c` from VideoLAN's own `.tar.xz.sha256`),
+   its `config.h` as meson writes it on Linux x86_64 (`HAVE_SCSI_SG_H`); "Check DVD playback" reads meson's `config.h`, builds
+   VideoLAN's release with TinyCC's bundle (confined) and with GCC, and compares byte for byte (16/16 on main, run 49032042313);
+   nothing downloaded kept. It needs a Rudolf OS with #1285 (the next beta). **Left:** the HP desktop's check (Stage B item 11).
 7. **Tests:** host tests for the disc kinds and the AutoPlay choice; a QEMU test with an emulated SATA drive holding media
    made in CI from scratch (FFmpeg test patterns authored with dvdauthor into an unencrypted DVD-Video ISO, and a generated
    CD-DA image): the drive appears, inserting and ejecting are seen, AutoPlay offers the right app, and both discs play on
@@ -2304,6 +2315,21 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    cookie. **Another account's folders:** an administrator only, after the administrator prompt, read only, for that window, and
    never an encrypted folder that is locked; a standard account and Guest never. rudolfd's lists (`confinepure.py`,
    `winapi.py`) and its confinement kept narrow; Part 11's log mode reports anything refused.
+   **Status (2026-12-13): the core built** (track X, branch `fx164-fsuser`, `rudolfd-fsuser.inc`): every `fs/` request in a child
+   that became the account's user (setgroups, setresgid, setresuid, no way back); the places as above; the never-shown places
+   by name, link and `..`; another account's folder after `home/admit`'s answer (`t=`), read only, as its user, 423 while
+   locked; `GET fs/places`, `POST fs/release`; FAT, exFAT and NTFS drives mounted for the rudolf group (gid 1000, umask 0002);
+   tests `fsuser164_t.sh` 29/29, `confine161_t.sh` 27/27. Still to do in item 2: an internal partition (Windows') behind the
+   administrator prompt and mounted per account (the dual-boot bullets below).
+   **Follow-up (2026-12-13, the owner: "open the follow-up PR"; branch `fx164-item2-b`, the three things #1298, closed as a
+   duplicate of #1295, had and #1295 had not):** (a) the never-shown places also refused **by device and inode**, stat'ed as
+   root before the change of user, and every folder a request opens or changes walked up to `/` (`..` as the kernel has it,
+   `O_PATH`), so the same place mounted a second time elsewhere (rudolfd's run folder, RUDOLFDATA or the accounts' store bound
+   under `/media`) reaches nothing and is not even listed; (b) another account's folder **for one window**: `POST fs/open?acct=ID&t=`
+   turns `home/admit`'s one-time answer into that window's own permission (`grant=`, `RUN/fs-grant`), ended by
+   `POST fs/release?grant=`, the session's end or 8 hours; another window asks again; the session-wide `home/admit` no longer
+   opens File Explorer's requests; (c) **the real rudolfd with its confinement on** and an account signed in
+   (`confine161_t.sh` 13c-13e). Tests `fsuser164_t.sh` 35/35, `confine161_t.sh` 31/31, `fssearch_t.sh` 5/5, `fsxfer161_t.sh` 15/15.
 3. **Permissions (Claude; the page Freebuff's).** Properties › Permissions: the owner, the group, read/write/run for each,
    changed when the account may (its own files), and otherwise after an administrator prompt; never on the places item 2
    never shows.

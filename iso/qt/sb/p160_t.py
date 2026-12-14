@@ -195,19 +195,26 @@ try:
     #  empty Confirm over the lock screen). A person at a locked screen cannot type into that prompt either: wake it and unlock it,
     #  as they would, before the app is started.)
     def awake():
-        g.q.key('shift')
-        for _ in range(15):
-            time.sleep(1)
-            if js("!document.getElementById('saver')", 20) is True: break
-        if js("!!document.getElementById('lockov')", 20) is True:
-            g.q.type('j1'); time.sleep(0.5); g.q.key('ret')
-            for _ in range(15):
-                time.sleep(1)
-                if js("!LOCKED", 20) is True: break
-        if js("(()=>{const L=document.getElementById('login');return !!L&&getComputedStyle(L).display!='none'})()", 20) is True:
-            out('signed in again:', js(SI, 300)); js("(()=>{const L=document.getElementById('login');if(L&&USER)L.style.display='none';return 1})()", 30)
+        saver = "!!document.getElementById('saver')"; lock = "!!document.getElementById('lockov')"
+        foc = "(document.activeElement||{}).className=='lkp'"
+        if wait_for(js, f"{saver}||{lock}", 2, 0.5) is not True:
+            return True                       # nothing asleep: no saver, no lock screen
+        for _ in range(5):                    # the saver ignores keys for its first 600 ms
+            g.q.key('shift')
+            if wait_for(js, f"!({saver})", 1.5, 0.5) is True: break
+        if wait_for(js, lock, 2, 0.5) is not True:
+            out('awake: the saver went, no lock screen'); return True
+        if wait_for(js, f"{lock}&&!({foc})", 2, 0.3) is True:
+            js("(()=>{const p=document.querySelector('#lockov .lkp');if(p)p.focus();return 1})()", 20)
+        wait_for(js, f"{lock}&&{foc}", 5, 0.3)   # its field takes the keyboard 50 ms after it is made
+        g.q.type('j1'); time.sleep(0.5); g.q.key('ret')
+        if wait_for(js, "!LOCKED", 5, 0.5) is not True:
+            out('awake: the lock screen did not take the password:',
+                js("(()=>{const m=document.querySelector('#lockov .lkm');return m?m.textContent:''})()", 20))
+            return False
         time.sleep(1)
         out('awake:', js("JSON.stringify({locked:!!LOCKED,saver:!!document.getElementById('saver'),lockov:!!document.getElementById('lockov')})", 20))
+        return True
     awake()
     h, dd = data_dir(sh)
     cmd_file(sh, dd, h, ['keyring SoberS pw-s1', 'open', 'link https://example.org/signin-s'])

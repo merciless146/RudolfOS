@@ -26,7 +26,7 @@ async function fmtJob(onLine){let seen=0;for(;;){await fmtWait(1000);let j;try{j
  const ls=String(j.log||'').split('\n');for(;seen<ls.length-1;seen++)onLine(ls[seen]);if(!j.running&&j.status>=0)return j}}
 /* a question with the person's own answer (the Rudolf OS stick's, and no other use): Yes, or nothing */
 function fmtAsk(title,text,yes){return new Promise(res=>{const o=document.createElement('div');o.className='natdlg';o.style.zIndex=2000011;
- o.innerHTML=`<div class='natbox' role='dialog' aria-modal='true' aria-labelledby='fqat'><h3 id='fqat'></h3><p class='msg fqt'></p><div class='stbtn' style='justify-content:flex-end'><button class='c'>No</button><button class='pri y'>Yes, format it</button></div></div>`;
+ o.innerHTML=ttUi`<div class='natbox' role='dialog' aria-modal='true' aria-labelledby='fqat'><h3 id='fqat'></h3><p class='msg fqt'></p><div class='stbtn' style='justify-content:flex-end'><button class='c'>No</button><button class='pri y'>Yes, format it</button></div></div>`;
  o.querySelector('h3').textContent=title;o.querySelector('.fqt').textContent=text;const done=v=>{o.remove();res(v)};
  o.querySelector('.c').onclick=()=>done(false);o.querySelector('.y').onclick=()=>done(true);
  o.onkeydown=e=>{e.stopPropagation();if(e.key=='Escape')done(false)};document.body.appendChild(o);o.querySelector('.c').focus()})}
@@ -34,7 +34,7 @@ function fmtAsk(title,text,yes){return new Promise(res=>{const o=document.create
    progress and what it made. opt: {label, disk, after} (after: the list to read again when a format ends) */
 function fmtDlg(dev,opt){return new Promise(async res=>{
  opt=opt||{};const o=document.createElement('div');o.className='natdlg';o.style.zIndex=2000010;
- o.innerHTML=`<div class='natbox fdlg' role='dialog' aria-modal='true' aria-labelledby='fmtt' style='max-width:540px'>
+ o.innerHTML=ttUi`<div class='natbox fdlg' role='dialog' aria-modal='true' aria-labelledby='fmtt' style='max-width:540px'>
  <h3 id='fmtt'>Format this drive?</h3>
  <p class='msg fsum'>Looking at the drive…</p>
  <p class='msg fwhy' hidden></p>
@@ -68,9 +68,9 @@ function fmtDlg(dev,opt){return new Promise(async res=>{
  const ks=(st.kinds||[]).filter(k=>FMT_KINDS.some(x=>x[0]==k));
  if(!ks.length){q('.fwhy').hidden=false;q('.fwhy').textContent='Rudolf OS has no way to make a file system here: format this drive on another computer.';return}
  kind=ks.includes(st.suggest)?st.suggest:ks[0];
- const kbox=q('.fkinds');kbox.hidden=false;kbox.innerHTML='<b>Kind</b>';
+ const kbox=q('.fkinds');kbox.hidden=false;kbox.innerHTML=ttUi`<b>Kind</b>`;
  ks.forEach(k=>{const [,l,what]=FMT_KINDS.find(x=>x[0]==k);const r=document.createElement('label');r.className='ck fk';
-  r.innerHTML=`<input type='radio' name='fmtkind' value='${k}'${k==kind?' checked':''}> ${lxEsc(l)}<small class='msg'> — ${lxEsc(what)}</small>`;kbox.appendChild(r)});
+  r.innerHTML=ttUi`<input type='radio' name='fmtkind' value='${k}'${k==kind?ttUi` checked`:''}> ${l}<small class='msg'> — ${what}</small>`;kbox.appendChild(r)});
  kbox.querySelectorAll('input').forEach(i=>i.onchange=()=>{if(i.checked){kind=i.value;nameRules()}});
  /* the name: its default, the kind's limit (labelMax), FAT32's in capitals as typed */
  const N=q('.fname'),CONF=q('.fconf');q('.fnamer').hidden=false;
@@ -79,7 +79,7 @@ function fmtDlg(dev,opt){return new Promise(async res=>{
  N.oninput=()=>{if(kind=='fat32'){const v=N.value.toUpperCase(),p=N.selectionStart;if(v!=N.value){N.value=v;try{N.setSelectionRange(p,p)}catch(e){}}}nameRules()};
  /* Quick (a new partition table and an empty file system) or Erase every byte (for a stick being given away: slow) */
  const mbox=q('.fmodes');mbox.hidden=false;
- mbox.innerHTML=`<label class='ck fm'><input type='radio' name='fmtmode' value='quick' checked> Quick<small class='msg'> — a new partition table and an empty file system</small></label>
+ mbox.innerHTML=ttUi`<label class='ck fm'><input type='radio' name='fmtmode' value='quick' checked> Quick<small class='msg'> — a new partition table and an empty file system</small></label>
 <label class='ck fm'><input type='radio' name='fmtmode' value='zero'> Erase every byte<small class='msg'> — for a stick being given away: slow</small></label>`;
  mbox.querySelectorAll('input').forEach(i=>i.onchange=()=>{if(i.checked)mode=i.value});
  q('.fconfp').hidden=false;CONF.hidden=false;
@@ -127,14 +127,15 @@ function fmtDlg(dev,opt){return new Promise(async res=>{
 })}
 /* ---- Settings › Storage and backup › Drives (storage56.js has none yet: this page's own section, before Backup) ---- */
 function fmtStorSection(c){const box=document.createElement('div');box.className='f16';
- box.innerHTML=`<h4 class='sh4'>Drives</h4><p class='msg'>USB sticks and memory cards plugged into this computer. Formatting one erases everything on it and makes it an ordinary empty drive, which any computer, camera or TV can use.</p><div class='f16l'><p class='msg'>Looking for drives…</p></div>`;
+ box.innerHTML=ttUi`<h4 class='sh4'>Drives</h4><p class='msg'>USB sticks and memory cards plugged into this computer. Formatting one erases everything on it and makes it an ordinary empty drive, which any computer, camera or TV can use.</p><div class='f16l'><p class='msg'>Looking for drives…</p></div>`;
  const L=box.querySelector('.f16l');
  const fill=async()=>{let disks=[],info={};try{info=await rd('info');disks=(await rd('disks')).disks||[]}catch(e){}
-  if(fmtGuest()){L.innerHTML='';box.hidden=true;return}
+  if(fmtGuest()){L.replaceChildren();box.hidden=true;return}
   const own=typeof stkDisk=='function'?stkDisk(info&&info.mediaDev):'';const tg=(disks||[]).filter(k=>k.removable&&k.name!=own);
-  L.innerHTML='';
-  if(!tg.length){L.innerHTML="<p class='msg'>Plug in a USB stick or memory card, then open this page again.</p>";return}
-  tg.forEach(k=>{const r=document.createElement('div');r.className='acr';r.innerHTML=`<span style='flex:1'></span><button class='ffm'>Format…</button>`;
+  L.replaceChildren();
+  if(!tg.length){L.innerHTML=ttUi`<p class='msg'>Plug in a USB stick or memory card, then open this page again.</p>`;return}
+  tg.forEach(k=>{const r=document.createElement('div');r.className='acr';r.innerHTML=ttUi`<span style='flex:1'></span><button class='ffm'>Format…</button>`;
+
    const lab=k.partitions.map(p=>p.label).filter(Boolean)[0]||'';r.firstChild.textContent=`🔌 ${k.name} — ${k.model||'USB drive'} — ${stkGB(k.bytes)}${lab?' — “'+lab+'”':''}${k.partitions.some(p=>p.fs=='iso9660')?' (a Rudolf OS stick)':''}`;
    r.lastChild.onclick=()=>fmtDlg(k.name,{label:lab,disk:k,after:fill});L.appendChild(r)})};
  fill();

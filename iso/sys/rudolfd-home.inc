@@ -537,7 +537,11 @@ static int home_mine(const char *acct)
 }
 /* an administrator's one-time answer for ACCT (32 hex digits, 60 s, used once, kept in RUN only): taking it lets ACCT's folder
    through for the rest of this session (until its lock, a sign-out or another sign-in). Taken whether it matches or not. */
-static int home_ticket_take(const char *acct, const char *t)
+static int home_ticket_use(const char *acct, const char *t, int session);
+static int home_ticket_take(const char *acct, const char *t) { return home_ticket_use(acct, t, 1); }
+/* (1.6.4 Part 20, item 2: SESSION 0 only checks and uses up the answer -- File Explorer's fs/open turns it into one window's
+   permission, rudolfd-fsuser.inc -- and lets nothing through for the session) */
+static int home_ticket_use(const char *acct, const char *t, int session)
 {
 	char p[400], m[200]; if (!home_acct_ok(acct)) return 0;
 	snprintf(p, sizeof p, HOME_ADMIT "/%s.t", acct); char *c = slurp(p, NULL); unlink(p); if (!c) return 0;
@@ -548,6 +552,7 @@ static int home_ticket_take(const char *acct, const char *t)
 	ok = ok && !d && until >= (long long)time(NULL) && home_sess_mark(m, sizeof m) && !strcmp(who, m);
 	explicit_bzero(hx, sizeof hx);
 	if (!ok) return 0;
+	if (!session) return 1;
 	snprintf(p, sizeof p, HOME_ADMIT "/%s", acct); return !write_str(p, m) && !chmod(p, 0600);
 }
 /* the administrator NAME is the account signed in (MARK is home_sess_mark's: its id, then a space): a permission is given to the

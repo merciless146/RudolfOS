@@ -87,6 +87,37 @@ c=$(api stats); c2=$(api memory/settings)
 ok "12. a request that starts programs (stats runs a command) answers as before too (layer 1 only)" "$([ "$c" = 200 ] && [ "$c2" = 200 ] && echo 1)" "$c $c2 $(cat $T/body | head -c 200)"
 c=$(curl -s -o $T/body -w '%{http_code}' -X POST -H "X-Rudolf-Token: $TOK" --data 'cf161 written from a narrow request' "http://127.0.0.1:8080/api/clientlog")
 ok "13. a narrow request writing where it may (clientlog: rudolfd's run folder, a narrow request): written" "$([ "$c" = 200 ] && grep -q 'cf161 written from a narrow request' /run/rudolf/page.log && sed -n '/CONFINE_PURE/,/NULL/p' $SYS/rudolfd-confine-pure.h | grep -q '"clientlog",' && echo 1)" "$c $(cat $T/body) $(tail -2 /run/rudolf/page.log 2>/dev/null)"
+# 1.6.4 (Part 20, item 2): a file request, narrow, done by a child that becomes the user (nobody signed in: the desktop's, 1000)
+mkdir -p /home/rudolf/Documents; chown 1000:1000 /home/rudolf/Documents
+c=$(curl -s -o $T/body -w '%{http_code}' -X POST -H "X-Rudolf-Token: $TOK" --data 'cf164 as the user' "http://127.0.0.1:8080/api/fs/write?path=/home/rudolf/Documents/cf.txt"); c2=$(api "fs/list?path=/usr/share/rudolf/www"); c3=$(api "fs/read?path=/persist/etc/x")
+ok "13b. on: a file request (narrow: seccomp, Landlock, capabilities cut) still becomes the user and writes as it (1000, never root); /persist/etc refused" "$([ "$c" = 200 ] && [ "$c2" = 200 ] && [ "$c3" = 403 ] && [ "$(stat -c %u /home/rudolf/Documents/cf.txt)" = 1000 ] && echo 1)" "$c $c2 $c3 $(stat -c %u /home/rudolf/Documents/cf.txt 2>&1) $(cat $T/body | head -c 200)"
+# 1.6.4 (Part 20, item 2's follow-up): an account signed in, the narrow file requests done as its own user (2001; another
+# account's 2003): its folder written as it, its keyring refused, rudolfd's run folder mounted again under /media reaching
+# nothing, another account's folder only with one window's permission (fs/open), read as that account, until fs/release
+cp /etc/passwd $T/passwd; cp /etc/group $T/group
+for u in 2001 2003; do echo "acct$u:x:$u:$u::/home/acct$u:/bin/sh" >> $T/passwd; echo "acct$u:x:$u:" >> $T/group; done
+mount --bind $T/passwd /etc/passwd; mount --bind $T/group /etc/group
+mkdir -p /persist/etc/rudolf; printf 'uAnn1 2001 moved\nuOth3 2003 moved\n' > /persist/etc/rudolf/account-users
+A=/persist/accounts/uAnn1; O=/persist/accounts/uOth3
+mkdir -p $A/Documents $A/.local/share/keyrings $O/Documents; echo ann > $A/Documents/a.txt; echo key > $A/.local/share/keyrings/login.keyring; echo oth > $O/Documents/o.txt
+chown -R 2001:2001 $A; chown -R 2003:2003 $O; chmod 700 $A $O; chmod 600 $O/Documents/o.txt
+echo uAnn1 > /run/rudolf/home-session
+fsapi() { curl -s -o $T/body -w '%{http_code}' -H "X-Rudolf-Token: $TOK" "$@"; }
+c=$(fsapi -X POST --data 'cf164 as Ann' "http://127.0.0.1:8080/api/fs/write?path=$A/Documents/n.txt"); c2=$(api "fs/read?path=$A/Documents/a.txt"); b2=$(cat $T/body); c3=$(api "fs/read?path=$A/.local/share/keyrings/login.keyring")
+ok "13c. on, an account signed in: its folder written as its own user (2001) and read; its keyring refused" "$([ "$c$c2$c3" = 200200403 ] && [ "$b2" = ann ] && [ "$(stat -c %u $A/Documents/n.txt)" = 2001 ] && echo 1)" "$c $c2 $c3 $b2 $(stat -c %u $A/Documents/n.txt 2>&1)"
+mount -t tmpfs none /media; mkdir -p /media/al; mount --bind /run/rudolf /media/al
+c=$(api "fs/read?path=/media/al/page.log"); c2=$(api "fs/list?path=/media/al"); c3=$(fsapi -X POST --data x "http://127.0.0.1:8080/api/fs/write?path=/media/al/x"); c4=$(api "fs/list?path=/media"); b4=$(cat $T/body)
+ok "13d. ...rudolfd's run folder mounted again under /media: nothing read, listed or written there (by device and inode), not even listed in /media" "$([ "$c$c2$c3$c4" = 403403403200 ] && [ ! -e /run/rudolf/x ] && ! echo "$b4" | grep -q '"al"' && echo 1)" "$c $c2 $c3 $c4 $b4"
+umount /media/al
+c=$(api "fs/read?path=$O/Documents/o.txt")
+mkdir -p /run/rudolf/home-admit; chmod 700 /run/rudolf/home-admit
+printf '0123456789abcdef0123456789abcdef %s uAnn1 %s %s\n' $(( $(date +%s) + 60 )) "$(stat -c %i /run/rudolf/home-session)" "$(stat -c %.9Y /run/rudolf/home-session)" > /run/rudolf/home-admit/uOth3.t
+c2=$(fsapi -X POST "http://127.0.0.1:8080/api/fs/open?acct=uOth3&t=0123456789abcdef0123456789abcdef"); G=$(sed -n 's/.*"grant":"\([0-9a-f]*\)".*/\1/p' $T/body)
+c3=$(api "fs/read?path=$O/Documents/o.txt&grant=$G"); b3=$(cat $T/body); c4=$(api "fs/read?path=$O/Documents/o.txt"); c5=$(fsapi -X POST --data x "http://127.0.0.1:8080/api/fs/write?path=$O/Documents/x&grant=$G")
+c6=$(fsapi -X POST "http://127.0.0.1:8080/api/fs/release?grant=$G"); c7=$(api "fs/read?path=$O/Documents/o.txt&grant=$G")
+ok "13e. ...another account's folder: refused, then with one window's permission (fs/open) read as that account (its 0600 file), never written, not for another window, ended by fs/release" "$([ "$c$c2$c3$c4$c5$c6$c7" = 403200200403403200403 ] && [ ${#G} = 32 ] && [ "$b3" = oth ] && [ ! -e $O/Documents/x ] && echo 1)" "$c $c2 $c3 $c4 $c5 $c6 $c7 $b3"
+ok "...and nothing they did refused by the confinement's own filter" "$(! grep -qi 'refused system call\|seccomp' /persist/var/log/confine.log /run/rudolf/confine.log 2>/dev/null && ! grep -qi 'bad system call' $T/rd.log && echo 1)" "$(cat /persist/var/log/confine.log /run/rudolf/confine.log 2>/dev/null | tail -4) $(tail -3 $T/rd.log)"
+rm -f /run/rudolf/home-session /persist/etc/rudolf/account-users; umount /etc/passwd /etc/group /media
 # the windows
 o=$(win python3 /api/stats); o2=$(win python3 /api/desktop/accounts); o3=$(win python3 /api/ping); o4=$(win python3 /)
 ok "14. the page (a window's process in the desktop's group) gets what it asks for, narrow or not (stats; ping and the page itself, whose peer check is made before the narrow confinement), and is refused what only the native shell asks for (desktop/accounts): 403" "$([ "$(echo "$o" | head -1)" = 200 ] && [ "$(echo "$o3" | head -1)" = 200 ] && [ "$(echo "$o4" | head -1)" = 200 ] && echo "$o2" | grep -q '^403 .*does not use' && echo 1)" "$o / $o2 / $o3 / $o4"
