@@ -564,9 +564,11 @@ t.style.cssText='height:auto;line-height:0;padding:2px';t.innerHTML=ttUi`<svg wi
 /* (1.6.4: the tray is written only when its text changes. The timer still runs every second, but the clock shows
    hours and minutes, so the page now changes once a minute (and the date once a day) instead of every second: the
    idle desktop stops drawing a frame a second, which in an emulated machine costs about 16 % of one vCPU) */
-else{const ds=window.__sys?sysDateStr(n):'',fmt=S.h24?'h24':'h12';
- if(!t.__dn||t.__fmt!==fmt||t.firstChild&&t.firstChild.nodeName=='svg'){t.textContent='';t.style.cssText='';t.__dn=document.createTextNode(dig);t.appendChild(t.__dn);t.__fmt=fmt;t.__sm=null;t.__ds=null;
-  if(window.__sys){t.__sm=document.createElement('small');t.appendChild(t.__sm)}}
+else{const ds=window.__sys?sysDateStr(n):'',fmt=S.h24?'h24':'h12',has=!!window.__sys;
+ /* (the tray is built again only when its shape changes: the format, the date's presence, or the nodes gone — an
+    analog clock's svg, another writer, a reset; otherwise only the two text nodes are written) */
+ if(!t.__dn||t.__dn.parentNode!==t||t.__fmt!==fmt||t.__has!==has){t.textContent='';t.style.cssText='';t.__dn=document.createTextNode(dig);t.appendChild(t.__dn);t.__fmt=fmt;t.__has=has;t.__sm=null;t.__ds=null;
+  if(has){t.__sm=document.createElement('small');t.appendChild(t.__sm)}}
  if(t.__dn.data!==dig)t.__dn.data=dig;
  if(t.__sm&&t.__ds!==ds){t.__ds=ds;t.__sm.textContent=ds}}
 const ttl=dig+(window.__sys?'  '+sysDateStr(n):'');if(t.title!==ttl)t.title=ttl;
