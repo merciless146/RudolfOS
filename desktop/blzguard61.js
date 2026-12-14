@@ -46,7 +46,7 @@ function blzHiddenNote(el,res){if(!el||!res)return;const body=el.querySelector('
  blzgLog('in Blitzen\'s answer',res.hidden);blzgLog('in what Blitzen was given',res.inputHidden)}
 /* ---------- the desktop's own prompt for an action with something sensitive in it ---------- */
 function blzAuthorize(title,where,kinds,detail){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal blzauth';
- o.innerHTML=`<div class='rbox raise' role='alertdialog' aria-label='${lxEsc(title)}'><b>🔒 ${lxEsc(title)}</b>
+ o.innerHTML=ttUi`<div class='rbox raise' role='alertdialog' aria-label='${title}'><b>🔒 ${title}</b>
   <div class='msg' style='margin:8px 0'>This sends <b class='bzk'></b> to <b class='bzw'></b>. Only you can allow it, here: Blitzen cannot answer this, nor can a page or a program. Read exactly what will be sent:</div>
   <pre class='blzdpre sunk' style='max-height:240px;overflow:auto;white-space:pre-wrap'></pre>
   <div class='msg'>Private keys and tokens are never sent, whatever you choose.</div>

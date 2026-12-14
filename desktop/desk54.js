@@ -21,7 +21,7 @@ function deskIconFor(k){return [...DESK.querySelectorAll(':scope > .ic:not(.fic)
 function deskHasApp(k){return !!deskIconFor(k)}
 /* a shortcut of our own for an app without a built-in icon */
 function deskMakeIcon(k){const a=APPS[k];if(!a)return null;let el=DESK.querySelector(`:scope > .ic[data-app="${CSS.escape(k)}"]`);if(el)return el;
- el=document.createElement('div');el.className='ic dapp';el.dataset.app=k;el.dataset.n='app:'+k;el.innerHTML='<b></b><span></span>';el.querySelector('b').textContent=a.icon||'🔗';if(a.img)try{a.img(el.querySelector('b'))}catch(e){}   /* 1.5.6: a Linux app's own icon */
+ el=document.createElement('div');el.className='ic dapp';el.dataset.app=k;el.dataset.n='app:'+k;el.innerHTML=ttUi`<b></b><span></span>`;el.querySelector('b').textContent=a.icon||'🔗';if(a.img)try{a.img(el.querySelector('b'))}catch(e){}   /* 1.5.6: a Linux app's own icon */
  el.querySelector('span').textContent=a.name;el.title=a.name;el.tabIndex=0;
  el.style.cssText+=';position:absolute;margin:0;touch-action:none;transition:left .1s,top .1s';
  let t=0;el.onclick=e=>{if(e&&e.ctrlKey)return;DESK.querySelectorAll('.ic').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');if(Date.now()-t<dblMs()||window.__mouse&&S.msingle)launch(k);t=Date.now()};
@@ -57,17 +57,17 @@ function deskToggle(k){const d=deskIconFor(k);return d?deskRemove(d):deskAdd(k)}
 function deskMenuItem(k){if(!USER||!APPS[k])return null;const on=deskHasApp(k);return [on?'Remove from desktop':'Add to desktop',()=>deskToggle(k),true,{icon:on?'➖':'🖥️'}]}
 /* Desktop icons…: every app, on the desktop or not */
 function deskIconsDlg(){if(!USER)return;const W=win('Desktop icons','🖥️',380,460);W.body.style.cssText='display:flex;flex-direction:column;padding:10px;gap:8px';
- W.body.innerHTML=`<div class='msg'>The app shortcuts on your desktop. Files and folders on the desktop are in your Desktop folder.</div><input type='search' class='dsq' placeholder='Search apps' aria-label='Search apps'><div class='dsl' style='flex:1;overflow:auto;border:1px solid #e5e7eb;border-radius:6px'></div><div style='display:flex;justify-content:space-between'><button class='rst'>Restore the standard icons</button><button class='ok'>Done</button></div>`;
+ W.body.innerHTML=ttUi`<div class='msg'>The app shortcuts on your desktop. Files and folders on the desktop are in your Desktop folder.</div><input type='search' class='dsq' placeholder='Search apps' aria-label='Search apps'><div class='dsl' style='flex:1;overflow:auto;border:1px solid #e5e7eb;border-radius:6px'></div><div style='display:flex;justify-content:space-between'><button class='rst'>Restore the standard icons</button><button class='ok'>Done</button></div>`;
  const L=W.body.querySelector('.dsl'),Q=W.body.querySelector('.dsq');
  /* 1.5.5: the desktop's own icons by their own names (My Computer, Programs, Notepad…) first, then the apps that have
    none; before, My Computer was only there as "File Explorer" */
  const own=()=>deskBuiltins().map(d=>({d,name:d.querySelector('span').textContent.trim(),icon:(d.querySelector('b')||{}).textContent||'',k:deskAppOf(d)})).sort((a,b)=>a.name.localeCompare(b.name));
  const keys=()=>{const taken=new Set(own().map(o=>o.k).filter(Boolean));return Object.keys(APPS).filter(k=>APPS[k]&&APPS[k].name&&APPS[k].menu!==false&&k!='trash'&&!taken.has(k)).sort((a,b)=>APPS[a].name.localeCompare(APPS[b].name))};
  function row(icon,name,on,set){const r=document.createElement('label');r.className='dsr';r.style.cssText='display:flex;gap:8px;align-items:center;padding:5px 8px;border-bottom:1px solid #f3f4f6;cursor:pointer';
-  r.innerHTML=`<input type='checkbox'><span style='width:22px;text-align:center'></span><span style='flex:1'></span>`;const c=r.querySelector('input');c.checked=on();r.children[1].textContent=icon;r.children[2].textContent=name;
+  r.innerHTML=ttUi`<input type='checkbox'><span style='width:22px;text-align:center'></span><span style='flex:1'></span>`;const c=r.querySelector('input');c.checked=on();r.children[1].textContent=icon;r.children[2].textContent=name;
   c.onchange=()=>{set(c.checked);c.checked=on()};L.appendChild(r)}
  function head(t){const h=document.createElement('div');h.className='msg';h.style.cssText='padding:6px 8px 2px;font-weight:600';h.textContent=t;L.appendChild(h)}
- function draw(){const q=Q.value.trim().toLowerCase(),hit=n=>!q||n.toLowerCase().includes(q);L.innerHTML='';
+ function draw(){const q=Q.value.trim().toLowerCase(),hit=n=>!q||n.toLowerCase().includes(q);L.replaceChildren();
   const o=own().filter(x=>hit(x.name));if(o.length){head('The desktop\'s icons');o.forEach(x=>row(x.icon,x.name,()=>deskVisible(x.d),v=>v?deskRestore(x.d):deskRemove(x.d)))}
   const a=keys().filter(k=>hit(APPS[k].name));if(a.length){head('Other apps');a.forEach(k=>row(APPS[k].icon||'',APPS[k].name,()=>deskHasApp(k),v=>{if(v)deskAdd(k);else{const d=deskIconFor(k);d&&deskRemove(d)}}))}}
  /* 1.6.3 (the owner, 2026-12-04: Restore the standard icons took Steam, Discord, Claude and Freebuff off the desktop): the standard icons

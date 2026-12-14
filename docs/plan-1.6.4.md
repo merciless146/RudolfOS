@@ -180,6 +180,17 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    checks only that nothing is refused there (test 3 still checks a plain string is reported). Each piece's elements and text
    are the same as before on Chromium (compared before and after). Left after this batch: the files `htmlsinks.py --tt`
    lists (most in `blzbox61`, `devmode59`, `devices26`, `desk54`, `acct50`, `fido61`, `tor59`).
+   **Next batch, also Claude's** (track T; branch `tt164-conv-10`): Settings › Devices (`devices26`) 4 places with its
+   Thunderbolt (`tb54`) 1, AutoPlay (`discau164`, its section a `ttUi` piece) and Start-up and Recovery (`fwguard164`) 3,
+   Files and administrators (`acct50`) 4, Blitzen's sandbox questions (`blzbox61`) 4, Developer mode (`devmode59`) 4, Desktop
+   icons (`desk54`) 4, security keys (`fido61`) 3, the Power, administrator and lock dialogs (`core25`) 3, your publisher key
+   (`devkey59`) 3, Bring your files (`bring62`) 3, Copy to another drive (`drivecopy60`) 3, Apps and the internet (`appnet63`)
+   3, Blitzen's review (`blitzdiag57`) 3, Settings › Developer (`dev63`) 3, the accent colour (`accent56`) 2, Downloads
+   (`dl27`) 2, document tabs (`doctabs59`) 2, the northern lights (`aurora58`) 1, Blitzen's send prompt (`blzguard61`) 1,
+   Calls (`call59`) 1 and the engine's row (`engine57`) 1: 58 converted, `htmlsinks.py --tt` **123 left before the batch, 65
+   after it**. `apps25a`'s two places left are inside the Markdown Notes .RAPP app's own page (a frame of its own, item 4):
+   they stay. Left after this batch: the files `htmlsinks.py --tt` lists (most in `tor59`, `base_v24.html`, `wineold62`,
+   `mictest59`, `home56`, `xpick63`, `tbbtn59`).
 
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this

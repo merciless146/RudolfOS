@@ -90,9 +90,9 @@ html.tbs-retro #bar #wsw button.on{background:var(--tbbt)!important}
   b.onclick=()=>{sw.value=c2;liveSet(c,'accent',c2)};box.appendChild(b)});
  /* one row: the swatches get only as much smaller as the row needs (on the Vivobook the 16th went to a second row) */
  box.classList.add('acsw');[...box.childNodes].forEach(n=>{if(n.nodeType==3&&!n.textContent.trim())n.remove()});
- const sel=(id,v)=>`<select id='${id}' aria-label='Which colour'>${ACMODES.map(([k,n])=>optH(k,n,v)).join('')}</select>`;
+ const sel=(id,v)=>ttUi`<select id='${id}' aria-label='Which colour'>${ACMODES.map(([k,n])=>optH(k,n,v))}</select>`;
  const lab=document.createElement('label');lab.textContent='Accent colour on';const d=document.createElement('div');d.className='acplaces';
- d.innerHTML=`<div class='acrow'>${ckH('dtbac','The taskbar',!!S.tbac)} ${sel('dtbacm',S.tbacm||'normal')}</div>
+ d.innerHTML=ttUi`<div class='acrow'>${ckH('dtbac','The taskbar',!!S.tbac)} ${sel('dtbacm',S.tbacm||'normal')}</div>
   <div class='acrow'>${ckH('dicac','The desktop icons',!!S.icac)} ${sel('dicacm',S.icacm||'normal')}</div>
   <div class='msg acmsg'>Normal is the accent colour; Negative is the opposite colour made pale (or deep, for a light accent); Complementary is the colour opposite it on the colour wheel. The desktop icons are Rudolf's own icons (apps' own pictures stay as they are).</div>`;
  box.after(lab);lab.after(d);
@@ -103,5 +103,5 @@ html.tbs-retro #bar #wsw button.on{background:var(--tbbt)!important}
  sync();
  /* the taskbar's style, in the Taskbar group (settings31) */
  const tg=c.querySelector('.tbgrp');if(tg){const l2=document.createElement('label');l2.htmlFor='dtbs';l2.textContent='Style';const s2=document.createElement('select');s2.id='dtbs';
-  s2.innerHTML=TB_STYLES.map(([k,n])=>optH(k,n,S.tbstyle||'standard')).join('');s2.onchange=e=>liveSet(c,'tbstyle',e.target.value);tg.append(l2,s2)}},"accent56.js");})();
+  s2.innerHTML=ttUi`${TB_STYLES.map(([k,n])=>optH(k,n,S.tbstyle||'standard'))}`;s2.onchange=e=>liveSet(c,'tbstyle',e.target.value);tg.append(l2,s2)}},"accent56.js");})();
 acApply();

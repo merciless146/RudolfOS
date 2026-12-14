@@ -83,13 +83,13 @@ function blzBoxWhyNot(c,home,orig){const p=c.path;if(!home||p.length<=home.lengt
  if((c.what=='changed'||c.what=='removed')&&cur!==was)return 'it changed meanwhile';if(c.what=='folder removed'&&!isDir(cur))return 'it is not there';return null}
 function blzBoxSize(s){return typeof fmtB=='function'?fmtB(new Blob([s]).size):s.length+' characters'}
 /* the desktop's own dialog: which of the person's files a program Blitzen wrote would change; nothing until "Keep these changes" */
-function blzBoxAsk(ch,home,orig){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';const esc=s=>lxEsc(String(s));
+function blzBoxAsk(ch,home,orig){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';
  const ok=ch.filter(c=>!c.why),no=ch.filter(c=>c.why),W={'new':'new file','changed':'changed','removed':'removed (to the Recycle Bin)','folder':'new folder','folder removed':'folder removed (to the Recycle Bin)'};
- const row=c=>`<tr><td class='blzbxp'>${esc(c.path.join('\\'))}</td><td>${esc(W[c.what]||c.what)}${c.data!=null?', '+esc(blzBoxSize(c.data)):''}${c.why?' · <b>not allowed: '+esc(c.why)+'</b>':''}</td></tr>`;
- o.innerHTML=`<div class='rbox raise blzbxask' role='dialog' aria-label='Keep what the program changed?'><b>⚡ Keep what the program changed?</b>
+ const row=c=>ttUi`<tr><td class='blzbxp'>${c.path.join('\\')}</td><td>${W[c.what]||c.what}${c.data!=null?', '+blzBoxSize(c.data):''}${c.why?ttUi` · <b>not allowed: ${c.why}</b>`:''}</td></tr>`;
+ o.innerHTML=ttUi`<div class='rbox raise blzbxask' role='dialog' aria-label='Keep what the program changed?'><b>⚡ Keep what the program changed?</b>
   <div class='msg' style='margin:8px 0'>Blitzen’s program ran on a copy of your files. Nothing of yours has been changed yet.${ok.length?' With “Keep these changes”, only these change:':''}</div>
-  <div class='blzbxl sunk'><table class='tmt'><tbody>${ok.map(row).join('')}${no.map(row).join('')}</tbody></table></div>
-  <div class='rmrow'>${ok.length?"<button class='ok'>Keep these changes</button>":''}<button class='no pri'>${ok.length?'Discard':'OK'}</button></div></div>`;
+  <div class='blzbxl sunk'><table class='tmt'><tbody>${ok.map(row)}${no.map(row)}</tbody></table></div>
+  <div class='rmrow'>${ok.length?ttUi`<button class='ok'>Keep these changes</button>`:''}<button class='no pri'>${ok.length?'Discard':'OK'}</button></div></div>`;
  const end=v=>{o.remove();res(v)};const k=o.querySelector('.ok');if(k)k.onclick=()=>end(true);o.querySelector('.no').onclick=()=>end(false);
  o.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')end(false)});document.body.appendChild(o);o.querySelector('.no').focus()})}
 /* the changes allowed: into the files (removals to the Recycle Bin), as any app's */
@@ -101,7 +101,7 @@ function blzBoxApply(ch){let n=0;const rm=[];
  if(rm.length&&typeof trashPut=='function')n+=trashPut(rm)||0;if(n){fsSave();EXPL.forEach(f=>f())}return n}
 /* the input a program reads (io.read, sys.input), asked before it runs (the sandbox cannot stop to ask) */
 function blzBoxInput(){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rbox raise' role='dialog' aria-label='The program reads what you type'><b>⚡ The program reads what you type</b><div class='msg' style='margin:8px 0'>Type its input first: one line for each time it asks.</div><textarea rows='4' class='sunk' style='width:100%'></textarea><div class='rmrow'><button class='ok pri'>Run</button><button class='no'>Cancel</button></div></div>`;
+ o.innerHTML=ttUi`<div class='rbox raise' role='dialog' aria-label='The program reads what you type'><b>⚡ The program reads what you type</b><div class='msg' style='margin:8px 0'>Type its input first: one line for each time it asks.</div><textarea rows='4' class='sunk' style='width:100%'></textarea><div class='rmrow'><button class='ok pri'>Run</button><button class='no'>Cancel</button></div></div>`;
  document.body.appendChild(o);const t=o.querySelector('textarea');t.focus();const end=v=>{o.remove();res(v)};
  o.querySelector('.ok').onclick=()=>end(t.value.replace(/\r/g,'').split('\n').filter((x,i,a)=>i<a.length-1||x!==''));o.querySelector('.no').onclick=()=>end(null);
  t.onkeydown=e=>{e.stopPropagation();if(e.key=='Escape')end(null)}})}
@@ -142,13 +142,13 @@ function blzLinkify(el,know){if(!el)return;const body=el.querySelector('.blzbody
 function blzLinkGo(u){return typeof webOpen=='function'?webOpen(u):window.open(u,'_blank','noopener')}
 async function blzLinkOpen(u,know){if(blzLinkTrusted(u,know))return blzLinkGo(u);if(await blzLinkAsk(u))blzLinkGo(u)}
 /* "Open this address?": the whole address, its site in bold, and each thing it would carry (the path's and the query's parts) */
-function blzLinkAsk(u){return new Promise(res=>{let x;try{x=new URL(u)}catch(e){return res(false)}const esc=s=>lxEsc(String(s));
+function blzLinkAsk(u){return new Promise(res=>{let x;try{x=new URL(u)}catch(e){return res(false)}
  const q=[...x.searchParams.entries()],o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rbox raise blzlask' role='dialog' aria-label='Open this address?'><b>⚡ Open this address?</b>
+ o.innerHTML=ttUi`<div class='rbox raise blzlask' role='dialog' aria-label='Open this address?'><b>⚡ Open this address?</b>
   <div class='msg' style='margin:8px 0'>Blitzen wrote this address in its answer; it is not one of the pages it read. An address can carry what you typed, or what Blitzen read, to the site it names.</div>
-  <div class='blzlurl sunk'>${esc(x.protocol)}//${x.username||x.password?'<b>(a name and password: )</b>':''}<b class='blzlhost'>${esc(x.host)}</b>${esc(x.pathname)}${esc(x.search)}${esc(x.hash)}</div>
-  <table class='tmt' style='margin:6px 0'><tbody><tr><td>Site</td><td><b>${esc(x.hostname)}</b>${x.protocol=='http:'?' (not encrypted: http)':''}</td></tr>
-  ${q.length?q.map(([k,v])=>`<tr><td>It sends</td><td><code>${esc(k)}</code> = <code class='blzlv'>${esc(v)}</code></td></tr>`).join(''):"<tr><td>It sends</td><td>nothing after the address</td></tr>"}${x.hash?`<tr><td>Also</td><td><code>${esc(x.hash)}</code></td></tr>`:''}</tbody></table>
+  <div class='blzlurl sunk'>${x.protocol}//${x.username||x.password?ttUi`<b>(a name and password: )</b>`:''}<b class='blzlhost'>${x.host}</b>${x.pathname}${x.search}${x.hash}</div>
+  <table class='tmt' style='margin:6px 0'><tbody><tr><td>Site</td><td><b>${x.hostname}</b>${x.protocol=='http:'?' (not encrypted: http)':''}</td></tr>
+  ${q.length?q.map(([k,v])=>ttUi`<tr><td>It sends</td><td><code>${k}</code> = <code class='blzlv'>${v}</code></td></tr>`):ttUi`<tr><td>It sends</td><td>nothing after the address</td></tr>`}${x.hash?ttUi`<tr><td>Also</td><td><code>${x.hash}</code></td></tr>`:''}</tbody></table>
   <div class='rmrow'><button class='ok'>Open</button><button class='no pri'>Cancel</button></div></div>`;
  const end=v=>{o.remove();res(v)};o.querySelector('.ok').onclick=()=>end(true);o.querySelector('.no').onclick=()=>end(false);
  o.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')end(false)});document.body.appendChild(o);o.querySelector('.no').focus()})}
@@ -183,14 +183,14 @@ function blzdSecret(t){t=String(t||'');
  const m=t.match(/[A-Za-z0-9+\/=_-]{32,}/g)||[];if(m.some(x=>/[a-z]/.test(x)&&/[A-Z]/.test(x)&&/[0-9]/.test(x)))return 'what looks like a key or a token (a long run of letters and digits)';
  return null}
 /* the desktop's Allow, with what is risky said and anything carrying a secret refused (replaces blzdev60.js's) */
-blzdAllow=function(title,lines,detail,o={}){return new Promise(res=>{const d=document.createElement('div');d.className='rmodal';const esc=s=>blzdEsc(s);const risks=o.risks||[];
- d.innerHTML=`<div class='rbox raise blzdallow' role='dialog' aria-label='${esc(title)}'><b>⚡ ${esc(title)}</b>
-  <table class='tmt' style='margin:8px 0'><tbody>${lines.map(([k,v])=>`<tr><td>${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</tbody></table>
-  ${o.refuse?`<div class='msg blzdno'><b>Not sent: it carries ${esc(o.refuse)}.</b> Blitzen never sends passwords, tokens or keys; take it out (keep it in the keyring) and try again.</div>`:''}
-  ${risks.length?`<div class='blzdrisk'><b>⚠ Read it first: it</b><ul>${risks.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div>`:''}
-  ${detail!=null?`<div class='msg'>${esc(o.detailTitle||'Exactly what will be sent:')} (${String(detail).split('\n').length} line${String(detail).split('\n').length==1?'':'s'}, all of it below)</div><pre class='blzdpre blzdfull sunk' tabindex='0'></pre>`:''}
+blzdAllow=function(title,lines,detail,o={}){return new Promise(res=>{const d=document.createElement('div');d.className='rmodal';const risks=o.risks||[];
+ d.innerHTML=ttUi`<div class='rbox raise blzdallow' role='dialog' aria-label='${title}'><b>⚡ ${title}</b>
+  <table class='tmt' style='margin:8px 0'><tbody>${lines.map(([k,v])=>ttUi`<tr><td>${k}</td><td><b>${v}</b></td></tr>`)}</tbody></table>
+  ${o.refuse?ttUi`<div class='msg blzdno'><b>Not sent: it carries ${o.refuse}.</b> Blitzen never sends passwords, tokens or keys; take it out (keep it in the keyring) and try again.</div>`:''}
+  ${risks.length?ttUi`<div class='blzdrisk'><b>⚠ Read it first: it</b><ul>${risks.map(r=>ttUi`<li>${r}</li>`)}</ul></div>`:''}
+  ${detail!=null?ttUi`<div class='msg'>${o.detailTitle||'Exactly what will be sent:'} (${String(detail).split('\n').length} line${String(detail).split('\n').length==1?'':'s'}, all of it below)</div><pre class='blzdpre blzdfull sunk' tabindex='0'></pre>`:''}
   <div class='msg'>${o.refuse?'Nothing is sent.':'Nothing is done until you choose Allow. This allows this one thing only, this once.'}</div>
-  <div class='rmrow'>${o.refuse?'':"<button class='ok'>Allow</button>"}<button class='no pri'>${o.refuse?'Close':'Refuse'}</button></div></div>`;
+  <div class='rmrow'>${o.refuse?'':ttUi`<button class='ok'>Allow</button>`}<button class='no pri'>${o.refuse?'Close':'Refuse'}</button></div></div>`;
  if(detail!=null)d.querySelector('pre').textContent=String(detail);
  const end=v=>{d.remove();res(v)};
  /* (Part 26: only the person's own click or key press answers it, never a script's click(), Blitzen's code or a page) */

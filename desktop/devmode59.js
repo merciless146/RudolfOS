@@ -13,10 +13,10 @@ const devmFp=k=>k?String(k).slice(0,8)+'…'+String(k).slice(-6,-1):'';
 function devmBuild(s){if(!s||!s.signer)return '';return s.signer=='official'?'Official Rudolf OS':s.signer=='custom'?`Custom build (signed by key ${devmFp(s.signerKey)})${typeof ORIGIN=='object'&&!ORIGIN.official?', from github.com/'+ORIGIN.repo:''}`:''}
 async function devmOn(after){if(!isAdmin())return notify('Developer mode','Only an administrator can turn on Developer mode.',{kind:'error'});
  const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Developer mode' style='max-width:540px'><h3>⚠️ Turn on Developer mode</h3>
+ o.innerHTML=ttUi`<div class='rmbox' role='alertdialog' aria-label='Developer mode' style='max-width:540px'><h3>⚠️ Turn on Developer mode</h3>
 <p>Rudolf OS will also install system updates signed by <b>a developer's key</b>, from <b>their address</b>. A build from someone else can do anything on this computer: read every account's files, watch what you type, or stop working. Only do this for your own builds, or a developer you trust completely.</p>
 <p class='msg'>The official Rudolf OS key stays, and Recovery mode always starts the official Rudolf OS, so you can go back.</p>
-<div class='r2'><label>Publisher key</label><div><input class='dk' maxlength='44' placeholder='44 characters, from the developer' autocomplete='off' spellcheck='false' style='width:100%'>${typeof dkGet=='function'&&dkGet()?"<button class='dkown' style='margin-top:4px'>Use my own publisher key</button>":''}</div><label>Update address</label><input class='du' placeholder='https://…/beta' autocomplete='off' spellcheck='false'><label>Type ${DEVM_CONFIRM}</label><input class='dc' autocomplete='off' spellcheck='false'></div><div class='rmmsg'></div><div class='rmrow'><button class='n'>Cancel</button><button class='y pri' style='background:#b91c1c;border-color:#b91c1c'>Turn on</button></div></div>`;
+<div class='r2'><label>Publisher key</label><div><input class='dk' maxlength='44' placeholder='44 characters, from the developer' autocomplete='off' spellcheck='false' style='width:100%'>${typeof dkGet=='function'&&dkGet()?ttUi`<button class='dkown' style='margin-top:4px'>Use my own publisher key</button>`:''}</div><label>Update address</label><input class='du' placeholder='https://…/beta' autocomplete='off' spellcheck='false'><label>Type ${DEVM_CONFIRM}</label><input class='dc' autocomplete='off' spellcheck='false'></div><div class='rmmsg'></div><div class='rmrow'><button class='n'>Cancel</button><button class='y pri' style='background:#b91c1c;border-color:#b91c1c'>Turn on</button></div></div>`;
  document.body.appendChild(o);o.querySelector('.dk').focus();const m=o.querySelector('.rmmsg');
  /* 1.6.3 (plan Part 15, item 1b): this account's own key (Settings › Developer › Your publisher key), without a copy and paste */
  const own=o.querySelector('.dkown');if(own)own.onclick=()=>{const k=dkGet();if(k&&k.pub){o.querySelector('.dk').value=k.pub;m.textContent='Your publisher key, '+k.fp+'.'}};
@@ -37,7 +37,7 @@ async function devmOff(after){if(!isAdmin())return notify('Developer mode','Only
    system, or the newest official release downloaded), keeping accounts, files and apps or erasing them */
 function devmReturn(after){if(!isAdmin())return notify('Return to official Rudolf OS','Only an administrator can do this.',{kind:'error'});
  const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Return to official Rudolf OS' style='max-width:520px'><h3>↩️ Return to official Rudolf OS</h3><p>Developer mode is turned off and the official Rudolf OS starts the next time the computer restarts. The custom build is removed once the official one has started.</p>
+ o.innerHTML=ttUi`<div class='rmbox' role='alertdialog' aria-label='Return to official Rudolf OS' style='max-width:520px'><h3>↩️ Return to official Rudolf OS</h3><p>Developer mode is turned off and the official Rudolf OS starts the next time the computer restarts. The custom build is removed once the official one has started.</p>
 <label class='ck' style='display:block'><input type='radio' name='dre' value='0' checked> Keep my accounts, files and apps</label><label class='ck' style='display:block'><input type='radio' name='dre' value='1'> Erase everything (a factory reset: every account, file and setting)</label>
 <div class='rmrow'><button class='n'>Cancel</button><button class='y pri'>Return to official</button></div></div>`;
  document.body.appendChild(o);o.querySelector('.n').onclick=()=>o.remove();
@@ -52,11 +52,11 @@ if(RD&&window.RUDOLFD&&RUDOLFD.recovery)setTimeout(async()=>{try{const s=await r
 /* (Settings › Developer since 1.6.3, Part 15: Security until then; Security keeps one line, dev63.js) */
 {const _sp=developerPanel;developerPanel=function(c){const r=_sp.apply(this,arguments);if(!RD)return r;
  const box=document.createElement('div');box.className='devm';const dl=c.querySelector('.dl40');if(dl)dl.before(box);else c.appendChild(box);
- const draw=async()=>{let s=null;try{s=await rd('sys/status')}catch(e){}if(!box.isConnected||!s||!('developer' in s)){box.innerHTML='';return}
+ const draw=async()=>{let s=null;try{s=await rd('sys/status')}catch(e){}if(!box.isConnected||!s||!('developer' in s)){box.replaceChildren();return}
   const adm=isAdmin(),b=devmBuild(s);
-  box.innerHTML=`<h4 class='sh4'>Developer mode</h4><div class='sysucard ${s.developer?'warn':''}'><div><b>${s.developer?'On':'Off'}</b>${b?' · this system: '+pkgEsc(b):''}</div>
-<div class='msg'>${s.developer?`Updates signed by a developer's key are installed too, from ${pkgEsc(s.url)}. Recovery mode still starts the official Rudolf OS${s.recoveryOfficial?'':' (once an official release has started on this computer)'}.`:'Only releases signed by Rudolf OS are installed. Developers can install their own builds here.'}</div></div>
-<div class='rmrow' style='justify-content:flex-start'><button class='dvb'${adm?'':' disabled'}>${s.developer?'Turn off Developer mode…':'Turn on Developer mode…'}</button>${s.developer||s.signer=='custom'?`<button class='dvr'${adm?'':' disabled'}>Return to official Rudolf OS…</button>`:''}</div>${adm?'':"<div class='msg'>Only an administrator can change this.</div>"}`;
+  box.innerHTML=ttUi`<h4 class='sh4'>Developer mode</h4><div class='sysucard ${s.developer?'warn':''}'><div><b>${s.developer?'On':'Off'}</b>${b?' · this system: '+b:''}</div>
+<div class='msg'>${s.developer?ttUi`Updates signed by a developer's key are installed too, from ${s.url}. Recovery mode still starts the official Rudolf OS${s.recoveryOfficial?'':' (once an official release has started on this computer)'}.`:'Only releases signed by Rudolf OS are installed. Developers can install their own builds here.'}</div></div>
+<div class='rmrow' style='justify-content:flex-start'><button class='dvb'${adm?'':' disabled'}>${s.developer?'Turn off Developer mode…':'Turn on Developer mode…'}</button>${s.developer||s.signer=='custom'?ttUi`<button class='dvr'${adm?'':' disabled'}>Return to official Rudolf OS…</button>`:''}</div>${adm?'':ttUi`<div class='msg'>Only an administrator can change this.</div>`}`;
   box.querySelector('.dvb').onclick=()=>s.developer?devmOff(draw):devmOn(draw);
   const rb=box.querySelector('.dvr');if(rb)rb.onclick=()=>devmReturn(draw)};
  draw();return r}}

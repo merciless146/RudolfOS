@@ -8,7 +8,7 @@
 window.__doctabs59=1;
 function docTabsFind(app){return wins.slice().reverse().find(w=>w.dtabs&&w.dtabs.app==app&&w.el&&w.el.isConnected)}
 function docAsk(text,yes,no){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';
- o.innerHTML="<div class='rmbox' role='alertdialog'><p class='dqa'></p><div class='rmrow'><button class='n'></button><button class='pri y'></button></div></div>";
+ o.innerHTML=ttUi`<div class='rmbox' role='alertdialog'><p class='dqa'></p><div class='rmrow'><button class='n'></button><button class='pri y'></button></div></div>`;
  o.querySelector('.dqa').textContent=text;o.querySelector('.y').textContent=yes;o.querySelector('.n').textContent=no;document.body.appendChild(o);typeof promptFront=='function'&&promptFront(o);
  const d=v=>{o.remove();res(v)};o.querySelector('.y').onclick=()=>d(true);o.querySelector('.n').onclick=()=>d(false);o.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')d(false)});o.querySelector('.y').focus()})}
 function docTabs(W,o){
@@ -21,7 +21,7 @@ function docTabs(W,o){
  const dirty=t=>t.content!==t.saved;
  const name=t=>t.p?t.p.at(-1):'Untitled';
  const title=()=>{const t=cur();W.setTitle((t?name(t):'Untitled')+' - '+o.title)};
- const draw=()=>{bar.innerHTML='';T.tabs.forEach((t,k)=>{const b=document.createElement('div');b.className='dtab'+(k==T.i?' on':'');b.setAttribute('role','tab');b.setAttribute('aria-selected',k==T.i);
+ const draw=()=>{bar.replaceChildren();T.tabs.forEach((t,k)=>{const b=document.createElement('div');b.className='dtab'+(k==T.i?' on':'');b.setAttribute('role','tab');b.setAttribute('aria-selected',k==T.i);
    b.style.cssText='display:flex;align-items:center;gap:6px;max-width:170px;padding:3px 6px 3px 9px;border:1px solid var(--bd);border-bottom:0;border-radius:5px 5px 0 0;cursor:default;font-size:12px;'+(k==T.i?'background:var(--wbg,#fff);font-weight:600':'opacity:.8');
    const s=document.createElement('span');s.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap';s.textContent=(dirty(t)?'• ':'')+name(t);b.title=t.p?t.p.join('\\'):'Not saved yet';
    const x=document.createElement('u');x.textContent='✕';x.title='Close this tab';x.style.cssText='text-decoration:none;cursor:pointer;opacity:.7';

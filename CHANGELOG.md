@@ -14,6 +14,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- The page: **Trusted Types, Settings › Devices (drives, USB, Thunderbolt, AutoPlay, Start-up and Recovery), What's new,
+  Mouse and touchpad, Developer mode, your publisher key, Files and administrators, Blitzen's questions (keep the changes,
+  open an address, allow, send), the Power and administrator dialogs, the lock screen, Bring your files, Copy to another drive,
+  security keys, the accent colour and northern lights rows, Desktop icons, Downloads and more** (1.6.4 Part 1, item 2; built
+  by Claude in Freebuff's place): `accent56`, `acct50`, `appnet63`, `aurora58`, `blitzdiag57`, `blzbox61`, `blzguard61`,
+  `bring62`, `call59`, `core25`, `desk54`, `dev63`, `devices26`, `devkey59`, `devmode59`, `discau164`, `dl27`, `doctabs59`,
+  `drivecopy60`, `engine57`, `fido61`, `fwguard164` and `tb54` build their markup with the page's reviewed policies
+  (`desktop/tt64.js`) instead of plain strings: 58 places, `htmlsinks.py --tt` 123 → 65 in all. `tbSection`, `discAutoSec`,
+  `fwGuardSec` and `changesHtml` return `ttUi` pieces (Help's What's new reads them as before); `dkAsk` takes a `ttUi` body;
+  the escaping helpers left unused (`dcEsc`, `blzdEsc`, `pkgEsc`) are removed. What each shows is unchanged.
 - **A drive inside the computer (Windows' partition on a dual-boot computer, another internal disk) opens only after the
   administrator prompt, for your sign-in alone (Part 20, item 2's rest: dual boot and other drives).** As udisks has it on other
   Linux desktops: File Explorer asking for such a partition is answered 403 with `"prompt":"admin"` until an administrator's name
