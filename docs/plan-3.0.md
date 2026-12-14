@@ -336,6 +336,92 @@ Wayland from its start (W1 to W3 below) and uses the native apps as each wave ma
 On the first phone: memory at idle and with Phone, Messages, Oracle and two other apps open; standby drain overnight;
 a day's mixed use; start to the lock screen; each against the same phone on Android where it can be.
 
+## The ARM build: its own image for Chromebooks and other ARM devices (added on 2026-12-13)
+**WendigOS's work** (the owner, 2026-12-13: "Write it into the 3.0 plan as a separate ISO file / version specifically for
+Chromebooks/ARM devices", after a user's Chromebook turned out to be an ARM one: board `jacuzzi`, model `willow`,
+MediaTek MT8183, firmware `Google_Willow.12573.472.0`). A build of its own, beside the PC disc image: its own image
+file, its own update lists, its own release notes, never mixed with the x86-64 releases. It starts from 1.6's ARM64
+work (the kernel and base built by `arm64-check.yml`, QEMU aarch64 to the sign-in screen; the first ARM64 release, 9b,
+still waiting on an ARM64 computer) and from the phone build above (Wayland, the native apps, the newest kernel, which
+carries the most MediaTek and Qualcomm support).
+
+**What it is:**
+- **Two images, one ARM64 build:** `rudolf-os-VERSION-arm64-chromebook.img` for ARM Chromebooks (ChromeOS's disk layout,
+  started by their own firmware, below) and `rudolf-os-VERSION-arm64-uefi.iso` for ARM computers that start with UEFI
+  (and QEMU), as 9b planned. The same system inside; only how it starts differs. Update lists `beta/arm64-chromebook/`
+  and `beta/arm64/` (and their stable lists once released), each signed with the release key as every list is.
+- **Devices, one at a time:** a device is listed as supported only after it has passed the hardware checks below on the
+  real machine. The first: **jacuzzi/willow** (MediaTek MT8183, Mali-G72 graphics, up to 4 GB of memory, eMMC). Then other
+  boards of the same chip (the jacuzzi and kukui families) as testers have them; Qualcomm (trogdor and later) after.
+  The list is published with each release and shown by the installer, which refuses a board not on it.
+- **Not this image:** Intel and AMD Chromebooks. Those take the regular PC disc image once their firmware is replaced by
+  a community UEFI firmware (MrChromebox's), the owner's or user's own decision; written in the install guide as such.
+
+**1. Starting it on an ARM Chromebook (the security decision comes first).** An ARM Chromebook's firmware (depthcharge)
+starts only ChromeOS-format kernels, and normally only Google-signed ones; there is no community firmware for MediaTek.
+- **The route:** developer mode (it wipes the Chromebook), then the firmware told to start USB and unsigned kernels
+  (`crossystem dev_boot_usb=1 dev_boot_signed_only=0`), and Rudolf's kernel packaged as a ChromeOS kernel partition
+  (the kernel, the board's device tree and its command line in one image, signed with ChromeOS's public developer
+  keys), as other Linux systems do on these Chromebooks. Decided by a measurement: the kernel started directly, or a
+  small U-Boot started that way which then gives the UEFI start the ARM64 build already has (one start path for both
+  images).
+- **The security decision, the owner's before anything is built:** in developer mode ChromeOS's verified boot is off; a
+  warning screen shows at every start (Ctrl+D), and anyone holding the laptop can start another system. Rudolf OS's
+  Secure Boot chain (shim, the signed UKI, the enrolled key) has no counterpart in this firmware, and AGENTS.md says
+  Secure Boot is never weakened. So this image is **a separate, labelled lower-security edition**: its download page,
+  install guide, installer and Settings › Security say plainly that the computer's start-up is not checked, and what
+  that means (an encrypted disk and the account's password still protect the files at rest: full-disk encryption, 1.6.4
+  Part 4, is **on by default** on this image). The alternative, Rudolf's own keys in the firmware, needs the firmware's
+  write protection lifted (the battery unplugged inside, or a debug cable) and risks a Chromebook that no longer starts:
+  documented, never done by the installer.
+- **Recovery:** ChromeOS's own recovery stick always puts ChromeOS back (the way out, said in the guide). Rudolf's
+  Recovery Mode on this image starts its newest stable ARM release from the stick.
+
+**2. The kernel and the board's drivers.** `kconfig-arm64.sh` gains MediaTek MT8183 (and each later chip as its device is
+added): the clocks, power domains, display and the MIPI or eDP panel, Panfrost (the Mali GPU) with Mesa's Panfrost driver
+in the base, the eMMC, USB, the ChromeOS embedded controller (keyboard, battery, charging, lid, the backlight), the
+touchscreen and touchpad, sound (the board's codec, with ALSA's UCM settings), Wi-Fi and Bluetooth, suspend. Device trees
+from mainline Linux for each supported board. Each driver's state is written per device: works, partly, not at all.
+The Chromebook's top row (back, refresh, full screen, overview, brightness, volume) mapped to their meanings in the
+desktop, and the Search key as the Start key.
+
+**3. The image and its installer.** The `.img` is written to a USB stick as it is (balenaEtcher, `dd`, or Chromebook
+Recovery Utility's "Use local image" from the Chromebook itself). It has ChromeOS's GPT layout: two kernel partitions
+(KERN-A, KERN-B) with their priority, tries and successful flags, and RUDOLFDATA. Installing writes the same layout to
+the internal eMMC. **Updates use the two kernel slots as Rudolf's A/B already does:** the new release in the other slot
+with one try; a start that does not reach the desktop falls back by itself (the firmware's own tries counter).
+
+**4. The system and apps on ARM.**
+- The base, Oracle (Chromium for arm64, or WebKit on Wayland: W0's choice), Lite, the native desktop and its apps, and
+  Debian's arm64 packages run as on a PC.
+- **The Library:** each package says its architectures; ARM devices are offered only what has an arm64 build, and the
+  Library's builds add arm64 where a package can be built for it.
+- **Intel-only programs:** Steam and Windows programs (Wine) need an Intel-to-ARM translator (FEX-Emu, else box64), slower
+  and partial: offered as an optional install, with the list of what works, never promised.
+- **Not on ARM:** Widevine-protected video in Oracle where Google does not ship it for this platform; said where it
+  applies. Android apps come through Waydroid, as on the phone build (arm64 Android needs no translation).
+
+**5. Tests.**
+- **QEMU aarch64** (no depthcharge there): the image's system from the UEFI path, the desktop and apps, the installer's
+  layout on a virtual disk (the GPT kernel partitions and their flags read back with `cgpt`), an update into the other
+  slot and a failed start falling back.
+- **The kernel partition's format** checked on GitHub's runner (`futility`/`vbutil_kernel` verify the image and its
+  developer-key signature), so a build that the Chromebook's firmware would refuse never reaches a release.
+- **On the first device (the user's jacuzzi/willow, through the owner):** start from the stick, install, the hardware
+  list (display, brightness, graphics, keyboard and top row, touchpad, touchscreen, sound, Wi-Fi, Bluetooth, battery and
+  charging, suspend and the lid, USB, camera), an update and a forced fallback, written in docs/testing.md.
+
+**6. Measurements that close the ARM build.** On the first device: start to the desktop, memory at idle (Native) and with
+Oracle and two apps, a full charge's screen-on time against ChromeOS on the same Chromebook, and the image's size.
+
+**Order with the rest of 3.0:** after W1 to W3 (Wayland) run on the desktop, alongside the phone build (they share the
+ARM64 kernel, Wayland and the touch-friendly apps). 1. The owner's security decision (part 1). 2. 9b's ARM64 release
+through the UEFI image, proven in QEMU and on one UEFI ARM64 computer. 3. The Chromebook image's start path measured on
+the first device. 4. Its kernel and drivers for MT8183. 5. Its installer and updates. 6. The first Chromebook beta.
+**Who:** Claude for the start path, the signing, the installer's partitions, the update slots, full-disk encryption on
+this image and the security wording; Freebuff for the device lists, the Library's architecture filter and the install
+guide, with Claude's review. Nothing is flashed or unlocked on anyone's Chromebook without its owner's decision.
+
 ## Oracle: website passwords, and perhaps blocking (added on 2026-11-16)
 docs/plan-oracle.md: item 4 (a password manager for websites, in the account's keyring, with its own security review) is
 suggested for 3.0, and item 5 (ad and tracker blocking) if it is not done in 1.6.1. Item 6 (Oracle's
