@@ -11,8 +11,8 @@
      power or with the battery above 50 %. (rudolfd sys/startup-files: espcheck repair, bootfiles.sh files) */
 (function(){if(typeof updPanel!='function')return;updPanel=__after(updPanel,function(c){if(typeof RD=='undefined'||!RD)return;const x=c.querySelector('.updx');if(!x)return;
  const box=document.createElement('div');box.className='sup60';x.appendChild(box);const adm=isAdmin();
- box.innerHTML=`<h4 class='sh4'>Start-up of this drive</h4><p class='msg'>The files the computer starts Rudolf OS with (in the drive's EFI system partition) and the firmware's entry for the drive. Rudolf OS does not change them by itself.</p>
-<div class='rmrow' style='justify-content:flex-start'><button class='supck'${adm?'':' disabled'}>Check this drive's start-up…</button><button class='supfx'${adm?'':' disabled'}>Put back the official start-up files…</button></div>${adm?'':"<div class='msg'>Only an administrator can do this.</div>"}<pre class='jl suplog' hidden></pre>`;
+ box.innerHTML=ttUi`<h4 class='sh4'>Start-up of this drive</h4><p class='msg'>The files the computer starts Rudolf OS with (in the drive's EFI system partition) and the firmware's entry for the drive. Rudolf OS does not change them by itself.</p>
+<div class='rmrow' style='justify-content:flex-start'><button class='supck'${adm?'':' disabled'}>Check this drive's start-up…</button><button class='supfx'${adm?'':' disabled'}>Put back the official start-up files…</button></div>${adm?'':ttUi`<div class='msg'>Only an administrator can do this.</div>`}<pre class='jl suplog' hidden></pre>`;
  const log=box.querySelector('.suplog'),T='Start-up of this drive';
  box.querySelector('.supck').onclick=async()=>{const cr=await elevate('Check this drive\'s start-up and put the firmware\'s entry for it right',{cred:true});if(!cr)return;
   log.hidden=false;log.textContent='Checking…';
@@ -20,7 +20,7 @@
    const good=/exit=0\s*$/.test(r.report||'');notify(T,good?'All is right: the computer can start from this drive.':'Not all is right: see Settings › Update and recovery.',{kind:good?'info':'warning'})}
   catch(e){log.textContent=e.message;notify(T,e.message,{kind:'error'})}};
  box.querySelector('.supfx').onclick=async()=>{
-  if(!await sysuDlg('Put back the official start-up files',`<p>Rudolf OS downloads this release's official start-up files, checks their signatures, and puts them into this drive's EFI system partition one file at a time: each new file is written beside the old one and checked before it replaces it. The old ones are kept until the computer has started with the new ones. Your files, settings and apps are not touched, nor is the drive's partition table.</p><p><b>Keep the computer connected to power</b> (or charged above 50 %) and do not switch it off until it says it is finished. If anything does not check, the old files are put back.</p>`,[['Cancel'],['Put them back',1,1]]))return;
+  if(!await sysuDlg('Put back the official start-up files',ttUi`<p>Rudolf OS downloads this release's official start-up files, checks their signatures, and puts them into this drive's EFI system partition one file at a time: each new file is written beside the old one and checked before it replaces it. The old ones are kept until the computer has started with the new ones. Your files, settings and apps are not touched, nor is the drive's partition table.</p><p><b>Keep the computer connected to power</b> (or charged above 50 %) and do not switch it off until it says it is finished. If anything does not check, the old files are put back.</p>`,[['Cancel'],['Put them back',1,1]]))return;
   const cr=await elevate('Put back the official start-up files on this drive',{cred:true});if(!cr)return;
   log.hidden=false;log.textContent='';let st=null;
   try{st=await sysuJob('startup-files',l=>{log.textContent+=l+'\n';log.scrollTop=log.scrollHeight},JSON.stringify({n:cr.n,p:cr.p}))}catch(e){log.textContent+=e.message+'\n'}

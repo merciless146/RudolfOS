@@ -20,28 +20,28 @@ function sysuRestart(){if(!(SW&&wins.includes(SW))){settings('upd');return setTi
  const box=document.createElement('div');box.className='sysu';x.insertBefore(box,x.firstChild);
  let busy=false;const adm=isAdmin();
  async function draw(){const s=await sysuStatus();if(!box.isConnected)return;
-  if(!s){box.innerHTML=`<h4 class='sh4'>Security updates</h4><p class='msg'>This Rudolf OS has no automatic updates. Use a newer disc image.</p>`;return}
+  if(!s){box.innerHTML=ttUi`<h4 class='sh4'>Security updates</h4><p class='msg'>This Rudolf OS has no automatic updates. Use a newer disc image.</p>`;return}
   const cur=s.current||{},st=s.state||{},av=s.available,nx=st.next&&s.slots[st.next]&&s.slots[st.next].complete?s.slots[st.next]:null;
   let line,cls='';
   if(!s.persistent){line='Security updates need Rudolf OS installed on this computer, or a USB drive with a RUDOLFDATA partition (see Install below).';cls='warn'}
   /* 1.5.7: a recovery start, or a system running off a USB stick or disc on an installed computer, never changes the installed system */
   else if(s.canUpdate===false){line=s.recovery?'Recovery mode: updates are paused. Restart normally to update Rudolf OS.':'Rudolf OS is running from a USB drive or disc: start it from this computer\'s own drive to update it.';cls='warn'}
   /* 1.5.8: the stick's rescue system (slot R) started because no updated system on the drive could */
-  else if(s.booted=='r'&&!nx){line=`<b>Rescue system:</b> no updated Rudolf OS on this drive could start, so its rescue system (${pkgEsc(cur.version||RVER)}, kept by Make a stick) started. Install the latest update to put a working system back.`;cls='warn'}
-  else if(s.trying&&st.good==s.booted){line=`<b>Kept:</b> Rudolf OS ${pkgEsc(cur.version||RVER)} started successfully and is now the system this computer starts.`;cls='ok'}
+  else if(s.booted=='r'&&!nx){line=ttUi`<b>Rescue system:</b> no updated Rudolf OS on this drive could start, so its rescue system (${cur.version||RVER}, kept by Make a stick) started. Install the latest update to put a working system back.`;cls='warn'}
+  else if(s.trying&&st.good==s.booted){line=ttUi`<b>Kept:</b> Rudolf OS ${cur.version||RVER} started successfully and is now the system this computer starts.`;cls='ok'}
   else if(s.trying)line='Trying the new version: it is kept as soon as the desktop has started.';
-  else if(nx){line=`<b>Ready:</b> Rudolf OS ${pkgEsc(nx.version)} starts when the computer restarts.`;cls='ok'}
-  else if(av){line=`<b>Update available:</b> Rudolf OS ${pkgEsc(av.version)}${av.notes?' · '+pkgEsc(av.notes):''}${av.urgent?' · <b>urgent security fix</b>':''}${sysuWholeNote(av)}`;cls=av.urgent?'warn':''}
+  else if(nx){line=ttUi`<b>Ready:</b> Rudolf OS ${nx.version} starts when the computer restarts.`;cls='ok'}
+  else if(av){line=ttUi`<b>Update available:</b> Rudolf OS ${av.version}${av.notes?' · '+av.notes:''}${av.urgent?ttUi` · <b>urgent security fix</b>`:''}${sysuWholeNote(av)}`;cls=av.urgent?'warn':''}
   else if(!s.url)line='No update address is set yet.';
   else line='Rudolf OS is up to date.';
-  box.innerHTML=`<h4 class='sh4'>Security updates</h4><div class='sysucard ${cls}'><div>${line}</div>
-<div class='msg'>Rudolf OS ${pkgEsc(cur.version||RVER)}${cur.chromium?' · Chromium '+pkgEsc(cur.chromium):''}${cur.kernel?' · Linux '+pkgEsc(cur.kernel):''} · checked ${sysuWhen(s.checked)}${s.booted=='r'?' · the rescue system':s.booted!='disc'?' · system slot '+s.booted.toUpperCase():''}</div>
-${st.failed?`<div class='msg warn'>The update in slot ${pkgEsc(st.failed.toUpperCase())} did not start, so Rudolf OS went back to the previous version. It will try the next release.</div>`:''}</div>
-<div class='rmrow' style='justify-content:flex-start'><button class='ucheck'>Check now</button>${av&&!nx&&s.persistent&&s.canUpdate!==false?`<button class='udl'>${sysuDlLabel(av)}</button>`:''}${nx?`<button class='urs'>Restart now</button>`:''}${st.good&&st.good!='disc'||st.prev?`<button class='urb'>Roll back system…</button>`:''}${sysuStableShown(s)?`<button class='ustable'${adm?'':' disabled'} title='${adm?'':'Only an administrator can do this.'}'>Roll back to last stable version…</button>`:''}</div>
+  box.innerHTML=ttUi`<h4 class='sh4'>Security updates</h4><div class='sysucard ${cls}'><div>${line}</div>
+<div class='msg'>Rudolf OS ${cur.version||RVER}${cur.chromium?' · Chromium '+cur.chromium:''}${cur.kernel?' · Linux '+cur.kernel:''} · checked ${sysuWhen(s.checked)}${s.booted=='r'?' · the rescue system':s.booted!='disc'?' · system slot '+s.booted.toUpperCase():''}</div>
+${st.failed?ttUi`<div class='msg warn'>The update in slot ${st.failed.toUpperCase()} did not start, so Rudolf OS went back to the previous version. It will try the next release.</div>`:''}</div>
+<div class='rmrow' style='justify-content:flex-start'><button class='ucheck'>Check now</button>${av&&!nx&&s.persistent&&s.canUpdate!==false?ttUi`<button class='udl'>${sysuDlLabel(av)}</button>`:''}${nx?ttUi`<button class='urs'>Restart now</button>`:''}${st.good&&st.good!='disc'||st.prev?ttUi`<button class='urb'>Roll back system…</button>`:''}${sysuStableShown(s)?ttUi`<button class='ustable'${adm?'':' disabled'} title='${adm?'':'Only an administrator can do this.'}'>Roll back to last stable version…</button>`:''}</div>
 <label class='ck'><input type='checkbox' class='uauto'${s.auto?' checked':''}${adm?'':' disabled'}> Download security updates automatically</label>
 <label class='ck'><input type='checkbox' class='ubeta'${s.beta?' checked':''}${adm&&!s.developer?'':' disabled'}> Get beta versions</label>
 <p class='msg ubetamsg'>${s.beta?'This computer gets beta versions: early releases for testing, which can have problems. Turn this off to go back to the latest stable release at the next update.':s.toStable?'Beta versions are off: the next update brings the latest stable release.':'Beta versions are early releases for testing. Turning them on needs an administrator\'s name and password.'}</p>
-${s.recoveryVersion?`<p class='msg'>Recovery mode (in the start-up menu) starts the official Rudolf OS ${pkgEsc(s.recoveryVersion)}, the newest official stable release when it was last renewed${s.recoveryAt?' ('+new Date(s.recoveryAt*1000).toLocaleDateString()+')':''}. It is kept up to date from the official address, whatever the update address.</p>`:''}<details class='uadv'><summary>Update address</summary><div class='rmrow' style='justify-content:flex-start'><input class='uurl' value='${pkgEsc(s.url)}' placeholder='https://…/stable' style='flex:1'${adm?'':' disabled'}><button class='uchk'>Check this address</button><button class='usave'${adm?'':' disabled'}>Save</button></div><div class='uck'></div><p class='msg'>Releases must be signed by a key this computer trusts; others are refused.</p></details>
+${s.recoveryVersion?ttUi`<p class='msg'>Recovery mode (in the start-up menu) starts the official Rudolf OS ${s.recoveryVersion}, the newest official stable release when it was last renewed${s.recoveryAt?' ('+new Date(s.recoveryAt*1000).toLocaleDateString()+')':''}. It is kept up to date from the official address, whatever the update address.</p>`:''}<details class='uadv'><summary>Update address</summary><div class='rmrow' style='justify-content:flex-start'><input class='uurl' value='${s.url}' placeholder='https://…/stable' style='flex:1'${adm?'':' disabled'}><button class='uchk'>Check this address</button><button class='usave'${adm?'':' disabled'}>Save</button></div><div class='uck'></div><p class='msg'>Releases must be signed by a key this computer trusts; others are refused.</p></details>
 <pre class='jl ulog' hidden></pre>`;
   const q=s=>box.querySelector(s),log=q('.ulog');
   box.querySelectorAll('button').forEach(b=>b.disabled=busy||b.disabled);
@@ -63,7 +63,7 @@ ${s.recoveryVersion?`<p class='msg'>Recovery mode (in the start-up menu) starts 
      release list, whose key signed it (this computer's: updates install; another build's: only a USB stick), its files,
      its other channel. Save checks it first, and asks before an address whose updates would not install here; the
      address is an administrator's (rudolfd checks the name and password) */
-  const uAsk=t=>new Promise(res=>{const o=document.createElement('div');o.className='rmodal';o.innerHTML="<div class='rmbox' role='dialog' aria-modal='true' style='max-width:520px'><p class='msg'></p><div class='rmrow'><button class='n'>Cancel</button><button class='pri y'>Save it</button></div></div>";
+  const uAsk=t=>new Promise(res=>{const o=document.createElement('div');o.className='rmodal';o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-modal='true' style='max-width:520px'><p class='msg'></p><div class='rmrow'><button class='n'>Cancel</button><button class='pri y'>Save it</button></div></div>`;
    o.querySelector('p').textContent=t;const done=v=>{o.remove();res(v)};o.querySelector('.n').onclick=()=>done(false);o.querySelector('.y').onclick=()=>done(true);document.body.appendChild(o);o.querySelector('.n').focus()});
   const uck=async v=>{const box=q('.uck');box.textContent='Checking '+v+' …';try{const r=await rdPost('sys/urlcheck?url='+encodeURIComponent(v));
     box.textContent='';for(const [lv,t] of r.lines||[]){const d=document.createElement('div');d.className='msg';d.textContent=(lv=='ok'?'✅ ':lv=='warn'?'⚠️ ':'❌ ')+t;box.appendChild(d)}
@@ -92,24 +92,24 @@ async function sysuToStable(s,job,draw){const T='Roll back to last stable versio
  /* what the update server says now: the check refreshes the last stable release and its history */
  await job('check');
  let i=null;try{i=await rd('sys/stable')}catch(e){return notify(T,e.message,{kind:'error'})}
- if(!i||!i.stable)return sysuDlg(T,'<p>Rudolf OS could not find out which release is the last stable one. Check the connection, then try again.</p>',[['OK']]);
+ if(!i||!i.stable)return sysuDlg(T,ttUi`<p>Rudolf OS could not find out which release is the last stable one. Check the connection, then try again.</p>`,[['OK']]);
  if(i.how=='official'){if(typeof devmReturn=='function')return devmReturn(draw);return}
- const v=`Rudolf OS ${pkgEsc(i.stable.version)} (stable, released ${pkgEsc(i.stable.released||'?')})`;
- if(!i.compatible)return sysuDlg('Cannot roll back to '+i.stable.version,`<p><b>${v}</b></p><p class='ustwhy'>${pkgEsc(i.why)}</p><p>Your system stays as it is. Updates keep coming as before.</p>`,[['OK']]);
- const notes=(i.notes||[]).length?`<p>While ${pkgEsc(i.stable.version)} runs:</p><ul class='ustnotes'>${i.notes.map(n=>`<li>${pkgEsc(n.charAt(0).toUpperCase()+n.slice(1))}.</li>`).join('')}</ul><p class='msg'>They are kept for when a newer version comes back.</p>`:'';
+ const v=`Rudolf OS ${i.stable.version} (stable, released ${i.stable.released||'?'})`;
+ if(!i.compatible)return sysuDlg('Cannot roll back to '+i.stable.version,ttUi`<p><b>${v}</b></p><p class='ustwhy'>${i.why}</p><p>Your system stays as it is. Updates keep coming as before.</p>`,[['OK']]);
+ const notes=(i.notes||[]).length?ttUi`<p>While ${i.stable.version} runs:</p><ul class='ustnotes'>${i.notes.map(n=>ttUi`<li>${n.charAt(0).toUpperCase()+n.slice(1)}.</li>`)}</ul><p class='msg'>They are kept for when a newer version comes back.</p>`:'';
  const how=i.how=='running'?`This computer already runs ${v}. Get beta versions is turned off, so it stays on the stable releases.`
   :`${v} starts the next time the computer restarts${i.how=='slot'?': it is still on this computer, so nothing is downloaded':': it is downloaded first, as updates are (only the changes)'}. Get beta versions is turned off, so the next update does not bring the beta back. Your accounts, files and apps are kept.`;
- if(!await sysuDlg(T,`<p>${how}</p>${notes}`,[['Cancel'],[i.how=='running'?'Turn off beta versions':'Roll back',1,1]]))return;
+ if(!await sysuDlg(T,ttUi`<p>${how}</p>${notes}`,[['Cancel'],[i.how=='running'?'Turn off beta versions':'Roll back',1,1]]))return;
  const cr=await elevate(`Roll back to ${i.stable.version}, the last stable version of Rudolf OS`,{cred:true});if(!cr)return;
  const r=await job('tostable',JSON.stringify({n:cr.n,p:cr.p}));
  const last=((r&&r.log)||'').trim().split('\n').pop()||'';
  if(!r||r.status!==0)return notify(T,last||'It did not work.',{kind:'error'});
  typeof logEvt=='function'&&logEvt('sys',`${USER?USER.n:'?'} rolled back to ${i.stable.version}, the last stable version`);
  if(i.how=='running')return notify(T,last);
- sysuDlg('Restart to roll back',`<p>${v} starts when the computer restarts. Save your work first.</p>`,[['Later'],['Restart now',1,1]]).then(go=>go&&rdPost('power?action=reboot').catch(e=>notify('Restart',e.message,{kind:'error'})))}
-/* a dialog over Settings (the page's rmodal): HTML made by the caller from escaped text; resolves with the button's value */
+ sysuDlg('Restart to roll back',ttUi`<p>${v} starts when the computer restarts. Save your work first.</p>`,[['Later'],['Restart now',1,1]]).then(go=>go&&rdPost('power?action=reboot').catch(e=>notify('Restart',e.message,{kind:'error'})))}
+/* a dialog over Settings (the page's rmodal): its body a ttUi`…` the caller made (a plain string comes out as text); resolves with the button's value */
 function sysuDlg(title,html,btns){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox ustdlg' role='alertdialog' style='max-width:520px'><h3></h3>${html}<div class='rmrow'></div></div>`;o.querySelector('h3').textContent=title;o.firstChild.setAttribute('aria-label',title);
+ o.innerHTML=ttUi`<div class='rmbox ustdlg' role='alertdialog' style='max-width:520px'><h3></h3>${html}<div class='rmrow'></div></div>`;o.querySelector('h3').textContent=title;o.firstChild.setAttribute('aria-label',title);
  const row=o.querySelector('.rmrow');btns.forEach(([t,val,pri])=>{const b=document.createElement('button');b.textContent=t;if(pri)b.className='pri';b.onclick=()=>{o.remove();res(val||0)};row.appendChild(b)});
  document.body.appendChild(o);const pb=row.querySelector('.pri')||row.lastChild;pb&&pb.focus()})}
 /* ---------- daily check and download ---------- */
@@ -136,4 +136,4 @@ function sysuDlLabel(av){const mb=av&&av.size?Math.max(1,Math.round(av.size/1e6)
   w=av&&av.whole>0?Math.max(1,Math.round(av.whole/1e6)):0,sz=w?': about '+w+' MB':mb?': up to '+mb+' MB':'';
  return cell?'Download over mobile data'+sz:typeof netMetered=='function'&&netMetered()?'Download on this metered connection'+sz:w?'Download (about '+w+' MB)':'Download (only the changes)'}
 function sysuWholeNote(av){if(!(av&&av.whole>0))return'';const w=Math.max(1,Math.round(av.whole/1e6)),n=String(av.wholeLayers||'').split(',').filter(Boolean).length;
- return `<div class='msg'>This update packs the system's images in a new way${av.packed?' ('+pkgEsc(av.packed)+')':''}, so it downloads ${n>1?'them':'it'} whole this once: about ${w} MB. Later updates download only the changes again.</div>`}
+ return ttUi`<div class='msg'>This update packs the system's images in a new way${av.packed?' ('+av.packed+')':''}, so it downloads ${n>1?'them':'it'} whole this once: about ${w} MB. Later updates download only the changes again.</div>`}

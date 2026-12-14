@@ -194,7 +194,7 @@ function wsBtns(box,k){wsLoad();const shown=k?(MONS[k]?MONS[k].ws:WS):wsShownMai
   b.addEventListener('pointerenter',e=>{if(e.pointerType=='touch')return;wsPrevSoon(b,i,k)});b.addEventListener('pointerleave',()=>wsPrevLeave());box.appendChild(b)}
  const p=document.createElement('button');p.className='wsplus';p.textContent='+';p.setAttribute('aria-label','Open another workspace');
  if(NWS>=WS_MAX){p.disabled=true;p.title='Six workspaces at most'}else p.title='Open workspace '+(NWS+1);p.onclick=()=>wsAdd(k);box.appendChild(p)}
-wswDraw=function(){WSW.innerHTML='';wsBtns(WSW,0);
+wswDraw=function(){WSW.replaceChildren();wsBtns(WSW,0);
  const ov=document.createElement('button');ov.textContent='▦';ov.title='Show all windows (Super+Tab)';ov.setAttribute('aria-label','Show all windows');ov.onclick=()=>overview();WSW.appendChild(ov);wsIcApply()};
 /* ---- the preview (item 6) */
 let WSP=null,WSP_T=0,WSP_H=0,WSP_IV=0;const WSP_MEM={};
@@ -216,7 +216,7 @@ function wsPrevFill(n){if(!WSP)return;const d=wsDeskSize(n),PW=200,s=PW/Math.max
  else{const L=wins.filter(o=>o.ws==n&&!o.min&&o.el&&o.el.isConnected);const z=o=>+getComputedStyle(o.el).zIndex||0;L.sort((a,b)=>z(a)-z(b)||MRU.indexOf(b)-MRU.indexOf(a));
   L.slice(-10).forEach(o=>{try{inner.appendChild(wsWinCopy(o))}catch(e){}});if(!L.length){const t=document.createElement('div');t.className='wspvn';t.textContent='No windows';inner.appendChild(t)}}
  if(wsSusp[n]){const t=document.createElement('div');t.className='wspvn wspvz';t.textContent='⏸';inner.appendChild(t)}
- pic.innerHTML='';pic.appendChild(inner);el.classList.toggle('wss',!!wsSusp[n])}
+ pic.replaceChildren();pic.appendChild(inner);el.classList.toggle('wss',!!wsSusp[n])}
 /* where: above a taskbar at the bottom, below one at the top, beside one at the left or the right; centred on the button */
 function wsPrevPlace(){if(!WSP)return;const el=WSP.el,r=WSP.b.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight,side=S.tb||'bottom',g=6;
  const bar=WSP.b.closest('#bar,.mbar'),R=bar?bar.getBoundingClientRect():r;let x,y;
@@ -237,7 +237,7 @@ async function wsMemBytes(n,fresh){const L=wins.filter(o=>o.ws==n);let b=0;L.for
   const ws=id=>{const F=XF.map.get(id);return F&&F.W?F.W.ws:0};(a||[]).forEach(x=>{const w=(x.wins||[]).map(ws);if(w.length&&w.every(v=>v==n))b+=x.rss||0})}catch(e){}}
  return Math.round(b)}
 function wsPrevShow(b,n,k){if(!b||!b.isConnected)return;wsPrevHide(1);const el=document.createElement('div');el.className='wsprev';el.setAttribute('role','button');el.setAttribute('aria-label','Workspace '+n);el.tabIndex=-1;
- el.innerHTML=`<div class='wspvp'></div>`;document.body.appendChild(el);WSP={el,b,n,k};wsPrevFill(n);wsPrevPlace();
+ el.innerHTML=ttUi`<div class='wspvp'></div>`;document.body.appendChild(el);WSP={el,b,n,k};wsPrevFill(n);wsPrevPlace();
  const tip=()=>wsMemText(n).then(t=>{if(WSP&&WSP.el===el){el.title=t;el.dataset.mem=t}});tip();
  el.addEventListener('pointerenter',()=>{clearTimeout(WSP_H)});el.addEventListener('pointerleave',()=>{if(!WSD.on)wsPrevLeave()});
  el.onclick=e=>{e.stopPropagation();if(WSD.moved)return;wsPrevHide(1);wsShowOn(k,n)};
@@ -282,7 +282,7 @@ function wsIcApply(){const D=$('#desk');if(!D)return;const s=wsShownMain();let c
 /* ---- Display Properties › Taskbar: the priority workspaces' colour */
 (function(){dispPanelS=__after(dispPanelS,function(c,W){const tg=c.querySelector('.tbgrp');if(!tg||c.querySelector('#dwspri'))return;
  const l=document.createElement('label');l.htmlFor='dwspri';l.textContent='Priority workspaces';const d=document.createElement('div');
- d.innerHTML=`<input type='color' id='dwspri' aria-label='Priority workspaces colour'>
+ d.innerHTML=ttUi`<input type='color' id='dwspri' aria-label='Priority workspaces colour'>
   <div class='msg'>The colour of a workspace's button when it has priority (its menu: Set workspace priority…). Up to three workspaces have it.</div>`;
  tg.append(l,d);const cc=d.querySelector('#dwspri');cc.value=wsPriColour();
  const set=v=>{liveSet(c,'wspri',v);cc.value=wsPriColour();document.documentElement.style.setProperty('--wspri',wsPriColour());tbRefresh()};

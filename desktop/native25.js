@@ -12,7 +12,7 @@ async function nativeOpen(a){if(!RD){notify(a.name,'Roblox runs only when Rudolf
   if(s.running){await rdPost('native/show?id='+a.id);return}
   await rdPost('native/run?id='+a.id);notify('Starting '+a.short+'…','It opens full screen in a moment. Press Super+Esc to come back to the desktop.')}catch(e){notify(a.name,e.message,{kind:'error'})}}
 function nativeConsent(a){return new Promise(res=>{const o=document.createElement('div');o.className='natdlg';
- o.innerHTML=`<div class='natbox' role='dialog' aria-modal='true' aria-labelledby='natt'><h3 id='natt'></h3><ul>
+ o.innerHTML=ttUi`<div class='natbox' role='dialog' aria-modal='true' aria-labelledby='natt'><h3 id='natt'></h3><ul>
  <li><b>Unofficial.</b> Sober is made by the Vinegar team, not by Roblox Corporation or by Rudolf OS. Roblox does not support it and may change or block it at any time.</li>
  <li><b>Your Roblox account.</b> Playing through an unofficial player is at your own risk. Never type your Roblox password anywhere except the Roblox sign-in screen inside the game.</li>
  <li><b>Download.</b> About 1 GB from Flathub, over Wi-Fi or a network cable. If the connection drops, the download continues when you press Get again.</li>
@@ -22,15 +22,15 @@ function nativeConsent(a){return new Promise(res=>{const o=document.createElemen
  o.querySelector('h3').textContent='Get '+a.name+'?';const cb=o.querySelector('input'),g=o.querySelector('.g');cb.onchange=()=>g.disabled=!cb.checked;
  const done=v=>{o.remove();res(v)};o.querySelector('.c').onclick=()=>done(false);g.onclick=()=>done(true);o.onkeydown=e=>{if(e.key=='Escape')done(false)};document.body.appendChild(o);cb.focus()})}
 function nativeCard(B,a,instOnly){const d=document.createElement('div');d.className='stc natc';
- d.innerHTML=`<div class='sti'></div><div style='flex:1;min-width:0'><b></b> <span class='natbadge'>Linux app</span><div class='std'></div><div class='natst'></div><pre class='natlog' hidden></pre></div><div class='stbtn'></div>`;
+ d.innerHTML=ttUi`<div class='sti'></div><div style='flex:1;min-width:0'><b></b> <span class='natbadge'>Linux app</span><div class='std'></div><div class='natst'></div><pre class='natlog' hidden></pre></div><div class='stbtn'></div>`;
  d.querySelector('.sti').textContent=a.icon;d.querySelector('b').textContent=a.name;d.querySelector('.std').textContent=a.desc;B.appendChild(d);
  const st=d.querySelector('.natst'),bx=d.querySelector('.stbtn'),lg=d.querySelector('.natlog');
  const btn=(l,f,pri)=>{const b=document.createElement('button');b.textContent=l;if(pri)b.className='pri';b.onclick=f;bx.appendChild(b)};
  let last='',busy=0;
  async function refresh(force){if(!d.isConnected)return;
-  if(!RD){bx.innerHTML='';if(instOnly)return d.remove();st.textContent='Available when Rudolf OS runs from its disc, USB drive or hard disk.';btn('About',()=>helpApp('roblox'));return}
+  if(!RD){bx.replaceChildren();if(instOnly)return d.remove();st.textContent='Available when Rudolf OS runs from its disc, USB drive or hard disk.';btn('About',()=>helpApp('roblox'));return}
   let s;try{s=await rd('native/status?id='+a.id)}catch(e){st.textContent=e.message;return}
-  const key=JSON.stringify(s);if(key==last&&!force)return;last=key;bx.innerHTML='';
+  const key=JSON.stringify(s);if(key==last&&!force)return;last=key;bx.replaceChildren();
   if(!s.flatpak){if(instOnly)return d.remove();st.textContent='This Rudolf OS build cannot run Linux apps.';return}
   nativeSetCache(a.id,!!s.installed);
   if(instOnly&&!s.installed)return d.remove();
@@ -44,7 +44,7 @@ function nativeCard(B,a,instOnly){const d=document.createElement('div');d.classN
    st.textContent=why||'Not installed. Needs an internet connection (about 1 GB to download).';
    if(!why)btn('Get',async()=>{if(await nativeConsent(a)&&await elevate('Install '+a.name+' from Flathub'))job('install')},1);btn('About',()=>helpApp('roblox'))}}
  async function job(what){try{await rdPost('native/'+what+'?id='+a.id)}catch(e){notify(a.name,e.message,{kind:'error'});return}
-  busy=1;bx.innerHTML='';lg.hidden=false;lg.textContent='';st.textContent={install:'Downloading and installing. This can take a while…',update:'Updating…',uninstall:'Removing…'}[what];
+  busy=1;bx.replaceChildren();lg.hidden=false;lg.textContent='';st.textContent={install:'Downloading and installing. This can take a while…',update:'Updating…',uninstall:'Removing…'}[what];
   const iv=setInterval(async()=>{let j;try{j=await rd('job')}catch(e){return}lg.textContent=(j.log||'').slice(-6000);lg.scrollTop=lg.scrollHeight;
    if(!j.running&&j.status>=0){clearInterval(iv);const ok=j.status==0;
     notify(a.name,ok?{install:'Installed. It is in the Start menu as '+a.short+'.',update:'Up to date.',uninstall:'Removed.'}[what]:'That did not finish. The App Store shows what went wrong; press Get to continue the download.',{kind:ok?'info':'error',action:ok&&what=='install'?()=>nativeOpen(a):undefined});
