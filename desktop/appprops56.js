@@ -40,14 +40,14 @@ function appWhere(I){const K=I.K.t,x=I.x||{};
 function explorerAt(pth){explorer(homePath());const W=wins.at(-1);if(W&&W.openRemote)W.openRemote({dev:'path',root:pth,path:pth,label:pth.split('/').pop(),ro:true})}
 function appProps(k){const I=appInfo(k),A=I.A;if(!APPS[k])return;
  const W=win(A.name+' Properties','ℹ️',460,560);W.app=null;W.body.classList.add('apw');
- W.body.innerHTML=`<div class='aptabs' role='tablist'></div><div class='appane'></div><div class='apfoot'><button class='ok'>Close</button></div>`;
+ W.body.innerHTML=ttUi`<div class='aptabs' role='tablist'></div><div class='appane'></div><div class='apfoot'><button class='ok'>Close</button></div>`;
  const tabs=W.body.querySelector('.aptabs'),pane=W.body.querySelector('.appane');W.body.querySelector('.ok').onclick=()=>W.close();
- const row=(t,l,v)=>{if(v==null||v==='')return;const tr=document.createElement('tr');tr.innerHTML='<td></td><td></td>';tr.firstChild.textContent=l;tr.lastChild.textContent=v;t.appendChild(tr)};
+ const row=(t,l,v)=>{if(v==null||v==='')return;const tr=document.createElement('tr');tr.innerHTML=ttUi`<td></td><td></td>`;tr.firstChild.textContent=l;tr.lastChild.textContent=v;t.appendChild(tr)};
  const tbl=()=>{const t=document.createElement('table');t.className='ptab aptab';pane.appendChild(t);return t};
  const sep=()=>{const h=document.createElement('hr');h.className='apsep';pane.appendChild(h)};
  const head=()=>{const h=document.createElement('div');h.className='aphead';const p=document.createElement('div');p.className='apic';p.style.cssText='font-size:36px;width:44px;height:44px';
   p.textContent=A.icon||'🔗';if(A.img)try{A.img(p)}catch(e){}else{const im=typeof icImg=='function'&&S.icons!=='emoji'&&icImg(A.icon||'');if(im){p.textContent='';im.style.cssText='width:36px;height:36px';p.appendChild(im)}}
-  h.appendChild(p);const n=document.createElement('div');n.innerHTML='<b></b><div class="apsub"></div>';n.querySelector('b').textContent=A.name;n.querySelector('.apsub').textContent=I.K.name;h.appendChild(n);pane.appendChild(h);
+  h.appendChild(p);const n=document.createElement('div');n.innerHTML=ttUi`<b></b><div class="apsub"></div>`;n.querySelector('b').textContent=A.name;n.querySelector('.apsub').textContent=I.K.name;h.appendChild(n);pane.appendChild(h);
   setTimeout(()=>{const i=p.querySelector('img');if(i)i.style.cssText='width:36px;height:36px'},400)};
  const desc=()=>{const x=I.x||{},c=x.comment&&x.comment!='Debian'?x.comment:'';return APPDESC[k]||(I.n&&I.n.desc)||(I.r&&I.r.description)||c||(I.K.t=='deb'?(/Wine/.test(I.K.name)?'A Windows program, run through Wine in Linux (Debian).':'A program installed in Linux (Debian).'):'')||'—'};
  const pinned=()=>pinList().includes(k),onDesk=()=>typeof deskHasApp=='function'&&deskHasApp(k);
@@ -56,8 +56,8 @@ function appProps(k){const I=appInfo(k),A=I.A;if(!APPS[k])return;
    row(t,'Type',I.K.name);row(t,'Description',desc());
    row(t,'Location',I.K.t=='builtin'?'Rudolf OS (built in)':I.K.t=='flat'?'Linux apps (/var/lib/flatpak'+(I.f&&I.f.origin?', from '+I.f.origin:'')+')':I.K.t=='deb'?'Linux (Debian)':I.K.t=='native'?'Linux apps (comes with Rudolf OS)':'This computer (installed from the App Store)');
    /* the address, the size and the files: filled in when known (rudolfd measures the app's folder) */
-   const ad=document.createElement('tr');ad.innerHTML="<td>Address</td><td class='apwhere'>…</td>";t.appendChild(ad);
-   const sz=document.createElement('tr');sz.innerHTML="<td>Size on disk</td><td class='apsize'>…</td>";t.appendChild(sz);
+   const ad=document.createElement('tr');ad.innerHTML=ttUi`<td>Address</td><td class='apwhere'>…</td>`;t.appendChild(ad);
+   const sz=document.createElement('tr');sz.innerHTML=ttUi`<td>Size on disk</td><td class='apsize'>…</td>`;t.appendChild(sz);
    const ex=appExts(I);row(t,'File types',ex.length?ex.join(', '):'None (it opens no files)');
    (I.where=I.where||appWhere(I)).then(w=>{if(!ad.isConnected)return;const a=ad.lastChild,z=sz.lastChild;
     if(w.error){a.textContent=w.error;z.textContent='—';return}
@@ -65,7 +65,7 @@ function appProps(k){const I=appInfo(k),A=I.A;if(!APPS[k])return;
     if(!w.path){a.textContent='—';z.textContent='—';return}
     a.textContent=w.path;a.title='Type it in File Explorer\'s address bar, or press Open in File Explorer';
     z.textContent=w.shared?`Part of Rudolf OS's desktop (${fmtB(w.bytes)}, shared by all its built-in apps)`:(fmtB(w.bytes)||'—');
-    if(w.program||w.package){const r2=document.createElement('tr');r2.innerHTML='<td></td><td></td>';r2.firstChild.textContent=w.program?'Program file':'Installed from';r2.lastChild.textContent=w.program||w.package.replace(/^(.*?)(\.[a-z]+)$/,'$1 ($2)');sz.after(r2)}
+    if(w.program||w.package){const r2=document.createElement('tr');r2.innerHTML=ttUi`<td></td><td></td>`;r2.firstChild.textContent=w.program?'Program file':'Installed from';r2.lastChild.textContent=w.program||w.package.replace(/^(.*?)(\.[a-z]+)$/,'$1 ($2)');sz.after(r2)}
     if(RD&&w.path&&acts&&!acts.querySelector('.apfe')){const b=document.createElement('button');b.className='apfe';b.textContent='Open in File Explorer';b.onclick=()=>{W.close();explorerAt(w.path)};acts.appendChild(b)}});
    const n=wins.filter(o=>o.app==k).length;row(t,'Open windows',n?String(n):'None');
    row(t,'Pinned to taskbar',pinned()?'Yes':'No');row(t,'On the desktop',onDesk()?'Yes':'No');
@@ -75,7 +75,7 @@ function appProps(k){const I=appInfo(k),A=I.A;if(!APPS[k])return;
    btn(pinned()?'Unpin from taskbar':'Pin to taskbar',()=>{pinSet(k,!pinned());show('General')});
    if(typeof deskAdd=='function')btn(onDesk()?'Remove from desktop':'Add to desktop',()=>{if(onDesk()){const d=deskIconFor(k);d&&deskRemove(d)}else deskAdd(k);show('General')});
    if(A.lxUninstall)btn('Uninstall…',()=>{W.close();A.lxUninstall()})},
-  Details(){const t=tbl();t.classList.add('apdet');t.innerHTML='<tr><th>Property</th><th>Value</th></tr>';
+  Details(){const t=tbl();t.classList.add('apdet');t.innerHTML=ttUi`<tr><th>Property</th><th>Value</th></tr>`;
    const x=I.x||{},f=I.f||{},d=I.d||{},nat=I.n||{},r=I.r||{};
    row(t,'Name',A.name);row(t,'Type',I.K.name);
    row(t,'App ID',I.K.t=='flat'?x.app:I.K.t=='deb'?d.id||x.deb:I.K.t=='native'?nat.id:I.K.t=='rapp'?r.id:k);
@@ -92,7 +92,7 @@ function appProps(k){const I=appInfo(k),A=I.A;if(!APPS[k])return;
    (APPEXTRA[k]||[]).forEach(([l,v])=>row(t,l,v));
    const key=(apGet()[k]||{}).key;row(t,'Shortcut key',keyName(key));
    row(t,'Start menu name',k)}};
- const show=n=>{pane.innerHTML='';tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.textContent==n));pages[n]()};
+ const show=n=>{pane.replaceChildren();tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.textContent==n));pages[n]()};
  Object.keys(pages).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('role','tab');b.onclick=()=>show(n);tabs.appendChild(b)});
  show('General');return W}
 /* the Start menu's right-click menus: Properties at the end of every app's menu (the menus are built in apps25a and

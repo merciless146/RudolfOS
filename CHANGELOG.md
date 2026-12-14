@@ -22,6 +22,17 @@ Summary: Security hardening: every check run each week and before each beta, a p
   account that has never chosen starts from Standard, not from the last account's choice). Native Settings has the same section and
   tells Oracle's pages at once. Also in native Settings: the sticky Apply bar no longer drifts below its place on a long page, and the
   wheel over it scrolls the page, not the whole window.
+- The page: **Trusted Types, Bluetooth, the boot menu, App properties, VPN, the volume and brightness, the install wizards,
+  data encryption, system extensions, Settings' moved rows, Power and battery, the network icon, cellular modems, Add a
+  bookmark and Phone screen** (1.6.4 Part 1, item 2; built by Claude in Freebuff's place): Settings › Bluetooth and its pairing
+  question, the boot menu's section, an app's Properties, Settings' VPN section and its dialogs, the volume and brightness
+  indicator, pop-ups and rows (and their taskbar icons), the install wizards (.deb, .exe, Linux programs, iPhone apps, Android
+  apps), Encrypt my data and its dialogs, System extensions, Settings' Mouse, Language and Taskbar rows, Power and battery (and
+  the taskbar's battery), the network icon and its pop-up, the cellular modem rows, Oracle's Add a bookmark and Phone screen
+  build their markup with the page's reviewed policies (`desktop/tt64.js`) instead of plain strings: 92 places,
+  `htmlsinks.py --tt` 299 → 207 in all. The install wizards' bodies are `ttUi` pieces, so `wzBody` takes nothing else; the
+  boot menu's and Mouse's added notes are nodes of their own. What each shows is unchanged (the same elements and text on
+  Chromium, compared before and after).
 - The page: **Trusted Types, Emu, Format a USB stick, the Displays page, the Library, the screen's resolution, Remote
   access, Packages and the development link** (1.6.4 Part 1, item 2; built by Claude in Freebuff's place): Emu's window,
   menu, on-screen pad, game library, Add games and controls, the Format dialogs and Settings › Storage › Drives, the extra

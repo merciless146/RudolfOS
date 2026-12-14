@@ -27,15 +27,15 @@ function ptrKeep(){if(typeof SC=='object'&&SC){if(S.ptr)SC.ptr=cln(S.ptr);SC.mse
  const ms=c.querySelector('.mouseset');if(ms){const h=ms.querySelector('h4');if(h)h.textContent='Pointer and cursor';
   ['mhand','msens','mscroll','mdbl','msingle'].forEach(id=>{const r=setRow(c,id);if(r){r[0]&&(r[0].hidden=true);r[1].hidden=true}});
   const m=[...ms.children].find(x=>x.classList.contains('msg')&&/Left-handed/.test(x.textContent));if(m)m.hidden=true;
-  ms.insertAdjacentHTML('beforeend',`<div class='msg mvmoved' style='color:#6b7280'>Pointer speed, the primary button, double-click speed, scroll speed and single-click opening are in <a href='#' class='mvgo'>Mouse and touchpad</a>.</div>`);
+  {const x=document.createElement('div');x.className='msg mvmoved';x.style.color='#6b7280';x.innerHTML=ttUi`Pointer speed, the primary button, double-click speed, scroll speed and single-click opening are in <a href='#' class='mvgo'>Mouse and touchpad</a>.`;ms.append(x)}
   ms.querySelector('.mvgo').onclick=e=>{e.preventDefault();W.show('mouse')}}},"settings31.js");})();
 /* ---------- Mouse and touchpad ---------- */
 (function(){const o=mousePanel;mousePanel=function(c,W){o(c,W);const q=s=>c.querySelector(s);
  const sync=()=>{const p=ptrGet();S.msens=msensOf(p.speed);ptrKeep()};
  ['#ptsp','#ptac','#pttap','#ptnat','#pttyp'].forEach(s=>{const e=q(s);e&&e.addEventListener(e.type=='range'?'input':'change',sync)});const df=q('.ptdef');df&&df.addEventListener('click',sync);
- const sp0=q('#ptsp');if(sp0)sp0.closest('span').insertAdjacentHTML('beforeend',`<div class='msg' style='margin:2px 0 0'>Also used by games that capture the mouse (Quake, 3D programs).</div>`);
- const opt=(v,t,cur)=>`<option value='${v}'${String(cur)==String(v)?' selected':''}>${t}</option>`,d=document.createElement('div');
- d.innerHTML=`<h4 style='margin:16px 0 6px'>Buttons and clicks</h4><div class='r2' style='display:grid;grid-template-columns:200px 1fr;gap:10px;align-items:center;max-width:560px'>
+ const sp0=q('#ptsp');if(sp0){const x=document.createElement('div');x.className='msg';x.style.margin='2px 0 0';x.textContent='Also used by games that capture the mouse (Quake, 3D programs).';sp0.closest('span').append(x)}
+ const opt=(v,t,cur)=>ttUi`<option value='${v}'${String(cur)==String(v)?' selected':''}>${t}</option>`,d=document.createElement('div');
+ d.innerHTML=ttUi`<h4 style='margin:16px 0 6px'>Buttons and clicks</h4><div class='r2' style='display:grid;grid-template-columns:200px 1fr;gap:10px;align-items:center;max-width:560px'>
   <label for='mpb'>Primary button</label><select id='mpb'>${opt('right','Left button (right-handed)',S.mhand)}${opt('left','Right button (left-handed)',S.mhand)}</select>
   <label for='mpd'>Double-click speed</label><div><input type='range' id='mpd' min='200' max='900' step='50' value='${S.mdbl}' style='width:220px'> <output class='mpdv'></output><div class='dbltest' tabindex='0' title='Double-click to test'>📁 <span>Double-click this folder to test</span></div></div>
   <label for='mps'>Scroll speed</label><span><input type='range' id='mps' min='1' max='10' step='1' value='${S.mscroll}' style='width:220px'> <output class='mpsv'></output></span>
@@ -52,7 +52,7 @@ function ptrKeep(){if(typeof SC=='object'&&SC){if(S.ptr)SC.ptr=cln(S.ptr);SC.mse
  const g=document.createElement('h4');g.className='sh4 sgrp';g.textContent='Date, time and language';g.style.cssText='font-size:15px;color:var(--fg,inherit);margin-top:4px';
  const first=h&&h.nextElementSibling;if(first)first.before(g);
  const d=document.createElement('div');d.className='syslang';
- d.innerHTML=`<h4 class='sh4'>Language</h4><div class='r2'><label for='slg'>Language</label><select id='slg'>${LANGS.map(l=>`<option value='${l[0]}'${S.lang==l[0]?' selected':''}>${l[1]}</option>`).join('')}</select></div><div class='r2'><label>Apps</label><div><label class='ck'><input type='checkbox' id='slgs'${S.shareLang!==false?' checked':''}> Share my language with apps</label><div class='msg' style='color:#6b7280'>Apps from the Library, such as games, can then show their own menus in this language. Off, they are not told which language you use.</div></div></div>`+(RD?`<h4 class='sh4'>Clock from the internet</h4><div class='r2'><label>Internet time</label><div><button class='nts'>Set the clock from the internet</button><div class='msg ntsm'></div></div></div>`:'');
+ d.innerHTML=ttUi`<h4 class='sh4'>Language</h4><div class='r2'><label for='slg'>Language</label><select id='slg'>${LANGS.map(l=>ttUi`<option value='${l[0]}'${S.lang==l[0]?' selected':''}>${l[1]}</option>`)}</select></div><div class='r2'><label>Apps</label><div><label class='ck'><input type='checkbox' id='slgs'${S.shareLang!==false?' checked':''}> Share my language with apps</label><div class='msg' style='color:#6b7280'>Apps from the Library, such as games, can then show their own menus in this language. Off, they are not told which language you use.</div></div></div>${RD?ttUi`<h4 class='sh4'>Clock from the internet</h4><div class='r2'><label>Internet time</label><div><button class='nts'>Set the clock from the internet</button><div class='msg ntsm'></div></div></div>`:''}`;
  const foot=c.querySelector(':scope > .sfoot');if(foot)foot.before(d);else c.appendChild(d);
  d.querySelector('#slgs').onchange=e=>{S.shareLang=e.target.checked};   /* (its own input event tells the page there is something to apply) */
  d.querySelector('#slg').onchange=e=>{S.lang=e.target.value;a11yApply();W&&W.rt&&W.rt();c.dispatchEvent(new Event('input',{bubbles:true}))};
@@ -68,7 +68,7 @@ function netSearchNodes(c){const a=setGroup(c,'Web search (Oracle)'),out=[];if(!
 (function(){netPanelS=__after(netPanelS,function(c,W){if(c.dataset.oracle)return;
  netSearchNodes(c).forEach(e=>e.hidden=true);
  if(RD){const f=c.querySelector(':scope > .sfoot');if(f)f.hidden=true}
- const n=document.createElement('div');n.className='msg nsmoved';n.style.color='#6b7280';n.innerHTML=`Web search and the download limits are on the <a href='#'>Oracle</a> page.`;n.querySelector('a').onclick=e=>{e.preventDefault();W.show('web')};
+ const n=document.createElement('div');n.className='msg nsmoved';n.style.color='#6b7280';n.innerHTML=ttUi`Web search and the download limits are on the <a href='#'>Oracle</a> page.`;n.querySelector('a').onclick=e=>{e.preventDefault();W.show('web')};
  const foot=c.querySelector(':scope > .sfoot');if(foot)foot.before(n);else c.appendChild(n)},"settings31.js");})();
 (function(){const o=signinPanel;signinPanel=function(c,W){const a=document.createElement('div'),b=document.createElement('div');a.className='orsi';b.className='orsearch';c.append(a,b);o(a,W);
  const fixT=()=>{const h=a.querySelector('h3');if(h&&h.textContent!='Oracle')h.textContent='Oracle'};fixT();new MutationObserver(fixT).observe(a,{childList:true});
@@ -78,5 +78,5 @@ function netSearchNodes(c){const a=setGroup(c,'Web search (Oracle)'),out=[];if(!
  if(typeof CUST=='object'&&CUST.net)CUST.web=CUST.net}})();
 /* ---------- Display Properties: one Taskbar group ---------- */
 (function(){dispPanelS=__after(dispPanelS,function(c,W){const tb=setRow(c,'tb'),tg=setRow(c,'dtg');if(!tb||!tg)return;
- const d=document.createElement('div');d.innerHTML=`<h4 class='sh4'>Taskbar</h4><div class='r2 tbgrp'></div>`;const r=d.querySelector('.r2');tb[0].textContent='Position';tg[0].textContent='Windows';r.append(tb[0],tb[1],tg[0],tg[1]);
+ const d=document.createElement('div');d.innerHTML=ttUi`<h4 class='sh4'>Taskbar</h4><div class='r2 tbgrp'></div>`;const r=d.querySelector('.r2');tb[0].textContent='Position';tg[0].textContent='Windows';r.append(tb[0],tb[1],tg[0],tg[1]);
  const at=setGroup(c,'Colours and theme')||c.querySelector(':scope > .sfoot');if(at)at.before(...d.children);else c.append(...d.children)},"settings31.js");})();

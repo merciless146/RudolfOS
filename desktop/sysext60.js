@@ -18,18 +18,18 @@ async function sxAdmin(what,name,reason){const cr=await elevate(reason,{cred:1})
 async function sxJobWait(onLine){let seen=0;for(;;){await new Promise(r=>setTimeout(r,600));const j=await rd('job');const L=(j.log||'').split('\n');
  for(;seen<L.length-1;seen++)onLine(L[seen]);if(!j.running){if(L[seen])onLine(L[seen]);return j.status===0}}}
 async function sxSection(box,said){
- box.innerHTML=`<h4 class='sh4'>System extensions</h4><p class='msg'>Signed parts added to Rudolf OS without a new release (printer support, a driver, firmware). They are laid over the system at each start and never change it; one that would replace a part of Rudolf OS, or keeps Rudolf OS from starting, is left out.</p>
+ box.innerHTML=ttUi`<h4 class='sh4'>System extensions</h4><p class='msg'>Signed parts added to Rudolf OS without a new release (printer support, a driver, firmware). They are laid over the system at each start and never change it; one that would replace a part of Rudolf OS, or keeps Rudolf OS from starting, is left out.</p>
 <p class='msg sxs'></p><table class='tmt pkt sxt'><thead><tr><th>Extension</th><th>Version</th><th>Size</th><th>State</th><th></th></tr></thead><tbody></tbody></table>
 <div class='rmrow' style='justify-content:flex-start'><button class='sxi'>Install…</button><button class='sxf'>Install from a file…</button><input type='file' class='sxfin' accept='.rpk,.sext' style='display:none'><button class='sxc'>Check for extensions</button><button class='sxo'>Start once without extensions</button><button class='sxr' hidden>Restart now</button></div><p class='msg sxm'></p><pre class='jl sxl' hidden></pre>`;
  const q=s=>box.querySelector(s),tb=q('tbody'),m=q('.sxm'),log=q('.sxl');m.textContent=said||'';
- const row=t=>{tb.innerHTML='';const r=tb.insertRow(),d=r.insertCell();d.colSpan=5;d.style.opacity='.6';d.textContent=t};
+ const row=t=>{tb.replaceChildren();const r=tb.insertRow(),d=r.insertCell();d.colSpan=5;d.style.opacity='.6';d.textContent=t};
  let s=null;try{s=await rd('sysext/status')}catch(e){row('The system extensions could not be read: '+e.message);box.querySelectorAll('button').forEach(b=>b.disabled=true);return}
  if(!box.isConnected)return;
  const inst=s.installed||[],adm=isAdmin(),busy=v=>box.querySelectorAll('button').forEach(b=>b.disabled=v||(b.dataset.adm&&!adm));
  const st=q('.sxs');st.textContent=s.started&&!['with extensions','none installed','not yet'].includes(s.started)?'This start: '+s.started+'.':s.skipOnce?'The next start is without system extensions.':'';
  if(!s.persistent){row('System extensions need Rudolf OS installed on this computer (or a RUDOLFDATA partition): they are kept there.');box.querySelectorAll('button').forEach(b=>b.disabled=true);return}
  let pend=false;
- if(!inst.length)row('No system extensions are installed.');else{tb.innerHTML='';inst.forEach(e=>{const r=tb.insertRow();r.dataset.name=e.name;
+ if(!inst.length)row('No system extensions are installed.');else{tb.replaceChildren();inst.forEach(e=>{const r=tb.insertRow();r.dataset.name=e.name;
   const c0=r.insertCell(),b=document.createElement('b');b.textContent=e.title||e.name;c0.appendChild(b);if(e.summary){const d=document.createElement('div');d.className='msg';d.textContent=e.summary;c0.appendChild(d)}
   r.insertCell().textContent=e.version||'';r.insertCell().textContent=e.size?sxSize(e.size):'';
   const [t,cl]=sxState(e),c3=r.insertCell();c3.textContent=t;c3.className='sxst'+(cl?' '+cl:'');if(e.state=='next')pend=true;
@@ -51,7 +51,7 @@ async function sxSection(box,said){
   try{j=await rd('sysext/file/look',{method:'POST',body:f})}catch(e){m.textContent=e.message;return}
   if(!box.isConnected)return;m.textContent='';sxf(j)};
  function sxf(j){const t=(j.title||j.name)+' '+(j.version||''),o=document.createElement('div');o.className='rmodal';
-  o.innerHTML=`<div class='rmbox' role='dialog' aria-label='Install a system extension from a file'><h3>Install a system extension from a file</h3><div class='sxfd'></div><p class='msg sxfr'></p><div class='rmrow'><button class='sxn'>Cancel</button><button class='pri sxfi'>Install</button></div></div>`;
+  o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Install a system extension from a file'><h3>Install a system extension from a file</h3><div class='sxfd'></div><p class='msg sxfr'></p><div class='rmrow'><button class='sxn'>Cancel</button><button class='pri sxfi'>Install</button></div></div>`;
   const D=o.querySelector('.sxfd'),add=(k,v)=>{const d=document.createElement('div');d.className='msg';const b=document.createElement('b');b.textContent=k;d.appendChild(b);d.append(' '+v);D.appendChild(d)};
   add('Extension:',t);if(j.summary)add('What it is:',j.summary);
   const fl=document.createElement('div'),fb=document.createElement('b');fl.className='msg';fb.textContent='What it holds: '+(j.files||0)+' file'+(j.files==1?'':'s');fl.appendChild(fb);
@@ -70,9 +70,9 @@ async function sxSection(box,said){
  q('.sxo').onclick=async()=>{try{if(!await sxAdmin('skip-once','','Start Rudolf OS once without system extensions'))return;sxSection(box,'The next start is without system extensions; the one after uses them again.')}catch(e){m.textContent=e.message}};
  q('.sxc').onclick=async()=>{busy(true);m.textContent='Checking for extensions…';try{await rdPost('pkg/refresh');await sxJobWait(()=>{})}catch(e){m.textContent=e.message}sxSection(box,'Checked.')};
  q('.sxi').onclick=()=>{const av=(s.available||[]).filter(a=>!a.installed||a.installed!=a.version);
-  const o=document.createElement('div');o.className='rmodal';o.innerHTML=`<div class='rmbox' role='dialog' aria-label='Install a system extension'><h3>Install a system extension</h3><p class='msg'>Signed by Rudolf OS for this version. It is in use after a restart.</p><div class='sxav'></div><div class='rmrow'><button class='sxn'>Cancel</button></div></div>`;
+  const o=document.createElement('div');o.className='rmodal';o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Install a system extension'><h3>Install a system extension</h3><p class='msg'>Signed by Rudolf OS for this version. It is in use after a restart.</p><div class='sxav'></div><div class='rmrow'><button class='sxn'>Cancel</button></div></div>`;
   const L=o.querySelector('.sxav');if(!av.length){const p=document.createElement('p');p.className='msg';p.textContent=(s.available||[]).length?'Every extension is installed.':'No extensions are listed for this version of Rudolf OS yet. Try Check for extensions.';L.appendChild(p)}
-  av.forEach(a=>{const d=document.createElement('div');d.className='acr wfrow sxone';d.innerHTML=`<span style='flex:1'><b></b><div class='msg'></div></span><button class='pri'>Install</button>`;d.querySelector('b').textContent=(a.title||a.name)+' '+a.version;
+  av.forEach(a=>{const d=document.createElement('div');d.className='acr wfrow sxone';d.innerHTML=ttUi`<span style='flex:1'><b></b><div class='msg'></div></span><button class='pri'>Install</button>`;d.querySelector('b').textContent=(a.title||a.name)+' '+a.version;
    d.querySelector('.msg').textContent=[a.summary,a.size?sxSize(a.size):'',a.license].filter(Boolean).join(' · ');d.querySelector('button').onclick=()=>{o.remove();job('install',a.name,'Install the system extension '+(a.title||a.name))};L.appendChild(d)});
   o.querySelector('.sxn').onclick=()=>o.remove();document.body.appendChild(o)}}
 (function(){if(typeof updPanel!='function')return;updPanel=__after(updPanel,function(c){if(typeof RD=='undefined'||!RD)return;const x=c.querySelector('.updx');if(!x)return;
