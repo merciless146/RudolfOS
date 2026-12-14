@@ -1976,7 +1976,7 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
      fontconfig as on the runner. The same run's other red: `mkfph.py --check` (`rudolf-fp.h` is not `fp.js`): #1243's last
      `fp.js` change (the style-property accessors on `CSSStyleDeclaration`'s prototype) was not made into Lite's header; made again,
      `fp164_t.sh` with Lite 63/63. (Branch `fp164-fonts`.)
-   - **The site menu's switch built** (by Claude in Freebuff's place, the owner 2026-12-13: the scheduled task's track F, PR #PRNUM,
+   - **The site menu's switch built** (by Claude in Freebuff's place, the owner 2026-12-13: the scheduled task's track F, PR #1301,
      branch `fp164-settings`; `desktop/orafpui64.js`): the shield's menu beside the address says "Fingerprinting protection: On" (or
      "On (Strict)", "Off for this site", "Off in Settings") and offers "Turn fingerprinting protection off (on) for this site":
      `oraFpSiteOff(url, on)`, then the tab loaded again (`rtCmd(t.rt, 'reload')`), as the shield's own switch. A Tor window offers no
@@ -1984,7 +1984,7 @@ Oracle, and makes the Tor windows uniform instead (every Rudolf OS Tor window al
      alike (the same page).
 6. **Settings › Oracle › Fingerprinting:** Standard (the default), Strict, Off; the sites set to Off listed, each
    removable; its search entry.
-   **Built** (by Claude in Freebuff's place, the owner 2026-12-13: the scheduled task's track F, PR #PRNUM, branch `fp164-settings`):
+   **Built** (by Claude in Freebuff's place, the owner 2026-12-13: the scheduled task's track F, PR #1301, branch `fp164-settings`):
    the page's (`orafpui64.js` `oraFpPanel`, after Website data and before Memory) and native Settings' (`settings_web.c` `fp_part`):
    three choices with a plain line under each, kept at once with `oraFpSave` (native: `S.ofp` as it keeps it, its sites named as
    `oraFpSiteOf` names them, then `setsaved` asks rudolf-native to tell Oracle's pages, which send it to their tabs); the sites set to
