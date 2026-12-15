@@ -13,6 +13,9 @@
    The apps keep using C: as before (node(), d[name]=value, fsSave()). Other accounts, the guest, the browser-only
    version and live sessions keep the storage they had. */
 const HD={acct:null,snap:new Map(),chain:Promise.resolve(),poll:0,busy:0,gen:0,vq:new Set()};
+/* (1.6.4 Part 20, item 1) what is kept in the page rather than as a reference: up to 1.5 MB; in Games (Emu's library, the account's own
+   folder since then) up to 64 KB, its notes and saves, not its games: Emu reads them from the disk */
+const hdLarge=i=>i.s>HD_SMALL||(i.s>65536&&/^Games\//.test(i.p));
 const HD_SMALL=1.5*1048576,HD_ROOT='/persist/accounts/',HD_EAGER=400;   /* (small files read at sign-in, hdLoadTree) */
 /* the six folders: C:'s names and the disk's (Linux apps see the disk's) */
 const HD_TOP={DESKTOP:'Desktop',DOCUMENTS:'Documents',PICTURES:'Pictures',MUSIC:'Music',VIDEOS:'Videos',DOWNLOADS:'Downloads'};
@@ -58,7 +61,7 @@ async function hdLoadTree(acct,adm){acct=acct||HD.acct;const t=await rd('home/tr
  const files=items.filter(i=>!i.d);let k=0,eager=0;
  const top=i=>HD_TOPR[i.p.split('/')[0]]?0:1;files.sort((a,b)=>top(a)-top(b)||a.p.length-b.p.length);
  const work=async()=>{while(k<files.length){const i=files[k++];const parts=hdParts(i.p);let v;
-  if(i.s>HD_SMALL||eager>=HD_EAGER)v=hdRef(i.p,i.s,acct);else{eager++;try{v=hdValue(parts.at(-1),await hdRead(i.p,acct))}catch(e){v=hdRef(i.p,i.s,acct)}}
+  if(hdLarge(i)||eager>=HD_EAGER)v=hdRef(i.p,i.s,acct);else{eager++;try{v=hdValue(parts.at(-1),await hdRead(i.p,acct))}catch(e){v=hdRef(i.p,i.s,acct)}}
   put(parts,v);snap.set(i.p,{v,ver:i.v})}};
  await Promise.all([work(),work(),work(),work()]);
  HOMESUB.forEach(s=>{if(!isDir(obj[s]))obj[s]={}});
@@ -129,7 +132,7 @@ async function hdRefresh(){if(!hdOn()||HD.busy)return;HD.busy=1;const gen=HD.gen
   const disk=new Map((t.items||[]).filter(i=>!i.p.split('/').some(x=>x.startsWith('.'))).map(i=>[i.p,i]));const now=hdWalk(HOME,[],new Map());let ch=0;
   for(const[r,i]of disk){const s=HD.snap.get(r);if(i.d){if(!s){const parts=hdParts(r);let o=HOME;for(const x of parts){if(!isDir(o[x]))o[x]={};o=o[x]}HD.snap.set(r,{d:1});ch++}continue}
    if(s&&s.ver===i.v)continue;const n=now.get(r);if(s&&n&&n.v!==s.v)continue;   /* changed here too: the next save decides */
-   const parts=hdParts(r);let v;if(i.s>HD_SMALL)v=hdRef(r,i.s);else{try{v=hdValue(parts.at(-1),await hdRead(r))}catch(e){continue}}
+   const parts=hdParts(r);let v;if(hdLarge(i))v=hdRef(r,i.s);else{try{v=hdValue(parts.at(-1),await hdRead(r))}catch(e){continue}}
    let o=HOME;for(const x of parts.slice(0,-1)){if(!isDir(o[x]))o[x]={};o=o[x]}o[parts.at(-1)]=v;HD.snap.set(r,{v,ver:i.v});ch++}
   for(const[r,s]of[...HD.snap]){if(disk.has(r))continue;const n=now.get(r);if(!n)continue;if(!s.d&&n.v!==s.v)continue;
    const parts=hdParts(r);let o=HOME;for(const x of parts.slice(0,-1)){o=o&&o[x]}if(o&&isDir(o)){delete o[parts.at(-1)];ch++}[...HD.snap.keys()].forEach(k=>{if(k===r||k.startsWith(r+'/'))HD.snap.delete(k)})}

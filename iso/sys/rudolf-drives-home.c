@@ -6,6 +6,8 @@
  *   drives-home unlock ACCT 0|1 UID   the key on standard input: 128 hex digits (and a newline at most)
  *   drives-home lock ACCT
  *   drives-home bind ACCT UID         (rudolfd's start, the account signed in: its folders bound again)
+ *   drives-home games ACCT            1.6.4 (Part 20, item 1): the signed-in account's game library (its Games folder) bound over
+ *                                     /home/rudolf/Games again, once it has moved into its home (gf_again, rudolfd-games.inc)
  *   drives-home store                 (rudolfd's start, nobody signed in: the downloads' store bound)
  *   drives-home usage ACCT            1.6.4 (Part 8, item 2): "BYTES HEX", the blocks of ACCT's three folders under its key and its
  *                                     home folder's key identifier (rk_usage_local, rudolfd-rekey.inc): what a new file key needs
@@ -105,6 +107,7 @@ int main(int argc, char **argv)
 		home_uid = uid; char err[200] = "";
 		return home_bind(argv[2], err, sizeof err) ? answer(500, err) : 0;
 	}
+	if (!strcmp(op, "games") && argc == 3) return gf_again(argv[2]) ? answer(409, "the account's game library could not be opened") : 0;   /* (1.6.4 Part 20) */
 	if (!strcmp(op, "store") && argc == 2) { dl_store_bind(); return 0; }
 	if (!strcmp(op, "usage") && argc == 3) {   /* (1.6.4 Part 8, item 2) */
 		long long b = 0; uint8_t id[16]; char hx[33], o[80];
@@ -147,6 +150,6 @@ int main(int argc, char **argv)
 		char why[300] = ""; int st = exw_open(argv[2], argv[3][0] == '1', argv[4], why, sizeof why);
 		return answer(st, st ? why : "");
 	}
-	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | store | usage ACCT | vault-unlock | vault-feature | vault-prepare | web-mount ACCT | ext-window ACCT 0|1 URL | crypt-open PART | crypt-close PART | crypt-make PART | crypt-open-new PART | crypt-resize | crypt-passphrase | crypt-test-recovery [PART] | crypt-tpm-pin | crypt-tpm-off | crypt-tpm-status\n");
+	fprintf(stderr, "usage: drives-home unlock ACCT 0|1 UID | lock ACCT | bind ACCT UID | games ACCT | store | usage ACCT | vault-unlock | vault-feature | vault-prepare | web-mount ACCT | ext-window ACCT 0|1 URL | crypt-open PART | crypt-close PART | crypt-make PART | crypt-open-new PART | crypt-resize | crypt-passphrase | crypt-test-recovery [PART] | crypt-tpm-pin | crypt-tpm-off | crypt-tpm-status\n");
 	return answer(400, "unknown action");
 }

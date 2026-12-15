@@ -134,12 +134,17 @@ static void home_debian_rebind(void)
 }
 static void home_admit_end(const char *acct);   /* (1.6.3 Part 25, below) */
 static void fsu_drive_owner_sync(void);   /* (1.6.4 Part 20: rudolfd-fsuser.inc) */
+static void gf_start(const char *acct);   /* (1.6.4 Part 20, item 1: rudolfd-games.inc: the account's game library) */
+static void gf_stop(void);
+static void gf_unbind(void);
 static void home_unbind(void)
 {
+	gf_stop();   /* (1.6.4 Part 20: a game library still moving into the home stops first) */
 	home_admit_end(NULL);   /* (1.6.3 Part 25: an administrator's permissions end with the session) */
 	char *cur = slurp(HOME_SESSION, NULL); if (!cur) return; trim(cur);
 	au_session_stop(cur); free(cur);   /* 1.5.9 (15.3): every program of the account's Linux user stops */
 	for (int i = 0; HOME_BIND[i]; i++) { char t[200]; snprintf(t, sizeof t, "/home/rudolf/%s", HOME_BIND[i]); umount2(t, MNT_DETACH); }
+	gf_unbind();   /* (1.6.4 Part 20: the game library) */
 	unlink(HOME_SESSION);
 	home_debian_rebind();
 }
@@ -165,6 +170,7 @@ static int home_bind(const char *acct, char *err, size_t en)
 	home_debian_rebind();
 	au_session_start(acct);   /* 1.5.9 (15.3): the account's own Linux user's session */
 	au_keep = 0;
+	gf_start(acct);   /* (1.6.4 Part 20, item 1: its game library bound, or moved into its home in the background) */
 	return 0;
 }
 /* 1.6.0 (docs/plan-1.6.0.md Part 22; the owner: "option 1 for native and lite"): Oracle's website data of an account whose

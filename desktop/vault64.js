@@ -47,6 +47,7 @@ async function rvPass(a){if(!rvHere()||!a||a.r=='guest'||!HOME||HOMELOCKED)retur
   await rvPut('sav',RVK.done+acct,Date.now());
   if(disk){hdSync();await HD.chain;await HD.chain}
   const c=RVX.conv.get(acct);if(c&&c.n){RVX.conv.delete(acct);try{hlNote('account',`${c.n} game file(s) (${(c.b/1048576).toFixed(1)} MB) moved from the browser's storage into ${a.n}'s home`)}catch(e){}}
+  try{await cfEmpty()}catch(e){console.warn('C: shared record',e)}   /* (item 1's last step: cfold64.js) */
   rvSweepSoon()
  }catch(e){console.warn('vault pass',e)}}
 /* at each save from the main page: pins follow what the home names now */
