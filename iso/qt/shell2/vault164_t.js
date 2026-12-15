@@ -5,6 +5,8 @@
 // missing from the store stays as it was. An app window of the native desktop writes no game (its reference's text, pinned). The
 // store's clean-up deletes nothing before every account has signed in once on this version, nothing C:\'s shared record, a pin or a
 // young entry keeps, and then what no account names any more. A stand-in rudolfd with a disk in memory.
+// And item 1's last step: Emu's library in the home's Games folder is not read into the page; C:\'s shared record is emptied once every
+// account has moved, 7 days after the last.
 //   node vault164_t.js [CHROME]   (build iso/www first)
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const WWW = path.join(__dirname, '../../../iso/www');
@@ -144,7 +146,29 @@ const SEED = {shared: 1, mine: 2, added: 3, big: 4, late: 5, orphan: 6, pinned: 
   // the main page: joe again; the app window's game written into the home and unpinned
   await q("IN('joe','j1')"); await q('PASSED()');
   ok('19. the main page at joe\'s next sign-in writes the app window\'s game into his home and unpins it', !!dj.get('Documents/APP.GBA') && sha(dj.get('Documents/APP.GBA').b) == sha(game(SIZE.app, SEED.app)) && !(await q('VSAVKEYS()')).includes('vpin:u-joe:' + ID.app));
-  ok('20. no page error', !errs.length && !errs2.length, [errs, errs2]);
+  // 1.6.4 Part 20, item 1's last step. Emu's library is the home's Games folder: its games are not read into the page, its saves are
+  put('Games/SNES/GAME.SFC', 'g'.repeat(100000)); put('Games/SNES/Saves/GAME.SAV', 's'.repeat(8192)); await q('hdRefresh()');
+  ok('20. a game in the home\'s Games folder stays on the disk (a reference), a save there is read, other folders as before', await q("(()=>{const G=HOME.Games&&HOME.Games.SNES;return !!G&&isDlRef(G['GAME.SFC'])&&G.Saves['GAME.SAV'].length==8192&&!isDlRef(HOME.DOCUMENTS.notes['n000.txt'])})()"), await q("JSON.stringify(Object.keys(HOME.Games||{}))"));
+  await q('OUT()');
+  // C:\'s shared record emptied: only once every account has moved, 7 days after the last, and each was looked at since
+  const REC = async () => JSON.parse(await q("(async()=>{fsFlush();await new Promise(r=>setTimeout(r,700));const r=await kvGet('fs:system');const c=Object.assign({},r['C:']);delete c.USERS;return JSON.stringify(c)})()"));
+  const DAY = 864e5, back = (n, d) => q(`(()=>{const a=ACCTS.find(x=>x.n=='${n}');a.cfold=Date.now()-${d}*${DAY};USER=a;saveUser();USER=null;return 1})()`);
+  const was = JSON.stringify(await REC());
+  await back('joe', 30); await back('ann', 6); await q("IN('joe','j1')"); await q('PASSED()'); await wait(400); await q('OUT()');
+  ok('21. C:\\\'s shared record is kept until 7 days after the last account moved', JSON.stringify(await REC()) == was && /SHARED\.GBA/.test(was), was.slice(0, 200));
+  await back('ann', 8); await q("(async()=>{ACCTS.push({n:'new',h:await pwMake('n1'),r:'user',id:'u-new'});saveUser();return 1})()");
+  await q("IN('joe','j1')"); await q('PASSED()'); await wait(400); await q('OUT()');
+  ok('22. ...and while an account has not moved yet', JSON.stringify(await REC()) == was);
+  await q("(()=>{ACCTS.splice(ACCTS.findIndex(a=>a.n=='new'),1);saveUser();return 1})()"); const vd = await q("rvGet('sav','vdone:u-ann')");
+  await q("rvPut('sav','vdone:u-ann',Date.now()-20*864e5)"); await q("IN('joe','j1')"); await q('PASSED()'); await wait(400); await q('OUT()');
+  ok('23. ...and while an account\'s home has not been looked at since its move (its games may be in the browser\'s storage only)', JSON.stringify(await REC()) == was);
+  await q(`rvPut('sav','vdone:u-ann',${vd})`); await q("IN('joe','j1')"); await q('PASSED()'); await wait(400);
+  const own = await q("isDlRef(fs['C:'].PROGRAMS.EMUZIPS['SHARED.GBA'])&&CF.on"); await q('OUT()'); const now = await REC();
+  ok('24. then it is what a new computer has: none of what the accounts took with them; joe\'s own C:\\ is whole', own && !/SHARED\.GBA|rudolfrom:/.test(JSON.stringify(now)) && now['README.TXT'] && now.PROGRAMS['HELLO.LUA'] && has('Drive C/PROGRAMS/EMUZIPS/SHARED.GBA', 'shared'), now);
+  ok('25. ...said once in System health; the store\'s clean-up then deletes the games only the record named', HEALTH.filter(h => /old shared record was emptied/.test(h.m)).length == 1 && (await q('rvSweep()'), !(await q('VKEYS()')).includes(ID.shared)), await q('VKEYS()'));
+  await q("(()=>{fs['C:']['LATER.TXT']='x';fsSave();return 1})()"); await q("IN('ann','a1')"); await q('PASSED()'); await wait(400); await q('OUT()');
+  ok('26. ...and it is done once: not again at the next sign-in', (await REC())['LATER.TXT'] == 'x' && HEALTH.filter(h => /old shared record was emptied/.test(h.m)).length == 1);
+  ok('27. no page error', !errs.length && !errs2.length, [errs, errs2]);
   await b.close(); srv.close();
   const pass = R.filter(Boolean).length; console.log(`${pass}/${R.length} passed`); process.exit(pass == R.length ? 0 : 1)
 })().catch(e => { console.error(e); process.exit(1) });

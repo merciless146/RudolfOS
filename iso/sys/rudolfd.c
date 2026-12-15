@@ -2300,14 +2300,28 @@ static void b64(str *s, const unsigned char *d, size_t n)
 }
 /* ------------------------------------------------------------- Emu's game library (/home/rudolf/Games)
  * games/info: folders made, space used and free; games/import: copy games in (games-import.sh, a job). */
+static int gf_mine(char *nm, size_t n);   /* rudolfd-games.inc (1.6.4 Part 20, item 1) */
+static void gf_fix_shared(void);
+static char *gf_move_state(void);
 static void api_games(struct req *r, const char *what)
 {
+	/* (1.6.4 Part 20, item 1) the signed-in account's own library (~/Games, bound here: rudolfd-games.inc), changed as its user and
+	   never as root; or the shared one (Guest, nobody, an account that has not moved yet), the rudolf group's, which every account's
+	   user is in. The shared one's owners and modes are set only where they are not right (a file's change time tells the clean-up
+	   whether it came after the last account moved) */
+	char own[32]; int mine = gf_mine(own, sizeof own);
+	if (mine < 0) { reply_err(r->fd, 409, "your Games folder could not be opened as the game library: is something else in your home called Games?"); return; }
 	if (!strcmp(what, "info")) {
-		run("mkdir -p /home/rudolf/Games/GB /home/rudolf/Games/SNES/Saves /home/rudolf/Games/SNES/States /home/rudolf/Games/DS/Saves /home/rudolf/Games/DS/States /home/rudolf/Games/DC /home/rudolf/Games/N64 /home/rudolf/Games/MD/Saves /home/rudolf/Games/MD/States /home/rudolf/Games/PS1/Saves /home/rudolf/Games/PS1/States /home/rudolf/Games/PS1/BIOS && chown -R 1000:1000 /home/rudolf/Games && chmod -R g+rwX /home/rudolf/Games && find /home/rudolf/Games -type d -exec chmod g+s {} +");   /* (1.6.1: Dreamcast, N64, Genesis, PlayStation; 1.6.4 Part 20: the rudolf group's, every account's user in it, as rudolfd's file requests are done as the account's user) */
+		static const char DIRS[] = "cd /home/rudolf/Games && mkdir -p GB SNES/Saves SNES/States DS/Saves DS/States DC N64 MD/Saves MD/States PS1/Saves PS1/States PS1/BIOS";   /* (1.6.1: Dreamcast, N64, Genesis, PlayStation) */
+		char c[700]; if (!mine) { mkdir("/home/rudolf", 0755); mkdir("/home/rudolf/Games", 02775); gf_fix_shared(); }
+		if (mine) snprintf(c, sizeof c, "su -s /bin/sh %s -c 'umask 022; %s'", own, DIRS);
+		else snprintf(c, sizeof c, "su -s /bin/sh rudolf -c 'umask 002; %s'", DIRS);
+		run(c); if (!mine) gf_fix_shared();
 		char *u = run_out("du -sk /home/rudolf/Games 2>/dev/null | cut -f1"); trim(u);
 		struct statvfs v; long long fr = statvfs("/home/rudolf/Games", &v) ? 0 : (long long)v.f_bavail * v.f_frsize;
-		str s = {0}; sadd(&s, "{\"ok\":true,\"used\":%lld,\"free\":%lld,\"persistent\":%s}", atoll(u) * 1024, fr, access(RUN "/persistent", F_OK) ? "false" : "true");
-		free(u); reply_json(r->fd, &s); return;
+		str s = {0}; sadd(&s, "{\"ok\":true,\"used\":%lld,\"free\":%lld,\"persistent\":%s,\"own\":%s", atoll(u) * 1024, fr, access(RUN "/persistent", F_OK) ? "false" : "true", mine ? "true" : "false");
+		{ char *mv = mine ? NULL : gf_move_state(); if (mv && *mv == '{') sadd(&s, ",\"move\":%s", mv); free(mv); }   /* (the move into the home under way, or why it failed) */
+		sadd(&s, "}"); free(u); reply_json(r->fd, &s); return;
 	}
 	if (!strcmp(what, "import")) {
 		if (job_running()) { reply_err(r->fd, 409, "another task is still running"); return; }
@@ -2319,7 +2333,11 @@ static void api_games(struct req *r, const char *what)
 		unlink(RUN "/games.list");
 		int f = open(RUN "/games.list", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
 		if (f < 0 || write(f, r->body, r->blen) != (ssize_t)r->blen) { if (f >= 0) close(f); reply_err(r->fd, 500, "could not write the request"); return; }
-		close(f); start_job("games-import", "/usr/lib/rudolf/games-import.sh " RUN "/games.list");
+		if (mine) {   /* (1.6.4 Part 20: as the account's user, so nothing in its folder leads root anywhere, and a sign-out ends it) */
+			struct passwd *pw = getpwnam(own); if (!pw || fchown(f, pw->pw_uid, pw->pw_gid)) { close(f); reply_err(r->fd, 500, "could not write the request"); return; }
+			char c[300]; snprintf(c, sizeof c, "su -s /bin/sh %s -c 'umask 022; GAMES_TMP=/home/rudolf/Games/.unzip exec /usr/lib/rudolf/games-import.sh " RUN "/games.list'", own);
+			close(f); start_job("games-import", c);
+		} else { close(f); start_job("games-import", "/usr/lib/rudolf/games-import.sh " RUN "/games.list"); }
 		reply_ok(r->fd, "started"); return;
 	}
 	reply_err(r->fd, 404, "unknown games action");
@@ -5259,6 +5277,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-bring.inc"     /* 1.6.2: Bring your files, the installer's step (plan-1.6.2 Part 27) */
 #include "rudolfd-shares.inc"    /* 1.6.2: network shares in File Explorer (plan-1.6.2 Part 35) */
 #include "rudolfd-fsuser.inc"    /* 1.6.4: File Explorer's requests as the account's own Linux user (plan-1.6.4 Part 20, item 2) */
+#include "rudolfd-games.inc"     /* 1.6.4: Emu's game library in the account's own home (plan-1.6.4 Part 20, item 1) */
 #include "rudolfd-wineold.inc"   /* 1.6.2: the Windows programs from before 1.5.9, brought into the account (plan-1.6.2 Part 40) */
 #include "rudolfd-format.inc"    /* 1.6.3: Format a USB stick (plan-1.6.3 Part 16) */
 #include "rudolfd-netportal.inc"   /* 1.6.3: networks that ask you to sign in first (plan-1.6.3 Part 24) */
