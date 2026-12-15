@@ -183,7 +183,7 @@ BSRC=$( (echo "$BSRC"; cat sys/rudolf-secrets.h sys/rudolfd-guard.inc) | sha256s
 BSRC=$( (echo "$BSRC"; cat sys/rudolf-fmtcheck.h sys/rudolfd-format.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 16: Format a USB stick's rule)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-netportal.inc) | sha256sum | cut -c1-16)   # (1.6.3 Part 24: networks that ask you to sign in first)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-discs.inc sys/rudolf-disc.h sys/rudolf-discread.c sys/rudolf-confine.h systools/adddiscread.sh sys/rudolf-dvdcss.c sys/rudolf-dvdcss.h) | sha256sum | cut -c1-16)   # (1.6.4 Part 18: DVD and CD drives)
-BSRC=$( (echo "$BSRC"; cat sys/rudolfd-fsuser.inc sys/rudolfd-games.inc) | sha256sum | cut -c1-16)   # (1.6.4 Part 20: File Explorer's requests as the account's user, its game library)
+BSRC=$( (echo "$BSRC"; cat sys/rudolfd-fsuser.inc sys/rudolfd-trash.inc sys/rudolfd-games.inc) | sha256sum | cut -c1-16)   # (1.6.4 Part 20: File Explorer's requests as the account's user, the drives' Trash, its game library)
 # (1.6.4 Part 4, step 2: rudolfd's own .inc files the list above had missed -- a change to one of them alone rebuilt nothing --
 #  and full-disk encryption's requests)
 BSRC=$( (echo "$BSRC"; cat sys/rudolfd-csp.inc sys/rudolfd-extwin.inc sys/rudolfd-fde.inc sys/rudolfd-fido.inc sys/rudolfd-fresh.inc sys/rudolfd-rekey.inc sys/rudolfd-webmount.inc sys/rudolfd-webpw.inc sys/rudolfd-wshold.inc sys/rudolfd-usbhold.inc) | sha256sum | cut -c1-16)

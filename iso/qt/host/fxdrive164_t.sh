@@ -114,6 +114,9 @@ $T/root/drives umount mmcblk0p1 >/dev/null 2>&1; : > $T/mountlog
 sess $A; chmod -R go+rX /media/sda3/Users   # (as an ext4 drive's files may be: their own permissions would let anyone read them)
 o=$(t "GET fs/list?path=/media/sda3/Users/Win" "GET fs/list?path=/media" "GET fs/read?path=/media/sda3/Users/Win/letter.txt")
 ok "16. Ann signed in, before the drives are handed over: Bob's open Windows partition is not hers (refused, not even listed)" "$(echo "$o" | sed -n 1p | grep -q ' 403 ' && echo 1 || echo 0)$(hasnt "$(echo "$o" | sed -n 2p)" '"name":"sda3"')$(echo "$o" | sed -n 2p | grep -q '"name":"sdb1"' && echo 1 || echo 0)$(echo "$o" | sed -n 3p | grep -q ' 403 ' && echo 1 || echo 0)$(hasnt "$o" private)" "$o"
+# (1.6.4 Part 20, item 5: nor its Trash, even one under her own user's name there)
+chmod 755 /media/sda3; mkdir -p /media/sda3/.Trash-1001/files /media/sda3/.Trash-1001/info; echo t > /media/sda3/.Trash-1001/files/t; printf '[Trash Info]\nPath=t\n' > /media/sda3/.Trash-1001/info/t.trashinfo; chown -R 1001:1001 /media/sda3/.Trash-1001
+o=$(t "GET fs/trash-list" "POST fs/trash-empty?trash=/media/sda3" "POST fs/trash-empty"); ok "16b. ...nor its Trash: not listed, not emptied" "$(echo "$o" | sed -n 1p | grep -q sda3 && echo 0 || echo 1)$(echo "$o" | sed -n 2p | grep -q ' 404 ' && echo 1 || echo 0)$([ -f /media/sda3/.Trash-1001/files/t ] && echo 1 || echo 0)" "$o"; rm -r /media/sda3/.Trash-1001
 mkdir -p /home/acct1001/Windows; mount --bind /media/sda3 /home/acct1001/Windows
 o=$(t "GET fs/list?path=/home/acct1001/Windows/Users/Win" "GET fs/read?path=/home/acct1001/Windows/Users/Win/letter.txt")
 ok "17. ...nor through the same folder bound into her own home (refused by device and inode)" "$([ "$(echo "$o" | grep -c ' 403 ')" = 2 ] && echo 1 || echo 0)$(hasnt "$o" 'private')" "$o"
