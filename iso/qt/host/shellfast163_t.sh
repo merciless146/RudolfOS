@@ -11,8 +11,8 @@ ok() { if [ "$2" = 0 ]; then P=$((P+1)); echo "PASS $1"; else F=$((F+1)); echo "
 mkdir -p $W/run $W/etc $W/iwa $W/prof/Default/iwa/abc
 # the session's functions, with /run/rudolf, /persist/etc and the shell's folder this test's own
 {
-  grep '^shell_\(sha\|forget\)()' "$SESSION"
-  awk '/^shell_(failed_same|remember|window_gone|usable)\(\) \{$/{p=1} p{print} p&&/^}$/{p=0}' "$SESSION"
+  grep '^shell_\(sha\|forget\|retry_ok\|retry_take\)()' "$SESSION"
+  awk '/^shell_(failed_same|remember|window_gone|usable|retry_mark|ok)\(\) \{$/{p=1} p{print} p&&/^}$/{p=0}' "$SESSION"
 } | sed -e "s#\([^t]\)/etc/rudolf-shell#\1$W/etc/rudolf-shell#g" -e "s#/persist/etc/#$W/etc/#g" -e "s#/run/rudolf/#$W/run/#g" \
   -e "s#/usr/share/rudolf/www/iwa/#$W/iwa/#g" -e "s#/home/rudolf/.rudolf-shell-ready#$W/ready#g" > $W/lib.sh
 ok '1. the session still has the pieces this test runs (shell_usable, the record, the window note)' \
@@ -51,8 +51,8 @@ ok "9. the shell's window gone at 6 s, no heartbeat: the desktop page at ${FALLB
 kill $BR $DISP 2>/dev/null; wait 2>/dev/null
 # ---- and the session is wired to them
 ok '10. the session falls back on the note as well as the 90 s wait' $(grep -q 'NOW - START_T)) -gt 90 ] || shell_window_gone' "$SESSION"; echo $?)
-ok '11. ...and remembers the failure where the session gives the shell up' $(grep -q 'touch /run/rudolf/shell-failed; shell_remember' "$SESSION" && grep -q 'shell_failed_same && return 1' "$SESSION"; echo $?)
-ok '12. ...and tries a new shell again (and forgets the record)' $(grep -q 'a new shell bundle ($(shell_sha)) - trying the shell again"; shell_forget' "$SESSION"; echo $?)
+ok '11. ...and remembers the failure where the session gives the shell up' $(grep -q 'touch /run/rudolf/shell-failed; shell_remember' "$SESSION" && grep -q 'shell_failed_same && ! shell_retry_ok && return 1' "$SESSION"; echo $?)
+ok '12. ...and tries a new shell again (its record forgotten once it answers: 1.6.4, shellgone164_t.sh)' $(grep -q 'a new shell bundle ($(shell_sha)) - trying the shell again"' "$SESSION" && grep -q 'shell_ok; desk_up_mark' "$SESSION"; echo $?)
 ok '13. rudolf-display notes the desktop window gone, and clears the note when it is back' \
   $(grep -q 'desktop-window-gone' "$DISPLAY_C" && [ "$(grep -c 'desktop-window-gone' "$DISPLAY_C")" -ge 2 ]; echo $?)
 if command -v gcc >/dev/null 2>&1; then gcc -fsyntax-only -Wno-misleading-indentation "$DISPLAY_C" 2>$W/cc; ok '14. rudolf-display builds without an error' $? "$(head -3 $W/cc)"; else echo 'SKIP 14 (no gcc)'; fi

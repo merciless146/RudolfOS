@@ -38,5 +38,5 @@ inst $W/2.0.0.swbn && echo "     (this Chromium put a missing copy back by itsel
 timeout 100 $W/fix "$CHROME" $W/prof $W/2.0.0.swbn $ID $NS >$W/log 2>&1; r=$?
 ok "6. rudolf-shellfix: the shell back in a profile whose copy had gone (exit $r)" $(inst $W/2.0.0.swbn && [ $r = 0 ]; echo $?) "$(grep shellfix $W/log | tail -2)"
 grep -q 'shell_repair_tried' $ISO/sys/root/usr/lib/rudolf/session && grep -q 'copy has gone' $ISO/sys/root/usr/lib/rudolf/session
-ok "7. the session runs it when the profile's copy has gone too (once per bundle), and forgets the remembered failure when it works" $?
+ok "7. the session runs it when the profile's copy has gone too (once per bundle), and, when it works, gives the shell one more try (1.6.4: the failure forgotten only once the shell answers)" $?
 echo "$P/$((P+F)) passed"; [ $F = 0 ]

@@ -2486,6 +2486,17 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    another account signed in, its own account's pin. **Status (2026-12-14): built** (branch `pin164-desk`;
    iso/qt/shell2/pin164_t.js 23/23 in Chromium, iso/qt/webkit/pin164_ci.py 26/26 on Lite, iso/qt/native/pin164_t.js 9/9 Native
    against Chromium; `.github/workflows/pin164-check.yml`). Waiting: the owner's merge and checklist.
+2. **The ThinkPad's white screen at start (Claude; the owner's report of 2026-12-14, 22:11 CST, beta r2026121323).** Only a white
+   screen until Ctrl+Alt+Backspace (devlink 000814-000816, read only): the shell failed again ("Failed to parse integrity block:
+   FILE_ERROR_FAILED", its window gone 4 s in), with the profile's copy identical to the system's. Two faults kept it white:
+   rudolf-display cleared its "the desktop's window has gone" note when any Chromium window showed (the white one), so 1.6.3's
+   quick fallback never came and the session waited 90 s; and the start before had repaired the shell's copy and forgotten the
+   remembered failure (rudolf-shellfix exit 0) though the shell had not started since. Now the note is cleared only by the
+   RudolfDesktop window, each browser start clears an old note, and a failure is forgotten only when the shell answers (its
+   heartbeat: `shell_ok`); a repair earns one try (`rudolf-shell.retry`), taken at the next start, so a start that never got there
+   leaves the desktop page for the next. Why Chromium cannot read an identical, readable copy is not answered here (Chromium's own
+   record of the app's location; its own item if it keeps coming). **Status (2026-12-14): built** (branch `shellgone164`;
+   iso/qt/host/shellgone164_t.sh 20/20, shellfast163_t.sh 18/18). Waiting: the owner's merge and checklist.
 
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what

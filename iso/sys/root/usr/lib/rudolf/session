@@ -321,7 +321,25 @@ shell_remember() {
 	printf '%s\n' "$(shell_sha)" > /persist/etc/rudolf-shell.failed.t && mv /persist/etc/rudolf-shell.failed.t /persist/etc/rudolf-shell.failed
 	return 0
 }
-shell_forget() { rm -f /persist/etc/rudolf-shell.failed /persist/etc/rudolf-shell.failed.t; }
+shell_forget() { rm -f /persist/etc/rudolf-shell.failed /persist/etc/rudolf-shell.failed.t /persist/etc/rudolf-shell.retry /persist/etc/rudolf-shell.retry.t; }
+# 1.6.4 (the owner's ThinkPad, 2026-12-14: a white screen at start, again): a failure is forgotten only once the shell has really
+# started the desktop (its heartbeat, shell_ok), never before. A repair that worked (rudolf-shellfix exit 0), or a new shell
+# bundle, earns one more try (shell_retry_mark: the bundle's sha in rudolf-shell.retry), taken at the next start
+# (shell_retry_take); the failure's record stays meanwhile, so a start that never gets there (switched off at the white screen,
+# or Ctrl+Alt+Backspace, which remembers nothing past this start) leaves the desktop page for the starts after it. On the
+# ThinkPad the repair said it had worked, the record went, and the shell failed white at the next start.
+shell_retry_ok() { [ -s /persist/etc/rudolf-shell.retry ] && [ "$(cat /persist/etc/rudolf-shell.retry 2>/dev/null)" = "$(shell_sha)" ]; }
+shell_retry_mark() {
+	[ -e /run/rudolf/persistent ] && [ -d /persist/etc ] || return 0
+	printf '%s\n' "$(shell_sha)" > /persist/etc/rudolf-shell.retry.t && mv /persist/etc/rudolf-shell.retry.t /persist/etc/rudolf-shell.retry
+	return 0
+}
+shell_retry_take() { rm -f /persist/etc/rudolf-shell.retry /persist/etc/rudolf-shell.retry.t; }
+shell_ok() {
+	[ "$SHELLON" = 1 ] && [ -e /run/rudolf/heartbeat ] || return 0
+	[ -e /persist/etc/rudolf-shell.failed ] || [ -e /persist/etc/rudolf-shell.retry ] || return 0
+	echo "$(date) the shell started the desktop - its earlier failure is forgotten"; shell_forget; return 0
+}
 # (the repair of a copy that has gone: tried once per bundle, kept beside the remembered failure)
 shell_repair_tried() { [ -s /persist/etc/rudolf-shell.repaired ] && [ "$(cat /persist/etc/rudolf-shell.repaired 2>/dev/null)" = "$(shell_sha)" ]; }
 shell_repair_mark() {
@@ -341,7 +359,7 @@ shell_usable() {
 	grep -q 'rudolf.recovery=1' $RCMD && return 1
 	[ "$(cat /etc/rudolf-shell 2>/dev/null)" = off ] && return 1
 	[ -e /run/rudolf/shell-failed ] && return 1
-	shell_failed_same && return 1
+	shell_failed_same && ! shell_retry_ok && return 1
 	[ -e /home/rudolf/.rudolf-shell-ready ] || return 1
 	grep -lqs "$SHELLID" $PROFILE/Default/iwa/*/main.swbn || return 1
 }
@@ -405,7 +423,7 @@ shell_fix() {
 		if [ -n "$WHY" ]; then
 			echo "$(date) $WHY"
 			if su -s /bin/sh rudolf -c "exec env RUDOLF_PASSWORD_STORE=$PWSTORE /usr/bin/rudolf-shellfix /opt/chromium/chrome $PROFILE /usr/share/rudolf/www/iwa/shell.swbn $SHELLID" >>/run/rudolf/shellfix.log 2>&1; then
-				echo "$(date) shell replaced"; echo "shell 1" >> /run/rudolf/events; shell_forget
+				echo "$(date) shell replaced"; echo "shell 1" >> /run/rudolf/events; shell_failed_same && shell_retry_mark   # (1.6.4: one more try, not forgotten)
 			else echo "$(date) the shell was not replaced (see /run/rudolf/shellfix.log)"; fi
 		fi
 	fi
@@ -674,7 +692,10 @@ while :; do
 	# 1.6.3 (Part 2): the shell failed with this bundle at an earlier start: the desktop page, said once a start, until a new
 	# shell arrives; one that is new is tried again, and the record goes (an update's shell may well work)
 	if [ $SHELLON = 0 ] && shell_failed_same; then echo "$(date) the shell failed with this bundle ($(shell_sha)) at an earlier start - the desktop page until a new one arrives"; fi
-	if [ $SHELLON = 1 ] && [ -e /persist/etc/rudolf-shell.failed ]; then echo "$(date) a new shell bundle ($(shell_sha)) - trying the shell again"; shell_forget; fi
+	# (1.6.4: the record is kept until the shell answers, shell_ok; a try after a repair is taken here, once)
+	if [ $SHELLON = 1 ] && shell_failed_same && shell_retry_ok; then echo "$(date) the shell was repaired ($(shell_sha)) - trying it once more"; shell_retry_take
+	elif [ $SHELLON = 1 ] && [ -e /persist/etc/rudolf-shell.failed ]; then echo "$(date) a new shell bundle ($(shell_sha)) - trying the shell again"; fi
+	rm -f /run/rudolf/desktop-window-gone   # (1.6.4: a note of an earlier browser's window is never this one's)
 	echo "${START:-isolated-app://$SHELLID/}" > /run/rudolf/desktop-url
 	# 1.5.7 (plan Part 4, step 2): Settings › System health › Desktop engine: WebKit (WebKitGTK, in Debian), with Chromium
 	# kept for browsing. Only when Debian has it and it has not failed this start (then Chromium, as before)
@@ -791,7 +812,7 @@ while :; do
 			/usr/lib/rudolf/sound check resume </dev/null >/dev/null 2>&1 &
 		fi; LASTW=$W
 		if [ -e /run/rudolf/screen-restart ]; then rm -f /run/rudolf/screen-restart; display_restart; break; fi
-		webkit_trial_ok; native_trial_ok; desk_up_mark; sysext_ok; gpu_ok; gfx_auto_ok; chrome_card_ok; shell_switch_limit
+		webkit_trial_ok; native_trial_ok; shell_ok; desk_up_mark; sysext_ok; gpu_ok; gfx_auto_ok; chrome_card_ok; shell_switch_limit
 		# the desktop has handed its data over (or Settings changed): start the browser again, with the shell if it can.
 		# Never before Rudolf OS is set up (shell_switch_setup_ok): the setup wizard is where the first account is made
 		if [ -e /run/rudolf/shell-switch ] && ! shell_switch_setup_ok; then rm -f /run/rudolf/shell-switch; fi
