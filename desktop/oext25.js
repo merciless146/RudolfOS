@@ -34,7 +34,7 @@ function oextHtml(){const c=oextCfg(),src=rufSources(),ext=OEXT.ruffle;
 <p style='margin:12px 0 0'><button data-v='mm' style='padding:5px 12px'>Ruffle settings…</button></p></div>
 <p style='color:#6b7280;font-size:12px;max-width:620px'>Quality, scaling, the right-click menu and the address Ruffle is loaded from are set in Settings → Multimedia. Ruffle runs Flash content in a sandbox; it cannot reach your files.</p>`}
 /* (1.6.3 Part 20, item 3b: the page's script is desktop/frames63/oext-page.js, its number as data) */
-const OEXTPAGE_X=()=>frameData('oext-n',OEXTN)+frameJs('oext-page');
+const OEXTPAGE_X=()=>frameData('oext-n',OEXTN)+frameJs('frame-tt')+frameJs('oext-page');
 /* 1.6.2 (docs/plan-1.6.2.md Part 14): Oracle's own Flash pages are drawn in this page's frames and so have its Content-Security-Policy (no
    script from another site): Ruffle plays in a frame of its own inside them, lib/ruffle-frame.html in a sandbox, given the file (base_v24.html, rufFrame) */
 /* (1.6.3 Part 20, item 3b: rufMount is desktop/frames63/ruffle-mount.js, RUF_FRAME's address as data) */

@@ -141,7 +141,7 @@ rep('data-a="notepad">📝 Notepad','data-a="notepad">🗒️ Notepad')
 rep("relabel();W.el.focus({preventScroll:true})}","relabel();try{calcModes(W,cg)}catch(e){}W.el.focus({preventScroll:true})}")
 # WordPro additions and print/export CSS for watermarks and checklists
 rep("const mb=q('.wp-mb');Object.keys(MENUS)","try{wpExtend(W,MENUS,W.__K={get ed(){return ed},get root(){return root},get sheet(){return sheet},q,touch,sched,rs,insertHTML,dialog,say,blocks,textNodes,docText,words,layout,get meta(){return meta},get path(){return p},get dirty(){return dirty},doSave:()=>doSave()});if(typeof offWordPro=='function')offWordPro(W,MENUS,W.__K);W.printDoc=printDoc}catch(e){console.warn('WordPro additions',e)}\n const mb=q('.wp-mb');Object.keys(MENUS)")
-rep("  try{const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';f.srcdoc=ttDoc(html);","  if(typeof wpPrint=='function'&&wpPrint(W,html,{size:meta.size,land:meta.land,title:p?p.at(-1):'Untitled'}))return;\n  try{const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';f.srcdoc=html;")
+rep("  try{const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';f.srcdoc=ttDoc(html);","  if(typeof wpPrint=='function'&&wpPrint(W,html,{size:meta.size,land:meta.land,title:p?p.at(-1):'Untitled'}))return;\n  try{const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';f.srcdoc=ttDoc(html);")
 rep("function loadTab(t){if(rtLoad(t))return;const u=t.h[t.i],r=page(u);","function loadTab(t){if(rtLoad(t))return;const u=t.h[t.i];let r=PV&&u=='about:home'&&typeof privHome=='function'?privHome(doc,esc):page(u);if(r.ext&&!r.frame&&typeof webWants=='function'&&webWants(u)){webOpen(u);r={title:webHost(u)+' (browser window)',html:webNote(u)}}")
 rep("const metaCss=()=>","const metaCss=()=>(typeof wpWmCss=='function'?wpWmCss(meta):'')+")
 # 1.4.4: the taskbar's volume is the system volume on installed Rudolf OS (osd31.js); Settings gets System volume and brightness
@@ -175,7 +175,7 @@ rep("W.body.style.background='#fff';W.el.tabIndex=-1;","W.body.style.background=
 rep("['Extensions',()=>nav('about:extensions')],['About Oracle',()=>nav('about:oracle')]];","['Extensions',()=>nav('about:extensions')],[()=>(WEB_DARK?'✓ ':'')+'Dark pages',()=>webDarkSet(!WEB_DARK)],['About Oracle',()=>nav('about:oracle')]];")
 rep("MENU.forEach(([n,f])=>{const r=document.createElement('div');r.textContent=n;","MENU.concat(typeof window.__oracleMenu=='function'?window.__oracleMenu({url:cur(),tab:T()}):[]).forEach(([n,f])=>{const r=document.createElement('div');r.textContent=typeof n=='function'?n():n;")   # (1.5.8: oracle58.js adds Open in Chromium and FedCM)
 rep("fr.src=r.frame||u;if(navigator.onLine===false)","fr._html=null;fr.src=r.frame||u;webDarkFrame(fr,true);if(navigator.onLine===false)")
-rep("t.src=r.html;fr.srcdoc=r.html}","t.src=r.html;fr._html=r.html+frameJs('oracle-tel')+frameJs('oracle-hover');webDarkFrame(fr,false);fr.srcdoc=webDarkHtml(fr._html)}")   # (1.6.0: tel: links in Oracle's pages, base_v24.html)
+rep("t.src=r.html;ttFrame(fr,r.html)}","t.src=r.html;fr._html=r.html+frameJs('oracle-tel')+frameJs('oracle-hover');webDarkFrame(fr,false);ttFrame(fr,webDarkHtml(fr._html))}")   # (1.6.0: tel: links in Oracle's pages, base_v24.html)
 rep("+frameJs('oracle-hover');","+frameJs('oracle-hover')+frameJs('oracle-find');")   # (1.6.1: find in Oracle's own pages, orafind61.js)
 # 1.4.4: a picture of your own as the background (wallpaper31.js) comes before a dynamic background and the colours
 rep("const _u=window.__dyn?dynBg():'';","const _u=(typeof wpCss=='function'&&wpCss())||(window.__dyn?dynBg():'');")
@@ -227,7 +227,13 @@ _LZ={_g:_out('data:text/javascript;base64,'+base64.b64encode(_c.encode()).decode
 s=s.replace("const LAZY_DONE={},LAZY_P={};let LAZY={};","const LAZY_DONE={},LAZY_P={};let LAZY="+json.dumps(_LZ)+";",1)
 # 1.6.1 (Part 10): Mozilla's Readability (libs/readability, Apache-2.0) for Oracle's reader mode, a file beside the page read the first time it is used
 _n=s.count("const ORA_RDB_URL = '';");assert _n==1,_n
-s=s.replace("const ORA_RDB_URL = '';","const ORA_RDB_URL = '"+_out('data:text/javascript;base64,'+base64.b64encode(open(os.path.join(here,'../libs/readability/Readability.js'),'rb').read()).decode())+"';")
+# 1.6.4 (docs/plan-1.6.4.md Part 1, item 4): its two writes into the parsed copy of the page (an inert document) through ttInert (tt64.js):
+# Trusted Types refuses a plain string there too
+_rd=open(os.path.join(here,'../libs/readability/Readability.js'),encoding='utf8').read()
+for _a,_b in (('page.innerHTML = pageCacheHtml;','ttInert(page, pageCacheHtml);'),('tmp.innerHTML = noscript.innerHTML;','ttInert(tmp, noscript.innerHTML);')):
+    assert _rd.count(_a)==1,_a;_rd=_rd.replace(_a,_b)
+_rd='/* Changed by Rudolf OS 1.6.4 (desktop/build19.py): two innerHTML writes go through ttInert */\n'+_rd
+s=s.replace("const ORA_RDB_URL = '';","const ORA_RDB_URL = '"+_out('data:text/javascript;base64,'+base64.b64encode(_rd.encode()).decode())+"';")
 # 1.6.1 (docs/plan-1.6.1.md Part 23 B, stage 2): the native desktop's apps' page, without the modules no app of it uses (oapage61.py)
 # 1.6.3 (docs/plan-1.6.3.md Part 20, item 3b): the frames' scripts (desktop/frames63/*.js) as FRAMEJS, and every inline script of a
 # page listed by hash in the page itself (csphash.py), for the policy: the apps' page's list made before it is named

@@ -1,3 +1,4 @@
+/* Changed by Rudolf OS 1.6.4 (desktop/build19.py): two innerHTML writes go through ttInert */
 /*
  * Copyright (c) 2010 Arc90 Inc
  *
@@ -1546,7 +1547,7 @@ Readability.prototype = {
       if (textLength < this._charThreshold) {
         parseSuccessful = false;
         // eslint-disable-next-line no-unsanitized/property
-        page.innerHTML = pageCacheHtml;
+        ttInert(page, pageCacheHtml);
 
         this._attempts.push({
           articleContent,
@@ -1925,7 +1926,7 @@ Readability.prototype = {
       // (Also we heavily discourage people from allowing script to
       // run at all in this document...)
       // eslint-disable-next-line no-unsanitized/property
-      tmp.innerHTML = noscript.innerHTML;
+      ttInert(tmp, noscript.innerHTML);
 
       // If noscript has previous sibling and it only contains image,
       // replace it with noscript content. However we also keep old

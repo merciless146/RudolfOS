@@ -1,0 +1,7 @@
+/* The frames' one Trusted Types policy (1.6.4 Part 1, item 4). A frame the desktop draws (srcdoc, sandboxed: an origin of its own) has the desktop page's policy, so once Trusted Types is enforced its own scripts may not hand a sink a plain string either. ftShow(box, html) shows HTML that comes as text (a Wikipedia article, the extensions page drawn again): read into an inert document (nothing in it runs or loads), what could run or load a page taken out, then its nodes put into the box. The policy is this frame's own; the desktop page's (tt64.js) are out of its reach */
+var ftShow=(function(){var t=window.trustedTypes,id={createHTML:function(s){return s}},p=t&&t.createPolicy?t.createPolicy('rudolf-doc',id):id;
+var DROP=/^(script|iframe|frame|frameset|object|embed|applet|base|link|meta|noscript|template|portal|animate|set|animatetransform|animatemotion|foreignobject|annotation-xml|handler|listener)$/i;
+return function(box,html){var d=new DOMParser().parseFromString(p.createHTML('<!doctype html><body>'+html),'text/html'),f=document.createDocumentFragment();
+[].slice.call(d.body.querySelectorAll('*')).forEach(function(e){if(DROP.test(e.localName)){e.remove();return}
+[].slice.call(e.attributes).forEach(function(a){if(/^on|^(srcdoc|formaction|action|ping|is)$/i.test(a.name)||/^[\u0000-\u0020]*(javascript|vbscript)[\u0000-\u0020]*:/i.test(a.value.replace(/[\t\r\n]/g,'')))e.removeAttribute(a.name)})});
+while(d.body.firstChild)f.appendChild(d.body.firstChild);box.textContent='';box.appendChild(f)}})();

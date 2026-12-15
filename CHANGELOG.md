@@ -14,6 +14,15 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- The page: **Trusted Types, pages in frames of their own** (1.6.4 Part 1, item 4; still reported only, nothing is refused yet):
+  Oracle's own pages, pages kept on C:, reader mode and the notes in a tab go into their frame through one reviewed function
+  (`ttFrame`, `desktop/tt64.js`), which takes only a sandboxed frame with an origin of its own. The scripts of Oracle's Wikipedia,
+  map, web search and Extensions pages, which have the desktop page's policy too, build their pages without plain strings
+  (`desktop/frames63/frame-tt.js` is the frames' one policy). Also ready: reader mode's Readability, the PDF viewer's worker, the
+  native desktop's apps' page's modules (`ttModule`: only the page's own files), and
+  WordPro's fallback print frame, which the page's build had put back to the document's HTML uncleaned (cleaned again).
+  `htmlsinks.py --tt` 9 → 0: nothing is left to convert, and it now reads the frames' scripts and the page's build too. What each
+  page shows is unchanged.
 - **Emu's game library is in your encrypted home, yours alone (Part 20, item 1's last step).** It was one folder for every
   account, `/home/rudolf/Games`, outside every encrypted folder: each account and Guest could read, change and delete the
   others' games and saves. Now it is your home's **Games** folder (`~/Games` for Linux apps, Debian and Wine), under your
