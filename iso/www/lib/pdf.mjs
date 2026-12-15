@@ -17391,7 +17391,9 @@ class PDFWorker {
       if (!PDFWorker._isSameOrigin(window.location.href, workerSrc)) {
         workerSrc = PDFWorker._createCDNWrapper(new URL(workerSrc, window.location).href);
       }
-      const worker = new Worker(workerSrc, {
+      /* Changed for Rudolf OS 1.6.4: the worker's address through the desktop page's Trusted Types policy (ttUrl, desktop/tt64.js),
+         which takes only the page's own files. */
+      const worker = new Worker(typeof ttUrl == "function" ? ttUrl(workerSrc) : workerSrc, {
         type: "module"
       });
       const messageHandler = new MessageHandler("main", "worker", worker);

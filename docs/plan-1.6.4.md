@@ -106,6 +106,28 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    page-test suite reports nothing; a test that an `innerHTML` with a plain string is refused. Lite and Native (WebKit) have no
    Trusted Types: `htmlsinks.py` stays their check, and a new unconverted sink fails `deadcheck.py` on every engine.
 4. **Frames of their own** (Ruffle, Blitzen, `.RAPP`, saved pages) keep their own policies; Trusted Types is the desktop page's.
+   **Built, reported only** (2026-12-15, track C's scheduled task; branch `tt164-frames`), the 9 places item 2 left and what its list
+   could not see, found by running the desktop with Trusted Types enforced (Chromium 158):
+   - The pages the desktop draws in a `srcdoc` frame (7 places: Oracle's own pages, a page kept on C:, reader mode, the memory and
+     sign-in notes) go in with `ttFrame(frame, html)` (`desktop/tt64.js`): it writes `srcdoc` itself, only into a frame with `sandbox`
+     and without `allow-same-origin`, top navigation or windows outside the sandbox; anything else is thrown. It gives no TrustedHTML back.
+   - Those frames **inherit** the page's policy, so their own scripts (`desktop/frames63/`) were 16 more places: the map and the web
+     search build nodes; Wikipedia's and the Extensions page show theirs with `ftShow` (`frames63/frame-tt.js`, the frames' one
+     policy: parsed inert, what runs or loads a page taken out, its nodes put in).
+   - An **inert** document's elements are refused a plain string too: Readability's two writes go through `ttInert(el, html)`
+     (only an element of a parsed document, never the page's), put in by `build19.py`.
+   - pdf.js's worker address (a plain string; refused, it would have read PDFs on the page's own thread without a word) goes through
+     `ttUrl`, one line of `iso/www/lib/pdf.mjs`.
+   - The native desktop's apps' page (`oapage61.py`) ran its left-out modules as script text: now `ttModule(address)`, which takes no
+     text, only a `.js` file of the page's own `a/` it reads itself (the policy still runs it only if its hash is listed).
+   - `build19.py` had put WordPro's fallback print frame back to a plain, uncleaned string after its conversion: `ttDoc` again.
+   - The other 2 places are text of the Markdown Notes `.RAPP` sample, whose page has a policy of its own: no longer listed.
+   `htmlsinks.py --tt`: 9 → **0 left**; it now fails a frame's script, a `build19.py` replacement or
+   the apps' page's loader that hands a sink a plain string.
+   Test: `iso/qt/shell2/ttframe164_t.js` (36), in csp-check.yml's wall: its part C runs the desktop with the strict policy and Trusted
+   Types both **enforced**. Every Chromium page test with `CSP_TT=1` in the session's sandbox (280): the only reports left come from code
+   the tests themselves put into the page. Next, track C: item 3 (the whole page-test suite with `CSP_TT=1` first; the policy in rudolfd's header and the
+   page's own `<meta>`, `allow-duplicates` still absent).
 5. **(Decided 2026-12-07: the owner chose the proposal below, "B: approve one place". Before that, 2026-12-06: "Items that are
    caught by A can be overridden and manually approved by an admin. (I'd want to know more about how trusted types and review
    policies work before deciding concretely on this one)". Not offered: no override at all, or a whole-page switch back to
@@ -2525,7 +2547,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    the owner's own account is Stage B, item 2. **Built** (Claude's half: PR #1134, the scheduled task's track B, 2026-12-07; Settings' row: branch `rekey164-row`, by Claude in Freebuff's place, track F, 2026-12-08).
 5. **Part 1** -- Trusted Types (Claude writes and reviews the one policy; Freebuff converts the places, file by file, as
    `htmlsinks.json` lists them). The conversions run beside the items below. **Item 1 built, reported only** (PR #1135, branch
-   `tt164-policy`); item 5 waits on the owner's decision.
+   `tt164-policy`); **item 2 built** (the last batch #1315); **item 4 built** (branch `tt164-frames`, track C, 2026-12-15); item 3
+   (enforced) next, then item 5 (decided 2026-12-07: B).
 6. **Part 5, item 4, then Part 4, items 1 to 4, with Part 5, items 1 and 3** -- the one encryption helper first, then
    full-disk encryption at install (off by default), growing Rudolf OS's partition from Settings, and encryption beside
    another system, all built and tested in QEMU (Claude). Settings' pages for them go to Freebuff once the helper's requests

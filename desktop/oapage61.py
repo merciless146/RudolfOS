@@ -108,9 +108,9 @@ LOADER = r"""/* (1.6.1, the native desktop's apps' page: a module left out of it
    stubs then call its own, and a wrapper another module put over a stub stays the one the page calls) */
 const __OAM=%s,__OAS={},__OAR={},__OAD={},__OAG={};for(const m in __OAM)for(const n of __OAM[m].f)__OAS[n]=globalThis[n];
 function __oam(m,n,t,a,nt){if(!__OAD[m]){__OAD[m]=1;(window.__oaLazy=window.__oaLazy||[]).push(m+(n?' ('+n+')':''));console.warn('apps page: '+m+' read'+(n?' for '+n:''));
- const x=new XMLHttpRequest();x.open('GET',__OAM[m].u,false);x.send();if(x.status!=200){__OAD[m]=0;throw new Error(m+' could not be read ('+__OAM[m].u+')')}
+ const run=ttModule(__OAM[m].u);if(!run){__OAD[m]=0;throw new Error(m+' could not be read ('+__OAM[m].u+')')}
  const cur={};for(const k of __OAM[m].f)cur[k]=globalThis[k];for(const k of __OAM[m].v)delete globalThis[k];
- const s=document.createElement('script');s.textContent=x.responseText;document.head.appendChild(s);s.remove();
+ run();   /* (1.6.4 Part 1, item 4: read and run through the page's Trusted Types policy, tt64.js) */
  for(const k of __OAM[m].f){__OAR[k]=globalThis[k];if(cur[k]!==__OAS[k])globalThis[k]=cur[k]}}
  if(!n)return;const f=__OAR[n];if(typeof f!='function')throw new Error(n+' is not in '+m);return nt?Reflect.construct(f,a,nt):f.apply(t,a)}
 """

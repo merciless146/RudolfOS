@@ -16,7 +16,13 @@ reviewed policy), and ttUi only as a tag (ttUi`...`, never ttUi(...), whose lite
     python3 iso/systools/htmlsinks.py --tt [F]   every place Trusted Types will refuse until it is converted, per file (or in F):
                                                  the HTML sinks with any value (a plain string too), DOMParser's parseFromString,
                                                  a script element's src, a worker's or service worker's address; and how many of
-                                                 each file's places are converted already. The list item 2's conversions follow."""
+                                                 each file's places are converted already. The list item 2's conversions follow.
+Item 4 (frames of their own): a page in a sandboxed frame goes in with ttFrame(FRAME, html), and HTML into a parsed, inert document
+with ttInert(EL, html) (tt64.js; both write the sink themselves). The frames' own scripts (desktop/frames63/) have the page's policy
+too: a sink there fails the check unless it is in frame-tt.js, their one policy. And build19.py's replacements and
+oapage61.py's loader, which make the page's text after this list has read it, may hand no sink a plain string either (a module of
+the apps' page runs through ttModule, the one place text becomes a script). OWNFRAME: code that is text here and runs elsewhere (a
+sample .RAPP app's own page, www/lib/rapp-frame.html, served with a policy of its own): never the page's, so not listed."""
 import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
 DESK = os.path.join(ROOT, 'desktop'); LIST = os.path.join(HERE, 'htmlsinks.json')
@@ -62,8 +68,10 @@ def value(text, at):
     return val.strip()
 # what Trusted Types refuses unless it comes from a policy: the HTML sinks (any value), parseFromString, createContextualFragment,
 # a script element's src, a worker's and a service worker's address, importScripts
-TTX = re.compile(r"(\.parseFromString\s*\(|createContextualFragment\s*\(|new\s+(?:Shared)?Worker\s*\(|serviceWorker\.register\s*\(|importScripts\s*\()")
-def ttsinks(text):
+TTX = re.compile(r"(setAttribute\(\s*['\"]srcdoc['\"]\s*,|setHTMLUnsafe\s*\(|parseHTMLUnsafe\s*\(|\.parseFromString\s*\(|createContextualFragment\s*\(|new\s+(?:Shared)?Worker\s*\(|serviceWorker\.register\s*\(|importScripts\s*\()")
+OWNFRAME = {'apps25a.js': ('.innerHTML=md(t.value)', 2)}   # (the Markdown Notes .RAPP's page)
+FRAMES = os.path.join(DESK, 'frames63')
+def ttsinks(text, name=''):
     out = []
     for m in list(SINK.finditer(text)) + list(TTX.finditer(text)):
         v = value(text, m.end()); out.append((text.count('\n', 0, m.start()) + 1, converted(v), (m.group(0) + v)[:160]))
@@ -71,9 +79,29 @@ def ttsinks(text):
     for m in re.finditer(r"createElement\(\s*['\"]script['\"]\s*\)", text):
         n = re.search(r"\.src\s*=(?!=)", text[m.end():m.end() + 300])
         if n: v = value(text, m.end() + n.end()); out.append((text.count('\n', 0, m.end() + n.start()) + 1, converted(v), ('.src=' + v)[:160]))
+    # (1.6.4 Part 1, item 4) a script element given its code as text
+    for m in re.finditer(r"(\w+)\s*=\s*document\.createElement\(\s*['\"]script['\"]\s*\)", text):
+        n = re.search(r'\b' + m.group(1) + r'\.(?:textContent|text|innerText)\s*=(?!=)', text[m.end():m.end() + 300])
+        if n: out.append((text.count('\n', 0, m.end() + n.start()) + 1, False, text[m.end() + n.start():m.end() + n.end() + 80].split('\n')[0]))
+    for m in re.finditer(r'\b(?:ttFrame|ttInert|ttModule)\(', text): out.append((text.count('\n', 0, m.start()) + 1, True, text[m.start():m.start() + 120].split('\n')[0]))
+    own = OWNFRAME.get(name)
+    if own and sum(1 for x in out if x[2] == own[0]) == own[1]: out = [x for x in out if x[2] != own[0]]
     return sorted(out)
 def ttchecks():
     bad = []
+    for n in sorted(os.listdir(FRAMES)):
+        if not n.endswith('.js'): continue
+        t = open(os.path.join(FRAMES, n), encoding='utf8').read()
+        if n != 'frame-tt.js' and re.search(r'createPolicy\s*\(', t): bad.append(f'desktop/frames63/{n} makes a Trusted Types policy: the frames have one, frame-tt.js')
+        for l, c, v in ttsinks(t):
+            if n == 'frame-tt.js' and v.startswith('.parseFromString(p.createHTML('): continue
+            bad.append(f"desktop/frames63/{n}:{l}: {v[:80]}: a frame's script gives no sink a string: build nodes, or ftShow (frame-tt.js)")
+    for n in ('build19.py', 'oapage61.py'):   # (what makes the page's text: their replacements and the apps' page's own loader)
+        t = open(os.path.join(DESK, n), encoding='utf8').read()
+        for l, c, v in ttsinks(t):
+            ln = t.split('\n')[l - 1]
+            if c or ln.startswith("for _a,_b in (('page.innerHTML = pageCacheHtml;','ttInert("): continue   # (Readability's two places, replaced)
+            bad.append(f'desktop/{n}:{l}: puts a plain string at a sink into the page: {v[:80]}')
     for n in files():
         t = open(os.path.join(DESK, n), encoding='utf8').read()
         if n != 'tt64.js' and re.search(r'createPolicy\s*\(', t): bad.append(f'desktop/{n} makes a Trusted Types policy: the page has one reviewed policy, desktop/tt64.js')
@@ -93,7 +121,7 @@ if __name__ == '__main__':
         tot = done = 0
         for n in ([os.path.basename(a[1])] if len(a) > 1 else list(files())):
             if n == 'tt64.js': continue
-            r = ttsinks(open(os.path.join(DESK, n), encoding='utf8').read()); d = sum(1 for x in r if x[1])
+            r = ttsinks(open(os.path.join(DESK, n), encoding='utf8').read(), n); d = sum(1 for x in r if x[1])
             if not r: continue
             tot += len(r); done += d
             if len(a) > 1: [print(f'{n}:{l}: {"converted  " if c else ""}{t}') for l, c, t in r]

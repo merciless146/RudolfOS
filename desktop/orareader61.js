@@ -116,7 +116,7 @@ function oraReader(c) {
     if (urlOf(t) !== u && !(t.real && t.ru === u)) return;   /* (the tab went elsewhere meanwhile) */
     const p = prefs(), font = (p.ff == 'dys' || (typeof S == 'object' && S.acc && S.acc.dysfont)) ? await oraRdFont() : '';
     if (p.ff == 'dys' && !font) p.ff = 'sans';
-    t.rdr = {u, title: a.title, a}; const fr = t.fr; fr.removeAttribute('src'); fr.setAttribute('sandbox', 'allow-scripts'); fr.setAttribute('allow', ''); fr.srcdoc = oraReaderPage(a, u, p, font);
+    t.rdr = {u, title: a.title, a}; const fr = t.fr; fr.removeAttribute('src'); fr.setAttribute('sandbox', 'allow-scripts'); fr.setAttribute('allow', ''); ttFrame(fr, oraReaderPage(a, u, p, font));
     t.rdr.say = 'Reader mode (F9 or ✕ Exit reader for the page)'; c.sync() };
   /* the tab's answers: whether its page has an article; its HTML */
   const readable = (t, on) => { t.rdOk = !!on; t.rdOkU = urlOf(t); if (t === T()) sync() };

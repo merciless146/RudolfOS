@@ -22,7 +22,7 @@ async function memWasGuard(why){
 function memShow(t,o){
  const u=t.h[t.i],title=t.title&&t.title!==u?t.title:webHost(u)||u,fr=t.fr;
  t.real=false;t.pend=false;fr.removeAttribute('src');fr.setAttribute('sandbox','allow-scripts');t.src='';
- fr.srcdoc=typeof webDarkHtml=='function'?webDarkHtml(memNote(u,title)):memNote(u,title);
+ ttFrame(fr,typeof webDarkHtml=='function'?webDarkHtml(memNote(u,title)):memNote(u,title));
  const reload=()=>{for(const[w,f]of MEM_RELOAD)if(f===reload)MEM_RELOAD.delete(w);o.reload()};
  fr.onload=()=>{try{MEM_RELOAD.set(fr.contentWindow,reload)}catch(e){}};
  if(t===o.T()){o.sync();o.st.textContent='Closed to free memory. Reload (F5) to open it again.'}

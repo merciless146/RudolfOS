@@ -22,7 +22,21 @@
    ttParse(html, type) is DOMParser's parseFromString for the reviewed places that read HTML or XML as data (safeHtml first of them):
    a parsed document is inert (nothing in it runs or loads), so the string may be anything; what such a place then takes from the
    document into the page is its own review (safeHtml cleans every node before any of it is written back).
-   No createScript: a string never becomes a script (the policy already refuses eval).
+   ttFrame(fr, html) (1.6.4 Part 1, item 4) shows a page of its own in a frame: Oracle's own pages, a web page kept on C:, reader mode,
+   the notes in a tab. Such a page may hold anything, scripts too (only those the page lists by hash run), so what keeps it apart is
+   the frame, not the sanitizer: the frame must have the sandbox attribute, without allow-same-origin (its page has an origin of its
+   own: it cannot reach the desktop's page, its token or its storage) and without what lets a page leave its frame (top navigation,
+   windows outside the sandbox); any other frame is refused (thrown). The function writes srcdoc itself and gives nothing back, so
+   the HTML it lets by can go nowhere else. A frame no longer in the page (its tab closed meanwhile) is left alone (false).
+   ttInert(el, html) writes into an element of a parsed, inert document only (never this page's: thrown): Readability's two places
+   (build19.py), which work on the copy of a page ttParse made.
+   The frames ttFrame fills have this page's policy too (a srcdoc frame inherits it), so their own scripts (desktop/frames63/) hand a
+   sink no plain string either: they build nodes, or use frames63/frame-tt.js, the frames' one policy.
+   ttModule(u): the one place text becomes a script, for the native desktop's apps' page (oapage61.py), whose left-out modules must
+   run at once, inside the call that needed them (a script's src is read later). It takes an address, never text: only a .js file of
+   the page's own a/ (read here, the address it came from checked again), and gives a function that runs it once, or null when it
+   cannot be read; the page's policy still runs it only if its hash is listed. No other string ever becomes a script (and the policy
+   already refuses eval).
    Lite and Native (WebKit) have no Trusted Types: there the same functions give strings, after the same escaping and the same
    checks (ttUrl still refuses), so a converted place behaves the same on the three engines and htmlsinks.py stays their check.
    The policies themselves are kept in this closure: no other code can reach createHTML with a string of its own. ===== */
@@ -47,10 +61,10 @@ const TT=(()=>{
  if(tt){try{
   pDoc=tt.createPolicy('rudolf-doc',{createHTML:(s,opt,parse)=>parse===TT_PARSE?String(s):safeHtml(s,opt)});
   pUi=tt.createPolicy('rudolf-ui',{createHTML:(s,key)=>{if(key!==TT_UI)throw new TypeError('rudolf-ui: only ttUi`…` makes HTML');return s}});
-  pUrl=tt.createPolicy('rudolf-url',{createScriptURL:u=>{if(!urlOk(u))throw new TypeError('rudolf-url: not one of the page\'s own scripts: '+String(u).slice(0,80));return String(u)}});
+  pUrl=tt.createPolicy('rudolf-url',{createScript:(s,key)=>{if(key!==TT_MOD)throw new TypeError('rudolf-url: only ttModule runs a module');return s},createScriptURL:u=>{if(!urlOk(u))throw new TypeError('rudolf-url: not one of the page\'s own scripts: '+String(u).slice(0,80));return String(u)}});
  }catch(e){why=String(e&&e.message||e);pDoc=pUi=pUrl=null;try{console.error('Trusted Types: the page\'s policies could not be made: '+why)}catch(x){}}}
  /* (the keys only this closure holds: createHTML with any other second argument is refused) */
- function TT_UI(){} function TT_PARSE(){}
+ function TT_UI(){} function TT_PARSE(){} function TT_MOD(){}
  const piece=v=>Array.isArray(v)?v.map(piece).join(''):isMade(v)?String(v):esc(v);
  function ui(strs,...vals){
   if(!strs||!Array.isArray(strs.raw)||!Object.isFrozen(strs)||strs.length!==vals.length+1)throw new TypeError('ttUi: called only as a tag, ttUi`…`');
@@ -59,11 +73,32 @@ const TT=(()=>{
  }
  function doc(html,opt){return pDoc?pDoc.createHTML(String(html??''),opt):mk(safeHtml(html,opt))}
  function parse(html,type){const s=String(html??'');return new DOMParser().parseFromString(pDoc?pDoc.createHTML(s,null,TT_PARSE):s,type||'text/html')}
+ const OUT=/^allow-(same-origin|top-navigation.*|popups-to-escape-sandbox)$/i;
+ function frame(fr,html){
+  if(!(fr instanceof HTMLIFrameElement)||fr.ownerDocument!==document)throw new TypeError('ttFrame: not a frame of this page');
+  const sb=fr.getAttribute('sandbox');
+  if(sb==null||sb.split(/\s+/).some(k=>OUT.test(k)))throw new TypeError('ttFrame: only a sandboxed frame with an origin of its own');
+  if(!fr.isConnected)return false;
+  const s=String(html??'');fr.srcdoc=pDoc?pDoc.createHTML(s,null,TT_PARSE):s;return true;
+ }
+ function inert(el,html){const d=el instanceof Element?el.ownerDocument:null;
+  if(!d||d===document||d.defaultView)throw new TypeError('ttInert: only an element of a parsed, inert document');
+  const s=String(html??'');el.innerHTML=pDoc?pDoc.createHTML(s,null,TT_PARSE):s}
+ const modOk=u=>{if(!urlOk(u))return false;const x=new URL(String(u),location.href),b=base(),p=x.pathname;
+  return x.protocol!='blob:'&&/^[\w.-]+\.js$/.test(p.slice(p.lastIndexOf('/')+1))&&['/a/',(b?b.pathname:'/')+'a/'].includes(p.slice(0,p.lastIndexOf('/')+1))};
+ function module(u){
+  if(!modOk(u))throw new TypeError('ttModule: not one of the page\'s own modules: '+String(u).slice(0,80));
+  const x=new XMLHttpRequest();x.open('GET',String(u),false);x.send();if(x.status!=200||!modOk(x.responseURL))return null;
+  let t=x.responseText;return()=>{if(t==null)return;const s=document.createElement('script');s.textContent=pUrl?pUrl.createScript(t,TT_MOD):t;t=null;document.head.appendChild(s);s.remove()}
+ }
  function url(u){if(pUrl)return pUrl.createScriptURL(String(u));if(!urlOk(u))throw new TypeError('rudolf-url: not one of the page\'s own scripts: '+String(u).slice(0,80));return String(u)}
- return Object.freeze({ui,doc,parse,url,esc,on:!!pUi,why,urlOk});
+ return Object.freeze({ui,doc,parse,frame,inert,module,url,esc,on:!!pUi,why,urlOk});
 })();
-/* the four the page's code calls (see above) */
+/* the seven the page's code calls (see above) */
 function ttUi(strs,...vals){return TT.ui(strs,...vals)}
 function ttDoc(html,opt){return TT.doc(html,opt)}
 function ttParse(html,type){return TT.parse(html,type)}
+function ttFrame(fr,html){return TT.frame(fr,html)}
+function ttInert(el,html){return TT.inert(el,html)}
+function ttModule(u){return TT.module(u)}
 function ttUrl(u){return TT.url(u)}
