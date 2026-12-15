@@ -94,7 +94,8 @@ o=$(in_ uAnn1 1; t "GET games/info"); ok "18. the next sign-in: bound at once, n
 t "POST home/lock?acct=uAnn1" >/dev/null
 
 # ---- nobody and Guest: the shared library, as before
-: > /run/rudolf/guest-session; o=$(t "GET games/info"); ok "19. Guest: the shared library (not an account's)" "$(hs "$o" '"own":false' && echo 1)" "$o"; rm -f /run/rudolf/guest-session
+: > /run/rudolf/guest-session; rm -rf $S/N64 $S/MD; ln -s /etc $S/N64; sed 's/^rudolf:x:1000:/rudolf:x:41777:/' /etc/passwd > $T/pw2; cp /etc/passwd $T/pw1; cat $T/pw2 > /etc/passwd   # (GitHub's runner: a user rudolf of another number)
+o=$(t "GET games/info"); ok "19. Guest: the shared library (not an account's), its missing folders made, the desktop user's and its group's, nothing through a link there" "$(hs "$o" '"own":false' && [ "$(stat -c %u:%g:%a $S/MD/Saves)" = 1000:1000:2775 ] && [ -L $S/N64 ] && [ ! -e /etc/x ] && echo 1)" "$o $(ls -la $S $S/MD)"; cat $T/pw1 > /etc/passwd; rm $S/N64; rm -f /run/rudolf/guest-session
 nap 4.5; o=$(in_ uAnn1 1; t WAIT "POST home/lock?acct=uAnn1")
 ok "20. Bob has not moved yet: the shared library is not deleted, however long after Ann" "$([ -f $S/DS/large.nds ] && echo 1)" "$(find $S -type f)"
 

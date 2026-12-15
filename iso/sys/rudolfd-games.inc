@@ -482,12 +482,15 @@ static int gf_mine(char *nm, size_t n)
 	unsigned u = au_uid(s); if (u) au_name(u, nm, n); else snprintf(nm, n, "rudolf");
 	return 1;
 }
-/* (games/info, the shared library) its standard folders' owner and modes, and what is in it, right for every account */
+/* (games/info, the shared library) made where it is missing, step by step and never through a link; its standard folders' owner and modes, and what is in it, right for every account */
 static void gf_fix_shared(void)
 {
 	int f = open(gf_shared, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC); if (f < 0) return;
 	{ struct stat st; if (!fstat(f, &st) && !st.st_uid && fchown(f, 1000, 1000)) {} }   /* (made by root) */
-	if (gf_is_shared(f)) { struct stat st; if (!fstat(f, &st) && (st.st_mode & 02070) != 02070 && fchmod(f, (st.st_mode & 01777) | 02070)) {} gf_walk(f, gf_fix_cb, NULL); }
+	if (gf_is_shared(f)) {
+		static const char *const D[] = { "GB", "SNES/Saves", "SNES/States", "DS/Saves", "DS/States", "DC", "N64", "MD/Saves", "MD/States", "PS1/Saves", "PS1/States", "PS1/BIOS", NULL };   /* (as games/info's own library) */
+		for (int i = 0; D[i]; i++) { char in[40], l[256]; snprintf(in, sizeof in, "%s/x", D[i]); int d = home_parent(f, in, l, sizeof l, 1); if (d >= 0) close(d); }
+		struct stat st; if (!fstat(f, &st) && (st.st_mode & 02070) != 02070 && fchmod(f, (st.st_mode & 01777) | 02070)) {} gf_walk(f, gf_fix_cb, NULL); }
 	close(f);
 }
 static char *gf_move_state(void) { return slurp(GF_STATE, NULL); }

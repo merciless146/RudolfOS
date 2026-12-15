@@ -2313,10 +2313,8 @@ static void api_games(struct req *r, const char *what)
 	if (mine < 0) { reply_err(r->fd, 409, "your Games folder could not be opened as the game library: is something else in your home called Games?"); return; }
 	if (!strcmp(what, "info")) {
 		static const char DIRS[] = "cd /home/rudolf/Games && mkdir -p GB SNES/Saves SNES/States DS/Saves DS/States DC N64 MD/Saves MD/States PS1/Saves PS1/States PS1/BIOS";   /* (1.6.1: Dreamcast, N64, Genesis, PlayStation) */
-		char c[700]; if (!mine) { mkdir("/home/rudolf", 0755); mkdir("/home/rudolf/Games", 02775); gf_fix_shared(); }
-		if (mine) snprintf(c, sizeof c, "su -s /bin/sh %s -c 'umask 022; %s'", own, DIRS);
-		else snprintf(c, sizeof c, "su -s /bin/sh rudolf -c 'umask 002; %s'", DIRS);
-		run(c); if (!mine) gf_fix_shared();
+		char c[400]; if (!mine) { mkdir("/home/rudolf", 0755); mkdir("/home/rudolf/Games", 02775); gf_fix_shared(); }
+		else { snprintf(c, sizeof c, "su -s /bin/sh %s -c 'umask 022; %s'", own, DIRS); run(c); }
 		char *u = run_out("du -sk /home/rudolf/Games 2>/dev/null | cut -f1"); trim(u);
 		struct statvfs v; long long fr = statvfs("/home/rudolf/Games", &v) ? 0 : (long long)v.f_bavail * v.f_frsize;
 		str s = {0}; sadd(&s, "{\"ok\":true,\"used\":%lld,\"free\":%lld,\"persistent\":%s,\"own\":%s", atoll(u) * 1024, fr, access(RUN "/persistent", F_OK) ? "false" : "true", mine ? "true" : "false");
