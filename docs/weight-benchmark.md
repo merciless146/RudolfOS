@@ -128,10 +128,19 @@ container has no `/dev/kvm`, so QEMU ran with `-accel tcg,thread=multi`), the 1.
 60 to 90 s after `/run/rudolf/bootok`, with nothing touched. The guest's `/proc/stat` reads 176 to 200 % of two vCPU
 there, more than the runner's KVM because every instruction is translated; the shares below are the same on both.
 
-Two counters are trusted here, not the guest's per-process ones: the desktop's own cgroup
+Two counters are trusted here: the desktop's own cgroup
 (`/sys/fs/cgroup/desktop/cpu.stat`, `usage_usec`) as a percentage of two vCPU, and the QEMU process's time as a
-percentage of one vCPU. The guest's `utime` for a single process is no good: a 6.4 s busy loop was charged 0.1 s, and
-all 109 processes together read 34 % while `/proc/stat` read 176 %.
+percentage of one vCPU. The guest's per-process counters agree with them: in a boot of 2026-12-15, `utime` plus
+`stime` of the 14 processes in the desktop cgroup summed to 121.5 and 120.0 points of one vCPU over two 52 s
+windows, while the cgroup read 124.4 and 119.1, and with the page emptied 79.4 and 76.3 against 81.6 and 72.3. The
+sum over each process's threads equalled its own `/proc/<pid>/stat` value (6293 against 6278 ticks, 3714 against
+3714), so one line already holds the whole thread group. An 8 s busy loop inside the page added 14.2 s to its
+renderer (about 8 s for the loop and the rest its usual work).
+
+The earlier figures (a 6.4 s loop charged 0.1 s, all processes at 34 % while `/proc/stat` read 176 %) do not show a
+limit of the counter. They match a reading two fields late: after the `(comm)` part is removed, `utime` and `stime`
+are the line's 12th and 13th numbers, and the next two (`cutime`, `cstime`) are the time of waited-for children,
+which is near zero for a loop with no children.
 
 | What was stopped (desktop cgroup frozen, or processes stopped with SIGSTOP) | Desktop cgroup, % of 2 vCPU | QEMU, % of 1 vCPU |
 |---|---|---|
@@ -237,7 +246,29 @@ time falls with it, from 211.7 to 172.1 % of one vCPU. The renderers lose 9 and 
 utilities gain 4 and 3, so the desktop's cost falls by 41 and 51. **So the page asks for frames only when it changes
 something, and Chromium's GPU process — its software renderer, the session's `--use-angle=swiftshader` — is what pays
 for them; with nothing on the page, nothing asks and nothing is drawn.** The 54 to 58 points that stay in the renderers
-with an empty body are the page's own timers and the calls they make into `rudolfd`, not frames.
+with an empty body are not frames: most are the page's poll timers and their calls into `rudolfd`, and part is the
+renderer's own background cost (see the next paragraph).
+
+**Which timers those are.** In another boot of the same drive, with the body emptied and four 40 s windows, the
+page's `window.fetch` was wrapped so that one path, then every `/api/` path, could be refused before it reached
+`rudolfd`. Every `rd()` call in `desktop/core25.js` uses `/api/`, so that wrapper is the single entry point, and the
+ids of every `setInterval` and `setTimeout` were also kept so they could be cleared:
+
+| What was blocked, empty body | desktop cgroup, % of 1 vCPU | renderers, % of 1 vCPU | QEMU, % of 1 vCPU |
+|---|---|---|---|
+| nothing | 96.2 | 56.5 | 210.9 |
+| only `/api/events/wait` | 94.1 | 56.0 | 211.7 |
+| every `/api/` request | 42.9 | 36.5 | 173.8 |
+| every timer cleared | 57.8 | not counted (the desktop restarted) | — |
+
+Blocking the long poll alone changes nothing. Blocking every `/api/` request takes the desktop's cgroup down by
+53 points, the renderers by 20 and QEMU by 37. The renderers' 56 points are therefore not one timer: in the
+unblocked window the page made 204 requests in 40 s, led by `portal/poll` 45, `clientlog` 44 (the error reporter in
+`desktop/base_v24.html`, which stops at 200 posts), `apps/windows` 30, `game/status` 15, `devlink` 11,
+`dl/incoming` 9, `mic` 9, `mobile/notes` 9, `heartbeat` 6, `net` 5, `vpn` 5, `idle` 3, `media` 3, `events/wait` 2,
+`volume` 1 and `power/status` 1. With all `/api/` calls refused the renderers still keep 36.5 points; clearing timers
+took the cgroup to 57.8, above the 42.9 of refusing requests, so the calls into `rudolfd` are the larger part and
+the timers' own firing is not all of it. What the remaining 36.5 renderer points are is not measured.
 
 Nothing in the benchmark was changed to measure any of this; the idle window and the two CPU counters stay as they were,
 and in the windows above the only other readers are `/proc/<pid>/stat` of the guest and QEMU's own time.
