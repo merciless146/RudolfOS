@@ -4,6 +4,7 @@
    The cores are WebAssembly (built by systools/mkemu.sh). 1.5.2: on Rudolf OS they come from the rudolf-emu package
    of the Rudolf OS Library (/pkg/rudolf-emu/www, lib52.js), downloaded when a DS game is first played; the SNES core is
    also inlined, so SNES games play without it. Games live in the game library /home/rudolf/Games/<GB|SNES|DS> (rudolfd fs/*, games/*;
+   1.6.4 Part 20: the signed-in account's own ~/Games, bound there by rudolfd;
    1.5.2: Game Boy, Color and Advance games in GB play in the Game Boy player), or
    come from drive C: or a file picker. Saves and save states go next to the game (library: Saves, States). */
 const EMU_SYS={
@@ -366,6 +367,9 @@ async function emuPickFile(){const ps=await explorerPick({mode:'open',types:[['G
  const sys=emuSysOf(name);if(emuNat(sys)||EMU_SYS[sys].lr&&EMU_SYS[sys].lr.disc){notify('Emu',EMU_SYS[sys].name+' games play from the game library: add them with “Add games…”.',{kind:'error'});return}
  emuPlay({sys,name,bytes:new Uint8Array(await f.arrayBuffer())})}
 let EMU_LIBW=null;
+function emuMoveText(i){const m=i&&i.move;if(!m)return i&&i.own?' · in your home’s Games folder, yours alone':'';
+ if(m.state=='moving')return ' · moving into your home'+(m.of?': '+Math.min(99,Math.floor(100*m.copied/m.of))+'%':'')+' (you can play meanwhile)';
+ return ' · not moved into your home yet'+(m.why?': '+m.why:'')+'; it is tried again at your next sign-in'}
 async function emuLibrary(){if(EMU_LIBW&&wins.includes(EMU_LIBW)){EMU_LIBW.focus();EMU_LIBW.refresh();return EMU_LIBW}
  const W=win('Emu — Game library','🦤',760,560);EMU_LIBW=W;W.body.classList.add('emulib');
  const guest=!USER||USER.r=='guest';
@@ -392,7 +396,9 @@ async function emuLibrary(){if(EMU_LIBW&&wins.includes(EMU_LIBW)){EMU_LIBW.focus
    if(!guest)it.push('-',['Delete from the library…',async()=>{if(!await elevate('Delete '+g.title+' from the game library (its saves stay)'))return;try{await rdPost('fs/delete?path='+encodeURIComponent(g.path));notify('Emu',g.title+' was deleted.');refresh()}catch(e){notify('Emu',e.message,{kind:'error'})}}])}
   cmenu(X,Y,it,{title:g.title})};
  const refresh=async()=>{q('.elfoot').textContent=RD?'Reading the library…':'';if(RD){try{games=await emuScan()}catch(e){games=[]}
-   try{const i=await lxApi('games/info');q('.elfoot').textContent=`Game library: ${fmtB(i.used)} used · ${fmtB(i.free)} free${i.free<1073741824?' — space is running low':''}${i.persistent?'':' · Rudolf OS is not installed, so games added now are gone after shutdown'}`}catch(e){q('.elfoot').textContent=''}}draw()};
+   try{const i=await lxApi('games/info');q('.elfoot').textContent=`Game library: ${fmtB(i.used)} used · ${fmtB(i.free)} free${i.free<1073741824?' — space is running low':''}${i.persistent?'':' · Rudolf OS is not installed, so games added now are gone after shutdown'}${emuMoveText(i)}`;
+     /* (1.6.4 Part 20, item 1) the shared library moving into the account's home: shown until it is done */
+     clearTimeout(W.mvT);if(i.move&&i.move.state=='moving')W.mvT=setTimeout(()=>{if(wins.includes(W))refresh()},5000)}catch(e){q('.elfoot').textContent=''}}draw()};
  W.refresh=refresh;
  W.body.querySelector('.eltabs').onclick=e=>{const t=e.target.dataset&&e.target.dataset.t;if(t){tab=t;svj('bd95emutab',t);draw()}};
  q('.elq').oninput=draw;q('.elopen').onclick=emuPickFile;if(q('.eladd'))q('.eladd').onclick=()=>emuAddGames(refresh);

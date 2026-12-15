@@ -34,6 +34,7 @@
  *   drives home-usage ACCT            (1.6.4 Part 8, item 2) the space ACCT's three folders take (its files, websites and
  *                                     fingerprints, in bytes of blocks) and its home folder's key identifier: "BYTES HEX"; no
  *                                     name, no contents, no key: what a new file key needs free, and which key it replaces
+ *   drives home-games ACCT            1.6.4 (Part 20, item 1): the signed-in account's own game library bound again
  *   drives home-store                 rudolfd's start with nobody signed in: the downloads' store bound
  *   drives ext-window ACCT 0|1 URL    1.6.3 (docs/plan-1.6.3.md Part 7 step 3): the signed-in account's Chromium window, where
  *                                     extensions run, with a policy of its own mounted for it alone (drives-home:
@@ -169,8 +170,8 @@ static int acct_ok(const char *a)
    and error go on to it (the key, the answer) */
 static int home_action(const char *op, char **a, int n)
 {
-	const char *sub = !strcmp(op, "home-unlock") ? "unlock" : !strcmp(op, "home-lock") ? "lock" : !strcmp(op, "home-bind") ? "bind" : !strcmp(op, "home-usage") ? "usage" : "store";
-	int want = !strcmp(sub, "unlock") ? 3 : !strcmp(sub, "bind") ? 2 : !strcmp(sub, "lock") || !strcmp(sub, "usage") ? 1 : 0;
+	const char *sub = !strcmp(op, "home-unlock") ? "unlock" : !strcmp(op, "home-lock") ? "lock" : !strcmp(op, "home-bind") ? "bind" : !strcmp(op, "home-usage") ? "usage" : !strcmp(op, "home-games") ? "games" : "store";
+	int want = !strcmp(sub, "unlock") ? 3 : !strcmp(sub, "bind") ? 2 : !strcmp(sub, "lock") || !strcmp(sub, "usage") || !strcmp(sub, "games") ? 1 : 0;
 	if (n != want) return refuse("the wrong arguments for an account's folder", op);
 	if (want) {
 		int ret = 0; if (!strcmp(a[0], "guest") || !strcmp(a[0], "shared")) { printf("bad account\n"); return 100; }   /* (as rudolfd answered: 400, not an attack) */
@@ -654,7 +655,7 @@ int main(int argc, char **argv)
 		execve(path, argv, env); fprintf(stderr, "drives-home could not be started: %s\n", strerror(errno));
 		printf("the account's websites could not be mounted (drives-home did not start)\n"); return 200;
 	}
-	if (!strncmp(op, "home-", 5) && (!strcmp(op, "home-unlock") || !strcmp(op, "home-lock") || !strcmp(op, "home-bind") || !strcmp(op, "home-store") || !strcmp(op, "home-usage"))) { if (sha) return refuse("a checksum for an account's folder", op); return home_action(op, a, n); }
+	if (!strncmp(op, "home-", 5) && (!strcmp(op, "home-unlock") || !strcmp(op, "home-lock") || !strcmp(op, "home-bind") || !strcmp(op, "home-store") || !strcmp(op, "home-usage") || !strcmp(op, "home-games"))) { if (sha) return refuse("a checksum for an account's folder", op); return home_action(op, a, n); }
 	if (!strcmp(op, "vault-unlock") || !strcmp(op, "vault-feature") || !strcmp(op, "vault-prepare")) {
 		if (n || sha) return refuse("arguments for the encrypted folder", op);
 		char path[PATH_MAX]; snprintf(path, sizeof path, "%s/drives-home", ROOTDIR);

@@ -39,9 +39,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('3. playing it hands the file from the library to the Game Boy player', gb.length == 1 && gb[0].n.endsWith('.gbc') && gb[0].s == 'made-up game boy bytes', gb);
   const ctx = await p.evaluate(() => { const t = wins.at(-1).body.querySelector('.eltile'); t.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, clientX: 50, clientY: 50})); const m = document.querySelector('.ctx'); const r = m ? m.innerText : 'no menu'; cmenuClose(); return r });
   ok('4. its menu can delete it from the library (it is a real file now)', /Delete from the library/.test(ctx), ctx);
+  // 1.6.4 Part 20, item 1: whose library it is, and its move into the home, at the foot of the window
+  const ft = await p.evaluate(() => [emuMoveText({own: true}), emuMoveText({own: false}), emuMoveText({own: false, move: {state: 'moving', copied: 50, of: 200}}), emuMoveText({own: false, move: {state: 'failed', why: '90 MB more free space is needed for it'}})]);
+  ok('5. the library says whose it is: in your home; moving there (how far, and you can play meanwhile); why it did not move', /home.s Games folder, yours alone/.test(ft[0]) && ft[1] === '' && /moving into your home: 25%.*play meanwhile/.test(ft[2]) && /90 MB more free space.*next sign-in/.test(ft[3]), ft);
   await p.evaluate(() => emuAddGames()); await wait(1200);
   const add = await p.evaluate(() => ({rows: [...wins.at(-1).body.querySelectorAll('.earow')].map(r => r.innerText.trim()), msg: wins.at(-1).body.querySelector('.msg').innerText}));
-  ok('5. "Add games" lists Game Boy (.gb), Advance (.gba) and ZIP files, not text files', add.rows.length == 3 && add.rows.some(r => /b\.gba/.test(r)) && add.rows.some(r => /c\.gb/.test(r)) && !add.rows.some(r => /readme/.test(r)), add.rows);
-  ok('6. no page errors', !errs.length, errs);
+  ok('6. "Add games" lists Game Boy (.gb), Advance (.gba) and ZIP files, not text files', add.rows.length == 3 && add.rows.some(r => /b\.gba/.test(r)) && add.rows.some(r => /c\.gb/.test(r)) && !add.rows.some(r => /readme/.test(r)), add.rows);
+  ok('7. no page errors', !errs.length, errs);
   await b.close(); srv.close(); console.log(R.filter(Boolean).length + '/' + R.length + ' passed'); process.exit(R.every(Boolean) ? 0 : 1)
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1) });
