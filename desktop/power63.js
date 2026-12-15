@@ -20,7 +20,7 @@ function closeAllAsk(){return new Promise(async res=>{
   if(!ok){try{w.focus&&w.focus()}catch(e){}return res(false)}}
  res(true)})}
 function powerDlgWeb(){const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox' role='dialog' aria-label='Power'><h3>Power</h3><p>What do you want to do?</p><div class='rmrow'><button data-a='poweroff'>⏻ Shut down</button><button data-a='reboot'>↻ Restart</button><button data-a='logoff'>🚪 Sign out</button><button data-a='x'>Cancel</button></div></div>`;
+ o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Power'><h3>Power</h3><p>What do you want to do?</p><div class='rmrow'><button data-a='poweroff'>⏻ Shut down</button><button data-a='reboot'>↻ Restart</button><button data-a='logoff'>🚪 Sign out</button><button data-a='x'>Cancel</button></div></div>`;
  document.body.appendChild(o);o.querySelector('button').focus();
  o.addEventListener('keydown',e=>{if(e.key=='Escape'){e.stopPropagation();o.remove()}});
  o.onclick=async e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;if(a=='x')return o.remove();

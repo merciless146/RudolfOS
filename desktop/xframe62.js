@@ -37,7 +37,7 @@ function xfRect(F){const r=F.W.body.getBoundingClientRect(),k=devicePixelRatio||
 function xfLabel(w){const a=lxAppFor(w);return w.title||(a&&a.name)||w.class||'Linux app'}
 function xfKey(w){const a=lxAppFor(w);return 'xf:'+String(a?a.app:(w.class||w.instance||'app')).toLowerCase()}
 function xfIcon(F,w){const sp=F.W.el.querySelector('.tb>span'),ph=F.W.body.querySelector('.xfpi'),c=String(w.class||'').toLowerCase(),a=lxAppFor(w);
- [sp,ph].forEach(el=>{if(!el)return;if(c=='rudolftor'&&typeof torSvg=='function')el.innerHTML=torSvg(16);else if(c=='rudolforacle')el.textContent='🌐️';else if(a)lxImg(el,a.app,a.icon);else el.textContent='🐧'})}
+ [sp,ph].forEach(el=>{if(!el)return;if(c=='rudolftor'&&typeof torSvg=='function')el.innerHTML=ttUi`${torSvg(16)}`;else if(c=='rudolforacle')el.textContent='🌐️';else if(a)lxImg(el,a.app,a.icon);else el.textContent='🐧'})}
 /* a frame for an app window */
 function xfMake(w){const was=LAUNCHING;let W;LAUNCHING=xfKey(w);
  try{W=win('','🐧',760,520)}finally{LAUNCHING=was}

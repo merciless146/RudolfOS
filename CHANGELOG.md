@@ -14,6 +14,19 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- The page: **Trusted Types, the last of the desktop's own places: Display Properties' screen saver, picture, title bars,
+  taskbar buttons and progress, statue and window tint rows, Game mode, Oracle's find bar, Memory, tooltips, website data and
+  sign-in settings, Tor's onion and bar, Secure Boot, smart cards, Scan, the transfer window, Save and Open's bar and "Replace
+  it?", the Trash's Recovered automatically, the microphone test, voices, USB printers, Windows programs from before and more**
+  (1.6.4 Part 1, item 2; built by Claude in Freebuff's place): `gamemode61`, `gamesleep59`, `grow64`, `home56`, `lean61`,
+  `mictest59`, `misc25`, `netportal63`, `oext25`, `oneapp59`, `oraenc60`, `orafind61`, `orasleep63`, `oratip63`, `pkgbox59`,
+  `power63`, `rest61`, `saver31`, `sb28`, `sc60`, `scan62`, `shell26`, `signin26`, `sndrs60`, `statue58`, `tabs26`, `tbbtn59`,
+  `tbprog61`, `titlebar59`, `tools56`, `tor59`, `tts25`, `usbprint60`, `wallpaper31`, `wineold62`, `wtint163`, `xfer61`,
+  `xframe62` and `xpick63` build their markup with the page's reviewed policies (`desktop/tt64.js`) instead of plain strings:
+  56 places, `htmlsinks.py --tt` 65 → 9 in all. `torSvg` returns a `ttUi` piece; the captive portal's mark on the network icon
+  is put in as SVG nodes (read with `ttParse`); Flash in a saved page is read with `ttParse`. The 9 left are frames of their
+  own (Oracle's pages, the note, reader and saved-page previews, the Markdown Notes .RAPP app): Part 1, item 4. What each shows
+  is unchanged.
 - **Games added to Emu, the Flash player or Quake are in your encrypted home, not the browser's storage (Part 20, item 1,
   step 2).** Their bytes were kept in one browser store for every account, outside every encrypted folder, and a home kept on
   the disk held only a 30-byte reference in their place (what Linux apps, Debian and Wine saw). Now the desktop writes each such

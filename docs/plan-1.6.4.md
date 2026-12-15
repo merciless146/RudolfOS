@@ -191,6 +191,22 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    after it**. `apps25a`'s two places left are inside the Markdown Notes .RAPP app's own page (a frame of its own, item 4):
    they stay. Left after this batch: the files `htmlsinks.py --tt` lists (most in `tor59`, `base_v24.html`, `wineold62`,
    `mictest59`, `home56`, `xpick63`, `tbbtn59`).
+   **Last batch, also Claude's** (track T; branch `tt164-conv-11`): every place left outside a frame of its own, 56 in 39
+   files: Display Properties' rows (`saver31` 4, `wallpaper31`, `titlebar59`, `tbbtn59`, `tbprog61`, `statue58`, `wtint163`),
+   Game mode (`gamemode61`, `gamesleep59`), the Trash's Recovered automatically (`home56` 3), the microphone test
+   (`mictest59` 3), Tor (`tor59` 3, `xframe62`), Windows programs from before (`wineold62` 3), Oracle's find bar, Memory,
+   tooltips, website data and sign-in (`orafind61`, `orasleep63`, `oratip63`, `oraenc60`, `signin26` 2, `shell26`, `tabs26`),
+   Secure Boot (`sb28` 2), smart cards (`sc60`), Scan (`scan62`), transfers (`xfer61`), Save and Open's bar (`xpick63` 2),
+   app permissions (`pkgbox59` 2), USB printers (`usbprint60` 2), the partition's grow row (`grow64` 2), voices (`tts25`),
+   sound styles (`sndrs60`), idle windows (`rest61`), the Power dialog (`power63`), developer tools (`tools56`), the
+   calculator's modes (`misc25`), a closed app window (`oneapp59`), the lean pinned row (`lean61`), the captive portal's mark
+   (`netportal63`: SVG nodes read with `ttParse`, not the icon's markup rewritten) and Flash in a saved page (`oext25`'s two
+   parses, `ttParse`): `htmlsinks.py --tt` **65 left before the batch, 9 after it**. `torSvg` returns a `ttUi` piece; the
+   escaping helpers left unused in `home56` and `signin26` are removed. Each piece's elements and text are the same as before
+   on Chromium (compared before and after, with data holding `< > " ' &`). **The 9 left are all frames of their own** (item 4):
+   `base_v24.html`'s 3 `srcdoc` (Oracle's web frames, the note and saved-page previews), `mem47`, `oracleart60`, `orareader61`
+   and `web46`'s `srcdoc` (a page shown in its own frame) and `apps25a`'s 2 (inside the Markdown Notes .RAPP app's page).
+   Item 2's conversions are finished with this batch; what those 9 get waits for item 4's frame helper, before item 3 enforces.
 
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this

@@ -72,7 +72,7 @@ function otipText(x) {
 function otipDraw(d, x, line) {
   let e = OTIP.el;
   if (!e) { e = OTIP.el = document.createElement('div'); e.className = 'otip'; e.setAttribute('role', 'tooltip'); e.id = 'otip63';
-    e.innerHTML = '<b></b><span class="otipa"></span><span class="otipm"></span>'; document.body.appendChild(e) }
+    e.innerHTML = ttUi`<b></b><span class="otipa"></span><span class="otipm"></span>`; document.body.appendChild(e) }
   const {t, a} = otipText(x);
   e.children[0].textContent = t; e.children[1].textContent = a; e.children[1].hidden = !a; e.children[2].textContent = line;
   e.hidden = false;

@@ -91,8 +91,7 @@ window.wtApply=wtApply;
     alone shifted every row after it a column over) */
  const lab=document.createElement('label');lab.htmlFor='dwtint';lab.textContent='Colour the windows with the accent colour';
  const r=document.createElement('div');r.className='wtrow';
- r.innerHTML=ckH('dwtint','Colour the windows with the accent colour',!!S.wtint)+
-  `<div class='msg wthint'>The window colour is a pastel of the accent colour in the light theme and a deep tint in the dark one; the writing on windows stays as it is. High contrast turns it off. What a document, a spreadsheet, a picture or a website shows is never tinted.</div>`;
+ r.innerHTML=ttUi`${ckH('dwtint','Colour the windows with the accent colour',!!S.wtint)}<div class='msg wthint'>The window colour is a pastel of the accent colour in the light theme and a deep tint in the dark one; the writing on windows stays as it is. High contrast turns it off. What a document, a spreadsheet, a picture or a website shows is never tinted.</div>`;
  (places||box).after(lab,r);
  const q=r.querySelector('#dwtint');q.onchange=e=>liveSet(c,'wtint',e.target.checked);
 },"wtint163.js");})();

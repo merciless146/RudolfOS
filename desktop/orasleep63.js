@@ -46,8 +46,8 @@ if (typeof evOn == 'function') evOn(t => {
 /* Settings › Oracle › Memory */
 function ofreeRow(c) {
   const box = document.createElement('div'); box.className = 'ofreebox';
-  const opt = (v, t) => `<option value='${v}'${ofreeMin() == v ? ' selected' : ''}>${t}</option>`;
-  box.innerHTML = `<h4 class='sh4'>Memory</h4><div class='r2'><label for='ofreesel'>Free tabs you have not looked at for</label><div><select id='ofreesel'>${opt(15, '15 minutes')}${opt(30, '30 minutes')}${opt(60, '1 hour')}${opt(120, '2 hours')}${opt(0, 'Never')}</select>
+  const opt = (v, t) => ttUi`<option value='${v}'${ofreeMin() == v ? ' selected' : ''}>${t}</option>`;
+  box.innerHTML = ttUi`<h4 class='sh4'>Memory</h4><div class='r2'><label for='ofreesel'>Free tabs you have not looked at for</label><div><select id='ofreesel'>${opt(15, '15 minutes')}${opt(30, '30 minutes')}${opt(60, '1 hour')}${opt(120, '2 hours')}${opt(0, 'Never')}</select>
 <div class='msg'>A tab that is not the one shown in its window closes its page after that time and keeps its address (💤 on the tab); choosing it loads it again where it was. Tabs playing sound or video, or holding text you have typed and not sent, are never freed. When memory runs low, the tabs you are not looking at are freed at once (unless this is Never).</div></div></div>`;
   c.appendChild(box);
   /* (kept at once, as the page's other Oracle choices: its Apply is web search's) */

@@ -30,7 +30,7 @@ async function micTestStart(box,devId){micTestStop();const cv=box.querySelector(
  return true}
 function micTestBox(host){
  const box=document.createElement('div');box.className='mtbox';box.style.cssText='margin-top:6px';
- box.innerHTML=`<div class='r2'><label>Microphone</label><div style='display:flex;gap:6px;align-items:center'><select class='mtsel' style='flex:1;min-width:0'><option value=''>Looking…</option></select><button class='mtgo' aria-pressed='false' title='See what the chosen microphone hears'>Test</button></div></div>
+ box.innerHTML=ttUi`<div class='r2'><label>Microphone</label><div style='display:flex;gap:6px;align-items:center'><select class='mtsel' style='flex:1;min-width:0'><option value=''>Looking…</option></select><button class='mtgo' aria-pressed='false' title='See what the chosen microphone hears'>Test</button></div></div>
 <canvas class='mteq' width='360' height='70' style='display:block;width:100%;max-width:360px;height:70px;margin:6px 0 2px;background:#0b1220;border-radius:4px' aria-label='What the microphone hears, by frequency'></canvas>
 <div style='max-width:360px;height:6px;background:#1f2937;border-radius:3px;overflow:hidden'><div class='mtlv' style='height:100%;width:0;background:#22c55e;transition:width .05s'></div></div>
 <div class='msg mtst' style='margin-top:4px'>Press Test and speak: the bars move with what the microphone hears.</div>`;
@@ -40,7 +40,7 @@ function micTestBox(host){
  const stop=()=>{micTestStop();go.textContent='Test';go.setAttribute('aria-pressed','false');st.textContent=MT.peak>=3?'Test stopped: the microphone was heard.':'Test stopped.'};
  go.onclick=()=>running()?stop():start();
  /* the list */
- const fill=async()=>{sel.innerHTML='';
+ const fill=async()=>{sel.replaceChildren();
   if(RD){let r=null;try{r=await rd('audio/mics')}catch(e){}const L=(r&&r.mics)||[];
    if(L.length){L.forEach(m=>{const o=document.createElement('option');o.value=m.name;o.textContent=m.desc||m.name;if(m.default)o.selected=true;sel.appendChild(o)});return}}
   browserIds=true;let ds=[];try{ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind=='audioinput')}catch(e){}
@@ -51,4 +51,4 @@ function micTestBox(host){
   st.textContent='Chosen: '+sel.options[sel.selectedIndex].textContent+(browserIds?'':' (for every app)')+'.';if(was)start()};
  fill();return box}
 if(typeof volPanelS=='function'){volPanelS=__after(volPanelS,function(c,W){try{micTestStop();const h=c.querySelector('.mics');
- if(h)micTestBox(h);else{const d=document.createElement('div');d.innerHTML="<h4 class='sh4'>Microphone</h4>";c.appendChild(d);micTestBox(d)}}catch(e){console.warn('mictest59',e)}},"mictest59.js");}
+ if(h)micTestBox(h);else{const d=document.createElement('div');d.innerHTML=ttUi`<h4 class='sh4'>Microphone</h4>`;c.appendChild(d);micTestBox(d)}}catch(e){console.warn('mictest59',e)}},"mictest59.js");}

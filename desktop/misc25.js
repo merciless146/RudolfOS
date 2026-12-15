@@ -5,7 +5,7 @@ function winFit(W,w,h){const D=$('#desk'),B=$('#bar');if(!D){W.el.style.width=w+
 /* ===== V25 misc: calculator Standard/Scientific modes, OS name beside Start, Command Prompt rename ===== */
 const CALC_STD=['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','±','0','.','='];
 function calcModes(W,cg){if(!W||!cg)return;cg.querySelectorAll('button').forEach(b=>{b.dataset.k=b.textContent});
- const bar=document.createElement('div');bar.className='cmode';bar.setAttribute('role','tablist');bar.innerHTML=`<button data-m='std' role='tab'>Standard</button><button data-m='sci' role='tab'>Scientific</button>`;
+ const bar=document.createElement('div');bar.className='cmode';bar.setAttribute('role','tablist');bar.innerHTML=ttUi`<button data-m='std' role='tab'>Standard</button><button data-m='sci' role='tab'>Scientific</button>`;
  W.body.insertBefore(bar,W.body.firstChild);
  const set=(m,resize)=>{const std=m=='std';W.body.classList.toggle('calc-std',std);bar.querySelectorAll('button').forEach(b=>{const on=b.dataset.m==m;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
   cg.querySelectorAll('button').forEach(b=>{const i=CALC_STD.indexOf(b.dataset.k);b.style.order=std&&i>=0?i:'';b.hidden=std&&i<0});

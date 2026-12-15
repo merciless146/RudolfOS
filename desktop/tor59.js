@@ -18,7 +18,7 @@ const TOR_URL_OK=u=>typeof u=='string'&&u.length<2000&&/^(https?:\/\/|about:|fil
 function torWin(){try{return typeof ONEAPP=='object'&&!!ONEAPP&&ONEAPP.k=='browser'&&ONEAPP.q.get('tor')=='1'}catch(e){return false}}
 const torNative=()=>typeof oaOut=='function'&&oaOut()&&typeof RD!='undefined'&&!!RD&&RD.engine=='native';
 /* the onion: Rudolf OS's own drawing (lavender bulb, the skin's lines, a pointed top, roots) */
-function torSvg(n){n=n||16;return `<svg class='torsvg' viewBox='0 0 24 24' width='${n}' height='${n}' aria-hidden='true' style='display:block'>
+function torSvg(n){n=n||16;return ttUi`<svg class='torsvg' viewBox='0 0 24 24' width='${n}' height='${n}' aria-hidden='true' style='display:block'>
 <path d='M12 2.2c.5 1.7 1.4 2.8 2.7 3.8C17.7 8.3 20.2 11 20.2 14.7c0 4.2-3.7 6.9-8.2 6.9s-8.2-2.7-8.2-6.9C3.8 11 6.3 8.3 9.3 6 10.6 5 11.5 3.9 12 2.2z' fill='#c4b5fd' stroke='#6d28d9' stroke-width='1.2' stroke-linejoin='round'/>
 <path d='M12 6.3c-2.4 2.1-3.4 4.9-3.4 8.1 0 3 1.1 5.5 3.4 7.1M12 6.3c2.4 2.1 3.4 4.9 3.4 8.1 0 3-1.1 5.5-3.4 7.1M12 6.3v15.2' fill='none' stroke='#7c3aed' stroke-width='.9' stroke-linecap='round'/>
 <path d='M10.1 21.6l-.9 1.4M12 21.7v1.5M13.9 21.6l.9 1.4' stroke='#a78bfa' stroke-width='.9' stroke-linecap='round'/></svg>`}
@@ -26,15 +26,15 @@ function torSvg(n){n=n||16;return `<svg class='torsvg' viewBox='0 0 24 24' width
 function oTorBtn(ctx){const b=document.createElement('button');b.className='otor';const on=!!ctx.tor;
  b.title='Browse Oracle with Tor';b.setAttribute('aria-label','Browse Oracle with Tor');b.setAttribute('aria-pressed',on?'true':'false');
  b.style.cssText=`margin-left:auto;display:inline-flex;align-items:center;justify-content:center;padding:0 5px;min-height:20px;border:2px solid ${on?'#fff':'#000'};border-radius:6px;background:${on?'#4c1d95':'transparent'}`;
- b.innerHTML=torSvg(15);b.onclick=()=>{if(ctx.W.torBusy)return;on?torLeave(ctx):torEnter(ctx)};return b}
+ b.innerHTML=ttUi`${torSvg(15)}`;b.onclick=()=>{if(ctx.W.torBusy)return;on?torLeave(ctx):torEnter(ctx)};return b}
 /* the Tor window's own look: its badge beside "Private", with the onion */
-function torDress(W){W.el.classList.add('otorw');const p=W.body.querySelector('.opv');if(p){p.innerHTML=torSvg(13)+'<span>Private · Tor</span>';p.title='This window goes through Tor: sites do not see this computer’s address. It is not Tor Browser’s anonymity.'}}
+function torDress(W){W.el.classList.add('otorw');const p=W.body.querySelector('.opv');if(p){p.innerHTML=ttUi`${torSvg(13)}<span>Private · Tor</span>`;p.title='This window goes through Tor: sites do not see this computer’s address. It is not Tor Browser’s anonymity.'}}
 /* the bar in the window while Tor connects, or when it could not */
 function torBar(W,text,err,cancel){let d=W.body.querySelector('.otorbar');
  if(!text){if(d)d.remove();return}
  if(!d){d=document.createElement('div');d.className='otorbar';d.setAttribute('role','status');const fh=W.body.querySelector('.fh');W.body.insertBefore(d,fh)}
  d.style.cssText=`display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:13px;border-bottom:1px solid #c4b5fd;background:${err?'#fef2f2':'#f5f3ff'};color:${err?'#991b1b':'#3b0764'}`;
- d.innerHTML=torSvg(16)+"<span class='otbt' style='flex:1'></span><button class='otbx'></button>";d.querySelector('.otbt').textContent=text;
+ d.innerHTML=ttUi`${torSvg(16)}<span class='otbt' style='flex:1'></span><button class='otbx'></button>`;d.querySelector('.otbt').textContent=text;
  const x=d.querySelector('.otbx');x.textContent=err?'Close':'Cancel';x.onclick=()=>{if(cancel)cancel();torBar(W,'')}}
 /* the tabs to take along (a new tab's start page as itself) */
 const torUrls=ctx=>{const L=(ctx.urls()||[]).filter(TOR_URL_OK).map(u=>/^about:home/.test(u)?'about:home':u);return L.length?L.slice(0,12):['about:home']};

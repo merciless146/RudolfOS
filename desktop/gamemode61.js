@@ -39,7 +39,7 @@ setInterval(()=>{if(gm61Main()||gm61Svc()||!document.hidden)gm61Poll()},3000);
 /* Settings › System health › Memory › Game mode: the switch, above gamesleep59.js's "free memory for the game" */
 {const _h=healthPanel;healthPanel=function(c,W){const r=_h.apply(this,arguments);try{const g=c.querySelector('.gsl59 > div');if(!g)return r;
  const d=document.createElement('div');d.className='gm61s';
- d.innerHTML=`${ckH('gm61ck','Game mode',S.gamemode!==false)}<div class='msg'>While a game is full screen: the processor runs at full speed (not with battery saver), the desktop's own work waits behind a Linux game, and notifications are held and shown after. Everything goes back as it was when the game leaves full screen or ends. Games that ask for GameMode get the processor's speed only.</div><div class='msg gm61n'></div>`;
+ d.innerHTML=ttUi`${ckH('gm61ck','Game mode',S.gamemode!==false)}<div class='msg'>While a game is full screen: the processor runs at full speed (not with battery saver), the desktop's own work waits behind a Linux game, and notifications are held and shown after. Everything goes back as it was when the game leaves full screen or ends. Games that ask for GameMode get the processor's speed only.</div><div class='msg gm61n'></div>`;
  g.prepend(d);const n=d.querySelector('.gm61n');
  const say=()=>{const s=GM61.st;if(!s){n.textContent='';return}n.textContent=!s.enabled?'Game mode is off.':s.on?`On now${s.throttled?'; the desktop waits behind the game':''}${(s.games||[]).length?'; asked by '+s.games.map(x=>x.name||x.pid).join(', '):''}.`:''};
  say();gm61Poll().then(say);

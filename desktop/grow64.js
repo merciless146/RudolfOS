@@ -91,9 +91,9 @@ async function growOpen(){
 /* the row on the page, read again after a grow */
 async function growPaint(box){
  if(!box||!box.isConnected)return;
- let r=null;try{r=await rd('install/grow-plan')}catch(e){box.innerHTML='';return}
+ let r=null;try{r=await rd('install/grow-plan')}catch(e){box.replaceChildren();return}
  if(!box||!box.isConnected)return;
- const plan=growParse(r&&r.plan||'');box.innerHTML='';
+ const plan=growParse(r&&r.plan||'');box.replaceChildren();
  if(!plan.part){const m=document.createElement('div');m.className='msg grwhy';m.textContent=growWords(r&&r.plan||'')||'Rudolf OS\'s partition could not be read.';box.appendChild(m);return}
  const row=document.createElement('div');row.className='acr gr64r';
  const t=document.createElement('span');t.textContent=`Rudolf OS's partition: ${growGb(plan.part.mib)}`;

@@ -14,7 +14,7 @@ async function sbPrepare(W,redraw){
  let r;try{r=await rdPost('secureboot/prepare')}catch(e){sdlg(W,'Secure Boot',e.message||'The request could not be stored.',[['OK']]);return}
  SBST=null;redraw&&redraw();
  const o=document.createElement('div');o.className='rmodal';
- o.innerHTML=`<div class='rmbox' role='alertdialog' aria-label='Prepare Secure Boot' style='max-width:520px'><h3>🔐 Secure Boot: one more step at the next start</h3>
+ o.innerHTML=ttUi`<div class='rmbox' role='alertdialog' aria-label='Prepare Secure Boot' style='max-width:520px'><h3>🔐 Secure Boot: one more step at the next start</h3>
 <p>When the computer starts again, a blue screen appears (<b>Perform MOK management</b>):</p>
 <ol style='margin:6px 0 10px 18px;padding:0'><li>Press any key within 10 seconds.</li><li>Choose <b>Enroll MOK</b>, then <b>Continue</b>, then <b>Yes</b>.</li><li>Type this one-time password and press Enter:<div class='sbpw' style='font:600 26px monospace;letter-spacing:4px;margin:6px 0'></div></li><li>Choose <b>Reboot</b>.</li></ol>
 <p>Then turn <b>Secure Boot</b> on in the computer's firmware settings (often F2, F10, Del or Esc while it starts). Rudolf OS starts as before, now with Secure Boot.</p>
@@ -26,7 +26,7 @@ async function sbSection(c,W){
  const box=document.createElement('div');box.className='sb28';c.appendChild(box);
  const draw=async force=>{const s=await sbStatus(force);const inf=await rd('info').catch(()=>({}));
   /* 1.2.7: boot files from before Secure Boot (rudolfd info.bootSecure 0): no shim on the drive, so a request would wait for nothing */
-  const old=inf&&inf.bootSecure===0,OLD='This computer started from a disc made before Rudolf OS supported Secure Boot (1.2.2). Its boot files are not signed, so the computer refuses them with Secure Boot on, and the blue key screen never appears. Get new boot files replaces them and keeps your files (1.2.8; it needs the boot image from the Rudolf OS releases). Or make a Rudolf OS USB stick from a downloaded image of 1.2.2 or newer, then prepare Secure Boot from there.';box.innerHTML="<h4 class='sh4'>Secure Boot</h4><p class='msg sbt'></p><div class='rmrow' style='justify-content:flex-start'></div>";
+  const old=inf&&inf.bootSecure===0,OLD='This computer started from a disc made before Rudolf OS supported Secure Boot (1.2.2). Its boot files are not signed, so the computer refuses them with Secure Boot on, and the blue key screen never appears. Get new boot files replaces them and keeps your files (1.2.8; it needs the boot image from the Rudolf OS releases). Or make a Rudolf OS USB stick from a downloaded image of 1.2.2 or newer, then prepare Secure Boot from there.';box.innerHTML=ttUi`<h4 class='sh4'>Secure Boot</h4><p class='msg sbt'></p><div class='rmrow' style='justify-content:flex-start'></div>`;
   const t=box.querySelector('.sbt'),row=box.querySelector('.rmrow'),adm=isAdmin();
   const btn=(l,f,pri)=>{const b=document.createElement('button');b.textContent=l;if(pri)b.className='pri';b.disabled=!adm;b.onclick=f;row.appendChild(b)};
   if(!RD){t.textContent='Secure Boot applies to the installed Rudolf OS (bootable disc or USB drive).';return}

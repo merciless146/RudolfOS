@@ -165,7 +165,7 @@ if (typeof applySet=='function') { const _as=applySet; applySet=function(){ sndF
 if (typeof volPanelS=='function') { const _vf=volPanelS; volPanelS=function(){ sndFill(); return _vf.apply(this,arguments) } }
 /* the Volume Controls page: the count of categories said right, and "Use one style everywhere" */
 if (typeof volPanelS=='function') { volPanelS=__after(volPanelS,function(c,W){try{ const msg=[...c.querySelectorAll('.msg')].find(x=>/sound categories/.test(x.textContent)); if (msg) msg.textContent=msg.textContent.replace(/the \d+ sound categories/,`the ${SNDS.length} sound categories`);
-  const d=document.createElement('div'); d.className='r2 rsall'; d.innerHTML=`<label for='rsall'>Use one style everywhere</label><div><select id='rsall'><option value=''>Choose…</option>${Object.keys(RS_SCHEME).map(x=>`<option>${x}</option>`).join('')}</select> <span class='msg rsallm'></span></div>`;
+  const d=document.createElement('div'); d.className='r2 rsall'; d.innerHTML=ttUi`<label for='rsall'>Use one style everywhere</label><div><select id='rsall'><option value=''>Choose…</option>${Object.keys(RS_SCHEME).map(x=>ttUi`<option>${x}</option>`)}</select> <span class='msg rsallm'></span></div>`;
   const first=c.querySelector('.vr2'); (first?first.parentNode:c).insertBefore(d, first ? first : null);
   d.querySelector('select').onchange=e=>{ const sch=e.target.value; if (!sch) return; let n=0;
    for (const [k] of SNDS) { const want=sch=='Classic'?0:SPRE[k].findIndex(x=>x[0]==(RS_SCHEME[sch][k]||sch)); if (want<0) continue; S.snd[k].p=want; n++;

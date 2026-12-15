@@ -46,9 +46,9 @@ html.tbbon.tbb-retro #bar #tray{box-shadow:inset 1px 1px 0 var(--tbblo),inset -1
 /* Display Properties › Taskbar: Buttons and Button colours, under the taskbar's Style */
 (function(){dispPanelS=__after(dispPanelS,function(c,W){const tg=c.querySelector('.tbgrp');if(!tg||c.querySelector('#dtbbs'))return;
  const l1=document.createElement('label');l1.htmlFor='dtbbs';l1.textContent='Buttons';
- const s1=document.createElement('select');s1.id='dtbbs';s1.innerHTML=TB_STYLES.map(([k,n])=>optH(k,k=='standard'?'Standard (as the taskbar)':n,S.tbbstyle||'standard')).join('');
+ const s1=document.createElement('select');s1.id='dtbbs';s1.innerHTML=ttUi`${TB_STYLES.map(([k,n])=>optH(k,k=='standard'?'Standard (as the taskbar)':n,S.tbbstyle||'standard'))}`;
  const l2=document.createElement('label');l2.textContent='Button colours';
- const d2=document.createElement('div');d2.innerHTML=`<div class='tbbrow'>${ckH('dtbbac','Match the theme colours',!!S.tbbac)} <select id='dtbbacm' aria-label='Which colour'>${ACMODES.map(([k,n])=>optH(k,n,S.tbbacm||'normal')).join('')}</select></div>
+ const d2=document.createElement('div');d2.innerHTML=ttUi`<div class='tbbrow'>${ckH('dtbbac','Match the theme colours',!!S.tbbac)} <select id='dtbbacm' aria-label='Which colour'>${ACMODES.map(([k,n])=>optH(k,n,S.tbbacm||'normal'))}</select></div>
   <div class='msg'>The start button, pinned apps, open windows, workspaces and the tray. Ticked: the accent colour (Normal, its Negative, or Complementary: the colour opposite it on the colour wheel); unticked: each style's own colours.</div>`;
  tg.append(l1,s1,l2,d2);
  const q=s=>d2.querySelector(s),sync=()=>{q('#dtbbacm').disabled=!q('#dtbbac').checked};

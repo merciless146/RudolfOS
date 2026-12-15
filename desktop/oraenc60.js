@@ -33,7 +33,7 @@ let OWE_WK = null;
 function oweRow(c) {
   if (typeof USER == 'undefined' || !USER || USER.r == 'guest' || !USER.id) return;
   const box = document.createElement('div'); box.className = 'owebox';
-  box.innerHTML = "<h4 class='sh4'>Website data</h4><div class='r2'><label>Encryption</label><div><label class='ck'><input type='checkbox' class='owec'> Keep my websites encrypted with my account</label><div class='msg owem'></div><div class='msg owen'></div></div></div>";
+  box.innerHTML = ttUi`<h4 class='sh4'>Website data</h4><div class='r2'><label>Encryption</label><div><label class='ck'><input type='checkbox' class='owec'> Keep my websites encrypted with my account</label><div class='msg owem'></div><div class='msg owen'></div></div></div>`;
   c.appendChild(box);
   const ck = box.querySelector('.owec'), m = box.querySelector('.owem'), n = box.querySelector('.owen'), eng = OWE_ENG();
   const say = (on, st) => {

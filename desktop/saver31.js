@@ -67,9 +67,9 @@ window.__lockDone=()=>{const m=window.__lkBack;window.__lkBack=null;ssBack(m)};
 /* Display Properties › Screen saver */
 (function(){dispPanelS=__after(dispPanelS,function(c,W){const adm=isAdmin();const D=adm?'':' disabled';
  const d=document.createElement('div');d.className='ss31';
- d.innerHTML=`<h4 class='sh4'>Screen saver</h4><div class='r2'><label>Screen saver</label><div>${ckH('sson','On',SYSC.sson)}</div>
-  <label for='ssmin'>Start after</label><select id='ssmin'${D}>${SS_MINS.map(m=>optH(m,m+(m==1?' minute':' minutes')+' without input',SYSC.ssmin)).join('')}</select>
-  <label for='ssst'>Style</label><div><select id='ssst'${D}>${SS_STYLES.map(([k,n])=>optH(k,n,SYSC.ssstyle||'stars')).join('')}</select> <button class='ssprev'>Preview</button><div><canvas class='sspc' width='240' height='135' style='margin-top:6px;border-radius:6px;background:#000;width:240px;height:135px'></canvas></div></div>
+ d.innerHTML=ttUi`<h4 class='sh4'>Screen saver</h4><div class='r2'><label>Screen saver</label><div>${ckH('sson','On',SYSC.sson)}</div>
+  <label for='ssmin'>Start after</label><select id='ssmin'${D}>${SS_MINS.map(m=>optH(m,m+(m==1?' minute':' minutes')+' without input',SYSC.ssmin))}</select>
+  <label for='ssst'>Style</label><div><select id='ssst'${D}>${SS_STYLES.map(([k,n])=>optH(k,n,SYSC.ssstyle||'stars'))}</select> <button class='ssprev'>Preview</button><div><canvas class='sspc' width='240' height='135' style='margin-top:6px;border-radius:6px;background:#000;width:240px;height:135px'></canvas></div></div>
   <label>Options</label><div>${ckH('sstime','Show the time (except with Clock)',SYSC.sstime!==false)}<br>${ckH('sslock','Ask for the password when it ends',SYSC.lockss)}</div></div>
   <div class='msg'>Drawn by the processor, not the graphics card. It does not start while something plays full screen, a game holds the mouse or a video plays${RD?', or while you use a game or a Linux app':''}.${adm?'':' Only administrators can change it.'}</div>`;
  const at=c.querySelector(':scope > .sfoot');if(at)at.before(d);else c.appendChild(d);
@@ -81,5 +81,5 @@ window.__lockDone=()=>{const m=window.__lkBack;window.__lkBack=null;ssBack(m)};
  q('.ssprev').onclick=e=>{e.preventDefault();if(SAVER)return;SAVER=ssRun({preview:true,style:q('#ssst').value})}},"saver31.js");})();
 /* User Settings › Sign-in options keeps Lock; the screen saver's settings are in Display Properties now */
 (function(){usrPanelS=__after(usrPanelS,function(c,W){const s=c.querySelector('#uss');if(!s)return;const l=s.previousElementSibling;
- const n=document.createElement('div');n.className='msg';n.innerHTML=`In <a href='#'>Display Properties › Screen saver</a>.`;s.replaceWith(n);if(l)l.textContent='Screen saver';n.querySelector('a').onclick=e=>{e.preventDefault();W.show('disp')};
+ const n=document.createElement('div');n.className='msg';n.innerHTML=ttUi`In <a href='#'>Display Properties › Screen saver</a>.`;s.replaceWith(n);if(l)l.textContent='Screen saver';n.querySelector('a').onclick=e=>{e.preventDefault();W.show('disp')};
  const k=c.querySelector('#ulk');if(k){const lb=k.closest('label');if(lb)lb.remove()}},"saver31.js");})();
