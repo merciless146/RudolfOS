@@ -936,6 +936,8 @@ static int fsu_never(const struct stat *st);          /* one of the places never
 static int fsu_parent_safe(const char *p);            /* the folder p is in, and every folder above it: none of those places */
 static int fsu_here_safe(const char *p);              /* the folder p itself, and every folder above it: none of those places */
 static void fsu_hash(struct req *r, int f, long long size);
+/* 1.6.4 (Part 20, item 5): the Trash of the home and of each drive (rudolfd-trash.inc) */
+static void fsut_put(struct req *r, const char *path);
 static void fs_do(struct req *r, const char *op)
 {
 	/* 1.6.1: POST fs/copy?from=A&to=B (a file), POST fs/move?from=A&to=B (a file or folder, renamed: on the same drive only;
@@ -1083,6 +1085,7 @@ static void fs_do(struct req *r, const char *op)
 		}
 		sadd(&s, "],\"seen\":%d,\"truncated\":%s}", seen > 2000 ? 2000 : seen, cut ? "true" : "false"); reply_json(r->fd, &s);
 	}
+	else if (!strcmp(op, "trash")) fsut_put(r, path);
 	else if (!strcmp(op, "delete")) {
 		struct stat st;
 		/* (1.6.4 Part 20: a place itself -- a drive, the home, a shared folder -- is never deleted; a link is deleted, never
@@ -5275,6 +5278,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-bring.inc"     /* 1.6.2: Bring your files, the installer's step (plan-1.6.2 Part 27) */
 #include "rudolfd-shares.inc"    /* 1.6.2: network shares in File Explorer (plan-1.6.2 Part 35) */
 #include "rudolfd-fsuser.inc"    /* 1.6.4: File Explorer's requests as the account's own Linux user (plan-1.6.4 Part 20, item 2) */
+#include "rudolfd-trash.inc"     /* 1.6.4: a Trash for the home and every drive (plan-1.6.4 Part 20, item 5) */
 #include "rudolfd-games.inc"     /* 1.6.4: Emu's game library in the account's own home (plan-1.6.4 Part 20, item 1) */
 #include "rudolfd-wineold.inc"   /* 1.6.2: the Windows programs from before 1.5.9, brought into the account (plan-1.6.2 Part 40) */
 #include "rudolfd-format.inc"    /* 1.6.3: Format a USB stick (plan-1.6.3 Part 16) */
@@ -5911,7 +5915,8 @@ static void api(struct req *r)
 		start_job("drive-copy", "/usr/lib/rudolf/drivecopy.sh " RUN "/drivecopy.list"); reply_ok(r->fd, "started"); return;
 	}
 	if (!strncmp(p, "fs/", 3)) {
-		if (strcmp(p + 3, "list") && strcmp(p + 3, "read") && strcmp(p + 3, "search") && strcmp(p + 3, "hash") && !post) { reply_err(r->fd, 400, "use POST"); return; }
+		/* (1.6.4 Part 20: fs/places is read with GET too, as its answer always was meant; item 5: fs/trash's GET only looks) */
+		if (strcmp(p + 3, "list") && strcmp(p + 3, "read") && strcmp(p + 3, "search") && strcmp(p + 3, "hash") && strcmp(p + 3, "places") && strcmp(p + 3, "trash") && strcmp(p + 3, "trash-list") && !post) { reply_err(r->fd, 400, "use POST"); return; }
 		api_fs(r, p + 3); return;
 	}
 	if (!strcmp(p, "display")) {

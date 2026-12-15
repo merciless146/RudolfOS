@@ -14,6 +14,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **A Trash for every drive, in rudolfd (Part 20, item 5; File Explorer's page uses it next).** What is deleted can be put back
+  on a USB stick, an SD card or the Windows partition too, not only on C:\. It is the Trash other Linux desktops use
+  (freedesktop.org's): `~/.local/share/Trash` for your home and `.Trash-UID` at the top of a drive, so what File Explorer
+  deletes a Linux app's file manager can restore, and the other way round. New requests: `fs/trash` (would this go to a Trash, and
+  move it there), `fs/trash-list`, `fs/trash-restore` (its folder made again if it is gone; never over another file) and
+  `fs/trash-empty` (all, one drive's, or one item). A network share, a read-only or full drive, a drive whose top you may not
+  write, and Guest have no Trash: the answer says Delete is final, so the page can ask first. Everything is done as the account's
+  own Linux user, never root; a stick's Trash is never followed through a link, its records cannot name a place off that drive,
+  and a hidden file that a Linux app deleted is counted, never named or restored here, so the Trash is no way to your keys. Also
+  fixed: `fs/places` refused the GET it was made for. Test `trash164_t.sh` 40/40 (ext4 and NTFS; FAT on GitHub's runner).
 - The page: **Trusted Types, pages in frames of their own** (1.6.4 Part 1, item 4; still reported only, nothing is refused yet):
   Oracle's own pages, pages kept on C:, reader mode and the notes in a tab go into their frame through one reviewed function
   (`ttFrame`, `desktop/tt64.js`), which takes only a sandboxed frame with an origin of its own. The scripts of Oracle's Wikipedia,

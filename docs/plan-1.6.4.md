@@ -2455,6 +2455,16 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
 5. **A Trash for every drive (Claude; the page Freebuff's).** As other desktops do (the freedesktop.org Trash): the home's
    `~/.local/share/Trash`, a drive's `.Trash-UID`; Delete moves there, the Trash lists every drive's, Restore puts a file back,
    Empty is final. A network share or a read-only drive has no Trash: Delete says it is final and asks first.
+   **Status (2026-12-15): rudolfd's requests built** (track X, branch `fx164-item5-trash`, `iso/sys/rudolfd-trash.inc`), done by the
+   child that became the account's user: `GET fs/trash?path=` (`"trash":true,"top"`, or `"trash":false,"final":true,"why"`: ask first,
+   then `fs/delete`), `POST fs/trash?path=` (answers `trash`, `name`, `path`, for Undo; without a Trash 409 `"final":true`),
+   `GET fs/trash-list`, `POST fs/trash-restore?trash=&name=[&to=]`, `POST fs/trash-empty[?trash=[&name=]]`. `/home/rudolf`'s shared
+   folders use the home's Trash while they are the home's own. No Trash: a network share, a read-only or full drive, a drive
+   whose top the account may not write, a shared folder that is not the home's, Guest and nobody signed in. A Trash on a drive is
+   used only when it is a real folder of this user's on that drive; an item from a hidden place is counted (`other`), never named or
+   restored, only emptied. Tests `trash164_t.sh` 40/40, `confine161_t.sh` 13f, `fxdrive164_t.sh` 16b. **Left for the page
+   (Freebuff):** Delete on a drive and in This computer, the Trash window with every drive's items beside C:\'s own (the page's
+   record, unchanged), Restore, Empty, and the question where Delete is final.
 6. **Phones and cameras by USB (Claude: rudolfd's request; the page Freebuff's).** MTP and PTP (libmtp, libgphoto2): a drive in
    the sidebar while plugged in, its photos and files copied in and out; the phone's "allow access" asked on the phone. Held
    while the screen is locked (Part 13).

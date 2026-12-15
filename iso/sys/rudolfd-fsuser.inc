@@ -484,7 +484,7 @@ static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 	const char *ps[3] = { NULL, NULL, NULL }; int np = 0;
 	if (!strcmp(op, "copy") || !strcmp(op, "move")) { ps[np++] = qparam(r->query, "from"); ps[np++] = qparam(r->query, "to"); }
 	else ps[np++] = qparam(r->query, "path");
-	int ro = !strcmp(op, "list") || !strcmp(op, "read") || !strcmp(op, "search") || !strcmp(op, "hash") || !strcmp(op, "tree");
+	int ro = !strcmp(op, "list") || !strcmp(op, "read") || !strcmp(op, "search") || !strcmp(op, "hash") || !strcmp(op, "tree") || !strcmp(op, "trash-list");
 	/* another account's folder: an administrator's, read only, as that account's user */
 	char oth[80] = "";
 	for (int i = 0; i < np; i++) { char o[80]; fsu_other_of(ps[i], o, sizeof o); if (*o) { if (*oth && strcmp(oth, o)) { snprintf(why, wn, "one account's folder at a time"); return 403; } snprintf(oth, sizeof oth, "%s", o); } }
@@ -565,6 +565,9 @@ static void fsu_places(struct req *r)
 
 /* fs/...: the request done by a child that is the account's user (fs_do, rudolfd.c); fs/places, POST fs/open?acct=ID&t=ANSWER
    (another account's folder for one window) and POST fs/release?grant=GRANT (that window closed: its permission ended) answered here */
+static void fsut_list(struct req *r);
+static void fsut_restore(struct req *r);
+static void fsut_empty(struct req *r);
 static void api_fs(struct req *r, const char *op)
 {
 	if (!strcmp(op, "places")) { fsu_places(r); return; }
@@ -582,7 +585,12 @@ static void api_fs(struct req *r, const char *op)
 	if (c < 0) { reply_err(r->fd, 500, "could not start"); return; }
 	if (!c) {
 		if (fsu_become()) { reply_err(r->fd, 500, "could not act as the account's own user"); _exit(0); }
-		fs_do(r, op); _exit(0);
+		/* (item 5: the Trash of the home and of each drive, rudolfd-trash.inc; fs/trash itself with the paths, in fs_do) */
+		if (!strcmp(op, "trash-list")) fsut_list(r);
+		else if (!strcmp(op, "trash-restore")) fsut_restore(r);
+		else if (!strcmp(op, "trash-empty")) fsut_empty(r);
+		else fs_do(r, op);
+		_exit(0);
 	}
 	int ws; while (waitpid(c, &ws, 0) < 0 && errno == EINTR) {}
 }
