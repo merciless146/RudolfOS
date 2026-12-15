@@ -871,7 +871,7 @@ async function oaDone(why){if(OA.done)return;OA.done=1;
  setTimeout(()=>oaClosed(''),300)}
 function oaClosed(why){if(document.getElementById('oaclosed'))return;const d=document.createElement('div');d.id='oaclosed';d.setAttribute('role','status');
  const n=APPS[ONEAPP.k]?APPS[ONEAPP.k].name:ONEAPP.k;
- d.innerHTML=`<div style='font-size:20px;font-weight:600'></div><div class='oaw'></div><button>Open again</button>`;
+ d.innerHTML=ttUi`<div style='font-size:20px;font-weight:600'></div><div class='oaw'></div><button>Open again</button>`;
  d.firstChild.textContent=why?n:n+' is closed';d.querySelector('.oaw').textContent=why;
  d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d);document.title=n}
 /* ===== 1.5.9 (plan Part 12, step 2): what the page gives the native shell through rudolfd =====

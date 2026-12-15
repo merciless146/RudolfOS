@@ -146,7 +146,7 @@ async function shellOffer() {
   const go = () => { try { if (typeof fsFlush == 'function') fsFlush() } catch (e) {} ; setTimeout(() => rdPost('shell/switch').catch(() => {}), 600) };
   if (quiet) {
     const o = document.createElement('div'); o.className = 'rmodal'; o.style.zIndex = 2147483000;
-    o.innerHTML = "<div class='rmbox' role='status'><h3 style='margin-top:0'>Real browser tabs are ready</h3><p>Rudolf OS is starting its browser again so websites in Oracle open as real tabs. This takes a few seconds and happens once.</p></div>";
+    o.innerHTML = ttUi`<div class='rmbox' role='status'><h3 style='margin-top:0'>Real browser tabs are ready</h3><p>Rudolf OS is starting its browser again so websites in Oracle open as real tabs. This takes a few seconds and happens once.</p></div>`;
     document.body.appendChild(o); go();
   } else notify('Real browser tabs are ready', 'Oracle can open websites as real tabs, where signing in works. Click to restart the desktop now (your files are saved).', {action: go, toast: 15000});
 }

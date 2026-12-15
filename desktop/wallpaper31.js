@@ -35,9 +35,9 @@ function wpFromComputer(){return new Promise((res,rej)=>{const i=document.create
 (function(){dispPanelS=__after(dispPanelS,function(c,W){const bs=c.querySelector('#bs');if(!bs)return;
  const lab=document.createElement('label');lab.textContent='Picture';const d=document.createElement('div');d.className='wp31';
  bs.after(lab,d);
- const draw=()=>{const on=!!S.wpimg&&S.wpimg==WPID;d.innerHTML=`<div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'>${on?`<span class='wpth' style='width:64px;height:36px;border-radius:4px;border:1px solid var(--bd,#999);background:url("${WPURL}") center/cover'></span><span class='wpn'></span>`:"<span class='msg' style='margin:0'>None</span>"}
-   <button class='wpf'>Choose from my files…</button><button class='wpc'>From this computer…</button>${on?"<button class='wpr'>Remove</button>":''}</div>
-   ${on?`<div style='margin-top:6px'>Position <select class='wpfit'>${WP_FITS.map(([k,n])=>optH(k,n,S.wpfit||'fill')).join('')}</select></div>`:''}<div class='msg wpm' style='margin:4px 0 0'></div>`;
+ const draw=()=>{const on=!!S.wpimg&&S.wpimg==WPID;d.innerHTML=ttUi`<div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'>${on?ttUi`<span class='wpth' style='width:64px;height:36px;border-radius:4px;border:1px solid var(--bd,#999);background:url("${WPURL}") center/cover'></span><span class='wpn'></span>`:ttUi`<span class='msg' style='margin:0'>None</span>`}
+   <button class='wpf'>Choose from my files…</button><button class='wpc'>From this computer…</button>${on?ttUi`<button class='wpr'>Remove</button>`:''}</div>
+   ${on?ttUi`<div style='margin-top:6px'>Position <select class='wpfit'>${WP_FITS.map(([k,n])=>optH(k,n,S.wpfit||'fill'))}</select></div>`:''}<div class='msg wpm' style='margin:4px 0 0'></div>`;
   const n=d.querySelector('.wpn');if(n)n.textContent=S.wpname||'Picture';
   const say=t=>d.querySelector('.wpm').textContent=t;const done=()=>{draw();c.dispatchEvent(new Event('input',{bubbles:true}))};
   d.querySelector('.wpf').onclick=e=>{e.preventDefault();wpFromFiles().then(ok=>ok&&done(),x=>say(x.message))};

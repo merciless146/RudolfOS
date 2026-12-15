@@ -90,7 +90,7 @@ themeApply=__after(themeApply,function(){tbpApply()},'tbprog61.js');
 (function(){dispPanelS=__after(dispPanelS,function(c,W){const tg=c.querySelector('.tbgrp');if(!tg||c.querySelector('#dtbpc'))return;
  const cur=String(S.tbpcol||'green'),custom=!TBP_COLS.some(x=>x[0]==cur)&&cur!='accent';
  const l=document.createElement('label');l.htmlFor='dtbpc';l.textContent='Progress colour';
- const d=document.createElement('div');d.innerHTML=`<div class='tbprow'><select id='dtbpc'>${TBP_COLS.map(([k,n])=>optH(k,k=='green'?n+' (as it comes)':n,custom?'':cur)).join('')}${optH('accent','The accent colour',cur)}${optH('custom','Any colour…',custom?'custom':'')}</select> <input type='color' id='dtbpcc' aria-label='The colour'></div>
+ const d=document.createElement('div');d.innerHTML=ttUi`<div class='tbprow'><select id='dtbpc'>${TBP_COLS.map(([k,n])=>optH(k,k=='green'?n+' (as it comes)':n,custom?'':cur))}${optH('accent','The accent colour',cur)}${optH('custom','Any colour…',custom?'custom':'')}</select> <input type='color' id='dtbpcc' aria-label='The colour'></div>
   <div class='msg'>The fill on a minimized window's taskbar button while it is doing something (a download, a page loading, a copy, an installation).</div>`;
  tg.append(l,d);const s=d.querySelector('#dtbpc'),cc=d.querySelector('#dtbpcc');cc.value=custom?cur.toLowerCase():tbpColour();
  const sync=()=>{cc.hidden=s.value!='custom'};

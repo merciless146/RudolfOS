@@ -29,7 +29,7 @@ function woModeText(s){return s.mode=='beside'?'Your own Wine folder has program
 async function woOffer(from){if(WO62.dlg&&WO62.dlg.isConnected)return;const s=await woGet();
  if(!s||!s.on||(!s.offer&&!s.running)){if(from!='notice')notify('Windows programs','There is nothing from before Rudolf OS 1.5.9 to bring into your account.');return}
  const o=document.createElement('div');o.className='rmodal wo62';WO62.dlg=o;
- o.innerHTML=`<div class='rmbox' role='alertdialog' aria-modal='true' aria-labelledby='wo62t' style='max-width:560px'><h3 id='wo62t'>Windows programs from before</h3>
+ o.innerHTML=ttUi`<div class='rmbox' role='alertdialog' aria-modal='true' aria-labelledby='wo62t' style='max-width:560px'><h3 id='wo62t'>Windows programs from before</h3>
 <p class='wo62a'>Before Rudolf OS 1.5.9 the Windows programs of every account were kept together, in one Wine folder. Since 1.5.9 each account has a Wine folder of its own, so these are not in yours yet:</p>
 <p class='wo62n' style='font-weight:600'></p><p class='wo62m'></p><p class='wo62s'></p><p class='wo62x' style='color:#b91c1c'></p>
 <div class='wo62p' hidden><div style='height:8px;border-radius:4px;background:rgba(128,128,128,.25);overflow:hidden'><div class='wo62b' style='height:100%;width:0;background:#16a34a'></div></div><p class='wo62pt'></p></div>
@@ -67,7 +67,7 @@ async function woFail(id,r){try{await lxAnswer(id,{})}catch(e){}
  const how=st>=128?'it was stopped (signal '+(st-128)+')':st==127?'its program could not be found':'exit status '+st;
  const s=r.wine?await woGet(String(r.dir||'')):null;const offer=s&&s.on&&(s.inOld||(s.offer&&s.count));
  const o=document.createElement('div');o.className='rmodal wo62f';
- o.innerHTML=`<div class='rmbox' role='alertdialog' aria-modal='true' aria-labelledby='wo62ft' style='max-width:600px'><h3 id='wo62ft'></h3><p class='wo62fa'></p>
+ o.innerHTML=ttUi`<div class='rmbox' role='alertdialog' aria-modal='true' aria-labelledby='wo62ft' style='max-width:600px'><h3 id='wo62ft'></h3><p class='wo62fa'></p>
 <pre class='wo62fl' style='white-space:pre-wrap;word-break:break-word;max-height:9em;overflow:auto;font-size:12px;background:rgba(128,128,128,.12);padding:6px;border-radius:4px'></pre>
 <pre class='wo62fd' hidden style='white-space:pre-wrap;word-break:break-word;max-height:12em;overflow:auto;font-size:11px;background:rgba(128,128,128,.12);padding:6px;border-radius:4px;margin-top:6px'></pre>
 <p class='wo62fo'></p><p class='wo62fg' style='font-size:12px;opacity:.75'></p><div class='rmrow'><button class='wo62fc'>Close</button><button class='wo62fb pri' hidden>Bring them in…</button></div></div>`;
@@ -99,7 +99,7 @@ if(typeof debWineCell=='function')debWineCell=__after(debWineCell,function(cell,
  const b=document.createElement('button');b.className='wo62cb';b.textContent=s.running?'Show progress…':'Bring them in…';b.onclick=()=>woOffer('settings');d.appendChild(b);cell.appendChild(d)})},'wineold62.js');
 /* System health: named while it is pending */
 if(typeof hlUsersRow=='function')hlUsersRow=__after(hlUsersRow,function(c){if(!RD)return;woGet().then(s=>{if(!s||!s.on||!(s.pending||s.running)||!c.isConnected||c.querySelector('.wo62h'))return;
- const d=document.createElement('div');d.className='wo62h r2';d.style.marginTop='6px';d.innerHTML="<label>Windows programs from before</label><div class='wo62ht'></div>";
+ const d=document.createElement('div');d.className='wo62h r2';d.style.marginTop='6px';d.innerHTML=ttUi`<label>Windows programs from before</label><div class='wo62ht'></div>`;
  const t=d.querySelector('.wo62ht');t.textContent=s.running?'Being brought into your account: '+woProgress(s.job)+' ':'Not in your account yet: '+(s.count?(s.several?s.count+' program'+(s.count==1?'':'s'):woWhat(s)):'their Start menu entries')+(s.bytes?' ('+woSize(s.bytes)+')':'')+
   ', from before Rudolf OS 1.5.9, when every account shared one Wine folder. Their Start menu entries do not start until they are brought in. ';
  t.style.color='#b45309';const b=document.createElement('button');b.textContent=s.running?'Show progress…':'Bring them in…';b.onclick=()=>woOffer('health');t.appendChild(b);

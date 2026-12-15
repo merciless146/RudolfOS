@@ -15,13 +15,13 @@ function scanStamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.
 async function scanBlob(path){const r=await rd(path,{method:'POST'});return r.blob?await r.blob():null}   /* (rudolfd's scan/ answers POST only: a page's picture, a preview and a save's are read with POST too) */
 function scanApp(o){o=o||{};
  const W=appWin('scan','Scan','📠',920,640);W.body.style.cssText='display:flex;flex-direction:column;background:var(--wbg,#fff);min-height:0';
- W.body.innerHTML=`<div class='scn' style='flex:1;display:flex;min-height:0;gap:8px;padding:8px'>
+ W.body.innerHTML=ttUi`<div class='scn' style='flex:1;display:flex;min-height:0;gap:8px;padding:8px'>
 <div class='scs' style='width:250px;display:flex;flex-direction:column;gap:6px;overflow:auto'>
 <label>Scanner</label><div style='display:flex;gap:4px'><select class='scdev' aria-label='Scanner' style='flex:1;min-width:0'></select><button class='scfind' title='Look for scanners again'>↻</button></div>
 <label>Source</label><select class='scsrc' aria-label='Source'></select>
-<label>Colour</label><select class='scmode' aria-label='Colour'>${SCAN_MODES.map(([k,l])=>`<option value='${k}'>${l}</option>`).join('')}</select>
+<label>Colour</label><select class='scmode' aria-label='Colour'>${SCAN_MODES.map(([k,l])=>ttUi`<option value='${k}'>${l}</option>`)}</select>
 <label>Resolution</label><select class='scres' aria-label='Resolution'></select>
-<label>Area</label><select class='scarea' aria-label='Area'>${SCAN_SIZES.map(s=>`<option value='${s[0]}'>${s[1]}</option>`).join('')}</select>
+<label>Area</label><select class='scarea' aria-label='Area'>${SCAN_SIZES.map(s=>ttUi`<option value='${s[0]}'>${s[1]}</option>`)}</select>
 <div style='display:flex;gap:4px;margin-top:6px'><button class='scprev'>👁 Preview</button><button class='scgo pri' style='flex:1'>📠 Scan</button></div>
 <div class='msg scm' role='status' aria-live='polite' style='min-height:3em'></div>
 </div>

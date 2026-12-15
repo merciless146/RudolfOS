@@ -58,7 +58,8 @@ const NP63_MARK = "<circle cx='19' cy='5' r='4.6' fill='#2563eb'/><path d='M16.6
 if (typeof net31Upd == 'function') { const _u = net31Upd; net31Upd = function () {
   const r = _u.apply(this, arguments); const B = typeof $ == 'function' ? $('#net') : null;
   if (B && NP63.state == 'signin' && typeof N31 != 'undefined' && N31.cur) {
-    const s = B.querySelector('svg'); if (s) { s.innerHTML = s.innerHTML.replace(/<circle cx="19" cy="5"[\s\S]*$/, '') + NP63_MARK }
+    const s = B.querySelector('svg'); if (s) { const o = s.querySelector(':scope > circle[cx="19"][cy="5"]'); if (o) { while (o.nextSibling) o.nextSibling.remove(); o.remove() }
+      s.append(...[...ttParse(`<svg xmlns='http://www.w3.org/2000/svg'>${NP63_MARK}</svg>`, 'image/svg+xml').documentElement.childNodes].map(n => document.importNode(n, true))) }
     B.title = net31Desc(N31.cur).replace(' — connected', ' — connected, the network asks you to sign in'); B.setAttribute('aria-label', B.title); B.dataset.portal = '1';
   } else if (B) delete B.dataset.portal;
   const p = document.querySelector('.np31'); if (p) np63Fill(p);

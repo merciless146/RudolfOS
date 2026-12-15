@@ -54,7 +54,7 @@ function xpickTextOf(p){const d=xpickValue(p);if(!d)return null;return d.text!=n
 function xpickFileOf(p){const d=xpickValue(p);if(!d)return null;return new File([d.bytes||d.text||''],Array.isArray(p)?p.at(-1):'file',{type:d.mime||'text/plain'})}
 /* the question a website's or an app's chooser cannot answer for itself: "Replace it?" */
 function xpickAsk(text){return new Promise(res=>{const o=document.createElement('div');o.className='rmodal';
- o.innerHTML="<div class='rmbox' role='dialog' aria-label='Replace it?' style='max-width:420px'><h3>Replace it?</h3><p class='msg'></p><div class='rmrow'><button class='xpk-no'>Cancel</button><button class='pri xpk-yes'>Replace</button></div></div>";
+ o.innerHTML=ttUi`<div class='rmbox' role='dialog' aria-label='Replace it?' style='max-width:420px'><h3>Replace it?</h3><p class='msg'></p><div class='rmrow'><button class='xpk-no'>Cancel</button><button class='pri xpk-yes'>Replace</button></div></div>`;
  o.querySelector('.msg').textContent=text;document.body.appendChild(o);typeof promptFront=='function'&&promptFront(o);
  const end=v=>{o.remove();res(v)};o.querySelector('.xpk-no').onclick=()=>end(false);o.querySelector('.xpk-yes').onclick=()=>end(true);
  o.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')end(false);else if(e.key=='Enter')end(true)});o.querySelector('.xpk-yes').focus()})}
@@ -70,8 +70,8 @@ function xpickMount(W,o){const mode=o.mode=='save'?'save':'open',save=mode=='sav
  /* (the commands that change files are not offered; a save keeps New folder, as File Explorer's Save as does) */
  const cmd=W.body.querySelector('.xcmd');if(cmd){cmd.hidden=true;cmd.style.display='none'}
  const bar=document.createElement('div');bar.className='xpk';bar.setAttribute('role','group');bar.setAttribute('aria-label',save?'Save':'Open');if(o.pickId!=null)bar.dataset.pick=o.pickId;   /* (its asker's request: a withdrawn request closes only this one) */
- bar.innerHTML=`<div class='xpk-r'><span class='xpk-what' role='status'></span>${save?"<label class='xpk-l xpk-nl'>Name<input class='xpk-nm' spellcheck='false' autocomplete='off'></label>":''}<label class='xpk-l xpk-tl'>Type<select class='xpk-ty'></select></label></div>
- <div class='xpk-r xpk-end'>${save?"<button class='xpk-new' title='New folder here'>📁 New folder</button>":''}<button class='xpk-c'>Cancel</button><button class='pri xpk-ok'></button></div>`;
+ bar.innerHTML=ttUi`<div class='xpk-r'><span class='xpk-what' role='status'></span>${save?ttUi`<label class='xpk-l xpk-nl'>Name<input class='xpk-nm' spellcheck='false' autocomplete='off'></label>`:''}<label class='xpk-l xpk-tl'>Type<select class='xpk-ty'></select></label></div>
+ <div class='xpk-r xpk-end'>${save?ttUi`<button class='xpk-new' title='New folder here'>📁 New folder</button>`:''}<button class='xpk-c'>Cancel</button><button class='pri xpk-ok'></button></div>`;
  const stat=W.body.querySelector('.stat');W.body.insertBefore(bar,stat);
  const q=s=>bar.querySelector(s),ty=q('.xpk-ty'),nm=q('.xpk-nm'),ok=q('.xpk-ok'),what=q('.xpk-what');
  const setMsg=t=>{what.textContent=t||'';what.classList.remove('bad')};

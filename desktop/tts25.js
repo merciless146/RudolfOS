@@ -8,7 +8,6 @@
    the desktop language (a Russian paragraph is read in Russian on an English desktop). */
 const TTS_ESPEAK={en:'en-us',es:'es',pt:'pt-br',fr:'fr-fr',de:'de',ru:'ru',zh:'cmn',ja:'ja',ko:'ko'};
 DEFS.acc.ttsVoice={};if(!AKEYS.includes('ttsVoice'))AKEYS.push('ttsVoice');if(!S.ttsVoice)S.ttsVoice={};if(typeof SC=='object'&&SC&&!SC.ttsVoice)SC.ttsVoice={};
-const ttsEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');
 let TTS_ES_OK=null,TTS_AUDIO=null,TTS_GEN=0;
 function ttsGuess(t,ui){ui=ui||S.lang||'en';const s=String(t).slice(0,400);
  const n=re=>(s.match(re)||[]).length,cy=n(/[Ѐ-ӿ]/g),hg=n(/[가-힯ᄀ-ᇿ]/g),kn=n(/[぀-ヿ]/g),hz=n(/[㐀-鿿]/g),la=n(/[A-Za-zÀ-ÿ]/g);
@@ -59,9 +58,9 @@ if(window.speechSynthesis){speechSynthesis.getVoices();speechSynthesis.addEventL
 function ttsVoiceLabel(l){const e=ttsEngine(l);if(!e)return'none on this computer';if(e.kind=='espeak')return'eSpeak NG (built into Rudolf OS)';return e.voice.name+(e.voice.localService?'':' (online)')}
 function ttsSettingsBox(host){const box=document.createElement('div');box.className='ttsbox';host.appendChild(box);
  const draw=()=>{const cur=S.lang||'en';
-  box.innerHTML=`<div class='msg' style='margin-top:6px'>Voice for each language:</div><table class='ttst'>${LANGS.map(([c,n])=>{const vs=ttsBrowserVoices(c),pick=(S.ttsVoice||{})[c]||'';
-   const opts=vs.length+(RD?1:0)>1?`<select data-l='${c}'>${vs.map(v=>`<option value='${ttsEsc(v.voiceURI)}'${pick==v.voiceURI?' selected':''}>${ttsEsc(v.name)}${v.localService?'':' (online)'}</option>`).join('')}${RD?`<option value='espeak'${pick=='espeak'||!vs.length?' selected':''}>eSpeak NG (built in)</option>`:''}</select>`:`<span>${ttsEsc(ttsVoiceLabel(c))}</span>`;
-   return`<tr${c==cur?" class='cur'":''}><td>${ttsEsc(n)}</td><td>${opts}</td><td><button data-t='${c}' title='Speak a sample in this language'${ttsEngine(c)?'':' disabled'}>▶</button></td></tr>`}).join('')}</table>`;
+  box.innerHTML=ttUi`<div class='msg' style='margin-top:6px'>Voice for each language:</div><table class='ttst'>${LANGS.map(([c,n])=>{const vs=ttsBrowserVoices(c),pick=(S.ttsVoice||{})[c]||'';
+   const opts=vs.length+(RD?1:0)>1?ttUi`<select data-l='${c}'>${vs.map(v=>ttUi`<option value='${v.voiceURI}'${pick==v.voiceURI?' selected':''}>${v.name}${v.localService?'':' (online)'}</option>`)}${RD?ttUi`<option value='espeak'${pick=='espeak'||!vs.length?' selected':''}>eSpeak NG (built in)</option>`:''}</select>`:ttUi`<span>${ttsVoiceLabel(c)}</span>`;
+   return ttUi`<tr${c==cur?ttUi` class='cur'`:''}><td>${n}</td><td>${opts}</td><td><button data-t='${c}' title='Speak a sample in this language'${ttsEngine(c)?'':' disabled'}>▶</button></td></tr>`})}</table>`;
   box.querySelectorAll('select').forEach(s=>s.onchange=()=>{S.ttsVoice=Object.assign({},S.ttsVoice,{[s.dataset.l]:s.value});if(typeof SC=='object'&&SC)SC.ttsVoice=Object.assign({},S.ttsVoice);persistS();ttsSpeak(TTS_SAMPLE[s.dataset.l],{lang:s.dataset.l})});
   box.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>ttsSpeak(TTS_SAMPLE[b.dataset.t],{lang:b.dataset.t}))};
  draw();if(window.speechSynthesis)speechSynthesis.addEventListener('voiceschanged',()=>box.isConnected&&draw())}

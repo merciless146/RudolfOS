@@ -45,7 +45,7 @@ function rufPage(title,o){const cfg=Object.assign(rufConfig(),{autoplay:oextCfg(
 <div id='p'></div><div id='m'></div>${frameData('ruf-page',{src:rufSources(),cfg,o})}${RUF_MOUNT_X()}${frameJs('ruffle-page')}`}}
 /* a saved web page with Flash content: each local SWF becomes a Ruffle player */
 function rufLocalHtml(p,html){if(!/\.swf|shockwave|futuresplash|d27cdb6e/i.test(html))return null;
- const D=new DOMParser().parseFromString(html,'text/html'),dir=p.slice(0,-1);let n=0;
+ const D=ttParse(html,'text/html'),dir=p.slice(0,-1);let n=0;
  const ref=el=>{if(el.tagName=='EMBED')return el.getAttribute('src');const pm=[...el.querySelectorAll('param')].find(x=>/^(movie|src)$/i.test(x.getAttribute('name')||''));return el.getAttribute('data')||(pm&&pm.getAttribute('value'))};
  [...D.querySelectorAll('object,embed')].forEach(el=>{if(!el.isConnected)return;
   const r=ref(el);if(!r||/^(https?|data|blob):/i.test(r)||!/\.swf(\?|#|$)/i.test(r))return;
@@ -54,7 +54,7 @@ function rufLocalHtml(p,html){if(!/\.swf|shockwave|futuresplash|d27cdb6e/i.test(
   d.style.cssText=`display:inline-block;position:relative;background:#111;width:${/%$/.test(w)?w:parseInt(w)+'px'};height:${/%$/.test(h)?h:parseInt(h)+'px'}`;el.replaceWith(d);n++});
  if(!n)return null;const cfg=Object.assign(rufConfig(),{autoplay:oextCfg().click?'off':'auto',unmuteOverlay:'visible'});
   /* (1.6.3 Part 20, item 3b: the page's script is desktop/frames63/ruffle-local.js, after rufMount; what it plays as data) */
- const X=new DOMParser().parseFromString('<body>'+frameData('ruf-local',{src:rufSources(),cfg})+RUF_MOUNT_X()+frameJs('ruffle-local'),'text/html').body;
+ const X=ttParse('<body>'+frameData('ruf-local',{src:rufSources(),cfg})+RUF_MOUNT_X()+frameJs('ruffle-local'),'text/html').body;
  [...X.childNodes].forEach(n=>(D.body||D.documentElement).appendChild(D.importNode(n,true)));const t=D.querySelector('title');return{title:t?t.textContent:p.at(-1),html:'<!doctype html>'+D.documentElement.outerHTML}}
 /* Oracle asks secPage first for every address */
 {const _sp=secPage;secPage=function(u,doc,lk,esc){

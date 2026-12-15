@@ -161,7 +161,7 @@ function rtRuffle() {
 function rtDialog(W, kind, text, def) {
   return new Promise(res => {
     const o = document.createElement('div'); o.className = 'dlg sdlg'; o.setAttribute('role', 'alertdialog');
-    o.innerHTML = `<div style='max-width:420px'><div class='sdm' style='white-space:pre-wrap;word-break:break-word;max-height:50vh;overflow:auto'></div>${kind == 'prompt' ? "<input class='rtp' style='width:100%;margin-top:10px;box-sizing:border-box'>" : ''}<div style='text-align:right;margin-top:14px;display:flex;gap:6px;justify-content:flex-end'>${kind == 'alert' ? '' : "<button class='rtc'>Cancel</button>"}<button class='rto' style='background:var(--ac);color:#fff'>OK</button></div></div>`;
+    o.innerHTML = ttUi`<div style='max-width:420px'><div class='sdm' style='white-space:pre-wrap;word-break:break-word;max-height:50vh;overflow:auto'></div>${kind == 'prompt' ? ttUi`<input class='rtp' style='width:100%;margin-top:10px;box-sizing:border-box'>` : ''}<div style='text-align:right;margin-top:14px;display:flex;gap:6px;justify-content:flex-end'>${kind == 'alert' ? '' : ttUi`<button class='rtc'>Cancel</button>`}<button class='rto' style='background:var(--ac);color:#fff'>OK</button></div></div>`;
     o.querySelector('.sdm').textContent = text;
     const inp = o.querySelector('.rtp'); if (inp) inp.value = def || '';
     const done = ok => { o.remove(); res({ok, text: inp ? inp.value : ''}) };

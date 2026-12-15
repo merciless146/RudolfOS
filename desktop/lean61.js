@@ -41,7 +41,7 @@ function oaLeanDynGone(){try{if(typeof STS=='object'&&STS.el){petStop();STS.el.r
  try{if(typeof DSV=='object'&&DSV.el){dsStop();DSV.el.remove();DSV.el=DSV.cv=null;DSV.on=false}}catch(e){}}
 if(OA_LEAN){
  {const _ia=iconsApply;iconsApply=function(){return oaLeanIcons.call(this,_ia,...arguments)}}
- pinDraw=function(){PINS.innerHTML=''};
+ pinDraw=function(){PINS.replaceChildren()};
  dynShown=()=>false;oaLeanDynGone();
  {const _c=oaCatalog;oaCatalog=function(){return oaLeanCat(_c,arguments)}}}
 /* (every page of the native desktop that gives the catalogue says so: its signature, once rudolfd has it) */

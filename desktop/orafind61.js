@@ -21,7 +21,7 @@ const ORA_FIND_TABS = new WeakMap();
 function oraFind(c) {
   const W = c.W, T = c.T, q = s => W.body.querySelector(s);
   const bar = document.createElement('div'); bar.className = 'ofind'; bar.hidden = true; bar.setAttribute('role', 'search');
-  bar.innerHTML = "<input class='ofq' spellcheck='false' placeholder='Find in page' aria-label='Find in page'><span class='ofn' aria-live='polite'></span><button class='ofp' title='Previous match (Shift+Enter)' aria-label='Previous match'>▲</button><button class='ofx' title='Next match (Enter)' aria-label='Next match'>▼</button><label class='ofl'><input type='checkbox' class='ofc'> Match case</label><button class='ofz' title='Close (Esc)' aria-label='Close the find bar'>✕</button>";
+  bar.innerHTML = ttUi`<input class='ofq' spellcheck='false' placeholder='Find in page' aria-label='Find in page'><span class='ofn' aria-live='polite'></span><button class='ofp' title='Previous match (Shift+Enter)' aria-label='Previous match'>▲</button><button class='ofx' title='Next match (Enter)' aria-label='Next match'>▼</button><label class='ofl'><input type='checkbox' class='ofc'> Match case</label><button class='ofz' title='Close (Esc)' aria-label='Close the find bar'>✕</button>`;
   const obm = q('.obm'); if (obm) obm.after(bar); else W.body.prepend(bar);
   const inp = bar.querySelector('.ofq'), cnt = bar.querySelector('.ofn'), mc = bar.querySelector('.ofc');
   let ID = 0, tmr = 0;

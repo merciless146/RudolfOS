@@ -11,9 +11,9 @@ function upLine(p){
  if(p.usb=='pdf')return['Reads PDF · ready to print',0];
  if(p.usb=='postscript')return p.ready?['Reads PostScript · ready to print',0]:['Reads PostScript · needs the USB printers extension to print',1];
  return['Needs a driver Rudolf OS does not have (PCL or a maker\'s own language): it cannot print yet',0]}
-async function upSection(box){let L=null;try{L=await rd('print/usb')}catch(e){box.innerHTML='';return}
+async function upSection(box){let L=null;try{L=await rd('print/usb')}catch(e){box.replaceChildren();return}
  if(!box.isConnected)return;const ps=L.printers||[];
- box.innerHTML=`<h4 style='margin:12px 0 4px'>Printers plugged in by USB</h4>`+(ps.length?`<table class='dvt upt' style='width:100%;border-collapse:collapse'></table>`:`<div class='msg'>No USB printer is plugged in. Network printers are found by the print dialog.</div>`);
+ box.innerHTML=ttUi`<h4 style='margin:12px 0 4px'>Printers plugged in by USB</h4>${ps.length?ttUi`<table class='dvt upt' style='width:100%;border-collapse:collapse'></table>`:ttUi`<div class='msg'>No USB printer is plugged in. Network printers are found by the print dialog.</div>`}`;
  const t=box.querySelector('.upt');ps.forEach(p=>{const r=t.insertRow();r.insertCell().textContent=UP_ICON;r.cells[0].style.width='28px';
   const c=r.insertCell(),b=document.createElement('b');b.textContent=p.name||'USB printer';c.appendChild(b);c.appendChild(document.createElement('br'));
   const sm=document.createElement('small'),[line,need]=upLine(p);sm.textContent=line+(p.model&&p.model!=p.name?' · '+p.model:'');if(p.usb=='driver')sm.style.color='#b45309';c.appendChild(sm);

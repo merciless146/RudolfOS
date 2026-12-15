@@ -55,7 +55,7 @@ async function scDodInstall(sd,after){sd=sd||{set textContent(v){}};const cr=awa
   catch(e){notify('DoD certificates',e.message||String(e),{kind:'error',app:'Settings'})}after&&after()}
 function scSection(c){if(typeof RD=='undefined'||!RD)return;
  const box=document.createElement('div');box.className='sc60';c.appendChild(box);
- box.innerHTML=`<h4 class='sh4'>Smart cards</h4><div class='msg scr'>Looking for card readers…</div>
+ box.innerHTML=ttUi`<h4 class='sh4'>Smart cards</h4><div class='msg scr'>Looking for card readers…</div>
  <div class='msg'>Sign in to websites in Oracle with a smart card, such as a DoD Common Access Card (CAC) or a PIV card: when a site asks, Oracle shows the card's certificates, then asks for the card's PIN. Rudolf OS never sees the PIN. A card locks itself after 3 wrong PINs, and only its issuer can unlock it. Not used in Tor windows. With the Lite desktop, open the site in Chromium (Oracle's ☰ menu).</div>
  <div class='r2'><label>DoD certificates</label><div><span class='scd'>…</span><div class='rmrow'><button class='scdi pri'>Install the DoD's certificates</button><button class='scdr'>Remove them</button></div>
  <div class='msg'>Sites such as iPERMS and IPPS-A use the DoD's own certificates, which Oracle does not trust by itself. They are downloaded from the DoD's PKI site and installed only if they come from the DoD's root certificates; trusted for websites only, for every account on this computer. The DoD does not support Linux, so a site may still refuse or behave differently.</div></div>
