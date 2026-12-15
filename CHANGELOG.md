@@ -14,6 +14,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Fixed: **Chromium mode's white screen at start, when the shell fails** (the owner's ThinkPad, 2026-12-14: white until
+  Ctrl+Alt+Backspace). When the shell (Oracle's real tabs around the desktop) failed to start, a plain white Chromium window
+  cleared the display's note that the desktop's window had gone, so the switch to the desktop page waited 90 s instead of ~10;
+  the note is now cleared only by the desktop's own window. And a repair of the shell's copy no longer forgets the remembered
+  failure before the shell has started once: it earns one more try, and the failure is forgotten only when the shell answers,
+  so a start that never got there (switched off at the white screen, or Ctrl+Alt+Backspace) leaves the desktop page for the next
+  start. Nothing is checked less (shellgone164_t.sh).
 - The page: **Trusted Types, the last of the desktop's own places: Display Properties' screen saver, picture, title bars,
   taskbar buttons and progress, statue and window tint rows, Game mode, Oracle's find bar, Memory, tooltips, website data and
   sign-in settings, Tor's onion and bar, Secure Boot, smart cards, Scan, the transfer window, Save and Open's bar and "Replace

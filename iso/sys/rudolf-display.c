@@ -1264,16 +1264,19 @@ static void fit_windows(void)
 	Window apps[MAXWIN]; int napps = 0, fresh = -1;
 	ndlg = 0;
 	/* the desktop first: the RudolfDesktop window, or (older sessions) the first Chromium */
+	Window own_desktop = None;
 	for (unsigned i = 0; i < n; i++) {
 		XWindowAttributes wa;
 		if (!XGetWindowAttributes(dpy, kids[i], &wa) || wa.override_redirect || wa.map_state != IsViewable) continue;
-		if (class_has(kids[i], "rudolfdesktop", NULL)) { desktop = kids[i]; break; }
+		if (class_has(kids[i], "rudolfdesktop", NULL)) { desktop = own_desktop = kids[i]; break; }
 		if (!chromium && !is_web(kids[i]) && class_has(kids[i], "chrom", NULL)) chromium = kids[i];
 	}
 	if (!desktop) desktop = chromium;
-	/* 1.6.3 (Part 2): the desktop's window is back: the session's note that it had gone is cleared */
+	/* 1.6.3 (Part 2): the desktop's window is back: the session's note that it had gone is cleared. 1.6.4 (the owner's ThinkPad,
+	   2026-12-14): only by the desktop's own window (RudolfDesktop), never by another Chromium window taken for it above: when the
+	   shell failed, a plain white Chromium window cleared the note at once, and the session waited its full 90 s on a white screen */
 	static int gone_noted;
-	if (desktop && gone_noted) { unlink("/run/rudolf/desktop-window-gone"); gone_noted = 0; }
+	if (own_desktop && gone_noted) { unlink("/run/rudolf/desktop-window-gone"); gone_noted = 0; }
 	/* XQueryTree lists children bottom to top */
 	for (unsigned i = 0; i < n; i++) {
 		XWindowAttributes wa;
