@@ -23,6 +23,19 @@ Summary: Security hardening: every check run each week and before each beta, a p
   WordPro's fallback print frame, which the page's build had put back to the document's HTML uncleaned (cleaned again).
   `htmlsinks.py --tt` 9 → 0: nothing is left to convert, and it now reads the frames' scripts and the page's build too. What each
   page shows is unchanged.
+- **Emu's game library is in your encrypted home, yours alone (Part 20, item 1's last step).** It was one folder for every
+  account, `/home/rudolf/Games`, outside every encrypted folder: each account and Guest could read, change and delete the
+  others' games and saves. Now it is your home's **Games** folder (`~/Games` for Linux apps, Debian and Wine), under your
+  account's key, bound over the old path while you are signed in, so Emu, File Explorer's "Games (Emu library)" and the
+  Nintendo 64 and Dreamcast emulators open it as before. The shared library is copied into each account's home once, in the
+  background after its first sign-in (you can play meanwhile; Emu's window says how far it is): each file copied by the
+  account's own Linux user, never root, read back and compared, and the switch only when all of it is there; a file of your own
+  with the same name stays, the library's beside it. Stopped, or without room for the copy, nothing changes and it is tried
+  again at the next sign-in. "Add games" runs as the account's user too. The old shared library is deleted 7 days after the last
+  account has moved, except what was added to it later (Guest still uses it). **And `C:\`'s old shared record**, from which every
+  account took its own `C:\`, is emptied in the same way: once every account has had its own for 7 days, it goes back to what a
+  new computer starts with. Tests `gamesfold164_t.sh` 28/28 (a real encrypted ext4 drive, also through the root helpers),
+  `vault164_t.js` 28/28.
 - Fixed: **Chromium mode's white screen at start, when the shell fails** (the owner's ThinkPad, 2026-12-14: white until
   Ctrl+Alt+Backspace). When the shell (Oracle's real tabs around the desktop) failed to start, a plain white Chromium window
   cleared the display's note that the desktop's window had gone, so the switch to the desktop page waited 90 s instead of ~10;

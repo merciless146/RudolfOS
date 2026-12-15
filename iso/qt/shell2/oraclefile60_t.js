@@ -58,6 +58,11 @@ const CALL = '<!doctype html><title>Call test</title><body style="font:16px Aria
   let fr = null;   // (the frame is asked for and then waited for to be laid out: a loaded runner is slower than a fixed sleep)
   for (let i = 0; i < 60 && !fr; i++) { try { const h = await p.evaluateHandle(() => [...wins.filter(w => w.body && w.body.querySelector('.otabs')).pop().body.querySelectorAll('.fh iframe')].find(f => f.style.display == 'block')); fr = await h.asElement().contentFrame() } catch (e) { fr = null } if (!fr) await p.waitForTimeout(250) }
   if (fr) { const end = Date.now() + 15000; while (Date.now() < end) { const h = await shown(); if (h && h.h > 0) break; await p.waitForTimeout(250) } }
+  // (for about 0.2 s after a window opens, the desktop icon behind it is still what a click there reaches, in Rudolf's Chromium 159: the
+  // click went to the icon, 2026-12-15. So: until the link's own place belongs to the page's frame, at most 5 s)
+  if (fr) { const end = Date.now() + 5000; let on = false; while (!on && Date.now() < end) { try { const c = await (await fr.waitForSelector('#c', {timeout: 5000})).boundingBox();
+    on = await p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return !!e && e.tagName == 'IFRAME' }, [c.x + c.width / 2, c.y + c.height / 2]) } catch (e) {} if (!on) await p.waitForTimeout(50) }
+    if (!on) console.log('(the link is still covered by something else after 5 s)') }
   if (fr) await fr.click('#c', {timeout: 5000}).catch(e => console.log('(the link could not be clicked: ' + e.message.split('\n')[0] + ')'));
   let dlg = null;   // (the question follows the click: waited for, not a pass; the same check is made once below)
   for (let i = 0; i < 40 && !dlg; i++) { dlg = await p.evaluate(() => { const d = document.querySelector('.rmodal [aria-label="Call a phone number"]'); return d ? d.innerText.slice(0, 400) : null }); if (!dlg) await p.waitForTimeout(250) }

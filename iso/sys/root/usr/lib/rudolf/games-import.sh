@@ -7,12 +7,16 @@
 # disc when it says it is a GD-ROM, a PlayStation one otherwise; a .bin is a Genesis game when it says SEGA where its
 # header is (a disc's track otherwise, which comes with its .cue); BIOS files (scph*.bin) go in PS1/BIOS;
 # skipping games that are already there. Run by rudolfd as a background job.   GPL-2.0-or-later.
+# 1.6.4 (docs/plan-1.6.4.md Part 20, item 1): the library is the signed-in account's own ~/Games (bound there by rudolfd), and this
+# runs as the account's user, so what it writes is the account's; as root only for the shared library (an account not moved yet).
 #   games-import.sh LIST-FILE      (one source path per line, from /media/... or the shared folders)
 export PATH=${GAMES_TEST_PATH:+$GAMES_TEST_PATH:}/usr/sbin:/usr/bin:/sbin:/bin
 # test hooks (iso/qt/host/gamesimport_t.sh): GAMES_DIR, GAMES_TMP, GAMES_TEST_SRC (one more allowed place), GAMES_TEST_PATH
 G=${GAMES_DIR:-/home/rudolf/Games}; L=$1
 for s in GB SNES DS MD PS1; do mkdir -p $G/$s/Saves $G/$s/States; done; mkdir -p $G/N64 $G/DC $G/PS1/BIOS
-chown -R 1000:1000 $G 2>/dev/null
+# (the shared library's owner, only as root; a file already the desktop user's keeps its change time: rudolfd-games.inc)
+own() { [ "$(id -u)" = 0 ] || return 0; chown -R 1000:1000 "$1"; }
+[ "$(id -u)" != 0 ] || find $G ! -user 1000 ! -type l -exec chown -h 1000:1000 {} + 2>/dev/null
 N=$(grep -c . "$L"); i=0; added=0; skipped=0; T=${GAMES_TMP:-/run/rudolf/games-unzip}
 sys_of() {   # name, file
 	case "$(echo "$1" | tr A-Z a-z)" in *.gb|*.gbc|*.gba) echo GB;; *.sfc|*.smc) echo SNES;; *.nds) echo DS;; *.z64|*.n64|*.v64) echo N64;; *.cdi) echo DC;;
@@ -43,7 +47,7 @@ EOF
 	[ "$(df -Pk $G | awk 'NR==2{print $4}')" -gt $(( SZ / 1024 + 102400 )) ] || { echo "skip $2: not enough free space"; skipped=$((skipped+1)); return; }
 	rm -rf "$D.part"; mkdir -p "$D.part" && cp "$1" "$D.part/$2" || { rm -rf "$D.part"; echo "skip $2: copy failed"; skipped=$((skipped+1)); return; }
 	echo "$T0" | while IFS= read -r t; do cp "$src/$t" "$D.part/$t" || exit 1; done || { rm -rf "$D.part"; echo "skip $2: copy failed"; skipped=$((skipped+1)); return; }
-	rm -rf "$D"; mv "$D.part" "$D" && chown -R 1000:1000 "$D" && { echo "added $Y/$b/$2"; added=$((added+1)); }
+	rm -rf "$D"; mv "$D.part" "$D" && own "$D" && { echo "added $Y/$b/$2"; added=$((added+1)); }
 }
 place() {   # file, name
 	case "$(echo "$2" | tr A-Z a-z)" in *.gdi|*.cue) place_gdi "$1" "$2"; return;; esac
@@ -53,7 +57,7 @@ place() {   # file, name
 	SUM=$(sha256sum "$1" | cut -d' ' -f1)
 	for e in $G/$S/*; do [ -f "$e" ] && [ "$(stat -c %s "$e")" = "$SZ" ] && [ "$(sha256sum "$e" | cut -d' ' -f1)" = "$SUM" ] && { echo "skip $2: same game as $(basename "$e")"; skipped=$((skipped+1)); return; }; done
 	[ "$(df -Pk $G | awk 'NR==2{print $4}')" -gt $(( SZ / 1024 + 102400 )) ] || { echo "skip $2: not enough free space"; skipped=$((skipped+1)); return; }
-	cp "$1" "$D.part" && mv "$D.part" "$D" && chown 1000:1000 "$D" && { echo "added $S/$2"; added=$((added+1)); } || { rm -f "$D.part"; echo "skip $2: copy failed"; skipped=$((skipped+1)); }
+	cp "$1" "$D.part" && mv "$D.part" "$D" && own "$D" && { echo "added $S/$2"; added=$((added+1)); } || { rm -f "$D.part"; echo "skip $2: copy failed"; skipped=$((skipped+1)); }
 }
 while IFS= read -r src || [ -n "$src" ]; do
 	[ -n "$src" ] || continue; i=$((i+1)); n=$(basename "$src")
@@ -75,5 +79,5 @@ while IFS= read -r src || [ -n "$src" ]; do
 	*) place "$src" "$n" ;;
 	esac
 done < "$L"
-rm -f "$L"
+rm -f "$L" 2>/dev/null
 echo "done $added added, $skipped skipped"

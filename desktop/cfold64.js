@@ -90,6 +90,21 @@ async function cfMove(a){const acct=uid(),q='acct='+encodeURIComponent(acct),hom
   return false}finally{CF.moving=0}}
 /* a copy of the tree's folders that shares the files' strings (as oneapp59.js's oaCopy) */
 function oaCopyCF(v){if(isDir(v)){const o={};for(const k of Object.keys(v))o[k]=oaCopyCF(v[k]);return o}return v}
+/* C:\'s shared record emptied (Part 20 item 1's last step): once every account (Guest aside) has its own C:\ in its home, the last
+   of them for 7 days (as an account's old record: home56.js HD_KEEP, so an update that goes back still finds it), and each has been
+   looked at by the vault's pass since its move (vault64.js "vdone:", so its games are in its home or pinned): back to what a new
+   computer starts with (base_v24.html defaults), for the sign-in screen, Guest's copy and accounts made later. From the main page
+   only. An account whose files are not on the disk still uses the record: then nothing happens. The games only it named
+   are then deleted by the vault's clean-up. true when it was emptied now */
+async function cfEmpty(){if(cfApp()||!CF.on||CF.guest||CF.moving||!CF.sys||!USER||!Array.isArray(ACCTS))return false;
+ const all=ACCTS.filter(a=>a&&a.r!='guest').map(a=>rvAcctId(a)==uid()?USER:a);if(!all.length||!all.includes(USER))return false;
+ let last=0;for(const a of all){if(!a.disk||!a.cfold)return false;last=Math.max(last,a.cfold)}
+ if(Date.now()-last<HD_KEEP)return false;
+ if((await rvGet('sav','cfempty'))>last)return false;   /* (done since: what the sign-in screen makes there is its own) */
+ for(const a of all)if(!((await rvGet('sav',RVK.done+rvAcctId(a)))>a.cfold))return false;
+ const C=CF.sys;if(!CF.on||!C)return false;const fresh=JSON.parse(JSON.stringify(defaults['C:'])),old={};for(const k of Object.keys(C))if(k!='USERS')old[k]=C[k];
+ const n=cfList(old,'').filter(x=>!x.d).length;for(const k of Object.keys(old))delete C[k];Object.assign(C,fresh);fsSave();await rvPut('sav','cfempty',Date.now());
+ cfLog(`C:\\'s old shared record was emptied (${n} files): every account has had its own C:\\ in its home for 7 days`);return true}
 const cfApp=()=>typeof ONEAPP!='undefined'&&!!ONEAPP;
 {const _hl=homeLoad;homeLoad=async function(){const r=await _hl.apply(this,arguments);
  try{cfDetach();const a=USER;

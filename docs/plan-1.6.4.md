@@ -2398,9 +2398,22 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
    every entry the page did not see, so a game in a locked home lost its bytes) deletes only once every account has signed in on
    this version (`vdone:`), never what C:\'s shared record names, what a home's reference text still names (`vpin:ACCOUNT:ID`,
    written before such a text) or an entry less than a day old. Test `vault164_t.js` 21/21.
-   **Still to do in item 1:** Games joins the account's folders (Emu's shared library, `shared_path`), and the shared record
-   emptied once every account has moved (its "rudolfrom:" entries are then the store's last: the clean-up deletes them once
-   nothing names them).
+   **Step 3 built, the last (2026-12-15, track X, branch `fx164-item1-games`, `iso/sys/rudolfd-games.inc`): Emu's library into the
+   home, and `C:\`'s shared record emptied.** Emu's library is the home's **Games** folder (`/persist/accounts/ID/Games`,
+   `~/Games`), bound over `/home/rudolf/Games` at sign-in as Documents is, so every path kept stays right. The shared library is
+   copied into each account's home once, in the background after a sign-in (from the drives helper's `drives-home`), by a child
+   that is the account's user: into a hidden `.games-fold`, each file written out, read back and compared (SHA-256), again until
+   nothing is new; then moved into `~/Games` (the account's own file of a name stays, the library's beside it as "NAME (Emu
+   library).EXT"), the account noted (`/persist/etc/rudolf/games-fold`), the folder bound, and what was saved meanwhile brought
+   over. Resumable; a sign-out stops it first; without room (the library's size and 256 MB) nothing changes and Emu and System health
+   say why. `games/info` and `games/import` act as the account's user (they were root in a folder every account writes to);
+   `drives home-games` binds the folder again when it was renamed or deleted. Guest, nobody and an account not moved yet use the
+   shared library. Nothing in it is deleted until every account has moved, then 7 days later, and never what came after (by change
+   time). `C:\`'s shared record goes back to a new computer's `C:\` (`cfEmpty`, `cfold64.js`) once every account has had its own for 7
+   days and was looked at by the vault's pass since; the vault's clean-up then deletes the games only it named. Tests
+   `gamesfold164_t.sh` 28/28 (also `GF_VIA=helper`), `vault164_t.js` 28/28, `emugb_t.js` 7/7. **Item 1 is done.**
+   Found, older than this: the desktop's shared "meta" record (created and changed times) names every account's file paths, outside
+   the encrypted folders: a follow-up of its own.
 2. **"This computer", read as the account's own user (Claude).** rudolfd's file requests act as the signed-in account's Linux
    user (a helper started as that user, or `setfsuid` per request; never root), so each file's permissions decide: the account's
    home read and write; the system's folders (/usr, /etc, /opt) and Debian's read only; drives and shares as now. **Never,
