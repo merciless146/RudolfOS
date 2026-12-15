@@ -61,6 +61,7 @@ ok "2. not enough room: the shared library stays the library (not bound, nothing
 ok "3. ...said in System health, with when it is tried again" "$(hl | grep 'could not be moved into the account uAnn1' | grep -q 'tried again at the next sign-in' && echo 1)" "$(hl | tail -3)"
 ok "4. ...and nothing half-done in ~/Games: Ann's own files only" "$([ "$(find $R/uAnn1/Games -type f | wc -l)" = 2 ] && echo 1)" "$(find $R/uAnn1/Games)"
 t "POST home/lock?acct=uAnn1" >/dev/null; rm /persist/fill; sync
+t "POST home/unlock?acct=uAnn1 <$T/k1" >/dev/null; cp -p $S/SNES/made-up.sfc $T/l.sfc; cat $T/l.sfc > $S/SNES/made-up.sfc; touch -d '2024-05-06 07:08:09' $S/SNES/made-up.sfc; echo "Ann's own" > $R/uAnn1/Games/SNES/made-up.sfc   # (both files of that name written this very moment: CI, 2026-12-15, hers was lost)
 o=$(in_ uAnn1 1; t WAIT); A=$R/uAnn1/Games
 ok "5. room again: the library moved at the next sign-in, marked, bound over /home/rudolf/Games" "$(grep -q '^uAnn1 41001 [0-9]*$' $L && bound uAnn1 && echo 1)" "$o $(cat $L 2>&1) $(hl | tail -3)"
 ok "6. ...every file in ~/Games as it was (bytes), the hidden one and the one only the desktop's user could read too" "$(sed '/SNES.made-up.sfc$/d' $T/lib.sums > $T/l2 && (cd $A && sha256sum --quiet -c $T/l2) && echo 1)" "$(cd $A && sha256sum -c $T/l2 2>&1 | grep -v OK)"
@@ -80,9 +81,9 @@ ok "12. games added: into her library, done as her user (a link planted there to
 rm $A/GB $A/N64.evil; t "GET games/info" >/dev/null; o=$(t "POST games/import <$T/games"); i=0; while [ ! -e /run/rudolf/job.status ] && [ $i -lt 60 ]; do nap 0.2; i=$((i+1)); done
 ok "13. ...one in a ZIP too (unpacked in her own folder, nothing left of it)" "$(cmp -s "$T/in zip.gbc" "$A/GB/in zip.gbc" && [ ! -e $A/.unzip ] && echo 1)" "$(cat /run/rudolf/job.log)"
 nap 3; echo save-2 > $S/SNES/Saves/made-up.sav; echo other > $S/SNES/late.srm; echo bob-2 > $S/DS/States/bob.st1
-mv $A/SNES/Saves/made-up.sav $A/x; mv $A/x $A/SNES/Saves/made-up.sav   # (as the move has just put it there: its change time is now)
-o=$(t "LATE uAnn1")
-ok "14. what was saved in the shared library while it moved is brought over at the end: over the copy just made, a new file, and beside a file of hers that is older" "$(hs "$o" 'LATE 0 late=3' && [ "$(cat $A/SNES/Saves/made-up.sav)" = save-2 ] && [ "$(cat $A/SNES/late.srm)" = other ] && [ "$(cat $A/DS/States/bob.st1)" = bob-state ] && [ "$(cat "$A/DS/States/bob (Emu library).st1")" = bob-2 ] && echo 1)" "$o $(ls -la $A/SNES/Saves $A/DS/States)"
+touch $A/DS/States/bob.st1   # (hers, saved this very moment: it must stay)
+o=$(t "LATE uAnn1 SNES/Saves/made-up.sav")   # (the save: as the move put it there)
+ok "14. what was saved in the shared library while it moved is brought over at the end: over the copy just made, a new file, and beside a file of hers, even one saved that moment" "$(hs "$o" 'LATE 0 late=3' && [ "$(cat $A/SNES/Saves/made-up.sav)" = save-2 ] && [ "$(cat $A/SNES/late.srm)" = other ] && [ "$(cat $A/DS/States/bob.st1)" = bob-state ] && [ "$(cat "$A/DS/States/bob (Emu library).st1")" = bob-2 ] && echo 1)" "$o $(ls -la $A/SNES/Saves $A/DS/States)"
 mv $R/uAnn1/Games $R/uAnn1/OldGames; o=$(t "GET games/info")
 ok "15. her Games folder renamed while signed in: a new one is the library (never the shared one in its place)" "$(hs "$o" '"own":true' && bound uAnn1 && [ -d $R/uAnn1/Games/SNES ] && [ ! -e $R/uAnn1/Games/SNES/stick.sfc ] && echo 1)" "$o"
 rm -rf $R/uAnn1/Games; ln -s /etc $R/uAnn1/Games; o=$(t "GET games/info" "POST games/import <$T/games")

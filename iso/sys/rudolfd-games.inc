@@ -35,6 +35,9 @@
 #define GF_ROOM (256LL << 20)
 #endif
 #define GF_DEEP 32
+#ifndef RENAME_EXCHANGE
+#define RENAME_EXCHANGE 2
+#endif
 #ifndef RENAME_NOREPLACE
 #define RENAME_NOREPLACE 1
 #endif
@@ -111,7 +114,15 @@ static int gf_fix_cb(int d, const char *n, const char *rel, const struct stat *s
 }
 
 /* ---- what the copying child and the one that waits for it share */
-typedef struct { int n, total, late, beside; long long b, of; char err[200]; } gf_sh;
+/* (put: each file the move put in ~/Games under its own name, as it was then: the only ones the last step may replace) */
+#define GF_PUT 200000
+typedef struct { ino_t i; struct timespec m; } gf_put;
+typedef struct { int n, total, late, beside, nput; long long b, of; char err[200]; gf_put put[GF_PUT]; } gf_sh;
+static int gf_was_put(const gf_sh *s, const struct stat *st)
+{
+	for (int i = 0; i < s->nput; i++) if (s->put[i].i == st->st_ino && s->put[i].m.tv_sec == st->st_mtim.tv_sec && s->put[i].m.tv_nsec == st->st_mtim.tv_nsec) return 1;
+	return 0;
+}
 typedef struct { int src, home, st, games; gf_sh *s; int copied; time_t t0; long long need; } gf_ctx;
 static int gf_fail(gf_ctx *c, const char *rel, const char *what)
 {
@@ -211,20 +222,28 @@ static int gf_prune_cb(int d, const char *n, const char *rel, const struct stat 
 	int f = gf_open_in(c->src, rel); if (f >= 0) close(f); else if (errno == ENOENT) unlinkat(d, n, 0);
 	return 0;
 }
-/* a file of the stage to its place in ~/Games: beside the account's own of that name when they differ */
-static int gf_place(gf_ctx *c, int d, const char *n, const char *rel, int over)
+/* a file of the stage to its place in ~/Games: beside the account's own of that name when they differ. LATE (the last step): in the
+   place of the copy the move itself put there, and only of that one, not changed since: the two exchanged, and what came out looked
+   at, so a file of the account's own saved at that moment is put back, never lost */
+static int gf_place(gf_ctx *c, int d, const char *n, const char *rel, int late)
 {
 	char last[256]; int pf = home_parent(c->games, rel, last, sizeof last, 1);
 	if (pf < 0) return errno == ENOTDIR || errno == ELOOP ? gf_fail(c, rel, "has no place in your Games folder: something else has its folder's name") : gf_fail_errno(c, rel);
 	int r = 0;
-	if (over) { if (renameat(d, n, pf, last)) r = gf_fail_errno(c, rel); close(pf); return r; }
+	if (late && !syscall(SYS_renameat2, d, n, pf, last, RENAME_EXCHANGE)) {
+		struct stat o;
+		if (!fstatat(d, n, &o, AT_SYMLINK_NOFOLLOW) && S_ISREG(o.st_mode) && gf_was_put(c->s, &o)) { unlinkat(d, n, 0); close(pf); return 0; }
+		if (syscall(SYS_renameat2, d, n, pf, last, RENAME_EXCHANGE)) { r = gf_fail_errno(c, rel); close(pf); return r; }
+	}
 	for (int i = 0; i < 100; i++) {
 		char to[256]; const char *dot = strrchr(last, '.'); int bl = dot && dot != last ? (int)(dot - last) : (int)strlen(last);
 		if (!i) snprintf(to, sizeof to, "%s", last);
 		else { char ad[40]; if (i == 1) snprintf(ad, sizeof ad, " (Emu library)"); else snprintf(ad, sizeof ad, " (Emu library %d)", i);
 			int room = 255 - (int)strlen(ad) - (int)strlen(last + bl); if (bl > room) bl = room;
 			if (bl < 1 || snprintf(to, sizeof to, "%.*s%s%s", bl, last, ad, strrchr(last, '.') && strrchr(last, '.') != last ? strrchr(last, '.') : "") >= (int)sizeof to) { r = gf_fail(c, rel, "has a name too long to keep beside your own"); break; } }
-		if (!syscall(SYS_renameat2, d, n, pf, to, RENAME_NOREPLACE)) { if (i) c->s->beside++; break; }
+		if (!syscall(SYS_renameat2, d, n, pf, to, RENAME_NOREPLACE)) {
+			struct stat o; if (i) c->s->beside++; else if (!late && c->s->nput < GF_PUT && !fstatat(pf, to, &o, AT_SYMLINK_NOFOLLOW)) { c->s->put[c->s->nput].i = o.st_ino; c->s->put[c->s->nput++].m = o.st_mtim; }
+			break; }
 		if (errno != EEXIST) { r = gf_fail_errno(c, rel); break; }
 		int x = openat(d, n, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC), y = openat(pf, to, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC); struct stat ys;
 		int same = x >= 0 && y >= 0 && !fstat(y, &ys) && S_ISREG(ys.st_mode) && gf_same(x, y);
@@ -244,14 +263,13 @@ static int gf_merge_cb(int d, const char *n, const char *rel, const struct stat 
 	return gf_place(c, d, n, rel, 0);
 }
 /* (after the bind) a file saved in the shared library since the last pass began: over the copy the move made, never over a file of
-   the account's own (a renamed copy's change time is the move's) */
+   the account's own (gf_place) */
 static int gf_late_cb(int d, const char *n, const char *rel, const struct stat *st, void *a)
 {
 	gf_ctx *c = a; char l[256]; if (!S_ISREG(st->st_mode) || st->st_ctim.tv_sec < c->t0 - 2 || gf_merged(c, d, n, rel)) return 0;
 	if (gf_copy(c, d, n, rel)) return 1;
-	int over = 1, g = gf_open_in(c->games, rel); struct stat gs; if (g >= 0) { over = !fstat(g, &gs) && gs.st_ctim.tv_sec >= c->t0 - 2; close(g); }
 	int pf = home_parent(c->st, rel, l, sizeof l, 0); if (pf < 0) return 0;
-	struct stat x; int r = fstatat(pf, l, &x, AT_SYMLINK_NOFOLLOW) ? 0 : gf_place(c, pf, l, rel, over); close(pf); if (!r) c->s->late++; return r;
+	struct stat x; int r = fstatat(pf, l, &x, AT_SYMLINK_NOFOLLOW) ? 0 : gf_place(c, pf, l, rel, 1); close(pf); if (!r) c->s->late++; return r;
 }
 /* in the child: the account's user, for good (as fsu_become), low priority, ended with the one that waits for it */
 static int gf_become(unsigned uid, pid_t parent)
@@ -404,7 +422,7 @@ static pid_t gf_fork(const char *acct, int src, gf_sh *s, time_t *t0, int late)
 }
 static void gf_move(const char *acct, int src)
 {
-	struct { gf_sh s; time_t t0; } *m = mmap(NULL, sizeof *m, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0); if (m == MAP_FAILED) return;
+	struct { gf_sh s; time_t t0; } *m = mmap(NULL, sizeof *m, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0); if (m == MAP_FAILED) return;
 	time_t t = time(NULL); gf_walk(src, gf_fix_cb, NULL);
 	pid_t c = gf_fork(acct, src, &m->s, &m->t0, 0);
 	if (c < 0 || gf_wait(c, &m->s) || *m->s.err) {
