@@ -2564,7 +2564,7 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    the code, not changed here:** the same list lacks `lpac`, `lpacm`, `lpbr`, `wtint` and `aur`/`aurm`, which the shell also reads, so on Native the
    transitions' colour and light, "Colour the windows with the accent colour" and the moving northern lights follow
    Settings only while they are previewed; and Native has no battery saver check for its transitions (the page does).
-   **Status (2026-12-15): built** (branch `speed164`; `.github/workflows/trspd164-check.yml`:
+   **Status (2026-12-15): built** (PR #1323, branch `speed164`; `.github/workflows/trspd164-check.yml`:
    iso/qt/shell2/trspd164_t.js 21/21 in Chromium, iso/qt/webkit/trspd164_ci.py 17/17 on Lite, iso/qt/native/trspd164_t.js
    9/9 and settings_t.sh trspd-checklist 6/6 on Native against Chromium). Waiting: the owner's merge and checklist.
 
