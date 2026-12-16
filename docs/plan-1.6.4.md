@@ -105,7 +105,7 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
 3. **Enforced** in Chromium (`require-trusted-types-for 'script'` in the page's policy) once every file is converted and the whole
    page-test suite reports nothing; a test that an `innerHTML` with a plain string is refused. (Written when Lite and Native were taken
    to have no Trusted Types, with `htmlsinks.py` their check; see below.) A new unconverted sink fails `deadcheck.py` on every engine.
-   **Built** (2026-12-15, track C's scheduled task; branch `tt164-enforce`): `CSP_TT` is part of the page's one enforced policy,
+   **Built** (2026-12-15, track C's scheduled task; PR #1322, branch `tt164-enforce`): `CSP_TT` is part of the page's one enforced policy,
    in rudolfd's header and in the page's own `<meta>` (`csphash.py`), so the web edition has it too; the report-only header is
    gone, and what is refused still reaches `tt-reports.log`. `allow-duplicates` stays absent.
    **Found: WebKitGTK does have Trusted Types** (2.52.6, checked by asking it), so Lite and Native refuse a plain string as Chromium does.
