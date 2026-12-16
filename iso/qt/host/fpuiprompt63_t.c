@@ -41,10 +41,20 @@ static int admin_post(const char *n, const char *p)
 	g_string_append(b, "\",\"why\":\"the test\"}");
 	int c = rui_post("/api/desktop/admin", b->str, NULL, 0); g_string_free(b, TRUE); return c;
 }
+/* (looked for until it is there, not once at a fixed moment: on a busy runner the stand-in's answer came after the one look,
+   2026-12-16; never seen before the right finger answers: a failure, said in cred) */
+static int LEFT; static char LAST[400];
+static int left_look(void)
+{
+	const char *t = fline(); if (*t) snprintf(LAST, sizeof LAST, "%s", t);
+	if (strstr(t, "not recognised: try again (4 tries left)")) LEFT = 1;
+	return LEFT;
+}
 static void cred(const char *n, const char *p, void *d)
 {
 	(void)d;
 	if (!strcmp(PHASE, "finger")) {
+		ok("a finger not recognised: said with the tries left, the reader asked again", LEFT, LAST);
 		char want[80]; snprintf(want, sizeof want, "fp:%s", getenv("FPUI_TICKET") ? getenv("FPUI_TICKET") : "");
 		ok("the finger answered the prompt: a finger's one-time answer where the password goes", p && !strcmp(p, want), p ? p : "(none)");
 		ok("...and in the account signed in's own name", n && !strcmp(n, "Ann"), n ? n : "(none)");
@@ -59,7 +69,7 @@ static void cred(const char *n, const char *p, void *d)
 }
 static gboolean show_prompt(gpointer d) { (void)d; rui_elevate_cred(W, "Change another account's password", cred, NULL); return G_SOURCE_REMOVE; }
 static gboolean check_offer(gpointer d) { (void)d; ok("the prompt offers the reader", strstr(fline(), "Or Ann puts a finger on the reader.") != NULL, fline()); return G_SOURCE_REMOVE; }
-static gboolean check_left(gpointer d) { (void)d; ok("a finger not recognised: said with the tries left, the reader asked again", strstr(fline(), "not recognised: try again (4 tries left)") != NULL, fline()); return G_SOURCE_REMOVE; }
+static gboolean check_left(gpointer d) { (void)d; return left_look() ? G_SOURCE_REMOVE : G_SOURCE_CONTINUE; }
 static gboolean type_password(gpointer d)
 {
 	(void)d; GtkWidget *b = rui_dialog_box(), *e = b ? find_entry(b) : NULL;
@@ -74,7 +84,7 @@ int main(int argc, char **argv)
 	W = rui_window("fpuiprompt", "Administrator permission", 640, 420);
 	gtk_widget_show_all(W->win);
 	g_timeout_add(300, show_prompt, NULL);
-	if (!strcmp(PHASE, "finger")) { g_timeout_add(700, check_offer, NULL); g_timeout_add(1800, check_left, NULL); }
+	if (!strcmp(PHASE, "finger")) { g_timeout_add(700, check_offer, NULL); g_timeout_add(50, check_left, NULL); }
 	else if (!strcmp(PHASE, "password")) g_timeout_add(900, type_password, NULL);
 	else { printf("usage: fpuiprompt63_t finger|password\n"); return 2; }
 	g_timeout_add(20000, too_long, NULL);
