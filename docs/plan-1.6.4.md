@@ -151,7 +151,7 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    release, after which the approval is dropped. Tests: a refused place listed once; an approval only through the administrator prompt (refused
    to a page script, to a non-administrator, and to Guest); the approved place passes and every other still refused; the list read
    only from rudolfd; an approval for a place the new release converted dropped at its first start; no pop-up at a refusal.
-   **Built** (2026-12-16, track C's scheduled task; branch `tt164-approve`), on the three engines:
+   **Built** (2026-12-16, track C's scheduled task; PR #1327, branch `tt164-approve`), on the three engines:
    - **rudolfd** (`iso/sys/rudolfd-ttplace.inc`): `GET tt/places`, `POST tt/approve?id=`, `POST tt/remove?id=`. A place is a line of the page's
      own files and a column, read by rudolfd there and named by the SHA-256 of that line and its two neighbours, so Settings shows the
      code and not a report's words, and the approval follows the code to its new line in a later release, or finds nothing and is
