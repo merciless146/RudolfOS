@@ -14,6 +14,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Library games hold the mouse on the Chromium desktop (the owner, 2026-12-15: Rifthelm's mouse flight did not hide the
+  pointer, and Flashpoint's battles never held the mouse).** The Chromium desktop runs inside Rudolf OS's shell, which alone may
+  capture the pointer, and until now lent it only to the built-in Quake. A game from the Library now asks through the game kit
+  (its new "lock" and "unlock"), and the desktop has the shell capture the pointer for that game and passes it the movement,
+  the buttons and the wheel. Only in a click or a key, for a game whose window is shown (and made the active one); Esc, the
+  window minimised or hidden, the computer locked or another capture ends it, and the game is told. The game kit 1.7.0
+  (rudolfos-library) stands in for the browser's own pointer capture there, so games need no change. Native and Lite as before.
 - **Transition speed (Settings › Display Properties › Colours and theme; the owner's request).** How fast windows and menus
   open, close, minimize and maximize: **Fast** (as until now, and what everyone has until they choose), **Normal** (0.85 of that
   speed) or **Slow** (0.65 of it). A window opening takes 240, 282 or 369 ms. The same on Chromium, Lite and Native, for every

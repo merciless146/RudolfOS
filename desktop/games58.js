@@ -11,6 +11,8 @@
                                                  one record per package, game and account; up to 6 MB
                                                  (1.6.2: was 256 KB; a game may keep several records)
        lanHost {v} / lanFind / lanStop           1.6.2: the LAN game relay for two-player games (duel62.js)
+       lock / unlock                             1.6.4: the mouse captured for the game (below): only on the Chromium
+                                                 desktop, whose shell holds the capture (the hello says lock: true there)
      and the desktop sends pause / resume (the window minimised or on another workspace, the computer locked, the
      screen saver on) and settings (the theme or Reduce motion changed).
    ===== */
@@ -55,7 +57,7 @@ addEventListener('message',async e=>{const m=e.data;if(!m||m.rudolfGame!==1||typ
  const reply=o=>{try{e.source.postMessage(Object.assign({rudolfGame:1,op:'reply',id:m.id},o),'*')}catch(x){}};
  if(typeof m.game!='string'||!/^[a-z0-9-]{2,40}$/.test(m.game))return reply({ok:false,error:'bad game id'});
  if(!GAME_FRAMES.has(at.f))GAME_FRAMES.set(at.f,{pkg:at.pkg,paused:false});
- if(m.op=='hello')return reply(Object.assign({ok:true,maxSave:GAME_MAX},gameSet()));   /* (1.6.2: maxSave, so the kit knows; older desktops say nothing, and the kit takes 256 KB) */
+ if(m.op=='hello')return reply(Object.assign({ok:true,maxSave:GAME_MAX,lock:gameCanLock()},gameSet()));   /* (1.6.2: maxSave, so the kit knows; older desktops say nothing, and the kit takes 256 KB) */
  /* 1.5.9 (plan 8.2): an outside developer's app keeps saves only when the person allowed it (pkgbox59.js) */
  if((m.op=='load'||m.op=='save')&&at.f.dataset.dev=='1'&&!(at.f.dataset.grants||'').split(' ').includes('saves'))return reply({ok:false,error:'saves were not allowed for this app'});
  if(m.op=='load'){let v;try{v=await kvGet(gameKey(at.pkg,m.game))}catch(x){}
@@ -68,7 +70,43 @@ addEventListener('message',async e=>{const m=e.data;if(!m||m.rudolfGame!==1||typ
   return}
  /* 1.6.2 (docs/plan-1.6.2.md Part 30): a two-player game on the home network (duel62.js) */
  if(/^lan(Host|Find|Stop)$/.test(m.op)&&typeof gameLanOp=='function')return gameLanOp(m,at,reply);
+ if(m.op=='lock')return reply(await gameLock(at));
+ if(m.op=='unlock'){if(GAME_LOCK&&GAME_LOCK.f===at.f)gameUnlock();return reply({ok:true})}
  reply({ok:false,error:'unknown op'})});
+/* ---------- the mouse captured for a game (1.6.4; the owner, 2026-12-15: Rifthelm's mouse flight did not hide the pointer, and
+   Flashpoint's battles never held the mouse, on the Chromium desktop). The desktop runs in a frame of the shell, which alone may
+   capture the pointer (shell26.js shellLock, as for Quake): a game's own requestPointerLock is refused there. So the game kit
+   asks with "lock", and the desktop has the shell capture it for the asking game, then sends that frame the movement, the
+   buttons and the wheel ({op:'mouse', k:'move'|'button'|'wheel'}) and the end of the capture ({op:'lockchange', locked}); the
+   kit stands in for requestPointerLock and makes the events (gamekit.js). Only on the Chromium desktop (the hello says so); only
+   while a person's click or key is fresh, for a game whose window is shown (and is made the active one); Esc (Chromium's), the
+   window hidden, minimised or closed, the computer locked, or another capture (Quake's) ends it, and the game is told. ===== */
+let GAME_LOCK=null;   /* {f, h}: the frame the shell captures the pointer for, and the handlers given to shellLock */
+const gameCanLock=()=>!!(typeof SHELL!='undefined'&&SHELL&&typeof shellLock=='function');
+const gamePost=(f,o)=>{try{f.contentWindow.postMessage(Object.assign({rudolfGame:1},o),'*')}catch(e){}};
+function gameShown(f,act){if(!f.isConnected||!f.offsetParent||f.clientWidth<2)return false;const w=f.closest('.win');return !act||!w||w.classList.contains('act')}
+async function gameLock(at){
+ if(!gameCanLock())return {ok:false,error:'not here'};
+ const act=navigator.userActivation;if(act&&!act.isActive)return {ok:false,error:'no click'};
+ if(document.hidden||window.LOCKED||(typeof SAVER!='undefined'&&SAVER)||!gameShown(at.f))return {ok:false,error:'not shown'};
+ /* (a click inside a frame doesn't reach the window's own pointerdown: the game's window is made the active one here) */
+ const wel=at.f.closest('.win'),W=wel&&typeof wins!='undefined'&&wins.find(o=>o.el===wel);if(W&&!wel.classList.contains('act'))W.focus();
+ if(GAME_LOCK&&GAME_LOCK.f===at.f&&SHELL_PTR===GAME_LOCK.h)return {ok:true};
+ if(GAME_LOCK)gameLockEnd();
+ const f=at.f,h={move:(dx,dy)=>gamePost(f,{op:'mouse',k:'move',dx,dy}),button:(b,d)=>gamePost(f,{op:'mouse',k:'button',b,down:!!d}),
+  wheel:dy=>gamePost(f,{op:'mouse',k:'wheel',dy}),change:l=>{if(!l&&GAME_LOCK&&GAME_LOCK.h===h){GAME_LOCK=null;gamePost(f,{op:'lockchange',locked:false})}}};
+ GAME_LOCK={f,h};
+ const ok=await shellLock(h);
+ if(!ok&&GAME_LOCK&&GAME_LOCK.h===h)GAME_LOCK=null;
+ return ok?{ok:true}:{ok:false,error:'refused'}}
+/* the game no longer has it: told so (the shell's capture is left to whoever holds it now) */
+function gameLockEnd(){const g=GAME_LOCK;GAME_LOCK=null;if(g)gamePost(g.f,{op:'lockchange',locked:false})}
+function gameUnlock(){const g=GAME_LOCK;if(!g)return;if(SHELL_PTR===g.h)shellUnlock();gameLockEnd()}
+/* once a tenth of a second: the window hidden or no longer active, or another capture took over (Quake's) */
+setInterval(()=>{const g=GAME_LOCK;if(!g)return;
+ if(typeof SHELL_PTR!='undefined'&&SHELL_PTR!==g.h)return gameLockEnd();
+ if(document.hidden||window.LOCKED||(typeof SAVER!='undefined'&&SAVER)||!gameShown(g.f,true))gameUnlock()},100);
+
 /* pausing: once a second, each game frame's window seen or not */
 function gameTick(){if(!GAME_FRAMES.size)return;const all=!!(document.hidden||window.LOCKED||(typeof SAVER!='undefined'&&SAVER));
  for(const[f,st]of GAME_FRAMES){if(!f.isConnected){GAME_FRAMES.delete(f);continue}
