@@ -5,14 +5,15 @@
 #         Find printers with the firewall (its chains changed), the release's build flags for rudolf-duel and rudolfd
 #   page: qt/shell2/duel62_t.js (the game kit's lanHost, lanFind and lanStop answered by the desktop, with rudolfos-library's
 #         game kit), qt/shell2/duelgame62_t.sh (the Library's own two-page Ember Reach test with its LAN relay swapped for
-#         rudolf-duel), and the Library games' messages and sandbox as before
+#         rudolf-duel), and the Library games' messages and sandbox as before; (1.6.4) qt/shell2/gamelock164_t.js, the mouse
+#         captured for a Library game through the shell
 name: LAN duel check
 on:
   workflow_dispatch:
   pull_request:
     paths: ['iso/sys/rudolf-duel.c', 'iso/sys/rudolfd-duel.inc', 'iso/sys/root/usr/lib/rudolf/firewall', 'iso/sys/rudolf-network.c', 'desktop/duel62.js',
       'desktop/games58.js', 'iso/qt/host/duel162_t.sh', 'iso/qt/host/fixtures/wsduel.py', 'iso/qt/host/fuzz/duel_fuzz.c', 'iso/qt/shell2/duel62_t.js',
-      'iso/qt/shell2/duelgame62_t.sh', '.github/workflows/duel-check.yml']
+      'iso/qt/shell2/duelgame62_t.sh', 'iso/qt/shell2/gamelock164_t.js', 'desktop/shell26.js', '.github/workflows/duel-check.yml']
 permissions: {contents: read}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -54,3 +55,5 @@ jobs:
           ln -s $PWD/library ../rudolfos-library
           node iso/qt/shell2/games58_t.js
           node iso/qt/shell2/pkgbox59_t.js
+      - name: "1.6.4: the mouse captured for a Library game (the game kit's lock, through the shell)"
+        run: RUDOLFOS_LIBRARY=$PWD/library node iso/qt/shell2/gamelock164_t.js
