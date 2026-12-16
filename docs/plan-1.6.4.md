@@ -2487,6 +2487,18 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
 3. **Permissions (Claude; the page Freebuff's).** Properties › Permissions: the owner, the group, read/write/run for each,
    changed when the account may (its own files), and otherwise after an administrator prompt; never on the places item 2
    never shows.
+   **Status (2026-12-16): rudolfd's request built** (track X, branch `fx164-item3-perms`, `iso/sys/rudolfd-fsperm.inc`):
+   `GET fs/perm?path=P[&grant=G]` (mode, owner, group, what the account may do, `"change":"own"|"admin"|"no"` with why, whom it may
+   be given to) and `POST fs/perm?path=P` with `{"mode","group","owner"}`, one of them or more. The account's own files: by the child
+   that became the account's user. Another's or root's file, another owner, a group the account is not in: 403 `"prompt":"admin"`
+   until an administrator's name and password come in the body (any account signed in may have an administrator type them; Guest
+   and nobody change nothing). The child, still the account's user, opens and checks the file and hands rudolfd that open file;
+   root changes it alone, never a path, and never a file with a second name (a hard link). Never changed, with an administrator
+   either: the places item 2 never shows, the read only ones (/usr, /etc, /opt, Debian's, the apps' folders, another account's
+   folder), the folders Rudolf OS sets up itself (the home, the shared folders). No set-user, set-group or sticky bit, never root
+   or a device group. FAT, exFAT, NTFS and network shares: `"perms":false` and why. Tests `fsperm164_t.sh` 27/27,
+   `confine161_t.sh` 13h. **Left for the page (Freebuff):** Properties › Permissions. One file or folder at a time: "apply to
+   everything inside" is not built, nor asked for here.
 4. **Live updates (Claude; the page Freebuff's).** A watch request (inotify, as the signed-in account's user) for the folders
    open in File Explorer and the desktop, so a file saved by a Linux app, Wine or a download appears at once, everywhere; limited
    (the open folders only, a cap on watches), stopped when the window closes.

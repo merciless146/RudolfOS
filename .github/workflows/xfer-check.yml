@@ -5,7 +5,7 @@
 #           (administrator, standard, Guest, nobody; the places never shown; a locked folder: iso/qt/host/fsuser164_t.sh, fssearch_t.sh);
 #           a drive inside the computer after the administrator prompt, drives mounted for the account signed in (fxdrive164_t.sh);
 #           the Trash of the home and of each drive, ext4, FAT and NTFS (1.6.4 Part 20 item 5: trash164_t.sh); the open folders
-#           watched as the account's user (1.6.4 Part 20 item 4: fswatch164_t.sh)
+#           watched as the account's user (1.6.4 Part 20 item 4: fswatch164_t.sh); a file's permissions (item 3: fsperm164_t.sh)
 #   page:   the page in Playwright's Chromium with a stand-in rudolfd (iso/qt/shell2/xdrag161_t.js, and File Explorer's earlier
 #           checks unchanged)
 #   webkit: the same in WebKitGTK (rudolf-webkit, the engine of Lite and Native) with real mouse input (iso/qt/webkit/xdrag61_ci.py)
@@ -17,7 +17,7 @@ on:
   # (1.6.4, docs/checks-cost.md: the built page is this check's input -- its test loads iso/www/index.html -- so a rebuilt page starts it, and here it must)
   pull_request:
     paths: ['desktop/files25.js', 'desktop/xfer61.js', 'desktop/oneapp59.js', 'desktop/dl27.js', 'desktop/drivecopy60.js', 'iso/sys/rudolfd.c', 'iso/www/index.html',
-      'iso/qt/host/fsxfer161_t.sh', 'iso/qt/host/fixtures/fsxfer.c', 'iso/sys/rudolfd-fsuser.inc', 'iso/qt/host/fsuser164_t.sh', 'iso/qt/host/fixtures/fsuserapi.c', 'iso/sys/rudolfd-trash.inc', 'iso/qt/host/trash164_t.sh', 'iso/sys/rudolfd-fswatch.inc', 'iso/qt/host/fswatch164_t.sh', 'iso/qt/host/fssearch_t.sh', 'iso/qt/host/fxdrive164_t.sh', 'iso/qt/host/fixtures/fxdriveapi.c', 'iso/sys/rudolf-drives.c', 'iso/sys/root/usr/lib/rudolf/devplug', 'iso/qt/shell2/xdrag161_t.js', 'iso/qt/webkit/xdrag61_ci.py', '.github/workflows/xfer-check.yml',
+      'iso/qt/host/fsxfer161_t.sh', 'iso/qt/host/fixtures/fsxfer.c', 'iso/sys/rudolfd-fsuser.inc', 'iso/qt/host/fsuser164_t.sh', 'iso/qt/host/fixtures/fsuserapi.c', 'iso/sys/rudolfd-trash.inc', 'iso/qt/host/trash164_t.sh', 'iso/sys/rudolfd-fswatch.inc', 'iso/qt/host/fswatch164_t.sh', 'iso/sys/rudolfd-fsperm.inc', 'iso/qt/host/fsperm164_t.sh', 'iso/qt/host/fssearch_t.sh', 'iso/qt/host/fxdrive164_t.sh', 'iso/qt/host/fixtures/fxdriveapi.c', 'iso/sys/rudolf-drives.c', 'iso/sys/root/usr/lib/rudolf/devplug', 'iso/qt/shell2/xdrag161_t.js', 'iso/qt/webkit/xdrag61_ci.py', '.github/workflows/xfer-check.yml',
       'desktop/deskxfer61.js', 'desktop/shell25.js', 'iso/sys/rudolf-native.c', 'iso/qt/shell2/explorer-desk161_t.js', 'iso/qt/host/xdesk161_t.sh', 'iso/qt/native/explorer-desk161_std.js']
 permissions: {contents: read}
 concurrency:
@@ -41,6 +41,8 @@ jobs:
           sudo sh iso/qt/host/trash164_t.sh
       - name: the open folders watched, as the account's user (1.6.4 Part 20, item 4)
         run: sudo sh iso/qt/host/fswatch164_t.sh
+      - name: a file's permissions, as the account's user or after the administrator prompt (1.6.4 Part 20, item 3)
+        run: sudo env "PATH=$PATH" sh iso/qt/host/fsperm164_t.sh
   page:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
