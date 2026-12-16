@@ -215,6 +215,7 @@ static void fresh_refuse(struct req *r, const fresh_ent *e, const char *m)
 /* 1: answer it; 0: refused (answered here). Called by api() for every request before anything else is done for it. */
 static int fresh_gate(struct req *r, const char *p)
 {
+	fresh_who[0] = 0;   /* (1.6.4, the review of item 5: never an earlier request's administrator: a request that names one, api_tt, sees only its own) */
 	const fresh_ent *e = fresh_entry(r, p); if (!e || (e->who != FR_ALWAYS && !fresh_on())) return 1;
 	if (r->fresh[0]) {
 		int t = fresh_take(r->fresh, e->name); if (!t) return 1;

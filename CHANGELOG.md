@@ -14,6 +14,11 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Security: **one place an administrator approved stays that one place** (a review of Part 1 item 5). In Chromium a script that
+  had got into the page could rewrite the call stack the browser reports (`Error.prepareStackTrace`) and so pass its own HTML
+  in at an approved place's kind of sink from anywhere; the page now fixes that as the browser's before any other code runs,
+  and otherwise counts no approval. And rudolfd no longer carries the administrator one request named into the next.
+  (ttplace164_t.js 21/21, ttplace164_t.sh 25/25.)
 - **An administrator can approve one place the page's HTML check refused (Part 1, item 5; the owner, 2026-12-07: "approve one
   place").** If a release misses a place, Trusted Types refuses it and part of a window is missing until the next release.
   Settings › Security › "Refused by the page's HTML check" now lists each place refused since the computer started, with the

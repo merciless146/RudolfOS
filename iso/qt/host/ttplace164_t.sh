@@ -75,4 +75,6 @@ cp $T/keep $L; o=$(p "tt/remove?id=$ID"); l=$(g tt/places); curl -s -D $T/h5 $U/
 ok "22. removed with nothing asked: the page strict again, the place listed as refused again" "$(has "$o" '[200]')$(no "$(cat $T/h5 $T/p5)" ' default')$(echo "$l" | J 'j.approved.length==0&&j.refused.some(x=>x.id=="'$ID'")?1:0')" "$o $l"
 o=$(curl -s -o /dev/null -w '%{http_code}' $U/api/tt/places)$(curl -s -o /dev/null -w '%{http_code}' -X POST "$U/api/tt/remove?id=$ID")$(g "tt/approve?id=$ID"); ok "23. without the token: refused; approve with GET: refused" "$(has "$o" '403403')$(has "$o" 'POST')" "$o"
 mkdir -p $T/persist/etc/rudolf; for i in $(seq 16); do printf '%064d\t%d\t9\t1\tAnn\tElement innerHTML\t-\t3\tz\n' $i $i; done > $L; G=$(grant tt/approve Ann "$APW"); o=$(p "tt/approve?id=$ID" -H "X-Rudolf-Fresh: $G"); ok "24. at most 16 approvals" "$(has "$o" '[409]')$([ "$(wc -l < $L)" = 16 ] && echo 1 || echo 0)" "$o"
+# (1.6.4, the review of item 5) the administrator a request names is only its own: cleared before every request's gate
+ok "25. an earlier request's administrator never counts for the next (fresh_gate clears it first)" "$(awk '/^static int fresh_gate\(/{p=1} p&&/fresh_who\[0\] = 0;/{print 1; exit} p&&/fresh_entry\(r, p\)/{print 0; exit}' $HERE/../../sys/rudolfd-fresh.inc)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

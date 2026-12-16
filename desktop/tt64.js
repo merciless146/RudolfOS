@@ -79,13 +79,17 @@ const TT=(()=>{
  /* who handed the sink its string: 'FILE:LINE:COLUMN' of the first of the page's code below the policy's own function (the browser's own
     functions between them, insertAdjacentHTML or forEach, passed over), as the refusal's report names it; null for anything else */
  const Err=Error,FR=/^(?:\s*at (?:[^()]*\()?|[^@]*@)(https?:\/\/[^\s()]+):(\d+):(\d+)\)?$/,NAT=/(?:\(<anonymous>\)|@\[native code\])$/;
- function caller(){const st=new Err().stack;if(typeof st!='string')return null;let own=0;
+ function caller(){if(Err.prepareStackTrace!==undefined)return null;const st=new Err().stack;if(typeof st!='string')return null;let own=0;
   for(const l of st.split('\n')){const m=FR.exec(l);if(!m){if(!own||NAT.test(l))continue;return null}
    if(own<2){own++;continue}   /* (this function and the policy's) */
    let u;try{u=new URL(m[1])}catch(e){return null}if(u.origin!==location.origin)return null;
    return(u.pathname=='/'||u.pathname=='/index.html'?'-':u.pathname)+':'+m[2]+':'+m[3]}
   return null}
- if(tt&&pUi&&LET)try{tt.createPolicy('default',{createHTML:(s,type,sink)=>{const k=LET.get(caller());return k!==undefined&&(k=='-'||k===sink)?String(s):null}})}
+ /* (1.6.4, the review of item 5: in Chromium a script could set Error.prepareStackTrace and so write the stack the browser gives, naming an
+    approved place from anywhere; it is fixed as the browser's own here, before any other code runs, so a stack is always the browser's.
+    Where that cannot be done, nothing approved counts) */
+ const STK=(()=>{if(!LET)return 0;try{Object.defineProperty(Err,'prepareStackTrace',{value:undefined,writable:false,configurable:false});return Err.prepareStackTrace===undefined}catch(e){return 0}})();
+ if(tt&&pUi&&LET&&STK)try{tt.createPolicy('default',{createHTML:(s,type,sink)=>{const k=LET.get(caller());return k!==undefined&&(k=='-'||k===sink)?String(s):null}})}
   catch(e){try{console.error('Trusted Types: the approved places could not be used: '+(e&&e.message||e))}catch(x){}}
  /* (the keys only this closure holds: createHTML with any other second argument is refused) */
  function TT_UI(){} function TT_PARSE(){} function TT_MOD(){}

@@ -60,6 +60,16 @@ const LIST = T + '/persist/etc/rudolf/tt-approved', health = () => { try { retur
   ok('15. ...the policy names "default" only now, and the data is out of the page before its code runs', / rudolf-url default(;|$)/.test(csp) && !o.data, csp.slice(-160));
   o = await q(() => { const s = document.createElement('script'); s.type = 'application/json'; s.id = 'rudolfd-tt'; s.append('[["-",1,1,"-"]]'); document.head.prepend(s); const r = ttProbe(); s.remove(); return r });
   ok('16. data a script adds to the page afterwards counts for nothing', !strict(o).length && o.let === 1, o);
+  // (1.6.4, the review of item 5) a script that got into the page writes the call stack itself (Chromium: Error.prepareStackTrace) to
+  // name the approved place from somewhere else: the stack stays the browser's, and its string is refused
+  { const ap = (await places()).approved[0], L = ap.line, C = ap.id.split('-').pop();
+    o = await q(([U, L, C]) => { const r = {}, fake = `Error\n    at a (${U}:1:1)\n    at b (${U}:1:1)\n    at c (${U}:${L}:${C})`;
+      try { Error.prepareStackTrace = () => fake } catch (e) { r.set = e.name }
+      try { Object.defineProperty(Error, 'prepareStackTrace', {value: () => fake}) } catch (e) { r.def = e.name }
+      r.still = Error.prepareStackTrace === undefined;
+      const d = document.createElement('div'); try { d.innerHTML = '<b class="pwn">pwn</b>'; r.w = d.querySelector('.pwn') ? 'went in' : 'empty' } catch (e) { r.w = e.name }
+      r.own = ttProbe().put; return r }, [U.replace(/\/$/, '/'), L, C]);
+    ok('16b. a script that writes the call stack itself (Error.prepareStackTrace) to name the approved place: it cannot, and its string is refused; the place itself still works', o.still && o.def == 'TypeError' && o.w == 'TypeError' && o.own == 'went in', o) }
   // D. the next releases
   use('moved'); await serve(); await load(); o = await q(() => ttProbe()); const l1 = await places();
   ok('17. a release where the same code moved: still approved, at its new line; every other still refused', o.put == 'went in' && !strict(o).length && l1.approved.length == 1 && l1.approved[0].line != PL, [o, l1.approved]);

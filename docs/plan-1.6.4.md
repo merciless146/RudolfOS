@@ -258,6 +258,15 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    `base_v24.html`'s 3 `srcdoc` (Oracle's web frames, the note and saved-page previews), `mem47`, `oracleart60`, `orareader61`
    and `web46`'s `srcdoc` (a page shown in its own frame) and `apps25a`'s 2 (inside the Markdown Notes .RAPP app's page).
    Item 2's conversions are finished with this batch; what those 9 get waits for item 4's frame helper, before item 3 enforces.
+   **Item 5 reviewed (Claude, 2026-12-16, after #1328 was merged).** Sound: the approval is the administrator's every time (FR_ALWAYS),
+   kept by root by the code's hash, only for real lines that write HTML, dropped once converted, and "default" is named only with one.
+   Fixed (branch `ttstack164`): (1) in Chromium a script already in the page could write the call stack itself
+   (`Error.prepareStackTrace`) and so name an approved place from anywhere, letting its own string in at that sink; tt64.js now fixes
+   `prepareStackTrace` as the browser's before any other code runs, and while it cannot, nothing approved counts (`ttplace164_t.js`
+   16b, which the old code fails); (2) rudolfd kept the administrator a request named (`fresh_who`) into the next request, so
+   api_tt's own check added nothing; `fresh_gate` clears it first (`ttplace164_t.sh` 25). Left as they are: the "writes HTML" word
+   list lets most lines through (the administrator reads the code, which Settings shows), and the refusal log's 64 KB can be filled
+   by the desktop's own pages (only the list suffers).
 
 ### Part 2. An extension from a file (gap 2)
 The base is one signed, read-only image and a system part arrives as a signed system extension — which only this
