@@ -373,6 +373,8 @@ async function sysReport(problem) {
     if (c && c.crashes) out.push('== Crashes (Rudolf OS programs since start-up)', ...(c.crashes.length ? c.crashes.map(x => `${x.program}: ${x.kind} in ${x.where || '?'} (${Math.round(x.at / 60)} min after start-up)`) : ['none']), ''); }
   /* 1.5.0: the latest events of the health log (sec50.js) */
   if (RD && typeof hlReportLines == 'function') { const hl = await hlReportLines(50); if (hl.length) out.push('== Health log (latest 50, newest first)', ...hl, '') }
+  /* 1.6.4 (Part 1, item 5): the places the page's HTML check refused, and the approved ones: to be converted in the next release */
+  if (RD && typeof ttpReportLines == 'function') { const tp = await ttpReportLines(); if (tp.length) out.push("== The page's HTML check (Trusted Types)", ...tp, '') }
   if (sys && tmLines(k.messages).length) out.push('== Kernel warnings and errors (latest)', ...tmLines(k.messages).slice(-20), '');
   if (sys && tmLines(sys.session).length) out.push('== Session log (latest)', ...tmLines(sys.session).slice(-15), '');
   /* 1.6.4 (Part 19, item 3): the sound's start and its checks (usr/lib/rudolf/sound's sound.log) */

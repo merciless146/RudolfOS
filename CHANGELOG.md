@@ -14,6 +14,17 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **An administrator can approve one place the page's HTML check refused (Part 1, item 5; the owner, 2026-12-07: "approve one
+  place").** If a release misses a place, Trusted Types refuses it and part of a window is missing until the next release.
+  Settings › Security › "Refused by the page's HTML check" now lists each place refused since the computer started, with the
+  line of Rudolf OS's own code (never what was written), and an administrator can approve that one place; everything else stays
+  refused, and a script's text or address can never be approved. rudolfd checks the administrator's password itself for each
+  approval (also with "Ask again before system changes" off), keeps the list, and gives it to the page as it loads; nothing is
+  ever asked at the moment of a refusal. An approval follows the code into the next release, and is dropped at the first
+  start of the one that puts the place right. It can be removed at any time, and is in the system report. All three engines.
+- **The Chromium desktop's refusal reports reach rudolfd.** The page's policy named two ways to report what it refuses, and
+  over http Chromium then used neither, so `csp-reports.log` and `tt-reports.log` stayed empty there whatever was refused
+  (since 1.6.3). Lite and Native reported as they should.
 - **Live updates, in rudolfd (Part 20, item 4; File Explorer's page uses it next).** A new request, `fs/watch`, tells a window
   what changes in the folders it has open, within a fraction of a second: a file a Linux app, Wine or a download saves, renames
   or deletes, without pressing Refresh. It watches only the open folders (at most 32 at once, and 3 such requests on the

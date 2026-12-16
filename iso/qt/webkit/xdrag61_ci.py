@@ -128,17 +128,21 @@ if checks[0][1]:
     A, B, pic1, pic5, note, pdf = R['A'], R['B'], R['pic1'], R['pic5'], R['note'], R['pdf']
     # 1. the selection box: from the empty space below the rows, up over them
     seen = {}
-    def snap(): time.sleep(0.4); seen.update(st())
+    def snap(): until(lambda: st().get('marq') and len(st().get('sel') or []) >= 3, 5); seen.update(st())
     X('mousemove', A[0] + A[2] - 30, A[1] + A[3] - 30, 'click', '1'); time.sleep(0.5)   # (the window has the pointer and the focus first)
     for attempt in range(2):
         drag(A[0] + A[2] - 30, A[1] + A[3] - 30, pic1[0] + 60, pic1[1] + 4, mid=snap); time.sleep(0.6)
         if seen.get('marq'): break
         print('(the box: tried again: the first press did not reach the page)', json.dumps(seen)); seen.clear()
-    after = st()
+    # (the page tells what is selected every 150 ms, later on a busy computer: waited for, then looked at again 2 s later, past the
+    #  click that ends the box and the 1.5 s the list ignores clicks for: a selection lost then still fails)
+    kept = lambda: len(st().get('sel') or []) >= 5 and not st().get('marq')
+    stays = until(kept, 10); time.sleep(2); stays = stays and kept()
+    if not stays: print('(the selection after the box)', json.dumps({k: st().get(k) for k in ('sel', 'marq')}))
     checks.append(('a box pressed on an empty spot and dragged: drawn, the items it touches selected while dragging (WebKit, real mouse)', seen.get('marq') and len(seen.get('sel') or []) >= 3))
-    checks.append(('...the selection stays after the button is let go, the box gone', len(after.get('sel') or []) >= 5 and not after.get('marq')))
+    checks.append(('...the selection stays after the button is let go, the box gone', stays))
     X('mousemove', A[0] + A[2] - 30, A[1] + A[3] - 30, 'click', '1'); time.sleep(0.6)
-    checks.append(('a plain click on an empty spot clears it', not (st().get('sel') or [])))
+    checks.append(('a plain click on an empty spot clears it', until(lambda: not (st().get('sel') or []), 5)))
     # 2. a file dragged from Downloads into the Games window: moved (checked first)
     X('mousemove', note[0] + 40, note[1] + note[3] // 2, 'click', '1'); time.sleep(0.4)
     drag(note[0] + 40, note[1] + note[3] // 2, B[0] + B[2] // 2, B[1] + B[3] - 40); until(lambda: '/home/rudolf/Games/DC/note.txt' in F and 'NOTE.TXT' not in (st().get('dl') or []), 15); time.sleep(0.8)

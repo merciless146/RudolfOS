@@ -16,6 +16,7 @@
 # plain string on the desktop page; the policies on a page of their own; a WebKit without Trusted Types) and tt164sweep_t (every Settings
 # page and every app opened, nothing refused); lite runs the same steps in rudolf-webkit (tt164_ci.py: WebKitGTK 2.52 enforces them too);
 # host runs ttreport164_t.sh (each place once, never what was written, apart from the rest of the policy's reports).
+# (item 5) one refused place approved by an administrator: host ttplace164_t.sh, wall ttplace164_t.js, lite ttplace164_ci.py, each through rudolfd's own code.
 # (item 4) wall also runs ttframe164_t: frames of their own (ttFrame, frames63/frame-tt.js), and the desktop with Trusted Types enforced.
 # Since item 3d the policy is ENFORCED (rudolfd's Content-Security-Policy and the page's own <meta http-equiv>), and the long runs
 # enforce it too (CSP_ENFORCE=1: the harness sends Content-Security-Policy, still reported), so a test that passes there passes
@@ -31,7 +32,7 @@ on:
     branches: ['p20-*']
     paths: ['iso/qt/csp/**', '.github/workflows/csp-check.yml']
   pull_request:
-    paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-csp.inc', 'desktop/csphash.py', 'desktop/base_v24.html', 'desktop/sanitize59.js', 'desktop/tt64.js', 'iso/systools/htmlsinks.py', 'iso/qt/shell2/tt164_t.js', 'iso/qt/shell2/tt164_steps.js', 'iso/qt/shell2/tt164_check.js', 'iso/qt/shell2/tt164sweep_t.js', 'iso/qt/webkit/tt164_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/qt/shell2/ttframe164_t.js', 'desktop/frames63/**', 'iso/www/lib/pdf.mjs', 'iso/qt/host/ttreport164_t.sh', 'desktop/build19.py', 'iso/qt/shell2/csp163*', 'iso/qt/shell2/sanitize59_t.js', 'iso/qt/host/cspreport163_t.sh', 'iso/qt/host/fixtures/cspapi.c', 'iso/sys/rudolfd-rappnet.inc', 'iso/www/lib/rapp-frame.html', 'desktop/apps25a.js', 'desktop/appnet63.js', 'iso/qt/shell2/rappnet163_t.js', 'iso/qt/host/rappnet163_t.sh', 'iso/qt/host/fixtures/rappnetapi.c', 'iso/sys/rudolfd-saved.inc', 'desktop/savedpage63.js', 'iso/qt/shell2/savedpage163_t.js', 'iso/qt/shell2/orasaved163_t.js', 'iso/qt/host/savedpage163_t.sh', 'iso/qt/host/fixtures/savedapi.c', 'iso/qt/csp/**', '.github/workflows/csp-check.yml']
+    paths: ['iso/sys/rudolfd.c', 'iso/sys/rudolfd-csp.inc', 'iso/sys/rudolfd-ttplace.inc', 'desktop/ttplace64.js', 'iso/qt/host/ttplace164_t.sh', 'iso/qt/host/fixtures/ttplaceapi.c', 'iso/qt/shell2/ttplace164*', 'iso/qt/webkit/ttplace164_ci.py', 'desktop/csphash.py', 'desktop/base_v24.html', 'desktop/sanitize59.js', 'desktop/tt64.js', 'iso/systools/htmlsinks.py', 'iso/qt/shell2/tt164_t.js', 'iso/qt/shell2/tt164_steps.js', 'iso/qt/shell2/tt164_check.js', 'iso/qt/shell2/tt164sweep_t.js', 'iso/qt/webkit/tt164_ci.py', 'iso/qt/webkit/wkpage.py', 'iso/qt/shell2/ttframe164_t.js', 'desktop/frames63/**', 'iso/www/lib/pdf.mjs', 'iso/qt/host/ttreport164_t.sh', 'desktop/build19.py', 'iso/qt/shell2/csp163*', 'iso/qt/shell2/sanitize59_t.js', 'iso/qt/host/cspreport163_t.sh', 'iso/qt/host/fixtures/cspapi.c', 'iso/sys/rudolfd-rappnet.inc', 'iso/www/lib/rapp-frame.html', 'desktop/apps25a.js', 'desktop/appnet63.js', 'iso/qt/shell2/rappnet163_t.js', 'iso/qt/host/rappnet163_t.sh', 'iso/qt/host/fixtures/rappnetapi.c', 'iso/sys/rudolfd-saved.inc', 'desktop/savedpage63.js', 'iso/qt/shell2/savedpage163_t.js', 'iso/qt/shell2/orasaved163_t.js', 'iso/qt/host/savedpage163_t.sh', 'iso/qt/host/fixtures/savedapi.c', 'iso/qt/csp/**', '.github/workflows/csp-check.yml']
 permissions: {contents: read}
 env:
   CSP_ENFORCE: ${{ (github.event_name != 'workflow_dispatch' || inputs.enforce) && '1' || '0' }}
@@ -51,7 +52,7 @@ jobs:
           cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
       - name: The policy's tests (the second wall, and the first alone; Trusted Types' policies; .RAPP apps and the internet; saved web pages)
         run: |
-          r=0; for t in csp163_t.js csp163b_t.js csp163c_t.js csp163d_t.js sanitize59_t.js tt164_t.js tt164sweep_t.js ttframe164_t.js rappnet163_t.js savedpage163_t.js orasaved163_t.js; do
+          r=0; for t in csp163_t.js csp163b_t.js csp163c_t.js csp163d_t.js sanitize59_t.js tt164_t.js tt164sweep_t.js ttframe164_t.js ttplace164_t.js rappnet163_t.js savedpage163_t.js orasaved163_t.js; do
             NODE_PATH=$PWD/node_modules timeout 600 node iso/qt/shell2/$t > $t.log 2>&1 || r=1; echo "$t: $(tail -1 $t.log)"; grep '^FAIL' $t.log || true; done; exit $r
   host:
     runs-on: ubuntu-24.04
@@ -64,6 +65,8 @@ jobs:
         run: sudo sh iso/qt/host/cspreport163_t.sh
       - name: ttreport164_t.sh
         run: sudo sh iso/qt/host/ttreport164_t.sh
+      - name: ttplace164_t.sh
+        run: sh iso/qt/host/ttplace164_t.sh && TTP_CONFINE=1 sh iso/qt/host/ttplace164_t.sh   # (and each request in rudolfd's confinement)
       - name: rappnet163_t.sh
         run: sudo sh iso/qt/host/rappnet163_t.sh
       - name: savedpage163_t.sh
@@ -74,7 +77,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc xvfb x11-utils imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc xvfb x11-utils imagemagick libwebkit2gtk-4.1-dev zlib1g-dev fonts-dejavu-core >/dev/null
       - name: The page
         run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
       - name: "tt164_ci.py: Trusted Types enforced on the Lite desktop, every Settings page and app opened"
@@ -82,6 +85,8 @@ jobs:
           gcc -O2 -Wall -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
           Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
           DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 python3 iso/qt/webkit/tt164_ci.py $RUNNER_TEMP/rudolf-webkit
+      - name: "ttplace164_ci.py: one place approved by an administrator, on the Lite desktop and the native desktop's apps' page"
+        run: DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 python3 iso/qt/webkit/ttplace164_ci.py $RUNNER_TEMP/rudolf-webkit
   chromium:
     if: (github.event_name == 'workflow_dispatch' && inputs.full) || github.event_name == 'push'
     runs-on: ubuntu-24.04

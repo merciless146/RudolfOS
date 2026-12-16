@@ -23,6 +23,7 @@ mods.insert(mods.index('printq61.js')+1,'scan62.js')   # 1.6.2 (docs/plan-1.6.2.
 mods.insert(mods.index('tbside62.js')+1,'ws163.js')   # 1.6.3 (docs/plan-1.6.3.md Part 29): the taskbar's workspace buttons (after shell25.js, mon61.js and panels61.js, whose wsGo, monShow and monBars it adds to)
 mods.insert(mods.index('xframe62.js')+1,'onebar64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 10, items 2 to 4): the ⋮ on Rudolf's title bar for apps that draw a bar of their own (after xframe62.js, appprops56.js, settings25.js, oneapp59.js)
 mods.insert(mods.index('sb28.js')+1,'fresh64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 12, item 2): Settings › Security › Ask again before system changes (its row after Secure Boot's, sb28.js)
+mods.insert(mods.index('fresh64.js')+1,'ttplace64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 1, item 5): Settings › Security › Refused by the page's HTML check (its rows after fresh64.js's)
 mods.insert(mods.index('rekey64.js')+1,'usbhold64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 13, items 1 and 2): USB devices held while the screen is locked (after saver31.js's and lock58.js's lock hooks)
 mods.insert(mods.index('oneapp59.js')+1,'cfold64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 20, item 1): C:\ folded into the account's home (after home56.js and oneapp59.js, whose homeLoad, homeSave and homeUnload it wraps)
 mods.insert(mods.index('cfold64.js')+1,'vault64.js')   # 1.6.4 (docs/plan-1.6.4.md Part 20, item 1, step 2): the games kept in the browser's storage written into the home (after cfold64.js, whose homeLoad and homeSave it wraps)

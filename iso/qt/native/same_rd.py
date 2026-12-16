@@ -291,6 +291,13 @@ class H(http.server.BaseHTTPRequestHandler):
         # (1.6.4 Part 12: Settings › Security › Ask again before system changes: the switch as rudolfd-fresh.inc keeps it (DIR/fresh-off when
         # off); its off refused without a permission for "fresh/switch" itself, on needing nothing; DIR/fresh-log: what each change carried).
         # Only with DIR/fresh (settings_t.js): without it, answered as an older rudolfd's, as before, so the other tests' prompts are unchanged)
+        # (1.6.4 Part 1, item 5: one refused place approved, or an approval removed, as rudolfd-ttplace.inc: approve only with the permission
+        # for "tt/approve" itself; DIR/tt-log: what each carried. The list itself is settings_rd.json's)
+        if w in ('tt/approve', 'tt/remove') and m == 'POST':
+            g = self.headers.get('X-Rudolf-Fresh'); was = FRESH.pop(g, None) if g else None
+            with LOCK: open(os.path.join(D, 'tt-log'), 'a').write('%s %s %s\n' % (w[3:], (re.findall(r'(?:^|&)id=([^&]*)', q) or [''])[0][-6:], ('with ' + (was or 'unknown')) if g else 'without'))
+            if w == 'tt/approve' and was != 'tt/approve': return self.j({'ok': False, 'error': 'An administrator must allow this first.', 'fresh': 'tt/approve', 'why': "Approve one place the page's HTML check refused"}, 403)
+            return self.j({'ok': True, 'message': 'approved' if w == 'tt/approve' else 'removed'})
         if w == 'fresh/switch' and rd('fresh') is not None:
             if m == 'GET': return self.j({'ok': True, 'on': rd('fresh-off') is None})
             on = (re.findall(r'(?:^|&)on=([^&]*)', q) or [''])[0][:1] == '1'; g = self.headers.get('X-Rudolf-Fresh'); was = FRESH.pop(g, None) if g else None

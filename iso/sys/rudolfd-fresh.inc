@@ -35,6 +35,8 @@
  * set it too (the QEMU checks that drive these requests without a prompt do). Grants are files in RUN/fresh (0700), named by the
  * SHA-256 of the grant (the grant itself is never written down), holding the request's name, the time it ends (CLOCK_BOOTTIME, so
  * setting the clock changes nothing) and the administrator's name; at most FRESH_MAX at once.
+ * One request is asked about whatever the switch says (FR_ALWAYS): tt/approve, which takes a protection away from one place of the page
+ * (Part 1, item 5: "the administrator prompt, checked by rudolfd").
  * Not on the list, and why: Format a USB stick (the owner, 2026-12-02: "a regular Rudolf user may format a USB stick. Admin access
  * is not required for that"); confinement's own setting (no request changes it: the file /persist/etc/rudolf-confine, root's).
  *
@@ -61,7 +63,7 @@
 #define FRESH_TTL 120   /* seconds: "within the last 2 minutes" */
 #endif
 #define FRESH_MAX 16
-enum { FR_ADMIN = 1, FR_OWN = 2 };
+enum { FR_ADMIN = 1, FR_OWN = 2, FR_ALWAYS = 3 };   /* (FR_ALWAYS: an administrator's, also while the switch is off: 1.6.4 Part 1, item 5) */
 /* when the request counts (as its own code decides what it does with the same query): always; only with on starting with 1 (what
    turns it on: sys/beta, devlink/allow and devlink/change read "on" so); only without on=0 exactly (sys/developer: anything else is
    "on"); only without on starting with 1 (this part's own switch: anything else is "off") */
@@ -112,6 +114,8 @@ static const fresh_ent FRESH_LIST[] = {
 	{ "bootmenu/set", FQ_ALL, FR_ADMIN, "Change the boot menu" },
 	{ "update", FQ_ALL, FR_ADMIN, "Install a Rudolf OS desktop page from a file" },
 	{ "rollback", FQ_ALL, FR_ADMIN, "Roll back Rudolf OS's desktop page to the previous version" },
+	/* one place the page's HTML check refused, let in (Part 1, item 5: rudolfd-ttplace.inc) */
+	{ "tt/approve", FQ_ALL, FR_ALWAYS, "Approve one place the page's HTML check refused" },
 	/* this part's own switch */
 	{ "fresh/switch", FQ_NOT_ON1, FR_ADMIN, "Stop asking again before system changes" },
 	/* the accounts' record (lsync: fresh_acct) */
@@ -211,7 +215,7 @@ static void fresh_refuse(struct req *r, const fresh_ent *e, const char *m)
 /* 1: answer it; 0: refused (answered here). Called by api() for every request before anything else is done for it. */
 static int fresh_gate(struct req *r, const char *p)
 {
-	const fresh_ent *e = fresh_entry(r, p); if (!e || !fresh_on()) return 1;
+	const fresh_ent *e = fresh_entry(r, p); if (!e || (e->who != FR_ALWAYS && !fresh_on())) return 1;
 	if (r->fresh[0]) {
 		int t = fresh_take(r->fresh, e->name); if (!t) return 1;
 		health_add("security", "%s was refused: the administrator's permission it carried %s", e->what,

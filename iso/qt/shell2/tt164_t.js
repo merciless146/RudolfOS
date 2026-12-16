@@ -81,7 +81,7 @@ const PROBE = async () => {
   const b = await chromium.launch({executablePath: process.argv[2] || undefined});
   // ---- A. the desktop page, Trusted Types enforced
   ok('0b. the page\'s own copy of the policy has it too, and rudolfd.c sends it in its one enforced policy (no report-only header left)',
-    META.endsWith('; ' + TTP) && /"Content-Security-Policy: " CSP_SCRIPT "%s; " CSP_REST "; " CSP_TT "; report-uri/.test(src) && !/"Content-Security-Policy-Report-Only/.test(src), META.slice(-200));
+    META.endsWith('; ' + TTP) && /"Content-Security-Policy: " CSP_SCRIPT "%s; " CSP_REST "; " CSP_TT "%s; report-uri/.test(src) && !/"Content-Security-Policy-Report-Only/.test(src), META.slice(-200));
   const SINKS = () => { const o = {}, T = '<b id=ttx>plain</b>', t = (n, f) => { try { f(); o[n] = 'went in' } catch (e) { o[n] = e.name } };
     const d = document.createElement('div'); document.body.appendChild(d);
     t('innerHTML', () => { d.innerHTML = T }); t('empty', () => { d.innerHTML = '' }); t('outerHTML', () => { const x = document.createElement('i'); d.appendChild(x); x.outerHTML = T });

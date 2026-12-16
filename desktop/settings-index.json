@@ -303,6 +303,7 @@
 ["System changes","",1],
 ["Ask again","System changes"],
 ["Ask again before system changes","System changes"],
+["Refused by the page's HTML check","",1],
 ["Smart cards","",1],
 ["DoD certificates","Smart cards"],
 ["Card taken out","Smart cards"],

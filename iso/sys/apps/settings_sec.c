@@ -1,6 +1,6 @@
 /*
  * rudolf-settings: Security Settings (base_v24.html secPanelS, with sec50.js's Firewall, vault50.js's Data encryption, sb28.js's Secure
- * Boot, fde64.js's Drive encryption (1.6.4), fresh64.js's Ask again before system changes (1.6.4), devmode59.js's Developer mode, devlink40.js's Development link, sc60.js's Smart cards and otp60.js's Two-step sign-in).
+ * Boot, fde64.js's Drive encryption (1.6.4), fresh64.js's Ask again before system changes (1.6.4), ttplace64.js's Refused by the page's HTML check (1.6.4), devmode59.js's Developer mode, devlink40.js's Development link, sc60.js's Smart cards and otp60.js's Two-step sign-in).
  * 1.6.3, docs/plan-1.6.3.md Part 3 (PR 8). As the page:
  * - Website blocking, Antivirus, System protection: a working copy of bd95sec, applied with the administrator's own password typed in
  *   Confirm (checked by rudolfd, desktop/admin, as the page checks it) from the footer; the activity log (bd95seclog) and quarantine
@@ -411,6 +411,58 @@ static void fresh_sec(void)
 		: "Off ⚠ a recent administrator's approval is enough for a system change, as before.", 0)); rui_jfree(s);
 }
 
+/* ================================================================== Refused by the page's HTML check (ttplace64.js ttpRows; 1.6.4,
+   docs/plan-1.6.4.md Part 1, item 5): tt/places (rudolfd-ttplace.inc): the places Trusted Types refused since the computer started, each once,
+   with the page's own code, and the approved ones. Approve this place…: the administrator's prompt for this very request (rudolfd's one-time
+   permission for "tt/approve", which it asks for whatever Ask again says), then tt/approve?id=; Remove: tt/remove, which needs nothing */
+static void ttp_done(RuiJ *j, const char *er, const char *ok, const char *no, const char *log)
+{
+	if (j) { set_notify("Security", ok, 0); char *l = g_strdup_printf("%s %s", ME, log); set_log_evt("sys", l); g_free(l); } else set_notify("Security", er && *er ? er : no, 1);
+	rui_jfree(j); redraw();
+}
+static void ttp_ok(int ok, void *d)
+{
+	char *id = d; if (ok == 1) { char *q = g_strdup_printf("tt/approve?id=%s", id), er[300] = ""; RuiJ *j = post_body(q, NULL, er, sizeof er); g_free(q);
+		ttp_done(j, er, "The place is approved. It counts once the computer has restarted.", "It could not be approved.", "approved one place the page's HTML check refused"); }
+	else redraw();
+	g_free(id);
+}
+static void on_ttp(GtkButton *b, gpointer d)
+{
+	(void)b; if (!set_admin()) return;
+	char **v = d, *r = g_strdup_printf("Approve one place the page's HTML check refused: %s. This check no longer protects that place.", v[1]); set_note("elevate %s", r); rui_elevate_for(SW, r, "tt/approve", ttp_ok, g_strdup(v[0])); g_free(r);
+}
+static void on_ttx(GtkButton *b, gpointer d)
+{
+	(void)b; if (!set_admin()) return;
+	char **v = d, *q = g_strdup_printf("tt/remove?id=%s", v[0]), er[300] = ""; RuiJ *j = post_body(q, NULL, er, sizeof er); g_free(q);
+	ttp_done(j, er, "The approval is removed. The place is refused again once the computer has restarted.", "It could not be removed.", "removed the approval of one place of the page's HTML check");
+}
+static void ttp_row(RuiJ *p, int ap, int i)
+{
+	const char *f = set_jstr(p, "file", ""), *k = set_jstr(p, "sink", ""); char *wh = g_strdup_printf("%s, line %.0f%s%s%s", !strcmp(f, "-") ? "The desktop" : g_str_has_suffix(f, ".html") ? "An app's window" : f, jnum(p, "line"), *k && strcmp(k, "-") ? " (" : "", strcmp(k, "-") ? k : "", *k && strcmp(k, "-") ? ")" : "");
+	if (ap) { time_t t = (time_t)jnum(p, "when"); struct tm tm; char day[24] = ""; if (localtime_r(&t, &tm)) strftime(day, sizeof day, "%Y-%m-%d", &tm); char *l = g_strdup_printf("%s: approved by %s, %s", wh, set_jstr(p, "who", ""), day); p_line(l, 0, 0, 0, 0); g_free(l); }
+	else p_line(wh, 0, 0, 0, 0);
+	s_mono(set_jstr(p, "code", ""), 11, 400, 14, -2, 2, 4, 0);
+	if (ap || jb(p, "can")) { char **v = g_new0(char *, 3), nm[16]; v[0] = g_strdup(set_jstr(p, "id", "")); v[1] = g_strdup(wh); BRow *r = brow(); snprintf(nm, sizeof nm, "%s%d", ap ? "ttx" : "tta", i);
+		GtkWidget *b = bbtn(r, ap ? "Remove" : "Approve this place…", 0, ap ? G_CALLBACK(on_ttx) : G_CALLBACK(on_ttp), v, nm, 1); g_object_set_data_full(G_OBJECT(b), "ttp", v, (GDestroyNotify)g_strfreev); p_custom(brow_lay, r, 0, 10); }
+	else p_line(set_jstr(p, "why", "It cannot be approved."), 0, 0, 0, 10);
+	g_free(wh);
+}
+static void ttp_sec(void)
+{
+	RuiJ *s = get("tt/places"), *rf = s ? rui_jprop(s, "refused") : NULL, *ap = s ? rui_jprop(s, "approved") : NULL;
+	if (!rf || rui_jtype(rf) != 4 || !ap || rui_jtype(ap) != 4) { rui_jfree(s); return; }   /* (an older rudolfd: no section) */
+	p_h4("Refused by the page's HTML check");
+	p_msg_m("Rudolf OS lets HTML into its own windows only through its checks, and refuses the rest. If part of a window is missing because of that, an administrator can approve the one place below that was refused, until an update puts it right. An approved place is not protected by this check.", 0, 2, 8);
+	if (!rui_jlen(rf)) p_label_named("ttn", p_line("Nothing was refused since the computer started.", 0, 0, 0, 10));
+	for (int i = 0; i < rui_jlen(rf); i++) ttp_row(rui_jat(rf, i), 0, i);
+	if (jnum(s, "more") > 0) { char *m = g_strdup_printf("and %.0f more", jnum(s, "more")); p_line(m, 0, 0, 0, 10); g_free(m); }
+	if (rui_jlen(ap)) p_line("Approved places", 0, 1, 0, 6);
+	for (int i = 0; i < rui_jlen(ap); i++) ttp_row(rui_jat(ap, i), 1, i);
+	rui_jfree(s);
+}
+
 /* ================================================================== Developer mode (devmode59.js's): its card (.sysucard) */
 typedef struct { GtkWidget *a; char *b, *m; int warn; } Card;
 static double card_lay(void *d, double x, double y, double w) { Card *c = d; double h = 15 + 4 + s_lines(c->m, 13, 400, w - 4 - 1 - 20, NULL) * 15 + 18; p_place(c->a, x, y, w, h); return h; }
@@ -570,6 +622,6 @@ void page_sec(void)
 {
 	if (!SEC_LOADED || !sec_dirty()) { sec_load(&SECC); if (!SEC_LOADED || !sec_dirty()) sec_copy(&SECW, &SECC); SEC_LOADED = 1; }
 	rui_jfree(QUARO); QUARO = set_ls_get("bd95quar"); QN = X(QUARO) && rui_jtype(X(QUARO)) == 4 ? rui_jlen(X(QUARO)) : 0; rui_jfree(SLOGO); SLOGO = set_ls_get("bd95seclog");
-	p_h3("Security Settings"); top_sec(); fw_sec(); vault_sec(); fde_sec(); web_sec(); av_sec(); quar_log_sec(); sb_sec(); fresh_sec(); sc_sec(); otp_sec(); dev_line();
+	p_h3("Security Settings"); top_sec(); fw_sec(); vault_sec(); fde_sec(); web_sec(); av_sec(); quar_log_sec(); sb_sec(); fresh_sec(); ttp_sec(); sc_sec(); otp_sec(); dev_line();
 	if (set_admin()) p_footer(sec_dirty, foot);
 }
