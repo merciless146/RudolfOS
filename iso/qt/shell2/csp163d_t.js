@@ -10,9 +10,11 @@ const WWW = path.join(__dirname, '../../../iso/www');
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 900) : '')) };
 const src = fs.readFileSync(path.join(__dirname, '../../sys/rudolfd.c'), 'utf8');
 const def = n => { const m = new RegExp('#define ' + n + ' ((?:"[^"]*"\\s*\\\\?\\s*)+)').exec(src); return m ? [...m[1].matchAll(/"([^"]*)"/g)].map(x => x[1]).join('') : '' };
-const page = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8');
+// (1.6.4 Part 1, item 3: Trusted Types, the third wall, taken out here, so what this test asks is the second wall's alone: without
+// it a plain string reaches the sinks again, as from a place the third wall missed; tt164_t.js and ttframe164_t.js are the third's)
+const BUILT = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8'), page = BUILT.replace('; ' + def('CSP_TT') + '">', '">');
 const HS = (/<meta name="rudolf-script-hashes" content="([^"]*)">/.exec(page) || [, ''])[1];
-const META = (/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(page.slice(0, 65536)) || [, ''])[1];
+const META = (/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(BUILT.slice(0, 65536)) || [, ''])[1];
 // (as rudolfd's serve_index sends it: CSP_SCRIPT, the page's hashes, CSP_REST, the reports to csp/report; 'report-sample' only so the
 // test can say which script was stopped)
 const POL = def('CSP_SCRIPT').replace("script-src ", "script-src 'report-sample' ") + ' ' + HS + '; ' + def('CSP_REST') + '; report-uri /r';
@@ -36,7 +38,7 @@ const DOC = [`<h1>A document</h1><p>text</p>`, `<script>${c('script')}</script>`
 (async () => {
   ok('0. rudolfd\'s policy has no \'unsafe-inline\' or \'unsafe-eval\', and the page\'s own copy says the same (with its hashes)',
     def('CSP_SCRIPT') && !/'unsafe-inline'|'unsafe-eval'/.test(def('CSP_SCRIPT') + def('CSP_REST')) && /^script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-/.test(META) && !/'unsafe-inline'|'unsafe-eval'/.test(META)
-    && META.includes(HS) && def('CSP_REST').split(';').map(x => x.trim()).filter(x => !/^frame-ancestors/.test(x)).every(x => META.includes(x)), {META: META.slice(0, 200)});
+    && META.includes(HS) && def('CSP_REST').split(';').map(x => x.trim()).filter(x => !/^frame-ancestors/.test(x)).every(x => META.includes(x)) && META.endsWith('; ' + def('CSP_TT')) && page.length == BUILT.length - def('CSP_TT').length - 2, {META: META.slice(0, 200)});
   const b = await chromium.launch({executablePath: process.argv[2] || undefined}); const p = await b.newPage();
   const errs = []; p.on('pageerror', e => errs.push(String(e.message)));
   await p.goto('http://127.0.0.1:8617/');

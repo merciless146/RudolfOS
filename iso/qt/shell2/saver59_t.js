@@ -21,7 +21,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const stop = () => q('saverStop()');
   await check(); ok('1. idle past the time: the screen saver starts', await q('!!SAVER&&SAVER.c.isConnected')); await stop();
   // the desktop's full-screen stand-in (inside the shell), an element in a window that is then minimised
-  await q(`(()=>{fsStandIn(()=>true);const w=document.createElement('div');w.className='win';w.id='tw';w.innerHTML="<div class='tb'><span class='t'>FNF</span></div><div id='game' style='width:200px;height:100px'></div>";document.body.appendChild(w);document.getElementById('game').requestFullscreen();return 1})()`); await wait(300);
+  await q(`(()=>{fsStandIn(()=>true);const w=document.createElement('div');w.className='win';w.id='tw';w.innerHTML=ttUi\`<div class='tb'><span class='t'>FNF</span></div><div id='game' style='width:200px;height:100px'></div>\`;document.body.appendChild(w);document.getElementById('game').requestFullscreen();return 1})()`); await wait(300);
   await check();
   ok('2. a game really full screen: the saver waits, and the page log says why', await q('!SAVER') && await q("__LOG.some(m=>/the screen saver waits: something is full screen \\(div#game in “FNF”\\)/.test(m))"), await q('__LOG'));
   await q("document.getElementById('tw').style.display='none'"); await wait(1400);

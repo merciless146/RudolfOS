@@ -33,17 +33,18 @@ def frames(here):
     return out
 
 def _rudolfd():
-    """CSP_SCRIPT and CSP_REST as rudolfd.c defines them (1.6.3 Part 20, item 3d: the page's own copy says the same)"""
+    """CSP_SCRIPT, CSP_REST and CSP_TT as rudolfd.c defines them (1.6.3 Part 20, item 3d: the page's own copy says the same;
+    1.6.4 Part 1, item 3: Trusted Types in it)"""
     src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'iso', 'sys', 'rudolfd.c'), encoding='utf-8').read()
     d = lambda n: ''.join(re.findall(r'"([^"]*)"', re.search(r'#define ' + n + r' ((?:"[^"]*"\s*\\?\s*)+)', src).group(1)))
-    return d('CSP_SCRIPT'), d('CSP_REST')
+    return d('CSP_SCRIPT'), d('CSP_REST'), d('CSP_TT')
 
 def policy(hs):
     """the page's own <meta http-equiv="Content-Security-Policy">: rudolfd's strict policy with the page's hashes, less what a
     meta cannot carry (frame-ancestors, reports: rudolfd's header has them)"""
-    sc, rest = _rudolfd()
+    sc, rest, tt = _rudolfd()
     rest = '; '.join(x.strip() for x in rest.split(';') if x.strip() and not x.strip().startswith(('frame-ancestors', 'report-')))
-    return sc + (' ' + ' '.join(hs) if hs else '') + '; ' + rest
+    return sc + (' ' + ' '.join(hs) if hs else '') + '; ' + rest + '; ' + tt
 
 def meta(page, extra=()):
     hs = []

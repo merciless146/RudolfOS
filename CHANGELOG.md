@@ -14,6 +14,13 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Trusted Types enforced: the desktop page refuses HTML that did not come through one of its reviewed policies (Part 1,
+  item 3).** The third wall behind the sanitizer and the strict policy: a plain piece of text handed to anything that would
+  read it as HTML or run it as a script is refused and writes nothing, so a place that forgets to clean a document fails
+  in plain sight instead of opening a hole. It was only reported until now, while every place was converted. Lite and
+  the native desktop refuse it too: WebKitGTK 2.52 has Trusted Types, which the plan had taken it not to have. Nothing looks
+  different. What is refused is reported to rudolfd as before (`tt-reports.log`: the place, never what was written), and
+  `htmlsinks.py` fails a pull request that adds a place that would be refused.
 - **A Trash for every drive, in rudolfd (Part 20, item 5; File Explorer's page uses it next).** What is deleted can be put back
   on a USB stick, an SD card or the Windows partition too, not only on C:\. It is the Trash other Linux desktops use
   (freedesktop.org's): `~/.local/share/Trash` for your home and `.Trash-UID` at the top of a drive, so what File Explorer

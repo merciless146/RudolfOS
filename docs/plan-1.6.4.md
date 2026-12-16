@@ -103,8 +103,18 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    `pprof45`), Messages (`messages60`) and Archive Manager (`dlzip61`). `htmlsinks.py --tt`: 1,048 → 928 to convert;
    `htmlsinks.py --update` ran (553 reviewed in 114 files). Claude reviews before the merge.
 3. **Enforced** in Chromium (`require-trusted-types-for 'script'` in the page's policy) once every file is converted and the whole
-   page-test suite reports nothing; a test that an `innerHTML` with a plain string is refused. Lite and Native (WebKit) have no
-   Trusted Types: `htmlsinks.py` stays their check, and a new unconverted sink fails `deadcheck.py` on every engine.
+   page-test suite reports nothing; a test that an `innerHTML` with a plain string is refused. (Written when Lite and Native were taken
+   to have no Trusted Types, with `htmlsinks.py` their check; see below.) A new unconverted sink fails `deadcheck.py` on every engine.
+   **Built** (2026-12-15, track C's scheduled task; branch `tt164-enforce`): `CSP_TT` is part of the page's one enforced policy,
+   in rudolfd's header and in the page's own `<meta>` (`csphash.py`), so the web edition has it too; the report-only header is
+   gone, and what is refused still reaches `tt-reports.log`. `allow-duplicates` stays absent.
+   **Found: WebKitGTK does have Trusted Types** (2.52.6, checked by asking it), so Lite and Native refuse a plain string as Chromium does.
+   The earlier "nothing reported on WebKit" said nothing: that run's harness (`iso/qt/csp/py`) never sent `CSP_TT`. So it was
+   measured on WebKit here: `tt164_ci.py` opens every Settings page and every app in rudolf-webkit with it enforced, and nothing of
+   the page's is refused. A WebKit without Trusted Types ignores the two directives; there `htmlsinks.py` is the check.
+   `htmlsinks.py` (so `deadcheck.py`) now fails while any place would be refused. The page's own copy puts every page test under it:
+   the tests that wrote plain HTML into the page themselves now write it as the page does. Tests: `tt164_t.js` (22: every kind of sink
+   refused, with the header and with the page's own copy alone), `tt164sweep_t.js` (5) and `tt164_ci.py` (6).
 4. **Frames of their own** (Ruffle, Blitzen, `.RAPP`, saved pages) keep their own policies; Trusted Types is the desktop page's.
    **Built, reported only** (2026-12-15, track C's scheduled task; branch `tt164-frames`), the 9 places item 2 left and what its list
    could not see, found by running the desktop with Trusted Types enforced (Chromium 158):

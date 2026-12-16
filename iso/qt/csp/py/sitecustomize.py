@@ -15,7 +15,7 @@ def _strict():
             m = re.search(r'<meta name="rudolf-script-hashes" content="([^"]*)">', open(f, encoding='utf-8').read(65536))
             if m: hs += [x for x in m.group(1).split() if x not in hs]
         except Exception: pass
-    return (d('CSP_SCRIPT') + (' ' + ' '.join(hs) if hs else '') + '; ' + d('CSP_REST')) if d('CSP_SCRIPT') else ''
+    return (d('CSP_SCRIPT') + (' ' + ' '.join(hs) if hs else '') + '; ' + d('CSP_REST') + ('; ' + d('CSP_TT') if d('CSP_TT') else '')) if d('CSP_SCRIPT') else ''   # (1.6.4 Part 1, item 3: Trusted Types in it)
 _S = _strict().replace("script-src 'self'", "script-src 'report-sample' 'self'")
 _T = os.path.basename(sys.argv[0] if sys.argv and sys.argv[0] else '?')
 _U = 'http://127.0.0.1:%s/r?t=%s' % (os.environ.get('CSPWATCH_PORT', '8699'), _T)

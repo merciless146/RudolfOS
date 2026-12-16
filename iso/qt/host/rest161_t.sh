@@ -78,7 +78,7 @@ ok "2b. ...Settings, not on the list, minimized: never rests (said so)" "$(rs se
 # ---- 3. never
 click $(hit win $NI); w8 "cl $NI | grep -q ' min=0 '" 20; timeout 1 tail -f /dev/null; xdotool type --delay 20 'unsaved'; mini notepad; timeout 9 tail -f /dev/null
 ok "3a. Notepad with unsaved changes minimized: never rests (unsaved changes)" "$(rs notepad | grep -q '^0 1 unsaved changes$' && [ "$(ev notepad 'location.protocol')" = http: ] && echo 1)" "$(rs notepad)"
-ev notepad "(()=>{const ta=OA.main.body.querySelector('textarea');const t=OA.main.dtabs.tabs[OA.main.dtabs.i];ta.value=t.saved;ta.dispatchEvent(new Event('input'));const d=document.createElement('div');d.className='rmodal';d.innerHTML='<div class=rmbox>x</div>';document.body.appendChild(d);window.__t3=d;return 1})()" >/dev/null; timeout 9 tail -f /dev/null
+ev notepad "(()=>{const ta=OA.main.body.querySelector('textarea');const t=OA.main.dtabs.tabs[OA.main.dtabs.i];ta.value=t.saved;ta.dispatchEvent(new Event('input'));const d=document.createElement('div');d.className='rmodal';d.append(Object.assign(document.createElement('div'),{className:'rmbox',textContent:'x'}));document.body.appendChild(d);window.__t3=d;return 1})()" >/dev/null; timeout 9 tail -f /dev/null
 ok "3b. ...a dialog open: never rests" "$(rs notepad | grep -q '^0 .*dialog' && echo 1)" "$(rs notepad)"
 # (the page's dialog covers the screen, as Standard's: the window is shown again; minimized again for the next ones)
 ev notepad "(()=>{window.__t3.remove();return 1})()" >/dev/null; timeout 1 tail -f /dev/null; cl $NI | grep -q ' min=1 ' || mini notepad

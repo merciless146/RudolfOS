@@ -13,10 +13,12 @@ Fewer than the reviewed number is fine (the check says so; --update keeps the li
 1.6.4 (docs/plan-1.6.4.md Part 1): Trusted Types. A sink given a policy's output (ttUi`...`, ttDoc(...), desktop/tt64.js) is
 converted: it is not counted above. Two more checks, always run: trustedTypes.createPolicy only in desktop/tt64.js (the one
 reviewed policy), and ttUi only as a tag (ttUi`...`, never ttUi(...), whose literal parts would not be the page's own).
-    python3 iso/systools/htmlsinks.py --tt [F]   every place Trusted Types will refuse until it is converted, per file (or in F):
+Item 3: Trusted Types is ENFORCED (rudolfd.c's CSP_TT, the page's own policy), so a place given a plain string (an empty one too) throws
+on a computer instead of drawing: the check fails while there is one, on every engine, before a pull request.
+    python3 iso/systools/htmlsinks.py --tt [F]   every place Trusted Types would refuse, per file (or in F):
                                                  the HTML sinks with any value (a plain string too), DOMParser's parseFromString,
                                                  a script element's src, a worker's or service worker's address; and how many of
-                                                 each file's places are converted already. The list item 2's conversions follow.
+                                                 each file's places are converted already.
 Item 4 (frames of their own): a page in a sandboxed frame goes in with ttFrame(FRAME, html), and HTML into a parsed, inert document
 with ttInert(EL, html) (tt64.js; both write the sink themselves). The frames' own scripts (desktop/frames63/) have the page's policy
 too: a sink there fails the check unless it is in frame-tt.js, their one policy. And build19.py's replacements and
@@ -108,6 +110,8 @@ def ttchecks():
         for m in re.finditer(r'\bttUi\s*\(', t):
             if n == 'tt64.js': continue
             bad.append(f'desktop/{n}:{t.count(chr(10), 0, m.start()) + 1}: ttUi called with a string: use it only as a tag, ttUi`...`')
+        if n != 'tt64.js':   # (item 3: enforced, so what is not converted is refused on a computer)
+            bad += [f"desktop/{n}:{l}: {v[:80]}: Trusted Types refuses this: give the sink ttUi`...`, ttDoc(...) or ttUrl(...), an emptied element replaceChildren(), text textContent" for l, c, v in ttsinks(t, n) if not c]
     return bad
 def files():
     for n in sorted(os.listdir(DESK)):
@@ -137,5 +141,5 @@ if __name__ == '__main__':
     less = [k for k, v in seen.items() if now.get(k, 0) < v]
     for k, v, w in bad: print(f'htmlsinks: desktop/{k} has {v} places that make HTML from data, {w} reviewed: review the new ones (--list desktop/{k}), then --update')
     if less: print('htmlsinks: fewer than reviewed in ' + ', '.join(less) + ' (fine; --update to keep the list tight)')
-    if not bad: print(f'htmlsinks: {sum(now.values())} places, all reviewed')
+    if not bad and not tb: print(f'htmlsinks: {sum(now.values())} places, all reviewed')
     sys.exit(1 if bad or tb else 0)

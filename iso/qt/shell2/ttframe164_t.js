@@ -1,4 +1,4 @@
-// 1.6.4 (docs/plan-1.6.4.md Part 1, item 4): frames of their own under Trusted Types, ENFORCED here (rudolfd still only reports it).
+// 1.6.4 (docs/plan-1.6.4.md Part 1, item 4): frames of their own under Trusted Types, enforced (as rudolfd serves the page since item 3).
 // A. tt64.js alone: ttFrame fills only a sandboxed frame with an origin of its own (no sandbox, allow-same-origin, a way out of the
 //    frame, another element: refused, nothing written), ttInert only an element of a parsed, inert document, ttModule only runs a file
 //    of the page's own a/ it read itself; the same on WebKit.

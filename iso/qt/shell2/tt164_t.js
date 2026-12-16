@@ -1,7 +1,8 @@
-// 1.6.4 (docs/plan-1.6.4.md Part 1, item 1): Trusted Types, the page's one reviewed policy (desktop/tt64.js), reported only.
-// A. The desktop page served as rudolfd serves it now: the enforced policy (CSP_SCRIPT, the page's hashes, CSP_REST) and, beside it,
-//    rudolfd.c's CSP_TT as Content-Security-Policy-Report-Only (read from its source). The page starts with its three policies; a
-//    plain string at a sink and a fourth policy are reported, not refused; the places converted in this step report nothing.
+// 1.6.4 (docs/plan-1.6.4.md Part 1, items 1 and 3): Trusted Types, the page's one reviewed policy (desktop/tt64.js), ENFORCED.
+// A. The desktop page served as rudolfd serves it: its one policy (CSP_SCRIPT, the page's hashes, CSP_REST and CSP_TT, read from
+//    rudolfd.c's source), and once more with no header at all (the web edition): the page's own copy says the same. The page starts
+//    with its three policies and nothing refused; a plain string at each kind of sink is refused, writes nothing and is reported; a
+//    fourth policy is refused; the places converted in item 1 work.
 // B. A page with Trusted Types ENFORCED and only tt64.js and sanitize59.js: what the policies make goes into the sinks, a plain string
 //    is refused, no other policy can be made (a fourth, "default", or one of the three again); ttUi gives data back as text (in an
 //    element and in an attribute), ttDoc cleans, ttUrl takes only the page's own a/, lib/ and blob:, ttParse reads anything inertly.
@@ -14,8 +15,9 @@ const src = fs.readFileSync(path.join(ROOT, 'iso/sys/rudolfd.c'), 'utf8');
 const def = n => { const m = new RegExp('#define ' + n + ' ((?:"[^"]*"\\s*\\\\?\\s*)+)').exec(src); return m ? [...m[1].matchAll(/"([^"]*)"/g)].map(x => x[1]).join('') : '' };
 const page = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8');
 const HS = (/<meta name="rudolf-script-hashes" content="([^"]*)">/.exec(page) || [, ''])[1];
-const POL = def('CSP_SCRIPT') + ' ' + HS + '; ' + def('CSP_REST') + '; report-uri /r';
+const META = (/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(page.slice(0, 65536)) || [, ''])[1];
 const TTP = def('CSP_TT');
+const POL = def('CSP_SCRIPT') + ' ' + HS + '; ' + def('CSP_REST') + '; ' + TTP + '; report-uri /r';
 const BOOT = '<head><script type="application/json" id="rudolfd-boot">{"token":"t","base":"","boot":"uefi","media":"disk","live":0,"recovery":0,"engine":"chromium"}</script>';
 // B and C's page: tt64.js and sanitize59.js as files of their own (script-src 'self'), then the test's own script
 const MINI = `<!doctype html><html><head><meta charset="utf-8"><script src="/t/tt64.js"></script><script src="/t/sanitize59.js"></script></head><body><div id=box></div></body></html>`;
@@ -23,7 +25,8 @@ const reps = [];
 const srv = http.createServer((q, s) => { const u = q.url.split('?')[0]; let b = '';
   q.on('data', d => b += d); q.on('end', () => {
     if (u == '/r') { try { reps.push(JSON.parse(b)['csp-report']) } catch (e) {} s.writeHead(204); return s.end() }
-    if (u == '/') { s.writeHead(200, {'content-type': 'text/html', 'content-security-policy': POL, 'content-security-policy-report-only': TTP + '; report-uri /r'}); return s.end(page.replace('<head>', BOOT)) }
+    if (u == '/') { s.writeHead(200, {'content-type': 'text/html', 'content-security-policy': POL}); return s.end(page.replace('<head>', BOOT)) }
+    if (u == '/own') { s.writeHead(200, {'content-type': 'text/html'}); return s.end(page.replace('<head>', BOOT)) }
     if (u == '/mini') { s.writeHead(200, {'content-type': 'text/html', 'content-security-policy': "script-src 'self' blob:; object-src 'none'; " + TTP + '; report-uri /r'}); return s.end(MINI) }
     if (u == '/mini-webkit') { s.writeHead(200, {'content-type': 'text/html', 'content-security-policy': "script-src 'self' blob:; object-src 'none'"}); return s.end(MINI) }
     if (u.startsWith('/t/')) { s.writeHead(200, {'content-type': 'text/javascript'}); return s.end(fs.readFileSync(path.join(DESK, path.basename(u)))) }
@@ -76,25 +79,38 @@ const PROBE = async () => {
   ok('0. rudolfd.c\'s CSP_TT: require-trusted-types-for \'script\', and only the three policies (no default, no \'allow-duplicates\')',
     TTP == "require-trusted-types-for 'script'; trusted-types rudolf-doc rudolf-ui rudolf-url", TTP);
   const b = await chromium.launch({executablePath: process.argv[2] || undefined});
-  // ---- A. the desktop page, Trusted Types reported only
-  const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e.message)));
-  await p.goto('http://127.0.0.1:8641/');
-  const up = await p.waitForFunction(() => typeof safeHtml == 'function' && typeof wordpro == 'function' && window.RUDOLFD && RUDOLFD.token == 't', null, {timeout: 30000}).then(() => 1, () => 0);
-  await p.waitForTimeout(800);
-  const a0 = await p.evaluate(() => ({on: TT.on, why: TT.why}));
-  ok('1. the desktop page starts with Trusted Types reported: its three policies made (TT.on), no policy refused', up && a0.on && !a0.why && !tt().some(r => /^trusted-types/.test(r['effective-directive'])), {a0, r: tt().map(brief).slice(0, 5)});
-  const startN = tt().length;
-  /* (1.6.4 Part 1 item 2, tt164-conv-9: the page's start has no unconverted place left, so startN is 0 now; that a plain string is
-     reported and not refused is test 3's) */
-  ok('2. ...and nothing the page does as it starts is refused (any place item 2 has not converted yet is only reported)', !errs.some(e => /TrustedHTML|Trusted Type/i.test(e)), {startN, errs: errs.slice(0, 3)});
+  // ---- A. the desktop page, Trusted Types enforced
+  ok('0b. the page\'s own copy of the policy has it too, and rudolfd.c sends it in its one enforced policy (no report-only header left)',
+    META.endsWith('; ' + TTP) && /"Content-Security-Policy: " CSP_SCRIPT "%s; " CSP_REST "; " CSP_TT "; report-uri/.test(src) && !/"Content-Security-Policy-Report-Only/.test(src), META.slice(-200));
+  const SINKS = () => { const o = {}, T = '<b id=ttx>plain</b>', t = (n, f) => { try { f(); o[n] = 'went in' } catch (e) { o[n] = e.name } };
+    const d = document.createElement('div'); document.body.appendChild(d);
+    t('innerHTML', () => { d.innerHTML = T }); t('empty', () => { d.innerHTML = '' }); t('outerHTML', () => { const x = document.createElement('i'); d.appendChild(x); x.outerHTML = T });
+    t('insertAdjacentHTML', () => d.insertAdjacentHTML('beforeend', T)); t('parseFromString', () => new DOMParser().parseFromString(T, 'text/html'));
+    t('srcdoc', () => { const f = document.createElement('iframe'); f.srcdoc = T }); t('setAttribute srcdoc', () => document.createElement('iframe').setAttribute('srcdoc', T));
+    t('fragment', () => document.createRange().createContextualFragment(T)); t('document.write', () => document.write(T));
+    t('insertHTML', () => { d.contentEditable = 'true'; d.focus(); document.execCommand('insertHTML', false, T) });
+    t('script src', () => { document.createElement('script').src = '/a/x.js' }); t('script text', () => { document.createElement('script').textContent = 'window.__pwn=1' });
+    t('worker', () => new Worker('/a/x.js')); t('handler', () => d.setAttribute('onclick', 'window.__pwn=1'));
+    t('a fourth policy', () => trustedTypes.createPolicy('evil', {createHTML: s => s})); t('a default policy', () => trustedTypes.createPolicy('default', {createHTML: s => s}));
+    t('one of the three again', () => trustedTypes.createPolicy('rudolf-ui', {createHTML: s => s}));
+    o.left = document.querySelectorAll('#ttx').length; d.innerHTML = ttUi`<i>made by ttUi</i>`; o.ui = d.textContent; d.remove(); o.pwn = window.__pwn || 0; return o };
+  const desk = async url => { const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e.message))); reps.length = 0;
+    await p.goto('http://127.0.0.1:8641' + url);
+    const up = await p.waitForFunction(() => typeof safeHtml == 'function' && typeof wordpro == 'function' && window.RUDOLFD && RUDOLFD.token == 't', null, {timeout: 30000}).then(() => 1, () => 0);
+    await p.waitForTimeout(800); return {p, errs, up, a0: await p.evaluate(() => ({on: TT.on, why: TT.why}))} };
+  const refused = o => Object.entries(o).filter(([k, v]) => !['left', 'ui', 'pwn'].includes(k) && !/Error$/.test(v)).map(([k]) => k);
+  const {p, errs, up, a0} = await desk('/');
+  ok('1. the desktop page starts with Trusted Types enforced: its three policies made (TT.on), none refused', up && a0.on && !a0.why, a0);
+  ok('2. ...and nothing the page does as it starts is refused or reported', !tt().length && !errs.some(e => /TrustedHTML|Trusted Type/i.test(e)), {r: tt().map(brief).slice(0, 5), errs: errs.slice(0, 3)});
   reps.length = 0;
-  const a3 = await p.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<b>plain</b>'; let made = 0; try { trustedTypes.createPolicy('evil', {createHTML: s => s}); made = 1 } catch (e) {} return {html: d.innerHTML, made} });
-  await p.waitForTimeout(500);
-  const k = tt().map(r => r['effective-directive']);
-  ok('3. a plain string at innerHTML goes in and is reported (require-trusted-types-for); a fourth policy is made and reported (trusted-types)', a3.html == '<b>plain</b>' && a3.made && k.includes('require-trusted-types-for') && k.includes('trusted-types'), {a3, k, r: tt().map(brief)});
-  const smp = tt().find(r => r['effective-directive'] == 'require-trusted-types-for');
-  ok('4. ...the report names the sink before a "|" (what rudolfd keeps of it)', smp && /^Element innerHTML\|/.test(smp['script-sample'] || ''), smp);
-  // the places converted in this step: none of them reported
+  const a3 = await p.evaluate(SINKS); await p.waitForTimeout(600);
+  ok('3. a plain string is refused at every sink (innerHTML, an empty one too, outerHTML, insertAdjacentHTML, parseFromString, srcdoc, a fragment, document.write, insertHTML, a script\'s address and text, a worker, a handler), and so is a fourth policy; nothing of it is in the page, nothing ran; ttUi\'s still goes in',
+    !refused(a3).length && a3.left === 0 && !a3.pwn && a3.ui == 'made by ttUi', {in: refused(a3), a3});
+  const k = tt(), smp = k.find(r => r['effective-directive'] == 'require-trusted-types-for');
+  ok('4. ...each reported as refused (enforced), the sink named before a "|" (what rudolfd keeps of it)', k.some(r => r['effective-directive'] == 'trusted-types') && k.every(r => r.disposition == 'enforce') && k.some(r => /^Element innerHTML\|/.test(r['script-sample'] || '')) && k.filter(r => r['effective-directive'] == 'require-trusted-types-for').length >= 10, {n: k.length, smp, r: k.map(brief)});
+  { const w = await desk('/own'), o = await w.p.evaluate(SINKS); await w.p.close();
+    ok('4b. with no header (the web edition), the page\'s own copy alone refuses the same; the page starts clean', w.up && w.a0.on && !w.errs.some(e => /Trusted/i.test(e)) && !refused(o).length && o.left === 0 && !o.pwn && o.ui == 'made by ttUi', {a0: w.a0, errs: w.errs.slice(0, 3), in: refused(o)}) }
+  // the places converted in item 1: they work, and none of them is reported
   reps.length = 0;
   const a5 = await p.evaluate(async () => { const o = {};
     const box = document.createElement('div'); document.body.appendChild(box); docShow(box, '<p>doc</p>'); o.doc = box.textContent;

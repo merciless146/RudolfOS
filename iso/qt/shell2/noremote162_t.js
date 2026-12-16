@@ -11,7 +11,7 @@ const T = {'.wasm': 'application/wasm', '.js': 'text/javascript', '.mjs': 'text/
 const RDC = fs.readFileSync(path.join(__dirname, '../../sys/rudolfd.c'), 'utf8');
 const def = n => { const m = new RegExp('#define ' + n + ' ((?:"[^"]*"\\s*\\\\?\\s*)+)').exec(RDC); return m ? [...m[1].matchAll(/"([^"]*)"/g)].map(x => x[1]).join('') : '' };
 const hashes = f => (/<meta name="rudolf-script-hashes" content="([^"]*)">/.exec(fs.readFileSync(path.join(WWW, f), 'utf8').slice(0, 65536)) || [, ''])[1];
-const CSP = def('CSP_SCRIPT') + ' ' + hashes('index.html') + '; ' + def('CSP_REST');
+const CSP = def('CSP_SCRIPT') + ' ' + hashes('index.html') + '; ' + def('CSP_REST') + '; ' + def('CSP_TT');   // (1.6.4 Part 1, item 3: Trusted Types in it)
 // a stand-in for a copy of Ruffle on this computer (as host.sh's): a player that says what it was given
 const RUFFLE = "window.RufflePlayer={newest(){return{createPlayer(){const d=document.createElement('div');d.className='ruf';d.load=o=>{d.textContent='played '+(o.data?o.data.byteLength+' bytes':o.url);return Promise.resolve()};return d}}}};";
 const got = [];
@@ -26,8 +26,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('1. noremote.py: no script of another site in the sources or the built pages (index.html, a/*.html, a/*.js)', nr.status == 0, nr.stdout.slice(-600));
   const pages = ['index.html', ...fs.readdirSync(path.join(WWW, 'a')).filter(f => f.endsWith('.html')).map(f => 'a/' + f)];
   const metaOf = f => (/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(fs.readFileSync(path.join(WWW, f), 'utf8').slice(0, 20000)) || [, ''])[1];
-  ok('2. every built page has the policy, strict (rudolfd\'s, with its own hashes; no \'unsafe-inline\' or \'unsafe-eval\') (' + pages.length + ' pages)', def('CSP_SCRIPT') && pages.every(f => { const m = metaOf(f);
-    return m.startsWith(def('CSP_SCRIPT') + ' ' + hashes(f) + ';') && !/'unsafe-inline'|'unsafe-eval'/.test(m) && /object-src 'none'/.test(m) && /base-uri 'self'/.test(m) }), pages.map(metaOf).map(m => m.slice(0, 80)));
+  ok('2. every built page has the policy, strict (rudolfd\'s, with its own hashes; no \'unsafe-inline\' or \'unsafe-eval\'; Trusted Types in it) (' + pages.length + ' pages)', def('CSP_SCRIPT') && pages.every(f => { const m = metaOf(f);
+    return m.startsWith(def('CSP_SCRIPT') + ' ' + hashes(f) + ';') && !/'unsafe-inline'|'unsafe-eval'/.test(m) && /object-src 'none'/.test(m) && /base-uri 'self'/.test(m) && m.endsWith('; ' + def('CSP_TT')) }), pages.map(metaOf).map(m => m.slice(0, 80)));
   ok('3. Fengari ships with its licence (MIT)', fs.existsSync(path.join(WWW, 'lib/fengari-web.js')) && /MIT|Permission is hereby granted/.test(fs.readFileSync(path.join(WWW, 'lib/fengari-LICENSE.txt'), 'utf8')));
   const b = await chromium.launch({executablePath: process.argv[2] || undefined}); const ctx = await b.newContext({viewport: {width: 1366, height: 768}});
   const outside = [], viol = [];
@@ -47,11 +47,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('7. Blitzen\'s Lua (its sandbox) runs on the page\'s own copy', /box 5/.test(bx), bx);
   // the policy: a script of another site is refused, and nothing asks for it
   const n0 = outside.length;
-  const csp = await q(`new Promise(r=>{let v=null;addEventListener('securitypolicyviolation',e=>{v=e.blockedURI+' '+e.violatedDirective},{once:true});const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js';s.onload=()=>r('loaded');s.onerror=()=>r('refused: '+v);document.head.appendChild(s);setTimeout(()=>r('none'),4000)})`);
-  ok('8. the page refuses a script from another site (its policy, script-src)', /^refused: https:\/\/cdn\.jsdelivr\.net.* script-src/.test(csp) && !outside.slice(n0).some(x => /^script/.test(x)), csp);
-  const imp = await q("import('https://unpkg.com/x.mjs').then(()=>'loaded',e=>'refused')");
-  ok('9. ...and an import() from another site', imp == 'refused' && !outside.slice(n0).some(x => /^script/.test(x)), imp);
-  const wk = await q("new Promise(r=>{try{const w=new Worker(URL.createObjectURL(new Blob([\"try{importScripts('https://unpkg.com/x.js');postMessage('loaded')}catch(e){postMessage('refused')}\"])));w.onmessage=e=>r(e.data);setTimeout(()=>r('none'),4000)}catch(e){r('no worker: '+e)}})");
+  // (1.6.4 Part 1, item 3: such an address never reaches a script element -- Trusted Types refuses it first, and ttUrl makes no address of
+  //  another site; script-src, behind it, is asked by the import, which Trusted Types does not look at)
+  const csp = await q(`new Promise(r=>{let v=null;addEventListener('securitypolicyviolation',e=>{v=e.blockedURI+' '+e.violatedDirective},{once:true});const u='https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js',s=document.createElement('script');let own;try{ttUrl(u);own='made'}catch(e){own='no address'}s.onload=()=>r('loaded');s.onerror=()=>r('asked for');try{s.src=u}catch(e){return setTimeout(()=>r(own+', refused: '+v),500)}document.head.appendChild(s);setTimeout(()=>r('none'),4000)})`);
+  ok('8. the page refuses a script element the address of another site (Trusted Types), and ttUrl makes none', /^no address, refused: .* require-trusted-types-for/.test(csp) && !outside.slice(n0).some(x => /^script/.test(x)), csp);
+  const imp = await q("new Promise(r=>{let v='';addEventListener('securitypolicyviolation',e=>{v=e.violatedDirective},{once:true});import('https://unpkg.com/x.mjs').then(()=>r('loaded'),e=>setTimeout(()=>r('refused '+v),300))})");
+  ok('9. ...and an import() from another site (script-src)', /^refused script-src/.test(imp) && !outside.slice(n0).some(x => /^script/.test(x)), imp);
+  const wk = await q("new Promise(r=>{try{const w=new Worker(ttUrl(URL.createObjectURL(new Blob([\"try{importScripts('https://unpkg.com/x.js');postMessage('loaded')}catch(e){postMessage('refused')}\"]))));w.onmessage=e=>r(e.data);setTimeout(()=>r('none'),4000)}catch(e){r('no worker: '+e)}})");
   ok('10. ...and a worker\'s importScripts() from another site', wk == 'refused' && !outside.slice(n0).some(x => /^script/.test(x)), wk);
   // Ruffle: in its own sandboxed frame, never in this page; given the file
   await q(`(()=>{MMC.set.rufUrl='${BASE}/lib/ruffle/ruffle.js';MMC.plug.ruffle=Object.assign(MMC.plug.ruffle||{},{inst:1,en:1});window.__FW=flashPlayer();return !!__FW})()`);
@@ -64,7 +66,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('11. the Flash Player plays in Ruffle\'s own frame: a sandbox (allow-scripts only), no origin, no storage, no reach into the page', fl === true && fa == 'allow-scripts' && inner && JSON.parse(inner).o == 'null' && JSON.parse(inner).ls == 'no' && JSON.parse(inner).tok == 'blocked', {fl, fa, inner});
   ok('12. ...given the file (' + swf.length + ' bytes); Ruffle never ran in the desktop\'s page', inner && JSON.parse(inner).t == 'played ' + swf.length + ' bytes' && await q("typeof RufflePlayer=='undefined'"), inner);
   // Oracle's own Flash page (a page Oracle draws, so with the desktop's policy): Ruffle in a frame inside it
-  await q(`(()=>{const r=rufPage('blue.swf - Flash',{url:'${BASE}/blue.swf'});const f=document.createElement('iframe');f.id='orf';f.setAttribute('sandbox','allow-scripts');f.style.cssText='width:300px;height:200px';f.srcdoc=r.html;document.body.appendChild(f);return 1})()`);
+  await q(`(()=>{const r=rufPage('blue.swf - Flash',{url:'${BASE}/blue.swf'});const f=document.createElement('iframe');f.id='orf';f.setAttribute('sandbox','allow-scripts');f.style.cssText='width:300px;height:200px';document.body.appendChild(f);ttFrame(f,r.html);return 1})()`);
   await wait(2000);
   const of = p.frames().filter(f => /\/lib\/ruffle-frame\.html$/.test(f.url())).pop();
   const ot = of && of !== ff ? await of.evaluate("(document.querySelector('.ruf')||{}).textContent||''") : null;

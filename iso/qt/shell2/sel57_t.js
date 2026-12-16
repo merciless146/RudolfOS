@@ -27,9 +27,9 @@ const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.spl
   const theme = (dark, ac) => q(`(()=>{S.dm=${dark ? "'dark'" : "'light'"};S.darkui=true;window.dynResolve=()=>({mode:${dark ? "'dark'" : "'light'"}});S.accent='${ac}';themeApply();return document.documentElement.classList.contains('dark')==${dark}})()`);
   // the lists drawn the way the apps draw them (classes from settings25, files25, tm26, base: .xt, .np, linux26 .lxit, the calendar)
   await q(`(()=>{const W=document.createElement('div');W.className='win act';W.id='selwin';W.style.cssText='position:fixed;left:680px;top:0;width:600px;height:500px;z-index:999999';
-    W.innerHTML="<div class='body'><div class='xt'><div class='on'>Folder on</div><div>Folder</div></div><div class='np'><div class='npr on'>Network on</div><div class='npr'>Network</div></div>"+
-     "<div class='lxit on'>Linux app on</div><div class='lxit'>Linux app</div><table class='tmt'><tbody><tr class='on'><td>proc on</td></tr><tr><td>proc</td></tr></tbody></table>"+
-     "<table class='calbig'><tr><td class='sel'><div class='cd'>12</div></td></tr></table><div class='xp25'><table><tbody><tr class='s'><td>file on</td></tr><tr><td>file</td></tr></tbody></table></div></div>";
+    W.innerHTML=ttUi\`<div class='body'><div class='xt'><div class='on'>Folder on</div><div>Folder</div></div><div class='np'><div class='npr on'>Network on</div><div class='npr'>Network</div></div>
+     <div class='lxit on'>Linux app on</div><div class='lxit'>Linux app</div><table class='tmt'><tbody><tr class='on'><td>proc on</td></tr><tr><td>proc</td></tr></tbody></table>
+     <table class='calbig'><tr><td class='sel'><div class='cd'>12</div></td></tr></table><div class='xp25'><table><tbody><tr class='s'><td>file on</td></tr><tr><td>file</td></tr></tbody></table></div></div>\`;
     document.body.appendChild(W);return 1})()`);
   await q("settings('disp')"); await p.waitForTimeout(400);
   const sets = [['light', false, '#2563eb'], ['dark', false, '#ca8a04'], ['dark', true, '#2563eb'], ['dark', true, '#ca8a04'], ['dark', true, '#fde68a'], ['light', false, '#fde68a']];

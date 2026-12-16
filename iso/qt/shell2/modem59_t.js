@@ -24,7 +24,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('1. Settings › Network: the modem, its operator, network type, signal, firmware and drivers', /Cellular modems/.test(t) && /Quectel EG25/.test(t) && /On the network · T-Mobile · LTE · signal 74%/.test(t) && /firmware EG25GGBR07A08M2G/.test(t) && /qmi_wwan,option/.test(t), t);
   ok('2. (1.6.0: no longer said that connecting with a SIM comes in 1.6.0: it is here, modem60_t.js)', !/comes in Rudolf OS 1\.6\.0/.test(t));
   ok('3. no SIM, and a locked SIM, said so', await q("mdmLine({state:'failed',failed:'sim-missing',sim:false}).includes('no SIM card')&&mdmLine({state:'locked',sim:true,locked:'sim-pin'}).includes('needs its PIN (sim-pin)')"));
-  modems = []; await q("(()=>{const d=document.getElementById('nt');d.innerHTML='';netPanelS(d);return 1})()"); await wait(1200);
+  modems = []; await q("(()=>{const d=document.getElementById('nt');d.replaceChildren();netPanelS(d);return 1})()"); await wait(1200);
   ok('4. no modem: nothing shown', !(await q("document.querySelector('#nt .mdm59')?.textContent||''")));
   ok('5. no page errors', errs.length == 0, errs);
   await b.close(); srv.close();

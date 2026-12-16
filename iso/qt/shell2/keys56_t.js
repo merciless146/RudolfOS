@@ -40,7 +40,7 @@ const K = {KeyW: ['KeyW', 'w', 87], KeyR: ['KeyR', 'r', 82], KeyH: ['KeyH', 'h',
   await q("svj('bd95devtools',true)"); r = await press('F12', 0); const r2 = await press('KeyI', 10); await q("svj('bd95devtools',false)");
   ok('4. ...and allowed once it is on (F12, Ctrl+Shift+I)', r && !r.p && r2 && !r2.p, [r, r2]);
   // a same-origin frame
-  await q("(()=>{const f=document.createElement('iframe');f.id='kf';f.srcdoc='<input id=i>';document.body.appendChild(f);return 1})()"); await wait(500);
+  await q("(()=>{const f=document.createElement('iframe');f.id='kf';f.srcdoc=ttUi`<input id=i>`;document.body.appendChild(f);return 1})()"); await wait(500);
   await q("(()=>{const w=document.getElementById('kf').contentWindow;w.__seen=[];w.addEventListener('keydown',e=>w.__seen.push(e.defaultPrevented));w.document.getElementById('i').focus();return 1})()");
   await cdp.send('Input.dispatchKeyEvent', {type: 'rawKeyDown', code: 'F5', key: 'F5', windowsVirtualKeyCode: 116, nativeVirtualKeyCode: 116, modifiers: 0}); await cdp.send('Input.dispatchKeyEvent', {type: 'keyUp', code: 'F5', key: 'F5', windowsVirtualKeyCode: 116, modifiers: 0}); await wait(100);
   const fr = await q("document.getElementById('kf').contentWindow.__seen");

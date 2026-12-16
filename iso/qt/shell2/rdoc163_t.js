@@ -31,7 +31,7 @@ const OLD = '<!--wp:' + encodeURIComponent(JSON.stringify({size: 'A4', land: fal
     JSON.stringify(await q("FD_DOC.map(t=>[t[0],t[1][0]])")) == JSON.stringify([['WordPro document', 'RDOC'], ['Word document', 'DOCX'], ['Web page', 'HTM'], ['Text', 'TXT']]), await q("JSON.stringify(FD_DOC)"));
   await q(`(()=>{const X=${W};return 1})()`);
   await q("wordpro()"); await wait(500);
-  await q(`${W}.X.ed.innerHTML='<p>New</p>';${W}.X.doSave()`); await wait(200);
+  await q(`${W}.X.ed.innerHTML=ttUi\`<p>New</p>\`;${W}.X.doSave()`); await wait(200);
   /* 1.6.3 Part 22, items 1-2: the Save and Open dialogs are File Explorer's own chooser (desktop/xpick63.js: the types in its
      `.xpk-ty` list, the name in `.xpk-nm`, Save/Open `.xpk-ok`, Cancel `.xpk-c`, a folder reached through the address bar `.ad`
      and its rows chosen by their `data-k`), so this reads and drives those. What it asks of WordPro is what it always asked. */

@@ -1,10 +1,10 @@
 #!/bin/sh
 # 1.6.4 (docs/plan-1.6.4.md Part 1, item 1): Trusted Types' reports in rudolfd's csp/report (rudolfd-csp.inc's tt_report), compiled
-# from rudolfd.c itself (fixtures/cspapi.c), in a private mount namespace with its own /run. Trusted Types is reported only, and the
-# page has many places still to convert: each PLACE is listed once in tt-reports.log (the directive, the file's name with its line
+# from rudolfd.c itself (fixtures/cspapi.c), in a private mount namespace with its own /run. Trusted Types is enforced
+# (item 3), so what is reported was refused: each PLACE is listed once in tt-reports.log (the directive, the file's name with its line
 # and column, the sink's name), never what was written (a document's text can be in the sample, after its "|"), kept apart from the
 # enforced policy's reports so they never crowd them out (their own count, not the 60 a minute); GET gives numbers only; and, read
-# in rudolfd.c, the page's reply carries CSP_TT as Content-Security-Policy-Report-Only beside the enforced policy, unchanged.
+# in rudolfd.c, the page's reply carries CSP_TT in its one policy, enforced (item 3), and no report-only header.
 # Needs root (a mount namespace) and zlib's headers.   sudo sh ttreport164_t.sh
 [ "$(id -u)" = 0 ] || { echo "SKIP: needs root"; exit 0; }
 [ -z "$TT_INNER" ] && exec env TT_INNER=1 unshare -m sh "$0" "$@"
@@ -37,5 +37,5 @@ ok "6. GET csp/report: numbers only, Trusted Types' reports and places counted" 
 # the list stays under 64 KB, however many places
 for k in $(seq 30); do { printf '['; for i in $(seq 64); do printf '{"type":"csp-violation","body":{"effectiveDirective":"require-trusted-types-for","sourceFile":"http://127.0.0.1:8080/a/long-name-of-a-lazy-file.js","lineNumber":%s,"columnNumber":%s,"sample":"Element innerHTML|x"}}%s' $((k*100+i)) $i "$([ $i = 64 ] || echo ,)"; done; printf ']'; } > $T/r7; $T/api post $T/r7 >/dev/null; done
 ok "7. 1,920 more places: the list kept to 64 KB" "$([ "$(stat -c %s $L)" -le 65536 ] && echo 1)$([ "$(wc -l < $L)" -gt 900 ] && echo 1)" "$(stat -c %s $L) $(wc -l < $L)"
-ok "8. rudolfd.c: CSP_TT is require-trusted-types-for 'script' and the three policies, sent as Report-Only beside the enforced policy" "$(grep -q "#define CSP_TT \"require-trusted-types-for 'script'; trusted-types rudolf-doc rudolf-ui rudolf-url\"" $D && echo 1 || echo 0)$(grep -q '"Content-Security-Policy: " CSP_SCRIPT "%s; " CSP_REST "; report-uri /api/csp/report; report-to rudolf-csp' $D && grep -q '"Content-Security-Policy-Report-Only: " CSP_TT "; report-uri /api/csp/report; report-to rudolf-csp' $D && echo 1 || echo 0)"
+ok "8. rudolfd.c: CSP_TT is require-trusted-types-for 'script' and the three policies, sent in the page's one enforced policy; no report-only header" "$(grep -q "#define CSP_TT \"require-trusted-types-for 'script'; trusted-types rudolf-doc rudolf-ui rudolf-url\"" $D && echo 1 || echo 0)$(grep -q '"Content-Security-Policy: " CSP_SCRIPT "%s; " CSP_REST "; " CSP_TT "; report-uri /api/csp/report; report-to rudolf-csp' $D && ! grep -q '"Content-Security-Policy-Report-Only' $D && echo 1 || echo 0)"
 echo "$((N-F))/$N passed"; [ $F = 0 ]

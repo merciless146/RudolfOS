@@ -76,7 +76,7 @@ const LOG = ['Step 1/5: copying Rudolf OS (3000 MiB) to /dev/sdb ...', 'Step 2/5
   const end = await p.evaluate(() => { const o = document.querySelector('.stk30 .stkok'); return o && !o.hidden ? o.textContent : '' });
   ok('8. at the end: what was checked, and the stick safe to remove', /Checked: what is on the stick matches/.test(end) && /safe to remove the stick now/.test(end) && calls.some(c => c.startsWith('mkstick?disk=sdb')), {end, calls: calls.filter(c => /mkstick/.test(c))});
   // the time left (the estimate after 10 s): from the bar's own words with a slower job
-  const left = await p.evaluate(() => { if (typeof stkProgress != 'function') return ''; const d = document.createElement('div'); d.innerHTML = "<div class='stkp' hidden><progress max='100'></progress><div class='stkpt'></div></div><p class='stkok'></p>"; document.body.appendChild(d);
+  const left = await p.evaluate(() => { if (typeof stkProgress != 'function') return ''; const d = document.createElement('div'); d.innerHTML = ttUi`<div class='stkp' hidden><progress max='100'></progress><div class='stkpt'></div></div><p class='stkok'></p>`; document.body.appendChild(d);
     const P = stkProgress(d.querySelector('.stkp'), d.querySelector('.stkok')); const n = Date.now; const t = n(); Date.now = () => t + 60000; P.line('Step 2/5: checking the copy ...'); Date.now = n; const s = d.querySelector('.stkpt').textContent; P.end({status: 0}); d.remove(); return s });
   ok('7b. ...and the time left', /about \d+ minutes? left/.test(left), {left});
   // 2. Backup's line leads to it

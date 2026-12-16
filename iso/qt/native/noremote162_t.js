@@ -46,8 +46,11 @@ async function nawait(k, js, ms) { await neval(k, `(window.__nr=undefined,Promis
     ok('Lua runs in the app window on the page\'s own copy (lib/fengari-web.js)', lua == 'hi 42 true', lua);
     const bx = await nawait('blocklua', "const r=await blzRunLuaBox('print(\"box \"..(2+3))',{auto:1});return (r.out||r.error||'').trim()", 25000);
     ok('Blitzen\'s sandboxed Lua runs in the app window', bx == 'box 5', bx);
-    const csp = await nawait('blocklua', "return await new Promise(r=>{let v=null;addEventListener('securitypolicyviolation',e=>{v=e.violatedDirective},{once:true});const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js';s.onload=()=>r('loaded');s.onerror=()=>r('refused '+v);document.head.appendChild(s);setTimeout(()=>r('none'),5000)})", 15000);
-    ok('a script of another site is refused in the app window (script-src)', /^refused script-src/.test(csp), csp);
+    const csp = await nawait('blocklua', "return await new Promise(r=>{let v=null;addEventListener('securitypolicyviolation',e=>{v=e.violatedDirective},{once:true});const s=document.createElement('script');try{s.src='https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js'}catch(e){return setTimeout(()=>r('refused '+v),500)}s.onload=()=>r('loaded');s.onerror=()=>r('refused '+v);document.head.appendChild(s);setTimeout(()=>r('none'),5000)})", 15000);
+    // (1.6.4 Part 1, item 3: by Trusted Types, before the address reaches the element, where this WebKit has them; by script-src otherwise)
+    ok('a script of another site is refused in the app window (Trusted Types or script-src)', /^refused (require-trusted-types-for|script-src)/.test(csp), csp);
+    const imp = await nawait('blocklua', "return await new Promise(r=>{let v='';addEventListener('securitypolicyviolation',e=>{v=e.violatedDirective},{once:true});import('https://cdn.jsdelivr.net/x.mjs').then(()=>r('loaded'),()=>setTimeout(()=>r('refused '+v),300))})", 15000);
+    ok('...and an import() of one (script-src)', /^refused script-src/.test(imp), imp);
     ok('Native\'s log names no refused script of another site (cdnjs, jsDelivr, unpkg) but the one the test asked for', !/cdnjs|unpkg/.test(log()), log().split('\n').filter(l => /cdnjs|jsdelivr|unpkg/.test(l)).slice(0, 4).join(' | '));
   } catch (e) { ok('ran', false, e.stack) }
   NP.kill(); await wait(500);

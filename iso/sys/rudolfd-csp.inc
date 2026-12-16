@@ -1,5 +1,5 @@
 /* (included by rudolfd.c, not built on its own: hence .inc) ---------- 1.6.3 (docs/plan-1.6.3.md Part 20, item 3a): the reports
- * of the desktop page's strict Content-Security-Policy (sent as Content-Security-Policy-Report-Only first, CSP_STRICT).
+ * of the desktop page's strict Content-Security-Policy (CSP_STRICT, enforced; what it refuses is reported here).
  *   POST /api/csp/report   the browser's own report (report-uri's {"csp-report":{…}}, or report-to's array of
  *                          {"type":"csp-violation","body":{…}}): taken without the token, which a browser's report cannot
  *                          carry, but only from the desktop (the peer check, in the request loop). Counted and logged, never
@@ -8,12 +8,12 @@
  *                          RUN/csp-reports.log (up to 64 KB). At most 60 a minute and 2000 a start: the rest only counted.
  *   GET  /api/csp/report   (with the token) the counts: {"ok":true,"count":N,"dropped":N,"tt":N,"ttPlaces":N} -- numbers
  *                          only, so nothing from a report can ever reach the page's HTML.
- * 1.6.4 (docs/plan-1.6.4.md Part 1, item 1): Trusted Types, reported only (CSP_TT, rudolfd.c). Its reports (the directives
- * require-trusted-types-for and trusted-types) are kept apart, so the many places still to convert never crowd out a report
- * of the enforced policy: each PLACE once in RUN/tt-reports.log (the directive, the file's name, line and column, and the
+ * 1.6.4 (docs/plan-1.6.4.md Part 1, item 1): Trusted Types (CSP_TT, rudolfd.c; in the enforced policy since item 3: what is
+ * reported was refused). Its reports (the directives require-trusted-types-for and trusted-types) are kept apart, so a place that is
+ * refused over and over never crowds out a report of the rest of the policy: each PLACE once in RUN/tt-reports.log (the directive, the file's name, line and column, and the
  * sink's name: the sample's part before its "|", e.g. "Element innerHTML"; never the part after it, which is what was
  * written and can be a document's own text; for trusted-types, the policy's name), up to 64 KB; RUN/tt-reports.count says
- * how many reports came and how many places are listed. Item 2's conversions are checked against it. */
+ * how many reports came and how many places are listed. */
 #define CSP_LOG RUN "/csp-reports.log"
 #define CSP_CNT RUN "/csp-reports.count"
 #define TT_LOG RUN "/tt-reports.log"
