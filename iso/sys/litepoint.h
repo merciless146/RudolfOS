@@ -15,6 +15,10 @@
 enum { LP_C2C, LP_S2S, LP_MAX, LP_MIN, LP_RES, LP_CLS, LP_SMO, LP_SMC, LP_POP, LP_CTX, LP_TBB, LP_KINDS };
 static const char *const LP_NAME[LP_KINDS] = { "c2c", "s2s", "max", "min", "res", "cls", "smo", "smc", "pop", "ctx", "tbb" };
 static const int LP_MS[LP_KINDS] = { 240, 240, 200, 240, 200, 240, 200, 160, 160, 160, 120 };   /* (2026-11-19, the owner: as litepoint60.js LP_MS) */
+/* (1.6.4 Part 21, the owner, 2026-12-15) the speed chosen in Display Properties (trspd), as litepoint60.js LP_SPD and lpMs: a
+   transition takes its LP_MS time divided by the speed; anything else is Fast, the usual times */
+static const struct { const char *k; double x; } LP_SPD[3] = { { "fast", 1 }, { "normal", .85 }, { "slow", .65 } };
+static double lp_ms(int kind, const char *spd) { double x = 1; for (int i = 0; spd && i < 3; i++) if (!strcmp(spd, LP_SPD[i].k)) x = LP_SPD[i].x; return LP_MS[kind] / x; }
 /* each one's steps, as shares of its time (the demo's, which the owner chose) */
 static const double LP_W[LP_KINDS][5] = { { .07, .29, .29, .35 }, { .06, .2, .22, .2, .32 }, { .07, .3, .3, .33 }, { .3, .22, .18, .3 }, { .3, .36, .34 }, { .32, .3, .38 },
 	{ .15, .22, .24, .14, .25 }, { .3, .22, .18, .3 }, { .26, .28, .16, .3 }, { .07, .29, .29, .35 }, { .3, .3, .4 } };

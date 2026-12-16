@@ -207,7 +207,7 @@ async function userLogin(a,pw,keys){await FSREADY;   /* (1.5.9, plan Part 12: ke
   else if(a.fk){try{FKRAW=await acDec(PKEY,a.fk);KEY=await acFkKey(FKRAW)}catch(e){FKRAW=null}}}
  USER=a;
  /* settings */
- const us=ld('bd95set:'+uid(),null);if(us){for(const k in us)S[k]=us[k];SC=cln(S)}else persistS();
+ const us=ld('bd95set:'+uid(),null);if(us){if(us.trspd===undefined)S.trspd='fast';for(const k in us)S[k]=us[k];SC=cln(S)}else persistS();   /* (trspd, 1.6.4: an account that never chose a transition speed has Fast, not the last account's; litepoint60.js) */
  try{applySet()}catch(e){}try{a11yApply()}catch(e){}
  /* trash */
  let t=a.r=='guest'?[]:await kvGet('trash:'+uid());if(!Array.isArray(t)){t=a.r=='admin'&&!ld('bd95trash:migrated',0)?TR:[];try{localStorage.setItem('bd95trash:migrated','1');localStorage.removeItem('bd95trash')}catch(e){}}

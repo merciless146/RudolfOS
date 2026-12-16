@@ -14,6 +14,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Transition speed (Settings › Display Properties › Colours and theme; the owner's request).** How fast windows and menus
+  open, close, minimize and maximize: **Fast** (as until now, and what everyone has until they choose), **Normal** (0.85 of that
+  speed) or **Slow** (0.65 of it). A window opening takes 240, 282 or 369 ms. The same on Chromium, Lite and Native, for every
+  transition and menu; the Preview under it plays at the speed chosen; each account has its own. "Animation speed" and "slow
+  animations" find it in Settings' search. Reduce motion, the battery saver and None turn transitions off as before. Also
+  fixed: the native desktop now obeys Reduce motion (rudolfd never told it the setting was on).
 - **Trusted Types enforced: the desktop page refuses HTML that did not come through one of its reviewed policies (Part 1,
   item 3).** The third wall behind the sanitizer and the strict policy: a plain piece of text handed to anything that would
   read it as HTML or run it as a script is refused and writes nothing, so a place that forgets to clean a document fails

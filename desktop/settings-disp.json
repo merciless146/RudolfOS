@@ -48,6 +48,7 @@
   "lpbr",
   "trs",
   "trm",
+  "trspd",
   "tbpcol",
   "wspri",
   "wtint"
@@ -100,6 +101,7 @@
   "lpbr": 100,
   "trs": "lp",
   "trm": "lp",
+  "trspd": "fast",
   "tbpcol": "green",
   "wspri": "#ff2020",
   "wtint": false
@@ -627,6 +629,20 @@
    [
     "none",
     "None"
+   ]
+  ],
+  "dtrspd": [
+   [
+    "fast",
+    "Fast"
+   ],
+   [
+    "normal",
+    "Normal"
+   ],
+   [
+    "slow",
+    "Slow"
    ]
   ],
   "dtbacm": [

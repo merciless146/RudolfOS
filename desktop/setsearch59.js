@@ -12,6 +12,8 @@ const SS_KEYS={mob:'cellular mobile data SIM card PIN PUK APN operator carrier r
  priv:'privacy permissions camera microphone location',sec:'security firewall secure boot encryption',health:'system health self-test diagnostics memory',
  usr:'users accounts password picture',remote:'remote access desktop control',stor:'storage backup disk space files',apps:'apps applications default',
  notif:'notifications do not disturb alerts',upd:'update recovery reset version',about:'about version computer information'};
+/* (1.6.4) the other words one setting is found by, by its name: "animation speed" leads to the setting itself, not only its page */
+const SS_TKEYS={'Transition speed':'animation animations slow slower normal fast faster'};
 const SSLIVE={};
 /* the settings a page shows: its section headings and the labels of its settings, each with the section it is in */
 function ssClean(el){const c=el.cloneNode(true);c.querySelectorAll('select,option,textarea,button,input,.msg,small,kbd,script,style').forEach(x=>x.remove());
@@ -26,7 +28,7 @@ function ssHarvest(k,box){if(!box)return[];const out=[],seen=new Set();let sec='
 /* every page, section and setting that can be found, with its place */
 function ssAll(SEC){const L=[];const idx=typeof SETIDX=='object'&&SETIDX?SETIDX:{};
  for(const k in SEC){const pg=SEC[k][1];L.push({k,t:pg,ic:SEC[k][0],p:'Settings',kw:SS_KEYS[k]||'',page:1});
-  for(const [t,s,h] of (SSLIVE[k]||idx[k]||[]))if(t!=pg)L.push({k,t,s,h:!!h,p:'Settings › '+pg+(s&&!h?' › '+s:''),kw:''})}
+  for(const [t,s,h] of (SSLIVE[k]||idx[k]||[]))if(t!=pg)L.push({k,t,s,h:!!h,p:'Settings › '+pg+(s&&!h?' › '+s:''),kw:!h&&SS_TKEYS[t]||''})}
  return L}
 /* the words of a text, lower case and without accents; "Wi-Fi" is also "wifi", "self-test" also "selftest" */
 const ssWords=s=>{const o=[];for(const w of String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/\s+/)){const p=w.split(/[^a-z0-9]+/).filter(Boolean);o.push(...p);if(p.length>1)o.push(p.join(''))}return o};
