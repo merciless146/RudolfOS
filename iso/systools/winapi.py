@@ -221,6 +221,7 @@ ASKED_BY_NONE = {
     'fs/trash-list': "1.6.4 Part 20, item 5: what is in the Trash of the home and of every drive; the Trash window (Freebuff's page) asks for it next",
     'fs/trash-restore': "1.6.4 Part 20, item 5: an item put back; the Trash window (Freebuff's page) asks for it next",
     'fs/trash-empty': "1.6.4 Part 20, item 5: one item, one drive's Trash or all of it deleted for good; the Trash window (Freebuff's page) asks for it next",
+    'fs/watch': "1.6.4 Part 20, item 4: the open folders watched, a stream of what changed; File Explorer and the desktop (Freebuff's page, item 9) ask for it next",
     'csp/report': "the browser itself (the page's Content-Security-Policy report-uri; its GET, the counts, by the host tests)",
     'download/*': 'kept for 1.4-era links into Downloads (/api/download/NAME); no window of 1.6 asks for it',
     'fw/list': "1.6.3 Part 32's firmware list, read-only; Settings › Devices' firmware page asks fw/guard, not the list",

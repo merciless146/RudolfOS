@@ -4,6 +4,9 @@
      lock ACCT            its key taken out again: the folder locked
      ticket ACCT          an administrator's one-time answer for ACCT, as home/admit gives it once the password is right
                           (desk_admin_check is home/admit's own, tested by homeapi_t.sh): "TICKET HEX"
+     watch OUT QUERY|- BODY   POST fs/watch with that body over a socket, as a page has it: what comes written to OUT as it comes,
+                          "EOF" when the stream ends; stopping this process closes the socket (the window closed). OUT.pid: the stream's
+                          own process
    Run inside a private mount namespace (fsuser164_t.sh); FSU_ROOT is the accounts' folder, FSU_MAP the accounts' users,
    FSU_DEBIAN Debian's root. */
 #define main rudolfd_main
@@ -23,6 +26,22 @@ static void req1(const char *a)
 	char *e = strstr(b, "\r\n"), *bd = strstr(b, "\r\n\r\n"); printf("%.*s|%s\n", e ? (int)(e - b) : 0, b, bd ? bd + 4 : "");
 	free(r.body);
 }
+static void watch1(const char *a)
+{
+	char out[400], q[2000], bf[400], pf[420]; if (sscanf(a, "%399s %1999s %399s", out, q, bf) != 3) { puts("bad"); return; }
+	int sv[2]; if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv)) return;
+	pid_t c = fork();
+	if (!c) {
+		close(sv[0]); struct req r; memset(&r, 0, sizeof r); r.fd = sv[1]; snprintf(r.method, sizeof r.method, "POST");
+		if (strcmp(q, "-")) snprintf(r.query, sizeof r.query, "%s", q);
+		FILE *f = fopen(bf, "rb"); if (f) { r.body = malloc(1 << 20); r.blen = fread(r.body, 1, 1 << 20, f); fclose(f); }
+		api_fs(&r, "watch"); _exit(0);
+	}
+	close(sv[1]); snprintf(pf, sizeof pf, "%s.pid", out); FILE *f = fopen(pf, "w"); if (f) { fprintf(f, "%d\n", (int)c); fclose(f); }
+	int o = open(out, O_WRONLY | O_CREAT | O_TRUNC, 0644); char b[65536]; ssize_t n;
+	while ((n = read(sv[0], b, sizeof b)) > 0) if (write(o, b, n) < 0) break;
+	if (write(o, "EOF\n", 4) < 0) {} close(o); waitpid(c, NULL, 0);
+}
 int main(int argc, char **argv)
 {
 	const char *v;
@@ -36,7 +55,8 @@ int main(int argc, char **argv)
 			for (int j = 0; j < 64; j++) { unsigned x; sscanf(hx + 2 * j, "%2x", &x); k[j] = (unsigned char)x; }
 			char err[200] = ""; int made = 0; int rc = home_unlock(acct, k, 0, err, sizeof err, &made); printf("UNLOCK %d %s\n", rc, err); continue;
 		}
-		if (!strncmp(argv[i], "lock ", 5)) { int busy = 0; printf("LOCK %d\n", home_lock(argv[i] + 5, &busy)); continue; }
+		if (!strncmp(argv[i], "lock ", 5)) { int busy = 0, rc = home_lock(argv[i] + 5, &busy); printf("LOCK %d%s\n", rc, busy ? " busy" : ""); continue; }
+		if (!strncmp(argv[i], "watch ", 6)) { watch1(argv[i] + 6); continue; }
 		if (!strncmp(argv[i], "ticket ", 7)) {
 			const char *acct = argv[i] + 7; char m[200], p[400], l[400];
 			if (!home_sess_mark(m, sizeof m)) { puts("TICKET none"); continue; }

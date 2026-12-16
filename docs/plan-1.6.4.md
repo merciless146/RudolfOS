@@ -2481,6 +2481,16 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
 4. **Live updates (Claude; the page Freebuff's).** A watch request (inotify, as the signed-in account's user) for the folders
    open in File Explorer and the desktop, so a file saved by a Linux app, Wine or a download appears at once, everywhere; limited
    (the open folders only, a cap on watches), stopped when the window closes.
+   **Status (2026-12-16): rudolfd's request built** (track X, branch `fx164-item4-watch`, `iso/sys/rudolfd-fswatch.inc`):
+   `POST fs/watch[?grant=]`, a folder a line in the body (at most 32), answered by a stream of JSON lines that stays open: `ready`
+   (then the page lists its folders), `changed` (the names, or `"all":true`), `gone` (deleted, moved, unmounted, refused) and
+   `end` (session, released, locked, again after an hour, gone, error). One process a stream, which becomes the account's user
+   for good; the places, links and never-shown places are fs/list's; a hidden name is never told. It ends with the window (the
+   connection), the session, the window's permission or the folder's lock, so a sign-out still wipes the encrypted folder's key
+   at once (inotify holds inodes). At most 3 streams on the computer: an engine has 6 connections to rudolfd, and with all held
+   nothing else answers (measured on Chromium and WebKitGTK). A network share tells only this computer's own changes
+   (`"remote":true`). Tests `fswatch164_t.sh` 28/28, `confine161_t.sh` 13g. **Left for the page (Freebuff):** one stream for all of
+   a page's windows and its desktop, opened again when the folders change (the new one first), each changed folder read again.
 5. **A Trash for every drive (Claude; the page Freebuff's).** As other desktops do (the freedesktop.org Trash): the home's
    `~/.local/share/Trash`, a drive's `.Trash-UID`; Delete moves there, the Trash lists every drive's, Restore puts a file back,
    Empty is final. A network share or a read-only drive has no Trash: Delete says it is final and asks first.
