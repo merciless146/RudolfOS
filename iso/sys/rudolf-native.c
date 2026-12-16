@@ -96,6 +96,7 @@ typedef struct {
 	int lpac, lpbr; char lpacm[12];   /* (1.6.0 Part 17: the window transitions' colour, its shade, their light 0 to 100) */
 	int wtint;   /* (1.6.3 Part 36: Display Properties' "Colour the windows with the accent colour", off by default and off with high contrast) */
 	char trs[12], trm[12];   /* (1.6.3 Part 18; Part 34: the transitions' suite for windows and for menus, as Display Properties keeps it: lp, fade, zoom, reveal, none; the ones this desktop does not draw fall back to LitePoint) */
+	char trspd[12];   /* (1.6.4 Part 21: Transition speed: fast, normal, slow) */
 } Settings;
 static Settings S;
 static void wt_names(const char **base, const char **tb, const char **bd);   /* (1.6.3 Part 36: the window colours, defined with the frames) */
@@ -4224,6 +4225,7 @@ static void settings_load(void)
 	jstr(s, "trs", n.trs, sizeof n.trs); jstr(s, "trm", n.trm, sizeof n.trm);
 	if (strcmp(n.trs, "lp") && strcmp(n.trs, "fade") && strcmp(n.trs, "zoom") && strcmp(n.trs, "reveal") && strcmp(n.trs, "none")) snprintf(n.trs, sizeof n.trs, "lp");
 	if (strcmp(n.trm, "lp") && strcmp(n.trm, "fade") && strcmp(n.trm, "zoom") && strcmp(n.trm, "reveal") && strcmp(n.trm, "none")) snprintf(n.trm, sizeof n.trm, "lp");
+	jstr(s, "trspd", n.trspd, sizeof n.trspd); if (strcmp(n.trspd, "normal") && strcmp(n.trspd, "slow")) snprintf(n.trspd, sizeof n.trspd, "fast");
 	n.nlv = (int)jnum(s, "nlv", 40); n.nlsched = jbool(s, "nlsched"); n.magz = jnum(s, "magz", 2);
 	n.nl = jbool(s, "nl"); n.dnd = jbool(s, "dnd"); n.nmute = jbool(s, "nmute"); n.sr = jbool(s, "sr"); n.mag = jbool(s, "mag"); n.vk = jbool(s, "vk"); n.touch = jbool(s, "touch"); n.vc = jbool(s, "vc"); { char cb[16] = ""; jstr(s, "cb", cb, sizeof cb); n.hc = !strcmp(cb, "contrast"); }
 	{ JV *dk = jprop(s, "darkui"); n.darkui = !(dk && dk->t == 1 && !dk->n); }   /* (S.darkui!==false) */
@@ -7745,8 +7747,9 @@ static void lp_state(GString *s)
 	Window wo = 0; for (int r = 0; r < LP_RUNS; r++) if (LPR[r].on && LPR[r].c && (LPR[r].kind == LP_C2C || LPR[r].kind == LP_S2S)) wo = LPR[r].c->w;
 	g_string_append_printf(s, "wopen %lx\n", (unsigned long)wo);
 	gint64 now = g_get_monotonic_time();
-	for (int r = 0; r < LP_RUNS; r++) if (LPR[r].on) { double t = fmin(1, (now - LPR[r].t0) / (LP_MS[LPR[r].kind] * 1000.0));
+	for (int r = 0; r < LP_RUNS; r++) if (LPR[r].on) { double t = fmin(1, (now - LPR[r].t0) / (lp_ms(LPR[r].kind, S.trspd) * 1000.0));
 		g_string_append_printf(s, "lp %s%s %lx %.2f\n", LP_NAME[LPR[r].kind], LPR[r].back ? "<" : "", LPR[r].c ? (unsigned long)LPR[r].c->w : 0UL, LPR[r].back ? 1 - t : t); }
+	g_string_append_printf(s, "lpms %s", S.trspd); for (int k = 0; k < LP_KINDS; k++) g_string_append_printf(s, " %s=%.3f", LP_NAME[k], lp_ms(k, S.trspd)); g_string_append(s, "\n");   /* (1.6.4: each one's length at the speed chosen) */
 	g_string_append_printf(s, "lpdone %d\nlplit %lx %.2f\n", LP_DONE, (unsigned long)LP_LITW, LP_LITA);
 	for (int i = NLPSTAT > 16 ? NLPSTAT - 16 : 0; i < NLPSTAT; i++) g_string_append_printf(s, "lpstat %s\n", LPSTAT[i % 16]);
 }
@@ -7758,7 +7761,7 @@ static gboolean lp_tick(gpointer d)
 	for (int r = 0; r < LP_RUNS; r++) { LPRun *R = &LPR[r]; if (!R->on) continue;
 		if (R->c && !g_list_find(CLIENTS, R->c)) { R->on = 0; continue; }
 		if (R->pw && !gtk_widget_get_visible(R->pw)) { lp_finish(R); continue; }   /* (its menu closed meanwhile) */
-		double t = (now - R->t0) / (LP_MS[R->kind] * 1000.0); t = t < 0 ? 0 : t > 1 ? 1 : t; if (R->back) t = 1 - t;
+		double t = (now - R->t0) / (lp_ms(R->kind, S.trspd) * 1000.0); t = t < 0 ? 0 : t > 1 ? 1 : t; if (R->back) t = 1 - t;
 		LPScene sc; tr_scene(tr_suite(R->kind), R->kind, t, &R->g, &sc);
 		if (R->c && sc.geo_to && !R->sw) lp_switch(R);
 		if (R->back ? t <= 0 : t >= 1) { lp_finish(R); continue; }

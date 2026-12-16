@@ -761,6 +761,7 @@ static void lp_sync(void)
 }
 static void on_trs(const char *v, void *d) { (void)d; set("trs", g_strdup_printf("\"%s\"", v)); lp_sync(); }
 static void on_trm(const char *v, void *d) { (void)d; set("trm", g_strdup_printf("\"%s\"", v)); }
+static void on_trspd(const char *v, void *d) { (void)d; set("trspd", g_strdup_printf("\"%s\"", v)); }
 static char *tr_cur(const char *k) { char *v = gs(k); return strcmp(v, "lp") && strcmp(v, "fade") && strcmp(v, "zoom") && strcmp(v, "reveal") && strcmp(v, "none") ? (g_free(v), g_strdup("lp")) : v; }
 static void on_acck(int on, void *d) { const char *k = d; set(k, g_strdup(on ? "true" : "false")); int i = !strcmp(k, "tbac") ? 0 : !strcmp(k, "icac") ? 1 : 2; if (ACSEL[i]) gtk_widget_set_sensitive(ACSEL[i], on); if (i == 2) lp_sync(); }
 /* (.icprev: the desktop's background, 8 px around the eight 32 px icons, 6 px apart) */
@@ -846,11 +847,12 @@ static gboolean trpv_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 }
 static gboolean trpv_tick(gpointer d)
 {
-	(void)d; gint64 e = (g_get_monotonic_time() - TRPV_T0) / 1000; size_t j = 0;
-	for (; j < G_N_ELEMENTS(TRPV_SEQ); j++) { gint64 dur = TRPV_SEQ[j].kind < 0 ? TRPV_SEQ[j].hold : LP_MS[TRPV_SEQ[j].kind]; if (e <= dur) break; e -= dur; }
-	if (j >= G_N_ELEMENTS(TRPV_SEQ)) { TRPV_ON = 0; TRPV_K = -2; TRPV_SRC = 0; if (TRPVA) gtk_widget_queue_draw(TRPVA); return G_SOURCE_REMOVE; }
+	(void)d; double e = (g_get_monotonic_time() - TRPV_T0) / 1000.0; size_t j = 0; char *spd = gs("trspd");
+	for (; j < G_N_ELEMENTS(TRPV_SEQ); j++) { double dur = TRPV_SEQ[j].kind < 0 ? TRPV_SEQ[j].hold : lp_ms(TRPV_SEQ[j].kind, spd); if (e <= dur) break; e -= dur; }
+	if (j >= G_N_ELEMENTS(TRPV_SEQ)) { g_free(spd); TRPV_ON = 0; TRPV_K = -2; TRPV_SRC = 0; if (TRPVA) gtk_widget_queue_draw(TRPVA); return G_SOURCE_REMOVE; }
 	if (TRPV_SEQ[j].kind < 0) TRPV_T = 1;
-	else { TRPV_K = TRPV_SEQ[j].kind; TRPV_B = TRPV_SEQ[j].back; TRPV_T = (double)e / LP_MS[TRPV_K]; }
+	else { TRPV_K = TRPV_SEQ[j].kind; TRPV_B = TRPV_SEQ[j].back; TRPV_T = e / lp_ms(TRPV_K, spd); }
+	g_free(spd);
 	if (TRPVA) gtk_widget_queue_draw(TRPVA);
 	return G_SOURCE_CONTINUE;
 }
@@ -868,6 +870,8 @@ static void sec_colours(void)
 		c_add(c, TRWS, 0, 0, 1); p_r2_more(c); }
 	{ Cell *c = p_r2("Menu transitions"); char *cur = tr_cur("trm"); TRMS = dsel_cb("dtrm", cur, on_trm); g_free(cur); s_select_label(TRMS, 1, "Fade (not on the native desktop yet)"); s_select_label(TRMS, 2, "Zoom (not on the native desktop yet)");
 		c_add(c, TRMS, 0, 0, 1); p_r2_more(c); }
+	{ Cell *c = p_r2("Transition speed"); char *cur = gs("trspd"); c_add(c, dsel_cb("dtrspd", cur, on_trspd), 0, 0, 1); g_free(cur);   /* (1.6.4 Part 21) */
+		c_msg(c, "Fast is the usual speed. Normal runs at 0.85 of it, so each transition takes a little longer. Slow runs at 0.65 of it, so each takes about half as long again. It changes how long windows and menus take to move, not what is drawn.", 2); p_r2_more(c); }
 	{ Cell *c = p_r2("Preview"); GtkWidget *b = rui_button("Play", 0); g_signal_connect(b, "clicked", G_CALLBACK(trpv_play), NULL); c_add(c, b, 0, 0, 0); p_label_named("dtrpv", b);
 		TRPVA = gtk_drawing_area_new(); gtk_widget_set_size_request(TRPVA, (int)lround(160 * s_z()), (int)lround(64 * s_z())); g_signal_connect(TRPVA, "draw", G_CALLBACK(trpv_draw), NULL);
 		c_add(c, TRPVA, 10, 0, 0); p_label_named("dtrpvc", TRPVA); p_r2_more(c); }

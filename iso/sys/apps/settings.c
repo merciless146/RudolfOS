@@ -726,15 +726,16 @@ static void words(const char *s, GPtrArray *o)
 static GPtrArray *wlist(const char *s) { GPtrArray *o = g_ptr_array_new_with_free_func(g_free); words(s ? s : "", o); return o; }
 static int any_starts(GPtrArray *a, const char *w) { for (guint i = 0; i < a->len; i++) if (g_str_has_prefix(g_ptr_array_index(a, i), w)) return 1; return 0; }
 static void se_free(gpointer p) { SE *e = p; g_free(e->t); g_free(e->s); g_free(e->p); g_free(e); }
+static const char *tkeys(const SE *e) { for (guint i = 0; !e->h && i < G_N_ELEMENTS(TKEYS); i++) if (!strcmp(e->t, TKEYS[i][0])) return TKEYS[i][1]; return ""; }   /* (1.6.4: SS_TKEYS) */
 static GPtrArray *ss_all(void)
 {
 	GPtrArray *L = g_ptr_array_new_with_free_func(se_free);
 	for (int i = 0; i < NPAGES; i++) { const char *k = PAGES[i].k, *pg = PAGES[i].name;
 		SE *e = g_new0(SE, 1); e->k = k; e->t = g_strdup(pg); e->ic = PAGES[i].icon; e->p = g_strdup("Settings"); e->kw = PAGES[i].kw; e->page = 1; g_ptr_array_add(L, e);
 		if (LIVE[i]) { for (guint q = 0; q < LIVE[i]->len; q++) { Harv *h = g_ptr_array_index(LIVE[i], q); if (!strcmp(h->t, pg)) continue;
-				SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(h->t); x->s = g_strdup(h->s); x->h = h->h; x->kw = ""; x->p = g_strdup_printf("Settings › %s%s%s", pg, h->s[0] && !h->h ? " › " : "", h->s[0] && !h->h ? h->s : ""); g_ptr_array_add(L, x); } }
+				SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(h->t); x->s = g_strdup(h->s); x->h = h->h; x->kw = tkeys(x); x->p = g_strdup_printf("Settings › %s%s%s", pg, h->s[0] && !h->h ? " › " : "", h->s[0] && !h->h ? h->s : ""); g_ptr_array_add(L, x); } }
 		else for (int q = 0; q < NSETIDX; q++) { if (SETIDX[q].p != i || !strcmp(SETIDX[q].t, pg)) continue;
-				SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(SETIDX[q].t); x->s = g_strdup(SETIDX[q].s); x->h = SETIDX[q].h; x->kw = ""; x->p = g_strdup_printf("Settings › %s%s%s", pg, x->s[0] && !x->h ? " › " : "", x->s[0] && !x->h ? x->s : ""); g_ptr_array_add(L, x); }
+				SE *x = g_new0(SE, 1); x->k = k; x->t = g_strdup(SETIDX[q].t); x->s = g_strdup(SETIDX[q].s); x->h = SETIDX[q].h; x->kw = tkeys(x); x->p = g_strdup_printf("Settings › %s%s%s", pg, x->s[0] && !x->h ? " › " : "", x->s[0] && !x->h ? x->s : ""); g_ptr_array_add(L, x); }
 	}
 	return L;
 }

@@ -95,7 +95,7 @@ async function natShots(mode, pages) {
 }
 // ---- Search in Settings: the same results for the same words (the page's ssMatch over its pages, with System and About harvested as shown)
 const MIDS = {disp: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6', 'mid7'], mob: ['mid2', 'mid3'], net: ['mid2', 'mid3', 'mid4', 'mid5'], web: ['mid2', 'mid3'], devs: ['mid2'], apps: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6', 'mid7'], stor: ['mid2', 'mid3', 'mid4', 'mid5'], priv: ['mid2'], sec: ['mid2', 'mid3', 'mid4', 'mid5', 'mid6'], health: ['mid2', 'mid3', 'mid4'], usr: ['mid2']};
-const QUERIES = ['time zone', 'sound', 'date', 'wifi', 'dark', 'idle', 'about', 'desktop page', 'lang', 'xyzzy'];
+const QUERIES = ['time zone', 'sound', 'date', 'wifi', 'dark', 'idle', 'about', 'desktop page', 'lang', 'xyzzy', 'transition speed', 'animation speed', 'slow animations'];
 async function pageSearch() {
   const {ctx, p} = await signin('light');
   await p.evaluate(() => { settings('sys') }); for (let i = 0; i < 6; i++) { await p.clock.runFor(500); await wait(150) }
@@ -509,6 +509,51 @@ async function checkDispTrpv() {
     const e1 = px(nrest, nmid, nr, nr, path.join(OUT, 'trpv-nat-mid')), e2 = px(nrest, nend, nr, nr, path.join(OUT, 'trpv-nat-end'));
     ok(`G2. ...and the native Settings draws it too (${e1.pct}% of the stage's pixels change), empty again after its 2.1 s (${e2.pct}%)`, e1.pct > 5 && e2.pct < 2, {native: nr, changed: e1.pct, left: e2.pct});
   } finally { natStop(); await wait(300) }
+}
+/* (1.6.4 Part 21, the owner, 2026-12-15) Transition speed: the row where the page has it, the same choices in the same order, drawn the
+   same with each chosen; the preview at the speed chosen; saved as the page saves it; and, in the native shell, followed at once and kept
+   when applied */
+async function checkTrspd() {
+  MODES.trspd = MODES.light; const {ctx, p} = await signin('trspd'); delete MODES.trspd; const P = {};
+  await p.evaluate(() => { document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove()); if (window.SW) { SW._ok = 1; SW.close() } settings('disp'); SW.el.style.left = '120px'; SW.el.style.top = '60px' });
+  for (let k = 0; k < 6; k++) { await p.clock.runFor(500); await wait(200) }
+  P.row = await p.evaluate(() => { const s = document.getElementById('dtrspd'), L = SSLIVE.disp.map(x => x[0]), i = L.indexOf('Transition speed'); return {near: L.slice(i - 2, i + 2), o: [...s.options].map(o => o.value), v: s.value} });
+  await p.evaluate(() => document.querySelector('#dtrspd').scrollIntoView({block: 'center'})); await p.clock.runFor(300);
+  for (const v of P.row.o) { await p.evaluate(v => { const s = document.getElementById('dtrspd'); s.value = v; s.dispatchEvent(new Event('change', {bubbles: true})) }, v); await p.clock.runFor(500); await wait(300); await p.mouse.move(5, 5);
+    const f = path.join(OUT, `trspd-${v}.page.png`); await p.screenshot({path: f}); P[v] = {f, b: await p.evaluate(() => { const r = document.getElementById('dtrspd').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] })} }
+  await ctx.close();
+  const scrollTo = async n => { const bd = rect('body'); for (let i = 0; i < 120; i++) { const r = rect(n); if (r && r[1] >= bd[1] + 60 && r[1] + r[3] <= bd[1] + 480) break; xdo(`mousemove ${bd[0] + 500} ${bd[1] + 300} click ${!r || r[1] + r[3] > bd[1] + 480 ? 5 : 4}`); await wait(200) } await wait(300) };
+  const pick = async i => { click(rect('dtrspd')); await until(() => line('menu'), 3000); await wait(300); const m = line('menu').split(' ').map(Number), rh = (m[3] - 10) / 3;
+    xdo(`mousemove ${m[0] + 40} ${Math.round(m[1] + 5 + (i + .5) * rh)}`); await wait(200); xdo('click 1'); await until(() => !line('menu'), 3000); await wait(300); xdo('mousemove 5 5'); await wait(300) };
+  const saved = () => JSON.parse(JSON.parse(fs.readFileSync(path.join(D, 'ls.json'))).data['bd95set:' + ST.ACCT] || '{}').trspd;
+  ST.state(D, MODES.light, MORE); natStart('disp', {RUDOLF_SET_NOSOUND: '1'}); await until(() => rect('body') && line('page') == 'disp', 20000); await wait(1500);
+  try {
+    const L = lines('harv').filter(x => x.startsWith('disp|')).map(x => x.split('|')[1]), i = L.indexOf('Transition speed'), near = L.slice(i - 2, i + 2);
+    ok('TS1. Transition speed: the row after Menu transitions and before Preview, as on the page, Fast chosen when nothing was', i > 1 && JSON.stringify(near) == JSON.stringify(P.row.near) && near.join() == 'Window transitions,Menu transitions,Transition speed,Preview' && line('sel dtrspd') == 'fast' && P.row.v == 'fast', {near, page: P.row, sel: line('sel dtrspd')});
+    await scrollTo('dtrspd'); const got = [], pct = [];
+    const play = async () => { await scrollTo('dtrpvc'); const r = rect('dtrpvc'), shot = n => { const f = path.join(OUT, `trspd-${n}.nat.png`); sh(`import -window root ${f}`); return f }; xdo('mousemove 5 5'); await wait(200); const a = shot('rest'), t = Date.now(); click(rect('dtrpv')); await wait(Math.max(0, 2430 - (Date.now() - t))); const b = shot('mid'); await wait(1500); const c = shot('end');
+      const x = [px(a, b, r, r, path.join(OUT, 'trspd-mid')).pct, px(a, c, r, r, path.join(OUT, 'trspd-end')).pct]; await scrollTo('dtrspd'); return x };
+    const pv = {}; for (const [j, v] of P.row.o.entries()) { await pick(j); got.push(line('sel dtrspd')); const f = path.join(OUT, `trspd-${v}.nat.png`); sh(`import -window root ${f}`); pct.push(px(P[v].f, f, P[v].b, rect('dtrspd'), path.join(OUT, 'trspd-' + v)).pct); if (v != 'normal') pv[v] = await play() }
+    ok(`TS2. ...the same choices in the same order (${got.join(', ')}), drawn as the page draws each (${pct.join(', ')} % of the drop-down's pixels differ)`, JSON.stringify(got) == JSON.stringify(P.row.o) && pct.every(x => x < LIMIT), {got, page: P.row.o, pct, b: rect('dtrspd'), pb: P.fast.b});
+    ok(`TS3. ...the preview plays at the speed chosen: 2.4 s after Play it has ended at Fast (2.1 s in all) and still runs at Slow (2.8 s), then the stage is empty (${JSON.stringify(pv)} % of it drawn)`, pv.fast[0] < 2 && pv.fast[1] < 2 && pv.slow[0] > 5 && pv.slow[1] < 2, pv);
+    click(rect('apply')); await until(() => rect('dialog'), 3000); xdo('key Return'); await until(() => saved() == 'slow', 4000);
+    ok('TS4. ...Slow, Apply: trspd "slow" (bd95set:ACCT), as the page saves it', saved() == 'slow', saved());
+  } finally { natStop(); await wait(300) }
+  /* in the native shell */
+  const NAT = process.env.SET_NATIVE; if (!NAT) { console.log('SKIP TS5-TS6: no rudolf-native (SET_NATIVE)'); return }
+  ST.state(D, Object.assign({restore: false}, MODES.light), MORE); const apps = path.join(D, 'apps'); fs.mkdirSync(apps, {recursive: true}); try { fs.unlinkSync(path.join(apps, 'rudolf-settings')) } catch (e) {} fs.symlinkSync(path.resolve(BIN), path.join(apps, 'rudolf-settings')); try { fs.unlinkSync(SF) } catch (e) {}
+  const NS = path.join(D, 'nstate'), nl = k => { try { return fs.readFileSync(NS, 'utf8').split('\n').filter(x => x.startsWith(k + ' ')) } catch (e) { return [] } }, ms = () => (nl('lpms')[0] || '').split(' ').slice(1, 3).join(' ');
+  const e = Object.assign(env0(), {HOME: D, RUDOLF_NATIVE_STATE: NS, RUDOLF_NATIVE_APPS_DIR: apps, RUDOLF_SET_STATE: SF, RUDOLF_SET_NOSOUND: '1', LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'});
+  const lg = fs.openSync(path.join(OUT, 'native-shell-trspd.log'), 'w'), sp = cp.spawn(NAT, ['--size=1280x800', '--draw=soft', '--base=' + BASE], {env: e, stdio: ['ignore', lg, lg], cwd: D});
+  const open = async () => { try { fs.unlinkSync(SF) } catch (x) {} xdo('key super+i'); await until(() => rect('body') && line('page'), 25000); await wait(1500); if (line('page') != 'disp') { click(rect('side-disp')); await until(() => line('page') == 'disp', 8000) } await wait(1200); await scrollTo('dtrspd') };
+  const close = async () => { for (const w of sh('xdotool search --classname rudolf-settings || true').trim().split('\n').filter(Boolean)) { try { sh(`xdotool windowclose ${w}`) } catch (x) {} } await wait(1500) };
+  try {
+    await until(() => nl('signin').includes('signin 1'), 40000); await wait(1500); xdo(`type --delay 40 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return'); await until(() => nl('user').includes('user Ann'), 30000); await wait(2500);
+    const a = ms(); await open(); await pick(2); await until(() => /^slow/.test(ms()), 5000); const b = ms(); await close(); await until(() => /^fast/.test(ms()), 8000); const c = ms();
+    ok('TS5. The native shell: Slow chosen, not applied: its transitions take it at once (c2c 369 ms); Settings closed without Apply: Fast again', a == 'fast c2c=240.000' && b == 'slow c2c=369.231' && c == a, [a, b, c]);
+    await open(); await pick(1); click(rect('apply')); await until(() => rect('dialog'), 3000); xdo('key Return'); await until(() => saved() == 'normal', 5000); await close(); await wait(6000);
+    ok('TS6. ...Normal applied: kept when Settings has closed (c2c 282 ms)', ms() == 'normal c2c=282.353' && saved() == 'normal', [ms(), saved()]);
+  } finally { sp.kill(); await wait(500) }
 }
 async function checkDispPrev() {
   for (let i = 0; i < DG.length; i++) { const set = Object.assign({}, DG[i].dm == 'dark' ? MODES.dark : MODES.light, DG[i]), nm = `G${i + 1}`; if (process.env.SET_DG && !process.env.SET_DG.split(',').includes(String(i + 1))) continue;
@@ -1218,6 +1263,7 @@ if (process.env.SET_NOINET) SETD.net = Object.assign({}, SETD.net, {portal: {sta
   if (only('checklist') || only('disp-checklist')) await checkDisp();
   if (only('checklist') || only('dispgaps-checklist') || only('dispprev-checklist')) await checkDispPrev();
   if (only('checklist') || only('disp-checklist') || only('dispprev-checklist') || only('trpv-checklist')) await checkDispTrpv();
+  if (only('checklist') || only('disp-checklist') || only('trspd-checklist')) await checkTrspd();
   if (only('checklist') || only('dispgaps-checklist') || only('lockprev-checklist')) await checkLockPrev();
   if (only('checklist') || only('dispgaps-checklist') || only('saver-checklist')) await checkSaver();
   if (only('checklist') || only('dispgaps-checklist') || only('mon-checklist')) await checkMonitors();

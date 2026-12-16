@@ -1,0 +1,61 @@
+name: Transition speed (1.6.4, the owner's request of 2026-12-15)
+# Display Properties › Transition speed: Fast (the usual lengths, the default), Normal (0.85 of the speed) and Slow (0.65): every window and
+# menu transition's length, measured, and the preview's, in the page (Chromium mode, trspd164_t.js), on Lite (trspd164_ci.py, the same steps)
+# and on Native against Chromium (iso/qt/native/trspd164_t.js in same_t.sh's harness; Native Settings' row: settings_t.sh trspd-checklist).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/litepoint60.js', 'desktop/setsearch59.js', 'iso/sys/litepoint.h', 'iso/sys/rudolf-native.c', 'iso/sys/rudolfd-desktop.inc', 'iso/sys/apps/settings_disp.c',
+      'iso/qt/host/litepoint_dump.c', 'iso/qt/shell2/trspd164_t.js', 'iso/qt/shell2/trspd164_steps.js', 'iso/qt/webkit/trspd164_ci.py', 'iso/qt/native/trspd164_t.js', '.github/workflows/trspd164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "trspd164_t.js: the row, every kind's length at each speed on real windows and menus, the preview, off when off, two accounts, the search"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/trspd164_t.js
+  lite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc xvfb x11-utils imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "trspd164_ci.py: the same steps on the Lite desktop"
+        run: |
+          gcc -O2 -Wall -Wno-deprecated-declarations -o $RUNNER_TEMP/rudolf-webkit iso/sys/rudolf-webkit.c $(pkg-config --cflags --libs webkit2gtk-4.1 gtk+-3.0)
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 & timeout 2 tail -f /dev/null || true
+          mkdir -p out && cd out && DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 python3 ../iso/qt/webkit/trspd164_ci.py $RUNNER_TEMP/rudolf-webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: trspd164-lite, retention-days: 7, path: out/*.png, if-no-files-found: ignore}
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil gcc xvfb xdotool x11-utils imagemagick libwebkit2gtk-4.1-dev fonts-dejavu-core >/dev/null
+          npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "trspd164_t.js: Native's lengths at each speed, the page's for every kind and measured; none with Reduce motion or None"
+        run: mkdir -p out/n && NODE_PATH=$PWD/node_modules SAME_SCRIPT=trspd164_t.js SAME_PORT=8749 SAME_DSP=:95 sh iso/qt/native/same_t.sh $PWD/out/n
+      - name: "settings_t.sh trspd-checklist: Native Settings' row against the page's, its preview, the shell following it"
+        run: mkdir -p out/s && NODE_PATH=$PWD/node_modules SET_PORT=8693 SET_DSP=:93 sh iso/qt/native/settings_t.sh $PWD/out/s trspd-checklist
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: trspd164-native, retention-days: 7, path: out}

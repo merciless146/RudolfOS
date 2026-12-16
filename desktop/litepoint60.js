@@ -14,14 +14,19 @@
    (and the battery saver): no transitions.
    lpScene() says what is where at a moment of a transition (the lines, the points, the part of the window shown); the
    native desktop has the same, in C (iso/sys/litepoint.h), and iso/qt/shell2/litepoint60_t.js compares the two. */
-Object.assign(DEFS.disp,{lpac:false,lpacm:'normal',lpbr:100,trs:'lp',trm:'lp'});
-['lpac','lpacm','lpbr','trs','trm'].forEach(k=>{if(!DKEYS.includes(k))DKEYS.push(k);if(S[k]===undefined)S[k]=DEFS.disp[k];if(SC&&SC[k]===undefined)SC[k]=cln(S[k])});
+Object.assign(DEFS.disp,{lpac:false,lpacm:'normal',lpbr:100,trs:'lp',trm:'lp',trspd:'fast'});
+['lpac','lpacm','lpbr','trs','trm','trspd'].forEach(k=>{if(!DKEYS.includes(k))DKEYS.push(k);if(S[k]===undefined)S[k]=DEFS.disp[k];if(SC&&SC[k]===undefined)SC[k]=cln(S[k])});
 /* (Part 17b, 2026-11-18) the start menu opening (smo) and closing (smc), the taskbar's pop-ups (pop), right-click menus (ctx), a
    window's taskbar button (tbb): moving away from the taskbar's side, the menus where they are */
 /* (2026-11-19, the owner, after a shortening that went the wrong way: "the transitions actually needed to be longer because
    they were already too short"; "80 and 100 ms go to 120 ms, 120 and 140 go to 160, 160 & 180 go to 200, and 200 & 220 go
    to 240", from the first times {c2c:200,s2s:220,max:180,min:200,res:180,cls:200,smo:160,smc:140,pop:140,ctx:120,tbb:100}) */
 const LP_MS={c2c:240,s2s:240,max:200,min:240,res:200,cls:240,smo:200,smc:160,pop:160,ctx:160,tbb:120};
+/* (1.6.4 Part 21, the owner, 2026-12-15) Transition speed: "I'd prefer the speeds to be 1x (current/'fast'), 0.85x ('normal'), and
+   0.65 ('slow')". Speeds, not lengths: a transition takes its LP_MS time divided by the speed chosen (240 ms: 240, 282, 369).
+   lpMs() is the one place a transition's length comes from (iso/sys/litepoint.h's lp_ms is the same for the native desktop). */
+const LP_SPD=[['fast',1,'Fast'],['normal',.85,'Normal'],['slow',.65,'Slow']];
+const lpSpd=()=>(LP_SPD.find(x=>x[0]==S.trspd)||LP_SPD[0]),lpMs=kind=>LP_MS[kind]/lpSpd()[1];
 /* each transition's steps, as shares of its time */
 const LP_W={c2c:[.07,.29,.29,.35],s2s:[.06,.2,.22,.2,.32],max:[.07,.3,.3,.33],min:[.3,.22,.18,.3],res:[.3,.36,.34],cls:[.32,.3,.38],
  smo:[.15,.22,.24,.14,.25],smc:[.3,.22,.18,.3],pop:[.26,.28,.16,.3],ctx:[.07,.29,.29,.35],tbb:[.3,.3,.4]};
@@ -205,8 +210,8 @@ function lpClip(el,R){if(!R){el.style.clipPath='';return}const x=el.offsetLeft,y
  el.style.clipPath=R.w<=.5||R.h<=.5?'inset(50% 50% 50% 50%)':`inset(${t}px ${r}px ${b}px ${l}px)`}
 function lpFrame(now){LPT.raf=0;const c=lpCanvas(),col=lpCols(),br=lpBr();c.clearRect(0,0,LPT.cv.width,LPT.cv.height);
  const mc=[...LPT.runs].some(R=>R.page)?lpPageCanvas():null;if(mc)mc.clearRect(0,0,LPT.pv.width,LPT.pv.height);
- for(const R of[...LPT.runs]){if(R.page){let t=lpC((now-R.t0)/LP_MS[R.kind]);if(R.back)t=1-t;const sc=trScene(R.suite,R.kind,t,R.G);if(R.back?t<=0:t>=1){lpEnd(R);continue}
-   if(R.el)lpClipBox(R.el,R.G.f,sc.clip);if(R.el)lpShown(R.el,sc,R.G.f);lpPaint(mc,sc,col,br);continue}let t=lpC((now-R.t0)/LP_MS[R.kind]);if(R.back)t=1-t;const sc=trScene(R.suite,R.kind,t,R.G),end=R.back?t<=0:t>=1;
+ for(const R of[...LPT.runs]){if(R.page){let t=lpC((now-R.t0)/lpMs(R.kind));if(R.back)t=1-t;const sc=trScene(R.suite,R.kind,t,R.G);if(R.back?t<=0:t>=1){lpEnd(R);continue}
+   if(R.el)lpClipBox(R.el,R.G.f,sc.clip);if(R.el)lpShown(R.el,sc,R.G.f);lpPaint(mc,sc,col,br);continue}let t=lpC((now-R.t0)/lpMs(R.kind));if(R.back)t=1-t;const sc=trScene(R.suite,R.kind,t,R.G),end=R.back?t<=0:t>=1;
   if(R.css&&sc.geo!=R.geo){R.geo=sc.geo;R.el.style.cssText=R.css[sc.geo]+';clip-path:inset(50% 50% 50% 50%)'}
   if(R.el)lpShown(R.el,sc);
   if(end){lpEnd(R);continue}
@@ -299,9 +304,9 @@ function trpvTick(){const cv=document.getElementById('dtrpvc');if(!cv||!TRPV.on)
  /* (elapsed added up frame by frame: a test's fake clock can jump between two frames, and a bad step is one frame) */
  const now=performance.now();if(TRPV.last==null)TRPV.last=now;const dt=now-TRPV.last;TRPV.last=now;TRPV.el+=dt>=0&&dt<100?dt:16;
  let e=TRPV.el,i=0;
- for(;i<TRPV_SEQ.length;i++){const s=TRPV_SEQ[i],d=s[0]=='wait'?s[1]:LP_MS[s[0]];if(e<=d)break;e-=d}
+ for(;i<TRPV_SEQ.length;i++){const s=TRPV_SEQ[i],d=s[0]=='wait'?s[1]:lpMs(s[0]);if(e<=d)break;e-=d}
  if(i>=TRPV_SEQ.length){cv.getContext('2d').clearRect(0,0,160,64);TRPV.on=false;TRPV.raf=0;return}
- const s=TRPV_SEQ[i];TRPV.i=i;TRPV.kind=s[0];TRPV.t=s[0]=='wait'?1:lpC(e/LP_MS[s[0]]);
+ const s=TRPV_SEQ[i];TRPV.i=i;TRPV.kind=s[0];TRPV.t=s[0]=='wait'?1:lpC(e/lpMs(s[0]));
  if(s[0]!='wait')trpvDraw(cv.getContext('2d'),s[0],TRPV.t,s[1]==1);
  TRPV.raf=requestAnimationFrame(trpvTick)}
 function trpvPlay(){const cv=document.getElementById('dtrpvc');if(!cv||TRPV.on)return;
@@ -314,22 +319,25 @@ function trpvPlay(){const cv=document.getElementById('dtrpvc');if(!cv||TRPV.on)r
  const tr=(lab,id,aria,k)=>{const r=document.createElement('div');r.className='r2';
   r.innerHTML=ttUi`<label for='${id}'>${lab}</label><select id='${id}' aria-label='${aria}'>${suites.map(([k2,n])=>optH(k2,n,S[k]||'lp'))}</select>`;return r};
  const trs=tr('Window transitions','dtrs','How windows open, close, minimize and maximize','trs'), trm=tr('Menu transitions','dtrm','How the start menu, pop-ups and right-click menus open','trm');
+ /* (1.6.4) how fast both run, under the two choices */
+ const spd=document.createElement('div');spd.className='r2 trspdrow';
+ spd.innerHTML=ttUi`<label for='dtrspd'>Transition speed</label><div><select id='dtrspd' aria-label='How fast windows and menus open, close, minimize and maximize' aria-describedby='dtrspdm' style='width:100%;box-sizing:border-box'>${LP_SPD.map(([k,,n])=>optH(k,n,lpSpd()[0]))}</select><div class='msg' id='dtrspdm'>Fast is the usual speed. Normal runs at 0.85 of it, so each transition takes a little longer. Slow runs at 0.65 of it, so each takes about half as long again. It changes how long windows and menus take to move, not what is drawn.</div></div>`;
  const row=document.createElement('div');row.className='acrow lprow';
  row.innerHTML=ttUi`${ckH('dlpac','The window transitions (LitePoint)',!!S.lpac)} <select id='dlpacm' aria-label='Which colour for the window transitions'>${ACMODES.map(([k,n])=>optH(k,n,S.lpacm||'normal'))}</select>`;
  const br=document.createElement('div');br.className='acrow lpbrrow';
  br.innerHTML=ttUi`<label for='dlpbr'>Window transitions' light</label><input type='range' id='dlpbr' min='0' max='100' step='5' value='${Math.round(lpBr()*100)}' style='width:180px' aria-describedby='dlpbrv'> <output id='dlpbrv'></output>`;
  /* (the two choices are rows of the section, above "Accent colour", as the native desktop has them) */
- const acc=d.closest('.r2');if(acc)acc.before(trs,trm);else d.before(trs,trm);
+ const acc=d.closest('.r2');if(acc)acc.before(trs,trm,spd);else d.before(trs,trm,spd);
  m?m.before(row,br):d.append(row,br);
  const q=s=>c.querySelector(s),out=()=>{const v=+q('#dlpbr').value;q('#dlpbrv').textContent=v?v+'%':'Off (no light)'};
  const sync=()=>{const lp=(S.trs||'lp')=='lp';row.style.display=lp?'':'none';br.style.display=lp?'':'none';q('#dlpacm').disabled=!q('#dlpac').checked};
- q('#dtrs').onchange=e=>{liveSet(c,'trs',e.target.value);sync()};q('#dtrm').onchange=e=>liveSet(c,'trm',e.target.value);
+ q('#dtrs').onchange=e=>{liveSet(c,'trs',e.target.value);sync()};q('#dtrm').onchange=e=>liveSet(c,'trm',e.target.value);q('#dtrspd').onchange=e=>liveSet(c,'trspd',e.target.value);
  q('#dlpac').onchange=e=>{liveSet(c,'lpac',e.target.checked);sync()};q('#dlpacm').onchange=e=>liveSet(c,'lpacm',e.target.value);
  q('#dlpbr').oninput=e=>{liveSet(c,'lpbr',+e.target.value);out()};sync();out();
- /* (1.6.3 Part 18, item 3) the short preview of the suites, under the two choices */
+ /* (1.6.3 Part 18, item 3) the short preview of the suites, under the two choices and their speed, which it plays at */
  const prv=document.createElement('div');prv.className='r2 trpvrow';
  prv.innerHTML=ttUi`<label>Preview</label><div class='trpv'><button type='button' id='dtrpv'>Play</button><canvas id='dtrpvc' width='160' height='64' aria-hidden='true'></canvas></div>`;
- trm.after(prv);q('#dtrpv').onclick=trpvPlay;
+ spd.after(prv);q('#dtrpv').onclick=trpvPlay;
  if(m)m.textContent+=' Window and menu animation: LitePoint draws points of light around a window; Fade fades the window in and out, growing it from 96 %; Zoom grows it out of where it was opened and shrinks it back into its taskbar button; Reveal uncovers it from its middle outward and covers it back inward; None leaves a window or menu as it is. The window transitions are white unless ticked; their light from Off to full (Reduce motion turns them off).'},"litepoint60.js");})();
 /* ---------- (Part 17b, the owner, 2026-11-18) the start menu, the taskbar's pop-ups, right-click menus and its buttons ----------
    "Keep the positions/alignment for the start menu and other taskbar menus the way they currently are, but implement the

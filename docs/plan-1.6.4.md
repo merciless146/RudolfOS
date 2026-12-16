@@ -2552,6 +2552,21 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    leaves the desktop page for the next. Why Chromium cannot read an identical, readable copy is not answered here (Chromium's own
    record of the app's location; its own item if it keeps coming). **Status (2026-12-14): built** (branch `shellgone164`;
    iso/qt/host/shellgone164_t.sh 20/20, shellfast163_t.sh 18/18). Waiting: the owner's merge and checklist.
+3. **Transition speed (track V; the owner's request of 2026-12-15).** "Can speeds be selected by users for window transitions, with the
+   current speed being the 'fast' option?" ... "I'd prefer the speeds to be 1x (current/'fast'), 0.85x ('normal'), and 0.65 ('slow')."
+   Every transition had one fixed length. Now **Display Properties › Colours and theme › Transition speed**, after Menu
+   transitions and before Preview: Fast (the default, the lengths unchanged), Normal, Slow. They are speeds: a length is
+   `LP_MS` divided by 1, 0.85 or 0.65 (240 ms: 240, 282, 369). The key is `trspd`, the account's; an account that never chose
+   has Fast, whoever signed in before it. One function gives every length on each side, `lpMs()` (litepoint60.js: Chromium
+   and Lite) and `lp_ms()` (litepoint.h: the native shell and Native Settings' preview). Search finds the setting itself by
+   "animation speed" (`SS_TKEYS`, words for one setting, on both). **Found on the way and fixed:** rudolfd's `desktop/settings`
+   never gave the native shell `rmotion`, so Reduce motion did not turn Native's transitions off. **Found by reading
+   the code, not changed here:** the same list lacks `lpac`, `lpacm`, `lpbr`, `wtint` and `aur`/`aurm`, which the shell also reads, so on Native the
+   transitions' colour and light, "Colour the windows with the accent colour" and the moving northern lights follow
+   Settings only while they are previewed; and Native has no battery saver check for its transitions (the page does).
+   **Status (2026-12-15): built** (branch `speed164`; `.github/workflows/trspd164-check.yml`:
+   iso/qt/shell2/trspd164_t.js 21/21 in Chromium, iso/qt/webkit/trspd164_ci.py 17/17 on Lite, iso/qt/native/trspd164_t.js
+   9/9 and settings_t.sh trspd-checklist 6/6 on Native against Chromium). Waiting: the owner's merge and checklist.
 
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
