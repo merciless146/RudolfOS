@@ -13,7 +13,7 @@ const srv = http.createServer((q, s) => { const [u0] = q.url.split('?'); const u
       return s.end(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').replace('<head>', '<head><script>window.RUDOLFD={token:"t",base:"",boot:"uefi",media:"disk",live:0,recovery:0};</script>')) }
     if (u.startsWith('/a/')) { const f = path.join(WWW, u); if (fs.existsSync(f)) { s.writeHead(200); return s.end(fs.readFileSync(f)) } }
     if (u.startsWith('/api/')) { if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200); s.end('{"ok":true,"events":[]}') }, 20000);
-      s.writeHead(200, {'content-type': 'application/json'}); return s.end('{"ok":true}') }
+      s.writeHead(200, {'content-type': 'application/json'}); return s.end(u == '/api/tt/places' ? '{"ok":true,"refused":[],"more":0,"approved":[],"max":16}' : '{"ok":true}') }
     s.writeHead(404); s.end() }) }).listen(8282, '127.0.0.1');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {

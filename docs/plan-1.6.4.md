@@ -151,6 +151,25 @@ to sinks; the page has about 1,000 `innerHTML` assignments (912 `innerHTML=`), 1
    release, after which the approval is dropped. Tests: a refused place listed once; an approval only through the administrator prompt (refused
    to a page script, to a non-administrator, and to Guest); the approved place passes and every other still refused; the list read
    only from rudolfd; an approval for a place the new release converted dropped at its first start; no pop-up at a refusal.
+   **Built** (2026-12-16, track C's scheduled task; branch `tt164-approve`), on the three engines:
+   - **rudolfd** (`iso/sys/rudolfd-ttplace.inc`): `GET tt/places`, `POST tt/approve?id=`, `POST tt/remove?id=`. A place is a line of the page's
+     own files and a column, read by rudolfd there and named by the SHA-256 of that line and its two neighbours, so Settings shows the
+     code and not a report's words, and the approval follows the code to its new line in a later release, or finds nothing and is
+     dropped at its first start. `tt/approve` is on the fresh confirmation's list and always asked for (`FR_ALWAYS`), also with the switch
+     off. The list: `/persist/etc/rudolf/tt-approved` (root's, 0600; at most 16).
+   - **The page**: with nothing approved, nothing changes: no `default` policy can exist. With an approval, the page rudolfd serves has the
+     places as data and both copies of its policy name `default`; `tt64.js` makes that policy, which looks at who called (the call
+     stack) and lets a string in only at an approved file, line and column, at the sink refused there. HTML only: never a script.
+   - **Settings › Security** (`desktop/ttplace64.js`, native `settings_sec.c` ttp_sec), and the system report's lines.
+   - **Different from the text above:** the first characters of what was refused are not shown (a document's text can be in them; item 1
+     keeps them out of the report): the page's own line of code is, instead.
+   - **Found and fixed:** Chromium sent rudolfd no report at all from the desktop page (since 1.6.3's item 3a): with `report-to` beside
+     `report-uri` it uses only the first, and takes its address from an https page only. Now `report-uri` alone, as WebKit reads.
+   - **Known limits:** Chromium and WebKit count columns differently, so an approval made on one engine does not count on the other
+     (the place is listed again there). It counts from the next page load. The apps' page's left-out modules (`ttModule`) are reported
+     under the page's name: one whose reported line writes no HTML is listed, not approvable.
+   Tests: `iso/qt/host/ttplace164_t.sh` (24), `iso/qt/shell2/ttplace164_t.js` (20, Chromium) and `iso/qt/webkit/ttplace164_ci.py` (9, Lite's
+   WebKit and the apps' page), each through rudolfd's own code with three releases built by `ttplace164_rel.py`; native `settings_t.js` TP1-TP6.
 - **Who builds it:** the policies, `htmlsinks.py`'s check and the enforcement are Claude's (the page's security). The file-by-file
   conversions are well-defined and long: Freebuff's, a file or a few per PR, each reviewed by Claude before the owner merges.
   How a place is converted: a template becomes ``ttUi`…` `` (its values escaped; a value that must stay HTML is itself a `ttUi`/`ttDoc`);
@@ -2595,8 +2614,8 @@ Part 12 on 2026-11-29, so it is in neither stage.)
    the owner's own account is Stage B, item 2. **Built** (Claude's half: PR #1134, the scheduled task's track B, 2026-12-07; Settings' row: branch `rekey164-row`, by Claude in Freebuff's place, track F, 2026-12-08).
 5. **Part 1** -- Trusted Types (Claude writes and reviews the one policy; Freebuff converts the places, file by file, as
    `htmlsinks.json` lists them). The conversions run beside the items below. **Item 1 built, reported only** (PR #1135, branch
-   `tt164-policy`); **item 2 built** (the last batch #1315); **item 4 built** (branch `tt164-frames`, track C, 2026-12-15); item 3
-   (enforced) next, then item 5 (decided 2026-12-07: B).
+   `tt164-policy`); **item 2 built** (the last batch #1315); **item 4 built** (branch `tt164-frames`, track C, 2026-12-15); **item 3 built**
+   (enforced: PR #1322); **item 5 built** (one place approved: branch `tt164-approve`, track C, 2026-12-16).
 6. **Part 5, item 4, then Part 4, items 1 to 4, with Part 5, items 1 and 3** -- the one encryption helper first, then
    full-disk encryption at install (off by default), growing Rudolf OS's partition from Settings, and encryption beside
    another system, all built and tested in QEMU (Claude). Settings' pages for them go to Freebuff once the helper's requests

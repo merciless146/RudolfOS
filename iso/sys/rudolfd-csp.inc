@@ -72,7 +72,7 @@ static void tt_report(const char *dir, const char *fq, const char *ln, const cha
 static void csp_report(struct req *r)
 {
 	static const char *const KD[] = {"effective-directive", "effectiveDirective", "violated-directive", NULL};
-	static const char *const KB[] = {"blocked-uri", "blockedURL", NULL}, *const KF[] = {"source-file", "sourceFile", NULL};
+	static const char *const KB[] = {"blocked-uri", "blockedURL", NULL}, *const KF[] = {"source-file", "sourceFile", NULL}, *const KU[] = {"document-uri", "documentURL", NULL};
 	static const char *const KL[] = {"line-number", "lineNumber", NULL}, *const KC[] = {"column-number", "columnNumber", NULL};
 	static const char *const KS[] = {"script-sample", "sample", NULL};
 	const char *b = r->body ? r->body : "", *end = b + r->blen;
@@ -99,6 +99,11 @@ static void csp_report(struct req *r)
 		/* (an address's origin only: a picture's or a page's path can say more about the person than the report needs) */
 		char *sl = strstr(blk, "://"); if (sl) { char *e = strchr(sl + 3, '/'); if (e) *e = 0; }
 		const char *fb = strrchr(fil, '/'); fb = fb ? fb + 1 : fil; char fq[120]; snprintf(fq, sizeof fq, "%s", fb); char *qq = strchr(fq, '?'); if (qq) *qq = 0;
+		/* (1.6.4 Part 1, item 5: the native desktop's apps' page, /?oa=ID, is a file of its own, a/ID.html: its lines are not the desktop
+		   page's. WebKit says the address whole; Chromium leaves the query out of the file's, so the document's is read) */
+		if (tt && !fq[0] && fil[0]) { char du[300]; csp_field(s0, e0, KU, du, sizeof du);
+			const char *o = strstr(fil, "?oa="); if (!o) o = strstr(fil, "&oa="); if (!o) o = strstr(du, "?oa="); if (!o) o = strstr(du, "&oa=");
+			if (o && strspn(o + 4, "0123456789abcdef") == 16) snprintf(fq, sizeof fq, "%.16s.html", o + 4); }
 		smp[40] = 0;
 		if (tt) { char d2[64]; snprintf(d2, sizeof d2, "%s", dir); char *sp = strpbrk(d2, " ;"); if (sp) *sp = 0; tt_report(d2, fq, ln, col, smp); continue; }
 		struct stat st; if (!stat(CSP_LOG, &st) && st.st_size > 65536) continue;

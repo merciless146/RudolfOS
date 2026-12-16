@@ -7,7 +7,8 @@
    a sink a plain string throws, writes nothing and is reported (csp/report, rudolfd-csp.inc). iso/systools/htmlsinks.py fails a pull
    request that adds one (--tt lists the places).
    Three policies, made here first and only here (the page's policy names them, without 'allow-duplicates', so no other script can
-   make one of the same name or any other; none is called "default", so nothing is let through without being asked):
+   make one of the same name or any other; none is called "default", so nothing is let through without being asked, but for one place
+   an administrator approved: below):
    - rudolf-doc: HTML from data (a file, a message, a page, anything a person or a site wrote). Its only path is safeHtml
      (sanitize59.js): ttDoc(html, opt) is safeHtml(html, opt) made a TrustedHTML, document mode ({doc: BOX}) where it is a document.
    - rudolf-ui: the page's own templates. ttUi`<b>${name}</b>` (a tagged template: the literal parts are the page's own code) gives
@@ -40,6 +41,14 @@
    Lite and Native: WebKitGTK has Trusted Types from 2.52 and refuses as Chromium does. Where a WebKit has none, the same functions
    give strings, after the same escaping and the same checks (ttUrl still refuses), so a converted place behaves the same on every
    engine, and htmlsinks.py is the check there.
+   One place approved (item 5; the owner, 2026-12-07: "approve one place"): when a release has a place neither the check nor a test
+   found, an administrator may let that one place through (Settings › Security, desktop/ttplace64.js; kept and checked by rudolfd,
+   rudolfd-ttplace.inc). rudolfd then serves the page with the approved places as data (#rudolfd-tt: [file, line, column, sink]; "-"
+   the page itself), and names a fourth policy, "default", in the page's policy; only then is it made here. The browser asks it about
+   every plain string at a sink; it looks at who called (the call stack: the first of the page's code after itself) and lets the
+   string in, as it is, only at an approved file, line and column and the sink it was refused at; everything else stays refused and
+   reported. It makes HTML only, never a script or an address. With nothing approved there is no data, no such policy, and the
+   page's policy refuses one. Nothing the page keeps is read, so a script cannot add a place.
    The policies themselves are kept in this closure: no other code can reach createHTML with a string of its own. ===== */
 const TT=(()=>{
  const tt=(typeof window!='undefined'&&window.trustedTypes&&typeof window.trustedTypes.createPolicy=='function')?window.trustedTypes:null;
@@ -64,6 +73,20 @@ const TT=(()=>{
   pUi=tt.createPolicy('rudolf-ui',{createHTML:(s,key)=>{if(key!==TT_UI)throw new TypeError('rudolf-ui: only ttUi`…` makes HTML');return s}});
   pUrl=tt.createPolicy('rudolf-url',{createScript:(s,key)=>{if(key!==TT_MOD)throw new TypeError('rudolf-url: only ttModule runs a module');return s},createScriptURL:u=>{if(!urlOk(u))throw new TypeError('rudolf-url: not one of the page\'s own scripts: '+String(u).slice(0,80));return String(u)}});
  }catch(e){why=String(e&&e.message||e);pDoc=pUi=pUrl=null;try{console.error('Trusted Types: the page\'s policies could not be made: '+why)}catch(x){}}}
+ /* (item 5) the approved places rudolfd gave with the page, taken out of it before any other code runs; nearly always none */
+ const LET=(()=>{try{const e=document.getElementById('rudolfd-tt');if(!e)return null;const a=JSON.parse(e.textContent);e.remove();
+  const m=new Map();for(const x of a)if(Array.isArray(x)&&x.length==4&&x[1]>0&&x[2]>0)m.set(x[0]+':'+x[1]+':'+x[2],String(x[3]));return m.size?m:null}catch(e){return null}})();
+ /* who handed the sink its string: 'FILE:LINE:COLUMN' of the first of the page's code below the policy's own function (the browser's own
+    functions between them, insertAdjacentHTML or forEach, passed over), as the refusal's report names it; null for anything else */
+ const Err=Error,FR=/^(?:\s*at (?:[^()]*\()?|[^@]*@)(https?:\/\/[^\s()]+):(\d+):(\d+)\)?$/,NAT=/(?:\(<anonymous>\)|@\[native code\])$/;
+ function caller(){const st=new Err().stack;if(typeof st!='string')return null;let own=0;
+  for(const l of st.split('\n')){const m=FR.exec(l);if(!m){if(!own||NAT.test(l))continue;return null}
+   if(own<2){own++;continue}   /* (this function and the policy's) */
+   let u;try{u=new URL(m[1])}catch(e){return null}if(u.origin!==location.origin)return null;
+   return(u.pathname=='/'||u.pathname=='/index.html'?'-':u.pathname)+':'+m[2]+':'+m[3]}
+  return null}
+ if(tt&&pUi&&LET)try{tt.createPolicy('default',{createHTML:(s,type,sink)=>{const k=LET.get(caller());return k!==undefined&&(k=='-'||k===sink)?String(s):null}})}
+  catch(e){try{console.error('Trusted Types: the approved places could not be used: '+(e&&e.message||e))}catch(x){}}
  /* (the keys only this closure holds: createHTML with any other second argument is refused) */
  function TT_UI(){} function TT_PARSE(){} function TT_MOD(){}
  const piece=v=>Array.isArray(v)?v.map(piece).join(''):isMade(v)?String(v):esc(v);
@@ -93,7 +116,7 @@ const TT=(()=>{
   let t=x.responseText;return()=>{if(t==null)return;const s=document.createElement('script');s.textContent=pUrl?pUrl.createScript(t,TT_MOD):t;t=null;document.head.appendChild(s);s.remove()}
  }
  function url(u){if(pUrl)return pUrl.createScriptURL(String(u));if(!urlOk(u))throw new TypeError('rudolf-url: not one of the page\'s own scripts: '+String(u).slice(0,80));return String(u)}
- return Object.freeze({ui,doc,parse,frame,inert,module,url,esc,on:!!pUi,why,urlOk});
+ return Object.freeze({ui,doc,parse,frame,inert,module,url,esc,on:!!pUi,why,urlOk,let:LET?LET.size:0});
 })();
 /* the seven the page's code calls (see above) */
 function ttUi(strs,...vals){return TT.ui(strs,...vals)}

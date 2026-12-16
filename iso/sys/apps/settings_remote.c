@@ -115,7 +115,7 @@ static gboolean mono_draw(GtkWidget *w, cairo_t *cr, gpointer d)
 	g_ptr_array_unref(a); return TRUE;
 }
 static void mono_free(gpointer p) { Mono *m = p; g_free(m->t); g_free(m); }
-static void mono(const char *t, double px, int wt, double lh, double dy, double mt, double mb, double ls)
+void s_mono(const char *t, double px, int wt, double lh, double dy, double mt, double mb, double ls)
 {
 	Mono *m = g_new0(Mono, 1); m->t = g_strdup(t); m->px = px; m->wt = wt; m->lh = lh; m->dy = dy; m->ls = ls; m->a = gtk_drawing_area_new();
 	g_object_set_data_full(G_OBJECT(m->a), "mono", m, mono_free); g_signal_connect(m->a, "draw", G_CALLBACK(mono_draw), m); p_put(m->a); p_custom(mono_place, m, mt, mb);
@@ -153,12 +153,12 @@ void page_remote(void)
 		p_h4("How to connect");
 		p_msg_m("On the other device, open this address in a web browser:", 0, 0, 6);
 		RuiJ *ad = rui_jprop(s, "addresses"); int port = (int)rui_jnum(s, "port", 8443);
-		for (int i = 0; i < rui_jlen(ad); i++) { char *a = g_strdup_printf("https://%s:%d", rui_jsval(rui_jat(ad, i)), port); mono(a, 16, 600, 19, 0, 2, 2, 0); g_free(a); }
+		for (int i = 0; i < rui_jlen(ad); i++) { char *a = g_strdup_printf("https://%s:%d", rui_jsval(rui_jat(ad, i)), port); s_mono(a, 16, 600, 19, 0, 2, 2, 0); g_free(a); }
 		if (!rui_jlen(ad)) p_msg_m("\x03<i>This computer has no network address yet. Connect it to a network first.</i>", 0, 0, 0);
 		p_msg_m("Pairing code (asked once in each browser):", 0, 8, 4);
-		{ const char *code = set_jstr(s, "code", ""); mono(*code ? code : "—", 28, 700, 33.6, 0, 0, 0, 4);   /* (letter-spacing: 4px) */ }
+		{ const char *code = set_jstr(s, "code", ""); s_mono(*code ? code : "—", 28, 700, 33.6, 0, 0, 0, 4);   /* (letter-spacing: 4px) */ }
 		p_msg_m("The browser warns that the connection's certificate is not known: it is this computer's own. To be sure it is this computer, compare the certificate's SHA-256 fingerprint in the browser with this one:", 2, 8, 0);
-		{ const char *fp = set_jstr(s, "fingerprint", ""); mono(*fp ? fp : "(made when remote access first starts)", 11, 400, 14, 0, 0, 12, 0); }
+		{ const char *fp = set_jstr(s, "fingerprint", ""); s_mono(*fp ? fp : "(made when remote access first starts)", 11, 400, 14, 0, 0, 12, 0); }
 		{ int nd = (int)rui_jnum(s, "devices", 0); char *t = g_strdup_printf("Only devices on the local network can connect (the firewall allows private addresses only). %d browser%s remembered; turning remote access off forgets them.", nd, nd == 1 ? "" : "s"); p_msg_m(t, 2, 10, 12); g_free(t); }
 		p_h4("Connected now");
 		RuiJ *ss = rui_jprop(s, "session");

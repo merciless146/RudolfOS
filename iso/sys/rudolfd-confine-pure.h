@@ -37,6 +37,7 @@ static const char *const CONFINE_PURE[] = {
 	"rapp/net/*",
 	"sleep",
 	"time/status",
+	"tt/*",
 	"webkey",
 	"wine/decline",
 	"wine/old",

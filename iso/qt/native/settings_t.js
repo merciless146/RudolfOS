@@ -1174,6 +1174,18 @@ async function checkSec() {
     finger(true); fs.writeFileSync(path.join(D, 'fpok'), '1'); await scrollTo('frsw'); mark = c0(); const f0 = FL(); click(rect('frsw')); await until(() => /POST fresh\/switch\?on=0/.test(since()), 6000); await wait(600);
     ok('S12b. unticked, the administrator\'s finger answering the prompt: fp/verify, then fresh/switch?on=0 with the permission for it: off', /POST fp\/verify/.test(since()) && FL().slice(f0.length) == 'switch on=0 with fresh/switch\n' && off(), [since(), FL()]);
     fs.unlinkSync(path.join(D, 'fpok')); await scrollTo('frsw'); click(rect('frsw')); await until(() => !off(), 4000) }
+  // (1.6.4 Part 1, item 5) Refused by the page's HTML check: approving one place asks the administrator for this very request (rudolfd's one-time
+  // permission sent with it); what cannot be approved has no button; Remove asks nothing (same_rd.py tt/..., DIR/tt-log)
+  { const TL = () => { try { return fs.readFileSync(path.join(D, 'tt-log'), 'utf8') } catch (e) { return '' } };
+    const finger = on => fs.writeFileSync(path.join(D, 'tm'), JSON.stringify(on ? SETD : Object.assign({}, SETD, {'fp/status': Object.assign({}, SETD['fp/status'], {ready: false})})));
+    finger(false); await scrollTo('tta0'); mark = c0(); click(rect('tta0')); await until(() => /elevate Approve one place the page's HTML check refused/.test(acts()), 3000);
+    ok('TP1. Approve this place…: the administrator\'s prompt first, naming the place and what it costs; nothing asked of rudolfd yet', /elevate Approve one place the page's HTML check refused: The desktop, line 13589 \(Element innerHTML\)\. This check no longer protects that place\./.test(acts()) && !/tt\/approve/.test(since()) && !TL(), [lines('act').slice(-2), since()]);
+    await until(() => rect('dialog'), 3000); xdo('key Escape'); await wait(900); ok('TP2. ...cancelled: nothing sent', !/tt\/approve|desktop\/admin/.test(since()) && !TL(), since());
+    await scrollTo('tta0'); mark = c0(); click(rect('tta0')); await until(() => rect('dialog'), 3000); const d = rect('dialog'); if (d) xdo(`mousemove ${d[0] + 5} ${d[1] + 5}`); xdo(`type --delay 30 '${PW.replace(/'/g, "'\\''")}'`); xdo('key Return'); await until(() => /POST tt\/approve/.test(since()), 5000); await wait(600);
+    ok('TP3. ...the password: desktop/admin for "tt/approve", then tt/approve with that permission, that place alone', since().indexOf('POST desktop/admin') >= 0 && since().indexOf('POST desktop/admin') < since().indexOf('POST tt/approve') && TL() == 'approve abab-7 with tt/approve\n', [since(), TL()]);
+    ok('TP4. what cannot be approved has no button (a script\'s text)', !rect('tta1'));
+    await scrollTo('ttx0'); mark = c0(); const a0 = lines('act').length; click(rect('ttx0')); await until(() => /POST tt\/remove/.test(since()), 4000); await wait(500);
+    ok('TP5. Remove: tt/remove at once, no prompt', /remove dcd-12 without\n$/.test(TL()) && !lines('act').slice(a0).some(x => /^elevate/.test(x)), [TL(), lines('act').slice(a0)]); finger(true) }
   // (1.6.4 Part 4 and Part 5, item 4) Drive encryption: crypt/status read; Change the passphrase… and Check the recovery key… are the page's own
   // windows, in a page of one action (the keys are typed there, never in the native Settings)
   { await scrollTo('fdepass'); mark = c0(); const a0 = lines('act').length; click(rect('fdepass')); await until(() => /storgo fdepass/.test(acts()), 3000);
@@ -1194,6 +1206,8 @@ async function checkSec() {
     ok('S15. a standard account: Drive encryption shown, its buttons greyed; a click opens nothing', !!rect('fdepass') && !lines('act').slice(a1).some(x => /storgo fde/.test(x)), lines('act').slice(a1));
     await scrollTo('fdepin'); const a2 = lines('act').length; click(rect('fdepin')); await wait(900);
     ok('S15b. ...its TPM and PIN buttons greyed too; a click opens nothing', !!rect('fdepin') && !lines('act').slice(a2).some(x => /storgo fde/.test(x)), lines('act').slice(a2));
+    await scrollTo('tta0'); mark = c0(); const a3 = lines('act').length; click(rect('tta0')); await wait(900);
+    ok('TP6. ...Refused by the page\'s HTML check shown, its buttons greyed; a click asks nothing', !!rect('tta0') && !lines('act').slice(a3).some(x => /^elevate/.test(x)) && !/tt\/approve/.test(since()), lines('act').slice(a3));
     natStop(); fs.writeFileSync(sp, s0) }
   // (Part 15) Developer mode and the development link moved to the Developer page: S5-S7 are checked there
   natStart('dev'); await until(() => rect('body') && line('page') == 'dev', 20000); await wait(1500);

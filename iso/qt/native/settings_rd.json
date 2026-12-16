@@ -960,6 +960,7 @@
   "blocked": 12,
   "remote": false
  },
+ "tt/places": {"ok": true, "refused": [{"id": "abababababababababababababababababababababababababababababababab-7", "file": "-", "line": 13589, "col": 7, "sink": "Element innerHTML", "code": "el[name]=html} // (a place no check sees: the name is worked out, so the list cannot read it, and it is long enough for two lines)", "at": "2026-12-16T11:33:34Z", "can": true, "why": ""}, {"id": "abababababababababababababababababababababababababababababababab-9", "file": "0123456789abcdef.html", "line": 210, "col": 9, "sink": "-", "code": "s[key]='window.x=1'", "at": "2026-12-16T11:33:34Z", "can": false, "why": "It would run a script, not show HTML: never approved."}], "more": 0, "approved": [{"id": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd-12", "file": "pdf.mjs", "line": 88, "col": 12, "sink": "Element insertAdjacentHTML", "code": "box[how]('beforeend', html);", "who": "Ann", "when": 1797400000}], "max": 16},
  "crypt/status": {
   "ok": true,
   "encrypted": true,

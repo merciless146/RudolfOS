@@ -64,7 +64,9 @@
 #include <linux/blkpg.h>
 #include <zlib.h>
 
-#define WWW      "/usr/share/rudolf/www"
+#ifndef WWW
+#define WWW      "/usr/share/rudolf/www"   /* (a test may give another: ttplace164) */
+#endif
 #ifndef PERSIST
 #define PERSIST  "/persist"   /* (the host tests may give another: deskapi59_t.sh) */
 #endif
@@ -215,7 +217,8 @@ static char *run_out(const char *cmd)
 /* 1.6.4 (docs/plan-1.6.4.md Part 1): Trusted Types, the third wall, ENFORCED since item 3 (reported only, in a header of its own,
    while items 1, 2 and 4 converted the page): part of the policy above, in the header and in the page's own copy. A plain string
    at an HTML sink (innerHTML, srcdoc, parseFromString, a script's src, a worker's address...) is refused: the write throws, nothing
-   goes in. Only the three policies desktop/tt64.js makes may exist (no 'allow-duplicates', no default policy). What is refused is
+   goes in. Only the three policies desktop/tt64.js makes may exist (no 'allow-duplicates', no default policy, but for a page served
+   with a place an administrator approved: item 5, rudolfd-ttplace.inc). What is refused is
    still reported to csp/report, where rudolfd-csp.inc keeps each place once (the file, line and column, and the sink's name, never
    what was written: it can be a document's text). Chromium enforces it, and so does WebKitGTK (Lite, Native) from the version that
    has Trusted Types (2.52 does); an older WebKit ignores the two directives. A new place that forgets a policy fails
@@ -551,6 +554,7 @@ static char *oa_page(struct req *r, const char *root, size_t *n)
 #define BUILD_KIND "/etc/rudolf/build-kind"
 #endif
 static int mobile_build(void) { char *k = slurp(BUILD_KIND, NULL); int m = k && !strncmp(k, "mobile", 6); free(k); return m; }
+static char *tta_page(const char *root, const char *html, size_t n);   /* rudolfd-ttplace.inc (1.6.4 Part 1, item 5) */
 static void serve_index(struct req *r, const char *root)
 {
 	char p[512];
@@ -562,12 +566,14 @@ static void serve_index(struct req *r, const char *root)
 	size_t lsn = 0;
 	char *ls = slurp(LSFILE, &lsn);
 	if (ls && (lsn < 2 || ls[0] != '{')) { free(ls); ls = NULL; lsn = 0; }
-	size_t cap = 4096 + lsn * 6;
+	/* 1.6.4 (docs/plan-1.6.4.md Part 1, item 5): the places an administrator approved, where they are in this page; NULL, nearly always */
+	char *tta = tta_page(root, html, n);
+	size_t cap = 4096 + lsn * 6 + (tta ? strlen(tta) + 100 : 0);
 	char *inj = malloc(cap), *q = inj;
 	/* the error reporter sends uncaught page errors to /api/clientlog so they can be read from the console */
 	q += snprintf(q, cap, "<script type=\"application/json\" id=\"rudolf-ls\">");
 	for (size_t i = 0; ls && i < lsn; i++) {   /* '<' escaped so the data can never end the script element */
-		if (ls[i] == '<') { memcpy(q, "\\u003c", 6); q += 6; } else *q++ = ls[i];
+		if (ls[i] == '<') { memcpy(q, "\\u003c", 6); q += 6; } else *q++ = ls[i] == '\n' || ls[i] == '\r' ? ' ' : ls[i];   /* (1.6.4: no new line added to the page, so a report's line is the file's) */
 	}
 	/* 1.5.7: which engine shows the desktop (the session writes it): with WebKit, websites open in Chromium's window */
 	char eng[16] = "chromium"; { char *e = slurp(RUN "/desktop-engine", NULL); if (e) { trim(e); if (!strcmp(e, "webkit") || !strcmp(e, "native")) snprintf(eng, sizeof eng, "%s", e); free(e); } }
@@ -580,12 +586,17 @@ static void serve_index(struct req *r, const char *root)
 	for (char *c = mm; *c; c++) if (!isalnum((unsigned char)*c) && *c != '-') *c = '-';
 	q += sprintf(q, "</script><script type=\"application/json\" id=\"rudolfd-boot\">{\"token\":\"%s\",\"base\":\"\",\"boot\":\"%s\",\"media\":\"%s\",\"live\":%d,\"recovery\":%d,\"engine\":\"%s\"%s}</script>",
 		token, bm, mm, live ? 1 : 0, recovery ? 1 : 0, eng, mobile_build() ? ",\"mobile\":1" : "");   /* (mobile: 1.6.1 Part 2, the mobile build's panels) */
+	if (tta) q += sprintf(q, "<script type=\"application/json\" id=\"rudolfd-tt\">%s</script>", tta);
 	size_t il = q - inj;
 	free(ls);
 	char *h = strstr(html, "<head>");
 	size_t at = h ? (size_t)(h - html) + 6 : 0;
-	char *out = malloc(n + il + 1);
+	char *out = malloc(n + il + 16);
 	memcpy(out, html, at); memcpy(out + at, inj, il); memcpy(out + at + il, html + at, n - at);
+	size_t on = n + il;
+	/* (an approved place: the page's own copy of the policy names the "default" policy too, as the header below does; only then) */
+	if (tta) { char *m = memmem(out + at + il, n - at < 65536 ? n - at : 65536, CSP_TT "\"", strlen(CSP_TT) + 1);
+		if (m) { m += strlen(CSP_TT); memmove(m + 8, m, out + on - m); memcpy(m, " default", 8); on += 8; } }
 	/* 1.5.9 (plan 15.2): the page's own policy: no plug-in content (object, embed) and no <base> pointing its links
 	   elsewhere. (connect-src is not limited: Oracle's downloads and the apps' imports fetch from any https address,
 	   so a list would stop only plain http; the protection is that nothing a file holds runs here: safeHtml and the
@@ -598,11 +609,14 @@ static void serve_index(struct req *r, const char *root)
 	   still stops is reported to csp/report (rudolfd-csp.inc). The page's own copy (base_v24.html's meta, made by csphash.py)
 	   says the same, so the page has it on every engine and on the web too.
 	   1.6.4 (docs/plan-1.6.4.md Part 1, item 3): and Trusted Types in it (CSP_TT), no longer a report-only header of its own. */
+	/* (1.6.4 Part 1, item 5) report-uri alone: with report-to beside it, as until now, Chromium sent no report at all from this page: it
+	   leaves report-uri out when there is a report-to, and takes report-to's endpoint (Reporting-Endpoints) from an https page only,
+	   which http://127.0.0.1 is not. WebKit reads report-uri. (ttplace164_t.js: a refusal in Chromium reaches rudolfd) */
 	{ char hs[8192], hd[9472]; csp_hashes(html, n, hs, sizeof hs);
-	  snprintf(hd, sizeof hd, "Content-Security-Policy: " CSP_SCRIPT "%s; " CSP_REST "; " CSP_TT "; report-uri /api/csp/report; report-to rudolf-csp\r\n"   /* (1.6.4 Part 1, item 3: Trusted Types with it) */
-		"Reporting-Endpoints: rudolf-csp=\"/api/csp/report\"\r\n", hs);
-	  reply(r->fd, 200, "text/html; charset=utf-8", out, n + il, hd); }
-	free(out); free(html); free(inj);
+	  snprintf(hd, sizeof hd, "Content-Security-Policy: " CSP_SCRIPT "%s; " CSP_REST "; " CSP_TT "%s; report-uri /api/csp/report\r\n",   /* (1.6.4 Part 1, item 3: Trusted Types with it) */
+		hs, tta ? " default" : "");   /* (item 5: " default" only while a place is approved) */
+	  reply(r->fd, 200, "text/html; charset=utf-8", out, on, hd); }
+	free(tta); free(out); free(html); free(inj);
 }
 
 /* ------------------------------------------------------------- system info */
@@ -5272,6 +5286,7 @@ static void fp_native_unlock(struct req *r, const char *lp);
 #include "rudolfd-lxprog.inc"    /* 1.6.2: Linux apps' progress on their taskbar buttons (plan-1.6.2 Part 25b) */
 #include "rudolfd-gpu.inc"       /* 1.6.1: Settings › Display › Graphics driver (plan-1.6.1 Part 19) */
 #include "rudolfd-csp.inc"       /* 1.6.3: the desktop page's Content-Security-Policy reports (plan-1.6.3 Part 20) */
+#include "rudolfd-ttplace.inc"   /* 1.6.4: one place the page's HTML check refused, approved by an administrator (plan-1.6.4 Part 1, item 5) */
 #include "rudolfd-duel.inc"      /* 1.6.2: the LAN game relay for two-player Library games (plan-1.6.2 Part 30) */
 #include "rudolfd-vpn.inc"       /* 1.6.2: a VPN for the whole computer (plan-1.6.2 Part 33) */
 #include "rudolfd-scan.inc"      /* 1.6.2: scanning, the Scan app's requests (plan-1.6.2 Part 34) */
@@ -5610,6 +5625,7 @@ static void api(struct req *r)
 	   that request within the last 2 minutes (rudolfd-fresh.inc), before anything else is done for them */
 	if (!fresh_gate(r, p)) return;
 	if (!strncmp(p, "fresh/", 6)) { api_fresh(r, p + 6, post); return; }
+	if (!strncmp(p, "tt/", 3)) { api_tt(r, p + 3, post); return; }   /* 1.6.4 Part 1, item 5: the places the page's HTML check refused (rudolfd-ttplace.inc) */
 	if (!strcmp(p, "csp/report") && !post) { api_csp_counts(r); return; }   /* 1.6.3 Part 20: the counts only (the reports: before the token) */
 	if (!strcmp(p, "info")) { api_info(r); return; }
 	if (!strcmp(p, "webkey")) { api_webkey(r); return; }   /* (1.6.1 Part 20: rudolfd-webkey.inc) */
@@ -6864,6 +6880,7 @@ int main(int argc, char **argv)
 		write_str(PERSIST "/os/bootimg/result", "not written: whole-area writes at the start are no longer done (the start-up files are put in from Settings)\n");
 		health_add("boot", "new boot files (Rudolf OS %s) left for the start-up to write over the drive's whole start-up area were removed unwritten: Settings › Update and recovery › Put back the official start-up files puts them into its EFI system partition instead", *ver ? ver : "?");
 	}
+	tta_start();   /* (1.6.4 Part 1, item 5: the approved places found again in this release's page, or dropped) */
 	fwg_start();   /* (1.6.4 Part 13, item 3: after a firmware update, the entry, Secure Boot, the key and the lists checked) */
 	boot_entry_ensure();
 	/* 1.4.4: the power settings (System Settings › Power and battery) hold from the start, signed in or not */
