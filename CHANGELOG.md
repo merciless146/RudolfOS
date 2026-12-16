@@ -25,6 +25,13 @@ Summary: Security hardening: every check run each week and before each beta, a p
 - **The Chromium desktop's refusal reports reach rudolfd.** The page's policy named two ways to report what it refuses, and
   over http Chromium then used neither, so `csp-reports.log` and `tt-reports.log` stayed empty there whatever was refused
   (since 1.6.3). Lite and Native reported as they should.
+- **Live updates, in rudolfd (Part 20, item 4; File Explorer's page uses it next).** A new request, `fs/watch`, tells a window
+  what changes in the folders it has open, within a fraction of a second: a file a Linux app, Wine or a download saves, renames
+  or deletes, without pressing Refresh. It watches only the open folders (at most 32 at once, and 3 such requests on the
+  computer), as the account's own Linux user, never root, and only the places File Explorer may show: a hidden file is never
+  named, nor that one changed. It stops when the window closes, at the sign-out (the encrypted folder is locked at once, as
+  before), and when an administrator's permission for another account's folder ends. A drive can be taken out while it is watched.
+  On a network share only this computer's own changes are seen. Test `fswatch164_t.sh` 28/28.
 - **Library games hold the mouse on the Chromium desktop (the owner, 2026-12-15: Rifthelm's mouse flight did not hide the
   pointer, and Flashpoint's battles never held the mouse).** The Chromium desktop runs inside Rudolf OS's shell, which alone may
   capture the pointer, and until now lent it only to the built-in Quake. A game from the Library now asks through the game kit

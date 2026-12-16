@@ -30,7 +30,8 @@
  * The shared folders that stay the desktop user's (Emu's Games, Downloads without the store's bind) are its group's
  * (rudolf, which every account's user is in) with the set-group bit, so each account may save there as before. */
 #define FSU_MAXG 32
-#define FSU_MAXR 32
+#define FSU_MAXP 32   /* (the paths one request names: fs/watch, a folder each) */
+#define FSU_MAXR 64
 typedef struct { char p[420]; int lvl, home, below; } fsu_root_t;
 static struct {
 	uid_t uid; gid_t gid; gid_t g[FSU_MAXG]; int ng;
@@ -468,6 +469,7 @@ static void fsu_drive_owner_sync(void)
 	const char *av[] = { "drives", "drive-owner", NULL }; root_run(av);
 }
 
+static char *fsw_path[]; static int fsw_n;   /* (item 4: the folders fs/watch names, rudolfd-fswatch.inc) */
 /* everything about the request's doer and places; 0, or the status to answer with (why: what to say) */
 static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 {
@@ -481,10 +483,11 @@ static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 	else fsu_desktop_user();   /* (nobody, Guest, or accounts without users of their own: the desktop's user) */
 	fsu_media_deny();   /* (1.6.4 Part 20: the internal drives opened for another sign-in) */
 	/* the paths the request names */
-	const char *ps[3] = { NULL, NULL, NULL }; int np = 0;
+	const char *ps[FSU_MAXP] = { NULL }; int np = 0;
 	if (!strcmp(op, "copy") || !strcmp(op, "move")) { ps[np++] = qparam(r->query, "from"); ps[np++] = qparam(r->query, "to"); }
+	else if (!strcmp(op, "watch")) { while (np < fsw_n && np < FSU_MAXP) { ps[np] = fsw_path[np]; np++; } }   /* (its folders are the body's) */
 	else ps[np++] = qparam(r->query, "path");
-	int ro = !strcmp(op, "list") || !strcmp(op, "read") || !strcmp(op, "search") || !strcmp(op, "hash") || !strcmp(op, "tree") || !strcmp(op, "trash-list");
+	int ro = !strcmp(op, "list") || !strcmp(op, "read") || !strcmp(op, "search") || !strcmp(op, "hash") || !strcmp(op, "tree") || !strcmp(op, "trash-list") || !strcmp(op, "watch");
 	/* another account's folder: an administrator's, read only, as that account's user */
 	char oth[80] = "";
 	for (int i = 0; i < np; i++) { char o[80]; fsu_other_of(ps[i], o, sizeof o); if (*o) { if (*oth && strcmp(oth, o)) { snprintf(why, wn, "one account's folder at a time"); return 403; } snprintf(oth, sizeof oth, "%s", o); } }
@@ -514,7 +517,7 @@ static int fsu_setup(struct req *r, const char *op, char *why, size_t wn)
 	for (int i = 0; S[i]; i++) { char d[400]; snprintf(d, sizeof d, "%s/%s", fsu_shared_top, S[i]); fsu_add(d, FSU_RW, 0, 0); }
 	fsu_add("/media", FSU_RW, 0, 1);
 	for (int i = 0; i < np; i++) if (ps[i] && shares_path_ok(ps[i])) {
-		char t[220]; int rl = snprintf(t, sizeof t, SHARES_DIR "/%u/", (unsigned)fsu.uid); if (rl > 0 && (size_t)rl + 16 < sizeof t) { snprintf(t, sizeof t, "%.*s", rl + 16, ps[i]); fsu_add(t, FSU_RW, 0, 0); }
+		char t[220]; int rl = snprintf(t, sizeof t, SHARES_DIR "/%u/", (unsigned)fsu.uid); if (rl > 0 && (size_t)rl + 16 < sizeof t) { snprintf(t, sizeof t, "%.*s", rl + 16, ps[i]); int had = 0; for (int j = 0; j < fsu.nr; j++) had |= !strcmp(fsu.r[j].p, t); if (!had) fsu_add(t, FSU_RW, 0, 0); }
 	}
 	/* the system's folders and Debian's, the apps' folders: read only */
 	static const char *const SY[] = { "/usr", "/etc", "/opt", NULL };
@@ -568,6 +571,8 @@ static void fsu_places(struct req *r)
 static void fsut_list(struct req *r);
 static void fsut_restore(struct req *r);
 static void fsut_empty(struct req *r);
+static const char *fsw_parse(struct req *r);   /* (item 4: rudolfd-fswatch.inc) */
+static void fsw_watch(struct req *r);
 static void api_fs(struct req *r, const char *op)
 {
 	if (!strcmp(op, "places")) { fsu_places(r); return; }
@@ -578,9 +583,12 @@ static void api_fs(struct req *r, const char *op)
 		if (!fsu_hex32(g)) { reply_err(r->fd, 400, "grant: a window's permission"); return; }
 		char p[200]; snprintf(p, sizeof p, FSU_GRANT "/%s", g); unlink(p); reply_ok(r->fd, "closed"); return;
 	}
+	int watch = !strcmp(op, "watch");
+	if (watch) { const char *w = strcmp(r->method, "POST") ? "use POST" : fsw_parse(r); if (w) { reply_err(r->fd, strcmp(r->method, "POST") ? 405 : 400, w); return; } }
 	char why[200] = ""; int st = fsu_setup(r, op, why, sizeof why);
 	if (st) { reply_err(r->fd, st, why); return; }
 	fsu_di_setup();   /* (as root, before the child: the places never shown by device and inode) */
+	if (watch) { fsw_watch(r); return; }   /* (item 4: stays open, so this process itself becomes the user: one a stream, not two) */
 	pid_t c = fork();
 	if (c < 0) { reply_err(r->fd, 500, "could not start"); return; }
 	if (!c) {
