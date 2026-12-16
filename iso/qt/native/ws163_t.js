@@ -297,7 +297,7 @@ function prevPic(i, s, what) {
   ok((i++) + '. Notepad in the suspended workspace rests at once (its page closed); it wakes when the workspace is shown again', /^rest notepad 1 /.test(O_HOLD.rest || '') && /^rest notepad 0 /.test(O_HOLD.rest2 || ''), O_HOLD);
   // rudolfd gives the native shell the account's copy and the colour, as its stand-in here does (rudolfd-desktop.inc, same_rd.py)
   const rdi = fs.readFileSync(path.join(__dirname, '../../sys/rudolfd-desktop.inc'), 'utf8'), srd = fs.readFileSync(path.join(__dirname, 'same_rd.py'), 'utf8');
-  ok((i++) + '. rudolfd\'s desktop/settings gives "ws" (bd163ws:ID) and "wspri", as its stand-in does', /"bd163ws:%s"/.test(rdi) && /"tbpcol", "wspri"(, "[a-z]+")*, NULL/.test(rdi) && /'ws': \(sget\(data, 'bd163ws:' \+ sid\)/.test(srd) && /"tbpcol", "wspri"\]/.test(srd));
+  ok((i++) + '. rudolfd\'s desktop/settings gives "ws" (bd163ws:ID) and "wspri", as its stand-in does', /"bd163ws:%s"/.test(rdi) && /"tbpcol", "wspri"(, "[a-z]+")*, NULL/.test(rdi) && /'ws': \(sget\(data, 'bd163ws:' \+ sid\)/.test(srd) && /"tbpcol", "wspri"(, "[a-z]+")*\]/.test(srd));
   i = prevCheck(i);   // (1.6.3 Part 29 step 1c: the preview and dragging)
   console.log(R.filter(x => x).length + '/' + R.length + ' passed'); process.exit(R.every(x => x) ? 0 : 1);
 })();
