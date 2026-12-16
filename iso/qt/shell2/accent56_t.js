@@ -59,7 +59,7 @@ const SHOT = process.argv[3];
   const s2 = await deskSrc(), nsh = await q(`(()=>{const o=icHex2rgb('${neg}'),[h,s,l]=icRgb2hsl(...o);return icHsl2hex(h,s,Math.min(l+10,86))})()`);
   ok('15. Negative for the icons: their own choice, apart from the taskbar\'s', s2.every(u => decodeURIComponent(u).includes(nsh)) && hex(await barBg()) == await q("acVariant('#16a34a','comp')"), nsh);
   // a new icon on the desktop takes the colour too
-  await q("(()=>{const d=document.createElement('div');d.className='ic';d.innerHTML='<b>📁</b><span>New</span>';document.getElementById('desk').appendChild(d);iconsApply();return 1})()"); await wait(400);
+  await q("(()=>{const d=document.createElement('div');d.className='ic';d.innerHTML=ttUi`<b>📁</b><span>New</span>`;document.getElementById('desk').appendChild(d);iconsApply();return 1})()"); await wait(400);
   const s3 = await deskSrc();
   ok('16. an icon put on the desktop later takes it too', s3.length == s0.length + 1 && s3.every(u => decodeURIComponent(u).includes(nsh)), s3.length);
   if (SHOT) { await q("(()=>{wins.slice().forEach(w=>w.el.style.display='none');return 1})()"); await p.screenshot({path: path.join(SHOT, 'accent-desk.png')}); await q("(()=>{wins.slice().forEach(w=>w.el.style.display='');document.querySelector('#dac').scrollIntoView({block:'center'});return 1})()"); await p.screenshot({path: path.join(SHOT, 'accent-settings.png')}) }

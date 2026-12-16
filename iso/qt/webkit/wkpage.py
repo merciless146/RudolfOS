@@ -3,7 +3,7 @@
 # its results to /result), answers /api/ (the test's own answers first), and serves the page's files; rudolf-webkit runs it.
 import http.server, json, os, subprocess, tempfile, threading, time, urllib.parse
 WWW = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../www')
-CT = {'.js': 'text/javascript', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff',
+CT = {'.js': 'text/javascript', '.mjs': 'text/javascript', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff',
       '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.json': 'application/json', '.css': 'text/css'}
 def base_api(a, q):
     if a == 'idle': return {'ok': True, 'idle': 0}

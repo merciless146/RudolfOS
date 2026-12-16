@@ -2,10 +2,10 @@
    The desktop page's third wall (the sanitizer, safeHtml, is the first; the strict Content-Security-Policy the second). With Trusted
    Types Chromium refuses any plain string written into an HTML sink (innerHTML, outerHTML, insertAdjacentHTML, document.write,
    srcdoc, DOMParser's parseFromString, a script's src, a worker's URL): only what one of the page's named policies made goes in.
-   rudolfd sends it REPORTED ONLY for now (Content-Security-Policy-Report-Only: require-trusted-types-for 'script'; trusted-types
-   rudolf-doc rudolf-ui rudolf-url): every place still handing a sink a plain string is reported (csp/report, rudolfd-csp.inc), and
-   nothing is refused, while the places are converted file by file (item 2, iso/systools/htmlsinks.py --tt lists them). Enforcing it
-   is item 3, once nothing is reported.
+   ENFORCED since item 3 (require-trusted-types-for 'script'; trusted-types rudolf-doc rudolf-ui rudolf-url, in the page's one policy:
+   rudolfd.c's CSP_TT, sent by rudolfd and said by the page's own <meta http-equiv>, so on the web edition too): a place that hands
+   a sink a plain string throws, writes nothing and is reported (csp/report, rudolfd-csp.inc). iso/systools/htmlsinks.py fails a pull
+   request that adds one (--tt lists the places).
    Three policies, made here first and only here (the page's policy names them, without 'allow-duplicates', so no other script can
    make one of the same name or any other; none is called "default", so nothing is let through without being asked):
    - rudolf-doc: HTML from data (a file, a message, a page, anything a person or a site wrote). Its only path is safeHtml
@@ -37,8 +37,9 @@
    the page's own a/ (read here, the address it came from checked again), and gives a function that runs it once, or null when it
    cannot be read; the page's policy still runs it only if its hash is listed. No other string ever becomes a script (and the policy
    already refuses eval).
-   Lite and Native (WebKit) have no Trusted Types: there the same functions give strings, after the same escaping and the same
-   checks (ttUrl still refuses), so a converted place behaves the same on the three engines and htmlsinks.py stays their check.
+   Lite and Native: WebKitGTK has Trusted Types from 2.52 and refuses as Chromium does. Where a WebKit has none, the same functions
+   give strings, after the same escaping and the same checks (ttUrl still refuses), so a converted place behaves the same on every
+   engine, and htmlsinks.py is the check there.
    The policies themselves are kept in this closure: no other code can reach createHTML with a string of its own. ===== */
 const TT=(()=>{
  const tt=(typeof window!='undefined'&&window.trustedTypes&&typeof window.trustedTypes.createPolicy=='function')?window.trustedTypes:null;

@@ -111,7 +111,7 @@ elif ph=='T':
 elif ph=='P':
     # WordPro printing on the real system: PDF by the disc's Chromium, preview, Save as PDF, printer search
     ok('desktop up',w("typeof rd=='function'&&!!RD"))
-    g.js("""(()=>{document.querySelectorAll('.rmodal').forEach(e=>e.remove());wordpro();setTimeout(()=>{const e=document.querySelector('.wp-ed,[contenteditable=true]');let h='<h1>Print test</h1><p>Some <b>bold</b> text.</p>';for(let i=0;i<60;i++)h+='<p>Line '+(i+1)+' of the print test document.</p>';e.innerHTML=h;e.dispatchEvent(new Event('input',{bubbles:true}));wins.find(x=>x.printDoc).printDoc()},2500);return 1})()""",30)
+    g.js("""(()=>{document.querySelectorAll('.rmodal').forEach(e=>e.remove());wordpro();setTimeout(()=>{const e=document.querySelector('.wp-ed,[contenteditable=true]');let h='<h1>Print test</h1><p>Some <b>bold</b> text.</p>';for(let i=0;i<60;i++)h+='<p>Line '+(i+1)+' of the print test document.</p>';e.innerHTML=ttDoc(h);e.dispatchEvent(new Event('input',{bubbles:true}));wins.find(x=>x.printDoc).printDoc()},2500);return 1})()""",30)
     t0=time.time();okp=w("document.querySelectorAll('.prdlg canvas.prpage').length>=2",300)
     ok('PDF made and previewed',okp,f'{time.time()-t0:.0f}s '+str(g.js("(document.querySelector('.prdlg .prprev')||{}).innerText")))
     t0=time.time();okf=w("!document.querySelector('.prdlg .pfind').disabled",60);ok('printer search finishes',okf,f'{time.time()-t0:.0f}s')

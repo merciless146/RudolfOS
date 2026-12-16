@@ -212,15 +212,16 @@ static char *run_out(const char *cmd)
 #define CSP_SCRIPT "script-src 'self' 'wasm-unsafe-eval' blob:"
 #define CSP_REST "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; " \
 	"form-action 'self'; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data: blob:; worker-src 'self' blob:"
-#define CSP_STRICT CSP_SCRIPT "; " CSP_REST
-/* 1.6.4 (docs/plan-1.6.4.md Part 1, item 1): Trusted Types, the third wall, REPORTED ONLY for now (a second header,
-   Content-Security-Policy-Report-Only, beside the enforced policy above, which it does not loosen): every place of the page that
-   still hands an HTML sink (innerHTML, srcdoc, parseFromString, a script's src, a worker's address...) a plain string is reported
-   to csp/report, where rudolfd-csp.inc keeps each place once (the file, line and column, and the sink's name, never what was
-   written: it can be a document's text); only the three policies desktop/tt64.js makes may exist (no 'allow-duplicates', no
-   default policy). Enforced (in the policy above, and the page's own copy) once every place is converted and nothing is reported:
-   Part 1, item 3. The page tests report the same (iso/qt/csp, CSP_TT=1). */
+/* 1.6.4 (docs/plan-1.6.4.md Part 1): Trusted Types, the third wall, ENFORCED since item 3 (reported only, in a header of its own,
+   while items 1, 2 and 4 converted the page): part of the policy above, in the header and in the page's own copy. A plain string
+   at an HTML sink (innerHTML, srcdoc, parseFromString, a script's src, a worker's address...) is refused: the write throws, nothing
+   goes in. Only the three policies desktop/tt64.js makes may exist (no 'allow-duplicates', no default policy). What is refused is
+   still reported to csp/report, where rudolfd-csp.inc keeps each place once (the file, line and column, and the sink's name, never
+   what was written: it can be a document's text). Chromium enforces it, and so does WebKitGTK (Lite, Native) from the version that
+   has Trusted Types (2.52 does); an older WebKit ignores the two directives. A new place that forgets a policy fails
+   iso/systools/htmlsinks.py on every engine. The page tests enforce the same (the page's own copy; iso/qt/csp, CSP_ENFORCE=1) */
 #define CSP_TT "require-trusted-types-for 'script'; trusted-types rudolf-doc rudolf-ui rudolf-url"
+#define CSP_STRICT CSP_SCRIPT "; " CSP_REST "; " CSP_TT
 /* 1.6.3 (Part 20, item 3b): the page's own inline scripts, by hash: build19.py lists them in the page itself
    (<meta name="rudolf-script-hashes" content="'sha256-…' …">, desktop/csphash.py); the page served is read for them, each checked
    to be a sha256 source (base64 between quotes) and the list kept to 8 KB, and they are added to the policy's script-src */
@@ -595,10 +596,10 @@ static void serve_index(struct req *r, const char *root)
 	   1.6.3 (docs/plan-1.6.3.md Part 20, item 3d): the strict policy (CSP_SCRIPT, the page's own hashes, CSP_REST) enforced, no
 	   more unsafe-inline or unsafe-eval (reported first, item 3a; the page made to need neither, items 3b and 3c). What it
 	   still stops is reported to csp/report (rudolfd-csp.inc). The page's own copy (base_v24.html's meta, made by csphash.py)
-	   says the same, so the page has it on every engine and on the web too. */
+	   says the same, so the page has it on every engine and on the web too.
+	   1.6.4 (docs/plan-1.6.4.md Part 1, item 3): and Trusted Types in it (CSP_TT), no longer a report-only header of its own. */
 	{ char hs[8192], hd[9472]; csp_hashes(html, n, hs, sizeof hs);
-	  snprintf(hd, sizeof hd, "Content-Security-Policy: " CSP_SCRIPT "%s; " CSP_REST "; report-uri /api/csp/report; report-to rudolf-csp\r\n"
-		"Content-Security-Policy-Report-Only: " CSP_TT "; report-uri /api/csp/report; report-to rudolf-csp\r\n"   /* (1.6.4 Part 1: Trusted Types, reported) */
+	  snprintf(hd, sizeof hd, "Content-Security-Policy: " CSP_SCRIPT "%s; " CSP_REST "; " CSP_TT "; report-uri /api/csp/report; report-to rudolf-csp\r\n"   /* (1.6.4 Part 1, item 3: Trusted Types with it) */
 		"Reporting-Endpoints: rudolf-csp=\"/api/csp/report\"\r\n", hs);
 	  reply(r->fd, 200, "text/html; charset=utf-8", out, n + il, hd); }
 	free(out); free(html); free(inj);

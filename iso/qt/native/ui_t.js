@@ -36,10 +36,12 @@ async function pageCase(c) {
   await wait(800); await p.focus('#lp'); await p.keyboard.type(PW); await p.keyboard.press('Enter');
   await p.waitForFunction(() => typeof USER != 'undefined' && USER && getComputedStyle(document.getElementById('login')).display == 'none', null, {timeout: 60000});
   await wait(3000);
+  // (1.6.4 Part 1, item 3: Trusted Types refuses a plain string; the sample goes in as a template of the page's own, ttUi)
+  await p.evaluate('window.__ruiHTML=()=>ttUi`' + SAMPLE.HTML.replace(/[\\`$]/g, '\\$&') + '`;1');
   const at = await p.evaluate(([html, menu, x, y, w, h]) => {
     document.querySelectorAll('.ntoast,#ntoasts>*').forEach(e => e.remove());
     const W = appWin('ruisample', 'Controls', '🧪', w, h); W.el.style.left = x + 'px'; W.el.style.top = y + 'px'; W.el.style.width = w + 'px'; W.el.style.height = h + 'px';
-    W.body.style.cssText = 'display:flex;flex-direction:column;background:var(--wbg,#fff)'; W.body.innerHTML = html;
+    W.body.style.cssText = 'display:flex;flex-direction:column;background:var(--wbg,#fff)'; W.body.innerHTML = __ruiHTML();
     window.__ruiW = W; const b = W.body.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)];
   }, [SAMPLE.HTML, SAMPLE.MENU, WX, WY, WW, WH]);
   await wait(600); await p.mouse.move(5, 5);

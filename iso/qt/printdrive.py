@@ -11,7 +11,7 @@ with sync_playwright() as p:
     pg.get_by_text('Guest', exact=True).click(); pg.wait_for_timeout(2500)
     pg.evaluate("wordpro()"); pg.wait_for_timeout(1500)
     pg.evaluate("""()=>{const e=document.querySelector('.wp-ed,[contenteditable=true]');let h='<h1>Quarterly report</h1><p>This is <b>bold</b>, <i>italic</i> and <span style="color:#c00">red</span> text.</p><table border=1><tr><td>Apples</td><td>12</td></tr><tr><td>Pears</td><td>7</td></tr></table>';
-      for(let i=0;i<70;i++)h+='<p>Paragraph '+(i+1)+': the quick brown fox jumps over the lazy dog, again and again, to fill the pages.</p>';e.innerHTML=h;e.focus();e.dispatchEvent(new Event('input',{bubbles:true}))}""")
+      for(let i=0;i<70;i++)h+='<p>Paragraph '+(i+1)+': the quick brown fox jumps over the lazy dog, again and again, to fill the pages.</p>';e.innerHTML=ttDoc(h);e.focus();e.dispatchEvent(new Event('input',{bubbles:true}))}""")
     pg.keyboard.press('Control+p'); pg.wait_for_timeout(500)
     ok('Ctrl+P opens the Rudolf print dialog', pg.query_selector('.prdlg') is not None)
     pg.wait_for_selector('.prdlg canvas.prpage', timeout=60000); n = pg.evaluate("document.querySelectorAll('.prdlg canvas.prpage').length")

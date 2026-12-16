@@ -51,7 +51,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('4. asked with what was kept, not what was unticked', c && /setup\.deb: not found/.test(c.ctx) && !c.ctx.includes('### ' + docl + '\n' + doct) && /^Why did this happen: Download not found/.test(c.q), c);
   ok('5. the diagnostics pack, and no code is run from the answer', c && c.pack == 'diag' && c.norun === true, c);
   // 6. the answer's buttons; Draft a report
-  await q(`(()=>{const el=document.createElement('div');el.id='ans';el.innerHTML="<div class='blzbody'></div>";document.body.appendChild(el);CHAT[0].o.onAnswer(el,'The download was deleted before it was opened: \`setup.deb: not found\`. Likely.\\n\`\`\`sh\\nrm x\\n\`\`\`');return 1})()`);
+  await q(`(()=>{const el=document.createElement('div');el.id='ans';el.innerHTML=ttUi\`<div class='blzbody'></div>\`;document.body.appendChild(el);CHAT[0].o.onAnswer(el,'The download was deleted before it was opened: \`setup.deb: not found\`. Likely.\\n\`\`\`sh\\nrm x\\n\`\`\`');return 1})()`);
   ok('6. the answer gets "Draft a report" and "System health"', await q("[...document.querySelectorAll('#ans .bzact button')].map(b=>b.textContent).join('|')") == '🐞 Draft a report|⚙️ System health');
   await q("(()=>{document.querySelector('#ans .bzact button').click();return 1})()"); await wait(300);
   const rep = await q("(()=>{const o=document.querySelector('.rmodal .srt')?.closest('.rmodal');return o?{t:o.querySelector('.srt').value,w:o.querySelector('.srw').value,l:o.querySelector('.srl')?.checked,lt:o.querySelector('.srl')?.parentElement.textContent}:null})()");

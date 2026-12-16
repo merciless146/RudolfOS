@@ -4,11 +4,11 @@
 // what the dialog gave it. Test accounts only.   node rekey164row_t.js [CHROME]
 const {chromium} = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const WWW = path.join(__dirname, '../../../iso/www'), PORT = 8654;
-// (served as rudolfd serves the page: its enforced policy, and Trusted Types reported (CSP_TT, read from rudolfd.c as tt164_t.js does))
+// (served as rudolfd serves the page: its enforced policy, Trusted Types in it (CSP_TT, read from rudolfd.c as tt164_t.js does))
 const src = fs.readFileSync(path.join(__dirname, '../../sys/rudolfd.c'), 'utf8');
 const def = n => { const m = new RegExp('#define ' + n + ' ((?:"[^"]*"\\s*\\\\?\\s*)+)').exec(src); return m ? [...m[1].matchAll(/"([^"]*)"/g)].map(x => x[1]).join('') : '' };
 const PAGE = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8'), HS = (/<meta name="rudolf-script-hashes" content="([^"]*)">/.exec(PAGE) || [, ''])[1];
-const POL = def('CSP_SCRIPT') + ' ' + HS + '; ' + def('CSP_REST') + '; report-uri /r', TTP = def('CSP_TT'), reps = [];
+const POL = def('CSP_SCRIPT') + ' ' + HS + '; ' + def('CSP_REST') + '; ' + def('CSP_TT') + '; report-uri /r', TTP = def('CSP_TT'), reps = [];
 const BOOT = '<head><script type="application/json" id="rudolfd-boot">{"token":"t","base":"","boot":"uefi","media":"disk","live":0,"recovery":0,"engine":"chromium"}</script>';
 const R = []; const ok = (n, c, d) => { R.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d !== undefined && !c ? ' - ' + String(typeof d == 'string' ? d : JSON.stringify(d)).slice(0, 600) : '')) };
 let INFO = {ok: true, state: 'none', bytes: 3 * 2 ** 30, need: (3 * 2 ** 30) + (64 * 2 ** 20), free: 40 * 2 ** 30}; const asked = [];
@@ -19,7 +19,7 @@ const api = (a, qs, m) => {
 const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); const u = decodeURIComponent(u0);
   let body = ''; q.on('data', d => body += d); q.on('end', () => {
     if (u == '/r') { try { reps.push(JSON.parse(body)['csp-report']) } catch (e) {} s.writeHead(204); return s.end() }
-    if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html', 'content-security-policy': POL, 'content-security-policy-report-only': TTP + '; report-uri /r'}); return s.end(PAGE.replace('<head>', BOOT)) }
+    if (u == '/' || u == '/index.html') { s.writeHead(200, {'content-type': 'text/html', 'content-security-policy': POL}); return s.end(PAGE.replace('<head>', BOOT)) }
     if (u.startsWith('/a/')) { const f = path.join(WWW, u); if (fs.existsSync(f)) { s.writeHead(200); return s.end(fs.readFileSync(f)) } }
     if (u.startsWith('/api/')) { if (u == '/api/events/wait') return setTimeout(() => { s.writeHead(200); s.end('{"ok":true,"events":""}') }, 20000);
       const [st, j] = api(u.slice(5), qs || '', q.method); s.writeHead(st, {'content-type': 'application/json'}); return s.end(JSON.stringify(j)) }
@@ -94,9 +94,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('23. native Settings says the same words in its row (settings_usr.c rekey_row)', words.length == 5 && words.every(w => nat.includes('"' + w + '"')) && /p_r2\("File key"\)/.test(nat) && nat.includes('"Make a new file key…"') && nat.includes('ask("storgo rekey")'), words);
   ok('24. the native shell opens "storgo rekey" (native_open_page\'s list) and signs out for a page of one action ("pwr" "logout")', /!strcmp\(x, "logout"\)\) power\(x\)/.test(sh) && /"fpother", "rekey", /.test(sh));
   // (the desktop's own places are all converted since #1315, so none is left to show that reporting works: one made here on purpose)
-  await q("document.createElement('div').innerHTML='<i>tt-canary</i>';1");
+  const can = await q("(()=>{try{document.createElement('div').innerHTML='<i>tt-canary</i>';return 'went in'}catch(e){return 'refused'}})()");
   await wait(1500); const tt = reps.filter(r => /trusted-types/.test(r['effective-directive'] || r['violated-directive'] || '')), mine = tt.filter(r => /File key|rkt|rks|rkdlg|Make a new/.test(r['script-sample'] || ''));
-  ok('25. Trusted Types reported (CSP_TT): a plain string written into the page is reported, the row\'s and the dialog\'s never', TTP && tt.some(r => /tt-canary/.test(r['script-sample'] || '')) && !mine.length, [TTP, tt.length, mine.map(r => r['script-sample'])]);
+  ok('25. Trusted Types enforced (CSP_TT): a plain string written into the page is refused and reported, the row\'s and the dialog\'s never', TTP && can == 'refused' && tt.some(r => /tt-canary/.test(r['script-sample'] || '')) && !mine.length, [TTP, tt.length, mine.map(r => r['script-sample'])]);
   ok('26. no page errors', !errs.length, errs);
   await b.close(); srv.close();
   console.log(`${R.filter(x => x).length}/${R.length} passed`); process.exit(R.every(x => x) ? 0 : 1);

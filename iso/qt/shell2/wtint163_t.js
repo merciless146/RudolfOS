@@ -60,7 +60,7 @@ const SHOT = process.argv[3], FIXT = JSON.parse(fs.readFileSync(FIX, 'utf8'));
   ok('11. ticked: the page takes the tint at once (html.wtint), and a window\'s frame and body are the theme\'s colours', await q("document.documentElement.classList.contains('wtint')") && hex(await bg('.win')) == base && hex(await bg('.win .body')) == body, [hex(await bg('.win')), base, hex(await bg('.win .body')), body]);
   ok('12. ...and its edge is the tint\'s too', hex(await q("(()=>{const w=document.querySelector('.win');return getComputedStyle(w).borderTopColor})()")) == bd, [hex(await q("(()=>{const w=document.querySelector('.win');return getComputedStyle(w).borderTopColor})()")), bd]);
   // a dialog
-  await q("(()=>{const o=document.createElement('div');o.className='rmodal';o.innerHTML=\"<div class='rmbox' role='alertdialog'><h3>A dialog</h3><p>Its box is tinted too.</p><div class='rmrow'><button class='ok pri'>OK</button></div></div>\";document.body.appendChild(o);return 1})()"); await wait(300);
+  await q("(()=>{const o=document.createElement('div');o.className='rmodal';o.innerHTML=ttUi`<div class='rmbox' role='alertdialog'><h3>A dialog</h3><p>Its box is tinted too.</p><div class='rmrow'><button class='ok pri'>OK</button></div></div>`;document.body.appendChild(o);return 1})()"); await wait(300);
   ok('13. dialogs (.rmbox) take it', hex(await bg('.rmbox')) == base, [hex(await bg('.rmbox')), base]);
   await q("(()=>{const o=document.querySelector('.rmodal');o&&o.remove();return 1})()");
   // what a person looks at keeps its paper
