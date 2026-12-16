@@ -55,7 +55,9 @@ jobs:
       - name: "trspd164_t.js: Native's lengths at each speed, the page's for every kind and measured; none with Reduce motion or None"
         run: mkdir -p out/n && NODE_PATH=$PWD/node_modules SAME_SCRIPT=trspd164_t.js SAME_PORT=8749 SAME_DSP=:95 sh iso/qt/native/same_t.sh $PWD/out/n
       - name: "settings_t.sh trspd-checklist: Native Settings' row against the page's, its preview, the shell following it"
-        run: mkdir -p out/s && NODE_PATH=$PWD/node_modules SET_PORT=8693 SET_DSP=:93 sh iso/qt/native/settings_t.sh $PWD/out/s trspd-checklist
+        run: |
+          (cd iso && . systools/hardflags.sh && RUI_WERROR=1 sh sys/ui/build.sh $RUNNER_TEMP/ui $RUNNER_TEMP/rudolf-settings settings $HARD)
+          mkdir -p out/s && NODE_PATH=$PWD/node_modules SET_PORT=8693 SET_DSP=:93 sh iso/qt/native/settings_t.sh $PWD/out/s trspd-checklist $RUNNER_TEMP/rudolf-settings
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: trspd164-native, retention-days: 7, path: out}
