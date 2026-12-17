@@ -45,9 +45,9 @@ async function bringStep(k){if(!RD||!k||!k.name)return true;const disk=k.name;
   <pre class='jl brl' hidden style='max-height:150px;overflow:auto;font-size:11px;white-space:pre-wrap;word-break:break-word'></pre>
   <div class='rmrow brr'><button class='brx'>Cancel</button><button class='pri brgo' disabled>Next</button></div></div>`;
   document.body.appendChild(o);const q=s=>o.querySelector(s),msg=t=>{q('.brm').textContent=t};
-  let busy=false,R=null,mode='keep',name='',cont=false,ended=false;
+  let busy=false,stop=false,R=null,mode='keep',name='',cont=false,ended=false;
   const end=v=>{if(ended)return;ended=true;o.remove();if(!v)rdPost('bring/close?disk='+encodeURIComponent(disk)).catch(()=>{});res(v)};
-  q('.brx').onclick=()=>{if(busy){rdPost('bring/cancel').catch(()=>{});q('.brx').disabled=true;msg('Stopping… nothing is erased.');return}end(false)};
+  q('.brx').onclick=()=>{if(busy){stop=true;rdPost('bring/cancel').catch(()=>{});q('.brx').disabled=true;msg('Stopping… nothing is erased.');return}end(false)};
   o.addEventListener('keydown',e=>{if(e.key=='Escape'&&!busy)end(false)});
   const go=q('.brgo');
   const sel=()=>[...o.querySelectorAll('.brf:checked')].map(c=>({id:c.dataset.id,k:c.dataset.k,b:+c.dataset.b}));
@@ -95,16 +95,20 @@ async function bringStep(k){if(!RD||!k||!k.name)return true;const disk=k.name;
    go.onclick=mode=='keep'?copy:erase}
   async function erase(){go.disabled=true;try{await rdPost(`bring/decide?disk=${encodeURIComponent(disk)}&what=erase`);end(true)}catch(e){msg(e.message);go.disabled=false}}
   /* 3. the copy */
-  async function copy(){const s=sel(),t=(BR.tg||[])[+q('.brto').value];if(!s.length||!t)return;
+  async function copy(){const s=sel(),t=(BR.tg||[])[+q('.brto').value];if(!s.length||!t)return;stop=false;
    BR.lastSel=new Set(s.map(x=>x.id+'|'+x.k));busy=true;go.disabled=true;o.querySelectorAll('.brs input,.brs button,.brch input,.brch select,.brch button').forEach(x=>x.disabled=true);
    const pg=q('.brpg'),pre=q('.brl');pg.hidden=false;pre.hidden=false;q('.brx').textContent='Stop';
    const tbw=typeof tbpOwner=='function'?tbpOwner():null,tbp=v=>{if(tbw&&typeof winProgress=='function')winProgress(tbw,v,'bring')};tbp('busy');
    let j;
+   /* (Stop before the copy has started, while the drive is opened or the request is on its way: rudolfd has nothing to cancel yet, so it is
+      remembered here: the copy not started, or cancelled as soon as it is) */
    try{if(!t.mount){await rdPost('mount?dev='+encodeURIComponent(t.dev));t.mount='/media/'+t.dev}
+    if(stop)throw Object.assign(new Error('Cancelled: no file was copied.'),{stopped:1});
     msg('Copying… leave the drive plugged in. Nothing is erased until every file is copied and checked.');
     await rd('bring/copy',{method:'POST',body:`${disk} continue=${cont?1:0}\n${t.mount}/${BR_TOP}/${name}\n`+s.map(x=>x.id+'\t'+x.k).join('\n')+'\n'});
+    if(stop)rdPost('bring/cancel').catch(()=>{});
     j=await brJob('bring-copy',log=>{const p=brProg(log);if(p){const [dn,tn,db,tb]=p;q('.brbar').value=tb?Math.round(db/tb*1000):dn/Math.max(1,tn)*1000;tbp(tb?db/tb*100:dn/Math.max(1,tn)*100);q('.brpt').textContent=`${dn.toLocaleString()} of ${tn.toLocaleString()} files · ${brB(db)} of ${brB(tb)}`}pre.textContent=brText(log);pre.scrollTop=pre.scrollHeight})}
-   catch(e){j={status:-2,log:e.message}}
+   catch(e){j={status:e.stopped?130:-2,log:e.message}}
    busy=false;tbp(null);q('.brx').disabled=false;q('.brx').textContent='Cancel';
    const st=j.status,eject=()=>{if(!t.removable)return;const b=brEl('button','brej','⏏ Safely remove '+t.label.split(' (')[0]);b.onclick=async()=>{try{await rdPost('umount?dev='+encodeURIComponent(t.dev));b.disabled=true;b.textContent='It can be unplugged now'}catch(e){msg(e.message)}};q('.brr').prepend(b)};
    if(st==0){cont=false;msg('Copied and checked: every file was read back from the drive and matches. Keep the drive until your files are in Rudolf OS (it offers to bring them in after you sign in).');try{sfx('notify')}catch(e){}

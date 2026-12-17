@@ -40,6 +40,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
     if (u.startsWith('/api/')) { const a = u.slice(5); M.calls.push(q.method + ' ' + a + (qs ? '?' + qs : ''));
       if (a == 'events/wait') return setTimeout(() => J({ok: true, events: []}), 20000);
       if (a == 'desktop/session') return M.session ? J(M.session) : J({ok: false, error: 'no native session'}, 404);
+      if (a == 'mount' && M.lagMount) return setTimeout(() => J({ok: true, message: 'mounted'}), 900);
       if (a == 'disks') return J(DISKS);
       if (/^sys\//.test(a)) return J({ok: false, error: 'not in this test'}, 404);
       if (a == 'info') return J({ok: true, live: true, media: 'usb', boot: 'uefi', recovery: false, bootSecure: 1});
@@ -48,7 +49,7 @@ const srv = http.createServer((q, s) => { const [u0, qs] = q.url.split('?'); con
       if (a == 'bring/result') return J(M.result);
       if (a == 'bring/unlock') { M.bodies.push('KEY ' + body); if (body != KEY) return J({ok: false, error: 'That key does not open it.'}, 403);
         M.result = Object.assign({}, M.result, {locked: M.result.locked.filter(x => x.kind != 'bitlocker')}); return J({ok: true, message: 'opened (read-only)'}) }
-      if (a == 'bring/copy') { M.cancel = 0; M.bodies.push(body); M.job = {name: 'bring-copy', n: M.slow ? -40 : 0}; return J({ok: true, message: 'copying'}) }
+      if (a == 'bring/copy') { const go = () => { M.cancel = 0; M.bodies.push(body); M.job = {name: 'bring-copy', n: M.slow ? -40 : 0}; J({ok: true, message: 'copying'}) }; return M.lagCopy ? setTimeout(go, 900) : go() }
       if (a == 'bring/cancel') { M.cancel = 1; return J({ok: true, message: 'stopping'}) }
       if (a == 'bring/found') return J(M.found);
       if (a == 'bring/import') { M.job = {name: 'bring-import', n: 0}; return J({ok: true, message: 'bringing in'}) }
@@ -107,6 +108,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(`${tag} 12. Stop: bring/cancel, "Nothing was erased", the choice offered again`, d && M.calls.includes('POST bring/cancel') && /Stopped\. Nothing was erased: the disk is as it was/.test(d.msg) && d.go == 'Copy and check', d);
     await click(pg, '.brx');
     ok(`${tag} 13. ...Cancel: the installation does not go on, the old disk closed`, await brv(pg, false) && M.calls.some(c => /^POST bring\/close\?disk=nvme0n1/.test(c)));
+    // Stop before the copy has started: while the drive is opened (no copy at all), and while the request for it is on its way
+    for (const lag of ['lagMount', 'lagCopy']) {
+      reset(); M.slow = 1; M[lag] = 1; await start(pg); await until(pg, d => d.opts.length > 1); await click(pg, '.brgo'); await until(pg, d => d.btn.includes('Stop'));
+      if (lag == 'lagCopy') { const t = Date.now() + 5000; while (!M.calls.includes('POST bring/copy') && Date.now() < t) await wait(50) }
+      await click(pg, '.brx'); d = await until(pg, d => /Nothing was erased/.test(d.msg)); M.slow = 0; M[lag] = 0;
+      ok(`${tag} 13b. Stop ${lag == 'lagMount' ? 'while the drive is still being opened: no copy is started' : 'while the copy is being asked for: cancelled as soon as it runs'}`, d && /^Stopped\. Nothing was erased/.test(d.msg) && d.btn.includes('Cancel') && (lag == 'lagCopy' ? M.bodies.length == 1 : !M.bodies.length), d);
+      await click(pg, '.brx'); await brv(pg, false);
+    }
     // a drive that fills up, then the next one: the same folder and the same selection
     reset(); M.copyEnd = 28; await start(pg); await until(pg, d => d.opts.length > 1); await click(pg, '.brgo'); d = await until(pg, d => /drive is full/.test(d.msg));
     const b1 = M.bodies[0] || '';

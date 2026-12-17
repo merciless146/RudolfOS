@@ -43,7 +43,7 @@ gcc -O2 -static -o $R/usr/bin/rudolf-gptadd $SYS/rudolf-gptadd.c && gcc -O2 -sta
 cp "$BB" $R/bin/busybox
 for a in mount umount mkdir cat echo grep sed awk tr cut head tail ls rm cp sync poweroff insmod sleep printf wc test seq dd blockdev df stat od sha256sum \
 	mdev basename date cmp find chown chmod env cpio readlink touch mv tee id ln uname true false expr dirname sort uniq xargs \
-	mkdosfs diff du timeout losetup; do ln -sf busybox $R/bin/$a; done
+	mkdosfs diff du timeout losetup mktemp; do ln -sf busybox $R/bin/$a; done
 printf '#!/bin/sh\nexec busybox mkdosfs "$@"\n' > $R/sbin/mkfs.vfat; chmod 755 $R/sbin/mkfs.vfat   # (BusyBox's, as mkfs.vfat)
 # (util-linux's blkid and mountpoint, as the base layer has them: BusyBox here may be built without them)
 for p in $(command -v cryptsetup) $(command -v mke2fs) $(command -v tune2fs) $(command -v resize2fs) $(command -v dash) $(command -v blkid) $(command -v mountpoint) $R/usr/lib/rudolf/root/drives-home; do
