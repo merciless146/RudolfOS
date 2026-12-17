@@ -138,6 +138,13 @@ elif grep -q . "$G/cgroup.procs" 2>/dev/null; then pass desktop-guard "only the 
 else skip desktop-guard "no desktop running"; fi
 YS=$(rd1 "$PROC/sys/kernel/yama/ptrace_scope")
 case "$YS" in 1|2|3) pass ptrace "programs cannot read each other's memory (Yama $YS)";; '') fail ptrace "this kernel has no Yama: a program can read the browser's memory";; *) fail ptrace "Yama is off (ptrace_scope 0)";; esac
+# 1.6.4 (the review of #1330): the kernel's guards against link tricks in shared folders, set by rudolf-init: an account cannot
+# hard-link another's file, nor have a program follow its link or write into its file in a shared folder such as /tmp
+LGOFF=""; for g in protected_hardlinks protected_symlinks protected_fifos protected_regular; do
+	v=$(rd1 "$PROC/sys/fs/$g"); case "$v" in [1-9]) ;; *) LGOFF="$LGOFF fs.$g=${v:-none}";; esac
+done
+if [ -z "$LGOFF" ]; then pass link-guards "links and files in shared folders cannot be used against another account"
+else fail link-guards "off:$LGOFF (rudolf-init sets them at start; restart, or see /run/rudolf/repairs)"; fi
 # 1.5.9 (plan 15.5): nothing listens that the list of listeners (/usr/share/rudolf/listeners) does not name: TCP ports
 # being listened on (/proc/net/tcp, tcp6: state 0A) and Unix sockets accepting connections (/proc/net/unix: flags
 # 00010000), each matched against the list's places (* any name, @ abstract)

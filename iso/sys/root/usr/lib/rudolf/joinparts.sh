@@ -14,26 +14,27 @@ case "$IMG" in *..*) echo "Bad file name."; exit 2;; esac
 LIST=$(ls "$D" 2>/dev/null | awk -v b="$B" 'BEGIN{b=tolower(b)} {n=tolower($0); if (substr(n,1,length(b)+5)==b".part" && substr(n,length(b)+6) ~ /^[0-9][0-9]$/) print substr(n,length(b)+6) " " $0}' | sort -n)
 [ -n "$LIST" ] || { echo "No parts of $B were found in Downloads."; exit 3; }
 N=0; FIRST=0; TOTAL=0
-echo "$LIST" > /tmp/joinparts.$$
+L=$(mktemp) || exit 1   # (1.6.4: never a name another account can guess in /tmp)
+echo "$LIST" > "$L"
 while read -r num name; do
 	want=$(printf '%02d' $N)
-	[ "$num" = "$want" ] || { echo "Part $want of $B is missing: download it again (the parts are $B.part00, part01, ...)."; rm -f /tmp/joinparts.$$; exit 4; }
+	[ "$num" = "$want" ] || { echo "Part $want of $B is missing: download it again (the parts are $B.part00, part01, ...)."; rm -f "$L"; exit 4; }
 	sz=$(stat -c %s "$D/$name")
 	[ $N = 0 ] && FIRST=$sz
 	TOTAL=$((TOTAL + sz)); N=$((N + 1))
-done < /tmp/joinparts.$$
+done < "$L"
 # every part but the last has the first one's size: a shorter one did not finish downloading
 LAST=$(printf '%02d' $((N - 1)))
 while read -r num name; do
 	[ "$num" = "$LAST" ] && break
-	[ "$(stat -c %s "$D/$name")" = "$FIRST" ] || { echo "Part $num ($name) is shorter than the others: download it again."; rm -f /tmp/joinparts.$$; exit 5; }
-done < /tmp/joinparts.$$
+	[ "$(stat -c %s "$D/$name")" = "$FIRST" ] || { echo "Part $num ($name) is shorter than the others: download it again."; rm -f "$L"; exit 5; }
+done < "$L"
 FREE=$(df -Pk "$D" | awk 'NR==2 {print $4}')
-[ $((TOTAL / 1024 + 65536)) -lt "$FREE" ] || { echo "Not enough room in Downloads to join the parts: $((TOTAL / 1048576)) MiB are needed."; rm -f /tmp/joinparts.$$; exit 6; }
+[ $((TOTAL / 1024 + 65536)) -lt "$FREE" ] || { echo "Not enough room in Downloads to join the parts: $((TOTAL / 1048576)) MiB are needed."; rm -f "$L"; exit 6; }
 echo "Joining $N parts of $B ($((TOTAL / 1048576)) MiB) ..."
 rm -f "$IMG.joining"
-while read -r num name; do cat "$D/$name" >> "$IMG.joining" || { echo "Part $num could not be read."; rm -f "$IMG.joining" /tmp/joinparts.$$; exit 7; }; done < /tmp/joinparts.$$
-rm -f /tmp/joinparts.$$
+while read -r num name; do cat "$D/$name" >> "$IMG.joining" || { echo "Part $num could not be read."; rm -f "$IMG.joining" "$L"; exit 7; }; done < "$L"
+rm -f "$L"
 if [ -n "$RUDOLF_IMG_SHA" ]; then
 	H=$(sha256sum "$IMG.joining" | cut -c1-64)
 	[ "$H" = "$RUDOLF_IMG_SHA" ] || { echo "The joined image does not match its .sha256: one of the parts is damaged. Download the parts again."; rm -f "$IMG.joining"; exit 8; }

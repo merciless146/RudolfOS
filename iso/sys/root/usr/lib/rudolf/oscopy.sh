@@ -187,9 +187,10 @@ os_bootimg() {
 os_ownimg() {
 	_osd=$1; [ "$(os_running_bootonly)" = 1 ] || os_sys_good "$_osd" || return 1
 	_g=$(sed -n 's/^good=//p' "$_osd/system/state" 2>/dev/null || true)
-	_r=0; _b=$(set +e; os_bootimg "$_osd" "$2" "$3" "$_g" 2>/tmp/os_ownimg.err) || _r=$?
+	_oe=$(mktemp) || return 2   # (1.6.4: never a fixed name in /tmp: another account could have put a link there)
+	_r=0; _b=$(set +e; os_bootimg "$_osd" "$2" "$3" "$_g" 2>"$_oe") || _r=$?
 	[ $_r = 1 ] && return 1
-	[ $_r = 0 ] && [ -s "$_b" ] || { echo "the start-up files of the system copied could not be had ($(tail -1 /tmp/os_ownimg.err 2>/dev/null))" >&2; return 2; }
+	[ $_r = 0 ] && [ -s "$_b" ] || { echo "the start-up files of the system copied could not be had ($(tail -1 "$_oe" 2>/dev/null))" >&2; rm -f "$_oe"; return 2; }; rm -f "$_oe"
 	_why=$(${RUDOLF_BOOTFILES_SH:-/usr/lib/rudolf/bootfiles.sh} verify "$_b" 2>&1) || { echo "the start-up files of the system copied were refused ($(echo "$_why" | tail -1))" >&2; return 2; }
 	echo "$_b"
 }
@@ -204,9 +205,10 @@ os_ownimg() {
 os_bootfor() {
 	_k=$1; _d=$2; _g=$(sed -n 's/^good=//p' "$_d/os/system/state" 2>/dev/null || true)
 	case "$_g" in a|b) ;; *) return 0;; esac
-	_r=0; _b=$(set +e; os_bootimg "$_d/os" "${RUDOLF_MEDIA:-/live/media}" "${RUDOLF_BOOTIMG:-/persist/os/bootimg}" "$_g" 2>/tmp/os_bootfor.err) || _r=$?   # (set -e)
-	[ $_r = 1 ] && return 0
-	if [ $_r != 0 ]; then echo "Warning: the start-up files of the system copied could not be had ($(tail -1 /tmp/os_bootfor.err 2>/dev/null)): the new drive starts it by handing over from its older start-up files, as before. Once it runs, Settings > Update and recovery > Put back the official start-up files gives it its own."; return 3; fi
+	_oe=$(mktemp) || return 2   # (1.6.4: never a fixed name in /tmp: another account could have put a link there)
+	_r=0; _b=$(set +e; os_bootimg "$_d/os" "${RUDOLF_MEDIA:-/live/media}" "${RUDOLF_BOOTIMG:-/persist/os/bootimg}" "$_g" 2>"$_oe") || _r=$?   # (set -e)
+	_m=$(tail -1 "$_oe" 2>/dev/null); rm -f "$_oe"; [ $_r = 1 ] && return 0
+	if [ $_r != 0 ]; then echo "Warning: the start-up files of the system copied could not be had ($_m): the new drive starts it by handing over from its older start-up files, as before. Once it runs, Settings > Update and recovery > Put back the official start-up files gives it its own."; return 3; fi
 	echo "Giving the new drive the start-up files of the system copied onto it (release $(sed -n 's/^serial //p' "$_d/os/system/$_g/RELEASE" 2>/dev/null)), so it starts with no handover ..."
 	_t=$(mktemp -d); if BF_NOHEALTH=1 BF_KEEP=$_t/keep ${RUDOLF_BOOTFILES:-/usr/lib/rudolf/bootfiles.sh files} "$_b" "$_k" > $_t/log 2>&1; then echo "Its start-up files are the system's own."
 	else echo "Warning: the new drive's start-up files could not be made the system's own ($(tail -1 $_t/log)): it starts it by handing over, as before."; rm -rf "$_t"; return 3; fi

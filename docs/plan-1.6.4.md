@@ -2617,6 +2617,16 @@ Each a short item: what the owner saw, what was missing, what changed, its statu
    **Status (2026-12-15): built** (PR #1323, branch `speed164`; `.github/workflows/trspd164-check.yml`:
    iso/qt/shell2/trspd164_t.js 21/21 in Chromium, iso/qt/webkit/trspd164_ci.py 17/17 on Lite, iso/qt/native/trspd164_t.js
    9/9 and settings_t.sh trspd-checklist 6/6 on Native against Chromium). Waiting: the owner's merge and checklist.
+4. **The kernel's link guards, and root's names in /tmp (Claude; the review of #1330, 2026-12-17).** Rudolf OS had never set
+   `fs.protected_hardlinks`, `protected_symlinks`, `protected_fifos` and `protected_regular` (no systemd here; the kernel leaves them
+   off), so any account could hard-link a file it does not own, and root could follow an account's link, or write into its file,
+   in a shared folder such as /tmp. Several of root's scripts wrote to fixed or guessable names there (`install.sh`'s and
+   `oscopy.sh`'s error files, `joinparts.sh`'s list, `bootfiles.sh`'s whole working folder, `/tmp/bootfiles.<pid>`, whose list of
+   files to copy another account could have filled in). Now `rudolf-init` sets all four to 1 before anything starts (a refusal said in
+   System health); the self-test fails if one is off; those scripts use `mktemp` names. Beside it, `fs/perm` (#1330) finds a group by
+   its name, never as its user's number. **Status (2026-12-17): built** (branch `linkguard164`; linkguard164_t.sh 8/8, selftest_t.sh
+   39/39, fsperm164_t.sh 27/27 with 17b, which the old code fails). Checked on the next beta: System health › Run the self-test, its
+   `link-guards` line.
 
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what

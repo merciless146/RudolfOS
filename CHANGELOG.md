@@ -14,6 +14,12 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- Security: **the kernel's guards against link tricks are on** (a review of Part 20 item 3). Rudolf OS had never turned on
+  `fs.protected_hardlinks`, `protected_symlinks`, `protected_fifos` and `protected_regular`, which most systems set at start, so
+  one account could hard-link another's file, or leave a link in /tmp for a root script to follow. rudolf-init now sets them
+  before anything starts, and the self-test's `link-guards` line says if one is off. Root's scripts that wrote to fixed names
+  in /tmp (installing, copying the system to a drive, joining a downloaded image, the start-up files) use names of their own.
+  And File Explorer's permissions find a group by its name.
 - **A file's permissions, in rudolfd (Part 20, item 3; File Explorer's Properties uses it next).** A new request, `fs/perm`, says
   who owns a file or folder, its group, and what the owner, the group and everyone may do with it, and changes them: the
   account's own files as its own Linux user, anything else only after an administrator's name and password, checked by rudolfd

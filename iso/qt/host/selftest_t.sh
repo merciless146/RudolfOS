@@ -32,6 +32,7 @@ mkdir -p $W/flatpak/app/com.valvesoftware.Steam $W/flatpak/app/com.discordapp.Di
 printf '0x1\t0\tsteam\tsteamwebhelper\t0\tSteam\n0x2\t0\tsteam_app_945360\tsteam_app_945360\t1\tAmong Us\n' > $ST_RUN/windows
 echo 'MemTotal:        3145728 kB' > $ST_PROC/meminfo
 mkdir -p $ST_PROC/sys/kernel/yama; echo 1 > $ST_PROC/sys/kernel/yama/ptrace_scope   # (1.5.9: Yama on, as the kernel is built)
+mkdir -p $ST_PROC/sys/fs; for g in protected_hardlinks protected_symlinks protected_fifos protected_regular; do echo 1 > $ST_PROC/sys/fs/$g; done   # (1.6.4: as rudolf-init sets them)
 find $W -newer $W/sys -type f 2>/dev/null | sort > $W/before; sleep 1
 OUT=$(sh $S); RC=$?
 ok "1. everything as it should be: no failure, exit 0" "$([ $RC = 0 ] && ! echo "$OUT" | grep -q ^FAIL && echo 1)" "$OUT"
@@ -127,4 +128,9 @@ rm -f $ST_RUN/vagst
 mkdir -p $ST_SYS/class/drm/card1/device; ln -s $G/drv/i915 $ST_SYS/class/drm/card1/device/driver
 OUT=$(ST_LIBDIR=$G/lib ST_VKD=$G/icd sh $S); ok "28. a second card (Intel, i915) without its drivers: the failure names that card" "$(has 'FAIL gpu - card: amdgpu i915; no Vulkan driver for i915 (intel_icd) no video decoder for i915 (iHD_drv_video.so)' && echo 1)" "$OUT"
 rm -rf $ST_SYS/class/drm $ST_RUN/vafeat; echo soft > $ST_RUN/display-mode
+# 1.6.4 (the review of #1330): the link guards: on as rudolf-init sets them (case 2's run), a failure naming each one off
+OUT=$(sh $S); ok "29. the link guards on: pass" "$(has 'PASS link-guards' && echo 1)" "$OUT"
+echo 0 > $ST_PROC/sys/fs/protected_symlinks; rm -f $ST_PROC/sys/fs/protected_regular
+OUT=$(sh $S); ok "30. one off and one the kernel lacks: the failure names both" "$(has 'FAIL link-guards - off: fs.protected_symlinks=0 fs.protected_regular=none' && echo 1)" "$OUT"
+echo 1 > $ST_PROC/sys/fs/protected_symlinks; echo 1 > $ST_PROC/sys/fs/protected_regular
 echo "$NP/$((NP+NF)) passed"; [ $NF = 0 ]

@@ -28,7 +28,7 @@
  * for the owner, the group and everyone: no set-user, set-group or sticky bit can be given; a folder keeps those it has, a changed
  * file loses them. The owner and the group: an account of this computer or the desktop's own user, never root or a device group. */
 #include <sys/vfs.h>
-typedef struct { unsigned uid; char user[32], acct[80]; } fsp_who_t;
+typedef struct { unsigned uid, gid; char user[32], acct[80]; } fsp_who_t;   /* (gid: its own group's, looked up by name; -1: none) */
 static fsp_who_t fsp_W[AU_MAX + 1]; static int fsp_nW;   /* (the users a file may be given to: the accounts' and the desktop's) */
 static fsu_di_t fsp_F[FSU_MAXR]; static int fsp_nF;       /* (the folders Rudolf OS sets up, by device and inode) */
 enum { FSP_OWN = 0, FSP_ADMIN = 1, FSP_NO = 2 };
@@ -45,11 +45,14 @@ static void fsp_setup(void)
 	memset(w, 0, sizeof *w); w->uid = pw ? pw->pw_uid : (unsigned)home_uid; snprintf(w->user, sizeof w->user, "rudolf");
 	if (au_on) {
 		static au_ent e[AU_MAX]; int n = au_read(e, AU_MAX);
-		for (int i = 0; i < n; i++) { if (e[i].retired) continue; w = &fsp_W[fsp_nW++]; w->uid = e[i].uid; au_name(w->uid, w->user, sizeof w->user); snprintf(w->acct, sizeof w->acct, "%.79s", e[i].id); }
+		for (int i = 0; i < n; i++) { if (e[i].retired) continue; w = &fsp_W[fsp_nW++]; memset(w, 0, sizeof *w); w->uid = e[i].uid; au_name(w->uid, w->user, sizeof w->user); snprintf(w->acct, sizeof w->acct, "%.79s", e[i].id); }
 	}
+	/* (1.6.4, the review of #1330: each one's group by its name, never taken to be its user's number) */
+	for (int i = 0; i < fsp_nW; i++) { struct group *gr = getgrnam(fsp_W[i].user); fsp_W[i].gid = gr ? (unsigned)gr->gr_gid : (unsigned)-1; }
 	for (int i = 0; i < fsu.nr; i++) if (fsu.r[i].lvl == FSU_RW && !fsu_under(fsu.r[i].p, SHARES_DIR)) fsu_di_add(fsp_F, &fsp_nF, FSU_MAXR, fsu.r[i].p);
 }
 static const fsp_who_t *fsp_uid(unsigned uid) { for (int i = 0; i < fsp_nW; i++) if (fsp_W[i].uid == uid) return &fsp_W[i]; return NULL; }
+static const fsp_who_t *fsp_gid(unsigned gid) { for (int i = 0; gid != (unsigned)-1 && i < fsp_nW; i++) if (fsp_W[i].gid == gid) return &fsp_W[i]; return NULL; }
 static const fsp_who_t *fsp_user(const char *n) { for (int i = 0; n && i < fsp_nW; i++) if (!strcmp(fsp_W[i].user, n)) return &fsp_W[i]; return NULL; }
 static int fsp_in_group(gid_t g) { if (g == fsu.gid) return 1; for (int i = 0; i < fsu.ng; i++) if (fsu.g[i] == g) return 1; return 0; }
 
@@ -104,7 +107,7 @@ static void fsp_reply(struct req *r, const char *path, const fsp_t *f)
 		w = fsp_uid(s->st_uid); pw = w ? NULL : getpwuid(s->st_uid); sjson(&o, w ? w->user : pw ? pw->pw_name : "");
 		sadd(&o, ",\"account\":"); sjson(&o, w ? w->acct : "");
 		sadd(&o, "},\"group\":{\"gid\":%u,\"group\":", (unsigned)s->st_gid);
-		w = fsp_uid(s->st_gid); gr = w ? NULL : getgrgid(s->st_gid); sjson(&o, w ? w->user : gr ? gr->gr_name : "");
+		w = fsp_gid(s->st_gid); gr = w ? NULL : getgrgid(s->st_gid); sjson(&o, w ? w->user : gr ? gr->gr_name : "");
 		sadd(&o, ",\"account\":"); sjson(&o, w ? w->acct : "");
 		/* (asked of the kernel, as the account's user: what it may do, whichever of the three it goes by) */
 		sadd(&o, "},\"mine\":%s,\"you\":{\"read\":%s,\"write\":%s,\"run\":%s}", s->st_uid == fsu.uid ? "true" : "false",
@@ -114,9 +117,10 @@ static void fsp_reply(struct req *r, const char *path, const fsp_t *f)
 	if (f->why) { sadd(&o, ",\"why\":"); sjson(&o, f->why); }
 	if (f->change != FSP_NO) for (int k = 0; k < 2; k++) {
 		sadd(&o, k ? "],\"groups\":[" : ",\"owners\":[");
-		for (int i = 0; i < fsp_nW; i++) {
-			sadd(&o, "%s{\"%s\":", i ? "," : "", k ? "group" : "user"); sjson(&o, fsp_W[i].user); sadd(&o, ",\"account\":"); sjson(&o, fsp_W[i].acct);
-			if (k) sadd(&o, ",\"own\":%s", f->change == FSP_OWN && fsp_in_group(fsp_W[i].uid) ? "true" : "false");
+		for (int i = 0, n = 0; i < fsp_nW; i++) {
+			if (k && fsp_W[i].gid == (unsigned)-1) continue;   /* (no group of that name: not offered) */
+			sadd(&o, "%s{\"%s\":", n++ ? "," : "", k ? "group" : "user"); sjson(&o, fsp_W[i].user); sadd(&o, ",\"account\":"); sjson(&o, fsp_W[i].acct);
+			if (k) sadd(&o, ",\"own\":%s", f->change == FSP_OWN && fsp_in_group(fsp_W[i].gid) ? "true" : "false");
 			sadd(&o, "}");
 		}
 		if (k) sadd(&o, "]");
@@ -137,7 +141,7 @@ static const char *fsp_want(struct req *r, fsp_want_t *w)
 		else { w->has_mode = 1; w->mode = (mode_t)strtol(d, NULL, 8); }
 	}
 	if (!e && o) { if (!(x = fsp_user(o))) e = "owner: an account of this computer"; else { w->has_uid = 1; w->uid = x->uid; } }
-	if (!e && g) { if (!(x = fsp_user(g))) e = "group: an account of this computer, or rudolf (every account)"; else { w->has_gid = 1; w->gid = x->uid; } }   /* (each user's own group has its number: au_install) */
+	if (!e && g) { if (!(x = fsp_user(g)) || x->gid == (unsigned)-1) e = "group: an account of this computer, or rudolf (every account)"; else { w->has_gid = 1; w->gid = x->gid; } }   /* (1.6.4: its group by name, as fsp_setup found it) */
 	if (!e && !m && !o && !g) e = "a body {\"mode\",\"group\",\"owner\"}: one of them or more";
 	free(m); free(o); free(g); return e;
 }

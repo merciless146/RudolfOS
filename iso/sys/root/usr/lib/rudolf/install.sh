@@ -81,11 +81,12 @@ if [ -z "$MKSTICK" ]; then
 	power_ok || { echo "Connect the computer to power first (or charge it above 50 %): installing takes several minutes, and its start-up files must not be cut off half written. Nothing was changed."; exit 14; }
 fi
 if [ -z "$MKSTICK" ] && [ -z "$2" ]; then
-	_r=0; _b=$(os_ownimg "${RUDOLF_OSD:-/persist/os}" "${RUDOLF_MEDIA:-/live/media}" "${RUDOLF_BOOTIMG:-/persist/os/bootimg}" 2>/tmp/install-ownimg.err) || _r=$?
+	_ie=$(mktemp) || exit 1   # (1.6.4: a name of its own, never a fixed one in /tmp, where another account could have put a link)
+	_r=0; _b=$(os_ownimg "${RUDOLF_OSD:-/persist/os}" "${RUDOLF_MEDIA:-/live/media}" "${RUDOLF_BOOTIMG:-/persist/os/bootimg}" 2>"$_ie") || _r=$?
 	case $_r in
 	0) SRC=$_b; OWNIMG=1; echo "The new drive gets the start-up files of the system it will run (its own boot image, $(basename "$_b")), in place of this drive's older ones.";;
-	2) WARN=$(tail -1 /tmp/install-ownimg.err 2>/dev/null);;
-	esac
+	2) WARN=$(tail -1 "$_ie" 2>/dev/null);;
+	esac; rm -f "$_ie"
 fi
 N=${DEV##*/}
 # a USB drive Rudolf OS mounted by itself (under /media) is unmounted first, and nothing on it is mounted while it is
