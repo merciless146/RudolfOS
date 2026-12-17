@@ -44,7 +44,7 @@ html.tbbon.tbb-retro #bar #tray{box-shadow:inset 1px 1px 0 var(--tbblo),inset -1
  document.head.appendChild(st)}
 (function(){themeApply=__after(themeApply,function(){try{tbbApply()}catch(e){}},"tbbtn59.js");})();
 /* Display Properties › Taskbar: Buttons and Button colours, under the taskbar's Style */
-(function(){dispPanelS=__after(dispPanelS,function(c,W){const tg=c.querySelector('.tbgrp');if(!tg||c.querySelector('#dtbbs'))return;
+(function(){psTb=__after(psTb,function(c,W){const tg=c.querySelector('.tbgrp');if(!tg||c.querySelector('#dtbbs'))return;
  const l1=document.createElement('label');l1.htmlFor='dtbbs';l1.textContent='Buttons';
  const s1=document.createElement('select');s1.id='dtbbs';s1.innerHTML=ttUi`${TB_STYLES.map(([k,n])=>optH(k,k=='standard'?'Standard (as the taskbar)':n,S.tbbstyle||'standard'))}`;
  const l2=document.createElement('label');l2.textContent='Button colours';

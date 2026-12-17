@@ -64,20 +64,29 @@ function ssRun(opt){opt=opt||{};const c=document.createElement('canvas');c.id='s
 /* (1.4.4) the lock screen too is above every window (an app window shown above it would be usable while locked) */
 (function(){const o=lockScreen;lockScreen=function(){const was=LOCKED,r=o.apply(this,arguments);if(RD&&!was&&LOCKED)ssFront().then(m=>{if(m!='desktop')window.__lkBack=m});return r}})();
 window.__lockDone=()=>{const m=window.__lkBack;window.__lkBack=null;ssBack(m)};
-/* Display Properties › Screen saver */
+/* Settings › Display Properties › Screen saver: whether it is on, when it starts, the password when it ends (the computer's lock); its look is
+   Personalize's, below (1.6.4 Part 22) */
 (function(){dispPanelS=__after(dispPanelS,function(c,W){const adm=isAdmin();const D=adm?'':' disabled';
  const d=document.createElement('div');d.className='ss31';
  d.innerHTML=ttUi`<h4 class='sh4'>Screen saver</h4><div class='r2'><label>Screen saver</label><div>${ckH('sson','On',SYSC.sson)}</div>
   <label for='ssmin'>Start after</label><select id='ssmin'${D}>${SS_MINS.map(m=>optH(m,m+(m==1?' minute':' minutes')+' without input',SYSC.ssmin))}</select>
-  <label for='ssst'>Style</label><div><select id='ssst'${D}>${SS_STYLES.map(([k,n])=>optH(k,n,SYSC.ssstyle||'stars'))}</select> <button class='ssprev'>Preview</button><div><canvas class='sspc' width='240' height='135' style='margin-top:6px;border-radius:6px;background:#000;width:240px;height:135px'></canvas></div></div>
-  <label>Options</label><div>${ckH('sstime','Show the time (except with Clock)',SYSC.sstime!==false)}<br>${ckH('sslock','Ask for the password when it ends',SYSC.lockss)}</div></div>
+  <label>Options</label><div>${ckH('sslock','Ask for the password when it ends',SYSC.lockss)}</div></div>
   <div class='msg'>Drawn by the processor, not the graphics card. It does not start while something plays full screen, a game holds the mouse or a video plays${RD?', or while you use a game or a Linux app':''}.${adm?'':' Only administrators can change it.'}</div>`;
  const at=c.querySelector(':scope > .sfoot');if(at)at.before(d);else c.appendChild(d);
- const q=s=>d.querySelector(s);if(!adm)['#sson','#sstime','#sslock'].forEach(s=>q(s).disabled=true);
+ const q=s=>d.querySelector(s);if(!adm)['#sson','#sslock'].forEach(s=>q(s).disabled=true);
+ const save=()=>{SYSC.sson=q('#sson').checked;SYSC.ssmin=+q('#ssmin').value;SYSC.lockss=q('#sslock').checked;sysSave()};
+ ['#sson','#ssmin','#sslock'].forEach(s=>q(s).addEventListener('change',e=>{e.stopPropagation();if(adm)save()}))},"saver31.js");})();
+/* Personalize › Screen saver: its look */
+(function(){psSaver=__after(psSaver,function(c,W){const adm=isAdmin();const D=adm?'':' disabled';
+ const d=document.createElement('div');d.className='ss31';
+ d.innerHTML=ttUi`<div class='r2'><label for='ssst'>Style</label><div><select id='ssst'${D}>${SS_STYLES.map(([k,n])=>optH(k,n,SYSC.ssstyle||'stars'))}</select> <button class='ssprev'>Preview</button><div><canvas class='sspc' width='240' height='135' style='margin-top:6px;border-radius:6px;background:#000;width:240px;height:135px'></canvas></div></div>
+  <label>Options</label><div>${ckH('sstime','Show the time (except with Clock)',SYSC.sstime!==false)}</div></div>
+  <div class='msg'>For everyone on this computer.${adm?'':' Only administrators can change it.'} Whether it is on, when it starts and the password when it ends are in <a href='#' class='ssgo'>Settings › Display Properties › Screen saver</a>.</div>`;
+ c.appendChild(d);const q=s=>d.querySelector(s);if(!adm)q('#sstime').disabled=true;q('.ssgo').onclick=e=>{e.preventDefault();settings('disp')};
  let pv=null;const prev=()=>{pv&&pv.stop();pv=ssLoop(q('.sspc'),q('#ssst').value,{time:q('#sstime').checked})};prev();
  const kill=()=>{if(!d.isConnected){pv&&pv.stop();clearInterval(kt)}};const kt=setInterval(kill,1000);
- const save=()=>{SYSC.sson=q('#sson').checked;SYSC.ssmin=+q('#ssmin').value;SYSC.ssstyle=q('#ssst').value;SYSC.sstime=q('#sstime').checked;SYSC.lockss=q('#sslock').checked;sysSave()};
- ['#sson','#ssmin','#ssst','#sstime','#sslock'].forEach(s=>q(s).addEventListener('change',e=>{e.stopPropagation();if(adm)save();prev()}));
+ const save=()=>{SYSC.ssstyle=q('#ssst').value;SYSC.sstime=q('#sstime').checked;sysSave()};
+ ['#ssst','#sstime'].forEach(s=>q(s).addEventListener('change',e=>{e.stopPropagation();if(adm)save();prev()}));
  q('.ssprev').onclick=e=>{e.preventDefault();if(SAVER)return;SAVER=ssRun({preview:true,style:q('#ssst').value})}},"saver31.js");})();
 /* User Settings › Sign-in options keeps Lock; the screen saver's settings are in Display Properties now */
 (function(){usrPanelS=__after(usrPanelS,function(c,W){const s=c.querySelector('#uss');if(!s)return;const l=s.previousElementSibling;

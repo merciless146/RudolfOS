@@ -2706,7 +2706,13 @@ Accounts, Storage, Apps, Notifications, Updates, Developer, About).
 **Choices left open, for the owner to overrule in the PRs:** Personalize's icon; whether the moved sections' rows in Settings
 are links (chosen) or hidden after a release; Night light in Personalize (chosen: comfort) rather than Display.
 
-**Status (2026-12-17): planned** (branch `plan164-personalize`). Built by a Claude Code scheduled task once this is merged.
+**Status (2026-12-17): planned** (branch `plan164-personalize`, #1332, merged). Built by a Claude Code scheduled task (track Z). **The page's
+PR built** (branch `personalize164-page`: items 1 and 2 on Chromium and Lite, with item 4's page test `iso/qt/shell2/personalize64_t.js`):
+`desktop/personalize64.js` and the modules' rows on its pages, Settings' links and both searches, the icon. **Native next** (branch
+`personalize164-native`). Until then Native's Start menu opens Personalize as its page, its own Settings still has the moved rows, and they are
+checked against the last page that had them (`iso/sys/apps/settings-before-personalize.json` names it and holds their search rows): **Native's PR removes
+that file and what reads it** (mksettings.py, settings_t.sh, settings_t.js's BEFORE, same_rd.py's `/?before`). Then the deep links (the Start menu's
+own search of Settings' pages, SETPAGES, among them) and the desktop's menu item.
 
 ## The order
 **The owner, 2026-12-05 (05:37 UTC): "Set all of the agent-only work first in this planned list by priority, depending on what
@@ -2793,7 +2799,7 @@ parts had then; 1.6.4 Parts 24 and 25 were built in 1.6.3's betas on 2026-12-06.
 18. **Part 20** -- File Explorer's reach (the owner, 2026-12-13; Claude's scheduled track X): items 1 and 2 first (C:\ folded
    into the home, rudolfd acting as the account's user), then 5, 4 and 3, then the requests of 6, 7 and 8; Freebuff's pages after each.
 19. **Part 22** -- Personalize (the owner, 2026-12-17; a Claude Code scheduled task once the plan is merged): the page's app and
-   Settings' links first, then Native, then the deep links and the desktop's menu item.
+   Settings' links first, then Native, then the deep links and the desktop's menu item. **The page's built** (branch `personalize164-page`).
 
 ### Stage B: with the owner, by priority
 1. **The owner's decisions, asked together as soon as Stage A starts** (a few answers, which unblock items later in both

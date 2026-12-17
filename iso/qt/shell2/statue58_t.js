@@ -32,7 +32,7 @@ const SHOT = process.argv[3];
   ok('9. a colour of one\'s own takes the nearest accent\'s animal', await q("stAnimal()")== await q("ST_OF['#dc2626']==stAnimal()||ST_OF['#db2777']==stAnimal()?stAnimal():'x'"));
   ok('10. every statue draws, light and dark, the same each time', await q("(()=>{const out=[];for(const n of ST_ORDER)for(const m of ['light','dark']){STS.cache={};const a=stSvg(n,m);STS.cache={};out.push(a==stSvg(n,m)&&a.length>2000)}return out.every(Boolean)})()"));
   if (SHOT) { await q("(()=>{S.accent='#475569';S.dm='light';applySet();themeApply();return 1})()"); await wait(500); await p.screenshot({path: SHOT + '/statue-panda.png'}) }
-  await q("(()=>{settings('disp');return 1})()"); await wait(800);
+  await q("(()=>{personalize('bg');return 1})()"); await wait(800);
   // the glow in its dark features: the accent colour by the chosen rule
   const glowHue = () => q("icRgb2hsl(...icHex2rgb(stGlow()))[0]");
   await q("(()=>{S.accent='#2563eb';themeApply();return 1})()");

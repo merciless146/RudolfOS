@@ -530,6 +530,7 @@ html.oamwait .rmodal,html.oamwait .natdlg,html.oamwait #oamodalbg{opacity:0!impo
  {const _l=launch;launch=function(k){if((OA.main||OA_SVC)&&k!=ONEAPP.k&&oaOut()&&APPS[k]){oaDrained().then(()=>oaPost({op:'open',app:k}));return}return _l.apply(this,arguments)}}
  /* (Settings at a page, asked by another app's window or a notification's action: Settings' own window, at that page) */
  {const _st=settings;settings=function(sec){if((OA.main||OA_SVC)&&ONEAPP.k!='settings'&&oaOut()){oaPost({op:'open',app:'settings',page:typeof sec=='string'?sec:''});return}return _st.apply(this,arguments)}}
+ {const _ps=personalize;personalize=function(sec){if((OA.main||OA_SVC)&&ONEAPP.k!='personalize'&&oaOut()){oaPost({op:'open',app:'personalize',page:typeof sec=='string'?sec:''});return}return _ps.apply(this,arguments)}}   /* (1.6.4 Part 22) */
  {const _lw=launchWith;launchWith=function(k,p){if((OA.main||OA_SVC)&&k!=ONEAPP.k&&oaOut()&&APPS[k]){const f=Array.isArray(p)?p.join('\\'):String(p||'');oaDrained().then(()=>oaPost({op:'open',app:k,file:f}));return}return _lw.apply(this,arguments)}}
  /* (1.5.9, 12.3c) Oracle's new window (Ctrl+N, a link or a website's new window from inside Oracle, a web page's file from another app:
     browser()) is a window of its own, as on Standard, not a second window inside this page: Oracle's, in Rudolf's Chromium. (Not a
@@ -623,7 +624,7 @@ function oaOpen(){if(OA.opened||!ONEAPP)return;OA.opened=1;
   /* (1.5.9, 12.3c) Oracle's new window at an address, or a private one at an address (#app=browser&url=ADDRESS[&priv=1]) */
   if(ONEAPP.k=='browser'&&q.get('url')&&typeof browser=='function'){OA.want=1;const u=q.get('url'),sg=q.get('signin')||'';try{if(/^priv-signin-[a-z0-9]{4,20}$/.test(sg))browser(u,{signin:sg});else if(q.get('priv')=='1'&&typeof oraclePrivate=='function')oraclePrivate(u);else browser(u)}catch(e){console.warn(e)}   /* (1.6.3 Part 24: a network's sign-in window, &signin=PART: netportal63.js) */
    setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
-  if(ONEAPP.k=='settings'&&sp&&typeof settings=='function'){OA.want=1;try{settings(sp)}catch(e){console.warn(e)}setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
+  if((ONEAPP.k=='settings'||ONEAPP.k=='personalize')&&sp&&typeof settings=='function'){OA.want=1;try{(ONEAPP.k=='settings'?settings:personalize)(sp)}catch(e){console.warn(e)}setTimeout(()=>{if(!OA.main&&!OA.done){oaClosed('');oaPost({op:'close'})}},15000);return}
   /* (2026-11-16, the owner's Vivobook) the start menu's search as Standard's: the page's own startSearch for the native shell, which draws
      what it finds (#app=do-srch, unseen, kept while the menu is used): each row's group, words, picture and place, and what it opens (an
      app, a page of Settings, a file, a sum's value to copy), found by running its action with those four standing in */
@@ -697,7 +698,7 @@ function oaSvcRun(){
    /* (the session's save, every 20 s as Standard's: the apps of the windows open on the whole desktop, asked of the shell as Task Manager
       asks, written only when they changed (each write goes to rudolfd's copy); kept as it was when the shell did not answer) */
    window.__sessionSave=async()=>{if(!USER||typeof oaWinsAsk!='function')return;const t=Date.now();try{await oaWinsAsk()}catch(e){}if(!(OA.winsAt>=t))return;
-    const list=[...new Set(oaWins().filter(o=>o.app&&!/^do-/.test(o.app)&&!['settings','trash'].includes(o.app)).map(o=>o.app))].slice(0,8);
+    const list=[...new Set(oaWins().filter(o=>o.app&&!/^do-/.test(o.app)&&!['settings','personalize','trash'].includes(o.app)).map(o=>o.app))].slice(0,8);
     if(JSON.stringify(ld(sessK(),[]))!==JSON.stringify(list))svj(sessK(),list)};
    try{__svcRun(1)}catch(e){console.warn('svc',e)}
    /* (the owner's Vivobook, 2026-11-16) the desktop's New folder and New text document, done here at once: this page is signed in already,
@@ -1123,7 +1124,7 @@ if(ONEAPP&&oaOut()&&typeof TIMERS=='object'){
    Settings' window gives it each choice at once (op "prev": its S, and a picture of your own that only this page has until applied),
    and that it is over (an empty "prev": applied, reverted or discarded); the shell goes back by itself when this window closes. The
    screen saver's Preview is full screen on Standard: here the shell's (op "saver"), as its own screen saver is */
-if(ONEAPP&&ONEAPP.k=='settings'&&oaNative()){let t=0,was=null,base=null,how='';
+if(ONEAPP&&(ONEAPP.k=='settings'||ONEAPP.k=='personalize')&&oaNative()){let t=0,was=null,base=null,how='';
  /* (previewed: what differs from the settings as they were when the window opened or were last applied; the shell draws the saved ones) */
  const cur=()=>{try{return JSON.stringify(S)}catch(e){return null}};
  const send=(applied)=>{if(applied||!OA.main){base=cur();how=applied||'';if(!OA.main)return}if(base===null)return;clearTimeout(t);t=setTimeout(async()=>{if(!USER||OA.done)return;const s=cur();if(s===null)return;

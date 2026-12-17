@@ -5,6 +5,16 @@ Each version's first line after "Summary:" is what Settings shows before an upda
 
 ## 1.6.4 (in progress)
 
+- **Personalize: an app of its own for how the desktop looks, sounds and feels (Chromium and Lite).** It is in the Start menu
+  beside Settings, with ten pages: Background, Lock screen, Text and icons, Taskbar, Title bars, Colours and theme, Night
+  light, Screen saver, Sounds, and Pointer and touch. They are the settings Display Properties, Volume Controls, Mouse and
+  touchpad and Accessibility had, moved as they were: the same choices, kept in the same place, so nothing an account has
+  chosen changes. Settings keeps what is about the computer (the screen, the graphics card, when the screen saver starts and
+  whether it asks for the password, the volume and the sound devices, the rest of Accessibility) and has a link where
+  each section was; its search still finds everything that moved and opens it in Personalize, which has a search of its
+  own. Apply, Revert and Reset to defaults now act on the page they are on, so resetting the screen's settings no longer
+  resets the wallpaper. On the native desktop Personalize opens too, and the native Settings keeps these settings until its
+  own step (docs/plan-1.6.4.md Part 22, the page's part).
 - **A pull request another one replaces ends its checks, and the replacement's start.** When a session redoes a pull
   request on a fresh base ("Replaces #1221", "a copy of #1221 with main merged in", "Replaced by #1239"), the replaced one
   stays open until the owner merges the copy, and its queued and running checks say nothing the copy does not: a new

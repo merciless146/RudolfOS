@@ -13,12 +13,12 @@ const srv = http.createServer((q, s) => { const [u0] = q.url.split('?'); const u
 const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch({executablePath: process.argv[2] || undefined}); const p = await b.newPage({viewport: {width: 1280, height: 900}});
-  const errs = []; p.on('pageerror', e => { if (/dynOv|dispPanelS|aurora/.test(e.stack || '')) errs.push(e.message) });
+  const errs = []; p.on('pageerror', e => { if (/dynOv|psBg|aurora/.test(e.stack || '')) errs.push(e.message) });
   await p.goto('http://127.0.0.1:8302/'); await p.waitForFunction(() => typeof dynOvCheck == 'function', null, {timeout: 30000});
   const q = s => p.evaluate(s);
   // (the stand-in's power/status says nothing: the power state is held for the test)
-  await q("window.__pw={now:{src:'ac',saver:false,mode:'balanced',profile:'balanced'}};setInterval(()=>{PWR=window.__pw},50);settings('disp')"); await wait(1200);
-  const st = () => q(`(()=>{const n=SW.body.querySelector('.dynps');if(!n)return null;const l=n.closest('label');return {txt:n.textContent,shown:!!n.getClientRects().length,under:!!l&&l.firstChild.textContent.trim()=='Dynamic Backgrounds'&&l.nextElementSibling&&l.nextElementSibling.id=='dynw'}})()`);
+  await q("window.__pw={now:{src:'ac',saver:false,mode:'balanced',profile:'balanced'}};setInterval(()=>{PWR=window.__pw},50);personalize('bg')"); await wait(1200);
+  const st = () => q(`(()=>{const n=PSW.body.querySelector('.dynps');if(!n)return null;const l=n.closest('label');return {txt:n.textContent,shown:!!n.getClientRects().length,under:!!l&&l.firstChild.textContent.trim()=='Dynamic Backgrounds'&&l.nextElementSibling&&l.nextElementSibling.id=='dynw'}})()`);
   const s0 = await st();
   ok('1. the note is under the Dynamic Backgrounds heading, beside its options', s0 && s0.under && s0.txt == 'Note: Dynamic effects are disabled on power-saver mode.', s0);
   ok('2. ...hidden while power saver is off', s0 && !s0.shown, s0);
@@ -27,7 +27,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const s = await st(); ok('3. shown with ' + n, s && s.shown, s) }
   await q("window.__bsaver=false;window.__pw={now:{src:'ac',saver:false,mode:'balanced',profile:'balanced',epp:'balance_performance'}}"); await wait(1300);
   ok('4. hidden again when power saver goes off', !(await st()).shown);
-  await q("window.__pw={now:{src:'bat',mode:'saver',profile:'quiet',epp:'power'}}"); await wait(1300); await q("SW.show('disp',1)"); await wait(600);
+  await q("window.__pw={now:{src:'bat',mode:'saver',profile:'quiet',epp:'power'}}"); await wait(1300); await q("PSW.show('bg',1)"); await wait(600);
   ok('5. shown at once when the page is opened in power saver', (await st()).shown);
   ok('6. no page errors', errs.length == 0, errs);
   await b.close(); srv.close();

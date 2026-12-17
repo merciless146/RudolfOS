@@ -32,7 +32,7 @@ async function wpFromFiles(){const p=await pickVfsFile('Choose a picture for the
  if(!src)throw new Error('This file is not a picture Rudolf OS can show.');await wpUse(src,p.at(-1));return true}
 function wpFromComputer(){return new Promise((res,rej)=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files[0];if(!f)return res(false);const r=new FileReader();r.onload=()=>wpUse(r.result,f.name).then(()=>res(true),rej);r.onerror=()=>rej(new Error('The file could not be read.'));r.readAsDataURL(f)};i.click()})}
 /* Display Properties: the Picture row, under the background style */
-(function(){dispPanelS=__after(dispPanelS,function(c,W){const bs=c.querySelector('#bs');if(!bs)return;
+(function(){psBg=__after(psBg,function(c,W){const bs=c.querySelector('#bs');if(!bs)return;
  const lab=document.createElement('label');lab.textContent='Picture';const d=document.createElement('div');d.className='wp31';
  bs.after(lab,d);
  const draw=()=>{const on=!!S.wpimg&&S.wpimg==WPID;d.innerHTML=ttUi`<div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'>${on?ttUi`<span class='wpth' style='width:64px;height:36px;border-radius:4px;border:1px solid var(--bd,#999);background:url("${WPURL}") center/cover'></span><span class='wpn'></span>`:ttUi`<span class='msg' style='margin:0'>None</span>`}

@@ -47,7 +47,7 @@ const html = fs.readFileSync(process.argv[2], 'utf8');
     await p.evaluate(() => { const s = document.querySelector('#start,#sbtn,.startb'); s && s.click() }); await p.waitForTimeout(400);
     found.push(...await scan('start menu', ['#sm', '#menu']));
     await p.keyboard.press('Escape'); await p.evaluate(() => document.body.click());
-    const apps = [['Settings', "settings('disp')"], ['File Explorer', 'explorer()'], ['Oracle', 'browser()'], ['Notepad', 'notepad()'], ['Calculator', 'calc()'], ['Settings Mouse', "settings('mouse')"], ['Settings Oracle', "settings('web')"], ['Settings Devices', "settings('devs')"]];
+    const apps = [['Settings', "settings('disp')"], ['File Explorer', 'explorer()'], ['Oracle', 'browser()'], ['Notepad', 'notepad()'], ['Calculator', 'calc()'], ['Personalize', "personalize('bg')"], ['Personalize Pointer', "personalize('ptr')"], ['Settings Oracle', "settings('web')"], ['Settings Devices', "settings('devs')"]];
     for (const [n, js] of apps) {
       await p.evaluate(js => { try { closeAll() } catch (e) {} ; eval(js) }, js); await p.waitForTimeout(700);
       found.push(...await scan(n, ['.win']));

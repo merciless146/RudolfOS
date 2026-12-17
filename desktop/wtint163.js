@@ -84,7 +84,7 @@ window.wtApply=wtApply;
 (function(){themeApply=__after(themeApply,function(){try{wtApply()}catch(e){}},"wtint163.js");})();
 
 /* ---------- Display Properties: under Accent colour, a checkbox (previewed at once like the other Display settings) ---------- */
-(function(){dispPanelS=__after(dispPanelS,function(c,W){
+(function(){psCol=__after(psCol,function(c,W){
  const box=c.querySelector('.acsw');if(!box)return;
  const places=c.querySelector('.acplaces');
  /* (a row of the panel's label/control grid: its label, then the tick box with its note under it, as Native's p_r2 row; one cell

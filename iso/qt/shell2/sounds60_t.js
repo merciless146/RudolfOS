@@ -10,7 +10,7 @@ const NEW = ['logout', 'update', 'warning', 'battery', 'usbin', 'usbout', 'menu'
 (async () => {
   const b = await chromium.launch({executablePath: process.argv[2] || undefined, args: ['--disable-gpu', '--autoplay-policy=no-user-gesture-required']});
   const p = await (await b.newContext()).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto('http://127.0.0.1:8191/'); await p.waitForFunction(() => typeof rsRender == 'function' && typeof SPRE == 'object' && typeof volPanelS == 'function', null, {timeout: 30000});
+  await p.goto('http://127.0.0.1:8191/'); await p.waitForFunction(() => typeof rsRender == 'function' && typeof SPRE == 'object' && typeof psSnd == 'function', null, {timeout: 30000});
   const q = s => p.evaluate(s);
   const cats = await q('SNDS.map(x=>x[0])');
   ok(`18 sound categories (${cats.length})`, cats.length == 18 && NEW.every(k => cats.includes(k)), cats);
@@ -31,7 +31,7 @@ const NEW = ['logout', 'update', 'warning', 'battery', 'usbin', 'usbout', 'menu'
   const all = await q(`SNDS.map(([k])=>{const f=rsRender(rsEvents(k));let pk=0;for(const v of f)pk=Math.max(pk,Math.abs(v));return[k,+(f.length/44100).toFixed(2),+pk.toFixed(3)]})`);
   ok('every Rudolf sound renders, between 0.2 and 4 s, peak under full scale', all.every(([k, l, pk]) => l >= .2 && l <= 4 && pk > .05 && pk <= .95), all);
   // Settings › Volume Controls
-  await q("settings('vol')"); await p.waitForTimeout(500);
+  await q("personalize('snd')"); await p.waitForTimeout(500);
   const ui = await q(`({rows:document.querySelectorAll("select[data-k][data-t='p']").length,menu:[...document.querySelectorAll("select[data-k='menu'][data-t='p'] option")].map(o=>o.textContent),
     msg:[...document.querySelectorAll('.msg')].map(x=>x.textContent).find(t=>/sound categories/.test(t))||'',all:!!document.getElementById('rsall')})`);
   ok(`Volume Controls: a style for each of the 18 (${ui.rows}), the count said right`, ui.rows == 18 && /the 18 sound categories/.test(ui.msg), ui);
@@ -57,7 +57,7 @@ const NEW = ['logout', 'update', 'warning', 'battery', 'usbin', 'usbout', 'menu'
   await q(`(async()=>{try{svj('bd95setup',1)}catch(e){}['oobe','login'].forEach(i=>{const o=document.getElementById(i);o&&o.remove()});
     ACCTS.length=0;const a={n:'old',id:'oldacct1',h:await pwMake('o1'),r:'admin'};ACCTS.push(a);saveUser();USER=a;const old=cln(S);old.snd={master:{on:true,vol:70}};
     ['startup','login','error','click','open','close','notify','game','shutdown'].forEach(k=>old.snd[k]={on:true,vol:60,p:0});
-    localStorage.setItem('bd95set:'+uid(),JSON.stringify(old));USER=null;await userLogin(a,'o1');settings('vol');return 1})()`);
+    localStorage.setItem('bd95set:'+uid(),JSON.stringify(old));USER=null;await userLogin(a,'o1');personalize('snd');return 1})()`);
   await new Promise(r => setTimeout(r, 1500));
   const vp = await q("({rows:document.querySelectorAll('.vr2').length,n:SNDS.length,miss:SNDS.filter(([k])=>!S.snd[k]).map(x=>x[0])})");
   ok('an account saved before 1.6.0 (ten categories): every category filled in, and Volume Controls shows all of them', !vp.miss.length && vp.rows >= vp.n && errs.length == e0, {vp, errs: errs.slice(e0)});

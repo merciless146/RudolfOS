@@ -108,7 +108,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("S.rmotion=true;applySet();$('#start').click();1"); await wait(20); const rmm = await q("({r:LPT.runs.size,c:$('#menu').style.clipPath})"); await q("$('#start').click();S.rmotion=false;applySet();1");
   ok('29. Reduce motion: none for menus either', rmm.r == 0 && rmm.c == '', rmm);
   /* Display Properties */
-  await q("(()=>{settings('disp');return 1})()"); await wait(800);
+  await q("(()=>{personalize('colors');return 1})()"); await wait(800);
   const dp = await q("(()=>{const t=document.querySelector('#dlpac'),m=document.querySelector('#dlpacm'),r=document.querySelector('#dlpbr');return t&&m&&r?{on:t.checked,dis:m.disabled,opts:[...m.options].map(o=>o.textContent).join(),min:r.min,max:r.max,v:r.value,lab:t.parentElement.textContent.trim(),out:document.querySelector('#dlpbrv').textContent}:null})()");
   ok('17. Display Properties › Colours and theme: "The window transitions (LitePoint)" with Normal / Negative / Complementary, off (white) by default; the light from 0 to 100, at 100', dp && !dp.on && dp.dis && dp.opts == 'Normal,Negative,Complementary' && dp.min == '0' && dp.max == '100' && dp.v == '100' && /window transitions \(LitePoint\)/.test(dp.lab), dp);
   const white = await q('lpCols().core');
@@ -191,7 +191,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await wait(240);
   ok('38d. LitePoint keeps hiding the menu at once, its frame folding into the start button', lc.d == 'none' && lc.r.includes('smc'), lc);
   /* Display Properties' two choices */
-  await q("settings('disp');1"); await wait(800);
+  await q("personalize('colors');1"); await wait(800);
   const TROWS = await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm'),r=document.querySelector('.lprow');return a&&b&&r?{a:[...a.options].map(o=>[o.value,o.textContent]),b:[...b.options].map(o=>o.value),v:[a.value,b.value],hid:getComputedStyle(r).display}:null})()");
   ok('39. Display Properties › Colours and theme: a suite for windows and one for menus, LitePoint, Fade, Zoom, Reveal and None, LitePoint by default',
     TROWS && JSON.stringify(TROWS.a) == JSON.stringify([['lp', 'LitePoint'], ['fade', 'Fade'], ['zoom', 'Zoom'], ['reveal', 'Reveal'], ['none', 'None']]) && TROWS.b.join() == 'lp,fade,zoom,reveal,none' && TROWS.v.join() == 'lp,lp' && TROWS.hid != 'none', TROWS);
@@ -278,7 +278,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await wait(200);
   ok('57. Zoom: a taskbar pop-up closing shrinks away (the transition played backward) and is taken away after',
     zp.on && /matrix/.test(zp.tr) && zp.r.some(x => /^pop:2:back$/.test(x)) && !(await q("!!(window.__q2&&window.__q2.isConnected)")), zp);
-  await q("S.trs='lp';S.trm='lp';applySet();settings('disp');1"); await wait(800);
+  await q("S.trs='lp';S.trm='lp';applySet();personalize('colors');1"); await wait(800);
   const zr = await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm');return a&&b?{a:[...a.options].map(o=>[o.value,o.textContent]),b:[...b.options].map(o=>o.value),v:[a.value,b.value]}:null})()");
   ok('58. Display Properties › Colours and theme: Zoom is the third suite for windows and for menus', zr && JSON.stringify(zr.a) == JSON.stringify([['lp', 'LitePoint'], ['fade', 'Fade'], ['zoom', 'Zoom'], ['reveal', 'Reveal'], ['none', 'None']]) && zr.b.join() == 'lp,fade,zoom,reveal,none' && zr.v.join() == 'lp,lp', zr);
   await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm');a.value='zoom';a.onchange({target:a});b.value='zoom';b.onchange({target:b});return 1})()"); await wait(80);
@@ -366,7 +366,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await wait(220);
   const rc2 = await q("({on:!!(window.__rc&&window.__rc.isConnected),n:document.querySelectorAll('.ctx').length})");
   ok('75. ...and so is a right-click menu, from its middle', rc1.on && /inset/.test(rc1.clip) && rc1.r.some(x => /^ctx:3:back$/.test(x)) && !rc2.on && rc2.n == 0, [rc1, rc2]);
-  await q("S.trs='lp';S.trm='lp';applySet();settings('disp');1"); await wait(800);
+  await q("S.trs='lp';S.trm='lp';applySet();personalize('colors');1"); await wait(800);
   const rr = await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm');return a&&b?{a:[...a.options].map(o=>[o.value,o.textContent]),b:[...b.options].map(o=>o.value),v:[a.value,b.value]}:null})()");
   ok('76. Display Properties › Colours and theme: Reveal is offered for windows and for menus', rr && JSON.stringify(rr.a) == JSON.stringify([['lp', 'LitePoint'], ['fade', 'Fade'], ['zoom', 'Zoom'], ['reveal', 'Reveal'], ['none', 'None']]) && rr.b.join() == 'lp,fade,zoom,reveal,none' && rr.v.join() == 'lp,lp', rr);
   await q("(()=>{const a=document.querySelector('#dtrs');a.value='reveal';a.onchange({target:a});return 1})()"); await wait(80);
@@ -415,7 +415,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("cmenuClose();1"); await wait(30);
   const nzA = await q("({n:document.querySelectorAll('.ctx').length,r:LPT.runs.size})");
   ok('88. a right-click menu with None: opened and closed at once, nothing clipped', nz9.n == 1 && nz9.clip == '' && nz9.r == 0 && nzA.n == 0 && nzA.r == 0, [nz9, nzA]);
-  await q("settings('disp');1"); await wait(800);
+  await q("personalize('colors');1"); await wait(800);
   const nzr = await q("(()=>{const a=document.querySelector('#dtrs'),b=document.querySelector('#dtrm');return a&&b?{a:[...a.options].map(o=>[o.value,o.textContent]),b:[...b.options].map(o=>o.value),v:[a.value,b.value]}:null})()");
   ok('89. Display Properties › Colours and theme: None is offered for windows and for menus too', nzr && JSON.stringify(nzr.a) == JSON.stringify([['lp', 'LitePoint'], ['fade', 'Fade'], ['zoom', 'Zoom'], ['reveal', 'Reveal'], ['none', 'None']]) && nzr.b.join() == 'lp,fade,zoom,reveal,none' && nzr.v.join() == 'none,none', nzr);
   await q("(()=>{const a=document.querySelector('#dtrs');a.value='none';a.onchange({target:a});return 1})()"); await wait(80);

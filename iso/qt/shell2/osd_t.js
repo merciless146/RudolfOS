@@ -76,7 +76,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("document.querySelector('.bvp').remove()");
   // Settings
   await q("settings('vol')"); await wait(1200);
-  ok('13. Settings › Volume Controls: System volume, above the desktop\'s own sounds', await q("(()=>{const d=document.querySelector('.sysv');return !!d&&d.style.display!='none'&&d.querySelector('input[type=range]').value=='75'&&/All desktop sounds/.test(d.parentElement.textContent)})()"));
+  ok('13. Settings › Volume Controls: System volume, and a link to the desktop\'s own sounds (Personalize\'s since 1.6.4)', await q("(()=>{const d=document.querySelector('.sysv');return !!d&&d.style.display!='none'&&d.querySelector('input[type=range]').value=='75'&&!/All desktop sounds/.test(d.parentElement.textContent)&&!!d.parentElement.querySelector('.pslink[data-ps=snd]')})()"));
   M.ev.push('osd volume 20'); M.vol = 20; await wait(700);
   ok('...its slider follows the keys', await q("document.querySelector('.sysv input[type=range]').value") == '20');
   M.calls = []; await q("(()=>{const r=document.querySelector('.sysv input[type=range]');r.value=55;r.dispatchEvent(new Event('input',{bubbles:true}))})()"); await wait(500);

@@ -16,7 +16,7 @@ const APPDESC={explorer:'Browse, open, copy and move the files and folders on th
  notepad:'Write and edit plain text files.',prompt:'Type commands to work with files, folders and the system.',blocklua:'Build programs by snapping blocks together and see them as Lua code.',
  calc:'Do sums, from everyday arithmetic to scientific functions.',wordlite:'Write letters, notes and simple documents.',wordpro:'Write longer documents with styles, tables and pictures.',
  paint:'Draw pictures and edit images.',boards:'Play board games such as Checkers and Chess.',poker:'Play card games.',galaxy:'Explore an interactive map of space.',
- media:'Play music and videos.',trash:'Holds deleted files until you restore them or empty it.',settings:'Change how Rudolf OS looks, sounds and works.',
+ media:'Play music and videos.',trash:'Holds deleted files until you restore them or empty it.',settings:'Change how Rudolf OS and this computer work.',personalize:'Change how the desktop looks, sounds and feels.',
  gameboy:'Play Game Boy, Game Boy Color, Game Boy Advance, Super Nintendo and Nintendo DS games that you own.',flash:'Play Flash (SWF) games and animations, using the Ruffle player.',
  quake:'Play Quake with game data that you own.',gpulab:'Test and show what the graphics processor can do.',taskmgr:'See running apps and how hard the computer is working, and close apps that stop responding.',
  viewer:'Look at pictures and photos.',pdf:'Read PDF documents.',capture:'Take pictures of the screen.',code:'Write and run code, with syntax colouring.',archive:'Open and make ZIP archives.',

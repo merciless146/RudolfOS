@@ -162,9 +162,9 @@ function sndFill(){ try{ if (typeof S!='object'||!S) return; if (!S.snd||typeof 
 sndFill();
 if (typeof userLogin=='function') { const _ul=userLogin; userLogin=async function(){ const r=await _ul.apply(this,arguments); sndFill(); return r } }
 if (typeof applySet=='function') { const _as=applySet; applySet=function(){ sndFill(); return _as.apply(this,arguments) } }
-if (typeof volPanelS=='function') { const _vf=volPanelS; volPanelS=function(){ sndFill(); return _vf.apply(this,arguments) } }
-/* the Volume Controls page: the count of categories said right, and "Use one style everywhere" */
-if (typeof volPanelS=='function') { volPanelS=__after(volPanelS,function(c,W){try{ const msg=[...c.querySelectorAll('.msg')].find(x=>/sound categories/.test(x.textContent)); if (msg) msg.textContent=msg.textContent.replace(/the \d+ sound categories/,`the ${SNDS.length} sound categories`);
+if (typeof psSnd=='function') { const _vf=psSnd; psSnd=function(){ sndFill(); return _vf.apply(this,arguments) } }
+/* the Sounds page (Personalize): the count of categories said right, and "Use one style everywhere" */
+if (typeof psSnd=='function') { psSnd=__after(psSnd,function(c,W){try{ const msg=[...c.querySelectorAll('.msg')].find(x=>/sound categories/.test(x.textContent)); if (msg) msg.textContent=msg.textContent.replace(/the \d+ sound categories/,`the ${SNDS.length} sound categories`);
   const d=document.createElement('div'); d.className='r2 rsall'; d.innerHTML=ttUi`<label for='rsall'>Use one style everywhere</label><div><select id='rsall'><option value=''>Choose…</option>${Object.keys(RS_SCHEME).map(x=>ttUi`<option>${x}</option>`)}</select> <span class='msg rsallm'></span></div>`;
   const first=c.querySelector('.vr2'); (first?first.parentNode:c).insertBefore(d, first ? first : null);
   d.querySelector('select').onchange=e=>{ const sch=e.target.value; if (!sch) return; let n=0;

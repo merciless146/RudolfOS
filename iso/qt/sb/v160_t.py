@@ -151,9 +151,9 @@ try:
     r = js("(async()=>{const t=performance.now();deskNew(1);for(let i=0;i<500&&!document.querySelector('#desk > .ic.fic[data-fn=\"NEW FOLDER\"]');i++)await new Promise(r=>setTimeout(r,5));"
            "const d=Math.round(performance.now()-t);document.querySelectorAll('.rmodal').forEach(m=>m.remove());return d})()", 60)
     TM['std_newfolder_ms'] = r; ok('S2. Standard: New folder on the desktop at once (' + str(r) + ' ms)', isinstance(r, (int, float)) and r < 500, r)
-    r = js("(async()=>{settings('disp');await new Promise(r=>setTimeout(r,1500));const b0=getComputedStyle(document.body).backgroundImage;const t=performance.now();"
+    r = js("(async()=>{personalize('bg');await new Promise(r=>setTimeout(r,1500));const b0=getComputedStyle(document.body).backgroundImage;const t=performance.now();"
            "document.querySelector('#dyns .dynb[data-dyn=teal]').click();for(let i=0;i<300&&getComputedStyle(document.body).backgroundImage==b0;i++)await new Promise(r=>setTimeout(r,5));"
-           "const d=Math.round(performance.now()-t);secRevert('disp');await new Promise(r=>setTimeout(r,300));const back=getComputedStyle(document.body).backgroundImage==b0;wins.filter(w=>w.app=='settings').forEach(w=>{w._ok=1;w.close()});return d+' '+back})()", 90)
+           "const d=Math.round(performance.now()-t);secRevert('bg');await new Promise(r=>setTimeout(r,300));const back=getComputedStyle(document.body).backgroundImage==b0;wins.filter(w=>w.app=='personalize').forEach(w=>{w._ok=1;w.close()});return d+' '+back})()", 90)
     TM['std_preview'] = r; ok('S3. Standard: a background chosen previewed on the desktop at once, back on Revert (' + str(r) + ')', str(r).endswith(' true'), r)
     js("(async()=>{try{fsFlush()}catch(e){}try{await homeChain}catch(e){}try{await __rudolfLsFlush()}catch(e){}return 1})()", 60)
     sh("echo native > /persist/etc/rudolf-desktop-engine; rm -f /persist/etc/rudolf-desktop-engine.failed; sync", 60)

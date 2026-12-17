@@ -87,7 +87,7 @@ html.rmotion .tbpf{transition:none!important}
 .tbprow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.tbprow input[type=color]{width:42px;height:26px;padding:0 2px}`;document.head.appendChild(st)}
 themeApply=__after(themeApply,function(){tbpApply()},'tbprog61.js');
 /* Display Properties › Taskbar: Progress colour (a step of Display Properties' list: hooks61.js, Part 24) */
-(function(){dispPanelS=__after(dispPanelS,function(c,W){const tg=c.querySelector('.tbgrp');if(!tg||c.querySelector('#dtbpc'))return;
+(function(){psTb=__after(psTb,function(c,W){const tg=c.querySelector('.tbgrp');if(!tg||c.querySelector('#dtbpc'))return;
  const cur=String(S.tbpcol||'green'),custom=!TBP_COLS.some(x=>x[0]==cur)&&cur!='accent';
  const l=document.createElement('label');l.htmlFor='dtbpc';l.textContent='Progress colour';
  const d=document.createElement('div');d.innerHTML=ttUi`<div class='tbprow'><select id='dtbpc'>${TBP_COLS.map(([k,n])=>optH(k,k=='green'?n+' (as it comes)':n,custom?'':cur))}${optH('accent','The accent colour',cur)}${optH('custom','Any colour…',custom?'custom':'')}</select> <input type='color' id='dtbpcc' aria-label='The colour'></div>

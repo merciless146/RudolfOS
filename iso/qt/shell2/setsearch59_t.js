@@ -28,6 +28,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // every page shown once: what Search learns from each (and, with --write, the index the build puts in the page)
   const keys = await q('Object.keys(SW.SEC)');
   for (const k of keys) { await q(`SW.show('${k}',1)`); await wait(1700) }
+  /* (1.6.4 Part 22) Personalize's pages too: their rows are in the same index */
+  await q('personalize()'); await wait(800); const pkeys = await q('Object.keys(PSW.SEC)'); for (const k of pkeys) { await q(`PSW.show('${k}',1)`); await wait(900) }
+  keys.push(...pkeys);
   const live = await q('JSON.parse(JSON.stringify(SSLIVE))');
   if (WRITE) { const o = {}; for (const k of keys) o[k] = live[k] || []; fs.writeFileSync(IDX, JSON.stringify(o, null, 0).replace(/\],\[/g, '],\n[').replace(/":\[/g, '":\n[') + '\n'); console.log('wrote ' + IDX + ' (' + keys.map(k => o[k].length).reduce((a, x) => a + x, 0) + ' entries)') }
   /* (1.6.3 Part 3) Display Properties' keys and defaults as the live page has them after every module (fonts47.js's renamed font,
@@ -35,8 +38,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
      native Settings' mksettings.py reads */
   const disp = await q("JSON.stringify({DKEYS,DEFS:DEFS.disp,ACMODES,ST_NAMES,ST_OF:typeof ST_OF=='object'?ST_OF:{},DYN_LIVE,DYN:Object.fromEntries(Object.keys(DYN).map(k=>[k,{n:DYN[k].n,tl:DYN[k].tl,td:DYN[k].td,l:DYN[k].l,d:DYN[k].d}]))})");
   /* (and each drop-down of the page as it shows it: its id and its options, value and words) */
-  await q("SW.show('disp',1)"); await wait(800);
-  const sels = await q("JSON.stringify(Object.fromEntries([...SW.body.querySelectorAll('.sc select[id]')].map(s=>[s.id,[...s.options].map(o=>[o.value,o.textContent])])))");
+  const sl = {}; const take = async W => Object.assign(sl, JSON.parse(await q(`JSON.stringify(Object.fromEntries([...${W}.body.querySelectorAll('.sc select[id]')].map(s=>[s.id,[...s.options].map(o=>[o.value,o.textContent])])))`)));
+  for (const k of ['bg', 'lock', 'text', 'tb', 'title', 'colors', 'ssv']) { await q(`PSW.show('${k}',1)`); await wait(500); await take('PSW') }
+  await q("PSW.close()"); await wait(300); await q("SW.focus();SW.show('disp',1)"); await wait(800); await take('SW');
+  const sels = JSON.stringify(sl);
   if (WRITE) { fs.writeFileSync(DISP, JSON.stringify(Object.assign(JSON.parse(disp), {SELECTS: JSON.parse(sels)}), null, 1) + '\n'); console.log('wrote ' + DISP) }
   ok('2b. desktop/settings-disp.json is what the page has (else: --write)', fs.existsSync(DISP) && JSON.stringify(JSON.parse(fs.readFileSync(DISP, 'utf8'))) == JSON.stringify(Object.assign(JSON.parse(disp), {SELECTS: JSON.parse(sels)})));
   const idx = fs.existsSync(IDX) ? JSON.parse(fs.readFileSync(IDX, 'utf8')) : {};
@@ -48,7 +53,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const type = async v => { await p.fill('.ssbar .ssq', v); await wait(150);
     return q("[...document.querySelectorAll('.ssbar .ssr')].map(r=>[r.querySelector('.sst').textContent,r.querySelector('.ssp').textContent])") };
   const r1 = await type('w'), r2 = await type('wi'), r3 = await type('wi-f'), r4 = await type('wifi');
-  ok('3. typing shows the drop-down, each result with its place underneath ("Settings › …")', r2.length > 0 && await q("!document.querySelector('.ssbar .ssdd').hidden") && r2.every(x => /^Settings( › |$)/.test(x[1])), r2.slice(0, 5));
+  ok('3. typing shows the drop-down, each result with its place underneath ("Settings › …")', r2.length > 0 && await q("!document.querySelector('.ssbar .ssdd').hidden") && r2.every(x => /^(Settings|Personalize)( › |$)/.test(x[1])), r2.slice(0, 5));
   const key = x => x.join('|'), sub = (a, bb) => a.every(x => bb.some(y => key(y) == key(x)));
   ok('4. each letter only takes results away (process of elimination)', r2.length <= r1.length && sub(r2, r1) && r3.length <= r2.length && sub(r3, r2), [r1.length, r2.length, r3.length]);
   ok('5. "wifi" finds the Wi-Fi settings, the Network page among them', r4.some(x => /Wi-Fi/.test(x[0])) && r4.some(x => /Network Settings/.test(x[0]) && x[1] == 'Settings'), r4.slice(0, 8));
@@ -73,14 +78,19 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('12. a click opens a result (Sound: Volume Controls)', await q("SW.sec") == 'vol', [r6.slice(0, 2), await q('SW.sec')]);
   ok('13. no page errors from Search or Settings', errs.length == 0, errs);
   const fd = await type('fade'), an = await type('animation'), tr2 = await type('transitions');
-  ok('14. "fade" and "animation" find Display Properties (1.6.3 Part 18, its window and menu transitions)', fd.some(x => x[1] == 'Settings' && /Display Properties/.test(x[0])) && an.some(x => x[1] == 'Settings' && /Display Properties/.test(x[0])), {fd: fd.slice(0, 4), an: an.slice(0, 4)});
+  ok('14. "fade" and "animation" find Personalize › Colours and theme (1.6.3 Part 18, its window and menu transitions)', fd.some(x => x[1] == 'Personalize' && /Colours and theme/.test(x[0])) && an.some(x => x[1] == 'Personalize' && /Colours and theme/.test(x[0])), {fd: fd.slice(0, 4), an: an.slice(0, 4)});
   ok('15. ...and "transitions" lists the two choices themselves', tr2.some(x => /Window transitions/.test(x[0])) && tr2.some(x => /Menu transitions/.test(x[0])), tr2.slice(0, 6));
   const zm = await type('zoom');
-  ok('16. "zoom" finds Display Properties too (Part 18, its third suite)', zm.some(x => x[1] == 'Settings' && /Display Properties/.test(x[0])), zm.slice(0, 4));
+  ok('16. "zoom" finds Colours and theme too (Part 18, its third suite)', zm.some(x => x[1] == 'Personalize' && /Colours and theme/.test(x[0])), zm.slice(0, 4));
   const rv = await type('reveal');
-  ok('17. "reveal" finds Display Properties too (Part 18, its suite)', rv.some(x => x[1] == 'Settings' && /Display Properties/.test(x[0])), rv.slice(0, 4));
+  ok('17. "reveal" finds Colours and theme too (Part 18, its suite)', rv.some(x => x[1] == 'Personalize' && /Colours and theme/.test(x[0])), rv.slice(0, 4));
   const nn2 = await type('none');
-  ok('18. "none" finds Display Properties too (Part 18, its suite)', nn2.some(x => x[1] == 'Settings' && /Display Properties/.test(x[0])), nn2.slice(0, 4));
+  ok('18. "none" finds Colours and theme too (Part 18, its suite)', nn2.some(x => x[1] == 'Personalize' && /Colours and theme/.test(x[0])), nn2.slice(0, 4));
+  /* (1.6.4 Part 22) Settings' search opens what moved in Personalize, lit; Personalize has a search of its own */
+  await type('icon style'); await p.keyboard.press('Enter'); await wait(1200);
+  ok('19. "icon style" in Settings opens Personalize › Text and icons with it lit', await q("PSW&&PSW.sec=='text'&&[...PSW.body.querySelectorAll('.sshit')].some(x=>ssClean(x)=='Icon style')"), await q("[PSW&&PSW.sec]"));
+  const own = await p.evaluate(() => ssMatch(ssAll(PSW.SEC, 'Personalize'), 'icon').map(e => e.p));
+  ok("20. Personalize's own search finds its own settings only", own.length && own.every(x => /^Personalize/.test(x)) && await q("PSW.body.querySelector('.ssq').placeholder=='Search Personalize'"), own.slice(0, 5));
   await b.close(); srv.close();
   console.log(R.filter(Boolean).length + '/' + R.length + ' passed'); process.exit(R.every(Boolean) ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1) });

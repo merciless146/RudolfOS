@@ -1,0 +1,33 @@
+name: Personalize (1.6.4 Part 22)
+# docs/plan-1.6.4.md Part 22: Personalize, the app that has the desktop's look, its sounds and the pointer, taken from Settings. personalize64_t.js:
+# every setting that moved on its page and not in Settings, every one that stays still there, the links, Search from both windows, the same keys,
+# Apply, Revert and Reset per page, a standard user and a Guest, Trusted Types, Chromium's page and Lite's; and the tests of the rows that moved and
+# of Settings' own pages. Nothing is published.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/personalize64.js', 'desktop/settings25.js', 'desktop/settings31.js', 'desktop/setsearch59.js', 'desktop/settings-index.json', 'desktop/settings-disp.json', 'desktop/saver31.js', 'desktop/lock58.js',
+      'desktop/titlebar59.js', 'desktop/tbbtn59.js', 'desktop/accent56.js', 'desktop/devices26.js', 'desktop/osd31.js', 'desktop/sndrs60.js', 'iso/qt/shell2/personalize64_t.js', '.github/workflows/personalize164-check.yml']
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: npm i -s --no-save playwright@1.63.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: The page
+        run: cd desktop && python3 build19.py ../iso/www/index.html >/dev/null
+      - name: "personalize64_t.js: what moved, what stayed, the links, Search, the same keys, other accounts"
+        run: NODE_PATH=$PWD/node_modules node iso/qt/shell2/personalize64_t.js out
+      - name: Settings' pages and its search
+        run: for t in settings144_t setsearch59_t sethooks61_t; do NODE_PATH=$PWD/node_modules node iso/qt/shell2/$t.js || exit 1; done
+      - name: The rows that moved, each module's own test
+        run: for t in saver_t lock58_t titlebar59_t tbbtn59_t tbstyle56_t tbprog61_t wallpaper_t sound58_t curs24_t; do NODE_PATH=$PWD/node_modules node iso/qt/shell2/$t.js || exit 1; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: personalize, retention-days: 7, path: out}

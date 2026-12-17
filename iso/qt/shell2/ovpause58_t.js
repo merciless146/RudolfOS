@@ -31,7 +31,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('7. a picture of one\'s own over a still-chosen Spirit Falls: no statue, no petals', await q("STS.el.style.display=='none'&&!PET.timer&&!dynShown()"));
   await q(`(()=>{S.dyn='lake';S.dm='dark';S.aur=true;applySet();return 1})()`); await wait(300);
   ok('8. ...nor northern lights over it with Glacier Lake still chosen', await q('!AUR.on'));
-  await q(`(()=>{settings('disp');return 1})()`); await wait(800);
+  await q(`(()=>{personalize('bg');return 1})()`); await wait(800);
   await q(`(()=>{document.querySelector('.dynb[data-dyn=oasis]').click();return 1})()`); await wait(400);
   ok('9. choosing a dynamic background sets the picture aside, so it is what is shown', await q("S.dyn=='oasis'&&!S.wpimg&&dynShown()"));
   const bt = await q(`(()=>{BATAVG.v=0;const b=v=>({status:'Discharging',energy_now:20e6,energy_full:40e6,power_now:v});const a=batTime(b(5e6));BATAVG.t-=60000;const c=batTime(b(10e6));return [a,c]})()`);

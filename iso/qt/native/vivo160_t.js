@@ -78,12 +78,12 @@ async function std() {
     await wait(200); await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelectorAll('.rmodal').forEach(m => m.remove())); await wait(300);
   }
   /* a background chosen in Display Properties: the desktop at once, before Apply; back on Revert */
-  await p.evaluate(() => settings('disp')); await wait(800);
+  await p.evaluate(() => personalize('bg')); await wait(800);
   const bg0 = await p.evaluate(() => getComputedStyle(document.body).backgroundImage + getComputedStyle(document.body).backgroundColor);
   const t2 = Date.now(); await p.evaluate(() => document.querySelector('#dyns .dynb[data-dyn=teal]').click());
   const ch = await p.waitForFunction(b => getComputedStyle(document.body).backgroundImage + getComputedStyle(document.body).backgroundColor != b, bg0, {timeout: 3000, polling: 10}).then(() => true, () => false);
   T.stdPreview = Date.now() - t2; ok('Standard: a background chosen is the desktop\'s at once, before Apply (' + T.stdPreview + ' ms)', ch, T.stdPreview);
-  await p.evaluate(() => secRevert('disp')); await wait(300);
+  await p.evaluate(() => secRevert('bg')); await wait(300);
   ok('Standard: ...back on Revert', await p.evaluate(b => getComputedStyle(document.body).backgroundImage + getComputedStyle(document.body).backgroundColor == b, bg0));
   await br.close();
 }
@@ -173,35 +173,36 @@ async function nat() {
     const g = await until(() => !hasIcon('SAVED.TXT'), 10000, 10); T.natDeleted = Date.now() - t0;
     ok('Native: ...deleted, gone from the desktop within 500 ms (' + T.natDeleted + ' ms)', g && T.natDeleted <= 500, {t: T.natDeleted, icons: dicons()}) }
   await neval('notepad', `(()=>{window.__oneAppClose();return 1})()`); await until(() => !clientOf('notepad'), 10000); await wait(600);
-  /* ---- 4: Display Properties' background, previewed */
-  nclick(nhit('pin settings')); await until(() => clientOf('settings'), 20000); await wait(2500);
+  /* ---- 4: Personalize' background, previewed */
+  nclick(nhit('pin personalize')); await until(() => clientOf('personalize'), 20000); await wait(2500);
   const P = [W - 200, Math.round(H / 2)]; const w0 = nst('wallpaper'), s0 = shot('wall-0'), p0 = px(s0, P[0], P[1]);
-  { const t0 = Date.now(); await neval('settings', `(()=>{document.querySelector('#dyns .dynb[data-dyn=teal]').click();return S.dyn})()`);
+  { const t0 = Date.now(); await neval('personalize', `(()=>{document.querySelector('#dyns .dynb[data-dyn=teal]').click();return S.dyn})()`);
     const g = await until(() => /^teal\|/.test(nst('wallpaper') || '') && / prev=1$/.test(nst('wallpaper')), 3000, 10); T.natPreview = Date.now() - t0; await wait(100);
     const s1 = shot('wall-teal'), p1 = px(s1, P[0], P[1]);
-    ok('Native: a background chosen in Display Properties on the desktop within 300 ms, before Apply (' + T.natPreview + ' ms; Standard ' + T.stdPreview + ' ms)', g && T.natPreview <= 300 && far(p0, p1), {t: T.natPreview, w0, w: nst('wallpaper'), p0, p1}) }
-  { await neval('settings', `(()=>{const c=document.querySelector('.sfoot .sfv');c.click();setTimeout(()=>{const b=[...document.querySelectorAll('.sdlg button')].find(x=>x.textContent.trim()=='Confirm');b&&b.click()},100);return 1})()`);
+    ok('Native: a background chosen in Personalize on the desktop within 300 ms, before Apply (' + T.natPreview + ' ms; Standard ' + T.stdPreview + ' ms)', g && T.natPreview <= 300 && far(p0, p1), {t: T.natPreview, w0, w: nst('wallpaper'), p0, p1}) }
+  { await neval('personalize', `(()=>{const c=document.querySelector('.sfoot .sfv');c.click();setTimeout(()=>{const b=[...document.querySelectorAll('.sdlg button')].find(x=>x.textContent.trim()=='Confirm');b&&b.click()},100);return 1})()`);
     const g = await until(() => nst('wallpaper') == w0, 3000, 10); await wait(150); const p2 = px(shot('wall-revert'), P[0], P[1]);
     ok('Native: ...back on Revert', g && !far(p0, p2, 8), {w0, w: nst('wallpaper'), p0, p2}) }
-  { await neval('settings', `(()=>{document.querySelector('#dyns .dynb[data-dyn=teal]').click();return 1})()`); await until(() => / prev=1$/.test(nst('wallpaper') || ''), 3000, 10);
+  { await neval('personalize', `(()=>{document.querySelector('#dyns .dynb[data-dyn=teal]').click();return 1})()`); await until(() => / prev=1$/.test(nst('wallpaper') || ''), 3000, 10);
     /* closed without applying: the page asks (Unapplied changes), Discard */
-    await neval('settings', `(()=>{window.__oneAppClose();setTimeout(()=>{const b=[...document.querySelectorAll('.sdlg button')].find(x=>x.textContent.trim()=='Discard');b&&b.click()},200);return 1})()`);
+    await neval('personalize', `(()=>{window.__oneAppClose();setTimeout(()=>{const b=[...document.querySelectorAll('.sdlg button')].find(x=>x.textContent.trim()=='Discard');b&&b.click()},200);return 1})()`);
     const g = await until(() => nst('wallpaper') == w0, 5000, 10); await wait(150); const p3 = px(shot('wall-closed'), P[0], P[1]);
-    ok('Native: ...and back when Settings closes without applying', g && !far(p0, p3, 8), {w0, w: nst('wallpaper'), p0, p3}) }
+    ok('Native: ...and back when Personalize closes without applying', g && !far(p0, p3, 8), {w0, w: nst('wallpaper'), p0, p3}) }
   /* the accent colour, previewed the same way (the taskbar's, the menus', the active title bar's) */
-  nclick(nhit('pin settings')); await until(() => clientOf('settings'), 20000); await wait(2500);
+  nclick(nhit('pin personalize')); await until(() => clientOf('personalize'), 20000); await wait(2500);
+  await neval('personalize', `(()=>{PSW.show('colors',1);return 1})()`); await wait(1000);
   { const l0 = nst('look'), a0 = (l0 || '').split('|')[0]; const t0 = Date.now();
-    const c = await neval('settings', `(()=>{const b=[...document.querySelectorAll('.acsw .swb')].find(b=>b.dataset.c.toLowerCase()!=String(S.accent).toLowerCase());b.click();return b.dataset.c})()`);
+    const c = await neval('personalize', `(()=>{const b=[...document.querySelectorAll('.acsw .swb')].find(b=>b.dataset.c.toLowerCase()!=String(S.accent).toLowerCase());b.click();return b.dataset.c})()`);
     const g = await until(() => (nst('look') || '').toLowerCase().startsWith(String(c).toLowerCase() + '|') && / prev=1$/.test(nst('look')), 3000, 10); T.natAccent = Date.now() - t0;
-    ok('Native: an accent colour chosen in Display Properties on the taskbar and menus within 300 ms, before Apply (' + T.natAccent + ' ms)', g && T.natAccent <= 300, {l0, c, l: nst('look')});
-    await neval('settings', `(()=>{secRevert('disp');return 1})()`);
+    ok('Native: an accent colour chosen in Personalize on the taskbar and menus within 300 ms, before Apply (' + T.natAccent + ' ms)', g && T.natAccent <= 300, {l0, c, l: nst('look')});
+    await neval('personalize', `(()=>{secRevert('colors');return 1})()`);
     ok('Native: ...back on Revert', await until(() => (nst('look') || '').split('|')[0] == a0 && / prev=0$/.test(nst('look')), 3000, 10), {l0, l: nst('look')}) }
-  await neval('settings', `(()=>{window.__oneAppClose();return 1})()`); await until(() => !clientOf('settings'), 10000);
+  await neval('personalize', `(()=>{window.__oneAppClose();return 1})()`); await until(() => !clientOf('personalize'), 10000);
 }
 (async () => {
   cp.execSync('gcc -O2 -o ' + WC + ' ' + path.join(__dirname, '../host/fixtures/wincap.c') + ' -lX11');
   if (!process.env.VIVO_NOSTD) { ST.state(D, {}); try { await std() } catch (e) { ok('Standard ran: ' + e.message, false) } }
-  ST.state(D, {}); for (const f of fs.readdirSync(D)) if (f == 'session' || /^apps(\..*)?\.json$/.test(f)) fs.unlinkSync(path.join(D, f));   /* (no catalogue yet: the icons come from this sign-in's pages) */
+  ST.state(D, {}, {['bd95pins:' + ST.ACCT]: ['explorer', 'notepad', 'calc', 'settings', 'personalize']}); for (const f of fs.readdirSync(D)) if (f == 'session' || /^apps(\..*)?\.json$/.test(f)) fs.unlinkSync(path.join(D, f));   /* (no catalogue yet: the icons come from this sign-in's pages) */
   fs.writeFileSync(path.join(D, 'wm-native'), '');
   const env = Object.assign({}, process.env, {DISPLAY: DSP, HOME: D, RUDOLF_NATIVE_STATE: path.join(D, 'state'), RUDOLF_NATIVE_TEST_EVAL: TEVAL(), LIBGL_ALWAYS_SOFTWARE: '1', TZ: 'UTC'});
   for (const k of ['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY', 'all_proxy', 'ALL_PROXY']) delete env[k];

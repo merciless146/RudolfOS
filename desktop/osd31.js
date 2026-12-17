@@ -52,7 +52,7 @@ function sysVolPop(){const old=document.querySelector('.svp');if(old){old.remove
 function sysVolStep(d){sysVolSet({step:d>0?'up':'down'})}
 /* Settings › Volume Controls: System volume above the desktop's own mix */
 function sysVolPanel(c){if(!RD)return;const h=c.querySelector('h3');if(!h)return;const d=document.createElement('div');d.className='sysv';d.style.display='none';
- d.innerHTML=ttUi`<h4 class='sh4'>System volume</h4><div class='vr2'><label><input type='checkbox'> Mute</label><span></span><input type='range' min='0' max='100' aria-label='System volume'><span class='svc'></span><span></span></div><div class='msg' style='color:#6b7280'>The computer's own volume, the same as the volume keys: every app, game and Linux app. The desktop's sounds below are mixed into it.</div><h4 class='sh4'>Desktop sounds</h4>`;
+ d.innerHTML=ttUi`<h4 class='sh4'>System volume</h4><div class='vr2'><label><input type='checkbox'> Mute</label><span></span><input type='range' min='0' max='100' aria-label='System volume'><span class='svc'></span><span></span></div><div class='msg' style='color:#6b7280'>The computer's own volume, the same as the volume keys: every app, game and Linux app. The desktop's own sounds (Personalize › Sounds) are mixed into it.</div>`;
  h.after(d);const rg=d.querySelector('input[type=range]'),mu=d.querySelector('input[type=checkbox]');
  rg.oninput=e=>{e.stopPropagation();SV.v=+rg.value;SV.m=false;sysVolUpd();sysVolSet({set:rg.value})};rg.onchange=e=>e.stopPropagation();
  mu.onchange=e=>{e.stopPropagation();sysVolSet({muted:mu.checked?1:0})};

@@ -50,7 +50,7 @@ async function snap(page, native) {
     p = await ctx.newPage(); watch(p); p.on('console', m => { if (m.type() == 'warning' && /^\[\w+\.js\]/.test(m.text())) warns.push(m.text()) });
     await p.goto(URL0 + '#app=settings'); await p.waitForFunction(() => typeof SW == 'object' && SW && SW.SEC, null, {timeout: 30000}) }
   else { await p.evaluate('settings()'); await wait(800) }
-  for (const n of ['dispPanelS', 'usrPanelS', 'appsPanel', 'secPanelS', 'volPanelS', 'netPanelS', 'storPanel', 'updPanel', 'sysPanelS', 'accPanelS', 'healthPanel', 'applySet', 'themeApply'])
+  for (const n of ['dispPanelS', 'psBg', 'psTb', 'psCol', 'usrPanelS', 'appsPanel', 'secPanelS', 'volPanelS', 'netPanelS', 'storPanel', 'updPanel', 'sysPanelS', 'accPanelS', 'healthPanel', 'applySet', 'themeApply'])
     out.hooks[n] = await p.evaluate(n => { const L = []; let f = window[n]; while (f) { if (f.__hooks) L.unshift(f.__hooks.map(h => h[1])); f = f.__inner } return L }, n);
   const keys = await p.evaluate('Object.keys(SW.SEC)');
   for (const k of keys) { await p.evaluate(`SW.show('${k}',1)`); await wait(1500);
@@ -76,7 +76,9 @@ const diff = (a, b) => { const r = []; for (const k of new Set([...Object.keys(a
     const now = await snap(cur, native);
     const keys = Object.keys(now.pages);
     ok(`${nm} 1. every Settings page shows something (${keys.length} pages)`, keys.length >= 20 && keys.every(k => now.pages[k].length > 50), keys.filter(k => now.pages[k].length <= 50));
-    ok(`${nm} 2. Display Properties' additions are one list, in the order the modules load`, JSON.stringify(now.hooks.dispPanelS.flat()) == JSON.stringify(['settings25.js', 'native25.js', 'settings31.js', 'saver31.js', 'wallpaper31.js', 'accent56.js', 'tablet58.js', 'gpudrv61.js', 'lock58.js', 'aurora58.js', 'statue58.js', 'titlebar59.js', 'tbbtn59.js', 'mon61.js', 'litepoint60.js', 'tbprog61.js'].filter(m => !native || now.hooks.dispPanelS.flat().includes(m))) && now.hooks.dispPanelS.length == 1, now.hooks.dispPanelS);
+    ok(`${nm} 2. Display Properties' additions are one list, in the order the modules load`, JSON.stringify(now.hooks.dispPanelS.flat()) == JSON.stringify(['settings25.js', 'native25.js', 'saver31.js', 'tablet58.js', 'gpudrv61.js', 'mon61.js'].filter(m => !native || now.hooks.dispPanelS.flat().includes(m))) && now.hooks.dispPanelS.length == 1, now.hooks.dispPanelS);
+    /* (1.6.4 Part 22) and Personalize's pages' */
+    ok(`${nm} 2b. ...so are Personalize's pages' (Background, Taskbar, Colours and theme)`, JSON.stringify([now.hooks.psBg, now.hooks.psTb, now.hooks.psCol]) == JSON.stringify([[['wallpaper31.js', 'aurora58.js', 'statue58.js']], [['settings25.js', 'accent56.js', 'tbbtn59.js', 'tbprog61.js', 'ws163.js']], [['settings25.js', 'accent56.js', 'litepoint60.js', 'wtint163.js']]]), [now.hooks.psBg, now.hooks.psTb, now.hooks.psCol]);
     ok(`${nm} 3. no addition failed (no warnings from the lists) and no page error from Settings`, !now.warns.length && !now.errs.filter(e => /Panel|settings|__after|hooks61/.test(e)).length, {warns: now.warns, errs: now.errs.slice(0, 8)});
     if (OLD) { const old = await snap({html: OLD, a: OLD.replace(/\.html$/, '-a')}, native);
       const dp = diff(old.pages, now.pages);

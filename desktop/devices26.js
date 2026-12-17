@@ -90,12 +90,12 @@ function pointerApply() {
 }
 function mousePanel(c) {
   const p = ptrGet();
-  c.innerHTML = ttUi`<h3>Mouse and touchpad</h3>
+  c.innerHTML = ttUi`<h4 class='sh4'>Mouse</h4>
    <div class='r2' style='display:grid;grid-template-columns:200px 1fr;gap:10px;align-items:center;max-width:560px'>
     <label for='ptsp'>Pointer speed</label><span><input type='range' id='ptsp' min='0.3' max='3' step='0.1' style='width:220px'> <output class='ptspv'></output></span>
     <label for='ptac'>Acceleration (faster when you move quickly)</label><span><input type='range' id='ptac' min='1' max='3' step='0.25' style='width:220px'> <output class='ptacv'></output></span>
    </div>
-   <h4 style='margin:16px 0 6px'>Touchpad</h4><div class='pttp msg'></div>
+   <h4 class='sh4'>Touchpad</h4><div class='pttp msg'></div>
    <label class='chk'><input type='checkbox' id='pttap'> Tap to click (two fingers: right click, three: middle click)</label><br>
    <label class='chk'><input type='checkbox' id='ptnat'> Natural scrolling (content follows your fingers)</label><br>
    <label class='chk'><input type='checkbox' id='pttyp'> Ignore the touchpad while typing</label>

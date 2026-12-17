@@ -757,7 +757,7 @@ static void ss_match(const char *q)
 			else if (e->h) sc -= .2;
 			S[n].sc = sc; S[n].len = u16len(e->t); S[n].i = i; S[n].e = e; n++; }
 		g_ptr_array_unref(tw); g_ptr_array_unref(all); g_ptr_array_unref(pw); g_ptr_array_unref(kw); }
-	qsort(S, n, sizeof *S, sc_cmp); for (int i = 0; i < n && i < 60; i++) g_ptr_array_add(RES, S[i].e);
+	qsort(S, n, sizeof *S, sc_cmp); for (int i = 0; i < n && i < 80; i++) g_ptr_array_add(RES, S[i].e);
 	g_free(S); g_free(ql); g_ptr_array_unref(qw);
 }
 /* the typed words in bold in a result (ssMark), as Pango's markup */

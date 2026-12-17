@@ -445,6 +445,50 @@
     "20"
    ]
   ],
+  "dic": [
+   [
+    "rudolf",
+    "Rudolf icons"
+   ],
+   [
+    "emoji",
+    "Emoji"
+   ]
+  ],
+  "dis": [
+   [
+    "rudolf",
+    "Rudolf — rounded gradient tiles (default)"
+   ],
+   [
+    "flat",
+    "Flat tiles"
+   ],
+   [
+    "circle",
+    "Circles"
+   ],
+   [
+    "outline",
+    "Outlines"
+   ],
+   [
+    "glyph",
+    "Symbols only"
+   ],
+   [
+    "glass",
+    "Glass"
+   ],
+   [
+    "retro",
+    "Retro 3-D"
+   ],
+   [
+    "sticker",
+    "Stickers"
+   ]
+  ],
   "tb": [
    [
     "bottom",
@@ -687,48 +731,38 @@
     "Complementary"
    ]
   ],
-  "dic": [
+  "ssst": [
+   [
+    "stars",
+    "Starfield"
+   ],
+   [
+    "clock",
+    "Clock"
+   ],
    [
     "rudolf",
-    "Rudolf icons"
+    "Rudolf"
    ],
    [
-    "emoji",
-    "Emoji"
-   ]
-  ],
-  "dis": [
-   [
-    "rudolf",
-    "Rudolf — rounded gradient tiles (default)"
+    "rain",
+    "Code rain"
    ],
    [
-    "flat",
-    "Flat tiles"
+    "mystify",
+    "Mystify"
    ],
    [
-    "circle",
-    "Circles"
+    "bubbles",
+    "Bubbles"
    ],
    [
-    "outline",
-    "Outlines"
+    "aurora",
+    "Aurora"
    ],
    [
-    "glyph",
-    "Symbols only"
-   ],
-   [
-    "glass",
-    "Glass"
-   ],
-   [
-    "retro",
-    "Retro 3-D"
-   ],
-   [
-    "sticker",
-    "Stickers"
+    "fireworks",
+    "Fireworks"
    ]
   ],
   "dsc": [
@@ -841,40 +875,6 @@
    [
     "60",
     "60 minutes without input"
-   ]
-  ],
-  "ssst": [
-   [
-    "stars",
-    "Starfield"
-   ],
-   [
-    "clock",
-    "Clock"
-   ],
-   [
-    "rudolf",
-    "Rudolf"
-   ],
-   [
-    "rain",
-    "Code rain"
-   ],
-   [
-    "mystify",
-    "Mystify"
-   ],
-   [
-    "bubbles",
-    "Bubbles"
-   ],
-   [
-    "aurora",
-    "Aurora"
-   ],
-   [
-    "fireworks",
-    "Fireworks"
    ]
   ],
   "dtab": [

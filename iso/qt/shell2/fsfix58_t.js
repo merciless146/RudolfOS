@@ -27,7 +27,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await q("(()=>{const c=SW.body.querySelector('.sc');const i=c.querySelector('input,select');if(i)i.dispatchEvent(new Event('input',{bubbles:true}));c.dispatchEvent(new Event('input',{bubbles:true}));return 1})()"); await wait(200);
   ok('5. ...so an input on another page does not run Display Properties\' handler (no "Cannot read properties of null")', !errs.some(e => /reading 'value'/.test(e)), errs);
   await q("(()=>{SW.show('disp',true);return 1})()"); await wait(500);
-  ok('6. Display Properties still works when shown again', await q("!!SW.body.querySelector('.sc #bs')&&!!SW.body.querySelector('.sc #dynw')"));
+  ok('6. Display Properties still works when shown again', await q("!!SW.body.querySelector('.sc #dsc')&&!!SW.body.querySelector('.sc .pslinks')"));
   ok('no page error', !errs.length, errs);
   await b.close(); srv.close(); console.log(R.filter(x => x).length + '/' + R.length + ' passed'); process.exit(R.every(x => x) ? 0 : 1);
 })();

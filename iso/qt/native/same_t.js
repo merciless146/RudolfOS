@@ -195,9 +195,10 @@ CASES.push({n: 'toast-live', set: {}, act: 'notepad', ev: ['memory closed Paint 
    speed), WordLite (font and size lists, the colour box), the Clock's alarms (a time field), File Explorer (Folders on this device, the
    status line), and what Settings › About says (read from both pages; the storage's numbers and the graphics chip are each engine's own) */
 const PINSL = {['bd95pins:' + ACCT]: ['explorer', 'notepad', 'settings', 'media', 'wordlite', 'clock']};
-CASES.push({n: 'ctl-volume', set: {}, more: PINSL, app: 'settings', js: "settings('vol')", parts: ['win']});
-CASES.push({n: 'ctl-volume-dark', set: {dm: 'dark', darkui: true}, more: PINSL, app: 'settings', js: "settings('vol')", parts: ['win']});   /* (the lists' chevrons in dark mode: the beta in QEMU, 2026-11-16) */
-CASES.push({n: 'ctl-mouse', set: {}, more: PINSL, app: 'settings', js: "settings('mouse')", parts: ['win']});
+const PINSP = {['bd95pins:' + ACCT]: ['explorer', 'notepad', 'personalize', 'media', 'wordlite', 'clock']};   /* (Personalize has Settings' sounds and mouse since 1.6.4) */
+CASES.push({n: 'ctl-volume', set: {}, more: PINSP, app: 'personalize', js: "personalize('snd')", parts: ['win']});
+CASES.push({n: 'ctl-volume-dark', set: {dm: 'dark', darkui: true}, more: PINSP, app: 'personalize', js: "personalize('snd')", parts: ['win']});   /* (the lists' chevrons in dark mode: the beta in QEMU, 2026-11-16) */
+CASES.push({n: 'ctl-mouse', set: {}, more: PINSP, app: 'personalize', js: "personalize('ptr')", parts: ['win']});
 CASES.push({n: 'ctl-media', set: {}, more: PINSL, app: 'media', parts: ['win']});
 CASES.push({n: 'ctl-wordlite', set: {}, more: PINSL, app: 'wordlite', parts: ['win']});
 CASES.push({n: 'ctl-clock', set: {}, more: PINSL, app: 'clock', parts: ['win']});
