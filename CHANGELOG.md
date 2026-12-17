@@ -22,6 +22,9 @@ Summary: Security hardening: every check run each week and before each beta, a p
   program of its own (`rudolf-phonefs`, with libmtp and libgphoto2), as a user of its own, which can open nothing but that
   phone. A phone has no Trash (Delete says it is final), keeps no permissions, and gives a file the date it was sent. 2.2 MB in
   the system; nothing runs until a phone is opened. Tests `phone164_t.sh` 33/33, `phone164_q.py` 14/14 (a real MTP device in QEMU).
+- **Bring your files: Stop always stops.** Stop chosen in the first moment of a copy, while the USB drive was still being opened or
+  the copy asked for, was lost: the copy went on and its Stop button stayed grey. It is remembered now: the copy is not started,
+  or is cancelled as soon as it runs (bring62_t.js 52/52; found when a slow check hit that moment).
 - Security: **the kernel's guards against link tricks are on** (a review of Part 20 item 3). Rudolf OS had never turned on
   `fs.protected_hardlinks`, `protected_symlinks`, `protected_fifos` and `protected_regular`, which most systems set at start, so
   one account could hard-link another's file, or leave a link in /tmp for a root script to follow. rudolf-init now sets them
