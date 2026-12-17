@@ -29,7 +29,7 @@ let openPathDefault=openPath;
  return o.apply(this,arguments)}})();
 /* ---------- properties ---------- */
 function folderStats(v){let files=0,dirs=0,bytes=0;const w=n=>{for(const k in n){if(isDir(n[k])){dirs++;w(n[k])}else{files++;bytes+=Math.max(0,sizeOf(n[k]))}}};w(v);return{files,dirs,bytes}}
-function fileProps(path){const v=node(path);if(v==null)return;const W=win('Properties','ℹ️',380,360);const m=fileMeta(path)||{};const isD=isDir(v);const st=isD?folderStats(v):null;const prot=isProt(path)||!fsCanWrite(path);
+function fileProps(path){const v=node(path);if(v==null)return;const W=win('Properties','ℹ️',RD?460:380,RD?440:360);const m=fileMeta(path)||{};const isD=isDir(v);const st=isD?folderStats(v):null;const prot=isProt(path)||!fsCanWrite(path);
  W.body.style.cssText='padding:14px;font-size:13px;overflow:auto';
  W.body.innerHTML=ttUi`<div style='display:flex;gap:12px;align-items:center'><div class='pi' style='font-size:40px'></div><div><b class='pn'></b><div style='color:#6b7280' class='pt'></div></div></div><table class='ptab'></table><div class='pact' style='margin-top:10px;display:flex;gap:6px;flex-wrap:wrap'></div>`;
  /* (1.6.1: by its class: "div div" was the outer box, whose text replaced the window's contents, and Properties stopped there) */
@@ -38,7 +38,8 @@ function fileProps(path){const v=node(path);if(v==null)return;const W=win('Prope
  if(!isD){const d=ld(defK(),{})[ext(path.at(-1))];rows.push(['Opens with',d?(OPENERS.find(x=>x[0]==d)||[,d])[1]:'Rudolf OS default'])}
  const t=W.body.querySelector('.ptab');rows.forEach(([a,b])=>{const r=t.insertRow();const c1=r.insertCell(),c2=r.insertCell();c1.textContent=a;c2.textContent=b});
  const act=W.body.querySelector('.pact');const btn=(l,f)=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;act.appendChild(b)};
- if(!isD)btn('Change default app…',()=>openWith(path,true));btn(isFav(path)?'Remove from favourites':'Add to favourites',()=>{favToggle(path);W.close()});btn('Close',()=>W.close())}
+ if(!isD)btn('Change default app…',()=>openWith(path,true));btn(isFav(path)?'Remove from favourites':'Add to favourites',()=>{favToggle(path);W.close()});btn('Close',()=>W.close());
+ if(RD)permTabs(W,Object.assign({name:path.at(-1),dir:isD},permOfC(path)))}   /* (1.6.4 Part 20, item 3: the Permissions tab, fsperm64.js) */
 /* ---------- ZIP helpers ---------- */
 const MIMEX={PNG:'image/png',JPG:'image/jpeg',JPEG:'image/jpeg',GIF:'image/gif',WEBP:'image/webp',SVG:'image/svg+xml',BMP:'image/bmp',MP3:'audio/mpeg',OGG:'audio/ogg',WAV:'audio/wav',MP4:'video/mp4',WEBM:'video/webm',PDF:'application/pdf',ZIP:'application/zip',WASM:'application/wasm',TTF:'font/ttf',OTF:'font/otf',WOFF:'font/woff',WOFF2:'font/woff2'};
 const TEXTE=/^(TXT|LUA|MD|CSV|JSON|HTML?|CSS|JS|BAT|CFG|INI|XML|LOG|RSHEET|RDECK|SVG|DOC)$/;
@@ -400,10 +401,11 @@ function wire(pn,el,r){const k=pkey(r.p);
    const j=xfJob('delete',c.length,{route:pn.remote.label});const bad=[];let n=0;j.N=c.length;
    for(const i of c){if(j.cancel)break;j.set(i.name,n++);try{await xfRDeleteTree(pn.remote.path+'/'+i.name,!!i.dir)}catch(e){bad.push(i.name+': '+e.message)}}
    const msg=bad.length?'Not deleted: '+bad.join('; '):`Deleted ${n} item${n==1?'':'s'} from ${pn.remote.label}.`;j.finish(!bad.length,msg,bad);pn.sel=new Set();pn.msg=msg;pn.msgBad=!!bad.length;xfChanged()},1]])}
- async function rProps(pn,it){const W=win('Properties','ℹ️',380,300);W.body.style.cssText='padding:14px;font-size:13px;overflow:auto';const p=it?pn.remote.path+'/'+it.name:pn.remote.path;
+ async function rProps(pn,it){const W=win('Properties','ℹ️',RD?460:380,RD?440:300);W.body.style.cssText='padding:14px;font-size:13px;overflow:auto';const p=it?pn.remote.path+'/'+it.name:pn.remote.path;
   W.body.innerHTML=ttUi`<div style='display:flex;gap:12px;align-items:center'><div class='pi' style='font-size:40px'></div><div><b class='pn'></b><div style='color:#6b7280' class='pt'></div></div></div><table class='ptab'></table><div style='margin-top:10px;text-align:right'><button>Close</button></div>`;
   W.body.querySelector('.pi').textContent=!it||it.dir?'📁':fIcon(it.name,'');W.body.querySelector('.pn').textContent=it?it.name:(pn.remote.path.split('/').pop()||pn.remote.label);W.body.querySelector('.pt').textContent=!it||it.dir?'Folder':fType(it.name.toUpperCase(),'');
   W.body.querySelector('button').onclick=()=>W.close();const t=W.body.querySelector('.ptab');
+  if(RD)permTabs(W,{path:p,name:it?it.name:p.split('/').pop()||pn.remote.label,dir:!it||!!it.dir,grant:pn.remote.grant});   /* (1.6.4 Part 20, item 3: fsperm64.js) */
   const row=(a,b)=>{const r=t.insertRow();r.insertCell().textContent=a;const c=r.insertCell();c.textContent=b;return c};
   row('Location',it?pn.remote.path:xfRParent(pn.remote.path));row('On',pn.remote.label);const sz=row('Size',it&&!it.dir?fmtB(it.size):'Counting…');if(it&&it.mtime)row('Modified',new Date(it.mtime).toLocaleString());row('Access',pn.remote.ro?'Read only':'You can read and change it');
   if(!it||it.dir){try{const tr=await rd('fs/tree?path='+encodeURIComponent(p),{method:'POST'});const f=(tr.items||[]).filter(x=>!x.dir),d=(tr.items||[]).length-f.length;sz.textContent=`${fmtB(f.reduce((a,x)=>a+(x.size||0),0))} in ${f.length} files and ${d} folders`}catch(e){sz.textContent='—'}}}
