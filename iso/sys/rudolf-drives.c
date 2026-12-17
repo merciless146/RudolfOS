@@ -8,6 +8,8 @@
  *   drives mount-internal DEV      1.6.4 (Part 20): an internal partition mounted for the account signed in (its user found here),
  *                                  after rudolfd checked the administrator's answer (devplug mount-internal)
  *   drives drive-owner             1.6.4 (Part 20): the drives mounted again for whoever is signed in now (devplug owner)
+ *   drives phone-open BBB-DDD | phone-close BBB-DDD | phone-owner   1.6.4 (Part 20, item 6): a phone's or camera's files (MTP, PTP)
+ *                                  at /media/phone-NAME for the account signed in, and closed again (rudolf-drives-phone.inc)
  *   drives info DISK               what Rudolf OS a stick has (mkstick.sh --info)
  *   drives install DISK [IMAGE] [--sha=HEX]           install.sh: Rudolf OS onto DISK (erased)
  *   drives install-encrypt DISK [IMAGE] [--sha=HEX]   (1.6.4 Part 4) the same, with RUDOLFDATA encrypted (install.sh --encrypt): the
@@ -166,6 +168,7 @@ static int acct_ok(const char *a)
 	for (const char *c = a; *c; c++) if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '-')) return 0;
 	return 1;
 }
+static void phone_close_old(int all);   /* (rudolf-drives-phone.inc) */
 /* the home-* actions: checked here, then drives-home (rudolfd's own functions) does them; standard input, output
    and error go on to it (the key, the answer) */
 static int home_action(const char *op, char **a, int n)
@@ -181,6 +184,8 @@ static int home_action(const char *op, char **a, int n)
 		const char *us = a[want - 1];
 		if (want >= 2) { char *e; long u = strtol(us, &e, 10); if (!*us || *e || (u != 1000 && (!au || u != (long)au))) return refuse("an owner that is neither the desktop's user nor the account's", us); }
 	}
+	/* (1.6.4 Part 20, item 6: a phone's files on their way are held in the account's folder, whose key goes only once nothing is open) */
+	if (!strcmp(sub, "lock")) phone_close_old(1);
 	char path[PATH_MAX]; snprintf(path, sizeof path, "%s/drives-home", ROOTDIR);
 	char *argv[6] = { "drives-home", (char *)sub, NULL, NULL, NULL, NULL }; for (int i = 0; i < want; i++) argv[2 + i] = a[i];
 	char *env[] = { RR_PATH, NULL };
@@ -583,9 +588,11 @@ static int disc_read(char **a, int n)
 	return 1;
 }
 
+#include "rudolf-drives-phone.inc"   /* (1.6.4 Part 20, item 6) */
+
 int main(int argc, char **argv)
 {
-	if (argc < 2) { fprintf(stderr, "usage: drives mount|mount-internal|drive-owner|umount|eject|disc-open|disc-read|info|format-info|format|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|home-usage|web-mount|bring-* ...\n"); return 2; }
+	if (argc < 2) { fprintf(stderr, "usage: drives mount|phone-open|phone-close|phone-owner|mount-internal|drive-owner|umount|eject|disc-open|disc-read|info|format-info|format|install|bootfiles-write|bootfiles-stage|mkstick|keepfiles|home-unlock|home-lock|home-bind|home-store|home-usage|web-mount|bring-* ...\n"); return 2; }
 	const char *op = argv[1];
 	/* --sha=HEX, wherever it is; the other arguments in order */
 	const char *sha = NULL; char *a[9]; int n = 0;
@@ -626,8 +633,14 @@ int main(int argc, char **argv)
 	}
 	if (!strcmp(op, "drive-owner")) {
 		if (sha || n) return refuse("arguments for the drives' owner", op);
+		phone_close_old(0);   /* (item 6: a phone opened for another sign-in) */
 		char *s[] = { "owner", NULL }; return run_script("devplug", s, NULL);
 	}
+	if (!strcmp(op, "phone-open") || !strcmp(op, "phone-close")) {   /* (1.6.4 Part 20, item 6) */
+		if (sha || n != 1 || !ph_dev_ok(a[0])) return refuse("a phone's number that is not one", n ? a[0] : "");
+		return !strcmp(op, "phone-open") ? phone_open(a[0]) : phone_close(a[0], 0);
+	}
+	if (!strcmp(op, "phone-owner")) { if (sha || n) return refuse("arguments for the phones' owner", op); phone_close_old(0); return 0; }
 	if (!strcmp(op, "disc-open")) { if (sha || n != 1) return refuse("arguments for a disc drive", op); return disc_open(a[0]); }   /* (1.6.4 Part 18) */
 	if (!strcmp(op, "disc-read")) { if (sha || n < 2 || n > 6) return refuse("arguments for a disc drive", op); return disc_read(a, n); }   /* (1.6.4 Part 18, item 4) */
 	if (!strcmp(op, "ext-window")) {   /* (1.6.3 Part 7 step 3) */

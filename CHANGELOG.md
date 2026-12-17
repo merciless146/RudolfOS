@@ -14,6 +14,14 @@ Each version's first line after "Summary:" is what Settings shows before an upda
   closed or replaced.
 Summary: Security hardening: every check run each week and before each beta, a private way to report a
   vulnerability, and a new file key for an account.
+- **Phones and cameras by USB, in rudolfd (Part 20, item 6; File Explorer's sidebar uses it next).** A phone in "File transfer",
+  a media player, a camera or an iPhone can be opened as a folder for the account signed in: its photos and files copied in and
+  out by File Explorer, Linux apps and Wine alike, as on a USB stick. The phone asks "Allow access?" on its own screen, and
+  until it is answered the folder is empty. Only that account's programs see into it, not even root; it closes when the account
+  signs out or the cable is pulled, and a phone is not opened while the screen is locked. What the phone says is read by a
+  program of its own (`rudolf-phonefs`, with libmtp and libgphoto2), as a user of its own, which can open nothing but that
+  phone. A phone has no Trash (Delete says it is final), keeps no permissions, and gives a file the date it was sent. 2.2 MB in
+  the system; nothing runs until a phone is opened. Tests `phone164_t.sh` 33/33, `phone164_q.py` 14/14 (a real MTP device in QEMU).
 - Security: **the kernel's guards against link tricks are on** (a review of Part 20 item 3). Rudolf OS had never turned on
   `fs.protected_hardlinks`, `protected_symlinks`, `protected_fifos` and `protected_regular`, which most systems set at start, so
   one account could hard-link another's file, or leave a link in /tmp for a root script to follow. rudolf-init now sets them

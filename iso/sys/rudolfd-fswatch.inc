@@ -151,6 +151,7 @@ static int fsw_remote(const char *p)
 {
 	struct statfs fs; if (fsu_under(p, SHARES_DIR)) return 1;
 	if (statfs(p, &fs)) return 0;
+	char c[PATH_MAX]; if (realpath(p, c) && fsu_phone_fs(&fs, c)) return 1;   /* (item 6: a phone says nothing of its own changes) */
 	unsigned long m = (unsigned long)fs.f_type & 0xffffffffUL;
 	return m == 0xFF534D42UL || m == 0xFE534D42UL || m == 0x6969UL || m == 0x517BUL || m == 0x01021997UL;   /* (cifs, smb2, nfs, smb, 9p: as fsut_open) */
 }

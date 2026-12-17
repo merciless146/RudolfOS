@@ -2528,6 +2528,19 @@ no file watching, a delete on a drive or share is final (`unlink`/`rmdir`), and 
 6. **Phones and cameras by USB (Claude: rudolfd's request; the page Freebuff's).** MTP and PTP (libmtp, libgphoto2): a drive in
    the sidebar while plugged in, its photos and files copied in and out; the phone's "allow access" asked on the phone. Held
    while the screen is locked (Part 13).
+   **Status (2026-12-17): the request built** (track X, branch `fx164-item6-phones`; `rudolfd-phone.inc`, `rudolf-drives-phone.inc`,
+   `rudolf-phonefs.c`): `GET phones` (what is plugged in, from the kernel's records; closed, opening, allow, ready or failed with
+   why; its storages and space), `POST phones/open?dev=` and `phones/close?dev=`. An opened phone is a folder, `/media/phone-NAME`, a
+   FUSE mount for the account's user alone (no `allow_other`: not root either; nosuid, nodev, noexec), so every request of File Explorer,
+   Linux apps and Wine use it as a USB stick's. MTP through libmtp, PTP (cameras, iPhones) through libgphoto2's ptp2 driver, in
+   `rudolf-phonefs`: its own user (phonefs, 955), no capabilities, Landlock (this one device and /sys), a list of system calls,
+   always on. It can make no file: one on its way waits in a nameless file of the account's encrypted home, handed to it by its
+   keeper, the drives helper. Opened when asked, never by itself; Guest too, as a USB stick; nobody and a locked screen never; closed at a
+   sign-out before the home is locked, at any other sign-in, when unplugged. No Trash, permissions or dates of its own (said);
+   `fs/watch` says `"remote":true`. Not here: the thumbnails a phone made, MTP over the network.
+   Weight: 2.2 MB in the base layer (libmtp, libgphoto2, libexif; measured on r2026121615's), nothing running until one is opened. Tests
+   `phone164_t.sh` 33/33 (a stand-in phone, libgphoto2's own folder camera), `phone164_q.py` 14/14 (QEMU's usb-mtp on the release's
+   kernel, the real libraries). **Left for the page:** the sidebar's phones, "Allow on the phone", Close.
 7. **Bluetooth file transfer (Claude: obexd and its request; the page Freebuff's).** "Send to › Bluetooth device…" from File
    Explorer, and a file sent to the computer asked first ("Accept a file from Phone?"), then in Downloads.
 8. **Cloud storage (Claude: the request and the sign-ins; the pages Freebuff's).** WebDAV and Nextcloud first, built in (no new

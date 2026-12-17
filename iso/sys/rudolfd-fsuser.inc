@@ -50,6 +50,15 @@ static void fsu_add(const char *p, int lvl, int home, int below)
 	x->lvl = lvl; x->home = home; x->below = below;
 }
 
+/* a phone's or camera's folder (item 6: rudolf-phonefs's): /media/phone-NAME, as it really is (a drive's folder there is named in
+   small letters and digits alone: devplug), and a FUSE file system */
+#include <sys/statfs.h>
+static __attribute__((unused)) int fsu_phone_fs(const struct statfs *fs, const char *real) { return ((unsigned long)fs->f_type & 0xffffffffUL) == 0x65735546UL && !strncmp(real, "/media/phone-", 13); }
+static __attribute__((unused)) int fsu_phone_fd(const struct statfs *fs, int fd)
+{
+	char l[40], t[PATH_MAX]; snprintf(l, sizeof l, "/proc/self/fd/%d", fd); ssize_t n = readlink(l, t, sizeof t - 1); if (n <= 0) return 0;
+	t[n] = 0; return fsu_phone_fs(fs, t);
+}
 /* ---- the places never shown */
 static const char *const FSU_DENY[] = { RUN, "/run", "/proc", "/sys", "/dev", PERSIST "/etc", PERSIST "/var", PERSIST "/oracle", NULL };
 /* (inside /etc, the system's and Debian's) */

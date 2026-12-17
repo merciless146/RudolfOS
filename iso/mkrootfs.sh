@@ -337,6 +337,13 @@ if ls usr/lib/$MA/libavcodec.so.* >/dev/null 2>&1 && pkg-config --exists dvdnav 
 	DRV=$(sh "$HERE/systools/adddiscread.sh" "$OUT" /tmp/rudolf-discread.$$ /tmp/rudolf-dvdcss.$$) || { echo "mkrootfs: $DRV"; rm -f /tmp/rudolf-discread.$$ /tmp/rudolf-dvdcss.$$; exit 1; }; rm -f /tmp/rudolf-discread.$$ /tmp/rudolf-dvdcss.$$
 	echo "disc reader: $DRV"
 else echo "mkrootfs: no disc reader in this build (FFmpeg's libraries come with WebKit's layer; apt-get install libdvdread-dev libdvdnav-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libavfilter-dev): DVDs and CDs are recognized, not played"; fi
+# 1.6.4 (docs/plan-1.6.4.md Part 20, item 6): phones and cameras by USB (MTP, PTP), and their program's user (phonefs, 955). libgphoto2
+# links libxml2, libjpeg and ICU, which the base has only with WebKit's layer: without it (the ARM64 check's build) there is none, said here
+if ls usr/lib/$MA/libxml2.so.* >/dev/null 2>&1 && pkg-config --exists libmtp libgphoto2 fuse3 2>/dev/null; then
+	gcc -O2 $HARD -s -o /tmp/rudolf-phonefs.$$ "$SYS/rudolf-phonefs.c" $(pkg-config --cflags --libs libmtp libgphoto2 fuse3) -ldl -lpthread || { echo "mkrootfs: rudolf-phonefs did not build"; exit 1; }
+	PHV=$(sh "$HERE/systools/addphone.sh" "$OUT" /tmp/rudolf-phonefs.$$) || { echo "mkrootfs: $PHV"; rm -f /tmp/rudolf-phonefs.$$; exit 1; }; rm -f /tmp/rudolf-phonefs.$$
+	echo "phones and cameras: $PHV"
+else echo "mkrootfs: no phones and cameras by USB in this build (apt-get install libmtp-dev libgphoto2-dev libfuse3-dev)"; fi
 echo rudolf > etc/hostname
 printf '127.0.0.1 localhost rudolf\n::1 localhost\n' > etc/hosts
 printf 'hosts: files dns\npasswd: files\ngroup: files\n' > etc/nsswitch.conf

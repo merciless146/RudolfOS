@@ -2,7 +2,7 @@
    an account signed in, compiled from rudolfd.c itself (main renamed), with RD_ROOT_DIR (the root helpers: the real drives helper,
    built for the test) and FSU_SYS (a stand-in /sys) given at build time (fxdrive164_t.sh).
      fxdriveapi ROOT LSFILE "METHOD what?query[ <body-file]"...   each request's status line and body, one per line
-   what: mount, umount, fs/...; "PART DEV" prints fsu_disk_part_json's fields; "SYNC" runs fsu_drive_owner_sync (a sign-in's).
+   what: mount, umount, fs/..., phones...; "PART DEV" prints fsu_disk_part_json's fields; "SYNC" runs fsu_drive_owner_sync (a sign-in's).
    ROOT is the accounts' folder, LSFILE the page's accounts (fixtures/deskls.js), FSU_MAP the accounts' users. Run as root in a
    private mount namespace. */
 #define main rudolfd_main
@@ -23,6 +23,8 @@ static void one(const char *spec)
 	if (!strcmp(r.path, "mount")) api_mount(&r, 1);
 	else if (!strcmp(r.path, "umount")) api_mount(&r, 0);
 	else if (!strncmp(r.path, "fs/", 3)) api_fs(&r, r.path + 3);
+	else if (!strcmp(r.path, "phones")) api_phone(&r, "", !strcmp(r.method, "POST"));   /* (item 6: phone164_t.sh, with PHONE_USB) */
+	else if (!strncmp(r.path, "phones/", 7)) api_phone(&r, r.path + 7, !strcmp(r.method, "POST"));
 	lseek(r.fd, 0, SEEK_SET); char b[1 << 16]; ssize_t n; size_t tot = 0; char *all = NULL;
 	while ((n = read(r.fd, b, sizeof b)) > 0) { all = realloc(all, tot + n + 1); memcpy(all + tot, b, n); tot += n; }
 	close(r.fd); if (all) all[tot] = 0;
