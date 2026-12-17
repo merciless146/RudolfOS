@@ -35,7 +35,7 @@ gcc -O2 $HARD -Wno-format-truncation -Wno-misleading-indentation -Wno-unused-res
 gcc -O2 $HARD_STATIC -o $R/bin/rudolf-unlock $SYS/rudolf-unlock.c -lpthread 2>$W/cc.err || { tail -5 $W/cc.err; echo "FAIL build (rudolf-unlock)"; exit 1; }
 cp "$BB" $R/bin/busybox
 for a in sh mount umount mkdir cat echo grep sed awk tr cut head tail ls rm cp sync poweroff insmod sleep printf wc test seq dd blockdev df stat od sha256sum \
-	mdev basename date mountpoint cmp find chown chmod env cpio readlink touch mv tee id ln uname true false expr dirname sort uniq xargs blkid; do ln -sf busybox $R/bin/$a; done
+	mdev basename date mountpoint cmp find chown chmod env cpio readlink touch mv tee id ln uname true false expr dirname sort uniq xargs blkid mktemp; do ln -sf busybox $R/bin/$a; done
 for p in $(command -v cryptsetup) $(command -v mke2fs) $(command -v tune2fs) $R/usr/lib/rudolf/root/drives-home; do
 	case $p in $R/*) ;; *) mkdir -p $R$(dirname $p); cp $p $R$p;; esac
 	ldd $p 2>/dev/null | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^\//) print $i }' | while read -r l; do mkdir -p $R$(dirname $l); cp -L $l $R$l; done
