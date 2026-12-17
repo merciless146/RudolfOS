@@ -175,7 +175,9 @@ elt_entry() {
 	dd if="$1" bs=2048 skip="$c" count=1 2>/dev/null | od -An -tu1 -v | tr -s ' \n' ' ' | awk '{n=split($0,b," "); p=b[2];
 		for (i=1;i<64;i++) { o=32*i; if (b[o+1]==144||b[o+1]==145) { p=b[o+2]; continue }
 			if (b[o+1]==136 && p==239) { printf "%d %d\n", b[o+9]+b[o+10]*256+b[o+11]*65536+b[o+12]*16777216, b[o+7]+b[o+8]*256; exit } } }'; }
-BT=${BF_TMP:-/tmp/bootfiles.$$}
+# (1.6.4, the review of #1330: a folder of its own, made with a name nobody can guess, never /tmp/bootfiles.<pid>, which another
+#  account could have made first and so fill in root's list of files to copy; an empty one is removed on the way out)
+BT=${BF_TMP:-}; [ -n "$BT" ] || { BT=$(mktemp -d /tmp/bootfiles.XXXXXXXX) || exit 1; trap 'rmdir "$BT" 2>/dev/null' EXIT; }
 # (the old start-up files are kept on RUDOLFDATA, os/esp-old, until the next start from the drive: the EFI system
 #  partition of a release's boot image has a few MiB free, not room for a second copy of a 12 MiB start-up file)
 KEEP=${BF_KEEP:-/persist/os/esp-old}
